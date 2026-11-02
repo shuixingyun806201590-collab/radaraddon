@@ -66,7 +66,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 6;   // CITY-6: the Rotterdam sample board's buildings
+    public static final int VERSION = 7;   // CITY-7: pre-war Rotterdam buildings, infilled street walls
 
     private void run(double entry) {
         CityPlan.Street main = mainStreet(entry);
@@ -101,6 +101,14 @@ public final class CityPlanner {
         lots(main, hw, true, centre, false);
         for (CityPlan.Street b : sides) lots(b, hw, false, -1, false);
         for (CityPlan.Street b : cross) lots(b, hw, false, -1, false);
+        if (!p.mut(CityParams.MUT_NO_INFILL)) {               // CITY-7: close the gaps in the street walls
+            int before = plan.houses.size();
+            if (quay != null) lots(quay, hw, false, -1, true, true);
+            lots(main, hw, true, centre, false, true);
+            for (CityPlan.Street b : sides) lots(b, hw, false, -1, false, true);
+            for (CityPlan.Street b : cross) lots(b, hw, false, -1, false, true);
+            plan.log.add("infill " + (plan.houses.size() - before) + " houses");
+        }
         blend();
         lamps(hw);
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
@@ -145,6 +153,7 @@ public final class CityPlanner {
      * goal when there is one, a little noise); stops at water, the city edge, or a street already laid (joined).
      */
     private List<double[]> grow(double x, double z, double heading, double gx, double gz, int steps, Set<Long> avoid) {
+        if (p.grid && !p.mut(CityParams.MUT_ORGANIC)) return growGrid(x, z, heading, gx, gz, steps, avoid);
         List<double[]> pts = new ArrayList<>();
         pts.add(new double[]{x, z});
         double ang = heading, turn = 0.35;
@@ -162,6 +171,43 @@ public final class CityPlanner {
                 if (cost < best) { best = cost; ba = a; bx = nx; bz = nz; }
             }
             if (best == Double.MAX_VALUE) break;
+            ang = ba; x = bx; z = bz;
+            pts.add(new double[]{x, z});
+            if (avoid != null && k > 2 && avoid.contains(CityPlan.cell((int) Math.round(x), (int) Math.round(z)))) break;
+        }
+        return pts;
+    }
+
+    /**
+     * CITY-7 (user 11-03 "不够像一个城市"): streets run north-south or east-west. Lots are compass-square, so on a slanting or
+     * winding street they stepped into each other and the street walls stayed mostly open (frontage 30 %); on a grid they stand
+     * wall to wall. A street with a goal turns a right angle toward it (at most once every few steps, no staircase); without one
+     * it runs straight until water, the edge or another street.
+     */
+    private List<double[]> growGrid(double x, double z, double heading, double gx, double gz, int steps, Set<Long> avoid) {
+        List<double[]> pts = new ArrayList<>();
+        pts.add(new double[]{x, z});
+        double q = Math.PI / 2, ang = Math.round(heading / q) * q;
+        boolean goal = !Double.isNaN(gx);
+        int straight = 0;
+        for (int k = 0; k < steps; k++) {
+            if (goal && Math.hypot(x - gx, z - gz) < 4) { pts.add(new double[]{gx, gz}); break; }
+            double best = Double.MAX_VALUE, ba = 0, bx = 0, bz = 0;
+            double[] turns = goal && straight >= 3 ? new double[]{0, q, -q} : new double[]{0};
+            for (double d : turns) {
+                double a = ang + d, nx = x + Math.round(Math.cos(a)) * 3, nz = z + Math.round(Math.sin(a)) * 3;
+                if (!inside(nx, nz) || !clear(nx, nz)) continue;
+                double cost = Math.abs(d) * 0.8;
+                if (goal) {
+                    // remaining Manhattan distance: turning pays only when the goal lies more to the side than ahead
+                    double ahead = (gx - nx) * Math.round(Math.cos(a)) + (gz - nz) * Math.round(Math.sin(a));
+                    double side = Math.abs((gx - nx) * Math.round(Math.sin(a)) - (gz - nz) * Math.round(Math.cos(a)));
+                    cost += (ahead < 0 ? 4 : 0) + (ahead < 3 && side > 3 ? 2 : 0);
+                }
+                if (cost < best) { best = cost; ba = a; bx = nx; bz = nz; }
+            }
+            if (best == Double.MAX_VALUE) break;
+            straight = ba == ang ? straight + 1 : 0;
             ang = ba; x = bx; z = bz;
             pts.add(new double[]{x, z});
             if (avoid != null && k > 2 && avoid.contains(CityPlan.cell((int) Math.round(x), (int) Math.round(z)))) break;
@@ -286,7 +332,7 @@ public final class CityPlanner {
         List<double[]> raw = new ArrayList<>();
         raw.add(new double[]{main.x[i], main.z[i]});
         Set<Long> avoid = new HashSet<>(plan.street.keySet());
-        double heading = Math.atan2(nz, nx) + (rng.nextDouble() - 0.5) * 0.9;   // up to about 25 degrees off square
+        double heading = Math.atan2(nz, nx) + (p.grid && !p.mut(CityParams.MUT_ORGANIC) ? 0 : (rng.nextDouble() - 0.5) * 0.9);   // organic: up to about 25 degrees off square
         for (double[] q : grow(x, z, heading, Double.NaN, Double.NaN, p.branchSteps, avoid)) raw.add(q);
         if (raw.size() < 6) return null;
         CityPlan.Street st = street(1, raw, main.level[i]);
@@ -573,8 +619,11 @@ public final class CityPlanner {
     /** A coastal battery beside the pier root: a 7 × 7 platform with a CBC big cannon on its mount, aimed out to sea, and ammunition. */
     private void battery(int rx, int rz, double dx, double dz, int lev) {
         double nx = -dz, nz = dx;
-        for (int side = 1; side >= -1; side -= 2) {
-            int bx = (int) Math.round(rx + nx * 12 * side - dx * 4), bz = (int) Math.round(rz + nz * 12 * side - dz * 4);
+        // CITY-7: on the street grid the spot 12 along the shore is often a street; a few more spots along it and back from it
+        int[] alongs = {12, 16, 9, 20, 24, 7, 28, 32, 36, 40};
+        for (int tryAt = 0; tryAt < 4 * alongs.length; tryAt++) {
+            int side = tryAt % 2 == 0 ? 1 : -1, along = alongs[(tryAt / 2) % alongs.length], back = tryAt < 2 * alongs.length ? 4 : 10;
+            int bx = (int) Math.round(rx + nx * along * side - dx * back), bz = (int) Math.round(rz + nz * along * side - dz * back);
             boolean ok = true;
             for (int x = bx - 3; x <= bx + 3 && ok; x++)
                 for (int z = bz - 3; z <= bz + 3 && ok; z++)
@@ -912,6 +961,15 @@ public final class CityPlanner {
 
     /** Lots along both sides of a street: a house facing the street, its door on the pavement, where the ground allows. */
     private void lots(CityPlan.Street st, int hw, boolean main, int centre, boolean harbour) {
+        lots(st, hw, main, centre, harbour, false);
+    }
+
+    /**
+     * CITY-7 (user 11-03 "不够像一个城市"): {@code infill} is the second pass over every street once all streets have their lots: the
+     * gaps left in the street walls are filled with whatever fits (more picks, lots cut back to the building's own depth).
+     */
+    private void lots(CityPlan.Street st, int hw, boolean main, int centre, boolean harbour, boolean infill) {
+        boolean flexible = !p.mut(CityParams.MUT_NO_INFILL);
         for (int s = -1; s <= 1; s += 2) {
             int i = 6;                                      // i: where the next lot's near edge starts along the street
             while (i < st.n() - 6) {
@@ -923,15 +981,18 @@ public final class CityPlanner {
                 int[] rect = null;
                 Integer out = null;
                 List<Long> path = new ArrayList<>();
-                for (int attempt = 0; attempt < 3 && rect == null; attempt++) {
+                for (int attempt = 0; attempt < (infill ? 8 : 3) && rect == null; attempt++) {
                 type = CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
-                w = CityHouses.width(type); d = CityHouses.depth(type);
+                w = CityHouses.width(type);
                 ci = i + w / 2;                         // its centre: lots of different widths meet edge to edge
-                if (ci >= st.n() - 6) { overflow = attempt == 0; break; }
+                if (ci >= st.n() - 6) { overflow = attempt == 0 && !infill; if (infill) continue; break; }
                 double nx = -st.dz[ci] * s, nz = st.dx[ci] * s;
                 facing = facing(nx, nz);
                 double off = hw + p.pavement + 1;
                 int px = (int) Math.round(st.x[ci] + nx * off), pz = (int) Math.round(st.z[ci] + nz * off);
+                int full = CityHouses.depth(type), core = flexible ? CityHouses.core(type) : full;
+                for (int dd = full; dd >= core && rect == null; dd = dd > core && dd - 3 < core ? core : dd - 3) {
+                d = dd;
                 int[] base = footprint(px, pz, facing, w, d);
                 // the door opens onto the street. On a slanting street the compass-square lot clips the street: it steps back up to
                 // three cells and a short front path (paved like the pavement, at its level) leads from the door to it (CITY-4)
@@ -951,6 +1012,7 @@ public final class CityPlanner {
                     if (lev == null || !pathFree(path, lev) || !fits(r, facing, terrace) || !relief(r, lev)) continue;
                     rect = r;
                     out = lev;
+                }
                 }
                 }
                 if (overflow) break;

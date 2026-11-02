@@ -1587,6 +1587,9 @@ def catalogue():
     make(warehouse_big, 'harbour', 8, 13)
     make(lambda r, k: gabled(r, k, warehouse=True, gable=r.choice(('spout', 'step'))), 'harbour', 6, 14)
     make(hotel, 'harbour', 2, 15)
+    # CITY-7 infill: narrow houses (4 wide, one bay) that close the last gaps in the street walls
+    for k, n0 in (('main', 20), ('upper', 21), ('branch', 22), ('cliff', 23), ('harbour', 24)):
+        make(lambda r, kk: gabled(r, kk, gable=r.choice(('step', 'spout')), width=4, shop=kk == 'main' and r.random() < 0.5), k, 3, n0)
     # by the square: civic buildings
     make(witte_huis, 'plaza', 2, 16)
     make(post_office, 'plaza', 2, 17)

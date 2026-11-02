@@ -11,13 +11,15 @@ public final class CityParams {
     /** A street stops where it would stand more than this above or below the ground. */
     public int streetCut = 8;
     /** Side streets grow from the main street every this many blocks, up to branchSteps steps of 3 blocks. */
-    public int branchEvery = 26, branchSteps = 18;
+    public int branchEvery = 40, branchSteps = 18;
     /** Central square half size. */
     public int plaza = 7;
     /** A lot is used only where its ground lies within these of the floor. */
     public int maxFill = 5, maxCut = 6;
     /** Free ground round what is built is sloped 1:1 within blendRadius; more than blendFill/blendCut gets a retaining wall. */
     public int blendRadius = 6, blendFill = 4, blendCut = 5;
+    /** CITY-7: streets on a north-south / east-west grid (lots are compass-square: street walls close up). */
+    public boolean grid = true;
     /** Lamp posts every this many blocks along a street, both sides. */
     public int lampEvery = 12;
 
@@ -26,7 +28,11 @@ public final class CityParams {
     public static final int MUT_NO_GRADE = 1, MUT_NARROW = 2, MUT_DOOR_BACK = 3, MUT_OVERLAP = 4, MUT_IGNORE_BLOCKED = 5, MUT_SPARSE = 6, MUT_NO_HARBOUR = 7,
             MUT_NO_NAVAL = 8, MUT_DOCK_OPEN = 9,
             /** CITY-6: template block states are stamped as written for a north-facing lot (not turned with the lot). */
-            MUT_NO_TURN = 10;
+            MUT_NO_TURN = 10,
+            /** CITY-7: one pass of lots at full template depth (gaps in the street walls stay open, as before). */
+            MUT_NO_INFILL = 11,
+            /** CITY-7: winding streets at any heading, as before the grid. */
+            MUT_ORGANIC = 12;
 
     public boolean mut(int m) {
         return mutation == m;
@@ -36,7 +42,7 @@ public final class CityParams {
         CityParams p = new CityParams();
         p.radius = radius; p.streetHalf = streetHalf; p.pavement = pavement; p.maxGrade = maxGrade; p.streetCut = streetCut;
         p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
-        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.mutation = mutation;
+        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.mutation = mutation;
         return p;
     }
 }

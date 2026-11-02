@@ -12,10 +12,10 @@ async function draw(view) {
   const img = new Image(); img.src = '/atlas.png'; await img.decode();
   const c = document.getElementById('c');
   const gl = c.getContext('webgl', {antialias: true, preserveDrawingBuffer: true});
-  const vs = 'attribute vec3 p; attribute vec2 t; attribute vec4 k; uniform mat4 m; varying vec2 vt; varying vec4 vk; varying float d;' +
-    'void main(){ gl_Position = m * vec4(p,1.0); vt = t; vk = k; d = gl_Position.z; }';
-  const fs = 'precision mediump float; uniform sampler2D s; uniform float cut; uniform vec3 fog; varying vec2 vt; varying vec4 vk; varying float d;' +
-    'void main(){ vec4 c = texture2D(s, vt) * vk; if (c.a < cut) discard; gl_FragColor = vec4(mix(c.rgb, fog, clamp(d*0.5+0.5,0.0,1.0)*0.18), c.a); }';
+  const vs = 'attribute vec3 p; attribute vec2 t; attribute vec4 k; uniform mat4 m; uniform float pf; varying vec2 vt; varying vec4 vk; varying float d;' +
+    'void main(){ gl_Position = m * vec4(p,1.0); vt = t; vk = k; d = pf > 0.0 ? gl_Position.w / pf * 2.0 - 1.0 : gl_Position.z; }';
+  const fs = 'precision mediump float; uniform sampler2D s; uniform float cut; uniform vec3 fog; uniform float fogk; varying vec2 vt; varying vec4 vk; varying float d;' +
+    'void main(){ vec4 c = texture2D(s, vt) * vk; if (c.a < cut) discard; gl_FragColor = vec4(mix(c.rgb, fog, clamp(d*0.5+0.5,0.0,1.0)*fogk), c.a); }';
   function sh(type, src) { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; }
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
   const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -50,6 +50,22 @@ async function draw(view) {
     [0, 0, 0, 1]];
   const zs = 2/(zf-zn);   // larger z' is nearer the camera: it maps to smaller depth
   rows[2] = [-zs*R[2][0], -zs*R[2][1], -zs*R[2][2], zs*(R[2][0]*cx+R[2][1]*cy+R[2][2]*cz) + zs*((zf+zn)/2)];
+  let pf = 0, fogk = 0.18;
+  if (view.startsWith('eye:')) {         // perspective from a point: eye:x,y,z,yaw,pitch,fov (street-level views)
+    const e = view.slice(4).split(',').map(Number);
+    const ey = e[3]*Math.PI/180, ep = e[4]*Math.PI/180, f = 1/Math.tan((e[5] || 70)*Math.PI/360), n = 0.3, far = 400;
+    const c1 = Math.cos(ey), s1 = Math.sin(ey), c2 = Math.cos(ep), s2 = Math.sin(ep);
+    const Q = [[c1, 0, -s1], [-s1*s2, c2, -c1*s2], [s1*c2, s2, c1*c2]];
+    const tv = Q.map(r => -(r[0]*e[0] + r[1]*e[1] + r[2]*e[2]));
+    rows[0] = [f/asp*Q[0][0], f/asp*Q[0][1], f/asp*Q[0][2], f/asp*tv[0]];
+    rows[1] = [f*Q[1][0], f*Q[1][1], f*Q[1][2], f*tv[1]];
+    const A = (far+n)/(n-far), B = 2*far*n/(n-far);
+    rows[2] = [A*Q[2][0], A*Q[2][1], A*Q[2][2], A*tv[2] + B];
+    rows[3] = [-Q[2][0], -Q[2][1], -Q[2][2], -tv[2]];
+    pf = far; fogk = 0.55;
+  }
+  gl.uniform1f(gl.getUniformLocation(pr, 'pf'), pf);
+  gl.uniform1f(gl.getUniformLocation(pr, 'fogk'), fogk);
   const M = new Float32Array(16); for (let r=0;r<4;r++) for (let col=0;col<4;col++) M[col*4+r] = rows[r][col];
   gl.uniformMatrix4fv(gl.getUniformLocation(pr, 'm'), false, M);
   const skyc = [${parseInt(sky.slice(1,3),16)}/255, ${parseInt(sky.slice(3,5),16)}/255, ${parseInt(sky.slice(5,7),16)}/255];
@@ -88,10 +104,10 @@ async function draw(view) {
     route.fulfill({ contentType: type, body: fs.readFileSync(f) });
   });
   await page.goto('http://render.local/');
-  const list = views.split(',');
+  const list = views.includes('eye:') ? views.split(';') : views.split(',');
   for (let i = 0; i < list.length; i++) {
     const r = await page.evaluate(v => draw(v), list[i]);
-    const file = list.length === 1 ? out : out.replace(/\.png$/, '-' + list[i] + '.png');
+    const file = list.length === 1 ? out : out.replace(/\.png$/, '-' + (list[i].startsWith('eye:') ? 'eye' + i : list[i]) + '.png');
     await page.locator('#c').screenshot({ path: file });
   }
   await browser.close();

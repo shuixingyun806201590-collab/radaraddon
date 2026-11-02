@@ -57,6 +57,11 @@ final class CityHouses {
     }
 
     /** {door x, door z, outside x, outside z, door y above the floor}: the template's street door; the pavement cell in front of the lot. */
+    /** CITY-7: the building's own depth; the lot may be cut back to it (the back yard shortened) to fit between streets. */
+    static int core(String type) {
+        return template(type).core;
+    }
+
     static int[] door(String type, int[] rect, int facing, boolean back) {
         CityTemplates.Template t = template(type);
         Local l = new Local(rect, facing, 0);
@@ -70,6 +75,7 @@ final class CityHouses {
         Local l = new Local(rect, facing, floor);
         short[] c = t.cells;
         for (int i = 0; i < c.length; i += 4) {
+            if (c[i + 2] >= l.d) continue;                  // CITY-7: a lot cut back to fit the block keeps its building, not all its yard
             int x = l.x(c[i], c[i + 2]), z = l.z(c[i], c[i + 2]);
             Integer kind = plan.streetKind.get(CityPlan.cell(x, z));
             if (kind != null && kind != 1 && kind != 3) continue;   // a step, sill or eave never reaches over a carriageway or the square

@@ -27,6 +27,8 @@ public final class CityTemplates {
         public final String name, kind;
         public final boolean terrace;
         public final int w, d, h, doorX, doorY, doorZ;
+        /** CITY-7: depth of the building itself (beyond it only the back yard): a lot may be cut back to this to fit a block. */
+        public int core;
         /** x, y, z, palette index per cell. */
         public final short[] cells;
 
@@ -86,6 +88,10 @@ public final class CityTemplates {
                 short[] cells = new short[n * 4];
                 for (int i = 0; i < cells.length; i++) cells[i] = in.readShort();
                 Template tp = new Template(t, name, kind, terrace, w, d, h, dx, dy, dz, cells);
+                int core = Math.min(d, dz + 2);
+                for (int i = 0; i < cells.length; i += 4)
+                    if (cells[i + 1] >= 3 && !pal.get(cells[i + 3]).endsWith(":air")) core = Math.max(core, cells[i + 2] + 1);
+                tp.core = Math.min(d, core);
                 ts.add(tp);
                 kinds.computeIfAbsent(kind, k -> new ArrayList<>()).add(tp);
             }

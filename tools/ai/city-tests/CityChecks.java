@@ -77,6 +77,23 @@ public final class CityChecks {
         }
     }
 
+    /** Share of the cells just beyond each street's pavements (dry, inside the town, not another street) that are lots. */
+    static double frontage(Scene s, CityParams p, CityPlan plan) {
+        int built = 0, all = 0;
+        double off = p.streetHalf + p.pavement + 1;
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (CityPlan.Street st : plan.streets)
+            for (int i = 6; i < st.n() - 6; i++)
+                for (int side = -1; side <= 1; side += 2) {
+                    int x = (int) Math.round(st.x[i] - st.dz[i] * side * off), z = (int) Math.round(st.z[i] + st.dx[i] * side * off);
+                    long c = CityPlan.cell(x, z);
+                    if (!seen.add(c) || plan.street.containsKey(c) || s.wet(x, z) || s.ground(x, z) < 63 || Math.hypot(x - s.cx, z - s.cz) > p.radius - 4) continue;
+                    all++;
+                    if (plan.lots.contains(c)) built++;
+                }
+        return all == 0 ? 0 : (double) built / all;
+    }
+
     static void gates(Scene s, CityParams p, CityPlan plan) {
         String n = s.name;
         check(!plan.streets.isEmpty() && plan.houses.size() >= (n.equals("plain") ? 20 : 8), n + ": a town (streets " + plan.streets.size() + ", houses " + plan.houses.size() + ")");
@@ -87,6 +104,10 @@ public final class CityChecks {
             check(plan.houses.size() >= 60 && shared >= plan.houses.size() / 4, n + ": a dense town: 60+ houses, a quarter of them in terraces (" + plan.houses.size() + " houses, " + shared + " sharing a wall)");
         }
         if (plan.streets.isEmpty()) return;
+        // CITY-7 (user 11-03 "不够像一个城市"): street walls - the frontage just beyond the pavements is built up, not gaps of grass
+        double front = frontage(s, p, plan);
+        System.out.printf("  %s frontage built %.0f%%%n", n, front * 100);
+        check(front >= (n.equals("plain") ? 0.65 : 0.55), n + ": CITY-7 street walls: frontage built " + Math.round(front * 100) + "% (plain >= 65%, others >= 55%; winding streets gave 13-36%)");
         // connected: every street / square cell reached from the entry along steps of at most one block
         CityPlan.Street main = plan.streets.get(0);
         long start = CityPlan.cell((int) Math.round(main.x[0]), (int) Math.round(main.z[0]));
@@ -345,8 +366,8 @@ public final class CityChecks {
         if (preview && previews != null) previews.mkdirs();
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {
