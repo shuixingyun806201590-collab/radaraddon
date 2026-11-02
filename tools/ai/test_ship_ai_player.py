@@ -787,7 +787,7 @@ def contracts():
     need("rot.mul(ROT_STAB * inertia * tilt)" in helm and "if (!drive && !buoy) return;" in helm, "VsHelmInducer: righting torque also while only the buoyancy is live")
     need("ShipHelm.buoyancy(l, ship, sid, submersion, draft, taovBuoyant)" in read("ai/ship/ShipPilot.java") and "l.getSeaLevel()" in read("ai/ship/ShipPilot.java"), "ShipPilot measures the draft against the sea level every tick")
     need("Class.forName(\"com.verr1.taov" in read("compat/taov/TaovBuoyancyProbe.java") and "import com.verr1" not in read("compat/taov/TaovBuoyancyProbe.java"), "TaovBuoyancyProbe: reflection only, no hard TAOV reference")
-    need('PROTOCOL = "8"' in net, "ext channel protocol 8 (draft field)")
+    need('PROTOCOL = "8"' in net or 'PROTOCOL = "9"' in net, "ext channel protocol >= 8 (draft field; 9 = RLV-5)")
     need("VsHelmInducer" not in guns and "applyForce" not in guns and "VS2ReflectionHelper.getShipOmega" in guns, "guns touch no physics, only read the hull's yaw rate")
     net = read("network/ExtNetwork.java")
     need("ShipCoreCommandPacket.class" in net, "ext channel carries ShipCoreCommandPacket")

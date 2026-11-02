@@ -33,6 +33,7 @@ if "--root" in sys.argv:
 JAVA = ROOT / "src/main/java/com/yourname/radaraddon"
 MODELS = ROOT / "src/main/resources/assets/radaraddon/models"
 SIM = HERE / "rack_launch_seat/RlvSim.java"
+VISUAL = HERE / "rack_launch_seat/RlvVisualCheck.java"
 fails = 0
 
 
@@ -118,6 +119,22 @@ def run_sim(java_root, label):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def run_visual(java_root):
+    """RLV-5: javac the real RackReleaseVisual (+ ColdEject) with RlvVisualCheck and run it."""
+    work = Path(tempfile.mkdtemp(prefix="rlv5-"))
+    try:
+        srcs = [java_root / "ColdEject.java", java_root / "RackReleaseVisual.java"]
+        if not all(x.exists() for x in srcs):
+            return None
+        r = subprocess.run([javac(), "-encoding", "UTF-8", "-nowarn", "-d", str(work / "c")] + [str(x) for x in srcs]
+                           + [str(VISUAL)], capture_output=True, text=True)
+        if r.returncode != 0:
+            return None
+        return subprocess.run(["java", "-cp", str(work / "c"), "RlvVisualCheck"], capture_output=True, text=True, timeout=120)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def seat_from_source(java_root):
     s = (java_root / "bread/procedures/RackSeat.java")
     if not s.exists():
@@ -184,6 +201,14 @@ def wiring_rows(java_root):
     nudge = body(bmv, "private static void nudgeOffLaunchHull(Entity entity)")
     blocked = body(rvl, "public static boolean ejectPathBlocked(", "\n    }\n")
     rend = rd("bread/client/renderer/AamMissileRender.java")
+    ext = rd("network/ExtNetwork.java")
+    pkt = rd("network/RackReleasePacket.java")
+    rvc = rd("client/RackReleaseVisualClient.java")
+    guard = rd("client/ClientDisconnectGuard.java")
+    flush = body(ads, "public static void flushLaunchDirSync(Entity missile)", "\n    }\n")
+    stamp = body(ads, "private static boolean stampReleaseVisual(", "\n    }\n")
+    enc = re.findall(r"buf\.write(\w+)\(", pkt)
+    dec = re.findall(r"buf\.read(\w+)\(", pkt)
     near_client = body(rd("vs2/ShipVoxelNear.java"), "public static boolean anyShipNearClient(")
     sam_mount = rd("bread/cannon/AntiairLauncherMountFire.java")
     contraption = rd("bread/cannon/RackMunitionLaunch.java")
@@ -228,7 +253,7 @@ def wiring_rows(java_root):
         ("if (!entity.getPersistentData().contains(NBT_RACK_BLOCK)) {" in ctx, "2c: rack block stamped once at launch"),
         ('"radaraddon_rack_block"' in bmv and '"launch_ship"' in bmv, "NBT: new key only; old keys unchanged"),
         ("if (seatEject && isAamMissile(missile)) {" in mark
-         and "BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked);" in mark
+         and "BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked)" in mark
          and "BreadMissileVsSafety.applyLaunchInertiaNow(missile);" in mark,
          "RLV-3/4: markFromRack cold-ejects only seat-spawned AAMs; everything else keeps the rail inertia"),
         ("markFromRack(missile, level, rackPos, worldShootDir, false);" in mark_pub
@@ -250,6 +275,21 @@ def wiring_rows(java_root):
          "RLV-4: client ignition follows the server's synced no-gravity flag, not a fixed 10 ticks (review #4)"),
         ("clientLitTick(entity)" in rend and "IGNITE_BLEND_TICKS" in rend and "sink(" in rend,
          "RLV-4: model eases from rack attitude to flight path at ignition, nose sinks slightly in freefall (review #3)"),
+        ('PROTOCOL = "9"' in ext and "RackReleasePacket::encode, RackReleasePacket::decode, RackReleasePacket::handle" in ext
+         and "NetworkDirection.PLAY_TO_CLIENT" in ext[ext.find("RackReleasePacket::encode"):],
+         "RLV-5: ext channel protocol 8 -> 9, RackReleasePacket registered last, server -> client"),
+        ([e.replace("VarInt", "V").replace("Byte", "B") for e in enc]
+         == [d.replace("VarInt", "V").replace("UnsignedByte", "B") for d in dec] and len(enc) == 9,
+         "RLV-5: packet encode/decode field order matches (9 fields)"),
+        ("ejected = stampReleaseVisual(missile, level, rackPos, cfg);" in mark and "if (!ejected)" in mark
+         and "if (id == 0L) return false;" in stamp and "RackSeat.DROP_Y" in stamp,
+         "RLV-5: only ship-borne cold-ejected rounds are drawn glued; their server puff moves to the client"),
+        ("sendReleaseVisual(missile);" in flush, "RLV-5: sent with the launch-dir sync after the round is tracked"),
+        ("RackReleaseVisualClient.apply(poseStack, entity, partialTicks, yRot, xRot)" in rend
+         and "shipyardPosToWorld(ship, s.seatX(), s.seatY() - drop, s.seatZ())" in rvc
+         and "RackReleaseVisual.realWeight(" in rvc and "catch (RuntimeException e)" in rvc
+         and '"com.yourname.radaraddon.client.RackReleaseVisualClient", "clear"' in guard,
+         "RLV-5: AAM renderer draws the round at the DRAWN pylon (VS render transform), hands over by ignition, cleared on logout"),
         ("applyLaunchInertiaWith(entity, nbt, shipVelMps, true);" in eject
          and "ColdEject.releaseVelocity(" in eject and "NBT_COLD_EJECT" in eject and "setPos(" not in eject,
          "RLV-3: slow / ground platforms keep the rail launch; ejected rounds get no 0.55-block jump"),
@@ -276,6 +316,15 @@ def main():
                 print("  " + line[:400])
         check(r.returncode == 0 and "SIM PASS" in out,
               f"sim: RlvSim {sum(1 for l in out.splitlines() if l.startswith('PASS'))} checks pass")
+    rv = run_visual(JAVA)
+    if rv is None:
+        check(False, "visual: RackReleaseVisual missing or does not compile")
+    else:
+        for line in rv.stdout.splitlines():
+            if line.startswith(("FAIL", "PASS lag", "PASS baseline")):
+                print("  " + line[:200])
+        check(rv.returncode == 0 and "VISUAL PASS" in rv.stdout,
+              f"visual: RlvVisualCheck {sum(1 for l in rv.stdout.splitlines() if l.startswith('PASS'))} checks pass")
     for ok, what in wiring_rows(JAVA):
         check(ok, what)
 
@@ -285,6 +334,8 @@ def main():
         try:
             for f in ["LaunchClearance.java", "ShipRigidMotion.java", "ColdEject.java", "AamDropSafe.java",
                       "vs2/ShipVoxelNear.java", "bread/client/renderer/AamMissileRender.java",
+                      "RackReleaseVisual.java", "network/ExtNetwork.java", "network/RackReleasePacket.java",
+                      "client/RackReleaseVisualClient.java", "client/ClientDisconnectGuard.java",
                       "bread/cannon/AntiairLauncherMountFire.java", "bread/cannon/RackMunitionLaunch.java",
                       "BreadMissileVsSafety.java",
                       "MissileGuidanceSystem.java", "LaserPodRackFire.java"]:
@@ -335,8 +386,8 @@ def main():
     mutant("rack block not wired", "BreadMissileVsSafety.java", "if (hitsOwnRackBlock(projectile, hit)) {",
            "if (false) {", wiring_bad)
     mutant("rail launch kept for AAMs", "AamDropSafe.java",
-           "BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked);",
-           "BreadMissileVsSafety.applyLaunchInertiaNow(missile);", wiring_bad)
+           "BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked)",
+           "false", wiring_bad)
     mutant("SAM mount / contraption eject too", "AamDropSafe.java", "if (seatEject && isAamMissile(missile)) {",
            "if (isColdLaunchMissile(missile)) {", wiring_bad)
     mutant("eject ignores the drop path", "BreadMissileVsSafety.java", "ColdEject.allowed(add.length(), -down.y, pathBlocked)",
@@ -351,6 +402,17 @@ def main():
     mutant("ignition turns halfway", "ColdEject.java", "IGNITE_ALIGN = 0.2;", "IGNITE_ALIGN = 0.5;", sim_bad)
     mutant("eject pushes along the rack", "ColdEject.java", "return new double[] { px + dx / l * EJECT_BPT, py + dy / l * EJECT_BPT, pz + dz / l * EJECT_BPT };",
            "return new double[] { px, py, pz + 2.32 };", sim_bad)
+    def visual_bad(tmp):
+        rr = run_visual(tmp)
+        return rr is None or rr.returncode != 0
+
+    mutant("visual: never glued", "RackReleaseVisual.java", "if (t <= start) return end <= 0.0 ? 1.0 : 0.0;",
+           "if (t <= start) return 1.0;", visual_bad)
+    mutant("visual: hand-over after ignition", "RackReleaseVisual.java", "if (t >= end) return 1.0;",
+           "if (t >= end + BLEND_TICKS) return 1.0;", visual_bad)
+    mutant("visual: renderer not hooked", "bread/client/renderer/AamMissileRender.java",
+           "RackReleaseVisualClient.apply(poseStack, entity, partialTicks, yRot, xRot)", "null", wiring_bad)
+    mutant("visual: ext protocol not bumped", "network/ExtNetwork.java", 'PROTOCOL = "9"', 'PROTOCOL = "8"', wiring_bad)
     mutant("bombs take the hold", "BreadMissileVsSafety.java", "if (BombDropSafe.isDropTagged(entity)) return false;",
            "", wiring_bad)
 

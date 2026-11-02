@@ -91,3 +91,36 @@
 - `test_rack_launch_seat` PASS：仿真 30 项、接线 27 项、变异 21 个全抓到；4dcbf036 上 FAIL 17 项。
 - 回归：`launch_ctx_once`、`hull_contact_fuze`、`eo_weapons`、`pbk500_lifecycle`、`munition_farflight_runtime`、`vls_gps_heading`、`naval_gun_fixes`、`ai_missile_fuze`、`munition_same_launcher`、`named_aam_damage`、`cannon_missile_contact`、`norden_bombsight` 全过；`acm_r2_*` 写死 Windows JDK 路径，基线同样跑不了。
 - 运行未验。实机检查：同 RLV-3 第 4 段，另加：①载机在本机附近高速机动时弹不消失、不卡住、尾焰从点火起一直在；②第 8 tick 无停顿；③把挂架点火延迟调到 20/40 tick，尾焰与姿态变化和服务端一致；④机背挂架、倒飞、停在开动的航母上发射走滑轨，不进船体；⑤舰载防空发射座在航行中发射正常。
+
+---
+
+# RLV-5 画面：弹在"画出来的飞机"上脱离（用户 11-02："目前主要是视觉效果的问题，而不是数值问题"）
+
+- 基线：`integrate-20261014@6d5aaff8`（含 RLV-4 e496baaf）｜分支 `feat/rack-launch-seat`
+- 审查：整合会话；碰网络协议（ext 8→9），按 AGENTS 须双端同 jar 全退再进。
+
+## 根因（画面层）
+飞机由 VS 客户端按自己的渲染插值（renderTransform）画；弹是普通实体，按位置包 + 箭矢预测 + 实体插值画。两条时钟差 1–3 tick，60 m/s 时弹相对挂架错开 3–9 格。服务端里弹确实挂在挂架下，画面却在挂架前方/旁边——服务端数值改不掉这个。服务端在世界坐标喷的冷发射白烟同理会落在画出来的飞机前方。
+
+## 做法（只改画面，服务端判定不变）
+- 新纯类 `RackReleaseVisual`：下坠量 `drop(t)=0.2t+0.025t²`（与弹射一致）、交接权重 `realWeight`（点火前 6 tick 起 smoothstep，点火时 =1）、机头下沉、包校验。
+- 新包 `network/RackReleasePacket`（ext 通道，协议 8→9，最后注册，服务端→客户端）：实体 id、船 id、座位船坞坐标、挂架轴（船坞）、点火 tick。`AamDropSafe.markFromRackSeat` 冷弹射成功且挂架在船上时记 NBT（`radaraddon_rv_ship`、`radaraddon_rv`），在 `flushLaunchDirSync`（实体已被追踪后）发出。地面挂架不发（地面和弹同一时钟）。
+- 客户端 `client/RackReleaseVisualClient` + 顶层 record `RackReleaseState`：`AamMissileRender.applyPose` 里，点火前把弹画在 `VS2ReflectionHelper.shipyardPosToWorld(船, 座位 − drop)`（客户端用 renderTransform，与画出来的飞机同一变换），机头沿画出来的挂架轴、缓慢下沉；点火前 6 tick 平滑交接到实体真实位置与朝向，点火时正好在实体上（尾焰从实体位置生成）。冷发射白烟改由客户端在画出来的挂架座生成，服务端只给非弹射（滑轨）发射喷烟。VS 反射失败、船未加载 → 照旧画实体。登出时清空。
+- 协议钉死的测试：`test_rcws_world_aim`、`test_ship_ai_player` 改为接受 8 或 9。
+
+## 验证
+- 编译未跑（无 libs）；改动文件 javac 无语法错误。
+- `test_rack_launch_seat` PASS：新增 `RlvVisualCheck`（javac 真实 `RackReleaseVisual`）14 项——渲染延迟 0/1/2/3 tick 时，脱离那一帧弹都画在挂架座、点火时正好在实体上、每帧相对飞机位移 ≤0.093 格；对照：不做时延迟 3 tick 弹画在挂架前 9 格。接线 32 项、变异 25 个全抓到；6d5aaff8 上 FAIL 10 项。
+- 回归：引用 ExtNetwork 的 `ir_seeker_r2`、`rcws_world_aim`、`ship_ai_player` 过；`arm_pilot_lock`、`kh38_network`、`naval_gun_reset`、`tel_gunner` 与基线同样失败；`launch_ctx_once`、`hull_contact_fuze`、`named_aam_damage`、`cannon_missile_contact`、`norden_bombsight`、`munition_same_launcher` 过。
+- 运行未验。
+
+## 实机检查
+1. 60 / 100 m/s 平飞、加力、转弯中发射近/中/远空空弹：弹从挂架座位原地脱离、往下掉，不在挂架前方或旁边出现；白烟在挂架座。
+2. 点火前约 0.3 秒弹平滑过渡（可能略向前滑），点火时尾焰从弹尾出。
+3. 第三人称绕着飞机看、低帧率（30 fps）下各发几发。
+4. 地面挂架、低速/停机滑轨发射：表现同 RLV-4。
+5. 只升级一端时，ext 通道协议不一致会拒绝连接：须双端同 jar。
+
+## 已知限制
+- 交接段（点火前 6 tick）弹会从"画出来的位置"滑到实体位置；渲染延迟越大滑得越多（延迟 3 tick 约 9 格 / 0.3 秒）。如果实机明显，可把交接放到点火后并把尾焰也偏移，需另改 trail 过程。
+- 晚进入追踪范围的玩家收不到包，照旧画实体。

@@ -42,6 +42,7 @@ public final class ClientDisconnectGuard {
         } catch (Throwable ignored) {
         }
         invokeStatic("com.yourname.radaraddon.client.display.SearchPpiPainter", "forgetAll");
+        invokeStatic("com.yourname.radaraddon.client.RackReleaseVisualClient", "clear");
         invokeStatic("com.yourname.radaraddon.client.display.SensorFeedCache", "clearAll");
         invokeStatic("com.yourname.radaraddon.client.display.ThreatDesktop", "clearAllSessions");
         invokeStatic("com.yourname.radaraddon.client.display.PeriscopeFeedCapture", "clearAllForDisconnect");

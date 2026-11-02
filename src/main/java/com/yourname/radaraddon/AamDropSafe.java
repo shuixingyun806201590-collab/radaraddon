@@ -192,10 +192,13 @@ public final class AamDropSafe {
         BreadMissileVsSafety.rememberLaunchContextAt(missile, rackPos);
         // RLV-3: from a flying platform the round is ejected (platform velocity + 4 m/s away from the hull) instead of
         // being shot out along the rack at +40 m/s; slow / ground platforms keep the rail launch inside this call.
+        boolean ejected = false;
         if (seatEject && isAamMissile(missile)) {
             Vec3 down = RackVsLaunch.shipDownWorld(level, rackPos);
             boolean blocked = RackVsLaunch.ejectPathBlocked(level, rackPos, missile.position(), down, launchDir(missile));
-            BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked);
+            if (BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked)) {
+                ejected = stampReleaseVisual(missile, level, rackPos, cfg);
+            }
         } else {
             BreadMissileVsSafety.applyLaunchInertiaNow(missile);
         }
@@ -204,7 +207,9 @@ public final class AamDropSafe {
         reassertLaunchLook(missile, true);
         BreadMissileVsSafety.snapOldTransform(missile);
         trackFreefall(missile);
-        com.yourname.radaraddon.bread.procedures.RackLaunchFx.coldEject(missile);
+        // RLV-5: an ejected round's puff is drawn by the client at the DRAWN pylon (RackReleaseVisualClient); a
+        // server world-space puff lands ahead of the drawn aircraft by its speed x the draw lag.
+        if (!ejected) com.yourname.radaraddon.bread.procedures.RackLaunchFx.coldEject(missile);
         RackVsLaunch.logEntityOrient("markFromRack", missile, rackPos, worldShootDir);
         if (!level.isClientSide()) {
             if (missile.isAddedToWorld()) {
@@ -215,9 +220,48 @@ public final class AamDropSafe {
         }
     }
 
+    /** RLV-5: what the client needs to draw the round in its aircraft's frame (see RackReleaseVisual). */
+    private static final String NBT_RV_SHIP = "radaraddon_rv_ship";
+    private static final String NBT_RV = "radaraddon_rv";
+
+    /** @return true when the client will draw this round (and its eject puff) in the aircraft's frame. */
+    private static boolean stampReleaseVisual(Entity missile, Level level, BlockPos rackPos, AamRackSettings.Data cfg) {
+        Object ship = RackVsLaunch.shipAt(level, rackPos);
+        long id = ship != null ? com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(ship) : 0L;
+        if (id == 0L) return false; // ground rack: the round and the ground are drawn on the same clock
+        net.minecraft.core.Direction face = RackVsLaunch.facing(level.getBlockState(rackPos));
+        double ax = face.getStepX(), ay = face.getStepY() + AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()), az = face.getStepZ();
+        double al = Math.sqrt(ax * ax + ay * ay + az * az);
+        if (al < 1.0e-6) return false;
+        CompoundTag v = new CompoundTag();
+        v.putDouble("sx", rackPos.getX() + 0.5);
+        v.putDouble("sy", rackPos.getY() + com.yourname.radaraddon.bread.procedures.RackSeat.DROP_Y);
+        v.putDouble("sz", rackPos.getZ() + 0.5);
+        v.putFloat("ax", (float) (ax / al));
+        v.putFloat("ay", (float) (ay / al));
+        v.putFloat("az", (float) (az / al));
+        missile.getPersistentData().putLong(NBT_RV_SHIP, id);
+        missile.getPersistentData().put(NBT_RV, v);
+        return true;
+    }
+
+    /** RLV-5: sent with the launch-dir sync, i.e. once the round is tracked. */
+    private static void sendReleaseVisual(Entity missile) {
+        CompoundTag nbt = missile.getPersistentData();
+        if (!nbt.contains(NBT_RV) || missile.tickCount > 2) return;
+        CompoundTag v = nbt.getCompound(NBT_RV);
+        com.yourname.radaraddon.network.ExtNetwork.CHANNEL.send(
+                PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> missile),
+                new com.yourname.radaraddon.network.RackReleasePacket(missile.getId(), nbt.getLong(NBT_RV_SHIP),
+                        v.getDouble("sx"), v.getDouble("sy"), v.getDouble("sz"),
+                        v.getFloat("ax"), v.getFloat("ay"), v.getFloat("az"),
+                        Math.min(AamRackSettings.IGNITE_MAX, freefallTicks(missile))));
+    }
+
     /** 实体已进世界后发送挂架朝向（PersistentData 不同步） */
     public static void flushLaunchDirSync(Entity missile) {
         if (missile == null || missile.level() == null || missile.level().isClientSide()) return;
+        sendReleaseVisual(missile);
         CompoundTag nbt = missile.getPersistentData();
         Vec3 d = launchDir(missile);
         if (d == null) {

@@ -49,6 +49,12 @@ public final class AamMissileRender {
             yRot = flightYaw;
             xRot = flightPitch;
         }
+        // RLV-5: a cold-ejected round is drawn in its aircraft's drawn frame until the motor lights.
+        var glued = com.yourname.radaraddon.client.RackReleaseVisualClient.apply(poseStack, entity, partialTicks, yRot, xRot);
+        if (glued != null) {
+            yRot = glued.yRot();
+            xRot = glued.xRot();
+        }
         poseStack.mulPose(Axis.YP.rotationDegrees(yRot - 90f));
         poseStack.mulPose(Axis.ZP.rotationDegrees(90f + xRot));
     }
