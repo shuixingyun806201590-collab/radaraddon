@@ -43,7 +43,7 @@ public class Missile2rackgoProcedure {
 		double fromY = 0;
 		// 导弹实体生成后由 WeaponFlightChunkSupport 挂临时票。
 		AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(world, BlockPos.containing(x, y, z));
-		RackLaunchSpawn launch = RackVsLaunch.resolve(world, x, y, z, 2.6, -1.0,
+		RackLaunchSpawn launch = RackVsLaunch.resolveSeat(world, x, y, z,
 				AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()));
 		Vec3 seeker = RackVsLaunch.seekerBoresight(world, x, y, z);
 		fromX = launch.x();

@@ -154,6 +154,7 @@ public final class AamDropSafe {
         reassertLaunchLook(missile, true);
         BreadMissileVsSafety.snapOldTransform(missile);
         trackFreefall(missile);
+        com.yourname.radaraddon.bread.procedures.RackLaunchFx.coldEject(missile);
         RackVsLaunch.logEntityOrient("markFromRack", missile, rackPos, worldShootDir);
         if (!level.isClientSide()) {
             if (missile.isAddedToWorld()) {
@@ -341,6 +342,7 @@ public final class AamDropSafe {
         FREEFALL_ACTIVE.remove(missile.getId());
         if (missile.tickCount == ff + 1) {
             kickstartAfterFreefall(missile);
+            com.yourname.radaraddon.bread.procedures.RackLaunchFx.ignite(missile, launchDir(missile));
         }
         if (!missile.level().isClientSide()) {
             missile.setNoGravity(true);

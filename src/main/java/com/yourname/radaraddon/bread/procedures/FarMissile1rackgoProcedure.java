@@ -36,7 +36,7 @@ public class FarMissile1rackgoProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
         if (!(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(live)) return;
 		AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(world, BlockPos.containing(x, y, z));
-		RackLaunchSpawn launch = RackVsLaunch.resolve(world, x, y, z, 2.6, -1.0,
+		RackLaunchSpawn launch = RackVsLaunch.resolveSeat(world, x, y, z,
 				AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()));
 		Vec3 seeker = RackVsLaunch.seekerBoresight(world, x, y, z);
 		double fromX = launch.x();

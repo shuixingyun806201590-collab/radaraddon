@@ -36,7 +36,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 public class CloseMissile1rackgoProcedure {
 	public static boolean execute(LevelAccessor world, double x, double y, double z) {
 		AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(world, BlockPos.containing(x, y, z));
-		RackLaunchSpawn launch = RackVsLaunch.resolve(world, x, y, z, 2.6, -1.0,
+		RackLaunchSpawn launch = RackVsLaunch.resolveSeat(world, x, y, z,
 				AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()));
 		Vec3 seeker = RackVsLaunch.seekerBoresight(world, x, y, z);
 		double fromX = launch.x();

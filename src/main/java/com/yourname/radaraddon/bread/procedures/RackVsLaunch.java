@@ -191,6 +191,14 @@ public final class RackVsLaunch {
     }
 
     /**
+     * RLV-2：导弹挂架从挂架座（模型上弹体所在处）出生，而不是前 2.6、下 1 格。射向/俯仰与 {@link #resolve} 相同。
+     * 出生点在本舰挂架方块内：出膛穿模由 {@code BreadMissileVsSafety.wantsLaunchNoclip} 的净空检查结束。
+     */
+    public static RackLaunchSpawn resolveSeat(LevelAccessor world, double x, double y, double z, double pitchBias) {
+        return resolve(world, x, y, z, RackSeat.ALONG, RackSeat.DROP_Y, pitchBias);
+    }
+
+    /**
      * 垂发：先把单元格变到世界，再沿船体 +Y（世界 up）出管。
      * 禁止在船坞坐标上 {@code getBlockState} 再变换——陆基会被旁边船 AABB 误变换，船上则常采到主世界空气提前停。
      */

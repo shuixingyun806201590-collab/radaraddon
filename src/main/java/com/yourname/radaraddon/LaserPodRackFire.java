@@ -127,7 +127,7 @@ public final class LaserPodRackFire {
 
         playMissileLaunch(sl, rackPos);
 
-        RackLaunchSpawn launch = RackVsLaunch.resolve(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ(), 2.6, -1.0, 0.05);
+        RackLaunchSpawn launch = RackVsLaunch.resolveSeat(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ(), 0.05);
         AbstractArrow missile = new MissiletansheEntity(MianbaosModernwarfareModEntities.MISSILETANSHE.get(), sl);
         missile.setBaseDamage(20);
         missile.setKnockback(5);

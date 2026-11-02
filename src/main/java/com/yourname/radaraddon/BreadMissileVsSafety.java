@@ -79,6 +79,11 @@ public final class BreadMissileVsSafety {
 	private static final String NBT_NOCLIP = "radaraddon_launch_noclip";
 	public static final String NBT_AABB_PASS_UNTIL = "radaraddon_aabb_pass_until";
 	public static final String NBT_AABB_SHIP = "radaraddon_aabb_ship";
+	/** RLV-2: rack / muzzle block the round was launched from (BlockPos.asLong). New key; written once. */
+	public static final String NBT_RACK_BLOCK = "radaraddon_rack_block";
+	/** RLV-2: per-tick cache of the hull clearance probe (game time, result). */
+	private static final String NBT_CLEAR_T = "radaraddon_clear_t";
+	private static final String NBT_CLEAR_V = "radaraddon_clear_v";
 	private static final Map<UUID, ResourceKey<Level>> LAUNCH_NOCLIP = new ConcurrentHashMap<>();
 	/** 客户端无 launch_ship 同步：出膛期间本地 noclip，避免 VS 碰撞在本机改方块。 */
 	private static final Map<UUID, Entity> CLIENT_NOCLIP = new ConcurrentHashMap<>();
@@ -126,6 +131,9 @@ public final class BreadMissileVsSafety {
 		if (entity == null || entity.level().isClientSide()) return;
 		rememberLaunchContext(entity);
 		if (rackOrMuzzle == null || !(entity.level() instanceof ServerLevel sl)) return;
+		if (!entity.getPersistentData().contains(NBT_RACK_BLOCK)) {
+			entity.getPersistentData().putLong(NBT_RACK_BLOCK, rackOrMuzzle.asLong());
+		}
 		if (com.yourname.radaraddon.wingman.WingmanContactRegistry.isWingmanId(
 				entity.getPersistentData().getLong(NBT_LAUNCH_SHIP))) {
 			return;
@@ -617,11 +625,60 @@ public final class BreadMissileVsSafety {
 			return entity.tickCount < window || occupyingLaunchShip(entity);
 		}
 		if (entity.tickCount < EJECT_NOCLIP_TICKS || occupyingLaunchShip(entity)) return true;
+		if (holdForHullClearance(entity)) return true;
 		if (entity instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity
 				&& entity.tickCount < com.yourname.radaraddon.ordnance.OrdinanceBallisticFlight.airborneSafeTicks(entity)) {
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * RLV-2: a rack round (spawned at its seat, inside its own pylon) keeps noclip after {@link #EJECT_NOCLIP_TICKS}
+	 * until no launch-ship voxel is within {@link LaunchClearance#RADIUS} of its body (one body length ahead/behind
+	 * along its velocity), against the hull pose of THIS tick plus a sweep for the physics thread's lead. Capped at
+	 * {@link LaunchClearance#MAX_HOLD_TICKS}. Ground launches (no ship) and non-rack rounds keep the old window.
+	 * Server only: the client has no launch ship (its noclip ends at the plain window, as before).
+	 */
+	static boolean holdForHullClearance(Entity entity) {
+		if (entity == null || !(entity.level() instanceof ServerLevel sl)) return false;
+		CompoundTag nbt = entity.getPersistentData();
+		if (!nbt.contains(NBT_RACK_BLOCK)) return false;
+		long launch = launchShipId(entity);
+		if (launch == 0L || com.yourname.radaraddon.wingman.WingmanContactRegistry.isWingmanId(launch)) return false;
+		boolean clear;
+		long now = sl.getGameTime();
+		if (nbt.contains(NBT_CLEAR_T) && nbt.getLong(NBT_CLEAR_T) == now) {
+			clear = nbt.getBoolean(NBT_CLEAR_V);
+		} else if (entity.tickCount < EJECT_NOCLIP_TICKS || entity.tickCount >= LaunchClearance.MAX_HOLD_TICKS) {
+			clear = true; // not probed: the plain window / cap decides
+		} else {
+			clear = hullClear(sl, entity, launch);
+			nbt.putLong(NBT_CLEAR_T, now);
+			nbt.putBoolean(NBT_CLEAR_V, clear);
+		}
+		return LaunchClearance.holdNoclip(entity.tickCount, true, clear);
+	}
+
+	private static boolean hullClear(ServerLevel sl, Entity entity, long launch) {
+		Vec3 p = entity.position();
+		Vec3 v = entity.getDeltaMovement();
+		// Unpowered rounds fall (noclip adds ARROW_GRAVITY itself); a motor's push is not predicted.
+		double g = entity.isNoGravity() ? 0.0 : -ARROW_GRAVITY;
+		double[] seg = LaunchClearance.segments(p.x, p.y, p.z, v.x, v.y, v.z, 0.0, g, 0.0,
+				com.yourname.radaraddon.vs2.ShipVoxelNear.motion(sl, launch));
+		return !com.yourname.radaraddon.vs2.ShipVoxelNear.any(sl, launch, seg, LaunchClearance.RADIUS);
+	}
+
+	/** RLV-2 2c: a ground rack (no launch ship) does not hit the block it was launched from. */
+	public static boolean hitsOwnRackBlock(Entity projectile, HitResult hit) {
+		if (projectile == null || hit == null || hit.getType() != HitResult.Type.BLOCK
+				|| !(hit instanceof BlockHitResult bhr)) {
+			return false;
+		}
+		CompoundTag nbt = projectile.getPersistentData();
+		if (!nbt.contains(NBT_RACK_BLOCK) || launchShipId(projectile) != 0L) return false;
+		return bhr.getBlockPos().asLong() == nbt.getLong(NBT_RACK_BLOCK);
 	}
 
 	public static boolean isVlsLike(Entity entity) {
@@ -895,6 +952,10 @@ public final class BreadMissileVsSafety {
 		rememberLaunchContext(projectile);
 
 		if (isOwnShipHit(projectile, hit)) return true;
+		if (hitsOwnRackBlock(projectile, hit)) {
+			unstickLaunchCollision(projectile);
+			return true;
+		}
 		if (isPodRocket(projectile) && projectile.tickCount < armingTicks(projectile)) {
 			if (level instanceof ServerLevel fuseLevel
 					&& dudOnForeignHull(projectile, hit, shipIdFromHit(fuseLevel, hit), launchShipId(projectile))) {
@@ -1047,7 +1108,23 @@ public final class BreadMissileVsSafety {
 		if (launch != 0L && occupyingShip(level, pos, vel, launch)) return true;
 		long spawnShip = spawnShipId(entity);
 		if (spawnShip != 0L && spawnShip != launch && occupyingShip(level, pos, vel, spawnShip)) return true;
-		return false;
+		return ownShipBlastWindow(entity, pos, launch);
+	}
+
+	/**
+	 * RLV-2 2b: for 5 s after launch a blast with a launch-ship voxel within {@link LaunchClearance#RADIUS} (hull pose
+	 * of this tick, swept back for the physics lead) is the launch ship's own and does not count. Needs a launch
+	 * ship stamped at launch (rack / muzzle), so a target is never mistaken for it (11-01 lesson).
+	 */
+	static boolean ownShipBlastWindow(Entity entity, Vec3 pos, long launch) {
+		if (launch == 0L || !(entity.level() instanceof ServerLevel sl)) return false;
+		if (!LaunchClearance.ownBlastWindow(entity.tickCount) || entity.getPersistentData().getBoolean(NBT_CTX_LATE)) {
+			return false;
+		}
+		if (com.yourname.radaraddon.wingman.WingmanContactRegistry.isWingmanId(launch)) return false;
+		double[] seg = LaunchClearance.blastSegments(pos.x, pos.y, pos.z,
+				com.yourname.radaraddon.vs2.ShipVoxelNear.motion(sl, launch));
+		return com.yourname.radaraddon.vs2.ShipVoxelNear.any(sl, launch, seg, LaunchClearance.RADIUS);
 	}
 
 	public static long spawnShipId(Entity entity) {

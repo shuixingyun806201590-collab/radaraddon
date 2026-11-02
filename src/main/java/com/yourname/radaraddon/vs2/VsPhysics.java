@@ -143,6 +143,16 @@ public final class VsPhysics {
       ServerLevel yard = ship == null ? null : VS2ReflectionHelper.getShipyardLevel(ship);
       return yard != null ? yard : fallback;
    }
+   /** Centre-of-mass linear velocity (world, blocks/s); ZERO when unknown. */
+   public static Vec3 linearVelocity(@Nullable Object ship) {
+      Vec3 v = ship == null ? null : VS2ReflectionHelper.getShipVelocity(ship);
+      return v == null ? Vec3.ZERO : v;
+   }
+   /** Angular velocity (world, rad/s); ZERO when unknown. */
+   public static Vec3 angularVelocity(@Nullable Object ship) {
+      Vec3 w = ship == null ? null : VS2ReflectionHelper.getShipOmega(ship);
+      return w == null ? Vec3.ZERO : w;
+   }
    public static Vec3 pointVelocity(Object ship, Vec3 worldPoint) {
       return ship == null ? Vec3.ZERO : VS2ReflectionHelper.getPointWorldVelocity(ship, worldPoint);
    }
