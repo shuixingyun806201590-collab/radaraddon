@@ -513,6 +513,8 @@ public final class BreadMissileVsSafety {
 
 	/** RLV-3: this round was cold-ejected (no rail boost); AamDropSafe uses it for the freefall drag and ignition. */
 	public static final String NBT_COLD_EJECT = "radaraddon_cold_eject";
+	/** RLV-6: slide speed along the rack axis given at release (b/t); the client draws it (RackReleasePacket). */
+	public static final String NBT_COLD_SLIDE = "radaraddon_cold_slide";
 
 	/**
 	 * RLV-3 cold eject (rack AAMs, called instead of {@link #applyLaunchInertiaNow} before {@code addFreshEntity}): from a
@@ -529,11 +531,14 @@ public final class BreadMissileVsSafety {
 		Vec3 shipVelMps = platformVelocityMps(entity);
 		Vec3 add = shipVelMps.scale(1.0 / 20.0);
 		Vec3 down = downWorld == null || downWorld.lengthSqr() < 1.0e-10 ? new Vec3(0.0, -1.0, 0.0) : downWorld.normalize();
-		if (!ColdEject.allowed(add.length(), -down.y, pathBlocked) || axis == null || axis.lengthSqr() < 1.0e-8) {
+		if (!ColdEject.allowed(-down.y, pathBlocked) || axis == null || axis.lengthSqr() < 1.0e-8) {
 			applyLaunchInertiaWith(entity, nbt, shipVelMps, true);
 			return false;
 		}
-		double[] v = ColdEject.releaseVelocity(add.x, add.y, add.z, down.x, down.y, down.z);
+		Vec3 ax = axis.normalize();
+		double slide = ColdEject.slideBpt(add.dot(ax));
+		double[] v = ColdEject.releaseVelocity(add.x, add.y, add.z, down.x, down.y, down.z, ax.x, ax.y, ax.z, slide);
+		nbt.putDouble(NBT_COLD_SLIDE, slide);
 		nbt.putDouble(NBT_VS_SPD, add.length());
 		entity.setDeltaMovement(v[0], v[1], v[2]);
 		entity.hasImpulse = true;

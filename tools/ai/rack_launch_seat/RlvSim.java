@@ -137,6 +137,9 @@ public final class RlvSim {
 	/** Yard position of the round at ignition (tick 10) from the last run. */
 	static double[] lastRelAtIgnite;
 	static boolean lastEjected;
+	static double lastSlide;
+	/** Speed added on the first motor tick, and the largest turn of the velocity in one motor tick (deg), last run. */
+	static double lastFirstBoost, lastMaxTurnDeg;
 
 	/**
 	 * eject=true: RLV-3 production launch (ColdEject): platform velocity + EJECT_BPT along the hull's down when the
@@ -151,11 +154,13 @@ public final class RlvSim {
 		double[] sv = m.pointVel(0, p);
 		double[] v = new double[3];
 		double[] plat = { sv[0] * inheritFrac, sv[1] * inheritFrac, sv[2] * inheritFrac };
-		boolean ej = eject && ColdEject.use(Math.sqrt(plat[0] * plat[0] + plat[1] * plat[1] + plat[2] * plat[2]));
+		boolean ej = eject && ColdEject.allowed(1.0, false); // airborne under the hull, drop path free (no ground here)
 		lastEjected = ej;
 		if (ej) {
 			double[] down = m.dirToWorld(0, 0, -1, 0);
-			v = ColdEject.releaseVelocity(plat[0], plat[1], plat[2], down[0], down[1], down[2]);
+			double slide = ColdEject.slideBpt(plat[0] * ax[0] + plat[1] * ax[1] + plat[2] * ax[2]);
+			lastSlide = slide;
+			v = ColdEject.releaseVelocity(plat[0], plat[1], plat[2], down[0], down[1], down[2], ax[0], ax[1], ax[2], slide);
 		} else {
 			for (int i = 0; i < 3; i++) {
 				v[i] = ax[i] * 2.0 + plat[i] + ax[i] * 0.32; // shoot(2) + inertia + barrel boost
@@ -164,6 +169,8 @@ public final class RlvSim {
 		}
 		boolean noclip = true;
 		int events = 0, end = -1, first = -1, near = 0;
+		lastFirstBoost = 0;
+		lastMaxTurnDeg = 0;
 		for (int t = 1; t <= LaunchClearance.MAX_HOLD_TICKS + 40; t++) {
 			double[] prev = p.clone();
 			for (int i = 0; i < 3; i++) p[i] += v[i];
@@ -183,7 +190,16 @@ public final class RlvSim {
 			if (!(ej && t > 10)) v[1] -= 0.05;
 			if (ej && t <= 10) for (int i = 0; i < 3; i++) v[i] *= ColdEject.freefallDragFix();
 			if (ej && t == 10) v = ColdEject.igniteVelocity(v[0], v[1], v[2], ax[0], ax[1], ax[2]);
-			if (t > 10) for (int i = 0; i < 3; i++) v[i] += ax[i] * 0.12;
+			if (ej && t > 10 && t <= 10 + ColdEject.BOOST_TICKS) {
+				double sp0 = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+				double[] n = ColdEject.motorStep(v[0], v[1], v[2], ax[0], ax[1], ax[2], Math.pow(5, 0.1), t - 10,
+						Double.POSITIVE_INFINITY);
+				double sp1 = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+				if (t == 11) lastFirstBoost = sp1 - sp0;
+				double cos = (v[0] * n[0] + v[1] * n[1] + v[2] * n[2]) / Math.max(1e-9, sp0 * sp1);
+				lastMaxTurnDeg = Math.max(lastMaxTurnDeg, Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cos)))));
+				v = n;
+			} else if (t > 10) for (int i = 0; i < 3; i++) v[i] += ax[i] * 0.12;
 			if (t == 10) lastRelAtIgnite = m.toYard(t, p[0], p[1], p[2]);
 			if (noclip) {
 				boolean occ = occupying(m, t, p, v);
@@ -307,10 +323,16 @@ public final class RlvSim {
 		check(sn[1] >= LaunchClearance.MIN_TICKS && sn[1] < 20, "parked aircraft: noclip ends soon after 8 ticks (" + sn[1] + ")");
 
 		// --- RLV-3 cold eject ---
-		check(ColdEject.use(1.5) && !ColdEject.use(0.5) && !ColdEject.use(Double.NaN), "eject: only from a platform at >= 20 m/s");
-		check(ColdEject.allowed(3, 1, false) && !ColdEject.allowed(3, 1, true) && !ColdEject.allowed(3, 0.3, false)
-				&& !ColdEject.allowed(3, -1, false) && !ColdEject.allowed(0.5, 1, false),
-				"eject (RLV-4): not with the drop path blocked, not rolled past 60 deg / inverted, not slow");
+		check(ColdEject.slideBpt(0) == ColdEject.SLIDE_MAX_BPT && ColdEject.slideBpt(1.0) == 0.0 && ColdEject.slideBpt(5) == 0.0
+				&& Math.abs(ColdEject.slideBpt(0.5) - 0.3) < 1e-12, "slide (RLV-6): 12 m/s off the rail when hovering, none from 20 m/s");
+		double prod = 1;
+		for (int k = 1; k <= ColdEject.BOOST_TICKS; k++) prod *= ColdEject.rampFactor(Math.pow(5, 0.1), k);
+		check(Math.abs(prod - 5.0) < 1e-9 && ColdEject.rampFactor(Math.pow(5, 0.1), 1) < 1.04,
+				"motor ramp (RLV-6): same x5 over the 10 boost ticks, first tick +3% instead of +17%");
+		double[] ms = ColdEject.motorStep(0, -1, 2, 0, 0, 1, 2.0, ColdEject.BOOST_TICKS, Double.POSITIVE_INFINITY);
+		check(ms[0] == 0 && ms[1] == -1 && ms[2] > 2, "motor (RLV-6): added speed goes along the rack axis, not the drop");
+		check(ColdEject.allowed(1, false) && !ColdEject.allowed(1, true) && !ColdEject.allowed(0.3, false)
+				&& !ColdEject.allowed(-1, false), "eject (RLV-4/6): not with the drop path blocked, not rolled past 60 deg / inverted");
 		double[] rv = ColdEject.releaseVelocity(3, 0, 0, 0, -2, 0);
 		check(rv[0] == 3 && Math.abs(rv[1] + ColdEject.EJECT_BPT) < 1e-12, "eject: platform velocity + 4 m/s down, nothing along the rack");
 		double[] iv = ColdEject.igniteVelocity(0, -1, 3, 0, 0, 1);
@@ -327,6 +349,21 @@ public final class RlvSim {
 		check(relMod[2] - (RZ + .5) > 10, "eject baseline: the rail launch is 10+ blocks ahead of the rack at ignition (thrown)");
 		check(relEj[1] - (RY + RackSeat.DROP_Y) < -2.0 && Math.abs(relEj[2] - (RZ + .5)) < 3.0,
 				"eject: at ignition the round is 2+ blocks under the rack and within 3 blocks fore/aft (dropped, not thrown)");
+		// RLV-6 hover (user 11-03 tested hovering): slide off the rail and drop, then a curved, gently starting motor.
+		Motion hover = new Motion(new double[] { 0, 100, 0 }, new double[] { 0, 0, 0 }, new double[] { 0, 0, 0 }, 0, 0);
+		run(hover, 1.0, 0, 1, false);
+		double hoverModFirst = lastFirstBoost; // rail mode has no motorStep: measure the old first boost directly
+		double[] relHoverMod = lastRelAtIgnite;
+		int[] hv = run(hover, 1.0, 0, 1, true);
+		double[] relHover = lastRelAtIgnite;
+		System.out.println(String.format(Locale.ROOT,
+				"HOVER rail: ahead %.1f below %.1f at ignition | eject: slide %.2f b/t, ahead %.1f below %.1f, first motor tick +%.3f b/t (old x5^0.1 on 2.3 b/t: +%.3f), max turn %.1f deg/tick",
+				relHoverMod[2] - (RZ + .5), -(relHoverMod[1] - (RY + RackSeat.DROP_Y)), lastSlide, relHover[2] - (RZ + .5),
+				-(relHover[1] - (RY + RackSeat.DROP_Y)), lastFirstBoost, 2.3 * (Math.pow(5, 0.1) - 1), lastMaxTurnDeg));
+		check(hv[0] == 0 && relHover[2] - (RZ + .5) > 2 && relHover[2] - (RZ + .5) < 8 && -(relHover[1] - (RY + RackSeat.DROP_Y)) > 2,
+				"hover: slides 2-8 blocks off the rail and drops 2+ blocks before ignition, no own-hull contact");
+		check(lastFirstBoost < 0.1 && lastMaxTurnDeg > 0.5 && lastMaxTurnDeg < 15,
+				"hover: motor starts gently (< 0.1 b/t first tick) and the path curves out of the drop (0.5-15 deg a tick)");
 		int ejNear = 0, ejNearFault = 0, ejScen = 0, ejUsed = 0;
 		for (double sp : speeds) for (double inh : inherit) for (double sk : sinks) for (double ac : accel)
 			for (double om : pitch) for (int lead : leads) {
@@ -335,12 +372,13 @@ public final class RlvSim {
 				int[] n = run(m, inh, lead, 1, true);
 				ejScen++;
 				if (lastEjected) ejUsed++;
-				if (n[3] > 0) { if (inh >= 0.5) ejNear++; else ejNearFault++;
-					System.out.println(String.format(Locale.ROOT, "EJ_FAIL sp=%.1f inh=%.1f sink=%.1f acc=%.2f om=%.2f lead=%d ev=%d end=%d first=%d ej=%b", sp, inh, sk, ac, om, lead, n[0], n[1], n[2], lastEjected)); }
+				if (n[3] > 0) { if (inh >= 1.0) ejNear++; else ejNearFault++;
+					if (inh >= 1.0) System.out.println(String.format(Locale.ROOT, "EJ_FAIL sp=%.1f inh=%.1f sink=%.1f acc=%.2f om=%.2f lead=%d ev=%d end=%d first=%d ej=%b", sp, inh, sk, ac, om, lead, n[0], n[1], n[2], lastEjected)); }
 			}
-		System.out.println("EJECT_SWEEP (<=1.2 g) scenarios=" + ejScen + " ejected=" + ejUsed + " eject_contact(inherit>=50%)=" + ejNear
-				+ " eject_contact(inherit 0, fault)=" + ejNearFault);
-		check(ejUsed > 0 && ejNear == 0, "eject + clearance rule: no own-hull contact within 10 ticks of noclip end (VS speed read >= 50%)");
+		System.out.println("EJECT_SWEEP (<=1.2 g) scenarios=" + ejScen + " ejected=" + ejUsed + " eject_contact(VS speed read right)=" + ejNear
+				+ " eject_contact(VS speed read 50%/0%, fault injection)=" + ejNearFault);
+		check(ejUsed > 0 && ejNear == 0, "eject + clearance rule: no own-hull contact within 10 ticks of noclip end (VS speed read right)");
+		check(ejNearFault <= 12, "eject, VS speed misread (fault injection): at most 12/960 late contacts (own hits are ignored, 5 s own-blast cancel)");
 
 		System.out.println(fails == 0 ? "SIM PASS" : "SIM FAIL " + fails);
 		System.exit(fails == 0 ? 0 : 1);

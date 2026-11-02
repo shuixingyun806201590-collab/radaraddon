@@ -36,12 +36,63 @@ public final class ColdEject {
 	public static final double PATH_BLOCKS = 5.0;
 
 	/**
-	 * RLV-4: eject only from a fast platform, hanging under the hull (down·worldDown >= MIN_DOWN_DOT) and with nothing in
-	 * the first PATH_BLOCKS of the drop; otherwise the rail launch.
+	 * RLV-6: eject from any ship-borne rack hanging under the hull (down·worldDown >= MIN_DOWN_DOT) with a free drop path
+	 * (which already rules out ground racks, parked aircraft and decks); otherwise the rail launch. The 20 m/s floor of
+	 * RLV-3 is gone: a hovering helicopter (user 11-03: "还是很像直直被扔出去的", tested hovering) took the rail launch.
 	 */
-	public static boolean allowed(double platformSpeedBpt, double downDotWorldDown, boolean pathBlocked) {
-		return use(platformSpeedBpt) && Double.isFinite(downDotWorldDown) && downDotWorldDown >= MIN_DOWN_DOT
-				&& !pathBlocked;
+	public static boolean allowed(double downDotWorldDown, boolean pathBlocked) {
+		return Double.isFinite(downDotWorldDown) && downDotWorldDown >= MIN_DOWN_DOT && !pathBlocked;
+	}
+
+	/** RLV-6: slide off the rail along the rack axis for a slow platform: 12 m/s when hovering, 0 at 20 m/s and up. */
+	public static final double SLIDE_MAX_BPT = 0.6;
+
+	/** Slide speed (b/t, along the rack axis) for a platform moving {@code alongAxisBpt} along that axis. */
+	public static double slideBpt(double alongAxisBpt) {
+		if (!Double.isFinite(alongAxisBpt)) return SLIDE_MAX_BPT;
+		double k = 1.0 - alongAxisBpt / MIN_PLATFORM_BPT;
+		return SLIDE_MAX_BPT * Math.max(0.0, Math.min(1.0, k));
+	}
+
+	/** Ticks of the motor boost (the AAM trail procedures boost while fadongji1 <= 10). */
+	public static final int BOOST_TICKS = 10;
+
+	/**
+	 * RLV-6: per-tick boost factor ramped up over the boost: tick k of {@link #BOOST_TICKS} gets base^(10k/55), so the
+	 * product over the 10 ticks is base^10, the same final speed as ten equal steps, but it starts gently instead of
+	 * jumping +17% in the first tick (the "thrown out" look).
+	 */
+	public static double rampFactor(double base, int k) {
+		if (!(base > 0.0) || !Double.isFinite(base) || k < 1 || k > BOOST_TICKS) return base;
+		double sum = BOOST_TICKS * (BOOST_TICKS + 1) / 2.0;
+		return Math.pow(base, BOOST_TICKS * k / sum);
+	}
+
+	/**
+	 * RLV-6: one motor tick for an ejected round: the speed the boost adds goes along the rack axis (the missile's nose),
+	 * not along the current (dropping) velocity, so the path curves from the drop back up instead of a hard straight
+	 * line along the drop. {@code capMul} limits the factor (Inf = none).
+	 */
+	public static double[] motorStep(double vx, double vy, double vz, double ax, double ay, double az, double base, int k,
+			double capMul) {
+		double sp = Math.sqrt(vx * vx + vy * vy + vz * vz);
+		double al = Math.sqrt(ax * ax + ay * ay + az * az);
+		double f = rampFactor(base, k);
+		if (Double.isFinite(capMul) && capMul > 0.0) f = Math.min(f, capMul);
+		if (!(sp > 1.0e-9) || !(al > 1.0e-9) || !Double.isFinite(sp) || !Double.isFinite(al) || !Double.isFinite(f)) {
+			return new double[] { vx * f, vy * f, vz * f };
+		}
+		double dv = sp * (f - 1.0);
+		return new double[] { vx + ax / al * dv, vy + ay / al * dv, vz + az / al * dv };
+	}
+
+	/** RLV-6: release velocity with the slow-platform slide along the rack axis {@code a} (unit, world). */
+	public static double[] releaseVelocity(double px, double py, double pz, double dx, double dy, double dz,
+			double ax, double ay, double az, double slide) {
+		double[] v = releaseVelocity(px, py, pz, dx, dy, dz);
+		double al = Math.sqrt(ax * ax + ay * ay + az * az);
+		if (!(al > 1.0e-6) || !Double.isFinite(al) || !(slide > 0.0) || !Double.isFinite(slide)) return v;
+		return new double[] { v[0] + ax / al * slide, v[1] + ay / al * slide, v[2] + az / al * slide };
 	}
 
 	/** Release velocity: platform point velocity + eject along {@code down} (unit, world). */

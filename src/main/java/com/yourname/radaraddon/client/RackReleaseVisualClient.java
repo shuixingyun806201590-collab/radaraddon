@@ -33,13 +33,13 @@ public final class RackReleaseVisualClient {
         Level level = mc.level;
         if (level == null || p == null) return;
         if (!RackReleaseVisual.valid(p.seatX, p.seatY, p.seatZ, p.axisX, p.axisY, p.axisZ, p.igniteTicks,
-                AamRackSettings.IGNITE_MAX)) {
+                AamRackSettings.IGNITE_MAX) || !RackReleaseVisual.validSlide(p.slide)) {
             return;
         }
         prune(level.getGameTime());
         if (STATES.size() >= MAX_STATES) return;
         STATES.put(p.entity, new RackReleaseState(p.shipId, p.seatX, p.seatY, p.seatZ, p.axisX, p.axisY, p.axisZ,
-                p.igniteTicks, level.getGameTime()));
+                p.igniteTicks, p.slide, level.getGameTime()));
         puff(level, p);
     }
 
@@ -95,9 +95,10 @@ public final class RackReleaseVisualClient {
         Object ship = VS2ReflectionHelper.getShipById(level, s.shipId());
         if (ship == null) return null;
         double drop = RackReleaseVisual.drop(t);
-        Vec3 glued = VS2ReflectionHelper.shipyardPosToWorld(ship, s.seatX(), s.seatY() - drop, s.seatZ());
-        Vec3 nose = VS2ReflectionHelper.shipyardPosToWorld(ship, s.seatX() + s.axisX(), s.seatY() - drop + s.axisY(),
-                s.seatZ() + s.axisZ());
+        double run = RackReleaseVisual.slide(t, s.slide()); // RLV-6: slow platform: slides off along the rack
+        double gx0 = s.seatX() + s.axisX() * run, gy0 = s.seatY() - drop + s.axisY() * run, gz0 = s.seatZ() + s.axisZ() * run;
+        Vec3 glued = VS2ReflectionHelper.shipyardPosToWorld(ship, gx0, gy0, gz0);
+        Vec3 nose = VS2ReflectionHelper.shipyardPosToWorld(ship, gx0 + s.axisX(), gy0 + s.axisY(), gz0 + s.axisZ());
         if (glued == null || nose == null) return null;
         double rx = Mth.lerp(partialTicks, entity.xOld, entity.getX());
         double ry = Mth.lerp(partialTicks, entity.yOld, entity.getY());

@@ -255,7 +255,8 @@ public final class AamDropSafe {
                 new com.yourname.radaraddon.network.RackReleasePacket(missile.getId(), nbt.getLong(NBT_RV_SHIP),
                         v.getDouble("sx"), v.getDouble("sy"), v.getDouble("sz"),
                         v.getFloat("ax"), v.getFloat("ay"), v.getFloat("az"),
-                        Math.min(AamRackSettings.IGNITE_MAX, freefallTicks(missile))));
+                        Math.min(AamRackSettings.IGNITE_MAX, freefallTicks(missile)),
+                        (float) nbt.getDouble(BreadMissileVsSafety.NBT_COLD_SLIDE)));
     }
 
     /** 实体已进世界后发送挂架朝向（PersistentData 不同步） */
@@ -469,6 +470,24 @@ public final class AamDropSafe {
             }
         }
         reassertLaunchLook(missile, false);
+    }
+
+    /**
+     * RLV-6: one motor-boost tick of the AAM trail procedures. Rail-launched rounds: exactly the old
+     * {@code v * min(base, capMul)}. Cold-ejected rounds: the boost ramps up over the 10 ticks (same final speed) and
+     * pushes along the rack axis, so the path curves out of the drop instead of shooting along it in a hard line.
+     */
+    public static Vec3 motorBoost(Entity missile, Vec3 v, double base, double capMul) {
+        if (missile == null || v == null) return v;
+        if (!missile.getPersistentData().getBoolean(BreadMissileVsSafety.NBT_COLD_EJECT)) {
+            double f = Double.isFinite(capMul) ? Math.min(base, capMul) : base;
+            return v.scale(f);
+        }
+        Vec3 ax = launchDir(missile);
+        int k = (int) Math.round(missile.getPersistentData().getDouble("fadongji1"));
+        if (ax == null) ax = v;
+        double[] n = com.yourname.radaraddon.ColdEject.motorStep(v.x, v.y, v.z, ax.x, ax.y, ax.z, base, k, capMul);
+        return new Vec3(n[0], n[1], n[2]);
     }
 
     /** RLV-3: motor lights: turn the falling path 20% back toward the rack axis (same speed); guidance takes over. */

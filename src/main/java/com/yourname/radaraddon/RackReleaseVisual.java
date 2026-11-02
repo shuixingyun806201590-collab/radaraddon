@@ -45,6 +45,17 @@ public final class RackReleaseVisual {
 		return k * k * (3.0 - 2.0 * k);
 	}
 
+	/** RLV-6: distance slid along the rack axis after {@code t} ticks at {@code slideBpt} (light freefall drag). */
+	public static double slide(double t, double slideBpt) {
+		if (!(t > 0.0) || !Double.isFinite(t) || !(slideBpt > 0.0) || !Double.isFinite(slideBpt)) return 0.0;
+		double d = ColdEject.FREEFALL_DRAG;
+		return slideBpt * (1.0 - Math.pow(d, t)) / (1.0 - d);
+	}
+
+	public static boolean validSlide(double s) {
+		return Double.isFinite(s) && s >= 0.0 && s <= ColdEject.SLIDE_MAX_BPT + 1.0e-6;
+	}
+
 	/** Nose sink (deg) after {@code t} ticks of freefall. */
 	public static double sinkDeg(double t) {
 		if (!(t > 0.0) || !Double.isFinite(t)) return 0.0;

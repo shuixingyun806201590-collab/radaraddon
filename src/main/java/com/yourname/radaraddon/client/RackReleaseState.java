@@ -6,5 +6,5 @@ package com.yourname.radaraddon.client;
  * level time when the packet arrived (for pruning).
  */
 public record RackReleaseState(long shipId, double seatX, double seatY, double seatZ, double axisX, double axisY,
-        double axisZ, int igniteTicks, long gameTime) {
+        double axisZ, int igniteTicks, float slide, long gameTime) {
 }

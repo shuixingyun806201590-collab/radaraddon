@@ -37,6 +37,10 @@ public final class RlvVisualCheck {
 		check(mono && maxStep < 0.02, String.format(Locale.ROOT, "weight: monotonic, smooth (max %.4f per 1/50 tick)", maxStep));
 		check(RackReleaseVisual.drop(0) == 0.0 && RackReleaseVisual.drop(10) > 4.0 && RackReleaseVisual.drop(10) < 5.0,
 				String.format(Locale.ROOT, "drop: 0 at release, %.2f blocks at 10 ticks (4 m/s eject + gravity)", RackReleaseVisual.drop(10)));
+		check(RackReleaseVisual.slide(0, 0.6) == 0 && Math.abs(RackReleaseVisual.slide(10, 0.6) - 6.0) < 0.1
+				&& RackReleaseVisual.validSlide(0.6) && !RackReleaseVisual.validSlide(2) && !RackReleaseVisual.validSlide(Double.NaN),
+				String.format(Locale.ROOT, "slide (RLV-6): drawn %.2f blocks along the rack after 10 ticks at 12 m/s; bad values rejected",
+						RackReleaseVisual.slide(10, 0.6)));
 		check(RackReleaseVisual.sinkDeg(0) == 0 && RackReleaseVisual.sinkDeg(100) == RackReleaseVisual.SINK_MAX_DEG, "nose sink capped");
 		check(!RackReleaseVisual.valid(Double.NaN, 0, 0, 0, 0, 1, 10, 40) && !RackReleaseVisual.valid(0, 0, 0, 0, 0, 0, 10, 40)
 				&& !RackReleaseVisual.valid(0, 0, 0, 0, 0, 1, 41, 40) && RackReleaseVisual.valid(1e7, 64, -1e7, 0, -.02, 1, 10, 40),

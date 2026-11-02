@@ -261,10 +261,15 @@ def wiring_rows(java_root):
          and all("AamDropSafe.markFromRackSeat(_entityToSpawn," in p for p in seat_procs)
          and "markFromRackSeat" not in sam_mount and "markFromRackSeat" not in contraption,
          "RLV-4: only the 3 AAM rack procedures eject; the ship SAM mount and contraption racks do not (review #5)"),
-        ("ColdEject.allowed(add.length(), -down.y, pathBlocked)" in eject,
-         "RLV-4: eject needs a fast platform, hull-down within 60 deg of world down, and a free drop path (review #6/#7)"),
-        ("WorldShipRayClip.clipShip(level, own, from, to)" in blocked and "WorldShipRayClip.clip(level, from, to, own)" in blocked
-         and "ColdEject.PATH_BLOCKS" in blocked,
+        ("ColdEject.allowed(-down.y, pathBlocked)" in eject and "ColdEject.slideBpt(add.dot(ax))" in eject,
+         "RLV-4/6: eject needs hull-down within 60 deg of world down and a free drop path (any speed; slow platforms slide)"),
+        (all("AamDropSafe.motorBoost(" in rd("bread/procedures/" + p + ".java") for p in
+             ("CloseMissile1trailProcedure", "FarMissile1trailProcedure", "Missile2trailProcedure"))
+         and "ColdEject.motorStep(" in rd("AamDropSafe.java") and "return v.scale(f);" in rd("AamDropSafe.java"),
+         "RLV-6: AAM motor boost ramps up and pushes along the rack axis for ejected rounds; rail rounds unchanged"),
+        ("com.yourname.radaraddon.ColdEject.SLIDE_MAX_BPT" in blocked, "RLV-6: drop path also checked along the slow-platform slide"),
+        ("segmentBlocked(level, own, " in blocked and "WorldShipRayClip.clipShip(level, own, from, to)" in rvl
+         and "WorldShipRayClip.clip(level, from, to, own)" in rvl and "ColdEject.PATH_BLOCKS" in blocked,
          "RLV-4: drop path checked against own hull, world and other ships (deck rack, carrier deck)"),
         ("NBT_COLD_EJECT" in nudge, "RLV-4: no extra hull push for ejected rounds (review #8)"),
         ("clientHullHold(ent)" in cnoclip and "snapOldTransform(ent)" not in cnoclip and "anyShipNearClient(" in chold
@@ -275,18 +280,18 @@ def wiring_rows(java_root):
          "RLV-4: client ignition follows the server's synced no-gravity flag, not a fixed 10 ticks (review #4)"),
         ("clientLitTick(entity)" in rend and "IGNITE_BLEND_TICKS" in rend and "sink(" in rend,
          "RLV-4: model eases from rack attitude to flight path at ignition, nose sinks slightly in freefall (review #3)"),
-        ('PROTOCOL = "9"' in ext and "RackReleasePacket::encode, RackReleasePacket::decode, RackReleasePacket::handle" in ext
+        ('PROTOCOL = "10"' in ext and "RackReleasePacket::encode, RackReleasePacket::decode, RackReleasePacket::handle" in ext
          and "NetworkDirection.PLAY_TO_CLIENT" in ext[ext.find("RackReleasePacket::encode"):],
-         "RLV-5: ext channel protocol 8 -> 9, RackReleasePacket registered last, server -> client"),
+         "RLV-5/6: ext channel protocol 8 -> 10, RackReleasePacket registered last, server -> client"),
         ([e.replace("VarInt", "V").replace("Byte", "B") for e in enc]
-         == [d.replace("VarInt", "V").replace("UnsignedByte", "B") for d in dec] and len(enc) == 9,
-         "RLV-5: packet encode/decode field order matches (9 fields)"),
+         == [d.replace("VarInt", "V").replace("UnsignedByte", "B") for d in dec] and len(enc) == 10,
+         "RLV-5/6: packet encode/decode field order matches (10 fields, slide last)"),
         ("ejected = stampReleaseVisual(missile, level, rackPos, cfg);" in mark and "if (!ejected)" in mark
          and "if (id == 0L) return false;" in stamp and "RackSeat.DROP_Y" in stamp,
          "RLV-5: only ship-borne cold-ejected rounds are drawn glued; their server puff moves to the client"),
         ("sendReleaseVisual(missile);" in flush, "RLV-5: sent with the launch-dir sync after the round is tracked"),
         ("RackReleaseVisualClient.apply(poseStack, entity, partialTicks, yRot, xRot)" in rend
-         and "shipyardPosToWorld(ship, s.seatX(), s.seatY() - drop, s.seatZ())" in rvc
+         and "shipyardPosToWorld(ship, gx0, gy0, gz0)" in rvc and "RackReleaseVisual.slide(t, s.slide())" in rvc
          and "RackReleaseVisual.realWeight(" in rvc and "catch (RuntimeException e)" in rvc
          and '"com.yourname.radaraddon.client.RackReleaseVisualClient", "clear"' in guard,
          "RLV-5: AAM renderer draws the round at the DRAWN pylon (VS render transform), hands over by ignition, cleared on logout"),
@@ -312,7 +317,7 @@ def main():
     else:
         out = r.stdout
         for line in out.splitlines():
-            if line.startswith(("FAIL", "SWEEP", "FASTER", "PULL", "OLD_ONLY", "IGNITE_REL", "EJECT_SWEEP", "EJ_FAIL")):
+            if line.startswith(("FAIL", "SWEEP", "FASTER", "PULL", "OLD_ONLY", "IGNITE_REL", "EJECT_SWEEP", "EJ_FAIL", "HOVER")):
                 print("  " + line[:400])
         check(r.returncode == 0 and "SIM PASS" in out,
               f"sim: RlvSim {sum(1 for l in out.splitlines() if l.startswith('PASS'))} checks pass")
@@ -335,6 +340,8 @@ def main():
             for f in ["LaunchClearance.java", "ShipRigidMotion.java", "ColdEject.java", "AamDropSafe.java",
                       "vs2/ShipVoxelNear.java", "bread/client/renderer/AamMissileRender.java",
                       "RackReleaseVisual.java", "network/ExtNetwork.java", "network/RackReleasePacket.java",
+                      "bread/procedures/CloseMissile1trailProcedure.java", "bread/procedures/FarMissile1trailProcedure.java",
+                      "bread/procedures/Missile2trailProcedure.java",
                       "client/RackReleaseVisualClient.java", "client/ClientDisconnectGuard.java",
                       "bread/cannon/AntiairLauncherMountFire.java", "bread/cannon/RackMunitionLaunch.java",
                       "BreadMissileVsSafety.java",
@@ -390,8 +397,11 @@ def main():
            "false", wiring_bad)
     mutant("SAM mount / contraption eject too", "AamDropSafe.java", "if (seatEject && isAamMissile(missile)) {",
            "if (isColdLaunchMissile(missile)) {", wiring_bad)
-    mutant("eject ignores the drop path", "BreadMissileVsSafety.java", "ColdEject.allowed(add.length(), -down.y, pathBlocked)",
-           "ColdEject.allowed(add.length(), -down.y, false)", wiring_bad)
+    mutant("eject ignores the drop path", "BreadMissileVsSafety.java", "ColdEject.allowed(-down.y, pathBlocked)",
+           "ColdEject.allowed(-down.y, false)", wiring_bad)
+    mutant("motor: no ramp", "ColdEject.java", "return Math.pow(base, BOOST_TICKS * k / sum);", "return base;", sim_bad)
+    mutant("motor: along the velocity again", "ColdEject.java", "return new double[] { vx + ax / al * dv, vy + ay / al * dv, vz + az / al * dv };",
+           "return new double[] { vx * f, vy * f, vz * f };", sim_bad)
     mutant("client freeze back", "BreadMissileVsSafety.java", "// No snapOldTransform here (RLV-4): on the client it froze the round for one tick (xo = x).",
            "snapOldTransform(ent);", wiring_bad)
     mutant("client noclip ends at 8 ticks again", "BreadMissileVsSafety.java", "boolean keep = wantsLaunchNoclip(ent) || clientHullHold(ent);",
@@ -412,7 +422,7 @@ def main():
            "if (t >= end + BLEND_TICKS) return 1.0;", visual_bad)
     mutant("visual: renderer not hooked", "bread/client/renderer/AamMissileRender.java",
            "RackReleaseVisualClient.apply(poseStack, entity, partialTicks, yRot, xRot)", "null", wiring_bad)
-    mutant("visual: ext protocol not bumped", "network/ExtNetwork.java", 'PROTOCOL = "9"', 'PROTOCOL = "8"', wiring_bad)
+    mutant("visual: ext protocol not bumped", "network/ExtNetwork.java", 'PROTOCOL = "10"', 'PROTOCOL = "9"', wiring_bad)
     mutant("bombs take the hold", "BreadMissileVsSafety.java", "if (BombDropSafe.isDropTagged(entity)) return false;",
            "", wiring_bad)
 

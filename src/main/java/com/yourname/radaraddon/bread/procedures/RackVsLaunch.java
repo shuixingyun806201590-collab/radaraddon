@@ -439,17 +439,36 @@ public final class RackVsLaunch {
         long own = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
         Vec3 d = down.lengthSqr() > 1.0e-10 ? down.normalize() : new Vec3(0.0, -1.0, 0.0);
         Vec3 a = axis != null && axis.lengthSqr() > 1.0e-10 ? axis.normalize() : Vec3.ZERO;
-        for (double along : new double[] { -1.2, 0.0, 1.2 }) {
-            Vec3 from = seatWorld.add(a.scale(along)).add(d.scale(0.55));
-            Vec3 to = from.add(d.scale(com.yourname.radaraddon.ColdEject.PATH_BLOCKS));
-            if (own != 0L) {
-                var hit = com.yourname.radaraddon.vs2.WorldShipRayClip.clipShip(level, own, from, to);
-                if (hit != null && !hit.miss()) return true;
+        // RLV-6: both the straight drop (fast platform, no slide) and the slow-platform slide path (up to
+        // SLIDE_MAX_BPT along the rack for 15 ticks), each for the body's rear / middle / nose.
+        for (double slide : new double[] { 0.0, com.yourname.radaraddon.ColdEject.SLIDE_MAX_BPT }) {
+            for (double along : new double[] { -1.2, 0.0, 1.2 }) {
+                Vec3 prev = null;
+                for (int t = 0; t <= 15; t += 5) {
+                    double drop = 0.55 + com.yourname.radaraddon.RackReleaseVisual.drop(t);
+                    Vec3 p = seatWorld.add(a.scale(along + slide * t)).add(d.scale(drop));
+                    if (prev != null && segmentBlocked(level, own, prev, p)) return true;
+                    prev = p;
+                }
+                if (prev != null && segmentBlocked(level, own, prev, prev.add(d.scale(1.5)))) return true;
+                if (slide == 0.0) {
+                    Vec3 from = seatWorld.add(a.scale(along)).add(d.scale(0.55));
+                    if (segmentBlocked(level, own, from, from.add(d.scale(com.yourname.radaraddon.ColdEject.PATH_BLOCKS)))) {
+                        return true;
+                    }
+                }
             }
-            var any = com.yourname.radaraddon.vs2.WorldShipRayClip.clip(level, from, to, own);
-            if (any != null && !any.miss()) return true;
         }
         return false;
+    }
+
+    private static boolean segmentBlocked(Level level, long own, Vec3 from, Vec3 to) {
+        if (own != 0L) {
+            var hit = com.yourname.radaraddon.vs2.WorldShipRayClip.clipShip(level, own, from, to);
+            if (hit != null && !hit.miss()) return true;
+        }
+        var any = com.yourname.radaraddon.vs2.WorldShipRayClip.clip(level, from, to, own);
+        return any != null && !any.miss();
     }
 
     /** 挂架世界坐标；组装挂架只接受同维度、同挂架且两 tick 内的发射提示。 */
