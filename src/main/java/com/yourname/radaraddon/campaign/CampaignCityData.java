@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.city.CityHeights;
+import com.yourname.radaraddon.campaign.city.CityPlanner;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -25,9 +26,11 @@ public final class CampaignCityData extends SavedData {
     /** CITY-4 economy review M1 (key {@code fixtures}, added; an older file reads empty): the positions of the city's Create / CBC
      *  blocks, locked while the city is building or built (not mined, used, pushed or blown up), freed by undo. */
     final it.unimi.dsi.fastutil.longs.LongOpenHashSet[] fixtures = new it.unimi.dsi.fastutil.longs.LongOpenHashSet[ZONES];
+    /** The planner version a city began building with (key {@code planner}, added; an older file reads the current version). */
+    final int[] planner = new int[ZONES];
 
     public CampaignCityData() {
-        for (int i = 0; i < ZONES; i++) { doneChunks[i] = new java.util.HashSet<>(); fixtures[i] = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); }
+        for (int i = 0; i < ZONES; i++) { doneChunks[i] = new java.util.HashSet<>(); fixtures[i] = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); planner[i] = CityPlanner.VERSION; }
     }
 
     public static CampaignCityData get(ServerLevel l) {
@@ -41,6 +44,7 @@ public final class CampaignCityData extends SavedData {
             CompoundTag c = new CompoundTag();
             c.putInt("x", x[i]); c.putInt("z", z[i]); c.putInt("radius", radius[i]); c.putLong("seed", seed[i]); c.putInt("state", state[i]);
             c.putInt("ex", ex[i]); c.putInt("ey", ey[i]); c.putInt("ez", ez[i]);
+            c.putInt("planner", planner[i]);
             CityHeights h = heights[i];
             if (h != null) {
                 c.putInt("hx0", h.x0); c.putInt("hz0", h.z0); c.putInt("hsize", h.size); c.putInt("hsea", h.sea);
@@ -64,6 +68,7 @@ public final class CampaignCityData extends SavedData {
             CompoundTag c = t.getCompound("zone" + i);
             d.x[i] = c.getInt("x"); d.z[i] = c.getInt("z"); d.radius[i] = c.getInt("radius"); d.seed[i] = c.getLong("seed"); d.state[i] = c.getInt("state");
             d.ex[i] = c.getInt("ex"); d.ey[i] = c.getInt("ey"); d.ez[i] = c.getInt("ez");
+            d.planner[i] = c.contains("planner") ? c.getInt("planner") : CityPlanner.VERSION;
             if (c.contains("hground")) {
                 int size = c.getInt("hsize");
                 int[] g = c.getIntArray("hground"), w = c.getIntArray("hwater");
@@ -93,6 +98,11 @@ public final class CampaignCityData extends SavedData {
         for (int z = 0; z < ZONES; z++)
             if ((state[z] == BUILDING || state[z] == BUILT) && !undoing[z] && !fixtures[z].isEmpty() && fixtures[z].contains(pos)) return true;
         return false;
+    }
+
+    /** A building city may be re-planned (after a restart) only by the planner version it began with: another would misalign it. */
+    boolean replanAllowed(int zone) {
+        return state[zone] != BUILDING || planner[zone] == CityPlanner.VERSION;
     }
 
     boolean sited(int zone) {

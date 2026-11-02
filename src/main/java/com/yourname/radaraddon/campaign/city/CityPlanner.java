@@ -61,6 +61,12 @@ public final class CityPlanner {
     private int roadX, roadZ, roadY;
     /** Extra reach of the main street beyond the city radius, out to where the road ends. */
     static final int ENTRY_SLACK = 14;
+    /**
+     * Planner version (5 = CITY-5). A city keeps the version it began building with ({@code CampaignCityData}): it is re-planned from
+     * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
+     * change alters the plan for the same snapshot and seed.
+     */
+    public static final int VERSION = 5;
 
     private void run(double entry) {
         CityPlan.Street main = mainStreet(entry);
