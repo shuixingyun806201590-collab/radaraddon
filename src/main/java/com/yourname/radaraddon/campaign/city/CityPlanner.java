@@ -71,16 +71,24 @@ public final class CityPlanner {
         laying = 1;
         int centre = nearest(main, cx, cz);
         plaza(main.x[centre], main.z[centre], main.level[centre]);
-        List<CityPlan.Street> sides = new ArrayList<>();
+        List<CityPlan.Street> sides = new ArrayList<>(), cross = new ArrayList<>();
         // side streets staggered between the two sides (a comb of crossings on flat ground looked like a grid of ribs)
-        for (int s = -1; s <= 1; s += 2)
+        for (int s = -1; s <= 1; s += 2) {
+            CityPlan.Street prev = null;
             for (int i = 12 + (s > 0 ? p.branchEvery / 2 : 0); i < main.n() - 12; i += p.branchEvery + rng.nextInt(7) - 3) {
                 if (Math.abs(i - centre) < p.plaza + 3) continue;
                 CityPlan.Street b = branch(main, i, s, hw);
-                if (b != null && lay(b, hw)) sides.add(plan.streets.get(plan.streets.size() - 1));
+                if (b == null || !lay(b, hw)) continue;
+                CityPlan.Street laid = plan.streets.get(plan.streets.size() - 1);
+                sides.add(laid);
+                // CITY-4 blocks: a cross street joins this side street's far end to the previous one's, closing a block
+                if (prev != null && !p.mut(CityParams.MUT_SPARSE)) { CityPlan.Street c = crossStreet(prev, laid, hw); if (c != null && lay(c, hw)) cross.add(plan.streets.get(plan.streets.size() - 1)); }
+                prev = laid;
             }
+        }
         lots(main, hw, true, centre);
         for (CityPlan.Street b : sides) lots(b, hw, false, -1);
+        for (CityPlan.Street b : cross) lots(b, hw, false, -1);
         blend();
         lamps(hw);
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
@@ -273,6 +281,19 @@ public final class CityPlanner {
         return st == null ? null : clip(st, hw);
     }
 
+    /** From the far end of side street a toward the far end of b (it joins b where it meets it), held to the grade from a's level. */
+    private CityPlan.Street crossStreet(CityPlan.Street a, CityPlan.Street b, int hw) {
+        int ia = a.n() - 1, ib = b.n() - 1;
+        double gap = Math.hypot(a.x[ia] - b.x[ib], a.z[ia] - b.z[ib]);
+        if (gap < 3 * (hw + p.pavement) || gap > p.branchEvery * 2.5) return null;
+        Set<Long> avoid = new HashSet<>(plan.street.keySet());
+        for (int k = Math.max(0, ia - 3 * (hw + p.pavement)); k <= ia; k++) avoid.remove(CityPlan.cell((int) Math.round(a.x[k]), (int) Math.round(a.z[k])));
+        List<double[]> raw = grow(a.x[ia], a.z[ia], Math.atan2(b.z[ib] - a.z[ia], b.x[ib] - a.x[ia]), b.x[ib], b.z[ib], (int) (gap / 3) + 6, avoid);
+        if (raw.size() < 5) return null;
+        CityPlan.Street st = street(1, raw, a.level[ia]);
+        return st == null ? null : clip(st, hw);
+    }
+
     /**
      * A side street that runs into a street already laid at a height more than one block off would leave a pocket at its own
      * height: it ends before it. Its first samples (where it leaves the main street, pinned to its level) do not count.
@@ -423,26 +444,50 @@ public final class CityPlanner {
     /** Lots along both sides of a street: a house facing the street, its door on the pavement, where the ground allows. */
     private void lots(CityPlan.Street st, int hw, boolean main, int centre) {
         for (int s = -1; s <= 1; s += 2) {
-            int i = 6;
+            int i = 6;                                      // i: where the next lot's near edge starts along the street
             while (i < st.n() - 6) {
-                double nx = -st.dz[i] * s, nz = st.dx[i] * s;
-                int facing = facing(nx, nz);
-                double off = hw + p.pavement + 1;
-                int px = (int) Math.round(st.x[i] + nx * off), pz = (int) Math.round(st.z[i] + nz * off);
-                boolean nearCentre = Math.hypot(px - cx, pz - cz) < p.radius * 0.4;
+                boolean nearCentre = Math.hypot(st.x[i] - cx, st.z[i] - cz) < p.radius * 0.4;
                 String type = CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12);
                 int w = CityHouses.width(type, rng), d = CityHouses.depth(type, rng);
-                int[] rect = footprint(px, pz, facing, w, d);
-                // the door's outside cell must be paved (pavement, carriageway or square): the door opens onto the street
-                int[] front = CityHouses.door(rect, facing, false);
-                Integer out = plan.street.get(CityPlan.cell(front[2], front[3]));
-                if (out != null && fits(rect) && relief(rect, out)) {
+                int ci = i + w / 2;                         // its centre: lots of different widths meet edge to edge
+                if (ci >= st.n() - 6) break;
+                double nx = -st.dz[ci] * s, nz = st.dx[ci] * s;
+                int facing = facing(nx, nz);
+                double off = hw + p.pavement + 1;
+                int px = (int) Math.round(st.x[ci] + nx * off), pz = (int) Math.round(st.z[ci] + nz * off);
+                int[] base = footprint(px, pz, facing, w, d);
+                // the door opens onto the street. On a slanting street the compass-square lot clips the street: it steps back up to
+                // three cells and a short front path (paved like the pavement, at its level) leads from the door to it (CITY-4)
+                int[] toward = {0, 0};
+                switch (facing) { case 0: toward[1] = -1; break; case 2: toward[1] = 1; break; case 3: toward[0] = -1; break; default: toward[0] = 1; }
+                boolean terrace = CityHouses.terrace(type) && !p.mut(CityParams.MUT_SPARSE);
+                int[] rect = null;
+                Integer out = null;
+                List<Long> path = new ArrayList<>();
+                for (int back = 0; back <= 3 && rect == null; back++) {
+                    int[] r = {base[0] - toward[0] * back, base[1] - toward[1] * back, base[2] - toward[0] * back, base[3] - toward[1] * back};
+                    int[] front = CityHouses.door(r, facing, false);
+                    path.clear();
+                    Integer lev = null;
+                    int fx = front[2], fz = front[3];
+                    for (int k = 0; k <= back + 1 && lev == null; k++) {
+                        lev = plan.street.get(CityPlan.cell(fx, fz));
+                        if (lev == null) { path.add(CityPlan.cell(fx, fz)); fx += toward[0]; fz += toward[1]; }
+                    }
+                    if (lev == null || !pathFree(path, lev) || !fits(r, facing, terrace) || !relief(r, lev)) continue;
+                    rect = r;
+                    out = lev;
+                }
+                if (rect != null) {
+                    for (long c : path) pave(c, out);
                     int floor = out + 1;
                     foundation(rect, floor);
+                    if (terrace) for (int x = rect[0]; x <= rect[2]; x++) for (int z = rect[1]; z <= rect[3]; z++) terraced.put(CityPlan.cell(x, z), facing);
                     int height = CityHouses.build(plan, type, rect, floor, facing, rng, p.mut(CityParams.MUT_DOOR_BACK));
                     int[] door = CityHouses.door(rect, facing, p.mut(CityParams.MUT_DOOR_BACK));
                     plan.houses.add(new CityPlan.House(type, rect, floor, facing, door[0], floor, door[1], door[2], door[3], height));
-                    i += w + 1 + rng.nextInt(2);
+                    // CITY-4 density: terraced houses (row, townhouse, shop) share their side walls, the rest keep a gap
+                    i = ci + (w - w / 2) + (terrace ? 0 : 1 + rng.nextInt(2));
                 } else i += 2;
             }
         }
@@ -464,12 +509,38 @@ public final class CityPlanner {
         }
     }
 
-    private boolean fits(int[] r) {
+    /** A front path's cells: inside, dry, nothing on them, ground near the pavement's level. */
+    private boolean pathFree(List<Long> path, int lev) {
+        for (long c : path) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            if (!inside(x, z) || wet(x, z) || taken.contains(c) || lots.contains(c) || Math.abs(g(x, z) - lev) > 3) return false;
+        }
+        return true;
+    }
+
+    /** One cell of a front path: paved at the pavement's level, a pavement cell of the street network. */
+    private void pave(long c, int lev) {
+        int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), ground = g(x, z);
+        for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:stone_bricks");
+        plan.set(x, lev, z, "minecraft:polished_andesite");
+        for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+        plan.street.put(c, lev);
+        plan.streetKind.put(c, 1);
+        h.put(c, lev);
+        fixed.put(c, lev);
+        taken.add(c);
+    }
+
+    /** Terraced lots (CITY-4) by cell: the facing of the terraced house standing there. */
+    private final Map<Long, Integer> terraced = new HashMap<>();
+
+    /** The lot is free; a gap of one to other houses, except a terraced house against another facing the same way (shared wall). */
+    private boolean fits(int[] r, int facing, boolean terrace) {
         for (int x = r[0] - 1; x <= r[2] + 1; x++)
             for (int z = r[1] - 1; z <= r[3] + 1; z++) {
                 long c = CityPlan.cell(x, z);
                 boolean core = x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3];
-                if (lots.contains(c)) return false;                                     // a gap of one between houses
+                if (lots.contains(c) && (core || !terrace || !Integer.valueOf(facing).equals(terraced.get(c)))) return false;
                 if (!core) continue;
                 if (!inside(x, z) || wet(x, z)) return false;
                 if (taken.contains(c) && !p.mut(CityParams.MUT_OVERLAP)) return false;
@@ -500,6 +571,7 @@ public final class CityPlanner {
                 fixed.put(c, floor - 1);
                 taken.add(c);
                 lots.add(c);
+                plan.lots.add(c);
             }
     }
 

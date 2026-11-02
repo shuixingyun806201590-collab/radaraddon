@@ -18,6 +18,11 @@ final class CityHouses {
     private static final String[] TRIMS = {"minecraft:dark_oak_log[axis=y]", "minecraft:stripped_spruce_log[axis=y]", "minecraft:polished_andesite", "minecraft:stone_bricks"};
     private static final String[] BANDS = {"minecraft:red_wool", "minecraft:blue_wool", "minecraft:green_wool", "minecraft:yellow_wool"};
 
+    /** Types built wall to wall in a terrace (CITY-4 density). */
+    static boolean terrace(String type) {
+        return type.equals(ROW) || type.equals(TOWN) || type.equals(SHOP);
+    }
+
     static String pick(Random r, boolean main, boolean nearCentre, boolean byPlaza) {
         double x = r.nextDouble();
         if (byPlaza && x < 0.12) return TOWER;
@@ -139,7 +144,8 @@ final class CityHouses {
             int y = top + k, vf = k, vb = l.d - 1 - k;
             for (int u = -1; u <= l.w; u++) {
                 // the overhang past the gable ends never reaches over a street (a street climbing past the house)
-                if ((u < 0 || u >= l.w) && (plan.street.containsKey(CityPlan.cell(l.x(u, vf), l.z(u, vf))) || plan.street.containsKey(CityPlan.cell(l.x(u, vb), l.z(u, vb))))) continue;
+                if ((u < 0 || u >= l.w) && (plan.street.containsKey(CityPlan.cell(l.x(u, vf), l.z(u, vf))) || plan.street.containsKey(CityPlan.cell(l.x(u, vb), l.z(u, vb)))
+                        || plan.lots.contains(CityPlan.cell(l.x(u, vf), l.z(u, vf))) || plan.lots.contains(CityPlan.cell(l.x(u, vb), l.z(u, vb))))) continue;   // nor over the terraced neighbour
                 if (vf == vb) l.set(plan, u, y, vf, slabOf(stairs));
                 else {
                     l.set(plan, u, y, vf, stairs + "[facing=" + l.name(2) + ",half=bottom,shape=straight]");

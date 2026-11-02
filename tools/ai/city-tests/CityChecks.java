@@ -80,6 +80,12 @@ public final class CityChecks {
     static void gates(Scene s, CityParams p, CityPlan plan) {
         String n = s.name;
         check(!plan.streets.isEmpty() && plan.houses.size() >= (n.equals("plain") ? 20 : 8), n + ": a town (streets " + plan.streets.size() + ", houses " + plan.houses.size() + ")");
+        // CITY-4 density (integration review: "a one-street village, far from the Rotterdam prototype"): closed blocks, terraces
+        if (n.equals("plain")) {
+            int shared = 0;
+            for (CityPlan.House a : plan.houses) for (CityPlan.House b : plan.houses) if (a != b && a.facing == b.facing && touch(a.rect, b.rect)) { shared++; break; }
+            check(plan.houses.size() >= 60 && shared >= plan.houses.size() / 4, n + ": a dense town: 60+ houses, a quarter of them in terraces (" + plan.houses.size() + " houses, " + shared + " sharing a wall)");
+        }
         if (plan.streets.isEmpty()) return;
         // connected: every street / square cell reached from the entry along steps of at most one block
         CityPlan.Street main = plan.streets.get(0);
@@ -211,6 +217,13 @@ public final class CityChecks {
         check(hash(b) == hash(c), "CITY-3 a saved snapshot plans the same town again");
     }
 
+    /** Two footprints side by side with no gap (a shared wall line). */
+    static boolean touch(int[] a, int[] b) {
+        boolean xTouch = (a[2] + 1 == b[0] || b[2] + 1 == a[0]) && a[1] <= b[3] && b[1] <= a[3];
+        boolean zTouch = (a[3] + 1 == b[1] || b[3] + 1 == a[1]) && a[0] <= b[2] && b[0] <= a[2];
+        return xTouch || zTouch;
+    }
+
     static long hash(CityPlan plan) {
         long[] h = {1125899906842597L};
         plan.forEach((x, y, z, id) -> h[0] = h[0] * 31 + (((long) x * 73856093) ^ ((long) y * 19349663) ^ ((long) z * 83492791) ^ id.hashCode()));
@@ -234,8 +247,8 @@ public final class CityChecks {
         if (preview && previews != null) previews.mkdirs();
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {
