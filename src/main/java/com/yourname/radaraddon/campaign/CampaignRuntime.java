@@ -137,19 +137,26 @@ public final class CampaignRuntime {
      */
     static void relocate(ServerLevel l,CampaignSavedData d,CampaignNode n,String why){
         if(n.placed||n.placing||n.strike()||n.disabled)return;
+        String cause=n.diagnostic; // why the old site failed (seat search), logged with the move
+        n.failedSites.addLast(new double[]{n.pos.x,n.pos.z});while(n.failedSites.size()>FAILED_SITES)n.failedSites.removeFirst();
         Vec3 site=null;
         for(int ring=1;ring<=3&&site==null;ring++)for(int i=0;i<12&&site==null;i++){double a=i*Math.PI/6+ring*.4,x=n.pos.x+Math.cos(a)*ring*120,z=n.pos.z+Math.sin(a)*ring*120;
             if(usable(l,d,n,x,z))site=new Vec3(Math.floor(x),surfaceY(l,x,z),Math.floor(z));}
-        if(site==null)site=pickSite(l,d,n.zone,new Random(mix(l.getSeed()^d.clock^n.id*31L)),n.id,n.coastal());
+        for(int k=0;k<4&&(site==null||nearFailed(n,site.x,site.z));k++)site=pickSite(l,d,n.zone,new Random(mix(l.getSeed()^d.clock^n.id*31L^k*0x9E3779B97F4A7C15L)),n.id,n.coastal());
+        if(site!=null&&nearFailed(n,site.x,site.z))site=null;
         if(site==null){n.seatRetryAt=d.clock+1200;n.seatFails=0;n.diagnostic="换址失败("+why+")，1 分钟后再试";d.setDirty();return;}
         Vec3 delta=new Vec3(site.x-n.pos.x,0,site.z-n.pos.z);
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){
             if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));
             Vec3 p=u.pos.add(delta);u.pos=new Vec3(p.x,surfaceY(l,p.x,p.z),p.z);u.pending=new net.minecraft.nbt.CompoundTag();}
-        RadarAddonMod.LOGGER.info("Campaign node {} relocated ({}) from {} to {}",n.id,why,n.pos,site);
+        RadarAddonMod.LOGGER.info("Campaign node {} relocated ({}: {}) from {} to {}",n.id,why,cause,n.pos,site);
         n.pos=site;n.seatFails=0;n.seatRetryAt=0;n.diagnostic="已换址（"+why+"）";n.lockShip=0;n.lockSince=-1;d.setDirty();
     }
+    /** N-1: failed sites a node remembers, and how far a new site keeps from each (the ring search steps 120 blocks). */
+    static final int FAILED_SITES=16;static final double FAILED_SITE_KEEP=90;
+    static boolean nearFailed(CampaignNode n,double x,double z){for(double[] f:n.failedSites)if(Math.hypot(f[0]-x,f[1]-z)<FAILED_SITE_KEEP)return true;return false;}
     private static boolean usable(ServerLevel l,CampaignSavedData d,CampaignNode n,double x,double z){
+        if(nearFailed(n,x,z))return false; // N-1: not back to a site whose pads already failed (two failing sites, 14 s apart, for ever)
         if(n.zone<0||n.zone>=d.regions.size()||!d.regions.get(n.zone).contains(x,z)||CampaignNuke.ruined(d,x,z)||CampaignTerrain.protectedArea(l,x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||!CampaignTerrain.dry(l,x,z))return false;
         if(d.nodes.values().stream().anyMatch(o->o.id!=n.id&&Math.hypot(o.pos.x-x,o.pos.z-z)<600))return false;
         return !n.coastal()||CampaignTerrain.nearSea(l,x,z);

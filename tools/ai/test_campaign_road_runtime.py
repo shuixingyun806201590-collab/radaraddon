@@ -105,6 +105,7 @@ def run(mutant=None):
         ground=(base/'CampaignRoadGround.java').read_text()
         if mutant=='ground':ground=ground.replace('if (CampaignVillages.owns(level, pos)) return keep("kept campaign owned", s);','')
         p=tmp/'CampaignRoadGround.java';p.write_text(ground);files.append(p)
+        p=tmp/'CampaignNatural.java';p.write_text((base/'CampaignNatural.java').read_text());files.append(p)
         builder=(base/'CampaignRoadBuilder.java').read_text()
         if mutant=='builder':builder=builder.replace('if (CampaignVillages.owns(l, pos)) {','if (false) {')
         p=tmp/'CampaignRoadBuilder.java';p.write_text(builder);files.append(p)

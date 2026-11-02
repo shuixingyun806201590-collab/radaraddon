@@ -270,6 +270,9 @@ public final class CampaignBases {
         if(s.is(net.minecraft.tags.BlockTags.PLANKS)||s.is(net.minecraft.tags.BlockTags.WOOL)||s.is(net.minecraft.tags.BlockTags.STAIRS)||s.is(net.minecraft.tags.BlockTags.SLABS)
             ||s.is(net.minecraft.tags.BlockTags.WALLS)||s.is(net.minecraft.tags.BlockTags.FENCES)||s.is(net.minecraft.tags.BlockTags.DOORS)||s.is(net.minecraft.tags.BlockTags.TRAPDOORS)
             ||s.is(net.minecraftforge.common.Tags.Blocks.GLASS)||s.is(net.minecraftforge.common.Tags.Blocks.GLASS_PANES))return false;
+        // N-1 (log 10-31: node 2 moved back and forth between two sites every 14 s): other mods' natural stone, ores, deposits, plants
+        // and tree parts are terrain here as on the roads (CampaignNatural, worldgen tags and plant base classes; no block entity here)
+        if(CampaignNatural.groundOrDeposit(s)||CampaignNatural.plant(s)||CampaignNatural.treeName(s))return true;
         var key=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock());
         if(key==null||!"minecraft".equals(key.getNamespace()))return false;  // other mods' blocks are someone's build
         String id=key.getPath();
