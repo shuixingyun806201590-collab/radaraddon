@@ -41,11 +41,11 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import norden_model_kit as kit  # noqa: E402
 
-STAGGER = 0.1
+STAGGER = 0.25
 DENSITY = 4
 ATLAS_W = 256
 MAT = {  # base colours: black paint, satin aluminium, gunmetal, knurled aluminium, smoked glass, ivory
-    'body': (37, 38, 36), 'alu': (158, 161, 163), 'steel': (74, 77, 78), 'knurl': (146, 149, 151), 'glass': (21, 23, 24),
+    'body': (38, 39, 37), 'alu': (150, 153, 155), 'steel': (72, 75, 76), 'knurl': (138, 141, 143), 'glass': (20, 22, 23),
     'ivory': (230, 226, 212),
 }
 GLYPH = {  # 3x5 font for block faces
@@ -98,84 +98,53 @@ def octa(name, axis, c, a, lo, hi, mat, end='alu', stagger='hi'):
 
 
 def model_elements():
-    # Facing north: nose = -z (z = 0 front), the bombardier sits behind (+z) looking forward-down through the eyepiece.
-    eye = {'angle': -22.5, 'axis': 'x', 'origin': [8, 11, 14]}
+    """R7 (user 11-02, a top view: "换几个视角就能看出问题一大堆"): fewer, larger parts. Black body carries the form; aluminium only
+    on the knobs, the mirror drum, the caging knob and the objective ring; gunmetal for the base, pivot, motors and tubes. No thin
+    strips or rods, no white frames, no bubbles or handle; the counter drums sit below the eyepiece where nothing hides them.
+    Facing north: nose = -z (z = 0 front); the bombardier sits behind (+z) and looks forward-down through the eyepiece."""
+    eye = {'angle': -22.5, 'axis': 'x', 'origin': [8, 10.4, 14]}
     E = []
     add, ext = E.append, E.extend
     # ---- stabilizer (autopilot lower half)
-    add(el('base_plate', [1, 0, 1], [15, 0.75, 15], 'steel'))
+    add(el('base_plate', [1, 0, 1], [15, 1, 15], 'steel'))
     for x, z in [(1.5, 1.5), (13.5, 1.5), (1.5, 13.5), (13.5, 13.5)]:
-        add(el('bolt', [x, 0.75, z], [x + 1, 1.25, z + 1], 'alu'))
-    add(el('stab_body', [2, 0.75, 3.5], [14, 4, 14], 'body'))
-    add(el('stab_lip', [2.5, 4, 4], [13.5, 4.5, 13.5], 'body'))
-    for x in [2.5, 3.5, 12, 13]:
-        add(el('rib', [x, 1, 14], [x + 0.5, 3.75, 14.5], 'body'))
-    for side, cx in [('l', 1.25), ('r', 14.75)]:
-        ext(octa('motor_' + side, 'z', (cx, 2.5, 8.5), 1.2, 5.5, 11.5, 'steel', end='steel', stagger='both'))
-        add(el('motor_cap_f_' + side, [cx - 0.75, 1.75, 5], [cx + 0.75, 3.25, 5.9], 'alu'))
-        add(el('motor_cap_r_' + side, [cx - 0.75, 1.75, 11.1], [cx + 0.75, 3.25, 12], 'alu'))
-    add(el('clutch_box', [10, 0.75, 1.5], [13.5, 3.75, 3.5], 'body'))
-    add(el('clutch_rod', [11.5, 3.75, 2.25], [12, 5.5, 2.75], 'alu'))
-    add(el('clutch_knob', [11.25, 5.5, 2], [12.25, 6.25, 3], 'knurl', axis='y'))
-    add(el('connector', [3, 1.5, 2.75], [4.5, 3, 3.5], 'steel'))
-    add(el('gyro_dome_0', [4.5, 4.5, 5.5], [11.5, 5, 12.5], 'steel'))
-    add(el('gyro_dome_1', [5, 5, 6], [11, 5.5, 12], 'steel'))
-    ext(octa('pivot_ring', 'y', (8, 0, 8.5), 2.8, 5.3, 6.8, 'alu'))
-    add(el('cable_plug', [11, 4.5, 12], [12.5, 6, 13.5], 'alu'))
-    add(el('name_plate', [5.5, 1.5, 14], [10.5, 3.5, 14.25], 'body', {'south': 'plate'}))
-    # ---- sight head
-    add(el('head', [3.5, 6.5, 4], [12.5, 11, 13], 'body'))
-    add(el('head_step', [4, 11, 4.5], [12, 11.75, 12.5], 'body'))
-    add(el('head_cover', [4.5, 11.75, 5], [11.5, 12.25, 12], 'body'))
-    add(el('panel_l', [3.25, 7.25, 5], [3.5, 10.75, 12.5], 'steel'))
-    add(el('panel_r', [12.5, 7.25, 5], [12.75, 10.75, 12.5], 'steel'))
-    for x in [3.1, 12.65]:
-        for z in [5.2, 12.05]:
-            add(el('screw', [x, 10.4, z], [x + 0.25, 10.65, z + 0.25], 'alu'))
-    ext(octa('gyro_hump', 'y', (8, 0, 8.5), 2, 12.0, 13.25, 'steel', end='steel'))
-    add(el('caging_stem', [7.75, 12.9, 8.25], [8.25, 14.4, 8.75], 'alu'))
-    ext(octa('caging_knob', 'y', (8, 0, 8.5), 0.8, 14, 14.75, 'knurl', stagger='both'))
-    # ---- telescope: vertical, in front, through the stabilizer's nose
-    add(el('scope_housing', [6, 6, 1.5], [10, 11.5, 4], 'body'))
-    add(el('scope_cap', [6.5, 11.5, 2], [9.5, 12, 3.5], 'body'))
-    add(el('scope_scale', [10, 8, 2], [10.2, 10.5, 3.5], 'body', {'east': 'scale'}))
-    ext(octa('mirror_drum', 'y', (8, 0, 2.75), 1.4, 11.8, 13, 'knurl', stagger='both'))
-    add(el('mirror_cap', [7.25, 12.6, 2], [8.75, 13.4, 3.5], 'alu'))
-    ext(octa('scope_tube', 'y', (8, 0, 2.75), 1.05, -0.15, 6.3, 'steel', end='steel'))
-    ext(octa('objective_ring', 'y', (8, 0, 2.75), 1.3, -0.6, 0, 'alu', stagger='lo'))
-    add(el('objective', [7.25, -0.7, 2], [8.75, -0.5, 3.5], 'steel', {'down': 'glass'}))
+        add(el('bolt', [x, 1, z], [x + 1, 1.5, z + 1], 'steel'))
+    add(el('stab_body', [2, 1, 3], [14, 5, 14], 'body'))
+    add(el('motor_l', [0.75, 1.5, 5], [2, 4, 12], 'steel', axis='z'))
+    add(el('motor_r', [14, 1.5, 5], [15.25, 4, 12], 'steel', axis='z'))
+    add(el('clutch_box', [10, 1, 1.5], [13.5, 4, 3], 'body'))
+    add(el('cable_plug', [11.5, 1.75, 14], [13, 3.25, 14.75], 'steel'))
+    add(el('name_plate', [5, 1.75, 14], [10.5, 3.75, 14.25], 'body', {'south': 'plate'}))
+    # ---- sight head on its pivot
+    add(el('pivot', [5, 5, 5.5], [11, 5.75, 11.5], 'steel'))
+    add(el('head', [3.5, 5.75, 4], [12.5, 11, 13], 'body'))
+    add(el('head_top', [4, 11, 4.5], [12, 11.75, 12.5], 'body'))
+    add(el('dome_0', [5.5, 11.75, 6], [10.5, 12.75, 11], 'body'))
+    add(el('dome_1', [6.25, 12.75, 6.75], [9.75, 13.25, 10.25], 'body'))
+    add(el('caging_knob', [7.5, 13.1, 8], [8.5, 13.9, 9], 'knurl', axis='y', end='alu'))
+    add(el('index_strip', [5.5, 11.75, 11.25], [10.5, 12, 12.25], 'body', {'up': 'scale'}))
+    # ---- telescope: vertical, in front, down through the base; mirror drum on top
+    add(el('scope_housing', [6, 5, 1], [10, 11.5, 4], 'body'))
+    add(el('scope_tube', [6.75, -0.5, 1.75], [9.25, 5, 3.25], 'steel'))
+    add(el('objective_ring', [6.5, -0.75, 1.5], [9.5, -0.25, 3.5], 'alu'))
+    add(el('objective', [7, -0.85, 2], [9, -0.75, 3], 'steel', {'down': 'glass'}))
+    ext(octa('mirror_drum', 'y', (8, 0, 2.5), 1.4, 11.3, 12.6, 'knurl'))
+    add(el('mirror_cap', [7, 12.35, 1.5], [9, 12.85, 3.5], 'alu', axis='y', end='alu'))  # flat cap over the staggered ends
     # ---- eyepiece: rear, tilted up toward the bombardier
-    add(el('eyepiece_mount', [6.25, 9, 13], [9.75, 12.25, 14.5], 'body'))
-    add(el('eyepiece_a', [7.1, 10.35, 14], [8.9, 11.65, 15.9], 'steel', rotation=eye))
-    add(el('eyepiece_b', [7.35, 10.1, 14], [8.65, 11.9, 15.8], 'steel', rotation=eye))
-    add(el('eye_ring', [6.9, 9.9, 15.5], [9.1, 12.1, 16], 'alu', rotation=eye))
-    add(el('eyecup', [6.75, 9.75, 16], [9.25, 12.25, 17], 'body', {'south': 'glass'}, rotation=eye))
-    # ---- right side (east): rate knob (big), displacement knob, carrying handle, release switch
-    ext(octa('rate_knob', 'x', (0, 8.5, 8.5), 1.6, 12.4, 13.75, 'knurl', end='body'))
-    ext(octa('rate_face', 'x', (0, 8.5, 8.5), 1.1, 13.3, 14.1, 'alu'))
-    add(el('rate_hub', [13.9, 8.25, 8.25], [14.5, 8.75, 8.75], 'alu'))
-    ext(octa('disp_knob', 'x', (0, 8.5, 11.5), 0.95, 12.4, 13.5, 'knurl'))
-    add(el('handle_f', [12.75, 10.75, 4.5], [13.75, 11.25, 5], 'alu'))
-    add(el('handle_grip', [13.25, 10.75, 5], [13.75, 11.25, 7], 'alu'))
-    add(el('handle_r', [12.75, 10.75, 7], [13.75, 11.25, 7.5], 'alu'))
-    add(el('switch_base', [11.5, 11, 12.5], [12.25, 11.5, 13], 'steel'))
-    add(el('switch_lever', [11.75, 11.5, 12.6], [12, 12.5, 12.85], 'alu'))
-    # ---- left side (west): drift and turn knobs, drift scale
-    ext(octa('drift_knob', 'x', (0, 8.5, 8.5), 1.5, 2.4, 3.6, 'knurl', end='body', stagger='lo'))
-    ext(octa('drift_face', 'x', (0, 8.5, 8.5), 1.0, 1.9, 2.6, 'alu', stagger='lo'))
-    add(el('drift_hub', [1.5, 8.25, 8.25], [2.1, 8.75, 8.75], 'alu'))
-    ext(octa('turn_knob', 'x', (0, 8.5, 11.5), 0.95, 2.5, 3.6, 'knurl', stagger='lo'))
-    add(el('drift_scale', [3.25, 10.75, 6.5], [3.5, 11.25, 10.5], 'body', {'west': 'scale'}))
-    # ---- rear face: disc-speed and trail drums in frames, index window, level bubbles
-    for nm, x, dg in [('disc', 4.25, '25'), ('trail', 9.25, '61')]:
-        add(el(nm + '_drum', [x, 7, 13], [x + 2.5, 9, 13.6], 'body', {'south': 'drum'}, digits=dg))
-        add(el(nm + '_frame_l', [x - 0.25, 6.75, 13], [x, 9.25, 13.8], 'alu'))
-        add(el(nm + '_frame_r', [x + 2.5, 6.75, 13], [x + 2.75, 9.25, 13.8], 'alu'))
-    add(el('index_frame', [4.25, 9.5, 13], [11.75, 11, 13.3], 'alu'))
-    add(el('index_glass', [4.5, 9.75, 13.3], [11.5, 10.75, 13.4], 'body', {'south': 'scale'}))
-    for x in [4, 10.5]:
-        add(el('bubble_frame', [x, 12.25, 11], [x + 1.5, 12.75, 12.5], 'alu'))
-        add(el('bubble_glass', [x + 0.25, 12.75, 11.25], [x + 1.25, 12.85, 12.25], 'steel', {'up': 'glass'}))
+    add(el('eye_mount', [6.5, 8.75, 13], [9.5, 11.5, 14.5], 'body'))
+    add(el('eye_tube', [7.1, 9.5, 14], [8.9, 11.25, 16.25], 'steel', rotation=eye))
+    add(el('eyecup', [6.75, 9.2, 16], [9.25, 11.55, 17.25], 'body', {'south': 'glass'}, rotation=eye))
+    # ---- right side (east): rate knob with its cap, displacement knob
+    ext(octa('rate_knob', 'x', (0, 8.5, 8.5), 1.6, 12.25, 13.75, 'knurl'))
+    add(el('rate_cap', [13.2, 7.75, 7.75], [14.1, 9.25, 9.25], 'alu', axis='x', end='alu'))  # flat cap: the stagger shows only as a knurled rim
+    add(el('disp_knob', [12.5, 7.75, 11], [13.5, 9.25, 12.5], 'knurl', axis='x', end='alu'))
+    # ---- left side (west): drift knob with its cap, turn knob
+    ext(octa('drift_knob', 'x', (0, 8.5, 8.5), 1.5, 2.0, 3.75, 'knurl', stagger='lo'))
+    add(el('drift_cap', [1.6, 7.8, 7.8], [2.3, 9.2, 9.2], 'alu', axis='x', end='alu'))
+    add(el('turn_knob', [2.5, 7.75, 11], [3.5, 9.25, 12.5], 'knurl', axis='x', end='alu'))
+    # ---- rear face: disc-speed and trail drums, below the eyepiece
+    add(el('disc_drum', [4.5, 6.25, 13], [7.25, 8.25, 13.25], 'body', {'south': 'drum'}, digits='25'))
+    add(el('trail_drum', [8.75, 6.25, 13], [11.5, 8.25, 13.25], 'body', {'south': 'drum'}, digits='61'))
     return E
 
 
@@ -203,35 +172,35 @@ def paint(px, x0, y0, w, h, e, d, face):
         for i in range(w):
             k = 0
             if mat in ('alu', 'steel'):
-                k += 4 if ((j if w >= h else i) % 2) else -2          # brushed along the long side
+                k += 3 if ((j if w >= h else i) % 2) else -1          # brushed along the long side
             if mat == 'knurl':
                 if knurl_rows:
-                    k += 14 if j % 2 else -22
+                    k += 6 if j % 2 else -10
                 elif knurl_cols:
-                    k += 14 if i % 2 else -22
+                    k += 6 if i % 2 else -10
             if mat == 'body':
                 k += 2 if ((i * 7 + j * 13) % 11 == 0) else 0          # faint wrinkle, not noise
             if side:
                 if j == 0 and h > 1:
-                    k += 12 if mat == 'body' else 18                 # lit top edge
+                    k += 10 if mat == 'body' else 16                 # lit top edge
                 elif j == h - 1 and h > 2:
-                    k -= 8 if mat == 'body' else 16                  # shaded bottom edge
+                    k -= 6 if mat == 'body' else 14                  # shaded bottom edge
             elif d == 'up':
-                k += 8
+                k += 6
                 if (i in (0, w - 1) or j in (0, h - 1)) and w > 2 and h > 2:
-                    k += 6 if mat == 'body' else -12
+                    k += 4 if mat == 'body' else -10
             else:
-                k -= 12
+                k -= 8
             px[x0 + i, y0 + j] = shade(base, k)
     if sp == 'glass':
         for j in range(h):
             for i in range(w):
                 rim = i in (0, w - 1) or j in (0, h - 1)
-                px[x0 + i, y0 + j] = shade(MAT['alu'] if rim and w > 2 and h > 2 else MAT['glass'], 0)
+                px[x0 + i, y0 + j] = shade((58, 60, 60) if rim and w > 2 and h > 2 else MAT['glass'], 0)
         if w >= 3 and h >= 3:
-            px[x0 + 1, y0 + 1] = shade((170, 176, 178), 0)
+            px[x0 + 1, y0 + 1] = shade((128, 134, 136), 0)
             if w >= 4:
-                px[x0 + 2, y0 + 1] = shade((110, 116, 118), 0)
+                px[x0 + 2, y0 + 1] = shade((84, 90, 92), 0)
     elif sp == 'scale':
         for j in range(h):
             for i in range(w):
@@ -250,7 +219,7 @@ def paint(px, x0, y0, w, h, e, d, face):
     elif sp == 'drum':
         for j in range(h):
             for i in range(w):
-                px[x0 + i, y0 + j] = shade(MAT['alu'] if j in (0, h - 1) else (28, 29, 28), 0)  # black drum, ivory digits
+                px[x0 + i, y0 + j] = shade((60, 62, 62) if j in (0, h - 1) else (26, 27, 26), 0)  # black drum, ivory digits
         s = e.get('digits', '')
         tw = len(s) * 4 - 1
         gx, gy = x0 + (w - tw) // 2, y0 + (h - 5) // 2
@@ -264,7 +233,7 @@ def paint(px, x0, y0, w, h, e, d, face):
         for j in range(h):
             for i in range(w):
                 rim = i in (0, w - 1) or j in (0, h - 1)
-                px[x0 + i, y0 + j] = shade(MAT['alu'] if rim else (30, 31, 30), 0)
+                px[x0 + i, y0 + j] = shade((92, 96, 98) if rim else (30, 31, 30), 0)
         s = 'M-9'
         gx, gy = x0 + (w - (len(s) * 4 - 1)) // 2, y0 + (h - 5) // 2
         for ch in s:
@@ -317,7 +286,7 @@ def build_model():
     model = {
         'parent': 'minecraft:block/block',
         'ambientocclusion': False,  # rotated parts pick up blotchy vanilla AO
-        'textures': {'atlas': 'radaraddon:block/norden_atlas', 'particle': 'radaraddon:block/norden_atlas'},
+        'textures': {'atlas': 'radaraddon:block/norden_atlas', 'particle': 'radaraddon:block/norden_particle'},
         'elements': out_elements,
         'display': {
             'gui': {'rotation': [30, 225, 0], 'scale': [0.75, 0.75, 0.75]},
@@ -499,6 +468,12 @@ def main():
     GUI_TEX.mkdir(parents=True, exist_ok=True)
     model, atlas, info = build_model()
     atlas.save(BLOCK_TEX / 'norden_atlas.png')
+    part = Image.new('RGBA', (16, 16))
+    pp = part.load()
+    for y in range(16):
+        for x in range(16):
+            pp[x, y] = shade(MAT['body'], 6 if (x * 5 + y * 3) % 7 == 0 else 0)  # breaking particles: black paint only
+    part.save(BLOCK_TEX / 'norden_particle.png')
     for old in ['crinkle', 'steel', 'brass', 'knurl', 'glass', 'scale', 'drum', 'plate']:  # R3-R5 textures, replaced by the atlas
         (BLOCK_TEX / f'norden_{old}.png').unlink(missing_ok=True)
     MODEL.write_text(json.dumps(model, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
