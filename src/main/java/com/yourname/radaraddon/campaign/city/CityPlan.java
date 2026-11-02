@@ -1,0 +1,122 @@
+package com.yourname.radaraddon.campaign.city;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * CITY-1 result: the blocks to write (block state strings in a palette, "minecraft:air" clears), the street and plaza cells with
+ * their paved level, and the houses with their doors. Insertion order is deterministic (same terrain, centre and seed → same plan).
+ */
+public final class CityPlan {
+    public static final String AIR = "minecraft:air";
+    public final int cx, cz, radius;
+    public final List<String> palette = new ArrayList<>();
+    private final Map<String, Integer> index = new HashMap<>();
+    /** packed (x, y, z) → palette index; a later write replaces an earlier one. */
+    private final LinkedHashMap<Long, Integer> blocks = new LinkedHashMap<>();
+
+    /** Street / plaza cell → paved level; and its kind: 0 carriageway, 1 pavement, 2 plaza. */
+    public final LinkedHashMap<Long, Integer> street = new LinkedHashMap<>();
+    public final Map<Long, Integer> streetKind = new HashMap<>();
+    public final List<Street> streets = new ArrayList<>();
+    public final List<House> houses = new ArrayList<>();
+    public final List<String> log = new ArrayList<>();
+
+    public CityPlan(int cx, int cz, int radius) {
+        this.cx = cx;
+        this.cz = cz;
+        this.radius = radius;
+    }
+
+    /** A street centreline sampled every block: x, z, unit direction, paved level; kind 0 main, 1 side. */
+    public static final class Street {
+        public final int kind;
+        public final double[] x, z, dx, dz;
+        public final int[] level;
+
+        Street(int kind, double[] x, double[] z, double[] dx, double[] dz, int[] level) {
+            this.kind = kind; this.x = x; this.z = z; this.dx = dx; this.dz = dz; this.level = level;
+        }
+
+        public int n() {
+            return x.length;
+        }
+    }
+
+    /** A house: footprint {x0, z0, x1, z1}, floor y, front facing (0 N, 1 E, 2 S, 3 W), door block and the street cell outside it. */
+    public static final class House {
+        public final String type;
+        public final int[] rect;
+        public final int floor, facing, doorX, doorY, doorZ, outX, outZ, height;
+
+        House(String type, int[] rect, int floor, int facing, int doorX, int doorY, int doorZ, int outX, int outZ, int height) {
+            this.type = type; this.rect = rect; this.floor = floor; this.facing = facing; this.doorX = doorX; this.doorY = doorY; this.doorZ = doorZ;
+            this.outX = outX; this.outZ = outZ; this.height = height;
+        }
+    }
+
+    void set(int x, int y, int z, String id) {
+        Integer i = index.get(id);
+        if (i == null) { i = palette.size(); palette.add(id); index.put(id, i); }
+        long k = pack(x, y, z);
+        blocks.remove(k);   // keep "last write wins" in insertion order
+        blocks.put(k, i);
+    }
+
+    /** Block state string at (x, y, z), or null when the plan leaves it alone. */
+    public String get(int x, int y, int z) {
+        Integer i = blocks.get(pack(x, y, z));
+        return i == null ? null : palette.get(i);
+    }
+
+    public int size() {
+        return blocks.size();
+    }
+
+    /** Visits every block in write order: (x, y, z, block state string). */
+    public void forEach(BlockVisitor v) {
+        for (Map.Entry<Long, Integer> e : blocks.entrySet()) {
+            long k = e.getKey();
+            v.visit(unpackX(k), unpackY(k), unpackZ(k), palette.get(e.getValue()));
+        }
+    }
+
+    public interface BlockVisitor {
+        void visit(int x, int y, int z, String id);
+    }
+
+    public Integer streetLevel(int x, int z) {
+        return street.get(cell(x, z));
+    }
+
+    public static long cell(int x, int z) {
+        return ((long) x << 32) | (z & 0xffffffffL);
+    }
+
+    public static int cellX(long c) {
+        return (int) (c >> 32);
+    }
+
+    public static int cellZ(long c) {
+        return (int) c;
+    }
+
+    static long pack(int x, int y, int z) {
+        return (((long) x & 0x3FFFFFFL) << 38) | (((long) z & 0x3FFFFFFL) << 12) | (y & 0xFFFL);
+    }
+
+    static int unpackX(long k) {
+        return (int) (k >> 38);
+    }
+
+    static int unpackZ(long k) {
+        return (int) (k << 26 >> 38);
+    }
+
+    static int unpackY(long k) {
+        return (int) (k << 52 >> 52);
+    }
+}

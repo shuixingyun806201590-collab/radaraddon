@@ -1,0 +1,205 @@
+import com.yourname.radaraddon.campaign.city.*;
+
+import java.io.File;
+import java.util.*;
+
+/**
+ * CITY-1 offline gates on synthetic terrain (plain, hill, coast, river valley): connected streets, tank grade and width, nothing
+ * built on a carriageway, every door on a street, nothing in the water, inside the city, bounded foundations, deterministic plans.
+ * Mutations must each break a gate. Usage: java CityChecks <previewDir> [--no-preview] [--mutation N]
+ */
+public final class CityChecks {
+    static int checks, failed;
+    static final List<String> failures = new ArrayList<>();
+
+    static void check(boolean ok, String what) {
+        checks++;
+        if (!ok) { failed++; failures.add(what); System.out.println("  FAIL " + what); }
+    }
+
+    /** A synthetic terrain: ground function, water level where ground < sea (or a river band). */
+    static final class Scene implements CityTerrain {
+        final String name;
+        final int cx, cz;
+        final double entry;
+        final java.util.function.IntBinaryOperator ground;
+        final java.util.function.BiPredicate<Integer, Integer> river;
+
+        Scene(String name, int cx, int cz, double entry, java.util.function.IntBinaryOperator ground, java.util.function.BiPredicate<Integer, Integer> river) {
+            this.name = name; this.cx = cx; this.cz = cz; this.entry = entry; this.ground = ground; this.river = river;
+        }
+
+        public int ground(int x, int z) { return ground.applyAsInt(x, z); }
+        public int water(int x, int z) { int g = ground(x, z); if (river != null && river.test(x, z)) return g + 2; return g < 63 ? 63 : Integer.MIN_VALUE; }
+        public int seaLevel() { return 63; }
+    }
+
+    static double noise(int x, int z, double scale, long seed) {
+        double fx = x / scale, fz = z / scale;
+        int x0 = (int) Math.floor(fx), z0 = (int) Math.floor(fz);
+        double tx = fx - x0, tz = fz - z0;
+        tx = tx * tx * (3 - 2 * tx); tz = tz * tz * (3 - 2 * tz);
+        double a = lat(x0, z0, seed), b = lat(x0 + 1, z0, seed), c = lat(x0, z0 + 1, seed), d = lat(x0 + 1, z0 + 1, seed);
+        return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+    }
+
+    static double lat(int x, int z, long seed) {
+        long h = x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL ^ seed;
+        h ^= h >>> 29; h *= 0xBF58476D1CE4E5B9L; h ^= h >>> 32;
+        return (h & 0xffff) / 65535.0;
+    }
+
+    static List<Scene> scenes() {
+        List<Scene> out = new ArrayList<>();
+        out.add(new Scene("plain", 512, 512, Math.PI, (x, z) -> 70 + (int) Math.round(3 * noise(x, z, 24, 1)), null));
+        out.add(new Scene("hill", 512, 512, Math.PI / 2, (x, z) -> 66 + (int) Math.round(30 * Math.exp(-Math.pow(Math.hypot(x - 545, z - 495) / 60.0, 2)) + 2 * noise(x, z, 16, 2)), null));
+        out.add(new Scene("coast", 512, 512, Math.PI, (x, z) -> { double shore = 575 + 10 * Math.sin(z / 20.0); return x > shore ? 50 : 70 + (int) Math.round(2 * noise(x, z, 20, 3)) + (x > shore - 8 ? -4 : 0); }, null));
+        out.add(new Scene("valley", 512, 512, -Math.PI / 2, (x, z) -> 68 + (int) Math.round(Math.min(10, Math.abs(z - 560) / 6.0) + 2 * noise(x, z, 18, 4)), (x, z) -> Math.abs(z - 560) <= 5));
+        return out;
+    }
+
+    static boolean airOrNull(String s) {
+        return s == null || s.equals(CityPlan.AIR);
+    }
+
+    static void run(CityParams p, File previews) throws Exception {
+        for (Scene s : scenes()) {
+            long t0 = System.nanoTime();
+            CityPlan plan = CityPlanner.plan(s, p, s.cx, s.cz, s.entry, 1234);
+            long ms = (System.nanoTime() - t0) / 1_000_000;
+            gates(s, p, plan);
+            System.out.printf("%-8s streets %2d houses %3d blocks %7d street cells %6d  %d ms  %s%n", s.name, plan.streets.size(), plan.houses.size(), plan.size(), plan.street.size(), ms, String.join("; ", plan.log));
+            if (previews != null) CityPreview.render(s, plan, new File(previews, "city1-" + s.name));
+        }
+    }
+
+    static void gates(Scene s, CityParams p, CityPlan plan) {
+        String n = s.name;
+        check(!plan.streets.isEmpty() && plan.houses.size() >= (n.equals("plain") ? 20 : 8), n + ": a town (streets " + plan.streets.size() + ", houses " + plan.houses.size() + ")");
+        if (plan.streets.isEmpty()) return;
+        // connected: every street / square cell reached from the entry along steps of at most one block
+        CityPlan.Street main = plan.streets.get(0);
+        long start = CityPlan.cell((int) Math.round(main.x[0]), (int) Math.round(main.z[0]));
+        Set<Long> seen = new HashSet<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        if (plan.street.containsKey(start)) { q.add(start); seen.add(start); }
+        while (!q.isEmpty()) {
+            long c = q.poll();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = plan.street.get(c);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                Integer ml = plan.street.get(m);
+                if (ml != null && Math.abs(ml - lev) <= 1 && seen.add(m)) q.add(m);
+            }
+        }
+        check(seen.size() == plan.street.size(), n + ": every street cell connected to the entry (" + seen.size() + "/" + plan.street.size() + ")");
+        // grade: one block in four at most, never two at once
+        int step = 0, window = 0;
+        for (CityPlan.Street st : plan.streets)
+            for (int i = 0; i + 1 < st.n(); i++) {
+                step = Math.max(step, Math.abs(st.level[i + 1] - st.level[i]));
+                if (i + 4 < st.n()) window = Math.max(window, Math.abs(st.level[i + 4] - st.level[i]));
+            }
+        check(step <= 1 && window <= 1, n + ": streets climb at most one block in four (largest step " + step + ", largest rise over 4 blocks " + window + ")");
+        // width and headroom: a 9-wide carriageway, 5 clear above it
+        int narrow = 0, blocked = 0, samples = 0;
+        for (CityPlan.Street st : plan.streets)
+            for (int i = 3; i < st.n() - 3; i++) {
+                double nx = -st.dz[i], nz = st.dx[i];
+                boolean inside = true;
+                for (int l = -p.streetHalf; l <= p.streetHalf; l++) if (Math.hypot(st.x[i] + nx * l - s.cx, st.z[i] + nz * l - s.cz) > p.radius - 1) inside = false;
+                if (!inside) continue;
+                samples++;
+                for (int l = -p.streetHalf; l <= p.streetHalf; l++) {
+                    int x = (int) Math.round(st.x[i] + nx * l), z = (int) Math.round(st.z[i] + nz * l);
+                    Integer lev = plan.streetLevel(x, z);
+                    if (lev == null) { narrow++; break; }
+                }
+            }
+        for (Map.Entry<Long, Integer> e : plan.street.entrySet()) {
+            int kind = plan.streetKind.get(e.getKey());
+            if (kind == 1) continue;              // pavement: lamp posts stand there
+            int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey()), lev = e.getValue();
+            for (int y = lev + 1; y <= lev + 5; y++) {
+                String b = plan.get(x, y, z);
+                if (airOrNull(b) || (y == lev + 1 && b.contains("_slab"))) continue;
+                blocked++;
+                break;
+            }
+        }
+        check(samples > 0 && narrow == 0, n + ": carriageways " + (2 * p.streetHalf + 1) + " wide everywhere (" + narrow + " narrow of " + samples + " samples)");
+        check(blocked == 0, n + ": nothing built on a carriageway or the square within 5 blocks above it (" + blocked + " cells)");
+        // doors on the street
+        int badDoor = 0;
+        for (CityPlan.House h : plan.houses) {
+            Integer out = plan.streetLevel(h.outX, h.outZ);
+            String door = plan.get(h.doorX, h.doorY, h.doorZ);
+            if (out == null || Math.abs(out - (h.floor - 1)) > 1 || door == null || !door.contains("_door")) badDoor++;
+        }
+        check(badDoor == 0, n + ": every door opens onto a street at its level (" + badDoor + " of " + plan.houses.size() + " not)");
+        // water, bounds, foundations
+        int[] wet = {0}, out = {0};
+        double limit = p.radius + p.blendRadius + 2;
+        plan.forEach((x, y, z, id) -> {
+            if (s.wet(x, z) || s.ground(x, z) < 63) wet[0]++;
+            if (Math.hypot(x + 0.5 - s.cx, z + 0.5 - s.cz) > limit + 1.5) out[0]++;
+        });
+        check(wet[0] == 0, n + ": nothing written in the sea or a river (" + wet[0] + " blocks)");
+        check(out[0] == 0, n + ": everything inside the city (" + out[0] + " blocks beyond " + (int) limit + ")");
+        int deep = 0;
+        for (CityPlan.House h : plan.houses)
+            for (int x = h.rect[0]; x <= h.rect[2]; x++) for (int z = h.rect[1]; z <= h.rect[3]; z++)
+                if (h.floor - 1 - s.ground(x, z) > p.maxFill || s.ground(x, z) - (h.floor - 1) > p.maxCut) deep++;
+        check(deep == 0, n + ": foundations within " + p.maxFill + " fill / " + p.maxCut + " cut (" + deep + " columns)");
+        // deterministic
+        CityPlan again = CityPlanner.plan(s, p, s.cx, s.cz, s.entry, 1234);
+        check(hash(again) == hash(plan) && again.size() == plan.size(), n + ": the same seed gives the same town");
+    }
+
+    static long hash(CityPlan plan) {
+        long[] h = {1125899906842597L};
+        plan.forEach((x, y, z, id) -> h[0] = h[0] * 31 + (((long) x * 73856093) ^ ((long) y * 19349663) ^ ((long) z * 83492791) ^ id.hashCode()));
+        return h[0];
+    }
+
+    public static void main(String[] args) throws Exception {
+        File previews = args.length > 0 ? new File(args[0]) : null;
+        boolean preview = true;
+        int only = -1;
+        for (int i = 1; i < args.length; i++) {
+            if (args[i].equals("--no-preview")) preview = false;
+            else if (args[i].equals("--mutation")) only = Integer.parseInt(args[++i]);
+        }
+        if (only >= 0) {
+            CityParams p = new CityParams(); p.mutation = only;
+            run(p, null);
+            System.out.println((failed == 0 ? "PASS" : "FAIL") + " checks=" + checks + " failed=" + failed);
+            System.exit(failed == 0 ? 0 : 1);
+        }
+        if (preview && previews != null) previews.mkdirs();
+        run(new CityParams(), preview ? previews : null);
+        int prodChecks = checks, prodFailed = failed;
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap"};
+        int caught = 0;
+        System.out.println("| mutation | result | first failure |");
+        for (int m = 0; m < muts.length; m++) {
+            int before = failed;
+            List<String> f0 = new ArrayList<>(failures);
+            CityParams p = new CityParams(); p.mutation = muts[m];
+            java.io.PrintStream o = System.out;
+            System.setOut(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
+            run(p, null);
+            System.setOut(o);
+            boolean hit = failed > before;
+            if (hit) caught++;
+            String first = hit ? failures.get(f0.size()) : "";
+            System.out.println("| " + names[m] + " | " + (hit ? "caught" : "MISSED") + " | " + first + " |");
+            failures.subList(f0.size(), failures.size()).clear();
+            failed = before;
+        }
+        System.out.println("production: checks=" + prodChecks + " failed=" + prodFailed);
+        System.out.println("mutations caught: " + caught + "/" + muts.length);
+        System.exit(prodFailed == 0 && caught == muts.length ? 0 : 1);
+    }
+}

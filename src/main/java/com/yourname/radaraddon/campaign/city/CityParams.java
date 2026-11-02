@@ -1,0 +1,39 @@
+package com.yourname.radaraddon.campaign.city;
+
+/** CITY-1 planner parameters (blocks). Streets that tanks use have a 9-wide carriageway (user 10-31: tanks need 8 or more). */
+public final class CityParams {
+    /** City radius round its centre. */
+    public int radius = 90;
+    /** Carriageway half width (2 * 4 + 1 = 9) and pavement width each side, for main and side streets. */
+    public int streetHalf = 4, pavement = 1;
+    /** Longest climb a street may make: one block in four (tanks, as on the roads). */
+    public double maxGrade = 0.25;
+    /** A street stops where it would stand more than this above or below the ground. */
+    public int streetCut = 8;
+    /** Side streets grow from the main street every this many blocks, up to branchSteps steps of 3 blocks. */
+    public int branchEvery = 26, branchSteps = 18;
+    /** Central square half size. */
+    public int plaza = 7;
+    /** A lot is used only where its ground lies within these of the floor. */
+    public int maxFill = 5, maxCut = 6;
+    /** Free ground round what is built is sloped 1:1 within blendRadius; more than blendFill/blendCut gets a retaining wall. */
+    public int blendRadius = 6, blendFill = 4, blendCut = 5;
+    /** Lamp posts every this many blocks along a street, both sides. */
+    public int lampEvery = 12;
+
+    /** Test-only mutation switch (0 = production): each re-creates one wrong behaviour so a check can prove it fails. */
+    public int mutation;
+    public static final int MUT_NO_GRADE = 1, MUT_NARROW = 2, MUT_DOOR_BACK = 3, MUT_OVERLAP = 4;
+
+    public boolean mut(int m) {
+        return mutation == m;
+    }
+
+    public CityParams copy() {
+        CityParams p = new CityParams();
+        p.radius = radius; p.streetHalf = streetHalf; p.pavement = pavement; p.maxGrade = maxGrade; p.streetCut = streetCut;
+        p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
+        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.mutation = mutation;
+        return p;
+    }
+}
