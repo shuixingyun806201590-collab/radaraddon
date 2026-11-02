@@ -1,7 +1,9 @@
-"""NB-1 诺顿瞄准器方块模型检查：无闪烁（同平面、同朝向、互相重叠且露在外面的面）、坐标/旋转合法、uv 在贴图内。
+"""NB-1 诺顿瞄准器方块模型检查：无闪烁（同平面、同朝向、互相重叠且露在外面的面）、无漏面（露在外面却被删掉的面 = 透缝）、
+坐标/旋转合法、uv 在贴图内。
 
     python tools/ai/test_norden_model.py              # 当前模型：应 PASS
     python tools/ai/test_norden_model.py --rev 07cad38f   # R5 模型（八边形端面同平面，用户报"贴图闪烁"）：应 FAIL
+    python tools/ai/test_norden_model.py --rev d4b8fe50   # R7 模型（顶面边缘被误删，用户报"顶层有条缝"）：应 FAIL
 
 zfight 的判定与生成器共用 tools/ai/norden_model_kit.py；这里读的是提交进仓库的模型 JSON，不是生成器内存里的那份。
 NOT_RUN：游戏内渲染（深度精度、光影包）。
@@ -41,6 +43,8 @@ def main():
     check(not bad, f'ranges/rotations {bad}')
     fights = kit.zfight(els)
     check(not fights, f'z-fight pairs: {len(fights)} e.g. {fights[:3]}')
+    gaps = kit.holes(els)  # R8: a culled face that is still partly exposed shows as a see-through gap
+    check(not gaps, f'missing visible faces (gaps): {gaps}')
     uv_bad = [e['name'] for e in els for f in e['faces'].values() if any(v < 0 or v > 16 for v in f.get('uv', [0, 0, 16, 16]))]
     check(not uv_bad, f'uv outside 0..16: {uv_bad[:5]}')
     textures = m.get('textures', {})
@@ -56,7 +60,7 @@ def main():
         check(png.exists(), f'texture {key} -> {png} exists')
     check(m.get('ambientocclusion') is False or rev is not None, 'ambient occlusion off (rotated parts)')
     faces = sum(len(e['faces']) for e in els)
-    print(f'model {"@" + rev if rev else "(tree)"}: elements={len(els)} faces={faces} z-fight={len(fights)}')
+    print(f'model {"@" + rev if rev else "(tree)"}: elements={len(els)} faces={faces} z-fight={len(fights)} gaps={len(gaps)}')
     print(f'{"PASS" if fails == 0 else "FAIL"} {checks - fails}/{checks}')
     return 0 if fails == 0 else 1
 
