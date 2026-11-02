@@ -67,6 +67,30 @@ public final class VsPhysics {
       return VSCompat.getShipMass(ship);
    }
 
+   private static final java.util.concurrent.atomic.AtomicBoolean INERTIA_MASS_WARNED = new java.util.concurrent.atomic.AtomicBoolean();
+
+   /**
+    * 船的真实质量 kg：VS 2.3 {@code ServerShip.getInertiaData().getMass()}。{@link #mass} 先走 {@code Ship.getMass()}——VS 2.3 没有这个方法，
+    * 恒回默认 100000（GV-9 {@code 07ba87c1} 同一处坑）；车轮应力按它分摊就永远按 100 t 算。读不到（不是 VS 船 / API 变了）→ {@link #mass}，
+    * 第一次记日志。服务端。
+    */
+   public static double inertiaMass(@Nullable Object ship) {
+      if (ship == null) return mass(null);
+      try {
+         Method gi = ReflectCache.publicMethod(ship.getClass(), "getInertiaData");
+         Object in = gi == null ? null : gi.invoke(ship);
+         Method gm = in == null ? null : ReflectCache.publicMethod(in.getClass(), "getMass");
+         if (gm == null && in != null) gm = ReflectCache.publicMethod(in.getClass(), "getShipMass");
+         Object m = gm == null ? null : gm.invoke(in);
+         if (m instanceof Number n && n.doubleValue() > 0 && Double.isFinite(n.doubleValue())) return n.doubleValue();
+      } catch (ReflectiveOperationException | RuntimeException e) {
+         if (INERTIA_MASS_WARNED.compareAndSet(false, true)) {
+            com.mojang.logging.LogUtils.getLogger().warn("[RadarWheel] inertia mass unreadable on {}: {}", ship.getClass().getName(), e.toString());
+         }
+      }
+      return mass(ship);
+   }
+
    @Nullable
    public static Vec3 worldPos(@Nullable Object ship) {
       return ship == null ? null : VS2ReflectionHelper.getShipPos(ship);

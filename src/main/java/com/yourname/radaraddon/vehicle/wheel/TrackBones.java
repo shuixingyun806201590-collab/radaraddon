@@ -18,9 +18,15 @@ import java.util.Arrays;
  */
 public final class TrackBones {
 	public static final String[] NAMES = {"road", "road_arm", "road_tbar", "road_strut", "idler", "idler_arm", "idler_tbar", "idler_boom",
-			"idler_strut", "sprocket", "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut"};
+			"idler_strut", "sprocket", "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f",
+			"il_beam_r", "il_arm"};
 	public static final int ROAD = 0, ROAD_ARM = 1, ROAD_TBAR = 2, ROAD_STRUT = 3, IDLER = 4, IDLER_ARM = 5, IDLER_TBAR = 6, IDLER_BOOM = 7,
-			IDLER_STRUT = 8, SPROCKET = 9, BOGIE_BRACKET = 10, BOGIE_ARM_F = 11, BOGIE_ARM_R = 12, BOGIE_SPRING = 13, BOGIE_STRUT = 14;
+			IDLER_STRUT = 8, SPROCKET = 9, BOGIE_BRACKET = 10, BOGIE_ARM_F = 11, BOGIE_ARM_R = 12, BOGIE_SPRING = 13, BOGIE_STRUT = 14,
+			IL_A = 15, IL_B = 16, IL_BEAM_F = 17, IL_BEAM_R = 18, IL_ARM = 19;
+	/** IL-1 交错负重轮（{@link TrackPose#IL_DZ} 等，纯 Java 那边 TrackLoop 也要用，放在 TrackPose）。 */
+	public static final double IL_DZ = TrackPose.IL_DZ, IL_BEAM_END = TrackPose.IL_BEAM_END;
+	/** 不交错时的轮位（{@link TrackPose#ilLayout} 一格那份）：理想位、两只都画。 */
+	private static final double[] IL_DEFAULT = {-TrackPose.IL_DZ, TrackPose.IL_DZ, 0.0, 0.0};
 	/**
 	 * 打坏的轮子歪在轴上多少 rad（≈ 原来外倾 0.2 + 前束 0.1 合起来），方向见 {@link #tilt}；顺轴往外滑多少 px（沿臂转的轴两边总有一半轮片往里，
 	 * 臂宽 ±0.75 那一条最多往里 0.16 px，内侧轮片离臂只有 0.1 px；滑 0.2 后轮轴仍插在臂里 ≥ 0.3 px、臂远端离轮轴 ≤ 0.4 px）。
@@ -52,7 +58,18 @@ public final class TrackBones {
 	 */
 	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
 			boolean endDead, boolean endGone, double sprocketTurn) {
+		return of(kind, p, right, paired, bogie, roadDead, roadRestPx, endDead, endGone, sprocketTurn, false, null);
+	}
+
+	/**
+	 * 同上，{@code interleave} = IL-1 本排是交错负重轮（不画 road / road_arm，画 il_*：两只轮跟负重轮同高同转角，打坏了只搭在履带上、不歪；
+	 * 扭杆臂换成安装板那层的 il_arm，对准梁中点 = 负重轮心）；{@code ilSlot} = {@link TrackPose#ilLayout} 给本格的那份（null = 理想位）。
+	 * 平衡肘组里的格不交错（保险）。
+	 */
+	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
+			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot) {
 		TrackBones b = new TrackBones();
+		boolean il = interleave && !paired;
 		double cx = kind.anchorSide * 16.0, pl = TrackPose.plateFace(kind), hub = TrackPose.HUB_Y;
 		boolean front = p.type == TrackPose.FRONT_END, spr = p.type == TrackPose.REAR_END || p.type == TrackPose.SINGLE;
 		if (p.type != TrackPose.MID && endGone) b.stub = front ? IDLER : SPROCKET;
@@ -60,14 +77,29 @@ public final class TrackBones {
 		// 负重轮：打坏的不进环带，搭在下段履带上（还没算到就照本格减震），歪在轴上（绕沿扭杆臂的轴，离开臂）
 		double roadY = roadDead && p.road && Double.isFinite(roadRestPx) ? roadRestPx - hub : p.roadPosY;
 		double len = TrackPose.armLen(kind), pz = p.roadArmPosZ - len, py = hub + TrackPose.armDy(kind) + p.roadArmPosY;
-		b.set(ROAD, roadY, 0.0, p.roadRotX, !p.road);
-		double[] rt = roadDead ? b.tilt(ROAD, pz, py - hub - roadY) : null;
+		b.set(ROAD, roadY, 0.0, p.roadRotX, !p.road || il);
+		double[] rt = roadDead && !il ? b.tilt(ROAD, pz, py - hub - roadY) : null;
 		// TR-3 扭杆摆臂 + 端头：枢轴（骑在液气支柱上）→ 画出来的负重轮轴接点
 		double[] j = joint(0.0, hub + roadY, pl + ARM_MID_X - cx, rt);
 		boolean noArm = !p.road || paired;
-		b.arm(ROAD_ARM, p.roadArmPosY, p.roadArmPosZ, pz, py, j, len, noArm);
+		b.arm(ROAD_ARM, p.roadArmPosY, p.roadArmPosZ, pz, py, j, len, noArm || il);
 		b.arm(ROAD_TBAR, p.roadArmPosY, p.roadArmPosZ, pz, py, j, len, noArm);
 		b.scaleZ[ROAD_TBAR] = 1.0;
+		// IL-1 交错：外排 / 内排两个轮位挪到 ilLayout 排的格内 z（右侧模型车头 −z；左侧模型 z 取反）；梁前后两半沿 z 拉到够着本格最前 /
+		// 最后那个轮位（+IL_BEAM_OVER，至少 1 px）；一个轮位都没有的格不画梁和扭杆臂
+		double mz = right ? 1.0 : -1.0;
+		double[] ws = ilSlot == null ? IL_DEFAULT : ilSlot;
+		boolean ha = !il || !p.road || ws[2] != 0.0, hb = !il || !p.road || ws[3] != 0.0, none = ha && hb;
+		double lo = Math.min(ha ? Double.POSITIVE_INFINITY : ws[0], hb ? Double.POSITIVE_INFINITY : ws[1]);
+		double hi = Math.max(ha ? Double.NEGATIVE_INFINITY : ws[0], hb ? Double.NEGATIVE_INFINITY : ws[1]);
+		double lf = none ? 1.0 : Math.max(1.0, TrackPose.IL_BEAM_OVER - lo), lr = none ? 1.0 : Math.max(1.0, hi + TrackPose.IL_BEAM_OVER);
+		b.set(IL_A, roadY, mz * ws[0] + IL_DZ, p.roadRotX, ha);
+		b.set(IL_B, roadY, mz * ws[1] - IL_DZ, p.roadRotX, hb);
+		b.set(IL_BEAM_F, roadY, lf * (1.0 - mz) / 2.0, 0.0, none);
+		b.scaleZ[IL_BEAM_F] = lf / IL_BEAM_END;
+		b.set(IL_BEAM_R, roadY, -lr * (1.0 - mz) / 2.0, 0.0, none);
+		b.scaleZ[IL_BEAM_R] = lr / IL_BEAM_END;
+		b.arm(IL_ARM, p.roadArmPosY, p.roadArmPosZ, pz, py, new double[]{0.0, hub + roadY}, len, none);
 		// 诱导轮（车头格）：曲柄（座夹在安装板上，骑液气支柱）+ 内侧撑臂（船体固定枢轴）各对准轮轴上自己那层的接点
 		double iy0 = TrackPose.idlerY(kind), ihz = p.idlerPosZ - TrackPose.REST_Z, ihy = iy0 + p.idlerPosY;
 		double ipz = TrackPose.idlerPivotZ(kind), iz = ipz + p.idlerArmPosZ, iy = iy0 + TrackPose.idlerPivotDy(kind) + p.idlerArmPosY;

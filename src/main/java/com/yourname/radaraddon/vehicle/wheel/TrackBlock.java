@@ -33,6 +33,8 @@ import net.minecraft.world.phys.Vec3;
  * 转向只靠两侧转速差（履带轮不转向）。红石：内侧面 = 刹车，顶面 = 本格液气升高（TR-6 E，{@link TrackHydro}）。空手潜行右键顶面以外的面 = 调加速度。
  * 扳手右键点侧面 = 换边，点顶 / 底面 = 转 90°。
  * TR-2：扳手左键调端轮 / 换外形 / 拆装侧裙（{@link TrackAdjust}）；{@code skirt} = 这一格画侧裙和挡泥板（整排一起切）。
+ * IL-1（新 ID {@code track_heavy_interleave}，用户 11-02「新增履带方块，属于重型履带类型」）：种类 = {@link WheelKind#TRACK_HEAVY}（物理、
+ * 损伤、调校全同重型），只是负重轮画成交错的两只单片轮（{@link #interleave}，{@link TrackBones}）；只跟同种方块连成一排（{@link #rowNeighbours}）。
  */
 public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
@@ -40,16 +42,27 @@ public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 	public static final BooleanProperty BACK = BooleanProperty.create("back");
 	public static final BooleanProperty SKIRT = BooleanProperty.create("skirt");
 	private final WheelKind kind;
+	private final boolean interleave;
 
 	public TrackBlock(Properties properties, WheelKind kind) {
+		this(properties, kind, false);
+	}
+
+	public TrackBlock(Properties properties, WheelKind kind, boolean interleave) {
 		super(properties);
 		this.kind = kind;
+		this.interleave = interleave;
 		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(CarTireBlock.SIDE, TireSide.RIGHT)
 				.setValue(FRONT, false).setValue(BACK, false).setValue(SKIRT, true));
 	}
 
 	public WheelKind kind() {
 		return kind;
+	}
+
+	/** IL-1 交错负重轮（只画面不同：{@code TrackRenderer} 交给 {@link TrackBones} / {@link TrackLoop}）。 */
+	public boolean interleave() {
+		return interleave;
 	}
 
 	@Override

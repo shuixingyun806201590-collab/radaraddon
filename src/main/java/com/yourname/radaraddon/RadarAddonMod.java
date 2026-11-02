@@ -946,17 +946,27 @@ public class RadarAddonMod {
          com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY
       )
    );
+   // IL-1 重型交错负重轮履带（新增 ID）：种类同重型履带，负重轮画成交错的两只单片轮；见 docs/ai/tasks/2026-11-02-track-interleave.md
+   public static final RegistryObject<Block> TRACK_HEAVY_INTERLEAVE_BLOCK = BLOCKS.register(
+      "track_heavy_interleave", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, true
+      )
+   );
    public static final RegistryObject<Item> TRACK_LIGHT_ITEM = ITEMS.register(
       "track_light", () -> new BlockItem((Block)TRACK_LIGHT_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
    public static final RegistryObject<Item> TRACK_HEAVY_ITEM = ITEMS.register(
       "track_heavy", () -> new BlockItem((Block)TRACK_HEAVY_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
+   public static final RegistryObject<Item> TRACK_HEAVY_INTERLEAVE_ITEM = ITEMS.register(
+      "track_heavy_interleave", () -> new BlockItem((Block)TRACK_HEAVY_INTERLEAVE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity>> TRACK_BE = BLOCK_ENTITIES.register(
       "track",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity::new,
-               new Block[]{(Block)TRACK_LIGHT_BLOCK.get(), (Block)TRACK_HEAVY_BLOCK.get()}
+               new Block[]{(Block)TRACK_LIGHT_BLOCK.get(), (Block)TRACK_HEAVY_BLOCK.get(), (Block)TRACK_HEAVY_INTERLEAVE_BLOCK.get()}
             )
             .build(null)
    );

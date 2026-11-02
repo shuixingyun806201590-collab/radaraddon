@@ -4216,7 +4216,7 @@ GATES = [
     ("direct_", "zeroFree", ">=", 1, "0 RPM = 不驱动（自由滚动）"),
     ("mount_", "hubLow", "<=", 1e-12, "挂点高 − 静载轮心下沉 = 方块底上 2 px"),
     ("mount_", "sideErr", "<=", 1e-12, "挂点沿外侧偏 anchorSide（履带中线）、前后不偏"),
-    ("stress_", "perR", "range", (19.99, 20.01), "应力 = 质量份额 × 加速度 × 主动轮半径 / 250（2.5 t、2 m/s²：每 m 20 SU/RPM）"),
+    ("stress_", "perR", "range", (9.99, 10.01), "应力 = 质量份额 × 加速度 × 主动轮半径 / 500（2.5 t、2 m/s²：每 m 10 SU/RPM；11-02 减半）"),
     ("kind_", "flags", ">=", 1, "履带：不转向、可刹、不收、不按前轴转向、不算起落架 / 轮胎"),
     ("kind_", "latGrip", "range", (0.6, 0.6), "履带侧向抓地系数 0.6"),
     ("pose_", "static", "<=", 1e-12, "静载画面：减震居中"),
@@ -4348,9 +4348,9 @@ def static_checks(repo):
         ("registry: 2 blocks + 2 items + BE track", all(mod.count(f'"{i}"') == 2 for i in ids) and mod.count('"track"') == 1),
         ("client renderer registered", "TrackRenderer::new" in client),
         ("TR-5 B renderer: upper-run slack right after links(), intact row only",
-         "loop.links(dist, count, linkY, linkZ, linkRot);" in rend
+         "loop.links(dist, count, linkY, linkZ, linkRot, il);" in rend
          and "if (breakCell < 0 && !idlerDead) TrackChainClient.apply(be, loop, usLoop, dist, count, linkY, linkZ, linkRot, partial);" in rend
-         and rend.index("TrackChainClient.apply(") > rend.index("loop.links(dist, count, linkY, linkZ, linkRot);")
+         and rend.index("TrackChainClient.apply(") > rend.index("loop.links(dist, count, linkY, linkZ, linkRot, il);")
          and rend.index("TrackChainClient.apply(") < rend.index("linkY[k] -= restY;")),
         ("TR-5 B client glue: live level only, per-leader weak state, no packets / NBT",
          "isLiveMinecraftLevel(level)" in chainc and "WeakHashMap" in chainc and "Network" not in chainc and "CompoundTag" not in chainc

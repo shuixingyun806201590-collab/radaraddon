@@ -285,6 +285,54 @@ public final class TrackPose {
 		return (front ? idlerRho(kind) : sprocketRho(kind)) - beltPx(kind) / 2.0 - 0.05;
 	}
 
+	/**
+	 * IL-1 交错负重轮（geometry.IL_*；重型交错负重轮履带方块，虎王式双片钢缘轮两排错开）：理想轮位离格中心前后 {@link #IL_DZ} px，
+	 * 梁建模时从中点往前 / 后伸 {@link #IL_BEAM_END} px（渲染时沿 z 拉到够着本格轮位 + {@link #IL_BEAM_OVER}）。
+	 */
+	public static final double IL_DZ = 4.0, IL_BEAM_END = IL_DZ + 1.0, IL_BEAM_OVER = 0.8, IL_AXLE_R = 0.6;
+
+	/** IL-1 最小轮距 px：邻轮位轮轴（转起来方角离轴 √2 × 半宽）穿过对面那排的层，让开那排的轮片 + 0.1。geometry.il_min_gap 同式。 */
+	public static double ilMinGap(WheelKind kind) {
+		return roadRadius(kind) * 16.0 + IL_AXLE_R * Math.sqrt(2.0) + 0.1;
+	}
+
+	/**
+	 * IL-1 R2 一排的轮位（用户 11-02「这个空隙都能再塞入一个轮了」）：每格 {外排格内 z, 内排格内 z, 外排不画 (1/0), 内排不画 (1/0)}，
+	 * 下标 = 格（0 = 车头格），右侧坐标（车头 −z）。有负重轮的格（中间格；端格要端轮挪开 rf / rb）理想轮位 = 格中心 ∓{@link #IL_DZ}；
+	 * 两头够不着端轮那段（离诱导轮 / 主动轮心 ≥ 负重轮 + 端轮外缘 + 0.3，只看前后）里能放几个放几个（轮距 ≥ {@link #ilMinGap}），
+	 * 不够理想排法就等距排满；第 k 个轮位（车头起）归最近的有轮格（单调，每格最多两个），
+	 * k 偶数 = 外排。geometry.il_layout 同式。
+	 */
+	public static double[][] ilLayout(WheelKind kind, int n, boolean rf, boolean rb, int dzF, int dzR) {
+		double[][] out = new double[Math.max(1, n)][];
+		for (int i = 0; i < out.length; i++) out[i] = new double[]{0.0, 0.0, 1.0, 1.0};
+		int[] cells = new int[Math.max(1, n)];
+		int nc = 0;
+		for (int i = 0; i < n; i++) if (n > 1 && (i > 0 && i < n - 1 || i == 0 && rf || i == n - 1 && rb)) cells[nc++] = i;
+		if (nc == 0) return out;
+		double zc0 = -16.0 * (n - 1), rr = roadRadius(kind) * 16.0;
+		double ideal0 = zc0 + 16.0 * cells[0] - IL_DZ, idealN = zc0 + 16.0 * cells[nc - 1] + IL_DZ;
+		double first = Math.max(ideal0, zc0 - dzF + rr + endWheelR(kind, true) + 0.3);
+		double last = Math.min(idealN, dzR - rr - endWheelR(kind, false) - 0.3);
+		int top;
+		boolean exact = first == ideal0 && last == idealN;
+		if (exact) top = 2 * nc;
+		else if (last < first) return out;
+		else top = Math.min(2 * nc, (int) Math.floor((last - first) / ilMinGap(kind) + 1e-9) + 1);
+		int[] used = new int[n];
+		int j = 0;
+		for (int k = 0; k < top; k++) {
+			double z = exact ? zc0 + 16.0 * cells[k / 2] + (k % 2 == 0 ? -IL_DZ : IL_DZ)
+					: top == 1 ? (first + last) / 2.0 : first + k * (last - first) / (top - 1);
+			while (j + 1 < nc && (Math.abs(z - (zc0 + 16.0 * cells[j + 1])) < Math.abs(z - (zc0 + 16.0 * cells[j])) || used[cells[j]] >= 2)) j++;
+			int i = cells[j], r = k % 2;
+			used[i]++;
+			out[i][r] = z - (zc0 + 16.0 * i);
+			out[i][2 + r] = 0.0;
+		}
+		return out;
+	}
+
 	/** 端格也画负重轮（端格接地外形多一个格中心的圆）：端轮挪开到碰不到本格负重轮（留 0.3 px；TR-3 起端轮与负重轮同挂本格扭杆、一起上下）。 */
 	public static boolean endRoad(WheelKind kind, boolean front, int dy, int dz) {
 		double ey = (front ? idlerY(kind) : sprocketY(kind)) + dy - HUB_Y;

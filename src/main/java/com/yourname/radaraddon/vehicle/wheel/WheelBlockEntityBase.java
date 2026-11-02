@@ -151,7 +151,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		bound = ind;
 		boundShip = id;
 		long gameTime = level.getGameTime();
-		if (gameTime % 20 == 0 || ind.lastState() == null) ind.setMassHint(VsPhysics.mass(ship));
+		// 真实质量（VS 2.3 inertiaData；VsPhysics.mass 在 VS 2.3 恒 100 t → 应力按 100 t 摊，轻车也像 100 t 那么费）
+		if (gameTime % 20 == 0 || ind.lastState() == null) ind.setMassHint(VsPhysics.inertiaMass(ship));
 
 		BlockState state = getBlockState();
 		Direction facing = state.getValue(HorizontalDirectionalBlock.FACING);

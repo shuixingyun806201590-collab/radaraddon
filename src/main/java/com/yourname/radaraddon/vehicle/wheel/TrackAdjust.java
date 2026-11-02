@@ -117,8 +117,13 @@ public final class TrackAdjust {
 				: Component.translatable("radaraddon.track.drop", v, blocks));
 	}
 
-	/** TR-6 F 整排换悬挂样式（每格都记，{@link TrackBlockEntity#setBogie}）：扭杆独立 ↔ 平衡肘；回显能配成几组。 */
+	/** TR-6 F 整排换悬挂样式（每格都记，{@link TrackBlockEntity#setBogie}）：扭杆独立 ↔ 平衡肘；回显能配成几组。交错负重轮履带不切。 */
 	private static void toggleBogie(Level level, BlockPos pos, TrackBlockEntity be, Player player) {
+		// IL-1 交错负重轮履带只有交错一种画法（平衡肘那两格的双轮会跟邻格交错轮叠在一起）：不切
+		if (level.getBlockState(pos).getBlock() instanceof TrackBlock tb && tb.interleave()) {
+			tell(player, Component.translatable("radaraddon.track.bogie.interleave"));
+			return;
+		}
 		List<BlockPos> row = row(level, pos);
 		boolean on = !be.rowBogie();
 		for (BlockPos p : row) {

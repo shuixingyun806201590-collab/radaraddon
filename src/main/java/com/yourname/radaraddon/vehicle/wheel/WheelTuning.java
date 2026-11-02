@@ -95,8 +95,11 @@ public final class WheelTuning {
 	public static final double DRIVE_ACCEL_MAX = 6.0;
 	/** 目标速度附近 ±1 m/s 内驱动力线性收小（不越过目标、不来回抖）。 */
 	public static final double DRIVE_BAND = 1.0;
-	/** 应力：每 (SU/RPM) 对应的轮上扭矩 N·m。10 t 车 4 驱、2 m/s²、r 0.5 → 每轮约 10 SU/RPM。 */
-	public static final double TORQUE_PER_SU = 250.0;
+	/**
+	 * 应力：每 (SU/RPM) 对应的轮上扭矩 N·m。10 t 车 4 驱、2 m/s²、r 0.5 → 每轮 5 SU/RPM（用户 11-02「应力消耗减少一点」：250 → 500，减半；
+	 * 同时分摊质量改读真实质量 {@code VsPhysics.inertiaMass}，原来 VS 2.3 下恒按 100 t 摊）。
+	 */
+	public static final double TORQUE_PER_SU = 500.0;
 	public static final double STRESS_MIN = 0.5;
 	public static final double STRESS_MAX = 256.0;
 	/** 支柱加长：最多 3 格（m），液压伸缩速度 0.5 m/s（停在地上调长短会把飞机平稳顶起/放低，不弹）。 */
