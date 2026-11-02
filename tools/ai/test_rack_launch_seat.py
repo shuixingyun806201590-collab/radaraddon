@@ -191,6 +191,9 @@ def wiring_rows(java_root):
          "2a: wantsLaunchNoclip -> hull clearance hold after the 8-tick window"),
         ("NBT_RACK_BLOCK" in hold and "launch == 0L" in hold and "LaunchClearance.holdNoclip(" in hold
          and "NBT_CLEAR_T" in hold, "2a: hold only for rack rounds with a launch ship; cached per game tick"),
+        ("if (BombDropSafe.isDropTagged(entity)) return false;" in hold
+         and hold.find("isDropTagged") < hold.find("LaunchClearance.holdNoclip("),
+         "2a: dropped bombs never take the hold (NB-1 bombsight models the fixed 8-tick window; integrate a50503b1)"),
         ("ShipVoxelNear.motion(sl, launch)" in clear and "ShipVoxelNear.any(sl, launch, seg, LaunchClearance.RADIUS)" in clear,
          "2a: probe = this tick's hull pose + VS rigid motion (velocity, omega)"),
         ("return ownShipBlastWindow(entity, pos, launch);" in blast, "2b: isOwnShipBlast -> 5 s own-ship blast window"),
@@ -278,6 +281,8 @@ def main():
            "return false;", wiring_bad)
     mutant("rack block not wired", "BreadMissileVsSafety.java", "if (hitsOwnRackBlock(projectile, hit)) {",
            "if (false) {", wiring_bad)
+    mutant("bombs take the hold", "BreadMissileVsSafety.java", "if (BombDropSafe.isDropTagged(entity)) return false;",
+           "", wiring_bad)
 
     print(f"test_rack_launch_seat: {'PASS' if not fails else 'FAIL'} ({fails} failed); gradle compile / in-game NOT_RUN")
     return 1 if fails else 0

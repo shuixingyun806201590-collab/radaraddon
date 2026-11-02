@@ -45,6 +45,7 @@
   1. 弹身：沿速度前后各一个弹长（3 格）；
   2. 物理领先 + 追及：用本 tick VS 的质心、线速度、角速度做刚体外推（`ShipRigidMotion.back`，含转动），对每个领先量 l=0..4 tick、前探 k=1..10 tick（最多 16 格相对位移），求"k tick 后会到弹所在处的船体点现在在哪"，连成折线；计入弹自身重力（无动力时 0.05/tick²）。
 - 每 tick 只算一次（NBT `radaraddon_clear_t/_v` 缓存）。地面挂架（无发射舰）保持原 8 tick 窗口。
+- 炸弹（`BombDropSafe.isDropTagged`）不走 hold：它们也带 `NBT_RACK_BLOCK`，但 NB-1 诺顿瞄准器按固定 8 tick 窗口算弹道（整合修正 a50503b1）。
 ### 3.3 5 s 内本舰爆炸不算（2b）
 - `isOwnShipBlast` 末尾加 `ownShipBlastWindow`：发射后 100 tick 内、发射舰是发射时记的（非 `NBT_CTX_LATE`、非僚机），爆点及其按物理领先回推的船体点（l=1..4）2 格内有本舰体素 → 取消爆炸。所有走 `ExplosionEvent.Start` 的爆炸和直接调 `isOwnShipBlast` 的武器都受益。
 ### 3.4 地面挂架方块（2c）
