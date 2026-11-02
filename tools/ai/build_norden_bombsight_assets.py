@@ -3,9 +3,9 @@
     python tools/ai/build_norden_bombsight_assets.py
 
 输出：
-- assets/radaraddon/textures/block/norden_{crinkle,steel,brass,knurl,glass,scale,drum,plate}.png（32×32）
-- assets/radaraddon/models/block/norden_bombsight.json（M-9 外形：稳定器 + 陀螺、瞄准头、前置垂直望远镜、后置斜目镜、
-  速率/位移/偏流/转向旋钮、后面板刻度鼓与指标窗、水平泡、放弹电缆）
+- assets/radaraddon/textures/block/norden_atlas.png（逐面贴图集，每个可见面一块，按面尺寸画，4 texel/模型像素）
+- assets/radaraddon/models/block/norden_bombsight.json（M-9 外形，八边形零件端面错层；生成时剔除隐藏面，
+  norden_model_kit.zfight 查出任何同平面重叠可见面即失败）
 - assets/radaraddon/textures/gui/norden/{eyepiece,index,pdi,drift,lamp}.png
 """
 import json
@@ -31,235 +31,294 @@ def font(size):
         return ImageFont.load_default()
 
 
-# ------------------------------------------------------------------------------------------------ block textures (32x32)
-def noise_tex(base, spread, size=32, grain=1):
-    im = Image.new('RGBA', (size, size))
-    px = im.load()
-    for y in range(size):
-        for x in range(size):
-            n = rnd.uniform(-spread, spread)
-            px[x, y] = tuple(max(0, min(255, int(c + n))) for c in base) + (255,)
-    return im
+# ------------------------------------------------------------------------------------------------ block model + face atlas
+# R6 (user 11-02: "方块有问题 又有贴图闪烁又不好看"). The flicker was z-fighting: the four bars of every octagonal part ended
+# on one plane with different UVs (84 visible coplanar pairs). Now: bar ends are staggered by STAGGER px, hidden faces are
+# culled, and norden_model_kit.zfight must find nothing or the build fails. The look: no more noise textures cut into
+# sub-rectangles; every visible face gets its own region in one atlas, painted for its own size (lit top edge, shaded bottom
+# edge, brushed metal, knurl along the knob axis, glass highlight, drum digits, scale ticks, name plate), 4 texels per model px.
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import norden_model_kit as kit  # noqa: E402
+
+STAGGER = 0.1
+DENSITY = 4
+ATLAS_W = 256
+MAT = {  # base colours: black paint, satin aluminium, gunmetal, knurled aluminium, smoked glass, ivory
+    'body': (37, 38, 36), 'alu': (158, 161, 163), 'steel': (74, 77, 78), 'knurl': (146, 149, 151), 'glass': (21, 23, 24),
+    'ivory': (230, 226, 212),
+}
+GLYPH = {  # 3x5 font for block faces
+    '0': ['111', '101', '101', '101', '111'], '1': ['010', '110', '010', '010', '111'], '2': ['111', '001', '111', '100', '111'],
+    '3': ['111', '001', '011', '001', '111'], '4': ['101', '101', '111', '001', '001'], '5': ['111', '100', '111', '001', '111'],
+    '6': ['111', '100', '111', '101', '111'], '7': ['111', '001', '010', '010', '010'], '8': ['111', '101', '111', '101', '111'],
+    '9': ['111', '101', '111', '001', '111'], 'M': ['101', '111', '111', '101', '101'], '-': ['000', '000', '111', '000', '000'],
+}
 
 
-def crinkle():
-    # black wrinkle finish: dark base, short bright wrinkles
-    im = noise_tex((40, 41, 38), 3)
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, 31, 31], outline=(60, 62, 57, 255))  # worn edge: the parts read as separate pieces
-    for _ in range(40):
-        x, y = rnd.randrange(32), rnd.randrange(32)
-        l = rnd.randrange(2, 5)
-        a = rnd.uniform(0, math.pi)
-        d.line([(x, y), (x + l * math.cos(a), y + l * math.sin(a))], fill=(47, 48, 45, 255))
-    return im
-
-
-def steel():
-    im = noise_tex((70, 72, 72), 6)
-    d = ImageDraw.Draw(im)
-    for y in range(0, 32, 4):
-        d.line([(0, y), (31, y)], fill=(82, 84, 84, 255))
-    d.rectangle([0, 0, 31, 31], outline=(104, 106, 106, 255))
-    return im
-
-
-def brass():
-    # 'brass' slot = satin aluminium fittings (user 11-02: one palette, black + aluminium)
-    im = noise_tex((168, 170, 168), 6)
-    d = ImageDraw.Draw(im)
-    for y in range(0, 32, 3):
-        d.line([(0, y), (31, y)], fill=(186, 188, 186, 255))
-    d.line([(0, 0), (31, 0)], fill=(214, 216, 212, 255))
-    return im
-
-
-def knurl():
-    im = brass()
-    d = ImageDraw.Draw(im)
-    for x in range(0, 32, 2):
-        d.line([(x, 0), (x, 31)], fill=(110, 112, 110, 255))
-    return im
-
-
-def glass():
-    im = Image.new('RGBA', (32, 32), (16, 17, 16, 255))
-    d = ImageDraw.Draw(im)
-    d.ellipse([3, 3, 28, 28], fill=(34, 36, 35, 255), outline=(160, 162, 160, 255), width=2)
-    d.ellipse([8, 7, 15, 12], fill=(150, 154, 152, 255))
-    return im
-
-
-def scale():
-    im = noise_tex((22, 22, 20), 3)
-    d = ImageDraw.Draw(im)
-    for i in range(0, 32, 2):
-        h = 6 if i % 8 == 0 else 3
-        d.line([(i, 32 - h), (i, 31)], fill=(226, 220, 196, 255))
-    d.line([(0, 22), (31, 22)], fill=(226, 220, 196, 255))
-    d.text((2, 4), '30 40', fill=(226, 220, 196, 255), font=font(9))
-    return im
-
-
-def drum():
-    im = Image.new('RGBA', (32, 32), (230, 224, 204, 255))
-    d = ImageDraw.Draw(im)
-    for i, s in enumerate(['7', '8', '9']):
-        d.text((11, -2 + i * 11), s, fill=(20, 20, 20, 255), font=font(10))
-    d.line([(0, 0), (0, 31)], fill=(60, 62, 60, 255), width=2)
-    d.line([(31, 0), (31, 31)], fill=(60, 62, 60, 255), width=2)
-    return im
-
-
-def plate():
-    im = noise_tex((36, 36, 33), 4)
-    d = ImageDraw.Draw(im)
-    d.rectangle([1, 1, 30, 30], outline=(160, 162, 160, 255))
-    d.text((4, 9), 'M-9', fill=(220, 214, 190, 255), font=font(10))
-    for x, y in [(3, 3), (28, 3), (3, 28), (28, 28)]:
-        d.point((x, y), fill=(190, 192, 190, 255))
-    return im
-
-
-# ------------------------------------------------------------------------------------------------ model
-def faces_for(f, t, tex, overrides=None):
-    """Per-face UV taken from the element's own extent (no stretching), vanilla convention."""
-    x0, y0, z0 = f
-    x1, y1, z1 = t
-    c = lambda v: max(0.0, min(16.0, v))
-    uv = {
-        'north': [c(16 - x1), c(16 - y1), c(16 - x0), c(16 - y0)],
-        'south': [c(x0), c(16 - y1), c(x1), c(16 - y0)],
-        'west': [c(z0), c(16 - y1), c(z1), c(16 - y0)],
-        'east': [c(16 - z1), c(16 - y1), c(16 - z0), c(16 - y0)],
-        'up': [c(x0), c(z0), c(x1), c(z1)],
-        'down': [c(x0), c(16 - z1), c(x1), c(16 - z0)],
-    }
-    out = {}
-    for k, v in uv.items():
-        if v[0] == v[2]:
-            v[2] = min(16, v[0] + 1)
-        if v[1] == v[3]:
-            v[3] = min(16, v[1] + 1)
-        out[k] = {'uv': [round(a, 3) for a in v], 'texture': (overrides or {}).get(k, tex)}
-    return out
-
-
-def el(name, f, t, tex, overrides=None, rotation=None):
-    e = {'name': name, 'from': f, 'to': t, 'faces': faces_for(f, t, tex, overrides)}
+def el(name, f, t, mat, special=None, rotation=None, axis=None, end=None, digits=None):
+    """An element: mat paints its sides, end (if given) the two faces across axis, special = {face: 'drum'|'scale'|'plate'|'glass'}."""
+    e = {'name': name, 'from': [round(v, 4) for v in f], 'to': [round(v, 4) for v in t], 'faces': {}}
+    for d in kit.DIRS:
+        e['faces'][d] = {'mat': mat}
+    if axis and end:
+        for d in {'x': ('west', 'east'), 'y': ('down', 'up'), 'z': ('north', 'south')}[axis]:
+            e['faces'][d] = {'mat': end}
+    for d, sp in (special or {}).items():
+        e['faces'][d] = {'mat': mat, 'special': sp}
     if rotation:
         e['rotation'] = rotation
+    if axis:
+        e['axis'] = axis
+    if digits:
+        e['digits'] = digits
     return e
 
 
-def octa(name, axis, c, a, lo, hi, tex, overrides=None):
-    """Octagonal prism around an axis: the union of two crossed bars and the same pair turned 45 degrees is exactly a
-    regular octagon (each bar covers its 45-degree sector), within Minecraft's one-axis +-45 element rotation."""
+def octa(name, axis, c, a, lo, hi, mat, end='alu', stagger='hi'):
+    """Octagonal prism: two crossed bars plus the same pair turned 45 degrees (their union is exactly a regular octagon).
+    The visible end(s) are staggered by STAGGER px so no two end faces share a plane (that was the flicker); an end that
+    meets another part is instead pushed 0.2-0.4 px into it, where the cull removes it. stagger = 'hi', 'lo' or 'both'."""
     b = a * 0.41421356
     cx, cy, cz = c
-    if axis == 'x':
-        bars = [([lo, cy - a, cz - b], [hi, cy + a, cz + b]), ([lo, cy - b, cz - a], [hi, cy + b, cz + a])]
-        org = [(lo + hi) / 2, cy, cz]
-    elif axis == 'y':
-        bars = [([cx - a, lo, cz - b], [cx + a, hi, cz + b]), ([cx - b, lo, cz - a], [cx + b, hi, cz + a])]
-        org = [cx, (lo + hi) / 2, cz]
-    else:
-        bars = [([cx - a, cy - b, lo], [cx + a, cy + b, hi]), ([cx - b, cy - a, lo], [cx + b, cy + a, hi])]
-        org = [cx, cy, (lo + hi) / 2]
-    r = lambda v: [round(x, 4) for x in v]
     out = []
-    for k, (f, t) in enumerate(bars):
-        out.append(el(f'{name}_{k}', r(f), r(t), tex, overrides))
-        out.append(el(f'{name}_{k}d', r(f), r(t), tex, overrides, rotation={'angle': 45, 'axis': axis, 'origin': r(org)}))
+    for k in range(4):
+        hk = hi - (STAGGER * k if stagger in ('hi', 'both') else 0)
+        lk = lo + (STAGGER * k if stagger in ('lo', 'both') else 0)
+        wide = k % 2 == 0
+        if axis == 'x':
+            f, t, org = [lk, cy - (a if wide else b), cz - (b if wide else a)], [hk, cy + (a if wide else b), cz + (b if wide else a)], [(lo + hi) / 2, cy, cz]
+        elif axis == 'y':
+            f, t, org = [cx - (a if wide else b), lk, cz - (b if wide else a)], [cx + (a if wide else b), hk, cz + (b if wide else a)], [cx, (lo + hi) / 2, cz]
+        else:
+            f, t, org = [cx - (a if wide else b), cy - (b if wide else a), lk], [cx + (a if wide else b), cy + (b if wide else a), hk], [cx, cy, (lo + hi) / 2]
+        rot = {'angle': 45, 'axis': axis, 'origin': [round(v, 4) for v in org]} if k >= 2 else None
+        out.append(el(f'{name}_{k}', f, t, mat, rotation=rot, axis=axis, end=end))
     return out
 
 
-def model():
+def model_elements():
     # Facing north: nose = -z (z = 0 front), the bombardier sits behind (+z) looking forward-down through the eyepiece.
     eye = {'angle': -22.5, 'axis': 'x', 'origin': [8, 11, 14]}
     E = []
-    add = E.append
-    ext = E.extend
+    add, ext = E.append, E.extend
     # ---- stabilizer (autopilot lower half)
-    add(el('base_plate', [1, 0, 1], [15, 0.75, 15], '#steel'))
+    add(el('base_plate', [1, 0, 1], [15, 0.75, 15], 'steel'))
     for x, z in [(1.5, 1.5), (13.5, 1.5), (1.5, 13.5), (13.5, 13.5)]:
-        add(el('bolt', [x, 0.75, z], [x + 1, 1.25, z + 1], '#brass'))
-    add(el('stab_body', [2, 0.75, 3.5], [14, 4, 14], '#crinkle'))
-    add(el('stab_lip', [2.5, 4, 4], [13.5, 4.5, 13.5], '#crinkle'))
+        add(el('bolt', [x, 0.75, z], [x + 1, 1.25, z + 1], 'alu'))
+    add(el('stab_body', [2, 0.75, 3.5], [14, 4, 14], 'body'))
+    add(el('stab_lip', [2.5, 4, 4], [13.5, 4.5, 13.5], 'body'))
     for x in [2.5, 3.5, 12, 13]:
-        add(el('rib', [x, 1, 14], [x + 0.5, 3.75, 14.5], '#crinkle'))
+        add(el('rib', [x, 1, 14], [x + 0.5, 3.75, 14.5], 'body'))
     for side, cx in [('l', 1.25), ('r', 14.75)]:
-        ext(octa('motor_' + side, 'z', (cx, 2.5, 8.5), 1.2, 5.5, 11.5, '#steel'))
-        add(el('motor_cap_f', [cx - 0.75, 1.75, 5], [cx + 0.75, 3.25, 5.5], '#brass'))
-        add(el('motor_cap_r', [cx - 0.75, 1.75, 11.5], [cx + 0.75, 3.25, 12], '#brass'))
-    add(el('clutch_box', [10, 0.75, 1.5], [13.5, 3.75, 3.5], '#crinkle'))
-    add(el('clutch_rod', [11.5, 3.75, 2.25], [12, 5.5, 2.75], '#brass'))
-    add(el('clutch_knob', [11.25, 5.5, 2], [12.25, 6.25, 3], '#knurl'))
-    add(el('connector', [3, 1.5, 2.75], [4.5, 3, 3.5], '#steel'))
-    add(el('gyro_dome_0', [4.5, 4.5, 5.5], [11.5, 5, 12.5], '#steel'))
-    add(el('gyro_dome_1', [5, 5, 6], [11, 5.5, 12], '#steel'))
-    ext(octa('pivot_ring', 'y', (8, 0, 8.5), 3, 5.5, 6.5, '#brass'))
-    add(el('cable_plug', [11, 4.5, 12], [12.5, 6, 13.5], '#brass'))
-    add(el('name_plate', [5.5, 1.5, 14], [10.5, 3.5, 14.25], '#crinkle', {'south': '#plate'}))
+        ext(octa('motor_' + side, 'z', (cx, 2.5, 8.5), 1.2, 5.5, 11.5, 'steel', end='steel', stagger='both'))
+        add(el('motor_cap_f_' + side, [cx - 0.75, 1.75, 5], [cx + 0.75, 3.25, 5.9], 'alu'))
+        add(el('motor_cap_r_' + side, [cx - 0.75, 1.75, 11.1], [cx + 0.75, 3.25, 12], 'alu'))
+    add(el('clutch_box', [10, 0.75, 1.5], [13.5, 3.75, 3.5], 'body'))
+    add(el('clutch_rod', [11.5, 3.75, 2.25], [12, 5.5, 2.75], 'alu'))
+    add(el('clutch_knob', [11.25, 5.5, 2], [12.25, 6.25, 3], 'knurl', axis='y'))
+    add(el('connector', [3, 1.5, 2.75], [4.5, 3, 3.5], 'steel'))
+    add(el('gyro_dome_0', [4.5, 4.5, 5.5], [11.5, 5, 12.5], 'steel'))
+    add(el('gyro_dome_1', [5, 5, 6], [11, 5.5, 12], 'steel'))
+    ext(octa('pivot_ring', 'y', (8, 0, 8.5), 2.8, 5.3, 6.8, 'alu'))
+    add(el('cable_plug', [11, 4.5, 12], [12.5, 6, 13.5], 'alu'))
+    add(el('name_plate', [5.5, 1.5, 14], [10.5, 3.5, 14.25], 'body', {'south': 'plate'}))
     # ---- sight head
-    add(el('head', [3.5, 6.5, 4], [12.5, 11, 13], '#crinkle'))
-    add(el('head_step', [4, 11, 4.5], [12, 11.75, 12.5], '#crinkle'))
-    add(el('head_cover', [4.5, 11.75, 5], [11.5, 12.25, 12], '#crinkle'))
-    add(el('panel_l', [3.25, 7.25, 5], [3.5, 10.75, 12.5], '#steel'))
-    add(el('panel_r', [12.5, 7.25, 5], [12.75, 10.75, 12.5], '#steel'))
+    add(el('head', [3.5, 6.5, 4], [12.5, 11, 13], 'body'))
+    add(el('head_step', [4, 11, 4.5], [12, 11.75, 12.5], 'body'))
+    add(el('head_cover', [4.5, 11.75, 5], [11.5, 12.25, 12], 'body'))
+    add(el('panel_l', [3.25, 7.25, 5], [3.5, 10.75, 12.5], 'steel'))
+    add(el('panel_r', [12.5, 7.25, 5], [12.75, 10.75, 12.5], 'steel'))
     for x in [3.1, 12.65]:
         for z in [5.2, 12.05]:
-            add(el('screw', [x, 10.4, z], [x + 0.25, 10.65, z + 0.25], '#brass'))
-    ext(octa('gyro_hump', 'y', (8, 0, 8.5), 2, 12.25, 13.25, '#steel'))
-    add(el('caging_stem', [7.75, 13.25, 8.25], [8.25, 14, 8.75], '#brass'))
-    ext(octa('caging_knob', 'y', (8, 0, 8.5), 0.8, 14, 14.75, '#knurl'))
+            add(el('screw', [x, 10.4, z], [x + 0.25, 10.65, z + 0.25], 'alu'))
+    ext(octa('gyro_hump', 'y', (8, 0, 8.5), 2, 12.0, 13.25, 'steel', end='steel'))
+    add(el('caging_stem', [7.75, 12.9, 8.25], [8.25, 14.4, 8.75], 'alu'))
+    ext(octa('caging_knob', 'y', (8, 0, 8.5), 0.8, 14, 14.75, 'knurl', stagger='both'))
     # ---- telescope: vertical, in front, through the stabilizer's nose
-    add(el('scope_housing', [6, 6, 1.5], [10, 11.5, 4], '#crinkle'))
-    add(el('scope_cap', [6.5, 11.5, 2], [9.5, 12, 3.5], '#crinkle'))
-    add(el('scope_scale', [10, 8, 2], [10.2, 10.5, 3.5], '#crinkle', {'east': '#scale'}))
-    ext(octa('mirror_drum', 'y', (8, 0, 2.75), 1.4, 12, 13, '#knurl'))
-    add(el('mirror_cap', [7.25, 13, 2], [8.75, 13.4, 3.5], '#brass'))
-    ext(octa('scope_tube', 'y', (8, 0, 2.75), 1.05, 0.5, 6, '#steel'))
-    ext(octa('objective_ring', 'y', (8, 0, 2.75), 1.3, 0.2, 0.7, '#brass'))
-    add(el('objective', [7.25, 0, 2], [8.75, 0.2, 3.5], '#steel', {'down': '#glass'}))
+    add(el('scope_housing', [6, 6, 1.5], [10, 11.5, 4], 'body'))
+    add(el('scope_cap', [6.5, 11.5, 2], [9.5, 12, 3.5], 'body'))
+    add(el('scope_scale', [10, 8, 2], [10.2, 10.5, 3.5], 'body', {'east': 'scale'}))
+    ext(octa('mirror_drum', 'y', (8, 0, 2.75), 1.4, 11.8, 13, 'knurl', stagger='both'))
+    add(el('mirror_cap', [7.25, 12.6, 2], [8.75, 13.4, 3.5], 'alu'))
+    ext(octa('scope_tube', 'y', (8, 0, 2.75), 1.05, -0.15, 6.3, 'steel', end='steel'))
+    ext(octa('objective_ring', 'y', (8, 0, 2.75), 1.3, -0.6, 0, 'alu', stagger='lo'))
+    add(el('objective', [7.25, -0.7, 2], [8.75, -0.5, 3.5], 'steel', {'down': 'glass'}))
     # ---- eyepiece: rear, tilted up toward the bombardier
-    add(el('eyepiece_mount', [6.25, 9, 13], [9.75, 12.25, 14.5], '#crinkle'))
-    add(el('eyepiece_a', [7.1, 10.35, 14], [8.9, 11.65, 16], '#steel', rotation=eye))
-    add(el('eyepiece_b', [7.35, 10.1, 14], [8.65, 11.9, 16], '#steel', rotation=eye))
-    add(el('eye_ring', [6.9, 9.9, 15.5], [9.1, 12.1, 16], '#brass', rotation=eye))
-    add(el('eyecup', [6.75, 9.75, 16], [9.25, 12.25, 17], '#crinkle', {'south': '#glass'}, rotation=eye))
+    add(el('eyepiece_mount', [6.25, 9, 13], [9.75, 12.25, 14.5], 'body'))
+    add(el('eyepiece_a', [7.1, 10.35, 14], [8.9, 11.65, 15.9], 'steel', rotation=eye))
+    add(el('eyepiece_b', [7.35, 10.1, 14], [8.65, 11.9, 15.8], 'steel', rotation=eye))
+    add(el('eye_ring', [6.9, 9.9, 15.5], [9.1, 12.1, 16], 'alu', rotation=eye))
+    add(el('eyecup', [6.75, 9.75, 16], [9.25, 12.25, 17], 'body', {'south': 'glass'}, rotation=eye))
     # ---- right side (east): rate knob (big), displacement knob, carrying handle, release switch
-    ext(octa('rate_knob', 'x', (0, 8.5, 8.5), 1.6, 12.75, 13.75, '#knurl'))
-    ext(octa('rate_face', 'x', (0, 8.5, 8.5), 1.1, 13.75, 14.1, '#brass'))
-    add(el('rate_hub', [14.1, 8.25, 8.25], [14.5, 8.75, 8.75], '#brass'))
-    ext(octa('disp_knob', 'x', (0, 8.5, 11.5), 0.95, 12.75, 13.5, '#knurl'))
-    add(el('handle_f', [12.5, 10.75, 4.5], [13.75, 11.25, 5], '#brass'))
-    add(el('handle_grip', [13.25, 10.75, 5], [13.75, 11.25, 7], '#brass'))
-    add(el('handle_r', [12.5, 10.75, 7], [13.75, 11.25, 7.5], '#brass'))
-    add(el('switch_base', [11.5, 11, 12.5], [12.25, 11.5, 13], '#steel'))
-    add(el('switch_lever', [11.75, 11.5, 12.6], [12, 12.5, 12.85], '#brass'))
+    ext(octa('rate_knob', 'x', (0, 8.5, 8.5), 1.6, 12.4, 13.75, 'knurl', end='body'))
+    ext(octa('rate_face', 'x', (0, 8.5, 8.5), 1.1, 13.3, 14.1, 'alu'))
+    add(el('rate_hub', [13.9, 8.25, 8.25], [14.5, 8.75, 8.75], 'alu'))
+    ext(octa('disp_knob', 'x', (0, 8.5, 11.5), 0.95, 12.4, 13.5, 'knurl'))
+    add(el('handle_f', [12.75, 10.75, 4.5], [13.75, 11.25, 5], 'alu'))
+    add(el('handle_grip', [13.25, 10.75, 5], [13.75, 11.25, 7], 'alu'))
+    add(el('handle_r', [12.75, 10.75, 7], [13.75, 11.25, 7.5], 'alu'))
+    add(el('switch_base', [11.5, 11, 12.5], [12.25, 11.5, 13], 'steel'))
+    add(el('switch_lever', [11.75, 11.5, 12.6], [12, 12.5, 12.85], 'alu'))
     # ---- left side (west): drift and turn knobs, drift scale
-    ext(octa('drift_knob', 'x', (0, 8.5, 8.5), 1.5, 2.25, 3.25, '#knurl'))
-    ext(octa('drift_face', 'x', (0, 8.5, 8.5), 1.0, 1.9, 2.25, '#brass'))
-    add(el('drift_hub', [1.5, 8.25, 8.25], [1.9, 8.75, 8.75], '#brass'))
-    ext(octa('turn_knob', 'x', (0, 8.5, 11.5), 0.95, 2.5, 3.25, '#knurl'))
-    add(el('drift_scale', [3.25, 10.75, 6.5], [3.5, 11.25, 10.5], '#crinkle', {'west': '#scale'}))
+    ext(octa('drift_knob', 'x', (0, 8.5, 8.5), 1.5, 2.4, 3.6, 'knurl', end='body', stagger='lo'))
+    ext(octa('drift_face', 'x', (0, 8.5, 8.5), 1.0, 1.9, 2.6, 'alu', stagger='lo'))
+    add(el('drift_hub', [1.5, 8.25, 8.25], [2.1, 8.75, 8.75], 'alu'))
+    ext(octa('turn_knob', 'x', (0, 8.5, 11.5), 0.95, 2.5, 3.6, 'knurl', stagger='lo'))
+    add(el('drift_scale', [3.25, 10.75, 6.5], [3.5, 11.25, 10.5], 'body', {'west': 'scale'}))
     # ---- rear face: disc-speed and trail drums in frames, index window, level bubbles
-    for nm, x in [('disc', 4.25), ('trail', 9.25)]:
-        add(el(nm + '_drum', [x, 7, 13], [x + 2.5, 9, 13.6], '#crinkle', {'south': '#drum'}))
-        add(el(nm + '_frame_l', [x - 0.25, 6.75, 13], [x, 9.25, 13.8], '#brass'))
-        add(el(nm + '_frame_r', [x + 2.5, 6.75, 13], [x + 2.75, 9.25, 13.8], '#brass'))
-    add(el('index_frame', [4.25, 9.5, 13], [11.75, 11, 13.3], '#brass'))
-    add(el('index_glass', [4.5, 9.75, 13.3], [11.5, 10.75, 13.35], '#crinkle', {'south': '#scale'}))
+    for nm, x, dg in [('disc', 4.25, '25'), ('trail', 9.25, '61')]:
+        add(el(nm + '_drum', [x, 7, 13], [x + 2.5, 9, 13.6], 'body', {'south': 'drum'}, digits=dg))
+        add(el(nm + '_frame_l', [x - 0.25, 6.75, 13], [x, 9.25, 13.8], 'alu'))
+        add(el(nm + '_frame_r', [x + 2.5, 6.75, 13], [x + 2.75, 9.25, 13.8], 'alu'))
+    add(el('index_frame', [4.25, 9.5, 13], [11.75, 11, 13.3], 'alu'))
+    add(el('index_glass', [4.5, 9.75, 13.3], [11.5, 10.75, 13.4], 'body', {'south': 'scale'}))
     for x in [4, 10.5]:
-        add(el('bubble_frame', [x, 12.25, 11], [x + 1.5, 12.75, 12.5], '#brass'))
-        add(el('bubble_glass', [x + 0.25, 12.75, 11.25], [x + 1.25, 12.85, 12.25], '#steel', {'up': '#glass'}))
-    return {
+        add(el('bubble_frame', [x, 12.25, 11], [x + 1.5, 12.75, 12.5], 'alu'))
+        add(el('bubble_glass', [x + 0.25, 12.75, 11.25], [x + 1.25, 12.85, 12.25], 'steel', {'up': 'glass'}))
+    return E
+
+
+def shade(c, k):
+    return tuple(max(0, min(255, int(round(v + k)))) for v in c) + (255,)
+
+
+def u_axis(d):
+    return {'north': 'x', 'south': 'x', 'west': 'z', 'east': 'z', 'up': 'x', 'down': 'x'}[d]
+
+
+def v_axis(d):
+    return {'up': 'z', 'down': 'z'}.get(d, 'y')
+
+
+def paint(px, x0, y0, w, h, e, d, face):
+    mat = face['mat']
+    base = MAT[mat]
+    sp = face.get('special')
+    side = d not in ('up', 'down')
+    ax = e.get('axis')
+    knurl_rows = ax is not None and ax == u_axis(d)   # lines along the knob axis
+    knurl_cols = ax is not None and ax == v_axis(d)
+    for j in range(h):
+        for i in range(w):
+            k = 0
+            if mat in ('alu', 'steel'):
+                k += 4 if ((j if w >= h else i) % 2) else -2          # brushed along the long side
+            if mat == 'knurl':
+                if knurl_rows:
+                    k += 14 if j % 2 else -22
+                elif knurl_cols:
+                    k += 14 if i % 2 else -22
+            if mat == 'body':
+                k += 2 if ((i * 7 + j * 13) % 11 == 0) else 0          # faint wrinkle, not noise
+            if side:
+                if j == 0 and h > 1:
+                    k += 12 if mat == 'body' else 18                 # lit top edge
+                elif j == h - 1 and h > 2:
+                    k -= 8 if mat == 'body' else 16                  # shaded bottom edge
+            elif d == 'up':
+                k += 8
+                if (i in (0, w - 1) or j in (0, h - 1)) and w > 2 and h > 2:
+                    k += 6 if mat == 'body' else -12
+            else:
+                k -= 12
+            px[x0 + i, y0 + j] = shade(base, k)
+    if sp == 'glass':
+        for j in range(h):
+            for i in range(w):
+                rim = i in (0, w - 1) or j in (0, h - 1)
+                px[x0 + i, y0 + j] = shade(MAT['alu'] if rim and w > 2 and h > 2 else MAT['glass'], 0)
+        if w >= 3 and h >= 3:
+            px[x0 + 1, y0 + 1] = shade((170, 176, 178), 0)
+            if w >= 4:
+                px[x0 + 2, y0 + 1] = shade((110, 116, 118), 0)
+    elif sp == 'scale':
+        for j in range(h):
+            for i in range(w):
+                px[x0 + i, y0 + j] = shade((24, 25, 24), 0)
+        long_u = w >= h
+        n = w if long_u else h
+        for t in range(n):
+            if t % 2:
+                continue
+            L = max(1, (h if long_u else w) // 2) if t % 8 == 0 else max(1, (h if long_u else w) // 4)
+            for s in range(L):
+                if long_u:
+                    px[x0 + t, y0 + h - 1 - s] = shade(MAT['ivory'], 0)
+                else:
+                    px[x0 + w - 1 - s, y0 + t] = shade(MAT['ivory'], 0)
+    elif sp == 'drum':
+        for j in range(h):
+            for i in range(w):
+                px[x0 + i, y0 + j] = shade(MAT['alu'] if j in (0, h - 1) else (28, 29, 28), 0)  # black drum, ivory digits
+        s = e.get('digits', '')
+        tw = len(s) * 4 - 1
+        gx, gy = x0 + (w - tw) // 2, y0 + (h - 5) // 2
+        for ch in s:
+            for jj, row in enumerate(GLYPH[ch]):
+                for ii, bit in enumerate(row):
+                    if bit == '1' and 0 <= gx + ii - x0 < w and 0 <= gy + jj - y0 < h:
+                        px[gx + ii, gy + jj] = shade(MAT['ivory'], 0)
+            gx += 4
+    elif sp == 'plate':
+        for j in range(h):
+            for i in range(w):
+                rim = i in (0, w - 1) or j in (0, h - 1)
+                px[x0 + i, y0 + j] = shade(MAT['alu'] if rim else (30, 31, 30), 0)
+        s = 'M-9'
+        gx, gy = x0 + (w - (len(s) * 4 - 1)) // 2, y0 + (h - 5) // 2
+        for ch in s:
+            for jj, row in enumerate(GLYPH[ch]):
+                for ii, bit in enumerate(row):
+                    if bit == '1':
+                        px[gx + ii, gy + jj] = shade(MAT['ivory'], 0)
+            gx += 4
+
+
+def build_model():
+    E = model_elements()
+    bad = kit.check_ranges(E)
+    dropped = kit.cull_hidden(E)
+    fights = kit.zfight(E)
+    if bad or fights:
+        raise SystemExit(f'model check failed: ranges {bad} z-fight {fights[:8]} (+{max(0, len(fights) - 8)})')
+    # atlas: one region per visible face, sized for the face, shelf packed
+    faces = []
+    for e in E:
+        for d, f in e['faces'].items():
+            _, _, _, _, (w, h) = kit.face_frame(e, d)
+            faces.append((max(1, round(w * DENSITY)), max(1, round(h * DENSITY)), e, d, f))
+    faces.sort(key=lambda t: (-t[1], -t[0]))
+    x = y = shelf = 0
+    place = []
+    for w, h, e, d, f in faces:
+        if x + w > ATLAS_W:
+            x, y, shelf = 0, y + shelf + 1, 0
+        place.append((x, y, w, h, e, d, f))
+        x += w + 1
+        shelf = max(shelf, h)
+    used = y + shelf
+    H = 1
+    while H < used:
+        H *= 2
+    H = max(H, 16)
+    atlas = Image.new('RGBA', (ATLAS_W, H), (0, 0, 0, 0))
+    apx = atlas.load()
+    for x0, y0, w, h, e, d, f in place:
+        paint(apx, x0, y0, w, h, e, d, f)
+        f['uv'] = [round(x0 * 16 / ATLAS_W, 4), round(y0 * 16 / H, 4), round((x0 + w) * 16 / ATLAS_W, 4), round((y0 + h) * 16 / H, 4)]
+    out_elements = []
+    for e in E:
+        o = {'name': e['name'], 'from': e['from'], 'to': e['to'],
+             'faces': {d: {'uv': f['uv'], 'texture': '#atlas'} for d, f in e['faces'].items()}}
+        if 'rotation' in e:
+            o['rotation'] = e['rotation']
+        out_elements.append(o)
+    model = {
         'parent': 'minecraft:block/block',
-        'ambientocclusion': True,
-        'textures': {k: 'radaraddon:block/norden_' + k for k in
-                     ['crinkle', 'steel', 'brass', 'knurl', 'glass', 'scale', 'drum', 'plate']} | {'particle': 'radaraddon:block/norden_crinkle'},
-        'elements': E,
+        'ambientocclusion': False,  # rotated parts pick up blotchy vanilla AO
+        'textures': {'atlas': 'radaraddon:block/norden_atlas', 'particle': 'radaraddon:block/norden_atlas'},
+        'elements': out_elements,
         'display': {
             'gui': {'rotation': [30, 225, 0], 'scale': [0.75, 0.75, 0.75]},
             'ground': {'translation': [0, 3, 0], 'scale': [0.4, 0.4, 0.4]},
@@ -268,6 +327,7 @@ def model():
             'firstperson_righthand': {'rotation': [0, 45, 0], 'scale': [0.4, 0.4, 0.4]},
         },
     }
+    return model, atlas, {'elements': len(E), 'faces': len(faces), 'culled': dropped, 'atlas': f'{ATLAS_W}x{H}', 'used_rows': used}
 
 
 # ------------------------------------------------------------------------------------------------ GUI textures (pixel art)
@@ -437,13 +497,14 @@ def lamp():
 def main():
     BLOCK_TEX.mkdir(parents=True, exist_ok=True)
     GUI_TEX.mkdir(parents=True, exist_ok=True)
-    for name, fn in [('crinkle', crinkle), ('steel', steel), ('brass', brass), ('knurl', knurl), ('glass', glass),
-                     ('scale', scale), ('drum', drum), ('plate', plate)]:
-        fn().save(BLOCK_TEX / f'norden_{name}.png')
-    MODEL.write_text(json.dumps(model(), indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    model, atlas, info = build_model()
+    atlas.save(BLOCK_TEX / 'norden_atlas.png')
+    for old in ['crinkle', 'steel', 'brass', 'knurl', 'glass', 'scale', 'drum', 'plate']:  # R3-R5 textures, replaced by the atlas
+        (BLOCK_TEX / f'norden_{old}.png').unlink(missing_ok=True)
+    MODEL.write_text(json.dumps(model, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     for name, fn in [('eyepiece', eyepiece), ('index', index_scale), ('pdi', pdi), ('drift', drift), ('lamp', lamp)]:
         fn().save(GUI_TEX / f'{name}.png')
-    print('model elements:', len(model()['elements']))
+    print('model', info, 'z-fight 0')
 
 
 if __name__ == '__main__':
