@@ -63,7 +63,7 @@
 9. 游戏内：退出瞄准器后镜头/鼠标/移动恢复，VS 座椅镜头不被卡住。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：R1 `799a110b`（求解器/测试/卡）、R2 见交接消息（游戏内接入）；分支 `feat/norden-bombsight`
+- [x] 已推送，提交号：R1 `799a110b`（求解器/测试/卡）、R2 `70e34e58`（游戏内接入）；分支 `feat/norden-bombsight`
 - [ ] 编译通过 —— **编译未跑**：本容器无 Forge/MC libs。只做了 `javac -XDshould-stop.ifNoError=PARSE` 语法解析（新/改的 20 个 MC 侧文件，0 错误）；纯求解器类用 javac 真编译并运行
 - [x] 相关测试：`python tools/ai/test_norden_bombsight.py` → 当前树 PASS 1180/1180；`--legacy` 旧预测 FAIL（只 34/1180 过）；变异 14/14 KILLED
 - [x] 回归在旧代码上失败：旧预测 = 现有 `BombBallistics.impact`（只用载机速度）：A 落点误差 median 28.5 / p90 116.9 / max 317.3 格，B 自动投放 median 27.9 / max 200.1 格，C 连投中心 median 52.2 格
