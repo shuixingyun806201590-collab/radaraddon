@@ -47,6 +47,7 @@ ATLAS_W = 256
 MAT = {  # base colours: black paint, satin aluminium, gunmetal, knurled aluminium, smoked glass, ivory
     'body': (38, 39, 37), 'panel': (50, 51, 49), 'alu': (150, 153, 155), 'steel': (72, 75, 76), 'knurl': (138, 141, 143), 'glass': (20, 22, 23),
     'ivory': (230, 226, 212),
+    'alu_flat': (176, 179, 181), 'knurl_flat': (118, 121, 123),  # knob ends: one flat colour each (see poly)
 }
 GLYPH = {  # 3x5 font for block faces
     '0': ['111', '101', '101', '101', '111'], '1': ['010', '110', '010', '010', '111'], '2': ['111', '001', '111', '100', '111'],
@@ -75,25 +76,28 @@ def el(name, f, t, mat, special=None, rotation=None, axis=None, end=None, digits
     return e
 
 
-def octa(name, axis, c, a, lo, hi, mat, end='alu', stagger='hi'):
-    """Octagonal prism: two crossed bars plus the same pair turned 45 degrees (their union is exactly a regular octagon).
-    The visible end(s) are staggered by STAGGER px so no two end faces share a plane (that was the flicker); an end that
-    meets another part is instead pushed 0.2-0.4 px into it, where the cull removes it. stagger = 'hi', 'lo' or 'both'."""
-    b = a * 0.41421356
+def poly(name, axis, c, a, lo, hi, side, end):
+    """Regular 16-gon prism around an axis (R9, user 11-02: knobs "不要那么多方块 而是成多边形"). Eight thin bars, half-length a and
+    half-width a*tan(11.25 deg), along 0, +-22.5, +-45 (bars along the first cross axis) and 0, +-22.5 (along the second): each
+    bar covers its two opposite 22.5-degree sectors, so the union is exactly the 16-gon with apothem a, inside Minecraft's
+    one-axis 22.5-degree element rotations. The bars' end faces share a plane: they all paint one flat colour swatch
+    (flat = end), so whichever the depth test picks looks the same and nothing flickers (kit.same_flat)."""
+    b = a * math.tan(math.radians(11.25))
     cx, cy, cz = c
     out = []
-    for k in range(4):
-        hk = hi - (STAGGER * k if stagger in ('hi', 'both') else 0)
-        lk = lo + (STAGGER * k if stagger in ('lo', 'both') else 0)
-        wide = k % 2 == 0
+    for k, (along_u, ang) in enumerate([(True, 0), (True, 22.5), (True, -22.5), (True, 45), (True, -45), (False, 0), (False, 22.5), (False, -22.5)]):
+        hu, hv = (a, b) if along_u else (b, a)
         if axis == 'x':
-            f, t, org = [lk, cy - (a if wide else b), cz - (b if wide else a)], [hk, cy + (a if wide else b), cz + (b if wide else a)], [(lo + hi) / 2, cy, cz]
+            f, t, org = [lo, cy - hu, cz - hv], [hi, cy + hu, cz + hv], [(lo + hi) / 2, cy, cz]
         elif axis == 'y':
-            f, t, org = [cx - (a if wide else b), lk, cz - (b if wide else a)], [cx + (a if wide else b), hk, cz + (b if wide else a)], [cx, (lo + hi) / 2, cz]
+            f, t, org = [cx - hu, lo, cz - hv], [cx + hu, hi, cz + hv], [cx, (lo + hi) / 2, cz]
         else:
-            f, t, org = [cx - (a if wide else b), cy - (b if wide else a), lk], [cx + (a if wide else b), cy + (b if wide else a), hk], [cx, cy, (lo + hi) / 2]
-        rot = {'angle': 45, 'axis': axis, 'origin': [round(v, 4) for v in org]} if k >= 2 else None
-        out.append(el(f'{name}_{k}', f, t, mat, rotation=rot, axis=axis, end=end))
+            f, t, org = [cx - hu, cy - hv, lo], [cx + hu, cy + hv, hi], [cx, cy, (lo + hi) / 2]
+        rot = {'angle': ang, 'axis': axis, 'origin': [round(v, 4) for v in org]} if ang else None
+        e = el(f'{name}_{k}', f, t, side, rotation=rot, axis=axis)
+        for d in {'x': ('west', 'east'), 'y': ('down', 'up'), 'z': ('north', 'south')}[axis]:
+            e['faces'][d] = {'mat': end, 'flat': end}
+        out.append(e)
     return out
 
 
@@ -125,27 +129,27 @@ def model_elements():
     add(el('head_top', [4, 11, 4.5], [12, 11.75, 12.5], 'body'))
     add(el('dome_0', [5.5, 11.75, 6], [10.5, 12.75, 11], 'body'))
     add(el('dome_1', [6.25, 12.75, 6.75], [9.75, 13.25, 10.25], 'body'))
-    add(el('caging_knob', [7.5, 13.1, 8], [8.5, 13.9, 9], 'knurl', axis='y', end='alu'))
+    ext(poly('caging_knob', 'y', (8, 0, 8.5), 0.7, 13.1, 13.9, 'knurl', 'alu_flat'))
     add(el('index_strip', [5.5, 11.75, 11.25], [10.5, 12, 12.25], 'body', {'up': 'scale'}))
     # ---- telescope: vertical, in front, down through the base; mirror drum on top
     add(el('scope_housing', [6, 5, 1], [10, 11.5, 4], 'body'))
     add(el('scope_tube', [6.75, -0.5, 1.75], [9.25, 5, 3.25], 'steel'))
     add(el('objective_ring', [6.5, -0.75, 1.5], [9.5, -0.25, 3.5], 'alu'))
     add(el('objective', [7, -0.85, 2], [9, -0.75, 3], 'steel', {'down': 'glass'}))
-    ext(octa('mirror_drum', 'y', (8, 0, 2.5), 1.4, 11.3, 12.6, 'knurl'))
-    add(el('mirror_cap', [7, 12.35, 1.5], [9, 12.85, 3.5], 'alu', axis='y', end='alu'))  # flat cap over the staggered ends
+    ext(poly('mirror_drum', 'y', (8, 0, 2.5), 1.4, 11.3, 12.6, 'knurl', 'knurl_flat'))
+    ext(poly('mirror_cap', 'y', (8, 0, 2.5), 0.95, 12.3, 12.85, 'alu', 'alu_flat'))
     # ---- eyepiece: rear, tilted up toward the bombardier
     add(el('eye_mount', [6.5, 8.75, 13], [9.5, 11.5, 14.5], 'body'))
     add(el('eye_tube', [7.1, 9.5, 14], [8.9, 11.25, 16.25], 'steel', rotation=eye))
     add(el('eyecup', [6.75, 9.2, 16], [9.25, 11.55, 17.25], 'body', {'south': 'glass'}, rotation=eye))
     # ---- right side (east): rate knob with its cap, displacement knob
-    ext(octa('rate_knob', 'x', (0, 8.5, 8.5), 1.6, 12.25, 13.75, 'knurl'))
-    add(el('rate_cap', [13.2, 7.4, 7.4], [14.1, 9.6, 9.6], 'alu', axis='x', end='alu'))  # flat cap: the stagger shows only as a knurled rim
-    add(el('disp_knob', [12.5, 7.75, 11], [13.5, 9.25, 12.5], 'knurl', axis='x', end='alu'))
+    ext(poly('rate_knob', 'x', (0, 8.5, 8.5), 1.6, 12.25, 13.75, 'knurl', 'knurl_flat'))
+    ext(poly('rate_cap', 'x', (0, 8.5, 8.5), 1.05, 13.5, 14.1, 'alu', 'alu_flat'))
+    ext(poly('disp_knob', 'x', (0, 8.5, 11.75), 0.8, 12.5, 13.5, 'knurl', 'alu_flat'))
     # ---- left side (west): drift knob with its cap, turn knob
-    ext(octa('drift_knob', 'x', (0, 8.5, 8.5), 1.5, 2.0, 3.75, 'knurl', stagger='lo'))
-    add(el('drift_cap', [1.6, 7.45, 7.45], [2.3, 9.55, 9.55], 'alu', axis='x', end='alu'))
-    add(el('turn_knob', [2.5, 7.75, 11], [3.5, 9.25, 12.5], 'knurl', axis='x', end='alu'))
+    ext(poly('drift_knob', 'x', (0, 8.5, 8.5), 1.5, 2.0, 3.75, 'knurl', 'knurl_flat'))
+    ext(poly('drift_cap', 'x', (0, 8.5, 8.5), 1.0, 1.6, 2.25, 'alu', 'alu_flat'))
+    ext(poly('turn_knob', 'x', (0, 8.5, 11.75), 0.8, 2.5, 3.5, 'knurl', 'alu_flat'))
     # ---- rear face: disc-speed and trail drums, below the eyepiece
     add(el('disc_drum', [4.5, 6.25, 13], [7.25, 8.25, 13.25], 'body', {'south': 'drum'}, digits='25'))
     add(el('trail_drum', [8.75, 6.25, 13], [11.5, 8.25, 13.25], 'body', {'south': 'drum'}, digits='61'))
@@ -262,6 +266,9 @@ def build_model():
         for d, f in e['faces'].items():
             _, _, _, _, (w, h) = kit.face_frame(e, d)
             faces.append((max(1, round(w * DENSITY)), max(1, round(h * DENSITY)), e, d, f))
+    # every face with the same flat key shares ONE uniform region (identical pixels, so coplanar ends cannot flicker)
+    flat_keys = sorted({f['flat'] for _, _, _, _, f in faces if f.get('flat')})
+    faces = [t for t in faces if not t[4].get('flat')] + [(4, 4, None, key, {'mat': key, 'swatch': key}) for key in flat_keys]
     faces.sort(key=lambda t: (-t[1], -t[0]))
     x = y = shelf = 0
     place = []
@@ -278,9 +285,21 @@ def build_model():
     H = max(H, 16)
     atlas = Image.new('RGBA', (ATLAS_W, H), (0, 0, 0, 0))
     apx = atlas.load()
+    swatch_uv = {}
     for x0, y0, w, h, e, d, f in place:
+        uv = [round(x0 * 16 / ATLAS_W, 4), round(y0 * 16 / H, 4), round((x0 + w) * 16 / ATLAS_W, 4), round((y0 + h) * 16 / H, 4)]
+        if f.get('swatch'):
+            for j in range(h):
+                for i in range(w):
+                    apx[x0 + i, y0 + j] = MAT[f['swatch']] + (255,)
+            swatch_uv[f['swatch']] = uv
+            continue
         paint(apx, x0, y0, w, h, e, d, f)
-        f['uv'] = [round(x0 * 16 / ATLAS_W, 4), round(y0 * 16 / H, 4), round((x0 + w) * 16 / ATLAS_W, 4), round((y0 + h) * 16 / H, 4)]
+        f['uv'] = uv
+    for e in E:
+        for f in e['faces'].values():
+            if f.get('flat'):
+                f['uv'] = swatch_uv[f['flat']]
     out_elements = []
     for e in E:
         o = {'name': e['name'], 'from': e['from'], 'to': e['to'],

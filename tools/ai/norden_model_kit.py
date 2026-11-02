@@ -103,15 +103,36 @@ def face_points(e, d, fracs):
     return [tuple(c0[t] + eu[t] * a + ev[t] * b for t in range(3)) for a in fracs for b in fracs], n
 
 
-def cut_fracs(elements, idx, d, base=24):
-    """Sample fractions along the face that hit every strip an occluder can leave: a fine grid, the face edges, and the
-    midpoints between every occluder boundary projected on the face (exact for axis-aligned occluders)."""
-    e = elements[idx]
-    c0, eu, ev, n, (w, h) = face_frame(e, d)
-    us, vs = {0.0, 1.0}, {0.0, 1.0}
+def world_box(e):
+    """World AABB of an element (corners through its rotation)."""
+    pts = [to_world(e, (x, y, z)) for x in (e['from'][0], e['to'][0]) for y in (e['from'][1], e['to'][1]) for z in (e['from'][2], e['to'][2])]
+    return [min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]
+
+
+def near_face(elements, idx, d):
+    """Indices of the other elements whose box reaches the slab just outside this face (the only possible occluders)."""
+    c0, eu, ev, n, _ = face_frame(elements[idx], d)
+    corners = [tuple(c0[t] + eu[t] * a + ev[t] * b + n[t] * OUT for t in range(3)) for a in (0, 1) for b in (0, 1)]
+    lo = [min(p[i] for p in corners) - 1e-6 for i in range(3)]
+    hi = [max(p[i] for p in corners) + 1e-6 for i in range(3)]
+    out = []
     for j, o in enumerate(elements):
         if j == idx:
             continue
+        bl, bh = world_box(o)
+        if all(bl[i] <= hi[i] and bh[i] >= lo[i] for i in range(3)):
+            out.append(j)
+    return out
+
+
+def cut_fracs(elements, idx, d, cand, base=24):
+    """Sample fractions along the face that hit every strip an occluder can leave: a fine grid and the midpoints between
+    every occluder boundary projected on the face (exact for axis-aligned occluders), kept EDGE px inside the face edges."""
+    e = elements[idx]
+    c0, eu, ev, n, (w, h) = face_frame(e, d)
+    us, vs = {0.0, 1.0}, {0.0, 1.0}
+    for j in cand:
+        o = elements[j]
         for corner in [(x, y, z) for x in (o['from'][0], o['to'][0]) for y in (o['from'][1], o['to'][1]) for z in (o['from'][2], o['to'][2])]:
             p = to_world(o, corner)
             r = tuple(p[t] - c0[t] for t in range(3))
@@ -135,13 +156,16 @@ def cut_fracs(elements, idx, d, base=24):
 def exposed_points(elements, idx, d):
     """Points of the face (on its cut grid) not covered by another element just outside it."""
     e = elements[idx]
-    fu, fv = cut_fracs(elements, idx, d)
+    cand = near_face(elements, idx, d)
+    fu, fv = cut_fracs(elements, idx, d, cand)
     c0, eu, ev, n, _ = face_frame(e, d)
+    occ = [elements[j] for j in cand]
     out = []
     for a in fu:
         for b in fv:
             p = tuple(c0[t] + eu[t] * a + ev[t] * b for t in range(3))
-            if not occluded(elements, p, n, {idx}):
+            q = tuple(p[t] + n[t] * OUT for t in range(3))
+            if not any(inside(o, q) for o in occ):
                 out.append(p)
     return out
 
@@ -180,8 +204,15 @@ def in_face(e, d, p):
     return 1e-6 < a < 1 - 1e-6 and 1e-6 < b < 1 - 1e-6
 
 
-def zfight(elements, k=9):
-    """Visible coplanar same-facing overlaps: [(name a, face, name b, face)]."""
+def same_flat(fa, fb):
+    """Generator-side rule: both faces paint the same single flat colour swatch (key 'flat')."""
+    return bool(fa.get('flat')) and fa.get('flat') == fb.get('flat')
+
+
+def zfight(elements, k=9, allow=same_flat):
+    """Visible coplanar same-facing overlaps: [(name a, face, name b, face)]. allow(face a, face b) may excuse a pair whose
+    two faces show one identical flat colour: the depth test may pick either, and either looks the same (R9, polygon knob
+    ends). Anything else coplanar and visible is a flicker."""
     faces = [(i, d) for i, e in enumerate(elements) for d in e['faces']]
     frames = {(i, d): face_frame(elements[i], d) for i, d in faces}
     out = []
@@ -196,6 +227,8 @@ def zfight(elements, k=9):
             if sum(na[i] * nb[i] for i in range(3)) < 0.9999:
                 continue
             if abs(sum((c0a[i] - c0b[i]) * na[i] for i in range(3))) > PLANE_EPS:
+                continue
+            if allow and allow(elements[ia]['faces'][da], elements[ib]['faces'][db]):
                 continue
             pts, n = samples(elements[ia], da, k)
             if any(in_face(elements[ib], db, p) and not occluded(elements, p, n, {ia, ib}) for p in pts):
