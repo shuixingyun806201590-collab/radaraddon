@@ -122,6 +122,9 @@ public final class GroundGunnery {
 	}
 
 	/** Loaded, solved, on target for {@link #STABLE_TICKS} ticks, hull steady. */
+	/** GV-11: a round hit the gun (GroundTurretArmor): no fire before this game tick (the crew clears the breech / re-lays). */
+	public long damagedUntil = Long.MIN_VALUE;
+
 	public boolean ready() {
 		return why() == null;
 	}
@@ -333,6 +336,9 @@ public final class GroundGunnery {
 	private String why() {
 		if (!port.alive()) {
 			return "no turret";
+		}
+		if (port.gameTime() < damagedUntil) {
+			return "gun damaged";
 		}
 		if (badFrame) {
 			return "turret position not in the world";

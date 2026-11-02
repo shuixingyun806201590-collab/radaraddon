@@ -33,7 +33,10 @@ public final class GroundCrewHits {
 			h = new GroundCrewHit();
 			HITS.put(e.targetShipId, h);
 		}
+		// a hit GroundTurretArmor already noted this tick with its direction keeps it (the event it posts has no attacker)
+		boolean keep = h.tick == e.gameTime && h.known;
 		h.tick = e.gameTime;
+		if (keep && e.attackerShipId <= 0L && e.attackerPlayer == null) return;
 		h.known = false;
 		if (e.attackerShipId > 0L && e.attackerShipId != e.targetShipId) {
 			Vec3 at = VsPhysics.worldPos(VsPhysics.shipById(e.level, e.attackerShipId));
@@ -48,6 +51,21 @@ public final class GroundCrewHits {
 			h.fromZ = e.attackerPlayer.getZ();
 			h.known = true;
 		}
+	}
+
+	/** GV-11: a hit our own code resolved (GroundTurretArmor: a round on the turret), with where it came from when known. */
+	public static void note(long shipId, long tick, double fromX, double fromZ, boolean known) {
+		if (shipId <= 0L) return;
+		GroundCrewHit h = HITS.get(shipId);
+		if (h == null) {
+			if (HITS.size() > 512) prune(tick);
+			h = new GroundCrewHit();
+			HITS.put(shipId, h);
+		}
+		h.tick = tick;
+		h.known = known;
+		h.fromX = fromX;
+		h.fromZ = fromZ;
 	}
 
 	/** Last hit on this ship; null = none recorded. */

@@ -35,4 +35,12 @@ public final class GroundGunEntry {
 	public long shipId() {
 		return mount.shipId();
 	}
+
+	public GroundTurretMount mount() {
+		return mount;
+	}
+
+	public ServerLevel level() {
+		return level;
+	}
 }

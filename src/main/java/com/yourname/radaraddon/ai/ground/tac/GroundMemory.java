@@ -54,6 +54,8 @@ public final class GroundMemory {
 	/** The break spot is terrain cover (false = only "away from the threat"; searched again every searchRetry ticks). */
 	public boolean breakCover;
 	public int breaks;
+	/** Report: planning ticks with fire into smoke allowed, firing-position moves round a smoke screen. */
+	public int smokeFire, smokeFlanks;
 	/** Threat-aware routing: the last danger disc handed to the nav (rate limit). */
 	public double avoidX = Double.NaN, avoidZ = Double.NaN;
 	/** Where the last hit was taken, not yet handed to the nav as a kill zone (laid once the hull has left it; NaN = none pending). */

@@ -110,6 +110,15 @@ public final class GroundPlanner {
 		// tac_break_dry: 7 rounds into the wall it hid behind); the gun line itself must clear the heightmap too
 		boolean gunLine = !visible || GroundLos.clearAbove(sight, p.x, gunY + 0.5, p.z, tp[0], tp[1] + 0.5, tp[2], 0.0);   // muzzle ≈ trunnion + 0.5
 		o.fire = visible && inReach && lane && gunLine;
+		// GV-11 aggression (user 11-02: "对面打烟找掩体，只会傻傻的等烟散"): smoke blinds, it does not stop a round. A target that went into
+		// smoke a moment ago, standing (or slow), with the terrain still open between us: keep firing at where it is (reconnaissance by fire);
+		// and do not stand behind the screen — shift sideways out of its shadow at once (below)
+		boolean screenedLine = !visible && !t.shared && sight.screened(p.x, gunY, p.z, tp[0], tp[1] + 0.5, tp[2])
+				&& GroundLos.clearAbove(sight, p.x, gunY + 0.5, p.z, tp[0], tp[1] + 0.5, tp[2], 0.0);
+		if (screenedLine && inReach && lane && t.age(now) <= rules.smokeFireAge && t.speed() < rules.smokeFireSpeed) {
+			o.fire = true;
+			m.smokeFire++;
+		}
 		if (crew(p, m, o, sight, drv, t, visible, prevPlan, now)) return;
 		if (p.hp < rules.reengageHp) {
 			// GV-11: too hurt to fight again: stay in cover, gun on the threat
@@ -150,10 +159,15 @@ public final class GroundPlanner {
 		boolean targetMoved = m.hasFirePos() && Math.hypot(tp[0] - fpTargetX, tp[2] - fpTargetZ) > 60.0;
 		boolean stale = m.hasFirePos() && !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) / rules.engageSpeed;
 		boolean noLosHere = atPos && !visible && t.losState == GroundTrack.LOS_BLOCKED && now - m.firePosTick > rules.firePosRefresh;
+		// GV-11: the target's smoke stands between us: move out of its shadow now, not after firePosRefresh
+		// (only standing on the spot — moving on mid-way churned between two spots, the hull pivoting on the stairs; and not behind a screen
+		// we threw ourselves to scoot: that one is cover, bench 11-02 tac_enemy_smoke)
+		boolean ownScreen = m.lastSmokeTick != Long.MIN_VALUE && now - m.lastSmokeTick < rules.smokeDelay + rules.smokeLife;
+		boolean smokeHere = atPos && screenedLine && !ownScreen && now - m.firePosTick > rules.smokeRepos;
 		boolean flankStart = flank && m.hasFirePos() && !m.firePosFlank && (lastSearchTick == Long.MIN_VALUE || now - lastSearchTick >= rules.searchRetry);
 		// GV-7: arrived on the spot and still inside the minimum range (the target came closer): a spot further out
 		boolean tooClose = fpDist < rules.atPosRadius && r < rules.rangeMin && p.navArrived;
-		boolean needPos = !m.hasFirePos() || scoot || targetMoved || stale || noLosHere || flankStart || tooClose;
+		boolean needPos = !m.hasFirePos() || scoot || targetMoved || stale || noLosHere || smokeHere || flankStart || tooClose;
 		// a search that found nothing is retried after searchRetry ticks or 20 m of travel, not every planning tick (budget)
 		if (needPos && !m.hasFirePos() && lastSearchTick != Long.MIN_VALUE && now - lastSearchTick < rules.searchRetry && Math.hypot(p.x - lastSearchX, p.z - lastSearchZ) < 20.0) {
 			needPos = false;
@@ -166,6 +180,13 @@ public final class GroundPlanner {
 				avoidZ = m.firePosZ;
 				m.scoots++;
 				mode = GroundMode.SCOOT;
+			} else if (smokeHere) {
+				// round the screen: the search drops every spot whose gun line runs through smoke; this one is left out with its shadow
+				avoidX = m.firePosX;
+				avoidZ = m.firePosZ;
+				avoidR = rules.smokeSidestep;
+				m.smokeFlanks++;
+				event("around smoke", now);
 			} else if (noLosHere) {
 				// GV-7: the spot's heightmap line passed the search but the sight line from the hull standing on it is blocked (edge of a wall's
 				// shadow): leave it out, or the search picks it again and the hull stands there blind
@@ -311,7 +332,10 @@ public final class GroundPlanner {
 		boolean cooled = m.lastSmokeTick == Long.MIN_VALUE || now - m.lastSmokeTick >= rules.smokeCooldown;
 		boolean breakNow = threat && underFire && p.hp < rules.breakHp && !p.immobile;
 		boolean openHit = newHit && t != null && !m.firePosHullDown && !p.immobile && !breakNow;
-		boolean wantSmoke = breakNow && !m.breaking()                                         // cover the withdrawal (no cooldown)
+		// the screen thrown for the withdrawal dies (the mod's cloud lives 16 s) before the hull is in cover: another salvo
+		boolean screenDying = m.lastSmokeTick != Long.MIN_VALUE && now - m.lastSmokeTick >= rules.smokeDelay + rules.smokeLife - rules.smokeRenew;
+		boolean renew = m.breaking() && m.breakSafeSince < 0 && screenDying && (visible || underFire);
+		boolean wantSmoke = breakNow && !m.breaking() || renew                               // cover the withdrawal (no cooldown)
 				|| cooled && (p.immobile && p.canRepair && (visible || underFire)             // mask the halted hull while the crew is out
 						|| newHit && t == null                                                 // shot by a gun we cannot see
 						|| openHit && smokeLeft > rules.smokeReserve);                         // hit in the open: smoke and move
@@ -321,7 +345,7 @@ public final class GroundPlanner {
 			o.smokeHeading = Math.atan2(thrX - p.x, thrZ - p.z);
 			m.smokeUsed++;
 			m.lastSmokeTick = now;
-			event("smoke " + (p.immobile ? "repair" : breakNow ? "break" : t == null ? "unseen" : "scoot"), now);
+			event("smoke " + (p.immobile ? "repair" : renew ? "renew" : breakNow ? "break" : t == null ? "unseen" : "scoot"), now);
 		}
 		if (openHit && m.hasFirePos()) m.shotsAtPos = Math.max(m.shotsAtPos, rules.scootShots);   // a hit in the open: leave this spot
 		if (p.immobile) {

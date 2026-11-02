@@ -58,12 +58,24 @@ public final class GroundTacRules {
 	/**
 	 * Smoke salvos aboard (T-72B: eight 902A "Tucha" launchers in two banks; counted as three salvos), the cooldown between salvos (a
 	 * withdrawal does not wait for it), and how many are kept back for a repair / withdrawal (a healthy hull hit in the open only smokes
-	 * while it has more than this).
+	 * while it has more than this: with the mod's 16 s clouds a withdrawal over a crest needs two).
 	 */
-	public int smokeCharges = 3, smokeCooldown = 200, smokeReserve = 1;
-	/** Screen geometry (GroundSmokeField): puffs, distance toward the threat, spacing across, radius, height of the centres, life (ticks). */
-	public int smokePuffs = 3, smokeLife = 600;
-	public double smokeDist = 25.0, smokeSpacing = 9.0, smokeRadius = 7.0, smokeLift = 3.0;
+	public int smokeCharges = 3, smokeCooldown = 200, smokeReserve = 2;
+	/** A withdrawal not yet in cover throws again this many ticks before its screen dies (bench 11-02: 16 s clouds died on the crest). */
+	public int smokeRenew = 40;
+	/**
+	 * Aggression against smoke: fire at a target that went into smoke at most {@code smokeFireAge} ticks ago when it moved slower than
+	 * {@code smokeFireSpeed} (m/s) — rounds fly through smoke; leave a firing spot whose gun line the smoke cuts after {@code smokeRepos}
+	 * ticks for one at least {@code smokeSidestep} m away (out of the screen's shadow).
+	 */
+	public int smokeFireAge = 160, smokeRepos = 20;
+	public double smokeFireSpeed = 3.0, smokeSidestep = 18.0;
+	/**
+	 * Screen geometry = the mod's smoke grenade (SmokelauncherammogoEntity → cloud → OpticalSmokeVolume: radius 8, centre 2 m over the
+	 * burst, 320 ticks): clouds per salvo, distance toward the threat, spacing across, radius, centre height, flight time to the burst, life.
+	 */
+	public int smokePuffs = 3, smokeLife = 320, smokeDelay = 20;
+	public double smokeDist = 25.0, smokeSpacing = 9.0, smokeRadius = 8.0, smokeLift = 2.0;
 	/** "Under fire": a hit within this many ticks. */
 	public int underFireTicks = 100;
 	/** Track repair: work ticks (15 s), and the quiet needed since the last hit for the work to go on (a hit stops the crew). */

@@ -65,6 +65,11 @@ public final class GroundGunRegistry {
 		}
 	}
 
+	/** GV-11: every registered turret (GroundTurretArmor's hit test walks them). */
+	public static java.util.Collection<GroundGunEntry> entries() {
+		return TANKS.values();
+	}
+
 	public static void forget(long shipId) {
 		TANKS.remove(shipId);
 	}
