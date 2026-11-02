@@ -46,6 +46,8 @@ final class CampaignCityBuild {
     private static final UUID[] OWNERS = new UUID[ZONES];
     private static final CampaignRoadJournal[] JOURNALS = new CampaignRoadJournal[ZONES];
     private static final boolean[] UNDO = new boolean[ZONES];
+    /** Building paused: the city was begun with another planner version (warned once). */
+    private static final boolean[] STALE = new boolean[ZONES];
     private static final Map<String, BlockState> STATES = new HashMap<>();
     private static java.util.concurrent.ExecutorService pool;
 
@@ -147,6 +149,7 @@ final class CampaignCityBuild {
                 }
                 cd.heights[zone] = w.heights;
                 cd.fixtures(zone, w.fixtures);                       // locked from the first block on (CITY-4 economy review M1)
+                cd.planner[zone] = CityPlanner.VERSION;              // the version it is built with (a restart re-plans with it only)
                 cd.doneChunks[zone].clear();
                 cd.state[zone] = CampaignCityData.BUILDING;
                 cd.setDirty();
@@ -197,6 +200,10 @@ final class CampaignCityBuild {
                 cd.fixtures(zone, w.fixtures);                       // a city begun before the fixtures key existed gets them now
                 w.phase = 5;
             } else {
+                if (!cd.replanAllowed(zone)) {                    // begun by another planner version: do not go on building a different plan
+                    if (!STALE[zone]) { STALE[zone] = true; RadarAddonMod.LOGGER.warn("Campaign city zone {} was begun with planner v{}, this build has v{}: building paused (/campaign cities undo removes it)", zone, cd.planner[zone], CityPlanner.VERSION); }
+                    return 0;
+                }
                 w.heights = cd.heights[zone];
                 startPlan(cd, zone, w);
                 return 0;
@@ -285,6 +292,7 @@ final class CampaignCityBuild {
             if (w != null && cd.state[z] <= CampaignCityData.BUILDING) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + w.plan.houses.size() + " 块" + w.plan.size() : "");
             if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
             if (UNDO[z]) sb.append(" 拆除中");
+            if (!cd.replanAllowed(z)) sb.append(" 规划器版本不符（建城 v").append(cd.planner[z]).append("，当前 v").append(CityPlanner.VERSION).append("）：暂停续建，可 undo");
             sb.append('\n');
         }
         return sb.toString();
@@ -314,7 +322,7 @@ final class CampaignCityBuild {
     }
 
     static void clear() {
-        for (int z = 0; z < ZONES; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; }
+        for (int z = 0; z < ZONES; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; STALE[z] = false; }
         STATES.clear();
     }
 }

@@ -3,7 +3,9 @@
 loaded-world double as test_campaign_city_build.py plus small NBT / SavedData doubles (not a Forge runtime test):
  1. CampaignCityWork.unpack lists exactly the plan's blocks whose id is outside minecraft: (a real coastal plan has some);
  2. CampaignCityData.fixture: locked while the city is building or built, not while sited, undone or being undone, and only there;
- 3. the fixtures key survives save and load; a file from before the key reads empty; the same plan again leaves the data clean.
+ 3. the fixtures key survives save and load; a file from before the key reads empty; the same plan again leaves the data clean;
+ 4. the planner version (key planner): a building city begun by another version is not re-planned; saved; old files read current.
+CITY-5's naval cranes must be among the fixtures.
 The lock itself (CampaignProtection.locked / explosion → CampaignCityBuild.fixture) needs Forge events: runtime to verify.
 Mutants must fail. Needs VILLAGE_TEST_CLASSPATH (fastutil)."""
 import importlib.util, os, subprocess, sys, tempfile
@@ -48,6 +50,9 @@ public class CityFixtureCheck {
   CampaignCityWork w=new CampaignCityWork();w.unpack(plan);
   Set<Long> got=new HashSet<>();for(long f:w.fixtures)got.add(f);
   check(!mod.isEmpty()&&got.equals(mod)&&w.fixtures.length==mod.size(),"unpack lists exactly the plan's Create / CBC blocks ("+w.fixtures.length+" listed, "+mod.size()+" in the plan; "+String.join("; ",plan.log)+")");
+  // CITY-5: the naval base's Create cranes are fixtures too (the gantry beam spans the dry dock)
+  boolean naval=false;for(long f:w.fixtures){int fx=(int)(f>>38),fz=(int)(f<<26>>38);if(plan.dock.contains(CityPlan.cell(fx,fz)))naval=true;}
+  check(!plan.dock.isEmpty()&&naval,"the naval base's crane over the dry dock is among the fixtures (dock "+plan.dock.size()+" cells)");
   // 2. the lock follows the city's state
   CampaignCityData cd=new CampaignCityData();boolean[] undoing=new boolean[4];
   cd.fixtures(2,w.fixtures);long one=w.fixtures[0];
@@ -66,6 +71,16 @@ public class CityFixtureCheck {
   check(back.fixtures[2].size()==w.fixtures.length&&back.fixture(one,undoing),"the fixtures survive save and load ("+back.fixtures[2].size()+" of "+w.fixtures.length+")");
   t.getCompound("zone2").remove("fixtures");CampaignCityData old=CampaignCityData.load(t);
   check(old.fixtures[2].isEmpty()&&old.state[2]==CampaignCityData.BUILT,"a file from before the key reads no fixtures");
+  // 4. planner version: kept with the city; a building city is re-planned only by the version it began with
+  CampaignCityData pv=new CampaignCityData();pv.state[1]=CampaignCityData.BUILDING;
+  check(pv.planner[1]==CityPlanner.VERSION&&pv.replanAllowed(1),"a new city takes the current planner version");
+  pv.planner[1]=CityPlanner.VERSION-1;boolean building2=pv.replanAllowed(1);
+  pv.state[1]=CampaignCityData.BUILT;boolean built2=pv.replanAllowed(1);pv.state[1]=CampaignCityData.BUILDING;
+  check(!building2&&built2,"a city begun by another planner version is not re-planned while building ("+building2+"); a built one needs no plan ("+built2+")");
+  CompoundTag t2=pv.save(new CompoundTag());
+  check(CampaignCityData.load(t2).planner[1]==CityPlanner.VERSION-1,"the planner version survives save and load");
+  t2.getCompound("zone1").remove("planner");
+  check(CampaignCityData.load(t2).planner[1]==CityPlanner.VERSION,"a file from before the key reads the current version");
   System.out.println("CityWork fixtures + CityData lock / NBT checks="+count+" PASS");
  }
 }'''
@@ -75,6 +90,8 @@ MUTANTS = {
     'state': ('CampaignCityData', '(state[z] == BUILDING || state[z] == BUILT) && ', '', 'no lock before'),
     'undoing': ('CampaignCityData', '!undoing[z] && ', '', 'no lock before'),
     'save': ('CampaignCityData', 'if (!fixtures[i].isEmpty()) c.putLongArray("fixtures", fixtures[i].toLongArray());', '', 'survive'),
+    'replan': ('CampaignCityData', 'return state[zone] != BUILDING || planner[zone] == CityPlanner.VERSION;', 'return true;', 'not re-planned'),
+    'planner-save': ('CampaignCityData', 'c.putInt("planner", planner[i]);', '', 'planner version survives'),
 }
 
 
