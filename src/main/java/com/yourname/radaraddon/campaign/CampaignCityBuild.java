@@ -48,6 +48,8 @@ final class CampaignCityBuild {
     private static final boolean[] UNDO = CampaignCityLock.UNDO;
     /** Building paused: the city was begun with another planner version (warned once). */
     private static final boolean[] STALE = new boolean[ZONES];
+    /** RD-5: built cities looked at once per server run for an empty plan. */
+    private static final boolean[] EMPTY_CHECKED = new boolean[ZONES];
     private static final Map<String, BlockState> STATES = new HashMap<>();
     private static java.util.concurrent.ExecutorService pool;
 
@@ -76,6 +78,14 @@ final class CampaignCityBuild {
             return n;
         }
         int st = cd.state[zone];
+        if (st == CampaignCityData.BUILT && !EMPTY_CHECKED[zone]) {   // RD-5: a city "built" from an empty plan by an older build
+            EMPTY_CHECKED[zone] = true;
+            if (cd.doneChunks[zone].isEmpty() && cd.fixtures[zone].isEmpty() && journal(l, zone).size() == 0) {
+                RadarAddonMod.LOGGER.warn("Campaign city zone {} at {},{} was marked built with no block written (empty plan); site rejected, another one will be chosen", zone, cd.x[zone], cd.z[zone]);
+                cd.reject(zone);
+                return 0;
+            }
+        }
         if (st != CampaignCityData.SITED && st != CampaignCityData.BUILDING) return 0;
         CampaignCityWork w = work(zone);
         if (st == CampaignCityData.BUILDING) return build(l, cd, zone, w, budget);
@@ -145,6 +155,12 @@ final class CampaignCityBuild {
                 if (w.blockedSome && ++w.attempts < MAX_ATTEMPTS) {
                     RadarAddonMod.LOGGER.info("Campaign city zone {}: virtual run met {} kept columns; planned again round them ({}/{})", zone, w.heights.blocked.size(), w.attempts, MAX_ATTEMPTS);
                     startPlan(cd, zone, w);
+                    return 0;
+                }
+                if (w.ox.length == 0) {   // RD-5: an empty plan is not a city (it went straight to "built" with 0 blocks)
+                    RadarAddonMod.LOGGER.warn("Campaign city zone {}: the plan at {},{} is empty ({}); site rejected, another one will be chosen", zone, cd.x[zone], cd.z[zone], String.join("; ", w.plan.log));
+                    reset(l, zone, w);
+                    cd.reject(zone);
                     return 0;
                 }
                 cd.heights[zone] = w.heights;
@@ -322,7 +338,7 @@ final class CampaignCityBuild {
     }
 
     static void clear() {
-        for (int z = 0; z < ZONES; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; STALE[z] = false; }
+        for (int z = 0; z < ZONES; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; STALE[z] = false; EMPTY_CHECKED[z] = false; }
         STATES.clear();
     }
 }

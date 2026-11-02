@@ -208,7 +208,12 @@ public final class RoadParams {
             /** RD-4: every section passes verification (edges are built without a virtual run, as before). */
             MUT_BUILD_UNVERIFIED = 34,
             /** RD-4: a re-plan retires started edges too (a built road changes, as before). */
-            MUT_RETIRE_STARTED = 35;
+            MUT_RETIRE_STARTED = 35,
+            // RD-5 in-game fixes (each re-creates the old behaviour):
+            /** a kept ferry pair is routed again on every re-plan (a second ferry and its land stretches beside the first). */
+            MUT_FERRY_REROUTE = 36,
+            /** a bridge's rails, posts and truss panels stand on another road's pavement where two roads share a deck. */
+            MUT_RAIL_ON_ROAD = 37;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {

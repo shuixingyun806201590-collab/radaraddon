@@ -123,6 +123,8 @@ public final class CampaignCities {
         CampaignRegion r = d.regions.get(zone);
         for (var h : r.exclusions) out.add(new double[]{h.x, h.z, h.y});
         for (var ruin : d.ruins) out.add(new double[]{ruin.x, ruin.z, ruin.y});
+        int[] rej = CampaignCityData.get(l).rejected[zone];   // RD-5: sites whose plan came out empty
+        for (int i = 0; i + 1 < rej.length; i += 2) out.add(new double[]{rej[i], rej[i + 1], PARAMS.radius * 2.0});
         return out;
     }
 

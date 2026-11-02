@@ -80,7 +80,7 @@ public final class RoadPlanner {
         result.signature = RoadGraph.signature(vertices);
         Map<Long, Integer> indexByKey = new HashMap<>();
         for (int i = 0; i < vertices.size(); i++) indexByKey.put(vertices.get(i).key(), i);
-        Set<Integer> kept = new HashSet<>();
+        Set<Integer> kept = new HashSet<>(), ferries = new HashSet<>(), seen = new HashSet<>();
         if (previous != null) {
             result.nextEdge = Math.max(1, previous.nextEdge);
             Map<Integer, RoadVertex> oldById = new HashMap<>();
@@ -91,8 +91,13 @@ public final class RoadPlanner {
                 boolean same = ia != null && ib != null && !p.mut(RoadParams.MUT_NO_INCREMENTAL);
                 if (old.state == RoadEdge.RETIRED) { if (old.done.length > 0) result.edges.add(old.copyMeta()); continue; } // kept for undo
                 if (same && old.usable()) {
+                    int key = Math.min(ia, ib) * 4096 + Math.max(ia, ib);
+                    // RD-5 (log 11-02: zone 1 went 4 -> 8 -> 12 usable edges on 4 vertices): a second unstarted edge of a pair already
+                    // served is a duplicate an earlier re-plan made; it is dropped (a started one stays: it is the player's road now)
+                    if (!seen.add(key) && progress(old) == 0 && old.state != RoadEdge.BUILT && !p.mut(RoadParams.MUT_FERRY_REROUTE)) { log.append("duplicate ").append(old).append(" dropped\n"); continue; }
                     result.edges.add(old.copyMeta());
-                    if (old.state != RoadEdge.FERRY) kept.add(Math.min(ia, ib) * 4096 + Math.max(ia, ib));
+                    if (old.state != RoadEdge.FERRY) kept.add(key);
+                    else ferries.add(key);
                 } else if (progress(old) > 0 || old.state == RoadEdge.BUILT) {
                     RoadEdge r = old.copyMeta();
                     r.state = RoadEdge.RETIRED;
@@ -104,8 +109,15 @@ public final class RoadPlanner {
         land = new int[vertices.size()];
         for (int i = 0; i < land.length; i++) land[i] = i;
         for (int k : kept) RoadTopology.union(land, k / 4096, k % 4096);
+        // RD-5: a kept ferry pair is linked for the topology (it was routed already; routing it again added a second ferry with
+        // its own land stretches next to the first on every re-plan) but its two shores stay separate land
+        Set<Integer> linked = new HashSet<>(kept);
+        if (!p.mut(RoadParams.MUT_FERRY_REROUTE)) {
+            linked.addAll(ferries);
+            for (int k : ferries) separated.add(new int[]{k / 4096, k % 4096});
+        }
         int[] treeCount = new int[1];
-        pairs = RoadTopology.plan(vertices, kept, p, treeCount);
+        pairs = RoadTopology.plan(vertices, linked, p, treeCount);
         mstPairs = treeCount[0];
         reuse = result.cellMask(p.cell);
         reuseCoarse = result.cellMask(p.cell * COARSE);

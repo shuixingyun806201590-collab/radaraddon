@@ -51,9 +51,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -183,7 +183,7 @@ public final class RoadChecks {
             int sections = line.sections(RoadSection.SECTION);
             for (int sec = 0; sec < sections; sec++) {
                 List<int[]> ops = new ArrayList<>();
-                boolean ok = RoadSection.ops(line, sec, p, roads, e.id * 977L, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
+                boolean ok = RoadSection.ops(line, sec, p, RoadGroundProbe.forEdge(s, g, e.id, p), e.id * 977L, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
                 b.sections++;
                 if (!ok) { b.blockedSections++; blocked.add(e.id * 100_000L + sec); b.blockedAt.add(new int[]{line.x[sec * RoadSection.SECTION], line.z[sec * RoadSection.SECTION]}); continue; }
                 b.ops += ops.size();
@@ -890,5 +890,7 @@ public final class RoadChecks {
         check(bm.maxGrade <= p.maxGrade + 1e-9, "fullscale: grade");
         check(bm.planProbes <= 400_000, "fullscale: generator probes " + bm.planProbes);
         if (preview) RoadPreview.render(big, bg, p, new File(previewDir, "fullscale.png"), 4);
+        // ---- RD-5: re-plans add no edge; shared decks carry no second rail
+        RoadChurnChecks.run(p);
     }
 }
