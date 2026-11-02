@@ -118,6 +118,24 @@ final class CityPreview {
         }
         g2.dispose();
         ImageIO.write(iso, "png", new File(base.getPath() + "-iso.png"));
+        if (System.getProperty("city.blocks") != null) dump(world, top, s, r, new File(System.getProperty("city.blocks"), base.getName() + "-blocks.txt.gz"));
+    }
+
+    /** CITY-7: every visible block (terrain surface included) as "x y z state" lines for tools/ai/mc-render (textured previews). */
+    static void dump(Map<Long, String> world, int[][] top, CityChecks.Scene s, int r, File out) throws Exception {
+        out.getParentFile().mkdirs();
+        try (java.io.Writer w = new java.io.OutputStreamWriter(new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(out)), java.nio.charset.StandardCharsets.UTF_8)) {
+            for (int x = -r; x <= r; x++)
+                for (int z = -r; z <= r; z++) {
+                    int wx = s.cx + x, wz = s.cz + z, g = top[x + r][z + r];
+                    for (int y = Math.min(g, 63) - 4; y <= g + 40; y++) {
+                        String id = blockAt(world, top, s, r, wx, y, wz);
+                        if (id == null || id.endsWith("air")) continue;
+                        if (!id.contains(":")) id = "minecraft:" + id;
+                        w.write(x + " " + y + " " + z + " " + id + "\n");
+                    }
+                }
+        }
     }
 
     /** The block at a position after the plan: the plan's write, else terrain (water up to 63, grass top, dirt, stone). */
