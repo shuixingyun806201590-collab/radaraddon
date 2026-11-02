@@ -25,6 +25,9 @@ public final class CityPlan {
     public final List<House> houses = new ArrayList<>();
     /** CITY-4: cells under houses (a terraced neighbour's roof overhang stops at them) and cells of harbour works over water. */
     public final java.util.Set<Long> lots = new java.util.HashSet<>(), harbour = new java.util.HashSet<>();
+    /** CITY-5 naval base: dry dock basin cells, slipway deck cells, breakwater cells; the dock floor and quay level (MIN_VALUE: no base). */
+    public final java.util.Set<Long> dock = new java.util.LinkedHashSet<>(), slipway = new java.util.LinkedHashSet<>(), breakwater = new java.util.LinkedHashSet<>();
+    public int dockFloor = Integer.MIN_VALUE, navalLevel = Integer.MIN_VALUE;
     public final List<String> log = new ArrayList<>();
 
     public CityPlan(int cx, int cz, int radius) {

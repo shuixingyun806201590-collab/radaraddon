@@ -71,6 +71,8 @@ public final class CityPlanner {
         laying = 1;
         int centre = nearest(main, cx, cz);
         plaza(main.x[centre], main.z[centre], main.level[centre]);
+        // CITY-5: a naval base's ground is set aside before the side streets take the shore, and its street laid first
+        if (!p.mut(CityParams.MUT_NO_NAVAL) && navalSite()) navalStreet(main, hw);
         List<CityPlan.Street> sides = new ArrayList<>(), cross = new ArrayList<>();
         // side streets staggered between the two sides (a comb of crossings on flat ground looked like a grid of ribs)
         for (int s = -1; s <= 1; s += 2) {
@@ -88,6 +90,8 @@ public final class CityPlanner {
         }
         CityPlan.Street quay = p.mut(CityParams.MUT_NO_HARBOUR) ? null : harbour(main, hw);
         if (quay != null) lots(quay, hw, false, -1, true);
+        if (naval) navalBuild();
+        if (navalStreet != null) lots(navalStreet, hw, false, -1, naval);
         lots(main, hw, true, centre, false);
         for (CityPlan.Street b : sides) lots(b, hw, false, -1, false);
         for (CityPlan.Street b : cross) lots(b, hw, false, -1, false);
@@ -111,7 +115,7 @@ public final class CityPlanner {
     private int laying;
 
     private boolean wet(int x, int z) {
-        return t.wet(x, z) || t.ground(x, z) < sea || (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED));
+        return t.wet(x, z) || t.ground(x, z) < sea || (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
     }
 
     // ------------------------------------------------------------------ streets
@@ -453,13 +457,20 @@ public final class CityPlanner {
      * the water (5 wide, on posts, railed, lamps at the head, a Create crane), a coastal battery with a CBC cannon beside the pier
      * root, warehouses along the harbour street. Null when the city has no water or the shore stands too high above it.
      */
-    private CityPlan.Street harbour(CityPlan.Street main, int hw) {
+    /** The sea cell nearest the centre (sampled every two blocks; the sea, not a river), or null. */
+    private int[] nearestSea() {
         int wx = 0, wz = 0;
         double bd = Double.MAX_VALUE;
         for (int x = cx - p.radius; x <= cx + p.radius; x += 2)
             for (int z = cz - p.radius; z <= cz + p.radius; z += 2)
-                if (inside(x, z) && t.ground(x, z) < sea - 2 && !t.blocked(x, z)) { double d = Math.hypot(x - cx, z - cz); if (d < bd) { bd = d; wx = x; wz = z; } }   // the sea, not a river
-        if (bd == Double.MAX_VALUE) return null;
+                if (inside(x, z) && t.ground(x, z) < sea - 2 && !t.blocked(x, z)) { double d = Math.hypot(x - cx, z - cz); if (d < bd) { bd = d; wx = x; wz = z; } }
+        return bd == Double.MAX_VALUE ? null : new int[]{wx, wz};
+    }
+
+    private CityPlan.Street harbour(CityPlan.Street main, int hw) {
+        int[] ws = nearestSea();
+        if (ws == null) return null;
+        int wx = ws[0], wz = ws[1];
         int i = nearest(main, wx, wz);
         double hx = wx - main.x[i], hz = wz - main.z[i], hl = Math.hypot(hx, hz);
         if (hl < 1) return null;
@@ -476,6 +487,7 @@ public final class CityPlanner {
             st = null;
             double near = 16 + off;
             for (CityPlan.Street q : plan.streets) {
+                if (q == navalStreet) continue;   // it ends at the naval base's quay, not at the shore
                 double d = Math.hypot(q.x[q.n() - 1] - wx, q.z[q.n() - 1] - wz);
                 if (d < near) { near = d; st = q; }
             }
@@ -508,7 +520,7 @@ public final class CityPlanner {
                 double l = l2 / 2.0;
                 int x = (int) Math.round(px + nx * l), z = (int) Math.round(pz + nz * l);
                 long c = CityPlan.cell(x, z);
-                if (!inside(x, z) || (plan.street.containsKey(c) && plan.streetKind.get(c) != 3)) continue;
+                if (!inside(x, z) || (plan.street.containsKey(c) && plan.streetKind.get(c) != 3) || navalSea.contains(c)) continue;
                 if (!sea(x, z) && taken.contains(c) && !plan.harbour.contains(c)) continue;
                 deck.add(new long[]{c, k, Math.abs(l2) >= 4 ? 1 : 0});
             }
@@ -594,6 +606,300 @@ public final class CityPlanner {
     private static String compass(double dx, double dz) {
         if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? "east" : "west";
         return dz > 0 ? "south" : "north";
+    }
+
+    // ------------------------------------------------------------------ naval base (CITY-5)
+
+    /*
+     * Laid out in a frame on the shore: u counts inland from the last land cell (0) and is negative out over the water, v runs
+     * along the shore away from the commercial pier. A dry dock (basin 11 wide, 28 long, floor 5 below the sea, altar steps, keel
+     * blocks, a caisson gate at the shore, pier heads out into the water, a Create gantry crane over it), a slipway beside it (9
+     * wide, ways and keel blocks, sloping 1 in 3 from the quay down into the water, a Create tower crane), a quay round both
+     * heads where the base street arrives (street cells, kind 3), a breakwater out in front of them with a light at its head.
+     */
+    static final int DOCK_LEN = 30, DOCK_IN = 5, SLIP_V0 = 10, SLIP_V1 = 18, SLIP_HEAD = 26, APRON_U1 = 37, QUAY_V0 = -9, QUAY_V1 = 20, BW_V0 = -14, BW_V1 = 22;
+    private static final int P_NONE = 0, P_BASIN = 1, P_GATE = 2, P_WALL = 3, P_SLIP = 4, P_QUAY = 5, P_BREAK = 6, P_MOUTH = 7;
+    private boolean naval, nearQuay;
+    private CityPlan.Street navalStreet;
+    private double nOx, nOz, nDx, nDz, nVx, nVz;
+    private int nBreak, navalLev;
+    /** Base ground set aside on land (streets keep off it: {@link #wet}) and base works over the water (the pier keeps off them). */
+    private final Set<Long> reserved = new HashSet<>(), navalSea = new HashSet<>();
+
+    private int lu(int x, int z) {
+        return (int) Math.round(-((x - nOx) * nDx + (z - nOz) * nDz));
+    }
+
+    private int lv(int x, int z) {
+        return (int) Math.round((x - nOx) * nVx + (z - nOz) * nVz);
+    }
+
+    private int wx(double u, double v) {
+        return (int) Math.round(nOx - nDx * u + nVx * v);
+    }
+
+    private int wz(double u, double v) {
+        return (int) Math.round(nOz - nDz * u + nVz * v);
+    }
+
+    /** Works over the water may reach as far as the road keeps away from the city (its disc is the radius + 4). */
+    private boolean reach(int x, int z) {
+        return Math.hypot(x - cx, z - cz) <= p.radius + 4;
+    }
+
+    private int part(int u, int v) {
+        int a = Math.abs(v);
+        if (u >= 1 && u <= DOCK_LEN - 2 && a <= DOCK_IN) return P_BASIN;
+        if (u == 0 && a <= DOCK_IN) return P_GATE;
+        if (a <= DOCK_IN + 2 && u >= -4 && u <= DOCK_LEN) return u < 0 && a <= DOCK_IN ? P_MOUTH : P_WALL;   // the dock's mouth: water, dredged where the shore juts out
+        if (v >= SLIP_V0 && v <= SLIP_V1 && u >= -(nBreak - 4) && u <= SLIP_HEAD) return P_SLIP;
+        if (u >= 0 && u <= APRON_U1 && v >= QUAY_V0 && v <= QUAY_V1) return P_QUAY;
+        if (u >= -nBreak - 2 && u <= -nBreak && v >= BW_V0 && v <= BW_V1) return P_BREAK;
+        if (u > -nBreak && u <= -1 && v >= BW_V0 && v <= BW_V0 + 2) return P_BREAK;
+        return P_NONE;
+    }
+
+    /** Every cell of the base's bounding box with its part: {x, z, u, v, part}. */
+    private List<int[]> footprint() {
+        List<int[]> out = new ArrayList<>();
+        int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE;
+        for (int u : new int[]{-nBreak - 3, APRON_U1 + 1})
+            for (int v : new int[]{BW_V0 - 1, QUAY_V1 + 3}) { int x = wx(u, v), z = wz(u, v); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++) {
+                int u = lu(x, z), v = lv(x, z), pt = part(u, v);
+                if (pt != P_NONE) out.add(new int[]{x, z, u, v, pt});
+            }
+        return out;
+    }
+
+    /**
+     * Finds the base: shore points along the coast either side of the line from the centre to the nearest sea (where the
+     * commercial pier goes), the first whose ground suits a dock (dry, free, low and even enough). Sets its ground aside.
+     */
+    private boolean navalSite() {
+        int[] w = nearestSea();
+        if (w == null) return false;
+        double ddx = w[0] - cx, ddz = w[1] - cz, dl = Math.hypot(ddx, ddz);
+        if (dl < 1) return false;
+        ddx /= dl; ddz /= dl;
+        double nx = -ddz, nz = ddx;
+        for (int s : new int[]{30, -30, 36, -36, 42, -42, 24, -24, 48, -48}) {
+            double px = w[0] + nx * s, pz = w[1] + nz * s;
+            int ox = 0, oz = 0;
+            boolean land = false, shore = false;
+            for (int k = -50; k <= 30 && !shore; k++) {
+                int x = (int) Math.round(px + ddx * k), z = (int) Math.round(pz + ddz * k);
+                if (!sea(x, z)) { land = true; ox = x; oz = z; } else if (land) shore = true;
+            }
+            if (!shore || !inside(ox, oz)) continue;
+            int sg = s > 0 ? 1 : -1;
+            nDx = ddx; nDz = ddz; nVx = nx * sg; nVz = nz * sg;
+            // the shore is not straight: the dock moves inland until its basin is dry ground all across
+            for (int k = 0; k <= 6; k++) {
+                nOx = ox - ddx * k; nOz = oz - ddz * k;
+                boolean dry = true;
+                for (int u = 1; u <= 3 && dry; u++) for (int v = -DOCK_IN; v <= DOCK_IN; v++) if (sea(wx(u, v), wz(u, v))) { dry = false; break; }
+                if (dry) break;
+            }
+            nBreak = 8;
+            for (int b = 12; b > 8; b--) if (reach(wx(-b - 2, BW_V1), wz(-b - 2, BW_V1))) { nBreak = b; break; }
+            if (siteOk()) {
+                for (int[] c : footprint()) {
+                    long k = CityPlan.cell(c[0], c[1]);
+                    if (c[4] == P_BREAK) continue;
+                    if (sea(c[0], c[1])) navalSea.add(k); else { reserved.add(k); taken.add(k); }
+                }
+                naval = true;
+                plan.log.add("naval base site at " + Math.round(nOx) + "," + Math.round(nOz) + " (" + (s > 0 ? "+" : "") + s + " along the shore)");
+                return true;
+            }
+        }
+        plan.log.add("naval base: no site on the shore");
+        return false;
+    }
+
+    /** The water comes up to the dock's mouth: within four cells of the gate on the dock's axis. */
+    private boolean mouthWet() {
+        for (int j = 1; j <= 4; j++) if (sea(wx(-j, 0), wz(-j, 0))) return true;
+        return false;
+    }
+
+    private boolean siteOk() {
+        List<Integer> grounds = new ArrayList<>();
+        int landCells = 0, all = 0;
+        for (int[] c : footprint()) {
+            int x = c[0], z = c[1], u = c[2], pt = c[4];
+            if (pt == P_BREAK) continue;
+            all++;
+            boolean water = sea(x, z);
+            if (t.blocked(x, z) || taken.contains(CityPlan.cell(x, z))) return false;
+            if (water ? !reach(x, z) : !inside(x, z)) return false;
+            if ((pt == P_BASIN || (pt == P_WALL && u >= DOCK_LEN - 1)) && water) return false;   // the dock is dug in dry land
+            if (!water && u >= 0) { grounds.add(t.ground(x, z)); landCells++; }
+        }
+        if (landCells < all * 7 / 10) return false;
+        // the dock's mouth and the slipway's foot stand in the water
+        if (!mouthWet()) return false;
+        if (!sea(wx(-(nBreak - 4), (SLIP_V0 + SLIP_V1) / 2), wz(-(nBreak - 4), (SLIP_V0 + SLIP_V1) / 2))) return false;
+        java.util.Collections.sort(grounds);
+        int lo = grounds.get(0), hi = grounds.get(grounds.size() - 1), mid = grounds.get(grounds.size() / 2);
+        return hi - lo <= 9 && mid >= sea + 1 && mid <= sea + 9;
+    }
+
+    /**
+     * The base street from the main street to the quay behind the dock and slipway heads; the quay takes the level the street
+     * arrives at. No street that reaches the quay: the ground is given back and there is no base.
+     */
+    private void navalStreet(CityPlan.Street main, int hw) {
+        double vm = (QUAY_V0 + QUAY_V1) / 2.0;
+        double ex = nOx - nDx * (APRON_U1 + 9) + nVx * vm, ez = nOz - nDz * (APRON_U1 + 9) + nVz * vm;   // a way inland of the quay
+        double ax = nOx - nDx * (APRON_U1 + 1) + nVx * vm, az = nOz - nDz * (APRON_U1 + 1) + nVz * vm;   // next to the quay
+        int i = nearest(main, ex, ez);
+        double hx = ex - main.x[i], hz = ez - main.z[i], hl = Math.hypot(hx, hz), off = hw + p.pavement;
+        CityPlan.Street laid = null;
+        if (hl > 2 * off) {
+            List<double[]> raw = new ArrayList<>();
+            raw.add(new double[]{main.x[i], main.z[i]});
+            List<double[]> g2 = grow(main.x[i] + hx / hl * off, main.z[i] + hz / hl * off, Math.atan2(hz, hx), ex, ez, 40, null);
+            double[] last = g2.get(g2.size() - 1);
+            if (Math.hypot(last[0] - ex, last[1] - ez) < 1) {
+                raw.addAll(g2);
+                int steps = (int) Math.ceil(Math.hypot(ax - ex, az - ez) / 2);
+                for (int k = 1; k <= steps; k++) raw.add(new double[]{ex + (ax - ex) * k / steps, ez + (az - ez) * k / steps});
+                // its width may brush the base ground beside the quay (paved later as quay); it is still not paved over it (lay)
+                nearQuay = true;
+                CityPlan.Street st = street(1, raw, main.level[i]);
+                nearQuay = false;
+                if (st != null) st = clip(st, hw);
+                if (st != null && lay(st, hw)) laid = plan.streets.get(plan.streets.size() - 1);
+            }
+        }
+        // the quay's level: that of the street cells along it (the first, in footprint order)
+        Integer lev = null;
+        if (laid != null)
+            for (int[] c : footprint()) {
+                if (c[4] != P_QUAY || c[2] != APRON_U1 || sea(c[0], c[1])) continue;
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    long m = CityPlan.cell(c[0] + d[0], c[1] + d[1]);
+                    if (!reserved.contains(m) && plan.street.containsKey(m)) { lev = plan.street.get(m); break; }
+                }
+                if (lev != null) break;
+            }
+        if (lev == null || lev <= sea || lev - sea > 9) {
+            plan.log.add("naval base: " + (laid == null ? "no street reaches its quay" : "its street arrives " + (lev == null ? "beside" : (lev - sea) + " above the sea") + ", not at the quay") + "; ground given back");
+            taken.removeAll(reserved);
+            reserved.clear();
+            navalSea.clear();
+            naval = false;
+            navalStreet = laid;                    // a street laid all the same keeps its houses
+            return;
+        }
+        navalStreet = laid;
+        navalLev = lev;
+    }
+
+    /** Builds the base on the ground set aside (after the commercial harbour, which keeps off it). */
+    private void navalBuild() {
+        int lev = navalLev, fl = sea - 5;
+        boolean open = p.mut(CityParams.MUT_DOCK_OPEN);
+        plan.dockFloor = fl;
+        plan.navalLevel = lev;
+        for (int[] c : footprint()) {
+            int x = c[0], z = c[1], u = c[2], v = c[3], pt = c[4];
+            long k = CityPlan.cell(x, z);
+            boolean water = sea(x, z);
+            int ground = t.ground(x, z);
+            if (pt == P_BREAK) continue;
+            if (!water && !reserved.contains(k)) continue;
+            if (water && !navalSea.contains(k)) continue;
+            if (pt == P_GATE && open) {                          // test mutation: no caisson, the gate row dug out like the basin
+                for (int y = fl + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+                if (water) plan.harbour.add(k);
+                taken.add(k);
+                continue;
+            }
+            if (pt == P_MOUTH) {                                 // dredged down to three below the sea where the shore juts into the mouth
+                if (!water) for (int y = sea - 3; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+                taken.add(k);
+                continue;
+            }
+            switch (pt) {
+                case P_BASIN: {
+                    int a = Math.abs(v), top = a == DOCK_IN ? fl + 3 : a == DOCK_IN - 1 ? fl + 1 : fl;   // altar steps along the sides
+                    for (int y = fl; y <= top; y++) plan.set(x, y, z, y == top ? "minecraft:smooth_stone" : "minecraft:stone_bricks");
+                    for (int y = top + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+                    if (v == 0 && u % 3 == 1 && u >= 3 && u <= DOCK_LEN - 4) plan.set(x, fl + 1, z, "minecraft:polished_andesite");   // keel blocks
+                    plan.dock.add(k);
+                    break;
+                }
+                case P_GATE:                                     // the caisson that keeps the sea out
+                    for (int y = Math.min(fl, ground + 1); y < lev; y++) plan.set(x, y, z, "minecraft:deepslate_tiles");
+                    plan.set(x, lev, z, "minecraft:dark_oak_planks");
+                    for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+                    break;
+                case P_WALL:
+                    for (int y = water ? ground + 1 : Math.min(fl, ground + 1); y < lev; y++) plan.set(x, y, z, water && y < sea ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
+                    plan.set(x, lev, z, "minecraft:polished_andesite");
+                    for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+                    if (Math.abs(v) == DOCK_IN + 1 && Math.floorMod(u, 6) == 3) plan.set(x, lev + 1, z, "minecraft:andesite_wall");   // bollards
+                    break;
+                case P_SLIP: {
+                    int ys = Math.min(lev, sea + 1 + Math.floorDiv(u, 3));
+                    if (water && ys <= ground) break;            // below the sea bed: the slipway has ended
+                    for (int y = ground + 1; y < ys; y++) plan.set(x, y, z, water && y < sea ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
+                    plan.set(x, ys, z, v == SLIP_V0 + 2 || v == SLIP_V1 - 2 ? "minecraft:spruce_planks" : "minecraft:smooth_stone");   // the ways
+                    if (!water) for (int y = ys + 1; y <= Math.max(ground, ys) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+                    if (v == (SLIP_V0 + SLIP_V1) / 2 && u >= 2 && Math.floorMod(u, 3) == 0) plan.set(x, ys + 1, z, "minecraft:spruce_slab[type=bottom]");   // keel blocks
+                    plan.slipway.add(k);
+                    break;
+                }
+                default: {                                       // quay
+                    for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, water && y < sea ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
+                    plan.set(x, lev, z, pick(x, z, "minecraft:stone_bricks", "minecraft:polished_andesite", "minecraft:stone_bricks"));
+                    for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+                    if (!plan.street.containsKey(k)) { plan.street.put(k, lev); plan.streetKind.put(k, 3); }
+                }
+            }
+            if (water) plan.harbour.add(k);
+            int hl = pt == P_SLIP ? Math.min(lev, sea + 1 + Math.floorDiv(u, 3)) : lev;
+            h.put(k, hl);
+            fixed.put(k, hl);
+            taken.add(k);
+        }
+        // the breakwater: rubble from the sea bed, a walk just above the water, a parapet on the outer side, a light at the head
+        for (int[] c : footprint()) {
+            if (c[4] != P_BREAK) continue;
+            int x = c[0], z = c[1], u = c[2], v = c[3];
+            long k = CityPlan.cell(x, z);
+            if (!sea(x, z) || !reach(x, z) || t.blocked(x, z) || plan.harbour.contains(k) || plan.street.containsKey(k)) continue;
+            int ground = t.ground(x, z);
+            for (int y = ground + 1; y <= sea; y++) plan.set(x, y, z, pick(x * 7 + y, z, "minecraft:cobblestone", "minecraft:andesite", "minecraft:stone", "minecraft:mossy_cobblestone"));
+            plan.set(x, sea + 1, z, "minecraft:stone_bricks");
+            if (u == -nBreak - 2 || (v == BW_V0 && u > -nBreak)) plan.set(x, sea + 2, z, "minecraft:stone_brick_wall");
+            plan.harbour.add(k);
+            plan.breakwater.add(k);
+        }
+        int lx = wx(-nBreak - 1, BW_V1), lz = wz(-nBreak - 1, BW_V1);
+        if (plan.breakwater.contains(CityPlan.cell(lx, lz))) {
+            for (int y = sea + 2; y <= sea + 4; y++) plan.set(lx, y, lz, "minecraft:stone_bricks");
+            plan.set(lx, sea + 5, lz, "minecraft:lantern[hanging=false]");
+        }
+        // a Create gantry crane over the dock (girder legs on the quay either side, a beam across, pulley, rope, magnet)
+        int gu = DOCK_LEN / 2;
+        for (int sgn = -1; sgn <= 1; sgn += 2) for (int y = lev + 1; y <= lev + 10; y++) plan.set(wx(gu, sgn * (DOCK_IN + 3)), y, wz(gu, sgn * (DOCK_IN + 3)), CityBlocks.GIRDER);
+        for (int v = -(DOCK_IN + 3); v <= DOCK_IN + 3; v++) plan.set(wx(gu, v), lev + 11, wz(gu, v), CityBlocks.GIRDER);
+        plan.set(wx(gu, 0), lev + 10, wz(gu, 0), CityBlocks.PULLEY);
+        for (int y = lev + 4; y <= lev + 9; y++) plan.set(wx(gu, 0), y, wz(gu, 0), CityBlocks.ROPE);
+        plan.set(wx(gu, 0), lev + 3, wz(gu, 0), CityBlocks.MAGNET);
+        // a Create tower crane beside the slipway, its arm out over the ways
+        int tu = 6, mx = wx(tu, SLIP_V1 + 2), mz = wz(tu, SLIP_V1 + 2), sm = (SLIP_V0 + SLIP_V1) / 2;
+        for (int y = lev + 1; y <= lev + 14; y++) plan.set(mx, y, mz, CityBlocks.GIRDER);
+        for (int v = SLIP_V0; v <= SLIP_V1 + 1; v++) plan.set(wx(tu, v), lev + 14, wz(tu, v), CityBlocks.GIRDER);
+        plan.set(wx(tu, sm), lev + 13, wz(tu, sm), CityBlocks.PULLEY);
+        for (int y = lev + 7; y <= lev + 12; y++) plan.set(wx(tu, sm), y, wz(tu, sm), CityBlocks.ROPE);
+        plan.set(wx(tu, sm), lev + 6, wz(tu, sm), CityBlocks.MAGNET);
+        plan.log.add("naval base: dry dock " + plan.dock.size() + " cells, slipway " + plan.slipway.size() + ", breakwater " + plan.breakwater.size() + ", quay at " + (lev - sea) + " above the sea");
     }
 
     // ------------------------------------------------------------------ lots and houses
@@ -824,3 +1130,4 @@ public final class CityPlanner {
         return ids[(int) Math.floorMod(hsh, ids.length)];
     }
 }
+
