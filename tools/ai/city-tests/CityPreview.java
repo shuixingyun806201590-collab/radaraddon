@@ -62,10 +62,10 @@ final class CityPreview {
                 int wx = s.cx + x, wz = s.cz + z, g = top[x + r][z + r];
                 Color c = null;
                 int y0 = g;
-                for (int y = g + 30; y >= g - 12 && c == null; y--) {
-                    String id = world.get(key(wx, y, wz));
-                    if (id != null) { c = colour(id); y0 = y; if (c == null && y <= g) { c = colour("minecraft:grass_block"); } }
-                    else if (y == g) { c = s.wet(wx, wz) || g < 63 ? new Color(50, 90, 170) : colour("minecraft:grass_block"); y0 = g; }
+                // the first block from above after the plan (planned air below the ground is dug out: look on down, CITY-5 dock)
+                for (int y = g + 30; y >= g - 16 && c == null; y--) {
+                    c = colour(blockAt(world, top, s, r, wx, y, wz));
+                    y0 = y;
                 }
                 if (c == null) c = Color.BLACK;
                 double shade = 0.75 + Math.max(-0.25, Math.min(0.25, (y0 - 70) / 60.0));
