@@ -12,10 +12,13 @@ import java.util.Optional;
 /**
  * NB-1 Norden bombsight channel {@code radaraddon:bombsight} (the main channel stays at 374 and gets no packets).
  * Protocol 1: 0 C2S {@link NordenAimPacket}, 1 C2S {@link NordenCommandPacket}, 2 S2C {@link NordenOpenPacket},
- * 3 S2C {@link NordenSolutionPacket}. Changing a field, an id or a meaning bumps the protocol. Top-level class.
+ * 3 S2C {@link NordenSolutionPacket}. Protocol 2 (R11, the sight looks at the inertial impact point; zoom and release only):
+ * same packets and fields; status READY = 9 and flag ESTIMATED_GROUND = 16 are new, the aim packet and ARM / SAFE / MODE
+ * commands are ignored, the impact point lies on the real ground. Changing a field, an id or a meaning bumps the protocol.
+ * Top-level class.
  */
 public final class NordenNetwork {
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "bombsight"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;

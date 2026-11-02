@@ -14,8 +14,6 @@ public final class EoMouseInput {
         if (com.yourname.radaraddon.client.observer.ObserverController.captureMouse(yaw * .15, pitch * .15)) return true;
         // An uncaged rack seeker (cockpit corner tile) owns the mouse until it is released with I.
         if (RackSeekerTile.captureMouse(yaw * 0.15, pitch * 0.15)) return true;
-        // NB-1 Norden bombsight: the mouse turns / trims the stabilised line of sight.
-        if (com.yourname.radaraddon.client.bombsight.NordenSightClient.captureMouse(yaw * 0.15, pitch * 0.15)) return true;
         if (!LaserPodClientController.isActive() && !MissileChaseCamController.isActive()) return false;
         if (net.minecraft.client.Minecraft.getInstance().screen != null) { BUFFER.clear(); return true; }
         if (!MissileChaseCamController.isActive() || MissileChaseCamController.isMitlSteer()) {

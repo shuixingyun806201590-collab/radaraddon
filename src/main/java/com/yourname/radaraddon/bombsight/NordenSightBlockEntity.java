@@ -11,7 +11,6 @@ import com.yourname.radaraddon.bombsight.net.NordenSolutionPacket;
 import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
 import com.yourname.radaraddon.firecontrol.norden.NordenBallistics;
 import com.yourname.radaraddon.firecontrol.norden.NordenImpact;
-import com.yourname.radaraddon.firecontrol.norden.NordenReleaseClock;
 import com.yourname.radaraddon.munition.BombDrag;
 import com.yourname.radaraddon.network.NetworkGuards;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -25,6 +24,7 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -33,37 +33,37 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * NB-1 Norden bombsight server side. Every server tick while an operator is in the sight (block-entity tick: after the entity loop,
- * so a bomb released here gets the level-END launch no-clip gravity at age 0, {@link NordenBallistics#PHASE_BLOCK_ENTITY}):
+ * NB-1 bombsight server side (R11, user 11-02: the sight shows where a bomb released now lands; the player only zooms and
+ * releases). Every server tick while an operator is in the sight (block-entity tick: after the entity loop, so a bomb
+ * released here gets the level-END launch no-clip gravity at age 0, {@link NordenBallistics#PHASE_BLOCK_ENTITY}):
  * <ol>
  * <li>Pick the first loaded rack the sight takes on this aircraft (LaserPodRackScan.scan: loaded chunks only, cached 2.5 s).</li>
  * <li>Read what the drop will read this same tick: the rack's spawn and hang direction (NordenRackGeometry = the drop procedure's
- * own resolve), the ship down axis and the VS point velocity at the spawn (BombDropSafe.releasePlatformVelocity, the very function
- * finishDrop uses; one VS game-tick snapshot, world frame). Hardcore mode replaces the velocity with the operator's synchronous
- * ground velocity and climb.</li>
- * <li>Impact if released now and if released next tick (spawn stepped by its measured displacement since last tick, velocity by its
- * measured change: VS sub-steps physics between game ticks, so v*dt is not the displacement); NordenReleaseClock decides.</li>
- * <li>RELEASE while armed and synced (or a manual release) -> LaserPodRackScan.fire on that rack: the same drop path as redstone.</li>
+ * own resolve), the ship down axis and the VS point velocity at the spawn (BombDropSafe.releasePlatformVelocity, the function
+ * finishDrop uses; one VS game-tick snapshot, world frame).</li>
+ * <li>Impact on the real ground: NordenBallistics.onGround (the fall's move segments tested against the ground every half
+ * block, as the arrow's clip lands) over the world heightmap MOTION_BLOCKING, loaded chunks only: an unloaded column is never
+ * loaded; there the sea level stands in and the HUD says "估高". The next tick's impact (spawn and velocity stepped by their measured
+ * change) gives the tick quantisation shown on the HUD.</li>
+ * <li>Left button (manual release; a stick of N at the set interval) -> LaserPodRackScan.fire on that rack, in this tick.</li>
  * </ol>
- * Nothing here is saved (no NBT, no SavedData); all state is transient and cleared when the operator leaves. Top-level class.
+ * Nothing here is saved (no NBT, no SavedData); all state is transient. Top-level class.
  */
 public class NordenSightBlockEntity extends BlockEntity {
     public static final double OPERATOR_RANGE = 8.0;
-    /** Aim older than this (ticks) stops automatic release. */
-    static final int AIM_FRESH_TICKS = 10;
     static final int MAX_STICK = 8, MIN_INTERVAL = 2, MAX_INTERVAL = 20, RACK_SLOTS = 64;
+    /** After leaving, the same player cannot re-enter for this many ticks (a held right button repeats use). */
+    static final int REENTRY_TICKS = 15;
+    static final double SEA_LEVEL = 63;
 
-    @Nullable private UUID operator;
-    private boolean armed, hardcore, manualPending;
+    @Nullable private UUID operator, lastOperator;
+    private long leftAt = Long.MIN_VALUE;
+    private boolean manualPending;
     private int stickCount = 1, stickInterval = 4, stickLeft;
-    private long nextStickTick, lastAimTick = Long.MIN_VALUE;
-    private boolean synced, syncSolved;
-    private double tx, ty, tz;
-    private float gvx, gvz, climb;
+    private long nextStickTick;
     @Nullable private BlockPos lastRack;
     @Nullable private Vec3 prevSpawn, prevPlat;
     private long prevTick = Long.MIN_VALUE;
-    private final double[] clock = new double[5];
     private int sendCooldown;
     // diagnostics (transient)
     private int diagEntity = -1, diagAge;
@@ -77,14 +77,16 @@ public class NordenSightBlockEntity extends BlockEntity {
     // ------------------------------------------------------------------------------------------------------------- operator
     public void enter(ServerPlayer sp) {
         if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
+        if (sp.getUUID().equals(lastOperator) && sl.getGameTime() - leftAt < REENTRY_TICKS) return;
         if (operator != null && !operator.equals(sp.getUUID()) && sl.getServer().getPlayerList().getPlayer(operator) != null) {
             sp.displayClientMessage(net.minecraft.network.chat.Component.literal("瞄准器已有人使用"), true);
             return;
         }
         NordenSightService.leaveOthers(sp, this);
         operator = sp.getUUID();
-        resetSync();
-        armed = false;
+        prevSpawn = null;
+        prevPlat = null;
+        lastRack = null;
         NordenSightService.track(sp.getUUID(), sl, worldPosition);
         NordenNetwork.sendTo(sp, new NordenOpenPacket(worldPosition, true, headingYaw(sl)));
     }
@@ -95,42 +97,30 @@ public class NordenSightBlockEntity extends BlockEntity {
             ServerPlayer sp = sl.getServer().getPlayerList().getPlayer(operator);
             if (sp != null) NordenNetwork.sendTo(sp, new NordenOpenPacket(worldPosition, false, 0));
             NordenSightService.untrack(operator);
+            lastOperator = operator;
+            leftAt = sl.getGameTime();
         }
         operator = null;
-        armed = false;
         manualPending = false;
         stickLeft = 0;
-        resetSync();
-    }
-
-    private void resetSync() {
-        synced = false; syncSolved = false; lastAimTick = Long.MIN_VALUE; prevSpawn = null; prevPlat = null; lastRack = null;
+        prevSpawn = null;
+        prevPlat = null;
+        lastRack = null;
     }
 
     boolean isOperator(ServerPlayer sp) { return operator != null && operator.equals(sp.getUUID()); }
 
-    public void onAim(ServerPlayer sp, NordenAimPacket p) {
-        if (!isOperator(sp) || level == null) return;
-        synced = (p.flags & NordenAimPacket.SYNCED) != 0;
-        hardcore = (p.flags & NordenAimPacket.HARDCORE) != 0;
-        syncSolved = (p.flags & NordenAimPacket.SYNC_SOLVED) != 0;
-        tx = p.tx; ty = p.ty; tz = p.tz;
-        gvx = p.gvx; gvz = p.gvz; climb = p.climb;
-        lastAimTick = level.getGameTime();
-        if (!synced) armed = false;
-    }
+    /** Protocol 2: the client no longer sends an aim (the sight looks at the impact point itself). Ignored. */
+    public void onAim(ServerPlayer sp, NordenAimPacket p) {}
 
     public void onCommand(ServerPlayer sp, int cmd, int value) {
         if (!isOperator(sp)) return;
         switch (cmd) {
             case NordenCommandPacket.EXIT -> release();
-            case NordenCommandPacket.ARM -> armed = synced;
-            case NordenCommandPacket.SAFE -> { armed = false; stickLeft = 0; }
-            case NordenCommandPacket.MANUAL_RELEASE -> manualPending = true; // dropped in serverTick (same tick phase as automatic)
+            case NordenCommandPacket.MANUAL_RELEASE -> { if (stickLeft <= 0) manualPending = true; } // dropped in serverTick
             case NordenCommandPacket.STICK_COUNT -> stickCount = Mth.clamp(value, 1, MAX_STICK);
             case NordenCommandPacket.STICK_INTERVAL -> stickInterval = Mth.clamp(value, MIN_INTERVAL, MAX_INTERVAL);
-            case NordenCommandPacket.MODE -> hardcore = value != 0;
-            default -> { }
+            default -> { } // ARM / SAFE / MODE (protocol 1) no longer mean anything
         }
     }
 
@@ -146,13 +136,14 @@ public class NordenSightBlockEntity extends BlockEntity {
         int bombs = countBombs(sl);
         int status;
         NordenImpact impact = null;
-        boolean aimFresh = synced && now - lastAimTick <= AIM_FRESH_TICKS;
+        double step = 0;
+        boolean estimated = false, guidedWarn = false;
         String label = "";
-        boolean guidedWarn = false;
         if (slot == null) {
             status = NordenSightState.NO_RACK;
             prevSpawn = null; prevPlat = null; lastRack = null;
             stickLeft = 0;
+            manualPending = false;
         } else {
             Block rackBlock = sl.getBlockState(slot.pos()).getBlock();
             BombDrag drag = NordenRackGeometry.drag(rackBlock, slot.kind());
@@ -162,16 +153,20 @@ public class NordenSightBlockEntity extends BlockEntity {
             Vec3 sp = spawn.pos();
             Vec3 hang = spawn.dir().lengthSqr() > 1e-10 ? spawn.dir().normalize() : new Vec3(0, 0, 1);
             Vec3 down = BombDropSafe.shipDown(sl, slot.pos());
-            Vec3 plat = hardcore && syncSolved ? new Vec3(gvx, climb, gvz) : BombDropSafe.releasePlatformVelocity(sl, slot.pos(), sp);
+            Vec3 plat = BombDropSafe.releasePlatformVelocity(sl, slot.pos(), sp);
             boolean continuous = slot.pos().equals(lastRack) && prevSpawn != null && prevTick == now - 1;
             Vec3 dsp = continuous ? sp.subtract(prevSpawn) : plat;
             Vec3 dpl = continuous && prevPlat != null ? plat.subtract(prevPlat) : Vec3.ZERO;
-            double targetY = synced ? ty : sp.y - 64;
-            impact = solve(sp, plat, down, hang, drag.k0, targetY);
-            NordenImpact next = solve(sp.add(dsp), plat.add(dpl), down, hang, drag.k0, targetY);
-            double lead = (stickCount - 1) / 2.0 * stickInterval;
-            if (synced) NordenReleaseClock.decide(tx, tz, impact, next, lead, clock);
-            else { clock[0] = NordenReleaseClock.NO_SOLUTION; clock[1] = clock[2] = clock[3] = 0; clock[4] = 0; }
+            // The ground march reads up to a few thousand heightmap columns: only on the ticks the solution is sent or a bomb leaves.
+            boolean needed = sendCooldown <= 1 || manualPending || stickLeft > 0;
+            boolean[] est = new boolean[1];
+            impact = !needed ? null : NordenBallistics.onGround(arr(sp), arr(plat), arr(down), arr(hang), drag.k0, (x, z) -> groundY(sl, x, z),
+                    SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, est);
+            estimated = est[0];
+            if (impact != null) {
+                NordenImpact next = solve(sp.add(dsp), plat.add(dpl), down, hang, drag.k0, impact.y);
+                if (next != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);
+            }
             lastRack = slot.pos(); prevSpawn = sp; prevPlat = plat; prevTick = now;
 
             if (stickLeft > 0) {
@@ -182,30 +177,24 @@ public class NordenSightBlockEntity extends BlockEntity {
                 stickLeft = stickCount;
                 dropOne(sl, slot.pos(), impact, now);
                 status = NordenSightState.RELEASE;
-            } else if (!synced) {
-                status = NordenSightState.NO_AIM;
-            } else if (!aimFresh) {
-                status = NordenSightState.STALE_AIM;
-            } else if (impact == null || clock[0] == NordenReleaseClock.NO_SOLUTION) {
-                status = NordenSightState.NO_SOLUTION;
-            } else if (clock[0] == NordenReleaseClock.LATE) {
-                status = NordenSightState.LATE;
-            } else if (!armed) {
-                status = NordenSightState.SAFE;
-            } else if (clock[0] == NordenReleaseClock.RELEASE) {
-                stickLeft = stickCount;
-                dropOne(sl, slot.pos(), impact, now);
-                status = NordenSightState.RELEASE;
             } else {
-                status = NordenSightState.ARMED;
+                status = impact != null || !needed ? NordenSightState.READY : NordenSightState.NO_SOLUTION;
             }
         }
-        if (manualPending && slot == null) manualPending = false;
         if (--sendCooldown <= 0 || status == NordenSightState.RELEASE) {
             sendCooldown = 2;
-            sendSolution(sl, op, status, impact, bombs, label, guidedWarn);
+            sendSolution(sl, op, status, impact, step, bombs, label, guidedWarn, estimated);
         }
     }
+
+    /** Top of the ground at a column (world heightmap, so ships are not ground); NaN when that chunk is not loaded. */
+    static double groundY(ServerLevel sl, double x, double z) {
+        int bx = Mth.floor(x), bz = Mth.floor(z);
+        if (!sl.hasChunk(bx >> 4, bz >> 4)) return Double.NaN;
+        return sl.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+    }
+
+    private static double[] arr(Vec3 v) { return new double[]{v.x, v.y, v.z}; }
 
     @Nullable
     private static NordenImpact solve(Vec3 sp, Vec3 plat, Vec3 down, Vec3 hang, double k0, double targetY) {
@@ -226,7 +215,6 @@ public class NordenSightBlockEntity extends BlockEntity {
         LaserPodRackScan.invalidateCacheNear(rack);
         stickLeft--;
         nextStickTick = now + stickInterval;
-        if (stickLeft <= 0) armed = false; // one pass per ARM
         lastRack = null; // the next bomb is another rack (or the same mixed rack with one fewer): restart the measured step
         noteRelease(sl, at, predicted);
     }
@@ -251,21 +239,22 @@ public class NordenSightBlockEntity extends BlockEntity {
     }
 
     // ------------------------------------------------------------------------------------------------------------- client
-    private void sendSolution(ServerLevel sl, ServerPlayer op, int status, @Nullable NordenImpact impact, int bombs, String label, boolean guided) {
+    private void sendSolution(ServerLevel sl, ServerPlayer op, int status, @Nullable NordenImpact impact, double step, int bombs,
+            String label, boolean guided, boolean estimated) {
         Object ship = VsPhysics.shipAt(sl, worldPosition);
         Vec3 eye = sightWorld(sl);
         Vec3 v = ship != null ? VsPhysics.pointVelocity(ship, eye).scale(1 / 20.0) : Vec3.ZERO;
-        int flags = (armed ? NordenSolutionPacket.ARMED : 0) | (hardcore ? NordenSolutionPacket.HARDCORE : 0)
-                | (guided ? NordenSolutionPacket.GUIDED_WARN : 0) | (impact != null ? NordenSolutionPacket.HAS_SOLUTION : 0);
+        int flags = (guided ? NordenSolutionPacket.GUIDED_WARN : 0) | (impact != null ? NordenSolutionPacket.HAS_SOLUTION : 0)
+                | (estimated ? NordenSolutionPacket.ESTIMATED_GROUND : 0);
         NordenNetwork.sendTo(op, new NordenSolutionPacket(worldPosition, status, bombs, stickCount, stickInterval, flags,
-                (float) clock[1], impact != null ? (float) impact.ticks : 0f, (float) clock[2], (float) clock[3], (float) clock[4],
+                0f, impact != null ? (float) impact.ticks : 0f, 0f, 0f, (float) step,
                 (float) v.x, (float) v.y, (float) v.z, headingYaw(sl),
                 impact != null ? impact.x : 0, impact != null ? impact.y : 0, impact != null ? impact.z : 0, label));
     }
 
-    /** Lens point (world): block centre, 0.3 under it, through the ship's simulation transform. */
+    /** Sight point (world): block centre through the ship's simulation transform. */
     Vec3 sightWorld(ServerLevel sl) {
-        Vec3 local = new Vec3(worldPosition.getX() + 0.5, worldPosition.getY() + 0.2, worldPosition.getZ() + 0.5);
+        Vec3 local = Vec3.atCenterOf(worldPosition);
         Object ship = VsPhysics.shipAt(sl, worldPosition);
         Vec3 w = ship != null ? VsPhysics.pointToWorld(ship, local, false) : null;
         return w != null ? w : local;
@@ -291,10 +280,9 @@ public class NordenSightBlockEntity extends BlockEntity {
         diagPredicted = predicted;
         diagLast = null;
         diagAge = 0;
-        RadarAddonMod.LOGGER.info("[NordenSight] release sight={} spawn=({},{},{}) predicted=({},{},{}) fall={}t target=({},{},{}) mode={} entity={}",
+        RadarAddonMod.LOGGER.info("[NordenSight] release sight={} spawn=({},{},{}) predicted=({},{},{}) fall={}t entity={}",
                 worldPosition, f(at.x), f(at.y), f(at.z), predicted == null ? "-" : f(predicted.x), predicted == null ? "-" : f(predicted.y),
-                predicted == null ? "-" : f(predicted.z), predicted == null ? "-" : f(predicted.ticks), f(tx), f(ty), f(tz),
-                hardcore ? "hardcore" : "aided", diagEntity);
+                predicted == null ? "-" : f(predicted.z), predicted == null ? "-" : f(predicted.ticks), diagEntity);
     }
 
     private void tickDiag(ServerLevel sl) {
