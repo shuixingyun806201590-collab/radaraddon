@@ -33,6 +33,6 @@
 ## 5 自检 / 6 结果
 - [x] 离线 javac（强制语义检查）：改动文件只剩 Forge 缺包
 - [x] `city_checks` 生产 44/0、变异 5/5；`test_ground_campaign` 126、`test_campaign_road_runtime` 21+3/3、`test_campaign_villages` 过
-- road_checks 全套：见提交说明
+- [x] `road_checks` 生产 570 项 0 失败、变异 35/35（含新门 cityVertex）
 - 存档：只新增 `radaraddon_campaign_cities`；旧存档、协议、注册 ID 未改
 - 运行待验：开 `cities 1` 后日志 `Campaign cities: zone N city sited at x,z`，`/campaign roads status` 里每区多一个顶点，路修到城边停下。
