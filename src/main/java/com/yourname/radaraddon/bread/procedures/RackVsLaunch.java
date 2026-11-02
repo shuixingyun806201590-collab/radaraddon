@@ -140,6 +140,19 @@ public final class RackVsLaunch {
      */
     public static RackLaunchSpawn resolve(LevelAccessor world, double x, double y, double z,
                                 double alongFacing, double dropY, double pitchBias) {
+        return resolve(world, x, y, z, alongFacing, dropY, pitchBias, true);
+    }
+
+    /** Same spawn as {@link #resolveBombDrop} without the INFO log line: the NB-1 bombsight asks every tick. */
+    public static RackLaunchSpawn resolveBombDropQuiet(LevelAccessor world, double x, double y, double z) {
+        BlockPos pos = BlockPos.containing(x, y, z);
+        AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(world, pos);
+        return resolve(world, x, y, z, BOMB_ALONG, BOMB_DROP_Y, AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()), false);
+    }
+
+    /** {@link #resolve(LevelAccessor, double, double, double, double, double, double)}; log=false skips the [AamOrient] line. */
+    public static RackLaunchSpawn resolve(LevelAccessor world, double x, double y, double z,
+                                double alongFacing, double dropY, double pitchBias, boolean log) {
         Direction face = facingAt(world, x, y, z);
         double sdx = face.getStepX();
         double sdy = face.getStepY();
@@ -178,6 +191,7 @@ public final class RackVsLaunch {
         }
 
         RackLaunchSpawn spawn = new RackLaunchSpawn(yardSx, yardSy, yardSz, shootDx, shootDy, shootDz);
+        if (!log) return spawn;
         RadarAddonMod.LOGGER.info(
                 "[AamOrient] rack resolve rack={} face={} yardStep=({},{},{}) worldDir=({},{},{}) shipId={} transformed={} spawn=({},{},{})",
                 rackPos,

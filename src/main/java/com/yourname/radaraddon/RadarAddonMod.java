@@ -285,6 +285,7 @@ public class RadarAddonMod {
       protocols.put("dsAsset", com.yourname.radaraddon.deadlystrike.DsAssetChannel.protocol());
       protocols.put("dsFigurine", com.yourname.radaraddon.deadlystrike.DsFigurineChannel.protocol());
       protocols.put("dsPolicy", com.yourname.radaraddon.deadlystrike.DsPolicyChannel.protocol());
+      protocols.put("bombsight", com.yourname.radaraddon.bombsight.net.NordenNetwork.protocol());
       protocols.put("bread", MianbaosModernwarfareMod.protocol());
       BUILD_LINE = BuildIdentity.line(BUILD, protocols);
       LOGGER.info(BUILD_LINE);
@@ -1979,6 +1980,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.ai.ground.core.GroundCoreRegistry.register(bus); // GV-1 ground AI core block (PL-007)
       com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);
       com.yourname.radaraddon.munitions.heavy.HeavyBombRegistry.register(bus);
+      com.yourname.radaraddon.bombsight.NordenSightRegistry.register(bus); // NB-1 Norden bombsight
       ModParticles.PARTICLE_TYPES.register(bus);
       ModSounds.SOUND_EVENTS.register(bus);
       BLOCKS.register(bus);
@@ -2021,6 +2023,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.network.RcwsNetwork.register();
                   com.yourname.radaraddon.network.ExtNetwork.register();
                   com.yourname.radaraddon.network.CatapultNetwork.register();
+                  com.yourname.radaraddon.bombsight.net.NordenNetwork.register(); // NB-1: radaraddon:bombsight protocol 1
                   com.yourname.radaraddon.network.TrackNetwork.register();
                   com.yourname.radaraddon.network.RotorNetwork.register();
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();

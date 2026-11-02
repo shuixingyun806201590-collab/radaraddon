@@ -66,7 +66,7 @@ public final class BreadMissileVsSafety {
 	/** 无论武装与否，前若干 tick 一律忽略对本舰撞击（防追尾） */
 	public static final int LAUNCH_SHIP_IGNORE_TICKS = 60;
 	/** 出膛穿模只给离开体素的短窗口。60 tick 无碰撞会穿墙、无重力，看起来下落极慢。 */
-	public static final int EJECT_NOCLIP_TICKS = 8;
+	public static final int EJECT_NOCLIP_TICKS = com.yourname.radaraddon.munition.BombReleaseKinematics.NOCLIP_TICKS;
 	/** 单位方向水平分量低于此值视为近垂直：yaw 限速跟，避免 atan2 噪声抽动。约 70° 俯仰。 */
 	public static final double STEEP_HORIZ = 0.35;
 	/** 再陡则 xz atan2 无意义，保持当前 yaw。约 85°。 */
@@ -75,7 +75,7 @@ public final class BreadMissileVsSafety {
 	public static final float STEEP_YAW_STEP = 12.0F;
 	/** 陡升时单 tick yaw 跳过此值当噪声，不跟。 */
 	public static final float STEEP_YAW_REJECT = 50.0F;
-	private static final double ARROW_GRAVITY = 0.05;
+	private static final double ARROW_GRAVITY = com.yourname.radaraddon.munition.BombReleaseKinematics.NOCLIP_GRAVITY;
 	private static final String NBT_NOCLIP = "radaraddon_launch_noclip";
 	public static final String NBT_AABB_PASS_UNTIL = "radaraddon_aabb_pass_until";
 	public static final String NBT_AABB_SHIP = "radaraddon_aabb_ship";
