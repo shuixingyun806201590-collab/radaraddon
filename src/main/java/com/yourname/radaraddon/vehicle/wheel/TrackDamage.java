@@ -102,6 +102,19 @@ public final class TrackDamage {
 		return flags(rowState, sprocketDead, road, false);
 	}
 
+	/**
+	 * 同上；{@code christie} = CH-1 克里斯蒂悬挂（{@link TrackStyle#CHRISTIE}）：履带断了 / 甩掉不停驱动，改 {@link WheelCommand#TRACK_ON_WHEELS}
+	 * （负重轮直接驱动、胶胎滚阻）；主动轮坏了照旧不驱动。
+	 */
+	public static int flags(int rowState, boolean sprocketDead, double road, boolean laying, boolean christie) {
+		if (!christie) return flags(rowState, sprocketDead, road, laying);
+		int f = 0;
+		if (sprocketDead) f |= WheelCommand.TRACK_NO_DRIVE;
+		if (rowState != OK) f |= WheelCommand.TRACK_ON_WHEELS;
+		if (!(road > 0)) f |= WheelCommand.TRACK_LOST;
+		return f;
+	}
+
 	/** 同上；{@code laying} = TR-5 断带正在往地上铺（{@link TrackUnwind#LAYING}）：这一排已经是光负重轮压在自己铺下的链条上。 */
 	public static int flags(int rowState, boolean sprocketDead, double road, boolean laying) {
 		int f = 0;

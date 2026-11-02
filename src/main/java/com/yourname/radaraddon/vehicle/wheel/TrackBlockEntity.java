@@ -936,7 +936,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	@Override
 	protected int trackFlags() {
 		TrackBlockEntity l = leader();
-		return TrackDamage.flags(l.rowState, l.rowNoDrive, roadHp, l.unwind != null && l.unwind.state() >= TrackUnwind.LAYING) | goneLost(l) | bogieRole();
+		boolean christie = getBlockState().getBlock() instanceof TrackBlock tb && tb.christie();  // CH-1 克里斯蒂：断带后负重轮直接驱动
+		boolean laying = l.unwind != null && l.unwind.state() >= TrackUnwind.LAYING;
+		return TrackDamage.flags(l.rowState, l.rowNoDrive, roadHp, laying, christie) | goneLost(l) | bogieRole();
 	}
 
 	/** TR-6 H 本格端轮掉了、这格又没剩轮子（单独一格 / 光负重轮时没有端格负重轮，{@link TrackSlackEnd#wheelless}）→ 不接地。 */

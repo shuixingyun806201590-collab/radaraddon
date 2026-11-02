@@ -34,6 +34,11 @@ public final class WheelTuning {
 	public static final double ROLLING = 0.015;
 	/** TR-4 履带甩掉后光负重轮在地上滚的滚阻系数（TR-5 R1 0.06 → 0.2：没有履带的负重轮压进地里犁着走，断带不该还跑得动）。 */
 	public static final double ROLLING_BARE = 0.2;
+	/**
+	 * CH-1 克里斯蒂悬挂履带断了 / 甩掉、负重轮直接驱动时的抓地（× 原抓地）：胶胎负重轮直接压地，比履带板咬地差（BT 坦克轮式行驶公路快、越野差）；
+	 * 驱动、刹车、侧向都按它。
+	 */
+	public static final double CHRISTIE_WHEEL_GRIP = 0.7;
 	/** TR-5 R1 主动轮坏 / 断带但履带还挂在轮子上：这一排不驱动、被车拖着走（链节销、坏掉的主动轮摩擦），比好履带自由滚大得多。 */
 	public static final double ROLLING_DEAD_TRACK = 0.1;
 	/**
@@ -95,8 +100,11 @@ public final class WheelTuning {
 	public static final double DRIVE_ACCEL_MAX = 6.0;
 	/** 目标速度附近 ±1 m/s 内驱动力线性收小（不越过目标、不来回抖）。 */
 	public static final double DRIVE_BAND = 1.0;
-	/** 应力：每 (SU/RPM) 对应的轮上扭矩 N·m。10 t 车 4 驱、2 m/s²、r 0.5 → 每轮约 10 SU/RPM。 */
-	public static final double TORQUE_PER_SU = 250.0;
+	/**
+	 * 应力：每 (SU/RPM) 对应的轮上扭矩 N·m。10 t 车 4 驱、2 m/s²、r 0.5 → 每轮 5 SU/RPM（用户 11-02「应力消耗减少一点」：250 → 500，减半；
+	 * 同时分摊质量改读真实质量 {@code VsPhysics.inertiaMass}，原来 VS 2.3 下恒按 100 t 摊）。
+	 */
+	public static final double TORQUE_PER_SU = 500.0;
 	public static final double STRESS_MIN = 0.5;
 	public static final double STRESS_MAX = 256.0;
 	/** 支柱加长：最多 3 格（m），液压伸缩速度 0.5 m/s（停在地上调长短会把飞机平稳顶起/放低，不弹）。 */

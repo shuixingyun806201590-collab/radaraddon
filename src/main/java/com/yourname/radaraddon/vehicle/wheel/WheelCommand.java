@@ -25,6 +25,11 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 	public static final WheelCommand FREE = new WheelCommand(0, 0, 1, Double.NaN, 0, 0);
 	public static final int TRACK_NO_DRIVE = 1, TRACK_BARE = 2, TRACK_LOST = 4, TRACK_BOGIE_FRONT = 8, TRACK_BOGIE_REAR = 16;
 	/**
+	 * CH-1 克里斯蒂悬挂：这一排履带断了 / 甩掉，负重轮直接驱动（不置 {@link #TRACK_NO_DRIVE} / {@link #TRACK_BARE}）：驱动 / 刹车 / 抓地按胶胎
+	 * × {@link WheelTuning#CHRISTIE_WHEEL_GRIP}，不驱动时滚阻按胶胎（{@link WheelTuning#ROLLING}）。
+	 */
+	public static final int TRACK_ON_WHEELS = 32;
+	/**
 	 * WD-1 车轮爆胎（{@link WheelDamage#flags}，只给非履带轮子）：按瘪了的半径接地（{@link WheelSpec#radius}）、抓地变小、另加拖拽
 	 * （{@link WheelVehicleSolver}，{@link WheelTuning#FLAT_RADIUS} 等）。轮子被打飞走现成的 {@link #TRACK_LOST}（不接地）。
 	 */
@@ -65,6 +70,9 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 
 	/** TR-5 R1 这一排履带断了 / 主动轮坏了、不驱动（还挂在轮子上被车拖着走）。 */
 	public boolean noDrive() { return (track & TRACK_NO_DRIVE) != 0; }
+
+	/** CH-1 克里斯蒂悬挂履带断了 / 甩掉：负重轮直接驱动（{@link #TRACK_ON_WHEELS}）。 */
+	public boolean onWheels() { return (track & TRACK_ON_WHEELS) != 0; }
 
 	public boolean driving() { return !Double.isNaN(driveSpeed); }
 

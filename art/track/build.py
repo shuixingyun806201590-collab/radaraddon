@@ -259,11 +259,17 @@ def block_model(kind, variant, mirror):
 
 # ---------------- Java 物品模型（中间格：安装板 + 侧裙 + 挡泥板 + 负重轮 + 下段 4 块履带板；只用合法旋转） ----------------
 
-def to_item_model(mdl, kind):
+def to_item_model(mdl, kind, interleave=False, christie=False):
+    """interleave：IL-1 重型交错负重轮履带的物品图标（负重轮换成交错的两只单片轮 + 短梁）；christie：CH-1 克里斯蒂大胶胎负重轮。"""
     sc = G.KINDS[kind]["item_scale"]
     cubes = []
+    il = set(G.IL_BONES) - {"il_arm"}
     for c in mdl.cubes:
-        if not c["item"]:
+        if (interleave or christie) and c["bone"] == "road":
+            continue
+        if c["bone"] == "ch_road" and not christie:
+            continue
+        if not (c["item"] or (interleave and c["bone"] in il)):
             continue
         # 履带板只有一块骨骼（整排由排尾格重复画）；物品图标在下段摆 4 块（z −6, −2, 2, 6）
         for dz in ((-6.0, -2.0, 2.0, 6.0) if c["bone"] == "link" else (0.0,)):
@@ -341,7 +347,7 @@ def validate(models, img, items, blocks):
     stats = {}
     for kind, mdl in models.items():
         names = [b["name"] for b in mdl.bones]
-        for b in bones_of(kind) + G.BOGIE_BONES:   # TR-6 F 平衡肘骨骼（不进演示动画，游戏里按组摆）
+        for b in bones_of(kind) + G.BOGIE_BONES + G.IL_BONES + G.CH_BONES:   # TR-6 F 平衡肘 / IL-1 交错骨骼（不进演示动画，游戏里按样式摆）
             if b not in names:
                 errs.append(f"{kind}: missing bone {b}")
         for b in mdl.bones:
@@ -382,7 +388,8 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
                        "LOOP_TAU": G.LOOP_TAU, "SHOE_HALF": G.SHOE_HALF, "PUSH_TOL": G.PUSH_TOL,
                        "BOGIE_PIN_DZ": G.BOGIE_PIN_DZ, "BOGIE_SPRING_AT": G.BOGIE_SPRING_AT,
                        "TBAR_R": G.TBAR_R, "PLATE_TOP": G.PLATE_TOP, "PLATE_HALF": G.PLATE_HALF, "DEAD_TILT": G.DEAD_TILT,
-                       "DEAD_SLIDE": G.DEAD_SLIDE, "ARM_MID_X": G.ARM_MID_X, "BOOM_MID_X": G.BOOM_MID_X}}
+                       "DEAD_SLIDE": G.DEAD_SLIDE, "ARM_MID_X": G.ARM_MID_X, "BOOM_MID_X": G.BOOM_MID_X,
+                       "IL_DZ": G.IL_DZ, "IL_BEAM_END": G.IL_BEAM_END, "IL_BEAM_OVER": G.IL_BEAM_OVER}}
     for kind, mdl in models.items():
         cubes = []
         for c in mdl.cubes:
@@ -400,7 +407,7 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
                                               r=G.r_px(kind), y_b0=G.y_b0(kind), rho_s=G.sprocket_rho(kind),
                                               y_i=G.idler_y(kind), y_s=G.sprocket_y(kind), contact_r=G.contact_r(kind),
                                               susp_max=G.susp_max(kind), fender_dy=G.fender_dy_max(kind), bogie_droop=G.bogie_droop(kind),
-                                              wheel_ri=G.end_wheel_r(kind, True), wheel_rs=G.end_wheel_r(kind, False),
+                                              wheel_ri=G.end_wheel_r(kind, True), wheel_rs=G.end_wheel_r(kind, False), il_min_gap=G.il_min_gap(kind),
                                               presets=[list(p) for p in G.PRESETS[kind]],
                                               speed_per_rpm=2 * math.pi * G.drive_radius(kind) / 60),
                                "bones": mdl.bones, "cubes": cubes, "statics": statics}
@@ -441,6 +448,22 @@ def outputs():
         put_json(f"assets/radaraddon/blockstates/{name}.json", blockstate(kind))
         put_json(f"data/radaraddon/loot_tables/blocks/{name}.json", loot(name))
         anims[kind] = baked_animations(kind, geckolib_signs=True)
+        # CH-1 克里斯蒂悬挂履带：方块模型 / 方块状态同本型，物品图标画大胶胎负重轮
+        cb = G.CH_BLOCKS[kind]
+        item = to_item_model(mdl, kind, christie=True)
+        ZF.fix_data(item)
+        items[cb] = item
+        put_json(f"assets/radaraddon/models/item/{cb}.json", item)
+        put_json(f"assets/radaraddon/blockstates/{cb}.json", blockstate(kind))
+        put_json(f"data/radaraddon/loot_tables/blocks/{cb}.json", loot(cb))
+        if kind == G.IL_KIND:
+            # IL-1 重型交错负重轮履带：方块模型 / 方块状态同重型（静态件一样），物品图标画交错轮
+            item = to_item_model(mdl, kind, interleave=True)
+            ZF.fix_data(item)
+            items[G.IL_BLOCK] = item
+            put_json(f"assets/radaraddon/models/item/{G.IL_BLOCK}.json", item)
+            put_json(f"assets/radaraddon/blockstates/{G.IL_BLOCK}.json", blockstate(kind))
+            put_json(f"data/radaraddon/loot_tables/blocks/{G.IL_BLOCK}.json", loot(G.IL_BLOCK))
     put_json("assets/radaraddon/animations/track.animation.json", to_animation_json(anims))
     errs, stats = validate(models, img, items, blocks)
     replay_path = HERE / "preview/replays.json"
