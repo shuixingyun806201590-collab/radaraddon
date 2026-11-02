@@ -18,4 +18,5 @@
 ## 无效 / 注意
 - 只靠"每世界最多 4 城"论证不行：重启重跑让它可重复。
 - 只做 M2 不够：日志和 `doneChunks` 同一存档单元，补不上杀进程窗口。
+- 跟进（`fix/city-fixtures-followup`）：fixtures 一开工就登记，施工的地面探针也问保护 → 嵌进地形的 fixture 格被本城自己的锁挡住永不写；施工期间本城 fixtures 不算（`CampaignCityLock.writing`）。锁不再依赖战役开启，只看城状态，undo 释放。
 - 锁按位置不按方块：施工跳过（有人的方块）的 fixture 位置也会被锁；虚拟跑已把有人方块的列划出规划，实际极少。
