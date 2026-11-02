@@ -4,7 +4,7 @@
 - 来源：用户 2026-11-02 选"现在开卡做（推荐）"（写任务卡并开始做：海边城加舰坞、船台和防波堤）；CITY-4 卡 §3"不做：海军基地——如需另开卡"
 - 执行：Claude Opus 5.5 / 高（本会话）；审查：Claude Opus 5.5 / 高（整合会话）
 - 准入：推送 GitHub；离线 javac + 测试
-- 基线：`fix/city4-no-free-ammo@7f1cde70`（= integrate-20261014@96baf966 + 炮台弹药改木桶）｜ 分支：`feat/city5-naval-base`
+- 基线：`integrate-20261014@e0302683`（含炮台弹药改木桶、CITY-4 A 档复核）｜ 分支：`feat/city5-naval-base`
 - 部署：本卡不部署；合并整合线后由 Grok 4.6 部署
 - 不许碰：存档、Registry、协议、游戏侧代码（本卡只改纯核心 `campaign/city` 与离线测试）
 
