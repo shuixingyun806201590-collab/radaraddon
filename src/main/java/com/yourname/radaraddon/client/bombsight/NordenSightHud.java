@@ -103,7 +103,7 @@ public final class NordenSightHud {
                 g.drawCenteredString(font, cue, cx, by - 16, WHITE);
             }
             boolean armed = (s.flags & NordenSolutionPacket.ARMED) != 0;
-            String top = String.format(Locale.ROOT, "%s  %s  %s  %s ×%d", NordenSightState.word(s.status), armed ? "待投" : "保险",
+            String top = String.format(Locale.ROOT, "%s  %s  %s  %s ×%d", NordenSightState.word(s.status), armed ? "解保" : "保险",
                     NordenSightClient.hardcore ? "硬核" : "辅助", s.bombLabel, s.bombs);
             int col = s.status == NordenSightState.RELEASE ? RED : armed ? AMBER : GREEN;
             g.drawCenteredString(font, top, cx, 3, col);
