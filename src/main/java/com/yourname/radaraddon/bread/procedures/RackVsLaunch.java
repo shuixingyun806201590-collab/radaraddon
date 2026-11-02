@@ -428,6 +428,30 @@ public final class RackVsLaunch {
         return w != null && w.lengthSqr() > 1.0e-10 ? w.normalize() : down;
     }
 
+    /**
+     * RLV-4: is the cold-eject drop below the seat blocked? Three rays (body rear / middle / nose) from just under the
+     * rack block down {@link com.yourname.radaraddon.ColdEject#PATH_BLOCKS} blocks against the own ship's voxels, the
+     * world and every other ship (a deck rack, a jet parked on a moving carrier, a low pass over ground).
+     */
+    public static boolean ejectPathBlocked(Level level, BlockPos rackPos, Vec3 seatWorld, Vec3 down, @Nullable Vec3 axis) {
+        if (level == null || rackPos == null || seatWorld == null || down == null) return true;
+        Object ship = VS2ReflectionHelper.shipManaging(level, rackPos);
+        long own = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
+        Vec3 d = down.lengthSqr() > 1.0e-10 ? down.normalize() : new Vec3(0.0, -1.0, 0.0);
+        Vec3 a = axis != null && axis.lengthSqr() > 1.0e-10 ? axis.normalize() : Vec3.ZERO;
+        for (double along : new double[] { -1.2, 0.0, 1.2 }) {
+            Vec3 from = seatWorld.add(a.scale(along)).add(d.scale(0.55));
+            Vec3 to = from.add(d.scale(com.yourname.radaraddon.ColdEject.PATH_BLOCKS));
+            if (own != 0L) {
+                var hit = com.yourname.radaraddon.vs2.WorldShipRayClip.clipShip(level, own, from, to);
+                if (hit != null && !hit.miss()) return true;
+            }
+            var any = com.yourname.radaraddon.vs2.WorldShipRayClip.clip(level, from, to, own);
+            if (any != null && !any.miss()) return true;
+        }
+        return false;
+    }
+
     /** 挂架世界坐标；组装挂架只接受同维度、同挂架且两 tick 内的发射提示。 */
     public static Vec3 rackWorldCenter(Level level, BlockPos rackPos) {
         Vec3 spawned = com.yourname.radaraddon.bread.cannon.ContraptionRackAccess

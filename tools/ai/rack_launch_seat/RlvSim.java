@@ -308,6 +308,9 @@ public final class RlvSim {
 
 		// --- RLV-3 cold eject ---
 		check(ColdEject.use(1.5) && !ColdEject.use(0.5) && !ColdEject.use(Double.NaN), "eject: only from a platform at >= 20 m/s");
+		check(ColdEject.allowed(3, 1, false) && !ColdEject.allowed(3, 1, true) && !ColdEject.allowed(3, 0.3, false)
+				&& !ColdEject.allowed(3, -1, false) && !ColdEject.allowed(0.5, 1, false),
+				"eject (RLV-4): not with the drop path blocked, not rolled past 60 deg / inverted, not slow");
 		double[] rv = ColdEject.releaseVelocity(3, 0, 0, 0, -2, 0);
 		check(rv[0] == 3 && Math.abs(rv[1] + ColdEject.EJECT_BPT) < 1e-12, "eject: platform velocity + 4 m/s down, nothing along the rack");
 		double[] iv = ColdEject.igniteVelocity(0, -1, 3, 0, 0, 1);

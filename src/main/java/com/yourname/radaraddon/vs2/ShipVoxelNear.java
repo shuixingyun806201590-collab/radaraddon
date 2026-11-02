@@ -65,6 +65,47 @@ public final class ShipVoxelNear {
 		}, yard, radius);
 	}
 
+	/**
+	 * RLV-4 client: any loaded ship with a solid voxel within {@code radius} of the round's probe segments (body and
+	 * look-ahead relative to that ship, {@link LaunchClearance#segments}). Reads the client level's shipyard blocks
+	 * with {@code isLoaded}; nothing is loaded or cached.
+	 */
+	public static boolean anyShipNearClient(Level level, Vec3 p, Vec3 v, double gravity, double radius) {
+		if (level == null || !level.isClientSide() || p == null || v == null || !VsPhysics.isLiveLevel(level)) return false;
+		AABB near = new AABB(p, p.add(v.scale(LaunchClearance.LOOKAHEAD_TICKS))).inflate(LaunchClearance.BODY_LEN + radius + 1.0);
+		for (Object ship : VsPhysics.allShips(level)) {
+			AABB box = VsPhysics.worldBounds(ship);
+			if (box == null || !box.inflate(radius + 1.0).intersects(near)) continue;
+			Vec3 c = VsPhysics.worldPos(ship);
+			Vec3 sv = VsPhysics.linearVelocity(ship);
+			Vec3 w = VsPhysics.angularVelocity(ship);
+			ShipRigidMotion m = c == null ? null
+					: new ShipRigidMotion(c.x, c.y, c.z, sv.x / 20.0, sv.y / 20.0, sv.z / 20.0, w.x / 20.0, w.y / 20.0, w.z / 20.0);
+			double[] seg = LaunchClearance.segments(p.x, p.y, p.z, v.x, v.y, v.z, 0.0, gravity, 0.0, m);
+			double[] yard = new double[seg.length];
+			boolean ok = true;
+			for (int i = 0; i + 2 < seg.length; i += 3) {
+				Vec3 y = VS2ReflectionHelper.worldPosToShipyard(ship, seg[i], seg[i + 1], seg[i + 2]);
+				if (y == null) { ok = false; break; }
+				yard[i] = y.x;
+				yard[i + 1] = y.y;
+				yard[i + 2] = y.z;
+			}
+			if (!ok) continue;
+			BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
+			if (LaunchClearance.anySolidNear((x, y, z) -> {
+				mp.set(x, y, z);
+				if (!level.isLoaded(mp)) return false;
+				BlockState st = level.getBlockState(mp);
+				if (st.isAir() || WeaponSolids.passesThrough(st)) return false;
+				return !st.getCollisionShape(level, mp, CollisionContext.empty()).isEmpty();
+			}, yard, radius)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static Object ship(Level level, long shipId) {
 		if (level == null || shipId <= 0L || !VsPhysics.isLiveLevel(level)) return null;
 		Object ship = VsPhysics.loadedShipById(level, shipId);

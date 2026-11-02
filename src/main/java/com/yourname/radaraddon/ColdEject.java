@@ -30,6 +30,20 @@ public final class ColdEject {
 		return Double.isFinite(platformSpeedBpt) && platformSpeedBpt >= MIN_PLATFORM_BPT;
 	}
 
+	/** RLV-4: ship "down" must point at least 60 deg toward world down (no eject upward from a rolled / inverted aircraft). */
+	public static final double MIN_DOWN_DOT = 0.5;
+	/** RLV-4: the eject path below the seat that must be free (deck, carrier, ground, other ships). */
+	public static final double PATH_BLOCKS = 5.0;
+
+	/**
+	 * RLV-4: eject only from a fast platform, hanging under the hull (down·worldDown >= MIN_DOWN_DOT) and with nothing in
+	 * the first PATH_BLOCKS of the drop; otherwise the rail launch.
+	 */
+	public static boolean allowed(double platformSpeedBpt, double downDotWorldDown, boolean pathBlocked) {
+		return use(platformSpeedBpt) && Double.isFinite(downDotWorldDown) && downDotWorldDown >= MIN_DOWN_DOT
+				&& !pathBlocked;
+	}
+
 	/** Release velocity: platform point velocity + eject along {@code down} (unit, world). */
 	public static double[] releaseVelocity(double px, double py, double pz, double dx, double dy, double dz) {
 		double l = Math.sqrt(dx * dx + dy * dy + dz * dz);

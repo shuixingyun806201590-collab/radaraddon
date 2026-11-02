@@ -224,7 +224,10 @@ public final class BreadMissileVsSafety {
 				continue;
 			}
 			rememberLaunchContext(ent);
-			boolean keep = wantsLaunchNoclip(ent);
+			// RLV-4: the client has no launch ship, so wantsLaunchNoclip ends at 8 ticks while the server may still hold
+			// (holdForHullClearance). The client arrow then hit the hull locally: inGround -> dud (no exhaust) during
+			// freefall or discard (the round vanished) after ignition. Hold here too while any ship voxel is near.
+			boolean keep = wantsLaunchNoclip(ent) || clientHullHold(ent);
 			if (ent instanceof AbstractArrow arrow) {
 				if (keep) {
 					clearInGround(arrow);
@@ -232,9 +235,9 @@ public final class BreadMissileVsSafety {
 					ent.hasImpulse = true;
 					applyNoclipGravity(arrow);
 				} else {
+					// No snapOldTransform here (RLV-4): on the client it froze the round for one tick (xo = x).
 					if (arrow.isNoPhysics()) {
 						arrow.setNoPhysics(false);
-						snapOldTransform(ent);
 					}
 					ent.getPersistentData().remove(NBT_NOCLIP);
 					it.remove();
@@ -517,18 +520,19 @@ public final class BreadMissileVsSafety {
 	 * {@link ColdEject#EJECT_BPT} along {@code downWorld}, with no rail speed, barrel boost or 0.55-block jump. Slower /
 	 * ground platforms keep the rail launch. Returns true when ejected.
 	 */
-	public static boolean applyColdEjectNow(Entity entity, @Nullable Vec3 axis, @Nullable Vec3 downWorld) {
+	public static boolean applyColdEjectNow(Entity entity, @Nullable Vec3 axis, @Nullable Vec3 downWorld,
+			boolean pathBlocked) {
 		if (entity == null || entity.level().isClientSide() || !isRadaraddonEntity(entity)) return false;
 		CompoundTag nbt = entity.getPersistentData();
 		if (nbt.getBoolean(NBT_INERTIA)) return nbt.getBoolean(NBT_COLD_EJECT);
 		rememberLaunchContext(entity);
 		Vec3 shipVelMps = platformVelocityMps(entity);
 		Vec3 add = shipVelMps.scale(1.0 / 20.0);
-		if (!ColdEject.use(add.length()) || axis == null || axis.lengthSqr() < 1.0e-8) {
+		Vec3 down = downWorld == null || downWorld.lengthSqr() < 1.0e-10 ? new Vec3(0.0, -1.0, 0.0) : downWorld.normalize();
+		if (!ColdEject.allowed(add.length(), -down.y, pathBlocked) || axis == null || axis.lengthSqr() < 1.0e-8) {
 			applyLaunchInertiaWith(entity, nbt, shipVelMps, true);
 			return false;
 		}
-		Vec3 down = downWorld == null ? new Vec3(0.0, -1.0, 0.0) : downWorld;
 		double[] v = ColdEject.releaseVelocity(add.x, add.y, add.z, down.x, down.y, down.z);
 		nbt.putDouble(NBT_VS_SPD, add.length());
 		entity.setDeltaMovement(v[0], v[1], v[2]);
@@ -717,6 +721,21 @@ public final class BreadMissileVsSafety {
 		double[] seg = LaunchClearance.segments(p.x, p.y, p.z, v.x, v.y, v.z, 0.0, g, 0.0,
 				com.yourname.radaraddon.vs2.ShipVoxelNear.motion(sl, launch));
 		return !com.yourname.radaraddon.vs2.ShipVoxelNear.any(sl, launch, seg, LaunchClearance.RADIUS);
+	}
+
+	/**
+	 * RLV-4 client mirror of {@link #holdForHullClearance}: the client does not know the launch ship, so it holds while
+	 * ANY loaded ship has a voxel within {@link LaunchClearance#RADIUS} of the round's body / short look-ahead.
+	 */
+	static boolean clientHullHold(Entity entity) {
+		if (entity == null || !entity.level().isClientSide() || entity.tickCount >= LaunchClearance.MAX_HOLD_TICKS) {
+			return false;
+		}
+		if (entity.tickCount < EJECT_NOCLIP_TICKS) return true;
+		Vec3 p = entity.position();
+		Vec3 v = entity.getDeltaMovement();
+		double g = entity.isNoGravity() ? 0.0 : -ARROW_GRAVITY;
+		return com.yourname.radaraddon.vs2.ShipVoxelNear.anyShipNearClient(entity.level(), p, v, g, LaunchClearance.RADIUS);
 	}
 
 	/** RLV-2 2c: a ground rack (no launch ship) does not hit the block it was launched from. */
@@ -914,7 +933,9 @@ public final class BreadMissileVsSafety {
 
 	/** 还嵌在发射舰体素里时沿相对速度再推一把，低 TPS 时船体物理帧可能追上弹。 */
 	private static void nudgeOffLaunchHull(Entity entity) {
-		if (entity == null || !occupyingLaunchShip(entity)) return;
+		// RLV-4: a cold-ejected round starts inside its rack block by design; a 0.25 b/t push here made the 4 m/s
+		// eject ~9 m/s and, with a stale cached ship speed, pushed it fore/aft ("thrown" again).
+		if (entity == null || entity.getPersistentData().getBoolean(NBT_COLD_EJECT) || !occupyingLaunchShip(entity)) return;
 		Vec3 vel = entity.getDeltaMovement();
 		long launch = launchShipId(entity);
 		Vec3 shipBt = Vec3.ZERO;

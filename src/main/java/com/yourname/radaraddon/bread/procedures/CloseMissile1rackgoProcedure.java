@@ -70,7 +70,7 @@ public class CloseMissile1rackgoProcedure {
 			// 弹道略下抛；光轴/视场锁挂架前向（不低头）
 			_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 			com.yourname.radaraddon.AamDropSafe.setLaunchDir(_entityToSpawn, seeker);
-			com.yourname.radaraddon.AamDropSafe.markFromRack(_entityToSpawn, (Level) world, rackPos, seeker);
+			com.yourname.radaraddon.AamDropSafe.markFromRackSeat(_entityToSpawn, (Level) world, rackPos, seeker);
 			boolean inserted = false;
 			try {
 				inserted = projectileLevel.addFreshEntity(_entityToSpawn) && !_entityToSpawn.isRemoved();

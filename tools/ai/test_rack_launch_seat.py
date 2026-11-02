@@ -173,8 +173,22 @@ def wiring_rows(java_root):
     rack = body(bmv, "public static boolean hitsOwnRackBlock(Entity projectile, HitResult hit)")
     ctx = body(bmv, "public static void rememberLaunchContextAt(Entity entity, BlockPos rackOrMuzzle)")
     clear = body(bmv, "private static boolean hullClear(ServerLevel sl, Entity entity, long launch)")
-    eject = body(bmv, "public static boolean applyColdEjectNow(Entity entity, @Nullable Vec3 axis, @Nullable Vec3 downWorld)")
-    mark = body(ads, "public static void markFromRack(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir)", "\n    }\n")
+    eject = body(bmv, "public static boolean applyColdEjectNow(Entity entity, @Nullable Vec3 axis, @Nullable Vec3 downWorld,")
+    mark = body(ads, "private static void markFromRack(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir,", "\n    }\n")
+    mark_pub = body(ads, "public static void markFromRack(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir)", "\n    }\n")
+    mark_seat = body(ads, "public static void markFromRackSeat(", "\n    }\n")
+    infree = body(ads, "public static boolean inFreefall(Entity e)", "\n    }\n")
+    lit = body(ads, "public static boolean clientLit(Entity e)", "\n    }\n")
+    cnoclip = body(bmv, "public static void tickClientNoclip(Level level)")
+    chold = body(bmv, "static boolean clientHullHold(Entity entity)")
+    nudge = body(bmv, "private static void nudgeOffLaunchHull(Entity entity)")
+    blocked = body(rvl, "public static boolean ejectPathBlocked(", "\n    }\n")
+    rend = rd("bread/client/renderer/AamMissileRender.java")
+    near_client = body(rd("vs2/ShipVoxelNear.java"), "public static boolean anyShipNearClient(")
+    sam_mount = rd("bread/cannon/AntiairLauncherMountFire.java")
+    contraption = rd("bread/cannon/RackMunitionLaunch.java")
+    seat_procs = [rd("bread/procedures/" + p + ".java") for p in
+                  ("CloseMissile1rackgoProcedure", "FarMissile1rackgoProcedure", "Missile2rackgoProcedure")]
     stab = body(ads, "private static void stabilizeFreefall(Entity missile)", "\n    }\n")
     sup = body(ads, "public static boolean tickSuppressFlight(Entity missile)", "\n    }\n")
     ign = body(ads, "private static void igniteColdEject(Entity missile)", "\n    }\n")
@@ -213,10 +227,30 @@ def wiring_rows(java_root):
         ("launchShipId(projectile) != 0L" in rack and "NBT_RACK_BLOCK" in rack, "2c: ground racks only (no launch ship)"),
         ("if (!entity.getPersistentData().contains(NBT_RACK_BLOCK)) {" in ctx, "2c: rack block stamped once at launch"),
         ('"radaraddon_rack_block"' in bmv and '"launch_ship"' in bmv, "NBT: new key only; old keys unchanged"),
-        ("BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), RackVsLaunch.shipDownWorld(level, rackPos));" in mark
-         and "BreadMissileVsSafety.applyLaunchInertiaNow(missile);" not in mark,
-         "RLV-3: AamDropSafe.markFromRack cold-ejects (no rail boost) via applyColdEjectNow"),
-        ("if (!ColdEject.use(add.length())" in eject and "applyLaunchInertiaWith(entity, nbt, shipVelMps, true);" in eject
+        ("if (seatEject && isAamMissile(missile)) {" in mark
+         and "BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked);" in mark
+         and "BreadMissileVsSafety.applyLaunchInertiaNow(missile);" in mark,
+         "RLV-3/4: markFromRack cold-ejects only seat-spawned AAMs; everything else keeps the rail inertia"),
+        ("markFromRack(missile, level, rackPos, worldShootDir, false);" in mark_pub
+         and "markFromRack(missile, level, rackPos, worldShootDir, true);" in mark_seat
+         and all("AamDropSafe.markFromRackSeat(_entityToSpawn," in p for p in seat_procs)
+         and "markFromRackSeat" not in sam_mount and "markFromRackSeat" not in contraption,
+         "RLV-4: only the 3 AAM rack procedures eject; the ship SAM mount and contraption racks do not (review #5)"),
+        ("ColdEject.allowed(add.length(), -down.y, pathBlocked)" in eject,
+         "RLV-4: eject needs a fast platform, hull-down within 60 deg of world down, and a free drop path (review #6/#7)"),
+        ("WorldShipRayClip.clipShip(level, own, from, to)" in blocked and "WorldShipRayClip.clip(level, from, to, own)" in blocked
+         and "ColdEject.PATH_BLOCKS" in blocked,
+         "RLV-4: drop path checked against own hull, world and other ships (deck rack, carrier deck)"),
+        ("NBT_COLD_EJECT" in nudge, "RLV-4: no extra hull push for ejected rounds (review #8)"),
+        ("clientHullHold(ent)" in cnoclip and "snapOldTransform(ent)" not in cnoclip and "anyShipNearClient(" in chold
+         and "LaunchClearance.segments(" in near_client and "level.isLoaded(mp)" in near_client,
+         "RLV-4: client holds noclip near any ship like the server, and no one-tick freeze at noclip end (review #1/#2)"),
+        ("return !clientLit(e);" in infree and "e.isNoGravity()" in lit and "AamRackSettings.IGNITE_MAX" in lit
+         and "client ? !clientLit(missile) : missile.tickCount <= ff" in sup,
+         "RLV-4: client ignition follows the server's synced no-gravity flag, not a fixed 10 ticks (review #4)"),
+        ("clientLitTick(entity)" in rend and "IGNITE_BLEND_TICKS" in rend and "sink(" in rend,
+         "RLV-4: model eases from rack attitude to flight path at ignition, nose sinks slightly in freefall (review #3)"),
+        ("applyLaunchInertiaWith(entity, nbt, shipVelMps, true);" in eject
          and "ColdEject.releaseVelocity(" in eject and "NBT_COLD_EJECT" in eject and "setPos(" not in eject,
          "RLV-3: slow / ground platforms keep the rail launch; ejected rounds get no 0.55-block jump"),
         ("ColdEject.freefallDragFix()" in stab and "NBT_COLD_EJECT" in stab,
@@ -250,6 +284,8 @@ def main():
         tmp = Path(tempfile.mkdtemp(prefix="rlv2-mut-"))
         try:
             for f in ["LaunchClearance.java", "ShipRigidMotion.java", "ColdEject.java", "AamDropSafe.java",
+                      "vs2/ShipVoxelNear.java", "bread/client/renderer/AamMissileRender.java",
+                      "bread/cannon/AntiairLauncherMountFire.java", "bread/cannon/RackMunitionLaunch.java",
                       "BreadMissileVsSafety.java",
                       "MissileGuidanceSystem.java", "LaserPodRackFire.java"]:
                 (tmp / f).parent.mkdir(parents=True, exist_ok=True)
@@ -299,8 +335,19 @@ def main():
     mutant("rack block not wired", "BreadMissileVsSafety.java", "if (hitsOwnRackBlock(projectile, hit)) {",
            "if (false) {", wiring_bad)
     mutant("rail launch kept for AAMs", "AamDropSafe.java",
-           "BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), RackVsLaunch.shipDownWorld(level, rackPos));",
+           "BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked);",
            "BreadMissileVsSafety.applyLaunchInertiaNow(missile);", wiring_bad)
+    mutant("SAM mount / contraption eject too", "AamDropSafe.java", "if (seatEject && isAamMissile(missile)) {",
+           "if (isColdLaunchMissile(missile)) {", wiring_bad)
+    mutant("eject ignores the drop path", "BreadMissileVsSafety.java", "ColdEject.allowed(add.length(), -down.y, pathBlocked)",
+           "ColdEject.allowed(add.length(), -down.y, false)", wiring_bad)
+    mutant("client freeze back", "BreadMissileVsSafety.java", "// No snapOldTransform here (RLV-4): on the client it froze the round for one tick (xo = x).",
+           "snapOldTransform(ent);", wiring_bad)
+    mutant("client noclip ends at 8 ticks again", "BreadMissileVsSafety.java", "boolean keep = wantsLaunchNoclip(ent) || clientHullHold(ent);",
+           "boolean keep = wantsLaunchNoclip(ent);", wiring_bad)
+    mutant("client ignition fixed at 10 ticks", "AamDropSafe.java", "if (e.level() != null && e.level().isClientSide()) return !clientLit(e);",
+           "", wiring_bad)
+    mutant("inverted aircraft ejects upward", "ColdEject.java", "&& downDotWorldDown >= MIN_DOWN_DOT", "", sim_bad)
     mutant("ignition turns halfway", "ColdEject.java", "IGNITE_ALIGN = 0.2;", "IGNITE_ALIGN = 0.5;", sim_bad)
     mutant("eject pushes along the rack", "ColdEject.java", "return new double[] { px + dx / l * EJECT_BPT, py + dy / l * EJECT_BPT, pz + dz / l * EJECT_BPT };",
            "return new double[] { px, py, pz + 2.32 };", sim_bad)

@@ -62,3 +62,32 @@
 - 20 m/s 阈值对慢速直升机/螺旋桨机是否合适，实机再调。
 
 ## 8 审查结论
+
+---
+
+# RLV-4 返修（用户 11-02 实机："感觉还是不太行，对自己做的要求高点"）
+
+- 基线：`integrate-20261014@4dcbf036`（含 RLV-3 合并 85b27b8b，已部署海猴 D3DD3D51）｜分支 `feat/rack-launch-seat`
+- 做法：独立审查代理只读代码审 RLV-2/3（不给结论），逐条在源码核实后修。
+
+## 已核实并修复
+| # | 问题（玩家看到） | 根因 | 修法 |
+|---|---|---|---|
+| 1 | 弹在本机旁边时，客户端里弹"卡住、没尾焰"或"凭空消失"，远处才爆 | 客户端没有发射舰 ID，`tickClientNoclip` 第 8 tick 强制 `setNoPhysics(false)`；服务端还在穿模（RLV-2 hold），客户端箭体先撞本机 → 下坠期变哑弹（本地）/ 点火后 `discard` | 客户端 `clientHullHold`：8–100 tick 内，任一已加载船 2 格内有体素就继续穿模（`ShipVoxelNear.anyShipNearClient`，同一套 `LaunchClearance` 线段） |
+| 2 | 每次挂架发射，第 8 tick 弹停顿一下（冷弹射时看成载机甩开弹 3 格又跳回） | 结束穿模时在客户端 `snapOldTransform`（xo=x） | 客户端结束穿模不再重置 |
+| 3 | 点火这一帧机头突然下压 10–15° | 渲染在点火 tick 从"锁挂架轴"直接切到实体朝向 | `AamMissileRender`：下坠期机头每 tick 下沉 0.5°（≤5°），点火后 6 tick smoothstep 过渡到航迹 |
+| 4 | 挂架 GUI 点火延迟 ≠10 时客户端点火早/晚（朝向互拉、尾焰错时） | 客户端固定 10 tick（点火 NBT 不同步） | 客户端以服务端点火时同步的 no-gravity 标志为准（`AamDropSafe.clientLit`，tick≥3 才认，≤IGNITE_MAX+1 封顶） |
+| 5 | 船速 ≥20 m/s 时舰载防空发射座的弹被弹进自己甲板；组装体挂架的弹在前 2.6 格处"悬着下坠" | `markFromRack` 被 `AntiairLauncherMountFire`、`RackMunitionLaunch` 共用 | 只有三个 AAM 挂架过程走 `markFromRackSeat`（且须 `isAamMissile`）；其余保持滑轨 |
+| 6/7 | 机背/甲板挂架、倒飞、停在运动航母上的飞机：弹被弹进船体/航母/地面 | 弹射方向固定船体 −Y，无空间检查 | `ColdEject.allowed`：船体下方与世界向下夹角 ≤60°，且 `RackVsLaunch.ejectPathBlocked` 三条 5 格射线（本舰体素、世界、其他船）都空；否则滑轨 |
+| 8 | 实际弹射约 9 m/s，缓存舰速过期时前后乱推 | 座位在挂架方块内，`nudgeOffLaunchHull` 额外推 0.25 格/tick | 冷弹射弹跳过 |
+
+## 未做（需要你或专责定）
+- 点火后各 trail 过程每 tick 速度 ×5^0.1（10 tick），对绝对速度做乘法：60 m/s 载机上相对加速度峰值约 40 g，"冲出去"从离架挪到点火后。改成相对载机的加法推力会动推力/射程，属 GPT 6 Astra 专责范围，未改。
+- AGM/反辐射/电视/激光挂架仍是 `shoot(2)`+管口余量（相对载机约 80 m/s 出架），本卡未覆盖。
+- 推测（审查第 1 条推测，未证实）：VS 客户端船体渲染插值与实体位置有时间差，冷弹射时弹与载机同速，高速下弹可能稳定显示在挂架前几格。需要实机截图：悬停、60 m/s、100 m/s 各一张；证实后在 `AamMissileRender` 里按船体渲染变换做下坠期定位。
+
+## 验证
+- 编译未跑（无 libs）；改动文件 javac 只剩缺库符号错误，无语法错误。
+- `test_rack_launch_seat` PASS：仿真 30 项、接线 27 项、变异 21 个全抓到；4dcbf036 上 FAIL 17 项。
+- 回归：`launch_ctx_once`、`hull_contact_fuze`、`eo_weapons`、`pbk500_lifecycle`、`munition_farflight_runtime`、`vls_gps_heading`、`naval_gun_fixes`、`ai_missile_fuze`、`munition_same_launcher`、`named_aam_damage`、`cannon_missile_contact`、`norden_bombsight` 全过；`acm_r2_*` 写死 Windows JDK 路径，基线同样跑不了。
+- 运行未验。实机检查：同 RLV-3 第 4 段，另加：①载机在本机附近高速机动时弹不消失、不卡住、尾焰从点火起一直在；②第 8 tick 无停顿；③把挂架点火延迟调到 20/40 tick，尾焰与姿态变化和服务端一致；④机背挂架、倒飞、停在开动的航母上发射走滑轨，不进船体；⑤舰载防空发射座在航行中发射正常。
