@@ -178,3 +178,12 @@
   - 没装可投挂架时也给落点：按普通弹（NORMAL 阻力）从瞄准器自身下方 0.55 格投出来算，弹种栏显示"无挂架·按普通弹估"，状态仍是"无可投挂架"。
   - 镜头不进世界方块：船体方块在船坞里，包围盒管不到地面方块，所以停在地面的飞机、或不在船上的瞄准器会把镜头放进地里。现在沿视线往前走（最多 16 格、每 0.25 格），停在第一个没有碰撞形状的格子。
   - 求解器未改，离线测试不受影响；MC 侧只做了 javac 解析。
+
+## R12（11-02 用户："radaraddon:littilebombblock 好像没有适配这个"）
+- 原因（读代码确认）：瞄准器只从 `LaserPodRackScan.scan` 选弹。kind 44 是小炸弹挂架 `littilebombrack`；单独放置的小炸弹方块 `littilebombblock` 本身就是弹，没有挂架也没有 BE，`classify` 不认，所以瞄准器看不到它。
+- 改：新增顶层类 `bombsight/NordenLooseBombs`，共享文件 `LaserPodRackScan` 未改。
+  - 扫描：只读已加载区块（`getChunkNow`），按调色板预筛 section。在船上时扫瞄准器所在船的船坞范围（离瞄准器最多 12 区块），只取同一条船上的方块；不在船上时取瞄准器 16 格内的世界方块。近的优先。BE 里缓存，每 50 tick 重扫一次，投掉的从缓存中移除。
+  - 选弹：先挂架，再散装方块。存弹数含方块。弹种栏显示"小型炸弹(方块)·普通"。
+  - 投放：走小炸弹挂架同一条投放路径（`LittleBombRackBlock.drop` 的做法），投完把方块置空气。具体是 `RackVsLaunch.resolveBombDrop` 世界出生点 → `tagBombDrop`/`finishDrop` → `LittlebombEntity`，BombAero 按 NORMAL 阻力。所以 `NordenRackGeometry.spawn`（`resolveBombDropQuiet`）与求解器的逐 tick 流程对得上。
+- 未改、但需留意：方块自己的红石投放（`LittilebombblockBlock.drop`）出生点是船坞坐标、方块下 2 格，没换算到世界，初速却按世界舰速给（`finishDrop`）。在船上用红石投可能飞偏，求解器不模拟这条路径。瞄准器不走它；要不要修由用户/整合线定。
+- 验证：求解器未改，离线测试结果同 R11。MC 侧只做 javac 解析；编译未跑；游戏未验。游戏内看：船上放几个 `littilebombblock`，进瞄准器后存弹数是否包含它们、左键能否逐个投出、炸点是否落在十字线 3 格内（看 diag 日志）。

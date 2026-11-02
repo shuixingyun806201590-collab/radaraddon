@@ -57,6 +57,9 @@ public class NordenSightBlockEntity extends BlockEntity {
     static final double SEA_LEVEL = 63;
     /** Bomb label when no rack is taken: the cross wires then show a plain (NORMAL drag) bomb from the sight itself. */
     static final String NO_RACK_LABEL = "无挂架·按普通弹估";
+    static final String LOOSE_LABEL = "小型炸弹(方块)·普通";
+    /** Loose little bomb blocks are rescanned this often (ticks), like LaserPodRackScan's 2.5 s cache. */
+    static final int LOOSE_RESCAN = 50;
 
     @Nullable private UUID operator, lastOperator;
     private long leftAt = Long.MIN_VALUE;
@@ -67,6 +70,8 @@ public class NordenSightBlockEntity extends BlockEntity {
     @Nullable private Vec3 prevSpawn, prevPlat;
     private long prevTick = Long.MIN_VALUE;
     private int sendCooldown;
+    private List<BlockPos> looseCache = new java.util.ArrayList<>();
+    private long looseAt = -LOOSE_RESCAN; // forces a scan on the first tick (gameTime >= 0)
     // diagnostics (transient)
     private int diagEntity = -1, diagAge;
     @Nullable private NordenImpact diagPredicted;
@@ -86,6 +91,7 @@ public class NordenSightBlockEntity extends BlockEntity {
         }
         NordenSightService.leaveOthers(sp, this);
         operator = sp.getUUID();
+        looseAt = -LOOSE_RESCAN; // rescan the loose bombs now
         prevSpawn = null;
         prevPlat = null;
         lastRack = null;
@@ -135,13 +141,18 @@ public class NordenSightBlockEntity extends BlockEntity {
         tickDiag(sl);
 
         LaserPodRackScan.Slot slot = pickRack(sl);
-        int bombs = countBombs(sl);
+        List<BlockPos> looseNow = looseBombs(sl, now);
+        // racks first, then loose little bomb blocks (NordenLooseBombs: LaserPodRackScan does not list them)
+        BlockPos rack = slot != null ? slot.pos() : looseNow.isEmpty() ? null : looseNow.get(0);
+        boolean loose = slot == null && rack != null;
+        byte kind = slot != null ? slot.kind() : NordenLooseBombs.KIND;
+        int bombs = countBombs(sl) + looseNow.size();
         int status;
         NordenImpact impact = null;
         double step = 0;
         boolean estimated = false, guidedWarn = false;
         String label = "";
-        if (slot == null) {
+        if (rack == null) {
             status = NordenSightState.NO_RACK;
             prevSpawn = null; prevPlat = null; lastRack = null;
             stickLeft = 0;
@@ -159,16 +170,16 @@ public class NordenSightBlockEntity extends BlockEntity {
                 estimated = est[0];
             }
         } else {
-            Block rackBlock = sl.getBlockState(slot.pos()).getBlock();
-            BombDrag drag = NordenRackGeometry.drag(rackBlock, slot.kind());
-            guidedWarn = NordenRackGeometry.guided(rackBlock, slot.kind());
-            label = LaserPodRackScan.zhName(slot.kind(), slot.count()) + "·" + (drag != null ? drag.label : "");
-            RackLaunchSpawn spawn = NordenRackGeometry.spawn(sl, slot.pos());
+            Block rackBlock = sl.getBlockState(rack).getBlock();
+            BombDrag drag = loose ? BombDrag.NORMAL : NordenRackGeometry.drag(rackBlock, kind);
+            guidedWarn = !loose && NordenRackGeometry.guided(rackBlock, kind);
+            label = loose ? LOOSE_LABEL : LaserPodRackScan.zhName(kind, slot.count()) + "·" + (drag != null ? drag.label : "");
+            RackLaunchSpawn spawn = NordenRackGeometry.spawn(sl, rack);
             Vec3 sp = spawn.pos();
             Vec3 hang = spawn.dir().lengthSqr() > 1e-10 ? spawn.dir().normalize() : new Vec3(0, 0, 1);
-            Vec3 down = BombDropSafe.shipDown(sl, slot.pos());
-            Vec3 plat = BombDropSafe.releasePlatformVelocity(sl, slot.pos(), sp);
-            boolean continuous = slot.pos().equals(lastRack) && prevSpawn != null && prevTick == now - 1;
+            Vec3 down = BombDropSafe.shipDown(sl, rack);
+            Vec3 plat = BombDropSafe.releasePlatformVelocity(sl, rack, sp);
+            boolean continuous = rack.equals(lastRack) && prevSpawn != null && prevTick == now - 1;
             Vec3 dsp = continuous ? sp.subtract(prevSpawn) : plat;
             Vec3 dpl = continuous && prevPlat != null ? plat.subtract(prevPlat) : Vec3.ZERO;
             // The ground march reads up to a few thousand heightmap columns: only on the ticks the solution is sent or a bomb leaves.
@@ -181,15 +192,15 @@ public class NordenSightBlockEntity extends BlockEntity {
                 NordenImpact next = solve(sp.add(dsp), plat.add(dpl), down, hang, drag.k0, impact.y);
                 if (next != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);
             }
-            lastRack = slot.pos(); prevSpawn = sp; prevPlat = plat; prevTick = now;
+            lastRack = rack; prevSpawn = sp; prevPlat = plat; prevTick = now;
 
             if (stickLeft > 0) {
                 status = NordenSightState.STICK;
-                if (now >= nextStickTick) dropOne(sl, slot.pos(), impact, now);
+                if (now >= nextStickTick) dropOne(sl, rack, loose, impact, now);
             } else if (manualPending) {
                 manualPending = false;
                 stickLeft = stickCount;
-                dropOne(sl, slot.pos(), impact, now);
+                dropOne(sl, rack, loose, impact, now);
                 status = NordenSightState.RELEASE;
             } else {
                 status = impact != null || !needed ? NordenSightState.READY : NordenSightState.NO_SOLUTION;
@@ -216,17 +227,17 @@ public class NordenSightBlockEntity extends BlockEntity {
                 new double[]{down.x, down.y, down.z}, new double[]{hang.x, hang.y, hang.z}, k0, targetY, NordenBallistics.PHASE_BLOCK_ENTITY);
     }
 
-    private void dropOne(ServerLevel sl, BlockPos rack, @Nullable NordenImpact predicted, long now) {
+    private void dropOne(ServerLevel sl, BlockPos rack, boolean loose, @Nullable NordenImpact predicted, long now) {
         Vec3 at = NordenRackGeometry.spawn(sl, rack).pos();
         boolean fired;
         try {
-            fired = LaserPodRackScan.fire(sl, rack);
+            fired = loose ? NordenLooseBombs.drop(sl, rack) : LaserPodRackScan.fire(sl, rack);
         } catch (RuntimeException e) {
             RadarAddonMod.LOGGER.error("[NordenSight] release at {} failed", rack, e);
             fired = false;
         }
         if (!fired) { stickLeft = 0; return; }
-        LaserPodRackScan.invalidateCacheNear(rack);
+        if (loose) looseCache.remove(rack); else LaserPodRackScan.invalidateCacheNear(rack);
         stickLeft--;
         nextStickTick = now + stickInterval;
         lastRack = null; // the next bomb is another rack (or the same mixed rack with one fewer): restart the measured step
@@ -234,6 +245,17 @@ public class NordenSightBlockEntity extends BlockEntity {
     }
 
     // ------------------------------------------------------------------------------------------------------------- racks
+    /** Loose little bomb blocks on this aircraft, nearest first; rescanned every LOOSE_RESCAN ticks, dropped ones removed. */
+    private List<BlockPos> looseBombs(ServerLevel sl, long now) {
+        if (now - looseAt >= LOOSE_RESCAN || now < looseAt) {
+            looseCache = NordenLooseBombs.scan(sl, worldPosition);
+            looseAt = now;
+        }
+        List<BlockPos> c = looseCache;
+        while (!c.isEmpty() && !(sl.isLoaded(c.get(0)) && NordenLooseBombs.is(sl.getBlockState(c.get(0))))) c.remove(0);
+        return c;
+    }
+
     @Nullable
     private LaserPodRackScan.Slot pickRack(ServerLevel sl) {
         List<LaserPodRackScan.Slot> slots = LaserPodRackScan.scan(sl, worldPosition, RACK_SLOTS);
