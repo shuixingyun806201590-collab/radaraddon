@@ -1,19 +1,31 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.campaign.city.CityHeights;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /**
- * CITY-2: one city per control zone, in its own SavedData file {@code radaraddon_campaign_cities} (no other save file changes).
- * Keys per zone {@code zone<i>}: x, z, radius, seed, state (0 none, 1 sited; later cards add verified / building / built). A city
- * once sited stays where it is (RD-4: what is fixed does not move).
+ * CITY-2/3: one city per control zone, in its own SavedData file {@code radaraddon_campaign_cities} (no other save file changes).
+ * Keys per zone {@code zone<i>}: x, z, radius, seed, state; from CITY-3 also the road entry (ex, ey, ez), the ground snapshot the
+ * city was planned on (hx0, hz0, hsize, hsea, hground, hwater), the columns the virtual run found blocked, and the chunks already
+ * built. A sited city stays where it is, and once building began its plan never changes (RD-4).
  */
 public final class CampaignCityData extends SavedData {
     static final int ZONES = CampaignRoadData.ZONES;
-    static final int NONE = 0, SITED = 1;
+    /** none → sited → building (planned on its snapshot, virtual run done) → built; undone after /campaign cities undo. */
+    static final int NONE = 0, SITED = 1, BUILDING = 3, BUILT = 4, UNDONE = 5;
+    static final String[] STATES = {"无", "已选址", "", "施工中", "已建成", "已拆除"};
     final int[] x = new int[ZONES], z = new int[ZONES], radius = new int[ZONES], state = new int[ZONES];
     final long[] seed = new long[ZONES];
+    final int[] ex = new int[ZONES], ey = new int[ZONES], ez = new int[ZONES];
+    final CityHeights[] heights = new CityHeights[ZONES];
+    @SuppressWarnings("unchecked")
+    final java.util.Set<Long>[] doneChunks = new java.util.Set[ZONES];
+
+    public CampaignCityData() {
+        for (int i = 0; i < ZONES; i++) doneChunks[i] = new java.util.HashSet<>();
+    }
 
     public static CampaignCityData get(ServerLevel l) {
         return l.getDataStorage().computeIfAbsent(CampaignCityData::load, CampaignCityData::new, "radaraddon_campaign_cities");
@@ -25,6 +37,17 @@ public final class CampaignCityData extends SavedData {
             if (state[i] == NONE) continue;
             CompoundTag c = new CompoundTag();
             c.putInt("x", x[i]); c.putInt("z", z[i]); c.putInt("radius", radius[i]); c.putLong("seed", seed[i]); c.putInt("state", state[i]);
+            c.putInt("ex", ex[i]); c.putInt("ey", ey[i]); c.putInt("ez", ez[i]);
+            CityHeights h = heights[i];
+            if (h != null) {
+                c.putInt("hx0", h.x0); c.putInt("hz0", h.z0); c.putInt("hsize", h.size); c.putInt("hsea", h.sea);
+                c.putIntArray("hground", h.ground); c.putIntArray("hwater", h.water);
+                c.putLongArray("blocked", h.blockedArray());
+            }
+            long[] done = new long[doneChunks[i].size()];
+            int k = 0;
+            for (long d : doneChunks[i]) done[k++] = d;
+            c.putLongArray("done", done);
             t.put("zone" + i, c);
         }
         return t;
@@ -36,6 +59,18 @@ public final class CampaignCityData extends SavedData {
             if (!t.contains("zone" + i)) continue;
             CompoundTag c = t.getCompound("zone" + i);
             d.x[i] = c.getInt("x"); d.z[i] = c.getInt("z"); d.radius[i] = c.getInt("radius"); d.seed[i] = c.getLong("seed"); d.state[i] = c.getInt("state");
+            d.ex[i] = c.getInt("ex"); d.ey[i] = c.getInt("ey"); d.ez[i] = c.getInt("ez");
+            if (c.contains("hground")) {
+                int size = c.getInt("hsize");
+                int[] g = c.getIntArray("hground"), w = c.getIntArray("hwater");
+                if (g.length == size * size && w.length == size * size) {
+                    CityHeights h = new CityHeights(c.getInt("hx0"), c.getInt("hz0"), size, c.getInt("hsea"), g, w);
+                    for (long b : c.getLongArray("blocked")) h.blocked.add(b);
+                    d.heights[i] = h;
+                }
+            }
+            for (long done : c.getLongArray("done")) d.doneChunks[i].add(done);
+            if (d.state[i] == BUILDING && d.heights[i] == null) d.state[i] = SITED;   // a building city without its snapshot plans again
         }
         return d;
     }
