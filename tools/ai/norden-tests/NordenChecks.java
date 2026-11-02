@@ -1,0 +1,492 @@
+import com.yourname.radaraddon.firecontrol.norden.NordenBallistics;
+import com.yourname.radaraddon.firecontrol.norden.NordenImpact;
+import com.yourname.radaraddon.firecontrol.norden.NordenReleaseClock;
+import com.yourname.radaraddon.firecontrol.norden.NordenSync;
+import com.yourname.radaraddon.munition.BombBallistics;
+import com.yourname.radaraddon.munition.BombDrag;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+
+/**
+ * NB-1 Norden bombsight offline checks. The reference ("true entity") is written here independently of the solver from the game
+ * code as read on integrate-20261014@e8cd7993:
+ * <ul>
+ * <li>VS aircraft: rigid body integrated in 3 physics sub-steps per game tick (60 Hz); the game tick reads the latest pose,
+ * velocity and omega (VS2ReflectionHelper.getPointWorldVelocity = v + omega x r).</li>
+ * <li>Release (BombDropSafe.finishDrop + RackVsLaunch.resolveBombDrop): rack drop point 0.15 along the facing, -0.55 under the rack
+ * floor (x+0.5, z+0.5), shipyard to world; delta = cap25(point velocity / 20) + down * 0.32 + hang * 0.12; no-physics on.</li>
+ * <li>Server tick order: entity loop (tickCount++, AbstractArrow.tick wrapped by BombAero.before/after) -> block entities (the
+ * bombsight releases here) -> level END (BreadMissileVsSafety.tickLaunchNoclip: delta.y -= 0.05 while tickCount < 8, no-physics off
+ * after).</li>
+ * <li>AbstractArrow.tick in air: pos += delta (clipped against the target's top face), delta *= 0.99F, delta.y -= 0.05F unless
+ * no-physics; BombAero.after then, if that was the plain air update, sets delta = BombBallistics.step(delta at tick start, new y).</li>
+ * </ul>
+ * Pass/fail gates are printed with every number. Exit code 1 on any failure.
+ */
+public class NordenChecks {
+    static int checks, fails;
+    static final boolean LEGACY = Boolean.getBoolean("norden.legacy");
+
+    static void check(boolean ok, String name) {
+        checks++;
+        if (!ok) { fails++; System.out.println("FAIL " + name); }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------- vectors
+    static double[] v(double x, double y, double z) { return new double[]{x, y, z}; }
+    static double[] add(double[] a, double[] b) { return v(a[0] + b[0], a[1] + b[1], a[2] + b[2]); }
+    static double[] sub(double[] a, double[] b) { return v(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+    static double[] mul(double[] a, double k) { return v(a[0] * k, a[1] * k, a[2] * k); }
+    static double len(double[] a) { return Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
+    static double[] unit(double[] a) { double l = len(a); return mul(a, 1 / l); }
+    static double[] cross(double[] a, double[] b) { return v(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]); }
+    static double[] rot(double[][] m, double[] a) {
+        return v(m[0][0] * a[0] + m[0][1] * a[1] + m[0][2] * a[2], m[1][0] * a[0] + m[1][1] * a[1] + m[1][2] * a[2],
+                m[2][0] * a[0] + m[2][1] * a[1] + m[2][2] * a[2]);
+    }
+
+    /** Ship-local to world rotation: local +z is the nose; yaw in MC degrees (forward (-sin y, 0, cos y)), pitch nose-up +, roll. */
+    static double[][] attitude(double yawDeg, double pitchDeg, double rollDeg) {
+        double a = Math.toRadians(-yawDeg), t = Math.toRadians(-pitchDeg), r = Math.toRadians(rollDeg);
+        double[][] ry = {{Math.cos(a), 0, Math.sin(a)}, {0, 1, 0}, {-Math.sin(a), 0, Math.cos(a)}};
+        double[][] rx = {{1, 0, 0}, {0, Math.cos(t), -Math.sin(t)}, {0, Math.sin(t), Math.cos(t)}};
+        double[][] rz = {{Math.cos(r), -Math.sin(r), 0}, {Math.sin(r), Math.cos(r), 0}, {0, 0, 1}};
+        return mm(ry, mm(rx, rz));
+    }
+
+    static double[][] mm(double[][] p, double[][] q) {
+        double[][] o = new double[3][3];
+        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) for (int k = 0; k < 3; k++) o[i][j] += p[i][k] * q[k][j];
+        return o;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------- aircraft
+    /** VS-like aircraft. Units inside: blocks and seconds (VS), the game reads per tick. */
+    static final class Aircraft {
+        double[] pos, vel; // COM, blocks, blocks/s
+        double yaw, pitch, roll, pitchRate, yawRate, rollAmp, rollFreq, accel;
+        double time;
+        double[][] R;
+        double[] omega = v(0, 0, 0);
+        final double[] rackLocal = v(1.5, -1.6, 0.8); // rack block corner (shipyard offset from COM, before +0.5 x/z)
+        final double[] sightLocal = v(0, -0.6, 4.0);
+        double crab; // heading offset from the velocity direction (degrees): sideslip, the only drift this game has
+
+        Aircraft(double alt, double speed, double flightPathDeg, double headingDeg, double crab) {
+            this.pos = v(0, alt, 0);
+            double g = Math.toRadians(flightPathDeg), h = Math.toRadians(headingDeg);
+            this.vel = v(-Math.sin(h) * Math.cos(g) * speed, Math.sin(g) * speed, Math.cos(h) * Math.cos(g) * speed);
+            this.yaw = headingDeg + crab;
+            this.pitch = flightPathDeg;
+            this.crab = crab;
+            this.R = attitude(yaw, pitch, 0);
+        }
+
+        /** One game tick of VS physics: 3 sub-steps at 60 Hz. */
+        void tick() {
+            for (int s = 0; s < 3; s++) {
+                double dt = 1 / 60.0;
+                double[] dir = unit(vel);
+                vel = add(vel, mul(dir, accel * dt));
+                if (pitchRate != 0) {
+                    // rotate the velocity in the vertical plane with the nose
+                    double sp = len(vel), hz = Math.hypot(vel[0], vel[2]);
+                    double fp = Math.atan2(vel[1], hz) + Math.toRadians(pitchRate) * dt;
+                    double hx = vel[0] / hz, hzz = vel[2] / hz;
+                    vel = v(hx * Math.cos(fp) * sp, Math.sin(fp) * sp, hzz * Math.cos(fp) * sp);
+                    pitch += pitchRate * dt;
+                }
+                if (yawRate != 0) {
+                    double a = Math.toRadians(yawRate) * dt, c = Math.cos(a), sn = Math.sin(a);
+                    // MC yaw + is clockwise from above: rotate (x,z) so that yaw increases
+                    double nx = vel[0] * c - vel[2] * sn, nz = vel[0] * sn + vel[2] * c;
+                    vel = v(nx, vel[1], nz);
+                    yaw += yawRate * dt;
+                }
+                pos = add(pos, mul(vel, dt));
+                time += dt;
+            }
+            roll = rollAmp * Math.sin(time * rollFreq);
+            double rollRate = rollAmp * rollFreq * Math.cos(time * rollFreq);
+            R = attitude(yaw, pitch, roll);
+            double[] fwd = rot(R, v(0, 0, 1));
+            double[] upW = v(0, 1, 0);
+            omega = add(add(mul(upW, -Math.toRadians(yawRate)), mul(rot(R, v(1, 0, 0)), -Math.toRadians(pitchRate))),
+                    mul(fwd, Math.toRadians(rollRate)));
+        }
+
+        double[] toWorld(double[] local) { return add(pos, rot(R, local)); }
+        double[] pointVel(double[] world) { return add(vel, cross(omega, sub(world, pos))); }
+
+        /** RackVsLaunch.resolveBombDrop on a rack facing local +z with no tune pitch: spawn, hang (world). */
+        double[] rackSpawn() {
+            double[] yard = add(rackLocal, v(0.5 + 0 * 0.15, -0.55, 0.5 + 1 * 0.15));
+            return toWorld(yard);
+        }
+        double[] hang() { return unit(rot(R, v(0, 0, 1))); }
+        double[] down() { return unit(rot(R, v(0, -1, 0))); }
+        double[] sight() { return toWorld(sightLocal); }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------- bomb entity
+    static final class Bomb {
+        double[] pos, delta;
+        int tickCount;
+        boolean noPhysics = true, landed;
+        double k0;
+        double[] hit;
+        double hitTick;
+        int bornTick;
+    }
+
+    static final double VANILLA_INERTIA = 0.99F, VANILLA_GRAVITY = 0.05F;
+
+    static boolean near(double a, double b) { return Math.abs(a - b) < 1e-7; }
+
+    /** AbstractArrow.tick in free air wrapped by BombAero.before/after; impact against the plane y = ty. */
+    static void entityTick(Bomb b, double ty, int serverTick) {
+        if (b.landed) return;
+        b.tickCount++;
+        double[] s = b.delta.clone(); // BombAero.before: SX
+        double[] p = b.pos, mv = b.delta;
+        double ny = p[1] + mv[1];
+        if (ny <= ty && mv[1] < 0) { // level.clip hit on the top face
+            double f = (ty - p[1]) / mv[1];
+            b.hit = v(p[0] + mv[0] * f, ty, p[2] + mv[2] * f);
+            b.hitTick = (serverTick - b.bornTick) - 1 + f;
+            b.landed = true;
+            return;
+        }
+        b.pos = add(p, mv);
+        double[] d = mul(mv, VANILLA_INERTIA);
+        if (!b.noPhysics) d[1] -= VANILLA_GRAVITY;
+        // BombAero.after: plain air update?
+        double ex = s[0] * VANILLA_INERTIA, ey = s[1] * VANILLA_INERTIA, ez = s[2] * VANILLA_INERTIA;
+        boolean plain = near(d[0], ex) && near(d[2], ez) && (near(d[1], ey - VANILLA_GRAVITY) || near(d[1], ey));
+        if (plain) {
+            BombBallistics.step(s, b.pos[1], b.k0);
+            d = s;
+        }
+        b.delta = d;
+    }
+
+    /** BreadMissileVsSafety.tickLaunchNoclip at level END. */
+    static void levelEnd(Bomb b) {
+        if (b.landed) return;
+        boolean keep = b.tickCount < 8; // EJECT_NOCLIP_TICKS; the rack is clear of the hull in these tests
+        if (keep) { b.noPhysics = true; b.delta[1] -= 0.05; } // ARROW_GRAVITY
+        else b.noPhysics = false;
+    }
+
+    /** BombDropSafe.finishDrop as read: independent of BombReleaseKinematics. */
+    static Bomb spawn(Aircraft a, double k0, int serverTick) {
+        Bomb b = new Bomb();
+        b.k0 = k0;
+        b.pos = a.rackSpawn();
+        double[] pt = mul(a.pointVel(b.pos), 1 / 20.0);
+        if (len(pt) > 25) pt = mul(unit(pt), 25);
+        b.delta = add(add(pt, mul(a.down(), 0.32)), mul(a.hang(), 0.12));
+        b.bornTick = serverTick;
+        return b;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------- the sight
+    /** What the bombsight block entity computes from the server's reads this tick. */
+    static NordenImpact predict(Aircraft a, double[] spawnOverride, double[] platformOverride, double k0, double ty) {
+        double[] sp = spawnOverride != null ? spawnOverride : a.rackSpawn();
+        double[] plat = platformOverride != null ? platformOverride : mul(a.pointVel(sp), 1 / 20.0);
+        if (LEGACY) {
+            // Old code: the existing pure flight law from the spawn with the aircraft velocity only (no rack push, no launch no-clip)
+            double[] r = BombBallistics.impact(sp[0], sp[1], sp[2], plat[0], plat[1], plat[2], ty, k0, 2400);
+            return r == null ? null : new NordenImpact(r[0], ty, r[1], r[2], 0, 0, 0);
+        }
+        return NordenBallistics.release(sp, plat, a.down(), a.hang(), k0, ty, NordenBallistics.PHASE_BLOCK_ENTITY);
+    }
+
+    static final class Scenario {
+        String name; double alt, speed, path, crab, pitchRate, yawRate, rollAmp, accel, ty; BombDrag drag;
+        Scenario(String name, double alt, double speed, double path, double crab, BombDrag drag, double ty) {
+            this.name = name; this.alt = alt; this.speed = speed; this.path = path; this.crab = crab; this.drag = drag; this.ty = ty;
+        }
+        Aircraft plane() {
+            Aircraft a = new Aircraft(ty + alt, speed, path, 25, crab);
+            a.pitchRate = pitchRate; a.yawRate = yawRate; a.rollAmp = rollAmp; a.rollFreq = 2.1; a.accel = accel;
+            return a;
+        }
+        public String toString() {
+            return String.format(Locale.ROOT, "%s[h=%.0f v=%.0f path=%.0f crab=%.0f q=%.1f r=%.1f roll=%.1f %s ty=%.0f]", name, alt, speed,
+                    path, crab, pitchRate, yawRate, rollAmp, drag, ty);
+        }
+    }
+
+    static List<Scenario> scenarios() {
+        List<Scenario> l = new ArrayList<>();
+        double[] alts = {40, 100, 220, 450};
+        double[] speeds = {20, 45, 80, 140, 220};
+        double[] paths = {0, -10, -30, 15};
+        BombDrag[] drags = BombDrag.values();
+        double[] tys = {64, 140};
+        for (double h : alts) for (double s : speeds) for (double p : paths) for (BombDrag d : drags) for (double ty : tys) {
+            if (p > 0 && s < 45) continue; // no slow toss
+            Scenario sc = new Scenario("grid", h, s, p, (Math.abs(h * 7 + s) % 3) * 4 - 4, d, ty);
+            sc.rollAmp = (s % 2 == 0) ? 1.5 : 0.0;
+            l.add(sc);
+        }
+        Scenario dive = new Scenario("pull", 200, 120, -35, 0, BombDrag.NORMAL, 64); dive.pitchRate = 4; l.add(dive);
+        Scenario turn = new Scenario("turn", 150, 90, 0, 3, BombDrag.LOW, 64); turn.yawRate = 3; l.add(turn);
+        Scenario acc = new Scenario("accel", 180, 70, -20, 0, BombDrag.HIGH, 64); acc.accel = 6; l.add(acc);
+        Scenario fast = new Scenario("cap", 300, 560, -5, 0, BombDrag.LOW, 64); l.add(fast);
+        return l;
+    }
+
+    static double pct(List<Double> v, double q) {
+        List<Double> c = new ArrayList<>(v);
+        Collections.sort(c);
+        return c.isEmpty() ? 0 : c.get((int) Math.round((c.size() - 1) * q));
+    }
+
+    static void stats(String name, List<Double> v, String unit) {
+        System.out.printf(Locale.ROOT, "%-34s n=%d median=%.4f p90=%.4f max=%.4f %s%n", name, v.size(), pct(v, .5), pct(v, .9), pct(v, 1), unit);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------- A: prediction
+    /** Release at tick 5; the solver's impact vs the reference entity's. */
+    static void predictionAccuracy() {
+        List<Double> err = new ArrayList<>(), tErr = new ArrayList<>();
+        int none = 0;
+        for (Scenario sc : scenarios()) {
+            Aircraft a = sc.plane();
+            Bomb bomb = null;
+            NordenImpact pred = null;
+            for (int t = 1; t < 3000; t++) {
+                a.tick();
+                if (bomb != null) entityTick(bomb, sc.ty, t);
+                if (t == Math.min(5, releaseTickFor(sc))) { pred = predict(a, null, null, sc.drag.k0, sc.ty); bomb = spawn(a, sc.drag.k0, t); }
+                if (bomb != null) levelEnd(bomb);
+                if (bomb != null && bomb.landed) break;
+            }
+            if (pred == null || bomb == null || !bomb.landed) { none++; check(false, "A no impact " + sc); continue; }
+            double e = Math.hypot(pred.x - bomb.hit[0], pred.z - bomb.hit[2]);
+            err.add(e);
+            tErr.add(Math.abs(pred.ticks - bomb.hitTick));
+            check(e <= 0.05, String.format(Locale.ROOT, "A impact error %.4f > 0.05 %s", e, sc));
+            check(Math.abs(pred.ticks - bomb.hitTick) <= 0.01, "A fall-time error " + sc);
+        }
+        stats("A predicted vs true impact", err, "blocks (gate <= 0.05)");
+        stats("A predicted vs true fall time", tErr, "ticks (gate <= 0.01)");
+        System.out.println("A scenarios without impact: " + none);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------- B: release
+    /** Fly at a target placed by a reference drop at tick 60 + a fractional tick; the sight times the release. */
+    static double[] releaseRun(Scenario sc, double frac, int sticks, int interval, boolean useSync, Random rnd, List<Double> syncErr) {
+        // 1) Place the target: true impact of releases at ticks R-1 and R, interpolated by frac. R is early enough that a diving
+        //    aircraft is still at least half its height over the target.
+        int rt = releaseTickFor(sc);
+        double[] i59 = trueImpactAt(sc, rt - 1), i60 = trueImpactAt(sc, rt);
+        if (i59 == null || i60 == null) return null;
+        double[] target = add(i59, mul(sub(i60, i59), frac));
+        // the stick is centred on the target: the middle of the train falls on it
+        double lead = (sticks - 1) / 2.0 * interval;
+        double[] tgt = target;
+        if (sticks > 1) tgt = add(i59, mul(sub(i60, i59), frac + lead));
+        // 2) Fly it with the sight
+        Aircraft a = sc.plane();
+        List<Bomb> bombs = new ArrayList<>();
+        double[] prevSpawn = null, prevPlat = null;
+        NordenSync sync = new NordenSync();
+        int released = 0, nextAt = -1;
+        double[] out = new double[5];
+        for (int t = 1; t < 4000; t++) {
+            a.tick();
+            for (Bomb b : bombs) entityTick(b, sc.ty, t);
+            // block entity tick: the sight
+            double[] sp = a.rackSpawn();
+            double[] plat = mul(a.pointVel(sp), 1 / 20.0);
+            if (useSync) {
+                double[] eye = a.sight();
+                double[] los = unit(sub(v(tgt[0], sc.ty, tgt[2]), eye));
+                // operator holding the cross: 0.03 deg jitter
+                double j = Math.toRadians(0.03);
+                los = unit(add(los, v(rnd.nextGaussian() * j, rnd.nextGaussian() * j, rnd.nextGaussian() * j)));
+                sync.add(t, eye[1] - sc.ty, los[0], los[1], los[2]);
+                if (sync.solved()) {
+                    double[] truth = mul(a.pointVel(eye), 1 / 20.0);
+                    if (syncErr != null && sync.samples() >= NordenSync.WINDOW)
+                        syncErr.add(Math.hypot(sync.groundVx() - truth[0], sync.groundVz() - truth[2]) / Math.max(1e-6, Math.hypot(truth[0], truth[2])));
+                    // hardcore: the sight's own ground speed and climb; omega x r of the rack is not known to it
+                    plat = v(sync.groundVx(), sync.climb(), sync.groundVz());
+                } else { prevSpawn = sp; prevPlat = null; for (Bomb b : bombs) levelEnd(b); continue; }
+            }
+            if (prevSpawn != null && released < sticks) {
+                // next tick: spawn stepped by its measured displacement, velocity by its measured change (both from the last tick)
+                double[] dsp = sub(sp, prevSpawn), dpl = prevPlat == null ? v(0, 0, 0) : sub(plat, prevPlat);
+                NordenImpact now = predict(a, sp, plat, sc.drag.k0, sc.ty);
+                NordenImpact next = predict(a, add(sp, dsp), add(plat, dpl), sc.drag.k0, sc.ty);
+                NordenReleaseClock.decide(tgt[0], tgt[2], now, next, lead, out);
+                boolean go = released == 0 ? out[0] == NordenReleaseClock.RELEASE : t >= nextAt;
+                if (go) {
+                    bombs.add(spawn(a, sc.drag.k0, t));
+                    released++;
+                    nextAt = t + interval;
+                }
+            }
+            prevSpawn = sp;
+            prevPlat = plat;
+            for (Bomb b : bombs) levelEnd(b);
+            boolean all = released == sticks;
+            for (Bomb b : bombs) all &= b.landed;
+            if (all) break;
+        }
+        if (released < sticks) return null;
+        double sx = 0, sz = 0;
+        for (Bomb b : bombs) { sx += b.hit[0]; sz += b.hit[2]; }
+        sx /= bombs.size(); sz /= bombs.size();
+        double step = len(v(i60[0] - i59[0], 0, i60[2] - i59[2]));
+        return new double[]{Math.hypot(sx - tgt[0], sz - tgt[2]), step};
+    }
+
+    static int releaseTickFor(Scenario sc) {
+        double sink = Math.max(0, -Math.sin(Math.toRadians(sc.path)) * sc.speed / 20.0);
+        int r = sink < 1e-9 ? 60 : (int) Math.floor(sc.alt * 0.5 / sink);
+        return Math.max(3, Math.min(60, r));
+    }
+
+    static double[] trueImpactAt(Scenario sc, int releaseTick) {
+        Aircraft a = sc.plane();
+        Bomb b = null;
+        for (int t = 1; t < 4000; t++) {
+            a.tick();
+            if (b != null) entityTick(b, sc.ty, t);
+            if (t == releaseTick) b = spawn(a, sc.drag.k0, t);
+            if (b != null) { levelEnd(b); if (b.landed) return b.hit; }
+        }
+        return null;
+    }
+
+    static void releaseTiming() {
+        Random rnd = new Random(1102);
+        List<Double> miss = new ArrayList<>(), missOverStep = new ArrayList<>();
+        int n = 0;
+        for (Scenario sc : scenarios()) {
+            if ((n++ % 2) != 0) continue; // half the grid keeps the run short
+            double frac = rnd.nextDouble();
+            double[] r = releaseRun(sc, frac, 1, 0, false, rnd, null);
+            if (r == null) { check(false, "B no release " + sc); continue; }
+            miss.add(r[0]);
+            missOverStep.add(r[0] / Math.max(1e-6, r[1]));
+            double gate = 0.5 * r[1] + 0.25;
+            check(r[0] <= gate, String.format(Locale.ROOT, "B miss %.3f > %.3f (half a tick of impact travel %.3f) %s", r[0], gate, r[1], sc));
+        }
+        stats("B single release miss", miss, "blocks");
+        stats("B miss / impact travel per tick", missOverStep, "(gate <= 0.5 + 0.25 blocks)");
+    }
+
+    static void stickRelease() {
+        Random rnd = new Random(7);
+        List<Double> miss = new ArrayList<>();
+        Scenario[] list = {new Scenario("stick", 150, 60, 0, 0, BombDrag.NORMAL, 64), new Scenario("stick", 300, 110, -10, 4, BombDrag.LOW, 64),
+                new Scenario("stick", 80, 40, 0, 0, BombDrag.HIGH, 140)};
+        for (Scenario sc : list) {
+            double[] r = releaseRun(sc, 0.4, 4, 3, false, rnd, null);
+            if (r == null) { check(false, "C stick no release " + sc); continue; }
+            miss.add(r[0]);
+            double gate = 0.5 * r[1] + 0.6;
+            check(r[0] <= gate, String.format(Locale.ROOT, "C stick centre miss %.3f > %.3f %s", r[0], gate, sc));
+        }
+        stats("C stick (4 x 3 ticks) centre miss", miss, "blocks");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------- D: sync
+    static void syncSolution() {
+        Random rnd = new Random(42);
+        List<Double> rel = new ArrayList<>(), drift = new ArrayList<>();
+        double[][] cases = {{100, 40, 0}, {200, 80, 6}, {300, 120, -8}, {60, 25, 0}, {400, 200, 3}};
+        for (double[] c : cases) {
+            Aircraft a = new Aircraft(64 + c[0], c[1], 0, 30, c[2]);
+            // target well ahead on the track
+            double[] eye0 = a.sight();
+            double[] tgt = add(eye0, mul(v(a.vel[0], 0, a.vel[2]), (c[0] / 20.0)));
+            tgt[1] = 64;
+            NordenSync s = new NordenSync();
+            for (int t = 1; t <= 80; t++) {
+                a.tick();
+                double[] eye = a.sight();
+                double[] los = unit(sub(tgt, eye));
+                double j = Math.toRadians(0.03);
+                los = unit(add(los, v(rnd.nextGaussian() * j, rnd.nextGaussian() * j, rnd.nextGaussian() * j)));
+                s.add(t, eye[1] - 64, los[0], los[1], los[2]);
+            }
+            double tvx = a.vel[0] / 20, tvz = a.vel[2] / 20;
+            double e = Math.hypot(s.groundVx() - tvx, s.groundVz() - tvz) / Math.hypot(tvx, tvz);
+            rel.add(e);
+            double dTrue = NordenSync.driftDeg(tvx, tvz, a.yaw), dEst = NordenSync.driftDeg(s.groundVx(), s.groundVz(), a.yaw);
+            drift.add(Math.abs(dEst - dTrue));
+            check(e <= 0.02, String.format(Locale.ROOT, "D sync ground speed error %.4f > 2%% case h=%.0f v=%.0f", e, c[0], c[1]));
+            check(Math.abs(dEst - dTrue) <= 0.5, String.format(Locale.ROOT, "D drift error %.3f deg > 0.5", Math.abs(dEst - dTrue)));
+            check(Math.abs(dTrue + c[2]) < 1e-6, "D drift equals -crab (heading = track + crab)");
+        }
+        stats("D sync ground-speed error", rel, "fraction (gate <= 0.02)");
+        stats("D sync drift error", drift, "deg (gate <= 0.5)");
+        // the LOS-rate law itself: V = h * dθ/dt / sin²θ along track
+        double h = 200, vg = 3.0, d0 = 600;
+        double th0 = Math.atan2(h, d0), th1 = Math.atan2(h, d0 - vg);
+        double vRate = h * (th1 - th0) / Math.pow(Math.sin((th0 + th1) / 2), 2);
+        check(Math.abs(vRate - vg) / vg < 1e-3, "D LOS-rate identity V = h theta' / sin^2 theta");
+        System.out.printf(Locale.ROOT, "D LOS-rate identity: V=%.5f from theta rate (true %.5f)%n", vRate, vg);
+    }
+
+    /** Hardcore: the sight times the release with its own synced ground speed instead of the VS velocity. */
+    static void syncRelease() {
+        Random rnd = new Random(11);
+        List<Double> miss = new ArrayList<>(), se = new ArrayList<>();
+        Scenario[] list = {new Scenario("sync", 120, 45, 0, 0, BombDrag.NORMAL, 64), new Scenario("sync", 220, 80, 0, 5, BombDrag.LOW, 64),
+                new Scenario("sync", 80, 30, 0, -3, BombDrag.HIGH, 64), new Scenario("sync", 300, 120, 0, 0, BombDrag.NORMAL, 140)};
+        for (Scenario sc : list) {
+            double[] r = releaseRun(sc, 0.5, 1, 0, true, rnd, se);
+            if (r == null) { check(false, "E sync no release " + sc); continue; }
+            miss.add(r[0]);
+            double gate = 0.5 * r[1] + 1.5;
+            check(r[0] <= gate, String.format(Locale.ROOT, "E synced release miss %.3f > %.3f %s", r[0], gate, sc));
+        }
+        stats("E synced (hardcore) release miss", miss, "blocks (gate <= half tick + 1.5)");
+        stats("E sync speed error during the run", se, "fraction");
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------- F: clock
+    static void clockUnits() {
+        double[] out = new double[5];
+        NordenImpact now = new NordenImpact(0, 64, 0, 100, 0, -1, 0), next = new NordenImpact(0, 64, 4, 100, 0, -1, 0);
+        NordenReleaseClock.decide(0, 40, now, next, 0, out);
+        check(out[0] == NordenReleaseClock.WAIT && Math.abs(out[1] - 10) < 1e-9, "F 40 blocks ahead at 4/tick = 10 ticks, wait");
+        NordenReleaseClock.decide(0, 1.9, now, next, 0, out);
+        check(out[0] == NordenReleaseClock.RELEASE, "F within half a tick: release");
+        NordenReleaseClock.decide(0, 2.1, now, next, 0, out);
+        check(out[0] == NordenReleaseClock.WAIT, "F just over half a tick: wait for the next tick");
+        NordenReleaseClock.decide(0, -12, now, next, 0, out);
+        check(out[0] == NordenReleaseClock.LATE, "F target behind the impact point: late, no release");
+        NordenReleaseClock.decide(3, 20, now, next, 0, out);
+        check(Math.abs(out[3] - -3) < 1e-9 || Math.abs(out[3] - 3) < 1e-9, "F cross-track magnitude");
+        // moving south (+z): right of the track is west (-x)
+        NordenReleaseClock.decide(-3, 20, now, next, 0, out);
+        check(out[3] > 0, "F target west of a southbound track is right of it");
+        NordenReleaseClock.decide(0, 20, now, next, 3, out);
+        check(Math.abs(out[1] - 2) < 1e-9, "F lead shifts the release earlier");
+    }
+
+    public static void main(String[] args) {
+        System.out.println(LEGACY ? "== LEGACY predictor (BombBallistics.impact from the aircraft velocity) ==" : "== NB-1 solver ==");
+        predictionAccuracy();
+        releaseTiming();
+        stickRelease();
+        syncSolution();
+        syncRelease();
+        clockUnits();
+        System.out.printf(Locale.ROOT, "%s %d/%d%n", fails == 0 ? "PASS" : "FAIL", checks - fails, checks);
+        System.exit(fails == 0 ? 0 : 1);
+    }
+}
