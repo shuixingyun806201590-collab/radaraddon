@@ -60,6 +60,7 @@ public final class CraneLiftOps {
 	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 
 	private static final Map<Entity, Vec3> LAST_HOOK = new WeakHashMap<>();
+	private static final Map<Entity, Vec3> LAST_HOOK_WORLD = new WeakHashMap<>();
 	private static final Map<Entity, Set<Long>> PUBLISHED = new WeakHashMap<>();
 	private static final Map<Entity, Boolean> TAKING_UP = new WeakHashMap<>();
 
@@ -126,6 +127,10 @@ public final class CraneLiftOps {
 		Vec3 p = hook.toGlobalVector(VecHelper.getCenterOf(BlockPos.ZERO).add(0.0, -CraneRopeOps.HOOK_EYE_DOWN, 0.0), 1.0F);
 		Vec3 last = LAST_HOOK.put(hook, p);
 		Vec3 vel = last == null ? Vec3.ZERO : p.subtract(last).scale(20.0);
+		// the same point in the world (the crane's ship may not be in the physics step: then this is what pulls)
+		Vec3 pw = crane == null ? p : VsPhysics.pointToWorld(crane, p, false);
+		Vec3 lastW = pw == null ? null : LAST_HOOK_WORLD.put(hook, pw);
+		Vec3 velW = pw == null || lastW == null ? Vec3.ZERO : pw.subtract(lastW).scale(20.0);
 		Map<Long, List<CraneRopeLeg>> byCraft = new HashMap<>();
 		if (ctrl != null) {
 			for (CraneRopeLeg leg : ctrl.ropes()) {
@@ -150,17 +155,16 @@ public final class CraneLiftOps {
 				at[i] = wv(legs.get(i).attach);
 				len[i] = legs.get(i).length;
 			}
-			CraneLoadRegistry.publish(id, hook.getUUID(), new CraneLoadLink(craneId, wv(p), wv(vel), at, len, now));
+			CraneLoadRegistry.publish(id, hook.getUUID(), new CraneLoadLink(craneId, wv(p), wv(vel), pw == null ? null : wv(pw),
+					wv(velW), at, len, now));
 			boolean inducer = VsCraneLoadInducer.getOrCreate(craft) != null;
 			probe(level, hook, ctrl, crane, craneId, craft, id, legs, p, inducer, now);
 			if (crane != null) {
 				VsDeckInducer.getOrCreate(crane);
 			}
-			// every tick: cheap unless QoS froze it (then thawed at once); a manual / invalid freeze is left alone
+			// every tick: cheap unless QoS froze it (then thawed at once); a manual / invalid freeze is left alone. The
+			// crane's own ship is left as it is: parked / frozen it is a fixed base (the world hook point pulls then)
 			VsPhysics.wake(craft);
-			if (crane != null) {
-				VsPhysics.wake(crane);
-			}
 			now_.add(id);
 			crafts.add(id);
 		}
@@ -325,6 +329,7 @@ public final class CraneLiftOps {
 	public static void onServerStopped(ServerStoppedEvent event) {
 		CraneLoadRegistry.clear();
 		LAST_HOOK.clear();
+		LAST_HOOK_WORLD.clear();
 		PUBLISHED.clear();
 		TAKING_UP.clear();
 	}

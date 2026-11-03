@@ -49,19 +49,23 @@ public final class CraneLoadStep {
 			WheelVec hookFrame = link.hook.addScaled(link.hookVel, ahead);
 			WheelVec hookW, hookV;
 			double mA;
-			if (link.craneShip <= 0) {
-				hookW = hookFrame;
-				hookV = link.hookVel;
-				mA = 0.0;
-			} else {
-				WheelBodyState a = DeckRegistry.snapshot(link.craneShip, now);
-				if (a == null) {
-					if (diag != null) diag[D_NO_SNAPSHOT]++;
-					continue;
-				}
+			long reactShip = 0;
+			WheelBodyState a = link.craneShip <= 0 ? null : DeckRegistry.snapshot(link.craneShip, now);
+			if (a != null) {
 				hookW = a.toWorld(hookFrame);
 				hookV = a.pointVelocity(hookW).add(a.dirToWorld(link.hookVel));
 				mA = a.mass();
+				reactShip = link.craneShip;
+			} else if (link.craneShip <= 0 || link.hookWorld != null) {
+				// a crane on the ground, or on a ship the physics does not step (parked / static / frozen: it does not move,
+				// so it is infinitely heavy and takes no reaction) - the main thread's world hook point
+				if (link.craneShip > 0 && diag != null) diag[D_NO_SNAPSHOT]++;
+				hookW = link.craneShip <= 0 ? hookFrame : link.hookWorld.addScaled(link.hookWorldVel, ahead);
+				hookV = link.craneShip <= 0 ? link.hookVel : link.hookWorldVel;
+				mA = 0.0;
+			} else {
+				if (diag != null) diag[D_NO_SNAPSHOT]++;
+				continue;
 			}
 			double mEff = CraneRopeMath.reducedMass(mA, mB);
 			if (diag != null) diag[D_MEFF] = mEff;
@@ -87,8 +91,8 @@ public final class CraneLoadStep {
 				if (!f.finite()) continue;
 				force = force.add(f);
 				torque = torque.add(at.sub(b.com()).cross(f));
-				if (link.craneShip > 0 && n < rShip.length) {
-					rShip[n] = link.craneShip;
+				if (reactShip > 0 && n < rShip.length) {
+					rShip[n] = reactShip;
 					rForce[n] = f;
 					rPoint[n] = hookW;
 					n++;
