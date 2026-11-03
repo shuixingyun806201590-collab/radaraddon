@@ -1,0 +1,206 @@
+package com.yourname.radaraddon.crane;
+
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.simibubi.create.content.contraptions.Contraption;
+import com.simibubi.create.foundation.utility.VecHelper;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity;
+import com.yourname.radaraddon.ordnance.OrdinanceTelNestControl;
+import com.yourname.radaraddon.ordnance.OrdinanceTelNestOps;
+import com.yourname.radaraddon.vehicle.wheel.WheelVec;
+import com.yourname.radaraddon.vs2.CraneLoadContact;
+import com.yourname.radaraddon.vs2.CraneLoadLink;
+import com.yourname.radaraddon.vs2.CraneLoadRegistry;
+import com.yourname.radaraddon.vs2.VsCraneLoadInducer;
+import com.yourname.radaraddon.vs2.VsDeckInducer;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+
+/**
+ * LIFT-2, main thread (server, every tick of a running primary turret): for each hook holding VS craft, publish the
+ * hook point (crane frame) and its velocity with every rope to CraneLoadRegistry, make sure the craft carries a
+ * {@link VsCraneLoadInducer} (it pulls) and a crane ship a {@link VsDeckInducer} (it takes the reaction and publishes
+ * the snapshot the inducer needs), keep both awake (QoS auto freeze), and sample pseudo-contact: the crane's own
+ * Create blocks that sit inside a lifted craft (VS does not collide them) push it out instead of letting two bodies jam
+ * together. A hook that lets go withdraws its links; a crane that stops ticking goes stale in 250 ms. Top-level class.
+ */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class CraneLiftOps {
+
+	/** Most crane blocks sampled per lifted craft per tick (pseudo-contact). */
+	static final int CONTACT_SAMPLES = 768;
+	/** A rope this much shorter than its length counts as slack (blocks). */
+	static final double SLACK = 0.3;
+
+	private static final Map<Entity, Vec3> LAST_HOOK = new WeakHashMap<>();
+	private static final Map<Entity, Set<Long>> PUBLISHED = new WeakHashMap<>();
+
+	private CraneLiftOps() {}
+
+	public static void tick(OrdinanceTelBlockEntity tel) {
+		Level level = tel.getLevel();
+		AbstractContraptionEntity root = tel.getMovedContraption();
+		if (level == null || level.isClientSide() || root == null) {
+			return;
+		}
+		try {
+			Object crane = VsPhysics.shipAt(level, tel.getBlockPos());
+			long craneId = crane == null ? 0L : VsPhysics.shipId(crane);
+			long now = System.nanoTime();
+			Set<Long> crafts = new HashSet<>();
+			for (AbstractContraptionEntity hook : OrdinanceTelNestOps.hookLevels(root)) {
+				publishHook(level, hook, crane, craneId, now, crafts);
+			}
+			for (long id : crafts) {
+				contact(level, root, crane, craneId, id, now);
+			}
+		} catch (Throwable t) {
+			OrdinanceTelNestOps.warnLift(t);
+		}
+	}
+
+	private static void publishHook(Level level, AbstractContraptionEntity hook, @Nullable Object crane, long craneId, long now,
+			Set<Long> crafts) {
+		OrdinanceTelNestControl ctrl = OrdinanceTelNestOps.controlOf(hook);
+		Set<Long> before = PUBLISHED.computeIfAbsent(hook, k -> new HashSet<>());
+		Set<Long> now_ = new HashSet<>();
+		Vec3 p = hook.toGlobalVector(VecHelper.getCenterOf(BlockPos.ZERO).add(0.0, -CraneRopeOps.HOOK_EYE_DOWN, 0.0), 1.0F);
+		Vec3 last = LAST_HOOK.put(hook, p);
+		Vec3 vel = last == null ? Vec3.ZERO : p.subtract(last).scale(20.0);
+		Map<Long, List<CraneRopeLeg>> byCraft = new HashMap<>();
+		if (ctrl != null) {
+			for (CraneRopeLeg leg : ctrl.ropes()) {
+				byCraft.computeIfAbsent(leg.shipId, k -> new ArrayList<>()).add(leg);
+			}
+		}
+		for (Map.Entry<Long, List<CraneRopeLeg>> e : byCraft.entrySet()) {
+			long id = e.getKey();
+			List<CraneRopeLeg> legs = e.getValue();
+			Object craft = VsPhysics.shipAt(level, BlockPos.containing(legs.get(0).attach));
+			if (craft == null || VsPhysics.shipId(craft) != id || id == craneId) {
+				// unloaded (keeps its ropes) or not a valid load
+				continue;
+			}
+			WheelVec[] at = new WheelVec[legs.size()];
+			double[] len = new double[legs.size()];
+			for (int i = 0; i < legs.size(); i++) {
+				at[i] = wv(legs.get(i).attach);
+				len[i] = legs.get(i).length;
+			}
+			CraneLoadRegistry.publish(id, hook.getUUID(), new CraneLoadLink(craneId, wv(p), wv(vel), at, len, now));
+			VsCraneLoadInducer.getOrCreate(craft);
+			if (crane != null) {
+				VsDeckInducer.getOrCreate(crane);
+			}
+			// every tick: cheap unless QoS froze it (then thawed at once); a manual / invalid freeze is left alone
+			VsPhysics.wake(craft);
+			if (crane != null) {
+				VsPhysics.wake(crane);
+			}
+			now_.add(id);
+			crafts.add(id);
+		}
+		for (long gone : before) {
+			if (!now_.contains(gone)) {
+				CraneLoadRegistry.withdraw(gone, hook.getUUID());
+			}
+		}
+		before.clear();
+		before.addAll(now_);
+	}
+
+	/**
+	 * Pseudo-contact: the crane's Create blocks (every level) whose centres lie inside the lifted craft's voxels; the
+	 * push points from them to the craft's centre of mass. Bounded samples; reads only.
+	 */
+	private static void contact(Level level, AbstractContraptionEntity root, @Nullable Object crane, long craneId, long craftId,
+			long now) {
+		Object craft = VsPhysics.loadedShipById(level, craftId);
+		AABB box = craft == null ? null : VsPhysics.worldBounds(craft);
+		Vec3 com = craft == null ? null : VsPhysics.worldPos(craft);
+		if (box == null || com == null) {
+			return;
+		}
+		box = box.inflate(0.25);
+		List<AbstractContraptionEntity> levels = new ArrayList<>();
+		levels.add(root);
+		levels.addAll(OrdinanceTelNestOps.tree(root));
+		int inside = 0, samples = 0;
+		Vec3 sum = Vec3.ZERO;
+		for (AbstractContraptionEntity n : levels) {
+			Contraption c = n.getContraption();
+			if (c == null || c.getBlocks() == null) {
+				continue;
+			}
+			for (BlockPos local : c.getBlocks().keySet()) {
+				if (samples++ >= CONTACT_SAMPLES) {
+					break;
+				}
+				Vec3 p = n.toGlobalVector(VecHelper.getCenterOf(local), 1.0F);
+				if (crane != null) {
+					p = VsPhysics.pointToWorld(crane, p, false);
+				}
+				if (p == null || !box.contains(p) || !WorldShipRayClip.hasCollisionVoxel(level, p, craftId)) {
+					continue;
+				}
+				inside++;
+				Vec3 away = com.subtract(p);
+				if (away.lengthSqr() > 1.0E-6) {
+					sum = sum.add(away.normalize());
+				}
+			}
+		}
+		CraneLoadRegistry.contact(craftId, inside == 0 || sum.lengthSqr() < 1.0E-9 ? null
+				: new CraneLoadContact(wv(sum.normalize()), inside, craneId, now));
+	}
+
+	/**
+	 * Lowering with ropes on a craft that is resting (every rope slack by more than {@link #SLACK}): stop paying out, so
+	 * the hook does not pile onto the craft it has just set down. Server.
+	 */
+	public static boolean loadResting(Level level, BlockPos telPos, Entity hook, OrdinanceTelNestControl ctrl) {
+		if (ctrl.ropes().isEmpty()) {
+			return false;
+		}
+		Vec3 h = CraneRopeOps.hookWorld(level, telPos, hook);
+		if (h == null) {
+			return false;
+		}
+		for (CraneRopeLeg leg : ctrl.ropes()) {
+			Object craft = VsPhysics.shipAt(level, BlockPos.containing(leg.attach));
+			Vec3 w = craft == null ? null : VsPhysics.pointToWorld(craft, leg.attach, false);
+			if (w == null || h.distanceTo(w) >= leg.length - SLACK) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	@SubscribeEvent
+	public static void onServerStopped(ServerStoppedEvent event) {
+		CraneLoadRegistry.clear();
+		LAST_HOOK.clear();
+		PUBLISHED.clear();
+	}
+
+	private static WheelVec wv(Vec3 v) {
+		return new WheelVec(v.x, v.y, v.z);
+	}
+}

@@ -385,6 +385,7 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 			OrdinanceTelGunner.tick(this);
 			syncNest(level.getGameTime());
 			com.yourname.radaraddon.crane.CraneRopeOps.tick(this);
+			com.yourname.radaraddon.crane.CraneLiftOps.tick(this);
 			if (getSpeed() != 0.0F && !kineticAiming() && level.getGameTime() % KINETIC_RESYNC == 0L && kineticDrive()) {
 				// KD-1 free spin: clients integrate the shaft speed; a periodic angle packet keeps them from drifting
 				sendData();
