@@ -66,6 +66,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -1747,14 +1748,83 @@ public final class OrdinanceTelNestOps {
 			}
 			float next = Math.min(Math.min(ctrl.target(), ctrl.max()),
 					len + TelescopicBoomMath.clampSlew(ctrl.slew()) / 20.0F);
-			// world down in the turret's frame (on a VS ship: the ship's down)
-			if (blockedAlong(world, host, child, new Vec3(0, -1, 0), next - len)) {
+			// world down in the turret's frame (on a VS ship: the ship's down); then what that frame cannot see
+			if (blockedAlong(world, host, child, new Vec3(0, -1, 0), next - len)
+					|| hoistShipBlocked(world, host, child, ctrl, next - len)) {
 				ctrl.setForwardLimit(len);
 				ctrl.stopHere();
 			}
 		} catch (Throwable t) {
 			warnOnce("hoist tick", t);
 		}
+	}
+
+	/** Most bottom samples rayed per lowering step (LIFT-1). */
+	private static final int HOIST_RAYS = 64;
+
+	/**
+	 * LIFT-1: what the turret-frame probe cannot see - VS craft under any hook, and the ground / water under a crane that
+	 * stands on a VS ship (its frame is that ship's shipyard, where only the ship itself exists). Bottom samples of the
+	 * hook level and what hangs on it go to the world (the crane ship's transform) and are rayed along the turret's down
+	 * with WorldShipRayClip, skipping the crane's own ship; a hit on a craft this hook's ropes hold does not count (it is
+	 * being set down), only the world under it. Server, reads only.
+	 */
+	static boolean hoistShipBlocked(Level world, AbstractContraptionEntity host, ControlledContraptionEntity child,
+			OrdinanceTelNestControl ctrl, float delta) {
+		OrdinanceTelBlockEntity tel = primaryOf(rootOf(host));
+		if (tel == null) {
+			return false;
+		}
+		Object crane = VsPhysics.shipAt(world, tel.getBlockPos());
+		long skip = crane == null ? -1L : VsPhysics.shipId(crane);
+		Vec3 down = crane == null ? new Vec3(0, -1, 0) : VsPhysics.directionToWorld(crane, new Vec3(0, -1, 0), false);
+		if (down == null || down.lengthSqr() < 1.0E-6) {
+			return false;
+		}
+		down = down.normalize();
+		Set<Long> held = new HashSet<>();
+		for (com.yourname.radaraddon.crane.CraneRopeLeg leg : ctrl.ropes()) {
+			held.add(leg.shipId);
+		}
+		List<AbstractContraptionEntity> movers = new ArrayList<>();
+		movers.add(child);
+		movers.addAll(tree(child));
+		int rays = 0;
+		for (AbstractContraptionEntity n : movers) {
+			Contraption c = n.getContraption();
+			if (c == null || c.getBlocks() == null) {
+				continue;
+			}
+			for (BlockPos local : c.getBlocks().keySet()) {
+				if (rays >= HOIST_RAYS) {
+					return false;
+				}
+				if (c.getBlocks().containsKey(local.below())) {
+					continue;
+				}
+				rays++;
+				Vec3 p = n.toGlobalVector(VecHelper.getCenterOf(local).add(0.0, -0.45, 0.0), 1.0F);
+				if (crane != null) {
+					p = VsPhysics.pointToWorld(crane, p, false);
+				}
+				if (p == null) {
+					continue;
+				}
+				Vec3 to = p.add(down.scale(delta + TelescopicBoomMath.PROBE));
+				com.yourname.radaraddon.vs2.WorldShipRayHit hit = com.yourname.radaraddon.vs2.WorldShipRayClip.clip(world, p, to, skip);
+				if (hit == null || hit.miss()) {
+					continue;
+				}
+				if (hit.kind() == com.yourname.radaraddon.vs2.WorldShipRayKind.SHIP && held.contains(hit.shipId())) {
+					com.yourname.radaraddon.vs2.WorldShipRayHit w = com.yourname.radaraddon.vs2.WorldShipRayClip.clipWorld(world, p, to);
+					if (w == null || w.miss()) {
+						continue;
+					}
+				}
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1842,6 +1912,29 @@ public final class OrdinanceTelNestOps {
 			};
 			ctrl.setTarget(toMax ? ctrl.max() : ctrl.min());
 		}
+	}
+
+	/** LIFT: the controller of a nested level (null if none yet). */
+	@Nullable
+	public static OrdinanceTelNestControl controlOf(@Nullable Entity e) {
+		return e == null ? null : TEL.get(e);
+	}
+
+	/** LIFT: the hook levels of a turret tree (server and client). */
+	public static List<ControlledContraptionEntity> hookLevels(@Nullable AbstractContraptionEntity root) {
+		List<ControlledContraptionEntity> out = new ArrayList<>();
+		for (AbstractContraptionEntity p : tree(root)) {
+			OrdinanceTelNestControl ctrl = TEL.get(p);
+			if (p instanceof ControlledContraptionEntity c && (ctrl != null && ctrl.hoist() || hoistLevel(c))) {
+				out.add(c);
+			}
+		}
+		return out;
+	}
+
+	/** LIFT rope failures: logged once. */
+	public static void warnLift(Throwable t) {
+		warnOnce("crane rope", t);
 	}
 
 	/** Drive block failures: logged once (the block keeps trying next tick). */

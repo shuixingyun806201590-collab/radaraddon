@@ -221,7 +221,10 @@ public final class OrdinanceTelGunner {
                 return;
             }
             LAST_HOOK.put(p.getUUID(), now);
-            OrdinanceTelCargoOps.toggle(root, p);
+            // LIFT: ropes on a VS craft are let go first; with none, the C2 grab / release of blocks
+            if (!com.yourname.radaraddon.crane.CraneRopeOps.releaseAll(root, p)) {
+                OrdinanceTelCargoOps.toggle(root, p);
+            }
             return;
         }
         if (action != FIRE || RELEASED.contains(p.getUUID())) {
