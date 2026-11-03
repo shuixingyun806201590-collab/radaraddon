@@ -21,7 +21,7 @@ PKG = 'com/yourname/radaraddon/'
 FILES = [PKG + 'munition/BombDrag.java', PKG + 'munition/BombBallistics.java', PKG + 'munition/BombReleaseKinematics.java',
          PKG + 'firecontrol/norden/NordenBallistics.java', PKG + 'firecontrol/norden/NordenImpact.java',
          PKG + 'firecontrol/norden/NordenReleaseClock.java', PKG + 'firecontrol/norden/NordenSync.java',
-         PKG + 'firecontrol/norden/NordenGround.java']
+         PKG + 'firecontrol/norden/NordenGround.java', PKG + 'firecontrol/norden/NordenCcip.java']
 TEST = ROOT / 'tools/ai/norden-tests/NordenChecks.java'
 
 MUTATIONS = [
@@ -49,6 +49,10 @@ MUTATIONS = [
      'double h = g.at(x, z);', 'double h = g.at(0, 0);'),
     ('terrain: no bisection', PKG + 'firecontrol/norden/NordenBallistics.java',
      'for (int it = 0; it < 12; it++) {', 'for (int it = 0; it < 0; it++) {'),
+    ('CCIP: packet release taken as a block-entity tick release', PKG + 'firecontrol/norden/NordenCcip.java',
+     'PHASE = NordenBallistics.PHASE_BEFORE_ENTITIES;', 'PHASE = NordenBallistics.PHASE_BLOCK_ENTITY;'),
+    ('CCIP: cluster burst one tick early', PKG + 'firecontrol/norden/NordenBallistics.java',
+     'if (burstAge > 0 && age >= burstAge)', 'if (burstAge > 0 && age >= burstAge - 1)'),
 ]
 
 
@@ -82,7 +86,7 @@ def main():
     summary = out_l.strip().splitlines()[-1] if out_l.strip() else ''
     print(f'legacy predictor: exit={code_l} {summary} (expected FAIL); first: {fails[0] if fails else "-"}')
     for l in out_l.splitlines():
-        if l.startswith(('A predicted', 'B single', 'C stick')):
+        if l.startswith(('A predicted', 'B single', 'C stick', 'H CCIP flat', 'H CCIP hills')):
             print('  legacy', l)
     legacy_ok = code_l == 1
     killed = 0

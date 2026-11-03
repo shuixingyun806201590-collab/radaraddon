@@ -31,7 +31,8 @@ import java.util.PriorityQueue;
 public final class ClusterSubOps {
 
 	private static final int COUNT = 6;
-	private static final int AIRBURST_TICKS = 30;
+	/** Entity ticks before a rack canister opens in the air (CCIP-1 reads it for the burst point). */
+	public static final int AIRBURST_TICKS = 30;
 	private static final Map<ServerLevel, PriorityQueue<ClusterSubDetonation>> PENDING = new IdentityHashMap<>();
 
 	private ClusterSubOps() {}
