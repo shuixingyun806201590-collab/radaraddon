@@ -42,7 +42,9 @@ public final class CityParams {
             /** CITY-10: the templates in their own colours, no gardens, one road and square paving everywhere. */
             MUT_PLAIN_GROUNDS = 16,
             /** CITY-11: no identity - no walls, no signature landmark, no extra mills, no gasworks; the plain style everywhere. */
-            MUT_NO_IDENTITY = 17;
+            MUT_NO_IDENTITY = 17,
+            /** CITY-12: one skyline everywhere - the first design of every landmark, limes only. */
+            MUT_ONE_SKYLINE = 18;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */

@@ -48,6 +48,8 @@ public final class CityPlan {
     public String character = "";
     /** CITY-11: the town's name, kind (CityIdentity.TYPES) and province (CityIdentity.PROVINCES). */
     public String name = "", kind = "", province = "";
+    /** CITY-12: the town's landmark designs and tree kinds, for the checks and the log. */
+    public String skyline = "";
     /** CITY-11 round 2: a fortress town's fort ruin: its star's columns; its ground with the open ground round it (not the
      *  town's); its middle, level and the length of its footpath to a street. */
     public final java.util.Set<Long> fort = new java.util.HashSet<>(), fortZone = new java.util.HashSet<>();

@@ -75,8 +75,17 @@ public final class CityPlanner {
         plan.province = CityIdentity.PROVINCES[province];
         plan.character = CityAngled.PALETTES[palOrder[0]][0] + "/" + CityAngled.PALETTES[palOrder[1]][0] + " " + CityAngled.ROOFS[favRoof]
                 + " | walls " + WALLS[wallTown] + ", roofs " + ROOFS_T[roofTown] + ", trim " + (quartzTown ? "quartz" : "sandstone") + ", road " + ROADS[roadStyle] + ", square " + SQUARES[squareStyle];
-        plan.character = CityAngled.PALETTES[palOrder[0]][0] + "/" + CityAngled.PALETTES[palOrder[1]][0] + " " + CityAngled.ROOFS[favRoof]
-                + " | walls " + WALLS[wallTown] + ", roofs " + ROOFS_T[roofTown] + ", trim " + (quartzTown ? "quartz" : "sandstone") + ", road " + ROADS[roadStyle] + ", square " + SQUARES[squareStyle];
+        // CITY-12: the skyline's designs and the street trees, by the province and the seed (no draw on drng: colours unchanged)
+        boolean one = p.mut(CityParams.MUT_ONE_SKYLINE);
+        towerDesign = one ? 0 : CityIdentity.pick(CityIdentity.TOWER, province, seed, 0);
+        lightDesign = one ? 0 : CityIdentity.pick(CityIdentity.LIGHT, province, seed, 1);
+        millFirst = one ? 0 : CityIdentity.pick(CityIdentity.MILL, province, seed, 2);
+        millSecond = one ? 0 : CityIdentity.MILL[province][CityIdentity.MILL[province][0] == millFirst ? 1 : 0];
+        waterDesign = one ? 0 : CityIdentity.pick(CityIdentity.WATER, province, seed, 3);
+        treeMain = one ? CityIdentity.LINDE : CityIdentity.pick(CityIdentity.TREE, province, seed, 4);
+        treeSecond = one ? CityIdentity.LINDE : CityIdentity.TREE[province][CityIdentity.TREE[province][0] == treeMain ? 1 : 0];
+        plan.skyline = "tower " + CityLandmarks.TOWERS[towerDesign] + ", lighthouse " + CityLandmarks.LIGHTS[lightDesign] + ", mills " + CityAngled.MILLS[millFirst] + "/" + CityAngled.MILLS[millSecond]
+                + ", water tower " + CityAngled.WATERS[waterDesign] + ", trees " + CityIdentity.TREES[treeMain] + "/" + CityIdentity.TREES[treeSecond];
     }
 
     /** CITY-10: wall bricks (red, dark clinker, yellow), roofs (deepslate, blackstone, red nether brick, clay), roads, squares. */
@@ -148,7 +157,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 15;  // CITY-11 round 2: a fortress town not walled in; its star fort ruin on the high ground at the edge
+    public static final int VERSION = 16;  // CITY-12: landmark designs (towers, lighthouses, mills, water towers) and street tree kinds by province and seed
 
     private void run(double entry) {
         ponds();
@@ -1331,20 +1340,13 @@ public final class CityPlanner {
         return placed;
     }
 
-    /** A street tree: trunk and a rounded crown (persistent leaves). */
+    /** A street tree of the town's kind (CITY-12). */
     private void tree(int x, int y, int z) {
-        for (int k = 0; k < 4; k++) plan.set(x, y + k, z, "minecraft:oak_log[axis=y]");
-        for (int dx = -2; dx <= 2; dx++)
-            for (int dz = -2; dz <= 2; dz++)
-                for (int dy = 3; dy <= 6; dy++) {
-                    int d = dx * dx + dz * dz + (dy - 4) * (dy - 4);
-                    if (d > 6 || (dx == 0 && dz == 0 && dy < 5)) continue;
-                    long c = CityPlan.cell(x + dx, z + dz);
-                    if (plan.street.containsKey(c) && plan.streetKind.get(c) != 1 && dy < 6) continue;   // keep 5 clear over the carriageway
-                    if (lots.contains(c) || t.blocked(x + dx, z + dz) || !inside(x + dx, z + dz) || (t.wet(x + dx, z + dz) && !plan.ponds.contains(c))) continue;
-                    String cur = plan.get(x + dx, y + dy, z + dz);
-                    if (cur == null || CityPlan.AIR.equals(cur)) plan.set(x + dx, y + dy, z + dz, "minecraft:oak_leaves[distance=1,persistent=true]");
-                }
+        tree(x, y, z, treeMain);
+    }
+
+    private void tree(int x, int y, int z, int kind) {
+        CityTrees.tree(plan, x, y, z, kind, c -> { int qx = CityPlan.cellX(c), qz = CityPlan.cellZ(c); return !lots.contains(c) && !t.blocked(qx, qz) && inside(qx, qz) && !(t.wet(qx, qz) && !plan.ponds.contains(c)); });
     }
 
 
@@ -3287,12 +3289,20 @@ public final class CityPlanner {
     private final List<double[]> specials = new ArrayList<>();
     /** CITY-11: a market town's extra mills stand on the rim (the frontage within 4 of the edge is not the town's street wall). */
     private boolean edgeMills;
+    /** CITY-12: the town's designs (CityLandmarks.TOWERS, LIGHTS; CityAngled.MILLS, WATERS; the mills alternate first and second), its street and garden trees. */
+    private int towerDesign, lightDesign, millFirst, millSecond, waterDesign, treeMain, treeSecond, millsBuilt;
 
     private boolean placeSpecial(int kind, int hw) {
         if (p.mut(CityParams.MUT_NO_LANDMARKS)) return false;
         int w = hw + p.pavement;
         // 1 windmill, 2 water tower, 3 town tower with spire, 4 lighthouse, 5 gasworks (CITY-11): footprint, door radius, where
         double rad = new double[]{0, 5.7, 4.7, 4.8, 4.8, 11.5}[kind], body = new double[]{0, 4.6, 3.1, 4.4, 3.2, 7.3}[kind];
+        // CITY-12: its design (the same round site for each; the door's radius its own)
+        int design = kind == 1 ? (millsBuilt % 2 == 0 ? millFirst : millSecond) : kind == 2 ? waterDesign : kind == 3 ? towerDesign : kind == 4 ? lightDesign : 0;
+        if (kind == 1) body = CityAngled.millBody(design);
+        else if (kind == 2) body = CityAngled.waterBody(design);
+        else if (kind == 3) body = CityLandmarks.towerBody(design);
+        else if (kind == 4) body = CityLandmarks.lightBody(design);
         double rMin = new double[]{0, edgeMills ? 0.82 : 0.7, 0.3, 0.0, 0.15, 0.4}[kind], rMax = new double[]{0, 1.0, 0.65, 0.5, 1.0, 0.95}[kind];   // mills out at the edge, where houses fit worst
         // a market town's tower between its inner and outer streets: in the plain grid's tight core blocks a round plan broke a
         // whole block's street wall (plain frontage 69% -> 65% in the core, 66% out here)
@@ -3386,15 +3396,16 @@ public final class CityPlanner {
                     String spireRoof = new String[]{"minecraft:deepslate_tiles", "minecraft:waxed_oxidized_copper", "minecraft:waxed_oxidized_copper", "minecraft:polished_blackstone_bricks"}[province];
                     int height;
                     switch (kind) {
-                        case 1: height = CityAngled.windmill(plan, cells, ccx, ccz, floor, facing, dx, dz, step[0], step[1]); break;
-                        case 2: height = CityAngled.waterTower(plan, cells, ccx, ccz, floor, facing, dx, dz); break;
-                        case 3: height = CityLandmarks.spire(plan, cells, ccx, ccz, floor, facing, dx, dz, pal[1], pal[3], spireRoof); break;
-                        case 4: height = CityLandmarks.lighthouse(plan, cells, ccx, ccz, floor, facing, dx, dz); break;
+                        case 1: height = CityAngled.mill(design, plan, cells, ccx, ccz, floor, facing, dx, dz, step[0], step[1]); millsBuilt++; break;
+                        case 2: height = CityAngled.water(design, plan, cells, ccx, ccz, floor, facing, dx, dz); break;
+                        case 3: height = CityLandmarks.tower(design, plan, cells, ccx, ccz, floor, facing, dx, dz, pal[1], pal[3], design == CityLandmarks.ZADELDAK ? "minecraft:deepslate_tiles" : spireRoof); break;
+                        case 4: height = CityLandmarks.light(design, plan, cells, ccx, ccz, floor, facing, dx, dz); break;
                         default: height = CityLandmarks.gasworks(plan, cells, ccx, ccz, floor, facing, dx, dz, (int) Math.round(st.dx[i] / tl * 9), (int) Math.round(st.dz[i] / tl * 9));   // the chimney beside the holder, along the street
                     }
                     int[] rect = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
                     for (long c : cells) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); rect[0] = Math.min(rect[0], x); rect[1] = Math.min(rect[1], z); rect[2] = Math.max(rect[2], x); rect[3] = Math.max(rect[3], z); }
-                    String name = new String[]{"", "windmill", "watertower", "spire", "lighthouse", "gasworks"}[kind];
+                    String name = new String[]{"", "windmill", "watertower", "spire", "lighthouse", "gasworks"}[kind]
+                            + (kind == 1 ? "." + CityAngled.MILLS[design] : kind == 2 ? "." + CityAngled.WATERS[design] : kind == 3 ? "." + CityLandmarks.TOWERS[design] : kind == 4 ? "." + CityLandmarks.LIGHTS[design] : "");
                     plan.houses.add(new CityPlan.House("angled:" + name, rect, floor, facing, dx, floor, dz, outX, outZ, height, cells));
                     specials.add(new double[]{ccx, ccz});
                     plan.log.add(name + " at " + (int) (ccx - cx) + "," + (int) (ccz - cz) + " (" + height + " high)");
@@ -3590,7 +3601,7 @@ public final class CityPlanner {
             String top = null, ground = "minecraft:grass_block[snowy=false]";
             if (lx == 0 || lz == 0) top = Math.floorMod(hsh >>> 8, 3) == 0 ? "minecraft:spruce_fence" : "minecraft:azalea_leaves[distance=1,persistent=true]";
             else switch (kind) {
-                case 0: case 1: if (lx == 3 && lz == 3) { tree(x, y + 1, z); planted++; } break;   // a lawn with a tree
+                case 0: case 1: if (lx == 3 && lz == 3) { tree(x, y + 1, z, treeSecond); planted++; } break;   // a lawn with a tree (the town's second kind)
                 case 2: case 3: ground = "minecraft:farmland[moisture=7]"; top = crops[(int) Math.floorMod((hsh >>> 4) + lz, crops.length)]; break;   // vegetables in rows
                 case 4: if ((lx + lz) % 2 == 0) top = flowers[(int) Math.floorMod(hsh + lx * 7 + lz * 3, flowers.length)]; break;
                 case 5: if ((lx + lz) % 2 == 1) top = "minecraft:sweet_berry_bush[age=3]"; break;

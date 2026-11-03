@@ -27,6 +27,24 @@ public final class CityIdentity {
     static final int[] WALL = {0, 2, 1, 0}, ROOF = {0, 3, 3, 1}, GABLE = {CityAngled.STEPPED, CityAngled.BELL, CityAngled.SPOUT, CityAngled.NECK}, ROAD = {0, 1, 1, 2};
     static final boolean[] QUARTZ = {false, true, true, false};
 
+    /**
+     * CITY-12 (user 11-03 "继续多样化升级"): per province the town tower, lighthouse, mill, water tower and street tree it builds
+     * most (first) and otherwise (second): Holland's stacked lanterns and tower mills under limes, Zeeland's spires and post
+     * mills under elms, Friesland's saddlebacks and smock mills under poplars, Limburg's helmets and post mills under cherries.
+     */
+    static final int[][] TOWER = {{CityLandmarks.LANTAARN, CityLandmarks.SPITS}, {CityLandmarks.SPITS, CityLandmarks.KOEPEL}, {CityLandmarks.ZADELDAK, CityLandmarks.SPITS}, {CityLandmarks.KOEPEL, CityLandmarks.LANTAARN}};
+    static final int[][] LIGHT = {{CityLandmarks.ROODWIT, CityLandmarks.VIERKANT}, {CityLandmarks.VIERKANT, CityLandmarks.ROODWIT}, {CityLandmarks.GIETIJZER, CityLandmarks.ROODWIT}, {CityLandmarks.ROODWIT, CityLandmarks.GIETIJZER}};
+    static final int[][] MILL = {{CityAngled.STELLING, CityAngled.ACHTKANT}, {CityAngled.STELLING, CityAngled.STANDERD}, {CityAngled.ACHTKANT, CityAngled.STELLING}, {CityAngled.STANDERD, CityAngled.STELLING}};
+    static final int[][] WATER = {{CityAngled.BAKSTEEN, CityAngled.BETON}, {CityAngled.BAKSTEEN, CityAngled.WSQUARE}, {CityAngled.WSQUARE, CityAngled.BAKSTEEN}, {CityAngled.BETON, CityAngled.WSQUARE}};
+    public static final String[] TREES = {"linde", "iep", "populier", "sierkers"};
+    public static final int LINDE = 0, IEP = 1, POPULIER = 2, SIERKERS = 3;
+    static final int[][] TREE = {{LINDE, IEP}, {IEP, POPULIER}, {POPULIER, LINDE}, {SIERKERS, LINDE}};
+
+    /** The first of a province's pair two times in three, by the town's seed (salt: which choice). */
+    static int pick(int[][] table, int province, long seed, int salt) {
+        return table[province][CityFort.hash(seed, province, 900 + salt, 17) < 0.67 ? 0 : 1];
+    }
+
     public static final String[] TYPES = {"port", "trade", "fortress", "market", "industry"};
     public static final String[] TYPES_ZH = {"港口城", "商贸城", "要塞城", "集镇", "工业城"};
     public static final int PORT = 0, TRADE = 1, FORTRESS = 2, MARKET = 3, INDUSTRY = 4;

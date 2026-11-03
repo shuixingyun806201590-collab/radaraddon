@@ -18,3 +18,6 @@ python tools/ai/mc-render/mc_render.py --assets <client.jar> --blocks blocks.txt
   - 斜房样板街（CITY-9）：`com.yourname.radaraddon.campaign.city.CityShowcase <out.txt.gz>`。
     - 一条 30° 斜街，两侧依次是各种山墙/屋顶、底层和材料，外加风车和水塔；
     - 类路径同 `city_checks.py` 编译出的目录加 `src/main/resources`。
+  - 天际线样板（CITY-12）：`com.yourname.radaraddon.campaign.city.CitySkyline <out.txt.gz>`。
+    - 一条朝东的直街，北侧依次是 4 种城塔、3 种灯塔、3 种风车、3 种水塔，南侧人行道上是 4 种行道树；
+    - 类路径同上。

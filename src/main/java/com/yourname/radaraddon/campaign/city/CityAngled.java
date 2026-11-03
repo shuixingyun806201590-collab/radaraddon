@@ -289,9 +289,144 @@ final class CityAngled {
                 plan.set(x, floor + y, z, id);
             }
         }
-        // the sails: a cross of lattice arms (fences) in the plane square to (sx, sz), from a hub before the cap, each with its
-        // cloth (white wool) along one side, turning the same way round
-        int hx = (int) Math.floor(cx0) + sx * 5, hz = (int) Math.floor(cz0) + sz * 5, hy = floor + body + 2, px = -sz, pz = sx;   // the hub clear of the body (radius 3.6 where the lowest sail passes)
+        sails(plan, cx0, cz0, floor + body + 2, sx, sz);
+        return body + 11;
+    }
+
+    /**
+     * CITY-12 (user 11-03 "继续多样化升级"): mill and water tower designs. Mills: the brick tower mill (stellingmolen) with its stage,
+     * the timber smock mill (achtkant) on a brick foot, the post mill (standerdmolen) - its body on a post over a closed round
+     * foot - all with the hub at 16 over the floor and 5 out, so their sails sweep the same columns. Water towers: the round
+     * brick one under a copper cone, a square one with a hipped roof over its tank, a 1930s concrete mushroom.
+     */
+    static final String[] MILLS = {"stelling", "achtkant", "standerd"}, WATERS = {"baksteen", "vierkant", "beton"};
+    static final int STELLING = 0, ACHTKANT = 1, STANDERD = 2, BAKSTEEN = 0, WSQUARE = 1, BETON = 2;
+
+    static double millBody(int design) {
+        return design == STANDERD ? 3.6 : 4.6;
+    }
+
+    static double waterBody(int design) {
+        return design == WSQUARE ? 2.9 : 3.1;
+    }
+
+    static int mill(int design, CityPlan plan, Set<Long> cells, double cx0, double cz0, int floor, int facing, int doorX, int doorZ, int sx, int sz) {
+        switch (design) {
+            case ACHTKANT: return achtkant(plan, cells, cx0, cz0, floor, facing, doorX, doorZ, sx, sz);
+            case STANDERD: return standerd(plan, cells, cx0, cz0, floor, facing, doorX, doorZ, sx, sz);
+            default: return windmill(plan, cells, cx0, cz0, floor, facing, doorX, doorZ, sx, sz);
+        }
+    }
+
+    static int water(int design, CityPlan plan, Set<Long> cells, double cx0, double cz0, int floor, int facing, int doorX, int doorZ) {
+        switch (design) {
+            case WSQUARE: return waterSquare(plan, cells, cx0, cz0, floor, facing, doorX, doorZ);
+            case BETON: return waterConcrete(plan, cells, cx0, cz0, floor, facing, doorX, doorZ);
+            default: return waterTower(plan, cells, cx0, cz0, floor, facing, doorX, doorZ);
+        }
+    }
+
+    private static String doorAt(int facing, int y) {
+        return "minecraft:dark_oak_door[facing=" + DIRS[(facing + 2) % 4] + ",half=" + (y == 0 ? "lower" : "upper") + ",hinge=left,open=false]";
+    }
+
+    /** The smock mill: an octagonal brick foot 3 high, a tarred timber body narrowing to the cap, white-framed windows, a timber cap. */
+    static int achtkant(CityPlan plan, Set<Long> cells, double cx0, double cz0, int floor, int facing, int doorX, int doorZ, int sx, int sz) {
+        int body = 14;
+        for (long c : cells) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            double dx = Math.abs(x + 0.5 - cx0), dz = Math.abs(z + 0.5 - cz0), oct = Math.max(Math.max(dx, dz), (dx + dz) / 1.3);
+            plan.set(x, floor - 1, z, oct <= 4.6 ? "minecraft:spruce_planks" : "minecraft:cobblestone");
+            for (int y = 0; y <= body + 3; y++) {
+                double rad = 4.6 - y * 0.15;
+                String id = CityPlan.AIR;
+                if (y <= body && oct <= rad && oct > rad - 1.2) id = x == doorX && z == doorZ && y <= 1 ? doorAt(facing, y)
+                        : y < 3 ? "minecraft:bricks" : y % 5 == 0 && (x + z) % 3 == 0 ? "minecraft:birch_planks" : y % 5 == 1 && (x + z) % 3 == 0 ? "minecraft:glass" : "minecraft:dark_oak_planks";
+                else if (y > body && oct <= 2.6 - (y - body - 1) * 0.9) id = "minecraft:spruce_planks";   // the cap
+                plan.set(x, floor + y, z, id);
+            }
+        }
+        sails(plan, cx0, cz0, floor + body + 2, sx, sz);
+        return body + 11;
+    }
+
+    /** The post mill: a closed round brick foot under a cone (its door), the post through it, the timber body 7 by 5 on top turning to the wind, its sails at 16. */
+    static int standerd(CityPlan plan, Set<Long> cells, double cx0, double cz0, int floor, int facing, int doorX, int doorZ, int sx, int sz) {
+        int px = -sz, pz = sx;
+        for (long c : cells) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            double dx = x + 0.5 - cx0, dz = z + 0.5 - cz0, r = Math.hypot(dx, dz), a = dx * sx + dz * sz, w = dx * px + dz * pz;
+            plan.set(x, floor - 1, z, r <= 3.6 ? "minecraft:bricks" : "minecraft:gravel");
+            for (int y = 0; y <= 18; y++) {
+                String id = CityPlan.AIR;
+                if (y <= 3 && r <= 3.6 && r > 2.5) id = x == doorX && z == doorZ && y <= 1 ? doorAt(facing, y) : y == 3 ? "minecraft:stone_bricks" : "minecraft:bricks";   // the round foot
+                else if (y >= 4 && y <= 6 && r <= 3.6 - (y - 4) * 1.1 && r > 2.5 - (y - 4) * 1.1) id = "minecraft:deepslate_tiles";   // its cone
+                else if (y <= 8 && r < 0.8) id = "minecraft:stripped_oak_log[axis=y]";   // the post
+                else if (y >= 8 && y <= 15 && Math.abs(a) <= 3.4 && Math.abs(w) <= 2.4) {   // the body
+                    boolean wall = Math.abs(a) > 2.4 || Math.abs(w) > 1.4;
+                    id = y == 8 ? "minecraft:spruce_planks" : wall ? (y == 11 && Math.abs(w) < 0.9 ? "minecraft:glass" : "minecraft:spruce_planks") : CityPlan.AIR;
+                } else if (y == 16 && Math.abs(a) <= 3.4 && Math.abs(w) <= 2.4) id = Math.abs(w) > 1.4 ? "minecraft:spruce_slab[type=bottom]" : "minecraft:spruce_planks";   // its curved roof
+                else if (y == 17 && Math.abs(a) <= 3.4 && Math.abs(w) <= 1.4) id = Math.abs(w) > 0.4 ? "minecraft:spruce_slab[type=bottom]" : CityPlan.AIR;
+                plan.set(x, floor + y, z, id);
+            }
+        }
+        // the axle out of the body's front to the hub, the tail pole down its back
+        int tx = (int) Math.floor(cx0), tz = (int) Math.floor(cz0);
+        plan.set(tx + sx * 4, floor + 16, tz + sz * 4, "minecraft:dark_oak_log[axis=" + (sx != 0 ? "x" : "z") + "]");
+        for (int k = 4; k <= 6; k++) for (int dy = 0; dy <= 2; dy++) plan.set(tx - sx * k, floor + 15 - (k - 4) * 3 - dy, tz - sz * k, "minecraft:spruce_fence");
+        sails(plan, cx0, cz0, floor + 16, sx, sz);
+        return 25;
+    }
+
+    /** The square water tower: a brick shaft 17 with pilasters, the tank house wider over it, a hipped tile roof, a finial. */
+    static int waterSquare(CityPlan plan, Set<Long> cells, double cx0, double cz0, int floor, int facing, int doorX, int doorZ) {
+        int shaft = 17, tank = 5;
+        for (long c : cells) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            double dx = x + 0.5 - cx0, dz = z + 0.5 - cz0, ch = Math.max(Math.abs(dx), Math.abs(dz));
+            boolean corner = Math.abs(Math.abs(dx) - Math.abs(dz)) < 1.0, axis = Math.abs(dx) < 0.9 || Math.abs(dz) < 0.9;
+            if (ch > 3.4) continue;
+            plan.set(x, floor - 1, z, "minecraft:stone_bricks");
+            for (int y = 0; y <= shaft + tank + 5; y++) {
+                String id = CityPlan.AIR;
+                if (y < shaft && ch <= 2.9 && ch > 1.9) id = x == doorX && z == doorZ && y <= 1 ? doorAt(facing, y) : corner ? "minecraft:stone_bricks" : y % 6 == 3 && axis ? "minecraft:glass" : "minecraft:bricks";
+                else if (y >= shaft && y < shaft + tank && ch > 2.4) id = y == shaft || y == shaft + tank - 1 ? "minecraft:stone_bricks" : y == shaft + 2 && !corner ? "minecraft:glass" : "minecraft:bricks";
+                else if (y == shaft && ch <= 2.4) id = "minecraft:stone_bricks";
+                else if (y >= shaft + tank && ch <= 3.4 - (y - shaft - tank) * 0.9 && ch > 2.3 - (y - shaft - tank) * 0.9) id = "minecraft:deepslate_tiles";   // the hipped roof
+                plan.set(x, floor + y, z, id);
+            }
+        }
+        plan.set((int) Math.floor(cx0), floor + shaft + tank + 4, (int) Math.floor(cz0), "minecraft:lightning_rod[facing=up]");
+        return shaft + tank + 5;
+    }
+
+    /** The 1930s concrete water tower: a round plinth with the door, a slim shaft, the wide drum of the tank with a band of windows, a flat roof with a railing. */
+    static int waterConcrete(CityPlan plan, Set<Long> cells, double cx0, double cz0, int floor, int facing, int doorX, int doorZ) {
+        int shaft = 18, tank = 5;
+        for (long c : cells) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            double dx = x + 0.5 - cx0, dz = z + 0.5 - cz0, r = Math.hypot(dx, dz);
+            boolean axis = Math.abs(dx) < 0.9 || Math.abs(dz) < 0.9;
+            if (r > 4.6) continue;
+            plan.set(x, floor - 1, z, r <= 3.1 ? "minecraft:smooth_stone" : "minecraft:gravel");
+            for (int y = 0; y <= shaft + tank + 1; y++) {
+                String id = CityPlan.AIR;
+                if (y <= 3 && r <= 3.1 && r > 2.0) id = x == doorX && z == doorZ && y <= 1 ? doorAt(facing, y) : y == 3 ? "minecraft:smooth_stone" : "minecraft:light_gray_concrete";   // the plinth
+                else if (y == 3 && r <= 2.0) id = "minecraft:smooth_stone";
+                else if (y > 3 && y < shaft && r <= 2.0 && r > 1.0) id = axis && y % 4 == 2 ? "minecraft:glass" : "minecraft:light_gray_concrete";
+                else if (y >= shaft && y < shaft + tank && r <= 4.6 && r > 3.5) id = y == shaft + 2 ? "minecraft:glass" : "minecraft:white_concrete";
+                else if (y == shaft && r <= 3.5) id = "minecraft:white_concrete";
+                else if (y == shaft + tank && r <= 4.6) id = "minecraft:smooth_stone_slab[type=bottom]";
+                else if (y == shaft + tank + 1 && r > 4.1 && r <= 4.6) id = "minecraft:iron_bars";
+                plan.set(x, floor + y, z, id);
+            }
+        }
+        return shaft + tank + 2;
+    }
+
+    /** A mill's sails: a cross of lattice arms (fences) in the plane square to (sx, sz) from a hub 5 out at {@code hy}, each with its cloth (white wool) along one side, turning the same way round. */
+    static void sails(CityPlan plan, double cx0, double cz0, int hy, int sx, int sz) {
+        int hx = (int) Math.floor(cx0) + sx * 5, hz = (int) Math.floor(cz0) + sz * 5, px = -sz, pz = sx;   // the hub clear of the body (radius 3.6 where the lowest sail passes)
         plan.set(hx, hy, hz, "minecraft:dark_oak_log[axis=" + (sx != 0 ? "x" : "z") + "]");
         for (int k = 1; k <= 8; k++) {
             plan.set(hx + px * k, hy, hz + pz * k, "minecraft:spruce_fence");
@@ -304,7 +439,6 @@ final class CityAngled {
             plan.set(hx - px, hy + k, hz - pz, "minecraft:white_wool");
             plan.set(hx + px, hy - k, hz + pz, "minecraft:white_wool");
         }
-        return body + 11;
     }
 
     /** The columns a windmill's sails reach over (they must not hang over water). */
