@@ -244,7 +244,7 @@ check("KeyBindings.TEL_HOIST_UP.isDown()" in GCL and "hoist(mc, t);" in GCL and 
 # ---- rope ----
 hr = body(REN, "private static void hoistRopes(")
 check("hoistRopes(be, levels, pt, ms, buffers);" in REN and "OrdinanceTelNestOps.hoistHub(n)" in hr
-      and "host.toGlobalVector(" in hr and "n.toGlobalVector(" in hr and "cable(vc, ms.last().pose(), be, top, bottom, origin, false);" in hr,
+      and "host.toGlobalVector(" in hr and "n.toGlobalVector(" in hr and "cable(vc, ms.last().pose(), be, top, bottom, origin, SOCKET_B);" in hr,
       "hoist rope from the head's sheave (host) to the hook top (hook level), socket only at the hook")
 # ---- blocks / resources ----
 check("BooleanProperty.create(\"hook\")" in HEAD and "dir == Direction.DOWN" in HEAD and "CraneHookBlock.isHook(neighbor)" in HEAD
@@ -346,7 +346,7 @@ check("ctrl.cargo()" in body(OPS, "private static List<ControlledContraptionEnti
 allj = "".join(f.read_text(encoding="utf-8") for f in J.rglob("*.java") if f.name != "OrdinanceTelNestControl.java")
 check(allj.count("new OrdinanceTelNestControl(") == 4, "no controller built outside the four OPS sites (cargo uses the factory)")
 check("RadarAddonMod.CRANE_HOOK.get()" in OPS and "new com.yourname.radaraddon.crane.CraneHookInteraction()" in OPS
-      and "OrdinanceTelCargoOps.toggle(contraptionEntity, localPos, sp);" in INTER, "right click on a hook in a structure toggles")
+      and "CraneRopeOps.clickHook(sp, contraptionEntity, localPos);" in INTER, "right click on a hook in a structure: rope rules, C2 grab as the fallback (LIFT)")
 check("OrdinanceTelCargoOps.toggle(root, p);" in GUN and "HOOK_GAP" in GUN and "KeyBindings.TEL_HOOK_TOGGLE.consumeClick()" in GCL
       and "event.register(TEL_HOOK_TOGGLE);" in KEYS and "GLFW.GLFW_KEY_M" in KEYS, "seat: M, one press one toggle (action 12)")
 for lang in ("zh_cn", "en_us"):

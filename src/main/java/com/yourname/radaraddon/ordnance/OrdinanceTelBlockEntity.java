@@ -67,6 +67,9 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 	 * aim mode; after it the shaft turns the turret freely like a Create bearing. Synced in the client packet.
 	 */
 	private long aimUntil = Long.MIN_VALUE;
+	/** LIFT: client copy of the hooks' sling ropes and holders (CraneRopeOps.writeSync), for drawing. */
+	private net.minecraft.nbt.ListTag ropeSync = new net.minecraft.nbt.ListTag();
+
 	/** KD-1: angle resync period (ticks) while a shaft spins the turret freely. */
 	private static final long KINETIC_RESYNC = 40L;
 
@@ -147,6 +150,11 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		BlockState st = level.getBlockState(at);
 		return st.getBlock() instanceof com.simibubi.create.content.kinetics.base.IRotate r
 				&& r.hasShaftTowards(level, at, st, back.getOpposite());
+	}
+
+	/** LIFT: the hooks' sling ropes as last synced (client). */
+	public net.minecraft.nbt.ListTag ropeSync() {
+		return ropeSync;
 	}
 
 	/** A powered turret with a recent aim command follows the aim; otherwise the shaft turns it. */
@@ -376,6 +384,7 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		if (!level.isClientSide() && running) {
 			OrdinanceTelGunner.tick(this);
 			syncNest(level.getGameTime());
+			com.yourname.radaraddon.crane.CraneRopeOps.tick(this);
 			if (getSpeed() != 0.0F && !kineticAiming() && level.getGameTime() % KINETIC_RESYNC == 0L && kineticDrive()) {
 				// KD-1 free spin: clients integrate the shaft speed; a periodic angle packet keeps them from drifting
 				sendData();
@@ -426,6 +435,7 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		compound.putBoolean("TelRestReady", restPoseReady);
 		if (clientPacket) {
 			compound.putLong("TelAimUntil", aimUntil);
+			compound.put("TelHookRopes", com.yourname.radaraddon.crane.CraneRopeOps.writeSync(this));
 			compound.put("TelNestServos", OrdinanceTelNestOps.writeServos(this));
 		}
 		super.write(compound, clientPacket);
@@ -461,6 +471,10 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		// the commanded pitch on every client packet and after every reload.
 		lastCmdYaw = fromCreateYaw(compound.getFloat(NBT_YAW));
 		lastCmdPitch = fromCreatePitch(compound.getFloat(NBT_PITCH));
+		if (clientPacket && compound.contains("TelHookRopes")) {
+			ropeSync = compound.getList("TelHookRopes", net.minecraft.nbt.Tag.TAG_COMPOUND);
+			com.yourname.radaraddon.crane.CraneRopeHolding.noteSync(getBlockPos(), ropeSync);
+		}
 		if (clientPacket && compound.contains("TelAimUntil")) {
 			aimUntil = compound.getLong("TelAimUntil");
 		}

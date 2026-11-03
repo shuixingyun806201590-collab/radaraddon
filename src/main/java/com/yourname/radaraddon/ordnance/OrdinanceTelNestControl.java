@@ -56,6 +56,9 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	private float prevAngle;
 	/** Saved rope length read before the controller knew it is a hoist (NaN: none); applied by makeHoist. */
 	private float savedLength = Float.NaN;
+	/** LIFT: sling ropes from this hook to VS craft (up to CraneRopeOps.MAX_LEGS), saved as TelHookLegs. */
+	private final java.util.List<com.yourname.radaraddon.crane.CraneRopeLeg> ropes = new java.util.ArrayList<>();
+	static final String NBT_HOOK_LEGS = "TelHookLegs";
 	private float slew = OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS;
 	private float min = -180.0F;
 	private float max = 180.0F;
@@ -91,6 +94,10 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 			if (nbt.contains(NBT_HOIST_LEN)) {
 				// same for a hoist's rope (late makeHoist)
 				savedLength = nbt.getFloat(NBT_HOIST_LEN);
+			}
+			if (nbt.contains(NBT_HOOK_LEGS)) {
+				ropes.addAll(com.yourname.radaraddon.crane.CraneRopeLeg.loadAll(
+						nbt.getList(NBT_HOOK_LEGS, net.minecraft.nbt.Tag.TAG_COMPOUND)));
 			}
 		}
 	}
@@ -146,6 +153,9 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		}
 		if (cargo) {
 			t.putBoolean(NBT_CARGO, true);
+		}
+		if (!ropes.isEmpty()) {
+			t.put(NBT_HOOK_LEGS, com.yourname.radaraddon.crane.CraneRopeLeg.saveAll(ropes));
 		}
 		return t;
 	}
@@ -247,6 +257,11 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		return cargo;
 	}
 
+	/** LIFT: this hook's sling ropes (mutable; the server's CraneRopeOps edits it, then the turret packet syncs it). */
+	public java.util.List<com.yourname.radaraddon.crane.CraneRopeLeg> ropes() {
+		return ropes;
+	}
+
 	/** Boom or hoist: values in blocks, linear servo. */
 	public boolean linear() {
 		return boom() || hoist;
@@ -319,6 +334,10 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		if (t.getBoolean(NBT_CARGO)) {
 			cargo = true;
 			yawAxis = false;
+		}
+		if (t.contains(NBT_HOOK_LEGS)) {
+			ropes.clear();
+			ropes.addAll(com.yourname.radaraddon.crane.CraneRopeLeg.loadAll(t.getList(NBT_HOOK_LEGS, net.minecraft.nbt.Tag.TAG_COMPOUND)));
 		}
 		if (t.contains(NBT_HOIST_LEN)) {
 			savedLength = t.getFloat(NBT_HOIST_LEN);
