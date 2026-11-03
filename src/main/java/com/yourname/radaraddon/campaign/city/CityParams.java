@@ -38,7 +38,9 @@ public final class CityParams {
             /** CITY-8: no quays, barges or bridges: streets stop short of the water, a river splits the city (as before). */
             MUT_NO_WATERFRONT = 14,
             /** CITY-9: every turned house of one design, templates repeated next to each other (no variety). */
-            MUT_MONOTONE = 15;
+            MUT_MONOTONE = 15,
+            /** CITY-10: the templates in their own colours, no gardens, one road and square paving everywhere. */
+            MUT_PLAIN_GROUNDS = 16;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
 

@@ -49,7 +49,33 @@ public final class CityPlanner {
         if (!brick.contains(palOrder[0]) && drng.nextDouble() < 0.8)
             for (int k = 1; k < n; k++) if (brick.contains(palOrder[k])) { int t0 = palOrder[0]; palOrder[0] = palOrder[k]; palOrder[k] = t0; break; }
         favRoof = drng.nextInt(4);                                            // stepped, spout, neck or bell
-        plan.character = CityAngled.PALETTES[palOrder[0]][0] + "/" + CityAngled.PALETTES[palOrder[1]][0] + " " + CityAngled.ROOFS[favRoof];
+        // CITY-10: the compass-lot houses' colours (their templates recoloured), the road's setts, the square's paving
+        double a = drng.nextDouble(), b = drng.nextDouble();
+        wallTown = a < 0.5 ? 0 : a < 0.75 ? 1 : 2;
+        roofTown = b < 0.5 ? 0 : b < 0.75 ? 1 : b < 0.9 ? 2 : 3;
+        if (wallTown == 1 && roofTown == 2) roofTown = 0;                    // no clinker under a clinker-red roof
+        quartzTown = drng.nextBoolean();
+        roadStyle = drng.nextInt(ROADS.length);
+        squareStyle = drng.nextInt(SQUARES.length);
+        plan.character = CityAngled.PALETTES[palOrder[0]][0] + "/" + CityAngled.PALETTES[palOrder[1]][0] + " " + CityAngled.ROOFS[favRoof]
+                + " | walls " + WALLS[wallTown] + ", roofs " + ROOFS_T[roofTown] + ", trim " + (quartzTown ? "quartz" : "sandstone") + ", road " + ROADS[roadStyle] + ", square " + SQUARES[squareStyle];
+    }
+
+    /** CITY-10: wall bricks (red, dark clinker, yellow), roofs (deepslate, blackstone, red nether brick, clay), roads, squares. */
+    static final String[] WALLS = {"brick", "red_nether_brick", "end_stone_brick"}, ROOFS_T = {"deepslate_tile", "polished_blackstone_brick", "red_nether_brick", "brick"},
+            ROADS = {"setts", "klinker", "basalt"}, SQUARES = {"chequer", "rings", "compass", "herringbone"};
+    private int wallTown, roofTown, roadStyle, squareStyle;
+    private boolean quartzTown;
+
+    /** A compass lot's colours: mostly the town's, now and then another (so a street is not one colour). */
+    private java.util.function.UnaryOperator<String> houseColours() {
+        if (p.mut(CityParams.MUT_PLAIN_GROUNDS) || p.mut(CityParams.MUT_MONOTONE)) return null;
+        int w = drng.nextDouble() < 0.6 ? wallTown : drng.nextInt(WALLS.length);
+        int r = drng.nextDouble() < 0.7 ? roofTown : drng.nextInt(ROOFS_T.length);
+        if (w == 1 && r == 2) r = 0;
+        boolean q = drng.nextDouble() < 0.7 == quartzTown;
+        String wall = WALLS[w], roof = ROOFS_T[r];
+        return st -> CityHouses.recolour(st, wall, roof, q);
     }
 
     /** CITY-9: designs, the town's palettes in order of preference (the first ~45 %, the second ~25 %), its favourite gable. */
@@ -84,7 +110,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 12;  // CITY-9: turned houses by design and district, a town character, no repeated neighbours, windmill and water tower
+    public static final int VERSION = 13;  // CITY-10: templates recoloured by town and house, back gardens, road setts and square paving by town
 
     private void run(double entry) {
         ponds();
@@ -156,6 +182,7 @@ public final class CityPlanner {
         spanBridges();
         for (Runnable r : later) r.run();
         blend();
+        plan.log.add("gardens " + gardens());
         lamps(hw);
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
     }
@@ -591,7 +618,9 @@ public final class CityPlanner {
             lastLaid.add(c);
             int ground = g(x, z);
             int kind = l <= hw ? 0 : 1;
-            String blk = kind == 0 ? pick(x, z, "minecraft:andesite", "minecraft:cobblestone", "minecraft:stone_bricks", "minecraft:andesite")
+            String blk = kind == 0 ? (roadStyle == 1 && !p.mut(CityParams.MUT_PLAIN_GROUNDS) ? pick(x, z, "minecraft:bricks", "minecraft:bricks", "minecraft:polished_granite", "minecraft:bricks")   // CITY-10: brick klinkers
+                    : roadStyle == 2 && !p.mut(CityParams.MUT_PLAIN_GROUNDS) ? pick(x, z, "minecraft:smooth_basalt", "minecraft:polished_deepslate", "minecraft:smooth_basalt", "minecraft:deepslate_tiles")   // dark basalt setts
+                    : pick(x, z, "minecraft:andesite", "minecraft:cobblestone", "minecraft:stone_bricks", "minecraft:andesite"))
                     : l <= hw + 0.5 ? "minecraft:smooth_stone" : "minecraft:polished_andesite";
             boolean edge = false;
             for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (!cells.containsKey(CityPlan.cell(x + d[0], z + d[1])) && !plan.street.containsKey(CityPlan.cell(x + d[0], z + d[1]))) edge = true;
@@ -617,6 +646,17 @@ public final class CityPlanner {
         return true;
     }
 
+    /** CITY-10: the square's paving by the town: a chequer, rings of brick, a compass rose, a herringbone of brick and stone. */
+    private String squarePaving(int dx, int dz) {
+        int st = p.mut(CityParams.MUT_PLAIN_GROUNDS) ? 0 : squareStyle, ring = Math.max(Math.abs(dx), Math.abs(dz));
+        switch (st) {
+            case 1: return ring == 0 ? "minecraft:chiseled_stone_bricks" : ring % 2 == 0 ? "minecraft:bricks" : "minecraft:stone_bricks";
+            case 2: return ring == 0 ? "minecraft:chiseled_stone_bricks" : dx == 0 || dz == 0 || Math.abs(dx) == Math.abs(dz) ? "minecraft:polished_andesite" : ring == p.plaza ? "minecraft:stone_bricks" : "minecraft:andesite";
+            case 3: return Math.floorMod(dx + 2 * dz, 4) < 2 ? "minecraft:bricks" : "minecraft:stone_bricks";
+            default: return ((dx + dz) & 1) == 0 ? "minecraft:stone_bricks" : "minecraft:polished_andesite";
+        }
+    }
+
     private void plaza(double px, double pz, int lev) {
         int x0 = (int) Math.round(px), z0 = (int) Math.round(pz);
         for (int x = x0 - p.plaza; x <= x0 + p.plaza; x++)
@@ -626,7 +666,7 @@ public final class CityPlanner {
                 int ground = g(x, z);
                 if (Math.abs(ground - lev) > p.streetCut) continue;
                 for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, (x == x0 - p.plaza || x == x0 + p.plaza || z == z0 - p.plaza || z == z0 + p.plaza) ? "minecraft:stone_bricks" : "minecraft:dirt");
-                plan.set(x, lev, z, ((x + z) & 1) == 0 ? "minecraft:stone_bricks" : "minecraft:polished_andesite");
+                plan.set(x, lev, z, squarePaving(x - x0, z - z0));
                 for (int y = lev + 1; y <= Math.max(ground, lev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
                 plan.street.put(c, lev);
                 plan.streetKind.put(c, 2);
@@ -2861,7 +2901,7 @@ public final class CityPlanner {
                     int floor = out + 1;
                     foundation(rect, floor);
                     if (terrace) for (int x = rect[0]; x <= rect[2]; x++) for (int z = rect[1]; z <= rect[3]; z++) terraced.put(CityPlan.cell(x, z), facing);
-                    int height = CityHouses.build(plan, type, rect, floor, facing, rng, p.mut(CityParams.MUT_DOOR_BACK), p.mut(CityParams.MUT_NO_TURN));
+                    int height = CityHouses.build(plan, type, rect, floor, facing, rng, p.mut(CityParams.MUT_DOOR_BACK), p.mut(CityParams.MUT_NO_TURN), houseColours());
                     int[] door = CityHouses.door(type, rect, facing, p.mut(CityParams.MUT_DOOR_BACK));
                     plan.houses.add(new CityPlan.House(type, rect, floor, facing, door[0], floor + door[4], door[1], door[2], door[3], height));
                     placed(type);
@@ -3297,6 +3337,62 @@ public final class CityPlanner {
                 break;
             }
         }
+    }
+
+    /**
+     * CITY-10 back gardens: the free ground behind the houses (within 7 of a lot, 3 or more from a street) laid out in plots of
+     * 6 with hedges and fences between them; in them lawns with a tree, vegetable beds, flower beds, berry bushes, a shed, a
+     * compost corner. Returns the columns planted.
+     */
+    private int gardens() {
+        if (p.mut(CityParams.MUT_PLAIN_GROUNDS)) return 0;
+        Map<Long, Integer> d = new HashMap<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        for (long c : lots) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] dd : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + dd[0], z + dd[1]); if (gardenFree(m) && !d.containsKey(m)) { d.put(m, 1); q.add(m); } }
+        }
+        while (!q.isEmpty()) {
+            long c = q.poll();
+            if (d.get(c) >= 7) continue;
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] dd : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + dd[0], z + dd[1]); if (gardenFree(m) && !d.containsKey(m)) { d.put(m, d.get(c) + 1); q.add(m); } }
+        }
+        int planted = 0;
+        String[] flowers = {"minecraft:red_tulip", "minecraft:orange_tulip", "minecraft:white_tulip", "minecraft:pink_tulip", "minecraft:cornflower", "minecraft:oxeye_daisy", "minecraft:poppy", "minecraft:dandelion"};
+        String[] crops = {"minecraft:wheat[age=7]", "minecraft:carrots[age=7]", "minecraft:potatoes[age=7]", "minecraft:beetroots[age=3]"};
+        for (long c : d.keySet()) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            boolean nearStreet = false;
+            for (int i = -2; i <= 2 && !nearStreet; i++) for (int j = -2; j <= 2 && !nearStreet; j++) if (plan.street.containsKey(CityPlan.cell(x + i, z + j))) nearStreet = true;
+            if (nearStreet) continue;
+            int y = g(x, z), lx = Math.floorMod(x, 6), lz = Math.floorMod(z, 6);
+            long hsh = (Math.floorDiv(x, 6) * 0x9E3779B97F4A7C15L) ^ (Math.floorDiv(z, 6) * 0xC2B2AE3D27D4EB4FL);
+            hsh ^= hsh >>> 31;
+            int kind = (int) Math.floorMod(hsh, 10);
+            String top = null, ground = "minecraft:grass_block[snowy=false]";
+            if (lx == 0 || lz == 0) top = Math.floorMod(hsh >>> 8, 3) == 0 ? "minecraft:spruce_fence" : "minecraft:azalea_leaves[distance=1,persistent=true]";
+            else switch (kind) {
+                case 0: case 1: if (lx == 3 && lz == 3) { tree(x, y + 1, z); planted++; } break;   // a lawn with a tree
+                case 2: case 3: ground = "minecraft:farmland[moisture=7]"; top = crops[(int) Math.floorMod((hsh >>> 4) + lz, crops.length)]; break;   // vegetables in rows
+                case 4: if ((lx + lz) % 2 == 0) top = flowers[(int) Math.floorMod(hsh + lx * 7 + lz * 3, flowers.length)]; break;
+                case 5: if ((lx + lz) % 2 == 1) top = "minecraft:sweet_berry_bush[age=3]"; break;
+                case 6:                                              // a shed
+                    if (lx >= 2 && lx <= 3 && lz >= 2 && lz <= 3) { plan.set(x, y + 1, z, "minecraft:spruce_planks"); plan.set(x, y + 2, z, "minecraft:spruce_planks"); plan.set(x, y + 3, z, "minecraft:spruce_slab[type=bottom]"); planted++; }
+                    break;
+                case 7: if (lx == 1 && lz == 1) top = "minecraft:composter"; else if (lx == 1 && lz == 2) top = "minecraft:barrel[facing=up]"; break;
+                default:
+            }
+            plan.set(x, y, z, ground);
+            if (top != null) { plan.set(x, y + 1, z, top); planted++; }
+            taken.add(c);
+        }
+        return planted;
+    }
+
+    private boolean gardenFree(long c) {
+        int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+        return inside(x, z) && !wet(x, z) && !taken.contains(c) && !lots.contains(c) && !plan.street.containsKey(c) && !reserved.contains(c) && !plan.ponds.contains(c);
     }
 
     /** Lamp posts on the outer edge of the pavement every lampEvery blocks, sides alternating. */

@@ -79,8 +79,40 @@ final class CityHouses {
         return new int[]{l.x(u, v), l.z(u, v), l.x(u, o), l.z(u, o), back ? 0 : t.doorY};
     }
 
+    /**
+     * CITY-10 (user 11-03 "还需要", after "需要更多多样化"): a template's materials swapped by family, its shape kept - red brick to the
+     * house's wall brick (red, dark clinker, yellow), deepslate tiles to its roof (deepslate, blackstone, red nether brick, clay
+     * brick), sandstone trim to quartz - each family by its full block, stairs, slab and wall (properties kept).
+     */
+    static String recolour(String state, String wall, String roof, boolean quartz) {
+        int b = state.indexOf('[');
+        String id = b < 0 ? state : state.substring(0, b), props = b < 0 ? "" : state.substring(b);
+        if (!id.startsWith("minecraft:")) return state;
+        String n = id.substring(10), m = swap(n, "brick", wall);
+        if (m == null) m = swap(n, "deepslate_tile", roof);
+        if (m == null && n.equals("granite") && !wall.equals("brick")) m = wall.equals("red_nether_brick") ? "nether_bricks" : "end_stone_bricks";   // the clumps follow the brick
+        if (m == null && quartz) m = QUARTZ.get(n);
+        return m == null ? state : "minecraft:" + m + props;
+    }
+
+    private static final java.util.Map<String, String> QUARTZ = java.util.Map.of(
+            "smooth_sandstone", "smooth_quartz", "smooth_sandstone_stairs", "smooth_quartz_stairs", "smooth_sandstone_slab", "smooth_quartz_slab",
+            "chiseled_sandstone", "chiseled_quartz_block", "cut_sandstone", "quartz_bricks", "cut_sandstone_slab", "smooth_quartz_slab");
+
+    private static String swap(String n, String root, String to) {
+        if (root.equals(to)) return null;
+        if (n.equals(root + "s")) return to + "s";
+        for (String suf : new String[]{"_stairs", "_slab", "_wall"}) if (n.equals(root + suf)) return to + suf;
+        return null;
+    }
+
     /** Stamps the template on the lot (turned to face the street) and returns its height above the floor. */
     static int build(CityPlan plan, String type, int[] rect, int floor, int facing, Random r, boolean doorBack, boolean noTurn) {
+        return build(plan, type, rect, floor, facing, r, doorBack, noTurn, null);
+    }
+
+    /** As above, each block state passed through {@code colour} (CITY-10 recolouring), null for the template's own. */
+    static int build(CityPlan plan, String type, int[] rect, int floor, int facing, Random r, boolean doorBack, boolean noTurn, java.util.function.UnaryOperator<String> colour) {
         CityTemplates.Template t = template(type);
         Local l = new Local(rect, facing, floor);
         short[] c = t.cells;
@@ -89,7 +121,8 @@ final class CityHouses {
             int x = l.x(c[i], c[i + 2]), z = l.z(c[i], c[i + 2]);
             Integer kind = plan.streetKind.get(CityPlan.cell(x, z));
             if (kind != null && kind != 1 && kind != 3) continue;   // a step, sill or eave never reaches over a carriageway or the square
-            l.set(plan, c[i], c[i + 1], c[i + 2], CityTemplates.turn(CityTemplates.state(c[i + 3]), noTurn ? 0 : facing));
+            String st = CityTemplates.turn(CityTemplates.state(c[i + 3]), noTurn ? 0 : facing);
+            l.set(plan, c[i], c[i + 1], c[i + 2], colour == null ? st : colour.apply(st));
         }
         if (doorBack) {                                 // the test mutation: the door on the back wall, the front one walled up
             String wall = "minecraft:bricks";
