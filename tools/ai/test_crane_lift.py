@@ -324,6 +324,27 @@ public class LoadHarness {
             double[] r = rope(u, 0, uh, WheelVec.ZERO, ua, sling, clock, null); u.step(f(r).add(gravity(u)).add(ground(u, 1.5)), t(r)); }
         ok(Math.abs(before - 1.5) < 0.05 && u.com.y > 1.5 + 3.5 && u.v.length() < 0.02,
            "taking up the sling lifts a resting load and it settles (" + before + " -> " + u.com.y + ")");
+        // 6c. crane on a parked / static ship: no physics snapshot of it (user 11-03: "钢索一直是软的，只有我把原车抬起来才硬
+        // 一次") - the main thread's world hook point pulls, the ship counts as fixed and gets no reaction
+        long parked = 991;
+        Body ps = hang(1e4, 0, 1);
+        WheelVec pHook = new WheelVec(0, 10, 0), pAttach = ps.comShip.add(new WheelVec(0, 1.5, 0));
+        double[] pd = new double[CraneLoadStep.DIAG_LEN];
+        for (int k = 0; k < 1200; k++) { clock += (long) (DT * 1e9);
+            Map<UUID, CraneLoadLink> pl = new HashMap<>();
+            pl.put(new UUID(3, 4), new CraneLoadLink(parked, new WheelVec(77, 88, 99), WheelVec.ZERO, pHook, WheelVec.ZERO,
+                    new WheelVec[] {pAttach}, new double[] {3}, clock));
+            double[] r = CraneLoadStep.step(ps.st(), pl, null, clock, pd);
+            ps.step(f(r).add(gravity(ps)), t(r)); }
+        double pStretch = pHook.sub(ps.st().toWorld(pAttach)).length() - 3;
+        ok(Math.abs(pStretch - G / (CraneRopeMath.OMEGA * CraneRopeMath.OMEGA)) < 0.03 && ps.v.length() < 0.01
+           && DeckRegistry.drainReaction(parked) == null && pd[CraneLoadStep.D_NO_SNAPSHOT] == 1,
+           "parked crane ship: the world hook point holds the load (stretch " + pStretch + "), no reaction, probe counts it");
+        // ...but a link without a world hook point (nothing to fall back on) pulls nothing
+        Map<UUID, CraneLoadLink> nl = new HashMap<>();
+        nl.put(new UUID(5, 6), new CraneLoadLink(parked, pHook, WheelVec.ZERO, new WheelVec[] {pAttach}, new double[] {1}, clock));
+        double[] nr = CraneLoadStep.step(ps.st(), nl, null, clock, null);
+        ok(nr != null && f(nr).length() == 0, "no snapshot and no world point: no pull (never a shipyard point as world)");
         // 7. crane on a ship: the ship takes the opposite pull at its hook (sinks and heels toward the boom), any mass ratio
         for (double ratio : new double[] {0.2, 1, 10}) {
             double mB = 1e5, mA = ratio * mB; long aid = 77;
@@ -367,6 +388,8 @@ LOAD_MUTATIONS = [
     ("CraneRopeMath", "rope pushes", "if (stretch <= 0.0 || mEff <= 0.0) {", "if (mEff <= 0.0) {", None),
     ("CraneLoadStep", "reaction the wrong way", "DeckRegistry.addReaction(rShip[i], rForce[i].mul(-scale), rPoint[i]);", "DeckRegistry.addReaction(rShip[i], rForce[i].mul(scale), rPoint[i]);", None),
     ("CraneLoadStep", "contact pulls in", "WheelVec push = contact.normal.mul(mB * acc);", "WheelVec push = contact.normal.mul(-mB * acc);", None),
+    ("CraneLoadStep", "parked crane ship pulls nothing", "} else if (link.craneShip <= 0 || link.hookWorld != null) {", "} else if (link.craneShip <= 0) {", None),
+    ("CraneLoadStep", "parked crane ship takes a reaction", "reactShip = link.craneShip;", "reactShip = link.craneShip;\n\t\t\t} else if (link.craneShip > 0 && link.hookWorld != null) { reactShip = link.craneShip; hookW = link.hookWorld; hookV = link.hookWorldVel; mA = 0.0;", None),
 ]
 
 
@@ -476,14 +499,15 @@ check("com.yourname.radaraddon.crane.CraneLiftOps.tick(this);" in tb
       and tb.index("CraneRopeOps.tick(this);") < tb.index("CraneLiftOps.tick(this);"),
       "turret tick publishes the ropes' pull (after the hold bookkeeping)")
 ph = body(LIFT, "private static void publishHook(")
-check("CraneLoadRegistry.publish(id, hook.getUUID(), new CraneLoadLink(craneId, wv(p), wv(vel), at, len, now));" in ph
+check("CraneLoadRegistry.publish(id, hook.getUUID(), new CraneLoadLink(craneId, wv(p), wv(vel), pw == null ? null : wv(pw)," in ph
+      and "Vec3 pw = crane == null ? p : VsPhysics.pointToWorld(crane, p, false);" in ph and "VsPhysics.wake(crane)" not in ph
       and "CraneLoadRegistry.withdraw(gone, hook.getUUID());" in ph,
       "per hook and craft: publish every tick, withdraw what it let go")
 check("id == craneId" in ph and "VsPhysics.shipId(craft) != id" in ph, "never pulls the crane's own ship or a stale id")
 check("VsCraneLoadInducer.getOrCreate(craft) != null;" in ph and "VsDeckInducer.getOrCreate(crane);" in ph,
       "craft gets the pulling inducer, a crane ship the reaction inducer")
-check("VsPhysics.wake(craft);" in ph and "VsPhysics.wake(crane);" in ph and "% 20L" not in ph,
-      "both kept awake every tick (QoS auto freeze); only through VsPhysics")
+check("VsPhysics.wake(craft);" in ph and "VsPhysics.wake(crane)" not in ph and "% 20L" not in ph,
+      "the craft kept awake every tick (QoS auto freeze); the crane's own ship left as it is (parked = fixed base)")
 ct = body(LIFT, "private static void contact(")
 check("samples++ >= CONTACT_SAMPLES" in ct and "WorldShipRayClip.hasCollisionVoxel(level, p, craftId)" in ct
       and "VsPhysics.pointToWorld(crane, p, false)" in ct and "box.contains(p)" in ct,
