@@ -5,6 +5,9 @@
   S  probe_summary.py on a synthetic probe file: verdict counts, cancelled starts by listener, silent ends, HP unchanged.
   C  source contracts: records only (no setCanceled / no setAmount / no setImpactResult anywhere), server-only mods.toml,
      no import of radaraddon / VS / TAOV classes (reflection only), file IO only on the writer thread.
+  H  HF-1 hotfix (1.1.0): real ProbeHotfix (javac, stubbed Forge/VS/Early Warning): a world point named by a
+     world-box fallback ship is kept; a real shipyard point / no ship / no box / switch off -> original method (null);
+     mixin contracts (string target, remap=false, require=0, required=false, manifest MixinConfigs, no hard refs).
 """
 import json
 import re
@@ -90,9 +93,82 @@ def c_test():
     check("tools/probe" not in (ROOT / "settings.gradle").read_text(encoding="utf-8"), "C not part of the main jar build")
 
 
+HF_STUBS = {
+    "net/minecraft/world/phys/Vec3.java": "package net.minecraft.world.phys; public class Vec3 { public final double x,y,z; public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;} }",
+    "net/minecraft/world/phys/AABB.java": """package net.minecraft.world.phys; public class AABB { public final double minX,minY,minZ,maxX,maxY,maxZ;
+      public AABB(double a,double b,double c,double d,double e,double f){minX=a;minY=b;minZ=c;maxX=d;maxY=e;maxZ=f;}
+      public AABB inflate(double r){return new AABB(minX-r,minY-r,minZ-r,maxX+r,maxY+r,maxZ+r);}
+      public boolean contains(Vec3 p){return p.x>=minX&&p.x<maxX&&p.y>=minY&&p.y<maxY&&p.z>=minZ&&p.z<maxZ;} }""",
+    "net/minecraft/core/BlockPos.java": """package net.minecraft.core; public class BlockPos { public final int x,y,z; BlockPos(int x,int y,int z){this.x=x;this.y=y;this.z=z;}
+      public static BlockPos containing(net.minecraft.world.phys.Vec3 v){return new BlockPos((int)Math.floor(v.x),(int)Math.floor(v.y),(int)Math.floor(v.z));} }""",
+    "net/minecraft/world/level/Level.java": "package net.minecraft.world.level; public class Level { public boolean isClientSide(){return false;} }",
+    "net/minecraftforge/fml/ModList.java": """package net.minecraftforge.fml; import java.util.Optional;
+      public class ModList { public static ModList get(){return new ModList();}
+        public Optional<ModContainer> getModContainerById(String id){return Optional.of(new ModContainer());} }""",
+    "net/minecraftforge/fml/ModContainer.java": "package net.minecraftforge.fml; public class ModContainer { public Object getMod(){return this;} }",
+    "com/radarprobe/RadarProbe.java": """package com.radarprobe; public final class RadarProbe { public static final L LOGGER = new L();
+      public static final class L { public void warn(String f, Object... a){ System.err.println(f); } } }""",
+    "com/radarprobe/ProbeWriter.java": """package com.radarprobe; public final class ProbeWriter { public static int lines; public static void emit(Json j){ lines++; } }""",
+    "com/yourname/radaraddon/vs2/VsPhysics.java": """package com.yourname.radaraddon.vs2;
+      import net.minecraft.world.phys.*; import net.minecraft.core.BlockPos; import net.minecraft.world.level.Level;
+      public final class VsPhysics { public static final Object SHIP = new Object(); public static boolean box = true;
+        public static Object shipAt(Level l, BlockPos p){ boolean yard=Math.abs(p.x+23873530)<64&&Math.abs(p.z-12290100)<64;
+          boolean worldBox=Math.abs(p.x+400)<80&&Math.abs(p.y-260)<80&&Math.abs(p.z-1500)<80; return yard||worldBox?SHIP:null; }
+        public static AABB localBounds(Object s){ return box ? new AABB(-23873560,80,12290070,-23873500,120,12290130) : null; }
+        public static long shipId(Object s){ return 1574; } }""",
+}
+HF_MAIN = """import com.radarprobe.*; import net.minecraft.world.phys.Vec3; import net.minecraft.world.level.Level;
+public class HF { public static void main(String[] a){ Level l=new Level();
+  Vec3 world=new Vec3(-358.9,287.98,1503.83), yard=new Vec3(-23873520,104,12290090), open=new Vec3(50,70,50);
+  Vec3 r1=ProbeHotfix.blastPoint(l,world); Vec3 r2=ProbeHotfix.blastPoint(l,yard); Vec3 r3=ProbeHotfix.blastPoint(l,open);
+  com.yourname.radaraddon.vs2.VsPhysics.box=false; Vec3 r4=ProbeHotfix.blastPoint(l,world); com.yourname.radaraddon.vs2.VsPhysics.box=true;
+  ProbeHotfix.blastPointOn=false; Vec3 r5=ProbeHotfix.blastPoint(l,world);
+  System.out.println((r1==world)+" "+(r2==null)+" "+(r3==null)+" "+(r4==null)+" "+(r5==null)+" "+ProbeWriter.lines); } }"""
+
+
+def h_test():
+    with tempfile.TemporaryDirectory() as td:
+        t = Path(td)
+        files = dict(HF_STUBS)
+        files["com/radarprobe/ProbeHotfix.java"] = (SRC / "ProbeHotfix.java").read_text(encoding="utf-8")
+        files["com/radarprobe/Json.java"] = (SRC / "Json.java").read_text(encoding="utf-8")
+        files["HF.java"] = HF_MAIN
+        for rel, text in files.items():
+            f = t / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        r = subprocess.run(["javac", "-nowarn", "-d", str(t / "o")] + [str(t / k) for k in files], capture_output=True, text=True)
+        if r.returncode != 0:
+            check(False, "H compiles: " + r.stderr[-500:])
+            return
+        out = subprocess.run(["java", "-cp", str(t / "o"), "HF"], capture_output=True, text=True).stdout.split()
+    check(out[0] == "true", "H world point named by a world-box ship is kept (was sent ~2.7e7 away)")
+    check(out[1] == "true", "H a real shipyard point is left to Early Warning (converted as before)")
+    check(out[2] == "true", "H no ship: original method")
+    check(out[3] == "true", "H ship without a shipyard box: original method (no guess)")
+    check(out[4] == "true", "H hotfixBlastPoint=false: never intervenes")
+    check(out[5] == "1", "H one hotfix_blast_point line per catch")
+    mx = (SRC / "mixin/MixinBlastWorldPointGuard.java").read_text(encoding="utf-8")
+    cfg = json.loads((P / "src/main/resources/mixins.radarprobe.json").read_text(encoding="utf-8"))
+    build = (P / "build.gradle").read_text(encoding="utf-8")
+    check('targets = "com.yourname.radaraddon.destruction.BlastWorldPoint", remap = false' in mx
+          and 'method = "worldOrNull", at = @At("HEAD"), cancellable = true, remap = false, require = 0' in mx,
+          "H mixin: string target, HEAD of worldOrNull, remap=false, require=0")
+    check("import com.yourname" not in mx and "import com.radarprobe." not in mx.replace("package com.radarprobe.mixin;", "")
+          and 'Class.forName("com.radarprobe.ProbeHotfix", true, cl)' in mx, "H mixin reaches the probe by reflection only")
+    check(cfg.get("required") is False and cfg["mixins"] == ["MixinBlastWorldPointGuard"] and cfg["injectors"]["defaultRequire"] == 0,
+          "H mixin config optional (no Early Warning = nothing woven)")
+    check("'MixinConfigs'          : 'mixins.radarprobe.json'" in build and "compileOnly 'org.spongepowered:mixin:0.8.5'" in build,
+          "H manifest MixinConfigs, Mixin annotations compile-only")
+    ev = (SRC / "ProbeEvents.java").read_text(encoding="utf-8")
+    check('"DestructionExplosion".equals(ex.getClass().getSimpleName())' in ev and "BURST_EW_SERVICE" in (SRC / "ProbeTrack.java").read_text(encoding="utf-8"),
+          "H Early Warning blasts get verdict BURST_EW_SERVICE (not 'no effect seen')")
+
+
 j_test()
 s_test()
 c_test()
+h_test()
 for ok, n in results:
     print(("PASS " if ok else "FAIL ") + n)
 bad = sum(1 for ok, _ in results if not ok)

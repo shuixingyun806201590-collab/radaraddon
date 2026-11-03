@@ -29,6 +29,8 @@ public final class ProbeConfig {
 	public static volatile int hpAfterTicks = 40;
 	/** Copy radaraddon diagnostic log lines ([terminal], [weapon-destruction], [fleet-burst], ...) into the probe file. */
 	public static volatile boolean tapLog = true;
+	/** HF-1: keep a world blast point that Early Warning would send through a ship transform (WP-1 hotfix). */
+	public static volatile boolean hotfixBlastPoint = true;
 
 	private ProbeConfig() {}
 
@@ -59,6 +61,8 @@ public final class ProbeConfig {
 		nearRadius = Math.max(1, num(p, "nearRadius", (long) nearRadius));
 		hpAfterTicks = (int) Math.max(0, num(p, "hpAfterTicks", hpAfterTicks));
 		tapLog = bool(p, "tapLog", tapLog);
+		hotfixBlastPoint = bool(p, "hotfixBlastPoint", hotfixBlastPoint);
+		ProbeHotfix.blastPointOn = enabled && hotfixBlastPoint;
 		p.setProperty("enabled", String.valueOf(enabled));
 		p.setProperty("namespaces", String.join(",", namespaces.stream().sorted().toList()));
 		p.setProperty("allProjectiles", String.valueOf(allProjectiles));
@@ -68,6 +72,7 @@ public final class ProbeConfig {
 		p.setProperty("nearRadius", String.valueOf((long) nearRadius));
 		p.setProperty("hpAfterTicks", String.valueOf(hpAfterTicks));
 		p.setProperty("tapLog", String.valueOf(tapLog));
+		p.setProperty("hotfixBlastPoint", String.valueOf(hotfixBlastPoint));
 		try (OutputStream out = Files.newOutputStream(f)) {
 			p.store(out, "Radar Probe (server only). Restart the server after editing.");
 		} catch (IOException ignored) {
@@ -91,6 +96,6 @@ public final class ProbeConfig {
 
 	static String describe() {
 		return "enabled=" + enabled + " namespaces=" + Arrays.toString(namespaces.toArray()) + " allProjectiles=" + allProjectiles
-				+ " trackEvery=" + trackEvery + " nearRadius=" + nearRadius + " hpAfterTicks=" + hpAfterTicks + " tapLog=" + tapLog;
+				+ " trackEvery=" + trackEvery + " nearRadius=" + nearRadius + " hpAfterTicks=" + hpAfterTicks + " tapLog=" + tapLog + " hotfixBlastPoint=" + hotfixBlastPoint;
 	}
 }

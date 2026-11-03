@@ -233,6 +233,7 @@ public final class ProbeEvents {
 		if (t != null) {
 			t.starts++;
 			if (cancelled) t.startsCancelled++;
+			else if ("DestructionExplosion".equals(ex.getClass().getSimpleName())) t.serviceStarts++;
 		}
 		Json j = Json.of("explosion_start").n("t", tick).s("dim", dim(level)).s("exploder", src == null ? "none" : typeId(src))
 				.n("id", src == null ? -1 : src.getId()).s("explosion", ex.getClass().getSimpleName())
