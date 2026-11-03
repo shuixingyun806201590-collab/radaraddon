@@ -32,18 +32,20 @@ def img(fill=CLEAR):
 
 
 def chord(base, hi, lo, edge, rivet, rivet_lo):
-    """Steel bar along v (rows): every row alike across u, so any 1-2 px slice of it reads the same.
-    Light lip at the top of each 4-row segment, dark joint below, a rivet row in between."""
+    """Steel bar along v (rows), continuous over the whole block: no light / dark bands across it (user 11-03: banded
+    bars read as stacked half slabs). Every column alike, so any 1-2 px slice reads the same; a faint two-tone grain
+    along the bar and one bolt near each end of the block, where the lattice struts meet the chord."""
     im = img()
     px = im.load()
     for y in range(16):
-        r = y % 8
-        c = hi if r == 0 else lo if r == 7 else base
         for x in range(16):
-            px[x, y] = c
-        if r == 3:
-            for x in range(16):
-                px[x, y] = rivet if x % 4 == 1 else base
+            px[x, y] = base if (y * 7 + x * 3) % 5 else lo if y % 2 else hi
+    for y in (1, 14):
+        for x in range(16):
+            px[x, y] = rivet
+        for x in range(16):
+            if y + 1 < 16:
+                px[x, y + 1] = rivet_lo if y == 1 else px[x, y + 1]
     for y in range(16):
         px[0, y] = edge
         px[15, y] = edge
