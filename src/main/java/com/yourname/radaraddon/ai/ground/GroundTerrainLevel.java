@@ -3,6 +3,9 @@ package com.yourname.radaraddon.ai.ground;
 import com.yourname.radaraddon.ai.ground.nav.GroundCell;
 import com.yourname.radaraddon.ai.ground.nav.GroundTerrain;
 import com.yourname.radaraddon.campaign.CampaignRoadQuery;
+import com.yourname.radaraddon.vehicle.wheel.TrackCrush;
+import com.yourname.radaraddon.vehicle.wheel.TrackCrushBlock;
+import com.yourname.radaraddon.vehicle.wheel.TrackCrushLevel;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -29,6 +32,10 @@ import java.util.Map;
  * <li>water on top: class WATER, height = the floor's top face, depth = water blocks above it (lava / fire: LAVA);</li>
  * <li>a log column (trunk): TREE, height = the ground under the trunk; leaves or logs within the hull height above the top: TREE
  * (canopy too low to drive under); any other solid block within the hull height above the top: SOLID (overhang, roof);</li>
+ * <li>GV-13: a thin man-made obstacle on the ground — the column stands 1..{@link #crushRise} blocks over the ground on both sides along an
+ * axis, at most {@link TrackCrush#THICK_MAX} columns thick, and every block of it passes the TR-6 G track-crush rule ({@link TrackCrush#eligible}:
+ * no block entity, hardness ≤ 4, not natural terrain, not protected, not on a ship): CRUSH, height = the ground beside it, "depth" = the
+ * approach speed the tracks need ({@link TrackCrush#specific} for {@link #crushMass}; a single layer {@link #CRUSH_THIN} m/s);</li>
  * <li>fences, fence gates, walls, doors, trapdoors, glass, panes, bars: SOLID (the tracks cannot rest on them or they stand 1.5 high);</li>
  * <li>dirt path, gravel, cobblestone, stone bricks, bricks, smooth stone, planks: ROAD; sand, soul sand / soil, mud, snow (block or ≥ 4
  * layers), powder snow, slime, honey: SOFT; everything else: OPEN. The height is the top of the block's collision shape (slabs,
@@ -46,6 +53,16 @@ import java.util.Map;
 public final class GroundTerrainLevel implements GroundTerrain {
 	/** Blocks above the surface the hull needs free (the model's height rounded up). */
 	public int hullHeight = 3;
+	/**
+	 * GV-13: highest crushable obstacle (blocks over the ground; the track-crush column stops at the hull top, about 3 m for the T-72) and
+	 * the vehicle mass the needed speed is worked out for (the TAOV T-72 after its turret assembled: 14 081 kg in the 11-03 log).
+	 */
+	public int crushRise = 3;
+	public double crushMass = 14_000.0;
+	/** Approach speed reported for a single-layer obstacle (the crush rule needs more than {@link TrackCrush#SPEED_MIN}). */
+	static final double CRUSH_THIN = 1.0;
+	private final TrackCrushLevel crushLevel;
+	private final TrackCrushBlock[] crushUp = new TrackCrushBlock[TrackCrush.COLUMN_MAX];
 	private final ServerLevel level;
 	private final Map<Long, Integer> versions = new HashMap<>();
 	private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -54,6 +71,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 
 	private GroundTerrainLevel(ServerLevel level) {
 		this.level = level;
+		this.crushLevel = new TrackCrushLevel(level);
 	}
 
 	/** The terrain for a live server level; null for a FakeLevel or anything VS does not consider a live Minecraft level. */
@@ -146,6 +164,8 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			lastHeight = y + 1.0;
 			return;
 		}
+		// GV-13: a fence / garden wall / glass the tracks crush (before the overhang and tag rules that would call it SOLID)
+		if (crushColumn(x, z, top)) return;
 		// what stands above the surface within the hull height
 		for (int dy = 1; dy <= hullHeight; dy++) {
 			BlockState above = chunk.getBlockState(pos.set(x, top + dy, z));
@@ -190,5 +210,69 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		} else {
 			lastClass = GroundCell.OPEN;
 		}
+	}
+
+	/** Top block y of the MOTION_BLOCKING_NO_LEAVES heightmap at a column; {@link Integer#MIN_VALUE} when its chunk is not loaded. */
+	private int topAt(int x, int z) {
+		LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+		return c == null ? Integer.MIN_VALUE : c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
+	}
+
+	/**
+	 * GV-13: is column (x, z) with top block {@code top} a crushable obstacle? Along x and along z it looks up to {@link TrackCrush#THICK_MAX}
+	 * columns each way for ground lower than the top (a column taller than this one or an unloaded one ends that axis: not thin); the
+	 * thinner axis wins. The ground on both sides may differ by one block (a kerb), the obstacle stands 1..{@link #crushRise} over the
+	 * higher side, and every block of it must pass the crush rule for that thickness. Sets the CRUSH result and returns true.
+	 */
+	private boolean crushColumn(int x, int z, int top) {
+		// cheap exit for ordinary ground: no side lower than this column (a three-thick wall's middle column is missed; it needs about 3×
+		// the speed of a two-thick one and is over crushNeedMax anyway)
+		int lower = 0;
+		if (topAt(x + 1, z) <= top - 1) lower++;
+		if (topAt(x - 1, z) <= top - 1) lower++;
+		if (topAt(x, z + 1) <= top - 1) lower++;
+		if (topAt(x, z - 1) <= top - 1) lower++;
+		if (lower == 0) return false;
+		int bestThick = Integer.MAX_VALUE, floor = Integer.MIN_VALUE;
+		for (int axis = 0; axis < 2; axis++) {
+			int dx = axis == 0 ? 1 : 0, dz = axis == 0 ? 0 : 1;
+			int kp = 0, km = 0, tp = Integer.MIN_VALUE, tm = Integer.MIN_VALUE;
+			for (int k = 1; k <= TrackCrush.THICK_MAX && kp == 0; k++) {
+				int t = topAt(x + dx * k, z + dz * k);
+				if (t == Integer.MIN_VALUE || t > top) break;
+				if (t <= top - 1) {
+					kp = k;
+					tp = t;
+				}
+			}
+			if (kp == 0) continue;
+			for (int k = 1; k <= TrackCrush.THICK_MAX && km == 0; k++) {
+				int t = topAt(x - dx * k, z - dz * k);
+				if (t == Integer.MIN_VALUE || t > top) break;
+				if (t <= top - 1) {
+					km = k;
+					tm = t;
+				}
+			}
+			if (km == 0 || Math.abs(tp - tm) > 1) continue;
+			int thick = kp + km - 1, f = Math.max(tp, tm);
+			if (thick <= TrackCrush.THICK_MAX && thick < bestThick && top - f >= 1 && top - f <= crushRise) {
+				bestThick = thick;
+				floor = f;
+			}
+		}
+		if (floor == Integer.MIN_VALUE) return false;
+		int count = top - floor;
+		if (count > crushUp.length) return false;
+		for (int k = 0; k < count; k++) {
+			TrackCrushBlock b = crushLevel.block(x, floor + 1 + k, z, bestThick);
+			if (!TrackCrush.eligible(b)) return false;
+			crushUp[k] = b;
+		}
+		double need = TrackCrush.thin(crushUp, count) ? CRUSH_THIN : Math.sqrt(2.0 * TrackCrush.specific(crushUp, count, crushMass));
+		lastClass = GroundCell.CRUSH;
+		lastHeight = floor + 1.0;
+		lastDepth = need;
+		return true;
 	}
 }

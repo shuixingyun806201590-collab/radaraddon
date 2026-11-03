@@ -78,7 +78,7 @@ public final class GroundNavPilot {
 		this.id = id;
 		this.priority = id;
 		this.model = model;
-		this.rules = map.rules;
+		this.rules = map.rules.forModel(model);  // GV-10: a car on the shared (T-72) map keeps its own hull / kinematics in the local layer
 		this.map = map;
 		this.reservations = reservations;
 		this.search = new GroundNavSearch(map);
@@ -88,6 +88,11 @@ public final class GroundNavPilot {
 
 	public boolean failed() {
 		return mode == FAILED;
+	}
+
+	/** GV-10: a car's navigation arrives this close to the goal (1.5 x its full-lock turn radius) and hands over to the driver. */
+	public double carArriveReach() {
+		return model.car() ? 1.5 * model.turnRadius(0.0) : 0.0;
 	}
 
 	public boolean arrived() {
@@ -163,6 +168,8 @@ public final class GroundNavPilot {
 	public GroundDriveIntent tick(GroundNavState state, GroundContact[] contacts, int nContacts, GroundNavBudget budget) {
 		GroundDriveIntent in = step(state, contacts, nContacts, budget);
 		in.stopClear = stopClear(in.stopX, in.stopZ, contacts, nContacts);
+		// GV-10: the driver takes a car's last metres — also after its back-and-fill carried the hull a little further out
+		in.settle = model.car() ? 2.0 * carArriveReach() + 2.0 : Double.NaN;
 		return in;
 	}
 
@@ -330,7 +337,11 @@ public final class GroundNavPilot {
 		} else {
 			follower.update(own, map, budget);
 			fol = follower;
-			if (follower.arrived) {
+			// GV-10: a car arrives within its turning reach of the goal (the end point may lie inside its turning circle, which the local layer's
+			// forward arcs cannot reach); the driver's stop-point mode backs and fills the last metres
+			boolean carReach = model.car() && follower.route != null && follower.route.status != GroundNavStatus.PARTIAL && !onInterim
+					&& GroundNavMath.hypot(follower.route.goalX - own.x, follower.route.goalZ - own.z) <= carArriveReach();
+			if (follower.arrived || carReach) {
 				GroundRoute r = follower.route;
 				double toAsked = GroundNavMath.hypot(goalX - own.x, goalZ - own.z);
 				if (onInterim || (r != null && r.status == GroundNavStatus.PARTIAL && toAsked > follower.arriveRadius + 1.0)) {
@@ -356,6 +367,12 @@ public final class GroundNavPilot {
 				mode = ARRIVED;
 				event("arrived", tick);
 				intent.stop("arrived", false);
+				if (r != null) {
+					// GV-10: the driver's stop-point mode takes over from here (a car arriving on its first tick never published one)
+					intent.stopX = r.goalX;
+					intent.stopZ = r.goalZ;
+					intent.stopDistance = GroundNavMath.hypot(r.goalX - own.x, r.goalZ - own.z);
+				}
 				publishStill(tick);
 				return intent;
 			}

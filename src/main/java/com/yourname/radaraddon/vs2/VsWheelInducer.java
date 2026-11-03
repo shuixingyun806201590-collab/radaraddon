@@ -138,6 +138,16 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	public int wheelCount() { return wheels.size(); }
 
+	/** GV-10：本船挂着 CT-1 汽车轮胎、没有履带（地面 AI 按汽车开：前轮转向、不原地转）。主线程读，遍历几格车轮。 */
+	public boolean tiresOnly() {
+		boolean tire = false;
+		for (WheelSpec w : wheels.values()) {
+			if (w.kind().isTrack()) return false;
+			if (w.kind().isTire()) tire = true;
+		}
+		return tire;
+	}
+
 	public WheelControlBus bus() { return bus; }
 
 	/** 本 tick 全船红石汇总（每 tick 只算一次，所有轮子读同一份）。 */

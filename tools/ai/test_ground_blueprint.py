@@ -10,6 +10,9 @@ GV-8（炮塔装不上）：VS 建船逐格搬方块时 CBC onRemoveCannon 清�
 invalidCannon、炮管留在车体上）；GroundTankBuild 建船后按蓝图在船坞重写 BE 数据（源码顺序静态校验 + 替身按源码顺序重放）；
 GroundTurretWhy 把 OrdinanceTelBlockEntity.assemble() 的四条静默返回分清（javac 跑单元表）。源码变异必须被抓到。
 
+GV-12（TAOV 蓝图保存块在炮塔组装着时存档 → 蓝图只剩炮座 + companion）：参考炮塔（ground_ai/t72_turret_ref.nbt）拆下再补回逐格一致、
+胶盒 / 方块实体 / block_data size / 列表 count / y_bound 正确、补第二次不动；Java 移植只放空格、在 bringUp 之前、读同一份参考。
+
 Run: python tools/ai/test_ground_blueprint.py [--verbose]
 """
 from __future__ import annotations
@@ -24,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ground_blueprint as gb  # noqa: E402
+import ifv_blueprint as ifv  # noqa: E402
 
 JAVA_SPEC = gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunSpec.java"
 BODY = gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/body"
@@ -32,6 +36,8 @@ WHY_JAVA = BODY / "GroundTurretWhy.java"
 SPAWNER_JAVA = BODY / "GroundTankSpawner.java"
 TURRET_JAVA = BODY / "GroundTaovTurret.java"
 TAOV_T72 = gb.REPO / "src/main/resources/data/radaraddon/ai_schematics/default-T72.nbt"
+GRAFT_JAVA = BODY / "GroundTurretGraft.java"
+TURRET_REF = gb.REPO / "src/main/resources/data/radaraddon/ground_ai/t72_turret_ref.nbt"
 
 
 def build_path_rows(blocks, build_src, spawner_src):
@@ -79,6 +85,56 @@ def turret_rows(turret_src):
             (order, "taov:bringup-order", "炮座 assemble → 炮在 → companion → 量质量 → 重设 TAOV 满血质量"),
             (side, "taov:companion-follows-left-mount", "companion = leftDirection() 指向炮座的那个（TAOV tickServerController 同一格）"),
             (field, "taov:rebaseline-initial-mass", "ai_manager.initialMass ← 组装后的 VS 质量")]
+
+
+def graft_rows(graft_src, build_src):
+    """GV-12：离线移植（t72_turret_graft.py）往返 + 游戏侧 GroundTurretGraft 的源码约束。"""
+    import t72_turret_graft as tg
+    from jar_ai_blueprint import read_nbt, write_nbt
+    rows = []
+    if not TURRET_REF.is_file():
+        return [(False, "graft:ref-present", str(TURRET_REF))]
+    name, ref = read_nbt(TURRET_REF.read_bytes())
+    rs = tg.Schem(ref)
+    t = tg.turret(rs)
+    ok = t is not None and len(t[2]) >= 6 and len(t[3]) >= 10 and len(t[4]) >= 1
+    rows.append((ok, "graft:ref-has-turret", f"参考：炮 {len(t[2]) if t else 0} 节、炮塔壳 {len(t[3]) if t else 0} 块、胶盒 {len(t[4]) if t else 0}"))
+    if not ok:
+        return rows
+    # the blueprint TAOV writes with the turret assembled: gun, shell and their glue gone; y_bound shrunk to the hull (worst case)
+    stripped = read_nbt(write_nbt(name, tg.strip_turret(ref)))[1]
+    yb = stripped["schematicsContent"][1]["y_bound"][1]
+    hull_top = max(p[1] for p in tg.Schem(stripped).cells)
+    yb["second"][1]["value"] = (3, hull_top + 1)
+    st = tg.turret(tg.Schem(stripped))
+    rows.append((st is not None and not st[2] and not tg.Schem(stripped).glue(), "graft:strip-like-taov-save", "拆下后：有炮座 + companion、无炮、无胶"))
+    new, rep = tg.graft(stripped, ref)
+    back = read_nbt(write_nbt(name, new))[1]
+    bs = tg.Schem(back)
+    same = set(bs.cells) == set(rs.cells) and all(bs.name(p) == rs.name(p) and bs.props(p) == rs.props(p) for p in rs.cells)
+    rows.append((same, "graft:roundtrip-blocks", rep))
+    rows.append((sorted(bs.glue()) == sorted(rs.glue()), "graft:roundtrip-glue", f"胶盒 {len(bs.glue())} = 参考 {len(rs.glue())}"))
+    bad = sum(1 for p in t[2] | t[3] if (rs.be_tag(p) is None) != (bs.be_tag(p) is None) or (rs.be_tag(p) is not None and rs.be_tag(p) != bs.be_tag(p)))
+    rows.append((bad == 0, "graft:roundtrip-block-entities", f"炮 / 炮塔壳方块实体数据不同 {bad} 处（坐标按目标炮座改写）"))
+    c = back["schematicsContent"][1]
+    keys = [int(k) for k in c["block_data"][1] if k.isdigit()]
+    be_n = sum(1 for k in c["saved_be_tags"][1] if k.startswith("element_"))
+    gl_n = sum(1 for k in c["super_glue"][1] if k.startswith("element_"))
+    sizes = c["block_data"][1]["size"][1] == max(keys) + 1 and c["saved_be_tags"][1]["count"][1] == be_n and c["super_glue"][1]["count"][1] == gl_n
+    rows.append((sizes, "graft:taov-list-sizes", "block_data size = 最大键 + 1；saved_be_tags / super_glue count = 元素数（TAOV 只读 0..size-1）"))
+    top = max(p[1] for p in bs.cells)
+    ybb = c["y_bound"][1]
+    rows.append((ybb["second"][1]["value"][1] >= top + 2, "graft:y-bound-covers-turret",
+                 f"y_bound 上界 {ybb['second'][1]['value'][1]} ≥ 炮塔顶 {top} + 2（repairAt 只放 y_bound 内的层）"))
+    again = tg.graft(back, ref)[1]
+    rows.append(("不用移植" in again, "graft:idempotent", again))
+    # the game side: same reference file, only into air, before bringUp, only when no gun and not assembled
+    rows.append(('"ground_ai/t72_turret_ref.nbt"' in graft_src, "graft:java-reads-protected-ref", "GroundTurretGraft.REF = 随包参考（不随 sync 变）"))
+    rows.append(("if (!yard.getBlockState(p).isAir()) {" in graft_src, "graft:java-only-into-air", "不覆盖玩家改过的方块"))
+    i_g, i_b = build_src.find("GroundTurretGraft.graft(yard, telYard)"), build_src.find("GroundTaovTurret.bringUp(yard, ship, telYard, shipId)")
+    gate = "!grafted && !GroundTurretGraft.gunPresent(yard, telYard) && !(GroundTaovTurret.isAssembled(yard, telYard))" in build_src
+    rows.append((0 <= i_g < i_b and gate, "graft:java-before-bringup", "造车：炮座 + 2 无炮且未组装 → 移植一次 → 下一拍 bringUp"))
+    return rows
 
 
 def taov_schematic_rows():
@@ -317,11 +373,53 @@ SRC_MUTATIONS = [
     ("rebaseline-takes-any-mass", TURRET_JAVA, "!(mass > 1.0) || !Double.isFinite(mass)", "false", ["taov:rebaseline-initial-mass"]),
     ("companion-wrong-side", TURRET_JAVA, "p.relative(d).equals(mount)", "p.relative(d.getOpposite()).equals(mount)",
      ["taov:companion-follows-left-mount"]),
+    ("graft-overwrites", GRAFT_JAVA, "if (!yard.getBlockState(p).isAir()) {", "if (false) {", ["graft:java-only-into-air"]),
+    ("graft-reads-synced-blueprint", GRAFT_JAVA, '"ground_ai/t72_turret_ref.nbt"', '"ai_schematics/default-T72.nbt"', ["graft:java-reads-protected-ref"]),
+    ("graft-even-when-gun-there", BUILD_JAVA, "!grafted && !GroundTurretGraft.gunPresent(yard, telYard) && ", "!grafted && ",
+     ["graft:java-before-bringup"]),
 ]
 
 
 MUTATIONS = ["drop-right-track-cell", "core-faces-back", "flat-glacis", "cannon-not-connected", "track-sides-swapped",
              "heavy-block-one-side", "short-gun", "hull-block-in-turret", "gun-one-low", "companion-off-mount"]
+
+
+def ifv_rows(build_src):
+    """GV-15: the IFV blueprint (heavy RCWS on the roof) passes its layout checks, is reproducible, and the build path treats it as rcws."""
+    rows = []
+    path = gb.REPO / ifv.NBT_REL
+    if not path.is_file():
+        return [(False, "ifv:file", str(ifv.NBT_REL))]
+    data = path.read_bytes()
+    plain, blocks = gb.decode(data)
+    rows += ifv.check(blocks, plain.get("gv"))
+    fresh = ifv.build_model()
+    rows.append((gb.encode(fresh, ifv.meta_for(fresh)) == data, "ifv:reproducible", "gen 输出 = 仓库 ifv.nbt"))
+    t72 = gb.decode((gb.REPO / gb.NBT_REL).read_bytes())[0].get("gv", {})
+    rows.append((plain["gv"].get("massAllKg", 1e9) < t72.get("massAllKg", 0), "ifv:lighter-than-t72", "比 T-72 轻（GV-1 驾驶表沿用 T72 偏保守）"))
+    blueprint_java = (gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundBlueprint.java").read_text(encoding="utf-8")
+    registry_java = (gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunRegistry.java").read_text(encoding="utf-8")
+    rows.append(('gv.getString("kind")' in blueprint_java and '"rcws".equals(kind)' in blueprint_java, "ifv:java-kind", "GroundBlueprint 读 gv.kind"))
+    rows.append(("if (bp.rcws())" in build_src and "o.offset(bp.mount)" in build_src, "ifv:java-build",
+                 "GroundTankBuild：rcws 蓝图不粘胶不组炮，telYard = 武器站"))
+    rows.append(("fbp.rcws()) continue;" in registry_java, "ifv:java-registry", "火控注册表不给步战车挂 CBC 火控"))
+    # 轮式 6×6（中号轮胎一边 3 个，用户 11-03）：只拼方块 + 预览，AI 开轮胎要 GV-10
+    wpath = gb.REPO / ifv.W_NBT_REL
+    if not wpath.is_file():
+        return rows + [(False, "ifvw:file", str(ifv.W_NBT_REL))]
+    wdata = wpath.read_bytes()
+    wplain, wblocks = gb.decode(wdata)
+    rows += ifv.check_wheeled(wblocks, wplain.get("gv"))
+    wfresh = ifv.build_wheeled()
+    rows.append((gb.encode(wfresh, ifv.wheeled_meta(wfresh)) == wdata, "ifvw:reproducible", "gen 输出 = 仓库 ifv_wheeled.nbt"))
+    hj = gb.REPO / ifv.HULL_JAVA_REL
+    rows.append((hj.is_file() and hj.read_text(encoding="utf-8") == ifv.hull_java_wheeled(wblocks), "ifvw:hull-java",
+                 "GV-10 台架车体表 IfvWHull.java = 蓝图（gen 生成）"))
+    wm = wplain["gv"].get("massAllKg", 1e9)
+    rows.append((wm <= 160000.0, "ifvw:mass", f"{wm / 1000:.0f} t（VS 默认每块 1 t 估；空心载员舱，≤ 160 t）"))
+    rows.append(("copycats:copycat_slope" in {b.name for b in wblocks} and all(v[2] == 0 for v in ifv.cs.polys("copycats:copycat_slope", {"facing": "north"})[0][0] if v[1] == 1),
+                 "ifvw:copycat-geometry", "伪装方块形状按 CCShapes：朝北的斜坡在北边满高"))
+    return rows
 
 
 def java_table():
@@ -372,6 +470,9 @@ def main():
     turret_src = TURRET_JAVA.read_text(encoding="utf-8")
     rows += turret_rows(turret_src)
     rows += taov_schematic_rows()
+    graft_src = GRAFT_JAVA.read_text(encoding="utf-8")
+    rows += graft_rows(graft_src, build_src)
+    rows += ifv_rows(build_src)
     fails = [r for r in rows if not r[0]]
     for ok, n, info in rows:
         if a.verbose or not ok:
@@ -396,7 +497,8 @@ def main():
         mrows = relocate_rows(blocks, mut if path == BUILD_JAVA else build_src) + why_rows(mut if path == WHY_JAVA else why_src) \
             + build_path_rows(blocks, mut if path == BUILD_JAVA else build_src,
                               mut if path == SPAWNER_JAVA else SPAWNER_JAVA.read_text(encoding="utf-8")) \
-            + turret_rows(mut if path == TURRET_JAVA else turret_src)
+            + turret_rows(mut if path == TURRET_JAVA else turret_src) \
+            + graft_rows(mut if path == GRAFT_JAVA else graft_src, mut if path == BUILD_JAVA else build_src)
         broke = [n for ok, n, _ in mrows if n in must and not ok]
         print(f"MUTATION {name}: " + ("killed by " + ", ".join(broke) if broke else "SURVIVED"))
         killed += 1 if broke else 0

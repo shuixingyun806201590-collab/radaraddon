@@ -48,4 +48,9 @@ public final class GroundTacGun implements GroundGunPort {
 	public String blockReason() {
 		return gunnery.blockReason();
 	}
+
+	@Override
+	public double heading() {
+		return gunnery.gunHeading();
+	}
 }

@@ -17,6 +17,7 @@ import com.yourname.radaraddon.ai.ground.tac.GroundTacRules;
 import com.yourname.radaraddon.ai.ground.tac.GroundTrack;
 import com.yourname.radaraddon.vehicle.wheel.TrackRowWatch;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -49,6 +50,8 @@ public final class GroundTacTest {
 	static final long NANOS_PER_TICK = 1_000_000L;
 	/** A build whose gun never registers / a hull gone this long is dropped. */
 	static final int GIVE_UP_TICKS = 200, MISSING_TICKS = 60;
+	/** A target held this long without a shot is logged once per period with the gun's block reason. */
+	static final int QUIET_TICKS = 300;
 
 	private static final List<GroundTacTestTank> TANKS = new ArrayList<>();
 	private static ServerLevel world;
@@ -58,7 +61,7 @@ public final class GroundTacTest {
 	private static GroundNavBudget navBudget;
 	private static GroundSightBudget sightBudget;
 	private static GroundTacSight sight;
-	private static GroundTacRules rules;
+	private static GroundTacRules rules, ifvRules, ifvWheeledRules;
 	private static final GroundObs[] OBS = new GroundObs[32];
 	private static final GroundContact[] CONTACTS = new GroundContact[MAX];
 	private static final GroundTacUnit[] TEAM = new GroundTacUnit[MAX];
@@ -73,12 +76,25 @@ public final class GroundTacTest {
 
 	/** Requests a T-72 at {@code ground} (heading deg) with the full AI; null = started, else why not. */
 	public static String spawn(ServerLevel level, Vec3 ground, double headingDeg, int team) {
+		return spawn(level, ground, headingDeg, team, false);
+	}
+
+	/** GV-15: {@code ifv} = the IFV (heavy RCWS: autocannon + anti-tank missiles) instead of the T-72. */
+	public static String spawn(ServerLevel level, Vec3 ground, double headingDeg, int team, boolean ifv) {
+		return spawn(level, ground, headingDeg, team, ifv, false);
+	}
+
+	/** GV-10: {@code wheeled} = the 6x6 wheeled IFV ({@code ifv_wheeled}, CT-1 medium tires), driven as a car (front steering, no pivot). */
+	public static String spawn(ServerLevel level, Vec3 ground, double headingDeg, int team, boolean ifv, boolean wheeled) {
 		if (!ensureWorld(level)) return "这个维度不能跑地面 AI";
 		if (TANKS.size() >= MAX) return "测试坦克已满（" + MAX + "），先 /radar_gv3 tac clear";
-		GroundTankBuild b = GroundTankSpawner.request(level, "t72", ground, headingDeg);
+		boolean w = ifv && wheeled;
+		GroundTankBuild b = GroundTankSpawner.request(level, w ? "ifv_wheeled" : ifv ? "ifv" : "t72", ground, headingDeg);
 		if (b == null) return "蓝图读不到或同时在造的太多";
 		GroundTacTestTank t = new GroundTacTestTank();
 		t.build = b;
+		t.ifv = ifv;
+		t.wheeled = w;
 		t.team = team;
 		t.homeX = ground.x;
 		t.homeZ = ground.z;
@@ -92,6 +108,18 @@ public final class GroundTacTest {
 		if (shipId == 0) return false;
 		for (GroundTacTestTank t : TANKS) if (t.shipId == shipId && t.unit != null) return true;
 		return false;
+	}
+
+	/** GV-12: the hull went back to TAOV's pool: drop its test tank (and any build waiting on that id). True when one was dropped. */
+	public static boolean forget(long shipId) {
+		boolean any = false;
+		for (GroundTacTestTank t : TANKS) {
+			if (t.shipId != shipId || t.unit == null || t.dead) continue;
+			release(t);
+			t.dead = true;   // removed at the start of the next tick (this may run inside TAOV's executor)
+			any = true;
+		}
+		return any;
 	}
 
 	/** Lets every test tank go: AI off, hulls stay where they are. Returns how many. */
@@ -120,10 +148,11 @@ public final class GroundTacTest {
 		long now = l.getGameTime();
 		navBudget.beginTick();
 		sightBudget.beginTick();
+		for (Iterator<GroundTacTestTank> it = TANKS.iterator(); it.hasNext(); ) if (it.next().dead) it.remove();
 		// builds → units
 		for (Iterator<GroundTacTestTank> it = TANKS.iterator(); it.hasNext(); ) {
 			GroundTacTestTank t = it.next();
-			if (t.unit != null) continue;
+			if (t.unit != null || t.dead) continue;
 			if (!GroundTankSpawner.done(t.build)) {
 				if (now - t.requestedAt > 1200) {
 					t.why = "造车超时";
@@ -137,9 +166,38 @@ public final class GroundTacTest {
 				continue;
 			}
 			t.shipId = GroundTankSpawner.shipId(t.build);
-			if (t.doneAt < 0) t.doneAt = now;
-			GroundGunEntry gun = GroundGunRegistry.get(t.shipId);
-			if (gun == null && now - t.doneAt < GIVE_UP_TICKS) {
+			if (t.doneAt < 0) {
+				t.doneAt = now;
+				// GV-12: TAOV reuses pooled ship ids — a unit still hanging on this id belongs to a hull that is gone
+				for (GroundTacTestTank o : TANKS) {
+					if (o != t && o.shipId == t.shipId && o.doneAt >= 0) {
+						release(o);
+						o.dead = true;
+					}
+				}
+				GroundCrewHits.forget(t.shipId);
+			}
+			GroundRcwsGun rcws = null;
+			if (t.ifv) {
+				// GV-15: the heavy RCWS the blueprint put at tel (or any on the hull), once its block entity is loaded in the shipyard
+				BlockPos st = GroundTankSpawner.telYard(t.build);
+				rcws = st == null ? null : new GroundRcwsGun(l, t.shipId, st);
+				if (rcws == null || rcws.station() == null) {
+					BlockPos found = GroundRcwsGun.find(l, t.shipId);
+					rcws = found == null ? null : new GroundRcwsGun(l, t.shipId, found);
+				}
+				if (rcws == null || rcws.station() == null) {
+					if (now - t.doneAt < GIVE_UP_TICKS) {
+						t.why = "等武器站";
+						continue;
+					}
+					RadarAddonMod.LOGGER.warn("[GV-15] test IFV ship {}: no heavy RCWS found on the hull", t.shipId);
+					it.remove();
+					continue;
+				}
+			}
+			GroundGunEntry gun = t.ifv ? null : GroundGunRegistry.get(t.shipId);
+			if (!t.ifv && gun == null && now - t.doneAt < GIVE_UP_TICKS) {
 				t.why = "等火控登记";
 				continue;   // the registry attaches finished builds in its own END handler
 			}
@@ -149,16 +207,21 @@ public final class GroundTacTest {
 				continue;
 			}
 			t.slot = slot;
-			GroundNavPilot pilot = new GroundNavPilot(slot, GroundModel.T72, map, reservations);
-			t.unit = new GroundTacUnit(t.shipId, slot, pilot, rules, gun, navBudget);
+			// GV-10: the wheeled IFV drives as a car (front steering, no pivot) in the driver and in the local layer
+			GroundModel model = t.wheeled ? GroundModel.IFV_W : GroundModel.T72;
+			if (t.wheeled) GroundPilots.setModel(t.shipId, model);
+			GroundNavPilot pilot = new GroundNavPilot(slot, model, map, reservations);
+			t.unit = t.ifv ? new GroundTacUnit(t.shipId, slot, pilot, t.wheeled ? ifvWheeledRules : ifvRules, rcws, navBudget)
+					: new GroundTacUnit(t.shipId, slot, pilot, rules, gun, navBudget);
 			t.unit.home(t.homeX, t.homeZ);
 			t.why = "";
-			RadarAddonMod.LOGGER.info("[GV-11] test tank ship {} (team {}) under full ground AI{}", t.shipId, t.team, gun == null ? " (no gun registered)" : "");
+			RadarAddonMod.LOGGER.info("[GV-11] test {} ship {} (team {}) under full ground AI{}", t.wheeled ? "wheeled IFV" : t.ifv ? "IFV" : "tank", t.shipId, t.team,
+					t.ifv ? " (heavy RCWS " + rcws.stationYard.toShortString() + ")" : gun == null ? " (no gun registered)" : "");
 		}
 		// units
 		for (Iterator<GroundTacTestTank> it = TANKS.iterator(); it.hasNext(); ) {
 			GroundTacTestTank t = it.next();
-			if (t.unit == null) continue;
+			if (t.unit == null || t.dead) continue;
 			Object ship = VsPhysics.shipById(l, t.shipId);
 			if (ship == null) {
 				if (++t.missing > MISSING_TICKS) {
@@ -179,6 +242,7 @@ public final class GroundTacTest {
 			t.unit.immobile = TrackRowWatch.disabled(t.shipId) > 0;
 			int nObs = GroundTacSense.gather(l, t.homeX, t.homeZ, REACH, OBS);
 			if (t.team != 0) nObs = enemies(l, t, nObs);
+			report(t, nObs, now);
 			int nc = contacts(t);
 			// only same-team tanks are mates (lane rule, flank); others are just traffic
 			int nm = 0;
@@ -189,8 +253,41 @@ public final class GroundTacTest {
 			} finally {
 				sight.own(0L, null);
 			}
+			// GV-12: what the tank decided, once per change (the in-game evidence for the bench's behaviour)
+			com.yourname.radaraddon.ai.ground.tac.GroundMode mode = t.unit.tac.memory.mode;
+			if (mode != t.lastMode) {
+				t.lastMode = mode;
+				RadarAddonMod.LOGGER.info("[GV-12] test tank ship {} ({}): {} — {} | {}", t.shipId, side(t), mode.label, t.unit.tac.order.why, t.unit.crew.status());
+			}
+			// GV-12: a target held QUIET_TICKS without a shot → one line with the gun's block reason (in-game evidence for "never fires")
+			com.yourname.radaraddon.ai.ground.tac.GroundMemory mem = t.unit.tac.memory;
+			if (mem.targetId == 0 || mem.shots != t.lastShots) {
+				t.lastShots = mem.shots;
+				t.quietSince = -1;
+			} else if (t.quietSince < 0) {
+				t.quietSince = now;
+			} else if (now - t.quietSince >= QUIET_TICKS) {
+				t.quietSince = now;
+				RadarAddonMod.LOGGER.info("[GV-12] test tank ship {} ({}): target {} held {} s without a shot — {}", t.shipId, side(t), mem.targetId,
+						QUIET_TICKS / 20, t.unit.status());
+			}
 		}
 		if (now % 200 == 0) map.expirePenalties(map.tick());   // penalty lifetimes run on the nav budget's tick, not game time
+	}
+
+	/** GV-14 test intel: each candidate is reported once (within {@link #REPORT_ERR} m), for one sense period, when it first shows up. */
+	static final double REPORT_ERR = 15.0;
+
+	private static void report(GroundTacTestTank t, int nObs, long now) {
+		for (int i = 0; i < nObs; i++) {
+			GroundObs o = OBS[i];
+			Long at = t.reported.get(o.id);
+			if (at == null) {
+				at = now;
+				t.reported.put(o.id, at);
+			}
+			if (now - at < 4) o.reportErr = REPORT_ERR;
+		}
 	}
 
 	/** Tanks of the other team as vehicle targets (after the players already in {@code OBS}). */
@@ -205,8 +302,9 @@ public final class GroundTacTest {
 			if (c == null || wb == null || Math.hypot(c.x - self.homeX, c.z - self.homeZ) > REACH) continue;
 			Vec3 v = VsPhysics.pointVelocity(hull, c);
 			double radius = 0.5 * Math.max(wb.getXsize(), wb.getZsize());
-			OBS[n++].set(o.shipId, GroundTrack.VEHICLE, c.x, c.y, c.z, v == null ? 0 : v.x, v == null ? 0 : v.y, v == null ? 0 : v.z,
+			OBS[n].set(o.shipId, GroundTrack.VEHICLE, c.x, c.y, c.z, v == null ? 0 : v.x, v == null ? 0 : v.y, v == null ? 0 : v.z,
 					Math.max(1.0, Math.min(radius, 12.0)), wb.getYsize(), 0.0);
+			OBS[n++].firedTick = GroundNoise.ship(o.shipId, l.getGameTime());   // GV-14: its gun is heard / its flash seen
 		}
 		return n;
 	}
@@ -231,6 +329,10 @@ public final class GroundTacTest {
 			c.halfWidth = navRules.halfWidth;
 		}
 		return n;
+	}
+
+	private static String side(GroundTacTestTank t) {
+		return t.team == 1 ? "red" : t.team == 2 ? "blue" : "vs players";
 	}
 
 	private static void release(GroundTacTestTank t) {
@@ -264,6 +366,8 @@ public final class GroundTacTest {
 		navBudget.nanosPerTick = NANOS_PER_TICK;
 		sightBudget = new GroundSightBudget();
 		rules = new GroundTacRules();
+		ifvRules = GroundTacRules.ifv();
+		ifvWheeledRules = GroundTacRules.ifvWheeled();
 		return true;
 	}
 
@@ -278,5 +382,7 @@ public final class GroundTacTest {
 		sightBudget = null;
 		sight = null;
 		rules = null;
+		ifvRules = null;
+		ifvWheeledRules = null;
 	}
 }

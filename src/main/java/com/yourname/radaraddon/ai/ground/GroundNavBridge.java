@@ -70,7 +70,9 @@ public final class GroundNavBridge {
 		if (in == null) return GroundDriveIntent.STOP;
 		if (navArrived && in.mode == com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent.STOP && Double.isFinite(in.stopX) && Double.isFinite(in.stopZ)) {
 			// GV-7 驾驶员停车点模式直开 / 原地转向对准停车点，不过 GV-2 局部避撞：停车点附近有车（in.stopClear 假）或停车点已远就原地刹停
-			if (!in.stopClear || own != null && Math.hypot(in.stopX - own.x, in.stopZ - own.z) > ARRIVE_SETTLE_MAX) return GroundDriveIntent.STOP;
+			// GV-10：汽车（in.settle 有限）导航在转弯半径的 1.5 倍内就算到，剩下的交给驾驶员停车点模式（倒出转弯圆再开过去）
+			double settle = Double.isFinite(in.settle) ? in.settle : ARRIVE_SETTLE_MAX;
+			if (!in.stopClear || own != null && Math.hypot(in.stopX - own.x, in.stopZ - own.z) > settle) return GroundDriveIntent.STOP;
 			return GroundDriveIntent.toPoint(in.stopX, in.stopZ, ARRIVE_SPEED);
 		}
 		if (in.mode == com.yourname.radaraddon.ai.ground.nav.GroundDriveIntent.PIVOT) {

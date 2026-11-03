@@ -82,6 +82,11 @@ public final class GroundGunRegistry {
 		GroundTankSpawner.tick();
 		for (GroundTankBuild b : GroundTankSpawner.drainFinished()) {
 			if (GroundTankSpawner.ok(b)) {
+				// GV-12: a finished build is always a new hull, and TAOV reuses pooled ship ids — an entry under this id is the previous
+				// hull's (its gun-out / ring-jam timers, external flag); attach() would hand that back (user 11-03: second tank never aimed)
+				TANKS.remove(GroundTankSpawner.shipId(b));
+				GroundBlueprint fbp = GroundTankSpawner.blueprintOf(b);
+				if (fbp != null && fbp.rcws()) continue;   // GV-15: the IFV lays its RCWS itself (GroundRcwsGun), no CBC gunnery
 				attach(GroundTankSpawner.level(b), GroundTankSpawner.shipId(b), GroundTankSpawner.telYard(b),
 						GroundTankSpawner.blueprintOf(b));
 			}

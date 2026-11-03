@@ -64,6 +64,8 @@ public final class GroundGunnery {
 	private long sentAt = Long.MIN_VALUE;
 
 	private double aimErr = 180.0;
+	/** GV-14: barrel heading (nav convention) after the last tick; NaN before the first / on a bad frame. */
+	private double barrelHeading = Double.NaN;
 	private double hullRate;
 	private int stable;
 	private final double[] want = new double[3];
@@ -151,6 +153,11 @@ public final class GroundGunnery {
 	}
 
 	/** Angle between the gun and the solution, degrees (180 = no turret). */
+	/** GV-14: where the barrel points (nav heading atan2(x, z), world); NaN unknown. The AI gunner's sight looks along it. */
+	public double gunHeading() {
+		return barrelHeading;
+	}
+
 	public double aimError() {
 		return aimErr;
 	}
@@ -209,6 +216,7 @@ public final class GroundGunnery {
 
 	public void tick() {
 		if (!port.alive()) {
+			barrelHeading = Double.NaN;
 			aimErr = 180.0;
 			stable = 0;
 			return;
@@ -225,6 +233,7 @@ public final class GroundGunnery {
 		badFrame = !GroundGunFrame.plausibleWorld(trunnion, port.shipWorld());
 		if (badFrame) {
 			// TK-001: never aim from a shipyard coordinate
+			barrelHeading = Double.NaN;
 			aimErr = 180.0;
 			stable = 0;
 			return;
@@ -270,6 +279,7 @@ public final class GroundGunnery {
 		double yawCmd = cmdPitch < pathMin - 1.0e-6 ? curYaw : yawL;
 		send(now, yawCmd, cmdPitch);
 		double[] after = GroundGunFrame.rotate(q, GroundGunFrame.dir(port.gunYawLocal(), port.gunPitchLocal()));
+		barrelHeading = Math.hypot(after[0], after[2]) > 1.0e-6 ? Math.atan2(after[0], after[2]) : Double.NaN;
 		aimErr = GroundGunFrame.angleDeg(after, wantDir);
 		if (hasTarget && solOk && limit == null && aimErr <= errLimit()) {
 			stable++;

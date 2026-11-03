@@ -25,8 +25,10 @@ final class GroundNavChunk {
 	final long key;
 	final float[] h = new float[CELLS];
 	final byte[] cls = new byte[CELLS];
-	/** Water depth in quarter blocks (0..63). */
+	/** Water depth in quarter blocks (0..63); GV-13: for CRUSH cells the needed approach speed in quarter m/s. */
 	final byte[] depth = new byte[CELLS];
+	/** GV-13: CRUSH cells in the raw layer (the local layer skips its crush check where there are none). */
+	int crushCells;
 	int rawCursor;
 	boolean rawDone;
 	int rawVersion = Integer.MIN_VALUE, rawSerial;

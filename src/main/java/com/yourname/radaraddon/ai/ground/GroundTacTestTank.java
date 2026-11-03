@@ -7,6 +7,10 @@ public final class GroundTacTestTank {
 	public GroundTankBuild build;
 	public long shipId;
 	public int team;
+	/** GV-15: an IFV (heavy RCWS, {@code ifv} blueprint) instead of a T-72. */
+	public boolean ifv;
+	/** GV-10: the wheeled 6x6 IFV ({@code ifv_wheeled} blueprint, CT-1 medium tires) driven as a car. */
+	public boolean wheeled;
 	public double homeX, homeZ;
 	public long requestedAt, doneAt = -1;
 	public GroundTacUnit unit;
@@ -14,4 +18,13 @@ public final class GroundTacTestTank {
 	public int missing;
 	public double x, y, z;
 	public String why = "造车中";
+	/** GV-12: its ship id went to a newer hull (TAOV pool reuse): removed at the start of the next tick. */
+	public boolean dead;
+	/** Last mode logged. */
+	public com.yourname.radaraddon.ai.ground.tac.GroundMode lastMode;
+	/** Shots counted at the last check, and since when the current target has been held without one (-1 = not quiet). */
+	public int lastShots;
+	/** GV-14: when each candidate (player / enemy tank) was first reported to this tank (test intel: "enemy over there", once). */
+	public final java.util.HashMap<Long, Long> reported = new java.util.HashMap<>();
+	public long quietSince = -1;
 }

@@ -11,7 +11,16 @@ package com.yourname.radaraddon.ai.ground;
  * @param dist     到停车点的水平距离 m（没有停车点 = NaN）
  * @param stuckX   上报卡住的位置（STUCK 时有效，GV-2 标高代价格；否则 NaN）
  * @param stuckZ   同上
+ * @param steer    GV-10 汽车（轮胎车）转向 −1..1（右正；履带车 = NaN，写成履带覆盖）
  */
 public record GroundDriveOutput(double left, double right, double brake, int status, int attempts, double dist, double stuckX,
-		double stuckZ) {
+		double stuckZ, double steer) {
+	public GroundDriveOutput(double left, double right, double brake, int status, int attempts, double dist, double stuckX, double stuckZ) {
+		this(left, right, brake, status, attempts, dist, stuckX, stuckZ, Double.NaN);
+	}
+
+	/** 汽车输出（转向有限）：写汽车覆盖。 */
+	public boolean car() {
+		return Double.isFinite(steer);
+	}
 }

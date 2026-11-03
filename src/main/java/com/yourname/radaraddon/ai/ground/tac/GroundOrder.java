@@ -17,6 +17,8 @@ public final class GroundOrder {
 	public final double[] aimPos = new double[3], aimVel = new double[3];
 	public double aimRadius = 1.5;
 	public boolean fire;
+	/** GV-15: a missile at the target is wanted (vehicles in missile range, seen, lane clear); the gun port decides when it can go. */
+	public boolean missile;
 	/** Firing position chosen this tick (report / replay; NaN = none). */
 	public double firePosX = Double.NaN, firePosZ = Double.NaN;
 	public boolean hullDown;
@@ -54,6 +56,7 @@ public final class GroundOrder {
 		faceHeading = Double.NaN;
 		aimId = 0;
 		fire = false;
+		missile = false;
 		firePosX = Double.NaN;
 		firePosZ = Double.NaN;
 		hullDown = false;

@@ -22,7 +22,21 @@ public final class GroundTrack {
 	/** Shots this vehicle fired at it (report / replay). */
 	public int shots;
 
+	/** GV-13: our own line of sight was clear at the tick of the last fix (it was in plain sight when it was last there). */
+	public boolean fixVisible;
+	/**
+	 * GV-14: last tick the crew SAW it (a visual fix; {@code lastSeen} also counts heard / smoke-tracked fixes), the last fix was only heard
+	 * (approximate: drive / look there, never fire), and the last tick its candidate was in this vehicle's feed (sense bookkeeping).
+	 */
+	public long seenTick = Long.MIN_VALUE;
+	public boolean heard;
+	public long obsTick = Long.MIN_VALUE;
+
 	public void clear() {
+		fixVisible = false;
+		seenTick = Long.MIN_VALUE;
+		heard = false;
+		obsTick = Long.MIN_VALUE;
 		used = false;
 		shared = false;
 		lastSeen = Long.MIN_VALUE;
@@ -53,6 +67,25 @@ public final class GroundTrack {
 
 	/** Line of sight confirmed within {@code holdTicks}. */
 	public boolean visible(long now, int holdTicks) {
-		return losState == LOS_CLEAR && losTick != Long.MIN_VALUE && now - losTick <= holdTicks;
+		// GV-13: a clear line to where the track WAS is not seeing it — a destroyed hull's old spot stayed "visible" and drew two more
+		// rounds 5 and 22 s after it died (bench tac_duel_open): the fix must be fresh too
+		// GV-14: and the fix must be a visual one (a heard / smoke-tracked fix never lays the gun)
+		return losState == LOS_CLEAR && losTick != Long.MIN_VALUE && now - losTick <= holdTicks && seenTick != Long.MIN_VALUE && now - seenTick <= holdTicks;
+	}
+
+	/**
+	 * GV-14: how long the track lives without a fix (ticks): {@code memoryTtl}; with vision on, a target only heard / reported (never seen)
+	 * long enough to close with it ({@code cueLost}) and start the search, and one seen standing still {@code stillMemory} × longer — a gun
+	 * that stood there is remembered there (bench tac_break_dry: forgot the gun behind its wall after 30 s, patrolled back into its fire).
+	 */
+	public int ttl(GroundTacRules r) {
+		if (!r.vision) return r.memoryTtl;
+		if (seenTick == Long.MIN_VALUE) return Math.max(r.memoryTtl, r.cueLost + 2 * r.sensePeriod);
+		return stillSince >= 0 ? r.memoryTtl * r.stillMemory : r.memoryTtl;
+	}
+
+	/** GV-14: the crew has seen it at least once (a heard / reported / shared-only track has not). */
+	public boolean everSeen() {
+		return seenTick != Long.MIN_VALUE;
 	}
 }

@@ -58,6 +58,8 @@ public final class GroundTankBuild {
 	final Vec3 ground;
 	final double headingDeg;
 	int step;
+	/** GV-12: the reference turret was grafted onto a turret-less blueprint (once). */
+	boolean grafted;
 	int tries;
 	@Nullable
 	Object ship;
@@ -107,7 +109,12 @@ public final class GroundTankBuild {
 			} else if (step == 1) {
 				turn();
 			} else if (step == 2) {
-				glue();
+				if (bp.rcws()) {
+					// GV-15: the IFV's heavy RCWS is one block entity — nothing to glue, no turret to assemble
+					finish(true, "ship " + shipId + " IFV hull, heavy RCWS at " + (telYard == null ? "?" : telYard.toShortString()));
+				} else {
+					glue();
+				}
 			} else {
 				assemble();
 			}
@@ -168,6 +175,7 @@ public final class GroundTankBuild {
 		}
 		shipId = VsPhysics.shipId(ship);
 		telYard = BlueprintBlockNbt.toShipyardPos(ship, center, center);
+		if (bp.rcws()) telYard = BlueprintBlockNbt.toShipyardPos(ship, center, o.offset(bp.mount));   // GV-15: the heavy RCWS, not the hull cell under it
 		VS2ShipOps.renameShip(ship, "ai_ground_" + bp.name + "_" + shipId);
 		restampData();
 		step = 1;
@@ -343,6 +351,15 @@ public final class GroundTankBuild {
 			return;
 		}
 		ServerLevel yard = yard();
+		// GV-12: a blueprint saved by TAOV's ai_schematic with the turret assembled has no gun / turret shell on the hull: put the
+		// reference turret back before assembling (only into empty cells; GroundTurretGraft)
+		if (!grafted && !GroundTurretGraft.gunPresent(yard, telYard) && !(GroundTaovTurret.isAssembled(yard, telYard))) {
+			grafted = true;
+			String g = GroundTurretGraft.graft(yard, telYard);
+			if (g.startsWith("!")) LOG.warn("[GV-12] tank ship {}: blueprint has no turret and the reference could not be grafted: {}", shipId, g.substring(1));
+			else LOG.info("[GV-12] tank ship {}: blueprint had no turret (saved with it assembled?); grafted the reference turret: {}", shipId, g);
+			return;   // assemble next tick (block entities settle)
+		}
 		// mount, then its cannon_companion, then TAOV's full-health mass, in one call (GroundTaovTurret)
 		String why = GroundTaovTurret.bringUp(yard, ship, telYard, shipId);
 		if (why == null) {

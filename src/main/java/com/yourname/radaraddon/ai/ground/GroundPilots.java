@@ -64,6 +64,19 @@ public final class GroundPilots {
 		if (p != null) p.driver.reset();
 	}
 
+	/** GV-10：生成路径指定本船的驾驶员模型（轮式步战车 = {@link GroundModel#IFV_W}），之后不再按车轮自动挑。 */
+	public static void setModel(long shipId, GroundModel model) {
+		GroundPilot p = pilotOrNew(shipId);
+		p.model(model);
+		p.modelPinned = true;
+	}
+
+	/** GV-10：本船驾驶员现在用的模型（GV-2 寻路建导航驾驶员时用）；还没有驾驶员 = T72。 */
+	public static GroundModel modelOf(long shipId) {
+		GroundPilot p = PILOTS.get(shipId);
+		return p == null ? GroundModel.T72 : p.model();
+	}
+
 	/** 本船的驾驶员（调试 / GV-2 读状态）；没有 = null。 */
 	@Nullable
 	public static GroundPilot pilot(long shipId) {
@@ -93,12 +106,18 @@ public final class GroundPilots {
 		VsWheelInducer ind = VsPhysics.wheelControllerIfPresent(ship);
 		WheelBodyState b = ind == null ? null : ind.lastState();
 		if (b == null) return;  // 还没有车轮 / 物理还没跑过一步
+		// GV-10：只有 CT-1 汽车轮胎、没有履带的船按汽车开（前轮转向、不原地转）；每秒看一次（车轮方块实体陆续挂上来）
+		if (!p.modelPinned && (p.modelCheck == Long.MIN_VALUE || now - p.modelCheck >= 20)) {
+			p.modelCheck = now;
+			p.model(ind.tiresOnly() ? GroundModel.IFV_W : GroundModel.T72);
+		}
 		WheelVec fwd = new WheelVec(facing.getStepX(), 0, facing.getStepZ());
 		GroundState s = GroundState.of(b, fwd);
 		if (p.debug) p.intentTick = now;
 		double age = p.intent == null ? Double.POSITIVE_INFINITY : (now - p.intentTick) * 0.05;
 		GroundDriveOutput o = p.driver.step(s, p.intent, age, 0.05);
-		ind.setGroundDrive(GroundDriveOverride.drive(o.left(), o.right(), o.brake(), fwd, b.comShip(), now));
+		ind.setGroundDrive(o.car() ? GroundDriveOverride.driveCar(o.left(), o.right(), o.steer(), o.brake(), fwd, b.comShip(), now)
+				: GroundDriveOverride.drive(o.left(), o.right(), o.brake(), fwd, b.comShip(), now));
 		boolean moving = Math.abs(s.speed()) > 0.05 || Math.abs(o.left()) > 0.05 || Math.abs(o.right()) > 0.05;
 		p.lastOut = o;
 		p.lastState = s;

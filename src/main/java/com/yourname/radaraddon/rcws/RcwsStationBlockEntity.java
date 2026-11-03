@@ -143,6 +143,19 @@ public class RcwsStationBlockEntity extends BlockEntity {
         return lockShip;
     }
 
+    /**
+     * GV-15: drops a ship lock without casting a ray (the ground AI after its missile's flight, or a lock a player left behind before the AI
+     * lays the gun: a lock makes {@code steer} ignore the commanded direction). Saved keys unchanged.
+     */
+    public void clearLock() {
+        if (lockShip == 0L && !lockLocal) return;
+        lockShip = 0L;
+        lockLocal = false;
+        aimState.lockChanged();
+        setChanged();
+        sync();
+    }
+
     public boolean lasing() {
         return lasing;
     }

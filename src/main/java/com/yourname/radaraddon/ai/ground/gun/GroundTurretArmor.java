@@ -207,6 +207,11 @@ public final class GroundTurretArmor {
 		return t >= 0.0 && t <= 1.0 ? t : Double.POSITIVE_INFINITY;
 	}
 
+	/** GV-12: the hull went back to TAOV's pool. */
+	public static void forget(long shipId) {
+		SHAPES.remove(shipId);
+	}
+
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent event) {
 		SHAPES.clear();

@@ -30,6 +30,8 @@
 - 炮座俯角下限按车体 + CBC 炮座（30°）算，不按真 T-72 −6°；炮塔外壳（companion 装配体）不算遮挡（不挡炮、不挡弹）。
 - `/radar_ai ground goto` 前进必须走 GV-2 寻路（`GroundNavGoto`）；直线 `toPoint` 只留给倒车调试。
 - 结构炮塔是 Create 装配体，CBC 方块射线打不到：炮塔命中只走 `GroundTurretArmor`（CBC `onClip` 钩子，反射），扣 TAOV 血条用 `AiCombatMass.onPercent`（血条跨度），不另造质量账。
+- TAOV 池**复用船号**：按船号存的地面状态在 `AIPool.discard` 的 RETURN 清（`GroundShipReset.pooled`）；新造好的车先删同号火控条目。回池船体仍在，`shipById` 判不出"车没了"（GV-12）。
+- TAOV 存的蓝图不含组装后的炮塔（装配体不是船上方块）：造车缺炮按随包 `ground_ai/t72_turret_ref.nbt` 补（只放空格）；补 `.nbt` 要同时改 `block_data.size`、列表 `count`、`y_bound`（GV-12）。
 
 ## 无效试法
 - 用 `VsPhysics.mass` 量组装前后质量再重设 initialMass（GV-9 `045aa41e`）：VS 2.3 下恒 100000，把满血质量抬到 100 t，2 s 后必判死（10-31 日志 7 次）。
@@ -48,3 +50,4 @@
 2026-10-31｜重设满血质量用了恒 100000 的质量读法，炮塔组装后 2 s 判死｜GV-9
 
 2026-10-31｜站在车边 "below depression limit"（−6° 下限）；goto 直线不寻路｜GV-9 §10
+2026-11-03｜二次召唤同号船继承旧 AI（不瞄准、乱放烟）；存蓝图丢炮塔｜[GV-12](../../docs/ai/tasks/2026-11-03-gv12-reuse-graft-smoke-urban.md)

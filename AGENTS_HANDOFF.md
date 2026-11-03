@@ -25,8 +25,8 @@
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 履带 / Claude：[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)已合整合线，编译/实机待验。
-- GV 地面AI坦克 / Claude：GV-8/9/[11乘员战术](docs/ai/tasks/2026-11-02-gv11-crew-tactics.md)已合整合线，实机待验。
-- 活动载具 / Opus：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md) feat/event-vehicles 改版(VMod蓝图/超距300/无防复制)已推，通道event1，待审+编译。
+- GV 地面AI / Claude：GV-8–[15](docs/ai/tasks/2026-11-03-gv15-ifv-rcws.md)（含GV-10/11）已合整合线，实机待验。
+- 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、伸缩臂/变幅/拉索 BOOM-1/2、城镇 CITY-6–14 已合整合线（ext12、event1），编译/实机待验。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线

@@ -113,8 +113,9 @@ public class SmokelauncherammogoEntity extends AbstractArrow implements ItemSupp
 		this.getPersistentData().putDouble("bao", this.getPersistentData().getDouble("bao") + 1);
 		int cap = 25;
 		int aiLife = this.getPersistentData().getInt("ai_smoke_life");
-		if (aiLife > 25) {
-			cap = Math.min(120, aiLife);
+		if (aiLife > 0) {
+			// AI time fuse (AiMissileShip 40..100; GV-12 tanks: the flight time to an air burst over the aim point, about 20 ticks)
+			cap = Math.max(4, Math.min(120, aiLife));
 		}
 		boolean sea = !inShip && (this.isInWater()
 				|| this.getY() <= com.yourname.radaraddon.RadarSeaMask.seaLevel(this.level()) + 0.35);

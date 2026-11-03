@@ -50,7 +50,7 @@ public final class GroundChainBench {
 			int i = t.idx(bx, bz);
 			int c = t.cls[i];
 			if (c == GroundCell.SOLID || c == GroundCell.TREE || c == GroundCell.LAVA) return t.hgt[i] + 3.0;
-			return t.hgt[i];
+			return t.standing(i);   // GV-13: a crushable obstacle stands until the bench's crush rule breaks it
 		}
 
 		@Override
@@ -86,6 +86,26 @@ public final class GroundChainBench {
 		u.terrain = ScenarioLib.std();
 		u.vehicle(-30, 60, ScenarioLib.WEST, 230, 60);
 		l.add(u);
+		// GV-10 汽车（轮式步战车，前轴转向、不原地转）：同场景换车，名字前缀 car_；地图仍按 T-72 建（同游戏），驾驶 / 局部层按汽车
+		for (Scenario s : ScenarioLib.all()) {
+			switch (s.name) {
+				case "flat": case "hills_gentle": case "craters": case "village":
+					s.name = "car_" + s.name;
+					l.add(s);
+					break;
+				default:
+			}
+		}
+		Scenario cu = new Scenario("car_uturn");
+		cu.terrain = ScenarioLib.std();
+		cu.vehicle(-30, 60, ScenarioLib.WEST, 230, 60);
+		l.add(cu);
+		// 终点就在满舵转弯圆里（正横 7 m；满舵半径约 9 m）：局部层的圆弧够不着，导航提前交给驾驶员倒出圈再开过去；一开始就在交接距离内
+		Scenario cs = new Scenario("car_side_goal");
+		cs.terrain = ScenarioLib.std();
+		cs.vehicle(-30, 60, ScenarioLib.EAST, -30, 53);
+		cs.maxRatio = -1;
+		l.add(cs);
 		// 2 车编队：领车 + 1 跟随车，开阔地楔形
 		Scenario p = new Scenario("chain_platoon2");
 		p.terrain = new SynthTerrain(-128, -96, 384, 320, ScenarioLib.FORD);
@@ -102,8 +122,11 @@ public final class GroundChainBench {
 		SynthTerrain t = sc.terrain;
 		t.computeHardDist();
 		NavTerrain terrain = new NavTerrain(t);
-		GroundModel model = GroundModel.T72;
-		GroundNavRules rules = new GroundNavRules(model);
+		// GV-10：car_ 场景用轮式步战车（汽车模型 + 汽车台）；地图规则同游戏按 T-72，车体尺寸按本车（hull）
+		boolean car = sc.name.startsWith("car_");
+		GroundModel model = car ? GroundModel.IFV_W : GroundModel.T72;
+		GroundNavRules rules = new GroundNavRules(GroundModel.T72);
+		GroundNavRules hull = rules.forModel(model);
 		GroundNavBudget budget = new GroundNavBudget();
 		budget.nanosPerTick = 1_000_000L;
 		GroundNavMap map = new GroundNavMap(t, rules);
@@ -116,7 +139,7 @@ public final class GroundChainBench {
 		for (int i = 0; i < n; i++) {
 			double[] v = sc.vehicles.get(i);
 			pilots[i] = new GroundNavPilot(i, model, map, res);
-			tanks[i] = new GroundBench.Tank(terrain, v[0], v[1], GroundNavBridge.navHeadingToYaw(v[2]), 0.0);
+			tanks[i] = new GroundBench.Tank(terrain, v[0], v[1], GroundNavBridge.navHeadingToYaw(v[2]), 0.0, 0.0, car);
 			tanks[i].intent = GroundDriveIntent.STOP;
 			states[i] = new GroundNavState();
 		}
@@ -139,7 +162,7 @@ public final class GroundChainBench {
 		double[] tickNanos = new double[maxTicks];
 		int tickCount = 0;
 		double minClear = Double.POSITIVE_INFINITY, travelled0 = 0, minGap = Double.POSITIVE_INFINITY, maxV0 = 0;
-		int deepWater = 0, hardHits = 0, driverStuck = 0, maxAttempts = 0, escapeTicks = 0;
+		int deepWater = 0, hardHits = 0, driverStuck = 0, maxAttempts = 0, escapeTicks = 0, pivots = 0;
 		boolean flip = false, done = false;
 		int tick;
 		for (tick = 0; tick < maxTicks && !done; tick++) {
@@ -159,10 +182,10 @@ public final class GroundChainBench {
 					double hj = GroundNavBridge.yawToNavHeading(g.yaw());
 					c.vx = Math.sin(hj) * g.speed();
 					c.vz = Math.cos(hj) * g.speed();
-					c.radius = rules.halfDiag;
+					c.radius = hull.halfDiag;
 					c.heading = hj;
-					c.halfLength = rules.halfLength;
-					c.halfWidth = rules.halfWidth;
+					c.halfLength = hull.halfLength;
+					c.halfWidth = hull.halfWidth;
 				}
 			}
 			long t0 = System.nanoTime();
@@ -206,12 +229,13 @@ public final class GroundChainBench {
 					maxV0 = Math.max(maxV0, Math.abs(g.speed()));
 				}
 				if (k.maxRoll > 60 || k.maxPitch > 60) flip = true;
-				double c = cornerClearance(t, g, rules.halfLength, rules.halfWidth);
+				double c = cornerClearance(t, g, hull.halfLength, hull.halfWidth);
 				if (c < minClear) minClear = c;
 				if (c <= 0.0) hardHits++;
 				if (t.trueClass(g.x(), g.z()) == GroundCell.WATER && t.trueDepth(g.x(), g.z()) > model.fordDepth + 1e-6) deepWater++;
 				GroundDriveOutput o = k.lastOut;
 				if (o != null) {
+					if (o.status() == GroundDriver.PIVOT) pivots++;
 					if (o.status() == GroundDriver.STUCK) driverStuck++;
 					maxAttempts = Math.max(maxAttempts, o.attempts());
 				}
@@ -275,6 +299,7 @@ public final class GroundChainBench {
 		out(sb, name, "driverStuck", driverStuck);
 		out(sb, name, "driverAttempts", maxAttempts);
 		out(sb, name, "escapeTicks", escapeTicks);
+		out(sb, name, "pivots", pivots);
 		out(sb, name, "replans", replans);
 		out(sb, name, "vehGap", n > 1 ? minGap : -1);
 		out(sb, name, "navMs_p50", p50);

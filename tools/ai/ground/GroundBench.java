@@ -130,6 +130,8 @@ public class GroundBench {
 	 */
 	public static final class Tank {
 		public final WheelKind kind;
+		/** GV-10 汽车台：轮式步战车（{@link IfvWHull}，CT-1 中号轮胎一边 3 个，汽车覆盖 + {@link GroundModel#IFV_W}）。 */
+		public final boolean car;
 		public final int N, W;
 		final double R, TRAVEL;
 		/** 车体外形（含油桶）长 / 宽 m（给 GroundModel.length / width）。 */
@@ -167,13 +169,20 @@ public class GroundBench {
 		}
 
 		public Tank(Terrain terrain, double x0, double z0, double yaw, double drop, double roll) {
-			kind = WheelKind.TRACK_HEAVY;
+			this(terrain, x0, z0, yaw, drop, roll, false);
+		}
+
+		public Tank(Terrain terrain, double x0, double z0, double yaw, double drop, double roll, boolean car) {
+			this.car = car;
+			kind = car ? WheelKind.TIRE_MEDIUM : WheelKind.TRACK_HEAVY;
 			R = kind.radius;
 			TRAVEL = kind.travel;
 			this.terrain = terrain;
+			double[][] hullBlocks = car ? IfvWHull.BLOCKS : T72Hull.BLOCKS;
+			int[][] wheels = car ? IfvWHull.TIRES : T72Hull.TRACKS;
 			// ---- 真蓝图方块表（车体系 r / u / f → 台架 x / y / z）----
 			int rMin = Integer.MAX_VALUE, rMax = Integer.MIN_VALUE, fMin = Integer.MAX_VALUE, fMax = Integer.MIN_VALUE;
-			for (double[] b : T72Hull.BLOCKS) {
+			for (double[] b : hullBlocks) {
 				rMin = Math.min(rMin, (int) b[0]);
 				rMax = Math.max(rMax, (int) b[0]);
 				fMin = Math.min(fMin, (int) b[2]);
@@ -181,15 +190,20 @@ public class GroundBench {
 			}
 			W = rMax - rMin + 1;
 			int fTrackMin = Integer.MAX_VALUE, fTrackMax = Integer.MIN_VALUE;
-			for (int[] tr : T72Hull.TRACKS) {
+			for (int[] tr : wheels) {
 				fTrackMin = Math.min(fTrackMin, tr[1]);
 				fTrackMax = Math.max(fTrackMax, tr[1]);
 			}
-			N = fTrackMax - fTrackMin + 1;
+			int rightCount = 0;
+			for (int[] tr : wheels) if (tr[0] > 0) rightCount++;
+			N = car ? rightCount : fTrackMax - fTrackMin + 1;
 			lengthM = fMax - fMin + 1;
-			widthM = W;
+			// 汽车：轮胎挂在外侧（轮心外移 anchorSide + 半个胎宽 6 px）
+			int tireR = 0;
+			for (int[] tr : wheels) tireR = Math.max(tireR, Math.abs(tr[0]));
+			widthM = car ? Math.max(W, 2.0 * (tireR + kind.anchorSide + 6.0 / 16.0)) : W;
 			List<double[]> blocks = new ArrayList<>();
-			for (double[] b : T72Hull.BLOCKS) blocks.add(new double[]{b[0] - rMin + 0.5, BY + b[1] + 0.5, fMax - b[2] + 0.5, b[3]});
+			for (double[] b : hullBlocks) blocks.add(new double[]{b[0] - rMin + 0.5, BY + b[1] + 0.5, fMax - b[2] + 0.5, b[3]});
 			double m = 0, cx = 0, cy = 0, cz = 0;
 			for (double[] b : blocks) {
 				m += b[3];
@@ -210,15 +224,19 @@ public class GroundBench {
 			rightSide = new boolean[2 * N];
 			WheelVec left = new WheelVec(-1, 0, 0), right = new WheelVec(1, 0, 0);
 			int[] filled = new int[2 * N];
-			for (int[] tr : T72Hull.TRACKS) {
+			for (int[] tr : wheels) {
 				boolean rs = tr[0] > 0;
 				int k = fTrackMax - tr[1];
+				if (car) {   // 汽车：同侧轮胎按车头到车尾排序
+					k = 0;
+					for (int[] o : wheels) if ((o[0] > 0) == rs && o[1] > tr[1]) k++;
+				}
 				int i = (rs ? N : 0) + k;
 				anchors[i] = CarTireMount.anchor(tr[0] - rMin, (int) BY, fMax - tr[1], rs ? right : left, kind);
 				rightSide[i] = rs;
 				filled[i]++;
 			}
-			for (int f : filled) if (f != 1) throw new IllegalStateException("T72Hull.TRACKS: 两侧各 N 格连续的履带表坏了");
+			for (int f : filled) if (f != 1) throw new IllegalStateException(car ? "IfvWHull.TIRES: 两侧轮胎数不同" : "T72Hull.TRACKS: 两侧各 N 格连续的履带表坏了");
 			// ---- 车体碰撞点（按方块格：底面网格 + 无邻格的侧面 + 顶面）----
 			List<WheelVec> pts = new ArrayList<>();
 			java.util.Set<Long> cells = new java.util.HashSet<>();
@@ -236,9 +254,20 @@ public class GroundBench {
 				}
 			}
 			hullPts = pts.toArray(new WheelVec[0]);
-			int[] pr = TrackPose.presets(kind)[0];
-			climbF = TrackPose.climbBlocks(kind, true, pr[0]);
-			climbR = TrackPose.climbBlocks(kind, false, pr[0]);
+			if (car) {
+				// GV-10：轮式步战车按伪装方块真实外形的碰撞点（斜楔 / 薄层不按整格，车首车尾下沿让开台阶）；车体系 → 台架同方块表
+				hullPts = new WheelVec[IfvWHull.HULL_PTS.length];
+				for (int i = 0; i < hullPts.length; i++) {
+					double[] q = IfvWHull.HULL_PTS[i];
+					hullPts[i] = new WheelVec(q[0] - rMin + 0.5, BY + q[1], fMax - q[2] + 0.5);
+				}
+				accel = IfvWHull.TIRE_ACCEL;
+			}
+			if (!car) {
+				int[] pr = TrackPose.presets(kind)[0];
+				climbF = TrackPose.climbBlocks(kind, true, pr[0]);
+				climbR = TrackPose.climbBlocks(kind, false, pr[0]);
+			}
 			// 航向 yaw（右正）= 绕 +Y 转 −yaw；侧倾 roll（右侧抬起正）= 绕 +Z 转 roll；q = q偏航 · q侧倾
 			double a = -yaw / 2, b = roll / 2;
 			double s1 = Math.sin(a), w1 = Math.cos(a), s2 = Math.sin(b), w2 = Math.cos(b);
@@ -250,7 +279,7 @@ public class GroundBench {
 			pos = new WheelVec(x0, terrain.h(x0, z0) + drop + R - hubShip + comShip.y, z0);
 			specs = new WheelSpec[2 * N];
 			wasOn = new boolean[2 * N];
-			driver = new GroundDriver(GroundModel.T72);
+			driver = new GroundDriver(car ? GroundModel.IFV_W : GroundModel.T72);
 			intent = GroundDriveIntent.STOP;
 			refresh();
 		}
@@ -294,6 +323,17 @@ public class GroundBench {
 				double g = t.h(x, z);
 				return g >= bottom ? Math.min(g, Math.ceil(top)) : Double.NaN;
 			};
+			if (car) {
+				// GV-10 汽车轮胎：同 WheelBlockEntityBase 的圆轮采样（groundReach = 半径、默认台阶辅助、非履带、不加宽）
+				for (int i = 0; i < 2 * N; i++) {
+					WheelVec an = b.toWorld(anchors[i]);
+					double along = b.pointVelocity(an).dot(fwd);
+					WheelGround g = WheelGround.sample(probe, an, fwd, along, R, TRAVEL, nanos(), WheelTuning.STEP_ASSIST_MAX, false, 0.0);
+					WheelCommand c = GroundDriveOverride.command(ovr, gameTime, kind, anchors[i], fwdShip, 0.0, 0.0, 1.0, 0.0, accel, 0.0, Double.NaN, 0);
+					specs[i] = new WheelSpec(i, anchors[i], fwdShip, kind, g, c, nanos());
+				}
+				return;
+			}
 			int[] pr = TrackPose.presets(kind)[0];
 			for (int i = 0; i < 2 * N; i++) {
 				WheelVec an = b.toWorld(anchors[i]);
@@ -316,9 +356,12 @@ public class GroundBench {
 			double[] c = ctl == null ? null : ctl.cmd(this);
 			if (c == null) {
 				lastOut = driver.step(gs(), intent, intentAge, 0.05);
-				c = new double[]{lastOut.left(), lastOut.right(), lastOut.brake()};
+				c = lastOut.car() ? new double[]{lastOut.left(), lastOut.right(), lastOut.brake(), lastOut.steer()}
+						: new double[]{lastOut.left(), lastOut.right(), lastOut.brake()};
 			}
-			ovrNext = GroundDriveOverride.drive(c[0], c[1], c[2], fwdShip, comShip, gameTime);
+			// GV-10 汽车：写汽车覆盖（同 GroundPilots：两侧均值 + 转向）；开环控制给 3 个数 = 直行
+			ovrNext = car ? GroundDriveOverride.driveCar(c[0], c[1], c.length > 3 ? c[3] : 0.0, c[2], fwdShip, comShip, gameTime)
+					: GroundDriveOverride.drive(c[0], c[1], c[2], fwdShip, comShip, gameTime);
 		}
 
 		public void tick() {
@@ -511,12 +554,16 @@ public class GroundBench {
 
 	/** 10 m/s 满刹（抱死滑行）的平均减速度；顺带静载质心离地、轮距、几何侧翻角。 */
 	static String identifyBrake() {
+		return identifyBrake(false);
+	}
+
+	static String identifyBrake(boolean car) {
 		StringBuilder sb = new StringBuilder();
-		Tank t = new Tank(flat(), 0, 0, 0, 0.0);
+		Tank t = new Tank(flat(), 0, 0, 0, 0.0, 0.0, car);
 		t.ctl = fixed(0, 0, 1);
 		t.run(2.0);
 		double hc = t.comHeight();
-		t.ctl = hold(10, 0, vTop());
+		t.ctl = hold(10, 0, car ? CAR_TOP : vTop());
 		for (int i = 0; i < 60 * 30 && t.gs().speed() < 9.95; i++) t.tick();
 		t.run(1.0);
 		double v0 = t.gs().speed();
@@ -532,9 +579,10 @@ public class GroundBench {
 		idOut(sb, "gauge", gauge);
 		idOut(sb, "tipSlope", Math.toDegrees(Math.atan(gauge / 2 / hc)));
 		idOut(sb, "tipLatG", gauge / 2 / hc);
-		idOut(sb, "sideHalf", TrackPose.sideHalf(t.kind));
+		idOut(sb, "sideHalf", car ? 6.0 / 16.0 : TrackPose.sideHalf(t.kind));   // 汽车：半个胎宽
 			// 车高 = 舱盖顶离地（蓝图 2.69 m：车体层 0.5 + 1 + 炮塔层 1 + 舱盖 3/16；静载下沉已含在 hc）；外形长 / 宽按方块表
-			idOut(sb, "height", BY + 2.0 + 3.0 / 16.0 - t.comShip.y + hc);
+			// GV-10 汽车：武器站顶（IfvWHull.HEIGHT 离车体层底面）
+			idOut(sb, "height", (car ? BY + IfvWHull.HEIGHT : BY + 2.0 + 3.0 / 16.0) - t.comShip.y + hc);
 			idOut(sb, "length", t.lengthM);
 			idOut(sb, "width", t.widthM);
 		return sb.toString();
@@ -610,8 +658,12 @@ public class GroundBench {
 
 	/** 静止起步直上坡：坡 8 m 高，车头前 1.5 m 起坡，目标 6 m/s；记坡上最低速度。 */
 	static String identifyClimb(double deg) {
+		return identifyClimb(deg, false);
+	}
+
+	static String identifyClimb(double deg, boolean car) {
 		StringBuilder sb = new StringBuilder();
-		Tank t = new Tank(ramp(-5.0, deg, 8.0), 0, 0, 0, 0.0);
+		Tank t = new Tank(ramp(-5.0, deg, 8.0), 0, 0, 0, 0.0, 0.0, car);
 		t.ctl = fixed(0, 0, 1);
 		t.run(2.0);
 		double y0 = t.pos.y;
@@ -630,8 +682,12 @@ public class GroundBench {
 
 	/** 静止起步上台阶（格）：车头前 2.5 m，目标 3 m/s；记顶着台阶不动（&lt; 0.3 m/s）最长多久（磨上去的不算能上）。 */
 	static String identifyStep(double h) {
+		return identifyStep(h, false);
+	}
+
+	static String identifyStep(double h, boolean car) {
 		StringBuilder sb = new StringBuilder();
-		Tank t = new Tank((x, z) -> z < -6.0 ? G0 + h : G0, 0, 0, 0, 0.0);
+		Tank t = new Tank((x, z) -> z < -6.0 ? G0 + h : G0, 0, 0, 0, 0.0, 0.0, car);
 		t.ctl = fixed(0, 0, 1);
 		t.run(2.0);
 		double y0 = t.pos.y;
@@ -653,8 +709,12 @@ public class GroundBench {
 
 	/** 楼梯坡：每 run 格升 1 格（MC 地形的"坡"），共 6 格高，静止起步目标 4 m/s；到顶且顶着不动 ≤ 1 s 才算能上。 */
 	static String identifyStairs(int run) {
+		return identifyStairs(run, false);
+	}
+
+	static String identifyStairs(int run, boolean car) {
 		StringBuilder sb = new StringBuilder();
-		Tank t = new Tank((x, z) -> z < -6.0 ? G0 + Math.min(6.0, Math.floor((-6.0 - z) / run) + 1) : G0, 0, 0, 0, 0.0);
+		Tank t = new Tank((x, z) -> z < -6.0 ? G0 + Math.min(6.0, Math.floor((-6.0 - z) / run) + 1) : G0, 0, 0, 0, 0.0, 0.0, car);
 		t.ctl = fixed(0, 0, 1);
 		t.run(2.0);
 		double y0 = t.pos.y;
@@ -677,8 +737,12 @@ public class GroundBench {
 
 	/** 横坡：刹车驻车 8 s 溜多远；再沿坡 4 m/s 走 15 s，每 10 m 横移多少、侧倾最大多少。 */
 	static String identifySide(double deg) {
+		return identifySide(deg, false);
+	}
+
+	static String identifySide(double deg, boolean car) {
 		StringBuilder sb = new StringBuilder();
-		Tank t = new Tank(side(deg), 0, 0, 0, 0.35, Math.toRadians(deg));
+		Tank t = new Tank(side(deg), 0, 0, 0, 0.35, Math.toRadians(deg), car);
 		t.ctl = fixed(0, 0, 1);
 		t.run(3.0);
 		WheelVec p0 = t.pos;
@@ -699,6 +763,80 @@ public class GroundBench {
 		return sb.toString();
 	}
 
+	// ================= GV-10 汽车台辨识 =================
+	/** 汽车目标极速 m/s（轮胎直驱没有变速箱：AI 给多少跑多少，规则值；比 T-72 的 14.9 快）。 */
+	static final double CAR_TOP = 16.0;
+
+	/** 汽车保速开环：均值同 {@link #hold}；转向 steer，两侧按运动学偏航角速度分开（电子差速，同驾驶员 {@code carDiff}）。 */
+	static Ctl carHold(double v, double steer) {
+		return t -> {
+			GroundState g = t.gs();
+			double sp = g.speed();
+			double m = Math.max(sp - GroundDriver.RAMP, Math.min(sp + GroundDriver.RAMP, v));
+			double gauge = t.anchors[t.N].x - t.anchors[0].x;
+			double w = sp * Math.tan(steer * t.kind.steerLimit(IfvWHull.STEER_ARM, Math.abs(sp))) / IfvWHull.STEER_ARM;
+			return new double[]{m + 0.5 * w * gauge, m - 0.5 * w * gauge, 0, steer};
+		};
+	}
+
+	/** 平地给 {@link #CAR_TOP}：0 → 5 / 0 → 10 m/s 用时、40 s 内最高速。 */
+	static String identifyCarTop() {
+		StringBuilder sb = new StringBuilder();
+		Tank t = new Tank(flat(), 0, 0, 0, 0.0, 0.0, true);
+		t.ctl = fixed(0, 0, 1);
+		t.run(2.0);
+		t.ctl = fixed(CAR_TOP, CAR_TOP, 0);
+		double t5 = -1, t10 = -1, top = 0, t0 = t.time();
+		for (int i = 0; i < 60 * 40; i++) {
+			t.tick();
+			double v = t.gs().speed();
+			top = Math.max(top, v);
+			if (t5 < 0 && v >= 5) t5 = t.time() - t0;
+			if (t10 < 0 && v >= 10) t10 = t.time() - t0;
+		}
+		idOut(sb, "top", top);
+		idOut(sb, "carTop", CAR_TOP);
+		idOut(sb, "accel", t5 > 0 ? 5.0 / t5 : 0);
+		idOut(sb, "accel10", t10 > 0 ? 10.0 / t10 : 0);
+		idOut(sb, "mass", t.mass);
+		idOut(sb, "steerArm", IfvWHull.STEER_ARM);
+		idOut(sb, "steerMax", t.kind.steerMaxRad);
+		idOut(sb, "steerLatAccel", t.kind.steerLatAccel);
+		return sb.toString();
+	}
+
+	/** 行进中转向：保速，转向 f（求解器随速度收舵）；稳态（2.5 s 后 1.5 s 平均）的速度、偏航角速度、侧倾、离地。 */
+	static String identifyCarTurn(double v) {
+		StringBuilder sb = new StringBuilder();
+		Tank t = new Tank(flat(), 0, 0, 0, 0.0, 0.0, true);
+		t.ctl = fixed(0, 0, 1);
+		t.run(2.0);
+		t.ctl = carHold(v, 0.0);
+		for (int i = 0; i < 60 * 40 && t.gs().speed() < v - 0.15; i++) t.tick();
+		t.run(1.0);
+		for (double f : new double[]{0.25, 0.5, 0.75, 1.0}) {
+			t.resetStats();
+			t.ctl = carHold(v, f);
+			t.run(2.5);
+			double rate = 0, sp = 0;
+			for (int i = 0; i < 90; i++) {
+				t.tick();
+				rate += t.gs().yawRate() / 90;
+				sp += t.gs().speed() / 90;
+			}
+			String k = String.format(Locale.ROOT, "turn_v%02.0f_f%.2f_", v, f);
+			idOut(sb, k + "rate", rate);
+			idOut(sb, k + "speed", sp);
+			idOut(sb, k + "roll", t.maxRoll);
+			idOut(sb, k + "lift", t.liftoffs);
+			idOut(sb, k + "delta", f);
+			t.ctl = carHold(v, 0.0);
+			for (int i = 0; i < 60 * 20 && t.gs().speed() < v - 0.2; i++) t.tick();
+			t.run(1.0);
+		}
+		return sb.toString();
+	}
+
 	// ================= 场景 =================
 	/** 一个场景：地形、起点、航点（最后一个是停车点）、时限；中间航点给航向意图（纯追踪，到 3 m 换下一个，代 GV-2），最后一个给停车点意图。 */
 	static final class Scen {
@@ -709,6 +847,8 @@ public class GroundBench {
 		boolean expectArrive = true;
 		double heartbeatLossAt = Double.NaN;
 		double startRoll;
+		/** GV-10：用汽车台（轮式步战车）跑。 */
+		boolean car;
 
 		Scen(String name, Terrain terrain, double x0, double z0, double yaw0, double timeout, double[][] wps) {
 			this.name = name;
@@ -760,6 +900,32 @@ public class GroundBench {
 		hb.heartbeatLossAt = 8.0;
 		hb.expectArrive = false;
 		l.add(hb);
+		return l;
+	}
+
+	/**
+	 * GV-10 汽车台场景（轮式步战车，前轴转向、不能原地转；车长 12 × 宽 7 m，满舵半径约 6.4 m）：直行、身后远点（掉头圈过去）、斜向、
+	 * 90° 弯、直倒、身后近点（倒过去）、满舵转弯圆里的点（先倒再走）、15° 坡、1 格台阶、10 m 窄门、心跳丢失（窄巷掉头要倒车三点掉头，
+	 * 是 GV-2 局部层的事，在 test_ground_chain 的汽车场景里验）。
+	 */
+	static List<Scen> carScenarios() {
+		List<Scen> l = new ArrayList<>();
+		l.add(new Scen("car_flat", flat(), 0, 0, 0, 40, new double[][]{{0, -60, 10}}));
+		l.add(new Scen("car_behind", flat(), 0, 0, 0, 50, new double[][]{{6, 40, 8}}));
+		l.add(new Scen("car_diag", flat(), 0, 0, 0, 40, new double[][]{{30, -30, 8}}));
+		l.add(new Scen("car_corner90", flat(), 0, 0, 0, 50, new double[][]{{0, -30, 8}, {30, -30, 6}}));
+		l.add(new Scen("car_reverse", flat(), 0, 0, 0, 40, new double[][]{{0, 15, -3}}));
+		l.add(new Scen("car_near_behind", flat(), 0, 0, 0, 40, new double[][]{{3, 8, 4}}));
+		l.add(new Scen("car_tight", flat(), 0, 0, 0, 50, new double[][]{{5, -3, 4}}));
+		l.add(new Scen("car_slope_up", ramp(-8.0, 15, 6.0), 0, 0, 0, 50, new double[][]{{0, -45, 6}}));
+		l.add(new Scen("car_step1", (x, z) -> z < -10.0 ? G0 + 1 : G0, 0, 0, 0, 40, new double[][]{{0, -30, 4}}));
+		l.add(new Scen("car_gate", new Vox(flat()).box(-30, -5, -21, -20, G0 + 3).box(5, 30, -21, -20, G0 + 3), -3, 0, 0, 80,
+				new double[][]{{0.5, -8, 4}, {0.5, -30, 4}, {0.5, -45, 4}}));
+		Scen hb = new Scen("car_heartbeat", flat(), 0, 0, 0, 30, new double[][]{{0, -300, 8}});
+		hb.heartbeatLossAt = 8.0;
+		hb.expectArrive = false;
+		l.add(hb);
+		for (Scen sc : l) sc.car = true;
 		return l;
 	}
 
@@ -839,8 +1005,10 @@ public class GroundBench {
 
 	static String runScen(Scen sc) {
 		StringBuilder sb = new StringBuilder();
-		Tank t = new Tank(sc.terrain, sc.x0, sc.z0, sc.yaw0, sc.startRoll > 0 ? 0.35 : 0.0, sc.startRoll);
+		Tank t = new Tank(sc.terrain, sc.x0, sc.z0, sc.yaw0, sc.startRoll > 0 ? 0.35 : 0.0, sc.startRoll, sc.car);
 		t.intent = GroundDriveIntent.STOP;
+		int pivots = 0, reversals = 0, lastDir = 0;
+		double maxLat = 0, maxSteer = 0, minSpeed = 0;
 		t.run(2.5);
 		t.resetStats();
 		double tStart = t.time();
@@ -875,6 +1043,15 @@ public class GroundBench {
 			if (t.maxRoll > 60 || t.maxPitch > 60) flip = true;
 			if (t.intent.hasStop()) overshoot = Math.max(overshoot, (s.x() - goal[0]) * ux + (s.z() - goal[1]) * uz);
 			GroundDriveOutput o = t.lastOut;
+			if (t.step % 3 == 0 && o != null) {
+				if (o.status() == GroundDriver.PIVOT) pivots++;
+				int d = Math.abs(s.speed()) > 0.3 ? (s.speed() > 0 ? 1 : -1) : lastDir;
+				if (lastDir != 0 && d != lastDir) reversals++;
+				lastDir = d;
+				maxLat = Math.max(maxLat, Math.abs(s.speed() * s.yawRate()));
+				minSpeed = Math.min(minSpeed, s.speed());
+				if (o.car()) maxSteer = Math.max(maxSteer, Math.abs(o.steer()));
+			}
 			if (o != null) {
 				maxEsc = Math.max(maxEsc, o.attempts());
 				if (o.status() == GroundDriver.ARRIVED && arriveT < 0 && t.intent.hasStop()) arriveT = el;
@@ -906,6 +1083,80 @@ public class GroundBench {
 		out(sb, n, "endStatus", t.lastOut == null ? -1 : t.lastOut.status());
 		out(sb, n, "stopT", stopT >= 0 ? stopT - (Double.isNaN(sc.heartbeatLossAt) ? 0 : sc.heartbeatLossAt) : 999);
 		out(sb, n, "rise", t.pos.y - G0 - (t.comShip.y - BY) - 0.5);
+		out(sb, n, "pivots", pivots);
+		out(sb, n, "reversals", reversals);
+		out(sb, n, "maxLat", maxLat);
+		out(sb, n, "maxSteer", maxSteer);
+		out(sb, n, "minSpeed", minSpeed);
+		return sb.toString();
+	}
+
+	// ================= GV-10 汽车覆盖逐字段 + 求解器只转前轴 =================
+	/**
+	 * 20 万组随机输入，汽车覆盖（{@link GroundDriveOverride#driveCar}）：轮胎 → 目标地速 = 两侧均值、转向 = steer（轮胎反装两者取反）、刹车 = AI 的；
+	 * 标准车轮 / 起落架不受影响；过期 → 原式；驻车（核心拆了）→ 轮胎刹死，玩家给输入 → 原式。另：汽车台 6 个轮胎打满舵，求解器只转最前一轴。
+	 */
+	static String carBaseline() {
+		StringBuilder sb = new StringBuilder();
+		Random r = new Random(4242);
+		int n = 0, tireOk = 0, tireN = 0, otherDiff = 0, staleDiff = 0, parkInputDiff = 0, parkBrake = 0, parkN = 0;
+		WheelKind[] kinds = WheelKind.values();
+		WheelVec fwd = new WheelVec(0, 0, -1), com = new WheelVec(0, 64, 3);
+		for (int i = 0; i < 200000; i++) {
+			WheelKind k = kinds[r.nextInt(kinds.length)];
+			double brake = r.nextInt(4) == 0 ? 0 : r.nextDouble() * 1.2 - 0.1, steer = r.nextInt(3) == 0 ? 0 : r.nextDouble() * 2.4 - 1.2;
+			double dep = r.nextDouble() * 1.1, rpm = r.nextInt(4) == 0 ? 0 : (r.nextDouble() - 0.5) * 600, acc = r.nextInt(5) == 0 ? 0 : r.nextDouble() * 7;
+			double ext = r.nextDouble() * 4 - 0.5, cas = r.nextInt(3) == 0 ? (r.nextDouble() - 0.5) * 4 : Double.NaN;
+			int fl = k.isTire() ? 0 : r.nextInt(8);   // 履带损伤标志只有履带方块实体给（轮胎恒 0）
+			WheelVec anchor = new WheelVec(r.nextDouble() * 8 - 4, 64.3, r.nextDouble() * 8);
+			WheelVec wf = r.nextBoolean() ? fwd : new WheelVec(0, 0, 1);
+			WheelCommand base = new WheelCommand(brake, steer, dep, WheelTuning.driveSpeed(k, rpm), acc, ext, cas, fl);
+			long gt = 5000 + r.nextInt(100);
+			double v = (r.nextDouble() - 0.5) * 30, st = r.nextDouble() * 2.4 - 1.2, ab = r.nextInt(3) == 0 ? r.nextDouble() : 0.0;
+			n++;
+			GroundDriveOverride car = GroundDriveOverride.driveCar(v, st, ab, fwd, com, gt - r.nextInt(3));
+			WheelCommand fc = GroundDriveOverride.command(car, gt, k, anchor, wf, brake, steer, dep, rpm, acc, ext, cas, fl);
+			if (k.isTire()) {
+				tireN++;
+				double sgn = wf.z < 0 ? 1 : -1, wantSteer = Math.max(-1, Math.min(1, sgn * Math.max(-1, Math.min(1, st))));
+				boolean ok = Math.abs(fc.steer() - wantSteer) < 1e-12 && Math.abs(fc.brake() - ab) < 1e-12 && fc.track() == fl
+						&& (acc > 0 ? Math.abs(fc.driveSpeed() - sgn * v) < 1e-12 : Double.isNaN(fc.driveSpeed()));
+				if (ok) tireOk++;
+			} else if (!k.isTrack() && !base.equals(fc)) {
+				otherDiff++;
+			}
+			GroundDriveOverride stale = GroundDriveOverride.driveCar(v, st, ab, fwd, com, r.nextBoolean() ? gt - 3 - r.nextInt(100) : gt + 1 + r.nextInt(5));
+			if (!base.equals(GroundDriveOverride.command(stale, gt, k, anchor, wf, brake, steer, dep, rpm, acc, ext, cas, fl))) staleDiff++;
+			if (k.isTire()) {
+				boolean input = Double.isFinite(WheelTuning.driveSpeed(k, rpm)) || brake > 0 || steer != 0;
+				WheelCommand pc = GroundDriveOverride.command(GroundDriveOverride.park(fwd, 0), gt, k, anchor, wf, brake, steer, dep, rpm, acc, ext, cas, fl);
+				if (input && !base.equals(pc)) parkInputDiff++;
+				if (!input) {
+					parkN++;
+					if (pc.brake() == 1.0 && !pc.driving() && pc.steer() == 0.0) parkBrake++;
+				}
+			}
+		}
+		out(sb, "car_baseline", "cases", n);
+		out(sb, "car_baseline", "tireOk", tireN > 0 ? (double) tireOk / tireN : 0);
+		out(sb, "car_baseline", "otherDiff", otherDiff);
+		out(sb, "car_baseline", "staleDiff", staleDiff);
+		out(sb, "car_baseline", "parkInputDiff", parkInputDiff);
+		out(sb, "car_baseline", "parkBrake", parkN > 0 ? (double) parkBrake / parkN : 0);
+		// 求解器：汽车台静止、6 个轮胎都给 steer = +1（右），走 1 s；最前一轴两侧转向（右转为正）、后两轴 0
+		Tank t = new Tank(flat(), 0, 0, 0, 0.0, 0.0, true);
+		t.ctl = tk -> new double[]{0, 0, 1, 1.0};
+		t.run(1.5);
+		double[] ang = t.last.steerAngle();
+		int front = 0, rearZero = 0;
+		for (int i = 0; i < 2 * t.N; i++) {
+			int k = i % t.N;   // 0 = 最前
+			if (k == 0 && ang[i] > 0.3) front++;
+			if (k > 0 && Math.abs(ang[i]) < 1e-9) rearZero++;
+		}
+		out(sb, "car_baseline", "frontSteer", front == 2 ? 1 : 0);
+		out(sb, "car_baseline", "rearNoSteer", rearZero == 2 * t.N - 2 ? 1 : 0);
+		out(sb, "car_baseline", "frontAngleDeg", Math.toDegrees(Math.max(ang[0], ang[t.N])));
 		return sb.toString();
 	}
 
@@ -1043,6 +1294,20 @@ public class GroundBench {
 			for (Scen sc : scenarios()) if (only == null || ("," + only + ",").contains("," + sc.name + ",")) jobs.add(() -> runScen(sc));
 		}
 		if (mode.equals("baseline") || mode.equals("all")) jobs.add(GroundBench::baseline);
+		// GV-10 汽车台（轮式步战车）：辨识 + 场景 + 汽车覆盖基线；辨识键与履带台同名，Python 分开解析
+		if (mode.equals("car")) {
+			if (only == null) {
+				jobs.add(GroundBench::identifyCarTop);
+				jobs.add(() -> identifyBrake(true));
+				for (double v : new double[]{2, 4, 6, 8, 10, 12, 14, 16}) jobs.add(() -> identifyCarTurn(v));
+				for (double a : new double[]{10, 15, 20, 25, 30, 35}) jobs.add(() -> identifyClimb(a, true));
+				for (double h : new double[]{0.5, 1.0, 1.5}) jobs.add(() -> identifyStep(h, true));
+				for (double a : new double[]{10, 15, 20, 25, 30, 35, 40}) jobs.add(() -> identifySide(a, true));
+				for (int run : new int[]{1, 2, 3, 4}) jobs.add(() -> identifyStairs(run, true));
+			}
+			for (Scen sc : carScenarios()) if (only == null || ("," + only + ",").contains("," + sc.name + ",")) jobs.add(() -> runScen(sc));
+			if (only == null || only.contains("car_baseline")) jobs.add(GroundBench::carBaseline);
+		}
 		ExecutorService ex = Executors.newFixedThreadPool(Math.max(1, Runtime.getRuntime().availableProcessors()));
 		List<Future<String>> fs = new ArrayList<>();
 		for (Callable<String> j : jobs) fs.add(ex.submit(j));

@@ -16,7 +16,7 @@ public class SmokelauncherammoentityworkProcedure {
 			smoke.getEntityData().set(SmokelauncherammoentityEntity.DATA_time, time);
 		if (time % 8 == 0) {
 			com.yourname.radaraddon.eo.OpticalObscurants.smoke(entity, time);
-			SmokegrenadeexplodeProcedure.puffCloud(entity.level(), entity);
+			SmokegrenadeexplodeProcedure.puffCloud(entity.level(), entity, time);
 		}
 		if (time >= 320) {
 			if (!entity.level().isClientSide())

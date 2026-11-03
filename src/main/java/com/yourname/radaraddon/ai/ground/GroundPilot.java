@@ -7,7 +7,10 @@ import java.util.Locale;
  */
 public final class GroundPilot {
 	final long shipId;
-	final GroundDriver driver;
+	GroundDriver driver;
+	/** GV-10：上次按车轮种类挑模型的 gameTime；pinned = 生成路径指定了模型（不再自动挑）。 */
+	long modelCheck = Long.MIN_VALUE;
+	boolean modelPinned;
 	GroundDriveIntent intent;
 	/** 意图最近一次更新的 gameTime（心跳）。 */
 	long intentTick = Long.MIN_VALUE;
@@ -23,6 +26,15 @@ public final class GroundPilot {
 	GroundPilot(long shipId) {
 		this.shipId = shipId;
 		this.driver = new GroundDriver(GroundModel.T72);
+	}
+
+	/** GV-10：换驾驶员模型（履带 T72 / 汽车 IFV_W）；同一个模型不动。 */
+	void model(GroundModel m) {
+		if (m != null && m != driver.model()) driver = new GroundDriver(m);
+	}
+
+	public GroundModel model() {
+		return driver.model();
 	}
 
 	public GroundDriveOutput lastOutput() {
@@ -44,7 +56,8 @@ public final class GroundPilot {
 					Math.toDegrees(s.pitch()), Math.toDegrees(s.roll())));
 		}
 		if (o != null) {
-			sb.append(String.format(Locale.ROOT, " 左%.1f 右%.1f 刹%.1f", o.left(), o.right(), o.brake()));
+			if (o.car()) sb.append(String.format(Locale.ROOT, " 汽车 车速%.1f 转向%+.2f 刹%.1f", o.left(), o.steer(), o.brake()));
+			else sb.append(String.format(Locale.ROOT, " 左%.1f 右%.1f 刹%.1f", o.left(), o.right(), o.brake()));
 			if (!Double.isNaN(o.dist())) sb.append(String.format(Locale.ROOT, " 距停车点%.1fm", o.dist()));
 			if (o.attempts() > 0) sb.append(" 脱困").append(o.attempts()).append("次");
 			if (!Double.isNaN(o.stuckX())) sb.append(String.format(Locale.ROOT, " 卡在(%.0f,%.0f)", o.stuckX(), o.stuckZ()));

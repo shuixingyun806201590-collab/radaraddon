@@ -24,11 +24,14 @@ package com.yourname.radaraddon.ai.ground.tac;
  * ground offers it, spaced from mates): {@link GroundMode#ENGAGE} drives there and faces the target within ±{@code faceArc} (frontal
  * armour); after {@code scootShots} shots from one spot {@link GroundMode#SCOOT} to a new one at least {@code scootMin} m away; a follower
  * whose leader already engages a target that has been still {@code stillTicks} goes to the {@link GroundMode#FLANK}: the position
- * ±{@code flankBearing} off the leader–target line at {@code flankRange}; no position with a line of sight and reach →
- * {@link GroundMode#CLOSE} toward the target to the preferred range.</li>
+ * ±{@code flankBearing} off the leader–target line at {@code flankRange}; no position with a line of sight and reach round the hull →
+ * GV-12 {@link GroundFirePos#approach}: a spot round the TARGET whose gun line runs to it (urban: into its street), driven to as
+ * {@link GroundMode#CLOSE} and fought from as ENGAGE; none there either → CLOSE along the line to the target, down to {@code fireMin} + 15 m.
+ * A spot the nav cannot reach is left out for {@code unreachTtl}.</li>
  * </ul>
  * Fire permission ({@link GroundOrder#fire}) needs this vehicle's own line of sight confirmed within {@code losHold}, the target inside
- * reach and over {@code rangeMin}, and no mate in the {@code fratricideLane} to it or {@code mateTargetGap} round it.</li>
+ * reach and over {@code fireMin} (GV-12: was {@code rangeMin} 60 m — nothing round a street corner was ever shot at), and no mate in the
+ * {@code fratricideLane} to it or {@code mateTargetGap} round it.</li>
  * <li>No target: a follower keeps its GV-2 station ({@link GroundMode#FOLLOW}); a leader / lone tank {@link GroundMode#MARCH}es along the
  * road graph when it has a march goal, else {@link GroundMode#PATROL}s round home on a {@code patrolRadius} circle.</li>
  * </ol>
@@ -103,19 +106,26 @@ public final class GroundPlanner {
 		double gunY = (Double.isNaN(g) ? p.y - 1.0 : g) + rules.gunHeight;
 		double reach = Math.min(rules.rangeMax + Math.max(0.0, GroundBallistics.maxRange(tp[1] - gunY) - GroundBallistics.flatRange()), GroundBallistics.maxRange(tp[1] - gunY));
 		boolean visible = t.visible(now, rules.losHold) && !t.shared;
-		boolean inReach = r <= reach && r >= rules.rangeMin;
+		boolean inReach = r <= reach && r >= rules.fireMin;
 		boolean lane = laneClear(p, tp[0], tp[2]);
 		if (visible && inReach && !lane) m.laneBlocks++;
 		// GV-11: the sense eye (eyeHeight, over the turret roof) sees over a 3 m wall the gun (gunHeight) would hit (bench 10-31
 		// tac_break_dry: 7 rounds into the wall it hid behind); the gun line itself must clear the heightmap too
 		boolean gunLine = !visible || GroundLos.clearAbove(sight, p.x, gunY + 0.5, p.z, tp[0], tp[1] + 0.5, tp[2], 0.0);   // muzzle ≈ trunnion + 0.5
 		o.fire = visible && inReach && lane && gunLine;
+		// GV-15: a missile at an armoured target (a hull: vehicle, boat, low helicopter) in sight, in missile range, lane clear — the IFV's
+		// heavy RCWS locks the hull and guides it; the autocannon covers the rest (persons, closer than missileMin, between missiles)
+		o.missile = rules.missiles && visible && lane && t.kind != GroundTrack.FOOT && r >= rules.missileMin && r <= rules.missileMax;
 		// GV-11 aggression (user 11-02: "对面打烟找掩体，只会傻傻的等烟散"): smoke blinds, it does not stop a round. A target that went into
 		// smoke a moment ago, standing (or slow), with the terrain still open between us: keep firing at where it is (reconnaissance by fire);
 		// and do not stand behind the screen — shift sideways out of its shadow at once (below)
 		boolean screenedLine = !visible && !t.shared && sight.screened(p.x, gunY, p.z, tp[0], tp[1] + 0.5, tp[2])
 				&& GroundLos.clearAbove(sight, p.x, gunY + 0.5, p.z, tp[0], tp[1] + 0.5, tp[2], 0.0);
-		if (screenedLine && inReach && lane && t.age(now) <= rules.smokeFireAge && t.speed() < rules.smokeFireSpeed) {
+		// GV-13: "a moment ago" is since our last clear sight of it (t.age is since the last fix, and the candidate feed fixes a live hull in
+		// smoke every sense tick); a track with no fix for vanishTicks is not in the smoke any more — bench tac_hard_open: a round into our
+		// own break-contact smoke at the wreck 5 s after the hull was destroyed
+		boolean inSmokeLately = t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.smokeFireAge && t.age(now) <= rules.vanishTicks;
+		if (screenedLine && inReach && lane && inSmokeLately && t.speed() < rules.smokeFireSpeed) {
 			o.fire = true;
 			m.smokeFire++;
 		}
@@ -126,7 +136,9 @@ public final class GroundPlanner {
 			return;
 		}
 		long age = t.age(now);
-		if (age > rules.lostAfter) {
+		// GV-14: a target only heard / reported (never seen) is closed with for cueLost after the last cue before it counts as lost
+		long lostAfter = !rules.vision || t.everSeen() ? rules.lostAfter : rules.cueLost;
+		if (age > lostAfter) {
 			search(p, m, o, t, now);
 			return;
 		}
@@ -157,7 +169,31 @@ public final class GroundPlanner {
 		boolean atPos = onSpot(fpDist, r, visible, p);
 		boolean scoot = m.hasFirePos() && m.shotsAtPos >= rules.scootShots;
 		boolean targetMoved = m.hasFirePos() && Math.hypot(tp[0] - fpTargetX, tp[2] - fpTargetZ) > 60.0;
-		boolean stale = m.hasFirePos() && !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) / rules.engageSpeed;
+		// GV-12: closing on a spot round the target and the gun sees it from here (a street mouth): fight from here, do not drive on down the
+		// enemy's street (bench tac_urban: first shot at 78 m from the corner, then it drove on to 21 m of an armed hull)
+		if (m.firePosApproach && visible && inReach && gunLine && !p.immobile) {
+			m.firePosX = p.x;
+			m.firePosZ = p.z;
+			m.firePosApproach = false;
+			m.firePosTick = now;
+			m.shotsAtPos = 0;
+			fpDist = 0.0;
+			atPos = onSpot(fpDist, r, visible, p);
+			event("contact: fighting from here " + Math.round(r) + " m", now);
+		}
+		boolean stale;
+		if (m.firePosApproach) {
+			// GV-13: the way to a spot round the target winds through streets well under engageSpeed; the straight-line clock re-searched
+			// mid-way, found a spot behind the hull and the T-72 spent 40 s turning round in a 12 m street (bench tac_urban_crush) — an
+			// approach goes stale only when the hull stopped getting closer
+			if (fpDist < m.approachBest - 5.0) {
+				m.approachBest = fpDist;
+				m.approachBestTick = now;
+			}
+			stale = !atPos && now - m.approachBestTick > rules.approachStall;
+		} else {
+			stale = m.hasFirePos() && !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) / rules.engageSpeed;
+		}
 		boolean noLosHere = atPos && !visible && t.losState == GroundTrack.LOS_BLOCKED && now - m.firePosTick > rules.firePosRefresh;
 		// GV-11: the target's smoke stands between us: move out of its shadow now, not after firePosRefresh
 		// (only standing on the spot — moving on mid-way churned between two spots, the hull pivoting on the stairs; and not behind a screen
@@ -166,7 +202,35 @@ public final class GroundPlanner {
 		boolean smokeHere = atPos && screenedLine && !ownScreen && now - m.firePosTick > rules.smokeRepos;
 		boolean flankStart = flank && m.hasFirePos() && !m.firePosFlank && (lastSearchTick == Long.MIN_VALUE || now - lastSearchTick >= rules.searchRetry);
 		// GV-7: arrived on the spot and still inside the minimum range (the target came closer): a spot further out
-		boolean tooClose = fpDist < rules.atPosRadius && r < rules.rangeMin && p.navArrived;
+		boolean tooClose = fpDist < rules.atPosRadius && r < rules.fireMin && p.navArrived;
+		// GV-12: the nav gave up on the way to the spot (a roof, a closed yard): leave it out for unreachTtl and choose again
+		boolean unreachable = m.hasFirePos() && !atPos && p.navFailed && !Double.isNaN(m.goalX) && Math.hypot(m.goalX - m.firePosX, m.goalZ - m.firePosZ) < 1.0;
+		if (unreachable) {
+			m.markUnreachable(m.firePosX, m.firePosZ, now + rules.unreachTtl);
+			event("firepos unreachable", now);
+			m.clearFirePos();
+			m.goalX = Double.NaN;
+			m.goalZ = Double.NaN;
+			lastSearchTick = Long.MIN_VALUE;
+		}
+		// GV-14: an approach to a close spot (under rangeMin) is often chosen before the nav map has built the far corridors (candidates in
+		// unbuilt chunks count as undrivable): for its first approachRetryFor ticks look again every 2 searchRetry and take a spot that keeps
+		// the range (bench tac_urban_foot: committed to a 25 m spot 233 m round the block, a 210 m lane down the street 103 m away came up 2 s later)
+		if (m.firePosApproach && m.hasFirePos() && !atPos && !scoot && m.firePosRange < rules.rangeMin && now - m.firePosTick >= rules.searchRetry
+				&& now - m.firePosTick <= rules.approachRetryFor && now - m.approachRetryTick >= 2L * rules.searchRetry) {
+			m.approachRetryTick = now;
+			if (firePos.approach(sight, drv, p.x, p.z, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, Double.NaN, Double.NaN, rules.scootMin)
+					&& firePos.bestRange >= rules.rangeMin) {
+				m.firePosX = firePos.bestX;
+				m.firePosZ = firePos.bestZ;
+				m.firePosRange = firePos.bestRange;
+				m.approachBest = Math.hypot(firePos.bestX - p.x, firePos.bestZ - p.z);
+				m.approachBestTick = now;
+				fpTargetX = tp[0];
+				fpTargetZ = tp[2];
+				event("approach re-searched " + Math.round(firePos.bestRange) + " m from the target, " + Math.round(m.approachBest) + " m to drive", now);
+			}
+		}
 		boolean needPos = !m.hasFirePos() || scoot || targetMoved || stale || noLosHere || smokeHere || flankStart || tooClose;
 		// a search that found nothing is retried after searchRetry ticks or 20 m of travel, not every planning tick (budget)
 		if (needPos && !m.hasFirePos() && lastSearchTick != Long.MIN_VALUE && now - lastSearchTick < rules.searchRetry && Math.hypot(p.x - lastSearchX, p.z - lastSearchZ) < 20.0) {
@@ -198,6 +262,8 @@ public final class GroundPlanner {
 			lastSearchTick = now;
 			// GV-11: a badly hurt hull only fights again from a hull-down spot
 			firePos.requireHullDown = p.hp < rules.breakHp;
+			firePos.unreach = m;
+			firePos.now = now;
 			lastSearchX = p.x;
 			lastSearchZ = p.z;
 			boolean found = firePos.search(sight, drv, p.x, p.z, centreX, centreZ, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, preferBearing, preferRange, avoidX, avoidZ, avoidR, rules.laneCost);
@@ -228,12 +294,40 @@ public final class GroundPlanner {
 				// GV-11: badly hurt and no hull-down spot: stay where the threat cannot see us, gun on it
 				hide(m, o, now, "受伤，等车体掩蔽射击位再战，目标 " + Math.round(r) + " m");
 				return;
+			} else if (firePos.approach(sight, drv, p.x, p.z, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, avoidX, avoidZ, avoidR)) {
+				// GV-12 approach to engage: no gun line from round here — go where one runs to the target (urban: into its street), and fight.
+				// A scoot that lands here is still a scoot, driven all the way: stopped "at first sight" it never left its spot and the next
+				// search closed in again (bench tac_urban_duel: 25 m deeper into the enemy's street after each hit, last shots at 31–33 m)
+				m.firePosX = firePos.bestX;
+				m.firePosZ = firePos.bestZ;
+				m.firePosHullDown = false;
+				m.firePosFlank = false;
+				m.firePosApproach = !scoot;
+				m.firePosRange = firePos.bestRange;
+				m.approachRetryTick = now;
+				m.shotsAtPos = 0;
+				m.firePosTick = now;
+				m.approaches++;
+				m.approachBest = Math.hypot(firePos.bestX - p.x, firePos.bestZ - p.z);
+				m.approachBestTick = now;
+				fpTargetX = tp[0];
+				fpTargetZ = tp[2];
+				if (!scoot) mode = GroundMode.CLOSE;
+				event((scoot ? "scoot " : "") + "approach " + Math.round(firePos.bestRange) + " m from the target, " + Math.round(Math.hypot(firePos.bestX - p.x, firePos.bestZ - p.z)) + " m to drive", now);
 			} else {
 				m.clearFirePos();
-				// nowhere with a line of sight and reach round here: close in along the line to the target
+				// nowhere with a line of sight and reach round here or round the target (corridors not built yet): close in along the line to
+				// the target — GV-12: down to fireMin + 15 m (it used to stop at rangeMin + 20 = 80 m, behind the houses, for good)
 				double ux = (tp[0] - p.x) / Math.max(1.0, r), uz = (tp[2] - p.z) / Math.max(1.0, r);
-				double want = Math.max(rules.rangeMin + 20.0, Math.min(rules.rangePrefer * 0.8, r - 30.0));
+				double want = Math.max(rules.fireMin + 15.0, Math.min(rules.rangePrefer * 0.8, r - 40.0));
 				double gx = tp[0] - ux * want, gz = tp[2] - uz * want;
+				// GV-12: a goal inside a house sends the nav to the nearest reachable cell of a straight line (bench tac_urban_j3: into a side
+				// street the wrong way, then no room to turn); walk on toward the target to the first cell the hull can stand on — in a town
+				// that is a street near the target, and the approach search runs again on the way
+				for (double w = want; w > 0.0 && !drv.drivable(gx, gz); w -= 4.0) {
+					gx = tp[0] - ux * w;
+					gz = tp[2] - uz * w;
+				}
 				m.setMode(GroundMode.CLOSE, now);
 				o.mode = GroundMode.CLOSE;
 				o.why = "接敌 " + Math.round(r) + " m，找射击位";
@@ -252,14 +346,51 @@ public final class GroundPlanner {
 			if (!Double.isNaN(m.goalX)) setGoal(m, o, m.goalX, m.goalZ, p);
 			return;
 		}
+		atPos = onSpot(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z), r, visible, p);
+		// GV-12: on the way to a spot found round the target the tank is closing with the enemy (CLOSE), on it it fights (ENGAGE)
+		if (m.firePosApproach && mode == GroundMode.ENGAGE && !atPos) mode = GroundMode.CLOSE;
 		if (scoot) m.setMode(GroundMode.SCOOT, now);
 		else if (m.mode != GroundMode.SCOOT || atPos) m.setMode(mode, now);
 		o.mode = m.mode;
 		o.firePosX = m.firePosX;
 		o.firePosZ = m.firePosZ;
 		o.hullDown = m.firePosHullDown;
-		atPos = onSpot(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z), r, visible, p);
 		boolean armedThreat = t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP;
+		// GV-13 reload cover: the round is away, the gun reloads for reloadTicks — spend it where the threat cannot see the turret
+		long left = m.lastShotTick == Long.MIN_VALUE ? 0 : rules.reloadTicks - (now - m.lastShotTick);
+		if (armedThreat && !p.immobile && m.mode != GroundMode.SCOOT && left - rules.peekReturn >= rules.peekMin && p.hp < rules.peekHp) {
+			if (m.peekShot != m.lastShotTick && atPos) {
+				m.peekShot = m.lastShotTick;
+				m.peekX = Double.NaN;
+				if (peekSpot(p, sight.terrainOnly(), drv, tp[0], tp[2])) {
+					m.peekX = coverX;
+					m.peekZ = coverZ;
+					m.peeks++;
+					commitBack(p, m, drv, m.peekX, m.peekZ, now);
+					event("reload cover " + Math.round(Math.hypot(m.peekX - p.x, m.peekZ - p.z)) + " m", now);
+				}
+			}
+			if (!Double.isNaN(m.peekX) && m.peekShot == m.lastShotTick && backing(p, m, m.peekX, m.peekZ, now)) {
+				if (!Double.isNaN(m.goalX)) {
+					o.halt = true;
+					m.goalX = Double.NaN;
+					m.goalZ = Double.NaN;
+				}
+				double pd = Math.hypot(m.peekX - p.x, m.peekZ - p.z);
+				if (pd > 1.0) {
+					o.backX = m.peekX;
+					o.backZ = m.peekZ;
+					o.backSpeed = rules.reverseSpeed;
+				}
+				m.peekTicks++;
+				o.why = "装填中退到掩蔽 " + Math.round(pd) + " m（还剩 " + Math.round(left / 20.0) + " s），目标 " + Math.round(r) + " m";
+				return;
+			}
+		}
+		if (!Double.isNaN(m.peekX) && left - rules.peekReturn < rules.peekMin) {
+			m.peekX = Double.NaN;   // loaded (nearly): back onto the firing spot below
+			m.backCommit = false;
+		}
 		if (!atPos && m.mode == GroundMode.SCOOT && armedThreat && backing(p, m, m.firePosX, m.firePosZ, now)) {
 			// GV-11: shoot and scoot backing off the spot, front to the gun (the driver arcs the tail onto the new spot)
 			if (!Double.isNaN(m.goalX)) {
@@ -275,7 +406,8 @@ public final class GroundPlanner {
 		} else if (!atPos && !(p.navArrived && Math.hypot(m.goalX - m.firePosX, m.goalZ - m.firePosZ) < 1.0)) {
 			setGoal(m, o, m.firePosX, m.firePosZ, p);
 			o.speedCap = rules.engageSpeed * 1.5;
-			o.why = (m.mode == GroundMode.SCOOT ? "换位 " : m.mode == GroundMode.FLANK ? "包抄 " : "进射击位 ") + Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，目标 " + Math.round(r) + " m";
+			o.why = (m.mode == GroundMode.SCOOT ? "换位 " : m.mode == GroundMode.FLANK ? "包抄 " : m.mode == GroundMode.CLOSE ? "接敌：开往有射界的位置 " : "进射击位 ")
+					+ Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，目标 " + Math.round(r) + " m";
 		} else {
 			// on the spot: stand, frontal armour to the threat
 			if (m.hasFirePos() && !Double.isNaN(m.goalX)) {
@@ -529,6 +661,30 @@ public final class GroundPlanner {
 		return true;
 	}
 
+	/**
+	 * GV-13 reload cover: the nearest spot {@code peekRadii} m behind the hull (within ±reverseCone of the tail, reachable backing straight)
+	 * where the threat's eye (terrain only: smoke clears) cannot see the turret roof; sets {@link #coverX}/{@link #coverZ}.
+	 */
+	private boolean peekSpot(GroundPicture p, GroundSight terrain, GroundDrivable drv, double thrX, double thrZ) {
+		double tg = terrain.ground(thrX, thrZ);
+		double eyeY = (Double.isNaN(tg) ? p.y : tg) + rules.eyeHeight;
+		double tail = wrap(p.heading + Math.PI);
+		for (double rad : rules.peekRadii) {
+			for (int bi = 0; bi < 5; bi++) {
+				double a = tail + rules.reverseCone * (bi == 0 ? 0.0 : (bi % 2 == 1 ? 1.0 : -1.0) * (bi < 3 ? 0.5 : 1.0));
+				double cx = p.x + Math.sin(a) * rad, cz = p.z + Math.cos(a) * rad;
+				if (!canBackTo(p, drv, cx, cz)) continue;
+				double g = terrain.ground(cx, cz);
+				if (Double.isNaN(g)) continue;
+				if (terrain.rayClear(thrX, eyeY, thrZ, cx, g + rules.coverHeight, cz)) continue;
+				coverX = cx;
+				coverZ = cz;
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** True when (x, z) lies within reverseMax inside ±reverseCone of the tail and the straight line back to it is drivable. */
 	private boolean canBackTo(GroundPicture p, GroundDrivable drv, double x, double z) {
 		double dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
@@ -616,9 +772,20 @@ public final class GroundPlanner {
 		o.mode = GroundMode.SEARCH;
 		o.fire = false;
 		double d = Math.hypot(m.searchX - p.x, m.searchZ - p.z);
-		boolean there = d < 15.0 || (p.navArrived || p.navFailed) && !Double.isNaN(m.goalX) && Math.hypot(m.goalX - m.searchX, m.goalZ - m.searchZ) < 1.0;
-		if (there && m.searchArrived < 0) m.searchArrived = now;
-		if (there && now - m.searchArrived > rules.searchTimeout || now - m.searchSince > rules.searchTimeout * 4) {
+		boolean there = m.searchArrived >= 0 || d < 15.0
+				|| (p.navArrived || p.navFailed) && !Double.isNaN(m.goalX) && Math.hypot(m.goalX - m.searchX, m.goalZ - m.searchZ) < 1.0;
+		if (there && m.searchArrived < 0) {
+			m.searchArrived = now;
+			m.searchStep = 0;
+			m.searchStepTick = now;
+			m.searchReachedTick = -1;
+			m.searchBase = Math.atan2(p.x - m.searchX, p.z - m.searchZ);
+		}
+		// GV-14 (vision): at the spot, drive round it (searchSteps points on a searchRing circle, searchStepTicks each) and look behind what
+		// hid it — bench tac_cover_1: parked 19 m from a person behind a wall corner for 20 s and gave up
+		int steps = rules.vision ? rules.searchSteps : 0;
+		long giveUp = rules.searchTimeout + (long) steps * rules.searchStepTicks;   // an upper bound: the ring usually takes far less
+		if (there && now - m.searchArrived > giveUp || now - m.searchSince > giveUp * 4) {
 			t.clear();
 			m.targetId = 0;
 			m.setMode(GroundMode.PATROL, now);
@@ -629,6 +796,23 @@ public final class GroundPlanner {
 		o.why = "丢失目标，搜索最后位置 " + Math.round(d) + " m";
 		if (!there) {
 			setGoal(m, o, m.searchX, m.searchZ, p);
+			o.speedCap = rules.engageSpeed;
+		} else if (m.searchStep < steps || m.searchStep == steps && steps > 0 && (m.searchReachedTick < 0 || now - m.searchReachedTick < rules.searchLook)
+				&& now - m.searchStepTick < rules.searchStepTicks) {
+			// next point once this one is reached (and looked from for searchLook ticks), the nav gave up on it (a house, a closed yard) or
+			// its time is up
+			double cb = m.searchBase + m.searchStep * 2.0 * Math.PI / Math.max(1, steps);
+			boolean reached = m.searchStep > 0 && Math.hypot(m.searchX + Math.sin(cb) * rules.searchRing - p.x, m.searchZ + Math.cos(cb) * rules.searchRing - p.z) < 6.0;
+			if (reached && m.searchReachedTick < 0) m.searchReachedTick = now;
+			if (m.searchStep < steps && (m.searchStep == 0 || reached && now - m.searchReachedTick >= rules.searchLook
+					|| now - m.searchStepTick >= rules.searchStepTicks || p.navFailed && now - m.searchStepTick > 20)) {
+				m.searchStep++;
+				m.searchStepTick = now;
+				m.searchReachedTick = -1;
+			}
+			double b = m.searchBase + m.searchStep * 2.0 * Math.PI / Math.max(1, steps);
+			o.why = "搜索：绕着最后位置看（" + m.searchStep + "/" + steps + "）";
+			setGoal(m, o, m.searchX + Math.sin(b) * rules.searchRing, m.searchZ + Math.cos(b) * rules.searchRing, p);
 			o.speedCap = rules.engageSpeed;
 		} else if (!Double.isNaN(m.goalX)) {
 			o.halt = true;
@@ -705,11 +889,11 @@ public final class GroundPlanner {
 	GroundTrack selectTarget(GroundPicture p, GroundMemory m, long now) {
 		GroundTrack cur = m.target();
 		boolean searching = m.mode == GroundMode.SEARCH;   // the track being searched for outlives the memory ttl until the search ends
-		if (cur != null && cur.age(now) > rules.memoryTtl && !searching) cur = null;
+		if (cur != null && cur.age(now) > cur.ttl(rules) && !searching) cur = null;
 		GroundTrack best = null;
 		double bestScore = Double.NEGATIVE_INFINITY, curScore = Double.NEGATIVE_INFINITY;
 		for (GroundTrack t : m.tracks) {
-			if (!t.used || t.age(now) > rules.memoryTtl && !(searching && t == cur)) continue;
+			if (!t.used || t.age(now) > t.ttl(rules) && !(searching && t == cur)) continue;
 			double r = Math.hypot(t.x - p.x, t.z - p.z);
 			double s = -r / 100.0 + (t.visible(now, rules.losHold) ? 3.0 : 0.0) + (t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP ? 1.0 : 0.0)
 					- (t.shared ? 1.0 : 0.0) - Math.min(5.0, t.age(now) / 200.0);
@@ -730,12 +914,17 @@ public final class GroundPlanner {
 		return best;
 	}
 
+	static final double MATE_SELF = 2.0;
+
 	/** No mate inside the lane to the target or round the target. */
 	public boolean laneClear(GroundPicture p, double tx, double tz) {
 		double dx = tx - p.x, dz = tz - p.z, d = Math.sqrt(dx * dx + dz * dz);
 		if (d < 1.0) return true;
 		for (int k = 0; k < p.mates; k++) {
 			double mx = p.mateX[k] - p.x, mz = p.mateZ[k] - p.z;
+			// a "mate" on our own spot is our own hull (two hulls cannot stand 2 m apart): never in our lane (GV-12, user 11-03: a stale
+			// second AI on a reused ship id stood "in the lane" of its own hull and the tank never fired)
+			if (mx * mx + mz * mz < MATE_SELF * MATE_SELF) continue;
 			double along = (mx * dx + mz * dz) / d;
 			double side = Math.abs(mx * dz - mz * dx) / d;
 			if (along > 0.0 && along < d && side < rules.fratricideLane) return false;
@@ -750,7 +939,7 @@ public final class GroundPlanner {
 
 	/** GV-7: the hull may stand and fight here: near its firing position, outside the minimum range, and the target in sight or the nav arrived. */
 	private boolean onSpot(double fpDist, double r, boolean visible, GroundPicture p) {
-		return fpDist < rules.atPosRadius && r >= rules.rangeMin && (visible || p.navArrived);
+		return fpDist < rules.atPosRadius && r >= rules.fireMin && (visible || p.navArrived);
 	}
 
 }

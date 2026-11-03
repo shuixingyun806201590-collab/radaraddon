@@ -24,6 +24,12 @@ public final class GroundDriveIntent {
 	public boolean urgent;
 	/** GV-7: the straight run (and a turn in place) from the hull to {@code stopX/stopZ} keeps clear of every contact ({@link GroundNavPilot#tick}). */
 	public boolean stopClear = true;
+	/**
+	 * GV-10: how far (m) the hull may still be from {@code stopX/stopZ} when the navigation has arrived and the driver's stop-point mode takes
+	 * over (NaN = the bridge's default 3 m). A car arrives early (its stop point may lie inside its turning circle) and the driver backs and
+	 * fills the rest.
+	 */
+	public double settle = Double.NaN;
 	/** Short constant reason for logs / replay ("route", "pivot", "yield", "blocked", "arrived", ...). */
 	public String why = "idle";
 

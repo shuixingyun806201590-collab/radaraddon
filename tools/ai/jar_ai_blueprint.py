@@ -10,12 +10,13 @@ jar 内目录：src/main/resources/data/radaraddon/ai_schematics/
   python tools/ai/jar_ai_blueprint.py list
   python tools/ai/jar_ai_blueprint.py add  <文件.nbt> [--namespace NS] [--name NAME] [--type aircraft|ship]
                                            [--strength N] [--weight N] [--distance N] [--profession ID]
-                                           [--no-pool] [--replace]
+                                           [--no-pool] [--replace] [--no-graft]
   python tools/ai/jar_ai_blueprint.py remove <namespace-name>[.nbt] [--keep-pool]
   python tools/ai/jar_ai_blueprint.py check
   python tools/ai/jar_ai_blueprint.py sync --game <游戏目录> [--world <存档名>] [--all] [--add 文件名 ...] [--ship 名称 ...] [--dry-run]
       从本机整合包同步：jar 里已有的蓝图按 <游戏目录>/ai_schematics 同名文件更新；--all/--add 把其余非 TAOV 自带蓝图也加进来；
       训练出的 ACM 难度档（存档 radaraddon/acm/train-current.tiers.json，其次 tiers.json）复制为 jar 内 acm/tiers.json。
+  add / sync 默认把"炮塔组装着时存的"T-72 类蓝图（有炮座 + companion、炮座 + 2 没有炮）从参考炮塔补回（t72_turret_graft.py；--no-graft 关）。
 详细说明见 docs/ai/JAR-AI-BLUEPRINTS.md。
 """
 from __future__ import annotations
@@ -215,6 +216,46 @@ def file_name(ns: str, name: str) -> str:
     return f"{ns}-{name}.nbt"
 
 
+def _graft_mod():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("t72_turret_graft", Path(__file__).resolve().parent / "t72_turret_graft.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def turret_state(root: dict):
+    """GV-12: (has mount + companion, gun present) of a blueprint; (False, False) for blueprints without a structure turret."""
+    pal = root["schematicsContent"][1].get("offset_palette", (10, {}))[1]
+    names = {v[1].get("Name", (8, ""))[1] for k, v in pal.items() if k != "size" and v[0] == 10}
+    g = _graft_mod()
+    if g.MOUNT_ID not in names or g.COMPANION_ID not in names:
+        return False, False
+    try:
+        t = g.turret(g.Schem(root))
+    except (KeyError, IndexError):
+        return False, False
+    return (t is not None), bool(t and (t[2] or (t[0][0], t[0][1] + 2, t[0][2]) in g.Schem(root).cells))
+
+
+def fix_turret(data: bytes, label: str) -> tuple[bytes, str | None]:
+    """
+    GV-12: a T-72 blueprint TAOV saved with the turret assembled has the mount + companion but no gun / turret shell (they are CBC /
+    bearing contraptions, not ship blocks). Graft the reference turret (data/radaraddon/ground_ai/t72_turret_ref.nbt) back by the
+    mount; other blueprints come back unchanged. Returns (data, message or None).
+    """
+    root_name, root = read_nbt(data)
+    has, gun = turret_state(root)
+    if not has or gun:
+        return data, None
+    g = _graft_mod()
+    try:
+        new, report = g.graft(root, read_nbt(g.REF.read_bytes())[1])
+    except ValueError as e:
+        return data, f"WARN {label}: 炮座 + 2 没有炮（多半是炮塔组装着时存的蓝图），参考炮塔对不上，未补：{e}"
+    return write_nbt(root_name, new), f"GRAFT {label}: 炮塔组装着时存的蓝图缺炮塔，已从参考补回：{report}"
+
+
 def cmd_add(repo: Repo, a) -> int:
     src = Path(a.file)
     if not src.is_file():
@@ -232,6 +273,10 @@ def cmd_add(repo: Repo, a) -> int:
         root["schematicsKey"][1]["namespace"] = (8, new_ns)
         root["schematicsKey"][1]["name"] = (8, new_name)
         data = write_nbt(root_name, root)
+    if not a.no_graft:
+        data, msg = fix_turret(data, src.name)
+        if msg:
+            print(msg)
     target = file_name(new_ns, new_name)
     dest = repo.dir / target
     if dest.exists() and not a.replace:
@@ -323,6 +368,13 @@ def collect(repo: Repo) -> tuple[list[str], list[str], list[tuple]]:
         if (ns, name) in seen:
             errors.append(f"{f}: 键 {ns}:{name} 与 {seen[(ns, name)]} 重复")
         seen[(ns, name)] = f
+        try:
+            has, gun = turret_state(read_nbt((repo.dir / f).read_bytes())[1])
+        except (ToolError, OSError):
+            has, gun = False, True
+        if has and not gun:
+            warns.append(f"{f}: 有炮座 + companion 但炮座 + 2 没有炮（炮塔组装着时存的蓝图）；造车时游戏会从参考补，"
+                         f"jar 里请用 add/sync（默认自动补）修好")
         has_pool = (ns, name) in pooled or (alias is not None and alias in pooled)
         if not has_pool:
             warns.append(f"{f}: 生成池没有对应行（只能用 /cai spawn 或竞技场按键调用）")
@@ -408,6 +460,10 @@ def cmd_sync(repo: Repo, a) -> int:
         except ToolError as e:
             print(f"SKIP {src.name}: {e}")
             continue
+        if not a.no_graft:
+            data, msg = fix_turret(data, src.name)
+            if msg:
+                print(msg + ("（演练，未写入）" if a.dry_run else ""))
         if src.name in files:
             dest = repo.dir / src.name
             if dest.read_bytes() != data:
@@ -479,6 +535,7 @@ def main(argv=None) -> int:
     ad.add_argument("--profession", default="taov_core:normal")
     ad.add_argument("--no-pool", action="store_true")
     ad.add_argument("--replace", action="store_true")
+    ad.add_argument("--no-graft", action="store_true", help="不自动补炮塔（GV-12：炮塔组装着时存的 T-72 蓝图缺炮塔，默认从参考补回）")
     sy = sub.add_parser("sync")
     sy.add_argument("--game", required=True, help="整合包实例目录（含 ai_schematics/ 与 saves/）")
     sy.add_argument("--world", help="存档名；不给就取所有存档里最新的训练档")
@@ -486,6 +543,7 @@ def main(argv=None) -> int:
     sy.add_argument("--add", nargs="*", help="额外打进 jar 的文件名或 namespace:name")
     sy.add_argument("--ship", nargs="*", help="新加蓝图里是船的名称（其余按飞机）")
     sy.add_argument("--dry-run", action="store_true")
+    sy.add_argument("--no-graft", action="store_true", help="不自动补炮塔（默认补：见 add --no-graft）")
     rm = sub.add_parser("remove")
     rm.add_argument("key")
     rm.add_argument("--keep-pool", action="store_true")

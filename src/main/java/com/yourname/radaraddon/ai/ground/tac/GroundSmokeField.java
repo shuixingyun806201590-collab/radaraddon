@@ -92,6 +92,11 @@ public final class GroundSmokeField {
 		return c;
 	}
 
+	/** Burst tick of cloud slot i ({@code i < count()}). */
+	public long born(int i) {
+		return i < n ? born[i] : -1;
+	}
+
 	/** Expiry tick of cloud slot i ({@code i < count()}). */
 	public long until(int i) {
 		return i < n ? until[i] : -1;

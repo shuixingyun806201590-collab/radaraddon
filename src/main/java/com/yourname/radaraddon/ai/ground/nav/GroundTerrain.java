@@ -15,7 +15,10 @@ public interface GroundTerrain {
 	/** One of the {@link GroundCell} classes for the column. */
 	int cellClass(int x, int z);
 
-	/** Blocks of water above {@link #height} (0 when dry); only meaningful for {@link GroundCell#WATER}. */
+	/**
+	 * Blocks of water above {@link #height} (0 when dry) for {@link GroundCell#WATER}; for {@link GroundCell#CRUSH} the approach speed (m/s)
+	 * the tracks need to crush the column (GV-13); otherwise not meaningful.
+	 */
 	double waterDepth(int x, int z);
 
 	/**

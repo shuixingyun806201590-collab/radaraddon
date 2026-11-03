@@ -17,10 +17,12 @@ public final class GroundTactician {
 	public final GroundSense sense;
 	public final GroundPlanner planner;
 	public final GroundOrder order = new GroundOrder();
-	private final double[] aim = new double[3];
+	private final double[] aim = new double[3], scanAim = new double[3], still = new double[3];
 	private double faceSent = Double.NaN, capSent = Double.NaN, backSent = Double.NaN;
 	/** Report: wall-clock (ns) and ticks of the sense + tactics work; shots, shots refused by the lane rule, shots without own line of sight. */
 	public long nanos, ticks, shots, laneRefusals;
+	/** GV-15 report: missiles launched. */
+	public long missiles;
 	/** GV-11 report: smoke screens actually thrown. */
 	public long smokes;
 
@@ -64,7 +66,8 @@ public final class GroundTactician {
 		if (now - memory.lastSenseTick >= rules.sensePeriod && Math.floorMod(now + id, rules.sensePeriod) == 0 || memory.lastSenseTick == Long.MIN_VALUE) {
 			double g = sight.ground(p.x, p.z);
 			double eyeY = (Double.isNaN(g) ? p.y - 1.0 : g) + rules.eyeHeight;
-			sense.tick(memory, now, p.x, eyeY, p.z, obs, nObs, sight, budget);
+			// GV-14: the crew sees along the turret (gunner), the commander's look and the hull (driver)
+			sense.tick(memory, now, p.x, eyeY, p.z, p.heading, gun.heading(), obs, nObs, sight, budget);
 			if (net != null) {
 				net.position(member, p.x, p.z);
 				net.report(member, memory, now, rules.memoryTtl);
@@ -72,6 +75,7 @@ public final class GroundTactician {
 			}
 			planner.plan(p, memory, order, sight, drv, roads, net, member);
 			if (net != null) net.report(member, memory, now, rules.memoryTtl);   // the mode just chosen (engaging whom) for the flank rule
+			sense.look(memory, p, now);   // GV-14: where the commander looks / the turret scans until the next sense tick
 			planned = true;
 			// GV-11 crew orders, before the movement (a danger disc changes the route the goTo plans)
 			if (order.smoke && !Double.isNaN(order.smokeHeading)) {
@@ -97,24 +101,43 @@ public final class GroundTactician {
 		}
 		// every tick: the gun
 		GroundTrack t = memory.target();
-		if (t != null && order.aimId == t.id && t.age(now) <= rules.memoryTtl) {
+		if (t != null && order.aimId == t.id && t.age(now) <= t.ttl(rules)) {
 			t.predict(now, rules.maxLead, aim);
 			order.aimVel[0] = t.vx;
 			order.aimVel[1] = t.vy;
 			order.aimVel[2] = t.vz;
-			gun.aimAt(aim, order.aimVel, t.radius);
-			if (order.fire && gun.ready()) {
-				if (planner.laneClear(p, aim[0], aim[2])) {
-					if (gun.fire()) {
-						shots++;
-						memory.shots++;
-						memory.shotsAtPos++;
-						t.shots++;
+			if (order.missile && gun.missileReady() || gun.missileBusy()) {
+				// GV-15: the barrel belongs to the missile job (straight at the hull, lock, launch, guide); no gun round meanwhile
+				if (gun.missile(aim, t.radius, t.id)) {
+					missiles++;
+					memory.lastShotTick = now;
+				}
+			} else {
+				gun.aimAt(aim, order.aimVel, t.radius);
+				if (order.fire && gun.ready()) {
+					if (planner.laneClear(p, aim[0], aim[2])) {
+						if (gun.fire()) {
+							shots++;
+							memory.shots++;
+							memory.shotsAtPos++;
+							memory.lastShotTick = now;
+							t.shots++;
+						}
+					} else {
+						laneRefusals++;
 					}
-				} else {
-					laneRefusals++;
 				}
 			}
+		} else if (gun.missileBusy()) {
+			gun.missile(null, 0.0, 0L);   // GV-15: a missile in flight is guided to its end whatever the planner does now
+		} else if (rules.vision && !Double.isNaN(memory.scanBearing)) {
+			// GV-14: nothing to shoot at: the turret scans its sector (the gunner's sight is the crew's best eye)
+			double b = memory.scanBearing;
+			scanAim[0] = p.x + Math.sin(b) * rules.scanRange;
+			scanAim[2] = p.z + Math.cos(b) * rules.scanRange;
+			double sg = sight.ground(scanAim[0], scanAim[2]);
+			scanAim[1] = (Double.isNaN(sg) ? p.y : sg) + 1.5;
+			gun.aimAt(scanAim, still, 1.5);
 		} else {
 			gun.hold();
 		}

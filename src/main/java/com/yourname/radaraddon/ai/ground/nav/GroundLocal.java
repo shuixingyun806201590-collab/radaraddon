@@ -34,6 +34,9 @@ import com.yourname.radaraddon.ai.ground.GroundModel;
  * for a replan and refreshes the map there) or a contact (yield). Hull corners are tested with the map's exact corner clearance
  * ({@code cornerMargin} metres from the nearest blocked face), so a 5 m gate still passes a 3.5 m hull.
  * When the heading error to the aim point exceeds {@code pivotAngle} at low speed the intent is a pivot instead (no sampling).
+ * <p>GV-10: a car model ({@link GroundModel#car()}, front-wheel steering) never pivots: the rollouts already limit the yaw rate to the
+ * model's turn rate at the rolled-out speed (zero at rest), the reverse candidates make the back-and-forth of a three-point turn, and a
+ * vehicle with nothing admissible stops ("blocked") instead of turning in place.
  */
 public final class GroundLocal {
 	static final int STEPS = 20, CANDIDATES = 34;
@@ -42,6 +45,8 @@ public final class GroundLocal {
 	public double horizon = 8.0, dt = 0.4, firstPhase = 2.5, lookSeconds = 1.2, lookMin = 4.0, pursuitGain = 2.0;
 	public double contactMargin = 1.0, marginGrowth = 0.25, marginCap = 3.0, friendMargin = 1.0, lowerPriorityMargin = 0.5, reverseSpeed, pivotAngle = Math.toRadians(60.0);
 	public double wLateral = 0.4, wHeading = 3.0, wSpeed = 0.3, wClear = 0.3, wReverse = 6.0, wStop = 4.0, wTurn = 0.3, wTruncate = 2.0, stopMargin = 1.0;
+	/** GV-10 car: extra reverse penalty per metre of distance to the aim beyond {@code carReverseFree} (short backing manoeuvres stay cheap). */
+	public double carReversePerMeter = 0.5, carReverseFree = 12.0;
 	/** Contacts are extrapolated (velocity / reservations) along the horizon; the harness turns it off to show the meeting scenarios fail. */
 	public boolean predictContacts = true;
 	/** Penalty for ending (waiting) inside the intended path of a higher-priority vehicle that is closing on us (bridge / road meetings). */
@@ -93,7 +98,7 @@ public final class GroundLocal {
 	private final double[] pt = new double[2], pt2 = new double[2];
 	private final GroundNavProjection proj = new GroundNavProjection();
 	private GroundRouteFollower follower;
-	private double tx, tz, th, tvx, tvz, cap, progress0, dist0, lateral0;
+	private double tx, tz, th, tvx, tvz, cap, progress0, dist0, lateral0, goal0;
 	private boolean hasRoute;
 	private long tick;
 	private GroundContact[] contacts;
@@ -156,6 +161,8 @@ public final class GroundLocal {
 			lateral0 = proj.distance;
 		}
 		dist0 = GroundNavMath.hypot(tx - own.x, tz - own.z);
+		// GV-10: how far the car still has to go (route remainder, else the straight distance) — long reverses cost per metre of it
+		goal0 = hasRoute ? Math.max(dist0, follower.remaining()) : dist0;
 		blocked = false;
 		staticBlocked = false;
 		decided = true;
@@ -170,6 +177,11 @@ public final class GroundLocal {
 		double cornerNeed = (0.5 + cornerMargin) * 8.0;
 		double cc = cornerClearNow(own.x, own.z, own.heading);
 		cornerNeedNow = cc >= cornerNeed ? cornerNeed : Math.min(cornerNeed, cc + 1.5);
+		// GV-13: crushable cells the outline already touches (a fence the hull leans on) do not veto moving off them; the check runs only
+		// with crushable cells in the chunks a rollout can reach (8 s at 12 m/s; GV-2 wall-clock budget: none in the open)
+		crushNowCount = 0;
+		crushHere = map.crushNear(own.x, own.z, 6);
+		if (crushHere) crushOutline(own.x, own.z, own.heading, Double.POSITIVE_INFINITY, true);
 		// slope escape: a pose already beyond the slope limits may move as long as it does not get steeper
 		double g0x = map.gradXAt(own.x, own.z), g0z = map.gradZAt(own.x, own.z);
 		crossNow = GroundNavRules.cross(Math.sin(own.heading), Math.cos(own.heading), g0x, g0z);
@@ -198,7 +210,8 @@ public final class GroundLocal {
 		// pivot rule: large heading error at low speed
 		double aim = GroundNavMath.headingOf(tx - own.x, tz - own.z);
 		double err = GroundNavMath.wrap(aim - own.heading);
-		if (!reverseOnly && Math.abs(v0) < 1.0 && dist0 > 1.5 && Math.abs(err) > pivotAngle && cap > 0.3 && pivotFeasible(own.x, own.z, own.heading, aim)) {
+		if (!model.car() && !reverseOnly && Math.abs(v0) < 1.0 && dist0 > 1.5 && Math.abs(err) > pivotAngle && cap > 0.3
+				&& pivotFeasible(own.x, own.z, own.heading, aim)) {
 			intent.pivot(aim, "pivot");
 			bestX[0] = own.x;
 			bestZ[0] = own.z;
@@ -273,7 +286,9 @@ public final class GroundLocal {
 			bestZ[0] = own.z;
 			bestCount = 1;
 			// a tracked vehicle can turn in place when its corners stay clear: when nothing drives, face the aim point first
-			if (Math.abs(v0) < 0.5 && Math.abs(err) > Math.toRadians(10.0) && pivotFeasible(own.x, own.z, own.heading, aim)) intent.pivot(aim, "pivot-escape");
+			if (!model.car() && Math.abs(v0) < 0.5 && Math.abs(err) > Math.toRadians(10.0) && pivotFeasible(own.x, own.z, own.heading, aim)) {
+				intent.pivot(aim, "pivot-escape");
+			}
 			else intent.stop("blocked", true);
 			waitTicks += 2;
 			return;
@@ -362,6 +377,9 @@ public final class GroundLocal {
 					break;
 				}
 				if (eq < cornerSkipClear8 && cornerClearNow(qx, qz, qh) < cornerNeedNow) hit = true;
+				// GV-13: a crushable obstacle (fence, garden wall) only gives way to a hull running into it fast enough (TR-6 G); slower
+				// it is a wall — no creeping or pivoting into it
+				if (!hit && crushHere && crushOutline(qx, qz, qh, Math.abs(vm), false)) hit = true;
 			}
 			if (!hit && stepLen > 1.0e-6) {
 				double dirX = Math.sin(hm), dirZ = Math.cos(hm);
@@ -469,6 +487,8 @@ public final class GroundLocal {
 		// after waitEscalateTicks of waiting on terrain (not traffic), backing off is the way out: reversing stops costing, waiting does
 		boolean waited = waitTicks >= waitEscalateTicks || yieldTicks >= waitEscalateTicks || reverseOnly;
 		if (vTarget < 0.0 && !waited) score -= wReverse;
+		// GV-10: a car does not travel backwards — reversing toward a far aim costs per metre (it turns around forward instead)
+		if (vTarget < 0.0 && !waited && model.car()) score -= carReversePerMeter * Math.max(0.0, goal0 - carReverseFree);
 		if (vTarget == 0.0) score -= waited ? wStop * 10.0 : wStop;
 		score -= wTurn * Math.abs(frac);
 		if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    score=%.1f progress=%.1f lateral=%.1f hErr=%.2f penalty=%.1f waited=%b(%d/%d) corridor=%b", score, progress, lateral, hErr, penalty, waited, waitTicks, yieldTicks, nContacts > 0 && reservations != null && inPriorityCorridor(x, z)));
@@ -521,6 +541,7 @@ public final class GroundLocal {
 
 	/** Public form of the pivot check for the pilot (the escape manoeuvre ends once the hull can turn toward its aim). */
 	public boolean canPivotTo(GroundNavState own, double aim, GroundNavMap map) {
+		if (model.car()) return false;  // GV-10: a car backs out for the whole escape window
 		this.map = map;
 		double cornerNeed = (0.5 + cornerMargin) * 8.0;
 		cornerNeedNow = cornerNeed;
@@ -548,6 +569,46 @@ public final class GroundLocal {
 			}
 		}
 		return true;
+	}
+
+	private final long[] crushNow = new long[8];
+	private int crushNowCount;
+	private boolean crushHere;
+
+	/** GV-13 check (bench unit): would the outline at this pose run into a crushable cell slower than it needs? (no start-pose exemption) */
+	public boolean crushTooSlow(GroundNavMap m, double x, double z, double h, double speed) {
+		GroundNavMap keep = map;
+		map = m;
+		int keepCount = crushNowCount;
+		crushNowCount = 0;
+		boolean r = crushOutline(x, z, h, speed, false);
+		crushNowCount = keepCount;
+		map = keep;
+		return r;
+	}
+
+	/**
+	 * GV-13: the eight outline points of the hull (corners and side midpoints) at a pose; true when one stands on a
+	 * {@link GroundCell#CRUSH} cell whose needed speed is over {@code speed} (cells the start pose already touches excepted). With
+	 * {@code record} it instead notes the CRUSH cells the pose touches (the start pose).
+	 */
+	private boolean crushOutline(double x, double z, double h, double speed, boolean record) {
+		double fx = Math.sin(h), fz = Math.cos(h), rx = -Math.cos(h), rz = Math.sin(h);
+		for (int p = 0; p < 8; p++) {
+			double a = p < 3 ? rules.halfLength : p < 5 ? 0.0 : -rules.halfLength;
+			double c = p == 0 || p == 5 ? rules.halfWidth : p == 2 || p == 7 ? -rules.halfWidth : p == 3 ? rules.halfWidth : p == 4 ? -rules.halfWidth : 0.0;
+			double px = x + fx * a + rx * c, pz = z + fz * a + rz * c;
+			if (map.classAt(px, pz) != GroundCell.CRUSH) continue;
+			long key = ((long) GroundNavMath.floor(px) << 32) ^ (GroundNavMath.floor(pz) & 0xffffffffL);
+			if (record) {
+				if (crushNowCount < crushNow.length) crushNow[crushNowCount++] = key;
+				continue;
+			}
+			boolean already = false;
+			for (int i = 0; i < crushNowCount; i++) if (crushNow[i] == key) already = true;
+			if (!already && speed < map.waterDepthAt(px, pz)) return true;
+		}
+		return false;
 	}
 
 	/** Smallest interpolated clearance (eighths) of the four hull corners at a pose (unbuilt chunks read as 0). */

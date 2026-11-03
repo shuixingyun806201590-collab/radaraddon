@@ -21,7 +21,13 @@ public final class GroundCell {
 	public static final int SOLID = 6;
 	/** Lava or fire: hard obstacle. */
 	public static final int LAVA = 7;
-	public static final int COUNT = 8;
+	/**
+	 * GV-13: a thin man-made obstacle the tracks crush (TR-6 G: a fence, a garden wall, glass, at most {@code crushRise} blocks over the
+	 * ground on both sides and at most three layers thick across): the height is the ground under it, {@link GroundTerrain#waterDepth}
+	 * reports the approach speed (m/s) the tracks need to break it; {@link GroundNavRules} decides whether this vehicle may plan through.
+	 */
+	public static final int CRUSH = 8;
+	public static final int COUNT = 9;
 
 	private GroundCell() {
 	}

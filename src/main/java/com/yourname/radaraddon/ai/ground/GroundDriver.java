@@ -16,6 +16,11 @@ package com.yourname.radaraddon.ai.ground;
  *   <li>意图超过 {@link #HEARTBEAT_SECONDS} 没更新 → 刹车（NO_HEARTBEAT）。</li>
  * </ul>
  * 只用 {@link GroundModel} 的数（单一事实来源），不读世界。
+ * <p>
+ * GV-10 汽车模式（{@link GroundModel#car()}：CT-1 轮胎车，前轮转向，不能原地转）：没有 PIVOT；偏航角速度指令按自行车模型折成转向
+ * （曲率 = 偏航角速度 / 速度，倒车时速度为负、转向自动反号），两侧目标地速相等；停车点在满舵转弯圆里（前进够不着）→ 先倒（车头朝点）
+ * 再走，在身后且近（&lt; 2 × 最小转弯半径）→ 倒过去，远 → 掉头圈过去；到点半径放宽到 {@link #CAR_ARRIVE} / {@link #CAR_PASSED}；
+ * 脱困 = 倒车同时把车头摆向偏开方向 → 前进（没有原地转向那一段）；下坡刹车不与转向互斥（轮胎刹着也能转）。
  */
 public final class GroundDriver {
 	public static final int IDLE = 0, DRIVE = 1, PIVOT = 2, ARRIVED = 3, ESCAPE = 4, STUCK = 5, NO_HEARTBEAT = 6;
@@ -80,6 +85,10 @@ public final class GroundDriver {
 	public static final int MAX_ATTEMPTS = 3;
 	/** 脱困后离停车点比卡住时近了这么多 m（没有停车点：离卡住点这么远的 2 倍）才清零尝试次数（绕过去了；回头再顶同一处不算）。 */
 	public static final double ESCAPE_CLEAR_METERS = 4.0;
+	/** GV-10 汽车：到点半径 / 错过也算到的半径 m（不能原地修正，0.5 m 会来回倒）；转弯圆判"够不着"的放大系数与退出滞回。 */
+	public static final double CAR_ARRIVE = 1.0, CAR_PASSED = 1.5, CIRCLE_ENTER = 0.95, CIRCLE_EXIT = 1.15;
+	/** GV-10 汽车：转向指令算曲率时速度的下限 m/s（起步时按这个速度折算，满舵转出去）。 */
+	public static final double CAR_V_MIN = 0.5;
 
 	private static final int ESC_NONE = 0, ESC_BACK = 1, ESC_TURN = 2, ESC_GO = 3;
 
@@ -99,6 +108,8 @@ public final class GroundDriver {
 	private boolean stuckLatched;
 	/** 下坡刹车 / 转向交替的拍计数。 */
 	private boolean pulse;
+	/** GV-10 汽车：停车点在转弯圆里，正在反向挪出来（+1 前进 / −1 倒车；0 = 没有）。 */
+	private int circleDir;
 	// 脱困
 	private int esc = ESC_NONE;
 	private double escTime, escDir, escHeading, escX, escZ;
@@ -124,6 +135,7 @@ public final class GroundDriver {
 		pivoting = false;
 		arrived = false;
 		yawI = 0;
+		circleDir = 0;
 		latchHeading = Double.NaN;
 		clearStuck();
 		attempts = 0;
@@ -162,6 +174,7 @@ public final class GroundDriver {
 		if (stuckLatched) return out(0, 0, 1.0, STUCK, dist);
 		if (esc != ESC_NONE) return escape(s, in, dist, dt);
 
+		boolean car = m.car();
 		double vMax = Math.min(Math.abs(in.speed()), m.maxSpeed());
 		double dir = in.speed() < 0 ? -1.0 : 1.0;
 		double hDes;
@@ -174,22 +187,38 @@ public final class GroundDriver {
 			// 到点：点在前方 → 剩下的距离 ≤ 现在刹车要的距离（含一拍延迟）就刹，停在点上；错过（点不在前方）且很近也算到
 			double v0 = Math.abs(s.speed());
 			double lead = Math.max(ARRIVE_EPS, m.stopDistance(v0) + v0 * BRAKE_LAG);
-			if (!arrived && (ahead * dir > 0 ? dist < Math.min(ARRIVE_RADIUS, lead) : dist < PASSED_RADIUS)) arrived = true;
+			double arriveR = car ? CAR_ARRIVE : ARRIVE_RADIUS, passedR = car ? CAR_PASSED : PASSED_RADIUS;
+			if (!arrived && (ahead * dir > 0 ? dist < Math.min(arriveR, Math.max(lead, car ? arriveR : 0.0)) : dist < passedR)) arrived = true;
 			if (arrived || vMax < 1e-3) {
 				clearStuck();
 				pivoting = false;
 				yawI = 0;
+				circleDir = 0;
 				return out(0, 0, 1.0, arrived ? ARRIVED : IDLE, dist);
 			}
 			// 近处点在行进方向身后：换方向（倒一点 / 往前一点）修正，不原地掉头
 			double err0 = GroundState.wrap((dir > 0 ? bearing : bearing + Math.PI) - s.yaw());
-			if (dist < NEAR_BACKUP && Math.abs(err0) > Math.PI / 2) dir = -dir;
+			double near = car ? Math.max(NEAR_BACKUP, 2.0 * m.minTurnRadius()) : NEAR_BACKUP;
+			if (dist < near && Math.abs(err0) > Math.PI / 2) dir = -dir;
 			hDes = dir > 0 ? bearing : GroundState.wrap(bearing + Math.PI);
+			if (car) {
+				// 点在满舵转弯圆里（前进 / 倒车都够不着）：反方向挪出圈，车头 / 车尾始终对着点（转向跟着行进方向自动反号）
+				double lat = Math.sin(GroundState.wrap(bearing - s.yaw())) * dist, r0 = m.minTurnRadius();
+				double inCircle = Math.hypot(Math.abs(lat) - r0, ahead) / Math.max(1e-3, r0);
+				if (circleDir != 0 && inCircle > CIRCLE_EXIT) circleDir = 0;
+				if (circleDir == 0 && inCircle < CIRCLE_ENTER && dist > passedR) circleDir = ahead * dir > 0 ? (int) -dir : (int) dir;
+				if (circleDir != 0) {
+					dir = circleDir;
+					hDes = ahead > 0 ? bearing : GroundState.wrap(bearing + Math.PI);
+					vMax = Math.min(vMax, CREEP * 2.0);
+				}
+				if (dir < 0) vMax = Math.min(vMax, m.maxReverse());
+			}
 			double vStop = Math.sqrt(2.0 * STOP_DECEL_SHARE * m.brakeDecel() * Math.max(0.0, dist - ARRIVE_RADIUS * 0.5));
 			vCmd = Math.min(vMax, Math.max(CREEP, vStop));
 		} else if (in.hasHeading()) {
 			hDes = in.heading();
-			vCmd = vMax;
+			vCmd = car && dir < 0 ? Math.min(vMax, m.maxReverse()) : vMax;
 		} else if (in.hasCurvature()) {
 			// 曲率模式（GV-2 局部层的定义，PL-007 第 6 段）：偏航率 = 曲率 × max(|实际速度|, 1 m/s)，倒车不反号（两侧差速决定偏航，与行进方向无关）；
 			// 按实际速度而不是指令速度算，起步 / 减速时才不会按目标车速转过头
@@ -224,8 +253,8 @@ public final class GroundDriver {
 
 		double err = Double.isNaN(hDes) ? 0.0 : GroundState.wrap(hDes - s.yaw());
 		boolean steep = Math.abs(s.pitch()) > STEEP;
-		// ---- 原地转向 ----
-		if (!Double.isNaN(hDes) && (pivoting ? Math.abs(err) > PIVOT_EXIT : Math.abs(err) > PIVOT_ENTER)) {
+		// ---- 原地转向（汽车没有）----
+		if (!car && !Double.isNaN(hDes) && (pivoting ? Math.abs(err) > PIVOT_EXIT : Math.abs(err) > PIVOT_ENTER)) {
 			if (!pivoting) yawI = 0;
 			pivoting = true;
 			double rateMax = PIVOT_SHARE * m.pivotRate(0.0);
@@ -250,7 +279,7 @@ public final class GroundDriver {
 		double w = Double.isNaN(omegaFF) ? K_HEADING * err : omegaFF;
 		w = clamp(w, -wMax, wMax);
 		double vSigned = dir * v;
-		double d = trackDelta(w, s.yawRate(), dt);
+		double d = car ? 0.0 : trackDelta(w, s.yawRate(), dt);
 		double mean = ramp(vSigned, s);
 		double left = mean + d, right = mean - d;
 		double top = m.maxSpeed();
@@ -262,16 +291,28 @@ public final class GroundDriver {
 			double b = clamp((Math.abs(s.speed()) - v - DOWNHILL_BRAKE_START) / DOWNHILL_BRAKE_SPAN, 0, 1);
 			if (b >= BRAKE_MIN) {
 				brake = Math.max(brake, b);
-				if (Math.abs(err) > PULSE_ERR && brake < 1.0) {
+				if (!car && Math.abs(err) > PULSE_ERR && brake < 1.0) {
 					// 刹车与差速互斥：要修航向就隔拍松刹（平均制动力不变）
 					pulse = !pulse;
 					brake = pulse ? Math.min(1.0, 2.0 * brake) : 0.0;
 				}
 			}
 		}
-		if (brake > 0) yawI = 0;  // 刹着车没有差速：积分不累积（松刹后不甩）
+		if (brake > 0 && !car) yawI = 0;  // 刹着车没有差速：积分不累积（松刹后不甩）
 		stuckChecks(s, vSigned, w, dist, false, dt);
 		if (stuckNow()) return startEscape(s, in, dist, dir, err);
+		if (car) {
+			double steer = carSteer(yawCmd(w, s.yawRate(), dt), vSigned, s);
+			double d2 = carDiff(steer, s);
+			if (attempts > 0 && !Double.isNaN(stuckX) && (Double.isNaN(stuckDist) || Double.isNaN(dist)
+					? Math.hypot(s.x() - stuckX, s.z() - stuckZ) > 2 * ESCAPE_CLEAR_METERS : dist < stuckDist - ESCAPE_CLEAR_METERS)) {
+				attempts = 0;
+				stuckX = Double.NaN;
+				stuckZ = Double.NaN;
+				stuckDist = Double.NaN;
+			}
+			return outCar(clamp(mean + d2, -top, top), clamp(mean - d2, -top, top), steer, brake, DRIVE, dist);
+		}
 		if (attempts > 0 && !Double.isNaN(stuckX) && (Double.isNaN(stuckDist) || Double.isNaN(dist)
 				? Math.hypot(s.x() - stuckX, s.z() - stuckZ) > 2 * ESCAPE_CLEAR_METERS : dist < stuckDist - ESCAPE_CLEAR_METERS)) {
 			attempts = 0;
@@ -284,9 +325,33 @@ public final class GroundDriver {
 
 	/** 两侧速度差的一半：偏航角速度指令 + 积分（补滑移）× 等效轮距 / 2。 */
 	private double trackDelta(double w, double yawRate, double dt) {
+		return 0.5 * yawCmd(w, yawRate, dt) * m.effTrack;
+	}
+
+	/** 偏航角速度指令 + 积分（补滑移 / 侧偏）。 */
+	private double yawCmd(double w, double yawRate, double dt) {
 		yawI = clamp(yawI + (w - yawRate) * dt * K_YAW_I, -YAW_I_MAX, YAW_I_MAX);
-		double wc = w + yawI;
-		return 0.5 * wc * m.effTrack;
+		return w + yawI;
+	}
+
+	/**
+	 * GV-10 汽车：偏航角速度 w（rad/s，右正）→ 转向 −1..1。曲率 = w / 速度（速度带号：倒车时同样的偏航要反打方向），速度取实际值
+	 * （起步时按行进方向的 {@link #CAR_V_MIN}），再按该速度求解器给得出的最大舵角折算。
+	 */
+	double carSteer(double w, double vSigned, GroundState s) {
+		double v = s.speed();
+		if (Math.abs(v) < CAR_V_MIN) v = (vSigned < 0 ? -1.0 : 1.0) * CAR_V_MIN;
+		return m.steerCmd(w / v, Math.abs(s.speed()));
+	}
+
+	/**
+	 * GV-10 电子差速：转向 steer 在当前速度下的运动学偏航角速度 ω = v · tan(舵角) / 转向臂，两侧速度差的一半 = ω × 轮距 / 2（外侧快、内侧慢；
+	 * 倒车时 v 为负、自动反号）。不分两侧 = 锁死差速器：外侧轮刹、内侧轮推，转不过弯。
+	 */
+	double carDiff(double steer, GroundState s) {
+		double v = s.speed();
+		double w = v * Math.tan(steer * m.steerLimit(Math.abs(v))) / Math.max(0.3, m.wheelbase);
+		return 0.5 * w * m.effTrack;
 	}
 
 	/** 要从实际速度减到 target（带正负）：超出 {@link #BRAKE_START} 的部分按比例刹车（几乎停住时不刹，交给驱动）。 */
@@ -349,8 +414,8 @@ public final class GroundDriver {
 		} else if (dist < progressBest - PROGRESS_METERS) {
 			progressBest = dist;
 			progressClock = 0;
-		} else if (!pivot) {
-			progressClock += dt;
+		} else if (!pivot && circleDir == 0) {
+			progressClock += dt;   // GV-10：汽车反向挪出转弯圆时离停车点本来就不近（同原地转向）
 		}
 	}
 
@@ -387,9 +452,17 @@ public final class GroundDriver {
 		double moved = Math.hypot(s.x() - escX, s.z() - escZ);
 		if (esc == ESC_BACK) {
 			if (moved >= ESCAPE_BACK_METERS || escTime >= ESCAPE_BACK_SECONDS + (moved < 0.3 ? 0 : 1.0) || escTime >= ESCAPE_PHASE_MAX) {
-				esc = ESC_TURN;
+				esc = m.car() ? ESC_GO : ESC_TURN;  // 汽车没有原地转向：倒车时已经把车头摆向偏开方向
 				escTime = 0;
 				yawI = 0;
+				escX = s.x();
+				escZ = s.z();
+				if (m.car()) return outCar(0.0, 0.0, brakeFor(0.0, s), ESCAPE, dist);
+			} else if (m.car()) {
+				double err = GroundState.wrap(escHeading - s.yaw());
+				double steer = carSteer(yawCmd(clamp(K_HEADING * err, -0.5, 0.5), s.yawRate(), dt), escDir * ESCAPE_SPEED, s);
+				double mean = ramp(escDir * ESCAPE_SPEED, s), d2 = carDiff(steer, s);
+				return outCar(mean + d2, mean - d2, steer, brakeFor(escDir * ESCAPE_SPEED, s), ESCAPE, dist);
 			} else {
 				double d = trackDelta(0.0, s.yawRate(), dt);
 				double mean = ramp(escDir * ESCAPE_SPEED, s);
@@ -421,6 +494,11 @@ public final class GroundDriver {
 		}
 		double fwd = -escDir;
 		double err = GroundState.wrap(escHeading - s.yaw());
+		if (m.car()) {
+			double steer = carSteer(yawCmd(clamp(K_HEADING * err, -0.5, 0.5), s.yawRate(), dt), fwd * ESCAPE_SPEED, s);
+			double mean = ramp(fwd * ESCAPE_SPEED, s), d2 = carDiff(steer, s);
+			return outCar(mean + d2, mean - d2, steer, brakeFor(fwd * ESCAPE_SPEED, s), ESCAPE, dist);
+		}
 		double w = clamp(K_HEADING * err, -0.3, 0.3);
 		double d = trackDelta(w, s.yawRate(), dt);
 		double mean = ramp(fwd * ESCAPE_SPEED, s);
@@ -428,8 +506,21 @@ public final class GroundDriver {
 	}
 
 	private GroundDriveOutput out(double left, double right, double brake, int st, double dist) {
+		if (m.car()) return outCar(0.5 * (left + right), 0.0, brake, st, dist);
 		status = st;
 		return new GroundDriveOutput(left, right, brake, st, attempts, dist, stuckLatched ? stuckX : Double.NaN, stuckLatched ? stuckZ : Double.NaN);
+	}
+
+	/** GV-10 汽车输出：两侧同速 + 转向。 */
+	private GroundDriveOutput outCar(double speed, double steer, double brake, int st, double dist) {
+		return outCar(speed, speed, steer, brake, st, dist);
+	}
+
+	/** GV-10 汽车输出：左 / 右侧轮胎目标地速（电子差速）+ 转向。 */
+	private GroundDriveOutput outCar(double left, double right, double steer, double brake, int st, double dist) {
+		status = st;
+		return new GroundDriveOutput(left, right, brake, st, attempts, dist, stuckLatched ? stuckX : Double.NaN, stuckLatched ? stuckZ : Double.NaN,
+				clamp(steer, -1, 1));
 	}
 
 	private static double clamp(double v, double lo, double hi) {
@@ -438,6 +529,7 @@ public final class GroundDriver {
 
 	/** 调试一行。 */
 	public String describe() {
-		return statusName(status) + (pivoting ? " pivot" : "") + (esc != ESC_NONE ? " esc" + esc : "") + " attempts=" + attempts;
+		return statusName(status) + (pivoting ? " pivot" : "") + (esc != ESC_NONE ? " esc" + esc : "") + (circleDir != 0 ? " circle" + circleDir : "")
+				+ " attempts=" + attempts;
 	}
 }

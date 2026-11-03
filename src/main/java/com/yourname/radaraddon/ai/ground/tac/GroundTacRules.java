@@ -12,6 +12,10 @@ public final class GroundTacRules {
 	public double footRange = 700.0, hullRange = 900.0, heliRange = 700.0, heliMaxAgl = 60.0;
 	/** Sense period (ticks; 4 = 5 Hz), line-of-sight hold (a fix older than this is not "visible"), track memory (drop after). */
 	public int sensePeriod = 4, losHold = 12, memoryTtl = 600, maxLead = 100;
+	/** GV-13: a track with no fix for this long whose last spot our own line of sight sees clear is dropped (destroyed / gone). */
+	public int vanishTicks = 20;
+	/** GV-14 (vision): only a track that was slower than this (m/s) at its last fix can vanish in plain sight. */
+	public double vanishSpeed = 2.0;
 	/** Targets slower than this count as still (flank rule) after {@code stillTicks}. */
 	public double stillSpeed = 1.0;
 	public int stillTicks = 100;
@@ -24,6 +28,30 @@ public final class GroundTacRules {
 	/** The target's eye over its box centre for the cover test (a person's eye is 1.6 m up, box centre 0.9). */
 	public double targetEye = 0.7;
 	public double rangeMax = 380.0, rangePrefer = 300.0, rangeMin = 60.0;
+	/**
+	 * GV-12: the fire permission's own minimum range (m). {@code rangeMin} is where firing positions are chosen in the open; a target that
+	 * turns up closer (a street corner, user 11-03 "巷战") is still shot at — the gunnery refuses a lay its depression cannot reach by itself.
+	 */
+	public double fireMin = 15.0;
+	// ---- GV-12 approach to engage (urban: user 11-03 "不肯主动出击，喜欢爬窝") ----
+	/**
+	 * When no spot round the hull has a gun line to the target, look round the TARGET: {@code approachRays} rays out of it, each followed
+	 * while the ground stays within {@code approachWall} m of the target's ground (a street corridor between houses), candidates on the
+	 * clear part at {@code approachRadii} (and at {@code closeRadii}, under {@code rangeMin}, costing {@code closeCost}), within
+	 * {@code approachRise} m of the hull's or the target's ground (keeps roofs out), scored by travel ({@code approachTravelCost} per m) and
+	 * range; at most {@code approachChecks} candidates get the exact gun-line test per search. Bench tac_urban (11-03, before): parked 80 m
+	 * from the hull behind the houses for 120 s, no shot.
+	 */
+	public int approachRays = 64, approachChecks = 40;
+	/** The way to an approach spot is re-searched after this many ticks without getting 5 m closer (GV-13). */
+	public int approachStall = 300;
+	/** GV-14: a close approach spot (under rangeMin) is looked at again every 2 searchRetry for this many ticks after it was chosen. */
+	public int approachRetryFor = 400;
+	public double approachWall = 1.5, approachRise = 6.0, approachTravelCost = 0.02, closeCost = 1.0;
+	public double[] approachRadii = {64.0, 90.0, 120.0, 160.0, 210.0, 270.0, 330.0}, closeRadii = {25.0, 40.0};
+	/** A firing position the nav could not reach is left out of the searches for {@code unreachTtl} ticks within {@code unreachRadius} m. */
+	public int unreachTtl = 1200;
+	public double unreachRadius = 10.0;
 	/**
 	 * GV-7: the hull counts as on its firing position within this radius (m); candidates keep {@code rangeMin} plus this from the target, so
 	 * a hull that stops anywhere on the spot is still outside the minimum range (a spot on the 60 m ring parked the hull at 58 m: no shot).
@@ -68,7 +96,7 @@ public final class GroundTacRules {
 	 * {@code smokeFireSpeed} (m/s) — rounds fly through smoke; leave a firing spot whose gun line the smoke cuts after {@code smokeRepos}
 	 * ticks for one at least {@code smokeSidestep} m away (out of the screen's shadow).
 	 */
-	public int smokeFireAge = 160, smokeRepos = 20;
+	public int smokeFireAge = 340, smokeRepos = 20;
 	public double smokeFireSpeed = 3.0, smokeSidestep = 18.0;
 	// ---- GV-11 armour use ----
 	/**
@@ -86,11 +114,23 @@ public final class GroundTacRules {
 	/** Backing that has not got 0.5 m closer for this many ticks is given up for driving (a step it cannot climb backwards). */
 	public int backStall = 60;
 	/**
+	 * GV-13 reload cover ("turret-down between shots", user 11-03 "提升 ai 聪明程度"): after a round at an armed hull, while the gun
+	 * reloads ({@code reloadTicks}: the T-72's 7.5 s), back {@code peekRadii} m into a spot where the threat's eye does not see the turret
+	 * roof ({@code coverHeight}, terrain only) and drive back onto the firing spot {@code peekReturn} ticks before the gun is loaded;
+	 * only when at least {@code peekMin} ticks of the reload would be spent hidden.
+	 */
+	public int reloadTicks = 150, peekReturn = 50, peekMin = 30;
+	public double[] peekRadii = {4.0, 6.0, 8.0, 10.0, 12.0};
+	/**
 	 * Screen geometry = the mod's smoke grenade (SmokelauncherammogoEntity → cloud → OpticalSmokeVolume: radius 8, centre 2 m over the
-	 * burst, 320 ticks): clouds per salvo, distance toward the threat, spacing across, radius, centre height, flight time to the burst, life.
+	 * cloud, 320 ticks): clouds per salvo (GV-12 bench 11-03: four 8 m apart leave the centre line open until the clouds pass 4 m,
+	 * 15 ticks; five 7 m apart make a 44 m wall that hides the tank's own gun line past the 18 m sidestep — tac_angle side-on 94°,
+	 * tac_smoke_repair hit twice while repairing; three stay), distance toward the threat, spacing across, radius, the air burst over the ground
+	 * ({@code smokeBurst}; GroundSmokeWorld fuses the grenade to burst there), the sphere centre over the ground (the cloud entity stands
+	 * on the block the burst is in, floor(ground + 1.5) = ground + 1 on flat ground, and the sphere is 2 m over it), flight time, life.
 	 */
 	public int smokePuffs = 3, smokeLife = 320, smokeDelay = 20;
-	public double smokeDist = 25.0, smokeSpacing = 9.0, smokeRadius = 8.0, smokeLift = 2.0;
+	public double smokeDist = 25.0, smokeSpacing = 9.0, smokeRadius = 8.0, smokeBurst = 1.5, smokeLift = 3.0;
 	/** "Under fire": a hit within this many ticks. */
 	public int underFireTicks = 100;
 	/** Track repair: work ticks (15 s), and the quiet needed since the last hit for the work to go on (a hit stops the crew). */
@@ -115,4 +155,92 @@ public final class GroundTacRules {
 	 */
 	public double threatRadius = 70.0, threatCost = 2.0, killZoneRadius = 14.0, killZoneCost = 4.0;
 	public int threatTtl = 400, killZoneTtl = 1200;
+	// ---- GV-14 vision (user 11-03: "不要做提示，只需要给他做视觉系统，难度只做最高") ----
+	/**
+	 * Off = the GV-4 candidate feed (every candidate in range is a fix, line of sight only gates the gun). On: a candidate becomes a track
+	 * only when the crew SEES it — inside a view cone, line of sight clear (terrain, blocks, smoke), and awareness built up — or HEARS it
+	 * (a shot, an engine, a runner close by, a report); a heard fix is approximate and never fires the gun.
+	 */
+	public boolean vision = true;
+	/**
+	 * View cones (half angles) and their spotting gains: the gunner's sight along the turret (T-72 TPD-K1, 8×, narrow), the commander's
+	 * look (scans its own sector), the driver's episcope along the hull. A target within {@code nearAware} m is noticed all round.
+	 */
+	public double gunnerFov = Math.toRadians(6.0), gunnerGain = 10.0, cmdFov = Math.toRadians(30.0), cmdGain = 1.6, driverFov = Math.toRadians(50.0),
+			driverGain = 0.5, nearAware = 15.0;
+	/**
+	 * Awareness per second = cone gain × size × motion × concealment × muzzle flash × cue / (1 + (d / spotHalf)²); spotted at 1.
+	 * A still person in the open at 300 m: about 0.5 s in the gunner's sight, 3 s in the commander's look.
+	 */
+	public double spotHalf = 150.0, sizeFoot = 1.0, sizeHull = 3.0, moveWalk = 1.0, moveFast = 4.0, gainWalk = 2.0, gainFast = 3.0;
+	/** A shot's flash multiplies the gain for {@code flashTicks}; looking where a track / sound / report says (within {@code cueRadius}) by {@code cueGain}. */
+	public double flashGain = 8.0, cueGain = 3.0, cueRadius = 25.0;
+	public int flashTicks = 40;
+	/** Awareness lost per second while not gaining; line-of-sight checks per sense tick (tracked targets first); a tracked target keeps its last verdict this long. */
+	public double awareDecay = 0.5;
+	public int visionRays = 3, trackHold = 20;
+	/**
+	 * Hearing (m): a shot (any gun), an engine (a moving / idling hull), a running / walking person. The fix lands within
+	 * {@code hearErr} × distance (at most {@code hearErrMax}) of the source; a report (campaign / test intel) within its own error.
+	 */
+	public double hearGun = 600.0, hearEngine = 160.0, hearIdle = 60.0, hearSprint = 24.0, hearWalk = 10.0, hearErr = 0.08, hearErrMax = 30.0;
+	/** A target never seen (only heard / reported) is closed with this long after the last cue before the search starts. */
+	public int cueLost = 1200;
+	/** A target seen standing still is remembered this many times {@code memoryTtl} (vision on). */
+	public int stillMemory = 4;
+	/**
+	 * Scanning with no target in sight: the turret looks along {@code scanOffsets} round the threat axis, {@code scanDwell} ticks a sector,
+	 * the commander one sector ahead; while engaging, the commander watches {@code engageScan} round the target. Turret laid {@code scanRange} m out.
+	 */
+	public double[] scanOffsets = {0.0, Math.toRadians(40.0), Math.toRadians(-40.0), Math.toRadians(80.0), Math.toRadians(-80.0)};
+	public double[] engageScan = {Math.toRadians(50.0), Math.toRadians(-50.0), Math.toRadians(100.0), Math.toRadians(-100.0)};
+	public int scanDwell = 50;
+	public double scanRange = 120.0;
+	/**
+	 * Search round the last position (vision on): {@code searchSteps} points on a {@code searchRing} m circle, each looked from for
+	 * {@code searchLook} ticks once reached, at most {@code searchStepTicks} per point.
+	 */
+	public int searchSteps = 4, searchStepTicks = 300, searchLook = 40;
+	public double searchRing = 25.0;
+	// ---- GV-14 aggression (user 11-03: "它老躲，打不着 / 太闷 / 不够凶") ----
+	/** Reload cover only once hurt below this health (a healthy tank stays on its spot between rounds). */
+	public double peekHp = 0.7;
+	// ---- GV-15 missiles (IFV heavy RCWS) ----
+	/** Missiles in use, and the range band they are fired in (m; the RCWS lock reaches 256 blocks along the barrel). */
+	public boolean missiles;
+	public double missileMin = 50.0, missileMax = 240.0;
+
+	/**
+	 * GV-15: the infantry fighting vehicle with the heavy autocannon RCWS (user 11-03): autocannon to 220 m (CBC 200 m/s round, 2 rounds
+	 * a second, 100 a box), anti-tank missiles 50–240 m; a burst of 30 rounds before moving on, no reload cover (the box reloads, not a
+	 * round per shot); lower hull and weaker armour than the T-72 — no angled stance, it breaks contact earlier.
+	 */
+	public static GroundTacRules ifv() {
+		GroundTacRules r = new GroundTacRules();
+		r.rangeMax = 220.0;
+		r.rangePrefer = 160.0;
+		r.rangeMin = 40.0;
+		r.fireMin = 8.0;
+		r.scootShots = 30;
+		r.reloadTicks = 10;
+		r.gunHeight = 2.4;
+		r.eyeHeight = 2.8;
+		r.coverHeight = 2.9;
+		r.angleOffset = 0.0;
+		r.breakHp = 0.55;
+		r.missiles = true;
+		return r;
+	}
+
+	/**
+	 * GV-10 轮式步战车（ifv_wheeled.nbt，ACV 式 6×6）：同 {@link #ifv()}，车更高——车顶 3.5 m、武器站在车顶上（炮管离地约 4.9 m）；
+	 * 汽车不能原地转向：不按车体正面对威胁（{@code angleOffset} 本来就是 0，车体朝向不影响机炮）。
+	 */
+	public static GroundTacRules ifvWheeled() {
+		GroundTacRules r = ifv();
+		r.gunHeight = 4.9;
+		r.eyeHeight = 5.0;
+		r.coverHeight = 3.6;
+		return r;
+	}
 }

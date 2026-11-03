@@ -40,11 +40,14 @@ public final class GroundBlueprint {
 	public final double[] depression;
 	public final int profileStep;
 	public final double elevMin, elevMax;
+	/** GV-15: {@code gv.kind} — "cbc" (default: the CBC turret on an ordinance_tel / TAOV mount) or "rcws" (the IFV: heavy RCWS at {@code tel}). */
+	public final String kind;
 
 	private GroundBlueprint(String name, List<BlockPos> positions, List<BlockState> states, List<CompoundTag> data,
 			BlockPos size, BlockPos tel, BlockPos mount, BlockPos core, List<int[]> glue, double[] depression,
-			int profileStep, double elevMin, double elevMax) {
+			int profileStep, double elevMin, double elevMax, String kind) {
 		this.name = name;
+		this.kind = kind == null || kind.isEmpty() ? "cbc" : kind;
 		this.positions = Collections.unmodifiableList(positions);
 		this.states = Collections.unmodifiableList(states);
 		this.data = Collections.unmodifiableList(data);
@@ -121,7 +124,12 @@ public final class GroundBlueprint {
 		}
 		return new GroundBlueprint(name, pos, st, nbt, ints(root.getList("size", Tag.TAG_INT)),
 				ints(gv.getList("tel", Tag.TAG_INT)), ints(gv.getList("mount", Tag.TAG_INT)), ints(gv.getList("core", Tag.TAG_INT)),
-				glue, depression, Math.max(1, gv.getInt("profileStep")), gv.getFloat("elevMin"), gv.getFloat("elevMax"));
+				glue, depression, Math.max(1, gv.getInt("profileStep")), gv.getFloat("elevMin"), gv.getFloat("elevMax"), gv.getString("kind"));
+	}
+
+	/** GV-15: the IFV blueprint — a heavy RCWS at {@code tel}, no CBC turret to glue or assemble. */
+	public boolean rcws() {
+		return "rcws".equals(kind);
 	}
 
 	private static BlockPos ints(ListTag l) {
