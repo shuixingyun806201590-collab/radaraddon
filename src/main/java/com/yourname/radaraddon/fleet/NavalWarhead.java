@@ -53,12 +53,14 @@ public final class NavalWarhead {
 			boolean discarded = false;
 			double vs = 0.0;
 			double eff = 0.0;
-			if (air.id != 0L && AiCombatMass.isTaovAi(air.id)) {
-				AiCombatMass.onPercent(level, at.x, at.y, at.z, source, air.id, AIR_KILL);
+			// AH-1: the nearest airframe ship may be a flap / rotor sub-ship; the kill goes to its AI manager's ship.
+			long aiId = air.id == 0L ? 0L : AiCombatMass.canonical(level, air.id);
+			if (aiId != 0L && AiCombatMass.isTaovAi(aiId)) {
+				AiCombatMass.onPercent(level, at.x, at.y, at.z, source, aiId, AIR_KILL);
 				vs = VsPhysics.mass(air.ship);
-				eff = AiCombatMass.effectiveMass(air.id, vs);
-				AiCombatMass.sinkNow(level, air.id, vs);
-				discarded = AiCombatMass.discardAi(level, air.id);
+				eff = AiCombatMass.effectiveMass(aiId, vs);
+				AiCombatMass.sinkNow(level, aiId, vs);
+				discarded = AiCombatMass.discardAi(level, aiId);
 			} else {
 				double reach = Math.max(12.0, blast * 2.0);
 				for (Object ship : WeaponDestructionService.shipCandidates(level, new AABB(at, at).inflate(reach))) {

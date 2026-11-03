@@ -23,3 +23,8 @@
 
 ## 验证
 `python tools/ai/test_terminal_cancel_audit.py`（契约 + DestructionTrace/closestOnSegment 实类仿真 + 13 变异）；`--rev 05f2ca79` 必 FAIL。
+
+## AH-1 AI 飞机不扣血（11-03，`fix/ai-aircraft-hp`，离线过、实机待验）
+- AI 飞机 = 主船（TAOV 管理器）+ 襟翼/舵面/旋翼附属船。TAOV 血条只读 `effectiveMass(getShipOrGroundID())`，扣账却记在被打中的船 id → 打附属船的伤害进了没人读的账。
+- 改：`AiCombatMass.canonical` 在 OwnAirframe 组里找报过 `noteHpSpan` 的成员（即管理器所在船）记账；没报过就不猜。日志 `ai-combat-mass sub-ship A booked to ... B`。
+- 验证：`python tools/ai/test_ai_aircraft_hp.py`。
