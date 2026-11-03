@@ -60,7 +60,7 @@ public final class VsDeckInducer implements ShipForcesInducer {
 	}
 
 	@Nullable
-	private static WheelBodyState readBody(PhysShip physShip) {
+	static WheelBodyState readBody(PhysShip physShip) {
 		ShipTransform tf = physShip.getTransform();
 		if (tf == null) return null;
 		Vector3dc p = tf.getPositionInWorld(), ps = tf.getPositionInShip();

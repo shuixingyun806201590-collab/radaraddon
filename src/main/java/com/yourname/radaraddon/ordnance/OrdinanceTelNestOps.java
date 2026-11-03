@@ -1749,8 +1749,11 @@ public final class OrdinanceTelNestOps {
 			float next = Math.min(Math.min(ctrl.target(), ctrl.max()),
 					len + TelescopicBoomMath.clampSlew(ctrl.slew()) / 20.0F);
 			// world down in the turret's frame (on a VS ship: the ship's down); then what that frame cannot see
+			OrdinanceTelBlockEntity tel = primaryOf(rootOf(host));
 			if (blockedAlong(world, host, child, new Vec3(0, -1, 0), next - len)
-					|| hoistShipBlocked(world, host, child, ctrl, next - len)) {
+					|| hoistShipBlocked(world, host, child, ctrl, next - len)
+					|| tel != null && com.yourname.radaraddon.crane.CraneLiftOps.loadResting(world, tel.getBlockPos(), child, ctrl)) {
+				// LIFT-2: a craft set down (every rope slack) also stops the pay-out
 				ctrl.setForwardLimit(len);
 				ctrl.stopHere();
 			}

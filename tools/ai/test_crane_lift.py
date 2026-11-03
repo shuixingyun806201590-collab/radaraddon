@@ -169,6 +169,199 @@ else:
         out = run(SIM.replace(a, b))
         check(out is not None and "HARNESS fails=0" not in out, "mutation caught: " + name)
 
+# ---- LIFT-2 offline physics: the real CraneLoadStep / CraneRopeMath / DeckRegistry at 60 Hz ----
+LOAD_SRC = {n: (J / p).read_text(encoding="utf-8") for n, p in (
+    ("CraneRopeMath", "crane/CraneRopeMath.java"), ("WheelVec", "vehicle/wheel/WheelVec.java"),
+    ("WheelFrame", "vehicle/wheel/WheelFrame.java"), ("WheelBodyState", "vehicle/wheel/WheelBodyState.java"),
+    ("DeckRegistry", "vs2/DeckRegistry.java"), ("DeckSnapshot", "vs2/DeckSnapshot.java"),
+    ("CraneLoadLink", "vs2/CraneLoadLink.java"), ("CraneLoadContact", "vs2/CraneLoadContact.java"),
+    ("CraneLoadRegistry", "vs2/CraneLoadRegistry.java"), ("CraneLoadStep", "vs2/CraneLoadStep.java"))}
+LOAD_PKG = {"CraneRopeMath": "crane", "WheelVec": "vehicle/wheel", "WheelFrame": "vehicle/wheel", "WheelBodyState": "vehicle/wheel",
+            "DeckRegistry": "vs2", "DeckSnapshot": "vs2", "CraneLoadLink": "vs2", "CraneLoadContact": "vs2",
+            "CraneLoadRegistry": "vs2", "CraneLoadStep": "vs2"}
+
+LOAD_HARNESS = r"""
+import com.yourname.radaraddon.crane.CraneRopeMath;
+import com.yourname.radaraddon.vehicle.wheel.*;
+import com.yourname.radaraddon.vs2.*;
+import java.util.*;
+public class LoadHarness {
+    static int fails = 0;
+    static void ok(boolean c, String m) { if (!c) { fails++; System.out.println("FAIL " + m); } }
+    static final double DT = 1 / 60.0, G = 9.81;
+    static long clock = 1_000_000_000L;
+    static final class Body {
+        WheelVec com, comShip, v = WheelVec.ZERO, w = WheelVec.ZERO; double[] q = {0, 0, 0, 1}; double m, I;
+        Body(WheelVec com, WheelVec comShip, double m, double r) { this.com = com; this.comShip = comShip; this.m = m; this.I = 0.4 * m * r * r; }
+        WheelBodyState st() { return new WheelBodyState(com, comShip, WheelFrame.fromQuaternion(q[0], q[1], q[2], q[3]), v, w, m); }
+        void step(WheelVec f, WheelVec t) {
+            v = v.add(f.mul(DT / m)); w = w.add(t.mul(DT / I)); com = com.add(v.mul(DT));
+            double ox = w.x, oy = w.y, oz = w.z, qx = q[0], qy = q[1], qz = q[2], qw = q[3];
+            q[0] += 0.5 * DT * (ox * qw + oy * qz - oz * qy); q[1] += 0.5 * DT * (-ox * qz + oy * qw + oz * qx);
+            q[2] += 0.5 * DT * (ox * qy - oy * qx + oz * qw); q[3] += 0.5 * DT * (-ox * qx - oy * qy - oz * qz);
+            double n = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]); for (int i = 0; i < 4; i++) q[i] /= n;
+        }
+    }
+    static WheelVec gravity(Body b) { return new WheelVec(0, -G * b.m, 0); }
+    static double[] rope(Body b, long ship, WheelVec hook, WheelVec hookVel, WheelVec attach, double len, long pub, CraneLoadContact c) {
+        Map<UUID, CraneLoadLink> links = new HashMap<>();
+        if (len > 0) links.put(new UUID(1, 2), new CraneLoadLink(ship, hook, hookVel, new WheelVec[] {attach}, new double[] {len}, pub));
+        return CraneLoadStep.step(b.st(), links, c, clock);
+    }
+    static WheelVec f(double[] r) { return r == null ? WheelVec.ZERO : new WheelVec(r[0], r[1], r[2]); }
+    static WheelVec t(double[] r) { return r == null ? WheelVec.ZERO : new WheelVec(r[3], r[4], r[5]); }
+    static WheelVec ground(Body b, double half) {
+        double pen = half - b.com.y;
+        if (pen <= 0) return WheelVec.ZERO;
+        double k = b.m * Math.pow(2 * Math.PI * 3, 2), c = 2 * b.m * 2 * Math.PI * 3;
+        return new WheelVec(0, k * pen - c * b.v.y, 0);
+    }
+    /** ground crane, hook fixed at (0,10,0), load m kg hanging on a 3 m rope from its top (1.5 m above its centre) */
+    static Body hang(double m, double x0, int steps) {
+        WheelVec ship = new WheelVec(1000, 64, 1000), attach = ship.add(new WheelVec(0, 1.5, 0)), hook = new WheelVec(0, 10, 0);
+        Body b = new Body(new WheelVec(x0, 10 - 3 - 1.5 - 0.1, 0), ship, m, 2);
+        for (int k = 0; k < steps; k++) {
+            clock += (long) (DT * 1e9);
+            double[] r = rope(b, 0, hook, WheelVec.ZERO, attach, 3, clock, null);
+            b.step(f(r).add(gravity(b)), t(r));
+        }
+        return b;
+    }
+    public static void main(String[] a) {
+        // unit facts
+        ok(Math.abs(CraneRopeMath.reducedMass(1e4, 1e5) - 1e9 / 1.1e5) < 1e-6 && CraneRopeMath.reducedMass(0, 5e4) == 5e4,
+           "reduced mass; a crane on the ground is infinitely heavy");
+        ok(CraneRopeMath.tension(-0.2, 5, 1e5) == 0 && CraneRopeMath.tension(0.1, -50, 1e5) == 0, "a rope never pushes");
+        ok(Math.abs(CraneRopeMath.extrapolation(0.5) - 0.1) < 1e-12 && CraneRopeMath.extrapolation(-1) == 0, "extrapolation bounded");
+        // 1. hanging: static stretch g / w^2, settles, any mass
+        for (double m : new double[] {1e3, 1e5, 1e7}) {
+            Body b = hang(m, 0, 1200);
+            double stretch = new WheelVec(0, 10, 0).sub(b.st().toWorld(b.comShip.add(new WheelVec(0, 1.5, 0)))).length() - 3;
+            double want = G / (CraneRopeMath.OMEGA * CraneRopeMath.OMEGA);
+            ok(Math.abs(stretch - want) < 0.03, "m=" + m + ": hangs with stretch g/w^2 (" + stretch + " vs " + want + ")");
+            ok(b.v.length() < 0.01 && b.com.finite(), "m=" + m + ": settles (" + b.v.length() + " m/s)");
+        }
+        // 2. swing dies down
+        Body s = hang(1e5, 1.5, 60);
+        double early = 0; for (int k = 0; k < 240; k++) { clock += (long) (DT * 1e9);
+            double[] r = rope(s, 0, new WheelVec(0, 10, 0), WheelVec.ZERO, s.comShip.add(new WheelVec(0, 1.5, 0)), 3, clock, null);
+            s.step(f(r).add(gravity(s)), t(r)); early = Math.max(early, Math.abs(s.com.x)); }
+        double late = 0; for (int k = 0; k < 1200; k++) { clock += (long) (DT * 1e9);
+            double[] r = rope(s, 0, new WheelVec(0, 10, 0), WheelVec.ZERO, s.comShip.add(new WheelVec(0, 1.5, 0)), 3, clock, null);
+            s.step(f(r).add(gravity(s)), t(r)); if (k > 900) late = Math.max(late, Math.abs(s.com.x)); }
+        ok(late < 0.3 * early, "swing dies down (" + early + " -> " + late + ")");
+        // 3. lifting: hook up 2 m/s for 3 s, published every game tick (3 physics steps), extrapolated between
+        Body l = hang(1e5, 0, 600);
+        WheelVec hook = new WheelVec(0, 10, 0); long pub = clock; WheelVec hv = WheelVec.ZERO; double maxF = 0;
+        for (int k = 0; k < 900; k++) {
+            clock += (long) (DT * 1e9);
+            if (k % 3 == 0) { hv = k < 180 ? new WheelVec(0, 2, 0) : WheelVec.ZERO; hook = hook.add(hv.mul(3 * DT)); pub = clock; }
+            double[] r = rope(l, 0, hook, hv, l.comShip.add(new WheelVec(0, 1.5, 0)), 3, pub, null);
+            maxF = Math.max(maxF, f(r).length());
+            l.step(f(r).add(gravity(l)), t(r));
+        }
+        ok(l.com.y > 10 - 3 - 1.5 + 5.5 && l.v.length() < 0.02, "lifted ~6 m and settles (" + l.com.y + ")");
+        ok(maxF <= CraneRopeMath.CAP_G * 1e5 * G * 1.0001, "pull never above the cap");
+        // 4. jerk: the hook jumps 1 m up at 60 m/s for one publication - capped
+        Body j = hang(1e5, 0, 600); clock += (long) (DT * 1e9);
+        double[] jr = rope(j, 0, new WheelVec(0, 11, 0), new WheelVec(0, 60, 0), j.comShip.add(new WheelVec(0, 1.5, 0)), 3, clock, null);
+        ok(f(jr).length() <= CraneRopeMath.CAP_G * 1e5 * G * 1.0001 && f(jr).length() > 2 * 1e5 * G, "a jerk is capped at 4 load weights (" + f(jr).length() + ")");
+        // 5. set down: the hook lowered until the load rests on the ground - the rope goes slack, no pull
+        Body d = hang(1e5, 0, 300); WheelVec hd = new WheelVec(0, 10, 0); double lastPull = -1;
+        for (int k = 0; k < 900; k++) { clock += (long) (DT * 1e9); if (hd.y > 5) hd = hd.add(new WheelVec(0, -0.01, 0));
+            double[] r = rope(d, 0, hd, new WheelVec(0, hd.y > 5 ? -0.6 : 0, 0), d.comShip.add(new WheelVec(0, 1.5, 0)), 3, clock, null);
+            lastPull = f(r).length(); d.step(f(r).add(gravity(d)).add(ground(d, 1.5)), t(r)); }
+        ok(lastPull == 0 && Math.abs(d.com.y - 1.5) < 0.1, "set down: rope slack, no pull, load on the ground (" + lastPull + ")");
+        // 6. pseudo-contact pushes the load out along the normal, and stops when it is out
+        Body c = new Body(new WheelVec(0, 5, 0), new WheelVec(1000, 64, 1000), 1e5, 2);
+        CraneLoadContact in = new CraneLoadContact(new WheelVec(1, 0, 0), 3, 0, 0);
+        for (int k = 0; k < 30; k++) { clock += (long) (DT * 1e9); in = new CraneLoadContact(new WheelVec(1, 0, 0), 3, 0, clock);
+            double[] r = rope(c, 0, WheelVec.ZERO, WheelVec.ZERO, WheelVec.ZERO, -1, clock, in); c.step(f(r), t(r)); }
+        double vOut = c.v.x;
+        for (int k = 0; k < 30; k++) { clock += (long) (DT * 1e9); double[] r = rope(c, 0, WheelVec.ZERO, WheelVec.ZERO, WheelVec.ZERO, -1, clock, null); c.step(f(r), t(r)); }
+        ok(vOut > 0.3 && Math.abs(c.v.x - vOut) < 1e-9, "pseudo-contact pushes out along its normal, then stops (" + vOut + ")");
+        // 7. crane on a ship: the ship takes the opposite pull at its hook (sinks and heels toward the boom), any mass ratio
+        for (double ratio : new double[] {0.2, 1, 10}) {
+            double mB = 1e5, mA = ratio * mB; long aid = 77;
+            Body A = new Body(new WheelVec(0, 0, 0), new WheelVec(5000, 64, 5000), mA, 5);
+            WheelVec hookLocal = A.comShip.add(new WheelVec(6, 8, 0));
+            WheelVec hw = A.st().toWorld(hookLocal);
+            Body B = new Body(hw.sub(new WheelVec(0, 4 + 1.5 + 0.05, 0)), new WheelVec(1000, 64, 1000), mB, 2);
+            double kb = mA * Math.pow(2 * Math.PI * 0.3, 2), cb = 2 * 0.7 * mA * 2 * Math.PI * 0.3;
+            double kr = A.I * Math.pow(2 * Math.PI * 0.25, 2), cr = 2 * 0.7 * A.I * 2 * Math.PI * 0.25;
+            boolean fin = true; double vmax = 0;
+            for (int k = 0; k < 3600; k++) {
+                clock += (long) (DT * 1e9);
+                DeckRegistry.publish(aid, A.st(), clock);
+                double[] rx = DeckRegistry.drainReaction(aid);
+                WheelVec fa = new WheelVec(0, mA * G - kb * A.com.y - cb * A.v.y, 0).add(gravity(A));
+                WheelVec rot = new WheelVec(2 * A.q[0], 2 * A.q[1], 2 * A.q[2]);
+                WheelVec ta = rot.mul(-kr).sub(A.w.mul(cr));
+                if (rx != null) { fa = fa.add(new WheelVec(rx[0], rx[1], rx[2])); ta = ta.add(new WheelVec(rx[3], rx[4], rx[5])); }
+                A.step(fa, ta);
+                double[] r = rope(B, aid, hookLocal, WheelVec.ZERO, B.comShip.add(new WheelVec(0, 1.5, 0)), 4, clock, null);
+                B.step(f(r).add(gravity(B)), t(r));
+                fin &= A.com.finite() && B.com.finite(); vmax = Math.max(vmax, Math.max(A.v.length(), B.v.length()));
+            }
+            double sink = -A.com.y, want = mB * G / kb;
+            ok(fin && vmax < 100, "ratio " + ratio + ": stays finite and bounded (vmax " + vmax + ")");
+            ok(Math.abs(sink - want) < 0.25 * want, "ratio " + ratio + ": crane ship takes the load (sinks " + sink + " vs " + want + ")");
+            ok(A.q[2] < -1e-4, "ratio " + ratio + ": heels toward the boom (qz " + A.q[2] + ")");
+            ok(B.v.length() < 0.05, "ratio " + ratio + ": load settles (" + B.v.length() + ")");
+        }
+        System.out.println("HARNESS fails=" + fails);
+    }
+}
+"""
+
+LOAD_MUTATIONS = [
+    ("CraneRopeMath", "swing damping pushes", "WheelVec f = dir.mul(t).add(rel.reject(dir).mul(swing));", "WheelVec f = dir.mul(t).add(rel.reject(dir).mul(-swing));", "CraneLoadStep"),
+    ("CraneRopeMath", "no damping along the rope", "double k = mEff * OMEGA * OMEGA, c = 2.0 * ZETA * mEff * OMEGA;", "double k = mEff * OMEGA * OMEGA, c = 0.0;", None),
+    ("CraneRopeMath", "softer rope", "OMEGA = 2.0 * Math.PI * 1.2", "OMEGA = 2.0 * Math.PI * 0.6", None),
+    ("CraneRopeMath", "no cap", "return pull <= cap || pull <= 0.0 ? 1.0 : cap / pull;", "return 1.0;", None),
+    ("CraneRopeMath", "crane mass ignored", "return craneMass * loadMass / (craneMass + loadMass);", "return loadMass;", None),
+    ("CraneRopeMath", "rope pushes", "if (stretch <= 0.0 || mEff <= 0.0) {", "if (mEff <= 0.0) {", None),
+    ("CraneLoadStep", "reaction the wrong way", "DeckRegistry.addReaction(rShip[i], rForce[i].mul(-scale), rPoint[i]);", "DeckRegistry.addReaction(rShip[i], rForce[i].mul(scale), rPoint[i]);", None),
+    ("CraneLoadStep", "contact pulls in", "WheelVec push = contact.normal.mul(mB * acc);", "WheelVec push = contact.normal.mul(-mB * acc);", None),
+]
+
+
+def run_load(sources):
+    javac, java = shutil.which("javac"), shutil.which("java")
+    if not javac or not java:
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        files = []
+        for name, src in sources.items():
+            d = t / "com/yourname/radaraddon" / LOAD_PKG[name]
+            d.mkdir(parents=True, exist_ok=True)
+            (d / f"{name}.java").write_text(src, encoding="utf-8")
+            files.append(str(d / f"{name}.java"))
+        (t / "LoadHarness.java").write_text(LOAD_HARNESS, encoding="utf-8")
+        files.append(str(t / "LoadHarness.java"))
+        r = subprocess.run([javac, "-d", str(t / "out")] + files, capture_output=True, text=True)
+        if r.returncode != 0:
+            return "compile:" + r.stderr[-400:]
+        return subprocess.run([java, "-cp", str(t / "out"), "LoadHarness"], capture_output=True, text=True, timeout=240).stdout
+
+
+lres = run_load(LOAD_SRC)
+if lres is None:
+    print("skip: no javac/java (load sim)")
+else:
+    for line in lres.splitlines():
+        if line.startswith("FAIL") or line.startswith("compile"):
+            print("  load", line)
+    check("HARNESS fails=0" in lres, "LIFT-2 load simulation passes (real CraneLoadStep / CraneRopeMath / DeckRegistry)")
+    for file, name, a, b, alt in LOAD_MUTATIONS:
+        target = alt or file
+        check(a in LOAD_SRC[target], "load mutation site present: " + name)
+        srcs = dict(LOAD_SRC)
+        srcs[target] = srcs[target].replace(a, b)
+        out = run_load(srcs)
+        check(out is not None and "HARNESS fails=0" not in out, "load mutation caught: " + name)
+
 # ---- server rules ----
 ch = body(OPS_R, "public static void clickHook(ServerPlayer p, AbstractContraptionEntity hookLevel, BlockPos local) {")
 check("!ctrl.hoist()" in ch and ch.count("OrdinanceTelCargoOps.toggle(hookLevel, local, p);") == 2,
@@ -227,6 +420,43 @@ check("VsPhysics.pointToWorld(craft, leg.attach, true)" in sl and "toFrame(crane
       "craft point: its render transform to the world, then into the crane ship's frame; gravity likewise")
 check("p.getPosition(pt)" in sl and "#h" in sl, "a held rope runs to the holder's hand")
 check("new CraneRopeSim(SLING_NODES)" in REN and "sim.step(" in REN and "pruneSims();" in sl, "micro-physics per rope, idle ones dropped")
+# ---- LIFT-2 wiring ----
+LIFT = (J / "crane/CraneLiftOps.java").read_text(encoding="utf-8")
+IND = (J / "vs2/VsCraneLoadInducer.java").read_text(encoding="utf-8")
+STEP = LOAD_SRC["CraneLoadStep"]
+REG = (J / "vs2/CraneLoadRegistry.java").read_text(encoding="utf-8")
+tb = body(TELBE, "public void tick() {")
+check("com.yourname.radaraddon.crane.CraneLiftOps.tick(this);" in tb
+      and tb.index("CraneRopeOps.tick(this);") < tb.index("CraneLiftOps.tick(this);"),
+      "turret tick publishes the ropes' pull (after the hold bookkeeping)")
+ph = body(LIFT, "private static void publishHook(")
+check("CraneLoadRegistry.publish(id, hook.getUUID(), new CraneLoadLink(craneId, wv(p), wv(vel), at, len, now));" in ph
+      and "CraneLoadRegistry.withdraw(gone, hook.getUUID());" in ph,
+      "per hook and craft: publish every tick, withdraw what it let go")
+check("id == craneId" in ph and "VsPhysics.shipId(craft) != id" in ph, "never pulls the crane's own ship or a stale id")
+check("VsCraneLoadInducer.getOrCreate(craft);" in ph and "VsDeckInducer.getOrCreate(crane);" in ph,
+      "craft gets the pulling inducer, a crane ship the reaction inducer")
+check("VsPhysics.wake(craft);" in ph and "VsPhysics.wake(crane);" in ph and "% 20L" not in ph,
+      "both kept awake every tick (QoS auto freeze); only through VsPhysics")
+ct = body(LIFT, "private static void contact(")
+check("samples++ >= CONTACT_SAMPLES" in ct and "WorldShipRayClip.hasCollisionVoxel(level, p, craftId)" in ct
+      and "VsPhysics.pointToWorld(crane, p, false)" in ct and "box.contains(p)" in ct,
+      "pseudo-contact: bounded crane block samples, to the world, inside the craft's voxels")
+check("CraneLoadRegistry.clear();" in body(LIFT, "public static void onServerStopped(") and "ServerStoppedEvent" in LIFT,
+      "static tables cleared when the server stops")
+check("|| tel != null && com.yourname.radaraddon.crane.CraneLiftOps.loadResting(world, tel.getBlockPos(), child, ctrl)" in hs,
+      "lowering stops once the craft is set down (every rope slack)")
+lr = body(LIFT, "public static boolean loadResting(")
+check("ctrl.ropes().isEmpty()" in lr and "h.distanceTo(w) >= leg.length - SLACK" in lr, "resting = ropes exist and all are slack")
+af = body(IND, "public void applyForces(")
+check("physShip.isStatic()" in af and "CraneLoadStep.step(b, links, contact, now)" in af
+      and "applyInvariantForce" in af and "applyInvariantTorque" in af and "VsDeckInducer.readBody(physShip)" in af,
+      "craft inducer: skips static, real body (physShip mass), runs CraneLoadStep, applies force + torque")
+check("s.setAttachment(VsCraneLoadInducer.class, created);" in IND and "saveAttachment" not in IND,
+      "inducer is a transient attachment (nothing new saved on the ship)")
+check("org.valkyrienskies" not in STEP and "net.minecraft" not in STEP, "CraneLoadStep stays pure (the simulator runs it)")
+check("STALE_NANOS = 250_000_000L" in REG and "nowNanos - link.nanos <= STALE_NANOS" in REG,
+      "a crane that stops ticking lets go in 250 ms")
 # ---- resources ----
 for lang in ("zh_cn", "en_us"):
     d = json.loads((RES / f"assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))

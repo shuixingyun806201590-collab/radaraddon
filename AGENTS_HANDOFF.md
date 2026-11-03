@@ -25,8 +25,8 @@
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 履带 / Claude：[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)已合整合线，编译/实机待验。
-- GV 地面AI / Claude：GV-8–[16](docs/ai/tasks/2026-11-03-gv16-ifv-taov-hp.md)（含GV-10/11；16动AiCombatMass）已合整合线，实机待验。
-- 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、伸缩臂/变幅/拉索 BOOM-1/2、[BOOM-3吊钩](docs/ai/tasks/2026-11-03-crane-hook.md)、[KD-1动力驱动](docs/ai/tasks/2026-11-03-kinetic-drive.md)、城镇 CITY-6–[15](docs/ai/tasks/2026-11-03-city15-interiors-trees.md)+RD-7 已合整合线（ext13、event1），编译待验
+- GV 地面AI / Claude：GV-8–[16](docs/ai/tasks/2026-11-03-gv16-ifv-taov-hp.md)/16c（含GV-10/11；16动AiCombatMass）已合整合线，实机待验。
+- 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机 BOOM-1/2/[3](docs/ai/tasks/2026-11-03-crane-hook.md)、[KD-1](docs/ai/tasks/2026-11-03-kinetic-drive.md)、[LIFT-1/2](docs/ai/tasks/2026-11-03-crane-lift.md)、城镇 CITY-6–[15](docs/ai/tasks/2026-11-03-city15-interiors-trees.md)+RD-7 已合整合线（ext13、event1），编译待验
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线
