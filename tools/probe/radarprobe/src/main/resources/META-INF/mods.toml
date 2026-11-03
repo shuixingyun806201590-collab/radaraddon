@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="radarprobe"
+version="${version}"
+displayName="Radar Probe (server only)"
+description="Server-only diagnostics: records every projectile's life (spawn, impacts, explosion start/cancel, blocks, hurt, TAOV HP, removal) to radar/probe-*.jsonl. Clients do not need it."
+authors="milukuT"
+# Server only: a client without this mod can join.
+displayTest="IGNORE_SERVER_VERSION"
+
+[[dependencies.radarprobe]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="SERVER"
+
+[[dependencies.radarprobe]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1]"
+    ordering="NONE"
+    side="SERVER"

@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Summarise a Radar Probe file (radar/probe-*.jsonl, tools/probe/radarprobe).
+
+  python tools/ai/probe_summary.py radar/probe-20261103-101500.jsonl [--type substring] [--show N]
+
+Prints: session, verdict counts per round type, cancelled impacts / explosion starts (who cancelled: a_listener /
+before_highest), rounds that ended SILENT_END / IMPACTS_IGNORED / START_CANCELLED / TERMINAL_NO_START with their
+last facts, TAOV HP before/after per ship (hits that took nothing), and Early Warning's own diagnostic lines grouped.
+"""
+import collections
+import json
+import sys
+
+
+def load(path):
+    out = []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for n, line in enumerate(f, 1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                out.append({"ev": "bad_line", "line": n})
+    return out
+
+
+def summary(events, type_filter=None, show=8):
+    lines = []
+    sess = [e for e in events if e.get("ev") == "session"]
+    for s in sess:
+        lines.append(f"session: EW {s.get('earlyWarning')} vs={s.get('vs')} taov={s.get('taov')} cbc={s.get('cbc')} | {s.get('config')}")
+    ends = [e for e in events if e.get("ev") == "end" and (not type_filter or type_filter in e.get("type", ""))]
+    by = collections.defaultdict(collections.Counter)
+    for e in ends:
+        by[e.get("type", "?")][e.get("verdict", "?")] += 1
+    lines.append(f"rounds ended: {len(ends)}")
+    for t, c in sorted(by.items(), key=lambda kv: -sum(kv[1].values())):
+        lines.append(f"  {t}: " + ", ".join(f"{v}={n}" for v, n in c.most_common()))
+    imp = [e for e in events if e.get("ev") == "impact" and e.get("cancelled")]
+    if imp:
+        c = collections.Counter((e.get("type"), e.get("hit"), e.get("cancelledBy")) for e in imp)
+        lines.append(f"cancelled impacts: {len(imp)}")
+        for (t, h, b), n in c.most_common(10):
+            lines.append(f"  {t} hit={h} by={b}: {n}")
+    st = [e for e in events if e.get("ev") == "explosion_start"]
+    stc = [e for e in st if e.get("cancelled")]
+    lines.append(f"explosion starts: {len(st)}, cancelled {len(stc)}")
+    for (x, b), n in collections.Counter((e.get("exploder"), e.get("cancelledBy")) for e in stc).most_common(10):
+        lines.append(f"  cancelled {x} by={b}: {n}")
+    bad = [e for e in ends if e.get("verdict") in ("SILENT_END", "IMPACTS_IGNORED", "START_CANCELLED", "TERMINAL_NO_START", "IMPACT_NO_BURST", "BURST_NO_EFFECT_SEEN")]
+    if bad:
+        lines.append(f"rounds without an effect: {len(bad)} (first {show})")
+        for e in bad[:show]:
+            lines.append(f"  #{e.get('id')} {e.get('type')} {e.get('verdict')} reason={e.get('reason')} age={e.get('age')} flown={e.get('flown')} "
+                         f"impacts={e.get('impacts')}/{e.get('impactsCancelled')} starts={e.get('starts')}/{e.get('startsCancelled')} "
+                         f"last={e.get('lastImpact')} ships={e.get('ships')} nbt={json.dumps(e.get('nbt'), ensure_ascii=False)[:200]}")
+    hp = [e for e in events if e.get("ev") == "taov_hp"]
+    if hp:
+        nochange = [e for e in hp if e.get("before") is not None and e.get("after") is not None and abs(e["before"] - e["after"]) < 1e-4]
+        lines.append(f"TAOV HP samples: {len(hp)}, unchanged after hit {len(nochange)}, no bar on hit ship {sum(1 for e in hp if e.get('before') is None)}")
+        for e in nochange[:show]:
+            lines.append(f"  ship {e.get('ship')} hp {e.get('before')} -> {e.get('after')} taovAi={e.get('taovAi')}")
+    logs = [e for e in events if e.get("ev") == "log"]
+    if logs:
+        def key(m):
+            m = m or ""
+            for k in ("reason=", "verdict", "-> "):
+                if k in m:
+                    i = m.find(k)
+                    return m[:60] + " … " + m[i:i + 40]
+            return m[:80]
+        c = collections.Counter(key(e.get("msg")) for e in logs)
+        lines.append(f"Early Warning diagnostic lines: {len(logs)}")
+        for k, n in c.most_common(12):
+            lines.append(f"  {n:4d}  {k}")
+    marks = [e for e in events if e.get("ev") == "mark"]
+    for m in marks:
+        lines.append(f"mark: {m.get('text')} @ {m.get('pos')}")
+    return "\n".join(lines)
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__)
+        return 2
+    t = sys.argv[sys.argv.index("--type") + 1] if "--type" in sys.argv else None
+    show = int(sys.argv[sys.argv.index("--show") + 1]) if "--show" in sys.argv else 8
+    print(summary(load(sys.argv[1]), t, show))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
