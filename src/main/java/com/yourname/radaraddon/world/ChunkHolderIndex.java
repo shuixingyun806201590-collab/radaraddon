@@ -14,6 +14,7 @@ import net.minecraft.server.level.FullChunkStatus;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -31,11 +32,19 @@ import java.util.concurrent.CompletableFuture;
  * still test each future); missing one is not. So each answer of the first {@link #WARMUP}, then one in
  * {@link #CHECK_EVERY}, is checked against the whole map first: a live holder missing from the index logs once and hands
  * every caller back to vanilla for the session. Off switch: {@code -Dradaraddon.chunkIndex=false}. Top-level (chunk tick path).
+ * <p>
+ * PERF-2b (spark 11-03, chunksFor 4.96 % of the busy server thread): tickChunks' own getChunks call is marked by
+ * mixin.perf.MixinServerChunkCacheScanMark (set just before the call, cleared just after), so it no longer walks the stack;
+ * unmarked calls (VS postTick, anyone else, or the mark not woven) are still classified by {@link ChunkScanCaller}. The holder
+ * list is handed out again while the index version, the visibleChunkMap instance and its size are unchanged
+ * ({@link ChunkHolderList}); every self-checked answer also rebuilds it and compares, and a difference logs once and rebuilds
+ * every call from then on. Off switch for the reuse alone: {@code -Dradaraddon.chunkIndexReuse=false}.
  */
 public final class ChunkHolderIndex {
     static final int WARMUP = 64, CHECK_EVERY = 256;
     private static volatile boolean enabled = !"false".equalsIgnoreCase(System.getProperty("radaraddon.chunkIndex"));
     private static volatile boolean announced;
+    private static volatile boolean reuse = !"false".equalsIgnoreCase(System.getProperty("radaraddon.chunkIndexReuse"));
 
     /** Packed arrays (PERF-2): walked twice a tick, so iteration must not scan a hash table. */
     private final DenseLongSet full = new DenseLongSet();
@@ -45,11 +54,31 @@ public final class ChunkHolderIndex {
     /** An updateFutures has reached this index (the ChunkHolder half of the mixin is in). */
     private boolean seen;
     private long answers;
+    /** Bumped by every note and every forgotten position: a cached holder list is only valid for one version. */
+    private long version;
+    private final ChunkHolderList fullList = new ChunkHolderList();
+    private final ChunkHolderList tickingList = new ChunkHolderList();
+    /** Diagnostics: holder lists built / handed out again. */
+    long built, reused;
 
     public ChunkHolderIndex() {}
 
     public static boolean enabled() {
         return enabled;
+    }
+
+    static boolean reuseEnabled() {
+        return reuse;
+    }
+
+    /** MixinServerChunkCacheScanMark: tickChunks is about to call map.getChunks() on this thread. */
+    public static void markTickChunks(ChunkMap map) {
+        ChunkScanCaller.mark(map);
+    }
+
+    /** MixinServerChunkCacheScanMark: that getChunks() call returned (or never reached our hook). */
+    public static void unmarkTickChunks() {
+        ChunkScanCaller.unmark();
     }
 
     /** ChunkHolder.updateFutures just ended for this holder. */
@@ -67,18 +96,31 @@ public final class ChunkHolderIndex {
      */
     @Nullable
     public static Iterable<ChunkHolder> chunksFor(ChunkMap map) {
+        boolean marked = ChunkScanCaller.take(map); // first: a mark never outlives the call it was set for
         if (!enabled || !(map instanceof ChunkIndexHost host)) return null;
         ChunkHolderIndex index = host.radaraddon$holderIndex();
         if (index == null) return null;
-        int caller = ChunkScanCaller.classify();
+        int caller = marked ? ChunkScanCaller.TICK_CHUNKS : ChunkScanCaller.classify();
         if (caller == ChunkScanCaller.OTHER) return null;
         Long2ObjectMap<?> visible = LoadedChunkScan.visibleMap(map);
         if (visible == null) return null;
         synchronized (index) {
             if (!index.seen) return null;
             long n = index.answers++;
-            if ((n < WARMUP || n % CHECK_EVERY == 0) && !index.check(visible)) return null;
-            return index.holders(visible, caller == ChunkScanCaller.VS_TERRAIN);
+            boolean verify = n < WARMUP || n % CHECK_EVERY == 0;
+            if (verify && !index.check(visible)) return null;
+            return index.holders(visible, caller == ChunkScanCaller.VS_TERRAIN, verify);
+        }
+    }
+
+    /** Holder lists {built, handed out again, stack walks} of this map's index (diagnostics, tests); null without an index. */
+    @Nullable
+    public static long[] reuseStats(ChunkMap map) {
+        if (!(map instanceof ChunkIndexHost host)) return null;
+        ChunkHolderIndex index = host.radaraddon$holderIndex();
+        if (index == null) return null;
+        synchronized (index) {
+            return new long[]{index.built, index.reused, ChunkScanCaller.walks()};
         }
     }
 
@@ -96,13 +138,44 @@ public final class ChunkHolderIndex {
 
     private synchronized void note(long pos, boolean isFull, boolean isTicking) {
         seen = true;
+        version++;
         if (isFull) full.add(pos);
         else full.remove(pos);
         if (isTicking) ticking.add(pos);
         else ticking.remove(pos);
     }
 
-    private Iterable<ChunkHolder> holders(Long2ObjectMap<?> visible, boolean tickingOnly) {
+    /**
+     * The indexed holders present in visible. Handed out again while nothing they were built from changed (PERF-2b); a
+     * self-checked answer (verify) rebuilds and compares, element by element (holder identity, same order).
+     */
+    private Iterable<ChunkHolder> holders(Long2ObjectMap<?> visible, boolean tickingOnly, boolean verify) {
+        ChunkHolderList cache = tickingOnly ? tickingList : fullList;
+        int size = visible.size();
+        if (reuse && cache.matches(version, visible, size)) {
+            if (!verify) {
+                reused++;
+                return cache.list;
+            }
+            List<ChunkHolder> fresh = build(visible, tickingOnly);
+            if (fresh.equals(cache.list)) {
+                reused++;
+                return cache.list;
+            }
+            reuse = false;
+            fullList.clear();
+            tickingList.clear();
+            RadarAddonMod.LOGGER.warn("[ChunkIndex] reused holder list differs from a fresh one ({} vs {} holders); rebuilding every call from now on",
+                    cache.list.size(), fresh.size());
+            return fresh;
+        }
+        List<ChunkHolder> fresh = build(visible, tickingOnly);
+        if (reuse) cache.set(version, visible, size, fresh);
+        return fresh;
+    }
+
+    private List<ChunkHolder> build(Long2ObjectMap<?> visible, boolean tickingOnly) {
+        built++;
         DenseLongSet set = tickingOnly ? ticking : full;
         int n = set.size();
         ArrayList<ChunkHolder> out = new ArrayList<>(n);
@@ -134,6 +207,7 @@ public final class ChunkHolderIndex {
                 if (visible.get(pos) != null) continue;
                 full.remove(pos);
                 ticking.remove(pos);
+                version++;
             }
             absent.clear();
             for (int i = 0, n = full.size(); i < n; i++) {
