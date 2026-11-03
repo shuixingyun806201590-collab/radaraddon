@@ -33,8 +33,6 @@ public class AirborneRadarBlockEntityRenderer implements BlockEntityRenderer<Air
     private static final double MAX_DIST_SQ = 48.0 * 48.0;
     private static BlockPos lastWatchPos;
     private static long lastWatchMs;
-    private static BlockPos lastSyncPos;
-    private static long lastSyncReqMs;
 
     public AirborneRadarBlockEntityRenderer(BlockEntityRendererProvider.Context ctx) {}
 
@@ -116,9 +114,7 @@ public class AirborneRadarBlockEntityRenderer implements BlockEntityRenderer<Air
         SensorFeedCache.AirborneFeed f = SensorFeedCache.getAirborne(source);
         boolean stale = f == null || gen <= 0 || SensorFeedCache.ageMs(f.updatedAtMs) > 3500;
         if (!stale) return;
-        if (source.equals(lastSyncPos) && now - lastSyncReqMs < 1500) return;
-        lastSyncPos = source.immutable();
-        lastSyncReqMs = now;
+        if (!com.yourname.radaraddon.client.display.SyncRequestBackoff.allow(source, f == null ? 0L : f.updatedAtMs, now)) return;
         RadarAddonNetwork.sendToServer(new RequestSyncPacket(source));
     }
 

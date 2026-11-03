@@ -33,6 +33,10 @@ public final class IrSeekerFlight {
     public static final String NBT_OWNED="radaraddon_irs_owned",NBT_CUE_SHIP="radaraddon_irs_cue_ship",NBT_CUE_ENTITY="radaraddon_irs_cue_ent",
             NBT_CUE_CONTACT="radaraddon_irs_cue_cmp",NBT_CUE_POS="radaraddon_irs_cue_p",NBT_CUE_KEY="radaraddon_irs_cue_key";
     public static final int STEP_TICKS=2;
+    /** SL-1：连续无制导 tick 计数 / 是否曾经 TRACK 过。 */
+    public static final String NBT_BLIND="radaraddon_irs_blind",NBT_HAD_LOCK="radaraddon_irs_had";
+    /** 锁丢后（导引头记忆已用完）1 秒、发射后一直没锁上 2 秒即自毁。 */
+    public static final int LOST_DESTRUCT_TICKS=20,SEARCH_DESTRUCT_TICKS=40;
     /** 离轨前不转向（与面包推力爬升段一致）。 */
     public static final int RAIL_TICKS=3;
     private IrSeekerFlight(){}
@@ -118,7 +122,21 @@ public final class IrSeekerFlight {
         else if(memory!=null)steer(l,m,pos,vel,memory,s.aimVel);   // IR-1: MEMORY keeps guiding on the extrapolated track (was: fly straight)
         else if(midcourse!=null)steer(l,m,pos,vel,midcourse,midcourseVel(l,t));
         else FlightPublisher.hold(m);
+        boolean guided=s.outcome==IrSeekerStep.TRACK||s.outcome==IrSeekerStep.MEMORY||midcourse!=null;
+        if(guided){t.remove(NBT_BLIND);if(s.outcome==IrSeekerStep.TRACK)t.putBoolean(NBT_HAD_LOCK,true);}
+        else t.putInt(NBT_BLIND,t.getInt(NBT_BLIND)+1);
         IrSeekerStore.save(t,s);return true;
+    }
+
+    /**
+     * SL-1（用户 11-03 "失导的防空导弹失去制导后改成尽快自毁"）：探针里舰载红外防空弹没锁上（或锁丢了、记忆也过了）
+     * 后仍按推力直飞到 1500 格包线才炸，最高爬到 y=652。现在：锁过又丢 ≥ LOST_DESTRUCT_TICKS、从没锁上 ≥ SEARCH_DESTRUCT_TICKS
+     * 的连续无制导 tick（TRACK / MEMORY / 双模中制导都算有制导）→ 调用方空中自毁。只数离轨后的 tick；哑弹 / 自由落体不数。
+     */
+    public static boolean blindTooLong(Entity m){
+        if(m==null)return false;CompoundTag t=m.getPersistentData();
+        int blind=t.getInt(NBT_BLIND);
+        return blind>=(t.getBoolean(NBT_HAD_LOCK)?LOST_DESTRUCT_TICKS:SEARCH_DESTRUCT_TICKS);
     }
 
     /** Last TRACK target point dead-reckoned to now (aimVel is blocks/second); null when there is none. */

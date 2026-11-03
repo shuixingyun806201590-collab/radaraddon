@@ -23,8 +23,10 @@ def check(cond, msg):
         print("FAIL", msg)
 
 
-miss = RS.split("private static void noteMiss(BlockPos pos) {")[1].split("\n    }\n")[0]
-check("now - last < 60_000L" in miss and "MISSES.put(pos.immutable(), now)" in miss, "once a minute per missing position")
+miss = RS.split("private static void noteMiss(net.minecraft.server.level.ServerPlayer sender, net.minecraft.server.level.ServerLevel level, BlockPos pos) {")[1].split("\n    }\n")[0]
+# RS-1 (11-03): was once a minute; now once per 5 min per position with the request count since (client backs off per position)
+check("now - m[0] < MISS_LOG_MS" in miss and "MISSES.put(pos.immutable(), new long[]{now, 0L})" in miss and "MISS_LOG_MS = 300_000L" in RS,
+      "once per MISS_LOG_MS (5 min) per missing position, counted")
 check("MISSES.size() > 256" in miss and "synchronized (MISSES)" in miss, "bounded, thread-safe")
 fake = FC.split("private static void discardFake(Entity entity) {")[1].split("\n\t}\n")[0]
 check(fake.index("FAKE_HANDLED.get(entity.getUUID())") < fake.index('getMethod("dump")'), "a fake player is handled once per 30 s")
