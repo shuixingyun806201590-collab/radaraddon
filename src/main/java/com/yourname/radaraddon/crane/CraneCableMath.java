@@ -74,6 +74,15 @@ public final class CraneCableMath {
 		return dx * dx + dy * dy + dz * dz;
 	}
 
+	/**
+	 * Drum turns for a cable length (blocks) on a drum of {@code radius} blocks: the rope paid out over the drum's
+	 * circumference. Only the change matters on screen (the renderer keeps the fraction), so a longer cable turns the
+	 * drums one way and a shorter one back - the drums are seen to turn while luffing.
+	 */
+	public static double drumTurns(double length, double radius) {
+		return radius <= 0 ? 0.0 : length / (2.0 * Math.PI * radius);
+	}
+
 	/** Pieces a cable of {@code length} is drawn in (one per block, at least one). */
 	public static int pieces(double length) {
 		return Math.max(1, (int) Math.ceil(length / PIECE - 1.0E-6));

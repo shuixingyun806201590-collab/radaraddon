@@ -11,7 +11,7 @@ import json
 
 ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "src/main/resources/assets/radaraddon"
-TEXTURES = ("chord", "lattice", "inner_chord", "inner_lattice", "tip", "lug", "hinge_plate", "drum")
+TEXTURES = ("chord", "lattice", "inner_chord", "inner_lattice", "tip", "lug", "hinge_plate", "drum", "steel")
 
 PAGE = r'''<title>伸缩钢臂 3D 演示</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -200,27 +200,54 @@ const MAST_H=4;
 for(let k=0;k<MAST_H;k++){const ms=buildModel(MODELS.body);ms.position.set(0,1.5+k,0);lvl1.add(ms);}
 // sheaves face along the cable (+x here): the drum's axle lies across it
 const mastSheave=buildModel(MODELS.sheave);mastSheave.rotation.y=-Math.PI/2;mastSheave.position.set(0,1.5+MAST_H,0);lvl1.add(mastSheave);
+const mastAnchor=new THREE.Object3D();mastAnchor.position.set(0,5/16,0);mastSheave.add(mastAnchor);  // drum top
 // boom-front sheave (on top of the tip section) and the cable that links itself to the mast's
 const boomSheave=new THREE.Group();
 const cableTex=T.cable;cableTex.wrapS=cableTex.wrapT=THREE.RepeatWrapping;
 const cableMesh=new THREE.Mesh(new THREE.BoxGeometry(0.09,1,0.09),new THREE.MeshLambertMaterial({map:cableTex}));
 cableMesh.castShadow=true;scene.add(cableMesh);
+const sockMat=new THREE.MeshLambertMaterial({color:0x3a393d});
+const sockA=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.22,0.15),sockMat),sockB=sockA.clone();scene.add(sockA);scene.add(sockB);
 const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
+// turning drum skins (CraneCableRenderer.drum): octagonal prism just outside the model's drum, rope grooves scrolled
+// by cable length / drum circumference, so the drums turn as the cable pays out while luffing
+function drumSkin(half,flat){
+  const r=flat/Math.cos(Math.PI/8),pos=[],uv=[];
+  for(let k=0;k<8;k++){
+    const a0=Math.PI/8+k*Math.PI/4,a1=a0+Math.PI/4;
+    const y0=Math.sin(a0)*r,z0=-Math.cos(a0)*r,y1=Math.sin(a1)*r,z1=-Math.cos(a1)*r;
+    const P=[[-half,y0,z0],[half,y0,z0],[half,y1,z1],[-half,y1,z1]],V=[k/8,k/8,(k+1)/8,(k+1)/8],U=[0,1,1,0];
+    for(const i of [0,1,2,0,2,3]){pos.push(...P[i]);uv.push(U[i],1-V[i]);}
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+  const tex=loader.load(TEX.drum);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;  // own texture per drum (offset differs); a clone of a still-loading texture has no image and draws black
+  const mesh=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide}));mesh.castShadow=true;
+  return {mesh,turn:t=>{tex.offset.y=t-Math.floor(t);}};
+}
+const DRUM_R=5/16,SKIN=5.75/16;
+const mastDrum=drumSkin(4/16,SKIN);mastSheave.add(mastDrum.mesh);   // sheave model faces north: axle along x
 function updateCable(){
-  mastSheave.getWorldPosition(_a);boomSheave.getWorldPosition(_b);
+  mastAnchor.getWorldPosition(_a);boomSheave.getWorldPosition(_b);
   const d=_b.clone().sub(_a),len=d.length();
   cableMesh.position.copy(_a).addScaledVector(d,0.5);
   cableMesh.quaternion.setFromUnitVectors(_up,d.normalize());
   cableMesh.scale.set(1,len,1);cableTex.repeat.set(1,len);
+  const u=d.clone();sockA.quaternion.copy(cableMesh.quaternion);sockB.quaternion.copy(cableMesh.quaternion);
+  sockA.position.copy(_a).addScaledVector(u,0.11);sockB.position.copy(_b).addScaledVector(u,-0.11);
+  const turns=len/(2*Math.PI*DRUM_R);mastDrum.turn(turns);headDrum.turn(-turns);
 }
 const sections=new THREE.Group(),sleeves=new THREE.Group();boom.add(sections);boom.add(sleeves);
 
 const payload=new THREE.Group();boom.add(payload);
 // boom head (吊臂头) is the payload level here: it rides the extension; its drum is the boom's cable anchor
 const head=buildModel(MODELS.head);head.rotation.y=-Math.PI/2;payload.add(head);
-const hang=new THREE.Group();hang.position.set(0.44,0.06,0);payload.add(hang);  // the hook hangs plumb whatever the luff angle
-const hookLine=solid(0.06,1.6,0.06,0x2f2e33);hookLine.position.set(0,-1.3,0);hang.add(hookLine);
-const hook=solid(0.45,0.35,0.45,0xc09a5a);hook.position.set(0,-2.25,0);hang.add(hook);
+// boom head drum: axle 1 px up, 6 px forward of the centre (model faces north)
+const headDrum=drumSkin(5/16,SKIN);headDrum.mesh.position.set(0,1/16,-6/16);head.add(headDrum.mesh);
+window.drumOffsets=()=>[mastDrum.mesh.material.map.offset.y,headDrum.mesh.material.map.offset.y];
+const hang=new THREE.Group();hang.position.set(11/16,1/16,0);payload.add(hang);  // hook rope leaves the drum's front  // the hook hangs plumb whatever the luff angle
+const hookLine=solid(0.06,1.6,0.06,0x2f2e33);hookLine.position.set(0,-0.8,0);hang.add(hookLine);
+const hook=solid(0.45,0.35,0.45,0xc09a5a);hook.position.set(0,-1.75,0);hang.add(hook);
 const sub=new THREE.Group();sub.position.set(0,0.5,0);payload.add(sub);
 const subBase=solid(0.8,0.25,0.8,0x4f4e4f);subBase.position.y=0.15;sub.add(subBase);
 const subTop=new THREE.Group();subTop.position.y=0.3;sub.add(subTop);
@@ -238,7 +265,8 @@ function buildSections(){
     m.position.set(k,0,0);sections.add(m);
   }
   // the boom's cable anchor is the boom head's drum centre (on the payload level, so it rides the extension)
-  boomSheave.position.set(0,0.06,0);payload.add(boomSheave);
+  // CraneCableRenderer.anchor: the boom head's drum, rear-top (4.5 px up, 2.5 px forward of the block centre)
+  boomSheave.position.set(2.5/16,4.5/16,0);payload.add(boomSheave);
   $('tgt').max=S.n;$('rN').textContent=S.n;$('obsD').max=Math.max(2,2*S.n+1);
   if(+$('obsD').value>+$('obsD').max)$('obsD').value=$('obsD').max;
 }
