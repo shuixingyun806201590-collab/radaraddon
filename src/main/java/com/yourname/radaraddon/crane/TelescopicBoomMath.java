@@ -18,11 +18,11 @@ public final class TelescopicBoomMath {
 	/** Sample depth into the moved leading block (blocks): the step is at most MAX_SLEW / 20 = 0.4, so 0.45 covers it. */
 	public static final double PROBE = 0.45;
 	/**
-	 * Inner lattice cross-section: stage 1 is the 12 px inner lattice of the block model (half 0.375), each further stage
-	 * a little thinner (user 11-03: same steel, not much smaller than the outer one). The outer section is an open
+	 * Inner lattice cross-section: every stage is the 14 px inner lattice of the block model (half 0.4375) - user 11-03:
+	 * same steel, barely thinner than the outer section, and the extension does not taper. The outer section is an open
 	 * lattice, so the inner one is seen through it.
 	 */
-	public static final float SLEEVE_HALF = 0.385F, SLEEVE_STEP = 0.01F, SLEEVE_MIN_HALF = 0.2F;
+	public static final float SLEEVE_HALF = 0.4375F, SLEEVE_STEP = 0.0F, SLEEVE_MIN_HALF = 0.2F;
 
 	private TelescopicBoomMath() {}
 

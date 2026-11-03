@@ -440,7 +440,8 @@ inner = [el for el in json.loads((RES / "assets/radaraddon/models/block/telescop
 span = max(el["to"][0] for el in inner) - min(el["from"][0] for el in inner)
 mh = float(re.search(r"SLEEVE_HALF = ([0-9.]+)F", MATH).group(1)) - float(re.search(r"SLEEVE_STEP = ([0-9.]+)F", MATH).group(1))
 check(len(inner) == 4 and abs(span / 16 / 2 - mh) < 1e-6, f"stage 1 of the extension = the model's inner lattice (half {mh})")
-check(span >= 12, "inner lattice not much thinner than the outer one (user 11-03): >= 12 of 16 px")
+check(span >= 14, "inner lattice barely thinner than the outer one (user 11-03): >= 14 of 16 px")
+check(float(re.search(r"SLEEVE_STEP = ([0-9.]+)F", MATH).group(1)) == 0.0, "the extension does not taper (user 11-03): all stages one size")
 try:
     from PIL import Image
     same = all(Image.open(RES / f"assets/radaraddon/textures/block/telescopic_boom_{a}.png").convert("RGBA").tobytes()
