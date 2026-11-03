@@ -19,23 +19,24 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
+import java.util.function.UnaryOperator;
+
 /**
- * Telescopic boom inner lattice (PL-011), drawn from the primary TEL's block entity renderer (never culled) for every
- * boom level of its tree: between the tip and the sliding level, one open lattice stage per section - four 1 px chords
- * and four cutout lattice panels per one-block cell, the full size, length and look of an outer section
- * (TelescopicBoomMath.sleeves). Corners are mapped through the host's toGlobalVector, so any parent rotation chain is honoured.
- * Top-level class.
+ * Telescopic boom inner section (PL-011), drawn from the primary TEL's block entity renderer (never culled) for every
+ * boom level of its tree. The inner section is N one-block lattice cells that live inside the outer sections and slide
+ * out with the moving level (user 11-03: it must not grow out of nothing at the tip - it is in the outer sections, seen
+ * through their open lattice, and moves). Cells: TelescopicBoomMath.sleeves. Corners are mapped through the host's
+ * toGlobalVector, so any parent rotation chain is honoured. The same cell drawing serves the loose blocks
+ * (TelescopicBoomBlockRenderer). Top-level class.
  */
 public final class TelescopicBoomRenderer {
 
-	private static final ResourceLocation LATTICE =
-			new ResourceLocation("radaraddon", "textures/block/telescopic_boom_lattice.png");
-	private static final ResourceLocation CHORD =
-			new ResourceLocation("radaraddon", "textures/block/telescopic_boom_chord.png");
-	/** Stages are the same size and meet end to end (an overlap would z-fight the chords). */
-	private static final float OVERLAP = 0.0F;
-	/** Chord bar width (1 px, as the outer section's chords). */
-	private static final double BAR = 1.0 / 16.0;
+	static final ResourceLocation LATTICE =
+			new ResourceLocation("radaraddon", "textures/block/telescopic_boom_inner_lattice.png");
+	static final ResourceLocation CHORD =
+			new ResourceLocation("radaraddon", "textures/block/telescopic_boom_inner_chord.png");
+	/** Chord bar width of the inner section (1.5 px). */
+	static final double BAR = 1.5 / 16.0;
 
 	private TelescopicBoomRenderer() {}
 
@@ -54,70 +55,84 @@ public final class TelescopicBoomRenderer {
 			if (link == null) {
 				continue;
 			}
-			float[][] stages = TelescopicBoomMath.sleeves(link.sections, child.getAngle(pt));
-			if (stages.length == 0) {
-				continue;
-			}
-			VertexConsumer panel = buffers.getBuffer(RenderType.entityCutoutNoCull(LATTICE));
-			Matrix4f m = ms.last().pose();
+			float[][] cells = TelescopicBoomMath.sleeves(link.sections, child.getAngle(pt));
 			Vec3 t = Vec3.atLowerCornerOf(link.travel.getNormal());
-			Direction ua = link.travel.getAxis() == Direction.Axis.Y ? Direction.EAST : Direction.UP;
-			Vec3 a = Vec3.atLowerCornerOf(ua.getNormal());
-			Vec3 b = t.cross(a);
-			// stages start at the tip's front face, in the host's frame
+			// cell offsets are measured from the tip's front face, in the host's frame (negative = inside the boom)
 			Vec3 face = VecHelper.getCenterOf(link.tip).add(t.scale(0.5));
-			for (float[] s : stages) {
-				double s0 = Math.max(0.0, s[0] - OVERLAP), s1 = s[1], h = s[2];
-				float v0 = s[3];
-				Vec3 mid = host.toGlobalVector(face.add(t.scale((s0 + s1) / 2)), pt);
-				int light = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(mid.x, mid.y, mid.z));
-				// panels in the plane of the chord centres, between the chords; one texture per block, cut at the tip
-				double p = h - BAR / 2, q = h - BAR;
-				for (int side = 0; side < 4; side++) {
-					Vec3 nrm = side == 0 ? a : side == 1 ? b : side == 2 ? a.reverse() : b.reverse();
-					Vec3 across = side == 0 ? b : side == 1 ? a.reverse() : side == 2 ? b.reverse() : a;
-					Vec3 c0 = face.add(nrm.scale(p)).add(across.scale(-q)), c1 = face.add(nrm.scale(p)).add(across.scale(q));
-					quad(panel, m, host, origin, pt, c0.add(t.scale(s0)), c1.add(t.scale(s0)), c1.add(t.scale(s1)),
-							c0.add(t.scale(s1)), v0, light);
-				}
+			UnaryOperator<Vec3> map = l -> host.toGlobalVector(l, pt).subtract(origin);
+			int[] light = new int[cells.length];
+			for (int i = 0; i < cells.length; i++) {
+				Vec3 mid = host.toGlobalVector(face.add(t.scale((cells[i][0] + cells[i][1]) / 2)), pt);
+				light[i] = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(mid.x, mid.y, mid.z));
+			}
+			Matrix4f m = ms.last().pose();
+			VertexConsumer panel = buffers.getBuffer(RenderType.entityCutoutNoCull(LATTICE));
+			for (int i = 0; i < cells.length; i++) {
+				panels(panel, m, map, face, link.travel, cells[i], light[i]);
 			}
 			VertexConsumer chord = buffers.getBuffer(RenderType.entityCutoutNoCull(CHORD));
-			for (float[] s : stages) {
-				double s0 = Math.max(0.0, s[0] - OVERLAP), s1 = s[1], h = s[2];
-				float v0 = s[3];
-				Vec3 mid = host.toGlobalVector(face.add(t.scale((s0 + s1) / 2)), pt);
-				int light = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(mid.x, mid.y, mid.z));
-				for (int i = 0; i < 4; i++) {
-					double ca = (i & 1) == 0 ? -h : h - BAR, cb = (i & 2) == 0 ? -h : h - BAR;
-					box(chord, m, host, origin, pt, face, t, a, b, s0, s1, ca, ca + BAR, cb, cb + BAR, v0, light);
-				}
+			for (int i = 0; i < cells.length; i++) {
+				chords(chord, m, map, face, link.travel, cells[i], light[i]);
 			}
 		}
 	}
 
+	/** Boom frame: t along the boom, a / b across it. */
+	static Vec3[] frame(Direction travel) {
+		Vec3 t = Vec3.atLowerCornerOf(travel.getNormal());
+		Direction ua = travel.getAxis() == Direction.Axis.Y ? Direction.EAST : Direction.UP;
+		Vec3 a = Vec3.atLowerCornerOf(ua.getNormal());
+		return new Vec3[] {t, a, t.cross(a)};
+	}
+
+	/** The four cutout lattice panels of one cell {start, end, halfWidth, vStart}, in the plane of the chord centres. */
+	static void panels(VertexConsumer vc, Matrix4f m, UnaryOperator<Vec3> map, Vec3 face, Direction travel, float[] cell,
+			int light) {
+		Vec3[] f = frame(travel);
+		Vec3 t = f[0], a = f[1], b = f[2];
+		double s0 = cell[0], s1 = cell[1], h = cell[2];
+		double p = h - BAR / 2, q = h - BAR;
+		for (int side = 0; side < 4; side++) {
+			Vec3 nrm = side == 0 ? a : side == 1 ? b : side == 2 ? a.reverse() : b.reverse();
+			Vec3 across = side == 0 ? b : side == 1 ? a.reverse() : side == 2 ? b.reverse() : a;
+			Vec3 c0 = face.add(nrm.scale(p)).add(across.scale(-q)), c1 = face.add(nrm.scale(p)).add(across.scale(q));
+			quad(vc, m, map, c0.add(t.scale(s0)), c1.add(t.scale(s0)), c1.add(t.scale(s1)), c0.add(t.scale(s1)),
+					cell[3], light);
+		}
+	}
+
+	/** The four corner chords of one cell. */
+	static void chords(VertexConsumer vc, Matrix4f m, UnaryOperator<Vec3> map, Vec3 face, Direction travel, float[] cell,
+			int light) {
+		Vec3[] f = frame(travel);
+		double h = cell[2];
+		for (int i = 0; i < 4; i++) {
+			double ca = (i & 1) == 0 ? -h : h - BAR, cb = (i & 2) == 0 ? -h : h - BAR;
+			box(vc, m, map, face, f[0], f[1], f[2], cell[0], cell[1], ca, ca + BAR, cb, cb + BAR, cell[3], light);
+		}
+	}
+
 	/** Axis box in the boom frame: along t [s0, s1], across a [a0, a1], across b [b0, b1]; four long sides. */
-	private static void box(VertexConsumer vc, Matrix4f m, AbstractContraptionEntity host, Vec3 origin, float pt, Vec3 face,
-			Vec3 t, Vec3 a, Vec3 b, double s0, double s1, double a0, double a1, double b0, double b1, float v0, int light) {
+	private static void box(VertexConsumer vc, Matrix4f m, UnaryOperator<Vec3> map, Vec3 face, Vec3 t, Vec3 a, Vec3 b,
+			double s0, double s1, double a0, double a1, double b0, double b1, float v0, int light) {
 		Vec3[] c = new Vec3[8];
 		for (int i = 0; i < 8; i++) {
 			c[i] = face.add(t.scale((i & 4) == 0 ? s0 : s1)).add(a.scale((i & 1) == 0 ? a0 : a1))
 					.add(b.scale((i & 2) == 0 ? b0 : b1));
 		}
-		quad(vc, m, host, origin, pt, c[0], c[1], c[5], c[4], v0, light);
-		quad(vc, m, host, origin, pt, c[1], c[3], c[7], c[5], v0, light);
-		quad(vc, m, host, origin, pt, c[3], c[2], c[6], c[7], v0, light);
-		quad(vc, m, host, origin, pt, c[2], c[0], c[4], c[6], v0, light);
+		quad(vc, m, map, c[0], c[1], c[5], c[4], v0, light);
+		quad(vc, m, map, c[1], c[3], c[7], c[5], v0, light);
+		quad(vc, m, map, c[3], c[2], c[6], c[7], v0, light);
+		quad(vc, m, map, c[2], c[0], c[4], c[6], v0, light);
 	}
 
-	/** Host-local corners -> world (through the host's rotation chain) -> relative to the block entity. */
-	private static void quad(VertexConsumer vc, Matrix4f m, AbstractContraptionEntity host, Vec3 origin, float pt,
-			Vec3 l0, Vec3 l1, Vec3 l2, Vec3 l3, float v0, int light) {
-		Vec3 p0 = host.toGlobalVector(l0, pt).subtract(origin), p1 = host.toGlobalVector(l1, pt).subtract(origin);
-		Vec3 p2 = host.toGlobalVector(l2, pt).subtract(origin), p3 = host.toGlobalVector(l3, pt).subtract(origin);
+	/** Local corners -> render space through {@code map}; l0 / l1 at the cell's inner end (texture v0), l2 / l3 at its outer end. */
+	private static void quad(VertexConsumer vc, Matrix4f m, UnaryOperator<Vec3> map, Vec3 l0, Vec3 l1, Vec3 l2, Vec3 l3,
+			float v0, int light) {
+		Vec3 p0 = map.apply(l0), p1 = map.apply(l1), p2 = map.apply(l2), p3 = map.apply(l3);
 		Vec3 n = p1.subtract(p0).cross(p3.subtract(p0));
 		double l = n.length();
 		n = l < 1.0E-6 ? new Vec3(0, 1, 0) : n.scale(1.0 / l);
-		// l0 / l1 sit at the cell's inner end (texture v0), l2 / l3 at its outer end (v 1): the pattern rides the moving end
 		vertex(vc, m, p0, 0.0F, v0, light, n);
 		vertex(vc, m, p1, 1.0F, v0, light, n);
 		vertex(vc, m, p2, 1.0F, 1.0F, light, n);
