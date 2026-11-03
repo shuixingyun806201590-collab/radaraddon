@@ -1,7 +1,7 @@
 # 地面 AI 坦克经验入口（GV / RD）
 
 - 状态：入口页｜2026-10-30｜计划 [PL-007](../../docs/ai/plans/PL-007-ground-ai-tank-20261029.md)
-- 关键词：AI坦克 T-72 履带驾驶 炮塔 寻路 路网 桥 战术 战役 视觉 听觉 发现 轮式 汽车 TR-6 回退 ground_ai turret did not assemble 熔断
+- 关键词：AI坦克 T-72 履带驾驶 炮塔 寻路 路网 桥 战术 战役 视觉 听觉 发现 轮式 汽车 TR-6 回退 ground_ai turret did not assemble 熔断 血 0% 卡着不动 步战车
 
 | 主题 | 经验 |
 |---|---|
@@ -18,7 +18,8 @@
 | 窄街篱笆可碾、打掉后还打残骸、斜置卡墙角、装填掩蔽（GV-13） | [ground-crush-nav](ground-crush-nav.md) |
 | 不再全知：视野 / 发现要时间 / 蹲草丛夜里 / 听枪炮引擎 / 炮塔扫视 / 绕圈搜索 / 少躲（GV-14） | [ground-vision](ground-vision.md) |
 | 步战车：AI 操纵重型机炮遥控武器站（机炮 + 反坦克导弹，锁定 / 限速 / 无玩家发射）（GV-15） | [ground-ifv](ground-ifv.md) |
-| 程序生成蓝图用 Copycats+ 伪装方块（形状 / 朝向 / 方块实体格式，轮式 ACV 步战车） | [copycat-shapes](copycat-shapes.md) |
+| 程序生成蓝图用 Copycats+ 伪装方块（形状 / 朝向 / 方块实体格式 / 不写 Item 变空框，轮式 ACV 步战车） | [copycat-shapes](copycat-shapes.md) |
+| 挨一发就 0 血躲着不动（扣血按 100 t 默认质量）/ 步战车走 TAOV 池船（GV-16） | [ground-hp-debit](ground-hp-debit.md) |
 | 开轮式车（汽车：不原地转、电子差速、转弯圆、倒车，GV-10） | [ground-wheeled](ground-wheeled.md) |
 | 战役接入（`/campaign config ground_ai 0` 回退静态 T-72） | [ground-campaign](ground-campaign.md) |
 | TR-6 履带重调后的再标定 | [ground-tr6-retune](ground-tr6-retune.md) |

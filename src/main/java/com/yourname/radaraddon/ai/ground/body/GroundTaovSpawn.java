@@ -18,9 +18,21 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class GroundTaovSpawn {
 	public static final String T72 = "default:T72";
+	/** GV-16: the IFVs, exported by tools/ai/ifv_blueprint.py gen from the same block lists as ground_blueprints/ifv(_wheeled).nbt. */
+	public static final String IFV = "default:IFV", IFV_WHEELED = "default:IFVW";
 	static final String TEAM = "gv_ground";
 
 	private GroundTaovSpawn() {
+	}
+
+	/** The TAOV schematic of a GV blueprint name, or null (no TAOV twin: built by the old place-and-assemble path). */
+	public static String keyFor(String blueprint) {
+		return switch (blueprint) {
+			case "t72" -> T72;
+			case "ifv" -> IFV;
+			case "ifv_wheeled" -> IFV_WHEELED;
+			default -> null;
+		};
 	}
 
 	/** The bundled schematic is known to TAOV (its unit list is loaded). */

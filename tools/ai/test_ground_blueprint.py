@@ -419,6 +419,8 @@ def ifv_rows(build_src):
     rows.append((wm <= 160000.0, "ifvw:mass", f"{wm / 1000:.0f} t（VS 默认每块 1 t 估；空心载员舱，≤ 160 t）"))
     rows.append(("copycats:copycat_slope" in {b.name for b in wblocks} and all(v[2] == 0 for v in ifv.cs.polys("copycats:copycat_slope", {"facing": "north"})[0][0] if v[1] == 1),
                  "ifvw:copycat-geometry", "伪装方块形状按 CCShapes：朝北的斜坡在北边满高"))
+    # GV-16: both IFVs are TAOV pool ships like the T-72 (ai_schematic + ai_manager, schematic in the jar, registered)
+    rows += ifv.check_taov()
     return rows
 
 

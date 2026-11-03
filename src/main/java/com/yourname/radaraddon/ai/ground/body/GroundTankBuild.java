@@ -2,6 +2,9 @@ package com.yourname.radaraddon.ai.ground.body;
 
 import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.verr1.taov.mixinduck.ICannonAccess;
+import com.yourname.radaraddon.ai.ground.GroundRcwsGun;
+import com.yourname.radaraddon.ai.ground.GroundTacCrew;
+import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.blueprint.BlueprintBlockNbt;
 import com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -30,7 +33,7 @@ import java.util.Set;
 
 /**
  * GV-3 L9 → VS: one AI tank being built from a {@link GroundBlueprint}, a few server ticks long (PL-007: our own path, no
- * TAOV pool ship). Steps, one per tick:
+ * TAOV pool ship; GV-9 / GV-16: T-72 and the IFVs are TAOV pool ships when TAOV knows their schematic, {@link #taovTick}). Steps, one per tick:
  * <ol>
  * <li>place the blocks (with the CBC cannon BE data) in the world, nose south, onto air / replaceable cells only, then
  * {@code createShipWithBlocks}, then write the BE data again in the shipyard (GV-8: VS moves the blocks one by one and every CBC cannon
@@ -51,6 +54,11 @@ public final class GroundTankBuild {
 	/** GV-9 TAOV mode: ticks to wait for TAOV's hull / its mount BE, and the spawn point's lift over the ground (hull centre). */
 	static final int TAOV_HULL_WAIT = 200, TAOV_MOUNT_WAIT = 40;
 	static final double TAOV_LIFT = 1.5;
+	/**
+	 * GV-16: TAOV teleports the ship's centre of mass to the spawn point; a blueprint with {@code gv.comAll} is lifted that high plus this
+	 * drop (VS block masses are not the generator's table: a hull spawned a little high falls, one spawned low is stuck in the ground).
+	 */
+	static final double TAOV_DROP = 0.6;
 
 	final ServerLevel level;
 	final GroundBlueprint bp;
@@ -79,6 +87,9 @@ public final class GroundTankBuild {
 	 * (+ cannon_companion), which GV assembles and lays itself. Steps: spawn → wait for the hull, turn it → find the mount → assemble.
 	 */
 	boolean taov;
+	/** GV-16: the TAOV schematic ({@link GroundTaovSpawn#keyFor}); null on the old path. */
+	@Nullable
+	String taovKey;
 	int waited;
 
 	GroundTankBuild(ServerLevel level, GroundBlueprint bp, Vec3 ground, double headingDeg) {
@@ -315,7 +326,7 @@ public final class GroundTankBuild {
 				return;
 			}
 			long[] id = new long[1];
-			String why = GroundTaovSpawn.spawn(level, GroundTaovSpawn.T72, ground.add(0.0, TAOV_LIFT, 0.0), id);
+			String why = GroundTaovSpawn.spawn(level, taovKey == null ? GroundTaovSpawn.T72 : taovKey, ground.add(0.0, taovLift(bp), 0.0), id);
 			if (why != null) {
 				finish(false, why);
 				return;
@@ -335,6 +346,22 @@ public final class GroundTankBuild {
 			waited = 0;
 			turn();   // same pose rule as the old path: nose south in the blueprint, turned about the hull centre
 			step = 2;
+			return;
+		}
+		if (step == 2 && bp.rcws()) {
+			// GV-16: the IFV's heavy RCWS is one block entity (TAOV loads its ammo tag a few ticks after the blocks): nothing to assemble
+			telYard = GroundRcwsGun.find(level, shipId);
+			if (telYard == null) {
+				if (++waited >= TAOV_MOUNT_WAIT) {
+					turretFailed = true;
+					turretWhy = "station-missing";
+					finish(false, "IFV hull " + shipId + ": no heavy RCWS found on the TAOV ship");
+				}
+				return;
+			}
+			double mass = GroundTaovTurret.inertiaMass(ship);
+			finish(true, "ship " + shipId + " TAOV hull (" + taovKey + "), heavy RCWS at " + telYard.toShortString() + ", mass " + Math.round(mass)
+					+ " kg, TAOV full-health mass " + GroundTaovTurret.rebaseline(yard(), ship, mass));
 			return;
 		}
 		if (step == 2) {
@@ -375,6 +402,11 @@ public final class GroundTankBuild {
 		finish(false, "turret did not assemble after " + tries + " attempts: mount-assembly | " + why);
 	}
 
+	/** Spawn point height over the ground: the blueprint's centre of mass + {@link #TAOV_DROP}, else the T-72's {@link #TAOV_LIFT}. */
+	static double taovLift(GroundBlueprint bp) {
+		return bp.comHeight > 0.5 && !"t72".equals(bp.name) ? bp.comHeight + TAOV_DROP : TAOV_LIFT;
+	}
+
 	public static BlockPos findMountPublic(ServerLevel yard, Object ship) {
 		return findMount(yard, ship);
 	}
@@ -392,6 +424,13 @@ public final class GroundTankBuild {
 	}
 
 	private void finish(boolean success, String why) {
+		if (success && taov && shipId > 0) {
+			// GV-16: TAOV hands out pooled ship ids again: the debit / bar of the last hull on this id is not this one's. The bar is set now,
+			// from the full-health mass, not left to the 100 t default (11-03 log: one AP hit debited 30 t from a 14 t T-72)
+			AiCombatMass.clear(shipId);
+			double m = GroundTaovTurret.inertiaMass(ship);
+			if (m > 1.0 && Double.isFinite(m)) AiCombatMass.noteHpSpan(shipId, m * (1.0 - GroundTacCrew.MASS_DEADLINE));
+		}
 		done = true;
 		ok = success;
 		result = why;

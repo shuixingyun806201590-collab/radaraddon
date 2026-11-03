@@ -42,11 +42,14 @@ public final class GroundBlueprint {
 	public final double elevMin, elevMax;
 	/** GV-15: {@code gv.kind} — "cbc" (default: the CBC turret on an ordinance_tel / TAOV mount) or "rcws" (the IFV: heavy RCWS at {@code tel}). */
 	public final String kind;
+	/** GV-16: {@code gv.comAll} height (m over the ground under the tracks / tyres; 0 = not in the meta): where TAOV puts the ship's centre. */
+	public final double comHeight;
 
 	private GroundBlueprint(String name, List<BlockPos> positions, List<BlockState> states, List<CompoundTag> data,
 			BlockPos size, BlockPos tel, BlockPos mount, BlockPos core, List<int[]> glue, double[] depression,
-			int profileStep, double elevMin, double elevMax, String kind) {
+			int profileStep, double elevMin, double elevMax, String kind, double comHeight) {
 		this.name = name;
+		this.comHeight = comHeight;
 		this.kind = kind == null || kind.isEmpty() ? "cbc" : kind;
 		this.positions = Collections.unmodifiableList(positions);
 		this.states = Collections.unmodifiableList(states);
@@ -122,9 +125,11 @@ public final class GroundBlueprint {
 		for (int i = 0; i < dep.size(); i++) {
 			depression[i] = dep.getFloat(i);
 		}
+		ListTag com = gv.getList("comAll", Tag.TAG_FLOAT);
 		return new GroundBlueprint(name, pos, st, nbt, ints(root.getList("size", Tag.TAG_INT)),
 				ints(gv.getList("tel", Tag.TAG_INT)), ints(gv.getList("mount", Tag.TAG_INT)), ints(gv.getList("core", Tag.TAG_INT)),
-				glue, depression, Math.max(1, gv.getInt("profileStep")), gv.getFloat("elevMin"), gv.getFloat("elevMax"), gv.getString("kind"));
+				glue, depression, Math.max(1, gv.getInt("profileStep")), gv.getFloat("elevMin"), gv.getFloat("elevMax"), gv.getString("kind"),
+				com.size() == 3 ? com.getFloat(1) : 0.0);
 	}
 
 	/** GV-15: the IFV blueprint — a heavy RCWS at {@code tel}, no CBC turret to glue or assemble. */

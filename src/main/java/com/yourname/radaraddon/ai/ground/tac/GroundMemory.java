@@ -29,6 +29,8 @@ public final class GroundMemory {
 	public boolean firePosFlank;
 	/** Report: planning ticks a shot was withheld for a mate in the lane. */
 	public int laneBlocks;
+	/** GV-16: why the last plan with a target did not fire ("" = it fired / no target): the in-game "held without a shot" evidence. */
+	public String fireGate = "";
 	/** Patrol angle round home (rad); march waypoint index along the road route. */
 	public double patrolAngle;
 	public int marchIdx = -1;

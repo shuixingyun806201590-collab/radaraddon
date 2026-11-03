@@ -1,0 +1,42 @@
+# GV-16 步战车走 TAOV 池船、伪装方块空框、T-72 挨一发就躲着不动
+
+> 给执行者：这张卡就是你的提示词。第 4 段验收由卡头审查者逐条核对，不许删改。
+
+- 状态：离线已验、编译通过（我改的文件）、游戏内待验
+- 来源：用户 11-03 实机（截图 + `latest.log` / `debug.log`）："装甲车上来就有很多问题啊 他根本没TAOV的方块所以走不了TAOV的ai 其次他一直不动"；"虽然说能算正常打但是很蛆 卡在一个地方不动"
+- 执行：Claude（GV-15 会话，11-03）；允许替代：无
+- 准入：能推送 GitHub；能跑 `tools/ai` 离线台架（javac）
+- 审查：主会话 Claude / 高
+- 基线：`feat/gv8-turret-assemble@596e15a5`｜分支：只推 `feat/gv8-turret-assemble`
+- 部署：本卡不部署（用户常驻要求）
+- 相关技术卡：[TK-010](../../../工作经验/tech/TK-010-taov-tank-turret.md)（池船 T72、质量线）；经验 [copycat-shapes](../../../工作经验/lessons/copycat-shapes.md)、[ground-reuse](../../../工作经验/lessons/ground-reuse.md)
+- 不许碰：Registry ID、存档 NBT 键、`VSCompat.getShipMass` / `VsPhysics.mass`（全模组共用，100 t 默认值另立卡）、TAOV 生成池其他行
+
+## 1 目标与玩家可见结果
+1. 两种步战车（履带 `ifv`、轮式 `ifv_wheeled`）和 T-72 一样是 TAOV 池船：带 `ai_schematic` + `ai_manager`，TAOV 管血条 / 残骸 / 回收，由 TAOV API 在空中刷出落地。
+2. 轮式车伪装方块显示材质（不是空 X 框）。
+3. T-72 挨一发 AP 炮塔命中掉 TAOV 血条 30%（不是直接 0% 进"重伤，隐蔽待机"永远不动）。
+4. 下次实机再"不动 / 不开火"，日志一行就能看出原因。
+
+## 2 已证事实
+- 空框：Create `CopycatBlockEntity.read` 在服务端按 `Item` 校验 `Material`，没写 `Item` 就重置成底座（GV-15 第一版只写 Material）。
+- 日志 11-03 17:40:10：`ai-combat-mass ship=7 fraction=0.300 removed=30000.0`——14 t 的 T-72 一发扣 30 t。`AiCombatMass.applyFraction` 在没报 TAOV 血条总量（`HP_SPAN`）时按传入质量算，`onPercent` 传的是 `VsPhysics.mass` = VS 2.3 下的 100 t 默认值（同 `GroundTaovTurret.inertiaMass` 注释）。乘员血量 = (等效质量/满血 − 0.75)/0.25 → 0%；`GroundPlanner` 低于 `reengageHp` 0.3 就"重伤，隐蔽待机"到底。同一时期 TAOV 没按这笔账击沉 7 号（`MixinAIManagerCombatMass` 那条链这次没生效，原因未查清）。
+- 轮式车 53 号走旧的放方块路径（没 TAOV 方块，"血 100%（质量未知）"），巡逻和 goto 都 3 分钟没动；日志没有驾驶层信息，根因未证。
+- TAOV `AIPool.spawn` 把船质心 teleport 到给的点；`AIManagerBlockEntity.onSpawnInternal` 取当时 VS 质量当满血；生成池权重 0 在 `selectVehicleFromPool` 里按 1 算（T-72 一样有，TAOV 舰队任务按强度可能抽到）。
+
+## 3 做法（已定）
+- `tools/ai/copycat_shapes.py`：方块实体带同材质 `Item`。`ifv_blueprint.py`：两车在车体层加 `ai_schematic`（存 `default:IFV` / `default:IFVW`）+ `ai_manager`（设定抄 T-72）；`gen` 导出 `ai_schematics/default-IFV(W).nbt`、登记 `index.txt` 与生成池（权重 0）；`check` 加 `taov:*` 行。
+- `GroundTaovSpawn.keyFor`：t72 / ifv / ifv_wheeled → TAOV 键；`GroundTankSpawner` 按键走 TAOV。`GroundTankBuild.taovTick`：刷点高度 = 蓝图 `gv.comAll` 质心高 + 0.6 m（T-72 仍 1.5）；rcws 蓝图第 2 步找重型武器站（`GroundRcwsGun.find`）后完成，满血质量重设一次。
+- 血量：建成时清本船号旧账（TAOV 复用船号）并按满血质量报血条总量；`GroundTacCrew` 每拍补报（没报过时）。不改 `VsPhysics.mass`。
+- 诊断：`GroundPlanner` 记开火闸原因（`GroundMemory.fireGate`）；`GroundTacTest` "held … without a shot" 行加开火闸、15 s 移动距离、导航事件；新增 `[GV-16] routed … without moving` 行（导航在跟路线但 15 s 没出 2 m：战术原因、导航目标 / 事件、驾驶员状态与模型）。
+
+## 4 验收（审查者逐条核对，不许删改）
+- [x] `ifv_blueprint.py check`、`jar_ai_blueprint.py check` 全过（含 `taov:IFV:*`、`taov:IFVW:*`、`ifvw:copycat-nbt`）
+- [x] 改动的 Java 文件 javac 无新错误；地面各离线套件全过
+- [ ] 实机：`/radar_gv3 spawn ifv`、`spawn ifv wheeled` 日志出现 `TAOV hull (default:IFV…)`，车身伪装方块有材质，落地能开
+- [ ] 实机：T-72 挨一发 AP 炮塔命中后状态行"血"约 70%，不进"重伤，隐蔽待机"
+- [ ] 实机：若仍不动，交回含 `[GV-16] routed` / `开火闸` 的日志
+
+## 5 结果
+- 离线：见提交说明与 `test_ground_blueprint.py` 输出。运行待验。
+- 未解决：`MixinAIManagerCombatMass` 为何没给地面池船报血条（TAOV 侧没按扣账击沉）；`VsPhysics.mass` 100 t 默认值影响全模组（另立卡）；轮式车"不动"根因待新日志；T-72"进射击位 6 m"等 25 s 不到位待新日志。

@@ -27,4 +27,9 @@ public final class GroundTacTestTank {
 	/** GV-14: when each candidate (player / enemy tank) was first reported to this tank (test intel: "enemy over there", once). */
 	public final java.util.HashMap<Long, Long> reported = new java.util.HashMap<>();
 	public long quietSince = -1;
+	/** GV-16: where the tank stood when the quiet period began (the log line says how far it moved since). */
+	public double quietX, quietZ;
+	/** GV-16: since when / where the nav pilot has been following a route without the hull getting anywhere (−1 = moving or not routed). */
+	public long stillSince = -1;
+	public double stillX, stillZ;
 }
