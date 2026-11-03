@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的设计已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：进行中（三项的离线部分已过；铁路在游戏里施工是下一张卡 RAIL-2）
+- 状态：离线全过，实机待验（铁路在游戏里施工是下一张卡 RAIL-2）
 - 来源：用户 11-03：
   - "把已建好的路接缝补半砖也做了"
   - "路你再补一个路 是铁路 差不多就在公路附近"
@@ -120,6 +120,7 @@
 - `python tools/ai/workspace.py check` 通过。
 
 ## 6 结果
+- 城全量重跑（修好替身后）：production 434 项 0 失败，变异 23/23 全捕获（含 `no-station`）。
 - 提交：`4ac0d384`（未完成提交）、`f547eec5`（铁路核心、车站绑定、拱桥、渲染器），以及本段所在的提交。分支 `feat/city7-rotterdam-facades`，已推，未合线，未部署。
 - 编译：城、路、铁路的纯核心都离线 javac 通过。游戏端只用 mapped jar 加桩编译了 `CampaignRoadBuilder`、`CampaignRoadSeamPass`、`CampaignRailBlocks` 和城核心。`CampaignRoads`、`CampaignCityWork`、`CampaignCityBuild` 的改动只看过代码，没有编译。没跑 Forge 构建。
 - 运行已验：仅离线检查。
