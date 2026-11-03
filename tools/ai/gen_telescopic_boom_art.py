@@ -32,14 +32,16 @@ def img(fill=CLEAR):
 
 
 def chord(base, hi, lo, edge, rivet, rivet_lo):
-    """Steel bar along v (rows): one flat colour along the whole block, a lighter lip on the first row and a darker
-    one on the last (the joint between blocks). No grain, no bolt rows (user 11-03: too many stray colours).
+    """Steel bar along v (rows): flat steel along the block, shaded toward its ends - a light lip on the first row,
+    then the last rows darken step by step into the joint (user 11-03: flat colours, plus shadow tones; no noise).
     Every column alike, so any 1-2 px slice reads the same."""
     im = img(base)
     px = im.load()
     for x in range(16):
         px[x, 0] = hi
-        px[x, 15] = lo
+        px[x, 13] = M2
+        px[x, 14] = lo
+        px[x, 15] = D1
     for y in range(16):
         px[0, y] = edge
         px[15, y] = edge
@@ -53,32 +55,37 @@ def line(px, pts, c):
 
 
 def lattice(strut, hi, lo, gusset, bolt):
-    """Open side panel: top / bottom struts and a clean X of 2 px diagonals, all one steel colour, with only a light
-    top edge and a dark bottom edge on the struts. No plates, bolts or speckle (user 11-03: too many stray colours)."""
+    """Open side panel: top / bottom struts and an X of 2 px diagonals in one steel colour, shaded in one direction
+    only - each diagonal's right-hand pixel and the row under the top strut are the shadow tone, the struts have a
+    light top edge and a dark bottom edge (user 11-03: flat, plus shadow tones; no speckle)."""
     im = img()
     px = im.load()
     for y in range(2, 14):
         x = round((y - 2) * 14 / 11)
-        line(px, [(x, y), (x + 1, y)], strut)
-        line(px, [(15 - x, y), (14 - x, y)], strut)
+        line(px, [(x, y)], strut)
+        line(px, [(x + 1, y)], lo)
+        line(px, [(14 - x, y)], strut)
+        line(px, [(15 - x, y)], lo)
     for x in range(16):
         px[x, 0] = hi
         px[x, 1] = strut
+        px[x, 2] = lo if px[x, 2][3] == 0 else px[x, 2]
         px[x, 14] = strut
         px[x, 15] = lo
     return im
 
 
 def tip():
-    """Tip head frame: a 2 px guide collar - dark outline, flat steel - open in the middle, since the inner section
-    (14 px) slides through it. Three colours only."""
+    """Tip head frame: a 2 px guide collar - dark outline, light top / left lip, shadowed bottom / right - open in the
+    middle, since the inner section (14 px) slides through it."""
     im = img()
     px = im.load()
     for i in range(16):
         px[i, 0] = px[i, 15] = px[0, i] = px[15, i] = OUT
     for i in range(1, 15):
         px[i, 1] = px[1, i] = L1
-        px[i, 14] = px[14, i] = M3
+        px[i, 14] = px[14, i] = D2
+    px[14, 1] = px[1, 14] = M3
     return im
 
 
