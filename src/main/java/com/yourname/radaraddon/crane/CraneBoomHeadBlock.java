@@ -50,8 +50,16 @@ public class CraneBoomHeadBlock extends CraneCableSheaveBlock {
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext ctx) {
 		BlockState s = super.getStateForPlacement(ctx);
-		return s == null ? null
-				: s.setValue(HOOK, CraneHookBlock.isHook(ctx.getLevel().getBlockState(ctx.getClickedPos().below())));
+		if (s == null) {
+			return null;
+		}
+		// on a side face (the boom tip's front, a wall): face away from it, i.e. out along the boom - placing it you look
+		// back at the boom, so the look direction turned the head round (same fix as the boom sections)
+		Direction clicked = ctx.getClickedFace();
+		if (clicked.getAxis().isHorizontal()) {
+			s = s.setValue(FACING, clicked);
+		}
+		return s.setValue(HOOK, CraneHookBlock.isHook(ctx.getLevel().getBlockState(ctx.getClickedPos().below())));
 	}
 
 	@Override

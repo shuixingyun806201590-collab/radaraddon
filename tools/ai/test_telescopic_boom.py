@@ -575,5 +575,21 @@ check((ROOT / "tools/ai/gen_telescopic_boom_art.py").exists(), "art is regenerat
 for f in ("telescopic-boom-retracted.png", "telescopic-boom-half.png", "telescopic-boom-full.png", "telescopic-boom-demo.html"):
     check((ROOT / "docs/ai/previews/telescopic-boom" / f).exists(), "preview " + f)
 
+# user 11-03 (screenshot: the tip's brass ears against the luff hinge, glue "must be connected"): built outward from a
+# hinge / turret face, a section must point away from it - the old look-direction rule reversed it (you look at the face
+# you click). Source contract only (needs Minecraft classes); in-game check on the card.
+pf = BLOCK.split("static Direction placedFacing(", 1)[1].split("\n\t}\n", 1)[0] if "static Direction placedFacing(" in BLOCK else ""
+check("getNearestLookingDirection" not in BLOCK, "no look-direction facing (it pointed booms back into their hinge)")
+check("against.getValue(FACING).getAxis() == clicked.getAxis()" in pf and "return against.getValue(FACING);" in pf,
+      "placing on a boom end continues that boom")
+check("clicked.getAxis().isHorizontal() || com.yourname.radaraddon.ordnance.OrdinanceTelNestOps.cutFace(against) == clicked" in pf
+      and "return clicked;" in pf and "return horizontalLook;" in pf,
+      "on a hub face or a side face: away from it; on a top / bottom face: flat along the look")
+HEADB = (J / "crane/CraneBoomHeadBlock.java").read_text(encoding="utf-8")
+check("if (clicked.getAxis().isHorizontal()) {" in HEADB and "s = s.setValue(FACING, clicked);" in HEADB,
+      "boom head clicked onto the tip's front faces out along the boom")
+_zh = json.loads((ROOT / "src/main/resources/assets/radaraddon/lang/zh_cn.json").read_text(encoding="utf-8"))
+check("不用也不能上胶" in _zh["radaraddon.boom_luff_hinge.tooltip"] and "粘着的臂" not in _zh["radaraddon.boom_luff_hinge.tooltip"],
+      "hinge tooltip no longer says the boom is glued to its face (Create refuses glue across it)")
 print(f"test_telescopic_boom: {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)
