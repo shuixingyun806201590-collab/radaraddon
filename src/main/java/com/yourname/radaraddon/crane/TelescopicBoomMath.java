@@ -28,11 +28,11 @@ public final class TelescopicBoomMath {
 			{0.0, -FACE_INSET}, {0.0, 0.0}, {0.0, FACE_INSET},
 			{FACE_INSET, -FACE_INSET}, {FACE_INSET, 0.0}, {FACE_INSET, FACE_INSET}};
 	/**
-	 * Extension cross-section: every stage is the full 16 px section (half 0.5), the same size as the outer lattice
+	 * Extension cross-section: every cell is the full 16 px section (half 0.5), the same size as the outer lattice
 	 * (user 11-03: the extended part must not look smaller than the outer one, nor taper). Retracted, it is the 14 px
 	 * inner lattice of the block model; drawn out, it reads as more of the same boom.
 	 */
-	public static final float SLEEVE_HALF = 0.5F, SLEEVE_STEP = 0.0F, SLEEVE_MIN_HALF = 0.2F;
+	public static final float SLEEVE_HALF = 0.5F;
 
 	private TelescopicBoomMath() {}
 
@@ -95,9 +95,11 @@ public final class TelescopicBoomMath {
 	}
 
 	/**
-	 * Inner sleeve stages drawn from the tip's front face out to the moving level: stage k (1..N) spans
-	 * [(k-1)·e/N, k·e/N] along the boom with half-width shrinking per stage, so the stages telescope out one after
-	 * another. Returns N rows {start, end, halfWidth}; empty when retracted.
+	 * Lattice cells of the drawn-out part, from the tip's front face to the moving level: whole one-block cells hanging
+	 * from the moving end (the inner lattice slides out with it), so every cell is as long as an outer section; only the
+	 * cell at the tip is cut, showing the outer part of its pattern. User 11-03: the extended part must not look shorter
+	 * or thinner than the outer sections. Returns ceil(e) rows {start, end, halfWidth, vStart} ordered from the tip;
+	 * the texture runs vStart..1 over start..end. Empty when retracted.
 	 */
 	public static float[][] sleeves(int sections, float extension) {
 		int n = clampInt(sections, 1, MAX_SECTIONS);
@@ -105,10 +107,12 @@ public final class TelescopicBoomMath {
 		if (e <= 1.0E-3F) {
 			return new float[0][];
 		}
-		float[][] out = new float[n][];
-		for (int k = 1; k <= n; k++) {
-			float half = Math.max(SLEEVE_MIN_HALF, SLEEVE_HALF - SLEEVE_STEP * k);
-			out[k - 1] = new float[] {(k - 1) * e / n, k * e / n, half};
+		int cells = (int) Math.ceil(e - 1.0E-4F);
+		float first = e - (cells - 1);
+		float[][] out = new float[cells][];
+		for (int i = 0; i < cells; i++) {
+			float start = i == 0 ? 0.0F : first + (i - 1);
+			out[i] = new float[] {start, first + i, SLEEVE_HALF, i == 0 ? 1.0F - first : 0.0F};
 		}
 		return out;
 	}
