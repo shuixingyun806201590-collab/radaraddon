@@ -46,10 +46,14 @@ public final class CityPlan {
     /** A street centreline sampled every block: x, z, unit direction, paved level; kind 0 main, 1 side. */
     /** CITY-9: the town's character (its main and second palette, its favourite gable), for the checks and the log. */
     public String character = "";
-    /** CITY-11: the town's name, kind (CityIdentity.TYPES) and province (CityIdentity.PROVINCES); its walls' columns. */
+    /** CITY-11: the town's name, kind (CityIdentity.TYPES) and province (CityIdentity.PROVINCES). */
     public String name = "", kind = "", province = "";
-    public final java.util.Set<Long> walls = new java.util.HashSet<>();
-    public int gates, towers;
+    /** CITY-11 round 2: a fortress town's fort ruin: its star's columns; its ground with the open ground round it (not the
+     *  town's); its middle, level and the length of its footpath to a street. */
+    public final java.util.Set<Long> fort = new java.util.HashSet<>(), fortZone = new java.util.HashSet<>();
+    public int fortX, fortZ, fortFloor, fortPath;
+    /** Each column's level under the fort and its ditch (it follows the hill). */
+    public final java.util.Map<Long, Integer> fortLevel = new java.util.HashMap<>();
 
     public static final class Street {
         public final int kind;

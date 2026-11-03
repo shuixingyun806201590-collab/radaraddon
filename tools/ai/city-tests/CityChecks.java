@@ -167,18 +167,86 @@ public final class CityChecks {
         String sign = want.equals("port") ? "angled:lighthouse" : want.equals("industry") ? "angled:gasworks" : "angled:spire";
         int signH = 0, windmills = 0;
         for (CityPlan.House hh : plan.houses) { if (hh.type.equals(sign)) signH = Math.max(signH, hh.height); if (hh.type.equals("angled:windmill")) windmills++; }
-        System.out.printf("  %s identity: %s, %s in %s; %s %d high; walls %d cells, %d gates, %d towers; windmills %d, factories %d%n", n, plan.name, plan.kind, plan.province, sign.substring(7), signH, plan.walls.size(), plan.gates, plan.towers, windmills, kinds.getOrDefault("industry", 0));
+        System.out.printf("  %s identity: %s, %s in %s; %s %d high; fort %d columns; windmills %d, factories %d%n", n, plan.name, plan.kind, plan.province, sign.substring(7), signH, plan.fort.size(), windmills, kinds.getOrDefault("industry", 0));
         check(want.equals(plan.kind) && !plan.name.isEmpty() && !plan.province.isEmpty(), n + ": CITY-11 a " + want + " town with a name and a province (" + plan.kind + " '" + plan.name + "' in " + plan.province + ")");
         // the game names a town whose plan is not in memory from its snapshot (CityPlanner.who): the same as the plan's
         String[] who = CityPlanner.who(s, p, s.cx, s.cz, SEED);
         check(who[0].equals(plan.name) && who[1].equals(plan.kind) && who[2].equals(plan.province) && !CityIdentity.zh(who[1], who[2]).isEmpty(), n + ": CITY-11 the town known without its plan: " + String.join(" ", who) + " / " + CityIdentity.zh(who[1], who[2]));
         check(signH >= 40, n + ": CITY-11 its " + sign.substring(7) + " shows from afar (" + signH + " high, >= 40)");
-        if (want.equals("fortress")) {
-            int ring = (int) Math.round(2 * Math.PI * (p.radius - 3) * 2);   // two cells thick at R - 3
-            check(plan.walls.size() * 2 >= ring && plan.gates >= 2 && plan.towers >= 4, n + ": CITY-11 walls round the fortress town: " + plan.walls.size() + " of about " + ring + " ring cells (>= half), " + plan.gates + " gates (>= 2), " + plan.towers + " towers (>= 4)");
-        }
+        if (want.equals("fortress")) fort(s, p, plan);
+        else check(plan.fort.isEmpty(), n + ": CITY-11 a fort ruin only by a fortress town (" + plan.fort.size() + " columns)");
         if (want.equals("market")) check(windmills >= 3, n + ": CITY-11 a market town's group of windmills (" + windmills + ", >= 3)");
         if (want.equals("industry")) check(kinds.getOrDefault("industry", 0) >= 3, n + ": CITY-11 an industrial town's works: gasworks and factories " + kinds.getOrDefault("industry", 0) + " (>= 3)");
+    }
+
+    /**
+     * CITY-11 round 2 (user 11-03 "这个要塞城最好不要把城围起来 在城外的山上或者高处有个要塞建筑（差不多就是18世纪的遗址之类的就可以了）"):
+     * the town is not walled in (no masonry on a ring round it); the fort ruin stands out at the rim (its outer side within 8 of
+     * the edge) on the high ground (its level at or over the 75th percentile of the ground along the edge, the outer 28), no street,
+     * lot or house on its
+     * ground or the open ground round it, a footpath to a street; a ruin: of its revetment's columns a quarter and more standing 5
+     * and more over its level (7 whole), a tenth and more down to 1 or nothing; and a fort, not a redoubt: 40 and more across.
+     * Its levels follow the ground (each column within 2 of it): not dug into the hill.
+     */
+    static void fort(Scene s, CityParams p, CityPlan plan) {
+        String n = s.name;
+        java.util.List<Integer> band = new java.util.ArrayList<>();
+        for (int x = s.cx - p.radius; x <= s.cx + p.radius; x += 3)
+            for (int z = s.cz - p.radius; z <= s.cz + p.radius; z += 3) { double d = Math.hypot(x - s.cx, z - s.cz); if (d >= p.radius - 28 && d <= p.radius && !s.wet(x, z)) band.add(s.ground(x, z)); }
+        java.util.Collections.sort(band);
+        int p75 = band.isEmpty() ? 0 : band.get(band.size() * 3 / 4);
+        int onIt = 0, ring = 0, whole = 0, broken = 0, revet = 0;
+        for (long c : plan.fortZone) if (plan.street.containsKey(c) || plan.lots.contains(c)) onIt++;
+        for (CityPlan.House hh : plan.houses) for (int x = hh.rect[0]; x <= hh.rect[2]; x++) for (int z = hh.rect[1]; z <= hh.rect[3]; z++) if (plan.fortZone.contains(CityPlan.cell(x, z)) && (hh.cells == null || hh.cells.contains(CityPlan.cell(x, z)))) onIt++;
+        for (long c : plan.fort) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            boolean edge = false;
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (!plan.fort.contains(CityPlan.cell(x + d[0], z + d[1]))) edge = true;
+            if (!edge) continue;
+            int lv = plan.fortLevel.getOrDefault(c, plan.fortFloor);
+            String base = plan.get(x, lv + 1, z);
+            if (base == null || !(base.contains("stone_brick") || base.contains("cobblestone") || base.contains("gravel") || airish(base))) continue;
+            int top = 0;
+            for (int y = lv + 1; y <= lv + 9; y++) { String b = plan.get(x, y, z); if (b != null && (b.contains("stone_bricks") || b.equals("minecraft:cobblestone"))) top = y - lv; }
+            revet++;
+            if (top >= 5) whole++;
+            if (top <= 1) broken++;
+        }
+        // no masonry ring round the town any more (CITY-11 round 1 walled it in at R - 3)
+        for (int k = 0; k < 360; k++) {
+            int x = (int) Math.round(s.cx + Math.cos(Math.toRadians(k)) * (p.radius - 3)), z = (int) Math.round(s.cz + Math.sin(Math.toRadians(k)) * (p.radius - 3));
+            if (plan.fortZone.contains(CityPlan.cell(x, z))) continue;
+            for (int y = s.ground(x, z) + 1; y <= s.ground(x, z) + 7; y++) { String b = plan.get(x, y, z); if (b != null && b.contains("stone_brick") && !plan.lots.contains(CityPlan.cell(x, z))) { ring++; break; } }
+        }
+        double at = Math.hypot(plan.fortX - s.cx, plan.fortZ - s.cz) / p.radius, rim = 0;
+        for (long c : plan.fort) rim = Math.max(rim, Math.hypot(CityPlan.cellX(c) - s.cx, CityPlan.cellZ(c) - s.cz));
+        System.out.printf("  %s fort ruin at %.2fR (outer side " + (int) rim + "), level %d (edge band p75 %d), %d street/lot/house cells on its ground, path %d, revetment %d columns: %d standing, %d broken; ring masonry %d%n", n, at, plan.fortFloor, p75, onIt, plan.fortPath, revet, whole, broken, ring);
+        check(!plan.fort.isEmpty() && rim >= p.radius - 8 && plan.fortFloor >= p75 && onIt == 0 && plan.fortPath > 0, n + ": CITY-11 the fort ruin out on the high ground at the rim, apart from the town (its outer side " + (int) rim + " out >= R - 8 = " + (p.radius - 8) + ", level " + plan.fortFloor + " >= edge p75 " + p75 + ", " + onIt + " town cells on its ground, path " + plan.fortPath + ")");
+        int[] box = {Integer.MAX_VALUE, Integer.MIN_VALUE};
+        for (long c : plan.fort) { box[0] = Math.min(box[0], CityPlan.cellX(c)); box[1] = Math.max(box[1], CityPlan.cellX(c)); }
+        int across = plan.fort.isEmpty() ? 0 : box[1] - box[0] + 1;
+        check(across >= 40, n + ": CITY-11 the fort 40 and more across (" + across + "; user 11-03 '太小了点' at 33)");
+        check(revet > 0 && whole * 4 >= revet && broken * 10 >= revet, n + ": CITY-11 a ruin: of " + revet + " revetment columns " + whole + " standing (>= 25%), " + broken + " broken down (>= 10%)");
+        check(ring <= 20, n + ": CITY-11 the town not walled in (" + ring + " columns of masonry on the old ring)");
+        // (user 11-03 "这里不就暴露出暴力挖掘嵌入山体的问题了吗") it follows the hill: nowhere on its ground is dug more than 4 into it
+        int dug = 0, deepest = 0;
+        for (long c : plan.fortZone) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), gr = s.ground(x, z);
+            for (int y = gr - 12; y <= gr - 5; y++) if (CityPlan.AIR.equals(plan.get(x, y, z))) { dug++; deepest = Math.max(deepest, gr - y); break; }
+        }
+        System.out.printf("  %s fort: %d columns dug more than 4 into the ground (deepest %d), level differences %s%n", n, dug, deepest, levelSpread(s, plan));
+        check(dug == 0, n + ": CITY-11 the fort on the hill's own slope, not dug into it (" + dug + " columns dug 5 and more, deepest " + deepest + ")");
+    }
+
+    /** Largest |level - ground| under the fort. */
+    static int levelSpread(Scene s, CityPlan plan) {
+        int m = 0;
+        for (java.util.Map.Entry<Long, Integer> e : plan.fortLevel.entrySet()) m = Math.max(m, Math.abs(e.getValue() - s.ground(CityPlan.cellX(e.getKey()), CityPlan.cellZ(e.getKey()))));
+        return m;
+    }
+
+    static boolean airish(String b) {
+        return b.equals(CityPlan.AIR) || b.contains("slab") || b.contains("vine");
     }
 
     /** Share of the cells just beyond each street's pavements (dry, inside the town, not another street) that are lots. */
@@ -192,7 +260,7 @@ public final class CityChecks {
                 for (int side = -1; side <= 1; side += 2) {
                     int x = (int) Math.round(st.x[i] - st.dz[i] * side * off), z = (int) Math.round(st.z[i] + st.dx[i] * side * off);
                     long c = CityPlan.cell(x, z);
-                    if (!seen.add(c) || plan.street.containsKey(c) || plan.haven.contains(c) || s.wet(x, z) || Math.hypot(x - s.cx, z - s.cz) > p.radius - 4) continue;
+                    if (!seen.add(c) || plan.street.containsKey(c) || plan.haven.contains(c) || plan.fortZone.contains(c) || s.wet(x, z) || Math.hypot(x - s.cx, z - s.cz) > p.radius - 4) continue;   // CITY-11: the fort ruin's ground is not the town's
                     all++;
                     if (plan.lots.contains(c)) built++;
                     if (System.getenv("CITY_FRONT") != null) {
@@ -214,7 +282,7 @@ public final class CityChecks {
     static int[] gardenShare(Scene s, CityParams p, CityPlan plan) {
         java.util.Map<Long, Integer> d = new java.util.HashMap<>();
         ArrayDeque<Long> q = new ArrayDeque<>();
-        java.util.function.LongPredicate free = c -> { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); return !plan.lots.contains(c) && !plan.street.containsKey(c) && !s.wet(x, z) && Math.hypot(x - s.cx, z - s.cz) <= p.radius - 2; };
+        java.util.function.LongPredicate free = c -> { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); return !plan.lots.contains(c) && !plan.street.containsKey(c) && !plan.fortZone.contains(c) && !s.wet(x, z) && Math.hypot(x - s.cx, z - s.cz) <= p.radius - 2; };
         for (long c : plan.lots) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); for (int[] dd : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + dd[0], z + dd[1]); if (free.test(m) && !d.containsKey(m)) { d.put(m, 1); q.add(m); } } }
         while (!q.isEmpty()) { long c = q.poll(); if (d.get(c) >= 7) continue; int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); for (int[] dd : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + dd[0], z + dd[1]); if (free.test(m) && !d.containsKey(m)) { d.put(m, d.get(c) + 1); q.add(m); } } }
         int all = 0, planted = 0;

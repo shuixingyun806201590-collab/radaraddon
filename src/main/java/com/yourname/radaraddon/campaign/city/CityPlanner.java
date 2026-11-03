@@ -148,12 +148,13 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 14;  // CITY-11: province styles, kinds of town with their landmarks (spire, lighthouse, gasworks, walls, mills), names
+    public static final int VERSION = 15;  // CITY-11 round 2: a fortress town not walled in; its star fort ruin on the high ground at the edge
 
     private void run(double entry) {
         ponds();
         waterDistance();
         identity(seed);
+        if (kind == CityIdentity.FORTRESS && !p.mut(CityParams.MUT_NO_IDENTITY)) fortSite(entry);   // CITY-11: its ground kept from the streets
         CityPlan.Street main = mainStreet(entry);
         if (main == null) { plan.log.add("no main street (water or edge at the centre)"); return; }
         int hw = p.mut(CityParams.MUT_NARROW) ? 2 : p.streetHalf;
@@ -284,6 +285,7 @@ public final class CityPlanner {
 
     private boolean wet(int x, int z) {
         if (!spanDeck.isEmpty() && spanDeck.contains(CityPlan.cell(x, z))) return false;   // CITY-8: a bridge's deck (its parapets stay water)
+        if (!fortZone.isEmpty() && fortZone.contains(CityPlan.cell(x, z))) return true;   // CITY-11: the fort ruin's ground is not the town's
         if (!plan.ponds.isEmpty() && plan.ponds.contains(CityPlan.cell(x, z))) return (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
         return t.wet(x, z) || (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
     }
@@ -1570,96 +1572,114 @@ public final class CityPlanner {
     }
 
     /**
-     * CITY-11 the kind's works: a port's lighthouse by the water, a trading town's tower and spire, a fortress town's walls and
-     * tower, a market town's group of mills and tower, an industrial town's gasworks and its two more factories. The tower,
-     * lighthouse and chimney stand 40 and more: the town is known by them from afar.
+     * CITY-11 the kind's works: a port's lighthouse by the water, a trading town's tower and spire, a fortress town's fort ruin on
+     * the high ground at its edge and its tower, a market town's group of mills and tower, an industrial town's gasworks and its
+     * two more factories. The tower, lighthouse and chimney stand 40 and more: the town is known by them from afar.
      */
     private void identityWorks(int hw) {
         switch (kind) {
             case CityIdentity.PORT: if (!placeSpecial(4, hw)) placeSpecial(3, hw); break;
-            case CityIdentity.FORTRESS: walls(hw); placeSpecial(3, hw); break;
+            case CityIdentity.FORTRESS: fort(); placeSpecial(3, hw); break;
             case CityIdentity.MARKET: edgeMills = true; placeSpecial(1, hw); placeSpecial(1, hw); edgeMills = false; placeSpecial(3, hw); break;   // its mills out on the rim
             case CityIdentity.INDUSTRY: placeSpecial(5, hw); factories += 2; factoriesWanted += 2; break;
             default: placeSpecial(3, hw);
         }
     }
 
+    /** CITY-11 round 2: the fort ruin's middle, level and gate side (a compass unit toward the town); its ground with the open ground round it. */
+    private int fortX, fortZ, fortGs, fortNx, fortNz;
+    private final Set<Long> fortZone = new HashSet<>();
+
     /**
-     * CITY-11 a fortress town's walls (Naarden, Bourtange): a ring two thick 3 inside the town's edge, 7 high over the ground with
-     * a crenellated outer parapet; a gate over every street that crosses it (an arch 6 and more over the carriageway, the 5 kept
-     * clear), a gate tower each side; round towers with pointed roofs every 32 or so; open where water crosses.
+     * CITY-11 round 2 (user 11-03 "这个要塞城最好不要把城围起来 在城外的山上或者高处有个要塞建筑"): a fortress town is not walled in;
+     * the ruin of its old star fort stands on the high ground at its edge. Before the streets: the highest site at the rim (its
+     * ditch reaching within 4 of the edge) where the star and its ditch fit inside, dry and free, their ground within 24 (the main
+     * street's way in from the road and on through the centre left clear); its ground and the open ground round it then count as
+     * water to the town (no street, lot or garden on it). Beyond the town's disc the roads' ground begins (CampaignRoads keeps
+     * them 4 out of it), so the fort stays inside, at the rim.
      */
-    private void walls(int hw) {
-        double rw = p.radius - 3;
-        int steps = (int) Math.ceil(2 * Math.PI * rw * 2);
-        List<long[]> ring = new ArrayList<>();                       // {cell, step, outer}
-        Set<Long> seen = new HashSet<>();
-        for (int k = 0; k < steps; k++) {
-            double a = 2 * Math.PI * k / steps;
-            for (int o = 0; o < 2; o++) {
-                double rr = rw - 1 + o;
-                long c = CityPlan.cell((int) Math.round(cx + Math.cos(a) * rr), (int) Math.round(cz + Math.sin(a) * rr));
-                if (seen.add(c)) ring.add(new long[]{c, k, o});
-            }
-        }
-        int wallCells = 0, gates = 0, towers = 0;
-        boolean inGate = false;
-        List<Long> gateEnds = new ArrayList<>();
-        for (long[] rc : ring) {
-            long c = rc[0];
-            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
-            Integer sl = plan.street.get(c);
-            if (sl != null) {                                          // a street crosses: the gate's arch over it
-                Integer kindS = plan.streetKind.get(c);
-                int top = Math.max(sl + 8, g(x, z) + 7);
-                for (int y = sl + 6; y <= top; y++) plan.set(x, y, z, y == sl + 6 ? "minecraft:stone_brick_slab[type=top]" : "minecraft:stone_bricks");
-                plan.walls.add(c);
-                if (!inGate && kindS != null && kindS == 0) { gates++; inGate = true; }
-                continue;
-            }
-            inGate = false;
-            if (!inside(x, z) || wet(x, z) || taken.contains(c) || lots.contains(c) || reserved.contains(c)) continue;
-            int gr = g(x, z), top = gr + 7;
-            for (int y = gr - 1; y <= top; y++) plan.set(x, y, z, Math.floorMod(x * 13 + y * 7 + z * 5, 7) == 0 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
-            if (rc[2] == 1) plan.set(x, top + 1, z, (x + z) % 2 == 0 ? "minecraft:stone_brick_wall" : CityPlan.AIR);
-            plan.walls.add(c);
-            taken.add(c); h.put(c, gr); fixed.put(c, gr);
-            wallCells++;
-            // a gate tower beside a gate: the wall cell next to a street on the ring raised 4 with a parapet
-            for (int[] d : CityAngled.STEP) if (seen.contains(CityPlan.cell(x + d[0], z + d[1])) && plan.street.containsKey(CityPlan.cell(x + d[0], z + d[1]))) {
-                for (int y = top + 1; y <= top + 4; y++) plan.set(x, y, z, "minecraft:stone_bricks");
-                plan.set(x, top + 5, z, "minecraft:stone_brick_wall");
-            }
-        }
-        // round towers on the ring every 32 blocks of it where the wall runs whole
-        for (int k = 0; k < steps; k += (int) Math.round(32 * steps / (2 * Math.PI * rw))) {
-            double a = 2 * Math.PI * k / steps, tx = cx + Math.cos(a) * (rw - 0.5), tz = cz + Math.sin(a) * (rw - 0.5);
-            List<Long> tc = new ArrayList<>();
-            boolean ok = true;
-            for (int x = (int) Math.floor(tx - 3); x <= tx + 3 && ok; x++)
-                for (int z = (int) Math.floor(tz - 3); z <= tz + 3 && ok; z++) {
-                    if (Math.hypot(x + 0.5 - tx, z + 0.5 - tz) > 2.7) continue;
-                    long c = CityPlan.cell(x, z);
-                    if (plan.walls.contains(c) && !plan.street.containsKey(c)) { tc.add(c); continue; }
-                    if (!inside(x, z) || wet(x, z) || taken.contains(c) || lots.contains(c) || plan.street.containsKey(c) || reserved.contains(c)) ok = false;
-                    else tc.add(c);
+    /** The fort's site: its ground within this (it follows the slope, CityFort.SHAVE), its middle this far in from the edge at most. */
+    static final int FORT_RELIEF = 24, FORT_IN = 40;
+    private void fortSite(double entry) {
+        double best = -1e9;
+        int bx = 0, bz = 0, bgs = 0;
+        for (int x = cx - p.radius; x <= cx + p.radius; x += 3)
+            for (int z = cz - p.radius; z <= cz + p.radius; z += 3) {
+                double d = Math.hypot(x - cx, z - cz);
+                if (d < p.radius - FORT_IN || d > p.radius - CityFort.A) continue;
+                double a = Math.atan2(z - cz, x - cx);
+                if (turn(a, entry) < Math.toRadians(60) || turn(a, entry + Math.PI) < Math.toRadians(40)) continue;
+                int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+                long sum = 0;
+                boolean ok = true;
+                double far = 0;
+                for (int[] o : CityFort.FOOT) {
+                    int qx = x + o[0], qz = z + o[1];
+                    double dq = Math.hypot(qx - cx, qz - cz);
+                    far = Math.max(far, dq);
+                    if (dq > p.radius - 1 || t.wet(qx, qz) || t.blocked(qx, qz)) { ok = false; break; }
+                    if (!CityFort.in(o[0], o[1])) continue;
+                    int gr = t.ground(qx, qz);
+                    lo = Math.min(lo, gr); hi = Math.max(hi, gr); sum += gr;
+                    if (hi - lo > FORT_RELIEF) { ok = false; break; }
                 }
-            if (!ok || tc.isEmpty()) continue;
-            int base = Integer.MAX_VALUE;
-            for (long c : tc) base = Math.min(base, g(CityPlan.cellX(c), CityPlan.cellZ(c)));
-            int top = base + 11;
-            for (long c : tc) {
-                int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), gr = g(x, z);
-                double r = Math.hypot(x + 0.5 - tx, z + 0.5 - tz);
-                for (int y = gr - 1; y <= top; y++) plan.set(x, y, z, r > 1.6 || y < gr + 2 ? (y % 5 == 0 && Math.floorMod(x + z, 2) == 0 && r > 1.6 ? "minecraft:glass" : "minecraft:stone_bricks") : CityPlan.AIR);
-                for (int y = top + 1; y <= top + 4; y++) if (r <= 2.7 - (y - top - 1) * 0.75) plan.set(x, y, z, y == top + 4 ? "minecraft:deepslate_tile_slab[type=bottom]" : "minecraft:deepslate_tiles");
-                plan.walls.add(c); taken.add(c); h.put(c, gr); fixed.put(c, gr);
+                if (!ok || far < p.radius - 4) continue;              // out at the rim: its ditch within 4 of the town's edge
+                double mean = sum / (double) CityFort.STAR.size(), score = mean - 0.5 * (hi - lo);
+                if (score > best) { best = score; bx = x; bz = z; bgs = (int) Math.round(mean); }
             }
-            towers++;
+        if (best == -1e9) { plan.log.add("no site for the fort ruin"); return; }
+        fortX = bx; fortZ = bz; fortGs = bgs;
+        double vx = cx - bx, vz = cz - bz;
+        if (Math.abs(vx) >= Math.abs(vz)) { fortNx = vx > 0 ? 1 : -1; fortNz = 0; } else { fortNx = 0; fortNz = vz > 0 ? 1 : -1; }
+        for (int[] o : CityFort.ZONE) fortZone.add(CityPlan.cell(bx + o[0], bz + o[1]));
+    }
+
+    /** Angle between two directions, 0 to pi. */
+    private static double turn(double a, double b) {
+        double d = Math.abs(Math.IEEEremainder(a - b, 2 * Math.PI));
+        return d;
+    }
+
+    /**
+     * CITY-11 round 2: the fort ruin built on its site (after the streets, before the houses), and a footpath from its causeway the
+     * shortest way over free ground to the nearest street.
+     */
+    private void fort() {
+        if (fortZone.isEmpty()) return;
+        CityFort.Built b = CityFort.build(plan, fortX, fortZ, fortNx, fortNz, this::g, seed);
+        for (long c : b.star) taken.add(c);
+        for (long c : b.ditch) taken.add(c);
+        Map<Long, Long> from = new HashMap<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        q.add(b.gateOut);
+        from.put(b.gateOut, b.gateOut);
+        long end = Long.MIN_VALUE;
+        while (!q.isEmpty() && end == Long.MIN_VALUE) {
+            long c = q.poll();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : CityAngled.STEP) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                if (from.containsKey(m)) continue;
+                if (plan.street.containsKey(m)) { from.put(m, c); end = c; break; }
+                if (!inside(x + d[0], z + d[1]) || t.wet(x + d[0], z + d[1]) || t.blocked(x + d[0], z + d[1]) || taken.contains(m) || lots.contains(m) || Math.hypot(x + d[0] - fortX, z + d[1] - fortZ) > p.radius) continue;
+                from.put(m, c);
+                q.add(m);
+            }
         }
-        plan.gates = gates;
-        plan.towers = towers;
-        plan.log.add("walls " + wallCells + " cells round the town, " + gates + " gates, " + towers + " towers");
+        List<Long> path = new ArrayList<>();
+        for (long c = end; end != Long.MIN_VALUE; c = from.get(c)) { path.add(c); if (c == b.gateOut) break; }
+        for (long c : path) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), gr = g(x, z);
+            plan.set(x, gr, z, "minecraft:dirt_path");
+            plan.set(x, gr + 1, z, CityPlan.AIR);
+            plan.set(x, gr + 2, z, CityPlan.AIR);
+            taken.add(c); h.put(c, gr); fixed.put(c, gr);
+        }
+        plan.fort.addAll(b.star);
+        plan.fortLevel.putAll(b.level);
+        plan.fortZone.addAll(fortZone);
+        plan.fortX = fortX; plan.fortZ = fortZ; plan.fortFloor = fortGs; plan.fortPath = path.size();
+        plan.log.add("fort ruin at " + (fortX - cx) + "," + (fortZ - cz) + " on ground " + fortGs + " (revetment whole " + b.whole + ", broken " + b.broken + "), path " + path.size() + " to a street");
     }
 
     /** CITY-11: the town's kind from its ground (sea, river, hills) and province, its name; logged. */
@@ -3491,7 +3511,7 @@ public final class CityPlanner {
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
             for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
                 long n = CityPlan.cell(x + d[0], z + d[1]);
-                if (fixed.containsKey(n) || !inside(x + d[0], z + d[1])) continue;
+                if (fixed.containsKey(n) || !inside(x + d[0], z + d[1]) || fortZone.contains(n)) continue;
                 int nu = up.get(c) + 1, nd = dn.get(c) - 1;
                 if (!dist.containsKey(n)) { dist.put(n, dc + 1); q.add(n); up.put(n, nu); dn.put(n, nd); }
                 else { up.put(n, Math.min(up.get(n), nu)); dn.put(n, Math.max(dn.get(n), nd)); }
