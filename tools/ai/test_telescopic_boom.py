@@ -380,7 +380,21 @@ check("TelescopicBoomBlock.isTip(state)" in cut, "only the boom tip has a cut fa
 check("TelescopicBoomBlock.isTip(state)" in body(OPS, "public static int kindOf(BlockState state) {"), "kindOf: tip -> KIND_BOOM")
 check("kind == OrdinanceTelNestHub.KIND_TEL || kind == OrdinanceTelNestHub.KIND_BOOM" in body(OPS, "static boolean structural(int kind) {"),
       "structural = TEL or boom")
-check(OPS.count("if (structural(hub.kind)) {") >= 6, "spawn / peel sites take boom hubs like turrets")
+check(OPS.count("if (structural(hub.kind)) {") >= 5 and "peelAll(parent, parent.nests, world);" in OPS
+      and "peelAll(c, c.nests, world);" in OPS, "spawn / peel sites take boom hubs like turrets (both peels via peelAll)")
+# user 11-03 (screenshot: glue box over boom tip + boom head, "选择的方块必须是相连的"): crane hubs take glue across
+# their cut face; the level split comes from peelAll, which drops deeper hubs pulled in by that glue
+_boot = body(OPS, "public static void boot() {")
+check("if (cut == null || gluesAcross(state)) {" in _boot, "the not-supportive face check passes for crane hubs")
+_ga = body(OPS, "static boolean gluesAcross(BlockState state) {")
+check("TelescopicBoomBlock.isTip(state)" in _ga and "BoomLuffHingeBlock.isHinge(state)" in _ga and "CraneBoomHeadBlock.hoists(state)" in _ga
+      and "OrdinanceTelBlock" not in _ga and "CannonMount" not in _ga, "only boom tip / luff hinge / hooked boom head; turret and gun mounts keep the bearing rule")
+_pa = body(OPS, "private static void peelAll(Contraption c, List<OrdinanceTelNestHub> nests, @Nullable Level world) {")
+check("structural(h.kind) ? 0 : 1" in _pa and "h.localPos.distSqr(BlockPos.ZERO)" in _pa,
+      "peel order: structural hubs first, nearest the level's anchor first, gun mounts last")
+check("!c.getBlocks().containsKey(hub.localPos)" in _pa and "gone.add(hub);" in _pa and "nests.removeAll(gone);" in _pa,
+      "a hub already peeled into another hub's front is skipped and not spawned on this level")
+check("peelWorldFront(world, root, hub);" in _pa, "root level still peels the world in front of its hubs")
 check(not re.search(r"KIND_TEL\)\s*\{\s*(spawnTel|peelInFront)\(", OPS), "no spawn / peel site left TEL-only")
 check(OPS.count("hub.kind == OrdinanceTelNestHub.KIND_TEL") == 1 and "e.blockPosition().closerThan(hub.worldPos, 4)" in OPS,
       "only the free-turret parking stays TEL-only (a boom level never exists outside its host)")
@@ -589,7 +603,7 @@ HEADB = (J / "crane/CraneBoomHeadBlock.java").read_text(encoding="utf-8")
 check("if (clicked.getAxis().isHorizontal()) {" in HEADB and "s = s.setValue(FACING, clicked);" in HEADB,
       "boom head clicked onto the tip's front faces out along the boom")
 _zh = json.loads((ROOT / "src/main/resources/assets/radaraddon/lang/zh_cn.json").read_text(encoding="utf-8"))
-check("不用也不能上胶" in _zh["radaraddon.boom_luff_hinge.tooltip"] and "粘着的臂" not in _zh["radaraddon.boom_luff_hinge.tooltip"],
-      "hinge tooltip no longer says the boom is glued to its face (Create refuses glue across it)")
+check("跨过铰座也行" in _zh["radaraddon.boom_luff_hinge.tooltip"] and "不能上胶" not in _zh["radaraddon.boom_luff_hinge.tooltip"],
+      "hinge tooltip: one glue selection may span the whole crane (crane hubs take glue across their face)")
 print(f"test_telescopic_boom: {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

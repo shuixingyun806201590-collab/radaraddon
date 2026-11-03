@@ -112,7 +112,7 @@ public final class OrdinanceTelNestOps {
 		checks = true;
 		BlockMovementChecks.registerNotSupportiveCheck((state, facing) -> {
 			Direction cut = cutFace(state);
-			if (cut == null) {
+			if (cut == null || gluesAcross(state)) {
 				return BlockMovementChecks.CheckResult.PASS;
 			}
 			return BlockMovementChecks.CheckResult.of(cut == facing);
@@ -184,6 +184,47 @@ public final class OrdinanceTelNestOps {
 			return Direction.DOWN;
 		}
 		return null;
+	}
+
+	/**
+	 * Crane hubs (boom tip, luff hinge, boom head over a hook) take glue across their cut face (user 11-03: "强力胶怎么粘
+	 * 都粘不上 一直在提示我选择的方块必须是相连的" - one glue box over a whole crane always spans one of them). Create links
+	 * glued blocks at assembly whatever the face says, so the "not supportive" face only ever refused the glue box; the
+	 * level split comes from peelAll, which drops what lies beyond each hub (and any deeper hub) from the parent. The
+	 * turret and the gun mounts keep the bearing rule (no glue across their face), as players know it from Create.
+	 */
+	static boolean gluesAcross(BlockState state) {
+		return TelescopicBoomBlock.isTip(state) || com.yourname.radaraddon.crane.BoomLuffHingeBlock.isHinge(state)
+				|| com.yourname.radaraddon.crane.CraneBoomHeadBlock.hoists(state);
+	}
+
+	/**
+	 * Peel every hub of a freshly assembled level (root: also its world front). Structural hubs first, nearest the
+	 * level's anchor first, then gun mounts. A hub whose block was already peeled into another hub's front - glue across
+	 * a crane hub pulls the deeper parts into this level too, deeper hubs included - belongs to a deeper level: it is
+	 * skipped and dropped from {@code nests}, so it is not spawned on this one. Without glue across a hub nothing is
+	 * peeled into another hub's front, so the order changes nothing for such builds.
+	 */
+	private static void peelAll(Contraption c, List<OrdinanceTelNestHub> nests, @Nullable Level world) {
+		List<OrdinanceTelNestHub> order = new ArrayList<>(nests);
+		order.sort(java.util.Comparator.comparingInt((OrdinanceTelNestHub h) -> structural(h.kind) ? 0 : 1)
+				.thenComparingDouble(h -> h.localPos.distSqr(BlockPos.ZERO)));
+		List<OrdinanceTelNestHub> gone = new ArrayList<>();
+		for (OrdinanceTelNestHub hub : order) {
+			if (c.getBlocks() == null || !c.getBlocks().containsKey(hub.localPos)) {
+				gone.add(hub);
+				continue;
+			}
+			if (structural(hub.kind)) {
+				peelInFront(c, hub);
+				if (world != null && c instanceof OrdinanceTelContraption root) {
+					peelWorldFront(world, root, hub);
+				}
+			} else {
+				prepareCbc(c, world, hub);
+			}
+		}
+		nests.removeAll(gone);
 	}
 
 	/** Hubs whose next level is a bearing-style structure in front of the cut face: a turret or a boom tip. */
@@ -537,14 +578,7 @@ public final class OrdinanceTelNestOps {
 			parent.rebuildBounds();
 			return;
 		}
-		for (OrdinanceTelNestHub hub : hubs) {
-			if (structural(hub.kind)) {
-				peelInFront(parent, hub);
-				peelWorldFront(world, parent, hub);
-			} else {
-				prepareCbc(parent, world, hub);
-			}
-		}
+		peelAll(parent, parent.nests, world);
 		parent.rebuildBounds();
 	}
 
@@ -1154,13 +1188,7 @@ public final class OrdinanceTelNestOps {
 			c.nests.add(new OrdinanceTelNestHub(kind, c.anchor.offset(e.getKey()), e.getKey(), face,
 					info.nbt() != null ? info.nbt() : new CompoundTag()));
 		}
-		for (OrdinanceTelNestHub hub : c.nests) {
-			if (structural(hub.kind)) {
-				peelInFront(c, hub);
-			} else {
-				prepareCbc(c, world, hub);
-			}
-		}
+		peelAll(c, c.nests, world);
 	}
 
 	/**
