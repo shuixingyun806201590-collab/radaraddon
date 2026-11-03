@@ -367,6 +367,12 @@ public final class GroundNavPilot {
 				mode = ARRIVED;
 				event("arrived", tick);
 				intent.stop("arrived", false);
+				if (r != null) {
+					// GV-10: the driver's stop-point mode takes over from here (a car arriving on its first tick never published one)
+					intent.stopX = r.goalX;
+					intent.stopZ = r.goalZ;
+					intent.stopDistance = GroundNavMath.hypot(r.goalX - own.x, r.goalZ - own.z);
+				}
 				publishStill(tick);
 				return intent;
 			}

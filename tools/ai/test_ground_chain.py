@@ -28,7 +28,7 @@ HARNESS = REPO / "tools/ai/ground_nav"
 CHAIN = REPO / "tools/ai/ground/GroundChainBench.java"
 
 # 真车闭环场景与门（时限 = GV-2 场景时限 × 1.5，GroundChainBench.TIME_FACTOR）
-CAR_SCEN = ["car_flat", "car_hills_gentle", "car_craters", "car_village", "car_uturn"]
+CAR_SCEN = ["car_flat", "car_hills_gentle", "car_craters", "car_village", "car_uturn", "car_side_goal"]
 SCEN = ["flat", "hills_gentle", "ridge_climb", "river_bridge", "narrow_gate", "craters", "forest", "village", "crossing", "chain_uturn", "chain_platoon2",
         "cliff_terrace", "ledge", "stairs"]
 # GV-9（用户 10-31 "不会从较缓障碍物最少的坡上去目标点"）：直线方向是悬崖 / 台阶、旁边有坡道；寻路开（新 goto）到、直线开（旧 goto）到不了
@@ -79,9 +79,8 @@ MUTANTS = [
     ("导航到达后不交给驾驶员停车点模式", "return GroundDriveIntent.toPoint(in.stopX, in.stopZ, ARRIVE_SPEED);", "return GroundDriveIntent.STOP;",
      "flat", [("flat", "driverArrived"), ("flat", "goalDist")]),
     # ---- GV-10 汽车 ----
-    ("汽车导航不提前交给驾驶员（终点在转弯圆里够不着）", "boolean carReach = model.car() && follower.route != null",
-     "boolean carReach = false && follower.route != null", "car_uturn,car_hills_gentle",
-     [("car_uturn", "arrived"), ("car_uturn", "goalDist"), ("car_hills_gentle", "arrived"), ("car_hills_gentle", "goalDist")], NAV / "GroundNavPilot.java"),
+    ("导航到达时不写停车点（汽车一开始就在交接距离内：桥按 (0,0) 判太远、原地刹死）", "					intent.stopX = r.goalX;\n", "",
+     "car_side_goal", [("car_side_goal", "driverArrived"), ("car_side_goal", "goalDist")], NAV / "GroundNavPilot.java"),
     ("汽车局部层也出原地转向", "if (!model.car() && !reverseOnly && Math.abs(v0) < 1.0", "if (!reverseOnly && Math.abs(v0) < 1.0",
      "car_uturn", [("car_uturn", "pivots"), ("car_uturn", "arrived"), ("car_uturn", "goalDist")], NAV / "GroundLocal.java"),
     ("汽车横向加速度取低速几何半径（转不动）", "if (wheelbase > 0.0 && this.radius[i] < 1.2 * Math.max(rGeom, rFloor)) continue;", "",

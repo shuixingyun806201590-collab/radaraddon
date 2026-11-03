@@ -100,6 +100,12 @@ public final class GroundChainBench {
 		cu.terrain = ScenarioLib.std();
 		cu.vehicle(-30, 60, ScenarioLib.WEST, 230, 60);
 		l.add(cu);
+		// 终点就在满舵转弯圆里（正横 7 m；满舵半径约 9 m）：局部层的圆弧够不着，导航提前交给驾驶员倒出圈再开过去；一开始就在交接距离内
+		Scenario cs = new Scenario("car_side_goal");
+		cs.terrain = ScenarioLib.std();
+		cs.vehicle(-30, 60, ScenarioLib.EAST, -30, 53);
+		cs.maxRatio = -1;
+		l.add(cs);
 		// 2 车编队：领车 + 1 跟随车，开阔地楔形
 		Scenario p = new Scenario("chain_platoon2");
 		p.terrain = new SynthTerrain(-128, -96, 384, 320, ScenarioLib.FORD);
