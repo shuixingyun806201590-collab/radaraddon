@@ -103,6 +103,7 @@ public final class CityChecks {
         cityThree(p);
         for (Scene s0 : scenes()) {
             Scene s = s0;
+            if (System.getenv("CITY_ONLY") != null && !java.util.Arrays.asList(System.getenv("CITY_ONLY").split(",")).contains(s.name)) continue;   // dev: some scenes only
             // CITY-8 (user 11-03 "海岸城和山地城太小了"): real sites get their own radius, as the campaign sites them (CitySiting.radius)
             CityParams sp = p;
             if (s.name.startsWith("mc-")) { sp = p.copy(); sp.radius = CitySiting.radius(s, s.cx, s.cz, p.radius); }
@@ -120,7 +121,8 @@ public final class CityChecks {
         int built = 0, all = 0;
         double off = p.streetHalf + p.pavement + 1;
         java.util.Set<Long> seen = new java.util.HashSet<>();
-        for (CityPlan.Street st : plan.streets)
+        for (CityPlan.Street st : plan.streets) {
+            int b0 = built, a0 = all;
             for (int i = 6; i < st.n() - 6; i++)
                 for (int side = -1; side <= 1; side += 2) {
                     int x = (int) Math.round(st.x[i] - st.dz[i] * side * off), z = (int) Math.round(st.z[i] + st.dx[i] * side * off);
@@ -128,7 +130,15 @@ public final class CityChecks {
                     if (!seen.add(c) || plan.street.containsKey(c) || plan.haven.contains(c) || s.wet(x, z) || Math.hypot(x - s.cx, z - s.cz) > p.radius - 4) continue;
                     all++;
                     if (plan.lots.contains(c)) built++;
+                    if (System.getenv("CITY_FRONT") != null) {
+                        int near = 0;
+                        String kindB = "-";
+                        if (!plan.lots.contains(c)) for (int k = 1; k <= 6 && near == 0; k++) { int qx = (int) Math.round(st.x[i] - st.dz[i] * side * (off + k)), qz = (int) Math.round(st.z[i] + st.dx[i] * side * (off + k)); if (plan.lots.contains(CityPlan.cell(qx, qz))) { near = k; for (CityPlan.House hh : plan.houses) if (qx >= hh.rect[0] && qx <= hh.rect[2] && qz >= hh.rect[1] && qz <= hh.rect[3] && (hh.cells == null || hh.cells.contains(CityPlan.cell(qx, qz)))) kindB = hh.cells != null ? "angled" : "compass"; } }
+                        System.out.println("FRONTCELL " + (x - s.cx) + " " + (z - s.cz) + " " + (plan.lots.contains(c) ? 1 : 0) + " " + near + " " + s.ground(x, z) + " " + st.level[i] + " " + kindB + " " + plan.get(x, st.level[i], z) + "/" + plan.get(x, st.level[i] + 1, z) + " " + plan.street.containsKey(CityPlan.cell((int) Math.round(st.x[i] - st.dz[i] * side * (off - 1)), (int) Math.round(st.z[i] + st.dx[i] * side * (off - 1)))));
+                    }
                 }
+            if (System.getenv("CITY_FRONT") != null) System.out.println("    street " + plan.streets.indexOf(st) + " from " + (int) (st.x[0] - s.cx) + "," + (int) (st.z[0] - s.cz) + " n " + st.n() + " frontage " + (built - b0) + "/" + (all - a0));
+        }
         return all == 0 ? 0 : (double) built / all;
     }
 
@@ -149,7 +159,7 @@ public final class CityChecks {
         check(front >= needFront, n + ": CITY-7 street walls: frontage built " + Math.round(front * 100) + "% (plain >= 65%, real terrain >= 45%, others >= 55%; winding streets gave 13-36%)");
         // CITY-7 landmarks and infrastructure (user 11-03 "没有地标建筑教堂 公园之类的 功能性建筑电车站 电车轨道 工厂", "路边和街角的小细节")
         java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
-        for (CityPlan.House hh : plan.houses) kinds.merge(CityTemplates.get(Integer.parseInt(hh.type.split(":")[1])).kind, 1, Integer::sum);
+        for (CityPlan.House hh : plan.houses) kinds.merge(hh.type.startsWith("angled:") ? "angled" : CityTemplates.get(Integer.parseInt(hh.type.split(":")[1])).kind, 1, Integer::sum);   // CITY-8: houses turned to a street at an angle
         int[] rails = {0}, furniture = {0};
         plan.forEach((x, y, z, id) -> { if (id.startsWith("minecraft:rail")) rails[0]++; if (!plan.lots.contains(CityPlan.cell(x, z)) && (id.equals("minecraft:mud_brick_wall") || id.startsWith("minecraft:red_concrete") || id.equals("minecraft:flowering_azalea") || id.startsWith("minecraft:spruce_stairs") || id.equals("minecraft:red_stained_glass") || id.startsWith("minecraft:oak_log") || id.endsWith("_terracotta"))) furniture[0]++; });
         int landmarks = (kinds.containsKey("church") ? 1 : 0) + (kinds.containsKey("park") ? 1 : 0) + (kinds.containsKey("tram") ? 1 : 0) + (kinds.containsKey("industry") ? 1 : 0);
@@ -282,7 +292,8 @@ public final class CityChecks {
         int deep = 0;
         for (CityPlan.House h : plan.houses)
             for (int x = h.rect[0]; x <= h.rect[2]; x++) for (int z = h.rect[1]; z <= h.rect[3]; z++)
-                { int gr = plan.ponds.contains(CityPlan.cell(x, z)) ? Math.max(s.water(x, z), s.ground(x, z)) : s.ground(x, z);   // a filled puddle stands at its surface
+                { if (h.cells != null && !h.cells.contains(CityPlan.cell(x, z))) continue;   // CITY-8: a turned house stands on its own columns only
+                  int gr = plan.ponds.contains(CityPlan.cell(x, z)) ? Math.max(s.water(x, z), s.ground(x, z)) : s.ground(x, z);   // a filled puddle stands at its surface
                   if (h.floor - 1 - gr > p.maxFill || gr - (h.floor - 1) > p.maxCut) deep++; }
         check(deep == 0, n + ": foundations within " + p.maxFill + " fill / " + p.maxCut + " cut (" + deep + " columns)");
         // deterministic
@@ -448,6 +459,7 @@ public final class CityChecks {
         if (preview && previews != null) previews.mkdirs();
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
+        if (System.getenv("CITY_ONLY") != null) { System.out.println("production (some scenes): checks=" + checks + " failed=" + failed); System.exit(failed == 0 ? 0 : 1); }
         int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT};
         String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront"};
         int caught = 0;

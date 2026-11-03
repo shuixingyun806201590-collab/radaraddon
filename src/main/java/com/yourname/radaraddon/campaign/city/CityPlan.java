@@ -64,9 +64,16 @@ public final class CityPlan {
         public final int[] rect;
         public final int floor, facing, doorX, doorY, doorZ, outX, outZ, height;
 
+        /** CITY-8: the columns of a house turned to its street (CityAngled; its rect is only their bounds), null for a compass lot. */
+        public final java.util.Set<Long> cells;
+
         House(String type, int[] rect, int floor, int facing, int doorX, int doorY, int doorZ, int outX, int outZ, int height) {
+            this(type, rect, floor, facing, doorX, doorY, doorZ, outX, outZ, height, null);
+        }
+
+        House(String type, int[] rect, int floor, int facing, int doorX, int doorY, int doorZ, int outX, int outZ, int height, java.util.Set<Long> cells) {
             this.type = type; this.rect = rect; this.floor = floor; this.facing = facing; this.doorX = doorX; this.doorY = doorY; this.doorZ = doorZ;
-            this.outX = outX; this.outZ = outZ; this.height = height;
+            this.outX = outX; this.outZ = outZ; this.height = height; this.cells = cells;
         }
     }
 
