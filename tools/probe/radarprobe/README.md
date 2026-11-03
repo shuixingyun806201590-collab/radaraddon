@@ -1,4 +1,4 @@
-# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁；1.1.1 修 TAOV 识别 taov_core、加 CIWS_KILLED）
+# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁；1.1.1 修 TAOV 识别 taov_core、加 CIWS_KILLED；1.1.2 加 HF-2 失导防空弹自毁热补丁）
 
 独立小 mod，**只装在服务端**（客户端不用装也能进）。它只记录、不改任何游戏行为，用来查"投射物到了没效果 / 事件被取消 / 伤害为 0 / AI 不掉血"。
 
@@ -7,12 +7,19 @@
 cd D:\5
 .\gradlew.bat -p tools\probe\radarprobe reobfJar --offline
 ```
-产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.1.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
+产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.2.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
 
 ## 输出
 - `<服务端目录>/radar/probe-<启动时间>.jsonl`，一行一个事件；超过 64 MB 自动换文件（最多 8 个）。写盘在后台线程，tick 里只排队。
 - `<服务端目录>/radar/probe.properties`：首次启动自动生成。可改 `enabled`、`namespaces`（默认 radaraddon,createbigcannons,taov,taov_core,cbcmoreshells,cbc_nukes）、`allProjectiles`、`trackEvery`、`nearRadius`、`hpAfterTicks`、`tapLog`。改完重启服务端。
 - 命令（OP 2 级）：`/radarprobe status`；`/radarprobe mark 现在打AI飞机`——在文件里留一个时间标记，方便对照。
+
+## HF-2 热补丁（1.1.2）：失导舰载红外防空弹自毁
+主 jar 还没有 SL-1（`fix/sam-lost-guidance`）时，Mixin 注入到 `AntiairmissiletrailProcedure.execute` 的开头，读取上一 tick 导引头存下的状态 `radaraddon_irs_out`（TRACK/MEMORY 算有制导）：
+- 从没锁上的弹 40 tick 后，锁丢的弹 20 tick 后，调用本模组原来的爆炸过程自毁，记 `hotfix_ir_blind`；
+- 双模弹、哑弹、自由落体的弹不处理；
+- 主 jar 已经带 SL-1 时自动关闭，不会叠加。
+开关是 `hotfixIrSamBlind`。雷达同步刷屏要改客户端，探针不处理。
 
 ## HF-1 热补丁（1.1.0）
 服务端还跑没有 WP-1 修复的 Early Warning 时，探针在运行时给 `BlastWorldPoint.worldOrNull` 打补丁：爆点不在被点名那艘船的船坞盒内（世界坐标点被世界盒兜底误认成船）就原样返回，防空弹空爆不再被甩到 2.7e7 格外。每次拦下写 `hotfix_blast_point` 行；`/radarprobe status` 显示 checked/caught。`probe.properties` 里 `hotfixBlastPoint=false` 可关（重启生效）。Early Warning 部署了 WP-1 后补丁不再触发（无害），可以关掉。只改这一个方法，别的都不动；Mixin 是 `required=false`，没有 Early Warning 时什么也不织。
