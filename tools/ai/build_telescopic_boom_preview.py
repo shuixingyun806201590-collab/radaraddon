@@ -220,16 +220,16 @@ function quad(g,key,a,b,c,d,v0){
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
   const m=new THREE.Mesh(geo,mat(key));m.castShadow=true;g.add(m);}
 function chordBar(s0,s1,ya,za,v0){ // a 1 px bar along x with the chord texture cut like the panels
-  const BAR=1/16,h=BAR/2,P=(s,y,z)=>[s,ya+y,za+z];
+  const BAR=1.5/16,h=BAR/2,P=(s,y,z)=>[s,ya+y,za+z];
   quad(sleeves,'chord',P(s0,-h,h),P(s0,h,h),P(s1,h,h),P(s1,-h,h),v0);
   quad(sleeves,'chord',P(s0,-h,-h),P(s0,h,-h),P(s1,h,-h),P(s1,-h,-h),v0);
   quad(sleeves,'chord',P(s0,h,-h),P(s0,h,h),P(s1,h,h),P(s1,h,-h),v0);
   quad(sleeves,'chord',P(s0,-h,-h),P(s0,-h,h),P(s1,-h,h),P(s1,-h,-h),v0);}
 // TelescopicBoomMath.sleeves: whole one-block cells hanging from the moving end, only the cell at the tip cut;
-// full outer-section size (half 0.5), 1 px chords + cutout lattice panels, pattern anchored to the moving end
+// 14 px like the model's inner lattice (half 0.4375), 1.5 px chords + cutout lattice panels, pattern anchored to the moving end
 function buildSleeves(){
   sleeves.clear();const n=S.n,e=S.e;if(e<=1e-3)return;
-  const face=n-0.5,BAR=1/16,h=0.5;
+  const face=n-0.5,BAR=1.5/16,h=0.4375;
   const cells=Math.ceil(e-1e-4),first=e-(cells-1);
   for(let i=0;i<cells;i++){
     const a0=i===0?0:first+i-1,a1=first+i,v0=i===0?1-first:0;

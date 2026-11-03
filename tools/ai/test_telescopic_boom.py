@@ -126,7 +126,7 @@ public class BoomHarness {
                     float len = s[k][1] - s[k][0];
                     ok(k == 0 ? len > 0 && len <= 1 + 1e-4f : near(len, 1), "whole cells past the tip " + n + "/" + k);
                     ok(near(s[k][3], k == 0 ? 1 - len : 0), "texture anchored to the moving end " + n + "/" + k);
-                    ok(near(s[k][2], 0.5f), "full section width " + n + "/" + k);
+                    ok(near(s[k][2], 0.4375f), "inner-lattice width " + n + "/" + k);
                     if (k > 0) ok(near(s[k][0], s[k - 1][1]), "cells contiguous " + n + "/" + k);
                 }
             }
@@ -504,12 +504,12 @@ check("TelescopicBoomMath.sleeves(link.sections, child.getAngle(pt))" in REN and
       "sleeves follow the interpolated extension through the host's full rotation chain")
 check("RenderLevelStageEvent" not in REN and "Tesselator" not in REN, "no world-stage drawing / shared tesselator")
 check("textures/block/telescopic_boom_lattice.png" in REN and "textures/block/telescopic_boom_chord.png" in REN
-      and "BAR = 1.0 / 16.0" in REN, "renderer draws the extension with the outer section's lattice, chords and bar width")
+      and "BAR = 1.5 / 16.0" in REN, "renderer draws the extension with the lattice / chord textures and the inner lattice's bar width")
 inner = [el for el in json.loads((RES / "assets/radaraddon/models/block/telescopic_boom.json").read_text(encoding="utf-8"))["elements"]
          if el["name"] == "inner chord"]
 span = max(el["to"][0] for el in inner) - min(el["from"][0] for el in inner)
 mh = float(re.search(r"SLEEVE_HALF = ([0-9.]+)F", MATH).group(1))
-check(len(inner) == 4 and abs(mh - 0.5) < 1e-6, f"extension stages = the full outer section size (half {mh}; user 11-03: must not look smaller)")
+check(len(inner) == 4 and abs(span / 16 / 2 - mh) < 1e-6 and mh < 0.5, f"extension cells = the model's inner lattice, a little thinner than the outer (half {mh}; user 11-03)")
 check(span >= 14, "inner lattice barely thinner than the outer one (user 11-03): >= 14 of 16 px")
 check("SLEEVE_STEP" not in MATH, "the extension does not taper (user 11-03): one size for every cell")
 check("float v0 = s[3];" in REN and "vertex(vc, m, p0, 0.0F, v0, light, n);" in REN, "renderer anchors the lattice pattern to the moving end")
