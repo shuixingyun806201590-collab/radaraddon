@@ -135,7 +135,27 @@
    - 路的台阶有半砖，桥头平顺。
 
 ## 5 自检 / 6 结果
-（见下）
+- [x] `city_checks`：production 326/0（新增 40 项 CITY-15 门），变异 21/21，其中：
+  - corner-door 被"每扇门都进得去"抓到（mc-river 3 处）；
+  - empty-houses 被同一门抓到（plain 6 处：灯杆挡门、后门顶墙）。
+- [x] `road_checks --no-preview`：production 635/0，变异 39/39（含 section-overlap、sample-steps）。
+  - `RoadReplay` 各场景：丢失/孤立半砖 0，路身被别段软操作盖掉 0；
+  - 海峡桥 859 块半砖里，779 块在桥面；
+  - 两路交汇处剩下的整格台阶：plains 6、hills 5、river 4、forest 2、player-base 2、ring 7。
+- [x] `city_felling_check`：10/10。去掉树冠一步后，"无地树干"和"孤叶"两门失败（1 段、60 叶）。
+- [x] `city_kit.py --check` 一致（153 个模板）：
+  - 模板全部过门/楼梯门；
+  - 家具 58 种；每栋临街房至少 5 件，中位数 44 件；
+  - 修补记录：门后墙打通 244、门口家具移走 16、楼梯侧移 60、拆除 3、凿楼梯井 4。
+- [x] 审计（修复前 → 修复后）：
+  - 模板：门不通 357 → 0，楼梯碰头 70、梯口被堵 84 → 0；
+  - 规划场景：门不通 666 → 0，可绕门 5 → 0；
+  - 斜房：339 栋中 324 栋有楼梯。
+- [x] 预览 `docs/ai/previews/city15/`：模板底层和楼上的剖切图，斜房样板街底层剖切图。
+- [x] 游戏端：
+  - `CampaignCityFelling`、`CampaignCityFellLevel`、`CampaignCityWork` 已用映射 jar 加桩编译通过；
+  - `CampaignCityBuild`、`CampaignRoadGround` 的改动未编译（这里没有 Forge）。
+- 规划器 `VERSION` 19。游戏内全部待验。
 
 ## 7 风险与未做
 - 两条路交汇处的一格台阶仍是整格：一条路不知道另一条路在交汇列的高度，根治要做路口融合。
