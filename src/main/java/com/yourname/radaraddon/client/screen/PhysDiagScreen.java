@@ -170,6 +170,13 @@ public class PhysDiagScreen extends Screen {
         addRenderableWidget(new RadarGuiTheme.SelectableButton(
                 left + 246, top + 24, 34, 16, Component.literal("知识"),
                 b -> { page = PhysDiagPage.KNOWLEDGE; updateActionButtons(); }, () -> page == PhysDiagPage.KNOWLEDGE));
+        // PL-010：活动载具管理（独立界面，独立通道 radaraddon:event；"返回"回到本界面）
+        addRenderableWidget(new RadarGuiTheme.SelectableButton(
+                left + 282, top + 24, 34, 16, Component.literal("活动"),
+                b -> com.yourname.radaraddon.eventveh.net.EventVehNetwork.sendToServer(
+                        new com.yourname.radaraddon.eventveh.net.EventVehActionPacket(
+                                com.yourname.radaraddon.eventveh.EventVehAction.REQUEST_STATE, null, 0L, 1, "")),
+                () -> false));
 
         addRenderableWidget(new RadarGuiTheme.StyledButton(
                 left + W - 72, top + 24, 64, 16, Component.literal("刷新"),
