@@ -135,12 +135,24 @@ def drum():
     groove - plus the dark outline at the drum's ends. Four colours."""
     im = img(M3)
     px = im.load()
+    # period 4 rows (divides 16): the texture wraps seamlessly when the renderer scrolls it to turn the drum
     for y in range(16):
-        c = L1 if y % 3 == 0 else M3 if y % 3 == 1 else D2
+        c = L1 if y % 4 == 0 else M3 if y % 4 in (1, 2) else D2
         for x in range(16):
             px[x, y] = c
     for y in range(16):
         px[0, y] = px[15, y] = OUT
+    return im
+
+
+def steel():
+    """Flat steel for continuous model surfaces: one colour inside, so neighbouring boxes read as one piece; only the
+    texture's own border (light top / left, dark bottom / right) shows where a face reaches a block edge."""
+    im = img(M3)
+    px = im.load()
+    for i in range(16):
+        px[i, 0] = px[0, i] = L1
+        px[i, 15] = px[15, i] = D2
     return im
 
 
@@ -154,6 +166,7 @@ def build():
         "lug": lug(),
         "hinge_plate": hinge_plate(),
         "drum": drum(),
+        "steel": steel(),
     }
 
 
@@ -282,37 +295,45 @@ def sheave_model():
 
 
 def boom_head_model():
-    """Crane boom head, facing north (forward, -z): heavy side plates reaching forward, a big wound drum between them
-    near the front (an octagon from three boxes, centre y 9 / z 1, radius 5), a hood over it, axle bosses and bolts on
-    the plates, a small guide pulley behind, a base plate tying the plates together (user 11-03 reference)."""
-    pl, dr = "#plate", "#drum"
-    yc, zc = 9, 1
-    els = [_box("base", [2, 0, 2], [14, 2, 16], pl),
-           # side plates: a long lower body and a rounded front round the drum (two stepped boxes)
-           _box("plate west", [0, 1, 0], [2, 12, 16], pl),
-           _box("plate east", [14, 1, 0], [16, 12, 16], pl),
-           _box("plate west front", [0, 3, -4], [2, 15, 6], pl),
-           _box("plate east front", [14, 3, -4], [16, 15, 6], pl),
-           _box("plate west nose", [0, 5, -6], [2, 13, -4], pl),
-           _box("plate east nose", [14, 5, -6], [16, 13, -4], pl),
-           _box("drum a", [2, yc - 5, zc - 2], [14, yc + 5, zc + 2], dr),
-           _box("drum b", [2, yc - 4, zc - 4], [14, yc + 4, zc + 4], dr),
-           _box("drum c", [2, yc - 2, zc - 5], [14, yc + 2, zc + 5], dr),
-           # rounded hood over the drum: crown, two shoulders, front lip (open below for the hook rope)
-           _box("hood crown", [1, 15, -3], [15, 16, 5], pl),
-           _box("hood front shoulder", [1, 13, -5], [15, 15, -3], pl),
-           _box("hood back shoulder", [1, 13, 5], [15, 15, 7], pl),
-           _box("hood lip", [1, 10, -7], [15, 13, -5], pl),
-           _box("boss west", [-1, yc - 2, zc - 2], [0, yc + 2, zc + 2], pl),
-           _box("boss east", [16, yc - 2, zc - 2], [17, yc + 2, zc + 2], pl),
-           _box("pulley", [5, 3, 10], [11, 9, 14], dr)]
-    for side, x0, x1 in (("west", -1, 0), ("east", 16, 17)):
-        for i, (y, z) in enumerate(((3, 9), (11, 9), (3, 13), (11, 13))):
-            els.append(_box(f"bolt {side} {i}", [x0, y, z], [x1, y + 2, z + 2], pl))
+    """Crane boom head, facing north (forward = -z; its back face z 16 meets the end of the boom's 14 px inner section).
+    Built around how the parts join (user 11-03: "no continuity"):
+    - back: an end plate the size of the inner section with four corner sockets round its chord ends;
+    - side plates in line with the inner section's sides (x 1-3 and 13-15), running from the sockets forward and
+      rounding off round the drum (radius ~7 about the drum axle);
+    - the rope drum between the plates (axle y 9 / z 2, radius 5) with axle bosses on the plates' outer faces;
+    - a hood over the drum's front and top only: the luffing cable comes in over the drum's rear-top, the hook rope
+      drops from its front, below the hood lip;
+    - two cross ties behind the drum, low, clear of the cable path.
+    Flat steel texture, so the boxes of one part read as one surface."""
+    st, dr = "#steel", "#drum"
+    yc, zc = 9, 2
+    els = [_box("end plate", [1, 1, 15], [15, 15, 16], st)]
+    for x0, y0 in ((1, 1), (12, 1), (1, 12), (12, 12)):
+        els.append(_box(f"socket {x0} {y0}", [x0, y0, 12], [x0 + 3, y0 + 3, 15], st))
+    for side, x0, x1 in (("west", 1, 3), ("east", 13, 15)):
+        els += [_box(f"plate {side}", [x0, 1, 4], [x1, 15, 15], st),
+                _box(f"plate {side} arc 1", [x0, 2, -1], [x1, 15, 4], st),
+                _box(f"plate {side} arc 2", [x0, 3, -3], [x1, 14, -1], st),
+                _box(f"plate {side} arc 3", [x0, 5, -4], [x1, 12, -3], st)]
+    els += [_box("drum a", [3, yc - 5, zc - 2], [13, yc + 5, zc + 2], dr),
+            _box("drum b", [3, yc - 4, zc - 4], [13, yc + 4, zc + 4], dr),
+            _box("drum c", [3, yc - 2, zc - 5], [13, yc + 2, zc + 5], dr),
+            _box("boss west", [0, yc - 2, zc - 2], [1, yc + 2, zc + 2], st),
+            _box("boss east", [15, yc - 2, zc - 2], [16, yc + 2, zc + 2], st),
+            _box("hood crown", [3, 15, -1], [13, 16, 2], st),
+            _box("hood shoulder", [3, 14, -3], [13, 15, -1], st),
+            _box("hood lip", [3, 12, -4], [13, 14, -3], st),
+            _box("tie low", [3, 1, 10], [13, 3, 14], st),
+            _box("tie mid", [3, 7, 12], [13, 9, 14], st)]
+    # bolt rows on the side plates' outer faces, along the top and bottom edges where the ties and sockets join them
+    for side, x0, x1 in (("west", 0, 1), ("east", 15, 16)):
+        for z in (6, 9, 12):
+            for y in (2, 11):
+                els.append(_box(f"bolt {side} {z} {y}", [x0, y, z], [x1, y + 1, z + 1], st))
     return {"credit": "radaraddon PL-011 placeholder (tools/ai/gen_telescopic_boom_art.py)",
             "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
-            "textures": {"particle": "radaraddon:block/telescopic_boom_hinge_plate",
-                         "plate": "radaraddon:block/telescopic_boom_hinge_plate",
+            "textures": {"particle": "radaraddon:block/telescopic_boom_steel",
+                         "steel": "radaraddon:block/telescopic_boom_steel",
                          "drum": "radaraddon:block/telescopic_boom_drum"},
             "elements": els}
 

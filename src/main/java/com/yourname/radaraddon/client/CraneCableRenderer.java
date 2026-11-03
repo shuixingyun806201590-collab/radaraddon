@@ -34,6 +34,7 @@ import java.util.WeakHashMap;
 public final class CraneCableRenderer {
 
 	private static final ResourceLocation CABLE = new ResourceLocation("radaraddon", "textures/block/crane_cable.png");
+	private static final ResourceLocation DRUM = new ResourceLocation("radaraddon", "textures/block/telescopic_boom_drum.png");
 	/** Sheave positions per structure (local), found once: a structure's blocks do not change while it is assembled. */
 	private static final Map<Contraption, List<BlockPos>> SHEAVES = Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -74,10 +75,89 @@ public final class CraneCableRenderer {
 		Vec3 origin = Vec3.atLowerCornerOf(be.getBlockPos());
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(CABLE));
 		Matrix4f m = ms.last().pose();
-		for (int[] pr : pairs) {
-			Vec3 a = levels.get(level[pr[0]]).toGlobalVector(VecHelper.getCenterOf(local.get(pr[0])), pt);
-			Vec3 b = levels.get(level[pr[1]]).toGlobalVector(VecHelper.getCenterOf(local.get(pr[1])), pt);
+		double[] lengths = new double[pairs.size()];
+		for (int i = 0; i < pairs.size(); i++) {
+			int[] pr = pairs.get(i);
+			Vec3 a = levels.get(level[pr[0]]).toGlobalVector(anchor(levels.get(level[pr[0]]), local.get(pr[0])), pt);
+			Vec3 b = levels.get(level[pr[1]]).toGlobalVector(anchor(levels.get(level[pr[1]]), local.get(pr[1])), pt);
+			lengths[i] = a.distanceTo(b);
 			cable(vc, m, be, a, b, origin);
+		}
+		// the drums at both ends turn as the cable pays out / hauls in (luffing, slewing, extension)
+		VertexConsumer dv = buffers.getBuffer(RenderType.entityCutoutNoCull(DRUM));
+		for (int i = 0; i < pairs.size(); i++) {
+			int[] pr = pairs.get(i);
+			float turn = (float) CraneCableMath.drumTurns(lengths[i], DRUM_RADIUS);
+			drum(dv, m, be, levels.get(level[pr[0]]), local.get(pr[0]), turn, pt, origin);
+			drum(dv, m, be, levels.get(level[pr[1]]), local.get(pr[1]), -turn, pt, origin);
+		}
+	}
+
+	/**
+	 * Where the cable meets a sheave, structure-local: on the drum itself, never the block centre (which ran the cable
+	 * through the boom head and the boom's top, user 11-03: "穿模了"). A sheave: the drum's top (5 px above the centre).
+	 * A boom head: the drum's rear-top, where a cable coming in from behind and above touches it (drum axle 1 px up and
+	 * 6 px forward of the centre, radius 5, at 45 deg up-back: 4.5 px up, 2.5 px forward) - the hood leaves that open.
+	 */
+	static Vec3 anchor(AbstractContraptionEntity n, BlockPos local) {
+		Vec3 c = VecHelper.getCenterOf(local);
+		StructureBlockInfo info = n.getContraption() == null ? null : n.getContraption().getBlocks().get(local);
+		if (info == null || !CraneCableSheaveBlock.isSheave(info.state())) {
+			return c;
+		}
+		if (info.state().getBlock() instanceof com.yourname.radaraddon.crane.CraneBoomHeadBlock) {
+			Vec3 fwd = Vec3.atLowerCornerOf(info.state().getValue(CraneCableSheaveBlock.FACING).getNormal());
+			return c.add(0.0, HEAD_UP, 0.0).add(fwd.scale(HEAD_FORWARD));
+		}
+		return c.add(0.0, DRUM_UP, 0.0);
+	}
+
+	/** Anchor offsets (blocks): sheave drum top; boom head hood top over its drum. */
+	static final double DRUM_UP = 5.0 / 16.0, HEAD_UP = 4.5 / 16.0, HEAD_FORWARD = 2.5 / 16.0;
+	/** Rope socket at each cable end: a short, thicker sleeve, so the rope ends in a fitting instead of a cut. */
+	static final double SOCKET_HALF = 0.075, SOCKET_LENGTH = 0.22;
+
+	/** Drum radius (blocks) of both block models, and the overlay's flat-to-centre distance (just outside the model). */
+	static final double DRUM_RADIUS = 5.0 / 16.0, DRUM_SKIN = 5.75 / 16.0;
+
+	/**
+	 * The turning skin of a sheave's / boom head's drum: a regular octagonal prism just outside the model's drum, its
+	 * rope-groove texture scrolled by {@code turns} (whole turns wrap), so the drum is seen to turn with the cable.
+	 * Drum axle across the block's FACING; centre at the block centre (sheave) or 1 px up, 6 px forward (boom head).
+	 */
+	private static void drum(VertexConsumer vc, Matrix4f m, OrdinanceTelBlockEntity be, AbstractContraptionEntity n,
+			BlockPos local, float turns, float pt, Vec3 origin) {
+		StructureBlockInfo info = n.getContraption() == null ? null : n.getContraption().getBlocks().get(local);
+		if (info == null || !CraneCableSheaveBlock.isSheave(info.state())) {
+			return;
+		}
+		net.minecraft.core.Direction facing = info.state().getValue(CraneCableSheaveBlock.FACING);
+		boolean head = info.state().getBlock() instanceof com.yourname.radaraddon.crane.CraneBoomHeadBlock;
+		Vec3 fwd = Vec3.atLowerCornerOf(facing.getNormal());
+		Vec3 axis = Vec3.atLowerCornerOf(facing.getClockWise().getNormal());
+		Vec3 c = VecHelper.getCenterOf(local);
+		if (head) {
+			c = c.add(0.0, 1.0 / 16.0, 0.0).add(fwd.scale(6.0 / 16.0));
+		}
+		double half = (head ? 5.0 : 4.0) / 16.0;
+		double r = DRUM_SKIN / Math.cos(Math.PI / 8);
+		Vec3 world = n.toGlobalVector(c, pt);
+		int light = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(world.x, world.y, world.z));
+		float off = turns - (float) Math.floor(turns);
+		for (int k = 0; k < 8; k++) {
+			double a0 = Math.PI / 8 + k * Math.PI / 4, a1 = a0 + Math.PI / 4;
+			Vec3 r0 = fwd.scale(Math.cos(a0) * r).add(0.0, Math.sin(a0) * r, 0.0);
+			Vec3 r1 = fwd.scale(Math.cos(a1) * r).add(0.0, Math.sin(a1) * r, 0.0);
+			Vec3 p00 = n.toGlobalVector(c.add(r0).add(axis.scale(-half)), pt).subtract(origin);
+			Vec3 p01 = n.toGlobalVector(c.add(r0).add(axis.scale(half)), pt).subtract(origin);
+			Vec3 p11 = n.toGlobalVector(c.add(r1).add(axis.scale(half)), pt).subtract(origin);
+			Vec3 p10 = n.toGlobalVector(c.add(r1).add(axis.scale(-half)), pt).subtract(origin);
+			Vec3 nrm = p01.subtract(p00).cross(p10.subtract(p00)).normalize();
+			float v0 = off + k / 8.0F, v1 = off + (k + 1) / 8.0F;
+			vertex(vc, m, p00, 0.0F, v0, light, nrm);
+			vertex(vc, m, p01, 1.0F, v0, light, nrm);
+			vertex(vc, m, p11, 1.0F, v1, light, nrm);
+			vertex(vc, m, p10, 0.0F, v1, light, nrm);
 		}
 	}
 
@@ -106,6 +186,18 @@ public final class CraneCableRenderer {
 		Vec3 t = d.scale(1.0 / len);
 		Vec3 s1 = t.cross(Math.abs(t.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize().scale(CraneCableMath.HALF_WIDTH);
 		Vec3 s2 = t.cross(s1).normalize().scale(CraneCableMath.HALF_WIDTH);
+		// rope sockets at both ends
+		int endLight = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(a.x, a.y, a.z));
+		Vec3 q1 = s1.normalize().scale(SOCKET_HALF), q2 = s2.normalize().scale(SOCKET_HALF);
+		Vec3[] sock = {q1.add(q2), q1.subtract(q2), q1.reverse().subtract(q2), q1.reverse().add(q2)};
+		for (Vec3 end : new Vec3[] {a, b}) {
+			Vec3 dir = end == a ? t : t.reverse();
+			Vec3 e0 = end.subtract(origin), e1 = end.add(dir.scale(Math.min(SOCKET_LENGTH, len / 3))).subtract(origin);
+			for (int k = 0; k < 4; k++) {
+				Vec3 c0 = sock[k], c1 = sock[(k + 1) % 4];
+				quad(vc, m, e0.add(c0), e0.add(c1), e1.add(c1), e1.add(c0), 0.25F, endLight, c0.add(c1).normalize());
+			}
+		}
 		int pieces = CraneCableMath.pieces(len);
 		for (int i = 0; i < pieces; i++) {
 			double u0 = len * i / pieces, u1 = len * (i + 1) / pieces;
