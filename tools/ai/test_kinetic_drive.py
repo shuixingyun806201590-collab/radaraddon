@@ -71,6 +71,14 @@ public class DriveHarness {
         ok(eq(KineticDriveMath.aimStep(100, 256, 180), 9), "aim capped by the turret's max slew");
         ok(KineticDriveMath.direction(3) == 1 && KineticDriveMath.direction(-0.5f) == -1 && KineticDriveMath.direction(0) == 0, "direction");
         ok(KineticDriveMath.STRESS_IMPACT == 4.0f, "stress like Create's mechanical bearing (4 SU/RPM)");
+        // LIFT-3: hoist drive stress grows a little with the load, no cap; nothing odd for no / bad load
+        ok(eq(KineticDriveMath.driveStress(0), 4) && eq(KineticDriveMath.driveStress(-5), 4)
+                && eq(KineticDriveMath.driveStress(Double.NaN), 4) && eq(KineticDriveMath.driveStress(Double.POSITIVE_INFINITY), 4),
+                "no load: the bearing default");
+        ok(eq(KineticDriveMath.driveStress(100000), 6.5) && KineticDriveMath.driveStress(100000) - 4 <= 2.5f + 1e-4,
+                "100 t adds at most 2.5 SU/RPM");
+        ok(eq(KineticDriveMath.driveStress(2000), 4.05) && KineticDriveMath.driveStress(1e7) > KineticDriveMath.driveStress(1e6)
+                && eq(KineticDriveMath.driveStress(1e7), 254), "grows with the load, no limit");
         System.out.println("HARNESS fails=" + fails);
     }
 }
@@ -82,6 +90,9 @@ MUTATIONS = [
     ("piston rate wrong", "return Math.min(Math.abs(rpm) / 512.0F * 20.0F, max);", "return Math.min(Math.abs(rpm) / 256.0F * 20.0F, max);"),
     ("free turning ignores limits", "if (!limited) {\n\t\t\treturn step;", "if (true) {\n\t\t\treturn step;"),
     ("aim ignores the shaft", "float cap = degPerSecond(rpm, maxDps) / 20.0F;", "float cap = maxDps / 20.0F;"),
+    ("hoist stress ignores load", "return STRESS_IMPACT + (float) (HOIST_STRESS_PER_10T * loadKg / 10000.0);", "return STRESS_IMPACT;"),
+    ("hoist stress per kg not per 10 t", "HOIST_STRESS_PER_10T * loadKg / 10000.0", "HOIST_STRESS_PER_10T * loadKg / 1000.0"),
+    ("hoist stress capped", "return STRESS_IMPACT + (float) (HOIST_STRESS_PER_10T * loadKg / 10000.0);", "return STRESS_IMPACT + (float) Math.min(1.0, HOIST_STRESS_PER_10T * loadKg / 10000.0);"),
     ("direction flipped", "return rpm > 0.0F ? 1 : rpm < 0.0F ? -1 : 0;", "return rpm > 0.0F ? -1 : rpm < 0.0F ? 1 : 0;"),
 ]
 
@@ -162,7 +173,17 @@ check("float rpm = getSpeed();" in tk and "if (rpm == 0.0F && lastRpm == 0.0F) {
 ft = DBE.split("public static BlockPos findTurret(", 1)[1].split("\n\t}\n", 1)[0]
 check("seen.size() <= MAX_CHAIN" in ft and "level.isLoaded(n)" in ft and "instanceof OrdinanceTelBlockEntity" in ft
       and "CraneDriveBlock.isDrive(" in ft, "links to a touching turret, or through touching drives (bounded, loaded chunks only)")
-check("KineticDriveMath.STRESS_IMPACT" in body(DBE, "public float calculateStressApplied() {"), "drive takes stress")
+csd = body(DBE, "public float calculateStressApplied() {")
+check("private float stressImpact = KineticDriveMath.STRESS_IMPACT;" in DBE and "return stressImpact;" in csd
+      and "this.lastStressApplied = stressImpact;" in csd, "drive takes stress (bearing default until a load says otherwise)")
+check("level.isClientSide() && lastStressApplied > 0.0F" in csd, "client goggles show the server's figure (Create syncs AddedStress)")
+rs = body(DBE, "private void refreshStress(")
+check("channel() == CraneDriveChannel.HOIST" in rs and "CraneLiftOps.liftedMass(level, tel)" in rs
+      and "KineticDriveMath.driveStress(load)" in rs and "getOrCreateNetwork().updateStressFor(this, next);" in rs
+      and "0.05F * Math.max(stressImpact" in rs and "OrdinanceTelNestOps.warnDrive(t);" in rs,
+      "LIFT-3: hoist channel stress follows the load; network told only on a change over 5%")
+check("--stressCooldown <= 0" in tk and "refreshStress(tel);" in tk and tk.index("refreshStress(tel);") < tk.index("float rpm = getSpeed();"),
+      "stress refreshed once a second, also while the shaft stands")
 dc = body(OPS, "public static void driveChannel(")
 check("case LUFF -> ctrl.luff();" in dc and "case BOOM -> ctrl.boom();" in dc and "case HOIST -> ctrl.hoist();" in dc
       and "case TURRET -> !ctrl.boom() && !ctrl.hoist() && !ctrl.luff() && !ctrl.cargo();" in dc, "each channel picks its levels; cargo never")

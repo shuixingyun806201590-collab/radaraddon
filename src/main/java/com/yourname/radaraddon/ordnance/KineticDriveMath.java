@@ -54,4 +54,18 @@ public final class KineticDriveMath {
 	public static int direction(float rpm) {
 		return rpm > 0.0F ? 1 : rpm < 0.0F ? -1 : 0;
 	}
+
+	/** LIFT-3: extra stress (SU per RPM) per 10 t hanging from the hooks a hoist drive works (user: 别太大, no limit). */
+	public static final float HOIST_STRESS_PER_10T = 0.25F;
+
+	/**
+	 * Stress impact (SU per RPM) of a drive block with {@code loadKg} hanging from its hooks (0 for the other channels):
+	 * the bearing default plus a small share of the load, no cap. 100 t adds 2.5.
+	 */
+	public static float driveStress(double loadKg) {
+		if (!(loadKg > 0.0) || !Double.isFinite(loadKg)) {
+			return STRESS_IMPACT;
+		}
+		return STRESS_IMPACT + (float) (HOIST_STRESS_PER_10T * loadKg / 10000.0);
+	}
 }

@@ -23,18 +23,22 @@ import java.util.Set;
  * Turret drive (KD-1): a Create stress consumer that turns its shaft speed into commands for one channel of the
  * turret tree it is linked to (server). Speed != 0: every level of the channel heads for the limit on that side at a
  * speed from the RPM (Create bearing / piston rates); speed back to 0: they hold once, after which the seat keys and
- * the GUI work again. Top-level class.
+ * the GUI work again. Stress: Create's bearing default; on the hoist channel plus a little per tonne hanging from the
+ * hooks (LIFT-3, refreshed once a second, the network told only on a change over 5%). Top-level class.
  */
 public class CraneDriveBlockEntity extends KineticBlockEntity {
 
 	/** Most drive blocks walked through to find the turret. */
 	static final int MAX_CHAIN = 16;
 	private static final int RELINK_TICKS = 20;
+	private static final int STRESS_REFRESH_TICKS = 20;
 
 	@Nullable
 	private BlockPos linked;
 	private int relink;
 	private float lastRpm;
+	private float stressImpact = KineticDriveMath.STRESS_IMPACT;
+	private int stressCooldown;
 
 	public CraneDriveBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -46,8 +50,12 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 
 	@Override
 	public float calculateStressApplied() {
-		this.lastStressApplied = KineticDriveMath.STRESS_IMPACT;
-		return KineticDriveMath.STRESS_IMPACT;
+		if (level != null && level.isClientSide() && lastStressApplied > 0.0F) {
+			// goggles: the load is only known on the server; Create syncs its figure (network tag AddedStress)
+			return lastStressApplied;
+		}
+		this.lastStressApplied = stressImpact;
+		return stressImpact;
 	}
 
 	public CraneDriveChannel channel() {
@@ -65,12 +73,16 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 			linked = findTurret(level, worldPosition);
 			relink = RELINK_TICKS;
 		}
+		OrdinanceTelBlockEntity tel = linked != null && level.getBlockEntity(linked) instanceof OrdinanceTelBlockEntity t ? t : null;
+		if (--stressCooldown <= 0) {
+			stressCooldown = STRESS_REFRESH_TICKS;
+			refreshStress(tel);
+		}
 		float rpm = getSpeed();
 		if (rpm == 0.0F && lastRpm == 0.0F) {
 			return;
 		}
 		lastRpm = rpm;
-		OrdinanceTelBlockEntity tel = linked != null && level.getBlockEntity(linked) instanceof OrdinanceTelBlockEntity t ? t : null;
 		if (tel == null || !tel.taov$isAssembled()) {
 			return;
 		}
@@ -78,6 +90,27 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 			OrdinanceTelNestOps.driveChannel(tel.getMovedContraption(), channel(), rpm);
 		} catch (Throwable t) {
 			OrdinanceTelNestOps.warnDrive(t);
+		}
+	}
+
+	/** LIFT-3: the hoist channel's stress follows the load hanging from the hooks; the other channels stay at the default. */
+	private void refreshStress(@Nullable OrdinanceTelBlockEntity tel) {
+		double load = 0.0;
+		if (channel() == CraneDriveChannel.HOIST && tel != null && tel.taov$isAssembled()) {
+			try {
+				load = CraneLiftOps.liftedMass(level, tel);
+			} catch (Throwable t) {
+				OrdinanceTelNestOps.warnDrive(t);
+			}
+		}
+		float next = KineticDriveMath.driveStress(load);
+		if (Math.abs(next - stressImpact) <= 0.05F * Math.max(stressImpact, 1.0E-3F)) {
+			return;
+		}
+		stressImpact = next;
+		lastStressApplied = next;
+		if (hasNetwork()) {
+			getOrCreateNetwork().updateStressFor(this, next);
 		}
 	}
 
