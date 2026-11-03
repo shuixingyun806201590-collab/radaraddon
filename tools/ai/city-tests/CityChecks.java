@@ -102,7 +102,7 @@ public final class CityChecks {
     static final java.util.Map<String, Integer> PROVINCE = java.util.Map.of("plain", 0, "hill", 1, "coast", 2, "riverside", 0, "mc-river", 1, "mc-river-hills", 2, "mc-coast", 0, "mc-hills", 1, "valley", 3);
     static final java.util.Map<String, String> KIND = java.util.Map.of("plain", "market", "hill", "fortress", "coast", "market", "riverside", "trade", "mc-river", "trade", "mc-river-hills", "trade", "mc-coast", "market", "mc-hills", "fortress", "valley", "industry");
     /** CITY-14 (user 11-03 "那就默认每个城都有个港口就行"): the towns on the sea - a harbour and a lighthouse besides their kind's works. */
-    static final java.util.Set<String> SEA = java.util.Set.of("coast", "mc-coast");
+    static final java.util.Set<String> SEA = java.util.Set.of("coast", "mc-coast", "mc-hills");   // CITY-16: mc-hills at radius 174 reaches the coast
 
     /** The towns' seed (dev: CITY_SEED gives another town on the same site). */
     static final long SEED = System.getenv("CITY_SEED") != null ? Long.parseLong(System.getenv("CITY_SEED")) : 1234;
@@ -204,9 +204,18 @@ public final class CityChecks {
      */
     static void fort(Scene s, CityParams p, CityPlan plan) {
         String n = s.name;
+        // the rim band the fort may stand in (CITY-16, radius 174 on mc-hills: the band runs up mountains too steep for any fort): its
+        // allowed directions (60 off the entry, 40 off the far side) and ground no rougher than the fort's 24 over 24 blocks
         java.util.List<Integer> band = new java.util.ArrayList<>();
         for (int x = s.cx - p.radius; x <= s.cx + p.radius; x += 3)
-            for (int z = s.cz - p.radius; z <= s.cz + p.radius; z += 3) { double d = Math.hypot(x - s.cx, z - s.cz); if (d >= p.radius - 28 && d <= p.radius && !s.wet(x, z)) band.add(s.ground(x, z)); }
+            for (int z = s.cz - p.radius; z <= s.cz + p.radius; z += 3) {
+                double d = Math.hypot(x - s.cx, z - s.cz), an = Math.atan2(z - s.cz, x - s.cx);
+                if (d < p.radius - 28 || d > p.radius || s.wet(x, z)) continue;
+                if (Math.abs(Math.IEEEremainder(an - s.entry, 2 * Math.PI)) < Math.toRadians(60) || Math.abs(Math.IEEEremainder(an - s.entry - Math.PI, 2 * Math.PI)) < Math.toRadians(40)) continue;
+                int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+                for (int i = -12; i <= 12; i += 6) for (int j = -12; j <= 12; j += 6) { int g = s.ground(x + i, z + j); lo = Math.min(lo, g); hi = Math.max(hi, g); }
+                if (hi - lo <= 24) band.add(s.ground(x, z));
+            }
         java.util.Collections.sort(band);
         int p75 = band.isEmpty() ? 0 : band.get(band.size() * 3 / 4);
         int onIt = 0, ring = 0, whole = 0, broken = 0, revet = 0;
@@ -371,6 +380,7 @@ public final class CityChecks {
     static void gates(Scene s, CityParams p, CityPlan plan) {
         String n = s.name;
         CityInteriorChecks.scene(n, plan);          // CITY-15: doors get through, stairs climb, turned houses have stairs and rooms
+        CityJoinChecks.gates(s, p, plan);           // CITY-16: streets joined with slabs and paving, no earth faces, no door over a drop
         check(!plan.streets.isEmpty() && plan.houses.size() >= (n.equals("plain") ? 20 : 8), n + ": a town (streets " + plan.streets.size() + ", houses " + plan.houses.size() + ")");
         // CITY-4 density (integration review: "a one-street village, far from the Rotterdam prototype"): closed blocks, terraces
         if (n.equals("plain")) {

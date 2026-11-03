@@ -157,7 +157,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 19;  // CITY-15: furnished templates, turned houses with stairs and rooms, doors in straight walls, back doors onto walls walled up
+    public static final int VERSION = 20;  // CITY-16: junctions paved, step slabs network-wide, masonry faces, doors over a drop walled up, radius 120 (CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -233,11 +233,15 @@ public final class CityPlanner {
         }
         spanBridges();
         for (Runnable r : later) r.run();
+        // CITY-16 (user 11-03 screenshots: "路与路之间的衔接不是很好", doors on a hill above a strip of earth and grass steps): the
+        // pockets between streets and the strips between a street and a raised lot paved, every one-block rise of the network slabbed
+        if (!p.mut(CityParams.MUT_ROUGH_JOINS)) plan.log.add("joins " + joins() + ", step slabs " + stepSlabs());
         blend();
+        if (!p.mut(CityParams.MUT_ROUGH_JOINS)) plan.log.add("masonry faces " + faces());
         plan.log.add("gardens " + gardens());
         lamps(hw);
         // CITY-15: a door left against a wall (a lot cut back to its block: the back door on the next lot's wall) is walled up
-        if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) plan.log.add("doors walled up " + CityInteriors.backDoors(plan));
+        if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) plan.log.add("doors walled up " + CityInteriors.backDoors(plan, p.mut(CityParams.MUT_ROUGH_JOINS) ? null : this::g));
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
     }
 
@@ -3681,6 +3685,131 @@ public final class CityPlanner {
                 plan.set(x, lev + 2, z, "minecraft:stone_brick_wall");
                 plan.set(x, lev + 3, z, "minecraft:lantern[hanging=false]");
             }
+    }
+
+    // ------------------------------------------------------------------ joins (CITY-16)
+
+    /**
+     * CITY-16 (user 11-03, screenshot: a side street meeting the main street over a corner of bare earth): a dry cell in the town
+     * that is not built on, with streets on two sides of it (a pocket at a junction, a slot between two streets) or with a street on
+     * one side and a lot standing higher on another (the strip between a pavement and a house above it, graded to grass steps before),
+     * is paved as pavement at the level that suits its street neighbours best. Four rounds (a paved pocket may close the next one).
+     * Returns the cells paved.
+     */
+    private int joins() {
+        int n = 0;
+        Set<Long> houses = new HashSet<>();                    // every house's and landmark's ground (a landmark's cells are not lots)
+        for (CityPlan.House hs : plan.houses) {
+            if (hs.cells != null) houses.addAll(hs.cells);
+            else for (int x = hs.rect[0]; x <= hs.rect[2]; x++) for (int z = hs.rect[1]; z <= hs.rect[3]; z++) houses.add(CityPlan.cell(x, z));
+        }
+        for (int round = 0; round < 4; round++) {          // a few rounds: a paved pocket may close the next one, never far
+            Map<Long, Integer> add = new HashMap<>();
+            for (Map.Entry<Long, Integer> e : new ArrayList<>(plan.street.entrySet())) {
+                int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey());
+                for (int[] d : CityAngled.STEP) {
+                    int qx = x + d[0], qz = z + d[1];
+                    long q = CityPlan.cell(qx, qz);
+                    if (add.containsKey(q) || fixed.containsKey(q) || lots.contains(q) || houses.contains(q) || !inside(qx, qz) || wet(qx, qz) || fortZone.contains(q) || plan.ponds.contains(q)) continue;
+                    if (taken.contains(q) && built(qx, qz, e.getValue())) continue;   // set aside and used (a tree, a monument); set aside and left empty: paved
+                    List<Integer> streets = new ArrayList<>();
+                    int lotAbove = 0;
+                    for (int[] d2 : CityAngled.STEP) {
+                        long m = CityPlan.cell(qx + d2[0], qz + d2[1]);
+                        Integer sl = plan.street.get(m);
+                        if (sl != null) streets.add(sl);
+                        else if (lots.contains(m)) { Integer fl = fixed.get(m); if (fl != null) lotAbove = Math.max(lotAbove, fl); }
+                    }
+                    if (streets.isEmpty()) continue;
+                    int lo = java.util.Collections.min(streets), hi = java.util.Collections.max(streets);
+                    // the middle of its neighbours where that is a step of one either way, else level with the lower one (always joined
+                    // to a street it touches; the higher side stands over it on a masonry face)
+                    int lev = hi - lo <= 2 ? (lo + hi) / 2 : lo;
+                    int gr = g(qx, qz);
+                    // a slot between streets on opposite sides; a corner where streets of different levels meet (the notches of a
+                    // street's stepped edge stay graded ground: paving them only made the next notch, round after round)
+                    boolean slot = (plan.street.containsKey(CityPlan.cell(qx + 1, qz)) && plan.street.containsKey(CityPlan.cell(qx - 1, qz)))
+                            || (plan.street.containsKey(CityPlan.cell(qx, qz + 1)) && plan.street.containsKey(CityPlan.cell(qx, qz - 1)));
+                    boolean corner = streets.size() >= 2 && hi != lo;
+                    boolean strip = lotAbove > lo;
+                    if (!slot && !corner && !strip) continue;
+                    if (gr - lev > p.blendCut || lev - gr > p.blendFill) continue;   // a deep hole or a tower of fill: left to the grading
+                    add.put(q, lev);
+                }
+            }
+            for (Map.Entry<Long, Integer> e : add.entrySet()) { pave(e.getKey(), e.getValue()); n++; }
+            if (add.isEmpty()) break;
+        }
+        return n;
+    }
+
+    /** Something the plan builds stands in the column (not just air or earth), from below the street level beside it up. */
+    private boolean built(int x, int z, int lev) {
+        int gr = g(x, z);
+        for (int y = Math.min(gr, lev) - 2; y <= Math.max(gr, lev) + 12; y++) {
+            String b = plan.get(x, y, z);
+            if (b != null && !CityPlan.AIR.equals(b) && !b.equals("minecraft:dirt") && !b.startsWith("minecraft:grass_block")) return true;
+        }
+        return false;
+    }
+
+    /** CITY-16: every one-block rise between two street cells gets a slab on the lower one (where nothing stands there), whichever street was laid first. */
+    private int stepSlabs() {
+        int n = 0;
+        for (Map.Entry<Long, Integer> e : plan.street.entrySet()) {
+            int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey()), lev = e.getValue();
+            String above = plan.get(x, lev + 1, z);
+            if (above != null && !CityPlan.AIR.equals(above)) continue;
+            for (int[] d : CityAngled.STEP) {
+                Integer nb = plan.street.get(CityPlan.cell(x + d[0], z + d[1]));
+                if (nb != null && nb == lev + 1) { plan.set(x, lev + 1, z, "minecraft:smooth_stone_slab[type=bottom]"); n++; break; }
+            }
+        }
+        return n;
+    }
+
+    /**
+     * CITY-16: where a street or a lot stands two or more above the ground or street beside it, its own column shows that face: the
+     * earth in it (the ground it was cut into, the dirt fill under a junction) is faced with masonry down to the lower side, and a
+     * pavement over a drop of three or more gets a railing. Returns the blocks faced.
+     */
+    private int faces() {
+        int n = 0;
+        for (Map.Entry<Long, Integer> e : fixed.entrySet()) {
+            long c = e.getKey();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), top = e.getValue();
+            if (!inside(x, z) || t.wet(x, z)) continue;
+            Integer kind = plan.streetKind.get(c);
+            int lowest = top;
+            for (int[] d : CityAngled.STEP) {
+                int qx = x + d[0], qz = z + d[1];
+                long q = CityPlan.cell(qx, qz);
+                if (t.wet(qx, qz) || plan.ponds.contains(q)) continue;   // a quay or a basin has its own walls (water itself, not ground set aside)
+                Integer hq = h.get(q);
+                int s = hq != null ? hq : g(qx, qz);
+                lowest = Math.min(lowest, s);
+            }
+            if (lowest > top - 2) continue;
+            for (int y = lowest + 1; y < top; y++) {
+                String b = plan.get(x, y, z);
+                boolean earth = b == null ? y <= g(x, z) : b.equals("minecraft:dirt") || b.startsWith("minecraft:grass_block") || b.equals("minecraft:coarse_dirt");
+                if (!earth) continue;
+                plan.set(x, y, z, y <= sea + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
+                n++;
+            }
+            if (kind != null && kind == 1 && lowest <= top - 3 && !lots.contains(c)) {
+                // a railing only at the edge of a paved area (three paved neighbours: never across a one-wide path), never beside a door
+                int paved = 0;
+                boolean door = false;
+                for (int[] d : CityAngled.STEP) {
+                    if (plan.street.containsKey(CityPlan.cell(x + d[0], z + d[1]))) paved++;
+                    for (int dy = 1; dy <= 2; dy++) { String b = plan.get(x + d[0], top + dy, z + d[1]); if (b != null && b.contains("_door[")) door = true; }
+                }
+                String above = plan.get(x, top + 1, z);
+                if (paved >= 3 && !door && (above == null || CityPlan.AIR.equals(above))) plan.set(x, top + 1, z, "minecraft:stone_brick_wall");
+            }
+        }
+        return n;
     }
 
     // ------------------------------------------------------------------ helpers

@@ -179,6 +179,13 @@ public final class CityInteriors {
         }
     }
 
+    /** Something to stand on at (x, y, z): a plan block, or the ground where the plan has nothing. */
+    static boolean under(CityPlan plan, java.util.function.IntBinaryOperator ground, int x, int y, int z) {
+        String b = plan.get(x, y, z);
+        if (b == null) return y <= ground.applyAsInt(x, z);
+        return solid(b) || b.contains("_slab[") || b.contains("_stairs[");
+    }
+
     static double centre(Set<Long> inside, long c) {
         double sx = 0, sz = 0;
         for (long q : inside) { sx += CityPlan.cellX(q); sz += CityPlan.cellZ(q); }
@@ -280,23 +287,43 @@ public final class CityInteriors {
     }
 
     /**
-     * The cell just inside a landmark's door (a round wall is two blocks thick where its ring crosses a grid diagonal): cleared two
-     * high when it is wall with the room beyond it, so the door does not open onto masonry.
+     * A landmark's door and the way in behind it: a round plan put the door cell on a grid step just outside its ring (no door was
+     * set there, CITY-16 mc-river-hills windmill) or the ring two blocks thick where it crosses a grid diagonal (the door opened onto
+     * masonry). The door is set where it is missing, and the cells behind it cleared two high, up to two deep, until the room.
      */
     static void doorway(CityPlan plan, int x, int y, int z, int facing) {
-        int[] in = STEP[(facing + 2) % 4];
-        int ix = x + in[0], iz = z + in[1];
-        if (!solid(plan.get(ix, y, iz)) && !solid(plan.get(ix, y + 1, iz))) return;
-        if (!open(plan.get(ix + in[0], y, iz + in[1])) || !solid(plan.get(ix, y - 1, iz))) return;
-        plan.set(ix, y, iz, CityPlan.AIR);
-        plan.set(ix, y + 1, iz, CityPlan.AIR);
+        String d = plan.get(x, y, z);
+        int[] in = STEP[(facing + 2) % 4], lat = STEP[(facing + 1) % 4];
+        boolean porch = d == null || !d.contains("_door[");
+        if (porch) {
+            for (int dy = 0; dy <= 1; dy++)
+                plan.set(x, y + dy, z, "minecraft:dark_oak_door[facing=" + DIRS[(facing + 2) % 4] + ",half=" + (dy == 0 ? "lower" : "upper") + ",hinge=left,open=false]");
+            if (!solid(plan.get(x, y - 1, z))) plan.set(x, y - 1, z, "minecraft:stone_bricks");
+        }
+        int ix = x, iz = z;
+        for (int k = 0; k < 2; k++) {
+            if (porch) frame(plan, ix, y, iz, lat);           // a door set out of its ring: walled at its sides, a little porch to the ring
+            ix += in[0]; iz += in[1];
+            if (!solid(plan.get(ix, y, iz)) && !solid(plan.get(ix, y + 1, iz))) return;   // the room
+            if (!solid(plan.get(ix, y - 1, iz))) return;
+            plan.set(ix, y, iz, CityPlan.AIR);
+            plan.set(ix, y + 1, iz, CityPlan.AIR);
+        }
+    }
+
+    /** The open cells on both sides of (x, z), two high, walled (with a cap over the porch). */
+    static void frame(CityPlan plan, int x, int y, int z, int[] lat) {
+        for (int sgn = -1; sgn <= 1; sgn += 2)
+            for (int dy = 0; dy <= 2; dy++)
+                if (!solid(plan.get(x + lat[0] * sgn, y + dy, z + lat[1] * sgn))) plan.set(x + lat[0] * sgn, y + dy, z + lat[1] * sgn, "minecraft:stone_bricks");
+        if (!solid(plan.get(x, y + 2, z))) plan.set(x, y + 2, z, "minecraft:stone_brick_slab[type=bottom]");
     }
 
     /**
      * A door with something solid right before or behind it (feet or head): walled up with the wall beside it, but a house's street
      * door. Returns the doors walled up.
      */
-    static int backDoors(CityPlan plan) {
+    static int backDoors(CityPlan plan, java.util.function.IntBinaryOperator ground) {
         Set<Long> street = new HashSet<>();
         for (CityPlan.House h : plan.houses) street.add(key(h.doorX, h.doorY, h.doorZ));
         List<int[]> doors = new ArrayList<>();
@@ -309,11 +336,16 @@ public final class CityInteriors {
             for (int k = 0; k < 4; k++) if (s.contains("facing=" + DIRS[k])) f = k;
             if (f < 0) continue;
             boolean blocked = false;
-            for (int sgn = -1; sgn <= 1; sgn += 2)
+            for (int sgn = -1; sgn <= 1; sgn += 2) {
+                int ax = p[0] + STEP[f][0] * sgn, az = p[2] + STEP[f][1] * sgn;
                 for (int dy = 0; dy <= 1; dy++) {
-                    String b = plan.get(p[0] + STEP[f][0] * sgn, p[1] + dy, p[2] + STEP[f][1] * sgn);
+                    String b = plan.get(ax, p[1] + dy, az);
                     if (solid(b) && !b.contains("_slab[") && !b.contains("_stairs[") && !(b.contains("_carpet"))) blocked = true;
                 }
+                // CITY-16 (user 11-03 screenshot: a back door on a hill high over the street below): nothing to step out onto, the
+                // ground two or more below the threshold
+                if (ground != null && !under(plan, ground, ax, p[1] - 1, az) && !under(plan, ground, ax, p[1] - 2, az)) blocked = true;
+            }
             if (!blocked) continue;
             int[] lat = STEP[(f + 1) % 4];
             for (int dy = 0; dy <= 1; dy++) {
