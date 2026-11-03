@@ -32,6 +32,8 @@ public final class ProbeTrack {
 	double hurtTotal;
 	long terminalTick = -1;
 	long launchShip;
+	/** Early Warning CIWS hit count (CiwsBlockEntity.NBT_HITS) seen on the round. */
+	int ciwsHits;
 	final Set<Long> ships = new LinkedHashSet<>();
 
 	ProbeTrack(Entity e, String type, long tick, boolean fromDisk) {
@@ -56,6 +58,7 @@ public final class ProbeTrack {
 		}
 		if (startsCancelled > 0) return "START_CANCELLED";
 		if (terminalTick >= 0) return "TERMINAL_NO_START";
+		if (ciwsHits > 0) return "CIWS_KILLED";
 		if (reason == Entity.RemovalReason.KILLED) return "KILLED";
 		if (impacts > 0 && impactsCancelled >= impacts) return "IMPACTS_IGNORED";
 		if (impacts > 0) return "IMPACT_NO_BURST";

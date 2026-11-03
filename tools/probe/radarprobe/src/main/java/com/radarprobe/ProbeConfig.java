@@ -15,7 +15,7 @@ import java.util.Set;
 public final class ProbeConfig {
 	public static volatile boolean enabled = true;
 	/** Entity namespaces always tracked (projectile or not): our munitions, CBC shells, TAOV. */
-	public static volatile Set<String> namespaces = Set.of("radaraddon", "createbigcannons", "taov", "cbcmoreshells", "cbc_nukes");
+	public static volatile Set<String> namespaces = Set.of("radaraddon", "createbigcannons", "taov", "taov_core", "cbcmoreshells", "cbc_nukes");
 	/** Also track every other {@code Projectile} (vanilla arrows, other mods). */
 	public static volatile boolean allProjectiles = false;
 	/** Rotate the file above this size; stop writing after {@link #maxFiles} files of a session. */
@@ -52,6 +52,7 @@ public final class ProbeConfig {
 		if (ns != null) {
 			Set<String> s = new HashSet<>();
 			for (String x : ns.split(",")) if (!x.isBlank()) s.add(x.trim().toLowerCase(Locale.ROOT));
+			if (s.contains("taov")) s.add("taov_core"); // 1.1.0 files listed only the wrong TAOV namespace
 			namespaces = Set.copyOf(s);
 		}
 		allProjectiles = bool(p, "allProjectiles", allProjectiles);

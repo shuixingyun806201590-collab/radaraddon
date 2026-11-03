@@ -109,13 +109,14 @@ public final class ProbeEvents {
 		Entity e = event.getEntity();
 		Entity.RemovalReason why = e.getRemovalReason();
 		Vec3 p = e.position();
+		t.ciwsHits = Math.max(t.ciwsHits, e.getPersistentData().getInt("radar_ciws_hits"));
 		Json j = Json.of("end").n("t", tick).s("dim", dim(level)).s("type", t.type).n("id", t.id).s("uuid", t.uuid.toString())
 				.n("age", e.tickCount).n("ticksTracked", tick - t.spawnTick).s("reason", why == null ? "none" : why.name())
 				.s("verdict", t.verdict(why)).xyz("pos", p.x, p.y, p.z).xyz("lastVel", t.lastVel.x, t.lastVel.y, t.lastVel.z)
 				.d("maxSpeed", t.maxSpeed).d("flown", p.distanceTo(t.spawnPos))
 				.n("impacts", t.impacts).n("impactsCancelled", t.impactsCancelled).s("lastImpact", t.lastImpact)
 				.n("starts", t.starts).n("startsCancelled", t.startsCancelled).n("detonates", t.detonates).n("blocks", t.blocks)
-				.n("hurts", t.hurts).d("hurtTotal", t.hurtTotal).n("terminalTick", t.terminalTick)
+				.n("hurts", t.hurts).d("hurtTotal", t.hurtTotal).n("ciwsHits", t.ciwsHits).n("terminalTick", t.terminalTick)
 				.raw("ships", ships(t)).raw("nbt", nbt(e.getPersistentData()));
 		ProbeWriter.emit(j);
 	}
@@ -138,6 +139,7 @@ public final class ProbeEvents {
 				ProbeWriter.emit(Json.of("terminal_flag").n("t", tick).s("type", t.type).n("id", t.id).n("age", e.tickCount)
 						.xyz("pos", t.lastPos.x, t.lastPos.y, t.lastPos.z));
 			}
+			t.ciwsHits = Math.max(t.ciwsHits, tag.getInt("radar_ciws_hits"));
 			long ls = tag.getLong("launch_ship");
 			if (ls != t.launchShip) {
 				ProbeWriter.emit(Json.of("launch_ship").n("t", tick).s("type", t.type).n("id", t.id).n("age", e.tickCount)

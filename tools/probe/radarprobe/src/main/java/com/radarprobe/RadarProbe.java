@@ -39,8 +39,8 @@ public final class RadarProbe {
 		}
 		ProbeWriter.start(dir);
 		if (ProbeConfig.tapLog) ProbeLogTap.install();
-		ProbeWriter.emit(Json.of("session").s("probe", "1.1.0").s("earlyWarning", ProbeReflect.radaraddonVersion())
-				.s("vs", ModList.get().isLoaded("valkyrienskies") ? "yes" : "no").s("taov", ModList.get().isLoaded("taov") ? "yes" : "no")
+		ProbeWriter.emit(Json.of("session").s("probe", "1.1.1").s("earlyWarning", ProbeReflect.radaraddonVersion())
+				.s("vs", ModList.get().isLoaded("valkyrienskies") ? "yes" : "no").s("taov", ProbeReflect.taovLoaded() ? "yes" : "no")
 				.s("cbc", ModList.get().isLoaded("createbigcannons") ? "yes" : "no").s("config", ProbeConfig.describe())
 				.n("wallMs", System.currentTimeMillis()));
 		LOGGER.info("[radarprobe] recording to {} ({})", dir, ProbeConfig.describe());

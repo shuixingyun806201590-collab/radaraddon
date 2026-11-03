@@ -1,4 +1,4 @@
-# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁）
+# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁；1.1.1 修 TAOV 识别 taov_core、加 CIWS_KILLED）
 
 独立小 mod，**只装在服务端**（客户端不用装也能进）。它只记录、不改任何游戏行为，用来查"投射物到了没效果 / 事件被取消 / 伤害为 0 / AI 不掉血"。
 
@@ -7,11 +7,11 @@
 cd D:\5
 .\gradlew.bat -p tools\probe\radarprobe reobfJar --offline
 ```
-产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.0.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
+产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.1.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
 
 ## 输出
 - `<服务端目录>/radar/probe-<启动时间>.jsonl`，一行一个事件；超过 64 MB 自动换文件（最多 8 个）。写盘在后台线程，tick 里只排队。
-- `<服务端目录>/radar/probe.properties`：首次启动自动生成。可改 `enabled`、`namespaces`（默认 radaraddon,createbigcannons,taov,cbcmoreshells,cbc_nukes）、`allProjectiles`、`trackEvery`、`nearRadius`、`hpAfterTicks`、`tapLog`。改完重启服务端。
+- `<服务端目录>/radar/probe.properties`：首次启动自动生成。可改 `enabled`、`namespaces`（默认 radaraddon,createbigcannons,taov,taov_core,cbcmoreshells,cbc_nukes）、`allProjectiles`、`trackEvery`、`nearRadius`、`hpAfterTicks`、`tapLog`。改完重启服务端。
 - 命令（OP 2 级）：`/radarprobe status`；`/radarprobe mark 现在打AI飞机`——在文件里留一个时间标记，方便对照。
 
 ## HF-1 热补丁（1.1.0）
@@ -32,7 +32,7 @@ cd D:\5
 | `end` | 移除：原因（DISCARDED/KILLED/UNLOADED…）、**结论 verdict**、命中/爆炸计数、本模组 NBT 标记 |
 | `log` | Early Warning 自己的诊断行（`[terminal]`、`[weapon-destruction]`、`[fleet-burst]`、`ai-combat-mass`…），按时间混排 |
 
-verdict：`BURST` 起爆且见到效果；`BURST_EW_SERVICE` 本模组爆炸（拆块由它自己的破坏服务结算，看 `log` 里的 `[weapon-destruction] … ->`）；`BURST_NO_EFFECT_SEEN` 起爆但没见拆块/受伤；`START_CANCELLED` 爆炸被取消；`TERMINAL_NO_START` 进了终端但没发爆炸事件；`IMPACTS_IGNORED` 命中全被忽略；`IMPACT_NO_BURST` 命中了但没爆；`SILENT_END` 什么都没发生就被删；`KILLED` 被击落；`UNLOADED` 区块卸载。
+verdict：`BURST` 起爆且见到效果；`BURST_EW_SERVICE` 本模组爆炸（拆块由它自己的破坏服务结算，看 `log` 里的 `[weapon-destruction] … ->`）；`BURST_NO_EFFECT_SEEN` 起爆但没见拆块/受伤；`START_CANCELLED` 爆炸被取消；`TERMINAL_NO_START` 进了终端但没发爆炸事件；`IMPACTS_IGNORED` 命中全被忽略；`IMPACT_NO_BURST` 命中了但没爆；`SILENT_END` 什么都没发生就被删；`CIWS_KILLED` 带本模组近防命中计数 `radar_ciws_hits` 后未起爆就消失（被近防打掉）；`KILLED` 被击落；`UNLOADED` 区块卸载。
 
 ## 分析
 把文件发回来，或自己跑：`python tools/ai/probe_summary.py radar/probe-xxxx.jsonl`。
