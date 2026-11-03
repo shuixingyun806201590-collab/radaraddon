@@ -35,10 +35,13 @@ CREW = ["tac_repair", "tac_smoke_repair", "tac_repair_underfire", "tac_break", "
 # GV-11 (user 11-02): MC terrain rises in 1 m block steps
 BLOCKY = ["tac_hulldown_blocky", "tac_highground_blocky"]
 # GV-12 (user 11-03 "巷战里主动性很低，不肯主动出击，喜欢爬窝"): a town of 12 m streets between 10 m blocks
-URBAN = ["tac_urban", "tac_urban_j3", "tac_urban_duel", "tac_urban_foot", "tac_urban_corner", "tac_urban_narrow"]
+URBAN = ["tac_urban", "tac_urban_j3", "tac_urban_duel", "tac_urban_foot", "tac_urban_corner", "tac_urban_narrow", "tac_urban_crush"]
+# GV-13 duels against a hull that dies after 4 hits (normal: 4 s reload / 4 hits kill us; hard: 3 s / 3 hits), three gunner seeds each
+DUEL = [f"tac_duel_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
+HARD = [f"tac_hard_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
-SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN
+SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD
 ALL = SHOOTING + ["tac_exempt", "tac_heli_high"] + CREW + BLOCKY
 GATES = [
     *[(s, "blockedShots", "<=", 0, "被视线遮挡时不开火（开火瞬间真实地形视线必须通）") for s in ALL],
@@ -146,6 +149,16 @@ GATES = [
     ("tac_urban_corner", "hits", ">=", 2, "拐角近距命中 ≥ 2"),
     ("tac_urban_narrow", "firstShotT", "<=", 140.0, "10 m 窄街（5 m 宽车爬行）：140 s 内打到（窄街驾驶另开卡）"),
     ("tac_urban_narrow", "hits", ">=", 2, "窄街命中 ≥ 2"),
+    # GV-13 (user 11-03 "履带在一定速度上能碾压一点方块清除障碍"): fences narrow the streets to 6 m, the town's edges are closed
+    ("tac_urban_crush", "firstShotT", "<=", 70.0, "篱笆夹成 6 m 的街：知道履带能碾就开进去，70 s 内开火（当墙：进不了城）"),
+    ("tac_urban_crush", "crushes", ">=", 1, "碾掉挡路的篱笆 / 院墙"),
+    ("tac_urban_crush", "hits", ">=", 3, "碾进城后命中 ≥ 3"),
+    # GV-13 duels (the hard open / ridge ones are reported, not gated: they are decided within a second or two either way)
+    *[(s, "outcome", ">=", 1, "对射：先把对方打掉（4 发）") for s in DUEL],
+    *[(s, "shotsAfterKill", "<=", 0, "打掉以后不再往残骸 / 烟里打") for s in DUEL + HARD],
+    *[(s, "searchT", "<=", -1, "在眼前打掉的目标不去搜残骸") for s in ["tac_duel_open_s1", "tac_duel_open_s2", "tac_duel_open_s3"]],
+    *[(s, "outcome", ">=", 1, "巷战对强敌：先打掉") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3"]],
+    *[(s, "hitsTaken", "<=", 1, "巷战对强敌：装填时退到拐角后，只挨 1 发") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3"]],
 ]
 # 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -191,8 +204,25 @@ MUTANTS = [
      "tac_urban_corner", [("tac_urban_corner", "firstShotT"), ("tac_urban_corner", "hits")]),
     ("本车位置的“友车”也挡射界（重复 AI）", "GroundPlanner.java", "if (mx * mx + mz * mz < MATE_SELF * MATE_SELF) continue;", "", "tac_still_1",
      [("unit", "lane_own_spot_clear")]),
-    ("挨打换位落到接敌搜索也“一看见就停”（换不了位）", "GroundPlanner.java", "				m.firePosApproach = !scoot;", "				m.firePosApproach = true;", "tac_urban_duel",
-     [("tac_urban_duel", "minShotRange")]),
+    ("挨打换位落到接敌搜索也“一看见就停”（换不了位）", "GroundPlanner.java", "				m.firePosApproach = !scoot;", "				m.firePosApproach = true;",
+     "tac_hard_urban_s1", [("tac_hard_urban_s1", "hitsTaken")]),
+    # GV-13
+    ("寻路把可碾障碍当墙", "../nav/GroundNavRules.java", "if (cls == GroundCell.CRUSH) return !(waterDepth <= crushNeedMax + 1.0e-6);",
+     "if (cls == GroundCell.CRUSH) return true;", "tac_urban_crush", [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "crushes"),
+                                                                       ("tac_urban_crush", "shots")]),
+    ("寻路不管碾压要的速度（往厚墙里开）", "../nav/GroundNavRules.java", "if (cls == GroundCell.CRUSH) return !(waterDepth <= crushNeedMax + 1.0e-6);",
+     "if (cls == GroundCell.CRUSH) return false;", "tac_urban_crush", [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "shots")]),
+    ("局部层慢速也往篱笆里挤", "../nav/GroundLocal.java", "if (!already && speed < map.waterDepthAt(px, pz)) return true;", "", "tac_still_1",
+     [("unit", "crush_slow_refused")]),
+    ("接敌点按直线时间判过期（街里掉头）", "GroundPlanner.java", "stale = !atPos && now - m.approachBestTick > rules.approachStall;",
+     "stale = !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * fpDist / rules.engageSpeed;", "tac_urban_crush",
+     [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "shots")]),
+    ("装填时不退到掩蔽", "GroundPlanner.java", "if (armedThreat && !p.immobile && m.mode != GroundMode.SCOOT && left - rules.peekReturn >= rules.peekMin) {",
+     "if (false) {", "tac_hard_urban_s1", [("tac_hard_urban_s1", "hitsTaken")]),
+    ("在眼前消失的目标也去搜", "GroundSense.java", "if (t.age(now) > rules.vanishTicks && !t.shared && t.fixVisible && t.losState == GroundTrack.LOS_CLEAR) {",
+     "if (false) {", "tac_duel_open_s1,tac_duel_open_s2", [("tac_duel_open_s1", "searchT"), ("tac_duel_open_s2", "searchT")]),
+    ("往烟里打不管多久没见", "GroundPlanner.java", "boolean inSmokeLately = t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.smokeFireAge && t.age(now) <= rules.vanishTicks;",
+     "boolean inSmokeLately = true;", "tac_hard_open_s3,tac_duel_open_s2", [("tac_hard_open_s3", "shotsAfterKill"), ("tac_duel_open_s2", "shotsAfterKill")]),
     ("危险区不交给寻路", "GroundTactician.java", "nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);", "", "tac_break",
      [("tac_break", "avoids")]),
 ]

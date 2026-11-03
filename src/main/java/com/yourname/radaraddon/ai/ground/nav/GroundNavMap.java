@@ -147,6 +147,7 @@ public final class GroundNavMap {
 		}
 		if (victim < 0) return;
 		if (vals[victim] == last) last = null;
+		if (vals[victim].crushCells > 0) crushChunks--;
 		vals[victim] = null;
 		count--;
 		evictions++;
@@ -179,6 +180,7 @@ public final class GroundNavMap {
 	public void clear() {
 		java.util.Arrays.fill(vals, null);
 		count = 0;
+		crushChunks = 0;
 		last = null;
 		penaltyCount = 0;
 	}
@@ -214,7 +216,8 @@ public final class GroundNavMap {
 			if (Float.isNaN(hh)) cl = GroundCell.UNKNOWN;
 			if (cl < 0 || cl >= GroundCell.COUNT) cl = GroundCell.SOLID;
 			int d = 0;
-			if (cl == GroundCell.WATER) {
+			if (cl == GroundCell.WATER || cl == GroundCell.CRUSH) {
+				// water: depth in quarter blocks; GV-13 crushable column: the approach speed it needs, in quarter m/s
 				double wd = terrain.waterDepth(x, z);
 				d = (int) Math.ceil(wd * 4.0 - 1.0e-9);
 				if (d < 0) d = 0;
@@ -223,6 +226,11 @@ public final class GroundNavMap {
 			if (!first) {
 				float oh = c.h[i];
 				if (c.cls[i] != cl || c.depth[i] != d || !(oh == hh || (Float.isNaN(oh) && Float.isNaN(hh)))) changed = true;
+			}
+			if (first ? cl == GroundCell.CRUSH : (c.cls[i] == GroundCell.CRUSH) != (cl == GroundCell.CRUSH)) {
+				boolean had = c.crushCells > 0;
+				c.crushCells += cl == GroundCell.CRUSH ? 1 : -1;
+				if (had != c.crushCells > 0) crushChunks += had ? -1 : 1;
 			}
 			c.h[i] = hh;
 			c.cls[i] = (byte) cl;
@@ -813,6 +821,22 @@ public final class GroundNavMap {
 		GroundNavChunk c = peek(bx >> 4, bz >> 4);
 		if (c == null || !c.derivedDone) return false;
 		return (c.flags[GroundNavChunk.index(bx & 15, bz & 15)] & 1) != 0;
+	}
+
+	/** GV-13: chunks held with at least one CRUSH cell (0 = none anywhere: {@link #crushNear} answers without a lookup). */
+	private int crushChunks;
+
+	/** GV-13: any CRUSH cell sampled in the chunks within {@code radiusChunks} (Chebyshev) of world (x, z). */
+	public boolean crushNear(double x, double z, int radiusChunks) {
+		if (crushChunks <= 0) return false;
+		int cx = GroundNavMath.floor(x) >> 4, cz = GroundNavMath.floor(z) >> 4;
+		for (int dz = -radiusChunks; dz <= radiusChunks; dz++) {
+			for (int dx = -radiusChunks; dx <= radiusChunks; dx++) {
+				GroundNavChunk c = peek(cx + dx, cz + dz);
+				if (c != null && c.crushCells > 0) return true;
+			}
+		}
+		return false;
 	}
 
 	/** Cell class at world (x, z) as sampled, {@link GroundCell#UNKNOWN} when not sampled. */

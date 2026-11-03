@@ -170,6 +170,11 @@ public final class GroundLocal {
 		double cornerNeed = (0.5 + cornerMargin) * 8.0;
 		double cc = cornerClearNow(own.x, own.z, own.heading);
 		cornerNeedNow = cc >= cornerNeed ? cornerNeed : Math.min(cornerNeed, cc + 1.5);
+		// GV-13: crushable cells the outline already touches (a fence the hull leans on) do not veto moving off them; the check runs only
+		// with crushable cells in the chunks a rollout can reach (8 s at 12 m/s; GV-2 wall-clock budget: none in the open)
+		crushNowCount = 0;
+		crushHere = map.crushNear(own.x, own.z, 6);
+		if (crushHere) crushOutline(own.x, own.z, own.heading, Double.POSITIVE_INFINITY, true);
 		// slope escape: a pose already beyond the slope limits may move as long as it does not get steeper
 		double g0x = map.gradXAt(own.x, own.z), g0z = map.gradZAt(own.x, own.z);
 		crossNow = GroundNavRules.cross(Math.sin(own.heading), Math.cos(own.heading), g0x, g0z);
@@ -362,6 +367,9 @@ public final class GroundLocal {
 					break;
 				}
 				if (eq < cornerSkipClear8 && cornerClearNow(qx, qz, qh) < cornerNeedNow) hit = true;
+				// GV-13: a crushable obstacle (fence, garden wall) only gives way to a hull running into it fast enough (TR-6 G); slower
+				// it is a wall — no creeping or pivoting into it
+				if (!hit && crushHere && crushOutline(qx, qz, qh, Math.abs(vm), false)) hit = true;
 			}
 			if (!hit && stepLen > 1.0e-6) {
 				double dirX = Math.sin(hm), dirZ = Math.cos(hm);
@@ -548,6 +556,46 @@ public final class GroundLocal {
 			}
 		}
 		return true;
+	}
+
+	private final long[] crushNow = new long[8];
+	private int crushNowCount;
+	private boolean crushHere;
+
+	/** GV-13 check (bench unit): would the outline at this pose run into a crushable cell slower than it needs? (no start-pose exemption) */
+	public boolean crushTooSlow(GroundNavMap m, double x, double z, double h, double speed) {
+		GroundNavMap keep = map;
+		map = m;
+		int keepCount = crushNowCount;
+		crushNowCount = 0;
+		boolean r = crushOutline(x, z, h, speed, false);
+		crushNowCount = keepCount;
+		map = keep;
+		return r;
+	}
+
+	/**
+	 * GV-13: the eight outline points of the hull (corners and side midpoints) at a pose; true when one stands on a
+	 * {@link GroundCell#CRUSH} cell whose needed speed is over {@code speed} (cells the start pose already touches excepted). With
+	 * {@code record} it instead notes the CRUSH cells the pose touches (the start pose).
+	 */
+	private boolean crushOutline(double x, double z, double h, double speed, boolean record) {
+		double fx = Math.sin(h), fz = Math.cos(h), rx = -Math.cos(h), rz = Math.sin(h);
+		for (int p = 0; p < 8; p++) {
+			double a = p < 3 ? rules.halfLength : p < 5 ? 0.0 : -rules.halfLength;
+			double c = p == 0 || p == 5 ? rules.halfWidth : p == 2 || p == 7 ? -rules.halfWidth : p == 3 ? rules.halfWidth : p == 4 ? -rules.halfWidth : 0.0;
+			double px = x + fx * a + rx * c, pz = z + fz * a + rz * c;
+			if (map.classAt(px, pz) != GroundCell.CRUSH) continue;
+			long key = ((long) GroundNavMath.floor(px) << 32) ^ (GroundNavMath.floor(pz) & 0xffffffffL);
+			if (record) {
+				if (crushNowCount < crushNow.length) crushNow[crushNowCount++] = key;
+				continue;
+			}
+			boolean already = false;
+			for (int i = 0; i < crushNowCount; i++) if (crushNow[i] == key) already = true;
+			if (!already && speed < map.waterDepthAt(px, pz)) return true;
+		}
+		return false;
 	}
 
 	/** Smallest interpolated clearance (eighths) of the four hull corners at a pose (unbuilt chunks read as 0). */

@@ -118,7 +118,11 @@ public final class GroundPlanner {
 		// and do not stand behind the screen — shift sideways out of its shadow at once (below)
 		boolean screenedLine = !visible && !t.shared && sight.screened(p.x, gunY, p.z, tp[0], tp[1] + 0.5, tp[2])
 				&& GroundLos.clearAbove(sight, p.x, gunY + 0.5, p.z, tp[0], tp[1] + 0.5, tp[2], 0.0);
-		if (screenedLine && inReach && lane && t.age(now) <= rules.smokeFireAge && t.speed() < rules.smokeFireSpeed) {
+		// GV-13: "a moment ago" is since our last clear sight of it (t.age is since the last fix, and the candidate feed fixes a live hull in
+		// smoke every sense tick); a track with no fix for vanishTicks is not in the smoke any more — bench tac_hard_open: a round into our
+		// own break-contact smoke at the wreck 5 s after the hull was destroyed
+		boolean inSmokeLately = t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.smokeFireAge && t.age(now) <= rules.vanishTicks;
+		if (screenedLine && inReach && lane && inSmokeLately && t.speed() < rules.smokeFireSpeed) {
 			o.fire = true;
 			m.smokeFire++;
 		}
@@ -172,7 +176,19 @@ public final class GroundPlanner {
 			atPos = onSpot(fpDist, r, visible, p);
 			event("contact: fighting from here " + Math.round(r) + " m", now);
 		}
-		boolean stale = m.hasFirePos() && !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) / rules.engageSpeed;
+		boolean stale;
+		if (m.firePosApproach) {
+			// GV-13: the way to a spot round the target winds through streets well under engageSpeed; the straight-line clock re-searched
+			// mid-way, found a spot behind the hull and the T-72 spent 40 s turning round in a 12 m street (bench tac_urban_crush) — an
+			// approach goes stale only when the hull stopped getting closer
+			if (fpDist < m.approachBest - 5.0) {
+				m.approachBest = fpDist;
+				m.approachBestTick = now;
+			}
+			stale = !atPos && now - m.approachBestTick > rules.approachStall;
+		} else {
+			stale = m.hasFirePos() && !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) / rules.engageSpeed;
+		}
 		boolean noLosHere = atPos && !visible && t.losState == GroundTrack.LOS_BLOCKED && now - m.firePosTick > rules.firePosRefresh;
 		// GV-11: the target's smoke stands between us: move out of its shadow now, not after firePosRefresh
 		// (only standing on the spot — moving on mid-way churned between two spots, the hull pivoting on the stairs; and not behind a screen
@@ -267,6 +283,8 @@ public final class GroundPlanner {
 				m.shotsAtPos = 0;
 				m.firePosTick = now;
 				m.approaches++;
+				m.approachBest = Math.hypot(firePos.bestX - p.x, firePos.bestZ - p.z);
+				m.approachBestTick = now;
 				fpTargetX = tp[0];
 				fpTargetZ = tp[2];
 				if (!scoot) mode = GroundMode.CLOSE;
@@ -313,6 +331,41 @@ public final class GroundPlanner {
 		o.firePosZ = m.firePosZ;
 		o.hullDown = m.firePosHullDown;
 		boolean armedThreat = t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP;
+		// GV-13 reload cover: the round is away, the gun reloads for reloadTicks — spend it where the threat cannot see the turret
+		long left = m.lastShotTick == Long.MIN_VALUE ? 0 : rules.reloadTicks - (now - m.lastShotTick);
+		if (armedThreat && !p.immobile && m.mode != GroundMode.SCOOT && left - rules.peekReturn >= rules.peekMin) {
+			if (m.peekShot != m.lastShotTick && atPos) {
+				m.peekShot = m.lastShotTick;
+				m.peekX = Double.NaN;
+				if (peekSpot(p, sight.terrainOnly(), drv, tp[0], tp[2])) {
+					m.peekX = coverX;
+					m.peekZ = coverZ;
+					m.peeks++;
+					commitBack(p, m, drv, m.peekX, m.peekZ, now);
+					event("reload cover " + Math.round(Math.hypot(m.peekX - p.x, m.peekZ - p.z)) + " m", now);
+				}
+			}
+			if (!Double.isNaN(m.peekX) && m.peekShot == m.lastShotTick && backing(p, m, m.peekX, m.peekZ, now)) {
+				if (!Double.isNaN(m.goalX)) {
+					o.halt = true;
+					m.goalX = Double.NaN;
+					m.goalZ = Double.NaN;
+				}
+				double pd = Math.hypot(m.peekX - p.x, m.peekZ - p.z);
+				if (pd > 1.0) {
+					o.backX = m.peekX;
+					o.backZ = m.peekZ;
+					o.backSpeed = rules.reverseSpeed;
+				}
+				m.peekTicks++;
+				o.why = "装填中退到掩蔽 " + Math.round(pd) + " m（还剩 " + Math.round(left / 20.0) + " s），目标 " + Math.round(r) + " m";
+				return;
+			}
+		}
+		if (!Double.isNaN(m.peekX) && left - rules.peekReturn < rules.peekMin) {
+			m.peekX = Double.NaN;   // loaded (nearly): back onto the firing spot below
+			m.backCommit = false;
+		}
 		if (!atPos && m.mode == GroundMode.SCOOT && armedThreat && backing(p, m, m.firePosX, m.firePosZ, now)) {
 			// GV-11: shoot and scoot backing off the spot, front to the gun (the driver arcs the tail onto the new spot)
 			if (!Double.isNaN(m.goalX)) {
@@ -581,6 +634,30 @@ public final class GroundPlanner {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * GV-13 reload cover: the nearest spot {@code peekRadii} m behind the hull (within ±reverseCone of the tail, reachable backing straight)
+	 * where the threat's eye (terrain only: smoke clears) cannot see the turret roof; sets {@link #coverX}/{@link #coverZ}.
+	 */
+	private boolean peekSpot(GroundPicture p, GroundSight terrain, GroundDrivable drv, double thrX, double thrZ) {
+		double tg = terrain.ground(thrX, thrZ);
+		double eyeY = (Double.isNaN(tg) ? p.y : tg) + rules.eyeHeight;
+		double tail = wrap(p.heading + Math.PI);
+		for (double rad : rules.peekRadii) {
+			for (int bi = 0; bi < 5; bi++) {
+				double a = tail + rules.reverseCone * (bi == 0 ? 0.0 : (bi % 2 == 1 ? 1.0 : -1.0) * (bi < 3 ? 0.5 : 1.0));
+				double cx = p.x + Math.sin(a) * rad, cz = p.z + Math.cos(a) * rad;
+				if (!canBackTo(p, drv, cx, cz)) continue;
+				double g = terrain.ground(cx, cz);
+				if (Double.isNaN(g)) continue;
+				if (terrain.rayClear(thrX, eyeY, thrZ, cx, g + rules.coverHeight, cz)) continue;
+				coverX = cx;
+				coverZ = cz;
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** True when (x, z) lies within reverseMax inside ±reverseCone of the tail and the straight line back to it is drivable. */

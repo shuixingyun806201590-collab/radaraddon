@@ -16,7 +16,8 @@ import com.yourname.radaraddon.ai.ground.GroundModel;
  * gradient steeper than {@code tanClimb} blocks the cell; otherwise a move is allowed when its along-track component is within
  * ±{@code tanClimb} and its cross-track component within {@code tanSide} (the "straight up, never across" rule), and costs more the
  * steeper it is: uphill up to {@code 1 + uphillCost}, cross slope up to {@code 1 + crossCost}.</li>
- * <li>Classes: road 0.7, open 1.0, soft 1.3, fordable water 1.6; deeper water, trees, solids, lava and unknown block.</li>
+ * <li>Classes: road 0.7, open 1.0, soft 1.3, fordable water 1.6, crushable obstacle {@code crushCost} (GV-13, up to {@code crushNeedMax});
+ * deeper water, trees, solids, lava and unknown block.</li>
  * </ul>
  * Costs are per metre; {@code minCostPerMeter} (the road factor) keeps the A* heuristic admissible.
  */
@@ -41,6 +42,13 @@ public final class GroundNavRules {
 	public double roadEdgeCost = 1.15;
 	/** Speed loss on grades: uphill {@code 1 - gradeSlowUp x along/tanClimb}, downhill {@code 1 - gradeSlowDown x |along|/tanClimb}. */
 	public double gradeSlowUp = 0.6, gradeSlowDown = 0.3;
+	/**
+	 * GV-13 (user 11-03: "得让它知道自己的履带是在一定速度上能碾压一点方块清除障碍的"): a {@link GroundCell#CRUSH} column is planned
+	 * through when the approach speed it needs is at most {@code crushNeedMax} m/s (a run-up the route gives in a street: single-layer
+	 * walls / fences need 0.5, a two-layer brick wall about 3.6 for a 14 t T-72 — not planned), at {@code crushCost} per metre (a detour of
+	 * a few metres is still preferred to wrecking a wall); it does not count as an obstacle for the clearance.
+	 */
+	public double crushNeedMax = 3.0, crushCost = 4.0;
 	/** Unknown columns block (PL-007 invariant 3); the harness flips it to show the unloaded-boundary scenario fail. */
 	public boolean unknownBlocked = true;
 	public final double[] classCost = new double[GroundCell.COUNT];
@@ -71,6 +79,7 @@ public final class GroundNavRules {
 
 	/** Recomputes the derived numbers after a field was changed (the harness's mutations call it). */
 	public void refresh() {
+		classCost[GroundCell.CRUSH] = crushCost;
 		clearNeed = halfWidth + margin + 0.5;
 		clearNeed8 = (int) Math.ceil(clearNeed * 8.0 - 1.0e-9);
 		prefClear = clearNeed + 2.5;
@@ -88,6 +97,7 @@ public final class GroundNavRules {
 	public boolean hardBlocked(int cls, double waterDepth) {
 		if (cls == GroundCell.UNKNOWN) return unknownBlocked;
 		if (GroundCell.hard(cls)) return true;
+		if (cls == GroundCell.CRUSH) return !(waterDepth <= crushNeedMax + 1.0e-6);
 		return cls == GroundCell.WATER && waterDepth > fordDepth + 1.0e-6;
 	}
 

@@ -22,7 +22,11 @@ public final class GroundTrack {
 	/** Shots this vehicle fired at it (report / replay). */
 	public int shots;
 
+	/** GV-13: our own line of sight was clear at the tick of the last fix (it was in plain sight when it was last there). */
+	public boolean fixVisible;
+
 	public void clear() {
+		fixVisible = false;
 		used = false;
 		shared = false;
 		lastSeen = Long.MIN_VALUE;
@@ -53,6 +57,8 @@ public final class GroundTrack {
 
 	/** Line of sight confirmed within {@code holdTicks}. */
 	public boolean visible(long now, int holdTicks) {
-		return losState == LOS_CLEAR && losTick != Long.MIN_VALUE && now - losTick <= holdTicks;
+		// GV-13: a clear line to where the track WAS is not seeing it — a destroyed hull's old spot stayed "visible" and drew two more
+		// rounds 5 and 22 s after it died (bench tac_duel_open): the fix must be fresh too
+		return losState == LOS_CLEAR && losTick != Long.MIN_VALUE && now - losTick <= holdTicks && lastSeen != Long.MIN_VALUE && now - lastSeen <= holdTicks;
 	}
 }

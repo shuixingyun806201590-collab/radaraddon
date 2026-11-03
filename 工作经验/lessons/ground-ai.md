@@ -15,6 +15,7 @@
 | 乘员战术（打烟、抢修履带、脱离接触、危险区寻路，GV-11） | [ground-crew](ground-crew.md) |
 | 二次召唤失灵（TAOV 船号复用）/ 存蓝图丢炮塔 / AI 烟看不见（GV-12） | [ground-reuse](ground-reuse.md) |
 | 巷战爬窝、街角不开火（GV-12） | [ground-urban](ground-urban.md) |
+| 窄街篱笆可碾、打掉后还打残骸、斜置卡墙角、装填掩蔽（GV-13） | [ground-crush-nav](ground-crush-nav.md) |
 | 战役接入（`/campaign config ground_ai 0` 回退静态 T-72） | [ground-campaign](ground-campaign.md) |
 | TR-6 履带重调后的再标定 | [ground-tr6-retune](ground-tr6-retune.md) |
 | 路网 / 桥（RD-1） | [campaign-roads](campaign-roads.md) |

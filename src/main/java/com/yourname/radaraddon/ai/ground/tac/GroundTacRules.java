@@ -12,6 +12,8 @@ public final class GroundTacRules {
 	public double footRange = 700.0, hullRange = 900.0, heliRange = 700.0, heliMaxAgl = 60.0;
 	/** Sense period (ticks; 4 = 5 Hz), line-of-sight hold (a fix older than this is not "visible"), track memory (drop after). */
 	public int sensePeriod = 4, losHold = 12, memoryTtl = 600, maxLead = 100;
+	/** GV-13: a track with no fix for this long whose last spot our own line of sight sees clear is dropped (destroyed / gone). */
+	public int vanishTicks = 20;
 	/** Targets slower than this count as still (flank rule) after {@code stillTicks}. */
 	public double stillSpeed = 1.0;
 	public int stillTicks = 100;
@@ -39,6 +41,8 @@ public final class GroundTacRules {
 	 * from the hull behind the houses for 120 s, no shot.
 	 */
 	public int approachRays = 64, approachChecks = 40;
+	/** The way to an approach spot is re-searched after this many ticks without getting 5 m closer (GV-13). */
+	public int approachStall = 300;
 	public double approachWall = 1.5, approachRise = 6.0, approachTravelCost = 0.02, closeCost = 1.0;
 	public double[] approachRadii = {64.0, 90.0, 120.0, 160.0, 210.0, 270.0, 330.0}, closeRadii = {25.0, 40.0};
 	/** A firing position the nav could not reach is left out of the searches for {@code unreachTtl} ticks within {@code unreachRadius} m. */
@@ -88,7 +92,7 @@ public final class GroundTacRules {
 	 * {@code smokeFireSpeed} (m/s) — rounds fly through smoke; leave a firing spot whose gun line the smoke cuts after {@code smokeRepos}
 	 * ticks for one at least {@code smokeSidestep} m away (out of the screen's shadow).
 	 */
-	public int smokeFireAge = 160, smokeRepos = 20;
+	public int smokeFireAge = 340, smokeRepos = 20;
 	public double smokeFireSpeed = 3.0, smokeSidestep = 18.0;
 	// ---- GV-11 armour use ----
 	/**
@@ -105,6 +109,14 @@ public final class GroundTacRules {
 	public double reverseMax = 16.0, reverseCone = Math.toRadians(60.0), reverseSpeed = 2.5, reverseBonus = 12.0;
 	/** Backing that has not got 0.5 m closer for this many ticks is given up for driving (a step it cannot climb backwards). */
 	public int backStall = 60;
+	/**
+	 * GV-13 reload cover ("turret-down between shots", user 11-03 "提升 ai 聪明程度"): after a round at an armed hull, while the gun
+	 * reloads ({@code reloadTicks}: the T-72's 7.5 s), back {@code peekRadii} m into a spot where the threat's eye does not see the turret
+	 * roof ({@code coverHeight}, terrain only) and drive back onto the firing spot {@code peekReturn} ticks before the gun is loaded;
+	 * only when at least {@code peekMin} ticks of the reload would be spent hidden.
+	 */
+	public int reloadTicks = 150, peekReturn = 50, peekMin = 30;
+	public double[] peekRadii = {4.0, 6.0, 8.0, 10.0, 12.0};
 	/**
 	 * Screen geometry = the mod's smoke grenade (SmokelauncherammogoEntity → cloud → OpticalSmokeVolume: radius 8, centre 2 m over the
 	 * cloud, 320 ticks): clouds per salvo (GV-12 bench 11-03: four 8 m apart leave the centre line open until the clouds pass 4 m,

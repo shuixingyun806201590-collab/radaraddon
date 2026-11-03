@@ -12,6 +12,13 @@ final class SynthTerrain implements GroundTerrain {
 	final byte[] cls, depth;
 	/** Columns the simulated vehicle cannot move through although the terrain reports them open (hidden mud trap for the stuck test). */
 	final boolean[] trap;
+	/**
+	 * GV-13 crushable obstacles standing on the column (a fence / garden wall the tracks break): the approach speed (m/s) they need
+	 * (NaN = none) and their height over {@link #hgt}. The nav sees CRUSH at the ground height; the simulation sees the wall until
+	 * {@link #crushAt} breaks it.
+	 */
+	final float[] crushNeed, wall;
+	long crushed;
 	final java.util.HashMap<Long, Integer> versions = new java.util.HashMap<>();
 	int lx0 = Integer.MIN_VALUE, lz0 = Integer.MIN_VALUE, lx1 = Integer.MAX_VALUE, lz1 = Integer.MAX_VALUE;
 	/** Unloaded rectangles inside the loaded area: {x0, z0, x1, z1} (half-open). */
@@ -33,6 +40,9 @@ final class SynthTerrain implements GroundTerrain {
 		trap = new boolean[w * h];
 		java.util.Arrays.fill(hgt, 64f);
 		java.util.Arrays.fill(cls, (byte) GroundCell.OPEN);
+		crushNeed = new float[w * h];
+		wall = new float[w * h];
+		java.util.Arrays.fill(crushNeed, Float.NaN);
 	}
 
 	boolean inside(int x, int z) {
@@ -64,13 +74,50 @@ final class SynthTerrain implements GroundTerrain {
 	@Override
 	public int cellClass(int x, int z) {
 		if (!inside(x, z) || !loaded(x, z)) return GroundCell.UNKNOWN;
-		return cls[idx(x, z)];
+		int i = idx(x, z);
+		return Float.isNaN(crushNeed[i]) ? cls[i] : GroundCell.CRUSH;
 	}
 
 	@Override
 	public double waterDepth(int x, int z) {
 		if (!inside(x, z) || !loaded(x, z)) return 0.0;
-		return depth[idx(x, z)] * 0.25;
+		int i = idx(x, z);
+		return Float.isNaN(crushNeed[i]) ? depth[i] * 0.25 : crushNeed[i];
+	}
+
+	/** GV-13: a crushable obstacle {@code height} m tall needing {@code need} m/s over [ax, bx) x [az, bz). */
+	SynthTerrain crushWall(int ax, int az, int bx, int bz, double height, double need) {
+		for (int z = Math.max(az, z0); z < Math.min(bz, z0 + h); z++) for (int x = Math.max(ax, x0); x < Math.min(bx, x0 + w); x++) {
+			crushNeed[idx(x, z)] = (float) need;
+			wall[idx(x, z)] = (float) height;
+			bump(x, z);
+		}
+		return this;
+	}
+
+	/** GV-13: the obstacle on the column the point is in, if one stands there: its needed speed, else NaN. */
+	double crushNeedAt(double x, double z) {
+		int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+		if (!inside(bx, bz)) return Double.NaN;
+		return crushNeed[idx(bx, bz)];
+	}
+
+	/** GV-13: the tracks broke the obstacle on this column (the game's crush + block-change hook): gone, chunk version bumped. */
+	boolean crushAt(double x, double z) {
+		int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+		if (!inside(bx, bz)) return false;
+		int i = idx(bx, bz);
+		if (Float.isNaN(crushNeed[i])) return false;
+		crushNeed[i] = Float.NaN;
+		wall[i] = 0f;
+		crushed++;
+		bump(bx, bz);
+		return true;
+	}
+
+	/** Height of what stands on the column for the simulation and the sight (ground + a standing crushable obstacle). */
+	double standing(int i) {
+		return hgt[i] + wall[i];
 	}
 
 	@Override
@@ -84,11 +131,11 @@ final class SynthTerrain implements GroundTerrain {
 		versions.merge(k, 1, Integer::sum);
 	}
 
-	/** True column height for the simulation (NaN outside the grid). */
+	/** True column height for the simulation (NaN outside the grid); a standing crushable obstacle counts. */
 	double trueHeight(double x, double z) {
 		int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
 		if (!inside(bx, bz)) return Double.NaN;
-		return hgt[idx(bx, bz)];
+		return standing(idx(bx, bz));
 	}
 
 	int trueClass(double x, double z) {
@@ -113,7 +160,7 @@ final class SynthTerrain implements GroundTerrain {
 	boolean hard(int x, int z) {
 		if (!inside(x, z) || !loaded(x, z)) return true;
 		int i = idx(x, z);
-		if (GroundCell.hard(cls[i])) return true;
+		if (GroundCell.hard(cls[i]) || !Float.isNaN(crushNeed[i])) return true;   // GV-2 harness sim: a standing obstacle is not crushed
 		return cls[i] == GroundCell.WATER && depth[i] * 0.25 > fordLimit + 1e-6;
 	}
 

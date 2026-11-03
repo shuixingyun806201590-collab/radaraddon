@@ -147,8 +147,18 @@ public final class GroundMemory {
 
 	// ---- GV-12 approach to engage ----
 	/** The firing position came from the search round the target (driving there = closing with the enemy); approaches made (report). */
+	/** GV-13 report: tracks dropped because they vanished in plain sight (destroyed). */
+	public int vanished;
+	/** GV-13 reload cover: last round fired (tick), the turret-down spot backed into while reloading (NaN = none), cycles / ticks hidden. */
+	public long lastShotTick = Long.MIN_VALUE;
+	public double peekX = Double.NaN, peekZ = Double.NaN;
+	public long peekShot = Long.MIN_VALUE;
+	public int peeks, peekTicks;
 	public boolean firePosApproach;
 	public int approaches;
+	/** Closest the hull has come to the approach spot and when (a stall, not the clock, makes it re-search). */
+	public double approachBest;
+	public long approachBestTick;
 	/** Spots the nav could not reach (ring of 4): skipped by the searches until {@code unreachUntil}. */
 	public final double[] unreachX = new double[4], unreachZ = new double[4];
 	public final long[] unreachUntil = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};

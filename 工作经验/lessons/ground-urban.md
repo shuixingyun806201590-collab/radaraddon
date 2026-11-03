@@ -14,9 +14,9 @@
 ## 修复与无效尝试
 - 有效：本车周围无射界 → 从**目标**放 64 条射线找街道走廊（地面不高过目标 1.5 m），走廊上按行程选点开过去；途中一看见就在街口开打。
 - 有效：`fireMin` 15 m 作开火许可；导航到不了的点记 1200 刻。
-- 无效："接敌点 400 刻没近 5 m 才重搜"（替直线时间）：12 m 街无差别，10 m 窄街反而让射击位每 0.6 s 轮换、150 s 0 发。
+- GV-12 无效、GV-13 有效："接敌点 N 刻没近 5 m 才重搜"（替直线时间）：GV-12 时 400 刻在 10 m 窄街让射击位轮换；GV-13 篱笆城区里直线时间中途重搜、在 12 m 街里掉头 40 s，改 300 刻后 50 s 开火（变异：一发不打）。
 - 无效：接敌兜底终点不落可停格（导航去直线最近点，进反方向横街）。
-- 未解：≤ 10 m 窄街驾驶（GV-2）。
+- 未解：≤ 10 m 窄街驾驶（GV-2）；街边篱笆 / 矮墙可碾见 [ground-crush-nav](ground-crush-nav.md)（GV-13）。
 
 ## 下次如何验证
 `python tools/ai/test_ground_tac.py --only=tac_urban,tac_urban_j3,tac_urban_duel,tac_urban_foot,tac_urban_corner,tac_urban_narrow --replay=DIR`（事件 `approach … m`、`contact: fighting from here`）；游戏内 `[GV-12] test tank … 接敌：开往有射界的位置`。

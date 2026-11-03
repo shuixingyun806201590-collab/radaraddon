@@ -63,6 +63,15 @@ public final class GroundSense {
 				if (m.targetId == t.id) m.targetId = 0;
 				continue;
 			}
+			// GV-13: gone in plain sight — in our own clear line of sight at its last fix, then no fix for vanishTicks with the line still
+			// clear: destroyed (or out of the game's candidate list), not hiding; searching its last position wastes the next 20 s (bench
+			// tac_duel_open). One that went out of sight first (behind a ridge) is still searched (tac_lost_search)
+			if (t.age(now) > rules.vanishTicks && !t.shared && t.fixVisible && t.losState == GroundTrack.LOS_CLEAR) {
+				t.clear();
+				m.vanished++;
+				if (m.targetId == t.id) m.targetId = 0;
+				continue;
+			}
 			any = true;
 		}
 		// 3. line of sight: the primary every sense tick, the others one per tick in turn
@@ -87,5 +96,6 @@ public final class GroundSense {
 		if (v == GroundTrack.LOS_UNKNOWN) return;   // quota spent: keep the last verdict (its losTick ages out by itself)
 		t.losState = v;
 		if (v == GroundTrack.LOS_CLEAR) t.losTick = now;
+		if (t.lastSeen == now) t.fixVisible = v == GroundTrack.LOS_CLEAR;
 	}
 }

@@ -109,6 +109,7 @@ public final class GroundTactician {
 						shots++;
 						memory.shots++;
 						memory.shotsAtPos++;
+						memory.lastShotTick = now;
 						t.shots++;
 					}
 				} else {

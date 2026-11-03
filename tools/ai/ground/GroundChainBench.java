@@ -50,7 +50,7 @@ public final class GroundChainBench {
 			int i = t.idx(bx, bz);
 			int c = t.cls[i];
 			if (c == GroundCell.SOLID || c == GroundCell.TREE || c == GroundCell.LAVA) return t.hgt[i] + 3.0;
-			return t.hgt[i];
+			return t.standing(i);   // GV-13: a crushable obstacle stands until the bench's crush rule breaks it
 		}
 
 		@Override

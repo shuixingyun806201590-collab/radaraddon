@@ -97,7 +97,9 @@ public final class GroundTacNav implements GroundNavPort {
 		boolean standing = pilot.mode == GroundNavPilot.IDLE || pilot.mode == GroundNavPilot.ARRIVED || pilot.mode == GroundNavPilot.FAILED;
 		if (!Double.isNaN(backX) && standing) {
 			GroundNavLink.back(shipId, backX, backZ, backSpeed, gameTime);   // GV-11: backing out, front to the threat
-		} else if (!Double.isNaN(face) && standing) {
+		} else if (!Double.isNaN(face) && standing && pilot.local.canPivotTo(own, face, pilot.map)) {
+			// GV-13: only when the hull corners clear the walls all the way round (bench tac_duel_urban: the 30° angled stance pivoted an
+			// 8 × 5 m hull into the corner houses of a 12 m street and wedged it for the rest of the fight)
 			GroundNavLink.face(shipId, face, gameTime);
 		} else {
 			GroundNavLink.post(shipId, in, own, pilot.arrived(), gameTime);
