@@ -38,5 +38,5 @@
 - [ ] 实机：若仍不动，交回含 `[GV-16] routed` / `开火闸` 的日志
 
 ## 5 结果
-- 离线：见提交说明与 `test_ground_blueprint.py` 输出。运行待验。
+- 离线（`feat/gv8-turret-assemble@70f17db6` 起三笔）：`test_ground_blueprint` 114 项 + 变异 28/28；`test_ground_ai` 288；`test_ground_tac` 774；`test_ground_campaign` 126；`test_ground_chain` 238；`test_ground_nav` 60/60（第一次 p50 耗时门 1.024 ms 超 1 ms，寻路未改，重跑过）；`test_ground_gunnery` 95/96，唯一失败 `static:tel-untouched` 是整合分支后加的 Norden 文件、10b 轮已有、与本卡无关。javac：改动文件无新错误。运行待验，未部署。
 - 未解决：`MixinAIManagerCombatMass` 为何没给地面池船报血条（TAOV 侧没按扣账击沉）；`VsPhysics.mass` 100 t 默认值影响全模组（另立卡）；轮式车"不动"根因待新日志；T-72"进射击位 6 m"等 25 s 不到位待新日志。
