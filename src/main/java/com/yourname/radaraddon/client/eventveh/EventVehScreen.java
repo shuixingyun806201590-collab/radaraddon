@@ -49,7 +49,7 @@ public class EventVehScreen extends Screen {
     private final List<Button> setButtons = new ArrayList<>();
     private final List<Button> summonButtons = new ArrayList<>();
     private Button btnDelete, btnClearLive;
-    private Button btnEnabled, btnNonOp, btnCapture, btnPvp, btnKeep, btnSummon;
+    private Button btnEnabled, btnNonOp, btnCapture, btnSummon;
 
     public EventVehScreen(EventVehStateView state, Screen parent, boolean admin) {
         super(Component.literal("活动载具"));
@@ -152,11 +152,7 @@ public class EventVehScreen extends Screen {
         btnEnabled = toggle(sx, sy, sw, () -> send(EventVehAction.SET_ENABLED, null, 0L, state.enabled ? 0 : 1, ""));
         btnNonOp = toggle(sx + sw + 16, sy, sw, () -> send(EventVehAction.SET_NON_OP, null, 0L, state.nonOpAllowed ? 0 : 1, ""));
         btnCapture = toggle(sx, sy + 22, sw, () -> send(EventVehAction.SET_CAPTURE_MODE, null, 0L, state.captureMode ? 0 : 1, ""));
-        btnPvp = toggle(sx + sw + 16, sy + 22, sw, () -> send(EventVehAction.SET_PVP_ONLY, null, 0L, state.pvpOnly ? 0 : 1, ""));
-        btnKeep = toggle(sx, sy + 44, sw, () -> {
-            if (state.keepItems || confirm("keep")) send(EventVehAction.SET_KEEP_ITEMS, null, 0L, state.keepItems ? 0 : 1, "");
-        });
-        int cy = sy + 82;
+        int cy = sy + 52;
         int[] steps = {-60, -10, -1, 1, 10, 60};
         for (int i = 0; i < steps.length; i++) {
             final int d = steps[i];
@@ -165,7 +161,16 @@ public class EventVehScreen extends Screen {
                     Component.literal((d > 0 ? "+" : "") + d),
                     b -> send(EventVehAction.SET_COOLDOWN, null, 0L, EventVehRules.clampCooldown(state.cooldownSec + d), ""))));
         }
-        btnClearLive = addRenderableWidget(new RadarGuiTheme.StyledButton(sx, sy + 112, sw, 16, Component.literal("清除全部在场活动载具"),
+        int ly = cy + 22;
+        int[] lsteps = {-500, -100, -10, 10, 100, 500};
+        for (int i = 0; i < lsteps.length; i++) {
+            final int d = lsteps[i];
+            int bx = sx + 96 + i * 40 + (i >= 3 ? 52 : 0);
+            setButtons.add(addRenderableWidget(new RadarGuiTheme.StyledButton(bx, ly, 36, 16,
+                    Component.literal((d > 0 ? "+" : "") + d),
+                    b -> send(EventVehAction.SET_LEASH, null, 0L, EventVehRules.clampLeash(state.leashBlocks + d), ""))));
+        }
+        btnClearLive = addRenderableWidget(new RadarGuiTheme.StyledButton(sx, sy + 104, sw, 16, Component.literal("清除全部在场活动载具"),
                 b -> { if (confirm("clearlive")) send(EventVehAction.CLEAR_ALL_LIVE, null, 0L, 0, ""); }));
         setButtons.add(btnClearLive);
 
@@ -202,13 +207,10 @@ public class EventVehScreen extends Screen {
         btnEnabled.setMessage(Component.literal("活动总开关：" + onOff(state.enabled)));
         btnNonOp.setMessage(Component.literal("非 OP 可用：" + onOff(state.nonOpAllowed)));
         btnCapture.setMessage(Component.literal("OP 采集模式（准星框+键）：" + onOff(state.captureMode)));
-        btnPvp.setMessage(Component.literal("阵亡计数：" + (state.pvpOnly ? "只算被玩家击杀" : "任何死亡")));
-        btnKeep.setMessage(Component.literal("刷出保留容器/弹药：" + onOff(state.keepItems)));
         btnDelete.setMessage(Component.literal(confirmKey.startsWith("del") && confirmTicks > 0 ? "再点一次确认删除" : "删除"));
         btnClearLive.setMessage(Component.literal("clearlive".equals(confirmKey) && confirmTicks > 0 ? "再点一次确认清除" : "清除全部在场活动载具"));
-        if ("keep".equals(confirmKey) && confirmTicks > 0) btnKeep.setMessage(Component.literal("再点一次：等于免费发弹药"));
         long cd = cooldownLeft();
-        btnSummon.active = selected != null && state.canUse && state.inZone && (cd <= 0L || state.isOp);
+        btnSummon.active = selected != null && state.canUse && state.inZone && state.backend.isEmpty() && (cd <= 0L || state.isOp);
         btnSummon.setMessage(Component.literal(cd > 0L && !state.isOp ? ("冷却 " + ((cd + 999) / 1000) + " 秒") : "召唤到面前"));
     }
 
@@ -231,6 +233,7 @@ public class EventVehScreen extends Screen {
         chipX += RadarGuiTheme.drawChip(g, font, state.enabled ? "活动 开" : "活动 关", chipX, top + 4,
                 state.enabled ? RadarGuiTheme.C_GREEN : RadarGuiTheme.C_MUTED) + 4;
         if (state.isOp) chipX += RadarGuiTheme.drawChip(g, font, "OP", chipX, top + 4, RadarGuiTheme.C_AMBER) + 4;
+        if (!state.backend.isEmpty()) chipX += RadarGuiTheme.drawChip(g, font, "VMod 缺失", chipX, top + 4, RadarGuiTheme.C_WARN) + 4;
         String brand = "EVENT";
         g.drawString(font, brand, left + W - 8 - font.width(brand), top + 6, RadarGuiTheme.C_MUTED, false);
 
@@ -265,7 +268,7 @@ public class EventVehScreen extends Screen {
                     e.live ? RadarGuiTheme.C_AMBER : RadarGuiTheme.C_ACCENT_DIM);
             String name = font.plainSubstrByWidth(e.name, 120);
             g.drawString(font, name, listX + 8, y + 3, sel ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_TEXT, false);
-            String meta = e.blocks + "块 " + e.sizeX + "×" + e.sizeY + "×" + e.sizeZ
+            String meta = e.ships + "船 " + e.sizeX + "×" + e.sizeY + "×" + e.sizeZ
                     + (state.isOp && page != PAGE_SUMMON ? " ·" + e.bound.size() + "人" : "") + (e.live ? " ·在场" : "");
             g.drawString(font, meta, listX + listW - 10 - font.width(meta), y + 3, RadarGuiTheme.C_MUTED, false);
         }
@@ -281,7 +284,7 @@ public class EventVehScreen extends Screen {
         for (String line : new String[]{
                 "保存：OP 准星对船，按 [" + EventVehKeys.CAPTURE.getTranslatedKeyMessage().getString() + "]",
                 "采集模式：" + onOff(state.captureMode) + "（设置页可改）",
-                "蓝图只存服务器文件，", "不进物品、不发客户端。"}) {
+                "VMod 服务器蓝图(.vschem)", "存服务器，不发客户端。"}) {
             g.drawString(font, line, rx, y, RadarGuiTheme.C_MUTED, false);
             y += 11;
         }
@@ -323,14 +326,17 @@ public class EventVehScreen extends Screen {
     private void renderSettings(GuiGraphics g) {
         int x = left + 8, w = W - 16;
         RadarGuiTheme.drawSectionLabel(g, font, "活动开关（存服务器，重启保留）", x, top + 44, w);
-        int cy = top + 62 + 82;
+        int cy = top + 62 + 52;
+        int vx = left + 16 + 96 + 3 * 40 + 24;
         g.drawString(font, "复活冷却", left + 16, cy + 4, RadarGuiTheme.C_TEXT, false);
-        String v = state.cooldownSec + " 秒";
-        g.drawCenteredString(font, v, left + 16 + 96 + 3 * 40 + 24, cy + 4, RadarGuiTheme.C_ACCENT);
-        int y = top + 62 + 136;
+        g.drawCenteredString(font, state.cooldownSec + " 秒", vx, cy + 4, RadarGuiTheme.C_ACCENT);
+        g.drawString(font, "超距判定", left + 16, cy + 26, RadarGuiTheme.C_TEXT, false);
+        g.drawCenteredString(font, state.leashBlocks + " 格", vx, cy + 26, RadarGuiTheme.C_ACCENT);
+        int y = top + 62 + 128;
         for (String line : new String[]{
-                "阵亡后删除旧车残骸（不掉落），冷却结束到召唤区再召唤；召唤也会起冷却。",
-                "活动实例不能入库/回收/理赔/导出，拆块不掉落。范围 " + EventVehRules.COOLDOWN_MIN + "–" + EventVehRules.COOLDOWN_MAX + " 秒。"}) {
+                "玩家离开自己的活动载具超过「超距判定」格数（或换维度）= 阵亡：载具回收，",
+                "开始复活冷却，冷却后到召唤区再召唤。离线不判，上线再判。",
+                state.backend.isEmpty() ? "蓝图：VMod 服务器蓝图（.vschem，含容器/弹药）。" : "§c" + state.backend}) {
             g.drawString(font, line, x, y, RadarGuiTheme.C_MUTED, false);
             y += 11;
         }
@@ -352,8 +358,9 @@ public class EventVehScreen extends Screen {
                 : "在场：无", rx, y, RadarGuiTheme.C_TEXT, false);
         y += 12;
         if (!state.canUse) g.drawString(font, state.enabled ? "活动暂只对 OP 开放" : "活动未开启", rx, y, RadarGuiTheme.C_WARN, false);
-        g.drawString(font, "载具出现在你面前，", rx, top + H - 100, RadarGuiTheme.C_MUTED, false);
-        g.drawString(font, "空间不够会拒绝。", rx, top + H - 89, RadarGuiTheme.C_MUTED, false);
+        g.drawString(font, "载具出现在你面前，空间", rx, top + H - 111, RadarGuiTheme.C_MUTED, false);
+        g.drawString(font, "不够会拒绝。离车超过", rx, top + H - 100, RadarGuiTheme.C_MUTED, false);
+        g.drawString(font, state.leashBlocks + " 格即回收并冷却。", rx, top + H - 89, RadarGuiTheme.C_MUTED, false);
     }
 
     // ------------------------------------------------------------------ 输入

@@ -16,7 +16,8 @@ public final class EventVehEntryView {
 
     public UUID id = new UUID(0, 0);
     public String name = "";
-    public int blocks;
+    /** VMod 蓝图船数。 */
+    public int ships;
     public int sizeX, sizeY, sizeZ;
     /** 绑定给当前查看者。 */
     public boolean mine;
@@ -28,7 +29,7 @@ public final class EventVehEntryView {
     public void write(FriendlyByteBuf buf) {
         buf.writeUUID(id);
         buf.writeUtf(clip(name, EventVehRules.MAX_NAME), EventVehRules.MAX_NAME);
-        buf.writeVarInt(clampSize(blocks));
+        buf.writeVarInt(clampSize(ships));
         buf.writeVarInt(clampSize(sizeX));
         buf.writeVarInt(clampSize(sizeY));
         buf.writeVarInt(clampSize(sizeZ));
@@ -45,7 +46,7 @@ public final class EventVehEntryView {
         EventVehEntryView v = new EventVehEntryView();
         v.id = buf.readUUID();
         v.name = buf.readUtf(EventVehRules.MAX_NAME);
-        v.blocks = checkSize(buf.readVarInt());
+        v.ships = checkSize(buf.readVarInt());
         v.sizeX = checkSize(buf.readVarInt());
         v.sizeY = checkSize(buf.readVarInt());
         v.sizeZ = checkSize(buf.readVarInt());

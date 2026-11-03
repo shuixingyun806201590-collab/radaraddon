@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /**
  * PL-010 活动载具存档（主世界一份，新键 {@code radaraddon_event_vehicles}；不改任何旧存档格式）。
- * 缺键 = 默认值：总开关关、非 OP 关、采集开、冷却 30 s、只算 PVP、刷出剥空。
+ * 缺键 = 默认值：总开关关、非 OP 关、采集开、冷却 30 s、超距 300 格。
  * 顶层类。
  */
 public final class EventVehSavedData extends SavedData {
@@ -23,8 +23,7 @@ public final class EventVehSavedData extends SavedData {
     public boolean enabled;
     public boolean nonOpAllowed;
     public boolean captureMode = true;
-    public boolean pvpOnly = true;
-    public boolean keepItems;
+    public int leashBlocks = EventVehRules.LEASH_DEFAULT;
     public int cooldownSec = EventVehRules.COOLDOWN_DEFAULT;
 
     public final Map<UUID, EventVehEntry> entries = new LinkedHashMap<>();
@@ -35,6 +34,8 @@ public final class EventVehSavedData extends SavedData {
     public final Map<UUID, EventVehLive> live = new HashMap<>();
     /** 玩家 → 冷却结束时刻（墙钟毫秒，重启后保留）。 */
     public final Map<UUID, Long> cooldownUntil = new HashMap<>();
+    /** 玩家 → 上次主动召唤时刻（10 s 防连点，瞬态不存档）。 */
+    public final Map<UUID, Long> lastSummon = new HashMap<>();
 
     public static EventVehSavedData get(MinecraftServer server) {
         EventVehSavedData d = server.overworld().getDataStorage()
@@ -47,8 +48,7 @@ public final class EventVehSavedData extends SavedData {
         d.enabled = tag.getBoolean("Enabled");
         d.nonOpAllowed = tag.getBoolean("NonOp");
         d.captureMode = !tag.contains("Capture") || tag.getBoolean("Capture");
-        d.pvpOnly = !tag.contains("PvpOnly") || tag.getBoolean("PvpOnly");
-        d.keepItems = tag.getBoolean("KeepItems");
+        d.leashBlocks = tag.contains("Leash") ? EventVehRules.clampLeash(tag.getInt("Leash")) : EventVehRules.LEASH_DEFAULT;
         d.cooldownSec = tag.contains("Cooldown") ? EventVehRules.clampCooldown(tag.getInt("Cooldown"))
                 : EventVehRules.COOLDOWN_DEFAULT;
         ListTag el = tag.getList("Entries", Tag.TAG_COMPOUND);
@@ -80,8 +80,7 @@ public final class EventVehSavedData extends SavedData {
         tag.putBoolean("Enabled", enabled);
         tag.putBoolean("NonOp", nonOpAllowed);
         tag.putBoolean("Capture", captureMode);
-        tag.putBoolean("PvpOnly", pvpOnly);
-        tag.putBoolean("KeepItems", keepItems);
+        tag.putInt("Leash", leashBlocks);
         tag.putInt("Cooldown", cooldownSec);
         ListTag el = new ListTag();
         for (EventVehEntry e : entries.values()) el.add(e.save());
@@ -108,16 +107,16 @@ public final class EventVehSavedData extends SavedData {
         return tag;
     }
 
-    /** 把在场实例全部写进防复制索引（读档/清理后调用）。 */
+    /** 把在场实例船 id 全部写进索引（读档/清理后调用）。 */
     public void reindex() {
         EventVehIndex.clear();
-        for (EventVehLive l : live.values()) EventVehIndex.addAll(l.allIds());
+        for (EventVehLive l : live.values()) EventVehIndex.addAll(l.ships);
     }
 
     public EventVehLive removeLive(UUID player) {
         EventVehLive l = live.remove(player);
         if (l != null) {
-            EventVehIndex.removeAll(l.allIds());
+            EventVehIndex.removeAll(l.ships);
             setDirty();
         }
         return l;
@@ -125,8 +124,8 @@ public final class EventVehSavedData extends SavedData {
 
     public void putLive(EventVehLive l) {
         EventVehLive old = live.put(l.player, l);
-        if (old != null) EventVehIndex.removeAll(old.allIds());
-        EventVehIndex.addAll(l.allIds());
+        if (old != null) EventVehIndex.removeAll(old.ships);
+        EventVehIndex.addAll(l.ships);
         setDirty();
     }
 

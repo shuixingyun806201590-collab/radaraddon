@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /**
  * PL-010 S2C 状态快照（radaraddon:event 协议 1）。每个玩家各自一份：非 OP 只收自己绑定的条目、不收绑定名单。
- * 所有列表/字符串有上限，解码越界抛异常（Forge 断开该包）。顶层类。
+ * flags≤0x3F、冷却 0–600、超距 32–4096；所有列表/字符串有上限，解码越界抛异常（Forge 断开该包）。顶层类。
  */
 public final class EventVehStateView {
 
@@ -20,8 +20,11 @@ public final class EventVehStateView {
     public int open;
     public boolean isOp;
     public boolean canUse;
-    public boolean enabled, nonOpAllowed, captureMode, pvpOnly, keepItems;
+    public boolean enabled, nonOpAllowed, captureMode;
     public int cooldownSec;
+    public int leashBlocks = EventVehRules.LEASH_DEFAULT;
+    /** 蓝图后端（VMod）不可用原因；空 = 可用。 */
+    public String backend = "";
     public final String[] zoneText = {"", ""};
     public final boolean[] zoneSet = {false, false};
     public long anchorShipId;
@@ -36,9 +39,11 @@ public final class EventVehStateView {
     public void write(FriendlyByteBuf buf) {
         buf.writeByte(open);
         int flags = (isOp ? 1 : 0) | (canUse ? 2 : 0) | (enabled ? 4 : 0) | (nonOpAllowed ? 8 : 0)
-                | (captureMode ? 16 : 0) | (pvpOnly ? 32 : 0) | (keepItems ? 64 : 0) | (inZone ? 128 : 0);
+                | (captureMode ? 16 : 0) | (inZone ? 32 : 0);
         buf.writeVarInt(flags);
         buf.writeVarInt(EventVehRules.clampCooldown(cooldownSec));
+        buf.writeVarInt(EventVehRules.clampLeash(leashBlocks));
+        buf.writeUtf(EventVehEntryView.clip(backend, ZONE_TEXT), ZONE_TEXT);
         for (int i = 0; i < EventVehRules.FIXED_ZONES; i++) {
             buf.writeBoolean(zoneSet[i]);
             buf.writeUtf(EventVehEntryView.clip(zoneText[i], ZONE_TEXT), ZONE_TEXT);
@@ -59,20 +64,24 @@ public final class EventVehStateView {
         s.open = buf.readByte();
         if (s.open < 0 || s.open > 2) throw new IllegalArgumentException("event: open " + s.open);
         int flags = buf.readVarInt();
-        if ((flags & ~0xFF) != 0) throw new IllegalArgumentException("event: flags " + flags);
+        if ((flags & ~0x3F) != 0) throw new IllegalArgumentException("event: flags " + flags);
         s.isOp = (flags & 1) != 0;
         s.canUse = (flags & 2) != 0;
         s.enabled = (flags & 4) != 0;
         s.nonOpAllowed = (flags & 8) != 0;
         s.captureMode = (flags & 16) != 0;
-        s.pvpOnly = (flags & 32) != 0;
-        s.keepItems = (flags & 64) != 0;
-        s.inZone = (flags & 128) != 0;
+        s.inZone = (flags & 32) != 0;
         int cd = buf.readVarInt();
         if (cd < EventVehRules.COOLDOWN_MIN || cd > EventVehRules.COOLDOWN_MAX) {
             throw new IllegalArgumentException("event: cooldown " + cd);
         }
         s.cooldownSec = cd;
+        int leash = buf.readVarInt();
+        if (leash < EventVehRules.LEASH_MIN || leash > EventVehRules.LEASH_MAX) {
+            throw new IllegalArgumentException("event: leash " + leash);
+        }
+        s.leashBlocks = leash;
+        s.backend = buf.readUtf(ZONE_TEXT);
         for (int i = 0; i < EventVehRules.FIXED_ZONES; i++) {
             s.zoneSet[i] = buf.readBoolean();
             s.zoneText[i] = buf.readUtf(ZONE_TEXT);

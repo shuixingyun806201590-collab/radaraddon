@@ -21,10 +21,9 @@ public enum EventVehAction {
     SET_ENABLED(20, true),
     SET_NON_OP(21, true),
     SET_CAPTURE_MODE(22, true),
-    SET_PVP_ONLY(23, true),
-    SET_KEEP_ITEMS(24, true),
     SET_COOLDOWN(25, true),
-    CLEAR_ALL_LIVE(26, true);
+    CLEAR_ALL_LIVE(26, true),
+    SET_LEASH(27, true);
 
     public final int id;
     /** 只有 OP 能发。 */

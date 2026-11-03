@@ -41,8 +41,6 @@ public final class FullShipIO {
 
     public static AircraftBlueprint captureKeepItems(ServerLevel level, Object ship, String name) {
         if(com.yourname.radaraddon.campaign.CampaignBodies.member(level,com.yourname.radaraddon.vs2.VsPhysics.shipId(ship)))return null;
-        // PL-010：活动实例一律不能入库/回收/排障回收（防复制总闸）
-        if(com.yourname.radaraddon.eventveh.EventVehIndex.isEventShip(com.yourname.radaraddon.vs2.VsPhysics.shipId(ship)))return null;
         ShipYardCaptureGuard.begin();
         try {
             return captureKeepItemsUnguarded(level, ship, name, true);
@@ -54,8 +52,6 @@ public final class FullShipIO {
     /** 导出用：不吃掉胶/装饰，结束后只把刚才拆掉的襟翼/炮重新组装（方块化的不要强制实体化）。 */
     public static AircraftBlueprint snapshotKeepItems(ServerLevel level, Object ship, String name) {
         if(com.yourname.radaraddon.campaign.CampaignBodies.member(level,com.yourname.radaraddon.vs2.VsPhysics.shipId(ship))&&!com.yourname.radaraddon.campaign.CampaignBodies.snapshotAllowed())return null;
-        // PL-010：活动实例不能导出/工坊入库/蓝图导入/再采集
-        if(com.yourname.radaraddon.eventveh.EventVehIndex.isEventShip(com.yourname.radaraddon.vs2.VsPhysics.shipId(ship)))return null;
         ShipYardCaptureGuard.begin();
         try {
             return captureKeepItemsUnguarded(level, ship, name, false);

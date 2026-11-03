@@ -3,10 +3,11 @@
 运行：python tools/ai/test_event_vehicles.py
 - 纯类：EventVehRules / EventVehIndex / EventVehAction / EventVehEntryView / EventVehStateView 用 javac 编译，
   FriendlyByteBuf 用最小替身（与 Forge 同语义：readUtf(max) 超长抛异常）。
-- 仿真：权限矩阵、5×5 区块固定区边界、旋转锚定船本地区、冷却不缩短、单实例索引、召唤点不压玩家、名字/文件名清洗、
-  状态包解码边界。
+- 仿真：权限矩阵、5×5 区块固定区边界、旋转锚定船本地区（上下 32）、超距判定（300/跨维/离线）、冷却不缩短、
+  10 s 防连点、单实例索引、召唤点不压玩家、召唤朝向、名字/文件名清洗、状态包解码边界。
 - 变异：对生产源码做小改动（边界放宽、冷却取小、解码上限删掉等），断言仿真必然失败。
-- 源码约束：FullShipIO 两个捕获入口的防复制总闸、独立通道、主通道未加包、顶层类、VsPhysics、客户端类不进服务端包。
+- 源码约束（用户 11-03 改版）：无防复制（FullShipIO/剥空/拆块拦截都不许有）、无死亡事件路径、VMod 只反射接入、
+  独立通道、主通道未加包、顶层类、VsPhysics、客户端类不进服务端包。
 """
 from pathlib import Path
 import re
@@ -75,19 +76,36 @@ public class EventVehHarness {
   check(EventVehRules.canCapture(true,false)!=null,"capture needs op");
   check(EventVehRules.canCapture(false,true)!=null,"capture needs capture mode");
   check(EventVehRules.canCapture(true,true)==null,"op + capture mode ok");
-  check(EventVehRules.OP_LEVEL==3,"op level matches vsphys gui (3)");
-  // ---- 阵亡计数
-  check(!EventVehRules.deathCounts(true,false),"pvpOnly ignores non-player death");
-  check(EventVehRules.deathCounts(true,true),"pvpOnly counts player kill");
-  check(EventVehRules.deathCounts(false,false),"any-death mode counts fall");
+  check(EventVehRules.OP_LEVEL==2,"op level 2 (user 11-03)");
+  // ---- 超距判定（"阵亡"）
+  check(EventVehRules.LEASH_DEFAULT==300,"leash default 300");
+  check(!EventVehRules.leashBroken(true,true,300.0,300),"exactly 300 is not broken");
+  check(EventVehRules.leashBroken(true,true,300.01,300),"over 300 broken");
+  check(EventVehRules.leashBroken(true,false,-1,300),"other dimension broken");
+  check(!EventVehRules.leashBroken(false,false,99999,300),"offline never judged");
+  check(!EventVehRules.leashBroken(true,true,-1,300),"ship not found: not judged");
+  check(!EventVehRules.leashBroken(true,true,Double.NaN,300),"NaN not judged");
+  check(EventVehRules.leashBroken(true,true,40,5),"leash clamped up to 32 min");
+  check(!EventVehRules.leashBroken(true,true,30,5),"under clamped min");
+  check(EventVehRules.clampLeash(1)==32&&EventVehRules.clampLeash(99999)==4096,"leash clamp");
+  double[] lb={0,60,0,10,70,100};
+  check(EventVehRules.distToBox(5,65,50,lb)==0,"inside box distance 0");
+  check(Math.abs(EventVehRules.distToBox(13,65,104,lb)-5)<1e-9,"nearest-point distance 3-4-5");
+  check(Math.abs(EventVehRules.distToBox(-310,65,50,lb)-310)<1e-9,"nearest point, not centre");
+  check(EventVehRules.distToBox(0,0,0,null)<0,"bad box -1");
+  // ---- 10 s 防连点（不是冷却）
+  check(EventVehRules.summonGapLeftMs(0,1000)==0,"first summon free");
+  check(EventVehRules.summonGapLeftMs(1000,5000)==6000,"gap left");
+  check(EventVehRules.summonGapLeftMs(1000,11000)==0,"gap over");
+  check(EventVehRules.summonGapLeftMs(5000,1000)==0,"clock step back");
   // ---- 冷却
   check(EventVehRules.clampCooldown(-5)==0&&EventVehRules.clampCooldown(9999)==600&&EventVehRules.clampCooldown(30)==30,"cooldown clamp 0..600");
   long now=1_000_000L;
   long u=EventVehRules.cooldownUntil(now,30);check(u==now+30_000,"cooldown until");
   check(EventVehRules.cooldownLeftMs(u,now+10_000)==20_000,"cooldown left");
   check(EventVehRules.cooldownLeftMs(u,u+1)==0,"cooldown never negative");
-  long longDeath=now+500_000;check(EventVehRules.extendCooldown(longDeath,now,30)==longDeath,"summon cannot shorten death cooldown");
-  check(EventVehRules.extendCooldown(0,now,30)==now+30_000,"summon starts cooldown");
+  long longDeath=now+500_000;check(EventVehRules.extendCooldown(longDeath,now,30)==longDeath,"repeat judgement cannot shorten cooldown");
+  check(EventVehRules.extendCooldown(0,now,30)==now+30_000,"leash starts cooldown");
   // ---- 速率
   check(!EventVehRules.rateOk(now,now+999),"rate limit 1/s");
   check(EventVehRules.rateOk(now,now+1000),"rate ok after 1 s");
@@ -99,12 +117,12 @@ public class EventVehHarness {
   int inside=0;for(int x=-10;x<=10;x++)for(int z=-10;z<=10;z++)if(EventVehRules.inFixedZone(0,0,x,z))inside++;
   check(inside==25,"exactly 25 chunks: "+inside);
   // ---- 锚定船：旋转、平移，本地区判定
-  double[] box={1000,60,2000,1040,80,2120}; // 船坞盒：中心 (1020,*,2060)
+  double[] box={1000,60,2000,1040,80,2120}; // 船坞盒：中心 (1020,*,2060)，上下各 +32
   double[] anchor={1020,70,2060};
   for(double yaw: new double[]{0,37,90,180,271.5}){
    double[] q=quatYaw(yaw);double[] pos={-512.3,63,880.7};
-   // 本地点：中心偏 +39x、甲板上方 +90 → 在区内
-   double[] w=localToWorld(1020+39,80+90,2060-39,q,pos,anchor);
+   // 本地点：中心偏 +39x、甲板上方 +30 → 在区内
+   double[] w=localToWorld(1020+39,80+30,2060-39,q,pos,anchor);
    double[] l=EventVehRules.worldToLocal(w[0],w[1],w[2],pos[0],pos[1],pos[2],q[0],q[1],q[2],q[3],anchor[0],anchor[1],anchor[2]);
    check(Math.abs(l[0]-1059)<1e-6&&Math.abs(l[2]-2021)<1e-6,"round trip yaw "+yaw);
    check(EventVehRules.inAnchorZone(l[0],l[1],l[2],box),"inside anchor zone yaw "+yaw);
@@ -116,19 +134,28 @@ public class EventVehHarness {
   double[] q90=quatYaw(90);double[] p0={0,0,0};
   double[] lz=EventVehRules.worldToLocal(0,10,39,0,0,0,q90[0],q90[1],q90[2],q90[3],anchor[0],anchor[1],anchor[2]);
   check(Math.abs(lz[2]-anchor[2])<1e-6&&Math.abs(Math.abs(lz[0]-anchor[0])-39)<1e-6,"90 deg maps world z to local x");
-  check(EventVehRules.inAnchorZone(1020,80+96,2060,box)&&!EventVehRules.inAnchorZone(1020,80+96.5,2060,box),"top +96");
-  check(EventVehRules.inAnchorZone(1020,60-8,2060,box)&&!EventVehRules.inAnchorZone(1020,60-8.5,2060,box),"bottom -8");
+  check(EventVehRules.inAnchorZone(1020,80+32,2060,box)&&!EventVehRules.inAnchorZone(1020,80+32.5,2060,box),"top +32");
+  check(EventVehRules.inAnchorZone(1020,60-32,2060,box)&&!EventVehRules.inAnchorZone(1020,60-32.5,2060,box),"bottom -32");
   check(!EventVehRules.inAnchorZone(Double.NaN,70,2060,box),"NaN rejected");
   check(!EventVehRules.inAnchorZone(1020,70,2060,null),"no box rejected");
-  // ---- 召唤点：载具盒在玩家前方，不压玩家
-  for(int deg=0;deg<360;deg+=15)for(int s: new int[]{1,5,17,40}){
+  // ---- 召唤点：保守盒在玩家前方，不压玩家；任何朝向放出的真实盒都在保守盒内
+  for(int deg=0;deg<360;deg+=15)for(double hs: new double[]{0.5,2.5,8.5,20}){
    double lx=-Math.sin(Math.toRadians(deg)),lzz=Math.cos(Math.toRadians(deg));
-   int[] c=EventVehRules.summonCorner(100.5,-200.5,lx,lzz,s,s+3);
-   double[] vb={c[0],0,c[1],c[0]+s,1,c[1]+s+3};double[] pb={100.2,0,-200.8,100.8,1,-200.2};
-   check(!EventVehRules.boxesOverlap(vb,pb),"vehicle box clear of player deg="+deg+" s="+s);
-   double cx=c[0]+s/2.0,cz=c[1]+(s+3)/2.0;check((cx-100.5)*lx+(cz+200.5)*lzz>0,"vehicle in front deg="+deg);
+   double[] c=EventVehRules.summonCenter(100.5,64,-200.5,lx,lzz,hs,3,hs*2);
+   double[] vb=EventVehRules.summonBox(c,hs,3,hs*2);double[] pb={100.2,64,-200.8,100.8,65.8,-200.2};
+   check(!EventVehRules.boxesOverlap(vb,pb),"vehicle box clear of player deg="+deg+" h="+hs);
+   check(vb[1]>=65-1e-9,"vehicle bottom above feet deg="+deg);
+   check((c[0]-100.5)*lx+(c[2]+200.5)*lzz>0,"vehicle in front deg="+deg);
+   for(int yd=0;yd<360;yd+=30){double t=Math.toRadians(yd);double ex=Math.abs(Math.cos(t))*hs+Math.abs(Math.sin(t))*hs*2,ez=Math.abs(Math.sin(t))*hs+Math.abs(Math.cos(t))*hs*2;
+    check(ex<=vb[3]-c[0]+1e-9&&ez<=vb[5]-c[2]+1e-9,"rotated footprint inside conservative box");}
   }
-  int[] c0=EventVehRules.summonCorner(0,0,0,0,4,4);check(c0!=null,"zero look falls back");
+  check(EventVehRules.summonCenter(0,0,0,0,0,4,1,4)!=null,"zero look falls back");
+  // ---- 召唤朝向：保持载具相对召唤者 = 相对采集 OP
+  check(Math.abs(EventVehRules.yawOf(1,0))<1e-12&&Math.abs(EventVehRules.yawOf(0,-1)-Math.PI/2)<1e-12,"yaw convention matches R_y");
+  double sy=EventVehRules.spawnYaw(0.3,1.0,1.0);check(Math.abs(sy-0.3)<1e-12,"same look keeps ship yaw");
+  sy=EventVehRules.spawnYaw(0.3,0.0,Math.PI/2);check(Math.abs(sy-(0.3+Math.PI/2))<1e-12,"turn with summoner");
+  sy=EventVehRules.spawnYaw(3.0,-3.0,3.0);check(sy>=-Math.PI-1e-9&&sy<=Math.PI+1e-9,"wrapped to [-pi,pi]");
+  check(EventVehRules.spawnYaw(Double.NaN,0,0)==0.0,"NaN yaw -> 0");
   check(EventVehRules.boxesOverlap(new double[]{0,0,0,2,2,2},new double[]{1,1,1,3,3,3}),"overlap");
   check(!EventVehRules.boxesOverlap(new double[]{0,0,0,2,2,2},new double[]{2,0,0,3,2,2}),"touching is not overlap");
   // ---- 名字 / 玩家 / 文件名
@@ -149,17 +176,18 @@ public class EventVehHarness {
   // ---- 动作号
   check(EventVehAction.fromId(2)==EventVehAction.SUMMON&&EventVehAction.fromId(10)==EventVehAction.CAPTURE,"action ids");
   check(EventVehAction.fromId(255)==null&&EventVehAction.fromId(-1)==null&&EventVehAction.fromId(9)==null,"unknown action null");
+  check(EventVehAction.fromId(23)==null&&EventVehAction.fromId(24)==null&&EventVehAction.fromId(27)==EventVehAction.SET_LEASH,"pvp/keep removed, leash added");
   java.util.Set<Integer> ids=new java.util.HashSet<>();for(EventVehAction x:EventVehAction.values())check(ids.add(x.id)&&x.id>=0&&x.id<255,"unique byte id "+x);
   check(!EventVehAction.SUMMON.opOnly&&!EventVehAction.RECALL.opOnly&&!EventVehAction.OPEN_PANEL.opOnly&&!EventVehAction.REQUEST_STATE.opOnly,"player actions");
   for(EventVehAction x:EventVehAction.values())if(x.id>=10)check(x.opOnly,"management action op only "+x);
   // ---- 状态包编解码与上限
-  EventVehStateView s=new EventVehStateView();s.open=1;s.isOp=true;s.enabled=true;s.inZone=true;s.cooldownSec=600;
+  EventVehStateView s=new EventVehStateView();s.open=1;s.isOp=true;s.enabled=true;s.inZone=true;s.cooldownSec=600;s.leashBlocks=4096;s.backend="未安装 VMod";
   s.zoneSet[1]=true;s.zoneText[1]="区块 1,2";s.anchorShipId=77;s.anchorText="「航母」";s.cooldownLeftMs=12345;s.liveShipId=9;s.hint="在固定区 2";
-  for(int i=0;i<EventVehRules.MAX_ENTRIES;i++){EventVehEntryView v=new EventVehEntryView();v.id=UUID.randomUUID();v.name="车"+i;v.blocks=i*100;v.sizeX=3;v.sizeY=4;v.sizeZ=5;v.mine=i%2==0;
+  for(int i=0;i<EventVehRules.MAX_ENTRIES;i++){EventVehEntryView v=new EventVehEntryView();v.id=UUID.randomUUID();v.name="车"+i;v.ships=i*100;v.sizeX=3;v.sizeY=4;v.sizeZ=5;v.mine=i%2==0;
    for(int b=0;b<EventVehRules.MAX_BINDS;b++)v.bound.add("p"+b+"xx");s.entries.add(v);}
   FriendlyByteBuf buf=new FriendlyByteBuf();s.write(buf);EventVehStateView r=EventVehStateView.read(buf);
-  check(r.open==1&&r.isOp&&r.enabled&&r.inZone&&!r.keepItems&&r.cooldownSec==600,"flags round trip");
-  check(r.entries.size()==64&&r.entries.get(63).bound.size()==16&&r.entries.get(5).blocks==500&&!r.entries.get(5).mine,"entries round trip");
+  check(r.open==1&&r.isOp&&r.enabled&&r.inZone&&!r.captureMode&&r.cooldownSec==600&&r.leashBlocks==4096&&"未安装 VMod".equals(r.backend),"flags round trip");
+  check(r.entries.size()==64&&r.entries.get(63).bound.size()==16&&r.entries.get(5).ships==500&&!r.entries.get(5).mine,"entries round trip");
   check(r.anchorShipId==77&&r.zoneSet[1]&&!r.zoneSet[0]&&r.cooldownLeftMs==12345&&r.liveShipId==9&&"在固定区 2".equals(r.hint),"tail round trip");
   // 编码端裁剪：超长名字/超额条目不会发出
   EventVehStateView big=new EventVehStateView();for(int i=0;i<70;i++){EventVehEntryView v=new EventVehEntryView();v.name="n".repeat(90);big.entries.add(v);}
@@ -167,8 +195,11 @@ public class EventVehHarness {
   check(br.entries.size()==64&&br.entries.get(0).name.length()==32,"encoder clips");
   // 解码端拒绝：手写越界包
   check(throwsOn(()->{FriendlyByteBuf x=new FriendlyByteBuf();x.writeByte(3);EventVehStateView.read(x);}),"open 3 rejected");
-  check(throwsOn(()->{FriendlyByteBuf x=new FriendlyByteBuf();x.writeByte(0);x.writeVarInt(256);EventVehStateView.read(x);}),"flags rejected");
+  check(throwsOn(()->{FriendlyByteBuf x=new FriendlyByteBuf();x.writeByte(0);x.writeVarInt(64);EventVehStateView.read(x);}),"flags rejected");
   check(throwsOn(()->{FriendlyByteBuf x=new FriendlyByteBuf();x.writeByte(0);x.writeVarInt(0);x.writeVarInt(601);EventVehStateView.read(x);}),"cooldown rejected");
+  check(throwsOn(()->{FriendlyByteBuf x=prefixLeash(31);x.writeVarInt(0);tail(x);EventVehStateView.read(x);}),"leash below min rejected");
+  check(throwsOn(()->{FriendlyByteBuf x=prefixLeash(4097);x.writeVarInt(0);tail(x);EventVehStateView.read(x);}),"leash above max rejected");
+  check(!throwsOn(()->{FriendlyByteBuf x=prefixLeash(32);x.writeVarInt(0);tail(x);EventVehStateView.read(x);}),"leash 32 accepted");
   check(throwsOn(()->{FriendlyByteBuf x=prefix();x.writeVarInt(65);for(int i=0;i<65;i++){entryHead(x,1);x.writeVarInt(0);}tail(x);EventVehStateView.read(x);}),"65 entries rejected");
   check(!throwsOn(()->{FriendlyByteBuf x=prefix();x.writeVarInt(64);for(int i=0;i<64;i++){entryHead(x,1);x.writeVarInt(0);}tail(x);EventVehStateView.read(x);}),"64 hand-written entries accepted");
   check(throwsOn(()->{FriendlyByteBuf x=prefix();x.writeVarInt(-1);EventVehStateView.read(x);}),"negative entries rejected");
@@ -177,7 +208,8 @@ public class EventVehHarness {
   check(throwsOn(()->{FriendlyByteBuf x=prefix();x.writeVarInt(1);x.writeUUID(new UUID(0,0));x.writeUtf("a".repeat(33),40);EventVehStateView.read(x);}),"long name rejected");
   System.out.println("event vehicles harness: "+checks+" checks passed");
  }
- static FriendlyByteBuf prefix(){FriendlyByteBuf x=new FriendlyByteBuf();x.writeByte(0);x.writeVarInt(0);x.writeVarInt(30);
+ static FriendlyByteBuf prefix(){return prefixLeash(300);}
+ static FriendlyByteBuf prefixLeash(int leash){FriendlyByteBuf x=new FriendlyByteBuf();x.writeByte(0);x.writeVarInt(0);x.writeVarInt(30);x.writeVarInt(leash);x.writeUtf("",64);
   for(int i=0;i<2;i++){x.writeBoolean(false);x.writeUtf("",64);}x.writeLong(0);x.writeUtf("",64);return x;}
  static void tail(FriendlyByteBuf x){x.writeVarLong(0);x.writeLong(0);x.writeUUID(new UUID(0,0));x.writeUtf("",96);}
  static void entryHead(FriendlyByteBuf x,int size){x.writeUUID(new UUID(0,0));x.writeUtf("a",32);for(int i=0;i<4;i++)x.writeVarInt(size);x.writeBoolean(false);x.writeBoolean(false);}
@@ -188,23 +220,33 @@ MUTANTS = [
     (PKG + "EventVehRules.java", "<= ZONE_HALF_CHUNKS && Math.abs(playerCz - zoneCz) <= ZONE_HALF_CHUNKS",
      "<= ZONE_HALF_CHUNKS + 1 && Math.abs(playerCz - zoneCz) <= ZONE_HALF_CHUNKS", "fixed zone widened"),
     (PKG + "EventVehRules.java", "return Math.max(currentUntil, cooldownUntil(nowMs, seconds));",
-     "return cooldownUntil(nowMs, seconds);", "summon shortens death cooldown"),
-    (PKG + "EventVehRules.java", "return !pvpOnly || killedByOtherPlayer;", "return true;", "pvpOnly ignored"),
+     "return cooldownUntil(nowMs, seconds);", "repeat judgement shortens cooldown"),
+    (PKG + "EventVehRules.java", "if (!online) return false;", "", "offline player judged"),
+    (PKG + "EventVehRules.java", "if (!sameDim) return true;", "if (!sameDim) return false;", "cross-dimension not judged"),
+    (PKG + "EventVehRules.java", "return distToNearest > clampLeash(leash);", "return distToNearest >= clampLeash(leash);", "leash boundary off by one"),
+    (PKG + "EventVehRules.java", "double dx = Math.max(Math.max(box[0] - px, 0.0), px - box[3]);",
+     "double dx = px - (box[0] + box[3]) * 0.5;", "distance to centre instead of nearest point"),
     (PKG + "EventVehRules.java", "if (!isOp && !nonOpAllowed) return", "if (false) return", "non-op gate removed"),
     (PKG + "EventVehRules.java", "double ix = -qx, iy = -qy, iz = -qz, iw = qw;",
      "double ix = qx, iy = qy, iz = qz, iw = qw;", "anchor ignores rotation direction"),
     (PKG + "EventVehRules.java", "return ly >= box[1] - ANCHOR_BELOW && ly <= box[4] + ANCHOR_ABOVE;",
      "return true;", "anchor vertical unbounded"),
+    (PKG + "EventVehRules.java", "public static final double ANCHOR_ABOVE = 32.0;", "public static final double ANCHOR_ABOVE = 96.0;", "anchor +96 instead of +32"),
     (PKG + "EventVehRules.java", "return nowMs - lastMs >= RATE_MS || nowMs < lastMs;", "return true;", "no rate limit"),
-    (PKG + "EventVehIndex.java", "if (shipId > 0L) IDS.add(shipId);", "IDS.add(shipId);",
-     "index stores id 0"),
+    (PKG + "EventVehRules.java", "return Math.max(0L, SUMMON_GAP_MS - (nowMs - lastSummonMs));", "return 0L;", "no summon gap"),
+    (PKG + "EventVehRules.java", "double ahead = SUMMON_AHEAD + r * (Math.abs(dx) + Math.abs(dz));",
+     "double ahead = SUMMON_AHEAD + r;", "diagonal conservative box overlaps player"),
+    (PKG + "EventVehRules.java", "double r = Math.hypot(Math.abs(hx), Math.abs(hz));\n        double h = Math.abs(hy);",
+     "double r = Math.max(Math.abs(hx), Math.abs(hz));\n        double h = Math.abs(hy);", "conservative box misses rotated footprint"),
+    (PKG + "EventVehRules.java", "double y = shipYaw + (summonerYaw - opYaw);", "double y = shipYaw;", "summon ignores summoner facing"),
+    (PKG + "EventVehIndex.java", "if (shipId > 0L) IDS.add(shipId);", "IDS.add(shipId);", "index stores id 0"),
     (PKG + "net/EventVehStateView.java", "if (n < 0 || n > EventVehRules.MAX_ENTRIES) throw",
      "if (n < 0) throw", "entry count unbounded"),
+    (PKG + "net/EventVehStateView.java", "if (leash < EventVehRules.LEASH_MIN || leash > EventVehRules.LEASH_MAX) {",
+     "if (leash < 0) {", "leash decode unbounded"),
     (PKG + "net/EventVehEntryView.java", "if (n < 0 || n > EventVehRules.MAX_BINDS) throw",
      "if (n < 0) throw", "bind count unbounded"),
     (PKG + "EventVehRules.java", "if (c == '\u00a7') { i++; continue; }", "", "color codes kept"),
-    (PKG + "EventVehRules.java", "double half = (Math.abs(dx) * sizeX + Math.abs(dz) * sizeZ) * 0.5;",
-     "double half = Math.max(sizeX, sizeZ) * 0.5;", "diagonal summon box overlaps player"),
 ]
 
 
@@ -253,11 +295,10 @@ def source_checks():
     def need(ok, why):
         if not ok:
             fails.append(why)
-    fsio = read("com/yourname/radaraddon/shipyard/FullShipIO.java")
-    cap = fsio.split("public static AircraftBlueprint captureKeepItems", 1)[1].split("ShipYardCaptureGuard.begin();", 1)[0]
-    snap = fsio.split("public static AircraftBlueprint snapshotKeepItems", 1)[1].split("ShipYardCaptureGuard.begin();", 1)[0]
-    need("EventVehIndex.isEventShip" in cap and "return null" in cap, "captureKeepItems lacks event-instance guard")
-    need("EventVehIndex.isEventShip" in snap and "return null" in snap, "snapshotKeepItems lacks event-instance guard")
+    # 用户 11-03：取消防复制 —— 其他系统不许认活动实例
+    for rel in ("com/yourname/radaraddon/shipyard/FullShipIO.java", "com/yourname/radaraddon/shipyard/ShipYardOps.java",
+                "com/yourname/radaraddon/blueprint/BlueprintIO.java"):
+        need("eventveh" not in read(rel), rel + " must not reference event vehicles (anti-dupe removed)")
     mod = read("com/yourname/radaraddon/RadarAddonMod.java")
     need("EventVehNetwork.register()" in mod, "EventVehNetwork not registered")
     main = read("com/yourname/radaraddon/network/RadarAddonNetwork.java")
@@ -269,28 +310,38 @@ def source_checks():
     need('NAME = "radaraddon_event_vehicles"' in sd, "saved data key")
     hits = [p for p in SRC.rglob("*.java") if "radaraddon_event_vehicles" in p.read_text(encoding="utf-8", errors="ignore")]
     need(len(hits) == 1, "saved data key unique: %s" % hits)
+    allsrv = "".join(strip_comments(p.read_text(encoding="utf-8")) for p in (SRC / PKG).rglob("*.java"))
+    for bad in ("FullShipIO", "AircraftBlueprint", "BlueprintImportScan", "sanitize(", "ShipYardCaptureGuard",
+                "AiDiscardDropCleanup", "LivingDeathEvent", "BreakEvent", "EntityJoinLevelEvent", "VSGameUtilsKt", "VSCompat"):
+        need(bad not in allsrv, "server package must not use " + bad)
+    need("import net.spaceeye" not in allsrv, "VMod only via reflection (optional dependency)")
+    vm = re.sub(r"/\*.*?\*/", "", read(PKG + "EventVehVModBackend.java"), flags=re.S)
+    for k in ('"makeFrom$default"', '"makeFrom"', '"placeAt$default"', '"placeAt"', '"writeSchematicToBuffer"',
+              '"getSchematicFromBytes"', "0x10", "0x20", "Proxy.newProxyInstance", "ClassNotFoundException"):
+        need(k in vm, "VMod backend: " + k)
+    need("invoke(null, schem, level, null," in vm, "VMod called with null player (pure server)")
     ops = strip_comments(read(PKG + "EventVehOps.java"))
-    need("VSGameUtilsKt" not in ops and "VSCompat" not in ops, "ops uses VsPhysics only")
     h = ops.split("public static void handle(", 1)[1]
     need(h.index("pkt.action.opOnly && !op") < h.index("switch (pkt.action)"), "op check before dispatch")
     need(h.index("rateOk") < h.index("switch (pkt.action)"), "rate check before dispatch")
-    summon = ops.split("static String summon(", 1)[1].split("static String checkSpace(", 1)[0]
-    order = ["canUse", "isBound", "cooldownLeftMs", "zoneOf", "checkSpace", "deleteLive", "deployKeepItems", "putLive"]
+    summon = ops.split("static String summon(", 1)[1].split("private static String finishSummon(", 1)[0]
+    order = ["canUse", "unavailableReason", "isBound", "cooldownLeftMs", "summonGapLeftMs", "pending(", "zoneOf",
+             "BACKEND.inspect", "checkSpace", "deleteLive", "BACKEND.spawn"]
     pos = [summon.find(k) for k in order]
     need(all(x >= 0 for x in pos) and pos == sorted(pos), "summon order: %s" % dict(zip(order, pos)))
-    need("BlueprintImportScan.sanitize" in summon and "d.keepItems ?" in summon, "summon strips containers unless keepItems")
-    need("if (!deleteLive(p.server, old)) return" in summon, "old instance must be deleted before new deploy")
-    dl = ops.split("static boolean deleteLive(", 1)[1].split("static void sweep(", 1)[0]
-    need("ShipYardCaptureGuard.begin()" in dl and "deleteShipConfirmed" in dl and "scheduleDelayed" in dl, "deleteLive no-drop path")
-    death = ops.split("public static void onPlayerDeath(", 1)[1].split("static boolean deleteLive(", 1)[0]
-    need("TickTask" in death and "deathCounts" in death and "d.enabled" in death, "death: enabled + pvp rule + deferred delete")
-    cap_ops = ops.split("static String capture(", 1)[1].split("static Object verifyAimedShip(", 1)[0]
-    need("canCapture" in cap_ops and "verifyAimedShip" in cap_ops and "snapshotKeepItems" in cap_ops, "capture checks + non-consuming snapshot")
-    need("captureKeepItems" not in ops, "capture must not consume the source ship")
+    need("if (!deleteLive(p.server, old)) return" in summon, "old instance deleted before new spawn (single instance)")
+    need("cooldownUntil" not in summon, "manual summon must not start cooldown (user 11-03)")
+    need("lastSummon.put" in summon, "10 s anti-spam recorded")
+    fin = ops.split("private static String finishSummon(", 1)[1].split("static String checkSpace(", 1)[0]
+    need("putLive" in fin, "instance registered after VMod callback")
+    leash = ops.split("public static void checkLeash(", 1)[1].split("static boolean deleteLive(", 1)[0]
+    need("leashBroken" in leash and "distToBox" in leash and "cooldownUntil.put" in leash and "deleteLive" in leash,
+         "leash: nearest-point distance -> delete + cooldown")
+    need("getPlayer(l.player)" in leash, "leash uses online player only")
+    cap_ops = ops.split("static String capture(", 1)[1].split("private static String finishCapture(", 1)[0]
+    need("canCapture" in cap_ops and "verifyAimedShip" in cap_ops and "BACKEND.capture" in cap_ops, "capture checks + VMod")
     ev = strip_comments(read(PKG + "EventVehEvents.java"))
-    need("BreakEvent" in ev and "setCanceled(true)" in ev and "ShipYardCaptureGuard.begin()" in ev, "break: no drops")
-    need("EntityJoinLevelEvent" in ev and "ItemEntity" in ev, "item join fallback")
-    need("isCanceled()) return" in ev, "respect other protections")
+    need("checkLeash" in ev and "sweep" in ev, "events drive leash + sweep")
     for p in (SRC / PKG).rglob("*.java"):
         t = strip_comments(p.read_text(encoding="utf-8"))
         decl = re.findall(r"\b(class|enum|record|interface)\s+[A-Z]\w*", t)

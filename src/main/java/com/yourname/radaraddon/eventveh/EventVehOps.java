@@ -1,33 +1,22 @@
 package com.yourname.radaraddon.eventveh;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.blueprint.AircraftBlueprint;
-import com.yourname.radaraddon.blueprint.BlueprintControlCraft;
-import com.yourname.radaraddon.blueprint.BlueprintIO;
 import com.yourname.radaraddon.combat.ShipLostReason;
 import com.yourname.radaraddon.eventveh.net.EventVehActionPacket;
 import com.yourname.radaraddon.eventveh.net.EventVehEntryView;
 import com.yourname.radaraddon.eventveh.net.EventVehNetwork;
 import com.yourname.radaraddon.eventveh.net.EventVehStatePacket;
 import com.yourname.radaraddon.eventveh.net.EventVehStateView;
-import com.yourname.radaraddon.shipyard.AiDiscardDropCleanup;
-import com.yourname.radaraddon.shipyard.BlueprintImportScan;
-import com.yourname.radaraddon.shipyard.FullShipIO;
-import com.yourname.radaraddon.shipyard.ShipYardCaptureGuard;
 import com.yourname.radaraddon.vs2.ShipPresence;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -35,21 +24,28 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * PL-010 活动载具服务端操作：采集、库/绑定、召唤区、召唤、阵亡删实例 + 冷却、清理、状态同步。
- * 只在服务端主线程调用；每个请求都复核权限、开关、绑定、区域、冷却与速率。
- * 查船/坐标变换只走 {@link VsPhysics}；删船走 {@link VS2ShipOps#deleteShipConfirmed}（含 EW-06 保险钩子）。
+ * PL-010 活动载具服务端操作：VMod 蓝图采集、库/绑定、召唤区、召唤（单实例）、超距判定删实例 + 冷却、清理、状态同步。
+ * 只在服务端主线程调用；每个请求复核权限、开关、绑定、区域、冷却与速率。
+ * 用户 11-03 定：不做防复制（不剥空、拆块照常掉落、船坞/回收/保险照常）；死亡事件不触发任何事。
+ * 查船/坐标变换只走 {@link VsPhysics}；删船走 {@link VS2ShipOps#deleteShipConfirmed}。
  */
 public final class EventVehOps {
 
+    /** 蓝图存取层（接口，后续可换实现）。 */
+    public static final EventVehBackend BACKEND = new EventVehVModBackend();
+
     private static final Map<UUID, Long> LAST_ACTION = new HashMap<>();
-    /** 状态查询/开面板的轻量限速（界面每 2 s 自动刷新一次，人点按钮不受影响）。 */
+    /** 状态查询/开面板的轻量限速（界面每 2 s 自动刷新一次）。 */
     private static final Map<UUID, Long> LAST_QUERY = new HashMap<>();
     private static final long QUERY_MS = 200L;
+    /** VMod 异步进行中：玩家 → 开始时刻（每人同时只允许一个采集/召唤）。 */
+    private static final Map<UUID, Long> PENDING = new HashMap<>();
     private static final UUID ZERO = new UUID(0, 0);
 
     private EventVehOps() {}
@@ -110,9 +106,8 @@ public final class EventVehOps {
             case SET_ENABLED -> { d.enabled = pkt.arg != 0; d.setDirty(); broadcast = true; msg = "§a活动" + (d.enabled ? "已开启" : "已关闭"); }
             case SET_NON_OP -> { d.nonOpAllowed = pkt.arg != 0; d.setDirty(); broadcast = true; msg = "§a非 OP " + (d.nonOpAllowed ? "可用" : "不可用"); }
             case SET_CAPTURE_MODE -> { d.captureMode = pkt.arg != 0; d.setDirty(); broadcast = true; msg = "§a采集模式" + (d.captureMode ? "开" : "关"); }
-            case SET_PVP_ONLY -> { d.pvpOnly = pkt.arg != 0; d.setDirty(); msg = "§a阵亡计数：" + (d.pvpOnly ? "只算被玩家击杀" : "任何死亡"); }
-            case SET_KEEP_ITEMS -> { d.keepItems = pkt.arg != 0; d.setDirty(); msg = d.keepItems ? "§e刷出将保留容器/弹药（注意：等于免费发放）" : "§a刷出剥空容器/弹药"; }
             case SET_COOLDOWN -> { d.cooldownSec = EventVehRules.clampCooldown(pkt.arg); d.setDirty(); msg = "§a复活冷却 " + d.cooldownSec + " 秒"; }
+            case SET_LEASH -> { d.leashBlocks = EventVehRules.clampLeash(pkt.arg); d.setDirty(); msg = "§a超距判定 " + d.leashBlocks + " 格"; }
             case CLEAR_ALL_LIVE -> msg = clearAllLive(server, d);
         }
         if (msg != null) tell(p, msg);
@@ -125,37 +120,70 @@ public final class EventVehOps {
         return p != null && p.hasPermissions(EventVehRules.OP_LEVEL);
     }
 
-    // ------------------------------------------------------------------ 采集
+    // ------------------------------------------------------------------ 采集（VMod）
 
     static String capture(ServerPlayer p, EventVehSavedData d, long shipId, String rawName, long now) {
         String why = EventVehRules.canCapture(d.captureMode, isOp(p));
         if (why != null) return "§c" + why;
+        String backend = BACKEND.unavailableReason();
+        if (backend != null) return "§c" + backend;
         if (d.entries.size() >= EventVehRules.MAX_ENTRIES) return "§c活动库已满（" + EventVehRules.MAX_ENTRIES + "）";
+        if (pending(p.getUUID(), now)) return "§e上一个采集/召唤还在进行";
         ServerLevel level = p.serverLevel();
         Object ship = verifyAimedShip(p, level, shipId);
         if (ship == null) return "§c准星没有对准该船（或距离超过 " + (int) EventVehRules.CAPTURE_RANGE + " 格）";
-        if (EventVehIndex.isEventShip(shipId)) return "§c这是活动实例，不能再次采集";
-        String name = EventVehRules.sanitizeName(rawName);
-        if (name == null) name = EventVehRules.sanitizeName(VsPhysics.shipName(ship));
-        if (name == null) name = "活动载具#" + shipId;
-        AircraftBlueprint bp = FullShipIO.snapshotKeepItems(level, ship, name);
-        if (bp == null || bp.blocks.isEmpty()) return "§c采集失败（空船/战役单位/活动实例），详见日志 [FullShipIO]";
+        String name0 = EventVehRules.sanitizeName(rawName);
+        if (name0 == null) name0 = EventVehRules.sanitizeName(VsPhysics.shipName(ship));
+        if (name0 == null) name0 = "活动载具#" + shipId;
+        final String name = name0;
+        Vec3 ax = VsPhysics.directionToWorld(ship, new Vec3(1, 0, 0), false);
+        final double shipYaw = ax == null ? 0.0 : EventVehRules.yawOf(ax.x, ax.z);
+        Vec3 look = p.getViewVector(1.0f);
+        final double opYaw = EventVehRules.yawOf(look.x, look.z);
+        final UUID who = p.getUUID();
+        final String by = p.getGameProfile().getName();
+        final MinecraftServer server = p.server;
+        PENDING.put(who, now);
+        String err = BACKEND.capture(level, ship, res -> server.execute(() -> {
+            PENDING.remove(who);
+            ServerPlayer op = server.getPlayerList().getPlayer(who);
+            String m = finishCapture(server, res, name, shipYaw, opYaw, by);
+            if (op != null) {
+                tell(op, m);
+                sendState(op, 0);
+            }
+        }));
+        if (err != null) {
+            PENDING.remove(who);
+            return "§c" + err;
+        }
+        return "§7正在用 VMod 采集「" + name + "」…";
+    }
+
+    private static String finishCapture(MinecraftServer server, EventVehSchem res, String name, double shipYaw,
+                                        double opYaw, String by) {
+        if (res == null || res.error != null || res.data == null) return "§c采集失败：" + (res == null ? "无结果" : res.error);
+        EventVehSavedData d = EventVehSavedData.get(server);
+        if (d.entries.size() >= EventVehRules.MAX_ENTRIES) return "§c活动库已满";
         UUID id = UUID.randomUUID();
-        String err = EventVehLibrary.write(p.server, id, bp);
+        String err = EventVehLibrary.write(server, id, res.data);
         if (err != null) return "§c" + err;
         EventVehEntry e = new EventVehEntry();
         e.id = id;
         e.name = name;
-        e.blocks = Math.max(bp.blocks.size(), Math.max(0, bp.blockCount));
-        e.sizeX = bp.sizeX;
-        e.sizeY = bp.sizeY;
-        e.sizeZ = bp.sizeZ;
-        e.createdBy = p.getGameProfile().getName();
-        e.createdAt = now;
+        e.ships = res.ships;
+        e.hx = res.hx;
+        e.hy = res.hy;
+        e.hz = res.hz;
+        e.shipYaw = shipYaw;
+        e.opYaw = opYaw;
+        e.createdBy = by;
+        e.createdAt = System.currentTimeMillis();
         d.entries.put(id, e);
         d.setDirty();
-        RadarAddonMod.LOGGER.info("[EventVeh] captured ship #{} as '{}' ({} blocks) by {}", shipId, name, e.blocks, e.createdBy);
-        return "§a已保存活动载具「" + name + "」 " + e.blocks + " 方块 " + e.sizeX + "×" + e.sizeY + "×" + e.sizeZ;
+        RadarAddonMod.LOGGER.info("[EventVeh] captured '{}' ({} ships, {} bytes) by {}", name, e.ships, res.data.length, by);
+        return "§a已保存活动载具「" + name + "」 " + e.ships + " 船 " + e.sizeX() + "×" + e.sizeY() + "×" + e.sizeZ()
+                + "（" + (res.data.length / 1024) + " KiB）";
     }
 
     /** 服务端复核：客户端报的船必须在本维、在视线射线上（或玩家就在船盒里），≤ CAPTURE_RANGE。 */
@@ -190,7 +218,7 @@ public final class EventVehOps {
         if (e == null) return "§c找不到该载具";
         EventVehLibrary.delete(server, entry);
         d.setDirty();
-        return "§a已删除「" + e.name + "」（在场实例照旧，阵亡/收回时清除）";
+        return "§a已删除「" + e.name + "」（在场实例照旧，超距/收回时清除）";
     }
 
     static String bind(EventVehSavedData d, UUID entry, String rawPlayer, boolean add) {
@@ -235,13 +263,13 @@ public final class EventVehOps {
         ServerLevel level = p.serverLevel();
         Object ship = verifyAimedShip(p, level, shipId);
         if (ship == null) return "§c准星没有对准该船";
-        if (EventVehIndex.isEventShip(shipId)) return "§c活动实例不能做锚定船";
+        if (EventVehIndex.isEventShip(shipId)) return "§c活动实例不能做锚定船（超距删车会把区一起删掉）";
         d.anchorShipId = shipId;
         d.anchorDim = dimKey(level);
         String n = VsPhysics.shipName(ship);
         d.anchorName = n == null || n.isBlank() ? ("#" + shipId) : clip(n, 32);
         d.setDirty();
-        return "§a锚定船 = 「" + d.anchorName + "」 #" + shipId + "：以它为中心 5×5 区块及其上方可召唤";
+        return "§a锚定船 = 「" + d.anchorName + "」 #" + shipId + "：以它为中心 5×5 区块、包围盒上下各 32 格内可召唤";
     }
 
     /** 玩家所在召唤区说明；不在任何区返回 null。 */
@@ -272,95 +300,110 @@ public final class EventVehOps {
         boolean op = isOp(p);
         String why = EventVehRules.canUse(d.enabled, d.nonOpAllowed, op);
         if (why != null) return "§c" + why;
+        String backend = BACKEND.unavailableReason();
+        if (backend != null) return "§c" + backend;
         EventVehEntry e = d.entries.get(entryId);
         if (e == null) return "§c找不到该载具";
-        String me = p.getGameProfile().getName().toLowerCase(java.util.Locale.ROOT);
+        String me = p.getGameProfile().getName().toLowerCase(Locale.ROOT);
         if (!op && !e.isBound(me)) return "§c该载具没有绑定给你";
         long left = d.cooldownLeftMs(p.getUUID(), now);
-        if (!op && left > 0L) return "§c冷却中，还剩 " + ((left + 999L) / 1000L) + " 秒";
+        if (!op && left > 0L) return "§c复活冷却中，还剩 " + ((left + 999L) / 1000L) + " 秒";
+        long gap = EventVehRules.summonGapLeftMs(d.lastSummon.getOrDefault(p.getUUID(), 0L), now);
+        if (gap > 0L) return "§e召唤太频繁，" + ((gap + 999L) / 1000L) + " 秒后再试";
+        if (pending(p.getUUID(), now)) return "§e上一个召唤还在进行";
         String zone = zoneOf(p, d);
         if (zone == null) return "§c不在召唤区内（固定区 5×5 区块或锚定船周围）";
-        AircraftBlueprint stored = EventVehLibrary.read(p.server, e.id);
-        if (stored == null || stored.blocks.isEmpty()) return "§c蓝图文件缺失或损坏";
-        AircraftBlueprint bp = d.keepItems ? AircraftBlueprint.load(stored.save()) : BlueprintImportScan.sanitize(stored);
-        if (bp == null) return "§c蓝图准备失败";
+        byte[] data = EventVehLibrary.read(p.server, e.id);
+        if (data == null) return "§c蓝图文件缺失或损坏";
+        EventVehSchem info = BACKEND.inspect(data);
+        if (info.error != null) return "§c" + info.error;
 
         ServerLevel level = p.serverLevel();
-        Direction facing = p.getDirection();
-        Rotation rot = BlueprintIO.rotationBetween(FullShipIO.noseOf(bp), facing);
-        int sx = Math.max(1, bp.sizeX), sz = Math.max(1, bp.sizeZ);
-        int rsx = BlueprintIO.sizeXAfter(sx, sz, rot), rsz = BlueprintIO.sizeZAfter(sx, sz, rot);
         Vec3 look = p.getViewVector(1.0f);
-        int[] corner = EventVehRules.summonCorner(p.getX(), p.getZ(), look.x, look.z, rsx, rsz);
-        int y = (int) Math.floor(p.getY()) + 1;
-        y = Math.max(level.getMinBuildHeight(), Math.min(y, level.getMaxBuildHeight() - 1 - Math.max(1, bp.sizeY)));
-        BlockPos origin = new BlockPos(corner[0], y, corner[1]);
-
+        double[] c = EventVehRules.summonCenter(p.getX(), p.getY(), p.getZ(), look.x, look.z, info.hx, info.hy, info.hz);
+        double[] box = EventVehRules.summonBox(c, info.hx, info.hy, info.hz);
         EventVehLive old = d.live.get(p.getUUID());
         Set<Long> exclude = new java.util.HashSet<>();
-        if (old != null) exclude.addAll(old.allIds());
-        String blocked = checkSpace(level, p, bp, origin, rot, sx, sz, exclude);
+        if (old != null) exclude.addAll(old.ships);
+        String blocked = checkSpace(level, p, box, exclude);
         if (blocked != null) return "§c召唤位置不够：" + blocked;
 
+        // 单实例：主动召唤新车先删旧车（不起冷却）；删不掉就不放新车
         if (old != null) {
-            // 删不掉就不放新车：旧车留在索引里，防一人两辆、防旧车脱离防复制索引
             if (!deleteLive(p.server, old)) return "§c旧活动载具删除失败，暂不能召唤新车";
             d.removeLive(p.getUUID());
         }
-        Object ship = FullShipIO.deployKeepItems(level, bp, origin, rot);
-        if (ship == null) return "§c放出失败（组装失败），详见日志 [FullShipIO]";
-        long newId = VsPhysics.shipId(ship);
-        if (newId <= 0L) return "§c放出后船 id 无效";
-        VS2ShipOps.renameShip(ship, e.name);
-        EventVehLive l = new EventVehLive();
-        l.player = p.getUUID();
-        l.playerName = p.getGameProfile().getName();
-        l.entryId = e.id;
-        l.shipId = newId;
-        l.dim = dimKey(level);
-        ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, level);
-        AABB yardBox = VsPhysics.localBounds(ship);
-        if (yard != null && yardBox != null) {
-            for (Long c : BlueprintControlCraft.discoverCompanionShipIds(yard, yardBox, newId, ship)) {
-                if (c != null && c > 0L && c != newId) l.companions.add(c);
+        double yaw = EventVehRules.spawnYaw(e.shipYaw, e.opYaw, EventVehRules.yawOf(look.x, look.z));
+        final UUID who = p.getUUID();
+        final String whoName = p.getGameProfile().getName();
+        final String dim = dimKey(level);
+        final UUID entry = e.id;
+        final String vname = e.name;
+        final MinecraftServer server = p.server;
+        PENDING.put(who, now);
+        d.lastSummon.put(who, now);
+        String err = BACKEND.spawn(level, data, new Vec3(c[0], c[1], c[2]), yaw, ids -> server.execute(() -> {
+            PENDING.remove(who);
+            ServerPlayer pl = server.getPlayerList().getPlayer(who);
+            String m = finishSummon(server, who, whoName, dim, entry, vname, ids, zone);
+            if (pl != null) {
+                tell(pl, m);
+                sendState(pl, 0);
             }
+        }));
+        if (err != null) {
+            PENDING.remove(who);
+            return "§c" + err;
         }
+        return "§7正在召唤「" + e.name + "」…";
+    }
+
+    private static String finishSummon(MinecraftServer server, UUID who, String whoName, String dim, UUID entry,
+                                       String vname, List<Long> ids, String zone) {
+        if (ids == null || ids.isEmpty()) return "§c放出失败（VMod 未返回船）";
+        EventVehSavedData d = EventVehSavedData.get(server);
+        EventVehLive l = new EventVehLive();
+        l.player = who;
+        l.playerName = whoName;
+        l.entryId = entry;
+        l.dim = dim;
+        l.ships.addAll(ids);
+        // 异步期间又出现了一辆（PENDING 拦着，正常不会发生）：保守删旧
+        EventVehLive prev = d.live.get(who);
+        if (prev != null && deleteLive(server, prev)) d.removeLive(who);
         d.putLive(l);
-        d.cooldownUntil.put(p.getUUID(), EventVehRules.extendCooldown(
-                d.cooldownUntil.getOrDefault(p.getUUID(), 0L), now, d.cooldownSec));
-        d.setDirty();
-        RadarAddonMod.LOGGER.info("[EventVeh] {} summoned '{}' as ship #{} at {} ({})", l.playerName, e.name, newId, origin, zone);
-        return "§a已召唤「" + e.name + "」 #" + newId + "（" + zone + "）";
+        ServerLevel level = levelFor(server, dim);
+        Object main = level == null ? null : VsPhysics.shipById(level, ids.get(0));
+        if (main != null) VS2ShipOps.renameShip(main, vname);
+        RadarAddonMod.LOGGER.info("[EventVeh] {} summoned '{}' ships={} ({})", whoName, vname, ids, zone);
+        return "§a已召唤「" + vname + "」 #" + ids.get(0) + "（" + zone + "）";
     }
 
     /**
-     * 空位检查：每个方块位置须已加载且为空气/可替换/流体；不能压到其他船的实体方块（按船本地体素查）；
-     * 载具盒内不能有玩家。exclude = 将被替换的旧实例。
+     * 空位检查（保守盒）：盒内世界方块须已加载且为空气/可替换/流体；盒内无玩家；与他船按船本地体素逐格查。
+     * exclude = 将被替换的旧实例。盒过大（&gt; 2M 格）只查玩家与他船包围盒。
      */
-    static String checkSpace(ServerLevel level, ServerPlayer self, AircraftBlueprint bp, BlockPos origin, Rotation rot,
-                             int sx, int sz, Set<Long> exclude) {
-        List<BlockPos> cells = new ArrayList<>(bp.blocks.size());
-        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
-        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
-        for (AircraftBlueprint.BlockEntry be : bp.blocks) {
-            BlockPos q = origin.offset(BlueprintIO.rotateLocal(be.x(), be.y(), be.z(), sx, sz, rot));
-            cells.add(q);
-            minX = Math.min(minX, q.getX()); minY = Math.min(minY, q.getY()); minZ = Math.min(minZ, q.getZ());
-            maxX = Math.max(maxX, q.getX()); maxY = Math.max(maxY, q.getY()); maxZ = Math.max(maxZ, q.getZ());
-        }
-        if (cells.isEmpty()) return "蓝图为空";
-        if (minY < level.getMinBuildHeight() || maxY >= level.getMaxBuildHeight()) return "超出建筑高度";
-        for (BlockPos q : cells) {
-            if (!level.isLoaded(q)) return "区块未加载 " + q.toShortString();
-            BlockState st = level.getBlockState(q);
-            if (!(st.isAir() || st.canBeReplaced() || !st.getFluidState().isEmpty())) {
-                return "被方块挡住 " + q.toShortString() + "（" + st.getBlock().getName().getString() + "）";
-            }
-        }
-        AABB box = new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1);
+    static String checkSpace(ServerLevel level, ServerPlayer self, double[] b, Set<Long> exclude) {
+        int x0 = (int) Math.floor(b[0]), y0 = (int) Math.floor(b[1]), z0 = (int) Math.floor(b[2]);
+        int x1 = (int) Math.ceil(b[3]) - 1, y1 = (int) Math.ceil(b[4]) - 1, z1 = (int) Math.ceil(b[5]) - 1;
+        if (y0 < level.getMinBuildHeight() || y1 >= level.getMaxBuildHeight()) return "超出建筑高度";
+        AABB box = new AABB(b[0], b[1], b[2], b[3], b[4], b[5]);
         for (ServerPlayer other : level.players()) {
             if (other.getBoundingBox().intersects(box)) {
                 return other == self ? "你站在出生位置里，请后退" : ("有玩家 " + other.getGameProfile().getName() + " 在出生位置");
+            }
+        }
+        long cells = (long) (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1);
+        boolean voxel = cells <= 2_000_000L;
+        BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+        if (voxel) {
+            for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) {
+                q.set(x, y, z);
+                if (!level.isLoaded(q)) return "区块未加载 " + q.toShortString();
+                BlockState st = level.getBlockState(q);
+                if (!(st.isAir() || st.canBeReplaced() || !st.getFluidState().isEmpty())) {
+                    return "被方块挡住 " + q.toShortString() + "（" + st.getBlock().getName().getString() + "）";
+                }
             }
         }
         for (Object other : VsPhysics.allShips(level)) {
@@ -368,17 +411,19 @@ public final class EventVehOps {
             if (oid <= 0L || exclude.contains(oid)) continue;
             AABB ob = VsPhysics.worldBounds(other);
             if (ob == null || !ob.intersects(box)) continue;
+            String n = VsPhysics.shipName(other);
+            String label = "与船「" + (n == null || n.isBlank() ? "#" + oid : n) + "」重叠";
+            if (!voxel) return label;
             Level shipLevel = VsPhysics.shipLevel(level, other);
-            for (BlockPos q : cells) {
-                Vec3 local = VsPhysics.pointToLocal(other, Vec3.atCenterOf(q), false);
-                if (local == null) continue;
-                BlockPos lp = BlockPos.containing(local);
-                if (!shipLevel.isLoaded(lp)) continue;
-                if (!shipLevel.getBlockState(lp).isAir()) {
-                    String n = VsPhysics.shipName(other);
-                    return "与船「" + (n == null || n.isBlank() ? "#" + oid : n) + "」重叠";
-                }
-            }
+            AABB ov = ob.intersect(box);
+            for (int x = (int) Math.floor(ov.minX); x < Math.ceil(ov.maxX); x++)
+                for (int y = (int) Math.floor(ov.minY); y < Math.ceil(ov.maxY); y++)
+                    for (int z = (int) Math.floor(ov.minZ); z < Math.ceil(ov.maxZ); z++) {
+                        Vec3 local = VsPhysics.pointToLocal(other, new Vec3(x + 0.5, y + 0.5, z + 0.5), false);
+                        if (local == null) continue;
+                        BlockPos lp = BlockPos.containing(local);
+                        if (shipLevel.isLoaded(lp) && !shipLevel.getBlockState(lp).isAir()) return label;
+                    }
         }
         return null;
     }
@@ -388,7 +433,7 @@ public final class EventVehOps {
         if (l == null) return "§e你没有在场的活动载具";
         if (!deleteLive(p.server, l)) return "§c收回失败（船未加载或删除失败），稍后再试";
         d.removeLive(p.getUUID());
-        return "§a已收回活动载具（冷却照旧）";
+        return "§a已收回活动载具";
     }
 
     static String clearAllLive(MinecraftServer server, EventVehSavedData d) {
@@ -402,88 +447,88 @@ public final class EventVehOps {
         return "§a已清除 " + n + " 辆在场活动载具";
     }
 
-    // ------------------------------------------------------------------ 阵亡
+    // ------------------------------------------------------------------ 超距判定（用户 11-03 定的"阵亡"）
 
-    /** LivingDeathEvent（服务端）：延后 1 tick 删车，让阵亡掉落先进世界、不被掉落清理误删。 */
-    public static void onPlayerDeath(ServerPlayer victim, DamageSource src) {
-        if (victim == null || victim.server == null) return;
-        if (!VS2ReflectionHelper.isLiveMinecraftLevel(victim.serverLevel())) return;
-        EventVehSavedData d = EventVehSavedData.get(victim.server);
-        if (!d.enabled) return;
-        Entity killer = src == null ? null : src.getEntity();
-        boolean byPlayer = killer instanceof ServerPlayer kp && kp != victim;
-        if (!EventVehRules.deathCounts(d.pvpOnly, byPlayer)) return;
-        UUID who = victim.getUUID();
+    /**
+     * 每秒：在线玩家与自己实例任一船世界包围盒最近点距离 &gt; leash（或不在同维）→ 删实例 + 起冷却。
+     * 离线不判，上线后下一次检查再判。查不到船（未加载/已删）不判，交给 {@link #sweep}。
+     */
+    public static void checkLeash(MinecraftServer server) {
+        EventVehSavedData d = EventVehSavedData.get(server);
+        if (d.live.isEmpty()) return;
         long now = System.currentTimeMillis();
-        d.cooldownUntil.put(who, EventVehRules.extendCooldown(d.cooldownUntil.getOrDefault(who, 0L), now, d.cooldownSec));
-        d.setDirty();
-        MinecraftServer server = victim.server;
-        if (d.live.containsKey(who)) {
-            server.tell(new net.minecraft.server.TickTask(server.getTickCount() + 1, () -> {
-                EventVehSavedData dd = EventVehSavedData.get(server);
-                EventVehLive l = dd.live.get(who);
-                if (l == null) return;
-                if (deleteLive(server, l)) dd.removeLive(who);
-            }));
+        for (EventVehLive l : new ArrayList<>(d.live.values())) {
+            ServerPlayer p = server.getPlayerList().getPlayer(l.player);
+            boolean online = p != null;
+            boolean sameDim = online && dimKey(p.serverLevel()).equals(l.dim);
+            double dist = -1.0;
+            if (sameDim) {
+                ServerLevel level = p.serverLevel();
+                for (Long id : l.ships) {
+                    Object s = id == null ? null : VsPhysics.shipById(level, id);
+                    AABB b = s == null ? null : VsPhysics.worldBounds(s);
+                    if (b == null) continue;
+                    double dd = EventVehRules.distToBox(p.getX(), p.getY(), p.getZ(),
+                            new double[]{b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ});
+                    if (dd >= 0.0 && (dist < 0.0 || dd < dist)) dist = dd;
+                }
+            }
+            if (!EventVehRules.leashBroken(online, sameDim, dist, d.leashBlocks)) continue;
+            if (!deleteLive(server, l)) continue;
+            d.removeLive(l.player);
+            d.cooldownUntil.put(l.player, EventVehRules.extendCooldown(d.cooldownUntil.getOrDefault(l.player, 0L), now, d.cooldownSec));
+            d.setDirty();
+            RadarAddonMod.LOGGER.info("[EventVeh] {} left instance (dist={} sameDim={}); removed, cooldown {}s",
+                    l.playerName, dist < 0 ? "?" : String.format(Locale.ROOT, "%.0f", dist), sameDim, d.cooldownSec);
+            tell(p, "§e离开活动载具超过 " + d.leashBlocks + " 格，载具已回收"
+                    + (d.cooldownSec > 0 ? "；" + d.cooldownSec + " 秒后可在召唤区再召唤" : "；可在召唤区再召唤"));
+            sendState(p, 0);
         }
-        tell(victim, "§e活动载具：" + (d.cooldownSec > 0 ? d.cooldownSec + " 秒后可在召唤区再召唤" : "可在召唤区再召唤"));
     }
 
-    // ------------------------------------------------------------------ 删实例（不掉落）
+    // ------------------------------------------------------------------ 删实例
 
-    /** 删主船与附属船；删除期间拦截掉落，删后多轮清新掉落（只限船盒外扩 4 格）。 */
+    /** 删实例全部船；任一删失败返回 false（登记保留，下次再试）。船已不存在算成功。 */
     static boolean deleteLive(MinecraftServer server, EventVehLive l) {
         if (server == null || l == null) return false;
         ServerLevel level = levelFor(server, l.dim);
         if (level == null) return false;
-        Object ship = VsPhysics.shipById(level, l.shipId);
-        AABB world = ship == null ? null : VsPhysics.worldBounds(ship);
-        AABB yard = ship == null ? null : VsPhysics.localBounds(ship);
-        AABB worldBox = world == null ? null : world.inflate(4.0);
-        AABB yardBox = yard == null ? null : yard.inflate(4.0);
-        Set<UUID> keepWorld = AiDiscardDropCleanup.snapshotItems(level, worldBox);
-        Set<UUID> keepYard = AiDiscardDropCleanup.snapshotItems(level, yardBox);
-        ShipYardCaptureGuard.begin();
-        try {
-            for (Long cid : l.companions) {
-                Object c = cid == null ? null : VsPhysics.shipById(level, cid);
-                if (c != null) VS2ShipOps.deleteShipConfirmed(level, c, ShipLostReason.DELETED_BY_SHIPYARD);
+        boolean ok = true;
+        for (Long id : l.ships) {
+            Object s = id == null ? null : VsPhysics.shipById(level, id);
+            if (s != null && !VS2ShipOps.deleteShipConfirmed(level, s, ShipLostReason.DELETED_BY_SHIPYARD)) {
+                RadarAddonMod.LOGGER.warn("[EventVeh] delete instance ship #{} of {} failed", id, l.playerName);
+                ok = false;
             }
-            if (ship != null && !VS2ShipOps.deleteShipConfirmed(level, ship, ShipLostReason.DELETED_BY_SHIPYARD)) {
-                RadarAddonMod.LOGGER.warn("[EventVeh] delete instance #{} of {} failed; stays in index until gone", l.shipId, l.playerName);
-                return false;
-            }
-        } finally {
-            ShipYardCaptureGuard.end();
         }
-        if (worldBox != null) {
-            AiDiscardDropCleanup.removeNewItems(level, worldBox, keepWorld);
-            AiDiscardDropCleanup.scheduleDelayed(level, worldBox, keepWorld, yardBox, keepYard);
-        }
-        return true;
+        return ok;
     }
 
     // ------------------------------------------------------------------ 维护
 
-    /** 每 10 s：删掉已不存在的实例登记（VS 船表确认 ABSENT 才删，查不清不动）。 */
+    /** 每 10 s：删掉船已全部不存在的实例登记（VS 船表确认 ABSENT 才删，查不清不动）；清超时的异步请求。 */
     public static void sweep(MinecraftServer server) {
         if (server == null) return;
+        long now = System.currentTimeMillis();
+        PENDING.entrySet().removeIf(en -> now - en.getValue() > EventVehRules.PENDING_TIMEOUT_MS || now < en.getValue());
         EventVehSavedData d = EventVehSavedData.get(server);
-        boolean changed = false;
         for (EventVehLive l : new ArrayList<>(d.live.values())) {
-            if (VS2ShipOps.shipPresence(server, l.shipId) == ShipPresence.ABSENT) {
+            boolean anyLeft = false;
+            for (Long id : l.ships) {
+                if (VS2ShipOps.shipPresence(server, id) != ShipPresence.ABSENT) { anyLeft = true; break; }
+            }
+            if (!anyLeft) {
                 d.removeLive(l.player);
-                changed = true;
+                RadarAddonMod.LOGGER.info("[EventVeh] swept stale instance of {}", l.playerName);
             }
         }
-        if (changed) RadarAddonMod.LOGGER.info("[EventVeh] swept stale instances; live={}", d.live.size());
     }
 
     public static void onServerStopped() {
         EventVehIndex.clear();
-        EventVehLibrary.clearCache();
         LAST_ACTION.clear();
         LAST_QUERY.clear();
+        PENDING.clear();
     }
 
     public static void forget(UUID player) {
@@ -491,6 +536,11 @@ public final class EventVehOps {
             LAST_ACTION.remove(player);
             LAST_QUERY.remove(player);
         }
+    }
+
+    private static boolean pending(UUID who, long now) {
+        Long t = PENDING.get(who);
+        return t != null && now - t <= EventVehRules.PENDING_TIMEOUT_MS && now >= t;
     }
 
     // ------------------------------------------------------------------ 状态同步
@@ -506,9 +556,10 @@ public final class EventVehOps {
         s.enabled = d.enabled;
         s.nonOpAllowed = d.nonOpAllowed;
         s.captureMode = d.captureMode;
-        s.pvpOnly = d.pvpOnly;
-        s.keepItems = d.keepItems;
         s.cooldownSec = d.cooldownSec;
+        s.leashBlocks = d.leashBlocks;
+        String backend = BACKEND.unavailableReason();
+        s.backend = backend == null ? "" : backend;
         for (int i = 0; i < EventVehRules.FIXED_ZONES; i++) {
             EventVehZone z = d.zones[i];
             s.zoneSet[i] = z.set;
@@ -516,7 +567,7 @@ public final class EventVehOps {
         }
         s.anchorShipId = d.anchorShipId;
         s.anchorText = d.anchorShipId > 0L ? ("「" + d.anchorName + "」 #" + d.anchorShipId + " · " + shortDim(d.anchorDim)) : "未设置";
-        String me = p.getGameProfile().getName().toLowerCase(java.util.Locale.ROOT);
+        String me = p.getGameProfile().getName().toLowerCase(Locale.ROOT);
         EventVehLive l = d.live.get(p.getUUID());
         for (EventVehEntry e : d.entries.values()) {
             boolean mine = e.isBound(me);
@@ -524,10 +575,10 @@ public final class EventVehOps {
             EventVehEntryView v = new EventVehEntryView();
             v.id = e.id;
             v.name = e.name;
-            v.blocks = e.blocks;
-            v.sizeX = e.sizeX;
-            v.sizeY = e.sizeY;
-            v.sizeZ = e.sizeZ;
+            v.ships = e.ships;
+            v.sizeX = e.sizeX();
+            v.sizeY = e.sizeY();
+            v.sizeZ = e.sizeZ();
             v.mine = mine;
             v.live = l != null && e.id.equals(l.entryId);
             if (op) v.bound.addAll(e.bound);
@@ -535,7 +586,7 @@ public final class EventVehOps {
             if (s.entries.size() >= EventVehRules.MAX_ENTRIES) break;
         }
         s.cooldownLeftMs = d.cooldownLeftMs(p.getUUID(), now);
-        s.liveShipId = l == null ? 0L : l.shipId;
+        s.liveShipId = l == null || l.ships.isEmpty() ? 0L : l.ships.get(0);
         s.liveEntry = l == null || l.entryId == null ? ZERO : l.entryId;
         String zone = zoneOf(p, d);
         s.inZone = zone != null;
@@ -567,8 +618,7 @@ public final class EventVehOps {
 
     private static String shortDim(String dim) {
         if (dim == null) return "";
-        int i = dim.indexOf(':');
-        return i >= 0 && dim.startsWith("minecraft:") ? dim.substring(i + 1) : dim;
+        return dim.startsWith("minecraft:") ? dim.substring("minecraft:".length()) : dim;
     }
 
     static ServerLevel levelFor(MinecraftServer server, String dim) {
@@ -584,6 +634,6 @@ public final class EventVehOps {
     }
 
     private static void tell(ServerPlayer p, String msg) {
-        p.displayClientMessage(Component.literal("[活动] " + msg), false);
+        if (p != null) p.displayClientMessage(Component.literal("[活动] " + msg), false);
     }
 }

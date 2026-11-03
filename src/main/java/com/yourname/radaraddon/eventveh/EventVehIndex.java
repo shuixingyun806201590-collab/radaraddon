@@ -5,8 +5,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * PL-010 活动实例船 id 的瞬态索引（主船 + ControlCraft 附属船）。
- * 由 {@link EventVehSavedData} 读档/改动时重建；停服清空。供 FullShipIO 捕获入口、拆块不掉落等防复制钩子 O(1) 查询。
+ * PL-010 活动实例船 id 的瞬态索引（VMod 放出的全部船）。由 {@link EventVehSavedData} 读档/改动时重建；停服清空。
+ * 只用于本功能（单实例、锚船不能是活动车）；用户 11-03 定不拦截其他系统（船坞/回收/保险照常）。
  * 纯 Java，顶层类。
  */
 public final class EventVehIndex {
