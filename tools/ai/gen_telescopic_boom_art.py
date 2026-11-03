@@ -197,10 +197,11 @@ def model(is_tip):
 
 
 def hinge_model():
-    """Boom luff hinge, facing north: the boom is glued to the north face and runs straight out from it, and luffs
-    about the pin - the horizontal axis across the boom (X here) through this block's centre (user 11-03: the first
-    look, boom straight out of the hinge, not mounted on its side). Heavy base, two thick cheeks at the pin ends, a
-    rear housing, and the brass pin through the centre; the front stays open for the boom root's swing."""
+    """Boom luff hinge, facing north: the boom runs straight out of the north face and luffs about the pin on the
+    hinge's front-top edge (y 16, z 0), the boom foot pin. Raising swings the boom root forward and up, so nothing of
+    it ever cuts back into the hinge (user 11-03 close-up). A clevis: a low pedestal under the pin, two ear plates
+    just outside the boom's width that reach forward along its foot, and the brass pin through the ears and the
+    boom's top-back edge, so the boom reads as pinned into the hinge."""
     pl, lg = "#plate", "#pin"
 
     def box(name, a, b, tex):
@@ -215,11 +216,12 @@ def hinge_model():
             return [min(16, max(0, v)) for v in r]
         return {"name": name, "from": a, "to": b,
                 "faces": {d: f(tex, clamp(uv(d))) for d in ("north", "south", "east", "west", "up", "down")}}
-    els = [box("base", [0, 0, 1], [16, 3, 16], pl),
-           box("cheek west", [0, 3, 3], [3, 13, 15], pl),
-           box("cheek east", [13, 3, 3], [16, 13, 15], pl),
-           box("housing", [3, 3, 11], [13, 11, 15], pl),
-           box("pin", [-1, 6, 6], [17, 10, 10], lg)]
+    els = [box("base", [0, 0, 3], [16, 3, 16], pl),
+           box("pedestal", [1, 3, 4], [15, 12, 16], pl),
+           box("saddle", [0, 12, 3], [16, 15, 16], pl),
+           box("ear west", [-2, 9, -4], [0, 18, 8], pl),
+           box("ear east", [16, 9, -4], [18, 18, 8], pl),
+           box("pin", [-3, 14, -2], [19, 18, 2], lg)]
     return {"credit": "radaraddon PL-011 placeholder (tools/ai/gen_telescopic_boom_art.py)",
             "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
             "textures": {"particle": "radaraddon:block/telescopic_boom_hinge_plate",

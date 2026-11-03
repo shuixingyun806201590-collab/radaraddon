@@ -29,6 +29,8 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	private boolean luff;
 	/** Luff defaults: limits (deg) and slew (deg/s), used while the hinge carries no saved values. */
 	public static final float LUFF_LIMIT = 80.0F, LUFF_SLEW = 15.0F;
+	/** Fresh hinge: how far below level the boom may go (the up side gets LUFF_LIMIT). */
+	public static final float LUFF_DOWN = 10.0F;
 	/** Linear level (telescopic boom): direction of positive offset in the host frame; null for a turning level. */
 	@Nullable
 	private Direction travel;
