@@ -3,7 +3,7 @@
 [模板](../docs/ai/templates/lesson.md) · [技术卡](tech/INDEX.md)
 
 ## 定位
-- `Create SRG render final newBlockEntity`→[构建入口](lessons/create-srg-render-build.md)；编译过待验
+- `Create SRG render final newBlockEntity`→[构建入口](lessons/create-srg-render-build.md)编译过；`多级转台 出盒`→[复审](lessons/tel-nest-review.md)
 - [录像](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)；`观战抽搐 音爆不响`→[帧序](lessons/vs-render-frame-timing.md)/[音爆](lessons/sonic-boom-game-scale.md)；`船隐形 缺区块 F3+A`→[VSR-1](lessons/vs-ship-render-heal.md)
 - 战役身份/增援/回收→[收据](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删怪](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰/RWR→[链路](lessons/campaign-asm-chain.md)
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质`→[可动阵面](lessons/fixed-array-modeling.md)；待验
@@ -35,11 +35,10 @@
 - `机载雷达自锁 附属船 AESA 串台 ANT 光栅`→[本机](lessons/airborne-own-airframe.md)/[AR-ANT](lessons/airborne-ant-crosstalk.md)/[AR-1](lessons/airborne-radar-raster.md)
 
 ## 旧笔记
-[历史](legacy-index.md)：tick/火控/飞行弹/远距/旧交接/未入树
+[历史](legacy-index.md)：tick/火控/飞行弹/远距
 
 ## 维护
-- 未验留卡，保留反例/版本
-- 守AGENTS；经验≤3KiB，索引≤6KiB
+- 未验留卡；经验≤3KiB 索引≤6KiB
 - `吊舱手感 甩鼠标 跟踪跳动 热像剪纸`→[吊舱](lessons/eo-tgp-feel.md)；待验
 - `打船不破坏 低伤害 船坞坐标 copycat`→[船坐标](lessons/destruction-ship-coords.md)/[船体](lessons/vs-weapon-damage.md)/[AAM保险](lessons/aam-arm.md)
 - Krunch：[计数](tech/TK-ACM-native-lifetime.md) / [快照](lessons/vs-krunch-voxel-remove.md) / [互卡](lessons/vs-collision-budget.md)。待验

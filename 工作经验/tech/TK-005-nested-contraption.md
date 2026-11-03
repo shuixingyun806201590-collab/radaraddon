@@ -1,6 +1,6 @@
 # TK-005 多级转台（嵌套 Create 结构）：同步、碰撞、拆装
 
-- 状态：已修（源码 + 旋转代数测试），编译待 Grok，实机待验｜首次：2026-10-21｜最近复发：—｜耗时：约 1 轮（全量审计 + 修复）
+- 状态：已修（源码 + 旋转代数测试），编译待 Grok，实机待验｜首次：2026-10-21｜最近复发：2026-11-03（独立审查，见复发记录）｜耗时：约 1 轮（全量审计 + 修复）+ 1 轮复审
 - 关键词：转台 二级转台 多级结构 嵌套 骑乘 子结构 ordinance_tel 方位俯仰 客户端不转 冻住 碰撞错位 穿模 卡人 拆了方块错位 存档后子转台参数丢 俯仰反号 ContraptionRotationState asMatrix Matrix3d 塔吊 吊臂
 - 牵涉模块：ordnance（`OrdinanceTelNestOps`、`OrdinanceTelNestControl`、`OrdinanceTelBlockEntity`）、mixin/create（`MixinControlledContraptionTelNest`、`…TelNestRender`、`MixinContraptionTelPassenger`）、mixin/cbc（`MixinPocTelNestController`）
 - 相关：雷达天线同类伺服问题（`RadarAntennaBlockEntity`，`tools/ai/test_antenna_rotation.py`）；后续塔吊（吊臂回转 + 小车）直接套本卡架构。
@@ -78,6 +78,11 @@
 - 炮手包只能由服务端从发送者的骑乘关系解析出转台，不得在包里带坐标让服务端信任；释放的玩家不能瞄准也不能开火。
 - 新的结构类交互（新方块、新武器）优先挂在"机械动力没处理时"的回退点（`MixinContraptionRackInteract` 这类 RETURN 注入），不要覆盖机械动力已有的行为。
 - 炮手座和已连接的 TAOV 控制器同时驱动一个转台时，后写的赢；坐上去的人可以按 O 让出。
+- （11-03）一级结构的包围盒必须绕轴对称（`expandBoundsAroundAxis`）：Create 的碰撞 / 点击 / 实体搜索按实体盒算，改动 `bounds` 后必须重新扩。
+- （11-03）一级 TEL 方块实体永远不认领嵌套子级（`attach` 查 `isNestedChild`）；带 `TelNestSeat` 的实体即使还不知道载具也要从 `telController` 拿到自己的控制器，不能让 Create 回退到方块实体。
+- （11-03）挂点的 `worldPos`/`assemblyPos` 是组装帧坐标：任何世界搜索 / `removeBlocksFromWorld` 之前先过 `atAssemblyPose`；结构转过就不组装新一级。
+- （11-03）`TEL/CBC/SEAT` 的值不得强引用键（控制器持 `WeakReference`）；拆装时每个节点（含 CBC 炮座）都清表。
+- （11-03）`bakeFacing` 转方块的同时必须转 `stabilizedSubContraptions`；停放前 `stashServo` 把子级限位/慢速写回宿主方块表。
 
 ## 无效试法
 
@@ -89,8 +94,9 @@
 - `tools/ai/test_tel_levels.py`：多级遍历的约定；24 种轴向旋转都能分解成不超过 3 个四分之一转；2 到 5 级链路拆装后每个方块都落在吸附后实时姿态显示的位置。
 - `tools/ai/test_tel_gunner.py`：交互层约定，以及球形包围盒在任意父∘子旋转下都能包住子结构的数值校验。
 - `tools/ai/test_tel_nest.py`：源码约定 + 旋转代数。全轴组合 360 例：M(子)·M(父) 都是 父∘子 的逆；旧的欧拉相加在“子轴排在父轴之后”的组合里全错；yawOffset 折算；异轴拆装 90° 情况全对。
+- `tools/ai/test_tel_nest_review.py`（11-03）：紧盒 vs 绕轴盒在 90/180/270° 下的覆盖；静止判据；24 种旋转下 `BlockFace` 转置仍是单位面；其余为源码约定。旧代码上 15 项失败。
 - 日志：`[tel-nest] <位置> failed`（每类只打一次）。
 
 ## 复发记录
 
-—
+- 2026-11-03 独立审查（[报告](../../docs/ai/reviews/2026-11-03-tel-nest-review.md)，[经验](../lessons/tel-nest-review.md)）：13 条发现，7 条已修（一级紧包围盒、子级被一级 BE 认领、转过后再组装吞世界、WeakHashMap 值引键泄漏、烤入旋转漏转 `stabilizedSubContraptions`、子级限位拆装后丢、火控只扫到三级），6 条低严重度留卡。实机待验。

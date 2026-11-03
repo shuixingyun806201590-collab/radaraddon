@@ -108,22 +108,11 @@ public final class OrdinanceTelFcr {
 		if (hit != null) {
 			return hit;
 		}
-		for (Entity p : moved.getPassengers()) {
-			if (!(p instanceof AbstractContraptionEntity ace) || !ace.isAlive()) {
-				continue;
-			}
+		// every level (TK-005: no hand-written parent -> passenger loops, they stop at level 3)
+		for (AbstractContraptionEntity ace : OrdinanceTelNestOps.tree(moved)) {
 			hit = match(ace, aa, ordinance);
 			if (hit != null) {
 				return hit;
-			}
-			for (Entity n : ace.getPassengers()) {
-				if (!(n instanceof AbstractContraptionEntity nested) || !nested.isAlive()) {
-					continue;
-				}
-				hit = match(nested, aa, ordinance);
-				if (hit != null) {
-					return hit;
-				}
 			}
 		}
 		return null;

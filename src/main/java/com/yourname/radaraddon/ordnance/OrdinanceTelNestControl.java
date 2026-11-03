@@ -8,6 +8,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 
+import java.lang.ref.WeakReference;
+
 /**
  * 被一级转台吃进去的二级 {@code ordinance_tel} 伺服。不是方块实体。
  */
@@ -23,7 +25,8 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	private float min = -180.0F;
 	private float max = 180.0F;
 	private boolean driven;
-	private ControlledContraptionEntity entity;
+	/** Weak: this controller is the value of a WeakHashMap keyed by the entity; a strong link would pin dead children. */
+	private WeakReference<ControlledContraptionEntity> entity = new WeakReference<>(null);
 
 	public OrdinanceTelNestControl(BlockPos controllerPos, boolean yawAxis, CompoundTag nbt) {
 		this.controllerPos = controllerPos == null ? BlockPos.ZERO : controllerPos.immutable();
@@ -139,8 +142,9 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	}
 
 	public void holdFrozen() {
-		if (entity != null && entity.isAlive()) {
-			entity.setAngle(angle);
+		ControlledContraptionEntity e = entity.get();
+		if (e != null && e.isAlive()) {
+			e.setAngle(angle);
 		}
 	}
 
@@ -159,8 +163,9 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		} else {
 			angle = Mth.wrapDegrees(angle);
 		}
-		if (entity != null && entity.isAlive()) {
-			entity.setAngle(angle);
+		ControlledContraptionEntity e = entity.get();
+		if (e != null && e.isAlive()) {
+			e.setAngle(angle);
 		}
 	}
 
@@ -173,12 +178,12 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 
 	@Override
 	public boolean isAttachedTo(AbstractContraptionEntity contraption) {
-		return entity == contraption;
+		return contraption != null && entity.get() == contraption;
 	}
 
 	@Override
 	public void attach(ControlledContraptionEntity contraption) {
-		this.entity = contraption;
+		this.entity = new WeakReference<>(contraption);
 	}
 
 	@Override
@@ -187,7 +192,8 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 
 	@Override
 	public boolean isValid() {
-		return entity != null && entity.isAlive();
+		ControlledContraptionEntity e = entity.get();
+		return e != null && e.isAlive();
 	}
 
 	@Override
