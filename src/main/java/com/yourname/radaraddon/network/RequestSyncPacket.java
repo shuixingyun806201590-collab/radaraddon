@@ -52,7 +52,7 @@ public class RequestSyncPacket {
                 }
             }
             if (be == null) {
-                noteMiss(pkt.pos);
+                noteMiss(sender, level, pkt.pos);
                 return;
             }
             net.minecraft.world.level.Level owner = be.getLevel() != null ? be.getLevel() : level;
@@ -143,19 +143,33 @@ public class RequestSyncPacket {
         return be instanceof com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity ? be : null;
     }
 
-    /** Last log time per missing position: several stale radars alternated and defeated a "same as last" check
-     *  (17k lines in two days of server logs, 10-21). Once a minute per position. */
-    private static final java.util.Map<BlockPos, Long> MISSES = new java.util.HashMap<>();
+    /** Per missing position: {last log ms, requests since}. Several stale radars alternated and defeated a "same as last" check
+     *  (17k lines in two days of server logs, 10-21). RS-1 (11-03): the client now backs off per position (SyncRequestBackoff);
+     *  one line per position per 5 minutes, with how many requests came in since and whether any loaded ship owns that
+     *  cell, so the next log says why the client still draws a radar the server does not have. */
+    static final long MISS_LOG_MS = 300_000L;
+    private static final java.util.Map<BlockPos, long[]> MISSES = new java.util.HashMap<>();
 
-    private static void noteMiss(BlockPos pos) {
+    private static void noteMiss(net.minecraft.server.level.ServerPlayer sender, net.minecraft.server.level.ServerLevel level, BlockPos pos) {
         if (pos == null) return;
         long now = System.currentTimeMillis();
+        long repeats;
         synchronized (MISSES) {
-            Long last = MISSES.get(pos);
-            if (last != null && now - last < 60_000L) return;
-            if (MISSES.size() > 256) MISSES.clear();
-            MISSES.put(pos.immutable(), now);
+            long[] m = MISSES.get(pos);
+            if (m != null && now - m[0] < MISS_LOG_MS) { m[1]++; return; }
+            if (m == null && MISSES.size() > 256) MISSES.clear();
+            repeats = m == null ? 0L : m[1];
+            MISSES.put(pos.immutable(), new long[]{now, 0L});
         }
-        com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[AirborneRadar] sync found no block at {}", pos.toShortString());
+        String owner = "none";
+        try {
+            Object ship = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getLoadedShipManagingPos(level, pos);
+            if (ship != null) owner = String.valueOf(com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(ship));
+        } catch (Throwable ignored) {
+            owner = "?";
+        }
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[AirborneRadar] sync found no block at {} (player={} loadedShipOwningCell={} chunkLoaded={} requestsSinceLastLine={})",
+                pos.toShortString(), sender == null ? "-" : sender.getGameProfile().getName(), owner,
+                level != null && level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null, repeats);
     }
 }

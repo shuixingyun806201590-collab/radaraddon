@@ -421,37 +421,30 @@ public class SensorDisplayRenderer implements BlockEntityRenderer<SensorDisplayB
         };
     }
 
-    private static long lastSyncReqMs;
-    private static BlockPos lastSyncPos;
 
     private static void maybeRequestSync(BlockPos source, SensorDisplayMode mode, long gen) {
         long now = System.currentTimeMillis();
-        boolean stale = gen <= 0;
-        if (!stale) {
-            long age = switch (mode) {
-                case SONAR -> {
-                    var f = SensorFeedCache.getSonar(source);
-                    yield f == null ? Long.MAX_VALUE : SensorFeedCache.ageMs(f.updatedAtMs);
-                }
-                case TRACKING -> {
-                    var f = SensorFeedCache.getTracking(source);
-                    yield f == null ? Long.MAX_VALUE : SensorFeedCache.ageMs(f.updatedAtMs);
-                }
-                case AIRBORNE -> {
-                    var f = SensorFeedCache.getAirborne(source);
-                    yield f == null ? Long.MAX_VALUE : SensorFeedCache.ageMs(f.updatedAtMs);
-                }
-                default -> {
-                    var f = SensorFeedCache.getSearch(source);
-                    yield f == null ? Long.MAX_VALUE : SensorFeedCache.ageMs(f.updatedAtMs);
-                }
-            };
-            stale = age > 3500;
-        }
+        long feedAt = switch (mode) {
+            case SONAR -> {
+                var f = SensorFeedCache.getSonar(source);
+                yield f == null ? 0L : f.updatedAtMs;
+            }
+            case TRACKING -> {
+                var f = SensorFeedCache.getTracking(source);
+                yield f == null ? 0L : f.updatedAtMs;
+            }
+            case AIRBORNE -> {
+                var f = SensorFeedCache.getAirborne(source);
+                yield f == null ? 0L : f.updatedAtMs;
+            }
+            default -> {
+                var f = SensorFeedCache.getSearch(source);
+                yield f == null ? 0L : f.updatedAtMs;
+            }
+        };
+        boolean stale = gen <= 0 || feedAt == 0L || SensorFeedCache.ageMs(feedAt) > 3500;
         if (!stale) return;
-        if (source.equals(lastSyncPos) && now - lastSyncReqMs < 1500) return;
-        lastSyncPos = source.immutable();
-        lastSyncReqMs = now;
+        if (!SyncRequestBackoff.allow(source, feedAt, now)) return;
         RadarAddonNetwork.sendToServer(new RequestSyncPacket(source));
     }
 
