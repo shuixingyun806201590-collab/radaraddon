@@ -27,3 +27,5 @@ default-jh17-bomb.nbt
 default-noxes-bomb.nbt
 default-jh17-nuke.nbt
 default-T72.nbt
+default-IFV.nbt
+default-IFVW.nbt

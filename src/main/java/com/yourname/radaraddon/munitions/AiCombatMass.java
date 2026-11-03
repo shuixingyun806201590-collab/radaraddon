@@ -76,6 +76,11 @@ public final class AiCombatMass {
 		HP_SPAN.put(shipId, span);
 	}
 
+	/** GV-16: the TAOV bar span of this ship is known (else a hit is a fraction of the mass passed in — VsPhysics.mass answers 100 t by default). */
+	public static boolean spanKnown(long shipId) {
+		return HP_SPAN.containsKey(shipId);
+	}
+
 	public static void sinkNow(@Nullable ServerLevel level, long shipId, double vsMass) {
 		SINKING.set(Boolean.TRUE);
 		try {

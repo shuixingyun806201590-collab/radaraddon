@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  */
 public final class GroundTacCrew implements GroundCrewPort {
 	/** TAOV ai_manager's kill line (fraction of the full-health mass). */
-	static final double MASS_DEADLINE = 0.75;
+	public static final double MASS_DEADLINE = 0.75;
 	public final long shipId;
 	private ServerLevel level;
 	private GroundSight sight;
@@ -59,6 +59,10 @@ public final class GroundTacCrew implements GroundCrewPort {
 		if (vs > 1.0 && Double.isFinite(vs)) {
 			double eff = AiCombatMass.effectiveMass(shipId, vs);
 			if (Double.isNaN(full) || eff > full) full = eff;
+			// GV-16 (11-03 log: "ai-combat-mass ship=7 fraction=0.300 removed=30000.0", a 14 t T-72 at 0% after one turret hit, then
+			// "重伤，隐蔽待机" for good): with no TAOV bar span reported a hit is a fraction of VsPhysics.mass = its 100 t default. Our own
+			// full-health mass gives the bar (same deadline as the TAOV ai_manager)
+			if (!AiCombatMass.spanKnown(shipId)) AiCombatMass.noteHpSpan(shipId, full * (1.0 - MASS_DEADLINE));
 			boolean dropped = !Double.isNaN(mass) && eff < mass - 0.002 * full;
 			mass = eff;
 			hp = Math.max(0.0, Math.min(1.0, (eff / full - MASS_DEADLINE) / (1.0 - MASS_DEADLINE)));

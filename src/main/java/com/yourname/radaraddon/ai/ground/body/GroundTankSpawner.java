@@ -36,8 +36,11 @@ public final class GroundTankSpawner {
 		}
 		GroundTankBuild b = new GroundTankBuild(level, bp, ground, headingDeg);
 		// GV-9: the T-72 hull comes from the bundled TAOV schematic when TAOV knows it (the old place-and-glue path cannot assemble a
-		// gun in this pack: CBC refuses loose cannon blocks to a Create bearing, GV-8)
-		b.taov = "t72".equals(blueprint) && GroundTaovSpawn.available(GroundTaovSpawn.T72);
+		// gun in this pack: CBC refuses loose cannon blocks to a Create bearing, GV-8). GV-16: the IFVs too — a TAOV pool ship (ai_manager
+		// HP / wreck / pool recycling like the T-72) spawned in the air, not blocks placed into the hillside where the old path stood them
+		String key = GroundTaovSpawn.keyFor(blueprint);
+		b.taovKey = key != null && GroundTaovSpawn.available(key) ? key : null;
+		b.taov = b.taovKey != null;
 		ACTIVE.add(b);
 		return b;
 	}

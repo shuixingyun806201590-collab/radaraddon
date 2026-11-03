@@ -34,6 +34,7 @@ BODY = gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/body"
 BUILD_JAVA = BODY / "GroundTankBuild.java"
 WHY_JAVA = BODY / "GroundTurretWhy.java"
 SPAWNER_JAVA = BODY / "GroundTankSpawner.java"
+TAOV_SPAWN_JAVA = BODY / "GroundTaovSpawn.java"
 TURRET_JAVA = BODY / "GroundTaovTurret.java"
 TAOV_T72 = gb.REPO / "src/main/resources/data/radaraddon/ai_schematics/default-T72.nbt"
 GRAFT_JAVA = BODY / "GroundTurretGraft.java"
@@ -49,7 +50,13 @@ def build_path_rows(blocks, build_src, spawner_src):
     legacy_fails = not has_tel and at_tel is not None and at_tel.name == gb.MOUNT_ID
     rows = [(legacy_fails, "build:legacy-tel-missing-repro",
              f"蓝图 bp.tel 处是 {at_tel.name if at_tel else '无'}、ordinance_tel {'有' if has_tel else '无'} → 旧路径必然 tel-missing")]
-    routed = 'b.taov = "t72".equals(blueprint) && GroundTaovSpawn.available(GroundTaovSpawn.T72);' in spawner_src
+    # GV-16: the spawner picks the TAOV key per blueprint (GroundTaovSpawn.keyFor) and takes the TAOV path when TAOV knows it
+    taov_src = TAOV_SPAWN_JAVA.read_text(encoding="utf-8")
+    keys = all(k in taov_src for k in ('case "t72" -> T72;', 'case "ifv" -> IFV;', 'case "ifv_wheeled" -> IFV_WHEELED;',
+                                       'IFV = "default:IFV", IFV_WHEELED = "default:IFVW"'))
+    routed = keys and all(k in spawner_src for k in ("String key = GroundTaovSpawn.keyFor(blueprint);",
+                                                     "b.taovKey = key != null && GroundTaovSpawn.available(key) ? key : null;",
+                                                     "b.taov = b.taovKey != null;"))
     m = re.search(r"private void taovTick\(\) \{(.*?)\n\t\}\n", build_src, re.S)
     body = m.group(1) if m else ""
     fm = re.search(r"static BlockPos findMount\(ServerLevel yard, Object ship\) \{(.*?)\n\t\}\n", build_src, re.S)
@@ -58,6 +65,21 @@ def build_path_rows(blocks, build_src, spawner_src):
     dispatch = "if (taov) {\n\t\t\t\ttaovTick();" in build_src
     rows.append((has_tel or (routed and finds and flow and dispatch), "build:t72-takes-taov-path",
                  "无 tel 的蓝图：GroundTankSpawner 把 t72 交给 TAOV 路径；taovTick 生成 → 转向 → 找 CBC 炮座 → GroundTaovTurret 组装"))
+    # GV-16: the IFVs spawn from their own TAOV schematic, at their centre-of-mass height, and finish on the heavy RCWS (no CBC mount)
+    rcws = re.search(r"if \(step == 2 && bp\.rcws\(\)\) \{(.*?)\n\t\t\}\n", body, re.S)
+    rb = rcws.group(1) if rcws else ""
+    lift = re.search(r"static double taovLift\(GroundBlueprint bp\) \{(.*?)\n\t\}\n", build_src, re.S)
+    rows.append((routed and "taovKey == null ? GroundTaovSpawn.T72 : taovKey" in body and "taovLift(bp)" in body
+                 and "GroundRcwsGun.find(level, shipId)" in rb and "finish(true" in rb and "findMount(" not in rb
+                 and bool(lift) and "bp.comHeight + TAOV_DROP" in lift.group(1) and body.index("step == 2 && bp.rcws()") < body.index("telYard = findMount("),
+                 "build:ifv-takes-taov-path",
+                 "GV-16：ifv / ifv_wheeled 用自己的 TAOV 蓝图（keyFor），刷点 = 质心高 + 落差，第 2 步找重型武器站就完成（不找 CBC 炮座）"))
+    # GV-16: a TAOV build ends by clearing the reused ship id's debit and noting the bar span (else a hit is a fraction of 100 t)
+    fin = re.search(r"private void finish\(boolean success, String why\) \{(.*?)\n\t\}\n", build_src, re.S)
+    fb = fin.group(1) if fin else ""
+    rows.append(("AiCombatMass.clear(shipId);" in fb and "AiCombatMass.noteHpSpan(shipId, m * (1.0 - GroundTacCrew.MASS_DEADLINE))" in fb
+                 and fb.index("AiCombatMass.clear(shipId);") < fb.index("AiCombatMass.noteHpSpan("), "build:taov-hp-span",
+                 "GV-16：TAOV 建成清掉本船号旧扣账、按满血质量报血条总量（11-03 日志：一发扣 30 t）"))
     return rows
 
 
@@ -358,8 +380,11 @@ SRC_MUTATIONS = [
      ["vs-relocate-restamped"]),
     ("why-guard-before-anchor", WHY_JAVA, "\t\tif (anchorAir) return ANCHOR_EMPTY;\n\t\tif (guard) return CAMPAIGN_GUARD;\n",
      "\t\tif (guard) return CAMPAIGN_GUARD;\n\t\tif (anchorAir) return ANCHOR_EMPTY;\n", ["java:turret-why"]),
-    ("t72-stays-on-tel-path", SPAWNER_JAVA, 'b.taov = "t72".equals(blueprint) && GroundTaovSpawn.available(GroundTaovSpawn.T72);', "b.taov = false;",
-     ["build:t72-takes-taov-path"]),
+    ("t72-stays-on-tel-path", SPAWNER_JAVA, "b.taov = b.taovKey != null;", "b.taov = false;",
+     ["build:t72-takes-taov-path", "build:ifv-takes-taov-path"]),
+    ("ifv-finds-cbc-mount", BUILD_JAVA, "\t\tif (step == 2 && bp.rcws()) {", "\t\tif (step == 2 && bp.rcws() && false) {", ["build:ifv-takes-taov-path"]),
+    ("ifv-spawns-as-t72", BUILD_JAVA, "taovKey == null ? GroundTaovSpawn.T72 : taovKey", "GroundTaovSpawn.T72", ["build:ifv-takes-taov-path"]),
+    ("taov-build-keeps-old-debit", BUILD_JAVA, "\t\t\tAiCombatMass.clear(shipId);\n", "", ["build:taov-hp-span"]),
     ("taov-path-looks-for-tel", BUILD_JAVA, "instanceof ICannonAccess && !(be instanceof OrdinanceTelBlockEntity)", "instanceof OrdinanceTelBlockEntity",
      ["build:t72-takes-taov-path"]),
     ("why-ignores-exception", WHY_JAVA, "if (createException != null && !createException.isEmpty()) return CREATE_EXCEPTION;", "", ["java:turret-why"]),
@@ -419,6 +444,8 @@ def ifv_rows(build_src):
     rows.append((wm <= 160000.0, "ifvw:mass", f"{wm / 1000:.0f} t（VS 默认每块 1 t 估；空心载员舱，≤ 160 t）"))
     rows.append(("copycats:copycat_slope" in {b.name for b in wblocks} and all(v[2] == 0 for v in ifv.cs.polys("copycats:copycat_slope", {"facing": "north"})[0][0] if v[1] == 1),
                  "ifvw:copycat-geometry", "伪装方块形状按 CCShapes：朝北的斜坡在北边满高"))
+    # GV-16: both IFVs are TAOV pool ships like the T-72 (ai_schematic + ai_manager, schematic in the jar, registered)
+    rows += ifv.check_taov()
     return rows
 
 

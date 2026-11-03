@@ -50,6 +50,8 @@ public final class GroundTacTest {
 	static final long NANOS_PER_TICK = 1_000_000L;
 	/** A build whose gun never registers / a hull gone this long is dropped. */
 	static final int GIVE_UP_TICKS = 200, MISSING_TICKS = 60;
+	/** GV-16: a routed hull that stays within this radius (m) for {@link #QUIET_TICKS} is logged with its driver's state. */
+	static final double STILL_RADIUS = 2.0;
 	/** A target held this long without a shot is logged once per period with the gun's block reason. */
 	static final int QUIET_TICKS = 300;
 
@@ -259,6 +261,21 @@ public final class GroundTacTest {
 				t.lastMode = mode;
 				RadarAddonMod.LOGGER.info("[GV-12] test tank ship {} ({}): {} — {} | {}", t.shipId, side(t), mode.label, t.unit.tac.order.why, t.unit.crew.status());
 			}
+			// GV-16: routed (following / seeking) but the hull stayed within STILL_RADIUS for QUIET_TICKS → one line with the driver's own state
+			// (11-03: the wheeled IFV patrolled and took a goto for 3 min without moving, and the log said nothing about why)
+			int nm2 = t.unit.pilot.mode;
+			boolean routed = nm2 == com.yourname.radaraddon.ai.ground.nav.GroundNavPilot.FOLLOWING || nm2 == com.yourname.radaraddon.ai.ground.nav.GroundNavPilot.SEEKING;
+			if (!routed || t.stillSince < 0 || Math.hypot(t.x - t.stillX, t.z - t.stillZ) > STILL_RADIUS) {
+				t.stillSince = routed ? now : -1;
+				t.stillX = t.x;
+				t.stillZ = t.z;
+			} else if (now - t.stillSince >= QUIET_TICKS) {
+				GroundPilot gp = GroundPilots.pilot(t.shipId);
+				RadarAddonMod.LOGGER.info("[GV-16] test tank ship {} ({}): routed {} s without moving {} m — {} | 导航 {} 去 ({}, {}) 事件 {} | 驾驶 {}",
+						t.shipId, side(t), QUIET_TICKS / 20, Math.round(STILL_RADIUS), t.unit.tac.order.why, nm2, Math.round(t.unit.pilot.goalX),
+						Math.round(t.unit.pilot.goalZ), t.unit.pilot.lastEvent, gp == null ? "没有驾驶员（核心没在跑？）" : (gp.model() == GroundModel.IFV_W ? "汽车模型 " : "履带模型 ") + gp.describe(now));
+				t.stillSince = now;
+			}
 			// GV-12: a target held QUIET_TICKS without a shot → one line with the gun's block reason (in-game evidence for "never fires")
 			com.yourname.radaraddon.ai.ground.tac.GroundMemory mem = t.unit.tac.memory;
 			if (mem.targetId == 0 || mem.shots != t.lastShots) {
@@ -266,10 +283,16 @@ public final class GroundTacTest {
 				t.quietSince = -1;
 			} else if (t.quietSince < 0) {
 				t.quietSince = now;
+				t.quietX = t.x;
+				t.quietZ = t.z;
 			} else if (now - t.quietSince >= QUIET_TICKS) {
+				// GV-16: plus the planner's fire gate and how far the hull moved meanwhile (11-03 "卡在一个地方不动": 进射击位 6 m for 25 s)
+				RadarAddonMod.LOGGER.info("[GV-12] test tank ship {} ({}): target {} held {} s without a shot — {} | 开火闸 {} | {} s 内移动 {} m，导航事件 {}",
+						t.shipId, side(t), mem.targetId, QUIET_TICKS / 20, t.unit.status(), mem.fireGate.isEmpty() ? "开" : mem.fireGate, QUIET_TICKS / 20,
+						Math.round(Math.hypot(t.x - t.quietX, t.z - t.quietZ)), t.unit.pilot.lastEvent);
 				t.quietSince = now;
-				RadarAddonMod.LOGGER.info("[GV-12] test tank ship {} ({}): target {} held {} s without a shot — {}", t.shipId, side(t), mem.targetId,
-						QUIET_TICKS / 20, t.unit.status());
+				t.quietX = t.x;
+				t.quietZ = t.z;
 			}
 		}
 		if (now % 200 == 0) map.expirePenalties(map.tick());   // penalty lifetimes run on the nav budget's tick, not game time

@@ -14,12 +14,15 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import math
+import struct
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ground_blueprint as gb  # noqa: E402
+import jar_ai_blueprint as jb  # noqa: E402
 
 REPO = gb.REPO
 NBT_REL = Path("src/main/resources/data/radaraddon/ground_blueprints/ifv.nbt")
@@ -31,6 +34,28 @@ CORE = (1, 0, 0)
 # RcwsStationBlockEntity: CANNON_BOX 100, HEAT_CAP 8；HE 近炸对步兵
 STATION_NBT = {"GunAmmo": 100, "HeatAmmo": 8, "Prox": True}
 PITCH_MIN, PITCH_MAX = -60.0, 60.0
+# GV-16（用户 11-03："他根本没TAOV的方块所以走不了TAOV的ai"）：同 T-72 走 TAOV 池船——蓝图里放 TAOV 的 ai_schematic（蓝图原点）
+# + ai_manager（血条 / 回池 / 队伍），导出 TAOV 格式蓝图打进 jar（ai_schematics/default-IFV*.nbt + 生成池行），由 TAOV API 刷出、GV 接管驾驶。
+AI_SCHEM_ID, AI_MANAGER_ID = gb.SCHEMATIC_ID, gb.MANAGER_ID
+TAOV_NS, TAOV_NAME, W_TAOV_NAME = "default", "IFV", "IFVW"
+SCHEM_POS, MANAGER_POS = (-1, 0, -3), (1, 0, -3)     # 履带版：车体层后排（同 T-72 的位置）
+T72_TAOV = Path("src/main/resources/data/radaraddon/ai_schematics/default-T72.nbt")
+
+
+def schem_nbt(name):
+    """ai_schematic 方块实体（TAOV 存蓝图时写的同款：方块是 taov_core，方块实体类型是 vscontrolcraft）。"""
+    return {"id": "vscontrolcraft:ai_schematic", "saveloads": {"name": {"value": name}, "namespace": {"value": TAOV_NS}}}
+
+
+def taov_blocks(b, at, schem, manager, name):
+    """在 at 格放 TAOV 方块就返回 True（ai_schematic 带名字；ai_manager 的设定在导出 TAOV 蓝图时照 T-72 的抄）。"""
+    if at == schem:
+        b.append(gb.Block(*at, AI_SCHEM_ID, {"facing": "north"}, schem_nbt(name)))
+        return True
+    if at == manager:
+        b.append(gb.Block(*at, AI_MANAGER_ID, {"facing": "north"}))
+        return True
+    return False
 
 
 def build_model():
@@ -43,7 +68,7 @@ def build_model():
         for f in range(-3, 2):
             if (r, 0, f) == CORE:
                 b.append(gb.Block(r, 0, f, gb.CORE_ID, {"facing": "south"}))
-            else:
+            elif not taov_blocks(b, (r, 0, f), SCHEM_POS, MANAGER_POS, TAOV_NAME):
                 b.append(gb.Block(r, 0, f, gb.HULL_ID))
         for f in range(-3, 2):
             if (r, 1, f) == STATION:
@@ -112,6 +137,7 @@ W_TEL = (0, 0, 0)       # 放置原点规则：tel 所在层离地一格 → 必
 W_CORE = (1, 0, 0)
 W_HATCHES = ((-1, 3, 3), (1, 3, 2), (-1, 3, -3), (1, 3, -3))   # 驾驶员、车长、两个载员舱盖
 W_ANTENNAS = ((-1, 3, -5), (1, 3, -5))
+W_SCHEM_POS, W_MANAGER_POS = (-1, 0, 3), (1, 0, 3)   # 轮式：车体层前隔舱（TAOV 方块）
 # GV-10：轮胎方块的"加速度"设定（WheelAccel，玩家潜行右键同一档位 0.5..6）：141 t 车默认 2 m/s² 爬不上 15° 坡；4 只上得了三格升一格的
 # 台阶坡（18.4°），全局寻路按 T-72 走两格升一格（26.6°）的坡 → 出厂顶档 6
 TIRE_ACCEL = 6.0
@@ -152,6 +178,8 @@ def build_wheeled():
                 b.append(cc(r, 0, f, "slope_layer", {"facing": "north", "half": "top", "layers": "2"}))
             elif f == -4:
                 b.append(cc(r, 0, f, "slope_layer", {"facing": "south", "half": "top", "layers": "2"}))
+            elif taov_blocks(b, (r, 0, f), W_SCHEM_POS, W_MANAGER_POS, W_TAOV_NAME):
+                pass
             elif (r, 0, f) == W_TEL or f == 3 or abs(r) == 1 and f == 2:
                 hull(r, 0, f)
         for r in (-2, 2):
@@ -329,10 +357,11 @@ def check_wheeled(blocks, meta):
     rows.append((ahead >= 1.25 - 1e-6 and behind >= 1.25 - 1e-6 and at_front >= 1.0 - 1e-6, "ifvw:step-clear",
                  f"前轮前沿外 / 后轮后沿外的车体都在 1.25 m 以上（前 {ahead:.2f}、后 {behind:.2f} m）：1 格台阶先碰轮子"))
     cc_ok = all(b.nbt and b.nbt.get("id") == "copycats:copycat" and b.nbt.get("EnableCT") in (True, 1) and isinstance(b.nbt.get("Material"), dict)
-                and "Item" not in b.nbt and b.props.get("waterlogged") == "false" for b in blocks if b.name.startswith("copycats:"))
+                and isinstance(b.nbt.get("Item"), dict) and b.nbt["Item"].get("id") == b.nbt["Material"].get("Name") and b.nbt["Item"].get("Count") in (True, 1)
+                and b.props.get("waterlogged") == "false" for b in blocks if b.name.startswith("copycats:"))
     kinds = sorted({b.name for b in blocks if b.name.startswith("copycats:")})
     known = {"copycats:copycat_" + k for k in ("slope", "slope_layer", "layer", "beam", "trapdoor")}
-    rows.append((cc_ok and set(kinds) <= known, "ifvw:copycat-nbt", f"伪装方块 {len(kinds)} 种都是单材质 copycat（Material + EnableCT，不带 Item）"))
+    rows.append((cc_ok and set(kinds) <= known, "ifvw:copycat-nbt", f"伪装方块 {len(kinds)} 种都是单材质 copycat（Material + 同材质 Item + EnableCT：Create 按 Item 校验材质，缺了变空框）"))
     blocks_polys = [(b, cs.planes(p)) for b in blocks for p in block_polys(b)]
     steer = steering(tires)
     hits = []
@@ -514,6 +543,143 @@ def hull_points(blocks):
     return sorted(out)
 
 
+# ---------------- GV-16：导出 TAOV 池船蓝图（ai_schematics/<ns>-<name>.nbt，格式同 TAOV AISchematic.serialize）----------------
+TAOV_POOL_ROW = {"vehicleType": "taov_core:ship", "profession": "taov_core:normal", "strengthReference": 80, "weight": 0, "generateDistance": 400}
+
+
+def _typed(v):
+    """普通 Python NBT → jar_ai_blueprint 的带类型树（浮点写 double：方块实体都是 putDouble）。"""
+    if isinstance(v, bool):
+        return (1, 1 if v else 0)
+    if isinstance(v, int):
+        return (3, v)
+    if isinstance(v, float):
+        return (6, struct.pack(">d", v))
+    if isinstance(v, str):
+        return (8, v)
+    if isinstance(v, dict):
+        return (10, {k: _typed(x) for k, x in v.items()})
+    if isinstance(v, list):
+        inner = [_typed(x) for x in v]
+        return (9, (inner[0][0] if inner else 10, [x[1] for x in inner]))
+    raise TypeError(v)
+
+
+def _t72_manager_tag():
+    """随包 T-72 TAOV 蓝图里 ai_manager 的方块实体（质量线 0.75、伤害线、回收距离等设定），去掉坐标。"""
+    _, root = jb.read_nbt((REPO / T72_TAOV).read_bytes())
+    c = root["schematicsContent"][1]
+    pal, bd, be = c["offset_palette"][1], c["block_data"][1], c["saved_be_tags"][1]
+    for k, (t, v) in bd.items():
+        if t == 10 and pal[str(v["paletteId"][1])][1]["Name"][1] == AI_MANAGER_ID:
+            tag = copy.deepcopy(be["element_%d" % v["extraDataId"][1]][1])
+            for key in ("x", "y", "z"):
+                tag.pop(key, None)
+            return tag
+    raise RuntimeError("default-T72.nbt 里没有 ai_manager")
+
+
+def _pack(off):
+    x, y, z = off
+    v = ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF)
+    return v - (1 << 64) if v >> 63 else v
+
+
+def taov_schematic(blocks, frame, name, mass):
+    """方块表 → TAOV AISchematic（原点 = ai_schematic 方块；船坞里方块不转，车头朝南同 GV 蓝图）。"""
+    ts = lambda b: gb.to_struct(b.r, b.u, b.f, frame)  # noqa: E731
+    center = ts(next(b for b in blocks if b.name == AI_SCHEM_ID))
+    mgr = _t72_manager_tag()
+    pal, pal_idx, bd, bes, ys = {}, {}, {}, {}, []
+    for i, b in enumerate(sorted(blocks, key=lambda b: ts(b))):
+        off = tuple(ts(b)[k] - center[k] for k in range(3))
+        ys.append(off[1])
+        key = (b.name, tuple(sorted(b.props.items())))
+        if key not in pal_idx:
+            pal_idx[key] = len(pal_idx)
+            e = {"Name": (8, b.name)}
+            if b.props:
+                e["Properties"] = (10, {k: (8, v) for k, v in sorted(b.props.items())})
+            pal[str(pal_idx[key])] = (10, e)
+        tag = copy.deepcopy(mgr) if b.name == AI_MANAGER_ID else (_typed(dict(b.nbt))[1] if b.nbt is not None else None)
+        extra = -1
+        if tag is not None:
+            tag["x"], tag["y"], tag["z"] = (3, off[0]), (3, off[1]), (3, off[2])
+            extra = sum(1 for k in bes if k.startswith("element_"))
+            bes["element_%d" % extra] = (10, tag)
+        bd[str(i)] = (10, {"pos": (4, _pack(off)), "paletteId": (3, pal_idx[key]), "extraDataId": (3, extra)})
+    pal["size"] = (3, len(pal_idx))
+    bd["size"] = (3, len(blocks))
+    bes["count"] = (4, sum(1 for k in bes if k.startswith("element_")))
+    content = {
+        "saved_be_tags": (10, bes), "block_data": (10, bd), "super_glue": (10, {"count": (4, 0)}), "offset_palette": (10, pal),
+        "y_bound": (10, {"first": (10, {"value": (3, min(ys) - 1)}), "second": (10, {"value": (3, max(ys) + 2)})}),
+        "old": (10, {"value": (4, 0)}), "oldChunkCenter": (10, {"value": (4, 0)}), "mass": (10, {"value": (6, struct.pack(">d", float(mass)))}),
+    }
+    root = {"schematicsContent": (10, content), "schematicsKey": (10, {"name": (8, name), "namespace": (8, TAOV_NS)})}
+    return jb.write_nbt("", root)
+
+
+def taov_outputs():
+    """[(TAOV 名, 文件名, 字节)]：履带版与轮式两份。"""
+    tb, wb = build_model(), build_wheeled()
+    return [(TAOV_NAME, jb.file_name(TAOV_NS, TAOV_NAME), taov_schematic(tb, None, TAOV_NAME, gb.com(tb)[0])),
+            (W_TAOV_NAME, jb.file_name(TAOV_NS, W_TAOV_NAME), taov_schematic(wb, W_FRAME, W_TAOV_NAME, gb.com(wb)[0]))]
+
+
+def write_taov():
+    """写进 jar 的 TAOV 蓝图目录 + index.txt + 生成池（权重 0：只由 GV 点名刷，不进 TAOV 随机生成），原有行原位更新。"""
+    repo = jb.Repo(REPO)
+    rows = repo.pool_rows()
+    files = repo.index()
+    for name, fn, data in taov_outputs():
+        (repo.dir / fn).write_bytes(data)
+        if fn not in files:
+            files.append(fn)
+        row = dict(namespace=TAOV_NS, name=name, **TAOV_POOL_ROW)
+        at = [i for i, r in enumerate(rows) if r.get("namespace") == TAOV_NS and r.get("name") == name]
+        if at:
+            rows[at[0]] = row
+        else:
+            rows.append(row)
+        print(f"wrote {jb.SCHEM_REL / fn} ({len(data)} bytes)")
+    repo.write_index(files)
+    repo.write_pool(rows)
+
+
+def check_taov():
+    """jar 里的 TAOV 蓝图 = 现在的方块表导出；原点是 ai_schematic、有 ai_manager（T-72 的设定）、copycat 带 Item、登记了 index 与生成池。"""
+    rows = []
+    repo = jb.Repo(REPO)
+    pool = {(r.get("namespace"), r.get("name")): r for r in repo.pool_rows()}
+    for name, fn, data in taov_outputs():
+        path = repo.dir / fn
+        same = path.is_file() and path.read_bytes() == data
+        rows.append((same, f"taov:{name}:file", f"{fn} = 方块表导出（ifv_blueprint.py gen 重写）"))
+        if not path.is_file():
+            continue
+        _, root = jb.read_nbt(path.read_bytes())
+        c = root["schematicsContent"][1]
+        pal, bd, be = c["offset_palette"][1], c["block_data"][1], c["saved_be_tags"][1]
+        cells = {}
+        for k, (t, v) in bd.items():
+            if t == 10:
+                cells[v["pos"][1]] = (pal[str(v["paletteId"][1])][1]["Name"][1], v["extraDataId"][1])
+        origin = cells.get(_pack((0, 0, 0)), ("", -1))
+        mgr = [x for x in cells.values() if x[0] == AI_MANAGER_ID]
+        mgr_tag = be.get("element_%d" % mgr[0][1], (10, {}))[1] if len(mgr) == 1 else {}
+        cc = [be.get("element_%d" % x[1], (10, {}))[1] for x in cells.values() if x[0].startswith("copycats:")]
+        cc_ok = all("Item" in t and "Material" in t and t["Item"][1]["id"][1] == t["Material"][1]["Name"][1] for t in cc)
+        rows.append((origin[0] == AI_SCHEM_ID and len(mgr) == 1 and "saveloads" in mgr_tag and "mass_deadline" in mgr_tag["saveloads"][1],
+                     f"taov:{name}:blocks", "原点 (0,0,0) 是 ai_schematic；一个 ai_manager，设定抄 T-72（质量线 0.75 等）"))
+        rows.append((cc_ok, f"taov:{name}:copycat-item",
+                     f"伪装方块 {len(cc)} 个的方块实体都带同材质 Item（不然刷出来是空框）" if cc else "没有伪装方块"))
+        rows.append((fn in repo.index() and pool.get((TAOV_NS, name), {}).get("vehicleType") == "taov_core:ship"
+                     and pool[(TAOV_NS, name)].get("weight") == 0, f"taov:{name}:registered",
+                     f"index.txt 有 {fn}；生成池 {TAOV_NS}:{name} 船、权重 0"))
+    return rows
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["gen", "check", "render"])
@@ -526,11 +692,13 @@ def main(argv=None) -> int:
             print(f"wrote {rel} ({len(data)} bytes, {len(blocks)} blocks, {meta_fn(blocks)['massAllKg'] / 1000:.1f} t)")
         (REPO / HULL_JAVA_REL).write_text(hull_java_wheeled(build_wheeled()), encoding="utf-8")
         print(f"wrote {HULL_JAVA_REL}")
+        write_taov()
     rows = []
     plain, blocks = gb.decode((REPO / NBT_REL).read_bytes())
     rows += check(blocks, plain.get("gv"))
     wplain, wblocks = gb.decode((REPO / W_NBT_REL).read_bytes())
     rows += check_wheeled(wblocks, wplain.get("gv"))
+    rows += check_taov()
     for ok, n, info in rows:
         print(("PASS " if ok else "FAIL ") + n + "  " + info)
     if a.cmd == "render":

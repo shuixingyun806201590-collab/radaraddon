@@ -10,8 +10,9 @@ x 东、y 上、z 南），再按 facing 变换：水平方向 rotateY(toYRot)�
 - slice：沿 x 的方条，宽高 layers×2 px，贴在 facing 一侧的底边（top 贴顶边）；
 - vertical_slice：竖条，贴 facing 一侧、facing 顺时针侧的竖边；
 - beam：8×8 px 方梁沿 axis。
-方块实体：单材质 copycat = {"Material": {"Name": 材质}, "EnableCT": 1b, "id": "copycats:copycat"}（项目里 AI 蓝图同格式；
-不写 "Item"，打掉不掉材质，同 shipyard-copy-strip 经验）。
+方块实体：单材质 copycat = {"Item": {"id": 材质, "Count": 1b}, "Material": {"Name": 材质}, "EnableCT": 1b, "id": "copycats:copycat"}
+（项目里 AI 蓝图同格式）。**必须带 Item**：Create `CopycatBlockEntity.read` 在服务端按"消耗掉的物品能换出的方块"校验材质，对不上就把材质重置成
+copycat 底座（游戏里是空的 X 框）——GV-15 第一版不写 Item，实机整车都是 X 框（用户 11-03 截图）。
 """
 from __future__ import annotations
 
@@ -20,7 +21,8 @@ BOX_FACES = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4
 
 
 def copycat_nbt(material):
-    return {"Material": {"Name": material}, "EnableCT": True, "id": "copycats:copycat"}
+    # Count 用 True 写成 TAG_Byte 1（ItemStack 的 Count 是 byte）
+    return {"Item": {"id": material, "Count": True}, "Material": {"Name": material}, "EnableCT": True, "id": "copycats:copycat"}
 
 
 def _rot_y(p, a):
