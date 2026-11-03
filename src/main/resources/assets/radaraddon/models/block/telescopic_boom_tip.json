@@ -1,17 +1,141 @@
 {
+  "credit": "radaraddon PL-011 placeholder (tools/ai/gen_telescopic_boom_art.py)",
   "parent": "minecraft:block/block",
   "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "radaraddon:block/telescopic_boom_end",
+    "particle": "radaraddon:block/telescopic_boom_side",
     "side": "radaraddon:block/telescopic_boom_side",
+    "flange": "radaraddon:block/telescopic_boom_flange",
+    "end": "radaraddon:block/telescopic_boom_end",
     "front": "radaraddon:block/telescopic_boom_tip",
-    "back": "radaraddon:block/telescopic_boom_end"
+    "lug": "radaraddon:block/telescopic_boom_lug"
   },
   "elements": [
     {
+      "name": "back flange",
       "from": [
         0,
         0,
+        0
+      ],
+      "to": [
+        16,
+        3,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            16,
+            3
+          ]
+        },
+        "south": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            16,
+            3
+          ]
+        },
+        "east": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            16,
+            3
+          ]
+        },
+        "west": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            16,
+            3
+          ]
+        },
+        "down": {
+          "texture": "#end",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#end",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "tube",
+      "from": [
+        1,
+        3,
+        1
+      ],
+      "to": [
+        15,
+        12,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#side",
+          "uv": [
+            1,
+            4,
+            15,
+            13
+          ]
+        },
+        "south": {
+          "texture": "#side",
+          "uv": [
+            1,
+            4,
+            15,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#side",
+          "uv": [
+            1,
+            4,
+            15,
+            13
+          ]
+        },
+        "west": {
+          "texture": "#side",
+          "uv": [
+            1,
+            4,
+            15,
+            13
+          ]
+        }
+      }
+    },
+    {
+      "name": "front flange",
+      "from": [
+        0,
+        12,
         0
       ],
       "to": [
@@ -20,109 +144,197 @@
         16
       ],
       "faces": {
-        "up": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#front"
-        },
-        "down": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#back"
-        },
         "north": {
+          "texture": "#flange",
           "uv": [
             0,
             0,
             16,
-            16
-          ],
-          "texture": "#side"
+            4
+          ]
         },
         "south": {
+          "texture": "#flange",
           "uv": [
             0,
             0,
             16,
-            16
-          ],
-          "texture": "#side"
-        },
-        "west": {
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "texture": "#side"
+            4
+          ]
         },
         "east": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ]
+        },
+        "up": {
+          "texture": "#front",
           "uv": [
             0,
             0,
             16,
             16
-          ],
-          "texture": "#side"
+          ]
+        },
+        "down": {
+          "texture": "#end",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
         }
       }
     },
     {
+      "name": "ear",
       "from": [
-        3,
-        0.1,
-        3
+        5,
+        8,
+        -1
       ],
       "to": [
-        13,
-        15.9,
-        13
+        11,
+        16,
+        0
       ],
       "faces": {
         "north": {
+          "texture": "#lug",
           "uv": [
-            3,
+            5,
             0,
-            13,
-            16
-          ],
-          "texture": "#side"
+            11,
+            8
+          ]
         },
         "south": {
+          "texture": "#lug",
           "uv": [
-            3,
+            5,
             0,
-            13,
-            16
-          ],
-          "texture": "#side"
-        },
-        "west": {
-          "uv": [
-            3,
-            0,
-            13,
-            16
-          ],
-          "texture": "#side"
+            11,
+            8
+          ]
         },
         "east": {
+          "texture": "#lug",
           "uv": [
-            3,
+            5,
             0,
-            13,
+            11,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#lug",
+          "uv": [
+            5,
+            0,
+            11,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#lug",
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ]
+        },
+        "down": {
+          "texture": "#lug",
+          "uv": [
+            5,
+            15,
+            11,
             16
-          ],
-          "texture": "#side"
+          ]
+        }
+      }
+    },
+    {
+      "name": "ear",
+      "from": [
+        5,
+        8,
+        16
+      ],
+      "to": [
+        11,
+        16,
+        17
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lug",
+          "uv": [
+            5,
+            0,
+            11,
+            8
+          ]
+        },
+        "south": {
+          "texture": "#lug",
+          "uv": [
+            5,
+            0,
+            11,
+            8
+          ]
+        },
+        "east": {
+          "texture": "#lug",
+          "uv": [
+            5,
+            0,
+            11,
+            8
+          ]
+        },
+        "west": {
+          "texture": "#lug",
+          "uv": [
+            5,
+            0,
+            11,
+            8
+          ]
+        },
+        "up": {
+          "texture": "#lug",
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ]
+        },
+        "down": {
+          "texture": "#lug",
+          "uv": [
+            5,
+            15,
+            11,
+            16
+          ]
         }
       }
     }

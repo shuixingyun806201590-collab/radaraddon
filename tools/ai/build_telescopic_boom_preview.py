@@ -1,0 +1,309 @@
+"""Telescopic boom 3D preview (PL-011 C4): one HTML page built from the mod's own block models and textures.
+  --offline : three.js inlined (docs/ai/previews/telescopic-boom/telescopic-boom-demo.html, opens without network)
+  default   : three.js from jsDelivr (for the claude.ai artifact)
+three.js 0.128.0 (MIT) is read from --three DIR (three.min.js + OrbitControls.js).
+Run: python tools/ai/build_telescopic_boom_preview.py --three <dir> --out <file> [--offline]
+"""
+from pathlib import Path
+import argparse
+import base64
+import json
+
+ROOT = Path(__file__).resolve().parents[2]
+RES = ROOT / "src/main/resources/assets/radaraddon"
+TEXTURES = ("side", "flange", "end", "tip", "lug", "sleeve")
+
+PAGE = r'''<title>伸缩钢臂 3D 演示</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one-screen viewer, 3D stage left, operator placard right; stacks on phones. Single dark look by choice. */
+:root{
+  --bg:#17161a; --panel:#1f1e22; --line:#35333a; --fg:#dcd8d2; --muted:#958f88;
+  --brass:#c09a5a; --stop:#d9603d; --ok:#8fb36f;
+  --display:"Barlow Condensed","PingFang SC","Microsoft YaHei",sans-serif;
+  --body:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);margin:0}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 320px;height:100%}
+#stage{position:relative;min-width:0;min-height:320px}
+#stage canvas{display:block;width:100%;height:100%;outline:none}
+.hud{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:12px;font-family:var(--mono);font-size:12px;color:var(--muted);pointer-events:none;line-height:1.6}
+.hud b{color:var(--fg);font-weight:600}
+.panel{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding-block:16px;padding-left:16px;padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:.02em;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:12.5px;line-height:1.55;margin:0}
+.readout{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+.readout div{background:var(--bg);padding:8px 8px 6px}
+.readout span{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.06em}
+.readout b{font-family:var(--mono);font-size:20px;font-variant-numeric:tabular-nums;font-weight:600}
+.bar{height:8px;background:var(--bg);border:1px solid var(--line);position:relative}
+.bar i{position:absolute;top:0;bottom:0;left:0;width:50%;background:#5a5857}
+.bar em{position:absolute;top:0;bottom:0;left:50%;background:var(--brass)}
+.state{font-family:var(--mono);font-size:12px;padding:6px 8px;border:1px solid var(--line);color:var(--ok)}
+.state.stop{color:var(--stop);border-color:var(--stop)}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+legend{font-family:var(--display);font-size:13px;letter-spacing:.12em;color:var(--brass);margin-bottom:6px;padding:0}
+.row{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.row label{flex:0 0 84px;color:var(--muted)}
+.row input[type=range]{flex:1;min-width:0;accent-color:var(--brass)}
+.row output{flex:0 0 46px;text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button,.keys button{font:600 13px var(--mono);background:var(--bg);color:var(--fg);border:1px solid var(--line);padding:6px 10px;cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--brass);color:var(--brass)}
+.keys{display:flex;gap:6px}
+.keys button{flex:1;padding:10px 6px;user-select:none;touch-action:none}
+.keys button.on{background:var(--brass);color:#17161a;border-color:var(--brass)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.check{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.note{font-size:11.5px;color:var(--muted);line-height:1.5;border-top:1px solid var(--line);padding-top:10px;margin:0}
+@media (max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:56vh auto;height:auto}.panel{border-left:0;border-top:1px solid var(--line)}}
+</style>
+
+<div class="app">
+  <div id="stage" aria-label="三维场景：模块化转台上的伸缩钢臂">
+    <div class="hud" id="hud"></div>
+  </div>
+  <aside class="panel">
+    <div>
+      <h1>伸缩钢臂</h1>
+      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是带法兰的方套筒，内节逐级变细滑出；臂端挂接板前方的方块作为下一级随伸缩平移。方块模型与贴图直接取自模组资源。</p>
+    </div>
+    <div class="readout" aria-live="polite">
+      <div><span>节数 N</span><b id="rN">4</b></div>
+      <div><span>伸出 e（格）</span><b id="rE">0.00</b></div>
+      <div><span>臂长 N+e</span><b id="rL">4.00</b></div>
+    </div>
+    <div class="bar" title="灰：固定外节；黄铜：已伸出"><i></i><em id="barE"></em></div>
+    <div class="state" id="state">停止</div>
+    <fieldset>
+      <legend>臂</legend>
+      <div class="seg" id="segN" role="group" aria-label="节数">
+        <button type="button" data-n="1">1</button><button type="button" data-n="2">2</button>
+        <button type="button" data-n="4" aria-pressed="true">4</button><button type="button" data-n="8">8</button>
+        <button type="button" data-n="16">16</button>
+      </div>
+      <div class="row"><label for="spd">速度 格/秒</label><input id="spd" type="range" min="0.25" max="8" step="0.25" value="2"><output id="spdO">2.00</output></div>
+    </fieldset>
+    <fieldset>
+      <legend>操纵（炮手座）</legend>
+      <div class="keys"><button type="button" id="kOut">↑ 伸出</button><button type="button" id="kIn">↓ 收回</button></div>
+      <div class="row"><label for="tgt">GUI 目标</label><input id="tgt" type="range" min="0" max="4" step="0.05" value="0"><output id="tgtO">0.00</output></div>
+      <div class="row"><label for="rs">红石强度</label><input id="rs" type="range" min="0" max="15" step="1" value="0"><output id="rsO">0</output></div>
+    </fieldset>
+    <fieldset>
+      <legend>场景</legend>
+      <label class="check"><input type="checkbox" id="obs"> 路径上放一块石头</label>
+      <div class="row"><label for="obsD">石头距臂端</label><input id="obsD" type="range" min="2" max="9" step="1" value="5"><output id="obsDO">5</output></div>
+      <label class="check"><input type="checkbox" id="spin" checked> 一级转台慢转</label>
+      <label class="check"><input type="checkbox" id="sub" checked> 臂端挂二级转台</label>
+    </fieldset>
+    <p class="note">规则与模组一致：按住伸缩键目标设到限位端，松开停；红石只在强度变化时改目标（0–15 映射 0–N）；被挡住时停在原地并取消剩余行程。伸出段套筒只渲染、无碰撞。</p>
+  </aside>
+</div>
+__THREE__
+<script>
+(function(){
+const TEX=__TEXJSON__;
+const MODELS=__MODELJSON__;
+const $=id=>document.getElementById(id);
+const stage=$('stage');
+const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+renderer.shadowMap.enabled=true;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x8fb4d6);
+scene.fog=new THREE.Fog(0x8fb4d6,45,110);
+const cam=new THREE.PerspectiveCamera(42,1,0.1,300);
+cam.position.set(2.2,5.6,11.2);
+const orbit=new THREE.OrbitControls(cam,renderer.domElement);
+orbit.target.set(4.8,2.0,0);orbit.enableDamping=true;orbit.maxPolarAngle=Math.PI*0.49;
+scene.add(new THREE.HemisphereLight(0xe8eef5,0x4a4234,0.72));
+const sun=new THREE.DirectionalLight(0xfff4e0,0.8);
+sun.position.set(10,22,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25});scene.add(sun);
+
+const loader=new THREE.TextureLoader();
+const T={};for(const k in TEX){const t=loader.load(TEX[k]);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;T[k]=t;}
+const MAT={};function mat(k){return MAT[k]||(MAT[k]=new THREE.MeshLambertMaterial({map:T[k],alphaTest:0.5,side:THREE.DoubleSide}));}
+
+// Minecraft block model -> mesh (no face rotations used). Auto UVs per Minecraft's FaceBakery convention.
+const FACES={
+  up:   {axis:1,at:'to',  uv:p=>[p[0],p[2]]},
+  down: {axis:1,at:'from',uv:p=>[p[0],16-p[2]]},
+  north:{axis:2,at:'from',uv:p=>[16-p[0],16-p[1]]},
+  south:{axis:2,at:'to',  uv:p=>[p[0],16-p[1]]},
+  west: {axis:0,at:'from',uv:p=>[p[2],16-p[1]]},
+  east: {axis:0,at:'to',  uv:p=>[16-p[2],16-p[1]]},
+};
+function buildModel(json,texmap){
+  const g=new THREE.Group();
+  for(const el of json.elements){
+    for(const dir in el.faces){
+      const f=el.faces[dir],F=FACES[dir];
+      const key=(json.textures[f.texture.slice(1)]||'').split('telescopic_boom_')[1];
+      const ax=F.axis,o=[0,1,2].filter(a=>a!==ax);
+      const fixed=el[F.at][ax];
+      const pts=[];
+      for(const a of [el.from[o[0]],el.to[o[0]]])for(const b of [el.from[o[1]],el.to[o[1]]]){
+        const p=[0,0,0];p[ax]=fixed;p[o[0]]=a;p[o[1]]=b;pts.push(p);}
+      const au=pts.map(F.uv);
+      const us=au.map(x=>x[0]),vs=au.map(x=>x[1]);
+      const u0=Math.min(...us),u1=Math.max(...us),v0=Math.min(...vs),v1=Math.max(...vs);
+      const pos=[],uv=[];
+      for(const i of [0,1,3,0,3,2]){
+        const p=pts[i];pos.push(p[0]/16-.5,p[1]/16-.5,p[2]/16-.5);
+        const fu=(au[i][0]-u0)/((u1-u0)||1),fv=(au[i][1]-v0)/((v1-v0)||1);
+        const U=f.uv[0]+fu*(f.uv[2]-f.uv[0]),V=f.uv[1]+fv*(f.uv[3]-f.uv[1]);
+        uv.push(U/16,1-V/16);}
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+      const m=new THREE.Mesh(geo,mat(key));m.castShadow=m.receiveShadow=true;g.add(m);
+    }
+  }
+  return g;
+}
+
+// ground: grass-ish blocks
+const gc=document.createElement('canvas');gc.width=gc.height=16;const cx=gc.getContext('2d');
+for(let y=0;y<16;y++)for(let x=0;x<16;x++){const r=Math.random();cx.fillStyle=r<.3?'#5f8a3c':r<.7?'#6a9845':'#77a34d';cx.fillRect(x,y,1,1);}
+const gt=new THREE.CanvasTexture(gc);gt.magFilter=THREE.NearestFilter;gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(80,80);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshLambertMaterial({map:gt}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+function solid(w,h,d,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color}));m.castShadow=m.receiveShadow=true;return m;}
+function plated(w,h,d){ // deck / cab from the flange plate texture, so the turret matches the boom
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat('end'));m.castShadow=m.receiveShadow=true;return m;}
+
+const telBlock=solid(1,1,1,0x4f4e4f);telBlock.position.set(0,0.5,0);scene.add(telBlock);
+const lvl1=new THREE.Group();lvl1.position.set(0,1,0);scene.add(lvl1);
+const deck=solid(3,1,3,0x5a5857);deck.position.set(0,0.5,0);lvl1.add(deck);
+const deckTop=solid(3.02,0.12,3.02,0x6b6664);deckTop.position.set(0,0.94,0);lvl1.add(deckTop);
+const cab=solid(1,1.4,1,0x6b6664);cab.position.set(-1,1.7,-1);lvl1.add(cab);
+const glass=solid(1.02,0.45,0.8,0x9cc3d8);glass.position.set(-1,1.95,-0.95);lvl1.add(glass);
+const counter=solid(1,1,1,0x3a393d);counter.position.set(-1,1.5,1);lvl1.add(counter);
+const boom=new THREE.Group();boom.position.set(1.5,1.5,0);lvl1.add(boom);  // section 0 sits on the deck's +x edge block
+const sections=new THREE.Group(),sleeves=new THREE.Group();boom.add(sections);boom.add(sleeves);
+
+const payload=new THREE.Group();boom.add(payload);
+const head=plated(1,1,1);payload.add(head);
+const hookLine=solid(0.06,1.6,0.06,0x2f2e33);hookLine.position.set(0,-1.3,0);payload.add(hookLine);
+const hook=solid(0.45,0.35,0.45,0xc09a5a);hook.position.set(0,-2.25,0);payload.add(hook);
+const sub=new THREE.Group();sub.position.set(0,0.5,0);payload.add(sub);
+const subBase=solid(0.8,0.25,0.8,0x4f4e4f);subBase.position.y=0.15;sub.add(subBase);
+const subTop=new THREE.Group();subTop.position.y=0.3;sub.add(subTop);
+const turret=solid(0.6,0.4,0.6,0x6b6664);turret.position.y=0.2;subTop.add(turret);
+const barrel=solid(0.9,0.12,0.12,0x2f2e33);barrel.position.set(0.55,0.25,0);subTop.add(barrel);
+const stone=solid(1,1,1,0x7d7d7d);boom.add(stone);
+
+const S={n:4,e:0,target:0,speed:2,hold:0,blocked:false,lastRs:-1,yaw:-0.35};
+function buildSections(){
+  sections.clear();
+  for(let k=0;k<S.n;k++){
+    const m=buildModel(MODELS[k===S.n-1?'tip':'body']);
+    m.rotation.z=-Math.PI/2;            // model front (+Y) -> boom direction (+X)
+    m.position.set(k,0,0);sections.add(m);
+  }
+  $('tgt').max=S.n;$('rN').textContent=S.n;$('obsD').max=Math.max(2,2*S.n+1);
+  if(+$('obsD').value>+$('obsD').max)$('obsD').value=$('obsD').max;
+}
+// TelescopicBoomMath.sleeves + TelescopicBoomRenderer: stage k spans [(k-1)e/N, ke/N] from the tip's front face,
+// half-width 0.40-0.035k (min 0.12), texture stretched with the brass collar at the outer end
+function quad(g,a,b,c,d,len){
+  const pos=[...a,...b,...c,...a,...c,...d],uv=[0,1,1,1,1,1-len,0,1,1,1-len,0,1-len];
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+  const m=new THREE.Mesh(geo,mat('sleeve'));m.castShadow=true;g.add(m);}
+function buildSleeves(){
+  sleeves.clear();const n=S.n,e=S.e;if(e<=1e-3)return;
+  const face=n-0.5;
+  for(let k=1;k<=n;k++){
+    const s0=Math.max(0,(k-1)*e/n-0.03),s1=k*e/n,h=Math.max(0.12,0.40-0.035*k),len=Math.min(1,s1-s0);
+    const c=[];for(let i=0;i<8;i++)c.push([face+((i&4)?s1:s0),(i&1)?h:-h,(i&2)?h:-h]);
+    quad(sleeves,c[0],c[1],c[5],c[4],len);quad(sleeves,c[1],c[3],c[7],c[5],len);
+    quad(sleeves,c[3],c[2],c[6],c[7],len);quad(sleeves,c[2],c[0],c[4],c[6],len);
+    quad(sleeves,c[4],c[5],c[7],c[6],1);
+  }
+}
+function obstacleFree(){return $('obs').checked?Math.max(0,+$('obsD').value-1):Infinity;}
+function setTarget(v){S.target=Math.max(0,Math.min(S.n,v));S.blocked=false;}
+
+$('segN').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+  [...$('segN').children].forEach(x=>x.setAttribute('aria-pressed',x===b));
+  S.n=+b.dataset.n;S.e=Math.min(S.e,S.n);S.target=Math.min(S.target,S.n);buildSections();});
+$('spd').addEventListener('input',()=>{S.speed=+$('spd').value;$('spdO').textContent=S.speed.toFixed(2);});
+$('tgt').addEventListener('input',()=>setTarget(+$('tgt').value));
+$('rs').addEventListener('input',()=>{const v=+$('rs').value;$('rsO').textContent=v;if(v!==S.lastRs){S.lastRs=v;setTarget(v/15*S.n);}});
+$('obsD').addEventListener('input',()=>$('obsDO').textContent=$('obsD').value);
+function press(dir,on){S.hold=on?dir:0;$('kOut').classList.toggle('on',on&&dir>0);$('kIn').classList.toggle('on',on&&dir<0);
+  if(on)setTarget(dir>0?S.n:0);else S.target=S.e;}
+for(const [id,dir] of [['kOut',1],['kIn',-1]]){const b=$(id);
+  b.addEventListener('pointerdown',e=>{try{b.setPointerCapture(e.pointerId);}catch(_){}press(dir,true);});
+  b.addEventListener('pointerup',()=>press(dir,false));b.addEventListener('pointercancel',()=>press(dir,false));
+  b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)press(dir,true);}});
+  b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')press(dir,false);});}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();if(!e.repeat)press(e.key==='ArrowUp'?1:-1,true);}});
+addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown')press(0,false);});
+// preview automation (screenshots): fixed pose
+window.boomPose=function(o){if(o.n){S.n=o.n;buildSections();}S.e=S.target=Math.min(S.n,o.e||0);
+  $('spin').checked=!!o.spin;$('sub').checked=o.sub!==false;S.yaw=o.yaw==null?S.yaw:o.yaw;};
+
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(stage);
+buildSections();
+let last=performance.now(),acc=0;
+function tick(){const step=S.speed/20;let next=S.e+Math.max(-step,Math.min(step,S.target-S.e));const free=obstacleFree();
+  if(next>S.e&&next>free){next=Math.max(S.e,Math.min(next,free));if(next>=free-1e-6){S.target=next;S.blocked=true;}}
+  S.e=Math.max(0,Math.min(S.n,next));}
+function frame(now){
+  const dt=Math.min(0.1,(now-last)/1000);last=now;acc+=dt;while(acc>=0.05){tick();acc-=0.05;}
+  if($('spin').checked&&!reduce)S.yaw+=dt*0.25;
+  lvl1.rotation.y=S.yaw;sub.visible=$('sub').checked;subTop.rotation.y=Math.sin(now/1400)*0.9;
+  payload.position.set(S.n-0.5+S.e+0.5,0,0);
+  stone.visible=$('obs').checked;stone.position.set(S.n-0.5+ +$('obsD').value+0.5,0,0);
+  buildSleeves();
+  $('rE').textContent=S.e.toFixed(2);$('rL').textContent=(S.n+S.e).toFixed(2);
+  $('barE').style.width=(S.e/S.n*50)+'%';$('tgtO').textContent=S.target.toFixed(2);
+  const moving=Math.abs(S.target-S.e)>1e-3,st=$('state');st.classList.toggle('stop',S.blocked);
+  st.textContent=S.blocked?`被挡住 · 停在 ${S.e.toFixed(2)} 格，剩余行程已取消`:(moving?`${S.target>S.e?'伸出':'收回'}中 · 目标 ${S.target.toFixed(2)} 格`:`停止 · 目标 ${S.target.toFixed(2)} 格`);
+  $('hud').innerHTML=`<b>${S.n}</b> 节 · 收回 <b>${S.n}</b> 格 · 全伸 <b>${2*S.n}</b> 格 · 当前 <b>${(S.n+S.e).toFixed(2)}</b> 格<br>拖动旋转视角 · 滚轮缩放 · 键盘 ↑/↓ 伸缩`;
+  orbit.update();renderer.render(scene,cam);requestAnimationFrame(frame);}
+resize();requestAnimationFrame(frame);
+})();
+</script>
+'''
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--three", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--offline", action="store_true")
+    a = ap.parse_args()
+    tex = {k: "data:image/png;base64," + base64.b64encode((RES / f"textures/block/telescopic_boom_{k}.png").read_bytes()).decode()
+           for k in TEXTURES}
+    models = {"body": json.loads((RES / "models/block/telescopic_boom.json").read_text(encoding="utf-8")),
+              "tip": json.loads((RES / "models/block/telescopic_boom_tip.json").read_text(encoding="utf-8"))}
+    three = Path(a.three)
+    if a.offline:
+        lib = ("<script>/* three.js r128, MIT, https://threejs.org */\n" + (three / "three.min.js").read_text(encoding="utf-8")
+               + "\n</script>\n<script>\n" + (three / "OrbitControls.js").read_text(encoding="utf-8") + "\n</script>")
+        head = '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n'
+        page = head + PAGE.replace("__THREE__", lib)
+        page = page.replace("<div class=\"app\">", "</head><body>\n<div class=\"app\">", 1) + "</body></html>\n"
+    else:
+        lib = ('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>\n'
+               '<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>')
+        page = PAGE.replace("__THREE__", lib)
+    page = page.replace("__TEXJSON__", json.dumps(tex)).replace("__MODELJSON__", json.dumps(models))
+    Path(a.out).write_text(page, encoding="utf-8")
+    print("wrote", a.out, len(page))
+
+
+if __name__ == "__main__":
+    main()
