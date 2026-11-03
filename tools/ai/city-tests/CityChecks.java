@@ -70,7 +70,7 @@ public final class CityChecks {
             java.util.function.IntBinaryOperator water = (x, z) -> { short v = w[Math.max(0, Math.min(n - 1, x - x0)) * n + Math.max(0, Math.min(n - 1, z - z0))]; return v == Short.MIN_VALUE ? Integer.MIN_VALUE : v; };
             double entry = Math.PI;
             for (double a : new double[]{Math.PI, 0, -Math.PI / 2, Math.PI / 2, 3 * Math.PI / 4, -3 * Math.PI / 4, Math.PI / 4, -Math.PI / 4}) {
-                int ex = (int) Math.round(cx + Math.cos(a) * 88), ez = (int) Math.round(cz + Math.sin(a) * 88);
+                int ex = (int) Math.round(cx + Math.cos(a) * (n / 2 - 34)), ez = (int) Math.round(cz + Math.sin(a) * (n / 2 - 34));
                 if (water.applyAsInt(ex, ez) <= ground.applyAsInt(ex, ez) && ground.applyAsInt(ex, ez) >= sea) { entry = a; break; }
             }
             Scene s = new Scene(file.replace(".bin.gz", ""), cx, cz, entry, ground, null);
@@ -101,12 +101,16 @@ public final class CityChecks {
     static void run(CityParams p, File previews) throws Exception {
         siting(p, p.mutation == MUT_SITE_IGNORE_AVOID);
         cityThree(p);
-        for (Scene s : scenes()) {
+        for (Scene s0 : scenes()) {
+            Scene s = s0;
+            // CITY-8 (user 11-03 "海岸城和山地城太小了"): real sites get their own radius, as the campaign sites them (CitySiting.radius)
+            CityParams sp = p;
+            if (s.name.startsWith("mc-")) { sp = p.copy(); sp.radius = CitySiting.radius(s, s.cx, s.cz, p.radius); }
             long t0 = System.nanoTime();
-            CityPlan plan = CityPlanner.plan(s, p, s.cx, s.cz, s.entry, 1234);
+            CityPlan plan = CityPlanner.plan(s, sp, s.cx, s.cz, s.entry, 1234);
             long ms = (System.nanoTime() - t0) / 1_000_000;
-            gates(s, p, plan);
-            System.out.printf("%-8s streets %2d houses %3d blocks %7d street cells %6d  %d ms  %s%n", s.name, plan.streets.size(), plan.houses.size(), plan.size(), plan.street.size(), ms, String.join("; ", plan.log));
+            gates(s, sp, plan);
+            System.out.printf("%-8s radius %3d streets %2d houses %3d blocks %7d street cells %6d  %d ms  %s%n", s.name, sp.radius, plan.streets.size(), plan.houses.size(), plan.size(), plan.street.size(), ms, String.join("; ", plan.log));
             if (previews != null) CityPreview.render(s, plan, new File(previews, "city1-" + s.name));
         }
     }
@@ -207,6 +211,7 @@ public final class CityChecks {
             for (int y = lev + 1; y <= lev + 5; y++) {
                 String b = plan.get(x, y, z);
                 if (airOrNull(b) || (y == lev + 1 && (b.contains("_slab") || b.startsWith("minecraft:rail")))) continue;   // CITY-7: tram rails lie in the street
+                if (System.getenv("CITY_DEBUG") != null) System.out.println("    over carriageway: " + x + "," + y + "," + z + " " + b + " kind " + kind + " lev " + lev);
                 blocked++;
                 break;
             }
@@ -240,6 +245,29 @@ public final class CityChecks {
             if (Math.hypot(x + 0.5 - s.cx, z + 0.5 - s.cz) > limit + 1.5) out[0]++;
         });
         check(wet[0] == 0, n + ": nothing written in the sea or a river but the harbour works (" + wet[0] + " blocks)");
+        // CITY-8 (user 11-03 "房子生成在河面上 ... 建筑物在河两边 不阻塞河面"): no lot stands on open water (filled puddles aside)
+        int onWater = 0;
+        for (long c : plan.lots) if (s.wet(CityPlan.cellX(c), CityPlan.cellZ(c)) && !plan.ponds.contains(c)) onWater++;
+        // and a "puddle" built over really is one: its water body (all of it) is small
+        int pondBig = 0;
+        java.util.Map<Long, Integer> compSize = new java.util.HashMap<>();
+        for (long c0 : plan.ponds) {
+            if (compSize.containsKey(c0)) { if (compSize.get(c0) > 64) pondBig++; continue; }
+            java.util.List<Long> comp = new java.util.ArrayList<>();
+            java.util.ArrayDeque<Long> pq = new java.util.ArrayDeque<>();
+            java.util.Set<Long> pseen = new java.util.HashSet<>();
+            pq.add(c0); pseen.add(c0);
+            while (!pq.isEmpty() && comp.size() < 5000) {
+                long c = pq.poll(); comp.add(c);
+                int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + d[0], z + d[1]); if (!pseen.contains(m) && s.wet(x + d[0], z + d[1])) { pseen.add(m); pq.add(m); } }
+            }
+            for (long c : comp) compSize.put(c, comp.size());
+            if (comp.size() > 64) { pondBig++; if (System.getenv("CITY_DEBUG") != null) System.out.println("    big 'puddle' at " + (CityPlan.cellX(c0) - s.cx) + "," + (CityPlan.cellZ(c0) - s.cz) + " body " + comp.size()); }
+        }
+        onWater += 0;
+        check(pondBig == 0, n + ": CITY-8 only puddles are built over, never part of a river or the sea (" + pondBig + " 'puddle' columns in a big water body)");
+        check(onWater == 0, n + ": CITY-8 no house on a river or the sea (" + onWater + " lot columns on open water)");
         // CITY-4 harbour: on the coast a pier out over the water, a Create crane, a CBC coastal battery; every mod block has a stand-in
         if (n.equals("coast")) {
             int[] crane = {0}, cannon = {0};

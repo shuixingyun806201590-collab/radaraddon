@@ -36,6 +36,36 @@ public final class CitySiting {
         return out.size() > MAX_CANDIDATES ? new ArrayList<>(out.subList(0, MAX_CANDIDATES)) : out;
     }
 
+    /** CITY-8: the largest radius a town grows to on ground that is mostly water or hills. */
+    public static final double MAX_GROWTH = 1.45;
+
+    /**
+     * CITY-8 (user 11-03 "海岸城和山地城太小了"): the town's radius for this site. A 7 x 7 sample grid over a disc 1.45 times the
+     * base radius measures how much of it is dry and how rough it is; where water or slopes take ground, the town reaches further
+     * so its buildable area comes near a flat town of the base radius (up to 1.45 times the base, 130 for 90).
+     */
+    public static int radius(CityTerrain t, int x, int z, int base) {
+        double reach = base * MAX_GROWTH;
+        int dry = 0, all = 0;
+        double sum = 0, sq = 0;
+        for (int i = -3; i <= 3; i++)
+            for (int j = -3; j <= 3; j++) {
+                if (i * i + j * j > 10) continue;               // a rough disc
+                int sx = (int) Math.round(x + i * reach / 3), sz = (int) Math.round(z + j * reach / 3);
+                all++;
+                if (t.wet(sx, sz)) continue;
+                dry++;
+                int g = t.ground(sx, sz);
+                sum += g; sq += (double) g * g;
+            }
+        if (dry == 0) return base;
+        double mean = sum / dry, sd = Math.sqrt(Math.max(0, sq / dry - mean * mean));
+        double buildable = (double) dry / all * Math.min(1, 7.0 / Math.max(sd, 1));
+        // growth a little more than the lost area (water and slopes also take ground near what is built: quays, embankments)
+        double f = Math.min(MAX_GROWTH, Math.pow(1 / Math.max(buildable, 0.2), 0.75));
+        return (int) Math.min(Math.floor(base * MAX_GROWTH), Math.round(base * Math.max(1, f)));
+    }
+
     /** Score of a site (lower is better) or NaN when it is unusable (wet centre, more than 3 of 25 samples wet). */
     public static double score(CityTerrain t, int x, int z, int radius) {
         if (t.wet(x, z)) return Double.NaN;

@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.city.CityHeights;
+import com.yourname.radaraddon.campaign.city.CityParams;
 import com.yourname.radaraddon.campaign.city.CityPlan;
 import com.yourname.radaraddon.campaign.city.CityPlanner;
 import com.yourname.radaraddon.campaign.road.RoadEdge;
@@ -183,7 +184,9 @@ final class CampaignCityBuild {
         CityHeights h = w.heights;
         int x = cd.x[zone], z = cd.z[zone], ex = cd.ex[zone], ez = cd.ez[zone], ey = cd.ey[zone];
         long seed = cd.seed[zone];
-        w.future = CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, CampaignCities.PARAMS, x, z, ex, ez, ey, seed), pool());
+        CityParams params = CampaignCities.PARAMS.copy();
+        params.radius = cd.radius[zone];                    // CITY-8: the site's own radius (larger on water and hills)
+        w.future = CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, params, x, z, ex, ez, ey, seed), pool());
         w.phase = 3;
     }
 

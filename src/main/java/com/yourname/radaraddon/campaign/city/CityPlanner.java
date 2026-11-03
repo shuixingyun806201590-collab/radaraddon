@@ -66,7 +66,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 9;   // CITY-8: quays, barges, bridges, havens; real terrain (puddles, shores at y 62, rivers in the grid)
+    public static final int VERSION = 10;  // CITY-8: real terrain, rivers kept open (puddle fix), radius by site, outer ring, deeper street cuts
 
     private void run(double entry) {
         ponds();
@@ -95,6 +95,32 @@ public final class CityPlanner {
                 prev = laid;
             }
         }
+        // CITY-8 (user 11-03 "海岸城和山地城太小了"): a larger town grows a ring further out: from each cross street (the far edge of
+        // the grid) side streets on outward, a cross street closing each new block. Only outward, never through a block already laid
+        // (a second level of streets inside the grid cut its blocks and the street walls lost more than the town gained).
+        if (p.grid && !p.mut(CityParams.MUT_ORGANIC) && !p.mut(CityParams.MUT_SPARSE)) {
+            int added = 0;
+            for (CityPlan.Street cs : new ArrayList<>(cross)) {
+                if (added >= 16) break;
+                int mid = cs.n() / 2;
+                double nx = -cs.dz[mid], nz = cs.dx[mid];
+                // outward: the side away from the main street's nearest point
+                int mi = nearest(main, cs.x[mid], cs.z[mid]);
+                int out = ((cs.x[mid] - main.x[mi]) * nx + (cs.z[mid] - main.z[mi]) * nz) >= 0 ? 1 : -1;
+                CityPlan.Street prev = null;
+                for (int i = 6; i < cs.n() - 6 && added < 16; i += p.branchEvery) {
+                    if (Math.hypot(cs.x[i] - cx, cs.z[i] - cz) > p.radius - 35) continue;   // no room for a block beyond it
+                    CityPlan.Street b = branch(cs, i, out, hw);
+                    if (b == null || !lay(b, hw)) continue;
+                    CityPlan.Street laid = plan.streets.get(plan.streets.size() - 1);
+                    sides.add(laid);
+                    added++;
+                    if (prev != null) { CityPlan.Street c2 = crossStreet(prev, laid, hw); if (c2 != null && lay(c2, hw)) { cross.add(plan.streets.get(plan.streets.size() - 1)); added++; } }
+                    prev = laid;
+                }
+            }
+            if (added > 0) plan.log.add("outer ring streets " + added);
+        }
         CityPlan.Street quay = p.mut(CityParams.MUT_NO_HARBOUR) ? null : harbour(main, hw);
         if (naval) navalBuild();
         List<CityPlan.Street> quays = new ArrayList<>(), far = new ArrayList<>();
@@ -118,10 +144,12 @@ public final class CityPlanner {
         }
         if (!p.mut(CityParams.MUT_NO_LANDMARKS)) {
             plan.log.add("landmark misses " + LMWHY.toString().replace(";", ","));
+            plan.log.add("lot misses " + LOTWHY.toString().replace(";", ","));
             plan.log.add("landmarks: church " + (1 - churches) + ", park " + (1 - parks) + ", tram stops " + (2 - tramStops) + ", factories " + (2 - factories)
                     + "; tram rails " + tram(main, hw) + "; corner details " + corners(hw));
         }
         spanBridges();
+        for (Runnable r : later) r.run();
         blend();
         lamps(hw);
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
@@ -151,23 +179,27 @@ public final class CityPlanner {
             for (int z = cz - r; z <= cz + r; z++) {
                 long c0 = CityPlan.cell(x, z);
                 if (seen.contains(c0) || !t.wet(x, z)) continue;
+                // the whole water body (within the town's square): a river or the sea is far bigger than a puddle; an early stop
+                // left the rest of a river unmarked, and its pieces were taken for puddles and built over (user 11-03)
                 List<Long> comp = new ArrayList<>();
+                Set<Long> compSet = new HashSet<>();
                 ArrayDeque<Long> q = new ArrayDeque<>();
-                q.add(c0); seen.add(c0);
+                q.add(c0); seen.add(c0); compSet.add(c0);
                 boolean edge = false;
-                while (!q.isEmpty() && comp.size() <= PONDS) {
+                while (!q.isEmpty()) {
                     long c = q.poll();
                     comp.add(c);
                     int qx = CityPlan.cellX(c), qz = CityPlan.cellZ(c);
-                    if (Math.abs(qx - cx) >= r || Math.abs(qz - cz) >= r) edge = true;
+                    if (Math.abs(qx - cx) >= r || Math.abs(qz - cz) >= r) { edge = true; continue; }
                     for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                         int nx = qx + d[0], nz = qz + d[1];
                         long m = CityPlan.cell(nx, nz);
-                        if (!seen.contains(m) && t.wet(nx, nz)) { seen.add(m); q.add(m); }
+                        if (!t.wet(nx, nz)) continue;
+                        if (!seen.contains(m)) { seen.add(m); compSet.add(m); q.add(m); }
+                        else if (!compSet.contains(m)) edge = true;   // joined (round the outside) to a water body already seen: not a puddle
                     }
                 }
-                if (!edge && comp.size() <= PONDS && q.isEmpty()) plan.ponds.addAll(comp);
-                else { seen.addAll(q); }   // a big water body: its remaining cells are water anyway
+                if (!edge && comp.size() <= PONDS) plan.ponds.addAll(comp);
             }
     }
 
@@ -179,7 +211,7 @@ public final class CityPlanner {
     private int laying;
 
     private boolean wet(int x, int z) {
-        if (!spanLevel.isEmpty() && spanLevel.containsKey(CityPlan.cell(x, z))) return false;   // CITY-8: a bridge's corridor
+        if (!spanDeck.isEmpty() && spanDeck.contains(CityPlan.cell(x, z))) return false;   // CITY-8: a bridge's deck (its parapets stay water)
         if (!plan.ponds.isEmpty() && plan.ponds.contains(CityPlan.cell(x, z))) return (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
         return t.wet(x, z) || (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
     }
@@ -399,7 +431,7 @@ public final class CityPlanner {
         raw.add(new double[]{main.x[i], main.z[i]});
         Set<Long> avoid = new HashSet<>(plan.street.keySet());
         double heading = Math.atan2(nz, nx) + (p.grid && !p.mut(CityParams.MUT_ORGANIC) ? 0 : (rng.nextDouble() - 0.5) * 0.9);   // organic: up to about 25 degrees off square
-        for (double[] q : grow(x, z, heading, Double.NaN, Double.NaN, p.branchSteps, avoid)) raw.add(q);
+        for (double[] q : grow(x, z, heading, Double.NaN, Double.NaN, p.branchSteps * p.radius / 90, avoid)) raw.add(q);   // CITY-8: longer in a larger town
         if (raw.size() < 6) return null;
         CityPlan.Street st = street(1, raw, main.level[i]);
         return st == null ? null : clip(st, hw);
@@ -1031,7 +1063,11 @@ public final class CityPlanner {
 
     /** Landmarks still to place: a church by the square, a park near the centre, two tram stops, factories on the outskirts. */
     private int churches = 1, parks = 1, tramStops = 2, factories = 2;
-    private final Map<String, Integer> LMWHY = new java.util.TreeMap<>();
+    private final Map<String, Integer> LMWHY = new java.util.TreeMap<>(), LOTWHY = new java.util.TreeMap<>();
+    private boolean fitsWater(int[] r) {
+        for (int x = r[0]; x <= r[2]; x++) for (int z = r[1]; z <= r[3]; z++) if (!inside(x, z) || wet(x, z)) return true;
+        return false;
+    }
 
     /**
      * CITY-7 (user 11-03 "没有地标建筑教堂 公园之类的 功能性建筑电车站 电车轨道 工厂"): the template a lot at sample i of this street
@@ -1195,6 +1231,9 @@ public final class CityPlanner {
 
     /** Deck level of every cell of a bridge corridor (the street's width and a parapet each side), and the bridges themselves. */
     private final Map<Long, Integer> spanLevel = new HashMap<>();
+    /** CITY-8: quay works placed once the streets and lots are final (cranes must not end up over a carriageway). */
+    private final List<Runnable> later = new ArrayList<>();
+    private final Set<Long> spanDeck = new HashSet<>();
     private final List<int[]> spans = new ArrayList<>();   // {x0, z0, ux, uz, length, level}
 
     /**
@@ -1227,7 +1266,7 @@ public final class CityPlanner {
             for (int kk = 0; kk <= k + w; kk++)
                 for (int l = -w - 1; l <= w + 1; l++) {
                     int qx = bx + ux * kk - uz * l, qz = bz + uz * kk + ux * l;
-                    if (t.wet(qx, qz) && !plan.ponds.contains(CityPlan.cell(qx, qz))) spanLevel.put(CityPlan.cell(qx, qz), lev);
+                    if (t.wet(qx, qz) && !plan.ponds.contains(CityPlan.cell(qx, qz))) { spanLevel.put(CityPlan.cell(qx, qz), lev); if (Math.abs(l) <= w) spanDeck.add(CityPlan.cell(qx, qz)); }
                 }
             spans.add(new int[]{bx, bz, ux, uz, k + w, lev});
             plan.log.add("bridge over the water at " + bx + "," + bz + ", " + (k + w) + " long");
@@ -1324,10 +1363,13 @@ public final class CityPlanner {
                         int x = bx + ux * (k + dk) - uz * l, z = bz + uz * (k + dk) + ux * l;
                         long c = CityPlan.cell(x, z);
                         if (!spanLevel.containsKey(c)) continue;
-                        int dl = spanLevel.get(c);
+                        // the deck stands where the street was laid (its profile may part from the corridor's planned level)
+                        int dl = plan.street.containsKey(c) ? plan.street.get(c) : spanLevel.get(c);
                         for (int y = t.ground(x, z) + 1; y < dl - 1; y++) plan.set(x, y, z, "minecraft:stone_bricks");
                         int ax = x + ux * (dk == 0 ? -1 : 1), az = z + uz * (dk == 0 ? -1 : 1);
-                        if (spanLevel.containsKey(CityPlan.cell(ax, az))) plan.set(ax, dl - 2, az, "minecraft:stone_brick_stairs[facing=" + compass(ux * (dk == 0 ? 1 : -1), uz * (dk == 0 ? 1 : -1)) + ",half=top]");
+                        long ac = CityPlan.cell(ax, az);
+                        int al = plan.street.containsKey(ac) ? plan.street.get(ac) : dl;
+                        if (spanLevel.containsKey(ac) && al - 2 > t.water(ax, az)) plan.set(ax, al - 2, az, "minecraft:stone_brick_stairs[facing=" + compass(ux * (dk == 0 ? 1 : -1), uz * (dk == 0 ? 1 : -1)) + ",half=top]");
                     }
         }
     }
@@ -1368,71 +1410,79 @@ public final class CityPlanner {
                     break;
                 }
             }
-            // the longest run of a continuous shore within the city
-            int bestA = 0, bestB = -1, a = -R;
+            // CITY-8 (user 11-03 "根据河来定 建筑物在河两边"): every run of a continuous shore within the town gets its quay (a winding
+            // river turns: each straight-enough stretch has its own), the longest first
+            List<int[]> runs = new ArrayList<>();
+            int a = -R;
             for (int u = -R; u <= R + 1; u++) {
                 boolean ok = u <= R && near[u + R] >= w + 8 && near[u + R] <= R - 6 && (u == a || Math.abs(near[u + R] - near[u - 1 + R]) <= 6);
-                if (!ok) { if (u - 1 - a > bestB - bestA) { bestA = a; bestB = u - 1; } a = u + 1; }
+                if (!ok) { if (u - 1 - a >= 24) runs.add(new int[]{a, u - 1}); a = u + 1; }
             }
-            if (bestB - bestA < 30) { if (bestB - bestA > 5) plan.log.add("shore " + ex + "," + ez + ": run " + (bestB - bestA)); continue; }
-            int minNear = Integer.MAX_VALUE;
-            for (int u = bestA; u <= bestB; u++) minNear = Math.min(minNear, near[u + R]);
-            int vq = minNear - 2 - w;                         // at least one row of quay between the pavement and the water
-            CityPlan.Street q = quayStreet(px, pz, ex, ez, bestA + 2, bestB - 2, vq, hw);
-            if (q == null) { plan.log.add("shore " + ex + "," + ez + ": quay street not laid (run " + bestA + ".." + bestB + " at " + vq + ")"); continue; }
-            quays.add(q);
-            apron(q, px, pz, ex, ez, near, bestA, bestB, vq, w, +1);
-            // a river: the far bank within a bridge's span along most of the shore
-            int farCount = 0;
-            for (int u = bestA; u <= bestB; u++) if (far[u + R] > 0) farCount++;
-            boolean river = farCount >= (bestB - bestA) * 2 / 3;
-            haven(px, pz, ex, ez, near, bestA, bestB, vq, w);
-            barges(px, pz, ex, ez, near, far, bestA, bestB, river);
-            cranes(px, pz, ex, ez, near, bestA, bestB, vq, w);
-            if (!river) { lighthouse(px, pz, ex, ez, near, bestA, bestB, vq, w); continue; }
-            if (!spans.isEmpty()) {                            // the streets already bridge it: the far bank's quay only
-                int maxFar0 = 0;
-                for (int k = bestA; k <= bestB; k++) if (far[k + R] > 0) maxFar0 = Math.max(maxFar0, far[k + R]);
-                int vf0 = maxFar0 + 2 + w;
-                CityPlan.Street fq0 = quayStreet(px, pz, ex, ez, bestA + 2, bestB - 2, vf0, hw);
-                if (fq0 != null) { quays.add(fq0); apron(fq0, px, pz, ex, ez, far, bestA, bestB, vf0, w, -1); }
-                plan.log.add("river: the streets already bridge it" + (fq0 != null ? ", far quay" : ""));
-                continue;
-            }
-            int[] ub = bridgeSite(px, pz, ex, ez, near, far, bestA, bestB, vq, w);
-            if (ub == null) { plan.log.add("river: no bridge site"); continue; }
-            int u = ub[0], landing = ub[1];
-            if (R - landing < 40) { plan.log.add("river: far bank only " + (R - landing) + " deep inside the town, no bridge"); continue; }
-            Integer lev = plan.street.get(CityPlan.cell(cx + px * u + ex * vq, cz + pz * u + ez * vq));
-            if (lev == null) continue;
-            bridge(px, pz, ex, ez, u, vq + w + 1, landing, lev, hw);
-            // the city on the far bank: a street on from the bridge, its own quay, side streets
-            List<double[]> raw = new ArrayList<>();
-            raw.add(new double[]{cx + px * u + ex * (landing - 1), cz + pz * u + ez * (landing - 1)});
-            Set<Long> avoid = new HashSet<>(plan.street.keySet());
-            for (double[] pt : grow(cx + px * u + ex * landing, cz + pz * u + ez * landing, Math.atan2(ez, ex), Double.NaN, Double.NaN, p.branchSteps, avoid)) raw.add(pt);
-            CityPlan.Street spine = raw.size() < 6 ? null : street(1, raw, lev);
-            if (spine != null) spine = clip(spine, hw);
-            if (spine == null || !lay(spine, hw)) { plan.log.add("river: bridge, no street on the far bank"); continue; }
-            spine = plan.streets.get(plan.streets.size() - 1);
-            farStreets.add(spine);
-            int maxFar = 0;
-            for (int k = bestA; k <= bestB; k++) if (far[k + R] > 0) maxFar = Math.max(maxFar, far[k + R]);
-            int vf = maxFar + 2 + w;
-            CityPlan.Street fq = quayStreet(px, pz, ex, ez, bestA + 2, bestB - 2, vf, hw);
-            if (fq != null) {
-                quays.add(fq);
-                apron(fq, px, pz, ex, ez, far, bestA, bestB, vf, w, -1);
-            }
-            CityPlan.Street prev = null;
-            for (int i = 12; i < spine.n() - 6; i += p.branchEvery) {
-                for (int sd = -1; sd <= 1; sd += 2) {
-                    CityPlan.Street b = branch(spine, i, sd, hw);
-                    if (b == null || !lay(b, hw)) continue;
-                    farStreets.add(plan.streets.get(plan.streets.size() - 1));
+            runs.sort((r1, r2) -> (r2[1] - r2[0]) - (r1[1] - r1[0]));
+            if (runs.isEmpty()) continue;
+            for (int[] run : runs) {
+            int bestA = run[0], bestB = run[1];
+                int minNear = Integer.MAX_VALUE;
+                for (int u = bestA; u <= bestB; u++) minNear = Math.min(minNear, near[u + R]);
+                int vq = minNear - 2 - w;                         // at least one row of quay between the pavement and the water
+                CityPlan.Street q = quayStreet(px, pz, ex, ez, bestA + 2, bestB - 2, vq, hw);
+                if (q == null) { plan.log.add("shore " + ex + "," + ez + ": quay street not laid (run " + bestA + ".." + bestB + " at " + vq + ")"); continue; }
+                quays.add(q);
+                apron(q, px, pz, ex, ez, near, bestA, bestB, vq, w, +1);
+                // a river: the far bank within a bridge's span along most of the shore
+                int farCount = 0;
+                for (int u = bestA; u <= bestB; u++) if (far[u + R] > 0) farCount++;
+                boolean river = farCount >= (bestB - bestA) * 2 / 3;
+                haven(px, pz, ex, ez, near, bestA, bestB, vq, w);
+                barges(px, pz, ex, ez, near, far, bestA, bestB, river);
+                final int[] nearCopy = near.clone();
+            final int cpx = px, cpz = pz, cex = ex, cez = ez, ca = bestA, cb = bestB, cvq = vq;
+            later.add(() -> cranes(cpx, cpz, cex, cez, nearCopy, ca, cb, cvq, w));   // once every street and lot is in place
+                if (!river) { lighthouse(px, pz, ex, ez, near, bestA, bestB, vq, w); continue; }
+                if (!spans.isEmpty()) {                            // the streets already bridge it: the far bank's quay only
+                    int maxFar0 = 0;
+                    for (int k = bestA; k <= bestB; k++) if (far[k + R] > 0) maxFar0 = Math.max(maxFar0, far[k + R]);
+                    int vf0 = maxFar0 + 2 + w;
+                    CityPlan.Street fq0 = quayStreet(px, pz, ex, ez, bestA + 2, bestB - 2, vf0, hw);
+                    if (fq0 != null) { quays.add(fq0); apron(fq0, px, pz, ex, ez, far, bestA, bestB, vf0, w, -1); }
+                    plan.log.add("river: the streets already bridge it" + (fq0 != null ? ", far quay" : ""));
+                    continue;
                 }
+                int[] ub = bridgeSite(px, pz, ex, ez, near, far, bestA, bestB, vq, w);
+                if (ub == null) { plan.log.add("river: no bridge site"); continue; }
+                int u = ub[0], landing = ub[1];
+                if (R - landing < 40) { plan.log.add("river: far bank only " + (R - landing) + " deep inside the town, no bridge"); continue; }
+                Integer lev = plan.street.get(CityPlan.cell(cx + px * u + ex * vq, cz + pz * u + ez * vq));
+                if (lev == null) continue;
+                bridge(px, pz, ex, ez, u, vq + w + 1, landing, lev, hw);
+                // the city on the far bank: a street on from the bridge, its own quay, side streets
+                List<double[]> raw = new ArrayList<>();
+                raw.add(new double[]{cx + px * u + ex * (landing - 1), cz + pz * u + ez * (landing - 1)});
+                Set<Long> avoid = new HashSet<>(plan.street.keySet());
+                for (double[] pt : grow(cx + px * u + ex * landing, cz + pz * u + ez * landing, Math.atan2(ez, ex), Double.NaN, Double.NaN, p.branchSteps, avoid)) raw.add(pt);
+                CityPlan.Street spine = raw.size() < 6 ? null : street(1, raw, lev);
+                if (spine != null) spine = clip(spine, hw);
+                if (spine == null || !lay(spine, hw)) { plan.log.add("river: bridge, no street on the far bank"); continue; }
+                spine = plan.streets.get(plan.streets.size() - 1);
+                farStreets.add(spine);
+                int maxFar = 0;
+                for (int k = bestA; k <= bestB; k++) if (far[k + R] > 0) maxFar = Math.max(maxFar, far[k + R]);
+                int vf = maxFar + 2 + w;
+                CityPlan.Street fq = quayStreet(px, pz, ex, ez, bestA + 2, bestB - 2, vf, hw);
+                if (fq != null) {
+                    quays.add(fq);
+                    apron(fq, px, pz, ex, ez, far, bestA, bestB, vf, w, -1);
+                }
+                CityPlan.Street prev = null;
+                for (int i = 12; i < spine.n() - 6; i += p.branchEvery) {
+                    for (int sd = -1; sd <= 1; sd += 2) {
+                        CityPlan.Street b = branch(spine, i, sd, hw);
+                        if (b == null || !lay(b, hw)) continue;
+                        farStreets.add(plan.streets.get(plan.streets.size() - 1));
+                    }
+                }
+                plan.log.add("river: bridge at " + u + " (" + (landing - vq - w - 1) + " long), far bank streets " + farStreets.size() + (fq != null ? ", far quay" : ""));
             }
-            plan.log.add("river: bridge at " + u + " (" + (landing - vq - w - 1) + " long), far bank streets " + farStreets.size() + (fq != null ? ", far quay" : ""));
         }
     }
 
@@ -1548,7 +1598,11 @@ public final class CityPlanner {
             if (!plan.quay.contains(c) || plan.haven.contains(c)) continue;
             int lev = plan.street.get(c);
             boolean clearJib = true;
-            for (int k = 1; k <= 6; k++) if (plan.harbour.contains(CityPlan.cell(x + ex * k, z + ez * k))) clearJib = false;
+            for (int k = -1; k <= 6; k++) {
+                long jc = CityPlan.cell(x + ex * k, z + ez * k);
+                Integer kind = plan.streetKind.get(jc);
+                if ((k > 0 && plan.harbour.contains(jc)) || (kind != null && kind != 1 && kind != 3)) clearJib = false;   // never over a carriageway
+            }
             if (!clearJib) continue;
             plan.set(x, lev + 1, z, "minecraft:iron_block");
             for (int y = lev + 2; y <= lev + 8; y++) plan.set(x, y, z, "minecraft:polished_blackstone_wall");
@@ -1697,7 +1751,9 @@ public final class CityPlanner {
                 if (Math.abs(ground - lev) > 4) break;
                 boolean edge = side > 0 ? v == to : v == from;
                 for (int y = Math.min(ground, lev) - (edge ? 3 : 0); y < lev; y++) if (y > ground - (edge ? 4 : 1)) plan.set(x, y, z, edge ? (y <= sea + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks") : "minecraft:dirt");
-                plan.set(x, lev, z, edge ? "minecraft:smooth_stone" : pick(x, z, "minecraft:cobblestone", "minecraft:andesite", "minecraft:cobblestone", "minecraft:stone_bricks"));
+                int row0 = side > 0 ? v - from : to - v;
+                boolean green = !edge && row0 >= 5;              // a wide quay (the shore bends away): a waterfront green beyond 5 rows
+                plan.set(x, lev, z, edge ? "minecraft:smooth_stone" : green ? "minecraft:grass_block[snowy=false]" : pick(x, z, "minecraft:cobblestone", "minecraft:andesite", "minecraft:cobblestone", "minecraft:stone_bricks"));
                 for (int y = lev + 1; y <= Math.max(ground, lev) + 5; y++) plan.set(x, y, z, CityPlan.AIR);
                 plan.street.put(c, lev);
                 plan.streetKind.put(c, 1);
@@ -1708,6 +1764,8 @@ public final class CityPlanner {
                 else if (edge && k == 10) { plan.set(x, lev + 1, z, "minecraft:polished_blackstone_wall"); plan.set(x, lev + 2, z, "minecraft:polished_blackstone_wall"); plan.set(x, lev + 3, z, "minecraft:lantern[hanging=false]"); }
                 int row = side > 0 ? v - from : to - v;      // rows counted from the street side
                 if (width >= 4 && k == 0 && (row == 1 || (width >= 8 && row == 4))) tree(x, lev + 1, z);
+                else if (green && Math.floorMod(u, 7) == 3 && row % 5 == 2) tree(x, lev + 1, z);
+                else if (green && Math.floorMod(u * 31 + v * 17, 11) == 0) plan.set(x, lev + 1, z, pick(x, z, "minecraft:flowering_azalea", "minecraft:red_tulip", "minecraft:white_tulip", "minecraft:azalea"));
                 if (width >= 4 && k == 7 && row == 1) plan.set(x, lev + 1, z, "minecraft:spruce_stairs[facing=" + compass(-ex * side, -ez * side) + ",half=bottom]");
             }
         }
@@ -1729,12 +1787,13 @@ public final class CityPlanner {
                 if (river && (far[u + R] < 0 || far[u + R] - v0 - beam < 8)) ok = false;
                 for (int b = 0; b < beam && ok; b++) {
                     int x = cx + px * u + ex * (v0 + b), z = cz + pz * u + ez * (v0 + b);
-                    if (!inside(x, z) || !water(x, z) || reserved.contains(CityPlan.cell(x, z)) || plan.harbour.contains(CityPlan.cell(x, z)) || Math.max(t.water(x, z), sea) - t.ground(x, z) < 2) ok = false;
+                    long bc = CityPlan.cell(x, z);
+                    if (!inside(x, z) || !water(x, z) || reserved.contains(bc) || plan.harbour.contains(bc) || spanLevel.containsKey(bc) || plan.street.containsKey(bc) || t.water(x, z) - t.ground(x, z) < 2) ok = false;   // never under a bridge
                 }
             }
             if (!ok) continue;
             int ws = Integer.MIN_VALUE;
-            for (int u = ua; u < ua + len; u++) for (int b = 0; b < beam; b++) ws = Math.max(ws, Math.max(t.water(cx + px * u + ex * (v0 + b), cz + pz * u + ez * (v0 + b)), sea));
+            for (int u = ua; u < ua + len; u++) for (int b = 0; b < beam; b++) ws = Math.max(ws, t.water(cx + px * u + ex * (v0 + b), cz + pz * u + ez * (v0 + b)));   // the real surface (y 62 in game)
             String along = Math.abs(px) == 1 ? "x" : "z";
             for (int k = 0; k < len; k++) {
                 int u = ua + k;
@@ -1891,6 +1950,7 @@ public final class CityPlanner {
                         if (lev == null) { path.add(CityPlan.cell(fx, fz)); fx += toward[0]; fz += toward[1]; }
                     }
                     if (lev == null || !pathFree(path, lev) || !fits(r, facing, terrace) || !relief(r, lev) || frontOverWater(r, facing)) {
+                        LOTWHY.merge(lev == null ? "nolev" : !pathFree(path, lev) ? "path" : !fits(r, facing, terrace) ? (fitsWater(r) ? "fits-water" : "fits-lot") : !relief(r, lev) ? "relief" : "water", 1, Integer::sum);
                         if (attempt == 0 && forced != null) LMWHY.merge(lev == null ? "nolev" : !pathFree(path, lev) ? "path" : !fits(r, facing, terrace) ? "fits" : !relief(r, lev) ? "relief" : "water", 1, Integer::sum);
                         continue;
                     }

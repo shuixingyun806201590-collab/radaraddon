@@ -9,7 +9,7 @@ public final class CityParams {
     /** Longest climb a street may make: one block in four (tanks, as on the roads). */
     public double maxGrade = 0.25;
     /** A street stops where it would stand more than this above or below the ground. */
-    public int streetCut = 8;
+    public int streetCut = 11;   // CITY-8: real hills (was 8)
     /** Side streets grow from the main street every this many blocks, up to branchSteps steps of 3 blocks. */
     public int branchEvery = 40, branchSteps = 18;
     /** Central square half size. */
