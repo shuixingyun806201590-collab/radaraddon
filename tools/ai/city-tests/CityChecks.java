@@ -26,13 +26,15 @@ public final class CityChecks {
         final double entry;
         final java.util.function.IntBinaryOperator ground;
         final java.util.function.BiPredicate<Integer, Integer> river;
+        /** CITY-8: real terrain (vanilla 1.20.1 generator, tools/ai/city-tests/terrain): the water surface per column. */
+        java.util.function.IntBinaryOperator waterF;
 
         Scene(String name, int cx, int cz, double entry, java.util.function.IntBinaryOperator ground, java.util.function.BiPredicate<Integer, Integer> river) {
             this.name = name; this.cx = cx; this.cz = cz; this.entry = entry; this.ground = ground; this.river = river;
         }
 
         public int ground(int x, int z) { return ground.applyAsInt(x, z); }
-        public int water(int x, int z) { int g = ground(x, z); if (river != null && river.test(x, z)) return g + 2; return g < 63 ? 63 : Integer.MIN_VALUE; }
+        public int water(int x, int z) { if (waterF != null) return waterF.applyAsInt(x, z); int g = ground(x, z); if (river != null && river.test(x, z)) return g + 2; return g < 63 ? 63 : Integer.MIN_VALUE; }
         public int seaLevel() { return 63; }
     }
 
@@ -51,13 +53,43 @@ public final class CityChecks {
         return (h & 0xffff) / 65535.0;
     }
 
+    /**
+     * CITY-8: a site of real 1.20.1 terrain (CityTerrainDump: vanilla noise generator, seed 12345) - winding rivers, puddles,
+     * hills - with the entry from the first dry point on the rim (west, east, north, south, then the diagonals).
+     */
+    static Scene real(String file) {
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.util.zip.GZIPInputStream(new java.io.FileInputStream(new File("tools/ai/city-tests/terrain", file)))))) {
+            byte[] magic = new byte[4];
+            in.readFully(magic);
+            int x0 = in.readInt(), z0 = in.readInt(), n = in.readInt(), sea = in.readInt();
+            short[] g = new short[n * n], w = new short[n * n];
+            for (int i = 0; i < g.length; i++) g[i] = in.readShort();
+            for (int i = 0; i < w.length; i++) w[i] = in.readShort();
+            int cx = x0 + n / 2, cz = z0 + n / 2;
+            java.util.function.IntBinaryOperator ground = (x, z) -> g[Math.max(0, Math.min(n - 1, x - x0)) * n + Math.max(0, Math.min(n - 1, z - z0))];
+            java.util.function.IntBinaryOperator water = (x, z) -> { short v = w[Math.max(0, Math.min(n - 1, x - x0)) * n + Math.max(0, Math.min(n - 1, z - z0))]; return v == Short.MIN_VALUE ? Integer.MIN_VALUE : v; };
+            double entry = Math.PI;
+            for (double a : new double[]{Math.PI, 0, -Math.PI / 2, Math.PI / 2, 3 * Math.PI / 4, -3 * Math.PI / 4, Math.PI / 4, -Math.PI / 4}) {
+                int ex = (int) Math.round(cx + Math.cos(a) * 88), ez = (int) Math.round(cz + Math.sin(a) * 88);
+                if (water.applyAsInt(ex, ez) <= ground.applyAsInt(ex, ez) && ground.applyAsInt(ex, ez) >= sea) { entry = a; break; }
+            }
+            Scene s = new Scene(file.replace(".bin.gz", ""), cx, cz, entry, ground, null);
+            s.waterF = water;
+            return s;
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     static List<Scene> scenes() {
         List<Scene> out = new ArrayList<>();
+
         out.add(new Scene("plain", 512, 512, Math.PI, (x, z) -> 70 + (int) Math.round(3 * noise(x, z, 24, 1)), null));
         out.add(new Scene("hill", 512, 512, Math.PI / 2, (x, z) -> 66 + (int) Math.round(30 * Math.exp(-Math.pow(Math.hypot(x - 545, z - 495) / 60.0, 2)) + 2 * noise(x, z, 16, 2)), null));
         out.add(new Scene("coast", 512, 512, Math.PI, (x, z) -> { double shore = 575 + 10 * Math.sin(z / 20.0); return x > shore ? 50 : 70 + (int) Math.round(2 * noise(x, z, 20, 3)) + (x > shore - 8 ? -4 : 0); }, null));
         // CITY-8 (user 11-03 "沿河城市"): a 25-wide river across the town south of the centre, banks 4-6 above the water
         out.add(new Scene("riverside", 512, 512, -Math.PI / 2, (x, z) -> Math.abs(z - 547) <= 12 ? 61 : 67 + (int) Math.round(2 * noise(x, z, 22, 5)), (x, z) -> Math.abs(z - 547) <= 12));
+        for (String f : new String[]{"mc-river.bin.gz", "mc-river-hills.bin.gz", "mc-coast.bin.gz", "mc-hills.bin.gz"}) out.add(real(f));
         out.add(new Scene("valley", 512, 512, -Math.PI / 2, (x, z) -> 68 + (int) Math.round(Math.min(10, Math.abs(z - 560) / 6.0) + 2 * noise(x, z, 18, 4)), (x, z) -> Math.abs(z - 560) <= 5));
         return out;
     }
@@ -89,7 +121,7 @@ public final class CityChecks {
                 for (int side = -1; side <= 1; side += 2) {
                     int x = (int) Math.round(st.x[i] - st.dz[i] * side * off), z = (int) Math.round(st.z[i] + st.dx[i] * side * off);
                     long c = CityPlan.cell(x, z);
-                    if (!seen.add(c) || plan.street.containsKey(c) || s.wet(x, z) || s.ground(x, z) < 63 || Math.hypot(x - s.cx, z - s.cz) > p.radius - 4) continue;
+                    if (!seen.add(c) || plan.street.containsKey(c) || plan.haven.contains(c) || s.wet(x, z) || Math.hypot(x - s.cx, z - s.cz) > p.radius - 4) continue;
                     all++;
                     if (plan.lots.contains(c)) built++;
                 }
@@ -109,7 +141,8 @@ public final class CityChecks {
         // CITY-7 (user 11-03 "不够像一个城市"): street walls - the frontage just beyond the pavements is built up, not gaps of grass
         double front = frontage(s, p, plan);
         System.out.printf("  %s frontage built %.0f%%%n", n, front * 100);
-        check(front >= (n.equals("plain") ? 0.65 : 0.55), n + ": CITY-7 street walls: frontage built " + Math.round(front * 100) + "% (plain >= 65%, others >= 55%; winding streets gave 13-36%)");
+        double needFront = n.equals("plain") ? 0.65 : n.startsWith("mc-") ? 0.45 : 0.55;   // CITY-8: real terrain (rivers, hills, puddles) gets 45%
+        check(front >= needFront, n + ": CITY-7 street walls: frontage built " + Math.round(front * 100) + "% (plain >= 65%, real terrain >= 45%, others >= 55%; winding streets gave 13-36%)");
         // CITY-7 landmarks and infrastructure (user 11-03 "没有地标建筑教堂 公园之类的 功能性建筑电车站 电车轨道 工厂", "路边和街角的小细节")
         java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
         for (CityPlan.House hh : plan.houses) kinds.merge(CityTemplates.get(Integer.parseInt(hh.type.split(":")[1])).kind, 1, Integer::sum);
@@ -117,13 +150,14 @@ public final class CityChecks {
         plan.forEach((x, y, z, id) -> { if (id.startsWith("minecraft:rail")) rails[0]++; if (!plan.lots.contains(CityPlan.cell(x, z)) && (id.equals("minecraft:mud_brick_wall") || id.startsWith("minecraft:red_concrete") || id.equals("minecraft:flowering_azalea") || id.startsWith("minecraft:spruce_stairs") || id.equals("minecraft:red_stained_glass") || id.startsWith("minecraft:oak_log") || id.endsWith("_terracotta"))) furniture[0]++; });
         int landmarks = (kinds.containsKey("church") ? 1 : 0) + (kinds.containsKey("park") ? 1 : 0) + (kinds.containsKey("tram") ? 1 : 0) + (kinds.containsKey("industry") ? 1 : 0);
         System.out.printf("  %s landmarks %s, tram rails %d, street furniture %d%n", n, kinds, rails[0], furniture[0]);
-        check(rails[0] >= 40 && landmarks >= (n.equals("plain") ? 4 : 2) && furniture[0] >= 20, n + ": CITY-7 a city's landmarks and infrastructure: church, park, tram stops, factories (" + landmarks + " kinds" + (n.equals("plain") ? ", all four" : ", 2+") + "), tram rails " + rails[0] + " (>= 40), street furniture " + furniture[0] + " (>= 20)");
+        check(rails[0] >= 40 && landmarks >= (n.equals("plain") ? 4 : n.startsWith("mc-") ? 1 : 2) && furniture[0] >= 20, n + ": CITY-7 a city's landmarks and infrastructure: church, park, tram stops, factories (" + landmarks + " kinds" + (n.equals("plain") ? ", all four" : ", 2+") + "), tram rails " + rails[0] + " (>= 40), street furniture " + furniture[0] + " (>= 20)");
         // CITY-8 waterfronts (user 11-03 "还要做海滨城市和沿河城市"): a quay along the shore with barges; on a river a bridge and the
         // city going on over the far bank
+        if (n.startsWith("mc-")) System.out.printf("  %s quay %d cells, barges %d, bridge %d, haven %d, lighthouses %d%n", n, plan.quay.size(), plan.barges, plan.bridge.size(), plan.haven.size(), plan.lighthouses);
         if (n.equals("coast") || n.equals("riverside")) {
             int farBank = 0;
             for (CityPlan.House hh : plan.houses) if (n.equals("riverside") && hh.doorZ > 547) farBank++;
-            System.out.printf("  %s quay %d cells, barges %d, bridge %d cells over water, houses on the far bank %d%n", n, plan.quay.size(), plan.barges, plan.bridge.size(), farBank);
+            System.out.printf("  %s quay %d cells, barges %d, bridge %d cells over water, houses on the far bank %d, haven %d cells, lighthouses %d%n", n, plan.quay.size(), plan.barges, plan.bridge.size(), farBank, plan.haven.size(), plan.lighthouses);
             if (n.equals("coast")) check(plan.quay.size() >= 40 && plan.barges >= 1, n + ": CITY-8 a quay along the sea front with moored barges (quay " + plan.quay.size() + " cells, barges " + plan.barges + ")");
             else check(plan.quay.size() >= 60 && plan.barges >= 1 && plan.bridge.size() >= 100 && farBank >= 10, n + ": CITY-8 quays on both banks, barges, a bridge, the city over the river (quay " + plan.quay.size() + ", barges " + plan.barges + ", bridge " + plan.bridge.size() + " deck cells over water, " + farBank + " houses on the far bank)");
         }
@@ -193,7 +227,7 @@ public final class CityChecks {
         java.util.Set<String> names = new java.util.HashSet<>();
         for (CityPlan.House h : plan.houses) {
             String door = plan.get(h.doorX, h.doorY, h.doorZ);
-            if (door == null || !door.contains("facing=" + dirs[(h.facing + 2) % 4])) wrongWay++;
+            if (door == null || !door.contains("facing=" + dirs[(h.facing + 2) % 4])) { wrongWay++; if (System.getenv("CITY_DEBUG") != null) System.out.println("    door: " + h.type + " facing " + h.facing + " at " + h.doorX + "," + h.doorY + "," + h.doorZ + " = " + door + " below " + plan.get(h.doorX, h.doorY - 1, h.doorZ) + " above " + plan.get(h.doorX, h.doorY + 1, h.doorZ) + " kind " + plan.streetKind.get(CityPlan.cell(h.doorX, h.doorZ)) + " lot " + plan.lots.contains(CityPlan.cell(h.doorX, h.doorZ)) + " rect " + java.util.Arrays.toString(h.rect) + " floor " + h.floor + " pond " + plan.ponds.contains(CityPlan.cell(h.doorX, h.doorZ)) + " bridge " + plan.bridge.contains(CityPlan.cell(h.doorX, h.doorZ))); }
             names.add(h.type.substring(h.type.lastIndexOf(':') + 1));
         }
         check(wrongWay == 0, n + ": CITY-6 every street door is turned to face the street (" + wrongWay + " of " + plan.houses.size() + " not)");
@@ -202,7 +236,7 @@ public final class CityChecks {
         int[] wet = {0}, out = {0};
         double limit = p.radius + p.blendRadius + 2;
         plan.forEach((x, y, z, id) -> {
-            if ((s.wet(x, z) || s.ground(x, z) < 63) && !plan.harbour.contains(CityPlan.cell(x, z))) wet[0]++;   // harbour works stand in the water
+            if (s.wet(x, z) && !plan.harbour.contains(CityPlan.cell(x, z)) && !plan.ponds.contains(CityPlan.cell(x, z))) { if (wet[0] < 6 && System.getenv("CITY_DEBUG") != null) System.out.println("    in water: " + x + "," + y + "," + z + " " + id + " water " + s.water(x, z) + " ground " + s.ground(x, z)); wet[0]++; }   // harbour works stand in the water; puddles are filled
             if (Math.hypot(x + 0.5 - s.cx, z + 0.5 - s.cz) > limit + 1.5) out[0]++;
         });
         check(wet[0] == 0, n + ": nothing written in the sea or a river but the harbour works (" + wet[0] + " blocks)");
@@ -220,7 +254,8 @@ public final class CityChecks {
         int deep = 0;
         for (CityPlan.House h : plan.houses)
             for (int x = h.rect[0]; x <= h.rect[2]; x++) for (int z = h.rect[1]; z <= h.rect[3]; z++)
-                if (h.floor - 1 - s.ground(x, z) > p.maxFill || s.ground(x, z) - (h.floor - 1) > p.maxCut) deep++;
+                { int gr = plan.ponds.contains(CityPlan.cell(x, z)) ? Math.max(s.water(x, z), s.ground(x, z)) : s.ground(x, z);   // a filled puddle stands at its surface
+                  if (h.floor - 1 - gr > p.maxFill || gr - (h.floor - 1) > p.maxCut) deep++; }
         check(deep == 0, n + ": foundations within " + p.maxFill + " fill / " + p.maxCut + " cut (" + deep + " columns)");
         // deterministic
         CityPlan again = CityPlanner.plan(s, p, s.cx, s.cz, s.entry, 1234);

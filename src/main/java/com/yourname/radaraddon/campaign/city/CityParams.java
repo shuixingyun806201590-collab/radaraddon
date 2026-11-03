@@ -15,7 +15,7 @@ public final class CityParams {
     /** Central square half size. */
     public int plaza = 7;
     /** A lot is used only where its ground lies within these of the floor. */
-    public int maxFill = 5, maxCut = 6;
+    public int maxFill = 7, maxCut = 8;   // CITY-8: real hills; deeper lots stand on masonry terraces
     /** Free ground round what is built is sloped 1:1 within blendRadius; more than blendFill/blendCut gets a retaining wall. */
     public int blendRadius = 6, blendFill = 4, blendCut = 5;
     /** CITY-7: streets on a north-south / east-west grid (lots are compass-square: street walls close up). */

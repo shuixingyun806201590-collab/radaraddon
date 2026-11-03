@@ -38,26 +38,27 @@ public final class CitySiting {
 
     /** Score of a site (lower is better) or NaN when it is unusable (wet centre, more than 3 of 25 samples wet). */
     public static double score(CityTerrain t, int x, int z, int radius) {
-        if (t.wet(x, z) || t.ground(x, z) < t.seaLevel()) return Double.NaN;
-        int wet = 0, n = 0;
+        if (t.wet(x, z)) return Double.NaN;
+        int wet = 0, inner = 0, n = 0;
         double sum = 0, sq = 0;
         double r = radius * 0.8;
         for (int i = -2; i <= 2; i++)
             for (int j = -2; j <= 2; j++) {
                 int sx = (int) Math.round(x + i * r / 2), sz = (int) Math.round(z + j * r / 2);
-                if (t.wet(sx, sz) || t.ground(sx, sz) < t.seaLevel()) { wet++; continue; }
+                if (t.wet(sx, sz)) { wet++; if (Math.abs(i) <= 1 && Math.abs(j) <= 1) inner++; continue; }
                 int g = t.ground(sx, sz);
                 sum += g; sq += (double) g * g; n++;
             }
-        if (wet > 3 || n == 0) return Double.NaN;
+        // CITY-8: a river through the town is welcome (quays, a bridge); the middle of the town stays dry
+        if (wet > 7 || inner > 1 || n == 0) return Double.NaN;
         double mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
         boolean coast = false;
         for (int k = 0; k < 8 && !coast; k++) {
             double a = k * Math.PI / 4;
             int sx = (int) Math.round(x + Math.cos(a) * (radius + 60)), sz = (int) Math.round(z + Math.sin(a) * (radius + 60));
-            coast = t.wet(sx, sz) || t.ground(sx, sz) < t.seaLevel();
+            coast = t.wet(sx, sz);
         }
-        return sd - (coast ? 4 : 0);
+        return sd - (coast || wet > 0 ? 4 : 0);
     }
 
     /** Best usable candidate {x, z} (all scored at once: offline and tests; the game scores a few a tick), or null. */
