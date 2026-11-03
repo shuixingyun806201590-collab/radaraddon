@@ -75,6 +75,19 @@ def summary(events, type_filter=None, show=8):
         lines.append(f"Early Warning diagnostic lines: {len(logs)}")
         for k, n in c.most_common(12):
             lines.append(f"  {n:4d}  {k}")
+    fw = [e for e in events if e.get("ev") == "fuze_watch"]
+    if fw:
+        lines.append(f"fuze watch (1.1.3): {len(fw)} rounds came within the watch radius of their target ship")
+        for (t, f), n in sorted(collections.Counter((e.get("type"), e.get("fuze")) for e in fw).items()):
+            lines.append(f"  {t}: {f}={n}")
+        odd = [e for e in fw if e.get("fuze") in ("PASS_NO_BURST", "BURST_AFTER_PASS", "BURST_FAR")]
+        for e in odd[:show]:
+            lines.append(f"  #{e.get('id')} {e.get('type')} {e.get('fuze')} target={e.get('target')} closest box {e.get('minBoxSwept')} "
+                         f"hull {e.get('minHull')} at age {e.get('minAge')}; burst age {e.get('burstAge')} box {e.get('burstBox')} "
+                         f"hull {e.get('burstHull')}; starts={e.get('starts')}/{e.get('startsCancelled')}")
+    hi = [e for e in events if e.get("ev") == "hotfix_ir_blind"]
+    if hi:
+        lines.append(f"HF-2 hotfix self-destructed {len(hi)} IR SAMs with no lock (hadLock {sum(1 for e in hi if e.get('hadLock'))})")
     hf = [e for e in events if e.get("ev") == "hotfix_blast_point"]
     if hf:
         lines.append(f"HF-1 hotfix kept {len(hf)} world blast points (would have been sent ~2.7e7 away); ships "
