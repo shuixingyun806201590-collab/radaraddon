@@ -113,7 +113,7 @@ public final class RoadGraph {
         return m;
     }
 
-    private RoadMask hardOf(RoadEdge e, RoadParams p) {
+    RoadMask hardOf(RoadEdge e, RoadParams p) {
         int key = p.halfWidth * 64 + p.shoulders();
         if (hardOfKey != key) { hardOf.clear(); hardOfKey = key; }
         return hardOf.computeIfAbsent(e.id, k -> { RoadMask m = new RoadMask(); hard(e, p, m); return m; });
@@ -188,11 +188,58 @@ public final class RoadGraph {
         return out;
     }
 
+    private final Map<Integer, RoadLevels> levelsOf = new HashMap<>();
+    private long levelsKey = Long.MIN_VALUE;
+
+    /** RD-8: the edge's columns as its sections lay them ({@link RoadLevels}, filled lazily round junctions). Cached per edge until
+     *  invalidate(), like {@link #hardOfOthers}. */
+    RoadLevels levels(RoadEdge e, RoadParams p) {
+        long key = RoadSection.columnSig(p) ^ ((long) p.mutation << 56);
+        if (key != levelsKey) { levelsOf.clear(); levelsKey = key; }
+        return levelsOf.computeIfAbsent(e.id, k -> new RoadLevels(e, p));
+    }
+
+    private Map<Long, RoadEdge[]> hardChunks;
+    private int hardChunksKey = -1;
+
+    /** RD-8: per 16x16 chunk ({@link RoadMask#chunkKey}), the usable edges whose hard mask has a column in it: a junction query
+     *  away from junctions is one lookup instead of one per edge. Cached until invalidate(). */
+    Map<Long, RoadEdge[]> hardChunks(RoadParams p) {
+        int key = p.halfWidth * 64 + p.shoulders();
+        if (hardChunks != null && hardChunksKey == key) return hardChunks;
+        Map<Long, List<RoadEdge>> m = new HashMap<>();
+        for (RoadEdge e : edges) if (e.usable()) for (long k : hardOf(e, p).raw().keySet()) m.computeIfAbsent(k, q -> new ArrayList<>(2)).add(e);
+        Map<Long, RoadEdge[]> out = new HashMap<>(m.size() * 2);
+        for (Map.Entry<Long, List<RoadEdge>> en : m.entrySet()) out.put(en.getKey(), en.getValue().toArray(new RoadEdge[0]));
+        hardChunks = out;
+        hardChunksKey = key;
+        return out;
+    }
+
+    /**
+     * RD-8: the road that lays column (x, z) once every road is built (junction ownership, {@link RoadLevels#rank}), among the usable
+     * edges whose hard width covers it within clearance of {@code y}: edge id << 32 | its section laying the column; -1 when none.
+     * Offline audits.
+     */
+    public long laidBy(int x, int z, int y, RoadParams p) {
+        long best = Long.MAX_VALUE, out = -1;
+        for (RoadEdge e : edges) {
+            if (!e.usable() || !hardOf(e, p).test(x, z)) continue;
+            long c = levels(e, p).get(x, z);
+            if (c == 0 || !RoadLevels.hard(c, p) || Math.abs(RoadLevels.y(c) - y) > p.clearance) continue;
+            long r = RoadLevels.rank(RoadLevels.drivable(c, p), RoadLevels.lateral(c), e.id);
+            if (r < best) { best = r; out = ((long) e.id << 32) | RoadLevels.section(c); }
+        }
+        return out;
+    }
+
     public void invalidate() {
         blockMask = null;
         hardMask = null;
         paveOf.clear();
         hardOf.clear();
+        levelsOf.clear();
+        hardChunks = null;
     }
 
     public RoadGraph copy() {

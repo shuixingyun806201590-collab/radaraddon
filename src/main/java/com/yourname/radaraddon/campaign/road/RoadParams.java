@@ -221,7 +221,10 @@ public final class RoadParams {
             MUT_SECTION_OVERLAP = 39,
             /** step slabs by the old per-sample rule: samples i±1 only, ground pavement only (strays at the ends of the row, none on a
              *  diagonal step, a bridge ramp or where a deck meets the road). */
-            MUT_SAMPLE_STEPS = 40;
+            MUT_SAMPLE_STEPS = 40,
+            /** RD-8 (user 11-03 "把路口两条路高度不同的台阶也做了"): RD-7's junctions again: both roads lay a column their hard widths
+             *  share (the later one wins, at its own height) and no step slab where either column lies on another road's hard width. */
+            MUT_NO_JUNCTION_MERGE = 41;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {

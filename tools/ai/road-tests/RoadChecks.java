@@ -51,9 +51,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SECTION_OVERLAP, RoadParams.MUT_SAMPLE_STEPS};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SECTION_OVERLAP, RoadParams.MUT_SAMPLE_STEPS, RoadParams.MUT_NO_JUNCTION_MERGE};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "section-overlap", "sample-steps"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "section-overlap", "sample-steps", "no-junction-merge"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -179,6 +179,11 @@ public final class RoadChecks {
         RoadGroundProbe roads = RoadGroundProbe.withRoads(s, g.hardMask(p));
         Map<Long, java.util.Set<Integer>> bodyY = new HashMap<>();
         List<int[]> dressing = new ArrayList<>();
+        // RD-8: the builder marks each section done once laid (or stopped); a junction column is left to another road only when that
+        // road's section is done. Marked here as the sections are laid, the edges' own progress restored afterwards.
+        Map<RoadEdge, long[]> progress = new java.util.IdentityHashMap<>();
+        for (RoadEdge e : g.edges) progress.put(e, e.done);
+        for (RoadEdge e : g.edges) if (e.usable()) e.done = new long[0];
         for (RoadEdge e : g.edges) {
             if (!e.usable()) continue;
             RoadLine line = RoadCenterline.build(e, p);
@@ -187,12 +192,14 @@ public final class RoadChecks {
                 List<int[]> ops = new ArrayList<>();
                 boolean ok = RoadSection.ops(line, sec, p, RoadGroundProbe.forEdge(s, g, e.id, p), e.id * 977L, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
                 b.sections++;
+                if (sec >> 6 >= e.done.length) e.done = java.util.Arrays.copyOf(e.done, (sec >> 6) + 1);
+                e.done[sec >> 6] |= 1L << (sec & 63);
                 if (!ok) { b.blockedSections++; blocked.add(e.id * 100_000L + sec); b.blockedAt.add(new int[]{line.x[sec * RoadSection.SECTION], line.z[sec * RoadSection.SECTION]}); continue; }
                 b.ops += ops.size();
                 b.maxSectionOps = Math.max(b.maxSectionOps, ops.size());
                 Map<Long, Integer> lastYPerColumn = new HashMap<>();
                 for (int[] o : ops) {
-                    b.replay.op(e.id, sec, o[0], o[1], o[2], o[3], o[4], s.tree(o[0], o[1], o[2]));
+                    b.replay.op(e.id, sec, o[0], o[1], o[2], o[3], o[4], o[4] > p.halfWidth + p.shoulders() && s.tree(o[0], o[1], o[2]));
                     if (s.classify(o[0], o[1], o[2]) == RoadGroundProbe.KEEP) b.keepHits++;
                     if (o[1] > s.maxY() || o[1] < s.minY()) b.aboveMax++;
                     switch (o[3]) {
@@ -256,7 +263,8 @@ public final class RoadChecks {
                     if (RoadSection.ops(line, sec, p, roads, e.id * 977L, (x, y, z, kind, lateral) -> probe.add(new int[]{x})) ) b.uncovered++;
                 }
         }
-        b.replay.finish(g, p);
+        for (Map.Entry<RoadEdge, long[]> en : progress.entrySet()) en.getKey().done = en.getValue();
+        b.replay.finish(g, p, blocked);
         // round 10: no dressing block on the surface or in the two blocks over the body of any road (another edge's lane included)
         for (int[] o : dressing) {
             java.util.Set<Integer> ys = bodyY.get(RoadScene.key(o[0], o[2]));
@@ -742,6 +750,10 @@ public final class RoadChecks {
             check(r.stray == 0, s.name + ": RD-7 step slabs at no one-block step of the finished road " + r.stray + (r.strayAt.isEmpty() ? "" : " first " + r.strayAt));
             check(r.rises == 0, s.name + ": RD-7 one-block rises of a road with no slab on the low side " + r.rises + (r.riseAt.isEmpty() ? "" : " first " + r.riseAt));
             check(r.softOverBody == 0, s.name + ": RD-7 road body replaced by another section's batter, topsoil or verge plant " + r.softOverBody + (r.softAt.isEmpty() ? "" : " first " + r.softAt));
+            // RD-8 (user 11-03 "把路口两条路高度不同的台阶也做了"): junctions too: every one-block rise where two roads meet has its
+            // slab, and each junction column ends as the column of the road that holds it, whichever road was laid first
+            check(r.risesJunction + r.risesOther == 0, s.name + ": RD-8 one-block rises at a junction with no slab on the low side " + r.risesJunction + " + " + r.risesOther + " between roads" + (r.junctionAt.isEmpty() ? "" : " first " + r.junctionAt));
+            check(r.misplaced == 0, s.name + ": RD-8 junction columns topped by the road that does not hold them " + r.misplaced + "/" + r.junctionColumns + (r.misplacedAt.isEmpty() ? "" : " first " + r.misplacedAt));
             check(b.worstWall <= 6, s.name + ": RD-3 wall at the edge of a cut " + b.worstWall + " high (" + b.wallAt + ", " + b.sheer + " over 3)");
             check(b.pillars * 100 <= Math.max(1, b.edgeCols), s.name + ": RD-3 pillars left in a cut " + b.pillars + "/" + b.edgeCols + " edge columns (" + b.pillarAt + ")");
             int stack = sharedHeightGap(g, p);
