@@ -59,6 +59,10 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	/** LIFT: sling ropes from this hook to VS craft (up to CraneRopeOps.MAX_LEGS), saved as TelHookLegs. */
 	private final java.util.List<com.yourname.radaraddon.crane.CraneRopeLeg> ropes = new java.util.ArrayList<>();
 	static final String NBT_HOOK_LEGS = "TelHookLegs";
+	/** LIFT: a haul-in command (seat key / drive block) holds this many ticks unless renewed. */
+	static final long HAUL_HOLD_TICKS = 20L;
+	/** LIFT: hauling in until this game tick; at the top the hook then takes up its slings (CraneLiftOps). Not saved. */
+	private long haulUntil = Long.MIN_VALUE;
 	private float slew = OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS;
 	private float min = -180.0F;
 	private float max = 180.0F;
@@ -260,6 +264,16 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	/** LIFT: this hook's sling ropes (mutable; the server's CraneRopeOps edits it, then the turret packet syncs it). */
 	public java.util.List<com.yourname.radaraddon.crane.CraneRopeLeg> ropes() {
 		return ropes;
+	}
+
+	/** LIFT: a hoist is told to haul in ({@code on}) or not, at {@code gameTime}; the command lapses after HAUL_HOLD_TICKS. */
+	public void setHaul(boolean on, long gameTime) {
+		haulUntil = on ? gameTime + HAUL_HOLD_TICKS : Long.MIN_VALUE;
+	}
+
+	/** LIFT: a haul-in command is live at {@code gameTime}. */
+	public boolean hauling(long gameTime) {
+		return hoist && gameTime <= haulUntil;
 	}
 
 	/** Boom or hoist: values in blocks, linear servo. */

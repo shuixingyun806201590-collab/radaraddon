@@ -87,7 +87,12 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 			return;
 		}
 		try {
-			OrdinanceTelNestOps.driveChannel(tel.getMovedContraption(), channel(), rpm);
+			CraneDriveChannel ch = channel();
+			if (ch == CraneDriveChannel.TURRET) {
+				// the turret itself turns too (user 11-03: the drive must work from any side, not by feeding its shaft)
+				tel.driveTurret(rpm);
+			}
+			OrdinanceTelNestOps.driveChannel(tel.getMovedContraption(), ch, rpm);
 		} catch (Throwable t) {
 			OrdinanceTelNestOps.warnDrive(t);
 		}
@@ -144,12 +149,20 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 
 	@Override
 	public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
+		CraneDriveChannel ch = channel();
 		tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.crane_drive.goggles",
-				Component.translatable("radaraddon.crane_drive.channel." + channel().getSerializedName())))
+				Component.translatable("radaraddon.crane_drive.channel." + ch.getSerializedName())))
 				.withStyle(ChatFormatting.GRAY));
-		boolean found = level != null && findTurret(level, worldPosition) != null;
-		tooltip.add(Component.literal("    ").append(Component.translatable(found ? "radaraddon.crane_drive.linked"
-				: "radaraddon.crane_drive.unlinked")).withStyle(found ? ChatFormatting.DARK_GREEN : ChatFormatting.RED));
+		BlockPos at = level == null ? null : findTurret(level, worldPosition);
+		tooltip.add(Component.literal("    ").append(Component.translatable(at != null ? "radaraddon.crane_drive.linked"
+				: "radaraddon.crane_drive.unlinked")).withStyle(at != null ? ChatFormatting.DARK_GREEN : ChatFormatting.RED));
+		tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.crane_drive.dir." + ch.getSerializedName()))
+				.withStyle(ChatFormatting.DARK_GRAY));
+		if (at != null && level.getBlockEntity(at) instanceof OrdinanceTelBlockEntity tel) {
+			for (Component line : CraneDriveStatus.lines(tel, ch)) {
+				tooltip.add(Component.literal("    ").append(line));
+			}
+		}
 		super.addToGoggleTooltip(tooltip, isPlayerSneaking);
 		return true;
 	}

@@ -82,7 +82,7 @@ public class RopeHarness {
             if (k >= 590) mv = motion(s, prev); else motion(s, prev);
         }
         ok(s.y(6) < -2.0 && s.y(5) < -2.0, "slack rope sags (middle at " + s.y(6) + ")");
-        ok(Math.abs(len(s) - 8) < 0.4, "slack rope keeps its length (" + len(s) + ")");
+        ok(Math.abs(len(s) - 8) < 0.15, "slack rope keeps its length, no stretch (" + len(s) + ")");
         ok(mv < 0.01, "slack rope settles (still moving " + mv + ")");
         // kicked (one end jerked 3 blocks sideways for 5 frames): drag brings it to rest within 250 frames
         for (int i = 0; i < 12; i++) prev[i] = s.y(i);
@@ -104,6 +104,27 @@ public class RopeHarness {
             if (w < 0.3 && taut < 0) taut = k;
         }
         ok(taut >= 0 && taut <= 12, "pulled taut it straightens at once (" + taut + " frames)");
+        // exactly as long as the gap (just hooked on): a straight line, not a droop (user: 软的跟牙膏一样 绷不直)
+        CraneRopeSim e = new CraneRopeSim(12);
+        for (int k = 0; k < 300; k++) e.step(0, 8, 0, 3, 0, 1, 0, -1, 0, Math.sqrt(9 + 64 + 1), 1 / 60.0, 8);
+        double off = 0;
+        for (int i = 0; i < 12; i++) {
+            double q = i / 11.0;
+            off = Math.max(off, Math.abs(e.x(i) - 3 * q) + Math.abs(e.y(i) - 8 * (1 - q)) + Math.abs(e.z(i) - q));
+        }
+        ok(off < 1e-6, "rope at its length is straight (" + off + ")");
+        // a long, nearly taut rope (20 of rope over 19.5) barely sags and never stretches
+        CraneRopeSim lr = new CraneRopeSim(12);
+        for (int k = 0; k < 600; k++) lr.step(0, 0, 0, 19.5, 0, 0, 0, -1, 0, 20, 1 / 60.0, 8);
+        double low = 0;
+        for (int i = 0; i < 12; i++) low = Math.min(low, lr.y(i));
+        ok(len(lr) <= 20.0 * 1.01 && low > -2.5, "long rope: no stretch (" + len(lr) + "), shallow sag (" + low + ")");
+        // even with a single constraint pass the tethers hold a long rope near its true sag (~2.1 for 24 over 23.5)
+        CraneRopeSim one = new CraneRopeSim(12);
+        for (int k = 0; k < 600; k++) one.step(0, 0, 0, 23.5, 0, 0, 0, -1, 0, 24, 1 / 60.0, 1);
+        double low1 = 0;
+        for (int i = 0; i < 12; i++) low1 = Math.min(low1, one.y(i));
+        ok(low1 > -2.6, "tethers: no toothpaste sag with one pass (" + low1 + ")");
         // gravity along another frame's down (crane on a ship): sags that way
         CraneRopeSim g = new CraneRopeSim(12);
         for (int k = 0; k < 600; k++) g.step(0, 0, 0, 0, 4, 0, 1, 0, 0, 8, 1 / 60.0, 8);
@@ -120,6 +141,15 @@ public class RopeHarness {
             }
         }
         ok(fin && worstY < 10, "a frame hitch does not throw the rope (worst " + worstY + ")");
+        CraneRopeSim hj = new CraneRopeSim(12);
+        double jump = 0;
+        for (int k = 0; k < 60; k++) {
+            double[] was = new double[12];
+            for (int i = 0; i < 12; i++) was[i] = hj.y(i);
+            hj.step(0, 0, 0, 3, 0, 0, 0, -1, 0, 6, k == 50 ? 10.0 : 1 / 60.0, 8);
+            if (k == 50) for (int i = 0; i < 12; i++) jump = Math.max(jump, Math.abs(hj.y(i) - was[i]));
+        }
+        ok(jump < 0.15, "a frame hitch moves the rope no more than a normal frame (" + jump + ")");
         CraneRopeSim jj = new CraneRopeSim(12);
         for (int k = 0; k < 100; k++) jj.step(0, 0, 0, 3 + (k % 2) * 20, 0, 0, 0, -1, 0, 6, 1 / 60.0, 8);
         boolean fin2 = true;
@@ -133,8 +163,10 @@ public class RopeHarness {
 MUTATIONS = [
     ("gravity upward", "x[k + c] += v + acc * (c == 0 ? gx : c == 1 ? gy : gz);", "x[k + c] += v - acc * (c == 0 ? gx : c == 1 ? gy : gz);"),
     ("no drag", "public static final double GRAVITY = 14.0, DAMP = 0.96;", "public static final double GRAVITY = 14.0, DAMP = 1.0;"),
-    ("segment length wrong", "double seg = Math.max(1.0e-3, length) / (n - 1);", "double seg = Math.max(1.0e-3, length) / (n + 3);"),
+    ("segment length wrong", "double seg = len / (n - 1);", "double seg = len / (n + 3);"),
     ("one constraint pass", "for (int it = 0; it < Math.max(1, iterations); it++) {", "for (int it = 0; it < 1; it++) {"),
+    ("no long-range attachment", "tether(i, ax, ay, az, i * seg);\n\t\t\t\ttether(i, bx, by, bz, (n - 1 - i) * seg);", ""),
+    ("taut rope not straight", "if (cx * cx + cy * cy + cz * cz >= len * len) {\n\t\t\t\treturn;", "if (false) {\n\t\t\t\treturn;"),
     ("no frame-time clamp", "double h = Math.max(0.0, Math.min(dt, 0.05));", "double h = Math.max(0.0, dt);"),
 ]
 
@@ -280,6 +312,18 @@ public class LoadHarness {
         double vOut = c.v.x;
         for (int k = 0; k < 30; k++) { clock += (long) (DT * 1e9); double[] r = rope(c, 0, WheelVec.ZERO, WheelVec.ZERO, WheelVec.ZERO, -1, clock, null); c.step(f(r), t(r)); }
         ok(vOut > 0.3 && Math.abs(c.v.x - vOut) < 1e-9, "pseudo-contact pushes out along its normal, then stops (" + vOut + ")");
+        // 6b. take-up (hook already at the top): the load rests on the ground with its sling just straight; the sling
+        // shortens 0.1 per game tick (2 blocks/s) for 2 s - the load comes up about as much and settles hanging
+        Body u = new Body(new WheelVec(0, 1.5, 0), new WheelVec(1000, 64, 1000), 2e4, 2);
+        WheelVec uh = new WheelVec(0, 10, 0), ua = u.comShip.add(new WheelVec(0, 1.5, 0));
+        double sling = 10 - 3.0;
+        for (int k = 0; k < 120; k++) { clock += (long) (DT * 1e9); double[] r = rope(u, 0, uh, WheelVec.ZERO, ua, sling, clock, null);
+            u.step(f(r).add(gravity(u)).add(ground(u, 1.5)), t(r)); }
+        double before = u.com.y;
+        for (int k = 0; k < 900; k++) { clock += (long) (DT * 1e9); if (k % 3 == 0 && k < 120) sling -= 0.1;
+            double[] r = rope(u, 0, uh, WheelVec.ZERO, ua, sling, clock, null); u.step(f(r).add(gravity(u)).add(ground(u, 1.5)), t(r)); }
+        ok(Math.abs(before - 1.5) < 0.05 && u.com.y > 1.5 + 3.5 && u.v.length() < 0.02,
+           "taking up the sling lifts a resting load and it settles (" + before + " -> " + u.com.y + ")");
         // 7. crane on a ship: the ship takes the opposite pull at its hook (sinks and heels toward the boom), any mass ratio
         for (double ratio : new double[] {0.2, 1, 10}) {
             double mB = 1e5, mA = ratio * mB; long aid = 77;
@@ -455,6 +499,17 @@ check("physShip.isStatic()" in af and "CraneLoadStep.step(b, links, contact, now
 check("s.setAttachment(VsCraneLoadInducer.class, created);" in IND and "saveAttachment" not in IND,
       "inducer is a transient attachment (nothing new saved on the ship)")
 check("org.valkyrienskies" not in STEP and "net.minecraft" not in STEP, "CraneLoadStep stays pure (the simulator runs it)")
+tu = body(LIFT, "static boolean takeUp(")
+check("ctrl.hauling(level.getGameTime())" in tu and "ctrl.angle() > ctrl.min() + 1.0E-3F" in tu
+      and "Math.max(MIN_SLING, leg.length - step)" in tu and "TelescopicBoomMath.clampSlew(ctrl.slew()) / 20.0" in tu,
+      "take-up: only hauling in with the hook fully up; every sling shortens at the hoist speed, down to MIN_SLING")
+lt = body(LIFT, "public static void tick(")
+check(lt.index("takeUp(level, OrdinanceTelNestOps.controlOf(hook))") < lt.index("publishHook(level, hook, crane, craneId, now, crafts);")
+      and "level.getGameTime() % TAKE_UP_SYNC == 0L : was != null" in lt and "tel.sendData();" in lt,
+      "take-up before publishing; turret packet every few ticks while it runs and once when it stops")
+check("public void setHaul(boolean on, long gameTime) {" in CTRL and "return hoist && gameTime <= haulUntil;" in CTRL
+      and "HAUL_HOLD_TICKS = 20L" in CTRL and "haul" not in body(CTRL, "public CompoundTag save() {"),
+      "haul-in command lapses by itself (a removed drive cannot keep shortening), not saved")
 lm = body(LIFT, "public static double liftedMass(")
 check("VsPhysics.inertiaMass(craft)" in lm and "seen.add(leg.shipId)" in lm and "loadResting(level, tel.getBlockPos(), hook, ctrl)" in lm,
       "LIFT-3 load: real inertia mass, each craft once, nothing while set down")

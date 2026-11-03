@@ -59,9 +59,14 @@ public class CraneDriveBlock extends RotatedPillarKineticBlock implements IBE<Cr
 		return state != null && state.getBlock() instanceof CraneDriveBlock;
 	}
 
+	/**
+	 * Shaft along AXIS, both ends - but never into a turret: the drive only commands it (user 11-03: under the turret it
+	 * fed the turret's own shaft input, so whatever the channel the whole turret just spun).
+	 */
 	@Override
 	public boolean hasShaftTowards(LevelReader world, BlockPos pos, BlockState state, Direction face) {
-		return face.getAxis() == state.getValue(AXIS);
+		return face.getAxis() == state.getValue(AXIS)
+				&& !(world.getBlockState(pos.relative(face)).getBlock() instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlock);
 	}
 
 	@Override

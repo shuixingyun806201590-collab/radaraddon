@@ -1840,6 +1840,8 @@ public final class OrdinanceTelNestOps {
 			if (ctrl == null || !ctrl.hoist()) {
 				continue;
 			}
+			// LIFT: hauling in at the top goes on into the slings (CraneLiftOps.takeUp)
+			ctrl.setHaul(dir > 0, p.level().getGameTime());
 			ctrl.setTarget(dir > 0 ? ctrl.min() : dir < 0 ? ctrl.max() : ctrl.angle());
 		}
 	}
@@ -1893,14 +1895,12 @@ public final class OrdinanceTelNestOps {
 			if (ctrl == null || !(p instanceof ControlledContraptionEntity c)) {
 				continue;
 			}
-			boolean match = switch (channel) {
-				case LUFF -> ctrl.luff();
-				case BOOM -> ctrl.boom();
-				case HOIST -> ctrl.hoist();
-				case TURRET -> !ctrl.boom() && !ctrl.hoist() && !ctrl.luff() && !ctrl.cargo();
-			};
-			if (!match) {
+			if (!driveMatches(channel, ctrl)) {
 				continue;
+			}
+			if (ctrl.hoist()) {
+				// LIFT: hauling in at the top goes on into the slings (CraneLiftOps.takeUp)
+				ctrl.setHaul(dir > 0, p.level().getGameTime());
 			}
 			if (dir == 0) {
 				ctrl.setTarget(ctrl.angle());
@@ -1915,6 +1915,16 @@ public final class OrdinanceTelNestOps {
 			};
 			ctrl.setTarget(toMax ? ctrl.max() : ctrl.min());
 		}
+	}
+
+	/** Which levels a drive channel works: luff hinges, booms, hooks, or the other (turret) levels; cargo never. */
+	public static boolean driveMatches(com.yourname.radaraddon.crane.CraneDriveChannel channel, OrdinanceTelNestControl ctrl) {
+		return switch (channel) {
+			case LUFF -> ctrl.luff();
+			case BOOM -> ctrl.boom();
+			case HOIST -> ctrl.hoist();
+			case TURRET -> !ctrl.boom() && !ctrl.hoist() && !ctrl.luff() && !ctrl.cargo();
+		};
 	}
 
 	/** LIFT: the controller of a nested level (null if none yet). */
