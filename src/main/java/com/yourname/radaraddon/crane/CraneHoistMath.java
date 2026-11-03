@@ -51,6 +51,19 @@ public final class CraneHoistMath {
 		return new double[] {dx * k, -PIVOT_DOWN + dy * k, dz * k};
 	}
 
+	/** World heading (degrees, VecHelper Y sense) of a frame whose own +z points along the world's ({@code fx}, {@code fz}). */
+	public static double heading(double fx, double fz) {
+		return Math.toDegrees(Math.atan2(fx, fz));
+	}
+
+	/**
+	 * Cargo level's pinned turn when it is grabbed (C2): cancels the hook level's heading, so the grabbed blocks start in
+	 * their world orientation (they then turn with the crane, held at this angle).
+	 */
+	public static float cargoAngle(double fx, double fz) {
+		return (float) -heading(fx, fz);
+	}
+
 	/** Rope length inside [min, max] (blocks). */
 	public static float clampLength(double length, float min, float max) {
 		if (Double.isNaN(length)) {

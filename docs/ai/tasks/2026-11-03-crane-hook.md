@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：C1 已推（升降、铅垂、钢索）；C2 抓货进行中
+- 状态：C1、C2 已推，待审（Fable）
 - 来源：策划卡 [PL-011](../plans/PL-011-telescopic-boom-20261103.md)"追加：起升钢索与吊钩"；用户 11-03："加起升钢索和吊钩"，选"升降+抓货，分阶段"
 - 执行：Claude Opus 5.5 / 高（会话 session_01AcTM7PBK7ujiyuffYrC6zX）；允许替代：无
 - 准入：推送 GitHub；容器无游戏库，编译由 Grok 4.6 打包时补
@@ -64,16 +64,17 @@
   6. C2：吊钩下粘一团方块 → M 抓起 → 回转 → M 放下；领地内 / 落点被占 → 拒绝提示，方块不丢不复制。
 
 ## 5 自检
-- [ ] 已推送，提交号：
+- [x] 已推送，提交号：C1 305a0cff、C2 见分支头
 - [ ] 编译通过：未跑（容器无游戏库）
-- [ ] 相关测试全跑
-- [ ] 回归测试在旧代码上失败
-- [ ] 无吞异常；新静态表弱引用
-- [ ] 协议 / 存档键 / 注册 ID：扩展通道 12→13；新 ID `crane_hook`；新键 `TelHoistLen`
+- [x] 相关测试全跑：test_crane_hook 93、crane_cable 65、boom_luff 54、telescopic_boom 185、tel_nest 28 / levels 27 / gunner 25 / nest_review 24、rack_launch_seat PASS、workspace check PASS
+- [x] 回归测试在旧代码上失败：harness 内不做铅垂 / 用宿主帧下方两种旧行为断言失败；9 个变异全捕获
+- [x] 无吞异常（hoist tick / release cargo 走 warnOnce）；新静态表 HOIST_KEY 弱引用，LAST_HOOK 按玩家 UUID
+- [x] 协议 / 存档键 / 注册 ID：扩展通道 12→13；新 ID `crane_hook`；新键 `TelHoistLen`、`TelCargo`；吊臂头新增方块状态属性 `hook`（默认 false，旧档兼容）
 - [ ] 与整合线冲突文件
-- [ ] 未违反 TK-005 不变量
+- [x] 未违反 TK-005 不变量（父∘子未改；构造点 4；级数上限按卡改为 7）
 
 ## 6 结果
+- C2（`feat/crane-hook`）：`OrdinanceTelCargoOps` 以 `4c942898` 为底稿移植：吊钩级上的吊钩抓正下方粘连团块为货物级（Y 轴，角度钉在 `CraneHoistMath.cargoAngle` 抵消吊钩朝向），放下按当前位置取整 90°；抓前逐块 `BreakEvent`、放前逐格 `EntityPlaceEvent` + 越界/占用/VS 船盒检查，任一拒绝都不动方块。控制器经 `OrdinanceTelNestControl.cargo` 工厂建（OPS 构造点仍 4），存档键 `TelCargo`。入口：座椅 M（action 12，同一玩家 10 tick 内只认一次）、右键结构上的吊钩（`CraneHookInteraction`）。演示页可抓放木箱，预览 `telescopic-boom-cargo.png`。编译未跑；离线测试通过；游戏待验。
 - C1（`feat/crane-hook`）：第 3 段 C1 全部。导向滑轮实际放在头帧下 6.5px（不是草稿的 4px）：4px 时变幅 >50° 铅垂钢索会穿过臂头后面的臂身底面，6.5px 到 80° 都不碰内节（`test_crane_hook` 余量检查）。GUI 不能打开吊钩级（臂头未注册结构交互），只用座椅键。编译未跑；离线测试通过；游戏待验。
 
 ## 7 风险与未知
@@ -81,4 +82,6 @@
 - 吊钩级跟随变幅时 Create 实体插值与父级插值是否完全同步（同 tick 写入，理论一致），实机待验。
 - 起升时货物撞上方方块不探测。
 - 绳很短且变幅很高（>70°）时吊钩会贴到 / 插进臂身（真吊机同样会碰臂），树内结构之间没有碰撞，只是外观。
+- 带货拆装整台转台：吊钩按绳长 0 停回臂头下、货物在吊钩下，落点可能压到地形或臂身（Create 会把挡路方块打掉）；建议拆装前先放下货物。
+- 放下货物就在当前悬挂位置取整，不会自己落到地面（悬空也能放，和 Create 结构拆装一致）。
 - CC 外设若按级别枚举子级，会把吊钩级当一个普通伺服（值是格）。

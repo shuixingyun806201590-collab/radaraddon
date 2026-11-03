@@ -33,7 +33,7 @@ public final class OrdinanceTelGunner {
     public static final int LUFF_UP = 6, LUFF_DOWN = 7, LUFF_HOLD = 8;
     /** Crane hooks of the seated player's turret (BOOM-3, ext protocol 13): haul in / pay out while held, stop. */
     public static final int HOIST_UP = 9, HOIST_DOWN = 10, HOIST_HOLD = 11;
-    /** Crane hook grab / release (BOOM-3 stage C2; reserved in protocol 13, ignored until then). */
+    /** Crane hook grab / release (BOOM-3 stage C2): the first hook of the sender's turret tree. */
     public static final int HOOK_TOGGLE = 12;
     /** No refresh from the held key for this long (lost packet, player gone): the booms stop. */
     static final long BOOM_TIMEOUT = 15L;
@@ -52,6 +52,9 @@ public final class OrdinanceTelGunner {
     private static final WeakHashMap<OrdinanceTelBlockEntity, Long> LUFF_KEY = new WeakHashMap<>();
     /** Per TEL: tick of the last hoist key command while the hooks run on keys. */
     private static final WeakHashMap<OrdinanceTelBlockEntity, Long> HOIST_KEY = new WeakHashMap<>();
+    /** Per player: tick of the last hook grab / release (a held or repeated key must not grab and drop at once). */
+    private static final java.util.Map<java.util.UUID, Long> LAST_HOOK = new java.util.concurrent.ConcurrentHashMap<>();
+    static final long HOOK_GAP = 10L;
 
     /** The TEL's own contraption for a player's vehicle: the TEL itself or any level riding it. Both sides. */
     @Nullable
@@ -206,7 +209,19 @@ public final class OrdinanceTelGunner {
             return;
         }
         if (action == HOOK_TOGGLE) {
-            // stage C2 (cargo): not handled yet
+            // like the boom keys: works released too, only the structure the sender rides; one press, one toggle
+            AbstractContraptionEntity root = root(p.getVehicle());
+            OrdinanceTelBlockEntity tel = root == null ? null : OrdinanceTelNestOps.primaryOf(root);
+            if (tel == null || !tel.taov$isAssembled()) {
+                return;
+            }
+            long now = p.level().getGameTime();
+            Long last = LAST_HOOK.get(p.getUUID());
+            if (last != null && now - last < HOOK_GAP && now >= last) {
+                return;
+            }
+            LAST_HOOK.put(p.getUUID(), now);
+            OrdinanceTelCargoOps.toggle(root, p);
             return;
         }
         if (action != FIRE || RELEASED.contains(p.getUUID())) {

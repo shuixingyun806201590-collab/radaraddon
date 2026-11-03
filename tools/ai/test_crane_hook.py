@@ -117,6 +117,17 @@ public class HoistHarness {
         double[] far = CraneHoistMath.hang(99, 0, -1, 0);
         ok(Math.abs(far[1] + CraneHoistMath.PIVOT_DOWN + CraneHoistMath.HANG0 + CraneHoistMath.REACH) < 1e-9, "hang never past REACH");
         ok(Math.abs(CraneHoistMath.PIVOT_DOWN + CraneHoistMath.HANG0 - 1.0) < 1e-12, "sheave + HANG0 = one block");
+        // C2 cargo: heading of a frame turned by h about Y (VecHelper sense), and the pinned turn that cancels it
+        boolean head = true, cancel = true;
+        for (double h = -179; h < 180; h += 13) {
+            double[] f = rot(new double[] {0, 0, 1}, h, 1);
+            head &= Math.abs(CraneHoistMath.heading(f[0], f[2]) - h) < 1e-9;
+            double c = CraneHoistMath.cargoAngle(f[0], f[2]);
+            cancel &= near(rot(rot(new double[] {1, 0, 0}, c, 1), h, 1), new double[] {1, 0, 0}, 1e-5)
+                    && near(rot(rot(new double[] {0, 0, 1}, c, 1), h, 1), new double[] {0, 0, 1}, 1e-5);
+        }
+        ok(head, "heading = the frame's turn about Y");
+        ok(cancel, "cargo's pinned turn cancels the hook's heading: grabbed blocks keep their world orientation");
         System.out.println("HARNESS fails=" + fails);
     }
 }
@@ -129,6 +140,8 @@ MUTATIONS = [
     ("hang without the sheave offset", "return new double[] {dx * k, -PIVOT_DOWN + dy * k, dz * k};", "return new double[] {dx * k, dy * k, dz * k};"),
     ("hang in the head's own down", "return new double[] {dx * k, -PIVOT_DOWN + dy * k, dz * k};", "return new double[] {0, -PIVOT_DOWN - k, 0};"),
     ("rope not clamped", "double k = HANG0 + clampLength(length, 0.0F, REACH);", "double k = HANG0 + length;"),
+    ("cargo angle not cancelling", "return (float) -heading(fx, fz);", "return (float) heading(fx, fz);"),
+    ("heading axes swapped", "return Math.toDegrees(Math.atan2(fx, fz));", "return Math.toDegrees(Math.atan2(fz, fx));"),
     ("HANG0 off by the sheave", "public static final double HANG0 = 1.0 - PIVOT_DOWN;", "public static final double HANG0 = 1.0;"),
 ]
 
@@ -294,6 +307,55 @@ for deg in range(1, 81):
         worst_in, worst_out = min(worst_in, d - 7 / 16), min(worst_out, d - 8 / 16)
 check(worst_in >= 0, f"rope clear of the inner section (7 px half width) up to 80 deg luff (margin {worst_in * 16:.2f} px)")
 check(worst_out >= -0.125 / 16, f"rope at most 1/8 px into a retracted outer section at 80 deg (margin {worst_out * 16:.2f} px)")
+# ---- C2 cargo grab / release ----
+CARGO = (J / "ordnance/OrdinanceTelCargoOps.java").read_text(encoding="utf-8")
+INTER = (J / "crane/CraneHookInteraction.java").read_text(encoding="utf-8")
+
+
+def mbody(src, sig):
+    """Method body for 4-space indented files."""
+    return src.split(sig, 1)[1].split("\n    }\n", 1)[0] if sig in src else ""
+
+
+pu = mbody(CARGO, "static void pickUp(")
+check("VS2ReflectionHelper.isLiveMinecraftLevel(world)" in pu and "world.isClientSide()" in pu, "server, live levels only (no FakeLevel)")
+check("OrdinanceTelNestOps.levelOf(node) + 1 > OrdinanceTelNestOps.MAX_LEVELS" in pu and "MAX_CARGO_BLOCKS" in pu,
+      "level cap and 1024-block cap")
+i_brk, i_rm = pu.find("new BlockEvent.BreakEvent(world, w, world.getBlockState(w), p)"), pu.find("load.removeBlocksFromWorld(world, BlockPos.ZERO);")
+check(0 <= i_brk < i_rm and "w.equals(tel.getBlockPos())" in pu and pu[i_brk:i_rm].count("return;") >= 1,
+      "every grabbed block posted as a break by the player before anything is removed; never the crane's base; one refusal stops all")
+check("CraneHoistMath.cargoAngle(fwd.x, fwd.z)" in pu and "OrdinanceTelNestControl.cargo(" in pu and "cargo.setRotationAxis(Direction.Axis.Y);" in pu
+      and "OrdinanceTelNestOps.adoptCargo(node, cargo, ctrl, hook, hookWorld, world);" in pu,
+      "cargo level: Y axis pinned to cancel the hook's heading, hung under the hook as the next level")
+rl = mbody(CARGO, "static void release(")
+i_land, i_drop = rl.find("String refusal = landing(world, cells, p);"), rl.find("OrdinanceTelNestOps.dropLevel(cargo, r, anchor);")
+check(0 <= i_land < i_drop and "if (refusal != null) {" in rl[i_land:i_drop], "release: every landing cell checked before anything is placed")
+check("CraneHoistMath.heading(fwd.x, fwd.z)" in rl and "OrdinanceTelNestOps.quarter(Direction.Axis.Y" in rl, "put down turned to the nearest quarter")
+ld = mbody(CARGO, "static String landing(")
+check("world.isOutsideBuildHeight(w)" in ld and "canBeReplaced()" in ld and "VsPhysics.allShips(world)" in ld
+      and "new BlockEvent.EntityPlaceEvent(snap" in ld, "landing: in the world, free, not on a VS ship, placeable by the player")
+dl = body(OPS, "static void dropLevel(")
+check("FLATTENING.add(n);" in dl and "park(n, r, anchor);" in dl and "n.disassemble();" in dl and "FLATTENING.remove(n);" in dl
+      and 'warnOnce("release cargo", t);' in dl, "drop: bake, place, disassemble under the flatten guard; failures logged")
+ad = body(OPS, "static void adoptCargo(")
+check("bindNest(host.getContraption(), cargo" in ad and "cargo.startRiding(host, true);" in ad, "cargo recorded like any level (reload re-rides it)")
+check('static final String NBT_CARGO = "TelCargo";' in CTRL and "t.putBoolean(NBT_CARGO, true);" in CTRL
+      and "this.yawAxis = yawAxis && !cargo;" in CTRL and "public static OrdinanceTelNestControl cargo(" in CTRL,
+      "cargo flag saved (new key TelCargo), never a yaw axis, angle pinned by its limits")
+check("ctrl.cargo()" in body(OPS, "private static List<ControlledContraptionEntity> aimNodes("), "cargo never aimed")
+allj = "".join(f.read_text(encoding="utf-8") for f in J.rglob("*.java") if f.name != "OrdinanceTelNestControl.java")
+check(allj.count("new OrdinanceTelNestControl(") == 4, "no controller built outside the four OPS sites (cargo uses the factory)")
+check("RadarAddonMod.CRANE_HOOK.get()" in OPS and "new com.yourname.radaraddon.crane.CraneHookInteraction()" in OPS
+      and "OrdinanceTelCargoOps.toggle(contraptionEntity, localPos, sp);" in INTER, "right click on a hook in a structure toggles")
+check("OrdinanceTelCargoOps.toggle(root, p);" in GUN and "HOOK_GAP" in GUN and "KeyBindings.TEL_HOOK_TOGGLE.consumeClick()" in GCL
+      and "event.register(TEL_HOOK_TOGGLE);" in KEYS and "GLFW.GLFW_KEY_M" in KEYS, "seat: M, one press one toggle (action 12)")
+for lang in ("zh_cn", "en_us"):
+    d = json.loads((RES / f"assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))
+    keys = ["key.radaraddon.tel_hook_toggle"] + [f"message.radaraddon.crane_hook.{k}" for k in
+            ("picked", "released", "no_hook", "nothing", "too_big", "too_deep", "tilted", "blocked", "protected", "ship")]
+    check(all(k in d for k in keys), f"{lang}: hook key and messages")
+    check(all(f'"crane_hook.{k}"' in CARGO or f'say(p, "{k}")' in CARGO or k in ("blocked", "ship", "protected")
+              for k in ("picked", "released", "no_hook", "nothing", "too_big", "too_deep", "tilted")), "every message key is used")
 check((ROOT / "docs/ai/tasks/2026-11-03-crane-hook.md").exists(), "task card BOOM-3")
 
 print(f"test_crane_hook: {PASS} passed, {FAIL} failed")

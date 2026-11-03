@@ -64,6 +64,9 @@ public final class TelGunnerClient {
 			while (KeyBindings.TEL_GUNNER.consumeClick()) {
 				// not on a turret: swallow
 			}
+			while (KeyBindings.TEL_HOOK_TOGGLE.consumeClick()) {
+				// same: a press made off the seat must not fire later
+			}
 			return;
 		}
 		while (KeyBindings.TEL_GUNNER.consumeClick()) {
@@ -75,6 +78,12 @@ public final class TelGunnerClient {
 		boom(mc, t);
 		luff(mc, t);
 		hoist(mc, t);
+		while (KeyBindings.TEL_HOOK_TOGGLE.consumeClick()) {
+			// one press, one grab / release (BOOM-3 C2)
+			if (mc.screen == null) {
+				ExtNetwork.sendToServer(new TelGunnerActionPacket(OrdinanceTelGunner.HOOK_TOGGLE));
+			}
+		}
 		if (active && mc.screen == null && mc.options.keyAttack.isDown() && t - lastFire >= 4) {
 			lastFire = t;
 			ExtNetwork.sendToServer(new TelGunnerActionPacket(OrdinanceTelGunner.FIRE));

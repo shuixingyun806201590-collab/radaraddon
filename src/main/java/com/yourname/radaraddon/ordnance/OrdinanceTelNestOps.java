@@ -128,6 +128,9 @@ public final class OrdinanceTelNestOps {
 					new OrdinanceTelMovingInteraction());
 			AllInteractionBehaviours.registerBehaviour(RadarAddonMod.BOOM_LUFF_HINGE.get(),
 					new OrdinanceTelMovingInteraction());
+			// BOOM-3 C2: right click on a crane hook in a structure grabs / releases the cargo below it
+			AllInteractionBehaviours.registerBehaviour(RadarAddonMod.CRANE_HOOK.get(),
+					new com.yourname.radaraddon.crane.CraneHookInteraction());
 		} catch (Throwable t) {
 			warnOnce("register boom interaction", t);
 		}
@@ -1740,6 +1743,39 @@ public final class OrdinanceTelNestOps {
 		}
 	}
 
+	/**
+	 * Hang a freshly built cargo level under {@code hook} (a crane hook block of {@code host}, the hook level), seat =
+	 * the cell below the hook (OrdinanceTelCargoOps, server). Recorded like any level (hub record + seat NBT), so a
+	 * reload re-rides it and controlFor restores its pinned angle from the saved TelCargo servo.
+	 */
+	static void adoptCargo(AbstractContraptionEntity host, ControlledContraptionEntity cargo, OrdinanceTelNestControl ctrl,
+			BlockPos hook, BlockPos hookWorld, Level world) {
+		TEL.put(cargo, ctrl);
+		bindNest(host.getContraption(), cargo, new OrdinanceTelNestHub(0, hookWorld, hook, Direction.DOWN, null));
+		followSeat(host, cargo);
+		world.addFreshEntity(cargo);
+		cargo.startRiding(host, true);
+		followSeat(host, cargo);
+	}
+
+	/**
+	 * Put one cargo level down (OrdinanceTelCargoOps): bake {@code r} into its blocks, place it at {@code anchor} at
+	 * angle 0 and disassemble, with the flatten guard so our own disassembly hooks leave it alone.
+	 */
+	static void dropLevel(ControlledContraptionEntity n, int[] r, BlockPos anchor) {
+		FLATTENING.add(n);
+		try {
+			park(n, r, anchor);
+			n.disassemble();
+		} catch (Throwable t) {
+			warnOnce("release cargo", t);
+		} finally {
+			FLATTENING.remove(n);
+			TEL.remove(n);
+			SEAT.remove(n);
+		}
+	}
+
 	/** GUI: the hub at a GUI address is a boom luff hinge. */
 	public static boolean nestLuff(OrdinanceTelBlockEntity tel, BlockPos local) {
 		OrdinanceTelNestControl ctrl = nestCtrl(tel, local);
@@ -2159,7 +2195,7 @@ public final class OrdinanceTelNestOps {
 		for (AbstractContraptionEntity p : tree(root)) {
 			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
 			if (ctrl == null || ctrl.boom() || boomLevel(p) || ctrl.luff() || luffLevel(p) || ctrl.hoist() || hoistLevel(p)
-					|| ctrl.yawAxis() != yaw) {
+					|| ctrl.cargo() || ctrl.yawAxis() != yaw) {
 				// a boom level is never an aim axis (GUI / CC / gunner extend keys only)
 				continue;
 			}
@@ -3169,7 +3205,7 @@ public final class OrdinanceTelNestOps {
 		return out;
 	}
 
-	private static int snap90(float deg) {
+	static int snap90(float deg) {
 		int a = Math.round(deg / 90.0F) * 90;
 		a %= 360;
 		if (a < 0) {

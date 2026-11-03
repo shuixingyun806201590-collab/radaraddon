@@ -47,6 +47,9 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	 */
 	private boolean hoist;
 	static final String NBT_HOIST_LEN = "TelHoistLen";
+	/** Crane cargo level (BOOM-3 C2): held at a fixed angle (limits pinned there); never aimed, never driven. */
+	private boolean cargo;
+	static final String NBT_CARGO = "TelCargo";
 	private float target;
 	private float angle;
 	/** Value before the last servo step: a hoist's rope length is interpolated with it for rendering. */
@@ -62,7 +65,8 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 
 	public OrdinanceTelNestControl(BlockPos controllerPos, boolean yawAxis, CompoundTag nbt) {
 		this.controllerPos = controllerPos == null ? BlockPos.ZERO : controllerPos.immutable();
-		this.yawAxis = yawAxis;
+		this.cargo = nbt != null && nbt.getBoolean(NBT_CARGO);
+		this.yawAxis = yawAxis && !cargo;
 		if (nbt != null) {
 			if (nbt.contains("TelSlew")) {
 				slew = Mth.clamp(nbt.getFloat("TelSlew"), OrdinanceTelBlockEntity.MIN_SLEW_DPS,
@@ -139,6 +143,9 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		if (hoist) {
 			// the entity's saved Angle is the plumb turn, so the rope length is kept here
 			t.putFloat(NBT_HOIST_LEN, angle);
+		}
+		if (cargo) {
+			t.putBoolean(NBT_CARGO, true);
 		}
 		return t;
 	}
@@ -221,6 +228,25 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		return hoist;
 	}
 
+	/**
+	 * Controller of a crane cargo level held at {@code angle} (limits pinned there, so a reload or a sync keeps it). Only
+	 * OrdinanceTelCargoOps makes one, for an entity it builds itself (nothing saved to restore yet); reloads go through
+	 * controlFor, which reads the saved TelCargo flag.
+	 */
+	public static OrdinanceTelNestControl cargo(BlockPos controllerPos, float angle) {
+		CompoundTag t = new CompoundTag();
+		float a = Mth.wrapDegrees(angle);
+		t.putBoolean(NBT_CARGO, true);
+		t.putFloat("TelMin", a);
+		t.putFloat("TelMax", a);
+		t.putFloat("Angle", a);
+		return new OrdinanceTelNestControl(controllerPos, false, t);
+	}
+
+	public boolean cargo() {
+		return cargo;
+	}
+
 	/** Boom or hoist: values in blocks, linear servo. */
 	public boolean linear() {
 		return boom() || hoist;
@@ -289,6 +315,10 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		}
 		if (t.contains(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE)) {
 			redstone = t.getBoolean(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE);
+		}
+		if (t.getBoolean(NBT_CARGO)) {
+			cargo = true;
+			yawAxis = false;
 		}
 		if (t.contains(NBT_HOIST_LEN)) {
 			savedLength = t.getFloat(NBT_HOIST_LEN);
