@@ -1320,7 +1320,9 @@ public final class GroundTacBench {
 							double vn = ((px - qx) * nx + (pz - qz) * nz) / DT;
 							if (vn > 0.5 && vn >= need && t.crushAt(px, pz)) {
 								crushes++;
-								if (crushes <= 3 || crushes % 25 == 0) events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"crushed %d\"},", time, i, crushes));
+								// replay: every crushed column with its cell (the 2D demo removes it from the map at that time)
+								events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"crushed %d at %d %d\"},", time, i, crushes,
+										(int) Math.floor(px), (int) Math.floor(pz)));
 							}
 						}
 					}
@@ -1424,7 +1426,7 @@ public final class GroundTacBench {
 				}
 			}
 			if (rp != null && tick % frameEvery == 0) {
-				writeFrame(rp, firstFrame, time, tanks, pilots, tacs, n, sc, routeWritten, platoon, shells, tick);
+				writeFrame(rp, firstFrame, time, tanks, pilots, tacs, n, sc, routeWritten, platoon, shells, tick, smoke);
 				firstFrame = false;
 			}
 		}
@@ -1616,11 +1618,21 @@ public final class GroundTacBench {
 			}
 			w.print((z > 0 ? "," : "") + "\"" + sb.toString().trim() + "\"");
 		}
+		w.print("],\"crush\":[");
+		boolean firstC = true;
+		for (int z = 0; z < t.h; z++) {
+			for (int x = 0; x < t.w; x++) {
+				int i = z * t.w + x;
+				if (Float.isNaN(t.crushNeed[i])) continue;
+				w.print((firstC ? "" : ",") + "[" + (x + t.x0) + "," + (z + t.z0) + "," + t.crushNeed[i] + "]");
+				firstC = false;
+			}
+		}
 		w.print("]},\"frames\":[");
 	}
 
 	static void writeFrame(PrintWriter w, boolean first, double time, GroundBench.Tank[] tanks, GroundNavPilot[] pilots, GroundTactician[] tacs, int n, Scen sc,
-			GroundRoute[] routeWritten, GroundPlatoon platoon, List<Shell> shells, long tick) {
+			GroundRoute[] routeWritten, GroundPlatoon platoon, List<Shell> shells, long tick, GroundSmokeField smoke) {
 		StringBuilder sb = new StringBuilder();
 		sb.append(first ? "" : ",").append("{\"t\":").append(String.format(Locale.ROOT, "%.2f", time)).append(",\"v\":[");
 		for (int i = 0; i < n; i++) {
@@ -1683,6 +1695,15 @@ public final class GroundTacBench {
 			if (sh.outcome != 0 || sh.tick0 > tick) continue;
 			sb.append(firstS ? "" : ",").append(String.format(Locale.ROOT, "[%d,%.1f,%.1f,%.1f]", sh.shooter, sh.x, sh.z, sh.y));
 			firstS = false;
+		}
+		// GV-13: live smoke clouds [x, z, radius now] (grown as the field's blocks() grows them)
+		sb.append("],\"smk\":[");
+		boolean firstK = true;
+		for (int k = 0; k < smoke.count(); k++) {
+			if (smoke.until(k) <= tick || smoke.born(k) > tick) continue;
+			double rad = smoke.radius(k) * Math.min(1.0, 0.25 + (tick - smoke.born(k)) / smoke.grow);
+			sb.append(firstK ? "" : ",").append(String.format(Locale.ROOT, "[%.1f,%.1f,%.1f]", smoke.x(k), smoke.z(k), rad));
+			firstK = false;
 		}
 		sb.append("]}");
 		w.print(sb);
