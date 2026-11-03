@@ -44,9 +44,14 @@ public final class GroundGunCommands {
 				.requires(s -> s.hasPermission(2))
 				.then(Commands.literal("spawn").executes(c -> spawn(c.getSource()))
 						// GV-11: the same T-72 under the full ground AI (nav + gunnery + tactics + crew); red / blue fight each other
-						.then(Commands.literal("tac").executes(c -> spawnTac(c.getSource(), 0)))
-						.then(Commands.literal("red").executes(c -> spawnTac(c.getSource(), 1)))
-						.then(Commands.literal("blue").executes(c -> spawnTac(c.getSource(), 2))))
+						.then(Commands.literal("tac").executes(c -> spawnTac(c.getSource(), 0, false)))
+						.then(Commands.literal("red").executes(c -> spawnTac(c.getSource(), 1, false)))
+						.then(Commands.literal("blue").executes(c -> spawnTac(c.getSource(), 2, false)))
+						// GV-15: the IFV (heavy RCWS: autocannon + anti-tank missiles), same teams
+						.then(Commands.literal("ifv").executes(c -> spawnTac(c.getSource(), 0, true))
+								.then(Commands.literal("tac").executes(c -> spawnTac(c.getSource(), 0, true)))
+								.then(Commands.literal("red").executes(c -> spawnTac(c.getSource(), 1, true)))
+								.then(Commands.literal("blue").executes(c -> spawnTac(c.getSource(), 2, true)))))
 				.then(Commands.literal("tac")
 						.then(Commands.literal("status").executes(c -> tacStatus(c.getSource())))
 						.then(Commands.literal("clear").executes(c -> tacClear(c.getSource()))))
@@ -88,7 +93,7 @@ public final class GroundGunCommands {
 		return 1;
 	}
 
-	private static int spawnTac(CommandSourceStack src, int team) {
+	private static int spawnTac(CommandSourceStack src, int team, boolean ifv) {
 		Entity e = src.getEntity();
 		ServerLevel level = src.getLevel();
 		if (e == null) {
@@ -98,13 +103,15 @@ public final class GroundGunCommands {
 		float yaw = e.getYRot();
 		Vec3 at = e.position().add(Vec3.directionFromRotation(0.0F, yaw).scale(SPAWN_AHEAD));
 		double heading = Math.round(yaw / 90.0) * 90.0;
-		String why = com.yourname.radaraddon.ai.ground.GroundTacTest.spawn(level, new Vec3(Math.floor(at.x) + 0.5, Math.floor(e.getY()), Math.floor(at.z) + 0.5), heading, team);
+		String why = com.yourname.radaraddon.ai.ground.GroundTacTest.spawn(level, new Vec3(Math.floor(at.x) + 0.5, Math.floor(e.getY()), Math.floor(at.z) + 0.5), heading, team,
+				ifv);
 		if (why != null) {
 			src.sendFailure(Component.literal("没开始：" + why));
 			return 0;
 		}
 		String who = team == 1 ? "红队（打蓝队和玩家）" : team == 2 ? "蓝队（打红队和玩家）" : "打 700 m 内的生存模式玩家";
-		say(src, "GV-11：前方 " + (int) SPAWN_AHEAD + " 格造 T-72，挂完整地面 AI，" + who + "。创造 / 旁观模式不会被打（战役 engage_creative 可改）。看 /radar_gv3 tac status、日志 [GV-11]");
+		say(src, "GV-11：前方 " + (int) SPAWN_AHEAD + " 格造" + (ifv ? "步战车（重型机炮遥控武器站：机炮 + 反坦克导弹）" : " T-72") + "，挂完整地面 AI，" + who
+				+ "。创造 / 旁观模式不会被打（战役 engage_creative 可改）。看 /radar_gv3 tac status、日志 [GV-11]");
 		return 1;
 	}
 

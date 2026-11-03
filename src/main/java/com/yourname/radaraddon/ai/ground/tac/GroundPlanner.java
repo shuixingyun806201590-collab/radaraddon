@@ -113,6 +113,9 @@ public final class GroundPlanner {
 		// tac_break_dry: 7 rounds into the wall it hid behind); the gun line itself must clear the heightmap too
 		boolean gunLine = !visible || GroundLos.clearAbove(sight, p.x, gunY + 0.5, p.z, tp[0], tp[1] + 0.5, tp[2], 0.0);   // muzzle ≈ trunnion + 0.5
 		o.fire = visible && inReach && lane && gunLine;
+		// GV-15: a missile at an armoured target (a hull: vehicle, boat, low helicopter) in sight, in missile range, lane clear — the IFV's
+		// heavy RCWS locks the hull and guides it; the autocannon covers the rest (persons, closer than missileMin, between missiles)
+		o.missile = rules.missiles && visible && lane && t.kind != GroundTrack.FOOT && r >= rules.missileMin && r <= rules.missileMax;
 		// GV-11 aggression (user 11-02: "对面打烟找掩体，只会傻傻的等烟散"): smoke blinds, it does not stop a round. A target that went into
 		// smoke a moment ago, standing (or slow), with the terrain still open between us: keep firing at where it is (reconnaissance by fire);
 		// and do not stand behind the screen — shift sideways out of its shadow at once (below)

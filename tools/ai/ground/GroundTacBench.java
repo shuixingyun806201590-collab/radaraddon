@@ -32,6 +32,7 @@ import com.yourname.radaraddon.ai.ground.tac.GroundNavPort;
 import com.yourname.radaraddon.ai.ground.tac.GroundObs;
 import com.yourname.radaraddon.ai.ground.tac.GroundPicture;
 import com.yourname.radaraddon.ai.ground.tac.GroundPlatoonNet;
+import com.yourname.radaraddon.ai.ground.tac.GroundRcwsAim;
 import com.yourname.radaraddon.ai.ground.tac.GroundRoadGraph;
 import com.yourname.radaraddon.ai.ground.tac.GroundSight;
 import com.yourname.radaraddon.ai.ground.tac.GroundSightBudget;
@@ -89,6 +90,8 @@ public final class GroundTacBench {
 		 */
 		int killHits;
 		double hitP, killedT = -1;
+		/** GV-15: damage taken in kill units (a T-72 round 1, an autocannon round 0.1 on a hull, a missile 1.5). */
+		double dmg;
 		java.util.Random gunner;
 		double lastSmokeT = -1e9, firstSmokeT = -1;
 		/** GV-14 vision: how hard it is to see (crouching in a bush ≈ 0.1), the last tick it fired (heard / flash), the tick it was reported (intel). */
@@ -156,6 +159,8 @@ public final class GroundTacBench {
 		 */
 		boolean intel = true;
 		double intelErr = 0.0;
+		/** GV-15: the tanks are IFVs (heavy RCWS: autocannon + missiles, {@code GroundTacRules.ifv()}). */
+		boolean ifv;
 
 		Scen(String name) {
 			this.name = name;
@@ -430,6 +435,17 @@ public final class GroundTacBench {
 		l.add(vis("vis_bush", bush, 40.0, true));
 		l.add(vis("vis_open30", foot(1, still(143.2, 160)), 40.0, true));                               // the same spot standing in the open
 		l.add(vis("vis_engine", vehicle(1, new Mover("ship", 4.0, 6.0, 0.0, -280, 60, -75, 60)), 60.0, true));   // a hull driving up from behind
+		// GV-15 IFV (user 11-03 "步战车 … 重型机炮武器站 … 发射导弹和机炮开火"): the heavy RCWS — autocannon at persons, missiles at hulls
+		l.add(ifvScen("ifv_foot", foot(1, still(130, 60)), 40.0));                                                          // 160 m, standing
+		l.add(ifvScen("ifv_runner", foot(1, new Mover("player", 0.5, 5.0, 0.0, 90, -20, 90, 140, 90, -20, 90, 140)), 40.0));   // 120 m, running across
+		Tgt crossing = vehicle(1, new Mover("ship", 4.0, 5.0, 0.0, 170, -40, 170, 160, 170, -40));                          // 200 m, driving across
+		crossing.killHits = 3;
+		l.add(ifvScen("ifv_vehicle", crossing, 60.0));
+		for (int seed = 1; seed <= 3; seed++) {
+			Scen dl = duel("ifv_duel_s" + seed, ScenarioLib.std(), -30, 60, ScenarioLib.EAST, 200, 60, seed, false);   // the GV-13 enemy tank, 230 m
+			dl.ifv = true;
+			l.add(dl);
+		}
 		return l;
 	}
 
@@ -500,6 +516,17 @@ public final class GroundTacBench {
 		s.tank(-30, 60, ScenarioLib.EAST).target(gun);
 		s.smokeCharges = smoke;
 		s.timeLimit = 80.0;
+		s.replay = true;
+		return s;
+	}
+
+	/** GV-15: one IFV at (-30, 60) facing east on open ground (one report of the target at the start, as the GV-4…13 scenarios). */
+	static Scen ifvScen(String name, Tgt g, double limit) {
+		Scen s = new Scen(name);
+		s.terrain = ScenarioLib.std();
+		s.tank(-30, 60, ScenarioLib.EAST).target(g);
+		s.ifv = true;
+		s.timeLimit = limit;
 		s.replay = true;
 		return s;
 	}
@@ -623,6 +650,8 @@ public final class GroundTacBench {
 	/** One shell: position, velocity, shooter, tick fired, true LOS at firing, range at firing, outcome. */
 	static final class Shell {
 		double x, y, z, vx, vy, vz;
+		/** GV-15: gravity (blocks/tick², T-72 CBC 0.05, RCWS autocannon 0.025) and the damage a hit does to a person / a hull (target kill units). */
+		double gravity = 0.05, dmgFoot = 1.0, dmgHull = 1.0;
 		int shooter;
 		long tick0;
 		boolean losAtFire, moving;
@@ -885,6 +914,234 @@ public final class GroundTacBench {
 		}
 	}
 
+	/** GV-15: one anti-tank missile in flight (lock mode: it homes on the locked hull by itself, as RcwsHeatGuide does). */
+	static final class Missile {
+		double x, y, z, speed = 1.6;
+		long targetId, tick0;
+		int shooter, outcome;   // 0 flying, 1 hit, 4 lost
+	}
+
+	/**
+	 * GV-15 bench twin of the game's GroundRcwsGun: the heavy RCWS laid through the same {@link GroundRcwsAim} (rate-limited, station
+	 * world angles), CBC autocannon rounds solved with the game's {@code GunPodBallistics.lead} (200 m/s, g 0.025, drag 0.01; 10 ticks a
+	 * round, 100 a box, 4 boxes in reserve, 5 s to reload an empty box), and the missile job: straight at the hull, "lock along the barrel"
+	 * = the target hull is a vehicle with a clear terrain line within 256 m, launch, guide for the time of flight.
+	 */
+	static final class BenchRcws implements GroundGunPort {
+		final GroundBench.Tank k;
+		final SynthTerrain terrain;
+		final Scen sc;
+		final List<Shell> shells;
+		final List<Missile> out;
+		final int shooter;
+		final GroundRcwsAim a = new GroundRcwsAim();
+		final Random rnd;
+		long tick;
+		int gunAmmo = 100, reserve = 400, heat = 8;
+		long nextGun, reloadUntil = -1;
+		double aimErr = 180.0, range, tol = 1.0;
+		boolean sol;
+		String why = "no target";
+		final double[] d = new double[3];
+
+		BenchRcws(GroundBench.Tank k, SynthTerrain terrain, Scen sc, List<Shell> shells, List<Missile> out, int shooter, long seed) {
+			this.k = k;
+			this.terrain = terrain;
+			this.sc = sc;
+			this.shells = shells;
+			this.out = out;
+			this.shooter = shooter;
+			this.rnd = new Random(seed);
+		}
+
+		double[] muzzle() {
+			WheelVec w = k.toWorld(new WheelVec(k.comShip.x, k.comShip.y + 1.4, k.comShip.z));
+			return new double[] {w.x, w.y, w.z};
+		}
+
+		double[] shipVelPerTick(double[] p) {
+			WheelVec v = k.pointVelocity(new WheelVec(p[0], p[1], p[2]));
+			return new double[] {v.x / 20.0, v.y / 20.0, v.z / 20.0};
+		}
+
+		double hullYawDeg() {
+			double h = GroundNavBridge.yawToNavHeading(k.gs().yaw());
+			return Math.toDegrees(-h);
+		}
+
+		private void reload() {
+			if (gunAmmo == 0 && reserve > 0) {
+				if (reloadUntil < 0) reloadUntil = tick + 100;
+				if (tick >= reloadUntil) {
+					int box = Math.min(100, reserve);
+					reserve -= box;
+					gunAmmo = box;
+					reloadUntil = -1;
+				}
+			}
+		}
+
+		private static com.yourname.radaraddon.rcws.RcwsBallistics.Vec3d v3(double x, double y, double z) {
+			return new com.yourname.radaraddon.rcws.RcwsBallistics.Vec3d(x, y, z);
+		}
+
+		@Override
+		public void aimAt(double[] worldPos, double[] velMps, double radius) {
+			reload();
+			a.seed(hullYawDeg(), 0.0);
+			double[] m = muzzle(), u = shipVelPerTick(m);
+			double vx = velMps == null ? 0 : velMps[0] / 20.0, vy = velMps == null ? 0 : velMps[1] / 20.0, vz = velMps == null ? 0 : velMps[2] / 20.0;
+			com.yourname.radaraddon.rcws.GunPodBallistics.Solution s = com.yourname.radaraddon.rcws.GunPodBallistics.lead(v3(m[0], m[1], m[2]),
+					v3(worldPos[0], worldPos[1], worldPos[2]), v3(vx, vy, vz), v3(u[0], u[1], u[2]));
+			range = Math.sqrt(sq(worldPos[0] - m[0], worldPos[1] - m[1], worldPos[2] - m[2]));
+			double dx, dy, dz;
+			if (s == null) {
+				sol = false;
+				why = "out of range";
+				dx = worldPos[0] - m[0];
+				dy = worldPos[1] - m[1];
+				dz = worldPos[2] - m[2];
+			} else {
+				sol = true;
+				why = "ready";
+				dx = s.dir().x();
+				dy = s.dir().y();
+				dz = s.dir().z();
+			}
+			aimErr = a.slew(GroundRcwsAim.yawDeg(dx, dy, dz), GroundRcwsAim.pitchDeg(dx, dy, dz));
+			tol = GroundRcwsAim.tolerance(range, radius);
+		}
+
+		@Override
+		public void hold() {
+			reload();
+			a.seed(hullYawDeg(), 0.0);
+			a.slew(hullYawDeg(), 0.0);
+			sol = false;
+			why = "no target";
+		}
+
+		@Override
+		public boolean ready() {
+			return sol && !a.busy() && aimErr <= tol && gunAmmo > 0 && tick >= nextGun;
+		}
+
+		@Override
+		public boolean fire() {
+			if (!ready()) return false;
+			GroundRcwsAim.dir(a.cmdYaw + rnd.nextGaussian() * 0.15, a.cmdPitch + rnd.nextGaussian() * 0.15, d);   // the CBC 0.3 spread
+			double[] m = muzzle(), u = shipVelPerTick(m);
+			Shell sh = new Shell();
+			sh.x = m[0] + d[0] * 0.45;
+			sh.y = m[1] + d[1] * 0.45;
+			sh.z = m[2] + d[2] * 0.45;
+			sh.vx = d[0] * com.yourname.radaraddon.rcws.GunPodBallistics.SPEED + u[0];
+			sh.vy = d[1] * com.yourname.radaraddon.rcws.GunPodBallistics.SPEED + u[1];
+			sh.vz = d[2] * com.yourname.radaraddon.rcws.GunPodBallistics.SPEED + u[2];
+			sh.gravity = -com.yourname.radaraddon.rcws.GunPodBallistics.GRAVITY;
+			sh.dmgFoot = 1.0;
+			sh.dmgHull = 0.1;
+			sh.shooter = shooter;
+			sh.tick0 = tick;
+			shells.add(sh);
+			gunAmmo--;
+			nextGun = tick + 10;
+			return true;
+		}
+
+		@Override
+		public int ammo() {
+			return gunAmmo + reserve;
+		}
+
+		@Override
+		public double aimError() {
+			return aimErr;
+		}
+
+		@Override
+		public String blockReason() {
+			return why;
+		}
+
+		@Override
+		public double heading() {
+			return Double.isNaN(a.cmdYaw) ? Double.NaN : GroundRcwsAim.navHeading(a.cmdYaw);
+		}
+
+		@Override
+		public int missiles() {
+			return heat;
+		}
+
+		@Override
+		public boolean missileReady() {
+			return a.ready(tick, heat);
+		}
+
+		@Override
+		public boolean missileBusy() {
+			return a.busy();
+		}
+
+		@Override
+		public boolean missile(double[] pos, double radius, long targetId) {
+			reload();
+			a.seed(hullYawDeg(), 0.0);
+			if (a.state == GroundRcwsAim.IDLE) {
+				if (pos == null || !a.ready(tick, heat)) return false;
+				a.start(tick, targetId);
+			}
+			double[] m = muzzle();
+			if (a.state == GroundRcwsAim.AIMING) {
+				if (pos == null || targetId != a.jobTarget) {
+					a.lockFailed(tick);
+					return false;
+				}
+				double dx = pos[0] - m[0], dy = pos[1] - m[1], dz = pos[2] - m[2];
+				range = Math.sqrt(dx * dx + dy * dy + dz * dz);
+				aimErr = a.slew(GroundRcwsAim.yawDeg(dx, dy, dz), GroundRcwsAim.pitchDeg(dx, dy, dz));
+				why = "missile: laying";
+				if (aimErr <= a.lockTol) {
+					Tgt g = find(sc, targetId);
+					boolean lock = g != null && g.present(tick * DT) && g.kind != GroundTrack.FOOT && range <= 256.0
+							&& trueLos(terrain, m[0], m[1], m[2], g.x, g.y, g.z);
+					if (lock) {
+						heat--;
+						Missile ms = new Missile();
+						ms.x = m[0];
+						ms.y = m[1];
+						ms.z = m[2];
+						ms.targetId = targetId;
+						ms.tick0 = tick;
+						ms.shooter = shooter;
+						out.add(ms);
+						a.launched(tick, range);
+						why = "missile: guiding";
+						return true;
+					}
+				}
+				if (a.aimTimedOut(tick)) {
+					a.lockFailed(tick);
+					why = "missile: no lock";
+				}
+				return false;
+			}
+			if (a.state == GroundRcwsAim.GUIDING) {
+				if (pos != null) {
+					double dx = pos[0] - m[0], dy = pos[1] - m[1], dz = pos[2] - m[2];
+					aimErr = a.slew(GroundRcwsAim.yawDeg(dx, dy, dz), GroundRcwsAim.pitchDeg(dx, dy, dz));
+				}
+				if (a.guideDone(tick)) a.end(tick);
+			}
+			return false;
+		}
+	}
+
+	static double sq(double x, double y, double z) {
+		return x * x + y * y + z * z;
+	}
+
 	/** Bench twin of GroundTacNav: nav pilot → bridge → the bench tank's driver (face / cap applied the same way). */
 	static final class Nav implements GroundNavPort {
 		final GroundNavPilot pilot;
@@ -985,7 +1242,7 @@ public final class GroundTacBench {
 		GroundNavRules rules = new GroundNavRules(model);
 		GroundNavBudget budget = new GroundNavBudget();   // count budgets only: a wall-clock cap would make the runs irreproducible (GV-2 lesson)
 		GroundNavMap map = new GroundNavMap(t, rules);
-		GroundTacRules tr = new GroundTacRules();
+		GroundTacRules tr = sc.ifv ? GroundTacRules.ifv() : new GroundTacRules();   // GV-15
 		if (sc.smokeCharges >= 0) tr.smokeCharges = sc.smokeCharges;
 		GroundSightBudget sightBudget = new GroundSightBudget();
 		Sight sight = new Sight(t);
@@ -1002,7 +1259,9 @@ public final class GroundTacBench {
 		Nav[] navs = new Nav[n];
 		Turret[] turrets = new Turret[n];
 		GroundGunnery[] guns = new GroundGunnery[n];
-		Gun[] gunPorts = new Gun[n];
+		GroundGunPort[] gunPorts = new GroundGunPort[n];
+		BenchRcws[] rcws = new BenchRcws[n];
+		List<Missile> missiles = new ArrayList<>();
 		GroundPicture[] pics = new GroundPicture[n];
 		List<Shell> shells = new ArrayList<>();
 		GroundGunSpec spec = new GroundGunSpec(24.0, 6.0, -6.0, 14.0, GroundGunSpec.T72_DEPRESSION, 5, 180.0, 150, 8.0, -0.05, 0.01, true, 200, 4.0, 39);
@@ -1023,6 +1282,10 @@ public final class GroundTacBench {
 			turrets[i] = new Turret(tanks[i], spec, 1234 + i, shells, i);
 			guns[i] = new GroundGunnery(turrets[i], spec, 100 + i);
 			gunPorts[i] = new Gun(guns[i]);
+			if (sc.ifv) {
+				rcws[i] = new BenchRcws(tanks[i], t, sc, shells, missiles, i, 4321 + i);
+				gunPorts[i] = rcws[i];
+			}
 			crews[i] = new Crew(tanks[i], smoke, sight, tr);
 			crews[i].canRepair = sc.canRepair;
 			crews[i].hp = sc.startHp;
@@ -1067,6 +1330,7 @@ public final class GroundTacBench {
 		double repairT = -1, breakT = -1, coverT = -1, deadT = -1, firstSmokeT = -1, repairX = Double.NaN, repairZ = Double.NaN, movedAfterRepair = 0;
 		int hitsInRepair = 0, hitsAfterCover = 0, shotsAfterRepair = 0, enemyShots = 0, smokeBlocked = 0, hitsAfterSmoke = 0, shotsScreened = 0;
 		int crushes = 0, enemyMisses = 0, shotsAfterKill = 0, blindShots = 0;
+		int missileHits = 0, missileOrderFoot = 0;   // GV-15
 		double[][] crushPrev = new double[n][3];
 		for (double[] cp : crushPrev) cp[0] = Double.NaN;
 		double losRegainT = -1, angleSum = 0, settledSum = 0;
@@ -1173,6 +1437,7 @@ public final class GroundTacBench {
 				p.leaderX = g0.x();
 				p.leaderZ = g0.z();
 				turrets[i].beTick(tick);
+				if (rcws[i] != null) rcws[i].tick = tick;
 				if (crews[i].dead) {
 					k.intent = GroundDriveIntent.STOP;
 					k.intentAge = 0.0;
@@ -1292,7 +1557,7 @@ public final class GroundTacBench {
 				}
 				double sp = Math.sqrt(sh.vx * sh.vx + sh.vy * sh.vy + sh.vz * sh.vz);
 				double drag = Math.min(0.01 * sp, sp);
-				double ax = -sh.vx / sp * drag, ay = -sh.vy / sp * drag - 0.05, az = -sh.vz / sp * drag;
+				double ax = -sh.vx / sp * drag, ay = -sh.vy / sp * drag - sh.gravity, az = -sh.vz / sp * drag;
 				double nx = sh.x + sh.vx + 0.5 * ax, ny = sh.y + sh.vy + 0.5 * ay, nz = sh.z + sh.vz + 0.5 * az;
 				for (int s = 1; s <= 16 && sh.outcome == 0; s++) {
 					double f = s / 16.0;
@@ -1302,8 +1567,9 @@ public final class GroundTacBench {
 						if (g.dist(qx, qy, qz) <= 0.0) {
 							sh.outcome = 1;
 							g.hits++;
+							g.dmg += g.kind == GroundTrack.FOOT ? sh.dmgFoot : sh.dmgHull;
 							hits++;
-							if (g.killHits > 0 && g.hits >= g.killHits && g.killedT < 0) {
+							if (g.killHits > 0 && g.dmg >= g.killHits - 1.0e-9 && g.killedT < 0) {
 								g.killedT = time;
 								g.vanishAt = time;   // destroyed: no more fire, off the field
 								events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"target %d destroyed\"},", time, sh.shooter, g.id));
@@ -1346,6 +1612,39 @@ public final class GroundTacBench {
 				sh.vx += ax;
 				sh.vy += ay;
 				sh.vz += az;
+			}
+			// GV-15 missiles in flight: home on the locked hull (accelerate 1.6 blocks/tick ×1.06 for 8 ticks, then 2.6), hit within its
+			// radius + 1 m; lost when the hull is gone for good or after 15 s
+			for (Missile ms : missiles) {
+				if (ms.outcome != 0) continue;
+				Tgt g = find(sc, ms.targetId);
+				if (g == null || !g.present(time) || tick - ms.tick0 > 300) {
+					if (tick - ms.tick0 > 20 || g == null) ms.outcome = 4;
+					continue;
+				}
+				ms.speed = tick - ms.tick0 < 8 ? ms.speed * 1.06 : 2.6;
+				double dx = g.x - ms.x, dy = g.y - ms.y, dz = g.z - ms.z, dm = Math.sqrt(dx * dx + dy * dy + dz * dz);
+				if (dm <= g.radius + 1.0 + ms.speed) {
+					ms.outcome = 1;
+					missileHits++;
+					hits++;
+					g.hits++;
+					g.dmg += 1.5;
+					events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"missile hit target %d\"},", time, ms.shooter, g.id));
+					if (g.killHits > 0 && g.dmg >= g.killHits - 1.0e-9 && g.killedT < 0) {
+						g.killedT = time;
+						g.vanishAt = time;
+						events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"target %d destroyed\"},", time, ms.shooter, g.id));
+					}
+					continue;
+				}
+				ms.x += dx / dm * ms.speed;
+				ms.y += dy / dm * ms.speed;
+				ms.z += dz / dm * ms.speed;
+			}
+			for (int i = 0; i < n; i++) {
+				GroundTrack mt = tacs[i].memory.target();
+				if (tacs[i].order.missile && mt != null && mt.kind == GroundTrack.FOOT) missileOrderFoot++;
 			}
 			// GV-13: the game's TR-6 G track crush — a fence / thin wall a point of the hull's outline runs into (front, tail, either side
 			// while turning) faster than the obstacle needs is broken before the hull stops on it; slower, it stands like any wall. The
@@ -1565,6 +1864,11 @@ public final class GroundTacBench {
 		out(sb, name, "outcome", killT >= 0 && (deadT < 0 || killT < deadT) ? 1 : deadT >= 0 ? -1 : 0);
 		out(sb, name, "shotsAfterKill", shotsAfterKill);
 		out(sb, name, "blindShots", blindShots);
+		long launched = 0;
+		for (GroundTactician tc : tacs) launched += tc.missiles;
+		out(sb, name, "missiles", launched);
+		out(sb, name, "missileHits", missileHits);
+		out(sb, name, "missileOrderFoot", missileOrderFoot);
 		out(sb, name, "peeks", tacs[0].memory.peeks);
 		out(sb, name, "peekTicks", tacs[0].memory.peekTicks);
 		out(sb, name, "vanished", tacs[0].memory.vanished);
@@ -1855,6 +2159,41 @@ public final class GroundTacBench {
 		for (int i = 0; i + 1 < w.length; i += 2) if (Math.hypot(w[i] - 100, w[i + 1] - 100) < 1) viaMid = true;
 		c(sb, "road_waypoints_via_vertex", viaMid && w.length >= 8 && w[w.length - 2] == 198 && w[w.length - 1] == 3);
 		c(sb, "road_offnet_goal_only", rg.waypoints(1000, 1000, 1200, 1000, 50, 50).length == 2);
+		// GV-15: the RCWS angle convention (yaw 0 = +Z, +90 = −X, pitch + = down), the rate limit, the missile job
+		{
+			double[] dv = new double[3];
+			boolean round = true;
+			double[][] vs = {{0, 0, 1}, {-1, 0, 0}, {0.3, -0.2, -0.9}, {0.5, 0.4, 0.2}};
+			for (double[] v : vs) {
+				double l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+				GroundRcwsAim.dir(GroundRcwsAim.yawDeg(v[0], v[1], v[2]), GroundRcwsAim.pitchDeg(v[0], v[1], v[2]), dv);
+				round &= Math.abs(dv[0] - v[0] / l) < 1e-9 && Math.abs(dv[1] - v[1] / l) < 1e-9 && Math.abs(dv[2] - v[2] / l) < 1e-9;
+			}
+			c(sb, "rcws_angles", round && Math.abs(GroundRcwsAim.yawDeg(0, 0, 1)) < 1e-9 && Math.abs(GroundRcwsAim.yawDeg(-1, 0, 0) - 90.0) < 1e-9
+					&& GroundRcwsAim.pitchDeg(0, -1, 1) > 44.9 && Math.abs(GroundRcwsAim.navHeading(90.0) + Math.PI / 2) < 1e-9);
+			GroundRcwsAim ra = new GroundRcwsAim();
+			ra.seed(0.0, 0.0);
+			double e40 = 0, e80 = 0;
+			for (int k = 1; k <= 80; k++) {
+				double e = ra.slew(180.0, 0.0);
+				if (k == 40) e40 = e;
+				if (k == 80) e80 = e;
+			}
+			c(sb, "rcws_slew_rate", Math.abs(e40 - 90.0) < 0.5 && e80 < 1e-6);
+			GroundRcwsAim mj = new GroundRcwsAim();
+			boolean job = mj.ready(0, 1) && !mj.ready(0, 0);
+			mj.start(0, 7);
+			job &= mj.busy() && !mj.ready(10, 1) && !mj.aimTimedOut(mj.aimTimeout) && mj.aimTimedOut(mj.aimTimeout + 1);
+			mj.lockFailed(100);
+			job &= !mj.busy() && !mj.ready(150, 1) && mj.ready(100 + mj.failCool, 1);
+			mj.start(300, 7);
+			mj.launched(310, 180.0);
+			int gt = mj.guideTicks(180.0);
+			job &= mj.busy() && !mj.guideDone(310 + gt - 1) && mj.guideDone(310 + gt) && gt >= 80;
+			mj.end(310 + gt);
+			job &= !mj.busy() && !mj.ready(310 + gt + 1, 1) && mj.ready(310 + gt + mj.launchGap, 1) && mj.launched == 1 && mj.lockFails == 1;
+			c(sb, "rcws_missile_job", job);
+		}
 		// GV-14: a heard / reported fix never makes a track visible, even with a clear line to the spot (the gun is never laid on a sound):
 		// reported east of a tank whose hull and gun face west, then silent — the line to the spot is clear, nobody has seen it
 		{

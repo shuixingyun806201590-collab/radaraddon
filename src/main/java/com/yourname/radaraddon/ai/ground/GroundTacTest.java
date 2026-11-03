@@ -17,6 +17,7 @@ import com.yourname.radaraddon.ai.ground.tac.GroundTacRules;
 import com.yourname.radaraddon.ai.ground.tac.GroundTrack;
 import com.yourname.radaraddon.vehicle.wheel.TrackRowWatch;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -60,7 +61,7 @@ public final class GroundTacTest {
 	private static GroundNavBudget navBudget;
 	private static GroundSightBudget sightBudget;
 	private static GroundTacSight sight;
-	private static GroundTacRules rules;
+	private static GroundTacRules rules, ifvRules;
 	private static final GroundObs[] OBS = new GroundObs[32];
 	private static final GroundContact[] CONTACTS = new GroundContact[MAX];
 	private static final GroundTacUnit[] TEAM = new GroundTacUnit[MAX];
@@ -75,12 +76,18 @@ public final class GroundTacTest {
 
 	/** Requests a T-72 at {@code ground} (heading deg) with the full AI; null = started, else why not. */
 	public static String spawn(ServerLevel level, Vec3 ground, double headingDeg, int team) {
+		return spawn(level, ground, headingDeg, team, false);
+	}
+
+	/** GV-15: {@code ifv} = the IFV (heavy RCWS: autocannon + anti-tank missiles) instead of the T-72. */
+	public static String spawn(ServerLevel level, Vec3 ground, double headingDeg, int team, boolean ifv) {
 		if (!ensureWorld(level)) return "这个维度不能跑地面 AI";
 		if (TANKS.size() >= MAX) return "测试坦克已满（" + MAX + "），先 /radar_gv3 tac clear";
-		GroundTankBuild b = GroundTankSpawner.request(level, "t72", ground, headingDeg);
+		GroundTankBuild b = GroundTankSpawner.request(level, ifv ? "ifv" : "t72", ground, headingDeg);
 		if (b == null) return "蓝图读不到或同时在造的太多";
 		GroundTacTestTank t = new GroundTacTestTank();
 		t.build = b;
+		t.ifv = ifv;
 		t.team = team;
 		t.homeX = ground.x;
 		t.homeZ = ground.z;
@@ -163,8 +170,27 @@ public final class GroundTacTest {
 				}
 				GroundCrewHits.forget(t.shipId);
 			}
-			GroundGunEntry gun = GroundGunRegistry.get(t.shipId);
-			if (gun == null && now - t.doneAt < GIVE_UP_TICKS) {
+			GroundRcwsGun rcws = null;
+			if (t.ifv) {
+				// GV-15: the heavy RCWS the blueprint put at tel (or any on the hull), once its block entity is loaded in the shipyard
+				BlockPos st = GroundTankSpawner.telYard(t.build);
+				rcws = st == null ? null : new GroundRcwsGun(l, t.shipId, st);
+				if (rcws == null || rcws.station() == null) {
+					BlockPos found = GroundRcwsGun.find(l, t.shipId);
+					rcws = found == null ? null : new GroundRcwsGun(l, t.shipId, found);
+				}
+				if (rcws == null || rcws.station() == null) {
+					if (now - t.doneAt < GIVE_UP_TICKS) {
+						t.why = "等武器站";
+						continue;
+					}
+					RadarAddonMod.LOGGER.warn("[GV-15] test IFV ship {}: no heavy RCWS found on the hull", t.shipId);
+					it.remove();
+					continue;
+				}
+			}
+			GroundGunEntry gun = t.ifv ? null : GroundGunRegistry.get(t.shipId);
+			if (!t.ifv && gun == null && now - t.doneAt < GIVE_UP_TICKS) {
 				t.why = "等火控登记";
 				continue;   // the registry attaches finished builds in its own END handler
 			}
@@ -175,10 +201,11 @@ public final class GroundTacTest {
 			}
 			t.slot = slot;
 			GroundNavPilot pilot = new GroundNavPilot(slot, GroundModel.T72, map, reservations);
-			t.unit = new GroundTacUnit(t.shipId, slot, pilot, rules, gun, navBudget);
+			t.unit = t.ifv ? new GroundTacUnit(t.shipId, slot, pilot, ifvRules, rcws, navBudget) : new GroundTacUnit(t.shipId, slot, pilot, rules, gun, navBudget);
 			t.unit.home(t.homeX, t.homeZ);
 			t.why = "";
-			RadarAddonMod.LOGGER.info("[GV-11] test tank ship {} (team {}) under full ground AI{}", t.shipId, t.team, gun == null ? " (no gun registered)" : "");
+			RadarAddonMod.LOGGER.info("[GV-11] test {} ship {} (team {}) under full ground AI{}", t.ifv ? "IFV" : "tank", t.shipId, t.team,
+					t.ifv ? " (heavy RCWS " + rcws.stationYard.toShortString() + ")" : gun == null ? " (no gun registered)" : "");
 		}
 		// units
 		for (Iterator<GroundTacTestTank> it = TANKS.iterator(); it.hasNext(); ) {
@@ -328,6 +355,7 @@ public final class GroundTacTest {
 		navBudget.nanosPerTick = NANOS_PER_TICK;
 		sightBudget = new GroundSightBudget();
 		rules = new GroundTacRules();
+		ifvRules = GroundTacRules.ifv();
 		return true;
 	}
 
@@ -342,5 +370,6 @@ public final class GroundTacTest {
 		sightBudget = null;
 		sight = null;
 		rules = null;
+		ifvRules = null;
 	}
 }

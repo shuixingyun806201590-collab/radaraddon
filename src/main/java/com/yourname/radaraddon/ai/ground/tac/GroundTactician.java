@@ -21,6 +21,8 @@ public final class GroundTactician {
 	private double faceSent = Double.NaN, capSent = Double.NaN, backSent = Double.NaN;
 	/** Report: wall-clock (ns) and ticks of the sense + tactics work; shots, shots refused by the lane rule, shots without own line of sight. */
 	public long nanos, ticks, shots, laneRefusals;
+	/** GV-15 report: missiles launched. */
+	public long missiles;
 	/** GV-11 report: smoke screens actually thrown. */
 	public long smokes;
 
@@ -104,20 +106,30 @@ public final class GroundTactician {
 			order.aimVel[0] = t.vx;
 			order.aimVel[1] = t.vy;
 			order.aimVel[2] = t.vz;
-			gun.aimAt(aim, order.aimVel, t.radius);
-			if (order.fire && gun.ready()) {
-				if (planner.laneClear(p, aim[0], aim[2])) {
-					if (gun.fire()) {
-						shots++;
-						memory.shots++;
-						memory.shotsAtPos++;
-						memory.lastShotTick = now;
-						t.shots++;
+			if (order.missile && gun.missileReady() || gun.missileBusy()) {
+				// GV-15: the barrel belongs to the missile job (straight at the hull, lock, launch, guide); no gun round meanwhile
+				if (gun.missile(aim, t.radius, t.id)) {
+					missiles++;
+					memory.lastShotTick = now;
+				}
+			} else {
+				gun.aimAt(aim, order.aimVel, t.radius);
+				if (order.fire && gun.ready()) {
+					if (planner.laneClear(p, aim[0], aim[2])) {
+						if (gun.fire()) {
+							shots++;
+							memory.shots++;
+							memory.shotsAtPos++;
+							memory.lastShotTick = now;
+							t.shots++;
+						}
+					} else {
+						laneRefusals++;
 					}
-				} else {
-					laneRefusals++;
 				}
 			}
+		} else if (gun.missileBusy()) {
+			gun.missile(null, 0.0, 0L);   // GV-15: a missile in flight is guided to its end whatever the planner does now
 		} else if (rules.vision && !Double.isNaN(memory.scanBearing)) {
 			// GV-14: nothing to shoot at: the turret scans its sector (the gunner's sight is the crew's best eye)
 			double b = memory.scanBearing;

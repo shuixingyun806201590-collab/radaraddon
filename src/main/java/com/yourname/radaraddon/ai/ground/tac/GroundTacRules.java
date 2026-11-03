@@ -205,4 +205,30 @@ public final class GroundTacRules {
 	// ---- GV-14 aggression (user 11-03: "它老躲，打不着 / 太闷 / 不够凶") ----
 	/** Reload cover only once hurt below this health (a healthy tank stays on its spot between rounds). */
 	public double peekHp = 0.7;
+	// ---- GV-15 missiles (IFV heavy RCWS) ----
+	/** Missiles in use, and the range band they are fired in (m; the RCWS lock reaches 256 blocks along the barrel). */
+	public boolean missiles;
+	public double missileMin = 50.0, missileMax = 240.0;
+
+	/**
+	 * GV-15: the infantry fighting vehicle with the heavy autocannon RCWS (user 11-03): autocannon to 220 m (CBC 200 m/s round, 2 rounds
+	 * a second, 100 a box), anti-tank missiles 50–240 m; a burst of 30 rounds before moving on, no reload cover (the box reloads, not a
+	 * round per shot); lower hull and weaker armour than the T-72 — no angled stance, it breaks contact earlier.
+	 */
+	public static GroundTacRules ifv() {
+		GroundTacRules r = new GroundTacRules();
+		r.rangeMax = 220.0;
+		r.rangePrefer = 160.0;
+		r.rangeMin = 40.0;
+		r.fireMin = 8.0;
+		r.scootShots = 30;
+		r.reloadTicks = 10;
+		r.gunHeight = 2.4;
+		r.eyeHeight = 2.8;
+		r.coverHeight = 2.9;
+		r.angleOffset = 0.0;
+		r.breakHp = 0.55;
+		r.missiles = true;
+		return r;
+	}
 }

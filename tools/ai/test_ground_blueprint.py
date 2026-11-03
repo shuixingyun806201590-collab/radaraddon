@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ground_blueprint as gb  # noqa: E402
+import ifv_blueprint as ifv  # noqa: E402
 
 JAVA_SPEC = gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunSpec.java"
 BODY = gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/body"
@@ -383,6 +384,38 @@ MUTATIONS = ["drop-right-track-cell", "core-faces-back", "flat-glacis", "cannon-
              "heavy-block-one-side", "short-gun", "hull-block-in-turret", "gun-one-low", "companion-off-mount"]
 
 
+def ifv_rows(build_src):
+    """GV-15: the IFV blueprint (heavy RCWS on the roof) passes its layout checks, is reproducible, and the build path treats it as rcws."""
+    rows = []
+    path = gb.REPO / ifv.NBT_REL
+    if not path.is_file():
+        return [(False, "ifv:file", str(ifv.NBT_REL))]
+    data = path.read_bytes()
+    plain, blocks = gb.decode(data)
+    rows += ifv.check(blocks, plain.get("gv"))
+    fresh = ifv.build_model()
+    rows.append((gb.encode(fresh, ifv.meta_for(fresh)) == data, "ifv:reproducible", "gen 输出 = 仓库 ifv.nbt"))
+    t72 = gb.decode((gb.REPO / gb.NBT_REL).read_bytes())[0].get("gv", {})
+    rows.append((plain["gv"].get("massAllKg", 1e9) < t72.get("massAllKg", 0), "ifv:lighter-than-t72", "比 T-72 轻（GV-1 驾驶表沿用 T72 偏保守）"))
+    blueprint_java = (gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundBlueprint.java").read_text(encoding="utf-8")
+    registry_java = (gb.REPO / "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundGunRegistry.java").read_text(encoding="utf-8")
+    rows.append(('gv.getString("kind")' in blueprint_java and '"rcws".equals(kind)' in blueprint_java, "ifv:java-kind", "GroundBlueprint 读 gv.kind"))
+    rows.append(("if (bp.rcws())" in build_src and "o.offset(bp.mount)" in build_src, "ifv:java-build",
+                 "GroundTankBuild：rcws 蓝图不粘胶不组炮，telYard = 武器站"))
+    rows.append(("fbp.rcws()) continue;" in registry_java, "ifv:java-registry", "火控注册表不给步战车挂 CBC 火控"))
+    # 轮式 6×6（中号轮胎一边 3 个，用户 11-03）：只拼方块 + 预览，AI 开轮胎要 GV-10
+    wpath = gb.REPO / ifv.W_NBT_REL
+    if not wpath.is_file():
+        return rows + [(False, "ifvw:file", str(ifv.W_NBT_REL))]
+    wdata = wpath.read_bytes()
+    wplain, wblocks = gb.decode(wdata)
+    rows += ifv.check_wheeled(wblocks, wplain.get("gv"))
+    wfresh = ifv.build_wheeled()
+    rows.append((gb.encode(wfresh, ifv.wheeled_meta(wfresh)) == wdata, "ifvw:reproducible", "gen 输出 = 仓库 ifv_wheeled.nbt"))
+    rows.append((wplain["gv"].get("massAllKg", 1e9) < t72.get("massAllKg", 0), "ifvw:lighter-than-t72", "比 T-72 轻"))
+    return rows
+
+
 def java_table():
     s = JAVA_SPEC.read_text(encoding="utf-8")
     m = re.search(r"T72_DEPRESSION = \{([^}]*)\}", s)
@@ -433,6 +466,7 @@ def main():
     rows += taov_schematic_rows()
     graft_src = GRAFT_JAVA.read_text(encoding="utf-8")
     rows += graft_rows(graft_src, build_src)
+    rows += ifv_rows(build_src)
     fails = [r for r in rows if not r[0]]
     for ok, n, info in rows:
         if a.verbose or not ok:

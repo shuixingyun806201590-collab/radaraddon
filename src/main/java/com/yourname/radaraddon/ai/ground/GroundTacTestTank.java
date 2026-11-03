@@ -7,6 +7,8 @@ public final class GroundTacTestTank {
 	public GroundTankBuild build;
 	public long shipId;
 	public int team;
+	/** GV-15: an IFV (heavy RCWS, {@code ifv} blueprint) instead of a T-72. */
+	public boolean ifv;
 	public double homeX, homeZ;
 	public long requestedAt, doneAt = -1;
 	public GroundTacUnit unit;

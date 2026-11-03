@@ -30,6 +30,8 @@ public final class GroundTacUnit {
 	public final GroundTactician tac;
 	public final GroundTacNav nav;
 	public final GroundTacGun gun;
+	/** GV-15: the IFV's heavy RCWS (null = the CBC turret above); when set it is the gun the tactician lays and fires. */
+	public final GroundRcwsGun rcws;
 	public final GroundTacDrivable drivable;
 	public final GroundPicture picture = new GroundPicture();
 	/** GV-11: health / hits / smoke / track repair of this hull. */
@@ -51,7 +53,18 @@ public final class GroundTacUnit {
 	 */
 	/** @param navBudget the server-wide GV-2 budget (firing-position candidates build their map chunk inside it) */
 	public GroundTacUnit(long shipId, int tacId, GroundNavPilot pilot, GroundTacRules rules, GroundGunEntry gunEntry, GroundNavBudget navBudget) {
+		this(shipId, tacId, pilot, rules, gunEntry, null, navBudget);
+	}
+
+	/** GV-15: an IFV — its heavy RCWS instead of a CBC turret. */
+	public GroundTacUnit(long shipId, int tacId, GroundNavPilot pilot, GroundTacRules rules, GroundRcwsGun rcws, GroundNavBudget navBudget) {
+		this(shipId, tacId, pilot, rules, null, rcws, navBudget);
+	}
+
+	private GroundTacUnit(long shipId, int tacId, GroundNavPilot pilot, GroundTacRules rules, GroundGunEntry gunEntry, GroundRcwsGun rcws,
+			GroundNavBudget navBudget) {
 		this.shipId = shipId;
+		this.rcws = rcws;
 		this.pilot = pilot;
 		this.tac = new GroundTactician(tacId, rules);
 		this.nav = new GroundTacNav(shipId, pilot);
@@ -123,7 +136,10 @@ public final class GroundTacUnit {
 		// GV-11: the sight sees through terrain as before and is blocked by the mod's optical smoke field; the crew reads health / hits
 		if (smokeSight == null || smokeSight.base != sight) smokeSight = new GroundOpticalSight(level, sight);
 		crew.update(level, sight, tac.rules, p.x, p.y, p.z, p.heading, gameTime);
-		if (gun.gunnery == null) {
+		if (rcws != null) {
+			rcws.hullHeading = p.heading;
+			tac.tick(p, obs, nObs, smokeSight, sightBudget, drivable, roads, net, member, rcws, nav, crew);
+		} else if (gun.gunnery == null) {
 			tac.tick(p, obs, nObs, smokeSight, sightBudget, drivable, roads, net, member, GroundTacNoGun.INSTANCE, nav, crew);
 		} else {
 			tac.tick(p, obs, nObs, smokeSight, sightBudget, drivable, roads, net, member, gun, nav, crew);
@@ -135,6 +151,11 @@ public final class GroundTacUnit {
 
 	/** One line for /radar_ai ground status (GV-5 command). */
 	public String status() {
+		if (rcws != null) {
+			return "船 " + shipId + " 步战车 " + tac.memory.mode.label + " " + tac.order.why + " 目标 " + tac.memory.targetId + " 机炮弹 " + rcws.ammo() + " 导弹 "
+					+ rcws.missiles() + "（已发 " + tac.missiles + "）武器站 " + rcws.blockReason() + " 导航 " + pilot.mode + " " + crew.status()
+					+ String.format(java.util.Locale.ROOT, " %.3f ms/拍", tac.msPerTick());
+		}
 		return "船 " + shipId + " " + tac.memory.mode.label + " " + tac.order.why + " 目标 " + tac.memory.targetId + " 弹 " + gun.ammo() + " 炮 " + gun.blockReason()
 				+ " 导航 " + pilot.mode + " " + crew.status() + " " + String.format(java.util.Locale.ROOT, "%.3f ms/拍", tac.msPerTick());
 	}

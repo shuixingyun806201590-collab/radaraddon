@@ -109,7 +109,12 @@ public final class GroundTankBuild {
 			} else if (step == 1) {
 				turn();
 			} else if (step == 2) {
-				glue();
+				if (bp.rcws()) {
+					// GV-15: the IFV's heavy RCWS is one block entity — nothing to glue, no turret to assemble
+					finish(true, "ship " + shipId + " IFV hull, heavy RCWS at " + (telYard == null ? "?" : telYard.toShortString()));
+				} else {
+					glue();
+				}
 			} else {
 				assemble();
 			}
@@ -170,6 +175,7 @@ public final class GroundTankBuild {
 		}
 		shipId = VsPhysics.shipId(ship);
 		telYard = BlueprintBlockNbt.toShipyardPos(ship, center, center);
+		if (bp.rcws()) telYard = BlueprintBlockNbt.toShipyardPos(ship, center, o.offset(bp.mount));   // GV-15: the heavy RCWS, not the hull cell under it
 		VS2ShipOps.renameShip(ship, "ai_ground_" + bp.name + "_" + shipId);
 		restampData();
 		step = 1;

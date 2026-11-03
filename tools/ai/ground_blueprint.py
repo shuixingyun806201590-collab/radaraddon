@@ -793,8 +793,11 @@ def preview_solids(blocks, az, el):
     return solids + gun_boxes(az, el)
 
 
-def render(blocks, path, view, az=0.0, el=0.0, size=(900, 560), title=""):
-    """z 缓冲光栅化（2× 超采样）+ 按面编号描边。view = (偏航, 俯仰, 像素/米, 光照方向)。"""
+def render(blocks, path, view, az=0.0, el=0.0, size=(900, 560), title="", solids=None):
+    """z 缓冲光栅化（2× 超采样）+ 按面编号描边。view = (偏航, 俯仰, 像素/米, 光照方向)。
+
+    solids：可选的实体表，替代 preview_solids(blocks, az, el)；每项 (颜色名, 顶点) = 8 角盒，或 (颜色名, 顶点, 面表) = 凸多面体
+    （面 = 顶点序号的凸多边形，如 16 边形轮胎侧面），GV-15 轮式步战车预览用。"""
     import numpy as np
     from PIL import Image, ImageDraw
     ss = 2
@@ -817,13 +820,15 @@ def render(blocks, path, view, az=0.0, el=0.0, size=(900, 560), title=""):
     col[:] = (236, 238, 232)
     fid = np.full((H, W), -1, dtype=np.int64)
     face_no = 0
-    for name, corners in preview_solids(blocks, az, el):
+    for item in (preview_solids(blocks, az, el) if solids is None else solids):
+        name, corners = item[0], item[1]
+        faces = item[2] if len(item) > 2 else FACES_IDX
         base = np.array(COLORS.get(name, (150, 150, 150)), dtype=float)
-        ctr = [sum(p[i] for p in corners) / 8 for i in range(3)]
-        for idx in FACES_IDX:
+        ctr = [sum(p[i] for p in corners) / len(corners) for i in range(3)]
+        for idx in faces:
             q = [corners[i] for i in idx]
             u = [q[1][i] - q[0][i] for i in range(3)]
-            v = [q[3][i] - q[0][i] for i in range(3)]
+            v = [q[-1][i] - q[0][i] for i in range(3)]
             n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
             fc = [sum(p[i] for p in q) / 4 for i in range(3)]
             if sum(n[i] * (fc[i] - ctr[i]) for i in range(3)) < 0:
@@ -837,7 +842,7 @@ def render(blocks, path, view, az=0.0, el=0.0, size=(900, 560), title=""):
             pts = [cam(x) for x in q]
             sc = [(W / 2 + x * scale, H * 0.62 - y * scale, d) for x, y, d in pts]
             face_no += 1
-            for tri in ((sc[0], sc[1], sc[2]), (sc[0], sc[2], sc[3])):
+            for tri in [(sc[0], sc[k], sc[k + 1]) for k in range(1, len(sc) - 1)]:
                 (x0, y0, d0), (x1, y1, d1), (x2, y2, d2) = tri
                 den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
                 if abs(den) < 1e-9:

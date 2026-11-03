@@ -41,9 +41,11 @@ DUEL = [f"tac_duel_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2,
 HARD = [f"tac_hard_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
 # GV-14 (user 11-03 "给他做视觉系统，难度只做最高"): no intel, only what the crew sees and hears
 VISION = ["vis_front", "vis_behind", "vis_behind_fire", "vis_bush", "vis_open30", "vis_engine"]
+# GV-15 (user 11-03 "步战车 … 重型机炮武器站 … 导弹和机炮"): the IFV with the heavy RCWS
+IFV = ["ifv_foot", "ifv_runner", "ifv_vehicle"] + [f"ifv_duel_s{s}" for s in (1, 2, 3)]
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
-SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"]
+SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
 ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY
 GATES = [
     *[(s, "blockedShots", "<=", 0, "被视线遮挡时不开火（开火瞬间真实地形视线必须通）") for s in ALL],
@@ -181,6 +183,17 @@ GATES = [
     ("vis_engine", "detectT", "<=", 18.0, "背后开来的车：160 m 听到引擎（15 s），转头就看见"),
     ("vis_engine", "firstShotT", ">=", 0.0, "背后开来的车：必须开火"),
     ("vis_engine", "firstShotT", "<=", 26.0, "转炮塔后 26 s 内开火"),
+    # GV-15 IFV: heavy RCWS — autocannon at persons (lead solved with the game's GunPodBallistics), missiles at hulls
+    ("ifv_foot", "firstShotT", "<=", 5.0, "步战车对 160 m 站着的人：5 s 内机炮开火"),
+    ("ifv_foot", "hits", ">=", 3, "机炮命中 ≥ 3"),
+    *[(s, "missiles", "<=", 0, "对步兵不发反坦克导弹") for s in ["ifv_foot", "ifv_runner"]],
+    *[(s, "missileOrderFoot", "<=", 0, "规划层从不对步兵要导弹") for s in ["ifv_foot", "ifv_runner"]],
+    ("ifv_runner", "hitRate", ">=", 0.3, "120 m 横跑 5 m/s 的人：机炮算提前量，命中率 ≥ 30%"),
+    ("ifv_vehicle", "missiles", ">=", 1, "对车辆发射导弹"),
+    ("ifv_vehicle", "missileHits", ">=", 1, "导弹锁定车体并命中"),
+    ("ifv_vehicle", "outcome", ">=", 1, "导弹 + 机炮打掉 200 m 横穿的车"),
+    *[(s, "outcome", ">=", 1, "步战车对正常敌坦克（4 s 装填、4 发打死）：先打掉") for s in ["ifv_duel_s1", "ifv_duel_s2", "ifv_duel_s3"]],
+    *[(s, "missileHits", ">=", 1, "对坦克用导弹（机炮打坦克 10 发才顶 1 发）") for s in ["ifv_duel_s1", "ifv_duel_s2", "ifv_duel_s3"]],
 ]
 # 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -255,6 +268,13 @@ MUTANTS = [
      [("vis_engine", "detectT"), ("vis_engine", "firstShotT"), ("vis_engine", "shots")]),
     ("听到就当看见（对着声音开炮）", "GroundSense.java", "		t.obsTick = now;   // its candidate is in the feed: the predicted-position check (step 3) must not judge the made-up spot\n",
      "		t.obsTick = now;\n		t.seenTick = now;\n", "tac_still_1", [("unit", "heard_not_visible")]),
+    # GV-15 IFV
+    ("步战车不发导弹", "GroundPlanner.java", "o.missile = rules.missiles && visible && lane && t.kind != GroundTrack.FOOT && r >= rules.missileMin && r <= rules.missileMax;",
+     "o.missile = false;", "ifv_vehicle,ifv_duel_s1", [("ifv_vehicle", "missiles"), ("ifv_vehicle", "missileHits"), ("ifv_duel_s1", "missileHits")]),
+    ("对步兵也要导弹", "GroundPlanner.java", "lane && t.kind != GroundTrack.FOOT && r >= rules.missileMin", "lane && r >= rules.missileMin", "ifv_foot",
+     [("ifv_foot", "missileOrderFoot")]),
+    ("机炮不算提前量", "../../../rcws/GunPodBallistics.java", "RcwsBallistics.Vec3d tv = targetVelPerTick == null ? RcwsBallistics.Vec3d.ZERO : targetVelPerTick;",
+     "RcwsBallistics.Vec3d tv = RcwsBallistics.Vec3d.ZERO;", "ifv_runner", [("ifv_runner", "hitRate")]),
     ("危险区不交给寻路", "GroundTactician.java", "nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);", "", "tac_break",
      [("tac_break", "avoids")]),
 ]
@@ -266,6 +286,8 @@ def sources(overrides=None):
     files += [overrides.get(p.name, p) for p in sorted(chain.NAV.glob("*.java"))] + [chain.BRIDGE, gv1.HULL, gv1.BENCH] + sorted(chain.HARNESS.glob("*.java")) + [chain.CHAIN]
     files += [GUN / f"{n}.java" for n in gv3.PURE] + [FC / f"{n}.java" for n in gv3.FC_FILES]
     files += [overrides.get(p.name, p) for p in sorted(TAC.glob("*.java"))]
+    # GV-15: the RCWS autocannon ballistics (pure) the IFV bench lays its rounds with, as the game does
+    files += [overrides.get(n, SRC / "rcws" / n) for n in ("GunPodBallistics.java", "RcwsBallistics.java")]
     files.append(BENCH)
     return files
 
