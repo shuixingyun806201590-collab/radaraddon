@@ -18,3 +18,9 @@
 
 ## 结果
 离线测试 14 项通过；Forge 编译未跑（容器无库），实机待验。
+
+## Windows 构建复核（GPT，2026-11-03）
+- 源码：整合线 f1f391c6；Java 17、Forge 47.2.0、离线 reobfJar 成功，无需修改接口。
+- 独立产物：tools/probe/radarprobe/build/libs/radar-probe-1.0.0.jar，33606 字节；SHA256 843B8D03EBC26F8041DB1A6A9E5B0979720C68079839A788767E653E1B59B26A。CRC、版本1.0.0、客户端可缺省元数据与主包隔离检查通过。
+- test_radar_probe.py：14 项通过。主包单独 reobf/seal 成功，未包含探针类。
+- 用户指定探针只复制桌面：C:/Users/3k9s/Desktop/radar-probe-1.0.0.jar，已复制并核对哈希，未部署。服务端启动、客户端不装入服、实际弹药时间线及血量回执均运行待验。海猴仅替换主模组。
