@@ -52,4 +52,5 @@
 - 道路隧道（用户："隧道那个也一起做了吧"）：`campaign/road/RoadDeck`（按区块存中心线采样的路面高度，纯类）；`CampaignRoadBuilder.mark` 标路格时登记、`reset` 清（这两处与 integrate 逐字相同，隧道在 integrate 上也是普通 GROUND 段，`line.y` = 路面上方第一格）；`CampaignRoadQuery.deckY`；`GroundTerrainLevel.classify` 对 ROAD 格：顶比路面高出车身且路面上方 3 格无碰撞 → 用路面（`GroundColumnFloor.roadSurface`），BRIDGE 格不动。单元：`road-*` 6 例、`deck-*` 5 例（`ColumnFloorCheck`，`test_ground_nav` 编进 RoadDeck）；`road_checks.py` 435 项 / 变异 21/21 过。视线仍按高度图：隧道里沿洞看过去会被山挡（粗检），车自身高度已由 `ownGround` 处理。
 - 仍不做：堡垒废墟城门过梁（整块，仍是障碍）；地面上的静止 VS 船 / 残骸不在地形图里（只有测试车之间互相避让）。
 - GV-16c 离线结果（`7adbde81`）：`test_ground_nav` 83/83（含 22 个 column / road / deck 单元）、`test_ground_tac` 774、`test_ground_campaign` 126、`test_ground_chain` 238、`road_checks` 435 / 变异 21/21；javac 改动文件无新错误。运行待验，未部署。
+- 堡垒废墟（integrate `CityFort`）：城门门洞 3 格宽，车 5 / 7 格宽，过梁不是瓶颈（已提建议任务：加宽门洞）。三个缺口也进不去：墙外壕沟底比地面低 2 格、缺口墙顶比壕沟底高 2 格，V 形缺口底宽 3–5 格、两侧约 42°。要进得做"破口坡道"（≥ 9 宽、每格高差 ≤ 1、填平壕沟），代码只在 integrate 上；用户 11-03 选"先不做"。
 
