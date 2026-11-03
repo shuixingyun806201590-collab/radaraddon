@@ -14,7 +14,7 @@ public final class ProbeCommands {
 		d.register(Commands.literal("radarprobe").requires(s -> s.hasPermission(2))
 				.then(Commands.literal("status").executes(c -> {
 					c.getSource().sendSuccess(() -> Component.literal("[radarprobe] tracked=" + ProbeEvents.tracked() + " " + ProbeWriter.status()
-							+ " folder=" + ProbeWriter.folder()), false);
+							+ " folder=" + ProbeWriter.folder() + " " + ProbeHotfix.status()), false);
 					return 1;
 				}))
 				.then(Commands.literal("mark").then(Commands.argument("text", StringArgumentType.greedyString()).executes(c -> {

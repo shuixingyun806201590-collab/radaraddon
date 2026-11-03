@@ -23,6 +23,8 @@ public final class ProbeTrack {
 	int impactsCancelled;
 	String lastImpact = "";
 	int starts;
+	/** Early Warning blasts (DestructionExplosion): their blocks are settled by its own destruction service. */
+	int serviceStarts;
 	int startsCancelled;
 	int detonates;
 	int blocks;
@@ -48,7 +50,10 @@ public final class ProbeTrack {
 	String verdict(Entity.RemovalReason reason) {
 		if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER) return "UNLOADED";
 		if (reason == Entity.RemovalReason.CHANGED_DIMENSION) return "DIMENSION";
-		if (starts > startsCancelled) return detonates > 0 || blocks > 0 || hurts > 0 ? "BURST" : "BURST_NO_EFFECT_SEEN";
+		if (starts > startsCancelled) {
+			if (detonates > 0 || blocks > 0 || hurts > 0) return "BURST";
+			return serviceStarts > 0 ? "BURST_EW_SERVICE" : "BURST_NO_EFFECT_SEEN";
+		}
 		if (startsCancelled > 0) return "START_CANCELLED";
 		if (terminalTick >= 0) return "TERMINAL_NO_START";
 		if (reason == Entity.RemovalReason.KILLED) return "KILLED";

@@ -75,6 +75,10 @@ def summary(events, type_filter=None, show=8):
         lines.append(f"Early Warning diagnostic lines: {len(logs)}")
         for k, n in c.most_common(12):
             lines.append(f"  {n:4d}  {k}")
+    hf = [e for e in events if e.get("ev") == "hotfix_blast_point"]
+    if hf:
+        lines.append(f"HF-1 hotfix kept {len(hf)} world blast points (would have been sent ~2.7e7 away); ships "
+                     + ", ".join(sorted({str(e.get('ship')) for e in hf})))
     marks = [e for e in events if e.get("ev") == "mark"]
     for m in marks:
         lines.append(f"mark: {m.get('text')} @ {m.get('pos')}")

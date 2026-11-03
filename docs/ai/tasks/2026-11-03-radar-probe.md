@@ -24,3 +24,10 @@
 - 独立产物：tools/probe/radarprobe/build/libs/radar-probe-1.0.0.jar，33606 字节；SHA256 843B8D03EBC26F8041DB1A6A9E5B0979720C68079839A788767E653E1B59B26A。CRC、版本1.0.0、客户端可缺省元数据与主包隔离检查通过。
 - test_radar_probe.py：14 项通过。主包单独 reobf/seal 成功，未包含探针类。
 - 用户指定探针只复制桌面：C:/Users/3k9s/Desktop/radar-probe-1.0.0.jar，已复制并核对哈希，未部署。服务端启动、客户端不装入服、实际弹药时间线及血量回执均运行待验。海猴仅替换主模组。
+
+## HF-1 热补丁（1.1.0，用户 11-03"先用纯服务端 jar 打个补丁，继续检测"）
+- 分支 `feat/probe-hotfix-wp1`。线上 Early Warning（a9742c93 起）`BlastWorldPoint.worldOrNull` 与 WP-1 修前相同、未 seal/混淆。
+- 探针加 Mixin（字符串目标、HEAD、remap=false、require=0、配置 required=false），反射调 `ProbeHotfix.blastPoint`：点不在被点名船的船坞盒（2 格余量）内 → 原样返回（世界点不再被甩到 2.7e7）；真船坞点 / 无船 / 无盒 / 开关关 → 原方法。每次拦下写 `hotfix_blast_point`；`/radarprobe status` 显示 checked/caught；`hotfixBlastPoint=false` 关闭。
+- 本模组爆炸的结论改为 `BURST_EW_SERVICE`（拆块看 `[weapon-destruction]` 行），不再误报"没见效果"。
+- 验收：服务端只换探针 1.1.0；打防空弹空爆，`hotfix_blast_point` 行出现且对应 `[weapon-destruction] blast` 坐标正常。Early Warning 部署 WP-1 后补丁不再触发，可关。
+- 离线：`test_radar_probe.py` 25 项通过（真实 ProbeHotfix + 桩）；Forge 编译未跑。
