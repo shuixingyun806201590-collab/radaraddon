@@ -58,6 +58,8 @@ public final class CityPlan {
     public int fortX, fortZ, fortFloor, fortPath;
     /** Each column's level under the fort and its ditch (it follows the hill). */
     public final java.util.Map<Long, Integer> fortLevel = new java.util.HashMap<>();
+    /** CITY-17: the town's railway station (its track's outer end is where the railway goes on), null when none fitted. */
+    public CityStation station;
 
     public static final class Street {
         public final int kind;

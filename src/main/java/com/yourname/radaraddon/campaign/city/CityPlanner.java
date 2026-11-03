@@ -157,13 +157,14 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 20;  // CITY-16: junctions paved, step slabs network-wide, masonry faces, doors over a drop walled up, radius 120 (CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 21;  // CITY-17: a railway station in every town (CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
         waterDistance();
         identity(seed);
         if (kind == CityIdentity.FORTRESS && !p.mut(CityParams.MUT_NO_IDENTITY)) fortSite(entry);   // CITY-11: its ground kept from the streets
+        stationSite(entry);                                      // CITY-17: the station's ground too
         CityPlan.Street main = mainStreet(entry);
         if (main == null) { plan.log.add("no main street (water or edge at the centre)"); return; }
         int hw = p.mut(CityParams.MUT_NARROW) ? 2 : p.streetHalf;
@@ -196,6 +197,7 @@ public final class CityPlanner {
             havenAlong(quays, hw);
         }
         else if (!p.mut(CityParams.MUT_NO_WATERFRONT)) waterfronts(hw, quays, far);
+        station();                                               // CITY-17: before the landmarks and houses take the frontage
         placeSpecial(1, hw);                                     // CITY-9: a tower mill and a water tower, before the houses take the frontage
         placeSpecial(2, hw);
         if (!p.mut(CityParams.MUT_NO_IDENTITY)) identityWorks(hw);   // CITY-11: what this kind of town has and shows from afar
@@ -206,6 +208,19 @@ public final class CityPlanner {
             lots(main, hw, true, centre, false, true);
             for (CityPlan.Street b : sides) lots(b, hw, false, -1, false, true);
             for (CityPlan.Street b : cross) lots(b, hw, false, -1, false, true);
+            landmarksOnly = false;
+        }
+        // CITY-17: the church takes its frontage first, near the square (a pass of lots for it alone: on the main street within half
+        // the town, then any street within three fifths). Its one design is 36 wide; left to the house lots it found no room once a
+        // station's ground had shortened a side street and every block after it changed.
+        if (!p.mut(CityParams.MUT_NO_LANDMARKS) && !riverTown) {
+            landmarksOnly = true;
+            huntR = 0.5;
+            lots(main, hw, true, centre, false, true);
+            huntR = 0.6;
+            for (CityPlan.Street b : sides) if (churches > 0) lots(b, hw, false, -1, false, true);
+            for (CityPlan.Street b : cross) if (churches > 0) lots(b, hw, false, -1, false, true);
+            huntR = 0;
             landmarksOnly = false;
         }
         if (navalStreet != null) lots(navalStreet, hw, false, -1, naval);
@@ -303,6 +318,7 @@ public final class CityPlanner {
     private boolean wet(int x, int z) {
         if (!spanDeck.isEmpty() && spanDeck.contains(CityPlan.cell(x, z))) return false;   // CITY-8: a bridge's deck (its parapets stay water)
         if (!fortZone.isEmpty() && fortZone.contains(CityPlan.cell(x, z))) return true;   // CITY-11: the fort ruin's ground is not the town's
+        if (!stationZone.isEmpty() && stationZone.contains(CityPlan.cell(x, z))) return true;   // CITY-17: nor the station's
         if (!plan.ponds.isEmpty() && plan.ponds.contains(CityPlan.cell(x, z))) return (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
         return t.wet(x, z) || (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
     }
@@ -1215,6 +1231,7 @@ public final class CityPlanner {
     private String landmark(CityPlan.Street st, int i, boolean main, boolean harbour, int centre, boolean infill) {
         if (p.mut(CityParams.MUT_NO_LANDMARKS) || harbour) return null;
         double r = Math.hypot(st.x[i] - cx, st.z[i] - cz) / p.radius;
+        if (huntR > 0) return churches > 0 && r < huntR ? CityHouses.ofKind(rng, "church") : null;
         if (main) {
             int off = centre >= 0 ? Math.abs(i - centre) : 999;
             if (tramStops == 2 && off > p.plaza + 2 && off < p.plaza + 24) return CityHouses.ofKind(rng, "tram");
@@ -1644,6 +1661,114 @@ public final class CityPlanner {
         double vx = cx - bx, vz = cz - bz;
         if (Math.abs(vx) >= Math.abs(vz)) { fortNx = vx > 0 ? 1 : -1; fortNz = 0; } else { fortNx = 0; fortNz = vz > 0 ? 1 : -1; }
         for (int[] o : CityFort.ZONE) fortZone.add(CityPlan.cell(bx + o[0], bz + o[1]));
+    }
+
+    /** CITY-17: the station's site (null: none) and its ground, kept from the streets until it is built (like the fort's). */
+    private CityStation station;
+    private final Set<Long> stationZone = new HashSet<>();
+
+    /**
+     * CITY-17 (user 11-03 "城市也要增加一个必定有的建筑 火车站" / "铁路 差不多就在公路附近"): every town's terminus, sited before
+     * the streets. Its track runs on a compass axis out to the town's edge (the outer end 2 past the rim), parallel to the way the
+     * road comes in where it can be (the line leaves beside the road), 16 or more off the main street's line through the centre and
+     * clear of the plaza; the building on the side toward that line. Each candidate's ground: dry, free, within the town (the line's
+     * corridor up to 3 past the rim), its platform level the median ground of the platform and building, every column within
+     * {@code STATION_CUT} below and {@code STATION_FILL} above. Best: the axis nearest the road's way in, then the least earthwork,
+     * then nearest the main street. Tried again on any axis, then with deeper cuts, before the town goes without one.
+     */
+    static final int STATION_CUT = 9, STATION_FILL = 6;
+    private void stationSite(double entry) {
+        if (p.mut(CityParams.MUT_NO_STATION)) return;
+        double ex = Math.cos(entry), ez = Math.sin(entry);
+        for (int pass = 0; pass < 3 && station == null; pass++) {
+            double best = Double.MAX_VALUE;
+            CityStation pick = null;
+            int cut = pass < 2 ? STATION_CUT : STATION_CUT + 6, fill = pass < 2 ? STATION_FILL : STATION_FILL + 3;
+            for (int[] u : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                double align = u[0] * ex + u[1] * ez;
+                if (pass == 0 && align < 0.6) continue;              // first: the line leaves where the road comes in
+                int px = -u[1], pz = u[0];
+                for (int c = -(p.radius - 24); c <= p.radius - 24; c += 2) {
+                    if (Math.abs(c) < 16) continue;                     // clear of the main street's line (and the road's way in)
+                    int s = c > 0 ? -1 : 1;                             // the building toward the main street
+                    double along = Math.sqrt((double) p.radius * p.radius - (double) c * c);
+                    int aOuter = (int) Math.round(along) + 2;
+                    int ox = cx + u[0] * (aOuter - CityStation.LENGTH) + px * c, oz = cz + u[1] * (aOuter - CityStation.LENGTH) + pz * c;
+                    CityStation st = new CityStation(ox, oz, u[0], u[1], px * s, pz * s, 0);
+                    // ground: dry, free, inside; the platform level from the platform's and building's ground
+                    List<Integer> lv = new ArrayList<>();
+                    boolean ok = true;
+                    for (int a = CityStation.A_MIN; a <= CityStation.LENGTH && ok; a++)
+                        for (int b = CityStation.B_MIN; b <= CityStation.B_MAX && ok; b++) {
+                            if (!CityStation.in(a, b)) continue;
+                            int x = st.x(a, b), z = st.z(a, b);
+                            double d = Math.hypot(x - cx, z - cz), off = Math.abs((x - cx) * ez - (z - cz) * ex);
+                            boolean corridor = a > CityStation.WIDE_END;
+                            if (d > p.radius + (corridor ? 3 : 0) || t.wet(x, z) || t.blocked(x, z) || fortZone.contains(CityPlan.cell(x, z))
+                                    || d < p.plaza + 14 || off < 12) { ok = false; break; }
+                            if (!corridor && b >= 2) lv.add(t.ground(x, z));
+                        }
+                    if (!ok || lv.isEmpty()) continue;
+                    java.util.Collections.sort(lv);
+                    int f = lv.get(lv.size() / 2) + 1;
+                    double work = 0;
+                    for (int a = CityStation.A_MIN; a <= CityStation.LENGTH && ok; a++)
+                        for (int b = CityStation.B_MIN; b <= CityStation.B_MAX && ok; b++) {
+                            if (!CityStation.in(a, b)) continue;
+                            int gr = t.ground(st.x(a, b), st.z(a, b)), top = a >= 0 && b >= -1 && b <= 1 ? f - 3 : f - 1;
+                            if (gr - top > cut || top - gr > fill) ok = false;
+                            work += Math.abs(gr - top);
+                        }
+                    if (!ok) continue;
+                    double score = (1 - align) * 4000 + work + Math.abs(c) * 2;
+                    if (score < best) { best = score; pick = new CityStation(ox, oz, u[0], u[1], px * s, pz * s, f); }
+                }
+            }
+            station = pick;
+        }
+        if (station == null) { plan.log.add("no site for the station"); return; }
+        stationZone.addAll(station.zone());
+    }
+
+    /** CITY-17: the station built on its site (after the streets, before the houses), a paved path from its forecourt to a street. */
+    private void station() {
+        if (station == null) return;
+        CityStation.Built b = station.build(plan, (x, z) -> t.ground(x, z));
+        for (Map.Entry<Long, Integer> e : b.surface.entrySet()) { taken.add(e.getKey()); h.put(e.getKey(), e.getValue()); fixed.put(e.getKey(), e.getValue()); }
+        // the shortest way over free ground from the forecourt's edge to a street, paved with even steps toward the street's level
+        Map<Long, Long> from = new HashMap<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        q.add(b.doorOut);
+        from.put(b.doorOut, b.doorOut);
+        long end = Long.MIN_VALUE;
+        while (!q.isEmpty() && end == Long.MIN_VALUE) {
+            long c = q.poll();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : CityAngled.STEP) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                if (from.containsKey(m)) continue;
+                if (plan.street.containsKey(m)) { from.put(m, c); end = m; break; }
+                if (stationZone.contains(m) || !inside(x + d[0], z + d[1]) || t.wet(x + d[0], z + d[1]) || t.blocked(x + d[0], z + d[1]) || taken.contains(m) || lots.contains(m) || from.size() > 6000) continue;
+                from.put(m, c);
+                q.add(m);
+            }
+        }
+        int path = 0;
+        if (end != Long.MIN_VALUE) {
+            List<Long> cells = new ArrayList<>();
+            for (long c = from.get(end); c != b.doorOut; c = from.get(c)) cells.add(c);   // street side first
+            java.util.Collections.reverse(cells);                                        // forecourt side first
+            int lev = station.floor - 1, street = plan.street.get(end), n = cells.size();
+            for (int k = 0; k < n; k++) {
+                int left = n - k;   // cells still to go to the street
+                int want = lev + Integer.signum(street - lev) * Math.max(0, Math.abs(street - lev) - (left - 1));
+                lev = Math.abs(want - lev) > 1 ? lev + Integer.signum(want - lev) : want;
+                pave(cells.get(k), lev);
+            }
+            path = n;
+        }
+        plan.station = station;
+        plan.log.add("station at " + (station.ox - cx) + "," + (station.oz - cz) + " heading " + station.ux + "," + station.uz + ", platform level " + station.floor + ", path " + (end == Long.MIN_VALUE ? "none" : path) + " to a street");
     }
 
     /** Angle between two directions, 0 to pi. */
@@ -3114,6 +3239,8 @@ public final class CityPlanner {
 
     /** CITY-8 river towns: a pass of lots that places only the landmarks still missing. */
     private boolean landmarksOnly;
+    /** CITY-17: that pass for the church alone, within this fraction of the radius (0: off). */
+    private double huntR;
 
     /** Cells of the turned houses (CITY-8): they stand wall to wall with each other, a gap of one to the compass lots. */
     private final Set<Long> angledLots = new HashSet<>();

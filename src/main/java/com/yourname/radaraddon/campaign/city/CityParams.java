@@ -50,7 +50,9 @@ public final class CityParams {
             /** CITY-15: turned houses left as empty shells (floors but no stair, no furniture) and back doors kept onto walls. */
             MUT_EMPTY_HOUSES = 20,
             /** CITY-16: streets joined as laid - pockets of earth at junctions, rises without slabs, earth faces under raised streets and lots. */
-            MUT_ROUGH_JOINS = 21;
+            MUT_ROUGH_JOINS = 21,
+            /** CITY-17 (user 11-03 "城市也要增加一个必定有的建筑 火车站"): no railway station. */
+            MUT_NO_STATION = 22;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */

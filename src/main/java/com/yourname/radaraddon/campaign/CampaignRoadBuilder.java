@@ -9,6 +9,7 @@ import com.yourname.radaraddon.campaign.road.RoadKind;
 import com.yourname.radaraddon.campaign.road.RoadLine;
 import com.yourname.radaraddon.campaign.road.RoadMask;
 import com.yourname.radaraddon.campaign.road.RoadParams;
+import com.yourname.radaraddon.campaign.road.RoadSeams;
 import com.yourname.radaraddon.campaign.road.RoadSection;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.core.BlockPos;
@@ -59,13 +60,43 @@ final class CampaignRoadBuilder {
      * meets a kept block is dropped quietly - it never marks the section blocked or registers an obstacle.
      */
     void repair(int edgeId, int section) {
-        if (maintenance.add(((long) edgeId << 32) | (section & 0xffffffffL))) { pending.add(edgeId); pending.add(section); }
+        long k = ((long) edgeId << 32) | (section & 0xffffffffL);
+        seams.remove(k);   // a crater repair lays the whole section
+        if (maintenance.add(k)) { pending.add(edgeId); pending.add(section); }
     }
 
-    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet maintenance = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+    /**
+     * RD-9 (user 11-03 "把已建好的路接缝补半砖也做了"): lays a done section again in its seam band only ({@link RoadSeams#ops}:
+     * columns on or beside another road's hard width), after the road it meets was built or for an existing world's one-time pass.
+     * Like a crater repair it is maintenance: a kept block drops it quietly. Returns whether it was queued.
+     */
+    boolean seam(int edgeId, int section) {
+        long k = ((long) edgeId << 32) | (section & 0xffffffffL);
+        if (!maintenance.add(k)) return false;
+        seams.add(k);
+        pending.add(edgeId);
+        pending.add(section);
+        return true;
+    }
+
+    /** RD-9: an existing world's one-time pass: every done section near a junction lays its seam band again. Returns how many. */
+    int sweepSeams(RoadGraph g) {
+        if (g == null || params.mut(RoadParams.MUT_NO_SEAM_REPAIR)) return 0;
+        int n = 0;
+        for (long q : RoadSeams.junctions(g, params, id -> line(g.edge(id)))) if (seam((int) (q >>> 32), (int) q)) n++;
+        return n;
+    }
+
+    /** Seam passes still queued (RD-9; the one-time pass of a zone is recorded once none is left). */
+    int seamsPending() {
+        return seams.size();
+    }
+
+    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet maintenance = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(), seams = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 
     void reset(RoadGraph g) {
         maintenance.clear();
+        seams.clear();
         pending.clear();
         lines.clear();
         stopWhy.clear();
@@ -155,9 +186,15 @@ final class CampaignRoadBuilder {
                 if (!loaded(l, line, section)) { cursor += 2; continue; }
                 List<int[]> ops = new ArrayList<>();
                 // round 10: dressing sees every planned road of the zone, not only its own
-                boolean ok = RoadSection.ops(line, section, params, RoadGroundProbe.forEdge(ground, g, e.id, params), e.id * 977L + zone, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
+                RoadGroundProbe probe = RoadGroundProbe.forEdge(ground, g, e.id, params);
+                com.yourname.radaraddon.campaign.road.RoadOps sink = (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral});
+                long key = ((long) edgeId << 32) | (section & 0xffffffffL);
+                // RD-9: a seam pass lays only the band where this road meets another
+                boolean ok = seams.contains(key) ? RoadSeams.ops(line, section, params, probe, e.id * 977L + zone, sink)
+                        : RoadSection.ops(line, section, params, probe, e.id * 977L + zone, sink);
                 removeAt(cursor);
-                if (!ok && maintenance.remove(((long) edgeId << 32) | (section & 0xffffffffL))) continue;
+                if (!ok) seams.remove(key);
+                if (!ok && maintenance.remove(key)) continue;
                 if (!ok) {
                     e.blockedSections++;
                     blockedTotal++;
@@ -211,9 +248,15 @@ final class CampaignRoadBuilder {
             }
             if (curOps == null) continue;
             if (curIndex >= curCount) {
-                maintenance.remove(((long) curEdge << 32) | (curSection & 0xffffffffL));
+                long key = ((long) curEdge << 32) | (curSection & 0xffffffffL);
+                boolean first = !maintenance.remove(key) && !isDone(e, curSection);
+                seams.remove(key);
                 wakeLeaves(l, line, curSection);
                 setDone(e, curSection);
+                // RD-9: built for the first time, the section asks the done sections of the roads round it to lay their seam again (they
+                // were built before this one: no slab across to it, maybe a junction column at their own height that this road holds)
+                if (first && !params.mut(RoadParams.MUT_NO_SEAM_REPAIR))
+                    for (long q : RoadSeams.partners(g, params, curEdge, curSection, id -> line(g.edge(id)))) seam((int) (q >>> 32), (int) q);
                 mark(line, curSection);
                 dirty[0] = true;
                 curOps = null;

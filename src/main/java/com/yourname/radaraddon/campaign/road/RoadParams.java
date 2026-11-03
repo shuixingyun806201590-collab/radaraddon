@@ -224,7 +224,10 @@ public final class RoadParams {
             MUT_SAMPLE_STEPS = 40,
             /** RD-8 (user 11-03 "把路口两条路高度不同的台阶也做了"): RD-7's junctions again: both roads lay a column their hard widths
              *  share (the later one wins, at its own height) and no step slab where either column lies on another road's hard width. */
-            MUT_NO_JUNCTION_MERGE = 41;
+            MUT_NO_JUNCTION_MERGE = 41,
+            /** RD-9 (user 11-03 "把已建好的路接缝补半砖也做了"): a road built before the other road at its junction is never laid again
+             *  there (no seam pass when the other road's section is built, no one-time pass over an existing world). */
+            MUT_NO_SEAM_REPAIR = 42;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {
