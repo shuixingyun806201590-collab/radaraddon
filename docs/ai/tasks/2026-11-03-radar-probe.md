@@ -36,3 +36,9 @@
 - 源码0c481632；Java17/Forge47.2.0，独立离线reobfJar成功，无代码修正。test_radar_probe.py共25项通过；CRC、1.1.0版本、MixinConfigs入口及ProbeHotfix/目标Mixin类检查通过。
 - 产物38739字节，SHA256 45CD0E2A83E895ADBE6710DE6BB4541789B2645C3365BAED73C6527C9F26ED4A；已复制C:/Users/3k9s/Desktop/radar-probe-1.1.0.jar，未装入mods。旧桌面1.0.0保留。
 - 用户随后要求构建主包：0.1.5.4@0c481632已覆盖海猴，含WP1正式修复；主包未混入探针。专用服未同步；探针实际织入、checked/caught计数、联机与爆炸行为仍运行待验。
+
+## Windows 1.1.3 构建交付（GPT，2026-11-04）
+- 源码：integrate-20261014@5226c679；Java17/Forge47.2.0，独立 reobfJar --offline 成功，无源码修改。
+- test_radar_probe.py：46 项通过（含 HF-1/HF-2、TAOV 识别、近炸扫掠/起爆距离）；测试脚本末尾 Forge NOT_RUN 仅指脚本自身，独立 Forge 构建已通过。
+- 产物 radar-probe-1.1.3.jar，50157 字节；SHA256 6902EFC32005BDA9FF1A5A16DE0703ECC627144CE62C5D14A9894D36B8D748CE。CRC、版本、两个 Mixin 入口、近炸观察类及主包隔离检查通过。
+- 已复制到 C:/Users/3k9s/Desktop/radar-probe-1.1.3.jar 并核对哈希。保留桌面旧版本；未部署、未重建或替换主包。服务端重启、热补丁织入、fuze_watch 实际回执仍运行待验。
