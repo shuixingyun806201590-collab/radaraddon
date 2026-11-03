@@ -78,10 +78,10 @@
 ## 美术清单（C5 重新设计后；给 GPT 精修，只换 PNG，不改模型/方块状态）
 用户 11-03 两轮反馈："学习一下机械动力和 MC 的风格" → C4 法兰方套筒仍被否；"还是不行 重新设计 大概是镂空钢结构 里面有个小钢结构可以去伸缩" → C5 定为**镂空桁架**。
 生成脚本 `tools/ai/gen_telescopic_boom_art.py`；预览 `docs/ai/previews/telescopic-boom/`（收回 / 半伸 / 全伸 / 近景 + 离线 HTML，`tools/ai/build_telescopic_boom_preview.py` 用模组自己的模型 JSON 和贴图搭场景）。
-- 模型（定稿，多元素）：外节 = 4 根 2px 角弦杆 + 4 面镂空腹杆板；里面套一根 12px 同材质桁架（4 根 1.5px 弦杆 + 4 面腹杆板；用户 11-03："里面那个和外面的颜色一样 且大小差不了那么多"）。臂端加 1px 镂空端框（四角黄铜螺栓）+ 两侧黄铜吊耳。
-- 伸出段（渲染器）：每节一段内桁架（弦杆 + 镂空腹杆板），第 1 段与方块里的内桁架同尺寸，之后每段细 0.32px。
+- 模型（定稿，多元素）：外节 = 4 根 1px 角弦杆 + 4 面镂空腹杆板；里面套一根 14px 同材质桁架（4 根 1.5px 弦杆 + 4 面腹杆板；用户 11-03："里面那个和外面的颜色一样 且大小差不了那么多""伸长的那个模型不会越来越小 而且还是细了点"）。臂端加 1px 镂空端框（四角黄铜螺栓）+ 两侧黄铜吊耳。
+- 伸出段（渲染器）：每节一段内桁架（弦杆 + 镂空腹杆板），各段都与方块里的内桁架同尺寸，不逐段变细。
 - `telescopic_boom_chord.png` / `telescopic_boom_inner_chord.png`：外 / 内弦杆（当前同一套像素，分文件留给 GPT 微调明暗）（行纹，任意 1–2 列切片可用）。
 - `telescopic_boom_lattice.png` / `telescopic_boom_inner_lattice.png`：镂空腹杆（上下横杆 + X 斜撑 + 中心节点板），透明底。GPT 精修重点。
-- `telescopic_boom_tip.png`：臂端镂空端框。`telescopic_boom_lug.png`：黄铜吊耳。
+- `telescopic_boom_tip.png`：臂端端框（1px 边框 + 四角三角节点板，中间全开让内桁架穿过）。`telescopic_boom_lug.png`：黄铜吊耳。
 
 ## 8 回顾（实测后补）

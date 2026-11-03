@@ -69,7 +69,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
   <aside class="panel">
     <div>
       <h1>伸缩钢臂</h1>
-      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是镂空钢桁架，里面套着一根同材质、略细的桁架，伸缩时逐节滑出；臂端挂接板前方的方块作为下一级随伸缩平移。方块模型与贴图直接取自模组资源。</p>
+      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是镂空钢桁架，里面套着一根同材质、只细一点的桁架，伸缩时逐节滑出；臂端挂接板前方的方块作为下一级随伸缩平移。方块模型与贴图直接取自模组资源。</p>
     </div>
     <div class="readout" aria-live="polite">
       <div><span>节数 N</span><b id="rN">4</b></div>
@@ -214,7 +214,7 @@ function buildSections(){
   if(+$('obsD').value>+$('obsD').max)$('obsD').value=$('obsD').max;
 }
 // TelescopicBoomMath.sleeves + TelescopicBoomRenderer: stage k spans [(k-1)e/N, ke/N] from the tip's front face,
-// half-width 0.385-0.01k (stage 1 = the model's 12 px inner lattice); four 1.5 px chords + four cutout lattice panels
+// half-width 0.4375 for every stage (the model's 14 px inner lattice); four 1.5 px chords + four cutout lattice panels
 function quad(g,key,a,b,c,d){
   const pos=[...a,...b,...c,...a,...c,...d],uv=[0,1,1,1,1,0,0,1,1,0,0,0];
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -224,7 +224,7 @@ function buildSleeves(){
   sleeves.clear();const n=S.n,e=S.e;if(e<=1e-3)return;
   const face=n-0.5,BAR=1.5/16;
   for(let k=1;k<=n;k++){
-    const s0=Math.max(0,(k-1)*e/n-0.03),s1=k*e/n,h=Math.max(0.2,0.385-0.01*k);
+    const s0=(k-1)*e/n,s1=k*e/n,h=0.4375;
     const P=(s,y,z)=>[face+s,y,z];
     const p=h-BAR/2,q=h-BAR;
     // panels: +y, +z, -y, -z (boom along +x)

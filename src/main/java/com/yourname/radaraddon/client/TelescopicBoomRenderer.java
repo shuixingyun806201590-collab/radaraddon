@@ -22,8 +22,7 @@ import org.joml.Matrix4f;
 /**
  * Telescopic boom inner lattice (PL-011), drawn from the primary TEL's block entity renderer (never culled) for every
  * boom level of its tree: between the tip and the sliding level, one open lattice stage per section - four 1.5 px chords
- * and four cutout lattice panels, each stage a little thinner (TelescopicBoomMath.sleeves; stage 1 = the block model's
- * 12 px inner lattice). Corners are mapped through the host's toGlobalVector, so any parent rotation chain is honoured.
+ * and four cutout lattice panels, all the size of the block model's 14 px inner lattice (TelescopicBoomMath.sleeves). Corners are mapped through the host's toGlobalVector, so any parent rotation chain is honoured.
  * Top-level class.
  */
 public final class TelescopicBoomRenderer {
@@ -32,8 +31,8 @@ public final class TelescopicBoomRenderer {
 			new ResourceLocation("radaraddon", "textures/block/telescopic_boom_inner_lattice.png");
 	private static final ResourceLocation CHORD =
 			new ResourceLocation("radaraddon", "textures/block/telescopic_boom_inner_chord.png");
-	/** Each stage reaches a little back into the previous one, so no gap shows between stages. */
-	private static final float OVERLAP = 0.03F;
+	/** Stages are the same size and meet end to end (an overlap would z-fight the chords). */
+	private static final float OVERLAP = 0.0F;
 	/** Chord bar width (1.5 px, as in the block model's inner lattice). */
 	private static final double BAR = 1.5 / 16.0;
 

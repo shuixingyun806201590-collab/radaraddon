@@ -86,38 +86,18 @@ def lattice(strut, hi, lo, gusset, bolt):
 
 
 def tip():
-    """Tip head frame: 3 px riveted ring with brass corner bolts, open middle (the inner lattice runs through)."""
+    """Tip head frame: 1 px edge ring with triangular corner gussets and brass bolts; the middle stays open, since the
+    inner lattice (14 px) runs right through it."""
     im = img()
     px = im.load()
-    for x in range(16):
-        for y in range(16):
-            if x < 3 or x > 12 or y < 3 or y > 12:
-                px[x, y] = M3
     for i in range(16):
-        px[i, 0] = OUT
-        px[i, 15] = OUT
-        px[0, i] = OUT
-        px[15, i] = OUT
-        if 0 < i < 15:
-            px[i, 1] = L2
-            px[1, i] = L2
-            px[i, 14] = D1
-            px[14, i] = D1
-    for i in range(3, 13):
-        px[i, 3] = D1 if 3 < i < 12 else px[i, 3]
-        px[3, i] = D1 if 3 < i < 12 else px[3, i]
-        px[i, 12] = L1 if 3 < i < 12 else px[i, 12]
-        px[12, i] = L1 if 3 < i < 12 else px[12, i]
-    for (x, y) in ((1, 1), (13, 1), (1, 13), (13, 13)):
-        px[x, y] = B3
-        px[x + 1, y] = B2
-        px[x, y + 1] = B2
-        px[x + 1, y + 1] = B0
-    for x in (6, 9):
-        px[x, 1] = RIV
-        px[x, 14] = RIV
-        px[1, x] = RIV
-        px[14, x] = RIV
+        px[i, 0] = px[i, 15] = px[0, i] = px[15, i] = OUT
+    for cx, cy, sx, sy in ((1, 1, 1, 1), (14, 1, -1, 1), (1, 14, 1, -1), (14, 14, -1, -1)):
+        for d in range(4):
+            for e in range(4 - d):
+                px[cx + sx * d, cy + sy * e] = L1 if d == 0 or e == 0 else M3
+        px[cx + sx, cy + sy] = B3
+        px[cx + sx * 2, cy + sy * 2] = B0 if (sx, sy) == (1, 1) else D1
     return im
 
 
@@ -179,16 +159,17 @@ def panels(name, lo, hi, bw, y0, y1, tex):
     ]
 
 
-# inner lattice (user 11-03: same colour as the outer one, not much thinner): 12 px square (2..14) right inside the
-# outer chords, 1.5 px bars; it is what slides out (renderer stage 1 matches it)
-INNER_LO, INNER_HI, INNER_BAR = 2, 14, 1.5
+# inner lattice (user 11-03: same colour as the outer one, not much thinner, and the extension does not taper):
+# 14 px square (1..15) right inside 1 px outer chords, 1.5 px bars; it is what slides out (renderer stages match it)
+OUTER_BAR = 1
+INNER_LO, INNER_HI, INNER_BAR = 1, 15, 1.5
 
 
 def model(is_tip):
     els = []
-    for x0, z0 in ((0, 0), (14, 0), (0, 14), (14, 14)):
-        els.append(bar("chord", x0, z0, 2, 0, 16, "#chord"))
-    els += panels("lattice", 0, 16, 2, 0, 16, "#lattice")
+    for x0, z0 in ((0, 0), (15, 0), (0, 15), (15, 15)):
+        els.append(bar("chord", x0, z0, OUTER_BAR, 0, 16, "#chord"))
+    els += panels("lattice", 0, 16, OUTER_BAR, 0, 16, "#lattice")
     hi = INNER_HI - INNER_BAR
     for x0, z0 in ((INNER_LO, INNER_LO), (hi, INNER_LO), (INNER_LO, hi), (hi, hi)):
         els.append(bar("inner chord", x0, z0, INNER_BAR, 0, 16, "#inner_chord"))
