@@ -44,6 +44,11 @@ final class CampaignHeightMemo {
         return ABSENT;
     }
 
+    /** Whether key is stored, without counting a hit or a miss and without copying an old-table hit forward (PERF-2b peek). */
+    boolean contains(long key) {
+        return find(youngKeys, youngVals, youngUsed, key) != ABSENT || oldKeys != null && find(oldKeys, oldVals, oldUsed, key) != ABSENT;
+    }
+
     void put(long key, int value) {
         if (value == ABSENT) return;
         if (youngSize >= limit) turnover();

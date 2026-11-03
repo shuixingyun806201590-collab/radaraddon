@@ -124,6 +124,7 @@
         "polymorph.MixinPolymorphTryCreateRecipeData",
         "MixinDistanceManagerNullPlayerSet",
         "perf.MixinChunkMapHolderIndex",
+        "perf.MixinServerChunkCacheScanMark",
         "perf.MixinChunkHolderIndex",
         "perf.MixinChunkMapDistanceDrop",
         "perf.MixinDistanceManagerCensus",
