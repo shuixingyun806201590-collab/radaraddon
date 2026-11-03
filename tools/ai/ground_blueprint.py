@@ -183,12 +183,15 @@ TRUNNION = (0, 2, 0)
 TEL = MOUNT   # 兼容旧元数据键 tel：转台中心 = 炮座
 
 
-def to_struct(r, u, f):
-    return (R_MAX - r, u, f - F_MIN)
+def to_struct(r, u, f, frame=None):
+    """frame = (r 最大, f 最小)：结构文件原点；默认 T-72 的 (2, -4)，更大的车（GV-15 轮式步战车）在 gv.frame 里写自己的。"""
+    rmax, fmin = frame if frame else (R_MAX, F_MIN)
+    return (rmax - r, u, f - fmin)
 
 
-def from_struct(x, y, z):
-    return (R_MAX - x, y, z + F_MIN)
+def from_struct(x, y, z, frame=None):
+    rmax, fmin = frame if frame else (R_MAX, F_MIN)
+    return (rmax - x, y, z + fmin)
 
 
 # ---------------- NBT ----------------
@@ -234,7 +237,8 @@ def _nbt_value(v):
 
 def encode(blocks, meta):
     palette, index, entries = [], {}, []
-    xs = [to_struct(b.r, b.u, b.f) for b in blocks]
+    frame = tuple(meta["frame"]) if meta and meta.get("frame") else None
+    xs = [to_struct(b.r, b.u, b.f, frame) for b in blocks]
     size = [max(p[i] for p in xs) + 1 for i in range(3)]
     for b, p in zip(blocks, xs):
         key = (b.name, tuple(sorted(b.props.items())))
@@ -274,10 +278,11 @@ def decode(data):
     _, root = read_nbt(data)
     plain = {k: _plain(t, v) for k, (t, v) in root.items()}
     pal = plain["palette"]
+    frame = tuple(plain["gv"]["frame"]) if isinstance(plain.get("gv"), dict) and plain["gv"].get("frame") else None
     blocks = []
     for e in plain["blocks"]:
         st = pal[e["state"]]
-        r, u, f = from_struct(*e["pos"])
+        r, u, f = from_struct(*e["pos"], frame=frame)
         blocks.append(Block(r, u, f, st["Name"], st.get("Properties", {}), e.get("nbt")))
     return plain, blocks
 

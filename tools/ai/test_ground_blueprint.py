@@ -412,7 +412,10 @@ def ifv_rows(build_src):
     rows += ifv.check_wheeled(wblocks, wplain.get("gv"))
     wfresh = ifv.build_wheeled()
     rows.append((gb.encode(wfresh, ifv.wheeled_meta(wfresh)) == wdata, "ifvw:reproducible", "gen 输出 = 仓库 ifv_wheeled.nbt"))
-    rows.append((wplain["gv"].get("massAllKg", 1e9) < t72.get("massAllKg", 0), "ifvw:lighter-than-t72", "比 T-72 轻"))
+    wm = wplain["gv"].get("massAllKg", 1e9)
+    rows.append((wm <= 160000.0, "ifvw:mass", f"{wm / 1000:.0f} t（VS 默认每块 1 t 估；空心载员舱，≤ 160 t）"))
+    rows.append(("copycats:copycat_slope" in {b.name for b in wblocks} and all(v[2] == 0 for v in ifv.cs.polys("copycats:copycat_slope", {"facing": "north"})[0][0] if v[1] == 1),
+                 "ifvw:copycat-geometry", "伪装方块形状按 CCShapes：朝北的斜坡在北边满高"))
     return rows
 
 

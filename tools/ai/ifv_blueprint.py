@@ -91,20 +91,28 @@ def check(blocks, meta):
     return rows
 
 
-# ---------------- 轮式 6×6（用户 11-03：「ifv用我们的那个中型轮子」「一边3个 你用方块拼凑好给我看就行」）----------------
+# ---------------- 轮式 6×6 ACV 风格（用户 11-03：「ifv用我们的那个中型轮子」「一边3个」「丑了点 你可以用copycat的伪装方块细化 反正参考现实装备ACV装甲车就行」）----------------
 # CT-1 中号轮胎（CarTireBlock / WheelKind.TIRE_MEDIUM，卡 2026-10-28-car-tires）：方块 = 车身边缘的轮边驱动单元，facing = 车头、
 # side = 左 / 右；轮胎挂在外侧：轮心外移 18 px、胎宽 12 px、半径 1.0、静载轮心在方块中心高度；外侧一列留空当轮拱；
-# 求解器只让前 40% 轴距内的轮子转向（满舵 35°），前轮前后的同列格子要留给胎侧扫过。
-# GV-1 现在只接管履带（GroundDriveOverride.appliesTo）：这辆车 AI 还开不动，要 GV-10；先拼出来给用户看。
+# 求解器只让前 40% 轴距内的轮子转向（满舵 35°）。
+# 外形参考美国海军陆战队 ACV（两栖战车）：船形楔形车首、V 形车底、贯通翼子板（轮拱上沿）、上侧倒角、平顶 + 舱盖、
+# 后跳板、车尾两侧喷水推进器；细节用 Copycats+ 伪装方块（形状见 copycat_shapes.py），材质 Steam 'n' Rails 绿色铆接机车钢。
+# GV-1 现在只接管履带（GroundDriveOverride.appliesTo）：这辆车 AI 还开不动，要 GV-10。
+import copycat_shapes as cs  # noqa: E402
+
 W_NBT_REL = Path("src/main/resources/data/radaraddon/ground_blueprints/ifv_wheeled.nbt")
+W_FRAME = (3, -6)                      # 结构原点：r 最大 3（翼子板）、f 最小 -6（后跳板 / 喷水推进器）
 TIRE_ID = "radaraddon:car_tire_medium"
 TIRE_R, TIRE_W, TIRE_OUT, TIRE_STEER = 1.0, 12.0 / 16.0, 18.0 / 16.0, 35.0
 WHEEL_F = (-3, 0, 3)
-W_STATION = (0, 2, 0)
+HULL_MAT = "railways:green_flat_riveted_locometal"
+DARK_MAT = "railways:black_flat_riveted_locometal"
+W_STATION = (0, 3, 0)
 W_TEL = (0, 0, 0)       # 放置原点规则：tel 所在层离地一格 → 必须在车体底层（轮底和履带一样在方块下 0.5 m）
 W_CORE = (1, 0, 0)
-W_HATCHES = ((-1, 2, -3), (1, 2, -3), (-1, 2, 2))
-HATCH_PROPS = {"facing": "south", "half": "bottom", "open": "false", "powered": "false", "waterlogged": "false"}
+W_HATCHES = ((-1, 3, 3), (1, 3, 2), (-1, 3, -3), (1, 3, -3))   # 驾驶员、车长、两个载员舱盖
+W_ANTENNAS = ((-1, 3, -5), (1, 3, -5))
+ANTENNA_ID = "minecraft:lightning_rod"
 STATION_MODEL = Path("src/main/resources/assets/radaraddon/models/custom/zhong_xing_ji_pao_wu_qi_zhan_.json")
 
 
@@ -112,39 +120,106 @@ def tire_side(r):
     return "right" if r > 0 else "left"
 
 
+def out_dir(r):
+    """车头朝南：右（+r）= 西。"""
+    return "west" if r > 0 else "east"
+
+
+def in_dir(r):
+    return "east" if r > 0 else "west"
+
+
+def cc(r, u, f, kind, props, mat=HULL_MAT):
+    p = dict(props)
+    p["waterlogged"] = "false"
+    return gb.Block(r, u, f, "copycats:copycat_" + kind, p, cs.copycat_nbt(mat))
+
+
 def build_wheeled():
     b = []
-    for r in (-1, 0, 1):
-        for f in range(-4, 4):
+    hull = lambda r, u, f: b.append(gb.Block(r, u, f, HULL_MAT))  # noqa: E731
+    # u=0 车体底层：中间三列（载员舱下面掏空，留 tel / 核心），两侧轮胎 / 前轮轮拱 / V 形底倒角，车首下楔
+    for f in range(-5, 5):
+        for r in (-1, 0, 1):
             if (r, 0, f) == W_CORE:
                 b.append(gb.Block(r, 0, f, gb.CORE_ID, {"facing": "south"}))
+            elif (r, 0, f) == W_TEL or f in (-5, 3, 4) or abs(r) == 1 and f in (-4, 2):
+                hull(r, 0, f)
+        for r in (-2, 2):
+            if f in WHEEL_F:
+                b.append(gb.Block(r, 0, f, TIRE_ID, {"facing": "south", "side": tire_side(r)}))
+            elif f in (2, 4):          # 前轮满舵胎角扫到离方块外侧面 4.1 px：外侧 6 px 留空（轮拱凹槽）
+                b.append(cc(r, 0, f, "layer", {"facing": out_dir(r), "layers": "5"}))
+            else:                      # V 形底：下沿朝外斜上去
+                b.append(cc(r, 0, f, "slope", {"facing": in_dir(r), "half": "top"}))
+    for r in range(-2, 3):
+        b.append(cc(r, 0, 5, "slope", {"facing": "north", "half": "top"}))        # 车首下楔：底面往前翘
+        b.append(cc(r, 1, 5, "slope", {"facing": "north", "half": "bottom"}))     # 车首上楔
+        if abs(r) < 2:
+            b.append(cc(r, 2, 4, "slope", {"facing": "north", "half": "bottom"}))     # 首上装甲 45°
+        else:                          # 两角压低到 0.5 格：接上侧倒角的外沿高度，角上不翘起来
+            b.append(cc(r, 2, 4, "slope_layer", {"facing": "north", "half": "bottom", "layers": "2"}))
+    # u=1 侧壁：两侧整列（前轮处凹槽），中间载员舱掏空，前隔舱 / 后跳板墙实心；外侧一列贯通翼子板（轮拱上沿，2 px 顶板）
+    for f in range(-5, 5):
+        for r in (-2, 2):
+            if f in (2, 3, 4):
+                b.append(cc(r, 1, f, "layer", {"facing": out_dir(r), "layers": "6"}))
             else:
-                b.append(gb.Block(r, 0, f, ROOF_ID))      # 混凝土（1 t/格）：陶瓦车体会比 T-72 还重
-        b.append(gb.Block(r, 0, 4, gb.GLACIS_STAIRS, {"facing": "north", "half": "bottom", "shape": "straight", "waterlogged": "false"}))
-        for f in range(-4, 3):
-            b.append(gb.Block(r, 1, f, ROOF_ID))
-        b.append(gb.Block(r, 1, 3, gb.GLACIS_STAIRS, {"facing": "north", "half": "bottom", "shape": "straight", "waterlogged": "false"}))
+                hull(r, 1, f)
+        for r in (-1, 0, 1):
+            if f in (-5, 3, 4):
+                hull(r, 1, f)
+        if -4 <= f <= 4:
+            for r in (-3, 3):
+                b.append(cc(r, 1, f, "layer", {"facing": "down", "layers": "1"}))
+    # u=2 车顶层：中间平顶，两侧上沿倒角（外侧 0.5 格竖壁再斜上去）
+    for f in range(-5, 4):
+        for r in (-1, 0, 1):
+            hull(r, 2, f)
+        for r in (-2, 2):
+            b.append(cc(r, 2, f, "slope_layer", {"facing": in_dir(r), "half": "bottom", "layers": "6"}))
+    # 车尾：后跳板（贴在后墙外 2 px 的板）、两侧喷水推进器
+    for u in (0, 1):
+        for r in (-1, 0, 1):
+            b.append(cc(r, u, -6, "layer", {"facing": "north", "layers": "1"}))
     for r in (-2, 2):
-        for f in WHEEL_F:
-            b.append(gb.Block(r, 0, f, TIRE_ID, {"facing": "south", "side": tire_side(r)}))
-        for f in (-4, -2, -1, 1):          # 侧裙；f 2 留空（前轮满舵扫进来），f 4 在车头外
-            b.append(gb.Block(r, 0, f, ROOF_ID))
-        for f in range(-4, 2):             # 上层翼子板；f 2..3 留给前轮
-            b.append(gb.Block(r, 1, f, ROOF_ID))
+        b.append(cc(r, 0, -6, "beam", {"axis": "z"}, DARK_MAT))
+    # u=3 车顶：武器站 + 舱盖
     b.append(gb.Block(*W_STATION, STATION_ID, {"facing": "south"}, dict(STATION_NBT), group="mount"))
     for p in W_HATCHES:
-        b.append(gb.Block(*p, gb.HATCH_ID, dict(HATCH_PROPS)))
+        b.append(cc(*p, "trapdoor", {"facing": "south", "half": "bottom", "open": "false", "powered": "false"}))
+    for p in W_ANTENNAS:               # 车尾两根鞭状天线（避雷针当天线杆）
+        b.append(gb.Block(*p, ANTENNA_ID, {"facing": "up", "powered": "false", "waterlogged": "false"}))
     return b
 
 
 def wheeled_meta(blocks):
     ma, ca = gb.com(blocks)
+    ts = lambda p: list(gb.to_struct(*p, frame=W_FRAME))  # noqa: E731
     return {
-        "version": 1, "name": "ifv_wheeled", "forward": "south", "kind": "rcws", "drive": "tire_m",
-        "tel": list(gb.to_struct(*W_TEL)), "mount": list(gb.to_struct(*W_STATION)), "core": list(gb.to_struct(*W_CORE)),
+        "version": 1, "name": "ifv_wheeled", "forward": "south", "kind": "rcws", "drive": "tire_m", "frame": list(W_FRAME),
+        "tel": ts(W_TEL), "mount": ts(W_STATION), "core": ts(W_CORE),
         "glue": [], "elevMin": PITCH_MIN, "elevMax": PITCH_MAX, "profileStep": 5, "depression": [],
         "massAllKg": float(ma), "comAll": [float(x) for x in ca],
     }
+
+
+def block_polys(b):
+    """方块外形（车体系凸多面体）；武器站另画。"""
+    if b.name.startswith("copycats:") or b.name.endswith("_trapdoor"):
+        return [cs.to_vehicle(p, b.r, b.u, b.f, gb.GROUND_CLEAR) for p in cs.polys(b.name, b.props)]
+    if b.name == STATION_ID:
+        return []
+    if b.name == ANTENNA_ID:           # 避雷针：2 px 杆 + 顶上 4 px 头
+        return [cs.to_vehicle(cs.box(7 / 16, 0, 7 / 16, 9 / 16, 12 / 16, 9 / 16), b.r, b.u, b.f, gb.GROUND_CLEAR),
+                cs.to_vehicle(cs.box(6 / 16, 12 / 16, 6 / 16, 10 / 16, 1, 10 / 16), b.r, b.u, b.f, gb.GROUND_CLEAR)]
+    return [(gb.box_corners(s), [list(x) for x in cs.BOX_FACES]) for s in gb.shapes(b)]
+
+
+def material_of(b):
+    if b.nbt and isinstance(b.nbt.get("Material"), dict):
+        return b.nbt["Material"].get("Name", b.name)
+    return b.name
 
 
 def wheel_center(b):
@@ -222,20 +297,26 @@ def check_wheeled(blocks, meta):
     at = {b.key(): b for b in blocks}
     st = at.get(W_STATION)
     rows.append((st is not None and st.name == STATION_ID and st.props.get("facing") == "south", "ifvw:station-roof",
-                 "车顶 (0,2,0) 是重型机炮遥控武器站、朝南"))
+                 "车顶 (0,3,0) 是重型机炮遥控武器站、朝南"))
     nbt = (st.nbt or {}) if st else {}
     rows.append((nbt.get("GunAmmo") == 100 and nbt.get("HeatAmmo") == 8, "ifvw:station-ammo", "出厂 100 发机炮弹 + 8 枚导弹"))
     under = at.get((W_STATION[0], W_STATION[1] - 1, W_STATION[2]))
-    rows.append((under is not None and under.name == ROOF_ID, "ifvw:station-supported", "武器站正下方是车体"))
+    rows.append((under is not None and under.name == HULL_MAT, "ifvw:station-supported", "武器站正下方是整格车顶"))
     core = at.get(W_CORE)
-    rows.append((core is not None and core.name == gb.CORE_ID and core.props.get("facing") == "south", "ifvw:core-south", "核心在车体底层、朝南"))
+    tel = at.get(W_TEL)
+    rows.append((core is not None and core.name == gb.CORE_ID and core.props.get("facing") == "south" and tel is not None and tel.name == HULL_MAT,
+                 "ifvw:core-tel", "核心在车体底层朝南；tel 格（底层中心）是整格车体"))
     tires = sorted((b for b in blocks if b.name == TIRE_ID), key=lambda b: (b.r, b.f))
     ok = len(tires) == 6 and all(b.u == 0 and abs(b.r) == 2 and b.f in WHEEL_F and b.props.get("facing") == "south"
                                  and b.props.get("side") == tire_side(b.r) for b in tires)
     ok &= sorted((b.r, b.f) for b in tires) == sorted((r, f) for r in (-2, 2) for f in WHEEL_F)
     rows.append((ok, "ifvw:tires", "6 个中号轮胎：一边 3 个（r = ±2，f -3 / 0 / 3），朝南，右侧 side=right、左侧 side=left"))
-    rows.append((all(abs(b.r) <= 2 for b in blocks), "ifvw:arch-column", "外侧一列（|r| = 3）全空：轮胎挂在那里"))
-    boxes = [(b, s) for b in blocks for s in gb.shapes(b)]
+    cc_ok = all(b.nbt and b.nbt.get("id") == "copycats:copycat" and b.nbt.get("EnableCT") in (True, 1) and isinstance(b.nbt.get("Material"), dict)
+                and "Item" not in b.nbt and b.props.get("waterlogged") == "false" for b in blocks if b.name.startswith("copycats:"))
+    kinds = sorted({b.name for b in blocks if b.name.startswith("copycats:")})
+    known = {"copycats:copycat_" + k for k in ("slope", "slope_layer", "layer", "beam", "trapdoor")}
+    rows.append((cc_ok and set(kinds) <= known, "ifvw:copycat-nbt", f"伪装方块 {len(kinds)} 种都是单材质 copycat（Material + EnableCT，不带 Item）"))
+    blocks_polys = [(b, cs.planes(p)) for b in blocks for p in block_polys(b)]
     steer = steering(tires)
     hits = []
     for t in tires:
@@ -243,28 +324,42 @@ def check_wheeled(blocks, meta):
         angles = range(-int(TIRE_STEER), int(TIRE_STEER) + 1, 5) if steer[t.key()] else (0,)
         for ang in angles:
             for p in wheel_points(c, ang):
-                for b, s in boxes:
+                for b, pl in blocks_polys:
                     if b is t:
                         continue          # 自己的机壳按满舵开了轮拱缺口（CT-1）
-                    if s[0] + 1e-6 < p[0] < s[3] - 1e-6 and s[1] + 1e-6 < p[1] < s[4] - 1e-6 and s[2] + 1e-6 < p[2] < s[5] - 1e-6:
+                    if cs.inside(pl, p):
                         hits.append((t.key(), ang, b.key()))
                         break
-    rows.append((not hits, "ifvw:wheel-clear", "轮胎（前轮含 ±35° 满舵扫掠）不碰车上任何方块" + (f"；碰 {sorted(set(h[2] for h in hits))[:4]}" if hits else "")))
+    rows.append((not hits, "ifvw:wheel-clear", "轮胎（前轮含 ±35° 满舵扫掠）不碰车上任何方块（按伪装方块真实外形）"
+                 + (f"；碰 {sorted(set(h[2] for h in hits))[:4]}" if hits else "")))
+    tops = [max(p[1] for p in wheel_points(wheel_center(t), 0)) for t in tires]
+    guard = [b for b in blocks if b.name == "copycats:copycat_layer" and b.props.get("facing") == "down" and abs(b.r) == 3]
+    gap = min((min(p[1] for p in cs.to_vehicle(cs.polys(g.name, g.props)[0], g.r, g.u, g.f, gb.GROUND_CLEAR)[0]) for g in guard), default=0.0) - max(tops)
+    rows.append((len(guard) == 18 and gap >= 0.3, "ifvw:fenders", f"两侧贯通翼子板盖住三个轮（f -4..4），离轮顶 {gap:.2f} m"))
     steered = sorted(t.f for t in tires if steer[t.key()])
     rows.append((steered == [3, 3], "ifvw:front-steer", "按求解器规则只有最前一轴（f 3）转向"))
     bottoms = {round(wheel_center(t)[1] - TIRE_R, 6) for t in tires}
-    hull_low = min(s[1] for b, s in boxes if b.name != TIRE_ID)
+    hull_low = min(min(p[1] for p in poly[0]) for b in blocks if b.name != TIRE_ID for poly in block_polys(b))
     rows.append((bottoms == {0.0} and hull_low >= 0.5 - 1e-9, "ifvw:ground", f"六个轮底同高（同履带：方块下 0.5 m），车底离地 {hull_low:.2f} m"))
-    sweep = max(math.hypot(p[0] - st.r, p[2] - st.f) for pts in station_solids(st, 0.0) for p in pts if p[1] > gb.GROUND_CLEAR + st.u + 6.0 / 16.0) if st else 9.0
-    near = [b.key() for b, s in boxes if b is not st and s[4] > gb.GROUND_CLEAR + st.u + 6.0 / 16.0 and s[1] < gb.GROUND_CLEAR + st.u + 27.0 / 16.0
-            and math.hypot(max(s[0] - st.r, 0, st.r - s[3]), max(s[2] - st.f, 0, st.f - s[5])) < sweep] if st else ["no station"]
-    rows.append((not near, "ifvw:station-sweep", f"武器站转一圈（半径 {sweep:.2f} m）不碰舱盖 / 车体" + (f"；碰 {near}" if near else "")))
+    lim = gb.GROUND_CLEAR + st.u + 6.0 / 16.0 if st else 0.0
+    sweep = max(math.hypot(p[0] - st.r, p[2] - st.f) for pts in station_solids(st, 0.0) for p in pts if p[1] > lim) if st else 9.0
+    near = []
+    for b, pl in blocks_polys:
+        if b is st:
+            continue
+        for poly in block_polys(b):
+            if max(p[1] for p in poly[0]) > lim and min(math.hypot(p[0] - st.r, p[2] - st.f) for p in poly[0]) < sweep:
+                near.append(b.key())
+    rows.append((not near, "ifvw:station-sweep", f"武器站转一圈（半径 {sweep:.2f} m）不碰舱盖 / 车体" + (f"；碰 {sorted(set(near))[:4]}" if near else "")))
     rows.append((len(at) == len(blocks), "ifvw:no-overlap", "没有两块占同一格"))
     rows.append((sum(1 for b in blocks if b.name == STATION_ID) == 1 and sum(1 for b in blocks if b.name == gb.CORE_ID) == 1, "ifvw:one-each",
                  "武器站、核心各一个"))
-    ok_meta = (meta or {}).get("kind") == "rcws" and meta.get("drive") == "tire_m" and meta.get("tel") == list(gb.to_struct(*W_TEL)) \
-        and meta.get("mount") == list(gb.to_struct(*W_STATION)) and meta.get("core") == list(gb.to_struct(*W_CORE)) and meta.get("glue") == []
-    rows.append((ok_meta, "ifvw:meta", "gv v1：kind rcws、drive tire_m、tel = 车体底层中心、mount = 武器站、无胶"))
+    ts = lambda p: list(gb.to_struct(*p, frame=W_FRAME))  # noqa: E731
+    ok_meta = (meta or {}).get("kind") == "rcws" and meta.get("drive") == "tire_m" and meta.get("frame") == list(W_FRAME) \
+        and meta.get("tel") == ts(W_TEL) and meta.get("mount") == ts(W_STATION) and meta.get("core") == ts(W_CORE) and meta.get("glue") == []
+    xs = [gb.to_struct(b.r, b.u, b.f, frame=W_FRAME) for b in blocks]
+    ok_meta &= min(min(p) for p in xs) >= 0
+    rows.append((ok_meta, "ifvw:meta", "gv v1：kind rcws、drive tire_m、frame (3,-6)、tel = 车体底层中心、mount = 武器站、无胶；结构坐标都 ≥ 0"))
     return rows
 
 
@@ -281,8 +376,8 @@ def prism(c, radius, w0, w1, n=16):
 
 
 def wheeled_solids(blocks, az=0.0, steer=0.0):
-    gb.COLORS.update({ROOF_ID: (98, 112, 52), TIRE_ID: (128, 122, 108), "tire": (40, 40, 38), "hub": (132, 132, 124),
-                      "hub_c": (176, 140, 60), STATION_ID: (104, 110, 92)})
+    gb.COLORS.update({HULL_MAT: (90, 106, 54), DARK_MAT: (46, 48, 46), ANTENNA_ID: (150, 96, 70), TIRE_ID: (128, 122, 108), "tire": (40, 40, 38),
+                      "hub": (132, 132, 124), "hub_c": (176, 140, 60), STATION_ID: (104, 110, 92)})
     tires = [b for b in blocks if b.name == TIRE_ID]
     st_mask = steering(tires)
     out = []
@@ -290,8 +385,9 @@ def wheeled_solids(blocks, az=0.0, steer=0.0):
         if b.name == STATION_ID:
             out += [(STATION_ID, pts) for pts in station_solids(b, az)]
             continue
-        for s in gb.shapes(b):
-            out.append((b.name, gb.box_corners(s)))
+        mat = material_of(b)
+        for v, faces in block_polys(b):
+            out.append((mat, v, faces))
         if b.name == TIRE_ID:
             c = wheel_center(b)
             side = 1.0 if c[0] > b.r else -1.0
@@ -308,11 +404,11 @@ def wheeled_solids(blocks, az=0.0, steer=0.0):
 def render_wheeled(blocks, out_dir):
     out_dir = Path(out_dir)
     views = [
-        ("ifv_wheeled_iso.png", (135.0, 26.0, 40.0, (-0.45, 0.8, 0.5)), 0.0, 0.0, (900, 560), "GV-15 wheeled IFV 6x6 (car_tire_medium x6, heavy RCWS)"),
-        ("ifv_wheeled_iso_turret.png", (225.0, 24.0, 40.0, (0.45, 0.8, 0.5)), 50.0, 25.0, (900, 560), "station +50 deg, front wheels steered 25 deg"),
-        ("ifv_wheeled_side.png", (90.0, 0.0, 48.0, (-0.5, 0.8, 0.3)), 0.0, 0.0, (900, 420), "side (left): wheels at f -3 / 0 / 3"),
-        ("ifv_wheeled_front.png", (180.0, 0.0, 64.0, (-0.3, 0.8, 0.5)), 0.0, 0.0, (700, 420), "front"),
-        ("ifv_wheeled_top.png", (0.0, 90.0, 40.0, (0.3, 0.9, -0.2)), 0.0, 35.0, (600, 700), "top (front wheels at full lock 35 deg)"),
+        ("ifv_wheeled_iso.png", (135.0, 24.0, 36.0, (-0.45, 0.8, 0.5)), 0.0, 0.0, (900, 560), "GV-15 wheeled IFV 6x6, ACV style (copycat hull, car_tire_medium x6, heavy RCWS)"),
+        ("ifv_wheeled_iso_turret.png", (225.0, 22.0, 36.0, (0.45, 0.8, 0.5)), 50.0, 25.0, (900, 560), "rear 3/4: station +50 deg, front wheels steered 25 deg"),
+        ("ifv_wheeled_side.png", (90.0, 0.0, 44.0, (-0.5, 0.8, 0.3)), 0.0, 0.0, (900, 420), "side (left)"),
+        ("ifv_wheeled_front.png", (180.0, 0.0, 60.0, (-0.3, 0.8, 0.5)), 0.0, 0.0, (700, 460), "front"),
+        ("ifv_wheeled_top.png", (0.0, 90.0, 36.0, (0.3, 0.9, -0.2)), 0.0, 35.0, (600, 700), "top (front wheels at full lock 35 deg)"),
     ]
     for name, view, az, steer, size, title in views:
         gb.render(blocks, out_dir / name, view, size=size, title=title, solids=wheeled_solids(blocks, az, steer))

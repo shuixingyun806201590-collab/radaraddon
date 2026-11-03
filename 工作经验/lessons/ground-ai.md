@@ -18,6 +18,7 @@
 | 窄街篱笆可碾、打掉后还打残骸、斜置卡墙角、装填掩蔽（GV-13） | [ground-crush-nav](ground-crush-nav.md) |
 | 不再全知：视野 / 发现要时间 / 蹲草丛夜里 / 听枪炮引擎 / 炮塔扫视 / 绕圈搜索 / 少躲（GV-14） | [ground-vision](ground-vision.md) |
 | 步战车：AI 操纵重型机炮遥控武器站（机炮 + 反坦克导弹，锁定 / 限速 / 无玩家发射）（GV-15） | [ground-ifv](ground-ifv.md) |
+| 程序生成蓝图用 Copycats+ 伪装方块（形状 / 朝向 / 方块实体格式，轮式 ACV 步战车） | [copycat-shapes](copycat-shapes.md) |
 | 战役接入（`/campaign config ground_ai 0` 回退静态 T-72） | [ground-campaign](ground-campaign.md) |
 | TR-6 履带重调后的再标定 | [ground-tr6-retune](ground-tr6-retune.md) |
 | 路网 / 桥（RD-1） | [campaign-roads](campaign-roads.md) |
