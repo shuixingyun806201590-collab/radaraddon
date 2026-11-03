@@ -9,7 +9,7 @@ import net.minecraft.world.inventory.ContainerData;
  */
 public final class OrdinanceTelData implements ContainerData {
 
-	public static final int COUNT = 7;
+	public static final int COUNT = 9;
 	public static final int CURRENT = 0;
 	public static final int TARGET = 1;
 	public static final int SLEW = 2;
@@ -17,6 +17,10 @@ public final class OrdinanceTelData implements ContainerData {
 	public static final int MAX = 4;
 	public static final int ASSEMBLED = 5;
 	public static final int YAW_AXIS = 6;
+	/** KD-1: 1 while a shaft drives this turret (then the GUI shows the shaft speed instead of a target / speed). */
+	public static final int KINETIC = 7;
+	/** KD-1: shaft speed, RPM x 10 (signed). */
+	public static final int RPM = 8;
 
 	private final OrdinanceTelBlockEntity tel;
 
@@ -37,6 +41,8 @@ public final class OrdinanceTelData implements ContainerData {
 			case MAX -> enc(tel.maxAngle());
 			case ASSEMBLED -> tel.taov$isAssembled() ? 1 : 0;
 			case YAW_AXIS -> tel.yawAxis() ? 1 : 0;
+			case KINETIC -> tel.kineticDrive() ? 1 : 0;
+			case RPM -> Math.round(tel.shaftRpm() * 10.0F);
 			default -> 0;
 		};
 	}

@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "axis=y,channel=luff": {
+      "model": "radaraddon:block/crane_drive_luff"
+    },
+    "axis=y,channel=boom": {
+      "model": "radaraddon:block/crane_drive_boom"
+    },
+    "axis=y,channel=hoist": {
+      "model": "radaraddon:block/crane_drive_hoist"
+    },
+    "axis=y,channel=turret": {
+      "model": "radaraddon:block/crane_drive_turret"
+    },
+    "axis=z,channel=luff": {
+      "model": "radaraddon:block/crane_drive_luff",
+      "x": 90
+    },
+    "axis=z,channel=boom": {
+      "model": "radaraddon:block/crane_drive_boom",
+      "x": 90
+    },
+    "axis=z,channel=hoist": {
+      "model": "radaraddon:block/crane_drive_hoist",
+      "x": 90
+    },
+    "axis=z,channel=turret": {
+      "model": "radaraddon:block/crane_drive_turret",
+      "x": 90
+    },
+    "axis=x,channel=luff": {
+      "model": "radaraddon:block/crane_drive_luff",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,channel=boom": {
+      "model": "radaraddon:block/crane_drive_boom",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,channel=hoist": {
+      "model": "radaraddon:block/crane_drive_hoist",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,channel=turret": {
+      "model": "radaraddon:block/crane_drive_turret",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

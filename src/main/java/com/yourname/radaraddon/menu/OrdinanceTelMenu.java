@@ -90,6 +90,16 @@ public class OrdinanceTelMenu extends AbstractContainerMenu {
 	}
 
 	/** A boom luff hinge level (PL-011): degrees, shown as luffing. */
+	/** KD-1: a shaft drives this (root) turret. */
+	public boolean kinetic() {
+		return data.get(OrdinanceTelData.KINETIC) == 1;
+	}
+
+	/** KD-1: shaft speed, RPM (signed). */
+	public float rpm() {
+		return data.get(OrdinanceTelData.RPM) / 10.0F;
+	}
+
 	public boolean luff() {
 		return data.get(OrdinanceTelData.YAW_AXIS) == 3;
 	}

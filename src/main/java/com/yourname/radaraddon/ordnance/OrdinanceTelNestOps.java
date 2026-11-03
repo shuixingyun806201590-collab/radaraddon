@@ -1776,6 +1776,51 @@ public final class OrdinanceTelNestOps {
 		}
 	}
 
+	// ---- kinetic drive (KD-1 传动控制座) --------------------------------------------------------------------------
+
+	/**
+	 * A turret drive block's command (server, every tick while its shaft turns, once when it stops): every level of
+	 * {@code channel} heads for its limit on the shaft's side - positive raises a luffing boom (whichever limit is up for
+	 * it, luffUpSign), extends a boom, hauls a hook in, turns an upper turret toward its upper limit - at the Create
+	 * bearing / piston rate for that RPM (within each level's slew range); 0 holds them where they are.
+	 */
+	public static void driveChannel(@Nullable AbstractContraptionEntity root, com.yourname.radaraddon.crane.CraneDriveChannel channel,
+			float rpm) {
+		int dir = KineticDriveMath.direction(rpm);
+		for (AbstractContraptionEntity p : tree(root)) {
+			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
+			if (ctrl == null || !(p instanceof ControlledContraptionEntity c)) {
+				continue;
+			}
+			boolean match = switch (channel) {
+				case LUFF -> ctrl.luff();
+				case BOOM -> ctrl.boom();
+				case HOIST -> ctrl.hoist();
+				case TURRET -> !ctrl.boom() && !ctrl.hoist() && !ctrl.luff() && !ctrl.cargo();
+			};
+			if (!match) {
+				continue;
+			}
+			if (dir == 0) {
+				ctrl.setTarget(ctrl.angle());
+				continue;
+			}
+			ctrl.setSlew(ctrl.boom() || ctrl.hoist() ? KineticDriveMath.blocksPerSecond(rpm, TelescopicBoomMath.MAX_SLEW)
+					: KineticDriveMath.degPerSecond(rpm, OrdinanceTelBlockEntity.MAX_SLEW_DPS));
+			boolean toMax = switch (channel) {
+				case LUFF -> (dir > 0) == (luffUpSign(c) > 0);
+				case HOIST -> dir < 0;   // positive hauls in: rope toward its minimum
+				default -> dir > 0;
+			};
+			ctrl.setTarget(toMax ? ctrl.max() : ctrl.min());
+		}
+	}
+
+	/** Drive block failures: logged once (the block keeps trying next tick). */
+	public static void warnDrive(Throwable t) {
+		warnOnce("kinetic drive", t);
+	}
+
 	/** GUI: the hub at a GUI address is a boom luff hinge. */
 	public static boolean nestLuff(OrdinanceTelBlockEntity tel, BlockPos local) {
 		OrdinanceTelNestControl ctrl = nestCtrl(tel, local);

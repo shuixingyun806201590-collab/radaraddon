@@ -1,0 +1,123 @@
+package com.yourname.radaraddon.crane;
+
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ordnance.KineticDriveMath;
+import com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity;
+import com.yourname.radaraddon.ordnance.OrdinanceTelNestOps;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Turret drive (KD-1): a Create stress consumer that turns its shaft speed into commands for one channel of the
+ * turret tree it is linked to (server). Speed != 0: every level of the channel heads for the limit on that side at a
+ * speed from the RPM (Create bearing / piston rates); speed back to 0: they hold once, after which the seat keys and
+ * the GUI work again. Top-level class.
+ */
+public class CraneDriveBlockEntity extends KineticBlockEntity {
+
+	/** Most drive blocks walked through to find the turret. */
+	static final int MAX_CHAIN = 16;
+	private static final int RELINK_TICKS = 20;
+
+	@Nullable
+	private BlockPos linked;
+	private int relink;
+	private float lastRpm;
+
+	public CraneDriveBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+		super(type, pos, state);
+	}
+
+	public CraneDriveBlockEntity(BlockPos pos, BlockState state) {
+		this(RadarAddonMod.CRANE_DRIVE_BE.get(), pos, state);
+	}
+
+	@Override
+	public float calculateStressApplied() {
+		this.lastStressApplied = KineticDriveMath.STRESS_IMPACT;
+		return KineticDriveMath.STRESS_IMPACT;
+	}
+
+	public CraneDriveChannel channel() {
+		BlockState st = getBlockState();
+		return st.hasProperty(CraneDriveBlock.CHANNEL) ? st.getValue(CraneDriveBlock.CHANNEL) : CraneDriveChannel.LUFF;
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (level == null || level.isClientSide()) {
+			return;
+		}
+		if (linked == null || --relink <= 0 || !(level.getBlockEntity(linked) instanceof OrdinanceTelBlockEntity)) {
+			linked = findTurret(level, worldPosition);
+			relink = RELINK_TICKS;
+		}
+		float rpm = getSpeed();
+		if (rpm == 0.0F && lastRpm == 0.0F) {
+			return;
+		}
+		lastRpm = rpm;
+		OrdinanceTelBlockEntity tel = linked != null && level.getBlockEntity(linked) instanceof OrdinanceTelBlockEntity t ? t : null;
+		if (tel == null || !tel.taov$isAssembled()) {
+			return;
+		}
+		try {
+			OrdinanceTelNestOps.driveChannel(tel.getMovedContraption(), channel(), rpm);
+		} catch (Throwable t) {
+			OrdinanceTelNestOps.warnDrive(t);
+		}
+	}
+
+	/**
+	 * The ordinance_tel this drive works on: one touching it, or touching another drive block that touches it (walked
+	 * through at most MAX_CHAIN drive blocks). Null if none.
+	 */
+	@Nullable
+	public static BlockPos findTurret(Level level, BlockPos start) {
+		ArrayDeque<BlockPos> q = new ArrayDeque<>();
+		Set<BlockPos> seen = new HashSet<>();
+		q.add(start);
+		seen.add(start);
+		while (!q.isEmpty() && seen.size() <= MAX_CHAIN) {
+			BlockPos at = q.removeFirst();
+			for (Direction d : Direction.values()) {
+				BlockPos n = at.relative(d);
+				if (!level.isLoaded(n)) {
+					continue;
+				}
+				if (level.getBlockEntity(n) instanceof OrdinanceTelBlockEntity) {
+					return n.immutable();
+				}
+				if (CraneDriveBlock.isDrive(level.getBlockState(n)) && seen.add(n.immutable())) {
+					q.add(n.immutable());
+				}
+			}
+		}
+		return null;
+	}
+
+	@Override
+	public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
+		tooltip.add(Component.literal("    ").append(Component.translatable("radaraddon.crane_drive.goggles",
+				Component.translatable("radaraddon.crane_drive.channel." + channel().getSerializedName())))
+				.withStyle(ChatFormatting.GRAY));
+		boolean found = level != null && findTurret(level, worldPosition) != null;
+		tooltip.add(Component.literal("    ").append(Component.translatable(found ? "radaraddon.crane_drive.linked"
+				: "radaraddon.crane_drive.unlinked")).withStyle(found ? ChatFormatting.DARK_GREEN : ChatFormatting.RED));
+		super.addToGoggleTooltip(tooltip, isPlayerSneaking);
+		return true;
+	}
+}

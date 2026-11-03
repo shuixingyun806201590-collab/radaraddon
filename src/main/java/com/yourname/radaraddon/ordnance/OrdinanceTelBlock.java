@@ -108,6 +108,7 @@ public class OrdinanceTelBlock extends MechanicalBearingBlock {
 		list.add(Component.translatable("block.radaraddon.ordinance_tel.description_1").withStyle(ChatFormatting.DARK_GRAY));
 		list.add(Component.translatable("block.radaraddon.ordinance_tel.description_2").withStyle(ChatFormatting.DARK_GRAY));
 		list.add(Component.translatable("block.radaraddon.ordinance_tel.description_3").withStyle(ChatFormatting.DARK_GRAY));
+		list.add(Component.translatable("block.radaraddon.ordinance_tel.description_kinetic").withStyle(ChatFormatting.GOLD));
 	}
 
 	public static Direction axisOf(BlockState state) {

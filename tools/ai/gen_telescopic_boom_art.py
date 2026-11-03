@@ -185,9 +185,83 @@ def build():
     }
 
 
+# ---- KD-1 turret drive (传动控制座): steel casing, a brass channel icon on each side, shaft holes on the axis ends ----
+DRIVE_ICONS = {
+    # brass pixel icons on the side plates (x, y with y down): what this drive moves
+    "luff": [(3, 12), (4, 11), (5, 10), (6, 9), (7, 8), (8, 7), (9, 6), (10, 5), (11, 4), (12, 3),
+             (10, 3), (11, 3), (12, 4), (12, 5), (3, 13), (4, 13), (5, 13), (6, 13), (7, 13)],
+    "boom": [(x, 8) for x in range(3, 13)] + [(4, 7), (4, 9), (5, 6), (5, 10), (11, 7), (11, 9), (10, 6), (10, 10)],
+    "hoist": [(8, y) for y in range(2, 10)] + [(7, 2), (9, 2), (8, 10), (7, 11), (6, 11), (5, 10), (5, 9), (9, 11),
+                                                (10, 11), (11, 10), (11, 9), (11, 8)],
+    "turret": [(5, 4), (6, 3), (7, 3), (8, 3), (9, 3), (10, 4), (11, 5), (12, 6), (12, 7), (12, 8), (12, 9), (11, 10),
+               (10, 11), (9, 12), (8, 12), (7, 12), (6, 12), (5, 11), (4, 10), (3, 9), (3, 8), (3, 7), (3, 6),
+               (2, 5), (3, 5), (4, 5)],
+}
+
+
+def drive_side(channel):
+    """Casing side: flat steel with a light / dark rim and four corner bolts, the channel's brass icon in the middle."""
+    im = steel()
+    px = im.load()
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        px[x, y] = RIV
+    for x, y in DRIVE_ICONS[channel]:
+        px[x, y] = B3
+        if x + 1 < 15 and y + 1 < 15 and (x + 1, y + 1) not in DRIVE_ICONS[channel]:
+            px[x + 1, y + 1] = B1 if px[x + 1, y + 1] == M3 else px[x + 1, y + 1]
+    return im
+
+
+def drive_end():
+    """Casing end: steel with a round-ish 6 px hole (the shaft shows through) and a dark bearing ring round it."""
+    im = steel()
+    px = im.load()
+    for y in range(16):
+        for x in range(16):
+            dx, dy = x - 7.5, y - 7.5
+            r = (dx * dx + dy * dy) ** 0.5
+            if r < 3.2:
+                px[x, y] = CLEAR
+            elif r < 4.6:
+                px[x, y] = D1
+    return im
+
+
+def drive_model(channel):
+    """KD-1 turret drive, shaft along the model's Y (block states turn it): four 2 px side walls (inner faces too, seen
+    through the holes) and two 2 px end plates with the shaft hole; Create's shaft is drawn through it by the BE."""
+    sd, en, st = "#side", "#end", "#steel"
+
+    def wall(name, a, b, outer):
+        el = _box(name, a, b, st)
+        el["faces"][outer] = f(sd, el["faces"][outer]["uv"])
+        for d in ("up", "down"):
+            el["faces"][d] = f(st, el["faces"][d]["uv"])
+        return el
+    els = [wall("wall west", [0, 2, 0], [2, 14, 16], "west"), wall("wall east", [14, 2, 0], [16, 14, 16], "east"),
+           wall("wall north", [2, 2, 0], [14, 14, 2], "north"), wall("wall south", [2, 2, 14], [14, 14, 16], "south")]
+    for name, y0, y1 in (("end top", 14, 16), ("end bottom", 0, 2)):
+        el = _box(name, [0, y0, 0], [16, y1, 16], st)
+        el["faces"]["up"] = f(en, [0, 0, 16, 16])
+        el["faces"]["down"] = f(en, [0, 0, 16, 16])
+        for d, outer in (("north", "north"), ("south", "south"), ("east", "east"), ("west", "west")):
+            el["faces"][d] = f(sd, el["faces"][d]["uv"])
+        els.append(el)
+    return {"credit": "radaraddon KD-1 placeholder (tools/ai/gen_telescopic_boom_art.py)",
+            "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": "radaraddon:block/crane_drive_end",
+                         "side": f"radaraddon:block/crane_drive_side_{channel}",
+                         "end": "radaraddon:block/crane_drive_end",
+                         "steel": "radaraddon:block/telescopic_boom_steel"},
+            "elements": els}
+
+
 def extra():
     """Textures outside the telescopic_boom_ prefix."""
-    return {"crane_hook_plate": hook_plate()}
+    out = {"crane_hook_plate": hook_plate(), "crane_drive_end": drive_end()}
+    for ch in DRIVE_ICONS:
+        out[f"crane_drive_side_{ch}"] = drive_side(ch)
+    return out
 
 
 # ---- models (front = +Y; block states turn them) ------------------------------------------------------------------
@@ -420,6 +494,15 @@ def main():
                       for d, r in rots.items() for h in ("false", "true")}},
         indent=2) + "\n", encoding="utf-8")
     (MOD / "block" / "crane_hook.json").write_text(json.dumps(hook_model(), indent=2) + "\n", encoding="utf-8")
+    # KD-1 turret drive: one model per channel, shaft axis like Create's (y: as is, z: x 90, x: x 90 y 90)
+    for ch in DRIVE_ICONS:
+        (MOD / "block" / f"crane_drive_{ch}.json").write_text(json.dumps(drive_model(ch), indent=2) + "\n", encoding="utf-8")
+    (MOD / "item" / "crane_drive.json").write_text(
+        json.dumps({"parent": "radaraddon:block/crane_drive_luff"}, indent=2) + "\n", encoding="utf-8")
+    axes = {"y": {}, "z": {"x": 90}, "x": {"x": 90, "y": 90}}
+    (MOD.parent / "blockstates" / "crane_drive.json").write_text(json.dumps(
+        {"variants": {f"axis={a},channel={ch}": dict({"model": f"radaraddon:block/crane_drive_{ch}"}, **r)
+                      for a, r in axes.items() for ch in DRIVE_ICONS}}, indent=2) + "\n", encoding="utf-8")
     (MOD / "item" / "crane_hook.json").write_text(
         json.dumps({"parent": "radaraddon:block/crane_hook"}, indent=2) + "\n", encoding="utf-8")
     (MOD.parent / "blockstates" / "crane_hook.json").write_text(json.dumps(

@@ -88,13 +88,31 @@ public class TelescopicBoomBlock extends Block implements EntityBlock, IWrenchab
 
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-		Direction facing = ctx.getNearestLookingDirection();
-		// clicking the end face of a boom extends that boom: take its direction
-		BlockState against = ctx.getLevel().getBlockState(ctx.getClickedPos().relative(ctx.getClickedFace().getOpposite()));
-		if (isBoom(against) && against.getValue(FACING).getAxis() == ctx.getClickedFace().getAxis()) {
-			facing = against.getValue(FACING);
+		Direction clicked = ctx.getClickedFace();
+		BlockState against = ctx.getLevel().getBlockState(ctx.getClickedPos().relative(clicked.getOpposite()));
+		return withTip(defaultBlockState().setValue(FACING, placedFacing(clicked, against, ctx.getHorizontalDirection())),
+				ctx.getLevel(), ctx.getClickedPos());
+	}
+
+	/**
+	 * Direction of a newly placed section (user 11-03: boom built out from a luff hinge pointed back into it, so its tip
+	 * sat against the hinge and nothing could be glued or assembled). The old rule took the look direction - but to click
+	 * a hinge's / turret's front face you look at it, so the boom always came out reversed. Now:
+	 * <ul>
+	 *   <li>on the end face of a boom: continue that boom (either end);</li>
+	 *   <li>on a hub's working face (luff hinge front, turret face, a tip) or on any side face: point away from it;</li>
+	 *   <li>on a top / bottom face of anything else: lie flat along where the player looks.</li>
+	 * </ul>
+	 * The wrench still turns it any way.
+	 */
+	static Direction placedFacing(Direction clicked, @Nullable BlockState against, Direction horizontalLook) {
+		if (isBoom(against) && against.getValue(FACING).getAxis() == clicked.getAxis()) {
+			return against.getValue(FACING);
 		}
-		return withTip(defaultBlockState().setValue(FACING, facing), ctx.getLevel(), ctx.getClickedPos());
+		if (clicked.getAxis().isHorizontal() || com.yourname.radaraddon.ordnance.OrdinanceTelNestOps.cutFace(against) == clicked) {
+			return clicked;
+		}
+		return horizontalLook;
 	}
 
 	@Override
