@@ -13,6 +13,17 @@ public final class CityBlocks {
             BARREL = "createbigcannons:built_up_steel_cannon_barrel", SHELL = "createbigcannons:he_shell", CARTRIDGE = "createbigcannons:big_cartridge";
 
     /** A vanilla block for a mod block (properties dropped), or the id itself when it is vanilla already. */
+    /**
+     * CITY-17 / RAIL-1: a mod block's stand-in from another mod, tried before {@link #fallback}: Steam 'n' Rails' wood tracks are
+     * Create track blocks with other sleepers, so Create's own track (same shapes) where Steam 'n' Rails is missing; null when none.
+     */
+    public static String alternative(String id) {
+        int b = id.indexOf('[');
+        String base = b < 0 ? id : id.substring(0, b);
+        if (base.startsWith("railways:track_") && !base.startsWith("railways:track_switch") && !base.equals("railways:track_coupler")) return "create:track" + (b < 0 ? "" : id.substring(b));
+        return null;
+    }
+
     public static String fallback(String id) {
         int b = id.indexOf('[');
         String base = b < 0 ? id : id.substring(0, b);
@@ -20,11 +31,10 @@ public final class CityBlocks {
         String props = b < 0 ? "" : id.substring(b);
         // CITY-6 Rotterdam templates: Create's framed windows and cut limestone (their shapes keep their orientation)
         if (base.startsWith("create:") && (base.endsWith("_window_pane") || base.endsWith("framed_glass_pane"))) return "minecraft:glass_pane";
-        // CITY-17 / RAIL-1: Steam 'n' Rails' wood tracks are Create track blocks with other sleepers: Create's own where Steam 'n'
-        // Rails is missing (same shapes); its buffer stop is only for show (nothing in its place); without Create no track at all
-        if (base.startsWith("railways:track_") && !base.startsWith("railways:track_switch") && !base.equals("railways:track_coupler")) return "create:track" + props;
-        if (base.startsWith("railways:") && base.contains("buffer")) return "minecraft:air";
-        if (base.equals("create:track") || base.equals("create:track_station")) return base.equals("create:track") ? "minecraft:air" : "minecraft:stone_bricks";
+        // CITY-17 / RAIL-1: without Create no track and no buffer stop (nothing in their place, {@link #alternative} first), the
+        // station's block a stone in the platform's face
+        if (base.startsWith("railways:track_") || base.equals("create:track") || (base.startsWith("railways:") && base.contains("buffer"))) return "minecraft:air";
+        if (base.equals("create:track_station")) return "minecraft:stone_bricks";
         switch (base) {
             case "create:cut_limestone": return "minecraft:calcite";
             case "create:cut_limestone_stairs": return "minecraft:polished_diorite_stairs" + props;

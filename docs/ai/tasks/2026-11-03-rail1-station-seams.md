@@ -103,7 +103,30 @@
    - 已建好的路的交汇处补上了半砖；
    - 每座新城都有车站，车站方块绑在轨道上，车挡可见。
 
-## 5 自检 / 6 结果
+## 5 自检
+- 路（`python tools/ai/road_checks.py --no-preview`）：production 719 项 0 失败，变异 41/41 全捕获（含 42 `no-seam-repair`）。
+  - 14 个场景，老存档补缝和"交汇的另一条路后建"两种情况下，交汇处一格高差没有半砖的都是 0，交汇列顶块归错路的都是 0。
+  - 补缝涉及的路段：plains 57/68，hills 55/91，ring 67/72，其余场景 0–40（老存档 / 后建）。
+  - 不补缝的变异下：老存档 plains 有 467 列交汇顶块归错路、15 处一格高差没有半砖；后建情况下各场景两路之间有 5–52 处一格高差没有半砖。
+- 城（`python tools/ai/city_checks.py --no-preview`）：
+  - 第一次全量：production 434 项中 9 项失败，变异 23/23。9 项都是同一条门槛："每个模组方块都有原版替身"（气鸣铁道轨道的替身是 Create 轨道，不是原版）。
+  - 修法：换成两级替身，先 `CityBlocks.alternative` 退到 Create 轨道，再 `fallback` 退到空气。修完 9 个场景重跑 427 项 0 失败。全量重跑的结果见第 6 段。
+  - 9 个场景都有车站，轨道完整，车挡、站台、净空、出口、站前小路、站区都合格。
+  - 房子数（改前 → 改后）：plain 189→188，hill 166→156，coast 127→97，riverside 139→129，mc-river 154→131，mc-river-hills 253→238，mc-coast 152→134，mc-hills 185→176，valley 152→133。
+- 铁路（`python tools/ai/rail_checks.py`）：production 90 项 0 失败，变异 6/6 全捕获。
+  - 9 个城市场景从车站出发，线长 56–325 格。
+  - country 场景 943 格：高架 56 格（拱桥）、隧道 46 格、坡道 23 段，最大坡度 0.125。
+- 3D 演示图：docs/ai/previews/rail1/（站台、出城的线、挖方、隧道口、拱桥两张），已发给用户。
+- `python tools/ai/workspace.py check` 通过。
+
+## 6 结果
+- 提交：`4ac0d384`（未完成提交）、`f547eec5`（铁路核心、车站绑定、拱桥、渲染器），以及本段所在的提交。分支 `feat/city7-rotterdam-facades`，已推，未合线，未部署。
+- 编译：城、路、铁路的纯核心都离线 javac 通过。游戏端只用 mapped jar 加桩编译了 `CampaignRoadBuilder`、`CampaignRoadSeamPass`、`CampaignRailBlocks` 和城核心。`CampaignRoads`、`CampaignCityWork`、`CampaignCityBuild` 的改动只看过代码，没有编译。没跑 Forge 构建。
+- 运行已验：仅离线检查。
+- 运行待验：第 4 段第 5 条。
+- 游戏内生效条件：
+  - 城的规划器版本升到 21，已开建的旧城会暂停，要撤销后重建；
+  - 补缝在服务器下次启动时，每个区跑一次。
 
 ## 7 风险
 - 加了车站以后城里的房子变少了：平原城从 189 栋降到 188 栋，coast 从 127 栋降到 97 栋。车站占了城边一块地，被截断的支街两侧也盖不了房。
