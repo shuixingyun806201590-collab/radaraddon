@@ -156,7 +156,7 @@ def h_test():
           "H mixin: string target, HEAD of worldOrNull, remap=false, require=0")
     check("import com.yourname" not in mx and "import com.radarprobe." not in mx.replace("package com.radarprobe.mixin;", "")
           and 'Class.forName("com.radarprobe.ProbeHotfix", true, cl)' in mx, "H mixin reaches the probe by reflection only")
-    check(cfg.get("required") is False and cfg["mixins"] == ["MixinBlastWorldPointGuard"] and cfg["injectors"]["defaultRequire"] == 0,
+    check(cfg.get("required") is False and cfg["mixins"][0] == "MixinBlastWorldPointGuard" and cfg["injectors"]["defaultRequire"] == 0,
           "H mixin config optional (no Early Warning = nothing woven)")
     check("'MixinConfigs'          : 'mixins.radarprobe.json'" in build and "compileOnly 'org.spongepowered:mixin:0.8.5'" in build,
           "H manifest MixinConfigs, Mixin annotations compile-only")
@@ -183,8 +183,98 @@ def v_test():
           and ev.find('t.ciwsHits = Math.max(t.ciwsHits, e.getPersistentData()') < ev.find('.s("verdict", t.verdict(why))'),
           "V CIWS hit count read on tick and before the end verdict")
     build = (P / "build.gradle").read_text(encoding="utf-8")
-    check("version = '1.1.1'" in build and '.s("probe", "1.1.1")' in srcs["RadarProbe.java"] and "radar-probe-1.1.1.jar" in (P / "README.md").read_text(encoding="utf-8"),
-          "V version 1.1.1 everywhere")
+    check("version = '1.1.2'" in build and '.s("probe", "1.1.2")' in srcs["RadarProbe.java"] and "radar-probe-1.1.2.jar" in (P / "README.md").read_text(encoding="utf-8"),
+          "V version 1.1.2 everywhere")
+
+
+IR_STUBS = {
+    "net/minecraft/nbt/CompoundTag.java": """package net.minecraft.nbt; import java.util.*;
+      public class CompoundTag { final Map<String,Object> m=new HashMap<>();
+        public boolean contains(String k){return m.containsKey(k);} public void remove(String k){m.remove(k);}
+        public boolean getBoolean(String k){return Boolean.TRUE.equals(m.get(k));} public void putBoolean(String k,boolean v){m.put(k,v);}
+        public int getInt(String k){Object o=m.get(k);return o instanceof Integer i?i:0;} public void putInt(String k,int v){m.put(k,v);}
+        public long getLong(String k){Object o=m.get(k);return o instanceof Long l?l:0L;} public void putLong(String k,long v){m.put(k,v);}
+        public String getString(String k){Object o=m.get(k);return o instanceof String s?s:"";} public void putString(String k,String v){m.put(k,v);} }""",
+    "net/minecraft/world/entity/Entity.java": """package net.minecraft.world.entity; public class Entity { public final net.minecraft.nbt.CompoundTag tag=new net.minecraft.nbt.CompoundTag();
+      public boolean alive=true; public int tickCount; public net.minecraft.nbt.CompoundTag getPersistentData(){return tag;}
+      public boolean isAlive(){return alive;} public int getId(){return 7204;} }""",
+    "net/minecraft/world/level/LevelAccessor.java": "package net.minecraft.world.level; public class LevelAccessor { public boolean isClientSide(){return false;} }",
+    "net/minecraftforge/fml/ModList.java": HF_STUBS["net/minecraftforge/fml/ModList.java"],
+    "net/minecraftforge/fml/ModContainer.java": HF_STUBS["net/minecraftforge/fml/ModContainer.java"],
+    "com/radarprobe/RadarProbe.java": """package com.radarprobe; public final class RadarProbe { public static final L LOGGER = new L();
+      public static final class L { public void warn(String f, Object... a){ System.err.println(f); } public void info(String f, Object... a){ System.err.println(f); } } }""",
+    "com/radarprobe/ProbeWriter.java": HF_STUBS["com/radarprobe/ProbeWriter.java"],
+    "com/yourname/radaraddon/AamDropSafe.java": """package com.yourname.radaraddon; import net.minecraft.world.entity.Entity;
+      public final class AamDropSafe { public static boolean dud; public static boolean isDud(Entity e){return dud;} public static boolean inFreefall(Entity e){return false;} }""",
+    "com/yourname/radaraddon/bread/procedures/PortableantiairmissileexplodeProcedure.java": """package com.yourname.radaraddon.bread.procedures;
+      public class PortableantiairmissileexplodeProcedure { public static int n; public static void execute(net.minecraft.world.level.LevelAccessor w,double x,double y,double z,net.minecraft.world.entity.Entity e){n++;e.alive=false;} }""",
+}
+IR_MAIN = """import com.radarprobe.*; import net.minecraft.world.entity.Entity; import net.minecraft.world.level.LevelAccessor;
+import com.yourname.radaraddon.bread.procedures.PortableantiairmissileexplodeProcedure;
+public class HI {
+  static int fly(int[] outcomes){ LevelAccessor w=new LevelAccessor(); Entity e=new Entity(); var t=e.getPersistentData();
+    t.putBoolean("radaraddon_irs_owned",true); int tick=0;
+    for(int o:outcomes){ tick++; e.tickCount=tick; if(tick>1){t.putLong("radaraddon_irs_at",tick);} t.putInt("radaraddon_irs_out",o);
+      if(!e.isAlive())break; if(ProbeHotfixIr.blindHead(w,0,0,0,e))return tick; }
+    return -1; }
+  static int[] seq(int... runs){ java.util.List<Integer> l=new java.util.ArrayList<>(); for(int i=0;i<runs.length;i+=2)for(int k=0;k<runs[i+1];k++)l.add(runs[i]); return l.stream().mapToInt(x->x).toArray(); }
+  public static void main(String[] a){
+    int never=fly(seq(0,120));                 // never locked
+    int lost=fly(seq(1,30,3,120));             // TRACK 30 ticks, then LOST
+    int memory=fly(seq(1,10,2,60,1,50));       // MEMORY keeps it guided
+    int tracked=fly(seq(1,200));
+    var dual=new Entity(); dual.getPersistentData().putString("radaraddon_aam_kind","AA_IR_RADAR");
+    LevelAccessor w=new LevelAccessor(); int dualHit=0; dual.getPersistentData().putBoolean("radaraddon_irs_owned",true); dual.getPersistentData().putLong("radaraddon_irs_at",1);
+    for(int i=0;i<100;i++) if(ProbeHotfixIr.blindHead(w,0,0,0,dual)) dualHit++;
+    com.yourname.radaraddon.AamDropSafe.dud=true; int dud=fly(seq(0,120)); com.yourname.radaraddon.AamDropSafe.dud=false;
+    ProbeHotfixIr.on=false; int off=fly(seq(0,120)); ProbeHotfixIr.on=true;
+    System.out.println(never+" "+lost+" "+memory+" "+tracked+" "+dualHit+" "+dud+" "+off+" "+PortableantiairmissileexplodeProcedure.n+" "+ProbeWriter.lines);
+  } }"""
+SL1_HAS = """package com.yourname.radaraddon.guidance.ir; public final class IrSeekerFlight { public static final String NBT_BLIND="x"; }"""
+SL1_NOT = """package com.yourname.radaraddon.guidance.ir; public final class IrSeekerFlight { }"""
+
+
+def ir_run(sl1):
+    with tempfile.TemporaryDirectory() as td:
+        t = Path(td)
+        files = dict(IR_STUBS)
+        files["com/yourname/radaraddon/guidance/ir/IrSeekerFlight.java"] = SL1_HAS if sl1 else SL1_NOT
+        files["com/radarprobe/ProbeHotfixIr.java"] = (SRC / "ProbeHotfixIr.java").read_text(encoding="utf-8")
+        files["com/radarprobe/Json.java"] = (SRC / "Json.java").read_text(encoding="utf-8")
+        files["HI.java"] = IR_MAIN
+        for rel, text in files.items():
+            f = t / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        r = subprocess.run(["javac", "-nowarn", "-d", str(t / "o")] + [str(t / k) for k in files], capture_output=True, text=True)
+        if r.returncode != 0:
+            return None, r.stderr[-500:]
+        return subprocess.run(["java", "-cp", str(t / "o"), "HI"], capture_output=True, text=True).stdout.split(), ""
+
+
+def i_test():
+    """1.1.2 HF-2: SL-1 hotfix (real ProbeHotfixIr, stubbed Forge / Early Warning)."""
+    if not (SRC / "ProbeHotfixIr.java").exists():
+        check(False, "I ProbeHotfixIr present"); return
+    out, err = ir_run(False)
+    if out is None:
+        check(False, "I compiles: " + err); return
+    never, lost, memory, tracked, dual, dud, off, n, lines = (int(x) for x in out)
+    check(40 <= never <= 42, f"I never locked: self-destruct after 2 s of search (tick {never}; was: flew to 1500 blocks)")
+    check(50 <= lost <= 52, f"I lock lost: self-destruct 1 s later (tick {lost})")
+    check(memory == -1 and tracked == -1, "I TRACK / MEMORY never counted as blind")
+    check(dual == 0 and dud == -1 and off == -1, "I dual-mode / dud / hotfixIrSamBlind=false: never intervenes")
+    check(n == 2 and lines == 2, "I Early Warning's own explode procedure, one hotfix_ir_blind line per catch")
+    out2, _ = ir_run(True)
+    check(out2 is not None and out2[0] == "-1" and out2[7] == "0", "I off when the main jar already has SL-1 (no double rule)")
+    mx = (SRC / "mixin/MixinIrSamBlindGuard.java").read_text(encoding="utf-8")
+    cfg = json.loads((P / "src/main/resources/mixins.radarprobe.json").read_text(encoding="utf-8"))
+    check('targets = "com.yourname.radaraddon.bread.procedures.AntiairmissiletrailProcedure", remap = false' in mx
+          and 'method = "execute", at = @At("HEAD"), cancellable = true, remap = false, require = 0' in mx
+          and "import com.yourname" not in mx and 'Class.forName("com.radarprobe.ProbeHotfixIr", true, cl)' in mx and "->" not in mx,
+          "I mixin: string target, HEAD of execute, reflection only, no lambda")
+    check(cfg["mixins"] == ["MixinBlastWorldPointGuard", "MixinIrSamBlindGuard"], "I mixin registered")
+    check(not any("RequestSync" in f.read_text(encoding="utf-8") for f in SRC.rglob("*.java")), "I no radar-sync patch in the probe (user 11-03)")
 
 
 j_test()
@@ -192,6 +282,7 @@ s_test()
 c_test()
 h_test()
 v_test()
+i_test()
 for ok, n in results:
     print(("PASS " if ok else "FAIL ") + n)
 bad = sum(1 for ok, _ in results if not ok)
