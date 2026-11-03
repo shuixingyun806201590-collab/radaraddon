@@ -100,7 +100,9 @@ public final class CityChecks {
 
     /** CITY-11: the province each scene's town lies in (as a campaign zone gives it), and the kind of town its ground makes. */
     static final java.util.Map<String, Integer> PROVINCE = java.util.Map.of("plain", 0, "hill", 1, "coast", 2, "riverside", 0, "mc-river", 1, "mc-river-hills", 2, "mc-coast", 0, "mc-hills", 1, "valley", 3);
-    static final java.util.Map<String, String> KIND = java.util.Map.of("plain", "market", "hill", "fortress", "coast", "port", "riverside", "trade", "mc-river", "trade", "mc-river-hills", "trade", "mc-coast", "port", "mc-hills", "fortress", "valley", "industry");
+    static final java.util.Map<String, String> KIND = java.util.Map.of("plain", "market", "hill", "fortress", "coast", "market", "riverside", "trade", "mc-river", "trade", "mc-river-hills", "trade", "mc-coast", "market", "mc-hills", "fortress", "valley", "industry");
+    /** CITY-14 (user 11-03 "那就默认每个城都有个港口就行"): the towns on the sea - a harbour and a lighthouse besides their kind's works. */
+    static final java.util.Set<String> SEA = java.util.Set.of("coast", "mc-coast");
 
     /** The towns' seed (dev: CITY_SEED gives another town on the same site). */
     static final long SEED = System.getenv("CITY_SEED") != null ? Long.parseLong(System.getenv("CITY_SEED")) : 1234;
@@ -174,9 +176,11 @@ public final class CityChecks {
         names.put(n, plan.name);
         int prov = PROVINCE.getOrDefault(n, -1);
         if (!n.startsWith("mc-") && prov >= 0) styles.put(CityIdentity.PROVINCES[prov], plan.character.substring(plan.character.indexOf('|')));
-        String sign = want.equals("port") ? "angled:lighthouse" : want.equals("industry") ? "angled:gasworks" : "angled:spire";
-        int signH = 0, windmills = 0;
-        for (CityPlan.House hh : plan.houses) { if (hh.type.startsWith(sign)) signH = Math.max(signH, hh.height); if (hh.type.startsWith("angled:windmill")) windmills++; }
+        String sign = want.equals("industry") ? "angled:gasworks" : "angled:spire";
+        int signH = 0, windmills = 0, lightH = 0;
+        for (CityPlan.House hh : plan.houses) { if (hh.type.startsWith(sign)) signH = Math.max(signH, hh.height); if (hh.type.startsWith("angled:windmill")) windmills++; if (hh.type.startsWith("angled:lighthouse")) lightH = Math.max(lightH, hh.height); }
+        // CITY-14: on the sea a port besides the kind - its lighthouse 40 and more (its harbour: the CITY-4 / CITY-8 gates)
+        check(plan.seaPort == SEA.contains(n) && (!plan.seaPort || lightH >= 40), n + ": CITY-14 every town on the sea its port and lighthouse (sea " + plan.seaPort + ", lighthouse " + lightH + " high)");
         System.out.printf("  %s identity: %s, %s in %s; %s %d high; fort %d columns; windmills %d, factories %d%n", n, plan.name, plan.kind, plan.province, sign.substring(7), signH, plan.fort.size(), windmills, kinds.getOrDefault("industry", 0));
         check(want.equals(plan.kind) && !plan.name.isEmpty() && !plan.province.isEmpty(), n + ": CITY-11 a " + want + " town with a name and a province (" + plan.kind + " '" + plan.name + "' in " + plan.province + ")");
         // the game names a town whose plan is not in memory from its snapshot (CityPlanner.who): the same as the plan's

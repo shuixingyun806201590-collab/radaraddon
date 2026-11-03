@@ -48,6 +48,8 @@ public final class CityPlan {
     public String character = "";
     /** CITY-11: the town's name, kind (CityIdentity.TYPES) and province (CityIdentity.PROVINCES). */
     public String name = "", kind = "", province = "";
+    /** CITY-14: a town on the sea (its harbour and lighthouse besides its kind's works). */
+    public boolean seaPort;
     /** CITY-12: the town's landmark designs and tree kinds, for the checks and the log. */
     public String skyline = "";
     /** CITY-11 round 2: a fortress town's fort ruin: its star's columns; its ground with the open ground round it (not the

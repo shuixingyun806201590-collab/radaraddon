@@ -56,12 +56,13 @@ public final class CityIdentity {
     }
 
     /**
-     * The town's kind from its ground: the sea within it (open water too wide to bridge) a port, a river a trading town, broken
-     * hills (a 10th-90th percentile spread of the ground over 18) a fortress, else a market town; in Limburg a river or plain
-     * town is an industrial one. The river comes before the hills.
+     * The town's kind from its ground: a river a trading town, broken hills (a 10th-90th percentile spread of the ground over 18)
+     * a fortress, else a market town; in Limburg a river or plain town is an industrial one. The river comes before the hills.
+     * CITY-14 (user 11-03 "那就默认每个城都有个港口就行"): the sea makes no kind - every town on the sea has its harbour and its
+     * lighthouse besides its kind's works (the campaign sites its towns on the coast mostly: one world's four came out four ports
+     * with four like lighthouses); "port" is kept in TYPES only as the harbour name endings.
      */
     static int kind(boolean river, boolean sea, int relief, int province) {
-        if (sea) return PORT;
         if (river) return province == 3 ? INDUSTRY : TRADE;   // a river town in the hills still lives by its river
         if (relief > 18) return FORTRESS;
         return province == 3 ? INDUSTRY : MARKET;
@@ -84,7 +85,7 @@ public final class CityIdentity {
             {"hoven", "werf", "lo", "geest", "heem"}};           // industry
     private static final String[] PREFIX = {"Nieuw-", "Oud-", "Groot-", "Sint-", "Klein-"};
 
-    /** A Dutch-sounding name from the seed and the site (two towns of one seed elsewhere differ), ending by the kind; a prefix now and then. */
+    /** A Dutch-sounding name from the seed and the site (two towns of one seed elsewhere differ), ending by the kind (PORT: a harbour's endings); a prefix now and then. */
     public static String name(long seed, int cx, int cz, int kind) {
         Random r = new Random(seed * 0x2545F4914F6CDD1DL + cx * 0x9E3779B97F4A7C15L + cz * 0xC2B2AE3D27D4EB4FL + 17);
         String head = HEADS[r.nextInt(HEADS.length)], mid = MIDS[r.nextInt(MIDS.length)], end = ENDS[kind][r.nextInt(ENDS[kind].length)];

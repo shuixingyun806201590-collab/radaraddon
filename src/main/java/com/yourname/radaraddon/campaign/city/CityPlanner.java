@@ -157,7 +157,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 17;  // naval base only for a sea port; bridge parapets, haven walls and moles off other streets (random world simulation)
+    public static final int VERSION = 18;  // CITY-14: no port kind - every town on the sea has its harbour and lighthouse besides its kind's works
 
     private void run(double entry) {
         ponds();
@@ -1577,17 +1577,17 @@ public final class CityPlanner {
     }
 
     /**
-     * CITY-11 the kind's works: a port's lighthouse by the water, a trading town's tower and spire, a fortress town's fort ruin on
+     * CITY-11 the kind's works (CITY-14: and on the sea the lighthouse), a trading town's tower and spire, a fortress town's fort ruin on
      * the high ground at its edge and its tower, a market town's group of mills and tower, an industrial town's gasworks and its
      * two more factories. The tower, lighthouse and chimney stand 40 and more: the town is known by them from afar.
      */
     private void identityWorks(int hw) {
+        if (seaTown) placeSpecial(4, hw);                     // CITY-14: every town on the sea its lighthouse (first: it needs the shore)
         switch (kind) {
-            case CityIdentity.PORT: if (!placeSpecial(4, hw)) placeSpecial(3, hw); break;
-            case CityIdentity.FORTRESS: fort(); placeSpecial(3, hw); break;
-            case CityIdentity.MARKET: edgeMills = true; placeSpecial(1, hw); placeSpecial(1, hw); edgeMills = false; placeSpecial(3, hw); break;   // its mills out on the rim
+            case CityIdentity.FORTRESS: fort(); townTower(hw); break;
+            case CityIdentity.MARKET: edgeMills = true; placeSpecial(1, hw); placeSpecial(1, hw); edgeMills = false; townTower(hw); break;   // its mills out on the rim
             case CityIdentity.INDUSTRY: placeSpecial(5, hw); factories += 2; factoriesWanted += 2; break;
-            default: placeSpecial(3, hw);
+            default: townTower(hw);
         }
     }
 
@@ -1697,8 +1697,10 @@ public final class CityPlanner {
         int relief = gs.isEmpty() ? 0 : gs.get(gs.size() * 9 / 10) - gs.get(gs.size() / 10);
         kind = CityIdentity.kind(riverTown, seaTown, relief, province);
         plan.kind = CityIdentity.TYPES[kind];
-        plan.name = CityIdentity.name(seed, cx, cz, kind);
-        plan.log.add("town " + plan.name + ": " + plan.kind + " in " + plan.province + " (ground spread " + relief + ")");
+        plan.seaPort = seaTown;
+        // a town on the sea takes a harbour's name half the time (-haven, -sluis, -zijl, -duin, -hoek)
+        plan.name = CityIdentity.name(seed ^ (0x51ED27L * (province + 1)), cx, cz, seaTown && CityFort.hash(seed, cx, 77, cz) < 0.5 ? CityIdentity.PORT : kind);   // the province too: two provinces' towns of one seed and site differ
+        plan.log.add("town " + plan.name + ": " + plan.kind + (seaTown ? " with a sea port" : "") + " in " + plan.province + " (ground spread " + relief + ")");
     }
 
     private double wd(double x, double z) {
@@ -3298,7 +3300,16 @@ public final class CityPlanner {
     private final Map<String, Integer> SPWHY = new java.util.TreeMap<>();
     private final List<double[]> specials = new ArrayList<>();
     /** CITY-11: a market town's extra mills stand on the rim (the frontage within 4 of the edge is not the town's street wall). */
-    private boolean edgeMills;
+    private boolean edgeMills, towerAnywhere;
+
+    /** The town tower where its kind wants it, else anywhere (a small town on cliffs had no room in the market band: no tower at all). */
+    private boolean townTower(int hw) {
+        if (placeSpecial(3, hw)) return true;
+        towerAnywhere = true;
+        boolean ok = placeSpecial(3, hw);
+        towerAnywhere = false;
+        return ok;
+    }
     /** CITY-12: the town's designs (CityLandmarks.TOWERS, LIGHTS; CityAngled.MILLS, WATERS; the mills alternate first and second), its street and garden trees. */
     private int towerDesign, lightDesign, millFirst, millSecond, waterDesign, treeMain, treeSecond, millsBuilt;
 
@@ -3317,6 +3328,7 @@ public final class CityPlanner {
         // a market town's tower between its inner and outer streets: in the plain grid's tight core blocks a round plan broke a
         // whole block's street wall (plain frontage 69% -> 65% in the core, 66% out here)
         if (kind == 3 && kind() == CityIdentity.MARKET) { rMin = 0.5; rMax = 0.75; }
+        if (kind == 3 && towerAnywhere) { rMin = 0; rMax = 0.95; }   // a small town: anywhere off the main street
         double spacing = kind == 1 && kind() == CityIdentity.MARKET ? 22 : 40;   // a market town's mills stand in a group
         List<CityPlan.Street> order = new ArrayList<>(plan.streets);
         if (kind == 1 || kind == 5) java.util.Collections.reverse(order);   // the mill and the works out on the streets laid last (the outskirts)
