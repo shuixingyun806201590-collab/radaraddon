@@ -625,12 +625,15 @@ public final class CityChecks {
     /**
      * CITY-2 siting on a 2400-block square zone: a rough west, a flat middle with a node in it, a flat coast in the east. The
      * site lies inside the inset border, outside the node's disc, on dry ground, prefers the flat coast, and is the same each time.
+     * CITY-16: the coast abreast of the node (inside its disc) is perfectly level, so a site that ignores the disc lands in it at
+     * any radius (with the radius at 120 the best of the slightly rough coast happened to lie clear of the disc anyway).
      */
     static void siting(CityParams p, boolean ignoreAvoid) {
         CityTerrain t = new CityTerrain() {
             public int ground(int x, int z) {
                 if (x > 2000) return 50;                                                     // the sea
                 if (x < 800) return 70 + (int) Math.round(18 * noise(x, z, 40, 9));          // rough hills
+                if (x > 1700 && Math.abs(z - 1200) < 300) return 70;                         // level coast abreast of the node
                 return 70 + (int) Math.round(2 * noise(x, z, 30, 9));                        // flat
             }
             public int water(int x, int z) { return ground(x, z) < 63 ? 63 : Integer.MIN_VALUE; }

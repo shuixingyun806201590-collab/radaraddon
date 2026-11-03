@@ -116,6 +116,7 @@ final class CityJoinChecks {
         List<String> where = new ArrayList<>();
         int[] m = measure(s, p, plan, where);
         String n = s.name;
+        System.out.println("  " + n + " joins: rises without slab " + m[0] + ", pockets " + m[1] + " of " + plan.street.size() + " street cells, earth faces " + m[2] + ", doors over a drop " + m[3]);
         CityChecks.check(m[0] == 0, n + ": CITY-16 every one-block rise between streets has a slab (" + m[0] + " not" + (m[0] > 0 ? " " + where : "") + ")");
         CityChecks.check(m[1] <= plan.street.size() / 400, n + ": CITY-16 no pocket of earth between streets (" + m[1] + ", allowed " + plan.street.size() / 400 + ")");
         CityChecks.check(m[2] == 0, n + ": CITY-16 no earth in the face of a raised street or lot (" + m[2] + (m[2] > 0 ? " " + where : "") + ")");
