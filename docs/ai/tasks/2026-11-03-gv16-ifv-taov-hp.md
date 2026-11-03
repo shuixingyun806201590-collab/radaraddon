@@ -51,4 +51,5 @@
 - 其他环境（用户："还需要进一步考虑其他环境"）：对照 integrate 的城镇 / 道路生成器逐类查。道路装饰全在车道外；雨棚只在人行道、吊车缆绳在港区；城镇街道上方只有电车线。另修一处通用问题：车自己的地面高度（眼高 / 炮高 / 乘员打烟高度）原来直接取视线高度图（含树叶），车停在树冠下、桥下、隧道里会站到树顶 / 桥面 / 山顶上；改为 `GroundLos.ownGround`：读数高于车身中心就用车身 y − 1（`GroundPlanner` / `GroundTactician` / `GroundTacCrew`）。
 - 道路隧道（用户："隧道那个也一起做了吧"）：`campaign/road/RoadDeck`（按区块存中心线采样的路面高度，纯类）；`CampaignRoadBuilder.mark` 标路格时登记、`reset` 清（这两处与 integrate 逐字相同，隧道在 integrate 上也是普通 GROUND 段，`line.y` = 路面上方第一格）；`CampaignRoadQuery.deckY`；`GroundTerrainLevel.classify` 对 ROAD 格：顶比路面高出车身且路面上方 3 格无碰撞 → 用路面（`GroundColumnFloor.roadSurface`），BRIDGE 格不动。单元：`road-*` 6 例、`deck-*` 5 例（`ColumnFloorCheck`，`test_ground_nav` 编进 RoadDeck）；`road_checks.py` 435 项 / 变异 21/21 过。视线仍按高度图：隧道里沿洞看过去会被山挡（粗检），车自身高度已由 `ownGround` 处理。
 - 仍不做：堡垒废墟城门过梁（整块，仍是障碍）；地面上的静止 VS 船 / 残骸不在地形图里（只有测试车之间互相避让）。
+- GV-16c 离线结果（`7adbde81`）：`test_ground_nav` 83/83（含 22 个 column / road / deck 单元）、`test_ground_tac` 774、`test_ground_campaign` 126、`test_ground_chain` 238、`road_checks` 435 / 变异 21/21；javac 改动文件无新错误。运行待验，未部署。
 
