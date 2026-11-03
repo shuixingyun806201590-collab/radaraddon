@@ -130,6 +130,7 @@ public class GasShellProjectile extends FuzedBigCannonProjectile {
 		if (level() instanceof ServerLevel sl) {
 			rememberLaunch(sl);
 			if (!armed()) {
+				com.yourname.radaraddon.destruction.TerminalDiag.declined(this, "gas_shell_unarmed", new Vec3(position.x(), position.y(), position.z()));
 				return;
 			}
 			this.getPersistentData().putBoolean("gas_triggered", true);

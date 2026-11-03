@@ -451,6 +451,9 @@ public class MissileGuidanceSystem {
         Vec3 pos = explosion.getPosition();
         if (pos != null && BreadMissileVsSafety.isOwnShipBlast(src, pos)) {
             event.setCanceled(true);
+            // TC-1: say which own-ship rule held (11-01: a target misread as the launch ship cancelled 65 hits).
+            com.yourname.radaraddon.destruction.TerminalDiag.declined(src,
+                    "own_ship_blast:" + BreadMissileVsSafety.ownShipBlastReason(src, pos), pos);
         }
     }
 
@@ -870,11 +873,16 @@ public class MissileGuidanceSystem {
                     com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile));return;
         }
         if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) {
-            if (AamDropSafe.isDud(missile) || AamDropSafe.inFreefall(missile)) return;
+            if (AamDropSafe.isDud(missile) || AamDropSafe.inFreefall(missile)) {
+                com.yourname.radaraddon.destruction.TerminalDiag.declined(missile,
+                        AamDropSafe.isDud(missile) ? "mgs_runtime_dud" : "mgs_runtime_freefall", missile.position());
+                return;
+            }
             com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(missile, missile.position());
             return;
         }
         if (!BreadMissileVsSafety.isRadaraddonEntity(missile)) {
+            com.yourname.radaraddon.destruction.TerminalDiag.declined(missile, "mgs_foreign_discard", missile.position());
             missile.discard();
             return;
         }
@@ -887,6 +895,7 @@ public class MissileGuidanceSystem {
             if (Double.isNaN(p.x)) p = missile.position(); // still bad — skip spectacle coords
         }
         if (Double.isNaN(p.x) || Double.isNaN(p.y) || Double.isNaN(p.z)) {
+            com.yourname.radaraddon.destruction.TerminalDiag.declined(missile, "mgs_nan_discard", null);
             missile.discard();
             return;
         }
@@ -906,6 +915,15 @@ public class MissileGuidanceSystem {
         }
 
         boolean ok = invokeBreadExplodeProcedure(missile, level, p.x, p.y, p.z);
+        // TC-1: a bread procedure that returned early (unarmed, own-ship blast, dud/freefall, drop fuse, already claimed)
+        // still came back "ok" from reflection, and the round was then discarded below with no event and no line.
+        // Behaviour kept (the round ends here, no fallback blast past the procedure's own guards); now it is logged.
+        if (ok && !terminalBegan(missile)) {
+            String why = BreadMissileVsSafety.unarmedReason(missile);
+            if (why == null) why = BreadMissileVsSafety.ownShipBlastReason(missile, p);
+            com.yourname.radaraddon.destruction.TerminalDiag.declined(missile,
+                    "bread_procedure_declined:" + (why == null ? "other" : why), p);
+        }
         if (!ok) {
             WeaponSpectacle.from(level, p.x, p.y, p.z, missile);
             com.yourname.radaraddon.munitions.TaovHeBlast.strike(level, missile, p.x, p.y, p.z,
@@ -921,6 +939,17 @@ public class MissileGuidanceSystem {
             MagazineBreadNuke.playSmallSpectacle(level, p);
         }
         if (missile.isAlive())         missile.discard();
+    }
+
+    /**
+     * TC-1: did the procedure start a terminal event? beginTerminal stamps {@code radaraddon_destruction_terminal};
+     * the AAM procedures claim {@link com.yourname.radaraddon.munition.MissileDetonateGate#NBT} before any effect
+     * (BvrBioBurst bursts without beginTerminal).
+     */
+    static boolean terminalBegan(Entity missile) {
+        var tag = missile.getPersistentData();
+        return tag.getBoolean("radaraddon_destruction_terminal")
+                || tag.getBoolean(com.yourname.radaraddon.munition.MissileDetonateGate.NBT);
     }
 
     /** 幽灵弹落地：走面包爆炸过程。 */
@@ -1284,7 +1313,12 @@ public class MissileGuidanceSystem {
                 double radius = missile instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity ? 2.0
                         : aam ? 5.0 : (className.contains("groundmissile") ? 4.0 : 6.0);
                 double gate = radius + Math.max(8.0, vel.length() * 2.0 + 2.0);
-                if (distAim <= gate && ShipAimContact.proximity(sl, missile, sid, radius)) {
+                Vec3 closest = distAim <= gate ? ShipAimContact.proximityPoint(sl, missile, sid, radius) : null;
+                if (closest != null) {
+                    // TC-1: the fuze judges the whole prev->next segment, but the round used to burst where it stood,
+                    // up to one tick of flight (10-14 blocks) short of the closest approach: he_anchor_proximity 6-15
+                    // blocks off the hull, no-dose (log 11-02). Burst at the closest approach, as IR / PlayerAirFuze do.
+                    missile.setPos(closest.x, closest.y, closest.z);
                     return aam ? "aam_anchor_proximity" : "he_anchor_proximity";
                 }
                 // BAL1: a player's AAM at a live campaign aircraft also bursts on the real hull (the anchor is one voxel).

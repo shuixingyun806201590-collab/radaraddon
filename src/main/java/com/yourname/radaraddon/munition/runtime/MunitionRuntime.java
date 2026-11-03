@@ -147,7 +147,11 @@ public final class MunitionRuntime {
                 continue;
             }
             if(r.pendingImpact) { commitImpact(r); continue; }
-            if(r.state.elapsedSeconds>=r.profile.lifetimeSeconds || r.state.positionY<level.getMinBuildHeight()-256) { terminate(r); continue; }
+            if(r.state.elapsedSeconds>=r.profile.lifetimeSeconds || r.state.positionY<level.getMinBuildHeight()-256) {
+                com.yourname.radaraddon.destruction.TerminalDiag.declined(r.representation,
+                        r.state.positionY<level.getMinBuildHeight()-256?"runtime_below_world":"runtime_lifetime",
+                        new Vec3(r.state.positionX,r.state.positionY,r.state.positionZ));
+                terminate(r); continue; }
             long pt=System.nanoTime();
             FlightKernel.sampleEnvironment(level.getSeed(),now,r.state.positionY,r.environment);
             CloseMissileCommand.arm(r);
@@ -299,6 +303,8 @@ public final class MunitionRuntime {
     }
     private void isolateWait(MunitionRecord r) {
         metrics.waitTimeouts++;
+        com.yourname.radaraddon.destruction.TerminalDiag.declined(r.representation,"runtime_wait_timeout",
+                new Vec3(r.state.positionX,r.state.positionY,r.state.positionZ));
         if(r.kind==CloseMissileCommand.KIND && r.representation!=null) {
             if(!com.yourname.radaraddon.AamDropSafe.isDud(r.representation))
                 com.yourname.radaraddon.AamDropSafe.becomeDud(r.representation);
@@ -356,7 +362,8 @@ public final class MunitionRuntime {
     public static boolean interceptImpact(Entity e,Vec3 pos) {
         if(!managed(e) || !(e.level() instanceof ServerLevel sl))return false;
         MunitionRuntime runtime=get(sl); MunitionRecord r=runtime.data.records.get(e.getUUID());
-        if(r==null)return true;
+        // TC-1: a logical-tagged entity with no record swallows its impact; it was silent.
+        if(r==null){com.yourname.radaraddon.destruction.TerminalDiag.declined(e,"runtime_no_record",pos);return true;}
         if(r.committing)return false;
         if(r.representation==e)runtime.requestImpact(r,pos);
         return true;

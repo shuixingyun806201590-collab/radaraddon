@@ -1144,6 +1144,8 @@ public final class BreadMissileVsSafety {
 		if (projectile.level() instanceof ServerLevel sl) {
 			com.yourname.radaraddon.MissileChaseChunkSupport.notifyDestroyed(sl, projectile.getId());
 		}
+		// TC-1: a foreign-hull dud breaks up with no event; it was silent.
+		com.yourname.radaraddon.destruction.TerminalDiag.declined(projectile, "dud_on_foreign_hull:" + hitShip, hit.getLocation());
 		projectile.discard();
 		return true;
 	}
@@ -1184,6 +1186,37 @@ public final class BreadMissileVsSafety {
 		long spawnShip = spawnShipId(entity);
 		if (spawnShip != 0L && spawnShip != launch && occupyingShip(level, pos, vel, spawnShip)) return true;
 		return ownShipBlastWindow(entity, pos, launch);
+	}
+
+	/**
+	 * TC-1: which own-ship rule holds this blast ({@code launch_voxel}, {@code spawn_ship_voxel}, {@code launch_window}),
+	 * or null. Diagnostic only: {@link #isOwnShipBlast} stays the one decision; this re-asks its rules for the log line.
+	 */
+	@Nullable
+	public static String ownShipBlastReason(Entity entity, Vec3 pos) {
+		if (!isOwnShipBlast(entity, pos)) return null;
+		Level level = entity.level();
+		Vec3 vel = entity.getDeltaMovement();
+		long launch = launchShipId(entity);
+		if (launch != 0L && occupyingShip(level, pos, vel, launch)) return "launch_voxel";
+		long spawnShip = spawnShipId(entity);
+		if (spawnShip != 0L && spawnShip != launch && occupyingShip(level, pos, vel, spawnShip)) return "spawn_ship_voxel";
+		return "launch_window";
+	}
+
+	/**
+	 * TC-1: the first {@link #isArmed} guard that holds ({@code drop_prox}, {@code dud}, {@code drop_fuse}, {@code arm_ticks},
+	 * {@code in_launch_ship}, {@code spawn_dist}), or null when armed. Diagnostic only; isArmed itself is unchanged.
+	 */
+	@Nullable
+	public static String unarmedReason(Entity entity) {
+		if (entity == null || isArmed(entity)) return null;
+		if (AamDropSafe.suppressProximity(entity)) return "drop_prox";
+		if (AamDropSafe.isDud(entity)) return "dud";
+		if (BombDropSafe.inFuse(entity)) return "drop_fuse";
+		if (entity.tickCount < armingTicks(entity)) return "arm_ticks";
+		if (occupyingLaunchShip(entity)) return "in_launch_ship";
+		return "spawn_dist";
 	}
 
 	/**

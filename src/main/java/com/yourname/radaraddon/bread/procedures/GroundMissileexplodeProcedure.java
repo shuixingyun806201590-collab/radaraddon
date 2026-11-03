@@ -38,11 +38,12 @@ public class GroundMissileexplodeProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z, Entity immediatesourceentity) {
 		if (immediatesourceentity == null) return;
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
-		if (!com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity)) return;
-		if (com.yourname.radaraddon.BreadMissileVsSafety.isOwnShipBlast(immediatesourceentity, new Vec3(x, y, z))) return;
+		if (!com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity)) {com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"unarmed:"+com.yourname.radaraddon.BreadMissileVsSafety.unarmedReason(immediatesourceentity),x,y,z);return;}
+		if (com.yourname.radaraddon.BreadMissileVsSafety.isOwnShipBlast(immediatesourceentity, new Vec3(x, y, z))) {com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"own_ship_blast:"+com.yourname.radaraddon.BreadMissileVsSafety.ownShipBlastReason(immediatesourceentity,new Vec3(x,y,z)),x,y,z);return;}
 		boolean sam = com.yourname.radaraddon.guidance.aam.AamKind.isVlsSamName(
 				immediatesourceentity.getClass().getName());
 		if (sam && !com.yourname.radaraddon.munition.MissileDetonateGate.claim(immediatesourceentity)) {
+			com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"already_claimed",x,y,z);
 			return;
 		}
 		if (!(world instanceof ServerLevel sl)) {

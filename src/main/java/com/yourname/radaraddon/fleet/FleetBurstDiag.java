@@ -12,7 +12,10 @@ public final class FleetBurstDiag {
     private FleetBurstDiag(){}
 
     public static void gate(Entity e,Vec3 at,String gate){
-        FleetRound r=FleetRound.of(e);if(r==null||e.level().isClientSide())return;
+        FleetRound r=FleetRound.of(e);
+        // TC-1: BombexplodeProcedure also serves bread bombs / cruise missiles; their stops were silent (no FleetRound).
+        if(r==null){if(e!=null&&!e.level().isClientSide())com.yourname.radaraddon.destruction.TerminalDiag.declined(e,"bomb_gate:"+gate,at);return;}
+        if(e.level().isClientSide())return;
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
             "[fleet-burst] %s id=%d age=%d stop=%s at=%s launchShip=%d",
             r,e.getId(),e.tickCount,gate,fmt(at),com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(e)));

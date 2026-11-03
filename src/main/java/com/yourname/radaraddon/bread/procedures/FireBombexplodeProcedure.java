@@ -26,7 +26,7 @@ public class FireBombexplodeProcedure {
 			return;
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
 		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(immediatesourceentity))
-			return;
+			{com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"drop_fuse",x,y,z);return;}
 		if (world instanceof ServerLevel sl) {
 			Vec3 snap = FireBombScorch.snapDown(sl, new Vec3(x, y, z),
 					com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(immediatesourceentity));

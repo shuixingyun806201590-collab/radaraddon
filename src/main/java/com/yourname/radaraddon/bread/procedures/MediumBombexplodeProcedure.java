@@ -34,7 +34,7 @@ public class MediumBombexplodeProcedure {
 			return;
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
 		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(immediatesourceentity))
-			return;
+			{com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"drop_fuse",x,y,z);return;}
 		if (immediatesourceentity.getPersistentData().getBoolean("cluster_done"))
 			return;
 		boolean cluster = com.yourname.radaraddon.munitions.TaovHeBlast.isCluster(immediatesourceentity);

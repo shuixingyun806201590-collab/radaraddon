@@ -34,7 +34,7 @@ public class MissileexplodeProcedure {
 			return;
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
 		if (!com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity))
-			return;
+			{com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"unarmed:"+com.yourname.radaraddon.BreadMissileVsSafety.unarmedReason(immediatesourceentity),x,y,z);return;}
 		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 6)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.TaovHeBlast.strike(world, immediatesourceentity, x, y, z, 6.0F, true);

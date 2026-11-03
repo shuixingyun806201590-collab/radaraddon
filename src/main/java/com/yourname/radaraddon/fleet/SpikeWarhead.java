@@ -15,7 +15,8 @@ public final class SpikeWarhead {
  public static final float POWER=FleetRound.SPIKE.power;
  private SpikeWarhead(){}
  public static void explode(Entity e,Vec3 hit){
-  if(!(e.level() instanceof ServerLevel level)||!BreadMissileVsSafety.isArmed(e))return;
+  if(!(e.level() instanceof ServerLevel level))return;
+  if(!BreadMissileVsSafety.isArmed(e)){com.yourname.radaraddon.destruction.TerminalDiag.declined(e,"spike_unarmed:"+BreadMissileVsSafety.unarmedReason(e),hit);return;}
   Vec3 at=BlastWorldPoint.worldOrNull(level,hit);
   if(!WeaponDestruction.beginTerminal(e,at,POWER))return;
   if(WeaponDestruction.withEntityDamage(level,e,at.x,at.y,at.z,POWER)){

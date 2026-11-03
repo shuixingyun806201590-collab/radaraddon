@@ -35,9 +35,9 @@ public class CloseMissileexplodeProcedure {
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
 		if (com.yourname.radaraddon.AamDropSafe.isDud(immediatesourceentity)
 				|| com.yourname.radaraddon.AamDropSafe.inFreefall(immediatesourceentity))
-			return;
+			{com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,com.yourname.radaraddon.AamDropSafe.isDud(immediatesourceentity)?"dud":"freefall",x,y,z);return;}
 		if (!com.yourname.radaraddon.munition.MissileDetonateGate.claim(immediatesourceentity))
-			return;
+			{com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"already_claimed",x,y,z);return;}
 		if (world instanceof ServerLevel bioLevel
 				&& com.yourname.radaraddon.ai.BvrBioBurst.tryBurst(immediatesourceentity, bioLevel, x, y, z)) {
 			com.yourname.radaraddon.munitions.TaovHeBlast.strike(world, immediatesourceentity, x, y, z, 16.0F, false);

@@ -135,7 +135,7 @@ public final class WeaponDestructionService extends SavedData {
     boolean submit(ServerLevel level,DestructionRequest request,boolean startChecked,boolean blocksAllowed){
         if(!level.getServer().isSameThread())throw new IllegalStateException("Destruction must be submitted on server thread");
         UUID id=request.id();
-        if(completed.contains(id)||jobs.stream().anyMatch(j->j.request.id().equals(id))){duplicates++;return false;}
+        if(completed.contains(id)||jobs.stream().anyMatch(j->j.request.id().equals(id))){duplicates++;TerminalDiag.note("service_duplicate","service duplicate blast id="+id.toString().substring(0,8)+" ignored (one main blast per round)");return false;}
         int rays=DestructionSchedule.throttleRays(request.profile().rays(),DestructionJob.blastBacklog(jobs));
         if(rays!=request.profile().rays()){
             // Fewer rays only: jet budget, FX-02 incident and snapshot tag ride along unchanged.
@@ -143,9 +143,9 @@ public final class WeaponDestructionService extends SavedData {
             request=new DestructionRequest(request.id(),request.source(),request.owner(),request.seed(),request.center(),request.direction(),
                 new WarheadDestructionProfile(p.power(),p.radius(),rays,p.directional(),p.penetration()),request.incident(),request.snapshot());
         }
-        if(!VsPhysics.isLiveLevel(level))return false;
+        if(!VsPhysics.isLiveLevel(level)){TerminalDiag.note("service_not_live","service blast refused: level is not a live VS level");return false;}
         var explosion=descriptor(level,request,request.center());
-        if(!startChecked&&MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,explosion))){remember(request.id());setDirty();return false;}
+        if(!startChecked&&MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,explosion))){remember(request.id());setDirty();TerminalDiag.note("service_start_cancelled","service blast "+request.id().toString().substring(0,8)+" cancelled by an ExplosionEvent.Start listener");return false;}
         var job=new DestructionJob(request,level.getGameTime());job.domains.add(DestructionDomain.terrain(level,request.center()));
         job.secondaryPending=true;job.notBeforeTick=level.getGameTime()+1;
         if(!allowed()||!blocksAllowed){
@@ -775,9 +775,11 @@ public final class WeaponDestructionService extends SavedData {
         StringBuilder dropped=new StringBuilder();
         for(long id:job.droppedShips){if(dropped.length()>0)dropped.append(',');dropped.append(id);}
         var r=job.request;var c=r.center();
+        StringBuilder gone=new StringBuilder();
+        for(long id:job.goneShips){if(gone.length()>0)gone.append(',');gone.append(id);}
         String line=DestructionTrace.line(r.id().toString().substring(0,8),c.x,c.y,c.z,r.profile().power(),r.profile().rays(),
             ships.toString(),dropped.toString(),dosed,shipDosed,job.filtered,stale,job.broken,job.shipBroken,level.getGameTime()-job.createdTick,
-            peak,peakToughness,r.profile().penetration(),sub,job.bfFound?job.bfR:0,job.bfK,job.bfWhy);
+            peak,peakToughness,r.profile().penetration(),sub,job.bfFound?job.bfR:0,job.bfK,job.bfWhy,gone.toString());
         Vec3 inc=r.incident();
         line=DestructionTrace.withImpact(line,inc!=null,inc==null?0:inc.x,inc==null?0:inc.y,inc==null?0:inc.z,r.snapshot());
         // Tagged blasts (naval warheads, NG-N2) always log their crater: broken cells = volume in blocks.
@@ -795,14 +797,15 @@ public final class WeaponDestructionService extends SavedData {
         RadarAddonMod.LOGGER.info(line);
     }
 
-    private static long lastRefusalLog=Long.MIN_VALUE;
     private static long lastFaintLog=Long.MIN_VALUE;
     /** A blast accepted but allowed to break nothing; at most one line a minute. */
     private static void refusal(ServerLevel level,DestructionRequest request,String why){
-        long now=level.getGameTime();if(lastRefusalLog!=Long.MIN_VALUE&&now>=lastRefusalLog&&now-lastRefusalLog<1200)return;lastRefusalLog=now;
+        // TC-1: per-reason throttle (DiagThrottle) instead of one line a minute for all reasons, and the source type.
+        long dropped=DiagThrottle.allow("refusal:"+why);if(dropped<0)return;
         var c=request.center();
-        RadarAddonMod.LOGGER.info(String.format(Locale.ROOT,"[weapon-destruction] blast %s at %.1f %.1f %.1f breaks no blocks: %s",
-            request.id().toString().substring(0,8),c.x,c.y,c.z,why));
+        Entity src=attackerOf(level,request.source());
+        RadarAddonMod.LOGGER.info(String.format(Locale.ROOT,"[weapon-destruction] blast %s at %.1f %.1f %.1f breaks no blocks: %s source=%s (+%d similar)",
+            request.id().toString().substring(0,8),c.x,c.y,c.z,why,src==null?"gone":src.getType().toShortString(),dropped));
     }
 
     private static void reportBlocks(ServerLevel level,DestructionJob job){

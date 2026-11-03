@@ -86,6 +86,7 @@ public class Agm2tansheEntity extends AbstractArrow implements ItemSupplier {
 			if (com.yourname.radaraddon.BreadMissileVsSafety.isArmed(this)) {
 				Agm2explodeProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 			} else {
+				com.yourname.radaraddon.destruction.TerminalDiag.declined(this,"in_ground_unarmed:"+com.yourname.radaraddon.BreadMissileVsSafety.unarmedReason(this),this.position());
 				this.discard();
 			}
 		}

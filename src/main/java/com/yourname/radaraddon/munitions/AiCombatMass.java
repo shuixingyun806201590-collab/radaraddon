@@ -337,6 +337,12 @@ public final class AiCombatMass {
 			}
 		}
 		if (removed < 1.0 || level == null) return removed;
+		// TC-1: a TAOV AI hull hit is often settled here only (air burst, nothing dosed, hull recycled before the
+		// destruction job ran): DestructionTrace prints nothing for it, so 58/70 fleet DETONATEs of 11-02 had no result line.
+		com.yourname.radaraddon.destruction.TerminalDiag.note("ai_combat_mass", String.format(java.util.Locale.ROOT,
+				"ai-combat-mass ship=%d fraction=%.3f removed=%.1f posted=%.4f source=%s at=%s",
+				shipId, fraction, removed, posted, source == null ? "none" : source.getType().toShortString(),
+				at == null ? "null" : String.format(java.util.Locale.ROOT, "%.1f,%.1f,%.1f", at.x, at.y, at.z)));
 		TaovHitCredit.note(level, shipId, source, added[0]);
 		if (zone && at != null) {
 			com.yourname.radaraddon.strike.StrikeZoneOps.noteWeapon(level, at, source,
