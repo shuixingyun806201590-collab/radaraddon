@@ -399,7 +399,7 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
             level.sendParticles(spark, p.x, p.y, p.z, 4, 0.25, 0.25, 0.25, 0.08);
         }
         level.sendParticles(ParticleTypes.SMOKE, p.x, p.y, p.z, 3, 0.2, 0.2, 0.2, 0.02);
-        CiwsVsTargeting.applyHit(level, p, threat.shipId(), true);
+        CiwsVsTargeting.applyHit(level, muzzle, p, threat.shipId(), true);
         return true;
     }
 
