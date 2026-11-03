@@ -4,21 +4,37 @@ import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
 import com.simibubi.create.content.contraptions.IControlContraption;
 import com.simibubi.create.foundation.utility.AngleHelper;
+import com.yourname.radaraddon.crane.TelescopicBoomMath;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 
 /**
  * 被一级转台吃进去的二级 {@code ordinance_tel} 伺服。不是方块实体。
+ * <p>
+ * 平移级（PL-011 伸缩臂，{@link #boom()}）：实体旋转轴为 null，"角度"是沿 {@link #travel()} 的伸出量（格），
+ * 限位在 [0, reach] 内，速度单位格/秒；伸出时不越过服务端探测到的 {@link #setForwardLimit 前方空闲量}。
  */
 public final class OrdinanceTelNestControl implements IControlContraption {
 
 	static final String NBT_DRIVEN = "TelNestDriven";
 
 	private final BlockPos controllerPos;
-	private final boolean yawAxis;
+	private boolean yawAxis;
+	/** Linear level (telescopic boom): direction of positive offset in the host frame; null for a turning level. */
+	@Nullable
+	private Direction travel;
+	/** Linear level: full extension (boom sections N). */
+	private float reach;
+	/** Linear level, server: last free offset ahead (obstruction probe), +inf when not extending. Not saved. */
+	private float forwardLimit = Float.POSITIVE_INFINITY;
+	/** Linear level: redstone 0-15 maps to the extension (edge-triggered); last seen signal, -1 = none yet. */
+	private boolean redstone = true;
+	private int lastSignal = -1;
 	private float target;
 	private float angle;
 	private float slew = OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS;
@@ -48,6 +64,44 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 				target = clamp(nbt.getFloat("TelTarget"));
 				driven = nbt.getBoolean(NBT_DRIVEN);
 			}
+			if (nbt.contains(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE)) {
+				// a boom's saved flag survives a controller made before the boom link was known (late makeBoom)
+				redstone = nbt.getBoolean(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE);
+			}
+		}
+	}
+
+	/**
+	 * {@code travel} null: a turning level (same as the 3-argument form). Non-null: a boom level (PL-011) of
+	 * {@code sections} sections; the same keys are read in blocks and clamped to [0, sections].
+	 */
+	public OrdinanceTelNestControl(BlockPos controllerPos, boolean yawAxis, CompoundTag nbt, @Nullable Direction travel,
+			int sections) {
+		this(controllerPos, travel == null && yawAxis, travel == null ? nbt : null);
+		if (travel == null) {
+			return;
+		}
+		makeBoom(travel, sections);
+		if (nbt == null) {
+			return;
+		}
+		if (nbt.contains("TelSlew")) {
+			setSlew(nbt.getFloat("TelSlew"));
+		}
+		if (nbt.contains("TelMin") || nbt.contains("TelMax")) {
+			setLimits(nbt.contains("TelMin") ? nbt.getFloat("TelMin") : 0.0F,
+					nbt.contains("TelMax") ? nbt.getFloat("TelMax") : reach);
+		}
+		if (nbt.contains(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE)) {
+			redstone = nbt.getBoolean(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE);
+		}
+		if (nbt.contains("Angle")) {
+			angle = clamp(nbt.getFloat("Angle"));
+			target = angle;
+		}
+		if (nbt.contains(NBT_DRIVEN)) {
+			target = clamp(nbt.getFloat("TelTarget"));
+			driven = nbt.getBoolean(NBT_DRIVEN);
 		}
 	}
 
@@ -59,15 +113,94 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		t.putFloat("TelMin", min);
 		t.putFloat("TelMax", max);
 		t.putBoolean(NBT_DRIVEN, driven);
+		if (boom()) {
+			t.putBoolean(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE, redstone);
+		}
 		return t;
+	}
+
+	/**
+	 * Turn this into a linear level (telescopic boom): offset along {@code dir} in [0, sections] blocks. Also used when the
+	 * client only learns that a child is linear after its controller exists (child spawned before its host).
+	 */
+	public void makeBoom(Direction dir, int sections) {
+		boolean fresh = travel == null;
+		travel = dir;
+		yawAxis = false;
+		reach = TelescopicBoomMath.reach(sections);
+		if (fresh) {
+			// still the turret defaults (a controller made before the client knew): switch to the boom's; saved values stay
+			if (slew == OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS) {
+				slew = TelescopicBoomMath.DEFAULT_SLEW;
+			}
+			if (min == -180.0F && max == 180.0F) {
+				min = 0.0F;
+				max = reach;
+			}
+		}
+		setLimits(min, max);
+		setSlew(slew);
+	}
+
+	@Nullable
+	public Direction travel() {
+		return travel;
+	}
+
+	public boolean boom() {
+		return travel != null;
+	}
+
+	public float reach() {
+		return reach;
+	}
+
+	public boolean redstone() {
+		return redstone;
+	}
+
+	public void setRedstone(boolean on) {
+		redstone = on;
+	}
+
+	/** Server, linear: edge-triggered redstone; returns true when the target was changed. */
+	public boolean redstoneSignal(int signal) {
+		if (!boom() || !redstone) {
+			return false;
+		}
+		int prev = lastSignal;
+		lastSignal = signal;
+		if (prev < 0 || prev == signal) {
+			// the first reading after spawn / load only records the level: a reload must not override the GUI
+			return false;
+		}
+		setTarget(TelescopicBoomMath.redstoneTarget(signal, min, max));
+		return true;
+	}
+
+	/** Server, linear: the farthest offset the obstruction probe found free this tick (+inf: no limit). */
+	public void setForwardLimit(float offset) {
+		forwardLimit = offset;
+	}
+
+	/** Server, linear: stopped by an obstruction - drop the rest of the travel (the client stops on the next packet). */
+	public void stopHere() {
+		target = angle;
 	}
 
 	public void load(CompoundTag t) {
 		if (t == null) {
 			return;
 		}
-		setSlew(t.getFloat("TelSlew"));
-		setLimits(t.getFloat("TelMin"), t.getFloat("TelMax"));
+		if (t.contains("TelSlew")) {
+			setSlew(t.getFloat("TelSlew"));
+		}
+		if (t.contains("TelMin") && t.contains("TelMax")) {
+			setLimits(t.getFloat("TelMin"), t.getFloat("TelMax"));
+		}
+		if (t.contains(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE)) {
+			redstone = t.getBoolean(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE);
+		}
 		target = clamp(t.getFloat("TelTarget"));
 		driven = t.getBoolean(NBT_DRIVEN);
 	}
@@ -77,7 +210,8 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		setSlew(s[2]);
 		setLimits(s[3], s[4]);
 		target = clamp(s[0]);
-		if (Math.abs(Mth.wrapDegrees(angle - s[1])) > resnap) {
+		float off = boom() ? Math.abs(angle - s[1]) : Math.abs(Mth.wrapDegrees(angle - s[1]));
+		if (off > (boom() ? TelescopicBoomMath.RESNAP : resnap)) {
 			angle = clamp(s[1]);
 		}
 	}
@@ -116,10 +250,22 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	}
 
 	public void setSlew(float dps) {
+		if (boom()) {
+			this.slew = TelescopicBoomMath.clampSlew(dps);
+			return;
+		}
 		this.slew = Mth.clamp(dps, OrdinanceTelBlockEntity.MIN_SLEW_DPS, OrdinanceTelBlockEntity.MAX_SLEW_DPS);
 	}
 
 	public void setLimits(float minDeg, float maxDeg) {
+		if (boom()) {
+			float[] lim = TelescopicBoomMath.clampLimits(minDeg, maxDeg, reach);
+			this.min = lim[0];
+			this.max = lim[1];
+			this.target = clamp(this.target);
+			this.angle = clamp(this.angle);
+			return;
+		}
 		this.min = Mth.clamp(minDeg, -180.0F, 180.0F);
 		this.max = Mth.clamp(maxDeg, -180.0F, 180.0F);
 		if (this.max < this.min) {
@@ -149,6 +295,15 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	}
 
 	public void tickServo() {
+		if (boom()) {
+			angle = TelescopicBoomMath.step(angle, target, slew, min, max, forwardLimit);
+			forwardLimit = Float.POSITIVE_INFINITY;
+			ControlledContraptionEntity e = entity.get();
+			if (e != null && e.isAlive()) {
+				e.setAngle(angle);
+			}
+			return;
+		}
 		float dest = clamp(target);
 		float diff;
 		if ((max - min) < 359.0F) {
@@ -170,6 +325,9 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	}
 
 	private float clamp(float deg) {
+		if (boom()) {
+			return Mth.clamp(deg, min, max);
+		}
 		if ((max - min) < 359.0F) {
 			return Mth.clamp(deg, min, max);
 		}

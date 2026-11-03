@@ -283,7 +283,7 @@ def wiring_rows(java_root):
          "RLV-4: client ignition follows the server's synced no-gravity flag, not a fixed 10 ticks (review #4)"),
         ("clientLitTick(entity)" in rend and "IGNITE_BLEND_TICKS" in rend and "sink(" in rend,
          "RLV-4: model eases from rack attitude to flight path at ignition, nose sinks slightly in freefall (review #3)"),
-        ('PROTOCOL = "10"' in ext and "RackReleasePacket::encode, RackReleasePacket::decode, RackReleasePacket::handle" in ext
+        (re.search(r'PROTOCOL = "(1[0-9])"', ext) is not None and "RackReleasePacket::encode, RackReleasePacket::decode, RackReleasePacket::handle" in ext
          and "NetworkDirection.PLAY_TO_CLIENT" in ext[ext.find("RackReleasePacket::encode"):],
          "RLV-5/6: ext channel protocol 8 -> 10, RackReleasePacket registered last, server -> client"),
         ([e.replace("VarInt", "V").replace("Byte", "B") for e in enc]
@@ -425,7 +425,7 @@ def main():
            "if (t >= end + BLEND_TICKS) return 1.0;", visual_bad)
     mutant("visual: renderer not hooked", "bread/client/renderer/AamMissileRender.java",
            "RackReleaseVisualClient.apply(poseStack, entity, partialTicks, yRot, xRot)", "null", wiring_bad)
-    mutant("visual: ext protocol not bumped", "network/ExtNetwork.java", 'PROTOCOL = "10"', 'PROTOCOL = "9"', wiring_bad)
+    mutant("visual: ext protocol not bumped", "network/ExtNetwork.java", 'PROTOCOL = "11"', 'PROTOCOL = "9"', wiring_bad)  # 11: PL-011 boom keys (RLV-6 bumped to 10)
     mutant("bombs take the hold", "BreadMissileVsSafety.java", "if (BombDropSafe.isDropTagged(entity)) return false;",
            "", wiring_bad)
 

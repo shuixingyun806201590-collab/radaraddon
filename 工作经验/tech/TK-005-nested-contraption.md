@@ -1,7 +1,7 @@
 # TK-005 多级转台（嵌套 Create 结构）：同步、碰撞、拆装
 
 - 状态：已修（源码 + 旋转代数测试），编译待 Grok，实机待验｜首次：2026-10-21｜最近复发：2026-11-03（独立审查，见复发记录）｜耗时：约 1 轮（全量审计 + 修复）+ 1 轮复审
-- 关键词：转台 二级转台 多级结构 嵌套 骑乘 子结构 ordinance_tel 方位俯仰 客户端不转 冻住 碰撞错位 穿模 卡人 拆了方块错位 存档后子转台参数丢 俯仰反号 ContraptionRotationState asMatrix Matrix3d 塔吊 吊臂
+- 关键词：伸缩臂 telescopic_boom 平移级 转台 二级转台 多级结构 嵌套 骑乘 子结构 ordinance_tel 方位俯仰 客户端不转 冻住 碰撞错位 穿模 卡人 拆了方块错位 存档后子转台参数丢 俯仰反号 ContraptionRotationState asMatrix Matrix3d 塔吊 吊臂
 - 牵涉模块：ordnance（`OrdinanceTelNestOps`、`OrdinanceTelNestControl`、`OrdinanceTelBlockEntity`）、mixin/create（`MixinControlledContraptionTelNest`、`…TelNestRender`、`MixinContraptionTelPassenger`）、mixin/cbc（`MixinPocTelNestController`）
 - 相关：雷达天线同类伺服问题（`RadarAntennaBlockEntity`，`tools/ai/test_antenna_rotation.py`）；后续塔吊（吊臂回转 + 小车）直接套本卡架构。
 
@@ -84,6 +84,18 @@
 - （11-03）`TEL/CBC/SEAT` 的值不得强引用键（控制器持 `WeakReference`）；拆装时每个节点（含 CBC 炮座）都清表。
 - （11-03）`bakeFacing` 转方块的同时必须转 `stabilizedSubContraptions`；停放前 `stashServo` 把子级限位/慢速写回宿主方块表。
 
+## 伸缩臂平移级（11-03，PL-011 / [BOOM-1](../../docs/ai/tasks/2026-11-03-telescopic-boom.md)）
+
+- 树里第四种挂点 `KIND_BOOM`：同向一排 `telescopic_boom`（≤16 节）只有 TIP 节是挂点，切面 = 伸出方向。下一级是 null 轴 `ControlledContraptionEntity`，`angle` = 伸出格数 0..N；`nestSeat` 在宿主帧沿伸出方向偏移，旋转链不变（null 轴取父级旋转）。
+- 不变量：
+  - 臂级永远不是瞄准轴：`aimNodes`、`bakeRestPose`、`childYawAxis` 都要先排除（`boomLevel`）；竖直臂否则会被当成方位级。
+  - 臂级控制器仍只经 4 个构造点；客户端在宿主未到前建的控制器由 tick 里 `makeBoom` 补绑，且不覆盖已同步的限位/速度。
+  - 客户端重同步按格（0.25），不能沿用 12°。
+  - 阻挡只在服务端、伸出时、伺服步之前探测；只读世界；挡住就把目标改成当前值（两端经 TEL 包一致停）。前沿块按自身方块轴在面内 3×3 内缩采样（`FACE_SAMPLES`，间距 0.45 < 格内切半径 0.5）：结构转过后角部进入的格子也探到；组装姿态下与中心采样等价（11-03 审查 B1）。
+  - 拆装把臂级按偏移 0 停放（挂载物贴回臂端），`stashServo` 同样写回臂端方块表。
+  - 扩展通道协议 11 起有臂键 action 3/4/5。
+- 回归：`tools/ai/test_telescopic_boom.py`（javac 跑纯类 + 变异、5 级树平移∘旋转代数、探测语义、源码约定）。
+
 ## 无效试法
 
 - 只把同步频率加到每 2 tick 发整个 BE 包：俯仰能跟上，但方位子结构仍不同步，而且客户端每 tick 拿旧包角度比较，快速回转时会被拉回（旧代码就是这样）。
@@ -100,3 +112,4 @@
 ## 复发记录
 
 - 2026-11-03 独立审查（[报告](../../docs/ai/reviews/2026-11-03-tel-nest-review.md)，[经验](../lessons/tel-nest-review.md)）：13 条发现，7 条已修（一级紧包围盒、子级被一级 BE 认领、转过后再组装吞世界、WeakHashMap 值引键泄漏、烤入旋转漏转 `stabilizedSubContraptions`、子级限位拆装后丢、火控只扫到三级），6 条低严重度留卡。实机待验。
+- 2026-11-03 伸缩臂审查（[报告](../../docs/ai/reviews/2026-11-03-telescopic-boom-review.md)，BOOM-1）：8 条发现，3 条已修（阻挡探测前沿面 3×3 采样、晚绑定丢红石开关、未组装臂端 GUI 单位），5 条低留卡。不变量未破坏；实机待验。

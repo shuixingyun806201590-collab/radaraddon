@@ -13,7 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class ExtNetwork {
 
-    private static final String PROTOCOL = "10"; // 10: RackReleasePacket + slide (RLV-6); 9: RackReleasePacket (RLV-5 rack AAM drawn in its aircraft's frame); 8: ShipCoreCommand field 9 = draft (SH-4); 3: IrSeekerHudPacket (IR-R2); 4: ArmSeekerAction/Hud (pilot ARM seeker lock); 5: TelGunnerAction; 6: NavalGunFx (NG-D2); 7: ShipCoreCommand (SH-3 ship AI core screen)
+    private static final String PROTOCOL = "11"; // 11: TelGunnerAction BOOM_OUT/IN/HOLD (PL-011 telescopic boom); 10: RackReleasePacket + slide (RLV-6); 9: RackReleasePacket (RLV-5 rack AAM drawn in its aircraft's frame); 8: ShipCoreCommand field 9 = draft (SH-4); 3: IrSeekerHudPacket (IR-R2); 4: ArmSeekerAction/Hud (pilot ARM seeker lock); 5: TelGunnerAction; 6: NavalGunFx (NG-D2); 7: ShipCoreCommand (SH-3 ship AI core screen)
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "ext"),

@@ -27,6 +27,10 @@ public final class OrdinanceTelGunner {
     private OrdinanceTelGunner() {}
 
     public static final int FIRE = 0, TAKE = 1, RELEASE = 2;
+    /** Telescopic booms of the seated player's turret (PL-011, ext protocol 11): extend / retract while held, stop. */
+    public static final int BOOM_OUT = 3, BOOM_IN = 4, BOOM_HOLD = 5;
+    /** No refresh from the held key for this long (lost packet, player gone): the booms stop. */
+    static final long BOOM_TIMEOUT = 15L;
     /** Re-command only past this change, at most every AIM_GAP ticks (each command sends the TEL packet). */
     static final float AIM_STEP_DEG = 0.25F;
     static final long AIM_GAP = 2L, FIRE_GAP = 4L;
@@ -36,6 +40,8 @@ public final class OrdinanceTelGunner {
     private static final Map<UUID, Long> LAST_FIRE = new java.util.HashMap<>();
     /** Per TEL: last commanded yaw, pitch and the tick it was sent. */
     private static final WeakHashMap<OrdinanceTelBlockEntity, double[]> LAST_AIM = new WeakHashMap<>();
+    /** Per TEL: tick of the last boom key command while the booms run on keys; absent when they are not. */
+    private static final WeakHashMap<OrdinanceTelBlockEntity, Long> BOOM_KEY = new WeakHashMap<>();
 
     /** The TEL's own contraption for a player's vehicle: the TEL itself or any level riding it. Both sides. */
     @Nullable
@@ -56,6 +62,11 @@ public final class OrdinanceTelGunner {
         AbstractContraptionEntity parent = tel == null ? null : tel.moved();
         if (parent == null || !parent.isAlive() || tel.getLevel() == null) {
             return;
+        }
+        Long boomAt = BOOM_KEY.get(tel);
+        if (boomAt != null && tel.getLevel().getGameTime() - boomAt > BOOM_TIMEOUT) {
+            BOOM_KEY.remove(tel);
+            OrdinanceTelNestOps.driveBooms(parent, 0);
         }
         ServerPlayer gunner = gunner(parent);
         if (gunner == null) {
@@ -124,6 +135,22 @@ public final class OrdinanceTelGunner {
         }
         if (action == TAKE) {
             RELEASED.remove(p.getUUID());
+            return;
+        }
+        if (action == BOOM_OUT || action == BOOM_IN || action == BOOM_HOLD) {
+            // booms do not take the aim, so they work released too; only the structure the sender rides
+            AbstractContraptionEntity root = root(p.getVehicle());
+            OrdinanceTelBlockEntity tel = root == null ? null : OrdinanceTelNestOps.primaryOf(root);
+            if (tel == null || !tel.taov$isAssembled()) {
+                return;
+            }
+            int dir = action == BOOM_OUT ? 1 : action == BOOM_IN ? -1 : 0;
+            OrdinanceTelNestOps.driveBooms(root, dir);
+            if (dir == 0) {
+                BOOM_KEY.remove(tel);
+            } else {
+                BOOM_KEY.put(tel, p.level().getGameTime());
+            }
             return;
         }
         if (action != FIRE || RELEASED.contains(p.getUUID())) {

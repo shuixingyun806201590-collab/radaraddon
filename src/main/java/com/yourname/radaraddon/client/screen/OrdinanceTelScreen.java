@@ -83,18 +83,28 @@ public class OrdinanceTelScreen extends AbstractContainerScreen<OrdinanceTelMenu
 	public void render(GuiGraphics g, int mx, int my, float pt) {
 		this.renderBackground(g);
 		RadarWorkstationUi.drawMilFrame(g, leftPos, topPos, imageWidth, imageHeight);
-		g.drawCenteredString(font, Component.translatable("block.radaraddon.ordinance_tel"),
+		boolean boom = menu.boom();
+		g.drawCenteredString(font, Component.translatable(boom ? "block.radaraddon.telescopic_boom"
+						: "block.radaraddon.ordinance_tel"),
 				leftPos + imageWidth / 2, topPos + 6, RadarWorkstationUi.MIL_PHOS);
-		String axis = menu.yawAxis()
-				? Component.translatable("gui.radaraddon.ordinance_tel.axis_yaw").getString()
-				: Component.translatable("gui.radaraddon.ordinance_tel.axis_pitch").getString();
-		g.drawString(font, Component.translatable("gui.radaraddon.ordinance_tel.current",
-						String.format("%.1f", menu.currentAngle()), axis),
-				leftPos + 14, topPos + 22, RadarWorkstationUi.MIL_TEXT, false);
-		label(g, "gui.radaraddon.ordinance_tel.target", 14, 44);
-		label(g, "gui.radaraddon.ordinance_tel.speed", 14, 66);
-		label(g, "gui.radaraddon.ordinance_tel.min", 14, 88);
-		label(g, "gui.radaraddon.ordinance_tel.max", 14, 110);
+		if (boom) {
+			// PL-011: the same servo, in blocks
+			g.drawString(font, Component.translatable("gui.radaraddon.telescopic_boom.current",
+							String.format("%.2f", menu.currentAngle())),
+					leftPos + 14, topPos + 22, RadarWorkstationUi.MIL_TEXT, false);
+		} else {
+			String axis = menu.yawAxis()
+					? Component.translatable("gui.radaraddon.ordinance_tel.axis_yaw").getString()
+					: Component.translatable("gui.radaraddon.ordinance_tel.axis_pitch").getString();
+			g.drawString(font, Component.translatable("gui.radaraddon.ordinance_tel.current",
+							String.format("%.1f", menu.currentAngle()), axis),
+					leftPos + 14, topPos + 22, RadarWorkstationUi.MIL_TEXT, false);
+		}
+		String unit = boom ? "gui.radaraddon.telescopic_boom." : "gui.radaraddon.ordinance_tel.";
+		label(g, unit + "target", 14, 44);
+		label(g, unit + "speed", 14, 66);
+		label(g, unit + "min", 14, 88);
+		label(g, unit + "max", 14, 110);
 		String st = menu.assembled()
 				? Component.translatable("gui.radaraddon.ordinance_tel.assembled").getString()
 				: Component.translatable("gui.radaraddon.ordinance_tel.idle").getString();

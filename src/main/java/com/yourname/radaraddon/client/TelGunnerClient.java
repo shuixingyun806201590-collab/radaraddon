@@ -25,6 +25,10 @@ public final class TelGunnerClient {
 	private static boolean seated;
 	private static boolean active;
 	private static long lastFire = Long.MIN_VALUE;
+	/** Boom keys (PL-011): -1 in, 0 none, +1 out; resent every BOOM_REFRESH ticks while held (server stops after 15). */
+	private static int boomDir;
+	private static long boomSent = Long.MIN_VALUE;
+	static final long BOOM_REFRESH = 8L;
 
 	@SubscribeEvent
 	public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -35,6 +39,9 @@ public final class TelGunnerClient {
 			return;
 		}
 		boolean now = OrdinanceTelGunner.seated(mc.player);
+		if (!now && boomDir != 0) {
+			boomDir = 0;
+		}
 		if (now && !seated) {
 			active = true;
 			ExtNetwork.sendToServer(new TelGunnerActionPacket(OrdinanceTelGunner.TAKE));
@@ -53,6 +60,7 @@ public final class TelGunnerClient {
 			hint(mc);
 		}
 		long t = mc.level.getGameTime();
+		boom(mc, t);
 		if (active && mc.screen == null && mc.options.keyAttack.isDown() && t - lastFire >= 4) {
 			lastFire = t;
 			ExtNetwork.sendToServer(new TelGunnerActionPacket(OrdinanceTelGunner.FIRE));
@@ -65,6 +73,23 @@ public final class TelGunnerClient {
 		if (!seated || !active || !event.isAttack()) return;
 		event.setCanceled(true);
 		event.setSwingHand(false);
+	}
+
+	/** Hold UP / DOWN (default): the booms of this turret extend / retract; release: they stop where they are. */
+	private static void boom(Minecraft mc, long t) {
+		boolean out = mc.screen == null && KeyBindings.TEL_BOOM_OUT.isDown();
+		boolean in = mc.screen == null && KeyBindings.TEL_BOOM_IN.isDown();
+		int dir = out == in ? 0 : out ? 1 : -1;
+		if (dir != boomDir) {
+			boomDir = dir;
+			boomSent = t;
+			ExtNetwork.sendToServer(new TelGunnerActionPacket(dir > 0 ? OrdinanceTelGunner.BOOM_OUT
+					: dir < 0 ? OrdinanceTelGunner.BOOM_IN : OrdinanceTelGunner.BOOM_HOLD));
+		} else if (dir != 0 && t - boomSent >= BOOM_REFRESH) {
+			boomSent = t;
+			ExtNetwork.sendToServer(new TelGunnerActionPacket(dir > 0 ? OrdinanceTelGunner.BOOM_OUT
+					: OrdinanceTelGunner.BOOM_IN));
+		}
 	}
 
 	private static void hint(Minecraft mc) {
