@@ -189,10 +189,11 @@ const deckTop=solid(3.02,0.12,3.02,0x6b6664);deckTop.position.set(0,0.94,0);lvl1
 const cab=solid(1,1.4,1,0x6b6664);cab.position.set(-1,1.7,-1);lvl1.add(cab);
 const glass=solid(1.02,0.45,0.8,0x9cc3d8);glass.position.set(-1,1.95,-0.95);lvl1.add(glass);
 const counter=solid(1,1,1,0x3a393d);counter.position.set(-1,1.5,1);lvl1.add(counter);
-// boom luff hinge (变幅铰座) on the deck edge; the boom pivots about its pin (the hinge axis, z here)
-const hingeM=buildModel(MODELS.hinge);hingeM.position.set(1.0,1.5,0);lvl1.add(hingeM);
+// boom luff hinge (变幅铰座), as in the mod: the hinge sits beside the boom's root block (south of it, facing north),
+// its pin runs into the root block, and the boom turns about the hinge axis through the root block's centre
+const hingeM=buildModel(MODELS.hinge);hingeM.position.set(1.0,1.5,1.0);lvl1.add(hingeM);
 const pivot=new THREE.Group();pivot.position.set(1.0,1.5,0);lvl1.add(pivot);
-const boom=new THREE.Group();boom.position.set(1,0,0);pivot.add(boom);  // section 0 is the block next to the hinge
+const boom=new THREE.Group();boom.position.set(0,0,0);pivot.add(boom);  // section 0 is the root block on the pin
 const sections=new THREE.Group(),sleeves=new THREE.Group();boom.add(sections);boom.add(sleeves);
 
 const payload=new THREE.Group();boom.add(payload);

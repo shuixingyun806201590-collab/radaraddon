@@ -197,22 +197,33 @@ def model(is_tip):
 
 
 def hinge_model():
-    """Boom luff hinge, facing north (the boom side, z = 0): base plate, back and front cheeks, brass pin along the
-    hinge axis showing at the front."""
+    """Boom luff hinge, facing north (the boom side, z < 0). The boom's root block sits north of it and turns about the
+    hinge axis through its own centre, so the hinge reads as a heavy bearing that the boom is mounted on (user 11-03:
+    "not sturdy, the boom looks glued beside it"): full base plate, a bearing housing, side ribs, a flange ring hard
+    against the root block, and the brass pin running into the root block's centre."""
     pl, lg = "#plate", "#pin"
 
-    def box(name, a, b, tex, uv_all=None):
-        faces = {}
-        for d in ("north", "south", "east", "west", "up", "down"):
-            faces[d] = f(tex, uv_all or [a[0] if d in ("north", "south", "up", "down") else a[2],
-                                          16 - b[1] if d not in ("up", "down") else a[2],
-                                          b[0] if d in ("north", "south", "up", "down") else b[2],
-                                          16 - a[1] if d not in ("up", "down") else b[2]])
-        return {"name": name, "from": a, "to": b, "faces": faces}
-    els = [box("base", [0, 0, 0], [16, 3, 16], pl),
-           box("back cheek", [2, 3, 12], [14, 14, 15], pl),
-           box("front cheek", [2, 3, 1], [14, 14, 4], pl),
-           box("pin", [6, 6, 0], [10, 10, 16], lg, [5, 5, 11, 11])]
+    def box(name, a, b, tex):
+        def uv(d):
+            if d in ("north", "south"):
+                return [a[0], 16 - b[1], b[0], 16 - a[1]]
+            if d in ("east", "west"):
+                return [a[2], 16 - b[1], b[2], 16 - a[1]]
+            return [a[0], a[2], b[0], b[2]]
+
+        def clamp(r):
+            return [min(16, max(0, v)) for v in r]
+        return {"name": name, "from": a, "to": b,
+                "faces": {d: f(tex, clamp(uv(d))) for d in ("north", "south", "east", "west", "up", "down")}}
+    els = [box("base", [0, 0, 1], [16, 4, 16], pl),
+           box("housing", [2, 4, 3], [14, 15, 15], pl),
+           box("rib west", [0, 4, 4], [2, 12, 15], pl),
+           box("rib east", [14, 4, 4], [16, 12, 15], pl),
+           # flange ring against the boom root (an octagon from two plates)
+           box("flange h", [2, 4, 1], [14, 14, 3], lg),
+           box("flange v", [4, 2, 1], [12, 16, 3], lg),
+           # pin along the hinge axis, through the flange into the centre of the boom's root block
+           box("pin", [6, 7, -8], [10, 11, 1], lg)]
     return {"credit": "radaraddon PL-011 placeholder (tools/ai/gen_telescopic_boom_art.py)",
             "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
             "textures": {"particle": "radaraddon:block/telescopic_boom_hinge_plate",

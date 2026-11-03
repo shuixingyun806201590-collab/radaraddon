@@ -115,7 +115,13 @@ bs = json.loads((RES / "assets/radaraddon/blockstates/boom_luff_hinge.json").rea
 check(len(bs["variants"]) == 4, "blockstate: 4 horizontal facings")
 m = json.loads((RES / "assets/radaraddon/models/block/boom_luff_hinge.json").read_text(encoding="utf-8"))
 check(len(m["elements"]) >= 4 and all(0 <= u <= 16 for el in m["elements"] for fc in el["faces"].values() for u in fc["uv"]),
-      "hinge model: base, cheeks, pin; UVs inside the texture")
+      "hinge model: several parts; UVs inside the texture")
+els = {el["name"]: el for el in m["elements"]}
+check(all(-16 <= v <= 32 for el in m["elements"] for v in el["from"] + el["to"]), "model elements inside Minecraft's -16..32 range")
+check("pin" in els and els["pin"]["from"][2] < 0 and els["pin"]["from"][0] == 6 and els["pin"]["to"][0] == 10,
+      "the pin runs on the hinge axis into the boom's root block (user 11-03: fitted, not glued beside)")
+check(any(n.startswith("flange") and el["from"][2] <= 1 for n, el in els.items()) and "housing" in els and "rib west" in els,
+      "heavy hinge: housing, side ribs, flange ring against the root block (user 11-03: sturdier)")
 for p in ("assets/radaraddon/models/item/boom_luff_hinge.json", "assets/radaraddon/textures/block/telescopic_boom_hinge_plate.png",
           "data/radaraddon/loot_tables/blocks/boom_luff_hinge.json", "data/radaraddon/recipes/boom_luff_hinge.json"):
     check((RES / p).exists(), "resource " + p)
