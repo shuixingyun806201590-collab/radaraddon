@@ -165,10 +165,33 @@ def h_test():
           "H Early Warning blasts get verdict BURST_EW_SERVICE (not 'no effect seen')")
 
 
+def v_test():
+    """1.1.1: TAOV modid taov_core; CIWS-shot rounds get CIWS_KILLED instead of SILENT_END."""
+    srcs = {f.name: f.read_text(encoding="utf-8") for f in SRC.glob("*.java")}
+    allsrc = "\n".join(srcs.values())
+    check('isLoaded("taov_core")' in srcs["ProbeReflect.java"] and not __import__("re").search(r'isLoaded\("taov"\)\)? \?|!ModList\.get\(\)\.isLoaded\("taov"\)', allsrc)
+          and "ProbeReflect.taovLoaded()" in srcs["RadarProbe.java"] and "if (!taovLoaded()) return;" in srcs["ProbeReflect.java"],
+          "V TAOV found by its real modid taov_core (1.1.0 said taov=no, no taov_hp)")
+    check('"taov_core"' in srcs["ProbeConfig.java"] and 's.add("taov_core")' in srcs["ProbeConfig.java"],
+          "V taov_core namespace tracked, also for old probe.properties")
+    tr = srcs["ProbeTrack.java"]
+    check(0 < tr.find('return "CIWS_KILLED"') < tr.find('return "KILLED"') < tr.find('return "SILENT_END"')
+          and tr.find('if (startsCancelled > 0)') < tr.find('return "CIWS_KILLED"'),
+          "V CIWS_KILLED after burst / cancel checks, before KILLED / SILENT_END")
+    ev = srcs["ProbeEvents.java"]
+    check(ev.count('getInt("radar_ciws_hits")') == 2 and '.n("ciwsHits", t.ciwsHits)' in ev
+          and ev.find('t.ciwsHits = Math.max(t.ciwsHits, e.getPersistentData()') < ev.find('.s("verdict", t.verdict(why))'),
+          "V CIWS hit count read on tick and before the end verdict")
+    build = (P / "build.gradle").read_text(encoding="utf-8")
+    check("version = '1.1.1'" in build and '.s("probe", "1.1.1")' in srcs["RadarProbe.java"] and "radar-probe-1.1.1.jar" in (P / "README.md").read_text(encoding="utf-8"),
+          "V version 1.1.1 everywhere")
+
+
 j_test()
 s_test()
 c_test()
 h_test()
+v_test()
 for ok, n in results:
     print(("PASS " if ok else "FAIL ") + n)
 bad = sum(1 for ok, _ in results if not ok)

@@ -112,7 +112,7 @@ public final class ProbeReflect {
 	private static synchronized void taov() {
 		if (taovTried) return;
 		taovTried = true;
-		if (!ModList.get().isLoaded("taov")) return;
+		if (!taovLoaded()) return;
 		try {
 			Class<?> server = Class.forName("com.verr1.taov.unstable.AIServer");
 			aiManager = server.getField("MANAGER").get(null);
@@ -133,6 +133,12 @@ public final class ProbeReflect {
 		} catch (Throwable t) {
 			RadarProbe.LOGGER.warn("[radarprobe] TAOV HP bar unavailable: {}", t.toString());
 		}
+	}
+
+	/** TAOV's modid is taov_core (1.1.0 checked "taov", so the session said taov=no and no taov_hp was ever written). */
+	public static boolean taovLoaded() {
+		ModList m = ModList.get();
+		return m != null && (m.isLoaded("taov_core") || m.isLoaded("taov"));
 	}
 
 	/** 1 = TAOV AI ship, 0 = not, -1 = unknown. */
