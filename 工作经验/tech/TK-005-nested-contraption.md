@@ -1,7 +1,7 @@
 # TK-005 多级转台（嵌套 Create 结构）：同步、碰撞、拆装
 
 - 状态：已修（源码 + 旋转代数测试），编译待 Grok，实机待验｜首次：2026-10-21｜最近复发：2026-11-03（独立审查，见复发记录）｜耗时：约 1 轮（全量审计 + 修复）+ 1 轮复审
-- 关键词：伸缩臂 telescopic_boom 平移级 转台 二级转台 多级结构 嵌套 骑乘 子结构 ordinance_tel 方位俯仰 客户端不转 冻住 碰撞错位 穿模 卡人 拆了方块错位 存档后子转台参数丢 俯仰反号 ContraptionRotationState asMatrix Matrix3d 塔吊 吊臂
+- 关键词：吊钩 crane_hook 起升 铅垂 伸缩臂 telescopic_boom 平移级 转台 二级转台 多级结构 嵌套 骑乘 子结构 ordinance_tel 方位俯仰 客户端不转 冻住 碰撞错位 穿模 卡人 拆了方块错位 存档后子转台参数丢 俯仰反号 ContraptionRotationState asMatrix Matrix3d 塔吊 吊臂
 - 牵涉模块：ordnance（`OrdinanceTelNestOps`、`OrdinanceTelNestControl`、`OrdinanceTelBlockEntity`）、mixin/create（`MixinControlledContraptionTelNest`、`…TelNestRender`、`MixinContraptionTelPassenger`）、mixin/cbc（`MixinPocTelNestController`）
 - 相关：雷达天线同类伺服问题（`RadarAntennaBlockEntity`，`tools/ai/test_antenna_rotation.py`）；后续塔吊（吊臂回转 + 小车）直接套本卡架构。
 
@@ -95,6 +95,7 @@
   - 拆装把臂级按偏移 0 停放（挂载物贴回臂端），`stashServo` 同样写回臂端方块表。
   - 扩展通道协议 11 起有臂键 action 3/4/5。
 - 变幅铰座（`KIND_LUFF`）：转动级，轴 = 横过臂的水平轴（`luffAxis`），支点 = 铰座中心（`luffArm` = 朝向，整格）：级绕自己的座位转，座位再绕销轴公转（`nestSeat` 与 `place` 都要算这一步，否则拆装落点错格）。铰座格里的臂脚节必须画在变幅级自己的坐标系里（子级局部 −朝向 那格），和臂同一刚体才不穿模；铰座的固定件只能放在臂宽以外；`aimNodes`、`bakeRestPose` 必须排除（`luffLevel`），否则炮手视线会带着吊臂俯仰。上扬方向用 `luffUpSign`（世界轴 × 臂向量的 y 分量）判定。扩展通道 12 起有变幅键 action 6/7/8。回归：`tools/ai/test_boom_luff.py`。
+- 吊钩起升级（BOOM-3，`KIND_HOIST`）：只有 `hook=true`（正下方是 `crane_hook`）的吊臂头才是挂点，切面朝下。吊钩级实体有轴（臂头朝向转 90° = 变幅轴），**实体角 = 铅垂角**：每 tick 两端在伺服之后、`followSeat` 之前按宿主姿态写（`hoistPlumb`：宿主帧里的世界上方投到轴的垂面，再用 `VecHelper.rotate` 校验方向），所以父∘子定义、渲染、碰撞、拆装都不用改；**控制器角 = 钢索长**（格，`linear()`，伺服不写实体角，存档键 `TelHoistLen`，渲染用 `lengthAt(pt)` 插值）。座位 = 臂头中心 + 导向滑轮（头帧下 6.5px）+ (9.5px + 绳长)·宿主帧里的世界下方；绳长 0、变幅 0 时正好是臂头下一格（组装位姿守卫成立）。拆装按绳长 0 停回臂头下（`place` 不用改）。下放只在服务端探测世界下方（与臂共用 `blockedAlong`）。`aimNodes`、`childYawAxis`（吊钩级是朝下的 BearingContraption）、`bakeRestPose` 都排除。级数上限 7。扩展通道 13 起有吊钩键 action 9/10/11 与抓放 12。抓货（C2，`OrdinanceTelCargoOps`）：货物级骑在吊钩级上、Y 轴角钉住（`TelCargo`，控制器只经 `OrdinanceTelNestControl.cargo` 工厂建），不瞄准；抓前逐块 BreakEvent、放前逐格 PlaceEvent，拒绝时一个方块都不动；放下走 `dropLevel`（`FLATTENING` 守卫）。回归：`tools/ai/test_crane_hook.py`。
 - 拉索滑轮：纯外观。配对只看根装配帧坐标（`address`），只连祖先级（`CraneCableMath.link`）；两端各用自己结构的 `toGlobalVector`。回归：`tools/ai/test_crane_cable.py`。
 - 回归：`tools/ai/test_telescopic_boom.py`（javac 跑纯类 + 变异、5 级树平移∘旋转代数、探测语义、源码约定）。
 

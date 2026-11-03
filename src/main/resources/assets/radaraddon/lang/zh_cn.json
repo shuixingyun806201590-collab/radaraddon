@@ -2494,5 +2494,20 @@
   "block.radaraddon.crane_cable_sheave": "拉索滑轮",
   "radaraddon.crane_cable_sheave.tooltip": "一个放在高柱顶上，一个放在吊臂前端。组装成模块化转台结构后，臂上的滑轮自动连到上层最近的滑轮，画出钢索，随变幅和转动跟着走（只是外观，变幅由变幅铰座驱动）",
   "block.radaraddon.crane_boom_head": "吊臂头",
-  "radaraddon.crane_boom_head.tooltip": "放在吊臂最前端，朝向吊臂伸出的方向。两侧厚板夹着大滑轮，上有护罩；也算一个拉索滑轮，组装后自动连到高柱顶的滑轮（伸缩臂的话放在臂端前方，随伸缩移动）"
+  "radaraddon.crane_boom_head.tooltip": "放在吊臂最前端，朝向吊臂伸出的方向。两侧厚板夹着大滑轮，上有护罩；也算一个拉索滑轮，组装后自动连到高柱顶的滑轮（伸缩臂的话放在臂端前方，随伸缩移动）",
+  "key.radaraddon.tel_hoist_up": "转台座椅：吊钩起升（按住）",
+  "key.radaraddon.tel_hoist_down": "转台座椅：吊钩下放（按住）",
+  "block.radaraddon.crane_hook": "吊钩",
+  "radaraddon.crane_hook.tooltip": "放在吊臂头正下方，组装后用起升钢索铅垂挂在吊臂头下，吊臂怎么变幅都保持竖直；坐在座椅上按住 R 起升、L 下放，落到方块上自动停。粘在吊钩下面的方块一起吊着走；按 M（或右键吊钩）抓起正下方粘连的一团方块，再按一次在当前位置放下",
+  "key.radaraddon.tel_hook_toggle": "转台座椅：吊钩抓起 / 放下货物",
+  "message.radaraddon.crane_hook.picked": "已挂上货物",
+  "message.radaraddon.crane_hook.released": "货物已放下",
+  "message.radaraddon.crane_hook.no_hook": "这台起重机上没有吊钩",
+  "message.radaraddon.crane_hook.nothing": "吊钩正下方没有可抓的方块",
+  "message.radaraddon.crane_hook.too_big": "货物太大（最多 1024 个方块）",
+  "message.radaraddon.crane_hook.too_deep": "层级已满（最多 7 级），不能再挂货物",
+  "message.radaraddon.crane_hook.tilted": "吊钩不竖直，不能抓放",
+  "message.radaraddon.crane_hook.blocked": "落点被占用",
+  "message.radaraddon.crane_hook.protected": "这里受保护",
+  "message.radaraddon.crane_hook.ship": "暂不支持放到船上"
 }

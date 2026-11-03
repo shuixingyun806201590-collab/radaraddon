@@ -7,6 +7,7 @@ import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.foundation.utility.VecHelper;
 import com.yourname.radaraddon.crane.CraneCableMath;
 import com.yourname.radaraddon.crane.CraneCableSheaveBlock;
+import com.yourname.radaraddon.crane.CraneHoistMath;
 import com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity;
 import com.yourname.radaraddon.ordnance.OrdinanceTelNestOps;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -52,6 +53,7 @@ public final class CraneCableRenderer {
 		for (int i = 0; i < levels.size(); i++) {
 			parent[i] = i == 0 ? -1 : levels.indexOf(levels.get(i).getVehicle());
 		}
+		hoistRopes(be, levels, pt, ms, buffers);
 		List<Integer> lv = new ArrayList<>();
 		List<BlockPos> local = new ArrayList<>();
 		List<int[]> addr = new ArrayList<>();
@@ -81,7 +83,7 @@ public final class CraneCableRenderer {
 			Vec3 a = levels.get(level[pr[0]]).toGlobalVector(anchor(levels.get(level[pr[0]]), local.get(pr[0])), pt);
 			Vec3 b = levels.get(level[pr[1]]).toGlobalVector(anchor(levels.get(level[pr[1]]), local.get(pr[1])), pt);
 			lengths[i] = a.distanceTo(b);
-			cable(vc, m, be, a, b, origin);
+			cable(vc, m, be, a, b, origin, true);
 		}
 		// the drums at both ends turn as the cable pays out / hauls in (luffing, slewing, extension)
 		VertexConsumer dv = buffers.getBuffer(RenderType.entityCutoutNoCull(DRUM));
@@ -161,6 +163,39 @@ public final class CraneCableRenderer {
 		}
 	}
 
+	/**
+	 * Hoist ropes (BOOM-3): every crane hook level hangs plumb under its boom head; the rope runs straight down from the
+	 * bottom of the head's guide sheave (head frame: PIVOT_DOWN below the centre, then the sheave radius along the world's
+	 * down) to the top of the hook block (hook frame: HOOK_TOP above its seat centre), each end through its own structure.
+	 * Only the hook end gets a socket (the top end runs off the sheave).
+	 */
+	private static void hoistRopes(OrdinanceTelBlockEntity be, List<AbstractContraptionEntity> levels, float pt, PoseStack ms,
+			MultiBufferSource buffers) {
+		Vec3 origin = null;
+		VertexConsumer vc = null;
+		for (AbstractContraptionEntity n : levels) {
+			if (!(n.getVehicle() instanceof AbstractContraptionEntity host)) {
+				continue;
+			}
+			BlockPos head = OrdinanceTelNestOps.hoistHub(n);
+			if (head == null) {
+				continue;
+			}
+			Vec3 top = host.toGlobalVector(VecHelper.getCenterOf(head).add(0.0, -CraneHoistMath.PIVOT_DOWN, 0.0), pt)
+					.add(0.0, -CraneHoistMath.SHEAVE_RADIUS, 0.0);
+			// the hook level's frame is anchored at its seat: its local origin cell is the hook block
+			Vec3 bottom = n.toGlobalVector(VecHelper.getCenterOf(BlockPos.ZERO).add(0.0, CraneHoistMath.HOOK_TOP, 0.0), pt);
+			if (top.y - bottom.y < 0.02) {
+				continue;
+			}
+			if (vc == null) {
+				origin = Vec3.atLowerCornerOf(be.getBlockPos());
+				vc = buffers.getBuffer(RenderType.entityCutoutNoCull(CABLE));
+			}
+			cable(vc, ms.last().pose(), be, top, bottom, origin, false);
+		}
+	}
+
 	private static List<BlockPos> sheaves(Contraption c) {
 		if (c == null || c.getBlocks() == null) {
 			return List.of();
@@ -177,7 +212,8 @@ public final class CraneCableRenderer {
 	}
 
 	/** A square rope from a to b (world), one-block pieces so the texture repeats, lit per piece. */
-	private static void cable(VertexConsumer vc, Matrix4f m, OrdinanceTelBlockEntity be, Vec3 a, Vec3 b, Vec3 origin) {
+	private static void cable(VertexConsumer vc, Matrix4f m, OrdinanceTelBlockEntity be, Vec3 a, Vec3 b, Vec3 origin,
+			boolean sockets) {
 		Vec3 d = b.subtract(a);
 		double len = d.length();
 		if (len < 0.05 || len > CraneCableMath.MAX_LENGTH + 2) {
@@ -190,7 +226,7 @@ public final class CraneCableRenderer {
 		int endLight = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(a.x, a.y, a.z));
 		Vec3 q1 = s1.normalize().scale(SOCKET_HALF), q2 = s2.normalize().scale(SOCKET_HALF);
 		Vec3[] sock = {q1.add(q2), q1.subtract(q2), q1.reverse().subtract(q2), q1.reverse().add(q2)};
-		for (Vec3 end : new Vec3[] {a, b}) {
+		for (Vec3 end : sockets ? new Vec3[] {a, b} : new Vec3[] {b}) {
 			Vec3 dir = end == a ? t : t.reverse();
 			Vec3 e0 = end.subtract(origin), e1 = end.add(dir.scale(Math.min(SOCKET_LENGTH, len / 3))).subtract(origin);
 			for (int k = 0; k < 4; k++) {

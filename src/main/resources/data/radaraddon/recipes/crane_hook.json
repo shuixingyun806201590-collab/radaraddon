@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "IGI",
+    " I "
+  ],
+  "key": {
+    "C": {
+      "item": "radaraddon:crane_cable_sheave"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    }
+  },
+  "result": {
+    "item": "radaraddon:crane_hook",
+    "count": 1
+  }
+}

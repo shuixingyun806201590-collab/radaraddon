@@ -2432,5 +2432,20 @@
   "block.radaraddon.crane_cable_sheave": "Crane Cable Sheave",
   "radaraddon.crane_cable_sheave.tooltip": "Put one on top of a mast and one at the boom's front. In an assembled turret structure the boom's sheave links itself to the nearest sheave on a level above and a steel cable is drawn between them, following luffing and slewing (visual; the luff hinge moves the boom)",
   "block.radaraddon.crane_boom_head": "Crane Boom Head",
-  "radaraddon.crane_boom_head.tooltip": "Goes at the very front of a boom, facing out along it: heavy side plates round a big rope drum under a hood. It is also a cable sheave and links itself to the mast top's sheave once assembled (on a telescopic boom, put it in front of the tip so it moves with the extension)"
+  "radaraddon.crane_boom_head.tooltip": "Goes at the very front of a boom, facing out along it: heavy side plates round a big rope drum under a hood. It is also a cable sheave and links itself to the mast top's sheave once assembled (on a telescopic boom, put it in front of the tip so it moves with the extension)",
+  "key.radaraddon.tel_hoist_up": "Turret seat: hoist hook up (hold)",
+  "key.radaraddon.tel_hoist_down": "Turret seat: lower hook (hold)",
+  "block.radaraddon.crane_hook": "Crane Hook",
+  "radaraddon.crane_hook.tooltip": "Put it right under a boom head: once assembled it hangs plumb on the hoist rope whatever the boom's luff. Seated, hold R to hoist and L to lower; it stops on anything below. Blocks glued under the hook hang with it; press M (or right-click the hook) to grab what sits right below, again to set it down where it hangs",
+  "key.radaraddon.tel_hook_toggle": "Turret seat: crane hook grab / release",
+  "message.radaraddon.crane_hook.picked": "Cargo hooked",
+  "message.radaraddon.crane_hook.released": "Cargo set down",
+  "message.radaraddon.crane_hook.no_hook": "This crane has no hook",
+  "message.radaraddon.crane_hook.nothing": "Nothing to grab right below the hook",
+  "message.radaraddon.crane_hook.too_big": "Cargo too large (1024 blocks max)",
+  "message.radaraddon.crane_hook.too_deep": "All seven levels in use, no room for cargo",
+  "message.radaraddon.crane_hook.tilted": "The hook is not upright",
+  "message.radaraddon.crane_hook.blocked": "Landing spot is occupied",
+  "message.radaraddon.crane_hook.protected": "This area is protected",
+  "message.radaraddon.crane_hook.ship": "Setting cargo down on a ship is not supported yet"
 }

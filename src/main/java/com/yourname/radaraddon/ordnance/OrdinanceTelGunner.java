@@ -31,6 +31,10 @@ public final class OrdinanceTelGunner {
     public static final int BOOM_OUT = 3, BOOM_IN = 4, BOOM_HOLD = 5;
     /** Boom luff hinges of the seated player's turret (PL-011, ext protocol 12): raise / lower while held, stop. */
     public static final int LUFF_UP = 6, LUFF_DOWN = 7, LUFF_HOLD = 8;
+    /** Crane hooks of the seated player's turret (BOOM-3, ext protocol 13): haul in / pay out while held, stop. */
+    public static final int HOIST_UP = 9, HOIST_DOWN = 10, HOIST_HOLD = 11;
+    /** Crane hook grab / release (BOOM-3 stage C2): the first hook of the sender's turret tree. */
+    public static final int HOOK_TOGGLE = 12;
     /** No refresh from the held key for this long (lost packet, player gone): the booms stop. */
     static final long BOOM_TIMEOUT = 15L;
     /** Re-command only past this change, at most every AIM_GAP ticks (each command sends the TEL packet). */
@@ -46,6 +50,11 @@ public final class OrdinanceTelGunner {
     private static final WeakHashMap<OrdinanceTelBlockEntity, Long> BOOM_KEY = new WeakHashMap<>();
     /** Per TEL: tick of the last luff key command while the hinges run on keys. */
     private static final WeakHashMap<OrdinanceTelBlockEntity, Long> LUFF_KEY = new WeakHashMap<>();
+    /** Per TEL: tick of the last hoist key command while the hooks run on keys. */
+    private static final WeakHashMap<OrdinanceTelBlockEntity, Long> HOIST_KEY = new WeakHashMap<>();
+    /** Per player: tick of the last hook grab / release (a held or repeated key must not grab and drop at once). */
+    private static final java.util.Map<java.util.UUID, Long> LAST_HOOK = new java.util.concurrent.ConcurrentHashMap<>();
+    static final long HOOK_GAP = 10L;
 
     /** The TEL's own contraption for a player's vehicle: the TEL itself or any level riding it. Both sides. */
     @Nullable
@@ -76,6 +85,11 @@ public final class OrdinanceTelGunner {
         if (luffAt != null && tel.getLevel().getGameTime() - luffAt > BOOM_TIMEOUT) {
             LUFF_KEY.remove(tel);
             OrdinanceTelNestOps.driveLuffs(parent, 0);
+        }
+        Long hoistAt = HOIST_KEY.get(tel);
+        if (hoistAt != null && tel.getLevel().getGameTime() - hoistAt > BOOM_TIMEOUT) {
+            HOIST_KEY.remove(tel);
+            OrdinanceTelNestOps.driveHoists(parent, 0);
         }
         ServerPlayer gunner = gunner(parent);
         if (gunner == null) {
@@ -176,6 +190,38 @@ public final class OrdinanceTelGunner {
             } else {
                 LUFF_KEY.put(tel, p.level().getGameTime());
             }
+            return;
+        }
+        if (action == HOIST_UP || action == HOIST_DOWN || action == HOIST_HOLD) {
+            // like the boom keys: not the aim, works released too, only the structure the sender rides
+            AbstractContraptionEntity root = root(p.getVehicle());
+            OrdinanceTelBlockEntity tel = root == null ? null : OrdinanceTelNestOps.primaryOf(root);
+            if (tel == null || !tel.taov$isAssembled()) {
+                return;
+            }
+            int dir = action == HOIST_UP ? 1 : action == HOIST_DOWN ? -1 : 0;
+            OrdinanceTelNestOps.driveHoists(root, dir);
+            if (dir == 0) {
+                HOIST_KEY.remove(tel);
+            } else {
+                HOIST_KEY.put(tel, p.level().getGameTime());
+            }
+            return;
+        }
+        if (action == HOOK_TOGGLE) {
+            // like the boom keys: works released too, only the structure the sender rides; one press, one toggle
+            AbstractContraptionEntity root = root(p.getVehicle());
+            OrdinanceTelBlockEntity tel = root == null ? null : OrdinanceTelNestOps.primaryOf(root);
+            if (tel == null || !tel.taov$isAssembled()) {
+                return;
+            }
+            long now = p.level().getGameTime();
+            Long last = LAST_HOOK.get(p.getUUID());
+            if (last != null && now - last < HOOK_GAP && now >= last) {
+                return;
+            }
+            LAST_HOOK.put(p.getUUID(), now);
+            OrdinanceTelCargoOps.toggle(root, p);
             return;
         }
         if (action != FIRE || RELEASED.contains(p.getUUID())) {

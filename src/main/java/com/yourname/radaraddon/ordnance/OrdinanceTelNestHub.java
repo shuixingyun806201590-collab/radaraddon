@@ -22,6 +22,11 @@ public final class OrdinanceTelNestHub {
 	public static final int KIND_BOOM = 4;
 	/** Boom luff hinge (PL-011): a turning level about a horizontal axis that the aim never drives. */
 	public static final int KIND_LUFF = 5;
+	/**
+	 * Boom head with a crane hook right below it (BOOM-3): the next level hangs plumb under the head on the hoist rope;
+	 * the cut face is DOWN but it is never an aim axis.
+	 */
+	public static final int KIND_HOIST = 6;
 
 	public final int kind;
 	public final BlockPos worldPos;
@@ -41,6 +46,6 @@ public final class OrdinanceTelNestHub {
 	}
 
 	public boolean yawAxis() {
-		return kind != KIND_BOOM && face != null && face.getAxis() == Direction.Axis.Y;
+		return kind != KIND_BOOM && kind != KIND_HOIST && face != null && face.getAxis() == Direction.Axis.Y;
 	}
 }

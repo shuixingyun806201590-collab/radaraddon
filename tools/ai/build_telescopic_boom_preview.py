@@ -69,7 +69,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
   <aside class="panel">
     <div>
       <h1>伸缩钢臂</h1>
-      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是镂空钢桁架，里面套着一根同材质、只细一点的桁架，伸缩时逐节滑出；臂端前方的方块作为下一级随伸缩平移；臂根装在变幅铰座上，可以上扬下俯；高柱顶放拉索滑轮，臂前端放吊臂头，钢索自动连上。方块模型与贴图直接取自模组资源。</p>
+      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是镂空钢桁架，里面套着一根同材质、只细一点的桁架，伸缩时逐节滑出；臂端前方的方块作为下一级随伸缩平移；臂根装在变幅铰座上，可以上扬下俯；高柱顶放拉索滑轮，臂前端放吊臂头，钢索自动连上；吊臂头正下方放吊钩，吊钩用起升钢索铅垂挂着，可升降；吊钩落到货物上按 M 抓起，再按 M 在当前位置放下。方块模型与贴图直接取自模组资源。</p>
     </div>
     <div class="readout" aria-live="polite">
       <div><span>节数 N</span><b id="rN">4</b></div>
@@ -92,6 +92,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
       <div class="keys"><button type="button" id="kOut">↑ 伸出</button><button type="button" id="kIn">↓ 收回</button></div>
       <div class="row"><label for="tgt">GUI 目标</label><input id="tgt" type="range" min="0" max="4" step="0.05" value="0"><output id="tgtO">0.00</output></div>
       <div class="keys"><button type="button" id="kUp">→ 变幅上扬</button><button type="button" id="kDown">← 变幅下俯</button></div>
+      <div class="keys"><button type="button" id="kHu">R 吊钩起升</button><button type="button" id="kHd">L 吊钩下放</button></div>
+      <div class="keys"><button type="button" id="kHk">M 抓起 / 放下</button></div>
+      <div class="row"><label>钢索长（格）</label><b id="rH">0.60</b><output id="hookSt"></output></div>
       <div class="row"><label for="luf">变幅角度</label><input id="luf" type="range" min="-20" max="70" step="1" value="0"><output id="lufO">0°</output></div>
       <div class="row"><label for="rs">红石强度</label><input id="rs" type="range" min="0" max="15" step="1" value="0"><output id="rsO">0</output></div>
     </fieldset>
@@ -148,7 +151,8 @@ function buildModel(json,texmap){
   for(const el of json.elements){
     for(const dir in el.faces){
       const f=el.faces[dir],F=FACES[dir];
-      const key=(json.textures[f.texture.slice(1)]||'').split('telescopic_boom_')[1];
+      const tn=json.textures[f.texture.slice(1)]||'';
+      const key=tn.includes('telescopic_boom_')?tn.split('telescopic_boom_')[1]:tn.split('block/')[1];
       const ax=F.axis,o=[0,1,2].filter(a=>a!==ax);
       const fixed=el[F.at][ax];
       const pts=[];
@@ -245,17 +249,41 @@ const head=buildModel(MODELS.head);head.rotation.y=-Math.PI/2;payload.add(head);
 // boom head drum: axle 1 px up, 6 px forward of the centre (model faces north)
 const headDrum=drumSkin(5/16,SKIN);headDrum.mesh.position.set(0,1/16,-6/16);head.add(headDrum.mesh);
 window.drumOffsets=()=>[mastDrum.mesh.material.map.offset.y,headDrum.mesh.material.map.offset.y];
-const hang=new THREE.Group();hang.position.set(11/16,1/16,0);payload.add(hang);  // hook rope leaves the drum's front  // the hook hangs plumb whatever the luff angle
-const hookLine=solid(0.06,1.6,0.06,0x2f2e33);hookLine.position.set(0,-0.8,0);hang.add(hookLine);
-const hook=solid(0.45,0.35,0.45,0xc09a5a);hook.position.set(0,-1.75,0);hang.add(hook);
+// BOOM-3 crane hook: its own level hung plumb under the head's guide sheave (CraneHoistMath: sheave centre 6.5 px below
+// the head centre, radius 2 px; hook centre HANG0 = 9.5 px + rope below the sheave centre; rope ends 7 px above it)
+const PIVOT_DOWN=6.5/16,HANG0=1-PIVOT_DOWN;
+const hang=new THREE.Group();hang.position.set(0,-PIVOT_DOWN,0);payload.add(hang);  // turns by -luff: plumb
+const ropeTex=loader.load(TEX.cable);ropeTex.magFilter=ropeTex.minFilter=THREE.NearestFilter;ropeTex.wrapS=ropeTex.wrapT=THREE.RepeatWrapping;
+const ropeMesh=new THREE.Mesh(new THREE.BoxGeometry(0.09,1,0.09),new THREE.MeshLambertMaterial({map:ropeTex}));ropeMesh.castShadow=true;hang.add(ropeMesh);
+const hook=buildModel(MODELS.hook);hook.rotation.y=-Math.PI/2;hang.add(hook);
+const hookSock=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.22,0.15),sockMat);hang.add(hookSock);
+window.hookState=()=>{const a=new THREE.Vector3(),b=new THREE.Vector3(),u=new THREE.Vector3(0,1,0);hook.getWorldPosition(a);hang.getWorldPosition(b);
+  u.applyQuaternion(hook.getWorldQuaternion(new THREE.Quaternion()));return {hook:a.toArray(),sheave:b.toArray(),up:u.toArray(),rope:S.rope};};
+function placeHook(){if(C.held)crate.position.y=-(HANG0+S.rope)-1;const c=-(HANG0+S.rope),top=-2/16,bot=c+7/16,len=Math.max(0.01,top-bot);
+  hook.position.set(0,c,0);ropeMesh.position.set(0,(top+bot)/2,0);ropeMesh.scale.set(1,len,1);
+  ropeTex.repeat.set(1,len);hookSock.position.set(0,bot+0.11,0);}
 const sub=new THREE.Group();sub.position.set(0,0.5,0);payload.add(sub);
 const subBase=solid(0.8,0.25,0.8,0x4f4e4f);subBase.position.y=0.15;sub.add(subBase);
 const subTop=new THREE.Group();subTop.position.y=0.3;sub.add(subTop);
 const turret=solid(0.6,0.4,0.6,0x6b6664);turret.position.y=0.2;subTop.add(turret);
 const barrel=solid(0.9,0.12,0.12,0x2f2e33);barrel.position.set(0.55,0.25,0);subTop.add(barrel);
 const stone=solid(1,1,1,0x7d7d7d);boom.add(stone);
+// C2 cargo: a crate on the ground; M (or the button) grabs it when the hook sits on it, again sets it down where it hangs
+const crate=solid(0.98,0.98,0.98,0x9a6b3b);crate.position.set(8,0.49,0);scene.add(crate);
+const C={held:false,msg:''};
+function hookToggle(){const hp=new THREE.Vector3();hook.getWorldPosition(hp);
+  if(!C.held){const cp=crate.position;const bottom=hp.y-7/16;
+    if(Math.hypot(hp.x-cp.x,hp.z-cp.z)<0.5&&Math.abs(bottom-(cp.y+0.49))<0.2){
+      // keep its world orientation: the hook level only turns about Y with the crane, cancel that heading now
+      hang.add(crate);crate.position.set(0,hook.position.y-1,0);crate.rotation.set(0,-S.yaw,0);C.yaw0=S.yaw;C.held=true;C.msg='已挂上货物';}
+    else C.msg='吊钩正下方没有可抓的方块';}
+  else{const w=new THREE.Vector3();crate.getWorldPosition(w);scene.add(crate);
+    crate.position.set(Math.round(w.x),Math.floor(w.y)+0.49,Math.round(w.z));
+    crate.rotation.set(0,Math.round((S.yaw-C.yaw0)/(Math.PI/2))*Math.PI/2,0);  // nearest quarter
+    C.held=false;C.msg='货物已放下';}}
 
-const S={n:4,e:0,target:0,speed:2,hold:0,blocked:false,lastRs:-1,yaw:-0.35,luff:0,luffT:0};
+const S={n:4,e:0,target:0,speed:2,hold:0,blocked:false,lastRs:-1,yaw:-0.35,luff:0,luffT:0,rope:0.6,ropeT:0.6,hookStop:false};
+const ROPE_MAX=16,ROPE_SLEW=2;  // CraneHoistMath.DEFAULT_MAX / DEFAULT_SLEW
 const LUFF_MIN=-20,LUFF_MAX=70,LUFF_SLEW=15;  // demo range; the mod defaults to +-80 deg at 15 deg/s
 function buildSections(){
   sections.clear();
@@ -316,7 +344,18 @@ for(const [id,dir] of [['kOut',1],['kIn',-1]]){const b=$(id);
   b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')press(dir,false);});}
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();if(!e.repeat)press(e.key==='ArrowUp'?1:-1,true);}
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();if(!e.repeat)luffKey(e.key==='ArrowRight'?1:-1,true);}});
-addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown')press(0,false);if(e.key==='ArrowRight'||e.key==='ArrowLeft')luffKey(0,false);});
+addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown')press(0,false);if(e.key==='ArrowRight'||e.key==='ArrowLeft')luffKey(0,false);
+  if(e.key==='r'||e.key==='R'||e.key==='l'||e.key==='L')hoistKey(0,false);});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.repeat)return;
+  if(e.key==='r'||e.key==='R')hoistKey(1,true);if(e.key==='l'||e.key==='L')hoistKey(-1,true);
+  if(e.key==='m'||e.key==='M')hookToggle();});
+$('kHk').addEventListener('click',hookToggle);
+// R hauls the hook in (rope -> 0), L lets it down (rope -> 16); release: stop (OrdinanceTelNestOps.driveHoists)
+function hoistKey(dir,on){$('kHu').classList.toggle('on',on&&dir>0);$('kHd').classList.toggle('on',on&&dir<0);
+  if(on){S.ropeT=dir>0?0:ROPE_MAX;S.hookStop=false;}else S.ropeT=S.rope;}
+for(const [id,dir] of [['kHu',1],['kHd',-1]]){const b=$(id);
+  b.addEventListener('pointerdown',e=>{try{b.setPointerCapture(e.pointerId);}catch(_){}hoistKey(dir,true);});
+  b.addEventListener('pointerup',()=>hoistKey(dir,false));b.addEventListener('pointercancel',()=>hoistKey(dir,false));}
 function luffKey(dir,on){$('kUp').classList.toggle('on',on&&dir>0);$('kDown').classList.toggle('on',on&&dir<0);
   S.luffT=on?(dir>0?LUFF_MAX:LUFF_MIN):S.luff;}
 for(const [id,dir] of [['kUp',1],['kDown',-1]]){const b=$(id);
@@ -327,14 +366,21 @@ $('luf').addEventListener('input',()=>{S.luffT=+$('luf').value;});
 window.boomView=function(p,t){cam.position.set(...p);orbit.target.set(...t);};
 window.boomCam=function(){cam.position.set(5.2,3.4,4.6);orbit.target.set(4.4,2.4,0.6);};
 window.boomPose=function(o){if(o.n){S.n=o.n;buildSections();}S.e=S.target=Math.min(S.n,o.e||0);
-  S.luff=S.luffT=o.luff||0;
+  S.luff=S.luffT=o.luff||0;if(o.rope!=null)S.rope=S.ropeT=o.rope;
   $('spin').checked=!!o.spin;$('sub').checked=o.sub!==false;S.yaw=o.yaw==null?S.yaw:o.yaw;};
 
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(stage);
 buildSections();
 let last=performance.now(),acc=0;
-function tick(){const ls=LUFF_SLEW/20;S.luff+=Math.max(-ls,Math.min(ls,S.luffT-S.luff));const step=S.speed/20;let next=S.e+Math.max(-step,Math.min(step,S.target-S.e));const free=obstacleFree();
+function tick(){const ls=LUFF_SLEW/20;S.luff+=Math.max(-ls,Math.min(ls,S.luffT-S.luff));
+  // hoist: lowering stops when the hook's bottom (or the crate it carries) would go into the ground (y 0) or the crate
+  const hs=ROPE_SLEW/20,w=new THREE.Vector3();hang.getWorldPosition(w);
+  const over=!C.held&&Math.hypot(w.x-crate.position.x,w.z-crate.position.z)<0.5?crate.position.y+0.49:0;
+  const hfree=w.y-HANG0-7/16-over-(C.held?1:0);
+  let nr=S.rope+Math.max(-hs,Math.min(hs,S.ropeT-S.rope));
+  if(nr>S.rope&&nr>hfree){nr=Math.max(S.rope,hfree);S.ropeT=nr;S.hookStop=true;}
+  S.rope=Math.max(0,Math.min(ROPE_MAX,nr));const step=S.speed/20;let next=S.e+Math.max(-step,Math.min(step,S.target-S.e));const free=obstacleFree();
   if(next>S.e&&next>free){next=Math.max(S.e,Math.min(next,free));if(next>=free-1e-6){S.target=next;S.blocked=true;}}
   S.e=Math.max(0,Math.min(S.n,next));}
 function frame(now){
@@ -349,7 +395,8 @@ function frame(now){
   $('barE').style.width=(S.e/S.n*50)+'%';$('tgtO').textContent=S.target.toFixed(2);
   const moving=Math.abs(S.target-S.e)>1e-3,st=$('state');st.classList.toggle('stop',S.blocked);
   st.textContent=S.blocked?`被挡住 · 停在 ${S.e.toFixed(2)} 格，剩余行程已取消`:(moving?`${S.target>S.e?'伸出':'收回'}中 · 目标 ${S.target.toFixed(2)} 格`:`停止 · 目标 ${S.target.toFixed(2)} 格`);
-  $('hud').innerHTML=`<b>${S.n}</b> 节 · 收回 <b>${S.n}</b> 格 · 全伸 <b>${2*S.n}</b> 格 · 当前 <b>${(S.n+S.e).toFixed(2)}</b> 格<br>拖动旋转视角 · 滚轮缩放 · 键盘 ↑/↓ 伸缩 · ←/→ 变幅`;
+  $('hud').innerHTML=`<b>${S.n}</b> 节 · 收回 <b>${S.n}</b> 格 · 全伸 <b>${2*S.n}</b> 格 · 当前 <b>${(S.n+S.e).toFixed(2)}</b> 格<br>拖动旋转视角 · 滚轮缩放 · 键盘 ↑/↓ 伸缩 · ←/→ 变幅 · R/L 吊钩起升/下放 · M 抓放`;
+  placeHook();$('rH').textContent=S.rope.toFixed(2);$('hookSt').textContent=C.msg||(S.hookStop?'吊钩落地，已停':'');
   updateCable();orbit.update();renderer.render(scene,cam);requestAnimationFrame(frame);}
 resize();requestAnimationFrame(frame);
 })();
@@ -366,9 +413,12 @@ def main():
     tex = {k: "data:image/png;base64," + base64.b64encode((RES / f"textures/block/telescopic_boom_{k}.png").read_bytes()).decode()
            for k in TEXTURES}
     tex["cable"] = "data:image/png;base64," + base64.b64encode((RES / "textures/block/crane_cable.png").read_bytes()).decode()
+    for k in ("crane_cable", "crane_hook_plate"):
+        tex[k] = "data:image/png;base64," + base64.b64encode((RES / f"textures/block/{k}.png").read_bytes()).decode()
     models = {"hinge": json.loads((RES / "models/block/boom_luff_hinge.json").read_text(encoding="utf-8")),
               "sheave": json.loads((RES / "models/block/crane_cable_sheave.json").read_text(encoding="utf-8")),
               "head": json.loads((RES / "models/block/crane_boom_head.json").read_text(encoding="utf-8")),
+              "hook": json.loads((RES / "models/block/crane_hook.json").read_text(encoding="utf-8")),
               "body": json.loads((RES / "models/block/telescopic_boom.json").read_text(encoding="utf-8")),
               "tip": json.loads((RES / "models/block/telescopic_boom_tip.json").read_text(encoding="utf-8"))}
     three = Path(a.three)

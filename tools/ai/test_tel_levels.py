@@ -34,7 +34,7 @@ def body(head):
 
 
 # 1. tree walk, bounded
-check("public static final int MAX_LEVELS = 5;" in OPS, "five levels")
+check("public static final int MAX_LEVELS = 7;" in OPS, "seven levels (five turret levels; BOOM-3: turret, luff, boom, head, hook, cargo)")
 tr = body("public static List<AbstractContraptionEntity> tree(@Nullable AbstractContraptionEntity top) {")
 check("if (level >= MAX_LEVELS) {" in tr and "ridingTel(child)" in tr and "levels.add(level + 1);" in tr, "tree is breadth-first, parents first, never past level 5")
 tick = body("public static void tick(OrdinanceTelBlockEntity tel) {")

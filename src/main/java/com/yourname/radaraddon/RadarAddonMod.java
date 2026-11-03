@@ -723,6 +723,13 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> CRANE_BOOM_HEAD_ITEM = ITEMS.register(
       "crane_boom_head", () -> new BlockItem((Block)CRANE_BOOM_HEAD.get(), new net.minecraft.world.item.Item.Properties())
    );
+   /** BOOM-3 (11-03): crane hook (吊钩) - hung plumb under a boom head on the hoist rope as its own level. */
+   public static final RegistryObject<Block> CRANE_HOOK = BLOCKS.register(
+      "crane_hook", com.yourname.radaraddon.crane.CraneHookBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_HOOK_ITEM = ITEMS.register(
+      "crane_hook", () -> new BlockItem((Block)CRANE_HOOK.get(), new net.minecraft.world.item.Item.Properties())
+   );
    /** PL-011 (11-03): crane cable sheave (拉索滑轮) - mast top / boom front; cables link themselves in a structure. */
    public static final RegistryObject<Block> CRANE_CABLE_SHEAVE = BLOCKS.register(
       "crane_cable_sheave", com.yourname.radaraddon.crane.CraneCableSheaveBlock::new

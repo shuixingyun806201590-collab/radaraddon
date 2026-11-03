@@ -156,6 +156,21 @@ def steel():
     return im
 
 
+def hook_plate():
+    """Crane hook cheek plates (BOOM-3): yellow / black diagonal warning stripes, period 8 (so it tiles), with a dark
+    rim. Four colours."""
+    Y1, Y2 = hx("#d8a72a"), hx("#b78518")
+    im = img(Y1)
+    px = im.load()
+    for y in range(16):
+        for x in range(16):
+            k = (x + y) % 8
+            px[x, y] = Y1 if k < 3 else Y2 if k == 3 else OUT if k < 7 else D1
+    for i in range(16):
+        px[i, 0] = px[0, i] = px[i, 15] = px[15, i] = D1
+    return im
+
+
 def build():
     return {
         "chord": chord(M3, L1, D2, OUT, RIV, D1),
@@ -168,6 +183,11 @@ def build():
         "drum": drum(),
         "steel": steel(),
     }
+
+
+def extra():
+    """Textures outside the telescopic_boom_ prefix."""
+    return {"crane_hook_plate": hook_plate()}
 
 
 # ---- models (front = +Y; block states turn them) ------------------------------------------------------------------
@@ -324,7 +344,15 @@ def boom_head_model():
             _box("hood shoulder", [3, 14, -3], [13, 15, -1], st),
             _box("hood lip", [3, 12, -4], [13, 14, -3], st),
             _box("tie low", [3, 1, 10], [13, 3, 14], st),
-            _box("tie mid", [3, 7, 12], [13, 9, 14], st)]
+            _box("tie mid", [3, 7, 12], [13, 9, 14], st),
+            # BOOM-3 hoist: the rope leaves the drum's underside, runs back under a guide sheave low under the head's
+            # centre (centre y 1.5 / z 8, radius 2: CraneHoistMath.PIVOT_DOWN / SHEAVE_RADIUS; low, so the plumb rope
+            # clears the boom behind the head at high luff) and drops plumb to the hook; the axle pin spans the side
+            # plates' bottom edges
+            _box("guide sheave a", [6, -0.5, 7], [10, 3.5, 9], dr),
+            _box("guide sheave b", [6, 0.5, 6], [10, 2.5, 10], dr),
+            _box("guide axle", [3, 1, 7.5], [13, 2, 8.5], st),
+            _box("hoist rope", [7.5, 3.5, 2.5], [8.5, 4.5, 7.5], "#cable")]
     # bolt rows on the side plates' outer faces, along the top and bottom edges where the ties and sockets join them
     for side, x0, x1 in (("west", 0, 1), ("east", 15, 16)):
         for z in (6, 9, 12):
@@ -333,6 +361,30 @@ def boom_head_model():
     return {"credit": "radaraddon PL-011 placeholder (tools/ai/gen_telescopic_boom_art.py)",
             "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
             "textures": {"particle": "radaraddon:block/telescopic_boom_steel",
+                         "steel": "radaraddon:block/telescopic_boom_steel",
+                         "drum": "radaraddon:block/telescopic_boom_drum",
+                         "cable": "radaraddon:block/crane_cable"},
+            "elements": els}
+
+
+def hook_model():
+    """Crane hook (吊钩, BOOM-3), facing north: a sheave block - two striped cheek plates round a grooved sheave, a
+    crosshead on top where the hoist rope's socket sits (y 15 = CraneHoistMath.HOOK_TOP above the centre), a bottom
+    crossbar - and below it a forged J hook (shank, bowl, tip; open between tip and shank)."""
+    st, dr, pl = "#steel", "#drum", "#plate"
+    els = [_box("cheek west", [4, 7, 4], [5, 15, 12], pl),
+           _box("cheek east", [11, 7, 4], [12, 15, 12], pl),
+           _box("sheave", [5, 9, 6], [11, 14, 10], dr),
+           _box("sheave pin", [3.5, 11, 7.5], [12.5, 12, 8.5], st),
+           _box("crosshead", [5, 14, 6], [11, 15, 10], st),
+           _box("crossbar", [4, 7, 5], [12, 8, 11], st),
+           _box("shank", [7, 3, 7], [9, 7, 9], st),
+           _box("bowl", [7, 1, 4], [9, 3, 9], st),
+           _box("tip", [7, 3, 4], [9, 5, 6], st)]
+    return {"credit": "radaraddon BOOM-3 placeholder (tools/ai/gen_telescopic_boom_art.py)",
+            "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": "radaraddon:block/crane_hook_plate",
+                         "plate": "radaraddon:block/crane_hook_plate",
                          "steel": "radaraddon:block/telescopic_boom_steel",
                          "drum": "radaraddon:block/telescopic_boom_drum"},
             "elements": els}
@@ -345,6 +397,8 @@ def main():
             p.unlink()
     for name, im in build().items():
         im.save(TEX / f"telescopic_boom_{name}.png")
+    for name, im in extra().items():
+        im.save(TEX / f"{name}.png")
     for tip_ in (False, True):
         p = MOD / "block" / ("telescopic_boom_tip.json" if tip_ else "telescopic_boom.json")
         p.write_text(json.dumps(model(tip_), indent=2) + "\n", encoding="utf-8")
@@ -360,8 +414,16 @@ def main():
     (MOD / "block" / "crane_boom_head.json").write_text(json.dumps(boom_head_model(), indent=2) + "\n", encoding="utf-8")
     (MOD / "item" / "crane_boom_head.json").write_text(
         json.dumps({"parent": "radaraddon:block/crane_boom_head"}, indent=2) + "\n", encoding="utf-8")
+    # full keys (facing and hook): hook=true only marks a hook below it (BOOM-3), same model
     (MOD.parent / "blockstates" / "crane_boom_head.json").write_text(json.dumps(
-        {"variants": {f"facing={d}": dict({"model": "radaraddon:block/crane_boom_head"}, **r) for d, r in rots.items()}},
+        {"variants": {f"facing={d},hook={h}": dict({"model": "radaraddon:block/crane_boom_head"}, **r)
+                      for d, r in rots.items() for h in ("false", "true")}},
+        indent=2) + "\n", encoding="utf-8")
+    (MOD / "block" / "crane_hook.json").write_text(json.dumps(hook_model(), indent=2) + "\n", encoding="utf-8")
+    (MOD / "item" / "crane_hook.json").write_text(
+        json.dumps({"parent": "radaraddon:block/crane_hook"}, indent=2) + "\n", encoding="utf-8")
+    (MOD.parent / "blockstates" / "crane_hook.json").write_text(json.dumps(
+        {"variants": {f"facing={d}": dict({"model": "radaraddon:block/crane_hook"}, **r) for d, r in rots.items()}},
         indent=2) + "\n", encoding="utf-8")
     (MOD / "block" / "boom_luff_hinge.json").write_text(json.dumps(hinge_model(), indent=2) + "\n", encoding="utf-8")
     (MOD / "item" / "boom_luff_hinge.json").write_text(
