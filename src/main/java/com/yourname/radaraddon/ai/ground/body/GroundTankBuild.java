@@ -53,7 +53,8 @@ public final class GroundTankBuild {
 	static final int ASSEMBLE_TRIES = 40;
 	/** GV-9 TAOV mode: ticks to wait for TAOV's hull / its mount BE, and the spawn point's lift over the ground (hull centre). */
 	static final int TAOV_HULL_WAIT = 200, TAOV_MOUNT_WAIT = 40;
-	static final double TAOV_LIFT = 1.5;
+	/** GV-16d: + 0.375 m — the bundled T-72's heavy tracks ship with 6 px of hydropneumatic lift (tools/ai/t72_hydro.py), the hull rides that much higher. */
+	static final double TAOV_LIFT = 1.9;
 	/**
 	 * GV-16: TAOV teleports the ship's centre of mass to the spawn point; a blueprint with {@code gv.comAll} is lifted that high plus this
 	 * drop (VS block masses are not the generator's table: a hull spawned a little high falls, one spawned low is stuck in the ground).
