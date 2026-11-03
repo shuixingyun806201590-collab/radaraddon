@@ -403,5 +403,53 @@ for lang in ("zh_cn", "en_us"):
         check(k in d, f"{lang} {k}")
     check(d.get("radaraddon.telescopic_boom.status", "").count("%s") == 4, f"{lang} status has 4 args")
 
+# ---- C2: controls, GUI, render -----------------------------------------------------------------------------------------
+GUN = (J / "ordnance/OrdinanceTelGunner.java").read_text(encoding="utf-8")
+GCL = (J / "client/TelGunnerClient.java").read_text(encoding="utf-8")
+KEYS = (J / "client/KeyBindings.java").read_text(encoding="utf-8")
+EXT = (J / "network/ExtNetwork.java").read_text(encoding="utf-8")
+MENU = (J / "menu/OrdinanceTelMenu.java").read_text(encoding="utf-8")
+NDATA = (J / "menu/OrdinanceTelNestData.java").read_text(encoding="utf-8")
+SCR = (J / "client/screen/OrdinanceTelScreen.java").read_text(encoding="utf-8")
+REN = (J / "client/TelescopicBoomRenderer.java").read_text(encoding="utf-8")
+TREN = (J / "client/OrdinanceTelRenderer.java").read_text(encoding="utf-8")
+check('PROTOCOL = "11"' in EXT and "BOOM_OUT = 3, BOOM_IN = 4, BOOM_HOLD = 5" in GUN, "boom actions 3/4/5 on ext protocol 11")
+act = body(GUN, "public static void action(ServerPlayer p, int action) {")
+check("root(p.getVehicle())" in act and "driveBooms(root, dir)" in act, "boom keys only reach the structure the sender rides (no coordinates)")
+check("BOOM_TIMEOUT" in body(GUN, "public static void tick(OrdinanceTelBlockEntity tel) {") and "driveBooms(parent, 0)" in GUN,
+      "server stops the booms when the held key stops refreshing")
+db = body(OPS, "public static void driveBooms(")
+check("ctrl.max()" in db and "ctrl.min()" in db and "ctrl.angle()" in db and "tree(root)" in db, "out = far limit, in = near limit, hold = here, whole tree")
+check("BOOM_REFRESH" in GCL and "TEL_BOOM_OUT.isDown()" in GCL and "BOOM_HOLD" in GCL, "client: press / refresh while held / release = hold")
+check("GLFW.GLFW_KEY_UP" in KEYS and "GLFW.GLFW_KEY_DOWN" in KEYS and "event.register(TEL_BOOM_OUT);" in KEYS
+      and "event.register(TEL_BOOM_IN);" in KEYS, "boom keys registered (UP / DOWN by default, rebindable)")
+check("nestBoom(tel, nestLocal) ? 2" in NDATA and "YAW_AXIS) == 2" in MENU and "YAW_AXIS) == 1" in MENU,
+      "GUI: boom flagged in the existing axis slot (no new data slot)")
+check("Mth.clamp(dps, 0.1F, 180.0F)" in MENU, "GUI speed packs boom rates below 1")
+check("gui.radaraddon.telescopic_boom." in SCR and "menu.boom()" in SCR, "GUI shows blocks for a boom")
+check("TelescopicBoomRenderer.render(" in TREN and "warnRender(e)" in TREN, "sleeves drawn by the never-culled TEL renderer, failures logged")
+check("TelescopicBoomMath.sleeves(link.sections, child.getAngle(pt))" in REN and "host.toGlobalVector(local, pt)" in REN,
+      "sleeves follow the interpolated extension through the host's full rotation chain")
+check("RenderLevelStageEvent" not in REN and "Tesselator" not in REN, "no world-stage drawing / shared tesselator")
+check((RES / "assets/radaraddon/textures/block/telescopic_boom_sleeve.png").exists(), "sleeve texture")
+for lang in ("zh_cn", "en_us"):
+    d = json.loads((RES / f"assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))
+    for k in ("key.radaraddon.tel_boom_out", "key.radaraddon.tel_boom_in", "gui.radaraddon.telescopic_boom.current",
+              "gui.radaraddon.telescopic_boom.target", "gui.radaraddon.telescopic_boom.speed",
+              "gui.radaraddon.telescopic_boom.min", "gui.radaraddon.telescopic_boom.max"):
+        check(k in d, f"{lang} {k}")
+# user 11-03: grey, darker - the placeholder art stays a dark grey (no saturated yellow left)
+try:
+    from PIL import Image
+    for f in ("side", "end", "tip", "sleeve"):
+        im = Image.open(RES / f"assets/radaraddon/textures/block/telescopic_boom_{f}.png").convert("RGBA")
+        px = [im.getpixel((x, y)) for x in range(im.width) for y in range(im.height)]
+        px = [p for p in px if p[3] > 0]
+        sat = max(max(p[:3]) - min(p[:3]) for p in px)
+        lum = sum(sum(p[:3]) / 3 for p in px) / len(px)
+        check(sat <= 12 and lum < 110, f"texture {f}: dark grey (saturation {sat}, mean {lum:.0f})")
+except ImportError:
+    print("skip: no PIL - texture colour not checked")
+
 print(f"test_telescopic_boom: {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

@@ -1479,6 +1479,30 @@ public final class OrdinanceTelNestOps {
 		return null;
 	}
 
+	/**
+	 * Gunner boom keys (OrdinanceTelGunner, server): every boom level of the turret tree extends to its far limit
+	 * ({@code dir} &gt; 0), retracts to its near one (&lt; 0) or stops where it is (0).
+	 */
+	public static void driveBooms(@Nullable AbstractContraptionEntity root, int dir) {
+		for (AbstractContraptionEntity p : tree(root)) {
+			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
+			if (ctrl == null || !ctrl.boom()) {
+				continue;
+			}
+			ctrl.setTarget(dir > 0 ? ctrl.max() : dir < 0 ? ctrl.min() : ctrl.angle());
+		}
+	}
+
+	/** GUI: the hub at a GUI address is a boom tip (values in blocks, not degrees). */
+	public static boolean nestBoom(OrdinanceTelBlockEntity tel, BlockPos local) {
+		OrdinanceTelNestControl ctrl = nestCtrl(tel, local);
+		if (ctrl != null) {
+			return ctrl.boom();
+		}
+		OrdinanceTelNestHub hub = nestHub(tel, local);
+		return hub != null && hub.kind == OrdinanceTelNestHub.KIND_BOOM;
+	}
+
 	/** The block at a structure-local position is a hub (turret, gun mount, boom tip). */
 	public static boolean hubBlockAt(@Nullable AbstractContraptionEntity e, @Nullable BlockPos local) {
 		Contraption c = e == null ? null : e.getContraption();
@@ -1605,6 +1629,11 @@ public final class OrdinanceTelNestOps {
 			}
 		}
 		return false;
+	}
+
+	/** Client render failure of the boom sleeves: logged once (the frame goes on without them). */
+	public static void warnRender(Throwable t) {
+		warnOnce("boom sleeve render", t);
 	}
 
 	static void warnOnce(String where, Throwable t) {

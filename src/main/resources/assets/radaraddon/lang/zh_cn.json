@@ -2478,5 +2478,12 @@
   "radaraddon.telescopic_boom.tooltip": "同向连成一排 = 一根臂：N 节收回 N 格、全伸 2N 格（最多 16 节）。装在模块化转台结构上，臂端前方粘的东西组装成下一级，随伸缩平移",
   "radaraddon.telescopic_boom.status": "伸缩臂 %s 节：收回 %s 格，全伸 %s 格；%s",
   "radaraddon.telescopic_boom.redstone_on": "红石控制开（潜行右键切换）",
-  "radaraddon.telescopic_boom.redstone_off": "红石控制关（潜行右键切换）"
+  "radaraddon.telescopic_boom.redstone_off": "红石控制关（潜行右键切换）",
+  "gui.radaraddon.telescopic_boom.current": "当前伸出 %s 格",
+  "gui.radaraddon.telescopic_boom.target": "目标伸出 格",
+  "gui.radaraddon.telescopic_boom.speed": "速度 格/秒",
+  "gui.radaraddon.telescopic_boom.min": "最短伸出 格",
+  "gui.radaraddon.telescopic_boom.max": "最长伸出 格",
+  "key.radaraddon.tel_boom_out": "转台座椅：伸缩臂伸出（按住）",
+  "key.radaraddon.tel_boom_in": "转台座椅：伸缩臂收回（按住）"
 }

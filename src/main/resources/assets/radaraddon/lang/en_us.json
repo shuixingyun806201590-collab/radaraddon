@@ -2416,5 +2416,12 @@
   "radaraddon.telescopic_boom.tooltip": "Same-facing sections in a row are one boom: N sections are N blocks retracted and 2N fully out (16 max). On a modular turret structure, what is glued in front of the tip becomes the next level and slides with it",
   "radaraddon.telescopic_boom.status": "Boom of %s sections: %s blocks retracted, %s out; %s",
   "radaraddon.telescopic_boom.redstone_on": "redstone control on (sneak-use to toggle)",
-  "radaraddon.telescopic_boom.redstone_off": "redstone control off (sneak-use to toggle)"
+  "radaraddon.telescopic_boom.redstone_off": "redstone control off (sneak-use to toggle)",
+  "gui.radaraddon.telescopic_boom.current": "Extended %s blocks",
+  "gui.radaraddon.telescopic_boom.target": "Target blocks",
+  "gui.radaraddon.telescopic_boom.speed": "Rate blocks/s",
+  "gui.radaraddon.telescopic_boom.min": "Min blocks",
+  "gui.radaraddon.telescopic_boom.max": "Max blocks",
+  "key.radaraddon.tel_boom_out": "Turret seat: extend booms (hold)",
+  "key.radaraddon.tel_boom_in": "Turret seat: retract booms (hold)"
 }
