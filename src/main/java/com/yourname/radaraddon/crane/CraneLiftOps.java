@@ -48,9 +48,14 @@ public final class CraneLiftOps {
 	static final int CONTACT_SAMPLES = 768;
 	/** A rope this much shorter than its length counts as slack (blocks). */
 	static final double SLACK = 0.3;
+	/** Shortest a sling is taken up to (blocks). */
+	static final double MIN_SLING = 0.5;
+	/** While slings are being taken up, the turret packet goes out this often (ticks), and once when it stops. */
+	static final long TAKE_UP_SYNC = 4L;
 
 	private static final Map<Entity, Vec3> LAST_HOOK = new WeakHashMap<>();
 	private static final Map<Entity, Set<Long>> PUBLISHED = new WeakHashMap<>();
+	private static final Map<Entity, Boolean> TAKING_UP = new WeakHashMap<>();
 
 	private CraneLiftOps() {}
 
@@ -65,8 +70,15 @@ public final class CraneLiftOps {
 			long craneId = crane == null ? 0L : VsPhysics.shipId(crane);
 			long now = System.nanoTime();
 			Set<Long> crafts = new HashSet<>();
+			boolean sync = false;
 			for (AbstractContraptionEntity hook : OrdinanceTelNestOps.hookLevels(root)) {
+				boolean taking = takeUp(level, OrdinanceTelNestOps.controlOf(hook));
+				Boolean was = taking ? TAKING_UP.put(hook, Boolean.TRUE) : TAKING_UP.remove(hook);
+				sync |= taking ? level.getGameTime() % TAKE_UP_SYNC == 0L : was != null;
 				publishHook(level, hook, crane, craneId, now, crafts);
+			}
+			if (sync) {
+				tel.sendData();
 			}
 			for (long id : crafts) {
 				contact(level, root, crane, craneId, id, now);
@@ -74,6 +86,30 @@ public final class CraneLiftOps {
 		} catch (Throwable t) {
 			OrdinanceTelNestOps.warnLift(t);
 		}
+	}
+
+	/**
+	 * Hauling in with the hook already fully up (user 11-03: the slings "绷不直" and nothing lifts while the hook sits at
+	 * the boom head): the haul goes on into the slings - every sling on the hook shortens at the hoist's speed, down to
+	 * {@link #MIN_SLING}; the rope physics then lifts the craft. Server. True while it shortened something.
+	 */
+	static boolean takeUp(Level level, @Nullable OrdinanceTelNestControl ctrl) {
+		if (ctrl == null || ctrl.ropes().isEmpty() || !ctrl.hauling(level.getGameTime())
+				|| ctrl.angle() > ctrl.min() + 1.0E-3F) {
+			return false;
+		}
+		double step = TelescopicBoomMath.clampSlew(ctrl.slew()) / 20.0;
+		boolean changed = false;
+		List<CraneRopeLeg> legs = ctrl.ropes();
+		for (int i = 0; i < legs.size(); i++) {
+			CraneRopeLeg leg = legs.get(i);
+			double next = Math.max(MIN_SLING, leg.length - step);
+			if (next < leg.length - 1.0E-9) {
+				legs.set(i, new CraneRopeLeg(leg.attach, next, leg.shipId));
+				changed = true;
+			}
+		}
+		return changed;
 	}
 
 	private static void publishHook(Level level, AbstractContraptionEntity hook, @Nullable Object crane, long craneId, long now,
@@ -224,6 +260,7 @@ public final class CraneLiftOps {
 		CraneLoadRegistry.clear();
 		LAST_HOOK.clear();
 		PUBLISHED.clear();
+		TAKING_UP.clear();
 	}
 
 	private static WheelVec wv(Vec3 v) {

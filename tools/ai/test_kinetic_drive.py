@@ -161,13 +161,16 @@ check('"gui.radaraddon.ordinance_tel.kinetic"' in SCREEN and "kinetic_stopped" i
 # ---- drive block ----
 check("extends RotatedPillarKineticBlock" in DBLOCK and "face.getAxis() == state.getValue(AXIS)" in DBLOCK
       and 'EnumProperty.create("channel", CraneDriveChannel.class)' in DBLOCK, "a Create shaft block (both ends) with a channel")
+hst = body(DBLOCK, "public boolean hasShaftTowards(")
+check("!(world.getBlockState(pos.relative(face)).getBlock() instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlock)" in hst,
+      "never a shaft into a turret (user 11-03: under the turret it just spun the turret whatever the channel)")
 ow = body(DBLOCK, "public InteractionResult onWrenched(BlockState state, UseOnContext context) {")
 check("state.getValue(CHANNEL).next()" in ow and "setValue(CHANNEL, next)" in ow, "wrench cycles the channel (axis stays)")
 check("if (level.isClientSide || type != RadarAddonMod.CRANE_DRIVE_BE.get()) {" in DBLOCK, "server ticker only")
 check('LUFF("luff")' in CHAN and 'BOOM("boom")' in CHAN and 'HOIST("hoist")' in CHAN and 'TURRET("turret")' in CHAN, "four channels")
 tk = body(DBE, "public void tick() {")
 check("float rpm = getSpeed();" in tk and "if (rpm == 0.0F && lastRpm == 0.0F) {" in tk
-      and "OrdinanceTelNestOps.driveChannel(tel.getMovedContraption(), channel(), rpm);" in tk
+      and "OrdinanceTelNestOps.driveChannel(tel.getMovedContraption(), ch, rpm);" in tk
       and "OrdinanceTelNestOps.warnDrive(t);" in tk and "tel.taov$isAssembled()" in tk,
       "drives while turning, holds once when stopped, then leaves the seat keys / GUI alone; failures logged")
 ft = DBE.split("public static BlockPos findTurret(", 1)[1].split("\n\t}\n", 1)[0]
@@ -184,9 +187,32 @@ check("channel() == CraneDriveChannel.HOIST" in rs and "CraneLiftOps.liftedMass(
       "LIFT-3: hoist channel stress follows the load; network told only on a change over 5%")
 check("--stressCooldown <= 0" in tk and "refreshStress(tel);" in tk and tk.index("refreshStress(tel);") < tk.index("float rpm = getSpeed();"),
       "stress refreshed once a second, also while the shaft stands")
+check("if (ch == CraneDriveChannel.TURRET) {\n\t\t\t\t// the turret itself turns too" in tk and "tel.driveTurret(rpm);" in tk,
+      "turret channel turns the main turret too (any side, no shaft into it)")
+dt = body(TELBE, "public void driveTurret(float rpm) {")
+check("kineticDrive()" in dt and "setTargetAngle(angle);" in dt and "KineticDriveMath.degPerSecond(rpm, MAX_SLEW_DPS)" in dt
+      and "want = dir > 0 ? maxAngle : minAngle;" in dt and "ahead > 60.0F ? targetAngle : Mth.wrapDegrees(angle + dir * 150.0F)" in dt
+      and "if (slewChanged || Math.abs(Mth.wrapDegrees(want - targetAngle)) > 1.0E-3F) {" in dt,
+      "main turret by drive: own shaft wins; 0 holds; RPM rate; limit by sign or keeps turning; packets only on change")
+gg = body(DBE, "public boolean addToGoggleTooltip(")
+check("CraneDriveStatus.lines(tel, ch)" in gg and '"radaraddon.crane_drive.dir." + ch.getSerializedName()' in gg,
+      "goggles: which way each direction goes, and every level the channel reaches")
+STATUS = (J / "crane/CraneDriveStatus.java").read_text(encoding="utf-8")
+check("OrdinanceTelNestOps.driveMatches(ch, ctrl)" in STATUS and '"radaraddon.crane_drive.none"' in STATUS
+      and '"radaraddon.crane_drive.not_assembled"' in STATUS and "net.minecraft.client" not in STATUS,
+      "status lists the same levels the drive works (or says there are none), no client classes")
+for lang in ("zh_cn", "en_us"):
+    d = json.loads((ROOT / f"src/main/resources/assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))
+    miss = [k for k in ["radaraddon.crane_drive." + x for x in ("not_assembled", "turret_root", "turret_shaft", "level_deg",
+            "level_len", "more", "none", "hoist_hint", "dir.luff", "dir.boom", "dir.hoist", "dir.turret")] if k not in d]
+    check(not miss, f"{lang}: drive goggle keys {miss}")
 dc = body(OPS, "public static void driveChannel(")
-check("case LUFF -> ctrl.luff();" in dc and "case BOOM -> ctrl.boom();" in dc and "case HOIST -> ctrl.hoist();" in dc
-      and "case TURRET -> !ctrl.boom() && !ctrl.hoist() && !ctrl.luff() && !ctrl.cargo();" in dc, "each channel picks its levels; cargo never")
+dm = body(OPS, "public static boolean driveMatches(")
+check("if (!driveMatches(channel, ctrl)) {" in dc and "case LUFF -> ctrl.luff();" in dm and "case BOOM -> ctrl.boom();" in dm
+      and "case HOIST -> ctrl.hoist();" in dm
+      and "case TURRET -> !ctrl.boom() && !ctrl.hoist() && !ctrl.luff() && !ctrl.cargo();" in dm, "each channel picks its levels; cargo never")
+check("ctrl.setHaul(dir > 0, p.level().getGameTime());" in dc and "ctrl.setHaul(dir > 0, p.level().getGameTime());" in body(OPS, "public static void driveHoists("),
+      "LIFT: drive and seat keys both mark a haul-in (it lapses on its own)")
 check("if (dir == 0) {\n\t\t\t\tctrl.setTarget(ctrl.angle());" in dc, "stopped shaft: hold")
 check("ctrl.boom() || ctrl.hoist() ? KineticDriveMath.blocksPerSecond(rpm, TelescopicBoomMath.MAX_SLEW)" in dc
       and "KineticDriveMath.degPerSecond(rpm, OrdinanceTelBlockEntity.MAX_SLEW_DPS)" in dc, "speed from the RPM (Create rates)")

@@ -180,6 +180,36 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		sendData();
 	}
 
+	/**
+	 * KD-1 turret drive block, turret channel (server, every tick the drive turns): turn like a shaft-driven bearing -
+	 * speed from the RPM, toward the limit the sign picks (an unlimited turret keeps going round), 0 holds. A turret with
+	 * its own shaft on the back follows that instead. Packets only when the command changes.
+	 */
+	public void driveTurret(float rpm) {
+		if (level == null || level.isClientSide() || !running || kineticDrive()) {
+			return;
+		}
+		int dir = KineticDriveMath.direction(rpm);
+		if (dir == 0) {
+			setTargetAngle(angle);
+			return;
+		}
+		float dps = Mth.clamp(KineticDriveMath.degPerSecond(rpm, MAX_SLEW_DPS), MIN_SLEW_DPS, MAX_SLEW_DPS);
+		boolean slewChanged = Math.abs(dps - slewDegPerSec) > 0.05F;
+		slewDegPerSec = dps;
+		float want;
+		if (isLimited()) {
+			want = dir > 0 ? maxAngle : minAngle;
+		} else {
+			// keep the target well ahead in the turning direction; renew it only when the turret catches up
+			float ahead = Mth.wrapDegrees(targetAngle - angle) * dir;
+			want = ahead > 60.0F ? targetAngle : Mth.wrapDegrees(angle + dir * 150.0F);
+		}
+		if (slewChanged || Math.abs(Mth.wrapDegrees(want - targetAngle)) > 1.0E-3F) {
+			setTargetAngle(want);
+		}
+	}
+
 	public void plantTarget(double v) {
 		setTargetAngle((float) v);
 	}
