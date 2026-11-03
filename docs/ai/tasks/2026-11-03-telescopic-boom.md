@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：待审（C0–C3 已推；编译待 Grok 4.6；游戏待验）
+- 状态：审查通过·修后合（审查者已修，合 `review/telescopic-boom`；编译待 Grok 4.6；游戏待验）
 - 来源：策划卡 [PL-011](../plans/PL-011-telescopic-boom-20261103.md)（用户 11-03 原话见该卡第 1 段；中途追加："换成灰色的""再深一点吧"）
 - 执行：Claude Opus 5.5 / 高（会话 session_01AcTM7PBK7ujiyuffYrC6zX）；允许替代：无
 - 准入：推送 GitHub；容器无游戏库，编译由 Grok 4.6 打包时补
@@ -73,4 +73,8 @@
 - 红石读取点只在组装姿态有效（PL-011 第 7 段②待用户定）。
 
 ## 8 审查结论
-（审查者填）
+Claude Fable 5.1（11-03）：**修后合**，合 `review/telescopic-boom`（头提交见分支）（feat C0–C5b 7 提交 + 审查修复 1 提交，已 rebase 到 55c153e5）。报告 [2026-11-03-telescopic-boom-review.md](../reviews/2026-11-03-telescopic-boom-review.md)。
+- 交付物齐、基线对、验收逐条有证据；无阻断；TK-005 不变量未破坏。
+- 已修：B1（中）阻挡探测只采样前沿块中心，结构转过后角部可推进墙 → 前沿面 3×3 内缩采样，组装姿态下行为不变；B2（低）晚绑定丢 `TelBoomRedstone`；B3（低）未组装臂端 GUI 默认按度数。
+- 留卡（低）：B4 三级以下套筒锚点不补帧；B5 停放覆盖空隙方块；B6 深层斜置运动件前沿近似；B7 `remountSaved` 只找根盒 +2；B8 `nearestHub` 理论误配；B9 C5 渲染器角点逐顶点重算（微秒级）。C4/C5 渲染器：自有 buffer、空检查、客户端隔离均未变。
+- 验证：`test_telescopic_boom` 181、转台回归 28/27/25/24、协议钉 PASS、`workspace.py check` PASS；合并后树测试全过；编译未跑（容器无游戏库），游戏待验（第 4 段 9 项 + 报告 4 项）。

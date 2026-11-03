@@ -100,6 +100,17 @@ public class BoomHarness {
         ok(near(TelescopicBoomMath.redstoneTarget(0, 0, 4), 0) && near(TelescopicBoomMath.redstoneTarget(15, 0, 4), 4)
                 && near(TelescopicBoomMath.redstoneTarget(30, 0, 4), 4) && near(TelescopicBoomMath.redstoneTarget(-2, 0, 4), 0)
                 && near(TelescopicBoomMath.redstoneTarget(5, 1, 4), 2), "redstone 0-15 over [min, max]");
+        // face samples (review 11-03): 3x3 grid inset inside the face, centre included, spacing under a cell's inscribed radius
+        ok(TelescopicBoomMath.FACE_SAMPLES.length == 9, "nine face samples");
+        boolean centre = false; double maxOff = 0, minGap = 9;
+        for (double[] s : TelescopicBoomMath.FACE_SAMPLES) {
+            centre |= s[0] == 0 && s[1] == 0;
+            maxOff = Math.max(maxOff, Math.max(Math.abs(s[0]), Math.abs(s[1])));
+            for (double[] t : TelescopicBoomMath.FACE_SAMPLES) {
+                if (s != t) minGap = Math.min(minGap, Math.hypot(s[0] - t[0], s[1] - t[1]));
+            }
+        }
+        ok(centre && maxOff < 0.5 && maxOff >= 0.4 && minGap > 0.3 && minGap <= 0.5, "face samples inset inside the face, spacing <= 0.5");
         // sleeves
         ok(TelescopicBoomMath.sleeves(3, 0).length == 0, "retracted: no sleeve");
         for (int n = 1; n <= 16; n++) {
@@ -126,6 +137,7 @@ MUTATIONS = [
     ("sleeves short", "k * e / n, half", "k * e / (n + 1), half"),
     ("redstone not scaled", "min + (max - min) * s / 15.0F", "min + (max - min) * s"),
     ("limits unordered", "return lo <= hi ? new float[] {lo, hi} : new float[] {hi, lo};", "return new float[] {lo, hi};"),
+    ("face samples outside the face", "FACE_INSET = 0.45;", "FACE_INSET = 0.6;"),
 ]
 
 
@@ -318,6 +330,41 @@ check(not blocked(payload, 0.0, 0.1, set()), "free path is never blocked")
 check(blocked({0}, 0.0, 0.1, {1}), "a block right ahead stops the first step")
 check(not blocked({0, 1}, 0.0, 0.1, {1}), "own blocks are not obstacles (only leading blocks probe)")
 
+# review 11-03: a leading face turned against the world grid. The 3x3 FACE_SAMPLES (inset 0.45) find every cell the
+# face enters by more than a sliver; the centre alone (the C1 probe) misses the cells its corners swing into.
+SAMPLES = [(a, b) for a in (-0.45, 0.0, 0.45) for b in (-0.45, 0.0, 0.45)]
+DENSE = [(i / 40 - 0.4875, j / 40 - 0.4875) for i in range(40) for j in range(40)]  # 1600 area samples of the full face
+
+
+def face_points(cx, cy, th, grid):
+    c, s = math.cos(th), math.sin(th)
+    return [(cx + a * c - b * s, cy + a * s + b * c) for a, b in grid]
+
+
+def cells(points):
+    return {(math.floor(x), math.floor(y)) for x, y in points}
+
+
+rnd2 = random.Random(3)
+worst_missed, centre_misses = 0.0, 0
+for trial in range(300):
+    th = math.radians(rnd2.uniform(0.0, 90.0))
+    cx, cy = rnd2.uniform(0.0, 1.0), rnd2.uniform(0.0, 1.0)
+    area = {}
+    for x, y in face_points(cx, cy, th, DENSE):
+        k = (math.floor(x), math.floor(y))
+        area[k] = area.get(k, 0.0) + 1.0 / len(DENSE)
+    hit = cells(face_points(cx, cy, th, SAMPLES))
+    centre = cells(face_points(cx, cy, th, [(0.0, 0.0)]))
+    for k, a in area.items():
+        if k not in hit:
+            worst_missed = max(worst_missed, a)
+        if a >= 0.1 and k not in centre:
+            centre_misses += 1
+check(worst_missed < 0.1, f"3x3 face samples: no cell the face covers by >= 0.1 block² is missed (worst {worst_missed:.3f})")
+check(centre_misses > 0, "the centre-only probe (C1) misses such cells on a turned structure")
+check(cells(face_points(0.5, 0.5, 0.0, SAMPLES)) == {(0, 0)}, "axis-aligned face on a cell centre: all samples in that one cell (assembly pose unchanged)")
+
 # ---- 5 source contracts ------------------------------------------------------------------------------------------------
 check("KIND_BOOM = 4" in HUB and "kind != KIND_BOOM && face != null" in HUB, "hub kind 4, never a yaw axis")
 cut = body(OPS, "public static Direction cutFace(BlockState state) {")
@@ -355,6 +402,12 @@ check("getCollisionShape(world, at).isEmpty()" in bb and "!world.isLoaded(at)" i
 check("!ours.contains(e)" in bb and "tree(root)" in bb, "other Create structures block, the own tree does not")
 check("TelescopicBoomMath.PROBE" in bb and "movers.addAll(tree(child))" in bb, "everything riding the boom level is probed too")
 check("removeBlock" not in bb and "destroyBlock" not in bb and "setBlock" not in bb, "the probe never edits the world")
+check("TelescopicBoomMath.FACE_SAMPLES" in bb and "faceAxes(n, u)" in bb and "leading++" in bb,
+      "review: every leading face is sampled on the 3x3 grid, cap counts leading blocks")
+fa = body(OPS, "private static Vec3[] faceAxes(")
+check("n.reverseRotation(u, 1.0F)" in fa and "n.applyRotation(aL, 1.0F)" in fa and "n.applyRotation(bL, 1.0F)" in fa,
+      "review: face axes come from the mover's own block grid (its reverse / apply rotation)")
+check("BOOM_PROBES = 1024" in OPS, "review: at most 1024 leading blocks per step")
 ns = body(OPS, "public static Vec3 nestSeat(")
 check("boomTravel(lin)" in ns and "getAngle(partialTicks)" in ns, "seat slides by the interpolated extension")
 an = body(OPS, "private static List<ControlledContraptionEntity> aimNodes(")
@@ -383,6 +436,12 @@ check("if (t.contains(\"TelMin\") && t.contains(\"TelMax\"))" in body(CTRL, "pub
       "load() no longer freezes on missing limits (R13)")
 mk = body(CTRL, "public void makeBoom(Direction dir, int sections) {")
 check("min == -180.0F && max == 180.0F" in mk, "late linear binding keeps saved limits")
+c3 = body(CTRL, "public OrdinanceTelNestControl(BlockPos controllerPos, boolean yawAxis, CompoundTag nbt) {")
+check("NBT_REDSTONE" in c3 and "NBT_REDSTONE" in body(CTRL, "public void load(CompoundTag t) {"),
+      "review: the saved redstone flag survives a controller made before the boom link was known")
+check("nestBoomReach(tel, local)" in body(OPS, "public static float nestMax(") and "nestBoom(tel, local) ? 0.0F" in body(OPS, "public static float nestMin(")
+      and "TelescopicBoomMath.DEFAULT_SLEW" in body(OPS, "public static float nestSlew("),
+      "review: GUI of a boom tip not yet assembled shows 0..reach blocks and the boom rate, not degrees")
 
 check("BooleanProperty.create(\"tip\")" in BLOCK and "dir == state.getValue(FACING)" in body(BLOCK, "public BlockState updateShape("),
       "TIP follows the block in front")

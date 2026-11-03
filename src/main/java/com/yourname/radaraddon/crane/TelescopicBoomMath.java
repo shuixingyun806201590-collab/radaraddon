@@ -18,6 +18,16 @@ public final class TelescopicBoomMath {
 	/** Sample depth into the moved leading block (blocks): the step is at most MAX_SLEW / 20 = 0.4, so 0.45 covers it. */
 	public static final double PROBE = 0.45;
 	/**
+	 * In-plane sample offsets on a leading face (blocks, in the block's own face axes): a 3x3 grid inset
+	 * {@link #FACE_INSET} from the edges. A face turned against the world grid sweeps up to nine cells; the grid spacing
+	 * (0.45) is below a cell's inscribed radius (0.5), so every cell the face enters holds a sample (review 11-03).
+	 */
+	public static final double FACE_INSET = 0.45;
+	public static final double[][] FACE_SAMPLES = {
+			{-FACE_INSET, -FACE_INSET}, {-FACE_INSET, 0.0}, {-FACE_INSET, FACE_INSET},
+			{0.0, -FACE_INSET}, {0.0, 0.0}, {0.0, FACE_INSET},
+			{FACE_INSET, -FACE_INSET}, {FACE_INSET, 0.0}, {FACE_INSET, FACE_INSET}};
+	/**
 	 * Inner lattice cross-section: stage 1 is the 12 px inner lattice of the block model (half 0.375), each further stage
 	 * a little thinner (user 11-03: same steel, not much smaller than the outer one). The outer section is an open
 	 * lattice, so the inner one is seen through it.

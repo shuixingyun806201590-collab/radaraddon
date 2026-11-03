@@ -64,6 +64,10 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 				target = clamp(nbt.getFloat("TelTarget"));
 				driven = nbt.getBoolean(NBT_DRIVEN);
 			}
+			if (nbt.contains(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE)) {
+				// a boom's saved flag survives a controller made before the boom link was known (late makeBoom)
+				redstone = nbt.getBoolean(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE);
+			}
 		}
 	}
 
@@ -193,6 +197,9 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		}
 		if (t.contains("TelMin") && t.contains("TelMax")) {
 			setLimits(t.getFloat("TelMin"), t.getFloat("TelMax"));
+		}
+		if (t.contains(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE)) {
+			redstone = t.getBoolean(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE);
 		}
 		target = clamp(t.getFloat("TelTarget"));
 		driven = t.getBoolean(NBT_DRIVEN);

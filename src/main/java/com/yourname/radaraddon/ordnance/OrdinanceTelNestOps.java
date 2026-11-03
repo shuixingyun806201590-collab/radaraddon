@@ -1564,14 +1564,15 @@ public final class OrdinanceTelNestOps {
 		}
 	}
 
-	/** Most probe points per step; a bigger load only checks its first blocks (Create caps structures far lower anyway). */
-	private static final int BOOM_PROBES = 4096;
+	/** Most leading blocks per step; a bigger load only checks its first blocks (Create caps structures far lower anyway). */
+	private static final int BOOM_PROBES = 1024;
 
 	/**
 	 * Would moving the boom level (and everything riding it) {@code delta} blocks further out hit something? Each block
-	 * whose next cell along the boom is not its own structure's is a leading block; it is probed just inside where it
-	 * would be. Blocked by world blocks with a collision shape, unloaded chunks, and blocks of any other Create structure
-	 * outside this turret tree. Nothing is removed or moved.
+	 * whose next cell along the boom is not its own structure's is a leading block; its front face is sampled on a 3x3
+	 * grid ({@link TelescopicBoomMath#FACE_SAMPLES}) just inside where it would be, so a structure turned against the
+	 * world grid still finds the cells its face corners enter. Blocked by world blocks with a collision shape, unloaded
+	 * chunks, and blocks of any other Create structure outside this turret tree. Nothing is removed or moved.
 	 */
 	static boolean boomBlocked(Level world, AbstractContraptionEntity host, ControlledContraptionEntity child, Direction travel,
 			float delta) {
@@ -1580,13 +1581,15 @@ public final class OrdinanceTelNestOps {
 		movers.add(child);
 		movers.addAll(tree(child));
 		List<Vec3> probes = new ArrayList<>();
+		int leading = 0;
 		for (AbstractContraptionEntity n : movers) {
 			Contraption c = n.getContraption();
 			if (c == null || c.getBlocks() == null) {
 				continue;
 			}
+			Vec3[] ab = faceAxes(n, u);
 			for (BlockPos local : c.getBlocks().keySet()) {
-				if (probes.size() >= BOOM_PROBES) {
+				if (leading >= BOOM_PROBES) {
 					break;
 				}
 				Vec3 w = n.toGlobalVector(VecHelper.getCenterOf(local), 1.0F);
@@ -1594,7 +1597,11 @@ public final class OrdinanceTelNestOps {
 				if (c.getBlocks().containsKey(BlockPos.containing(ahead.x, ahead.y, ahead.z))) {
 					continue;
 				}
-				probes.add(w.add(u.scale(delta + TelescopicBoomMath.PROBE)));
+				leading++;
+				Vec3 front = w.add(u.scale(delta + TelescopicBoomMath.PROBE));
+				for (double[] s : TelescopicBoomMath.FACE_SAMPLES) {
+					probes.add(front.add(ab[0].scale(s[0])).add(ab[1].scale(s[1])));
+				}
 			}
 		}
 		if (probes.isEmpty()) {
@@ -1629,6 +1636,22 @@ public final class OrdinanceTelNestOps {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * World-space unit vectors spanning a mover's block faces that look along {@code u} (world travel direction): the
+	 * mover's own block axis least aligned with the travel, and the third axis. For the boom's payload (grid aligned with
+	 * the boom) these are exactly the face edges, so the samples stay inside the face.
+	 */
+	private static Vec3[] faceAxes(AbstractContraptionEntity n, Vec3 u) {
+		Vec3 uL = n.reverseRotation(u, 1.0F);
+		double ax = Math.abs(uL.x), ay = Math.abs(uL.y), az = Math.abs(uL.z);
+		Vec3 e = ax <= ay && ax <= az ? new Vec3(1, 0, 0) : ay <= az ? new Vec3(0, 1, 0) : new Vec3(0, 0, 1);
+		Vec3 aL = e.subtract(uL.scale(e.dot(uL)));
+		aL = aL.lengthSqr() < 1.0E-6 ? e : aL.normalize();
+		Vec3 bL = uL.cross(aL);
+		bL = bL.lengthSqr() < 1.0E-6 ? e.cross(aL) : bL.normalize();
+		return new Vec3[] {n.applyRotation(aL, 1.0F), n.applyRotation(bL, 1.0F)};
 	}
 
 	/** Client render failure of the boom sleeves: logged once (the frame goes on without them). */
@@ -2003,7 +2026,10 @@ public final class OrdinanceTelNestOps {
 			return ctrl.slew();
 		}
 		CompoundTag nbt = nestNbt(tel, local);
-		return nbt != null && nbt.contains("TelSlew") ? nbt.getFloat("TelSlew") : OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS;
+		if (nbt != null && nbt.contains("TelSlew")) {
+			return nbt.getFloat("TelSlew");
+		}
+		return nestBoom(tel, local) ? TelescopicBoomMath.DEFAULT_SLEW : OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS;
 	}
 
 	public static float nestMin(OrdinanceTelBlockEntity tel, BlockPos local) {
@@ -2012,7 +2038,10 @@ public final class OrdinanceTelNestOps {
 			return ctrl.min();
 		}
 		CompoundTag nbt = nestNbt(tel, local);
-		return nbt != null && nbt.contains("TelMin") ? nbt.getFloat("TelMin") : -180.0F;
+		if (nbt != null && nbt.contains("TelMin")) {
+			return nbt.getFloat("TelMin");
+		}
+		return nestBoom(tel, local) ? 0.0F : -180.0F;
 	}
 
 	public static float nestMax(OrdinanceTelBlockEntity tel, BlockPos local) {
@@ -2021,7 +2050,20 @@ public final class OrdinanceTelNestOps {
 			return ctrl.max();
 		}
 		CompoundTag nbt = nestNbt(tel, local);
-		return nbt != null && nbt.contains("TelMax") ? nbt.getFloat("TelMax") : 180.0F;
+		if (nbt != null && nbt.contains("TelMax")) {
+			return nbt.getFloat("TelMax");
+		}
+		return nestBoom(tel, local) ? nestBoomReach(tel, local) : 180.0F;
+	}
+
+	/** GUI, boom tip not assembled yet: its reach (sections) from the host's block map, in blocks. */
+	private static float nestBoomReach(OrdinanceTelBlockEntity tel, BlockPos local) {
+		AbstractContraptionEntity root = tel == null ? null : tel.moved();
+		AbstractContraptionEntity host = hostAt(root, local);
+		if (host == null || host.getContraption() == null) {
+			return TelescopicBoomMath.reach(1);
+		}
+		return TelescopicBoomMath.reach(boomSections(host.getContraption(), toHostLocal(root, host, local)));
 	}
 
 	public static boolean nestAssembled(OrdinanceTelBlockEntity tel, BlockPos local) {
