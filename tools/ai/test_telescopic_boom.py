@@ -539,7 +539,7 @@ try:
         px = [im.getpixel((x, y)) for x in range(16) for y in range(16)]
         check(all(p[3] in (0, 255) for p in px), f"texture {f}: cutout alpha only")
         cols = {p[:3] for p in px if p[3]}
-        check(4 <= len(cols) <= 24, f"texture {f}: a pixel-art palette, not noise ({len(cols)} colours)")
+        check(3 <= len(cols) <= 6, f"texture {f}: flat steel plus shadow tones, 3-6 colours (user 11-03: no stray colours, add shadow; {len(cols)})")
         edge = [im.getpixel((0, y)) for y in range(16)] + [im.getpixel((15, y)) for y in range(16)]
         check(sum(sum(p[:3]) / 3 for p in edge) / len(edge) < 110, f"texture {f}: dark 1px outline on the edges")
         brass_seen |= any(p[0] - p[2] > 50 for p in px if p[3])

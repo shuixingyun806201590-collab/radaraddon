@@ -32,20 +32,16 @@ def img(fill=CLEAR):
 
 
 def chord(base, hi, lo, edge, rivet, rivet_lo):
-    """Steel bar along v (rows), continuous over the whole block: no light / dark bands across it (user 11-03: banded
-    bars read as stacked half slabs). Every column alike, so any 1-2 px slice reads the same; a faint two-tone grain
-    along the bar and one bolt near each end of the block, where the lattice struts meet the chord."""
-    im = img()
+    """Steel bar along v (rows): flat steel along the block, shaded toward its ends - a light lip on the first row,
+    then the last rows darken step by step into the joint (user 11-03: flat colours, plus shadow tones; no noise).
+    Every column alike, so any 1-2 px slice reads the same."""
+    im = img(base)
     px = im.load()
-    for y in range(16):
-        for x in range(16):
-            px[x, y] = base if (y * 7 + x * 3) % 5 else lo if y % 2 else hi
-    for y in (1, 14):
-        for x in range(16):
-            px[x, y] = rivet
-        for x in range(16):
-            if y + 1 < 16:
-                px[x, y + 1] = rivet_lo if y == 1 else px[x, y + 1]
+    for x in range(16):
+        px[x, 0] = hi
+        px[x, 13] = M2
+        px[x, 14] = lo
+        px[x, 15] = D1
     for y in range(16):
         px[0, y] = edge
         px[15, y] = edge
@@ -59,62 +55,61 @@ def line(px, pts, c):
 
 
 def lattice(strut, hi, lo, gusset, bolt):
-    """Open side panel: top / bottom struts and a clean X of 2 px diagonals, one colour each (no dark speckle under the
-    diagonals: at a distance it read as noise), a single bolt where they cross. Everything else transparent."""
+    """Open side panel: top / bottom struts and an X of 2 px diagonals in one steel colour, shaded in one direction
+    only - each diagonal's right-hand pixel and the row under the top strut are the shadow tone, the struts have a
+    light top edge and a dark bottom edge (user 11-03: flat, plus shadow tones; no speckle)."""
     im = img()
     px = im.load()
     for y in range(2, 14):
         x = round((y - 2) * 14 / 11)
-        line(px, [(x, y), (x + 1, y)], strut)
-        line(px, [(15 - x, y), (14 - x, y)], strut)
+        line(px, [(x, y)], strut)
+        line(px, [(x + 1, y)], lo)
+        line(px, [(14 - x, y)], strut)
+        line(px, [(15 - x, y)], lo)
     for x in range(16):
         px[x, 0] = hi
         px[x, 1] = strut
+        px[x, 2] = lo if px[x, 2][3] == 0 else px[x, 2]
         px[x, 14] = strut
         px[x, 15] = lo
-    px[7, 7] = px[8, 8] = gusset
-    px[7, 8] = px[8, 7] = bolt
     return im
 
 
 def tip():
-    """Tip head frame: a 2 px guide collar (dark outline, steel lip) with a brass bolt at each corner; the middle is open, since the inner section
-    (14 px) slides right through it."""
+    """Tip head frame: a 2 px guide collar - dark outline, light top / left lip, shadowed bottom / right - open in the
+    middle, since the inner section (14 px) slides through it."""
     im = img()
     px = im.load()
     for i in range(16):
         px[i, 0] = px[i, 15] = px[0, i] = px[15, i] = OUT
     for i in range(1, 15):
         px[i, 1] = px[1, i] = L1
-        px[i, 14] = px[14, i] = M3
-    for (x, y) in ((1, 1), (14, 1), (1, 14), (14, 14)):
-        px[x, y] = B3
-    for x in (5, 10):
-        px[x, 1] = px[1, x] = RIV
+        px[i, 14] = px[14, i] = D2
+    px[14, 1] = px[1, 14] = M3
     return im
 
 
 def lug():
-    """Brass lifting ear with a pin hole (two on the tip)."""
+    """Brass lifting ear with a pin hole (two on the tip): flat brass, light top / left, dark bottom / right."""
     im = img(B2)
     px = im.load()
     for i in range(16):
         px[i, 0] = px[i, 15] = px[0, i] = px[15, i] = OUT
         if 0 < i < 15:
-            px[i, 1] = px[1, i] = B4
-            px[i, 14] = px[14, i] = B0
-    for x in range(5, 11):
-        for y in range(5, 11):
-            px[x, y] = B1 if (x in (5, 10) or y in (5, 10)) else HOLE
+            px[i, 1] = px[1, i] = B3
+            px[i, 14] = px[14, i] = B1
+    for x in range(6, 10):
+        for y in range(6, 10):
+            px[x, y] = HOLE
     return im
 
 
 def build():
     return {
-        "chord": chord(M3, L1, D1, OUT, RIV, D1),
-        "lattice": lattice(M3, L2, D1, L1, B3),
-        "inner_chord": chord(M3, L1, D1, OUT, RIV, D1),
-        "inner_lattice": lattice(M3, L2, D1, L1, B3),
+        "chord": chord(M3, L1, D2, OUT, RIV, D1),
+        "lattice": lattice(M3, L1, D2, L1, B3),
+        "inner_chord": chord(M3, L1, D2, OUT, RIV, D1),
+        "inner_lattice": lattice(M3, L1, D2, L1, B3),
         "tip": tip(),
         "lug": lug(),
     }
