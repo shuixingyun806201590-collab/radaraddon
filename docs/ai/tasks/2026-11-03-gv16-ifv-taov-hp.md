@@ -49,5 +49,14 @@
 - 测试：`test_ground_nav` 加 11 个 `column floor` 单元（接触线、横线、两层、水上、半砖路、矮顶、整块桥面、灯笼杆、三层太厚、扫不到地面、净空刚好）。
 - 未验：实机城镇里能不能开起来（街上还有路灯杆、电车站等真障碍，9 格车行道对 5 格宽 T-72 的净空要求 3.75 m 够不够，要看新日志里的 `widest`）。
 - 其他环境（用户："还需要进一步考虑其他环境"）：对照 integrate 的城镇 / 道路生成器逐类查。道路装饰全在车道外；雨棚只在人行道、吊车缆绳在港区；城镇街道上方只有电车线。另修一处通用问题：车自己的地面高度（眼高 / 炮高 / 乘员打烟高度）原来直接取视线高度图（含树叶），车停在树冠下、桥下、隧道里会站到树顶 / 桥面 / 山顶上；改为 `GroundLos.ownGround`：读数高于车身中心就用车身 y − 1（`GroundPlanner` / `GroundTactician` / `GroundTacCrew`）。
-- 不在本分支做：道路隧道（地形图每列一层，要道路生成器给隧道路面高度，本分支没有隧道代码，已提另一任务）；堡垒废墟城门过梁（整块，仍是障碍）；地面上的静止 VS 船 / 残骸不在地形图里（只有测试车之间互相避让）。
+- 道路隧道（用户："隧道那个也一起做了吧"）：`campaign/road/RoadDeck`（按区块存中心线采样的路面高度，纯类）；`CampaignRoadBuilder.mark` 标路格时登记、`reset` 清（这两处与 integrate 逐字相同，隧道在 integrate 上也是普通 GROUND 段，`line.y` = 路面上方第一格）；`CampaignRoadQuery.deckY`；`GroundTerrainLevel.classify` 对 ROAD 格：顶比路面高出车身且路面上方 3 格无碰撞 → 用路面（`GroundColumnFloor.roadSurface`），BRIDGE 格不动。单元：`road-*` 6 例、`deck-*` 5 例（`ColumnFloorCheck`，`test_ground_nav` 编进 RoadDeck）；`road_checks.py` 435 项 / 变异 21/21 过。视线仍按高度图：隧道里沿洞看过去会被山挡（粗检），车自身高度已由 `ownGround` 处理。
+- 仍不做：堡垒废墟城门过梁（整块，仍是障碍）；地面上的静止 VS 船 / 残骸不在地形图里（只有测试车之间互相避让）。
+- GV-16c 离线结果（`7adbde81`）：`test_ground_nav` 83/83（含 22 个 column / road / deck 单元）、`test_ground_tac` 774、`test_ground_campaign` 126、`test_ground_chain` 238、`road_checks` 435 / 变异 21/21；javac 改动文件无新错误。运行待验，未部署。
+- 堡垒废墟（integrate `CityFort`）：城门门洞 3 格宽，车 5 / 7 格宽，过梁不是瓶颈（已提建议任务：加宽门洞）。三个缺口也进不去：墙外壕沟底比地面低 2 格、缺口墙顶比壕沟底高 2 格，V 形缺口底宽 3–5 格、两侧约 42°。要进得做"破口坡道"（≥ 9 宽、每格高差 ≤ 1、填平壕沟），代码只在 integrate 上；用户 11-03 选"先不做"。
+
+## 7 GV-16d T-72 负重轮下移 6 px（用户 11-03："你能直接修改坦克的蓝图吗 也就是把坦克的履带的负重轮向下移6px"）
+- 做法：负重轮相对履带格的高度就是液气悬挂升程（`TrackPose.roadArmPosY = −hydro×16`）。履带格每 tick 按"顶面红石 × 行程比例 `TrackHydroGain`"重算目标（`TrackHydro.target`），正比例没信号回 0，所以出厂常态升高用反向比例：重型最大 8 px，`TrackHydroGain = −0.75` → 没红石时升 6 px。`tools/ai/t72_hydro.py set --px 6` 改随包 `ai_schematics/default-T72.nbt` 的 14 块 `track_heavy`：Gain −0.75、Target = Now = 0.375（刷出来就在位）；其余数据逐项比对未变。顶面接红石反而会落下。
+- 车体随之抬高 0.375 m：`GroundTankBuild.TAOV_LIFT` 1.5 → 1.9。
+- 检查：`test_ground_blueprint` 加 `taov:t72-hydro-6px`；`jar_ai_blueprint check` 过。
+- 没跟着改：战术规则里 T-72 炮高 `gunHeight` 2.0 m（实际高了约 0.4 m，AI 判炮线时偏保守）、`GroundModel.T72` 车高 2.69 m（台架按 0 升程辨识）、地形净空 3 格（车高约 3.07 m，3 格高的悬空物下会差 7 cm）；履带步战车、本地回退蓝图 `ground_blueprints/t72.nbt` 未改。
 

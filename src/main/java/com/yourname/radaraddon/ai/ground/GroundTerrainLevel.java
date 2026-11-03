@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.ai.ground;
 
 import com.yourname.radaraddon.ai.ground.nav.GroundCell;
+import com.yourname.radaraddon.ai.ground.nav.GroundColumnFloor;
 import com.yourname.radaraddon.ai.ground.nav.GroundTerrain;
 import com.yourname.radaraddon.campaign.CampaignRoadQuery;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrush;
@@ -41,6 +42,8 @@ import java.util.Map;
  * <li>dirt path, gravel, cobblestone, stone bricks, bricks, smooth stone, planks: ROAD; sand, soul sand / soil, mud, snow (block or ≥ 4
  * layers), powder snow, slime, honey: SOFT; everything else: OPEN. The height is the top of the block's collision shape (slabs,
  * stairs, carpets, paths read correctly).</li>
+ * <li>GV-16: on a built road column whose top stands more than the hull over the road's pavement ({@link CampaignRoadQuery#deckY}) and
+ * the bore is open: the pavement (RD-3 tunnels under a hill);</li>
  * <li>GV-INT: a column the campaign road builder has finished ({@link CampaignRoadQuery#builtClass} ROAD or BRIDGE, O(1) bit masks, no
  * chunk access) is ROAD whatever its block (sandstone roads, worn edges, coarse-dirt shoulders); bridge rails are stone brick walls and
  * read SOLID through the wall tag, which is what keeps the planner from leaving a bridge sideways (PL-007 §6 RD-1 convention).</li>
@@ -136,6 +139,15 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		int minY = level.getMinBuildHeight();
 		// GV-16: a chain / bars / lantern hanging over the street with the hull's headroom under it is not the ground (town tram wires)
 		top = column.surface(chunk, x, z, top, hullHeight);
+		// GV-16: a built road column whose heightmap top stands over the road by more than the hull (an RD-3 tunnel: the hill over the
+		// bore) is driven on the road's pavement when the bore is open there (bridge columns keep their deck)
+		int road = top < minY ? CampaignRoadQuery.NONE : CampaignRoadQuery.builtClass(level, x, z);
+		if (road == CampaignRoadQuery.ROAD) {
+			int deck = CampaignRoadQuery.deckY(level, x, z);
+			if (deck != com.yourname.radaraddon.campaign.road.RoadDeck.NONE && top > deck - 1 + hullHeight) {
+				top = GroundColumnFloor.roadSurface(top, deck, hullHeight, boreOpen(chunk, x, deck - 1, z));
+			}
+		}
 		if (top < minY) {
 			lastClass = GroundCell.UNKNOWN;
 			lastHeight = Double.NaN;
@@ -203,7 +215,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			return;
 		}
 		lastHeight = surface;
-		if (CampaignRoadQuery.builtClass(level, x, z) != CampaignRoadQuery.NONE) {
+		if (road != CampaignRoadQuery.NONE) {
 			lastClass = GroundCell.ROAD;
 		} else if (state.is(Blocks.DIRT_PATH) || state.is(Blocks.GRAVEL) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE)
 				|| state.is(BlockTags.STONE_BRICKS) || state.is(Blocks.BRICKS) || state.is(Blocks.SMOOTH_STONE) || state.is(BlockTags.PLANKS)
@@ -216,6 +228,16 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		} else {
 			lastClass = GroundCell.OPEN;
 		}
+	}
+
+	/** GV-16: the pavement at y has collision and the hull's height over it has none (no fluid): a tunnel bore is open there. */
+	private boolean boreOpen(LevelChunk chunk, int x, int y, int z) {
+		if (chunk.getBlockState(pos.set(x, y, z)).getCollisionShape(level, pos).isEmpty()) return false;
+		for (int dy = 1; dy <= hullHeight; dy++) {
+			BlockState s = chunk.getBlockState(pos.set(x, y + dy, z));
+			if (!s.getFluidState().isEmpty() || !s.getCollisionShape(level, pos).isEmpty()) return false;
+		}
+		return true;
 	}
 
 	/** Top block y of the MOTION_BLOCKING_NO_LEAVES heightmap at a column; {@link Integer#MIN_VALUE} when its chunk is not loaded. */

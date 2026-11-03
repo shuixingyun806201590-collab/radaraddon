@@ -23,6 +23,18 @@ public final class ColumnFloorCheck {
 		check("three-thin-too-thick", new int[] {T, T, T, A, A, A, A, S}, 3, 0);
 		check("no-floor-within-scan", new int[] {T, A, A, A, A, A, A, A, A, A, A, A, A, A, A, A}, 3, 0);
 		check("headroom-exact", new int[] {T, A, A, A, S}, 3, 4);
+		// GV-16 road tunnels: GroundColumnFloor.roadSurface(top, deckFree, headroom, boreOpen)
+		road("tunnel-under-hill", 90, 65, 3, true, 64);
+		road("open-road-keeps-top", 64, 65, 3, true, 64);
+		road("lamp-on-shoulder-keeps-top", 67, 65, 3, true, 67);
+		road("rock-beside-bore-keeps-top", 90, 65, 3, false, 90);
+		road("no-deck-keeps-top", 90, GroundColumnFloor.NO_DECK, 3, true, 90);
+		road("just-over-headroom", 68, 65, 3, true, 64);
+	}
+
+	static void road(String name, int top, int deckFree, int headroom, boolean boreOpen, int want) {
+		int got = GroundColumnFloor.roadSurface(top, deckFree, headroom, boreOpen);
+		System.out.println("COLUMN road-" + name + " " + (got == want ? "PASS" : "FAIL") + " got=" + got + " want=" + want);
 	}
 
 	static void check(String name, int[] kinds, int headroom, int want) {

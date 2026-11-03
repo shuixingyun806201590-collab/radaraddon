@@ -198,6 +198,10 @@ def taov_schematic_rows():
     mounts = [p for p, (n, _) in cells.items() if n == gb.MOUNT_ID]
     comps = [(p, pr) for p, (n, pr) in cells.items() if n == gb.COMPANION_ID]
     rows.append((len(mounts) == 1 and len(comps) == 1, "taov:one-mount-one-companion", f"炮座 {len(mounts)}、companion {len(comps)}"))
+    # GV-16d (user 11-03 "把坦克的履带的负重轮向下移6px"): factory hydropneumatic lift of every heavy track, inverted gain (no redstone = up)
+    import t72_hydro
+    ok, info = t72_hydro.check(6, TAOV_T72)
+    rows.append((ok, "taov:t72-hydro-6px", info))
     if len(mounts) != 1 or len(comps) != 1:
         return rows
     mount, (cp, cpr) = mounts[0], comps[0]
