@@ -241,14 +241,18 @@ public final class RlvSim {
 		check(Math.abs(b[0]) < 1e-9 && Math.abs(b[1]) < 1e-9 && Math.abs(b[2] - 10) < 1e-9 && Math.abs(f[1] + 10 * Math.sin(0.3)) < 1e-9,
 				"rigid motion: forward/back are exact inverses with rotation (not point velocity at the round)");
 		double[] bl = LaunchClearance.blastSegments(0, 0, 0, new ShipRigidMotion(0, 0, 0, 2, 0, 0, 0, 0, 0));
-		check(bl.length == 6 * LaunchClearance.LEAD_TICKS && bl[bl.length - 3] == -2 * LaunchClearance.LEAD_TICKS,
-				"blast: hull points that are really at the blast with the physics lead");
+		// TC-2 (user 11-03): the backstop also sweeps a lagging physics pose (LAG_TICKS) after the leading one.
+		check(bl.length == 6 * (LaunchClearance.LEAD_TICKS + LaunchClearance.LAG_TICKS)
+				&& bl[6 * LaunchClearance.LEAD_TICKS - 3] == -2 * LaunchClearance.LEAD_TICKS
+				&& bl[bl.length - 3] == 2 * LaunchClearance.LAG_TICKS,
+				"blast: hull points that are really at the blast with the physics lead / lag");
 		check(LaunchClearance.holdNoclip(7, false, true) && !LaunchClearance.holdNoclip(8, false, false),
 				"hold: ground launch keeps the plain 8-tick window");
 		check(LaunchClearance.holdNoclip(8, true, false) && !LaunchClearance.holdNoclip(8, true, true),
 				"hold: ship launch at >= 8 ticks holds until clear");
 		check(!LaunchClearance.holdNoclip(LaunchClearance.MAX_HOLD_TICKS, true, false), "hold: capped");
-		check(LaunchClearance.ownBlastWindow(99) && !LaunchClearance.ownBlastWindow(100), "blast window: 5 s");
+		// TC-2 (user 11-03): 3 s, not 5 s.
+		check(LaunchClearance.ownBlastWindow(59) && !LaunchClearance.ownBlastWindow(60), "blast window: 3 s (TC-2)");
 
 		// --- scenario sweep ---
 		int scen = 0, oldBad = 0, newBad = 0, oldNear = 0, newNear = 0, oldNearP = 0, newNearP = 0;

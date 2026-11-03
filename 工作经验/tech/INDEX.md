@@ -39,3 +39,5 @@
 - [TK-011](TK-011-event-vehicles.md)：活动载具 VMod 服务器蓝图接法（makeFrom/placeAt 纯服务端反射、.vschem 存服务器）+ 超距 300 回收；待编译/实机验。
 
 - [TK-ACM](TK-ACM-native-lifetime.md)：体素原生页租约/超时/重复关闭，源码回归通过，游戏待验。
+
+- [TK-012](TK-012-own-ship-guard.md)：本舰保护（出膛撞本舰 vs AABB+8 误取消）：本组船透明、引信不认本舰、爆炸取消仅 ≤2 格/60 tick（领先 4 落后 3 扫掠）、出膛按分离；TC-2 离线过，编译/实机待验。

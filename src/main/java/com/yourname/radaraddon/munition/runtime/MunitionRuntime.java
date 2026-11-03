@@ -363,7 +363,8 @@ public final class MunitionRuntime {
         if(!managed(e) || !(e.level() instanceof ServerLevel sl))return false;
         MunitionRuntime runtime=get(sl); MunitionRecord r=runtime.data.records.get(e.getUUID());
         // TC-1: a logical-tagged entity with no record swallows its impact; it was silent.
-        if(r==null){com.yourname.radaraddon.destruction.TerminalDiag.declined(e,"runtime_no_record",pos);return true;}
+        // TC-2 G5: no record = no runtime owner. Drop the stale logical tag and let the caller burst normally (was swallowed).
+        if(r==null){com.yourname.radaraddon.destruction.TerminalDiag.declined(e,"runtime_no_record_fallthrough",pos);e.getPersistentData().remove(RepresentationAdapter.LOGICAL);return false;}
         if(r.committing)return false;
         if(r.representation==e)runtime.requestImpact(r,pos);
         return true;

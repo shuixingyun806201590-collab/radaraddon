@@ -152,7 +152,9 @@ public final class AamDropSafe {
     }
 
     public static boolean suppressProximity(Entity e) {
-        return isAamMissile(e) && isDropTagged(e) && (isDud(e) || e.tickCount < PROX_SAFE_TICKS);
+        // TC-2 G2 (user 11-03): the rack AAM proximity safety is the round's arming time, not a separate 40 ticks; own-ship
+        // safety comes from OwnShipGuard (own hits ignored, fuze target never own, 2-block / 60-tick blast backstop).
+        return isAamMissile(e) && isDropTagged(e) && (isDud(e) || e.tickCount < BreadMissileVsSafety.armingTicks(e));
     }
 
     public static void markFromRack(Entity missile, Level level, BlockPos rackPos) {

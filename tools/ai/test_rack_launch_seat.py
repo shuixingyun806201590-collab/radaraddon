@@ -105,6 +105,7 @@ def run_sim(java_root, label):
     work = Path(tempfile.mkdtemp(prefix="rlv2-"))
     try:
         srcs = [java_root / "LaunchClearance.java", java_root / "ShipRigidMotion.java", java_root / "ColdEject.java",
+                java_root / "OwnShipGuard.java",  # TC-2: LaunchClearance delegates the blast window / separation rule
                 java_root / "bread/procedures/RackSeat.java"]
         missing = [str(s.relative_to(java_root)) for s in srcs if not s.exists()]
         if missing:
@@ -245,9 +246,11 @@ def wiring_rows(java_root):
         ("LaunchClearance.ownBlastWindow(entity.tickCount)" in window and "NBT_CTX_LATE" in window
          and "launch == 0L" in window, "2b: only with a launch ship stamped at launch, not a late context (11-01)"),
         ("BreadMissileVsSafety.isOwnShipBlast(src, pos)" in mgs, "2b: ExplosionEvent.Start still routed through isOwnShipBlast"),
-        ("BreadMissileVsSafety.isSameAsLaunchShip(missile, missile.getPersistentData().getLong(\"target_ship\"))" in mgs
-         and "BreadMissileVsSafety.stillInsideLaunchShip(missile)" in mgs and "boolean canDetonate = armed && !ownHull;" in mgs,
-         "2b (existing, grep only): MGS proximity cannot fire on the launch ship or inside its AABB+8"),
+        # TC-2 (user 11-03, G1) replaced "inside the launch AABB+8" by: own target never fuzes + 2-block/60-tick backstop.
+        ("BreadMissileVsSafety.fuzeTargetOk(missile, n.getLong(\"target_ship\"))" in mgs
+         and "BreadMissileVsSafety.isOwnShipBlast(missile, pos) || !fuzeTargetsOk(missile)" in mgs
+         and "boolean canDetonate = armed && !ownHull;" in mgs,
+         "2b (TC-2): MGS proximity cannot fire on the launch ship / group, nor within 2 blocks of it in the first 60 ticks"),
         ("if (hitsOwnRackBlock(projectile, hit)) {" in ignore, "2c: shouldIgnoreImpact -> own rack block"),
         ("launchShipId(projectile) != 0L" in rack and "NBT_RACK_BLOCK" in rack, "2c: ground racks only (no launch ship)"),
         ("if (!entity.getPersistentData().contains(NBT_RACK_BLOCK)) {" in ctx, "2c: rack block stamped once at launch"),
@@ -337,7 +340,7 @@ def main():
     def mutant(name, rel, a, b, probe):
         tmp = Path(tempfile.mkdtemp(prefix="rlv2-mut-"))
         try:
-            for f in ["LaunchClearance.java", "ShipRigidMotion.java", "ColdEject.java", "AamDropSafe.java",
+            for f in ["LaunchClearance.java", "ShipRigidMotion.java", "ColdEject.java", "AamDropSafe.java", "OwnShipGuard.java",
                       "vs2/ShipVoxelNear.java", "bread/client/renderer/AamMissileRender.java",
                       "RackReleaseVisual.java", "network/ExtNetwork.java", "network/RackReleasePacket.java",
                       "bread/procedures/CloseMissile1trailProcedure.java", "bread/procedures/FarMissile1trailProcedure.java",

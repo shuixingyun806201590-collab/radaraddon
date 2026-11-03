@@ -25,14 +25,16 @@ public final class LaunchClearance {
 	public static final int MIN_TICKS = 8;
 	/** Hard cap for the hold: a round that sits near its own hull this long ends noclip anyway (own hits stay ignored). */
 	public static final int MAX_HOLD_TICKS = 100;
-	/** 5 s after launch a blast with the launch ship right there is the launch ship's (desync), not a hit elsewhere. */
-	public static final int OWN_BLAST_TICKS = 100;
+	/** TC-2 (user 11-03): 3 s after launch a blast with the launch ship within 2 blocks is the launch ship's (desync). */
+	public static final int OWN_BLAST_TICKS = OwnShipGuard.BLAST_TICKS;
 	/** Rack model bodies are 44-48 px long (2.75-3.0 blocks). */
 	public static final double BODY_LEN = 3.0;
 	/** "2 格内". */
 	public static final double RADIUS = 2.0;
 	/** Physics may lead the game tick by this many ticks. */
 	public static final int LEAD_TICKS = 4;
+	/** TC-2: ... or lag behind it by this many (user 11-03: "领先/落后 1–3 tick"); swept by the blast backstop only. */
+	public static final int LAG_TICKS = 3;
 	/** Look this far ahead along the round's path relative to the hull. */
 	public static final int LOOKAHEAD_TICKS = 10;
 	public static final double LOOKAHEAD_MAX = 16.0;
@@ -90,11 +92,18 @@ public final class LaunchClearance {
 	public static double[] blastSegments(double px, double py, double pz, ShipRigidMotion ship) {
 		if (!finite(px, py, pz)) return new double[0];
 		ShipRigidMotion m = ship == null ? ShipRigidMotion.STILL : ship;
-		double[] out = new double[6 * LEAD_TICKS];
+		double[] out = new double[6 * (LEAD_TICKS + LAG_TICKS)];
 		double[] prev = { px, py, pz };
 		int o = 0;
 		for (int l = 1; l <= LEAD_TICKS; l++) {
 			double[] q = m.back(px, py, pz, l);
+			o = put(out, o, prev[0], prev[1], prev[2], q[0], q[1], q[2]);
+			prev = q;
+		}
+		// TC-2: a lagging physics pose (hull still where the game pose was l ticks ago) is swept the other way.
+		prev = new double[] { px, py, pz };
+		for (int l = 1; l <= LAG_TICKS; l++) {
+			double[] q = m.back(px, py, pz, -l);
 			o = put(out, o, prev[0], prev[1], prev[2], q[0], q[1], q[2]);
 			prev = q;
 		}
@@ -190,6 +199,15 @@ public final class LaunchClearance {
 	public static boolean holdNoclip(int tickCount, boolean hasLaunchShip, boolean clear) {
 		if (tickCount < MIN_TICKS) return true;
 		return hasLaunchShip && tickCount < MAX_HOLD_TICKS && !clear;
+	}
+
+	/**
+	 * TC-2 rule 4: separation instead of a fixed tick. Release once clear AND the round's distance from its seat in the
+	 * launch ship's frame grows ({@link OwnShipGuard#holdNoclip}); capped at {@link #MAX_HOLD_TICKS}.
+	 */
+	public static boolean holdNoclip(int tickCount, boolean hasLaunchShip, boolean clear, double prevSeatDist, double seatDist) {
+		if (!hasLaunchShip) return holdNoclip(tickCount, false, clear);
+		return tickCount < MAX_HOLD_TICKS && OwnShipGuard.holdNoclip(tickCount, clear, prevSeatDist, seatDist);
 	}
 
 	public static boolean ownBlastWindow(int tickCount) {

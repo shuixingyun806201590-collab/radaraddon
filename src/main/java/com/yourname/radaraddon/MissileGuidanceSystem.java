@@ -434,6 +434,7 @@ public class MissileGuidanceSystem {
         BreadMissileVsSafety.applyLaunchInertia(projectile);
         if (BreadMissileVsSafety.shouldIgnoreImpact(projectile, event.getRayTraceResult())) {
             event.setCanceled(true);
+            BreadMissileVsSafety.noteIgnoredHit(projectile, event.getRayTraceResult());
             BreadMissileVsSafety.unstickLaunchCollision(projectile);
             return;
         }
@@ -728,7 +729,14 @@ public class MissileGuidanceSystem {
                         || farActive;
                 var aamRes = com.yourname.radaraddon.guidance.SeekerBrain.evaluate(level, missile, impactAim, targetVel, aamProf, contract,
                         AamSeekerPhaseContext.of(term));
-                if (aamRes.outcome() == AamSeekerOutcome.AIRBURST) {
+                // TC-2 G6: the seeker's air burst goes through the same fuze gate as every other proximity burst.
+                boolean airburst = aamRes.outcome() == AamSeekerOutcome.AIRBURST;
+                if (airburst && !canDetonateNow(missile)) {
+                    com.yourname.radaraddon.destruction.TerminalDiag.declined(missile, "aam_airburst_gated:"
+                            + fuzeGateReason(missile), missile.position());
+                    airburst = false;
+                }
+                if (airburst) {
                     logMissileDetonate(missile, "aam_airburst", impactAim, centerPos, shipDx, shipDy, shipDz, shipIdFinal);
                     detonateGuidedMissile(missile, level);
                     it.remove();
@@ -866,7 +874,14 @@ public class MissileGuidanceSystem {
     private static void detonateGuidedMissile(Entity missile, ServerLevel level) {
         if (missile == null || !missile.isAlive()) return;
         if(missile instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity sam&&sam.round().sam()){
-            com.yourname.radaraddon.fleet.NavalWarhead.explode(missile,com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile),sam.round().power);return;
+            com.yourname.radaraddon.fleet.NavalWarhead.explode(missile,com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile),sam.round().power);
+            // TC-2 G4: a SAM the warhead refused (unarmed) is no longer tracked here; it ended as an unguided ghost.
+            if(missile.isAlive()){
+                com.yourname.radaraddon.destruction.TerminalDiag.declined(missile,"sam_refused_discard",missile.position());
+                MissileChaseChunkSupport.notifyDestroyed(level,missile.getId());
+                missile.discard();
+            }
+            return;
         }
         if(missile instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity){
             com.yourname.radaraddon.fleet.SpikeWarhead.explode(missile,
@@ -878,8 +893,8 @@ public class MissileGuidanceSystem {
                         AamDropSafe.isDud(missile) ? "mgs_runtime_dud" : "mgs_runtime_freefall", missile.position());
                 return;
             }
-            com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(missile, missile.position());
-            return;
+            // TC-2 G5: a round the runtime has no record of is not swallowed; it falls through to the normal burst.
+            if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(missile, missile.position())) return;
         }
         if (!BreadMissileVsSafety.isRadaraddonEntity(missile)) {
             com.yourname.radaraddon.destruction.TerminalDiag.declined(missile, "mgs_foreign_discard", missile.position());
@@ -950,6 +965,32 @@ public class MissileGuidanceSystem {
         var tag = missile.getPersistentData();
         return tag.getBoolean("radaraddon_destruction_terminal")
                 || tag.getBoolean(com.yourname.radaraddon.munition.MissileDetonateGate.NBT);
+    }
+
+    /** TC-2 rules 2+3: the fuze must not fire here (own target, or the narrow own-ship blast backstop). */
+    static boolean ownFuzeBlock(Entity missile, Vec3 pos) {
+        return BreadMissileVsSafety.isOwnShipBlast(missile, pos) || !fuzeTargetsOk(missile);
+    }
+
+    /** TC-2 rule 2: neither ship target of the round is its launch ship / group. */
+    static boolean fuzeTargetsOk(Entity missile) {
+        var n = missile.getPersistentData();
+        return BreadMissileVsSafety.fuzeTargetOk(missile, n.getLong("target_ship"))
+                && BreadMissileVsSafety.fuzeTargetOk(missile, n.getLong("ai_target_ship"));
+    }
+
+    /** TC-2: the one fuze gate (guideMissile proximity / contact, seeker air burst): armed and not own. */
+    static boolean canDetonateNow(Entity missile) {
+        Vec3 pos = com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile);
+        return BreadMissileVsSafety.isArmed(missile) && !ownFuzeBlock(missile, pos);
+    }
+
+    private static String fuzeGateReason(Entity missile) {
+        String why = BreadMissileVsSafety.unarmedReason(missile);
+        if (why != null) return why;
+        Vec3 pos = com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile);
+        String own = BreadMissileVsSafety.ownShipBlastReason(missile, pos);
+        return own != null ? own : "own_target";
     }
 
     /** 幽灵弹落地：走面包爆炸过程。 */
@@ -1248,10 +1289,10 @@ public class MissileGuidanceSystem {
                 (pos.x - centerPos.x) * (pos.x - centerPos.x) + (pos.z - centerPos.z) * (pos.z - centerPos.z));
 
         boolean armed = BreadMissileVsSafety.isArmed(missile);
-        boolean ownHull = BreadMissileVsSafety.stillInsideLaunchShip(missile)
-                || BreadMissileVsSafety.isOwnShipBlast(missile, pos)
-                || BreadMissileVsSafety.isSameAsLaunchShip(missile, missile.getPersistentData().getLong("target_ship"))
-                || BreadMissileVsSafety.isSameAsLaunchShip(missile, missile.getPersistentData().getLong("ai_target_ship"));
+        // TC-2 (user 11-03): the launch ship's AABB+8 no longer blocks the fuze for the whole flight (G1: a big ship's box
+        // covered real targets beside it). Own-ship safety = hits on own hull ignored (rule 1), fuze target never own
+        // (rule 2), blast backstop within 2 blocks of a launch voxel in the first 60 ticks (rule 3).
+        boolean ownHull = BreadMissileVsSafety.isOwnShipBlast(missile, pos) || !fuzeTargetsOk(missile);
         boolean canDetonate = armed && !ownHull;
         com.yourname.radaraddon.fleet.FleetRound namedRound = com.yourname.radaraddon.fleet.FleetRound.of(missile);
         boolean aam = className.contains("closemissile") || className.contains("farmissile")

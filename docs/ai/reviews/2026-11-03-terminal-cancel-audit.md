@@ -104,6 +104,8 @@
 
 ## 4 玩法改变清单（未改，交审查决定）
 
+> 11-03 用户已定：G1/G2/G4/G5/G6 由 [TC-2](../tasks/2026-11-03-own-ship-guard.md) 实现，G3 保持不动。
+
 | # | 现状 | 建议 | 影响 |
 |---|---|---|---|
 | G1 | MGS `ownHull` 全程含 `stillInsideLaunchShip`（发射舰 AABB+8） | 只在前 60 tick 生效，之后只认 `isOwnShipBlast` 体素/窗口 | 放宽本舰保护：航母近旁防空/反舰近炸恢复 |

@@ -188,6 +188,8 @@ public final class IrSeekerFlight {
      * frame (both endpoints relative to the ship centre at their own time) and measured to the hull, as the radar fuze does.
      */
     private static boolean fuzeShip(ServerLevel l,Entity m,IrSeekerState s,long shipId,Vec3 pos,IrSeekerSpec spec){
+        // TC-2 rule 2: a heat source on the launch ship / its group never fuzes the round.
+        if(!com.yourname.radaraddon.BreadMissileVsSafety.fuzeTargetOk(m,shipId))return false;
         if(com.yourname.radaraddon.vs2.ShipAimContact.placeAtDirectContact(l,m,shipId)){MissileGuidanceSystem.explodeNow(m,l);return true;}
         Object hull=VsPhysics.shipById(l,shipId);Vec3 shipNow=hull==null?null:VsPhysics.worldPos(hull);   // same centre ShipHullRange looks toward
         Vec3 prev=s.fuzePrev,prevShip=s.fuzeShipAt;s.fuzePrev=pos;s.fuzeShipAt=shipNow;

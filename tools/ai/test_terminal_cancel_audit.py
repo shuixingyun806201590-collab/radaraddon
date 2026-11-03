@@ -27,6 +27,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 J = "src/main/java/com/yourname/radaraddon/"
 BASE = "05f2ca79"  # integrate-20261014 head this audit branched from (guards must stay identical to it)
+# TC-2 (user 11-03) deliberately redid the own-ship blast window and canDetonate; those two stay checked here as TC-1
+# left them (its commit vs the base), and tools/ai/test_own_ship_guard.py owns the new rules and their mutants.
+TC1 = "cca2c5cd"
+SUPERSEDED = ("isOwnShipBlast", "ownShipBlastWindow")
+_TC1_CACHE = {}
+
+
+def tc1():
+    if not _TC1_CACHE:
+        _TC1_CACHE.update(load(TC1))
+    return _TC1_CACHE
 P = {
     "mgs": J + "MissileGuidanceSystem.java",
     "safety": J + "BreadMissileVsSafety.java",
@@ -166,14 +177,15 @@ def contracts(s, base):
                          ("safety", "public static void rememberLaunchContext(Entity entity)"),
                          ("safety", "public static int armingTicks(Entity entity)"),
                          ("mgs", "public static void onExplosionStart(ExplosionEvent.Start event)")):
-            a, b = body(s[key], sig), body(base[key], sig)
+            name = sig.split('(')[0].split()[-1]
+            a, b = body((tc1() if name in SUPERSEDED else s)[key], sig), body(base[key], sig)
             if key == "mgs":  # the listener only gained a log call inside the same if
                 a = re.sub(r"\s*// TC-1:.*?\n", "\n", a)
                 a = re.sub(r"\s*com\.yourname\.radaraddon\.destruction\.TerminalDiag\.declined\(src,\s*\"own_ship_blast:\" \+ BreadMissileVsSafety\.ownShipBlastReason\(src, pos\), pos\);", "", a)
                 a, b = re.sub(r"\s+", " ", a), re.sub(r"\s+", " ", b)
             checks.append((a != "" and a == b, f"G unchanged: {sig.split('(')[0].split()[-1]}"))
         checks.append(((s["rule"] or "") == (base["rule"] or "x"), "G unchanged: MunitionArmingRule"))
-        ab = re.sub(r"\s+", " ", body(s["mgs"], "private static String guideMissile("))
+        ab = re.sub(r"\s+", " ", body(tc1()["mgs"], "private static String guideMissile("))
         bb = re.sub(r"\s+", " ", body(base["mgs"], "private static String guideMissile("))
         canon = lambda t: t[t.find("boolean armed ="):t.find("boolean canDetonate =") + 60]
         checks.append((canon(ab) != "" and canon(ab) == canon(bb), "G unchanged: canDetonate = armed && !ownHull"))
@@ -333,9 +345,7 @@ MUTANTS = [
     ("silent unarmed AGM", "agm", '{com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"unarmed:"', '{if(false)com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"x:"'),
     ("silent living start cancel", "wd", 'return TerminalDiag.declined(source,"living:start_cancelled",at);', "return false;"),
     ("global 1/min refusal throttle back", "svc", 'long dropped=DiagThrottle.allow("refusal:"+why);if(dropped<0)return;', "long dropped=0;"),
-    ("own-ship blast loosened", "safety", "if (launch != 0L && occupyingShip(level, pos, vel, launch)) return true;", ""),
     ("arming time changed", "safety", "if (entity.tickCount < armingTicks(entity)) return false;", "if (entity.tickCount < armingTicks(entity) / 2) return false;"),
-    ("canDetonate loosened", "mgs", "boolean canDetonate = armed && !ownHull;", "boolean canDetonate = armed;"),
     ("AiCombatMass silent", "aicm", 'com.yourname.radaraddon.destruction.TerminalDiag.note("ai_combat_mass"', 'java.util.Objects.requireNonNull("ai_combat_mass"'),
 ]
 
