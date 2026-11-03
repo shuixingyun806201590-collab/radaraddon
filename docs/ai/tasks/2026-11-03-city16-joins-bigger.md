@@ -99,6 +99,7 @@
 ## 6 结果
 - 提交：`f95d3889`（城：衔接、门、半径）、`07c6b9bf`（RD-8 两路交汇）、本卡结果的提交；分支 `feat/city7-rotterdam-facades`，已推，未合线，未部署。
 - 编译：城核心与路核心离线 javac 通过；游戏端只用 mapped jar 加桩做了编译检查，没有跑 Forge 构建（`reobfJar`）。
+- 城全量重跑（修好选址场地后，`5be04bbb`）：production 362 项 0 失败，变异 22/22 全捕获（含 `rough-joins`、`site-ignore-avoid`）。
 - 运行已验：仅离线检查（上面两套）。
 - 运行待验（游戏内）：第 4 段第 4 条全部。
 - 游戏内生效条件：
