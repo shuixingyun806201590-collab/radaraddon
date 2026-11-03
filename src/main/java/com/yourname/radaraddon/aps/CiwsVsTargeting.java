@@ -126,23 +126,47 @@ public final class CiwsVsTargeting {
     }
 
     public static void applyHit(ServerLevel level, Vec3 worldHit, long shipId, boolean aircraft) {
+        applyHit(level, null, worldHit, shipId, aircraft);
+    }
+
+    /**
+     * CV-1: a counted CIWS hit. The aim point is the target's AABB point nearest the muzzle, which on a sparse
+     * airframe (wings, booms, an open frame) is empty air; the old 4.4-block walk inward from there often found no
+     * block, so a hit on a non-TAOV ship (a player's aircraft, under an AI CIWS) did nothing and left no line. The struck
+     * voxel now comes from a ray from the muzzle through the ship's centre (then through the aim point), the old walk
+     * stays the last fallback, and a hit that changes nothing is logged.
+     */
+    public static void applyHit(ServerLevel level, @Nullable Vec3 muzzle, Vec3 worldHit, long shipId, boolean aircraft) {
         if (level == null || shipId <= 0L) return;
-        AiCombatMass.onCiwsHit(level, shipId, aircraft);
+        double debited = AiCombatMass.onCiwsHitApplied(level, shipId, aircraft);
         Object ship = VS2ReflectionHelper.getLoadedShipById(level, shipId);
         if (ship == null) ship = VS2ReflectionHelper.getShipById(level, shipId);
-        if (ship == null || worldHit == null) return;
-        BlockPos hull = findHullBlock(level, ship, worldHit);
-        if (hull == null || !level.isLoaded(hull)) return;
+        if (ship == null || worldHit == null) {
+            noDamage(level, shipId, debited, "no_ship", worldHit);
+            return;
+        }
+        BlockPos hull = struckVoxel(level, ship, shipId, muzzle, worldHit);
+        String via = hull != null ? "ray" : "walk";
+        if (hull == null) hull = findHullBlock(level, ship, worldHit);
+        if (hull == null || !level.isLoaded(hull)) {
+            noDamage(level, shipId, debited, "no_hull_block", worldHit);
+            return;
+        }
         BlockState st = level.getBlockState(hull);
-        if (com.yourname.radaraddon.munitions.WeaponSolids.passesThrough(st)) return;
+        if (com.yourname.radaraddon.munitions.WeaponSolids.passesThrough(st) || st.isAir()) {
+            noDamage(level, shipId, debited, "hull_" + via + "_air", worldHit);
+            return;
+        }
         try {
             int added = aircraft ? 12 : 8;
+            boolean queued;
             WeaponFxGate.enterBlockFx();
             try {
-                com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(level, hull, added, false);
+                queued = com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(level, hull, added, false);
             } finally {
                 WeaponFxGate.leaveBlockFx();
             }
+            if (!queued) noDamage(level, shipId, debited, "cell_refused_" + via, worldHit);
         } catch (Throwable t) {
             long now = System.currentTimeMillis();
             if (now >= nextHitFailLogMs) {
@@ -154,6 +178,34 @@ public final class CiwsVsTargeting {
     }
 
     private static long nextHitFailLogMs;
+
+    /** First real hull voxel on the line muzzle -> ship centre (through the hull), else -> aim point, else -> centre +-1.5 y. */
+    @Nullable
+    static BlockPos struckVoxel(ServerLevel level, Object ship, long shipId, @Nullable Vec3 muzzle, Vec3 aim) {
+        if (muzzle == null) return null;
+        AABB box = VS2ReflectionHelper.getShipAABB(ship);
+        double reach = box == null ? 16.0 : Math.max(box.getXsize(), Math.max(box.getYsize(), box.getZsize())) + 4.0;
+        Vec3 centre = VS2ReflectionHelper.getShipPos(ship);
+        // Centre, the aim point, then just above / below the centre (an open frame or a biplane gap has no voxel there).
+        Vec3 up = centre == null ? null : centre.add(0, 1.5, 0), down = centre == null ? null : centre.add(0, -1.5, 0);
+        for (Vec3 through : new Vec3[] { centre, aim, up, down }) {
+            if (through == null) continue;
+            Vec3 d = through.subtract(muzzle);
+            if (d.lengthSqr() < 1.0e-8) continue;
+            Vec3 to = through.add(d.normalize().scale(reach));
+            var contact = com.yourname.radaraddon.vs2.ShipAimContact.raycast(level, shipId, muzzle, to);
+            if (contact != null && contact.shipyardBlock() != null) return contact.shipyardBlock();
+        }
+        return null;
+    }
+
+    /** A counted hit that took no TAOV HP and broke into no block: one throttled line per reason. */
+    private static void noDamage(ServerLevel level, long shipId, double debited, String why, @Nullable Vec3 at) {
+        if (debited > 0.0) return; // the TAOV bar took it; the block part is a bonus
+        com.yourname.radaraddon.destruction.TerminalDiag.note("ciws:" + why, String.format(java.util.Locale.ROOT,
+                "ciws hit applied nothing reason=%s ship=%d taovAi=%s at=%s", why, shipId, AiCombatMass.isTaovAi(shipId),
+                at == null ? "null" : String.format(java.util.Locale.ROOT, "%.1f,%.1f,%.1f", at.x, at.y, at.z)));
+    }
 
     @Nullable
     private static BlockPos findHullBlock(ServerLevel level, Object ship, Vec3 worldHit) {
