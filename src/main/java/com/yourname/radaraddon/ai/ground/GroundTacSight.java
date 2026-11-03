@@ -65,17 +65,8 @@ public final class GroundTacSight implements GroundSight {
 
 	@Override
 	public boolean rayClear(double ax, double ay, double az, double bx, double by, double bz) {
-		double dx = bx - ax, dz = bz - az, len = Math.sqrt(dx * dx + dz * dz);
-		int steps = Math.max(1, (int) Math.ceil(len / PATH_STEP));
-		long last = Long.MIN_VALUE;
-		for (int i = 0; i <= steps; i++) {
-			double f = (double) i / steps;
-			int cx = (int) Math.floor(ax + dx * f) >> 4, cz = (int) Math.floor(az + dz * f) >> 4;
-			long key = ((long) cx << 32) ^ (cz & 0xffffffffL);
-			if (key == last) continue;
-			last = key;
-			if (level.getChunkSource().getChunkNow(cx, cz) == null) return false;
-		}
+		// spark 11-03: exact chunk-grid walk (4-block sampling missed corner chunks and VS's clip loaded them)
+		if (!ChunkLineLoaded.all(ax, az, bx, bz, (cx, cz) -> level.getChunkSource().getChunkNow(cx, cz) != null)) return false;
 		rays++;
 		double sx = ax, sy = ay, sz = az;
 		if (ownBox) {
