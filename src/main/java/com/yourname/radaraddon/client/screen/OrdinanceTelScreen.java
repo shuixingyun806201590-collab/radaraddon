@@ -16,6 +16,8 @@ public class OrdinanceTelScreen extends AbstractContainerScreen<OrdinanceTelMenu
 	private EditBox speedBox;
 	private EditBox minBox;
 	private EditBox maxBox;
+	/** KD-1: the layout shown (a shaft-driven turret has no target / speed boxes). */
+	private boolean kineticShown;
 
 	public OrdinanceTelScreen(OrdinanceTelMenu menu, Inventory inv, Component title) {
 		super(menu, inv, title);
@@ -28,8 +30,11 @@ public class OrdinanceTelScreen extends AbstractContainerScreen<OrdinanceTelMenu
 	@Override
 	protected void init() {
 		super.init();
-		targetBox = box(88, 40, String.format("%.1f", menu.targetAngle()));
-		speedBox = box(88, 62, String.format("%.1f", menu.slewDps()));
+		kineticShown = menu.kinetic();
+		// KD-1 (user 11-03: "点 GUI 这种低级想法"): driven by a shaft, the speed and direction come from the shaft; only
+		// the limits stay here (the seat / CC / controllers still aim it, at most at the shaft's speed)
+		targetBox = kineticShown ? null : box(88, 40, String.format("%.1f", menu.targetAngle()));
+		speedBox = kineticShown ? null : box(88, 62, String.format("%.1f", menu.slewDps()));
 		minBox = box(88, 84, String.format("%.1f", menu.minAngle()));
 		maxBox = box(88, 106, String.format("%.1f", menu.maxAngle()));
 
@@ -55,9 +60,22 @@ public class OrdinanceTelScreen extends AbstractContainerScreen<OrdinanceTelMenu
 		return box;
 	}
 
+	@Override
+	protected void containerTick() {
+		super.containerTick();
+		if (menu.kinetic() != kineticShown) {
+			// shaft attached / removed while open
+			rebuildWidgets();
+		}
+	}
+
 	private void apply() {
-		click(OrdinanceTelMenu.packAngle(OrdinanceTelMenu.PACK_TARGET, parse(targetBox, menu.targetAngle())));
-		click(OrdinanceTelMenu.packSlew(parse(speedBox, menu.slewDps())));
+		if (targetBox != null) {
+			click(OrdinanceTelMenu.packAngle(OrdinanceTelMenu.PACK_TARGET, parse(targetBox, menu.targetAngle())));
+		}
+		if (speedBox != null) {
+			click(OrdinanceTelMenu.packSlew(parse(speedBox, menu.slewDps())));
+		}
 		click(OrdinanceTelMenu.packAngle(OrdinanceTelMenu.PACK_MIN, parse(minBox, menu.minAngle())));
 		click(OrdinanceTelMenu.packAngle(OrdinanceTelMenu.PACK_MAX, parse(maxBox, menu.maxAngle())));
 	}
@@ -102,8 +120,18 @@ public class OrdinanceTelScreen extends AbstractContainerScreen<OrdinanceTelMenu
 					leftPos + 14, topPos + 22, RadarWorkstationUi.MIL_TEXT, false);
 		}
 		String unit = boom ? "gui.radaraddon.telescopic_boom." : "gui.radaraddon.ordinance_tel.";
-		label(g, unit + "target", 14, 44);
-		label(g, unit + "speed", 14, 66);
+		if (kineticShown) {
+			float rpm = menu.rpm();
+			g.drawString(font, Component.translatable("gui.radaraddon.ordinance_tel.kinetic", String.format("%.1f", rpm),
+							String.format("%.0f", Math.min(Math.abs(rpm) * 6.0F, 180.0F))),
+					leftPos + 14, topPos + 44, RadarWorkstationUi.MIL_PHOS, false);
+			g.drawString(font, Component.translatable(rpm == 0.0F ? "gui.radaraddon.ordinance_tel.kinetic_stopped"
+							: "gui.radaraddon.ordinance_tel.kinetic_hint"),
+					leftPos + 14, topPos + 62, RadarWorkstationUi.MIL_MUTED, false);
+		} else {
+			label(g, unit + "target", 14, 44);
+			label(g, unit + "speed", 14, 66);
+		}
 		label(g, unit + "min", 14, 88);
 		label(g, unit + "max", 14, 110);
 		String st = menu.assembled()

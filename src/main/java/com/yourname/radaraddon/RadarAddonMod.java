@@ -761,6 +761,21 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   /** KD-1 (11-03): turret drive (传动控制座) - Create rotation drives one channel of a turret tree (luff/boom/hook/turret). */
+   public static final RegistryObject<Block> CRANE_DRIVE = BLOCKS.register(
+      "crane_drive", com.yourname.radaraddon.crane.CraneDriveBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_DRIVE_ITEM = ITEMS.register(
+      "crane_drive", () -> new BlockItem((Block)CRANE_DRIVE.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.crane.CraneDriveBlockEntity>> CRANE_DRIVE_BE = BLOCK_ENTITIES.register(
+      "crane_drive",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.crane.CraneDriveBlockEntity(RadarAddonMod.CRANE_DRIVE_BE.get(), pos, state),
+               new Block[]{(Block)CRANE_DRIVE.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<MenuType<OrdinanceTankMenu>> ORDINANCE_TANK_MENU = MENUS.register(
       "ordinance_tank", () -> IForgeMenuType.create((windowId, inv, data) -> new OrdinanceTankMenu(windowId, inv, data.readBlockPos()))
    );

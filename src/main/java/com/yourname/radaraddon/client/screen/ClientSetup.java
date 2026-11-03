@@ -207,6 +207,9 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.TelescopicBoomBlockRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.ORDINANCE_TEL_BE.get(),
                 com.yourname.radaraddon.client.OrdinanceTelRenderer::new);
+        // KD-1: the drive block's shaft turns (Create's renderer; Flywheel instance below)
+        event.registerBlockEntityRenderer(RadarAddonMod.CRANE_DRIVE_BE.get(),
+                com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.AIRBORNE_RADAR_ENTITY.get(),
                 com.yourname.radaraddon.client.AirborneRadarBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.CIWS_ENTITY.get(),
@@ -344,6 +347,11 @@ public class ClientSetup {
             com.jozufozu.flywheel.backend.instancing.InstancedRenderRegistry
                     .configure(RadarAddonMod.NAVAL_SCREW_BREECH_BE.get())
                     .factory(com.yourname.radaraddon.client.NavalScrewBreechInstance::new)
+                    .apply();
+            // KD-1 drive block: a Create shaft through it (without this the shaft is invisible under Flywheel)
+            com.jozufozu.flywheel.backend.instancing.InstancedRenderRegistry
+                    .configure(RadarAddonMod.CRANE_DRIVE_BE.get())
+                    .factory(com.simibubi.create.content.kinetics.base.ShaftInstance::new)
                     .apply();
         });
 
