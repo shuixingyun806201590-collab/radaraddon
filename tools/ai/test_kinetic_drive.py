@@ -213,7 +213,7 @@ check("if (!driveMatches(channel, ctrl)) {" in dc and "case LUFF -> ctrl.luff();
       and "case TURRET -> !ctrl.boom() && !ctrl.hoist() && !ctrl.luff() && !ctrl.cargo();" in dm, "each channel picks its levels; cargo never")
 check("ctrl.setHaul(dir > 0, p.level().getGameTime());" in dc and "ctrl.setHaul(dir > 0, p.level().getGameTime());" in body(OPS, "public static void driveHoists("),
       "LIFT: drive and seat keys both mark a haul-in (it lapses on its own)")
-check("if (dir == 0) {\n\t\t\t\tctrl.setTarget(ctrl.angle());" in dc, "stopped shaft: hold")
+check("if (dir == 0) {\n\t\t\t\tctrl.clearStall();\n\t\t\t\tctrl.setTarget(ctrl.angle());" in dc, "stopped shaft: hold")
 check("ctrl.boom() || ctrl.hoist() ? KineticDriveMath.blocksPerSecond(rpm, TelescopicBoomMath.MAX_SLEW)" in dc
       and "KineticDriveMath.degPerSecond(rpm, OrdinanceTelBlockEntity.MAX_SLEW_DPS)" in dc, "speed from the RPM (Create rates)")
 check("case LUFF -> (dir > 0) == (luffUpSign(c) > 0);" in dc and "case HOIST -> dir < 0;" in dc,

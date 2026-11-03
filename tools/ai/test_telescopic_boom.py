@@ -420,13 +420,29 @@ check("ctrl.stopHere()" in bs and "ctrl.setForwardLimit(angle)" in bs, "blocked:
 check("atAssemblyPose(host, tip)" in bs and "% 4L == 0L" in bs, "redstone only at the assembly pose, every 4 ticks")
 check("warnOnce(\"boom tick\", t)" in bs, "boom tick failures are logged once, not swallowed")
 # BOOM-3: the probe body is shared with the hoist (blockedAlong); boomBlocked passes the boom direction in the world
-bb = body(OPS, "static boolean boomBlocked(") + body(OPS, "static boolean blockedAlong(")
-check("return blockedAlong(world, host, child, host.applyRotation(Vec3.atLowerCornerOf(travel.getNormal()), 1.0F).normalize()," in OPS,
+bb = body(OPS, "static String boomBlockedWhy(") + body(OPS, "static String blockedWhy(")
+check("return blockedWhy(world, host, child, host.applyRotation(Vec3.atLowerCornerOf(travel.getNormal()), 1.0F).normalize()," in OPS,
       "boom probes along the boom's world direction")
 check("getCollisionShape(world, at).isEmpty()" in bb and "!world.isLoaded(at)" in bb, "world blocks with collision / unloaded chunks block")
 check("!ours.contains(e)" in bb and "tree(root)" in bb, "other Create structures block, the own tree does not")
 check("TelescopicBoomMath.PROBE" in bb and "movers.addAll(tree(child))" in bb, "everything riding the boom level is probed too")
 check("removeBlock" not in bb and "destroyBlock" not in bb and "setBlock" not in bb, "the probe never edits the world")
+# 11-03 in game (crane on a tracked VS vehicle): "伸缩会原地来回鬼畜"
+check("VS2ReflectionHelper.isShipyardClaimChunk(world, at.getX() >> 4, at.getZ() >> 4)" in bb
+      and bb.index("isShipyardClaimChunk") < bb.index('return "unloaded chunk at "'),
+      "on a ship the probe runs in the shipyard: an unloaded shipyard chunk is empty space, not an obstacle")
+bsv = body(OPS, "private static void boomServer(")
+check("ctrl.stall(gt);" in bsv and "gt - ctrl.stalledAt() >= STALL_RETRY_TICKS" in bsv and "ctrl.clearStall();" in bsv
+      and 'probeStop("boom", child, angle, next, why, gt);' in bsv,
+      "blocked going out: stall, re-probe every second, clear when the way is free; probe line says what blocked")
+dbm = body(OPS, "public static void driveBooms(")
+dch = body(OPS, "public static void driveChannel(")
+check("if (dir > 0 && ctrl.stalled()) {" in dbm and "(ctrl.boom() || ctrl.hoist()) && toMax && ctrl.stalled()" in dch
+      and "if (dir < 0 && ctrl.stalled()) {" in body(OPS, "public static void driveHoists("),
+      "keys / drive do not re-command a stalled level the blocked way (no lurch-and-snap every tick)")
+check("private boolean stalled;" in (J / "ordnance/OrdinanceTelNestControl.java").read_text(encoding="utf-8")
+      and "stall" not in body((J / "ordnance/OrdinanceTelNestControl.java").read_text(encoding="utf-8"), "public CompoundTag save() {"),
+      "stall is not saved")
 check("TelescopicBoomMath.FACE_SAMPLES" in bb and "faceAxes(n, u)" in bb and "leading++" in bb,
       "review: every leading face is sampled on the 3x3 grid, cap counts leading blocks")
 fa = body(OPS, "private static Vec3[] faceAxes(")

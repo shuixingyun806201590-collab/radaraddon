@@ -63,6 +63,13 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	static final long HAUL_HOLD_TICKS = 20L;
 	/** LIFT: hauling in until this game tick; at the top the hook then takes up its slings (CraneLiftOps). Not saved. */
 	private long haulUntil = Long.MIN_VALUE;
+	/**
+	 * Linear level stopped by an obstruction while growing (boom out / rope paid out): commands that way are held off
+	 * until the server's probe sees the way clear again, so a drive or held key does not make the client lurch out and
+	 * snap back every tick (user 11-03: "伸缩会原地来回鬼畜"). Not saved.
+	 */
+	private boolean stalled;
+	private long stalledAt;
 	private float slew = OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS;
 	private float min = -180.0F;
 	private float max = 180.0F;
@@ -274,6 +281,24 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	/** LIFT: a haul-in command is live at {@code gameTime}. */
 	public boolean hauling(long gameTime) {
 		return hoist && gameTime <= haulUntil;
+	}
+
+	/** Server: the level was stopped by an obstruction while growing, at {@code gameTime}. */
+	public void stall(long gameTime) {
+		stalled = true;
+		stalledAt = gameTime;
+	}
+
+	public void clearStall() {
+		stalled = false;
+	}
+
+	public boolean stalled() {
+		return stalled;
+	}
+
+	public long stalledAt() {
+		return stalledAt;
 	}
 
 	/** Boom or hoist: values in blocks, linear servo. */

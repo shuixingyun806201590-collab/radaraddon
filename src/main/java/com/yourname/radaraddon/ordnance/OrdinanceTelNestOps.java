@@ -1627,6 +1627,11 @@ public final class OrdinanceTelNestOps {
 			if (ctrl == null || !ctrl.boom()) {
 				continue;
 			}
+			if (dir > 0 && ctrl.stalled()) {
+				// blocked going out: wait for the server probe to see the way clear (no lurch-and-snap)
+				continue;
+			}
+			ctrl.clearStall();
 			ctrl.setTarget(dir > 0 ? ctrl.max() : dir < 0 ? ctrl.min() : ctrl.angle());
 		}
 	}
@@ -1805,23 +1810,52 @@ public final class OrdinanceTelNestOps {
 		}
 		try {
 			float len = ctrl.angle();
+			long gt = world.getGameTime();
+			float step = TelescopicBoomMath.clampSlew(ctrl.slew()) / 20.0F;
+			if (ctrl.stalled() && gt - ctrl.stalledAt() >= STALL_RETRY_TICKS) {
+				// stalled paying out: is the way clear now? (only then do drive / keys lower it again)
+				if (len >= ctrl.max() || hoistBlockedWhy(world, host, child, ctrl, step) == null) {
+					ctrl.clearStall();
+				} else {
+					ctrl.stall(gt);
+				}
+			}
 			if (!ctrl.driven() || Math.min(ctrl.target(), ctrl.max()) <= len + 1.0E-4F) {
 				return;
 			}
-			float next = Math.min(Math.min(ctrl.target(), ctrl.max()),
-					len + TelescopicBoomMath.clampSlew(ctrl.slew()) / 20.0F);
-			// world down in the turret's frame (on a VS ship: the ship's down); then what that frame cannot see
-			OrdinanceTelBlockEntity tel = primaryOf(rootOf(host));
-			if (blockedAlong(world, host, child, new Vec3(0, -1, 0), next - len)
-					|| hoistShipBlocked(world, host, child, ctrl, next - len)
-					|| tel != null && com.yourname.radaraddon.crane.CraneLiftOps.loadResting(world, tel.getBlockPos(), child, ctrl)) {
-				// LIFT-2: a craft set down (every rope slack) also stops the pay-out
+			float next = Math.min(Math.min(ctrl.target(), ctrl.max()), len + step);
+			String why = hoistBlockedWhy(world, host, child, ctrl, next - len);
+			if (why != null) {
 				ctrl.setForwardLimit(len);
 				ctrl.stopHere();
+				ctrl.stall(gt);
+				probeStop("hoist", child, len, next, why, gt);
 			}
 		} catch (Throwable t) {
 			warnOnce("hoist tick", t);
 		}
+	}
+
+	/**
+	 * What stops the hook paying out {@code delta} more rope (null: nothing): the turret frame's own probe along its down
+	 * (on a VS ship: the ship's down), then what that frame cannot see (world ground, VS craft), then a craft it holds
+	 * that is set down (LIFT-2: every sling slack).
+	 */
+	@Nullable
+	private static String hoistBlockedWhy(Level world, AbstractContraptionEntity host, ControlledContraptionEntity child,
+			OrdinanceTelNestControl ctrl, float delta) {
+		String why = blockedWhy(world, host, child, new Vec3(0, -1, 0), delta);
+		if (why != null) {
+			return why;
+		}
+		if (hoistShipBlocked(world, host, child, ctrl, delta)) {
+			return "world / VS craft below the hook";
+		}
+		OrdinanceTelBlockEntity tel = primaryOf(rootOf(host));
+		if (tel != null && com.yourname.radaraddon.crane.CraneLiftOps.loadResting(world, tel.getBlockPos(), child, ctrl)) {
+			return "load set down (every sling slack)";
+		}
+		return null;
 	}
 
 	/** Most bottom samples rayed per lowering step (LIFT-1). */
@@ -1904,6 +1938,11 @@ public final class OrdinanceTelNestOps {
 			}
 			// LIFT: hauling in at the top goes on into the slings (CraneLiftOps.takeUp)
 			ctrl.setHaul(dir > 0, p.level().getGameTime());
+			if (dir < 0 && ctrl.stalled()) {
+				// blocked paying out: wait for the server probe to see the way clear (no lurch-and-snap)
+				continue;
+			}
+			ctrl.clearStall();
 			ctrl.setTarget(dir > 0 ? ctrl.min() : dir < 0 ? ctrl.max() : ctrl.angle());
 		}
 	}
@@ -1965,16 +2004,22 @@ public final class OrdinanceTelNestOps {
 				ctrl.setHaul(dir > 0, p.level().getGameTime());
 			}
 			if (dir == 0) {
+				ctrl.clearStall();
 				ctrl.setTarget(ctrl.angle());
 				continue;
 			}
-			ctrl.setSlew(ctrl.boom() || ctrl.hoist() ? KineticDriveMath.blocksPerSecond(rpm, TelescopicBoomMath.MAX_SLEW)
-					: KineticDriveMath.degPerSecond(rpm, OrdinanceTelBlockEntity.MAX_SLEW_DPS));
 			boolean toMax = switch (channel) {
 				case LUFF -> (dir > 0) == (luffUpSign(c) > 0);
 				case HOIST -> dir < 0;   // positive hauls in: rope toward its minimum
 				default -> dir > 0;
 			};
+			if ((ctrl.boom() || ctrl.hoist()) && toMax && ctrl.stalled()) {
+				// blocked growing: no new command until the server probe sees the way clear (no lurch-and-snap each tick)
+				continue;
+			}
+			ctrl.clearStall();
+			ctrl.setSlew(ctrl.boom() || ctrl.hoist() ? KineticDriveMath.blocksPerSecond(rpm, TelescopicBoomMath.MAX_SLEW)
+					: KineticDriveMath.degPerSecond(rpm, OrdinanceTelBlockEntity.MAX_SLEW_DPS));
 			ctrl.setTarget(toMax ? ctrl.max() : ctrl.min());
 		}
 	}
@@ -2083,15 +2128,28 @@ public final class OrdinanceTelNestOps {
 				ctrl.redstoneSignal(best);
 			}
 			float angle = ctrl.angle();
+			long gt = world.getGameTime();
+			float step = TelescopicBoomMath.clampSlew(ctrl.slew()) / 20.0F;
+			if (ctrl.stalled() && gt - ctrl.stalledAt() >= STALL_RETRY_TICKS) {
+				// stalled going out: is the way clear now? (only then do drive / keys command it out again)
+				String why = angle >= ctrl.max() ? null : boomBlockedWhy(world, host, child, travel, step);
+				if (why == null) {
+					ctrl.clearStall();
+				} else {
+					ctrl.stall(gt);
+				}
+			}
 			if (!ctrl.driven() || Math.min(ctrl.target(), ctrl.max()) <= angle + 1.0E-4F) {
 				return;
 			}
-			float next = Math.min(Math.min(ctrl.target(), ctrl.max()),
-					angle + TelescopicBoomMath.clampSlew(ctrl.slew()) / 20.0F);
-			if (boomBlocked(world, host, child, travel, next - angle)) {
+			float next = Math.min(Math.min(ctrl.target(), ctrl.max()), angle + step);
+			String why = boomBlockedWhy(world, host, child, travel, next - angle);
+			if (why != null) {
 				// stop where it is (both sides: the target change goes out with the next TEL packet)
 				ctrl.setForwardLimit(angle);
 				ctrl.stopHere();
+				ctrl.stall(gt);
+				probeStop("boom", child, angle, next, why, gt);
 			}
 		} catch (Throwable t) {
 			warnOnce("boom tick", t);
@@ -2110,8 +2168,30 @@ public final class OrdinanceTelNestOps {
 	 */
 	static boolean boomBlocked(Level world, AbstractContraptionEntity host, ControlledContraptionEntity child, Direction travel,
 			float delta) {
-		return blockedAlong(world, host, child, host.applyRotation(Vec3.atLowerCornerOf(travel.getNormal()), 1.0F).normalize(),
+		return boomBlockedWhy(world, host, child, travel, delta) != null;
+	}
+
+	/** What stops the boom level going {@code delta} further out (null: nothing). */
+	@Nullable
+	static String boomBlockedWhy(Level world, AbstractContraptionEntity host, ControlledContraptionEntity child, Direction travel,
+			float delta) {
+		return blockedWhy(world, host, child, host.applyRotation(Vec3.atLowerCornerOf(travel.getNormal()), 1.0F).normalize(),
 				delta);
+	}
+
+	/** A stalled boom / hoist re-probes its way this often (ticks). */
+	static final long STALL_RETRY_TICKS = 20L;
+	private static final Map<Entity, Long> STOP_LOGGED = new java.util.WeakHashMap<>();
+
+	/** Probe line when a boom / hoist stops on something (user 11-03: "你打了探针没有"), at most every 2 s per level. */
+	private static void probeStop(String what, Entity child, float angle, float next, String why, long gt) {
+		Long last = STOP_LOGGED.get(child);
+		if (last != null && gt - last < 40L) {
+			return;
+		}
+		STOP_LOGGED.put(child, gt);
+		LOG.info("[crane-probe] {} level {} stopped at {} (wanted {}): {}", what, child.getId(),
+				String.format(java.util.Locale.ROOT, "%.3f", angle), String.format(java.util.Locale.ROOT, "%.3f", next), why);
 	}
 
 	/**
@@ -2119,6 +2199,13 @@ public final class OrdinanceTelNestOps {
 	 * hit something? Shared by the boom (along the boom) and the hoist (straight down). See {@link #boomBlocked}.
 	 */
 	static boolean blockedAlong(Level world, AbstractContraptionEntity host, ControlledContraptionEntity child, Vec3 u,
+			float delta) {
+		return blockedWhy(world, host, child, u, delta) != null;
+	}
+
+	/** {@link #blockedAlong} with the reason (null: clear): the probed cell and what is there. */
+	@Nullable
+	static String blockedWhy(Level world, AbstractContraptionEntity host, ControlledContraptionEntity child, Vec3 u,
 			float delta) {
 		List<AbstractContraptionEntity> movers = new ArrayList<>();
 		movers.add(child);
@@ -2148,19 +2235,24 @@ public final class OrdinanceTelNestOps {
 			}
 		}
 		if (probes.isEmpty()) {
-			return false;
+			return null;
 		}
 		AABB box = null;
 		for (Vec3 p : probes) {
 			BlockPos at = BlockPos.containing(p.x, p.y, p.z);
+			box = box == null ? new AABB(p, p) : box.minmax(new AABB(p, p));
 			if (!world.isLoaded(at)) {
-				return true;
+				if (VS2ReflectionHelper.isShipyardClaimChunk(world, at.getX() >> 4, at.getZ() >> 4)) {
+					// a crane on a VS ship probes in the shipyard: a chunk the ship has no blocks in is empty space, not
+					// an obstacle (it stopped the boom as soon as it reached past the ship's own chunks)
+					continue;
+				}
+				return "unloaded chunk at " + at.toShortString();
 			}
 			BlockState st = world.getBlockState(at);
 			if (!st.isAir() && !st.getCollisionShape(world, at).isEmpty()) {
-				return true;
+				return st.getBlock().getDescriptionId() + " at " + at.toShortString();
 			}
-			box = box == null ? new AABB(p, p) : box.minmax(new AABB(p, p));
 		}
 		AbstractContraptionEntity root = rootOf(host);
 		Set<Entity> ours = new HashSet<>(tree(root));
@@ -2174,11 +2266,11 @@ public final class OrdinanceTelNestOps {
 			for (Vec3 p : probes) {
 				Vec3 l = other.toLocalVector(p, 1.0F);
 				if (oc.getBlocks().containsKey(BlockPos.containing(l.x, l.y, l.z))) {
-					return true;
+					return "structure " + other.getId() + " at " + BlockPos.containing(p.x, p.y, p.z).toShortString();
 				}
 			}
 		}
-		return false;
+		return null;
 	}
 
 	/**
