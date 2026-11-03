@@ -33,6 +33,20 @@ public final class CampaignRoadQuery {
         return NONE;
     }
 
+    /**
+     * GV-16: for a built road column, the centerline y of the nearest built sample within the road's half width ("the first free block
+     * above the pavement"), else {@link com.yourname.radaraddon.campaign.road.RoadDeck#NONE}. The ground AI's nav terrain uses it where the
+     * heightmap does not show the road (RD-3 tunnels: the top is the hill over the bore). O(samples in the nearby chunks).
+     */
+    public static int deckY(ServerLevel l, int x, int z) {
+        if (!live(l)) return com.yourname.radaraddon.campaign.road.RoadDeck.NONE;
+        for (int zone = 0; zone < CampaignRoads.ZONES; zone++) {
+            int y = CampaignRoads.builder(zone).deck.y(x, z, CampaignRoads.PARAMS.halfWidth + 0.5);
+            if (y != com.yourname.radaraddon.campaign.road.RoadDeck.NONE) return y;
+        }
+        return com.yourname.radaraddon.campaign.road.RoadDeck.NONE;
+    }
+
     public static boolean isRoad(ServerLevel l, int x, int z) {
         return builtClass(l, x, z) != NONE;
     }

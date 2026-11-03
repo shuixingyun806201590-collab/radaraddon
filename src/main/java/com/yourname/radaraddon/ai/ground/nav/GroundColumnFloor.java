@@ -21,6 +21,22 @@ public final class GroundColumnFloor {
 	private GroundColumnFloor() {
 	}
 
+	/** No built road deck known for the column ({@link #roadSurface}). */
+	public static final int NO_DECK = Integer.MIN_VALUE;
+
+	/**
+	 * GV-16 road tunnels (RD-3: a bore under a hill, the heightmap top is the hill): block y of the surface on a built road column. The road
+	 * knows its pavement ({@code deckFree} = the first free block above it, {@link #NO_DECK} = unknown). When the top stands more than
+	 * {@code headroom} over the pavement and the bore is open there ({@code boreOpen}: the pavement has collision and the headroom blocks
+	 * over it have none), the pavement is the surface; otherwise the top (an open road, a cut, a lamp on the shoulder, rock beside the bore).
+	 */
+	public static int roadSurface(int top, int deckFree, int headroom, boolean boreOpen) {
+		if (deckFree == NO_DECK) return top;
+		int pave = deckFree - 1;
+		if (top <= pave + headroom) return top;
+		return boreOpen ? pave : top;
+	}
+
 	/** Blocks below the heightmap top of the surface ({@code 0} = the top is the surface); {@code kinds[0]} is the top block. */
 	public static int depth(int[] kinds, int n, int headroom, int thinMax) {
 		if (n <= 0 || kinds[0] != THIN) return 0;

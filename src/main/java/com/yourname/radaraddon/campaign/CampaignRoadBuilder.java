@@ -44,6 +44,8 @@ final class CampaignRoadBuilder {
     final RoadMask built = new RoadMask(), bridges = new RoadMask();
     /** RD-3: every column a built bridge covers, rails and truss panels included (ship chart looks under them; CampaignRoads.bridgeColumn). */
     final RoadMask chart = new RoadMask();
+    /** GV-16: pavement height per built centerline sample (the ground AI finds the road in a tunnel, where the heightmap shows the hill). */
+    final com.yourname.radaraddon.campaign.road.RoadDeck deck = new com.yourname.radaraddon.campaign.road.RoadDeck();
     long placedTotal, clearedTotal;
     int blockedTotal;
 
@@ -60,6 +62,7 @@ final class CampaignRoadBuilder {
         built.clear();
         bridges.clear();
         chart.clear();
+        deck.clear();
         cursor = 0;
         curEdge = -1;
         curOps = null;
@@ -95,6 +98,7 @@ final class CampaignRoadBuilder {
         for (int i = from; i < to; i++) {
             if (!RoadKind.built(line.kind[i])) continue;
             built.disc(line.x[i], line.z[i], params.halfWidth + 0.5);
+            deck.add(line.x[i], line.z[i], line.y[i]);
             if (RoadKind.elevated(line.kind[i])) { bridges.disc(line.x[i], line.z[i], params.halfWidth + 2.5); chart.disc(line.x[i], line.z[i], params.halfWidth + 3.5); }   // the whole 9-wide deck (GV-2 BRIDGE)
         }
     }

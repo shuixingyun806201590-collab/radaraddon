@@ -49,5 +49,6 @@
 - 测试：`test_ground_nav` 加 11 个 `column floor` 单元（接触线、横线、两层、水上、半砖路、矮顶、整块桥面、灯笼杆、三层太厚、扫不到地面、净空刚好）。
 - 未验：实机城镇里能不能开起来（街上还有路灯杆、电车站等真障碍，9 格车行道对 5 格宽 T-72 的净空要求 3.75 m 够不够，要看新日志里的 `widest`）。
 - 其他环境（用户："还需要进一步考虑其他环境"）：对照 integrate 的城镇 / 道路生成器逐类查。道路装饰全在车道外；雨棚只在人行道、吊车缆绳在港区；城镇街道上方只有电车线。另修一处通用问题：车自己的地面高度（眼高 / 炮高 / 乘员打烟高度）原来直接取视线高度图（含树叶），车停在树冠下、桥下、隧道里会站到树顶 / 桥面 / 山顶上；改为 `GroundLos.ownGround`：读数高于车身中心就用车身 y − 1（`GroundPlanner` / `GroundTactician` / `GroundTacCrew`）。
-- 不在本分支做：道路隧道（地形图每列一层，要道路生成器给隧道路面高度，本分支没有隧道代码，已提另一任务）；堡垒废墟城门过梁（整块，仍是障碍）；地面上的静止 VS 船 / 残骸不在地形图里（只有测试车之间互相避让）。
+- 道路隧道（用户："隧道那个也一起做了吧"）：`campaign/road/RoadDeck`（按区块存中心线采样的路面高度，纯类）；`CampaignRoadBuilder.mark` 标路格时登记、`reset` 清（这两处与 integrate 逐字相同，隧道在 integrate 上也是普通 GROUND 段，`line.y` = 路面上方第一格）；`CampaignRoadQuery.deckY`；`GroundTerrainLevel.classify` 对 ROAD 格：顶比路面高出车身且路面上方 3 格无碰撞 → 用路面（`GroundColumnFloor.roadSurface`），BRIDGE 格不动。单元：`road-*` 6 例、`deck-*` 5 例（`ColumnFloorCheck`，`test_ground_nav` 编进 RoadDeck）；`road_checks.py` 435 项 / 变异 21/21 过。视线仍按高度图：隧道里沿洞看过去会被山挡（粗检），车自身高度已由 `ownGround` 处理。
+- 仍不做：堡垒废墟城门过梁（整块，仍是障碍）；地面上的静止 VS 船 / 残骸不在地形图里（只有测试车之间互相避让）。
 

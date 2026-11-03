@@ -66,7 +66,8 @@ def tools():
 
 
 def compile_all(jc, out):
-    files = sorted(NAV.glob("*.java")) + [MODEL] + sorted(HARNESS.glob("*.java"))
+    # GV-16: RoadDeck (campaign/road, pure) for the tunnel road-surface checks in ColumnFloorCheck
+    files = sorted(NAV.glob("*.java")) + [MODEL, SRC / "campaign/road/RoadDeck.java"] + sorted(HARNESS.glob("*.java"))
     r = subprocess.run([str(jc), "--release", "17", "-encoding", "UTF-8", "-proc:none", "-Xlint:all", "-d", str(out)] + [str(f) for f in files],
                        capture_output=True, text=True)
     err = "\n".join(l for l in (r.stdout + r.stderr).splitlines() if "Picked up" not in l)
@@ -153,7 +154,7 @@ def main():
     cols = [l for l in r.stdout.splitlines() if l.startswith("COLUMN ")]
     for l in cols:
         check(" PASS " in l, "column floor " + l[7:])
-    check(r.returncode == 0 and len(cols) >= 11, "column floor checks ran (%d cases)" % len(cols))
+    check(r.returncode == 0 and len(cols) >= 22, "column floor checks ran (%d cases)" % len(cols))
     bad = source_checks()
     check(not bad, "source constraints (no MC/Forge/VS imports, no lambda / method ref / anonymous or nested classes): " + ("; ".join(bad) if bad else "ok"))
     # 1. scenarios
