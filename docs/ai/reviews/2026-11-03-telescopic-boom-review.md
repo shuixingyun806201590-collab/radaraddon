@@ -1,8 +1,8 @@
 # 伸缩臂平移级（BOOM-1 / PL-011）审查 + 修复（Claude Fable，11-03）
 
-审查对象：`feat/telescopic-boom`（8a2b6b58..70eddbbc，4 提交）相对 `integrate-20261014`。基线核对：`git merge-base` = `df305fa5`，与卡头一致；整合线已前进到 `a76c7174`（TC-2 own-ship），与本分支无 Java 文件重叠，`merge-tree` 无文字冲突，合并后树上 5 个转台测试全过。容器无游戏库：**编译未跑**（javac 仅语法级，改动文件无新语法错误），离线测试通过，游戏待验。
+审查对象：`feat/telescopic-boom`（8a2b6b58..55c153e5，7 提交：C0–C3 逻辑 + C4/C5/C5b 美术与渲染器）相对 `integrate-20261014`。基线核对：`git merge-base` = `df305fa5`，与卡头一致；整合线已前进到 `a76c7174`（TC-2 own-ship），与本分支无 Java 文件重叠，`merge-tree` 无文字冲突，合并后树上 5 个转台测试全过。容器无游戏库：**编译未跑**（javac 仅语法级，改动文件无新语法错误），离线测试通过，游戏待验。
 
-**结论：修后合（审查者已修，合 `review/telescopic-boom`，它包含 feat 的 4 个提交 + 1 个审查修复提交）。** 无阻断；1 条中严重度已修，2 条低已修，5 条低留卡。
+**结论：修后合（审查者已修，合 `review/telescopic-boom`，它包含 feat 的 7 个提交 + 1 个审查修复提交）。** 无阻断；1 条中严重度已修，2 条低已修，6 条低留卡。
 
 ## 1 交付物 / 2 验收 / 3 反查测试
 - 已推送，提交号与卡第 5 段一致；自检清单项有输出（变异 9/9、旧座位公式数值失败）。
@@ -20,6 +20,7 @@
 | B5 | 低 | `place`/`park` 臂级按偏移 0 停放 | 伸出期间玩家在臂与挂载物的空隙里放方块 → 拆装时挂载物贴回臂端，Create `addBlocksToWorld` 覆盖空隙里的方块（与 11-03 待实机 4 同类） | 未修（设计如此，卡第 1 段） |
 | B6 | 低 | `boomBlocked` 深层运动件 | 骑在挂载物上又转过的转台（三级以上）："下一格是否自家"按格取整，前沿块判定是近似；VS 他船不在探测内（卡已列） | 未修 |
 | B7 | 低 | `remountSaved` | 只在根包围盒 +2 内找掉队子级；臂伸出 > 2 格时若原版 Passengers 嵌套恢复失败则不会重新挂上 | 未修；原版存档正常时不触发，实机关注"远离再回"（卡第 4 段 6） |
+| B9 | 低 | `TelescopicBoomRenderer`（C5） | 每个弦杆盒 4 个面各自把 4 个角点过 `toGlobalVector`，共享角点重算 2–3 次：每段 80 次变换 + 2 次 `getLightColor`，16 节臂每帧约 1300 次（C1 为 8 次/段）；每次 ≤ 5 级 `VecHelper.rotate`，仍是微秒级 | 未修；要省就先把 8 个角点变换一次再出 4 个面（C1 写法） |
 | B8 | 低 | `remountKept`/`nearestHub` | 世界里独立存在的转台结构按距离匹配挂点，理论上可配到臂端挂点得到转动控制器；但独立转台离自己挂点距离为 0，实际不会 | 记录 |
 
 另核对无问题：
@@ -28,7 +29,7 @@
 - 同步：臂级与转台同走 `writeServos`（按 UUID）；客户端 `applySync` 重同步 0.25 格；阻挡时 `stopHere` 改目标 → 签名变 → 下一包客户端一致停；`nestMoving` 的 `wrapDegrees` 对 ≤ 16 格是恒等。
 - 阻挡：只在服务端、`driven` 且伸出时、伺服前；`isLoaded` 再 `getBlockState`，不触发区块加载；未加载 = 阻挡；只读世界、无 set/remove；树内结构不算障碍、树外机械动力结构算。
 - 网络：协议 10→11 只加 action 值，包字段不变（1 字节，`readUnsignedByte`，未知值忽略）；服务端只认 `root(p.getVehicle())`，要求 TEL 已组装；无坐标；按住每 8 tick 续发、15 tick 无包自停；刷包无放大（每包一次 ≤ 5 级树遍历）。释放炮手后 ↑/↓ 仍可用是卡设计。
-- 渲染：走 TEL 方块实体渲染器（`shouldRenderOffScreen`）与其 `MultiBufferSource`，非 RenderLevelStage/共享 Tesselator；宿主/链接/关卡空检查齐；`RuntimeException` → `warnRender` 记一次；`TelescopicBoomRenderer` 只被客户端类引用，`crane` 包三类为公共纯类。
+- 渲染（含 C5 镂空桁架重做）：走 TEL 方块实体渲染器（`shouldRenderOffScreen`）与其 `MultiBufferSource`（腹杆板 / 弦杆两种 `entityCutoutNoCull`），非 RenderLevelStage/共享 Tesselator；宿主/链接/关卡空检查齐；`RuntimeException` → `warnRender` 记一次；`TelescopicBoomRenderer` 只被客户端类引用，`crane` 包三类为公共纯类。C5 只改画法与 `SLEEVE_*` 常数（第 1 段半宽 0.375 = 模型内桁架 12 px，测试钉住），伺服/探测/同步逻辑未动；贴图为透明底 cutout，与 RenderType 匹配。`docs/ai/previews/telescopic-boom/` 入库约 3.5 MB（4 张 PNG + 内联 three.js 的 HTML），是否长期留库由整合会话定。
 - 存档：新键仅 `TelBoomRedstone`；`Angle` 复用为伸出量（Create 原生存/同步）；旧档无臂不受影响。
 - 红石：组装姿态 + 每 4 tick + 边沿触发，首读只记录；`getBestNeighborSignal` 在臂身原世界位置（已成空气）读邻居。
 
@@ -42,6 +43,6 @@
 4. Flywheel 开启时套筒（原版 BER）与结构（实例化渲染）是否同帧。
 
 ## 验证
-- `review/telescopic-boom`：`test_telescopic_boom` 126（新增 10：3×3 采样覆盖/中心漏判/组装姿态等价、变异"采样出面"、B2/B3 源码约定）、`test_tel_nest` 28、`test_tel_levels` 27、`test_tel_gunner` 25、`test_tel_nest_review` 24、`test_rack_launch_seat` PASS、`test_rcws_world_aim` NOT_RUN（需 MC 类，与基线相同）；`python tools/ai/workspace.py check` PASS。
+- `review/telescopic-boom`（头提交见分支）（已 rebase 到 55c153e5）：`test_telescopic_boom` 181（C5 加 55 项美术/模型检查，审查加 10：3×3 采样覆盖/中心漏判/组装姿态等价、变异"采样出面"、B2/B3 源码约定）、`test_tel_nest` 28、`test_tel_levels` 27、`test_tel_gunner` 25、`test_tel_nest_review` 24、`test_rack_launch_seat` PASS、`test_rcws_world_aim` NOT_RUN（需 MC 类，与基线相同）；`python tools/ai/workspace.py check` PASS。
 - javac：改动的 3 个 Java 文件无新语法错误（缺依赖包的报错与改前数量相同）。
 - 未改 Registry ID / 旧 NBT 键 / SavedData / 主通道；未部署、未跑 reobfJar。

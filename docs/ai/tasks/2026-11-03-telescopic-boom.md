@@ -30,7 +30,7 @@
 - 拆装：`place` 按裸座位（偏移 0）停放，`park` 置 0；`stashServo` 把臂键写回臂端方块表。
 - 控制：GUI 用现有 YAW_AXIS 数据槽值 2 表示臂；炮手座 `TEL_BOOM_OUT/IN`（默认 ↑/↓）→ `TelGunnerActionPacket` action 3/4/5；**扩展通道协议 10→11**；按住每 8 tick 续发、服务端 15 tick 超时停。
 - 渲染：一级 TEL 方块实体渲染器（不剔除）调 `TelescopicBoomRenderer`，角点经宿主 `toGlobalVector`；失败 `warnRender` 记一次。
-- 美术：C5 镂空钢桁架（外节 4 弦杆 + 镂空腹杆板，内套 14px 同材质桁架；伸出段由渲染器逐节画等粗内桁架），脚本 `tools/ai/gen_telescopic_boom_art.py`，预览 `docs/ai/previews/telescopic-boom/`；GPT 精修清单见 PL-011。
+- 美术：C5 镂空钢桁架（外节 4 弦杆 + 镂空腹杆板，内套 12px 同材质桁架；伸出段由渲染器逐节画内桁架），脚本 `tools/ai/gen_telescopic_boom_art.py`，预览 `docs/ai/previews/telescopic-boom/`；GPT 精修清单见 PL-011。
 - 明确不做：伸出段碰撞（只渲染，PL-011 方案 C 待定）；空臂（臂端前无方块）伸缩；吊钩抓货/钢索/小车。
 
 ## 4 验收（不许删改）
@@ -73,8 +73,8 @@
 - 红石读取点只在组装姿态有效（PL-011 第 7 段②待用户定）。
 
 ## 8 审查结论
-Claude Fable 5.1（11-03）：**修后合**，合 `review/telescopic-boom`（feat 4 提交 + 审查修复 1 提交）。报告 [2026-11-03-telescopic-boom-review.md](../reviews/2026-11-03-telescopic-boom-review.md)。
+Claude Fable 5.1（11-03）：**修后合**，合 `review/telescopic-boom`（头提交见分支）（feat C0–C5b 7 提交 + 审查修复 1 提交，已 rebase 到 55c153e5）。报告 [2026-11-03-telescopic-boom-review.md](../reviews/2026-11-03-telescopic-boom-review.md)。
 - 交付物齐、基线对、验收逐条有证据；无阻断；TK-005 不变量未破坏。
 - 已修：B1（中）阻挡探测只采样前沿块中心，结构转过后角部可推进墙 → 前沿面 3×3 内缩采样，组装姿态下行为不变；B2（低）晚绑定丢 `TelBoomRedstone`；B3（低）未组装臂端 GUI 默认按度数。
-- 留卡（低）：B4 三级以下套筒锚点不补帧；B5 停放覆盖空隙方块；B6 深层斜置运动件前沿近似；B7 `remountSaved` 只找根盒 +2；B8 `nearestHub` 理论误配。
-- 验证：`test_telescopic_boom` 126、转台回归 28/27/25/24、协议钉 PASS、`workspace.py check` PASS；合并后树测试全过；编译未跑（容器无游戏库），游戏待验（第 4 段 9 项 + 报告 4 项）。
+- 留卡（低）：B4 三级以下套筒锚点不补帧；B5 停放覆盖空隙方块；B6 深层斜置运动件前沿近似；B7 `remountSaved` 只找根盒 +2；B8 `nearestHub` 理论误配；B9 C5 渲染器角点逐顶点重算（微秒级）。C4/C5 渲染器：自有 buffer、空检查、客户端隔离均未变。
+- 验证：`test_telescopic_boom` 181、转台回归 28/27/25/24、协议钉 PASS、`workspace.py check` PASS；合并后树测试全过；编译未跑（容器无游戏库），游戏待验（第 4 段 9 项 + 报告 4 项）。
