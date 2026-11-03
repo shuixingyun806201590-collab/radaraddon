@@ -1,0 +1,39 @@
+# Radar Probe（纯服务端探针，PR-1）
+
+独立小 mod，**只装在服务端**（客户端不用装也能进）。它只记录、不改任何游戏行为，用来查"投射物到了没效果 / 事件被取消 / 伤害为 0 / AI 不掉血"。
+
+## 构建（Windows 主机，和主工程同一套 Forge 缓存，离线）
+```
+cd D:\5
+.\gradlew.bat -p tools\probe\radarprobe reobfJar --offline
+```
+产物：`tools/probe/radarprobe/build/libs/radar-probe-1.0.0.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
+
+## 输出
+- `<服务端目录>/radar/probe-<启动时间>.jsonl`，一行一个事件；超过 64 MB 自动换文件（最多 8 个）。写盘在后台线程，tick 里只排队。
+- `<服务端目录>/radar/probe.properties`：首次启动自动生成。可改 `enabled`、`namespaces`（默认 radaraddon,createbigcannons,taov,cbcmoreshells,cbc_nukes）、`allProjectiles`、`trackEvery`、`nearRadius`、`hpAfterTicks`、`tapLog`。改完重启服务端。
+- 命令（OP 2 级）：`/radarprobe status`；`/radarprobe mark 现在打AI飞机`——在文件里留一个时间标记，方便对照。
+
+## 每发弹记录什么
+| ev | 含义 |
+|---|---|
+| `spawn` / `rejoin` | 生成（或从区块重新载入）：类型、位置、速度、所在船 |
+| `launch_ship` | 发射船记录变化（含 late 标志） |
+| `track` | 每 `trackEvery` tick 一次位置/速度/目标船 |
+| `impact` | 命中：方块/实体、所在 VS 船、是否 TAOV AI、**是否被取消、被谁取消**（`a_listener` = 某个监听者在中途取消） |
+| `terminal_flag` | 本模组 `beginTerminal` 盖章的那一 tick |
+| `explosion_start` | 爆炸开始事件：**是否被取消**、爆心所在船、附近船与其 TAOV 血条 |
+| `detonate` | 爆炸实际拆块数 / 波及实体数 |
+| `hurt` / `damage_final` | 附近爆炸或本弹造成的伤害（是否被取消、最终数值） |
+| `taov_hp` | 命中前与 `hpAfterTicks` 后的 TAOV 血条（看"扣没扣血"） |
+| `end` | 移除：原因（DISCARDED/KILLED/UNLOADED…）、**结论 verdict**、命中/爆炸计数、本模组 NBT 标记 |
+| `log` | Early Warning 自己的诊断行（`[terminal]`、`[weapon-destruction]`、`[fleet-burst]`、`ai-combat-mass`…），按时间混排 |
+
+verdict：`BURST` 起爆且见到效果；`BURST_NO_EFFECT_SEEN` 起爆但没见拆块/受伤；`START_CANCELLED` 爆炸被取消；`TERMINAL_NO_START` 进了终端但没发爆炸事件；`IMPACTS_IGNORED` 命中全被忽略；`IMPACT_NO_BURST` 命中了但没爆；`SILENT_END` 什么都没发生就被删；`KILLED` 被击落；`UNLOADED` 区块卸载。
+
+## 分析
+把文件发回来，或自己跑：`python tools/ai/probe_summary.py radar/probe-xxxx.jsonl`。
+
+## 已知局限
+- CBC 自己的碰撞/爆炸未必走 Forge 的 ProjectileImpactEvent / ExplosionEvent；CBC 炮弹至少有 spawn/track/end，爆炸靠 `log` 行和 `taov_hp` 补。
+- 本模组的破坏服务拆块不走原版 Detonate 列表，拆块结果看 `log` 里的 `[weapon-destruction] blast … -> 结论`。

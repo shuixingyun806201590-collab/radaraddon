@@ -1,0 +1,176 @@
+package com.radarprobe;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.fml.ModList;
+
+/**
+ * Optional lookups by reflection: VS ship id of a block / point, TAOV "is AI" and HP bar. Each part resolves once; a
+ * missing mod or a changed signature only turns that field into null in the probe file (the reason is logged once).
+ */
+public final class ProbeReflect {
+	private ProbeReflect() {}
+
+	// ---- Valkyrien Skies -------------------------------------------------------------------------------------------
+	private static boolean vsTried;
+	private static Method vsShipManagingPos;
+	private static Method vsShipObjectWorld;
+	private static Method vsShipsIntersecting;
+	private static Method shipGetId;
+
+	private static synchronized void vs() {
+		if (vsTried) return;
+		vsTried = true;
+		if (!ModList.get().isLoaded("valkyrienskies")) return;
+		try {
+			Class<?> utils = Class.forName("org.valkyrienskies.mod.common.VSGameUtilsKt");
+			for (Method m : utils.getMethods()) {
+				Class<?>[] p = m.getParameterTypes();
+				if (m.getName().equals("getShipManagingPos") && p.length == 2 && p[0] == Level.class && p[1] == BlockPos.class) {
+					vsShipManagingPos = m;
+				}
+				if (m.getName().equals("getShipObjectWorld") && p.length == 1 && p[0] == ServerLevel.class) {
+					vsShipObjectWorld = m;
+				}
+				if (m.getName().equals("getShipsIntersecting") && p.length == 2 && p[0] == Level.class
+						&& p[1] == net.minecraft.world.phys.AABB.class) {
+					vsShipsIntersecting = m;
+				}
+			}
+			shipGetId = Class.forName("org.valkyrienskies.core.api.ships.Ship").getMethod("getId");
+		} catch (Throwable t) {
+			RadarProbe.LOGGER.warn("[radarprobe] VS lookups unavailable: {}", t.toString());
+		}
+	}
+
+	/** VS ship id managing this block (shipyard coordinates), 0 = none / unknown. */
+	public static long shipAt(Level level, BlockPos pos) {
+		vs();
+		if (vsShipManagingPos == null || shipGetId == null || level == null || pos == null) return 0L;
+		try {
+			Object ship = vsShipManagingPos.invoke(null, level, pos);
+			return ship == null ? 0L : idOf(ship);
+		} catch (Throwable t) {
+			return 0L;
+		}
+	}
+
+	private static long idOf(Object ship) throws Exception {
+		Object id = shipGetId.invoke(ship);
+		return id instanceof Number n ? n.longValue() : 0L;
+	}
+
+	/** Ids of VS ships whose world box meets {@code box} (at most {@code max}). */
+	public static long[] shipsIntersecting(Level level, net.minecraft.world.phys.AABB box, int max) {
+		vs();
+		if (vsShipsIntersecting == null || shipGetId == null || level == null || box == null) return new long[0];
+		try {
+			Object it = vsShipsIntersecting.invoke(null, level, box);
+			if (!(it instanceof Iterable<?> ships)) return new long[0];
+			long[] out = new long[max];
+			int n = 0;
+			for (Object ship : ships) {
+				if (n >= max) break;
+				long id = idOf(ship);
+				if (id > 0L) out[n++] = id;
+			}
+			return java.util.Arrays.copyOf(out, n);
+		} catch (Throwable t) {
+			return new long[0];
+		}
+	}
+
+	/** Loaded VS ship object by id, or null. */
+	public static Object loadedShip(ServerLevel level, long id) {
+		vs();
+		if (vsShipObjectWorld == null || level == null || id <= 0L) return null;
+		try {
+			Object world = vsShipObjectWorld.invoke(null, level);
+			Object loaded = world.getClass().getMethod("getLoadedShips").invoke(world);
+			Object found = loaded.getClass().getMethod("getById", long.class).invoke(loaded, id);
+			if (found instanceof Optional<?> o) found = o.orElse(null);
+			return found;
+		} catch (Throwable t) {
+			return null;
+		}
+	}
+
+	// ---- TAOV ------------------------------------------------------------------------------------------------------
+	private static boolean taovTried;
+	private static Object aiManager;
+	private static Method isAi;
+	private static Method networkGet;
+	private static Method attachedData;
+	private static Method bbGet;
+	private static Object aiInfoAddr;
+	private static Field hpRemain;
+
+	private static synchronized void taov() {
+		if (taovTried) return;
+		taovTried = true;
+		if (!ModList.get().isLoaded("taov")) return;
+		try {
+			Class<?> server = Class.forName("com.verr1.taov.unstable.AIServer");
+			aiManager = server.getField("MANAGER").get(null);
+			if (aiManager != null) isAi = aiManager.getClass().getMethod("isAI", long.class);
+		} catch (Throwable t) {
+			RadarProbe.LOGGER.warn("[radarprobe] TAOV isAI unavailable: {}", t.toString());
+		}
+		try {
+			Class<?> net = Class.forName("com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork");
+			Class<?> bb = Class.forName("com.verr1.taov.unstable.ai.core.Blackboard");
+			Class<?> addr = Class.forName("com.verr1.taov.unstable.ai.core.Address");
+			Class<?> vehicle = Class.forName("com.verr1.taov.foundation.data.battles.AIVehicleBlackboard");
+			networkGet = net.getMethod("get", Class.forName("org.valkyrienskies.core.api.ships.ServerShip"));
+			attachedData = net.getMethod("getAttachedData");
+			bbGet = bb.getMethod("get", addr);
+			aiInfoAddr = Class.forName("com.verr1.taov.util.TaovAISpawningUtils").getField("AI_INFO").get(null);
+			hpRemain = vehicle.getField("hpRemain");
+		} catch (Throwable t) {
+			RadarProbe.LOGGER.warn("[radarprobe] TAOV HP bar unavailable: {}", t.toString());
+		}
+	}
+
+	/** 1 = TAOV AI ship, 0 = not, -1 = unknown. */
+	public static int taovAi(long shipId) {
+		taov();
+		if (isAi == null || shipId <= 0L) return -1;
+		try {
+			return Boolean.TRUE.equals(isAi.invoke(aiManager, shipId)) ? 1 : 0;
+		} catch (Throwable t) {
+			return -1;
+		}
+	}
+
+	/** TAOV HP bar (0..1) on that ship's AI network, or NaN when the ship has none / is not loaded. */
+	public static double taovHp(ServerLevel level, long shipId) {
+		taov();
+		if (networkGet == null || hpRemain == null) return Double.NaN;
+		Object ship = loadedShip(level, shipId);
+		if (ship == null) return Double.NaN;
+		try {
+			Object net = networkGet.invoke(null, ship);
+			if (net == null) return Double.NaN;
+			Object info = bbGet.invoke(attachedData.invoke(net), aiInfoAddr);
+			if (info == null) return Double.NaN;
+			Object v = hpRemain.get(info);
+			return v instanceof Number n ? n.doubleValue() : Double.NaN;
+		} catch (Throwable t) {
+			return Double.NaN;
+		}
+	}
+
+	// ---- Early Warning (radaraddon) ---------------------------------------------------------------------------------
+	/** The build line Early Warning prints is copied by the log tap; here only whether it is loaded and its version. */
+	public static String radaraddonVersion() {
+		try {
+			return ModList.get().getModContainerById("radaraddon").map(c -> c.getModInfo().getVersion().toString()).orElse("absent");
+		} catch (Throwable t) {
+			return "unknown";
+		}
+	}
+}
