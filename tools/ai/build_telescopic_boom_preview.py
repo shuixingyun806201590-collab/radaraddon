@@ -11,7 +11,7 @@ import json
 
 ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "src/main/resources/assets/radaraddon"
-TEXTURES = ("side", "flange", "end", "tip", "lug", "sleeve")
+TEXTURES = ("chord", "lattice", "inner_chord", "inner_lattice", "tip", "lug")
 
 PAGE = r'''<title>伸缩钢臂 3D 演示</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -69,7 +69,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
   <aside class="panel">
     <div>
       <h1>伸缩钢臂</h1>
-      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是带法兰的方套筒，内节逐级变细滑出；臂端挂接板前方的方块作为下一级随伸缩平移。方块模型与贴图直接取自模组资源。</p>
+      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是镂空钢桁架，里面套着一根小桁架，伸缩时逐节滑出；臂端挂接板前方的方块作为下一级随伸缩平移。方块模型与贴图直接取自模组资源。</p>
     </div>
     <div class="readout" aria-live="polite">
       <div><span>节数 N</span><b id="rN">4</b></div>
@@ -120,9 +120,9 @@ const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x8fb4d6);
 scene.fog=new THREE.Fog(0x8fb4d6,45,110);
 const cam=new THREE.PerspectiveCamera(42,1,0.1,300);
-cam.position.set(2.2,5.6,11.2);
+cam.position.set(3.4,6.4,13.6);
 const orbit=new THREE.OrbitControls(cam,renderer.domElement);
-orbit.target.set(4.8,2.0,0);orbit.enableDamping=true;orbit.maxPolarAngle=Math.PI*0.49;
+orbit.target.set(5.6,1.8,0);orbit.enableDamping=true;orbit.maxPolarAngle=Math.PI*0.49;
 scene.add(new THREE.HemisphereLight(0xe8eef5,0x4a4234,0.72));
 const sun=new THREE.DirectionalLight(0xfff4e0,0.8);
 sun.position.set(10,22,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
@@ -178,7 +178,7 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshLambert
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 function solid(w,h,d,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color}));m.castShadow=m.receiveShadow=true;return m;}
 function plated(w,h,d){ // deck / cab from the flange plate texture, so the turret matches the boom
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat('end'));m.castShadow=m.receiveShadow=true;return m;}
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat('chord'));m.castShadow=m.receiveShadow=true;return m;}
 
 const telBlock=solid(1,1,1,0x4f4e4f);telBlock.position.set(0,0.5,0);scene.add(telBlock);
 const lvl1=new THREE.Group();lvl1.position.set(0,1,0);scene.add(lvl1);
@@ -191,7 +191,8 @@ const boom=new THREE.Group();boom.position.set(1.5,1.5,0);lvl1.add(boom);  // se
 const sections=new THREE.Group(),sleeves=new THREE.Group();boom.add(sections);boom.add(sleeves);
 
 const payload=new THREE.Group();boom.add(payload);
-const head=plated(1,1,1);payload.add(head);
+const head=solid(1,1,1,0x5a5857);payload.add(head);
+const headCap=solid(1.04,0.18,1.04,0x3a393d);headCap.position.y=0.42;payload.add(headCap);
 const hookLine=solid(0.06,1.6,0.06,0x2f2e33);hookLine.position.set(0,-1.3,0);payload.add(hookLine);
 const hook=solid(0.45,0.35,0.45,0xc09a5a);hook.position.set(0,-2.25,0);payload.add(hook);
 const sub=new THREE.Group();sub.position.set(0,0.5,0);payload.add(sub);
@@ -213,21 +214,27 @@ function buildSections(){
   if(+$('obsD').value>+$('obsD').max)$('obsD').value=$('obsD').max;
 }
 // TelescopicBoomMath.sleeves + TelescopicBoomRenderer: stage k spans [(k-1)e/N, ke/N] from the tip's front face,
-// half-width 0.40-0.035k (min 0.12), texture stretched with the brass collar at the outer end
-function quad(g,a,b,c,d,len){
-  const pos=[...a,...b,...c,...a,...c,...d],uv=[0,1,1,1,1,1-len,0,1,1,1-len,0,1-len];
+// half-width 0.26-0.01k (stage 1 = the model's 8 px inner lattice); four 1 px chords + four cutout lattice panels
+function quad(g,key,a,b,c,d){
+  const pos=[...a,...b,...c,...a,...c,...d],uv=[0,1,1,1,1,0,0,1,1,0,0,0];
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
-  const m=new THREE.Mesh(geo,mat('sleeve'));m.castShadow=true;g.add(m);}
+  const m=new THREE.Mesh(geo,mat(key));m.castShadow=true;g.add(m);}
 function buildSleeves(){
   sleeves.clear();const n=S.n,e=S.e;if(e<=1e-3)return;
-  const face=n-0.5;
+  const face=n-0.5,BAR=1/16;
   for(let k=1;k<=n;k++){
-    const s0=Math.max(0,(k-1)*e/n-0.03),s1=k*e/n,h=Math.max(0.12,0.40-0.035*k),len=Math.min(1,s1-s0);
-    const c=[];for(let i=0;i<8;i++)c.push([face+((i&4)?s1:s0),(i&1)?h:-h,(i&2)?h:-h]);
-    quad(sleeves,c[0],c[1],c[5],c[4],len);quad(sleeves,c[1],c[3],c[7],c[5],len);
-    quad(sleeves,c[3],c[2],c[6],c[7],len);quad(sleeves,c[2],c[0],c[4],c[6],len);
-    quad(sleeves,c[4],c[5],c[7],c[6],1);
+    const s0=Math.max(0,(k-1)*e/n-0.03),s1=k*e/n,h=Math.max(0.12,0.26-0.01*k);
+    const P=(s,y,z)=>[face+s,y,z];
+    const p=h-BAR/2,q=h-BAR;
+    // panels: +y, +z, -y, -z (boom along +x)
+    quad(sleeves,'inner_lattice',P(s0,p,-q),P(s0,p,q),P(s1,p,q),P(s1,p,-q));
+    quad(sleeves,'inner_lattice',P(s0,-q,p),P(s0,q,p),P(s1,q,p),P(s1,-q,p));
+    quad(sleeves,'inner_lattice',P(s0,-p,-q),P(s0,-p,q),P(s1,-p,q),P(s1,-p,-q));
+    quad(sleeves,'inner_lattice',P(s0,-q,-p),P(s0,q,-p),P(s1,q,-p),P(s1,-q,-p));
+    for(const ya of [-h+BAR/2,h-BAR/2])for(const za of [-h+BAR/2,h-BAR/2]){
+      const bx=new THREE.Mesh(new THREE.BoxGeometry(s1-s0,BAR,BAR),mat('inner_chord'));
+      bx.position.set(face+(s0+s1)/2,ya,za);bx.castShadow=true;sleeves.add(bx);}
   }
 }
 function obstacleFree(){return $('obs').checked?Math.max(0,+$('obsD').value-1):Infinity;}
@@ -250,6 +257,7 @@ for(const [id,dir] of [['kOut',1],['kIn',-1]]){const b=$(id);
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();if(!e.repeat)press(e.key==='ArrowUp'?1:-1,true);}});
 addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown')press(0,false);});
 // preview automation (screenshots): fixed pose
+window.boomCam=function(){cam.position.set(5.2,3.4,4.6);orbit.target.set(4.4,2.4,0.6);};
 window.boomPose=function(o){if(o.n){S.n=o.n;buildSections();}S.e=S.target=Math.min(S.n,o.e||0);
   $('spin').checked=!!o.spin;$('sub').checked=o.sub!==false;S.yaw=o.yaw==null?S.yaw:o.yaw;};
 

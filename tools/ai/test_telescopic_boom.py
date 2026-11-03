@@ -393,9 +393,9 @@ check("\"telescopic_boom\", com.yourname.radaraddon.crane.TelescopicBoomBlock::n
 bs_json = json.loads((RES / "assets/radaraddon/blockstates/telescopic_boom.json").read_text(encoding="utf-8"))
 check(len(bs_json["variants"]) == 12, "blockstate: 6 facings x tip")
 for f in ("models/block/telescopic_boom.json", "models/block/telescopic_boom_tip.json", "models/item/telescopic_boom.json",
-          "textures/block/telescopic_boom_side.png", "textures/block/telescopic_boom_end.png",
-          "textures/block/telescopic_boom_tip.png", "textures/block/telescopic_boom_flange.png",
-          "textures/block/telescopic_boom_lug.png"):
+          "textures/block/telescopic_boom_chord.png", "textures/block/telescopic_boom_lattice.png",
+          "textures/block/telescopic_boom_inner_chord.png", "textures/block/telescopic_boom_inner_lattice.png",
+          "textures/block/telescopic_boom_tip.png", "textures/block/telescopic_boom_lug.png"):
     check((RES / "assets/radaraddon" / f).exists(), "resource " + f)
 check((RES / "data/radaraddon/loot_tables/blocks/telescopic_boom.json").exists(), "loot table")
 for lang in ("zh_cn", "en_us"):
@@ -429,10 +429,16 @@ check("nestBoom(tel, nestLocal) ? 2" in NDATA and "YAW_AXIS) == 2" in MENU and "
 check("Mth.clamp(dps, 0.1F, 180.0F)" in MENU, "GUI speed packs boom rates below 1")
 check("gui.radaraddon.telescopic_boom." in SCR and "menu.boom()" in SCR, "GUI shows blocks for a boom")
 check("TelescopicBoomRenderer.render(" in TREN and "warnRender(e)" in TREN, "sleeves drawn by the never-culled TEL renderer, failures logged")
-check("TelescopicBoomMath.sleeves(link.sections, child.getAngle(pt))" in REN and "host.toGlobalVector(local, pt)" in REN,
+check("TelescopicBoomMath.sleeves(link.sections, child.getAngle(pt))" in REN and "host.toGlobalVector(l0, pt)" in REN,
       "sleeves follow the interpolated extension through the host's full rotation chain")
 check("RenderLevelStageEvent" not in REN and "Tesselator" not in REN, "no world-stage drawing / shared tesselator")
-check((RES / "assets/radaraddon/textures/block/telescopic_boom_sleeve.png").exists(), "sleeve texture")
+check((RES / "assets/radaraddon/textures/block/telescopic_boom_inner_lattice.png").exists()
+      and "telescopic_boom_inner_lattice.png" in REN and "telescopic_boom_inner_chord.png" in REN,
+      "renderer draws the inner lattice (panels + chords) with the model's inner textures")
+inner = [el for el in json.loads((RES / "assets/radaraddon/models/block/telescopic_boom.json").read_text(encoding="utf-8"))["elements"]
+         if el["name"] == "inner chord"]
+span = max(el["to"][0] for el in inner) - min(el["from"][0] for el in inner)
+check(len(inner) == 4 and abs(span / 16 / 2 - (0.26 - 0.01)) < 1e-6, "stage 1 of the extension = the model's 8 px inner lattice")
 for lang in ("zh_cn", "en_us"):
     d = json.loads((RES / f"assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))
     for k in ("key.radaraddon.tel_boom_out", "key.radaraddon.tel_boom_in", "gui.radaraddon.telescopic_boom.current",
@@ -443,7 +449,7 @@ for lang in ("zh_cn", "en_us"):
 try:
     from PIL import Image
     brass_seen = False
-    for f in ("side", "flange", "end", "tip", "lug", "sleeve"):
+    for f in ("chord", "lattice", "inner_chord", "inner_lattice", "tip", "lug"):
         im = Image.open(RES / f"assets/radaraddon/textures/block/telescopic_boom_{f}.png").convert("RGBA")
         check(im.size == (16, 16), f"texture {f}: 16x16")
         px = [im.getpixel((x, y)) for x in range(16) for y in range(16)]
@@ -454,6 +460,10 @@ try:
         check(sum(sum(p[:3]) / 3 for p in edge) / len(edge) < 110, f"texture {f}: dark 1px outline on the edges")
         brass_seen |= any(p[0] - p[2] > 50 for p in px if p[3])
     check(brass_seen, "brass accents present (Create palette)")
+    for f in ("lattice", "inner_lattice", "tip"):
+        im = Image.open(RES / f"assets/radaraddon/textures/block/telescopic_boom_{f}.png").convert("RGBA")
+        clear = sum(1 for x in range(16) for y in range(16) if im.getpixel((x, y))[3] == 0)
+        check(clear >= 60, f"texture {f}: open (see-through) lattice, {clear} clear pixels")
 except ImportError:
     print("skip: no PIL - textures not checked")
 for name in ("telescopic_boom", "telescopic_boom_tip"):
@@ -467,8 +477,13 @@ for name in ("telescopic_boom", "telescopic_boom_tip"):
     for key, path in m["textures"].items():
         check((RES / "assets/radaraddon/textures" / (path.split(":")[1] + ".png")).exists(), f"{name}: texture {key} exists")
 tipm = json.loads((RES / "assets/radaraddon/models/block/telescopic_boom_tip.json").read_text(encoding="utf-8"))
-check(sum(1 for el in tipm["elements"] if el.get("name") == "ear") == 2 and tipm["textures"]["front"].endswith("_tip"),
-      "tip: head plate with lifting eye and two brass ears")
+check(sum(1 for el in tipm["elements"] if el.get("name") == "ear") == 2 and tipm["textures"]["tip"].endswith("_tip")
+      and any(el.get("name") == "head frame" for el in tipm["elements"]), "tip: open head frame and two brass lifting ears")
+body_m = json.loads((RES / "assets/radaraddon/models/block/telescopic_boom.json").read_text(encoding="utf-8"))
+check(sum(1 for el in body_m["elements"] if el["name"] == "chord") == 4
+      and sum(1 for el in body_m["elements"] if el["name"].startswith("lattice")) == 4
+      and sum(1 for el in body_m["elements"] if el["name"].startswith("inner lattice")) == 4,
+      "section: open outer lattice (4 chords + 4 panels) around a smaller inner lattice")
 check((ROOT / "tools/ai/gen_telescopic_boom_art.py").exists(), "art is regenerated by a script (GPT replaces PNGs only)")
 for f in ("telescopic-boom-retracted.png", "telescopic-boom-half.png", "telescopic-boom-full.png", "telescopic-boom-demo.html"):
     check((ROOT / "docs/ai/previews/telescopic-boom" / f).exists(), "preview " + f)

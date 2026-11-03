@@ -2,198 +2,826 @@
   "credit": "radaraddon PL-011 placeholder (tools/ai/gen_telescopic_boom_art.py)",
   "parent": "minecraft:block/block",
   "render_type": "minecraft:cutout",
+  "ambientocclusion": false,
   "textures": {
-    "particle": "radaraddon:block/telescopic_boom_side",
-    "side": "radaraddon:block/telescopic_boom_side",
-    "flange": "radaraddon:block/telescopic_boom_flange",
-    "end": "radaraddon:block/telescopic_boom_end",
-    "front": "radaraddon:block/telescopic_boom_end"
+    "particle": "radaraddon:block/telescopic_boom_chord",
+    "chord": "radaraddon:block/telescopic_boom_chord",
+    "lattice": "radaraddon:block/telescopic_boom_lattice",
+    "inner_chord": "radaraddon:block/telescopic_boom_inner_chord",
+    "inner_lattice": "radaraddon:block/telescopic_boom_inner_lattice"
   },
   "elements": [
     {
-      "name": "back flange",
+      "name": "chord",
       "from": [
         0,
         0,
         0
       ],
       "to": [
+        2,
         16,
-        3,
-        16
+        2
       ],
       "faces": {
         "north": {
-          "texture": "#flange",
+          "texture": "#chord",
           "uv": [
+            7,
             0,
-            0,
-            16,
-            3
+            9,
+            16
           ]
         },
         "south": {
-          "texture": "#flange",
+          "texture": "#chord",
           "uv": [
+            7,
             0,
-            0,
-            16,
-            3
+            9,
+            16
           ]
         },
         "east": {
-          "texture": "#flange",
+          "texture": "#chord",
           "uv": [
+            7,
             0,
-            0,
-            16,
-            3
+            9,
+            16
           ]
         },
         "west": {
-          "texture": "#flange",
+          "texture": "#chord",
           "uv": [
+            7,
             0,
-            0,
-            16,
-            3
-          ]
-        },
-        "down": {
-          "texture": "#end",
-          "uv": [
-            0,
-            0,
-            16,
+            9,
             16
           ]
         },
         "up": {
-          "texture": "#end",
+          "texture": "#chord",
           "uv": [
-            0,
-            0,
-            16,
-            16
+            7,
+            7,
+            9,
+            9
+          ]
+        },
+        "down": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            7,
+            9,
+            9
           ]
         }
       }
     },
     {
-      "name": "tube",
+      "name": "chord",
       "from": [
-        1,
-        3,
-        1
-      ],
-      "to": [
-        15,
-        13,
-        15
-      ],
-      "faces": {
-        "north": {
-          "texture": "#side",
-          "uv": [
-            1,
-            3,
-            15,
-            13
-          ]
-        },
-        "south": {
-          "texture": "#side",
-          "uv": [
-            1,
-            3,
-            15,
-            13
-          ]
-        },
-        "east": {
-          "texture": "#side",
-          "uv": [
-            1,
-            3,
-            15,
-            13
-          ]
-        },
-        "west": {
-          "texture": "#side",
-          "uv": [
-            1,
-            3,
-            15,
-            13
-          ]
-        }
-      }
-    },
-    {
-      "name": "front flange",
-      "from": [
+        14,
         0,
-        13,
         0
       ],
       "to": [
         16,
         16,
+        2
+      ],
+      "faces": {
+        "north": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ]
+        },
+        "down": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ]
+        }
+      }
+    },
+    {
+      "name": "chord",
+      "from": [
+        0,
+        0,
+        14
+      ],
+      "to": [
+        2,
+        16,
         16
       ],
       "faces": {
         "north": {
-          "texture": "#flange",
+          "texture": "#chord",
           "uv": [
+            7,
             0,
-            0,
-            16,
-            3
-          ]
-        },
-        "south": {
-          "texture": "#flange",
-          "uv": [
-            0,
-            0,
-            16,
-            3
-          ]
-        },
-        "east": {
-          "texture": "#flange",
-          "uv": [
-            0,
-            0,
-            16,
-            3
-          ]
-        },
-        "west": {
-          "texture": "#flange",
-          "uv": [
-            0,
-            0,
-            16,
-            3
-          ]
-        },
-        "up": {
-          "texture": "#front",
-          "uv": [
-            0,
-            0,
-            16,
+            9,
             16
           ]
         },
-        "down": {
-          "texture": "#end",
+        "south": {
+          "texture": "#chord",
           "uv": [
+            7,
             0,
+            9,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#chord",
+          "uv": [
+            7,
             0,
-            16,
+            9,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ]
+        },
+        "down": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ]
+        }
+      }
+    },
+    {
+      "name": "chord",
+      "from": [
+        14,
+        0,
+        14
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            0,
+            9,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ]
+        },
+        "down": {
+          "texture": "#chord",
+          "uv": [
+            7,
+            7,
+            9,
+            9
+          ]
+        }
+      }
+    },
+    {
+      "name": "lattice N",
+      "from": [
+        2,
+        0,
+        1.0
+      ],
+      "to": [
+        14,
+        16,
+        1.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lattice",
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#lattice",
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "lattice S",
+      "from": [
+        2,
+        0,
+        15.0
+      ],
+      "to": [
+        14,
+        16,
+        15.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lattice",
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#lattice",
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "lattice W",
+      "from": [
+        1.0,
+        0,
+        2
+      ],
+      "to": [
+        1.0,
+        16,
+        14
+      ],
+      "faces": {
+        "west": {
+          "texture": "#lattice",
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#lattice",
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "lattice E",
+      "from": [
+        15.0,
+        0,
+        2
+      ],
+      "to": [
+        15.0,
+        16,
+        14
+      ],
+      "faces": {
+        "west": {
+          "texture": "#lattice",
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#lattice",
+          "uv": [
+            2,
+            0,
+            14,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "inner chord",
+      "from": [
+        4,
+        0,
+        4
+      ],
+      "to": [
+        5,
+        16,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "inner chord",
+      "from": [
+        11,
+        0,
+        4
+      ],
+      "to": [
+        12,
+        16,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "inner chord",
+      "from": [
+        4,
+        0,
+        11
+      ],
+      "to": [
+        5,
+        16,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "inner chord",
+      "from": [
+        11,
+        0,
+        11
+      ],
+      "to": [
+        12,
+        16,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            0,
+            8,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        },
+        "down": {
+          "texture": "#inner_chord",
+          "uv": [
+            7,
+            7,
+            8,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "inner lattice N",
+      "from": [
+        5,
+        0,
+        4.5
+      ],
+      "to": [
+        11,
+        16,
+        4.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner_lattice",
+          "uv": [
+            5,
+            0,
+            11,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#inner_lattice",
+          "uv": [
+            5,
+            0,
+            11,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "inner lattice S",
+      "from": [
+        5,
+        0,
+        11.5
+      ],
+      "to": [
+        11,
+        16,
+        11.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#inner_lattice",
+          "uv": [
+            5,
+            0,
+            11,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#inner_lattice",
+          "uv": [
+            5,
+            0,
+            11,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "inner lattice W",
+      "from": [
+        4.5,
+        0,
+        5
+      ],
+      "to": [
+        4.5,
+        16,
+        11
+      ],
+      "faces": {
+        "west": {
+          "texture": "#inner_lattice",
+          "uv": [
+            5,
+            0,
+            11,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#inner_lattice",
+          "uv": [
+            5,
+            0,
+            11,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "inner lattice E",
+      "from": [
+        11.5,
+        0,
+        5
+      ],
+      "to": [
+        11.5,
+        16,
+        11
+      ],
+      "faces": {
+        "west": {
+          "texture": "#inner_lattice",
+          "uv": [
+            5,
+            0,
+            11,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#inner_lattice",
+          "uv": [
+            5,
+            0,
+            11,
             16
           ]
         }

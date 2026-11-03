@@ -73,16 +73,15 @@
 7. 炮手座键位（↑ 伸 / ↓ 缩，可在按键设置改；原定 `]`/`[` 与光电在途弹切换冲突）。
 8. 默认速度（2 格/秒，上限 8 格/秒）。
 
-9. 颜色：11-03 先要"灰色、再深一点"，看演示后改为"学习机械动力和 MC 的风格"——C4 用 Create 工业铁暖灰 + 黄铜点缀，地图色 METAL。
+9. 颜色：11-03 先要"灰色、再深一点"，看演示后改为"学习机械动力和 MC 的风格"——C4 用 Create 工业铁暖灰 + 黄铜点缀；再改为"镂空钢结构、里面小钢结构伸缩"（C5），地图色 METAL。
 
-## 美术清单（C4 重做后；给 GPT 精修，只换 PNG，不改模型/方块状态）
-用户 11-03 看演示后："效果太差了，学习一下机械动力和 MC 的风格"。C4 按 Create 0.5.1.j 的工业铁 / 黄铜配色（只学风格，像素全部原创）重做，生成脚本 `tools/ai/gen_telescopic_boom_art.py`，预览 `docs/ai/previews/telescopic-boom/`（收回 / 半伸 / 全伸三张 + 离线 HTML，`tools/ai/build_telescopic_boom_preview.py` 生成）。
-- 模型（定稿，多元素）：外节 = 后法兰 3px + 铆钉方管 14px + 前法兰 3px；臂端 = 加厚前挂接板（黄铜吊环）+ 两侧黄铜耳板。
-- `telescopic_boom_side.png`：方管侧板（铆钉两列、中间长槽露出内管）。GPT 精修：明暗层次、铆钉立体感。
-- `telescopic_boom_flange.png`：法兰带（只用顶 3–4 行：亮唇、黄铜螺栓、暗座）。
-- `telescopic_boom_end.png`：管口端面（法兰板、四角黄铜螺栓、内管截面环）。
-- `telescopic_boom_tip.png`：臂端挂接板（吊环）。GPT 精修：吊环造型。
-- `telescopic_boom_lug.png`：黄铜耳板。
-- `telescopic_boom_sleeve.png`：内套筒（亮钢、两条滑轨刻线、外端黄铜卡环；渲染器每节拉伸贴一次）。GPT 精修：卡环与刻线。
+## 美术清单（C5 重新设计后；给 GPT 精修，只换 PNG，不改模型/方块状态）
+用户 11-03 两轮反馈："学习一下机械动力和 MC 的风格" → C4 法兰方套筒仍被否；"还是不行 重新设计 大概是镂空钢结构 里面有个小钢结构可以去伸缩" → C5 定为**镂空桁架**。
+生成脚本 `tools/ai/gen_telescopic_boom_art.py`；预览 `docs/ai/previews/telescopic-boom/`（收回 / 半伸 / 全伸 / 近景 + 离线 HTML，`tools/ai/build_telescopic_boom_preview.py` 用模组自己的模型 JSON 和贴图搭场景）。
+- 模型（定稿，多元素）：外节 = 4 根 2px 角弦杆 + 4 面镂空腹杆板；里面套一根 8px 小桁架（4 根 1px 弦杆 + 4 面腹杆板）。臂端加 1px 镂空端框（四角黄铜螺栓）+ 两侧黄铜吊耳。
+- 伸出段（渲染器）：每节一段小桁架（弦杆 + 镂空腹杆板），第 1 段与方块里的小桁架同尺寸，之后每段细 0.32px。
+- `telescopic_boom_chord.png` / `telescopic_boom_inner_chord.png`：外 / 内弦杆（行纹，任意 1–2 列切片可用）。
+- `telescopic_boom_lattice.png` / `telescopic_boom_inner_lattice.png`：镂空腹杆（上下横杆 + X 斜撑 + 中心节点板），透明底。GPT 精修重点。
+- `telescopic_boom_tip.png`：臂端镂空端框。`telescopic_boom_lug.png`：黄铜吊耳。
 
 ## 8 回顾（实测后补）
