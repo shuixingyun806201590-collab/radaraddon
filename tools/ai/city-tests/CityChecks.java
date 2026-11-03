@@ -56,6 +56,8 @@ public final class CityChecks {
         out.add(new Scene("plain", 512, 512, Math.PI, (x, z) -> 70 + (int) Math.round(3 * noise(x, z, 24, 1)), null));
         out.add(new Scene("hill", 512, 512, Math.PI / 2, (x, z) -> 66 + (int) Math.round(30 * Math.exp(-Math.pow(Math.hypot(x - 545, z - 495) / 60.0, 2)) + 2 * noise(x, z, 16, 2)), null));
         out.add(new Scene("coast", 512, 512, Math.PI, (x, z) -> { double shore = 575 + 10 * Math.sin(z / 20.0); return x > shore ? 50 : 70 + (int) Math.round(2 * noise(x, z, 20, 3)) + (x > shore - 8 ? -4 : 0); }, null));
+        // CITY-8 (user 11-03 "沿河城市"): a 25-wide river across the town south of the centre, banks 4-6 above the water
+        out.add(new Scene("riverside", 512, 512, -Math.PI / 2, (x, z) -> Math.abs(z - 547) <= 12 ? 61 : 67 + (int) Math.round(2 * noise(x, z, 22, 5)), (x, z) -> Math.abs(z - 547) <= 12));
         out.add(new Scene("valley", 512, 512, -Math.PI / 2, (x, z) -> 68 + (int) Math.round(Math.min(10, Math.abs(z - 560) / 6.0) + 2 * noise(x, z, 18, 4)), (x, z) -> Math.abs(z - 560) <= 5));
         return out;
     }
@@ -116,6 +118,15 @@ public final class CityChecks {
         int landmarks = (kinds.containsKey("church") ? 1 : 0) + (kinds.containsKey("park") ? 1 : 0) + (kinds.containsKey("tram") ? 1 : 0) + (kinds.containsKey("industry") ? 1 : 0);
         System.out.printf("  %s landmarks %s, tram rails %d, street furniture %d%n", n, kinds, rails[0], furniture[0]);
         check(rails[0] >= 40 && landmarks >= (n.equals("plain") ? 4 : 2) && furniture[0] >= 20, n + ": CITY-7 a city's landmarks and infrastructure: church, park, tram stops, factories (" + landmarks + " kinds" + (n.equals("plain") ? ", all four" : ", 2+") + "), tram rails " + rails[0] + " (>= 40), street furniture " + furniture[0] + " (>= 20)");
+        // CITY-8 waterfronts (user 11-03 "还要做海滨城市和沿河城市"): a quay along the shore with barges; on a river a bridge and the
+        // city going on over the far bank
+        if (n.equals("coast") || n.equals("riverside")) {
+            int farBank = 0;
+            for (CityPlan.House hh : plan.houses) if (n.equals("riverside") && hh.doorZ > 547) farBank++;
+            System.out.printf("  %s quay %d cells, barges %d, bridge %d cells over water, houses on the far bank %d%n", n, plan.quay.size(), plan.barges, plan.bridge.size(), farBank);
+            if (n.equals("coast")) check(plan.quay.size() >= 40 && plan.barges >= 1, n + ": CITY-8 a quay along the sea front with moored barges (quay " + plan.quay.size() + " cells, barges " + plan.barges + ")");
+            else check(plan.quay.size() >= 60 && plan.barges >= 1 && plan.bridge.size() >= 100 && farBank >= 10, n + ": CITY-8 quays on both banks, barges, a bridge, the city over the river (quay " + plan.quay.size() + ", barges " + plan.barges + ", bridge " + plan.bridge.size() + " deck cells over water, " + farBank + " houses on the far bank)");
+        }
         // connected: every street / square cell reached from the entry along steps of at most one block
         CityPlan.Street main = plan.streets.get(0);
         long start = CityPlan.cell((int) Math.round(main.x[0]), (int) Math.round(main.z[0]));
@@ -374,8 +385,8 @@ public final class CityChecks {
         if (preview && previews != null) previews.mkdirs();
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

@@ -34,7 +34,11 @@ public final class CityParams {
             /** CITY-7: winding streets at any heading, as before the grid. */
             MUT_ORGANIC = 12,
             /** CITY-7: no landmarks or infrastructure (church, park, tram line and stops, factories, street-corner details). */
-            MUT_NO_LANDMARKS = 13;
+            MUT_NO_LANDMARKS = 13,
+            /** CITY-8: no quays, barges or bridges: streets stop short of the water, a river splits the city (as before). */
+            MUT_NO_WATERFRONT = 14;
+    /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
+    public int bridgeSpan = 40;
 
     public boolean mut(int m) {
         return mutation == m;
@@ -44,7 +48,7 @@ public final class CityParams {
         CityParams p = new CityParams();
         p.radius = radius; p.streetHalf = streetHalf; p.pavement = pavement; p.maxGrade = maxGrade; p.streetCut = streetCut;
         p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
-        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.mutation = mutation;
+        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation;
         return p;
     }
 }
