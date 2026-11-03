@@ -438,7 +438,17 @@ check((RES / "assets/radaraddon/textures/block/telescopic_boom_inner_lattice.png
 inner = [el for el in json.loads((RES / "assets/radaraddon/models/block/telescopic_boom.json").read_text(encoding="utf-8"))["elements"]
          if el["name"] == "inner chord"]
 span = max(el["to"][0] for el in inner) - min(el["from"][0] for el in inner)
-check(len(inner) == 4 and abs(span / 16 / 2 - (0.26 - 0.01)) < 1e-6, "stage 1 of the extension = the model's 8 px inner lattice")
+mh = float(re.search(r"SLEEVE_HALF = ([0-9.]+)F", MATH).group(1)) - float(re.search(r"SLEEVE_STEP = ([0-9.]+)F", MATH).group(1))
+check(len(inner) == 4 and abs(span / 16 / 2 - mh) < 1e-6, f"stage 1 of the extension = the model's inner lattice (half {mh})")
+check(span >= 12, "inner lattice not much thinner than the outer one (user 11-03): >= 12 of 16 px")
+try:
+    from PIL import Image
+    same = all(Image.open(RES / f"assets/radaraddon/textures/block/telescopic_boom_{a}.png").convert("RGBA").tobytes()
+               == Image.open(RES / f"assets/radaraddon/textures/block/telescopic_boom_{b}.png").convert("RGBA").tobytes()
+               for a, b in (("chord", "inner_chord"), ("lattice", "inner_lattice")))
+    check(same, "inner lattice in the same steel as the outer one (user 11-03)")
+except ImportError:
+    pass
 for lang in ("zh_cn", "en_us"):
     d = json.loads((RES / f"assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))
     for k in ("key.radaraddon.tel_boom_out", "key.radaraddon.tel_boom_in", "gui.radaraddon.telescopic_boom.current",

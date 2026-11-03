@@ -1,5 +1,5 @@
-"""Placeholder art for telescopic_boom (PL-011): an open steel lattice section with a smaller lattice inside that
-telescopes out (user 11-03: "镂空钢结构，里面有个小钢结构可以去伸缩"). 16x16 cutout textures in a Create-like
+"""Placeholder art for telescopic_boom (PL-011): an open steel lattice section with a slightly smaller lattice of the
+same steel inside that telescopes out (user 11-03: "镂空钢结构，里面有个小钢结构可以去伸缩"). 16x16 cutout textures in a Create-like
 industrial-iron / brass palette (original pixels) and multi-element block models. GPT replaces the PNGs later without
 touching models or block states.
 Run: python tools/ai/gen_telescopic_boom_art.py
@@ -140,8 +140,8 @@ def build():
     return {
         "chord": chord(M3, L1, D1, OUT, RIV, D1),
         "lattice": lattice(M3, L2, D1, L1, B3),
-        "inner_chord": chord(R3, R5, R1, R0, RIV, R1),
-        "inner_lattice": lattice(R3, R5, R1, R4, B3),
+        "inner_chord": chord(M3, L1, D1, OUT, RIV, D1),
+        "inner_lattice": lattice(M3, L2, D1, L1, B3),
         "tip": tip(),
         "lug": lug(),
     }
@@ -163,7 +163,8 @@ def bar(name, x0, z0, w, y0, y1, tex):
 def panels(name, lo, hi, bw, y0, y1, tex):
     """Four zero-thickness lattice panels, one per side of the box [lo, hi]^2, in the plane of the bars' centres and
     spanning only between the bars (bar width bw)."""
-    a, b = lo + bw / 2, hi - bw / 2
+    off = round(bw) / 2  # inside the bars, on the half-pixel grid
+    a, b = lo + off, hi - off
     lo, hi = lo + bw, hi - bw
     uv = [lo, 16 - y1, hi, 16 - y0]
     return [
@@ -178,8 +179,9 @@ def panels(name, lo, hi, bw, y0, y1, tex):
     ]
 
 
-# inner lattice: 8 px square (4..12), 1 px bars; it is what slides out (renderer stage 1 matches it)
-INNER_LO, INNER_HI = 4, 12
+# inner lattice (user 11-03: same colour as the outer one, not much thinner): 12 px square (2..14) right inside the
+# outer chords, 1.5 px bars; it is what slides out (renderer stage 1 matches it)
+INNER_LO, INNER_HI, INNER_BAR = 2, 14, 1.5
 
 
 def model(is_tip):
@@ -187,10 +189,10 @@ def model(is_tip):
     for x0, z0 in ((0, 0), (14, 0), (0, 14), (14, 14)):
         els.append(bar("chord", x0, z0, 2, 0, 16, "#chord"))
     els += panels("lattice", 0, 16, 2, 0, 16, "#lattice")
-    for x0, z0 in ((INNER_LO, INNER_LO), (INNER_HI - 1, INNER_LO), (INNER_LO, INNER_HI - 1),
-                   (INNER_HI - 1, INNER_HI - 1)):
-        els.append(bar("inner chord", x0, z0, 1, 0, 16, "#inner_chord"))
-    els += panels("inner lattice", INNER_LO, INNER_HI, 1, 0, 16, "#inner_lattice")
+    hi = INNER_HI - INNER_BAR
+    for x0, z0 in ((INNER_LO, INNER_LO), (hi, INNER_LO), (INNER_LO, hi), (hi, hi)):
+        els.append(bar("inner chord", x0, z0, INNER_BAR, 0, 16, "#inner_chord"))
+    els += panels("inner lattice", INNER_LO, INNER_HI, INNER_BAR, 0, 16, "#inner_lattice")
     tex = {"particle": "radaraddon:block/telescopic_boom_chord",
            "chord": "radaraddon:block/telescopic_boom_chord",
            "lattice": "radaraddon:block/telescopic_boom_lattice",
