@@ -221,24 +221,22 @@ function quad(g,key,a,b,c,d,v0){
   const m=new THREE.Mesh(geo,mat(key));m.castShadow=true;g.add(m);}
 function chordBar(s0,s1,ya,za,v0){ // a 1 px bar along x with the chord texture cut like the panels
   const BAR=1.5/16,h=BAR/2,P=(s,y,z)=>[s,ya+y,za+z];
-  quad(sleeves,'chord',P(s0,-h,h),P(s0,h,h),P(s1,h,h),P(s1,-h,h),v0);
-  quad(sleeves,'chord',P(s0,-h,-h),P(s0,h,-h),P(s1,h,-h),P(s1,-h,-h),v0);
-  quad(sleeves,'chord',P(s0,h,-h),P(s0,h,h),P(s1,h,h),P(s1,h,-h),v0);
-  quad(sleeves,'chord',P(s0,-h,-h),P(s0,-h,h),P(s1,-h,h),P(s1,-h,-h),v0);}
-// TelescopicBoomMath.sleeves: whole one-block cells hanging from the moving end, only the cell at the tip cut;
-// 14 px like the model's inner lattice (half 0.4375), 1.5 px chords + cutout lattice panels, pattern anchored to the moving end
+  quad(sleeves,'inner_chord',P(s0,-h,h),P(s0,h,h),P(s1,h,h),P(s1,-h,h),v0);
+  quad(sleeves,'inner_chord',P(s0,-h,-h),P(s0,h,-h),P(s1,h,-h),P(s1,-h,-h),v0);
+  quad(sleeves,'inner_chord',P(s0,h,-h),P(s0,h,h),P(s1,h,h),P(s1,h,-h),v0);
+  quad(sleeves,'inner_chord',P(s0,-h,-h),P(s0,-h,h),P(s1,-h,h),P(s1,-h,-h),v0);}
+// TelescopicBoomMath.sleeves: the inner section = N one-block cells inside the outer sections, sliding out by e
+// (cell i spans [e-N+i, e-N+i+1] from the tip face); 14 px, 1.5 px chords + cutout lattice panels
 function buildSleeves(){
-  sleeves.clear();const n=S.n,e=S.e;if(e<=1e-3)return;
+  sleeves.clear();const n=S.n,e=S.e;
   const face=n-0.5,BAR=1.5/16,h=0.4375;
-  const cells=Math.ceil(e-1e-4),first=e-(cells-1);
-  for(let i=0;i<cells;i++){
-    const a0=i===0?0:first+i-1,a1=first+i,v0=i===0?1-first:0;
-    const s0=face+a0,s1=face+a1,p=h-BAR/2,q=h-BAR;
+  for(let i=0;i<n;i++){
+    const s0=face+e-n+i,s1=s0+1,v0=0,p=h-BAR/2,q=h-BAR;
     const P=(s,y,z)=>[s,y,z];
-    quad(sleeves,'lattice',P(s0,p,-q),P(s0,p,q),P(s1,p,q),P(s1,p,-q),v0);
-    quad(sleeves,'lattice',P(s0,-q,p),P(s0,q,p),P(s1,q,p),P(s1,-q,p),v0);
-    quad(sleeves,'lattice',P(s0,-p,-q),P(s0,-p,q),P(s1,-p,q),P(s1,-p,-q),v0);
-    quad(sleeves,'lattice',P(s0,-q,-p),P(s0,q,-p),P(s1,q,-p),P(s1,-q,-p),v0);
+    quad(sleeves,'inner_lattice',P(s0,p,-q),P(s0,p,q),P(s1,p,q),P(s1,p,-q),v0);
+    quad(sleeves,'inner_lattice',P(s0,-q,p),P(s0,q,p),P(s1,q,p),P(s1,-q,p),v0);
+    quad(sleeves,'inner_lattice',P(s0,-p,-q),P(s0,-p,q),P(s1,-p,q),P(s1,-p,-q),v0);
+    quad(sleeves,'inner_lattice',P(s0,-q,-p),P(s0,q,-p),P(s1,q,-p),P(s1,-q,-p),v0);
     for(const ya of [-h+BAR/2,h-BAR/2])for(const za of [-h+BAR/2,h-BAR/2])chordBar(s0,s1,ya,za,v0);
   }
 }

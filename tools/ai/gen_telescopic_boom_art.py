@@ -78,18 +78,19 @@ def lattice(strut, hi, lo, gusset, bolt):
 
 
 def tip():
-    """Tip head frame: 1 px edge ring with triangular corner gussets and brass bolts; the middle stays open, since the
-    inner lattice (14 px) runs right through it."""
+    """Tip head frame: a 2 px guide collar (dark outline, steel lip) with a brass bolt at each corner; the middle is open, since the inner section
+    (14 px) slides right through it."""
     im = img()
     px = im.load()
     for i in range(16):
         px[i, 0] = px[i, 15] = px[0, i] = px[15, i] = OUT
-    for cx, cy, sx, sy in ((1, 1, 1, 1), (14, 1, -1, 1), (1, 14, 1, -1), (14, 14, -1, -1)):
-        for d in range(4):
-            for e in range(4 - d):
-                px[cx + sx * d, cy + sy * e] = L1 if d == 0 or e == 0 else M3
-        px[cx + sx, cy + sy] = B3
-        px[cx + sx * 2, cy + sy * 2] = B0 if (sx, sy) == (1, 1) else D1
+    for i in range(1, 15):
+        px[i, 1] = px[1, i] = L1
+        px[i, 14] = px[14, i] = M3
+    for (x, y) in ((1, 1), (14, 1), (1, 14), (14, 14)):
+        px[x, y] = B3
+    for x in (5, 10):
+        px[x, 1] = px[1, x] = RIV
     return im
 
 
@@ -162,15 +163,11 @@ def model(is_tip):
     for x0, z0 in ((0, 0), (15, 0), (0, 15), (15, 15)):
         els.append(bar("chord", x0, z0, OUTER_BAR, 0, 16, "#chord"))
     els += panels("lattice", 0, 16, OUTER_BAR, 0, 16, "#lattice")
-    hi = INNER_HI - INNER_BAR
-    for x0, z0 in ((INNER_LO, INNER_LO), (hi, INNER_LO), (INNER_LO, hi), (hi, hi)):
-        els.append(bar("inner chord", x0, z0, INNER_BAR, 0, 16, "#inner_chord"))
-    els += panels("inner lattice", INNER_LO, INNER_HI, INNER_BAR, 0, 16, "#inner_lattice")
+    # the inner section is not part of the block model: it slides, so renderers draw it (TelescopicBoomRenderer in a
+    # structure, TelescopicBoomBlockRenderer for loose blocks), 14 px like INNER_LO..INNER_HI
     tex = {"particle": "radaraddon:block/telescopic_boom_chord",
            "chord": "radaraddon:block/telescopic_boom_chord",
-           "lattice": "radaraddon:block/telescopic_boom_lattice",
-           "inner_chord": "radaraddon:block/telescopic_boom_inner_chord",
-           "inner_lattice": "radaraddon:block/telescopic_boom_inner_lattice"}
+           "lattice": "radaraddon:block/telescopic_boom_lattice"}
     if is_tip:
         els.append({"name": "head frame", "from": [0, 15, 0], "to": [16, 16, 16],
                     "faces": {"up": f("#tip", [0, 0, 16, 16]), "down": f("#tip", [0, 0, 16, 16]),

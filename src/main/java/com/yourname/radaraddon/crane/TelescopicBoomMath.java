@@ -28,9 +28,8 @@ public final class TelescopicBoomMath {
 			{0.0, -FACE_INSET}, {0.0, 0.0}, {0.0, FACE_INSET},
 			{FACE_INSET, -FACE_INSET}, {FACE_INSET, 0.0}, {FACE_INSET, FACE_INSET}};
 	/**
-	 * Extension cross-section: every cell is the block model's 14 px inner lattice (half 0.4375) - a little thinner than
-	 * the 16 px outer section, the same length (user 11-03: full-length cells, then "粗细小一点"). The outer section is
-	 * an open lattice, so the inner one is seen through it when retracted.
+	 * Inner section cross-section: 14 px (half 0.4375), a little thinner than the 16 px outer section (user 11-03:
+	 * "粗细小一点"), so it fits inside the outer chords; seen through the open outer lattice.
 	 */
 	public static final float SLEEVE_HALF = 0.4375F;
 
@@ -95,24 +94,19 @@ public final class TelescopicBoomMath {
 	}
 
 	/**
-	 * Lattice cells of the drawn-out part, from the tip's front face to the moving level: whole one-block cells hanging
-	 * from the moving end (the inner lattice slides out with it), so every cell is as long as an outer section; only the
-	 * cell at the tip is cut, showing the outer part of its pattern. User 11-03: the extended part must not look shorter
-	 * or thinner than the outer sections. Returns ceil(e) rows {start, end, halfWidth, vStart} ordered from the tip;
-	 * the texture runs vStart..1 over start..end. Empty when retracted.
+	 * The inner section: N one-block lattice cells, measured from the tip's front face along the boom, that live inside
+	 * the outer sections and slide out with the moving level - cell i spans [e - N + i, e - N + i + 1], so retracted it
+	 * sits exactly inside the N outer sections and fully out it spans [0, N] beyond the tip. User 11-03: the inner part
+	 * is in the outer sections too and moves; it must not grow out of nothing, nor be shorter than an outer section.
+	 * Returns N rows {start, end, halfWidth, vStart} (vStart 0: whole cells), ordered from the inner end.
 	 */
 	public static float[][] sleeves(int sections, float extension) {
 		int n = clampInt(sections, 1, MAX_SECTIONS);
 		float e = clamp(extension, 0.0F, n);
-		if (e <= 1.0E-3F) {
-			return new float[0][];
-		}
-		int cells = (int) Math.ceil(e - 1.0E-4F);
-		float first = e - (cells - 1);
-		float[][] out = new float[cells][];
-		for (int i = 0; i < cells; i++) {
-			float start = i == 0 ? 0.0F : first + (i - 1);
-			out[i] = new float[] {start, first + i, SLEEVE_HALF, i == 0 ? 1.0F - first : 0.0F};
+		float[][] out = new float[n][];
+		for (int i = 0; i < n; i++) {
+			float start = e - n + i;
+			out[i] = new float[] {start, start + 1.0F, SLEEVE_HALF, 0.0F};
 		}
 		return out;
 	}

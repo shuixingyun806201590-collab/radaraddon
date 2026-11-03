@@ -4,7 +4,7 @@ front becomes a linear level of the turret tree (TK-005) that slides along the b
 Covers:
   1. TelescopicBoomMath (compiled and run with javac when available): chain length, N -> 2N, limits, servo step,
      obstruction stop, redstone mapping, sleeve stages.
-  2. Mutations of that class (cap removed, reach doubled, forward limit ignored, sleeves split by sections ...) must fail the harness.
+  2. Mutations of that class (cap removed, reach doubled, forward limit ignored, inner section not sliding ...) must fail the harness.
   3. Translation composed into a 5-level tree (rotating and linear levels mixed): Create's toGlobalVector with the
      nested mixins equals host.toGlobal(seat + travel * e + L); flatten parks a linear level at offset 0.
   4. Obstruction probe semantics on a toy world (leading blocks, delta + PROBE).
@@ -111,29 +111,25 @@ public class BoomHarness {
             }
         }
         ok(centre && maxOff < 0.5 && maxOff >= 0.4 && minGap > 0.3 && minGap <= 0.5, "face samples inset inside the face, spacing <= 0.5");
-        // sleeves
-        ok(TelescopicBoomMath.sleeves(3, 0).length == 0, "retracted: no sleeve");
-        // one-block cells hanging from the moving end; only the cell at the tip is cut (user 11-03: same length as an
-        // outer section, never shorter / thinner)
+        // inner section (user 11-03): N one-block cells living inside the outer sections and sliding out with the
+        // moving level - never growing out of nothing at the tip, never shorter than an outer section
         for (int n = 1; n <= 16; n++) {
-            for (float ext : new float[] {n * 0.7f, n * 0.5f, n, 0.3f}) {
+            for (float ext : new float[] {0, n * 0.7f, n * 0.5f, n, 0.3f}) {
                 if (ext > n) continue;
                 float[][] s = TelescopicBoomMath.sleeves(n, ext);
-                int cells = (int) Math.ceil(ext - 1e-4f);
-                ok(s.length == cells, "ceil(e) cells " + n + "/" + ext + " got " + s.length);
-                ok(near(s[0][0], 0) && near(s[s.length - 1][1], ext), "cells span the gap " + n + "/" + ext);
-                for (int k = 0; k < s.length; k++) {
-                    float len = s[k][1] - s[k][0];
-                    ok(k == 0 ? len > 0 && len <= 1 + 1e-4f : near(len, 1), "whole cells past the tip " + n + "/" + k);
-                    ok(near(s[k][3], k == 0 ? 1 - len : 0), "texture anchored to the moving end " + n + "/" + k);
-                    ok(near(s[k][2], 0.4375f), "inner-lattice width " + n + "/" + k);
+                ok(s.length == n, "N cells " + n + "/" + ext + " got " + s.length);
+                ok(near(s[0][0], ext - n) && near(s[n - 1][1], ext), "inner section spans [e - N, e] " + n + "/" + ext);
+                for (int k = 0; k < n; k++) {
+                    ok(near(s[k][1] - s[k][0], 1), "whole one-block cells " + n + "/" + k);
+                    ok(near(s[k][3], 0) && near(s[k][2], 0.4375f), "14 px cells, whole texture " + n + "/" + k);
                     if (k > 0) ok(near(s[k][0], s[k - 1][1]), "cells contiguous " + n + "/" + k);
                 }
             }
         }
-        // the pattern moves with the payload: cell boundaries are at e - j
+        float[][] r0 = TelescopicBoomMath.sleeves(4, 0);
+        ok(near(r0[0][0], -4) && near(r0[3][1], 0), "retracted: the whole inner section sits inside the 4 outer sections");
         float[][] a1 = TelescopicBoomMath.sleeves(4, 2.3f);
-        ok(near(a1[a1.length - 1][0], 1.3f) && near(a1[0][1], 0.3f), "boundaries at e - 1, e - 2 ...");
+        ok(near(a1[0][0], -1.7f) && near(a1[3][1], 2.3f), "half out: it moved by e, part still inside, part out");
         System.out.println("HARNESS fails=" + fails);
     }
 }
@@ -145,8 +141,8 @@ MUTATIONS = [
     ("forward limit ignored", "if (next > angle && next > forwardLimit) {", "if (false) {"),
     ("forward limit on retract too", "if (next > angle && next > forwardLimit) {", "if (next > forwardLimit) {"),
     ("slew not per tick", "clampSlew(slew) / 20.0F", "clampSlew(slew)"),
-    ("sleeves split by sections", "int cells = (int) Math.ceil(e - 1.0E-4F);", "int cells = n;"),
-    ("sleeve pattern not anchored", "i == 0 ? 1.0F - first : 0.0F", "0.0F"),
+    ("inner section not sliding", "float start = e - n + i;", "float start = i - n;"),
+    ("inner section grown at the tip", "float start = e - n + i;", "float start = i * e / n;"),
     ("redstone not scaled", "min + (max - min) * s / 15.0F", "min + (max - min) * s"),
     ("limits unordered", "return lo <= hi ? new float[] {lo, hi} : new float[] {hi, lo};", "return new float[] {lo, hi};"),
     ("face samples outside the face", "FACE_INSET = 0.45;", "FACE_INSET = 0.6;"),
@@ -500,19 +496,25 @@ check("nestBoom(tel, nestLocal) ? 2" in NDATA and "YAW_AXIS) == 2" in MENU and "
 check("Mth.clamp(dps, 0.1F, 180.0F)" in MENU, "GUI speed packs boom rates below 1")
 check("gui.radaraddon.telescopic_boom." in SCR and "menu.boom()" in SCR, "GUI shows blocks for a boom")
 check("TelescopicBoomRenderer.render(" in TREN and "warnRender(e)" in TREN, "sleeves drawn by the never-culled TEL renderer, failures logged")
-check("TelescopicBoomMath.sleeves(link.sections, child.getAngle(pt))" in REN and "host.toGlobalVector(l0, pt)" in REN,
+check("TelescopicBoomMath.sleeves(link.sections, child.getAngle(pt))" in REN and "host.toGlobalVector(l, pt)" in REN,
       "sleeves follow the interpolated extension through the host's full rotation chain")
 check("RenderLevelStageEvent" not in REN and "Tesselator" not in REN, "no world-stage drawing / shared tesselator")
-check("textures/block/telescopic_boom_lattice.png" in REN and "textures/block/telescopic_boom_chord.png" in REN
-      and "BAR = 1.5 / 16.0" in REN, "renderer draws the extension with the lattice / chord textures and the inner lattice's bar width")
-inner = [el for el in json.loads((RES / "assets/radaraddon/models/block/telescopic_boom.json").read_text(encoding="utf-8"))["elements"]
-         if el["name"] == "inner chord"]
-span = max(el["to"][0] for el in inner) - min(el["from"][0] for el in inner)
+check("textures/block/telescopic_boom_inner_lattice.png" in REN and "textures/block/telescopic_boom_inner_chord.png" in REN
+      and "BAR = 1.5 / 16.0" in REN, "renderer draws the inner section with its lattice / chord textures, 1.5 px chords")
+GEN = (ROOT / "tools/ai/gen_telescopic_boom_art.py").read_text(encoding="utf-8")
+lo, hi = map(int, re.search(r"INNER_LO, INNER_HI, INNER_BAR = (\d+), (\d+)", GEN).groups())
+span = hi - lo
 mh = float(re.search(r"SLEEVE_HALF = ([0-9.]+)F", MATH).group(1))
-check(len(inner) == 4 and abs(span / 16 / 2 - mh) < 1e-6 and mh < 0.5, f"extension cells = the model's inner lattice, a little thinner than the outer (half {mh}; user 11-03)")
-check(span >= 14, "inner lattice barely thinner than the outer one (user 11-03): >= 14 of 16 px")
+check(abs(span / 16 / 2 - mh) < 1e-6 and mh < 0.5, f"inner section 14 px, inside the 16 px outer chords (half {mh}; user 11-03)")
+check(span >= 14, "inner section barely thinner than the outer one (user 11-03): >= 14 of 16 px")
+BR = (J / "client/TelescopicBoomBlockRenderer.java").read_text(encoding="utf-8")
+CS = (J / "client/screen/ClientSetup.java").read_text(encoding="utf-8")
+check("TELESCOPIC_BOOM_BE.get()" in CS and "TelescopicBoomBlockRenderer::new" in CS, "loose sections render their share of the inner section")
+check("getBlockEntity(be.getBlockPos()) != be" in BR and "{-1.0F, 0.0F, TelescopicBoomMath.SLEEVE_HALF, 0.0F}" in BR,
+      "loose block: one cell inside it; a structure's copy draws nothing (the TEL draws the sliding section)")
+check("TelescopicBoomRenderer.panels(" in BR and "TelescopicBoomRenderer.chords(" in BR, "one cell drawing for both renderers")
 check("SLEEVE_STEP" not in MATH, "the extension does not taper (user 11-03): one size for every cell")
-check("float v0 = s[3];" in REN and "vertex(vc, m, p0, 0.0F, v0, light, n);" in REN, "renderer anchors the lattice pattern to the moving end")
+check("vertex(vc, m, p0, 0.0F, v0, light, n);" in REN and "cells[i]" in REN, "renderer draws every cell of the inner section")
 try:
     from PIL import Image
     same = all(Image.open(RES / f"assets/radaraddon/textures/block/telescopic_boom_{a}.png").convert("RGBA").tobytes()
@@ -564,8 +566,8 @@ check(sum(1 for el in tipm["elements"] if el.get("name") == "ear") == 2 and tipm
 body_m = json.loads((RES / "assets/radaraddon/models/block/telescopic_boom.json").read_text(encoding="utf-8"))
 check(sum(1 for el in body_m["elements"] if el["name"] == "chord") == 4
       and sum(1 for el in body_m["elements"] if el["name"].startswith("lattice")) == 4
-      and sum(1 for el in body_m["elements"] if el["name"].startswith("inner lattice")) == 4,
-      "section: open outer lattice (4 chords + 4 panels) around a smaller inner lattice")
+      and not any(el["name"].startswith("inner") for el in body_m["elements"]),
+      "section model: open outer lattice only (the inner section slides, so renderers draw it)")
 check((ROOT / "tools/ai/gen_telescopic_boom_art.py").exists(), "art is regenerated by a script (GPT replaces PNGs only)")
 for f in ("telescopic-boom-retracted.png", "telescopic-boom-half.png", "telescopic-boom-full.png", "telescopic-boom-demo.html"):
     check((ROOT / "docs/ai/previews/telescopic-boom" / f).exists(), "preview " + f)

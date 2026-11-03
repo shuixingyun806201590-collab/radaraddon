@@ -30,7 +30,7 @@
 - 拆装：`place` 按裸座位（偏移 0）停放，`park` 置 0；`stashServo` 把臂键写回臂端方块表。
 - 控制：GUI 用现有 YAW_AXIS 数据槽值 2 表示臂；炮手座 `TEL_BOOM_OUT/IN`（默认 ↑/↓）→ `TelGunnerActionPacket` action 3/4/5；**扩展通道协议 10→11**；按住每 8 tick 续发、服务端 15 tick 超时停。
 - 渲染：一级 TEL 方块实体渲染器（不剔除）调 `TelescopicBoomRenderer`，角点经宿主 `toGlobalVector`；失败 `warnRender` 记一次。
-- 美术：C5 镂空钢桁架（外节 4 弦杆 + 镂空腹杆板，内套 12px 同材质桁架；伸出段由渲染器逐节画内桁架），脚本 `tools/ai/gen_telescopic_boom_art.py`，预览 `docs/ai/previews/telescopic-boom/`；GPT 精修清单见 PL-011。
+- 美术：C5 镂空钢桁架（外节 4 弦杆 + 镂空腹杆板）；内节是一根 N 格长、14px 的同材质桁架，收回时在外节里、伸出时整体滑出（`TelescopicBoomRenderer`；散块由 `TelescopicBoomBlockRenderer` 画），脚本 `tools/ai/gen_telescopic_boom_art.py`，预览 `docs/ai/previews/telescopic-boom/`；GPT 精修清单见 PL-011。
 - 明确不做：伸出段碰撞（只渲染，PL-011 方案 C 待定）；空臂（臂端前无方块）伸缩；吊钩抓货/钢索/小车。
 
 ## 4 验收（不许删改）
