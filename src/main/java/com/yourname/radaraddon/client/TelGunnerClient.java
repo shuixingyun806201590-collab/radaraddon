@@ -32,6 +32,9 @@ public final class TelGunnerClient {
 	/** Luff keys (PL-011 boom luff hinge): -1 lower, 0 none, +1 raise; same refresh / timeout as the boom keys. */
 	private static int luffDir;
 	private static long luffSent = Long.MIN_VALUE;
+	/** Hoist keys (BOOM-3 crane hook): -1 lower, 0 none, +1 raise; same refresh / timeout as the boom keys. */
+	private static int hoistDir;
+	private static long hoistSent = Long.MIN_VALUE;
 
 	@SubscribeEvent
 	public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -47,6 +50,9 @@ public final class TelGunnerClient {
 		}
 		if (!now && luffDir != 0) {
 			luffDir = 0;
+		}
+		if (!now && hoistDir != 0) {
+			hoistDir = 0;
 		}
 		if (now && !seated) {
 			active = true;
@@ -68,6 +74,7 @@ public final class TelGunnerClient {
 		long t = mc.level.getGameTime();
 		boom(mc, t);
 		luff(mc, t);
+		hoist(mc, t);
 		if (active && mc.screen == null && mc.options.keyAttack.isDown() && t - lastFire >= 4) {
 			lastFire = t;
 			ExtNetwork.sendToServer(new TelGunnerActionPacket(OrdinanceTelGunner.FIRE));
@@ -113,6 +120,23 @@ public final class TelGunnerClient {
 			luffSent = t;
 			ExtNetwork.sendToServer(new TelGunnerActionPacket(dir > 0 ? OrdinanceTelGunner.LUFF_UP
 					: OrdinanceTelGunner.LUFF_DOWN));
+		}
+	}
+
+	/** Hold R / L (default): the crane hooks of this turret are hauled in / let down; release: stop. */
+	private static void hoist(Minecraft mc, long t) {
+		boolean up = mc.screen == null && KeyBindings.TEL_HOIST_UP.isDown();
+		boolean down = mc.screen == null && KeyBindings.TEL_HOIST_DOWN.isDown();
+		int dir = up == down ? 0 : up ? 1 : -1;
+		if (dir != hoistDir) {
+			hoistDir = dir;
+			hoistSent = t;
+			ExtNetwork.sendToServer(new TelGunnerActionPacket(dir > 0 ? OrdinanceTelGunner.HOIST_UP
+					: dir < 0 ? OrdinanceTelGunner.HOIST_DOWN : OrdinanceTelGunner.HOIST_HOLD));
+		} else if (dir != 0 && t - hoistSent >= BOOM_REFRESH) {
+			hoistSent = t;
+			ExtNetwork.sendToServer(new TelGunnerActionPacket(dir > 0 ? OrdinanceTelGunner.HOIST_UP
+					: OrdinanceTelGunner.HOIST_DOWN));
 		}
 	}
 

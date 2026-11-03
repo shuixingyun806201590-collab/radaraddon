@@ -425,7 +425,7 @@ def main():
            "if (t >= end + BLEND_TICKS) return 1.0;", visual_bad)
     mutant("visual: renderer not hooked", "bread/client/renderer/AamMissileRender.java",
            "RackReleaseVisualClient.apply(poseStack, entity, partialTicks, yRot, xRot)", "null", wiring_bad)
-    mutant("visual: ext protocol not bumped", "network/ExtNetwork.java", 'PROTOCOL = "12"', 'PROTOCOL = "9"', wiring_bad)  # 12: PL-011 luff keys, 11: boom keys (RLV-6 bumped to 10)
+    mutant("visual: ext protocol not bumped", "network/ExtNetwork.java", 'PROTOCOL = "13"', 'PROTOCOL = "9"', wiring_bad)  # 13: BOOM-3 hoist keys, 12: PL-011 luff keys, 11: boom keys (RLV-6 bumped to 10)
     mutant("bombs take the hold", "BreadMissileVsSafety.java", "if (BombDropSafe.isDropTagged(entity)) return false;",
            "", wiring_bad)
 

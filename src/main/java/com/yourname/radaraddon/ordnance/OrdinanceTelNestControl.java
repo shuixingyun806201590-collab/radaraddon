@@ -41,8 +41,18 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	/** Linear level: redstone 0-15 maps to the extension (edge-triggered); last seen signal, -1 = none yet. */
 	private boolean redstone = true;
 	private int lastSignal = -1;
+	/**
+	 * Hoist level (BOOM-3 crane hook): a linear level like the boom, in blocks of rope, but the entity's own turn is the
+	 * plumb angle (OrdinanceTelNestOps sets it every tick from the host's pose), so the servo never writes the entity.
+	 */
+	private boolean hoist;
+	static final String NBT_HOIST_LEN = "TelHoistLen";
 	private float target;
 	private float angle;
+	/** Value before the last servo step: a hoist's rope length is interpolated with it for rendering. */
+	private float prevAngle;
+	/** Saved rope length read before the controller knew it is a hoist (NaN: none); applied by makeHoist. */
+	private float savedLength = Float.NaN;
 	private float slew = OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS;
 	private float min = -180.0F;
 	private float max = 180.0F;
@@ -73,6 +83,10 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 			if (nbt.contains(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE)) {
 				// a boom's saved flag survives a controller made before the boom link was known (late makeBoom)
 				redstone = nbt.getBoolean(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE);
+			}
+			if (nbt.contains(NBT_HOIST_LEN)) {
+				// same for a hoist's rope (late makeHoist)
+				savedLength = nbt.getFloat(NBT_HOIST_LEN);
 			}
 		}
 	}
@@ -122,6 +136,10 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		if (boom()) {
 			t.putBoolean(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE, redstone);
 		}
+		if (hoist) {
+			// the entity's saved Angle is the plumb turn, so the rope length is kept here
+			t.putFloat(NBT_HOIST_LEN, angle);
+		}
 		return t;
 	}
 
@@ -168,6 +186,49 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 
 	public boolean luff() {
 		return luff;
+	}
+
+	/**
+	 * Turn this into a hoist level (crane hook under a boom head): rope length in blocks, [0, REACH], default limits
+	 * [0, DEFAULT_MAX]. Also used when the client learns it late. Saved / synced values stay; a fresh controller (still on
+	 * turret defaults) starts with the rope fully up.
+	 */
+	public void makeHoist() {
+		if (hoist) {
+			return;
+		}
+		hoist = true;
+		yawAxis = false;
+		reach = com.yourname.radaraddon.crane.CraneHoistMath.REACH;
+		if (slew == OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS) {
+			slew = com.yourname.radaraddon.crane.CraneHoistMath.DEFAULT_SLEW;
+		}
+		if (min == -180.0F && max == 180.0F) {
+			min = 0.0F;
+			max = com.yourname.radaraddon.crane.CraneHoistMath.DEFAULT_MAX;
+		}
+		// the rope, not the entity's (plumb) angle: the saved length, else fully up
+		angle = clamp(Float.isNaN(savedLength) ? 0.0F : savedLength);
+		setLimits(min, max);
+		setSlew(slew);
+		prevAngle = angle;
+		if (!driven) {
+			target = angle;
+		}
+	}
+
+	public boolean hoist() {
+		return hoist;
+	}
+
+	/** Boom or hoist: values in blocks, linear servo. */
+	public boolean linear() {
+		return boom() || hoist;
+	}
+
+	/** Hoist rope length (blocks) between the last two servo steps, for rendering. */
+	public float lengthAt(float partialTicks) {
+		return Mth.lerp(partialTicks, prevAngle, angle);
 	}
 
 	@Nullable
@@ -229,6 +290,13 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		if (t.contains(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE)) {
 			redstone = t.getBoolean(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE);
 		}
+		if (t.contains(NBT_HOIST_LEN)) {
+			savedLength = t.getFloat(NBT_HOIST_LEN);
+			if (hoist) {
+				angle = clamp(savedLength);
+				prevAngle = angle;
+			}
+		}
 		target = clamp(t.getFloat("TelTarget"));
 		driven = t.getBoolean(NBT_DRIVEN);
 	}
@@ -238,9 +306,10 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		setSlew(s[2]);
 		setLimits(s[3], s[4]);
 		target = clamp(s[0]);
-		float off = boom() ? Math.abs(angle - s[1]) : Math.abs(Mth.wrapDegrees(angle - s[1]));
-		if (off > (boom() ? TelescopicBoomMath.RESNAP : resnap)) {
+		float off = linear() ? Math.abs(angle - s[1]) : Math.abs(Mth.wrapDegrees(angle - s[1]));
+		if (off > (linear() ? TelescopicBoomMath.RESNAP : resnap)) {
 			angle = clamp(s[1]);
+			prevAngle = angle;
 		}
 	}
 
@@ -278,7 +347,7 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	}
 
 	public void setSlew(float dps) {
-		if (boom()) {
+		if (linear()) {
 			this.slew = TelescopicBoomMath.clampSlew(dps);
 			return;
 		}
@@ -286,7 +355,7 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	}
 
 	public void setLimits(float minDeg, float maxDeg) {
-		if (boom()) {
+		if (linear()) {
 			float[] lim = TelescopicBoomMath.clampLimits(minDeg, maxDeg, reach);
 			this.min = lim[0];
 			this.max = lim[1];
@@ -313,9 +382,15 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	public void snapTo(float deg) {
 		this.angle = clamp(deg);
 		this.target = this.angle;
+		this.prevAngle = this.angle;
 	}
 
 	public void holdFrozen() {
+		prevAngle = angle;
+		if (hoist) {
+			// the entity's turn is the plumb angle, set by the tree tick
+			return;
+		}
 		ControlledContraptionEntity e = entity.get();
 		if (e != null && e.isAlive()) {
 			e.setAngle(angle);
@@ -323,10 +398,11 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	}
 
 	public void tickServo() {
-		if (boom()) {
+		prevAngle = angle;
+		if (linear()) {
 			angle = TelescopicBoomMath.step(angle, target, slew, min, max, forwardLimit);
 			forwardLimit = Float.POSITIVE_INFINITY;
-			ControlledContraptionEntity e = entity.get();
+			ControlledContraptionEntity e = hoist ? null : entity.get();
 			if (e != null && e.isAlive()) {
 				e.setAngle(angle);
 			}
@@ -353,7 +429,7 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 	}
 
 	private float clamp(float deg) {
-		if (boom()) {
+		if (linear()) {
 			return Mth.clamp(deg, min, max);
 		}
 		if ((max - min) < 359.0F) {

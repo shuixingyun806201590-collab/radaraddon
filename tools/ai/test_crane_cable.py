@@ -216,7 +216,7 @@ check(all(-16 <= v <= 32 for el in hm["elements"] for v in el["from"] + el["to"]
 check(not any(el["from"][1] < 9 and el["to"][1] > 3 and el["to"][2] <= -5 for el in hm["elements"]),
       "open below the front of the drum (where the hook rope drops)")
 hb = json.loads((RES / "assets/radaraddon/blockstates/crane_boom_head.json").read_text(encoding="utf-8"))
-check(len(hb["variants"]) == 4, "boom head blockstate: 4 horizontal facings")
+check(len(hb["variants"]) == 8, "boom head blockstate: 4 horizontal facings x hook (BOOM-3)")
 for p in ("assets/radaraddon/models/item/crane_boom_head.json", "data/radaraddon/loot_tables/blocks/crane_boom_head.json",
           "data/radaraddon/recipes/crane_boom_head.json"):
     check((RES / p).exists(), "resource " + p)

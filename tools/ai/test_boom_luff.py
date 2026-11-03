@@ -132,7 +132,7 @@ check("BoomLuffHingeBlock.isHinge(state)" in body(OPS, "public static Direction 
 check("kind == OrdinanceTelNestHub.KIND_LUFF" in body(OPS, "static boolean structural(int kind) {"), "spawn / peel sites take hinges like turrets")
 st = body(OPS, "private static void spawnTel(")
 check("hub.kind == OrdinanceTelNestHub.KIND_LUFF" in st and "ctrl.makeLuff();" in st
-      and "hub.kind == OrdinanceTelNestHub.KIND_LUFF ? luffAxis(hub.face) : hub.face.getAxis()" in st,
+      and "hub.kind == OrdinanceTelNestHub.KIND_LUFF ? luffAxis(hub.face)" in st and ": hoist ? hoistAxis(oc, hub.localPos) : hub.face.getAxis()" in st,
       "a hinge's level turns about the pin (horizontal, across the boom) and is marked luffing")
 ns = body(OPS, "public static Vec3 nestSeat(")
 check("luffFace(lc)" in ns and "luffArm(luff)" in ns and "VecHelper.rotate(d, lc.getAngle(partialTicks), lc.getRotationAxis())" in ns,
@@ -164,7 +164,7 @@ check("axis.cross(arm).y" in us and "host.applyRotation(" in us, "up = sign of (
 mk = body(CTRL, "public void makeLuff() {")
 check("LUFF_SLEW" in mk and "-LUFF_LIMIT, LUFF_LIMIT" in mk and "min == -180.0F && max == 180.0F" in mk,
       "defaults +-80 deg, 15 deg/s, saved values kept")
-check("LUFF_UP = 6, LUFF_DOWN = 7, LUFF_HOLD = 8" in GUN and 'PROTOCOL = "12"' in EXT, "luff actions 6/7/8 on ext protocol 12")
+check("LUFF_UP = 6, LUFF_DOWN = 7, LUFF_HOLD = 8" in GUN and re.search(r'PROTOCOL = "1[2-9]"', EXT) is not None, "luff actions 6/7/8 on ext protocol 12 or later")
 act = body(GUN, "public static void action(ServerPlayer p, int action) {")
 check("driveLuffs(root, dir)" in act and "root(p.getVehicle())" in act, "luff keys only reach the structure the sender rides")
 check("driveLuffs(parent, 0)" in GUN and "LUFF_KEY" in body(GUN, "public static void tick(OrdinanceTelBlockEntity tel) {"),

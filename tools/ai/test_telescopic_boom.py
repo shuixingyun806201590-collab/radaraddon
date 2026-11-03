@@ -374,7 +374,7 @@ check(centre_misses > 0, "the centre-only probe (C1) misses such cells on a turn
 check(cells(face_points(0.5, 0.5, 0.0, SAMPLES)) == {(0, 0)}, "axis-aligned face on a cell centre: all samples in that one cell (assembly pose unchanged)")
 
 # ---- 5 source contracts ------------------------------------------------------------------------------------------------
-check("KIND_BOOM = 4" in HUB and "kind != KIND_BOOM && face != null" in HUB, "hub kind 4, never a yaw axis")
+check("KIND_BOOM = 4" in HUB and "kind != KIND_BOOM && kind != KIND_HOIST && face != null" in HUB, "hub kind 4, never a yaw axis")
 cut = body(OPS, "public static Direction cutFace(BlockState state) {")
 check("TelescopicBoomBlock.isTip(state)" in cut, "only the boom tip has a cut face (sections behind are plain blocks)")
 check("TelescopicBoomBlock.isTip(state)" in body(OPS, "public static int kindOf(BlockState state) {"), "kindOf: tip -> KIND_BOOM")
@@ -405,7 +405,10 @@ bs = body(OPS, "private static void boomServer(")
 check("ctrl.stopHere()" in bs and "ctrl.setForwardLimit(angle)" in bs, "blocked: stop and drop the rest of the travel")
 check("atAssemblyPose(host, tip)" in bs and "% 4L == 0L" in bs, "redstone only at the assembly pose, every 4 ticks")
 check("warnOnce(\"boom tick\", t)" in bs, "boom tick failures are logged once, not swallowed")
-bb = body(OPS, "static boolean boomBlocked(")
+# BOOM-3: the probe body is shared with the hoist (blockedAlong); boomBlocked passes the boom direction in the world
+bb = body(OPS, "static boolean boomBlocked(") + body(OPS, "static boolean blockedAlong(")
+check("return blockedAlong(world, host, child, host.applyRotation(Vec3.atLowerCornerOf(travel.getNormal()), 1.0F).normalize()," in OPS,
+      "boom probes along the boom's world direction")
 check("getCollisionShape(world, at).isEmpty()" in bb and "!world.isLoaded(at)" in bb, "world blocks with collision / unloaded chunks block")
 check("!ours.contains(e)" in bb and "tree(root)" in bb, "other Create structures block, the own tree does not")
 check("TelescopicBoomMath.PROBE" in bb and "movers.addAll(tree(child))" in bb, "everything riding the boom level is probed too")

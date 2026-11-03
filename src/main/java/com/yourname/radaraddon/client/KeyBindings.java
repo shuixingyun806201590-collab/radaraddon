@@ -271,6 +271,20 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
+    /** 坐在转台结构座椅上：吊钩 起升 / 下放（BOOM-3，按住动、松开停） */
+    public static final KeyMapping TEL_HOIST_UP = new KeyMapping(
+            "key.radaraddon.tel_hoist_up",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_R,
+            "key.categories.radaraddon"
+    );
+    public static final KeyMapping TEL_HOIST_DOWN = new KeyMapping(
+            "key.radaraddon.tel_hoist_down",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_L,
+            "key.categories.radaraddon"
+    );
+
     /** 武器跟随视角（用户 10-22，战雷/战舰世界式）：B 跟随自己最新在飞的导弹/炸弹，再按返回；Shift+B 开关发射后自动跟随。 */
     public static final KeyMapping WEAPON_CAM = new KeyMapping(
             "key.radaraddon.weapon_cam",
@@ -314,6 +328,8 @@ public class KeyBindings {
         event.register(TEL_BOOM_IN);
         event.register(TEL_LUFF_UP);
         event.register(TEL_LUFF_DOWN);
+        event.register(TEL_HOIST_UP);
+        event.register(TEL_HOIST_DOWN);
         event.register(WEAPON_CAM);
         event.register(WORLD_MAP);
         event.register(AI_ISLAND);
