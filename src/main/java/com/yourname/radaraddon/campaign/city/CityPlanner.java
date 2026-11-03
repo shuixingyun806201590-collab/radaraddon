@@ -37,7 +37,25 @@ public final class CityPlanner {
         this.sea = t.seaLevel();
         this.rng = new Random(seed);
         this.plan = new CityPlan(cx, cz, p.radius);
+        // CITY-9: the town's own character, from its seed on a stream of its own (the street and lot draws stay as they were)
+        this.drng = new Random(seed * 0x5DEECE66DL + 0x9E3779B9L);
+        int n = CityAngled.PALETTES.length;
+        palOrder = new int[n];
+        for (int k = 0; k < n; k++) palOrder[k] = k;
+        for (int k = n - 1; k > 0; k--) { int j = drng.nextInt(k + 1), t0 = palOrder[k]; palOrder[k] = palOrder[j]; palOrder[j] = t0; }
+        // the 1930s white is a district's, never among a town's two main colours; the main colour mostly a brick (Rotterdam was brick)
+        for (int k = 0; k < 2; k++) if (palOrder[k] == 7) { palOrder[k] = palOrder[n - 1]; palOrder[n - 1] = 7; }
+        java.util.Set<Integer> brick = java.util.Set.of(0, 1, 2, 5, 8);
+        if (!brick.contains(palOrder[0]) && drng.nextDouble() < 0.8)
+            for (int k = 1; k < n; k++) if (brick.contains(palOrder[k])) { int t0 = palOrder[0]; palOrder[0] = palOrder[k]; palOrder[k] = t0; break; }
+        favRoof = drng.nextInt(4);                                            // stepped, spout, neck or bell
+        plan.character = CityAngled.PALETTES[palOrder[0]][0] + "/" + CityAngled.PALETTES[palOrder[1]][0] + " " + CityAngled.ROOFS[favRoof];
     }
+
+    /** CITY-9: designs, the town's palettes in order of preference (the first ~45 %, the second ~25 %), its favourite gable. */
+    private final Random drng;
+    private final int[] palOrder;
+    private final int favRoof;
 
     /** {@code entry}: direction (radians, atan2(dz, dx)) from the centre to where the road arrives. */
     public static CityPlan plan(CityTerrain t, CityParams p, int cx, int cz, double entry, long seed) {
@@ -66,7 +84,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 11;  // CITY-8: river towns laid out along the river (rows, lanes, bridges), houses turned to their streets
+    public static final int VERSION = 12;  // CITY-9: turned houses by design and district, a town character, no repeated neighbours, windmill and water tower
 
     private void run(double entry) {
         ponds();
@@ -101,6 +119,8 @@ public final class CityPlanner {
             havenAlong(quays, hw);
         }
         else if (!p.mut(CityParams.MUT_NO_WATERFRONT)) waterfronts(hw, quays, far);
+        placeSpecial(1, hw);                                     // CITY-9: a tower mill and a water tower, before the houses take the frontage
+        placeSpecial(2, hw);
         if (riverTown && !p.mut(CityParams.MUT_NO_LANDMARKS)) {
             // CITY-8 river towns: the landmarks first (compass lots, where a straight enough stretch has room), before the turned
             // houses fill the street walls
@@ -2769,6 +2789,7 @@ public final class CityPlanner {
         boolean along = riverTown;
         for (int s = -1; s <= 1; s += 2) {
             int i = 6;                                      // i: where the next lot's near edge starts along the street
+            String prevType = null;                         // CITY-9: the template last placed on this side (not again next to it)
             while (i < st.n() - 6) {
                 // CITY-8 (user 11-03 "学习一下那种mc斜着线不同角度的房子怎么建"): where the street runs off the compass, a house turned to it
                 if (landmarksOnly && landmark(st, i, main, harbour, centre, true) == null) { i += 2; continue; }
@@ -2788,6 +2809,8 @@ public final class CityPlanner {
                 String forced = landmark(st, i, main, harbour, centre, infill);   // CITY-8: the infill pass tries the landmarks still missing too
                 for (int attempt = 0; attempt < (landmarksOnly ? 1 : (infill ? 8 : 3) + (forced != null ? 1 : 0)) && rect == null; attempt++) {   // a landmark's try is extra
                 type = attempt == 0 && forced != null ? forced : CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
+                if (p.mut(CityParams.MUT_MONOTONE) && prevType != null && forced == null) type = prevType;
+                else for (int re = 0; re < 3 && type.equals(prevType) && !(attempt == 0 && forced != null); re++) type = CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
                 w = CityHouses.width(type);
                 ci = i + (along ? (int) Math.round((w / 2) / f0) : w / 2);   // its centre: lots of different widths meet edge to edge
                 if (ci >= st.n() - 6) { overflow = attempt == 0 && !infill; if (infill) continue; break; }
@@ -2842,6 +2865,7 @@ public final class CityPlanner {
                     int[] door = CityHouses.door(type, rect, facing, p.mut(CityParams.MUT_DOOR_BACK));
                     plan.houses.add(new CityPlan.House(type, rect, floor, facing, door[0], floor + door[4], door[1], door[2], door[3], height));
                     placed(type);
+                    prevType = type;
                     // CITY-4 density: terraced houses (row, townhouse, shop) share their side walls, the rest keep a gap
                     double f1 = along ? Math.max(0.7, Math.max(Math.abs(st.dx[ci]), Math.abs(st.dz[ci]))) : 1;
                     i = ci + (along ? (int) Math.ceil((w - w / 2) / f1) : (w - w / 2)) + (terrace ? 0 : 1 + rng.nextInt(2));
@@ -2971,19 +2995,156 @@ public final class CityPlanner {
                     for (int y = floor; y <= Math.max(ground, floor) + 2; y++) plan.set(x, y, z, CityPlan.AIR);
                     h.put(c, floor - 1); fixed.put(c, floor - 1); taken.add(c); lots.add(c); plan.lots.add(c); angledLots.add(c);
                 }
-                int floors = harbour ? 3 + rng.nextInt(2) : main ? 3 + rng.nextInt(2) : 2 + rng.nextInt(2);
-                int style = rng.nextInt(CityAngled.STYLES.length);
-                boolean gable = width <= 8 || rng.nextInt(3) > 0;
-                boolean shop = main && rng.nextInt(3) > 0;
-                int height = CityAngled.build(plan, f, cells, floor, facing, dx, dz, floors, style, gable, shop);
+                CityAngled.Design dz0 = design(width, st, ci, main, harbour, s);
+                int height = CityAngled.build(plan, f, cells, floor, facing, dx, dz, dz0);
                 int[] rect = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
                 for (long c : cells) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); rect[0] = Math.min(rect[0], x); rect[1] = Math.min(rect[1], z); rect[2] = Math.max(rect[2], x); rect[3] = Math.max(rect[3], z); }
-                String type = "angled:" + CityAngled.STYLES[style][0] + (gable ? "-gable" : "-cornice");
+                String type = "angled:" + dz0.name();
                 plan.houses.add(new CityPlan.House(type, rect, floor, facing, dx, floor, dz, ox, oz, height, cells));
                 return width + slide;
             }
         }
         return 0;
+    }
+
+    /** The last turned house's design on each street side (CITY-9: the next one differs). */
+    private final Map<String, CityAngled.Design> lastDesign = new HashMap<>();
+
+    /**
+     * CITY-9 (user 11-03 "继续升级 提高要求 需要更多多样化"): a turned house's design by its district - the quay (warehouses,
+     * merchant houses), the main street and the core (shops, merchant houses, tall gables), the inner ring (houses, 19th-century
+     * flats), the outskirts (low houses, 1930s rows, villas) - in the town's palettes and favourite gable, never the same palette
+     * and roof as the house before it on this side of the street.
+     */
+    private CityAngled.Design design(int width, CityPlan.Street st, int ci, boolean main, boolean harbour, int side) {
+        if (p.mut(CityParams.MUT_MONOTONE)) return new CityAngled.Design("house", 0, CityAngled.STEPPED, CityAngled.HOME, 0, 3, 3, 0);
+        double r = Math.hypot(st.x[ci] - cx, st.z[ci] - cz) / p.radius;
+        String district = harbour ? "quay" : main || r < 0.35 ? "core" : r < 0.65 ? "inner" : "outer";
+        String key = System.identityHashCode(st) + ":" + side;
+        CityAngled.Design prev = lastDesign.get(key), out = null;
+        for (int tries = 0; tries < 6; tries++) {
+            out = pickDesign(width, district);
+            if (prev == null || prev.palette != out.palette || prev.roof != out.roof) break;
+        }
+        lastDesign.put(key, out);
+        return out;
+    }
+
+    private CityAngled.Design pickDesign(int width, String district) {
+        double x = drng.nextDouble();
+        String type;
+        switch (district) {
+            case "quay": type = width >= 9 ? "warehouse" : x < 0.6 ? "merchant" : "shop"; break;
+            case "core": type = width >= 9 ? (x < 0.5 ? "flats" : "shop") : x < 0.45 ? "shop" : x < 0.8 ? "merchant" : "house"; break;
+            case "inner": type = width >= 9 ? (x < 0.6 ? "flats" : x < 0.8 ? "villa" : "modern") : x < 0.55 ? "house" : x < 0.75 ? "merchant" : x < 0.9 ? "shop" : "modern"; break;
+            default: type = width >= 9 ? (x < 0.4 ? "villa" : x < 0.8 ? "modern" : "flats") : x < 0.55 ? "house" : x < 0.85 || width < 7 ? "modern" : "villa";
+        }
+        int roof, ground, floors, bay = 2 + drng.nextInt(2), lintel = drng.nextInt(3), wood = drng.nextInt(3);
+        int fav = drng.nextDouble() < 0.4 ? favRoof : drng.nextInt(4);           // stepped, spout, neck, bell: the town's favourite often
+        switch (type) {
+            case "merchant": roof = fav; ground = drng.nextDouble() < 0.25 ? CityAngled.LOADING : drng.nextBoolean() ? CityAngled.HOME : CityAngled.SHOP; floors = 3 + drng.nextInt(3); break;
+            case "shop": roof = drng.nextDouble() < 0.7 ? fav : CityAngled.CORNICE; ground = CityAngled.SHOP; floors = 3 + drng.nextInt(2); break;
+            case "house": roof = new int[]{fav, CityAngled.POINT, CityAngled.CORNICE, CityAngled.SPOUT}[drng.nextInt(4)]; ground = drng.nextBoolean() ? CityAngled.HOME : CityAngled.PORCH; floors = 2 + drng.nextInt(2); break;
+            case "warehouse": roof = new int[]{CityAngled.POINT, CityAngled.HIPPED, CityAngled.CORNICE}[drng.nextInt(3)]; ground = CityAngled.LOADING; floors = 4 + drng.nextInt(2); bay = 2; lintel = 2 - drng.nextInt(2) * 2; break;
+            case "flats": roof = drng.nextBoolean() ? CityAngled.CORNICE : CityAngled.MANSARD; ground = drng.nextBoolean() ? CityAngled.HOME : CityAngled.PORCH; floors = 3 + drng.nextInt(2); break;
+            case "villa": roof = CityAngled.HIPPED; ground = CityAngled.PORCH; floors = 2; break;
+            default: roof = CityAngled.FLAT; ground = drng.nextBoolean() ? CityAngled.HOME : CityAngled.PORCH; floors = 2 + drng.nextInt(2);
+        }
+        // palette: the town's first (45 %), second (25 %) or any; warehouses in brick, clinker or stone; the 1930s mostly white
+        double y = drng.nextDouble();
+        int palette = y < 0.45 ? palOrder[0] : y < 0.7 ? palOrder[1] : palOrder[2 + drng.nextInt(palOrder.length - 2)];
+        if (type.equals("warehouse") && palette != 0 && palette != 5 && palette != 6) palette = new int[]{0, 5, 6}[drng.nextInt(3)];
+        if (type.equals("modern")) palette = drng.nextDouble() < 0.6 ? 7 : new int[]{2, 3, 4}[drng.nextInt(3)];
+        else if (palette == 7) palette = palOrder[0] == 7 ? 0 : palOrder[0];
+        return new CityAngled.Design(type, palette, roof, ground, lintel, bay, floors, wood);
+    }
+
+    /**
+     * CITY-9 landmarks on round plans (any angle): 1 a tower mill on the outskirts (sails clear of the water, of every block
+     * already standing at their height, and of the town's edge), 2 a water tower between the core and the outskirts. Beside a
+     * street where the ground is free, its door on the street; before the houses (after them no frontage was left for it).
+     */
+    private final Map<String, Integer> SPWHY = new java.util.TreeMap<>();
+    private final List<double[]> specials = new ArrayList<>();
+
+    private boolean placeSpecial(int kind, int hw) {
+        if (p.mut(CityParams.MUT_NO_LANDMARKS)) return false;
+        int w = hw + p.pavement;
+        double rad = kind == 1 ? 5.7 : 4.7, body = kind == 1 ? 4.6 : 3.1;
+        double rMin = kind == 1 ? 0.5 : 0.3, rMax = kind == 1 ? 1.0 : 0.65;
+        List<CityPlan.Street> order = new ArrayList<>(plan.streets);
+        if (kind == 1) java.util.Collections.reverse(order);      // the mill out on the streets laid last (the outskirts)
+        for (CityPlan.Street st : order)
+            for (int i = 8; i < st.n() - 8; i += 3)
+                for (int s = -1; s <= 1; s += 2) {
+                    double r0 = Math.hypot(st.x[i] - cx, st.z[i] - cz) / p.radius;
+                    if (r0 < rMin || r0 > rMax) continue;
+                    double tl = Math.hypot(st.dx[i], st.dz[i]), nx = -st.dz[i] / tl * s, nz = st.dx[i] / tl * s;
+                    double ccx = st.x[i] + nx * (w + 1.5 + rad), ccz = st.z[i] + nz * (w + 1.5 + rad);
+                    if (Math.hypot(ccx - cx, ccz - cz) + (kind == 1 ? 10 : rad) > p.radius + 4) continue;
+                    boolean apart = true;                               // landmarks spread over the town
+                    for (double[] o : specials) if (Math.hypot(o[0] - ccx, o[1] - ccz) < 40) apart = false;
+                    if (!apart) continue;
+                    Integer lev = plan.street.get(CityPlan.cell((int) Math.round(st.x[i] + nx * w), (int) Math.round(st.z[i] + nz * w)));
+                    if (lev == null) continue;
+                    Set<Long> cells = new HashSet<>();
+                    boolean ok = true;
+                    for (int x = (int) Math.floor(ccx - rad) - 1; x <= ccx + rad + 1 && ok; x++)
+                        for (int z = (int) Math.floor(ccz - rad) - 1; z <= ccz + rad + 1 && ok; z++) {
+                            if (Math.hypot(x + 0.5 - ccx, z + 0.5 - ccz) > rad) continue;
+                            long c = CityPlan.cell(x, z);
+                            int gr = g(x, z);
+                            String why = !inside(x, z) ? "edge" : wet(x, z) ? "wet" : lots.contains(c) ? "lot" : plan.street.containsKey(c) ? "street" : taken.contains(c) ? "taken" : gr - lev > p.maxCut - 1 || lev - gr > p.maxFill - 1 ? "relief" : null;
+                            for (int[] d : CityAngled.STEP) if (why == null && lots.contains(CityPlan.cell(x + d[0], z + d[1]))) why = "ring";
+                            if (why != null) { ok = false; SPWHY.merge(why, 1, Integer::sum); }
+                            cells.add(c);
+                        }
+                    if (!ok) continue;
+                    int facing = facing(nx, nz);
+                    int[] step = CityAngled.STEP[facing];
+                    int floor = lev + 1;
+                    if (kind == 1) {                                   // the sails: over dry ground, nothing standing at their height
+                        boolean clear = true;
+                        int hy = floor + 16;
+                        for (long c : CityAngled.sailCells(ccx, ccz, step[0], step[1])) {
+                            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                            if (water(x, z) || !inside(x, z)) clear = false;
+                            for (int y = hy - 9; y <= hy + 9 && clear; y++) { String b = plan.get(x, y, z); if (b != null && !CityPlan.AIR.equals(b) && !cells.contains(c)) clear = false; }
+                        }
+                        if (!clear) continue;
+                    }
+                    // the door on the body's side toward the street, a path from it to the pavement
+                    int dx = (int) Math.floor(ccx - nx * (body - 0.5)), dz = (int) Math.floor(ccz - nz * (body - 0.5));
+                    List<Long> path = new ArrayList<>();
+                    int ox = dx + step[0], oz = dz + step[1];
+                    Integer ol = null;
+                    for (int k = 0; k < 8; k++) {
+                        ol = plan.street.get(CityPlan.cell(ox, oz));
+                        if (ol != null) break;
+                        long pc = CityPlan.cell(ox, oz);
+                        if (!cells.contains(pc) && (taken.contains(pc) || lots.contains(pc) || wet(ox, oz))) break;
+                        path.add(pc);
+                        ox += step[0]; oz += step[1];
+                    }
+                    if (ol == null || Math.abs(ol - lev) > 1) continue;
+                    for (long pc : path) { cells.remove(pc); pave(pc, lev); }
+                    int outX = dx + step[0], outZ = dz + step[1];
+                    for (long c : cells) {
+                        int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), ground = g(x, z);
+                        for (int y = ground + 1; y < floor - 1; y++) plan.set(x, y, z, "minecraft:stone_bricks");
+                        for (int y = floor; y <= Math.max(ground, floor) + 2; y++) plan.set(x, y, z, CityPlan.AIR);
+                        h.put(c, floor - 1); fixed.put(c, floor - 1); taken.add(c); lots.add(c); plan.lots.add(c);
+                    }
+                    int height = kind == 1 ? CityAngled.windmill(plan, cells, ccx, ccz, floor, facing, dx, dz, step[0], step[1]) : CityAngled.waterTower(plan, cells, ccx, ccz, floor, facing, dx, dz);
+                    int[] rect = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+                    for (long c : cells) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); rect[0] = Math.min(rect[0], x); rect[1] = Math.min(rect[1], z); rect[2] = Math.max(rect[2], x); rect[3] = Math.max(rect[3], z); }
+                    plan.houses.add(new CityPlan.House(kind == 1 ? "angled:windmill" : "angled:watertower", rect, floor, facing, dx, floor, dz, outX, outZ, height, cells));
+                    specials.add(new double[]{ccx, ccz});
+                    plan.log.add((kind == 1 ? "windmill" : "water tower") + " at " + (int) (ccx - cx) + "," + (int) (ccz - cz));
+                    return true;
+                }
+        plan.log.add("no room for a " + (kind == 1 ? "windmill" : "water tower") + " " + SPWHY);
+        return false;
     }
 
     /** Front direction of a lot whose outward normal from the street is (nx, nz): 0 N, 1 E, 2 S, 3 W (it looks back at the street). */

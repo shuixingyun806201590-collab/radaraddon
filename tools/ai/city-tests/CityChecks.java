@@ -98,9 +98,14 @@ public final class CityChecks {
         return s == null || s.equals(CityPlan.AIR);
     }
 
+    /** CITY-9: the scenes with a windmill, a water tower. */
+    static final java.util.Set<String> mills = new java.util.TreeSet<>(), towers = new java.util.TreeSet<>();
+
     static void run(CityParams p, File previews) throws Exception {
         siting(p, p.mutation == MUT_SITE_IGNORE_AVOID);
         cityThree(p);
+        mills.clear();
+        towers.clear();
         for (Scene s0 : scenes()) {
             Scene s = s0;
             if (System.getenv("CITY_ONLY") != null && !java.util.Arrays.asList(System.getenv("CITY_ONLY").split(",")).contains(s.name)) continue;   // dev: some scenes only
@@ -114,6 +119,16 @@ public final class CityChecks {
             System.out.printf("%-8s radius %3d streets %2d houses %3d blocks %7d street cells %6d  %d ms  %s%n", s.name, sp.radius, plan.streets.size(), plan.houses.size(), plan.size(), plan.street.size(), ms, String.join("; ", plan.log));
             if (previews != null) CityPreview.render(s, plan, new File(previews, "city1-" + s.name));
         }
+        if (System.getenv("CITY_ONLY") != null) return;
+        // CITY-9 landmarks on round plans, and towns of their own character: the same river site with two seeds differs
+        check(mills.size() >= 2 && towers.size() >= 1, "CITY-9 a windmill in 2+ scenes " + mills + ", a water tower in 1+ " + towers);
+        Scene rs = null;
+        for (Scene s0 : scenes()) if (s0.name.equals("mc-river")) rs = s0;
+        CityParams rp = p.copy();
+        rp.radius = CitySiting.radius(rs, rs.cx, rs.cz, p.radius);
+        String c1 = CityPlanner.plan(rs, rp, rs.cx, rs.cz, rs.entry, 1234).character, c2 = CityPlanner.plan(rs, rp, rs.cx, rs.cz, rs.entry, 98765).character;
+        System.out.println("  mc-river character with seed 1234: " + c1 + ", with seed 98765: " + c2);
+        check(!c1.equals(c2), "CITY-9 a town's character follows its seed (mc-river: '" + c1 + "' vs '" + c2 + "')");
     }
 
     /** Share of the cells just beyond each street's pavements (dry, inside the town, not another street) that are lots. */
@@ -142,6 +157,32 @@ public final class CityChecks {
         return all == 0 ? 0 : (double) built / all;
     }
 
+    /** {distinct designs, identical neighbour pairs, neighbour pairs, distinct heights, height max - min} of a town's houses. */
+    static int[] diversity(CityPlan plan) {
+        java.util.Map<Long, Integer> owner = new java.util.HashMap<>();
+        java.util.List<CityPlan.House> hs = plan.houses;
+        for (int k = 0; k < hs.size(); k++) {
+            CityPlan.House h = hs.get(k);
+            for (int x = h.rect[0]; x <= h.rect[2]; x++) for (int z = h.rect[1]; z <= h.rect[3]; z++) { long c = CityPlan.cell(x, z); if (h.cells == null || h.cells.contains(c)) owner.put(c, k); }
+        }
+        java.util.Set<Long> pairs = new java.util.HashSet<>();
+        int same = 0;
+        for (java.util.Map.Entry<Long, Integer> e : owner.entrySet()) {
+            int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey());
+            for (int[] d : new int[][]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {2, 0}, {0, 2}, {-2, 0}, {0, -2}}) {   // touching or a gap of one
+                Integer o = owner.get(CityPlan.cell(x + d[0], z + d[1]));
+                if (o == null || o.equals(e.getValue())) continue;
+                int a = Math.min(o, e.getValue()), b = Math.max(o, e.getValue());
+                if (pairs.add((long) a * 100000 + b) && hs.get(a).type.equals(hs.get(b).type)) same++;
+            }
+        }
+        java.util.Set<String> designs = new java.util.HashSet<>();
+        java.util.Set<Integer> heights = new java.util.TreeSet<>();
+        for (CityPlan.House h : hs) { designs.add(h.type); heights.add(h.height); }
+        int spread = heights.isEmpty() ? 0 : ((java.util.TreeSet<Integer>) heights).last() - ((java.util.TreeSet<Integer>) heights).first();
+        return new int[]{designs.size(), same, pairs.size(), heights.size(), spread};
+    }
+
     static void gates(Scene s, CityParams p, CityPlan plan) {
         String n = s.name;
         check(!plan.streets.isEmpty() && plan.houses.size() >= (n.equals("plain") ? 20 : 8), n + ": a town (streets " + plan.streets.size() + ", houses " + plan.houses.size() + ")");
@@ -157,6 +198,24 @@ public final class CityChecks {
         System.out.printf("  %s frontage built %.0f%%%n", n, front * 100);
         double needFront = n.equals("plain") ? 0.65 : n.startsWith("mc-") ? 0.45 : 0.55;   // CITY-8: real terrain (rivers, hills, puddles) gets 45%
         check(front >= needFront, n + ": CITY-7 street walls: frontage built " + Math.round(front * 100) + "% (plain >= 65%, real terrain >= 45%, others >= 55%; winding streets gave 13-36%)");
+        // CITY-9 (user 11-03 "继续升级 提高要求 需要更多多样化"): variety - designs, identical neighbours, heights
+        int[] div = diversity(plan);
+        System.out.printf("  %s variety: %d designs, %d of %d neighbour pairs identical, %d heights (spread %d), character %s%n", n, div[0], div[1], div[2], div[3], div[4], plan.character);
+        boolean riverTown = plan.log.stream().anyMatch(l -> l.startsWith("river town"));
+        check(div[1] * 20 <= div[2] && div[0] >= (riverTown ? 40 : 45), n + ": CITY-9 variety: identical neighbours " + div[1] + " of " + div[2] + " pairs (<= 5%), " + div[0] + " designs (" + (riverTown ? "river towns >= 40" : ">= 45") + ")");
+        if (riverTown) {
+            // the turned houses: gables and roofs, ground floors, palettes, storeys (name type.palette.roof.ground.lintel.bay.floors.wood)
+            java.util.Set<String> roofs = new java.util.TreeSet<>(), grounds = new java.util.TreeSet<>(), pals = new java.util.TreeSet<>(), floors = new java.util.TreeSet<>();
+            for (CityPlan.House hh : plan.houses) {
+                if (!hh.type.startsWith("angled:")) continue;
+                String[] f = hh.type.substring(7).split("\\.");
+                if (f.length < 8) continue;
+                pals.add(f[1]); roofs.add(f[2]); grounds.add(f[3]); floors.add(f[6]);
+            }
+            System.out.printf("  %s turned houses: roofs %s, ground floors %s, palettes %s, storeys %s%n", n, roofs, grounds, pals, floors);
+            check(roofs.size() >= 6 && grounds.size() >= 3 && pals.size() >= 6 && floors.size() >= 4, n + ": CITY-9 turned houses of many kinds: " + roofs.size() + " gables/roofs (>= 6), " + grounds.size() + " ground floors (>= 3), " + pals.size() + " palettes (>= 6), " + floors.size() + " storey counts (>= 4)");
+        }
+        for (CityPlan.House hh : plan.houses) { if (hh.type.equals("angled:windmill")) mills.add(n); if (hh.type.equals("angled:watertower")) towers.add(n); }
         // CITY-7 landmarks and infrastructure (user 11-03 "没有地标建筑教堂 公园之类的 功能性建筑电车站 电车轨道 工厂", "路边和街角的小细节")
         java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
         for (CityPlan.House hh : plan.houses) kinds.merge(hh.type.startsWith("angled:") ? "angled" : CityTemplates.get(Integer.parseInt(hh.type.split(":")[1])).kind, 1, Integer::sum);   // CITY-8: houses turned to a street at an angle
@@ -460,8 +519,8 @@ public final class CityChecks {
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
         if (System.getenv("CITY_ONLY") != null) { System.out.println("production (some scenes): checks=" + checks + " failed=" + failed); System.exit(failed == 0 ? 0 : 1); }
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

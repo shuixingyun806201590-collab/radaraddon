@@ -15,3 +15,6 @@ python tools/ai/mc-render/mc_render.py --assets <client.jar> --blocks blocks.txt
 - **数据来源**：
   - 城镇：`CITY_BLOCKS=<dir> python tools/ai/city_checks.py` 导出 `city1-*-blocks.txt.gz`；
   - 模板街景：`python tools/ai/city_kit.py --dump <dir> [--pick kind:a:b]`。
+  - 斜房样板街（CITY-9）：`com.yourname.radaraddon.campaign.city.CityShowcase <out.txt.gz>`。
+    - 一条 30° 斜街，两侧依次是各种山墙/屋顶、底层和材料，外加风车和水塔；
+    - 类路径同 `city_checks.py` 编译出的目录加 `src/main/resources`。

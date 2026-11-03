@@ -44,6 +44,9 @@ public final class CityPlan {
     }
 
     /** A street centreline sampled every block: x, z, unit direction, paved level; kind 0 main, 1 side. */
+    /** CITY-9: the town's character (its main and second palette, its favourite gable), for the checks and the log. */
+    public String character = "";
+
     public static final class Street {
         public final int kind;
         public final double[] x, z, dx, dz;

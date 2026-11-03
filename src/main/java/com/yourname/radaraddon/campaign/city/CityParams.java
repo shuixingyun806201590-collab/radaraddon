@@ -36,7 +36,9 @@ public final class CityParams {
             /** CITY-7: no landmarks or infrastructure (church, park, tram line and stops, factories, street-corner details). */
             MUT_NO_LANDMARKS = 13,
             /** CITY-8: no quays, barges or bridges: streets stop short of the water, a river splits the city (as before). */
-            MUT_NO_WATERFRONT = 14;
+            MUT_NO_WATERFRONT = 14,
+            /** CITY-9: every turned house of one design, templates repeated next to each other (no variety). */
+            MUT_MONOTONE = 15;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
 
