@@ -1071,8 +1071,9 @@ public final class OrdinanceTelNestOps {
 		BlockPos anchor = hub.worldPos.relative(hub.face);
 		child.setPos(anchor.getX(), anchor.getY(), anchor.getZ());
 		if (!boom) {
-			// a boom's level keeps a null axis: it never turns, its "angle" is the extension in blocks (PL-011)
-			child.setRotationAxis(hub.face.getAxis());
+			// a boom's level keeps a null axis: it never turns, its "angle" is the extension in blocks (PL-011).
+			// A luff hinge's level turns about the horizontal axis across the boom (the hinge pin), not the face axis.
+			child.setRotationAxis(hub.kind == OrdinanceTelNestHub.KIND_LUFF ? luffAxis(hub.face) : hub.face.getAxis());
 		}
 		ctrl.attach(child);
 		ctrl.snapTo(child.getAngle(1.0F));
@@ -1521,6 +1522,22 @@ public final class OrdinanceTelNestOps {
 		return ctrl != null && ctrl.luff() || luffHub(c) != null;
 	}
 
+	/** Luff axis for a hinge facing: the horizontal axis across the boom (the hinge pin). */
+	public static Direction.Axis luffAxis(Direction face) {
+		return face.getAxis() == Direction.Axis.Y ? Direction.Axis.X : face.getClockWise().getAxis();
+	}
+
+	/** The hinge facing (= the boom side) of a luff level, from its hinge block in the host; null if not a luff level. */
+	@Nullable
+	public static Direction luffFace(@Nullable ControlledContraptionEntity child) {
+		BlockPos hub = luffHub(child);
+		if (hub == null || !(child.getVehicle() instanceof AbstractContraptionEntity host) || host.getContraption() == null) {
+			return null;
+		}
+		StructureBlockInfo info = host.getContraption().getBlocks().get(hub);
+		return info == null ? null : com.yourname.radaraddon.crane.BoomLuffHingeBlock.facingOf(info.state());
+	}
+
 	/** Hinge block (host-local) a nested structure hangs on, if it is a boom luff hinge; null otherwise / host unknown. */
 	@Nullable
 	static BlockPos luffHub(@Nullable Entity child) {
@@ -1577,7 +1594,10 @@ public final class OrdinanceTelNestOps {
 			sum = sum.add(VecHelper.getCenterOf(l));
 		}
 		Vec3 centroid = sum.scale(1.0 / c.getContraption().getBlocks().size());
-		Vec3 arm = c.toGlobalVector(centroid, 1.0F).subtract(c.toGlobalVector(VecHelper.getCenterOf(BlockPos.ZERO), 1.0F));
+		BlockPos pin = luffHub(c);
+		Vec3 pivot = pin != null ? host.toGlobalVector(VecHelper.getCenterOf(pin), 1.0F)
+				: c.toGlobalVector(VecHelper.getCenterOf(BlockPos.ZERO), 1.0F);
+		Vec3 arm = c.toGlobalVector(centroid, 1.0F).subtract(pivot);
 		Direction.Axis ax = c.getRotationAxis();
 		Vec3 axis = host.applyRotation(new Vec3(ax == Direction.Axis.X ? 1 : 0, ax == Direction.Axis.Y ? 1 : 0,
 				ax == Direction.Axis.Z ? 1 : 0), 1.0F);
@@ -2587,6 +2607,14 @@ public final class OrdinanceTelNestOps {
 			inHost = inHost.add(Vec3.atLowerCornerOf(travel.getNormal())
 					.scale(((ControlledContraptionEntity) passenger).getAngle(partialTicks)));
 		}
+		Direction luff = passenger instanceof ControlledContraptionEntity lc ? luffFace(lc) : null;
+		if (luff != null && ((ControlledContraptionEntity) passenger).getRotationAxis() != null) {
+			// luff level: it turns about its own seat centre, so the seat itself swings round the hinge pin - together
+			// that is a turn about the hinge centre (the boom luffs at the hinge, user 11-03)
+			ControlledContraptionEntity lc = (ControlledContraptionEntity) passenger;
+			Vec3 f = Vec3.atLowerCornerOf(luff.getNormal());
+			inHost = inHost.subtract(f).add(VecHelper.rotate(f, lc.getAngle(partialTicks), lc.getRotationAxis()));
+		}
 		Vec3 center = parent.toGlobalVector(inHost, partialTicks);
 		if (passenger instanceof ControlledContraptionEntity) {
 			return center.subtract(0.5, 0.5, 0.5);
@@ -2870,6 +2898,12 @@ public final class OrdinanceTelNestOps {
 		if (ridingTel(n) && n.getVehicle() instanceof AbstractContraptionEntity host) {
 			place(host, rot, at);
 			BlockPos seat = seatOf(host, n);
+			Direction luff = n instanceof ControlledContraptionEntity lc ? luffFace(lc) : null;
+			if (seat != null && luff != null) {
+				// luff level: its seat swung round the hinge pin by its own (snapped) turn
+				BlockPos f = BlockPos.ZERO.relative(luff);
+				seat = seat.subtract(f).offset(apply(own, f));
+			}
 			int[] hr = rot.get(host);
 			at.put(n, at.get(host).offset(apply(hr, seat == null ? BlockPos.ZERO : seat)));
 			rot.put(n, mul(hr, own));

@@ -76,14 +76,40 @@ wrong = sum(1 for facing, ax in AX.items() for arm in ([(1, 0, 0), (-1, 0, 0)] i
             if rot(ax, 5, arm)[1] < 0)
 check(wrong == 4, "a fixed +angle = up would lower the boom in half of the builds (why the sign exists)")
 
+# ---- luff about the hinge centre = own turn about the seat + seat swung round the pin --------------------------------
+import random
+rnd = random.Random(3)
+worst = 0.0
+for _ in range(500):
+    ax = rnd.choice("xyz")
+    ang = rnd.uniform(-90, 90)
+    hinge = (rnd.randint(-5, 5) + 0.5, rnd.randint(-5, 5) + 0.5, rnd.randint(-5, 5) + 0.5)
+    fdir = rnd.choice([(1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)])
+    seat = tuple(h + d for h, d in zip(hinge, fdir))
+    local = (rnd.uniform(-4, 4), rnd.uniform(-4, 4), rnd.uniform(-4, 4))  # a point of the boom, relative to the seat centre
+    # nestSeat: seat - f + R f, then the child's own turn R about that point
+    swung = tuple(s_ - d + r for s_, d, r in zip(seat, fdir, rot(ax, ang, fdir)))
+    got = tuple(a + b for a, b in zip(swung, rot(ax, ang, local)))
+    # wanted: turn about the hinge centre
+    rel = tuple(s_ + l - h for s_, l, h in zip(seat, local, hinge))
+    want = tuple(h + r for h, r in zip(hinge, rot(ax, ang, rel)))
+    worst = max(worst, max(abs(a - b) for a, b in zip(got, want)))
+check(worst < 1e-9, f"seat swing + own turn = turn about the hinge centre (500 random poses, max err {worst:.1e})")
+
 # ---- source contracts -------------------------------------------------------------------------------------------------
 check("KIND_LUFF = 5" in HUB, "hub kind 5")
 check("BoomLuffHingeBlock.isHinge(state)" in body(OPS, "public static Direction cutFace(BlockState state) {")
       and "OrdinanceTelNestHub.KIND_LUFF" in body(OPS, "public static int kindOf(BlockState state) {"), "hinge is a hub, cut face = FACING")
 check("kind == OrdinanceTelNestHub.KIND_LUFF" in body(OPS, "static boolean structural(int kind) {"), "spawn / peel sites take hinges like turrets")
 st = body(OPS, "private static void spawnTel(")
-check("hub.kind == OrdinanceTelNestHub.KIND_LUFF" in st and "ctrl.makeLuff();" in st and "child.setRotationAxis(hub.face.getAxis());" in st,
-      "a hinge's level turns about the hinge axis and is marked luffing")
+check("hub.kind == OrdinanceTelNestHub.KIND_LUFF" in st and "ctrl.makeLuff();" in st
+      and "hub.kind == OrdinanceTelNestHub.KIND_LUFF ? luffAxis(hub.face) : hub.face.getAxis()" in st,
+      "a hinge's level turns about the pin (horizontal, across the boom) and is marked luffing")
+ns = body(OPS, "public static Vec3 nestSeat(")
+check("luffFace(lc)" in ns and "VecHelper.rotate(f, lc.getAngle(partialTicks), lc.getRotationAxis())" in ns,
+      "luff level: the seat swings round the pin, so the boom turns about the hinge centre")
+pl = body(OPS, "private static void place(")
+check("luffFace(lc)" in pl and "seat.subtract(f).offset(apply(own, f))" in pl, "flatten: a luff level lands where its swung seat is")
 check("luffHub(nested) != null" in body(OPS, "private static OrdinanceTelNestControl controlFor(") and "c.makeLuff();" in OPS,
       "reloaded / client-made controllers turn luffing too")
 check("ctrl.makeLuff();" in body(OPS, "public static void tick(OrdinanceTelBlockEntity tel) {"), "late client binding")
@@ -118,10 +144,12 @@ check(len(m["elements"]) >= 4 and all(0 <= u <= 16 for el in m["elements"] for f
       "hinge model: several parts; UVs inside the texture")
 els = {el["name"]: el for el in m["elements"]}
 check(all(-16 <= v <= 32 for el in m["elements"] for v in el["from"] + el["to"]), "model elements inside Minecraft's -16..32 range")
-check("pin" in els and els["pin"]["from"][2] < 0 and els["pin"]["from"][0] == 6 and els["pin"]["to"][0] == 10,
-      "the pin runs on the hinge axis into the boom's root block (user 11-03: fitted, not glued beside)")
-check(any(n.startswith("flange") and el["from"][2] <= 1 for n, el in els.items()) and "housing" in els and "rib west" in els,
-      "heavy hinge: housing, side ribs, flange ring against the root block (user 11-03: sturdier)")
+pin = els.get("pin")
+check(pin is not None and pin["from"][1] + pin["to"][1] == 16 and pin["from"][2] + pin["to"][2] == 16
+      and pin["to"][0] - pin["from"][0] >= 16, "the pin runs across the boom through the hinge centre (the luff axis)")
+check("cheek west" in els and "cheek east" in els and "base" in els and "housing" in els, "heavy hinge: base, two cheeks, rear housing")
+check(all(el["to"][2] <= 16 and el["from"][2] >= -1 for el in m["elements"]) and all(el["from"][2] >= 1 for n, el in els.items() if n != "pin"),
+      "front face open for the boom root's swing (only the pin reaches it)")
 for p in ("assets/radaraddon/models/item/boom_luff_hinge.json", "assets/radaraddon/textures/block/telescopic_boom_hinge_plate.png",
           "data/radaraddon/loot_tables/blocks/boom_luff_hinge.json", "data/radaraddon/recipes/boom_luff_hinge.json"):
     check((RES / p).exists(), "resource " + p)

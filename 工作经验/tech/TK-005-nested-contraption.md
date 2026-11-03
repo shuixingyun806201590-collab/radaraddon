@@ -94,7 +94,7 @@
   - 阻挡只在服务端、伸出时、伺服步之前探测；只读世界；挡住就把目标改成当前值（两端经 TEL 包一致停）。前沿块按自身方块轴在面内 3×3 内缩采样（`FACE_SAMPLES`，间距 0.45 < 格内切半径 0.5）：结构转过后角部进入的格子也探到；组装姿态下与中心采样等价（11-03 审查 B1）。
   - 拆装把臂级按偏移 0 停放（挂载物贴回臂端），`stashServo` 同样写回臂端方块表。
   - 扩展通道协议 11 起有臂键 action 3/4/5。
-- 变幅铰座（`KIND_LUFF`）：转动级，绕铰座水平轴转，走转台现成的轴/拆装/同步；`aimNodes`、`bakeRestPose` 必须排除（`luffLevel`），否则炮手视线会带着吊臂俯仰。上扬方向用 `luffUpSign`（世界轴 × 臂向量的 y 分量）判定。扩展通道 12 起有变幅键 action 6/7/8。回归：`tools/ai/test_boom_luff.py`。
+- 变幅铰座（`KIND_LUFF`）：转动级，轴 = 横过臂的水平轴（`luffAxis`），支点 = 铰座中心：级绕自己的座位转，座位再绕销轴公转（`nestSeat` 与 `place` 都要算这一步，否则拆装落点错 1 格）；`aimNodes`、`bakeRestPose` 必须排除（`luffLevel`），否则炮手视线会带着吊臂俯仰。上扬方向用 `luffUpSign`（世界轴 × 臂向量的 y 分量）判定。扩展通道 12 起有变幅键 action 6/7/8。回归：`tools/ai/test_boom_luff.py`。
 - 回归：`tools/ai/test_telescopic_boom.py`（javac 跑纯类 + 变异、5 级树平移∘旋转代数、探测语义、源码约定）。
 
 ## 无效试法
