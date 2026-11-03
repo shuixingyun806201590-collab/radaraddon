@@ -116,6 +116,8 @@ public final class CampaignRoadTest {
             pick = new int[]{(int) Math.floor(ax), (int) Math.floor(az), (int) Math.floor(cx), (int) Math.floor(cz)};
         }
         if (pick == null) return "附近 48 次随机都碰到水，换个陆地多的地方再试";
+        // CITY-8: the town's radius for its ground (larger on water and hills), as campaign sites get it
+        radius = com.yourname.radaraddon.campaign.city.CitySiting.radius(CampaignCities.terrain(l), pick[2], pick[3], radius);
         State s = new State();
         s.player = p.getUUID();
         s.ax = pick[0]; s.az = pick[1]; s.cx = pick[2]; s.cz = pick[3]; s.bx = s.cx; s.bz = s.cz; s.radius = radius;
@@ -287,7 +289,9 @@ public final class CampaignRoadTest {
                     CityHeights h = s.heights;
                     int cx = s.cx, cz = s.cz, ex = s.entry[0], ez = s.entry[1], ey = s.entry[2];
                     long seed = l.getSeed() ^ ((long) cx * 31 + cz);
-                    s.future = CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, CampaignCities.PARAMS, cx, cz, ex, ez, ey, seed));
+                    com.yourname.radaraddon.campaign.city.CityParams cp = CampaignCities.PARAMS.copy();
+                    cp.radius = s.radius;                       // CITY-8: the site's own radius
+                    s.future = CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, cp, cx, cz, ex, ez, ey, seed));
                     s.cityPhase = 3;
                 }
             }
@@ -312,7 +316,7 @@ public final class CampaignRoadTest {
                     if (written >= BUDGET) break;
                     if (s.doneChunks.contains(c) || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
                     written += s.work.write(l, cityJournal(l), ground, c, BUDGET - written, id -> CampaignCityBuild.state(s.work.plan.palette.get(id)), done);
-                    if (done[0]) s.doneChunks.add(c);
+                    if (done[0]) { s.doneChunks.add(c); s.work.reshape(l, c, s.doneChunks); }
                 }
                 if (s.doneChunks.size() >= s.work.byChunk.size()) { s.cityPhase = 5; tell(l, s, "城镇建成：" + cityJournal(l).size() + " 格"); }
             }

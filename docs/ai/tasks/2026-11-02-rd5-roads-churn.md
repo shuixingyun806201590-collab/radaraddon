@@ -33,6 +33,7 @@
 - 城市：第 4 阶段若规划 0 方块 → WARN（附规划日志，如 `no main street …`）、`CampaignCityData.reject(zone)`（记下址点，状态回"无"，清快照）；`CampaignCities.avoid` 把被拒址点按 2 倍城市半径避开。已在存档里被标"已建成"的空城（完成区块 0、固定件 0、日志 0 格）每次开服检查一次，同样拒绝换址。新存档键 `rejected<zone>`（int 数组，旧档读为空）。
 - 验证：`CampaignRoads.tick` 去掉 `job == null` 条件；`CampaignRoadVerify.tick` 跳过正在规划的那个区；区顺序改为"有玩家在里面的区优先，其余轮转"。虚拟绕行仍只在没有规划任务时发起（原样）。
 - 变异：`MUT_FERRY_REROUTE`(36)、`MUT_RAIL_ON_ROAD`(37)。
+- 城镇玻璃（用户 11-02 截图：商店玻璃门面和所有窗户只剩一根根玻璃"柱"）：城镇方块用 `UPDATE_KNOWN_SHAPE`、无邻居更新写入，玻璃板 / 铁栏杆 / 墙 / 栅栏 / 楼梯保持调色板里的裸状态不相连。`CampaignCityWork.reshape`：一个区块写完后，该区块及其已完成的相邻区块里这类方块按邻居重算形状（`Block.updateFromNeighbourShapes`）；`CampaignCityBuild` 与测试台都调用。已建好的城镇不回补（undo 后重建即可）。路网护栏本来就用 `UPDATE_CLIENTS`（有形状更新），不受影响。
 - 测试台（用户 11-02 晚："一个指令在我附近生成约 1000 m 道路，随机两点，同时生成城镇"）：`CampaignRoadTest`（顶层类）+ `/campaign roads test [长度 200–4000，默认 1000] | status | undo`（OP）。起点在玩家 40–120 格内随机，沿随机方向 `长度` 处为路终点，再往外 半径+30 为城镇中心（四点都要是干地，48 次随机）。用真规划器（后台线程）规划这一条边（城镇作 CITY 顶点 + 城镇圆盘作节点障碍，同战役），**跳过虚拟验证**直接用真施工器修（每拍 400 格，沿路提前 6 段借区块），路通到城镇边上后用真城镇规划器读真实地面建城（不做虚拟施工）。自有日志 zone-90（路）/ zone-91（城）可 `undo`；不进战役路网、不是战役顶点。施工器 `zone=-1`：`CampaignRoads.obstacle` 与 `label` 对它短路；`placedByRoads` 认测试路自己的方块。
 - 明确不做：已建好的平行重复路不自动拆（用户可 `/campaign roads undo <区>` 后重规划）；不改"整条边验证完才开工"（RD-4 冻结语义）；黑洞待证。
 

@@ -17,6 +17,16 @@ public final class CityBlocks {
         int b = id.indexOf('[');
         String base = b < 0 ? id : id.substring(0, b);
         if (base.startsWith("minecraft:")) return id;
+        String props = b < 0 ? "" : id.substring(b);
+        // CITY-6 Rotterdam templates: Create's framed windows and cut limestone (their shapes keep their orientation)
+        if (base.startsWith("create:") && (base.endsWith("_window_pane") || base.endsWith("framed_glass_pane"))) return "minecraft:glass_pane";
+        switch (base) {
+            case "create:cut_limestone": return "minecraft:calcite";
+            case "create:cut_limestone_stairs": return "minecraft:polished_diorite_stairs" + props;
+            case "create:cut_limestone_slab": return "minecraft:polished_diorite_slab" + props;
+            case "create:cut_limestone_wall": return "minecraft:diorite_wall";
+            default: break;
+        }
         switch (base) {
             case GIRDER: return "minecraft:iron_bars";
             case PULLEY: return "minecraft:dark_oak_planks";

@@ -1,0 +1,315 @@
+<title>鹿特丹城市样稿</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: an architect's sample board — site tabs across the top, one large plate, a caption strip with the typology notes. */
+:root {
+  --bg: #efe9e1;
+  --panel: #fbf8f4;
+  --ink: #2a211c;
+  --muted: #6c5f56;
+  --line: #d9cfc4;
+  --brick: #9c3b25;
+  --brick-ink: #ffffff;
+  --font-display: "Noto Serif SC", "Songti SC", serif;
+  --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #1a1614; --panel: #231e1b; --ink: #ede5dd; --muted: #a8998d; --line: #3a312b; --brick: #d0694d; --brick-ink: #1a1614; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #1a1614; --panel: #231e1b; --ink: #ede5dd; --muted: #a8998d; --line: #3a312b; --brick: #d0694d; --brick-ink: #1a1614; color-scheme: dark; }
+html, body { background: var(--bg); color: var(--ink); }
+body { font-family: var(--font-body); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 32px; }
+.wrap { max-width: 1220px; margin: 0 auto; display: grid; gap: 14px; }
+header { display: grid; gap: 4px; }
+h1 { font-family: var(--font-display); font-size: 1.6rem; margin: 0; letter-spacing: .04em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; font-size: .92rem; line-height: 1.6; max-width: 75ch; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button { font: inherit; font-size: .9rem; padding: 7px 13px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--brick); color: var(--brick-ink); border-color: var(--brick); }
+.tabs button:focus-visible, .tools button:focus-visible { outline: 2px solid var(--brick); outline-offset: 2px; }
+.plate { position: relative; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #b9cfe4; height: min(70vh, 680px); min-height: 360px; }
+.plate canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.tools button { font: inherit; font-size: .8rem; padding: 5px 10px; border-radius: 5px; border: 1px solid rgba(0,0,0,.15); background: rgba(255,255,255,.88); color: #2a211c; cursor: pointer; }
+.tools .clip { font-size: .8rem; padding: 4px 8px; border-radius: 5px; background: rgba(255,255,255,.88); color: #2a211c; display: inline-flex; gap: 6px; align-items: center; }
+.tools .clip input { width: 120px; }
+#camButtons { display: contents; }
+.hint { position: absolute; left: 10px; bottom: 10px; font-family: var(--font-mono); font-size: .72rem; color: #2a211c; background: rgba(255,255,255,.8); padding: 4px 8px; border-radius: 4px; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: #2a211c; }
+.loading[hidden] { display: none; }
+.caption { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; }
+.caption h2 { margin: 0; font-family: var(--font-display); font-size: 1.15rem; }
+.caption p { margin: 0; color: var(--muted); line-height: 1.65; max-width: 80ch; }
+.stats { font-family: var(--font-mono); font-size: .76rem; color: var(--muted); }
+.foot { color: var(--muted); font-size: .8rem; line-height: 1.6; max-width: 90ch; }
+@media (max-width: 720px) { .plate { height: 60vh; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>鹿特丹城市样稿</h1>
+    <p class="sub">控制区城市的建筑与笔刷排版原型：按 1900–1940 年鹿特丹老城的建筑类型参数化生成（砖墙、白石带、山墙、运河、码头仓库），不是高楼。用原版方块加机械动力（0.5.1.j）和机械动力火炮（5.8.2）的方块，贴图取自 1.20.1 原版和这两个模组的 jar，仅用于预览。</p>
+  </header>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="样稿"></nav>
+  <div class="plate" id="plate">
+    <div class="loading" id="loading">正在载入…</div>
+    <div class="tools">
+      <button type="button" id="spin" aria-pressed="false">自动旋转</button>
+      <button type="button" id="front">正面</button>
+      <button type="button" id="reset">斜俯视</button>
+      <span id="camButtons"></span>
+      <label class="clip" for="clip">剖切高度 <input type="range" id="clip" min="1" max="80" step="1" value="80"></label>
+    </div>
+    <div class="hint">拖动旋转 · 滚轮/双指缩放 · 右键/双指平移 · 剖切滑块往下拖看室内</div>
+  </div>
+  <section class="caption">
+    <h2 id="vname"></h2>
+    <p id="vnote"></p>
+    <div class="stats" id="vstats"></div>
+  </section>
+  <p class="foot">样稿由原型生成器（Python）输出，选定后移植成游戏里的 Java 生成器：同一类建筑按种子变化面宽、层数、山墙、砖色、门窗与店面，笔刷按画出的范围自动划主街/支街/运河、切窄地块、放街角楼和地标。游戏里只在已加载区块施工、限速、不碰玩家方块，和路网共用一套规则。</p>
+</div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const SHAPES = ['cube', 'slab', 'slabtop', 'stairs', 'stairstop', 'pane', 'plate', 'fence', 'lantern', 'chain', 'carpet', 'leaves', 'door',
+    'wallpost', 'button', 'trapdoor_top', 'rail', 'chainx', 'hanging', 'glass', 'flowerbox', 'trapdoor_bottom',
+    'table', 'bed', 'pot', 'cloth', 'line', 'fencel', 'walll', 'bike', 'cross', 'cake', 'lily', 'chair',
+    'shafth', 'cog', 'cogv', 'lcog', 'lcogv', 'barrel', 'barrelh', 'chamberh', 'pipe', 'cend', 'belt', 'seat', 'basin',
+    'girderh', 'carriage', 'shell'];
+  // axial shapes lying along their facing: the faces across the axis take the end tile, the rest the side tile running lengthwise
+  const HAX = new Set(['shafth', 'cog', 'lcog', 'barrelh', 'chamberh', 'pipe', 'cend', 'girderh']);
+  // boxes per shape for facing north (0); facing rotates clockwise seen from above. A 7th entry forces one tile slot (0 top,
+  // 1 side, 2 bottom) on every face of that box, or 'chain' for the chain texture
+  const BOX = {
+    cube: [[0, 0, 0, 1, 1, 1]], leaves: [[0, 0, 0, 1, 1, 1]],
+    slab: [[0, 0, 0, 1, .5, 1]], slabtop: [[0, .5, 0, 1, 1, 1]],
+    stairs: [[0, 0, 0, 1, .5, 1], [0, .5, 0, 1, 1, .5]], stairstop: [[0, .5, 0, 1, 1, 1], [0, 0, 0, 1, .5, .5]],
+    pane: [[0, 0, .44, 1, 1, .56]], glass: [[0, 0, .44, 1, 1, .56]], plate: [[0, 0, 0, 1, 1, .1875]], door: [[0, 0, 0, 1, 1, .1875]],
+    fence: [[.375, 0, .375, .625, 1, .625]], wallpost: [[.25, 0, .25, .75, 1, .75]],
+    lantern: [[.3125, 0, .3125, .6875, .5, .6875]], hanging: [[.3125, .0625, .3125, .6875, .5625, .6875], [.45, .5625, .45, .55, 1, .55, 'chain']],
+    chain: [[.44, 0, .44, .56, 1, .56]], chainx: [[0, .44, .44, 1, .56, .56]],
+    carpet: [[0, 0, 0, 1, .0625, 1]], rail: [[0, 0, 0, 1, .0625, 1]],
+    trapdoor_top: [[0, .8125, 0, 1, 1, 1]], trapdoor_bottom: [[0, 0, 0, 1, .1875, 1]],
+    button: [[.3125, .375, 0, .6875, .625, .125]],
+    flowerbox: [[.0625, 0, .375, .9375, .375, 1, 1], [.125, .375, .4375, .875, .75, .9375, 0]],
+    table: [[.4375, 0, .4375, .5625, .875, .5625], [0, .875, 0, 1, 1, 1]],
+    chair: [[.4, 0, .4, .6, .45, .6], [.125, .45, .125, .875, .6, .875], [.125, .6, .125, .875, 1.15, .25]],
+    bed: [[0, 0, 0, 1, .5625, 1]],
+    pot: [[.3125, 0, .3125, .6875, .375, .6875, 1], [.2, .375, .49, .8, .95, .51, 0], [.49, .375, .2, .51, .95, .8, 0]],
+    cross: [[.12, 0, .495, .88, .85, .505, 0], [.495, 0, .12, .505, .85, .88, 0]],
+    cloth: [[.47, .35, .06, .53, 1.86, .94]], line: [[.48, .9, 0, .52, .94, 1]],
+    fencel: [[.375, 0, .375, .625, 1, .625], [0, .375, .4375, 1, .5625, .5625], [0, .75, .4375, 1, .9375, .5625]],
+    walll: [[.25, 0, .25, .75, 1, .75], [0, 0, .3125, 1, .8125, .6875]],
+    bike: [[.47, 0, .02, .53, .48, .46], [.47, 0, .54, .53, .48, .98], [.48, .3, .22, .52, .4, .78], [.42, .48, .26, .58, .54, .42], [.36, .52, .74, .64, .58, .8], [.48, .4, .3, .52, .48, .34], [.48, .4, .74, .52, .52, .78]],
+    cake: [[.0625, 0, .0625, .9375, .5, .9375]], lily: [[0, 0, 0, 1, .03, 1]],
+    shafth: [[.375, .375, 0, .625, .625, 1]],
+    cog: [[.0625, .0625, .375, .9375, .9375, .625], [.375, .375, 0, .625, .625, 1, 2]],
+    cogv: [[.0625, .375, .0625, .9375, .625, .9375], [.375, 0, .375, .625, 1, .625, 2]],
+    lcog: [[-.25, -.25, .375, 1.25, 1.25, .625], [.375, .375, 0, .625, .625, 1, 2]],
+    lcogv: [[-.25, .375, -.25, 1.25, .625, 1.25], [.375, 0, .375, .625, 1, .625, 2]],
+    barrel: [[.125, 0, .125, .875, 1, .875]], barrelh: [[.125, .125, 0, .875, .875, 1]], chamberh: [[0, 0, 0, 1, 1, 1]],
+    pipe: [[.25, .25, 0, .75, .75, 1]], cend: [[0, 0, 0, 1, 1, .5], [.3125, .3125, .5, .6875, .6875, 1, 1]],
+    belt: [[0, .5, .0625, 1, 1, .9375], [.4375, 0, .4375, .5625, .5, .5625, 1]], seat: [[0, 0, 0, 1, .5, 1]], basin: [[0, 0, 0, 1, .8125, 1]],
+    girderh: [[.25, .1875, 0, .75, .8125, 1]],
+    carriage: [[.125, .25, 0, .875, .6875, 1], [0, 0, .1875, .125, .625, .8125, 1], [.875, 0, .1875, 1, .625, .8125, 1]],
+    shell: [[.1875, 0, .1875, .8125, 1, .8125]]
+  };
+  const SHADE = { px: .68, nx: .68, py: 1, ny: .52, pz: .84, nz: .84 };
+  const plate = document.getElementById('plate');
+  const canvas = document.createElement('canvas');
+  plate.insertBefore(canvas, plate.firstChild);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#b9cfe4');
+  scene.fog = new THREE.Fog('#b9cfe4', 260, 620);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.3, 2000);
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true; controls.dampingFactor = .08; controls.maxPolarAngle = Math.PI * .49; controls.autoRotateSpeed = .7;
+
+  const img = new Image();
+  img.src = '__ATLAS__';
+  const atlasTex = new THREE.Texture(img);
+  atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.NearestFilter; atlasTex.generateMipmaps = false;
+  img.onload = () => { atlasTex.needsUpdate = true; start(); };
+  const [AC, AR] = D.atlas;
+  renderer.localClippingEnabled = true;
+  const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 999);
+  const opaqueMat = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true, alphaTest: .5, side: THREE.DoubleSide, clippingPlanes: [clipPlane] });
+  const glassMat = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: [clipPlane] });
+
+  function rot(b, f) { // rotate a box [x0,y0,z0,x1,y1,z1] by f quarter turns clockwise about the block centre
+    let [x0, y0, z0, x1, y1, z1] = b;
+    for (let k = 0; k < f; k++) { const nx0 = 1 - z1, nx1 = 1 - z0, nz0 = x0, nz1 = x1; x0 = nx0; x1 = nx1; z0 = nz0; z1 = nz1; }
+    return [x0, y0, z0, x1, y1, z1];
+  }
+  function decode(view) {
+    if (view.v) return view.v;
+    const bin = atob(view.b64), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new Int16Array(u8.buffer);
+  }
+  function build(view) {
+    const v = decode(view), n = v.length / 6;
+    const key = (x, y, z) => x + ',' + y + ',' + z;
+    const map = new Map();
+    for (let i = 0; i < n; i++) map.set(key(v[i * 6], v[i * 6 + 1], v[i * 6 + 2]), i);
+    const blocks = view.blocks.map(b => D.info[b]);
+    const solid = i => { if (i === undefined) return false; const s = SHAPES[v[i * 6 + 4]]; const k = blocks[v[i * 6 + 3]].k; return s === 'cube' && k === 'o'; };
+    const occ = (x, y, z) => solid(map.get(key(x, y, z))) ? 1 : 0;
+    const AO = [.42, .6, .8, 1];
+    const sameT = (i, j) => j !== undefined && v[j * 6 + 3] === v[i * 6 + 3] && SHAPES[v[j * 6 + 4]] === 'cube';
+    const geo = [{ p: [], uv: [], c: [], ix: [] }, { p: [], uv: [], c: [], ix: [] }];
+    const tint = new THREE.Color();
+    const faces = [
+      ['px', [1, 0, 0]], ['nx', [-1, 0, 0]], ['py', [0, 1, 0]], ['ny', [0, -1, 0]], ['pz', [0, 0, 1]], ['nz', [0, 0, -1]]
+    ];
+    for (let i = 0; i < n; i++) {
+      const x = v[i * 6], y = v[i * 6 + 1], z = v[i * 6 + 2], bi = v[i * 6 + 3], shape = SHAPES[v[i * 6 + 4]], f = v[i * 6 + 5];
+      const info = blocks[bi];
+      const g = geo[info.k === 't' ? 1 : 0];
+      if (info.tint) tint.set(info.tint); else tint.setRGB(1, 1, 1);
+      const isCube = shape === 'cube';
+      for (const b0 of BOX[shape]) {
+        const b = rot(b0, f);
+        for (const [fn, d] of faces) {
+          if (isCube) {
+            const j = map.get(key(x + d[0], y + d[1], z + d[2]));
+            if (solid(j) || (info.k !== 'o' && sameT(i, j))) continue;
+          }
+          const forced = b0[6];
+          const frontFace = ['nz', 'px', 'pz', 'nx'][f];
+          const hax = HAX.has(shape), across = f % 2 ? (fn === 'px' || fn === 'nx') : (fn === 'pz' || fn === 'nz');
+          const tile = forced === 'chain' ? D.chainTile : forced !== undefined ? info.t[forced]
+            : hax ? info.t[across ? 0 : 1]
+            : (info.t[3] !== undefined && fn === frontFace) ? info.t[3] : info.t[fn === 'py' ? 0 : fn === 'ny' ? 2 : 1];
+          const tu = (tile % AC) / AC, tv = Math.floor(tile / AC) / AR, su = 1 / AC, sv = 1 / AR;
+          const [x0, y0, z0, x1, y1, z1] = b;
+          let q;
+          if (fn === 'px') q = [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]];
+          else if (fn === 'nx') q = [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]];
+          else if (fn === 'py') q = [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]];
+          else if (fn === 'ny') q = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]];
+          else if (fn === 'pz') q = [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
+          else q = [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]];
+          const base = g.p.length / 3;
+          const sh = SHADE[fn];
+          // smooth-lighting style ambient occlusion from the solid cubes round the face
+          const ax = fn[1] === 'x' ? 0 : fn[1] === 'y' ? 1 : 2, pos = fn[0] === 'p';
+          const onEdge = pos ? b[ax + 3] >= .999 : b[ax] <= .001;
+          const fc = [x, y, z]; if (onEdge) fc[ax] += pos ? 1 : -1;
+          const t1 = (ax + 1) % 3, t2 = (ax + 2) % 3;
+          const aos = q.map(pt => {
+            const s1 = pt[t1] > .5 ? 1 : -1, s2 = pt[t2] > .5 ? 1 : -1;
+            const c1 = fc.slice(), c2 = fc.slice(), c3 = fc.slice();
+            c1[t1] += s1; c2[t2] += s2; c3[t1] += s1; c3[t2] += s2;
+            const a = occ(...c1), bb = occ(...c2), c = occ(...c3);
+            return AO[a && bb ? 0 : 3 - a - bb - c];
+          });
+          const tc = (fn === 'py' || fn === 'ny' || !info.tint || info.tint === '#3f6fd6' || info.k !== 'o') ? tint : new THREE.Color(1, 1, 1);
+          for (let vi = 0; vi < 4; vi++) {
+            const [qx, qy, qz] = q[vi];
+            g.p.push(x + qx, y + qy, z + qz);
+            let u, w;
+            if (fn === 'px' || fn === 'nx') { u = fn === 'px' ? 1 - qz : qz; w = qy; }
+            else if (fn === 'pz' || fn === 'nz') { u = fn === 'pz' ? qx : 1 - qx; w = qy; }
+            else { u = qx; w = 1 - qz; if (shape === 'rail' && f % 2 === 1) { const tmp = u; u = w; w = tmp; } }
+            if (hax && !across && (f % 2 ? fn !== 'px' && fn !== 'nx' : fn === 'px' || fn === 'nx')) { const tmp = u; u = w; w = tmp; }
+            u = Math.min(Math.max(u, .002), .998); w = Math.min(Math.max(w, .002), .998);
+            g.uv.push(tu + u * su, 1 - (tv + (1 - w) * sv));
+            const l = sh * aos[vi];
+            g.c.push(tc.r * l, tc.g * l, tc.b * l);
+          }
+          if (aos[0] + aos[2] < aos[1] + aos[3]) g.ix.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
+          else g.ix.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+      }
+    }
+    const group = new THREE.Group();
+    geo.forEach((gd, k) => {
+      if (!gd.p.length) return;
+      const bg = new THREE.BufferGeometry();
+      bg.setAttribute('position', new THREE.Float32BufferAttribute(gd.p, 3));
+      bg.setAttribute('uv', new THREE.Float32BufferAttribute(gd.uv, 2));
+      bg.setAttribute('color', new THREE.Float32BufferAttribute(gd.c, 3));
+      bg.setIndex(gd.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(gd.ix, 1) : new THREE.Uint16BufferAttribute(gd.ix, 1));
+      const m = new THREE.Mesh(bg, k ? glassMat : opaqueMat);
+      if (k) m.renderOrder = 1;
+      group.add(m);
+    });
+    return { group, faces: (geo[0].ix.length + geo[1].ix.length) / 6 };
+  }
+
+  let current = null, views = {};
+  const tabs = document.getElementById('tabs');
+  function frame(view, front, cam) {
+    const preset = view.cams && view.cams[cam || (front ? 'front' : 'over')];
+    if (preset) {
+      camera.position.set(preset[0][0], preset[0][1], preset[0][2]);
+      controls.target.set(preset[1][0], preset[1][1], preset[1][2]);
+      controls.update();
+      return;
+    }
+    const [sx, sy, sz] = view.size;
+    const r = Math.max(sx, sz, sy * 1.2);
+    const target = new THREE.Vector3(0.5, Math.min(sy * .35, 18), 0.5);
+    controls.target.copy(target);
+    if (front) camera.position.set(0.5, target.y + r * .18, -r * 1.05);
+    else camera.position.set(r * .62, target.y + r * .55, -r * .78);
+    controls.update();
+  }
+  function select(i) {
+    [...tabs.children].forEach((b, k) => b.setAttribute('aria-selected', k === i ? 'true' : 'false'));
+    const view = D.views[i];
+    if (current) scene.remove(current.group);
+    if (!views[i]) views[i] = build(view);
+    current = views[i];
+    current.view = view;
+    scene.add(current.group);
+    frame(view, false);
+    const cb = document.getElementById('camButtons');
+    cb.textContent = '';
+    const LABEL = { street: '主街街景', canal: '运河街景', yard: '后院', park: '公园', cliff: '海崖', cove: '渔港', hill: '山顶教堂', quay: '码头', crane: '起重机', pen: '潜艇洞库', battery: '海岸炮台', stair: '之字石阶', back: '背面', modern: '现代楼屋顶', band: '音乐亭', mill: '风车', guns: '礼炮台', works: '道路施工', factory: '工厂内部', ships: '军舰' };
+    Object.keys(view.cams || {}).filter(k => LABEL[k]).forEach(k => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = LABEL[k];
+      b.addEventListener('click', () => frame(view, false, k)); cb.append(b);
+    });
+    const clip = document.getElementById('clip');
+    clip.max = String(view.size[1] + 1);
+    clip.value = String(view.clip !== undefined ? view.clip : view.size[1] + 1);
+    clipPlane.constant = +clip.value;
+    document.getElementById('vname').textContent = view.name;
+    document.getElementById('vnote').textContent = view.note;
+    document.getElementById('vstats').textContent = view.size[0] + ' × ' + view.size[2] + ' 格 · 高 ' + view.size[1] + ' 格 · ' + (view.n || view.v.length / 6).toLocaleString('zh-CN') + ' 个方块';
+    try { localStorage.setItem('city-view', String(i)); } catch (e) {}
+  }
+  D.views.forEach((view, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'tab-' + i; b.textContent = view.name;
+    b.setAttribute('aria-selected', 'false');
+    b.addEventListener('click', () => select(i));
+    tabs.append(b);
+  });
+  document.getElementById('spin').addEventListener('click', e => { controls.autoRotate = !controls.autoRotate; e.currentTarget.setAttribute('aria-pressed', String(controls.autoRotate)); });
+  document.getElementById('reset').addEventListener('click', () => current && frame(current.view, false));
+  document.getElementById('front').addEventListener('click', () => current && frame(current.view, true));
+  document.getElementById('clip').addEventListener('input', e => { clipPlane.constant = +e.target.value; });
+  function resize() { const w = plate.clientWidth, h = plate.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); }
+  new ResizeObserver(resize).observe(plate); resize();
+  function start() {
+    let s = 0;
+    try { s = Math.min(D.views.length - 1, Math.max(0, parseInt(localStorage.getItem('city-view') || '0', 10) || 0)); } catch (e) {}
+    select(s);
+    document.getElementById('loading').hidden = true;
+    (function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+  }
+})();
+</script>

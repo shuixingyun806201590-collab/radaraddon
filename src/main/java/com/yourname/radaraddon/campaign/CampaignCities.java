@@ -71,6 +71,7 @@ public final class CampaignCities {
             if (!enabled(d) && !CampaignCityBuild.undoing(zone)) continue;   // cities off: nothing is prepared or built (undo still runs)
             budget -= CampaignCityBuild.tick(l, d, cd, zone, budget);
         }
+        if (enabled(d) && l.getGameTime() % 20 == 0) CampaignCityAnnounce.tick(l, cd);   // CITY-11: the town's name on entering it
     }
 
     @SubscribeEvent
@@ -90,7 +91,7 @@ public final class CampaignCities {
         long seed = l.getSeed() ^ (0xC17L * (zone + 1));
         if (CANDIDATES[zone] == null) {
             CampaignRegion r = d.regions.get(zone);
-            CANDIDATES[zone] = CitySiting.candidates(r.x, r.z, avoid(l, d, zone), PARAMS.radius, GRID, seed, false);
+            CANDIDATES[zone] = CitySiting.candidates(r.x, r.z, avoid(l, d, zone), (int) Math.ceil(PARAMS.radius * CitySiting.MAX_GROWTH), GRID, seed, false);   // CITY-8: room for a larger town
             NEXT[zone] = 0;
             BEST[zone] = Double.MAX_VALUE;
             BEST_AT[zone] = null;
@@ -108,7 +109,7 @@ public final class CampaignCities {
         }
         cd.x[zone] = BEST_AT[zone][0];
         cd.z[zone] = BEST_AT[zone][1];
-        cd.radius[zone] = PARAMS.radius;
+        cd.radius[zone] = CitySiting.radius(terrain(l), cd.x[zone], cd.z[zone], PARAMS.radius);   // CITY-8: larger on water and hills
         cd.seed[zone] = seed;
         cd.state[zone] = CampaignCityData.SITED;
         cd.setDirty();

@@ -1,179 +1,135 @@
 package com.yourname.radaraddon.campaign.city;
 
+import java.util.List;
 import java.util.Random;
 
 /**
- * CITY-1 house types, built in a lot's local frame: u along the street (0..w-1), v from the front (0, door side) to the back, y up
- * from the floor (feet level). Six types: row house (gable roof), townhouse (flat roof, parapet), shop (glazed ground floor,
- * sign band), warehouse (tall hall), apartment block (four storeys) and the clock tower by the square. Every house is hollow,
- * floored per storey, windowed, with one door in the middle of its front.
+ * Houses on the lots, built in a lot's local frame: u along the street (0..w-1), v from the front (0, door side) to the back, y up
+ * from the floor (feet level). CITY-6 (user 11-03 "按样稿移植，主要是把美术资源挪过来"): every lot is a building of the Rotterdam
+ * sample board (CityTemplates: the Python prototype's own houses exported block for block - gabled row houses and shops with
+ * their rooms and back yards, merchant houses, Jugendstil, Nieuwe Bouwen blocks, Kiefhoek rows, cottages, apartment blocks,
+ * warehouses, the hotel and the public buildings by the square). The type string names the template ("rt:<index>:<name>").
  */
 final class CityHouses {
     private CityHouses() {}
 
-    static final String ROW = "row", TOWN = "townhouse", SHOP = "shop", HALL = "warehouse", FLATS = "apartment", TOWER = "tower";
+    private static final String PREFIX = "rt:";
     private static final String[] NAMES = {"north", "east", "south", "west"};
-    private static final String[] WALLS = {"minecraft:bricks", "minecraft:stone_bricks", "minecraft:white_terracotta", "minecraft:light_gray_terracotta", "minecraft:spruce_planks", "minecraft:mud_bricks"};
-    private static final String[] ROOFS = {"minecraft:dark_oak_stairs", "minecraft:spruce_stairs", "minecraft:deepslate_tile_stairs", "minecraft:brick_stairs"};
-    private static final String[] TRIMS = {"minecraft:dark_oak_log[axis=y]", "minecraft:stripped_spruce_log[axis=y]", "minecraft:polished_andesite", "minecraft:stone_bricks"};
-    private static final String[] BANDS = {"minecraft:red_wool", "minecraft:blue_wool", "minecraft:green_wool", "minecraft:yellow_wool"};
 
-    /** Types built wall to wall in a terrace (CITY-4 density). */
+    static CityTemplates.Template template(String type) {
+        int a = PREFIX.length(), b = type.indexOf(':', a);
+        return CityTemplates.get(Integer.parseInt(type.substring(a, b)));
+    }
+
+    private static String type(CityTemplates.Template t) {
+        return PREFIX + t.index + ":" + t.name;
+    }
+
+    /** Types built wall to wall in a terrace (CITY-4 density): the prototype's party-wall houses. */
     static boolean terrace(String type) {
-        return type.equals(ROW) || type.equals(TOWN) || type.equals(SHOP);
+        return template(type).terrace;
     }
 
-    static String pick(Random r, boolean main, boolean nearCentre, boolean byPlaza) {
+    /**
+     * A building for a lot, by the street's character as the prototype picks them: the main street (shops, merchant houses,
+     * Jugendstil, apartment and modern blocks), side streets near the centre (row houses, cottages), outer side streets (cottages,
+     * Kiefhoek rows), harbour fronts (warehouses), and now and then a public building by the square.
+     */
+    static String pick(Random r, boolean main, boolean nearCentre, boolean byPlaza, boolean harbour) {
         double x = r.nextDouble();
-        if (byPlaza && x < 0.12) return TOWER;
-        if (nearCentre) return x < 0.35 ? SHOP : x < 0.6 ? TOWN : x < 0.85 ? FLATS : ROW;
-        if (main) return x < 0.3 ? SHOP : x < 0.6 ? ROW : x < 0.8 ? TOWN : HALL;
-        return x < 0.55 ? ROW : x < 0.75 ? TOWN : HALL;
+        String kind;
+        if (byPlaza && x < 0.18) kind = "plaza";
+        else if (harbour && x < 0.75) kind = "harbour";
+        else if (main) kind = x < 0.85 ? "main" : "cliff";
+        else if (nearCentre) kind = x < 0.7 ? "upper" : "main";
+        else kind = x < 0.6 ? "branch" : "upper";
+        List<CityTemplates.Template> ts = CityTemplates.kind(kind);
+        if (ts.isEmpty()) ts = CityTemplates.kind("main");
+        return type(ts.get(r.nextInt(ts.size())));
     }
 
-    static int width(String type, Random r) {
-        switch (type) {
-            case TOWER: return 7;
-            case HALL: return 11 + r.nextInt(3);
-            case FLATS: return 9 + r.nextInt(3);
-            default: return 7 + r.nextInt(3);
-        }
+    /** CITY-7: a template of one kind (landmarks the planner places on purpose: church, park, tram, industry). */
+    static String ofKind(Random r, String kind) {
+        List<CityTemplates.Template> ts = CityTemplates.kind(kind);
+        return ts.isEmpty() ? null : type(ts.get(r.nextInt(ts.size())));
     }
 
-    static int depth(String type, Random r) {
-        switch (type) {
-            case TOWER: return 7;
-            case HALL: return 12 + r.nextInt(3);
-            case FLATS: return 9 + r.nextInt(2);
-            default: return 8 + r.nextInt(3);
-        }
+    static String kindOf(String type) {
+        return template(type).kind;
     }
 
-    /** {door x, door z, outside x, outside z}: the door in the middle of the front (the back with the test mutation). */
-    static int[] door(int[] rect, int facing, boolean back) {
+    static int width(String type) {
+        return template(type).w;
+    }
+
+    static int depth(String type) {
+        return template(type).d;
+    }
+
+    /** {door x, door z, outside x, outside z, door y above the floor}: the template's street door; the pavement cell in front of the lot. */
+    /** CITY-7: the building's own depth; the lot may be cut back to it (the back yard shortened) to fit between streets. */
+    static int core(String type) {
+        return template(type).core;
+    }
+
+    static int[] door(String type, int[] rect, int facing, boolean back) {
+        CityTemplates.Template t = template(type);
         Local l = new Local(rect, facing, 0);
-        int u = l.w / 2, v = back ? l.d - 1 : 0, o = back ? l.d : -1;
-        return new int[]{l.x(u, v), l.z(u, v), l.x(u, o), l.z(u, o)};
+        int u = t.doorX, v = back ? l.d - 1 : t.doorZ, o = back ? l.d : -1;
+        return new int[]{l.x(u, v), l.z(u, v), l.x(u, o), l.z(u, o), back ? 0 : t.doorY};
     }
 
-    /** Builds the house and returns its height above the floor. */
-    static int build(CityPlan plan, String type, int[] rect, int floor, int facing, Random r, boolean doorBack) {
+    /**
+     * CITY-10 (user 11-03 "还需要", after "需要更多多样化"): a template's materials swapped by family, its shape kept - red brick to the
+     * house's wall brick (red, dark clinker, yellow), deepslate tiles to its roof (deepslate, blackstone, red nether brick, clay
+     * brick), sandstone trim to quartz - each family by its full block, stairs, slab and wall (properties kept).
+     */
+    static String recolour(String state, String wall, String roof, boolean quartz) {
+        int b = state.indexOf('[');
+        String id = b < 0 ? state : state.substring(0, b), props = b < 0 ? "" : state.substring(b);
+        if (!id.startsWith("minecraft:")) return state;
+        String n = id.substring(10), m = swap(n, "brick", wall);
+        if (m == null) m = swap(n, "deepslate_tile", roof);
+        if (m == null && n.equals("granite") && !wall.equals("brick")) m = wall.equals("red_nether_brick") ? "nether_bricks" : "end_stone_bricks";   // the clumps follow the brick
+        if (m == null && quartz) m = QUARTZ.get(n);
+        return m == null ? state : "minecraft:" + m + props;
+    }
+
+    private static final java.util.Map<String, String> QUARTZ = java.util.Map.of(
+            "smooth_sandstone", "smooth_quartz", "smooth_sandstone_stairs", "smooth_quartz_stairs", "smooth_sandstone_slab", "smooth_quartz_slab",
+            "chiseled_sandstone", "chiseled_quartz_block", "cut_sandstone", "quartz_bricks", "cut_sandstone_slab", "smooth_quartz_slab");
+
+    private static String swap(String n, String root, String to) {
+        if (root.equals(to)) return null;
+        if (n.equals(root + "s")) return to + "s";
+        for (String suf : new String[]{"_stairs", "_slab", "_wall"}) if (n.equals(root + suf)) return to + suf;
+        return null;
+    }
+
+    /** Stamps the template on the lot (turned to face the street) and returns its height above the floor. */
+    static int build(CityPlan plan, String type, int[] rect, int floor, int facing, Random r, boolean doorBack, boolean noTurn) {
+        return build(plan, type, rect, floor, facing, r, doorBack, noTurn, null);
+    }
+
+    /** As above, each block state passed through {@code colour} (CITY-10 recolouring), null for the template's own. */
+    static int build(CityPlan plan, String type, int[] rect, int floor, int facing, Random r, boolean doorBack, boolean noTurn, java.util.function.UnaryOperator<String> colour) {
+        CityTemplates.Template t = template(type);
         Local l = new Local(rect, facing, floor);
-        String wall = WALLS[r.nextInt(WALLS.length)], roof = ROOFS[r.nextInt(ROOFS.length)], trim = TRIMS[r.nextInt(TRIMS.length)];
-        int storeys, top;
-        switch (type) {
-            case TOWER: {
-                wall = "minecraft:stone_bricks"; trim = "minecraft:polished_andesite";
-                top = 20;
-                shell(plan, l, top, 4, wall, trim, "minecraft:spruce_planks", false);
-                for (int u = 1; u < l.w - 1; u += 2) { l.set(plan, u, top - 3, 0, CityPlan.AIR); l.set(plan, u, top - 3, l.d - 1, CityPlan.AIR); l.set(plan, 0, top - 3, u, CityPlan.AIR); l.set(plan, l.w - 1, top - 3, u, CityPlan.AIR); }
-                l.set(plan, l.w / 2, top - 2, l.d / 2, "minecraft:bell[attachment=ceiling,facing=" + l.name(0) + "]");
-                l.set(plan, l.w / 2, top - 1, l.d / 2, "minecraft:spruce_planks");
-                for (int k = 0; k <= l.w / 2; k++)                         // a stepped pyramid roof
-                    for (int u = k; u < l.w - k; u++) for (int v = k; v < l.d - k; v++)
-                        l.set(plan, u, top + k, v, (u == k || u == l.w - 1 - k || v == k || v == l.d - 1 - k) ? "minecraft:deepslate_tiles" : CityPlan.AIR);
-                l.set(plan, 1, top - 6, 0, "minecraft:white_concrete");      // the clock face
-                l.set(plan, l.w - 2, top - 6, 0, "minecraft:white_concrete");
-                break;
-            }
-            case HALL: {
-                wall = "minecraft:oak_planks"; trim = "minecraft:stripped_oak_log[axis=y]";
-                top = 7;
-                shell(plan, l, top, 7, wall, trim, "minecraft:smooth_stone", false);
-                for (int u = 0; u < l.w; u++) for (int v = 0; v < l.d; v++) if (l.edge(u, v)) l.set(plan, u, 0, v, "minecraft:cobblestone");
-                gable(plan, l, top, roof, wall);
-                break;
-            }
-            case FLATS: {
-                wall = r.nextBoolean() ? "minecraft:bricks" : "minecraft:polished_andesite";
-                storeys = 4; top = storeys * 4;
-                shell(plan, l, top, 4, wall, "minecraft:stone_bricks", "minecraft:spruce_planks", false);
-                flat(plan, l, top, wall);
-                break;
-            }
-            case TOWN: {
-                storeys = 3; top = storeys * 4;
-                shell(plan, l, top, 4, wall, trim, "minecraft:spruce_planks", false);
-                flat(plan, l, top, wall);
-                break;
-            }
-            case SHOP: {
-                storeys = 2; top = storeys * 4;
-                shell(plan, l, top, 4, wall, trim, "minecraft:oak_planks", true);
-                String band = BANDS[r.nextInt(BANDS.length)];
-                for (int u = 1; u < l.w - 1; u++) l.set(plan, u, 3, 0, band);
-                gable(plan, l, top, roof, wall);
-                break;
-            }
-            default: {
-                storeys = 2 + r.nextInt(2); top = storeys * 4;
-                shell(plan, l, top, 4, wall, trim, "minecraft:spruce_planks", false);
-                gable(plan, l, top, roof, wall);
-            }
+        short[] c = t.cells;
+        for (int i = 0; i < c.length; i += 4) {
+            if (c[i + 2] >= l.d) continue;                  // CITY-7: a lot cut back to fit the block keeps its building, not all its yard
+            int x = l.x(c[i], c[i + 2]), z = l.z(c[i], c[i + 2]);
+            Integer kind = plan.streetKind.get(CityPlan.cell(x, z));
+            if (kind != null && kind != 1 && kind != 3) continue;   // a step, sill or eave never reaches over a carriageway or the square
+            String st = CityTemplates.turn(CityTemplates.state(c[i + 3]), noTurn ? 0 : facing);
+            l.set(plan, c[i], c[i + 1], c[i + 2], colour == null ? st : colour.apply(st));
         }
-        int du = l.w / 2, dv = doorBack ? l.d - 1 : 0;
-        String face = l.name(doorBack ? 2 : 0);
-        l.set(plan, du, 0, dv, "minecraft:oak_door[facing=" + face + ",half=lower,hinge=left,open=false]");
-        l.set(plan, du, 1, dv, "minecraft:oak_door[facing=" + face + ",half=upper,hinge=left,open=false]");
-        l.set(plan, du, -1, dv, "minecraft:stone_bricks");    // threshold
-        return top + (type.equals(TOWER) ? l.w / 2 + 1 : l.d / 2 + 1);
-    }
-
-    /** Walls (corner pillars of trim), hollow storeys with a floor every {@code storey} blocks, windows; glazed front with {@code shop}. */
-    private static void shell(CityPlan plan, Local l, int top, int storey, String wall, String trim, String floorBlock, boolean shop) {
-        for (int u = 0; u < l.w; u++)
-            for (int v = 0; v < l.d; v++) {
-                boolean edge = l.edge(u, v), corner = (u == 0 || u == l.w - 1) && (v == 0 || v == l.d - 1);
-                l.set(plan, u, -1, v, edge ? "minecraft:stone_bricks" : floorBlock);
-                for (int y = 0; y < top; y++) {
-                    if (!edge) { l.set(plan, u, y, v, y > 0 && y % storey == storey - 1 && y < top - 1 ? floorBlock : CityPlan.AIR); continue; }
-                    if (corner) { l.set(plan, u, y, v, trim); continue; }
-                    int k = y % storey;
-                    boolean front = v == 0, row = front || v == l.d - 1, col = row ? u % 2 == 1 : v % 2 == 1;
-                    boolean window = (k == 1 || k == 2) && col && y < top - 1;
-                    if (shop && front && y < storey - 1 && y >= 0 && u > 0 && u < l.w - 1) window = y < 3;
-                    l.set(plan, u, y, v, window ? "minecraft:glass_pane" : wall);
-                }
-            }
-    }
-
-    /** Gable roof with its ridge along the street: stairs climbing from front and back, gable ends walled, overhang of one. */
-    private static void gable(CityPlan plan, Local l, int top, String stairs, String wall) {
-        int half = (l.d + 1) / 2;
-        for (int k = 0; k < half; k++) {
-            int y = top + k, vf = k, vb = l.d - 1 - k;
-            for (int u = -1; u <= l.w; u++) {
-                // the overhang past the gable ends never reaches over a street (a street climbing past the house)
-                if ((u < 0 || u >= l.w) && (plan.street.containsKey(CityPlan.cell(l.x(u, vf), l.z(u, vf))) || plan.street.containsKey(CityPlan.cell(l.x(u, vb), l.z(u, vb)))
-                        || plan.lots.contains(CityPlan.cell(l.x(u, vf), l.z(u, vf))) || plan.lots.contains(CityPlan.cell(l.x(u, vb), l.z(u, vb))))) continue;   // nor over the terraced neighbour
-                if (vf == vb) l.set(plan, u, y, vf, slabOf(stairs));
-                else {
-                    l.set(plan, u, y, vf, stairs + "[facing=" + l.name(2) + ",half=bottom,shape=straight]");
-                    l.set(plan, u, y, vb, stairs + "[facing=" + l.name(0) + ",half=bottom,shape=straight]");
-                }
-            }
-            for (int v = vf + 1; v < vb; v++) {            // gable ends walled, inside left open (the attic)
-                l.set(plan, 0, y, v, wall);
-                l.set(plan, l.w - 1, y, v, wall);
-                for (int u = 1; u < l.w - 1; u++) l.set(plan, u, y, v, CityPlan.AIR);
-            }
+        if (doorBack) {                                 // the test mutation: the door on the back wall, the front one walled up
+            String wall = "minecraft:bricks";
+            l.set(plan, t.doorX, t.doorY, t.doorZ, wall);
+            l.set(plan, t.doorX, t.doorY + 1, t.doorZ, wall);
         }
-    }
-
-    private static String slabOf(String stairs) {
-        String base = stairs.replace("_stairs", "");
-        if (base.endsWith("dark_oak") || base.endsWith("spruce")) return base + "_slab[type=bottom]";
-        if (base.endsWith("deepslate_tile")) return "minecraft:deepslate_tile_slab[type=bottom]";
-        return "minecraft:brick_slab[type=bottom]";
-    }
-
-    /** Flat roof: smooth stone over the top storey, a parapet round the edge. */
-    private static void flat(CityPlan plan, Local l, int top, String wall) {
-        for (int u = 0; u < l.w; u++)
-            for (int v = 0; v < l.d; v++) {
-                l.set(plan, u, top, v, l.edge(u, v) ? wall : "minecraft:smooth_stone");
-                if (l.edge(u, v)) l.set(plan, u, top + 1, v, "minecraft:stone_brick_wall");
-            }
+        return t.h;
     }
 
     /** A lot's local frame. */

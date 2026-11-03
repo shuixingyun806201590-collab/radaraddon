@@ -23,6 +23,18 @@ final class CityPreview {
         if (s.contains("lantern")) return new Color(255, 210, 90);
         if (s.contains("bell")) return new Color(230, 190, 60);
         if (s.contains("wool")) return s.startsWith("red") ? new Color(180, 50, 45) : s.startsWith("blue") ? new Color(50, 70, 170) : s.startsWith("green") ? new Color(70, 130, 50) : new Color(220, 200, 60);
+        // CITY-6 Rotterdam materials
+        if (s.contains("calcite") || s.contains("quartz") || s.contains("diorite") || s.contains("limestone")) return new Color(225, 222, 212);
+        if (s.contains("mangrove")) return new Color(125, 50, 40);
+        if (s.contains("copper") || s.contains("prismarine")) return new Color(80, 150, 125);
+        if (s.contains("leaves") || s.contains("azalea") || s.contains("tulip") || s.contains("potted")) return new Color(70, 120, 45);
+        if (s.contains("red_terracotta")) return new Color(145, 62, 48);
+        if (s.contains("brown_terracotta")) return new Color(105, 70, 50);
+        if (s.contains("glazed_terracotta")) return new Color(190, 200, 205);
+        if (s.contains("birch")) return new Color(200, 185, 130);
+        if (s.contains("blackstone") || s.contains("black_concrete")) return new Color(40, 38, 42);
+        if (s.contains("yellow_concrete")) return new Color(235, 190, 40);
+        if (s.contains("bed") || s.contains("carpet") || s.contains("banner")) return new Color(170, 60, 55);
         if (s.contains("mud_brick")) return new Color(140, 105, 80);
         if (s.equals("bricks") || s.startsWith("brick")) return new Color(150, 75, 60);
         if (s.contains("deepslate")) return new Color(65, 65, 72);
@@ -106,6 +118,24 @@ final class CityPreview {
         }
         g2.dispose();
         ImageIO.write(iso, "png", new File(base.getPath() + "-iso.png"));
+        if (System.getProperty("city.blocks") != null) dump(world, top, s, r, new File(System.getProperty("city.blocks"), base.getName() + "-blocks.txt.gz"));
+    }
+
+    /** CITY-7: every visible block (terrain surface included) as "x y z state" lines for tools/ai/mc-render (textured previews). */
+    static void dump(Map<Long, String> world, int[][] top, CityChecks.Scene s, int r, File out) throws Exception {
+        out.getParentFile().mkdirs();
+        try (java.io.Writer w = new java.io.OutputStreamWriter(new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(out)), java.nio.charset.StandardCharsets.UTF_8)) {
+            for (int x = -r; x <= r; x++)
+                for (int z = -r; z <= r; z++) {
+                    int wx = s.cx + x, wz = s.cz + z, g = top[x + r][z + r];
+                    for (int y = Math.min(g, 63) - 4; y <= g + 64; y++) {
+                        String id = blockAt(world, top, s, r, wx, y, wz);
+                        if (id == null || id.endsWith("air")) continue;
+                        if (!id.contains(":")) id = "minecraft:" + id;
+                        w.write(x + " " + y + " " + z + " " + id + "\n");
+                    }
+                }
+        }
     }
 
     /** The block at a position after the plan: the plan's write, else terrain (water up to 63, grass top, dirt, stone). */

@@ -25,6 +25,13 @@ public final class CityPlan {
     public final List<House> houses = new ArrayList<>();
     /** CITY-4: cells under houses (a terraced neighbour's roof overhang stops at them) and cells of harbour works over water. */
     public final java.util.Set<Long> lots = new java.util.HashSet<>(), harbour = new java.util.HashSet<>();
+    /** CITY-8 waterfronts: quay cells (paved apron between the quay street and the water), bridge deck cells over the water. */
+    public final java.util.Set<Long> quay = new java.util.HashSet<>(), bridge = new java.util.HashSet<>();
+    public int barges, lighthouses;
+    /** CITY-8: a haven dug into the town (open water in the plan). */
+    public final java.util.Set<Long> haven = new java.util.HashSet<>();
+    /** CITY-8: puddles and small ponds inside the town (real terrain is full of them) that the city builds over as land. */
+    public final java.util.Set<Long> ponds = new java.util.HashSet<>();
     /** CITY-5 naval base: dry dock basin cells, slipway deck cells, breakwater cells; the dock floor and quay level (MIN_VALUE: no base). */
     public final java.util.Set<Long> dock = new java.util.LinkedHashSet<>(), slipway = new java.util.LinkedHashSet<>(), breakwater = new java.util.LinkedHashSet<>();
     public int dockFloor = Integer.MIN_VALUE, navalLevel = Integer.MIN_VALUE;
@@ -37,6 +44,21 @@ public final class CityPlan {
     }
 
     /** A street centreline sampled every block: x, z, unit direction, paved level; kind 0 main, 1 side. */
+    /** CITY-9: the town's character (its main and second palette, its favourite gable), for the checks and the log. */
+    public String character = "";
+    /** CITY-11: the town's name, kind (CityIdentity.TYPES) and province (CityIdentity.PROVINCES). */
+    public String name = "", kind = "", province = "";
+    /** CITY-14: a town on the sea (its harbour and lighthouse besides its kind's works). */
+    public boolean seaPort;
+    /** CITY-12: the town's landmark designs and tree kinds, for the checks and the log. */
+    public String skyline = "";
+    /** CITY-11 round 2: a fortress town's fort ruin: its star's columns; its ground with the open ground round it (not the
+     *  town's); its middle, level and the length of its footpath to a street. */
+    public final java.util.Set<Long> fort = new java.util.HashSet<>(), fortZone = new java.util.HashSet<>();
+    public int fortX, fortZ, fortFloor, fortPath;
+    /** Each column's level under the fort and its ditch (it follows the hill). */
+    public final java.util.Map<Long, Integer> fortLevel = new java.util.HashMap<>();
+
     public static final class Street {
         public final int kind;
         public final double[] x, z, dx, dz;
@@ -57,9 +79,16 @@ public final class CityPlan {
         public final int[] rect;
         public final int floor, facing, doorX, doorY, doorZ, outX, outZ, height;
 
+        /** CITY-8: the columns of a house turned to its street (CityAngled; its rect is only their bounds), null for a compass lot. */
+        public final java.util.Set<Long> cells;
+
         House(String type, int[] rect, int floor, int facing, int doorX, int doorY, int doorZ, int outX, int outZ, int height) {
+            this(type, rect, floor, facing, doorX, doorY, doorZ, outX, outZ, height, null);
+        }
+
+        House(String type, int[] rect, int floor, int facing, int doorX, int doorY, int doorZ, int outX, int outZ, int height, java.util.Set<Long> cells) {
             this.type = type; this.rect = rect; this.floor = floor; this.facing = facing; this.doorX = doorX; this.doorY = doorY; this.doorZ = doorZ;
-            this.outX = outX; this.outZ = outZ; this.height = height;
+            this.outX = outX; this.outZ = outZ; this.height = height; this.cells = cells;
         }
     }
 

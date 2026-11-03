@@ -17,7 +17,8 @@ def main() -> int:
         if javac.returncode != 0:
             sys.stdout.write(javac.stdout + javac.stderr)
             return 1
-        return subprocess.run(["java", "-cp", str(out), "CityModBlocks", *sys.argv[1:]], cwd=str(ROOT)).returncode
+        cp = str(out) + (";" if sys.platform == "win32" else ":") + str(ROOT / "src/main/resources")   # CITY-6 templates
+        return subprocess.run(["java", "-cp", cp, "CityModBlocks", *sys.argv[1:]], cwd=str(ROOT)).returncode
     finally:
         shutil.rmtree(out, ignore_errors=True)
 

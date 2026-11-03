@@ -2,6 +2,8 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.city.CityHeights;
+import com.yourname.radaraddon.campaign.city.CityIdentity;
+import com.yourname.radaraddon.campaign.city.CityParams;
 import com.yourname.radaraddon.campaign.city.CityPlan;
 import com.yourname.radaraddon.campaign.city.CityPlanner;
 import com.yourname.radaraddon.campaign.road.RoadEdge;
@@ -183,8 +185,46 @@ final class CampaignCityBuild {
         CityHeights h = w.heights;
         int x = cd.x[zone], z = cd.z[zone], ex = cd.ex[zone], ez = cd.ez[zone], ey = cd.ey[zone];
         long seed = cd.seed[zone];
-        w.future = CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, CampaignCities.PARAMS, x, z, ex, ez, ey, seed), pool());
+        CityParams params = params(cd, zone);
+        w.future = CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, params, x, z, ex, ez, ey, seed), pool());
         w.phase = 3;
+    }
+
+    private static CityParams params(CampaignCityData cd, int zone) {
+        CityParams params = CampaignCities.PARAMS.copy();
+        params.radius = cd.radius[zone];                    // CITY-8: the site's own radius (larger on water and hills)
+        params.province = zone;                             // CITY-11: each zone a province with its own style
+        return params;
+    }
+
+    /** CITY-11: each zone's town {name, kind, province} for the entry title and the status, with the site it belongs to; not saved. */
+    private static final String[][] WHO = new String[ZONES][];
+    private static final long[] WHO_SITE = new long[ZONES];
+    @SuppressWarnings("unchecked")
+    private static final CompletableFuture<String[]>[] WHO_FUTURE = new CompletableFuture[ZONES];
+
+    /**
+     * The town of a zone, from its plan in memory or worked out from its saved snapshot on the planner's thread (a built town after a
+     * restart); null until known (a sited town before its snapshot, or while it is worked out).
+     */
+    static String[] who(CampaignCityData cd, int zone) {
+        long site = cd.seed[zone] ^ ((long) cd.x[zone] << 32) ^ (cd.z[zone] & 0xFFFFFFFFL);
+        if (WHO_SITE[zone] != site) { WHO[zone] = null; WHO_FUTURE[zone] = null; WHO_SITE[zone] = site; }   // another site since
+        CampaignCityWork w = WORK[zone];
+        if (w != null && w.plan != null && !w.plan.name.isEmpty()) return WHO[zone] = new String[]{w.plan.name, w.plan.kind, w.plan.province};
+        if (WHO[zone] != null) return WHO[zone];
+        CityHeights h = cd.heights[zone];
+        if (h == null) return null;
+        if (WHO_FUTURE[zone] == null) {
+            CityParams params = params(cd, zone);
+            int x = cd.x[zone], z = cd.z[zone];
+            long seed = cd.seed[zone];
+            WHO_FUTURE[zone] = CompletableFuture.supplyAsync(() -> CityPlanner.who(h, params, x, z, seed), pool());
+        } else if (WHO_FUTURE[zone].isDone()) {
+            try { WHO[zone] = WHO_FUTURE[zone].get(); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {}: its name could not be worked out: {}", zone, ex.toString()); WHO[zone] = new String[]{"", "", ""}; }
+            WHO_FUTURE[zone] = null;
+        }
+        return WHO[zone];
     }
 
     /** The road's end at the city: the built centreline point of the city's edge nearest the centre, outside the disc; null until that
@@ -241,7 +281,7 @@ final class CampaignCityBuild {
                 if (written >= budget) break;
                 if (cd.doneChunks[zone].contains(c) || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
                 written += w.write(l, j, ground, c, budget - written, id -> state(w.plan.palette.get(id)), done);
-                if (done[0]) { cd.doneChunks[zone].add(c); cd.setDirty(); }
+                if (done[0]) { cd.doneChunks[zone].add(c); cd.setDirty(); w.reshape(l, c, cd.doneChunks[zone]); }
             }
         } finally {
             CampaignCityLock.writing = -1;
@@ -309,6 +349,8 @@ final class CampaignCityBuild {
         for (int z = 0; z < ZONES; z++) {
             sb.append("区").append(z).append(' ').append(CampaignCityData.STATES[Math.min(cd.state[z], CampaignCityData.STATES.length - 1)]);
             if (cd.sited(z)) sb.append(" @").append(cd.x[z]).append(',').append(cd.z[z]);
+            String[] who = cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT ? who(cd, z) : null;
+            if (who != null && !who[0].isEmpty()) sb.append(' ').append(who[0]).append('（').append(CityIdentity.zh(who[1], who[2])).append('）');
             CampaignCityWork w = WORK[z];
             if (w != null && cd.state[z] <= CampaignCityData.BUILDING) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + w.plan.houses.size() + " 块" + w.plan.size() : "");
             if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
@@ -338,7 +380,8 @@ final class CampaignCityBuild {
     }
 
     static void clear() {
-        for (int z = 0; z < ZONES; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; STALE[z] = false; EMPTY_CHECKED[z] = false; }
+        for (int z = 0; z < ZONES; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; STALE[z] = false; EMPTY_CHECKED[z] = false; WHO[z] = null; WHO_FUTURE[z] = null; WHO_SITE[z] = 0; }
         STATES.clear();
+        CampaignCityAnnounce.clear();
     }
 }

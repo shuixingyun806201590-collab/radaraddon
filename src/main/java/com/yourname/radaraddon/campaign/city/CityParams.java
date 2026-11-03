@@ -9,22 +9,46 @@ public final class CityParams {
     /** Longest climb a street may make: one block in four (tanks, as on the roads). */
     public double maxGrade = 0.25;
     /** A street stops where it would stand more than this above or below the ground. */
-    public int streetCut = 8;
+    public int streetCut = 11;   // CITY-8: real hills (was 8)
     /** Side streets grow from the main street every this many blocks, up to branchSteps steps of 3 blocks. */
-    public int branchEvery = 26, branchSteps = 18;
+    public int branchEvery = 40, branchSteps = 18;
     /** Central square half size. */
     public int plaza = 7;
     /** A lot is used only where its ground lies within these of the floor. */
-    public int maxFill = 5, maxCut = 6;
+    public int maxFill = 7, maxCut = 8;   // CITY-8: real hills; deeper lots stand on masonry terraces
     /** Free ground round what is built is sloped 1:1 within blendRadius; more than blendFill/blendCut gets a retaining wall. */
     public int blendRadius = 6, blendFill = 4, blendCut = 5;
+    /** CITY-7: streets on a north-south / east-west grid (lots are compass-square: street walls close up). */
+    public boolean grid = true;
     /** Lamp posts every this many blocks along a street, both sides. */
     public int lampEvery = 12;
 
     /** Test-only mutation switch (0 = production): each re-creates one wrong behaviour so a check can prove it fails. */
     public int mutation;
     public static final int MUT_NO_GRADE = 1, MUT_NARROW = 2, MUT_DOOR_BACK = 3, MUT_OVERLAP = 4, MUT_IGNORE_BLOCKED = 5, MUT_SPARSE = 6, MUT_NO_HARBOUR = 7,
-            MUT_NO_NAVAL = 8, MUT_DOCK_OPEN = 9;
+            MUT_NO_NAVAL = 8, MUT_DOCK_OPEN = 9,
+            /** CITY-6: template block states are stamped as written for a north-facing lot (not turned with the lot). */
+            MUT_NO_TURN = 10,
+            /** CITY-7: one pass of lots at full template depth (gaps in the street walls stay open, as before). */
+            MUT_NO_INFILL = 11,
+            /** CITY-7: winding streets at any heading, as before the grid. */
+            MUT_ORGANIC = 12,
+            /** CITY-7: no landmarks or infrastructure (church, park, tram line and stops, factories, street-corner details). */
+            MUT_NO_LANDMARKS = 13,
+            /** CITY-8: no quays, barges or bridges: streets stop short of the water, a river splits the city (as before). */
+            MUT_NO_WATERFRONT = 14,
+            /** CITY-9: every turned house of one design, templates repeated next to each other (no variety). */
+            MUT_MONOTONE = 15,
+            /** CITY-10: the templates in their own colours, no gardens, one road and square paving everywhere. */
+            MUT_PLAIN_GROUNDS = 16,
+            /** CITY-11: no identity - no walls, no signature landmark, no extra mills, no gasworks; the plain style everywhere. */
+            MUT_NO_IDENTITY = 17,
+            /** CITY-12: one skyline everywhere - the first design of every landmark, limes only. */
+            MUT_ONE_SKYLINE = 18;
+    /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
+    public int bridgeSpan = 40;
+    /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */
+    public int province = -1;
 
     public boolean mut(int m) {
         return mutation == m;
@@ -34,7 +58,7 @@ public final class CityParams {
         CityParams p = new CityParams();
         p.radius = radius; p.streetHalf = streetHalf; p.pavement = pavement; p.maxGrade = maxGrade; p.streetCut = streetCut;
         p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
-        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.mutation = mutation;
+        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation; p.province = province;
         return p;
     }
 }
