@@ -572,6 +572,7 @@ public final class OrdinanceTelNestOps {
 			return;
 		}
 		dropSkip(parent);
+		turnReversedBooms(parent, parent.getFacing());
 		List<OrdinanceTelNestHub> hubs = listHubs(parent);
 		parent.nests.clear();
 		parent.nests.addAll(hubs);
@@ -1104,6 +1105,10 @@ public final class OrdinanceTelNestOps {
 		Contraption oc = parent.getContraption();
 		BearingContraption sub = assembleTelSub(parent, hub, world, level);
 		if (sub == null || sub.getBlocks() == null || sub.getBlocks().isEmpty()) {
+			if (hub.kind != OrdinanceTelNestHub.KIND_TEL && WARNED.add("empty level " + hub.worldPos)) {
+				LOG.info("[tel-nest] no level built on the {} hub at {} facing {}: nothing in front of it", hub.kind,
+						hub.worldPos, hub.face);
+			}
 			return;
 		}
 		boolean boom = hub.kind == OrdinanceTelNestHub.KIND_BOOM;
@@ -1176,6 +1181,7 @@ public final class OrdinanceTelNestOps {
 		if (c.getBlocks() == null || c.anchor == null) {
 			return;
 		}
+		turnReversedBooms(c, c.getFacing());
 		for (Map.Entry<BlockPos, StructureBlockInfo> e : new ArrayList<>(c.getBlocks().entrySet())) {
 			if (c.nests.size() >= MAX_HUBS) {
 				break;
@@ -1190,6 +1196,56 @@ public final class OrdinanceTelNestOps {
 					info.nbt() != null ? info.nbt() : new CompoundTag()));
 		}
 		peelAll(c, c.nests, world);
+	}
+
+	/** Longest boom section chain walked when turning one round. */
+	private static final int MAX_BOOM_CHAIN = 64;
+
+	/**
+	 * A telescopic boom whose tip points straight back into the hub that carries this level - built out from a luff
+	 * hinge before the placement fix (0a03f46c), so the tip sat against the hinge and its level could never be built
+	 * (user 11-03: the boom GUI always "未组装", the drive found no boom) - is turned round in the captured blocks: every
+	 * section faces the other way and the far end becomes the tip. The captured states are what goes back into the world,
+	 * so the build stays fixed after disassembly. Only that case: a tip pointing anywhere else is the builder's choice.
+	 * Returns how many sections were turned.
+	 */
+	static int turnReversedBooms(@Nullable Contraption c, @Nullable Direction facing) {
+		Map<BlockPos, StructureBlockInfo> blocks = c == null ? null : c.getBlocks();
+		if (blocks == null || facing == null) {
+			return 0;
+		}
+		BlockPos mount = BlockPos.ZERO.relative(facing.getOpposite());
+		int turned = 0;
+		for (Map.Entry<BlockPos, StructureBlockInfo> e : new ArrayList<>(blocks.entrySet())) {
+			StructureBlockInfo info = e.getValue();
+			Direction f = info == null ? null : TelescopicBoomBlock.facingOf(info.state());
+			if (f == null || !TelescopicBoomBlock.isTip(info.state()) || !e.getKey().relative(f).equals(mount)) {
+				continue;
+			}
+			List<BlockPos> chain = new ArrayList<>();
+			for (BlockPos at = e.getKey(); chain.size() < MAX_BOOM_CHAIN; at = at.relative(f.getOpposite())) {
+				StructureBlockInfo i = blocks.get(at);
+				if (i == null || TelescopicBoomBlock.facingOf(i.state()) != f) {
+					break;
+				}
+				chain.add(at);
+			}
+			BlockPos newTip = chain.get(chain.size() - 1);
+			for (BlockPos at : chain) {
+				StructureBlockInfo i = blocks.get(at);
+				BlockState st = i.state().setValue(TelescopicBoomBlock.FACING, f.getOpposite())
+						.setValue(TelescopicBoomBlock.TIP, at.equals(newTip));
+				blocks.put(at, new StructureBlockInfo(i.pos(), st, i.nbt()));
+				BlockEntity be = c.presentBlockEntities == null ? null : c.presentBlockEntities.get(at);
+				if (be != null) {
+					be.setBlockState(st);
+				}
+				turned++;
+			}
+			LOG.info("[tel-nest] turned a reversed telescopic boom round ({} sections, tip now at {})", chain.size(),
+					c.anchor == null ? newTip : c.anchor.offset(newTip));
+		}
+		return turned;
 	}
 
 	/**
@@ -1223,7 +1279,8 @@ public final class OrdinanceTelNestOps {
 		if (!world.getBlockState(front).isAir()) {
 			OrdinanceTelNestContraption live = new OrdinanceTelNestContraption(hub.face);
 			try {
-				if (live.assemble(world, hub.worldPos) && live.getBlocks() != null && !live.getBlocks().isEmpty()) {
+				if (live.assemble(world, hub.worldPos) && live.getBlocks() != null && !live.getBlocks().isEmpty()
+						&& live.getBlocks().size() >= hub.peeled.size()) {
 					if (level < MAX_LEVELS) {
 						peelHost(live, world);
 					}
@@ -1236,6 +1293,11 @@ public final class OrdinanceTelNestOps {
 		if (!hub.peeled.isEmpty() && oc != null && oc.anchor != null) {
 			OrdinanceTelNestContraption nest = new OrdinanceTelNestContraption(hub.face);
 			if (nest.ingest(world, hub.worldPos, hub.face, hub.peeled, hub.peeledBE, oc.anchor)) {
+				// the world search came back short (one glue box over the whole crane: the level above already took and
+				// discarded that glue) - this level is what was peeled for it, and it gets its own hubs like any other
+				if (level < MAX_LEVELS) {
+					peelHost(nest, world);
+				}
 				nest.removeBlocksFromWorld(world, BlockPos.ZERO);
 				return nest;
 			}

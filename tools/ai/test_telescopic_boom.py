@@ -605,5 +605,23 @@ check("if (clicked.getAxis().isHorizontal()) {" in HEADB and "s = s.setValue(FAC
 _zh = json.loads((ROOT / "src/main/resources/assets/radaraddon/lang/zh_cn.json").read_text(encoding="utf-8"))
 check("跨过铰座也行" in _zh["radaraddon.boom_luff_hinge.tooltip"] and "不能上胶" not in _zh["radaraddon.boom_luff_hinge.tooltip"],
       "hinge tooltip: one glue selection may span the whole crane (crane hubs take glue across their face)")
+# ---- 11-03 in game: a boom built out from a luff hinge before 0a03f46c pointed back into it; its level never built ----
+trb = body(OPS, "static int turnReversedBooms(")
+check("BlockPos mount = BlockPos.ZERO.relative(facing.getOpposite());" in trb
+      and "!TelescopicBoomBlock.isTip(info.state()) || !e.getKey().relative(f).equals(mount)" in trb,
+      "only a tip pointing straight into the hub that carries this level is turned (anything else is the builder's choice)")
+check("chain.size() < MAX_BOOM_CHAIN" in trb and "TelescopicBoomBlock.facingOf(i.state()) != f" in trb
+      and ".setValue(TelescopicBoomBlock.FACING, f.getOpposite())" in trb and ".setValue(TelescopicBoomBlock.TIP, at.equals(newTip))" in trb
+      and "be.setBlockState(st);" in trb, "the whole section chain turns; the far end becomes the tip; BEs follow")
+check("turnReversedBooms(parent, parent.getFacing());" in body(OPS, "public static void peelAndPrepare(")
+      and body(OPS, "public static void peelAndPrepare(").index("turnReversedBooms(") < body(OPS, "public static void peelAndPrepare(").index("listHubs(parent)")
+      and "turnReversedBooms(c, c.getFacing());" in body(OPS, "private static void peelHost("),
+      "turned before hubs are listed, on the turret and on every nested level")
+ats = body(OPS, "private static BearingContraption assembleTelSub(")
+check("live.getBlocks().size() >= hub.peeled.size()" in ats and "peelHost(nest, world);" in ats
+      and ats.index("peelHost(nest, world);") < ats.index("nest.removeBlocksFromWorld(world, BlockPos.ZERO);"),
+      "a world search that came back short (glue already discarded above) yields to the peeled set, which gets its own hubs")
+check('WARNED.add("empty level " + hub.worldPos)' in body(OPS, "private static void spawnTel("),
+      "a crane hub that builds nothing says so once in the log (it used to vanish silently)")
 print(f"test_telescopic_boom: {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)
