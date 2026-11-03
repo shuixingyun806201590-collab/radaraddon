@@ -2473,5 +2473,10 @@
   "radaraddon.tune.stiff": "悬挂硬度 %s",
   "radaraddon.tune.height": "高度（抬高车身）%s",
   "radaraddon.tune.summary_track": "履带调校：抓地 %s · 刹车力 %s · 硬度 %s（负重轮上下移：扳手点中间格底面）",
-  "block.radaraddon.norden_bombsight": "诺顿投弹瞄准器"
+  "block.radaraddon.norden_bombsight": "诺顿投弹瞄准器",
+  "block.radaraddon.telescopic_boom": "伸缩钢臂",
+  "radaraddon.telescopic_boom.tooltip": "同向连成一排 = 一根臂：N 节收回 N 格、全伸 2N 格（最多 16 节）。装在模块化转台结构上，臂端前方粘的东西组装成下一级，随伸缩平移",
+  "radaraddon.telescopic_boom.status": "伸缩臂 %s 节：收回 %s 格，全伸 %s 格；%s",
+  "radaraddon.telescopic_boom.redstone_on": "红石控制开（潜行右键切换）",
+  "radaraddon.telescopic_boom.redstone_off": "红石控制关（潜行右键切换）"
 }

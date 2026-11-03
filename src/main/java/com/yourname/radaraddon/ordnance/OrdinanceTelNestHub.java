@@ -18,6 +18,8 @@ public final class OrdinanceTelNestHub {
 	public static final int KIND_TEL = 1;
 	public static final int KIND_CBC_MOUNT = 2;
 	public static final int KIND_CBC_FIXED = 3;
+	/** Telescopic boom tip (PL-011): the next level slides along the boom (face) instead of turning; never an aim axis. */
+	public static final int KIND_BOOM = 4;
 
 	public final int kind;
 	public final BlockPos worldPos;
@@ -37,6 +39,6 @@ public final class OrdinanceTelNestHub {
 	}
 
 	public boolean yawAxis() {
-		return face != null && face.getAxis() == Direction.Axis.Y;
+		return kind != KIND_BOOM && face != null && face.getAxis() == Direction.Axis.Y;
 	}
 }

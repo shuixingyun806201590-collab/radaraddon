@@ -2411,5 +2411,10 @@
   "radaraddon.tune.stiff": "Suspension stiffness %s",
   "radaraddon.tune.height": "Height (raise the body) %s",
   "radaraddon.tune.summary_track": "Track tuning: grip %s · brake %s · stiffness %s (road wheels up/down: wrench a middle cell's bottom face)",
-  "block.radaraddon.norden_bombsight": "Norden Bombsight"
+  "block.radaraddon.norden_bombsight": "Norden Bombsight",
+  "block.radaraddon.telescopic_boom": "Telescopic Steel Boom",
+  "radaraddon.telescopic_boom.tooltip": "Same-facing sections in a row are one boom: N sections are N blocks retracted and 2N fully out (16 max). On a modular turret structure, what is glued in front of the tip becomes the next level and slides with it",
+  "radaraddon.telescopic_boom.status": "Boom of %s sections: %s blocks retracted, %s out; %s",
+  "radaraddon.telescopic_boom.redstone_on": "redstone control on (sneak-use to toggle)",
+  "radaraddon.telescopic_boom.redstone_off": "redstone control off (sneak-use to toggle)"
 }

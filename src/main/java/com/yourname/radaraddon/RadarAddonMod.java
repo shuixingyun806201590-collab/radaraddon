@@ -709,6 +709,21 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   /** PL-011 (11-03): telescopic steel boom; a row of N extends to 2N as a linear level of the turret tree. */
+   public static final RegistryObject<Block> TELESCOPIC_BOOM = BLOCKS.register(
+      "telescopic_boom", com.yourname.radaraddon.crane.TelescopicBoomBlock::new
+   );
+   public static final RegistryObject<Item> TELESCOPIC_BOOM_ITEM = ITEMS.register(
+      "telescopic_boom", () -> new BlockItem((Block)TELESCOPIC_BOOM.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.crane.TelescopicBoomBlockEntity>> TELESCOPIC_BOOM_BE = BLOCK_ENTITIES.register(
+      "telescopic_boom",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.crane.TelescopicBoomBlockEntity(RadarAddonMod.TELESCOPIC_BOOM_BE.get(), pos, state),
+               new Block[]{(Block)TELESCOPIC_BOOM.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<MenuType<OrdinanceTankMenu>> ORDINANCE_TANK_MENU = MENUS.register(
       "ordinance_tank", () -> IForgeMenuType.create((windowId, inv, data) -> new OrdinanceTankMenu(windowId, inv, data.readBlockPos()))
    );

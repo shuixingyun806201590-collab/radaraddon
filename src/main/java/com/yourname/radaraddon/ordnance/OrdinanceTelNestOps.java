@@ -31,6 +31,9 @@ import com.yourname.radaraddon.bread.cannon.OrdinanceRailAssembly;
 import com.yourname.radaraddon.block.TargetPointerOps;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
+import com.yourname.radaraddon.crane.TelescopicBoomBlock;
+import com.yourname.radaraddon.crane.TelescopicBoomLink;
+import com.yourname.radaraddon.crane.TelescopicBoomMath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -119,6 +122,13 @@ public final class OrdinanceTelNestOps {
 					new OrdinanceTelMovingInteraction());
 		} catch (Throwable ignored) {
 		}
+		try {
+			// a boom tip inside a structure: right click assembles its level, sneak (or once assembled) opens its GUI
+			AllInteractionBehaviours.registerBehaviour(RadarAddonMod.TELESCOPIC_BOOM.get(),
+					new OrdinanceTelMovingInteraction());
+		} catch (Throwable t) {
+			warnOnce("register boom interaction", t);
+		}
 	}
 
 	public static void prepareParent(OrdinanceTelContraption parent, Level world, BlockPos primary) {
@@ -156,7 +166,16 @@ public final class OrdinanceTelNestOps {
 		if (state.getBlock() instanceof FixedCannonMountBlock && state.hasProperty(BlockStateProperties.FACING)) {
 			return state.getValue(BlockStateProperties.FACING);
 		}
+		if (TelescopicBoomBlock.isTip(state)) {
+			// only the tip: the sections behind it are plain blocks of the host
+			return state.getValue(TelescopicBoomBlock.FACING);
+		}
 		return null;
+	}
+
+	/** Hubs whose next level is a bearing-style structure in front of the cut face: a turret or a boom tip. */
+	static boolean structural(int kind) {
+		return kind == OrdinanceTelNestHub.KIND_TEL || kind == OrdinanceTelNestHub.KIND_BOOM;
 	}
 
 	public static int kindOf(BlockState state) {
@@ -171,6 +190,9 @@ public final class OrdinanceTelNestOps {
 		}
 		if (state.getBlock() instanceof FixedCannonMountBlock) {
 			return OrdinanceTelNestHub.KIND_CBC_FIXED;
+		}
+		if (TelescopicBoomBlock.isTip(state)) {
+			return OrdinanceTelNestHub.KIND_BOOM;
 		}
 		return 0;
 	}
@@ -274,7 +296,7 @@ public final class OrdinanceTelNestOps {
 					return;
 				}
 				int kind = kindOf(world.getBlockState(at));
-				if (kind == 0 || kind == OrdinanceTelNestHub.KIND_TEL) {
+				if (kind == 0 || structural(kind)) {
 					return;
 				}
 				have.add(at);
@@ -317,7 +339,7 @@ public final class OrdinanceTelNestOps {
 				continue;
 			}
 			for (OrdinanceTelNestHub hub : hubs) {
-				if (hub.kind != OrdinanceTelNestHub.KIND_TEL && e.blockPosition().closerThan(hub.worldPos, 6)) {
+				if (!structural(hub.kind) && e.blockPosition().closerThan(hub.worldPos, 6)) {
 					keepAlive(parent, e, hub, primary, null);
 					break;
 				}
@@ -407,7 +429,7 @@ public final class OrdinanceTelNestOps {
 		Set<BlockPos> seen = new HashSet<>();
 		Set<SuperGlueEntity> glue = new HashSet<>();
 		BlockPos front = hub.worldPos.relative(hub.face);
-		if (hub.kind != OrdinanceTelNestHub.KIND_TEL) {
+		if (!structural(hub.kind)) {
 			BlockPos assembly = assemblyPos(world, hub);
 			if (assembly != null && !world.getBlockState(assembly).isAir() && seen.add(assembly)) {
 				q.add(assembly);
@@ -496,7 +518,7 @@ public final class OrdinanceTelNestOps {
 			return;
 		}
 		for (OrdinanceTelNestHub hub : hubs) {
-			if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
+			if (structural(hub.kind)) {
 				peelInFront(parent, hub);
 				peelWorldFront(world, parent, hub);
 			} else {
@@ -518,7 +540,7 @@ public final class OrdinanceTelNestOps {
 		Direction pitchFace = null;
 		if (oc != null && oc.nests != null) {
 			for (OrdinanceTelNestHub hub : oc.nests) {
-				if (hub == null || hub.yawAxis()) {
+				if (hub == null || hub.yawAxis() || hub.kind == OrdinanceTelNestHub.KIND_BOOM) {
 					continue;
 				}
 				pitchFace = hub.face;
@@ -541,7 +563,8 @@ public final class OrdinanceTelNestOps {
 			if (parent != null) {
 				for (Entity p : tree(parent)) {
 					if (!(p instanceof ControlledContraptionEntity nested) || nested.getContraption() == null
-							|| nested.getContraption().getBlocks() == null || childYawAxis(nested)) {
+							|| nested.getContraption().getBlocks() == null || childYawAxis(nested)
+							|| boomLevel(nested)) {
 						continue;
 					}
 					if (nested.getContraption() instanceof BearingContraption bc && bc.getFacing() != null) {
@@ -915,7 +938,7 @@ public final class OrdinanceTelNestOps {
 				if (alreadyRiding(parent, hub.localPos)) {
 					continue;
 				}
-				if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
+				if (structural(hub.kind)) {
 					spawnTel(tel, parent, hub, world, 2);
 				} else {
 					spawnCbc(tel, parent, hub, world);
@@ -1027,11 +1050,16 @@ public final class OrdinanceTelNestOps {
 		if (sub == null || sub.getBlocks() == null || sub.getBlocks().isEmpty()) {
 			return;
 		}
-		OrdinanceTelNestControl ctrl = new OrdinanceTelNestControl(tel.getBlockPos(), hub.yawAxis(), hub.nbt);
+		boolean boom = hub.kind == OrdinanceTelNestHub.KIND_BOOM;
+		OrdinanceTelNestControl ctrl = new OrdinanceTelNestControl(tel.getBlockPos(), hub.yawAxis(), hub.nbt,
+				boom ? hub.face : null, boom ? boomSections(oc, hub.localPos) : 0);
 		ControlledContraptionEntity child = ControlledContraptionEntity.create(world, ctrl, sub);
 		BlockPos anchor = hub.worldPos.relative(hub.face);
 		child.setPos(anchor.getX(), anchor.getY(), anchor.getZ());
-		child.setRotationAxis(hub.face.getAxis());
+		if (!boom) {
+			// a boom's level keeps a null axis: it never turns, its "angle" is the extension in blocks (PL-011)
+			child.setRotationAxis(hub.face.getAxis());
+		}
 		ctrl.attach(child);
 		ctrl.snapTo(child.getAngle(1.0F));
 		TEL.put(child, ctrl);
@@ -1055,7 +1083,7 @@ public final class OrdinanceTelNestOps {
 				continue;
 			}
 			try {
-				if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
+				if (structural(hub.kind)) {
 					spawnTel(tel, host, hub, world, level + 1);
 				} else {
 					spawnCbc(tel, host, hub, world);
@@ -1089,7 +1117,7 @@ public final class OrdinanceTelNestOps {
 					info.nbt() != null ? info.nbt() : new CompoundTag()));
 		}
 		for (OrdinanceTelNestHub hub : c.nests) {
-			if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
+			if (structural(hub.kind)) {
 				peelInFront(c, hub);
 			} else {
 				prepareCbc(c, world, hub);
@@ -1233,7 +1261,9 @@ public final class OrdinanceTelNestOps {
 			return c;
 		}
 		CompoundTag saved = RESTORED.remove(nested);
-		c = new OrdinanceTelNestControl(controllerPos, childYawAxis(nested), saved);
+		TelescopicBoomLink link = boomLink(nested);
+		c = new OrdinanceTelNestControl(controllerPos, childYawAxis(nested), saved, link == null ? null : link.travel,
+				link == null ? 0 : link.sections);
 		c.attach(nested);
 		if (saved != null) {
 			c.adoptAngle(nested.getAngle(1.0F));
@@ -1388,6 +1418,195 @@ public final class OrdinanceTelNestOps {
 		return f == null ? null : f.getPos();
 	}
 
+	// ---- telescopic boom levels (PL-011) ------------------------------------------------------------------------------
+
+	/**
+	 * A boom level: a nested structure riding a turret tree with no rotation axis (its "angle" is the extension). The axis
+	 * comes with Create's spawn data, so this holds on both sides from the first tick.
+	 */
+	public static boolean boomLevel(@Nullable Entity e) {
+		if (!(e instanceof ControlledContraptionEntity c)) {
+			return false;
+		}
+		OrdinanceTelNestControl ctrl = TEL.get(c);
+		if (ctrl != null && ctrl.boom()) {
+			return true;
+		}
+		return c.getRotationAxis() == null && (ridingTel(c) || hasSeat(c));
+	}
+
+	/** Extension direction of a boom level in its host's frame; null for a turning level or while the host is unknown. */
+	@Nullable
+	public static Direction boomTravel(@Nullable ControlledContraptionEntity child) {
+		OrdinanceTelNestControl ctrl = child == null ? null : TEL.get(child);
+		if (ctrl != null && ctrl.boom()) {
+			return ctrl.travel();
+		}
+		TelescopicBoomLink link = boomLevel(child) ? boomLink(child) : null;
+		return link == null ? null : link.travel;
+	}
+
+	/**
+	 * Tip block, direction and sections of a boom level, from its host's blocks (server: Create's hub record; client: the
+	 * tip next to the seat pointing at it). Null when the host or its blocks are not known yet.
+	 */
+	@Nullable
+	public static TelescopicBoomLink boomLink(@Nullable Entity child) {
+		if (child == null || !(child.getVehicle() instanceof AbstractContraptionEntity host) || host.getContraption() == null
+				|| host.getContraption().getBlocks() == null) {
+			return null;
+		}
+		Contraption hc = host.getContraption();
+		BlockPos seat = seatOf(host, child);
+		BlockPos hub = hubOf(hc, child.getUUID());
+		if (hub != null) {
+			StructureBlockInfo info = hc.getBlocks().get(hub);
+			Direction f = info == null ? null : TelescopicBoomBlock.facingOf(info.state());
+			if (f != null && TelescopicBoomBlock.isTip(info.state()) && (seat == null || hub.relative(f).equals(seat))) {
+				return new TelescopicBoomLink(hub, f, boomSections(hc, hub));
+			}
+		}
+		if (seat == null) {
+			return null;
+		}
+		for (Direction d : Direction.values()) {
+			BlockPos tip = seat.relative(d.getOpposite());
+			StructureBlockInfo info = hc.getBlocks().get(tip);
+			if (info != null && TelescopicBoomBlock.isTip(info.state()) && TelescopicBoomBlock.facingOf(info.state()) == d) {
+				return new TelescopicBoomLink(tip, d, boomSections(hc, tip));
+			}
+		}
+		return null;
+	}
+
+	/** The block at a structure-local position is a hub (turret, gun mount, boom tip). */
+	public static boolean hubBlockAt(@Nullable AbstractContraptionEntity e, @Nullable BlockPos local) {
+		Contraption c = e == null ? null : e.getContraption();
+		StructureBlockInfo info = c == null || c.getBlocks() == null || local == null ? null : c.getBlocks().get(local);
+		return info != null && kindOf(info.state()) != 0;
+	}
+
+	/** Sections of the boom ending at {@code tip} in a structure's block map (1..16). */
+	static int boomSections(@Nullable Contraption c, @Nullable BlockPos tip) {
+		Map<BlockPos, StructureBlockInfo> blocks = c == null ? null : c.getBlocks();
+		StructureBlockInfo at = blocks == null || tip == null ? null : blocks.get(tip);
+		Direction f = at == null ? null : TelescopicBoomBlock.facingOf(at.state());
+		if (f == null) {
+			return 1;
+		}
+		return TelescopicBoomMath.chainLength(k -> {
+			StructureBlockInfo info = blocks.get(tip.relative(f, -k));
+			return info != null && TelescopicBoomBlock.continues(f, info.state());
+		});
+	}
+
+	/**
+	 * Server, every tick of a boom level: redstone (edge-triggered, only while the host sits at its assembly pose so a
+	 * turning boom never sweeps a wire into a command) and the obstruction probe before the servo extends it.
+	 */
+	private static void boomServer(@Nullable Level world, AbstractContraptionEntity host, ControlledContraptionEntity child,
+			OrdinanceTelNestControl ctrl) {
+		Direction travel = ctrl.travel();
+		BlockPos seat = seatOf(host, child);
+		if (world == null || travel == null || seat == null) {
+			return;
+		}
+		try {
+			BlockPos tip = seat.relative(travel.getOpposite());
+			if (ctrl.redstone() && (world.getGameTime() + child.getId()) % 4L == 0L && atAssemblyPose(host, tip)) {
+				int best = 0;
+				for (int k = 0; k < Math.round(ctrl.reach()); k++) {
+					Vec3 w = host.toGlobalVector(VecHelper.getCenterOf(tip.relative(travel, -k)), 1.0F);
+					BlockPos at = BlockPos.containing(w.x, w.y, w.z);
+					if (world.isLoaded(at)) {
+						best = Math.max(best, world.getBestNeighborSignal(at));
+					}
+				}
+				ctrl.redstoneSignal(best);
+			}
+			float angle = ctrl.angle();
+			if (!ctrl.driven() || Math.min(ctrl.target(), ctrl.max()) <= angle + 1.0E-4F) {
+				return;
+			}
+			float next = Math.min(Math.min(ctrl.target(), ctrl.max()),
+					angle + TelescopicBoomMath.clampSlew(ctrl.slew()) / 20.0F);
+			if (boomBlocked(world, host, child, travel, next - angle)) {
+				// stop where it is (both sides: the target change goes out with the next TEL packet)
+				ctrl.setForwardLimit(angle);
+				ctrl.stopHere();
+			}
+		} catch (Throwable t) {
+			warnOnce("boom tick", t);
+		}
+	}
+
+	/** Most probe points per step; a bigger load only checks its first blocks (Create caps structures far lower anyway). */
+	private static final int BOOM_PROBES = 4096;
+
+	/**
+	 * Would moving the boom level (and everything riding it) {@code delta} blocks further out hit something? Each block
+	 * whose next cell along the boom is not its own structure's is a leading block; it is probed just inside where it
+	 * would be. Blocked by world blocks with a collision shape, unloaded chunks, and blocks of any other Create structure
+	 * outside this turret tree. Nothing is removed or moved.
+	 */
+	static boolean boomBlocked(Level world, AbstractContraptionEntity host, ControlledContraptionEntity child, Direction travel,
+			float delta) {
+		Vec3 u = host.applyRotation(Vec3.atLowerCornerOf(travel.getNormal()), 1.0F).normalize();
+		List<AbstractContraptionEntity> movers = new ArrayList<>();
+		movers.add(child);
+		movers.addAll(tree(child));
+		List<Vec3> probes = new ArrayList<>();
+		for (AbstractContraptionEntity n : movers) {
+			Contraption c = n.getContraption();
+			if (c == null || c.getBlocks() == null) {
+				continue;
+			}
+			for (BlockPos local : c.getBlocks().keySet()) {
+				if (probes.size() >= BOOM_PROBES) {
+					break;
+				}
+				Vec3 w = n.toGlobalVector(VecHelper.getCenterOf(local), 1.0F);
+				Vec3 ahead = n.toLocalVector(w.add(u), 1.0F);
+				if (c.getBlocks().containsKey(BlockPos.containing(ahead.x, ahead.y, ahead.z))) {
+					continue;
+				}
+				probes.add(w.add(u.scale(delta + TelescopicBoomMath.PROBE)));
+			}
+		}
+		if (probes.isEmpty()) {
+			return false;
+		}
+		AABB box = null;
+		for (Vec3 p : probes) {
+			BlockPos at = BlockPos.containing(p.x, p.y, p.z);
+			if (!world.isLoaded(at)) {
+				return true;
+			}
+			BlockState st = world.getBlockState(at);
+			if (!st.isAir() && !st.getCollisionShape(world, at).isEmpty()) {
+				return true;
+			}
+			box = box == null ? new AABB(p, p) : box.minmax(new AABB(p, p));
+		}
+		AbstractContraptionEntity root = rootOf(host);
+		Set<Entity> ours = new HashSet<>(tree(root));
+		ours.add(root);
+		for (AbstractContraptionEntity other : world.getEntitiesOfClass(AbstractContraptionEntity.class, box.inflate(1.0),
+				e -> e.isAlive() && !ours.contains(e))) {
+			Contraption oc = other.getContraption();
+			if (oc == null || oc.getBlocks() == null) {
+				continue;
+			}
+			for (Vec3 p : probes) {
+				Vec3 l = other.toLocalVector(p, 1.0F);
+				if (oc.getBlocks().containsKey(BlockPos.containing(l.x, l.y, l.z))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	static void warnOnce(String where, Throwable t) {
 		if (WARNED.add(where)) {
 			LOG.warn("[tel-nest] {} failed: {}", where, t.toString(), t);
@@ -1416,6 +1635,16 @@ public final class OrdinanceTelNestOps {
 			if (p instanceof ControlledContraptionEntity nested) {
 				sphereBounds(nested);
 				OrdinanceTelNestControl ctrl = controlFor(nested, tel.getBlockPos());
+				if (!ctrl.boom() && boomLevel(nested)) {
+					// made before its host was known (client spawn order): it is a boom level after all
+					TelescopicBoomLink link = boomLink(nested);
+					if (link != null) {
+						ctrl.makeBoom(link.travel, link.sections);
+					}
+				}
+				if (!client && ctrl.boom()) {
+					boomServer(world, host, nested, ctrl);
+				}
 				// Every child, any axis: the server servo is the authority; the client runs the same servo toward the
 				// synced target and only re-snaps on a fresh packet that disagrees by more than RESNAP_DEG.
 				if (client) {
@@ -1555,7 +1784,7 @@ public final class OrdinanceTelNestOps {
 				continue;
 			}
 			try {
-				if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
+				if (structural(hub.kind)) {
 					spawnTel(tel, cce, hub, world, 2);
 				} else {
 					spawnCbc(tel, cce, hub, world);
@@ -1596,7 +1825,8 @@ public final class OrdinanceTelNestOps {
 		int best = Integer.MAX_VALUE;
 		for (AbstractContraptionEntity p : tree(root)) {
 			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
-			if (ctrl == null || ctrl.yawAxis() != yaw) {
+			if (ctrl == null || ctrl.boom() || boomLevel(p) || ctrl.yawAxis() != yaw) {
+				// a boom level is never an aim axis (GUI / CC / gunner extend keys only)
 				continue;
 			}
 			int level = levelOf(p);
@@ -1677,7 +1907,7 @@ public final class OrdinanceTelNestOps {
 			return false;
 		}
 		try {
-			if (hub.kind == OrdinanceTelNestHub.KIND_TEL) {
+			if (structural(hub.kind)) {
 				spawnTel(tel, parent, hub, world, level);
 			} else {
 				spawnCbc(tel, parent, hub, world);
@@ -2097,7 +2327,7 @@ public final class OrdinanceTelNestOps {
 	}
 
 	private static boolean childYawAxis(ControlledContraptionEntity nested) {
-		if (nested == null) {
+		if (nested == null || boomLevel(nested)) {
 			return false;
 		}
 		if (nested.getRotationAxis() == Direction.Axis.Y) {
@@ -2173,7 +2403,14 @@ public final class OrdinanceTelNestOps {
 		if (local == null) {
 			return null;
 		}
-		Vec3 center = parent.toGlobalVector(VecHelper.getCenterOf(local), partialTicks);
+		Vec3 inHost = VecHelper.getCenterOf(local);
+		Direction travel = passenger instanceof ControlledContraptionEntity lin ? boomTravel(lin) : null;
+		if (travel != null) {
+			// boom level: the seat slides along the boom in the host's frame (its own frame is the host's, null axis)
+			inHost = inHost.add(Vec3.atLowerCornerOf(travel.getNormal())
+					.scale(((ControlledContraptionEntity) passenger).getAngle(partialTicks)));
+		}
+		Vec3 center = parent.toGlobalVector(inHost, partialTicks);
 		if (passenger instanceof ControlledContraptionEntity) {
 			return center.subtract(0.5, 0.5, 0.5);
 		}
@@ -2432,7 +2669,7 @@ public final class OrdinanceTelNestOps {
 		Contraption hc = host.getContraption();
 		BlockPos hub = hubOf(hc, n.getUUID());
 		StructureBlockInfo info = hub == null || hc.getBlocks() == null ? null : hc.getBlocks().get(hub);
-		if (info == null || info.state() == null || kindOf(info.state()) != OrdinanceTelNestHub.KIND_TEL) {
+		if (info == null || info.state() == null || !structural(kindOf(info.state()))) {
 			return;
 		}
 		CompoundTag nbt = info.nbt() != null ? info.nbt().copy() : new CompoundTag();
@@ -2440,6 +2677,9 @@ public final class OrdinanceTelNestOps {
 		nbt.putFloat("TelSlew", ctrl.slew());
 		nbt.putFloat("TelMin", ctrl.min());
 		nbt.putFloat("TelMax", ctrl.max());
+		if (ctrl.boom()) {
+			nbt.putBoolean(com.yourname.radaraddon.crane.TelescopicBoomBlockEntity.NBT_REDSTONE, ctrl.redstone());
+		}
 		hc.getBlocks().put(hub, new StructureBlockInfo(info.pos(), info.state(), nbt));
 	}
 

@@ -1,0 +1,407 @@
+"""Telescopic boom (PL-011): a row of N telescopic_boom blocks is one boom, N long retracted and 2N fully out; the tip's
+front becomes a linear level of the turret tree (TK-005) that slides along the boom.
+
+Covers:
+  1. TelescopicBoomMath (compiled and run with javac when available): chain length, N -> 2N, limits, servo step,
+     obstruction stop, redstone mapping, sleeve stages.
+  2. Mutations of that class (cap removed, reach doubled, forward limit ignored, sleeves short ...) must fail the harness.
+  3. Translation composed into a 5-level tree (rotating and linear levels mixed): Create's toGlobalVector with the
+     nested mixins equals host.toGlobal(seat + travel * e + L); flatten parks a linear level at offset 0.
+  4. Obstruction probe semantics on a toy world (leading blocks, delta + PROBE).
+  5. Source contracts: hub kind, structural sites, aim / rest pose exclusions, seat offset, client late binding,
+     obstruction + redstone in the server tick, resources and lang.
+No game here: compile of the mod itself is pending (Grok 4.6). Run: python tools/ai/test_telescopic_boom.py
+"""
+from pathlib import Path
+import itertools
+import json
+import math
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+J = ROOT / "src/main/java/com/yourname/radaraddon"
+RES = ROOT / "src/main/resources"
+MATH = (J / "crane/TelescopicBoomMath.java").read_text(encoding="utf-8")
+BLOCK = (J / "crane/TelescopicBoomBlock.java").read_text(encoding="utf-8")
+BE = (J / "crane/TelescopicBoomBlockEntity.java").read_text(encoding="utf-8")
+OPS = (J / "ordnance/OrdinanceTelNestOps.java").read_text(encoding="utf-8")
+CTRL = (J / "ordnance/OrdinanceTelNestControl.java").read_text(encoding="utf-8")
+HUB = (J / "ordnance/OrdinanceTelNestHub.java").read_text(encoding="utf-8")
+INTER = (J / "ordnance/OrdinanceTelMovingInteraction.java").read_text(encoding="utf-8")
+MOD = (J / "RadarAddonMod.java").read_text(encoding="utf-8")
+PASS = FAIL = 0
+
+
+def check(cond, msg):
+    global PASS, FAIL
+    if cond:
+        PASS += 1
+    else:
+        FAIL += 1
+        print("FAIL", msg)
+
+
+def body(src, head):
+    return src.split(head)[1].split("\n\t}\n")[0] if head in src else ""
+
+
+# ---- 1/2 TelescopicBoomMath through javac ---------------------------------------------------------------------------
+HARNESS = r"""
+import com.yourname.radaraddon.crane.TelescopicBoomMath;
+public class BoomHarness {
+    static int fails = 0;
+    static void ok(boolean c, String m) { if (!c) { fails++; System.out.println("FAIL " + m); } }
+    static boolean near(float a, float b) { return Math.abs(a - b) < 1e-4f; }
+    public static void main(String[] a) {
+        // chain: k behind the tip is a section while k < run
+        for (int run = 1; run <= 20; run++) {
+            final int r = run;
+            int n = TelescopicBoomMath.chainLength(k -> k < r);
+            ok(n == Math.min(run, 16), "chain " + run + " -> " + n);
+        }
+        ok(TelescopicBoomMath.chainLength(k -> false) == 1, "lone tip is one section");
+        ok(TelescopicBoomMath.chainLength(null) == 1, "null probe");
+        // N -> 2N (the user's examples: 2 -> 4, 4 -> 8)
+        ok(near(TelescopicBoomMath.length(2, 0), 2) && near(TelescopicBoomMath.length(2, 99), 4), "2 sections: 2..4");
+        ok(near(TelescopicBoomMath.length(4, 0), 4) && near(TelescopicBoomMath.length(4, 4), 8), "4 sections: 4..8");
+        for (int n = 1; n <= 16; n++) {
+            ok(near(TelescopicBoomMath.reach(n), n), "reach " + n);
+            ok(near(TelescopicBoomMath.length(n, n), 2 * n), "full length " + n);
+            ok(near(TelescopicBoomMath.length(n, -3), n), "never shorter than retracted " + n);
+        }
+        ok(near(TelescopicBoomMath.reach(40), 16), "reach capped at 16");
+        // limits
+        float[] l = TelescopicBoomMath.clampLimits(-5, 99, 4);
+        ok(near(l[0], 0) && near(l[1], 4), "limits clamp into [0, reach]");
+        l = TelescopicBoomMath.clampLimits(3, 1, 4);
+        ok(near(l[0], 1) && near(l[1], 3), "limits ordered");
+        l = TelescopicBoomMath.clampLimits(Float.NaN, Float.NaN, 6);
+        ok(near(l[0], 0) && near(l[1], 6), "NaN limits -> full range");
+        ok(near(TelescopicBoomMath.clampSlew(100), 8) && near(TelescopicBoomMath.clampSlew(0), 0.25f)
+                && near(TelescopicBoomMath.clampSlew(Float.NaN), 2), "slew clamp");
+        // servo
+        float e = 0; int ticks = 0;
+        while (e < 4 - 1e-4f && ticks < 1000) { e = TelescopicBoomMath.step(e, 4, 2, 0, 4, Float.POSITIVE_INFINITY); ticks++; }
+        ok(ticks == 40, "2 blocks/s: 4 blocks in 40 ticks, got " + ticks);
+        ok(near(TelescopicBoomMath.step(3.9f, 4, 2, 0, 4, Float.POSITIVE_INFINITY), 4), "lands on the target");
+        ok(near(TelescopicBoomMath.step(1, 9, 8, 0, 2, Float.POSITIVE_INFINITY), 1.4f), "max 0.4 per tick");
+        ok(near(TelescopicBoomMath.step(1.9f, 9, 8, 0, 2, Float.POSITIVE_INFINITY), 2), "never past max");
+        ok(near(TelescopicBoomMath.step(1, 3, 2, 0, 4, 1), 1), "obstruction: stays put");
+        ok(near(TelescopicBoomMath.step(1, 3, 2, 0, 4, 1.05f), 1.05f), "obstruction: up to the free offset");
+        ok(near(TelescopicBoomMath.step(1, 0, 2, 0, 4, 1), 0.9f), "retracting ignores the forward limit");
+        ok(near(TelescopicBoomMath.step(1, 3, 2, 0, 4, 0.5f), 1), "a limit behind never pulls it back");
+        ok(near(TelescopicBoomMath.step(1, 0, 2, 0, 4, 0.5f), 0.9f), "retracting past a stale forward limit");
+        // redstone
+        ok(near(TelescopicBoomMath.redstoneTarget(0, 0, 4), 0) && near(TelescopicBoomMath.redstoneTarget(15, 0, 4), 4)
+                && near(TelescopicBoomMath.redstoneTarget(30, 0, 4), 4) && near(TelescopicBoomMath.redstoneTarget(-2, 0, 4), 0)
+                && near(TelescopicBoomMath.redstoneTarget(5, 1, 4), 2), "redstone 0-15 over [min, max]");
+        // sleeves
+        ok(TelescopicBoomMath.sleeves(3, 0).length == 0, "retracted: no sleeve");
+        for (int n = 1; n <= 16; n++) {
+            float ext = n * 0.7f;
+            float[][] s = TelescopicBoomMath.sleeves(n, ext);
+            ok(s.length == n, "one stage per section " + n);
+            ok(near(s[0][0], 0) && near(s[n - 1][1], ext), "stages span the gap " + n);
+            for (int k = 1; k < n; k++) {
+                ok(near(s[k][0], s[k - 1][1]), "stages contiguous " + n + "/" + k);
+                ok(s[k][2] <= s[k - 1][2] && s[k][2] > 0, "stages step in " + n + "/" + k);
+            }
+        }
+        System.out.println("HARNESS fails=" + fails);
+    }
+}
+"""
+
+MUTATIONS = [
+    ("cap removed", "while (n < MAX_SECTIONS && behind", "while (behind"),
+    ("reach doubled", "return clampInt(sections, 1, MAX_SECTIONS);", "return 2 * clampInt(sections, 1, MAX_SECTIONS);"),
+    ("forward limit ignored", "if (next > angle && next > forwardLimit) {", "if (false) {"),
+    ("forward limit on retract too", "if (next > angle && next > forwardLimit) {", "if (next > forwardLimit) {"),
+    ("slew not per tick", "clampSlew(slew) / 20.0F", "clampSlew(slew)"),
+    ("sleeves short", "k * e / n, half", "k * e / (n + 1), half"),
+    ("redstone not scaled", "min + (max - min) * s / 15.0F", "min + (max - min) * s"),
+    ("limits unordered", "return lo <= hi ? new float[] {lo, hi} : new float[] {hi, lo};", "return new float[] {lo, hi};"),
+]
+
+
+def run_harness(math_src):
+    javac, java = shutil.which("javac"), shutil.which("java")
+    if not javac or not java:
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        pkg = t / "com/yourname/radaraddon/crane"
+        pkg.mkdir(parents=True)
+        (pkg / "TelescopicBoomMath.java").write_text(math_src, encoding="utf-8")
+        (t / "BoomHarness.java").write_text(HARNESS, encoding="utf-8")
+        out = t / "out"
+        r = subprocess.run([javac, "-d", str(out), str(pkg / "TelescopicBoomMath.java"), str(t / "BoomHarness.java")],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            return "compile:" + r.stderr[-400:]
+        r = subprocess.run([java, "-cp", str(out), "BoomHarness"], capture_output=True, text=True, timeout=60)
+        return r.stdout
+
+
+res = run_harness(MATH)
+if res is None:
+    print("skip: no javac/java - TelescopicBoomMath not executed")
+else:
+    for line in res.splitlines():
+        if line.startswith("FAIL"):
+            print("  harness", line)
+    check("HARNESS fails=0" in res, "TelescopicBoomMath harness passes")
+    for name, a, b in MUTATIONS:
+        check(a in MATH, f"mutation site present: {name}")
+        out = run_harness(MATH.replace(a, b))
+        check(out is not None and "HARNESS fails=0" not in out, f"mutation caught: {name}")
+
+
+# ---- 3 translation composed into a 5-level tree ----------------------------------------------------------------------
+def rot(axis, deg):
+    """VecHelper.rotate as a matrix (Create's sense)."""
+    r = math.radians(deg)
+    c, s = math.cos(r), math.sin(r)
+    if axis is None:
+        return [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    if axis == "x":
+        return [[1, 0, 0], [0, c, -s], [0, s, c]]
+    if axis == "y":
+        return [[c, 0, s], [0, 1, 0], [-s, 0, c]]
+    return [[c, -s, 0], [s, c, 0], [0, 0, 1]]
+
+
+def app(m, v):
+    return tuple(sum(m[i][k] * v[k] for k in range(3)) for i in range(3))
+
+
+def mm(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def add(a, b):
+    return tuple(x + y for x, y in zip(a, b))
+
+
+def sub(a, b):
+    return tuple(x - y for x, y in zip(a, b))
+
+
+def scale(a, k):
+    return tuple(x * k for x in a)
+
+
+C = (0.5, 0.5, 0.5)
+DIRS = {"up": (0, 1, 0), "down": (0, -1, 0), "north": (0, 0, -1), "south": (0, 0, 1), "west": (-1, 0, 0), "east": (1, 0, 0)}
+
+
+class Node:
+    """A structure: root (axis, angle at anchor) or nested (seat in host, axis / angle, or linear travel / offset)."""
+
+    def __init__(self, host=None, seat=None, axis=None, angle=0.0, travel=None, anchor=(0, 0, 0)):
+        self.host, self.seat, self.axis, self.angle, self.travel, self.anchor = host, seat, axis, angle, travel, anchor
+
+    def own(self):
+        return rot(None if self.travel else self.axis, 0 if self.travel else self.angle)
+
+    def chain(self):
+        """applyRotation: nested = parent ∘ child (null axis: the parent's)."""
+        return self.own() if self.host is None else mm(self.host.chain(), self.own())
+
+    def pos(self):
+        """Entity position: root anchor; nested = nestSeat (seat centre + travel * offset in the host) - 0.5."""
+        if self.host is None:
+            return self.anchor
+        seat_c = add(self.seat, C)
+        if self.travel:
+            seat_c = add(seat_c, scale(DIRS[self.travel], self.angle))
+        return sub(self.host.to_global(seat_c), C)
+
+    def to_global(self, local):
+        """Create's toGlobalVector: rotate about block 0's centre, then add the anchor (entity position)."""
+        return add(add(app(self.chain(), sub(local, C)), C), self.pos())
+
+
+rnd = random.Random(11)
+worst = 0.0
+worst_old = 0.0
+for trial in range(400):
+    root = Node(axis=rnd.choice("xyz"), angle=rnd.uniform(-180, 180), anchor=(rnd.randint(-50, 50), 64, rnd.randint(-50, 50)))
+    nodes = [root]
+    for level in range(2, 6):
+        host = nodes[-1]
+        seat = (rnd.randint(-6, 6), rnd.randint(-6, 6), rnd.randint(-6, 6))
+        if rnd.random() < 0.5:
+            n = Node(host, seat, travel=rnd.choice(list(DIRS)), angle=rnd.uniform(0, 16))
+        else:
+            n = Node(host, seat, axis=rnd.choice("xyz"), angle=rnd.uniform(-180, 180))
+        nodes.append(n)
+    for n in nodes[1:]:
+        L = (rnd.randint(-4, 4), rnd.randint(-4, 4), rnd.randint(-4, 4))
+        got = n.to_global(add(L, C))
+        if n.travel:
+            # identity used by the probe / renderer: a linear level's L sits at seat + travel * e + L in its host
+            want = n.host.to_global(add(add(add(n.seat, L), C), scale(DIRS[n.travel], n.angle)))
+            worst = max(worst, max(abs(a - b) for a, b in zip(got, want)))
+            # the pre-boom seat (no travel offset) misplaces it by exactly the extension
+            old = n.host.to_global(add(add(n.seat, L), C))
+            worst_old = max(worst_old, min(1.0, max(abs(a - b) for a, b in zip(got, old))) if n.angle > 0.5 else 0.0)
+check(worst < 1e-9, f"5-level tree: linear level local -> host seat + travel*e + L (max err {worst:.2e})")
+check(worst_old > 0.4, "the seat without the travel offset is wrong (would leave the payload at the tip)")
+
+# a level riding a linear level keeps parent∘child: world direction of its axis is the linear level's host direction
+root = Node(axis="y", angle=37)
+boom = Node(root, (0, 1, 3), travel="north", angle=2.5)
+turret = Node(boom, (0, 0, -2), axis="x", angle=20)
+d_boom = sub(boom.to_global((1.5, 0.5, 0.5)), boom.to_global((0.5, 0.5, 0.5)))
+d_root = sub(root.to_global((1.5, 0.5, 0.5)), root.to_global((0.5, 0.5, 0.5)))
+check(max(abs(a - b) for a, b in zip(d_boom, d_root)) < 1e-9, "a boom level turns with its host only (null axis)")
+moved = sub(boom.to_global((0.5, 0.5, 0.5)), Node(root, (0, 1, 3), travel="north", angle=0).to_global((0.5, 0.5, 0.5)))
+check(abs(math.sqrt(sum(x * x for x in moved)) - 2.5) < 1e-9, "the payload moves exactly the extension, in world space")
+
+
+# flatten: place() puts a linear level at host anchor + R(host)·seat (offset 0, i.e. retracted)
+def quarter(axis, deg):
+    k = round(deg / 90) % 4
+    c, s = [1, 0, -1, 0][k], [0, 1, 0, -1][k]
+    if axis is None or k == 0:
+        return [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    if axis == "x":
+        return [[1, 0, 0], [0, c, -s], [0, s, c]]
+    if axis == "y":
+        return [[c, 0, s], [0, 1, 0], [-s, 0, c]]
+    return [[c, -s, 0], [s, c, 0], [0, 0, 1]]
+
+
+ok_flat = True
+for axis, deg in itertools.product("xyz", (0, 90, 180, 270)):
+    root = Node(axis=axis, angle=deg, anchor=(10, 64, -3))
+    boom = Node(root, (0, 2, 1), travel="east", angle=0.0)
+    landed = boom.to_global((2.5, 0.5, 0.5))  # block (2,0,0) of the retracted boom level
+    hr = quarter(axis, deg)
+    at = add(root.anchor, app(hr, boom.seat))
+    want = add(add(at, app(hr, (2, 0, 0))), C)
+    ok_flat &= max(abs(a - b) for a, b in zip(landed, want)) < 1e-6
+check(ok_flat, "flatten at 90°: a retracted boom level lands where place() puts it (host anchor + R·seat)")
+
+# ---- 4 obstruction probe on a toy world -------------------------------------------------------------------------------
+PROBE = 0.45
+
+
+def blocked(blocks, offset, delta, wall):
+    """1D along +x: leading blocks (next cell not own) probed at centre + delta + PROBE; wall = solid cells."""
+    for b in blocks:
+        if (b + 1) in blocks:
+            continue
+        p = b + 0.5 + offset + delta + PROBE
+        if math.floor(p) in wall:
+            return True
+    return False
+
+
+payload = {0, 1, 2}  # three blocks in a row in front of the tip, local x
+wall = {7}  # solid world cell
+offset, steps = 0.0, 0
+while steps < 400:
+    nxt = min(16, offset + 0.1)
+    if blocked(payload, offset, nxt - offset, wall):
+        break
+    offset, steps = nxt, steps + 1
+front = max(payload) + 1 + offset
+check(front <= 7 + 1e-9 and front > 7 - 0.2, f"stops in front of the wall (front face {front:.2f}, wall at 7)")
+check(not blocked(payload, 0.0, 0.1, set()), "free path is never blocked")
+check(blocked({0}, 0.0, 0.1, {1}), "a block right ahead stops the first step")
+check(not blocked({0, 1}, 0.0, 0.1, {1}), "own blocks are not obstacles (only leading blocks probe)")
+
+# ---- 5 source contracts ------------------------------------------------------------------------------------------------
+check("KIND_BOOM = 4" in HUB and "kind != KIND_BOOM && face != null" in HUB, "hub kind 4, never a yaw axis")
+cut = body(OPS, "public static Direction cutFace(BlockState state) {")
+check("TelescopicBoomBlock.isTip(state)" in cut, "only the boom tip has a cut face (sections behind are plain blocks)")
+check("TelescopicBoomBlock.isTip(state)" in body(OPS, "public static int kindOf(BlockState state) {"), "kindOf: tip -> KIND_BOOM")
+check("kind == OrdinanceTelNestHub.KIND_TEL || kind == OrdinanceTelNestHub.KIND_BOOM" in body(OPS, "static boolean structural(int kind) {"),
+      "structural = TEL or boom")
+check(OPS.count("if (structural(hub.kind)) {") >= 6, "spawn / peel sites take boom hubs like turrets")
+check(not re.search(r"KIND_TEL\)\s*\{\s*(spawnTel|peelInFront)\(", OPS), "no spawn / peel site left TEL-only")
+check(OPS.count("hub.kind == OrdinanceTelNestHub.KIND_TEL") == 1 and "e.blockPosition().closerThan(hub.worldPos, 4)" in OPS,
+      "only the free-turret parking stays TEL-only (a boom level never exists outside its host)")
+check("kind == 0 || structural(kind)" in OPS and "!structural(hub.kind) && e.blockPosition().closerThan(hub.worldPos, 6)" in OPS,
+      "CBC discovery / parking never takes a boom tip (it has a block entity)")
+st = body(OPS, "private static void spawnTel(")
+check("if (!boom) {" in st and "child.setRotationAxis(hub.face.getAxis());" in st.split("if (!boom) {")[1],
+      "a boom level keeps a null rotation axis")
+check("boom ? hub.face : null, boom ? boomSections(oc, hub.localPos) : 0" in st, "boom controller: travel = tip facing, reach = sections")
+check("atAssemblyPose(parent, hub.localPos)" in body(OPS, "private static BearingContraption assembleTelSub("),
+      "assembly pose guard still in front of any world search (11-03)")
+cf = body(OPS, "private static OrdinanceTelNestControl controlFor(")
+check("boomLink(nested)" in cf and "link == null ? null : link.travel" in cf and "link == null ? 0 : link.sections" in cf
+      and "RESTORED.remove(nested)" in cf, "controlFor makes boom controllers (reload keeps RESTORED)")
+check(OPS.count("new OrdinanceTelNestControl(") == 4, "still exactly the four controller construction sites (TK-005)")
+check("KIND_LINEAR" not in OPS and "crane_trolley_drive" not in OPS.lower(), "no residue of the withdrawn crane drive code")
+tk = body(OPS, "public static void tick(OrdinanceTelBlockEntity tel) {")
+check("ctrl.makeBoom(link.travel, link.sections)" in tk, "client: a controller made before the host was known turns linear")
+check(tk.index("boomServer(world, host, nested, ctrl)") < tk.index("ctrl.tickServo();"), "obstruction probe runs before the servo step")
+check("if (!client && ctrl.boom())" in tk, "probe / redstone only on the server (client follows the synced target)")
+bs = body(OPS, "private static void boomServer(")
+check("ctrl.stopHere()" in bs and "ctrl.setForwardLimit(angle)" in bs, "blocked: stop and drop the rest of the travel")
+check("atAssemblyPose(host, tip)" in bs and "% 4L == 0L" in bs, "redstone only at the assembly pose, every 4 ticks")
+check("warnOnce(\"boom tick\", t)" in bs, "boom tick failures are logged once, not swallowed")
+bb = body(OPS, "static boolean boomBlocked(")
+check("getCollisionShape(world, at).isEmpty()" in bb and "!world.isLoaded(at)" in bb, "world blocks with collision / unloaded chunks block")
+check("!ours.contains(e)" in bb and "tree(root)" in bb, "other Create structures block, the own tree does not")
+check("TelescopicBoomMath.PROBE" in bb and "movers.addAll(tree(child))" in bb, "everything riding the boom level is probed too")
+check("removeBlock" not in bb and "destroyBlock" not in bb and "setBlock" not in bb, "the probe never edits the world")
+ns = body(OPS, "public static Vec3 nestSeat(")
+check("boomTravel(lin)" in ns and "getAngle(partialTicks)" in ns, "seat slides by the interpolated extension")
+an = body(OPS, "private static List<ControlledContraptionEntity> aimNodes(")
+check("ctrl.boom() || boomLevel(p)" in an, "aim (gunner / TAOV / CC yaw-pitch) never drives a boom level")
+rp = body(OPS, "public static void bakeRestPose(")
+check("hub.kind == OrdinanceTelNestHub.KIND_BOOM" in rp and "boomLevel(nested)" in rp, "rest pose ignores boom levels")
+check("nested == null || boomLevel(nested)" in body(OPS, "private static boolean childYawAxis("), "a vertical boom is not a yaw level")
+ss = body(OPS, "private static void stashServo(")
+check("!structural(kindOf(info.state()))" in ss and "NBT_REDSTONE" in ss, "boom settings go back into its tip block on disassembly")
+pl = body(OPS, "private static void place(")
+check("quarter(c.getRotationAxis()" in pl and "apply(hr, seat == null" in pl, "flatten places on the bare seat (boom retracted to 0)")
+check("c.setAngle(0.0F);" in body(OPS, "private static void park("), "parked levels at angle / offset 0")
+check("hubBlockAt(contraptionEntity, localPos)" in INTER, "clicks on boom sections behind the tip stay Create's")
+check("TELESCOPIC_BOOM.get()" in body(OPS, "public static void boot() {"), "boom tip gets the nested assemble / GUI interaction")
+
+c_ts = body(CTRL, "public void tickServo() {")
+check("TelescopicBoomMath.step(angle, target, slew, min, max, forwardLimit)" in c_ts and "forwardLimit = Float.POSITIVE_INFINITY" in c_ts,
+      "linear servo uses the shared step and the per-tick forward limit")
+check("TelescopicBoomMath.RESNAP" in body(CTRL, "public void applySync(float[] s, float resnap) {"),
+      "client re-snaps a boom by 0.25 block, not 12")
+check("clampLimits" in body(CTRL, "public void setLimits(float minDeg, float maxDeg) {") and "clampSlew" in body(CTRL, "public void setSlew(float dps) {"),
+      "linear limits / slew clamps")
+rs = body(CTRL, "public boolean redstoneSignal(int signal) {")
+check("prev < 0 || prev == signal" in rs, "redstone is edge-triggered; the first reading after load only records")
+check("if (t.contains(\"TelMin\") && t.contains(\"TelMax\"))" in body(CTRL, "public void load(CompoundTag t) {"),
+      "load() no longer freezes on missing limits (R13)")
+mk = body(CTRL, "public void makeBoom(Direction dir, int sections) {")
+check("min == -180.0F && max == 180.0F" in mk, "late linear binding keeps saved limits")
+
+check("BooleanProperty.create(\"tip\")" in BLOCK and "dir == state.getValue(FACING)" in body(BLOCK, "public BlockState updateShape("),
+      "TIP follows the block in front")
+check("rotation.rotate(state.getValue(FACING))" in BLOCK, "structure transforms turn the boom")
+check("NBT_REDSTONE" in BE and all(k in BE for k in ("TelTarget", "TelSlew", "TelMin", "TelMax")), "block entity keeps the TEL servo keys")
+check("\"telescopic_boom\", com.yourname.radaraddon.crane.TelescopicBoomBlock::new" in MOD and "TELESCOPIC_BOOM_BE" in MOD,
+      "registered block / item / block entity (new IDs only)")
+bs_json = json.loads((RES / "assets/radaraddon/blockstates/telescopic_boom.json").read_text(encoding="utf-8"))
+check(len(bs_json["variants"]) == 12, "blockstate: 6 facings x tip")
+for f in ("models/block/telescopic_boom.json", "models/block/telescopic_boom_tip.json", "models/item/telescopic_boom.json",
+          "textures/block/telescopic_boom_side.png", "textures/block/telescopic_boom_end.png",
+          "textures/block/telescopic_boom_tip.png"):
+    check((RES / "assets/radaraddon" / f).exists(), "resource " + f)
+check((RES / "data/radaraddon/loot_tables/blocks/telescopic_boom.json").exists(), "loot table")
+for lang in ("zh_cn", "en_us"):
+    d = json.loads((RES / f"assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))
+    for k in ("block.radaraddon.telescopic_boom", "radaraddon.telescopic_boom.status", "radaraddon.telescopic_boom.tooltip"):
+        check(k in d, f"{lang} {k}")
+    check(d.get("radaraddon.telescopic_boom.status", "").count("%s") == 4, f"{lang} status has 4 args")
+
+print(f"test_telescopic_boom: {PASS} passed, {FAIL} failed")
+sys.exit(1 if FAIL else 0)
