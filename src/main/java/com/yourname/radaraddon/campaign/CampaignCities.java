@@ -71,6 +71,7 @@ public final class CampaignCities {
             if (!enabled(d) && !CampaignCityBuild.undoing(zone)) continue;   // cities off: nothing is prepared or built (undo still runs)
             budget -= CampaignCityBuild.tick(l, d, cd, zone, budget);
         }
+        if (enabled(d) && l.getGameTime() % 20 == 0) CampaignCityAnnounce.tick(l, cd);   // CITY-11: the town's name on entering it
     }
 
     @SubscribeEvent

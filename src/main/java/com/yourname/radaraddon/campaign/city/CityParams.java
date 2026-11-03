@@ -40,9 +40,13 @@ public final class CityParams {
             /** CITY-9: every turned house of one design, templates repeated next to each other (no variety). */
             MUT_MONOTONE = 15,
             /** CITY-10: the templates in their own colours, no gardens, one road and square paving everywhere. */
-            MUT_PLAIN_GROUNDS = 16;
+            MUT_PLAIN_GROUNDS = 16,
+            /** CITY-11: no identity - no walls, no signature landmark, no extra mills, no gasworks; the plain style everywhere. */
+            MUT_NO_IDENTITY = 17;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
+    /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */
+    public int province = -1;
 
     public boolean mut(int m) {
         return mutation == m;
@@ -52,7 +56,7 @@ public final class CityParams {
         CityParams p = new CityParams();
         p.radius = radius; p.streetHalf = streetHalf; p.pavement = pavement; p.maxGrade = maxGrade; p.streetCut = streetCut;
         p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
-        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation;
+        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation; p.province = province;
         return p;
     }
 }

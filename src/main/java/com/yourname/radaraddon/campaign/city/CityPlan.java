@@ -46,6 +46,10 @@ public final class CityPlan {
     /** A street centreline sampled every block: x, z, unit direction, paved level; kind 0 main, 1 side. */
     /** CITY-9: the town's character (its main and second palette, its favourite gable), for the checks and the log. */
     public String character = "";
+    /** CITY-11: the town's name, kind (CityIdentity.TYPES) and province (CityIdentity.PROVINCES); its walls' columns. */
+    public String name = "", kind = "", province = "";
+    public final java.util.Set<Long> walls = new java.util.HashSet<>();
+    public int gates, towers;
 
     public static final class Street {
         public final int kind;
