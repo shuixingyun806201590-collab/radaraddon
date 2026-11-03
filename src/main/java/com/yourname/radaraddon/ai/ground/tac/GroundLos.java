@@ -24,6 +24,17 @@ public final class GroundLos {
 	}
 
 	/**
+	 * GV-16: the ground a vehicle at (x, y, z) stands on, {@code y} its hull centre: the sight's ground there unless that reads above the
+	 * hull centre (a tree canopy — the sight heightmap keeps leaves —, a bridge, a road tunnel's hill, anything hanging over it), then
+	 * {@code y − 1} (the fallback the callers already used for an unloaded column). Without it a tank parked under a tree laid its gun and
+	 * looked from above the canopy.
+	 */
+	public static double ownGround(GroundSight sight, double x, double y, double z) {
+		double g = sight == null ? Double.NaN : sight.ground(x, z);
+		return Double.isNaN(g) || g > y ? y - 1.0 : g;
+	}
+
+	/**
 	 * Heightmap walk with a margin: false when the line passes lower than {@code surface + margin} at a sample (margin &lt; 0 = the lenient
 	 * coarse pass; the firing-position search asks for the gun line to clear the ground by a positive margin).
 	 */

@@ -102,8 +102,7 @@ public final class GroundPlanner {
 		o.aimVel[2] = t.vz;
 		o.aimRadius = t.radius;
 		double r = Math.hypot(tp[0] - p.x, tp[2] - p.z);
-		double g = sight.ground(p.x, p.z);
-		double gunY = (Double.isNaN(g) ? p.y - 1.0 : g) + rules.gunHeight;
+		double gunY = GroundLos.ownGround(sight, p.x, p.y, p.z) + rules.gunHeight;   // GV-16: not the canopy / bridge over the hull
 		double reach = Math.min(rules.rangeMax + Math.max(0.0, GroundBallistics.maxRange(tp[1] - gunY) - GroundBallistics.flatRange()), GroundBallistics.maxRange(tp[1] - gunY));
 		boolean visible = t.visible(now, rules.losHold) && !t.shared;
 		boolean inReach = r <= reach && r >= rules.fireMin;

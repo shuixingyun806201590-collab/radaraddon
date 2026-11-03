@@ -148,6 +148,12 @@ def main():
     check(ok, "ai/ground/nav/** + GroundModel + harness compile with javac --release 17 -Xlint:all, no warnings" + ("" if ok else ": " + err[-2000:]))
     if not ok:
         sys.exit(1)
+    # GV-16: the surface under a thin overhang (town tram wires) — unit cases of GroundColumnFloor.depth
+    r = subprocess.run([str(jv), "-cp", str(out), "ColumnFloorCheck"], capture_output=True, text=True)
+    cols = [l for l in r.stdout.splitlines() if l.startswith("COLUMN ")]
+    for l in cols:
+        check(" PASS " in l, "column floor " + l[7:])
+    check(r.returncode == 0 and len(cols) >= 11, "column floor checks ran (%d cases)" % len(cols))
     bad = source_checks()
     check(not bad, "source constraints (no MC/Forge/VS imports, no lambda / method ref / anonymous or nested classes): " + ("; ".join(bad) if bad else "ok"))
     # 1. scenarios

@@ -247,7 +247,9 @@ public final class GroundNavPilot {
 					event("route " + GroundNavStatus.name(r.status), tick);
 				} else if (mode == PLANNING) {
 					mode = FAILED;
-					event("no path", tick);
+					// GV-16: say why (start boxed in vs nothing nearer the goal reachable): the in-game log had only "no path" for every town tank
+					event(search.startBlocked ? "no path: no room at start (widest " + GroundNavMath.tenths(search.startClear8 / 8.0) + " m, needs "
+							+ GroundNavMath.tenths(rules.clearNeed) + " m within 6 m)" : "no path: nothing nearer the goal reachable", tick);
 					intent.stop("failed", false);
 					publishStill(tick);
 					return intent;
