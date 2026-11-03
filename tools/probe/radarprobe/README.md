@@ -1,4 +1,4 @@
-# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁；1.1.1 修 TAOV 识别 taov_core、加 CIWS_KILLED；1.1.2 加 HF-2 失导防空弹自毁热补丁）
+# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁；1.1.1 修 TAOV 识别 taov_core、加 CIWS_KILLED；1.1.2 加 HF-2 失导防空弹自毁热补丁；1.1.3 加 fuze_watch 近炸观察）
 
 独立小 mod，**只装在服务端**（客户端不用装也能进）。它只记录、不改任何游戏行为，用来查"投射物到了没效果 / 事件被取消 / 伤害为 0 / AI 不掉血"。
 
@@ -7,12 +7,24 @@
 cd D:\5
 .\gradlew.bat -p tools\probe\radarprobe reobfJar --offline
 ```
-产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.2.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
+产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.3.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
 
 ## 输出
 - `<服务端目录>/radar/probe-<启动时间>.jsonl`，一行一个事件；超过 64 MB 自动换文件（最多 8 个）。写盘在后台线程，tick 里只排队。
 - `<服务端目录>/radar/probe.properties`：首次启动自动生成。可改 `enabled`、`namespaces`（默认 radaraddon,createbigcannons,taov,taov_core,cbcmoreshells,cbc_nukes）、`allProjectiles`、`trackEvery`、`nearRadius`、`hpAfterTicks`、`tapLog`。改完重启服务端。
 - 命令（OP 2 级）：`/radarprobe status`；`/radarprobe mark 现在打AI飞机`——在文件里留一个时间标记，方便对照。
+
+## fuze_watch 近炸观察（1.1.3）
+有 VS 目标船的弹（`target_ship` / `ai_target_ship` / 红外引信船 / 红外提示船），进入目标船世界框 `fuzeWatchRadius`（默认 64）格内后：
+- 每 tick 记录到目标框的距离；两 tick 之间的航段按船体坐标系扫掠，避免一 tick 飞 10～15 格时漏掉最近点；
+- 离船 24 格内另记到真实船体的距离（用本模组的 ShipHullRange）。
+弹被移除时写一行 `fuze_watch`：最近距离及出现时间、起爆时间和起爆点离船多远、最后 30 tick 的样本，以及分类：
+- `NEVER_CLOSE`：没进 24 格；
+- `PASS_NO_BURST`：擦过 12 格内却没炸；
+- `BURST_AFTER_PASS`：过了最近点、离开后才炸；
+- `BURST_FAR`：起爆点离船超过 8 格；
+- `BURST_CLOSE`：在船体附近起爆。
+只记录，不改弹；开关 `fuzeWatch`。
 
 ## HF-2 热补丁（1.1.2）：失导舰载红外防空弹自毁
 主 jar 还没有 SL-1（`fix/sam-lost-guidance`）时，Mixin 注入到 `AntiairmissiletrailProcedure.execute` 的开头，读取上一 tick 导引头存下的状态 `radaraddon_irs_out`（TRACK/MEMORY 算有制导）：

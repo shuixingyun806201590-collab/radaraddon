@@ -47,7 +47,7 @@ public final class ProbeEvents {
 	private static final ArrayDeque<double[]> BURSTS = new ArrayDeque<>(); // x,y,z,tick
 	private static final List<long[]> HP_DUE = new ArrayList<>();          // shipId, dueTick, before*1e6, levelIdx
 	private static final List<ServerLevel> HP_LEVELS = new ArrayList<>();
-	private static long tick;
+	static long tick;
 
 	private ProbeEvents() {}
 
@@ -119,6 +119,7 @@ public final class ProbeEvents {
 				.n("hurts", t.hurts).d("hurtTotal", t.hurtTotal).n("ciwsHits", t.ciwsHits).n("terminalTick", t.terminalTick)
 				.raw("ships", ships(t)).raw("nbt", nbt(e.getPersistentData()));
 		ProbeWriter.emit(j);
+		ProbeFuzeWatch.report(t, e, t.verdict(why));
 	}
 
 	@SubscribeEvent
@@ -140,6 +141,7 @@ public final class ProbeEvents {
 						.xyz("pos", t.lastPos.x, t.lastPos.y, t.lastPos.z));
 			}
 			t.ciwsHits = Math.max(t.ciwsHits, tag.getInt("radar_ciws_hits"));
+			if (e.level() instanceof ServerLevel sl) ProbeFuzeWatch.sample(sl, t, e);
 			long ls = tag.getLong("launch_ship");
 			if (ls != t.launchShip) {
 				ProbeWriter.emit(Json.of("launch_ship").n("t", tick).s("type", t.type).n("id", t.id).n("age", e.tickCount)
@@ -234,6 +236,7 @@ public final class ProbeEvents {
 		boolean cancelled = event.isCanceled();
 		if (t != null) {
 			t.starts++;
+			if (!cancelled) ProbeFuzeWatch.burst(level, t, at, src.tickCount);
 			if (cancelled) t.startsCancelled++;
 			else if ("DestructionExplosion".equals(ex.getClass().getSimpleName())) t.serviceStarts++;
 		}

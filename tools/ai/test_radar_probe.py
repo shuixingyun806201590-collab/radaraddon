@@ -183,8 +183,8 @@ def v_test():
           and ev.find('t.ciwsHits = Math.max(t.ciwsHits, e.getPersistentData()') < ev.find('.s("verdict", t.verdict(why))'),
           "V CIWS hit count read on tick and before the end verdict")
     build = (P / "build.gradle").read_text(encoding="utf-8")
-    check("version = '1.1.2'" in build and '.s("probe", "1.1.2")' in srcs["RadarProbe.java"] and "radar-probe-1.1.2.jar" in (P / "README.md").read_text(encoding="utf-8"),
-          "V version 1.1.2 everywhere")
+    check("version = '1.1.3'" in build and '.s("probe", "1.1.3")' in srcs["RadarProbe.java"] and "radar-probe-1.1.3.jar" in (P / "README.md").read_text(encoding="utf-8"),
+          "V version 1.1.3 everywhere")
 
 
 IR_STUBS = {
@@ -277,12 +277,94 @@ def i_test():
     check(not any("RequestSync" in f.read_text(encoding="utf-8") for f in SRC.rglob("*.java")), "I no radar-sync patch in the probe (user 11-03)")
 
 
+FW_STUBS = {
+    "net/minecraft/world/phys/Vec3.java": """package net.minecraft.world.phys; public class Vec3 { public final double x,y,z; public static final Vec3 ZERO=new Vec3(0,0,0);
+      public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
+      public Vec3 add(Vec3 o){return new Vec3(x+o.x,y+o.y,z+o.z);} public Vec3 subtract(Vec3 o){return new Vec3(x-o.x,y-o.y,z-o.z);}
+      public Vec3 lerp(Vec3 o,double t){return new Vec3(x+(o.x-x)*t,y+(o.y-y)*t,z+(o.z-z)*t);} }""",
+    "net/minecraft/world/phys/AABB.java": """package net.minecraft.world.phys; public class AABB { public final double minX,minY,minZ,maxX,maxY,maxZ;
+      public AABB(double a,double b,double c,double d,double e,double f){minX=a;minY=b;minZ=c;maxX=d;maxY=e;maxZ=f;}
+      public Vec3 getCenter(){return new Vec3((minX+maxX)/2,(minY+maxY)/2,(minZ+maxZ)/2);} }""",
+    "net/minecraft/nbt/CompoundTag.java": IR_STUBS["net/minecraft/nbt/CompoundTag.java"],
+    "net/minecraft/world/entity/Entity.java": """package net.minecraft.world.entity; import net.minecraft.world.phys.Vec3;
+      public class Entity { public enum RemovalReason { KILLED, DISCARDED, UNLOADED_TO_CHUNK, UNLOADED_WITH_PLAYER, CHANGED_DIMENSION }
+        public final net.minecraft.nbt.CompoundTag tag=new net.minecraft.nbt.CompoundTag(); public int tickCount; public Vec3 pos=Vec3.ZERO;
+        public net.minecraft.nbt.CompoundTag getPersistentData(){return tag;} public java.util.UUID getUUID(){return new java.util.UUID(1,2);}
+        public int getId(){return 42;} public Vec3 position(){return pos;} }""",
+    "net/minecraft/world/level/Level.java": "package net.minecraft.world.level; public class Level { }",
+    "net/minecraft/server/level/ServerLevel.java": "package net.minecraft.server.level; public class ServerLevel extends net.minecraft.world.level.Level { }",
+    "net/minecraftforge/fml/ModList.java": HF_STUBS["net/minecraftforge/fml/ModList.java"],
+    "net/minecraftforge/fml/ModContainer.java": HF_STUBS["net/minecraftforge/fml/ModContainer.java"],
+    "com/radarprobe/RadarProbe.java": IR_STUBS["com/radarprobe/RadarProbe.java"],
+    "com/radarprobe/ProbeWriter.java": """package com.radarprobe; public final class ProbeWriter { public static String last; public static int lines; public static void emit(Json j){ lines++; last=j.toString(); } }""",
+    "com/radarprobe/ProbeEvents.java": "package com.radarprobe; public final class ProbeEvents { static long tick; }",
+    "com/radarprobe/ProbeConfig.java": "package com.radarprobe; public final class ProbeConfig { public static boolean fuzeWatch=true; public static double fuzeWatchRadius=64; }",
+    "com/yourname/radaraddon/vs2/VsPhysics.java": """package com.yourname.radaraddon.vs2; import net.minecraft.world.phys.*;
+      public final class VsPhysics { public static double cx; public static final Object SHIP=new Object();
+        public static Object shipById(net.minecraft.world.level.Level l,long id){return id==1601?SHIP:null;}
+        public static AABB worldBounds(Object s){return new AABB(cx-4,60,-2,cx+4,66,2);} }""",
+    "com/yourname/radaraddon/vs2/ShipHullRange.java": """package com.yourname.radaraddon.vs2; import net.minecraft.world.phys.*;
+      public final class ShipHullRange { public static double toHull(net.minecraft.server.level.ServerLevel l,long id,Vec3 p,double reach){
+        double dx=Math.max(Math.max(VsPhysics.cx-4-p.x,0),p.x-VsPhysics.cx-4), dy=Math.max(Math.max(60-p.y,0),p.y-66), dz=Math.max(Math.max(-2-p.z,0),p.z-2);
+        double d=Math.sqrt(dx*dx+dy*dy+dz*dz); return d<=reach?d:Double.MAX_VALUE; } }""",
+}
+FW_MAIN = """package com.radarprobe; import net.minecraft.world.entity.Entity; import net.minecraft.world.phys.Vec3; import net.minecraft.server.level.ServerLevel;
+import com.yourname.radaraddon.vs2.VsPhysics;
+public class FW {
+  // target box moves +x 5/tick; the round flies -x 14/tick on a line 3 blocks off the box side (z=5): passes between samples
+  static String fly(int burstAfterMin, boolean burst){ ServerLevel l=new ServerLevel(); Entity e=new Entity(); e.tag.putLong("target_ship",1601);
+    ProbeTrack t=new ProbeTrack(e,"radaraddon:test",0,false); VsPhysics.cx=0; double x=200; int minTick=-1;
+    for(int i=1;i<=40;i++){ VsPhysics.cx+=5; x-=14; e.tickCount=i; e.pos=new Vec3(x+0.3,63,5); ProbeFuzeWatch.sample(l,t,e);
+      if(minTick<0&&x<VsPhysics.cx)minTick=i;
+      if(burst&&minTick>0&&i==minTick+burstAfterMin){ t.starts=1; ProbeFuzeWatch.burst(l,t,e.pos,i); break; } }
+    ProbeFuzeWatch.report(t,e,"X"); return ProbeWriter.last; }
+  static String far(){ ServerLevel l=new ServerLevel(); Entity e=new Entity(); e.tag.putLong("target_ship",1601); ProbeTrack t=new ProbeTrack(e,"a",0,false);
+    VsPhysics.cx=0; for(int i=1;i<=10;i++){e.tickCount=i;e.pos=new Vec3(500,63,500);ProbeFuzeWatch.sample(l,t,e);} ProbeWriter.last=null; ProbeFuzeWatch.report(t,e,"X"); return String.valueOf(ProbeWriter.last); }
+  public static void main(String[] a){
+    System.out.println(fly(0,false)); System.out.println(fly(2,true)); System.out.println(fly(0,true)); System.out.println(far()); } }"""
+
+
+def f_test():
+    """1.1.3 FW-1 fuze watch (real ProbeFuzeWatch + ProbeTrack + Json, stubbed Forge / Early Warning)."""
+    if not (SRC / "ProbeFuzeWatch.java").exists():
+        check(False, "F ProbeFuzeWatch present"); return
+    with tempfile.TemporaryDirectory() as td:
+        t = Path(td)
+        files = dict(FW_STUBS)
+        for n in ("ProbeFuzeWatch", "ProbeTrack", "Json"):
+            files[f"com/radarprobe/{n}.java"] = (SRC / f"{n}.java").read_text(encoding="utf-8")
+        files["com/radarprobe/FW.java"] = FW_MAIN
+        for rel, text in files.items():
+            f = t / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        r = subprocess.run(["javac", "-nowarn", "-d", str(t / "o")] + [str(t / k) for k in files], capture_output=True, text=True)
+        if r.returncode != 0:
+            check(False, "F compiles: " + r.stderr[-600:]); return
+        out = subprocess.run(["java", "-cp", str(t / "o"), "com.radarprobe.FW"], capture_output=True, text=True).stdout.strip().split("\n")
+    try:
+        pas, late, close = (json.loads(x) for x in out[:3])
+    except Exception as e:
+        check(False, f"F valid fuze_watch JSON: {e}: {out}"); return
+    check(pas["fuze"] == "PASS_NO_BURST" and pas["minBoxSwept"] <= 3.5, f"F pass between samples caught by the swept distance ({pas['minBoxSwept']}) -> PASS_NO_BURST")
+    check(min(x[1] for x in pas["last"]) > pas["minBoxSwept"] + 2, "F per-tick samples alone would have missed the closest approach")
+    check(late["fuze"] == "BURST_AFTER_PASS" and late["burstBox"] > late["minBoxSwept"] + 4, f"F burst 2 ticks after the pass -> BURST_AFTER_PASS (box {late['burstBox']})")
+    check(close["fuze"] in ("BURST_CLOSE", "BURST_FAR") and close["burstAge"] >= 0 and "minHull" in close, "F burst at the pass is measured (box/hull at burst)")
+    check(out[3] == "null", "F rounds that never come near their target write no line")
+    ev = (SRC / "ProbeEvents.java").read_text(encoding="utf-8")
+    check("ProbeFuzeWatch.sample(sl, t, e);" in ev and "ProbeFuzeWatch.burst(level, t, at, src.tickCount);" in ev and "ProbeFuzeWatch.report(t, e, t.verdict(why));" in ev,
+          "F wired: tick sample, explosion start, end report")
+    fw = (SRC / "ProbeFuzeWatch.java").read_text(encoding="utf-8")
+    check(not re.search(r"setPos|discard|setCanceled|setDeltaMovement|putLong|putInt|putBoolean", fw), "F records only (no state written on the round)")
+
+
 j_test()
 s_test()
 c_test()
 h_test()
 v_test()
 i_test()
+f_test()
 for ok, n in results:
     print(("PASS " if ok else "FAIL ") + n)
 bad = sum(1 for ok, _ in results if not ok)

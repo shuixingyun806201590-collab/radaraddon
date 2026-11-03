@@ -34,6 +34,14 @@ public final class ProbeTrack {
 	long launchShip;
 	/** Early Warning CIWS hit count (CiwsBlockEntity.NBT_HITS) seen on the round. */
 	int ciwsHits;
+	// FW-1 fuze watch (ProbeFuzeWatch)
+	long fwTarget;
+	boolean fwSeen;
+	Vec3 fwPrevRel;
+	double fwMinSwept = Double.MAX_VALUE, fwMinHull = Double.MAX_VALUE, fwLastBox = Double.NaN, fwLastHull = Double.NaN;
+	int fwMinAge = -1, fwBurstAge = -1;
+	double fwBurstBox = Double.NaN, fwBurstHull = Double.NaN;
+	final java.util.ArrayDeque<double[]> fwSamples = new java.util.ArrayDeque<>();
 	final Set<Long> ships = new LinkedHashSet<>();
 
 	ProbeTrack(Entity e, String type, long tick, boolean fromDisk) {

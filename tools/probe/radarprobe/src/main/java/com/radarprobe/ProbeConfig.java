@@ -33,6 +33,9 @@ public final class ProbeConfig {
 	public static volatile boolean hotfixBlastPoint = true;
 	/** HF-2: self-destruct ship IR SAMs with no seeker lock (SL-1 hotfix). */
 	public static volatile boolean hotfixIrSamBlind = true;
+	/** FW-1: per-tick distance of a round to its VS target ship near the end (fuze_watch lines). */
+	public static volatile boolean fuzeWatch = true;
+	public static volatile double fuzeWatchRadius = 64.0;
 
 	private ProbeConfig() {}
 
@@ -68,6 +71,8 @@ public final class ProbeConfig {
 		ProbeHotfix.blastPointOn = enabled && hotfixBlastPoint;
 		hotfixIrSamBlind = bool(p, "hotfixIrSamBlind", hotfixIrSamBlind);
 		ProbeHotfixIr.on = enabled && hotfixIrSamBlind;
+		fuzeWatch = bool(p, "fuzeWatch", fuzeWatch);
+		fuzeWatchRadius = Math.max(8, num(p, "fuzeWatchRadius", (long) fuzeWatchRadius));
 		p.setProperty("enabled", String.valueOf(enabled));
 		p.setProperty("namespaces", String.join(",", namespaces.stream().sorted().toList()));
 		p.setProperty("allProjectiles", String.valueOf(allProjectiles));
@@ -79,6 +84,8 @@ public final class ProbeConfig {
 		p.setProperty("tapLog", String.valueOf(tapLog));
 		p.setProperty("hotfixBlastPoint", String.valueOf(hotfixBlastPoint));
 		p.setProperty("hotfixIrSamBlind", String.valueOf(hotfixIrSamBlind));
+		p.setProperty("fuzeWatch", String.valueOf(fuzeWatch));
+		p.setProperty("fuzeWatchRadius", String.valueOf((long) fuzeWatchRadius));
 		try (OutputStream out = Files.newOutputStream(f)) {
 			p.store(out, "Radar Probe (server only). Restart the server after editing.");
 		} catch (IOException ignored) {
@@ -102,6 +109,6 @@ public final class ProbeConfig {
 
 	static String describe() {
 		return "enabled=" + enabled + " namespaces=" + Arrays.toString(namespaces.toArray()) + " allProjectiles=" + allProjectiles
-				+ " trackEvery=" + trackEvery + " nearRadius=" + nearRadius + " hpAfterTicks=" + hpAfterTicks + " tapLog=" + tapLog + " hotfixBlastPoint=" + hotfixBlastPoint + " hotfixIrSamBlind=" + hotfixIrSamBlind;
+				+ " trackEvery=" + trackEvery + " nearRadius=" + nearRadius + " hpAfterTicks=" + hpAfterTicks + " tapLog=" + tapLog + " hotfixBlastPoint=" + hotfixBlastPoint + " hotfixIrSamBlind=" + hotfixIrSamBlind + " fuzeWatch=" + fuzeWatch + "/" + fuzeWatchRadius;
 	}
 }
