@@ -20,6 +20,11 @@ public final class CityBlocks {
         String props = b < 0 ? "" : id.substring(b);
         // CITY-6 Rotterdam templates: Create's framed windows and cut limestone (their shapes keep their orientation)
         if (base.startsWith("create:") && (base.endsWith("_window_pane") || base.endsWith("framed_glass_pane"))) return "minecraft:glass_pane";
+        // CITY-17 / RAIL-1: Steam 'n' Rails' wood tracks are Create track blocks with other sleepers: Create's own where Steam 'n'
+        // Rails is missing (same shapes); its buffer stop is only for show (nothing in its place); without Create no track at all
+        if (base.startsWith("railways:track_") && !base.startsWith("railways:track_switch") && !base.equals("railways:track_coupler")) return "create:track" + props;
+        if (base.startsWith("railways:") && base.contains("buffer")) return "minecraft:air";
+        if (base.equals("create:track") || base.equals("create:track_station")) return base.equals("create:track") ? "minecraft:air" : "minecraft:stone_bricks";
         switch (base) {
             case "create:cut_limestone": return "minecraft:calcite";
             case "create:cut_limestone_stairs": return "minecraft:polished_diorite_stairs" + props;

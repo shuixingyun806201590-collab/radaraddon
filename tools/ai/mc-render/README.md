@@ -8,6 +8,7 @@ python tools/ai/mc-render/mc_render.py --assets <client.jar> --blocks blocks.txt
 ```
 
 - **客户端 jar**：不入库。用版本清单里的 `downloads.client.url` 下载。
+- **多个来源**（RAIL-1）：`--assets 客户端.jar,create-0.5.1.j.jar,Steam_Rails-1.6.3.jar`，逗号分隔，靠前的优先。有自己方块状态的模组方块画自己的模型（Forge OBJ 也支持）；`--curves 曲线.json` 按 Create 的算法沿 Bezier 画枕木和钢轨（数据来自 `rail_checks.py --blocks <目录> --no-mutations`，见 TK-011）。贴图格 32 像素。
 - **`--exterior`**：只画从外面看得到的方块，窗后补暗色。整城出图要加。
 - **模组方块**：按 `CityBlocks.fallback` 的原版替身画。
 - **方块实体**：床、旗帜、告示牌、箱子用简单方块近似。

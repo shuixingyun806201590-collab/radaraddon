@@ -23,6 +23,11 @@ import java.util.PriorityQueue;
  * </ol>
  */
 public final class RailPlanner {
+    /** On a slope the formation's top may stand this much over the track's lowest point in its column (the ties sink into the
+     *  ballast; the rails ride 0.19 over the track block's floor), never the track over its ballast by more than a step's fraction. */
+    public static final double SINK = 0.3;
+    /** Viaduct arches: piers about this far apart along the line, each this thick. */
+    static final double ARCH_PITCH = 12, PIER = 3;
     private final RailTerrain t;
     private final RailParams p;
     /** The road's centreline every few blocks (the corridor the line keeps near), bucketed by 32-block cells. */
@@ -306,7 +311,7 @@ public final class RailPlanner {
             }
             // a slope: merge the following straight moves that climb the same way, up to maxRamp blocks and maxRise
             int sign = Integer.signum(b[3] - a[3]), j = k, rise = 0;
-            while (j < nd.size() && nd.get(j)[4] == 0 && Integer.signum(nd.get(j)[3] - nd.get(j - 1)[3]) == sign && (j - k + 1) * p.seg <= p.maxRamp
+            while (j < nd.size() && nd.get(j)[4] == 0 && Integer.signum(nd.get(j)[3] - nd.get(j - 1)[3]) == sign && (j - k + 1) * p.seg * RailGeom.stepLength(a[2]) <= p.maxRamp + 1e-9
                     && Math.abs(nd.get(j)[3] - a[3]) <= p.maxRise) { rise = nd.get(j)[3] - a[3]; j++; }
             int[] e = nd.get(j - 1);
             int h = a[2];
@@ -338,7 +343,7 @@ public final class RailPlanner {
     private void works(RailBuild out) {
         // each column within reach belongs to its nearest centre point
         int reach = p.halfWidth + 1 + p.batter;
-        Map<Long, double[]> own = new HashMap<>();   // column -> {distance, line index}
+        Map<Long, double[]> own = new HashMap<>();   // column -> {distance, line index, lowest track level within a block}
         List<double[]> line = out.line;
         for (int i = 0; i < line.size(); i++) {
             double[] c = line.get(i);
@@ -349,7 +354,11 @@ public final class RailPlanner {
                     if (d > reach + 0.5) continue;
                     long k = key(x, z);
                     double[] o = own.get(k);
-                    if (o == null || d < o[0]) own.put(k, new double[]{d, i});
+                    if (o == null) own.put(k, o = new double[]{d, i, Double.MAX_VALUE, -Double.MAX_VALUE});
+                    else if (d < o[0]) { o[0] = d; o[1] = i; }
+                    // on a slope the line crosses a whole level inside one column: its formation follows the lowest point over it, so the
+                    // track never rides a block above its ballast nor sinks into it
+                    if (x == cx && z == cz) { o[2] = Math.min(o[2], c[1]); o[3] = Math.max(o[3], c[1]); }
                 }
         }
         // the line's flags: viaduct where the formation stands more than fillMax over the ground or over water; tunnel where the ground
@@ -360,56 +369,109 @@ public final class RailPlanner {
             else if (t.wet(x, z) || (top - gr > p.fillMax && !p.mut(RailParams.MUT_NO_BRIDGE))) c[3] = 1;
             else if (gr - top > p.cutMax) c[3] = 2;
         }
-        int along = 0;
-        double[] prevC = null;
-        double run = 0;
-        Map<Integer, Boolean> pier = new HashMap<>();
-        for (int i = 0; i < line.size(); i++) {
-            double[] c = line.get(i);
-            if (prevC != null) run += Math.hypot(c[0] - prevC[0], c[2] - prevC[2]);
-            prevC = c;
-            if (c[3] == 1 && run >= p.pierEvery) { pier.put(i, true); run = 0; }
+        // arc length along the line; piers spaced evenly along each viaduct (pierEvery apart at most); portals where a tunnel begins or ends
+        int n = line.size();
+        double[] arc = new double[n];
+        for (int i = 1; i < n; i++) arc[i] = arc[i - 1] + Math.hypot(line.get(i)[0] - line.get(i - 1)[0], line.get(i)[2] - line.get(i - 1)[2]);
+        // each viaduct run: its ends (abutments) and the pitch of its arches (about ARCH_PITCH, the same all along the run)
+        List<Double> portals = new ArrayList<>();
+        double[] runA = new double[n], runPitch = new double[n];
+        for (int i = 0; i < n; ) {
+            if (line.get(i)[3] != 1) { i++; continue; }
+            int j = i;
+            while (j + 1 < n && line.get(j + 1)[3] == 1) j++;
+            int k = Math.max(1, (int) Math.round((arc[j] - arc[i]) / ARCH_PITCH));
+            for (int q = i; q <= j; q++) { runA[q] = arc[i]; runPitch[q] = (arc[j] - arc[i]) / k; }
+            i = j + 1;
         }
+        for (int i = 1; i < n; i++) if ((line.get(i)[3] == 2) != (line.get(i - 1)[3] == 2)) portals.add((arc[i] + arc[i - 1]) / 2);
         int hw = p.halfWidth, clear = p.mut(RailParams.MUT_LOW_CLEARANCE) ? 2 : p.clearance;
         for (Map.Entry<Long, double[]> e : own.entrySet()) {
             int x = (int) (e.getKey() >> 32), z = (int) (long) e.getKey().intValue();
             double d = e.getValue()[0];
             int i = (int) e.getValue()[1];
             double[] c = line.get(i);
-            int y = (int) Math.floor(c[1]), top = y - 1, gr = t.ground(x, z), flags = (int) c[3];
+            // the formation's surface to the half block nearest the track's lowest point over the column (a bottom slab on the
+            // half): on a slope the track rides at most a quarter block over or into it
+            double[] ov = e.getValue();
+            double surf = Math.round((ov[2] != Double.MAX_VALUE ? (ov[2] + ov[3]) / 2 : c[1]) * 2) / 2.0;
+            boolean half = surf != Math.floor(surf);
+            int y = (int) Math.floor(surf) + (half ? 1 : 0), top = (int) Math.floor(surf) - 1, gr = t.ground(x, z), flags = (int) c[3];
             boolean wet = t.wet(x, z);
             int lat = (int) Math.round(d);
             if (flags == 4) {   // a level crossing: the road stays; clear over it
                 if (lat <= hw) for (int yy = y; yy <= y + clear; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
                 continue;
             }
-            if (flags == 1) {   // viaduct: deck and parapets; piers
-                if (lat > hw) continue;
-                out.ops.add(new int[]{x, top, z, RailBuild.DECK});
-                if (lat == hw) out.ops.add(new int[]{x, y, z, RailBuild.PARAPET});
-                for (int yy = y + (lat == hw ? 1 : 0); yy <= y + clear; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
-                if (pier.containsKey(i) && lat <= hw - 1) {
-                    int bed = wet ? gr : gr;
-                    for (int yy = top - 1; yy > bed; yy--) out.ops.add(new int[]{x, yy, z, RailBuild.PIER});
+            if (flags == 1) {
+                // viaduct (user 11-03 "还是很丑啊 主要是桥墩 和桥"): a Dutch brick arch viaduct. Its deck 7 wide, ballasted, a stone string
+                // course along its edges under a brick parapet; piers as wide as the deck and 3 thick on a stone plinth, a stone cap
+                // where the arches spring; between them semicircular brick arches, their soffit rounded by upside-down stairs, solid
+                // brickwork above to the deck; an abutment at each end.
+                if (lat > hw + 1) continue;
+                out.ops.add(new int[]{x, top, z, lat <= hw ? (lat <= 1 ? RailBuild.BALLAST : RailBuild.SHOULDER) : RailBuild.BAND});
+                if (half && lat <= hw) out.ops.add(new int[]{x, top + 1, z, RailBuild.BALLAST_SLAB});
+                // the parapet: a course of brick under a stone coping (solid: it stays one line where a slope steps the deck)
+                if (lat == hw + 1) { out.ops.add(new int[]{x, y, z, RailBuild.BRICK}); out.ops.add(new int[]{x, y + 1, z, RailBuild.CORNICE}); }
+                for (int yy = y + (lat == hw + 1 ? 2 : 0); yy <= y + clear; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
+                double pitch = runPitch[i], u = arc[i] - runA[i], m = pitch <= 0 ? 0 : u - Math.round(u / pitch) * pitch;   // from the nearest pier
+                double r = Math.max(1.5, (pitch - PIER) / 2), fromPier = Math.abs(m);
+                int bed = gr;
+                if (fromPier <= PIER / 2.0 || pitch < PIER + 3) {   // a pier (or an abutment): down to the ground, plinth and cap
+                    int spring = top - 1 - (int) Math.round(r);
+                    for (int yy = top - 1; yy > bed; yy--) out.ops.add(new int[]{x, yy, z, yy == spring && fromPier <= PIER / 2.0 - 0.5 ? RailBuild.BAND : RailBuild.BRICK});
+                    continue;
                 }
+                // in an arch: the soffit at distance d from the crown is r - sqrt(r^2 - d^2) under the crown (top - 2)
+                double dc = pitch / 2 - fromPier;   // from the arch's crown
+                double h = dc >= r ? r : r - Math.sqrt(r * r - dc * dc);
+                double soffit = top - 1 - h;
+                int low = (int) Math.round(soffit);
+                if (low <= bed) { for (int yy = top - 1; yy > bed; yy--) out.ops.add(new int[]{x, yy, z, RailBuild.BRICK}); continue; }
+                for (int yy = top - 1; yy > low; yy--) out.ops.add(new int[]{x, yy, z, RailBuild.BRICK});
+                // the lowest course: a stair whose low half faces the pier where the soffit steps down, else a full brick
+                double dx = (i + 1 < n ? line.get(i + 1)[0] : c[0]) - (i > 0 ? line.get(i - 1)[0] : c[0]), dz = (i + 1 < n ? line.get(i + 1)[2] : c[2]) - (i > 0 ? line.get(i - 1)[2] : c[2]);
+                double sg = Math.signum(m == 0 ? 1 : m);   // toward the pier this column is nearer to: back along the line when m > 0
+                double fx = -dx * sg, fz = -dz * sg;
+                int facing = Math.abs(fx) >= Math.abs(fz) ? (fx > 0 ? 1 : 3) : (fz > 0 ? 2 : 0);
+                boolean step = dc > 1.2;   // off the crown the soffit climbs: the stair's low half on the pier's side
+                out.ops.add(new int[]{x, low, z, step ? RailBuild.STAIR + facing : RailBuild.BRICK});
+                continue;
+            }
+            double dpo = Double.MAX_VALUE;
+            for (double q : portals) dpo = Math.min(dpo, Math.abs(arc[i] - q));
+            if (dpo <= 0.8 && lat <= hw + 4) {   // a portal: a headwall across the line, the opening framed, a keystone, a coping
+                int head = y + clear + 3;
+                for (int yy = top; yy <= head; yy++) {
+                    boolean opening = lat <= hw && yy > top && yy <= y + clear && !(lat == hw && yy == y + clear);
+                    if (lat <= hw && yy == top) out.ops.add(new int[]{x, yy, z, lat <= 1 ? RailBuild.BALLAST : RailBuild.SHOULDER});   // the formation through it
+                    else if (opening) out.ops.add(new int[]{x, yy, z, half && yy == top + 1 ? RailBuild.BALLAST_SLAB : RailBuild.CLEAR});
+                    else out.ops.add(new int[]{x, yy, z, lat == 0 && yy == y + clear + 1 ? RailBuild.KEYSTONE : RailBuild.LINING});
+                }
+                out.ops.add(new int[]{x, head + 1, z, RailBuild.CORNICE});
                 continue;
             }
             if (flags == 2) {   // tunnel: lining one out from the formation, a roof at clearance + 1
                 if (lat > hw + 1) continue;
                 out.ops.add(new int[]{x, top, z, lat <= 1 ? RailBuild.BALLAST : RailBuild.SHOULDER});
-                if (lat == hw + 1) for (int yy = top; yy <= y + clear; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.LINING});
-                else for (int yy = y; yy <= y + clear - 1; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
-                out.ops.add(new int[]{x, y + clear, z, RailBuild.LINING});
+                if (half && lat <= hw) out.ops.add(new int[]{x, top + 1, z, RailBuild.BALLAST_SLAB});
+                // the way kept clear: clearance blocks over the track block, the roof above them
+                if (lat == hw + 1) for (int yy = top; yy <= y + clear + 1; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.LINING});
+                else for (int yy = y; yy <= y + clear; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
+                out.ops.add(new int[]{x, y + clear + 1, z, RailBuild.LINING});
                 continue;
             }
             if (lat <= hw) {   // the formation
                 if (wet) continue;
                 for (int yy = gr + 1; yy < top; yy++) out.ops.add(new int[]{x, yy, z, top - yy > 3 ? RailBuild.FILL_DEEP : RailBuild.FILL});
                 out.ops.add(new int[]{x, top, z, lat <= 1 ? RailBuild.BALLAST : RailBuild.SHOULDER});
+                if (half) out.ops.add(new int[]{x, top + 1, z, RailBuild.BALLAST_SLAB});
                 for (int yy = y; yy <= Math.max(gr, y + clear); yy++) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
                 continue;
             }
             if (wet) continue;
+            // the line's boundary fence where the ground lies level with the formation (no batter there)
+            if (lat == hw + 3 && Math.abs(gr - top) <= 1 && flags == 0) { out.ops.add(new int[]{x, gr + 1, z, RailBuild.FENCE}); continue; }
             // batters, 1:1 from the formation's edge down to (or up to) the ground
             int off = lat - hw;
             if (gr < top) {           // embankment
@@ -422,6 +484,29 @@ public final class RailPlanner {
                 if (bt >= gr) continue;
                 for (int yy = gr; yy > bt; yy--) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
                 out.ops.add(new int[]{x, bt, z, RailBuild.TOPSOIL});
+            }
+        }
+        // overhead line masts (the Dutch lines are electrified): every 30 blocks on the left, a steel post from a footing beside the
+        // formation (on a viaduct its deck edge) up to clearance + 1, its arm reaching over the track above the way kept clear
+        double nextMast = 30;
+        for (int i = 1; i + 1 < n; i++) {
+            double[] c = line.get(i);
+            if (arc[i] < nextMast) continue;
+            nextMast = arc[i] + 30;
+            boolean nearPortal = false;
+            for (double q : portals) if (Math.abs(arc[i] - q) < 8) nearPortal = true;
+            if (c[3] == 2 || c[3] == 4 || nearPortal) continue;
+            double dx = line.get(i + 1)[0] - line.get(i - 1)[0], dz = line.get(i + 1)[2] - line.get(i - 1)[2], l = Math.hypot(dx, dz);
+            if (l < 1e-9) continue;
+            double nx = -dz / l, nz = dx / l;
+            int y = (int) Math.floor(c[1] + SINK);
+            int mx = (int) Math.floor(c[0] + nx * (hw + 1.5)), mz = (int) Math.floor(c[2] + nz * (hw + 1.5));
+            if (t.wet(mx, mz) && c[3] != 1) continue;
+            if (c[3] != 1) out.ops.add(new int[]{mx, y - 1, mz, RailBuild.FILL_DEEP});
+            for (int yy = y; yy <= y + clear + 1; yy++) out.ops.add(new int[]{mx, yy, mz, RailBuild.MAST});
+            for (double k = 0.5; k <= hw + 1.5; k += 0.5) {
+                int ax = (int) Math.floor(c[0] + nx * k), az = (int) Math.floor(c[2] + nz * k);
+                if (ax != mx || az != mz) out.ops.add(new int[]{ax, y + clear + 1, az, RailBuild.MAST});
             }
         }
         for (double[] c : line) {

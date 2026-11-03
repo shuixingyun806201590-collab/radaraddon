@@ -24,7 +24,13 @@ public final class CityStation {
     public static final int B_MIN = -4, B_MAX = 19, A_MIN = -6;
     /** The track block for each axis (Steam 'n' Rails spruce track; Create's andesite track where Steam 'n' Rails is missing). */
     public static final String TRACK_BLOCK = "railways:track_spruce";
-    public static final String BUFFER_BLOCK = "railways:buffer";
+    public static final String BUFFER_BLOCK = "railways:buffer", STATION_BLOCK = "create:track_station";
+
+    /** Create's TargetDirection for the station and the buffer stop: true when trains come in travelling toward -x / -z, i.e. the
+     *  line goes on toward +x / +z (TrackTargetingBehaviour; TK-011 §5). */
+    public boolean targetDirection() {
+        return ux + uz > 0;
+    }
 
     public final int ox, oz, ux, uz, vx, vz, floor;
 
@@ -115,6 +121,8 @@ public final class CityStation {
         // Steam 'n' Rails' buffer stop stands in the block over the last track block, facing the trains that come in (TargetTrack
         // {0,-1,0}: CampaignCityWork gives it its block entity data)
         plan.set(x(0, 0), t + 1, z(0, 0), buffer());
+        // Create's train station in the platform's face beside the track, half way along the platform (CampaignRailBlocks binds it)
+        plan.set(x(MID, 2), t, z(MID, 2), STATION_BLOCK + "[assembling=false,waterlogged=false]");
         // ---- the platform: smooth stone along the edge, andesite behind; the canopy on posts; benches and lamps
         for (int a = PLAT0; a <= PLAT1; a++) {
             plan.set(x(a, 2), f - 1, z(a, 2), "minecraft:smooth_stone");

@@ -11,8 +11,21 @@ import java.util.List;
 public final class RailBuild {
     /** Op kinds. */
     public static final int CLEAR = 0, FILL = 1, FILL_DEEP = 2, BALLAST = 3, SHOULDER = 4, TOPSOIL = 5, DECK = 6, PARAPET = 7, PIER = 8,
-            LINING = 9, CROSSING = 10;
-    public static final String[] OP_NAMES = {"clear", "fill", "fill-deep", "ballast", "shoulder", "topsoil", "deck", "parapet", "pier", "lining", "crossing"};
+            LINING = 9, CROSSING = 10, BALLAST_SLAB = 11, DECK_SLAB = 12, MAST = 13, FENCE = 14, ARCH = 15, KEYSTONE = 16, CORNICE = 17,
+            BRICK = 18, BAND = 19, BRICK_WALL = 20,
+            /** an upside-down brick stair rounding an arch's soffit, facing (its low half) N, E, S, W: STAIR + facing index */
+            STAIR = 21;
+    public static final String[] OP_NAMES = {"clear", "fill", "fill-deep", "ballast", "shoulder", "topsoil", "deck", "parapet", "pier", "lining", "crossing", "ballast-slab", "deck-slab",
+            "mast", "fence", "arch", "keystone", "cornice", "brick", "band", "brick-wall", "stair-n", "stair-e", "stair-s", "stair-w"};
+    /** Offline block for each op (the game's CampaignRailBuilder maps the same kinds). */
+    public static final String[] OFFLINE = {"minecraft:air", "minecraft:dirt", "minecraft:stone", "minecraft:gravel", "minecraft:gravel", "minecraft:grass_block",
+            "minecraft:stone_bricks", "minecraft:stone_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]", "minecraft:stone_bricks",
+            "minecraft:stone_bricks", "minecraft:air", "minecraft:andesite_slab[type=bottom,waterlogged=false]", "minecraft:stone_brick_slab[type=bottom,waterlogged=false]",
+            "minecraft:iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]", "minecraft:spruce_fence[east=false,north=false,south=false,waterlogged=false,west=false]",
+            "minecraft:stone_brick_slab[type=top,waterlogged=false]", "minecraft:chiseled_stone_bricks", "minecraft:stone_brick_slab[type=bottom,waterlogged=false]",
+            "minecraft:bricks", "minecraft:smooth_stone", "minecraft:brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]",
+            "minecraft:brick_stairs[facing=north,half=top,shape=straight,waterlogged=false]", "minecraft:brick_stairs[facing=east,half=top,shape=straight,waterlogged=false]",
+            "minecraft:brick_stairs[facing=south,half=top,shape=straight,waterlogged=false]", "minecraft:brick_stairs[facing=west,half=top,shape=straight,waterlogged=false]"};
 
     /** x, y, z, kind. */
     public final List<int[]> ops = new ArrayList<>();

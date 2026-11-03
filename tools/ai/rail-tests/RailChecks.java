@@ -10,7 +10,7 @@ import java.util.*;
  * road's way in, to near the scene's edge. Gates on the laid result (terrain, the town's blocks, the line's works and track):
  * the track one connected line from the buffer stop to the line's last block; bends 45 degrees, slopes within Create's rules and
  * 1 in 8; nothing in a train's way; every point of the line borne; the line beside the road, never on it.
- * Usage: java RailChecks [--blocks dir] [--mutation N]
+ * Usage: java RailChecks [--blocks dir] [--no-mutations] [--mutation N]
  */
 final class RailChecks {
     static int checks, failed;
@@ -35,6 +35,7 @@ final class RailChecks {
             System.exit(failed == 0 ? 0 : 1);
         }
         run(new RailParams(), blocks);
+        if (Arrays.asList(args).contains("--no-mutations")) { System.out.println("production: checks=" + checks + " failed=" + failed); System.exit(failed == 0 ? 0 : 1); }
         int pc = checks, pf = failed;
         List<String> pfs = new ArrayList<>(failures);
         int[] muts = {RailParams.MUT_STEEP, RailParams.MUT_SHARP, RailParams.MUT_NO_BRIDGE, RailParams.MUT_LOW_CLEARANCE, RailParams.MUT_NO_ROAD, RailParams.MUT_GAP};
@@ -56,7 +57,30 @@ final class RailChecks {
         System.exit(pf == 0 && caught == muts.length ? 0 : 1);
     }
 
+    /**
+     * A line across country with no town: a ridge it must cut through (or tunnel under), a valley too deep to fill (a viaduct), a river
+     * (a viaduct over the water); a road alongside the whole way.
+     */
+    static void country(RailParams rp, File blocks) throws Exception {
+        CityChecks.Scene s = new CityChecks.Scene("country", 0, 0, 0, (x, z) -> {
+            double ridge = 34 * Math.exp(-Math.pow((x - 260) / 32.0, 2)), valley = -22 * Math.exp(-Math.pow((x - 560) / 30.0, 2));
+            return 86 + (int) Math.round(ridge + valley + 1.5 * CityChecks.noise(x, z, 20, 7));   // the valley floor above the sea (63)
+        }, (x, z) -> Math.abs(x - 760) <= 9);
+        HALF = 1000;
+        List<int[]> road = new ArrayList<>();
+        for (int x = 0; x <= 1000; x += 3) road.add(new int[]{x, 0});
+        RailTerrain terrain = new RailTerrain() {
+            public int ground(int x, int z) { return s.ground(x, z); }
+            public int water(int x, int z) { return s.water(x, z); }
+            public boolean blocked(int x, int z) { return x < 0 || x > 1000 || Math.abs(z) > 200; }
+        };
+        RailPlanner planner = new RailPlanner(terrain, rp, road);
+        RailBuild b = planner.plan(0, s.ground(0, 20) + 1, 20, 0, 960, 20, 16);
+        audit(s, b, rp, road, 960, 20, null, blocks);
+    }
+
     static void run(RailParams rp, File blocks) throws Exception {
+        if (System.getenv("RAIL_ONLY") == null || Arrays.asList(System.getenv("RAIL_ONLY").split(",")).contains("country")) country(rp, blocks);
         for (CityChecks.Scene s : CityChecks.scenes()) {
             if (System.getenv("RAIL_ONLY") != null && !Arrays.asList(System.getenv("RAIL_ONLY").split(",")).contains(s.name)) continue;
             CityParams sp = new CityParams();
@@ -69,10 +93,11 @@ final class RailChecks {
         }
     }
 
-    /** The scene's edge: the terrain dumps reach 204 from the centre; the synthetic scenes are unbounded (keep the same). */
-    static final int HALF = 200;
+    /** The scene's edge: the terrain dumps reach 204 from the centre; the synthetic scenes go on (a longer line). */
+    static int HALF = 200;
 
     static void scene(CityChecks.Scene s, CityParams sp, CityPlan plan, CityStation st, RailParams rp, File blocks) throws Exception {
+        HALF = s.name.startsWith("mc-") ? 360 : 460;   // the terrain dumps reach 204: beyond, their edge goes on
         double ex = Math.cos(s.entry), ez = Math.sin(s.entry);
         // the road's way in: a straight line from the town's edge out along the entry (the campaign road arrives that way)
         List<int[]> road = new ArrayList<>();
@@ -82,7 +107,7 @@ final class RailChecks {
             public int water(int x, int z) { return s.water(x, z); }
             public boolean blocked(int x, int z) {
                 double d = Math.hypot(x - s.cx, z - s.cz);
-                return d < sp.radius + 3 || Math.abs(x - s.cx) > HALF || Math.abs(z - s.cz) > HALF;
+                return d < sp.radius + 1 || Math.abs(x - s.cx) > HALF || Math.abs(z - s.cz) > HALF;   // the station's track ends 1-2 past the rim
             }
         };
         int h0 = st.ux > 0 ? 0 : st.ux < 0 ? 4 : st.uz > 0 ? 2 : 6;
@@ -91,14 +116,19 @@ final class RailChecks {
         int gd = HALF - 24, gx = (int) Math.round(s.cx + ex * gd - ez * side * 20), gz = (int) Math.round(s.cz + ez * gd + ex * side * 20);
         RailPlanner planner = new RailPlanner(terrain, rp, road);
         RailBuild b = planner.plan(st.outerX(), st.trackY(), st.outerZ(), h0, gx, gz, 16);
+        audit(s, b, rp, road, gx, gz, new Object[]{sp, plan, st}, blocks);
+    }
+
+    /** The gates on a planned line; {@code town}: {CityParams, CityPlan, CityStation} when it leaves a town's station. */
+    static void audit(CityChecks.Scene s, RailBuild b, RailParams rp, List<int[]> road, int gx, int gz, Object[] town, File blocks) throws Exception {
+        CityPlan plan = town == null ? null : (CityPlan) town[1];
+        CityStation st = town == null ? null : (CityStation) town[2];
         String n = s.name;
-        System.out.println("  " + n + " rail: " + String.join("; ", b.log));
         check(b.reached, n + ": RAIL-1 the line reaches its goal (" + b.expanded + " expanded)");
         // ---- the world after the town and the line
         Map<Long, String> world = new HashMap<>();
-        plan.forEach((x, y, z, id) -> world.put(key(x, y, z), id));
-        String[] style = {"minecraft:air", "minecraft:dirt", "minecraft:stone", "minecraft:gravel", "minecraft:gravel", "minecraft:grass_block",
-                "minecraft:stone_bricks", "minecraft:stone_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]", "minecraft:stone_bricks", "minecraft:stone_bricks", "minecraft:air"};
+        if (plan != null) plan.forEach((x, y, z, id) -> world.put(key(x, y, z), id));
+        String[] style = RailBuild.OFFLINE;
         for (int[] o : b.ops) world.put(key(o[0], o[1], o[2]), style[o[3]]);
         for (int[] tb : b.track) world.put(key(tb[0], tb[1], tb[2]), RailBuild.trackState(rp.track, tb[3], tb[4] == 1));
         java.util.function.Function<int[], String> at = q -> {
@@ -110,7 +140,9 @@ final class RailChecks {
         };
         // ---- connected: from the buffer stop along the station's track and the line to its last node
         Map<Long, int[]> tracks = new HashMap<>();
-        for (int a = 0; a <= CityStation.LENGTH; a++) tracks.put(key(st.x(a, 0), st.trackY(), st.z(a, 0)), new int[]{st.x(a, 0), st.trackY(), st.z(a, 0), st.ux != 0 ? 0 : 2});
+        int[] n0 = b.nodes.get(0);
+        if (st != null) for (int a = 0; a <= CityStation.LENGTH; a++) tracks.put(key(st.x(a, 0), st.trackY(), st.z(a, 0)), new int[]{st.x(a, 0), st.trackY(), st.z(a, 0), st.ux != 0 ? 0 : 2});
+        else tracks.put(key(n0[0], n0[3], n0[1]), new int[]{n0[0], n0[3], n0[1], n0[2]});
         for (int[] tb : b.track) tracks.put(key(tb[0], tb[1], tb[2]), tb);
         Map<Long, List<Long>> links = new HashMap<>();
         for (int[] tb : tracks.values()) {
@@ -135,14 +167,15 @@ final class RailChecks {
         }
         Set<Long> seen = new HashSet<>();
         ArrayDeque<Long> q = new ArrayDeque<>();
-        long first = key(st.x(0, 0), st.trackY(), st.z(0, 0));
+        long first = st != null ? key(st.x(0, 0), st.trackY(), st.z(0, 0)) : key(n0[0], n0[3], n0[1]);
         q.add(first); seen.add(first);
         while (!q.isEmpty()) for (long nk : links.getOrDefault(q.poll(), List.of())) if (seen.add(nk)) q.add(nk);
         int[] last = b.nodes.get(b.nodes.size() - 1);
         boolean reachedEnd = seen.contains(key(last[0], last[3], last[1]));
         int stray = 0;
-        for (long k : tracks.keySet()) if (!seen.contains(k)) stray++;
-        check(reachedEnd && stray == 0, n + ": RAIL-1 one track from the buffer stop to the line's end (end reached " + reachedEnd + ", blocks off the line " + stray + ")");
+        String strayAt = "";
+        for (Map.Entry<Long, int[]> en : tracks.entrySet()) if (!seen.contains(en.getKey())) { stray++; if (strayAt.isEmpty()) { int[] tb = en.getValue(); strayAt = ", first " + tb[0] + "," + tb[1] + "," + tb[2] + " heading " + tb[3] + (tb.length > 4 ? " turn " + tb[4] : ""); } }
+        check(reachedEnd && stray == 0, n + ": RAIL-1 one track from the buffer stop to the line's end (end reached " + reachedEnd + ", blocks off the line " + stray + strayAt + ")");
         check(badCurves == 0, n + ": RAIL-1 bends of 45 degrees, slopes within Create's rules (" + badCurves + (badAt.isEmpty() ? "" : ", first " + badAt) + ")");
         check(b.worstGrade <= 1.0 / 8 + 1e-9, n + ": RAIL-1 no steeper than 1 in 8 (" + String.format("%.3f", b.worstGrade) + ")");
         // ---- a train's way: 3 wide, 4 high over the track's level, free of anything solid; every point of the line borne
@@ -156,30 +189,64 @@ final class RailChecks {
             double nx = -dz / l, nz = dx / l;
             int y = (int) Math.floor(c[1]);
             for (double lat = -1; lat <= 1; lat += 1)
-                for (int yy = y + 1; yy <= y + 4; yy++) {
+                for (int yy = y + 1; yy <= y + new RailParams().clearance; yy++) {
                     int x = (int) Math.floor(c[0] + nx * lat), z = (int) Math.floor(c[2] + nz * lat);
                     String id = at.apply(new int[]{x, yy, z});
                     if (id != null && !id.endsWith(":air") && !id.contains("track") && !id.contains("buffer")) { blocked++; if (bAt.isEmpty()) bAt = id + " at " + x + "," + yy + "," + z; }
                 }
-            String under = at.apply(new int[]{(int) Math.floor(c[0]), y - 1, (int) Math.floor(c[2])});
-            if (under == null || under.endsWith(":air") || under.contains("water")) { unborne++; if (uAt.isEmpty()) uAt = (int) Math.floor(c[0]) + "," + (y - 1) + "," + (int) Math.floor(c[2]) + " " + under; }
+            // the surface under the point: the top of the first solid block (or bottom slab) below it; the track no more than a quarter
+            // block (and a hair) over it or into it
+            double surf = Double.NaN;
+            String under = null;
+            for (int yy = (int) Math.floor(c[1]) + 1; yy >= (int) Math.floor(c[1]) - 3 && Double.isNaN(surf); yy--) {
+                String o = at.apply(new int[]{(int) Math.floor(c[0]), yy, (int) Math.floor(c[2])});
+                if (o == null || o.endsWith(":air") || o.contains("track") || o.contains("buffer")) continue;
+                under = o;
+                surf = o.equals("minecraft:water") ? Double.NEGATIVE_INFINITY : o.contains("_slab[type=bottom") ? yy + 0.5 : yy + 1;
+            }
+            if (Double.isNaN(surf) || c[1] - surf > 0.3 || surf - c[1] > 0.3) {
+                unborne++;
+                if (uAt.isEmpty()) {
+                    int ux = (int) Math.floor(c[0]), uz = (int) Math.floor(c[2]);
+                    StringBuilder col = new StringBuilder();
+                    for (int yy = y + 2; yy >= y - 4; yy--) { String o = at.apply(new int[]{ux, yy, uz}); col.append(yy).append('=').append(o == null ? "-" : o.replace("minecraft:", "").replaceAll("\\[.*", "")).append(' '); }
+                    StringBuilder ys = new StringBuilder();
+                    for (double[] o : b.line) if ((int) Math.floor(o[0]) == ux && (int) Math.floor(o[2]) == uz) ys.append(String.format(Locale.ROOT, "%.2f@%.2f,%.2f ", o[1], o[0], o[2]));
+                    uAt = ux + "," + uz + " line y " + String.format("%.2f", c[1]) + " surface " + surf + " flags " + (int) c[3] + " ground " + s.ground(ux, uz) + " column " + col + " samples " + ys;
+                }
+            }
         }
-        check(blocked == 0, n + ": RAIL-1 nothing in a train's way (" + blocked + (bAt.isEmpty() ? "" : ", first " + bAt) + ")");
-        check(unborne == 0, n + ": RAIL-1 every point of the line borne by ballast or a deck (" + unborne + (uAt.isEmpty() ? "" : ", first " + uAt) + ")");
+        check(blocked == 0, n + ": RAIL-1 nothing in a train's way, 3 wide and " + new RailParams().clearance + " high (" + blocked + (bAt.isEmpty() ? "" : ", first " + bAt) + ")");
+        // ---- earthworks within bounds: an embankment no higher than fillMax (a viaduct beyond), a cutting no deeper than cutMax (a tunnel)
+        int high = 0, deep = 0;
+        String hAt = "";
+        RailParams std = new RailParams();
+        for (double[] c : b.line) {
+            int x = (int) Math.floor(c[0]), z = (int) Math.floor(c[2]), top = (int) Math.floor(c[1]) - 1, gr = s.ground(x, z);
+            if (c[3] != 0 || s.wet(x, z)) continue;
+            if (top - gr > std.fillMax) { high++; if (hAt.isEmpty()) hAt = "embankment " + (top - gr) + " at " + x + "," + z; }
+            if (gr - top > std.cutMax) { deep++; if (hAt.isEmpty()) hAt = "cutting " + (gr - top) + " at " + x + "," + z; }
+        }
+        check(high + deep == 0, n + ": RAIL-1 embankments within " + std.fillMax + " and cuttings within " + std.cutMax + " (viaducts and tunnels beyond) (" + (high + deep) + (hAt.isEmpty() ? "" : ", first " + hAt) + ")");
+        check(unborne == 0, n + ": RAIL-1 every point of the line borne by ballast or a deck, within 0.3 (" + unborne + (uAt.isEmpty() ? "" : ", first " + uAt) + ")");
         // ---- beside the road: never on it, near it (the last 40 blocks to the goal aside)
         int onRoad = 0, far = 0, counted = 0;
         double sum = 0;
+        boolean joined = false;   // until the line first comes beside the road (a station on the town's far side goes round first)
         for (double[] c : b.line) {
             if (Math.hypot(c[0] - gx, c[2] - gz) < 40) continue;
             double d = 1e9;
             for (int[] r : road) d = Math.min(d, Math.hypot(r[0] - c[0], r[1] - c[2]));
-            counted++; sum += d;
             if (d < rp.near - 4) onRoad++;
+            joined |= d <= rp.far;
+            if (!joined) continue;
+            counted++; sum += d;
             if (d > rp.far + 24) far++;
         }
         check(onRoad == 0, n + ": RAIL-1 the line keeps off the road (" + onRoad + " points within " + (rp.near - 4) + ")");
-        check(far * 10 <= Math.max(1, counted), n + ": RAIL-1 the line runs beside the road (" + far + "/" + counted + " points over " + (rp.far + 24) + " away, mean " + Math.round(counted == 0 ? 0 : sum / counted) + ")");
-        if (blocks != null) dump(s, sp, plan, b, world, at, rp, new File(blocks, "rail-" + s.name));
+        check(joined && far * 10 <= Math.max(1, counted), n + ": RAIL-1 the line comes beside the road and stays there (" + (joined ? far + "/" + counted + " points over " + (rp.far + 24) + " away, mean " + Math.round(counted == 0 ? 0 : sum / counted) : "never within " + rp.far) + ")");
+        System.out.println("  " + n + " rail: " + String.join("; ", b.log));
+        if (blocks != null) dump(s, b, world, at, rp, new File(blocks, "rail-" + s.name));
     }
 
     static long key(int x, int y, int z) {
@@ -187,12 +254,17 @@ final class RailChecks {
     }
 
     /** Blocks (x y z state, relative to the centre) and curves (JSON) for tools/ai/mc-render. */
-    static void dump(CityChecks.Scene s, CityParams sp, CityPlan plan, RailBuild b, Map<Long, String> world, java.util.function.Function<int[], String> at, RailParams rp, File base) throws Exception {
+    static void dump(CityChecks.Scene s, RailBuild b, Map<Long, String> world, java.util.function.Function<int[], String> at, RailParams rp, File base) throws Exception {
         base.getParentFile().mkdirs();
-        int r = HALF;
+        // the line and 40 round it, and the station's ground (its outer end is the line's first node)
+        int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE;
+        for (double[] c : b.line) { x0 = Math.min(x0, (int) c[0]); x1 = Math.max(x1, (int) c[0]); z0 = Math.min(z0, (int) c[2]); z1 = Math.max(z1, (int) c[2]); }
+        int[] n0 = b.nodes.get(0);
+        x0 = Math.min(x0, n0[0] - 70); x1 = Math.max(x1, n0[0] + 70); z0 = Math.min(z0, n0[1] - 70); z1 = Math.max(z1, n0[1] + 70);
+        x0 -= 40; x1 += 40; z0 -= 40; z1 += 40;
         try (java.io.Writer w = new java.io.OutputStreamWriter(new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(base.getPath() + "-blocks.txt.gz")), java.nio.charset.StandardCharsets.UTF_8)) {
-            for (int x = -r; x <= r; x++)
-                for (int z = -r; z <= r; z++) {
+            for (int x = x0 - s.cx; x <= x1 - s.cx; x++)
+                for (int z = z0 - s.cz; z <= z1 - s.cz; z++) {
                     int wx = s.cx + x, wz = s.cz + z, g = s.ground(wx, wz);
                     for (int y = Math.min(g, 63) - 4; y <= g + 64; y++) {
                         String id = at.apply(new int[]{wx, y, wz});
