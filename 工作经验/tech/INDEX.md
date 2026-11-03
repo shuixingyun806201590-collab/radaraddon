@@ -36,4 +36,6 @@
 
 - [TK-010](TK-010-taov-tank-turret.md)：TAOV 坦克（结构炮塔 = CBC 炮座 + 左手 companion、谁也不自动装、`taov$assemble` 吞异常；池船 `repairAt`；ai_manager 出生记满血质量、0.75 线 6 s 回收；服务器卡顿履带过期弹跳）；源码 + 离线台架，实机待验。
 
+- [TK-011](TK-011-event-vehicles.md)：活动载具防复制（免费刷车：捕获总闸 FullShipIO、删车不掉落、默认剥空、Eureka/VMOD 缺口）；实现待编译/实机验。
+
 - [TK-ACM](TK-ACM-native-lifetime.md)：体素原生页租约/超时/重复关闭，源码回归通过，游戏待验。

@@ -26,6 +26,7 @@
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 履带 / Claude：[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)已合整合线，编译/实机待验。
 - GV 地面AI坦克 / Claude：GV-8/9/[11乘员战术](docs/ai/tasks/2026-11-02-gv11-crew-tactics.md)已合整合线，实机待验。
+- 活动载具 / Opus：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md) feat/event-vehicles 已推，通道event1，待A档审+编译。
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线
@@ -39,7 +40,6 @@
 
 ## 最近结果（最多 3 条）
 - 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)履带已合待验
-- 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20+[BAL1](docs/ai/tasks/2026-10-29-bal1-player-missile-feel.md)玩家弹命中,已合,待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
