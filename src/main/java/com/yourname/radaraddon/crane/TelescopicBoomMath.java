@@ -28,11 +28,11 @@ public final class TelescopicBoomMath {
 			{0.0, -FACE_INSET}, {0.0, 0.0}, {0.0, FACE_INSET},
 			{FACE_INSET, -FACE_INSET}, {FACE_INSET, 0.0}, {FACE_INSET, FACE_INSET}};
 	/**
-	 * Inner lattice cross-section: every stage is the 14 px inner lattice of the block model (half 0.4375) - user 11-03:
-	 * same steel, barely thinner than the outer section, and the extension does not taper. The outer section is an open
-	 * lattice, so the inner one is seen through it.
+	 * Extension cross-section: every stage is the full 16 px section (half 0.5), the same size as the outer lattice
+	 * (user 11-03: the extended part must not look smaller than the outer one, nor taper). Retracted, it is the 14 px
+	 * inner lattice of the block model; drawn out, it reads as more of the same boom.
 	 */
-	public static final float SLEEVE_HALF = 0.4375F, SLEEVE_STEP = 0.0F, SLEEVE_MIN_HALF = 0.2F;
+	public static final float SLEEVE_HALF = 0.5F, SLEEVE_STEP = 0.0F, SLEEVE_MIN_HALF = 0.2F;
 
 	private TelescopicBoomMath() {}
 

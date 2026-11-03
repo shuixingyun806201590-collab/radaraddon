@@ -214,7 +214,7 @@ function buildSections(){
   if(+$('obsD').value>+$('obsD').max)$('obsD').value=$('obsD').max;
 }
 // TelescopicBoomMath.sleeves + TelescopicBoomRenderer: stage k spans [(k-1)e/N, ke/N] from the tip's front face,
-// half-width 0.4375 for every stage (the model's 14 px inner lattice); four 1.5 px chords + four cutout lattice panels
+// half-width 0.5 for every stage (same size as the outer section); four 1 px chords + four cutout lattice panels
 function quad(g,key,a,b,c,d){
   const pos=[...a,...b,...c,...a,...c,...d],uv=[0,1,1,1,1,0,0,1,1,0,0,0];
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -222,18 +222,18 @@ function quad(g,key,a,b,c,d){
   const m=new THREE.Mesh(geo,mat(key));m.castShadow=true;g.add(m);}
 function buildSleeves(){
   sleeves.clear();const n=S.n,e=S.e;if(e<=1e-3)return;
-  const face=n-0.5,BAR=1.5/16;
+  const face=n-0.5,BAR=1/16;
   for(let k=1;k<=n;k++){
-    const s0=(k-1)*e/n,s1=k*e/n,h=0.4375;
+    const s0=(k-1)*e/n,s1=k*e/n,h=0.5;
     const P=(s,y,z)=>[face+s,y,z];
     const p=h-BAR/2,q=h-BAR;
     // panels: +y, +z, -y, -z (boom along +x)
-    quad(sleeves,'inner_lattice',P(s0,p,-q),P(s0,p,q),P(s1,p,q),P(s1,p,-q));
-    quad(sleeves,'inner_lattice',P(s0,-q,p),P(s0,q,p),P(s1,q,p),P(s1,-q,p));
-    quad(sleeves,'inner_lattice',P(s0,-p,-q),P(s0,-p,q),P(s1,-p,q),P(s1,-p,-q));
-    quad(sleeves,'inner_lattice',P(s0,-q,-p),P(s0,q,-p),P(s1,q,-p),P(s1,-q,-p));
+    quad(sleeves,'lattice',P(s0,p,-q),P(s0,p,q),P(s1,p,q),P(s1,p,-q));
+    quad(sleeves,'lattice',P(s0,-q,p),P(s0,q,p),P(s1,q,p),P(s1,-q,p));
+    quad(sleeves,'lattice',P(s0,-p,-q),P(s0,-p,q),P(s1,-p,q),P(s1,-p,-q));
+    quad(sleeves,'lattice',P(s0,-q,-p),P(s0,q,-p),P(s1,q,-p),P(s1,-q,-p));
     for(const ya of [-h+BAR/2,h-BAR/2])for(const za of [-h+BAR/2,h-BAR/2]){
-      const bx=new THREE.Mesh(new THREE.BoxGeometry(s1-s0,BAR,BAR),mat('inner_chord'));
+      const bx=new THREE.Mesh(new THREE.BoxGeometry(s1-s0,BAR,BAR),mat('chord'));
       bx.position.set(face+(s0+s1)/2,ya,za);bx.castShadow=true;sleeves.add(bx);}
   }
 }
