@@ -313,15 +313,200 @@ def vs_checks():
             check(caught, f"vs mutant caught: {name}")
 
 
+# ---------------------------------------------------------------- airHeight worker prefetch
+OLD_GENHEIGHT = """    static int genHeight(ServerLevel l,int x,int z,Heightmap.Types type){
+        long key=(((long)(x>>2))<<32)^((z>>2)&0xffffffffL)^((long)type.ordinal()<<60);
+        CampaignHeightMemo memo=GEN_CACHE.get(l);if(memo==null){memo=new CampaignHeightMemo(GEN_CACHE_LIMIT);GEN_CACHE.put(l,memo);}
+        int hit=memo.get(key);if(hit!=CampaignHeightMemo.ABSENT)return hit;
+        chargeProbe(l);
+        int h=generator(l,x,z,type);
+        memo.put(key,h);return h;
+    }
+    static void offerAir(ServerLevel l,double x,double z){}
+"""
+
+AIR_STUBS = {
+    "net/minecraft/server/level/ServerLevel.java": "package net.minecraft.server.level; public class ServerLevel { public long time; public long getGameTime(){return time;} }",
+    "net/minecraft/world/level/levelgen/Heightmap.java": """package net.minecraft.world.level.levelgen; public class Heightmap {
+ public enum Types { WORLD_SURFACE_WG, WORLD_SURFACE, OCEAN_FLOOR_WG, OCEAN_FLOOR, MOTION_BLOCKING, MOTION_BLOCKING_NO_LEAVES } }""",
+    # the worker side of AirHeightAhead, simulated: random latency, a full queue now and then, wrong answers in "bad" mode
+    "com/yourname/radaraddon/ai/ship/AirHeightAhead.java": """package com.yourname.radaraddon.ai.ship;
+import java.util.*; import net.minecraft.server.level.ServerLevel; import com.yourname.radaraddon.campaign.TerrainX;
+public final class AirHeightAhead {
+ public static String mode="on"; public static final Random LAT=new Random(77); public static final AirHeightPrefetch P=new AirHeightPrefetch(1);
+ static final List<long[]> JOBS=new ArrayList<>(); public static long workerProbes;
+ static final class Live implements java.util.function.IntBinaryOperator { ServerLevel l; public int applyAsInt(int x,int z){return TerrainX.surfaceGen(l,x,z);} }
+ static final Live LIVE=new Live();
+ public static int surface(ServerLevel l,int x,int z){ if(mode.equals("off"))return TerrainX.surfaceGen(l,x,z); pump(l.getGameTime()); LIVE.l=l; return P.answer(x,z,LIVE); }
+ public static void offer(ServerLevel l,int x,int z){ if(mode.equals("off")||!P.wants(x,z))return; if(LAT.nextInt(20)==0)return; // queue full
+  JOBS.add(new long[]{l.getGameTime()+LAT.nextInt(40),x,z}); P.offered(x,z); }
+ public static void pump(long now){ for(Iterator<long[]> it=JOBS.iterator();it.hasNext();){long[] j=it.next();if(j[0]>now)continue;it.remove();workerProbes++;
+   int x=(int)j[1],z=(int)j[2]; double h=TerrainX.noise(x,z,0); if(LAT.nextInt(60)==0)h=Double.NaN; if(mode.equals("bad")&&Math.floorMod(x*31+z,7)==0)h+=1; P.ready(x,z,h);} } }""",
+}
+
+AIR_DRIVER = r"""package com.yourname.radaraddon.campaign;
+import java.util.*; import net.minecraft.server.level.ServerLevel; import net.minecraft.world.level.levelgen.Heightmap;
+import com.yourname.radaraddon.ai.ship.AirHeightAhead;
+public final class TerrainX {
+ static long live; static final ServerLevel LEVEL=new ServerLevel();
+ public static int noise(int x,int z,int type){long h=(x*0x9E3779B97F4A7C15L)^(z*0xC2B2AE3D27D4EB4FL)^(type*0x165667B19E3779F9L);h^=h>>>29;return 40+(int)Math.floorMod(h,180);}
+ private static int generator(ServerLevel l,int x,int z,Heightmap.Types type){live++;return noise(x,z,type.ordinal());}
+ static final java.util.Map<ServerLevel,CampaignHeightMemo> GEN_CACHE=new java.util.IdentityHashMap<>();static final int GEN_CACHE_LIMIT=4000;
+ /*EXTRACTED*/
+ public static void main(String[] a){
+  AirHeightAhead.mode=a[0]; Random r=new Random(1103); int K=24, T=12000; long hash=1, charges=1;
+  double[][] u=new double[K][5]; long[] at=new long[K]; for(int i=0;i<K;i++){u[i][0]=r.nextInt(20000)-10000;u[i][1]=r.nextInt(20000)-10000;double ang=r.nextDouble()*6.283;u[i][2]=Math.cos(ang);u[i][3]=Math.sin(ang);u[i][4]=60+r.nextInt(200);at[i]=-1000;}
+  long deferred=0, probed=0, calls=0, airLive=0;
+  for(int t=0;t<T;t++){ LEVEL.time=t; AirHeightAhead.pump(t);
+   for(int i=0;i<K;i++){ double sp=u[i][4]/20; u[i][0]+=u[i][2]*sp; u[i][1]+=u[i][3]*sp;
+    if(r.nextInt(400)==0){double ang=r.nextDouble()*6.283;u[i][2]=Math.cos(ang);u[i][3]=Math.sin(ang);}           // a turn
+    if(t%2400<1200&&r.nextInt(3000)==0){u[i][0]=r.nextInt(20000)-10000;}                                        // a new patrol area
+    if(t-at[i]<AIR_PROBE_TICKS)continue;
+    int top=Integer.MIN_VALUE; boolean room=r.nextInt(10)!=0; double reach=u[i][4]*AIR_PROBE_TICKS/20d+60;
+    if(r.nextInt(4)==0)top=100; // the async height service had the path
+    else if(probeBudget(t)&&room){long l0=live;top=airHeight(LEVEL,u[i][0],u[i][1]);probed++;airLive+=live-l0;}
+    else {offerAir(LEVEL,u[i][0],u[i][1]);deferred++;}
+    if(top!=Integer.MIN_VALUE){at[i]=t;hash=hash*1000003+top;offerAir(LEVEL,u[i][0]+u[i][2]*(reach-60),u[i][1]+u[i][3]*(reach-60));}
+   }
+   // other genHeight users on the same memo (dry / roads / cities): random columns, some on aircraft cell centres
+   for(int k=0;k<3;k++){int x=r.nextInt(20000)-10000,z=r.nextInt(20000)-10000;if(r.nextBoolean()){x=Math.floorDiv(x,64)*64+32;z=Math.floorDiv(z,64)*64+32;}
+    Heightmap.Types ty=r.nextBoolean()?Heightmap.Types.WORLD_SURFACE_WG:Heightmap.Types.OCEAN_FLOOR_WG; hash=hash*1000003+genHeight(LEVEL,x,z,ty); calls++;}
+   charges=charges*31+(probeTick==t?probes:0);
+  }
+  var p=com.yourname.radaraddon.ai.ship.AirHeightAhead.P;
+  System.out.println("AIR mode="+a[0]+" hash="+hash+" charges="+charges+" live="+live+" airLive="+airLive+" probed="+probed+" deferred="+deferred+" calls="+calls
+   +" served="+p.served+" checks="+p.checks+" mismatches="+p.mismatches+" off="+p.off()+" offered="+p.offered+" answered="+p.answered+" ready="+p.readySize()+" queued="+p.queuedSize()+" failed="+p.failed);
+ } }
+"""
+
+
+def air_files(terrain_src, prefetch_src, old=False):
+    parts = []
+    for sig in ("static int genHeight(", "static void offerAir(", "static long memoKey(", "public static void chargeProbe(",
+                "static boolean probeBudget(", "static int airHeight(", "public static int surfaceGen("):
+        if old and sig in ("static int genHeight(", "static void offerAir(", "static long memoKey(", "public static int surfaceGen("):
+            continue
+        parts.append(method_text(terrain_src, sig))
+    if old:  # the integrate-20261014 genHeight; surfaceGen only feeds the (unused) worker stub
+        parts.append(OLD_GENHEIGHT)
+        parts.append("    public static int surfaceGen(ServerLevel l,int x,int z){return generator(l,x,z,Heightmap.Types.WORLD_SURFACE_WG);}")
+    consts = re.search(r"static final int AIR_PROBE_TICKS=\d+,AIR_CELL=\d+,PROBES_PER_TICK=\d+;", terrain_src).group(0)
+    parts.append("    " + consts + "\n    private static long probeTick=-1;private static int probes;")
+    files = dict(AIR_STUBS)
+    files["com/yourname/radaraddon/campaign/TerrainX.java"] = AIR_DRIVER.replace("/*EXTRACTED*/", "\n".join(parts))
+    files["com/yourname/radaraddon/campaign/CampaignHeightMemo.java"] = rd("campaign/CampaignHeightMemo.java")
+    files["com/yourname/radaraddon/ai/ship/AirHeightPrefetch.java"] = prefetch_src
+    return files
+
+
+def air_run(mode, terrain_src=None, prefetch_src=None, old=False):
+    terrain_src = terrain_src or rd("campaign/CampaignTerrain.java")
+    prefetch_src = prefetch_src or rd("ai/ship/AirHeightPrefetch.java")
+    ok, out = compile_run(air_files(terrain_src, prefetch_src, old), "com.yourname.radaraddon.campaign.TerrainX", [mode])
+    return ok, out, next((kv(ln) for ln in out.splitlines() if ln.startswith("AIR ")), {})
+
+
+def air_checks():
+    ok0, out0, base = air_run("off", old=True)
+    if not check(ok0 and base, "airHeight harness: the old genHeight (no worker) runs as the baseline"):
+        print(out0[-3000:])
+        return
+    runs = {m: air_run(m) for m in ("off", "on", "bad")}
+    for m, (ok, out, a) in runs.items():
+        print(out.strip().splitlines()[-1] if out.strip() else out)
+        if not ok or not a:
+            print(out[-3000:])
+    print("baseline", out0.strip().splitlines()[-1])
+    on, off, bad = runs["on"][2], runs["off"][2], runs["bad"][2]
+    same = lambda a: a.get("hash") == base.get("hash") and a.get("charges") == base.get("charges")
+    check(same(off) and off.get("live") == base.get("live"), "new genHeight with the worker off = old genHeight (answers, probe charges, generator calls)")
+    check(same(on), "worker on: every genHeight answer and every tick's probe charge equal the old run")
+    lo, lb = int(on.get("airLive", 0)), int(base.get("airLive", 1))
+    print(f"aircraft-probe generator columns on the server thread: old {lb} -> new {lo} ({100 * lo / max(1, lb):.0f} %), worker served {on.get('served')} checked {on.get('checks')}")
+    check(lo < 0.8 * lb and int(on.get("live", 0)) < int(base.get("live", 0)) and on.get("mismatches") == "0" and on.get("off") == "false" and int(on.get("served", 0)) > 64,
+          "worker on: fewer server-thread generator columns, self check never trips on a correct worker")
+    check(int(on.get("ready", 9999)) <= 1024 and int(on.get("queued", 9999)) <= 1024 and int(on.get("failed", 0)) > 0, "answers / queue bounded, failed probes dropped")
+    check(same(bad) and bad.get("off") == "true" and bad.get("mismatches") == "1", "a wrong worker: caught by the self check, answers still the old ones, worker off")
+    if MUTATE:
+        pf, ts = rd("ai/ship/AirHeightPrefetch.java"), rd("campaign/CampaignTerrain.java")
+        muts = (
+            ("no self check", "bad", None, ("		if (n > SELF_CHECK && n % CHECK_EVERY != 0) return w;", "		if (n > 0) return w;")),
+            ("key ignores z", "on", None, ("		return ((long) x & 0x3FFFFFFL) | (((long) z & 0x3FFFFFFL) << 26);", "		return ((long) x & 0x3FFFFFFL);")),
+            ("worker answer not charged", "on", ("        chargeProbe(l);\n        // PERF-2b", "        // PERF-2b"), None),
+            ("worker answer not memoised", "on", ("        memo.put(key,h);return h;\n    }\n    /**", "        return h;\n    }\n    /**"), None),
+        )
+        for name, mode, tmut, pmut in muts:
+            ok, out, a = air_run(mode, mutate(ts, *tmut) if tmut else ts, mutate(pf, *pmut) if pmut else pf)
+            caught = not ok or not same(a) or a.get("mismatches") != "0" and mode == "on"
+            check(caught, f"airHeight mutant caught: {name}")
+    src = rd("campaign/CampaignTerrain.java")
+    gh = method_text(src, "static int genHeight(")
+    check(gh.index("chargeProbe(l);") < gh.index("AirHeightAhead.surface(l,x,z)") < gh.index("memo.put(key,h)"),
+          "genHeight: charge, then (worker or live) column, then memo, as before")
+    cs = method_text(src, "public static boolean clearStep(")
+    check("else if(top==Integer.MIN_VALUE)offerAir(l,p.x,p.z);" in cs and "offerAir(l,p.x+flat.x*(reach-60),p.z+flat.z*(reach-60));" in cs,
+          "clearStep offers the deferred cell and the next probe's cell (worker side only)")
+    sd, sw = rd("ai/ship/ShipDepth.java"), rd("ai/ship/ShipDepthWorker.java")
+    check("AirHeightAhead.ready(job);" in sd and "AirHeightAhead.forget(l);" in sd and "AirHeightAhead.clear();" in sd,
+          "worker answers routed by kind; per-world state dropped with ShipDepth.forget / clear (level unload, server stop)")
+    check("job.kind == ShipDepthJob.AIR ? Heightmap.Types.WORLD_SURFACE_WG : Heightmap.Types.OCEAN_FLOOR_WG" in sw, "worker builds the surface column for AIR jobs")
+    ah = rd("ai/ship/AirHeightAhead.java")
+    check("radaraddon.airHeightAhead" in ah and "ShipDepthWorker.capture(l)" in ah and "LIVE.level = null;" in ah,
+          "off switch, RD-1 vanilla gate via ShipDepthWorker.capture, no Level kept after an answer")
+    for rel in ("ai/ship/AirHeightPrefetch.java", "ai/ship/AirHeightAhead.java", "ai/ship/AirHeightLive.java"):
+        body = re.sub(r"/\*.*?\*/|//[^\n]*", "", rd(rel), flags=re.S)
+        check("->" not in body and "::" not in body and "class " not in body.split("class ", 1)[1], f"{rel}: top-level, no lambdas")
+
+
+# ---------------------------------------------------------------- compile check (stubs) of the touched ai/ship classes
+SHIP_STUBS = {
+    "com/yourname/radaraddon/RadarAddonMod.java": "package com.yourname.radaraddon; public class RadarAddonMod { public static final L LOGGER=new L(); public static class L { public void warn(String f,Object... a){} } }",
+    "com/yourname/radaraddon/campaign/CampaignTerrain.java": """package com.yourname.radaraddon.campaign; import net.minecraft.server.level.ServerLevel;
+public class CampaignTerrain { public static int surfaceGen(ServerLevel l,int x,int z){return 0;} public static double seaFloorGen(ServerLevel l,int x,int z){return 0;}
+ public static void chargeProbe(ServerLevel l){} public static double seaFloor(ServerLevel l,int x,int z,boolean p){return Double.NaN;} }""",
+    "com/yourname/radaraddon/munition/terrain/AmmoVanillaHeightCapture.java": "package com.yourname.radaraddon.munition.terrain; public class AmmoVanillaHeightCapture { public static Object tryCapture(net.minecraft.server.level.ServerLevel l){return null;} }",
+    "net/minecraft/server/level/ServerLevel.java": """package net.minecraft.server.level; public class ServerLevel { public long getGameTime(){return 0;} public net.minecraft.world.level.chunk.ChunkGeneratorHolder getChunkSource(){return null;}
+ public net.minecraft.core.RegistryAccess registryAccess(){return null;} public long getSeed(){return 0;} public int getMinBuildHeight(){return 0;} public int getHeight(){return 0;} public int getSeaLevel(){return 63;} }""",
+    "net/minecraft/world/level/chunk/ChunkGeneratorHolder.java": "package net.minecraft.world.level.chunk; public class ChunkGeneratorHolder { public Object getGenerator(){return null;} }",
+    "net/minecraft/core/RegistryAccess.java": "package net.minecraft.core; public class RegistryAccess { public <T> HolderGetter<T> lookupOrThrow(Object key){return null;} }",
+    "net/minecraft/core/Holder.java": "package net.minecraft.core; public interface Holder<T> { T value(); }",
+    "net/minecraft/core/HolderGetter.java": "package net.minecraft.core; public interface HolderGetter<T> {}",
+    "net/minecraft/core/registries/Registries.java": "package net.minecraft.core.registries; public class Registries { public static final Object NOISE=new Object(); }",
+    "net/minecraft/world/level/LevelHeightAccessor.java": "package net.minecraft.world.level; public interface LevelHeightAccessor { static LevelHeightAccessor create(int a,int b){return null;} }",
+    "net/minecraft/world/level/biome/BiomeSource.java": "package net.minecraft.world.level.biome; public class BiomeSource {}",
+    "net/minecraft/world/level/levelgen/Heightmap.java": "package net.minecraft.world.level.levelgen; public class Heightmap { public enum Types { WORLD_SURFACE_WG, WORLD_SURFACE, OCEAN_FLOOR_WG, OCEAN_FLOOR, MOTION_BLOCKING, MOTION_BLOCKING_NO_LEAVES } }",
+    "net/minecraft/world/level/levelgen/NoiseGeneratorSettings.java": "package net.minecraft.world.level.levelgen; public class NoiseGeneratorSettings {}",
+    "net/minecraft/world/level/levelgen/RandomState.java": """package net.minecraft.world.level.levelgen; import net.minecraft.core.HolderGetter; import net.minecraft.world.level.levelgen.synth.NormalNoise;
+public class RandomState { public static RandomState create(NoiseGeneratorSettings s,HolderGetter<NormalNoise.NoiseParameters> n,long seed){return null;} }""",
+    "net/minecraft/world/level/levelgen/synth/NormalNoise.java": "package net.minecraft.world.level.levelgen.synth; public class NormalNoise { public static class NoiseParameters {} }",
+    "net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java": """package net.minecraft.world.level.levelgen; import net.minecraft.core.Holder; import net.minecraft.world.level.biome.BiomeSource; import net.minecraft.world.level.LevelHeightAccessor;
+public class NoiseBasedChunkGenerator { public NoiseBasedChunkGenerator(BiomeSource b,Holder<NoiseGeneratorSettings> s){} public BiomeSource getBiomeSource(){return null;}
+ public Holder<NoiseGeneratorSettings> generatorSettings(){return null;} public int getBaseHeight(int x,int z,Heightmap.Types t,LevelHeightAccessor h,RandomState r){return 0;} }""",
+}
+
+
+def ship_compile_check():
+    files = dict(SHIP_STUBS)
+    for p in sorted((SRC / "ai/ship").glob("*.java")):
+        if p.name.startswith(("ShipDepth", "AirHeight")):
+            files["com/yourname/radaraddon/ai/ship/" + p.name] = p.read_text(encoding="utf-8")
+    nav = SRC / "ai/ship/nav/ShipDepthSource.java"
+    if nav.exists():
+        files["com/yourname/radaraddon/ai/ship/nav/ShipDepthSource.java"] = nav.read_text(encoding="utf-8")
+    files["Main.java"] = "public class Main { public static void main(String[] a){ System.out.println(\"OK\"); } }"
+    ok, out = compile_run(files, "Main")
+    if not check(ok and "OK" in out, "javac (stubs): ShipDepth / ShipDepthWorker / ShipDepthJob / AirHeightAhead / AirHeightLive / AirHeightPrefetch compile"):
+        print(out[-3000:])
+
+
 def main():
     if not JAVAC or not JAVA:
         print("SKIP: no javac/java")
         return 0
     gps_checks()
     vs_checks()
-    airprobe = globals().get("air_checks")
-    if airprobe:
-        airprobe()
+    air_checks()
+    ship_compile_check()
     print(("PASS" if FAIL == 0 else "FAIL") + f" spark_1103b {PASS} passed, {FAIL} failed (gradle compile / in-game NOT_RUN)")
     return 1 if FAIL else 0
 
