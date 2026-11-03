@@ -4,7 +4,7 @@ front becomes a linear level of the turret tree (TK-005) that slides along the b
 Covers:
   1. TelescopicBoomMath (compiled and run with javac when available): chain length, N -> 2N, limits, servo step,
      obstruction stop, redstone mapping, sleeve stages.
-  2. Mutations of that class (cap removed, reach doubled, forward limit ignored, sleeves short ...) must fail the harness.
+  2. Mutations of that class (cap removed, reach doubled, forward limit ignored, sleeves split by sections ...) must fail the harness.
   3. Translation composed into a 5-level tree (rotating and linear levels mixed): Create's toGlobalVector with the
      nested mixins equals host.toGlobal(seat + travel * e + L); flatten parks a linear level at offset 0.
   4. Obstruction probe semantics on a toy world (leading blocks, delta + PROBE).
@@ -113,16 +113,27 @@ public class BoomHarness {
         ok(centre && maxOff < 0.5 && maxOff >= 0.4 && minGap > 0.3 && minGap <= 0.5, "face samples inset inside the face, spacing <= 0.5");
         // sleeves
         ok(TelescopicBoomMath.sleeves(3, 0).length == 0, "retracted: no sleeve");
+        // one-block cells hanging from the moving end; only the cell at the tip is cut (user 11-03: same length as an
+        // outer section, never shorter / thinner)
         for (int n = 1; n <= 16; n++) {
-            float ext = n * 0.7f;
-            float[][] s = TelescopicBoomMath.sleeves(n, ext);
-            ok(s.length == n, "one stage per section " + n);
-            ok(near(s[0][0], 0) && near(s[n - 1][1], ext), "stages span the gap " + n);
-            for (int k = 1; k < n; k++) {
-                ok(near(s[k][0], s[k - 1][1]), "stages contiguous " + n + "/" + k);
-                ok(s[k][2] <= s[k - 1][2] && s[k][2] > 0, "stages step in " + n + "/" + k);
+            for (float ext : new float[] {n * 0.7f, n * 0.5f, n, 0.3f}) {
+                if (ext > n) continue;
+                float[][] s = TelescopicBoomMath.sleeves(n, ext);
+                int cells = (int) Math.ceil(ext - 1e-4f);
+                ok(s.length == cells, "ceil(e) cells " + n + "/" + ext + " got " + s.length);
+                ok(near(s[0][0], 0) && near(s[s.length - 1][1], ext), "cells span the gap " + n + "/" + ext);
+                for (int k = 0; k < s.length; k++) {
+                    float len = s[k][1] - s[k][0];
+                    ok(k == 0 ? len > 0 && len <= 1 + 1e-4f : near(len, 1), "whole cells past the tip " + n + "/" + k);
+                    ok(near(s[k][3], k == 0 ? 1 - len : 0), "texture anchored to the moving end " + n + "/" + k);
+                    ok(near(s[k][2], 0.5f), "full section width " + n + "/" + k);
+                    if (k > 0) ok(near(s[k][0], s[k - 1][1]), "cells contiguous " + n + "/" + k);
+                }
             }
         }
+        // the pattern moves with the payload: cell boundaries are at e - j
+        float[][] a1 = TelescopicBoomMath.sleeves(4, 2.3f);
+        ok(near(a1[a1.length - 1][0], 1.3f) && near(a1[0][1], 0.3f), "boundaries at e - 1, e - 2 ...");
         System.out.println("HARNESS fails=" + fails);
     }
 }
@@ -134,7 +145,8 @@ MUTATIONS = [
     ("forward limit ignored", "if (next > angle && next > forwardLimit) {", "if (false) {"),
     ("forward limit on retract too", "if (next > angle && next > forwardLimit) {", "if (next > forwardLimit) {"),
     ("slew not per tick", "clampSlew(slew) / 20.0F", "clampSlew(slew)"),
-    ("sleeves short", "k * e / n, half", "k * e / (n + 1), half"),
+    ("sleeves split by sections", "int cells = (int) Math.ceil(e - 1.0E-4F);", "int cells = n;"),
+    ("sleeve pattern not anchored", "i == 0 ? 1.0F - first : 0.0F", "0.0F"),
     ("redstone not scaled", "min + (max - min) * s / 15.0F", "min + (max - min) * s"),
     ("limits unordered", "return lo <= hi ? new float[] {lo, hi} : new float[] {hi, lo};", "return new float[] {lo, hi};"),
     ("face samples outside the face", "FACE_INSET = 0.45;", "FACE_INSET = 0.6;"),
@@ -496,10 +508,11 @@ check("textures/block/telescopic_boom_lattice.png" in REN and "textures/block/te
 inner = [el for el in json.loads((RES / "assets/radaraddon/models/block/telescopic_boom.json").read_text(encoding="utf-8"))["elements"]
          if el["name"] == "inner chord"]
 span = max(el["to"][0] for el in inner) - min(el["from"][0] for el in inner)
-mh = float(re.search(r"SLEEVE_HALF = ([0-9.]+)F", MATH).group(1)) - float(re.search(r"SLEEVE_STEP = ([0-9.]+)F", MATH).group(1))
+mh = float(re.search(r"SLEEVE_HALF = ([0-9.]+)F", MATH).group(1))
 check(len(inner) == 4 and abs(mh - 0.5) < 1e-6, f"extension stages = the full outer section size (half {mh}; user 11-03: must not look smaller)")
 check(span >= 14, "inner lattice barely thinner than the outer one (user 11-03): >= 14 of 16 px")
-check(float(re.search(r"SLEEVE_STEP = ([0-9.]+)F", MATH).group(1)) == 0.0, "the extension does not taper (user 11-03): all stages one size")
+check("SLEEVE_STEP" not in MATH, "the extension does not taper (user 11-03): one size for every cell")
+check("float v0 = s[3];" in REN and "vertex(vc, m, p0, 0.0F, v0, light, n);" in REN, "renderer anchors the lattice pattern to the moving end")
 try:
     from PIL import Image
     same = all(Image.open(RES / f"assets/radaraddon/textures/block/telescopic_boom_{a}.png").convert("RGBA").tobytes()
