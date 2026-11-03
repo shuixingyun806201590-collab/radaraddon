@@ -5,9 +5,13 @@ package com.yourname.radaraddon.vehicle.wheel;
  * 代替 Create 转速与红石量（{@link #command}）；物理线程不读它（不新增每子步工作）。顶层类，不可变，纯 Java。
  * <ul>
  *   <li>新鲜（写入后 ≤ {@link #FRESH_TICKS} tick）才用；过期 → 原有 Create / 红石逻辑逐字段不变；</li>
- *   <li>只操纵本模组的履带（TR-1…4）：按挂点在质心哪一侧（相对核心车头）取左 / 右目标地速，履带朝向与核心相反时取反；
- *       转向靠两侧速度差；标准车轮、汽车轮胎、起落架一律不覆盖（原逻辑）；</li>
- *   <li>{@link #parking}：核心被拆（AI 放手）后的驻车——刹死、不驱动，一直到这艘船收到 Create 转速或红石（玩家接手）为止；</li>
+ *   <li>履带覆盖（{@link #drive}，{@code steer} = NaN）只操纵本模组的履带（TR-1…4）：按挂点在质心哪一侧（相对核心车头）取左 / 右目标地速，
+ *       履带朝向与核心相反时取反；转向靠两侧速度差；标准车轮、汽车轮胎、起落架一律不覆盖（原逻辑）；</li>
+ *   <li>GV-10 汽车覆盖（{@link #driveCar}，{@code steer} 有限）只操纵 CT-1 汽车轮胎：转向 = {@code steer}，目标地速按挂点在质心哪侧取左 / 右
+ *       （电子差速：转弯时外侧快、内侧慢；不分就等于锁死差速器，外侧轮刹、内侧轮推，6 轮车满舵半径从 6.4 m 涨到 17 m）；
+ *       轮胎朝向与核心相反时速度与转向都取反；哪几个轮子真的转、转多少（前 40% 轴距、阿克曼、随速度收舵）仍由求解器定；
+ *       履带遇到汽车覆盖按两侧速度走；</li>
+ *   <li>{@link #parking}：核心被拆（AI 放手）后的驻车——刹死、不驱动，一直到这艘船收到 Create 转速或红石（玩家接手）为止（履带与汽车轮胎）；</li>
  *   <li>TR-4 履带损伤标志照常交给 {@link WheelCommand}（断 / 甩掉 / 主动轮坏那一排不驱动不刹）；自动档仍由 {@link TrackGearbox} 定。</li>
  * </ul>
  *
@@ -18,9 +22,10 @@ package com.yourname.radaraddon.vehicle.wheel;
  * @param comShip 写入时的质心（船坞坐标）：分左右侧用
  * @param tick    写入时的 gameTime
  * @param parking 核心被拆后的驻车（不看新鲜度，玩家给输入就让位）
+ * @param steer   GV-10 汽车覆盖的转向 −1..1（右正，相对核心车头；NaN = 履带覆盖）
  */
 public record GroundDriveOverride(double left, double right, double brake, WheelVec forward, WheelVec comShip, long tick,
-		boolean parking) {
+		boolean parking, double steer) {
 	/** 覆盖写入后几 tick 内算新鲜（AI 与车轮方块实体同一 tick 但先后不定，最多差一拍）。 */
 	public static final int FRESH_TICKS = 2;
 	/** 履带朝向与核心车头夹角余弦低于此值（横着装的）：不驱动，只跟 AI 刹车。 */
@@ -31,11 +36,31 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 		if (forward == null || !forward.finite() || forward.length() < 1e-6) forward = new WheelVec(0, 0, -1);
 		forward = new WheelVec(forward.x, 0, forward.z).normalize(new WheelVec(0, 0, -1));
 		if (comShip == null || !comShip.finite()) comShip = WheelVec.ZERO;
+		if (Double.isFinite(steer)) steer = WheelTuning.clamp(steer, -1, 1);
+	}
+
+	public GroundDriveOverride(double left, double right, double brake, WheelVec forward, WheelVec comShip, long tick, boolean parking) {
+		this(left, right, brake, forward, comShip, tick, parking, Double.NaN);
 	}
 
 	/** AI 驾驶覆盖。 */
 	public static GroundDriveOverride drive(double left, double right, double brake, WheelVec forward, WheelVec comShip, long tick) {
 		return new GroundDriveOverride(left, right, brake, forward, comShip, tick, false);
+	}
+
+	/** GV-10 汽车（轮胎车）覆盖：左 / 右侧轮胎目标地速（沿核心车头；差 = 偏航角速度 × 轮距，电子差速）、转向 {@code steer}（−1..1 右正）。 */
+	public static GroundDriveOverride driveCar(double left, double right, double steer, double brake, WheelVec forward, WheelVec comShip, long tick) {
+		return new GroundDriveOverride(left, right, brake, forward, comShip, tick, false, Double.isFinite(steer) ? steer : 0.0);
+	}
+
+	/** 同上，两侧同速（直行 / 开环）。 */
+	public static GroundDriveOverride driveCar(double speed, double steer, double brake, WheelVec forward, WheelVec comShip, long tick) {
+		return driveCar(speed, speed, steer, brake, forward, comShip, tick);
+	}
+
+	/** 汽车覆盖（转向有限）：只操纵轮胎。 */
+	public boolean car() {
+		return Double.isFinite(steer);
 	}
 
 	/** 核心被拆：驻车（刹死），玩家接上 Create 转速 / 红石后让位。 */
@@ -75,6 +100,9 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 	 */
 	public static WheelCommand command(GroundDriveOverride o, long gameTime, WheelKind kind, WheelVec anchorShip, WheelVec forwardShip,
 			double brake, double steer, double deployed, double rpm, double accel, double extension, double caster, int track) {
+		if (o != null && kind != null && kind.isTire() && (o.car() || o.parking) && anchorShip != null && forwardShip != null) {
+			return tire(o, gameTime, kind, anchorShip, forwardShip, brake, steer, deployed, rpm, accel, extension, caster, track);
+		}
 		if (o == null || !appliesTo(kind) || anchorShip == null || forwardShip == null) {
 			return new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, caster, track);
 		}
@@ -92,5 +120,26 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 		int side = o.sideOf(anchorShip);
 		double v = side > 0 ? o.right : side < 0 ? o.left : 0.5 * (o.left + o.right);
 		return new WheelCommand(o.brake, 0.0, deployed, Double.isFinite(v) ? Math.signum(align) * v : Double.NaN, accel, extension, caster, track);
+	}
+
+	/**
+	 * GV-10 汽车轮胎：驻车同履带（玩家给输入让位，否则刹死）；过期 → 原逻辑；新鲜 → 目标地速按挂点侧别取左 / 右（正中取均值）、转向 = steer，
+	 * 轮胎反装两者取反；横着装的（|cos| &lt; {@link #ALIGN_MIN}）不驱动不转向、只跟 AI 刹车。
+	 */
+	private static WheelCommand tire(GroundDriveOverride o, long gameTime, WheelKind kind, WheelVec anchorShip, WheelVec forwardShip, double brake,
+			double steer, double deployed, double rpm, double accel, double extension, double caster, int track) {
+		if (o.parking) {
+			boolean input = Double.isFinite(WheelTuning.driveSpeed(kind, rpm)) || brake > 0 || steer != 0;
+			if (input) return new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, caster, track);
+			return new WheelCommand(1.0, 0.0, deployed, Double.NaN, accel, extension, caster, track);
+		}
+		if (!o.fresh(gameTime)) {
+			return new WheelCommand(brake, steer, deployed, WheelTuning.driveSpeed(kind, rpm), accel, extension, caster, track);
+		}
+		double align = forwardShip.normalize(o.forward).dot(o.forward);
+		if (Math.abs(align) < ALIGN_MIN) return new WheelCommand(o.brake, 0.0, deployed, Double.NaN, accel, extension, caster, track);
+		int side = o.sideOf(anchorShip);
+		double sgn = Math.signum(align), v = side > 0 ? o.right : side < 0 ? o.left : 0.5 * (o.left + o.right);
+		return new WheelCommand(o.brake, sgn * o.steer, deployed, Double.isFinite(v) ? sgn * v : Double.NaN, accel, extension, caster, track);
 	}
 }

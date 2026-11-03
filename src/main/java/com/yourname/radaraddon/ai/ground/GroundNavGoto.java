@@ -58,7 +58,7 @@ public final class GroundNavGoto {
 			if (slot < 0) {
 				return "同时寻路的车已满（" + MAX + "）";
 			}
-			p = new GroundNavPilot(slot, GroundModel.T72, map, reservations);
+			p = new GroundNavPilot(slot, GroundPilots.modelOf(shipId), map, reservations);  // GV-10：轮胎车按汽车模型（不原地转）
 			PILOTS.put(shipId, p);
 		}
 		SPEED.put(shipId, speed);

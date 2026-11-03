@@ -9,6 +9,8 @@ public final class GroundTacTestTank {
 	public int team;
 	/** GV-15: an IFV (heavy RCWS, {@code ifv} blueprint) instead of a T-72. */
 	public boolean ifv;
+	/** GV-10: the wheeled 6x6 IFV ({@code ifv_wheeled} blueprint, CT-1 medium tires) driven as a car. */
+	public boolean wheeled;
 	public double homeX, homeZ;
 	public long requestedAt, doneAt = -1;
 	public GroundTacUnit unit;

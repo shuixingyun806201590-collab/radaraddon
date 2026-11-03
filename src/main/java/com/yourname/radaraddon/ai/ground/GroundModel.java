@@ -26,10 +26,28 @@ public final class GroundModel {
 	public final double tipSlopeDeg, tipLatG;
 	/** GV-2 合并：转弯允许的横向加速度 m/s²（速度表里 v²/最小半径 的最小值，保守取值；GV-2 平滑器限速用）。 */
 	public final double lateralAccel;
+	/**
+	 * GV-10 汽车（轮胎车，前轮转向，不能原地转）：转向臂 m（求解器 = 最前转向轮到不转向轮平均纵向位置的距离；0 = 履带车）、满舵 rad、
+	 * 随速度收舵的横向加速度 m/s²（求解器 {@code WheelKind.steerLimit}：舵角 ≤ atan(臂 × a / v²)）、倒车最高车速 m/s。
+	 */
+	public final double wheelbase, steerMax, steerLatAccel, reverseTop;
 
 	public GroundModel(double length, double width, double height, double mass, double[] gearTop, double accel, double accel10,
 			double brakeDecel, double[] speeds, double[] pivot, double[] radius, double effTrack, double maxClimbSlopeDeg,
 			double maxStepBlocks, double maxSideSlopeDeg, double fordDepth, double tipSlopeDeg, double tipLatG) {
+		this(length, width, height, mass, gearTop, accel, accel10, brakeDecel, speeds, pivot, radius, effTrack, maxClimbSlopeDeg, maxStepBlocks,
+				maxSideSlopeDeg, fordDepth, tipSlopeDeg, tipLatG, 0.0, 0.0, 0.0, Double.NaN);
+	}
+
+	/** GV-10 汽车：多四个转向参数（见 {@link #wheelbase}）。 */
+	public GroundModel(double length, double width, double height, double mass, double[] gearTop, double accel, double accel10,
+			double brakeDecel, double[] speeds, double[] pivot, double[] radius, double effTrack, double maxClimbSlopeDeg,
+			double maxStepBlocks, double maxSideSlopeDeg, double fordDepth, double tipSlopeDeg, double tipLatG, double wheelbase,
+			double steerMax, double steerLatAccel, double reverseTop) {
+		this.wheelbase = wheelbase;
+		this.steerMax = steerMax;
+		this.steerLatAccel = steerLatAccel;
+		this.reverseTop = reverseTop;
 		this.length = length;
 		this.width = width;
 		this.height = height;
@@ -49,8 +67,13 @@ public final class GroundModel {
 		this.tipSlopeDeg = tipSlopeDeg;
 		this.tipLatG = tipLatG;
 		double lat = Double.POSITIVE_INFINITY;
+		// GV-10 汽车：低速那几格的半径是满舵几何半径（v² / R 很小，不是横向加速度极限），只取半径明显大于满舵半径的（抓地 / 侧倾限制段）
+		double rGeom = wheelbase > 0.0 ? wheelbase / Math.tan(steerMax) : 0.0, rFloor = 0.0;
+		for (int i = 0; i < this.radius.length; i++) if (this.speeds[i] > 0.0) rFloor = rFloor == 0.0 ? this.radius[i] : Math.min(rFloor, this.radius[i]);
 		for (int i = 0; i < this.speeds.length; i++) {
-			if (this.speeds[i] > 0.0 && this.radius[i] > 0.0) lat = Math.min(lat, this.speeds[i] * this.speeds[i] / this.radius[i]);
+			if (!(this.speeds[i] > 0.0 && this.radius[i] > 0.0)) continue;
+			if (wheelbase > 0.0 && this.radius[i] < 1.2 * Math.max(rGeom, rFloor)) continue;
+			lat = Math.min(lat, this.speeds[i] * this.speeds[i] / this.radius[i]);
 		}
 		this.lateralAccel = Double.isFinite(lat) ? lat : 2.5;
 	}
@@ -68,9 +91,40 @@ public final class GroundModel {
 		return gearTop[gearTop.length - 1];
 	}
 
-	/** 倒车最高车速 m/s（正数；倒档与前进同号档同速，GV-2 局部层另有上限）。 */
+	/** 倒车最高车速 m/s（正数；履带倒档与前进同号档同速，GV-2 局部层另有上限；汽车按 {@link #reverseTop}）。 */
 	public double maxReverse() {
-		return maxSpeed();
+		return car() && Double.isFinite(reverseTop) ? reverseTop : maxSpeed();
+	}
+
+	// ---- GV-10 汽车 ----
+
+	/** 汽车（前轮转向、不能原地转）。 */
+	public boolean car() {
+		return wheelbase > 0.0;
+	}
+
+	/** 满舵最小转弯半径 m（履带 0）。 */
+	public double minTurnRadius() {
+		return car() ? wheelbase / Math.tan(steerMax) : 0.0;
+	}
+
+	/** 速度 |v| 下求解器给得出的最大舵角 rad（同 {@code WheelKind.steerLimit}）。 */
+	public double steerLimit(double speed) {
+		double v2 = speed * speed;
+		if (v2 < 1e-6) return steerMax;
+		return Math.min(steerMax, Math.atan(Math.max(0.3, wheelbase) * steerLatAccel / v2));
+	}
+
+	/**
+	 * 要走曲率 {@code curvature}（1/m，右转正，沿行进方向）时的转向指令 −1..1（右正）：舵角 = atan(臂 × 曲率)，按该速度的最大舵角折算、夹住。
+	 * 倒车时调用方把曲率按行进方向给（车头偏航 = 速度 × 曲率，速度为负时车头往反方向偏）。
+	 */
+	public double steerCmd(double curvature, double speed) {
+		if (!car()) return 0.0;
+		double lim = steerLimit(speed);
+		if (lim < 1e-6) return 0.0;
+		double d = Math.atan(wheelbase * curvature) / lim;
+		return d < -1 ? -1 : d > 1 ? 1 : d;
 	}
 
 	/** GV-2 合并：直上坡度 / 侧坡极限的正切。 */
@@ -93,7 +147,7 @@ public final class GroundModel {
 	 */
 	public GroundModel withSideSlope(double sideSlopeDeg) {
 		return new GroundModel(length, width, height, mass, gearTop, accel, accel10, brakeDecel, speeds, pivot, radius, effTrack,
-				maxClimbSlopeDeg, maxStepBlocks, sideSlopeDeg, fordDepth, tipSlopeDeg, tipLatG);
+				maxClimbSlopeDeg, maxStepBlocks, sideSlopeDeg, fordDepth, tipSlopeDeg, tipLatG, wheelbase, steerMax, steerLatAccel, reverseTop);
 	}
 
 	public int gears() {
@@ -116,6 +170,7 @@ public final class GroundModel {
 	/** 速度 |v| 下的最小转弯半径 m（v = 0 → 0：原地转向）。 */
 	public double turnRadius(double speed) {
 		double v = Math.abs(speed);
+		if (car()) return Math.max(minTurnRadius(), interp(speeds, radius, v));
 		if (v < 1e-3) return 0.0;
 		return interp(speeds, radius, v);
 	}
@@ -179,4 +234,14 @@ public final class GroundModel {
 			new double[]{0.0, 2.38, 4.77, 7.91, 14.07, 21.98, 31.65, 43.08},
 			8.08, 26.6, 1.0, 49.0, 1.0, 66.0, 2.25);
 	// GENERATED END
+
+	// ---- GV-10 轮式步战车（ifv_wheeled.nbt：CT-1 中号轮胎一边 3 个、f -3 / 0 / 3，前轴转向；转向臂 = 前轴到后两轴中点 4.5 m）----
+	// GENERATED IFV_W BEGIN (tools/ai/test_ground_ai.py --car --identify --write)
+	public static final GroundModel IFV_W = new GroundModel(12.0, 7.0, 5.19, 141000.0,
+			new double[]{16.0}, 5.556, 5.769, 8.52,
+			new double[]{0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0},
+			new double[]{0.0, 0.224, 0.452, 0.784, 0.691, 0.553, 0.461, 0.395, 0.346},
+			new double[]{8.91, 8.91, 8.85, 7.66, 11.57, 18.09, 26.04, 35.45, 46.3},
+			6.25, 26.6, 1.5, 40.0, 1.0, 57.1, 1.547, 4.5, 0.6109, 6.867, 4.0);
+	// GENERATED IFV_W END
 }

@@ -231,4 +231,16 @@ public final class GroundTacRules {
 		r.missiles = true;
 		return r;
 	}
+
+	/**
+	 * GV-10 轮式步战车（ifv_wheeled.nbt，ACV 式 6×6）：同 {@link #ifv()}，车更高——车顶 3.5 m、武器站在车顶上（炮管离地约 4.9 m）；
+	 * 汽车不能原地转向：不按车体正面对威胁（{@code angleOffset} 本来就是 0，车体朝向不影响机炮）。
+	 */
+	public static GroundTacRules ifvWheeled() {
+		GroundTacRules r = ifv();
+		r.gunHeight = 4.9;
+		r.eyeHeight = 5.0;
+		r.coverHeight = 3.6;
+		return r;
+	}
 }

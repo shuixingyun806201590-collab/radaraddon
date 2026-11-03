@@ -112,6 +112,10 @@ W_TEL = (0, 0, 0)       # 放置原点规则：tel 所在层离地一格 → 必
 W_CORE = (1, 0, 0)
 W_HATCHES = ((-1, 3, 3), (1, 3, 2), (-1, 3, -3), (1, 3, -3))   # 驾驶员、车长、两个载员舱盖
 W_ANTENNAS = ((-1, 3, -5), (1, 3, -5))
+# GV-10：轮胎方块的"加速度"设定（WheelAccel，玩家潜行右键同一档位 0.5..6）：141 t 车默认 2 m/s² 爬不上 15° 坡；4 只上得了三格升一格的
+# 台阶坡（18.4°），全局寻路按 T-72 走两格升一格（26.6°）的坡 → 出厂顶档 6
+TIRE_ACCEL = 6.0
+TIRE_NBT = {"WheelAccel": TIRE_ACCEL}
 ANTENNA_ID = "minecraft:lightning_rod"
 STATION_MODEL = Path("src/main/resources/assets/radaraddon/models/custom/zhong_xing_ji_pao_wu_qi_zhan_.json")
 
@@ -138,23 +142,27 @@ def cc(r, u, f, kind, props, mat=HULL_MAT):
 def build_wheeled():
     b = []
     hull = lambda r, u, f: b.append(gb.Block(r, u, f, HULL_MAT))  # noqa: E731
-    # u=0 车体底层：中间三列（载员舱下面掏空，留 tel / 核心），两侧轮胎 / 前轮轮拱 / V 形底倒角，车首下楔
-    for f in range(-5, 5):
+    # u=0 车体底层：中间三列（载员舱下面掏空，留 tel / 核心），两侧轮胎 / 前轮轮拱 / V 形底倒角；
+    # GV-10 越障：前后轮外侧不留低于 1.25 m 的车体（台阶先碰轮子）——f 4 / -4 是只占上半格的斜楔（底面 1.0 → 1.5 m），f ±5 底层不放
+    for f in range(-4, 5):
         for r in (-1, 0, 1):
             if (r, 0, f) == W_CORE:
                 b.append(gb.Block(r, 0, f, gb.CORE_ID, {"facing": "south"}))
-            elif (r, 0, f) == W_TEL or f in (-5, 3, 4) or abs(r) == 1 and f in (-4, 2):
+            elif f == 4:
+                b.append(cc(r, 0, f, "slope_layer", {"facing": "north", "half": "top", "layers": "2"}))
+            elif f == -4:
+                b.append(cc(r, 0, f, "slope_layer", {"facing": "south", "half": "top", "layers": "2"}))
+            elif (r, 0, f) == W_TEL or f == 3 or abs(r) == 1 and f == 2:
                 hull(r, 0, f)
         for r in (-2, 2):
             if f in WHEEL_F:
-                b.append(gb.Block(r, 0, f, TIRE_ID, {"facing": "south", "side": tire_side(r)}))
-            elif f in (2, 4):          # 前轮满舵胎角扫到离方块外侧面 4.1 px：外侧 6 px 留空（轮拱凹槽）
+                b.append(gb.Block(r, 0, f, TIRE_ID, {"facing": "south", "side": tire_side(r)}, dict(TIRE_NBT)))
+            elif f == 2:               # 前轮满舵胎角扫到离方块外侧面 4.1 px：外侧 6 px 留空（轮拱凹槽）
                 b.append(cc(r, 0, f, "layer", {"facing": out_dir(r), "layers": "5"}))
-            else:                      # V 形底：下沿朝外斜上去
+            elif f in (-2, -1, 1):     # V 形底：下沿朝外斜上去（f ±4 是前后轮拱口，空）
                 b.append(cc(r, 0, f, "slope", {"facing": in_dir(r), "half": "top"}))
     for r in range(-2, 3):
-        b.append(cc(r, 0, 5, "slope", {"facing": "north", "half": "top"}))        # 车首下楔：底面往前翘
-        b.append(cc(r, 1, 5, "slope", {"facing": "north", "half": "bottom"}))     # 车首上楔
+        b.append(cc(r, 1, 5, "slope", {"facing": "north", "half": "bottom"}))     # 车首楔：底面平在 1.5 m
         if abs(r) < 2:
             b.append(cc(r, 2, 4, "slope", {"facing": "north", "half": "bottom"}))     # 首上装甲 45°
         else:                          # 两角压低到 0.5 格：接上侧倒角的外沿高度，角上不翘起来
@@ -178,12 +186,11 @@ def build_wheeled():
             hull(r, 2, f)
         for r in (-2, 2):
             b.append(cc(r, 2, f, "slope_layer", {"facing": in_dir(r), "half": "bottom", "layers": "6"}))
-    # 车尾：后跳板（贴在后墙外 2 px 的板）、两侧喷水推进器
-    for u in (0, 1):
-        for r in (-1, 0, 1):
-            b.append(cc(r, u, -6, "layer", {"facing": "north", "layers": "1"}))
+    # 车尾：后跳板（贴在后墙外 2 px 的板）、两侧喷水推进器（都在 1.5 m 以上，倒车上台阶不顶）
+    for r in (-1, 0, 1):
+        b.append(cc(r, 1, -6, "layer", {"facing": "north", "layers": "1"}))
     for r in (-2, 2):
-        b.append(cc(r, 0, -6, "beam", {"axis": "z"}, DARK_MAT))
+        b.append(cc(r, 1, -6, "beam", {"axis": "z"}, DARK_MAT))
     # u=3 车顶：武器站 + 舱盖
     b.append(gb.Block(*W_STATION, STATION_ID, {"facing": "south"}, dict(STATION_NBT), group="mount"))
     for p in W_HATCHES:
@@ -311,6 +318,16 @@ def check_wheeled(blocks, meta):
                                  and b.props.get("side") == tire_side(b.r) for b in tires)
     ok &= sorted((b.r, b.f) for b in tires) == sorted((r, f) for r in (-2, 2) for f in WHEEL_F)
     rows.append((ok, "ifvw:tires", "6 个中号轮胎：一边 3 个（r = ±2，f -3 / 0 / 3），朝南，右侧 side=right、左侧 side=left"))
+    rows.append((all((t.nbt or {}).get("WheelAccel") == TIRE_ACCEL for t in tires) and len(tires) == 6, "ifvw:tire-accel",
+                 f"轮胎出厂加速度设定 {TIRE_ACCEL} m/s²（WheelAccel 顶档；141 t 默认 2 爬不上 15° 坡）"))
+    lows = [(p[1], p[2]) for b in blocks if b.name != TIRE_ID for poly in block_polys(b) for p in poly[0]]
+    front = max(t.f for t in tires) + TIRE_R
+    rear = min(t.f for t in tires) - TIRE_R
+    ahead = min((h for h, f in lows if f > front + 1e-6), default=9.0)
+    behind = min((h for h, f in lows if f < rear - 1e-6), default=9.0)
+    at_front = min((h for h, f in lows if f >= front - 1e-6), default=9.0)
+    rows.append((ahead >= 1.25 - 1e-6 and behind >= 1.25 - 1e-6 and at_front >= 1.0 - 1e-6, "ifvw:step-clear",
+                 f"前轮前沿外 / 后轮后沿外的车体都在 1.25 m 以上（前 {ahead:.2f}、后 {behind:.2f} m）：1 格台阶先碰轮子"))
     cc_ok = all(b.nbt and b.nbt.get("id") == "copycats:copycat" and b.nbt.get("EnableCT") in (True, 1) and isinstance(b.nbt.get("Material"), dict)
                 and "Item" not in b.nbt and b.props.get("waterlogged") == "false" for b in blocks if b.name.startswith("copycats:"))
     kinds = sorted({b.name for b in blocks if b.name.startswith("copycats:")})
@@ -424,6 +441,79 @@ def render_wheeled(blocks, out_dir):
     return [out_dir / n for n in names + ["ifv_wheeled_top.png", "ifv_wheeled_preview.png"]]
 
 
+HULL_JAVA_REL = Path("tools/ai/ground/IfvWHull.java")
+STATION_TOP = 27.0 / 16.0   # 武器站模型最高 27 px
+
+
+def steer_arm(tires):
+    """求解器转向臂：最前转向轮到不转向轮平均纵向位置的距离（WheelVehicleSolver 转向几何段）。"""
+    st = steering(tires)
+    fixed = [t.f for t in tires if not st[t.key()]]
+    ref = sum(fixed) / len(fixed)
+    return max(abs(t.f - ref) for t in tires if st[t.key()])
+
+
+def hull_java_wheeled(blocks):
+    """GV-10：轮式步战车组装后的 VS 船方块表（全部方块；VS 默认 1 t）+ 轮胎 {r, f} + 车高 → Java，给 GroundBench 汽车台。"""
+    rows = [f"\t\t\t{{{b.r}, {b.u}, {b.f}, {gb.mass_of(b.name):.1f}}}" for b in sorted(blocks, key=lambda b: (b.u, b.f, b.r))]
+    tires = sorted([b for b in blocks if b.name == TIRE_ID], key=lambda b: (b.r, b.f))
+    trows = [f"\t\t\t{{{b.r}, {b.f}}}" for b in tires]
+    m, c = gb.com(blocks)
+    top = max(b.u for b in blocks if b.name != STATION_ID) + 1.0
+    st = [b for b in blocks if b.name == STATION_ID]
+    if st:
+        top = max(top, st[0].u + STATION_TOP)
+    pts = hull_points(blocks)
+    prow = [f"\t\t\t{{{p[0]:.4f}, {p[1]:.4f}, {p[2]:.4f}}}" for p in pts]
+    return (
+        "package com.yourname.radaraddon.ai.ground;\n\n"
+        "/**\n"
+        " * GV-10 轮式步战车 ifv_wheeled.nbt 组装后的 VS 船方块（伪装方块 / 机车钢 / 轮胎 / 核心 / 武器站，VS 默认每块 1 t），给 GV-1 闭环台\n"
+        " * {@code GroundBench} 的汽车台辨识 {@link GroundModel#IFV_W}。由 {@code python tools/ai/ifv_blueprint.py gen} 生成（{@code test_ground_blueprint.py}\n"
+        " * 检查与蓝图一致），勿手改。车体系同 {@link T72Hull}；车体碰撞点按伪装方块真实外形（HULL_PTS）。顶层类，纯 Java。\n"
+        " */\n"
+        "public final class IfvWHull {\n"
+        "\tprivate IfvWHull() {\n\t}\n\n"
+        f"\t/** 组装后质量 kg 与质心（车体系 r / 离地 h / f，m）；车高 = 武器站顶离车体层底面 m；转向臂 m（求解器同式）。 */\n"
+        f"\tpublic static final double MASS = {m:.1f}, COM_R = {c[0]:.4f}, COM_H = {c[1]:.4f}, COM_F = {c[2]:.4f}, HEIGHT = {top:.4f}, "
+        f"STEER_ARM = {steer_arm(tires):.4f};\n"
+        "\t/** 每行 {r, u, f, 质量 kg}。 */\n"
+        "\tpublic static final double[][] BLOCKS = {\n" + ",\n".join(rows) + "\n\t};\n"
+        "\t/** CT-1 中号轮胎 {r, f}（侧别 = r 的符号，右 = +；轮胎挂在外侧）；方块的加速度设定 m/s²（WheelAccel）。 */\n"
+        "\tpublic static final int[][] TIRES = {\n" + ",\n".join(trows) + "\n\t};\n"
+        f"\tpublic static final double TIRE_ACCEL = {TIRE_ACCEL};\n"
+        "\t/** 车体碰撞点 {r, y, f}（m；y = 离车体层底面）：按伪装方块真实外形采的外表面点（斜楔 / 薄层不按整格）。 */\n"
+        "\tpublic static final double[][] HULL_PTS = {\n" + ",\n".join(prow) + "\n\t};\n"
+        "}\n")
+
+
+def hull_points(blocks):
+    """台架车体碰撞点：每块外形多面体每个面的顶点 + 边中点 + 面心（武器站 / 轮胎 / 天线 / 舱盖不算），落在别的整格里面的去掉，1/16 格去重。"""
+    solid = {b.key() for b in blocks if b.name == HULL_MAT or b.name == gb.CORE_ID}
+    seen, out = set(), []
+    for b in blocks:
+        if b.name in (STATION_ID, TIRE_ID, ANTENNA_ID) or b.name.endswith("trapdoor"):
+            continue
+        for v, faces in cs.polys(b.name, b.props) if b.name.startswith("copycats:") else [cs.box(0, 0, 0, 1, 1, 1)]:
+            vv = cs.to_vehicle((v, faces), b.r, b.u, b.f, 0.0)[0]
+            for f in faces:
+                q = [vv[i] for i in f]
+                cand = list(q) + [tuple((q[i][k] + q[(i + 1) % len(q)][k]) / 2 for k in range(3)) for i in range(len(q))]
+                cand.append(tuple(sum(p[k] for p in q) / len(q) for k in range(3)))
+                for p in cand:
+                    key = tuple(round(x * 16) for x in p)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    # 埋在别的整格里（离格边 > 1/32）不要
+                    cell = (math.floor(p[0] + 0.5), math.floor(p[1]), math.floor(p[2] + 0.5))
+                    inner = all(abs(x - round(x)) > 1 / 32 for x in (p[0] + 0.5, p[1], p[2] + 0.5))
+                    if cell in solid and inner and cell != b.key():
+                        continue
+                    out.append(p)
+    return sorted(out)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["gen", "check", "render"])
@@ -434,6 +524,8 @@ def main(argv=None) -> int:
             data = gb.encode(blocks, meta_fn(blocks))
             (REPO / rel).write_bytes(data)
             print(f"wrote {rel} ({len(data)} bytes, {len(blocks)} blocks, {meta_fn(blocks)['massAllKg'] / 1000:.1f} t)")
+        (REPO / HULL_JAVA_REL).write_text(hull_java_wheeled(build_wheeled()), encoding="utf-8")
+        print(f"wrote {HULL_JAVA_REL}")
     rows = []
     plain, blocks = gb.decode((REPO / NBT_REL).read_bytes())
     rows += check(blocks, plain.get("gv"))

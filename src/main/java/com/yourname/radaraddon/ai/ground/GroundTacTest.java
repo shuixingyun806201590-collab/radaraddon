@@ -61,7 +61,7 @@ public final class GroundTacTest {
 	private static GroundNavBudget navBudget;
 	private static GroundSightBudget sightBudget;
 	private static GroundTacSight sight;
-	private static GroundTacRules rules, ifvRules;
+	private static GroundTacRules rules, ifvRules, ifvWheeledRules;
 	private static final GroundObs[] OBS = new GroundObs[32];
 	private static final GroundContact[] CONTACTS = new GroundContact[MAX];
 	private static final GroundTacUnit[] TEAM = new GroundTacUnit[MAX];
@@ -81,13 +81,20 @@ public final class GroundTacTest {
 
 	/** GV-15: {@code ifv} = the IFV (heavy RCWS: autocannon + anti-tank missiles) instead of the T-72. */
 	public static String spawn(ServerLevel level, Vec3 ground, double headingDeg, int team, boolean ifv) {
+		return spawn(level, ground, headingDeg, team, ifv, false);
+	}
+
+	/** GV-10: {@code wheeled} = the 6x6 wheeled IFV ({@code ifv_wheeled}, CT-1 medium tires), driven as a car (front steering, no pivot). */
+	public static String spawn(ServerLevel level, Vec3 ground, double headingDeg, int team, boolean ifv, boolean wheeled) {
 		if (!ensureWorld(level)) return "这个维度不能跑地面 AI";
 		if (TANKS.size() >= MAX) return "测试坦克已满（" + MAX + "），先 /radar_gv3 tac clear";
-		GroundTankBuild b = GroundTankSpawner.request(level, ifv ? "ifv" : "t72", ground, headingDeg);
+		boolean w = ifv && wheeled;
+		GroundTankBuild b = GroundTankSpawner.request(level, w ? "ifv_wheeled" : ifv ? "ifv" : "t72", ground, headingDeg);
 		if (b == null) return "蓝图读不到或同时在造的太多";
 		GroundTacTestTank t = new GroundTacTestTank();
 		t.build = b;
 		t.ifv = ifv;
+		t.wheeled = w;
 		t.team = team;
 		t.homeX = ground.x;
 		t.homeZ = ground.z;
@@ -200,11 +207,15 @@ public final class GroundTacTest {
 				continue;
 			}
 			t.slot = slot;
-			GroundNavPilot pilot = new GroundNavPilot(slot, GroundModel.T72, map, reservations);
-			t.unit = t.ifv ? new GroundTacUnit(t.shipId, slot, pilot, ifvRules, rcws, navBudget) : new GroundTacUnit(t.shipId, slot, pilot, rules, gun, navBudget);
+			// GV-10: the wheeled IFV drives as a car (front steering, no pivot) in the driver and in the local layer
+			GroundModel model = t.wheeled ? GroundModel.IFV_W : GroundModel.T72;
+			if (t.wheeled) GroundPilots.setModel(t.shipId, model);
+			GroundNavPilot pilot = new GroundNavPilot(slot, model, map, reservations);
+			t.unit = t.ifv ? new GroundTacUnit(t.shipId, slot, pilot, t.wheeled ? ifvWheeledRules : ifvRules, rcws, navBudget)
+					: new GroundTacUnit(t.shipId, slot, pilot, rules, gun, navBudget);
 			t.unit.home(t.homeX, t.homeZ);
 			t.why = "";
-			RadarAddonMod.LOGGER.info("[GV-11] test {} ship {} (team {}) under full ground AI{}", t.ifv ? "IFV" : "tank", t.shipId, t.team,
+			RadarAddonMod.LOGGER.info("[GV-11] test {} ship {} (team {}) under full ground AI{}", t.wheeled ? "wheeled IFV" : t.ifv ? "IFV" : "tank", t.shipId, t.team,
 					t.ifv ? " (heavy RCWS " + rcws.stationYard.toShortString() + ")" : gun == null ? " (no gun registered)" : "");
 		}
 		// units
@@ -356,6 +367,7 @@ public final class GroundTacTest {
 		sightBudget = new GroundSightBudget();
 		rules = new GroundTacRules();
 		ifvRules = GroundTacRules.ifv();
+		ifvWheeledRules = GroundTacRules.ifvWheeled();
 		return true;
 	}
 
@@ -371,5 +383,6 @@ public final class GroundTacTest {
 		sight = null;
 		rules = null;
 		ifvRules = null;
+		ifvWheeledRules = null;
 	}
 }

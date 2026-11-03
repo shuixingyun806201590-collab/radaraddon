@@ -34,6 +34,9 @@ import com.yourname.radaraddon.ai.ground.GroundModel;
  * for a replan and refreshes the map there) or a contact (yield). Hull corners are tested with the map's exact corner clearance
  * ({@code cornerMargin} metres from the nearest blocked face), so a 5 m gate still passes a 3.5 m hull.
  * When the heading error to the aim point exceeds {@code pivotAngle} at low speed the intent is a pivot instead (no sampling).
+ * <p>GV-10: a car model ({@link GroundModel#car()}, front-wheel steering) never pivots: the rollouts already limit the yaw rate to the
+ * model's turn rate at the rolled-out speed (zero at rest), the reverse candidates make the back-and-forth of a three-point turn, and a
+ * vehicle with nothing admissible stops ("blocked") instead of turning in place.
  */
 public final class GroundLocal {
 	static final int STEPS = 20, CANDIDATES = 34;
@@ -42,6 +45,8 @@ public final class GroundLocal {
 	public double horizon = 8.0, dt = 0.4, firstPhase = 2.5, lookSeconds = 1.2, lookMin = 4.0, pursuitGain = 2.0;
 	public double contactMargin = 1.0, marginGrowth = 0.25, marginCap = 3.0, friendMargin = 1.0, lowerPriorityMargin = 0.5, reverseSpeed, pivotAngle = Math.toRadians(60.0);
 	public double wLateral = 0.4, wHeading = 3.0, wSpeed = 0.3, wClear = 0.3, wReverse = 6.0, wStop = 4.0, wTurn = 0.3, wTruncate = 2.0, stopMargin = 1.0;
+	/** GV-10 car: extra reverse penalty per metre of distance to the aim beyond {@code carReverseFree} (short backing manoeuvres stay cheap). */
+	public double carReversePerMeter = 0.5, carReverseFree = 12.0;
 	/** Contacts are extrapolated (velocity / reservations) along the horizon; the harness turns it off to show the meeting scenarios fail. */
 	public boolean predictContacts = true;
 	/** Penalty for ending (waiting) inside the intended path of a higher-priority vehicle that is closing on us (bridge / road meetings). */
@@ -93,7 +98,7 @@ public final class GroundLocal {
 	private final double[] pt = new double[2], pt2 = new double[2];
 	private final GroundNavProjection proj = new GroundNavProjection();
 	private GroundRouteFollower follower;
-	private double tx, tz, th, tvx, tvz, cap, progress0, dist0, lateral0;
+	private double tx, tz, th, tvx, tvz, cap, progress0, dist0, lateral0, goal0;
 	private boolean hasRoute;
 	private long tick;
 	private GroundContact[] contacts;
@@ -156,6 +161,8 @@ public final class GroundLocal {
 			lateral0 = proj.distance;
 		}
 		dist0 = GroundNavMath.hypot(tx - own.x, tz - own.z);
+		// GV-10: how far the car still has to go (route remainder, else the straight distance) — long reverses cost per metre of it
+		goal0 = hasRoute ? Math.max(dist0, follower.remaining()) : dist0;
 		blocked = false;
 		staticBlocked = false;
 		decided = true;
@@ -203,7 +210,8 @@ public final class GroundLocal {
 		// pivot rule: large heading error at low speed
 		double aim = GroundNavMath.headingOf(tx - own.x, tz - own.z);
 		double err = GroundNavMath.wrap(aim - own.heading);
-		if (!reverseOnly && Math.abs(v0) < 1.0 && dist0 > 1.5 && Math.abs(err) > pivotAngle && cap > 0.3 && pivotFeasible(own.x, own.z, own.heading, aim)) {
+		if (!model.car() && !reverseOnly && Math.abs(v0) < 1.0 && dist0 > 1.5 && Math.abs(err) > pivotAngle && cap > 0.3
+				&& pivotFeasible(own.x, own.z, own.heading, aim)) {
 			intent.pivot(aim, "pivot");
 			bestX[0] = own.x;
 			bestZ[0] = own.z;
@@ -278,7 +286,9 @@ public final class GroundLocal {
 			bestZ[0] = own.z;
 			bestCount = 1;
 			// a tracked vehicle can turn in place when its corners stay clear: when nothing drives, face the aim point first
-			if (Math.abs(v0) < 0.5 && Math.abs(err) > Math.toRadians(10.0) && pivotFeasible(own.x, own.z, own.heading, aim)) intent.pivot(aim, "pivot-escape");
+			if (!model.car() && Math.abs(v0) < 0.5 && Math.abs(err) > Math.toRadians(10.0) && pivotFeasible(own.x, own.z, own.heading, aim)) {
+				intent.pivot(aim, "pivot-escape");
+			}
 			else intent.stop("blocked", true);
 			waitTicks += 2;
 			return;
@@ -477,6 +487,8 @@ public final class GroundLocal {
 		// after waitEscalateTicks of waiting on terrain (not traffic), backing off is the way out: reversing stops costing, waiting does
 		boolean waited = waitTicks >= waitEscalateTicks || yieldTicks >= waitEscalateTicks || reverseOnly;
 		if (vTarget < 0.0 && !waited) score -= wReverse;
+		// GV-10: a car does not travel backwards — reversing toward a far aim costs per metre (it turns around forward instead)
+		if (vTarget < 0.0 && !waited && model.car()) score -= carReversePerMeter * Math.max(0.0, goal0 - carReverseFree);
 		if (vTarget == 0.0) score -= waited ? wStop * 10.0 : wStop;
 		score -= wTurn * Math.abs(frac);
 		if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    score=%.1f progress=%.1f lateral=%.1f hErr=%.2f penalty=%.1f waited=%b(%d/%d) corridor=%b", score, progress, lateral, hErr, penalty, waited, waitTicks, yieldTicks, nContacts > 0 && reservations != null && inPriorityCorridor(x, z)));
@@ -529,6 +541,7 @@ public final class GroundLocal {
 
 	/** Public form of the pivot check for the pilot (the escape manoeuvre ends once the hull can turn toward its aim). */
 	public boolean canPivotTo(GroundNavState own, double aim, GroundNavMap map) {
+		if (model.car()) return false;  // GV-10: a car backs out for the whole escape window
 		this.map = map;
 		double cornerNeed = (0.5 + cornerMargin) * 8.0;
 		cornerNeedNow = cornerNeed;

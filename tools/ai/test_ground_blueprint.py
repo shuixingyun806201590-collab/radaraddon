@@ -412,6 +412,9 @@ def ifv_rows(build_src):
     rows += ifv.check_wheeled(wblocks, wplain.get("gv"))
     wfresh = ifv.build_wheeled()
     rows.append((gb.encode(wfresh, ifv.wheeled_meta(wfresh)) == wdata, "ifvw:reproducible", "gen 输出 = 仓库 ifv_wheeled.nbt"))
+    hj = gb.REPO / ifv.HULL_JAVA_REL
+    rows.append((hj.is_file() and hj.read_text(encoding="utf-8") == ifv.hull_java_wheeled(wblocks), "ifvw:hull-java",
+                 "GV-10 台架车体表 IfvWHull.java = 蓝图（gen 生成）"))
     wm = wplain["gv"].get("massAllKg", 1e9)
     rows.append((wm <= 160000.0, "ifvw:mass", f"{wm / 1000:.0f} t（VS 默认每块 1 t 估；空心载员舱，≤ 160 t）"))
     rows.append(("copycats:copycat_slope" in {b.name for b in wblocks} and all(v[2] == 0 for v in ifv.cs.polys("copycats:copycat_slope", {"facing": "north"})[0][0] if v[1] == 1),

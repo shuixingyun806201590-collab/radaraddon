@@ -28,6 +28,7 @@ HARNESS = REPO / "tools/ai/ground_nav"
 CHAIN = REPO / "tools/ai/ground/GroundChainBench.java"
 
 # 真车闭环场景与门（时限 = GV-2 场景时限 × 1.5，GroundChainBench.TIME_FACTOR）
+CAR_SCEN = ["car_flat", "car_hills_gentle", "car_craters", "car_village", "car_uturn"]
 SCEN = ["flat", "hills_gentle", "ridge_climb", "river_bridge", "narrow_gate", "craters", "forest", "village", "crossing", "chain_uturn", "chain_platoon2",
         "cliff_terrace", "ledge", "stairs"]
 # GV-9（用户 10-31 "不会从较缓障碍物最少的坡上去目标点"）：直线方向是悬崖 / 台阶、旁边有坡道；寻路开（新 goto）到、直线开（旧 goto）到不了
@@ -51,6 +52,20 @@ GATES = [
     ("chain_platoon2", "vehGap", ">=", 9.0, "编队两车不碰（中心距 ≥ 9 m）"),
     ("chain_uturn", "arrived", ">=", 1, "起点朝西：导航 PIVOT → 驾驶员原地掉头后到达"),
     *[("direct_" + s, "reached", "<=", 0, "对照：不寻路直线开（旧 goto）到不了——悬崖 / 台阶挡住") for s in DIRECT],
+    # ---- GV-10 汽车（轮式步战车：前轴转向、不原地转；地图同游戏按 T-72 建，驾驶 / 局部层按汽车）----
+    *[(s, "arrived", ">=", 1, "汽车：导航到达") for s in CAR_SCEN],
+    *[(s, "failed", "<=", 0, "汽车：导航未放弃") for s in CAR_SCEN],
+    *[(s, "hardHits", "<=", 0, "汽车：车体四角（12 × 7 m）不进硬格") for s in CAR_SCEN],
+    *[(s, "flip", "<=", 0, "汽车：翻车 0") for s in CAR_SCEN],
+    *[(s, "deepWater", "<=", 0, "汽车：不进深水") for s in CAR_SCEN],
+    *[(s, "driverArrived", ">=", 1, "汽车：驾驶员停车点模式报 ARRIVED") for s in CAR_SCEN],
+    *[(s, "goalDist", "<=", 1.6, "汽车：终点误差 ≤ 1.6 m（汽车到点半径 1.0 / 错过 1.5 m）") for s in CAR_SCEN],
+    *[(s, "endV", "<=", 0.1, "汽车：结束时停住") for s in CAR_SCEN],
+    *[(s, "pivots", "<=", 0, "汽车：驾驶员从不原地转向") for s in CAR_SCEN],
+    ("car_flat", "maxV", ">=", 10.0, "汽车平地跑到 ≥ 10 m/s"),
+    ("car_uturn", "maxV", ">=", 8.0, "汽车掉头：打满舵掉过来往前开（不是一路倒车，倒车限 2.5 m/s）"),
+    ("car_uturn", "ratio", "<=", 1.4, "汽车掉头路程 / 参考 ≤ 1.4（掉头圈约 2 × 9.5 m）"),
+    ("car_village", "minClear", ">=", 0.25, "汽车过村庄：车体角离硬格 ≥ 0.25 m"),
 ]
 # 变异：(名字, 原文, 改成, 跑哪些场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -63,6 +78,17 @@ MUTANTS = [
      [("flat", "arrived"), ("flat", "goalDist"), ("narrow_gate", "arrived"), ("narrow_gate", "hardHits")]),
     ("导航到达后不交给驾驶员停车点模式", "return GroundDriveIntent.toPoint(in.stopX, in.stopZ, ARRIVE_SPEED);", "return GroundDriveIntent.STOP;",
      "flat", [("flat", "driverArrived"), ("flat", "goalDist")]),
+    # ---- GV-10 汽车 ----
+    ("汽车导航不提前交给驾驶员（终点在转弯圆里够不着）", "boolean carReach = model.car() && follower.route != null",
+     "boolean carReach = false && follower.route != null", "car_uturn,car_hills_gentle",
+     [("car_uturn", "arrived"), ("car_uturn", "goalDist"), ("car_hills_gentle", "arrived"), ("car_hills_gentle", "goalDist")], NAV / "GroundNavPilot.java"),
+    ("汽车局部层也出原地转向", "if (!model.car() && !reverseOnly && Math.abs(v0) < 1.0", "if (!reverseOnly && Math.abs(v0) < 1.0",
+     "car_uturn", [("car_uturn", "pivots"), ("car_uturn", "arrived"), ("car_uturn", "goalDist")], NAV / "GroundLocal.java"),
+    ("汽车横向加速度取低速几何半径（转不动）", "if (wheelbase > 0.0 && this.radius[i] < 1.2 * Math.max(rGeom, rFloor)) continue;", "",
+     "car_uturn", [("car_uturn", "arrived"), ("car_uturn", "goalDist"), ("car_uturn", "maxV")], gv1.GROUND / "GroundModel.java"),
+    ("局部层用地图（T-72）规则当本车（汽车逻辑不生效）", "this.rules = map.rules.forModel(model);", "this.rules = map.rules;",
+     "car_uturn,car_village", [("car_uturn", "pivots"), ("car_uturn", "arrived"), ("car_village", "pivots"), ("car_village", "hardHits"),
+                              ("car_uturn", "goalDist"), ("car_village", "minClear")], NAV / "GroundNavPilot.java"),
 ]
 
 
@@ -96,9 +122,11 @@ GOTO_MUTANTS = [
 ]
 
 
-def compile_and_run(javac, java, folder, mode, only=None, bridge_src=None):
+def compile_and_run(javac, java, folder, mode, only=None, bridge_src=None, overrides=None):
     files = [gv1.WHEEL / f"{n}.java" for n in gv1.PURE_WHEEL] + [gv1.GROUND / f"{n}.java" for n in gv1.PURE_GROUND]
-    files += sorted(NAV.glob("*.java")) + [bridge_src or BRIDGE, gv1.HULL, gv1.BENCH] + sorted(HARNESS.glob("*.java")) + [CHAIN]
+    files += sorted(NAV.glob("*.java")) + [bridge_src or BRIDGE, gv1.HULL, gv1.CAR_HULL, gv1.BENCH] + sorted(HARNESS.glob("*.java")) + [CHAIN]
+    if overrides:   # GV-10 变异：换掉导航 / 驾驶员里的一个文件
+        files = [overrides.get(f, f) for f in files]
     out_dir = Path(folder) / "classes"
     out_dir.mkdir(parents=True, exist_ok=True)
     subprocess.run([javac, "--release", "17", "-encoding", "UTF-8", "-nowarn", "-proc:none", "-d", str(out_dir), *map(str, files)], check=True,
@@ -144,15 +172,16 @@ def check(metrics, gates, limit_time=True):
 
 
 def run_mutant(javac, java, mut):
-    name, old, new, only, expect = mut
-    text = BRIDGE.read_text(encoding="utf-8")
+    name, old, new, only, expect = mut[:5]
+    src = mut[5] if len(mut) > 5 else BRIDGE
+    text = src.read_text(encoding="utf-8")
     if text.count(old) != 1:
         return False, f"mutation anchor not found once ({text.count(old)})"
     with tempfile.TemporaryDirectory(prefix="radar-chain-mut-") as folder:
-        mf = Path(folder) / "GroundNavBridge.java"
+        mf = Path(folder) / src.name
         mf.write_text(text.replace(old, new), encoding="utf-8")
         try:
-            out = compile_and_run(javac, java, folder, "scenarios", only, mf)
+            out = compile_and_run(javac, java, folder, "scenarios", only, mf if src == BRIDGE else None, None if src == BRIDGE else {src: mf})
         except subprocess.CalledProcessError:
             return True, "compile/run failed (counts as caught)"
     metrics, _ = parse(out)

@@ -78,6 +78,32 @@ public final class GroundNavRules {
 	}
 
 	/** Recomputes the derived numbers after a field was changed (the harness's mutations call it). */
+	/**
+	 * GV-10：同一张地图上另一种车的规则（局部层 / 跟线用）：车体尺寸、坡度、台阶、涉水按 {@code m}，代价与开关照抄本规则。同一个模型 = 本规则。
+	 * 地图（全局寻路）仍按建图时的规则（游戏里一张图按 T-72）；轮式步战车更宽、爬坡更差，局部层按自己的车体与能力把关。
+	 */
+	public GroundNavRules forModel(GroundModel m) {
+		if (m == null || m == model) return this;
+		GroundNavRules r = new GroundNavRules(m);
+		r.margin = margin;
+		r.slopeMargin = slopeMargin;
+		r.gradSpan = gradSpan;
+		r.uphillCost = uphillCost;
+		r.downhillCost = downhillCost;
+		r.crossCost = crossCost;
+		r.proximityCost = proximityCost;
+		r.roadEdgeCost = roadEdgeCost;
+		r.gradeSlowUp = gradeSlowUp;
+		r.gradeSlowDown = gradeSlowDown;
+		r.crushNeedMax = crushNeedMax;
+		r.crushCost = crushCost;
+		r.unknownBlocked = unknownBlocked;
+		r.cornerClear8 = cornerClear8;
+		System.arraycopy(classCost, 0, r.classCost, 0, classCost.length);
+		r.refresh();
+		return r;
+	}
+
 	public void refresh() {
 		classCost[GroundCell.CRUSH] = crushCost;
 		clearNeed = halfWidth + margin + 0.5;
