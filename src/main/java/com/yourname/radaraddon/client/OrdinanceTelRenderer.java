@@ -31,6 +31,7 @@ public class OrdinanceTelRenderer implements BlockEntityRenderer<OrdinanceTelBlo
 		if (be.isRunning() && be.getMovedContraption() != null && be.getMovedContraption().isAlive()) {
 			try {
 				TelescopicBoomRenderer.render(be, partialTicks, ms, bufferSource);
+				CraneCableRenderer.render(be, partialTicks, ms, bufferSource);
 			} catch (RuntimeException e) {
 				OrdinanceTelNestOps.warnRender(e);
 			}

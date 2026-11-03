@@ -716,6 +716,13 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> TELESCOPIC_BOOM_ITEM = ITEMS.register(
       "telescopic_boom", () -> new BlockItem((Block)TELESCOPIC_BOOM.get(), new net.minecraft.world.item.Item.Properties())
    );
+   /** PL-011 (11-03): crane cable sheave (拉索滑轮) - mast top / boom front; cables link themselves in a structure. */
+   public static final RegistryObject<Block> CRANE_CABLE_SHEAVE = BLOCKS.register(
+      "crane_cable_sheave", com.yourname.radaraddon.crane.CraneCableSheaveBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_CABLE_SHEAVE_ITEM = ITEMS.register(
+      "crane_cable_sheave", () -> new BlockItem((Block)CRANE_CABLE_SHEAVE.get(), new net.minecraft.world.item.Item.Properties())
+   );
    /** PL-011 (11-03): boom luff hinge (变幅铰座) - raises / lowers a boom as a turning level that the aim never drives. */
    public static final RegistryObject<Block> BOOM_LUFF_HINGE = BLOCKS.register(
       "boom_luff_hinge", com.yourname.radaraddon.crane.BoomLuffHingeBlock::new

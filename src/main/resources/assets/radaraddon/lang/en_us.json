@@ -2428,5 +2428,7 @@
   "radaraddon.boom_luff_hinge.tooltip": "Raises / lowers a boom. On a modular turret structure, the boom glued to its facing side becomes the next level and turns about this horizontal axis. Not driven by the aim: GUI, CC or hold Right / Left on a seat",
   "gui.radaraddon.boom_luff_hinge.axis": "luffing",
   "key.radaraddon.tel_luff_up": "Turret seat: luff boom up (hold)",
-  "key.radaraddon.tel_luff_down": "Turret seat: luff boom down (hold)"
+  "key.radaraddon.tel_luff_down": "Turret seat: luff boom down (hold)",
+  "block.radaraddon.crane_cable_sheave": "Crane Cable Sheave",
+  "radaraddon.crane_cable_sheave.tooltip": "Put one on top of a mast and one at the boom's front. In an assembled turret structure the boom's sheave links itself to the nearest sheave on a level above and a steel cable is drawn between them, following luffing and slewing (visual; the luff hinge moves the boom)"
 }

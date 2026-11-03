@@ -11,7 +11,7 @@ import json
 
 ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "src/main/resources/assets/radaraddon"
-TEXTURES = ("chord", "lattice", "inner_chord", "inner_lattice", "tip", "lug", "hinge_plate")
+TEXTURES = ("chord", "lattice", "inner_chord", "inner_lattice", "tip", "lug", "hinge_plate", "drum")
 
 PAGE = r'''<title>伸缩钢臂 3D 演示</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -69,7 +69,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
   <aside class="panel">
     <div>
       <h1>伸缩钢臂</h1>
-      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是镂空钢桁架，里面套着一根同材质、只细一点的桁架，伸缩时逐节滑出；臂端前方的方块作为下一级随伸缩平移；臂根装在变幅铰座上，可以上扬下俯。方块模型与贴图直接取自模组资源。</p>
+      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是镂空钢桁架，里面套着一根同材质、只细一点的桁架，伸缩时逐节滑出；臂端前方的方块作为下一级随伸缩平移；臂根装在变幅铰座上，可以上扬下俯；高柱顶和臂前端各放一个拉索滑轮，钢索自动连上。方块模型与贴图直接取自模组资源。</p>
     </div>
     <div class="readout" aria-live="polite">
       <div><span>节数 N</span><b id="rN">4</b></div>
@@ -189,11 +189,30 @@ const deckTop=solid(3.02,0.12,3.02,0x6b6664);deckTop.position.set(0,0.94,0);lvl1
 const cab=solid(1,1.4,1,0x6b6664);cab.position.set(-1,1.7,-1);lvl1.add(cab);
 const glass=solid(1.02,0.45,0.8,0x9cc3d8);glass.position.set(-1,1.95,-0.95);lvl1.add(glass);
 const counter=solid(1,1,1,0x3a393d);counter.position.set(-1,1.5,1);lvl1.add(counter);
-// boom luff hinge (变幅铰座), as in the mod: the boom runs straight out of the hinge's front and luffs about the pin
-// on the hinge's front-top edge (the boom foot pin); the hinge model faces north, turned to face +x here
+// boom luff hinge (变幅铰座), as in the mod: fixed brackets either side, the pin through the hinge centre, and the
+// boom's foot section in the middle turning with the boom (the hinge model faces north; turned to face +x here)
 const hingeM=buildModel(MODELS.hinge);hingeM.rotation.y=-Math.PI/2;hingeM.position.set(1.0,1.5,0);lvl1.add(hingeM);
-const pivot=new THREE.Group();pivot.position.set(1.5,2.0,0);lvl1.add(pivot);
-const boom=new THREE.Group();boom.position.set(0.5,-0.5,0);pivot.add(boom);  // section 0 is the block in front of the hinge
+const pivot=new THREE.Group();pivot.position.set(1.0,1.5,0);lvl1.add(pivot);
+const foot=buildModel(MODELS.body);foot.rotation.z=-Math.PI/2;pivot.add(foot);
+const boom=new THREE.Group();boom.position.set(1,0,0);pivot.add(boom);  // section 0 is the block in front of the hinge
+// mast: lattice sections stood upright behind the hinge, a cable sheave on top (拉索滑轮)
+const MAST_H=4;
+for(let k=0;k<MAST_H;k++){const ms=buildModel(MODELS.body);ms.position.set(0,1.5+k,0);lvl1.add(ms);}
+// sheaves face along the cable (+x here): the drum's axle lies across it
+const mastSheave=buildModel(MODELS.sheave);mastSheave.rotation.y=-Math.PI/2;mastSheave.position.set(0,1.5+MAST_H,0);lvl1.add(mastSheave);
+// boom-front sheave (on top of the tip section) and the cable that links itself to the mast's
+const boomSheave=new THREE.Group();
+const cableTex=T.cable;cableTex.wrapS=cableTex.wrapT=THREE.RepeatWrapping;
+const cableMesh=new THREE.Mesh(new THREE.BoxGeometry(0.09,1,0.09),new THREE.MeshLambertMaterial({map:cableTex}));
+cableMesh.castShadow=true;scene.add(cableMesh);
+const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
+function updateCable(){
+  mastSheave.getWorldPosition(_a);boomSheave.getWorldPosition(_b);
+  const d=_b.clone().sub(_a),len=d.length();
+  cableMesh.position.copy(_a).addScaledVector(d,0.5);
+  cableMesh.quaternion.setFromUnitVectors(_up,d.normalize());
+  cableMesh.scale.set(1,len,1);cableTex.repeat.set(1,len);
+}
 const sections=new THREE.Group(),sleeves=new THREE.Group();boom.add(sections);boom.add(sleeves);
 
 const payload=new THREE.Group();boom.add(payload);
@@ -218,6 +237,7 @@ function buildSections(){
     m.rotation.z=-Math.PI/2;            // model front (+Y) -> boom direction (+X)
     m.position.set(k,0,0);sections.add(m);
   }
+  boomSheave.clear();{const sm=buildModel(MODELS.sheave);sm.rotation.y=-Math.PI/2;boomSheave.add(sm);}boomSheave.position.set(S.n-1,1,0);sections.add(boomSheave);
   $('tgt').max=S.n;$('rN').textContent=S.n;$('obsD').max=Math.max(2,2*S.n+1);
   if(+$('obsD').value>+$('obsD').max)$('obsD').value=$('obsD').max;
 }
@@ -301,7 +321,7 @@ function frame(now){
   const moving=Math.abs(S.target-S.e)>1e-3,st=$('state');st.classList.toggle('stop',S.blocked);
   st.textContent=S.blocked?`被挡住 · 停在 ${S.e.toFixed(2)} 格，剩余行程已取消`:(moving?`${S.target>S.e?'伸出':'收回'}中 · 目标 ${S.target.toFixed(2)} 格`:`停止 · 目标 ${S.target.toFixed(2)} 格`);
   $('hud').innerHTML=`<b>${S.n}</b> 节 · 收回 <b>${S.n}</b> 格 · 全伸 <b>${2*S.n}</b> 格 · 当前 <b>${(S.n+S.e).toFixed(2)}</b> 格<br>拖动旋转视角 · 滚轮缩放 · 键盘 ↑/↓ 伸缩 · ←/→ 变幅`;
-  orbit.update();renderer.render(scene,cam);requestAnimationFrame(frame);}
+  updateCable();orbit.update();renderer.render(scene,cam);requestAnimationFrame(frame);}
 resize();requestAnimationFrame(frame);
 })();
 </script>
@@ -316,7 +336,9 @@ def main():
     a = ap.parse_args()
     tex = {k: "data:image/png;base64," + base64.b64encode((RES / f"textures/block/telescopic_boom_{k}.png").read_bytes()).decode()
            for k in TEXTURES}
+    tex["cable"] = "data:image/png;base64," + base64.b64encode((RES / "textures/block/crane_cable.png").read_bytes()).decode()
     models = {"hinge": json.loads((RES / "models/block/boom_luff_hinge.json").read_text(encoding="utf-8")),
+              "sheave": json.loads((RES / "models/block/crane_cable_sheave.json").read_text(encoding="utf-8")),
               "body": json.loads((RES / "models/block/telescopic_boom.json").read_text(encoding="utf-8")),
               "tip": json.loads((RES / "models/block/telescopic_boom_tip.json").read_text(encoding="utf-8"))}
     three = Path(a.three)

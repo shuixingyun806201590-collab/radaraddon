@@ -1529,11 +1529,13 @@ public final class OrdinanceTelNestOps {
 	}
 
 	/**
-	 * Luff pin to the seat centre, host frame: the pin runs along the hinge's front-top edge, so the seat (the boom root,
-	 * one block in front of the hinge) is half a block forward and half a block down from it.
+	 * Luff pin to the seat centre, host frame: the pin runs through the hinge block's centre, so the seat (the boom root,
+	 * one block in front) is one block forward of it. The hinge's middle is a boom foot section that turns with the boom
+	 * (drawn by the renderers), so the boom and its foot turn together and never cut into each other; the hinge's fixed
+	 * brackets sit outside the boom's width (user 11-03: "the hinge needs a boom block in it, linked on both sides").
 	 */
 	public static Vec3 luffArm(Direction face) {
-		return Vec3.atLowerCornerOf(face.getNormal()).scale(0.5).add(0.0, -0.5, 0.0);
+		return Vec3.atLowerCornerOf(face.getNormal());
 	}
 
 	/** Luff axis for a hinge facing: the horizontal axis across the boom (the hinge pin). */
@@ -1609,10 +1611,7 @@ public final class OrdinanceTelNestOps {
 		}
 		Vec3 centroid = sum.scale(1.0 / c.getContraption().getBlocks().size());
 		BlockPos pin = luffHub(c);
-		Direction face = luffFace(c);
-		Vec3 pivot = pin != null && face != null
-				? host.toGlobalVector(VecHelper.getCenterOf(pin).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.5))
-						.add(0.0, 0.5, 0.0), 1.0F)
+		Vec3 pivot = pin != null ? host.toGlobalVector(VecHelper.getCenterOf(pin), 1.0F)
 				: c.toGlobalVector(VecHelper.getCenterOf(BlockPos.ZERO), 1.0F);
 		Vec3 arm = c.toGlobalVector(centroid, 1.0F).subtract(pivot);
 		Direction.Axis ax = c.getRotationAxis();
@@ -2627,8 +2626,7 @@ public final class OrdinanceTelNestOps {
 		Direction luff = passenger instanceof ControlledContraptionEntity lc ? luffFace(lc) : null;
 		if (luff != null && ((ControlledContraptionEntity) passenger).getRotationAxis() != null) {
 			// luff level: it turns about its own seat centre, so the seat itself swings round the hinge pin - together
-			// that is a turn about the pin. The pin is the hinge's front-top edge (the boom foot pin): raising swings
-			// the boom root forward and up, never back into the hinge (user 11-03, close-up of the root cutting in)
+			// that is a turn about the pin through the hinge centre, where the boom's foot section turns with it
 			ControlledContraptionEntity lc = (ControlledContraptionEntity) passenger;
 			Vec3 d = luffArm(luff);
 			inHost = inHost.subtract(d).add(VecHelper.rotate(d, lc.getAngle(partialTicks), lc.getRotationAxis()));
@@ -2918,8 +2916,7 @@ public final class OrdinanceTelNestOps {
 			BlockPos seat = seatOf(host, n);
 			Direction luff = n instanceof ControlledContraptionEntity lc ? luffFace(lc) : null;
 			if (seat != null && luff != null) {
-				// luff level: its seat swung round the hinge pin by its own (snapped) turn; the pin is a block edge, so
-				// a quarter turn of the half-block arm lands on whole blocks
+				// luff level: its seat swung round the hinge pin by its own (snapped) turn (whole-block arm: on the grid)
 				Vec3 d = luffArm(luff);
 				Vec3 rd = new Vec3(own[0] * d.x + own[1] * d.y + own[2] * d.z, own[3] * d.x + own[4] * d.y + own[5] * d.z,
 						own[6] * d.x + own[7] * d.y + own[8] * d.z);
