@@ -213,7 +213,15 @@ public final class RoadParams {
             /** a kept ferry pair is routed again on every re-plan (a second ferry and its land stretches beside the first). */
             MUT_FERRY_REROUTE = 36,
             /** a bridge's rails, posts and truss panels stand on another road's pavement where two roads share a deck. */
-            MUT_RAIL_ON_ROAD = 37;
+            MUT_RAIL_ON_ROAD = 37,
+            // RD-7 (user 11-03 screenshot: step slabs under flowers, stray slabs on the grass, none where a bridge meets the road); 38 is
+            // left to RD-6's MUT_SHORT_SEA (fix/rd6-roads-reach) so the two branches merge without renumbering
+            /** every section lays its whole footprint over its neighbours' (the later one wins: a clear, topsoil or a verge flower over
+             *  a step slab, one sample's pavement over another's) and a road's batter, topsoil and verge plants land on another road. */
+            MUT_SECTION_OVERLAP = 39,
+            /** step slabs by the old per-sample rule: samples i±1 only, ground pavement only (strays at the ends of the row, none on a
+             *  diagonal step, a bridge ramp or where a deck meets the road). */
+            MUT_SAMPLE_STEPS = 40;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {

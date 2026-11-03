@@ -276,11 +276,13 @@ final class CampaignCityBuild {
         boolean[] done = {false};
         int written = 0;
         CampaignCityLock.writing = zone;                             // this city's own fixtures do not stop its builder
+        long t0 = System.nanoTime();
         try {
             for (long c : w.order) {
-                if (written >= budget) break;
+                // CITY-15: a chunk felling its trees looks round more than it writes; the time cap keeps the tick short
+                if (written >= budget || System.nanoTime() - t0 > TICK_NANOS) break;
                 if (cd.doneChunks[zone].contains(c) || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
-                written += w.write(l, j, ground, c, budget - written, id -> state(w.plan.palette.get(id)), done);
+                written += w.write(l, j, ground, c, budget - written, id -> state(w.plan.palette.get(id)), done, cd.doneChunks[zone]);
                 if (done[0]) { cd.doneChunks[zone].add(c); cd.setDirty(); w.reshape(l, c, cd.doneChunks[zone]); }
             }
         } finally {

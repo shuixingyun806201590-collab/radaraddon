@@ -157,7 +157,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 18;  // CITY-14: no port kind - every town on the sea has its harbour and lighthouse besides its kind's works
+    public static final int VERSION = 19;  // CITY-15: furnished templates, turned houses with stairs and rooms, doors in straight walls, back doors onto walls walled up
 
     private void run(double entry) {
         ponds();
@@ -236,6 +236,8 @@ public final class CityPlanner {
         blend();
         plan.log.add("gardens " + gardens());
         lamps(hw);
+        // CITY-15: a door left against a wall (a lot cut back to its block: the back door on the next lot's wall) is walled up
+        if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) plan.log.add("doors walled up " + CityInteriors.backDoors(plan));
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
     }
 
@@ -1260,6 +1262,7 @@ public final class CityPlanner {
             }
             if (i % 12 != 6) continue;
             int lev0 = st.level[i];
+            if (poleAtDoor(st, i, hw + p.pavement, lev0)) continue;   // CITY-15: no pole right before a door
             for (int l = -(hw + p.pavement); l <= hw + p.pavement; l++) {
                 int x = (int) Math.round(st.x[i] - st.dz[i] * l), z = (int) Math.round(st.z[i] + st.dx[i] * l);
                 if (Math.abs(l) == hw + p.pavement) {
@@ -2449,6 +2452,7 @@ public final class CityPlanner {
         for (int i = 6; i < st.n() - 2; i += 12) {            // catenary masts on the pavements, a span wire across
             int lev0 = st.level[i];
             String across = Math.abs(st.dz[i]) >= Math.abs(st.dx[i]) ? "x" : "z";
+            if (poleAtDoor(st, i, w, lev0)) continue;                 // CITY-15: no pole right before a door
             for (int l = -w; l <= w; l++) {
                 int x = (int) Math.round(st.x[i] - st.dz[i] * l), z = (int) Math.round(st.z[i] + st.dx[i] * l);
                 long c = CityPlan.cell(x, z);
@@ -3199,15 +3203,26 @@ public final class CityPlanner {
                     int x = CityPlan.cellX(q), z = CityPlan.cellZ(q);
                     for (int[] d : CityAngled.STEP) { long m = CityPlan.cell(x + d[0], z + d[1]); if (fore.contains(m) && paved.add(m)) fq.add(m); }
                 }
-                // the door: a front wall cell, its compass side toward the street open and on the street (or the stoep)
+                // the door: a front wall cell, its compass side toward the street open and on the street (or the stoep).
+                // CITY-15 (user 11-03 screenshot: a door in a corner of a turned house, a way into the house beside it, the door
+                // opening onto a wall): on a slanting front the wall steps, and the cell behind such a door was another wall cell
+                // while the cell beside it was open; the door now stands in a straight piece of wall (the wall on both sides of it)
+                // with a room behind it (an inside cell)
                 long door = Long.MIN_VALUE;
                 double best = Double.MAX_VALUE;
+                int[] side = CityAngled.STEP[(facing + 1) % 4];
                 for (long c : cells) {
                     int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
                     long o = CityPlan.cell(x + step[0], z + step[1]);
                     if (f.v(x, z) > 1.6 || cells.contains(o)) continue;
                     Integer ol = plan.street.get(o);
                     if ((ol == null || Math.abs(ol - lev0) > 1) && !paved.contains(o)) continue;
+                    if (!p.mut(CityParams.MUT_CORNER_DOOR)) {
+                        int ix = x - step[0], iz = z - step[1];
+                        boolean room = cells.contains(CityPlan.cell(ix, iz));
+                        for (int[] d : CityAngled.STEP) if (!cells.contains(CityPlan.cell(ix + d[0], iz + d[1]))) room = false;
+                        if (!room || !cells.contains(CityPlan.cell(x + side[0], z + side[1])) || !cells.contains(CityPlan.cell(x - side[0], z - side[1]))) continue;
+                    }
                     double dd = Math.abs(f.u(x, z) - width / 2.0);
                     if (dd < best && dd < width / 2.0 - 1) { best = dd; door = c; }
                 }
@@ -3227,6 +3242,7 @@ public final class CityPlanner {
                 }
                 CityAngled.Design dz0 = design(width, st, ci, main, harbour, s);
                 int height = CityAngled.build(plan, f, cells, floor, facing, dx, dz, dz0);
+                if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) CityInteriors.turned(plan, cells, floor, facing, dx, dz, dz0);   // CITY-15: stairs and rooms
                 int[] rect = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
                 for (long c : cells) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); rect[0] = Math.min(rect[0], x); rect[1] = Math.min(rect[1], z); rect[2] = Math.max(rect[2], x); rect[3] = Math.max(rect[3], z); }
                 String type = "angled:" + dz0.name();
@@ -3424,6 +3440,7 @@ public final class CityPlanner {
                         case 4: height = CityLandmarks.light(design, plan, cells, ccx, ccz, floor, facing, dx, dz); break;
                         default: height = CityLandmarks.gasworks(plan, cells, ccx, ccz, floor, facing, dx, dz, (int) Math.round(st.dx[i] / tl * 9), (int) Math.round(st.dz[i] / tl * 9));   // the chimney beside the holder, along the street
                     }
+                    if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) CityInteriors.doorway(plan, dx, floor, dz, facing);   // CITY-15: a round wall thick at the door
                     int[] rect = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
                     for (long c : cells) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); rect[0] = Math.min(rect[0], x); rect[1] = Math.min(rect[1], z); rect[2] = Math.max(rect[2], x); rect[3] = Math.max(rect[3], z); }
                     String name = new String[]{"", "windmill", "watertower", "spire", "lighthouse", "gasworks"}[kind]
@@ -3656,6 +3673,10 @@ public final class CityPlanner {
                 Integer lev = plan.street.get(c);
                 if (lev == null || plan.streetKind.get(c) != 1) continue;
                 if (!CityPlan.AIR.equals(plan.get(x, lev + 1, z)) && plan.get(x, lev + 1, z) != null) continue;
+                // CITY-15 (audit: 20 street doors with a lamp post right before them): never beside a door
+                boolean door = false;
+                for (int[] d : CityAngled.STEP) for (int dy = 0; dy <= 1; dy++) { String b = plan.get(x + d[0], lev + 1 + dy, z + d[1]); if (b != null && b.contains("_door[")) door = true; }
+                if (door && !p.mut(CityParams.MUT_EMPTY_HOUSES)) continue;
                 plan.set(x, lev + 1, z, "minecraft:stone_brick_wall");
                 plan.set(x, lev + 2, z, "minecraft:stone_brick_wall");
                 plan.set(x, lev + 3, z, "minecraft:lantern[hanging=false]");
@@ -3663,6 +3684,16 @@ public final class CityPlanner {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** CITY-15: a pole of the span across the street at sample i (at lateral +-l) would stand beside a door. */
+    private boolean poleAtDoor(CityPlan.Street st, int i, int l, int lev0) {
+        if (p.mut(CityParams.MUT_EMPTY_HOUSES)) return false;
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            int x = (int) Math.round(st.x[i] - st.dz[i] * l * sgn), z = (int) Math.round(st.z[i] + st.dx[i] * l * sgn);
+            for (int[] d : CityAngled.STEP) for (int dy = 1; dy <= 2; dy++) { String b = plan.get(x + d[0], lev0 + dy, z + d[1]); if (b != null && b.contains("_door[")) return true; }
+        }
+        return false;
+    }
 
     private static int nearest(CityPlan.Street st, double x, double z) {
         int best = 0;

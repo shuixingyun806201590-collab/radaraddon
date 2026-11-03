@@ -42,6 +42,8 @@ final class CampaignCityWork {
     /** CITY-4 economy review M1: where the plan puts a Create / CBC block (palette id outside minecraft:), as BlockPos longs. The
      *  builder hands them to {@link CampaignCityData} (saved), and {@link CampaignProtection} locks them while the city stands. */
     long[] fixtures = new long[0];
+    /** CITY-15: the trees each chunk takes down once its plan blocks are in (not saved: a restart looks again). */
+    final Map<Long, CampaignCityFelling> felling = new HashMap<>();
 
     /** Takes the plan apart: arrays of its blocks, grouped by chunk, each chunk from the bottom up (foundations before roofs). */
     void unpack(CityPlan p) {
@@ -70,6 +72,7 @@ final class CampaignCityWork {
         }
         order = new ArrayList<>(byChunk.keySet());
         orderedAt = Long.MIN_VALUE;
+        felling.clear();
     }
 
     /**
@@ -110,7 +113,9 @@ final class CampaignCityWork {
         return b instanceof net.minecraft.world.level.block.CrossCollisionBlock || b instanceof net.minecraft.world.level.block.WallBlock || b instanceof net.minecraft.world.level.block.StairBlock;
     }
 
-    int write(ServerLevel l, CampaignRoadJournal journal, RoadGroundProbe ground, long chunk, int budget, IntFunction<BlockState> stateOf, boolean[] done) {
+    /* CITY-15: once the plan blocks are in, the chunk's trees come down ({@link CampaignCityFelling}); the chunk is done after them.
+     * {@code finished}: the chunks already done (their plan is written, so their positions may be felled too). */
+    int write(ServerLevel l, CampaignRoadJournal journal, RoadGroundProbe ground, long chunk, int budget, IntFunction<BlockState> stateOf, boolean[] done, java.util.Set<Long> finished) {
         int[] list = byChunk.get(chunk);
         done[0] = false;
         if (list == null) { done[0] = true; return 0; }
@@ -122,12 +127,23 @@ final class CampaignCityWork {
             if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;  // someone's since
             BlockState want = stateOf.apply(oid[i]), cur = l.getBlockState(pos);
             if (want == null) continue;
-            if (cur == want) { journal.keep(pos.immutable()); continue; }
+            if (cur == want) {
+                // CITY-15: the plan's own log or leaves already standing there (an oak street tree in an oak wood) is noted as placed,
+                // so the felling after the chunk (natural tree blocks are those the journal does not hold) leaves it
+                if (CampaignCityFelling.part(want)) journal.note(pos.immutable(), cur, want);
+                else journal.keep(pos.immutable());
+                continue;
+            }
             journal.note(pos.immutable(), cur, want);
             if (l.setBlock(pos, want, FLAGS)) written++;
         }
         list[0] = at;
-        done[0] = at >= list.length - 1;
+        if (at >= list.length - 1 && written < budget) {
+            CampaignCityFelling f = felling.get(chunk);
+            if (f == null) felling.put(chunk, f = new CampaignCityFelling(this, chunk));
+            written += f.step(new CampaignCityFellLevel(l), this, journal, chunk, budget - written, finished);
+            if (f.done()) { felling.remove(chunk); done[0] = true; }
+        }
         return written;
     }
 }

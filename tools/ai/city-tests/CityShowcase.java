@@ -48,7 +48,8 @@ public final class CityShowcase {
             Map<Long, Integer> done = new HashMap<>();
             for (int x = -30; x <= 160; x++)
                 for (int z = -40; z <= 110; z++) for (int y = ground - 3; y <= ground; y++) if (plan.get(x, y, z) == null) w.write(x + " " + y + " " + z + " " + (y == ground ? "minecraft:grass_block[snowy=false]" : "minecraft:dirt") + "\n");
-            plan.forEach((x, y, z, id) -> { if (!id.endsWith("air")) { try { w.write(x + " " + y + " " + z + " " + id + "\n"); } catch (java.io.IOException e) { throw new RuntimeException(e); } } });
+            int cut = args.length > 1 ? Integer.parseInt(args[1]) : Integer.MAX_VALUE;   // CITY-15: a cutaway this high over the ground
+            plan.forEach((x, y, z, id) -> { if (!id.endsWith("air") && y <= ground + cut) { try { w.write(x + " " + y + " " + z + " " + id + "\n"); } catch (java.io.IOException e) { throw new RuntimeException(e); } } });
         }
     }
 
@@ -60,14 +61,28 @@ public final class CityShowcase {
         int[] step = CityAngled.STEP[facing];
         long door = Long.MIN_VALUE;
         double best = 99;
+        int[] side = CityAngled.STEP[(facing + 1) % 4];
         for (long c : cells) {
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
             if (f.v(x, z) > 1.6 || cells.contains(CityPlan.cell(x + step[0], z + step[1]))) continue;
+            // CITY-15: as the planner, a door in a straight piece of wall with a room behind it
+            int ix = x - step[0], iz = z - step[1];
+            boolean room = cells.contains(CityPlan.cell(ix, iz));
+            for (int[] q : CityAngled.STEP) if (!cells.contains(CityPlan.cell(ix + q[0], iz + q[1]))) room = false;
+            if (!room || !cells.contains(CityPlan.cell(x + side[0], z + side[1])) || !cells.contains(CityPlan.cell(x - side[0], z - side[1]))) continue;
             double dd = Math.abs(f.u(x, z) - width / 2.0);
             if (dd < best) { best = dd; door = c; }
         }
+        if (door == Long.MIN_VALUE)                          // no straight piece of front (the planner would leave the lot): the nearest front cell
+            for (long c : cells) {
+                int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                if (f.v(x, z) > 1.6 || cells.contains(CityPlan.cell(x + step[0], z + step[1]))) continue;
+                double dd = Math.abs(f.u(x, z) - width / 2.0);
+                if (dd < best) { best = dd; door = c; }
+            }
         for (long c : cells) plan.set(CityPlan.cellX(c), lev, CityPlan.cellZ(c), "minecraft:stone_bricks");
         CityAngled.build(plan, f, cells, lev + 1, facing, CityPlan.cellX(door), CityPlan.cellZ(door), d);
+        CityInteriors.turned(plan, cells, lev + 1, facing, CityPlan.cellX(door), CityPlan.cellZ(door), d);   // CITY-15: stairs and rooms
     }
 
     static void mill(CityPlan plan, double along, double off, double tx, double tz, double nx, double nz, int lev, int kind) {

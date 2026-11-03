@@ -19,6 +19,11 @@ Block states are written for a lot facing north and turned in game (CityTemplate
 """
 import gzip, io, math, os, pathlib, random, struct, sys, tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import city_interior  # noqa: E402
+
+INTERIOR_LOG = {}
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / 'src/main/resources/radaraddon/city/rotterdam.bin'
 VERSION = 1
@@ -111,6 +116,7 @@ class Lot:
         self.door = None
         self.seed = rng.randrange(1 << 30)
         self.air_top = {}            # (x, z) -> clear terrain up to this y
+        self.floors = []             # CITY-15: the floors to furnish once the building stands (city_interior.complete)
 
     def put(self, x, y, z, s):
         if s is not None:
@@ -332,6 +338,16 @@ def shopfront(L, st, x0, x1, h=5, z=0, awning=True):
         L.put(x, h - 1, z, full(wood))
     front_door(L, st, mid, 0, z, wood=wood, fanlight=False, recess=1)
     L.put(mid, 2, z, 'glass_pane')
+    # CITY-15 (user 11-03 screenshot: a way into the shop beside its door): the cleared second layer left the recessed door with open
+    # floor on both sides; the display windows turn back to the door frame (a riser and glass), and the slot over the windows behind
+    # the fascia is floored (it opened the floor above to the shop)
+    for x in (mid - 1, mid + 1):
+        if x0 <= x <= x1:
+            L.put(x, 0, z + 1, full('polished_deepslate'))
+            for y in range(1, h - 1):
+                L.put(x, y, z + 1, 'glass_pane')
+    for x in range(x0, x1 + 1):
+        L.put(x, h - 1, z + 1, full(st.floor))
     # sign on the fascia, awning
     sx = x0 + 1 if mid != x0 + 1 else x1 - 1
     L.put(sx, h - 1, z - 1, '%s_wall_sign[facing=north]' % wood)
@@ -514,63 +530,9 @@ def clip_roof(L, W, z0, z1, y_max_at):
 
 # ------------------------------------------------------------------------------------------------ interiors and yards
 def furnish(L, st, W, D, y0, fh, role, z0=2, stair_x=None):
-    """Furniture on a floor whose walking level is y0 (rooms from z0 to D - 2), and a hanging lantern."""
-    r = L.rng
-    sx = W - 2 if stair_x is None else stair_x
-    x0, x1 = 1, W - 3 if sx == W - 2 else W - 2
-    zb = D - 2
-    free = lambda x, z: L.get(x, y0, z) == AIR and L.get(x, y0 - 1, z) not in (None, AIR)
-    if role == 'shop':
-        for z in range(z0 + 2, min(zb, z0 + 6)):
-            if free(x0, z):
-                L.put(x0, y0, z, r.choice(('barrel[facing=up]', 'bookshelf', 'barrel[facing=east]')))
-                L.put(x0, y0 + 1, z, r.choice(('barrel[facing=up]', 'bookshelf', 'flower_pot', 'cake[bites=0]')) if r.random() < 0.6 else AIR)
-        cz = min(zb - 1, z0 + 4)
-        for x in range(x0 + 1, x1 + 1):
-            if free(x, cz):
-                L.put(x, y0, cz, slab(st.floor, 'top') if x != x1 else '%s_trapdoor[facing=north,half=top,open=false]' % ('spruce'))
-    elif role == 'living':
-        tx, tz = (x0 + x1) // 2, min(zb - 1, z0 + 3)
-        if free(tx, tz):
-            L.put(tx, y0, tz, 'dark_oak_fence')
-            L.put(tx, y0 + 1, tz, 'oak_pressure_plate') if False else L.put(tx, y0 + 1, tz, 'potted_red_tulip' if r.random() < 0.5 else AIR)
-            for (dx, dz, f) in ((0, -1, S), (0, 1, N)):
-                if free(tx + dx, tz + dz):
-                    L.put(tx + dx, y0, tz + dz, stairs(st.floor, f))
-        if free(x0, zb):
-            L.put(x0, y0, zb, r.choice(('smoker[facing=east]', 'furnace[facing=east]', 'bookshelf')))
-        if free(x0, zb - 1):
-            L.put(x0, y0, zb - 1, 'bookshelf')
-        for x in range(x0, x1 + 1):
-            for z in range(z0 + 1, zb):
-                if free(x, z) and r.random() < 0.15 and L.get(x, y0, z) == AIR:
-                    pass
-    elif role == 'bed':
-        bx, bz = x0, zb - 1
-        if free(bx, bz) and free(bx, bz + 1):
-            col = r.choice(('red', 'white', 'blue', 'green', 'yellow'))
-            L.put(bx, y0, bz + 1, '%s_bed[facing=south,part=head]' % col)
-            L.put(bx, y0, bz, '%s_bed[facing=south,part=foot]' % col)
-        if free(bx, bz - 1):
-            L.put(bx, y0, bz - 1, 'barrel[facing=up]')
-        for x in range(x0 + 1, x1 + 1):
-            if free(x, zb) and r.random() < 0.5:
-                L.put(x, y0, zb, r.choice(('bookshelf', 'barrel[facing=up]', 'chiseled_bookshelf[facing=north]')))
-    elif role == 'store':
-        for x in range(x0, x1 + 1):
-            for z in range(z0 + 1, zb + 1):
-                if free(x, z) and r.random() < 0.35:
-                    L.put(x, y0, z, r.choice(('barrel[facing=up]', 'hay_block[axis=y]', 'barrel[facing=up]', 'spruce_planks')))
-                    if r.random() < 0.3 and L.get(x, y0 + 1, z) == AIR:
-                        L.put(x, y0 + 1, z, 'barrel[facing=up]')
-    # lantern under the ceiling, away from the stair
-    lx, lz = (x0 + x1) // 2, (z0 + zb) // 2
-    if L.get(lx, y0 + fh - 2, lz) == AIR and L.get(lx, y0 + fh - 1, lz) not in (None, AIR):
-        L.put(lx, y0 + fh - 2, lz, 'lantern[hanging=true]')
-    for x in range(x0, x1 + 1):
-        for z in range(z0, zb + 1):
-            if free(x, z) and (x + z) % 3 == 0 and role in ('living', 'bed') and r.random() < 0.5:
-                L.put(x, y0, z, '%s_carpet' % r.choice(('red', 'brown', 'blue', 'green', 'white')))
+    """A floor whose walking level is y0 (rooms from z0 to D - 2) to furnish as role (shop, living, bed, store, office) once the
+    building stands: CITY-15 (tools/ai/city_interior.py) furnishes it after the doors and stairs are made sound."""
+    L.floors.append((st, W, D, y0, fh, role, z0, stair_x))
 
 
 def back_door(L, st, x, D):
@@ -639,8 +601,8 @@ def yard(L, st, W, z0, z1, terrace=True):
         L.put(corner, 0, zc, 'spruce_planks')
         L.put(corner, 1, zc, 'spruce_planks')
         L.put(corner, 2, zc, slab('spruce'))
-    if L.get(1, 0, z0) == AIR:
-        L.put(1, 0, z0, 'barrel[facing=up]')
+    if L.get(W - 2, 0, z0) == AIR and W - 2 != px:
+        L.put(W - 2, 0, z0, 'barrel[facing=up]')     # CITY-15: beside the yard, not in front of the back door (x = 1)
 
 
 def finish(L, top_at):
@@ -723,6 +685,7 @@ def gabled(rng, kind, gable=None, shop=False, warehouse=False, width=None, brick
             for y in range(0, 4):
                 L.put(x0, y, 0, st.wall(x0, y, 0))
                 L.put(x0, y, 1, st.wall(x0, y, 1))
+            L.put(x0, 0, -1, AIR)            # CITY-15: the window's sill would stand in front of the door
             front_door(L, st, x0, 0, 0)
         plinth(L, st, 0, W - 1, rows=1 if not shop else 0)
     # roof and gable
@@ -1017,12 +980,19 @@ def kiefhoek(rng, kind):
         for z in range(1, Db - 1):
             H.put(x, 7, z, AIR)
     H.put(W // 2, top - 1, Db // 2, 'lantern[hanging=true]')
-    H.put(1, 0, Db - 2, 'smoker[facing=east]')
-    H.put(W - 2, 4, Db - 2, 'white_bed[facing=south,part=head]')
-    H.put(W - 2, 4, Db - 3, 'white_bed[facing=south,part=foot]')
-    for z, y in zip(range(2, 5), range(0, 3)):
-        H.put(W - 2 if dx == 1 else 1, y, z, stairs('oak', S))
-        H.put(W - 2 if dx == 1 else 1, 3, z, AIR)
+    # CITY-15: the stair climbs the whole storey (it stopped a step short under the upper floor); the bed and the stove keep off
+    # its landing and the back door, and both floors are furnished like the town's other houses
+    sxk = W - 2 if dx == 1 else 1
+    H.put(2 if sxk != 2 else W - 3, 0, Db - 2, 'smoker[facing=north]')
+    for z, y in zip(range(2, 6), range(0, 4)):
+        H.put(sxk, y, z, stairs('oak', S))
+        if y < 3:
+            H.put(sxk, 3, z, AIR)
+    bxk = 1 if sxk != 1 else W - 2
+    H.put(bxk, 4, Db - 2, 'white_bed[facing=south,part=head]')
+    H.put(bxk, 4, Db - 3, 'white_bed[facing=south,part=foot]')
+    furnish(L, st, W, off + Db, 0, 4, 'living', z0=off + 1)
+    furnish(L, st, W, off + Db, 4, top - 3, 'bed', z0=off + 1)
     # back door
     H.put(1, 0, Db - 1, door('mangrove', 'lower', N))
     H.put(1, 1, Db - 1, door('mangrove', 'upper', N))
@@ -1935,7 +1905,16 @@ def factory(rng, kind):
     hs = [5, 4, 4]
     top = sum(hs)
     shell(L, st, W, fd, top)
-    floors_at(L, st, W, fd, [4, 8, top - 1], stair_z=1)
+    # CITY-15: the office block is two blocks deep inside, no room for a stair run (it ran up the window layer into the roof): plank
+    # floors, a ladder against the back wall through them to the top storey, offices on each floor
+    for fy in (4, 8, top - 1):
+        for x in range(1, W - 1):
+            for z in range(2, fd - 1):
+                L.put(x, fy, z, full(st.floor))
+    for y in range(0, 9):
+        L.put(W - 2, y, fd - 2, 'ladder[facing=north,waterlogged=false]')
+    for i, (fy, fh) in enumerate(((0, 5), (5, 4), (9, 4))):
+        furnish(L, st, W, fd, fy, fh, 'office', z0=2)
     for i, fy in enumerate([0, 5, 9]):
         for x in range(1, W - 1):
             if (x - 1) % 3 != 2 and not (i == 0 and abs(x - W // 2) <= 1):
@@ -2027,6 +2006,7 @@ def catalogue():
         for i in range(count):
             r = random.Random(seed0 * 1000 + i)
             L = fn(r, kind, **kw)
+            city_interior.complete(L, INTERIOR_LOG)   # CITY-15: doors through, stairs climbable, rooms furnished
             ts.append(L)
     # main streets (Hoogstraat, Coolsingel side streets): shop-houses with gables or cornices, merchant houses
     make(lambda r, k: gabled(r, k, shop=True), 'main', 14, 1)
@@ -2110,6 +2090,7 @@ def encode(ts):
 def validate(ts):
     bad = []
     for L in ts:
+        bad += city_interior.problems(L)      # CITY-15: a door that does not get through, a flight that cannot be climbed, a cut-off room
         for (x, y, z) in L.c:
             if z < -1:
                 bad.append('%s: z %d < -1' % (L.name, z))

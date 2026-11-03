@@ -40,6 +40,12 @@ public interface RoadGroundProbe {
         return false;
     }
 
+    /** RD-7: this column lies on the hard width (pavement and shoulders; deck and rails) of another road, where this road's batter,
+     *  topsoil and verge plants must not go. */
+    default boolean otherHard(int x, int z) {
+        return false;
+    }
+
     /** Lowest and highest buildable y. */
     int minY();
 
@@ -54,16 +60,17 @@ public interface RoadGroundProbe {
             @Override public boolean falls(int x, int y, int z) { return base.falls(x, y, z); }
             @Override public boolean road(int x, int z) { return roads.test(x, z) || base.road(x, z); }
             @Override public boolean otherRoad(int x, int z) { return base.otherRoad(x, z); }
+            @Override public boolean otherHard(int x, int z) { return base.otherHard(x, z); }
             @Override public boolean loaded(int x, int z) { return base.loaded(x, z); }
             @Override public int minY() { return base.minY(); }
             @Override public int maxY() { return base.maxY(); }
         };
     }
 
-    /** {@link #withRoads} for one edge of {@code g}: also knows the other edges' drivable surface (RD-5). */
+    /** {@link #withRoads} for one edge of {@code g}: also knows the other edges' drivable surface (RD-5) and hard width (RD-7). */
     static RoadGroundProbe forEdge(RoadGroundProbe base, RoadGraph g, int edgeId, RoadParams p) {
         RoadGroundProbe roads = withRoads(base, g.hardMask(p));
-        java.util.List<RoadMask> others = g.pavementOfOthers(edgeId, p);
+        java.util.List<RoadMask> others = g.pavementOfOthers(edgeId, p), hardOthers = g.hardOfOthers(edgeId, p);
         return new RoadGroundProbe() {
             @Override public int floor(int x, int z) { return roads.floor(x, z); }
             @Override public int classify(int x, int y, int z) { return roads.classify(x, y, z); }
@@ -71,6 +78,7 @@ public interface RoadGroundProbe {
             @Override public boolean falls(int x, int y, int z) { return roads.falls(x, y, z); }
             @Override public boolean road(int x, int z) { return roads.road(x, z); }
             @Override public boolean otherRoad(int x, int z) { for (RoadMask m : others) if (m.test(x, z)) return true; return false; }
+            @Override public boolean otherHard(int x, int z) { for (RoadMask m : hardOthers) if (m.test(x, z)) return true; return false; }
             @Override public boolean loaded(int x, int z) { return roads.loaded(x, z); }
             @Override public int minY() { return roads.minY(); }
             @Override public int maxY() { return roads.maxY(); }

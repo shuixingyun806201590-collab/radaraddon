@@ -11,9 +11,10 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * Real ground for the road builder: loaded chunks only (the builder checks every chunk of a section with getChunkNow first;
- * a miss here answers KEEP so the section waits rather than reads through a load). Column classes follow CampaignBases.clearable:
- * natural blocks are PLANT/NATURAL, a player's block, a block entity, bedrock, a campaign component (CampaignProtection.locked)
- * or a VS shipyard chunk is KEEP.
+ * a miss here answers KEEP so the section waits rather than reads through a load). Natural blocks are PLANT/NATURAL. CITY-15
+ * (user 11-03: nobody has built where the campaign's roads and towns go): what looks like a player's block (building blocks, a block
+ * entity, another mod's block, a waterlogged block, persistent leaves) is cleared like the ground; only a campaign village's block,
+ * a campaign component (CampaignProtection.locked), a VS shipyard chunk and an unbreakable block are KEEP.
  */
 final class CampaignRoadGround implements RoadGroundProbe {
     private final ServerLevel level;
@@ -75,7 +76,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
             // RD-3 (screenshot 10-30: a sea bridge in pieces): seagrass, kelp, sea pickles and coral on the sea floor carry water too.
             // They grew there: water to build through, not a player's waterlogged block (every pier section used to stop on them).
             if (waterPlant(s)) return FLUID;
-            return keep("waterlogged", s); // waterlogged = somebody's block
+            // CITY-15 (user 11-03): a waterlogged block is no longer taken for somebody's; it is built over like the rest below
         }
         if (CampaignProtection.locked(level, pos)) return keep("protected", s);
         // RD-3: a block our own roads placed (bridge bricks, walls, stairs where two roads meet) is ours to rebuild, not a player's
@@ -91,7 +92,11 @@ final class CampaignRoadGround implements RoadGroundProbe {
             if (CampaignNatural.groundOrDeposit(s)) return NATURAL;
             if (CampaignNatural.plant(s)) return PLANT;
         }
-        if (!CampaignBases.clearable(s)) return keep("kept", s);
+        // CITY-15 (user 11-03: "目前构建的路和城市 ... 玩家原本在这里放置过方块或者建家的概率基本是0 不用考虑原本有没有玩家放置的方块"):
+        // roads and towns are built far from where players have been, so a block that looks built (planks, glass, a block entity,
+        // another mod's block) is no longer someone's to route round or plan round: it is cleared like the ground. Only the campaign's
+        // own (villages, protected components, shipyards above) and blocks nothing can break (bedrock, barriers, portal frames) stay.
+        if (s.getDestroySpeed(level, pos) < 0) return keep("unbreakable", s);
         if (s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES) || s.canBeReplaced() || s.is(BlockTags.FLOWERS) || s.is(BlockTags.SAPLINGS) || s.is(BlockTags.SNOW)) return PLANT;
         return NATURAL;
     }
@@ -104,13 +109,13 @@ final class CampaignRoadGround implements RoadGroundProbe {
         pos.set(x, y, z);
         BlockState s = c.getBlockState(pos);
         if (s.is(BlockTags.LEAVES)) {
-            if (s.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) return false;
+            // CITY-15 (user 11-03, nobody built here): persistent leaves are felled too (mods' trees and hedges grown persistent)
         } else if (s.is(net.minecraft.world.level.block.Blocks.BAMBOO) || s.is(net.minecraft.world.level.block.Blocks.VINE) || s.is(net.minecraft.world.level.block.Blocks.COCOA)) {
             // RD-3 (jungle screenshot): bamboo, vines and cocoa hang over the road like the canopy
         } else if (!s.is(BlockTags.LOGS)) return treePart(c, s, x, y, z) && !CampaignProtection.locked(level, pos);
         else if (s.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) && s.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS) != net.minecraft.core.Direction.Axis.Y
                 && !nextToLeaves(c, x, y, z)) return false; // a trunk stands upright; a lying log is a branch only among leaves (jungle), else a wall
-        return !CampaignVillages.owns(level, pos) && !CampaignProtection.locked(level, pos) && CampaignBases.clearable(s);
+        return !CampaignVillages.owns(level, pos) && !CampaignProtection.locked(level, pos) && s.getDestroySpeed(level, pos) >= 0;
     }
 
     /**
@@ -118,8 +123,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
      * block entity hanging in a natural canopy (fruit, pods, modded vines). Persistent leaves and building blocks stay someone's.
      */
     private boolean treePart(LevelChunk c, BlockState s, int x, int y, int z) {
-        if (s.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) return false;
-        if (s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS)) return true;   // also when a mod gives them a block entity
+        if (s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS)) return true;   // CITY-15: persistent leaves too   // also when a mod gives them a block entity
         if (building(s)) return false;
         if (treeName(s)) return true;
         // round 11 (screenshot: a road broken at a tree with bees round it): a bee nest grows on the trunk of an oak or birch; its
