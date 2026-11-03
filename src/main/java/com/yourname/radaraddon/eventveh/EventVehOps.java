@@ -47,6 +47,9 @@ import java.util.UUID;
 public final class EventVehOps {
 
     private static final Map<UUID, Long> LAST_ACTION = new HashMap<>();
+    /** 状态查询/开面板的轻量限速（界面每 2 s 自动刷新一次，人点按钮不受影响）。 */
+    private static final Map<UUID, Long> LAST_QUERY = new HashMap<>();
+    private static final long QUERY_MS = 200L;
     private static final UUID ZERO = new UUID(0, 0);
 
     private EventVehOps() {}
@@ -65,7 +68,11 @@ public final class EventVehOps {
         EventVehSavedData d = EventVehSavedData.get(server);
         long now = System.currentTimeMillis();
         boolean cheap = pkt.action == EventVehAction.REQUEST_STATE || pkt.action == EventVehAction.OPEN_PANEL;
-        if (!cheap) {
+        if (cheap) {
+            Long lq = LAST_QUERY.get(p.getUUID());
+            if (lq != null && now - lq < QUERY_MS && now >= lq) return;
+            LAST_QUERY.put(p.getUUID(), now);
+        } else {
             Long last = LAST_ACTION.get(p.getUUID());
             if (last != null && !EventVehRules.rateOk(last, now)) {
                 tell(p, "§e操作太快，请稍候");
@@ -476,10 +483,14 @@ public final class EventVehOps {
         EventVehIndex.clear();
         EventVehLibrary.clearCache();
         LAST_ACTION.clear();
+        LAST_QUERY.clear();
     }
 
     public static void forget(UUID player) {
-        if (player != null) LAST_ACTION.remove(player);
+        if (player != null) {
+            LAST_ACTION.remove(player);
+            LAST_QUERY.remove(player);
+        }
     }
 
     // ------------------------------------------------------------------ 状态同步

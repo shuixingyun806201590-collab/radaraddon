@@ -298,6 +298,24 @@ def source_checks():
         need("new " not in t or not re.search(r"new\s+[\w.<>]+\([^;()]*\)\s*\{", t), "%s: no anonymous classes" % p.name)
         need("client." not in t.replace("com.yourname.radaraddon.client.eventveh.EventVehClient.onState", ""),
              "%s: server package must not touch client classes" % p.name)
+    phys = read("com/yourname/radaraddon/client/screen/PhysDiagScreen.java")
+    tab = phys.split('Component.literal("活动")', 1)
+    need(len(tab) == 2 and "SelectableButton" in tab[0][-200:] and "EventVehAction.REQUEST_STATE, null, 0L, 1" in tab[1][:400],
+         "vsphys tab opens event admin page")
+    rend = strip_comments(read(CLIENT + "EventVehWorldRenderer.java"))
+    need("new BufferBuilder(" in rend and "Tesselator" not in rend, "world render uses own buffer")
+    need("finally" in rend and "depthMask(true)" in rend.split("finally", 1)[1], "render state restored in finally")
+    scr = strip_comments(read(CLIENT + "EventVehScreen.java"))
+    need("RadarGuiTheme.drawWindow" in scr and "RadarGuiTheme.SelectableButton" in scr and "RadarGuiTheme.PrimaryButton" in scr,
+         "screen uses vsphys theme")
+    need("Button.builder" not in scr, "no vanilla buttons in event screen")
+    need("setScreen(parent)" in scr, "back returns to vsphys")
+    keys = read(CLIENT + "EventVehKeys.java")
+    need("event.register(CAPTURE)" in keys and "event.register(PANEL)" in keys, "keys registered")
+    cli = read(CLIENT + "EventVehClient.java")
+    need("view.open == 1 && view.isOp" in cli, "admin screen only for OP state")
+    tgt = strip_comments(read(CLIENT + "EventVehTarget.java"))
+    need("s.isOp && s.captureMode" in tgt and "EventVehAction.CAPTURE" in tgt, "capture key gated by op + capture mode")
     cdir = SRC / CLIENT
     if cdir.exists():
         for p in cdir.rglob("*.java"):
