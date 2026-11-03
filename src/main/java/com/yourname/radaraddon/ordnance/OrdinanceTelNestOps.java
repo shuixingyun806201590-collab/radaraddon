@@ -1023,7 +1023,7 @@ public final class OrdinanceTelNestOps {
 			return;
 		}
 		Contraption oc = parent.getContraption();
-		BearingContraption sub = assembleTelSub(oc, hub, world, level);
+		BearingContraption sub = assembleTelSub(parent, hub, world, level);
 		if (sub == null || sub.getBlocks() == null || sub.getBlocks().isEmpty()) {
 			return;
 		}
@@ -1097,10 +1097,31 @@ public final class OrdinanceTelNestOps {
 		}
 	}
 
+	/**
+	 * True while the host still shows {@code local} where it was assembled (every level at angle 0, nothing moved). Hub
+	 * world positions are assembly-frame positions; once the structure has turned, the blocks at those positions are
+	 * whatever stands there now (deck, ground, another battery), and assembling or removing them would eat the world.
+	 */
+	static boolean atAssemblyPose(@Nullable AbstractContraptionEntity host, @Nullable BlockPos local) {
+		Contraption c = host == null ? null : host.getContraption();
+		if (c == null || c.anchor == null || local == null) {
+			return false;
+		}
+		Vec3 now = host.toGlobalVector(VecHelper.getCenterOf(local), 1.0F);
+		Vec3 then = VecHelper.getCenterOf(c.anchor.offset(local));
+		// at rest every level sits at angle 0 and the seats are integer + 0.5, so this is exact up to float noise
+		return now.distanceToSqr(then) < 1.0E-4;
+	}
+
 	@Nullable
-	private static BearingContraption assembleTelSub(Contraption oc, OrdinanceTelNestHub hub, Level world, int level)
-			throws AssemblyException {
-		if (hub == null || world == null || hub.face == null) {
+	private static BearingContraption assembleTelSub(AbstractContraptionEntity parent, OrdinanceTelNestHub hub, Level world,
+			int level) throws AssemblyException {
+		if (hub == null || world == null || hub.face == null || parent == null) {
+			return null;
+		}
+		Contraption oc = parent.getContraption();
+		if (!atAssemblyPose(parent, hub.localPos)) {
+			// the world search below and ingest's removeBlocksFromWorld both address assembly-frame positions
 			return null;
 		}
 		BlockPos front = hub.worldPos.relative(hub.face);
@@ -1138,6 +1159,10 @@ public final class OrdinanceTelNestOps {
 	private static void spawnCbc(OrdinanceTelBlockEntity tel, AbstractContraptionEntity parent,
 			OrdinanceTelNestHub hub, Level world) {
 		Contraption oc = parent.getContraption();
+		if (!atAssemblyPose(parent, hub.localPos)) {
+			// resolveMounted / assemble / removeBlocksFromWorld all address assembly-frame world positions
+			return;
+		}
 		AbstractMountedCannonContraption mounted = hub.cbc;
 		BlockPos assembly = assemblyPos(world, hub);
 		if (mounted == null) {
@@ -2012,10 +2037,17 @@ public final class OrdinanceTelNestOps {
 		if (mapped != null) {
 			return mapped;
 		}
-		if (!ridingTel(cce)) {
+		// A seat-marked child whose vehicle is not known yet (client spawn order, chunk reload) must still get its own
+		// controller here: Create's fallback would resolve controllerPos to the primary TEL block entity and attach to it.
+		if (!ridingTel(cce) && !hasSeat(cce)) {
 			return null;
 		}
 		return controlFor(cce, cce.blockPosition());
+	}
+
+	/** A nested level (any depth): never the primary TEL's own contraption. Both sides. */
+	public static boolean isNestedChild(@Nullable Entity e) {
+		return e != null && (TEL.containsKey(e) || hasSeat(e));
 	}
 
 	@Nullable
@@ -2361,6 +2393,9 @@ public final class OrdinanceTelNestOps {
 		try {
 			for (int i = nodes.size() - 1; i >= 0; i--) {
 				AbstractContraptionEntity n = nodes.get(i);
+				if (n instanceof ControlledContraptionEntity c) {
+					stashServo(c);
+				}
 				park(n, rot.get(n), at.get(n));
 				if (n instanceof ControlledContraptionEntity) {
 					try {
@@ -2368,10 +2403,11 @@ public final class OrdinanceTelNestOps {
 					} catch (Throwable t) {
 						warnOnce("disassemble nested child", t);
 					}
-					TEL.remove(n);
-					CBC.remove(n);
-					SEAT.remove(n);
 				}
+				// CBC mounts are disassembled by their host (Create's sub-contraption loop); drop every node's entries
+				TEL.remove(n);
+				CBC.remove(n);
+				SEAT.remove(n);
 			}
 			if (nestedTop) {
 				park(top, rot.get(top), at.get(top));
@@ -2380,6 +2416,31 @@ public final class OrdinanceTelNestOps {
 			FLATTENING.remove(top);
 			nodes.forEach(FLATTENING::remove);
 		}
+	}
+
+	/**
+	 * Before a level is parked: its servo settings (slew / limits / target) go into the hub block it is mounted on, in
+	 * its host's block map, so the block entity placed by the host carries them and the next assembly (listHubs ->
+	 * hub.nbt -> controller) starts from the same limits instead of the ones captured when the host was assembled.
+	 * Existing TEL keys only; the host's own flatten (bakeFacing) and Create's placement keep the info's nbt.
+	 */
+	private static void stashServo(ControlledContraptionEntity n) {
+		OrdinanceTelNestControl ctrl = TEL.get(n);
+		if (ctrl == null || !(n.getVehicle() instanceof AbstractContraptionEntity host) || host.getContraption() == null) {
+			return;
+		}
+		Contraption hc = host.getContraption();
+		BlockPos hub = hubOf(hc, n.getUUID());
+		StructureBlockInfo info = hub == null || hc.getBlocks() == null ? null : hc.getBlocks().get(hub);
+		if (info == null || info.state() == null || kindOf(info.state()) != OrdinanceTelNestHub.KIND_TEL) {
+			return;
+		}
+		CompoundTag nbt = info.nbt() != null ? info.nbt().copy() : new CompoundTag();
+		nbt.putFloat("TelTarget", ctrl.target());
+		nbt.putFloat("TelSlew", ctrl.slew());
+		nbt.putFloat("TelMin", ctrl.min());
+		nbt.putFloat("TelMax", ctrl.max());
+		hc.getBlocks().put(hub, new StructureBlockInfo(info.pos(), info.state(), nbt));
 	}
 
 	/** Snapped world placement of a structure: rotation (row-major 3x3 ints, VecHelper sense) and anchor block. */
@@ -2536,6 +2597,25 @@ public final class OrdinanceTelNestOps {
 			}
 			child.getContraption().presentBlockEntities.clear();
 			child.getContraption().presentBlockEntities.putAll(bes);
+		}
+		// Create places a riding CBC mount at transform.apply(getConnectedPos()) of this map when the host disassembles:
+		// the hub faces must turn with the blocks, or the mount lands at the unbaked seat, away from its mount block.
+		Map<UUID, BlockFace> subs = subs(child.getContraption());
+		if (subs != null && !subs.isEmpty()) {
+			Map<UUID, BlockFace> turned = new HashMap<>();
+			for (Map.Entry<UUID, BlockFace> e : subs.entrySet()) {
+				BlockFace f = e.getValue();
+				if (f == null || f.getPos() == null || f.getFace() == null) {
+					continue;
+				}
+				BlockPos pos = tx.applyWithoutOffset(f.getPos());
+				BlockPos conn = tx.applyWithoutOffset(f.getConnectedPos());
+				Direction face = Direction.fromDelta(conn.getX() - pos.getX(), conn.getY() - pos.getY(),
+						conn.getZ() - pos.getZ());
+				turned.put(e.getKey(), new BlockFace(pos, face == null ? f.getFace() : face));
+			}
+			subs.clear();
+			subs.putAll(turned);
 		}
 	}
 

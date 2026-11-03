@@ -58,6 +58,20 @@ public class OrdinanceTelContraption extends BearingContraption {
 		if (nbt != null && nbt.contains("TelPrimary")) {
 			this.primaryPos = BlockPos.of(nbt.getLong("TelPrimary"));
 		}
+		// structures saved before rebuildBounds kept the axis expansion carry a tight box: widen it again on load
+		expandAroundAxis();
+	}
+
+	/**
+	 * Create's collider, click raytrace and entity search are keyed on the entity box, which never turns with the
+	 * structure, so a bearing contraption's box must be symmetric around its axis (BearingContraption.assemble does
+	 * this). A tight box around the remaining blocks loses that once the turret leaves angle 0.
+	 */
+	private void expandAroundAxis() {
+		Direction f = getFacing();
+		if (f != null && this.blocks != null && !this.blocks.isEmpty() && this.bounds != null) {
+			expandBoundsAroundAxis(f.getAxis());
+		}
 	}
 
 	@Override
@@ -108,5 +122,6 @@ public class OrdinanceTelContraption extends BearingContraption {
 			}
 		}
 		this.bounds = box.inflate(1.0);
+		expandAroundAxis();
 	}
 }

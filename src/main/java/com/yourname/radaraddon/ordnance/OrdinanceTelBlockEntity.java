@@ -673,6 +673,12 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 
 	@Override
 	public void attach(ControlledContraptionEntity contraption) {
+		// Nested levels carry this block as their controller position; while the root entity is not attached yet (client
+		// spawn order, chunk reload) Create's fallback would hand them here, and MechanicalBearingBlockEntity.attach
+		// would adopt the child (and drag it to the bearing anchor), locking the real root out for good.
+		if (OrdinanceTelNestOps.isNestedChild(contraption)) {
+			return;
+		}
 		if (movedContraption != null && movedContraption.isAlive() && contraption != movedContraption) {
 			return;
 		}
