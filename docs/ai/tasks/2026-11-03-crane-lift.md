@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：进行中（L1 ✅ fe05ca1f → L2 ✅ 见第 6 段 → L3 应力）
+- 状态：L1/L2/L3 已推，待审 + 游戏内验（见第 6 段）
 - 来源：策划卡 [PL-012](../plans/PL-012-crane-lift-vs-ship-20261103.md)（用户 11-03 拍板原话见第 7 段）
 - 执行：Claude Opus 5.5 / 高（会话 session_01AcTM7PBK7ujiyuffYrC6zX）；允许替代：无
 - 准入：推送 GitHub；容器无游戏库，编译由 Grok 4.6 打包时补
@@ -46,18 +46,19 @@
 - 游戏内检查项：拉索、挂上、收回、松开；地面吊机吊小飞机；船上吊机吊小艇（吊机船侧倾）；吊起后回转 / 变幅；把载具放回地面 / 甲板钢索变松；被吊载具撞吊臂被推开不卡住；存档重进吊索还在；吊机拆装前自动松开。
 
 ## 5 自检
-- [ ] 已推送，提交号：
-- [ ] 编译通过：未跑（容器无游戏库）
-- [ ] 相关测试全跑
-- [ ] 回归测试在旧代码上失败
-- [ ] 无吞异常；新静态表清理（玩家下线、服务器停）
-- [ ] 协议 / 存档键 / 注册 ID：新键 `TelHookLegs`（子实体）、`TelHookRopes`（客户端包）；无新 ID、无新包
-- [ ] 未违反 TK-005 不变量与 VS 规则
+- [x] 已推送，提交号：L1 `fe05ca1f`、L2 `0f7e02fc`、L3 见分支 `feat/crane-lift-vs` 头
+- [ ] 编译通过：未跑（容器无游戏库，仅 javac 语法检查）
+- [x] 相关测试全跑：crane_lift 76、crane_hook 93、crane_cable 65、boom_luff 54、telescopic 195、kinetic 61、tel_* 104、rack_launch_seat、deck/arrest/emals 全过
+- [x] 回归测试在旧代码上失败（新类 / 接线缺失即失败；纯类变异全捕获）
+- [x] 无吞异常（`warnLift` / `warnDrive` / inducer 前 5 次记日志）；新静态表清理（玩家下线 / 换维度、服务器停）
+- [x] 协议 / 存档键 / 注册 ID：新键 `TelHookLegs`（子实体）、`TelHookRopes`（客户端包）；无新 ID、无新包
+- [x] 未违反 TK-005 不变量与 VS 规则（结构树不变；查船 / 施力 / 唤醒只走 `VsPhysics` 与 inducer）
 
 ## 6 结果
 - L1 `fe05ca1f`：拉索 / 挂上 / 收回 / 松开、存档 `TelHookLegs`、同步 `TelHookRopes`、下放世界探测、跨船渲染、微物理绳。
 - L2：`CraneRopeMath`（纯数学）+ `vs2/CraneLoadStep`（纯一步，离线仿真直接跑它）+ `VsCraneLoadInducer`（被吊船，瞬态 attachment）+ `CraneLoadRegistry`（250 ms 过期）+ `crane/CraneLiftOps`（主线程每刻发布 / 撤回、伪碰撞采样 ≤768 块、`loadResting` 着地停放）。离线仿真：1 t–10 000 t 静载伸长 g/ω²、摆动衰减、起吊 6 m、急停封顶、着地零拉力、伪碰撞推出、吊机船质量比 0.2/1/10（下沉 ≈ mB·g/kb、侧倾方向对、收敛）；8 个变异全捕获。
 - 偏差（说明）：手动冻结 / 非法隔离的船不解冻（项目规则 `mayClearStatic`：施力路径不清手动冻结）；QoS 自动冻结由每刻 `VsPhysics.wake` 立即解开。
+- L3：`KineticDriveMath.driveStress`（4 + 0.25 SU/RPM 每 10 t，无上限；100 t = 6.5）；传动控制座每秒刷新，吊钩通道按 `CraneLiftOps.liftedMass`（真实惯性质量、每船一次、着地不算），变化 >5% 才 `updateStressFor`；客户端护目镜读同步的 `lastStressApplied`。提示文字已注明。
 - 编译：未跑（容器无游戏库，仅 javac 语法检查）；运行：待验（第 4 段游戏内检查项）。
 
 ## 7 风险与未知

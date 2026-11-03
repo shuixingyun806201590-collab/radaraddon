@@ -193,6 +193,32 @@ public final class CraneLiftOps {
 		return true;
 	}
 
+	/**
+	 * LIFT-3: mass (kg, real VS inertia mass) hanging from the turret's hooks - every craft with a rope on a hook whose
+	 * load is not set down, each counted once. Server.
+	 */
+	public static double liftedMass(Level level, OrdinanceTelBlockEntity tel) {
+		AbstractContraptionEntity root = tel.getMovedContraption();
+		if (level == null || level.isClientSide() || root == null) {
+			return 0.0;
+		}
+		Set<Long> seen = new HashSet<>();
+		double kg = 0.0;
+		for (AbstractContraptionEntity hook : OrdinanceTelNestOps.hookLevels(root)) {
+			OrdinanceTelNestControl ctrl = OrdinanceTelNestOps.controlOf(hook);
+			if (ctrl == null || ctrl.ropes().isEmpty() || loadResting(level, tel.getBlockPos(), hook, ctrl)) {
+				continue;
+			}
+			for (CraneRopeLeg leg : ctrl.ropes()) {
+				Object craft = seen.add(leg.shipId) ? VsPhysics.loadedShipById(level, leg.shipId) : null;
+				if (craft != null) {
+					kg += VsPhysics.inertiaMass(craft);
+				}
+			}
+		}
+		return kg;
+	}
+
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent event) {
 		CraneLoadRegistry.clear();

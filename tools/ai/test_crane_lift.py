@@ -455,6 +455,10 @@ check("physShip.isStatic()" in af and "CraneLoadStep.step(b, links, contact, now
 check("s.setAttachment(VsCraneLoadInducer.class, created);" in IND and "saveAttachment" not in IND,
       "inducer is a transient attachment (nothing new saved on the ship)")
 check("org.valkyrienskies" not in STEP and "net.minecraft" not in STEP, "CraneLoadStep stays pure (the simulator runs it)")
+lm = body(LIFT, "public static double liftedMass(")
+check("VsPhysics.inertiaMass(craft)" in lm and "seen.add(leg.shipId)" in lm and "loadResting(level, tel.getBlockPos(), hook, ctrl)" in lm,
+      "LIFT-3 load: real inertia mass, each craft once, nothing while set down")
+check("VsPhysics.mass(" not in LIFT, "never the fake 100 t VsPhysics.mass")
 check("STALE_NANOS = 250_000_000L" in REG and "nowNanos - link.nanos <= STALE_NANOS" in REG,
       "a crane that stops ticking lets go in 250 ms")
 # ---- resources ----
