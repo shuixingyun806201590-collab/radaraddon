@@ -204,6 +204,7 @@ public final class GroundTacTest {
 			t.unit.immobile = TrackRowWatch.disabled(t.shipId) > 0;
 			int nObs = GroundTacSense.gather(l, t.homeX, t.homeZ, REACH, OBS);
 			if (t.team != 0) nObs = enemies(l, t, nObs);
+			report(t, nObs, now);
 			int nc = contacts(t);
 			// only same-team tanks are mates (lane rule, flank); others are just traffic
 			int nm = 0;
@@ -236,6 +237,21 @@ public final class GroundTacTest {
 		if (now % 200 == 0) map.expirePenalties(map.tick());   // penalty lifetimes run on the nav budget's tick, not game time
 	}
 
+	/** GV-14 test intel: each candidate is reported once (within {@link #REPORT_ERR} m), for one sense period, when it first shows up. */
+	static final double REPORT_ERR = 15.0;
+
+	private static void report(GroundTacTestTank t, int nObs, long now) {
+		for (int i = 0; i < nObs; i++) {
+			GroundObs o = OBS[i];
+			Long at = t.reported.get(o.id);
+			if (at == null) {
+				at = now;
+				t.reported.put(o.id, at);
+			}
+			if (now - at < 4) o.reportErr = REPORT_ERR;
+		}
+	}
+
 	/** Tanks of the other team as vehicle targets (after the players already in {@code OBS}). */
 	private static int enemies(ServerLevel l, GroundTacTestTank self, int n) {
 		for (GroundTacTestTank o : TANKS) {
@@ -248,8 +264,9 @@ public final class GroundTacTest {
 			if (c == null || wb == null || Math.hypot(c.x - self.homeX, c.z - self.homeZ) > REACH) continue;
 			Vec3 v = VsPhysics.pointVelocity(hull, c);
 			double radius = 0.5 * Math.max(wb.getXsize(), wb.getZsize());
-			OBS[n++].set(o.shipId, GroundTrack.VEHICLE, c.x, c.y, c.z, v == null ? 0 : v.x, v == null ? 0 : v.y, v == null ? 0 : v.z,
+			OBS[n].set(o.shipId, GroundTrack.VEHICLE, c.x, c.y, c.z, v == null ? 0 : v.x, v == null ? 0 : v.y, v == null ? 0 : v.z,
 					Math.max(1.0, Math.min(radius, 12.0)), wb.getYsize(), 0.0);
+			OBS[n++].firedTick = GroundNoise.ship(o.shipId, l.getGameTime());   // GV-14: its gun is heard / its flash seen
 		}
 		return n;
 	}

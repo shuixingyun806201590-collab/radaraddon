@@ -39,10 +39,12 @@ URBAN = ["tac_urban", "tac_urban_j3", "tac_urban_duel", "tac_urban_foot", "tac_u
 # GV-13 duels against a hull that dies after 4 hits (normal: 4 s reload / 4 hits kill us; hard: 3 s / 3 hits), three gunner seeds each
 DUEL = [f"tac_duel_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
 HARD = [f"tac_hard_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
+# GV-14 (user 11-03 "给他做视觉系统，难度只做最高"): no intel, only what the crew sees and hears
+VISION = ["vis_front", "vis_behind", "vis_behind_fire", "vis_bush", "vis_open30", "vis_engine"]
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
-SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD
-ALL = SHOOTING + ["tac_exempt", "tac_heli_high"] + CREW + BLOCKY
+SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"]
+ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY
 GATES = [
     *[(s, "blockedShots", "<=", 0, "被视线遮挡时不开火（开火瞬间真实地形视线必须通）") for s in ALL],
     *[(s, "friendlyHits", "<=", 0, "无误伤友军（炮弹不穿过友车盒）") for s in ALL],
@@ -50,6 +52,7 @@ GATES = [
     *[(s, "flip", "<=", 0, "翻车 0") for s in ALL],
     *[(s, "tacMsAvg", "<=", 0.15, "感知 + 战术每车每拍平均 ≤ 0.15 ms") for s in ALL],
     *[(s, "exemptTracked", "<=", 0, "豁免玩家从不进入记忆") for s in ALL],
+    *[(s, "blindShots", "<=", 0, "GV-14：只对亲眼看见过的目标开炮（听到 / 报告的位置不开炮）") for s in ALL],
     *[(s, "shots", ">=", 1, "至少开火一次") for s in SHOOTING],
     ("tac_still_1", "detectT", "<=", 1.0, "静止步行玩家 300 m：发现 ≤ 1 s"),
     ("tac_still_1", "firstShotT", "<=", 15.0, "首发 ≤ 15 s（含转炮塔 / 进射击位）"),
@@ -145,7 +148,7 @@ GATES = [
     *[(s, "minShotRange", ">=", 40.0, "在街口打，不开进敌人那条街贴脸") for s in ["tac_urban", "tac_urban_j3", "tac_urban_duel"]],
     ("tac_urban_duel", "deadT", "<=", -1, "巷战对射活到最后"),
     ("tac_urban_foot", "firstShotT", "<=", 45.0, "侧街里的步兵：45 s 内找到那条街的射界"),
-    ("tac_urban_corner", "firstShotT", "<=", 20.0, "拐角 25 m 的目标：20 s 内开火（不先开到 60 m 外）"),
+    ("tac_urban_corner", "firstShotT", "<=", 12.0, "拐角 25 m 的目标：12 s 内开火（不先开到 60 m 外；GV-14 前 20 s）"),
     ("tac_urban_corner", "hits", ">=", 2, "拐角近距命中 ≥ 2"),
     ("tac_urban_narrow", "firstShotT", "<=", 140.0, "10 m 窄街（5 m 宽车爬行）：140 s 内打到（窄街驾驶另开卡）"),
     ("tac_urban_narrow", "hits", ">=", 2, "窄街命中 ≥ 2"),
@@ -158,7 +161,26 @@ GATES = [
     *[(s, "shotsAfterKill", "<=", 0, "打掉以后不再往残骸 / 烟里打") for s in DUEL + HARD],
     *[(s, "searchT", "<=", -1, "在眼前打掉的目标不去搜残骸") for s in ["tac_duel_open_s1", "tac_duel_open_s2", "tac_duel_open_s3"]],
     *[(s, "outcome", ">=", 1, "巷战对强敌：先打掉") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3"]],
-    *[(s, "hitsTaken", "<=", 1, "巷战对强敌：装填时退到拐角后，只挨 1 发") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3"]],
+    # GV-14 (user 11-03 "它老躲，打不着"): a healthy tank stays on its spot while reloading; only once hurt it backs round the corner (GV-13: ≤ 1)
+    *[(s, "hitsTaken", "<=", 2, "巷战对强敌：满血不躲、受伤后装填才退到拐角：挨打 ≤ 2 且先打掉对方") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3"]],
+    # GV-12 / GV-14: a scoot after a hit is driven to its spot, not stopped at first sight 25 m deeper into the enemy's street each time
+    *[(s, "minShotRange", ">=", 70.0, "挨打换位开到位，不往敌人那条街里越钻越深") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3", "tac_duel_urban_s1"]],
+    ("tac_urban_duel", "peeks", ">=", 1, "受伤后装填时退到拐角后（GV-13 装填掩蔽，GV-14 起只在血量 < 70 % 时）"),
+    # GV-14 vision: what the crew sees and hears (the tank faces east; the vis_* hulls other than vis_front cannot drive)
+    ("vis_front", "detectT", "<=", 1.0, "正前方 250 m 站着的人：炮长瞄准镜 1 s 内发现"),
+    ("vis_front", "firstShotT", "<=", 5.0, "正前方：5 s 内开火"),
+    ("vis_behind", "detectT", "<=", -1, "正后方 120 m 不动不出声：看不见（不再全知）"),
+    ("vis_behind", "shots", "<=", 0, "看不见就不打"),
+    ("vis_behind_fire", "detectT", ">=", 0.0, "背后的人开枪：必须发现"),
+    ("vis_behind_fire", "detectT", "<=", 17.0, "背后的人 14.95 s 开第一枪：听到枪声 + 枪口焰，2 s 内发现"),
+    ("vis_behind_fire", "firstShotT", ">=", 0.0, "背后的人开枪：必须还击"),
+    ("vis_behind_fire", "firstShotT", "<=", 25.0, "炮塔转 180°（24°/s）后开火：25 s 内"),
+    ("vis_open30", "detectT", "<=", 8.0, "偏 30°、200 m 站在空地：扫视 8 s 内发现"),
+    ("vis_bush", "detectT", ">=", 15.0, "同一位置蹲在草丛里：至少 15 s 才发现（伪装有用）"),
+    ("vis_engine", "detectT", ">=", 0.0, "背后开来的车：必须发现"),
+    ("vis_engine", "detectT", "<=", 18.0, "背后开来的车：160 m 听到引擎（15 s），转头就看见"),
+    ("vis_engine", "firstShotT", ">=", 0.0, "背后开来的车：必须开火"),
+    ("vis_engine", "firstShotT", "<=", 26.0, "转炮塔后 26 s 内开火"),
 ]
 # 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -173,9 +195,9 @@ MUTANTS = [
     ("射程表不随高差变（高地不延伸射程）", "GroundBallistics.java", "double d = Math.max(DH_MIN, Math.min(DH_MAX, dh)) - DH_MIN;", "double d = 0.0 - DH_MIN;",
      "tac_highground", [("tac_highground", "yAtFirstShot"), ("tac_highground", "firstShotT")]),
     ("不包抄", "GroundPlanner.java", "&& net.engagedBy(t.id, member) >= 1) {", "&& false) {", "tac_platoon2_flank", [("tac_platoon2_flank", "flankSpread")]),
-    ("不管直升机高度", "GroundSense.java", "if (o.kind == GroundTrack.HELI && o.agl > rules.heliMaxAgl) continue;", "", "tac_heli_high",
+    ("不管直升机高度", "GroundSense.java", "return !(o.kind == GroundTrack.HELI && o.agl > rules.heliMaxAgl);", "return true;", "tac_heli_high",
      [("tac_heli_high", "heliTracked")]),
-    ("丢失目标不搜索", "GroundPlanner.java", "if (age > rules.lostAfter) {", "if (false) {", "tac_lost_search", [("tac_lost_search", "searchT"), ("tac_lost_search", "searchReached")]),
+    ("丢失目标不搜索", "GroundPlanner.java", "if (age > lostAfter) {", "if (false) {", "tac_lost_search", [("tac_lost_search", "searchT"), ("tac_lost_search", "searchReached")]),
     # GV-11
     ("不打烟", "GroundPlanner.java", "			o.smoke = true;", "			o.smoke = false;", "tac_smoke_repair",
      [("tac_smoke_repair", "smokes"), ("tac_smoke_repair", "repairT")]),
@@ -205,7 +227,7 @@ MUTANTS = [
     ("本车位置的“友车”也挡射界（重复 AI）", "GroundPlanner.java", "if (mx * mx + mz * mz < MATE_SELF * MATE_SELF) continue;", "", "tac_still_1",
      [("unit", "lane_own_spot_clear")]),
     ("挨打换位落到接敌搜索也“一看见就停”（换不了位）", "GroundPlanner.java", "				m.firePosApproach = !scoot;", "				m.firePosApproach = true;",
-     "tac_hard_urban_s1", [("tac_hard_urban_s1", "hitsTaken")]),
+     "tac_hard_urban_s1,tac_duel_urban_s1", [("tac_hard_urban_s1", "minShotRange"), ("tac_duel_urban_s1", "minShotRange")]),
     # GV-13
     ("寻路把可碾障碍当墙", "../nav/GroundNavRules.java", "if (cls == GroundCell.CRUSH) return !(waterDepth <= crushNeedMax + 1.0e-6);",
      "if (cls == GroundCell.CRUSH) return true;", "tac_urban_crush", [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "crushes"),
@@ -217,12 +239,22 @@ MUTANTS = [
     ("接敌点按直线时间判过期（街里掉头）", "GroundPlanner.java", "stale = !atPos && now - m.approachBestTick > rules.approachStall;",
      "stale = !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * fpDist / rules.engageSpeed;", "tac_urban_crush",
      [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "shots")]),
-    ("装填时不退到掩蔽", "GroundPlanner.java", "if (armedThreat && !p.immobile && m.mode != GroundMode.SCOOT && left - rules.peekReturn >= rules.peekMin) {",
-     "if (false) {", "tac_hard_urban_s1", [("tac_hard_urban_s1", "hitsTaken")]),
-    ("在眼前消失的目标也去搜", "GroundSense.java", "if (t.age(now) > rules.vanishTicks && !t.shared && t.fixVisible && t.losState == GroundTrack.LOS_CLEAR) {",
+    ("装填时不退到掩蔽", "GroundPlanner.java", "if (armedThreat && !p.immobile && m.mode != GroundMode.SCOOT && left - rules.peekReturn >= rules.peekMin && p.hp < rules.peekHp) {",
+     "if (false) {", "tac_urban_duel", [("tac_urban_duel", "peeks")]),
+    ("在眼前消失的目标也去搜", "GroundSense.java", "if (t.age(now) > rules.vanishTicks && !t.shared && t.fixVisible && t.losState == GroundTrack.LOS_CLEAR && stoodStill) {",
      "if (false) {", "tac_duel_open_s1,tac_duel_open_s2", [("tac_duel_open_s1", "searchT"), ("tac_duel_open_s2", "searchT")]),
     ("往烟里打不管多久没见", "GroundPlanner.java", "boolean inSmokeLately = t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.smokeFireAge && t.age(now) <= rules.vanishTicks;",
      "boolean inSmokeLately = true;", "tac_hard_open_s3,tac_duel_open_s2", [("tac_hard_open_s3", "shotsAfterKill"), ("tac_duel_open_s2", "shotsAfterKill")]),
+    # GV-14 vision
+    ("全向视野（背后也看得见）", "GroundSense.java", "		if (view <= 0.0) return 0.0;", "		if (view <= 0.0) view = rules.cmdGain;", "vis_behind",
+     [("vis_behind", "detectT"), ("vis_behind", "shots")]),
+    ("一看就见（发现不花时间）", "GroundSense.java", "if (m.aw[s] >= 1.0) {", "if (m.aw[s] > 0.0) {", "vis_bush", [("vis_bush", "detectT")]),
+    ("听不见枪炮声", "GroundSense.java", "boolean heard = fired && d <= rules.hearGun;", "boolean heard = false;", "vis_behind_fire",
+     [("vis_behind_fire", "detectT"), ("vis_behind_fire", "firstShotT"), ("vis_behind_fire", "shots")]),
+    ("听不见引擎", "GroundSense.java", "			heard |= sp > rules.moveWalk ? d <= rules.hearEngine : d <= rules.hearIdle;\n", "", "vis_engine",
+     [("vis_engine", "detectT"), ("vis_engine", "firstShotT"), ("vis_engine", "shots")]),
+    ("听到就当看见（对着声音开炮）", "GroundSense.java", "		t.obsTick = now;   // its candidate is in the feed: the predicted-position check (step 3) must not judge the made-up spot\n",
+     "		t.obsTick = now;\n		t.seenTick = now;\n", "tac_still_1", [("unit", "heard_not_visible")]),
     ("危险区不交给寻路", "GroundTactician.java", "nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);", "", "tac_break",
      [("tac_break", "avoids")]),
 ]

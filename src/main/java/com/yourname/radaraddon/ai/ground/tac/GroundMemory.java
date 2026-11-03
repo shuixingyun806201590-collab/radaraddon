@@ -21,6 +21,10 @@ public final class GroundMemory {
 	/** Search: where the lost target was last predicted and since when the search runs. */
 	public double searchX, searchZ;
 	public long searchSince = -1, searchArrived = -1;
+	/** GV-14: the ring round the search spot — point reached so far, when it was started, bearing of the first point. */
+	public int searchStep;
+	public long searchStepTick, searchReachedTick = -1;
+	public double searchBase;
 	/** The firing position was chosen under the flank rule (a follower re-searches when the rule starts to apply). */
 	public boolean firePosFlank;
 	/** Report: planning ticks a shot was withheld for a mate in the lane. */
@@ -155,6 +159,9 @@ public final class GroundMemory {
 	public long peekShot = Long.MIN_VALUE;
 	public int peeks, peekTicks;
 	public boolean firePosApproach;
+	/** GV-14: range of the approach spot from the target, and when the approach was last looked at again. */
+	public double firePosRange;
+	public long approachRetryTick = Long.MIN_VALUE;
 	public int approaches;
 	/** Closest the hull has come to the approach spot and when (a stall, not the clock, makes it re-search). */
 	public double approachBest;
@@ -163,6 +170,34 @@ public final class GroundMemory {
 	public final double[] unreachX = new double[4], unreachZ = new double[4];
 	public final long[] unreachUntil = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
 	public int unreachNext, unreachable;
+
+	// ---- GV-14 vision ----
+	/** Awareness being built up per candidate not yet spotted (id, 0..1, last tick it changed); a small ring, oldest slot reused. */
+	public final long[] awId = new long[16];
+	public final double[] aw = new double[16];
+	public final long[] awTick = new long[16];
+	/** Commander's look and the turret's scan bearing (nav convention; NaN = none), the scan sector index and since when. */
+	public double cmdLook = Double.NaN, scanBearing = Double.NaN;
+	public int scanIdx = -1;   // the first sector looked at is the axis itself
+	public long scanTick = Long.MIN_VALUE;
+	/** Report: candidates spotted, heard fixes, smoke-tracked fixes, line-of-sight checks spent on spotting. */
+	public int spotted, heardFixes, thermalFixes, spotChecks;
+
+	/** Awareness slot of candidate {@code id} (allocated on first use when {@code make}); −1 = none. */
+	public int awSlot(long id, boolean make) {
+		int free = -1, oldest = 0;
+		for (int i = 0; i < awId.length; i++) {
+			if (awId[i] == id && id != 0) return i;
+			if (awId[i] == 0 && free < 0) free = i;
+			if (awTick[i] < awTick[oldest]) oldest = i;
+		}
+		if (!make) return -1;
+		int s = free >= 0 ? free : oldest;
+		awId[s] = id;
+		aw[s] = 0.0;
+		awTick[s] = Long.MIN_VALUE;
+		return s;
+	}
 
 	public void markUnreachable(double x, double z, long until) {
 		unreachX[unreachNext] = x;

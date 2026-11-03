@@ -14,6 +14,8 @@ public final class GroundTacRules {
 	public int sensePeriod = 4, losHold = 12, memoryTtl = 600, maxLead = 100;
 	/** GV-13: a track with no fix for this long whose last spot our own line of sight sees clear is dropped (destroyed / gone). */
 	public int vanishTicks = 20;
+	/** GV-14 (vision): only a track that was slower than this (m/s) at its last fix can vanish in plain sight. */
+	public double vanishSpeed = 2.0;
 	/** Targets slower than this count as still (flank rule) after {@code stillTicks}. */
 	public double stillSpeed = 1.0;
 	public int stillTicks = 100;
@@ -43,6 +45,8 @@ public final class GroundTacRules {
 	public int approachRays = 64, approachChecks = 40;
 	/** The way to an approach spot is re-searched after this many ticks without getting 5 m closer (GV-13). */
 	public int approachStall = 300;
+	/** GV-14: a close approach spot (under rangeMin) is looked at again every 2 searchRetry for this many ticks after it was chosen. */
+	public int approachRetryFor = 400;
 	public double approachWall = 1.5, approachRise = 6.0, approachTravelCost = 0.02, closeCost = 1.0;
 	public double[] approachRadii = {64.0, 90.0, 120.0, 160.0, 210.0, 270.0, 330.0}, closeRadii = {25.0, 40.0};
 	/** A firing position the nav could not reach is left out of the searches for {@code unreachTtl} ticks within {@code unreachRadius} m. */
@@ -151,4 +155,54 @@ public final class GroundTacRules {
 	 */
 	public double threatRadius = 70.0, threatCost = 2.0, killZoneRadius = 14.0, killZoneCost = 4.0;
 	public int threatTtl = 400, killZoneTtl = 1200;
+	// ---- GV-14 vision (user 11-03: "不要做提示，只需要给他做视觉系统，难度只做最高") ----
+	/**
+	 * Off = the GV-4 candidate feed (every candidate in range is a fix, line of sight only gates the gun). On: a candidate becomes a track
+	 * only when the crew SEES it — inside a view cone, line of sight clear (terrain, blocks, smoke), and awareness built up — or HEARS it
+	 * (a shot, an engine, a runner close by, a report); a heard fix is approximate and never fires the gun.
+	 */
+	public boolean vision = true;
+	/**
+	 * View cones (half angles) and their spotting gains: the gunner's sight along the turret (T-72 TPD-K1, 8×, narrow), the commander's
+	 * look (scans its own sector), the driver's episcope along the hull. A target within {@code nearAware} m is noticed all round.
+	 */
+	public double gunnerFov = Math.toRadians(6.0), gunnerGain = 10.0, cmdFov = Math.toRadians(30.0), cmdGain = 1.6, driverFov = Math.toRadians(50.0),
+			driverGain = 0.5, nearAware = 15.0;
+	/**
+	 * Awareness per second = cone gain × size × motion × concealment × muzzle flash × cue / (1 + (d / spotHalf)²); spotted at 1.
+	 * A still person in the open at 300 m: about 0.5 s in the gunner's sight, 3 s in the commander's look.
+	 */
+	public double spotHalf = 150.0, sizeFoot = 1.0, sizeHull = 3.0, moveWalk = 1.0, moveFast = 4.0, gainWalk = 2.0, gainFast = 3.0;
+	/** A shot's flash multiplies the gain for {@code flashTicks}; looking where a track / sound / report says (within {@code cueRadius}) by {@code cueGain}. */
+	public double flashGain = 8.0, cueGain = 3.0, cueRadius = 25.0;
+	public int flashTicks = 40;
+	/** Awareness lost per second while not gaining; line-of-sight checks per sense tick (tracked targets first); a tracked target keeps its last verdict this long. */
+	public double awareDecay = 0.5;
+	public int visionRays = 3, trackHold = 20;
+	/**
+	 * Hearing (m): a shot (any gun), an engine (a moving / idling hull), a running / walking person. The fix lands within
+	 * {@code hearErr} × distance (at most {@code hearErrMax}) of the source; a report (campaign / test intel) within its own error.
+	 */
+	public double hearGun = 600.0, hearEngine = 160.0, hearIdle = 60.0, hearSprint = 24.0, hearWalk = 10.0, hearErr = 0.08, hearErrMax = 30.0;
+	/** A target never seen (only heard / reported) is closed with this long after the last cue before the search starts. */
+	public int cueLost = 1200;
+	/** A target seen standing still is remembered this many times {@code memoryTtl} (vision on). */
+	public int stillMemory = 4;
+	/**
+	 * Scanning with no target in sight: the turret looks along {@code scanOffsets} round the threat axis, {@code scanDwell} ticks a sector,
+	 * the commander one sector ahead; while engaging, the commander watches {@code engageScan} round the target. Turret laid {@code scanRange} m out.
+	 */
+	public double[] scanOffsets = {0.0, Math.toRadians(40.0), Math.toRadians(-40.0), Math.toRadians(80.0), Math.toRadians(-80.0)};
+	public double[] engageScan = {Math.toRadians(50.0), Math.toRadians(-50.0), Math.toRadians(100.0), Math.toRadians(-100.0)};
+	public int scanDwell = 50;
+	public double scanRange = 120.0;
+	/**
+	 * Search round the last position (vision on): {@code searchSteps} points on a {@code searchRing} m circle, each looked from for
+	 * {@code searchLook} ticks once reached, at most {@code searchStepTicks} per point.
+	 */
+	public int searchSteps = 4, searchStepTicks = 300, searchLook = 40;
+	public double searchRing = 25.0;
+	// ---- GV-14 aggression (user 11-03: "它老躲，打不着 / 太闷 / 不够凶") ----
+	/** Reload cover only once hurt below this health (a healthy tank stays on its spot between rounds). */
+	public double peekHp = 0.7;
 }

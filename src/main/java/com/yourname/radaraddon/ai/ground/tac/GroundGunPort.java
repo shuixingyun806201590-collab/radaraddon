@@ -19,4 +19,9 @@ public interface GroundGunPort {
 	double aimError();
 
 	String blockReason();
+
+	/** GV-14: where the barrel points now (nav heading, 0 = +Z, π/2 = +X); NaN = unknown (the gunner's sight looks along it). */
+	default double heading() {
+		return Double.NaN;
+	}
 }

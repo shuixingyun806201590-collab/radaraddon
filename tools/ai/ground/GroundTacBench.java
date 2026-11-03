@@ -58,12 +58,14 @@ import java.util.concurrent.Future;
  * L6 战术（{@link GroundTactician}）与真实 GV-3 火控（{@link GroundGunnery}，炮塔 / 装填 / CBC 弹道由本台实现 {@link GroundTurretPort}），
  * 对手 = 脚本"玩家"（步行 / 在车里 / 低空直升机 / 躲掩体 / 豁免）。输出 "M 场景 指标 值" 行给 {@code tools/ai/test_ground_tac.py}；
  * {@code --replay=DIR} 写 GV-2 格式回放 JSON（含 GV-4 扩展字段，格式见 docs/ai/assets/ground_nav/replay-format.md）。
- * 用法：java GroundTacBench [all|scenarios|unit] [只跑的场景,逗号分隔] [--replay=DIR] [--frame=N]
+ * 用法：java GroundTacBench [all|scenarios|unit] [只跑的场景,逗号分隔] [--replay=DIR] [--replay-all] [--frame=N]
  */
 public final class GroundTacBench {
 	static final double DT = 0.05;
 	static String replayDir = null;
 	static int frameEvery = 4;
+	/** Write a replay for every scenario run (not only the replay ones): diagnosis with --only. */
+	static boolean replayAll;
 
 	// ------------------------------------------------------------------ scripted target
 	static final class Tgt {
@@ -89,6 +91,9 @@ public final class GroundTacBench {
 		double hitP, killedT = -1;
 		java.util.Random gunner;
 		double lastSmokeT = -1e9, firstSmokeT = -1;
+		/** GV-14 vision: how hard it is to see (crouching in a bush ≈ 0.1), the last tick it fired (heard / flash), the tick it was reported (intel). */
+		double conceal = 1.0;
+		long lastFireTick = Long.MIN_VALUE, reportTick = -1;
 
 		Tgt(long id, int kind, double radius, double height, Mover mover) {
 			this.id = id;
@@ -145,6 +150,12 @@ public final class GroundTacBench {
 		boolean replay;
 		/** GV-7: seed of a start-pose jitter (±0.3 m per tank, deterministic); 0 = none. */
 		long jitter;
+		/**
+		 * GV-14: every target is reported to the tanks once when it appears (campaign / test intel: "enemy over there", within
+		 * {@code intelErr} m) — the GV-4…13 scenarios test tactics given that; the vis_* scenarios turn it off and test the eyes and ears.
+		 */
+		boolean intel = true;
+		double intelErr = 0.0;
 
 		Scen(String name) {
 			this.name = name;
@@ -229,7 +240,7 @@ public final class GroundTacBench {
 		Tgt lost = foot(1, new Mover("player", 0.5, 6.0, 12.0, 150, 60, 230, 60, 250, 60));
 		lost.vanishAt = 40.0;
 		s.tank(-30, 60, ScenarioLib.EAST).target(lost);
-		s.timeLimit = 110.0;
+		s.timeLimit = 150.0;   // GV-14: the search drives round the last position (vision) before giving up
 		l.add(s);
 		// 10 a belt shot off at 12 s: fight from the spot
 		s = new Scen("tac_immobile");
@@ -409,6 +420,16 @@ public final class GroundTacBench {
 		corner.homeZ = 70;
 		corner.timeLimit = 60.0;
 		l.add(corner);
+		// GV-14 vision (user 11-03 "给他做视觉系统，难度只做最高"): no intel — only what the crew sees and hears. The tank faces east; the
+		// "hold" ones cannot drive (a patrol turns the hull and its view cones round at random), the turret still scans and turns
+		l.add(vis("vis_front", foot(1, still(220, 60)), 30.0, false));                                  // 250 m ahead: the gunner's sight
+		l.add(vis("vis_behind", foot(1, still(-150, 60)), 40.0, true));                                 // 120 m behind, still, silent: never seen
+		l.add(vis("vis_behind_fire", armed(foot(1, still(-150, 60)), 10.0, 100, 0.02), 45.0, true));    // the same, firing from 10 s: heard, turned on
+		Tgt bush = foot(1, still(143.2, 160));                                                          // 200 m, 30° off the bow, crouched in a bush
+		bush.conceal = 0.1;
+		l.add(vis("vis_bush", bush, 40.0, true));
+		l.add(vis("vis_open30", foot(1, still(143.2, 160)), 40.0, true));                               // the same spot standing in the open
+		l.add(vis("vis_engine", vehicle(1, new Mover("ship", 4.0, 6.0, 0.0, -280, 60, -75, 60)), 60.0, true));   // a hull driving up from behind
 		return l;
 	}
 
@@ -479,6 +500,21 @@ public final class GroundTacBench {
 		s.tank(-30, 60, ScenarioLib.EAST).target(gun);
 		s.smokeCharges = smoke;
 		s.timeLimit = 80.0;
+		s.replay = true;
+		return s;
+	}
+
+	/** GV-14: a vision scenario — one tank at (-30, 60) facing east on open ground, no intel; {@code hold}: tracks off from the start. */
+	static Scen vis(String name, Tgt g, double limit, boolean hold) {
+		Scen s = new Scen(name);
+		s.terrain = ScenarioLib.std();
+		s.tank(-30, 60, ScenarioLib.EAST).target(g);
+		s.intel = false;
+		if (hold) {
+			s.immobileTank = 0;
+			s.immobileAt = 0.0;
+		}
+		s.timeLimit = limit;
 		s.replay = true;
 		return s;
 	}
@@ -842,6 +878,11 @@ public final class GroundTacBench {
 		public String blockReason() {
 			return g.blockReason();
 		}
+
+		@Override
+		public double heading() {
+			return g.gunHeading();
+		}
 	}
 
 	/** Bench twin of GroundTacNav: nav pilot → bridge → the bench tank's driver (face / cap applied the same way). */
@@ -1025,7 +1066,7 @@ public final class GroundTacBench {
 		// GV-11
 		double repairT = -1, breakT = -1, coverT = -1, deadT = -1, firstSmokeT = -1, repairX = Double.NaN, repairZ = Double.NaN, movedAfterRepair = 0;
 		int hitsInRepair = 0, hitsAfterCover = 0, shotsAfterRepair = 0, enemyShots = 0, smokeBlocked = 0, hitsAfterSmoke = 0, shotsScreened = 0;
-		int crushes = 0, enemyMisses = 0, shotsAfterKill = 0;
+		int crushes = 0, enemyMisses = 0, shotsAfterKill = 0, blindShots = 0;
 		double[][] crushPrev = new double[n][3];
 		for (double[] cp : crushPrev) cp[0] = Double.NaN;
 		double losRegainT = -1, angleSum = 0, settledSum = 0;
@@ -1037,7 +1078,7 @@ public final class GroundTacBench {
 		String[] lastEvent = new String[n], lastTacEvent = new String[n];
 		GroundMode[] lastMode = new GroundMode[n];
 		GroundRoute[] routeWritten = new GroundRoute[n];
-		if (replayDir != null && sc.replay) {
+		if (replayDir != null && (sc.replay || replayAll)) {
 			rp = new PrintWriter(new FileWriter(replayDir + "/" + sc.name + ".json"));
 			writeHead(rp, sc, t, n, model);
 		}
@@ -1053,7 +1094,14 @@ public final class GroundTacBench {
 			for (Tgt g : sc.targets) {
 				g.at(time, t, mv);
 				if (!g.present(time) || g.exempt) continue;
-				obs[nObs++].set(g.id, g.kind, g.x, g.y, g.z, g.vx, 0.0, g.vz, g.radius, g.height, g.agl);
+				GroundObs ob = obs[nObs++];
+				ob.set(g.id, g.kind, g.x, g.y, g.z, g.vx, 0.0, g.vz, g.radius, g.height, g.agl);
+				ob.conceal = g.conceal;
+				ob.firedTick = g.lastFireTick;
+				if (sc.intel) {
+					if (g.reportTick < 0) g.reportTick = tick;
+					if (tick - g.reportTick < 4) ob.reportErr = Math.max(0.01, sc.intelErr);   // one sense period: every tank senses once in it
+				}
 			}
 			if (sc.immobileTank >= 0 && !immobileSet && time >= sc.immobileAt) {
 				tanks[sc.immobileTank].setTrackDamage(true, WheelCommand.TRACK_NO_DRIVE);
@@ -1175,6 +1223,7 @@ public final class GroundTacBench {
 				}
 				if (screened && best < 0) smokeBlocked++;
 				if (best < 0) continue;
+				g.lastFireTick = tick;   // GV-14: heard far, its flash seen
 				if (g.hitP > 0.0) {
 					// GV-13 gunner: range, the target's crossing speed and a hull-down silhouette lower the odds
 					GroundState gs = tanks[best].gs();
@@ -1210,6 +1259,7 @@ public final class GroundTacBench {
 				Tgt target = find(sc, sh.targetId);
 				double[] gunW = turrets[sh.shooter].trunnionWorld();
 				if (!sc.targets.isEmpty() && sc.targets.get(0).killedT >= 0) shotsAfterKill++;   // GV-13: rounds at a hull already destroyed
+				if (tg != null && (tg.heard || !tg.everSeen())) blindShots++;   // GV-14: a round laid on a heard / reported spot
 				if (target != null) {
 					sh.range = Math.hypot(target.x - gunW[0], target.z - gunW[2]);
 					sh.losAtFire = trueLos(t, gunW[0], gunW[1] + 0.5, gunW[2], target.x, target.y, target.z);
@@ -1341,7 +1391,7 @@ public final class GroundTacBench {
 					Tgt g = find(sc, trk.id);
 					if (g != null && g.exempt) exemptTracked = true;
 					if (g != null && g.kind == GroundTrack.HELI) heliTracked = true;
-					if (detectT < 0 && !trk.shared && g != null && !g.exempt) detectT = time - g.appearAt;
+					if (detectT < 0 && trk.everSeen() && !trk.shared && g != null && !g.exempt) detectT = time - g.appearAt;   // GV-14: seen, not heard / reported
 					if (firstLosT < 0 && trk.losState == GroundTrack.LOS_CLEAR && g != null) firstLosT = time - g.appearAt;
 				}
 				GroundMode mode = tc.memory.mode;
@@ -1514,6 +1564,7 @@ public final class GroundTacBench {
 		out(sb, name, "killT", killT);
 		out(sb, name, "outcome", killT >= 0 && (deadT < 0 || killT < deadT) ? 1 : deadT >= 0 ? -1 : 0);
 		out(sb, name, "shotsAfterKill", shotsAfterKill);
+		out(sb, name, "blindShots", blindShots);
 		out(sb, name, "peeks", tacs[0].memory.peeks);
 		out(sb, name, "peekTicks", tacs[0].memory.peekTicks);
 		out(sb, name, "vanished", tacs[0].memory.vanished);
@@ -1804,6 +1855,37 @@ public final class GroundTacBench {
 		for (int i = 0; i + 1 < w.length; i += 2) if (Math.hypot(w[i] - 100, w[i + 1] - 100) < 1) viaMid = true;
 		c(sb, "road_waypoints_via_vertex", viaMid && w.length >= 8 && w[w.length - 2] == 198 && w[w.length - 1] == 3);
 		c(sb, "road_offnet_goal_only", rg.waypoints(1000, 1000, 1200, 1000, 50, 50).length == 2);
+		// GV-14: a heard / reported fix never makes a track visible, even with a clear line to the spot (the gun is never laid on a sound):
+		// reported east of a tank whose hull and gun face west, then silent — the line to the spot is clear, nobody has seen it
+		{
+			GroundTacRules vr = new GroundTacRules();
+			com.yourname.radaraddon.ai.ground.tac.GroundSense vs = new com.yourname.radaraddon.ai.ground.tac.GroundSense(vr);
+			com.yourname.radaraddon.ai.ground.tac.GroundMemory vm = new com.yourname.radaraddon.ai.ground.tac.GroundMemory(4);
+			GroundObs vo = new GroundObs();
+			vo.set(9, GroundTrack.FOOT, 150, 64.9, 60, 0, 0, 0, 0.4, 1.8, 0);
+			vo.reportErr = 5.0;
+			GroundObs[] vobs = {vo};
+			Sight vsight = new Sight(ScenarioLib.std());
+			GroundSightBudget vb = new GroundSightBudget();
+			vb.beginTick();
+			vs.tick(vm, 0, -30, 67, 60, -Math.PI / 2, -Math.PI / 2, vobs, 1, vsight, vb);
+			GroundTrack ht = vm.track(9);
+			vm.targetId = 9;
+			vo.set(9, GroundTrack.FOOT, 150, 64.9, 60, 0, 0, 0, 0.4, 1.8, 0);
+			vb.beginTick();
+			vs.tick(vm, 4, -30, 67, 60, -Math.PI / 2, -Math.PI / 2, vobs, 1, vsight, vb);
+			c(sb, "heard_not_visible", ht != null && ht.heard && ht.losState == GroundTrack.LOS_CLEAR && !ht.visible(4, vr.losHold) && !ht.everSeen());
+			// the same candidate in the gunner's sight (hull and gun east): seen within a second
+			GroundTrack seen = null;
+			long at = 0;
+			for (int k = 2; k <= 6 && (seen == null || !seen.everSeen()); k++) {
+				at = 4L * k;
+				vb.beginTick();
+				vs.tick(vm, at, -30, 67, 60, Math.PI / 2, Math.PI / 2, vobs, 1, vsight, vb);
+				seen = vm.track(9);
+			}
+			c(sb, "seen_in_gunner_sight", seen != null && seen.everSeen() && !seen.heard && seen.visible(at, vr.losHold) && at <= 24);
+		}
 		// platoon share: a fix reported by member 0 shows up as a shared track for member 1, never with a line of sight
 		GroundPlatoonNet net = new GroundPlatoonNet();
 		GroundTacRules tr = new GroundTacRules();
@@ -1843,6 +1925,7 @@ public final class GroundTacBench {
 		for (String a : args) {
 			if (a.startsWith("--replay=")) replayDir = a.substring(9);
 			else if (a.startsWith("--frame=")) frameEvery = Integer.parseInt(a.substring(8));
+			else if (a.equals("--replay-all")) replayAll = true;
 			else if (mode.equals("all") && (a.equals("scenarios") || a.equals("unit"))) mode = a;
 			else if (!a.equals("all")) only = a;
 		}

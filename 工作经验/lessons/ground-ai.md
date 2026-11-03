@@ -1,7 +1,7 @@
 # 地面 AI 坦克经验入口（GV / RD）
 
 - 状态：入口页｜2026-10-30｜计划 [PL-007](../../docs/ai/plans/PL-007-ground-ai-tank-20261029.md)
-- 关键词：AI坦克 T-72 履带驾驶 炮塔 寻路 路网 桥 战术 战役 TR-6 回退 ground_ai turret did not assemble 熔断
+- 关键词：AI坦克 T-72 履带驾驶 炮塔 寻路 路网 桥 战术 战役 视觉 听觉 发现 TR-6 回退 ground_ai turret did not assemble 熔断
 
 | 主题 | 经验 |
 |---|---|
@@ -16,6 +16,7 @@
 | 二次召唤失灵（TAOV 船号复用）/ 存蓝图丢炮塔 / AI 烟看不见（GV-12） | [ground-reuse](ground-reuse.md) |
 | 巷战爬窝、街角不开火（GV-12） | [ground-urban](ground-urban.md) |
 | 窄街篱笆可碾、打掉后还打残骸、斜置卡墙角、装填掩蔽（GV-13） | [ground-crush-nav](ground-crush-nav.md) |
+| 不再全知：视野 / 发现要时间 / 蹲草丛夜里 / 听枪炮引擎 / 炮塔扫视 / 绕圈搜索 / 少躲（GV-14） | [ground-vision](ground-vision.md) |
 | 战役接入（`/campaign config ground_ai 0` 回退静态 T-72） | [ground-campaign](ground-campaign.md) |
 | TR-6 履带重调后的再标定 | [ground-tr6-retune](ground-tr6-retune.md) |
 | 路网 / 桥（RD-1） | [campaign-roads](campaign-roads.md) |

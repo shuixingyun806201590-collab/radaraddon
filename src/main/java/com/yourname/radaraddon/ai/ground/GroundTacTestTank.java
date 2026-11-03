@@ -20,5 +20,7 @@ public final class GroundTacTestTank {
 	public com.yourname.radaraddon.ai.ground.tac.GroundMode lastMode;
 	/** Shots counted at the last check, and since when the current target has been held without one (-1 = not quiet). */
 	public int lastShots;
+	/** GV-14: when each candidate (player / enemy tank) was first reported to this tank (test intel: "enemy over there", once). */
+	public final java.util.HashMap<Long, Long> reported = new java.util.HashMap<>();
 	public long quietSince = -1;
 }

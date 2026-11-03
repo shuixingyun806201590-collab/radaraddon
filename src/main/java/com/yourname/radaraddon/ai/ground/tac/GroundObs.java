@@ -15,8 +15,18 @@ public final class GroundObs {
 	public double radius, height;
 	/** Height of the hull / feet above the ground or water under it (m); aircraft are kept only when low. */
 	public double agl;
+	/**
+	 * GV-14 vision inputs (reset by {@link #set}): how hard it is to see (1 = in the open; crouching, foliage, dark multiply it down),
+	 * the last game tick it fired a gun (heard far, its flash seen), and a report this tick (intel: position known within this error, m; 0 = none).
+	 */
+	public double conceal = 1.0;
+	public long firedTick = Long.MIN_VALUE;
+	public double reportErr;
 
 	public void set(long id, int kind, double x, double y, double z, double vx, double vy, double vz, double radius, double height, double agl) {
+		this.conceal = 1.0;
+		this.firedTick = Long.MIN_VALUE;
+		this.reportErr = 0.0;
 		this.id = id;
 		this.kind = kind;
 		this.x = x;

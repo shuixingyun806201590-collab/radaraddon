@@ -133,7 +133,9 @@ public final class GroundPlanner {
 			return;
 		}
 		long age = t.age(now);
-		if (age > rules.lostAfter) {
+		// GV-14: a target only heard / reported (never seen) is closed with for cueLost after the last cue before it counts as lost
+		long lostAfter = !rules.vision || t.everSeen() ? rules.lostAfter : rules.cueLost;
+		if (age > lostAfter) {
 			search(p, m, o, t, now);
 			return;
 		}
@@ -208,6 +210,24 @@ public final class GroundPlanner {
 			m.goalZ = Double.NaN;
 			lastSearchTick = Long.MIN_VALUE;
 		}
+		// GV-14: an approach to a close spot (under rangeMin) is often chosen before the nav map has built the far corridors (candidates in
+		// unbuilt chunks count as undrivable): for its first approachRetryFor ticks look again every 2 searchRetry and take a spot that keeps
+		// the range (bench tac_urban_foot: committed to a 25 m spot 233 m round the block, a 210 m lane down the street 103 m away came up 2 s later)
+		if (m.firePosApproach && m.hasFirePos() && !atPos && !scoot && m.firePosRange < rules.rangeMin && now - m.firePosTick >= rules.searchRetry
+				&& now - m.firePosTick <= rules.approachRetryFor && now - m.approachRetryTick >= 2L * rules.searchRetry) {
+			m.approachRetryTick = now;
+			if (firePos.approach(sight, drv, p.x, p.z, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, Double.NaN, Double.NaN, rules.scootMin)
+					&& firePos.bestRange >= rules.rangeMin) {
+				m.firePosX = firePos.bestX;
+				m.firePosZ = firePos.bestZ;
+				m.firePosRange = firePos.bestRange;
+				m.approachBest = Math.hypot(firePos.bestX - p.x, firePos.bestZ - p.z);
+				m.approachBestTick = now;
+				fpTargetX = tp[0];
+				fpTargetZ = tp[2];
+				event("approach re-searched " + Math.round(firePos.bestRange) + " m from the target, " + Math.round(m.approachBest) + " m to drive", now);
+			}
+		}
 		boolean needPos = !m.hasFirePos() || scoot || targetMoved || stale || noLosHere || smokeHere || flankStart || tooClose;
 		// a search that found nothing is retried after searchRetry ticks or 20 m of travel, not every planning tick (budget)
 		if (needPos && !m.hasFirePos() && lastSearchTick != Long.MIN_VALUE && now - lastSearchTick < rules.searchRetry && Math.hypot(p.x - lastSearchX, p.z - lastSearchZ) < 20.0) {
@@ -280,6 +300,8 @@ public final class GroundPlanner {
 				m.firePosHullDown = false;
 				m.firePosFlank = false;
 				m.firePosApproach = !scoot;
+				m.firePosRange = firePos.bestRange;
+				m.approachRetryTick = now;
 				m.shotsAtPos = 0;
 				m.firePosTick = now;
 				m.approaches++;
@@ -333,7 +355,7 @@ public final class GroundPlanner {
 		boolean armedThreat = t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP;
 		// GV-13 reload cover: the round is away, the gun reloads for reloadTicks — spend it where the threat cannot see the turret
 		long left = m.lastShotTick == Long.MIN_VALUE ? 0 : rules.reloadTicks - (now - m.lastShotTick);
-		if (armedThreat && !p.immobile && m.mode != GroundMode.SCOOT && left - rules.peekReturn >= rules.peekMin) {
+		if (armedThreat && !p.immobile && m.mode != GroundMode.SCOOT && left - rules.peekReturn >= rules.peekMin && p.hp < rules.peekHp) {
 			if (m.peekShot != m.lastShotTick && atPos) {
 				m.peekShot = m.lastShotTick;
 				m.peekX = Double.NaN;
@@ -747,9 +769,20 @@ public final class GroundPlanner {
 		o.mode = GroundMode.SEARCH;
 		o.fire = false;
 		double d = Math.hypot(m.searchX - p.x, m.searchZ - p.z);
-		boolean there = d < 15.0 || (p.navArrived || p.navFailed) && !Double.isNaN(m.goalX) && Math.hypot(m.goalX - m.searchX, m.goalZ - m.searchZ) < 1.0;
-		if (there && m.searchArrived < 0) m.searchArrived = now;
-		if (there && now - m.searchArrived > rules.searchTimeout || now - m.searchSince > rules.searchTimeout * 4) {
+		boolean there = m.searchArrived >= 0 || d < 15.0
+				|| (p.navArrived || p.navFailed) && !Double.isNaN(m.goalX) && Math.hypot(m.goalX - m.searchX, m.goalZ - m.searchZ) < 1.0;
+		if (there && m.searchArrived < 0) {
+			m.searchArrived = now;
+			m.searchStep = 0;
+			m.searchStepTick = now;
+			m.searchReachedTick = -1;
+			m.searchBase = Math.atan2(p.x - m.searchX, p.z - m.searchZ);
+		}
+		// GV-14 (vision): at the spot, drive round it (searchSteps points on a searchRing circle, searchStepTicks each) and look behind what
+		// hid it — bench tac_cover_1: parked 19 m from a person behind a wall corner for 20 s and gave up
+		int steps = rules.vision ? rules.searchSteps : 0;
+		long giveUp = rules.searchTimeout + (long) steps * rules.searchStepTicks;   // an upper bound: the ring usually takes far less
+		if (there && now - m.searchArrived > giveUp || now - m.searchSince > giveUp * 4) {
 			t.clear();
 			m.targetId = 0;
 			m.setMode(GroundMode.PATROL, now);
@@ -760,6 +793,23 @@ public final class GroundPlanner {
 		o.why = "丢失目标，搜索最后位置 " + Math.round(d) + " m";
 		if (!there) {
 			setGoal(m, o, m.searchX, m.searchZ, p);
+			o.speedCap = rules.engageSpeed;
+		} else if (m.searchStep < steps || m.searchStep == steps && steps > 0 && (m.searchReachedTick < 0 || now - m.searchReachedTick < rules.searchLook)
+				&& now - m.searchStepTick < rules.searchStepTicks) {
+			// next point once this one is reached (and looked from for searchLook ticks), the nav gave up on it (a house, a closed yard) or
+			// its time is up
+			double cb = m.searchBase + m.searchStep * 2.0 * Math.PI / Math.max(1, steps);
+			boolean reached = m.searchStep > 0 && Math.hypot(m.searchX + Math.sin(cb) * rules.searchRing - p.x, m.searchZ + Math.cos(cb) * rules.searchRing - p.z) < 6.0;
+			if (reached && m.searchReachedTick < 0) m.searchReachedTick = now;
+			if (m.searchStep < steps && (m.searchStep == 0 || reached && now - m.searchReachedTick >= rules.searchLook
+					|| now - m.searchStepTick >= rules.searchStepTicks || p.navFailed && now - m.searchStepTick > 20)) {
+				m.searchStep++;
+				m.searchStepTick = now;
+				m.searchReachedTick = -1;
+			}
+			double b = m.searchBase + m.searchStep * 2.0 * Math.PI / Math.max(1, steps);
+			o.why = "搜索：绕着最后位置看（" + m.searchStep + "/" + steps + "）";
+			setGoal(m, o, m.searchX + Math.sin(b) * rules.searchRing, m.searchZ + Math.cos(b) * rules.searchRing, p);
 			o.speedCap = rules.engageSpeed;
 		} else if (!Double.isNaN(m.goalX)) {
 			o.halt = true;
@@ -836,11 +886,11 @@ public final class GroundPlanner {
 	GroundTrack selectTarget(GroundPicture p, GroundMemory m, long now) {
 		GroundTrack cur = m.target();
 		boolean searching = m.mode == GroundMode.SEARCH;   // the track being searched for outlives the memory ttl until the search ends
-		if (cur != null && cur.age(now) > rules.memoryTtl && !searching) cur = null;
+		if (cur != null && cur.age(now) > cur.ttl(rules) && !searching) cur = null;
 		GroundTrack best = null;
 		double bestScore = Double.NEGATIVE_INFINITY, curScore = Double.NEGATIVE_INFINITY;
 		for (GroundTrack t : m.tracks) {
-			if (!t.used || t.age(now) > rules.memoryTtl && !(searching && t == cur)) continue;
+			if (!t.used || t.age(now) > t.ttl(rules) && !(searching && t == cur)) continue;
 			double r = Math.hypot(t.x - p.x, t.z - p.z);
 			double s = -r / 100.0 + (t.visible(now, rules.losHold) ? 3.0 : 0.0) + (t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP ? 1.0 : 0.0)
 					- (t.shared ? 1.0 : 0.0) - Math.min(5.0, t.age(now) / 200.0);

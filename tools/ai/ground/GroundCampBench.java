@@ -1065,7 +1065,11 @@ public final class GroundCampBench {
 			int nObs = 0;
 			for (GroundTacBench.Tgt g : tg) {
 				g.at(time, t, mv);
-				obs[nObs++].set(g.id, g.kind, g.x, g.y, g.z, g.vx, 0.0, g.vz, g.radius, g.height, g.agl);
+				obs[nObs].set(g.id, g.kind, g.x, g.y, g.z, g.vx, 0.0, g.vz, g.radius, g.height, g.agl);
+				// GV-14: the node reports its attackers once (every tank senses within the first sense period) — the 8 tanks still go for
+				// them together, which is what this budget / collision stress needs; finding them is the vision benches' job
+				if (tick < 4) obs[nObs].reportErr = 0.01;
+				nObs++;
 			}
 			long tickNav = 0, tickAll = 0;
 			// CampaignGroundTanks.tick order: platoons from a rotating start; per platoon its GV-2 formation (from last tick's pictures), then its
