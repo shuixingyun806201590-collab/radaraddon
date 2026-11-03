@@ -18,6 +18,10 @@ python tools/ai/mc-render/mc_render.py --assets <client.jar> --blocks blocks.txt
   - 斜房样板街（CITY-9）：`com.yourname.radaraddon.campaign.city.CityShowcase <out.txt.gz>`。
     - 一条 30° 斜街，两侧依次是各种山墙/屋顶、底层和材料，外加风车和水塔；
     - 类路径同 `city_checks.py` 编译出的目录加 `src/main/resources`。
+  - 随机世界模拟（CITY-13）：
+    - `terrain/CityWorldSim <世界种子> <目录>`：照游戏的规则在原版地形上给 4 个区选址，规划为空就换下一个城址，再导出各区的地形 `zoneN.bin.gz`；
+    - `CitySimulate <世界种子> <目录> [预览目录]` 加 `-Dcity.blocks=<目录>`：规划 4 座城，打印城名、类型、天际线和通用检查，并导出方块数据。
+    - 编译 `CityWorldSim` 要用映射 jar 和它的依赖库，同 `CityTerrainDump`。
   - 天际线样板（CITY-12）：`com.yourname.radaraddon.campaign.city.CitySkyline <out.txt.gz>`。
     - 一条朝东的直街，北侧依次是 4 种城塔、3 种灯塔、3 种风车、3 种水塔，南侧人行道上是 4 种行道树；
     - 类路径同上。

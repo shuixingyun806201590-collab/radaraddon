@@ -157,7 +157,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 16;  // CITY-12: landmark designs (towers, lighthouses, mills, water towers) and street tree kinds by province and seed
+    public static final int VERSION = 17;  // naval base only for a sea port; bridge parapets, haven walls and moles off other streets (random world simulation)
 
     private void run(double entry) {
         ponds();
@@ -173,7 +173,9 @@ public final class CityPlanner {
         int centre = nearest(main, cx, cz);
         plaza(main.x[centre], main.z[centre], main.level[centre]);
         // CITY-5: a naval base's ground is set aside before the side streets take the shore, and its street laid first
-        if (!p.mut(CityParams.MUT_NO_NAVAL) && navalSite()) navalStreet(main, hw);
+        // the naval base is a sea port's: a random world (seed -2586880968916184236, zone 0) put a dry dock, slipway and breakwater on
+        // a narrow river, and the river town's rows inland found no room (4 streets, 14 houses)
+        if (!p.mut(CityParams.MUT_NO_NAVAL) && seaTown && navalSite()) navalStreet(main, hw);
         List<CityPlan.Street> sides = new ArrayList<>(), cross = new ArrayList<>();
         List<CityPlan.Street> quays = new ArrayList<>(), far = new ArrayList<>();
         if (riverTown) riverStreets(main, centre, hw, quays, sides, cross);   // CITY-8 (user 11-03 "依河而建"): the streets follow the river
@@ -1468,6 +1470,7 @@ public final class CityPlanner {
                     plan.harbour.add(c);
                     plan.bridge.add(c);
                     if (Math.abs(l) == w + 1) {                       // parapet over the water
+                        if (plan.street.containsKey(c)) continue;      // not on another street (a random world's bridge end walled a carriageway off)
                         plan.set(x, dl, z, "minecraft:stone_bricks");
                         plan.set(x, dl + 1, z, Math.floorMod(k, 8) == 4 ? "minecraft:stone_bricks" : "minecraft:stone_brick_wall");
                         if (Math.floorMod(k, 8) == 4) plan.set(x, dl + 2, z, "minecraft:lantern[hanging=false]");
@@ -2628,7 +2631,9 @@ public final class CityPlanner {
                 int x = cx + px * u + ex * v, z = cz + pz * u + ez * v;
                 long c = CityPlan.cell(x, z);
                 if (t.wet(x, z)) continue;
-                boolean deck = plan.streetKind.containsKey(c) && v >= vq - w && v <= vq + w;   // the quay street over the mouth
+                // the quay street over the mouth; and any other carriageway crossing the basin, bridged at its own level (a random
+                // world's haven walled one in, its coping a block over the street)
+                boolean deck = plan.streetKind.containsKey(c) && (v >= vq - w && v <= vq + w || plan.streetKind.get(c) == 0);
                 boolean wall = u == ua || u == ub || v == vEnd;
                 int top = deck ? plan.street.get(c) - 2 : Math.max(g(x, z), lev) + 6;
                 for (int y = floor - 1; y <= top; y++) {
@@ -2727,7 +2732,12 @@ public final class CityPlanner {
             for (int k = 0; k < length; k++) {
                 int x = cx + px * u + ex * (v0 + k), z = cz + pz * u + ez * (v0 + k);
                 boolean free = true;
-                for (int l = -1; l <= 1; l++) { int qx = x - pz * 0 + px * l, qz = z + pz * l; if (!t.wet(qx, qz) || plan.harbour.contains(CityPlan.cell(qx, qz)) || reserved.contains(CityPlan.cell(qx, qz))) free = false; }
+                for (int l = -1; l <= 1; l++) {
+                    int qx = x - pz * 0 + px * l, qz = z + pz * l;
+                    long qc = CityPlan.cell(qx, qz);
+                    // not across a bridge (its deck a street over the water; a random world's mole ran over one, a block above its carriageway)
+                    if (!t.wet(qx, qz) || plan.harbour.contains(qc) || reserved.contains(qc) || plan.street.containsKey(qc) || spanLevel.containsKey(qc)) free = false;
+                }
                 if (!free || !inside(x, z)) break;
                 ok++;
             }

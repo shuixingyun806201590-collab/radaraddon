@@ -19,7 +19,8 @@ import java.util.zip.GZIPOutputStream;
  * hills), then samples each site's square column by column from the vanilla noise generator: ground = OCEAN_FLOOR_WG height - 1,
  * water surface = WORLD_SURFACE_WG height - 1 where it is above the ground. Writes one gzip file per site:
  * "CTD1", int x0, z0, size, sea, then size*size shorts ground, size*size shorts water (-32768 = none), row x-major (as CityHeights).
- * Usage: java CityTerrainDump <seed> <outDir> <size>
+ * Usage: java CityTerrainDump <seed> <outDir> <size> [ranks] [kinds]: ranks (default 1) the best sites per kind to dump (the
+ * second and on as mc-kind-1, mc-kind-2: the next sites the game would try after rejecting one), kinds a comma list to keep.
  */
 public class CityTerrainDump {
     static NoiseBasedChunkGenerator gen;
@@ -44,7 +45,8 @@ public class CityTerrainDump {
         biomes = MultiNoiseBiomeSource.createFromPreset(p.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST).getOrThrow(MultiNoiseBiomeSourceParameterLists.OVERWORLD));
         long seed = Long.parseLong(a[0]);
         File out = new File(a[1]);
-        int size = Integer.parseInt(a[2]), half = size / 2;
+        int size = Integer.parseInt(a[2]), half = size / 2, ranks = a.length > 3 ? Integer.parseInt(a[3]) : 1;
+        Set<String> keep = a.length > 4 ? new HashSet<>(Arrays.asList(a[4].split(","))) : null;
         out.mkdirs();
         gen = new NoiseBasedChunkGenerator(biomes, settings);
         rs = RandomState.create(settings.value(), noises, seed);
@@ -76,8 +78,8 @@ public class CityTerrainDump {
         // 2. per kind, the candidate the game's siting would like most (centre dry, flattest 5x5), among the first 40
         ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, Runtime.getRuntime().availableProcessors()));
         for (Map.Entry<String, List<int[]>> e : found.entrySet()) {
-            int[] best = null;
-            double bestSd = Double.MAX_VALUE;
+            if (keep != null && !keep.contains(e.getKey())) continue;
+            List<double[]> ranked = new ArrayList<>();
             List<int[]> list = e.getValue();
             Collections.shuffle(list, new Random(seed));
             for (int[] c : list.subList(0, Math.min(40, list.size()))) {
@@ -94,10 +96,12 @@ public class CityTerrainDump {
                 double mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
                 // hills: the most relief a town is still sited on; the others: the flattest
                 double cost = e.getKey().startsWith("hills") || e.getKey().endsWith("hills") ? Math.abs(sd - 9) : sd + wet * 0.3;
-                if (cost < bestSd) { bestSd = cost; best = c; }
+                ranked.add(new double[]{cost, c[0], c[1]});
             }
-            if (best == null) continue;
-            final int cx = best[0], cz = best[1];
+            ranked.sort(Comparator.comparingDouble(r -> r[0]));
+            for (int rank = 0; rank < Math.min(ranks, ranked.size()); rank++) {
+            double bestSd = ranked.get(rank)[0];
+            final int cx = (int) ranked.get(rank)[1], cz = (int) ranked.get(rank)[2];
             short[] g = new short[size * size], w = new short[size * size];
             List<Future<?>> fs = new ArrayList<>();
             for (int i0 = 0; i0 < size; i0++) {
@@ -112,7 +116,7 @@ public class CityTerrainDump {
                 }));
             }
             for (Future<?> f : fs) f.get();
-            File f = new File(out, "mc-" + e.getKey() + ".bin.gz");
+            File f = new File(out, "mc-" + e.getKey() + (rank > 0 ? "-" + rank : "") + ".bin.gz");
             try (DataOutputStream o = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(new FileOutputStream(f))))) {
                 o.writeBytes("CTD1");
                 o.writeInt(cx - half); o.writeInt(cz - half); o.writeInt(size); o.writeInt(sea);
@@ -122,6 +126,7 @@ public class CityTerrainDump {
             int wetN = 0, min = 999, max = -999;
             for (int k = 0; k < g.length; k++) { if (w[k] != Short.MIN_VALUE || g[k] < sea) wetN++; else { min = Math.min(min, g[k]); max = Math.max(max, g[k]); } }
             System.out.printf("%s: site %d,%d (seed %d, siting sd cost %.1f) -> %s  wet %d%%, dry ground %d..%d%n", e.getKey(), cx, cz, seed, bestSd, f.getName(), wetN * 100 / g.length, min, max);
+            }
         }
         pool.shutdown();
     }
