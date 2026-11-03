@@ -73,13 +73,15 @@
 7. 炮手座键位（↑ 伸 / ↓ 缩，可在按键设置改；原定 `]`/`[` 与光电在途弹切换冲突）。
 8. 默认速度（2 格/秒，上限 8 格/秒）。
 
-9. 颜色（用户 11-03 中途："换成灰色的""再深一点吧"）：占位贴图已改深灰钢桁架，地图色 METAL；GPT 美术按深灰出。
+9. 颜色：11-03 先要"灰色、再深一点"，看演示后改为"学习机械动力和 MC 的风格"——C4 用 Create 工业铁暖灰 + 黄铜点缀；再改为"镂空钢结构、里面小钢结构伸缩"（C5），地图色 METAL。
 
-## 美术清单（给 GPT，替换占位，只换贴图/模型不改方块状态）
-- `textures/block/telescopic_boom_side.png`：臂身侧面，深灰钢桁架（两侧主弦 + X 斜撑），16×16，可平铺成长臂。
-- `textures/block/telescopic_boom_end.png`：臂端面（方管口）。
-- `textures/block/telescopic_boom_tip.png`：臂端（挂点）端面，带警示框，与普通节可区分。
-- `textures/block/telescopic_boom_sleeve.png`：内套筒（渲染器拉伸贴到每节，不平铺），略深于外节。
-- 可选：`models/block/telescopic_boom(_tip).json` 改成镂空桁架几何（当前是实心外壳 + 内芯）。
+## 美术清单（C5 重新设计后；给 GPT 精修，只换 PNG，不改模型/方块状态）
+用户 11-03 两轮反馈："学习一下机械动力和 MC 的风格" → C4 法兰方套筒仍被否；"还是不行 重新设计 大概是镂空钢结构 里面有个小钢结构可以去伸缩" → C5 定为**镂空桁架**。
+生成脚本 `tools/ai/gen_telescopic_boom_art.py`；预览 `docs/ai/previews/telescopic-boom/`（收回 / 半伸 / 全伸 / 近景 + 离线 HTML，`tools/ai/build_telescopic_boom_preview.py` 用模组自己的模型 JSON 和贴图搭场景）。
+- 模型（定稿，多元素）：外节 = 4 根 2px 角弦杆 + 4 面镂空腹杆板；里面套一根 12px 同材质桁架（4 根 1.5px 弦杆 + 4 面腹杆板；用户 11-03："里面那个和外面的颜色一样 且大小差不了那么多"）。臂端加 1px 镂空端框（四角黄铜螺栓）+ 两侧黄铜吊耳。
+- 伸出段（渲染器）：每节一段内桁架（弦杆 + 镂空腹杆板），第 1 段与方块里的内桁架同尺寸，之后每段细 0.32px。
+- `telescopic_boom_chord.png` / `telescopic_boom_inner_chord.png`：外 / 内弦杆（当前同一套像素，分文件留给 GPT 微调明暗）（行纹，任意 1–2 列切片可用）。
+- `telescopic_boom_lattice.png` / `telescopic_boom_inner_lattice.png`：镂空腹杆（上下横杆 + X 斜撑 + 中心节点板），透明底。GPT 精修重点。
+- `telescopic_boom_tip.png`：臂端镂空端框。`telescopic_boom_lug.png`：黄铜吊耳。
 
 ## 8 回顾（实测后补）
