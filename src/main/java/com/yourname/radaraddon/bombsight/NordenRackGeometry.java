@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.bombsight;
 
+import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.munition.BombDrag;
@@ -28,6 +29,29 @@ public final class NordenRackGeometry {
             case 23, 25, 26, 44, 45 -> BombDrag.NORMAL;  // general / fire / medium (incl. mixed) / little / gas
             default -> null;
         };
+    }
+
+    /**
+     * CCIP-1 (user 11-03: "飞行员切到自由下落的武器就自动开启CCIP"): kinds that fall free from the airborne HUD's fire key.
+     * Every bomb kind but the guided ones (JDAM, penetrator, glide: they steer to the lock / GPS the fire key requires) and the air
+     * mine dispensers. The nuclear gravity bomb (22) has no guidance of its own; the cluster canister (24) opens in the air.
+     */
+    public static boolean freeFall(byte kind) {
+        return LaserPodRackScan.isBombKind(kind) && !LaserPodRackScan.isJdamKind(kind) && !LaserPodRackScan.isDualModeBombKind(kind)
+                && !LaserPodRackScan.isGlideKind(kind) && !LaserPodRackScan.isAirMineKind(kind);
+    }
+
+    /** CCIP drag class: as the bombsight's, plus the cluster canister (BombAero NORMAL until it opens). Null = no CCIP. */
+    @Nullable
+    public static BombDrag ccipDrag(Block block, byte kind) {
+        if (!(block instanceof HeavyBombRackBlock) && com.yourname.radaraddon.fleet.FleetRackKinds.base(kind) == 24) return BombDrag.NORMAL;
+        return drag(block, com.yourname.radaraddon.fleet.FleetRackKinds.base(kind));
+    }
+
+    /** Entity ticks after which this kind's bomb opens in the air (cluster canister), else 0. */
+    public static int ccipBurstAge(Block block, byte kind) {
+        return !(block instanceof HeavyBombRackBlock) && com.yourname.radaraddon.fleet.FleetRackKinds.base(kind) == 24
+                ? com.yourname.radaraddon.munitions.ClusterSubOps.AIRBURST_TICKS : 0;
     }
 
     /** True for kinds whose bomb has its own guidance (shown as a warning: a rack PGM target makes it steer off the cross). */

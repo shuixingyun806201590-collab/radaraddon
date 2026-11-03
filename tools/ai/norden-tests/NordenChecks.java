@@ -481,6 +481,16 @@ public class NordenChecks {
     // ---------------------------------------------------------------------------------------------------------------- G: terrain
     /** True landing point of a reference bomb on terrain: the first point of a move segment under the ground (bisection). */
     static double[] trueOnTerrain(Scenario sc, int releaseTick, com.yourname.radaraddon.firecontrol.norden.NordenGround gr, NordenImpact[] pred) {
+        return landOnTerrain(sc, releaseTick, gr, pred, false, 0);
+    }
+
+    /**
+     * packet = false: the bombsight's release in the block-entity tick of releaseTick. packet = true (CCIP-1): the HUD fire packet
+     * handled from the server task queue between ticks releaseTick-1 and releaseTick, i.e. with the aircraft state at the end of
+     * releaseTick-1, the bomb added before the entity loop of releaseTick (it ticks that tick; END no-clip from age 1).
+     */
+    static double[] landOnTerrain(Scenario sc, int releaseTick, com.yourname.radaraddon.firecontrol.norden.NordenGround gr, NordenImpact[] pred,
+            boolean packet, int burstAge) {
         Aircraft a = sc.plane();
         Bomb b = null;
         for (int t = 1; t < 4000; t++) {
@@ -504,18 +514,37 @@ public class NordenChecks {
                 b.pos = add(p, mv);
                 BombBallistics.step(s0, b.pos[1], b.k0);
                 b.delta = s0;
+                // ClusterbombtansheEntity.tick: after the move, ClusterSubOps.tickAirburst counts this tick and opens at burstAge
+                if (burstAge > 0 && b.tickCount == burstAge) return b.pos.clone();
             }
-            if (t == releaseTick) {
+            if (!packet && t == releaseTick) {
                 pred[0] = NordenBallistics.onGround(a.rackSpawn(), mul(a.pointVel(a.rackSpawn()), 1 / 20.0), a.down(), a.hang(), sc.drag.k0, gr,
                         63, NordenBallistics.PHASE_BLOCK_ENTITY, new boolean[1]);
                 b = spawn(a, sc.drag.k0, t);
             }
             if (b != null) levelEnd(b);
+            if (packet && t == releaseTick - 1) { // between ticks: after this tick's END, before the next tick's entity loop
+                pred[0] = ccipPredict(a, sc.drag.k0, gr, burstAge);
+                b = spawn(a, sc.drag.k0, t + 1);
+            }
         }
         return null;
     }
 
-    static void terrainImpact() {
+    /** What the CCIP service computes at the END of the tick before the packet release. --legacy: the WSO CCRP's vacuum pipper. */
+    static NordenImpact ccipPredict(Aircraft a, double k0, com.yourname.radaraddon.firecontrol.norden.NordenGround gr, int burstAge) {
+        if (LEGACY) {
+            // AirborneFcrHud.predictedImpact: centre of mass, its velocity, fall time sqrt(2h/20), no drag / rack push / no-clip.
+            // Given the true ground height under the aircraft (more than the HUD knows).
+            double gy = gr.at(a.pos[0], a.pos[2]);
+            double alt = Math.max(8.0, a.pos[1] - gy), fallT = Math.sqrt(2.0 * alt / 20.0);
+            return new NordenImpact(a.pos[0] + a.vel[0] * fallT, gy, a.pos[2] + a.vel[2] * fallT, fallT * 20, 0, 0, 0);
+        }
+        return com.yourname.radaraddon.firecontrol.norden.NordenCcip.releaseNow(a.rackSpawn(), mul(a.pointVel(a.rackSpawn()), 1 / 20.0),
+                a.down(), a.hang(), k0, gr, 63, new boolean[1], burstAge);
+    }
+
+    static java.util.Map<String, com.yourname.radaraddon.firecontrol.norden.NordenGround> grounds() {
         java.util.Map<String, com.yourname.radaraddon.firecontrol.norden.NordenGround> grounds = new java.util.LinkedHashMap<>();
         grounds.put("flat", (x, z) -> 64);
         grounds.put("slope 0.15", (x, z) -> 64 + 0.15 * x + 0.1 * z);
@@ -526,12 +555,57 @@ public class NordenChecks {
         grounds.put("thin walls", (x, z) -> (((z * 0.906 - x * 0.423) % 25 + 25) % 25) < 1.2 ? 84 : 64);
         grounds.put("cliff wall", (x, z) -> (z * 0.9 - x * 0.42) > 120 ? 150 : 64);
         grounds.put("blocky hills", (x, z) -> Math.floor(70 + 12 * Math.sin(Math.floor(x) / 40.0) * Math.cos(Math.floor(z) / 55.0)));
-        for (var g : grounds.entrySet()) {
+        return grounds;
+    }
+
+    static Scenario[] terrainScenarios() {
+        return new Scenario[]{new Scenario("t", 120, 45, 0, 0, BombDrag.NORMAL, 64), new Scenario("t", 250, 90, -10, 4, BombDrag.LOW, 64),
+                new Scenario("t", 80, 30, 0, -3, BombDrag.HIGH, 64), new Scenario("t", 400, 140, 0, 0, BombDrag.NORMAL, 64),
+                new Scenario("t", 180, 70, 10, 0, BombDrag.LOW, 64)};
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------- H: CCIP
+    /** CCIP-1: the HUD packet release (between ticks, before the entity loop) lands where the CCIP said, on every terrain. */
+    static void ccipRelease() {
+        for (var g : grounds().entrySet()) {
             List<Double> miss = new ArrayList<>();
             boolean blocky = g.getKey().startsWith("blocky");
-            for (Scenario sc : new Scenario[]{new Scenario("t", 120, 45, 0, 0, BombDrag.NORMAL, 64), new Scenario("t", 250, 90, -10, 4, BombDrag.LOW, 64),
-                    new Scenario("t", 80, 30, 0, -3, BombDrag.HIGH, 64), new Scenario("t", 400, 140, 0, 0, BombDrag.NORMAL, 64),
-                    new Scenario("t", 180, 70, 10, 0, BombDrag.LOW, 64)}) {
+            Scenario[] scs = terrainScenarios();
+            for (int i = 0; i < scs.length; i++) {
+                Scenario sc = scs[i];
+                if (i == 1) sc.pitchRate = 2.5;       // pulling up while the pilot presses
+                if (i == 4) { sc.yawRate = 6; sc.rollAmp = 3; } // turning, rocking wings
+                NordenImpact[] pred = new NordenImpact[1];
+                double[] hit = landOnTerrain(sc, 7, g.getValue(), pred, true, 0);
+                if (hit == null || pred[0] == null) { check(false, "H no impact " + g.getKey() + " " + sc); continue; }
+                double e = Math.hypot(pred[0].x - hit[0], pred[0].z - hit[2]);
+                miss.add(e);
+                double gate = blocky ? 1.0 : 0.25;
+                check(e <= gate, String.format(Locale.ROOT, "H CCIP %s: pipper vs true landing %.3f > %.1f %s", g.getKey(), e, gate, sc));
+            }
+            stats("H CCIP " + g.getKey(), miss, "blocks (gate " + (blocky ? "1.0" : "0.25") + ")");
+        }
+        // cluster canister (NORMAL drag, opens after 30 entity ticks): the CCIP marks the burst point in the air, in 3D
+        List<Double> burst = new ArrayList<>();
+        for (Scenario sc : terrainScenarios()) {
+            sc.drag = BombDrag.NORMAL;
+            for (var g : new String[]{"flat", "hills"}) {
+                NordenImpact[] pred = new NordenImpact[1];
+                double[] hit = landOnTerrain(sc, 7, grounds().get(g), pred, true, 30);
+                if (hit == null || pred[0] == null) { check(false, "H cluster no burst " + g + " " + sc); continue; }
+                double e = len(sub(v(pred[0].x, pred[0].y, pred[0].z), hit));
+                burst.add(e);
+                check(e <= 0.25, String.format(Locale.ROOT, "H cluster burst %s: pipper vs true burst %.3f > 0.25 %s", g, e, sc));
+            }
+        }
+        stats("H CCIP cluster burst (3D)", burst, "blocks (gate 0.25)");
+    }
+
+    static void terrainImpact() {
+        for (var g : grounds().entrySet()) {
+            List<Double> miss = new ArrayList<>();
+            boolean blocky = g.getKey().startsWith("blocky");
+            for (Scenario sc : terrainScenarios()) {
                 NordenImpact[] pred = new NordenImpact[1];
                 double[] hit = trueOnTerrain(sc, 6, g.getValue(), pred);
                 if (hit == null || pred[0] == null) { check(false, "G no impact " + g.getKey() + " " + sc); continue; }
@@ -553,6 +627,7 @@ public class NordenChecks {
         syncRelease();
         clockUnits();
         terrainImpact();
+        ccipRelease();
         System.out.printf(Locale.ROOT, "%s %d/%d%n", fails == 0 ? "PASS" : "FAIL", checks - fails, checks);
         System.exit(fails == 0 ? 0 : 1);
     }

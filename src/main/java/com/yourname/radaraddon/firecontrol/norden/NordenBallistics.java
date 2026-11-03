@@ -52,6 +52,16 @@ public final class NordenBallistics {
      */
     public static NordenImpact onGround(double[] spawn, double[] platform, double[] down, double[] hang, double k0, NordenGround ground,
             double fallback, int phase, boolean[] estimated) {
+        return onGround(spawn, platform, down, hang, k0, ground, fallback, phase, estimated, 0);
+    }
+
+    /**
+     * As above; burstAge > 0 (CCIP-1, cluster canister: ClusterSubOps.tickAirburst opens it after its burstAge-th entity tick):
+     * a bomb still in the air after that many moves "lands" at that point (ticks = burstAge). The ground still wins if the move
+     * segment enters it first.
+     */
+    public static NordenImpact onGround(double[] spawn, double[] platform, double[] down, double[] hang, double k0, NordenGround ground,
+            double fallback, int phase, boolean[] estimated, int burstAge) {
         double[] v = new double[3];
         BombReleaseKinematics.releaseVelocity(platform, down, hang, v);
         boolean[] est = {false};
@@ -81,6 +91,7 @@ public final class NordenBallistics {
             z += v[2];
             BombBallistics.step(v, y, k0);
             if (BombReleaseKinematics.noclipGravityAt(age)) v[1] -= BombReleaseKinematics.NOCLIP_GRAVITY;
+            if (burstAge > 0 && age >= burstAge) hit = new NordenImpact(x, y, z, age, v[0], v[1], v[2]);
         }
         if (estimated != null && estimated.length > 0) estimated[0] = est[0];
         return hit;
