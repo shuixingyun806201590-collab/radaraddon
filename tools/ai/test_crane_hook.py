@@ -203,9 +203,10 @@ check(0 <= i_srv < i_pl < i_fs, "plumb turn set every tick on both sides, after 
 check("ctrl.makeHoist();" in tk and "hoistServer(world, host, nested, ctrl);" in tk and "!client && ctrl.hoist()" in tk,
       "late binding + server lowering probe")
 hs = body(OPS, "private static void hoistServer(")
-check("blockedAlong(world, host, child, new Vec3(0, -1, 0), next - len)" in hs and "ctrl.stopHere();" in hs
+check("blockedWhy(world, host, child, new Vec3(0, -1, 0), delta)" in body(OPS, "private static String hoistBlockedWhy(")
+      and "hoistBlockedWhy(world, host, child, ctrl, next - len)" in hs and "ctrl.stopHere();" in hs
       and 'warnOnce("hoist tick", t);' in hs, "lowering stops on what is below (world down), failures logged")
-check("return blockedAlong(world, host, child, host.applyRotation(" in body(OPS, "static boolean boomBlocked("),
+check("return blockedWhy(world, host, child, host.applyRotation(" in body(OPS, "static String boomBlockedWhy("),
       "boom probe now shares blockedAlong (same 3x3 face samples)")
 ns = body(OPS, "public static Vec3 nestSeat(")
 check("hoistHub(hc)" in ns and "parent.reverseRotation(new Vec3(0, -1, 0), partialTicks)" in ns

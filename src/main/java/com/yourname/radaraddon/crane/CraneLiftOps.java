@@ -11,6 +11,8 @@ import com.yourname.radaraddon.vehicle.wheel.WheelVec;
 import com.yourname.radaraddon.vs2.CraneLoadContact;
 import com.yourname.radaraddon.vs2.CraneLoadLink;
 import com.yourname.radaraddon.vs2.CraneLoadRegistry;
+import com.yourname.radaraddon.vs2.CraneLoadStep;
+import com.yourname.radaraddon.vs2.ShipQosManager;
 import com.yourname.radaraddon.vs2.VsCraneLoadInducer;
 import com.yourname.radaraddon.vs2.VsDeckInducer;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -52,6 +54,10 @@ public final class CraneLiftOps {
 	static final double MIN_SLING = 0.5;
 	/** While slings are being taken up, the turret packet goes out this often (ticks), and once when it stops. */
 	static final long TAKE_UP_SYNC = 4L;
+
+	/** Probe (user 11-03: "你打了探针没有"): one [crane-probe] log line per hook holding a craft this often (ticks). */
+	static final long PROBE_TICKS = 40L;
+	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 
 	private static final Map<Entity, Vec3> LAST_HOOK = new WeakHashMap<>();
 	private static final Map<Entity, Set<Long>> PUBLISHED = new WeakHashMap<>();
@@ -132,6 +138,10 @@ public final class CraneLiftOps {
 			Object craft = VsPhysics.shipAt(level, BlockPos.containing(legs.get(0).attach));
 			if (craft == null || VsPhysics.shipId(craft) != id || id == craneId) {
 				// unloaded (keeps its ropes) or not a valid load
+				if ((level.getGameTime() + hook.getId()) % PROBE_TICKS == 0L) {
+					LOG.info("[crane-probe] hook {} craft {} skipped: found {} (id {}) at {}, crane ship {}", hook.getId(), id,
+							craft != null, craft == null ? 0L : VsPhysics.shipId(craft), v(legs.get(0).attach), craneId);
+				}
 				continue;
 			}
 			WheelVec[] at = new WheelVec[legs.size()];
@@ -141,7 +151,8 @@ public final class CraneLiftOps {
 				len[i] = legs.get(i).length;
 			}
 			CraneLoadRegistry.publish(id, hook.getUUID(), new CraneLoadLink(craneId, wv(p), wv(vel), at, len, now));
-			VsCraneLoadInducer.getOrCreate(craft);
+			boolean inducer = VsCraneLoadInducer.getOrCreate(craft) != null;
+			probe(level, hook, ctrl, crane, craneId, craft, id, legs, p, inducer, now);
 			if (crane != null) {
 				VsDeckInducer.getOrCreate(crane);
 			}
@@ -160,6 +171,61 @@ public final class CraneLiftOps {
 		}
 		before.clear();
 		before.addAll(now_);
+	}
+
+	/**
+	 * Probe line: what the main thread sees (rope lengths against the real distances, the craft's mass, freeze state)
+	 * next to what the craft's inducer last computed on the physics thread (fresh links, crane snapshot, stretch, pull,
+	 * cap, applied force against the weight). Read-only.
+	 */
+	private static void probe(Level level, AbstractContraptionEntity hook, @Nullable OrdinanceTelNestControl ctrl,
+			@Nullable Object crane, long craneId, Object craft, long id, List<CraneRopeLeg> legs, Vec3 hookFrame,
+			boolean inducer, long now) {
+		long gt = level.getGameTime();
+		if ((gt + hook.getId()) % PROBE_TICKS != 0L) {
+			return;
+		}
+		Vec3 hookW = crane == null ? hookFrame : VsPhysics.pointToWorld(crane, hookFrame, false);
+		StringBuilder sb = new StringBuilder("[crane-probe] hook ").append(hook.getId()).append(" at ").append(v(hookW))
+				.append(" craneShip ").append(craneId).append(" craft ").append(id).append(" craftPos ")
+				.append(v(VsPhysics.worldPos(craft))).append(" mass(main) ").append(f(VsPhysics.inertiaMass(craft)))
+				.append(" frozen ").append(ShipQosManager.isFrozen(id)).append(" inducer ").append(inducer);
+		if (ctrl != null) {
+			sb.append(" hoistLen ").append(f(ctrl.angle())).append(" min ").append(f(ctrl.min())).append(" hauling ")
+					.append(ctrl.hauling(gt));
+		}
+		for (CraneRopeLeg leg : legs) {
+			Vec3 w = VsPhysics.pointToWorld(craft, leg.attach, false);
+			double chord = hookW == null || w == null ? Double.NaN : hookW.distanceTo(w);
+			sb.append(" | leg len ").append(f(leg.length)).append(" chord ").append(f(chord)).append(" stretch ")
+					.append(f(chord - leg.length)).append(" attach ").append(v(w));
+		}
+		double[] d = CraneLoadRegistry.probeOf(id);
+		if (d == null) {
+			sb.append(" | phys: inducer never ran");
+		} else {
+			sb.append(" | phys age ").append(f((now - d[CraneLoadRegistry.P_NANOS]) / 1.0e6)).append("ms calls ")
+					.append((long) d[CraneLoadRegistry.P_CALLS]).append(" static ").append(d[CraneLoadRegistry.P_STATIC] > 0)
+					.append(" fresh ").append((long) d[CraneLoadStep.D_FRESH]).append(" stale ").append((long) d[CraneLoadStep.D_STALE])
+					.append(" noSnapshot ").append((long) d[CraneLoadStep.D_NO_SNAPSHOT]).append(" taut ")
+					.append((long) d[CraneLoadStep.D_TAUT]).append(" maxStretch ").append(f(d[CraneLoadStep.D_MAX_STRETCH]))
+					.append(" mass ").append(f(d[CraneLoadStep.D_MASS])).append(" mEff ").append(f(d[CraneLoadStep.D_MEFF]))
+					.append(" pull ").append(f(d[CraneLoadStep.D_PULL])).append(" scale ").append(f(d[CraneLoadStep.D_SCALE]))
+					.append(" F ").append(f(d[CraneLoadRegistry.P_FORCE])).append(" Fy ").append(f(d[CraneLoadRegistry.P_FY]))
+					.append(" weight ").append(f(d[CraneLoadStep.D_MASS] * CraneRopeMath.G))
+					.append(" contact ").append(f(d[CraneLoadStep.D_CONTACT])).append(" vy ").append(f(d[CraneLoadStep.D_VY]))
+					.append(" physHook ").append(v(new Vec3(d[CraneLoadStep.D_HOOK], d[CraneLoadStep.D_HOOK + 1], d[CraneLoadStep.D_HOOK + 2])))
+					.append(" physAttach ").append(v(new Vec3(d[CraneLoadStep.D_AT], d[CraneLoadStep.D_AT + 1], d[CraneLoadStep.D_AT + 2])));
+		}
+		LOG.info(sb.toString());
+	}
+
+	private static String f(double x) {
+		return String.format(java.util.Locale.ROOT, "%.3f", x);
+	}
+
+	private static String v(@Nullable Vec3 p) {
+		return p == null ? "null" : String.format(java.util.Locale.ROOT, "(%.2f %.2f %.2f)", p.x, p.y, p.z);
 	}
 
 	/**

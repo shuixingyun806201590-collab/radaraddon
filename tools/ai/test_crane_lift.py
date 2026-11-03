@@ -448,7 +448,9 @@ check("CraneRopeHolding.holds(mc.player.getUUID())" in CLI and "event.setCancele
       "client: no local use / placement while holding a rope (the packet still goes to the server)")
 # ---- probe ----
 hs = body(OPS, "private static void hoistServer(")
-check("|| hoistShipBlocked(world, host, child, ctrl, next - len)" in hs, "lowering also asks the world / ship probe")
+hw = body(OPS, "private static String hoistBlockedWhy(")
+check('String why = hoistBlockedWhy(world, host, child, ctrl, next - len);' in hs
+      and "if (hoistShipBlocked(world, host, child, ctrl, delta)) {" in hw, "lowering also asks the world / ship probe")
 hb = body(OPS, "static boolean hoistShipBlocked(")
 check("VsPhysics.pointToWorld(crane, p, false)" in hb and "WorldShipRayClip.clip(world, p, to, skip)" in hb
       and "VsPhysics.directionToWorld(crane, new Vec3(0, -1, 0), false)" in hb,
@@ -478,7 +480,7 @@ check("CraneLoadRegistry.publish(id, hook.getUUID(), new CraneLoadLink(craneId, 
       and "CraneLoadRegistry.withdraw(gone, hook.getUUID());" in ph,
       "per hook and craft: publish every tick, withdraw what it let go")
 check("id == craneId" in ph and "VsPhysics.shipId(craft) != id" in ph, "never pulls the crane's own ship or a stale id")
-check("VsCraneLoadInducer.getOrCreate(craft);" in ph and "VsDeckInducer.getOrCreate(crane);" in ph,
+check("VsCraneLoadInducer.getOrCreate(craft) != null;" in ph and "VsDeckInducer.getOrCreate(crane);" in ph,
       "craft gets the pulling inducer, a crane ship the reaction inducer")
 check("VsPhysics.wake(craft);" in ph and "VsPhysics.wake(crane);" in ph and "% 20L" not in ph,
       "both kept awake every tick (QoS auto freeze); only through VsPhysics")
@@ -488,12 +490,12 @@ check("samples++ >= CONTACT_SAMPLES" in ct and "WorldShipRayClip.hasCollisionVox
       "pseudo-contact: bounded crane block samples, to the world, inside the craft's voxels")
 check("CraneLoadRegistry.clear();" in body(LIFT, "public static void onServerStopped(") and "ServerStoppedEvent" in LIFT,
       "static tables cleared when the server stops")
-check("|| tel != null && com.yourname.radaraddon.crane.CraneLiftOps.loadResting(world, tel.getBlockPos(), child, ctrl)" in hs,
+check("if (tel != null && com.yourname.radaraddon.crane.CraneLiftOps.loadResting(world, tel.getBlockPos(), child, ctrl)) {" in hw,
       "lowering stops once the craft is set down (every rope slack)")
 lr = body(LIFT, "public static boolean loadResting(")
 check("ctrl.ropes().isEmpty()" in lr and "h.distanceTo(w) >= leg.length - SLACK" in lr, "resting = ropes exist and all are slack")
 af = body(IND, "public void applyForces(")
-check("physShip.isStatic()" in af and "CraneLoadStep.step(b, links, contact, now)" in af
+check("if (physShip.isStatic()) {" in af and "CraneLoadStep.step(b, links, contact, now, probe)" in af
       and "applyInvariantForce" in af and "applyInvariantTorque" in af and "VsDeckInducer.readBody(physShip)" in af,
       "craft inducer: skips static, real body (physShip mass), runs CraneLoadStep, applies force + torque")
 check("s.setAttachment(VsCraneLoadInducer.class, created);" in IND and "saveAttachment" not in IND,
@@ -514,8 +516,18 @@ lm = body(LIFT, "public static double liftedMass(")
 check("VsPhysics.inertiaMass(craft)" in lm and "seen.add(leg.shipId)" in lm and "loadResting(level, tel.getBlockPos(), hook, ctrl)" in lm,
       "LIFT-3 load: real inertia mass, each craft once, nothing while set down")
 check("VsPhysics.mass(" not in LIFT, "never the fake 100 t VsPhysics.mass")
-check("STALE_NANOS = 250_000_000L" in REG and "nowNanos - link.nanos <= STALE_NANOS" in REG,
-      "a crane that stops ticking lets go in 250 ms")
+check("STALE_NANOS = 3_000_000_000L" in REG and "nowNanos - link.nanos <= STALE_NANOS" in REG
+      and "nowNanos - c.nanos > CONTACT_STALE_NANOS" in REG and "CONTACT_STALE_NANOS = 250_000_000L" in REG,
+      "a crane that stops ticking lets go after 3 s (lag spikes no longer drop the load); contact is fresh or nothing")
+# ---- probe (user 11-03: "你打了探针没有") ----
+pr = body(LIFT, "private static void probe(")
+check('"[crane-probe] hook "' in pr and "CraneLoadRegistry.probeOf(id)" in pr and "(gt + hook.getId()) % PROBE_TICKS != 0L" in pr
+      and "stretch" in pr and "physHook" in pr and "mass(main)" in pr and "LOG.info(sb.toString());" in pr,
+      "probe: one line per hook every 2 s - lengths vs real distances, masses, the physics step's own numbers")
+check("CraneLoadRegistry.probe(id, probe);" in IND and "CraneLoadStep.step(b, links, contact, now, probe)" in IND
+      and "probe[CraneLoadRegistry.P_STATIC] = physShip.isStatic() ? 1 : 0;" in IND,
+      "the craft inducer records every step (static or not) for the probe")
+check("Arrays.fill(diag, 0, Math.min(diag.length, DIAG_LEN), 0.0)" in STEP, "step fills only its own probe slots")
 # ---- resources ----
 for lang in ("zh_cn", "en_us"):
     d = json.loads((RES / f"assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))
