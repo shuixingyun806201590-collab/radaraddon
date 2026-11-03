@@ -69,7 +69,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
   <aside class="panel">
     <div>
       <h1>伸缩钢臂</h1>
-      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是镂空钢桁架，里面套着一根同材质、只细一点的桁架，伸缩时逐节滑出；臂端前方的方块作为下一级随伸缩平移；臂根装在变幅铰座上，可以上扬下俯；高柱顶和臂前端各放一个拉索滑轮，钢索自动连上。方块模型与贴图直接取自模组资源。</p>
+      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是镂空钢桁架，里面套着一根同材质、只细一点的桁架，伸缩时逐节滑出；臂端前方的方块作为下一级随伸缩平移；臂根装在变幅铰座上，可以上扬下俯；高柱顶放拉索滑轮，臂前端放吊臂头，钢索自动连上。方块模型与贴图直接取自模组资源。</p>
     </div>
     <div class="readout" aria-live="polite">
       <div><span>节数 N</span><b id="rN">4</b></div>
@@ -100,7 +100,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
       <label class="check"><input type="checkbox" id="obs"> 路径上放一块石头</label>
       <div class="row"><label for="obsD">石头距臂端</label><input id="obsD" type="range" min="2" max="9" step="1" value="5"><output id="obsDO">5</output></div>
       <label class="check"><input type="checkbox" id="spin" checked> 一级转台慢转</label>
-      <label class="check"><input type="checkbox" id="sub" checked> 臂端挂二级转台</label>
+      <label class="check"><input type="checkbox" id="sub"> 臂端挂二级转台</label>
     </fieldset>
     <p class="note">规则与模组一致：按住伸缩键目标设到限位端，松开停；红石只在强度变化时改目标（0–15 映射 0–N）；被挡住时停在原地并取消剩余行程。伸出段套筒只渲染、无碰撞。</p>
   </aside>
@@ -216,9 +216,9 @@ function updateCable(){
 const sections=new THREE.Group(),sleeves=new THREE.Group();boom.add(sections);boom.add(sleeves);
 
 const payload=new THREE.Group();boom.add(payload);
-const head=solid(1,1,1,0x5a5857);payload.add(head);
-const headCap=solid(1.04,0.18,1.04,0x3a393d);headCap.position.y=0.42;payload.add(headCap);
-const hang=new THREE.Group();payload.add(hang);  // the hook hangs plumb whatever the luff angle
+// boom head (吊臂头) is the payload level here: it rides the extension; its drum is the boom's cable anchor
+const head=buildModel(MODELS.head);head.rotation.y=-Math.PI/2;payload.add(head);
+const hang=new THREE.Group();hang.position.set(0.44,0.06,0);payload.add(hang);  // the hook hangs plumb whatever the luff angle
 const hookLine=solid(0.06,1.6,0.06,0x2f2e33);hookLine.position.set(0,-1.3,0);hang.add(hookLine);
 const hook=solid(0.45,0.35,0.45,0xc09a5a);hook.position.set(0,-2.25,0);hang.add(hook);
 const sub=new THREE.Group();sub.position.set(0,0.5,0);payload.add(sub);
@@ -237,7 +237,8 @@ function buildSections(){
     m.rotation.z=-Math.PI/2;            // model front (+Y) -> boom direction (+X)
     m.position.set(k,0,0);sections.add(m);
   }
-  boomSheave.clear();{const sm=buildModel(MODELS.sheave);sm.rotation.y=-Math.PI/2;boomSheave.add(sm);}boomSheave.position.set(S.n-1,1,0);sections.add(boomSheave);
+  // the boom's cable anchor is the boom head's drum centre (on the payload level, so it rides the extension)
+  boomSheave.position.set(0,0.06,0);payload.add(boomSheave);
   $('tgt').max=S.n;$('rN').textContent=S.n;$('obsD').max=Math.max(2,2*S.n+1);
   if(+$('obsD').value>+$('obsD').max)$('obsD').value=$('obsD').max;
 }
@@ -339,6 +340,7 @@ def main():
     tex["cable"] = "data:image/png;base64," + base64.b64encode((RES / "textures/block/crane_cable.png").read_bytes()).decode()
     models = {"hinge": json.loads((RES / "models/block/boom_luff_hinge.json").read_text(encoding="utf-8")),
               "sheave": json.loads((RES / "models/block/crane_cable_sheave.json").read_text(encoding="utf-8")),
+              "head": json.loads((RES / "models/block/crane_boom_head.json").read_text(encoding="utf-8")),
               "body": json.loads((RES / "models/block/telescopic_boom.json").read_text(encoding="utf-8")),
               "tip": json.loads((RES / "models/block/telescopic_boom_tip.json").read_text(encoding="utf-8"))}
     three = Path(a.three)

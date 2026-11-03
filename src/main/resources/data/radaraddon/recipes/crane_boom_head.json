@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "ISI",
+    "I I"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "radaraddon:crane_cable_sheave"
+    }
+  },
+  "result": {
+    "item": "radaraddon:crane_boom_head",
+    "count": 1
+  }
+}

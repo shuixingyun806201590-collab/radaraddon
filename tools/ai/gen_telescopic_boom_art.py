@@ -281,6 +281,42 @@ def sheave_model():
             "elements": els}
 
 
+def boom_head_model():
+    """Crane boom head, facing north (forward, -z): heavy side plates reaching forward, a big wound drum between them
+    near the front (an octagon from three boxes, centre y 9 / z 1, radius 5), a hood over it, axle bosses and bolts on
+    the plates, a small guide pulley behind, a base plate tying the plates together (user 11-03 reference)."""
+    pl, dr = "#plate", "#drum"
+    yc, zc = 9, 1
+    els = [_box("base", [2, 0, 2], [14, 2, 16], pl),
+           # side plates: a long lower body and a rounded front round the drum (two stepped boxes)
+           _box("plate west", [0, 1, 0], [2, 12, 16], pl),
+           _box("plate east", [14, 1, 0], [16, 12, 16], pl),
+           _box("plate west front", [0, 3, -4], [2, 15, 6], pl),
+           _box("plate east front", [14, 3, -4], [16, 15, 6], pl),
+           _box("plate west nose", [0, 5, -6], [2, 13, -4], pl),
+           _box("plate east nose", [14, 5, -6], [16, 13, -4], pl),
+           _box("drum a", [2, yc - 5, zc - 2], [14, yc + 5, zc + 2], dr),
+           _box("drum b", [2, yc - 4, zc - 4], [14, yc + 4, zc + 4], dr),
+           _box("drum c", [2, yc - 2, zc - 5], [14, yc + 2, zc + 5], dr),
+           # rounded hood over the drum: crown, two shoulders, front lip (open below for the hook rope)
+           _box("hood crown", [1, 15, -3], [15, 16, 5], pl),
+           _box("hood front shoulder", [1, 13, -5], [15, 15, -3], pl),
+           _box("hood back shoulder", [1, 13, 5], [15, 15, 7], pl),
+           _box("hood lip", [1, 10, -7], [15, 13, -5], pl),
+           _box("boss west", [-1, yc - 2, zc - 2], [0, yc + 2, zc + 2], pl),
+           _box("boss east", [16, yc - 2, zc - 2], [17, yc + 2, zc + 2], pl),
+           _box("pulley", [5, 3, 10], [11, 9, 14], dr)]
+    for side, x0, x1 in (("west", -1, 0), ("east", 16, 17)):
+        for i, (y, z) in enumerate(((3, 9), (11, 9), (3, 13), (11, 13))):
+            els.append(_box(f"bolt {side} {i}", [x0, y, z], [x1, y + 2, z + 2], pl))
+    return {"credit": "radaraddon PL-011 placeholder (tools/ai/gen_telescopic_boom_art.py)",
+            "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": "radaraddon:block/telescopic_boom_hinge_plate",
+                         "plate": "radaraddon:block/telescopic_boom_hinge_plate",
+                         "drum": "radaraddon:block/telescopic_boom_drum"},
+            "elements": els}
+
+
 def main():
     for old in ("side", "flange", "end", "sleeve"):
         p = TEX / f"telescopic_boom_{old}.png"
@@ -299,6 +335,12 @@ def main():
     rots = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270}}
     (MOD.parent / "blockstates" / "crane_cable_sheave.json").write_text(json.dumps(
         {"variants": {f"facing={d}": dict({"model": "radaraddon:block/crane_cable_sheave"}, **r) for d, r in rots.items()}},
+        indent=2) + "\n", encoding="utf-8")
+    (MOD / "block" / "crane_boom_head.json").write_text(json.dumps(boom_head_model(), indent=2) + "\n", encoding="utf-8")
+    (MOD / "item" / "crane_boom_head.json").write_text(
+        json.dumps({"parent": "radaraddon:block/crane_boom_head"}, indent=2) + "\n", encoding="utf-8")
+    (MOD.parent / "blockstates" / "crane_boom_head.json").write_text(json.dumps(
+        {"variants": {f"facing={d}": dict({"model": "radaraddon:block/crane_boom_head"}, **r) for d, r in rots.items()}},
         indent=2) + "\n", encoding="utf-8")
     (MOD / "block" / "boom_luff_hinge.json").write_text(json.dumps(hinge_model(), indent=2) + "\n", encoding="utf-8")
     (MOD / "item" / "boom_luff_hinge.json").write_text(

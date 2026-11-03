@@ -2430,5 +2430,7 @@
   "key.radaraddon.tel_luff_up": "Turret seat: luff boom up (hold)",
   "key.radaraddon.tel_luff_down": "Turret seat: luff boom down (hold)",
   "block.radaraddon.crane_cable_sheave": "Crane Cable Sheave",
-  "radaraddon.crane_cable_sheave.tooltip": "Put one on top of a mast and one at the boom's front. In an assembled turret structure the boom's sheave links itself to the nearest sheave on a level above and a steel cable is drawn between them, following luffing and slewing (visual; the luff hinge moves the boom)"
+  "radaraddon.crane_cable_sheave.tooltip": "Put one on top of a mast and one at the boom's front. In an assembled turret structure the boom's sheave links itself to the nearest sheave on a level above and a steel cable is drawn between them, following luffing and slewing (visual; the luff hinge moves the boom)",
+  "block.radaraddon.crane_boom_head": "Crane Boom Head",
+  "radaraddon.crane_boom_head.tooltip": "Goes at the very front of a boom, facing out along it: heavy side plates round a big rope drum under a hood. It is also a cable sheave and links itself to the mast top's sheave once assembled (on a telescopic boom, put it in front of the tip so it moves with the extension)"
 }

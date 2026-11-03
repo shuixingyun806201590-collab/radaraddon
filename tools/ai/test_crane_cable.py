@@ -137,5 +137,32 @@ for lang in ("zh_cn", "en_us"):
         check(k in d, f"{lang} {k}")
 check((ROOT / "docs/ai/previews/telescopic-boom/telescopic-boom-cable.png").exists(), "preview with mast and cable")
 
+# ---- boom head (吊臂头, user 11-03 reference) ----
+HEAD = (J / "crane/CraneBoomHeadBlock.java").read_text(encoding="utf-8")
+check("extends CraneCableSheaveBlock" in HEAD and "instanceof CraneCableSheaveBlock" in BLOCK,
+      "the boom head is a sheave: it links itself to the mast top like any sheave")
+check('"crane_boom_head", com.yourname.radaraddon.crane.CraneBoomHeadBlock::new' in MOD, "new block / item IDs")
+hm = json.loads((RES / "assets/radaraddon/models/block/crane_boom_head.json").read_text(encoding="utf-8"))
+names = [el["name"] for el in hm["elements"]]
+check(sum(n.startswith("drum") for n in names) == 3 and any(n.startswith("hood") for n in names)
+      and any(n.startswith("plate west") for n in names) and any(n.startswith("plate east") for n in names)
+      and "pulley" in names and any(n.startswith("bolt") for n in names),
+      "boom head model: side plates, big drum, rounded hood, guide pulley, bolts")
+check(all(-16 <= v <= 32 for el in hm["elements"] for v in el["from"] + el["to"])
+      and all(0 <= u <= 16 for el in hm["elements"] for fc in el["faces"].values() for u in fc["uv"]),
+      "boom head model inside Minecraft's ranges")
+check(not any(el["from"][1] < 9 and el["to"][1] > 3 and el["to"][2] <= -5 for el in hm["elements"]),
+      "open below the front of the drum (where the hook rope drops)")
+hb = json.loads((RES / "assets/radaraddon/blockstates/crane_boom_head.json").read_text(encoding="utf-8"))
+check(len(hb["variants"]) == 4, "boom head blockstate: 4 horizontal facings")
+for p in ("assets/radaraddon/models/item/crane_boom_head.json", "data/radaraddon/loot_tables/blocks/crane_boom_head.json",
+          "data/radaraddon/recipes/crane_boom_head.json"):
+    check((RES / p).exists(), "resource " + p)
+for lang in ("zh_cn", "en_us"):
+    d = json.loads((RES / f"assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))
+    for k in ("block.radaraddon.crane_boom_head", "radaraddon.crane_boom_head.tooltip"):
+        check(k in d, f"{lang} {k}")
+check((ROOT / "docs/ai/previews/telescopic-boom/telescopic-boom-head.png").exists(), "boom head preview")
+
 print(f"test_crane_cable: {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

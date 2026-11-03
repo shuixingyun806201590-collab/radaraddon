@@ -716,6 +716,13 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> TELESCOPIC_BOOM_ITEM = ITEMS.register(
       "telescopic_boom", () -> new BlockItem((Block)TELESCOPIC_BOOM.get(), new net.minecraft.world.item.Item.Properties())
    );
+   /** PL-011 (11-03): crane boom head (吊臂头) - the boom's front block, also a cable sheave. */
+   public static final RegistryObject<Block> CRANE_BOOM_HEAD = BLOCKS.register(
+      "crane_boom_head", com.yourname.radaraddon.crane.CraneBoomHeadBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_BOOM_HEAD_ITEM = ITEMS.register(
+      "crane_boom_head", () -> new BlockItem((Block)CRANE_BOOM_HEAD.get(), new net.minecraft.world.item.Item.Properties())
+   );
    /** PL-011 (11-03): crane cable sheave (拉索滑轮) - mast top / boom front; cables link themselves in a structure. */
    public static final RegistryObject<Block> CRANE_CABLE_SHEAVE = BLOCKS.register(
       "crane_cable_sheave", com.yourname.radaraddon.crane.CraneCableSheaveBlock::new
