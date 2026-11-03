@@ -28,3 +28,4 @@
 - AI 飞机 = 主船（TAOV 管理器）+ 襟翼/舵面/旋翼附属船。TAOV 血条只读 `effectiveMass(getShipOrGroundID())`，扣账却记在被打中的船 id → 打附属船的伤害进了没人读的账。
 - 改：`AiCombatMass.canonical` 在 OwnAirframe 组里找报过 `noteHpSpan` 的成员（即管理器所在船）记账；没报过就不猜。日志 `ai-combat-mass sub-ship A booked to ... B`。
 - 验证：`python tools/ai/test_ai_aircraft_hp.py`。
+- WP-1（探针 11-03）：防空弹空爆点在目标世界盒内时，`shipAt` 的世界盒兜底会给出船，`BlastWorldPoint` 再做一次船坞→世界换算，爆心被甩到 |p|≈2.68e7 → 白炸（30 发中 5 发）。现在只有落在该船船坞盒/坐标带内的点才换算。`test_blast_world_point.py`。
