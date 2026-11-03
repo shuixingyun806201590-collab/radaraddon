@@ -31,5 +31,7 @@ public final class GroundTacTestTank {
 	public double quietX, quietZ;
 	/** GV-16: since when / where the nav pilot has been following a route without the hull getting anywhere (−1 = moving or not routed). */
 	public long stillSince = -1;
+	/** GV-16: the nav failure last logged ("" = none now). */
+	public String lastNavFail = "";
 	public double stillX, stillZ;
 }

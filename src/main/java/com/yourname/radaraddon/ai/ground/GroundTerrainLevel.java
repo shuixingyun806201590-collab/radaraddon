@@ -27,7 +27,8 @@ import java.util.Map;
 /**
  * The game-side {@link GroundTerrain} of one world (GV-2; PL-007 invariant 3): reads only loaded chunks through
  * {@code getChunkNow} (never loads, never waits), answering UNKNOWN / NaN for everything else. Per column it takes the
- * MOTION_BLOCKING_NO_LEAVES heightmap top and reads a handful of block states around it:
+ * MOTION_BLOCKING_NO_LEAVES heightmap top (GV-16: or the floor under a thin overhang with the hull's headroom — the town tram's chain
+ * wires, {@link GroundColumnRead}) and reads a handful of block states around it:
  * <ul>
  * <li>water on top: class WATER, height = the floor's top face, depth = water blocks above it (lava / fire: LAVA);</li>
  * <li>a log column (trunk): TREE, height = the ground under the trunk; leaves or logs within the hull height above the top: TREE
@@ -65,6 +66,8 @@ public final class GroundTerrainLevel implements GroundTerrain {
 	private final TrackCrushBlock[] crushUp = new TrackCrushBlock[TrackCrush.COLUMN_MAX];
 	private final ServerLevel level;
 	private final Map<Long, Integer> versions = new HashMap<>();
+	/** GV-16: the surface under a thin overhang (tram wires over town streets), {@link GroundColumnRead}. */
+	private final GroundColumnRead column;
 	private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 	private int lastX = Integer.MIN_VALUE, lastZ = Integer.MIN_VALUE, lastClass;
 	private double lastHeight, lastDepth;
@@ -72,6 +75,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 	private GroundTerrainLevel(ServerLevel level) {
 		this.level = level;
 		this.crushLevel = new TrackCrushLevel(level);
+		this.column = new GroundColumnRead(level);
 	}
 
 	/** The terrain for a live server level; null for a FakeLevel or anything VS does not consider a live Minecraft level. */
@@ -130,6 +134,8 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		}
 		int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
 		int minY = level.getMinBuildHeight();
+		// GV-16: a chain / bars / lantern hanging over the street with the hull's headroom under it is not the ground (town tram wires)
+		top = column.surface(chunk, x, z, top, hullHeight);
 		if (top < minY) {
 			lastClass = GroundCell.UNKNOWN;
 			lastHeight = Double.NaN;
@@ -215,7 +221,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 	/** Top block y of the MOTION_BLOCKING_NO_LEAVES heightmap at a column; {@link Integer#MIN_VALUE} when its chunk is not loaded. */
 	private int topAt(int x, int z) {
 		LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-		return c == null ? Integer.MIN_VALUE : c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
+		return c == null ? Integer.MIN_VALUE : column.surface(c, x, z, c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15), hullHeight);
 	}
 
 	/**

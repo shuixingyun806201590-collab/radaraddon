@@ -565,6 +565,7 @@ public final class CampaignGroundTanks {
 	/** A ground point near (x, z) where the blueprint fits (air, plants, an old T-72 wreck), dry, away from other tanks; null = none yet. */
 	@Nullable
 	static Vec3 spot(ServerLevel l, GroundBlueprint bp, double x, double z) {
+		com.yourname.radaraddon.ai.ground.GroundColumnRead column = new com.yourname.radaraddon.ai.ground.GroundColumnRead(l);
 		for (int i = 0; i < RULES.spotCandidates(); i++) {
 			double[] off = RULES.spotOffset(i);
 			if (off == null) break;
@@ -572,6 +573,9 @@ public final class CampaignGroundTanks {
 			BlockPos col = BlockPos.containing(cx, 0, cz);
 			if (!CampaignChunks.loaded(l, col)) continue;
 			int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, col.getX(), col.getZ());
+			// GV-16: under a town tram wire the street is the ground, not the chain 7–8 above it
+			net.minecraft.world.level.chunk.LevelChunk ch = l.getChunkSource().getChunkNow(col.getX() >> 4, col.getZ() >> 4);
+			if (ch != null) top = column.surface(ch, col.getX(), col.getZ(), top - 1, 3) + 1;
 			BlockPos floor = new BlockPos(col.getX(), top - 1, col.getZ());
 			if (!l.getFluidState(floor).isEmpty() || !l.getFluidState(floor.above()).isEmpty()) continue;
 			Vec3 g = new Vec3(cx, top - 1, cz);

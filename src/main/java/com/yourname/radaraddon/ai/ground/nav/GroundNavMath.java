@@ -122,4 +122,11 @@ public final class GroundNavMath {
 		double d = Math.abs(dx * nx + dz * nz);
 		return d > ra + rb;
 	}
+
+	/** GV-16: {@code v} with one decimal ("3.8", "-0.5") for event text, without String.format (no locale, no allocation of a formatter). */
+	public static String tenths(double v) {
+		long t = Math.round(v * 10.0);
+		long a = Math.abs(t);
+		return (t < 0 ? "-" : "") + (a / 10) + "." + (a % 10);
+	}
 }

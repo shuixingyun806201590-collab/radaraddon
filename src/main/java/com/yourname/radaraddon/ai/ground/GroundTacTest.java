@@ -261,6 +261,13 @@ public final class GroundTacTest {
 				t.lastMode = mode;
 				RadarAddonMod.LOGGER.info("[GV-12] test tank ship {} ({}): {} — {} | {}", t.shipId, side(t), mode.label, t.unit.tac.order.why, t.unit.crew.status());
 			}
+			// GV-16: a nav failure once per new reason, with where (11-03: every town tank sat on "no path" and the log never said why)
+			String ev = t.unit.pilot.lastEvent;
+			if (ev != null && ev.startsWith("no path") && !ev.equals(t.lastNavFail)) {
+				RadarAddonMod.LOGGER.info("[GV-16] test tank ship {} ({}): {} at ({}, {}, {}) going to ({}, {}) | {}", t.shipId, side(t), ev, Math.round(t.x), Math.round(t.y),
+						Math.round(t.z), Math.round(t.unit.pilot.goalX), Math.round(t.unit.pilot.goalZ), t.unit.tac.order.why);
+			}
+			t.lastNavFail = ev != null && ev.startsWith("no path") ? ev : "";
 			// GV-16: routed (following / seeking) but the hull stayed within STILL_RADIUS for QUIET_TICKS → one line with the driver's own state
 			// (11-03: the wheeled IFV patrolled and took a goto for 3 min without moving, and the log said nothing about why)
 			int nm2 = t.unit.pilot.mode;

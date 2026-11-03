@@ -15,7 +15,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * GV-4 游戏侧视线（PL-007 不变量 3：只读已加载区块，不发票）：{@link #ground} = MOTION_BLOCKING 高度图顶（墙 / 树在内，经 {@code getChunkNow}，
- * 未加载 NaN）；{@link #rayClear} = 沿线每 4 格的区块都已加载（否则当挡住，不让 VS 的 clip 去加载区块）再做 COLLIDER / 无流体 clip。
+ * 未加载 NaN；GV-16：顶上是悬空的细东西——城镇电车的锁链接触网——且下面留 3 格以上净空时取下面的地面，{@link GroundColumnRead}）；{@link #rayClear} = 沿线每 4 格的区块都已加载（否则当挡住，不让 VS 的 clip 去加载区块）再做 COLLIDER / 无流体 clip。
  * 一世界一份；{@link #of} 对 FakeLevel 返回 null。主线程。顶层类。
  * <p>GV-5（GV-4 风险"VS 下 clip 打到本车"）：VS 的 clip 含船体方块。GV-5 每车 tick 前 {@link #own} 设本车船号与世界包围盒：射线起点先跳过
  * 本车盒（{@link GroundRayTrim#passT}），再命中本车 → 从命中点往前再 clip（最多 {@link GroundRayTrim#MAX_RETRIES} 次）；命中别的船且射线终点
@@ -31,8 +31,14 @@ public final class GroundTacSight implements GroundSight {
 	private double ox0, oy0, oz0, ox1, oy1, oz1;
 	private boolean ownBox;
 
+	/** GV-16: the ground under a thin overhang (tram wires 7–8 above town streets read as walls: "看不见" at 38 m). */
+	private final GroundColumnRead column;
+	/** Headroom (blocks) under a thin overhang for it not to count as the ground: the hull height of the nav terrain. */
+	static final int HEADROOM = 3;
+
 	private GroundTacSight(ServerLevel level) {
 		this.level = level;
+		this.column = new GroundColumnRead(level);
 	}
 
 	public static GroundTacSight of(ServerLevel level) {
@@ -60,7 +66,8 @@ public final class GroundTacSight implements GroundSight {
 		LevelChunk c = level.getChunkSource().getChunkNow(bx >> 4, bz >> 4);
 		if (c == null) return Double.NaN;
 		int top = c.getHeight(Heightmap.Types.MOTION_BLOCKING, bx & 15, bz & 15);
-		return top < level.getMinBuildHeight() ? Double.NaN : top + 1.0;
+		if (top < level.getMinBuildHeight()) return Double.NaN;
+		return column.surface(c, bx, bz, top, HEADROOM) + 1.0;
 	}
 
 	@Override

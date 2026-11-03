@@ -40,3 +40,12 @@
 ## 5 结果
 - 离线（`feat/gv8-turret-assemble@70f17db6` 起三笔）：`test_ground_blueprint` 114 项 + 变异 28/28；`test_ground_ai` 288；`test_ground_tac` 774；`test_ground_campaign` 126；`test_ground_chain` 238；`test_ground_nav` 60/60（第一次 p50 耗时门 1.024 ms 超 1 ms，寻路未改，重跑过）；`test_ground_gunnery` 95/96，唯一失败 `static:tel-untouched` 是整合分支后加的 Norden 文件、10b 轮已有、与本卡无关。javac：改动文件无新错误。运行待验，未部署。
 - 未解决：`MixinAIManagerCombatMass` 为何没给地面池船报血条（TAOV 侧没按扣账击沉）；`VsPhysics.mass` 100 t 默认值影响全模组（另立卡）；轮式车"不动"根因待新日志；T-72"进射击位 6 m"等 25 s 不到位待新日志。
+
+## 6 GV-16c 城镇里所有车都不动（用户 11-03 第二轮日志）
+- 证据：`851aabb2-latest.log` 20:24–20:28，测试车都刷在战役测试城镇（801, −872，`城镇建成：187418 格`）里。T-72 两辆相距 38 m，每 15 s 一行"导航 5（失败）… 开火闸 看不见 | 15 s 内移动 0–4 m，导航事件 no path"；轮式车巡逻、goto 都没动。
+- 根因：城镇电车（integrate `CityPlanner.tramAlong`）在两条轨道上方 7 格各挂一条顺街锁链，每 12 格还有一条离地 8 格、横跨整条街的锁链。锁链挡运动，算进 `MOTION_BLOCKING(_NO_LEAVES)` 高度图。寻路地形 `GroundTerrainLevel` 和视线 `GroundTacSight.ground` 都拿高度图顶当地面，街道就成了一道道 7–8 m 的墙：起点 6 格内没有够宽的格子 → NO_PATH，视线也被"墙"挡住。
+- 修法：纯规则 `nav/GroundColumnFloor.depth`：顶上是 ≤2 层细东西（锁链 / 铁栏杆 / 灯笼 / 半砖，栅栏、墙、门、整块不算）、下面 ≥3 格无碰撞净空、再下面有地面时，取下面的地面；整块桥面、矮顶、半砖路面不变。游戏侧 `GroundColumnRead` 读列（普通列只多读 0 次，半砖路面 2 次），地形、视线、战役刷车点共用。
+- 诊断：`GroundNavSearch.startBlocked/startClear8`；导航事件写明 `no path: no room at start (widest x m, needs y m within 6 m)` 或 `nothing nearer the goal reachable`；`GroundTacTest` 每种新原因打一行 `[GV-16] … no path … at (x, y, z)`。
+- 测试：`test_ground_nav` 加 11 个 `column floor` 单元（接触线、横线、两层、水上、半砖路、矮顶、整块桥面、灯笼杆、三层太厚、扫不到地面、净空刚好）。
+- 未验：实机城镇里能不能开起来（街上还有路灯杆、电车站等真障碍，9 格车行道对 5 格宽 T-72 的净空要求 3.75 m 够不够，要看新日志里的 `widest`）。
+

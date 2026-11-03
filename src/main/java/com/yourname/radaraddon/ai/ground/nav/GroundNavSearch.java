@@ -66,6 +66,12 @@ public final class GroundNavSearch {
 	private GroundNavChunk lastChunk;
 	/** Ticks spent per phase (PREP, ABSTRACT, FINE, PULL) of the current search, for the report. */
 	public final int[] phaseTicks = new int[5];
+	/**
+	 * GV-16: the last search ended NO_PATH because no cell within 6 of the start had the hull's clearance; then {@link #startClear8} is the
+	 * widest clearance found there (1/8 m units, −1 = not derived). The in-game "no path" line says which (11-03: every town tank "no path").
+	 */
+	public boolean startBlocked;
+	public int startClear8 = -1;
 
 	public GroundNavSearch(GroundNavMap map) {
 		this.map = map;
@@ -184,7 +190,10 @@ public final class GroundNavSearch {
 			boolean a = map.ensureDerivedAround(startX, startZ, 1, budget);
 			boolean b = map.ensureDerivedAround(askedX, askedZ, 1, budget);
 			if (!a || !b) return false;
+			startBlocked = false;
 			if (!snap(sx, sz, 6)) {
+				startBlocked = true;
+				startClear8 = widest(sx, sz, 6);
 				finishNoPath();
 				return false;
 			}
@@ -241,6 +250,18 @@ public final class GroundNavSearch {
 
 	private int snapX, snapZ, abstractCap, corridorRing = 1, corridorEnd = -1;
 	private boolean abstractUsed, widened;
+
+	/** Widest clearance (1/8 m) of the cells within Chebyshev {@code radius} of (x, z); −1 when none is derived. */
+	private int widest(int x, int z, int radius) {
+		int best = -1;
+		for (int dz = -radius; dz <= radius; dz++) {
+			for (int dx = -radius; dx <= radius; dx++) {
+				int e = map.clear8At(x + dx + 0.5, z + dz + 0.5);
+				if (e > best) best = e;
+			}
+		}
+		return best;
+	}
 
 	/** Nearest cell (ring search by Chebyshev radius, then by true distance) with the hull's clearance into snapX / snapZ; false when none. */
 	private boolean snap(int x, int z, int radius) {
