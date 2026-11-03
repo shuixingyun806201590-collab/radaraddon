@@ -48,4 +48,6 @@
 - 诊断：`GroundNavSearch.startBlocked/startClear8`；导航事件写明 `no path: no room at start (widest x m, needs y m within 6 m)` 或 `nothing nearer the goal reachable`；`GroundTacTest` 每种新原因打一行 `[GV-16] … no path … at (x, y, z)`。
 - 测试：`test_ground_nav` 加 11 个 `column floor` 单元（接触线、横线、两层、水上、半砖路、矮顶、整块桥面、灯笼杆、三层太厚、扫不到地面、净空刚好）。
 - 未验：实机城镇里能不能开起来（街上还有路灯杆、电车站等真障碍，9 格车行道对 5 格宽 T-72 的净空要求 3.75 m 够不够，要看新日志里的 `widest`）。
+- 其他环境（用户："还需要进一步考虑其他环境"）：对照 integrate 的城镇 / 道路生成器逐类查。道路装饰全在车道外；雨棚只在人行道、吊车缆绳在港区；城镇街道上方只有电车线。另修一处通用问题：车自己的地面高度（眼高 / 炮高 / 乘员打烟高度）原来直接取视线高度图（含树叶），车停在树冠下、桥下、隧道里会站到树顶 / 桥面 / 山顶上；改为 `GroundLos.ownGround`：读数高于车身中心就用车身 y − 1（`GroundPlanner` / `GroundTactician` / `GroundTacCrew`）。
+- 不在本分支做：道路隧道（地形图每列一层，要道路生成器给隧道路面高度，本分支没有隧道代码，已提另一任务）；堡垒废墟城门过梁（整块，仍是障碍）；地面上的静止 VS 船 / 残骸不在地形图里（只有测试车之间互相避让）。
 

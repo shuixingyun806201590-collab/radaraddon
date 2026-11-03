@@ -64,8 +64,7 @@ public final class GroundTactician {
 		p.navDriving = nav.driving();
 		boolean planned = false;
 		if (now - memory.lastSenseTick >= rules.sensePeriod && Math.floorMod(now + id, rules.sensePeriod) == 0 || memory.lastSenseTick == Long.MIN_VALUE) {
-			double g = sight.ground(p.x, p.z);
-			double eyeY = (Double.isNaN(g) ? p.y - 1.0 : g) + rules.eyeHeight;
+			double eyeY = GroundLos.ownGround(sight, p.x, p.y, p.z) + rules.eyeHeight;   // GV-16: under a tree the eye is not over the canopy
 			// GV-14: the crew sees along the turret (gunner), the commander's look and the hull (driver)
 			sense.tick(memory, now, p.x, eyeY, p.z, p.heading, gun.heading(), obs, nObs, sight, budget);
 			if (net != null) {

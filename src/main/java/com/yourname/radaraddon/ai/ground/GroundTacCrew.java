@@ -50,8 +50,7 @@ public final class GroundTacCrew implements GroundCrewPort {
 		this.rules = rules;
 		this.x = x;
 		this.z = z;
-		double g = sight == null ? Double.NaN : sight.ground(x, z);
-		this.groundY = Double.isNaN(g) ? y - 1.0 : g;
+		this.groundY = com.yourname.radaraddon.ai.ground.tac.GroundLos.ownGround(sight, x, y, z);   // GV-16: not a canopy / bridge over the hull
 		Object ship = VsPhysics.shipById(level, shipId);
 		net.minecraft.world.phys.AABB box = VsPhysics.worldBounds(ship);
 		this.topY = box == null ? groundY + 2.7 : box.maxY;
