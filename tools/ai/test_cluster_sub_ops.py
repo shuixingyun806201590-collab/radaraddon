@@ -73,7 +73,12 @@ STUBS = {
  public class VsPhysics {public static boolean transform=true;private static final Object SHIP=new Object();
  public static Object shipAt(Level l,BlockPos p){return p.x()>=28000000&&p.x()<28000016&&p.z()>=28000000&&p.z()<28000016?SHIP:null;}
  public static long shipId(Object s){return 7;} public static Vec3 pointToWorld(Object s,Vec3 p,boolean render){
- if(!transform)return null;return new Vec3(100-(p.z-28000000),80+(p.y-40),-40+(p.x-28000000));}}''',
+ if(!transform)return null;return new Vec3(100-(p.z-28000000),80+(p.y-40),-40+(p.x-28000000));}
+ public static net.minecraft.world.phys.AABB localBounds(Object s){return null;}}''',
+ 'net/minecraft/world/phys/AABB.java': '''package net.minecraft.world.phys;public class AABB {public AABB inflate(double r){return this;} public boolean contains(Vec3 p){return false;}}''',
+ # WP-1: BlastWorldPoint only converts points in the ship's shipyard (box, else the claim band) and logs a kept one.
+ PACKAGE+'vs2/ShipyardBand.java': '''package com.yourname.radaraddon.vs2;public final class ShipyardBand {public static boolean maybeShipyardBlock(int x,int z){return Math.abs(x)>1000000||Math.abs(z)>1000000;}}''',
+ PACKAGE+'destruction/TerminalDiag.java': '''package com.yourname.radaraddon.destruction;public final class TerminalDiag {public static void note(String k,String t){}}''',
  PACKAGE+'munitions/WeaponFxGate.java': '''package com.yourname.radaraddon.munitions;import net.minecraft.world.entity.Entity;
  public class WeaponFxGate {public static boolean skipForeign(Entity e){return e!=null&&e.foreign;}}''',
  PACKAGE+'munitions/TestReceipts.java': '''package com.yourname.radaraddon.munitions;import net.minecraft.world.phys.Vec3;
