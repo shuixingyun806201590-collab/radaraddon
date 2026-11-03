@@ -32,6 +32,14 @@ public final class RoadSection {
         // sample is nearest (lowest lateral, ties to the lower section index), the same answer from every section of the road.
         Map<Long, int[]> best = owners(line, section, cols, p);
         boolean own = !p.mut(RoadParams.MUT_SECTION_OVERLAP), steps = !p.mut(RoadParams.MUT_OVERHANG);
+        // RD-8 (user 11-03 "把路口两条路高度不同的台阶也做了"): where the hard widths of two roads meet, one of them lays the column
+        // ({@link RoadLevels#rank}: a lane before a shoulder, then the nearer centerline, then the lower edge id), so each junction
+        // column ends at one road's height whatever the build order and step slabs are placed across the seam too. The other road
+        // leaves the column alone once the winner's section is done; until then it lays it itself (provisional, no slab) and the
+        // winner replaces it later: a junction never waits on a road that may yet be re-planned elsewhere.
+        boolean merge = !p.mut(RoadParams.MUT_NO_JUNCTION_MERGE);
+        int self = ground.edge();
+        long[] near = new long[8];
         // RD-3 tunnels: a ground sample with tunnelCover blocks of earth over its clearance (majority of 5 samples, so the bore does not
         // flicker); the first and last tunnel samples carry the portal
         boolean[] tun = new boolean[to - from + 4];
@@ -45,15 +53,33 @@ public final class RoadSection {
             if (own && best.get(key(x, z))[6] != section) continue;   // a neighbouring section lays this column
             byte k = (byte) c[2];
             int i = c[3];
-            int fr = ground.floor(x, z);
             boolean elevated = RoadKind.elevated(k);
             int hard = elevated ? hw + 3 : hw + sh;
+            // RD-8: another road's hard width covers this column within clearance of this road's height: the better-ranked road
+            // lays it. "last": this road holds it once every road is built; "over": the top body block of a column another road
+            // laid here first (cleared away even where the ground probe still reads air: offline the scene does not know it)
+            boolean last = true;
+            int over = Integer.MIN_VALUE;
+            if (merge && lateral <= hard) {
+                long me = RoadLevels.rank(drivable(c, hw), lateral, self);
+                boolean yield = false;
+                for (int j = 0, nn = ground.others(x, z, near); j < nn; j++) {
+                    int oy = RoadLevels.y(near[j]);
+                    if (Math.abs(oy - y) > p.clearance) continue;   // far above or below (a deck over the road): both stand
+                    if (RoadLevels.rank(near[j], p) < me) { last = false; yield |= RoadLevels.built(near[j]); }
+                    else over = Math.max(over, oy - 1);
+                }
+                if (yield) continue;   // the winner's section is done: its column stands here
+            }
+            int fr = ground.floor(x, z);
             int top = Math.max(y + p.clearance - 1, elevated ? y : Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax)));
             int m = i % ps;
             // RD-7: a half slab on the low side of a one-block step between two drivable columns of this road (a bridge deck and its
-            // ramps included), decided column by column instead of from the samples on either side; not where another road's hard
-            // width covers either column (a junction: that road lays or clears the same blocks at its own height)
-            boolean slab = steps && !p.mut(RoadParams.MUT_SAMPLE_STEPS) && drivable(c, hw) && !ground.otherHard(x, z) && rises(best, x, z, y, hw, ground);
+            // ramps included), decided column by column instead of from the samples on either side. RD-8: also across a junction
+            // seam, against whichever road holds the neighbouring column in the end; a column held only provisionally gets none.
+            // (The mutation: RD-7's junctions, no slab where another road's hard width covers either column.)
+            boolean slab = steps && !p.mut(RoadParams.MUT_SAMPLE_STEPS) && drivable(c, hw)
+                    && (merge ? last && rises(best, x, z, y, p, ground, self, near) : !ground.otherHard(x, z) && rises(best, x, z, y, hw, ground));
             if (!elevated && i - from + 2 >= 0 && i - from + 2 < tun.length && tun[i - from + 2]) {
                 boolean portal = i - from + 1 < 0 || !tun[i - from + 1] || i - from + 3 >= tun.length || !tun[i - from + 3];
                 cnt[0] = n;
@@ -148,7 +174,7 @@ public final class RoadSection {
                     for (int yy = y; yy <= top; yy++) {
                         cls = ground.classify(x, yy, z);
                         if (cls == RoadGroundProbe.KEEP) return false;
-                        if (cls != RoadGroundProbe.AIR) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
+                        if (cls != RoadGroundProbe.AIR || yy <= over) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
                     }
                     if (slab) buf = add(buf, n++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
                     if (tr && spanPos(i, rn, p.trussSpan) % 8 == 4) buf = add(buf, n++, x, y + trussHeight(spanPos(i, rn, p.trussSpan), p.trussSpan), z, RoadKind.OP_TRUSS_CHORD, lateral); // overhead bracing
@@ -162,7 +188,7 @@ public final class RoadSection {
                 for (int yy = y; yy <= top; yy++) {
                     int cls = ground.classify(x, yy, z);
                     if (cls == RoadGroundProbe.KEEP) return false;
-                    if (cls != RoadGroundProbe.AIR) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
+                    if (cls != RoadGroundProbe.AIR || yy <= over) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
                 }
                 if (elevated) {
                     buf = add(buf, n++, x, y - 1, z, RoadKind.OP_DECK, lateral);
@@ -200,7 +226,7 @@ public final class RoadSection {
                 for (int yy = y; yy <= shoulderTop; yy++) {
                     int cls = ground.classify(x, yy, z);
                     if (cls == RoadGroundProbe.KEEP) return false;
-                    if (cls == RoadGroundProbe.PLANT || (cls == RoadGroundProbe.NATURAL && (yy == y || !one))) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
+                    if (cls == RoadGroundProbe.PLANT || (cls == RoadGroundProbe.NATURAL && (yy == y || !one)) || (cls == RoadGroundProbe.AIR && yy <= over)) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
                 }
                 if (fr <= y) {
                     int fillHeight = y - 1 - fr;
@@ -304,13 +330,18 @@ public final class RoadSection {
      */
     static Map<Long, int[]> cachedColumns(RoadLine line, int section, RoadParams p) {
         RoadColumnCache c = COLUMNS.get();
-        long sig = p.halfWidth | (long) p.shoulders() << 8 | (long) p.treeReach << 16 | (long) p.cutWiden << 24 | (long) p.batterCols() << 32
-                | (p.mut(RoadParams.MUT_NO_TREE) ? 1L << 48 : 0) | (p.mut(RoadParams.MUT_NARROW) ? 1L << 49 : 0) | (p.mut(RoadParams.MUT_SHORT_BATTER) ? 1L << 50 : 0);
+        long sig = columnSig(p);
         for (int k = 0; k < RoadColumnCache.SIZE; k++) if (c.line[k] == line && c.section[k] == section && c.sig[k] == sig) return c.map[k];
         Map<Long, int[]> m = columns(line, section, p);
         c.line[c.next] = line; c.section[c.next] = section; c.sig[c.next] = sig; c.map[c.next] = m;
         c.next = (c.next + 1) % RoadColumnCache.SIZE;
         return m;
+    }
+
+    /** The parameters {@link #columns} depends on (RD-8: also the key of {@link RoadGraph#levels}). */
+    static long columnSig(RoadParams p) {
+        return p.halfWidth | (long) p.shoulders() << 8 | (long) p.treeReach << 16 | (long) p.cutWiden << 24 | (long) p.batterCols() << 32
+                | (p.mut(RoadParams.MUT_NO_TREE) ? 1L << 48 : 0) | (p.mut(RoadParams.MUT_NARROW) ? 1L << 49 : 0) | (p.mut(RoadParams.MUT_SHORT_BATTER) ? 1L << 50 : 0);
     }
 
     /** Top-level holder (project rule: data the tick path uses is a top-level class). */
@@ -362,8 +393,36 @@ public final class RoadSection {
         return c != null && c[0] <= (RoadKind.elevated((byte) c[2]) ? hw + 2 : hw);
     }
 
+    /**
+     * RD-8: a 4-neighbour of the column is drivable one block higher (pavement or deck top at y + 1) once every road is built: in
+     * the column laid there by this road or, at a junction, by the road that wins it ({@link RoadLevels#rank}; roads more than
+     * clearance above or below are not part of the junction). {@code buf} is scratch for {@link RoadGroundProbe#others}.
+     */
+    static boolean rises(Map<Long, int[]> best, int x, int z, int y, RoadParams p, RoadGroundProbe ground, int self, long[] buf) {
+        return higher(best, x + 1, z, y, p, ground, self, buf) || higher(best, x - 1, z, y, p, ground, self, buf)
+                || higher(best, x, z + 1, y, p, ground, self, buf) || higher(best, x, z - 1, y, p, ground, self, buf);
+    }
+
+    private static boolean higher(Map<Long, int[]> best, int nx, int nz, int y, RoadParams p, RoadGroundProbe ground, int self, long[] buf) {
+        int hw = p.halfWidth;
+        int[] c = best.get(key(nx, nz));
+        long win = Long.MAX_VALUE;
+        boolean up = false;
+        if (c != null && c[0] <= (RoadKind.elevated((byte) c[2]) ? hw + 3 : hw + p.shoulders()) && Math.abs(c[1] - y) <= p.clearance) {
+            win = RoadLevels.rank(drivable(c, hw), c[0], self);
+            up = drivable(c, hw) && c[1] == y + 1;
+        }
+        for (int j = 0, n = ground.others(nx, nz, buf); j < n; j++) {
+            int oy = RoadLevels.y(buf[j]);
+            if (Math.abs(oy - y) > p.clearance) continue;
+            long r = RoadLevels.rank(buf[j], p);
+            if (r < win) { win = r; up = RoadLevels.drivable(buf[j], p) && oy == y + 1; }
+        }
+        return up;
+    }
+
     /** RD-7: a 4-neighbour of the column is a drivable column of this road one block higher (pavement or deck top at y + 1) that no
-     *  other road covers. */
+     *  other road covers. Since RD-8 only the {@link RoadParams#MUT_NO_JUNCTION_MERGE} mutation. */
     static boolean rises(Map<Long, int[]> best, int x, int z, int y, int hw, RoadGroundProbe ground) {
         return higher(best, x + 1, z, y, hw, ground) || higher(best, x - 1, z, y, hw, ground) || higher(best, x, z + 1, y, hw, ground) || higher(best, x, z - 1, y, hw, ground);
     }

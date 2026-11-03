@@ -102,7 +102,7 @@ public final class CityChecks {
     static final java.util.Map<String, Integer> PROVINCE = java.util.Map.of("plain", 0, "hill", 1, "coast", 2, "riverside", 0, "mc-river", 1, "mc-river-hills", 2, "mc-coast", 0, "mc-hills", 1, "valley", 3);
     static final java.util.Map<String, String> KIND = java.util.Map.of("plain", "market", "hill", "fortress", "coast", "market", "riverside", "trade", "mc-river", "trade", "mc-river-hills", "trade", "mc-coast", "market", "mc-hills", "fortress", "valley", "industry");
     /** CITY-14 (user 11-03 "那就默认每个城都有个港口就行"): the towns on the sea - a harbour and a lighthouse besides their kind's works. */
-    static final java.util.Set<String> SEA = java.util.Set.of("coast", "mc-coast");
+    static final java.util.Set<String> SEA = java.util.Set.of("coast", "mc-coast", "mc-hills");   // CITY-16: mc-hills at radius 174 reaches the coast
 
     /** The towns' seed (dev: CITY_SEED gives another town on the same site). */
     static final long SEED = System.getenv("CITY_SEED") != null ? Long.parseLong(System.getenv("CITY_SEED")) : 1234;
@@ -204,9 +204,18 @@ public final class CityChecks {
      */
     static void fort(Scene s, CityParams p, CityPlan plan) {
         String n = s.name;
+        // the rim band the fort may stand in (CITY-16, radius 174 on mc-hills: the band runs up mountains too steep for any fort): its
+        // allowed directions (60 off the entry, 40 off the far side) and ground no rougher than the fort's 24 over 24 blocks
         java.util.List<Integer> band = new java.util.ArrayList<>();
         for (int x = s.cx - p.radius; x <= s.cx + p.radius; x += 3)
-            for (int z = s.cz - p.radius; z <= s.cz + p.radius; z += 3) { double d = Math.hypot(x - s.cx, z - s.cz); if (d >= p.radius - 28 && d <= p.radius && !s.wet(x, z)) band.add(s.ground(x, z)); }
+            for (int z = s.cz - p.radius; z <= s.cz + p.radius; z += 3) {
+                double d = Math.hypot(x - s.cx, z - s.cz), an = Math.atan2(z - s.cz, x - s.cx);
+                if (d < p.radius - 28 || d > p.radius || s.wet(x, z)) continue;
+                if (Math.abs(Math.IEEEremainder(an - s.entry, 2 * Math.PI)) < Math.toRadians(60) || Math.abs(Math.IEEEremainder(an - s.entry - Math.PI, 2 * Math.PI)) < Math.toRadians(40)) continue;
+                int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+                for (int i = -12; i <= 12; i += 6) for (int j = -12; j <= 12; j += 6) { int g = s.ground(x + i, z + j); lo = Math.min(lo, g); hi = Math.max(hi, g); }
+                if (hi - lo <= 24) band.add(s.ground(x, z));
+            }
         java.util.Collections.sort(band);
         int p75 = band.isEmpty() ? 0 : band.get(band.size() * 3 / 4);
         int onIt = 0, ring = 0, whole = 0, broken = 0, revet = 0;
@@ -371,6 +380,7 @@ public final class CityChecks {
     static void gates(Scene s, CityParams p, CityPlan plan) {
         String n = s.name;
         CityInteriorChecks.scene(n, plan);          // CITY-15: doors get through, stairs climb, turned houses have stairs and rooms
+        CityJoinChecks.gates(s, p, plan);           // CITY-16: streets joined with slabs and paving, no earth faces, no door over a drop
         check(!plan.streets.isEmpty() && plan.houses.size() >= (n.equals("plain") ? 20 : 8), n + ": a town (streets " + plan.streets.size() + ", houses " + plan.houses.size() + ")");
         // CITY-4 density (integration review: "a one-street village, far from the Rotterdam prototype"): closed blocks, terraces
         if (n.equals("plain")) {
@@ -615,12 +625,15 @@ public final class CityChecks {
     /**
      * CITY-2 siting on a 2400-block square zone: a rough west, a flat middle with a node in it, a flat coast in the east. The
      * site lies inside the inset border, outside the node's disc, on dry ground, prefers the flat coast, and is the same each time.
+     * CITY-16: the coast abreast of the node (inside its disc) is perfectly level, so a site that ignores the disc lands in it at
+     * any radius (with the radius at 120 the best of the slightly rough coast happened to lie clear of the disc anyway).
      */
     static void siting(CityParams p, boolean ignoreAvoid) {
         CityTerrain t = new CityTerrain() {
             public int ground(int x, int z) {
                 if (x > 2000) return 50;                                                     // the sea
                 if (x < 800) return 70 + (int) Math.round(18 * noise(x, z, 40, 9));          // rough hills
+                if (x > 1700 && Math.abs(z - 1200) < 300) return 70;                         // level coast abreast of the node
                 return 70 + (int) Math.round(2 * noise(x, z, 30, 9));                        // flat
             }
             public int water(int x, int z) { return ground(x, z) < 63 ? 63 : Integer.MIN_VALUE; }
@@ -725,8 +738,8 @@ public final class CityChecks {
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
         if (System.getenv("CITY_ONLY") != null) { System.out.println("production (some scenes): checks=" + checks + " failed=" + failed); System.exit(failed == 0 ? 0 : 1); }
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

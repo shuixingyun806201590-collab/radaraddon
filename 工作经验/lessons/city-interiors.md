@@ -2,7 +2,7 @@
 
 - 状态：离线全过（city_checks、city_felling_check、city_kit --check）；游戏端只编译检查了不依赖 Forge 的部分，实机待验
 - 检索词：`悬空树` `树冠` `门后堵墙` `楼梯卡墙` `斜房空壳` `内饰单一` `玩家方块`
-- 相关：[河城](city-river-towns.md)、[路台阶 RD-7](campaign-roads-rd7-steps.md)、卡 [CITY-15](../../docs/ai/tasks/2026-11-03-city15-interiors-trees.md)
+- 相关：[河城](city-river-towns.md)、[路台阶](campaign-roads-rd7-steps.md)、[衔接](city-joins.md)、卡 [CITY-15](../../docs/ai/tasks/2026-11-03-city15-interiors-trees.md)
 
 ## 根因
 - 悬空树：规划只把街上清到地面 +6，写方块又不通知邻居。树干下段没了，树冠和上段树干留在空中，树叶也不会自然腐烂。
@@ -31,7 +31,7 @@
 
 ## 无效试法
 - 只按日志区分规划块：原地已一样被"保留"的规划原木不进日志，会被当野树砍掉。保留的树方块也要记进日志。
-- 先摆家具再修楼梯：头顶的家具挡住楼梯，第二遍就把楼梯挪走了。
+- 先摆家具再修楼梯：家具挡头，第二遍把楼梯挪走。
 - 爬不上的楼梯直接拆：一下拆了 102 段，楼上全都上不去。
 
 ## 验证

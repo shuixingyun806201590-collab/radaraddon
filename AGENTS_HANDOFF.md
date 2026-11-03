@@ -39,7 +39,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 11-03 Claude：CITY-15/KD-1/GV-16/[PERF-2b](docs/ai/tasks/2026-11-03-perf2-spark-hotspots.md)已合，待验
+- 11-03 Claude：CITY-15/[16](docs/ai/tasks/2026-11-03-city16-joins-bigger.md)+RD-8/KD-1/GV-16/[PERF-2b](docs/ai/tasks/2026-11-03-perf2-spark-hotspots.md)已合，待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

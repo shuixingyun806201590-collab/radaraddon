@@ -2,8 +2,8 @@ package com.yourname.radaraddon.campaign.city;
 
 /** CITY-1 planner parameters (blocks). Streets that tanks use have a 9-wide carriageway (user 10-31: tanks need 8 or more). */
 public final class CityParams {
-    /** City radius round its centre. */
-    public int radius = 90;
+    /** City radius round its centre. CITY-16 (user 11-03 "城市还可以再大一点 反正一个世界就4个城市 一个城市就只花费了1分钟不到就生成完毕了"): 120, was 90. */
+    public int radius = 120;
     /** Carriageway half width (2 * 4 + 1 = 9) and pavement width each side, for main and side streets. */
     public int streetHalf = 4, pavement = 1;
     /** Longest climb a street may make: one block in four (tanks, as on the roads). */
@@ -48,7 +48,9 @@ public final class CityParams {
             /** CITY-15: a turned house's door on any front wall cell (a corner, a step of a slanting front): a wall behind it, a way round it. */
             MUT_CORNER_DOOR = 19,
             /** CITY-15: turned houses left as empty shells (floors but no stair, no furniture) and back doors kept onto walls. */
-            MUT_EMPTY_HOUSES = 20;
+            MUT_EMPTY_HOUSES = 20,
+            /** CITY-16: streets joined as laid - pockets of earth at junctions, rises without slabs, earth faces under raised streets and lots. */
+            MUT_ROUGH_JOINS = 21;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */

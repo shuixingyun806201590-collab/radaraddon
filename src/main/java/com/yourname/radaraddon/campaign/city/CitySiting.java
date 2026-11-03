@@ -42,7 +42,7 @@ public final class CitySiting {
     /**
      * CITY-8 (user 11-03 "海岸城和山地城太小了"): the town's radius for this site. A 7 x 7 sample grid over a disc 1.45 times the
      * base radius measures how much of it is dry and how rough it is; where water or slopes take ground, the town reaches further
-     * so its buildable area comes near a flat town of the base radius (up to 1.45 times the base, 130 for 90).
+     * so its buildable area comes near a flat town of the base radius (up to 1.45 times the base, 174 for 120).
      */
     public static int radius(CityTerrain t, int x, int z, int base) {
         double reach = base * MAX_GROWTH;
