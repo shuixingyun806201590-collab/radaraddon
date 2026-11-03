@@ -85,7 +85,7 @@ public class OrdinanceTelScreen extends AbstractContainerScreen<OrdinanceTelMenu
 		RadarWorkstationUi.drawMilFrame(g, leftPos, topPos, imageWidth, imageHeight);
 		boolean boom = menu.boom();
 		g.drawCenteredString(font, Component.translatable(boom ? "block.radaraddon.telescopic_boom"
-						: "block.radaraddon.ordinance_tel"),
+						: menu.luff() ? "block.radaraddon.boom_luff_hinge" : "block.radaraddon.ordinance_tel"),
 				leftPos + imageWidth / 2, topPos + 6, RadarWorkstationUi.MIL_PHOS);
 		if (boom) {
 			// PL-011: the same servo, in blocks
@@ -93,7 +93,8 @@ public class OrdinanceTelScreen extends AbstractContainerScreen<OrdinanceTelMenu
 							String.format("%.2f", menu.currentAngle())),
 					leftPos + 14, topPos + 22, RadarWorkstationUi.MIL_TEXT, false);
 		} else {
-			String axis = menu.yawAxis()
+			String axis = menu.luff() ? Component.translatable("gui.radaraddon.boom_luff_hinge.axis").getString()
+					: menu.yawAxis()
 					? Component.translatable("gui.radaraddon.ordinance_tel.axis_yaw").getString()
 					: Component.translatable("gui.radaraddon.ordinance_tel.axis_pitch").getString();
 			g.drawString(font, Component.translatable("gui.radaraddon.ordinance_tel.current",

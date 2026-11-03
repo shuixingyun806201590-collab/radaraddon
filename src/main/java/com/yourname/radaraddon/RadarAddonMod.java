@@ -716,6 +716,22 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> TELESCOPIC_BOOM_ITEM = ITEMS.register(
       "telescopic_boom", () -> new BlockItem((Block)TELESCOPIC_BOOM.get(), new net.minecraft.world.item.Item.Properties())
    );
+   /** PL-011 (11-03): boom luff hinge (变幅铰座) - raises / lowers a boom as a turning level that the aim never drives. */
+   public static final RegistryObject<Block> BOOM_LUFF_HINGE = BLOCKS.register(
+      "boom_luff_hinge", com.yourname.radaraddon.crane.BoomLuffHingeBlock::new
+   );
+   public static final RegistryObject<Item> BOOM_LUFF_HINGE_ITEM = ITEMS.register(
+      "boom_luff_hinge", () -> new BlockItem((Block)BOOM_LUFF_HINGE.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   /** Same settings holder as the boom (TelTarget / TelSlew / TelMin / TelMax), its own type. */
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.crane.TelescopicBoomBlockEntity>> BOOM_LUFF_HINGE_BE = BLOCK_ENTITIES.register(
+      "boom_luff_hinge",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.crane.TelescopicBoomBlockEntity(RadarAddonMod.BOOM_LUFF_HINGE_BE.get(), pos, state),
+               new Block[]{(Block)BOOM_LUFF_HINGE.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.crane.TelescopicBoomBlockEntity>> TELESCOPIC_BOOM_BE = BLOCK_ENTITIES.register(
       "telescopic_boom",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(

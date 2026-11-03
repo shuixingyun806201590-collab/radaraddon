@@ -25,6 +25,10 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 
 	private final BlockPos controllerPos;
 	private boolean yawAxis;
+	/** Luffing level (PL-011 boom luff hinge): turns about a horizontal axis like a nested TEL, never an aim axis. */
+	private boolean luff;
+	/** Luff defaults: limits (deg) and slew (deg/s), used while the hinge carries no saved values. */
+	public static final float LUFF_LIMIT = 80.0F, LUFF_SLEW = 15.0F;
 	/** Linear level (telescopic boom): direction of positive offset in the host frame; null for a turning level. */
 	@Nullable
 	private Direction travel;
@@ -140,6 +144,28 @@ public final class OrdinanceTelNestControl implements IControlContraption {
 		}
 		setLimits(min, max);
 		setSlew(slew);
+	}
+
+	/**
+	 * Turn this into a luffing level (boom luff hinge): a turning level that the aim never drives, only the GUI, CC and
+	 * the seat's luff keys. Also used when the client learns it late. Saved / synced values stay.
+	 */
+	public void makeLuff() {
+		if (luff) {
+			return;
+		}
+		luff = true;
+		yawAxis = false;
+		if (slew == OrdinanceTelBlockEntity.DEFAULT_SLEW_DPS) {
+			slew = LUFF_SLEW;
+		}
+		if (min == -180.0F && max == 180.0F) {
+			setLimits(-LUFF_LIMIT, LUFF_LIMIT);
+		}
+	}
+
+	public boolean luff() {
+		return luff;
 	}
 
 	@Nullable

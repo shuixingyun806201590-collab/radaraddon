@@ -2485,5 +2485,10 @@
   "gui.radaraddon.telescopic_boom.min": "最短伸出 格",
   "gui.radaraddon.telescopic_boom.max": "最长伸出 格",
   "key.radaraddon.tel_boom_out": "转台座椅：伸缩臂伸出（按住）",
-  "key.radaraddon.tel_boom_in": "转台座椅：伸缩臂收回（按住）"
+  "key.radaraddon.tel_boom_in": "转台座椅：伸缩臂收回（按住）",
+  "block.radaraddon.boom_luff_hinge": "变幅铰座",
+  "radaraddon.boom_luff_hinge.tooltip": "让吊臂上扬 / 下俯。装在模块化转台结构上，朝向那一面粘着的臂作为下一级，绕这条水平轴转。不跟瞄准走：GUI、CC 或座椅上按住 → 上扬、← 下俯",
+  "gui.radaraddon.boom_luff_hinge.axis": "变幅",
+  "key.radaraddon.tel_luff_up": "转台座椅：变幅上扬（按住）",
+  "key.radaraddon.tel_luff_down": "转台座椅：变幅下俯（按住）"
 }

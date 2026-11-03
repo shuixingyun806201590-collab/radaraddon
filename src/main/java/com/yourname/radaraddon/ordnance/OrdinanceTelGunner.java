@@ -29,6 +29,8 @@ public final class OrdinanceTelGunner {
     public static final int FIRE = 0, TAKE = 1, RELEASE = 2;
     /** Telescopic booms of the seated player's turret (PL-011, ext protocol 11): extend / retract while held, stop. */
     public static final int BOOM_OUT = 3, BOOM_IN = 4, BOOM_HOLD = 5;
+    /** Boom luff hinges of the seated player's turret (PL-011, ext protocol 12): raise / lower while held, stop. */
+    public static final int LUFF_UP = 6, LUFF_DOWN = 7, LUFF_HOLD = 8;
     /** No refresh from the held key for this long (lost packet, player gone): the booms stop. */
     static final long BOOM_TIMEOUT = 15L;
     /** Re-command only past this change, at most every AIM_GAP ticks (each command sends the TEL packet). */
@@ -42,6 +44,8 @@ public final class OrdinanceTelGunner {
     private static final WeakHashMap<OrdinanceTelBlockEntity, double[]> LAST_AIM = new WeakHashMap<>();
     /** Per TEL: tick of the last boom key command while the booms run on keys; absent when they are not. */
     private static final WeakHashMap<OrdinanceTelBlockEntity, Long> BOOM_KEY = new WeakHashMap<>();
+    /** Per TEL: tick of the last luff key command while the hinges run on keys. */
+    private static final WeakHashMap<OrdinanceTelBlockEntity, Long> LUFF_KEY = new WeakHashMap<>();
 
     /** The TEL's own contraption for a player's vehicle: the TEL itself or any level riding it. Both sides. */
     @Nullable
@@ -67,6 +71,11 @@ public final class OrdinanceTelGunner {
         if (boomAt != null && tel.getLevel().getGameTime() - boomAt > BOOM_TIMEOUT) {
             BOOM_KEY.remove(tel);
             OrdinanceTelNestOps.driveBooms(parent, 0);
+        }
+        Long luffAt = LUFF_KEY.get(tel);
+        if (luffAt != null && tel.getLevel().getGameTime() - luffAt > BOOM_TIMEOUT) {
+            LUFF_KEY.remove(tel);
+            OrdinanceTelNestOps.driveLuffs(parent, 0);
         }
         ServerPlayer gunner = gunner(parent);
         if (gunner == null) {
@@ -150,6 +159,22 @@ public final class OrdinanceTelGunner {
                 BOOM_KEY.remove(tel);
             } else {
                 BOOM_KEY.put(tel, p.level().getGameTime());
+            }
+            return;
+        }
+        if (action == LUFF_UP || action == LUFF_DOWN || action == LUFF_HOLD) {
+            // like the boom keys: not the aim, works released too, only the structure the sender rides
+            AbstractContraptionEntity root = root(p.getVehicle());
+            OrdinanceTelBlockEntity tel = root == null ? null : OrdinanceTelNestOps.primaryOf(root);
+            if (tel == null || !tel.taov$isAssembled()) {
+                return;
+            }
+            int dir = action == LUFF_UP ? 1 : action == LUFF_DOWN ? -1 : 0;
+            OrdinanceTelNestOps.driveLuffs(root, dir);
+            if (dir == 0) {
+                LUFF_KEY.remove(tel);
+            } else {
+                LUFF_KEY.put(tel, p.level().getGameTime());
             }
             return;
         }

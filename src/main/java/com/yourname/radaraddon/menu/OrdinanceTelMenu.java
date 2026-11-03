@@ -89,6 +89,11 @@ public class OrdinanceTelMenu extends AbstractContainerMenu {
 		return data.get(OrdinanceTelData.YAW_AXIS) == 2;
 	}
 
+	/** A boom luff hinge level (PL-011): degrees, shown as luffing. */
+	public boolean luff() {
+		return data.get(OrdinanceTelData.YAW_AXIS) == 3;
+	}
+
 	public static int packAngle(int base, float deg) {
 		int raw = Math.round(Mth.clamp(deg, -180.0F, 180.0F) * 10.0F) + 1800;
 		return base + Mth.clamp(raw, 0, 3600);

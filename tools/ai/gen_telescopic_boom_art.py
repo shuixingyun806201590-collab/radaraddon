@@ -104,6 +104,21 @@ def lug():
     return im
 
 
+def hinge_plate():
+    """Boom luff hinge plates (base and cheeks): flat steel, light top / left lip, shadowed bottom / right, a bolt in
+    each corner. Five colours."""
+    im = img(M3)
+    px = im.load()
+    for i in range(16):
+        px[i, 0] = px[i, 15] = px[0, i] = px[15, i] = OUT
+    for i in range(1, 15):
+        px[i, 1] = px[1, i] = L1
+        px[i, 14] = px[14, i] = D2
+    for (x, y) in ((3, 3), (12, 3), (3, 12), (12, 12)):
+        px[x, y] = RIV
+    return im
+
+
 def build():
     return {
         "chord": chord(M3, L1, D2, OUT, RIV, D1),
@@ -112,6 +127,7 @@ def build():
         "inner_lattice": lattice(M3, L1, D2, L1, B3),
         "tip": tip(),
         "lug": lug(),
+        "hinge_plate": hinge_plate(),
     }
 
 
@@ -180,6 +196,31 @@ def model(is_tip):
             "textures": tex, "elements": els}
 
 
+def hinge_model():
+    """Boom luff hinge, facing north (the boom side, z = 0): base plate, back and front cheeks, brass pin along the
+    hinge axis showing at the front."""
+    pl, lg = "#plate", "#pin"
+
+    def box(name, a, b, tex, uv_all=None):
+        faces = {}
+        for d in ("north", "south", "east", "west", "up", "down"):
+            faces[d] = f(tex, uv_all or [a[0] if d in ("north", "south", "up", "down") else a[2],
+                                          16 - b[1] if d not in ("up", "down") else a[2],
+                                          b[0] if d in ("north", "south", "up", "down") else b[2],
+                                          16 - a[1] if d not in ("up", "down") else b[2]])
+        return {"name": name, "from": a, "to": b, "faces": faces}
+    els = [box("base", [0, 0, 0], [16, 3, 16], pl),
+           box("back cheek", [2, 3, 12], [14, 14, 15], pl),
+           box("front cheek", [2, 3, 1], [14, 14, 4], pl),
+           box("pin", [6, 6, 0], [10, 10, 16], lg, [5, 5, 11, 11])]
+    return {"credit": "radaraddon PL-011 placeholder (tools/ai/gen_telescopic_boom_art.py)",
+            "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": "radaraddon:block/telescopic_boom_hinge_plate",
+                         "plate": "radaraddon:block/telescopic_boom_hinge_plate",
+                         "pin": "radaraddon:block/telescopic_boom_lug"},
+            "elements": els}
+
+
 def main():
     for old in ("side", "flange", "end", "sleeve"):
         p = TEX / f"telescopic_boom_{old}.png"
@@ -190,6 +231,14 @@ def main():
     for tip_ in (False, True):
         p = MOD / "block" / ("telescopic_boom_tip.json" if tip_ else "telescopic_boom.json")
         p.write_text(json.dumps(model(tip_), indent=2) + "\n", encoding="utf-8")
+    (MOD / "block" / "boom_luff_hinge.json").write_text(json.dumps(hinge_model(), indent=2) + "\n", encoding="utf-8")
+    (MOD / "item" / "boom_luff_hinge.json").write_text(
+        json.dumps({"parent": "radaraddon:block/boom_luff_hinge"}, indent=2) + "\n", encoding="utf-8")
+    bs = MOD.parent / "blockstates" / "boom_luff_hinge.json"
+    bs.write_text(json.dumps({"variants": {f"facing={d}": ({"model": "radaraddon:block/boom_luff_hinge", "y": y}
+                                                            if y else {"model": "radaraddon:block/boom_luff_hinge"})
+                                           for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}},
+                             indent=2) + "\n", encoding="utf-8")
     print("written")
 
 

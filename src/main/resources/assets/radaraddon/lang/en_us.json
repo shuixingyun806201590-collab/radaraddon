@@ -2423,5 +2423,10 @@
   "gui.radaraddon.telescopic_boom.min": "Min blocks",
   "gui.radaraddon.telescopic_boom.max": "Max blocks",
   "key.radaraddon.tel_boom_out": "Turret seat: extend booms (hold)",
-  "key.radaraddon.tel_boom_in": "Turret seat: retract booms (hold)"
+  "key.radaraddon.tel_boom_in": "Turret seat: retract booms (hold)",
+  "block.radaraddon.boom_luff_hinge": "Boom Luff Hinge",
+  "radaraddon.boom_luff_hinge.tooltip": "Raises / lowers a boom. On a modular turret structure, the boom glued to its facing side becomes the next level and turns about this horizontal axis. Not driven by the aim: GUI, CC or hold Right / Left on a seat",
+  "gui.radaraddon.boom_luff_hinge.axis": "luffing",
+  "key.radaraddon.tel_luff_up": "Turret seat: luff boom up (hold)",
+  "key.radaraddon.tel_luff_down": "Turret seat: luff boom down (hold)"
 }
