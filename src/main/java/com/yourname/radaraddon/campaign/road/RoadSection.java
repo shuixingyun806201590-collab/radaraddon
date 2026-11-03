@@ -24,43 +24,14 @@ public final class RoadSection {
         int hw = p.halfWidth, sh = p.shoulders();
         boolean trees = !p.mut(RoadParams.MUT_NO_TREE), lift = !p.mut(RoadParams.MUT_FLOATING_PLANTS), bat = !p.mut(RoadParams.MUT_NARROW);
         // column -> {lateral, y, kind, sampleIndex, x, z}
-        Map<Long, int[]> cols = new HashMap<>();
-        for (int i = from; i < to; i++) {
-            byte k = line.kind[i];
-            if (!RoadKind.built(k)) continue;
-            double nx = -line.dz[i], nz = line.dx[i];
-            // hard footprint: bridges 9-wide deck + a rail column each side, ground roads pavement + shoulders (RD-3: + verge);
-            // soft footprint beyond it (RD-3): stepped batter and felled trees, skipped column by column instead of blocking the section
-            int hard = RoadKind.elevated(k) ? hw + 3 : hw + sh;
-            int soft = hard + (RoadKind.elevated(k) ? (trees ? p.treeReach : 0) : Math.max(bat ? p.cutWiden + p.batterCols() : 0, trees ? p.treeReach : 0));
-            for (int l = -soft; l <= soft; l++) {
-                int x = (int) Math.round(line.x[i] + nx * l), z = (int) Math.round(line.z[i] + nz * l);
-                put(cols, x, z, Math.abs(l), line.y[i], k, i);
-            }
-        }
-        // close gaps on curves: a pavement column's 4-neighbours become at least shoulder; RD-3: on a bridge the whole deck (holes in
-        // the outer deck on curves, screenshot 10-30)
-        for (int[] c : cols.values().toArray(new int[0][])) {
-            if (c[0] > (RoadKind.elevated((byte) c[2]) ? hw + 2 : hw)) continue;
-            int x = c[4], z = c[5];
-            put(cols, x + 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
-            put(cols, x - 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
-            put(cols, x, z + 1, c[0] + 1, c[1], (byte) c[2], c[3]);
-            put(cols, x, z - 1, c[0] + 1, c[1], (byte) c[2], c[3]);
-        }
-        // RD-3 round 6 (screenshot: pillars left in a cut): rounded cross-sections of a diagonal road miss columns beyond the
-        // pavement too, and at a section end a far sample of the curve may hold a column with a big lateral: every column is at most
-        // its neighbour's lateral + 1 (two passes: steep diagonals miss two columns side by side)
-        for (int pass = 0; pass < 2 && !p.mut(RoadParams.MUT_SHORT_BATTER); pass++)
-            for (int[] c : cols.values().toArray(new int[0][])) {
-                if (c[0] <= hw || RoadKind.elevated((byte) c[2])) continue;
-                int x = c[4], z = c[5], l = c[0] + 1, y = c[1], i = c[3];
-                byte k = (byte) c[2];
-                put(cols, x + 1, z, l, y, k, i);
-                put(cols, x - 1, z, l, y, k, i);
-                put(cols, x, z + 1, l, y, k, i);
-                put(cols, x, z - 1, l, y, k, i);
-            }
+        Map<Long, int[]> cols = cachedColumns(line, section, p);
+        // RD-7 (user 11-03 screenshot: step slabs replaced by flowers, stray slabs on the grass, none where a bridge meets the road):
+        // the footprints of neighbouring sections overlap (soft columns reach 20 out, a section is 16 samples long) and the builder
+        // lays sections one after the other, so whichever came later overwrote the other's columns: a clear, a verge flower or
+        // topsoil over the slab, one sample's pavement over another's. Each column is now laid by one section only, the one whose
+        // sample is nearest (lowest lateral, ties to the lower section index), the same answer from every section of the road.
+        Map<Long, int[]> best = owners(line, section, cols, p);
+        boolean own = !p.mut(RoadParams.MUT_SECTION_OVERLAP), steps = !p.mut(RoadParams.MUT_OVERHANG);
         // RD-3 tunnels: a ground sample with tunnelCover blocks of earth over its clearance (majority of 5 samples, so the bore does not
         // flicker); the first and last tunnel samples carry the portal
         boolean[] tun = new boolean[to - from + 4];
@@ -71,6 +42,7 @@ public final class RoadSection {
         int ps = Math.max(4, p.pierSpacing);
         for (int[] c : cols.values()) {
             int lateral = c[0], y = c[1], x = c[4], z = c[5];
+            if (own && best.get(key(x, z))[6] != section) continue;   // a neighbouring section lays this column
             byte k = (byte) c[2];
             int i = c[3];
             int fr = ground.floor(x, z);
@@ -78,10 +50,14 @@ public final class RoadSection {
             int hard = elevated ? hw + 3 : hw + sh;
             int top = Math.max(y + p.clearance - 1, elevated ? y : Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax)));
             int m = i % ps;
+            // RD-7: a half slab on the low side of a one-block step between two drivable columns of this road (a bridge deck and its
+            // ramps included), decided column by column instead of from the samples on either side; not where another road's hard
+            // width covers either column (a junction: that road lays or clears the same blocks at its own height)
+            boolean slab = steps && !p.mut(RoadParams.MUT_SAMPLE_STEPS) && drivable(c, hw) && !ground.otherHard(x, z) && rises(best, x, z, y, hw, ground);
             if (!elevated && i - from + 2 >= 0 && i - from + 2 < tun.length && tun[i - from + 2]) {
                 boolean portal = i - from + 1 < 0 || !tun[i - from + 1] || i - from + 3 >= tun.length || !tun[i - from + 3];
                 cnt[0] = n;
-                buf = tunnel(x, y, z, fr, lateral, i, portal, p, ground, salt, buf, cnt, lift);
+                buf = tunnel(x, y, z, fr, lateral, i, portal, slab, p, ground, salt, buf, cnt, lift);
                 if (buf == null) return false;
                 n = cnt[0];
                 continue;
@@ -94,7 +70,10 @@ public final class RoadSection {
                 int cleared = Integer.MIN_VALUE; // highest y removed down to the real ground (plants on it go too)
                 int bank = Integer.MIN_VALUE;
                 boolean wall = false;
-                if (!elevated && bat && k2 <= p.cutWiden + p.batterCols()) {
+                // RD-7: on another road's pavement or shoulders (a junction) this road only fells trees: its batter, retaining wall,
+                // topsoil and verge plants dug into or grew on the other road's surface
+                boolean other = own && ground.otherHard(x, z);
+                if (!elevated && bat && !other && k2 <= p.cutWiden + p.batterCols()) {
                     // RD-3 round 9: at the foot of a deep cut a retaining wall stands behind the flat shelf, the batter starts on its top
                     int kk = k2 - p.cutWiden;
                     boolean retain = !p.mut(RoadParams.MUT_PLAIN) && kk >= 1 && fr - y > p.retainDepth;
@@ -171,6 +150,7 @@ public final class RoadSection {
                         if (cls == RoadGroundProbe.KEEP) return false;
                         if (cls != RoadGroundProbe.AIR) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
                     }
+                    if (slab) buf = add(buf, n++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
                     if (tr && spanPos(i, rn, p.trussSpan) % 8 == 4) buf = add(buf, n++, x, y + trussHeight(spanPos(i, rn, p.trussSpan), p.trussSpan), z, RoadKind.OP_TRUSS_CHORD, lateral); // overhead bracing
                     if (!tr && lateral == hw + 2 && (y - 2 - fr > p.abutment || ground.classify(x, y - 2, z) == RoadGroundProbe.FLUID || ground.classify(x, fr, z) == RoadGroundProbe.FLUID)) { // RD-3: cornice under the deck edge, its full back toward the road
                         cls = ground.classify(x, y - 2, z);
@@ -186,6 +166,7 @@ public final class RoadSection {
                 }
                 if (elevated) {
                     buf = add(buf, n++, x, y - 1, z, RoadKind.OP_DECK, lateral);
+                    if (slab) buf = add(buf, n++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
                     int[] rn = run(line, i);
                     if (truss(rn, p) && spanPos(i, rn, p.trussSpan) % 8 == 4) { // RD-3: truss cross beam over the road
                         int bh = y + trussHeight(spanPos(i, rn, p.trussSpan), p.trussSpan);
@@ -207,7 +188,7 @@ public final class RoadSection {
                     if (cls == RoadGroundProbe.KEEP) return false;
                     boolean edge = lateral == hw ? hash(x, z, salt) % 10 < 4 : lateral == hw - 1 && hash(x, z, salt) % 10 == 0;
                     buf = add(buf, n++, x, y - 1, z, pave(line, i, lateral, edge, p), lateral);
-                    if (step(line, i, y) && !p.mut(RoadParams.MUT_OVERHANG)) buf = add(buf, n++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
+                    if (p.mut(RoadParams.MUT_SAMPLE_STEPS) ? steps && step(line, i, y) : slab) buf = add(buf, n++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
                 }
                 if (lift && !elevated && top == fr - 1) { cnt[0] = n; buf = plants(ground, x, top + 1, z, buf, cnt, lateral); if (buf == null) return false; n = cnt[0]; }
                 if (trees) for (int yy = top + 1; yy <= y + p.treeHeight; yy++) if (ground.tree(x, yy, z)) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
@@ -266,6 +247,134 @@ public final class RoadSection {
         n = cnt[0];
         for (int k = 0; k < n; k++) out.op(buf[k * 5], buf[k * 5 + 1], buf[k * 5 + 2], buf[k * 5 + 3], buf[k * 5 + 4]);
         return true;
+    }
+
+    /**
+     * The columns one section lays: column -> {lateral, y, kind, sampleIndex, x, z}, each from the sample with the lowest lateral.
+     * Depends on that section's samples only (RD-7: every section of the road computes the same map for a neighbour).
+     */
+    static Map<Long, int[]> columns(RoadLine line, int section, RoadParams p) {
+        Map<Long, int[]> cols = new HashMap<>();
+        int from = section * SECTION, to = Math.min(line.n, from + SECTION);
+        int hw = p.halfWidth, sh = p.shoulders();
+        boolean trees = !p.mut(RoadParams.MUT_NO_TREE), bat = !p.mut(RoadParams.MUT_NARROW);
+        for (int i = Math.max(0, from); i < to; i++) {
+            byte k = line.kind[i];
+            if (!RoadKind.built(k)) continue;
+            double nx = -line.dz[i], nz = line.dx[i];
+            // hard footprint: bridges 9-wide deck + a rail column each side, ground roads pavement + shoulders (RD-3: + verge);
+            // soft footprint beyond it (RD-3): stepped batter and felled trees, skipped column by column instead of blocking the section
+            int hard = RoadKind.elevated(k) ? hw + 3 : hw + sh;
+            int soft = hard + (RoadKind.elevated(k) ? (trees ? p.treeReach : 0) : Math.max(bat ? p.cutWiden + p.batterCols() : 0, trees ? p.treeReach : 0));
+            for (int l = -soft; l <= soft; l++) {
+                int x = (int) Math.round(line.x[i] + nx * l), z = (int) Math.round(line.z[i] + nz * l);
+                put(cols, x, z, Math.abs(l), line.y[i], k, i);
+            }
+        }
+        // close gaps on curves: a pavement column's 4-neighbours become at least shoulder; RD-3: on a bridge the whole deck (holes in
+        // the outer deck on curves, screenshot 10-30)
+        for (int[] c : cols.values().toArray(new int[0][])) {
+            if (c[0] > (RoadKind.elevated((byte) c[2]) ? hw + 2 : hw)) continue;
+            int x = c[4], z = c[5];
+            put(cols, x + 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
+            put(cols, x - 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
+            put(cols, x, z + 1, c[0] + 1, c[1], (byte) c[2], c[3]);
+            put(cols, x, z - 1, c[0] + 1, c[1], (byte) c[2], c[3]);
+        }
+        // RD-3 round 6 (screenshot: pillars left in a cut): rounded cross-sections of a diagonal road miss columns beyond the
+        // pavement too, and at a section end a far sample of the curve may hold a column with a big lateral: every column is at most
+        // its neighbour's lateral + 1 (two passes: steep diagonals miss two columns side by side)
+        for (int pass = 0; pass < 2 && !p.mut(RoadParams.MUT_SHORT_BATTER); pass++)
+            for (int[] c : cols.values().toArray(new int[0][])) {
+                if (c[0] <= hw || RoadKind.elevated((byte) c[2])) continue;
+                int x = c[4], z = c[5], l = c[0] + 1, y = c[1], i = c[3];
+                byte k = (byte) c[2];
+                put(cols, x + 1, z, l, y, k, i);
+                put(cols, x - 1, z, l, y, k, i);
+                put(cols, x, z + 1, l, y, k, i);
+                put(cols, x, z - 1, l, y, k, i);
+            }
+        return cols;
+    }
+
+    /**
+     * RD-7: {@link #columns} through a small cache of the last maps built on this thread. Each section asks for its neighbours' maps
+     * as well (about six at 0.35 ms each); the builder and the verifier walk an edge's sections in order, so most are asked for
+     * again by the next section. Bounded (16 maps, about 1.5 MB); the maps are only read.
+     */
+    static Map<Long, int[]> cachedColumns(RoadLine line, int section, RoadParams p) {
+        RoadColumnCache c = COLUMNS.get();
+        long sig = p.halfWidth | (long) p.shoulders() << 8 | (long) p.treeReach << 16 | (long) p.cutWiden << 24 | (long) p.batterCols() << 32
+                | (p.mut(RoadParams.MUT_NO_TREE) ? 1L << 48 : 0) | (p.mut(RoadParams.MUT_NARROW) ? 1L << 49 : 0) | (p.mut(RoadParams.MUT_SHORT_BATTER) ? 1L << 50 : 0);
+        for (int k = 0; k < RoadColumnCache.SIZE; k++) if (c.line[k] == line && c.section[k] == section && c.sig[k] == sig) return c.map[k];
+        Map<Long, int[]> m = columns(line, section, p);
+        c.line[c.next] = line; c.section[c.next] = section; c.sig[c.next] = sig; c.map[c.next] = m;
+        c.next = (c.next + 1) % RoadColumnCache.SIZE;
+        return m;
+    }
+
+    /** Top-level holder (project rule: data the tick path uses is a top-level class). */
+    private static final ThreadLocal<RoadColumnCache> COLUMNS = ThreadLocal.withInitial(RoadColumnCache::new);
+
+    /** Farthest a section's column can lie from one of its samples (cross-section, curve-gap pass, two batter passes, rounding). */
+    static int columnReach(RoadParams p) {
+        int ground = p.halfWidth + p.shoulders() + Math.max(p.mut(RoadParams.MUT_NARROW) ? 0 : p.cutWiden + p.batterCols(), p.mut(RoadParams.MUT_NO_TREE) ? 0 : p.treeReach);
+        int deck = p.halfWidth + 3 + (p.mut(RoadParams.MUT_NO_TREE) ? 0 : p.treeReach);
+        return Math.max(ground, deck) + 4;
+    }
+
+    /**
+     * RD-7: per column of this section (and one column round it) the entry {lateral, y, kind, sampleIndex, x, z, section} of the
+     * section that lays it: the lowest lateral over every section of the line whose footprint can reach it (the neighbours; on a
+     * hairpin or where a ring road closes, sections further along too), ties to the lower section index. Geometry only (no ground
+     * probe), so each section gives the same answer for a shared column, whatever order the builder lays them in.
+     */
+    static Map<Long, int[]> owners(RoadLine line, int section, Map<Long, int[]> cols, RoadParams p) {
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+        for (int[] c : cols.values()) { minX = Math.min(minX, c[4]); maxX = Math.max(maxX, c[4]); minZ = Math.min(minZ, c[5]); maxZ = Math.max(maxZ, c[5]); }
+        Map<Long, int[]> best = new HashMap<>(cols.size() * 2);
+        if (cols.isEmpty()) return best;
+        minX--; maxX++; minZ--; maxZ++;   // the slab rule asks for the 4-neighbours of this section's columns
+        int r = columnReach(p), sections = line.sections(SECTION);
+        for (int t = 0; t < sections; t++) {
+            Map<Long, int[]> m = cols;
+            if (t != section) {
+                int sx0 = Integer.MAX_VALUE, sx1 = Integer.MIN_VALUE, sz0 = Integer.MAX_VALUE, sz1 = Integer.MIN_VALUE;
+                for (int i = t * SECTION, e = Math.min(line.n, i + SECTION); i < e; i++) {
+                    if (!RoadKind.built(line.kind[i])) continue;
+                    sx0 = Math.min(sx0, line.x[i]); sx1 = Math.max(sx1, line.x[i]); sz0 = Math.min(sz0, line.z[i]); sz1 = Math.max(sz1, line.z[i]);
+                }
+                if (sx0 == Integer.MAX_VALUE || sx0 - r > maxX || sx1 + r < minX || sz0 - r > maxZ || sz1 + r < minZ) continue;
+                m = cachedColumns(line, t, p);
+            }
+            for (int[] c : m.values()) {
+                if (c[4] < minX || c[4] > maxX || c[5] < minZ || c[5] > maxZ) continue;
+                long k = key(c[4], c[5]);
+                int[] b = best.get(k);
+                if (b == null || c[0] < b[0]) best.put(k, new int[]{c[0], c[1], c[2], c[3], c[4], c[5], t});
+            }
+        }
+        return best;
+    }
+
+    /** A column vehicles drive on: pavement of a ground road (tunnel bores included), a bridge deck between its rails. */
+    static boolean drivable(int[] c, int hw) {
+        return c != null && c[0] <= (RoadKind.elevated((byte) c[2]) ? hw + 2 : hw);
+    }
+
+    /** RD-7: a 4-neighbour of the column is a drivable column of this road one block higher (pavement or deck top at y + 1) that no
+     *  other road covers. */
+    static boolean rises(Map<Long, int[]> best, int x, int z, int y, int hw, RoadGroundProbe ground) {
+        return higher(best, x + 1, z, y, hw, ground) || higher(best, x - 1, z, y, hw, ground) || higher(best, x, z + 1, y, hw, ground) || higher(best, x, z - 1, y, hw, ground);
+    }
+
+    private static boolean higher(Map<Long, int[]> best, int nx, int nz, int y, int hw, RoadGroundProbe ground) {
+        int[] c = best.get(key(nx, nz));
+        return drivable(c, hw) && c[1] == y + 1 && !ground.otherHard(nx, nz);
+    }
+
+    static long key(int x, int z) {
+        return ((long) x << 32) ^ (z & 0xffffffffL);
     }
 
     /**
@@ -328,7 +437,8 @@ public final class RoadSection {
         return lateral == 0 && d > p.wildFrom ? RoadKind.OP_SURFACE_WILD : RoadKind.OP_SURFACE;
     }
 
-    /** RD-3: the pavement rises one block right after (or right before) sample i: its low side gets a half slab. */
+    /** RD-3: the pavement rises one block right after (or right before) sample i: its low side gets a half slab. Since RD-7 only the
+     *  {@link RoadParams#MUT_SAMPLE_STEPS} mutation (strays at the row's ends, none on diagonals or bridge ramps). */
     static boolean step(RoadLine line, int i, int y) {
         for (int j = i - 1; j <= i + 1; j += 2)
             if (j >= 0 && j < line.n && RoadKind.built(line.kind[j]) && !RoadKind.elevated(line.kind[j]) && line.y[j] == y + 1) return true;
@@ -369,9 +479,9 @@ public final class RoadSection {
      * RD-3: one column of a tunnel sample. Bore (pavement, shoulders and verge out to {@link RoadParams#boreHalf}, cleared to
      * {@link #bore}) with a lining block above it, side walls one column out, a lantern hanging from the crown every 12 samples; at a
      * portal sample a headwall up to y+10 three columns past the bore with a trim ring round the opening. Columns beyond are left
-     * alone (no batter or felling inside a hill).
+     * alone (no batter or felling inside a hill). {@code slab}: a pavement column on the low side of a step (RD-7).
      */
-    private static int[] tunnel(int x, int y, int z, int fr, int lateral, int i, boolean portal, RoadParams p, RoadGroundProbe ground, long salt, int[] buf, int[] cnt, boolean lift) {
+    private static int[] tunnel(int x, int y, int z, int fr, int lateral, int i, boolean portal, boolean slab, RoadParams p, RoadGroundProbe ground, long salt, int[] buf, int[] cnt, boolean lift) {
         int hw = p.halfWidth, half = p.boreHalf();
         if (lateral > (portal ? half + 3 : half + 1)) return buf;
         if (portal) {
@@ -386,6 +496,7 @@ public final class RoadSection {
                 else op = RoadKind.OP_PORTAL;
                 if (op >= 0) buf = add(buf, cnt[0]++, x, yy, z, op, lateral);
             }
+            if (slab) buf = add(buf, cnt[0]++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
             return buf;
         }
         if (lateral == half + 1) {
@@ -408,6 +519,7 @@ public final class RoadSection {
         if (lateral == 0 && i % 12 == 0) buf = add(buf, cnt[0]++, x, y + h - 1, z, RoadKind.OP_LIGHT, lateral);
         boolean edge = lateral == hw && hash(x, z, salt) % 10 < 4;
         buf = add(buf, cnt[0]++, x, y - 1, z, lateral <= hw ? (edge ? RoadKind.OP_SURFACE_EDGE : RoadKind.OP_SURFACE) : RoadKind.OP_SHOULDER, lateral); // a bore keeps one material
+        if (slab) buf = add(buf, cnt[0]++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
         return buf;
     }
 
@@ -504,7 +616,7 @@ public final class RoadSection {
     }
 
     private static void put(Map<Long, int[]> cols, int x, int z, int lateral, int y, byte kind, int i) {
-        long key = ((long) x << 32) ^ (z & 0xffffffffL);
+        long key = key(x, z);
         int[] c = cols.get(key);
         if (c == null) cols.put(key, new int[]{lateral, y, kind, i, x, z});
         else if (lateral < c[0]) { c[0] = lateral; c[1] = y; c[2] = kind; c[3] = i; }

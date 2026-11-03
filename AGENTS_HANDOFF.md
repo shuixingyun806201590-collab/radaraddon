@@ -26,7 +26,7 @@
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 履带 / Claude：[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)已合整合线，编译/实机待验。
 - GV 地面AI / Claude：GV-8–[16](docs/ai/tasks/2026-11-03-gv16-ifv-taov-hp.md)（含GV-10/11；16动AiCombatMass）已合整合线，实机待验。
-- 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、伸缩臂/变幅/拉索 BOOM-1/2、[BOOM-3吊钩](docs/ai/tasks/2026-11-03-crane-hook.md)、[KD-1动力驱动](docs/ai/tasks/2026-11-03-kinetic-drive.md)、城镇 CITY-6–14 已合整合线（ext13、event1），编译/实机待验
+- 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、伸缩臂/变幅/拉索 BOOM-1/2、[BOOM-3吊钩](docs/ai/tasks/2026-11-03-crane-hook.md)、[KD-1动力驱动](docs/ai/tasks/2026-11-03-kinetic-drive.md)、城镇 CITY-6–[15](docs/ai/tasks/2026-11-03-city15-interiors-trees.md)+RD-7 已合整合线（ext13、event1），编译/实机待验
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线
@@ -39,7 +39,7 @@
 任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
-- 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)履带已合待验
+- 11-03 Claude：CITY-15/KD-1/GV-16已合，实机待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

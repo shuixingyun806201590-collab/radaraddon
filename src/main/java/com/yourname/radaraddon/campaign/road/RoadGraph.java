@@ -107,31 +107,53 @@ public final class RoadGraph {
         int key = p.halfWidth * 64 + p.shoulders();
         if (hardMask != null && hardMaskHalf == key) return hardMask;
         RoadMask m = new RoadMask();
-        for (RoadEdge e : edges) {
-            if (!e.usable()) continue;
-            RoadLine line = RoadCenterline.build(e, p);
-            Map<Long, int[]> cols = new HashMap<>();   // column -> {lateral, hard, x, z}
-            ArrayDeque<int[]> work = new ArrayDeque<>();
-            for (int i = 0; i < line.n; i++) {
-                if (!RoadKind.built(line.kind[i])) continue;
-                int hard = RoadKind.elevated(line.kind[i]) ? p.halfWidth + 3 : p.halfWidth + p.shoulders();
-                double nx = -line.dz[i], nz = line.dx[i];
-                for (int l = -hard; l <= hard; l++)
-                    lower(cols, work, (int) Math.round(line.x[i] + nx * l), (int) Math.round(line.z[i] + nz * l), Math.abs(l), hard);
-            }
-            while (!work.isEmpty()) {
-                int[] c = work.poll();
-                if (c[0] >= c[1]) continue;
-                lower(cols, work, c[2] + 1, c[3], c[0] + 1, c[1]);
-                lower(cols, work, c[2] - 1, c[3], c[0] + 1, c[1]);
-                lower(cols, work, c[2], c[3] + 1, c[0] + 1, c[1]);
-                lower(cols, work, c[2], c[3] - 1, c[0] + 1, c[1]);
-            }
-            for (int[] c : cols.values()) if (c[0] <= c[1]) m.set(c[2], c[3]);
-        }
+        for (RoadEdge e : edges) if (e.usable()) m.addAll(hardOf(e, p));   // RD-7: the union of the per-edge masks, each rasterised once
         hardMask = m;
         hardMaskHalf = key;
         return m;
+    }
+
+    private RoadMask hardOf(RoadEdge e, RoadParams p) {
+        int key = p.halfWidth * 64 + p.shoulders();
+        if (hardOfKey != key) { hardOf.clear(); hardOfKey = key; }
+        return hardOf.computeIfAbsent(e.id, k -> { RoadMask m = new RoadMask(); hard(e, p, m); return m; });
+    }
+
+    private static void hard(RoadEdge e, RoadParams p, RoadMask m) {
+        RoadLine line = RoadCenterline.build(e, p);
+        Map<Long, int[]> cols = new HashMap<>();   // column -> {lateral, hard, x, z}
+        ArrayDeque<int[]> work = new ArrayDeque<>();
+        for (int i = 0; i < line.n; i++) {
+            if (!RoadKind.built(line.kind[i])) continue;
+            int hard = RoadKind.elevated(line.kind[i]) ? p.halfWidth + 3 : p.halfWidth + p.shoulders();
+            double nx = -line.dz[i], nz = line.dx[i];
+            for (int l = -hard; l <= hard; l++)
+                lower(cols, work, (int) Math.round(line.x[i] + nx * l), (int) Math.round(line.z[i] + nz * l), Math.abs(l), hard);
+        }
+        while (!work.isEmpty()) {
+            int[] c = work.poll();
+            if (c[0] >= c[1]) continue;
+            lower(cols, work, c[2] + 1, c[3], c[0] + 1, c[1]);
+            lower(cols, work, c[2] - 1, c[3], c[0] + 1, c[1]);
+            lower(cols, work, c[2], c[3] + 1, c[0] + 1, c[1]);
+            lower(cols, work, c[2], c[3] - 1, c[0] + 1, c[1]);
+        }
+        for (int[] c : cols.values()) if (c[0] <= c[1]) m.set(c[2], c[3]);
+    }
+
+    private final Map<Integer, RoadMask> hardOf = new HashMap<>();
+    private int hardOfKey = -1;
+
+    /**
+     * RD-7: the hard width ({@link #hardMask}) of every usable edge but {@code edgeId}, one mask per edge. At a junction one road's
+     * batter, topsoil and verge plants landed on the other's pavement and shoulders (in game: a flower where a step slab was). Its
+     * own hard width is no use here: {@link #hardMask} runs its gap closing to the fixpoint, a few columns wider than the sections
+     * lay, and those columns still need their batter. Cached per edge until invalidate() ({@link #hardMask} is their union).
+     */
+    public List<RoadMask> hardOfOthers(int edgeId, RoadParams p) {
+        List<RoadMask> out = new ArrayList<>();
+        for (RoadEdge e : edges) if (e.usable() && e.id != edgeId) out.add(hardOf(e, p));
+        return out;
     }
 
     private static void lower(Map<Long, int[]> cols, ArrayDeque<int[]> work, int x, int z, int lateral, int hard) {
@@ -170,6 +192,7 @@ public final class RoadGraph {
         blockMask = null;
         hardMask = null;
         paveOf.clear();
+        hardOf.clear();
     }
 
     public RoadGraph copy() {

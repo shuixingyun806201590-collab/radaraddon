@@ -7,3 +7,4 @@
 - 已合待验 / Claude 10-29/30：GAL-2、SH-3/4、VSR-1、[BLAST-6卡死](docs/ai/tasks/2026-10-30-blast6-destruction-wedge.md)、[LOG-1](docs/ai/tasks/2026-10-30-log1-server-log-errors.md)、GPT [武器气动100m/s](docs/ai/tasks/2026-10-30-weapon-aero-game-scale.md)；卡在 `docs/ai/tasks/2026-10-29/30-*`。
 - [WP-1](docs/ai/tasks/2026-10-31-wheel-perf.md)/[WD-1](docs/ai/tasks/2026-10-31-wheel-damage.md)/[TU-1](docs/ai/tasks/2026-10-31-wheel-tune.md)B分支待合
 - 11-03 移出最近结果：- 10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20+[BAL1](docs/ai/tasks/2026-10-29-bal1-player-missile-feel.md)玩家弹命中,已合,待验
+- 11-03 移出最近结果：- 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)履带已合待验

@@ -44,7 +44,11 @@ public final class CityParams {
             /** CITY-11: no identity - no walls, no signature landmark, no extra mills, no gasworks; the plain style everywhere. */
             MUT_NO_IDENTITY = 17,
             /** CITY-12: one skyline everywhere - the first design of every landmark, limes only. */
-            MUT_ONE_SKYLINE = 18;
+            MUT_ONE_SKYLINE = 18,
+            /** CITY-15: a turned house's door on any front wall cell (a corner, a step of a slanting front): a wall behind it, a way round it. */
+            MUT_CORNER_DOOR = 19,
+            /** CITY-15: turned houses left as empty shells (floors but no stair, no furniture) and back doors kept onto walls. */
+            MUT_EMPTY_HOUSES = 20;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */
