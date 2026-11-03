@@ -155,7 +155,7 @@ final class CampaignRoadJournal {
         loaded = true;
         Path f = file(l.getServer());
         if (!Files.isRegularFile(f)) return;
-        try (DataInputStream in = new DataInputStream(new GZIPInputStream(Files.newInputStream(f)))) {
+        try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new GZIPInputStream(Files.newInputStream(f), 1 << 16), 1 << 16))) {
             if (in.readInt() != MAGIC || in.readInt() != VERSION) throw new IOException("bad road journal header");
             int n = in.readInt();
             if (n < 0 || n > CAP) throw new IOException("road journal size " + n);
@@ -170,7 +170,7 @@ final class CampaignRoadJournal {
         try {
             Files.createDirectories(dir(server));
             if (placed.isEmpty()) { Files.deleteIfExists(file(server)); dirty = false; return; }
-            try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(Files.newOutputStream(file(server))))) {
+            try (DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(file(server)), 1 << 16), 1 << 16))) {
                 out.writeInt(MAGIC);
                 out.writeInt(VERSION);
                 out.writeInt(placed.size());

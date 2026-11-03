@@ -56,20 +56,9 @@ final class CampaignSight {
         return false;
     }
 
-    /** Every chunk the line crosses is loaded right now (sampled every PATH_STEP blocks plus the end). */
+    /** Every chunk the line crosses is loaded right now (exact chunk-grid walk; spark 11-03: 4-block samples missed corner chunks). */
     static boolean pathLoaded(ServerLevel l, Vec3 a, Vec3 b) {
-        double dx = b.x - a.x, dz = b.z - a.z, len = Math.sqrt(dx * dx + dz * dz);
-        int steps = Math.max(1, (int) Math.ceil(len / PATH_STEP));
-        long last = Long.MIN_VALUE;
-        for (int i = 0; i <= steps; i++) {
-            double f = (double) i / steps;
-            int cx = (int) Math.floor(a.x + dx * f) >> 4, cz = (int) Math.floor(a.z + dz * f) >> 4;
-            long key = ((long) cx << 32) ^ (cz & 0xffffffffL);
-            if (key == last) continue;
-            last = key;
-            if (l.getChunkSource().getChunkNow(cx, cz) == null) return false;
-        }
-        return true;
+        return com.yourname.radaraddon.ai.ground.ChunkLineLoaded.all(a.x, a.z, b.x, b.z, (cx, cz) -> l.getChunkSource().getChunkNow(cx, cz) != null);
     }
 
     static void clear() { CACHE.clear(); }
