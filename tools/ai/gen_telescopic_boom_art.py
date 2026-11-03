@@ -104,6 +104,46 @@ def lug():
     return im
 
 
+def hinge_plate():
+    """Boom luff hinge plates (base and cheeks): flat steel, light top / left lip, shadowed bottom / right, a bolt in
+    each corner. Five colours."""
+    im = img(M3)
+    px = im.load()
+    for i in range(16):
+        px[i, 0] = px[i, 15] = px[0, i] = px[15, i] = OUT
+    for i in range(1, 15):
+        px[i, 1] = px[1, i] = L1
+        px[i, 14] = px[14, i] = D2
+    for (x, y) in ((3, 3), (12, 3), (3, 12), (12, 12)):
+        px[x, y] = RIV
+    return im
+
+
+def cable():
+    """Steel wire rope along v: dark core with a light strand twisting across it every 4 rows. Four colours."""
+    im = img(D1)
+    px = im.load()
+    for y in range(16):
+        for x in range(16):
+            k = (x + y) % 4
+            px[x, y] = L1 if k == 0 else M2 if k == 1 else D1 if k == 2 else OUT
+    return im
+
+
+def drum():
+    """Iron wire drum (user 11-03: iron colour): wound rope as grooves across the drum - light ridge, iron, dark
+    groove - plus the dark outline at the drum's ends. Four colours."""
+    im = img(M3)
+    px = im.load()
+    for y in range(16):
+        c = L1 if y % 3 == 0 else M3 if y % 3 == 1 else D2
+        for x in range(16):
+            px[x, y] = c
+    for y in range(16):
+        px[0, y] = px[15, y] = OUT
+    return im
+
+
 def build():
     return {
         "chord": chord(M3, L1, D2, OUT, RIV, D1),
@@ -112,6 +152,8 @@ def build():
         "inner_lattice": lattice(M3, L1, D2, L1, B3),
         "tip": tip(),
         "lug": lug(),
+        "hinge_plate": hinge_plate(),
+        "drum": drum(),
     }
 
 
@@ -180,6 +222,101 @@ def model(is_tip):
             "textures": tex, "elements": els}
 
 
+def _box(name, a, b, tex):
+    def uv(d):
+        if d in ("north", "south"):
+            return [a[0], 16 - b[1], b[0], 16 - a[1]]
+        if d in ("east", "west"):
+            return [a[2], 16 - b[1], b[2], 16 - a[1]]
+        return [a[0], a[2], b[0], b[2]]
+    return {"name": name, "from": a, "to": b,
+            "faces": {d: f(tex, [min(16, max(0, v)) for v in uv(d)])
+                      for d in ("north", "south", "east", "west", "up", "down")}}
+
+
+def hinge_model():
+    """Boom luff hinge, facing north (the boom runs out of the north face). Its middle is the boom's foot section -
+    drawn by the renderers, turning with the boom about the pin - so the block model holds only the fixed parts, all
+    outside the boom's width so nothing turning can cut into them (user 11-03: "a boom block inside, linked on both
+    sides"): a bracket on each side (foot plate, upright, pin boss) and the brass pin across through the centre."""
+    pl, lg = "#plate", "#pin"
+    els = []
+    # big brackets (user 11-03: "the fixed brackets can be bigger"): 5 px thick plates the full depth of the block,
+    # up past the pin, on wide foot plates, with a large brass boss round the pin
+    for side, x0, x1, fx0, fx1 in (("west", -5, 0, -8, 0), ("east", 16, 21, 16, 24)):
+        els += [_box("foot " + side, [fx0, 0, 0], [fx1, 3, 16], pl),
+                _box("upright " + side, [x0, 3, 1], [x1, 14, 15], pl),
+                _box("cap " + side, [x0, 14, 4], [x1, 16, 12], pl),
+                _box("boss " + side, [x0 - (1 if side == "west" else 0), 4, 4], [x1 + (1 if side == "east" else 0), 12, 12], lg)]
+    els.append(_box("pin", [-7, 7, 7], [23, 9, 9], lg))
+    return {"credit": "radaraddon PL-011 placeholder (tools/ai/gen_telescopic_boom_art.py)",
+            "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": "radaraddon:block/telescopic_boom_hinge_plate",
+                         "plate": "radaraddon:block/telescopic_boom_hinge_plate",
+                         "pin": "radaraddon:block/telescopic_boom_lug"},
+            "elements": els}
+
+
+def sheave_model():
+    """Crane cable sheave as a round iron wire drum (user 11-03: like the reference's drums, iron coloured), facing
+    north = the cable runs north-south, so the drum's axle lies east-west: a drum wound with rope (an octagon from three
+    boxes), iron end flanges, two side brackets on a base plate."""
+    drum_t, pl = "#drum", "#plate"
+    els = [_box("base", [1, 0, 3], [15, 2, 13], pl),
+           _box("bracket west", [1, 2, 5], [3, 12, 11], pl),
+           _box("bracket east", [13, 2, 5], [15, 12, 11], pl),
+           _box("drum a", [4, 3, 5], [12, 13, 11], drum_t),
+           _box("drum b", [4, 4, 4], [12, 12, 12], drum_t),
+           _box("drum c", [4, 5, 3], [12, 11, 13], drum_t),
+           _box("flange west", [3, 2, 3], [4, 14, 13], pl),
+           _box("flange west 2", [3, 3, 2], [4, 13, 14], pl),
+           _box("flange east", [12, 2, 3], [13, 14, 13], pl),
+           _box("flange east 2", [12, 3, 2], [13, 13, 14], pl),
+           _box("axle", [0, 7, 7], [16, 9, 9], pl)]
+    return {"credit": "radaraddon PL-011 placeholder (tools/ai/gen_telescopic_boom_art.py)",
+            "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": "radaraddon:block/telescopic_boom_hinge_plate",
+                         "plate": "radaraddon:block/telescopic_boom_hinge_plate",
+                         "drum": "radaraddon:block/telescopic_boom_drum"},
+            "elements": els}
+
+
+def boom_head_model():
+    """Crane boom head, facing north (forward, -z): heavy side plates reaching forward, a big wound drum between them
+    near the front (an octagon from three boxes, centre y 9 / z 1, radius 5), a hood over it, axle bosses and bolts on
+    the plates, a small guide pulley behind, a base plate tying the plates together (user 11-03 reference)."""
+    pl, dr = "#plate", "#drum"
+    yc, zc = 9, 1
+    els = [_box("base", [2, 0, 2], [14, 2, 16], pl),
+           # side plates: a long lower body and a rounded front round the drum (two stepped boxes)
+           _box("plate west", [0, 1, 0], [2, 12, 16], pl),
+           _box("plate east", [14, 1, 0], [16, 12, 16], pl),
+           _box("plate west front", [0, 3, -4], [2, 15, 6], pl),
+           _box("plate east front", [14, 3, -4], [16, 15, 6], pl),
+           _box("plate west nose", [0, 5, -6], [2, 13, -4], pl),
+           _box("plate east nose", [14, 5, -6], [16, 13, -4], pl),
+           _box("drum a", [2, yc - 5, zc - 2], [14, yc + 5, zc + 2], dr),
+           _box("drum b", [2, yc - 4, zc - 4], [14, yc + 4, zc + 4], dr),
+           _box("drum c", [2, yc - 2, zc - 5], [14, yc + 2, zc + 5], dr),
+           # rounded hood over the drum: crown, two shoulders, front lip (open below for the hook rope)
+           _box("hood crown", [1, 15, -3], [15, 16, 5], pl),
+           _box("hood front shoulder", [1, 13, -5], [15, 15, -3], pl),
+           _box("hood back shoulder", [1, 13, 5], [15, 15, 7], pl),
+           _box("hood lip", [1, 10, -7], [15, 13, -5], pl),
+           _box("boss west", [-1, yc - 2, zc - 2], [0, yc + 2, zc + 2], pl),
+           _box("boss east", [16, yc - 2, zc - 2], [17, yc + 2, zc + 2], pl),
+           _box("pulley", [5, 3, 10], [11, 9, 14], dr)]
+    for side, x0, x1 in (("west", -1, 0), ("east", 16, 17)):
+        for i, (y, z) in enumerate(((3, 9), (11, 9), (3, 13), (11, 13))):
+            els.append(_box(f"bolt {side} {i}", [x0, y, z], [x1, y + 2, z + 2], pl))
+    return {"credit": "radaraddon PL-011 placeholder (tools/ai/gen_telescopic_boom_art.py)",
+            "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
+            "textures": {"particle": "radaraddon:block/telescopic_boom_hinge_plate",
+                         "plate": "radaraddon:block/telescopic_boom_hinge_plate",
+                         "drum": "radaraddon:block/telescopic_boom_drum"},
+            "elements": els}
+
+
 def main():
     for old in ("side", "flange", "end", "sleeve"):
         p = TEX / f"telescopic_boom_{old}.png"
@@ -190,6 +327,29 @@ def main():
     for tip_ in (False, True):
         p = MOD / "block" / ("telescopic_boom_tip.json" if tip_ else "telescopic_boom.json")
         p.write_text(json.dumps(model(tip_), indent=2) + "\n", encoding="utf-8")
+    (TEX / "crane_cable.png").parent.mkdir(parents=True, exist_ok=True)
+    cable().save(TEX / "crane_cable.png")
+    (MOD / "block" / "crane_cable_sheave.json").write_text(json.dumps(sheave_model(), indent=2) + "\n", encoding="utf-8")
+    (MOD / "item" / "crane_cable_sheave.json").write_text(
+        json.dumps({"parent": "radaraddon:block/crane_cable_sheave"}, indent=2) + "\n", encoding="utf-8")
+    rots = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270}}
+    (MOD.parent / "blockstates" / "crane_cable_sheave.json").write_text(json.dumps(
+        {"variants": {f"facing={d}": dict({"model": "radaraddon:block/crane_cable_sheave"}, **r) for d, r in rots.items()}},
+        indent=2) + "\n", encoding="utf-8")
+    (MOD / "block" / "crane_boom_head.json").write_text(json.dumps(boom_head_model(), indent=2) + "\n", encoding="utf-8")
+    (MOD / "item" / "crane_boom_head.json").write_text(
+        json.dumps({"parent": "radaraddon:block/crane_boom_head"}, indent=2) + "\n", encoding="utf-8")
+    (MOD.parent / "blockstates" / "crane_boom_head.json").write_text(json.dumps(
+        {"variants": {f"facing={d}": dict({"model": "radaraddon:block/crane_boom_head"}, **r) for d, r in rots.items()}},
+        indent=2) + "\n", encoding="utf-8")
+    (MOD / "block" / "boom_luff_hinge.json").write_text(json.dumps(hinge_model(), indent=2) + "\n", encoding="utf-8")
+    (MOD / "item" / "boom_luff_hinge.json").write_text(
+        json.dumps({"parent": "radaraddon:block/boom_luff_hinge"}, indent=2) + "\n", encoding="utf-8")
+    bs = MOD.parent / "blockstates" / "boom_luff_hinge.json"
+    bs.write_text(json.dumps({"variants": {f"facing={d}": ({"model": "radaraddon:block/boom_luff_hinge", "y": y}
+                                                            if y else {"model": "radaraddon:block/boom_luff_hinge"})
+                                           for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}},
+                             indent=2) + "\n", encoding="utf-8")
     print("written")
 
 

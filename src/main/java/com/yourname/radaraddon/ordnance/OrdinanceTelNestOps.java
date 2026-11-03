@@ -126,6 +126,8 @@ public final class OrdinanceTelNestOps {
 			// a boom tip inside a structure: right click assembles its level, sneak (or once assembled) opens its GUI
 			AllInteractionBehaviours.registerBehaviour(RadarAddonMod.TELESCOPIC_BOOM.get(),
 					new OrdinanceTelMovingInteraction());
+			AllInteractionBehaviours.registerBehaviour(RadarAddonMod.BOOM_LUFF_HINGE.get(),
+					new OrdinanceTelMovingInteraction());
 		} catch (Throwable t) {
 			warnOnce("register boom interaction", t);
 		}
@@ -170,12 +172,17 @@ public final class OrdinanceTelNestOps {
 			// only the tip: the sections behind it are plain blocks of the host
 			return state.getValue(TelescopicBoomBlock.FACING);
 		}
+		if (com.yourname.radaraddon.crane.BoomLuffHingeBlock.isHinge(state)) {
+			// the boom is glued to this side and luffs about this (horizontal) axis
+			return state.getValue(com.yourname.radaraddon.crane.BoomLuffHingeBlock.FACING);
+		}
 		return null;
 	}
 
 	/** Hubs whose next level is a bearing-style structure in front of the cut face: a turret or a boom tip. */
 	static boolean structural(int kind) {
-		return kind == OrdinanceTelNestHub.KIND_TEL || kind == OrdinanceTelNestHub.KIND_BOOM;
+		return kind == OrdinanceTelNestHub.KIND_TEL || kind == OrdinanceTelNestHub.KIND_BOOM
+				|| kind == OrdinanceTelNestHub.KIND_LUFF;
 	}
 
 	public static int kindOf(BlockState state) {
@@ -193,6 +200,9 @@ public final class OrdinanceTelNestOps {
 		}
 		if (TelescopicBoomBlock.isTip(state)) {
 			return OrdinanceTelNestHub.KIND_BOOM;
+		}
+		if (com.yourname.radaraddon.crane.BoomLuffHingeBlock.isHinge(state)) {
+			return OrdinanceTelNestHub.KIND_LUFF;
 		}
 		return 0;
 	}
@@ -540,7 +550,8 @@ public final class OrdinanceTelNestOps {
 		Direction pitchFace = null;
 		if (oc != null && oc.nests != null) {
 			for (OrdinanceTelNestHub hub : oc.nests) {
-				if (hub == null || hub.yawAxis() || hub.kind == OrdinanceTelNestHub.KIND_BOOM) {
+				if (hub == null || hub.yawAxis() || hub.kind == OrdinanceTelNestHub.KIND_BOOM
+						|| hub.kind == OrdinanceTelNestHub.KIND_LUFF) {
 					continue;
 				}
 				pitchFace = hub.face;
@@ -564,7 +575,7 @@ public final class OrdinanceTelNestOps {
 				for (Entity p : tree(parent)) {
 					if (!(p instanceof ControlledContraptionEntity nested) || nested.getContraption() == null
 							|| nested.getContraption().getBlocks() == null || childYawAxis(nested)
-							|| boomLevel(nested)) {
+							|| boomLevel(nested) || luffLevel(nested)) {
 						continue;
 					}
 					if (nested.getContraption() instanceof BearingContraption bc && bc.getFacing() != null) {
@@ -1053,12 +1064,16 @@ public final class OrdinanceTelNestOps {
 		boolean boom = hub.kind == OrdinanceTelNestHub.KIND_BOOM;
 		OrdinanceTelNestControl ctrl = new OrdinanceTelNestControl(tel.getBlockPos(), hub.yawAxis(), hub.nbt,
 				boom ? hub.face : null, boom ? boomSections(oc, hub.localPos) : 0);
+		if (hub.kind == OrdinanceTelNestHub.KIND_LUFF) {
+			ctrl.makeLuff();
+		}
 		ControlledContraptionEntity child = ControlledContraptionEntity.create(world, ctrl, sub);
 		BlockPos anchor = hub.worldPos.relative(hub.face);
 		child.setPos(anchor.getX(), anchor.getY(), anchor.getZ());
 		if (!boom) {
-			// a boom's level keeps a null axis: it never turns, its "angle" is the extension in blocks (PL-011)
-			child.setRotationAxis(hub.face.getAxis());
+			// a boom's level keeps a null axis: it never turns, its "angle" is the extension in blocks (PL-011).
+			// A luff hinge's level turns about the horizontal axis across the boom (the hinge pin), not the face axis.
+			child.setRotationAxis(hub.kind == OrdinanceTelNestHub.KIND_LUFF ? luffAxis(hub.face) : hub.face.getAxis());
 		}
 		ctrl.attach(child);
 		ctrl.snapTo(child.getAngle(1.0F));
@@ -1068,6 +1083,12 @@ public final class OrdinanceTelNestOps {
 		world.addFreshEntity(child);
 		child.startRiding(parent, true);
 		followSeat(parent, child);
+		if (ctrl.luff() && ctrl.min() == -OrdinanceTelNestControl.LUFF_LIMIT && ctrl.max() == OrdinanceTelNestControl.LUFF_LIMIT) {
+			// fresh hinge: up to 80 deg up, 10 deg down, whichever sign "up" is for this build
+			int up = luffUpSign(child);
+			ctrl.setLimits(up > 0 ? -OrdinanceTelNestControl.LUFF_DOWN : -OrdinanceTelNestControl.LUFF_LIMIT,
+					up > 0 ? OrdinanceTelNestControl.LUFF_LIMIT : OrdinanceTelNestControl.LUFF_DOWN);
+		}
 		AllSoundEvents.CONTRAPTION_ASSEMBLE.playOnServer(world, (Vec3i) hub.worldPos);
 		spawnInside(tel, child, world, level);
 		bakeRestPose(tel, oc instanceof OrdinanceTelContraption root ? root : null);
@@ -1264,6 +1285,9 @@ public final class OrdinanceTelNestOps {
 		TelescopicBoomLink link = boomLink(nested);
 		c = new OrdinanceTelNestControl(controllerPos, childYawAxis(nested), saved, link == null ? null : link.travel,
 				link == null ? 0 : link.sections);
+		if (link == null && luffHub(nested) != null) {
+			c.makeLuff();
+		}
 		c.attach(nested);
 		if (saved != null) {
 			c.adoptAngle(nested.getAngle(1.0F));
@@ -1493,6 +1517,120 @@ public final class OrdinanceTelNestOps {
 		}
 	}
 
+	// ---- boom luff hinge (PL-011 变幅铰座) ------------------------------------------------------------------------------
+
+	/** A luffing level: a nested turning structure mounted on a boom luff hinge. Both sides. */
+	public static boolean luffLevel(@Nullable Entity e) {
+		if (!(e instanceof ControlledContraptionEntity c)) {
+			return false;
+		}
+		OrdinanceTelNestControl ctrl = TEL.get(c);
+		return ctrl != null && ctrl.luff() || luffHub(c) != null;
+	}
+
+	/**
+	 * Luff pin to the seat centre, host frame: the pin runs through the hinge block's centre, so the seat (the boom root,
+	 * one block in front) is one block forward of it. The hinge's middle is a boom foot section that turns with the boom
+	 * (drawn by the renderers), so the boom and its foot turn together and never cut into each other; the hinge's fixed
+	 * brackets sit outside the boom's width (user 11-03: "the hinge needs a boom block in it, linked on both sides").
+	 */
+	public static Vec3 luffArm(Direction face) {
+		return Vec3.atLowerCornerOf(face.getNormal());
+	}
+
+	/** Luff axis for a hinge facing: the horizontal axis across the boom (the hinge pin). */
+	public static Direction.Axis luffAxis(Direction face) {
+		return face.getAxis() == Direction.Axis.Y ? Direction.Axis.X : face.getClockWise().getAxis();
+	}
+
+	/** The hinge facing (= the boom side) of a luff level, from its hinge block in the host; null if not a luff level. */
+	@Nullable
+	public static Direction luffFace(@Nullable ControlledContraptionEntity child) {
+		BlockPos hub = luffHub(child);
+		if (hub == null || !(child.getVehicle() instanceof AbstractContraptionEntity host) || host.getContraption() == null) {
+			return null;
+		}
+		StructureBlockInfo info = host.getContraption().getBlocks().get(hub);
+		return info == null ? null : com.yourname.radaraddon.crane.BoomLuffHingeBlock.facingOf(info.state());
+	}
+
+	/** Hinge block (host-local) a nested structure hangs on, if it is a boom luff hinge; null otherwise / host unknown. */
+	@Nullable
+	static BlockPos luffHub(@Nullable Entity child) {
+		if (child == null || !(child.getVehicle() instanceof AbstractContraptionEntity host) || host.getContraption() == null
+				|| host.getContraption().getBlocks() == null) {
+			return null;
+		}
+		Contraption hc = host.getContraption();
+		BlockPos hub = hubOf(hc, child.getUUID());
+		if (hub != null) {
+			StructureBlockInfo info = hc.getBlocks().get(hub);
+			return info != null && com.yourname.radaraddon.crane.BoomLuffHingeBlock.isHinge(info.state()) ? hub : null;
+		}
+		BlockPos seat = seatOf(host, child);
+		for (Direction d : seat == null ? new Direction[0] : Direction.values()) {
+			BlockPos at = seat.relative(d.getOpposite());
+			StructureBlockInfo info = hc.getBlocks().get(at);
+			if (info != null && com.yourname.radaraddon.crane.BoomLuffHingeBlock.facingOf(info.state()) == d) {
+				return at;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Seat luff keys (OrdinanceTelGunner, server): every luffing level of the turret tree raises ({@code dir} &gt; 0),
+	 * lowers (&lt; 0) or stops (0). Which limit is "up" depends on how the boom hangs on the hinge: the world velocity of
+	 * the structure's centre for a positive turn (axis × arm, both through the host's rotation chain) tells.
+	 */
+	public static void driveLuffs(@Nullable AbstractContraptionEntity root, int dir) {
+		for (AbstractContraptionEntity p : tree(root)) {
+			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
+			if (ctrl == null || !ctrl.luff() || !(p instanceof ControlledContraptionEntity c)) {
+				continue;
+			}
+			if (dir == 0) {
+				ctrl.setTarget(ctrl.angle());
+				continue;
+			}
+			int up = luffUpSign(c);
+			ctrl.setTarget((dir > 0) == (up > 0) ? ctrl.max() : ctrl.min());
+		}
+	}
+
+	/** +1 when a positive turn raises the luffing structure, -1 when it lowers it (0 when the arm is vertical). */
+	static int luffUpSign(ControlledContraptionEntity c) {
+		if (c.getRotationAxis() == null || !(c.getVehicle() instanceof AbstractContraptionEntity host)
+				|| c.getContraption() == null || c.getContraption().getBlocks() == null
+				|| c.getContraption().getBlocks().isEmpty()) {
+			return 1;
+		}
+		Vec3 sum = Vec3.ZERO;
+		for (BlockPos l : c.getContraption().getBlocks().keySet()) {
+			sum = sum.add(VecHelper.getCenterOf(l));
+		}
+		Vec3 centroid = sum.scale(1.0 / c.getContraption().getBlocks().size());
+		BlockPos pin = luffHub(c);
+		Vec3 pivot = pin != null ? host.toGlobalVector(VecHelper.getCenterOf(pin), 1.0F)
+				: c.toGlobalVector(VecHelper.getCenterOf(BlockPos.ZERO), 1.0F);
+		Vec3 arm = c.toGlobalVector(centroid, 1.0F).subtract(pivot);
+		Direction.Axis ax = c.getRotationAxis();
+		Vec3 axis = host.applyRotation(new Vec3(ax == Direction.Axis.X ? 1 : 0, ax == Direction.Axis.Y ? 1 : 0,
+				ax == Direction.Axis.Z ? 1 : 0), 1.0F);
+		double vy = axis.cross(arm).y;
+		return vy > 1.0E-4 ? 1 : vy < -1.0E-4 ? -1 : 1;
+	}
+
+	/** GUI: the hub at a GUI address is a boom luff hinge. */
+	public static boolean nestLuff(OrdinanceTelBlockEntity tel, BlockPos local) {
+		OrdinanceTelNestControl ctrl = nestCtrl(tel, local);
+		if (ctrl != null) {
+			return ctrl.luff();
+		}
+		OrdinanceTelNestHub hub = nestHub(tel, local);
+		return hub != null && hub.kind == OrdinanceTelNestHub.KIND_LUFF;
+	}
+
 	/** GUI: the hub at a GUI address is a boom tip (values in blocks, not degrees). */
 	public static boolean nestBoom(OrdinanceTelBlockEntity tel, BlockPos local) {
 		OrdinanceTelNestControl ctrl = nestCtrl(tel, local);
@@ -1694,6 +1832,10 @@ public final class OrdinanceTelNestOps {
 						ctrl.makeBoom(link.travel, link.sections);
 					}
 				}
+				if (!ctrl.luff() && !ctrl.boom() && luffHub(nested) != null) {
+					// same late binding for a luffing level
+					ctrl.makeLuff();
+				}
 				if (!client && ctrl.boom()) {
 					boomServer(world, host, nested, ctrl);
 				}
@@ -1877,7 +2019,7 @@ public final class OrdinanceTelNestOps {
 		int best = Integer.MAX_VALUE;
 		for (AbstractContraptionEntity p : tree(root)) {
 			OrdinanceTelNestControl ctrl = p instanceof ControlledContraptionEntity ? TEL.get(p) : null;
-			if (ctrl == null || ctrl.boom() || boomLevel(p) || ctrl.yawAxis() != yaw) {
+			if (ctrl == null || ctrl.boom() || boomLevel(p) || ctrl.luff() || luffLevel(p) || ctrl.yawAxis() != yaw) {
 				// a boom level is never an aim axis (GUI / CC / gunner extend keys only)
 				continue;
 			}
@@ -2481,6 +2623,14 @@ public final class OrdinanceTelNestOps {
 			inHost = inHost.add(Vec3.atLowerCornerOf(travel.getNormal())
 					.scale(((ControlledContraptionEntity) passenger).getAngle(partialTicks)));
 		}
+		Direction luff = passenger instanceof ControlledContraptionEntity lc ? luffFace(lc) : null;
+		if (luff != null && ((ControlledContraptionEntity) passenger).getRotationAxis() != null) {
+			// luff level: it turns about its own seat centre, so the seat itself swings round the hinge pin - together
+			// that is a turn about the pin through the hinge centre, where the boom's foot section turns with it
+			ControlledContraptionEntity lc = (ControlledContraptionEntity) passenger;
+			Vec3 d = luffArm(luff);
+			inHost = inHost.subtract(d).add(VecHelper.rotate(d, lc.getAngle(partialTicks), lc.getRotationAxis()));
+		}
 		Vec3 center = parent.toGlobalVector(inHost, partialTicks);
 		if (passenger instanceof ControlledContraptionEntity) {
 			return center.subtract(0.5, 0.5, 0.5);
@@ -2764,6 +2914,14 @@ public final class OrdinanceTelNestOps {
 		if (ridingTel(n) && n.getVehicle() instanceof AbstractContraptionEntity host) {
 			place(host, rot, at);
 			BlockPos seat = seatOf(host, n);
+			Direction luff = n instanceof ControlledContraptionEntity lc ? luffFace(lc) : null;
+			if (seat != null && luff != null) {
+				// luff level: its seat swung round the hinge pin by its own (snapped) turn (whole-block arm: on the grid)
+				Vec3 d = luffArm(luff);
+				Vec3 rd = new Vec3(own[0] * d.x + own[1] * d.y + own[2] * d.z, own[3] * d.x + own[4] * d.y + own[5] * d.z,
+						own[6] * d.x + own[7] * d.y + own[8] * d.z);
+				seat = seat.offset((int) Math.round(rd.x - d.x), (int) Math.round(rd.y - d.y), (int) Math.round(rd.z - d.z));
+			}
 			int[] hr = rot.get(host);
 			at.put(n, at.get(host).offset(apply(hr, seat == null ? BlockPos.ZERO : seat)));
 			rot.put(n, mul(hr, own));

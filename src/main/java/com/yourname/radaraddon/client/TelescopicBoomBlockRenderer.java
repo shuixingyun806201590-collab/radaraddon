@@ -15,8 +15,8 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * A loose (not assembled) telescopic boom section shows its share of the inner section inside its open lattice
- * (PL-011, user 11-03). Inside a structure the primary TEL draws the whole inner section sliding instead, so here the
+ * A loose (not assembled) telescopic boom section shows its share of the inner section inside its open lattice, and a
+ * loose luff hinge its boom foot (PL-011, user 11-03). Inside a structure the primary TEL draws the whole inner section sliding instead, so here the
  * block entity must be the one the real level holds at its position - a structure's copy is not, and draws nothing.
  * Top-level class.
  */
@@ -32,11 +32,16 @@ public class TelescopicBoomBlockRenderer implements BlockEntityRenderer<Telescop
 		}
 		BlockState state = be.getBlockState();
 		Direction facing = TelescopicBoomBlock.facingOf(state);
-		if (facing == null) {
+		float[] cell;
+		if (facing != null) {
+			// one cell spanning this block: from its back face (-1) to its front face (0)
+			cell = new float[] {-1.0F, 0.0F, TelescopicBoomMath.SLEEVE_HALF, 0.0F};
+		} else if ((facing = com.yourname.radaraddon.crane.BoomLuffHingeBlock.facingOf(state)) != null) {
+			// a loose luff hinge shows its boom foot level (inside a structure the TEL draws it turning with the boom)
+			cell = TelescopicBoomRenderer.FOOT_CELL;
+		} else {
 			return;
 		}
-		// one cell spanning this block: from its back face (-1) to its front face (0)
-		float[] cell = {-1.0F, 0.0F, TelescopicBoomMath.SLEEVE_HALF, 0.0F};
 		Vec3 face = new Vec3(0.5, 0.5, 0.5).add(Vec3.atLowerCornerOf(facing.getNormal()).scale(0.5));
 		Matrix4f m = ms.last().pose();
 		VertexConsumer panel = buffers.getBuffer(RenderType.entityCutoutNoCull(TelescopicBoomRenderer.LATTICE));

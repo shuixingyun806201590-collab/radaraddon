@@ -202,6 +202,9 @@ public class ClientSetup {
         // PL-011: a loose telescopic boom section shows its share of the inner section
         event.registerBlockEntityRenderer(RadarAddonMod.TELESCOPIC_BOOM_BE.get(),
                 com.yourname.radaraddon.client.TelescopicBoomBlockRenderer::new);
+        // PL-011: a loose luff hinge shows its boom foot (same renderer)
+        event.registerBlockEntityRenderer(RadarAddonMod.BOOM_LUFF_HINGE_BE.get(),
+                com.yourname.radaraddon.client.TelescopicBoomBlockRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.ORDINANCE_TEL_BE.get(),
                 com.yourname.radaraddon.client.OrdinanceTelRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.AIRBORNE_RADAR_ENTITY.get(),

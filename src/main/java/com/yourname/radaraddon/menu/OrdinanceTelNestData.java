@@ -31,7 +31,9 @@ public final class OrdinanceTelNestData implements ContainerData {
 			case OrdinanceTelData.MAX -> OrdinanceTelData.enc(OrdinanceTelNestOps.nestMax(tel, nestLocal));
 			case OrdinanceTelData.ASSEMBLED -> OrdinanceTelNestOps.nestAssembled(tel, nestLocal) ? 1 : 0;
 			// 2 = telescopic boom (PL-011): values are blocks; same slot, so the menu layout / data count are unchanged
-			case OrdinanceTelData.YAW_AXIS -> OrdinanceTelNestOps.nestBoom(tel, nestLocal) ? 2
+			// 3 = boom luff hinge (degrees, labelled as luffing)
+			case OrdinanceTelData.YAW_AXIS -> OrdinanceTelNestOps.nestLuff(tel, nestLocal) ? 3
+					: OrdinanceTelNestOps.nestBoom(tel, nestLocal) ? 2
 					: OrdinanceTelNestOps.nestYawAxis(tel, nestLocal) ? 1 : 0;
 			default -> 0;
 		};

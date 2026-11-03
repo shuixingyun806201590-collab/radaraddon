@@ -47,6 +47,9 @@ public final class TelescopicBoomRenderer {
 		}
 		Vec3 origin = Vec3.atLowerCornerOf(be.getBlockPos());
 		for (AbstractContraptionEntity n : OrdinanceTelNestOps.tree(root)) {
+			if (n instanceof ControlledContraptionEntity lc && OrdinanceTelNestOps.luffLevel(lc)) {
+				foot(be, lc, pt, ms, buffers, origin);
+			}
 			if (!(n instanceof ControlledContraptionEntity child) || !OrdinanceTelNestOps.boomLevel(child)
 					|| !(child.getVehicle() instanceof AbstractContraptionEntity host)) {
 				continue;
@@ -76,6 +79,30 @@ public final class TelescopicBoomRenderer {
 			}
 		}
 	}
+
+	/**
+	 * The boom foot inside a luff hinge: one full-size lattice cell in the hinge block, in the luff level's own frame
+	 * (child-local block -face), so it turns with the boom about the pin and the two never cut into each other.
+	 */
+	private static void foot(OrdinanceTelBlockEntity be, ControlledContraptionEntity lc, float pt, PoseStack ms,
+			MultiBufferSource buffers, Vec3 origin) {
+		Direction face = OrdinanceTelNestOps.luffFace(lc);
+		if (face == null) {
+			return;
+		}
+		// the foot's front face is the seat block's back face: half a block behind the luff level's local origin
+		Vec3 front = VecHelper.getCenterOf(BlockPos.ZERO).subtract(Vec3.atLowerCornerOf(face.getNormal()).scale(0.5));
+		UnaryOperator<Vec3> map = l -> lc.toGlobalVector(l, pt).subtract(origin);
+		Vec3 mid = lc.toGlobalVector(VecHelper.getCenterOf(BlockPos.ZERO.relative(face.getOpposite())), pt);
+		int light = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(mid.x, mid.y, mid.z));
+		float[] cell = FOOT_CELL;
+		Matrix4f m = ms.last().pose();
+		panels(buffers.getBuffer(RenderType.entityCutoutNoCull(LATTICE)), m, map, front, face, cell, light);
+		chords(buffers.getBuffer(RenderType.entityCutoutNoCull(CHORD)), m, map, front, face, cell, light);
+	}
+
+	/** One full-size (16 px) cell spanning a block, from its back face to its front face: the hinge's boom foot. */
+	static final float[] FOOT_CELL = {-1.0F, 0.0F, 0.5F, 0.0F};
 
 	/** Boom frame: t along the boom, a / b across it. */
 	static Vec3[] frame(Direction travel) {

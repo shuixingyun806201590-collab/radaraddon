@@ -387,8 +387,8 @@ check(OPS.count("hub.kind == OrdinanceTelNestHub.KIND_TEL") == 1 and "e.blockPos
 check("kind == 0 || structural(kind)" in OPS and "!structural(hub.kind) && e.blockPosition().closerThan(hub.worldPos, 6)" in OPS,
       "CBC discovery / parking never takes a boom tip (it has a block entity)")
 st = body(OPS, "private static void spawnTel(")
-check("if (!boom) {" in st and "child.setRotationAxis(hub.face.getAxis());" in st.split("if (!boom) {")[1],
-      "a boom level keeps a null rotation axis")
+check("if (!boom) {" in st and "child.setRotationAxis(" in st.split("if (!boom) {")[1].split("}")[0]
+      and st.count("child.setRotationAxis(") == 1, "a boom level keeps a null rotation axis (only non-boom levels get one)")
 check("boom ? hub.face : null, boom ? boomSections(oc, hub.localPos) : 0" in st, "boom controller: travel = tip facing, reach = sections")
 check("atAssemblyPose(parent, hub.localPos)" in body(OPS, "private static BearingContraption assembleTelSub("),
       "assembly pose guard still in front of any world search (11-03)")
@@ -481,7 +481,7 @@ NDATA = (J / "menu/OrdinanceTelNestData.java").read_text(encoding="utf-8")
 SCR = (J / "client/screen/OrdinanceTelScreen.java").read_text(encoding="utf-8")
 REN = (J / "client/TelescopicBoomRenderer.java").read_text(encoding="utf-8")
 TREN = (J / "client/OrdinanceTelRenderer.java").read_text(encoding="utf-8")
-check('PROTOCOL = "11"' in EXT and "BOOM_OUT = 3, BOOM_IN = 4, BOOM_HOLD = 5" in GUN, "boom actions 3/4/5 on ext protocol 11")
+check(re.search(r'PROTOCOL = "1[1-9]"', EXT) is not None and "BOOM_OUT = 3, BOOM_IN = 4, BOOM_HOLD = 5" in GUN, "boom actions 3/4/5 on ext protocol 11+")
 act = body(GUN, "public static void action(ServerPlayer p, int action) {")
 check("root(p.getVehicle())" in act and "driveBooms(root, dir)" in act, "boom keys only reach the structure the sender rides (no coordinates)")
 check("BOOM_TIMEOUT" in body(GUN, "public static void tick(OrdinanceTelBlockEntity tel) {") and "driveBooms(parent, 0)" in GUN,

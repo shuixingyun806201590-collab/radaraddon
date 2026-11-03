@@ -29,6 +29,9 @@ public final class TelGunnerClient {
 	private static int boomDir;
 	private static long boomSent = Long.MIN_VALUE;
 	static final long BOOM_REFRESH = 8L;
+	/** Luff keys (PL-011 boom luff hinge): -1 lower, 0 none, +1 raise; same refresh / timeout as the boom keys. */
+	private static int luffDir;
+	private static long luffSent = Long.MIN_VALUE;
 
 	@SubscribeEvent
 	public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -41,6 +44,9 @@ public final class TelGunnerClient {
 		boolean now = OrdinanceTelGunner.seated(mc.player);
 		if (!now && boomDir != 0) {
 			boomDir = 0;
+		}
+		if (!now && luffDir != 0) {
+			luffDir = 0;
 		}
 		if (now && !seated) {
 			active = true;
@@ -61,6 +67,7 @@ public final class TelGunnerClient {
 		}
 		long t = mc.level.getGameTime();
 		boom(mc, t);
+		luff(mc, t);
 		if (active && mc.screen == null && mc.options.keyAttack.isDown() && t - lastFire >= 4) {
 			lastFire = t;
 			ExtNetwork.sendToServer(new TelGunnerActionPacket(OrdinanceTelGunner.FIRE));
@@ -89,6 +96,23 @@ public final class TelGunnerClient {
 			boomSent = t;
 			ExtNetwork.sendToServer(new TelGunnerActionPacket(dir > 0 ? OrdinanceTelGunner.BOOM_OUT
 					: OrdinanceTelGunner.BOOM_IN));
+		}
+	}
+
+	/** Hold RIGHT / LEFT (default): the boom luff hinges of this turret raise / lower the boom; release: stop. */
+	private static void luff(Minecraft mc, long t) {
+		boolean up = mc.screen == null && KeyBindings.TEL_LUFF_UP.isDown();
+		boolean down = mc.screen == null && KeyBindings.TEL_LUFF_DOWN.isDown();
+		int dir = up == down ? 0 : up ? 1 : -1;
+		if (dir != luffDir) {
+			luffDir = dir;
+			luffSent = t;
+			ExtNetwork.sendToServer(new TelGunnerActionPacket(dir > 0 ? OrdinanceTelGunner.LUFF_UP
+					: dir < 0 ? OrdinanceTelGunner.LUFF_DOWN : OrdinanceTelGunner.LUFF_HOLD));
+		} else if (dir != 0 && t - luffSent >= BOOM_REFRESH) {
+			luffSent = t;
+			ExtNetwork.sendToServer(new TelGunnerActionPacket(dir > 0 ? OrdinanceTelGunner.LUFF_UP
+					: OrdinanceTelGunner.LUFF_DOWN));
 		}
 	}
 

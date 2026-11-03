@@ -20,6 +20,8 @@ public final class OrdinanceTelNestHub {
 	public static final int KIND_CBC_FIXED = 3;
 	/** Telescopic boom tip (PL-011): the next level slides along the boom (face) instead of turning; never an aim axis. */
 	public static final int KIND_BOOM = 4;
+	/** Boom luff hinge (PL-011): a turning level about a horizontal axis that the aim never drives. */
+	public static final int KIND_LUFF = 5;
 
 	public final int kind;
 	public final BlockPos worldPos;

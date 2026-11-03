@@ -2485,5 +2485,14 @@
   "gui.radaraddon.telescopic_boom.min": "最短伸出 格",
   "gui.radaraddon.telescopic_boom.max": "最长伸出 格",
   "key.radaraddon.tel_boom_out": "转台座椅：伸缩臂伸出（按住）",
-  "key.radaraddon.tel_boom_in": "转台座椅：伸缩臂收回（按住）"
+  "key.radaraddon.tel_boom_in": "转台座椅：伸缩臂收回（按住）",
+  "block.radaraddon.boom_luff_hinge": "变幅铰座",
+  "radaraddon.boom_luff_hinge.tooltip": "让吊臂上扬 / 下俯。装在模块化转台结构上，朝向那一面粘着的臂作为下一级，绕这条水平轴转。不跟瞄准走：GUI、CC 或座椅上按住 → 上扬、← 下俯",
+  "gui.radaraddon.boom_luff_hinge.axis": "变幅",
+  "key.radaraddon.tel_luff_up": "转台座椅：变幅上扬（按住）",
+  "key.radaraddon.tel_luff_down": "转台座椅：变幅下俯（按住）",
+  "block.radaraddon.crane_cable_sheave": "拉索滑轮",
+  "radaraddon.crane_cable_sheave.tooltip": "一个放在高柱顶上，一个放在吊臂前端。组装成模块化转台结构后，臂上的滑轮自动连到上层最近的滑轮，画出钢索，随变幅和转动跟着走（只是外观，变幅由变幅铰座驱动）",
+  "block.radaraddon.crane_boom_head": "吊臂头",
+  "radaraddon.crane_boom_head.tooltip": "放在吊臂最前端，朝向吊臂伸出的方向。两侧厚板夹着大滑轮，上有护罩；也算一个拉索滑轮，组装后自动连到高柱顶的滑轮（伸缩臂的话放在臂端前方，随伸缩移动）"
 }

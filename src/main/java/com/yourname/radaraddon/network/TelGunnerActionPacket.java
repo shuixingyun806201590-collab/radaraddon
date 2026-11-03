@@ -8,7 +8,7 @@ import java.util.function.Supplier;
 
 /**
  * C2S（扩展通道，协议 5 起）：坐在转台结构座椅上的炮手 —— 开火 / 接管 / 释放（OrdinanceTelGunner）；
- * 协议 11 起加伸缩臂 伸 / 缩 / 停（action 3/4/5，PL-011）。字段不变。
+ * 协议 11 起加伸缩臂 伸 / 缩 / 停（action 3/4/5，PL-011）；协议 12 起加变幅铰座 上扬 / 下俯 / 停（action 6/7/8）。字段不变。
  * 不带坐标：服务端只认发送者当前骑乘的结构。
  */
 public final class TelGunnerActionPacket {

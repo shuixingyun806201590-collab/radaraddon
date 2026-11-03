@@ -11,7 +11,7 @@ import json
 
 ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "src/main/resources/assets/radaraddon"
-TEXTURES = ("chord", "lattice", "inner_chord", "inner_lattice", "tip", "lug")
+TEXTURES = ("chord", "lattice", "inner_chord", "inner_lattice", "tip", "lug", "hinge_plate", "drum")
 
 PAGE = r'''<title>伸缩钢臂 3D 演示</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -69,7 +69,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
   <aside class="panel">
     <div>
       <h1>伸缩钢臂</h1>
-      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是镂空钢桁架，里面套着一根同材质、只细一点的桁架，伸缩时逐节滑出；臂端挂接板前方的方块作为下一级随伸缩平移。方块模型与贴图直接取自模组资源。</p>
+      <p class="sub">N 节同向连成一根臂：收回 N 格，全伸 2N 格。外节是镂空钢桁架，里面套着一根同材质、只细一点的桁架，伸缩时逐节滑出；臂端前方的方块作为下一级随伸缩平移；臂根装在变幅铰座上，可以上扬下俯；高柱顶放拉索滑轮，臂前端放吊臂头，钢索自动连上。方块模型与贴图直接取自模组资源。</p>
     </div>
     <div class="readout" aria-live="polite">
       <div><span>节数 N</span><b id="rN">4</b></div>
@@ -91,6 +91,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
       <legend>操纵（炮手座）</legend>
       <div class="keys"><button type="button" id="kOut">↑ 伸出</button><button type="button" id="kIn">↓ 收回</button></div>
       <div class="row"><label for="tgt">GUI 目标</label><input id="tgt" type="range" min="0" max="4" step="0.05" value="0"><output id="tgtO">0.00</output></div>
+      <div class="keys"><button type="button" id="kUp">→ 变幅上扬</button><button type="button" id="kDown">← 变幅下俯</button></div>
+      <div class="row"><label for="luf">变幅角度</label><input id="luf" type="range" min="-20" max="70" step="1" value="0"><output id="lufO">0°</output></div>
       <div class="row"><label for="rs">红石强度</label><input id="rs" type="range" min="0" max="15" step="1" value="0"><output id="rsO">0</output></div>
     </fieldset>
     <fieldset>
@@ -98,7 +100,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--brass);outline-
       <label class="check"><input type="checkbox" id="obs"> 路径上放一块石头</label>
       <div class="row"><label for="obsD">石头距臂端</label><input id="obsD" type="range" min="2" max="9" step="1" value="5"><output id="obsDO">5</output></div>
       <label class="check"><input type="checkbox" id="spin" checked> 一级转台慢转</label>
-      <label class="check"><input type="checkbox" id="sub" checked> 臂端挂二级转台</label>
+      <label class="check"><input type="checkbox" id="sub"> 臂端挂二级转台</label>
     </fieldset>
     <p class="note">规则与模组一致：按住伸缩键目标设到限位端，松开停；红石只在强度变化时改目标（0–15 映射 0–N）；被挡住时停在原地并取消剩余行程。伸出段套筒只渲染、无碰撞。</p>
   </aside>
@@ -187,14 +189,38 @@ const deckTop=solid(3.02,0.12,3.02,0x6b6664);deckTop.position.set(0,0.94,0);lvl1
 const cab=solid(1,1.4,1,0x6b6664);cab.position.set(-1,1.7,-1);lvl1.add(cab);
 const glass=solid(1.02,0.45,0.8,0x9cc3d8);glass.position.set(-1,1.95,-0.95);lvl1.add(glass);
 const counter=solid(1,1,1,0x3a393d);counter.position.set(-1,1.5,1);lvl1.add(counter);
-const boom=new THREE.Group();boom.position.set(1.5,1.5,0);lvl1.add(boom);  // section 0 sits on the deck's +x edge block
+// boom luff hinge (变幅铰座), as in the mod: fixed brackets either side, the pin through the hinge centre, and the
+// boom's foot section in the middle turning with the boom (the hinge model faces north; turned to face +x here)
+const hingeM=buildModel(MODELS.hinge);hingeM.rotation.y=-Math.PI/2;hingeM.position.set(1.0,1.5,0);lvl1.add(hingeM);
+const pivot=new THREE.Group();pivot.position.set(1.0,1.5,0);lvl1.add(pivot);
+const foot=buildModel(MODELS.body);foot.rotation.z=-Math.PI/2;pivot.add(foot);
+const boom=new THREE.Group();boom.position.set(1,0,0);pivot.add(boom);  // section 0 is the block in front of the hinge
+// mast: lattice sections stood upright behind the hinge, a cable sheave on top (拉索滑轮)
+const MAST_H=4;
+for(let k=0;k<MAST_H;k++){const ms=buildModel(MODELS.body);ms.position.set(0,1.5+k,0);lvl1.add(ms);}
+// sheaves face along the cable (+x here): the drum's axle lies across it
+const mastSheave=buildModel(MODELS.sheave);mastSheave.rotation.y=-Math.PI/2;mastSheave.position.set(0,1.5+MAST_H,0);lvl1.add(mastSheave);
+// boom-front sheave (on top of the tip section) and the cable that links itself to the mast's
+const boomSheave=new THREE.Group();
+const cableTex=T.cable;cableTex.wrapS=cableTex.wrapT=THREE.RepeatWrapping;
+const cableMesh=new THREE.Mesh(new THREE.BoxGeometry(0.09,1,0.09),new THREE.MeshLambertMaterial({map:cableTex}));
+cableMesh.castShadow=true;scene.add(cableMesh);
+const _a=new THREE.Vector3(),_b=new THREE.Vector3(),_up=new THREE.Vector3(0,1,0);
+function updateCable(){
+  mastSheave.getWorldPosition(_a);boomSheave.getWorldPosition(_b);
+  const d=_b.clone().sub(_a),len=d.length();
+  cableMesh.position.copy(_a).addScaledVector(d,0.5);
+  cableMesh.quaternion.setFromUnitVectors(_up,d.normalize());
+  cableMesh.scale.set(1,len,1);cableTex.repeat.set(1,len);
+}
 const sections=new THREE.Group(),sleeves=new THREE.Group();boom.add(sections);boom.add(sleeves);
 
 const payload=new THREE.Group();boom.add(payload);
-const head=solid(1,1,1,0x5a5857);payload.add(head);
-const headCap=solid(1.04,0.18,1.04,0x3a393d);headCap.position.y=0.42;payload.add(headCap);
-const hookLine=solid(0.06,1.6,0.06,0x2f2e33);hookLine.position.set(0,-1.3,0);payload.add(hookLine);
-const hook=solid(0.45,0.35,0.45,0xc09a5a);hook.position.set(0,-2.25,0);payload.add(hook);
+// boom head (吊臂头) is the payload level here: it rides the extension; its drum is the boom's cable anchor
+const head=buildModel(MODELS.head);head.rotation.y=-Math.PI/2;payload.add(head);
+const hang=new THREE.Group();hang.position.set(0.44,0.06,0);payload.add(hang);  // the hook hangs plumb whatever the luff angle
+const hookLine=solid(0.06,1.6,0.06,0x2f2e33);hookLine.position.set(0,-1.3,0);hang.add(hookLine);
+const hook=solid(0.45,0.35,0.45,0xc09a5a);hook.position.set(0,-2.25,0);hang.add(hook);
 const sub=new THREE.Group();sub.position.set(0,0.5,0);payload.add(sub);
 const subBase=solid(0.8,0.25,0.8,0x4f4e4f);subBase.position.y=0.15;sub.add(subBase);
 const subTop=new THREE.Group();subTop.position.y=0.3;sub.add(subTop);
@@ -202,7 +228,8 @@ const turret=solid(0.6,0.4,0.6,0x6b6664);turret.position.y=0.2;subTop.add(turret
 const barrel=solid(0.9,0.12,0.12,0x2f2e33);barrel.position.set(0.55,0.25,0);subTop.add(barrel);
 const stone=solid(1,1,1,0x7d7d7d);boom.add(stone);
 
-const S={n:4,e:0,target:0,speed:2,hold:0,blocked:false,lastRs:-1,yaw:-0.35};
+const S={n:4,e:0,target:0,speed:2,hold:0,blocked:false,lastRs:-1,yaw:-0.35,luff:0,luffT:0};
+const LUFF_MIN=-20,LUFF_MAX=70,LUFF_SLEW=15;  // demo range; the mod defaults to +-80 deg at 15 deg/s
 function buildSections(){
   sections.clear();
   for(let k=0;k<S.n;k++){
@@ -210,6 +237,8 @@ function buildSections(){
     m.rotation.z=-Math.PI/2;            // model front (+Y) -> boom direction (+X)
     m.position.set(k,0,0);sections.add(m);
   }
+  // the boom's cable anchor is the boom head's drum centre (on the payload level, so it rides the extension)
+  boomSheave.position.set(0,0.06,0);payload.add(boomSheave);
   $('tgt').max=S.n;$('rN').textContent=S.n;$('obsD').max=Math.max(2,2*S.n+1);
   if(+$('obsD').value>+$('obsD').max)$('obsD').value=$('obsD').max;
 }
@@ -257,24 +286,34 @@ for(const [id,dir] of [['kOut',1],['kIn',-1]]){const b=$(id);
   b.addEventListener('pointerup',()=>press(dir,false));b.addEventListener('pointercancel',()=>press(dir,false));
   b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)press(dir,true);}});
   b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')press(dir,false);});}
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();if(!e.repeat)press(e.key==='ArrowUp'?1:-1,true);}});
-addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown')press(0,false);});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();if(!e.repeat)press(e.key==='ArrowUp'?1:-1,true);}
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();if(!e.repeat)luffKey(e.key==='ArrowRight'?1:-1,true);}});
+addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown')press(0,false);if(e.key==='ArrowRight'||e.key==='ArrowLeft')luffKey(0,false);});
+function luffKey(dir,on){$('kUp').classList.toggle('on',on&&dir>0);$('kDown').classList.toggle('on',on&&dir<0);
+  S.luffT=on?(dir>0?LUFF_MAX:LUFF_MIN):S.luff;}
+for(const [id,dir] of [['kUp',1],['kDown',-1]]){const b=$(id);
+  b.addEventListener('pointerdown',e=>{try{b.setPointerCapture(e.pointerId);}catch(_){}luffKey(dir,true);});
+  b.addEventListener('pointerup',()=>luffKey(dir,false));b.addEventListener('pointercancel',()=>luffKey(dir,false));}
+$('luf').addEventListener('input',()=>{S.luffT=+$('luf').value;});
 // preview automation (screenshots): fixed pose
+window.boomView=function(p,t){cam.position.set(...p);orbit.target.set(...t);};
 window.boomCam=function(){cam.position.set(5.2,3.4,4.6);orbit.target.set(4.4,2.4,0.6);};
 window.boomPose=function(o){if(o.n){S.n=o.n;buildSections();}S.e=S.target=Math.min(S.n,o.e||0);
+  S.luff=S.luffT=o.luff||0;
   $('spin').checked=!!o.spin;$('sub').checked=o.sub!==false;S.yaw=o.yaw==null?S.yaw:o.yaw;};
 
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(stage);
 buildSections();
 let last=performance.now(),acc=0;
-function tick(){const step=S.speed/20;let next=S.e+Math.max(-step,Math.min(step,S.target-S.e));const free=obstacleFree();
+function tick(){const ls=LUFF_SLEW/20;S.luff+=Math.max(-ls,Math.min(ls,S.luffT-S.luff));const step=S.speed/20;let next=S.e+Math.max(-step,Math.min(step,S.target-S.e));const free=obstacleFree();
   if(next>S.e&&next>free){next=Math.max(S.e,Math.min(next,free));if(next>=free-1e-6){S.target=next;S.blocked=true;}}
   S.e=Math.max(0,Math.min(S.n,next));}
 function frame(now){
   const dt=Math.min(0.1,(now-last)/1000);last=now;acc+=dt;while(acc>=0.05){tick();acc-=0.05;}
   if($('spin').checked&&!reduce)S.yaw+=dt*0.25;
-  lvl1.rotation.y=S.yaw;sub.visible=$('sub').checked;subTop.rotation.y=Math.sin(now/1400)*0.9;
+  lvl1.rotation.y=S.yaw;pivot.rotation.z=S.luff*Math.PI/180;hang.rotation.z=-pivot.rotation.z;
+  $('lufO').textContent=Math.round(S.luff)+'°';if(document.activeElement!==$('luf'))$('luf').value=Math.round(S.luff);sub.visible=$('sub').checked;subTop.rotation.y=Math.sin(now/1400)*0.9;
   payload.position.set(S.n-0.5+S.e+0.5,0,0);
   stone.visible=$('obs').checked;stone.position.set(S.n-0.5+ +$('obsD').value+0.5,0,0);
   buildSleeves();
@@ -282,8 +321,8 @@ function frame(now){
   $('barE').style.width=(S.e/S.n*50)+'%';$('tgtO').textContent=S.target.toFixed(2);
   const moving=Math.abs(S.target-S.e)>1e-3,st=$('state');st.classList.toggle('stop',S.blocked);
   st.textContent=S.blocked?`被挡住 · 停在 ${S.e.toFixed(2)} 格，剩余行程已取消`:(moving?`${S.target>S.e?'伸出':'收回'}中 · 目标 ${S.target.toFixed(2)} 格`:`停止 · 目标 ${S.target.toFixed(2)} 格`);
-  $('hud').innerHTML=`<b>${S.n}</b> 节 · 收回 <b>${S.n}</b> 格 · 全伸 <b>${2*S.n}</b> 格 · 当前 <b>${(S.n+S.e).toFixed(2)}</b> 格<br>拖动旋转视角 · 滚轮缩放 · 键盘 ↑/↓ 伸缩`;
-  orbit.update();renderer.render(scene,cam);requestAnimationFrame(frame);}
+  $('hud').innerHTML=`<b>${S.n}</b> 节 · 收回 <b>${S.n}</b> 格 · 全伸 <b>${2*S.n}</b> 格 · 当前 <b>${(S.n+S.e).toFixed(2)}</b> 格<br>拖动旋转视角 · 滚轮缩放 · 键盘 ↑/↓ 伸缩 · ←/→ 变幅`;
+  updateCable();orbit.update();renderer.render(scene,cam);requestAnimationFrame(frame);}
 resize();requestAnimationFrame(frame);
 })();
 </script>
@@ -298,7 +337,11 @@ def main():
     a = ap.parse_args()
     tex = {k: "data:image/png;base64," + base64.b64encode((RES / f"textures/block/telescopic_boom_{k}.png").read_bytes()).decode()
            for k in TEXTURES}
-    models = {"body": json.loads((RES / "models/block/telescopic_boom.json").read_text(encoding="utf-8")),
+    tex["cable"] = "data:image/png;base64," + base64.b64encode((RES / "textures/block/crane_cable.png").read_bytes()).decode()
+    models = {"hinge": json.loads((RES / "models/block/boom_luff_hinge.json").read_text(encoding="utf-8")),
+              "sheave": json.loads((RES / "models/block/crane_cable_sheave.json").read_text(encoding="utf-8")),
+              "head": json.loads((RES / "models/block/crane_boom_head.json").read_text(encoding="utf-8")),
+              "body": json.loads((RES / "models/block/telescopic_boom.json").read_text(encoding="utf-8")),
               "tip": json.loads((RES / "models/block/telescopic_boom_tip.json").read_text(encoding="utf-8"))}
     three = Path(a.three)
     if a.offline:
