@@ -129,8 +129,8 @@ public final class GroundPlanner {
 		boolean inSmokeLately = t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.smokeFireAge && t.age(now) <= rules.vanishTicks;
 		if (screenedLine && inReach && lane && inSmokeLately && t.speed() < rules.smokeFireSpeed) {
 			o.fire = true;
-			m.fireGate = "";
 			m.smokeFire++;
+			m.fireGate = "";
 		}
 		if (crew(p, m, o, sight, drv, t, visible, prevPlan, now)) return;
 		if (p.hp < rules.reengageHp) {

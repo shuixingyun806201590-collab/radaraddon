@@ -261,7 +261,9 @@ def static_checks():
     spawner = (SRC / "ai/ground/body/GroundTankSpawner.java").read_text(encoding="utf-8")
     rows.append(("gv9:campaign-builds-taov-t72", 'public static final String BLUEPRINT = "t72";' in tanks
                  and "GroundTankSpawner.request(l, BLUEPRINT, ground, 0.0)" in tanks
-                 and 'b.taov = "t72".equals(blueprint) && GroundTaovSpawn.available(GroundTaovSpawn.T72);' in spawner,
+                 and "b.taovKey = key != null && GroundTaovSpawn.available(key) ? key : null;" in spawner
+                 and "b.taov = b.taovKey != null;" in spawner
+                 and 'case "t72" -> T72;' in (SRC / "ai/ground/body/GroundTaovSpawn.java").read_text(encoding="utf-8"),
                  "GV-9：战役 T-72 由 GroundTankSpawner 走 TAOV 路径（default:T72 → 找 CBC 炮座组装），不再在 bp.tel 找 ordinance_tel（实机 tel-missing）"))
     rows.append(("gv9:campaign-mount-hooks", "instanceof com.verr1.taov.mixinduck.ICannonAccess) return p.immutable();" in tanks
                  and "instanceof com.verr1.taov.mixinduck.ICannonAccess t && t.taov$isAssembled()" in tanks,
