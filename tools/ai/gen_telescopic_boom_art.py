@@ -59,31 +59,21 @@ def line(px, pts, c):
 
 
 def lattice(strut, hi, lo, gusset, bolt):
-    """Open side panel: top / bottom struts (2 px, light over dark), an X of 2 px diagonals, gusset plates with a bolt
-    where they meet the chords. Everything else transparent."""
+    """Open side panel: top / bottom struts and a clean X of 2 px diagonals, one colour each (no dark speckle under the
+    diagonals: at a distance it read as noise), a single bolt where they cross. Everything else transparent."""
     im = img()
     px = im.load()
-    diag = []
     for y in range(2, 14):
-        x = round((y - 2) * 15 / 11)
-        diag.append((x, y))
-    for x, y in diag:
+        x = round((y - 2) * 14 / 11)
         line(px, [(x, y), (x + 1, y)], strut)
         line(px, [(15 - x, y), (14 - x, y)], strut)
-        line(px, [(x, y + 1)], lo)
-        line(px, [(15 - x, y + 1)], lo)
     for x in range(16):
         px[x, 0] = hi
         px[x, 1] = strut
-        px[x, 14] = hi
+        px[x, 14] = strut
         px[x, 15] = lo
-    # crossing plate
-    for x in range(6, 10):
-        for y in range(6, 10):
-            px[x, y] = gusset
-    px[6, 6] = hi
-    px[9, 9] = lo
-    px[7, 7] = bolt
+    px[7, 7] = px[8, 8] = gusset
+    px[7, 8] = px[8, 7] = bolt
     return im
 
 

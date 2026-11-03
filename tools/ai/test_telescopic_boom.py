@@ -491,14 +491,13 @@ check("TelescopicBoomRenderer.render(" in TREN and "warnRender(e)" in TREN, "sle
 check("TelescopicBoomMath.sleeves(link.sections, child.getAngle(pt))" in REN and "host.toGlobalVector(l0, pt)" in REN,
       "sleeves follow the interpolated extension through the host's full rotation chain")
 check("RenderLevelStageEvent" not in REN and "Tesselator" not in REN, "no world-stage drawing / shared tesselator")
-check((RES / "assets/radaraddon/textures/block/telescopic_boom_inner_lattice.png").exists()
-      and "telescopic_boom_inner_lattice.png" in REN and "telescopic_boom_inner_chord.png" in REN,
-      "renderer draws the inner lattice (panels + chords) with the model's inner textures")
+check("textures/block/telescopic_boom_lattice.png" in REN and "textures/block/telescopic_boom_chord.png" in REN
+      and "BAR = 1.0 / 16.0" in REN, "renderer draws the extension with the outer section's lattice, chords and bar width")
 inner = [el for el in json.loads((RES / "assets/radaraddon/models/block/telescopic_boom.json").read_text(encoding="utf-8"))["elements"]
          if el["name"] == "inner chord"]
 span = max(el["to"][0] for el in inner) - min(el["from"][0] for el in inner)
 mh = float(re.search(r"SLEEVE_HALF = ([0-9.]+)F", MATH).group(1)) - float(re.search(r"SLEEVE_STEP = ([0-9.]+)F", MATH).group(1))
-check(len(inner) == 4 and abs(span / 16 / 2 - mh) < 1e-6, f"stage 1 of the extension = the model's inner lattice (half {mh})")
+check(len(inner) == 4 and abs(mh - 0.5) < 1e-6, f"extension stages = the full outer section size (half {mh}; user 11-03: must not look smaller)")
 check(span >= 14, "inner lattice barely thinner than the outer one (user 11-03): >= 14 of 16 px")
 check(float(re.search(r"SLEEVE_STEP = ([0-9.]+)F", MATH).group(1)) == 0.0, "the extension does not taper (user 11-03): all stages one size")
 try:
