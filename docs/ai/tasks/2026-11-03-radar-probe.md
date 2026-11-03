@@ -31,3 +31,8 @@
 - 本模组爆炸的结论改为 `BURST_EW_SERVICE`（拆块看 `[weapon-destruction]` 行），不再误报"没见效果"。
 - 验收：服务端只换探针 1.1.0；打防空弹空爆，`hotfix_blast_point` 行出现且对应 `[weapon-destruction] blast` 坐标正常。Early Warning 部署 WP-1 后补丁不再触发，可关。
 - 离线：`test_radar_probe.py` 25 项通过（真实 ProbeHotfix + 桩）；Forge 编译未跑。
+
+## Windows 1.1.0 构建交付（GPT，2026-11-03）
+- 源码0c481632；Java17/Forge47.2.0，独立离线reobfJar成功，无代码修正。test_radar_probe.py共25项通过；CRC、1.1.0版本、MixinConfigs入口及ProbeHotfix/目标Mixin类检查通过。
+- 产物38739字节，SHA256 45CD0E2A83E895ADBE6710DE6BB4541789B2645C3365BAED73C6527C9F26ED4A；已复制C:/Users/3k9s/Desktop/radar-probe-1.1.0.jar，未装入mods。旧桌面1.0.0保留。
+- 用户随后要求构建主包：0.1.5.4@0c481632已覆盖海猴，含WP1正式修复；主包未混入探针。专用服未同步；探针实际织入、checked/caught计数、联机与爆炸行为仍运行待验。
