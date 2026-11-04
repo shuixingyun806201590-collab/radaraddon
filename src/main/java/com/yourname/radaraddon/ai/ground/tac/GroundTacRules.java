@@ -92,6 +92,11 @@ public final class GroundTacRules {
 	 * 113 m leg, 28 s in the open at 4 m/s: bench tac_smoke_repair lost a track half way and repaired in the open).
 	 */
 	public double moveLegMax = 1000.0;
+	/**
+	 * GV-17: the drive to an ordinary firing / flank spot (not a scoot) with the target in the sights is capped at moveFireSpeed too, so
+	 * the gun fires on the way (bench hard ridge: at engageSpeed × 1.5 the hull bucked over the crest, no shot, and lost 3 of 9 duels).
+	 */
+	public boolean moveFireToSpot = false;
 	// ---- flank ----
 	public double flankBearing = Math.toRadians(70.0), flankRange = 250.0;
 	// ---- lost target / search ----

@@ -414,9 +414,10 @@ public final class GroundPlanner {
 				return;
 			}
 			setGoal(m, o, m.firePosX, m.firePosZ, p);
-			// GV-17: a weave leg with the target in the sights is driven at the speed the stabilised gun still hits from; every other move (a
-			// scoot after a hit above all: 11-04 bench tac_angle crawled away at 4 m/s, hit every 3 s, side and tail to the gun) at full speed
-			o.speedCap = m.weaveTick == m.firePosTick && m.mode != GroundMode.SCOOT && moveFireNow(p, t, r, visible, inReach, gunLine)
+			// GV-17: a weave leg (and with moveFireToSpot the drive to any firing / flank spot) with the target in the sights is driven at the
+			// speed the stabilised gun still hits from; a scoot after a hit at full speed (11-04 bench tac_angle crawled away at 4 m/s, hit
+			// every 3 s, side and tail to the gun)
+			o.speedCap = (m.weaveTick == m.firePosTick || rules.moveFireToSpot) && m.mode != GroundMode.SCOOT && moveFireNow(p, t, r, visible, inReach, gunLine)
 					? rules.moveFireSpeed : rules.engageSpeed * 1.5;
 			o.why = (m.mode == GroundMode.SCOOT ? "换位 " : m.mode == GroundMode.FLANK ? "包抄 " : m.mode == GroundMode.CLOSE ? "接敌：开往有射界的位置 " : "进射击位 ")
 					+ Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，目标 " + Math.round(r) + " m";
