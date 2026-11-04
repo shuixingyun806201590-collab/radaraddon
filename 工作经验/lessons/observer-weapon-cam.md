@@ -27,3 +27,6 @@
 - 根因：`ObserverController.captureMouse` 只改目标（orbit/elevation），相机球面 `sphereYaw/spherePitch` 以 0.10 s 半衰期追目标，90° 甩动停手后还要再滑约 60°。
 - 修：同一步也加到 `sphereYaw/spherePitch`（俯仰按夹紧后的实际步长），鼠标 1:1 随动随停；平滑只剩载具自身运动。武器跟弹视角（9）未改：仍有 0.05 s 位置平滑和 1 s 不动自动回正。
 - 验证：`tools/ai/test_observer_mouse_follow.py`（旧逻辑停手后漂 61°，新逻辑 0°）。编译/实机待验。
+
+## WCAM-1 远弹模型（11-04）
+飞出客户端范围后模型消失 → 客户端替身：见[远弹模型](weapon-cam-far-model.md)。

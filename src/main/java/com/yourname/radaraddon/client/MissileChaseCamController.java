@@ -335,6 +335,7 @@ public final class MissileChaseCamController {
         noSignalTicks = 0;
         hasServerPose = false;
         hasPrevServer = false;
+        WeaponCamProxy.hide();
         lingerTicks = goneTicks = 0;
         lingerPos = null;
         serverMissTicks = 0;
@@ -484,6 +485,7 @@ public final class MissileChaseCamController {
         wasNoSignalLmb = false;
         targetId = null;
         targetEntityId = -1;
+        WeaponCamProxy.hide();
         discardCamera();
         MitlFpvEffects.onSessionChanged(false);
         RadarAddonNetwork.sendToServer(new MissileChaseCamPacket(
@@ -575,6 +577,7 @@ public final class MissileChaseCamController {
         if (targetId != null) MitlFlightRoster.noteGone(targetId);
         RadarAddonNetwork.sendToServer(new MissileChaseCamPacket(MissileChaseCamPacket.STOP, targetEntityId, camX, camY, camZ));
         lingerTicks = LINGER_TICKS;
+        WeaponCamProxy.hide();
         lingerPos = RIG.target() != null ? RIG.target() : new Vec3(camX, camY, camZ);
         hasServerPose = false;
         targetEntityId = -1;
@@ -586,6 +589,7 @@ public final class MissileChaseCamController {
             MitlFlightRoster.noteGone(targetId);
         }
         noSignalTicks = NO_SIGNAL_TICKS;
+        WeaponCamProxy.hide();
         wasNoSignalLmb = true;
         active = true;
         mitlSteer = false;
@@ -739,6 +743,7 @@ public final class MissileChaseCamController {
         trackedShipId = 0L;
         trackedSurfaceLocal = lastWorldAim = null;
         EO_VIEWS.clear();
+        WeaponCamProxy.hide();
         MitlFlightRoster.reset();
         EoMouseInput.BUFFER.clear();
         EO_SLEW.clear();
@@ -858,6 +863,7 @@ public final class MissileChaseCamController {
 
         if (missile != null && missile.isAlive() && !missile.isRemoved()) {
             sawLiveMissile = true;
+            WeaponCamProxy.remember(missile);   // WCAM-1: type, synced look and rotation convention for the far model
             loadedGoneTicks = 0;
             // Position step as well as the synced motion: a round moved by teleport alone reports no motion (HUD read 0 km/h).
             double step = missile.position().subtract(missile.xo, missile.yo, missile.zo).length();
@@ -1278,6 +1284,7 @@ public final class MissileChaseCamController {
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         if (!active && noSignalTicks <= 0) return;
         if (isFollowView()) computeFollowCamera((float) event.getPartialTick());
+        if (isFollowView()) publishFarProxy(); else WeaponCamProxy.hide();
         event.setYaw(camYaw);
         event.setPitch(camPitch);
         trySetPositionVS(event.getCamera(), new Vec3(camX, camY, camZ));
@@ -1347,6 +1354,21 @@ public final class MissileChaseCamController {
             return hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS ? hit.getLocation() : null;
         };
         if (RIG.follow(now, dt, p, v, velS, size, clip)) setFollowPose(RIG.camera(), RIG.lookAt());
+    }
+
+    /**
+     * WCAM-1 (user 11-04: model gone once the round left client range): the far round's model is drawn by WeaponCamProxy at
+     * the same dead-reckoned server pose the camera chases; nothing is drawn while the client still has the entity.
+     */
+    private static void publishFarProxy() {
+        Entity m = targetEntityId >= 0 && mc.level != null ? mc.level.getEntity(targetEntityId) : null;
+        boolean client = m != null && (targetId == null || targetId.equals(m.getUUID())) && m.isAlive() && !m.isRemoved();
+        long age = hdgPoseNs <= 0L ? Long.MAX_VALUE : System.nanoTime() - hdgPoseNs;
+        double[] p = WeaponCamProxyRules.deadReckon(serverX, serverY, serverZ, serverPX, serverPY, serverPZ, hasPrevServer, poseGapNs, age);
+        double[] v = WeaponCamProxyRules.velocityPerTick(serverX, serverY, serverZ, serverPX, serverPY, serverPZ, hasPrevServer, poseGapNs);
+        float yaw = WeaponCamProxyRules.extrapolateAngle(hdgYawO, serverYaw, age, poseGapNs);
+        float pitch = WeaponCamProxyRules.extrapolateAngle(hdgPitchO, serverPitch, age, poseGapNs);
+        WeaponCamProxy.publish(targetId, client, hasServerPose, lingerTicks > 0, age, p, yaw, pitch, v);
     }
 
     private static void setFollowPose(Vec3 cam, Vec3 look) {
