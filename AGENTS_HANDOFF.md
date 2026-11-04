@@ -24,7 +24,7 @@
 - `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
-- GV地面AI / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md) GV-1…7、RD-1/2已合；GV-8–[17](docs/ai/tasks/2026-11-04-gv17-move-fire.md)（含GV-10；16动AiCombatMass）在feat/gv8分支待验。
+- GV地面AI / Claude：[PL-007](docs/ai/plans/PL-007-ground-ai-tank-20261029.md) GV-1…7、RD-1/2已合；GV-8–[18](docs/ai/tasks/2026-11-04-gv18-aggression.md)（含GV-10；16动AiCombatMass）在feat/gv8分支待验。
 - 已合整合线、实机待验 / Claude 10-29/30：GAL-2、SH-3/SH-4（ext8）、VSR-1、[BLAST-6卡死](docs/ai/tasks/2026-10-30-blast6-destruction-wedge.md)、[LOG-1](docs/ai/tasks/2026-10-30-log1-server-log-errors.md)、GPT [武器气动100m/s](docs/ai/tasks/2026-10-30-weapon-aero-game-scale.md)；卡在 `docs/ai/tasks/2026-10-29/30-*`。
 - WP-1 车轮性能 / Claude：[卡](docs/ai/tasks/2026-10-31-wheel-perf.md)P1–4已合待验(track协议5)。
 - 动共享文件前核对变化；不以旧职责表当实时锁。

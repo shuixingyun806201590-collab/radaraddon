@@ -22,6 +22,7 @@
 | 挨一发就 0 血躲着不动（扣血按 100 t 默认质量）/ 步战车走 TAOV 池船（GV-16） | [ground-hp-debit](ground-hp-debit.md) |
 | 城镇里全部 no path / 隔街看不见（电车锁链当成地面，GV-16c） | [ground-overhead](ground-overhead.md) |
 | T-72 不爱动：行进间射击、对战台架训练参数、抢修烟幕补放（GV-17） | [ground-move-fire](ground-move-fire.md) |
+| 红蓝 T-72 对峙蹲坑：共用导航图的威胁圈、重伤永远隐蔽、AI 对 AI 台架训练（GV-18） | [ground-standoff](ground-standoff.md) |
 | 开轮式车（汽车：不原地转、电子差速、转弯圆、倒车，GV-10） | [ground-wheeled](ground-wheeled.md) |
 | 战役接入（`/campaign config ground_ai 0` 回退静态 T-72） | [ground-campaign](ground-campaign.md) |
 | TR-6 履带重调后的再标定 | [ground-tr6-retune](ground-tr6-retune.md) |

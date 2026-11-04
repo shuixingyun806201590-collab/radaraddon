@@ -43,6 +43,8 @@ HARD = [f"tac_hard_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2,
 VISION = ["vis_front", "vis_behind", "vis_behind_fire", "vis_bush", "vis_open30", "vis_engine"]
 # GV-15 (user 11-03 "步战车 … 重型机炮武器站 … 导弹和机炮"): the IFV with the heavy RCWS
 IFV = ["ifv_foot", "ifv_runner", "ifv_vehicle"] + [f"ifv_duel_s{s}" for s in (1, 2, 3)]
+# GV-18 AI vs AI (open, ridge, town; seeds 1..3)
+MIRROR = [f"mir_{d}_s{s}" for d in ("open", "ridge", "urban") for s in (1, 2, 3)]
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
 SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
@@ -169,6 +171,10 @@ GATES = [
     # GV-12 / GV-14: a scoot after a hit is driven to its spot, not stopped at first sight 25 m deeper into the enemy's street each time
     *[(s, "minShotRange", ">=", 70.0, "挨打换位开到位，不往敌人那条街里越钻越深") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3", "tac_duel_urban_s1"]],
     ("tac_urban_duel", "peeks", ">=", 1, "受伤后装填时退到拐角后（GV-13 装填掩蔽，GV-14 起只在血量 < 70 % 时）"),
+    # GV-18 (user 11-04 "对峙时间太久了 两边就纯蹲坑 … ai要学会主动出击"): two T-72s, both under the real tactics (tools/ai/tac_train.py --mirror)
+    *[(s, "endT", ">=", 0, "GV-18 AI 对 AI：180 s 内分出胜负（不再两边都躲着）") for s in MIRROR],
+    *[(s, "stillFrac", "<=", 0.7, "GV-18 交战中两边都站着 ≤ 70 %（红蓝威胁圈压在对方脚下时 94 %）") for s in MIRROR[:6]],
+    *[(s, "quietMax", "<=", 25.0, "GV-18 最长不开炮 ≤ 25 s（受伤 25 % 永远隐蔽、看着空地等 60 s 时 33–60 s）") for s in MIRROR],
     # GV-17 (user 11-04 "T72就是感觉不喜欢移动 … 移动攻击能力还需要专门训练强化"): fight on the move, trained on 54 duels (tools/ai/tac_train.py)
     *[(s, "weaves", ">=", 1, "GV-17 车况好、看得见：打一发就绕目标换下一个射击位") for s in ["tac_duel_ridge_s1", "tac_duel_ridge_s2", "tac_duel_ridge_s3"]],
     *[(s, "fightMoveFrac", ">=", 0.6, "GV-17 交战时间里 ≥ 60 % 在动（不开行进间射击 28 %）") for s in ["tac_duel_ridge_s1", "tac_duel_ridge_s2", "tac_duel_ridge_s3"]],
@@ -203,6 +209,9 @@ GATES = [
 ]
 # 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
 MUTANTS = [
+    # GV-18 AI vs AI
+    ("代价圈不分队伍（红方的威胁圈压在蓝方脚下）", "nav/GroundNavMap.java", "if (penUntil[i] < tick || penTeam[i] != 0 && penTeam[i] != viewTeam) continue;",
+     "if (penUntil[i] < tick) continue;", "mir_open_s1,mir_open_s2", [("mir_open_s1", "stillFrac"), ("mir_open_s2", "stillFrac")]),
     # GV-17 fight on the move
     ("不行进间射击", "GroundPlanner.java", "return rules.moveFire && p.hp >= rules.moveFireHp && !p.immobile",
      "return false && rules.moveFire && p.hp >= rules.moveFireHp && !p.immobile", "tac_duel_ridge_s1",
@@ -279,8 +288,9 @@ MUTANTS = [
     ("在眼前消失的目标也去搜", "GroundSense.java", "if (t.age(now) > rules.vanishTicks && !t.shared && gone && stoodStill) {",
      "if (false) {", "tac_duel_open_s3,tac_duel_ridge_s1", [("tac_duel_open_s3", "searchT"), ("tac_duel_ridge_s1", "searchT")]),
     ("往烟里打不管多久没见", "GroundPlanner.java", "boolean inSmokeLately = t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.smokeFireAge && t.age(now) <= rules.vanishTicks;",
-     # (GV-18: a hull gone right after our round is dropped as destroyed — no rounds into the wreck's smoke to catch it there any more)
-     "boolean inSmokeLately = true;", "tac_enemy_smoke", [("tac_enemy_smoke", "staleShots")]),
+     # (GV-18: a hull gone right after our round is dropped as destroyed, and the T-72 searches a target unseen for 3 s — only the IFV, which
+     # keeps the earlier lostAfter, still shows it: rounds into the smoke long after the last fix)
+     "boolean inSmokeLately = true;", "ifv_duel_s1", [("ifv_duel_s1", "staleShots")]),
     # GV-14 vision
     ("全向视野（背后也看得见）", "GroundSense.java", "		if (view <= 0.0) return 0.0;", "		if (view <= 0.0) view = rules.cmdGain;", "vis_behind",
      [("vis_behind", "detectT"), ("vis_behind", "shots")]),
@@ -332,7 +342,7 @@ def compile_and_run(javac, java, folder, mode, only=None, overrides=None, extra=
 
 def run_mutant(javac, java, mut):
     name, fname, old, new, only, expect = mut
-    src = TAC / fname
+    src = TAC / fname if "/" not in fname else SRC / "ai/ground" / fname   # GV-18: "nav/GroundNavMap.java" mutates the nav layer
     text = src.read_text(encoding="utf-8")
     if text.count(old) != 1:
         return False, f"mutation anchor not found once ({text.count(old)})"
