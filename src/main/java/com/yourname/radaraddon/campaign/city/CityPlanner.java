@@ -157,7 +157,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 27;  // CITY-23: the terminal within (CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 28;  // CITY-21 §10: the airport's ground levelled harder where it must (CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -1880,7 +1880,13 @@ public final class CityPlanner {
     // ------------------------------------------------------------------ airport (CITY-21)
     private final Set<Long> airportZone = new HashSet<>();
     private CityAirport airport;
-    static final int AIR_CUT = 12, AIR_FILL = 8;
+    public static final int AIR_CUT = 12, AIR_FILL = 8;
+    /**
+     * CITY-21 §10 (user 11-04 "条件太苛刻了 ... 主动修改地形成复合要求的样子并适应地形"): where no place fits by AIR_CUT / AIR_FILL the
+     * field is levelled harder - cut up to AIR_CUT_MAX, filled up to AIR_FILL_MAX (the build already fills from the natural ground up
+     * and clears the air over it). Still dry ground only: no field over a river, a lake or the sea.
+     */
+    public static final int AIR_CUT_MAX = 22, AIR_FILL_MAX = 16;
 
     /**
      * CITY-21 (user 11-04 "还需要你做个机场 类似于二战的柏林首都机场", then "太小了 可能跑道就要300格 40宽"): the capital has an airport
@@ -1891,7 +1897,11 @@ public final class CityPlanner {
      */
     private void airportSite(double entry) {
         if (p.mut(CityParams.MUT_NO_AIRPORT) || !p.capital) return;
-        airport = airportSite(t, p, cx, cz, entry, fortZone::contains, 1, false, Integer.MAX_VALUE);
+        airport = airportSite(t, p, cx, cz, entry, fortZone::contains, 1, false, Integer.MAX_VALUE, AIR_CUT, AIR_FILL);
+        if (airport == null) {
+            airport = airportSite(t, p, cx, cz, entry, fortZone::contains, 1, false, Integer.MAX_VALUE, AIR_CUT_MAX, AIR_FILL_MAX);   // CITY-21 §10
+            if (airport != null) plan.log.add("airport on ground levelled harder (cut up to " + AIR_CUT_MAX + ", fill up to " + AIR_FILL_MAX + ")");
+        }
         if (airport == null) { plan.log.add("no site for the airport"); return; }
         airportZone.addAll(airport.zone());
     }
@@ -1901,9 +1911,9 @@ public final class CityPlanner {
      * the rim, a shift along it; each fitting place scored by its earthwork, the runway along the main street's line first. Every
      * stride-th cell of the airport's ground is looked at (1 for the plan; the test command's search reads the generator's heights,
      * which are dear, so it samples). {@code first}: the first place that fits rather than the best; at most {@code budget} cells are
-     * read in all. Null when none fits (or the budget ran out).
+     * read in all; {@code cut}, {@code fill}: the most earth taken off or put on a column. Null when none fits (or the budget ran out).
      */
-    public static CityAirport airportSite(CityTerrain t, CityParams p, int cx, int cz, double entry, java.util.function.LongPredicate taken, int stride, boolean first, int budget) {
+    public static CityAirport airportSite(CityTerrain t, CityParams p, int cx, int cz, double entry, java.util.function.LongPredicate taken, int stride, boolean first, int budget, int cut, int fill) {
         double ex = Math.cos(entry), ez = Math.sin(entry);
         double best = Double.MAX_VALUE;
         CityAirport pick = null;
@@ -1929,7 +1939,7 @@ public final class CityPlanner {
                             if (d > p.radius || d < p.plaza + 14 || off < 12 || t.wet(x, z) || t.blocked(x, z) || taken.test(k)) { ok = false; break; }
                             int g = t.ground(x, z);
                             lo = Math.min(lo, g); hi = Math.max(hi, g);
-                            if (hi - lo > AIR_CUT + AIR_FILL) { ok = false; break; }   // no level cuts and fills within bounds (it fails below too)
+                            if (hi - lo > cut + fill) { ok = false; break; }   // no level cuts and fills within bounds (it fails below too)
                             lv[n++] = g;
                         }
                         if (!ok || n == 0) continue;
@@ -1939,7 +1949,7 @@ public final class CityPlanner {
                         double work = 0;
                         for (int q = 0; q < n; q++) {
                             int g = lv[q];
-                            if (g - (f - 1) > AIR_CUT || (f - 1) - g > AIR_FILL) { ok = false; break; }
+                            if (g - (f - 1) > cut || (f - 1) - g > fill) { ok = false; break; }
                             work += Math.abs(g - (f - 1));
                         }
                         if (!ok) continue;
