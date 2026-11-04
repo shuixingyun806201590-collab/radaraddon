@@ -14,6 +14,8 @@ public final class GroundTacRules {
 	public int sensePeriod = 4, losHold = 12, memoryTtl = 600, maxLead = 100;
 	/** GV-13: a track with no fix for this long whose last spot our own line of sight sees clear is dropped (destroyed / gone). */
 	public int vanishTicks = 20;
+	/** GV-18: a still target last fixed within this many ticks after our round (its flight) and gone counts as destroyed, line clear or not. */
+	public int shotKillTicks = 60;
 	/** GV-14 (vision): only a track that was slower than this (m/s) at its last fix can vanish in plain sight. */
 	public double vanishSpeed = 2.0;
 	/** Targets slower than this count as still (flank rule) after {@code stillTicks}. */
