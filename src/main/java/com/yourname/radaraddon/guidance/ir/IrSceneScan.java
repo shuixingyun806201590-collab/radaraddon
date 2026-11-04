@@ -45,8 +45,6 @@ public final class IrSceneScan {
     /**
      * 通用采样（在飞导弹与发射前挂架/单兵导引头共用）。
      * @param ownShip 本平台船号（不算热源）；@param ownEntity 发射者（不算热源），可为 null
-     */
-    /**
      * @param airOnly AIR-GND-1：机载空空弹 / 机载红外挂架只看空中热源（船/生物/战役单位按 AirTargetCheck），热焰与太阳照旧。
      *                单兵/舰载/陆基防空传 false，行为不变。
      */
