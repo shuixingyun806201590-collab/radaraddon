@@ -7,7 +7,7 @@
 - 执行：代码 + 离线测试：Claude Opus 5.5 / 高；**编译 / 实机：Grok 4.7 / xhigh**（本机 `compileJava`、按第 4 段实机，填第 5 段编译项）；允许替代：代码可由 Grok 4.7 一并做
 - 准入：代码执行者能推送 GitHub；编译 / 实机执行者能本机 `compileJava` 并进游戏。做不到不许接
 - 审查：Claude Fable 5.1 / 最高（新实体类型、碰撞矩阵、VS 船坞）；不是执行会话
-- 基线：`feat/crane-lift-vs`，含审后本卡的提交（见 git log，本卡修订提交）｜分支名：`feat/crane-rig`
+- 基线：`feat/crane-lift-vs@dee938ff1`（含审后本卡）｜分支名：`feat/crane-rig`
 - 部署：打样代码经 `integrate-*` 由 Grok 4.6 部署（双端同 jar）。实机不过 → 退方案 B，由 Opus 从整合线 revert 本卡提交
 - 相关技术卡：[TK-005](../../../工作经验/tech/TK-005-nested-contraption.md)
 - 不许碰：`ordinance_tel` 与 `OrdinanceTelNest*`、CBC 炮座路径、`wingman/*`；`RadarAddonContraptionTypes` 只许追加；旧 Registry ID / NBT 键 / SavedData；VS 只走 `VsPhysics` / `VS2ReflectionHelper`
