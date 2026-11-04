@@ -573,7 +573,8 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
         long shipId = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
         Vec3 muzzle = muzzleWorld(level, pos);
-        if (IncomingMunitionFilter.ignoreForWarnAndAps(level, shipId, muzzle, e)) return false;
+        // IFF-1: the gun's own code is the station code (ground guns have no hull code); the shared rule compares the launcher.
+        if (IncomingMunitionFilter.ignoreForWarnAndAps(level, shipId, muzzle, e, this.iffCode)) return false;
         if (IncomingMunitionFilter.matchesMunitionIff(e, this.iffCode)) return false;
         boolean ecsMunition = ecsAssigned && e.getUUID().equals(assigned)
                 && com.yourname.radaraddon.combat.RwrScan.isMunition(e);
