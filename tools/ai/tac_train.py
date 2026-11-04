@@ -50,6 +50,14 @@ SWEEP3 = [("baseline", ""), ("off", "moveFire=false")] + [
 ]
 
 
+# 第四轮（11-04 修了"挨打换位也被压到行进间车速"和"过期计时"两个 bug 之后重训）：车速 3/4/5 × 每段最长 40/70/不限，25°、1 发、
+# 血 ≥ 70 %（= 装填掩蔽门槛）、到位最多停 3 s，含"关"对照（54 场）
+SWEEP4 = [("baseline", ""), ("off", "moveFire=false")] + [
+    (f"move v{v} leg{leg}", f"moveFire=true;moveFireSpeed={v};moveAngle=0.4363;moveShots=1;moveFireHp=0.7;moveDwell=60;moveLegMax={leg}")
+    for v in (3, 4, 5) for leg in (40, 70, 1000)
+]
+
+
 def compile_bench(folder: Path):
     stub = folder / "stub/net/minecraft/world/phys"
     stub.mkdir(parents=True, exist_ok=True)
@@ -116,9 +124,9 @@ def main(argv=None) -> int:
     ap.add_argument("--jobs", type=int, default=2, help="同时跑几组（每组台架自己按核数并行场景）")
     ap.add_argument("--seeds", type=int, default=3, choices=(3, 9), help="每种对战的敌炮手种子数（9 = 54 场）")
     ap.add_argument("--detail", action="store_true", help="另列每组每场的胜负")
-    ap.add_argument("--sweep", choices=("v1", "v2", "v3"), default="v1", help="内置扫描表")
+    ap.add_argument("--sweep", choices=("v1", "v2", "v3", "v4"), default="v1", help="内置扫描表")
     a = ap.parse_args(argv)
-    sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else {"v1": SWEEP, "v2": SWEEP2, "v3": SWEEP3}[a.sweep]
+    sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else {"v1": SWEEP, "v2": SWEEP2, "v3": SWEEP3, "v4": SWEEP4}[a.sweep]
     scen = DUELS9 if a.seeds == 9 else DUELS
     with tempfile.TemporaryDirectory(prefix="gv17-train-") as tmp:
         out = compile_bench(Path(tmp))

@@ -40,6 +40,8 @@ public final class GroundMemory {
 	public int flankSide;
 	/** GV-17 fight on the move: side of the last weave leg (±1, 0 = none yet) and legs taken. */
 	public int weaveSide, weaves;
+	/** GV-17: tick the current weave leg was chosen (the firing spot is a weave leg while firePosTick == weaveTick). */
+	public long weaveTick = Long.MIN_VALUE;
 	/** Last tick the planner ran, and the fire-position search count (report). */
 	public long lastPlanTick = -1;
 	public int scoots, firePosSearches, shots;
