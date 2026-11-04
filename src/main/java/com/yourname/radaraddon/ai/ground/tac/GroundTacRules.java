@@ -68,6 +68,30 @@ public final class GroundTacRules {
 	public double travelCost = 0.012, hullDownBonus = 1.5, elevationBonus = 0.02, rangeCost = 0.006, mateSpacing = 14.0, mateCost = 1.0, laneCost = 1.2;
 	/** Hull-down crest: a cover sample this far in front of the hull toward the target, at least {@code hullCoverMin} m away. */
 	public double hullCoverMin = 4.0, hullCoverMax = 45.0;
+	// ---- GV-17 fight on the move ----
+	/**
+	 * GV-17 (user 11-04 "T72就是感觉不喜欢移动 … 移动攻击能力还需要专门训练强化"): a hull with {@code hp ≥ moveFireHp}, the target in sight
+	 * and reach and a clear gun line does not stand on its firing spot: after {@code moveShots} shots there (or {@code moveDwell} ticks) it
+	 * takes the next spot {@code moveAngle} round the target, the other side each time (a weave at about the same range), and drives there
+	 * at {@code moveFireSpeed} while the stabilised gun keeps firing; out of sight it moves at the usual speed. Hurt, immobile or blind it
+	 * fights from hull-down spots as before. Only against an armed hull (vehicle / ship) at {@code moveFireMinRange} or more: persons cannot
+	 * hurt the tank (standing fire hits them better), and the close street fights keep the corner tactics of GV-12 / GV-14 (weaving round a
+	 * target 70 m away took the hull into its street). Values from tools/ai/tac_train.py over 54 GV-13 duels (task card GV-17).
+	 */
+	public boolean moveFire = true;
+	public double moveFireSpeed = 4.0, moveAngle = Math.toRadians(25.0), moveFireHp = 0.7, moveFireMinRange = 100.0;
+	public int moveShots = 1, moveDwell = 60;
+	/**
+	 * GV-17: legs are chained — within {@code moveChain} m of the spot, the shots of the leg fired (or the dwell over), the next leg is
+	 * taken at once: no stop on the spot to pivot the nose back to the threat with the side shown (bench tac_angle: mean 54° on arrival).
+	 * {@code moveFireHp} = {@link #peekHp}: a hurt hull goes back to the GV-13 / GV-14 reload cover (peek round the corner).
+	 */
+	public double moveChain = 8.0;
+	/**
+	 * GV-17: longest weave leg (m): the angle round the target shrinks so the chord stays under it (25° round a target 260 m away is a
+	 * 113 m leg, 28 s in the open at 4 m/s: bench tac_smoke_repair lost a track half way and repaired in the open).
+	 */
+	public double moveLegMax = 1000.0;
 	// ---- flank ----
 	public double flankBearing = Math.toRadians(70.0), flankRange = 250.0;
 	// ---- lost target / search ----
@@ -229,6 +253,7 @@ public final class GroundTacRules {
 		r.angleOffset = 0.0;
 		r.breakHp = 0.55;
 		r.missiles = true;
+		r.moveFire = false;   // GV-17 was trained on the T-72 duels only
 		return r;
 	}
 

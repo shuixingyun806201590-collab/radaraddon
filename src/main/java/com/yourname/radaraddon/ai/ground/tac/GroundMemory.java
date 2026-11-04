@@ -38,6 +38,10 @@ public final class GroundMemory {
 	public double marchGoalX = Double.NaN, marchGoalZ = Double.NaN;
 	/** Flank side (+1 right of the leader–target line, −1 left), chosen once per engagement. */
 	public int flankSide;
+	/** GV-17 fight on the move: side of the last weave leg (±1, 0 = none yet) and legs taken. */
+	public int weaveSide, weaves;
+	/** GV-17: tick the current weave leg was chosen (the firing spot is a weave leg while firePosTick == weaveTick). */
+	public long weaveTick = Long.MIN_VALUE;
 	/** Last tick the planner ran, and the fire-position search count (report). */
 	public long lastPlanTick = -1;
 	public int scoots, firePosSearches, shots;

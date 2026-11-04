@@ -33,5 +33,9 @@ public final class GroundTacTestTank {
 	public long stillSince = -1;
 	/** GV-16: the nav failure last logged ("" = none now). */
 	public String lastNavFail = "";
+	/** GV-16: the "slow" window — since when / where, the summed asked speed (m/s) and its ticks. */
+	public long slowSince = -1;
+	public double slowX, slowZ, slowAsk;
+	public int slowTicks;
 	public double stillX, stillZ;
 }

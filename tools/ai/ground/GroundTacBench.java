@@ -67,6 +67,31 @@ public final class GroundTacBench {
 	static int frameEvery = 4;
 	/** Write a replay for every scenario run (not only the replay ones): diagnosis with --only. */
 	static boolean replayAll;
+	/** GV-17 training: "--rules=key=value;key=value" sets public fields of the tanks' GroundTacRules (tools/ai/tac_train.py sweeps them). */
+	static String rulesOverride = null;
+	/** GV-17 training: "--train" adds enemy gunner seeds 4..9 to the GV-13 duels (54 instead of 18; the regression suite keeps 1..3). */
+	static boolean trainSeeds;
+
+	/** GV-17: applies {@link #rulesOverride} to {@code r} by reflection (double / int / boolean / long fields). */
+	static void override(GroundTacRules r) {
+		if (rulesOverride == null || rulesOverride.isEmpty()) return;
+		for (String kv : rulesOverride.split(";")) {
+			int eq = kv.indexOf('=');
+			if (eq <= 0) continue;
+			try {
+				java.lang.reflect.Field f = GroundTacRules.class.getField(kv.substring(0, eq).trim());
+				String v = kv.substring(eq + 1).trim();
+				Class<?> ty = f.getType();
+				if (ty == double.class) f.setDouble(r, Double.parseDouble(v));
+				else if (ty == int.class) f.setInt(r, Integer.parseInt(v));
+				else if (ty == long.class) f.setLong(r, Long.parseLong(v));
+				else if (ty == boolean.class) f.setBoolean(r, Boolean.parseBoolean(v));
+				else throw new IllegalArgumentException("field type " + ty);
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				throw new IllegalArgumentException("--rules " + kv + ": " + e, e);
+			}
+		}
+	}
 
 	// ------------------------------------------------------------------ scripted target
 	static final class Tgt {
@@ -409,7 +434,7 @@ public final class GroundTacBench {
 		// GV-13 duels (user 11-03 "继续模拟 提升 ai 聪明程度"): an enemy T-72 that dies after 4 hits and kills us with 4 (0.25 a hit),
 		// reloading 4 s, gunner 80 % at rest (range, our crossing speed and a hull-down silhouette lower it), seeded; open ground, a crest
 		// that offers hull-down, the town. Outcome 1 = it died first
-		for (int seed = 1; seed <= 3; seed++) {
+		for (int seed = 1; seed <= (trainSeeds ? 9 : 3); seed++) {
 			l.add(duel("tac_duel_open_s" + seed, ScenarioLib.std(), -30, 60, ScenarioLib.EAST, 230, 60, seed, false));
 			l.add(duel("tac_duel_ridge_s" + seed, ScenarioLib.std().ridgeX(10, 1.5, 12), -50, 60, ScenarioLib.EAST, 230, 60, seed, false));
 			l.add(duel("tac_duel_urban_s" + seed, town(), 55, -50, ScenarioLib.NORTH, 185, 105, seed, false));
@@ -1244,6 +1269,7 @@ public final class GroundTacBench {
 		GroundNavMap map = new GroundNavMap(t, rules);
 		GroundTacRules tr = sc.ifv ? GroundTacRules.ifv() : new GroundTacRules();   // GV-15
 		if (sc.smokeCharges >= 0) tr.smokeCharges = sc.smokeCharges;
+		if (!sc.ifv) override(tr);   // GV-17 training sweeps (the T-72 rules only)
 		GroundSightBudget sightBudget = new GroundSightBudget();
 		Sight sight = new Sight(t);
 		GroundSmokeField smoke = new GroundSmokeField();
@@ -1335,6 +1361,8 @@ public final class GroundTacBench {
 		for (double[] cp : crushPrev) cp[0] = Double.NaN;
 		double losRegainT = -1, angleSum = 0, settledSum = 0;
 		int angleTicks = 0, rearTicks = 0, reverseTicks = 0, settledTicks = 0, standTicks = 0;
+		// GV-17 (user 11-04 "T72就是感觉不喜欢移动"): ticks tank 0 fights a target (ENGAGE / SCOOT / FLANK / CLOSE) and of them moving > 1 m/s
+		int fightTicks = 0, fightMovingTicks = 0;
 		double[] tickTac = new double[maxTicks];
 		int tickCount = 0;
 		PrintWriter rp = null;
@@ -1708,6 +1736,11 @@ public final class GroundTacBench {
 					if ((mode == GroundMode.ENGAGE || mode == GroundMode.FLANK) && firstEngageT < 0) firstEngageT = time;
 				}
 				if (coverT < 0 && mode == GroundMode.BREAK && tc.memory.breakSafeSince >= 0) coverT = time;
+				if (i == 0 && !crews[0].dead && tc.memory.targetId != 0
+						&& (mode == GroundMode.ENGAGE || mode == GroundMode.SCOOT || mode == GroundMode.FLANK || mode == GroundMode.CLOSE)) {
+					fightTicks++;
+					if (Math.abs(tanks[0].gs().speed()) > 1.0) fightMovingTicks++;
+				}
 				if (i == 0 && !sc.targets.isEmpty() && sc.targets.get(0).fireEvery > 0 && sc.targets.get(0).present(time) && !crews[0].dead) {
 					GroundState gs = tanks[0].gs();
 					Tgt th = sc.targets.get(0);
@@ -1812,6 +1845,7 @@ public final class GroundTacBench {
 		out(sb, name, "groundHits", groundHits);
 		out(sb, name, "outOfReach", outOfReach);
 		out(sb, name, "movingShots", movingShots);
+		out(sb, name, "fightMoveFrac", fightTicks > 0 ? (double) fightMovingTicks / fightTicks : -1);
 		out(sb, name, "maxShotRange", maxShotRange);
 		out(sb, name, "minShotRange", shots > 0 ? minShotRange : -1);
 		out(sb, name, "yAtFirstShot", yAtFirstShot);
@@ -1870,6 +1904,7 @@ public final class GroundTacBench {
 		out(sb, name, "missileHits", missileHits);
 		out(sb, name, "missileOrderFoot", missileOrderFoot);
 		out(sb, name, "peeks", tacs[0].memory.peeks);
+		out(sb, name, "weaves", tacs[0].memory.weaves);   // GV-17 fight-on-the-move legs
 		out(sb, name, "peekTicks", tacs[0].memory.peekTicks);
 		out(sb, name, "vanished", tacs[0].memory.vanished);
 		out(sb, name, "settledTicks", settledTicks);
@@ -2265,6 +2300,8 @@ public final class GroundTacBench {
 			if (a.startsWith("--replay=")) replayDir = a.substring(9);
 			else if (a.startsWith("--frame=")) frameEvery = Integer.parseInt(a.substring(8));
 			else if (a.equals("--replay-all")) replayAll = true;
+			else if (a.startsWith("--rules=")) rulesOverride = a.substring(8);
+			else if (a.equals("--train")) trainSeeds = true;
 			else if (mode.equals("all") && (a.equals("scenarios") || a.equals("unit"))) mode = a;
 			else if (!a.equals("all")) only = a;
 		}
