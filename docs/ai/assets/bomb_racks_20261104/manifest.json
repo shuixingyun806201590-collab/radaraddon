@@ -4,16 +4,16 @@
     "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
   },
   "art/bomb_racks_20261104/build.py": {
-    "bytes": 11678,
-    "sha256": "84e2eeb79ff10a870f2c3a73681e481269de3b2aa00283ce4c5c628e07364c3d"
+    "bytes": 13241,
+    "sha256": "04806a7d62a62ca0ed8a6d2434d104da047f34de9ca3d66546301a5bd729139f"
   },
   "art/bomb_racks_20261104/package.py": {
     "bytes": 1500,
     "sha256": "45486f6d44059c39b9ccf20de9df22d15f2969c355a7678fc82f15f4ab2855b2"
   },
   "art/bomb_racks_20261104/verify.py": {
-    "bytes": 2295,
-    "sha256": "0a83afb9d733295b8246399a86fcc5d73767ea50bc7fd3218dd93c33e34b7728"
+    "bytes": 3012,
+    "sha256": "84043451049097c1c3c1777669391046e9dd041713b01f10d2f205b36378e698"
   },
   "art/mk82_20261104/label.json": {
     "bytes": 685,
@@ -47,6 +47,10 @@
     "bytes": 8,
     "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
   },
+  "docs/ai/assets/bomb_racks_20261104/before_close_fit_single.png": {
+    "bytes": 43131,
+    "sha256": "4c7d17f9f0f07ea04ee6d23e31db09136cd64971001a614ac11c2c5f245b21a6"
+  },
   "docs/ai/assets/bomb_racks_20261104/before_revision_single_loaded.png": {
     "bytes": 43272,
     "sha256": "04e4015a3c224f816ae29ad03168a12658cb3e93019e965d2acaf89de663d750"
@@ -60,128 +64,128 @@
     "sha256": "a7a7a6d348dcbb8ea1b64101c12c8a9314b2ee7c4ce77e7cb06a4849c79d983d"
   },
   "docs/ai/assets/bomb_racks_20261104/README.md": {
-    "bytes": 3689,
-    "sha256": "6bced7947e9c5839b3fe8855e635dd46605f0196922771e5d14ba5bfb9f70451"
+    "bytes": 4242,
+    "sha256": "d50467ca739ea1c0130dcb36ab97c8799fc40911da793cc52cd12fc78da4b5fb"
   },
   "docs/ai/assets/bomb_racks_20261104/single_empty.bbmodel": {
-    "bytes": 28880,
-    "sha256": "b3185d72382a766d782a468c698c1232110a7e93c195c5883bd22f6d4767f158"
+    "bytes": 66512,
+    "sha256": "f7f85cc5d115a8e20b92f0a4f6e84c4f438f031470abb00fedf5dfe0ec0b8808"
   },
   "docs/ai/assets/bomb_racks_20261104/single_empty.obj": {
-    "bytes": 11193,
-    "sha256": "adfa29e8b5b488d6091a89339a37d6c3ed66b0c3773700a14d45819c8800994e"
+    "bytes": 18820,
+    "sha256": "58b7057946feb8134fdd42e5bc39523901b535dbf1b8de0f22a5806b254e8de6"
   },
   "docs/ai/assets/bomb_racks_20261104/single_empty.png": {
-    "bytes": 32342,
-    "sha256": "b7d68095244acc21ca25bf9e83e9818701604e7e5c85c47e94d40641bc315c0c"
+    "bytes": 31791,
+    "sha256": "74a17dcd93c2fcce650f59733808b1b985d1e7bd1708cf57defffa632125e3b6"
   },
   "docs/ai/assets/bomb_racks_20261104/single_loaded.bbmodel": {
-    "bytes": 136931,
-    "sha256": "745c1e9c398aa2227b5dc966d16710d1e9b487c89a47ccdb2744d7364578c03f"
+    "bytes": 174563,
+    "sha256": "b89b9fb1d4b0c5217d5e50d1505e0699464b005aaa92512f399866d13071fc89"
   },
   "docs/ai/assets/bomb_racks_20261104/single_loaded.obj": {
-    "bytes": 40510,
-    "sha256": "d3baad4560187171e4b1f91597fb3315d6bd98b2044890698b18d7ce7c1cf94c"
+    "bytes": 48311,
+    "sha256": "5fc6eb284bad900cea807d015f05f04988de57702dbad31e9fc050ca2979cd62"
   },
   "docs/ai/assets/bomb_racks_20261104/single_loaded.png": {
-    "bytes": 43131,
-    "sha256": "4c7d17f9f0f07ea04ee6d23e31db09136cd64971001a614ac11c2c5f245b21a6"
+    "bytes": 42157,
+    "sha256": "a743249831d2994a091f57dbb8f5c2b020388a26474499a4a7d28e17e98caa7c"
   },
   "docs/ai/assets/bomb_racks_20261104/single_multiview.png": {
-    "bytes": 35574,
-    "sha256": "d58878d7c37683863cdc4ccd0fea0b622148baf91682b49f541a714e54463848"
+    "bytes": 36113,
+    "sha256": "d6cb0d0de9c8e4fc59beb1527c7cc90355eff5320d13af4796dbfbdec1c66a9d"
   },
   "docs/ai/assets/bomb_racks_20261104/single_rack.mtl": {
     "bytes": 68,
     "sha256": "0d5d14f12aeb0684f457a90efe0bbb78dfadc787873861e36ea682ac69324177"
   },
   "docs/ai/assets/bomb_racks_20261104/single_rack.png": {
-    "bytes": 1477,
-    "sha256": "f2f0ba1ce4279756c1768971a6bdc8ce6e703eddad0d9166c1517c615975812c"
+    "bytes": 1404,
+    "sha256": "259b4a5ca346688a049419dbf785cf1673cdfa05c317970142d7dee87639d718"
   },
   "docs/ai/assets/bomb_racks_20261104/single_release.gif": {
-    "bytes": 207556,
-    "sha256": "dfa616e421ae57a6756f2acaecd2da6328b33aa2e52c774aa187aa837b5f9d30"
+    "bytes": 196244,
+    "sha256": "57eb9623c4036d4cccc12edd5919a94cad008c774523bbd9366f2bfa15aee755"
   },
   "docs/ai/assets/bomb_racks_20261104/single_release_00.png": {
-    "bytes": 28294,
-    "sha256": "16bdc8deebc55bba4a7727e5fc735ecf5ef749449d034d9a1490f6452302aad2"
+    "bytes": 27876,
+    "sha256": "06ba0de441ba25faf7995ebdc975c00212f1067800c77cf432d9ec9f33415537"
   },
   "docs/ai/assets/bomb_racks_20261104/single_release_20.png": {
-    "bytes": 28578,
-    "sha256": "1394a4eae8691dc9ef2be7ecf464297e8c3d8aa23f462075b9e8949964f0f1af"
+    "bytes": 28529,
+    "sha256": "f45bc673917a0a8eaac343585a434241b184e642a51e22a764d4a910a9f9fef5"
   },
   "docs/ai/assets/bomb_racks_20261104/single_release_40.png": {
-    "bytes": 28629,
-    "sha256": "5d42c208ef89ddec11498402298ae7406bdecc9037e5afc132828d3d34713c1b"
+    "bytes": 28538,
+    "sha256": "f7b875d4c6ead456456b5b86a8987fa7d46b3a8c28ab5e6d9cf48927e90ba404"
   },
   "docs/ai/assets/bomb_racks_20261104/single_release_57.png": {
-    "bytes": 28629,
-    "sha256": "5d42c208ef89ddec11498402298ae7406bdecc9037e5afc132828d3d34713c1b"
+    "bytes": 28538,
+    "sha256": "f7b875d4c6ead456456b5b86a8987fa7d46b3a8c28ab5e6d9cf48927e90ba404"
   },
   "docs/ai/assets/bomb_racks_20261104/six_empty.bbmodel": {
-    "bytes": 143979,
-    "sha256": "60d9b4b80b51bea59d4e50310b4ae0267243ad030c9f432c9157959fd24e965a"
+    "bytes": 373345,
+    "sha256": "1d9e3b413c928e764a536621096dfedc739442dc0a035cab2ed4c17808fb557f"
   },
   "docs/ai/assets/bomb_racks_20261104/six_empty.obj": {
-    "bytes": 66858,
-    "sha256": "5402129069474a663c3cc678e39c1b8e3d5935a6d3a56aad95e35a645ecb8137"
+    "bytes": 114359,
+    "sha256": "e9d07cf4cc45c923e3f25bdacd929a3292c9d2eebdde5ddbb0c79d7d85cfb06f"
   },
   "docs/ai/assets/bomb_racks_20261104/six_empty.png": {
-    "bytes": 50877,
-    "sha256": "55bfb642830da1fa2ff389e0b3f8816f51f445c328fd31bea056619d49a7b8c8"
+    "bytes": 48928,
+    "sha256": "e0fd1fcbab20a970ce5b373fe829ebac363f4f89f7e74a643749033134a32bbe"
   },
   "docs/ai/assets/bomb_racks_20261104/six_loaded.bbmodel": {
-    "bytes": 796455,
-    "sha256": "a966af14593ac1330eca385cea0ea414a98f3553df2f4e0568ca538582cdd48b"
+    "bytes": 1025821,
+    "sha256": "44292f2a94fa5b22c762dc0e9c08f22f4d5b66ab38b446e7e0aac55b91aa49ee"
   },
   "docs/ai/assets/bomb_racks_20261104/six_loaded.obj": {
-    "bytes": 249717,
-    "sha256": "e68ff3d36aca025247280cecf6bcde16754b987b260614ecf83212c64a762922"
+    "bytes": 298202,
+    "sha256": "5a6bb7dd09483786854e0c779bb2a00acd3605bb0cf08cbe41b8092b64db7809"
   },
   "docs/ai/assets/bomb_racks_20261104/six_loaded.png": {
-    "bytes": 72569,
-    "sha256": "652db6bd107dd2d1127c489a9a84196a828eb3717f3d83c5224cd899cd0067fa"
+    "bytes": 67971,
+    "sha256": "e11494688e78f0aba0244ea47cc940a6abe95874555b404e0cf8002575daa64a"
   },
   "docs/ai/assets/bomb_racks_20261104/six_multiview.png": {
-    "bytes": 45283,
-    "sha256": "34782a6065c45505d3e37a5624de0bc6a22cfae009ac5715e35d32dca0650e28"
+    "bytes": 44588,
+    "sha256": "7ee398eaec641e81aa1048ce1c43ebf080121a66b8307b2192a2503ffbfbd11e"
   },
   "docs/ai/assets/bomb_racks_20261104/six_rack.mtl": {
     "bytes": 62,
     "sha256": "87648a009329721b300e2097bd0ba04e80e49c04f1a213d1b3a82352b5d11e94"
   },
   "docs/ai/assets/bomb_racks_20261104/six_rack.png": {
-    "bytes": 1747,
-    "sha256": "a4c1d167956cffb8dac084830698eb5cc543780ff3841bd47be37c98c487362d"
+    "bytes": 1605,
+    "sha256": "fcaed5126f09fad000b5ace8ce10b882e132699c05cd80c2f09125d0ed66e4ea"
   },
   "docs/ai/assets/bomb_racks_20261104/six_release.gif": {
-    "bytes": 1187578,
-    "sha256": "f9d02c6cf0c8f752148968924cc30e30ad9077f61d7e6b17446581d2acaadc48"
+    "bytes": 1161181,
+    "sha256": "f793bca27c069f50acbc80b0ef13017d839fa0cc2007fb728ee8619b5315a8f4"
   },
   "docs/ai/assets/bomb_racks_20261104/six_release_00.png": {
-    "bytes": 49097,
-    "sha256": "cc367e6e8a314fda7e89516435361c500503cad931d5a959f59624caa7406692"
+    "bytes": 46289,
+    "sha256": "d7d2ff0c896fc0bf7c4e0633f27bbfcbf563d63bca77233b1929990b53f700ce"
   },
   "docs/ai/assets/bomb_racks_20261104/six_release_20.png": {
-    "bytes": 51035,
-    "sha256": "79b860ac15733e23fd8fb21ded366d39ef2853e85c37f81198ea788c7b38f189"
+    "bytes": 49021,
+    "sha256": "34180641b1ff13de895d4888a2ffb6df3d35ea2d488a1f6954e8bb7c2bbd023f"
   },
   "docs/ai/assets/bomb_racks_20261104/six_release_40.png": {
-    "bytes": 56110,
-    "sha256": "74b1e4e74c41c456c4cd9f1a2e6f610e05b74663f470dab7a0295ba590e82b89"
+    "bytes": 54972,
+    "sha256": "880546de69bbe3b1742e7ab7bd7d9396ff602b73d63de093a2dc4cb0cfd55dfe"
   },
   "docs/ai/assets/bomb_racks_20261104/six_release_57.png": {
-    "bytes": 55684,
-    "sha256": "47a5bb07d36443fab94669b8878acacc0056f73951b0fa732138d7311b7b4321"
+    "bytes": 54628,
+    "sha256": "6857beb262a35d7e5d3c19ccba8b07277ccd286a3b369f758190eaecd1532bab"
   },
   "docs/ai/assets/bomb_racks_20261104/validation.json": {
-    "bytes": 1186,
-    "sha256": "4ec24a6bc813920571f5a3b82a53df7daf9896c21f70998676846321128c3409"
+    "bytes": 1185,
+    "sha256": "bf5a4602b9739e463af351574a4eabc903eb82c20139e2a1a4b59cf788d5bbba"
   },
   "docs/ai/assets/bomb_racks_20261104/verification.json": {
-    "bytes": 1094,
-    "sha256": "079d9b27ad98b995161f9b9d67014513bfdd4e60e91ba34e518926b609669867"
+    "bytes": 1251,
+    "sha256": "4189df08996e22b407c0dd054ce18771459bc34f4577c5f1afb705a11cf9ceaf"
   },
   "docs/ai/assets/mk82_study_20261104/mk82.bbmodel": {
     "bytes": 101823,

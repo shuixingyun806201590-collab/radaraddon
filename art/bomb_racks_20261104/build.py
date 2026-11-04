@@ -50,15 +50,41 @@ def payload(m,source,ident,offset,parent):
     mount=m.group(ident,parent,offset);mount['children']=data['outliner']
     return mount
 
+def recessed_rail(m,parent,index,x,z):
+    # Boundary-only mesh with two open-bottom lug pockets. Lowering a solid beam
+    # would hide the gap by intersecting the unchanged bomb lugs.
+    xs=[-1.12,-.55,-.35,.20,.40,.92];ys=[1.00,1.14,1.18];zs=[-.115,-.05,.05,.115]
+    occupied={(i,j,k) for i in range(5) for j in range(2) for k in range(3)
+              if not (i in (1,3) and j==0 and k==1)}
+    verts=[];faces=[];lookup={}
+    for i,j,k in sorted(occupied):
+        for axis,sign in [(0,-1),(0,1),(1,-1),(1,1),(2,-1),(2,1)]:
+            neighbor=[i,j,k];neighbor[axis]+=sign
+            if tuple(neighbor) in occupied:continue
+            others=[a for a in range(3) if a!=axis];quad=[]
+            for u,v in [(0,0),(1,0),(1,1),(0,1)]:
+                q=[i,j,k];q[axis]+=int(sign>0);q[others[0]]+=u;q[others[1]]+=v
+                key=tuple(q)
+                if key not in lookup:
+                    lookup[key]=len(verts);verts.append([x+xs[q[0]],ys[q[1]],z+zs[q[2]]])
+                quad.append(lookup[key])
+            if (axis==1)==(sign>0):quad.reverse()
+            faces.append(quad)
+    e=parts.mesh(m,f's{index}_load_beam',verts,faces,parent,'rack')
+    # This is concave: preserve cell-boundary winding instead of the helper's
+    # convex-center heuristic, especially on the inside walls of the pockets.
+    for i,face in enumerate(faces):e['faces'][str(i)]['vertices']=[str(k) for k in face]
+    for label,poly in [('front',[(-1.25,1),(-1.12,1),(-1.12,1.18),(-1.25,1.09)]),
+                       ('rear',[(.92,1),(1.05,1),(1.05,1.09),(.92,1.18)])]:
+        parts.prism(m,f's{index}_rail_{label}',[(x+a,b) for a,b in poly],[z-.115,z+.115],2,parent,'rack')
+
 def station(m,root,index,x,z):
     g=m.group(f'station_{index}',root,(x,0,z));box=lambda name,a,c,style='panel',**kw:m.box(f's{index}_{name}',(np.array(a)+[x,0,z]).tolist(),(np.array(c)+[x,0,z]).tolist(),g,style,**kw)
     # Compact fairing around the load beam, matching Bread's narrow rail silhouette.
-    parts.prism(m,f's{index}_load_beam',[(x+a,b) for a,b in [(-1.25,1.14),(1.05,1.14),(1.05,1.23),(.92,1.32),(-1.12,1.32),(-1.25,1.23)]],[z-.115,z+.115],2,g,'rack')
+    recessed_rail(m,g,index,x,z)
     pins=[]
     for j,lug in enumerate([-.45,.30]):
-        for sign in [-1,1]:
-            zz=sign*.075
-            box(f'lock_cheek_{j}_{sign}',(lug-.09,1.025,zz-.015),(lug+.09,1.17,zz+.015),'rack')
+        # Pocket walls replace the long exposed cheeks.
         # Short travel inside the compact underside lock, no projecting actuator arm.
         box(f'lock_actuator_{j}',(lug-.06,1.01,.05),(lug+.06,1.16,.20),'rack')
         pin=m.group(f's{index}_release_pin_{j}',g,(x+lug,1.05,z));pins.append(pin['name'])
@@ -79,19 +105,19 @@ def geometry(kind):
         for pin in pins:channels[pin]={'position':[(0,[0,0,0]),(t,[0,0,0]),(t+.18,[0,0,1.92]),(3.8,[0,0,1.92])]}
         channels[p['name']]={'position':[(0,[0,0,0]),(t+.22,[0,0,0]),(t+.42,[0,-4,0]),(t+.82,[0,-24,0]),(t+1.12,[0,-44,0]),(3.8,[0,-44,0])]}
     if kind=='single':
-        parts.prism(m,'airframe_mount',[(-.80,1.30),(.60,1.30),(.60,1.39),(.47,1.52),(-.67,1.52),(-.80,1.39)],[-.07,.07],2,root,'rack_mount')
+        parts.prism(m,'airframe_mount',[(a,b-.14) for a,b in [(-.80,1.30),(.60,1.30),(.60,1.39),(.47,1.52),(-.67,1.52),(-.80,1.39)]],[-.07,.07],2,root,'rack_mount')
     else:
         # One central spine and two transverse saddles, not an overhead ladder.
-        parts.prism(m,'central_spine',[(-2.68,1.40),(2.52,1.40),(2.52,1.49),(2.38,1.61),(-2.54,1.61),(-2.68,1.49)],[-.14,.14],2,root,'rack')
+        parts.prism(m,'central_spine',[(a,b-.14) for a,b in [(-2.68,1.40),(2.52,1.40),(2.52,1.49),(2.38,1.61),(-2.54,1.61),(-2.68,1.49)]],[-.14,.14],2,root,'rack')
         for i,x in enumerate([-1.98,1.98]):
-            m.box(f'crossmember_{i}',(x-.24,1.30,-1.015),(x+.24,1.44,1.015),root,'rack')
-            parts.prism(m,f'airframe_mount_{i}',[(x+a,b) for a,b in [(-.43,1.59),(.43,1.59),(.43,1.68),(.30,1.79),(-.30,1.79),(-.43,1.68)]],[-.085,.085],2,root,'rack_mount')
+            m.box(f'crossmember_{i}',(x-.24,1.16,-1.015),(x+.24,1.30,1.015),root,'rack')
+            parts.prism(m,f'airframe_mount_{i}',[(x+a,b-.14) for a,b in [(-.43,1.59),(.43,1.59),(.43,1.68),(.30,1.79),(-.30,1.79),(-.43,1.68)]],[-.085,.085],2,root,'rack_mount')
     m.atlas.image.paste(Image.open(SOURCE/'mk82.png').convert('RGBA'),(0,128))
     d=m.data(kind+'_bomb_rack_loaded')
     for t in d['textures']:
         for k in ['name','path','relative_path']:t[k]=kind+'_rack.png'
     shared.rig.clip(d,'release_demo',3.8,channels)
-    d['rack_study']={'capacity':len(positions),'slots':positions,'payload_roots':payloads,'forward_axis':'-X','mount_surface_y':1.52 if kind=='single' else 1.79,'visual_only':True,'revision':'compact_bread_reference'}
+    d['rack_study']={'capacity':len(positions),'slots':positions,'payload_roots':payloads,'forward_axis':'-X','mount_surface_y':1.38 if kind=='single' else 1.65,'visual_only':True,'revision':'recessed_lug_close_fit','rail_bottom_y':1.00,'shell_top_y':.93,'shell_rail_gap':.07}
     empty=copy.deepcopy(d);removed=set()
     def prune(nodes):
         keep=[]
