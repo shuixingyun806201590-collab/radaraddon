@@ -183,8 +183,8 @@ def v_test():
           and ev.find('t.ciwsHits = Math.max(t.ciwsHits, e.getPersistentData()') < ev.find('.s("verdict", t.verdict(why))'),
           "V CIWS hit count read on tick and before the end verdict")
     build = (P / "build.gradle").read_text(encoding="utf-8")
-    check("version = '1.1.3'" in build and '.s("probe", "1.1.3")' in srcs["RadarProbe.java"] and "radar-probe-1.1.3.jar" in (P / "README.md").read_text(encoding="utf-8"),
-          "V version 1.1.3 everywhere")
+    check("version = '1.1.4'" in build and '.s("probe", "1.1.4")' in srcs["RadarProbe.java"] and "radar-probe-1.1.4.jar" in (P / "README.md").read_text(encoding="utf-8"),
+          "V version 1.1.4 everywhere")
 
 
 IR_STUBS = {
@@ -320,8 +320,12 @@ public class FW {
     ProbeFuzeWatch.report(t,e,"X"); return ProbeWriter.last; }
   static String far(){ ServerLevel l=new ServerLevel(); Entity e=new Entity(); e.tag.putLong("target_ship",1601); ProbeTrack t=new ProbeTrack(e,"a",0,false);
     VsPhysics.cx=0; for(int i=1;i<=10;i++){e.tickCount=i;e.pos=new Vec3(500,63,500);ProbeFuzeWatch.sample(l,t,e);} ProbeWriter.last=null; ProbeFuzeWatch.report(t,e,"X"); return String.valueOf(ProbeWriter.last); }
+  // 11-03 #19482: 24.6 blocks at the last sample, burst on the box next tick (no sample in between)
+  static String hitBetween(){ ServerLevel l=new ServerLevel(); Entity e=new Entity(); e.tag.putLong("target_ship",1601); ProbeTrack t=new ProbeTrack(e,"a",0,false);
+    VsPhysics.cx=0; e.tickCount=28; e.pos=new Vec3(30,63,0); ProbeFuzeWatch.sample(l,t,e); t.starts=1; ProbeFuzeWatch.burst(l,t,new Vec3(4,63,0),29); e.tickCount=29;
+    ProbeFuzeWatch.report(t,e,"X"); return ProbeWriter.last; }
   public static void main(String[] a){
-    System.out.println(fly(0,false)); System.out.println(fly(2,true)); System.out.println(fly(0,true)); System.out.println(far()); } }"""
+    System.out.println(fly(0,false)); System.out.println(fly(2,true)); System.out.println(fly(0,true)); System.out.println(far()); System.out.println(hitBetween()); } }"""
 
 
 def f_test():
@@ -351,11 +355,24 @@ def f_test():
     check(late["fuze"] == "BURST_AFTER_PASS" and late["burstBox"] > late["minBoxSwept"] + 4, f"F burst 2 ticks after the pass -> BURST_AFTER_PASS (box {late['burstBox']})")
     check(close["fuze"] in ("BURST_CLOSE", "BURST_FAR") and close["burstAge"] >= 0 and "minHull" in close, "F burst at the pass is measured (box/hull at burst)")
     check(out[3] == "null", "F rounds that never come near their target write no line")
+    hb = json.loads(out[4])
+    check(hb["fuze"] == "BURST_CLOSE", f"F hit between two samples (last sample 26 off, burst on the box) is BURST_CLOSE, not BURST_FAR ({hb['fuze']})")
+    fwsrc = (SRC / "ProbeFuzeWatch.java").read_text(encoding="utf-8")
+    check('tr.fwBurstHull > 8.0) return "BURST_OFF_HULL"' in fwsrc, "F burst inside the box but >8 blocks from the hull is BURST_OFF_HULL")
     ev = (SRC / "ProbeEvents.java").read_text(encoding="utf-8")
     check("ProbeFuzeWatch.sample(sl, t, e);" in ev and "ProbeFuzeWatch.burst(level, t, at, src.tickCount);" in ev and "ProbeFuzeWatch.report(t, e, t.verdict(why));" in ev,
           "F wired: tick sample, explosion start, end report")
     fw = (SRC / "ProbeFuzeWatch.java").read_text(encoding="utf-8")
     check(not re.search(r"setPos|discard|setCanceled|setDeltaMovement|putLong|putInt|putBoolean", fw), "F records only (no state written on the round)")
+
+
+def n_test():
+    """1.1.4: shipsNear fell back to nothing on the 11-03 server (VS call empty) -> no taov_hp; Early Warning ship list fallback."""
+    r = (SRC / "ProbeReflect.java").read_text(encoding="utf-8")
+    body = r[r.find("public static long[] shipsIntersecting("):r.find("private static boolean ewTried;")]
+    check("found.length > 0 ? found : ewShipsIntersecting(level, box, max)" in body, "N shipsNear: VS first, Early Warning ships + world boxes when VS finds none")
+    check('vs.getMethod("allShips", Level.class)' in r and 'vs.getMethod("worldBounds", Object.class)' in r and "wb.intersects(box)" in r,
+          "N fallback uses VsPhysics.allShips / worldBounds (reflection)")
 
 
 j_test()
@@ -365,6 +382,7 @@ h_test()
 v_test()
 i_test()
 f_test()
+n_test()
 for ok, n in results:
     print(("PASS " if ok else "FAIL ") + n)
 bad = sum(1 for ok, _ in results if not ok)

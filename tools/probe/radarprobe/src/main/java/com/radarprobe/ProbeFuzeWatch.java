@@ -15,7 +15,7 @@ import net.minecraftforge.fml.ModList;
  * every tick within {@code fuzeWatchRadius} of that ship's world box, record the distance to the box (also swept between
  * ticks in the ship's frame, since a round moves 10-15 blocks a tick) and, inside 24 blocks, to the real hull (Early
  * Warning's ShipHullRange ray toward the ship centre). At removal one {@code fuze_watch} line: closest approach and when,
- * where it burst relative to that, and a class: NEVER_CLOSE / PASS_NO_BURST / BURST_AFTER_PASS / BURST_FAR / BURST_CLOSE.
+ * where it burst relative to that, and a class: NEVER_CLOSE / PASS_NO_BURST / BURST_AFTER_PASS / BURST_FAR / BURST_OFF_HULL / BURST_CLOSE.
  * Read only. Target = target_ship, ai_target_ship, the IR fuze ship, the IR cue ship (first non-zero).
  */
 public final class ProbeFuzeWatch {
@@ -88,6 +88,7 @@ public final class ProbeFuzeWatch {
 			if (box == null) return;
 			tr.fwBurstBox = boxDistance(box, at);
 			tr.fwBurstAge = age;
+			tr.fwSeen = true; // a round that hit between two samples (11-03 #19482: 24.6 -> burst on the box)
 			Object h = tr.fwBurstBox <= HULL_WITHIN ? toHull.invoke(null, level, tr.fwTarget, at, HULL_WITHIN * 2) : null;
 			if (h instanceof Double v && v < Double.MAX_VALUE) tr.fwBurstHull = v;
 		} catch (Throwable ignored) {
@@ -97,9 +98,11 @@ public final class ProbeFuzeWatch {
 
 	static String classify(ProbeTrack tr) {
 		boolean burst = tr.starts > tr.startsCancelled;
-		if (tr.fwMinSwept > HULL_WITHIN) return burst ? "BURST_FAR" : "NEVER_CLOSE";
+		if (tr.fwMinSwept > HULL_WITHIN && !(burst && tr.fwBurstAge >= 0 && tr.fwBurstBox <= HULL_WITHIN)) return burst ? "BURST_FAR" : "NEVER_CLOSE";
 		if (!burst) return tr.fwMinSwept <= CLOSE ? "PASS_NO_BURST" : "NEVER_CLOSE";
 		if (tr.fwBurstAge < 0) return "BURST_UNMEASURED";
+		if (Double.isFinite(tr.fwBurstHull) && tr.fwBurstHull > 8.0) return "BURST_OFF_HULL"; // inside / at the box, blocks far (11-03 P-800 hull 11-17)
+		if (tr.fwBurstBox <= 2.0) return "BURST_CLOSE";
 		if (tr.fwBurstAge > tr.fwMinAge && tr.fwBurstBox > tr.fwMinSwept + 4.0) return "BURST_AFTER_PASS";
 		return tr.fwBurstBox > 8.0 ? "BURST_FAR" : "BURST_CLOSE";
 	}
