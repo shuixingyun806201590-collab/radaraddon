@@ -1,0 +1,20 @@
+{
+  "geometry_rig_animations_unchanged": true,
+  "grey_preview_pixel_identical": true,
+  "embedded_texture_matches_png": true,
+  "cube_uv_matches_rounded_16px_per_block": true,
+  "radome_v_direction_top_to_bottom": true,
+  "atlas_extrusion_opaque_and_nonoverlapping": true,
+  "third_party_pixels_in_original_atlas": false,
+  "visual_checks": "same-camera lit and unlit comparison; six views inspected by author",
+  "blockbench_gui_tested": false,
+  "minecraft_tested": false,
+  "independent_review": false,
+  "scope": "texture revision 1 only; later geometry changes excluded",
+  "sha256": {
+    "before_structure_revision\\phalanx.bbmodel": "6f86865ee3fe30e5030e78d00543387c1eeb4ea0dc060272754a04aea3f9ded1",
+    "before_structure_revision\\phalanx.png": "de0934c16b16ed0d758d3d81dc808ee5e4909aab17bac7ea2c2edf5a2b5aee58",
+    "before_texture_revision\\phalanx.bbmodel": "587fb67966946faef1b102cc52a0b5e1ddb9ddfed7f13f653d6d5d07772eea55",
+    "before_texture_revision\\phalanx.png": "f17669563ef0a4fbac21555217bbda1a1ccf480da1b8fbbb881b3796b19f58ea"
+  }
+}

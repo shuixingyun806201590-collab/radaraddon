@@ -1,0 +1,303 @@
+{
+  "scope": "Original game-art assets and modeling references only",
+  "branch": "art/weapon-style-studies-20261104",
+  "base_commit": "e16ed2ecee0ec52d5d8465a5ebcf1f2c89aeffc1",
+  "files": {
+    "art/mk82_20261104/.gitattributes": {
+      "bytes": 8,
+      "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
+    },
+    "art/mk82_20261104/build.py": {
+      "bytes": 9849,
+      "sha256": "c043f94fc9fb926fd2b460348be901283a63ab63cb2f5fc8f24b51bcc3e59257"
+    },
+    "art/mk82_20261104/label.json": {
+      "bytes": 685,
+      "sha256": "2415a856dce3445e6e6bf33e22869ced84f9044d196df2bc2e35695ad8065165"
+    },
+    "art/phalanx_20261104/.gitattributes": {
+      "bytes": 8,
+      "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
+    },
+    "art/phalanx_20261104/build.py": {
+      "bytes": 17674,
+      "sha256": "687269cf6889a9303e888b444a23a3e9b5b93ec202289846067d74fc11333b86"
+    },
+    "art/phalanx_20261104/check_structure_revision.py": {
+      "bytes": 5586,
+      "sha256": "c061bb2cb13966227c2d631b7f78cf9b8f56edb1be676c2be9d51345f937030b"
+    },
+    "art/phalanx_20261104/check_texture_revision.py": {
+      "bytes": 3994,
+      "sha256": "2f8233539db3839fbf82c784d7b39ff44b887b5e881588021f22cd641041c121"
+    },
+    "art/phalanx_20261104/model_class.py.inc": {
+      "bytes": 3628,
+      "sha256": "b95cd2112795492cd6a50b673f71d856121ea917206a26894c335ae595eb51f2"
+    },
+    "art/phalanx_20261104/render_support.py": {
+      "bytes": 3363,
+      "sha256": "d9d179f5e4808218930ad56f5d5de6f2d501c55031adee8bd87e558a3e645c65"
+    },
+    "art/phalanx_20261104/rig_support.py": {
+      "bytes": 4657,
+      "sha256": "20f9094f0b1f15ea6a455f24364346864d0e5ccd61f7ed1699e99a64d74f752c"
+    },
+    "art/phalanx_20261104/structure_parts.py": {
+      "bytes": 6216,
+      "sha256": "14775eba918aa34faa4da7ce01a71134b97d653e02de5988738b7b65fe97ae98"
+    },
+    "art/phalanx_20261104/texture_paint.py": {
+      "bytes": 5664,
+      "sha256": "36140baf850fa25ec7eb6545836ca41f3b99bc8cc5197e907d493611ebf7f321"
+    },
+    "docs/ai/assets/mk82_study_20261104/.gitattributes": {
+      "bytes": 8,
+      "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
+    },
+    "docs/ai/assets/mk82_study_20261104/atlas_regions.json": {
+      "bytes": 2287,
+      "sha256": "1ddbca1aa48ec41a9fa03315ed91cffc86d1791c748c04f578e87ca75032d3fa"
+    },
+    "docs/ai/assets/mk82_study_20261104/inspection.gif": {
+      "bytes": 802885,
+      "sha256": "ce809a8efaf88a63407e44e850ba070d305b2e527e52c4b31394b265a253f5d9"
+    },
+    "docs/ai/assets/mk82_study_20261104/mk82.bbmodel": {
+      "bytes": 101823,
+      "sha256": "aa6a745d63a7e6c0481500a1c3b6815e7e7086e1621b9c29c25e0ff5a42bd9cd"
+    },
+    "docs/ai/assets/mk82_study_20261104/mk82.mtl": {
+      "bytes": 54,
+      "sha256": "47dfba35e3b970de67d9048fb90edc6f469c30d7759f9348aee0e843cb6f4cbe"
+    },
+    "docs/ai/assets/mk82_study_20261104/mk82.obj": {
+      "bytes": 28744,
+      "sha256": "6481c48a79084152eb9d95d4292757ab4fa697431570062167fcccccc0e00c34"
+    },
+    "docs/ai/assets/mk82_study_20261104/mk82.png": {
+      "bytes": 818,
+      "sha256": "8c86e0224b06fcef99e04c513ffa1af6ec1a35ae047b29c039ce56bf5b089e06"
+    },
+    "docs/ai/assets/mk82_study_20261104/multiview.png": {
+      "bytes": 44561,
+      "sha256": "b7c83b4b48f743b42e0f975506098130debb32e19ced1d7d84d918c2cefab388"
+    },
+    "docs/ai/assets/mk82_study_20261104/preview.png": {
+      "bytes": 42063,
+      "sha256": "506db52ccda1e84923c552c6b4d858603e9c87e0f3714cf4fbfc7f200aa6dbbb"
+    },
+    "docs/ai/assets/mk82_study_20261104/README_CN.md": {
+      "bytes": 2612,
+      "sha256": "37a5fa04502e4568019f2c12227a0c7a57488b6ac3e68bfdc9759158b281107d"
+    },
+    "docs/ai/assets/mk82_study_20261104/texture_and_grey.png": {
+      "bytes": 30447,
+      "sha256": "09053d95b5b26d44b8e3bc7a4436a0ac9a7cb15a9427c830a1b2e3c169d61f58"
+    },
+    "docs/ai/assets/mk82_study_20261104/validation.json": {
+      "bytes": 1344,
+      "sha256": "a2b76767d9ee419c36708ea1bc31288e79f6580af176c5dc5e74fdb3e7ab5d00"
+    },
+    "docs/ai/assets/phalanx_study_20261104/.gitattributes": {
+      "bytes": 8,
+      "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
+    },
+    "docs/ai/assets/phalanx_study_20261104/atlas_regions.json": {
+      "bytes": 11522,
+      "sha256": "84b07cafa71aa8a9be92a0313ae35972a2b6addab5203906e11f11335f0f91d6"
+    },
+    "docs/ai/assets/phalanx_study_20261104/before_structure_revision/atlas_regions.json": {
+      "bytes": 12570,
+      "sha256": "c751ee7aed8e2fe43377349dbec3f487858b19603b378941dc8b6707da11b0b2"
+    },
+    "docs/ai/assets/phalanx_study_20261104/before_structure_revision/multiview.png": {
+      "bytes": 42737,
+      "sha256": "a0ecf3b53a67e5bfffffc517b4961ebfc92861a26724f629de2f56d66205dca7"
+    },
+    "docs/ai/assets/phalanx_study_20261104/before_structure_revision/phalanx.bbmodel": {
+      "bytes": 171165,
+      "sha256": "6f86865ee3fe30e5030e78d00543387c1eeb4ea0dc060272754a04aea3f9ded1"
+    },
+    "docs/ai/assets/phalanx_study_20261104/before_structure_revision/phalanx.png": {
+      "bytes": 3179,
+      "sha256": "de0934c16b16ed0d758d3d81dc808ee5e4909aab17bac7ea2c2edf5a2b5aee58"
+    },
+    "docs/ai/assets/phalanx_study_20261104/before_structure_revision/preview.png": {
+      "bytes": 48557,
+      "sha256": "f2159ddacc138a69f8cafa4c2cbc5b89713d83e93cc876f559dbc9ea78c1b4cc"
+    },
+    "docs/ai/assets/phalanx_study_20261104/before_structure_revision/texture_revision_checks.json": {
+      "bytes": 949,
+      "sha256": "82a1d5c0715cc9e7711a9a1fbba06b4585bba6eb2598e86403eb0c022aa6f75d"
+    },
+    "docs/ai/assets/phalanx_study_20261104/before_structure_revision/validation.json": {
+      "bytes": 433,
+      "sha256": "77271ef9614f7bb4586c9aec374160b69e4edac62793c15f215fb9ba471e9a72"
+    },
+    "docs/ai/assets/phalanx_study_20261104/before_texture_revision/phalanx.bbmodel": {
+      "bytes": 169901,
+      "sha256": "587fb67966946faef1b102cc52a0b5e1ddb9ddfed7f13f653d6d5d07772eea55"
+    },
+    "docs/ai/assets/phalanx_study_20261104/before_texture_revision/phalanx.png": {
+      "bytes": 2183,
+      "sha256": "f17669563ef0a4fbac21555217bbda1a1ccf480da1b8fbbb881b3796b19f58ea"
+    },
+    "docs/ai/assets/phalanx_study_20261104/before_texture_revision/preview.png": {
+      "bytes": 42562,
+      "sha256": "ad4418c4d569b1173c0f05214a164a4c8ec38d15f8699602a3577c6805489ff6"
+    },
+    "docs/ai/assets/phalanx_study_20261104/before_texture_revision/validation.json": {
+      "bytes": 433,
+      "sha256": "5ea703a9f2b68a8fbc122b84c1592fc76fa299f4c7d733bb879b95e2b3bdc654"
+    },
+    "docs/ai/assets/phalanx_study_20261104/feed_animation.gif": {
+      "bytes": 1777393,
+      "sha256": "9bad2077af8d699114a9aaccf21850857d46b81e6f283328728d78db256b164e"
+    },
+    "docs/ai/assets/phalanx_study_20261104/feed_frame_00.png": {
+      "bytes": 29481,
+      "sha256": "90b4e54ace16f644a8c2ebf50bd23636fcfc541c11a4dcbffa04b25dcf4c35f0"
+    },
+    "docs/ai/assets/phalanx_study_20261104/feed_frame_07.png": {
+      "bytes": 30025,
+      "sha256": "6207a7a1546e79d5273d303f5039cd9f730e8460632139e9b9605aaf746a6ac7"
+    },
+    "docs/ai/assets/phalanx_study_20261104/feed_frame_16.png": {
+      "bytes": 30046,
+      "sha256": "ea096dd2375a0facaaca2aa99701a2b908ba6d2cd19ab6d68ac223fd4123a1d8"
+    },
+    "docs/ai/assets/phalanx_study_20261104/feed_frame_31.png": {
+      "bytes": 29958,
+      "sha256": "0e9c7aecb6454f5588434e45ac2c1e7e1339e6ab6571201272af24d971b0e308"
+    },
+    "docs/ai/assets/phalanx_study_20261104/feed_frame_46.png": {
+      "bytes": 30046,
+      "sha256": "ea096dd2375a0facaaca2aa99701a2b908ba6d2cd19ab6d68ac223fd4123a1d8"
+    },
+    "docs/ai/assets/phalanx_study_20261104/feed_side.png": {
+      "bytes": 35096,
+      "sha256": "72be5559e761d95aee56e8487308c1bdc86e8b09f166ad376a19bc95f6ed8a8a"
+    },
+    "docs/ai/assets/phalanx_study_20261104/feedback_structure/01-unexplained-gap.png": {
+      "bytes": 3100,
+      "sha256": "e82e9a746edc4fa18c589c8966cf40ff3cd9e9aa238e27708c01de17917fa089"
+    },
+    "docs/ai/assets/phalanx_study_20261104/feedback_structure/02-feed-blocks.png": {
+      "bytes": 9449,
+      "sha256": "781e299be04f80e7fd091a6553eedb3deb77593d8549faf5b286bce1be715de7"
+    },
+    "docs/ai/assets/phalanx_study_20261104/feedback_structure/03-weak-support.png": {
+      "bytes": 1405,
+      "sha256": "a2ec72633dca99b03570f550deb4cf701a14a9d19d37ed5a775e034624e61696"
+    },
+    "docs/ai/assets/phalanx_study_20261104/multiview.png": {
+      "bytes": 48637,
+      "sha256": "fab3995dbe418cf9f9fd1a4ba7a3197d2c8f78254725bb307de239d6b8b47520"
+    },
+    "docs/ai/assets/phalanx_study_20261104/phalanx.bbmodel": {
+      "bytes": 3237711,
+      "sha256": "2323539132a9757e34bea95a3ff8abc15b0b0032069673ab918ca9ad2d97cbd4"
+    },
+    "docs/ai/assets/phalanx_study_20261104/phalanx.mtl": {
+      "bytes": 60,
+      "sha256": "6bfcba898bc6fd8b965af974bbf80b6024ffdc6a6edcf549383935f517c9aa94"
+    },
+    "docs/ai/assets/phalanx_study_20261104/phalanx.obj": {
+      "bytes": 159187,
+      "sha256": "fcd1e72e988948c632c4a2728d7ab6ac35a78d8276b8026d011b31207091bbd8"
+    },
+    "docs/ai/assets/phalanx_study_20261104/phalanx.png": {
+      "bytes": 2844,
+      "sha256": "cc5cbe1e11acdc12f5951f937cc92bc0a0c5bebe140545aaec7a3f0381425457"
+    },
+    "docs/ai/assets/phalanx_study_20261104/preview.png": {
+      "bytes": 50430,
+      "sha256": "10782ded8cbe74a2e7f9c19251bffe9abc24860964166fc30fae2b7696c72bf5"
+    },
+    "docs/ai/assets/phalanx_study_20261104/README_CN.md": {
+      "bytes": 3087,
+      "sha256": "0b1fca3d9fbeaef8d486bbe56a61e96adcda8f04fc19bfcf0ab33a9d66715503"
+    },
+    "docs/ai/assets/phalanx_study_20261104/structure_before_after.png": {
+      "bytes": 70545,
+      "sha256": "1223233f75d2d9c90bfdb8b07c890b6d5fd5bdd6b3d32e564d4b9be3d88435dd"
+    },
+    "docs/ai/assets/phalanx_study_20261104/structure_revision_checks.json": {
+      "bytes": 1762,
+      "sha256": "e327b9e56cee73252e0602d8297d0f8acd5d4bdce5d3a8662dc2d5622a979e8c"
+    },
+    "docs/ai/assets/phalanx_study_20261104/texture_and_grey.png": {
+      "bytes": 35624,
+      "sha256": "a132d421a0feb80e2c0de051027c44ddba53c6866ebd0a12c245380cdfe36086"
+    },
+    "docs/ai/assets/phalanx_study_20261104/texture_before_after.png": {
+      "bytes": 58553,
+      "sha256": "a32a188743df216672ea621de9f6c94d3e96bee53e24dfa6e733a2e580481728"
+    },
+    "docs/ai/assets/phalanx_study_20261104/texture_revision_checks.json": {
+      "bytes": 1075,
+      "sha256": "9706286da4dbd69683c91c09e42915abded320150537acf8b66b2b38809f6bec"
+    },
+    "docs/ai/assets/phalanx_study_20261104/texture_unlit_before_after.png": {
+      "bytes": 49472,
+      "sha256": "69c7ea305f7b96d511b82bb4cb1e9b428d5303923ddf11d9d371f7eaf06c9a62"
+    },
+    "docs/ai/assets/phalanx_study_20261104/turntable.gif": {
+      "bytes": 814829,
+      "sha256": "de4560307a471e7a2a006b2b2dd5563b961aa074664cd9060628a9c497f0bb8d"
+    },
+    "docs/ai/assets/phalanx_study_20261104/validation.json": {
+      "bytes": 435,
+      "sha256": "709e02b8920255a5ea7edb99f615fdcc503dd0a0b5dd03c9b9366de390ef2a93"
+    },
+    "docs/ai/assets/weapon_style_20261104/.gitattributes": {
+      "bytes": 8,
+      "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
+    },
+    "docs/ai/assets/weapon_style_20261104/README.md": {
+      "bytes": 1709,
+      "sha256": "0d1c55e2a37140fd93745d0ceb1fed5406ac77b4aebb423147538c39b8671aea"
+    },
+    "docs/ai/reference/bread-art-style-20261025.json": {
+      "bytes": 27933,
+      "sha256": "8089d45ff3ff2155dbc1fade4b7ced9a7d414812f30beb67ddb9834ff574c552"
+    },
+    "docs/ai/reference/munition-modeling-baseline.json": {
+      "bytes": 12022,
+      "sha256": "70d816a03278c35c7feb3ee5752be9cdf4984c349c5a6c7eb9e76f0958aa4b65"
+    },
+    "docs/ai/reference/munition-modeling-vls.md": {
+      "bytes": 8394,
+      "sha256": "ffe03a49970c530a628d9f2bd9ae83768b13a525b9964645f851ba3030cf31f5"
+    },
+    "docs/ai/reference/munition-modeling.md": {
+      "bytes": 31510,
+      "sha256": "31983ae64deeb59e69c02fbcb956f106ce9e06cef317f8f2ba6db5480c6804dc"
+    },
+    "docs/ai/reference/texture-shading-20261104.json": {
+      "bytes": 3222,
+      "sha256": "d50c769b845d65b98bc85a1e9ad73cc8878f77d8a74e8d3d34f677d381340094"
+    },
+    "docs/ai/reference/vls-modeling-baseline.json": {
+      "bytes": 17735,
+      "sha256": "da968aa608f931e917a1169c97d156fb8c141e92263c98e3566b6eb4412d082c"
+    },
+    "docs/ai/tasks/2026-10-25-bread-art-style-study.md": {
+      "bytes": 3144,
+      "sha256": "b6be4887e42153e11eea783c3c423214fbf129e62b82854468476d8aa2ca7dd8"
+    },
+    "docs/ai/tasks/2026-11-04-mk82-model-study.md": {
+      "bytes": 2419,
+      "sha256": "82ce36b80e5e21372b6a232ffa803f36e632aaf6df200ccffe9277f8ea9cab2f"
+    },
+    "docs/ai/tasks/2026-11-04-phalanx-model-study.md": {
+      "bytes": 5765,
+      "sha256": "f22ebeaa87aba103779bd956dd48ade343b71b8186292d998ad6368d7e41f68b"
+    },
+    "工作经验/lessons/munition-modeling.md": {
+      "bytes": 2899,
+      "sha256": "110d9db2e9e46e2a297b0c135c3a3a5eda23d614e6b4a0df4f789e4bd17ffab4"
+    }
+  }
+}

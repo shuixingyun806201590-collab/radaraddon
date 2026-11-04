@@ -1,0 +1,28 @@
+{
+  "cuboids": 87,
+  "faceted_meshes": 3,
+  "groups": 7,
+  "barrels": 6,
+  "atlas": [
+    256,
+    256
+  ],
+  "palette_colors": 13,
+  "target_texels_per_block": 16,
+  "bounds": [
+    [
+      -1.37,
+      0.0,
+      -2.78
+    ],
+    [
+      1.1,
+      4.22,
+      1.01
+    ]
+  ],
+  "file_reloaded": true,
+  "blender_connection": "unavailable",
+  "blockbench_gui_tested": false,
+  "minecraft_tested": false
+}

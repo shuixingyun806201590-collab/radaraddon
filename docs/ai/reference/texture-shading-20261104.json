@@ -1,0 +1,88 @@
+{
+  "date": "2026-11-04",
+  "scope": "8 selected PNGs inspected with nearest-neighbour enlargement; not whole-mod or in-game analysis",
+  "bread_version": "2.6.0 extracted original resources",
+  "create_version": "1.20.1-0.5.1.j from runtime jar",
+  "samples": [
+    {
+      "label": "垂发头部",
+      "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\dao_dan_chui_zhi_fa_she_qi_.png",
+      "sha256": "9dbd95d0671b62139aeaab5a5284225c7bdb801cad3c67f86692fafc3ee12526",
+      "dimensions": [
+        128,
+        128
+      ],
+      "colors": 21
+    },
+    {
+      "label": "垂发尾部",
+      "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\dao_dan_chui_zhi_fa_she_qi_wei_bu_.png",
+      "sha256": "a861bea0e7dc63e83128ead59f9ed069953bc2696b19b84abb856b03103e173e",
+      "dimensions": [
+        64,
+        64
+      ],
+      "colors": 21
+    },
+    {
+      "label": "重型火箭巢",
+      "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\zhong_xing_huo_jian_chao_.png",
+      "sha256": "f8f66ad6677b8eda65638fb30485a43c8d8686518f6553e420f116043e6415cc",
+      "dimensions": [
+        128,
+        128
+      ],
+      "colors": 24
+    },
+    {
+      "label": "弹药箱",
+      "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\dan_yao_he_2.png",
+      "sha256": "36aa27822d5fe8e80ef342ba673bd28b5280a0374ead580e6ae728d384b8d789",
+      "dimensions": [
+        64,
+        64
+      ],
+      "colors": 18
+    },
+    {
+      "label": "andesite_casing",
+      "source": "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\mods\\create-1.20.1-0.5.1.j.jar!/assets/create/textures/block/andesite_casing.png",
+      "sha256": "c7da24aacfb6170ebd570e5a302a6c9d3f3c0b324314e3df79236209667f192a",
+      "dimensions": [
+        16,
+        16
+      ],
+      "colors": 19
+    },
+    {
+      "label": "brass_casing",
+      "source": "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\mods\\create-1.20.1-0.5.1.j.jar!/assets/create/textures/block/brass_casing.png",
+      "sha256": "3f82796571a690a9722abdcd825b88c988745bc322c6333809d1da7e160292a9",
+      "dimensions": [
+        16,
+        16
+      ],
+      "colors": 17
+    },
+    {
+      "label": "gearbox",
+      "source": "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\mods\\create-1.20.1-0.5.1.j.jar!/assets/create/textures/block/gearbox.png",
+      "sha256": "7d33b15de024daa08ecec5d90c365114bea7c81370c99a0c566053e699800181",
+      "dimensions": [
+        16,
+        16
+      ],
+      "colors": 40
+    },
+    {
+      "label": "mechanical_bearing_side",
+      "source": "C:\\Users\\3k9s\\Desktop\\mcmc\\.minecraft\\versions\\大冒险海权论V2.3 海猴V1.0\\mods\\create-1.20.1-0.5.1.j.jar!/assets/create/textures/block/mechanical_bearing_side.png",
+      "sha256": "31b5efbb8574326c24cc5382d7f89e47148f91116a5893f6c811c12a264e1890",
+      "dimensions": [
+        16,
+        16
+      ],
+      "colors": 35
+    }
+  ]
+}

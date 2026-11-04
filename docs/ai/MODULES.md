@@ -14,3 +14,8 @@
 - 配方/任务/包配置：游戏目录 `kubejs/ config/ defaultconfigs/`，不是 Java 源码。不要扫描 saves、assets 或全部压缩包找配置。
 
 跨模块重要不变量见 [BOUNDARIES.md](BOUNDARIES.md)。构建/运行差异见 [AGENTS_DEV_ENV.md](../../AGENTS_DEV_ENV.md)。
+
+## 原创模型与像素贴图
+
+- 建模先读 [共用建模卡](reference/munition-modeling.md)，包括贴图阴影、结构支撑、动态细节及航弹当量标识。
+- [2026-11-04 样板与资源包](assets/weapon_style_20261104/README.md)：密集阵返修与通用航弹；游戏接入待验。
