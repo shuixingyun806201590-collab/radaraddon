@@ -29,7 +29,7 @@ DUELS = [f"tac_{k}_{d}_s{s}" for d in ("open", "ridge", "urban") for k in ("duel
 # --seeds 9: the bench's --train adds enemy gunner seeds 4..9 (54 duels)
 DUELS9 = [f"tac_{k}_{d}_s{s}" for d in ("open", "ridge", "urban") for k in ("duel", "hard") for s in range(1, 10)]
 
-# 扫描表：(名字, 覆盖) —— 第一行空覆盖 = 现行默认（基线）
+# 扫描表：(名字, 覆盖) —— 第一行空覆盖 = 现行默认（基线）。GV-17 起默认 = 第二轮最好的组合；要比"不开"用 moveFire=false
 SWEEP = [("baseline", "")] + [
     (f"move v{v} a{a} s{n}", f"moveFire=true;moveFireSpeed={v};moveAngle={a * 3.141592653589793 / 180:.4f};moveShots={n}")
     for v in (3, 5, 7) for a in (15, 25, 35) for n in (1, 2)
@@ -40,6 +40,13 @@ SWEEP = [("baseline", "")] + [
 SWEEP2 = [("baseline", "")] + [
     (f"move v{v} a{a} s1 hp{h}", f"moveFire=true;moveFireSpeed={v};moveAngle={a * 3.141592653589793 / 180:.4f};moveShots=1;moveFireHp={h}")
     for v in (2, 3, 4) for a in (20, 25, 30) for h in (0.4, 0.6)
+]
+
+
+# 第三轮：第二轮最好的（4 m/s、25°、1 发、血 40 %）再试到位后最多停多久（moveDwell）与车速 5（54 场）
+SWEEP3 = [("baseline", ""), ("off", "moveFire=false")] + [
+    (f"move v{v} a25 s1 hp0.4 d{d}", f"moveFire=true;moveFireSpeed={v};moveAngle=0.4363;moveShots=1;moveFireHp=0.4;moveDwell={d}")
+    for v in (4, 5) for d in (40, 60, 100)
 ]
 
 
@@ -109,9 +116,9 @@ def main(argv=None) -> int:
     ap.add_argument("--jobs", type=int, default=2, help="同时跑几组（每组台架自己按核数并行场景）")
     ap.add_argument("--seeds", type=int, default=3, choices=(3, 9), help="每种对战的敌炮手种子数（9 = 54 场）")
     ap.add_argument("--detail", action="store_true", help="另列每组每场的胜负")
-    ap.add_argument("--sweep", choices=("v1", "v2"), default="v1", help="内置扫描表")
+    ap.add_argument("--sweep", choices=("v1", "v2", "v3"), default="v1", help="内置扫描表")
     a = ap.parse_args(argv)
-    sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else (SWEEP2 if a.sweep == "v2" else SWEEP)
+    sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else {"v1": SWEEP, "v2": SWEEP2, "v3": SWEEP3}[a.sweep]
     scen = DUELS9 if a.seeds == 9 else DUELS
     with tempfile.TemporaryDirectory(prefix="gv17-train-") as tmp:
         out = compile_bench(Path(tmp))

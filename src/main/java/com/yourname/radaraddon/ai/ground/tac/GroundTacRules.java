@@ -76,8 +76,8 @@ public final class GroundTacRules {
 	 * at {@code moveFireSpeed} while the stabilised gun keeps firing; out of sight it moves at the usual speed. Hurt, immobile or blind it
 	 * fights from hull-down spots as before. Values from tools/ai/tac_train.py over the 18 GV-13 duels (task card GV-17).
 	 */
-	public boolean moveFire = false;
-	public double moveFireSpeed = 5.0, moveAngle = Math.toRadians(20.0), moveFireHp = 0.6;
+	public boolean moveFire = true;
+	public double moveFireSpeed = 4.0, moveAngle = Math.toRadians(25.0), moveFireHp = 0.4;
 	public int moveShots = 1, moveDwell = 100;
 	// ---- flank ----
 	public double flankBearing = Math.toRadians(70.0), flankRange = 250.0;
@@ -240,6 +240,7 @@ public final class GroundTacRules {
 		r.angleOffset = 0.0;
 		r.breakHp = 0.55;
 		r.missiles = true;
+		r.moveFire = false;   // GV-17 was trained on the T-72 duels only
 		return r;
 	}
 
