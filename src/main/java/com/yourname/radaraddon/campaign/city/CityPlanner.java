@@ -157,7 +157,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 25;  // CITY-21: the capital's airport (CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 27;  // CITY-23: the terminal within (CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -1943,7 +1943,8 @@ public final class CityPlanner {
      */
     private void airport() {
         if (airport == null) return;
-        CityAirport.Built b = airport.build(plan, (x, z) -> t.ground(x, z));
+        CityAirport.Built b = airport.build(plan, (x, z) -> t.ground(x, z), p.mut(CityParams.MUT_BARE_AIRPORT));
+        plan.airportMarks.addAll(b.marks);
         for (Map.Entry<Long, Integer> e : b.surface.entrySet()) { taken.add(e.getKey()); h.put(e.getKey(), e.getValue()); fixed.put(e.getKey(), e.getValue()); }
         plan.runway.addAll(b.runway);
         java.util.function.LongPredicate free = m -> {

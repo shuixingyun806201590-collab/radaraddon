@@ -66,6 +66,8 @@ public final class CityPlan {
     /** CITY-21 (user 11-04 "还需要你做个机场 类似于二战的柏林首都机场"): the capital's airport (null: none) and its runway's cells. */
     public CityAirport airport;
     public final java.util.Set<Long> runway = new java.util.HashSet<>();
+    /** CITY-22: one block of each airport facility as the airport wrote it (the checks find each still standing). */
+    public final java.util.List<CityAirport.Mark> airportMarks = new java.util.ArrayList<>();
 
     public static final class Street {
         public final int kind;

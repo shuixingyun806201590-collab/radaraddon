@@ -39,7 +39,7 @@
 
 ## 最近结果（最多 3 条）
 - 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)履带已合待验
-- 11-04 Claude：CITY-16、RAIL-1、[CITY-18](docs/ai/tasks/2026-11-04-city18-port-roofs.md)屋顶缝、CITY-19珍珠港、CITY-20大港、[CITY-21](docs/ai/tasks/2026-11-04-city21-airport.md)首都机场(v25，/campaign cities capital，分片借区块)，feat/city7-rotterdam-facades 已推，离线过、实机待验
+- 11-04 Claude：CITY-16、RAIL-1、CITY-18屋顶缝、CITY-19珍珠港、CITY-20大港、[CITY-21](docs/ai/tasks/2026-11-04-city21-airport.md)首都机场、[CITY-22](docs/ai/tasks/2026-11-04-city22-airport-facilities.md)设施、CITY-23内部(v27)，feat/city7-rotterdam-facades 已推，离线过、实机待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
