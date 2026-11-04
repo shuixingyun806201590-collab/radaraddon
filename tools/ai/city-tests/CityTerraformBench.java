@@ -87,6 +87,25 @@ public class CityTerraformBench {
         return out;
     }
 
+    /**
+     * CITY-21 §11 regression on real terrain (terrain/mc-capital-knoll: vanilla 1.20.1, seed 20261104, the square round -8856,-9800,
+     * which the capital simulation met): the capital planned there with its way in from the east, as the game had it. Its centre
+     * stands on a knoll with a 9-block rise on the way in; the main street followed the contour round it until its steps ran out
+     * (15 short, plan empty). Now it is laid to the centre, and the airport with it.
+     */
+    static void knoll() throws Exception {
+        CityChecks.Scene s = CitySimulate.load(new File("tools/ai/city-tests/terrain/mc-capital-knoll.bin.gz"), "knoll");
+        CityParams p = new CityParams();
+        p.radius = CityParams.CAPITAL_RADIUS;
+        p.capital = true;
+        p.province = 0;
+        CityPlan plan = CityPlanner.plan(s, p, s.cx, s.cz, s.cx + 236, s.cz, s.ground(s.cx + 236, s.cz), 20261104L ^ 0xC17L);
+        boolean main = plan.log.stream().noneMatch(l -> l.contains("no main street"));
+        System.out.println("== knoll: " + plan.houses.size() + " houses, airport " + (plan.airport != null) + "; " + String.join(" | ", plan.log.stream().filter(l -> l.contains("main street")).toList()));
+        check(main && plan.size() > 0 && plan.airport != null, "knoll: CITY-21 (11) the main street climbs to a centre on a knoll (it circled it), the capital and its airport planned");
+        report.add("| knoll (real, fixed site) | 1 | - | " + s.cx + "," + s.cz + " | " + (plan.airport == null ? "none" : "level " + (plan.airport.floor - 1)) + " | " + summary(plan) + " | " + plan.airportBanks.size() + " | " + plan.houses.size() + " | - |");
+    }
+
     /** The scene as the game reads it for the search: on the 8-block grid of CampaignCities.genTerrain (SEARCH_GRID). */
     static CityTerrain memo(CityTerrain t) {
         Map<Long, int[]> m = new java.util.concurrent.ConcurrentHashMap<>();   // the search reads it from several threads
@@ -105,6 +124,7 @@ public class CityTerraformBench {
             if (only != null && !only.contains(s.name)) continue;
             run(s, blocks);
         }
+        if (only == null || only.contains("knoll")) knoll();
         System.out.println();
         System.out.println("| scene | tries | stage | site (from the player) | airport | earthwork | banks | houses | search ms |");
         System.out.println("|---|---|---|---|---|---|---|---|---|");
@@ -147,7 +167,7 @@ public class CityTerraformBench {
             String air = String.join(" | ", plan.log.stream().filter(l -> l.contains("airport")).toList());
             System.out.println("  try " + tries + ": " + x + "," + z + " (" + (int) Math.hypot(x - s.cx, z - s.cz) + " away, zone " + pick[3] + (pick[7] == 1 ? ", ground to be made" : "")
                     + ") -> houses " + plan.houses.size() + ", blocks " + plan.size() + "; " + air);
-            if (plan.airport == null || plan.size() == 0) {
+            if (plan.airport == null || plan.size() == 0 || plan.houses.size() < 50 && tries < 6) {   // CampaignCities.CAPITAL_MIN_HOUSES
                 System.out.println("  given up: " + String.join("; ", plan.log.stream().filter(l -> l.contains("main street") || l.contains("airport")).toList()));
                 failedSites = Arrays.copyOf(failedSites, failedSites.length + 2);
                 failedSites[failedSites.length - 2] = x;

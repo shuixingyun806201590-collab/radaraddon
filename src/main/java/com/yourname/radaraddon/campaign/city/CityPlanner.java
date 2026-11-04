@@ -223,7 +223,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 29;  // CITY-21 §11: ground made for the airport, its banks, swamps drained, leaks onto it closed (CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 30;  // CITY-21 §11: a street making for its goal no longer circles a knoll (v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -432,15 +432,23 @@ public final class CityPlanner {
      * Prototype grow_branch: steps of 3 blocks, five headings round the current one, the cheapest (climb, turn, pull toward the
      * goal when there is one, a little noise); stops at water, the city edge, or a street already laid (joined).
      */
+    /** CITY-21 §11: steps a street with a goal may go without coming nearer before it makes straight for it. */
+    static final int STALL = 6;
+
     private List<double[]> grow(double x, double z, double heading, double gx, double gz, int steps, Set<Long> avoid) {
         if (p.grid && !p.mut(CityParams.MUT_ORGANIC) && !riverTown) return growGrid(x, z, heading, gx, gz, steps, avoid);
         List<double[]> pts = new ArrayList<>();
         pts.add(new double[]{x, z});
         double ang = heading, turn = 0.35;
+        // CITY-21 §11 (vanilla plains capital, seed 20261104 at -8856,-9800: its centre on a knoll, a 9-block rise on the way in): with a
+        // goal, a street that comes no nearer for STALL steps stops weighing the climb and makes for the goal (it had followed the
+        // contour round the knoll until its steps ran out, 15 short); the street's profile and laying take the climb
+        double nearest = Double.isNaN(gx) ? 0 : Math.hypot(x - gx, z - gz);
+        int stall = 0;
         for (int k = 0; k < steps; k++) {
             if (!Double.isNaN(gx) && Math.hypot(x - gx, z - gz) < 4) { pts.add(new double[]{gx, gz}); break; }
             double best = Double.MAX_VALUE, ba = 0, bx = 0, bz = 0;
-            boolean aheadWet = false;
+            boolean aheadWet = false, direct = stall >= STALL;
             // the usual five headings; when all of them are blocked (water, someone's house), wider turns to steer round it
             for (double d : new double[]{-turn, -turn / 2, 0, turn / 2, turn, -0.8, 0.8, -1.2, 1.2}) {
                 if (Math.abs(d) > turn && best < Double.MAX_VALUE) break;
@@ -448,7 +456,7 @@ public final class CityPlanner {
                 if (!inside(nx, nz)) continue;
                 if (!clear(nx, nz)) { if (d == 0) aheadWet = true; continue; }
                 double climb = Math.abs(g((int) Math.floor(nx), (int) Math.floor(nz)) - g((int) Math.floor(x), (int) Math.floor(z))) / 3.0;
-                double cost = climb * 3 + Math.abs(d) * 0.8 + rng.nextDouble() * 0.15;
+                double cost = (direct ? 0 : climb * 3) + Math.abs(d) * 0.8 + rng.nextDouble() * 0.15;
                 if (!Double.isNaN(gx)) { double want = Math.atan2(gz - nz, gx - nx); cost += Math.abs(Math.atan2(Math.sin(want - a), Math.cos(want - a))) * 1.2; }
                 if (cost < best) { best = cost; ba = a; bx = nx; bz = nz; }
             }
@@ -468,6 +476,10 @@ public final class CityPlanner {
             if (best == Double.MAX_VALUE) break;
             ang = ba; x = bx; z = bz;
             pts.add(new double[]{x, z});
+            if (!Double.isNaN(gx)) {
+                double dg = Math.hypot(x - gx, z - gz);
+                if (dg < nearest - 1) { nearest = dg; stall = 0; } else stall++;
+            }
             if (avoid != null && k > 2 && avoid.contains(CityPlan.cell((int) Math.round(x), (int) Math.round(z)))) break;
         }
         return pts;

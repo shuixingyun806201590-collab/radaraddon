@@ -157,7 +157,7 @@ public class CityCapitalSim {
             CityPlan plan = CityPlanner.plan(hts, p, x, z, ex, ez, hts.ground(ex, ez), seed);
             String air = String.join(" | ", plan.log.stream().filter(l -> l.contains("airport") || l.contains("drained")).toList());
             System.out.println("  try " + tries + ": zone " + zone + " " + x + "," + z + " (" + (int) Math.hypot(x - px, z - pz) + " from the player" + (pick[7] == 1 ? ", ground to be made" : "") + ") -> " + plan.houses.size() + " houses; " + air);
-            if (plan.airport == null || plan.size() == 0) {
+            if (plan.airport == null || plan.size() == 0 || plan.houses.size() < 50 && tries < 6) {   // CampaignCities.CAPITAL_MIN_HOUSES
                 System.out.println("  given up: " + String.join("; ", plan.log.stream().filter(l -> l.contains("main street") || l.contains("airport")).toList()));
                 failed = Arrays.copyOf(failed, failed.length + 2);
                 failed[failed.length - 2] = x;

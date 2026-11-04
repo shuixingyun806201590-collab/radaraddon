@@ -139,6 +139,13 @@ public final class CampaignCities {
     }
 
     static final int CAPITAL_TRIES = 6;
+    /** CITY-21 §11: a test capital with fewer houses is tried elsewhere (but the last try keeps what it gets). */
+    static final int CAPITAL_MIN_HOUSES = 50;
+
+    /** CITY-21 §11: the test command may still try another place after this one. */
+    static boolean capitalTriesLeft() {
+        return CAPITAL_FROM != null && CAPITAL_TRIED + 1 < CAPITAL_TRIES;
+    }
 
     /** CITY-21: the test command's search for a capital's site, on the planner's thread (runtime only; one at a time). */
     private static final class CapitalJob {

@@ -137,10 +137,11 @@ final class CampaignCityBuild {
             case 3: {
                 if (!w.future.isDone()) return 0;
                 try { w.unpack(w.future.get()); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} planning failed: {}", zone, ex.toString()); reset(l, zone, w); return 0; }
-                if (FORCED[zone] && cd.radius[zone] >= CityParams.CAPITAL_RADIUS && (w.plan.airport == null || w.ox.length == 0)) {   // CITY-21: a test capital wants its airport
+                if (FORCED[zone] && cd.radius[zone] >= CityParams.CAPITAL_RADIUS && (w.plan.airport == null || w.ox.length == 0
+                        || w.plan.houses.size() < CampaignCities.CAPITAL_MIN_HOUSES && CampaignCities.capitalTriesLeft())) {   // CITY-21: a test capital wants its airport (§11: and a town round it)
                     String why = why(w.plan);
                     int sx = cd.x[zone], sz = cd.z[zone];
-                    RadarAddonMod.LOGGER.warn("Campaign city zone {}: the test capital at {},{} came out without {} ({}); site rejected", zone, sx, sz, w.ox.length == 0 ? "a town" : "its airport", String.join("; ", w.plan.log));
+                    RadarAddonMod.LOGGER.warn("Campaign city zone {}: the test capital at {},{} came out {} ({}); site rejected", zone, sx, sz, w.ox.length == 0 ? "empty" : w.plan.airport == null ? "without its airport" : "with " + w.plan.houses.size() + " houses", String.join("; ", w.plan.log));
                     reset(l, zone, w);
                     cd.reject(zone);
                     FORCED[zone] = false;
@@ -481,7 +482,8 @@ final class CampaignCityBuild {
     static String why(CityPlan plan) {
         String log = String.join("; ", plan.log);
         if (log.contains("no main street")) return "主街铺不出去（中心或进城方向上是水或太陡）";
-        if (plan.airport == null) return "机场放不下（要一块约 330×126 的平地，挖填不超过 12/8 格）";
+        if (plan.airport == null) return "机场放不下（连改地形也放不下）";
+        if (plan.size() > 0 && plan.houses.size() < CampaignCities.CAPITAL_MIN_HOUSES) return "城太小（只有 " + plan.houses.size() + " 栋房子，地太陡或水太多）";
         return "规划结果为空";
     }
 
