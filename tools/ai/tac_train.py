@@ -102,6 +102,12 @@ SWEEP_M4 = [("baseline", ""), ("R", R), ("C1", C1), ("C1 e100", C1 + ";emptyLook
             ("R e100", R + ";emptyLook=100")]
 
 
+# GV-18 第五轮：第四轮最好的 C1 e100 上试"撤了更快回来"：掩蔽里无伤待多久算撤完（breakHold 200）、撤退最长多久（breakTimeout 900）
+C2 = C1 + ";emptyLook=100"
+SWEEP_M5 = [("baseline", ""), ("C2", C2), ("C2 h100", C2 + ";breakHold=100"), ("C2 h60", C2 + ";breakHold=60"),
+            ("C2 t300", C2 + ";breakTimeout=300"), ("C2 h100 t300", C2 + ";breakHold=100;breakTimeout=300")]
+
+
 def compile_bench(folder: Path):
     stub = folder / "stub/net/minecraft/world/phys"
     stub.mkdir(parents=True, exist_ok=True)
@@ -212,11 +218,11 @@ def main(argv=None) -> int:
     ap.add_argument("--jobs", type=int, default=2, help="同时跑几组（每组台架自己按核数并行场景）")
     ap.add_argument("--seeds", type=int, default=3, choices=(3, 9), help="每种对战的敌炮手种子数（9 = 54 场）")
     ap.add_argument("--detail", action="store_true", help="另列每组每场的胜负")
-    ap.add_argument("--sweep", choices=("v1", "v2", "v3", "v4", "v5", "v6", "m1", "m2", "m3", "m4"), default="v1", help="内置扫描表（m* = GV-18 AI 对 AI）")
+    ap.add_argument("--sweep", choices=("v1", "v2", "v3", "v4", "v5", "v6", "m1", "m2", "m3", "m4", "m5"), default="v1", help="内置扫描表（m* = GV-18 AI 对 AI）")
     ap.add_argument("--mirror", action="store_true", help="GV-18：AI 对 AI 对战（54 场 × 两种对局）")
     a = ap.parse_args(argv)
     sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else {"v1": SWEEP, "v2": SWEEP2, "v3": SWEEP3, "v4": SWEEP4, "v5": SWEEP5, "v6": SWEEP6,
-                                                                          "m1": SWEEP_M1, "m2": SWEEP_M2, "m3": SWEEP_M3, "m4": SWEEP_M4}[a.sweep]
+                                                                          "m1": SWEEP_M1, "m2": SWEEP_M2, "m3": SWEEP_M3, "m4": SWEEP_M4, "m5": SWEEP_M5}[a.sweep]
     if a.mirror or a.sweep.startswith("m"):
         return main_mirror(sweep, a)
     scen = DUELS9 if a.seeds == 9 else DUELS
