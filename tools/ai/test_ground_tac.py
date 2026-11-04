@@ -210,7 +210,7 @@ GATES = [
 # 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
 MUTANTS = [
     # GV-18 AI vs AI
-    ("代价圈不分队伍（红方的威胁圈压在蓝方脚下）", "nav/GroundNavMap.java", "if (penUntil[i] < tick || penTeam[i] != 0 && penTeam[i] != viewTeam) continue;",
+    ("代价圈不分队伍（红方的威胁圈压在蓝方脚下）", "../nav/GroundNavMap.java", "if (penUntil[i] < tick || penTeam[i] != 0 && penTeam[i] != viewTeam) continue;",
      "if (penUntil[i] < tick) continue;", "mir_open_s1,mir_open_s2", [("mir_open_s1", "stillFrac"), ("mir_open_s2", "stillFrac")]),
     # GV-17 fight on the move
     ("不行进间射击", "GroundPlanner.java", "return rules.moveFire && p.hp >= rules.moveFireHp && !p.immobile",
@@ -342,7 +342,7 @@ def compile_and_run(javac, java, folder, mode, only=None, overrides=None, extra=
 
 def run_mutant(javac, java, mut):
     name, fname, old, new, only, expect = mut
-    src = TAC / fname if "/" not in fname else SRC / "ai/ground" / fname   # GV-18: "nav/GroundNavMap.java" mutates the nav layer
+    src = TAC / fname
     text = src.read_text(encoding="utf-8")
     if text.count(old) != 1:
         return False, f"mutation anchor not found once ({text.count(old)})"
