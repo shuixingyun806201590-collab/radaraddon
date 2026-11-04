@@ -36,6 +36,8 @@ public final class CampaignCities {
      * {@link CityParams#CAPITAL_RADIUS}, with the airport; when no site in the zone has room for it, a town like the others.
      */
     static final int CAPITAL_ZONE = 0;
+    /** CITY-21: the test command's way in for a capital lies this far past its rim (inside the snapshot; CampaignCityBuild knows it by that). */
+    static final int CAPITAL_WAY_IN = 6;
     private static final boolean[] NO_CAPITAL = new boolean[ZONES];
 
     private CampaignCities() {}
@@ -101,9 +103,8 @@ public final class CampaignCities {
      * CITY-21 (user 11-04 "然后需要加一个测试指令是能必定刷出来一个首都"): /campaign cities capital [zone] (OP, test). The zone's town
      * (zone 0 unless given) becomes a capital - radius {@link CityParams#CAPITAL_RADIUS}, with the airport - centred where the
      * command is run, sited at once with no candidate search; its way in lies just past the rim where the player faces, so it needs no
-     * built road. Refused over water and while a town stands, is being built or is being removed there (undo it first, wait for the
-     * removal). Preparation starts while a player is near, as for any town; a restart before its plan is made forgets the way in
-     * (run the command again).
+     * built road (a restart keeps it). Refused over water and while a town stands, is being built or is being removed there (undo it
+     * first, wait for the removal). Preparation starts while a player is near, as for any town.
      */
     static String capital(net.minecraft.commands.CommandSourceStack src, int zone) {
         ServerLevel l = src.getServer().overworld();
@@ -118,7 +119,7 @@ public final class CampaignCities {
         CityTerrain t = terrain(l);
         if (t.wet(x, z)) return "脚下是水：首都的中心要在干地上";
         double yaw = Math.toRadians(src.getRotation().y);
-        int out = CityParams.CAPITAL_RADIUS + 6;                     // the way in just past the rim, inside the snapshot
+        int out = CityParams.CAPITAL_RADIUS + CAPITAL_WAY_IN;        // the way in just past the rim, inside the snapshot
         int ex = x + (int) Math.round(-Math.sin(yaw) * out), ez = z + (int) Math.round(Math.cos(yaw) * out);
         cd.resite(zone, x, z, CityParams.CAPITAL_RADIUS, l.getSeed() ^ (0xC17L * (zone + 1)), ex, t.ground(ex, ez), ez);
         CANDIDATES[zone] = null; NEXT[zone] = 0; BEST[zone] = 0; BEST_AT[zone] = null;

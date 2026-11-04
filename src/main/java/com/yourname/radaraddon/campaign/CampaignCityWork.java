@@ -30,6 +30,11 @@ final class CampaignCityWork {
     int snapX, attempts, verifyAt;
     boolean blockedSome, requested;
     long since;
+    /** CITY-21: the band of chunk columns borrowed now (snapshot and verify go one band at a time), whether all its chunks are in. */
+    int band;
+    boolean loaded;
+    /** CITY-21: the plan's block indices in band order for the verify, and where each band's begin (one more entry at the end). */
+    int[] vorder, vstart;
     CompletableFuture<CityPlan> future;
     CityPlan plan;
     /** The plan's blocks, and per chunk {next, op indices bottom up}. */

@@ -101,59 +101,62 @@ final class CampaignCityBuild {
         switch (w.phase) {
             case 0: {
                 if (!near(l, cd.x[zone], cd.z[zone], r + NEAR)) return 0;
-                int[] entry = FORCED[zone] ? new int[]{cd.ex[zone], cd.ez[zone], cd.ey[zone]} : roadEnd(l, zone, cd);   // CITY-21: a test capital's way in
+                // CITY-21: a test capital's way in, as /campaign cities capital gave it, also after a restart (it lies CAPITAL_WAY_IN past
+                // the rim; a capital whose stored way in is a road's end there loses nothing by keeping it)
+                boolean byCommand = FORCED[zone] || cd.radius[zone] >= CityParams.CAPITAL_RADIUS
+                        && Math.abs(Math.hypot(cd.ex[zone] - cd.x[zone], cd.ez[zone] - cd.z[zone]) - (r + CampaignCities.CAPITAL_WAY_IN)) < 1.5;
+                int[] entry = byCommand ? new int[]{cd.ex[zone], cd.ez[zone], cd.ey[zone]} : roadEnd(l, zone, cd);
                 if (entry == null) return 0;                         // the road to the city is not fixed yet
                 cd.ex[zone] = entry[0]; cd.ez[zone] = entry[1]; cd.ey[zone] = entry[2];
                 w.heights = new CityHeights(x0, z0, size, l.getSeaLevel());
-                w.attempts = 0; w.snapX = 0; w.phase = 1; w.since = l.getGameTime();
+                w.attempts = 0; w.snapX = 0; w.phase = 1; w.band = 0; w.requested = false; w.loaded = false;
                 return 0;
             }
-            case 1: {                                                // borrow every chunk of the square once (renewed every 20 ticks), wait until all are loaded
-                if (!w.requested) { lease(l, zone, x0, z0, size); w.requested = true; }
-                else renew(l, zone, x0, z0, size);
-                boolean ready = true;
-                for (int cx = x0 >> 4; cx <= (x0 + size - 1) >> 4 && ready; cx++)
-                    for (int cz = z0 >> 4; cz <= (z0 + size - 1) >> 4 && ready; cz++)
-                        if (l.getChunkSource().getChunkNow(cx, cz) == null) ready = false;
-                if (ready) w.phase = 2;
-                else if (l.getGameTime() - w.since > 6000) { reset(l, zone, w); RadarAddonMod.LOGGER.info("Campaign city zone {}: chunks did not load in 5 minutes; tries again later", zone); }
+            case 1: {                                                // CITY-21: borrow the band's chunks (renewed every 20 ticks), wait until all are loaded
+                if (borrow(l, zone, w, x0, z0, size)) w.phase = 2;
                 return 0;
             }
-            case 2: {                                                // the real ground, a slice a tick
-                renew(l, zone, x0, z0, size);
+            case 2: {                                                // the real ground of the band, a slice a tick
+                borrow(l, zone, w, x0, z0, size);
                 CampaignRoadGround ground = new CampaignRoadGround(l);
                 BlockPos.MutableBlockPos p = w.pos;
-                int done = 0;
+                int done = 0, bx1 = Math.min(x0 + size - 1, band(x0, size, w.band)[1] * 16 + 15);
                 long t0 = System.nanoTime();
-                while (w.snapX < size * size && done < SNAPSHOT_PER_TICK && ((done & 63) != 0 || System.nanoTime() - t0 < TICK_NANOS)) {
+                while (w.snapX < size * size && x0 + w.snapX / size <= bx1 && done < SNAPSHOT_PER_TICK && ((done & 63) != 0 || System.nanoTime() - t0 < TICK_NANOS)) {
                     int x = x0 + w.snapX / size, z = z0 + w.snapX % size;
                     w.snapX++; done++;
                     int floor = ground.floor(x, z), water = Integer.MIN_VALUE;
                     if (!l.getFluidState(p.set(x, floor, z)).isEmpty()) { int y = floor; while (y < l.getMaxBuildHeight() - 1 && !l.getFluidState(p.set(x, y + 1, z)).isEmpty()) y++; water = y; }
                     w.heights.set(x, z, floor - 1, water);
                 }
-                if (w.snapX >= size * size) startPlan(cd, zone, w);
+                if (w.snapX >= size * size) { nextBand(l, zone, w); startPlan(cd, zone, w); }   // the plan needs no chunk
+                else if (x0 + w.snapX / size > bx1) { nextBand(l, zone, w); w.phase = 1; }
                 return 0;
             }
             case 3: {
-                renew(l, zone, x0, z0, size);
                 if (!w.future.isDone()) return 0;
                 try { w.unpack(w.future.get()); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} planning failed: {}", zone, ex.toString()); reset(l, zone, w); return 0; }
-                w.verifyAt = 0; w.blockedSome = false; w.phase = 4;
+                verifyOrder(w, x0, size);
+                w.verifyAt = 0; w.blockedSome = false; w.phase = 4; w.band = 0; w.requested = false; w.loaded = false;
                 return 0;
             }
-            case 4: {                                                // virtual run against the real blocks
-                renew(l, zone, x0, z0, size);
-                CampaignRoadGround ground = new CampaignRoadGround(l);
-                int end = Math.min(w.ox.length, w.verifyAt + VERIFY_PER_TICK), i = w.verifyAt;
-                long t0 = System.nanoTime();
-                for (; i < end && ((i & 63) != 0 || System.nanoTime() - t0 < TICK_NANOS); i++) {
-                    if (ground.classify(w.ox[i], w.oy[i], w.oz[i]) != RoadGroundProbe.KEEP) continue;
-                    w.pos.set(w.ox[i], w.oy[i], w.oz[i]);
-                    if (!CampaignRoads.placedByRoads(l, w.pos, l.getBlockState(w.pos))) w.blockedSome |= w.heights.blocked.add(CityPlan.cell(w.ox[i], w.oz[i]));
+            case 4: {                                                // virtual run against the real blocks, a band of chunks at a time
+                while (w.band < bands(x0, size) && w.verifyAt >= w.vstart[w.band + 1]) nextBand(l, zone, w);   // bands with no block of the plan
+                if (w.band < bands(x0, size)) {
+                    if (!borrow(l, zone, w, x0, z0, size)) return 0;
+                    CampaignRoadGround ground = new CampaignRoadGround(l);
+                    int stop = w.vstart[w.band + 1], end = Math.min(stop, w.verifyAt + VERIFY_PER_TICK), k = w.verifyAt;
+                    long t0 = System.nanoTime();
+                    for (; k < end && ((k & 63) != 0 || System.nanoTime() - t0 < TICK_NANOS); k++) {
+                        int i = w.vorder[k];
+                        if (ground.classify(w.ox[i], w.oy[i], w.oz[i]) != RoadGroundProbe.KEEP) continue;
+                        w.pos.set(w.ox[i], w.oy[i], w.oz[i]);
+                        if (!CampaignRoads.placedByRoads(l, w.pos, l.getBlockState(w.pos))) w.blockedSome |= w.heights.blocked.add(CityPlan.cell(w.ox[i], w.oz[i]));
+                    }
+                    w.verifyAt = k;
+                    if (k >= stop) nextBand(l, zone, w);
+                    return 0;
                 }
-                w.verifyAt = i;
-                if (w.verifyAt < w.ox.length) return 0;
                 if (w.blockedSome && ++w.attempts < MAX_ATTEMPTS) {
                     RadarAddonMod.LOGGER.info("Campaign city zone {}: virtual run met {} kept columns; planned again round them ({}/{})", zone, w.heights.blocked.size(), w.attempts, MAX_ATTEMPTS);
                     startPlan(cd, zone, w);
@@ -317,19 +320,74 @@ final class CampaignCityBuild {
 
     // ------------------------------------------------------------------ helpers, commands
 
-    private static void renew(ServerLevel l, int zone, int x0, int z0, int size) {
-        if (l.getGameTime() % 20 == 0) lease(l, zone, x0, z0, size);
+    /**
+     * CITY-21 (user 11-04 "一直在借区块没反应", the capital at "借区块" for good): the city's square is borrowed BAND chunk columns at
+     * a time (all its rows), for the snapshot and again for the virtual run. AmmoChunkLeases keeps at most MAX_ACTIVE (512) tickets in
+     * a world, and the whole square at once - a capital's 34 x 34 chunks, a grown town's 26 x 26 - never was all loaded: preparation
+     * gave up after 5 minutes and began again, for ever. 8 columns of 34 rows is 272 tickets.
+     */
+    static final int BAND = 8;
+
+    /** How many bands the square of side {@code size} from {@code x0} has. */
+    static int bands(int x0, int size) {
+        return (((x0 + size - 1) >> 4) - (x0 >> 4)) / BAND + 1;
     }
 
-    private static void lease(ServerLevel l, int zone, int x0, int z0, int size) {
-        for (int cx = x0 >> 4; cx <= (x0 + size - 1) >> 4; cx++)
-            for (int cz = z0 >> 4; cz <= (z0 + size - 1) >> 4; cz++)
-                AmmoChunkLeases.request(l, OWNERS[zone], new ChunkPos(cx, cz), LeasePurpose.PREPARATION, 1);
+    /** A band's first and last chunk column. */
+    static int[] band(int x0, int size, int b) {
+        int c0 = (x0 >> 4) + b * BAND;
+        return new int[]{c0, Math.min((x0 + size - 1) >> 4, c0 + BAND - 1)};
+    }
+
+    /** Borrows the work's band (renewed every 20 ticks); true once all its chunks are loaded. After 5 minutes the work starts over. */
+    private static boolean borrow(ServerLevel l, int zone, CampaignCityWork w, int x0, int z0, int size) {
+        int[] cb = band(x0, size, w.band);
+        int cz0 = z0 >> 4, cz1 = (z0 + size - 1) >> 4;
+        if (!w.requested || l.getGameTime() % 20 == 0) {
+            for (int cx = cb[0]; cx <= cb[1]; cx++)
+                for (int cz = cz0; cz <= cz1; cz++) AmmoChunkLeases.request(l, OWNERS[zone], new ChunkPos(cx, cz), LeasePurpose.PREPARATION, 1);
+            if (!w.requested) { w.requested = true; w.since = l.getGameTime(); }
+        }
+        if (w.loaded) return true;
+        boolean ready = true;
+        for (int cx = cb[0]; cx <= cb[1] && ready; cx++)
+            for (int cz = cz0; cz <= cz1 && ready; cz++)
+                if (l.getChunkSource().getChunkNow(cx, cz) == null) ready = false;
+        if (ready) return w.loaded = true;
+        if (l.getGameTime() - w.since > 6000) {
+            RadarAddonMod.LOGGER.info("Campaign city zone {}: chunks of band {}/{} did not load in 5 minutes; tries again later", zone, w.band + 1, bands(x0, size));
+            reset(l, zone, w);
+        }
+        return false;
+    }
+
+    /** The band is done: its chunks given back, the next band's turn. */
+    private static void nextBand(ServerLevel l, int zone, CampaignCityWork w) {
+        AmmoChunkLeases.release(l, OWNERS[zone]);
+        w.band++;
+        w.requested = false;
+        w.loaded = false;
+    }
+
+    /** The plan's blocks by band (from its blocks by chunk) for the virtual run: w.vorder, and w.vstart[b] where band b begins. */
+    private static void verifyOrder(CampaignCityWork w, int x0, int size) {
+        int nb = bands(x0, size), c0 = x0 >> 4;
+        int[] start = new int[nb + 1];
+        for (Map.Entry<Long, int[]> e : w.byChunk.entrySet()) start[Math.max(0, Math.min(nb - 1, Math.floorDiv(ChunkPos.getX(e.getKey()) - c0, BAND))) + 1] += e.getValue().length - 1;
+        for (int b = 0; b < nb; b++) start[b + 1] += start[b];
+        int[] at = start.clone(), order = new int[start[nb]];
+        for (Map.Entry<Long, int[]> e : w.byChunk.entrySet()) {
+            int b = Math.max(0, Math.min(nb - 1, Math.floorDiv(ChunkPos.getX(e.getKey()) - c0, BAND)));
+            int[] list = e.getValue();
+            for (int q = 1; q < list.length; q++) order[at[b]++] = list[q];
+        }
+        w.vorder = order;
+        w.vstart = start;
     }
 
     private static void reset(ServerLevel l, int zone, CampaignCityWork w) {
         AmmoChunkLeases.release(l, OWNERS[zone]);
-        w.phase = 0; w.plan = null; w.future = null; w.heights = null; w.requested = false;
+        w.phase = 0; w.plan = null; w.future = null; w.heights = null; w.requested = false; w.band = 0; w.loaded = false; w.vorder = null; w.vstart = null;
     }
 
     private static boolean near(ServerLevel l, int x, int z, double r) {
@@ -358,6 +416,10 @@ final class CampaignCityBuild {
             if (who != null && !who[0].isEmpty()) sb.append(' ').append(who[0]).append('（').append(CityIdentity.zh(who[1], who[2])).append('）');
             CampaignCityWork w = WORK[z];
             if (w != null && cd.state[z] <= CampaignCityData.BUILDING) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + w.plan.houses.size() + " 块" + w.plan.size() : "");
+            if (w != null && (w.phase == 1 || w.phase == 2 || w.phase == 4) && cd.state[z] == CampaignCityData.SITED) {   // CITY-21: which band of the square
+                int size = CityHeights.span(cd.radius[z]);
+                sb.append(" 第").append(Math.min(w.band + 1, bands(cd.x[z] - size / 2, size))).append('/').append(bands(cd.x[z] - size / 2, size)).append("片");
+            }
             if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
             if (UNDO[z]) sb.append(" 拆除中");
             if (!cd.replanAllowed(z)) sb.append(" 规划器版本不符（建城 v").append(cd.planner[z]).append("，当前 v").append(CityPlanner.VERSION).append("）：暂停续建，可 undo");
