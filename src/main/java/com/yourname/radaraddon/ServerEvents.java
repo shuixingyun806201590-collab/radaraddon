@@ -533,6 +533,21 @@ public class ServerEvents {
             return;
         }
 
+        // ONX-1: a round re-joining mid-flight (chunk reload) keeps its own aim; it is not re-locked to whatever a
+        // radar / designator near its current position holds (that rewrote the guidance contract in flight).
+        double flown = Math.max(nbt.getDouble("fadongji"),
+                entity instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity fleetRound ? fleetRound.flightAge() : 0);
+        if (com.yourname.radaraddon.guidance.RejoinAim.keepsOwnAim(flown, nbt.getLong("target_ship"),
+                nbt.getLong("ai_target_ship"), nbt.getBoolean("坐标模式"), nbt.getBoolean("radaraddon_gps_only"))) {
+            long own = com.yourname.radaraddon.guidance.RejoinAim.ownShip(nbt.getLong("target_ship"), nbt.getLong("ai_target_ship"));
+            if (own == 0L) return;
+            BreadMissileVsSafety.rememberLaunchContext(entity);
+            if (BreadMissileVsSafety.isSameAsLaunchShip(entity, own)) return;
+            TRACKED.put(entity.getUUID(), new ServerMissileJoinSnap(level, own, className));
+            MissileGuidanceSystem.register(entity, own);
+            updateMissileTarget(level, entity, own, className, true);
+            return;
+        }
         long shipId = com.yourname.radaraddon.guidance.WeaponAssignment.assignFromRadarNear(level, entity);
         if (shipId == 0) return;
         BreadMissileVsSafety.rememberLaunchContext(entity);
@@ -691,6 +706,8 @@ public class ServerEvents {
                     mode);
         }
 
+        // ONX-1: never store a point at/below the world floor (or non-finite) as the bread aim; keep the last one.
+        if (!com.yourname.radaraddon.fleet.FleetAimPoint.plausible(aim.x, aim.y, aim.z, level.getMinBuildHeight())) return;
         CompoundTag nbt = missile.getPersistentData();
         nbt.putLong("target_ship", shipId);
         nbt.putDouble("target_x", aim.x);

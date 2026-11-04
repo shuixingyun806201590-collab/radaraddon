@@ -1435,6 +1435,12 @@ public class MissileGuidanceSystem {
         }
 
         if (com.yourname.radaraddon.fleet.FleetRound.of(missile) != null) {
+            // ONX-1: a floor / non-finite aim is no target; keep the last fresh command (or hold) instead of turning to it.
+            if (!com.yourname.radaraddon.fleet.FleetAimPoint.plausible(impactAim.x, impactAim.y, impactAim.z,
+                    missile.level().getMinBuildHeight())) {
+                com.yourname.radaraddon.fleet.FleetRadarGuidance.continueCommand(missile);
+                return null;
+            }
             com.yourname.radaraddon.fleet.FleetRadarGuidance.steer(missile, impactAim, targetVelMps);
             return null;
         }
