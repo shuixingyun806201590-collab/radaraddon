@@ -116,7 +116,7 @@ public final class ProbeFuzeWatch {
 		}
 		s.append(']');
 		ProbeWriter.emit(Json.of("fuze_watch").n("t", ProbeEvents.tick).s("type", tr.type).n("id", tr.id).n("target", tr.fwTarget)
-				.s("fuze", classify(tr)).s("verdict", verdict).d("minBoxSwept", round(tr.fwMinSwept)).n("minAge", tr.fwMinAge)
+				.s("fuze", classify(tr)).s("verdict", verdict).d("minBoxSwept", tr.fwMinSwept == Double.MAX_VALUE ? Double.NaN : round(tr.fwMinSwept)).n("minAge", tr.fwMinAge)
 				.d("minHull", tr.fwMinHull == Double.MAX_VALUE ? Double.NaN : round(tr.fwMinHull))
 				.n("burstAge", tr.fwBurstAge).d("burstBox", round(tr.fwBurstBox)).d("burstHull", round(tr.fwBurstHull))
 				.n("endAge", e.tickCount).d("endBox", round(tr.fwLastBox)).d("endHull", round(tr.fwLastHull))

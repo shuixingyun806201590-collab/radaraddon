@@ -152,10 +152,18 @@ public final class ProbeReflect {
 	private static Object aiManager;
 	private static Method isAi;
 	private static Method networkGet;
+	private static Class<?> networkClass;
 	private static Method attachedData;
 	private static Method bbGet;
 	private static Object aiInfoAddr;
 	private static Field hpRemain;
+	private static Method hpRemainGetter;
+	/** 1.1.5: why the HP bar could not be read (11-04 log: 58 taov_hp lines, all before/after null). Each reason once. */
+	private static final java.util.Set<String> HP_WHY_SENT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	static void hpWhy(String why) {
+		if (why != null && HP_WHY_SENT.size() < 32 && HP_WHY_SENT.add(why)) ProbeWriter.emit(Json.of("taov_hp_diag").s("why", why));
+	}
 
 	private static synchronized void taov() {
 		if (taovTried) return;
@@ -166,20 +174,33 @@ public final class ProbeReflect {
 			aiManager = server.getField("MANAGER").get(null);
 			if (aiManager != null) isAi = aiManager.getClass().getMethod("isAI", long.class);
 		} catch (Throwable t) {
-			RadarProbe.LOGGER.warn("[radarprobe] TAOV isAI unavailable: {}", t.toString());
+			hpWhy("isAI unavailable: " + t);
 		}
 		try {
-			Class<?> net = Class.forName("com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork");
+			networkClass = Class.forName("com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork");
 			Class<?> bb = Class.forName("com.verr1.taov.unstable.ai.core.Blackboard");
 			Class<?> addr = Class.forName("com.verr1.taov.unstable.ai.core.Address");
 			Class<?> vehicle = Class.forName("com.verr1.taov.foundation.data.battles.AIVehicleBlackboard");
-			networkGet = net.getMethod("get", Class.forName("org.valkyrienskies.core.api.ships.ServerShip"));
-			attachedData = net.getMethod("getAttachedData");
+			try {
+				networkGet = networkClass.getMethod("get", Class.forName("org.valkyrienskies.core.api.ships.ServerShip"));
+			} catch (NoSuchMethodException none) {
+				hpWhy("AIBlockNetwork.get(ServerShip) missing; using ship.getAttachment");
+			}
+			attachedData = networkClass.getMethod("getAttachedData");
 			bbGet = bb.getMethod("get", addr);
 			aiInfoAddr = Class.forName("com.verr1.taov.util.TaovAISpawningUtils").getField("AI_INFO").get(null);
-			hpRemain = vehicle.getField("hpRemain");
+			try {
+				hpRemain = vehicle.getField("hpRemain");
+			} catch (NoSuchFieldException notPublic) {
+				try {
+					hpRemain = vehicle.getDeclaredField("hpRemain");
+					hpRemain.setAccessible(true);
+				} catch (Throwable t2) {
+					hpRemainGetter = vehicle.getMethod("getHpRemain");
+				}
+			}
 		} catch (Throwable t) {
-			RadarProbe.LOGGER.warn("[radarprobe] TAOV HP bar unavailable: {}", t.toString());
+			hpWhy("HP bar classes unavailable: " + t);
 		}
 	}
 
@@ -200,18 +221,76 @@ public final class ProbeReflect {
 		}
 	}
 
-	/** TAOV HP bar (0..1) on that ship's AI network, or NaN when the ship has none / is not loaded. */
+	/** TAOV HP bar (0..1) on that ship's AI network, or NaN (the reason goes once to taov_hp_diag). */
 	public static double taovHp(ServerLevel level, long shipId) {
 		taov();
-		if (networkGet == null || hpRemain == null) return Double.NaN;
+		if (attachedData == null || (hpRemain == null && hpRemainGetter == null)) return Double.NaN;
 		Object ship = loadedShip(level, shipId);
-		if (ship == null) return Double.NaN;
+		if (ship == null) { hpWhy("ship not loaded (VS getLoadedShips().getById)"); return Double.NaN; }
 		try {
-			Object net = networkGet.invoke(null, ship);
-			if (net == null) return Double.NaN;
+			Object net = networkGet != null ? networkGet.invoke(null, ship) : null;
+			if (net == null) {
+				Method att = ship.getClass().getMethod("getAttachment", Class.class);
+				net = att.invoke(ship, networkClass);
+			}
+			if (net == null) { hpWhy("ship has no AIBlockNetwork attachment"); return Double.NaN; }
 			Object info = bbGet.invoke(attachedData.invoke(net), aiInfoAddr);
-			if (info == null) return Double.NaN;
-			Object v = hpRemain.get(info);
+			if (info == null) { hpWhy("AIBlockNetwork has no AI_INFO"); return Double.NaN; }
+			Object v = hpRemain != null ? hpRemain.get(info) : hpRemainGetter.invoke(info);
+			if (!(v instanceof Number n)) { hpWhy("hpRemain not a number: " + v); return Double.NaN; }
+			return n.doubleValue();
+		} catch (Throwable t) {
+			Throwable c = t instanceof java.lang.reflect.InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : t;
+			hpWhy("read failed: " + c);
+			return Double.NaN;
+		}
+	}
+
+	// ---- Early Warning combat-mass ledger ------------------------------------------------------------------------------
+	private static boolean ledgerTried;
+	private static Method ewEffectiveMass;
+	private static Field ewHpSpan;
+	static final double LEDGER_PROBE_MASS = 1.0e12;
+
+	private static synchronized boolean ledger() {
+		if (ledgerTried) return ewEffectiveMass != null;
+		ledgerTried = true;
+		try {
+			ClassLoader cl = ModList.get().getModContainerById("radaraddon").map(c -> c.getMod().getClass().getClassLoader()).orElse(null);
+			if (cl == null) return false;
+			Class<?> m = Class.forName("com.yourname.radaraddon.munitions.AiCombatMass", true, cl);
+			ewEffectiveMass = m.getMethod("effectiveMass", long.class, double.class);
+			try {
+				ewHpSpan = m.getDeclaredField("HP_SPAN");
+				ewHpSpan.setAccessible(true);
+			} catch (Throwable noSpan) {
+				ewHpSpan = null;
+			}
+			return true;
+		} catch (Throwable t) {
+			ewEffectiveMass = null;
+			hpWhy("Early Warning AiCombatMass unavailable: " + t);
+			return false;
+		}
+	}
+
+	/** What Early Warning has booked against this ship (its own ledger, same units as the HP span); NaN = unknown. */
+	public static double ewDebit(long shipId) {
+		if (shipId <= 0L || !ledger()) return Double.NaN;
+		try {
+			Object v = ewEffectiveMass.invoke(null, shipId, LEDGER_PROBE_MASS);
+			return v instanceof Number n ? Math.max(0.0, LEDGER_PROBE_MASS - n.doubleValue()) : Double.NaN;
+		} catch (Throwable t) {
+			return Double.NaN;
+		}
+	}
+
+	/** The HP span TAOV reported to Early Warning for this ship (bar total), NaN = not reported. */
+	public static double ewSpan(long shipId) {
+		if (shipId <= 0L || !ledger() || ewHpSpan == null) return Double.NaN;
+		try {
+			Object map = ewHpSpan.get(null);
+			Object v = map instanceof java.util.Map<?, ?> m ? m.get(shipId) : null;
 			return v instanceof Number n ? n.doubleValue() : Double.NaN;
 		} catch (Throwable t) {
 			return Double.NaN;

@@ -58,10 +58,22 @@ def summary(events, type_filter=None, show=8):
                          f"last={e.get('lastImpact')} ships={e.get('ships')} nbt={json.dumps(e.get('nbt'), ensure_ascii=False)[:200]}")
     hp = [e for e in events if e.get("ev") == "taov_hp"]
     if hp:
-        nochange = [e for e in hp if e.get("before") is not None and e.get("after") is not None and abs(e["before"] - e["after"]) < 1e-4]
-        lines.append(f"TAOV HP samples: {len(hp)}, unchanged after hit {len(nochange)}, no bar on hit ship {sum(1 for e in hp if e.get('before') is None)}")
+        def num(v):
+            return v if isinstance(v, (int, float)) and abs(v) < 1e9 else None   # 1.1.4 wrote Long.MIN_VALUE/1e6 for "unknown"
+        nochange = [e for e in hp if num(e.get("before")) is not None and num(e.get("after")) is not None and abs(e["before"] - e["after"]) < 1e-4]
+        nobar = sum(1 for e in hp if num(e.get("before")) is None or num(e.get("after")) is None)
+        lines.append(f"TAOV HP samples: {len(hp)}, unchanged after hit {len(nochange)}, bar unreadable {nobar}")
         for e in nochange[:show]:
             lines.append(f"  ship {e.get('ship')} hp {e.get('before')} -> {e.get('after')} taovAi={e.get('taovAi')}")
+        led = [e for e in hp if num(e.get("ewDebitAfter")) is not None]
+        if led:
+            booked = [e for e in led if (num(e.get("ewDebitBefore")) or 0.0) < e["ewDebitAfter"] - 1e-6]
+            lines.append(f"  Early Warning ledger: {len(booked)}/{len(led)} hits booked damage")
+            for sid in sorted({e.get("ship") for e in led}):
+                last = [e for e in led if e.get("ship") == sid][-1]
+                span = num(last.get("ewSpan"))
+                frac = f"{last['ewDebitAfter'] / span:.1%} of bar" if span else "span not reported"
+                lines.append(f"  ship {sid}: booked {last['ewDebitAfter']:.1f} ({frac}), TAOV bar {last.get('after')}")
     logs = [e for e in events if e.get("ev") == "log"]
     if logs:
         def key(m):
@@ -75,6 +87,9 @@ def summary(events, type_filter=None, show=8):
         lines.append(f"Early Warning diagnostic lines: {len(logs)}")
         for k, n in c.most_common(12):
             lines.append(f"  {n:4d}  {k}")
+    diag = [e for e in events if e.get("ev") == "taov_hp_diag"]
+    for e in diag:
+        lines.append(f"TAOV HP read problem: {e.get('why')}")
     fw = [e for e in events if e.get("ev") == "fuze_watch"]
     if fw:
         lines.append(f"fuze watch (1.1.3): {len(fw)} rounds came within the watch radius of their target ship")

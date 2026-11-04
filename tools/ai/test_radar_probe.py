@@ -183,8 +183,8 @@ def v_test():
           and ev.find('t.ciwsHits = Math.max(t.ciwsHits, e.getPersistentData()') < ev.find('.s("verdict", t.verdict(why))'),
           "V CIWS hit count read on tick and before the end verdict")
     build = (P / "build.gradle").read_text(encoding="utf-8")
-    check("version = '1.1.4'" in build and '.s("probe", "1.1.4")' in srcs["RadarProbe.java"] and "radar-probe-1.1.4.jar" in (P / "README.md").read_text(encoding="utf-8"),
-          "V version 1.1.4 everywhere")
+    check("version = '1.1.5'" in build and '.s("probe", "1.1.5")' in srcs["RadarProbe.java"] and "radar-probe-1.1.5.jar" in (P / "README.md").read_text(encoding="utf-8"),
+          "V version 1.1.5 everywhere")
 
 
 IR_STUBS = {
@@ -375,6 +375,28 @@ def n_test():
           "N fallback uses VsPhysics.allShips / worldBounds (reflection)")
 
 
+def t_test():
+    """1.1.5: 11-04 log had 58 taov_hp lines, every before/after unknown (bar path failed silently)."""
+    r = (SRC / "ProbeReflect.java").read_text(encoding="utf-8")
+    ev = (SRC / "ProbeEvents.java").read_text(encoding="utf-8")
+    check('ProbeWriter.emit(Json.of("taov_hp_diag")' in r and r.count("hpWhy(") >= 8, "T every HP-bar failure step names itself once (taov_hp_diag)")
+    check('getMethod("getAttachment", Class.class)' in r and 'getDeclaredField("hpRemain")' in r and 'getMethod("getHpRemain")' in r,
+          "T fallbacks: ship.getAttachment, non-public hpRemain, getter")
+    check('getMethod("effectiveMass", long.class, double.class)' in r and 'getDeclaredField("HP_SPAN")' in r
+          and '.d("ewDebitBefore"' in ev and '.d("ewSpan", ProbeReflect.ewSpan(d[0]))' in ev,
+          "T Early Warning's own ledger (debit / span) recorded before and after each hit")
+    check('d[2] == Long.MIN_VALUE ? Double.NaN' in ev, "T unknown HP written as null, not -9.2e12")
+    with tempfile.TemporaryDirectory() as td:
+        f = Path(td) / "p.jsonl"
+        f.write_text("\n".join(json.dumps(x) for x in [
+            {"ev": "session"}, {"ev": "taov_hp_diag", "why": "ship has no AIBlockNetwork attachment"},
+            {"ev": "taov_hp", "ship": 7, "before": -9223372036854.775, "after": None, "ewDebitBefore": 0.0, "ewDebitAfter": 30.0, "ewSpan": 300.0},
+        ]), encoding="utf-8")
+        out = subprocess.run([sys.executable, str(ROOT / "tools/ai/probe_summary.py"), str(f)], capture_output=True, text=True).stdout
+    check("bar unreadable 1" in out and "TAOV HP read problem: ship has no AIBlockNetwork attachment" in out
+          and "1/1 hits booked" in out and "10.0% of bar" in out, "T summary: sentinel = unreadable, diag shown, ledger share")
+
+
 j_test()
 s_test()
 c_test()
@@ -383,6 +405,7 @@ v_test()
 i_test()
 f_test()
 n_test()
+t_test()
 for ok, n in results:
     print(("PASS " if ok else "FAIL ") + n)
 bad = sum(1 for ok, _ in results if not ok)
