@@ -7,7 +7,6 @@
 - HA-3/发布 / GPT：EW0.1.5.4@4bb421ac/A586CF24已覆盖海猴，旧包备份；构建/封存/CRC及BAL2/吊机/镜头检查过；[记录](docs/ai/deploy-log.md)，游戏待验、专服未同步。
 - 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
 - 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
-- JH-2 / GPT：[复核](docs/ai/reviews/2026-10-29-jh2-gpt.md)已合f105c042，离线过、实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
 - ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。
@@ -22,6 +21,7 @@
 - BAL-2：[卡](docs/ai/tasks/2026-11-04-bal2-small-ad-damage.md)待审
 - ART-INT-1：[卡](docs/ai/tasks/2026-11-04-art-int1.md)待验
 - WCAM-1：[卡](docs/ai/tasks/2026-11-04-wcam1-far-round-model.md)fix/wcam-far-model待审
+- AIR-GND-1：[卡](docs/ai/tasks/2026-11-04-airgnd1-aam-air-only.md)fix/aam-air-only待审
 - 本会话 / Grok C：EW-02 第 7 步日志+崩溃已填第 6 段（`build=d79d78ddb019`）。下一步 R0 四格对照，用三包现 jar、不改代码。不覆盖三包。
 - 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。

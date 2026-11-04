@@ -25,6 +25,11 @@ public final class IrRackSeeker {
     private IrRackSeeker(){}
 
     public static IrRackView observe(ServerLevel l,IrCaptureKey key,Vec3 origin,Vec3 bore,Vec3 cueDir,IrSeekerSpec spec,long ownShip,UUID ownEntity){
+        return observe(l,key,origin,bore,cueDir,spec,ownShip,ownEntity,false);
+    }
+
+    /** @param airOnly AIR-GND-1：机载空空挂架只截获空中热源（单兵传 false）。 */
+    public static IrRackView observe(ServerLevel l,IrCaptureKey key,Vec3 origin,Vec3 bore,Vec3 cueDir,IrSeekerSpec spec,long ownShip,UUID ownEntity,boolean airOnly){
         long now=l.getGameTime();
         if(origin==null||bore==null||bore.lengthSqr()<1e-8)return new IrRackView(IrCaptureRules.DENIED,"DENY no-bore",null,false,0,null,now);
         IrRackSeekerState st=LIVE.computeIfAbsent(key,k->new IrRackSeekerState());
@@ -34,7 +39,7 @@ public final class IrRackSeeker {
             int dt=st.lastScanTick==Long.MIN_VALUE?STEP_TICKS:(int)Math.min(20,now-st.lastScanTick);
             Vec3 axis=st.seeker.axis==null?bore.normalize():st.seeker.axis;
             double half=(st.seeker.locked?spec.gateHalfDeg:spec.searchHalfDeg)+spec.trackRateDegPerTick*dt;
-            List<IrHeatSource> seen=IrSceneScan.scan(l,origin,axis,half,spec,ownShip,ownEntity);
+            List<IrHeatSource> seen=IrSceneScan.scan(l,origin,axis,half,spec,ownShip,ownEntity,airOnly);
             IrRackView prev=st.last;
             IrRackView v=IrRackJudge.observe(st,spec,origin,bore.normalize(),cueDir,seen,dt,false,now);
             // Friendly ships are visible heat but never a launch solution.
