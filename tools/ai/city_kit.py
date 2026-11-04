@@ -428,13 +428,15 @@ def gable_roof(L, st, W, D, eave, z0=1, z1=None, roof=None, ridge_cap=True):
                 L.put(x, top + 1, z, slab(roof) if not ridge_cap else wall_of(roof) if MATS[roof][3] and 'fence' not in MATS[roof][3] else slab(roof))
             else:
                 L.put(x, top, z, stairs(roof, E if x < half else WEST))
-                L.put(x, top - 1, z, full(roof))
-            for y in range(eave, top - (0 if ridge else 1)):
+            # CITY-18 (user 11-04 "屋顶缺一层 有缝"): the ridge course needs its second block too, or a slot one block high runs along
+            # both sides of the ridge (the next course's stairs only reach top - 1) and the attic shows through
+            L.put(x, top - 1, z, full(roof))
+            for y in range(eave, top - 1):
                 if L.get(x, y, z) is None or z not in (z1,):
                     if x not in (0, W - 1) and z != z1:
                         L.put(x, y, z, AIR)
         # back gable wall under the roof
-        for y in range(eave, top - 1 if not ((W % 2 == 1 and x == W // 2)) else top):
+        for y in range(eave, top - 1):
             L.put(x, y, z1, st.wall(x, y, z1))
     if W % 2 == 0:
         for z in range(z0, z1 + 1):
@@ -623,7 +625,7 @@ def storeys(rng, n, ground=5, upper=4, top=4):
     return hs
 
 
-def gabled(rng, kind, gable=None, shop=False, warehouse=False, width=None, brick=None):
+def gabled(rng, kind, gable=None, shop=False, warehouse=False, width=None, brick=None, red=False):
     """Canal / Hoogstraat house: gable to the street (step, spout, neck, bell), saddle roof front to back, 3-5 storeys."""
     gable = gable or rng.choice(('step', 'spout', 'neck', 'bell'))
     W = width or rng.choice((5, 6, 7, 7, 7, 8, 9))
@@ -635,6 +637,8 @@ def gabled(rng, kind, gable=None, shop=False, warehouse=False, width=None, brick
     yardD = rng.choice((4, 5, 6)) if not warehouse else 0
     L = Lot('%s_%s' % ('warehouse' if warehouse else 'shop' if shop else 'house', gable), kind, W, Db + yardD, rng)
     st = Style(L, brick=brick or rng.choice(('red', 'red', 'brown', 'red', 'brown', 'yellow')), roof=rng.choice(ROOFS))
+    if red:   # CITY-18: a Hoorn merchant house: red shutters at every upper window, white frames
+        st.shutters, st.shutter_wood, st.frame = True, 'mangrove', 'white_concrete'
     n = rng.choice((3, 4, 4, 5)) if not warehouse else rng.choice((4, 5))
     hs = storeys(rng, n, ground=6 if shop else 5)
     ys, y = [], 0
@@ -663,6 +667,9 @@ def gabled(rng, kind, gable=None, shop=False, warehouse=False, width=None, brick
         if W % 2 == 0:
             L.put(mid - 1, 0, 0, door('spruce', 'lower', S, 'right'))
             L.put(mid - 1, 1, 0, door('spruce', 'upper', S, 'right'))
+        for x in (mid - 1, mid) if W % 2 == 0 else (mid,):   # CITY-18: a transom over the doors (the opening stood open)
+            for yy in range(2, hs[0] - 1):
+                L.put(x, yy, 0, 'glass_pane')
     else:
         for i, fy in enumerate(ys):
             if i == 0 and shop:
@@ -807,7 +814,7 @@ def cornice_house(rng, kind, shop=False, merchant=True, width=None):
             fac = (E if x < (W - 1) / 2.0 else WEST) if sideways else S
             ridge = t >= eave + 2 * int((W - 1) // 2) and sideways and ((W % 2 == 1 and x == W // 2) or (W % 2 == 0 and x in (W // 2 - 1, W // 2)))
             L.put(x, t, z, full(roof) if ridge else stairs(roof, fac))
-            if t - 1 >= eave and not ridge:
+            if t - 1 >= eave:            # CITY-18: the ridge course too (see gable_roof)
                 L.put(x, t - 1, z, full(roof))
             for yy in range(top + 2 if z <= 1 else top, t - 1):
                 if L.get(x, yy, z) is None or z > 1:
@@ -888,7 +895,10 @@ def flats(rng, kind):
     plinth(L, st, 0, W - 1)
     cornice(L, st, top, 0, W - 1, parapet=False)
     h = gable_roof(L, st, W, Db, top + 2, z0=1)
-    for x in range(W):           # front roof end hipped behind the cornice: a slab row
+    for x in range(1, W - 1):    # CITY-18: the front gable closed behind the cornice (it stood open onto the attic)
+        for yy in range(top + 2, h(x) - 1):
+            L.put(x, yy, 1, st.wall(x, yy, 1))
+    for x in range(W):           # front roof end behind the cornice: a slab row
         L.put(x, top + 2, 0, slab(st.roof)) if L.get(x, top + 2, 0) is None else None
     for z in range(1, Db):
         for x in (0, W - 1):
@@ -898,6 +908,8 @@ def flats(rng, kind):
         for yy in range(top, top + 2):
             if L.get(x, yy, 1) is None:
                 L.put(x, yy, 1, st.wall(x, yy, 1))
+            if L.get(x, yy, Db - 1) in (None, AIR):      # CITY-18: and the back knee wall under the roof (it was open)
+                L.put(x, yy, Db - 1, st.wall(x, yy, Db - 1))
     chimney(L, st, W // 2, 3, top + 2, h(W // 2) + 2)
     chimney(L, st, W // 2, Db - 3, top + 2, h(W // 2) + 2)
     back_windows(L, st, W, Db, [fy + 1 for fy in ys[1:]])
@@ -1080,9 +1092,8 @@ def warehouse_big(rng, kind):
             for z in range(1, Db):
                 mid = (ww % 2 == 1 and x - x0 == ww // 2) or (ww % 2 == 0 and x - x0 in (ww // 2 - 1, ww // 2))
                 L.put(x, t, z, full(st.roof) if mid else stairs(st.roof, E if x - x0 < (ww - 1) / 2.0 else WEST))
-                if not mid:
-                    L.put(x, t - 1, z, full(st.roof))
-                for yy in range(eave, t - (0 if mid else 1)):
+                L.put(x, t - 1, z, full(st.roof))           # CITY-18: the ridge course too (see gable_roof)
+                for yy in range(eave, t - 1):
                     if x not in (0, W - 1) and z != Db - 1:
                         L.put(x, yy, z, AIR)
             for yy in range(eave, t + 1):
@@ -1164,6 +1175,11 @@ def witte_huis(rng, kind):
     L.put(mid - 1, 0, 1, 'polished_andesite')
     L.put(mid + 1, 0, 1, 'polished_andesite')
     L.put(mid, 2, 1, 'glass_pane')
+    for x in (mid - 1, mid + 1):         # CITY-18: side lights and the arch head (the arch stood open into the hall round the door)
+        L.put(x, 1, 1, 'glass_pane')
+        L.put(x, 2, 1, 'glass_pane')
+    for x in (mid - 1, mid, mid + 1):
+        L.put(x, 3, 1, full('polished_andesite'))
     L.put(mid - 1, 3, 0, stairs('polished_andesite', E, 'top'))
     L.put(mid + 1, 3, 0, stairs('polished_andesite', WEST, 'top'))
     L.door = (mid, 0, 1)
@@ -1278,6 +1294,8 @@ def post_office(rng, kind):
         L.put(ex + 1, 1, 1, 'glass_pane')
         L.put(ex - 1, 2, 1, 'glass_pane')
         L.put(ex + 1, 2, 1, 'glass_pane')
+        for x in (ex - 1, ex, ex + 1):     # CITY-18: the arch head glazed (it stood open into the hall)
+            L.put(x, 3, 1, 'glass_pane')
     L.door = (mid, 0, 1)
     for i, fy in enumerate(ys[1:], 1):
         for x in range(2, W - 2):
@@ -1309,8 +1327,8 @@ def post_office(rng, kind):
                     L.put(x, yy, z, AIR)
     for x in range(W):
         for yy in (top, top + 1):
-            for z in (0, D - 1):
-                if L.get(x, yy, z) is None:
+            for z in range(D):
+                if (z in (0, D - 1) or x in (0, W - 1)) and L.get(x, yy, z) in (None, AIR):   # CITY-18: the ends too (open)
                     L.put(x, yy, z, full('smooth_sandstone'))
     for dx in range(2, W - 2, 4):
         L.put(dx, eave, 0, 'glass_pane')
@@ -1381,6 +1399,8 @@ def town_hall(rng, kind):
         if x != mid:
             for yy in range(0, 3):
                 L.put(x, yy, 2, full('smooth_sandstone'))
+        L.put(x, 3, 2, full('smooth_sandstone'))    # CITY-18: over the door too (it stood open into the hall)
+    L.put(mid, 2, 2, 'glass_pane')
     L.door = (mid, 0, 2)
     cornice(L, st, top, 0, W - 1, parapet=False)
     # slate saddle roof, ridge along the street (1:1 steep with blocks), hipped ends
@@ -1398,6 +1418,8 @@ def town_hall(rng, kind):
             for k in range(top, yy):
                 if L.get(x, k, z) is None and 0 < x < W - 1 and 0 < z < D - 1:
                     L.put(x, k, z, AIR)
+                elif L.get(x, k, z) is None:           # CITY-18: the knee wall under the eaves (the ends stood open)
+                    L.put(x, k, z, full('smooth_sandstone'))
     # stepped centre gable on the front
     for x in range(mid - 3, mid + 4):
         t = eave + 2 * (3 - abs(x - mid)) + 1
@@ -1529,6 +1551,315 @@ def hotel(rng, kind):
 
 
 
+
+# ------------------------------------------------------------------------------------------------ CITY-18 port town buildings
+# (user 11-04 "去网上搜索一下港口城市的建筑照片学习风格搭建房子"): studied from photographs of Bryggen (Bergen), the Speicherstadt
+# (Hamburg), the Hotel New York / Holland-Amerika Lijn offices (Rotterdam), Hoorn's and Harlingen's harbour fronts and the
+# Amsterdam pakhuizen: painted wooden wharf houses with their gables to the quay, red brick Gothic warehouses under green copper,
+# a shipping line's office with a clock tower, merchant houses with red shutters.
+WOOD_BOARDS = {'red': 'stripped_mangrove_log', 'ochre': 'stripped_bamboo_block', 'white': 'stripped_birch_log',
+               'salmon': 'stripped_cherry_log', 'rust': 'stripped_acacia_log'}
+
+
+class BoardStyle(Style):
+    """Painted board cladding: stripped logs stood upright (Bryggen's standing boards; laid flat their end grain showed in every
+    window reveal), white trim."""
+
+    def __init__(self, lot, colour, D, roof):
+        super().__init__(lot, brick='red', trim='white_concrete', plinth='polished_deepslate', roof=roof, wood='dark_oak', shutters=False)
+        self.board, self.D = WOOD_BOARDS[colour], D
+        self.frame = 'white_concrete'
+
+    def wall(self, x, y, z, dark=False):
+        if dark and y < 0:
+            return full('stone_bricks')
+        return '%s[axis=y]' % self.board
+
+    def wall_mat(self):
+        return 'spruce'
+
+
+def wharf_house(rng, kind):
+    """Hanseatic wharf house after Bryggen: a narrow painted wooden house with a steep gable to the quay, rows of white-framed
+    windows, a loading hatch and hoist beam at the top of the gable, white barge boards; a shop or a door between windows below."""
+    W = rng.choice((7, 9, 9))
+    Db = rng.choice((10, 11, 12))
+    L = Lot('wharf_house', kind, W, Db + 3, rng, terrace=True)
+    colour = rng.choice(('red', 'red', 'ochre', 'white', 'salmon', 'rust'))
+    st = BoardStyle(L, colour, Db, roof=rng.choice(('red_nether_bricks', 'deepslate_tiles', 'bricks')))
+    hs = [5, 4, 4]
+    ys, y = [], 0
+    for hh in hs:
+        ys.append(y)
+        y += hh
+    eave = y
+    shell(L, st, W, Db, eave)
+    floors_at(L, st, W, Db, [fy - 1 for fy in ys[1:]] + [eave - 1])
+    mid = W // 2
+    white = 'white_concrete'
+
+    def pane(x, y0, hh):
+        """A small window as on the Bryggen fronts: glass set in, a white sill board under it in the wall, nothing standing out
+        (projecting sills and drips over every window made the front a field of white boxes)."""
+        window(L, st, x, 1, y0, hh, lintel=None, sill=False)
+        L.put(x, y0 - 1, 0, full(white))
+    if rng.random() < 0.6:
+        shopfront(L, st, 1, W - 2, h=hs[0])
+    else:
+        front_door(L, st, mid, 0, 0, wood='dark_oak')
+        for x in range(1, W - 1):
+            if abs(x - mid) >= 2 and (x - mid) % 2 == 0:
+                pane(x, 1, 2)
+    for i, fy in enumerate(ys[1:], 1):
+        for x in range(1, W - 1):
+            if (x - mid) % 2 == 0:
+                pane(x, fy + 1, 2)
+    # white corner boards up the front (each house of a Bryggen row is framed by its own)
+    corner = 'stripped_dark_oak_log[axis=y]' if colour == 'white' else full(white)
+    for x in (0, W - 1):
+        for yy in range(hs[0], eave):
+            L.put(x, yy, 0, corner)
+    # the steep roof, its front gable boarded up to the roof line under a broad white barge board (two blocks deep, so the
+    # 2:1 slope reads as one line rather than as steps)
+    h = gable_roof(L, st, W, Db, eave)
+    for x in range(W):
+        for yy in range(eave, h(x) - 1):
+            L.put(x, yy, 0, st.wall(x, yy, 0))
+        ridge = (W % 2 == 1 and x == mid)
+        L.put(x, h(x) - 1, 0, full(white))
+        L.put(x, h(x), 0, full(white) if ridge else stairs(white, E if x < mid else WEST))
+        if ridge:
+            L.put(x, h(x) + 1, 0, slab(white))
+    if W >= 9:
+        for x in (mid - 2, mid + 2):
+            pane(x, eave + 1, 2)
+    for yy in (h(mid) - 4, h(mid) - 3):
+        L.put(mid, yy, 0, trapdoor('dark_oak', N, 'bottom', True))
+        L.put(mid, yy, 1, 'spruce_planks')
+    hoist(L, mid, h(mid) - 1)
+    back_windows(L, st, W, Db, [fy + 1 for fy in ys[1:]])
+    back_door(L, st, 1, Db)
+    for i, fy in enumerate(ys):
+        furnish(L, st, W, Db, fy, hs[i], ('shop', 'living', 'bed')[i])
+    furnish(L, st, W, Db, eave, 4, 'store')
+    yard(L, st, W, Db, L.d - 1)
+    finish(L, lambda x, z: (h(x) + 1 if z < Db else 4))
+    return L
+
+
+def speicher(rng, kind):
+    """Warehouse after the Speicherstadt: red brick with dark brick bands at every floor, rows of arched windows in green copper
+    frames, a middle column of loading doors under a stepped gable that rises over the green copper roof (dormers in it), a
+    turret with a copper spire on one corner."""
+    W = rng.choice((13, 15, 15, 17))
+    Db = rng.choice((14, 16))
+    L = Lot('speicher', kind, W, Db + 2, rng, terrace=True)
+    st = Style(L, brick='red', trim='smooth_sandstone', plinth='polished_blackstone', roof='copper', wood='dark_oak', shutters=False)
+    st.frame = 'copper'
+    hs = [5, 4, 4, 4, 4, 4]
+    ys, y = [], 0
+    for hh in hs:
+        ys.append(y)
+        y += hh
+    eave = y
+    shell(L, st, W, Db, eave)
+    floors_at(L, st, W, Db, [fy - 1 for fy in ys[1:]] + [eave - 1])
+    mid = W // 2
+    for i, fy in enumerate(ys):
+        if i > 0:
+            for x in range(W):
+                L.put(x, fy - 1, 0, full('red_nether_bricks'))
+        for x in range(1, W - 2, 3):
+            if abs(x - mid) <= 2 or abs(x + 1 - mid) <= 2:
+                continue
+            window(L, st, x, 2, fy + 1, 2 if i else 3, lintel='arch', bars=(i == 0), sill=False)
+        if i == 0:
+            continue
+        for yy in (fy, fy + 1, fy + 2):                       # the loading doors, one column in the middle
+            L.put(mid, yy, 0, trapdoor('spruce', N, 'bottom', True))
+            L.put(mid, yy, 1, 'spruce_planks')
+        L.put(mid, fy + 3, 0, full('red_nether_bricks'))
+        for x in (mid - 1, mid + 1):
+            window(L, st, x, 1, fy + 1, 2, lintel='stone', sill=False)
+    for yy in range(0, eave):                               # lesenes of dark brick either side of the middle bay
+        for x in (mid - 2, mid + 2):
+            if L.get(x, yy, 0) not in (AIR, 'glass_pane'):
+                L.put(x, yy, 0, full('red_nether_bricks'))
+    front_door(L, st, mid, 0, 0, wood='dark_oak', fanlight=False)
+    for x in (mid - 1, mid + 1):
+        window(L, st, x, 1, 1, 3, lintel='stone', bars=True)
+    plinth(L, st, 0, W - 1, rows=1)
+    # the roof: ridge along the quay, copper, 1:1 from the front and back walls; the end walls brick up to it; dormers in front
+    half = Db // 2
+    def hr(z):
+        return eave + min(z, Db - 1 - z)
+    for z in range(Db):
+        t = hr(z)
+        for x in range(W):
+            if z == half or (Db % 2 == 0 and z == half - 1):
+                L.put(x, t, z, full('copper'))
+            else:
+                L.put(x, t, z, stairs('copper', S if z < half else N))
+            for yy in range(eave, t):
+                L.put(x, yy, z, st.wall(x, yy, z) if x in (0, W - 1) else AIR)
+    cx = 1 if rng.random() < 0.5 else W - 2     # the corner the turret stands on
+    for x in (mid - 4, mid + 4):            # small copper dormers on the front slope, clear of the turret
+        if not 2 <= x <= W - 3 or abs(x - cx) <= 2:
+            continue
+        L.put(x, eave + 2, 1, 'glass_pane')
+        for dx in (-1, 1):
+            L.put(x + dx, eave + 2, 1, full('copper'))
+        for dx in (-1, 0, 1):
+            L.put(x + dx, eave + 3, 1, slab('copper'))
+    # the stepped gable over the middle bay (user 11-04 "上面的阁楼只剩个墙了"): a cross gable with its own copper roof running
+    # back into the main roof, 2:1 like a gable roof, the stepped brick front one block over it, pinnacles on the steps
+    def g(x):
+        return eave + 2 + 2 * (2 - abs(x - mid))
+    for x in range(mid - 2, mid + 3):
+        t = g(x)
+        for z in range(1, Db // 2):
+            if hr(z) >= t:
+                break
+            L.put(x, t, z, full('copper') if x == mid else stairs('copper', E if x < mid else WEST))
+            L.put(x, t - 1, z, full('copper'))
+            for yy in range(hr(z) + 1, t - 1):
+                L.put(x, yy, z, AIR if abs(x - mid) < 2 else full('copper'))
+        if x == mid:
+            for z in range(1, Db // 2):
+                if hr(z) >= t:
+                    break
+                L.put(x, t + 1, z, slab('copper'))
+        top = t + 1
+        for yy in range(eave, top + 1):
+            L.put(x, yy, 0, st.wall(x, yy, 0))
+        L.put(x, top + 1, 0, slab(st.trim) if x != mid else wall_of('bricks'))
+        if abs(x - mid) in (1, 2):
+            L.put(x, top + 1, 0, wall_of('bricks'))
+            L.put(x, top + 2, 0, 'lightning_rod[facing=up]')
+    L.put(mid, g(mid) + 3, 0, 'lightning_rod[facing=up]')
+    for yy in (eave + 1, eave + 2, eave + 3):       # the top loading door into the gable's attic
+        L.put(mid, yy, 0, trapdoor('spruce', N, 'bottom', True))
+        L.put(mid, yy, 1, 'spruce_planks')
+    for x in (mid - 1, mid + 1):
+        window(L, st, x, 1, eave + 1, 2, lintel=None, sill=False)
+    L.put(mid, eave + 4, 0, full('red_nether_bricks'))
+    hoist(L, mid, eave + 6)
+    # a turret on one front corner: brick to over the roof, a copper pyramid, a finial
+    tt = eave + 8                            # CITY-18: it stood no higher than the roof behind it and read as a stray wall
+    for yy in range(eave, tt):
+        for x in (cx - 1, cx, cx + 1):
+            for z in (0, 1, 2):
+                if 0 <= x < W:
+                    edge = x != cx or z != 1
+                    band = yy in (eave + 3, tt - 1)
+                    L.put(x, yy, z, (full('red_nether_bricks') if band else st.wall(x, yy, z)) if edge else AIR)
+    for yy in (eave + 1, eave + 2, eave + 5):
+        L.put(cx, yy, 0, 'glass_pane')
+        L.put(cx + (1 if cx > W // 2 else -1), yy, 1, 'glass_pane')
+    for x in (cx - 1, cx, cx + 1):
+        for z in (0, 1, 2):
+            if 0 <= x < W and (x, z) != (cx, 1):
+                f = S if z == 0 and x == cx else N if z == 2 and x == cx else E if x < cx else WEST
+                L.put(x, tt, z, stairs('copper', opposite(f) if z != 1 or x == cx else f))
+    L.put(cx, tt, 1, full('copper'))
+    L.put(cx, tt + 1, 1, full('copper'))
+    L.put(cx, tt + 2, 1, 'lightning_rod[facing=up]')
+    back_windows(L, st, W, Db, [fy + 1 for fy in ys[1:]])
+    back_door(L, st, 1, Db)
+    for i, fy in enumerate(ys):
+        furnish(L, st, W, Db, fy, hs[i], 'store')
+    for x in range(W):
+        for k in (Db, Db + 1):
+            L.put(x, -1, k, full('cobblestone'))
+            for yy in range(0, 4):
+                L.put(x, yy, k, AIR)
+    finish(L, lambda x, z: (eave + 11 if z < Db else 4))
+    return L
+
+
+def shipping_office(rng, kind):
+    """A shipping line's head office after the Hotel New York (Holland-Amerika Lijn, Rotterdam): five floors of dark red-brown brick
+    with red window frames and stone string courses, a flat roof behind a cornice, and in the middle a clock tower with a green
+    copper dome and a gilded finial over the entrance."""
+    W = rng.choice((15, 17))
+    Db = 14
+    L = Lot('shipping_office', kind, W, Db + 2, rng, terrace=True)
+    st = Style(L, brick='brown', trim='smooth_sandstone', plinth='polished_deepslate', roof='deepslate_tiles', wood='dark_oak', shutters=False)
+    st.frame = 'red_terracotta'
+    hs = [6, 4, 4, 4, 4]
+    ys, y = [], 0
+    for hh in hs:
+        ys.append(y)
+        y += hh
+    eave = y
+    shell(L, st, W, Db, eave)
+    floors_at(L, st, W, Db, [fy - 1 for fy in ys[1:]] + [eave - 1])
+    mid = W // 2
+    for i, fy in enumerate(ys):
+        if i > 0:
+            string_course(L, st, fy - 1, 0, W - 1)
+        for x in range(1, W - 2, 3):
+            if abs(x - mid) <= 2 or abs(x + 1 - mid) <= 2:
+                continue
+            window(L, st, x, 2, fy + 1, 3 if i == 0 else 2, lintel='keystone', sill=False)   # the string courses are its sills
+        if i > 0:
+            window(L, st, mid, 1, fy + 1, 2, lintel='stone', sill=False)
+    front_door(L, st, mid, 0, 0, wood='dark_oak', fanlight=True)
+    for x in (mid - 1, mid + 1):
+        window(L, st, x, 1, 1, 3, lintel='stone', sill=False)
+    plinth(L, st, 0, W - 1, rows=1)
+    # flat roof behind a cornice
+    for x in range(W):
+        for z in range(Db):
+            L.put(x, eave, z, full('deepslate_tiles'))
+    cornice(L, st, eave, 0, W - 1)
+    # the clock tower: 5 wide, 5 deep, up to eave + 9; a clock face on each side; a dome; the finial
+    t0, t1 = eave + 1, eave + 9
+    for yy in range(t0, t1):
+        for x in range(mid - 2, mid + 3):
+            for z in range(0, 5):
+                edge = x in (mid - 2, mid + 2) or z in (0, 4)
+                L.put(x, yy, z, st.wall(x, yy, z) if edge else AIR)
+    for (fx, fz, axis) in ((mid, 0, 'x'), (mid, 4, 'x'), (mid - 2, 2, 'z'), (mid + 2, 2, 'z')):
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                yy = eave + 5 + b
+                x, z = (fx + a, fz) if axis == 'x' else (fx, fz + a)
+                hands = (a == 0 and b >= 0) or (b == 0 and a == 1)    # the hands at three o'clock (a black dot read as an eye)
+                L.put(x, yy, z, 'black_concrete' if hands else 'white_concrete')
+    for x in range(mid - 2, mid + 3):
+        for z in range(0, 5):
+            if x in (mid - 2, mid + 2) or z in (0, 4):
+                L.put(x, t1, z, full(st.trim))
+    for x in range(mid - 2, mid + 3):
+        for z in range(0, 5):
+            ring = max(abs(x - mid), abs(z - 2))
+            if ring == 2:
+                f = S if z == 0 else N if z == 4 else E if x < mid else WEST
+                L.put(x, t1 + 1, z, stairs('copper', opposite(f)))
+            elif ring == 1:
+                f = S if z == 1 else N if z == 3 else E if x < mid else WEST
+                L.put(x, t1 + 2, z, stairs('copper', opposite(f)))
+                L.put(x, t1 + 1, z, full('copper'))
+            else:
+                L.put(x, t1 + 1, z, full('copper'))
+                L.put(x, t1 + 2, z, full('copper'))
+    L.put(mid, t1 + 3, 2, full('gold_block'))
+    L.put(mid, t1 + 4, 2, 'lightning_rod[facing=up]')
+    back_windows(L, st, W, Db, [fy + 1 for fy in ys[1:]])
+    back_door(L, st, 1, Db)
+    roles = ['office'] * len(ys)
+    for i, fy in enumerate(ys):
+        furnish(L, st, W, Db, fy, hs[i], roles[i])
+    for x in range(W):
+        for k in (Db, Db + 1):
+            L.put(x, -1, k, full('cobblestone'))
+            for yy in range(0, 4):
+                L.put(x, yy, k, AIR)
+    finish(L, lambda x, z: (t1 + 4 if z < Db else 4))
+    return L
+
+
 # ------------------------------------------------------------------------------------------------ CITY-7 landmarks and infrastructure
 def oak_tree(L, x, z, rng, y0=0, kind='oak'):
     """A broad lime-like town tree: a 4-6 trunk, a leaf crown of radius 2-3 (persistent leaves)."""
@@ -1599,11 +1930,10 @@ def church(rng, kind):
             t = eave + 2 * d
             mid = z == (z0 + z1) // 2
             L.put(x, t, z, full('deepslate_tiles') if mid else stairs('deepslate_tiles', S if z < (z0 + z1) / 2 else N))
-            if not mid:
-                L.put(x, t - 1, z, full('deepslate_tiles'))
+            L.put(x, t - 1, z, full('deepslate_tiles'))          # CITY-18: the ridge course too (see gable_roof)
             if mid:
                 L.put(x, t + 1, z, slab('deepslate_tiles'))
-            for y in range(eave, t - (0 if mid else 1)):
+            for y in range(eave, t - 1):
                 if x not in (x0, x1):
                     L.put(x, y, z, AIR)
                 else:
@@ -1646,8 +1976,16 @@ def church(rng, kind):
         L.put(px - 1, y, 1, full(st.trim))
         L.put(px + 1, y, 1, full(st.trim))
     L.put(px, 2, 1, 'glass_pane')
+    for x in (px - 1, px, px + 1):
+        L.put(x, 3, 1, full(st.trim))         # CITY-18: the portal head over the door closed
     for y in range(0, 3):
         L.put(px, y, z0, AIR)
+    for x in range(px - 3, px + 4):          # CITY-18: the porch roofed behind its gable (it stood open to the sky into the nave)
+        g = 9 + 3 - abs(x - px)
+        for z in range(1, z0):
+            for y in range(8 if 0 < abs(x - px) < 3 else 9, g):
+                L.put(x, y, z, full('deepslate_tiles'))
+            L.put(x, g, z, full('deepslate_tiles') if x == px else stairs('deepslate_tiles', E if x < px else WEST))
     L.door = (px, 0, 1)
     window(L, st, px, 1, 5, 3, lintel='keystone', sill=True)
     # tower at the west end, flush with the street front
@@ -1963,7 +2301,7 @@ def factory(rng, kind):
                 else:
                     y = hh + 3 - k
                     L.put(x, y, z, stairs('deepslate_tiles', N))
-                    if x in (0, W - 1):
+                    if x in (0, W - 1) or z == hz1:        # CITY-18: the back wall too, up under the last tooth (it stood open)
                         for yy in range(hh, y):
                             L.put(x, yy, z, st.wall(x, yy, z))
     # chimney
@@ -2028,6 +2366,11 @@ def catalogue():
     make(warehouse_big, 'harbour', 8, 13)
     make(lambda r, k: gabled(r, k, warehouse=True, gable=r.choice(('spout', 'step'))), 'harbour', 6, 14)
     make(hotel, 'harbour', 2, 15)
+    # CITY-18 (user 11-04): port towns' own buildings
+    make(wharf_house, 'harbour', 10, 40)
+    make(speicher, 'harbour', 4, 41)
+    make(shipping_office, 'harbour', 2, 42)
+    make(lambda r, k: gabled(r, k, gable=r.choice(('step', 'bell', 'neck')), red=True), 'harbour', 6, 43)
     # CITY-7 infill: narrow houses (4 wide, one bay) that close the last gaps in the street walls
     for k, n0 in (('main', 20), ('upper', 21), ('branch', 22), ('cliff', 23), ('harbour', 24)):
         make(lambda r, kk: gabled(r, kk, gable=r.choice(('step', 'spout')), width=4, shop=kk == 'main' and r.random() < 0.5), k, 3, n0)
@@ -2087,10 +2430,83 @@ def encode(ts):
     return buf.getvalue(), pal
 
 
+LEAK_MAX = 20          # the open bandstand (13), a portico between columns (8), a tram shelter stay under this
+
+
+def leaks(L):
+    """CITY-18 (user 11-04 "所有房子的屋顶都缺失一层", "屋顶缺一层 有缝"): air the outside reaches inside a building. The outside
+    is the air (or nothing) in the template's box that has no block anywhere over it, flooded through air only (glass, doors,
+    trapdoors and bars stop it). A covered cell it reaches is under a roof or a ceiling; one at least 4 steps from the open air
+    is past a window or door recess, inside the house: a slot under a ridge, an open gable or knee wall, a door head left open.
+    Returns how many such cells and the gap the most of them came in by."""
+    c = L.c
+    xs = [p[0] for p in c]
+    zs = [p[2] for p in c]
+    ys = [p[1] for p in c]
+    x0, x1, z0, z1, y0, y1 = min(xs) - 1, max(xs) + 1, min(zs) - 1, max(zs) + 1, 0, max(ys) + 1
+    top = {}
+    for (x, y, z), s in c.items():
+        if s != AIR and '_leaves' not in s and y > top.get((x, z), -99):     # a tree crown is no roof
+            top[(x, z)] = y
+
+    def air(p):
+        s = c.get(p)
+        return s is None or s == AIR
+
+    def covered(p):
+        return top.get((p[0], p[2]), -99) > p[1]
+    D6 = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+    seen = set()
+    q = []
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            for y in range(max(y0, top.get((x, z), -99) + 1), y1 + 1):
+                seen.add((x, y, z))
+                q.append((x, y, z))
+    i = 0
+    while i < len(q):
+        p = q[i]
+        i += 1
+        for d in D6:
+            n = (p[0] + d[0], p[1] + d[1], p[2] + d[2])
+            if n not in seen and x0 <= n[0] <= x1 and y0 <= n[1] <= y1 and z0 <= n[2] <= z1 and air(n):
+                seen.add(n)
+                q.append(n)
+    inside = {p for p in seen if covered(p)}
+    dist, entry, q = {}, {}, []
+    for p in inside:
+        for d in D6:
+            n = (p[0] + d[0], p[1] + d[1], p[2] + d[2])
+            if n in seen and n not in inside:
+                dist[p], entry[p] = 1, p
+                q.append(p)
+                break
+    i = 0
+    while i < len(q):
+        p = q[i]
+        i += 1
+        for d in D6:
+            n = (p[0] + d[0], p[1] + d[1], p[2] + d[2])
+            if n in inside and n not in dist:
+                dist[n], entry[n] = dist[p] + 1, entry[p]
+                q.append(n)
+    deep = [p for p in dist if dist[p] >= 4]
+    if not deep:
+        return 0, None
+    by = {}
+    for p in deep:
+        by[entry[p]] = by.get(entry[p], 0) + 1
+    return len(deep), max(by, key=by.get)
+
+
 def validate(ts):
     bad = []
     for L in ts:
         bad += city_interior.problems(L)      # CITY-15: a door that does not get through, a flight that cannot be climbed, a cut-off room
+        n, at = leaks(L)
+        if n > LEAK_MAX:
+            bad.append('%s: %d cells inside open to the outside air through a gap at %s (a roof slot, an open gable, a door head)'
+                       % (L.name, n, at))
         for (x, y, z) in L.c:
             if z < -1:
                 bad.append('%s: z %d < -1' % (L.name, z))

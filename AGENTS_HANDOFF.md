@@ -39,7 +39,7 @@
 
 ## 最近结果（最多 3 条）
 - 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)履带已合待验
-- 11-03 Claude：[CITY-16](docs/ai/tasks/2026-11-03-city16-joins-bigger.md)街衔接/城半径120+RD-8、[RAIL-1](docs/ai/tasks/2026-11-03-rail1-station-seams.md)火车站/铁路核心+RD-9补缝，feat/city7-rotterdam-facades 已推，离线过、实机待验；屋顶缺层待查
+- 11-04 Claude：[CITY-16](docs/ai/tasks/2026-11-03-city16-joins-bigger.md)街衔接+RD-8、[RAIL-1](docs/ai/tasks/2026-11-03-rail1-station-seams.md)车站/铁路+RD-9、[CITY-18](docs/ai/tasks/2026-11-04-city18-port-roofs.md)港口建筑+屋顶缝(v22)，feat/city7-rotterdam-facades 已推，离线过、实机待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
