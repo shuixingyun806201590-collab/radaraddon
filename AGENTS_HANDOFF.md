@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- HA-3/发布 / GPT：EW0.1.5.4@18d1bc15/5C8BACB1已覆盖海猴，旧包备份；Create映射修复、构建/封存/ABI及专项过；[记录](docs/ai/tasks/2026-11-04-ew-build-create-remap.md)，实机待验、专服未同步。
+- HA-3/发布 / GPT：EW0.1.5.4@396e8117/07F4D76B已覆盖海猴，旧包备份；构建/封存/CRC、底座36/IFF56过；[记录](docs/ai/deploy-log.md)，游戏待验、专服未同步。
 - 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
 - 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
 - JH-2 / GPT：[复核](docs/ai/reviews/2026-10-29-jh2-gpt.md)已合f105c042，离线过、实机待验。
