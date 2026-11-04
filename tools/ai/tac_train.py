@@ -29,7 +29,7 @@ DUELS = [f"tac_{k}_{d}_s{s}" for d in ("open", "ridge", "urban") for k in ("duel
 # --seeds 9: the bench's --train adds enemy gunner seeds 4..9 (54 duels)
 DUELS9 = [f"tac_{k}_{d}_s{s}" for d in ("open", "ridge", "urban") for k in ("duel", "hard") for s in range(1, 10)]
 
-# 扫描表：(名字, 覆盖) —— 第一行空覆盖 = 现行默认（基线）。GV-17 起默认 = 第二轮最好的组合；要比"不开"用 moveFire=false
+# 扫描表：(名字, 覆盖) —— 第一行空覆盖 = 现行默认（基线）。GV-17 默认 = 第五轮选定、第六轮复核（任务卡第 5 段）；要比"不开"用 moveFire=false
 SWEEP = [("baseline", "")] + [
     (f"move v{v} a{a} s{n}", f"moveFire=true;moveFireSpeed={v};moveAngle={a * 3.141592653589793 / 180:.4f};moveShots={n}")
     for v in (3, 5, 7) for a in (15, 25, 35) for n in (1, 2)

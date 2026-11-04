@@ -84,7 +84,8 @@ public final class GroundTacRules {
 	/**
 	 * GV-17: legs are chained — within {@code moveChain} m of the spot, the shots of the leg fired (or the dwell over), the next leg is
 	 * taken at once: no stop on the spot to pivot the nose back to the threat with the side shown (bench tac_angle: mean 54° on arrival).
-	 * {@code moveFireHp} = {@link #peekHp}: a hurt hull goes back to the GV-13 / GV-14 reload cover (peek round the corner).
+	 * Hurt under {@code weaveHp} (= {@link #peekHp}) the hull stops weaving and goes back to the GV-13 / GV-14 reload cover; it still fires
+	 * on the drive to its spots down to {@code moveFireHp} (round 5: a hard-ridge duel is won after the first hit only that way).
 	 */
 	public double moveChain = 8.0;
 	/** GV-17: weave legs only at this hp or more ({@link #peekHp}): a hurt hull stands on its spot and backs into reload cover. */
