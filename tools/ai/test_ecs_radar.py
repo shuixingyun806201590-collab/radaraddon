@@ -120,7 +120,7 @@ def tree():
  public static int fired,releases,dispatched,lastTargets;public static java.util.List<EcsTrackView> seen=new java.util.ArrayList<>();
  private final net.minecraft.server.level.ServerLevel l;private final net.minecraft.core.BlockPos p;
  public EcsLiveWorld(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,boolean vs){this.l=l;this.p=p;}
- public net.minecraft.server.level.ServerLevel level(){return l;}public void engageHostileVs(boolean b){}
+ public net.minecraft.server.level.ServerLevel level(){return l;}public void engageHostileVs(boolean b){}public void engageUnknownVs(boolean b){}
  public long now(){return l.getGameTime();}
  public java.util.List<EcsShooterState> shooters(java.util.Set<Long> d){return java.util.List.of(new EcsShooterState(0,EcsShooterKind.VLS,1L,"VLS",0,70,0,8,8,0,0,100,true,0f,false,30,400,null));}
  public boolean threatAlive(java.util.UUID id,long s){return true;}public boolean interceptorFlying(int id){return true;}
@@ -135,7 +135,7 @@ def tree():
  add('com.yourname.radaraddon.ecs2.EcsHullScan','public class EcsHullScan {public static EcsHullPlan plan(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos c,net.minecraft.world.phys.Vec3 o){return EcsHullPlan.NONE;}}')
  add('com.yourname.radaraddon.ecs2.EcsArmory','public class EcsArmory {public static void invalidate(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){}}')
  add('com.yourname.radaraddon.ecs2.Ecs2Network','public class Ecs2Network {public static final String CLIENT_HOOKS="x";public static final java.util.List<Object> sent=new java.util.ArrayList<>(),toServer=new java.util.ArrayList<>();public static void sendToClient(net.minecraft.server.level.ServerPlayer p,Object o){sent.add(o);}public static void sendToServer(Object o){toServer.add(o);}}')
- add('com.yourname.radaraddon.ecs2.Ecs2CommandPacket','''public class Ecs2CommandPacket {public static final int SET_MODE=0,SET_DOCTRINE=1,PRESET=2,SAVE_CUSTOM=3,CONFIRM=4,VETO=5,REASSIGN=6,CONFIRM_ALL=7,ENGAGE=8,TOGGLE_SHOOTER=9,BIND_RECOMMENDED=10,RESET_STATS=11;
+ add('com.yourname.radaraddon.ecs2.Ecs2CommandPacket','''public class Ecs2CommandPacket {public static final int SET_MODE=0,SET_DOCTRINE=1,PRESET=2,SAVE_CUSTOM=3,CONFIRM=4,VETO=5,REASSIGN=6,CONFIRM_ALL=7,ENGAGE=8,TOGGLE_SHOOTER=9,BIND_RECOMMENDED=10,RESET_STATS=11,SET_UNKNOWN_VS=12;
  public int op,arg;public java.util.UUID target;public long key;public int[] array=new int[0];public net.minecraft.core.BlockPos console;
  public Ecs2CommandPacket(){}
  public Ecs2CommandPacket(net.minecraft.core.BlockPos c,int op,java.util.UUID t,int arg,long key,int[] a){console=c;this.op=op;target=t;this.arg=arg;this.key=key;array=a==null?new int[0]:a.clone();}

@@ -40,6 +40,13 @@ public final class EcsLiveWorld implements EcsWorld {
         engageHostileVs = on;
     }
 
+    /** Console switch "近防打未知VS" (CiwsUnknownVsRule), passed to the guns on every dispatch. */
+    private boolean engageUnknownVs;
+
+    public void engageUnknownVs(boolean on) {
+        engageUnknownVs = on;
+    }
+
     private String dimension() {
         return level.dimension().location().toString();
     }
@@ -106,7 +113,7 @@ public final class EcsLiveWorld implements EcsWorld {
                     hints.add(new ApsThreatHint(t.id(), t.distance(), t.ttiSec(), t.closing(), new Vec3(t.x(), t.y(), t.z()),
                             t.inbound(), t.closingBpt(), t.cpaM()));
                 }
-                CiwsGunControl.dispatch(level, console, ApsMode.AUTO, hints, engageHostileVs);
+                CiwsGunControl.dispatch(level, console, ApsMode.AUTO, hints, engageHostileVs, engageUnknownVs);
             }
         }
     }

@@ -258,7 +258,7 @@ def contracts(src):
     res.append(("if (ownCode != 0 && IffRegistry.get(level, ship.id()) == ownCode) return null;" in snap
                 and snap.index("ownCode != 0 && IffRegistry.get") < snap.index("if (ownShipId != 0L) {"),
                 "B IFF-1b: CIWS vs aircraft compares codes before the hull-only checks (ground guns)"))
-    res.append(("CiwsVsTargeting.pick(level, muzzle, ownId, assignedShipId, engageHostileVs, this.iffCode)" in ciws,
+    res.append(("CiwsVsTargeting.pick(level, muzzle, ownId, assignedShipId, engageHostileVs, this.iffCode" in ciws,
                 "B IFF-1b: CIWS passes its code to the aircraft picker"))
     air = src["ecs2/EcsAirContacts.java"]
     res.append(("defenderCode(sl, ownShipId, ctx.origin, 0)" in air and "if (ownCode != 0 && IffRegistry.get(sl, id) == ownCode) return false;" in air,

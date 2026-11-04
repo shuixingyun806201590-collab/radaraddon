@@ -152,6 +152,7 @@ public final class Ecs2FramePacket {
             b.writeFloat(hp.exX()); b.writeFloat(hp.exZ()); b.writeFloat(hp.ezX()); b.writeFloat(hp.ezZ());
             b.writeBytes(hp.h());
         }
+        b.writeByte(fr.vsFlags() & 3);
     }
 
     public static Ecs2FramePacket decode(FriendlyByteBuf b) {
@@ -261,7 +262,8 @@ public final class Ecs2FramePacket {
             b.readBytes(h);
             hull = new EcsHullPlan(hc, hr, cell, ox, oy, oz, exX, exZ, ezX, ezZ, h);
         }
-        return new Ecs2FramePacket(pos, new Ecs2Frame(doctrine, mode, custom, tracks, cards, sh, ic, fl, lg, stats, tally, an, seq, hull));
+        int vsFlags = code(b.readUnsignedByte(), 3);
+        return new Ecs2FramePacket(pos, new Ecs2Frame(doctrine, mode, custom, tracks, cards, sh, ic, fl, lg, stats, tally, an, seq, hull, vsFlags));
     }
 
     public static void handle(Ecs2FramePacket p, Supplier<NetworkEvent.Context> ctx) {

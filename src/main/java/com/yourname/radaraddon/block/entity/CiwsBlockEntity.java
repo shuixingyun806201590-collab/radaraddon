@@ -245,7 +245,23 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
     }
 
     public void applyEcsVsPolicy(boolean engageHostileVs) {
+        applyEcsVsPolicy(engageHostileVs, false);
+    }
+
+    /**
+     * ECS policy per scan. {@code engageUnknownVs} ("近防打未知VS") lasts {@link #UNKNOWN_VS_HOLD} ticks after the last ECS scan
+     * that set it: a gun the console no longer reaches falls back to TAOV-AI targets only.
+     */
+    public void applyEcsVsPolicy(boolean engageHostileVs, boolean engageUnknownVs) {
         this.engageHostileVs = engageHostileVs;
+        this.unknownVsUntil = engageUnknownVs && level != null ? level.getGameTime() + UNKNOWN_VS_HOLD : 0L;
+    }
+
+    static final long UNKNOWN_VS_HOLD = 60L;
+    private long unknownVsUntil;
+
+    public boolean engageUnknownVs() {
+        return level != null && level.getGameTime() < unknownVsUntil;
     }
 
     public void notifyEcs(ApsMode mode, UUID threatId) {
@@ -306,6 +322,21 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
 
     public void setClientTracerGameTime(long t) {
         lastClientTracerGameTime = t;
+    }
+
+    @Override
+    public com.yourname.radaraddon.aps.CiwsTracerBurst clientTracers() {
+        return clientTracers;
+    }
+
+    @Override
+    public void setClientTracers(com.yourname.radaraddon.aps.CiwsTracerBurst burst) {
+        clientTracers = burst;
+    }
+
+    @Override
+    public float clientTargetDist() {
+        return clientTargetDist;
     }
 
     public void notifyPlayer(Player player) {
@@ -566,7 +597,7 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         Vec3 muzzle = muzzleWorld(level, pos);
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
         long ownId = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
-        CiwsVsTargeting.Aim aim = CiwsVsTargeting.pick(level, muzzle, ownId, assignedShipId, engageHostileVs, this.iffCode);
+        CiwsVsTargeting.Aim aim = CiwsVsTargeting.pick(level, muzzle, ownId, assignedShipId, engageHostileVs, this.iffCode, engageUnknownVs());
         assignedShipId = aim != null ? aim.shipId() : 0L;
         return aim;
     }

@@ -38,10 +38,12 @@ public class NetChecks {
   var hp=new EcsHullPlan(3,2,2f,-4f,-3f,1f,1f,0f,0f,1f,new byte[]{0,3,5,1,0,9});
   byte[] hb0=enc(new Ecs2FramePacket(BlockPos.ZERO,frame.withHull(hp)));
   req(Ecs2FramePacket.decode(new FriendlyByteBuf(hb0)).frame.hull().equals(hp),"hull plan round trip");
-  for(int i=b.length;i<hb0.length;i++)req(rejects(Arrays.copyOf(hb0,i),true),"truncated hull at "+i+" rejected");
-  byte[] hx=hb0.clone();hx[b.length-2]=(byte)49;req(rejects(hx,true),"hull cols above 48 rejected");
-  hx=hb0.clone();hx[b.length-1]=0;req(rejects(hx,true),"hull with zero rows rejected");
+  for(int i=b.length-1;i<hb0.length;i++)req(rejects(Arrays.copyOf(hb0,i),true),"truncated hull at "+i+" rejected");
+  byte[] hx=hb0.clone();hx[b.length-3]=(byte)49;req(rejects(hx,true),"hull cols above 48 rejected");
+  hx=hb0.clone();hx[b.length-2]=0;req(rejects(hx,true),"hull with zero rows rejected");
   req(!back.hull().present(),"no hull = ground console");
+  byte[] vf=enc(new Ecs2FramePacket(BlockPos.ZERO,frame.withVsFlags(3)));req(Ecs2FramePacket.decode(new FriendlyByteBuf(vf)).frame.vsFlags()==3,"VS switch flags round trip");
+  byte[] vb=vf.clone();vb[vb.length-1]=4;req(rejects(vb,true),"unknown VS flag bit rejected");
   for(int i=0;i<b.length;i++)req(rejects(Arrays.copyOf(b,i),true),"truncated frame at "+i+" rejected");
   // doctrine length byte sits after the 8-byte position
   byte[] bad=b.clone();bad[8]=5;req(rejects(bad,true),"wrong doctrine length");
