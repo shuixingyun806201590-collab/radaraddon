@@ -1,4 +1,4 @@
-# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁；1.1.1 修 TAOV 识别 taov_core、加 CIWS_KILLED；1.1.2 加 HF-2 失导防空弹自毁热补丁；1.1.3 加 fuze_watch 近炸观察；1.1.4 修 shipsNear 永远为空（TAOV 血量没采到）、命中瞬间的分类；1.1.5 修 TAOV 血条读取并记本模组扣血账）
+# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁；1.1.1 修 TAOV 识别 taov_core、加 CIWS_KILLED；1.1.2 加 HF-2 失导防空弹自毁热补丁；1.1.3 加 fuze_watch 近炸观察；1.1.4 修 shipsNear 永远为空（TAOV 血量没采到）、命中瞬间的分类；1.1.5 修 TAOV 血条读取并记本模组扣血账；1.1.6 近炸观察加红外导引头状态、全程 aim_watch）
 
 独立小 mod，**只装在服务端**（客户端不用装也能进）。它只记录、不改任何游戏行为，用来查"投射物到了没效果 / 事件被取消 / 伤害为 0 / AI 不掉血"。
 
@@ -7,7 +7,7 @@
 cd D:\5
 .\gradlew.bat -p tools\probe\radarprobe reobfJar --offline
 ```
-产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.5.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
+产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.6.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
 
 ## 输出
 - `<服务端目录>/radar/probe-<启动时间>.jsonl`，一行一个事件；超过 64 MB 自动换文件（最多 8 个）。写盘在后台线程，tick 里只排队。
@@ -26,6 +26,24 @@ cd D:\5
 - `BURST_OFF_HULL`：在船框内或贴着船框起爆，但离真实船体方块超过 8 格；
 - `BURST_CLOSE`：在船体附近起爆。
 只记录，不改弹；开关 `fuzeWatch`。
+
+1.1.6 的新增内容：
+- **红外弹目标优先取导引头当前在追的船**：目标取自 `radaraddon_irs_key` 里的 `ship:N`，没有时才用发射时的提示船。
+- **每个样本附导引头状态**（`seeker` 字段），每行为 `[age, out, 引信船, key, 引信最近距离]`：
+  - `out`：0 搜索 / 1 跟踪 / 2 记忆 / 3 丢失；
+  - `key`：`ship:N` 船，`flare:N` 热焰弹，`ent:` 生物，`sun` 太阳。
+- **`fuze_watch` 行新增字段**：`seekerKeys`（追过的热源）、`decoyTicks`（被诱饵牵走的 tick 数）、`cueShip`（发射提示船）。
+- **`aim_watch`（全程）**：凡是有过目标的弹，消失时写一行：
+  - 发射时离目标多远、全程最近多近、什么时候；
+  - 目标丢失 / 重新获得的时刻、导引关闭的时刻；
+  - 目标点被清成 y=-64 的时刻和坐标。
+  - 分类：
+    - `REACHED`：进 8 格；
+    - `TARGET_POINT_RESET`：目标点被清空；
+    - `TARGET_LOST`：丢了目标没再找回；
+    - `NEVER_CLOSED`：全程没飞近；
+    - `NEAR_MISS`：24 格内擦过；
+    - `MISSED`：其他。
 
 ## HF-2 热补丁（1.1.2）：失导舰载红外防空弹自毁
 主 jar 还没有 SL-1（`fix/sam-lost-guidance`）时，Mixin 注入到 `AntiairmissiletrailProcedure.execute` 的开头，读取上一 tick 导引头存下的状态 `radaraddon_irs_out`（TRACK/MEMORY 算有制导）：

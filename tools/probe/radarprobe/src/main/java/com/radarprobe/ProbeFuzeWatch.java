@@ -27,18 +27,73 @@ public final class ProbeFuzeWatch {
 	private ProbeFuzeWatch() {}
 
 	static long target(CompoundTag t) {
-		for (String k : new String[] {"target_ship", "ai_target_ship", "radaraddon_irs_fsh", "radaraddon_irs_cue_ship"}) {
+		for (String k : new String[] {"target_ship", "ai_target_ship", "radaraddon_irs_fsh"}) {
 			long v = t.getLong(k);
 			if (v != 0L) return v;
 		}
-		return 0L;
+		long tracked = seekerShip(t); // 1.1.6: the ship the IR seeker chases now, before the launch cue (11-04: cue != tracked)
+		return tracked != 0L ? tracked : t.getLong("radaraddon_irs_cue_ship");
+	}
+
+	/** Ship id in the IR seeker's current key ("ship:123"), 0 = none / not a ship. */
+	static long seekerShip(CompoundTag t) {
+		String k = t.getString("radaraddon_irs_key");
+		if (!k.startsWith("ship:")) return 0L;
+		try { return Long.parseLong(k.substring(5)); } catch (NumberFormatException bad) { return 0L; }
+	}
+
+	/** 1.1.6 aim watch: whole-flight bookkeeping for any round that ever had a target (anti-ship "misses at range"). */
+	static void aim(ServerLevel level, ProbeTrack tr, Entity e, long id, double dist) {
+		CompoundTag t = e.getPersistentData();
+		int age = e.tickCount;
+		if (id != 0L) {
+			if (tr.awTargets.size() < 8) tr.awTargets.add(id);
+			if (tr.awLastTarget == 0L && tr.awLostAge >= 0) tr.awRegainAge = age;
+			tr.awLastTarget = id;
+		} else if (tr.awLastTarget != 0L && tr.awLostAge < 0) {
+			tr.awLostAge = age;
+			tr.awLastTarget = 0L;
+		}
+		if (Double.isFinite(dist)) {
+			if (!Double.isFinite(tr.awFirst)) { tr.awFirst = dist; tr.awFirstAge = age; }
+			if (dist < tr.awMin) { tr.awMin = dist; tr.awMinAge = age; }
+			tr.awEnd = dist;
+		}
+		if (tr.awResetAge < 0 && t.contains("target_y") && t.getDouble("target_y") <= -60.0) {
+			tr.awResetAge = age;
+			tr.awResetPoint = new Vec3(t.getDouble("target_x"), t.getDouble("target_y"), t.getDouble("target_z"));
+		}
+		boolean guided = t.getBoolean("radaraddon_guided");
+		if (tr.awGuidedSeen && !guided && tr.awGuidedOffAge < 0) tr.awGuidedOffAge = age;
+		if (guided) tr.awGuidedSeen = true;
+	}
+
+	static String aimClass(ProbeTrack tr) {
+		if (tr.awMin <= 8.0) return "REACHED";
+		if (tr.awResetAge >= 0) return "TARGET_POINT_RESET";
+		if (tr.awLostAge >= 0 && tr.awRegainAge < 0) return "TARGET_LOST";
+		if (Double.isFinite(tr.awFirst) && tr.awMin > tr.awFirst - 10.0) return "NEVER_CLOSED";
+		return tr.awMin <= HULL_WITHIN ? "NEAR_MISS" : "MISSED";
+	}
+
+	static void reportAim(ProbeTrack tr, Entity e, String verdict) {
+		if (!ProbeConfig.fuzeWatch || tr.awTargets.isEmpty()) return;
+		Json j = Json.of("aim_watch").n("t", ProbeEvents.tick).s("type", tr.type).n("id", tr.id).s("aim", aimClass(tr)).s("verdict", verdict)
+				.raw("targets", tr.awTargets.toString()).d("launchDist", round(tr.awFirst)).n("firstSeenAge", tr.awFirstAge)
+				.d("minDist", tr.awMin == Double.MAX_VALUE ? Double.NaN : round(tr.awMin)).n("minAge", tr.awMinAge)
+				.d("endDist", round(tr.awEnd)).n("endAge", e.tickCount).n("lostAge", tr.awLostAge).n("regainAge", tr.awRegainAge)
+				.n("guidedOffAge", tr.awGuidedOffAge).n("pointResetAge", tr.awResetAge)
+				.d("flown", round(e.position().distanceTo(tr.spawnPos))).n("starts", tr.starts);
+		if (tr.awResetPoint != null) j.xyz("resetPoint", tr.awResetPoint.x, tr.awResetPoint.y, tr.awResetPoint.z);
+		ProbeWriter.emit(j);
 	}
 
 	/** Called once per server tick per live tracked round. */
 	static void sample(ServerLevel level, ProbeTrack tr, Entity e) {
 		if (!ProbeConfig.fuzeWatch || !resolve()) return;
-		long id = target(e.getPersistentData());
-		if (id == 0L) return;
+		CompoundTag tag = e.getPersistentData();
+		long id = target(tag);
+		if (id == 0L) { if (!tr.awTargets.isEmpty()) aim(level, tr, e, 0L, Double.NaN); return; }
 		if (id != tr.fwTarget) { tr.fwTarget = id; tr.fwPrevRel = null; }
 		AABB box;
 		try {
@@ -47,10 +102,11 @@ public final class ProbeFuzeWatch {
 		} catch (Throwable ex) {
 			return;
 		}
-		if (box == null) { tr.fwPrevRel = null; return; }
+		if (box == null) { tr.fwPrevRel = null; aim(level, tr, e, id, Double.NaN); return; }
 		Vec3 pos = e.position();
 		Vec3 centre = box.getCenter();
 		double d = boxDistance(box, pos);
+		aim(level, tr, e, id, d);
 		Vec3 rel = pos.subtract(centre);
 		double swept = d;
 		if (tr.fwPrevRel != null) {
@@ -76,6 +132,14 @@ public final class ProbeFuzeWatch {
 		tr.fwLastBox = d;
 		tr.fwLastHull = hull;
 		tr.fwSamples.addLast(new double[] {e.tickCount, round(d), round(swept), Double.isFinite(hull) ? round(hull) : -1});
+		// 1.1.6 IR seeker state at this tick: outcome (0 search 1 track 2 memory 3 lost), fuze ship, seeker key, fuze min
+		String key = tag.getString("radaraddon_irs_key");
+		tr.fwSeeker.addLast(new String[] {String.valueOf(e.tickCount), String.valueOf(tag.getInt("radaraddon_irs_out")),
+				String.valueOf(tag.getLong("radaraddon_irs_fsh")), key,
+				tag.contains("radaraddon_irs_min") && tag.getDouble("radaraddon_irs_min") < 1.0e9 ? String.valueOf(round(tag.getDouble("radaraddon_irs_min"))) : "-"});
+		while (tr.fwSeeker.size() > KEEP) tr.fwSeeker.pollFirst();
+		if (!key.isEmpty() && tr.fwKeys.size() < 12) tr.fwKeys.add(key);
+		if (key.startsWith("flare:") || key.equals("sun")) tr.fwDecoyTicks++;
 		while (tr.fwSamples.size() > KEEP) tr.fwSamples.pollFirst();
 	}
 
@@ -121,7 +185,26 @@ public final class ProbeFuzeWatch {
 				.n("burstAge", tr.fwBurstAge).d("burstBox", round(tr.fwBurstBox)).d("burstHull", round(tr.fwBurstHull))
 				.n("endAge", e.tickCount).d("endBox", round(tr.fwLastBox)).d("endHull", round(tr.fwLastHull))
 				.n("starts", tr.starts).n("startsCancelled", tr.startsCancelled).n("impacts", tr.impacts)
-				.raw("last", s.toString()));
+				.raw("last", s.toString())
+				.n("cueShip", e.getPersistentData().getLong("radaraddon_irs_cue_ship")).raw("seekerKeys", keys(tr)).n("decoyTicks", tr.fwDecoyTicks)
+				.raw("seeker", seekerRows(tr)));
+	}
+
+	private static String keys(ProbeTrack tr) {
+		StringBuilder b = new StringBuilder("[");
+		for (String k : tr.fwKeys) { if (b.length() > 1) b.append(','); b.append(Json.quote(k)); }
+		return b.append(']').toString();
+	}
+
+	/** [[age, out, fuzeShip, "key", fuzeMin or "-"], ...] for the last samples. */
+	private static String seekerRows(ProbeTrack tr) {
+		StringBuilder b = new StringBuilder("[");
+		for (String[] r : tr.fwSeeker) {
+			if (b.length() > 1) b.append(',');
+			b.append('[').append(r[0]).append(',').append(r[1]).append(',').append(r[2]).append(',').append(Json.quote(r[3])).append(',')
+					.append("-".equals(r[4]) ? "null" : r[4]).append(']');
+		}
+		return b.append(']').toString();
 	}
 
 	static double boxDistance(AABB b, Vec3 p) {

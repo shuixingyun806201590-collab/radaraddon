@@ -42,6 +42,17 @@ public final class ProbeTrack {
 	int fwMinAge = -1, fwBurstAge = -1;
 	double fwBurstBox = Double.NaN, fwBurstHull = Double.NaN;
 	final java.util.ArrayDeque<double[]> fwSamples = new java.util.ArrayDeque<>();
+	// 1.1.6 IR seeker state per sample, keys seen, decoy ticks
+	final java.util.ArrayDeque<String[]> fwSeeker = new java.util.ArrayDeque<>();
+	final java.util.LinkedHashSet<String> fwKeys = new java.util.LinkedHashSet<>();
+	int fwDecoyTicks;
+	// 1.1.6 aim watch (whole flight)
+	final java.util.LinkedHashSet<Long> awTargets = new java.util.LinkedHashSet<>();
+	long awLastTarget;
+	double awFirst = Double.NaN, awMin = Double.MAX_VALUE, awEnd = Double.NaN;
+	int awFirstAge = -1, awMinAge = -1, awLostAge = -1, awRegainAge = -1, awResetAge = -1, awGuidedOffAge = -1;
+	boolean awGuidedSeen;
+	Vec3 awResetPoint;
 	final Set<Long> ships = new LinkedHashSet<>();
 
 	ProbeTrack(Entity e, String type, long tick, boolean fromDisk) {
