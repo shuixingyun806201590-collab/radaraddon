@@ -8,3 +8,4 @@
 - 美术 OBJ（前 -X、上 +Y、Blockbench 底左 UV）进 Forge OBJ 要把 v 翻成 1-v、`flip_v:false`（同 `import_supply_pallet.py`）；动画件用 SamModels：`missile_N` 节点随 mask 隐藏，`launch` 轨按 `ages[cell]/20` 秒采样。
 - 多发挂架的出生点与绘制位置要用**同一条变换链**测试（测试直接解析渲染器的 pose 操作），四个朝向都比；只比北向会漏掉左右手性错误。
 - 无效试法：让子类方块继承 `BombrackBlock/RackBlock` 会带上 bread 的 BE 类型（构造器写死类型），新方块不在其 validBlocks 内，不采用。
+- 集束子弹数集中在 `ClusterSubOps`：默认路径（bread 罐）与显式数量路径（模块化弹头）分开传散布，改默认数时别连带改了 `OrdinanceWarhead`；`test_cluster_sub_ops` 用 javac+桩跑生产代码，本容器可用来做无依赖的编译级验证。
