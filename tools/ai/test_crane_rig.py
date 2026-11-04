@@ -343,10 +343,12 @@ gr = body(ENT, "public ContraptionRotationState getRotationState()")
 check("s.secondYRotation = 0.0F;" in gr and "getYawOffset" not in ENT, "no second yaw, no yaw offset")
 tc = body(ENT, "protected void tickContraption()")
 check(tc.strip().lstrip("{").strip().startswith("prevRot = rot.clone();") and "prevRot" not in body(ENT, "public void setPose(")
-      and ENT.count("prevRot = rot.clone();") == 2 and "prevRot = rot.clone();" in body(ENT, "protected void readAdditional("),
-      "prevRot: snapshot first thing in tickContraption, seeded once on load, never by setPose")
-check(body(ENT, "public void lerpTo(").strip().startswith(")") or "public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {\n\t}" in ENT,
-      "lerpTo does nothing (no vanilla position sync)")
+      and ENT.count("prevRot = rot.clone();") == 3 and "prevRot = rot.clone();" in body(ENT, "protected void readAdditional(")
+      and "prevRot = rot.clone();" in body(ENT, "public void snapPose("),
+      "prevRot: snapshot first thing in tickContraption, seeded once on load, never by setPose (RIG-2: snapPose for disassembly)")
+lt = body(ENT, "public void lerpTo(")
+check("level.isClientSide() && !owned" in lt and lt.count("setPos(") == 1 and "lerp" not in lt.replace("lerpTo", ""),
+      "lerpTo: no vanilla position sync while an owner poses the part (RIG-2: an ownerless client part takes the tracked position)")
 check("public void teleportTo(double x, double y, double z) {\n\t}" in ENT, "teleportTo does nothing")
 check("positionRider(passenger);" in body(ENT, "public void setPos(") and "setPos(x, y, z);" in body(ENT, "protected void handleStallInformation(")
       and "return 0.0F;" in body(ENT, "protected float getStalledAngle()"), "riders follow on the client; a stall keeps the pose")

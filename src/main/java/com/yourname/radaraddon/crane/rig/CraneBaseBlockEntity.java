@@ -6,12 +6,14 @@ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -21,18 +23,37 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * RIG-1 crane base (吊机回转座): the one tick source of a flat crane. Holds the part table; the parts claim themselves
- * here every tick ({@link CranePartEntity}), and this block entity - ticking after the entities on both sides - poses
- * them. RIG-1: every joint at rest (identity, pivot positions); RIG-2 adds the joints. A shaft on the back is reserved
- * for RIG-3 (no stress yet). Broken (not unloaded): the parts go back into the world. Top-level class.
+ * RIG-1/2 crane base (吊机回转座): the one tick source of a flat crane. Holds the part table and the joint servos
+ * ({@link CraneRigServo}, part-table order); the parts claim themselves here every tick ({@link CranePartEntity}), and
+ * this block entity - ticking after the entities on both sides - steps the servos, solves the kinematics
+ * ({@link CraneRigKinematics}) and poses them. The server is the authority: the joint table rides in this block entity's
+ * own update packet (Create sendData, no channel packet) on a command, every {@link #SYNC_TICKS} while a joint moves, when
+ * the joints stop, and on assembly / disassembly; the client runs the same servos, re-snaps only past the threshold and
+ * holds still when the base has gone quiet ({@link #HEARTBEAT_TICKS}). A shaft on the back is
+ * reserved for RIG-3 (no stress yet). Broken (not unloaded): the parts go back into the world. Top-level class.
  */
 public class CraneBaseBlockEntity extends KineticBlockEntity {
 
-	static final String NBT_PARTS = "CraneRigParts", NBT_ASSEMBLED = "CraneRigAssembled";
+	static final String NBT_PARTS = "CraneRigParts", NBT_ASSEMBLED = "CraneRigAssembled", NBT_JOINTS = "CraneRigJoints";
+	/** Server: while a joint moves, the joint table is sent this often (ticks). */
+	static final int SYNC_TICKS = 40;
+	/**
+	 * Client: a moving joint holds still after this many ticks without a packet from this base (RIG-2 review 3: the server
+	 * sends at least every SYNC_TICKS while a joint moves, so silence means its base is not ticking there).
+	 */
+	static final int HEARTBEAT_TICKS = 3 * SYNC_TICKS;
 
 	private final List<CraneRigPart> parts = new ArrayList<>();
 	private final Map<UUID, WeakReference<CranePartEntity>> bound = new HashMap<>();
 	private boolean assembled;
+	/** Joint servos, part-table order (null: not assembled / not synced yet). */
+	@Nullable
+	private CraneRigServo servo;
+	private CraneRigKinematics.Row[] rows = new CraneRigKinematics.Row[0];
+	private int syncAge;
+	private boolean wasMoving;
+	/** Client: ticks since the last packet of this base. */
+	private int quietTicks;
 
 	public CraneBaseBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -77,38 +98,168 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		return false;
 	}
 
+	/** Client render: the claimed part entity of row i, or null. */
+	@Nullable
+	public CranePartEntity boundPart(int i) {
+		if (i < 0 || i >= parts.size()) {
+			return null;
+		}
+		WeakReference<CranePartEntity> ref = bound.get(parts.get(i).id);
+		CranePartEntity e = ref == null ? null : ref.get();
+		return e != null && e.isAlive() ? e : null;
+	}
+
+	/** Row of a part entity in the table, -1 if not one of ours. */
+	public int rowOf(UUID id) {
+		for (int i = 0; i < parts.size(); i++) {
+			if (parts.get(i).id.equals(id)) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	// ---- joints ----------------------------------------------------------------------------------------------------------
+
+	/** Joint value of row i (degrees / blocks); 0 when there is none. */
+	public double jointValue(int i) {
+		CraneRigServo s = servo;
+		return s != null && i >= 0 && i < s.size() ? s.value(i) : 0.0;
+	}
+
+	/** Joint value between the last two ticks (client render). */
+	public double jointValue(int i, float partialTicks) {
+		CraneRigServo s = servo;
+		return s != null && i >= 0 && i < s.size() ? s.value(i, partialTicks) : 0.0;
+	}
+
+	/** Server: the joint servos (read only for callers; commands go through the setters). */
+	@Nullable
+	public CraneRigServo servo() {
+		return servo;
+	}
+
+	/** Server command: new target of joint i; returns where it will go (NaN: no such joint). */
+	public double setJointTarget(int i, double target) {
+		CraneRigServo s = commandServo(i);
+		if (s == null) {
+			return Double.NaN;
+		}
+		double d = s.setTarget(i, target);
+		commanded();
+		return d;
+	}
+
+	/** Server command: new speed of joint i (per second); returns the clamped speed (NaN: no such joint). */
+	public double setJointSpeed(int i, double speed) {
+		CraneRigServo s = commandServo(i);
+		if (s == null) {
+			return Double.NaN;
+		}
+		double v = s.setSpeed(i, speed);
+		commanded();
+		return v;
+	}
+
+	/** Server command: new limits of joint i (clamped to its hard range; a root with two infinities is unlimited). */
+	public void setJointLimits(int i, double lo, double hi) {
+		CraneRigServo s = commandServo(i);
+		if (s != null) {
+			s.setLimits(i, lo, hi);
+			commanded();
+		}
+	}
+
+	@Nullable
+	private CraneRigServo commandServo(int i) {
+		if (level == null || level.isClientSide() || !assembled || servo == null || i < 0 || i >= servo.size()
+				|| !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			return null;
+		}
+		return servo;
+	}
+
+	private void commanded() {
+		syncAge = 0;
+		setChanged();
+		sendData();
+	}
+
+	private static CraneRigServo freshServo(List<CraneRigPart> table) {
+		int[] kinds = new int[table.size()], reach = new int[table.size()];
+		for (int i = 0; i < kinds.length; i++) {
+			kinds[i] = table.get(i).kind;
+			reach[i] = table.get(i).maxSlide;
+		}
+		return new CraneRigServo(kinds, reach);
+	}
+
+	// ---- assemble / disassemble ----------------------------------------------------------------------------------------
+
 	/** Server, empty-hand right click: assemble, or put the crane back. */
 	public void toggle(ServerPlayer player) {
 		if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
 		CraneRigAssembler.Outcome o = assembled
-				? CraneRigAssembler.disassemble(sl, worldPosition, parts, boundNow(), false)
+				? CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), false)
 				: CraneRigAssembler.assemble(sl, worldPosition, facing());
 		if (o.ok()) {
-			parts.clear();
-			parts.addAll(o.parts());
-			assembled = !parts.isEmpty();
+			setTable(o.parts());
+			servo = assembled ? freshServo(parts) : null;
 			bound.clear();
+			syncAge = 0;
 			setChanged();
 			sendData();
 		}
 		player.displayClientMessage(o.message(), true);
 	}
 
+	private void setTable(List<CraneRigPart> table) {
+		parts.clear();
+		parts.addAll(table);
+		assembled = !parts.isEmpty();
+		rows = CraneRigPart.rows(parts);
+	}
+
+	// ---- tick ------------------------------------------------------------------------------------------------------------
+
 	@Override
 	public void tick() {
 		super.tick();
-		if (level == null || !assembled || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+		CraneRigServo s = servo;
+		if (level == null || !assembled || s == null || s.size() != parts.size()
+				|| !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
-		// after the entities ticked (both sides): RIG-1 - every part at rest on its pivot
-		for (CraneRigPart p : parts) {
-			WeakReference<CranePartEntity> ref = bound.get(p.id);
+		// after the entities ticked (both sides): servos, then the kinematics, then every claimed part
+		boolean client = level.isClientSide();
+		if (!client || ++quietTicks <= HEARTBEAT_TICKS || !s.moving()) {
+			s.step();
+		}
+		CraneRigKinematics.Pose[] pose = CraneRigKinematics.solve(facing().get3DDataValue(), rows, s.values());
+		for (int i = 0; i < parts.size(); i++) {
+			WeakReference<CranePartEntity> ref = bound.get(parts.get(i).id);
 			CranePartEntity e = ref == null ? null : ref.get();
 			if (e != null && e.isAlive()) {
-				e.setPose(Vec3.atLowerCornerOf(worldPosition.offset(p.pivotRel)), CraneRigMath.IDENTITY);
+				double[] a = pose[i].anchor;
+				e.setPose(new Vec3(worldPosition.getX() + a[0], worldPosition.getY() + a[1], worldPosition.getZ() + a[2]),
+						pose[i].q);
 			}
+		}
+		if (!client) {
+			boolean moving = s.moving();
+			if (moving && ++syncAge >= SYNC_TICKS) {
+				syncAge = 0;
+				setChanged();
+				sendData();
+			} else if (!moving && wasMoving) {
+				// stopped: saved where it stopped, and the client told once more (review 5)
+				syncAge = 0;
+				setChanged();
+				sendData();
+			}
+			wasMoving = moving;
 		}
 	}
 
@@ -117,9 +268,9 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	public void remove() {
 		super.remove();
 		if (level instanceof ServerLevel sl && assembled && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
-			CraneRigAssembler.disassemble(sl, worldPosition, parts, boundNow(), true);
-			parts.clear();
-			assembled = false;
+			CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true);
+			setTable(List.of());
+			servo = null;
 			bound.clear();
 		}
 	}
@@ -135,21 +286,64 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		return out;
 	}
 
+	// ---- save / sync -----------------------------------------------------------------------------------------------------
+
 	@Override
 	protected void write(CompoundTag compound, boolean clientPacket) {
 		super.write(compound, clientPacket);
 		compound.putBoolean(NBT_ASSEMBLED, assembled);
 		compound.put(NBT_PARTS, CraneRigPart.saveAll(parts));
+		CraneRigServo s = servo;
+		if (s != null) {
+			ListTag l = new ListTag();
+			for (int i = 0; i < s.size(); i++) {
+				CompoundTag t = new CompoundTag();
+				t.putDouble("V", s.value(i));
+				t.putDouble("T", s.target(i));
+				t.putDouble("S", s.speed(i));
+				if (Double.isFinite(s.min(i)) || Double.isFinite(s.max(i))) {
+					t.putDouble("Lo", s.min(i));
+					t.putDouble("Hi", s.max(i));
+				}
+				l.add(t);
+			}
+			compound.put(NBT_JOINTS, l);
+		}
 	}
 
 	@Override
 	protected void read(CompoundTag compound, boolean clientPacket) {
 		super.read(compound, clientPacket);
-		assembled = compound.getBoolean(NBT_ASSEMBLED);
+		List<UUID> before = parts.stream().map(p -> p.id).toList();
 		List<CraneRigPart> loaded = compound.contains(NBT_PARTS, Tag.TAG_LIST)
 				? CraneRigPart.loadAll(compound.getList(NBT_PARTS, Tag.TAG_COMPOUND)) : List.of();
-		parts.clear();
-		parts.addAll(loaded);
+		setTable(loaded);
+		assembled = compound.getBoolean(NBT_ASSEMBLED) && !parts.isEmpty();
 		bound.keySet().removeIf(id -> parts.stream().noneMatch(p -> p.id.equals(id)));
+		if (!assembled) {
+			servo = null;
+			return;
+		}
+		CraneRigServo got = freshServo(parts);
+		ListTag l = compound.contains(NBT_JOINTS, Tag.TAG_LIST) ? compound.getList(NBT_JOINTS, Tag.TAG_COMPOUND) : new ListTag();
+		for (int i = 0; i < got.size() && i < l.size(); i++) {
+			CompoundTag t = l.getCompound(i);
+			got.load(i, num(t, "V"), num(t, "T"), num(t, "S"), num(t, "Lo"), num(t, "Hi"));
+		}
+		if (clientPacket) {
+			quietTicks = 0;
+		}
+		CraneRigServo mine = servo;
+		boolean first = mine == null || mine.size() != got.size() || !before.equals(parts.stream().map(p -> p.id).toList());
+		if (clientPacket && !first) {
+			// client: targets / speeds / limits from the server, values only past the threshold (TK-005)
+			mine.resync(got, false);
+		} else {
+			servo = got;
+		}
+	}
+
+	private static double num(CompoundTag t, String key) {
+		return t.contains(key, Tag.TAG_DOUBLE) ? t.getDouble(key) : Double.NaN;
 	}
 }

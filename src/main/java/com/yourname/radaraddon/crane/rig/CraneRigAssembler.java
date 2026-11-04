@@ -133,21 +133,25 @@ public final class CraneRigAssembler {
 			e.setPose(anchor, CraneRigMath.IDENTITY);
 			level.addFreshEntity(e);
 			table.add(new CraneRigPart(e.getUUID(), part.parent, part.kind, BlockPos.of(part.joint).subtract(base), part.cut,
-					pivot.subtract(base), part.axis, part.maxSlide));
+					pivot.subtract(base), part.axis, part.maxSlide, upSign(part)));
 		}
 		return new Outcome(table, msg("assembled", table.size()));
 	}
 
 	/**
-	 * Put every part back (deepest first). A part whose pivot chunk is not loaded refuses the whole thing (no half crane);
-	 * one whose chunk is loaded but whose entity is gone (killed, broken) counts as lost and is skipped. {@code force}
-	 * (the base was broken): no refusal, whatever is present goes back.
+	 * Put every part back (deepest first), in the disassembly pose: the slew snapped to the nearest quarter turn, every
+	 * other joint at 0 (CraneRigKinematics.restPose; Create's own rule then for what is in the way, as a bearing). A part
+	 * whose pivot chunk is not loaded refuses the whole thing (no half crane); one whose chunk is loaded but whose entity
+	 * is gone (killed, broken) counts as lost and is skipped. {@code force} (the base was broken): no refusal, whatever is
+	 * present goes back.
 	 */
-	public static Outcome disassemble(ServerLevel level, BlockPos base, List<CraneRigPart> table,
-			Map<UUID, CranePartEntity> bound, boolean force) {
-		List<CranePartEntity> present = new ArrayList<>();
+	public static Outcome disassemble(ServerLevel level, BlockPos base, Direction facing, List<CraneRigPart> table,
+			double slew, Map<UUID, CranePartEntity> bound, boolean force) {
+		CraneRigKinematics.Pose[] rest = CraneRigKinematics.restPose(facing.get3DDataValue(), CraneRigPart.rows(table), slew);
+		CranePartEntity[] present = new CranePartEntity[table.size()];
 		List<String> missing = new ArrayList<>();
-		for (CraneRigPart part : table) {
+		for (int i = 0; i < table.size(); i++) {
+			CraneRigPart part = table.get(i);
 			CranePartEntity e = bound.get(part.id);
 			if (e == null || !e.isAlive()) {
 				Entity found = level.getEntity(part.id);
@@ -155,7 +159,7 @@ public final class CraneRigAssembler {
 			}
 			BlockPos pivot = base.offset(part.pivotRel);
 			if (e != null) {
-				present.add(e);
+				present[i] = e;
 			} else if (!level.isLoaded(pivot)) {
 				missing.add(pivot.toShortString());
 			} else {
@@ -166,13 +170,29 @@ public final class CraneRigAssembler {
 		if (!missing.isEmpty() && !force) {
 			return new Outcome(null, msg("parts_missing", String.join(", ", missing)));
 		}
-		for (int i = present.size() - 1; i >= 0; i--) {
-			CranePartEntity e = present.get(i);
-			e.setPose(e.getAnchorVec(), CraneRigMath.IDENTITY);
+		for (int i = present.length - 1; i >= 0; i--) {
+			CranePartEntity e = present[i];
+			if (e == null) {
+				continue;
+			}
+			double[] a = rest[i].anchor;
+			e.snapPose(new Vec3(base.getX() + a[0], base.getY() + a[1], base.getZ() + a[2]), rest[i].q);
 			e.setOwner(null);
 			e.disassemble();
 		}
 		return new Outcome(List.of(), msg("disassembled"));
+	}
+
+	/** RIG-2: luff "up" sign of a laid-out luff part from its own blocks (+1 for any other part). */
+	static int upSign(CraneRigLayout.Part part) {
+		if (part.kind != CraneRigLayout.LUFF) {
+			return 1;
+		}
+		int[][] blocks = new int[part.blocks.size()][];
+		for (int i = 0; i < blocks.length; i++) {
+			blocks[i] = CraneRigLayout.unpack(part.blocks.get(i));
+		}
+		return CraneRigKinematics.luffUpSign(CraneRigLayout.unpack(part.joint), part.axis, blocks);
 	}
 
 	static CraneRigLayout.Node classify(BlockState st) {
