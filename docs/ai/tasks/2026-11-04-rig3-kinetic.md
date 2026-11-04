@@ -7,7 +7,7 @@
 - 执行：代码 + 离线测试：Claude Opus 5.5 / 高；编译 / 实机：Grok 4.7 / xhigh。草稿写的是 Sonnet 5.5 执行、Opus 审；本卡要改旧传动控制座的类（`ordinance_tel` 路径不许回归），还要接 RIG-2 的同步，按 ROSTER 第 21 行由写卡人定档为 B 档，与 RIG-1/2 同
 - 准入：代码执行者能推送 GitHub；编译 / 实机执行者能本机编译并进游戏
 - 审查：Claude Fable 5.1 / 最高；不是执行会话
-- 基线：`feat/crane-rig@BASELINE`（含审后本卡）｜分支名：`feat/crane-rig`（续提交）
+- 基线：`feat/crane-rig@5fb694c47`（含审后本卡）｜分支名：`feat/crane-rig`（续提交）
 - 部署：经 `integrate-*` 由 Grok 4.6 部署。RIG-0 实机不过则 RIG-1/2/3 一并退回（PL-013 方案 B）
 - 相关技术卡：[TK-005](../../../工作经验/tech/TK-005-nested-contraption.md)；[RIG-2](2026-11-04-rig2-joints.md)；[KD-1](2026-11-03-kinetic-drive.md)
 - 不许碰：
