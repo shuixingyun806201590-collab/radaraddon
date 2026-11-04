@@ -120,6 +120,7 @@ public final class ProbeEvents {
 				.raw("ships", ships(t)).raw("nbt", nbt(e.getPersistentData()));
 		ProbeWriter.emit(j);
 		ProbeFuzeWatch.report(t, e, t.verdict(why));
+		ProbeFuzeWatch.reportAim(t, e, t.verdict(why));
 	}
 
 	@SubscribeEvent

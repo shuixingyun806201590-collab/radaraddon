@@ -183,8 +183,8 @@ def v_test():
           and ev.find('t.ciwsHits = Math.max(t.ciwsHits, e.getPersistentData()') < ev.find('.s("verdict", t.verdict(why))'),
           "V CIWS hit count read on tick and before the end verdict")
     build = (P / "build.gradle").read_text(encoding="utf-8")
-    check("version = '1.1.5'" in build and '.s("probe", "1.1.5")' in srcs["RadarProbe.java"] and "radar-probe-1.1.5.jar" in (P / "README.md").read_text(encoding="utf-8"),
-          "V version 1.1.5 everywhere")
+    check("version = '1.1.6'" in build and '.s("probe", "1.1.6")' in srcs["RadarProbe.java"] and "radar-probe-1.1.6.jar" in (P / "README.md").read_text(encoding="utf-8"),
+          "V version 1.1.6 everywhere")
 
 
 IR_STUBS = {
@@ -194,7 +194,8 @@ IR_STUBS = {
         public boolean getBoolean(String k){return Boolean.TRUE.equals(m.get(k));} public void putBoolean(String k,boolean v){m.put(k,v);}
         public int getInt(String k){Object o=m.get(k);return o instanceof Integer i?i:0;} public void putInt(String k,int v){m.put(k,v);}
         public long getLong(String k){Object o=m.get(k);return o instanceof Long l?l:0L;} public void putLong(String k,long v){m.put(k,v);}
-        public String getString(String k){Object o=m.get(k);return o instanceof String s?s:"";} public void putString(String k,String v){m.put(k,v);} }""",
+        public String getString(String k){Object o=m.get(k);return o instanceof String s?s:"";} public void putString(String k,String v){m.put(k,v);}
+        public double getDouble(String k){Object o=m.get(k);return o instanceof Double d?d:0.0;} public void putDouble(String k,double v){m.put(k,v);} }""",
     "net/minecraft/world/entity/Entity.java": """package net.minecraft.world.entity; public class Entity { public final net.minecraft.nbt.CompoundTag tag=new net.minecraft.nbt.CompoundTag();
       public boolean alive=true; public int tickCount; public net.minecraft.nbt.CompoundTag getPersistentData(){return tag;}
       public boolean isAlive(){return alive;} public int getId(){return 7204;} }""",
@@ -281,7 +282,8 @@ FW_STUBS = {
     "net/minecraft/world/phys/Vec3.java": """package net.minecraft.world.phys; public class Vec3 { public final double x,y,z; public static final Vec3 ZERO=new Vec3(0,0,0);
       public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
       public Vec3 add(Vec3 o){return new Vec3(x+o.x,y+o.y,z+o.z);} public Vec3 subtract(Vec3 o){return new Vec3(x-o.x,y-o.y,z-o.z);}
-      public Vec3 lerp(Vec3 o,double t){return new Vec3(x+(o.x-x)*t,y+(o.y-y)*t,z+(o.z-z)*t);} }""",
+      public Vec3 lerp(Vec3 o,double t){return new Vec3(x+(o.x-x)*t,y+(o.y-y)*t,z+(o.z-z)*t);}
+      public double distanceTo(Vec3 o){double a=x-o.x,b=y-o.y,c=z-o.z;return Math.sqrt(a*a+b*b+c*c);} }""",
     "net/minecraft/world/phys/AABB.java": """package net.minecraft.world.phys; public class AABB { public final double minX,minY,minZ,maxX,maxY,maxZ;
       public AABB(double a,double b,double c,double d,double e,double f){minX=a;minY=b;minZ=c;maxX=d;maxY=e;maxZ=f;}
       public Vec3 getCenter(){return new Vec3((minX+maxX)/2,(minY+maxY)/2,(minZ+maxZ)/2);} }""",
@@ -324,8 +326,22 @@ public class FW {
   static String hitBetween(){ ServerLevel l=new ServerLevel(); Entity e=new Entity(); e.tag.putLong("target_ship",1601); ProbeTrack t=new ProbeTrack(e,"a",0,false);
     VsPhysics.cx=0; e.tickCount=28; e.pos=new Vec3(30,63,0); ProbeFuzeWatch.sample(l,t,e); t.starts=1; ProbeFuzeWatch.burst(l,t,new Vec3(4,63,0),29); e.tickCount=29;
     ProbeFuzeWatch.report(t,e,"X"); return ProbeWriter.last; }
+  // 1.1.6: anti-ship round, target lost at tick 20 and target point reset to (6,-64,0); never comes close
+  static String lost(){ ServerLevel l=new ServerLevel(); Entity e=new Entity(); var t=e.tag; t.putLong("target_ship",1601); t.putBoolean("radaraddon_guided",true);
+    ProbeTrack tr=new ProbeTrack(e,"radaraddon:p800",0,false); VsPhysics.cx=0;
+    for(int i=1;i<=60;i++){ e.tickCount=i; e.pos=new Vec3(3000-i*5,80,0);
+      if(i==20){ t.remove("target_ship"); t.putDouble("target_x",6); t.putDouble("target_y",-64); t.putDouble("target_z",0); }
+      ProbeFuzeWatch.sample(l,tr,e); }
+    ProbeWriter.last=null; ProbeFuzeWatch.reportAim(tr,e,"X"); return ProbeWriter.last; }
+  // 1.1.6: IR round, cue ship 1601 but the seeker key says ship:1601 then flare:9 near the pass
+  static String ir(){ ServerLevel l=new ServerLevel(); Entity e=new Entity(); var t=e.tag; t.putLong("radaraddon_irs_cue_ship",1601);
+    ProbeTrack tr=new ProbeTrack(e,"radaraddon:closemissile_1tanshe",0,false); VsPhysics.cx=0; double x=200;
+    for(int i=1;i<=30;i++){ VsPhysics.cx+=5; x-=14; e.tickCount=i; e.pos=new Vec3(x+0.3,63,5);
+      t.putString("radaraddon_irs_key", i<10?"ship:1601":"flare:9"); t.putInt("radaraddon_irs_out", 1); ProbeFuzeWatch.sample(l,tr,e); }
+    ProbeFuzeWatch.report(tr,e,"X"); return ProbeWriter.last; }
   public static void main(String[] a){
-    System.out.println(fly(0,false)); System.out.println(fly(2,true)); System.out.println(fly(0,true)); System.out.println(far()); System.out.println(hitBetween()); } }"""
+    System.out.println(fly(0,false)); System.out.println(fly(2,true)); System.out.println(fly(0,true)); System.out.println(far()); System.out.println(hitBetween());
+    System.out.println(lost()); System.out.println(ir()); } }"""
 
 
 def f_test():
@@ -357,9 +373,16 @@ def f_test():
     check(out[3] == "null", "F rounds that never come near their target write no line")
     hb = json.loads(out[4])
     check(hb["fuze"] == "BURST_CLOSE", f"F hit between two samples (last sample 26 off, burst on the box) is BURST_CLOSE, not BURST_FAR ({hb['fuze']})")
+    lo = json.loads(out[5])
+    check(lo["aim"] == "TARGET_POINT_RESET" and lo["pointResetAge"] == 20 and lo["lostAge"] == 20 and lo["resetPoint"] == [6, -64, 0]
+          and lo["launchDist"] > 2900, f"F aim_watch: target lost + point reset to y=-64 recorded with age and point ({lo.get('aim')})")
+    ir = json.loads(out[6])
+    check(ir["cueShip"] == 1601 and "flare:9" in ir["seekerKeys"] and ir["decoyTicks"] > 0 and len(ir["seeker"][-1]) == 5
+          and ir["seeker"][-1][3] == "flare:9", "F IR seeker state per sample: key, decoy ticks, cue ship")
     fwsrc = (SRC / "ProbeFuzeWatch.java").read_text(encoding="utf-8")
     check('tr.fwBurstHull > 8.0) return "BURST_OFF_HULL"' in fwsrc, "F burst inside the box but >8 blocks from the hull is BURST_OFF_HULL")
     ev = (SRC / "ProbeEvents.java").read_text(encoding="utf-8")
+    check("ProbeFuzeWatch.reportAim(t, e, t.verdict(why));" in ev, "F aim_watch written at removal")
     check("ProbeFuzeWatch.sample(sl, t, e);" in ev and "ProbeFuzeWatch.burst(level, t, at, src.tickCount);" in ev and "ProbeFuzeWatch.report(t, e, t.verdict(why));" in ev,
           "F wired: tick sample, explosion start, end report")
     fw = (SRC / "ProbeFuzeWatch.java").read_text(encoding="utf-8")

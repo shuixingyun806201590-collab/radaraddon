@@ -100,6 +100,21 @@ def summary(events, type_filter=None, show=8):
             lines.append(f"  #{e.get('id')} {e.get('type')} {e.get('fuze')} target={e.get('target')} closest box {e.get('minBoxSwept')} "
                          f"hull {e.get('minHull')} at age {e.get('minAge')}; burst age {e.get('burstAge')} box {e.get('burstBox')} "
                          f"hull {e.get('burstHull')}; starts={e.get('starts')}/{e.get('startsCancelled')}")
+    if fw:
+        ir = [e for e in fw if e.get("seekerKeys") is not None]
+        if ir:
+            decoyed = [e for e in ir if (e.get("decoyTicks") or 0) > 0]
+            off_cue = [e for e in ir if e.get("cueShip") and e.get("target") != e.get("cueShip")]
+            lines.append(f"  IR seeker (1.1.6): {len(decoyed)}/{len(ir)} chased a flare/sun at some point, {len(off_cue)} chased a ship other than the launch cue")
+    aw = [e for e in events if e.get("ev") == "aim_watch"]
+    if aw:
+        lines.append(f"aim watch (1.1.6): {len(aw)} rounds with a target")
+        for (t, a2), n in sorted(collections.Counter((e.get("type"), e.get("aim")) for e in aw).items()):
+            lines.append(f"  {t}: {a2}={n}")
+        for e in [x for x in aw if x.get("aim") in ("TARGET_POINT_RESET", "TARGET_LOST", "NEVER_CLOSED", "MISSED")][:show]:
+            lines.append(f"  #{e.get('id')} {e.get('type')} {e.get('aim')} targets={e.get('targets')} launch {e.get('launchDist')} -> min {e.get('minDist')} "
+                         f"@{e.get('minAge')} end {e.get('endDist')} @{e.get('endAge')} lost@{e.get('lostAge')} guidedOff@{e.get('guidedOffAge')} "
+                         f"reset@{e.get('pointResetAge')} {e.get('resetPoint') or ''} flown {e.get('flown')}")
     hi = [e for e in events if e.get("ev") == "hotfix_ir_blind"]
     if hi:
         lines.append(f"HF-2 hotfix self-destructed {len(hi)} IR SAMs with no lock (hadLock {sum(1 for e in hi if e.get('hadLock'))})")
