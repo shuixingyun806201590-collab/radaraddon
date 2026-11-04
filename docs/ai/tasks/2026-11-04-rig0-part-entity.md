@@ -153,6 +153,18 @@
 - [ ] 不违反 TK-005 不变量
 
 ## 6 结果
+- 代码（Opus，分支 `feat/crane-rig`）：
+  - `crane/rig/CraneRigMath`、`CranePartEntity`、`CranePartContraption`、`CraneRigSpike`；
+  - `client/CraneRigSpikeClient`、`client/CranePartRenderer`；
+  - 注册：实体 `radaraddon:crane_part`、ContraptionType `radaraddon:crane_part`（追加）、渲染器、两条语言键。
+- 离线：`test_crane_rig: 34 passed, 0 failed`，含：
+  - Create 交叉核对：用 create.jar + SRG 桩类跑 Create 真的 `ContraptionRotationState.asMatrix()`，单轴锚 + 1000 组随机姿态，最大误差 2.4e-7；
+  - 7 个变异全部抓到：R 与 Rᵀ 弄反、去掉纯偏航 / |x|+|z| 选支、忽略历史、四元数转矩阵符号、slerp 不归一、吸附选最远、万向锁把转角放进 x。
+- 与卡的偏差（说明）：
+  1. 选支规则加强为：纯偏航解优先 > 离上一 tick 的解最近 > |x|+|z| 小。测试发现只按 |x|+|z| 选，绕斜轴转动时会在两支之间跳（k=250 时 z 从 −122.6° 跳到 56.1°）。矩阵不受影响，但 Create 按 `yRotation` 的差值转座上玩家视角，一跳视角就甩。实体记住上一 tick 的角度。
+  2. 客户端主人放在 `client/CraneRigSpikeClient`（只在客户端加载），不放在 `CraneRigSpike`，按项目规则客户端类与通用类分开。
+- 编译：未跑（容器无游戏库，仅 javac 语法检查），待 Grok 4.7；实机：待验。
+
 
 ## 7 风险与未知
 容器里判定不了，只能实机，对应第 4 段硬项：
@@ -162,6 +174,9 @@
 - 10 个部件时的性能。
 
 其余：实体数据四元数是 float 精度，客户端以主人计算为准，实体数据只作兜底。
+- **申请（第 4 段日志项的阈值）**：
+  - 探针行写两个偏差。`dev` 是本模组的矩阵运算，应约 1e-12，第 4 段"小于 1e-5"按它判。
+  - `devCreate` 走 Create 真的 `Matrix3d`，里面用 `Mth.sin` / `cos`（65536 格查表，误差约 1e-4），Create 自带的结构实体一样带这个误差，预期约 2e-4。请审查同意 `devCreate` 只记录、不按 1e-5 判。
 
 ## 8 审查结论
 审卡：Claude Fable 5.1 / 最高，2026-11-04。证据：`scratchpad/createref/create.jar` javap、`LoyalWingmanEntity`、TK-005、ROSTER/REVIEW。

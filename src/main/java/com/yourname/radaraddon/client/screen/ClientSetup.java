@@ -165,6 +165,8 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.OrdinanceMissileRenderer::new);
         event.registerEntityRenderer(RadarAddonMod.LOYAL_WINGMAN.get(),
                 com.yourname.radaraddon.client.LoyalWingmanRenderer::new);
+        event.registerEntityRenderer(RadarAddonMod.CRANE_PART.get(),
+                com.yourname.radaraddon.client.CranePartRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.PERISCOPE_ENTITY.get(),
                 com.yourname.radaraddon.client.PeriscopeBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.LASER_TARGETING_POD_ENTITY.get(),
