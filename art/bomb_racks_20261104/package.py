@@ -5,7 +5,8 @@ ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'docs/ai/assets/bomb_racks_20261104'
 files=[]
 for directory in [ROOT/'art/bomb_racks_20261104',OUT]:
-    files += [p for p in directory.iterdir() if p.is_file() and p.suffix!='.zip' and p.name!='manifest.json']
+    files += [p for p in directory.iterdir() if p.is_file() and p.suffix!='.zip' and p.name!='manifest.json'
+              and not p.name.startswith('stack_') and p.name!='build_stack.py']
 for name in ['build.py','model_class.py.inc','rig_support.py','render_support.py','texture_paint.py','structure_parts.py']:
     files.append(ROOT/'art/phalanx_20261104'/name)
 for name in ['mk82.bbmodel','mk82.png','README_CN.md']:

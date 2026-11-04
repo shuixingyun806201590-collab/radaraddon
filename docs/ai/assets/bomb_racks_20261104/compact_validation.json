@@ -1,0 +1,42 @@
+{
+  "pair": {
+    "levels": 1,
+    "bombs_per_level": 2,
+    "capacity": 2,
+    "loaded_bounds_blocks": [
+      2.0,
+      1.0,
+      2.0
+    ],
+    "structure_stays_inside_bounds": true,
+    "sampled_poses": 97,
+    "upper_sweeps_clear_retracted_lower_racks": true,
+    "payloads_do_not_follow_retraction": true,
+    "tier_join_faces_touch": true,
+    "payload_scale": 0.5,
+    "minecraft_tested": false
+  },
+  "six": {
+    "levels": 3,
+    "bombs_per_level": 2,
+    "capacity": 6,
+    "loaded_bounds_blocks": [
+      2.0,
+      3.0,
+      2.0
+    ],
+    "structure_stays_inside_bounds": true,
+    "sampled_poses": 97,
+    "upper_sweeps_clear_retracted_lower_racks": true,
+    "payloads_do_not_follow_retraction": true,
+    "tier_join_faces_touch": true,
+    "payload_scale": 0.5,
+    "minecraft_tested": false
+  },
+  "files": {
+    "compact_pair_empty.bbmodel": "c8111cc57262e16ddb7f8384f45b1c48d29c9665426a7117d84685ee04a15c2a",
+    "compact_pair_loaded.bbmodel": "2774f6203c6ada7bc3ada6a512955ca1b2e08651c90b2ac8b060a3158f2a072f",
+    "compact_six_empty.bbmodel": "6703989fa6c13a77a94d767bdf20421ae47de6cfe865accd57a91dcba023d920",
+    "compact_six_loaded.bbmodel": "d9f934814e68460f88390983835e29a565dbfcbc1357653da7e6bb40cfd52697"
+  }
+}
