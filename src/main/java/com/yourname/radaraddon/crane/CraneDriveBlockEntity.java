@@ -77,12 +77,12 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 			relink = RELINK_TICKS;
 		}
 		OrdinanceTelBlockEntity tel = linked != null && level.getBlockEntity(linked) instanceof OrdinanceTelBlockEntity t ? t : null;
-		if (--stressCooldown <= 0) {
-			stressCooldown = STRESS_REFRESH_TICKS;
-			refreshStress(tel);
-		}
 		CraneBaseBlockEntity base = tel == null && linked != null && level.isLoaded(linked)
 				&& level.getBlockEntity(linked) instanceof CraneBaseBlockEntity b ? b : null;
+		if (--stressCooldown <= 0) {
+			stressCooldown = STRESS_REFRESH_TICKS;
+			refreshStress(tel, base);
+		}
 		if (base != null) {
 			// RIG-3: a crane base takes this channel's speed as a report; its own tick turns it into joint commands
 			if (base.assembled()) {
@@ -110,12 +110,21 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 		}
 	}
 
-	/** LIFT-3: the hoist channel's stress follows the load hanging from the hooks; the other channels stay at the default. */
-	private void refreshStress(@Nullable OrdinanceTelBlockEntity tel) {
+	/**
+	 * LIFT-3: the hoist channel's stress follows the load hanging from the hooks; the other channels stay at the default.
+	 * RIG-5: the same for a crane base's hooks.
+	 */
+	private void refreshStress(@Nullable OrdinanceTelBlockEntity tel, @Nullable CraneBaseBlockEntity base) {
 		double load = 0.0;
 		if (channel() == CraneDriveChannel.HOIST && tel != null && tel.taov$isAssembled()) {
 			try {
 				load = CraneLiftOps.liftedMass(level, tel);
+			} catch (Throwable t) {
+				OrdinanceTelNestOps.warnDrive(t);
+			}
+		} else if (channel() == CraneDriveChannel.HOIST && base != null && base.assembled()) {
+			try {
+				load = com.yourname.radaraddon.crane.rig.CraneRigLift.liftedMass(level, base);
 			} catch (Throwable t) {
 				OrdinanceTelNestOps.warnDrive(t);
 			}

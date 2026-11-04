@@ -2,6 +2,7 @@ package com.yourname.radaraddon.crane.rig;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.crane.CraneRopeLeg;
 import com.yourname.radaraddon.ordnance.KineticDriveMath;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
@@ -37,6 +38,8 @@ import java.util.UUID;
 public class CraneBaseBlockEntity extends KineticBlockEntity {
 
 	static final String NBT_PARTS = "CraneRigParts", NBT_ASSEMBLED = "CraneRigAssembled", NBT_JOINTS = "CraneRigJoints";
+	/** RIG-5: saved ropes per hook row; client packet ropes + holders (TelHookRopes format). */
+	static final String NBT_LEGS = "CraneRigLegs", NBT_ROPES = "CraneRigRopes";
 	/** Server: while a joint moves, the joint table is sent this often (ticks). */
 	static final int SYNC_TICKS = 40;
 	/**
@@ -65,6 +68,13 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	/** RIG-4, server: game time each joint stalled (for the clear line) and of its last stall line (2 s limit). */
 	private final long[] stallSince = new long[CraneRigLayout.MAX_PARTS];
 	private final long[] stallLogTick = new long[CraneRigLayout.MAX_PARTS];
+	/** RIG-5, server: sling ropes of each row's hook (only HOIST rows get any); saved as CraneRigLegs. */
+	private final List<List<CraneRopeLeg>> ropes = new ArrayList<>();
+	/** RIG-5, server: this crane's lifting state (no static tables). */
+	private final CraneRigLift lift = new CraneRigLift();
+	/** RIG-5, client: the ropes and their holders per hook ({Hook, Legs, Holders}), for drawing. */
+	@Nullable
+	private ListTag ropeSync;
 
 	public CraneBaseBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -268,12 +278,69 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		for (int j = 0; j < parents.length; j++) {
 			parents[j] = parts.get(j).parent;
 		}
+		if (parts.get(i).kind == CraneRigLayout.HOIST) {
+			// RIG-5 review 2: the one HOIST "why blocked" - a load set down stops the rope first, at the first probe and at
+			// every retry alike (else it would let out a step every retry and settle the hook onto the craft)
+			CranePartEntity hook = boundPart(i);
+			List<CraneRopeLeg> legs = ropes(i);
+			if (hook != null && !legs.isEmpty() && CraneRigLift.loadResting(sl, worldPosition, hook, legs)) {
+				return new CraneRigProbe.Result("load set down (every sling slack)", 0, 0, 0, false, 0L);
+			}
+		}
 		return CraneRigProbe.probe(sl, this, CraneRigProbeMath.subtree(parents, i), now, then, heldShips(i));
 	}
 
 	/** RIG-4 / RIG-5: VS craft the hook of row i holds (they do not block its own lowering). */
 	java.util.Set<Long> heldShips(int i) {
-		return java.util.Set.of();
+		java.util.Set<Long> out = new java.util.HashSet<>();
+		for (CraneRopeLeg leg : ropes(i)) {
+			out.add(leg.shipId);
+		}
+		return out;
+	}
+
+	// ---- RIG-5 ropes -------------------------------------------------------------------------------------------------------
+
+	/** Server: the sling ropes of row i's hook (mutable; an empty list for a row without any). */
+	public List<CraneRopeLeg> ropes(int row) {
+		while (ropes.size() <= row) {
+			ropes.add(new ArrayList<>());
+		}
+		return ropes.get(row);
+	}
+
+	/** Server: every rope of row i lets go (the next lift tick withdraws what it published for it). */
+	public void releaseRopes(int row) {
+		ropes(row).clear();
+	}
+
+	/** Server: ropes or holders changed - synced through {@link #commanded} only (RIG-5 review 4), one rope probe line. */
+	public void ropesChanged(String what) {
+		if (level == null || level.isClientSide()) {
+			return;
+		}
+		commanded();
+		if (CraneRigProbeLog.on()) {
+			StringBuilder sb = new StringBuilder(what).append(" |");
+			for (int i = 0; i < ropes.size(); i++) {
+				for (CraneRopeLeg leg : ropes.get(i)) {
+					sb.append(" hook ").append(i).append(" craft ").append(leg.shipId).append(" len ")
+							.append(String.format(java.util.Locale.ROOT, "%.2f", leg.length));
+				}
+			}
+			CraneRigProbeLog.line("rope", worldPosition, sb.toString());
+		}
+	}
+
+	/** Client: the ropes and holders per hook from the last packet (null: none). */
+	@Nullable
+	public ListTag ropeSync() {
+		return ropeSync;
+	}
+
+	private void releaseAllRopes() {
+		lift.release();
+		ropes.clear();
 	}
 
 	/** Server command: new target of joint i; returns where it will go (NaN: no such joint). */
@@ -342,6 +409,8 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 				? CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), false)
 				: CraneRigAssembler.assemble(sl, worldPosition, facing());
 		if (o.ok()) {
+			// RIG-5: withdraw what the hooks published, then let the ropes go (assembly starts without any)
+			releaseAllRopes();
 			setTable(o.parts());
 			servo = assembled ? freshServo(parts) : null;
 			bound.clear();
@@ -389,6 +458,19 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 						pose[i].q);
 			}
 		}
+		if (!client && level instanceof ServerLevel sl) {
+			// RIG-5, after the parts were posed: hooks publish to the rope physics; slings taken up when hauling at the top
+			try {
+				if (lift.tick(sl, this, driveApplied[CraneRigLayout.HOIST] > 0.0F)) {
+					commanded();
+				}
+				if (sl.getGameTime() % 10L == 0L) {
+					com.yourname.radaraddon.crane.CraneRopeOps.tickHeld(sl, this, () -> ropesChanged("rope dropped"));
+				}
+			} catch (Throwable t) {
+				CraneRigProbeLog.warnOnce("crane rig lift", t);
+			}
+		}
 		if (!client) {
 			boolean moving = s.moving();
 			if (moving && ++syncAge >= SYNC_TICKS) {
@@ -410,6 +492,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	public void remove() {
 		super.remove();
 		if (level instanceof ServerLevel sl && assembled && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			releaseAllRopes();
 			CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true);
 			setTable(List.of());
 			servo = null;
@@ -456,6 +539,29 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 			}
 			compound.put(NBT_JOINTS, l);
 		}
+		if (clientPacket) {
+			// RIG-5: same format as the turret's TelHookRopes (CraneRopeHolding, CraneCableRenderer)
+			List<UUID> hooks = new ArrayList<>();
+			List<List<CraneRopeLeg>> legs = new ArrayList<>();
+			for (int i = 0; i < parts.size(); i++) {
+				if (parts.get(i).kind == CraneRigLayout.HOIST) {
+					hooks.add(parts.get(i).id);
+					legs.add(i < ropes.size() ? ropes.get(i) : List.of());
+				}
+			}
+			compound.put(NBT_ROPES, com.yourname.radaraddon.crane.CraneRopeOps.writeSync(hooks, legs));
+		} else {
+			ListTag saved = new ListTag();
+			for (int i = 0; i < ropes.size(); i++) {
+				if (!ropes.get(i).isEmpty()) {
+					CompoundTag t = new CompoundTag();
+					t.putInt("Row", i);
+					t.put("Legs", CraneRopeLeg.saveAll(ropes.get(i)));
+					saved.add(t);
+				}
+			}
+			compound.put(NBT_LEGS, saved);
+		}
 	}
 
 	@Override
@@ -467,6 +573,21 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		setTable(loaded);
 		assembled = compound.getBoolean(NBT_ASSEMBLED) && !parts.isEmpty();
 		bound.keySet().removeIf(id -> parts.stream().noneMatch(p -> p.id.equals(id)));
+		if (clientPacket) {
+			ropeSync = compound.contains(NBT_ROPES, Tag.TAG_LIST) ? compound.getList(NBT_ROPES, Tag.TAG_COMPOUND) : null;
+			// RIG-5 review 1: the client cancels a rope holder's local placing / screens (as the turret's read does)
+			com.yourname.radaraddon.crane.CraneRopeHolding.noteSync(worldPosition, ropeSync == null ? new ListTag() : ropeSync);
+		} else {
+			ropes.clear();
+			ListTag saved = compound.contains(NBT_LEGS, Tag.TAG_LIST) ? compound.getList(NBT_LEGS, Tag.TAG_COMPOUND) : new ListTag();
+			for (int k = 0; k < saved.size(); k++) {
+				CompoundTag t = saved.getCompound(k);
+				int row = t.getInt("Row");
+				if (row >= 0 && row < parts.size() && parts.get(row).kind == CraneRigLayout.HOIST) {
+					ropes(row).addAll(CraneRopeLeg.loadAll(t.getList("Legs", Tag.TAG_COMPOUND)));
+				}
+			}
+		}
 		if (!assembled) {
 			servo = null;
 			return;

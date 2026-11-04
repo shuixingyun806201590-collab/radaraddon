@@ -484,7 +484,7 @@ check("rays >= HOIST_RAYS" in hb, "bounded rays per step")
 # ---- rendering ----
 check("slingRopes(be, n, pt, vc, ms.last().pose(), origin);" in REN and "if (top.y - bottom.y >= 0.02) {" in REN,
       "slings drawn for every hook level, also with the hoist rope fully in")
-sl = body(REN, "private static void slingRopes(")
+sl = body(REN, "static void slingRopes(net.minecraft.world.level.Level level")  # RIG-5: the shared overload, the old one hands over
 check("VsPhysics.pointToWorld(craft, leg.attach, true)" in sl and "toFrame(crane, w)" in sl and "directionToLocal(crane, g, true)" in sl,
       "craft point: its render transform to the world, then into the crane ship's frame; gravity likewise")
 check("p.getPosition(pt)" in sl and "#h" in sl, "a held rope runs to the holder's hand")

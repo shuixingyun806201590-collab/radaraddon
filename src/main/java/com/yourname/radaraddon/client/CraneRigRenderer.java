@@ -73,6 +73,32 @@ public final class CraneRigRenderer {
 		if (row.kind == CraneRigLayout.HOIST && row.parent >= 0 && row.parent < parts.size()) {
 			rope(part, row, parts.get(row.parent), base.boundPart(row.parent), level, pt, m, origin, buffers);
 		}
+		if (row.kind == CraneRigLayout.HOIST) {
+			net.minecraft.nbt.CompoundTag mine = slingEntry(base, part);
+			if (mine != null) {
+				// RIG-5: the hook's slings, drawn as the turret's (CraneCableRenderer micro-physics), from the hook's bowl
+				Vec3 eye = part.renderPoint(VecHelper.getCenterOf(BlockPos.ZERO)
+						.add(0.0, -com.yourname.radaraddon.crane.CraneRopeOps.HOOK_EYE_DOWN, 0.0), pt);
+				CraneCableRenderer.slingRopes(level, base.getBlockPos(), mine, eye, part.getUUID().toString(), pt,
+						buffers.getBuffer(RenderType.entityCutoutNoCull(CraneCableRenderer.CABLE)), m, origin);
+			}
+		}
+	}
+
+	/** RIG-5: this hook's entry {Hook, Legs, Holders} in the base's rope packet, or null. */
+	@Nullable
+	static net.minecraft.nbt.CompoundTag slingEntry(CraneBaseBlockEntity base, CranePartEntity hook) {
+		net.minecraft.nbt.ListTag sync = base.ropeSync();
+		if (sync == null) {
+			return null;
+		}
+		for (int i = 0; i < sync.size(); i++) {
+			net.minecraft.nbt.CompoundTag t = sync.getCompound(i);
+			if (t.hasUUID("Hook") && t.getUUID("Hook").equals(hook.getUUID())) {
+				return t;
+			}
+		}
+		return null;
 	}
 
 	/** The boom foot: one full lattice cell in the hinge block (this part's local origin), in this part's frame. */
@@ -146,6 +172,10 @@ public final class CraneRigRenderer {
 		}
 		if (parts.get(i).kind == CraneRigLayout.HOIST) {
 			box = box.expandTowards(0.0, base.jointValue(i) + 2.0, 0.0);
+			if (slingEntry(base, part) != null) {
+				// RIG-5 review 10: slings reach up to MAX_ROPE from the hook; a hook off screen keeps drawing them
+				box = box.inflate(com.yourname.radaraddon.crane.CraneRopeOps.MAX_ROPE);
+			}
 		}
 		return box;
 	}

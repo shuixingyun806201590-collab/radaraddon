@@ -59,6 +59,11 @@ public final class CraneRopeOps {
 
 	/** Right click on a crane hook block that belongs to {@code hookLevel} (CraneHookInteraction, server). */
 	public static void clickHook(ServerPlayer p, AbstractContraptionEntity hookLevel, BlockPos local) {
+		if (hookLevel instanceof com.yourname.radaraddon.crane.rig.CranePartEntity part) {
+			// RIG-5: a flat crane's hook part (never the C2 grab below)
+			clickRigHook(p, part);
+			return;
+		}
 		OrdinanceTelNestControl ctrl = OrdinanceTelNestOps.controlOf(hookLevel);
 		OrdinanceTelBlockEntity tel = OrdinanceTelNestOps.primaryOf(OrdinanceTelNestOps.rootOf(hookLevel));
 		if (ctrl == null || !ctrl.hoist() || tel == null) {
@@ -135,6 +140,10 @@ public final class CraneRopeOps {
 	}
 
 	private static void attach(ServerPlayer p, Level level, CraneRopeHold held, BlockPos clicked, Vec3 hit) {
+		if (level.getBlockEntity(held.telPos) instanceof com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity base) {
+			attachRig(p, level, held, base, clicked, hit);
+			return;
+		}
 		OrdinanceTelBlockEntity tel = level.getBlockEntity(held.telPos) instanceof OrdinanceTelBlockEntity t ? t : null;
 		Entity hook = level instanceof ServerLevel sl ? sl.getEntity(held.hookId) : null;
 		OrdinanceTelNestControl ctrl = OrdinanceTelNestOps.controlOf(hook);
@@ -203,6 +212,148 @@ public final class CraneRopeOps {
 		if (changed) {
 			tel.sendData();
 		}
+	}
+
+	// ---- RIG-5: the flat crane (crane base, hook = a CranePartEntity on a HOIST row) ------------------------------------
+
+	/** Right click on a flat crane's hook part: as clickHook, ropes kept on the crane base; no C2 grab. */
+	static void clickRigHook(ServerPlayer p, com.yourname.radaraddon.crane.rig.CranePartEntity part) {
+		Level level = p.level();
+		BlockPos owner = part.owner();
+		com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity base = owner != null && level.isLoaded(owner)
+				&& level.getBlockEntity(owner) instanceof com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity b && b.assembled() ? b : null;
+		int row = base == null ? -1 : base.rowOf(part.getUUID());
+		if (row < 0 || base.parts().get(row).kind != com.yourname.radaraddon.crane.rig.CraneRigLayout.HOIST) {
+			say(p, "not_rig_hook");
+			return;
+		}
+		List<CraneRopeLeg> ropes = base.ropes(row);
+		if (p.isShiftKeyDown()) {
+			if (!ropes.isEmpty()) {
+				base.releaseRopes(row);
+				say(p, "released");
+				base.ropesChanged("rope release");
+			} else {
+				say(p, "rig_no_grab");
+			}
+			return;
+		}
+		CraneRopeHold held = HELD.get(p.getUUID());
+		if (held != null && held.hookId.equals(part.getUUID())) {
+			HELD.remove(p.getUUID());
+			say(p, "back");
+			base.ropesChanged("rope back");
+			return;
+		}
+		if (ropes.size() + holders(part.getUUID()) >= MAX_LEGS) {
+			say(p, "full");
+			return;
+		}
+		HELD.put(p.getUUID(), new CraneRopeHold(base.getBlockPos(), part.getUUID()));
+		say(p, "take");
+		base.ropesChanged("rope take");
+	}
+
+	/** Holding a flat crane's rope, the player clicked {@code clicked}: hook it there (same checks as attach). */
+	private static void attachRig(ServerPlayer p, Level level, CraneRopeHold held,
+			com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity base, BlockPos clicked, Vec3 hit) {
+		Entity hook = level instanceof ServerLevel sl ? sl.getEntity(held.hookId) : null;
+		int row = base.rowOf(held.hookId);
+		if (hook == null || row < 0 || !base.assembled()) {
+			HELD.remove(p.getUUID());
+			say(p, "dropped");
+			return;
+		}
+		Object target = VsPhysics.shipAt(level, clicked);
+		if (target == null) {
+			say(p, "not_ship");
+			return;
+		}
+		Object crane = VsPhysics.shipAt(level, held.telPos);
+		long targetId = VsPhysics.shipId(target);
+		if (crane != null && VsPhysics.shipId(crane) == targetId) {
+			say(p, "own_ship");
+			return;
+		}
+		Vec3 hookW = hookWorld(level, held.telPos, hook);
+		Vec3 attachW = VsPhysics.pointToWorld(target, hit, false);
+		if (hookW == null || attachW == null) {
+			return;
+		}
+		double d = hookW.distanceTo(attachW);
+		if (d > MAX_ROPE) {
+			say(p, "too_far");
+			return;
+		}
+		List<CraneRopeLeg> ropes = base.ropes(row);
+		if (ropes.size() >= MAX_LEGS) {
+			HELD.remove(p.getUUID());
+			say(p, "full");
+			base.ropesChanged("rope full");
+			return;
+		}
+		ropes.add(new CraneRopeLeg(hit, Math.max(0.5, d), targetId));
+		HELD.remove(p.getUUID());
+		p.displayClientMessage(Component.translatable("message.radaraddon.crane_rope.attached", VsPhysics.shipName(target),
+				String.format("%.1f", Math.max(0.5, d))), true);
+		base.ropesChanged("rope attached to craft " + targetId + " length " + String.format(java.util.Locale.ROOT, "%.2f", Math.max(0.5, d)));
+	}
+
+	/**
+	 * Server, every 10 ticks of a crane base: drop held ropes of this crane's hooks (by the hook part's owner, not by
+	 * position) whose player left or walked off; {@code onChange} when any was dropped.
+	 */
+	public static void tickHeld(Level level, com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity base, Runnable onChange) {
+		if (level == null || level.isClientSide() || HELD.isEmpty() || !(level instanceof ServerLevel sl)) {
+			return;
+		}
+		boolean changed = false;
+		for (Map.Entry<UUID, CraneRopeHold> e : HELD.entrySet()) {
+			CraneRopeHold h = e.getValue();
+			Entity hook = sl.getEntity(h.hookId);
+			if (!(hook instanceof com.yourname.radaraddon.crane.rig.CranePartEntity part)
+					|| !base.getBlockPos().equals(part.owner())) {
+				continue;
+			}
+			Player p = level.getPlayerByUUID(e.getKey());
+			Vec3 hookW = hookWorld(level, base.getBlockPos(), hook);
+			if (p == null || hookW == null || p.position().distanceTo(hookW) > HOLD_RANGE) {
+				HELD.remove(e.getKey());
+				if (p instanceof ServerPlayer sp) {
+					say(sp, "dropped");
+				}
+				changed = true;
+			}
+		}
+		if (changed) {
+			onChange.run();
+		}
+	}
+
+	/** Client packet entries {Hook, Legs, Holders} for the given hooks (same format as the turret's TelHookRopes). */
+	public static ListTag writeSync(List<UUID> hooks, List<List<CraneRopeLeg>> legsPerHook) {
+		ListTag out = new ListTag();
+		for (int i = 0; i < hooks.size(); i++) {
+			UUID hook = hooks.get(i);
+			ListTag holders = new ListTag();
+			for (Map.Entry<UUID, CraneRopeHold> e : HELD.entrySet()) {
+				if (e.getValue().hookId.equals(hook)) {
+					CompoundTag h = new CompoundTag();
+					h.putUUID("P", e.getKey());
+					holders.add(h);
+				}
+			}
+			List<CraneRopeLeg> legs = legsPerHook.get(i);
+			if (legs.isEmpty() && holders.isEmpty()) {
+				continue;
+			}
+			CompoundTag t = new CompoundTag();
+			t.putUUID("Hook", hook);
+			t.put("Legs", CraneRopeLeg.saveAll(legs));
+			t.put("Holders", holders);
+			out.add(t);
+		}
+		return out;
 	}
 
 	@SubscribeEvent

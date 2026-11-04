@@ -1,0 +1,41 @@
+# TK-013 扁平吊机（吊机回转座 + 部件实体，PL-013 方案 A）
+
+- 状态：RIG-0～5 代码已推 `feat/crane-rig`，编译 / 实机待验｜首次：2026-11-04｜取代：TK-005 里的吊机段（旧 `ordinance_tel` 嵌套吊机仍可用，不再扩展）
+- 关键词：吊机回转座 crane_base 扁平吊机 CranePartEntity CraneRigLayout CraneRigKinematics CraneRigServo CraneRigDrive CraneRigProbe CraneRigLift 堵转 stall 吊索 LIFT
+- 牵涉模块：`crane/rig/*`、`client/CraneRigRenderer`、`client/CranePartRenderer`、`crane/CraneDriveBlockEntity`、`crane/CraneRopeOps`、`client/CraneCableRenderer`
+- 相关：[PL-013](../../docs/ai/plans/PL-013-crane-flat-rig-20261104.md)；任务卡 [RIG-0](../../docs/ai/tasks/2026-11-04-rig0-part-entity.md)、[RIG-1](../../docs/ai/tasks/2026-11-04-rig1-assembly.md)、[RIG-2](../../docs/ai/tasks/2026-11-04-rig2-joints.md)、[RIG-3](../../docs/ai/tasks/2026-11-04-rig3-kinetic.md)、[RIG-4](../../docs/ai/tasks/2026-11-04-rig4-probe.md)、[RIG-5](../../docs/ai/tasks/2026-11-04-rig5-lift.md)、[RIG-P](../../docs/ai/tasks/2026-11-04-rigp-probes.md)；旧架构 [TK-005](TK-005-nested-contraption.md)、[LIFT](../../docs/ai/tasks/2026-11-03-crane-lift.md)
+
+## 为什么换掉旧架构（LIFT 卡第 6 段）
+- 嵌套转台每一级都等上一级拆走方块后再搜世界；一块胶盖整台时，上一级把胶用掉了，下一级搜不到；装不出来不留痕迹。
+- 子级骑在父级上，姿态链、座位、拆装、同步层层叠加，伸缩"原地鬼畜"、钢索"像橡皮筋"都出在这里。
+- 用户要求：不拖 VS 物理帧（不新建船、不用 VS 关节），又要自由搭。
+
+## 架构
+- 回转座方块实体是唯一的 tick 源：部件表、关节伺服、运动学、驱动、探测、起吊都在它的 tick 里，服务端顺序为 `drive()` → `probe()` → 伺服步进 → 运动学 → 摆位 → 起吊。
+- 每个刚体部件是一个 `CranePartEntity`（Create 结构实体，单一四元数姿态），互不骑乘；部件每 tick 自己认领主人（任何加载顺序都成立）。
+- 两端都先 tick 实体、再 tick 方块实体，所以回转座在部件之后摆位，渲染不 20 Hz 抖。
+
+## 不变量（改代码不能破坏）
+1. **姿态**（RIG-0）：`anchor` = 转心格中心 − 0.5；`q` = 局部 → 世界、绕转心中心；碰撞、渲染、`applyRotation` 同一来源；只有单轴整 90° 才放拆回。
+2. **组装**（RIG-1）：搜索结构只取方块集，永不 `removeBlocksFromWorld` / `startMoving`；全部部件先捕获，再逐个移除；每个胶框喂给每个部件，由 Create 裁剪；胶实体最后丢弃；切分出错时世界不动。
+3. **伺服与同步**（RIG-2）：服务端唯一权威；客户端跑同一伺服，不乘 Create 速度系数，只在新包时比较，偏差超过 max(12° / 0.25 格, 速度 × 0.3 s) 才取服务端值；关节表走回转座自己的更新包，只在命令、动中每 40 tick、停下、组装、拆回时发；客户端 120 tick 收不到包就停步。
+4. **拆回**（RIG-2）：整台刚体绕回转座轴转到最近 90°，吊钩也一样（不按铅垂放）；用 `snapPose` 同时写上一刻姿态，Create 搬人用的是它。
+5. **驱动**（RIG-3）：`CraneRigDrive.apply` 幂等，同一转速不再下令；转向与同轴机械轴承一致（朝负方向的回转座取反）；传动控制座不向回转座送轴。
+6. **堵转**（RIG-4）：堵转做在伺服里（`stallAt` 截断目的地），**不改目标**。与 TK-005 旧规则"挡住就把目标改成当前值"相反：那样会和幂等驱动打架，每 tick 一抖一弹。按局部轴面探前沿、多关节累积探，每 20 tick 从 stallAt 复查。
+7. **起吊**（RIG-5）：物理线程一侧（`CraneLoadRegistry` / `CraneLoadStep` / `VsCraneLoadInducer` / `VsDeckInducer`）只认"载具 id + 吊钩 UUID"，不许为扁平吊机改；主线程一侧 `CraneRigLift` 复刻 `CraneLiftOps`，只换数据来源。**改 LIFT 主线程逻辑时两边一起改。** 吊钩放绳的"为什么挡"是一个谓词（先落地判断，再几何），初探与复查都调它。
+8. 不加通道、不加包；新存档键只追加（`CraneRigParts`、`CraneRigAssembled`、`CraneRigJoints`（含 `Sa` / `Sd`）、`CraneRigLegs`、部件行 `Up`、部件 `CraneRigOwner`）。
+
+## 无效试法
+- 旧嵌套架构下逐级修补（LIFT-1～3、FIX-1～3）：问题出在结构本身，修一处冒一处。
+- 堵转时改目标（旧 TK-005 做法）：与 RIG-3 幂等驱动冲突。
+- 按运动方向四舍五入判前沿：变幅时方向斜，会看错格、探不到方块前角（RIG-4 审查 1）。
+- 拆回按世界正下方放吊钩：墙装回转座转过后吊钩会落进臂里被打掉（RIG-2 审查 1）。
+
+## 回归保护
+`tools/ai/test_crane_rig.py`、`test_crane_rig_layout.py`、`test_crane_rig_assembly.py`、`test_crane_rig_kinematics.py`、`test_crane_rig_drive.py`、`test_crane_rig_probe.py`、`test_crane_rig_lift.py`（各带变异清单）；旧 `test_crane_lift.py`、`test_kinetic_drive.py` 保证旧路径不变。
+
+## 排查
+日志里找 `[crane-rig]`（RIG-P）：`assemble` / `disassemble` / `joints` / `drive` / `stall` / `clear` / `rope` / `lift`；客户端日志看 `resync`、`render`。
+
+## 复发记录
+（实机验证后补）

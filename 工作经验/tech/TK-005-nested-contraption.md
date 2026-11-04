@@ -85,6 +85,7 @@
 - （11-03）`bakeFacing` 转方块的同时必须转 `stabilizedSubContraptions`；停放前 `stashServo` 把子级限位/慢速写回宿主方块表。
 
 ## 伸缩臂平移级（11-03，PL-011 / [BOOM-1](../../docs/ai/tasks/2026-11-03-telescopic-boom.md)）
+- 扁平吊机（吊机回转座，PL-013）见 [TK-013](TK-013-crane-flat-rig.md)：本卡的吊机段（伸缩、变幅、吊钩、驱动、阻挡探测）只对旧 `ordinance_tel` 吊机成立；扁平吊机堵转不改目标。
 
 - 树里第四种挂点 `KIND_BOOM`：同向一排 `telescopic_boom`（≤16 节）只有 TIP 节是挂点，切面 = 伸出方向。下一级是 null 轴 `ControlledContraptionEntity`，`angle` = 伸出格数 0..N；`nestSeat` 在宿主帧沿伸出方向偏移，旋转链不变（null 轴取父级旋转）。
 - 不变量：

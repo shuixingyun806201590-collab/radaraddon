@@ -233,15 +233,23 @@ public final class CraneCableRenderer {
 		if (mine == null) {
 			return;
 		}
-		net.minecraft.world.level.Level level = be.getLevel();
-		Object crane = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, be.getBlockPos());
 		Vec3 eye = hook.toGlobalVector(VecHelper.getCenterOf(BlockPos.ZERO).add(0.0, -CraneRopeOps.HOOK_EYE_DOWN, 0.0), pt);
+		slingRopes(be.getLevel(), be.getBlockPos(), mine, eye, hook.getUUID().toString(), pt, vc, m, origin);
+	}
+
+	/**
+	 * The slings of one hook from its sync entry {@code mine} ({Hook, Legs, Holders}, CraneRopeOps.writeSync), starting at
+	 * {@code eye} in the crane's frame (world, or the shipyard of the crane's ship at {@code cranePos}). Shared by the
+	 * turret hook levels and (RIG-5) the flat crane's hook parts (CraneRigRenderer).
+	 */
+	static void slingRopes(net.minecraft.world.level.Level level, BlockPos cranePos, net.minecraft.nbt.CompoundTag mine, Vec3 eye,
+			String key, float pt, VertexConsumer vc, Matrix4f m, Vec3 origin) {
+		Object crane = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, cranePos);
 		Vec3 g = new Vec3(0, -1, 0);
 		if (crane != null) {
 			Vec3 gl = com.yourname.radaraddon.vs2.VsPhysics.directionToLocal(crane, g, true);
 			g = gl == null || gl.lengthSqr() < 1.0E-6 ? g : gl.normalize();
 		}
-		String key = hook.getUUID().toString();
 		java.util.List<CraneRopeLeg> legs = CraneRopeLeg.loadAll(mine.getList("Legs", net.minecraft.nbt.Tag.TAG_COMPOUND));
 		for (int i = 0; i < legs.size(); i++) {
 			CraneRopeLeg leg = legs.get(i);
@@ -249,7 +257,7 @@ public final class CraneCableRenderer {
 			Vec3 w = craft == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(craft, leg.attach, true);
 			Vec3 end = toFrame(crane, w);
 			if (end != null) {
-				drawSling(key + "#" + i, eye, end, g, leg.length, true, be, vc, m, origin);
+				drawSling(key + "#" + i, eye, end, g, leg.length, true, level, vc, m, origin);
 			}
 		}
 		net.minecraft.nbt.ListTag holders = mine.getList("Holders", net.minecraft.nbt.Tag.TAG_COMPOUND);
@@ -264,7 +272,7 @@ public final class CraneCableRenderer {
 			Vec3 end = toFrame(crane, hand);
 			if (end != null) {
 				// a held rope is paid out a little longer than the gap: it hangs between hook and hand
-				drawSling(key + "#h" + h.getUUID("P"), eye, end, g, eye.distanceTo(end) * 1.08 + 0.4, false, be, vc, m, origin);
+				drawSling(key + "#h" + h.getUUID("P"), eye, end, g, eye.distanceTo(end) * 1.08 + 0.4, false, level, vc, m, origin);
 			}
 		}
 		pruneSims();
@@ -278,8 +286,8 @@ public final class CraneCableRenderer {
 		return crane == null ? world : com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(crane, world, true);
 	}
 
-	private static void drawSling(String key, Vec3 a, Vec3 b, Vec3 g, double length, boolean hooked, OrdinanceTelBlockEntity be,
-			VertexConsumer vc, Matrix4f m, Vec3 origin) {
+	private static void drawSling(String key, Vec3 a, Vec3 b, Vec3 g, double length, boolean hooked,
+			net.minecraft.world.level.Level level, VertexConsumer vc, Matrix4f m, Vec3 origin) {
 		CraneRopeSim sim = SIMS.computeIfAbsent(key, k -> new CraneRopeSim(SLING_NODES));
 		long now = System.nanoTime();
 		long[] seen = SIM_SEEN.computeIfAbsent(key, k -> new long[] {now});
@@ -289,7 +297,7 @@ public final class CraneCableRenderer {
 		for (int i = 0; i < sim.nodes() - 1; i++) {
 			Vec3 p0 = new Vec3(sim.x(i), sim.y(i), sim.z(i));
 			Vec3 p1 = new Vec3(sim.x(i + 1), sim.y(i + 1), sim.z(i + 1));
-			cable(vc, m, be, p0, p1, origin, hooked && i == sim.nodes() - 2 ? SOCKET_B : 0);
+			cable(vc, m, level, p0, p1, origin, hooked && i == sim.nodes() - 2 ? SOCKET_B : 0);
 		}
 	}
 

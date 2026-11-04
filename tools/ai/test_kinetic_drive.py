@@ -188,7 +188,7 @@ check("channel() == CraneDriveChannel.HOIST" in rs and "CraneLiftOps.liftedMass(
       and "KineticDriveMath.driveStress(load)" in rs and "getOrCreateNetwork().updateStressFor(this, next);" in rs
       and "0.05F * Math.max(stressImpact" in rs and "OrdinanceTelNestOps.warnDrive(t);" in rs,
       "LIFT-3: hoist channel stress follows the load; network told only on a change over 5%")
-check("--stressCooldown <= 0" in tk and "refreshStress(tel);" in tk and tk.index("refreshStress(tel);") < tk.index("float rpm = getSpeed();"),
+check("--stressCooldown <= 0" in tk and "refreshStress(tel, base);" in tk and tk.index("refreshStress(tel, base);") < tk.index("float rpm = getSpeed();"),  # RIG-5: + the crane base
       "stress refreshed once a second, also while the shaft stands")
 check("if (ch == CraneDriveChannel.TURRET) {\n\t\t\t\t// the turret itself turns too" in tk and "tel.driveTurret(rpm);" in tk,
       "turret channel turns the main turret too (any side, no shaft into it)")
