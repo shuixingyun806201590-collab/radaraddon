@@ -62,6 +62,8 @@ public final class GroundTacRules {
 	// ---- shoot and scoot ----
 	public int scootShots = 3;
 	public double scootMin = 25.0, scootMax = 70.0;
+	/** GV-18: farthest approach spot (straight line, m) a scoot takes when no spot on the scoot rings has a gun line; further = close in. */
+	public double scootApproachMax = 1000.0;
 	/** Firing-position search: ring radii and bearings, travel penalty per metre, hull-down bonus, elevation bonus per metre. */
 	public double[] searchRadii = {0.0, 12.0, 25.0, 40.0, 60.0, 85.0};
 	public int searchBearings = 12;

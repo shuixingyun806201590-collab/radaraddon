@@ -298,7 +298,10 @@ public final class GroundPlanner {
 				// GV-11: badly hurt and no hull-down spot: stay where the threat cannot see us, gun on it
 				hide(m, o, now, "受伤，等车体掩蔽射击位再战，目标 " + Math.round(r) + " m");
 				return;
-			} else if (firePos.approach(sight, drv, p.x, p.z, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, avoidX, avoidZ, avoidR)) {
+			} else if (firePos.approach(sight, drv, p.x, p.z, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, avoidX, avoidZ, avoidR)
+					// GV-18: a scoot goes to a spot near by, not round the block: an approach spot 120–230 m off took the hull out of the fight
+					// for 30 s (bench mir_urban); none near → close in along the line instead (below)
+					&& !(scoot && Math.hypot(firePos.bestX - p.x, firePos.bestZ - p.z) > rules.scootApproachMax)) {
 				// GV-12 approach to engage: no gun line from round here — go where one runs to the target (urban: into its street), and fight.
 				// A scoot that lands here is still a scoot, driven all the way: stopped "at first sight" it never left its spot and the next
 				// search closed in again (bench tac_urban_duel: 25 m deeper into the enemy's street after each hit, last shots at 31–33 m)

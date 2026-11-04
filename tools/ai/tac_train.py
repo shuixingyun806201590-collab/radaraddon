@@ -28,6 +28,9 @@ import test_ground_tac as tac  # noqa: E402
 DUELS = [f"tac_{k}_{d}_s{s}" for d in ("open", "ridge", "urban") for k in ("duel", "hard") for s in (1, 2, 3)]
 # --seeds 9: the bench's --train adds enemy gunner seeds 4..9 (54 duels)
 DUELS9 = [f"tac_{k}_{d}_s{s}" for d in ("open", "ridge", "urban") for k in ("duel", "hard") for s in range(1, 10)]
+# GV-18 AI-vs-AI duels (--train: seeds 1..9, each also with the sides swapped = 54)
+MIR9 = [f"mir_{d}_{v}{s}" for d in ("open", "ridge", "urban") for v in ("s", "x") for s in range(1, 10)]
+MIR_LIMIT = 180.0
 
 # 扫描表：(名字, 覆盖) —— 第一行空覆盖 = 现行默认（基线）。GV-17 默认 = 第五轮选定、第六轮复核（任务卡第 5 段）；要比"不开"用 moveFire=false
 SWEEP = [("baseline", "")] + [
@@ -72,6 +75,12 @@ SWEEP6 = [("baseline", ""), ("off", "moveFire=false"), ("weaveHp0.4", "weaveHp=0
           ("leg40", "moveLegMax=40")]
 
 
+# GV-18 第一轮（AI 对 AI，用户 11-04 "对峙时间太久了 两边就纯蹲坑 … ai要学会主动出击"）：逐项放宽现有的"保守"参数
+SWEEP_M1 = [("baseline", ""), ("fireMin8", "fireMin=8"), ("scoot80", "scootApproachMax=80"), ("breakHp0.2", "breakHp=0.2"),
+            ("breakHold60", "breakHold=60"), ("lost60", "lostAfter=60"),
+            ("all", "fireMin=8;scootApproachMax=80;breakHp=0.2;breakHold=60;lostAfter=60")]
+
+
 def compile_bench(folder: Path):
     stub = folder / "stub/net/minecraft/world/phys"
     stub.mkdir(parents=True, exist_ok=True)
@@ -85,10 +94,10 @@ def compile_bench(folder: Path):
     return out
 
 
-def run(out: Path, rules: str, scen=DUELS):
+def run(out: Path, rules: str, scen=DUELS, rules_b=None):
     java = shutil.which("java")
     cmd = [java, "-cp", str(out), "GroundTacBench", "scenarios", ",".join(scen)] + ([f"--rules={rules}"] if rules else []) \
-        + (["--train"] if len(scen) > len(DUELS) else [])
+        + ([f"--rulesB={rules_b}"] if rules_b else []) + (["--train"] if len(scen) > len(DUELS) else [])
     r = subprocess.run(cmd, check=True, capture_output=True, text=True)
     metrics, _ = chain.parse(r.stdout)
     return metrics
@@ -117,6 +126,50 @@ def summary(metrics, scen=DUELS):
             "shots": shots, "movingShots": mshots, "move": avg(move), "weaves": weaves}
 
 
+def mirror_summary(vs, mm, scen=MIR9):
+    """GV-18: vs = team 1 with the candidate rules against team 2 with the defaults (sides swapped in the x runs); mm = both sides the
+    candidate. Wins / losses / draws of the candidate; in mm how long a fight lasts from contact (a draw counts to the time limit), the
+    longest stretch nobody fired, the share of the fight both stood still, and the draws."""
+    w = l = d = 0
+    for s in scen:
+        o = vs.get(s, {}).get("outcome", 0)
+        w += o > 0
+        l += o < 0
+        d += o == 0
+    fight, quiet, still, draws = [], [], [], 0
+    for s in scen:
+        m = mm.get(s, {})
+        c = m.get("contactT", -1)
+        if c < 0:
+            draws += 1
+            fight.append(MIR_LIMIT)
+            continue
+        e = m.get("endT", -1)
+        if e < 0:
+            draws += 1
+        fight.append((e if e >= 0 else MIR_LIMIT) - c)
+        quiet.append(m.get("quietMax", 0))
+        if m.get("stillFrac", -1) >= 0:
+            still.append(m["stillFrac"])
+    avg = lambda xs: sum(xs) / len(xs) if xs else float("nan")  # noqa: E731
+    return {"win": w, "loss": l, "draw": d, "fight": avg(fight), "quiet": avg(quiet), "quietWorst": max(quiet) if quiet else float("nan"),
+            "still": avg(still), "mdraws": draws}
+
+
+def mirror_score(s):
+    """越大越好：先不比默认差（胜 − 负），再交战时间短、空档短。"""
+    return (min(0, s["win"] - s["loss"]), -s["fight"] - s["quiet"])
+
+
+def mirror_table(rows):
+    head = "| 组合 | 对默认 胜 | 负 | 平 | 双方同参数：交战时长 s | 最长空档均值 s | 最长空档最坏 s | 都站着 | 不分胜负 |"
+    out = [head, "|" + "---|" * 10]
+    for name, s in rows:
+        out.append(f"| {name} | {s['win']} | {s['loss']} | {s['draw']} | {s['fight']:.1f} | {s['quiet']:.1f} | {s['quietWorst']:.1f} | "
+                   f"{s['still']:.0%} | {s['mdraws']} |")
+    return "\n".join(out)
+
+
 def score(s):
     """越大越好：先胜负差，再少挨打，再快击毁。"""
     return (s["win"] - s["loss"], -s["taken"], -(s["killT"] if s["killT"] == s["killT"] else 999))
@@ -138,9 +191,13 @@ def main(argv=None) -> int:
     ap.add_argument("--jobs", type=int, default=2, help="同时跑几组（每组台架自己按核数并行场景）")
     ap.add_argument("--seeds", type=int, default=3, choices=(3, 9), help="每种对战的敌炮手种子数（9 = 54 场）")
     ap.add_argument("--detail", action="store_true", help="另列每组每场的胜负")
-    ap.add_argument("--sweep", choices=("v1", "v2", "v3", "v4", "v5", "v6"), default="v1", help="内置扫描表")
+    ap.add_argument("--sweep", choices=("v1", "v2", "v3", "v4", "v5", "v6", "m1"), default="v1", help="内置扫描表（m* = GV-18 AI 对 AI）")
+    ap.add_argument("--mirror", action="store_true", help="GV-18：AI 对 AI 对战（54 场 × 两种对局）")
     a = ap.parse_args(argv)
-    sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else {"v1": SWEEP, "v2": SWEEP2, "v3": SWEEP3, "v4": SWEEP4, "v5": SWEEP5, "v6": SWEEP6}[a.sweep]
+    sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else {"v1": SWEEP, "v2": SWEEP2, "v3": SWEEP3, "v4": SWEEP4, "v5": SWEEP5, "v6": SWEEP6,
+                                                                          "m1": SWEEP_M1}[a.sweep]
+    if a.mirror or a.sweep.startswith("m"):
+        return main_mirror(sweep, a)
     scen = DUELS9 if a.seeds == 9 else DUELS
     with tempfile.TemporaryDirectory(prefix="gv17-train-") as tmp:
         out = compile_bench(Path(tmp))
@@ -152,6 +209,26 @@ def main(argv=None) -> int:
     if a.detail:
         lost = {n: [s for s in scen if m.get(s, {}).get("outcome", 0) < 0] for n, m in raw}
         text += "\n\n" + "\n".join(f"- {n}: 负 {', '.join(v) if v else '无'}" for n, v in lost.items())
+    print(text)
+    print("best:", rows[0][0])
+    if a.md:
+        Path(a.md).write_text(text + "\n", encoding="utf-8")
+    return 0
+
+
+def main_mirror(sweep, a) -> int:
+    with tempfile.TemporaryDirectory(prefix="gv18-train-") as tmp:
+        out = compile_bench(Path(tmp))
+        jobs = []
+        for _, r in sweep:
+            jobs.append((r, ""))      # candidate (team 1) vs defaults (team 2)
+            if r:
+                jobs.append((r, r))   # both sides the candidate
+        with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
+            got = dict(zip(jobs, ex.map(lambda j: run(out, j[0], MIR9, j[1] or None), jobs)))
+    res = [(n, mirror_summary(got[(r, "")], got[(r, r)] if r else got[(r, "")])) for n, r in sweep]
+    rows = sorted(res, key=lambda r: mirror_score(r[1]), reverse=True)
+    text = mirror_table(rows)
     print(text)
     print("best:", rows[0][0])
     if a.md:
