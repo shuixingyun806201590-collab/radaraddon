@@ -40,7 +40,7 @@
 - 游戏内（交整合卡）：远距（>3 km，跨未加载区块）海上锁船发 ONIKS/Kh-35U/Kh-32，带探针 1.1.6：aim_watch 不出现 TARGET_POINT_RESET，`[MissileRadarAim]` ship# 全程不变；近距 P-800 俯冲照旧。
 
 ## 5 自检
-- [x] 已推送 `fix/onx-target-point`（提交号见第 6 段）
+- [x] 已推送 `fix/onx-target-point`@d28023ad（代码），卡片补提交在其后
 - [ ] 编译：本容器没有 gradle/MC 依赖，**未编译**；改过的文件做了 javac 语法检查，没有语法错误（符号缺失不算）
 - [x] 新测试 PASS；基线 FAIL（7 项）
 - [x] 回归 10 项 PASS。`test_fleet_guidance`（替身缺 S25OPhysics）、`test_fleet_runtime`（JOML 路径写死 C:/）、`test_fleet_catalog` 在基线上就失败，跟本卡无关
