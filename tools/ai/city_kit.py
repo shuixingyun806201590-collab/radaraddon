@@ -416,9 +416,10 @@ def gable_roof(L, st, W, D, eave, z0=1, z1=None, roof=None, ridge_cap=True):
     roof = roof or st.roof
     z1 = D - 1 if z1 is None else z1
     half = (W - 1) / 2.0
+    lift = 1 if W <= 4 else 0       # CITY-18: with the ridge course closed a 4-wide attic kept one block of headroom; one higher
 
     def h(x):
-        return eave + 2 * int(min(x, W - 1 - x))
+        return eave + lift + 2 * int(min(x, W - 1 - x))
     for x in range(W):
         top = h(x)
         for z in range(z0, z1 + 1):

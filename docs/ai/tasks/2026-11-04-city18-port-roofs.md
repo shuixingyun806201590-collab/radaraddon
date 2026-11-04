@@ -45,7 +45,7 @@
   - 5×5 钟楼：四面钟盘画出指针，铜穹顶，金顶。
 - **红窗板商人屋**：`gabled(red=True)` ×6。
 - **屋顶修复**：
-  - 四处坡顶的屋脊列也放 top-1 整块：`gable_roof`、cornice_house、`warehouse_big`、教堂中殿；
+  - 四处坡顶的屋脊列也放 top-1 整块：`gable_roof`、cornice_house、`warehouse_big`、教堂中殿；宽 ≤4 的 `gable_roof` 整体抬高一格，阁楼留 2 格净高；
   - `fix_flights` 不挖上方一两格就见天的木板；
   - 补上：公寓前山墙和后墙檐下、邮局和市政厅檐下侧墙、工厂锯齿顶下的后墙、教堂门廊顶和门头、白楼/邮局/市政厅/码头仓库的门头。
 - **漏缝门** `city_kit.leaks()`，写进 `validate()`：
