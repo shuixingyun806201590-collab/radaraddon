@@ -100,6 +100,13 @@ public final class MunitionDisplay {
     public static boolean tracked(UUID id) {
         return ensureWorld() && (TRACKS.containsKey(id) || HELD_ENTITIES.containsKey(id));
     }
+    /** WCAM-1: this UUID already has a detached far model drawn here (virtual, no native entity), so the weapon camera must not add one. */
+    public static boolean drawsDetached(UUID id) {
+        if (!ensureWorld()) return false;
+        MunitionDisplayTrack track = TRACKS.get(id);
+        return track != null && track.current.virtual() && actual(track) == null
+                && world.getGameTime() - track.receivedTick <= 60;
+    }
     private static double sampleTime(float partialTick) {
         // Per-track delay is subtracted by the caller (MunitionDisplayTrack.delay).
         return CLOCK.set ? CLOCK.at(partialTick) : serverTick + (world.getGameTime() - clientReceivedTick) + partialTick;

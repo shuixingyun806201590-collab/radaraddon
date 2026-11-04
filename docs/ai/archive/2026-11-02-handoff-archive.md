@@ -12,3 +12,4 @@
 - 11-04 IFF-1 为腾预算移出原文：吊舱：[G1–G6](docs/ai/tasks/2026-10-14-eo-tgp-feel-grok.md) 已合 main，运行待验。
 - （最近结果，11-03 移出）10-29 Claude：[AR-ANT](docs/ai/tasks/2026-10-29-ar-ant.md)协议372+[DIM-1](docs/ai/tasks/2026-10-29-dim1-campaign-dimension.md)+舰船提前量×20+[BAL1](docs/ai/tasks/2026-10-29-bal1-player-missile-feel.md)玩家弹命中,已合,待验
 - 11-03 Claude：[CITY-15](../tasks/2026-11-03-city15-interiors-trees.md)残树/门/楼梯/内饰+RD-7，feat/city7-rotterdam-facades 已推，离线过、实机待验
+- `cr-rework-half`：C1/C2/C3/C10(3/4/6)/C7 审查通过，已进整合分支 `integrate-20261014`；[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md) 部分通过。运行待验。
