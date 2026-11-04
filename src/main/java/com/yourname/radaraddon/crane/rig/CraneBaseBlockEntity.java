@@ -479,9 +479,17 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
-		CraneRigAssembler.Outcome o = assembled
-				? CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), false)
-				: CraneRigAssembler.assemble(sl, worldPosition, facing());
+		CraneRigAssembler.Outcome o;
+		try {
+			o = assembled
+					? CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), false)
+					: CraneRigAssembler.assemble(sl, worldPosition, facing());
+		} catch (RuntimeException e) {
+			// a bug in the assembler must not take the whole server down from this tick (11-04 crash); logged in full
+			// (ERROR, with the stack) and reported as a failure - the bug itself is fixed where it is
+			CraneRigProbeLog.error(worldPosition, assembled ? "putting back" : "assembly", e);
+			o = new CraneRigAssembler.Outcome(null, CraneRigAssembler.msg("internal_error"));
+		}
 		// the failure stays on the block for Create's goggles, as on a bearing (cleared by the next success)
 		lastException = o.ok() ? null : new com.simibubi.create.content.contraptions.AssemblyException(o.message());
 		if (o.ok()) {

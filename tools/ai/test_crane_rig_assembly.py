@@ -104,6 +104,11 @@ use = body(BLOCK, "public InteractionResult use(")
 check("if (!player.getItemInHand(hand).isEmpty()) {" in use and use.find("return InteractionResult.PASS;") < use.find("withBlockEntityDo(")
       and '"message.radaraddon.crane_base.empty_hand"' in use, "empty hand only; with something else in hand a hint, then PASS (11-04)")
 check("player.displayClientMessage(o.message(), false);" in BE, "outcome in the chat (11-04: the action bar line was missed)")
+tg = body(BE, "public void toggle(@Nullable ServerPlayer player)")
+check(0 <= tg.find("try {") < tg.find("CraneRigAssembler.assemble(sl, worldPosition, facing());") < tg.find("} catch (RuntimeException e) {")
+      and "CraneRigProbeLog.error(worldPosition," in tg and 'CraneRigAssembler.msg("internal_error")' in tg
+      and "LOG.error(" in body((J / "crane/rig/CraneRigProbeLog.java").read_text(encoding="utf-8"), "public static void error("),
+      "an assembler throw is logged in full (ERROR, always) and reported, not a server crash (11-04)")
 # ---- 11-04 study of Create's bearing / CBC's cannon mount: the same assembly pattern ----
 check("if (!player.mayBuild()) {" in use and "if (player.isShiftKeyDown()) {" in use and "be.requestToggle(sp)" in use
       and "be.toggle(" not in use, "right click as Create's bearing: building rights, sneak passes, assembled on the next tick")

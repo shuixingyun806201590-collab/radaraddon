@@ -2524,6 +2524,7 @@
   "message.radaraddon.crane_base.too_many_parts": "关节太多：最多 %s 个部件",
   "message.radaraddon.crane_base.parts_missing": "有吊机部件所在的区块没加载，先走近再拆：%s",
   "message.radaraddon.crane_base.assembled_root_only": "只组装到 %s 个方块，没找到变幅铰座、伸缩臂端或吊钩：整台吊机要用强力胶粘起来（没粘上的方块不会被带上）。再空手右键拆回",
+  "message.radaraddon.crane_base.internal_error": "吊机组装 / 拆回出错了：已写进日志（[crane-rig] … threw），请把日志发给作者",
   "message.radaraddon.crane_base.empty_hand": "吊机回转座：空手右键或正面给红石信号组装 / 拆回",
   "radaraddon.direction.up": "上",
   "radaraddon.direction.down": "下",

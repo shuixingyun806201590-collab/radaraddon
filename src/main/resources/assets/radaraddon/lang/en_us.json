@@ -2462,6 +2462,7 @@
   "message.radaraddon.crane_base.too_many_parts": "Too many joints: at most %s parts",
   "message.radaraddon.crane_base.parts_missing": "Some crane parts are in unloaded chunks, come closer first: %s",
   "message.radaraddon.crane_base.assembled_root_only": "Only %s blocks taken and no luff hinge, boom tip or hook found: glue the whole crane with super glue (unglued blocks stay behind). Empty-hand right click again to put it back",
+  "message.radaraddon.crane_base.internal_error": "Crane assembly / putting back failed with an error: it is in the log ([crane-rig] ... threw), please send the log",
   "message.radaraddon.crane_base.empty_hand": "Crane base: right click with an empty hand, or power its front with redstone, to assemble / put back",
   "radaraddon.direction.up": "up",
   "radaraddon.direction.down": "down",
