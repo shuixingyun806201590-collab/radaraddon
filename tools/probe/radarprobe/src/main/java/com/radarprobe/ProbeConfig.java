@@ -36,6 +36,8 @@ public final class ProbeConfig {
 	/** FW-1: per-tick distance of a round to its VS target ship near the end (fuze_watch lines). */
 	public static volatile boolean fuzeWatch = true;
 	public static volatile double fuzeWatchRadius = 64.0;
+	/** CS-1: follow campaign logical shots (campaign_shot lines). */
+	public static volatile boolean campaignWatch = true;
 
 	private ProbeConfig() {}
 
@@ -72,6 +74,8 @@ public final class ProbeConfig {
 		hotfixIrSamBlind = bool(p, "hotfixIrSamBlind", hotfixIrSamBlind);
 		ProbeHotfixIr.on = enabled && hotfixIrSamBlind;
 		fuzeWatch = bool(p, "fuzeWatch", fuzeWatch);
+		campaignWatch = bool(p, "campaignWatch", campaignWatch);
+		ProbeCampaign.on = enabled && campaignWatch;
 		fuzeWatchRadius = Math.max(8, num(p, "fuzeWatchRadius", (long) fuzeWatchRadius));
 		p.setProperty("enabled", String.valueOf(enabled));
 		p.setProperty("namespaces", String.join(",", namespaces.stream().sorted().toList()));
@@ -85,6 +89,7 @@ public final class ProbeConfig {
 		p.setProperty("hotfixBlastPoint", String.valueOf(hotfixBlastPoint));
 		p.setProperty("hotfixIrSamBlind", String.valueOf(hotfixIrSamBlind));
 		p.setProperty("fuzeWatch", String.valueOf(fuzeWatch));
+		p.setProperty("campaignWatch", String.valueOf(campaignWatch));
 		p.setProperty("fuzeWatchRadius", String.valueOf((long) fuzeWatchRadius));
 		try (OutputStream out = Files.newOutputStream(f)) {
 			p.store(out, "Radar Probe (server only). Restart the server after editing.");
@@ -109,6 +114,6 @@ public final class ProbeConfig {
 
 	static String describe() {
 		return "enabled=" + enabled + " namespaces=" + Arrays.toString(namespaces.toArray()) + " allProjectiles=" + allProjectiles
-				+ " trackEvery=" + trackEvery + " nearRadius=" + nearRadius + " hpAfterTicks=" + hpAfterTicks + " tapLog=" + tapLog + " hotfixBlastPoint=" + hotfixBlastPoint + " hotfixIrSamBlind=" + hotfixIrSamBlind + " fuzeWatch=" + fuzeWatch + "/" + fuzeWatchRadius;
+				+ " trackEvery=" + trackEvery + " nearRadius=" + nearRadius + " hpAfterTicks=" + hpAfterTicks + " tapLog=" + tapLog + " hotfixBlastPoint=" + hotfixBlastPoint + " hotfixIrSamBlind=" + hotfixIrSamBlind + " fuzeWatch=" + fuzeWatch + "/" + fuzeWatchRadius + " campaignWatch=" + campaignWatch;
 	}
 }

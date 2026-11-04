@@ -43,6 +43,16 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
  */
 public final class ProbeEvents {
 	private static final Map<UUID, ProbeTrack> TRACKS = new HashMap<>();
+	/** 1.1.7: removed rounds wait ENDING_TICKS before their end line: Early Warning discards a missile and then starts its
+	 *  explosion in the same tick (11-04: closemissile radar_blew=1b, DestructionExplosion on ship 1925, but starts=0 ->
+	 *  PASS_NO_BURST / SILENT_END). Explosions / hurts of a round in this window still count. */
+	private static final Map<UUID, ProbeTrack> ENDING = new HashMap<>();
+	static final int ENDING_TICKS = 2;
+
+	private static ProbeTrack lookup(UUID id) {
+		ProbeTrack t = TRACKS.get(id);
+		return t != null ? t : ENDING.get(id);
+	}
 	private static final Map<Object, Boolean> PRE_CANCEL = new java.util.IdentityHashMap<>();
 	private static final ArrayDeque<double[]> BURSTS = new ArrayDeque<>(); // x,y,z,tick
 	private static final List<long[]> HP_DUE = new ArrayList<>();          // shipId, dueTick, before*1e6, levelIdx
@@ -106,9 +116,20 @@ public final class ProbeEvents {
 		if (!(event.getLevel() instanceof ServerLevel level)) return;
 		ProbeTrack t = TRACKS.remove(event.getEntity().getUUID());
 		if (t == null) return;
-		Entity e = event.getEntity();
-		Entity.RemovalReason why = e.getRemovalReason();
-		Vec3 p = e.position();
+		t.endEntity = event.getEntity();
+		t.endWhy = t.endEntity.getRemovalReason();
+		t.endLevel = level;
+		t.endTick = tick;
+		t.endPos = t.endEntity.position();
+		ENDING.put(t.uuid, t);
+	}
+
+	private static void finish(ProbeTrack t) {
+		ServerLevel level = t.endLevel;
+		Entity e = t.endEntity;
+		Entity.RemovalReason why = t.endWhy;
+		Vec3 p = t.endPos;
+		t.campaignTransfer = e.getPersistentData().getBoolean("CampaignTransfer");
 		t.ciwsHits = Math.max(t.ciwsHits, e.getPersistentData().getInt("radar_ciws_hits"));
 		Json j = Json.of("end").n("t", tick).s("dim", dim(level)).s("type", t.type).n("id", t.id).s("uuid", t.uuid.toString())
 				.n("age", e.tickCount).n("ticksTracked", tick - t.spawnTick).s("reason", why == null ? "none" : why.name())
@@ -127,6 +148,15 @@ public final class ProbeEvents {
 	public static void tick(TickEvent.ServerTickEvent event) {
 		if (event.phase != TickEvent.Phase.END) return;
 		tick++;
+		if (!ENDING.isEmpty()) {
+			for (Iterator<ProbeTrack> it = ENDING.values().iterator(); it.hasNext(); ) {
+				ProbeTrack t = it.next();
+				if (tick - t.endTick < ENDING_TICKS) continue;
+				it.remove();
+				finish(t);
+			}
+		}
+		ProbeCampaign.tick(tick);
 		for (Iterator<ProbeTrack> it = TRACKS.values().iterator(); it.hasNext(); ) {
 			ProbeTrack t = it.next();
 			Entity e = t.entity;
@@ -170,6 +200,8 @@ public final class ProbeEvents {
 	}
 
 	static void endAll(String reason) {
+		for (ProbeTrack t : new java.util.ArrayList<>(ENDING.values())) finish(t);
+		ENDING.clear();
 		for (ProbeTrack t : TRACKS.values()) {
 			ProbeWriter.emit(Json.of("end").n("t", tick).s("type", t.type).n("id", t.id).s("uuid", t.uuid.toString())
 					.s("reason", reason).s("verdict", "SERVER_STOP").n("impacts", t.impacts).n("starts", t.starts));
@@ -233,7 +265,7 @@ public final class ProbeEvents {
 		if (!(event.getLevel() instanceof ServerLevel level)) return;
 		Explosion ex = event.getExplosion();
 		Entity src = exploder(ex);
-		ProbeTrack t = src == null ? null : TRACKS.get(src.getUUID());
+		ProbeTrack t = src == null ? null : lookup(src.getUUID());
 		if (src != null && t == null && !wanted(src)) return; // somebody else's explosion (TNT, creeper...)
 		Vec3 at = ex.getPosition();
 		boolean cancelled = event.isCanceled();
@@ -261,7 +293,7 @@ public final class ProbeEvents {
 		if (!(event.getLevel() instanceof ServerLevel level)) return;
 		Explosion ex = event.getExplosion();
 		Entity src = exploder(ex);
-		ProbeTrack t = src == null ? null : TRACKS.get(src.getUUID());
+		ProbeTrack t = src == null ? null : lookup(src.getUUID());
 		if (src != null && t == null && !wanted(src)) return;
 		int blocks = event.getAffectedBlocks().size();
 		int ents = event.getAffectedEntities().size();
@@ -286,7 +318,7 @@ public final class ProbeEvents {
 		if (pre == null) return;
 		DamageSource s = event.getSource();
 		Entity direct = s.getDirectEntity();
-		ProbeTrack t = direct == null ? null : TRACKS.get(direct.getUUID());
+		ProbeTrack t = direct == null ? null : lookup(direct.getUUID());
 		if (t != null && !event.isCanceled()) {
 			t.hurts++;
 			t.hurtTotal += event.getAmount();
