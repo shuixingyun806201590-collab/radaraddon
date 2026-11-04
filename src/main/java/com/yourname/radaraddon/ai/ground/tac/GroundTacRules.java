@@ -109,6 +109,11 @@ public final class GroundTacRules {
 	// ---- lost target / search ----
 	/** Not seen for this long → go to the last known position; give up the search after {@code searchTimeout} ticks there. */
 	public int lostAfter = 160, searchTimeout = 400;
+	/**
+	 * GV-18: the line of sight to where the target should be has been clear this long, no fix of it for as long, and it is not seen: it is
+	 * not there — search now (a heard / reported spot otherwise holds the hull for cueLost). Integer.MAX_VALUE = off.
+	 */
+	public int emptyLook = Integer.MAX_VALUE;
 	// ---- patrol / march ----
 	public double patrolRadius = 90.0, patrolReach = 12.0, marchStep = 80.0, marchReach = 25.0;
 	public double patrolSpeed = 6.0, marchSpeed = 10.0, engageSpeed = 8.0;

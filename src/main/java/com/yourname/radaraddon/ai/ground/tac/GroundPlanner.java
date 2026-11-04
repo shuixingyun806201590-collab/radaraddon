@@ -140,7 +140,18 @@ public final class GroundPlanner {
 		long age = t.age(now);
 		// GV-14: a target only heard / reported (never seen) is closed with for cueLost after the last cue before it counts as lost
 		long lostAfter = !rules.vision || t.everSeen() ? rules.lostAfter : rules.cueLost;
-		if (age > lostAfter) {
+		// GV-18: we look straight at where it should be (line of sight to the spot clear) and it is not there — a heard / reported spot gone
+		// stale: search now, not after cueLost (bench mir_urban: both hulls stood 20 s at spots over an engine heard 45 s before)
+		if (!visible && !screenedLine && t.losState == GroundTrack.LOS_CLEAR && t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.losHold) {
+			if (m.emptyTarget != t.id || m.emptySince < 0) {
+				m.emptyTarget = t.id;
+				m.emptySince = now;
+			}
+		} else {
+			m.emptySince = -1;
+		}
+		boolean empty = m.emptyTarget == t.id && m.emptySince >= 0 && now - m.emptySince > rules.emptyLook && age > rules.emptyLook;
+		if (age > lostAfter || empty) {
 			search(p, m, o, t, now);
 			return;
 		}

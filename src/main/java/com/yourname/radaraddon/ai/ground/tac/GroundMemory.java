@@ -42,6 +42,8 @@ public final class GroundMemory {
 	public int weaveSide, weaves;
 	/** GV-17: tick the current weave leg was chosen (the firing spot is a weave leg while firePosTick == weaveTick). */
 	public long weaveTick = Long.MIN_VALUE;
+	/** GV-18: since when the line of sight to where target {@code emptyTarget} should be is clear and it is not seen (−1 = not). */
+	public long emptySince = -1, emptyTarget;
 	/** Last tick the planner ran, and the fire-position search count (report). */
 	public long lastPlanTick = -1;
 	public int scoots, firePosSearches, shots;

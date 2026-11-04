@@ -1425,7 +1425,8 @@ public final class GroundTacBench {
 		int tickCount = 0;
 		PrintWriter rp = null;
 		StringBuilder events = new StringBuilder();
-		String[] lastEvent = new String[n], lastTacEvent = new String[n];
+		String[] lastEvent = new String[n], lastTacEvent = new String[n], lastGate = new String[n];
+		java.util.Arrays.fill(lastGate, "");
 		GroundMode[] lastMode = new GroundMode[n];
 		GroundRoute[] routeWritten = new GroundRoute[n];
 		if (replayDir != null && (sc.replay || replayAll)) {
@@ -1893,6 +1894,12 @@ public final class GroundTacBench {
 				if (mode == GroundMode.SEARCH) {
 					GroundState g = tanks[i].gs();
 					if (Math.hypot(g.x() - tc.memory.searchX, g.z() - tc.memory.searchZ) < 25.0) searchReached = true;
+				}
+				// GV-18: why the gun holds (the fire gate), when it changes while a target is held (replay diagnosis of quiet stretches)
+				String gate = tc.memory.targetId == 0 ? "" : tc.memory.fireGate;
+				if (!gate.equals(lastGate[i])) {
+					lastGate[i] = gate;
+					if (replayAll || sc.replay) events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"gate %s\"},", time, i, gate.isEmpty() ? "open" : gate));
 				}
 				if (tc.planner.lastEventTick == tick && !tc.planner.lastEvent.equals(lastTacEvent[i])) {
 					lastTacEvent[i] = tc.planner.lastEvent;
