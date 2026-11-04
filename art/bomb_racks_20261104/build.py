@@ -13,6 +13,15 @@ SIZE=256
 def uid(s):return str(uuid.uuid5(uuid.NAMESPACE_URL,'radaraddon:rack-study:20261104:'+s))
 
 def paint(style,w,h,p):
+    if style in ('rack','rack_mount'):
+        im=Image.new('RGBA',(w,h),'#929c9e');dr=ImageDraw.Draw(im)
+        if h>=3:
+            dr.line((0,0,w-1,0),fill='#b6bfbe')
+            dr.line((0,h-1,w-1,h-1),fill='#68777b')
+        if w>=12 and h>=3:
+            # Local service seams and broad quiet panels, not outlined blocks.
+            for x in [w//3,2*w//3]:dr.line((x,1,x,h-2),fill='#7d8a8e')
+        return im
     im=metal_paint(style,w,h,p);dr=ImageDraw.Draw(im)
     if style=='warning' and min(w,h)>2:
         dr.rectangle((1,1,w-2,h-2),fill='#b7a45f')
@@ -43,23 +52,17 @@ def payload(m,source,ident,offset,parent):
 
 def station(m,root,index,x,z):
     g=m.group(f'station_{index}',root,(x,0,z));box=lambda name,a,c,style='panel',**kw:m.box(f's{index}_{name}',(np.array(a)+[x,0,z]).tolist(),(np.array(c)+[x,0,z]).tolist(),g,style,**kw)
-    box('load_beam',(-.85,1.34,-.13),(.65,1.55,.13),'panel')
+    # Compact fairing around the load beam, matching Bread's narrow rail silhouette.
+    parts.prism(m,f's{index}_load_beam',[(x+a,b) for a,b in [(-1.25,1.14),(1.05,1.14),(1.05,1.23),(.92,1.32),(-1.12,1.32),(-1.25,1.23)]],[z-.115,z+.115],2,g,'rack')
     pins=[]
     for j,lug in enumerate([-.45,.30]):
-        box(f'lock_housing_{j}',(lug-.13,1.14,-.16),(lug+.13,1.38,.16),'panel',faces={'south':'warning'})
         for sign in [-1,1]:
-            zz=sign*.11
-            box(f'lock_cheek_{j}_{sign}',(lug-.10,1.025,zz-.05),(lug+.10,1.20,zz+.05),'steel')
-        # The unlocking pin retracts into an attached housing, never floats away.
-        box(f'lock_actuator_{j}',(lug-.09,1.00,.12),(lug+.09,1.15,.56),'steel')
+            zz=sign*.075
+            box(f'lock_cheek_{j}_{sign}',(lug-.09,1.025,zz-.015),(lug+.09,1.17,zz+.015),'rack')
+        # Short travel inside the compact underside lock, no projecting actuator arm.
+        box(f'lock_actuator_{j}',(lug-.06,1.01,.05),(lug+.06,1.16,.20),'rack')
         pin=m.group(f's{index}_release_pin_{j}',g,(x+lug,1.05,z));pins.append(pin['name'])
-        m.box(f's{index}_pin_{j}',(x+lug-.025,1.025,z-.16),(x+lug+.025,1.075,z+.16),pin,'steel_light')
-    # Four short diagonal stays terminate on the upper bevels of the actual bomb.
-    for j,xx in enumerate([-.65,.50]):
-        for sign in [-1,1]:
-            a=np.array([x+xx,1.36,z+sign*.10]);p=np.array([x+xx,.850,z+sign*.224])
-            m.beam(f's{index}_sway_arm_{j}_{sign}',a.tolist(),p.tolist(),.09,g,'grey_dark')
-            m.box(f's{index}_sway_pad_{j}_{sign}',(p+[-.085,-.02,-.07]).tolist(),(p+[.085,.02,.07]).tolist(),g,'grey_dark',rotation=(sign*45,0,0),origin=p.tolist())
+        m.box(f's{index}_pin_{j}',(x+lug-.025,1.025,z-.06),(x+lug+.025,1.075,z+.06),pin,'steel_light')
     return pins
 
 def geometry(kind):
@@ -73,25 +76,22 @@ def geometry(kind):
         p=payload(m,source,f'payload_{i:02d}',(x,0,z),root);payloads.append(p['uuid'])
         # Independent one-shot visual releases; no physical ejector simulation.
         order=[0,2,1,3,5,4][i-1] if kind=='six' else 0;t=.35+order*.35
-        for pin in pins:channels[pin]={'position':[(0,[0,0,0]),(t,[0,0,0]),(t+.18,[0,0,6]),(3.8,[0,0,6])]}
+        for pin in pins:channels[pin]={'position':[(0,[0,0,0]),(t,[0,0,0]),(t+.18,[0,0,1.92]),(3.8,[0,0,1.92])]}
         channels[p['name']]={'position':[(0,[0,0,0]),(t+.22,[0,0,0]),(t+.42,[0,-4,0]),(t+.82,[0,-24,0]),(t+1.12,[0,-44,0]),(3.8,[0,-44,0])]}
     if kind=='single':
-        parts.prism(m,'pylon_shell',[(-1.05,2.06),(.85,2.06),(.63,1.52),(-.76,1.52)],[-.14,.14],2,root,'panel')
-        m.box('airframe_plate',(-1.08,2.04,-.27),(.90,2.17,.27),root,'panel')
+        parts.prism(m,'airframe_mount',[(-.80,1.30),(.60,1.30),(.60,1.39),(.47,1.52),(-.67,1.52),(-.80,1.39)],[-.07,.07],2,root,'rack_mount')
     else:
-        for side in [-1,1]:
-            z=side*1.10
-            m.box(f'primary_rail_{side}',(-2.92,1.72,z-.10),(2.76,1.94,z+.10),root,'panel')
-            for i,x in enumerate([-2.25,0,2.20]):
-                m.box(f'airframe_shoe_{side}_{i}',(x-.23,1.92,z-.17),(x+.23,2.10,z+.17),root,'panel')
-        for i,x in enumerate([-2.43,-1.68,1.53,2.28]):
-            m.box(f'crossmember_{i}',(x-.105,1.50,-1.20),(x+.105,1.76,1.20),root,'panel')
+        # One central spine and two transverse saddles, not an overhead ladder.
+        parts.prism(m,'central_spine',[(-2.68,1.40),(2.52,1.40),(2.52,1.49),(2.38,1.61),(-2.54,1.61),(-2.68,1.49)],[-.14,.14],2,root,'rack')
+        for i,x in enumerate([-1.98,1.98]):
+            m.box(f'crossmember_{i}',(x-.24,1.30,-1.015),(x+.24,1.44,1.015),root,'rack')
+            parts.prism(m,f'airframe_mount_{i}',[(x+a,b) for a,b in [(-.43,1.59),(.43,1.59),(.43,1.68),(.30,1.79),(-.30,1.79),(-.43,1.68)]],[-.085,.085],2,root,'rack_mount')
     m.atlas.image.paste(Image.open(SOURCE/'mk82.png').convert('RGBA'),(0,128))
     d=m.data(kind+'_bomb_rack_loaded')
     for t in d['textures']:
         for k in ['name','path','relative_path']:t[k]=kind+'_rack.png'
     shared.rig.clip(d,'release_demo',3.8,channels)
-    d['rack_study']={'capacity':len(positions),'slots':positions,'payload_roots':payloads,'forward_axis':'-X','mount_surface_y':2.17 if kind=='single' else 2.10,'visual_only':True}
+    d['rack_study']={'capacity':len(positions),'slots':positions,'payload_roots':payloads,'forward_axis':'-X','mount_surface_y':1.52 if kind=='single' else 1.79,'visual_only':True,'revision':'compact_bread_reference'}
     empty=copy.deepcopy(d);removed=set()
     def prune(nodes):
         keep=[]

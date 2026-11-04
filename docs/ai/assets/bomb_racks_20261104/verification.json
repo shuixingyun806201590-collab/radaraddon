@@ -1,8 +1,8 @@
 {
   "single": {
     "capacity": 1,
-    "loaded_elements": 38,
-    "empty_elements": 21,
+    "loaded_elements": 27,
+    "empty_elements": 10,
     "lug_bridge_contacts": 2,
     "min_payload_aabb_separation_blocks": null,
     "sampled_poses": 77,
@@ -18,8 +18,8 @@
   },
   "six": {
     "capacity": 6,
-    "loaded_elements": 228,
-    "empty_elements": 126,
+    "loaded_elements": 161,
+    "empty_elements": 59,
     "lug_bridge_contacts": 12,
     "min_payload_aabb_separation_blocks": 0.2565328291202416,
     "sampled_poses": 77,
