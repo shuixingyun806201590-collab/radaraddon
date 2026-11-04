@@ -129,13 +129,14 @@ def part_a():
 
 
 def part_b():
-    r = (SRC / "client/CiwsBlockEntityRenderer.java").read_text(encoding="utf-8")
+    r = (SRC / "client/CiwsRounds.java").read_text(encoding="utf-8")
+    r += (SRC / "client/CiwsBlockEntityRenderer.java").read_text(encoding="utf-8")
     be = (SRC / "block/entity/CiwsBlockEntity.java").read_text(encoding="utf-8")
     burst = (SRC / "aps/CiwsTracerBurst.java").read_text(encoding="utf-8")
     check("addParticle" not in r and "ParticleTypes" not in r, "B renderer: no CRIT particles at block (shipyard) coordinates")
     check("buffer.getBuffer(RenderType.lightning())" in r and "poseStack.translate(PIVOT_X, PIVOT_Y, PIVOT_Z)" in r,
           "B renderer: rounds on the block entity's own buffer, in the gun's block frame (VS ship pose applies)")
-    check("burst.advance(now, be.firing(), bx, by, bz, be.clientTargetDist)" in r, "B renderer: render-time advance with the synced target distance")
+    check("burst.advance(now, be.firing(), bx, by, bz, be.clientTargetDist())" in r, "B renderer: render-time advance with the synced target distance")
     check("import net.minecraft" not in burst and "Entity" not in burst, "B burst is pure state (no entities, no world)")
     check('tag.putFloat("TgtD", lastDist10 / 10f);' in be and 'clientTargetDist = tag.getFloat("TgtD")' in be,
           "B target distance rides the update tag (client sync)")
@@ -150,7 +151,86 @@ def part_b():
           "B CIWS hull damage on aircraft 20 (was 12)")
 
 
+RULE_H = r"""
+import com.yourname.radaraddon.aps.CiwsUnknownVsRule;
+public class R {
+  static int bad=0; static void ok(boolean c,String n){if(!c){bad++;System.out.println("CASE-FAIL "+n);}}
+  public static void main(String[] a){
+    ok(!CiwsUnknownVsRule.engage(false,false,false,0,0,false,10),"switch off: never");
+    ok(CiwsUnknownVsRule.engage(true,false,false,0,0,false,10),"switch on, unknown uncoded hull: engage");
+    ok(CiwsUnknownVsRule.engage(true,false,false,1234,5678,false,10),"other code: engage");
+    ok(!CiwsUnknownVsRule.engage(true,false,false,1234,1234,false,10),"same code: never");
+    ok(CiwsUnknownVsRule.engage(true,false,false,0,1234,false,10),"own code unset: a coded stranger is still unknown");
+    ok(!CiwsUnknownVsRule.engage(true,true,false,0,0,false,10),"own hull: never");
+    ok(!CiwsUnknownVsRule.engage(true,false,true,0,0,false,10),"touching own hull (sub-hull / docked): never");
+    ok(!CiwsUnknownVsRule.engage(true,false,false,0,0,true,10),"ally: never");
+    ok(!CiwsUnknownVsRule.engage(true,false,false,0,0,false,1.0),"debris-sized body: never");
+    System.out.println(bad==0?"HARNESS-OK":"HARNESS-BAD "+bad); System.exit(bad==0?0:3);
+  }
+}
+"""
+
+RULE_MUTANTS = [
+    ("switch ignored", "if (!switchOn || ownHull", "if (ownHull"),
+    ("code 0 matches", "if (ownCode != 0 && ownCode == otherCode) return false;", "if (ownCode == otherCode) return false;"),
+    ("same code shot", "if (ownCode != 0 && ownCode == otherCode) return false;", ""),
+    ("sub-hull shot", "|| touchesOwnHull ", ""),
+    ("ally shot", " || ally) return false;", ") return false;"),
+    ("debris shot", "return maxExtent >= MIN_EXTENT;", "return true;"),
+]
+
+
+def run_rule(src_text):
+    jc, jv = javac()
+    tmp = Path(tempfile.mkdtemp(prefix="ciwsuv_"))
+    try:
+        pkg = tmp / "src/com/yourname/radaraddon/aps"
+        pkg.mkdir(parents=True)
+        (pkg / "CiwsUnknownVsRule.java").write_text(src_text, encoding="utf-8")
+        (tmp / "src/R.java").write_text(RULE_H, encoding="utf-8")
+        r = subprocess.run([str(jc), "-encoding", "UTF-8", "-d", str(tmp / "o")] + [str(p) for p in (tmp / "src").rglob("*.java")],
+                           capture_output=True, text=True)
+        if r.returncode:
+            return "COMPILE", r.stderr[-600:]
+        r = subprocess.run([str(jv), "-cp", str(tmp / "o"), "R"], capture_output=True, text=True)
+        return ("OK" if r.returncode == 0 else "BAD"), r.stdout
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def part_c():
+    src = (SRC / "aps/CiwsUnknownVsRule.java").read_text(encoding="utf-8")
+    st, out = run_rule(src)
+    if st != "OK":
+        print(out)
+    check(st == "OK", "C production CiwsUnknownVsRule passes")
+    for name, old, new in RULE_MUTANTS:
+        if old not in src:
+            check(False, f"C mutant anchor missing: {name}")
+            continue
+        check(run_rule(src.replace(old, new, 1))[0] == "BAD", f"C mutant killed: {name}")
+    vst = (SRC / "aps/CiwsVsTargeting.java").read_text(encoding="utf-8")
+    be = (SRC / "block/entity/CiwsBlockEntity.java").read_text(encoding="utf-8")
+    gc = (SRC / "aps/CiwsGunControl.java").read_text(encoding="utf-8")
+    mw = (SRC / "block/entity/MissileWarningBlockEntity.java").read_text(encoding="utf-8")
+    check("if (!AiCombatMass.isTaovAi(ship.id())) return unknownSnapshot(" in vst and "if (!engageUnknown || ship.pos() == null) return null;" in vst,
+          "C non-TAOV hulls only through the switch")
+    check("CiwsUnknownVsRule.engage(true, false, touches, ownCode, IffRegistry.get(level, ship.id()), ally, extent)" in vst,
+          "C picker applies the rule with live codes, attachment and alliance")
+    check("engageUnknownVs && mode != ApsMode.OFF" in gc and "unknownVsUntil = engageUnknownVs && level != null ? level.getGameTime() + UNKNOWN_VS_HOLD : 0L" in be,
+          "C switch only while the ECS keeps dispatching (expires)")
+    check('if (engageUnknownVs) tag.putBoolean("EngageUnknownVs", true);' in mw and 'engageUnknownVs = tag.getBoolean("EngageUnknownVs");' in mw,
+          "C console switch saved as an optional key, default off")
+    ai = (SRC / "client/AiCiwsBlockEntityRenderer.java").read_text(encoding="utf-8")
+    check("CiwsRounds.render(be, partialTicks, poseStack, buffer);" in ai and "addParticle" not in ai,
+          "C AI CIWS uses the same fake rounds")
+    aib = (SRC / "block/entity/AiCiwsBlockEntity.java").read_text(encoding="utf-8")
+    sv = aib[aib.index("protected void saveAdditional"):aib.index("public void load")]
+    check('tag.putFloat("TgtD", targetDist);' in aib and "TgtD" not in sv, "C AI CIWS syncs its target distance (not saved)")
+
+
 part_a()
 part_b()
+part_c()
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} ciws_tracers {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

@@ -4,19 +4,16 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.block.entity.AiCiwsBlockEntity;
-import com.yourname.radaraddon.block.entity.CiwsTurretAnim;
 import com.yourname.radaraddon.client.model.CiwsTurretModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.Vec3;
 
-/** AI 近防炮：复用玩家 CIWS 炮塔模型和曳光。 */
+/** AI 近防炮：复用玩家 CIWS 炮塔模型和假弹渲染（CiwsRounds）。 */
 public class AiCiwsBlockEntityRenderer implements BlockEntityRenderer<AiCiwsBlockEntity> {
 
     private static final ResourceLocation TEXTURE =
@@ -46,27 +43,7 @@ public class AiCiwsBlockEntityRenderer implements BlockEntityRenderer<AiCiwsBloc
         VertexConsumer glow = buffer.getBuffer(RenderType.eyes(GLOW));
         model.renderToBuffer(poseStack, glow, packedLight, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
         poseStack.popPose();
-        spawnClientTracers(be, partialTicks);
-    }
-
-    private static void spawnClientTracers(CiwsTurretAnim be, float partialTicks) {
-        if (!be.firing() || be.getLevel() == null) return;
-        long t = be.getLevel().getGameTime();
-        if (t == be.clientTracerGameTime()) return;
-        be.setClientTracerGameTime(t);
-        float yaw = be.yawRad(partialTicks);
-        float pitch = be.pitchRad(partialTicks);
-        double lx = -Mth.sin(yaw) * Mth.cos(pitch);
-        double ly = -Mth.sin(pitch);
-        double lz = Mth.cos(yaw) * Mth.cos(pitch);
-        Vec3 muzzle = Vec3.atCenterOf(be.getBlockPos()).add(0, 1.35, 0);
-        for (int i = 1; i <= 3; i++) {
-            be.getLevel().addParticle(ParticleTypes.CRIT,
-                    muzzle.x + lx * i * 2.4,
-                    muzzle.y + ly * i * 2.4,
-                    muzzle.z + lz * i * 2.4,
-                    0, 0, 0);
-        }
+        CiwsRounds.render(be, partialTicks, poseStack, buffer);
     }
 
     @Override

@@ -39,7 +39,7 @@ public final class CiwsVsTargeting {
                                      boolean engageHostileVs, int stationIff) {
         if (aim == null || muzzle == null) return false;
         int ownCode = com.yourname.radaraddon.combat.IncomingMunitionFilter.defenderCode(level, ownShipId, muzzle, stationIff);
-        Aim fresh = snapshot(level, muzzle, ownShipId, ownCode, aim.shipId, engageHostileVs);
+        Aim fresh = snapshot(level, muzzle, ownShipId, ownCode, aim.shipId, engageHostileVs, false);
         return fresh != null;
     }
 
@@ -53,17 +53,24 @@ public final class CiwsVsTargeting {
     @Nullable
     public static Aim pick(ServerLevel level, Vec3 muzzle, long ownShipId, long keepId,
                            boolean engageHostileVs, int stationIff) {
+        return pick(level, muzzle, ownShipId, keepId, engageHostileVs, stationIff, false);
+    }
+
+    /** As above; {@code engageUnknown} = the ECS switch "近防打未知VS" (CiwsUnknownVsRule) is on for this gun. */
+    @Nullable
+    public static Aim pick(ServerLevel level, Vec3 muzzle, long ownShipId, long keepId,
+                           boolean engageHostileVs, int stationIff, boolean engageUnknown) {
         if (level == null || muzzle == null) return null;
         int ownCode = com.yourname.radaraddon.combat.IncomingMunitionFilter.defenderCode(level, ownShipId, muzzle, stationIff);
         if (keepId != 0L) {
-            Aim keep = snapshot(level, muzzle, ownShipId, ownCode, keepId, engageHostileVs);
+            Aim keep = snapshot(level, muzzle, ownShipId, ownCode, keepId, engageHostileVs, engageUnknown);
             if (keep != null) return keep;
         }
         Aim best = null;
         double bestScore = Double.MAX_VALUE;
         double scanR = CombatRangeConfig.CIWS_AIR_RANGE + 48.0;
         for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, muzzle, scanR, Double.NEGATIVE_INFINITY)) {
-            Aim cand = snapshot(level, muzzle, ownShipId, ownCode, ship, engageHostileVs);
+            Aim cand = snapshot(level, muzzle, ownShipId, ownCode, ship, engageHostileVs, engageUnknown);
             if (cand == null) continue;
             Vec3 toMuzzle = muzzle.subtract(cand.pos);
             double closing = 0.0;
@@ -80,21 +87,57 @@ public final class CiwsVsTargeting {
         return best;
     }
 
+    /**
+     * A hull that is not a TAOV AI vehicle: engaged only with the ECS switch on (CiwsUnknownVsRule). Airborne (counts as an
+     * aircraft for hit chance) when its centre is at least AIR_CLEARANCE above the loaded terrain under it.
+     */
+    @Nullable
+    private static Aim unknownSnapshot(ServerLevel level, Vec3 muzzle, long ownShipId, int ownCode,
+                                       VsShipCache.CachedShip ship, boolean engageUnknown) {
+        if (!engageUnknown || ship.pos() == null) return null;
+        boolean touches = false;
+        boolean ally = false;
+        if (ownShipId != 0L) {
+            var own = VsShipCache.get(level, ownShipId).orElse(null);
+            if (own != null && own.pos() != null) {
+                double gap = CiwsUnknownVsRule.ATTACH_GAP;
+                touches = Math.abs(own.pos().x - ship.pos().x) <= (own.dx() + ship.dx()) / 2 + gap
+                        && Math.abs(own.pos().y - ship.pos().y) <= (own.dy() + ship.dy()) / 2 + gap
+                        && Math.abs(own.pos().z - ship.pos().z) <= (own.dz() + ship.dz()) / 2 + gap;
+            }
+            ally = IffRegistry.isFriend(level, ownShipId, ship.id()) || TaovAllyIff.isSameTeamOrAlly(level, ownShipId, ship.id());
+        }
+        double extent = Math.max(ship.dx(), Math.max(ship.dy(), ship.dz()));
+        if (!CiwsUnknownVsRule.engage(true, false, touches, ownCode, IffRegistry.get(level, ship.id()), ally, extent)) return null;
+        Vec3 pos = aimPoint(level, muzzle, ship);
+        if (pos == null) return null;
+        double hull = Math.max(0.0, muzzle.distanceTo(pos));
+        if (hull > CombatRangeConfig.CIWS_AIR_RANGE + 4.0) return null;
+        int gx = net.minecraft.util.Mth.floor(ship.pos().x), gz = net.minecraft.util.Mth.floor(ship.pos().z);
+        boolean air = level.hasChunk(gx >> 4, gz >> 4)
+                && ship.pos().y - level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, gx, gz) >= AIR_CLEARANCE;
+        Vec3 vel = ship.vel() != null ? ship.vel() : Vec3.ZERO;
+        return new Aim(ship.id(), pos, vel.scale(1.0 / 20.0), air, hull);
+    }
+
+    /** Unknown hull centre this far above the terrain = airborne. */
+    static final double AIR_CLEARANCE = 6.0;
+
     @Nullable
     private static Aim snapshot(ServerLevel level, Vec3 muzzle, long ownShipId, int ownCode, long shipId,
-                                boolean engageHostileVs) {
+                                boolean engageHostileVs, boolean engageUnknown) {
         if (shipId == 0L) return null;
         return VsShipCache.get(level, shipId)
-                .map(s -> snapshot(level, muzzle, ownShipId, ownCode, s, engageHostileVs))
+                .map(s -> snapshot(level, muzzle, ownShipId, ownCode, s, engageHostileVs, engageUnknown))
                 .orElse(null);
     }
 
     @Nullable
     private static Aim snapshot(ServerLevel level, Vec3 muzzle, long ownShipId, int ownCode,
-                                VsShipCache.CachedShip ship, boolean engageHostileVs) {
+                                VsShipCache.CachedShip ship, boolean engageHostileVs, boolean engageUnknown) {
         if (ship == null || ship.id() <= 0L) return null;
         if (ownShipId != 0L && ship.id() == ownShipId) return null;
-        if (!AiCombatMass.isTaovAi(ship.id())) return null;
+        if (!AiCombatMass.isTaovAi(ship.id())) return unknownSnapshot(level, muzzle, ownShipId, ownCode, ship, engageUnknown);
         // A player's CIWS (on land or on a ship with no TAOV team) never engages the player side's hired/friendly AI;
         // the team checks below need a registered own team and were skipped entirely off a ship.
         if (!AiCombatMass.isTaovAi(ownShipId) && TaovAllyIff.isPlayerSideAi(level, ship.id())) return null;

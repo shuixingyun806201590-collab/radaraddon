@@ -551,7 +551,9 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
                 new EcsOption("保护范围", d.protectR == 0 ? "本舰" : "半径 " + d.protectR, () -> { d.protectR = cycle(protects, d.protectR); sendDoctrine(d); }),
                 new EcsOption("搜索半径", lastReceivedRadius + " 格", () -> RadarAddonNetwork.INSTANCE.sendToServer(new MissileWarningRadiusPacket(menu.getBlockPos(), cycle(radii, lastReceivedRadius)))),
                 new EcsOption("近防打敌舰", lastVsEngage ? "开" : "关", () -> RadarAddonNetwork.INSTANCE.sendToServer(new MissileWarningApsModePacket(menu.getBlockPos(),
-                        lastVsEngage ? MissileWarningApsModePacket.CIWS_VS_OFF : MissileWarningApsModePacket.CIWS_VS_ON))));
+                        lastVsEngage ? MissileWarningApsModePacket.CIWS_VS_OFF : MissileWarningApsModePacket.CIWS_VS_ON))),
+                new EcsOption("近防打未知VS", (frame().vsFlags() & 2) != 0 ? "开·非友即打" : "关", () -> Ecs2Network.sendToServer(new Ecs2CommandPacket(
+                        menu.getBlockPos(), Ecs2CommandPacket.SET_UNKNOWN_VS, null, (frame().vsFlags() & 2) != 0 ? 0 : 1, 0L, null))));
         int cols = w >= 300 ? 2 : 1, colW = (w - 4) / cols;
         for (int i = 0; i < opts.size(); i++) {
             EcsOption o = opts.get(i);

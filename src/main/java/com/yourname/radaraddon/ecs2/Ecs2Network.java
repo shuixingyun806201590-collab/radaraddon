@@ -12,7 +12,8 @@ import java.util.Optional;
 /**
  * Own channel for ECS-2 (doctrine / plan / HUD): no main-channel slot (RadarAddonNetwork count unchanged).
  * Version history: 1 = command (C2S), frame and HUD (S2C), ECS-2 first release; 2 = frame tail carries the own hull
- * footprint (EcsHullPlan) for the weapon deployment plan (ECS-UI).
+ * footprint (EcsHullPlan) for the weapon deployment plan (ECS-UI) and the guns' VS switches;
+ * command op 12 SET_UNKNOWN_VS.
  */
 public final class Ecs2Network {
     public static final String VERSION = "2";
