@@ -1,0 +1,9 @@
+{
+  "parent": "create:block/bearing/item",
+  "textures": {
+    "top": "create:block/bearing_top",
+    "back": "create:block/gearbox",
+    "side": "create:block/mechanical_bearing_side",
+    "particle": "create:block/mechanical_bearing_side"
+  }
+}
