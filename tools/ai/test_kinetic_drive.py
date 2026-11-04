@@ -159,11 +159,13 @@ check("rebuildWidgets();" in body(SCREEN, "protected void containerTick() {") an
       "layout follows a shaft added / removed while open; apply skips the hidden boxes")
 check('"gui.radaraddon.ordinance_tel.kinetic"' in SCREEN and "kinetic_stopped" in SCREEN, "shows the shaft speed and when it is stopped")
 # ---- drive block ----
-check("extends RotatedPillarKineticBlock" in DBLOCK and "face.getAxis() == state.getValue(AXIS)" in DBLOCK
+check("extends RotatedPillarKineticBlock" in DBLOCK and "if (face.getAxis() != state.getValue(AXIS)) {\n\t\t\treturn false;" in DBLOCK
       and 'EnumProperty.create("channel", CraneDriveChannel.class)' in DBLOCK, "a Create shaft block (both ends) with a channel")
 hst = body(DBLOCK, "public boolean hasShaftTowards(")
-check("!(world.getBlockState(pos.relative(face)).getBlock() instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlock)" in hst,
-      "never a shaft into a turret (user 11-03: under the turret it just spun the turret whatever the channel)")
+check("world.getBlockState(pos.relative(face)).getBlock();" in hst
+      and "!(next instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlock)" in hst
+      and "!(next instanceof com.yourname.radaraddon.crane.rig.CraneBaseBlock)" in hst,
+      "never a shaft into a turret (user 11-03: under the turret it just spun the turret whatever the channel), nor a crane base (RIG-3)")
 ow = body(DBLOCK, "public InteractionResult onWrenched(BlockState state, UseOnContext context) {")
 check("state.getValue(CHANNEL).next()" in ow and "setValue(CHANNEL, next)" in ow, "wrench cycles the channel (axis stays)")
 check("if (level.isClientSide || type != RadarAddonMod.CRANE_DRIVE_BE.get()) {" in DBLOCK, "server ticker only")
@@ -174,8 +176,9 @@ check("float rpm = getSpeed();" in tk and "if (rpm == 0.0F && lastRpm == 0.0F) {
       and "OrdinanceTelNestOps.warnDrive(t);" in tk and "tel.taov$isAssembled()" in tk,
       "drives while turning, holds once when stopped, then leaves the seat keys / GUI alone; failures logged")
 ft = DBE.split("public static BlockPos findTurret(", 1)[1].split("\n\t}\n", 1)[0]
-check("seen.size() <= MAX_CHAIN" in ft and "level.isLoaded(n)" in ft and "instanceof OrdinanceTelBlockEntity" in ft
-      and "CraneDriveBlock.isDrive(" in ft, "links to a touching turret, or through touching drives (bounded, loaded chunks only)")
+check("seen.size() <= MAX_CHAIN" in ft and "level.isLoaded(n)" in ft and "if (isTarget(level.getBlockEntity(n))) {" in ft
+      and "return be instanceof OrdinanceTelBlockEntity || be instanceof CraneBaseBlockEntity;" in DBE
+      and "CraneDriveBlock.isDrive(" in ft, "links to a touching turret (RIG-3: or crane base), or through touching drives (bounded, loaded chunks only)")
 csd = body(DBE, "public float calculateStressApplied() {")
 check("private float stressImpact = KineticDriveMath.STRESS_IMPACT;" in DBE and "return stressImpact;" in csd
       and "this.lastStressApplied = stressImpact;" in csd, "drive takes stress (bearing default until a load says otherwise)")

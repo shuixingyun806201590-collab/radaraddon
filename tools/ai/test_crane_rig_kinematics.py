@@ -276,7 +276,7 @@ public class KinHarness {
         ok(s.setTarget(1, 100) == 80 && s.setTarget(1, -50) == -10, "7. luff target clamped to [-10, 80]");
         s.setLimits(1, -95, 120);
         ok(s.min(1) == -80 && s.max(1) == 80, "7. luff limits clamped to the hard range [-80, 80]");
-        ok(s.setSpeed(1, 500) == 180 && s.setSpeed(2, 0.01) == 0.25 && s.setSpeed(3, 99) == 8, "7. speeds clamped");
+        ok(s.setSpeed(1, 500) == 180 && s.setSpeed(2, 0.01) == 20.0 / 512.0 && s.setSpeed(3, 99) == 8, "7. speeds clamped (linear floor 20/512 from RIG-3)");
         CraneRigServo w = new CraneRigServo(new int[] {ROOT}, new int[] {0});
         w.setTarget(0, 720);
         double turned = 0; int wt = 0; boolean inRange = true;
@@ -318,8 +318,8 @@ public class KinHarness {
         cb.resync(sa, true);
         ok(cb.value(1) == 20, "7. resync: the first packet is taken as it is");
         CraneRigServo ld = new CraneRigServo(new int[] {ROOT, LUFF, SLIDE, HOIST}, new int[] {0, 0, 5, 0});
-        ld.load(1, 200, Double.NaN, Double.NaN, Double.NaN, Double.NaN); ld.load(2, Double.NaN, 9, 0.1, Double.NaN, Double.NaN);
-        ok(ld.value(1) == 80 && ld.speed(1) == 15 && ld.value(2) == 0 && ld.target(2) == 5 && ld.speed(2) == 0.25 && ld.wraps(0),
+        ld.load(1, 200, Double.NaN, Double.NaN, Double.NaN, Double.NaN); ld.load(2, Double.NaN, 9, 0.01, Double.NaN, Double.NaN);
+        ok(ld.value(1) == 80 && ld.speed(1) == 15 && ld.value(2) == 0 && ld.target(2) == 5 && ld.speed(2) == 20.0 / 512.0 && ld.wraps(0),
            "7. saved values back in: clamped, missing ones default");
         System.out.println("HARNESS fails=" + fails);
     }

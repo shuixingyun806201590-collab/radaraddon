@@ -60,13 +60,18 @@ public class CraneDriveBlock extends RotatedPillarKineticBlock implements IBE<Cr
 	}
 
 	/**
-	 * Shaft along AXIS, both ends - but never into a turret: the drive only commands it (user 11-03: under the turret it
-	 * fed the turret's own shaft input, so whatever the channel the whole turret just spun).
+	 * Shaft along AXIS, both ends - but never into a turret or a crane base: the drive only commands it (user 11-03: under
+	 * the turret it fed the turret's own shaft input, so whatever the channel the whole turret just spun; RIG-3 review 1:
+	 * the same behind a crane base's back shaft).
 	 */
 	@Override
 	public boolean hasShaftTowards(LevelReader world, BlockPos pos, BlockState state, Direction face) {
-		return face.getAxis() == state.getValue(AXIS)
-				&& !(world.getBlockState(pos.relative(face)).getBlock() instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlock);
+		if (face.getAxis() != state.getValue(AXIS)) {
+			return false;
+		}
+		net.minecraft.world.level.block.Block next = world.getBlockState(pos.relative(face)).getBlock();
+		return !(next instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlock)
+				&& !(next instanceof com.yourname.radaraddon.crane.rig.CraneBaseBlock);
 	}
 
 	@Override

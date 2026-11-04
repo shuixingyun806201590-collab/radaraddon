@@ -28,8 +28,8 @@ import java.util.List;
 
 /**
  * RIG-1 crane base (吊机回转座, PL-013 flat crane): build a crane on its front face from blocks (luff hinge, telescopic
- * boom, boom head + hook, glue anywhere); empty-hand right click assembles it into parts, again puts it back. A shaft
- * on the back face is reserved for slewing (RIG-3). Not an OrdinanceTelBlock (the old nesting must not take it for a
+ * boom, boom head + hook, glue anywhere); empty-hand right click assembles it into parts, again puts it back. The shaft
+ * on the back face slews it like a mechanical bearing (RIG-3). Not an OrdinanceTelBlock (the old nesting must not take it for a
  * turret). Top-level class.
  */
 public class CraneBaseBlock extends DirectionalKineticBlock implements IBE<CraneBaseBlockEntity> {
