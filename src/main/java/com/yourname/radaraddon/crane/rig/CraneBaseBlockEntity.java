@@ -619,7 +619,12 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		super.remove();
 		if (level instanceof ServerLevel sl && assembled && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			releaseAllRopes();
-			CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true, glue);
+			try {
+				CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true, glue);
+			} catch (RuntimeException e) {
+				// as toggle (11-04 review): a throw here must not take the server down with the broken block; logged in full
+				CraneRigProbeLog.error(worldPosition, "putting back (base broken)", e);
+			}
 			glue.clear();
 			setTable(List.of());
 			servo = null;

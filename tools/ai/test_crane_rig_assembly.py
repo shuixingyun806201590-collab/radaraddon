@@ -86,6 +86,9 @@ check("for (int i = present.length - 1; i >= 0; i--) {" in dis and "e.disassembl
 rm = body(BE, "public void remove()")
 check("super.remove();" in rm and "CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true, glue);" in rm
       and "onChunkUnloaded" not in BE, "base broken -> parts back into the world; chunk unload does nothing")
+check(0 <= rm.find("try {") < rm.find("CraneRigAssembler.disassemble(") < rm.find("} catch (RuntimeException e) {")
+      and 'CraneRigProbeLog.error(worldPosition, "putting back (base broken)", e);' in rm,
+      "base broken: a throw while putting back is logged in full, not a server crash (11-04 review 1)")
 tk = body(BE, "public void tick()")
 check("super.tick();" in tk and ordered(tk, "s.step();", "CraneRigKinematics.solve(facing().get3DDataValue(), rows, s.values());",
                                         "e.setPose(new Vec3(worldPosition.getX() + a[0]"),
