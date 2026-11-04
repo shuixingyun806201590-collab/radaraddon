@@ -157,7 +157,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 22;  // CITY-18: port-town buildings, roof slots closed (CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 23;  // CITY-19: the naval base's own buildings (CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -232,6 +232,7 @@ public final class CityPlanner {
         for (CityPlan.Street b : far) lots(b, hw, false, -1, false);
         if (!p.mut(CityParams.MUT_NO_INFILL)) {               // CITY-7: close the gaps in the street walls
             int before = plan.houses.size();
+            if (navalStreet != null) lots(navalStreet, hw, false, -1, naval, true);   // CITY-19: the base's big buildings, cut back too
             if (quay != null) lots(quay, hw, false, -1, true, true);
             for (CityPlan.Street q : quays) lots(q, hw, false, -1, true, true);
             lots(main, hw, true, centre, false, true);
@@ -239,6 +240,11 @@ public final class CityPlanner {
             for (CityPlan.Street b : cross) lots(b, hw, false, -1, false, true);
             for (CityPlan.Street b : far) lots(b, hw, false, -1, false, true);
             plan.log.add("infill " + (plan.houses.size() - before) + " houses");
+        }
+        if (naval) {
+            Map<String, Integer> navy = new java.util.TreeMap<>();
+            for (CityPlan.House hh : plan.houses) if (!hh.type.startsWith("angled:") && CityHouses.kindOf(hh.type).equals("navy")) navy.merge(CityHouses.template(hh.type).name, 1, Integer::sum);
+            plan.log.add("naval base buildings " + navy);
         }
         if (!p.mut(CityParams.MUT_NO_LANDMARKS)) {
             plan.log.add("landmark misses " + LMWHY.toString().replace(";", ","));
@@ -1229,6 +1235,9 @@ public final class CityPlanner {
      * should try first, or null for an ordinary house.
      */
     private String landmark(CityPlan.Street st, int i, boolean main, boolean harbour, int centre, boolean infill) {
+        // CITY-19 (user 11-04 "参考二战珍珠港再来点建筑和设施"): the streets round a naval base make its district - the base's own
+        // buildings come first there (its own street is mostly taken by the dock and the slipway's ground)
+        if (navyLeft > 0 && naval && !p.mut(CityParams.MUT_NO_NAVY_YARD) && huntR == 0 && Math.hypot(st.x[i] - nOx, st.z[i] - nOz) < NAVY_REACH) return navyPick();
         if (p.mut(CityParams.MUT_NO_LANDMARKS) || harbour) return null;
         double r = Math.hypot(st.x[i] - cx, st.z[i] - cz) / p.radius;
         if (huntR > 0) return churches > 0 && r < huntR ? CityHouses.ofKind(rng, "church") : null;
@@ -1255,6 +1264,7 @@ public final class CityPlanner {
             case "park": parks--; break;
             case "tram": tramStops--; break;
             case "industry": factories--; break;
+            case "navy": navyLeft--; navyUsed.add(CityHouses.template(type).name); break;
             default:
         }
     }
@@ -3139,12 +3149,44 @@ public final class CityPlanner {
         lots(st, hw, main, centre, harbour, false);
     }
 
+    /** Lots now laid along the naval base's own street (CITY-19). */
+    private boolean navyStreet;
+    /** CITY-19: the base's buildings still to place in its district, the designs placed so far, the district's reach from the base. */
+    private int navyLeft = 6;
+    private final Set<String> navyUsed = new HashSet<>();
+    static final int NAVY_REACH = 100;
+
+    /** A base building, one of the designs not yet standing in the district if there is one. */
+    private String navyPick() {
+        List<CityTemplates.Template> ts = CityTemplates.kind("navy");
+        if (ts.isEmpty()) return null;
+        List<CityTemplates.Template> fresh = new ArrayList<>();
+        for (CityTemplates.Template t : ts) if (!navyUsed.contains(t.name)) fresh.add(t);
+        List<CityTemplates.Template> from = fresh.isEmpty() ? ts : fresh;
+        CityTemplates.Template t = from.get(rng.nextInt(from.size()));
+        return "rt:" + t.index + ":" + t.name;
+    }
+
+    /**
+     * CITY-19 (user 11-04 "参考二战珍珠港再来点建筑和设施"): the naval base's street is lined with the base's own buildings after
+     * Pearl Harbor in 1941 (control tower, seaplane hangars, escape training tower, fuel tanks, barracks, the hammerhead crane);
+     * every other street picks as before.
+     */
+    private String pickHouse(boolean main, boolean nearCentre, boolean byPlaza, boolean harbour) {
+        if (navyStreet) {
+            String t = navyPick();
+            if (t != null) return t;
+        }
+        return CityHouses.pick(rng, main, nearCentre, byPlaza, harbour);
+    }
+
     /**
      * CITY-7 (user 11-03 "不够像一个城市"): {@code infill} is the second pass over every street once all streets have their lots: the
      * gaps left in the street walls are filled with whatever fits (more picks, lots cut back to the building's own depth).
      */
     private void lots(CityPlan.Street st, int hw, boolean main, int centre, boolean harbour, boolean infill) {
         boolean flexible = !p.mut(CityParams.MUT_NO_INFILL);
+        navyStreet = st == navalStreet && naval && !p.mut(CityParams.MUT_NO_NAVY_YARD);
         // CITY-8 river towns: on a winding street a block along the compass takes more than one sample (a lot stepped by its
         // width in samples left gaps or ran into the one before), lots step back further, the ground in front of them paved (stoep)
         boolean along = riverTown;
@@ -3169,10 +3211,10 @@ public final class CityPlanner {
                 List<Long> path = new ArrayList<>();
                 double f0 = along ? Math.max(0.7, Math.max(Math.abs(st.dx[i]), Math.abs(st.dz[i]))) : 1;
                 String forced = landmark(st, i, main, harbour, centre, infill);   // CITY-8: the infill pass tries the landmarks still missing too
-                for (int attempt = 0; attempt < (landmarksOnly ? 1 : (infill ? 8 : 3) + (forced != null ? 1 : 0)) && rect == null; attempt++) {   // a landmark's try is extra
-                type = attempt == 0 && forced != null ? forced : CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
+                for (int attempt = 0; attempt < (landmarksOnly ? 1 : (infill || navyStreet ? 8 : 3) + (forced != null ? 1 : 0)) && rect == null; attempt++) {   // a landmark's try is extra; the base's buildings differ much in size
+                type = attempt == 0 && forced != null ? forced : pickHouse(main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
                 if (p.mut(CityParams.MUT_MONOTONE) && prevType != null && forced == null) type = prevType;
-                else for (int re = 0; re < 3 && (type.equals(prevType) || onStreet.contains(type)) && !(attempt == 0 && forced != null); re++) type = CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
+                else for (int re = 0; re < 3 && (type.equals(prevType) || onStreet.contains(type)) && !(attempt == 0 && forced != null); re++) type = pickHouse(main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
                 w = CityHouses.width(type);
                 ci = i + (along ? (int) Math.round((w / 2) / f0) : w / 2);   // its centre: lots of different widths meet edge to edge
                 if (ci >= st.n() - 6) { overflow = attempt == 0 && !infill; if (infill) continue; break; }
@@ -3704,6 +3746,9 @@ public final class CityPlanner {
             if (e.getValue() == 0 || fixed.containsKey(c)) continue;
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
             if (wet(x, z)) continue;               // never fill the sea or a river
+            // CITY-19 (user 11-04 "这土和草方块没清理掉"): nor the water a haven was dug for - the slope from its quay walls was
+            // laid over the basin as earth and turf, hanging over the water
+            if (plan.haven.contains(c) && !p.mut(CityParams.MUT_BLEND_HAVEN)) continue;
             int ground = g(x, z), lo = dn.get(c), hi = up.get(c);
             if (ground < lo) {
                 if (lo - ground > p.blendFill) { walls.add(new long[]{c, 1}); continue; }

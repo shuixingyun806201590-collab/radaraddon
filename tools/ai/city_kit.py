@@ -1861,6 +1861,566 @@ def shipping_office(rng, kind):
     return L
 
 
+# ------------------------------------------------------------------------------------------------ CITY-19 the naval base's own buildings
+# (user 11-04 "然后你参考二战珍珠港再来点建筑和设施呢"): studied from photographs of Pearl Harbor and Hickam Field as they stood in
+# 1941 (Wikimedia Commons: Ford Island's control tower and operations building, hangars 37 and 79, the submarine base's escape
+# training tower, the fuel tank farms by the sub base, the Hickam barracks "Hale Makai" and the wooden barracks along Hangar Avenue,
+# the hammerhead crane over dry dock 1). They line the CITY-5 naval base's street (kind 'navy').
+class PlainStyle(Style):
+    """One painted wall colour (concrete, stucco, boards) instead of brick."""
+
+    def __init__(self, lot, wallm, trim, mat='smooth_stone', roof='smooth_stone', wood='dark_oak', plinth='polished_andesite'):
+        super().__init__(lot, brick='plaster', trim=trim, plinth=plinth, roof=roof, wood=wood, shutters=False)
+        self.wallm, self.mat = wallm, mat
+        self.frame = trim
+        self.floor = 'oak'
+
+    def wall(self, x, y, z, dark=False):
+        return full(self.wallm)
+
+    def wall_mat(self):
+        return self.mat
+
+
+def disc(r):
+    """The cells (dx, dz) of a round plan of radius r (r = 2.5 is the 5-wide round, 3.6 the 7-wide)."""
+    R = int(math.ceil(r))
+    return [(dx, dz) for dx in range(-R, R + 1) for dz in range(-R, R + 1) if dx * dx + dz * dz <= r * r]
+
+
+def rim(cells):
+    s = set(cells)
+    return [c for c in cells if any((c[0] + a, c[1] + b) not in s for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+
+
+def band_windows(L, x0, x1, y0, h, mullion, every=3, skip=()):
+    """Streamline band windows: glass flush in the front from x0 to x1, a steel mullion every few panes, the wall's inner layer
+    opened behind."""
+    for x in range(x0, x1 + 1):
+        if x in skip:
+            continue
+        for y in range(y0, y0 + h):
+            L.put(x, y, 0, full(mullion) if (x - x0) % every == every - 1 and x != x1 else 'glass_pane')
+            L.put(x, y, 1, AIR)
+
+
+def palm(L, x, z, h, y0=0):
+    """A coconut palm: a jungle trunk leaning a little, a crown of fronds hanging down from the top."""
+    lean = L.rng.choice((-1, 0, 1))
+    for y in range(y0, y0 + h):
+        L.put(x + (lean if y >= y0 + h - 2 else 0), y, z, 'jungle_log[axis=y]')
+    tx, ty = x + lean, y0 + h
+    leaf = 'jungle_leaves[persistent=true,distance=1]'
+    L.put(tx, ty, z, leaf)
+    L.put(tx, ty + 1, z, leaf)
+    for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):      # fronds out two and hanging at their tips, all within two
+        L.put(tx + dx, ty, z + dz, leaf)
+        L.put(tx + dx * 2, ty - 1, z + dz * 2, leaf)
+    for dx, dz in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+        L.put(tx + dx, ty, z + dz, leaf)
+        L.put(tx + dx * 2, ty - 1, z + dz * 2, leaf)
+
+
+def flat_yard(L, W, z0, z1, ground='smooth_stone'):
+    for x in range(W):
+        for z in range(z0, z1 + 1):
+            L.put(x, -1, z, full(ground))
+            for y in range(0, 4):
+                L.put(x, y, z, AIR)
+
+
+def control_tower(rng, kind):
+    """Ford Island's operations building and control tower (1941): a white Streamline Moderne block of two storeys - band windows
+    in dark green steel frames, a rounded bay, speed-line ledges, a flat roof behind a parapet - and the round tower rising through
+    its corner in red and white bands to a gallery and the glazed cab under a red roof, a mast on top."""
+    W, Db = rng.choice((15, 17)), 11
+    L = Lot('control_tower', kind, W, Db + 5, rng, terrace=False)
+    st = PlainStyle(L, 'white_concrete', 'smooth_quartz', mat='white_concrete', wood='dark_oak')
+    top = 9
+    shell(L, st, W, Db, top)
+    floors_at(L, st, W, Db, [4], stair_x=1)
+    mid = W // 2
+    tx, tz = W - 4, 5
+    tower = set((tx + a, tz + b) for a, b in disc(2.5))
+    for fy in (0, 5):                                   # band windows, the bay's glass wrapping round
+        band_windows(L, 3, W - 2, fy + 1, 2, 'green_concrete', every=3, skip=set(range(mid - 1, mid + 2)) | {x for x, z in tower if z <= 1})
+        for x in range(1, W - 1):                       # a speed line over each band
+            L.put(x, fy + 3, -1, slab('smooth_quartz', 'top'))
+    for y in range(0, top + 1):                         # the rounded bay in the middle
+        for x in (mid - 1, mid, mid + 1):
+            win = y in (1, 2, 6, 7)
+            L.put(x, y, -1, 'glass_pane' if win and x == mid else full('green_concrete') if win else full('white_concrete'))
+            if win and x == mid:
+                L.put(x, y, 0, AIR)
+                L.put(x, y, 1, AIR)
+    front_door(L, st, 2, 0, 0, wood='dark_oak', fanlight=False)
+    # the flat roof and its parapet
+    for x in range(W):
+        for z in range(Db):
+            L.put(x, top - 1, z, full('smooth_stone') if 0 < x < W - 1 and 0 < z < Db - 1 else full('white_concrete'))
+            if x in (0, W - 1) or z in (0, Db - 1):
+                L.put(x, top, z, slab('smooth_quartz'))
+    # the tower: red and white bands above the roof, ladder inside, two doorways into the building
+    H = 30
+    for (x, z) in tower:
+        for y in range(0, H):
+            L.put(x, y, z, AIR)
+    for (x, z) in rim(list(tower)):
+        for y in range(-1, H):
+            red = y > top and (y // 3) % 2 == 1
+            L.put(x, y, z, full('red_concrete') if red else full('white_concrete'))
+    for y in range(0, H + 1):
+        L.put(tx, y, tz + 1, 'ladder[facing=north,waterlogged=false]')
+    for y in (0, 1, 5, 6):
+        L.put(tx - 2, y, tz, AIR)
+    for y in (top + 4, top + 12):                        # small windows up the shaft
+        L.put(tx, y, tz - 2, 'glass_pane')
+    balcony = [c for c in disc(3.6) if c not in disc(2.5)]
+    for (a, b) in balcony:                               # the lower gallery
+        L.put(tx + a, top + 9, tz + b, slab('smooth_quartz', 'top'))
+        if (a, b) in rim(disc(3.6)):
+            L.put(tx + a, top + 10, tz + b, 'iron_bars')
+    # the cab: a gallery floor, the glazed round, the red roof, the mast
+    for (a, b) in disc(3.6):
+        L.put(tx + a, H, tz + b, full('white_concrete'))
+    L.put(tx, H, tz + 1, 'ladder[facing=north,waterlogged=false]')
+    for (a, b) in rim(disc(3.6)):
+        L.put(tx + a, H + 1, tz + b, 'iron_bars')
+    for (a, b) in disc(2.5):
+        for y in (H + 1, H + 2):
+            L.put(tx + a, y, tz + b, 'glass_pane' if (a, b) in rim(disc(2.5)) else AIR)
+    for (a, b) in disc(3.1):
+        L.put(tx + a, H + 3, tz + b, full('red_concrete'))
+    for (a, b) in disc(1.5):
+        L.put(tx + a, H + 4, tz + b, full('red_concrete'))
+    L.put(tx, H + 5, tz, slab('smooth_quartz'))
+    for y in range(H + 6, H + 9):
+        L.put(tx, y, tz, 'iron_bars')
+    L.put(tx, H + 9, tz, 'lightning_rod[facing=up]')
+    back_windows(L, st, W, Db, [1, 6])
+    back_door(L, st, mid, Db)
+    furnish(L, st, W, Db, 0, 4, 'office')
+    furnish(L, st, W, Db, 5, 3, 'office')
+    flat_yard(L, W, Db, L.d - 1)
+    palm(L, 3, Db + 2, 7)
+    finish(L, lambda x, z: H + 10 if (x - tx) ** 2 + (z - tz) ** 2 <= 13 else (top + 1 if z < Db else 12))
+    return L
+
+
+def seaplane_hangar(rng, kind):
+    """A seaplane hangar on Ford Island (hangars 37, 54, 79 of 1939-41): a hall of off-white concrete under a low steel roof, the
+    whole front taken by sliding doors glazed in blue-green panes on a steel grid, a stair tower at each corner with a red and
+    white chequered band, clerestory windows along the sides; inside a carrier plane and the shop's benches."""
+    W, D = rng.choice((25, 27)), 20
+    L = Lot('seaplane_hangar', kind, W, D, rng, terrace=False)
+    st = PlainStyle(L, 'calcite', 'smooth_quartz', mat='calcite', wood='spruce')
+    eave = 12
+    for y in range(-1, eave):
+        for x in range(W):
+            for z in range(D):
+                edge = x in (0, W - 1) or z in (0, D - 1)
+                if y == -1:
+                    L.put(x, y, z, full('polished_andesite') if edge else full('smooth_stone'))
+                elif edge:
+                    L.put(x, y, z, full('polished_andesite') if y == 0 else full('calcite'))
+                else:
+                    L.put(x, y, z, AIR)
+    for z in range(3, D - 2):                            # clerestory windows along the sides and the back
+        if z % 3 != 0:
+            for x in (0, W - 1):
+                for y in (8, 9):
+                    L.put(x, y, z, 'light_blue_stained_glass_pane')
+    for x in range(4, W - 4):
+        if x % 3 != 0:
+            for y in (7, 8, 9):
+                L.put(x, y, D - 1, 'light_blue_stained_glass_pane')
+    # the doors: kick panels, then glass in a steel grid, the track beam over them
+    for x in range(3, W - 3):
+        for y in range(0, eave - 1):
+            if y < 2:
+                s = full('light_gray_concrete')
+            elif (x - 3) % 4 == 3 or y in (5, 8):
+                s = full('gray_concrete')
+            else:
+                s = 'light_blue_stained_glass_pane'
+            L.put(x, y, 0, s)
+        L.put(x, eave - 1, 0, full('gray_concrete'))
+    # the low roof: half a block of rise every two columns from the side walls to the ridge
+    def ry(x):
+        h2 = 2 * eave + min(x, W - 1 - x) // 2
+        return h2 // 2, h2 % 2
+    for x in range(W):
+        y, half = ry(x)
+        for z in range(D):
+            L.put(x, y - 1, z, full('smooth_stone'))
+            if half:
+                L.put(x, y, z, slab('smooth_stone'))
+            if 0 < x < W - 1 and 0 < z < D - 1:
+                for yy in range(eave, y - 1):
+                    L.put(x, yy, z, AIR)
+        for yy in range(eave, y - 1):
+            L.put(x, yy, 0, full('calcite'))
+            L.put(x, yy, D - 1, full('calcite'))
+    # the corner stair towers
+    for x0 in (0, W - 3):
+        for y in range(-1, eave + 4):
+            for x in range(x0, x0 + 3):
+                for z in range(0, 3):
+                    inner = x == x0 + 1 and z == 1
+                    if y == -1:
+                        L.put(x, y, z, full('smooth_stone'))
+                    elif inner and y < eave + 3:
+                        L.put(x, y, z, AIR)
+                    elif y in (eave + 1, eave + 2):
+                        L.put(x, y, z, full('red_concrete') if (x + y + z) % 2 else full('white_concrete'))
+                    else:
+                        L.put(x, y, z, full('smooth_quartz'))
+        L.put(x0 + 1, eave + 4, 1, slab('smooth_quartz'))
+        for y in (4, 8):
+            L.put(x0 + 1, y, 0, 'glass_pane')
+    for y in range(eave - 4, eave - 1):                  # the hangar's number board on the left tower
+        for x in range(0, 3):
+            L.put(x, y, -1, full('black_concrete') if y != eave - 3 or x != 1 else full('white_concrete'))
+    front_door(L, st, 1, 0, 0, wood='spruce', fanlight=False)
+    for y in (0, 1):
+        L.put(2, y, 1, AIR)
+    # a carrier plane (a dive bomber of 1941, blue-grey) facing the doors
+    cx = W // 2
+    for z in range(7, 15):
+        L.put(cx, 1, z, full('light_gray_concrete'))
+        L.put(cx, 2, z, full('light_gray_concrete') if z < 14 else slab('smooth_stone'))
+    for y in (1, 2):
+        for x in (cx - 1, cx, cx + 1):
+            L.put(x, y, 6, full('gray_concrete'))
+    for (x, y) in ((cx - 1, 2), (cx + 1, 2), (cx, 1), (cx, 3), (cx, 2)):
+        L.put(x, y, 5, 'iron_bars' if (x, y) != (cx, 2) else full('gray_concrete'))
+    L.put(cx, 3, 9, 'glass')
+    L.put(cx, 3, 10, 'glass')
+    for x in range(cx - 7, cx + 8):
+        if x != cx:
+            for z in (8, 9):
+                L.put(x, 1, z, full('blue_concrete') if abs(x - cx) == 5 and z == 8 else slab('smooth_stone', 'top'))
+    for x in range(cx - 3, cx + 4):
+        if x != cx:
+            L.put(x, 2, 14, slab('smooth_stone'))
+    L.put(cx, 3, 13, full('light_gray_concrete'))
+    L.put(cx, 3, 14, full('light_gray_concrete'))
+    L.put(cx, 4, 14, slab('smooth_stone'))
+    for x in (cx - 2, cx + 2):
+        L.put(x, 0, 8, 'polished_blackstone_wall')
+    # the shop along the walls
+    goods = ('anvil[facing=north]', 'smithing_table', 'barrel[facing=up]', 'grindstone[face=floor,facing=north]', 'chest[facing=east]', 'crafting_table')
+    for z in range(4, D - 3, 2):
+        L.put(1, 0, z, rng.choice(goods))
+        L.put(W - 2, 0, z, rng.choice(goods).replace('facing=east', 'facing=west'))
+    for x in range(4, W - 4, 4):
+        L.put(x, ry(x)[0] - 2, D // 2, 'lantern[hanging=true,waterlogged=false]')
+    finish(L, lambda x, z: eave + 6)
+    return L
+
+
+def escape_tower(rng, kind):
+    """The submarine base's escape training tower (1932): a concrete cylinder ten storeys high with a stair winding up its
+    outside to an octagonal glazed room on top, a slim lift shaft beside it joined by little bridges, the school's two-storey
+    concrete building in front."""
+    W, Db, D = 15, 8, 18
+    L = Lot('escape_tower', kind, W, D, rng, terrace=False)
+    st = PlainStyle(L, 'light_gray_concrete', 'smooth_stone', mat='smooth_stone', wood='dark_oak')
+    top = 9
+    shell(L, st, W, Db, top)
+    floors_at(L, st, W, Db, [4], stair_x=1)
+    mid = W // 2
+    for fy in (0, 5):
+        band_windows(L, 3, W - 2, fy + 1, 2, 'gray_concrete', every=3, skip={mid})
+        for x in range(W):
+            L.put(x, fy + 3, 0, full('gray_concrete'))
+    front_door(L, st, mid, 0, 0, wood='dark_oak', fanlight=True)
+    for x in range(W):
+        for z in range(Db):
+            L.put(x, top - 1, z, full('smooth_stone'))
+            if x in (0, W - 1) or z in (0, Db - 1):
+                L.put(x, top, z, slab('smooth_stone'))
+    back_door(L, st, W - 3, Db)
+    furnish(L, st, W, Db, 0, 4, 'office')
+    furnish(L, st, W, Db, 5, 3, 'office')
+    flat_yard(L, W, Db, D - 1)
+    # the cylinder
+    cx, cz, H = 5, 12, 30
+    body = [(cx + a, cz + b) for a, b in disc(3.6)]
+    ring = set((cx + a, cz + b) for a, b in rim(disc(3.6)))
+    for (x, z) in body:
+        L.put(x, -1, z, full('smooth_stone'))
+        for y in range(0, H):
+            if (x, z) in ring:
+                L.put(x, y, z, full('polished_andesite') if y % 5 == 4 else full('smooth_stone'))
+            else:
+                L.put(x, y, z, AIR)
+    for y in range(6, H - 2, 6):
+        L.put(cx, y, cz - 3, 'glass_pane')
+    for y in range(0, H + 1):
+        L.put(cx, y, cz + 2, 'ladder[facing=north,waterlogged=false]')
+    L.put(cx, 0, cz - 3, door('dark_oak', 'lower', N))
+    L.put(cx, 1, cz - 3, door('dark_oak', 'upper', N))
+    # the stair winding up outside: a step of half a block every cell round, from the east side
+    n = 2 * (H - 1)
+    for t in range(n):
+        ang = t * 2 * math.pi / 24
+        x = int(round(cx + 4.45 * math.cos(ang)))
+        z = int(round(cz + 4.45 * math.sin(ang)))
+        y = t // 2
+        if (x, z) in set(body) or not (0 <= x < W and Db <= z < D):
+            continue
+        if y < 3 and z <= cz - 3:
+            continue                                      # clear of the door
+        L.put(x, y, z, slab('smooth_stone', 'top' if t % 2 else 'bottom'))
+    # the room on top
+    for (a, b) in disc(4.2):
+        L.put(cx + a, H, cz + b, full('smooth_stone'))
+    L.put(cx, H, cz + 2, 'ladder[facing=north,waterlogged=false]')
+    for (a, b) in disc(3.6):
+        for y in (H + 1, H + 2):
+            L.put(cx + a, y, cz + b, ('glass_pane' if (a + b) % 2 else full('gray_concrete')) if (a, b) in rim(disc(3.6)) else AIR)
+    for (a, b) in disc(4.2):
+        L.put(cx + a, H + 3, cz + b, slab('smooth_stone') if (a, b) in rim(disc(4.2)) else full('smooth_stone'))
+    for (a, b) in disc(2.2):
+        L.put(cx + a, H + 4, cz + b, slab('smooth_stone'))
+    # the lift shaft and its bridges
+    sx0, sz0 = 11, 11
+    for y in range(-1, H + 5):
+        for x in range(sx0, sx0 + 3):
+            for z in range(sz0, sz0 + 3):
+                corner = x in (sx0, sx0 + 2) and z in (sz0, sz0 + 2)
+                inner = x == sx0 + 1 and z == sz0 + 1
+                L.put(x, y, z, AIR if inner and 0 <= y < H + 4 else full('polished_andesite') if corner else full('smooth_stone'))
+        if y > 2 and y % 4 == 0:
+            L.put(sx0 + 1, y, sz0, 'glass_pane')
+    for y in (8, 16, 24):
+        for x in (9, 10):
+            L.put(x, y, cz, slab('smooth_stone'))
+            L.put(x, y + 1, cz - 1, 'iron_bars')
+            L.put(x, y + 1, cz + 1, 'iron_bars')
+    finish(L, lambda x, z: H + 6 if z >= Db else top + 1)
+    return L
+
+
+def fuel_tanks(rng, kind):
+    """A fuel tank farm like the one beside the submarine base (1941): two big white steel tanks in a concrete-kerbed yard, a
+    ladder up each, a pipe run to the pump house by the gate."""
+    W, D = 25, 14
+    L = Lot('fuel_tanks', kind, W, D, rng, terrace=False)
+    st = PlainStyle(L, 'light_gray_concrete', 'smooth_stone', mat='smooth_stone', wood='spruce')
+    mid = W // 2
+    for x in range(W):
+        for z in range(D):
+            L.put(x, -1, z, full('coarse_dirt') if 0 < x < W - 1 and 0 < z < D - 1 else full('polished_andesite'))
+            for y in range(0, 10):
+                L.put(x, y, z, AIR)
+            if (x in (0, W - 1) or z in (0, D - 1)) and not (z == 0 and abs(x - mid) <= 2):
+                L.put(x, 0, z, full('polished_andesite'))
+    for cx in (6, W - 7):
+        cz = 7
+        for (a, b) in disc(5.4):
+            x, z = cx + a, cz + b
+            L.put(x, -1, z, full('smooth_stone'))
+            edge = (a, b) in rim(disc(5.4))
+            for y in range(0, 7):
+                L.put(x, y, z, (full('light_gray_concrete') if y == 0 else full('white_concrete')) if edge else AIR)
+            L.put(x, 7, z, full('smooth_quartz') if a * a + b * b <= 4 else slab('smooth_quartz'))
+        L.put(cx, 8, cz, slab('smooth_quartz'))
+        for y in range(0, 8):                             # the ladder up the front
+            L.put(cx + 2, y, cz - 6, 'ladder[facing=north,waterlogged=false]')
+            L.put(cx + 2, y, cz - 5, full('white_concrete')) if (cx + 2 - cx, -5) in disc(5.4) else None
+    # the pump house by the gate, the pipes to it
+    for x in range(mid - 1, mid + 2):
+        for z in range(0, 3):
+            for y in range(0, 4):
+                edge = x != mid or z != 1
+                L.put(x, y, z, full('light_gray_concrete') if edge else AIR)
+            L.put(x, 4, z, slab('smooth_stone'))
+            L.put(x, -1, z, full('smooth_stone'))
+    front_door(L, st, mid, 0, 0, wood='spruce', fanlight=False)
+    for x in list(range(7, mid - 1)) + list(range(mid + 2, W - 7)):
+        if L.get(x, 0, 1) == AIR:
+            L.put(x, 0, 1, 'andesite_wall')
+    for x in (mid - 1, mid + 1):
+        L.put(x, 2, 0, 'glass_pane')
+    finish(L, lambda x, z: 10)
+    return L
+
+
+def hale_makai(rng, kind):
+    """The Hickam Field barracks (Hale Makai, 1940): three long storeys of cream concrete with brown trim, a band of windows on
+    every floor under a deep concrete eyebrow, a flat roof with a broad overhanging brown fascia, the stair hall marked by a tall
+    window over the door; bunks inside, a palm in the back yard."""
+    W, Db = rng.choice((21, 23)), 12
+    L = Lot('hale_makai', kind, W, Db + 5, rng, terrace=False)
+    st = PlainStyle(L, 'smooth_sandstone', 'brown_terracotta', mat='smooth_sandstone', wood='dark_oak')
+    hs = [4, 4, 4]
+    ys = [0, 4, 8]
+    top = 12
+    shell(L, st, W, Db, top)
+    floors_at(L, st, W, Db, [3, 7], stair_x=1)
+    mid = W // 2
+    for fy in ys:
+        band_windows(L, 2, W - 3, fy + 1, 2, 'brown_terracotta', every=4, skip={mid})
+        for x in range(W):
+            L.put(x, fy + 3, -1, slab('smooth_sandstone', 'top'))
+    front_door(L, st, mid, 0, 0, wood='dark_oak', fanlight=False)
+    for y in range(4, top - 1):                          # the stair hall's tall window over the door
+        if y % 4 != 3:
+            L.put(mid, y, 0, 'glass_pane')
+            L.put(mid, y, 1, AIR)
+    for x in (mid - 1, mid, mid + 1):
+        L.put(x, 3, -1, slab('brown_terracotta'))
+    for x in range(W):
+        for z in range(Db):
+            L.put(x, top - 1, z, full('smooth_stone') if 0 < x < W - 1 and 0 < z < Db - 1 else full('smooth_sandstone'))
+            if x in (0, W - 1) or z in (0, Db - 1):
+                L.put(x, top, z, full('brown_terracotta'))
+        L.put(x, top, -1, slab('brown_terracotta'))
+    back_windows(L, st, W, Db, [5, 9])
+    back_door(L, st, W - 3, Db)
+    furnish(L, st, W, Db, 0, 3, 'living')
+    furnish(L, st, W, Db, 4, 3, 'bed')
+    furnish(L, st, W, Db, 8, 3, 'bed')
+    flat_yard(L, W, Db, L.d - 1, ground='grass_block[snowy=false]')
+    palm(L, 3, Db + 2, 8)
+    palm(L, W - 4, Db + 2, 7)
+    finish(L, lambda x, z: top + 2 if z < Db else 12)
+    return L
+
+
+def wood_barracks(rng, kind):
+    """The wooden barracks of 1941 along Hangar Avenue: two storeys of white clapboard, double-hung windows, a screened porch
+    along the front under a lean-to, a hipped roof of dark shingles."""
+    W, Db = rng.choice((15, 17)), 10
+    L = Lot('wood_barracks', kind, W, Db + 5, rng, terrace=False)
+
+    class Clap(PlainStyle):
+        def wall(self, x, y, z, dark=False):     # white clapboard: quartz pillars laid flat show its lines
+            return 'quartz_pillar[axis=%s]' % ('z' if x in (0, W - 1) else 'x')
+    st = Clap(L, 'white_concrete', 'white_concrete', mat='white_concrete', wood='spruce', plinth='stone_bricks')
+    eave = 8
+    shell(L, st, W, Db, eave, front_thick=False)
+    floors_at(L, st, W, Db, [3], stair_x=W - 2)
+    mid = W // 2
+    for x in range(1, W - 1):                            # a closed ceiling under the roof
+        for z in range(1, Db - 1):
+            L.put(x, eave - 1, z, full(st.floor))
+    for fy in (0, 4):
+        for x in range(2, W - 2, 2):
+            if fy == 0 and abs(x - mid) <= 1:
+                continue
+            window(L, st, x, 1, fy + 1, 2, lintel=None, sill=False, deep=False)
+    front_door(L, st, mid, 0, 0, wood='spruce', fanlight=False)
+    for x in range(W):                                   # the porch
+        L.put(x, -1, -1, full('spruce'))
+        if x % 2 == 0 and x != mid:
+            for y in (0, 1, 2):
+                L.put(x, y, -1, 'birch_fence')
+        L.put(x, 3, -1, slab('deepslate_tiles'))
+    # hipped roof, 1:1, eaves on the wall heads
+    rz = (Db - 1) // 2
+    for z in range(Db):
+        for x in range(W):
+            d = min(z, Db - 1 - z, x, W - 1 - x)
+            yy = eave + d
+            fac = S if z == d else N if Db - 1 - z == d else E if x == d else WEST
+            L.put(x, yy, z, stairs('deepslate_tiles', opposite(fac)) if d < rz else full('deepslate_tiles'))
+            for k in range(eave, yy):
+                L.put(x, k, z, AIR)
+    furnish(L, st, W, Db, 0, 3, 'living')
+    furnish(L, st, W, Db, 4, 3, 'bed')
+    back_door(L, st, 2, Db)
+    flat_yard(L, W, Db, L.d - 1, ground='grass_block[snowy=false]')
+    palm(L, W - 3, Db + 2, 6)
+    finish(L, lambda x, z: eave + rz + 2 if z < Db else 11)
+    return L
+
+
+def hammerhead_crane(rng, kind):
+    """The hammerhead crane over dry dock 1 (1941): four concrete piers, a lattice steel tower, on top a long cantilever jib with
+    the machinery house in the middle, a counterweight on the short arm and the trolley with its hook out on the long one."""
+    W, D = 27, 12
+    L = Lot('hammerhead_crane', kind, W, D, rng, terrace=False)
+    L.open_air = True        # an open steel frame: the air under its deck and jib is outdoors, not a room the leak gate guards
+    st = PlainStyle(L, 'light_gray_concrete', 'smooth_stone', mat='smooth_stone', wood='spruce')
+    for x in range(W):
+        for z in range(D):
+            L.put(x, -1, z, full('smooth_stone'))
+            for y in range(0, 6):
+                L.put(x, y, z, AIR)
+    for x0, z0 in ((5, 3), (10, 3), (5, 8), (10, 8)):     # the piers
+        for x in (x0, x0 + 1):
+            for z in (z0, z0 + 1):
+                for y in range(0, 5):
+                    L.put(x, y, z, full('polished_andesite') if y == 4 else full('smooth_stone'))
+    for x in range(7, 10):                                # the hut under the tower, its door to the street
+        for z in range(5, 9):
+            for y in range(0, 4):
+                edge = x in (7, 9) or z in (5, 8)
+                L.put(x, y, z, full('light_gray_concrete') if edge else AIR)
+            L.put(x, 4, z, full('gray_concrete'))
+    front = 5
+    L.put(8, 0, front, door('spruce', 'lower', S))
+    L.put(8, 1, front, door('spruce', 'upper', S))
+    L.door = (8, 0, front)
+    L.put(7, 2, front, 'glass_pane')
+    L.put(9, 2, front, 'glass_pane')
+    # the lattice tower
+    H = 29
+    for y in range(5, H):
+        for x in range(6, 11):
+            for z in range(4, 9):
+                corner = x in (6, 10) and z in (4, 8)
+                face = x in (6, 10) or z in (4, 8)
+                if corner or (face and y % 5 == 0):
+                    L.put(x, y, z, full('gray_concrete'))
+                elif face:
+                    L.put(x, y, z, 'iron_bars')
+                else:
+                    L.put(x, y, z, AIR)
+    for y in range(0, H):
+        L.put(8, y, 7, 'ladder[facing=north,waterlogged=false]')
+        if y >= 4:
+            L.put(8, y, 8, full('gray_concrete'))
+    L.put(8, 4, 7, 'ladder[facing=north,waterlogged=false]')
+    for x in range(4, 13):                                # the machinery deck
+        for z in range(3, 10):
+            L.put(x, H, z, full('gray_concrete'))
+    L.put(8, H, 7, 'ladder[facing=north,waterlogged=false]')
+    # the jib: a box truss three wide the length of the lot
+    for x in range(W):
+        for z in (5, 6, 7):
+            L.put(x, H + 1, z, full('gray_concrete'))
+        for z in (5, 7):
+            L.put(x, H + 2, z, full('gray_concrete') if x % 4 == 0 else 'iron_bars')
+            L.put(x, H + 3, z, full('gray_concrete'))
+    for x in range(0, 4):                                 # the counterweight
+        for z in range(4, 9):
+            for y in range(H - 2, H + 1):
+                L.put(x, y, z, full('polished_deepslate'))
+    for x in range(5, 12):                                # the machinery house on its floor over the jib
+        for z in range(4, 9):
+            L.put(x, H + 3, z, full('gray_concrete'))
+            for y in range(H + 4, H + 8):
+                edge = x in (5, 11) or z in (4, 8)
+                win = edge and y == H + 6 and (x + z) % 2 == 0 and not (x in (5, 11) and z in (4, 8))
+                L.put(x, y, z, ('glass_pane' if win else full('light_gray_concrete')) if edge else AIR)
+            L.put(x, H + 8, z, full('gray_concrete'))
+    L.put(8, H + 9, 6, 'lightning_rod[facing=up]')
+    tx = W - 4                                            # the trolley and the hook
+    for x in (tx, tx + 1):
+        for z in (5, 6, 7):
+            L.put(x, H, z, full('black_concrete'))
+    for y in range(9, H):
+        L.put(tx, y, 6, 'chain[axis=y]')
+    L.put(tx, 8, 6, full('polished_blackstone'))
+    L.put(tx, 7, 6, 'polished_blackstone_wall')
+    finish(L, lambda x, z: H + 10)
+    return L
+
+
 # ------------------------------------------------------------------------------------------------ CITY-7 landmarks and infrastructure
 def oak_tree(L, x, z, rng, y0=0, kind='oak'):
     """A broad lime-like town tree: a 4-6 trunk, a leaf crown of radius 2-3 (persistent leaves)."""
@@ -2372,6 +2932,14 @@ def catalogue():
     make(speicher, 'harbour', 4, 41)
     make(shipping_office, 'harbour', 2, 42)
     make(lambda r, k: gabled(r, k, gable=r.choice(('step', 'bell', 'neck')), red=True), 'harbour', 6, 43)
+    # CITY-19 (user 11-04 "参考二战珍珠港再来点建筑和设施"): the naval base's street, after Pearl Harbor in 1941
+    make(control_tower, 'navy', 2, 50)
+    make(seaplane_hangar, 'navy', 2, 51)
+    make(escape_tower, 'navy', 1, 52)
+    make(fuel_tanks, 'navy', 2, 53)
+    make(hale_makai, 'navy', 2, 54)
+    make(wood_barracks, 'navy', 3, 55)
+    make(hammerhead_crane, 'navy', 1, 56)
     # CITY-7 infill: narrow houses (4 wide, one bay) that close the last gaps in the street walls
     for k, n0 in (('main', 20), ('upper', 21), ('branch', 22), ('cliff', 23), ('harbour', 24)):
         make(lambda r, kk: gabled(r, kk, gable=r.choice(('step', 'spout')), width=4, shop=kk == 'main' and r.random() < 0.5), k, 3, n0)
@@ -2504,7 +3072,7 @@ def validate(ts):
     bad = []
     for L in ts:
         bad += city_interior.problems(L)      # CITY-15: a door that does not get through, a flight that cannot be climbed, a cut-off room
-        n, at = leaks(L)
+        n, at = (0, None) if getattr(L, 'open_air', False) else leaks(L)
         if n > LEAK_MAX:
             bad.append('%s: %d cells inside open to the outside air through a gap at %s (a roof slot, an open gable, a door head)'
                        % (L.name, n, at))

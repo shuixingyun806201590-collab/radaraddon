@@ -553,6 +553,16 @@ public final class CityChecks {
         onWater += 0;
         check(pondBig == 0, n + ": CITY-8 only puddles are built over, never part of a river or the sea (" + pondBig + " 'puddle' columns in a big water body)");
         check(onWater == 0, n + ": CITY-8 no house on a river or the sea (" + onWater + " lot columns on open water)");
+        // CITY-19 (user 11-04 "这土和草方块没清理掉"): nothing of the ground left or laid over a haven's dug water
+        int earthy = 0;
+        for (long c : plan.haven) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int y = s.seaLevel() - 6; y <= s.seaLevel() + 30; y++) {
+                String b = plan.get(x, y, z);
+                if (b != null && (b.startsWith("minecraft:dirt") || b.startsWith("minecraft:grass_block") || b.startsWith("minecraft:coarse_dirt"))) { earthy++; break; }
+            }
+        }
+        check(earthy == 0, n + ": CITY-19 no earth over a haven's water (" + earthy + " of " + plan.haven.size() + " haven columns)");
         // CITY-4 harbour: on the coast a pier out over the water, a Create crane, a CBC coastal battery; every mod block has a stand-in
         if (n.equals("coast")) {
             int[] crane = {0}, cannon = {0};
@@ -614,6 +624,15 @@ public final class CityChecks {
         int quay = 0;
         for (Map.Entry<Long, Integer> e : plan.street.entrySet()) if (plan.streetKind.get(e.getKey()) == 3 && e.getValue() == lev && !s.wet(CityPlan.cellX(e.getKey()), CityPlan.cellZ(e.getKey()))) quay++;
         check(lev > sea && quay >= 150, "coast: the naval base quay is part of the street network (" + quay + " quay cells at " + (lev - sea) + " above the sea)");
+        // CITY-19 (user 11-04 "参考二战珍珠港再来点建筑和设施"): the base's own buildings line its street
+        Map<String, Integer> navy = new TreeMap<>();
+        for (CityPlan.House hh : plan.houses) {
+            if (hh.type.startsWith("angled:")) continue;
+            CityTemplates.Template t = CityTemplates.get(Integer.parseInt(hh.type.split(":")[1]));
+            if (t.kind.equals("navy")) navy.merge(t.name, 1, Integer::sum);
+        }
+        int ships = navy.values().stream().mapToInt(Integer::intValue).sum();
+        check(ships >= 3 && navy.size() >= 3, "coast: CITY-19 the naval base street lined with its own buildings, three kinds at least (" + ships + " " + navy + ")");
     }
 
     /** Solid for water: a planned block other than air (fences, chains and the like do not stand below the water line here), or ground. */
@@ -739,8 +758,8 @@ public final class CityChecks {
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
         if (System.getenv("CITY_ONLY") != null) { System.out.println("production (some scenes): checks=" + checks + " failed=" + failed); System.exit(failed == 0 ? 0 : 1); }
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS, CityParams.MUT_NO_STATION};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins", "no-station"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS, CityParams.MUT_NO_STATION, CityParams.MUT_NO_NAVY_YARD, CityParams.MUT_BLEND_HAVEN};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins", "no-station", "no-navy-yard", "blend-haven"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {
