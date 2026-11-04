@@ -38,4 +38,6 @@
 
 - [TK-011](TK-011-create-tracks.md)：用代码铺 Create / 气鸣铁道轨道（XO/ZO/PD/ND、`turn=true` 两端 + Bezier 双向连接、坡道规则、材质、车站 `TargetTrack`/`TargetDirection`、车挡在轨上一格）；读源码，游戏待验。
 
+- [TK-012](TK-012-city-terraform.md)：城镇改地形（首都机场的坡、造地、挡水；坡面取两包络平均；机场地进 `taken`、填过的水当陆地；沼泽先填浅水）；离线台架与原版地形模拟全过，实机待验。
+
 - [TK-ACM](TK-ACM-native-lifetime.md)：体素原生页租约/超时/重复关闭，源码回归通过，游戏待验。

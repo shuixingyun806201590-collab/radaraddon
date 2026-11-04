@@ -63,7 +63,9 @@ public final class CityParams {
             MUT_NO_AIRPORT = 26,
             /** CITY-22 (user 11-04 "然后再丰富一下机场的设施"): the airport without its facilities (hangars, depot, fire station, flak...) nor
              *  (CITY-23, "正好把航站楼里面的内购做一下") the terminal's furnishing. */
-            MUT_BARE_AIRPORT = 27;
+            MUT_BARE_AIRPORT = 27,
+            /** CITY-21 §11 (user 11-04 "积极主动去改地形 改地形也要专门训练"): the airport's field levelled with no banks round it (a wall). */
+            MUT_NO_BANKS = 28;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */

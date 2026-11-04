@@ -120,9 +120,11 @@ public final class CityPlanner {
 
     /** {@code entry}: direction (radians, atan2(dz, dx)) from the centre to where the road arrives. */
     public static CityPlan plan(CityTerrain t, CityParams p, int cx, int cz, double entry, long seed) {
-        CityPlanner c = new CityPlanner(t, p, cx, cz, seed);
-        c.run(entry);
-        return c.plan;
+        return drainedPlan(t, p, cx, cz, seed, u -> {
+            CityPlanner c = new CityPlanner(u, p, cx, cz, seed);
+            c.run(entry);
+            return c.plan;
+        });
     }
 
     /**
@@ -130,10 +132,73 @@ public final class CityPlanner {
      * road's level, so street and road meet without a gap or a step.
      */
     public static CityPlan plan(CityTerrain t, CityParams p, int cx, int cz, int roadX, int roadZ, int roadY, long seed) {
-        CityPlanner c = new CityPlanner(t, p, cx, cz, seed);
-        c.roadX = roadX; c.roadZ = roadZ; c.roadY = roadY; c.hasRoad = true;
-        c.run(Math.atan2(roadZ - cz, roadX - cx));
-        return c.plan;
+        return drainedPlan(t, p, cx, cz, seed, u -> {
+            CityPlanner c = new CityPlanner(u, p, cx, cz, seed);
+            c.roadX = roadX; c.roadZ = roadZ; c.roadY = roadY; c.hasRoad = true;
+            c.run(Math.atan2(roadZ - cz, roadX - cx));
+            return c.plan;
+        });
+    }
+
+    /** CITY-21 §11: standing water at most this deep is drained for a capital on a swamp (earth up to the water's surface). */
+    public static final int DRAIN_DEPTH = 3;
+
+    /**
+     * CITY-21 §11 (user 11-04 "反正没有一个合适的地方就积极主动去改地形"): a capital is planned on its ground drained - every pool at most
+     * DRAIN_DEPTH deep filled to its surface, the earth written where the plan writes nothing - when its middle is a swamp
+     * ({@link #swampy}), or when its plan on the ground as it lies comes out empty or without its airport. Other towns as they lie.
+     */
+    private static CityPlan drainedPlan(CityTerrain t, CityParams p, int cx, int cz, long seed, java.util.function.Function<CityTerrain, CityPlan> run) {
+        boolean drain = p.capital && swampy(t, cx, cz, p.radius);
+        CityPlan plan = run.apply(drain ? drained(t) : t);
+        if (!drain && p.capital && (plan.size() == 0 || plan.airport == null && !p.mut(CityParams.MUT_NO_AIRPORT))) {
+            CityPlan again = run.apply(drained(t));
+            if (again.size() > 0 && (again.airport != null || p.mut(CityParams.MUT_NO_AIRPORT))) {
+                again.log.add(0, "drained after a plan on the ground as it lies came out " + (plan.size() == 0 ? "empty" : "without its airport"));
+                plan = again;
+                drain = true;
+            }
+        }
+        if (drain) {
+            int n = 0, r = p.radius + 16;
+            for (int x = cx - r; x <= cx + r; x++)
+                for (int z = cz - r; z <= cz + r; z++) {
+                    if (Math.hypot(x - cx, z - cz) > r || !shallow(t, x, z)) continue;
+                    int g = t.ground(x, z), w = t.water(x, z);
+                    for (int y = g + 1; y < w; y++) if (plan.get(x, y, z) == null) plan.set(x, y, z, "minecraft:dirt");
+                    if (plan.get(x, w, z) == null) plan.set(x, w, z, "minecraft:grass_block[snowy=false]");
+                    n++;
+                }
+            plan.log.add("ground drained: " + n + " columns of water at most " + DRAIN_DEPTH + " deep filled");
+        }
+        return plan;
+    }
+
+    /** CITY-21 §11: a capital's middle (half its radius) is a swamp: shallow water at its centre or over a sixth of it. */
+    public static boolean swampy(CityTerrain t, int cx, int cz, int r) {
+        if (shallow(t, cx, cz)) return true;
+        int n = 0, wet = 0;
+        for (int x = cx - r / 2; x <= cx + r / 2; x += 6)
+            for (int z = cz - r / 2; z <= cz + r / 2; z += 6) {
+                if (Math.hypot(x - cx, z - cz) > r / 2.0) continue;
+                n++;
+                if (shallow(t, x, z)) wet++;
+            }
+        return wet * 6 > n;
+    }
+
+    static boolean shallow(CityTerrain t, int x, int z) {
+        return t.wet(x, z) && t.water(x, z) - t.ground(x, z) <= DRAIN_DEPTH;
+    }
+
+    /** CITY-21 §11: the ground with its shallow water drained (filled to the water's surface). */
+    public static CityTerrain drained(CityTerrain t) {
+        return new CityTerrain() {
+            @Override public int ground(int x, int z) { return shallow(t, x, z) ? t.water(x, z) : t.ground(x, z); }
+            @Override public int water(int x, int z) { return shallow(t, x, z) ? Integer.MIN_VALUE : t.water(x, z); }
+            @Override public int seaLevel() { return t.seaLevel(); }
+            @Override public boolean blocked(int x, int z) { return t.blocked(x, z); }
+        };
     }
 
     /**
@@ -141,6 +206,7 @@ public final class CityPlanner {
      * it - the same as its plan's (the game's entry title for a town whose plan is not in memory, from its saved snapshot).
      */
     public static String[] who(CityTerrain t, CityParams p, int cx, int cz, long seed) {
+        if (p.capital && swampy(t, cx, cz, p.radius)) t = drained(t);   // CITY-21 §11: as its plan sees it
         CityPlanner c = new CityPlanner(t, p, cx, cz, seed);
         c.ponds();
         c.waterDistance();
@@ -163,8 +229,8 @@ public final class CityPlanner {
         ponds();
         waterDistance();
         identity(seed);
+        airportSite(entry);                                      // CITY-21: the capital's airport's ground (first: the largest; CITY-21 §11 before a fort too)
         if (kind == CityIdentity.FORTRESS && !p.mut(CityParams.MUT_NO_IDENTITY)) fortSite(entry);   // CITY-11: its ground kept from the streets
-        airportSite(entry);                                      // CITY-21: the capital's airport's ground (first: the largest)
         stationSite(entry);                                      // CITY-17: the station's ground too
         CityPlan.Street main = mainStreet(entry);
         if (main == null) { plan.log.add("no main street (water or edge at the centre)"); return; }
@@ -174,6 +240,7 @@ public final class CityPlanner {
         laying = 1;
         int centre = nearest(main, cx, cz);
         plaza(main.x[centre], main.z[centre], main.level[centre]);
+        airportBanks();                                          // CITY-21 §11
         // CITY-5: a naval base's ground is set aside before the side streets take the shore, and its street laid first
         // the naval base is a sea port's: a random world (seed -2586880968916184236, zone 0) put a dry dock, slipway and breakwater on
         // a narrow river, and the river town's rows inland found no room (4 streets, 14 houses)
@@ -324,10 +391,10 @@ public final class CityPlanner {
     private int laying;
 
     private boolean wet(int x, int z) {
-        if (!spanDeck.isEmpty() && spanDeck.contains(CityPlan.cell(x, z))) return false;   // CITY-8: a bridge's deck (its parapets stay water)
         if (!fortZone.isEmpty() && fortZone.contains(CityPlan.cell(x, z))) return true;   // CITY-11: the fort ruin's ground is not the town's
         if (!stationZone.isEmpty() && stationZone.contains(CityPlan.cell(x, z))) return true;   // CITY-17: nor the station's
-        if (!airportZone.isEmpty() && airportZone.contains(CityPlan.cell(x, z))) return true;   // CITY-21: nor the airport's
+        if (!airportZone.isEmpty() && airportZone.contains(CityPlan.cell(x, z))) return true;   // CITY-21: nor the airport's (CITY-21 §11: not even a bridge's deck)
+        if (!spanDeck.isEmpty() && spanDeck.contains(CityPlan.cell(x, z))) return false;   // CITY-8: a bridge's deck (its parapets stay water)
         if (!plan.ponds.isEmpty() && plan.ponds.contains(CityPlan.cell(x, z))) return (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
         return t.wet(x, z) || (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
     }
@@ -765,6 +832,7 @@ public final class CityPlanner {
     /** Natural water (not a column the virtual run blocked). */
     /** Water over the column (CITY-8: real shores are dry at y 62, below the sea level of 63: only the water counts). */
     private boolean sea(int x, int z) {
+        if (!airportZone.isEmpty() && airportZone.contains(CityPlan.cell(x, z))) return false;   // CITY-21 §11: water the airport filled is its ground
         return t.wet(x, z);
     }
 
@@ -1752,7 +1820,7 @@ public final class CityPlanner {
                     int qx = x + o[0], qz = z + o[1];
                     double dq = Math.hypot(qx - cx, qz - cz);
                     far = Math.max(far, dq);
-                    if (dq > p.radius - 1 || t.wet(qx, qz) || t.blocked(qx, qz)) { ok = false; break; }
+                    if (dq > p.radius - 1 || t.wet(qx, qz) || t.blocked(qx, qz) || nearAirport(qx, qz)) { ok = false; break; }
                     if (!CityFort.in(o[0], o[1])) continue;
                     int gr = t.ground(qx, qz);
                     lo = Math.min(lo, gr); hi = Math.max(hi, gr); sum += gr;
@@ -1854,7 +1922,7 @@ public final class CityPlanner {
                 long m = CityPlan.cell(x + d[0], z + d[1]);
                 if (from.containsKey(m)) continue;
                 if (plan.street.containsKey(m)) { from.put(m, c); end = m; break; }
-                if (stationZone.contains(m) || !inside(x + d[0], z + d[1]) || t.wet(x + d[0], z + d[1]) || t.blocked(x + d[0], z + d[1]) || taken.contains(m) || lots.contains(m) || from.size() > 6000) continue;
+                if (stationZone.contains(m) || airportZone.contains(m) || fortZone.contains(m) || !inside(x + d[0], z + d[1]) || t.wet(x + d[0], z + d[1]) || t.blocked(x + d[0], z + d[1]) || taken.contains(m) || lots.contains(m) || from.size() > 6000) continue;   // CITY-21 §11: not over the airport's ground (built after it)
                 from.put(m, c);
                 q.add(m);
             }
@@ -1879,6 +1947,28 @@ public final class CityPlanner {
 
     // ------------------------------------------------------------------ airport (CITY-21)
     private final Set<Long> airportZone = new HashSet<>();
+    /** CITY-21 §11: the airport's ground and FORT_CLEAR round it (a fort leaves its banks room), filled on first use. */
+    private Set<Long> airportNear;
+    static final int FORT_CLEAR = 16;
+
+    private boolean nearAirport(int x, int z) {
+        if (airportZone.isEmpty()) return false;
+        if (airportNear == null) {
+            airportNear = new HashSet<>(airportZone);
+            ArrayDeque<long[]> q = new ArrayDeque<>();
+            for (long c : airportZone) q.add(new long[]{c, 0});
+            while (!q.isEmpty()) {
+                long[] o = q.poll();
+                if (o[1] >= FORT_CLEAR) continue;
+                int cx0 = CityPlan.cellX(o[0]), cz0 = CityPlan.cellZ(o[0]);
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    long n = CityPlan.cell(cx0 + d[0], cz0 + d[1]);
+                    if (airportNear.add(n)) q.add(new long[]{n, o[1] + 1});
+                }
+            }
+        }
+        return airportNear.contains(CityPlan.cell(x, z));
+    }
     private CityAirport airport;
     public static final int AIR_CUT = 12, AIR_FILL = 8;
     /**
@@ -1902,8 +1992,76 @@ public final class CityPlanner {
             airport = airportSite(t, p, cx, cz, entry, fortZone::contains, 1, false, Integer.MAX_VALUE, AIR_CUT_MAX, AIR_FILL_MAX);   // CITY-21 §10
             if (airport != null) plan.log.add("airport on ground levelled harder (cut up to " + AIR_CUT_MAX + ", fill up to " + AIR_FILL_MAX + ")");
         }
+        if (airport == null) {                                   // CITY-21 §11: no ground will do as it is: make it
+            AirSite made = airportPlace(t, p, cx, cz, entry, fortZone::contains, 1, false, Integer.MAX_VALUE, TERRA, TERRA, true);
+            if (made != null) {
+                airport = made.airport;
+                plan.log.add("airport on ground made for it (level " + (airport.floor - 1) + ", " + made.wet + " columns of water filled, earthwork about " + (long) made.work + " blocks)");
+            }
+        }
         if (airport == null) { plan.log.add("no site for the airport"); return; }
         airportZone.addAll(airport.zone());
+    }
+
+    /**
+     * CITY-21 §11: the airport's banks, once the main street and the square are laid (they keep clear of them) and before the side
+     * streets and lots (which keep clear of the banks).
+     */
+    private void airportBanks() {
+        if (airport == null || p.mut(CityParams.MUT_NO_BANKS)) return;
+        airportBanks = banks(airport);
+        airportZone.addAll(airportBanks.banks.keySet());
+        taken.addAll(airportZone);                               // nothing of the town's on it (quays, aprons, piers check this, not the zone)
+        plan.log.add("airport banks " + airportBanks.banks.size() + " cells: filled " + airportBanks.filled + ", cut " + airportBanks.cut
+                + ", dams " + airportBanks.dams + ", lips " + airportBanks.lips + ", steps " + airportBanks.steps);
+    }
+
+    private CityEarthworks airportBanks;
+
+    /**
+     * CITY-21 §11: the banks round the airport's field (CityEarthworks), kept two off the streets laid so far (the main street and the
+     * square), off the plaza, a fort, the station, the avenue's way into the town and the snapshot's edge.
+     */
+    private CityEarthworks banks(CityAirport ap) {
+        Map<Long, Integer> top = new HashMap<>();
+        for (int a = 0; a <= CityAirport.LEN; a++)
+            for (int b = 0; b <= CityAirport.COURT_B1; b++)
+                if (CityAirport.in(a, b)) top.put(CityPlan.cell(ap.x(a, b), ap.z(a, b)), ap.floor - 1);
+        int edge = p.radius + 27;
+        java.util.function.LongPredicate keep = k -> {
+            int x = CityPlan.cellX(k), z = CityPlan.cellZ(k);
+            if (Math.abs(x - cx) > edge || Math.abs(z - cz) > edge) return true;                          // the snapshot's edge
+            if (Math.hypot(x - cx, z - cz) < p.plaza + 14 || fortZone.contains(k) || stationZone.contains(k)) return true;
+            for (int dx = -2; dx <= 2; dx++)                                                               // the main street and the square, two out
+                for (int dz = -2; dz <= 2; dz++)
+                    if (plan.street.containsKey(CityPlan.cell(x + dx, z + dz))) return true;
+            // the avenue's way from where it starts (three out from the forecourt) to the square (it may have to go all the way)
+            int b = (x - ap.ox) * ap.vx + (z - ap.oz) * ap.vz;
+            if (b <= CityAirport.COURT_B1 + 2) return false;
+            double fx = ap.x((int) CityAirport.AC, CityAirport.COURT_B1 + 3), fz = ap.z((int) CityAirport.AC, CityAirport.COURT_B1 + 3);
+            double vx = cx - fx, vz = cz - fz, l2 = vx * vx + vz * vz, u = l2 <= 0 ? 0 : Math.max(0, Math.min(1, ((x - fx) * vx + (z - fz) * vz) / l2));
+            return Math.hypot(fx + u * vx - x, fz + u * vz - z) <= CityAirport.AVENUE + 1;
+        };
+        return CityEarthworks.around(t, top, keep, CityEarthworks.REACH);
+    }
+
+    /** CITY-21 §11: "no bound" for the earthwork of an airport on ground made for it. */
+    static final int TERRA = 100_000;
+
+    /** CITY-21 §11: an airport's place with its earthwork (blocks, estimated from the cells looked at) and the water columns it fills. */
+    public static final class AirSite {
+        public final CityAirport airport;
+        public final double work;
+        public final int wet;
+
+        AirSite(CityAirport airport, double work, int wet) {
+            this.airport = airport; this.work = work; this.wet = wet;
+        }
+    }
+
+    public static CityAirport airportSite(CityTerrain t, CityParams p, int cx, int cz, double entry, java.util.function.LongPredicate taken, int stride, boolean first, int budget, int cut, int fill) {
+        AirSite s = airportPlace(t, p, cx, cz, entry, taken, stride, first, budget, cut, fill, false);
+        return s == null ? null : s.airport;
     }
 
     /**
@@ -1912,11 +2070,13 @@ public final class CityPlanner {
      * stride-th cell of the airport's ground is looked at (1 for the plan; the test command's search reads the generator's heights,
      * which are dear, so it samples). {@code first}: the first place that fits rather than the best; at most {@code budget} cells are
      * read in all; {@code cut}, {@code fill}: the most earth taken off or put on a column. Null when none fits (or the budget ran out).
+     * {@code wetOk} (CITY-21 §11, ground made for the airport): water in the field too, filled from its bed; the level then at least one
+     * over the highest water in it, a column of water filled counting half again its height.
      */
-    public static CityAirport airportSite(CityTerrain t, CityParams p, int cx, int cz, double entry, java.util.function.LongPredicate taken, int stride, boolean first, int budget, int cut, int fill) {
+    public static AirSite airportPlace(CityTerrain t, CityParams p, int cx, int cz, double entry, java.util.function.LongPredicate taken, int stride, boolean first, int budget, int cut, int fill, boolean wetOk) {
         double ex = Math.cos(entry), ez = Math.sin(entry);
         double best = Double.MAX_VALUE;
-        CityAirport pick = null;
+        AirSite pick = null;
         int[] ab = CityAirport.zoneAB();
         int read = 0;
         int cMax = (int) Math.floor(Math.sqrt((double) p.radius * p.radius - (CityAirport.LEN / 2.0 + 2) * (CityAirport.LEN / 2.0 + 2))) - 3;
@@ -1929,33 +2089,38 @@ public final class CityPlanner {
                         int ox = cx + nx * c - u[0] * (CityAirport.LEN / 2 - shift), oz = cz + nz * c - u[1] * (CityAirport.LEN / 2 - shift);
                         CityAirport ap = new CityAirport(ox, oz, u[0], u[1], -nx, -nz, 0);
                         int[] lv = new int[ab.length / 2 / stride + 1];
-                        int n = 0, lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+                        boolean[] wv = new boolean[lv.length];
+                        int n = 0, lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, waterTop = Integer.MIN_VALUE, wet = 0;
                         boolean ok = true;
                         for (int i = 0; i < ab.length; i += 2 * stride) {
                             if (++read > budget) return first ? null : pick;
                             int x = ap.x(ab[i], ab[i + 1]), z = ap.z(ab[i], ab[i + 1]);
                             long k = CityPlan.cell(x, z);
                             double d = Math.hypot(x - cx, z - cz), off = Math.abs((x - cx) * ez - (z - cz) * ex);
-                            if (d > p.radius || d < p.plaza + 14 || off < 12 || t.wet(x, z) || t.blocked(x, z) || taken.test(k)) { ok = false; break; }
+                            boolean w = t.wet(x, z);
+                            if (d > p.radius || d < p.plaza + 14 || off < 12 || w && !wetOk || t.blocked(x, z) || taken.test(k)) { ok = false; break; }
                             int g = t.ground(x, z);
+                            if (w) { waterTop = Math.max(waterTop, t.water(x, z)); wet++; }
                             lo = Math.min(lo, g); hi = Math.max(hi, g);
                             if (hi - lo > cut + fill) { ok = false; break; }   // no level cuts and fills within bounds (it fails below too)
+                            wv[n] = w;
                             lv[n++] = g;
                         }
                         if (!ok || n == 0) continue;
                         int[] sorted = java.util.Arrays.copyOf(lv, n);
                         java.util.Arrays.sort(sorted);
                         int f = sorted[sorted.length / 2] + 1;
+                        if (waterTop != Integer.MIN_VALUE) f = Math.max(f, waterTop + 2);   // CITY-21 §11: the field over the water in it
                         double work = 0;
                         for (int q = 0; q < n; q++) {
                             int g = lv[q];
                             if (g - (f - 1) > cut || (f - 1) - g > fill) { ok = false; break; }
-                            work += Math.abs(g - (f - 1));
+                            work += Math.abs(g - (f - 1)) * (wv[q] ? 1.5 : 1);
                         }
                         if (!ok) continue;
-                        if (first) return ap.at(f);
+                        if (first) return new AirSite(ap.at(f), work * stride, wet * stride);
                         double score = work + (1 - align) * 40000 + Math.abs(shift) * 200;
-                        if (score < best) { best = score; pick = ap.at(f); }
+                        if (score < best) { best = score; pick = new AirSite(ap.at(f), work * stride, wet * stride); }
                     }
             }
         }
@@ -1975,6 +2140,11 @@ public final class CityPlanner {
         CityAirport.Built b = airport.build(plan, (x, z) -> t.ground(x, z), p.mut(CityParams.MUT_BARE_AIRPORT));
         plan.airportMarks.addAll(b.marks);
         for (Map.Entry<Long, Integer> e : b.surface.entrySet()) { taken.add(e.getKey()); h.put(e.getKey(), e.getValue()); fixed.put(e.getKey(), e.getValue()); }
+        if (airportBanks != null) {                              // CITY-21 §11: its banks
+            airportBanks.write(plan);
+            plan.airportBanks.putAll(airportBanks.banks);
+            for (Map.Entry<Long, int[]> e : airportBanks.banks.entrySet()) { taken.add(e.getKey()); h.put(e.getKey(), e.getValue()[0] + 1); fixed.put(e.getKey(), e.getValue()[0] + 1); }
+        }
         plan.runway.addAll(b.runway);
         java.util.function.LongPredicate free = m -> {
             int x = CityPlan.cellX(m), z = CityPlan.cellZ(m);
@@ -2014,7 +2184,7 @@ public final class CityPlanner {
                     long m = CityPlan.cell(x + d[0], z + d[1]);
                     if (from.containsKey(m)) continue;
                     if (plan.street.containsKey(m)) { from.put(m, c); end = m; break; }
-                    if (!free.test(m) || from.size() > 8000) continue;
+                    if (!free.test(m) || from.size() > 60000) continue;   // CITY-21 §11: out of a field banked all round, far on rough ground
                     from.put(m, c);
                     q.add(m);
                 }
@@ -2869,6 +3039,7 @@ public final class CityPlanner {
     /** Open water (sea or river), not the naval base's reserve or someone's blocks. */
     private boolean water(int x, int z) {
         if (!plan.ponds.isEmpty() && plan.ponds.contains(CityPlan.cell(x, z))) return false;
+        if (!airportZone.isEmpty() && airportZone.contains(CityPlan.cell(x, z))) return false;   // CITY-21 §11: water the airport filled is its ground
         return t.wet(x, z);
     }
 
@@ -3348,6 +3519,10 @@ public final class CityPlanner {
             if (!ok) continue;
             int lx = cx + px * u + ex * (landing + 4), lz = cz + pz * u + ez * (landing + 4);
             if (!inside(lx, lz) || water(lx, lz)) continue;
+            if (!airportZone.isEmpty())                          // CITY-21 §11: no bridge onto the airport's ground (water it filled reads as land)
+                for (int v = vq; v <= landing + 4 && ok; v++)
+                    for (int l = -w - 1; l <= w + 1 && ok; l++) ok = !airportZone.contains(CityPlan.cell(cx + px * (u + l) + ex * v, cz + pz * (u + l) + ez * v));
+            if (!ok) continue;
             boolean street = plan.street.containsKey(CityPlan.cell(cx + px * u + ex * (vq - w - 2), cz + pz * u + ez * (vq - w - 2)));
             double cost = Math.abs(u) + (street ? 0 : 25) + (landing - vq) * 0.5;
             if (cost < bestCost) { bestCost = cost; best = new int[]{u, landing}; }

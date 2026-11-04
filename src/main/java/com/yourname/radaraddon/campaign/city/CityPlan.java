@@ -68,6 +68,8 @@ public final class CityPlan {
     public final java.util.Set<Long> runway = new java.util.HashSet<>();
     /** CITY-22: one block of each airport facility as the airport wrote it (the checks find each still standing). */
     public final java.util.List<CityAirport.Mark> airportMarks = new java.util.ArrayList<>();
+    /** CITY-21 §11: the banks round the airport's field (CityEarthworks: cell -> {top, kind, natural ground, water}), for the checks. */
+    public final java.util.Map<Long, int[]> airportBanks = new java.util.LinkedHashMap<>();
 
     public static final class Street {
         public final int kind;
