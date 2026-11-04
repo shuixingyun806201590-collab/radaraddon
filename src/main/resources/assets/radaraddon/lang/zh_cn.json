@@ -2512,6 +2512,7 @@
   "message.radaraddon.crane_rope.too_far": "太远了：吊钩到挂点不能超过 24 格",
   "message.radaraddon.crane_rope.attached": "吊索挂上 %s（索长 %s 格）",
   "block.radaraddon.ordinance_tel.description_kinetic": "背面接传动杆：像机械轴承一样按转速转（快慢 = 转速，方向 = 正反转，消耗应力）；结构上的变幅 / 伸缩 / 吊钩 / 二级转台用旁边的传动控制座驱动",
+  "entity.radaraddon.crane_part": "吊机部件",
   "block.radaraddon.crane_drive": "传动控制座",
   "radaraddon.crane_drive.tooltip": "贴着模块化转台任意一面放（或贴着已连上的传动控制座），它只发指令、不把转速传进转台。传动杆的转速驱动转台结构上的一种部件：快慢 = 转速，正转 = 上扬 / 伸出 / 起升 / 正向，反转相反，停转 = 停住。扳手切换驱动对象（变幅、伸缩、吊钩、转台），一个方块管一种，可以并排放几个。吊钩升降吊着 VS 载具时，应力随载重略增（每 10 吨 +0.25 SU/RPM）",
   "radaraddon.crane_drive.channel.luff": "变幅",

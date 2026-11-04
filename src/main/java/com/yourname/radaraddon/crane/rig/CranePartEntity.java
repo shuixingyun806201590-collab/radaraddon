@@ -1,0 +1,287 @@
+package com.yourname.radaraddon.crane.rig;
+
+import com.jozufozu.flywheel.util.transform.TransformStack;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import com.simibubi.create.content.contraptions.StructureTransform;
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
+
+/**
+ * RIG-0 (PL-013 flat crane): a Create structure entity in any orientation. One unit quaternion is the only pose source:
+ * applyRotation / reverseRotation / render use it interpolated (slerp prev → current by partial tick), collision uses
+ * the current one (as Create does). Nobody rides anything: an owner sets the pose every tick on both sides, after the
+ * entity ticked ({@link #setPose}); the previous pose is snapshot at the start of {@link #tickContraption}. Position never
+ * comes from vanilla movement packets (lerpTo / teleportTo do nothing, as on Create's ControlledContraptionEntity).
+ * Synced entity data carries the pose only as a fallback for a client without an owner, written every
+ * {@link #DATA_EVERY} ticks or on a jump. Top-level class.
+ */
+public class CranePartEntity extends AbstractContraptionEntity {
+
+	static final String NBT_ROT = "CraneRot", NBT_SPIKE = "CraneSpike";
+	/** Server: pose written to entity data at least this often (ticks), and at once on a jump over RESYNC_DEG. */
+	static final int DATA_EVERY = 10;
+	static final double RESYNC_DEG = 2.0;
+
+	private static final EntityDataAccessor<Quaternionf> ROT = SynchedEntityData.defineId(CranePartEntity.class,
+			EntityDataSerializers.QUATERNION);
+	/** Game time (server) the synced ROT belongs to. */
+	private static final EntityDataAccessor<Integer> ROT_TICK = SynchedEntityData.defineId(CranePartEntity.class,
+			EntityDataSerializers.INT);
+
+	private double[] rot = CraneRigMath.IDENTITY.clone();
+	private double[] prevRot = CraneRigMath.IDENTITY.clone();
+	/** Collision angles of {@link #rot}, recomputed when it changes, kept on the branch of the last ones. */
+	@Nullable
+	private ContraptionRotationState rotationState;
+	@Nullable
+	private double[] lastAngles;
+	/** Client: an owner set the pose since the last entity tick (otherwise the synced data is used). */
+	private boolean owned;
+	private int dataAge;
+	private double[] dataRot;
+	/** RIG-0 spike parameters (null: not a spike part). */
+	@Nullable
+	CraneRigSpike.Params spike;
+
+	public CranePartEntity(EntityType<?> type, Level level) {
+		super(type, level);
+	}
+
+	public CranePartEntity(net.minecraftforge.network.PlayMessages.SpawnEntity packet, Level level) {
+		this(RadarAddonMod.CRANE_PART.get(), level);
+	}
+
+	public static CranePartEntity create(Level level, CranePartContraption contraption, Vec3 anchor) {
+		CranePartEntity e = new CranePartEntity(RadarAddonMod.CRANE_PART.get(), level);
+		e.setContraption(contraption);
+		e.setPos(anchor.x, anchor.y, anchor.z);
+		return e;
+	}
+
+	@Override
+	protected void defineSynchedData() {
+		super.defineSynchedData();
+		entityData.define(ROT, new Quaternionf());
+		entityData.define(ROT_TICK, 0);
+	}
+
+	// ---- pose ----------------------------------------------------------------------------------------------------------
+
+	/**
+	 * The owner's pose for this tick: {@code anchor} = entity position = the pivot's world (or shipyard) position minus
+	 * (0.5, 0.5, 0.5); {@code q} = local → world rotation about the pivot. Both sides, after the entity ticked.
+	 */
+	public void setPose(Vec3 anchor, double[] q) {
+		rot = CraneRigMath.normalize(q);
+		rotationState = null;
+		Level level = level();
+		if (level != null && !level.isClientSide()) {
+			if (++dataAge >= DATA_EVERY || dataRot == null || angleBetween(dataRot, rot) > RESYNC_DEG) {
+				dataAge = 0;
+				dataRot = rot.clone();
+				entityData.set(ROT, toJoml(rot));
+				entityData.set(ROT_TICK, (int) level.getGameTime());
+			}
+		} else {
+			owned = true;
+		}
+		setPos(anchor.x, anchor.y, anchor.z);
+	}
+
+	/** Current pose (copy). */
+	public double[] rotation() {
+		return rot.clone();
+	}
+
+	/** Pose interpolated between the last two ticks. */
+	public double[] rotation(float partialTicks) {
+		return CraneRigMath.slerp(prevRot, rot, partialTicks);
+	}
+
+	/** RIG-0 spike motion of this part (null: not a spike part); synced in the spawn data. */
+	@Nullable
+	public CraneRigSpike.Params spikeParams() {
+		return spike;
+	}
+
+	/** Client: the synced pose and the server tick it belongs to (the owner's re-phase check). */
+	public double[] syncedRotation() {
+		return fromJoml(entityData.get(ROT));
+	}
+
+	public int syncedTick() {
+		return entityData.get(ROT_TICK);
+	}
+
+	@Override
+	protected void tickContraption() {
+		prevRot = rot.clone();
+		if (level().isClientSide() && !owned) {
+			// no owner on this client (yet): the server's pose from entity data
+			rot = syncedRotation();
+			rotationState = null;
+		}
+		owned = false;
+		tickActors();
+	}
+
+	@Override
+	public Vec3 applyRotation(Vec3 localPos, float partialTicks) {
+		double[] v = CraneRigMath.rotate(rotation(partialTicks), localPos.x, localPos.y, localPos.z);
+		return new Vec3(v[0], v[1], v[2]);
+	}
+
+	@Override
+	public Vec3 reverseRotation(Vec3 localPos, float partialTicks) {
+		double[] v = CraneRigMath.unrotate(rotation(partialTicks), localPos.x, localPos.y, localPos.z);
+		return new Vec3(v[0], v[1], v[2]);
+	}
+
+	/** Collision: Create's matrix from these angles is Rᵀ (world → local) of the current pose; no yaw offset. */
+	@Override
+	public ContraptionRotationState getRotationState() {
+		ContraptionRotationState s = rotationState;
+		if (s == null) {
+			double[] a = CraneRigMath.createAngles(rot, lastAngles);
+			lastAngles = a;
+			s = new ContraptionRotationState();
+			s.xRotation = (float) a[0];
+			s.yRotation = (float) a[1];
+			s.zRotation = (float) a[2];
+			s.secondYRotation = 0.0F;
+			rotationState = s;
+		}
+		return s;
+	}
+
+	@Override
+	@OnlyIn(Dist.CLIENT)
+	public void applyLocalTransforms(PoseStack matrixStack, float partialTicks) {
+		double[] q = rotation(partialTicks);
+		TransformStack.cast(matrixStack).nudge(getId()).centre();
+		matrixStack.mulPose(new Quaternionf((float) q[1], (float) q[2], (float) q[3], (float) q[0]));
+		TransformStack.cast(matrixStack).unCentre();
+	}
+
+	// ---- position: only from the owner ---------------------------------------------------------------------------------
+
+	@Override
+	public void setPos(double x, double y, double z) {
+		super.setPos(x, y, z);
+		Level level = level();
+		if (level == null || !level.isClientSide()) {
+			return;
+		}
+		for (Entity passenger : getPassengers()) {
+			positionRider(passenger);
+		}
+	}
+
+	@Override
+	public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
+	}
+
+	@Override
+	public void teleportTo(double x, double y, double z) {
+	}
+
+	@Override
+	protected float getStalledAngle() {
+		return 0.0F;
+	}
+
+	@Override
+	protected void handleStallInformation(double x, double y, double z, float angle) {
+		setPos(x, y, z);
+	}
+
+	// ---- disassembly: only from a single-axis quarter turn (RIG-1 handles the rest) ------------------------------------
+
+	@Override
+	public void disassemble() {
+		if (CraneRigMath.singleAxisQuarter(rot) == null) {
+			CraneRigSpike.warnOnce("disassemble refused: not a single-axis quarter turn " + getId());
+			return;
+		}
+		super.disassemble();
+	}
+
+	@Override
+	protected StructureTransform makeStructureTransform() {
+		BlockPos at = BlockPos.containing(getAnchorVec().add(0.5, 0.5, 0.5));
+		int[] sq = CraneRigMath.singleAxisQuarter(rot);
+		if (sq == null || sq[0] < 0) {
+			return new StructureTransform(at, 0.0F, 0.0F, 0.0F);
+		}
+		float deg = sq[1] * 90.0F;
+		return new StructureTransform(at, sq[0] == 0 ? deg : 0.0F, sq[0] == 1 ? deg : 0.0F, sq[0] == 2 ? deg : 0.0F);
+	}
+
+	// ---- save / spawn data ------------------------------------------------------------------------------------------------
+
+	@Override
+	protected void writeAdditional(CompoundTag compound, boolean spawnPacket) {
+		super.writeAdditional(compound, spawnPacket);
+		ListTag r = new ListTag();
+		for (double d : rot) {
+			r.add(DoubleTag.valueOf(d));
+		}
+		compound.put(NBT_ROT, r);
+		if (spike != null) {
+			compound.put(NBT_SPIKE, spike.save());
+		}
+	}
+
+	@Override
+	protected void readAdditional(CompoundTag compound, boolean spawnData) {
+		super.readAdditional(compound, spawnData);
+		ListTag r = compound.getList(NBT_ROT, Tag.TAG_DOUBLE);
+		if (r.size() == 4) {
+			rot = CraneRigMath.normalize(new double[] {r.getDouble(0), r.getDouble(1), r.getDouble(2), r.getDouble(3)});
+			prevRot = rot.clone();
+			rotationState = null;
+		}
+		spike = compound.contains(NBT_SPIKE, Tag.TAG_COMPOUND) ? CraneRigSpike.Params.load(compound.getCompound(NBT_SPIKE)) : null;
+	}
+
+	@Override
+	public void tick() {
+		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level())) {
+			return;
+		}
+		super.tick();
+	}
+
+	// ---- helpers ----------------------------------------------------------------------------------------------------------
+
+	/** Angle (degrees) of the rotation taking a to b. */
+	static double angleBetween(double[] a, double[] b) {
+		double dot = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]);
+		return Math.toDegrees(2.0 * Math.acos(Math.min(1.0, dot)));
+	}
+
+	static Quaternionf toJoml(double[] q) {
+		return new Quaternionf((float) q[1], (float) q[2], (float) q[3], (float) q[0]);
+	}
+
+	static double[] fromJoml(Quaternionf q) {
+		return CraneRigMath.normalize(new double[] {q.w, q.x, q.y, q.z});
+	}
+}

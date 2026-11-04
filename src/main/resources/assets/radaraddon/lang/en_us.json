@@ -2450,6 +2450,7 @@
   "message.radaraddon.crane_rope.too_far": "Too far: at most 24 blocks from the hook",
   "message.radaraddon.crane_rope.attached": "Sling hooked onto %s (rope %s blocks)",
   "block.radaraddon.ordinance_tel.description_kinetic": "A shaft into the back turns it like a mechanical bearing (speed = how fast, direction = which way, uses stress); the luff / boom / hook / upper turrets on its structure take a Turret Drive next to it",
+  "entity.radaraddon.crane_part": "Crane Part",
   "block.radaraddon.crane_drive": "Turret Drive",
   "radaraddon.crane_drive.tooltip": "Place it against any face of a modular turret (or against a linked Turret Drive); it only gives orders and never feeds its rotation into the turret. Its shaft speed drives one kind of part on the turret's structure: speed = how fast, forward = raise / extend / hoist / forward, reverse the other way, stopped = hold. Wrench it to switch what it drives (luff, boom, hook, turrets); one block per kind, place several side by side. On the hook, a hanging VS craft adds a little stress (+0.25 SU/RPM per 10 t)",
   "radaraddon.crane_drive.channel.luff": "luff",

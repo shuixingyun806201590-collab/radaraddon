@@ -821,6 +821,20 @@ public class RadarAddonMod {
             .updateInterval(1)
             .build("loyal_wingman")
    );
+   /** RIG-0 (PL-013 flat crane): a crane part in any orientation, posed by its owner every tick. */
+   public static final RegistryObject<EntityType<com.yourname.radaraddon.crane.rig.CranePartEntity>> CRANE_PART = ENTITIES.register(
+      "crane_part",
+      () -> Builder.<com.yourname.radaraddon.crane.rig.CranePartEntity>of(com.yourname.radaraddon.crane.rig.CranePartEntity::new, MobCategory.MISC)
+            .sized(1.0F, 1.0F)
+            .fireImmune()
+            .setShouldReceiveVelocityUpdates(false)
+            .setTrackingRange(160)
+            .setUpdateInterval(20)
+            .setCustomClientFactory((pkt, level) -> new com.yourname.radaraddon.crane.rig.CranePartEntity(pkt, level))
+            .clientTrackingRange(160)
+            .updateInterval(20)
+            .build("crane_part")
+   );
    public static final RegistryObject<Block> AIRBORNE_RADAR_BLOCK = BLOCKS.register(
       "airborne_radar", () -> new AirborneRadarBlock(Properties.of().mapColor(MapColor.COLOR_BLUE).strength(2.0F).sound(SoundType.METAL)
               .noOcclusion().isRedstoneConductor((s, g, p) -> false).isSuffocating((s, g, p) -> false)
