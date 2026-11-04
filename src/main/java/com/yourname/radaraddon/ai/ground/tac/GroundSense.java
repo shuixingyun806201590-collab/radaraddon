@@ -53,7 +53,10 @@ public final class GroundSense {
 			if (o == null || o.id == 0 || o.firedTick == Long.MIN_VALUE) continue;
 			GroundTrack t = m.track(o.id);
 			if (t == null || o.firedTick == t.lastFiredTick || Math.hypot(o.x - ex, o.z - ez) > rules.hearGun) continue;
-			if (t.lastFiredTick != Long.MIN_VALUE) t.fireGap = o.firedTick - t.lastFiredTick;
+			if (t.lastFiredTick != Long.MIN_VALUE) {
+				long gap = o.firedTick - t.lastFiredTick;
+				if (t.fireGap < 0 || gap < t.fireGap) t.fireGap = gap;   // the quickest pair: a gun that waits for a sight picture fires slower
+			}
 			t.lastFiredTick = o.firedTick;
 		}
 		if (rules.vision) {
@@ -86,7 +89,12 @@ public final class GroundSense {
 			// GV-14 (vision): every own fix is a visual one, so "in sight at its last fix" says nothing — a target that walked over a crest was
 			// last fixed in sight too (bench tac_lost_search: dropped instead of searched). Gone in plain sight = it was (about) standing still
 			boolean stoodStill = !rules.vision || t.speed() < rules.vanishSpeed;
-			if (t.age(now) > rules.vanishTicks && !t.shared && t.fixVisible && t.losState == GroundTrack.LOS_CLEAR && stoodStill) {
+			// GV-18: or its last own fix (seen or tracked through smoke, not heard) came within shotKillTicks after our round — the hull was
+			// backing out behind its own screen (bench tac_duel_open: destroyed while we broke contact, tracked through the smoke, the line
+			// gone 1 s later; it came back from cover to search the wreck)
+			boolean afterOurShot = m.lastShotTick != Long.MIN_VALUE && t.lastSeen >= m.lastShotTick && t.lastSeen - m.lastShotTick <= rules.shotKillTicks;
+			boolean gone = t.fixVisible && t.losState == GroundTrack.LOS_CLEAR || afterOurShot && !t.heard;
+			if (t.age(now) > rules.vanishTicks && !t.shared && gone && stoodStill) {
 				t.clear();
 				m.vanished++;
 				if (m.targetId == t.id) m.targetId = 0;

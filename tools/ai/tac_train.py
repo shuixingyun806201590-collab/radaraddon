@@ -94,6 +94,14 @@ SWEEP_M3 = [("baseline", ""), ("even0.2", "breakHpEven=0.2;reengageHpEven=0.2"),
             ("B3 e200", B3 + ";emptyLook=200"), ("B3 c400", B3 + ";cueLost=400"), ("B3 e100 c400", B3 + ";emptyLook=100;cueLost=400")]
 
 
+# GV-18 第四轮：breakHpEven 在脚本困难对战里判不准"势均力敌"（敌炮只在看见我们时才开，射速晚暴露）→ 输 3–4 场；改为照常撤、
+# 撤完能回来（reengageHp 0.2：4 发击毁时 25 % 也回来，原 0.3 = 永远隐蔽待机），加"打一发后目标消失 = 打掉"（shotKillTicks，默认开）
+R = "reengageHp=0.2"
+C1 = R + ";scootApproachMax=80;fireMin=8;lostAfter=60"
+SWEEP_M4 = [("baseline", ""), ("R", R), ("C1", C1), ("C1 e100", C1 + ";emptyLook=100"), ("C1 e200", C1 + ";emptyLook=200"),
+            ("R e100", R + ";emptyLook=100")]
+
+
 def compile_bench(folder: Path):
     stub = folder / "stub/net/minecraft/world/phys"
     stub.mkdir(parents=True, exist_ok=True)
@@ -169,9 +177,9 @@ def mirror_summary(vs, mm, scen=MIR9):
             "still": avg(still), "mdraws": draws}
 
 
-def mirror_score(s):
-    """越大越好：先不比默认差（胜 − 负），再交战时间短、空档短。"""
-    return (min(0, s["win"] - s["loss"]), -s["fight"] - s["quiet"])
+def mirror_score(s, ref=0):
+    """越大越好：先不比默认差（胜 − 负 不低于"默认打默认"的参照 ref 两场以上：54 场里一两场是噪声），再交战时间短、空档短。"""
+    return (min(0, s["win"] - s["loss"] - ref + 2), -s["fight"] - s["quiet"])
 
 
 def mirror_table(rows):
@@ -204,11 +212,11 @@ def main(argv=None) -> int:
     ap.add_argument("--jobs", type=int, default=2, help="同时跑几组（每组台架自己按核数并行场景）")
     ap.add_argument("--seeds", type=int, default=3, choices=(3, 9), help="每种对战的敌炮手种子数（9 = 54 场）")
     ap.add_argument("--detail", action="store_true", help="另列每组每场的胜负")
-    ap.add_argument("--sweep", choices=("v1", "v2", "v3", "v4", "v5", "v6", "m1", "m2", "m3"), default="v1", help="内置扫描表（m* = GV-18 AI 对 AI）")
+    ap.add_argument("--sweep", choices=("v1", "v2", "v3", "v4", "v5", "v6", "m1", "m2", "m3", "m4"), default="v1", help="内置扫描表（m* = GV-18 AI 对 AI）")
     ap.add_argument("--mirror", action="store_true", help="GV-18：AI 对 AI 对战（54 场 × 两种对局）")
     a = ap.parse_args(argv)
     sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else {"v1": SWEEP, "v2": SWEEP2, "v3": SWEEP3, "v4": SWEEP4, "v5": SWEEP5, "v6": SWEEP6,
-                                                                          "m1": SWEEP_M1, "m2": SWEEP_M2, "m3": SWEEP_M3}[a.sweep]
+                                                                          "m1": SWEEP_M1, "m2": SWEEP_M2, "m3": SWEEP_M3, "m4": SWEEP_M4}[a.sweep]
     if a.mirror or a.sweep.startswith("m"):
         return main_mirror(sweep, a)
     scen = DUELS9 if a.seeds == 9 else DUELS
@@ -240,7 +248,9 @@ def main_mirror(sweep, a) -> int:
         with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
             got = dict(zip(jobs, ex.map(lambda j: run(out, j[0], MIR9, j[1] or None), jobs)))
     res = [(n, mirror_summary(got[(r, "")], got[(r, r)] if r else got[(r, "")])) for n, r in sweep]
-    rows = sorted(res, key=lambda r: mirror_score(r[1]), reverse=True)
+    base = [s for (n, r), (_, s) in zip(sweep, res) if not r]
+    ref = base[0]["win"] - base[0]["loss"] if base else 0   # the sides are not equal (start spots, seeds): default vs default is the reference
+    rows = sorted(res, key=lambda r: mirror_score(r[1], ref), reverse=True)
     text = mirror_table(rows)
     print(text)
     print("best:", rows[0][0])
