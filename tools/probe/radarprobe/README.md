@@ -1,4 +1,4 @@
-# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁；1.1.1 修 TAOV 识别 taov_core、加 CIWS_KILLED；1.1.2 加 HF-2 失导防空弹自毁热补丁；1.1.3 加 fuze_watch 近炸观察）
+# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁；1.1.1 修 TAOV 识别 taov_core、加 CIWS_KILLED；1.1.2 加 HF-2 失导防空弹自毁热补丁；1.1.3 加 fuze_watch 近炸观察；1.1.4 修 shipsNear 永远为空（TAOV 血量没采到）、命中瞬间的分类）
 
 独立小 mod，**只装在服务端**（客户端不用装也能进）。它只记录、不改任何游戏行为，用来查"投射物到了没效果 / 事件被取消 / 伤害为 0 / AI 不掉血"。
 
@@ -7,7 +7,7 @@
 cd D:\5
 .\gradlew.bat -p tools\probe\radarprobe reobfJar --offline
 ```
-产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.3.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
+产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.4.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
 
 ## 输出
 - `<服务端目录>/radar/probe-<启动时间>.jsonl`，一行一个事件；超过 64 MB 自动换文件（最多 8 个）。写盘在后台线程，tick 里只排队。
@@ -23,6 +23,7 @@ cd D:\5
 - `PASS_NO_BURST`：擦过 12 格内却没炸；
 - `BURST_AFTER_PASS`：过了最近点、离开后才炸；
 - `BURST_FAR`：起爆点离船超过 8 格；
+- `BURST_OFF_HULL`：在船框内或贴着船框起爆，但离真实船体方块超过 8 格；
 - `BURST_CLOSE`：在船体附近起爆。
 只记录，不改弹；开关 `fuzeWatch`。
 

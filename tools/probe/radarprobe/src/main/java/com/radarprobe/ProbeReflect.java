@@ -66,6 +66,54 @@ public final class ProbeReflect {
 
 	/** Ids of VS ships whose world box meets {@code box} (at most {@code max}). */
 	public static long[] shipsIntersecting(Level level, net.minecraft.world.phys.AABB box, int max) {
+		long[] found = vsShipsIntersecting(level, box, max);
+		// 1.1.4: on the 11-03 server the VS call returned nothing for every blast (shipsNear always [], so no taov_hp at all,
+		// even for a P-800 inside ship 1609's box); Early Warning's own ship list + world boxes is the fallback.
+		return found.length > 0 ? found : ewShipsIntersecting(level, box, max);
+	}
+
+	private static boolean ewTried;
+	private static Method ewAllShips, ewWorldBounds, ewShipId;
+
+	private static synchronized boolean ew() {
+		if (ewTried) return ewAllShips != null;
+		ewTried = true;
+		try {
+			ClassLoader cl = ModList.get().getModContainerById("radaraddon").map(c -> c.getMod().getClass().getClassLoader()).orElse(null);
+			if (cl == null) return false;
+			Class<?> vs = Class.forName("com.yourname.radaraddon.vs2.VsPhysics", true, cl);
+			ewWorldBounds = vs.getMethod("worldBounds", Object.class);
+			ewShipId = vs.getMethod("shipId", Object.class);
+			ewAllShips = vs.getMethod("allShips", Level.class);
+			return true;
+		} catch (Throwable t) {
+			ewAllShips = null;
+			RadarProbe.LOGGER.warn("[radarprobe] Early Warning ship list unavailable: {}", t.toString());
+			return false;
+		}
+	}
+
+	static long[] ewShipsIntersecting(Level level, net.minecraft.world.phys.AABB box, int max) {
+		if (level == null || box == null || !ew()) return new long[0];
+		try {
+			Object all = ewAllShips.invoke(null, level);
+			if (!(all instanceof Iterable<?> ships)) return new long[0];
+			long[] out = new long[max];
+			int n = 0;
+			for (Object ship : ships) {
+				if (n >= max) break;
+				Object b = ewWorldBounds.invoke(null, ship);
+				if (!(b instanceof net.minecraft.world.phys.AABB wb) || !wb.intersects(box)) continue;
+				Object id = ewShipId.invoke(null, ship);
+				if (id instanceof Number num && num.longValue() > 0L) out[n++] = num.longValue();
+			}
+			return java.util.Arrays.copyOf(out, n);
+		} catch (Throwable t) {
+			return new long[0];
+		}
+	}
+
+	private static long[] vsShipsIntersecting(Level level, net.minecraft.world.phys.AABB box, int max) {
 		vs();
 		if (vsShipsIntersecting == null || shipGetId == null || level == null || box == null) return new long[0];
 		try {
