@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""RIG-1 (PL-013 flat crane): source checks of the crane base assembly / disassembly flow against the RIG-1 card
-(Fable review 1-12). The partition itself is tested for real in test_crane_rig_layout.py; the Create side needs the game
+"""RIG-1/2 (PL-013 flat crane): source checks of the crane base assembly / disassembly flow against the RIG-1 card
+(Fable review 1-12), and of RIG-2's joints, sync, save, disassembly pose, render extras and debug command. The partition itself is tested for real in test_crane_rig_layout.py; the Create side needs the game
 (in-game items of the card). These checks guard the order and the rules that the review found would otherwise lose
 blocks, chest items or glue.
 """
@@ -20,6 +20,8 @@ CON = (J / "crane/rig/CranePartContraption.java").read_text(encoding="utf-8")
 ROW = (J / "crane/rig/CraneRigPart.java").read_text(encoding="utf-8")
 MOD = (J / "RadarAddonMod.java").read_text(encoding="utf-8")
 TABS = (J / "RadarAddonCreativeTabs.java").read_text(encoding="utf-8")
+CMD = (J / "crane/rig/CraneRigCommands.java").read_text(encoding="utf-8")
+SPIKE = (J / "crane/rig/CraneRigSpike.java").read_text(encoding="utf-8")
 PASS = FAIL = 0
 
 
@@ -67,14 +69,17 @@ dis = body(ASM, "public static Outcome disassemble(")
 check("!level.isLoaded(pivot)" in dis and 'msg("parts_missing"' in dis and "if (!missing.isEmpty() && !force) {" in dis,
       "a part in an unloaded chunk refuses the whole thing (no half crane), unless the base was broken")
 check("is gone (pivot {} loaded): skipped" in dis, "a part whose chunk is loaded but whose entity is gone counts as lost")
-check("for (int i = present.size() - 1; i >= 0; i--) {" in dis and "e.disassemble();" in dis and "CraneRigMath.IDENTITY" in dis,
-      "deepest part first, at rest")
+check("for (int i = present.length - 1; i >= 0; i--) {" in dis and "e.disassemble();" in dis
+      and "CraneRigKinematics.restPose(facing.get3DDataValue(), CraneRigPart.rows(table), slew)" in dis
+      and "e.snapPose(new Vec3(base.getX() + a[0], base.getY() + a[1], base.getZ() + a[2]), rest[i].q);" in dis,
+      "deepest part first, in the disassembly pose (RIG-2: slew snapped to a quarter, other joints 0)")
 rm = body(BE, "public void remove()")
-check("super.remove();" in rm and "CraneRigAssembler.disassemble(sl, worldPosition, parts, boundNow(), true);" in rm
+check("super.remove();" in rm and "CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true);" in rm
       and "onChunkUnloaded" not in BE, "base broken -> parts back into the world; chunk unload does nothing")
 tk = body(BE, "public void tick()")
-check("super.tick();" in tk and "e.setPose(Vec3.atLowerCornerOf(worldPosition.offset(p.pivotRel)), CraneRigMath.IDENTITY);" in tk,
-      "the base poses its parts in its own tick (after the entities)")
+check("super.tick();" in tk and ordered(tk, "s.step();", "CraneRigKinematics.solve(facing().get3DDataValue(), rows, s.values());",
+                                        "e.setPose(new Vec3(worldPosition.getX() + a[0]"),
+      "the base poses its parts in its own tick (after the entities): servos, kinematics, then setPose (RIG-2)")
 check("isLiveMinecraftLevel" in tk and "isLiveMinecraftLevel" in body(BE, "public void toggle(") and "isLiveMinecraftLevel" in rm,
       "every base entry point checks isLiveMinecraftLevel")
 check("return 0.0F;" in body(BE, "public float calculateStressApplied()"), "no stress number until RIG-3")
@@ -108,7 +113,45 @@ for lang in ("zh_cn", "en_us"):
                                                      "too_many_parts", "parts_missing")]
     miss = [k for k in keys if k not in d]
     check(not miss, f"{lang}: crane base keys {miss}")
-check("net.minecraft.client" not in ASM + SEARCH + BE + BLOCK + PART + CON + ROW, "common classes carry no client classes")
+check("net.minecraft.client" not in ASM + SEARCH + BE + BLOCK + PART + CON + ROW + CMD, "common classes carry no client classes")
+
+# ---- RIG-2: joints, sync, save, disassembly, render, debug command (card section 4, source checks) ----
+rd_pre = body(BE, "protected void read(CompoundTag compound, boolean clientPacket)")
+stop = tk.split("} else if (!moving && wasMoving) {", 1)[1].split("}", 1)[0] if "} else if (!moving && wasMoving) {" in tk else ""
+check(BE.count("sendData();") == 4 and "sendData();" in body(BE, "private void commanded()")
+      and "if (moving && ++syncAge >= SYNC_TICKS) {" in tk and "static final int SYNC_TICKS = 40;" in BE
+      and "sendData();" in stop and "setChanged();" in stop and "sendData();" in body(BE, "public void toggle("),
+      "sendData only on a command, every 40 ticks while a joint moves, when the joints stop, and on assembly / disassembly")
+check("static final int HEARTBEAT_TICKS = 3 * SYNC_TICKS;" in BE
+      and "if (!client || ++quietTicks <= HEARTBEAT_TICKS || !s.moving()) {" in tk and "quietTicks = 0;" in rd_pre,
+      "client: a moving joint holds after 120 ticks without a packet from its base (review 3)")
+sn = body(PART, "public void snapPose(")
+check("setPose(anchor, q);" in sn and "prevRot = rot.clone();" in sn and "e.snapPose(" in dis and "snapPose(getAnchorVec(), CraneRigMath.IDENTITY);" in cp
+      and "e.setPose(" not in dis, "disassembly and orphan put-back pose with snapPose (previous pose too, review 2)")
+rd = body(BE, "protected void read(CompoundTag compound, boolean clientPacket)")
+check("mine.resync(got, false);" in rd and "if (clientPacket && !first) {" in rd and "servo = got;" in rd,
+      "client read: re-snap rule after the first packet, the first one taken as it is")
+check('NBT_JOINTS = "CraneRigJoints"' in BE and 'compound.put(NBT_JOINTS, l);' in BE and 't.putInt("Up", up);' in ROW
+      and 't.contains("Up", Tag.TAG_INT) ? t.getInt("Up") : 1' in ROW, "new keys CraneRigJoints and Up only added (Up +1 when missing)")
+check("isLiveMinecraftLevel" in body(BE, "private CraneRigServo commandServo(") and "level.isClientSide()" in body(BE, "private CraneRigServo commandServo("),
+      "joint commands: server only, live level only")
+lt = body(PART, "public void lerpTo(")
+check("level.isClientSide() && !owned" in lt and "setPos(x, y, z);" in lt, "lerpTo: the server's position only for a client part no owner posed")
+check("upSign(part)" in ASM and "CraneRigKinematics.luffUpSign(" in body(ASM, "static int upSign("), "luff up sign from the part's own blocks at assembly")
+RR = (J / "client/CraneRigRenderer.java").read_text(encoding="utf-8")
+PR = (J / "client/CranePartRenderer.java").read_text(encoding="utf-8")
+CC = (J / "client/CraneCableRenderer.java").read_text(encoding="utf-8")
+check("CraneRigRenderer.render(entity, partialTicks, ms, buffers);" in PR and "CraneRigRenderer.cullBox(entity)" in PR,
+      "part renderer draws the joint extras after Create's structure, and culls with them")
+check("setJoint" not in RR and "servo()" not in RR and "jointValue(c, pt)" in RR and "renderPoint(" in RR,
+      "render extras only read the owner's joint values, through the part's interpolated pose")
+check("cable(vc, m, be.getLevel(), a, b, origin, sockets);" in CC and CC.count("be.getLevel()") >= 1
+      and "static void cable(VertexConsumer vc, Matrix4f m, net.minecraft.world.level.Level level" in CC,
+      "old cable renderer: only a Level-lit overload, the old private one calls it")
+check('Commands.literal("radar_crane_rig").requires(s -> s.hasPermission(2))' in SPIKE and "CraneRigCommands.jointNode()" in SPIKE
+      and "CraneRigCommands.jointsNode()" in SPIKE, "debug commands joint / joints under /radar_crane_rig, permission 2")
+NET = "".join(p.read_text(encoding="utf-8") for p in (J / "crane/rig").glob("*.java"))
+check("SimpleChannel" not in NET and "NetworkRegistry" not in NET and "PacketDistributor" not in NET, "no new channel or packet")
 
 print(f"test_crane_rig_assembly: {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

@@ -110,6 +110,17 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		setPos(anchor.x, anchor.y, anchor.z);
 	}
 
+	/**
+	 * Disassembly / orphan: {@link #setPose} with the previous pose set to the same one (no interpolation), so Create's
+	 * moveCollidedEntitiesOnDisassembly (toLocalVector at partial tick 0 = the previous pose, with the current anchor)
+	 * carries what stands on the part in the pose it is put back in (RIG-2 review 2).
+	 */
+	public void snapPose(Vec3 anchor, double[] q) {
+		setPose(anchor, q);
+		prevRot = rot.clone();
+		rotationState = null;
+	}
+
 	/** Current pose (copy). */
 	public double[] rotation() {
 		return rot.clone();
@@ -118,6 +129,17 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	/** Pose interpolated between the last two ticks. */
 	public double[] rotation(float partialTicks) {
 		return CraneRigMath.slerp(prevRot, rot, partialTicks);
+	}
+
+	/**
+	 * Render point of a part-local position (contraption local, block (0,0,0) = the pivot cell): the interpolated anchor
+	 * (as the entity render origin) + 0.5 + R(pt)·(local - 0.5). Same source as the structure's own render.
+	 */
+	public Vec3 renderPoint(Vec3 local, float partialTicks) {
+		double[] v = CraneRigMath.rotate(rotation(partialTicks), local.x - 0.5, local.y - 0.5, local.z - 0.5);
+		return new Vec3(net.minecraft.util.Mth.lerp(partialTicks, xo, getX()) + 0.5 + v[0],
+				net.minecraft.util.Mth.lerp(partialTicks, yo, getY()) + 0.5 + v[1],
+				net.minecraft.util.Mth.lerp(partialTicks, zo, getZ()) + 0.5 + v[2]);
 	}
 
 	/** RIG-0 spike motion of this part (null: not a spike part); synced in the spawn data. */
@@ -173,7 +195,7 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		}
 		if (!level.isClientSide() && isAlive()) {
 			CraneRigSpike.warnOnce("orphan crane part " + getId() + " (owner " + owner.toShortString() + "): put back");
-			setPose(getAnchorVec(), CraneRigMath.IDENTITY);
+			snapPose(getAnchorVec(), CraneRigMath.IDENTITY);
 			owner = null;
 			disassemble();
 		}
@@ -231,8 +253,17 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		}
 	}
 
+	/**
+	 * Vanilla movement packets are ignored while an owner poses this part; a client part no owner posed last tick (its
+	 * base not loaded or not ticking here) takes the server's tracked position instead (RIG-2; rotation falls back to
+	 * the synced data in tickContraption).
+	 */
 	@Override
 	public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
+		Level level = level();
+		if (level != null && level.isClientSide() && !owned) {
+			setPos(x, y, z);
+		}
 	}
 
 	@Override

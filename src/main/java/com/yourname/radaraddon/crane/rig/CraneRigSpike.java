@@ -131,7 +131,9 @@ public final class CraneRigSpike {
 						.then(Commands.argument("az", DoubleArgumentType.doubleArg())
 						.then(Commands.argument("dps", DoubleArgumentType.doubleArg(-720.0, 720.0))
 								.executes(CraneRigSpike::spike))))))))))))
-				.then(Commands.literal("stop").executes(CraneRigSpike::stop)));
+				.then(Commands.literal("stop").executes(CraneRigSpike::stop))
+				.then(CraneRigCommands.jointsNode())
+				.then(CraneRigCommands.jointNode()));
 	}
 
 	private static int spike(CommandContext<CommandSourceStack> c) {

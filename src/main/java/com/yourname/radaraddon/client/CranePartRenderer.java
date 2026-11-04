@@ -1,11 +1,17 @@
 package com.yourname.radaraddon.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.content.contraptions.render.ContraptionEntityRenderer;
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.world.phys.AABB;
 
-/** RIG-0: Create's contraption renderer for crane parts (any orientation comes from applyLocalTransforms). Top-level class. */
+/**
+ * RIG-0: Create's contraption renderer for crane parts (any orientation comes from applyLocalTransforms); RIG-2: then
+ * what moves with the joints (CraneRigRenderer: boom foot, inner sections, hoist rope). Top-level class.
+ */
 public class CranePartRenderer extends ContraptionEntityRenderer<CranePartEntity> {
 
 	public CranePartRenderer(EntityRendererProvider.Context context) {
@@ -18,7 +24,16 @@ public class CranePartRenderer extends ContraptionEntityRenderer<CranePartEntity
 		if (entity.getContraption() == null) {
 			return false;
 		}
-		// the entity box already holds every orientation (CranePartContraption.rotationBounds)
-		return frustum.isVisible(entity.getBoundingBox().inflate(1.0)) || super.shouldRender(entity, frustum, x, y, z);
+		// the entity box already holds every orientation (CranePartContraption.rotationBounds); RIG-2 adds what it draws
+		AABB extra = CraneRigRenderer.cullBox(entity);
+		AABB box = (extra != null ? extra : entity.getBoundingBox()).inflate(1.0);
+		return frustum.isVisible(box) || super.shouldRender(entity, frustum, x, y, z);
+	}
+
+	@Override
+	public void render(CranePartEntity entity, float yaw, float partialTicks, PoseStack ms, MultiBufferSource buffers,
+			int overlay) {
+		super.render(entity, yaw, partialTicks, ms, buffers, overlay);
+		CraneRigRenderer.render(entity, partialTicks, ms, buffers);
 	}
 }

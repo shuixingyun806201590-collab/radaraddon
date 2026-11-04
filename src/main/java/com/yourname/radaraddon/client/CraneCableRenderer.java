@@ -37,7 +37,7 @@ import java.util.WeakHashMap;
  */
 public final class CraneCableRenderer {
 
-	private static final ResourceLocation CABLE = new ResourceLocation("radaraddon", "textures/block/crane_cable.png");
+	static final ResourceLocation CABLE = new ResourceLocation("radaraddon", "textures/block/crane_cable.png");
 	private static final ResourceLocation DRUM = new ResourceLocation("radaraddon", "textures/block/telescopic_boom_drum.png");
 	/** Sheave positions per structure (local), found once: a structure's blocks do not change while it is assembled. */
 	private static final Map<Contraption, List<BlockPos>> SHEAVES = Collections.synchronizedMap(new WeakHashMap<>());
@@ -201,7 +201,7 @@ public final class CraneCableRenderer {
 	}
 
 	/** Socket bits for {@link #cable}: a rope fitting at the a end / the b end. */
-	private static final int SOCKET_A = 1, SOCKET_B = 2;
+	static final int SOCKET_A = 1, SOCKET_B = 2;
 	/** Rope nodes per sling and constraint passes per frame (LIFT-1 micro-physics). */
 	private static final int SLING_NODES = 12, SLING_ITERATIONS = 8;
 	/** Live sling simulations by hook + rope, with when they were last drawn (dropped after SIM_IDLE_NANOS). */
@@ -322,6 +322,12 @@ public final class CraneCableRenderer {
 	/** A square rope from a to b (world), one-block pieces so the texture repeats, lit per piece. */
 	private static void cable(VertexConsumer vc, Matrix4f m, OrdinanceTelBlockEntity be, Vec3 a, Vec3 b, Vec3 origin,
 			int sockets) {
+		cable(vc, m, be.getLevel(), a, b, origin, sockets);
+	}
+
+	/** The same rope, lit from {@code level} (RIG-2 crane rig hoist rope, CraneRigRenderer). */
+	static void cable(VertexConsumer vc, Matrix4f m, net.minecraft.world.level.Level level, Vec3 a, Vec3 b, Vec3 origin,
+			int sockets) {
 		Vec3 d = b.subtract(a);
 		double len = d.length();
 		if (len < 0.05 || len > CraneCableMath.MAX_LENGTH + 2) {
@@ -331,7 +337,7 @@ public final class CraneCableRenderer {
 		Vec3 s1 = t.cross(Math.abs(t.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize().scale(CraneCableMath.HALF_WIDTH);
 		Vec3 s2 = t.cross(s1).normalize().scale(CraneCableMath.HALF_WIDTH);
 		// rope sockets at both ends
-		int endLight = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(a.x, a.y, a.z));
+		int endLight = LevelRenderer.getLightColor(level, BlockPos.containing(a.x, a.y, a.z));
 		Vec3 q1 = s1.normalize().scale(SOCKET_HALF), q2 = s2.normalize().scale(SOCKET_HALF);
 		Vec3[] sock = {q1.add(q2), q1.subtract(q2), q1.reverse().subtract(q2), q1.reverse().add(q2)};
 		for (Vec3 end : new Vec3[] {a, b}) {
@@ -350,7 +356,7 @@ public final class CraneCableRenderer {
 			double u0 = len * i / pieces, u1 = len * (i + 1) / pieces;
 			Vec3 p0 = a.add(t.scale(u0)).subtract(origin), p1 = a.add(t.scale(u1)).subtract(origin);
 			Vec3 mid = a.add(t.scale((u0 + u1) / 2));
-			int light = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(mid.x, mid.y, mid.z));
+			int light = LevelRenderer.getLightColor(level, BlockPos.containing(mid.x, mid.y, mid.z));
 			float v1 = (float) (u1 - u0);
 			Vec3[] corners = {s1.add(s2), s1.subtract(s2), s1.reverse().subtract(s2), s1.reverse().add(s2)};
 			for (int k = 0; k < 4; k++) {
