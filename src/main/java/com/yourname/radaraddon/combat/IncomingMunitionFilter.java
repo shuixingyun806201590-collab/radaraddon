@@ -20,31 +20,36 @@ public final class IncomingMunitionFilter {
 
     private IncomingMunitionFilter() {}
 
-    /** RWR / ESM / APS：忽略本舰、友军、拦截弹、刚出膛的本舰外向弹。 */
+    /** RWR / ESM / APS：忽略本舰、友军、拦截弹、刚出膛的本舰外向弹。陆基（ownShipId=0）用所在区域 IFF 码（StationIff）。 */
     public static boolean ignoreForWarnAndAps(ServerLevel level, long ownShipId, @Nullable Vec3 ownPos, Entity e) {
+        return ignoreForWarnAndAps(level, ownShipId, ownPos, e, 0);
+    }
+
+    /**
+     * IFF-1：同上，{@code stationIff} 为本台自身方块码（近防炮 iffCode 等，0 = 无）。
+     * 友军判断不再只在船上做：陆基 ECS / APS / 近防炮按本台码或区域码比对发射方（MunitionIffRule）。
+     */
+    public static boolean ignoreForWarnAndAps(ServerLevel level, long ownShipId, @Nullable Vec3 ownPos, Entity e, int stationIff) {
         if (e == null || !e.isAlive() || e.isRemoved()) return true;
         if (BreadMissileVsSafety.isFlameProjectile(e) || BreadMissileVsSafety.isDecoyProjectile(e)) return true;
         if (RwrScan.isClutter(e)) return true;
         if (isInterceptor(e)) return true;
-        long launch = resolveLaunchShip(level, e);
-        if (ownShipId != 0L) {
-            if (launch == ownShipId) return true;
-            if (launch != 0L && IffRegistry.isFriend(level, ownShipId, launch)) return true;
-            if (launch != 0L && com.yourname.radaraddon.compat.taov.TaovAllyIff.isSameTeamOrAlly(level, ownShipId, launch)) {
-                return true;
-            }
-            if (matchesMunitionIff(e, IffRegistry.get(level, ownShipId))) return true;
-            long host = e.getPersistentData().getLong("radaraddon_host_ship");
-            if (host != 0L) {
-                if (host == ownShipId) return true;
-                if (IffRegistry.isFriend(level, ownShipId, host)) return true;
-                if (com.yourname.radaraddon.compat.taov.TaovAllyIff.isSameTeamOrAlly(level, ownShipId, host)) {
-                    return true;
-                }
-            }
-        }
+        int ownCode = defenderCode(level, ownShipId, ownPos, stationIff);
+        MunitionIffFacts facts = LaunchIdentity.facts(level, ownShipId, ownCode, e);
+        if (MunitionIffRule.friendly(facts)) return true;
+        long launch = facts.launchShip;
         if (looksLikeOwnPadLaunch(ownPos, e, launch, ownShipId)) return true;
         return ownShipId != 0L && looksLikeUnstampedOwnOutbound(level, ownShipId, ownPos, e, launch);
+    }
+
+    /** 防御方有效 IFF 码：船码，否则本台方块码，否则陆基区域码（StationIff，只读已加载方块实体）。0 = 未设置。 */
+    public static int defenderCode(ServerLevel level, long ownShipId, @Nullable Vec3 ownPos, int stationIff) {
+        int shipCode = ownShipId == 0L ? 0 : IffRegistry.get(level, ownShipId);
+        int area = 0;
+        if (shipCode == 0 && stationIff == 0 && ownShipId == 0L && ownPos != null) {
+            area = StationIff.area(level, BlockPos.containing(ownPos));
+        }
+        return MunitionIffRule.ownCode(ownShipId, shipCode, IffRegistry.clamp(stationIff), area);
     }
 
     /** 弹体 squawk 与本舰/本炮 IFF 同码 → 友军弹药，不告警不拦截。 */

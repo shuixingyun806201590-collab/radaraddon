@@ -52,6 +52,11 @@ public final class IffShipDevices {
         return differ[0];
     }
 
+    /** IFF-1: a device's own block code, or Integer.MIN_VALUE when the block carries no IFF code. Read-only. */
+    public static int codeOf(BlockEntity be) {
+        return readCode(be);
+    }
+
     private static int readCode(BlockEntity be) {
         if (be instanceof SearchRadarBlockEntity search) return search.getIffCode();
         if (be instanceof TrackingRadarBlockEntity track) return track.getIffCode();
