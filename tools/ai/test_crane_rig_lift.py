@@ -106,7 +106,7 @@ check("sendData" not in body(BE, "public void ropesChanged(") and "commanded(\"r
       and BE.count("sendData();") == 4, "3. rope sync only through commanded() (sendData count unchanged, review 4)")
 
 # ---- 4. lifecycle ----
-tg = body(BE, "public void toggle(ServerPlayer player)")
+tg = body(BE, "public void toggle(@Nullable ServerPlayer player)")
 rm = body(BE, "public void remove()")
 check(tg.find("releaseAllRopes();") >= 0 and tg.find("releaseAllRopes();") < tg.find("setTable(o.parts());")
       and rm.find("releaseAllRopes();") < rm.find("CraneRigAssembler.disassemble(") and "lift.release();\n\t\tropes.clear();" in BE,

@@ -103,6 +103,17 @@ use = body(BLOCK, "public InteractionResult use(")
 check("if (!player.getItemInHand(hand).isEmpty()) {" in use and use.find("return InteractionResult.PASS;") < use.find("withBlockEntityDo(")
       and '"message.radaraddon.crane_base.empty_hand"' in use, "empty hand only; with something else in hand a hint, then PASS (11-04)")
 check("player.displayClientMessage(o.message(), false);" in BE, "outcome in the chat (11-04: the action bar line was missed)")
+# ---- 11-04 study of Create's bearing / CBC's cannon mount: the same assembly pattern ----
+check("if (!player.mayBuild()) {" in use and "if (player.isShiftKeyDown()) {" in use and "be.requestToggle(sp)" in use
+      and "be.toggle(" not in use, "right click as Create's bearing: building rights, sneak passes, assembled on the next tick")
+tk2 = body(BE, "public void tick()")
+check(tk2.find("if (toggleNextTick && level instanceof ServerLevel sl) {") >= 0
+      and tk2.find("if (toggleNextTick && level instanceof ServerLevel sl) {") < tk2.find("CraneRigServo s = servo;"),
+      "toggle runs in the block entity's tick, before the assembled check (assembleNextTick)")
+check("implements com.simibubi.create.content.contraptions.IDisplayAssemblyExceptions" in BE
+      and "lastException = o.ok() ? null : new com.simibubi.create.content.contraptions.AssemblyException(o.message());" in BE
+      and "AssemblyException.write(compound, lastException);" in BE and "AssemblyException.read(compound);" in BE
+      and "addExceptionToTooltip(tooltip)" in BE, "failure kept for Create's goggles and synced, as on a bearing")
 check('msg("assembled_root_only", world.size())' in ASM and 'msg("no_structure", dir(facing))' in ASM,
       "one part only: glue hint; nothing in front: which face is the front (11-04)")
 check('"crane_base", com.yourname.radaraddon.crane.rig.CraneBaseBlock::new' in MOD and "CRANE_BASE_BE" in MOD
