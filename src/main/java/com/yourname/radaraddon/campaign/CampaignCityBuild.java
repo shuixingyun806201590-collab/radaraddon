@@ -101,7 +101,7 @@ final class CampaignCityBuild {
         switch (w.phase) {
             case 0: {
                 if (!near(l, cd.x[zone], cd.z[zone], r + NEAR)) return 0;
-                int[] entry = roadEnd(l, zone, cd);
+                int[] entry = FORCED[zone] ? new int[]{cd.ex[zone], cd.ez[zone], cd.ey[zone]} : roadEnd(l, zone, cd);   // CITY-21: a test capital's way in
                 if (entry == null) return 0;                         // the road to the city is not fixed yet
                 cd.ex[zone] = entry[0]; cd.ez[zone] = entry[1]; cd.ey[zone] = entry[2];
                 w.heights = new CityHeights(x0, z0, size, l.getSeaLevel());
@@ -194,6 +194,7 @@ final class CampaignCityBuild {
         CityParams params = CampaignCities.PARAMS.copy();
         params.radius = cd.radius[zone];                    // CITY-8: the site's own radius (larger on water and hills)
         params.province = zone;                             // CITY-11: each zone a province with its own style
+        params.capital = cd.radius[zone] >= CityParams.CAPITAL_RADIUS;   // CITY-21: the capital (zone 0, sited with room for it) has the airport
         return params;
     }
 
@@ -375,6 +376,18 @@ final class CampaignCityBuild {
         return "区 " + zone + " 城镇拆除中：恢复 " + journal(l, zone).size() + " 格（玩家后来改过的不动）";
     }
 
+    /** CITY-21 test command: zones whose way in the command gave (the player's facing), not a built road; not saved. */
+    private static final boolean[] FORCED = new boolean[ZONES];
+
+    /** CITY-21 test command: the zone was sited anew by /campaign cities capital - its work in hand dropped, its way in as given. */
+    static void forced(ServerLevel l, int zone) {
+        if (WORK[zone] != null) reset(l, zone, WORK[zone]);
+        WORK[zone] = null;
+        FORCED[zone] = true;
+        STALE[zone] = false;
+        EMPTY_CHECKED[zone] = false;
+    }
+
     static boolean undoing(int zone) {
         return UNDO[zone];
     }
@@ -384,7 +397,7 @@ final class CampaignCityBuild {
     }
 
     static void clear() {
-        for (int z = 0; z < ZONES; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; STALE[z] = false; EMPTY_CHECKED[z] = false; WHO[z] = null; WHO_FUTURE[z] = null; WHO_SITE[z] = 0; }
+        for (int z = 0; z < ZONES; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; STALE[z] = false; EMPTY_CHECKED[z] = false; WHO[z] = null; WHO_FUTURE[z] = null; WHO_SITE[z] = 0; FORCED[z] = false; }
         STATES.clear();
         CampaignCityAnnounce.clear();
     }

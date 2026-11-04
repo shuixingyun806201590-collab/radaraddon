@@ -63,6 +63,9 @@ public final class CityPlan {
     public final java.util.Map<Long, Integer> fortLevel = new java.util.HashMap<>();
     /** CITY-17: the town's railway station (its track's outer end is where the railway goes on), null when none fitted. */
     public CityStation station;
+    /** CITY-21 (user 11-04 "还需要你做个机场 类似于二战的柏林首都机场"): the capital's airport (null: none) and its runway's cells. */
+    public CityAirport airport;
+    public final java.util.Set<Long> runway = new java.util.HashSet<>();
 
     public static final class Street {
         public final int kind;

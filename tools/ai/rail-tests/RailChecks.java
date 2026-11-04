@@ -86,7 +86,8 @@ final class RailChecks {
             CityParams sp = new CityParams();
             if (s.name.startsWith("mc-")) sp.radius = CitySiting.radius(s, s.cx, s.cz, sp.radius);
             sp.province = CityChecks.PROVINCE.getOrDefault(s.name, -1);
-            CityPlan plan = CityPlanner.plan(s, sp, s.cx, s.cz, s.entry, CityChecks.SEED);
+            if (s.name.equals("capital")) { sp.radius = CityParams.CAPITAL_RADIUS; sp.capital = true; }   // CITY-21: the capital as the city checks plan it
+            CityPlan plan = CityPlanner.plan(s, sp, s.cx, s.cz, s.entry, CityChecks.seedOf(s.name));
             CityStation st = plan.station;
             if (st == null) { check(false, s.name + ": a station to start from"); continue; }
             scene(s, sp, plan, st, rp, blocks);

@@ -91,6 +91,8 @@ public final class CityChecks {
         out.add(new Scene("riverside", 512, 512, -Math.PI / 2, (x, z) -> Math.abs(z - 547) <= 12 ? 61 : 67 + (int) Math.round(2 * noise(x, z, 22, 5)), (x, z) -> Math.abs(z - 547) <= 12));
         for (String f : new String[]{"mc-river.bin.gz", "mc-river-hills.bin.gz", "mc-coast.bin.gz", "mc-hills.bin.gz"}) out.add(real(f));
         out.add(new Scene("valley", 512, 512, -Math.PI / 2, (x, z) -> 68 + (int) Math.round(Math.min(10, Math.abs(z - 560) / 6.0) + 2 * noise(x, z, 18, 4)), (x, z) -> Math.abs(z - 560) <= 5));
+        // CITY-21 (user 11-04 "太小了 可能跑道就要300格 40宽"): the capital, radius 230, on rolling ground (its airport graded flat)
+        out.add(new Scene("capital", 512, 512, Math.PI, (x, z) -> 70 + (int) Math.round(4 * noise(x, z, 40, 6) + 2 * noise(x, z, 14, 7)), null));
         return out;
     }
 
@@ -99,13 +101,17 @@ public final class CityChecks {
     }
 
     /** CITY-11: the province each scene's town lies in (as a campaign zone gives it), and the kind of town its ground makes. */
-    static final java.util.Map<String, Integer> PROVINCE = java.util.Map.of("plain", 0, "hill", 1, "coast", 2, "riverside", 0, "mc-river", 1, "mc-river-hills", 2, "mc-coast", 0, "mc-hills", 1, "valley", 3);
-    static final java.util.Map<String, String> KIND = java.util.Map.of("plain", "market", "hill", "fortress", "coast", "market", "riverside", "trade", "mc-river", "trade", "mc-river-hills", "trade", "mc-coast", "market", "mc-hills", "fortress", "valley", "industry");
+    static final java.util.Map<String, Integer> PROVINCE = java.util.Map.of("plain", 0, "hill", 1, "coast", 2, "riverside", 0, "mc-river", 1, "mc-river-hills", 2, "mc-coast", 0, "mc-hills", 1, "valley", 3, "capital", 0);
+    static final java.util.Map<String, String> KIND = java.util.Map.of("plain", "market", "hill", "fortress", "coast", "market", "riverside", "trade", "mc-river", "trade", "mc-river-hills", "trade", "mc-coast", "market", "mc-hills", "fortress", "valley", "industry", "capital", "market");
     /** CITY-14 (user 11-03 "那就默认每个城都有个港口就行"): the towns on the sea - a harbour and a lighthouse besides their kind's works. */
     static final java.util.Set<String> SEA = java.util.Set.of("coast", "mc-coast", "mc-hills");   // CITY-16: mc-hills at radius 174 reaches the coast
 
     /** The towns' seed (dev: CITY_SEED gives another town on the same site). */
     static final long SEED = System.getenv("CITY_SEED") != null ? Long.parseLong(System.getenv("CITY_SEED")) : 1234;
+    /** A scene's town's seed: the capital its own (as zone 0 has in the campaign, so it is not the plain town's twin), the rest SEED. */
+    static long seedOf(String scene) {
+        return scene.equals("capital") ? SEED ^ 0xC17L : SEED;
+    }
     /** CITY-9: the scenes with a windmill, a water tower. */
     static final java.util.Set<String> mills = new java.util.TreeSet<>(), towers = new java.util.TreeSet<>();
     /** CITY-12: the landmark designs and main street tree kinds seen across the scenes; each scene's skyline. */
@@ -128,8 +134,9 @@ public final class CityChecks {
             CityParams sp = p.copy();
             if (s.name.startsWith("mc-")) sp.radius = CitySiting.radius(s, s.cx, s.cz, p.radius);
             sp.province = PROVINCE.getOrDefault(s.name, -1);   // CITY-11: every province and every kind of town among the scenes
+            if (s.name.equals("capital")) { sp.radius = CityParams.CAPITAL_RADIUS; sp.capital = true; }   // CITY-21
             long t0 = System.nanoTime();
-            CityPlan plan = CityPlanner.plan(s, sp, s.cx, s.cz, s.entry, SEED);
+            CityPlan plan = CityPlanner.plan(s, sp, s.cx, s.cz, s.entry, seedOf(s.name));
             long ms = (System.nanoTime() - t0) / 1_000_000;
             gates(s, sp, plan);
             System.out.printf("%-8s radius %3d streets %2d houses %3d blocks %7d street cells %6d  %d ms  %s%n", s.name, sp.radius, plan.streets.size(), plan.houses.size(), plan.size(), plan.street.size(), ms, String.join("; ", plan.log));
@@ -184,7 +191,7 @@ public final class CityChecks {
         System.out.printf("  %s identity: %s, %s in %s; %s %d high; fort %d columns; windmills %d, factories %d%n", n, plan.name, plan.kind, plan.province, sign.substring(7), signH, plan.fort.size(), windmills, kinds.getOrDefault("industry", 0));
         check(want.equals(plan.kind) && !plan.name.isEmpty() && !plan.province.isEmpty(), n + ": CITY-11 a " + want + " town with a name and a province (" + plan.kind + " '" + plan.name + "' in " + plan.province + ")");
         // the game names a town whose plan is not in memory from its snapshot (CityPlanner.who): the same as the plan's
-        String[] who = CityPlanner.who(s, p, s.cx, s.cz, SEED);
+        String[] who = CityPlanner.who(s, p, s.cx, s.cz, seedOf(n));
         check(who[0].equals(plan.name) && who[1].equals(plan.kind) && who[2].equals(plan.province) && !CityIdentity.zh(who[1], who[2]).isEmpty(), n + ": CITY-11 the town known without its plan: " + String.join(" ", who) + " / " + CityIdentity.zh(who[1], who[2]));
         check(signH >= 40, n + ": CITY-11 its " + sign.substring(7) + " shows from afar (" + signH + " high, >= 40)");
         if (want.equals("fortress")) fort(s, p, plan);
@@ -382,6 +389,7 @@ public final class CityChecks {
         CityInteriorChecks.scene(n, plan);          // CITY-15: doors get through, stairs climb, turned houses have stairs and rooms
         CityJoinChecks.gates(s, p, plan);           // CITY-16: streets joined with slabs and paving, no earth faces, no door over a drop
         CityStationChecks.gates(s, p, plan);        // CITY-17: a railway station, whole, its line's way out clear
+        CityAirportChecks.gates(s, p, plan);        // CITY-21: a market town's airport, its runway clear
         check(!plan.streets.isEmpty() && plan.houses.size() >= (n.equals("plain") ? 20 : 8), n + ": a town (streets " + plan.streets.size() + ", houses " + plan.houses.size() + ")");
         // CITY-4 density (integration review: "a one-street village, far from the Rotterdam prototype"): closed blocks, terraces
         if (n.equals("plain")) {
@@ -587,7 +595,7 @@ public final class CityChecks {
                   if (h.floor - 1 - gr > p.maxFill || gr - (h.floor - 1) > p.maxCut) deep++; }
         check(deep == 0, n + ": foundations within " + p.maxFill + " fill / " + p.maxCut + " cut (" + deep + " columns)");
         // deterministic
-        CityPlan again = CityPlanner.plan(s, p, s.cx, s.cz, s.entry, 1234);
+        CityPlan again = CityPlanner.plan(s, p, s.cx, s.cz, s.entry, seedOf(n));
         check(hash(again) == hash(plan) && again.size() == plan.size(), n + ": the same seed gives the same town");
     }
 
@@ -769,8 +777,8 @@ public final class CityChecks {
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
         if (System.getenv("CITY_ONLY") != null) { System.out.println("production (some scenes): checks=" + checks + " failed=" + failed); System.exit(failed == 0 ? 0 : 1); }
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS, CityParams.MUT_NO_STATION, CityParams.MUT_NO_NAVY_YARD, CityParams.MUT_BLEND_HAVEN, CityParams.MUT_SMALL_PORT};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins", "no-station", "no-navy-yard", "blend-haven", "small-port"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS, CityParams.MUT_NO_STATION, CityParams.MUT_NO_NAVY_YARD, CityParams.MUT_BLEND_HAVEN, CityParams.MUT_SMALL_PORT, CityParams.MUT_NO_AIRPORT};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins", "no-station", "no-navy-yard", "blend-haven", "small-port", "no-airport"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

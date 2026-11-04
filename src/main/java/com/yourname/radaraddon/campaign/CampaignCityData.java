@@ -107,6 +107,21 @@ public final class CampaignCityData extends SavedData {
         setDirty();
     }
 
+    /**
+     * CITY-21 test command (/campaign cities capital): the zone's town sited anew at x, z with this radius and way in, at once; what
+     * an earlier site of the zone had done (its snapshot, chunks, fixtures) is forgotten. Only where no town stands or is being built.
+     */
+    void resite(int zone, int x0, int z0, int r, long s, int ex0, int ey0, int ez0) {
+        x[zone] = x0; z[zone] = z0; radius[zone] = r; seed[zone] = s;
+        state[zone] = SITED;
+        heights[zone] = null;
+        doneChunks[zone].clear();
+        fixtures[zone].clear();
+        ex[zone] = ex0; ey[zone] = ey0; ez[zone] = ez0;
+        planner[zone] = CityPlanner.VERSION;
+        setDirty();
+    }
+
     /** Records a plan's fixtures for a zone (the same plan again after a restart: no change, nothing dirty). */
     void fixtures(int zone, long[] at) {
         if (fixtures[zone].size() == at.length) { boolean same = true; for (long f : at) if (!fixtures[zone].contains(f)) { same = false; break; } if (same) return; }
