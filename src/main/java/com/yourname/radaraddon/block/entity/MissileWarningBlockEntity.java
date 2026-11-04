@@ -296,7 +296,8 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
                 radar.antenna() == null ? "" : radar.antenna().effectiveCallsign(), origin, range, heading, weapons);
         for (ServerPlayer p : viewers) RadarAddonNetwork.sendToClient(p, pkt);
         var frame = new com.yourname.radaraddon.ecs2.Ecs2FramePacket(worldPosition, ecs2.frame(world(sl), apsMode,
-                com.yourname.radaraddon.ecs2.EcsAntennaScan.options(sl, worldPosition, boundAntenna)));
+                com.yourname.radaraddon.ecs2.EcsAntennaScan.options(sl, worldPosition, boundAntenna))
+                .withHull(com.yourname.radaraddon.ecs2.EcsHullScan.plan(sl, worldPosition, own)));
         for (ServerPlayer p : viewers) com.yourname.radaraddon.ecs2.Ecs2Network.sendToClient(p, frame);
     }
     public void setAntennaBind(BlockPos pos, boolean exclusive) {

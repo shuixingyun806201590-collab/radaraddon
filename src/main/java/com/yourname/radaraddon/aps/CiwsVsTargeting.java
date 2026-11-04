@@ -31,24 +31,39 @@ public final class CiwsVsTargeting {
 
     public static boolean stillValid(ServerLevel level, Vec3 muzzle, long ownShipId, Aim aim,
                                      boolean engageHostileVs) {
+        return stillValid(level, muzzle, ownShipId, aim, engageHostileVs, 0);
+    }
+
+    /** IFF-1b: {@code stationIff} is the gun's own block code; a ground gun also gets its area code (StationIff). */
+    public static boolean stillValid(ServerLevel level, Vec3 muzzle, long ownShipId, Aim aim,
+                                     boolean engageHostileVs, int stationIff) {
         if (aim == null || muzzle == null) return false;
-        Aim fresh = snapshot(level, muzzle, ownShipId, aim.shipId, engageHostileVs);
+        int ownCode = com.yourname.radaraddon.combat.IncomingMunitionFilter.defenderCode(level, ownShipId, muzzle, stationIff);
+        Aim fresh = snapshot(level, muzzle, ownShipId, ownCode, aim.shipId, engageHostileVs);
         return fresh != null;
     }
 
     @Nullable
     public static Aim pick(ServerLevel level, Vec3 muzzle, long ownShipId, long keepId,
                            boolean engageHostileVs) {
+        return pick(level, muzzle, ownShipId, keepId, engageHostileVs, 0);
+    }
+
+    /** IFF-1b: as above with the gun's own IFF code (ground guns had no IFF test against aircraft at all). */
+    @Nullable
+    public static Aim pick(ServerLevel level, Vec3 muzzle, long ownShipId, long keepId,
+                           boolean engageHostileVs, int stationIff) {
         if (level == null || muzzle == null) return null;
+        int ownCode = com.yourname.radaraddon.combat.IncomingMunitionFilter.defenderCode(level, ownShipId, muzzle, stationIff);
         if (keepId != 0L) {
-            Aim keep = snapshot(level, muzzle, ownShipId, keepId, engageHostileVs);
+            Aim keep = snapshot(level, muzzle, ownShipId, ownCode, keepId, engageHostileVs);
             if (keep != null) return keep;
         }
         Aim best = null;
         double bestScore = Double.MAX_VALUE;
         double scanR = CombatRangeConfig.CIWS_AIR_RANGE + 48.0;
         for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, muzzle, scanR, Double.NEGATIVE_INFINITY)) {
-            Aim cand = snapshot(level, muzzle, ownShipId, ship, engageHostileVs);
+            Aim cand = snapshot(level, muzzle, ownShipId, ownCode, ship, engageHostileVs);
             if (cand == null) continue;
             Vec3 toMuzzle = muzzle.subtract(cand.pos);
             double closing = 0.0;
@@ -66,16 +81,16 @@ public final class CiwsVsTargeting {
     }
 
     @Nullable
-    private static Aim snapshot(ServerLevel level, Vec3 muzzle, long ownShipId, long shipId,
+    private static Aim snapshot(ServerLevel level, Vec3 muzzle, long ownShipId, int ownCode, long shipId,
                                 boolean engageHostileVs) {
         if (shipId == 0L) return null;
         return VsShipCache.get(level, shipId)
-                .map(s -> snapshot(level, muzzle, ownShipId, s, engageHostileVs))
+                .map(s -> snapshot(level, muzzle, ownShipId, ownCode, s, engageHostileVs))
                 .orElse(null);
     }
 
     @Nullable
-    private static Aim snapshot(ServerLevel level, Vec3 muzzle, long ownShipId,
+    private static Aim snapshot(ServerLevel level, Vec3 muzzle, long ownShipId, int ownCode,
                                 VsShipCache.CachedShip ship, boolean engageHostileVs) {
         if (ship == null || ship.id() <= 0L) return null;
         if (ownShipId != 0L && ship.id() == ownShipId) return null;
@@ -83,6 +98,8 @@ public final class CiwsVsTargeting {
         // A player's CIWS (on land or on a ship with no TAOV team) never engages the player side's hired/friendly AI;
         // the team checks below need a registered own team and were skipped entirely off a ship.
         if (!AiCombatMass.isTaovAi(ownShipId) && TaovAllyIff.isPlayerSideAi(level, ship.id())) return null;
+        // IFF-1b: same non-zero code = friend, on a hull or on the ground (code 0 never matches).
+        if (ownCode != 0 && IffRegistry.get(level, ship.id()) == ownCode) return null;
         if (ownShipId != 0L) {
             if (IffRegistry.isFriend(level, ownShipId, ship.id())) return null;
             if (TaovAllyIff.isSameTeamOrAlly(level, ownShipId, ship.id())) return null;
@@ -158,7 +175,7 @@ public final class CiwsVsTargeting {
             return;
         }
         try {
-            int added = aircraft ? 12 : 8;
+            int added = aircraft ? com.yourname.radaraddon.combat.CombatRangeConfig.CIWS_AIR_CELL_DAMAGE : 8;
             boolean queued;
             WeaponFxGate.enterBlockFx();
             try {

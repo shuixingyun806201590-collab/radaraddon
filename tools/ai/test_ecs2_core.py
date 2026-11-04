@@ -16,7 +16,7 @@ PURE = ['Ecs2Station', 'EcsWorld', 'EcsPlanner', 'EcsPlan', 'EcsPlanItem', 'EcsG
         'EcsResponse', 'EcsPriority', 'EcsWeaponsStatus', 'EcsShooterKind', 'EcsShooterState', 'EcsTrackView',
         'EcsShotLedger', 'EcsShot', 'EcsShotState', 'EcsConfirmQueue', 'EcsPending', 'EcsEventLog', 'EcsLogEntry',
         'EcsLogCode', 'EcsFlash', 'EcsRejectReason', 'EcsRejectTally', 'EcsHitReceipt', 'EcsHitReceipts', 'EcsRcwsJob',
-        'EcsGeometry', 'EcsAntennaOption', 'EcsAntennaPick', 'EcsFrameTrack', 'EcsFrameCard', 'EcsFrameInterceptor',
+        'EcsGeometry', 'EcsAntennaOption', 'EcsAntennaPick', 'EcsFrameTrack', 'EcsFrameCard', 'EcsFrameInterceptor', 'EcsHullPlan',
         'Ecs2Frame', 'Ecs2Hud', 'EcsHudThreat', 'EcsThreatClass', 'EcsThreatClassifier', 'EcsThreatProbe',
         'EcsThreatVerdict']
 

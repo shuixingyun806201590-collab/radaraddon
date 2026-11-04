@@ -253,6 +253,16 @@ def contracts(src):
     res.append(("isLiveMinecraftLevel(level)" in body(sti, "public static int area(") and "getChunkNow(cx, cz)" in sti
                 and "getChunk(" not in sti, "B area code: FakeLevel guard, loaded chunks only"))
     res.append(("StationIff.clearDimension(dim)" in src["ServerEvents.java"], "B area cache unload hook"))
+    vst = src["aps/CiwsVsTargeting.java"]
+    snap = vst[vst.index("private static Aim snapshot(ServerLevel level, Vec3 muzzle, long ownShipId, int ownCode,\n"):]
+    res.append(("if (ownCode != 0 && IffRegistry.get(level, ship.id()) == ownCode) return null;" in snap
+                and snap.index("ownCode != 0 && IffRegistry.get") < snap.index("if (ownShipId != 0L) {"),
+                "B IFF-1b: CIWS vs aircraft compares codes before the hull-only checks (ground guns)"))
+    res.append(("CiwsVsTargeting.pick(level, muzzle, ownId, assignedShipId, engageHostileVs, this.iffCode)" in ciws,
+                "B IFF-1b: CIWS passes its code to the aircraft picker"))
+    air = src["ecs2/EcsAirContacts.java"]
+    res.append(("defenderCode(sl, ownShipId, ctx.origin, 0)" in air and "if (ownCode != 0 && IffRegistry.get(sl, id) == ownCode) return false;" in air,
+                "B IFF-1b: ECS aircraft contacts skip same-code aircraft, ground consoles included"))
     sal = src["ai/ship/ShipAttackLog.java"]
     res.append(("e.loadedFromDisk() ||" in body(sal, "public static void onJoin(EntityJoinLevelEvent e)"),
                 "B ShipAiFrom not re-inferred on reload"))
@@ -261,7 +271,8 @@ def contracts(src):
 
 FILES = ["combat/IncomingMunitionFilter.java", "block/entity/CiwsBlockEntity.java", "aps/ApsEngagementCoordinator.java",
          "block/entity/MissileWarningBlockEntity.java", "combat/LaunchIdentity.java", "combat/LaunchIffJoin.java",
-         "BreadMissileVsSafety.java", "combat/StationIff.java", "ServerEvents.java", "ai/ship/ShipAttackLog.java"]
+         "BreadMissileVsSafety.java", "combat/StationIff.java", "ServerEvents.java", "ai/ship/ShipAttackLog.java",
+         "aps/CiwsVsTargeting.java", "ecs2/EcsAirContacts.java"]
 
 CONTRACT_MUTANTS = [
     ("re-gate on hull", "combat/IncomingMunitionFilter.java",
@@ -276,6 +287,8 @@ CONTRACT_MUTANTS = [
     ("join on reload", "combat/LaunchIffJoin.java", "ev.loadedFromDisk() || ", ""),
     ("join stamps interceptors", "combat/LaunchIffJoin.java", "IncomingMunitionFilter.isInterceptor(e) || ApsInterceptorGuidance.isInterceptor(e)", "false"),
     ("area loads chunks", "combat/StationIff.java", "getChunkNow(cx, cz)", "getChunk(cx, cz)"),
+    ("aircraft code check dropped", "aps/CiwsVsTargeting.java", "if (ownCode != 0 && IffRegistry.get(level, ship.id()) == ownCode) return null;", ""),
+    ("ECS aircraft code dropped", "ecs2/EcsAirContacts.java", "if (ownCode != 0 && IffRegistry.get(sl, id) == ownCode) return false;", ""),
     ("interceptor after rule", "combat/IncomingMunitionFilter.java", "        if (isInterceptor(e)) return true;\n        int ownCode", "        int ownCode"),
 ]
 

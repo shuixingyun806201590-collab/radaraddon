@@ -142,6 +142,16 @@ public final class Ecs2FramePacket {
             b.writeByte(a.reason());
         }
         b.writeLong(fr.logSeq());
+        // v2 (ECS-UI): own hull footprint for the deployment plan.
+        EcsHullPlan hp = fr.hull();
+        boolean has = hp.present() && hp.cols() <= EcsHullPlan.MAX && hp.rows() <= EcsHullPlan.MAX;
+        b.writeByte(has ? hp.cols() : 0);
+        b.writeByte(has ? hp.rows() : 0);
+        if (has) {
+            b.writeFloat(hp.cell()); b.writeFloat(hp.ox()); b.writeFloat(hp.oy()); b.writeFloat(hp.oz());
+            b.writeFloat(hp.exX()); b.writeFloat(hp.exZ()); b.writeFloat(hp.ezX()); b.writeFloat(hp.ezZ());
+            b.writeBytes(hp.h());
+        }
     }
 
     public static Ecs2FramePacket decode(FriendlyByteBuf b) {
@@ -241,7 +251,17 @@ public final class Ecs2FramePacket {
                     (flags & 8) != 0, (flags & 16) != 0, score, reason));
         }
         long seq = b.readLong();
-        return new Ecs2FramePacket(pos, new Ecs2Frame(doctrine, mode, custom, tracks, cards, sh, ic, fl, lg, stats, tally, an, seq));
+        int hc = code(b.readUnsignedByte(), EcsHullPlan.MAX), hr = code(b.readUnsignedByte(), EcsHullPlan.MAX);
+        EcsHullPlan hull = EcsHullPlan.NONE;
+        if (hc > 0 || hr > 0) {
+            if (hc == 0 || hr == 0) throw new IllegalArgumentException("ECS-2 hull shape");
+            float cell = rf(b), ox = rf(b), oy = rf(b), oz = rf(b), exX = rf(b), exZ = rf(b), ezX = rf(b), ezZ = rf(b);
+            if (!(cell > 0f) || cell > 4096f) throw new IllegalArgumentException("ECS-2 hull cell");
+            byte[] h = new byte[hc * hr];
+            b.readBytes(h);
+            hull = new EcsHullPlan(hc, hr, cell, ox, oy, oz, exX, exZ, ezX, ezZ, h);
+        }
+        return new Ecs2FramePacket(pos, new Ecs2Frame(doctrine, mode, custom, tracks, cards, sh, ic, fl, lg, stats, tally, an, seq, hull));
     }
 
     public static void handle(Ecs2FramePacket p, Supplier<NetworkEvent.Context> ctx) {

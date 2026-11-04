@@ -326,7 +326,7 @@ public final class AiCombatMass {
         if (raw == null) raw = VS2ReflectionHelper.getShipById(sl, shipId);
         if (raw == null) return 0;
         Vec3 at = VsPhysics.worldPos(raw);
-        double removed = applyFraction(shipId, VsPhysics.mass(raw), aircraft ? 0.012 : 0.002, sl, null, at, false);
+        double removed = applyFraction(shipId, VsPhysics.mass(raw), aircraft ? com.yourname.radaraddon.combat.CombatRangeConfig.CIWS_AIR_HP_SHARE : 0.002, sl, null, at, false);
         AiCombatDebit debit = BY_SHIP.get(canonical(sl, shipId));
         return debit == null ? 0 : ShipDamageFraction.posted(removed, debit.baseline());
     }
