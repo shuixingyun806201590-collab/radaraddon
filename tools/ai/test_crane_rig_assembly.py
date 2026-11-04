@@ -107,7 +107,11 @@ check('msg("assembled_root_only", world.size())' in ASM and 'msg("no_structure",
       "one part only: glue hint; nothing in front: which face is the front (11-04)")
 check('"crane_base", com.yourname.radaraddon.crane.rig.CraneBaseBlock::new' in MOD and "CRANE_BASE_BE" in MOD
       and "RadarAddonMod.CRANE_BASE_ITEM" in TABS, "block / item / block entity registered, in the creative tab")
-for rel in ("assets/radaraddon/blockstates/crane_base.json", "assets/radaraddon/models/item/crane_base.json",
+bs = json.loads((RES / "assets/radaraddon/blockstates/crane_base.json").read_text(encoding="utf-8"))
+check(all(v["model"] == "radaraddon:block/crane_base" for v in bs["variants"].values()) and len(bs["variants"]) == 6
+      and json.loads((RES / "assets/radaraddon/models/block/crane_base.json").read_text(encoding="utf-8"))["parent"] == "create:block/bearing/item",
+      "own model (11-04): a Create bearing, its plate is the front face - no longer the turret's look")
+for rel in ("assets/radaraddon/blockstates/crane_base.json", "assets/radaraddon/models/item/crane_base.json", "assets/radaraddon/models/block/crane_base.json",
             "data/radaraddon/loot_tables/blocks/crane_base.json", "data/radaraddon/recipes/crane_base.json"):
     p = RES / rel
     check(p.is_file() and json.loads(p.read_text(encoding="utf-8")) is not None, "asset " + rel)
