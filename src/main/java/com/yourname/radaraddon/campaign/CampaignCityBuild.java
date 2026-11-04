@@ -110,6 +110,7 @@ final class CampaignCityBuild {
                 cd.ex[zone] = entry[0]; cd.ez[zone] = entry[1]; cd.ey[zone] = entry[2];
                 w.heights = new CityHeights(x0, z0, size, l.getSeaLevel());
                 w.attempts = 0; w.snapX = 0; w.phase = 1; w.band = 0; w.requested = false; w.loaded = false;
+                if (FORCED[zone]) CampaignCities.tell(l, zone, "开始准备：分 " + bands(x0, size) + " 片借区块、读地形（要几分钟，人别走远），然后规划约十几秒");
                 return 0;
             }
             case 1: {                                                // CITY-21: borrow the band's chunks (renewed every 20 ticks), wait until all are loaded
@@ -136,6 +137,16 @@ final class CampaignCityBuild {
             case 3: {
                 if (!w.future.isDone()) return 0;
                 try { w.unpack(w.future.get()); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} planning failed: {}", zone, ex.toString()); reset(l, zone, w); return 0; }
+                if (FORCED[zone] && cd.radius[zone] >= CityParams.CAPITAL_RADIUS && (w.plan.airport == null || w.ox.length == 0)) {   // CITY-21: a test capital wants its airport
+                    String why = why(w.plan);
+                    int sx = cd.x[zone], sz = cd.z[zone];
+                    RadarAddonMod.LOGGER.warn("Campaign city zone {}: the test capital at {},{} came out without {} ({}); site rejected", zone, sx, sz, w.ox.length == 0 ? "a town" : "its airport", String.join("; ", w.plan.log));
+                    reset(l, zone, w);
+                    cd.reject(zone);
+                    FORCED[zone] = false;
+                    CampaignCities.capitalFailed(l, zone, sx, sz, why);
+                    return 0;
+                }
                 verifyOrder(w, x0, size);
                 w.verifyAt = 0; w.blockedSome = false; w.phase = 4; w.band = 0; w.requested = false; w.loaded = false;
                 return 0;
@@ -164,8 +175,13 @@ final class CampaignCityBuild {
                 }
                 if (w.ox.length == 0) {   // RD-5: an empty plan is not a city (it went straight to "built" with 0 blocks)
                     RadarAddonMod.LOGGER.warn("Campaign city zone {}: the plan at {},{} is empty ({}); site rejected, another one will be chosen", zone, cd.x[zone], cd.z[zone], String.join("; ", w.plan.log));
+                    String why = why(w.plan);
+                    int sx = cd.x[zone], sz = cd.z[zone];
+                    boolean forced = FORCED[zone];
                     reset(l, zone, w);
                     cd.reject(zone);
+                    FORCED[zone] = false;
+                    if (forced) CampaignCities.capitalFailed(l, zone, sx, sz, why);
                     return 0;
                 }
                 cd.heights[zone] = w.heights;
@@ -177,6 +193,8 @@ final class CampaignCityBuild {
                 AmmoChunkLeases.release(l, OWNERS[zone]);
                 w.phase = 5;
                 RadarAddonMod.LOGGER.info("Campaign city zone {} planned for good: {} houses, {} blocks, {} kept columns left out", zone, w.plan.houses.size(), w.ox.length, w.heights.blocked.size());
+                if (FORCED[zone]) CampaignCities.tell(l, zone, "规划完成：" + w.plan.name + "，" + w.plan.houses.size() + " 栋房子" + (w.plan.airport != null ? "，机场在中心以外 " + (int) Math.hypot(w.plan.airport.x((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.x[zone], w.plan.airport.z((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.z[zone]) + " 格" : "")
+                        + "，共 " + w.ox.length + " 个方块。开始施工：离你近的区块先盖，人要在附近");
                 w.requested = false;
                 return 0;
             }
@@ -400,12 +418,18 @@ final class CampaignCityBuild {
         return best;
     }
 
-    private static synchronized java.util.concurrent.ExecutorService pool() {
+    /** The town planner's thread (plans, names, and the capital test command's search, one after another). */
+    static synchronized java.util.concurrent.ExecutorService pool() {
         if (pool == null) pool = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "radaraddon-campaign-city"); t.setDaemon(true); return t; });
         return pool;
     }
 
     static String status(ServerLevel l) {
+        return status(l, null);
+    }
+
+    /** The zones' state; with the asker's position, how far each site is and whether that is near enough to start (CITY-21). */
+    static String status(ServerLevel l, net.minecraft.world.phys.Vec3 at) {
         CampaignCityData cd = CampaignCityData.get(l);
         StringBuilder sb = new StringBuilder();
         String[] phases = {"等玩家靠近/等进城路定下", "借区块", "读地面", "规划中", "虚拟施工", "施工"};
@@ -415,7 +439,15 @@ final class CampaignCityBuild {
             String[] who = cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT ? who(cd, z) : null;
             if (who != null && !who[0].isEmpty()) sb.append(' ').append(who[0]).append('（').append(CityIdentity.zh(who[1], who[2])).append('）');
             CampaignCityWork w = WORK[z];
-            if (w != null && cd.state[z] <= CampaignCityData.BUILDING) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + w.plan.houses.size() + " 块" + w.plan.size() : "");
+            boolean live = cd.state[z] == CampaignCityData.SITED || cd.state[z] == CampaignCityData.BUILDING;
+            if (w != null && live) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + w.plan.houses.size() + " 块" + w.plan.size() : "");
+            if (CampaignCities.searching(z) != null) sb.append(' ').append(CampaignCities.searching(z));
+            else if (!live && CampaignCities.held(z) && cd.state[z] != CampaignCityData.BUILT) sb.append(" 暂不自动选址（等你重新执行 /campaign cities capital）");
+            if (at != null && cd.sited(z)) {
+                int dist = (int) Math.hypot(at.x - cd.x[z], at.z - cd.z[z]), need = cd.radius[z] + NEAR;
+                sb.append(" 离你 ").append(dist).append(" 格");
+                if (cd.state[z] == CampaignCityData.SITED && dist > need) sb.append("（要走到 ").append(need).append(" 格内才开始准备）");
+            }
             if (w != null && (w.phase == 1 || w.phase == 2 || w.phase == 4) && cd.state[z] == CampaignCityData.SITED) {   // CITY-21: which band of the square
                 int size = CityHeights.span(cd.radius[z]);
                 sb.append(" 第").append(Math.min(w.band + 1, bands(cd.x[z] - size / 2, size))).append('/').append(bands(cd.x[z] - size / 2, size)).append("片");
@@ -436,6 +468,14 @@ final class CampaignCityBuild {
         cd.setDirty();
         if (WORK[zone] != null) reset(l, zone, WORK[zone]);
         return "区 " + zone + " 城镇拆除中：恢复 " + journal(l, zone).size() + " 格（玩家后来改过的不动）";
+    }
+
+    /** CITY-21: why a plan failed, for the player who asked for it, from its log. */
+    static String why(CityPlan plan) {
+        String log = String.join("; ", plan.log);
+        if (log.contains("no main street")) return "主街铺不出去（中心或进城方向上是水或太陡）";
+        if (plan.airport == null) return "机场放不下（要一块约 330×126 的平地，挖填不超过 12/8 格）";
+        return "规划结果为空";
     }
 
     /** CITY-21 test command: zones whose way in the command gave (the player's facing), not a built road; not saved. */

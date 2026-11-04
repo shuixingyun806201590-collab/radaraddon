@@ -60,7 +60,10 @@ public final class CityParams {
             /** CITY-20 (user 11-04 "希望港口能更大一点"): the port as it was - a 5-wide pier, havens to 20 x 18, no base pier or moorings. */
             MUT_SMALL_PORT = 25,
             /** CITY-21 (user 11-04 "还需要你做个机场 类似于二战的柏林首都机场"): the capital without its airport. */
-            MUT_NO_AIRPORT = 26;
+            MUT_NO_AIRPORT = 26,
+            /** CITY-22 (user 11-04 "然后再丰富一下机场的设施"): the airport without its facilities (hangars, depot, fire station, flak...) nor
+             *  (CITY-23, "正好把航站楼里面的内购做一下") the terminal's furnishing. */
+            MUT_BARE_AIRPORT = 27;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */

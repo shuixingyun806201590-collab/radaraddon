@@ -157,7 +157,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 25;  // CITY-21: the capital's airport (CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 27;  // CITY-23: the terminal within (CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -1891,10 +1891,24 @@ public final class CityPlanner {
      */
     private void airportSite(double entry) {
         if (p.mut(CityParams.MUT_NO_AIRPORT) || !p.capital) return;
+        airport = airportSite(t, p, cx, cz, entry, fortZone::contains, 1, false, Integer.MAX_VALUE);
+        if (airport == null) { plan.log.add("no site for the airport"); return; }
+        airportZone.addAll(airport.zone());
+    }
+
+    /**
+     * CITY-21: the airport's site for a capital at cx, cz, by the rules above: every compass axis and side, the band's distance in from
+     * the rim, a shift along it; each fitting place scored by its earthwork, the runway along the main street's line first. Every
+     * stride-th cell of the airport's ground is looked at (1 for the plan; the test command's search reads the generator's heights,
+     * which are dear, so it samples). {@code first}: the first place that fits rather than the best; at most {@code budget} cells are
+     * read in all. Null when none fits (or the budget ran out).
+     */
+    public static CityAirport airportSite(CityTerrain t, CityParams p, int cx, int cz, double entry, java.util.function.LongPredicate taken, int stride, boolean first, int budget) {
         double ex = Math.cos(entry), ez = Math.sin(entry);
         double best = Double.MAX_VALUE;
         CityAirport pick = null;
         int[] ab = CityAirport.zoneAB();
+        int read = 0;
         int cMax = (int) Math.floor(Math.sqrt((double) p.radius * p.radius - (CityAirport.LEN / 2.0 + 2) * (CityAirport.LEN / 2.0 + 2))) - 3;
         for (int[] u : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
             double align = Math.abs(u[0] * ex + u[1] * ez);          // the runway along the main street's line first (it keeps clear of it)
@@ -1904,33 +1918,38 @@ public final class CityPlanner {
                     for (int shift = -8; shift <= 8; shift += 4) {
                         int ox = cx + nx * c - u[0] * (CityAirport.LEN / 2 - shift), oz = cz + nz * c - u[1] * (CityAirport.LEN / 2 - shift);
                         CityAirport ap = new CityAirport(ox, oz, u[0], u[1], -nx, -nz, 0);
-                        int[] lv = new int[ab.length / 2];
+                        int[] lv = new int[ab.length / 2 / stride + 1];
+                        int n = 0, lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
                         boolean ok = true;
-                        for (int i = 0; i < ab.length; i += 2) {
+                        for (int i = 0; i < ab.length; i += 2 * stride) {
+                            if (++read > budget) return first ? null : pick;
                             int x = ap.x(ab[i], ab[i + 1]), z = ap.z(ab[i], ab[i + 1]);
                             long k = CityPlan.cell(x, z);
                             double d = Math.hypot(x - cx, z - cz), off = Math.abs((x - cx) * ez - (z - cz) * ex);
-                            if (d > p.radius || d < p.plaza + 14 || off < 12 || t.wet(x, z) || t.blocked(x, z) || fortZone.contains(k)) { ok = false; break; }
-                            lv[i / 2] = t.ground(x, z);
+                            if (d > p.radius || d < p.plaza + 14 || off < 12 || t.wet(x, z) || t.blocked(x, z) || taken.test(k)) { ok = false; break; }
+                            int g = t.ground(x, z);
+                            lo = Math.min(lo, g); hi = Math.max(hi, g);
+                            if (hi - lo > AIR_CUT + AIR_FILL) { ok = false; break; }   // no level cuts and fills within bounds (it fails below too)
+                            lv[n++] = g;
                         }
-                        if (!ok) continue;
-                        int[] sorted = lv.clone();
+                        if (!ok || n == 0) continue;
+                        int[] sorted = java.util.Arrays.copyOf(lv, n);
                         java.util.Arrays.sort(sorted);
                         int f = sorted[sorted.length / 2] + 1;
                         double work = 0;
-                        for (int g : lv) {
+                        for (int q = 0; q < n; q++) {
+                            int g = lv[q];
                             if (g - (f - 1) > AIR_CUT || (f - 1) - g > AIR_FILL) { ok = false; break; }
                             work += Math.abs(g - (f - 1));
                         }
                         if (!ok) continue;
+                        if (first) return ap.at(f);
                         double score = work + (1 - align) * 40000 + Math.abs(shift) * 200;
                         if (score < best) { best = score; pick = ap.at(f); }
                     }
             }
         }
-        airport = pick;
-        if (airport == null) { plan.log.add("no site for the airport"); return; }
-        airportZone.addAll(airport.zone());
+        return pick;
     }
 
     /** CITY-21: the airport's avenue runs at most this far from the forecourt to a street. */
@@ -1943,7 +1962,8 @@ public final class CityPlanner {
      */
     private void airport() {
         if (airport == null) return;
-        CityAirport.Built b = airport.build(plan, (x, z) -> t.ground(x, z));
+        CityAirport.Built b = airport.build(plan, (x, z) -> t.ground(x, z), p.mut(CityParams.MUT_BARE_AIRPORT));
+        plan.airportMarks.addAll(b.marks);
         for (Map.Entry<Long, Integer> e : b.surface.entrySet()) { taken.add(e.getKey()); h.put(e.getKey(), e.getValue()); fixed.put(e.getKey(), e.getValue()); }
         plan.runway.addAll(b.runway);
         java.util.function.LongPredicate free = m -> {
