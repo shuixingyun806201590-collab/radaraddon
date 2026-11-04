@@ -37,6 +37,8 @@ public final class RackLoadMap {
                 return count<f.kind.cells?current.setValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO,count+1):null;
             }
         }
+        BlockState kg = com.yourname.radaraddon.munitions.kg.KgDrop.nextLoaded(current, stack);
+        if (kg != null) return kg;
         BlockState rocket = RocketpodOps.nextLoaded(current, stack);
 		if (rocket != null) {
 			return rocket;

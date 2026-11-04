@@ -2565,5 +2565,15 @@
   "message.radaraddon.crane_hook.tilted": "吊钩不竖直，不能抓放",
   "message.radaraddon.crane_hook.blocked": "落点被占用",
   "message.radaraddon.crane_hook.protected": "这里受保护",
-  "message.radaraddon.crane_hook.ship": "暂不支持放到船上"
+  "message.radaraddon.crane_hook.ship": "暂不支持放到船上",
+  "item.radaraddon.kg110_bomb": "110KG 航弹",
+  "item.radaraddon.kg_bomb_rack": "航弹挂架",
+  "block.radaraddon.kg_bomb_rack": "航弹挂架",
+  "block.radaraddon.kg110_bomb_rack": "航弹挂架（110KG）",
+  "item.radaraddon.kg110_bomb_bay": "紧凑弹舱挂架（6×110KG）",
+  "block.radaraddon.kg110_bomb_bay": "紧凑弹舱挂架（6×110KG）",
+  "entity.radaraddon.kg110_bomb": "110KG 航弹",
+  "entity.radaraddon.kg110_bomb_compact": "110KG 航弹",
+  "item.radaraddon.kg_bomb.stats": "TNT 当量 %s kg · 爆炸威力 %s",
+  "item.radaraddon.kg_bomb.load": "右键空航弹挂架或紧凑弹舱挂架装填"
 }

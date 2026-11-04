@@ -62,6 +62,8 @@ public final class NordenRackGeometry {
 
     /** Bomb spawn (world) and hang direction, as the rack's drop procedure computes them this tick. */
     public static RackLaunchSpawn spawn(Level level, BlockPos rack) {
+        RackLaunchSpawn kg = com.yourname.radaraddon.munitions.kg.KgDrop.nextSpawn(level, rack);
+        if (kg != null) return kg;
         Block b = level.getBlockState(rack).getBlock();
         if (b instanceof HeavyBombRackBlock hb) {
             return RackVsLaunch.resolve(level, rack.getX(), rack.getY(), rack.getZ(), hb.type.rackMid, 9.0 / 16.0 - hb.type.rackHeight,

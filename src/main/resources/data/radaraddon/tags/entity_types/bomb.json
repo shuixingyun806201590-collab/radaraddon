@@ -56,6 +56,14 @@
     {
       "id": "radaraddon:heavy_bomb",
       "required": false
+    },
+    {
+      "id": "radaraddon:kg110_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg110_bomb_compact",
+      "required": false
     }
   ]
 }

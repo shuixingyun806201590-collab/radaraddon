@@ -2106,6 +2106,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.ai.ground.core.GroundCoreRegistry.register(bus); // GV-1 ground AI core block (PL-007)
       com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);
       com.yourname.radaraddon.munitions.heavy.HeavyBombRegistry.register(bus);
+      com.yourname.radaraddon.munitions.kg.KgBombRegistry.register(bus);
       com.yourname.radaraddon.bombsight.NordenSightRegistry.register(bus); // NB-1 Norden bombsight
       ModParticles.PARTICLE_TYPES.register(bus);
       ModSounds.SOUND_EVENTS.register(bus);

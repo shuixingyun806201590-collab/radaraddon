@@ -59,6 +59,8 @@ public final class TaovHeBlast {
 	/** 按实体类走航弹阶梯；钻地弹不走这里。 */
 	public static float bombHe(@Nullable Entity e) {
 		if (e == null) return MEDIUM_BOMB_POWER;
+		// ART-INT-1: 110KG is the general bomb (18); heavier marks cube-root scaled from it.
+		if (e instanceof com.yourname.radaraddon.munitions.kg.KgBombtansheEntity kg) return kg.kind().power();
 		String n = e.getClass().getName().toLowerCase();
 		if (n.contains("jdam2")) return JDAM2_POWER;
 		if (n.contains("jdam")) return JDAM1_POWER;
