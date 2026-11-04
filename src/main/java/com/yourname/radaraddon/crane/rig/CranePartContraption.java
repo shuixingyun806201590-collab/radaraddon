@@ -47,6 +47,9 @@ public class CranePartContraption extends Contraption {
 		this.anchor = pivot.immutable();
 		getBlocks().clear();
 		presentBlockEntities.clear();
+		// Create's Contraption constructor leaves bounds null; its own search sets it before the first addBlock, which
+		// grows it (Contraption.addBlock:644) - without this the first block threw (11-04 crash, redstone assembly)
+		bounds = new AABB(BlockPos.ZERO);
 		for (BlockPos p : BlockPos.betweenClosed(min, max)) {
 			if (getBlocks().size() >= MAX_BLOCKS) {
 				break;
@@ -84,6 +87,9 @@ public class CranePartContraption extends Contraption {
 		this.anchor = anchor.immutable();
 		getBlocks().clear();
 		presentBlockEntities.clear();
+		// Create's Contraption constructor leaves bounds null; its own search sets it before the first addBlock, which
+		// grows it (Contraption.addBlock:644) - without this the first block threw (11-04 crash, redstone assembly)
+		bounds = new AABB(BlockPos.ZERO);
 		for (BlockPos p : worldPositions) {
 			BlockPos at = p.immutable();
 			if (level.getBlockState(at).isAir()) {

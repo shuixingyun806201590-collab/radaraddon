@@ -54,6 +54,14 @@ public final class CraneRigProbeLog {
 		}
 	}
 
+	/**
+	 * Always (not behind the switch): an assembly / putting back that threw, in full, so it can be fixed - the base keeps
+	 * the server running and reports the failure instead (11-04: a throw in the block entity tick crashed the game).
+	 */
+	public static void error(BlockPos base, String what, Throwable t) {
+		LOG.error("[crane-rig] {} base {} threw - please send this log", what, base.toShortString(), t);
+	}
+
 	public static void warnOnce(String what, Throwable t) {
 		if (WARNED.add(what)) {
 			LOG.warn("[crane-rig] {} failed: {}", what, t.toString(), t);

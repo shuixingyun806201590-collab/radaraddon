@@ -356,6 +356,12 @@ check("CraneRigMath.singleAxisQuarter(rot) == null" in body(ENT, "public void di
       "disassembly refused unless a single-axis quarter turn")
 check("rotationBounds(getBlocks().keySet())" in CON and "rotationBounds(getBlocks().keySet())" in body(CON, "public void readNBT(")
       and "return RadarAddonContraptionTypes.CRANE_PART;" in CON, "bounds hold every orientation (also after loading); own ContraptionType")
+# 11-04 in-game crash (Contraption.addBlock:644, "this.bounds" is null): Create's constructor leaves bounds null and its
+# own search sets it before the first addBlock (javap); a part filled by us must do the same before its loop
+for sig in ("public boolean fillBox(", "public boolean fillFromWorld("):
+    fb = body(CON, sig)
+    check(0 <= fb.find("bounds = new AABB(BlockPos.ZERO);") < fb.find("addBlock(at, captured);"),
+          f"{sig.split()[-1]} bounds set before the first addBlock (11-04 crash)")
 check('new ResourceLocation("radaraddon", "crane_part").toString(),' in TYPES
       and TYPES.index("CRANE_PART") > TYPES.index("ORDINANCE_TEL"), "ContraptionType appended, not reordered")
 check('"crane_part",' in MOD and "setShouldReceiveVelocityUpdates(false)" in MOD.split('"crane_part",', 1)[1].split("build(", 1)[0]
