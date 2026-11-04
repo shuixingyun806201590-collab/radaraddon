@@ -325,7 +325,8 @@ dependencies {
 
     // Create 5 + CBC（TAOV 包运行时同栈）
     implementation fg.deobf(files('libs/createbigcannons-5.8.3edited.jar'))
-    implementation fg.deobf(files('libs/create-1.20.1-0.5.1.j.jar'))
+    // Module coordinates let ForgeGradle remap inherited Create methods; file dependencies stay SRG.
+    implementation fg.deobf('local.create:create:1.20.1-0.5.1.j')
     // Flywheel（Create jarjar 内嵌；Mixin 签名需要 VirtualRenderWorld）
     compileOnly fg.deobf(files('libs/flywheel-forge-1.20.1-0.6.11-13.jar'))
     // cbcmoreshells 已经是 deobfuscated 的，直接引用
