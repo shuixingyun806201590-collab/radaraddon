@@ -24,7 +24,7 @@
 6. **堵转**（RIG-4）：堵转做在伺服里（`stallAt` 截断目的地），**不改目标**。与 TK-005 旧规则"挡住就把目标改成当前值"相反：那样会和幂等驱动打架，每 tick 一抖一弹。按局部轴面探前沿、多关节累积探，每 20 tick 从 stallAt 复查。
 7. **起吊**（RIG-5）：物理线程一侧（`CraneLoadRegistry` / `CraneLoadStep` / `VsCraneLoadInducer` / `VsDeckInducer`）只认"载具 id + 吊钩 UUID"，不许为扁平吊机改；主线程一侧 `CraneRigLift` 复刻 `CraneLiftOps`，只换数据来源。**改 LIFT 主线程逻辑时两边一起改。** 吊钩放绳的"为什么挡"是一个谓词（先落地判断，再几何），初探与复查都调它。
 8. **面与红石**（RIG-6）：吊机总在顶面（`facing()` = UP）；只有底面是 Create 轴（一个方块实体一个网络），后 / 左 / 右只读贴面轴的转速，读法照 Create `getAxisModifier` 乘面系数（齿轮箱、离合器、反转齿轮箱）；服务端与渲染同一读法（`CraneBaseFaces`）。正面红石照 CBC 炮座：`neighborChanged` 只排 tick，方块 tick 比 `POWERED`，变了先写状态再 `requestAssembly`，方块实体同一 tick `toggle(null)`。
-9. 不加通道、不加包；新存档键只追加（`CraneRigParts`、`CraneRigAssembled`、`CraneRigJoints`（含 `Sa` / `Sd`）、`CraneRigLegs`、部件行 `Up`、部件 `CraneRigOwner`）。
+9. 不加通道、不加包；新存档键只追加（`CraneRigParts`、`CraneRigAssembled`、`CraneRigJoints`（含 `Sa` / `Sd`）、`CraneRigLegs`、`CraneRigGlue`、部件行 `Up`、部件 `CraneRigOwner`）。
 
 ## 无效试法
 - 旧嵌套架构下逐级修补（LIFT-1～3、FIX-1～3）：问题出在结构本身，修一处冒一处。
