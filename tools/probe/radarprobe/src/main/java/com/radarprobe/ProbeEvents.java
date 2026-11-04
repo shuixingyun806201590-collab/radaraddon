@@ -161,7 +161,9 @@ public final class ProbeEvents {
 			it.remove();
 			ServerLevel level = HP_LEVELS.get((int) d[3]);
 			double after = ProbeReflect.taovHp(level, d[0]);
-			ProbeWriter.emit(Json.of("taov_hp").n("t", tick).n("ship", d[0]).d("before", d[2] / 1e6).d("after", after)
+			double debitAfter = ProbeReflect.ewDebit(d[0]);
+			ProbeWriter.emit(Json.of("taov_hp").n("t", tick).n("ship", d[0]).d("before", d[2] == Long.MIN_VALUE ? Double.NaN : d[2] / 1e6).d("after", after)
+					.d("ewDebitBefore", d[4] == Long.MIN_VALUE ? Double.NaN : d[4] / 1e3).d("ewDebitAfter", debitAfter).d("ewSpan", ProbeReflect.ewSpan(d[0]))
 					.n("afterTicks", ProbeConfig.hpAfterTicks).n("taovAi", ProbeReflect.taovAi(d[0])));
 		}
 	}
@@ -349,7 +351,9 @@ public final class ProbeEvents {
 			HP_LEVELS.add(level);
 			li = HP_LEVELS.size() - 1;
 		}
-		HP_DUE.add(new long[] {ship, tick + ProbeConfig.hpAfterTicks, Double.isFinite(before) ? Math.round(before * 1e6) : Long.MIN_VALUE, li});
+		double debit = ProbeReflect.ewDebit(ship);
+		HP_DUE.add(new long[] {ship, tick + ProbeConfig.hpAfterTicks, Double.isFinite(before) ? Math.round(before * 1e6) : Long.MIN_VALUE, li,
+				Double.isFinite(debit) ? Math.round(debit * 1e3) : Long.MIN_VALUE});
 	}
 
 	private static String ships(ProbeTrack t) {

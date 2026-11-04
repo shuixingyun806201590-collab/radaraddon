@@ -1,4 +1,4 @@
-# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁；1.1.1 修 TAOV 识别 taov_core、加 CIWS_KILLED；1.1.2 加 HF-2 失导防空弹自毁热补丁；1.1.3 加 fuze_watch 近炸观察；1.1.4 修 shipsNear 永远为空（TAOV 血量没采到）、命中瞬间的分类）
+# Radar Probe（纯服务端探针，PR-1；1.1.0 起含 HF-1 热补丁；1.1.1 修 TAOV 识别 taov_core、加 CIWS_KILLED；1.1.2 加 HF-2 失导防空弹自毁热补丁；1.1.3 加 fuze_watch 近炸观察；1.1.4 修 shipsNear 永远为空（TAOV 血量没采到）、命中瞬间的分类；1.1.5 修 TAOV 血条读取并记本模组扣血账）
 
 独立小 mod，**只装在服务端**（客户端不用装也能进）。它只记录、不改任何游戏行为，用来查"投射物到了没效果 / 事件被取消 / 伤害为 0 / AI 不掉血"。
 
@@ -7,7 +7,7 @@
 cd D:\5
 .\gradlew.bat -p tools\probe\radarprobe reobfJar --offline
 ```
-产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.4.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
+产物：`tools/probe/radarprobe/build/libs/radar-probe-1.1.5.jar` → 放进**服务端** `mods/`。不需要 sealCores，不进 Early Warning 主 jar，不改任何协议。
 
 ## 输出
 - `<服务端目录>/radar/probe-<启动时间>.jsonl`，一行一个事件；超过 64 MB 自动换文件（最多 8 个）。写盘在后台线程，tick 里只排队。
@@ -48,7 +48,8 @@ cd D:\5
 | `explosion_start` | 爆炸开始事件：**是否被取消**、爆心所在船、附近船与其 TAOV 血条 |
 | `detonate` | 爆炸实际拆块数 / 波及实体数 |
 | `hurt` / `damage_final` | 附近爆炸或本弹造成的伤害（是否被取消、最终数值） |
-| `taov_hp` | 命中前与 `hpAfterTicks` 后的 TAOV 血条（看"扣没扣血"） |
+| `taov_hp` | 命中前与 `hpAfterTicks` 后的 TAOV 血条（看"扣没扣血"）；1.1.5 起同时记本模组扣血账 `ewDebitBefore/After` 与血条总量 `ewSpan`（扣血占比 = 账的增量 ÷ ewSpan） |
+| `taov_hp_diag` | 读不到 TAOV 血条的原因，每种原因写一次 |
 | `end` | 移除：原因（DISCARDED/KILLED/UNLOADED…）、**结论 verdict**、命中/爆炸计数、本模组 NBT 标记 |
 | `log` | Early Warning 自己的诊断行（`[terminal]`、`[weapon-destruction]`、`[fleet-burst]`、`ai-combat-mass`…），按时间混排 |
 
