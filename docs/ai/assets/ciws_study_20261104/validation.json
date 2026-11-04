@@ -1,0 +1,26 @@
+{
+  "ak630m": {
+    "elements": 51,
+    "barrels": 6,
+    "bounds_blocks": [
+      2.08,
+      2.03,
+      3.922
+    ],
+    "checks": "UV, unique UUIDs, hierarchy, barrel count, 81 poses, fixed deck, loop seam passed",
+    "GUI_game": "NOT_RUN",
+    "visual_approval": "PENDING"
+  },
+  "type1130": {
+    "elements": 107,
+    "barrels": 11,
+    "bounds_blocks": [
+      2.87,
+      3.37,
+      3.822
+    ],
+    "checks": "UV, unique UUIDs, hierarchy, barrel count, 81 poses, fixed deck, loop seam passed",
+    "GUI_game": "NOT_RUN",
+    "visual_approval": "PENDING"
+  }
+}

@@ -1,0 +1,5 @@
+newmtl ak630m
+Kd 1 1 1
+d 1
+illum 1
+map_Kd ak630m.png
