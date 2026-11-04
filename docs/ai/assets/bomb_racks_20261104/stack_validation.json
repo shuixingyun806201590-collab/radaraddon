@@ -1,0 +1,32 @@
+{
+  "stack_module": {
+    "capacity": 6,
+    "elements": 175,
+    "empty_elements": 73,
+    "sampled_poses": 81,
+    "join_faces_touch": true,
+    "upper_drop_sweeps_clear_lower_structure": true,
+    "payloads_do_not_follow_empty_trays": true,
+    "fixed_frames_stationary": true,
+    "sampled_trays_clear_fixed_frame": true,
+    "minecraft_tested": false
+  },
+  "stack_two_levels": {
+    "capacity": 12,
+    "elements": 350,
+    "empty_elements": 146,
+    "sampled_poses": 81,
+    "join_faces_touch": true,
+    "upper_drop_sweeps_clear_lower_structure": true,
+    "payloads_do_not_follow_empty_trays": true,
+    "fixed_frames_stationary": true,
+    "sampled_trays_clear_fixed_frame": true,
+    "minecraft_tested": false
+  },
+  "files": {
+    "stack_stack_module_empty.bbmodel": "080c11d3a286fb5faf2884feb1d11e6cd526e0f59312f427daa9163eacee616a",
+    "stack_stack_module_loaded.bbmodel": "c9c08e72b852af6b23801d78cc843868bc6c24be532ee930fd54a42c80a94c32",
+    "stack_stack_two_levels_empty.bbmodel": "b50047ca25e94ecd59d14b8a95a77574a72dfb2e87732b7dc19342dd2722448e",
+    "stack_stack_two_levels_loaded.bbmodel": "c48d8e55d7d097ea79eb91c0bec24887f3f7b5a50ed255e81a9a4a833d4172eb"
+  }
+}
