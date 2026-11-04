@@ -184,7 +184,9 @@ check("if (changed) {\n\t\t\tcommanded(\"drive\");" in dr and "sendData" not in 
 check("private final float[] driveSlot = new float[CraneRigDrive.SOURCES];" in BE and "driveSlot[k] = 0.0F;" in dr
       and "public static final int SOURCES = 4;" in SRC["crane/rig/CraneRigDrive.java"], "pending reports: 4 slots, cleared every tick")
 check(BE.count("java.util.Arrays.fill(driveApplied, 0.0F);") == 2, "applied speeds cleared on assembly / disassembly")
-check("CraneRigDrive.pick(getSpeed(), driveSlot[k])" in dr and "k == CraneRigLayout.ROOT" in dr, "slew: own back shaft and turret-channel drives")
+# RIG-6 flips the wording only: the slew is still the base's own shaft (now on the bottom) picked with turret-channel drives
+check("float shaft = k == CraneRigLayout.ROOT ? getSpeed() : faceRpm(k, front);" in dr and "CraneRigDrive.pick(shaft, driveSlot[k])" in dr,
+      "slew: own (bottom) shaft and turret-channel drives")
 check("Direction.AxisDirection.POSITIVE ? 1 : -1" in dr, "slew sign as a bearing (facing's axis direction)")
 tel = DBE.split("float rpm = getSpeed();", 1)[1].split("\n\t}\n", 1)[0] if "float rpm = getSpeed();" in DBE else ""
 check("tel.driveTurret(rpm);" in tel and "OrdinanceTelNestOps.driveChannel(tel.getMovedContraption(), ch, rpm);" in tel

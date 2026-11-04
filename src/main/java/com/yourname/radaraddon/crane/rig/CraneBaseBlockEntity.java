@@ -31,9 +31,11 @@ import java.util.UUID;
  * ({@link CraneRigKinematics}) and poses them. The server is the authority: the joint table rides in this block entity's
  * own update packet (Create sendData, no channel packet) on a command, every {@link #SYNC_TICKS} while a joint moves, when
  * the joints stop, and on assembly / disassembly; the client runs the same servos, re-snaps only past the threshold and
- * holds still when the base has gone quiet ({@link #HEARTBEAT_TICKS}). RIG-3: Create drives it - the back shaft turns
+ * holds still when the base has gone quiet ({@link #HEARTBEAT_TICKS}). RIG-3: Create drives it - its own shaft turns
  * the slew like a bearing, linked drive blocks report their channel's speed ({@link #reportDrive}); 4 SU per RPM like a
- * bearing. Broken (not unloaded): the parts go back into the world. Top-level class.
+ * bearing. RIG-6: the crane stands on the top face; the bottom shaft slews, the shafts touching the back / left / right
+ * faces luff / extend / hoist ({@link CraneBaseFaces}); a redstone signal at the front assembles, losing it puts the crane
+ * back ({@link #requestAssembly}). Broken (not unloaded): the parts go back into the world. Top-level class.
  */
 public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simibubi.create.content.contraptions.IDisplayAssemblyExceptions {
 
@@ -65,6 +67,9 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 	private boolean toggleNextTick;
 	@Nullable
 	private UUID toggleBy;
+	/** RIG-6, server: the redstone front changed - assembled (true) or put back (false) on the next tick. Not saved. */
+	@Nullable
+	private Boolean assemblyWant;
 	/** Why the last assembly failed (Create's goggles show it, as on a bearing); synced, not saved. */
 	@Nullable
 	private com.simibubi.create.content.contraptions.AssemblyException lastException;
@@ -103,9 +108,15 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		return KineticDriveMath.STRESS_IMPACT;
 	}
 
+	/** RIG-6: the crane always stands on the top face (kinematics, assembly, putting back, probes). */
 	public Direction facing() {
+		return Direction.UP;
+	}
+
+	/** RIG-6: the redstone front (horizontal); back, left and right are taken from it (CraneBaseFaceMath). */
+	public Direction front() {
 		BlockState st = getBlockState();
-		return st.hasProperty(CraneBaseBlock.FACING) ? st.getValue(CraneBaseBlock.FACING) : Direction.UP;
+		return st.hasProperty(CraneBaseBlock.HORIZONTAL_FACING) ? st.getValue(CraneBaseBlock.HORIZONTAL_FACING) : Direction.NORTH;
 	}
 
 	public boolean assembled() {
@@ -183,27 +194,37 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 	}
 
 	/**
-	 * RIG-3, server, before the servos step: this tick's speed per source (the slew also from this base's own back shaft)
-	 * into joint commands - only when a speed changed, or a running unlimited slew needs its target carried on
-	 * (CraneRigDrive.apply is idempotent); synced through {@link #commanded} only when something changed.
+	 * RIG-3, server, before the servos step: this tick's speed per source into joint commands - only when a speed changed,
+	 * or a running unlimited slew needs its target carried on (CraneRigDrive.apply is idempotent); synced through
+	 * {@link #commanded} only when something changed. RIG-6: each source from its face (the slew from this base's own
+	 * bottom shaft, the others from the shaft touching the back / left / right) and from linked drive blocks, the larger
+	 * |RPM| (CraneRigDrive.pick).
 	 */
 	private void drive(CraneRigServo s) {
 		int axisSign = facing().getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : -1;
+		Direction front = front();
 		boolean changed = false;
 		for (int k = 0; k < CraneRigDrive.SOURCES; k++) {
-			float rpm = k == CraneRigLayout.ROOT ? CraneRigDrive.pick(getSpeed(), driveSlot[k]) : driveSlot[k];
+			float shaft = k == CraneRigLayout.ROOT ? getSpeed() : faceRpm(k, front);
+			float rpm = CraneRigDrive.pick(shaft, driveSlot[k]);
 			driveSlot[k] = 0.0F;
 			if (rpm != driveApplied[k] || rpm != 0.0F) {
 				changed |= CraneRigDrive.apply(s, k, rpm, axisSign);
 			}
 			if (rpm != driveApplied[k] && CraneRigProbeLog.on()) {
-				CraneRigProbeLog.drive(worldPosition, k, driveApplied[k], rpm, getSpeed(), axisSign);
+				CraneRigProbeLog.drive(worldPosition, k, driveApplied[k], rpm, shaft, axisSign);
 			}
 			driveApplied[k] = rpm;
 		}
 		if (changed) {
 			commanded("drive");
 		}
+	}
+
+	/** RIG-6: the speed of the shaft touching the face that drives this source (0 without one). */
+	private float faceRpm(int source, Direction front) {
+		Direction face = CraneBaseFaces.face(source, front);
+		return face == null ? 0.0F : CraneBaseFaces.rpm(level, worldPosition, face);
 	}
 
 	/** RIG-4: the direction a joint grows in, which is probed (slide out, rope paid out, luff down); 0: never probed. */
@@ -433,6 +454,14 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		toggleBy = player.getUUID();
 	}
 
+	/**
+	 * RIG-6, server: the redstone front changed (CraneBaseBlock.tick) - assembled when on, put back when off, in this
+	 * block entity's own tick (later in the same server tick). Only noted here; nothing is sent.
+	 */
+	public void requestAssembly(boolean want) {
+		assemblyWant = want;
+	}
+
 	@Override
 	@Nullable
 	public com.simibubi.create.content.contraptions.AssemblyException getLastAssemblyException() {
@@ -488,6 +517,19 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 			toggleNextTick = false;
 			toggle(toggleBy == null ? null : sl.getServer().getPlayerList().getPlayer(toggleBy));
 			toggleBy = null;
+		}
+		if (assemblyWant != null && level instanceof ServerLevel) {
+			// RIG-6: the redstone front, after a player's click of the same tick; only when it differs (no player to
+			// tell: a failure stays on the block for the goggles)
+			boolean want = assemblyWant;
+			assemblyWant = null;
+			if (CraneRigProbeLog.on()) {
+				CraneRigProbeLog.line("assemble", worldPosition, "redstone " + (want ? "on" : "off")
+						+ (want == assembled ? ": already " + (assembled ? "assembled" : "put back") : ""));
+			}
+			if (want != assembled) {
+				toggle(null);
+			}
 		}
 		CraneRigServo s = servo;
 		if (level == null || !assembled || s == null || s.size() != parts.size()
