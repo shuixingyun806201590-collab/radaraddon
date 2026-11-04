@@ -108,6 +108,20 @@ public final class CampaignCityData extends SavedData {
     }
 
     /**
+     * CITY-21 §10: the zone's site given up, not rejected (nothing is wrong with it: the test command put the capital in another zone);
+     * the zone chooses a site again. Only a site not yet built on.
+     */
+    void unsite(int zone) {
+        state[zone] = NONE;
+        heights[zone] = null;
+        doneChunks[zone].clear();
+        fixtures[zone].clear();
+        ex[zone] = ey[zone] = ez[zone] = 0;
+        planner[zone] = CityPlanner.VERSION;
+        setDirty();
+    }
+
+    /**
      * CITY-21 test command (/campaign cities capital): the zone's town sited anew at x, z with this radius and way in, at once; what
      * an earlier site of the zone had done (its snapshot, chunks, fixtures) is forgotten. Only where no town stands or is being built.
      */

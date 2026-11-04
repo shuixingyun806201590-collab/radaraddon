@@ -121,6 +121,7 @@ public final class CityChecks {
 
     static void run(CityParams p, File previews) throws Exception {
         siting(p, p.mutation == MUT_SITE_IGNORE_AVOID);
+        capitalSiting(p);
         cityThree(p);
         mills.clear();
         towers.clear();
@@ -687,6 +688,49 @@ public final class CityChecks {
         check(ok && Math.hypot(a[0] - 1300, a[1] - 1200) >= 600 + p.radius, "CITY-2 site keeps clear of the node's disc (" + (ok ? (int) Math.hypot(a[0] - 1300, a[1] - 1200) : -1) + ")");
         check(ok && a[0] >= 800 && a[0] + p.radius + 60 > 2000 - 1, "CITY-2 site prefers the flat coast (x " + (ok ? a[0] : -1) + ")");
         check(ok && b != null && a[0] == b[0] && a[1] == b[1], "CITY-2 site is the same each time");
+    }
+
+    /**
+     * CITY-21 §9-10 (user 11-04 "条件太苛刻了 你要么一个指令 然后就在四个控制区里面找哪里可以生成首都 或者 主动修改地形成复合要求的样子并适应
+     * 地形"): the test command's capital search, CitySiting.capitalSite, on four zones 1600 square, the player at 800,800 in zone 0.
+     * (a) The sea within 700 of the player, zone 1 not usable (a town there): the capital goes into zone 2 or 3 - not round the player,
+     * on dry ground, inside the zone's inset border, its airport fitting. (b) Rolling hills (+-16) round the player: found round him,
+     * its airport only on ground levelled harder than AIR_CUT / AIR_FILL.
+     */
+    static void capitalSiting(CityParams p0) {
+        CityParams p = p0.copy();
+        p.radius = CityParams.CAPITAL_RADIUS;
+        p.capital = true;
+        double[][] zx = {{0, 1600, 1600, 0}, {1600, 3200, 3200, 1600}, {0, 1600, 1600, 0}, {1600, 3200, 3200, 1600}};
+        double[][] zz = {{0, 0, 1600, 1600}, {0, 0, 1600, 1600}, {1600, 1600, 3200, 3200}, {1600, 1600, 3200, 3200}};
+        List<List<double[]>> avoid = List.of(List.of(), List.of(), List.of(), List.of());
+        CityTerrain sea = new CityTerrain() {
+            public int ground(int x, int z) { return Math.hypot(x - 800, z - 800) < 700 ? 50 : 70 + (int) Math.round(2 * noise(x, z, 30, 9)); }
+            public int water(int x, int z) { return ground(x, z) < 63 ? 63 : Integer.MIN_VALUE; }
+            public int seaLevel() { return 63; }
+        };
+        int[] a = CitySiting.capitalSite(sea, p, 800, 800, 0, zx, zz, new boolean[]{true, false, true, true}, avoid, -1, new int[0], new CitySiting.CapitalSearch());
+        boolean ok = a != null && a[6] == 0 && (a[3] == 2 || a[3] == 3) && !sea.wet(a[0], a[1]);
+        if (ok) {
+            double[] qx = zx[a[3]], qz = zz[a[3]];
+            double border = Math.min(Math.min(a[0] - qx[0], qx[1] - a[0]), Math.min(a[1] - qz[0], qz[2] - a[1]));
+            ok = border >= CityParams.CAPITAL_RADIUS + CitySiting.BORDER
+                    && CityPlanner.airportSite(sea, p, a[0], a[1], Math.atan2(a[5], a[4]), k -> false, 1, true, Integer.MAX_VALUE, CityPlanner.AIR_CUT_MAX, CityPlanner.AIR_FILL_MAX) != null;
+        }
+        check(ok, "CITY-21 (10) the sea round the player: the capital in another usable zone, inset, dry, its airport fitting (" + (a == null ? "none" : "zone " + a[3] + " at " + a[0] + "," + a[1] + ", near " + a[6]) + ")");
+        CityTerrain rolling = new CityTerrain() {
+            public int ground(int x, int z) { return 80 + (int) Math.round(8 * (Math.sin(x / 37.0) + Math.cos(z / 41.0))); }
+            public int water(int x, int z) { return Integer.MIN_VALUE; }
+            public int seaLevel() { return 63; }
+        };
+        int[] b = CitySiting.capitalSite(rolling, p, 800, 800, 0, zx, zz, new boolean[]{true, true, true, true}, avoid, -1, new int[0], new CitySiting.CapitalSearch());
+        boolean near = b != null && b[6] == 1, strict = false, harder = false;
+        if (b != null) {
+            double e = Math.atan2(b[5], b[4]);
+            strict = CityPlanner.airportSite(rolling, p, b[0], b[1], e, k -> false, 1, false, Integer.MAX_VALUE, CityPlanner.AIR_CUT, CityPlanner.AIR_FILL) != null;
+            harder = CityPlanner.airportSite(rolling, p, b[0], b[1], e, k -> false, 1, false, Integer.MAX_VALUE, CityPlanner.AIR_CUT_MAX, CityPlanner.AIR_FILL_MAX) != null;
+        }
+        check(near && !strict && harder, "CITY-21 (10) rolling hills round the player: the capital round him, its airport on ground levelled harder (" + (b == null ? "none" : b[0] + "," + b[1] + " near " + b[6] + ", strict " + strict + ", harder " + harder) + ")");
     }
 
     /**

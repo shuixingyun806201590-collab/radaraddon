@@ -106,18 +106,22 @@ public final class CitySiting {
     public static final int CAPITAL_SEARCH = 240, CAPITAL_STEP = 40, CAPITAL_AVOID = 96;
     /** CITY-21: every how many cells of the airport's ground the search looks at (the plan looks at every one). */
     public static final int CAPITAL_STRIDE = 4;
+    /** CITY-21: the test capital's way in lies this far past its rim (the game knows it by that after a restart). */
+    public static final int CAPITAL_WAY_IN = 6;
+    /** CITY-21 §10: the zones' search: its grid, the nearest places scored, the most airports tried. */
+    public static final int ZONE_GRID = 192, ZONE_SCORED = 400, ZONE_TRIES = 80;
 
     /** CITY-21: a capital search's progress (the planner's thread writes, the server thread reads) and its stop. */
     public static final class CapitalSearch {
-        /** 1 ground, 2 the airport. */
+        /** 1 ground near the player, 2 airports near the player, 3 ground in the zones, 4 airports in the zones. */
         public volatile int stage = 1, done, total;
         public volatile boolean cancel;
     }
 
     /**
-     * How well a capital fits at x, z, lower better, NaN when it cannot: a capital needs dry flat land on every side (its airport lies
-     * in one quarter of the outer ring, and which one the planner chooses), so 37 samples over the disc, none of the centre's wet, at
-     * most four wet in all (each costs as much as 2.5 blocks of spread); the spread of the ground over the dry ones.
+     * How well a capital fits at x, z, lower better, NaN when it cannot: 37 samples over the disc; the middle (nine samples round the
+     * centre) dry, at most ten wet in all - a river or a coast is the town's business, the airport is tried by itself after this; the
+     * spread of the ground over the dry ones, each wet sample as much as a block.
      */
     public static double capitalFit(CityTerrain t, int x, int z) {
         if (t.wet(x, z)) return Double.NaN;
@@ -132,45 +136,122 @@ public final class CitySiting {
                 int g = t.ground(sx, sz);
                 sum += g; sq += (double) g * g; n++;
             }
-        if (wet > 4 || n == 0) return Double.NaN;
+        if (wet > 10 || n == 0) return Double.NaN;
         double mean = sum / n;
-        return Math.sqrt(Math.max(0, sq / n - mean * mean)) + 2.5 * wet;
+        return Math.sqrt(Math.max(0, sq / n - mean * mean)) + wet;
     }
 
     /**
-     * CITY-21 (user 11-04 "你这我就只能看到个有人就开始 等半天还是这个 你让我看什么": the command's capital on wet, hilly ground came out
-     * empty): where the test command's capital goes, round px, pz within CAPITAL_SEARCH on a CAPITAL_STEP grid, clear of the places that
-     * failed ({x, z, ...}). Every centre scored by {@link #capitalFit}, nearer first on a tie (a block of spread for 64 of distance);
-     * then in that order the first whose airport fits ({@link CityPlanner#airportSite}, every CAPITAL_STRIDE-th cell, the road arriving
-     * from {@code entry}). {x, z, fit x 10}, or null when nothing fits (or the search was stopped).
+     * CITY-21 §10: the test capital's way in (radians, atan2(dz, dx) from the centre): the player's facing ({@code prefer}) unless the
+     * way from there to the centre crosses water or climbs much more than the gentlest of the eight compass ways, then that one.
      */
-    public static int[] capitalSite(CityTerrain t, CityParams p, int px, int pz, double entry, int[] failed, CapitalSearch s) {
-        List<int[]> cand = new ArrayList<>();
+    public static double capitalEntry(CityTerrain t, int x, int z, double prefer) {
+        double want = ray(t, x, z, prefer), best = Double.POSITIVE_INFINITY, pick = prefer;
+        for (int k = 0; k < 8; k++) {
+            double a = k * Math.PI / 4, c = ray(t, x, z, a);
+            if (c < best) { best = c; pick = a; }
+        }
+        return want <= best + 8 ? prefer : pick;
+    }
+
+    /** The climb along a way in from the rim to the centre, every 16 blocks; infinite over water. */
+    private static double ray(CityTerrain t, int x, int z, double a) {
+        int prev = t.ground(x, z);
+        double cost = 0;
+        for (int d = 16; d <= CityParams.CAPITAL_RADIUS + CAPITAL_WAY_IN; d += 16) {
+            int sx = (int) Math.round(x + Math.cos(a) * d), sz = (int) Math.round(z + Math.sin(a) * d);
+            if (t.wet(sx, sz)) return Double.POSITIVE_INFINITY;
+            int g = t.ground(sx, sz);
+            cost += Math.abs(g - prev);
+            prev = g;
+        }
+        return cost;
+    }
+
+    /** The way in's offset from the centre {dx, dz} for an entry angle: CAPITAL_WAY_IN past the rim. */
+    public static int[] wayIn(double entry) {
+        int out = CityParams.CAPITAL_RADIUS + CAPITAL_WAY_IN;
+        return new int[]{(int) Math.round(Math.cos(entry) * out), (int) Math.round(Math.sin(entry) * out)};
+    }
+
+    /**
+     * CITY-21 (user 11-04 "你这我就只能看到个有人就开始 等半天还是这个 你让我看什么", then "条件太苛刻了 你要么一个指令 然后就在四个控制区里面找
+     * 哪里可以生成首都"): where the test command's capital goes. First round the player (px, pz) within CAPITAL_SEARCH on a CAPITAL_STEP
+     * grid, each place in the zone {@code only} if given, else in the zone whose polygon holds it (the nearest one outside them all);
+     * then, when nothing there will do, every zone's polygon on a ZONE_GRID grid (inset by the radius and BORDER, clear of the zone's
+     * no-go discs {x, z, r}), the ZONE_SCORED nearest. Zones not {@code usable} (a town stands, is built or removed there) are passed
+     * by, and places within CAPITAL_AVOID of one that failed ({x, z, ...}). Every place scored by {@link #capitalFit}, nearer first
+     * (a block of spread for 128 of distance); in that order the first whose airport fits ({@link CityPlanner#airportSite}, every
+     * CAPITAL_STRIDE-th cell, the ground levelled as hard as the plan may, the road from {@link #capitalEntry}), at most ZONE_TRIES in the
+     * zones. {x, z, fit x 10, zone, way in dx, dz, 1 when near the player}, or null when nothing fits (or the search was stopped).
+     */
+    public static int[] capitalSite(CityTerrain t, CityParams p, int px, int pz, double prefer, double[][] zx, double[][] zz, boolean[] usable,
+                                    List<List<double[]>> avoid, int only, int[] failed, CapitalSearch s) {
+        List<int[]> near = new ArrayList<>();
         for (int dx = -CAPITAL_SEARCH; dx <= CAPITAL_SEARCH; dx += CAPITAL_STEP)
             for (int dz = -CAPITAL_SEARCH; dz <= CAPITAL_SEARCH; dz += CAPITAL_STEP) {
                 if (dx * dx + dz * dz > CAPITAL_SEARCH * CAPITAL_SEARCH) continue;
-                boolean near = false;
-                for (int i = 0; i + 1 < failed.length && !near; i += 2) near = Math.hypot(failed[i] - px - dx, failed[i + 1] - pz - dz) < CAPITAL_AVOID;
-                if (!near) cand.add(new int[]{px + dx, pz + dz});
+                int x = px + dx, z = pz + dz, zone = only >= 0 ? only : zoneOf(zx, zz, x, z);
+                if (zone >= 0 && usable[zone]) near.add(new int[]{x, z, zone});
             }
-        s.total = cand.size();
+        int[] got = tryAll(t, p, px, pz, prefer, near, failed, s, 1, Integer.MAX_VALUE);
+        if (got != null || s.cancel) return got;
+        List<int[]> far = new ArrayList<>();
+        for (int k = 0; k < zx.length; k++) {
+            if (!usable[k] || only >= 0 && k != only) continue;
+            double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+            for (int i = 0; i < zx[k].length; i++) { minX = Math.min(minX, zx[k][i]); maxX = Math.max(maxX, zx[k][i]); minZ = Math.min(minZ, zz[k][i]); maxZ = Math.max(maxZ, zz[k][i]); }
+            for (double x = Math.ceil(minX / ZONE_GRID) * ZONE_GRID; x <= maxX; x += ZONE_GRID)
+                for (double z = Math.ceil(minZ / ZONE_GRID) * ZONE_GRID; z <= maxZ; z += ZONE_GRID) {
+                    if (!inside(zx[k], zz[k], x, z) || border(zx[k], zz[k], x, z) < CityParams.CAPITAL_RADIUS + BORDER) continue;
+                    boolean clear = true;
+                    for (double[] a : avoid.get(k)) if (Math.hypot(a[0] - x, a[1] - z) < a[2] + CityParams.CAPITAL_RADIUS) { clear = false; break; }
+                    if (clear) far.add(new int[]{(int) x, (int) z, k});
+                }
+        }
+        far.sort(java.util.Comparator.comparingDouble(q -> Math.hypot(q[0] - px, q[1] - pz)));
+        if (far.size() > ZONE_SCORED) far = new ArrayList<>(far.subList(0, ZONE_SCORED));
+        return tryAll(t, p, px, pz, prefer, far, failed, s, 3, ZONE_TRIES);
+    }
+
+    /** One stage of {@link #capitalSite}: score the places {x, z, zone}, then try their airports in order (at most {@code tries}). */
+    private static int[] tryAll(CityTerrain t, CityParams p, int px, int pz, double prefer, List<int[]> places, int[] failed, CapitalSearch s, int stage, int tries) {
+        s.stage = stage; s.done = 0; s.total = places.size();
         List<double[]> ok = new ArrayList<>();
-        for (int[] q : cand) {
+        for (int[] q : places) {
             if (s.cancel) return null;
-            double fit = capitalFit(t, q[0], q[1]);
             s.done++;
-            if (!Double.isNaN(fit)) ok.add(new double[]{q[0], q[1], fit, fit + Math.hypot(q[0] - px, q[1] - pz) / 64});
+            boolean near = false;
+            for (int i = 0; i + 1 < failed.length && !near; i += 2) near = Math.hypot(failed[i] - q[0], failed[i + 1] - q[1]) < CAPITAL_AVOID;
+            if (near) continue;
+            double fit = capitalFit(t, q[0], q[1]);
+            if (!Double.isNaN(fit)) ok.add(new double[]{q[0], q[1], fit, fit + Math.hypot(q[0] - px, q[1] - pz) / 128, q[2]});
         }
         ok.sort(java.util.Comparator.comparingDouble((double[] o) -> o[3]));
-        s.stage = 2; s.done = 0; s.total = ok.size();
+        if (ok.size() > tries) ok = new ArrayList<>(ok.subList(0, tries));
+        s.stage = stage + 1; s.done = 0; s.total = ok.size();
         for (double[] o : ok) {
             if (s.cancel) return null;
             int x = (int) o[0], z = (int) o[1];
-            CityAirport ap = CityPlanner.airportSite(t, p, x, z, entry, k -> false, CAPITAL_STRIDE, true, Integer.MAX_VALUE);
+            int[] w = wayIn(capitalEntry(t, x, z, prefer));
+            CityAirport ap = CityPlanner.airportSite(t, p, x, z, Math.atan2(w[1], w[0]), k -> false, CAPITAL_STRIDE, true, Integer.MAX_VALUE,
+                    CityPlanner.AIR_CUT_MAX, CityPlanner.AIR_FILL_MAX);
             s.done++;
-            if (ap != null) return new int[]{x, z, (int) Math.round(o[2] * 10)};
+            if (ap != null) return new int[]{x, z, (int) Math.round(o[2] * 10), (int) o[4], w[0], w[1], stage == 1 ? 1 : 0};
         }
         return null;
+    }
+
+    /** The zone whose polygon holds x, z; outside them all the nearest; -1 when there are none. */
+    public static int zoneOf(double[][] zx, double[][] zz, double x, double z) {
+        int best = -1;
+        double bd = Double.MAX_VALUE;
+        for (int k = 0; k < zx.length; k++) {
+            if (inside(zx[k], zz[k], x, z)) return k;
+            double d = border(zx[k], zz[k], x, z);
+            if (d < bd) { bd = d; best = k; }
+        }
+        return best;
     }
 
     static boolean inside(double[] px, double[] pz, double x, double z) {

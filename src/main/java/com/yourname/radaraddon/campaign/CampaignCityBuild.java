@@ -441,8 +441,7 @@ final class CampaignCityBuild {
             CampaignCityWork w = WORK[z];
             boolean live = cd.state[z] == CampaignCityData.SITED || cd.state[z] == CampaignCityData.BUILDING;
             if (w != null && live) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + w.plan.houses.size() + " 块" + w.plan.size() : "");
-            if (CampaignCities.searching(z) != null) sb.append(' ').append(CampaignCities.searching(z));
-            else if (!live && CampaignCities.held(z) && cd.state[z] != CampaignCityData.BUILT) sb.append(" 暂不自动选址（等你重新执行 /campaign cities capital）");
+            if (!live && CampaignCities.held(z) && cd.state[z] != CampaignCityData.BUILT) sb.append(" 暂不自动选址（指令的首都在这里没建成）");
             if (at != null && cd.sited(z)) {
                 int dist = (int) Math.hypot(at.x - cd.x[z], at.z - cd.z[z]), need = cd.radius[z] + NEAR;
                 sb.append(" 离你 ").append(dist).append(" 格");
@@ -457,6 +456,8 @@ final class CampaignCityBuild {
             if (!cd.replanAllowed(z)) sb.append(" 规划器版本不符（建城 v").append(cd.planner[z]).append("，当前 v").append(CityPlanner.VERSION).append("）：暂停续建，可 undo");
             sb.append('\n');
         }
+        String job = CampaignCities.searching();                    // CITY-21: the test command's search
+        if (job != null) sb.append(job).append('\n');
         return sb.toString();
     }
 
@@ -486,6 +487,15 @@ final class CampaignCityBuild {
         if (WORK[zone] != null) reset(l, zone, WORK[zone]);
         WORK[zone] = null;
         FORCED[zone] = true;
+        STALE[zone] = false;
+        EMPTY_CHECKED[zone] = false;
+    }
+
+    /** CITY-21 §10: a zone's preparation dropped (its capital's site given up for the test command's in another zone). */
+    static void drop(ServerLevel l, int zone) {
+        if (WORK[zone] != null) reset(l, zone, WORK[zone]);
+        WORK[zone] = null;
+        FORCED[zone] = false;
         STALE[zone] = false;
         EMPTY_CHECKED[zone] = false;
     }
