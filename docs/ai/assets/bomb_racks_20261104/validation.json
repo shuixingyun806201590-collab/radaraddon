@@ -1,0 +1,33 @@
+{
+  "single": {
+    "capacity": 1,
+    "loaded_elements": 38,
+    "empty_elements": 21,
+    "lug_bridge_contacts": 2,
+    "min_payload_aabb_separation_blocks": null,
+    "sampled_poses": 77,
+    "fixed_structure_unchanged": true,
+    "uv_and_references_valid": true,
+    "gui_tested": false,
+    "minecraft_tested": false
+  },
+  "six": {
+    "capacity": 6,
+    "loaded_elements": 228,
+    "empty_elements": 126,
+    "lug_bridge_contacts": 12,
+    "min_payload_aabb_separation_blocks": 0.2565328291202416,
+    "sampled_poses": 77,
+    "fixed_structure_unchanged": true,
+    "uv_and_references_valid": true,
+    "gui_tested": false,
+    "minecraft_tested": false
+  },
+  "source_bomb_sha256": "aa6a745d63a7e6c0481500a1c3b6815e7e7086e1621b9c29c25e0ff5a42bd9cd",
+  "files": {
+    "single_empty.bbmodel": "50574e6427bcba554663d3796a427d7768077f173e42e51931070a17e09cc95a",
+    "single_loaded.bbmodel": "a8f3782e7a325152935a4196c86e953316f087bc55c5418e6fe72cdd9ac7f877",
+    "six_empty.bbmodel": "ec98558283fc81cb3649cb010fb113e7e4dd4dd97aabe86c8ef9dddfbf1a47f5",
+    "six_loaded.bbmodel": "f3cb3b205e930a5999321d8935cd5bb4476b90031cad52499044ba4a76f7d881"
+  }
+}

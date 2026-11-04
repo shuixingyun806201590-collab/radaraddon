@@ -1,0 +1,5 @@
+newmtl single_rack
+Kd 1 1 1
+d 1
+illum 1
+map_Kd single_rack.png
