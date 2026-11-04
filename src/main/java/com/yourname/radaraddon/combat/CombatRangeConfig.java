@@ -86,6 +86,10 @@ public final class CombatRangeConfig {
     public static final float CIWS_RANGE = 180f;
     /** 近防炮打 TAOV AI 飞机 / 可选敌队 VS 舰体（格）；弹药仍用 CIWS_RANGE */
     public static final float CIWS_AIR_RANGE = 125f;
+    /** 近防炮每次计数命中扣 TAOV AI 飞机血条的比例（用户 11-04：原 0.012 太低，持续命中约 4 秒才落，现约 1.7 秒） */
+    public static final double CIWS_AIR_HP_SHARE = 0.03;
+    /** 近防炮命中 AI 飞机时机体方块的破坏量（原 12） */
+    public static final int CIWS_AIR_CELL_DAMAGE = 20;
     /** 导弹击毁所需 hitscan 命中（原 12） */
     public static final int CIWS_HITS_MISSILE = 16;
     /** CBC / CBCMS 大口径炮弹：过境快，命中需求低于导弹 */

@@ -132,6 +132,7 @@ public class ServerEvents {
         unloadClear(() -> com.yourname.radaraddon.RadarRegistry.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.IffRegistry.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.combat.StationIff.clearDimension(dim));
+        unloadClear(() -> com.yourname.radaraddon.ecs2.EcsHullScan.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.guidance.TrackFile.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.guidance.SharedTargetPredict.clearDimension(dim));
         unloadClear(() -> com.yourname.radaraddon.guidance.EmitterWatch.clearDimension(dim));

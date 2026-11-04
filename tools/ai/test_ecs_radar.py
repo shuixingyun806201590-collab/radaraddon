@@ -10,7 +10,7 @@ ECS2_PURE=['Ecs2Station','EcsWorld','EcsPlanner','EcsPlan','EcsPlanItem','EcsGun
  'EcsPriority','EcsWeaponsStatus','EcsShooterKind','EcsShooterState','EcsTrackView','EcsShotLedger','EcsShot','EcsShotState',
  'EcsConfirmQueue','EcsPending','EcsEventLog','EcsLogEntry','EcsLogCode','EcsFlash','EcsRejectReason','EcsRejectTally',
  'EcsHitReceipt','EcsRcwsJob','EcsGeometry','EcsAntennaOption','EcsAntennaPick','EcsFrameTrack','EcsFrameCard',
- 'EcsFrameInterceptor','Ecs2Frame','Ecs2Hud','EcsHudThreat','Ecs2FramePacket','Ecs2HudPacket']
+ 'EcsFrameInterceptor','EcsHullPlan','Ecs2Frame','Ecs2Hud','EcsHudThreat','Ecs2FramePacket','Ecs2HudPacket']
 
 def tree():
  f={}
@@ -132,6 +132,7 @@ def tree():
  public double[] interceptorState(int id){return null;}public void diag(String c,String m){}}''')
  add('com.yourname.radaraddon.ecs2.EcsAirContacts','public class EcsAirContacts {public static int observe(net.minecraft.server.level.ServerLevel l,com.yourname.radaraddon.radar.ScanContext c,long own,com.yourname.radaraddon.aps.EcsRadarMemory m,long now,int budget){return 0;}}')
  add('com.yourname.radaraddon.ecs2.EcsAntennaScan','public class EcsAntennaScan {public static java.util.List<EcsAntennaOption> options(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos c,net.minecraft.core.BlockPos b){return java.util.List.of();}public static boolean bindRecommended(net.minecraft.server.level.ServerPlayer p,net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos c,net.minecraft.core.BlockPos b){return false;}}')
+ add('com.yourname.radaraddon.ecs2.EcsHullScan','public class EcsHullScan {public static EcsHullPlan plan(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos c,net.minecraft.world.phys.Vec3 o){return EcsHullPlan.NONE;}}')
  add('com.yourname.radaraddon.ecs2.EcsArmory','public class EcsArmory {public static void invalidate(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){}}')
  add('com.yourname.radaraddon.ecs2.Ecs2Network','public class Ecs2Network {public static final String CLIENT_HOOKS="x";public static final java.util.List<Object> sent=new java.util.ArrayList<>(),toServer=new java.util.ArrayList<>();public static void sendToClient(net.minecraft.server.level.ServerPlayer p,Object o){sent.add(o);}public static void sendToServer(Object o){toServer.add(o);}}')
  add('com.yourname.radaraddon.ecs2.Ecs2CommandPacket','''public class Ecs2CommandPacket {public static final int SET_MODE=0,SET_DOCTRINE=1,PRESET=2,SAVE_CUSTOM=3,CONFIRM=4,VETO=5,REASSIGN=6,CONFIRM_ALL=7,ENGAGE=8,TOGGLE_SHOOTER=9,BIND_RECOMMENDED=10,RESET_STATS=11;
@@ -147,7 +148,7 @@ def tree():
  add('net.minecraft.network.FriendlyByteBuf',r'''public class FriendlyByteBuf {
  private final java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();private java.nio.ByteBuffer in;
  public FriendlyByteBuf(){}public FriendlyByteBuf(byte[] b){in=java.nio.ByteBuffer.wrap(b);}public byte[] bytes(){return out.toByteArray();}
- private void put(byte[] b){out.writeBytes(b);}public void writeByte(int b){out.write(b);}public byte readByte(){return in.get();}public int readUnsignedByte(){return readByte()&255;}
+ private void put(byte[] b){out.writeBytes(b);}public void writeBytes(byte[] b){put(b);}public void readBytes(byte[] b){in.get(b);}public void writeByte(int b){out.write(b);}public byte readByte(){return in.get();}public int readUnsignedByte(){return readByte()&255;}
  public void writeBoolean(boolean b){writeByte(b?1:0);}public boolean readBoolean(){return readByte()!=0;}
  public void writeInt(int n){put(java.nio.ByteBuffer.allocate(4).putInt(n).array());}public int readInt(){return in.getInt();}
  public void writeLong(long n){put(java.nio.ByteBuffer.allocate(8).putLong(n).array());}public long readLong(){return in.getLong();}

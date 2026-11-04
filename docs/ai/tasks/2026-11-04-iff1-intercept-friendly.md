@@ -63,7 +63,7 @@
 
 ## 7 风险与未知
 - 区域码按 32 格最近设备：敌方若在我方雷达 32 格内发射会被当友；未设码的阵地仍全拦。
-- `CiwsVsTargeting` / `EcsAirContacts` 对**飞机平台**的陆基 IFF 仍只在船上判（本卡只管弹药），可另卡。
+- ~~`CiwsVsTargeting` / `EcsAirContacts` 对飞机平台的陆基 IFF 只在船上判~~：已由续卡 IFF-1b 修（同码飞机陆基也不打），见 [ECS-UI 卡](2026-11-04-ecs-ui-ciws-tracers.md)。
 - `AiCiwsTargeting.isPlayerMissile:37` 把弹体位置当 ownPos，`looksLikeOwnPadLaunch` 可能放过近处玩家弹（敌方 AI 侧，未改）。
 - 战役 PAC-3 / 近炸不排除玩家拦截弹；`MunitionAirburst` 空爆只豁免同发射器（物理爆炸，不属选目标）。未改。
 

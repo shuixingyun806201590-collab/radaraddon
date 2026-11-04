@@ -128,6 +128,9 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
     private boolean lastFiring;
     /** 客户端曳光：同一 gameTime 只喷一次（BER 每帧都会走） */
     public long lastClientTracerGameTime = Long.MIN_VALUE;
+    /** Client only: fake rounds of the renderer (aps.CiwsTracerBurst), and the synced distance to the current target (0 = none). */
+    public com.yourname.radaraddon.aps.CiwsTracerBurst clientTracers;
+    public float clientTargetDist;
 
     private int magazineRounds;
     private int lastDemand;
@@ -563,7 +566,7 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         Vec3 muzzle = muzzleWorld(level, pos);
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
         long ownId = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
-        CiwsVsTargeting.Aim aim = CiwsVsTargeting.pick(level, muzzle, ownId, assignedShipId, engageHostileVs);
+        CiwsVsTargeting.Aim aim = CiwsVsTargeting.pick(level, muzzle, ownId, assignedShipId, engageHostileVs, this.iffCode);
         assignedShipId = aim != null ? aim.shipId() : 0L;
         return aim;
     }
@@ -858,6 +861,7 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         magazineRounds = Mth.clamp(tag.getInt("Mag"), 0, MAG_MAX);
         if (tag.contains("iff_code")) iffCode = IffRegistry.clamp(tag.getInt("iff_code"));
         if (tag.contains("inv")) items.deserializeNBT(tag.getCompound("inv"));
+        if (tag.contains("TgtD")) clientTargetDist = tag.getFloat("TgtD");
     }
 
     @Override
@@ -869,6 +873,8 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         tag.putInt("fe", energy.getEnergyStored());
         tag.putInt("Mag", magazineRounds);
         tag.putInt("iff_code", iffCode);
+        // client sync only (not saved): where the fake rounds of the renderer end
+        tag.putFloat("TgtD", lastDist10 / 10f);
         return tag;
     }
 

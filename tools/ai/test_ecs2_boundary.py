@@ -27,7 +27,7 @@ stub("net.minecraft.world.entity.Entity", '''public class Entity {public int id=
 stub("net.minecraft.world.level.block.entity.BlockEntity", '''public class BlockEntity {protected net.minecraft.core.BlockPos worldPosition;protected net.minecraft.world.level.Level level;
  public BlockEntity(net.minecraft.core.BlockPos p,net.minecraft.world.level.Level l){worldPosition=p;level=l;}public net.minecraft.core.BlockPos getBlockPos(){return worldPosition;}public boolean isRemoved(){return false;}public net.minecraft.world.level.Level getLevel(){return level;}}''')
 stub("net.minecraft.network.FriendlyByteBuf", '''public class FriendlyByteBuf {private final java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();private java.nio.ByteBuffer in;
- public FriendlyByteBuf(){}public FriendlyByteBuf(byte[] b){in=java.nio.ByteBuffer.wrap(b);}public byte[] bytes(){return out.toByteArray();}
+ public FriendlyByteBuf(){}public FriendlyByteBuf(byte[] b){in=java.nio.ByteBuffer.wrap(b);}public byte[] bytes(){return out.toByteArray();}public void writeBytes(byte[] b){out.writeBytes(b);}public void readBytes(byte[] b){in.get(b);}
  private void put(byte[] b){out.writeBytes(b);}public void writeByte(int b){out.write(b);}public byte readByte(){return in.get();}public short readUnsignedByte(){return (short)(readByte()&255);}
  public void writeBoolean(boolean b){writeByte(b?1:0);}public boolean readBoolean(){return readByte()!=0;}
  public void writeInt(int n){put(java.nio.ByteBuffer.allocate(4).putInt(n).array());}public int readInt(){return in.getInt();}
@@ -48,7 +48,8 @@ stub("net.minecraftforge.network.NetworkRegistry", "public class NetworkRegistry
 stub("net.minecraftforge.registries.ForgeRegistries", "public class ForgeRegistries {public static final ForgeRegistries ENTITY_TYPES=new ForgeRegistries();public net.minecraft.resources.ResourceLocation getKey(Object o){return new net.minecraft.resources.ResourceLocation(\"radaraddon\",\"agm_1tanshe\");}}")
 # radaraddon boundary, signatures copied from the named sources
 stub("com.yourname.radaraddon.ActiveMissileIndex", "public class ActiveMissileIndex {public static net.minecraft.world.entity.Entity e=new net.minecraft.world.entity.Entity();public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l,java.util.UUID id){return e;}}")
-stub("com.yourname.radaraddon.IffRegistry", "public class IffRegistry {public static boolean isFriend(net.minecraft.server.level.ServerLevel l,long a,long b){return false;}}")
+stub("com.yourname.radaraddon.IffRegistry", "public class IffRegistry {public static boolean isFriend(net.minecraft.server.level.ServerLevel l,long a,long b){return false;}public static int get(net.minecraft.server.level.ServerLevel l,long a){return 0;}}")
+stub("com.yourname.radaraddon.combat.IncomingMunitionFilter", "public class IncomingMunitionFilter {public static int defenderCode(net.minecraft.server.level.ServerLevel l,long own,net.minecraft.world.phys.Vec3 p,int st){return 0;}}")
 stub("com.yourname.radaraddon.compat.taov.TaovAllyIff", "public class TaovAllyIff {public static boolean isPlayerSideAi(net.minecraft.server.level.ServerLevel l,long s){return false;}public static boolean isSameTeamOrAlly(net.minecraft.server.level.ServerLevel l,long a,long b){return false;}public static boolean isAircraft(net.minecraft.server.level.ServerLevel l,long s){return true;}}")
 stub("com.yourname.radaraddon.munitions.AiCombatMass", "public class AiCombatMass {public static boolean isTaovAi(long id){return id==42;}}")
 stub("com.yourname.radaraddon.aps.ApsEngagementCoordinator", '''public class ApsEngagementCoordinator {public static int launches;

@@ -11,10 +11,11 @@ import java.util.Optional;
 
 /**
  * Own channel for ECS-2 (doctrine / plan / HUD): no main-channel slot (RadarAddonNetwork count unchanged).
- * Version history: 1 = command (C2S), frame and HUD (S2C), ECS-2 first release.
+ * Version history: 1 = command (C2S), frame and HUD (S2C), ECS-2 first release; 2 = frame tail carries the own hull
+ * footprint (EcsHullPlan) for the weapon deployment plan (ECS-UI).
  */
 public final class Ecs2Network {
-    public static final String VERSION = "1";
+    public static final String VERSION = "2";
     public static final String CLIENT_HOOKS = "com.yourname.radaraddon.client.ecs2.Ecs2ClientHooks";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "ecs2"), () -> VERSION, VERSION::equals, VERSION::equals);
