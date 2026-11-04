@@ -1,0 +1,5 @@
+newmtl all_240_loaded
+Kd 1 1 1
+d 1
+illum 1
+map_Kd all_240_atlas.png

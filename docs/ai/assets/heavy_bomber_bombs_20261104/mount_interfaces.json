@@ -1,0 +1,35 @@
+{
+  "heavy_1": {
+    "axis": "X, nose=-X",
+    "lug_x": [
+      -0.45,
+      0.3
+    ],
+    "lug_center_y": 1.2400000000000002,
+    "lug_z": 0,
+    "hole_geometry": "same game-art lug dimensions as accepted 110KG model",
+    "old_six_bay_fit": "NOT_VERIFIED; no automatic shrinking"
+  },
+  "heavy_2": {
+    "axis": "X, nose=-X",
+    "lug_x": [
+      -0.45,
+      0.3
+    ],
+    "lug_center_y": 1.33,
+    "lug_z": 0,
+    "hole_geometry": "same game-art lug dimensions as accepted 110KG model",
+    "old_six_bay_fit": "NOT_VERIFIED; no automatic shrinking"
+  },
+  "heavy_3": {
+    "axis": "X, nose=-X",
+    "lug_x": [
+      -0.45,
+      0.3
+    ],
+    "lug_center_y": 1.48,
+    "lug_z": 0,
+    "hole_geometry": "same game-art lug dimensions as accepted 110KG model",
+    "old_six_bay_fit": "NOT_VERIFIED; no automatic shrinking"
+  }
+}

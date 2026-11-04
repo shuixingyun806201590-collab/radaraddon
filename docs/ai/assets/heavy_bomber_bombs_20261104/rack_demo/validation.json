@@ -1,0 +1,110 @@
+{
+  "mixed": {
+    "capacity": 6,
+    "payload_scale": 1,
+    "source_points_match": true,
+    "loaded_xyz": [
+      5.2,
+      4.59,
+      3.7
+    ],
+    "reserved_xyz": [
+      6,
+      5,
+      4
+    ],
+    "wall_planes": [
+      -1.85,
+      1.85
+    ],
+    "sampled_poses": 121,
+    "pins_clear_before_drop": true,
+    "initial_lug_pocket_clearance_checked": true,
+    "supports_contact_wall_plates": true,
+    "lower_racks_clear_upper_sweep": true,
+    "sampled_falling_payloads_clear_structure_and_each_other": true,
+    "fixed_plates_stable": true,
+    "GUI_game": "NOT_RUN"
+  },
+  "all_240": {
+    "capacity": 6,
+    "payload_scale": 1,
+    "source_points_match": true,
+    "loaded_xyz": [
+      4.05,
+      4.3742,
+      3.7
+    ],
+    "reserved_xyz": [
+      6,
+      5,
+      4
+    ],
+    "wall_planes": [
+      -1.85,
+      1.85
+    ],
+    "sampled_poses": 121,
+    "pins_clear_before_drop": true,
+    "initial_lug_pocket_clearance_checked": true,
+    "supports_contact_wall_plates": true,
+    "lower_racks_clear_upper_sweep": true,
+    "sampled_falling_payloads_clear_structure_and_each_other": true,
+    "fixed_plates_stable": true,
+    "GUI_game": "NOT_RUN"
+  },
+  "all_540": {
+    "capacity": 6,
+    "payload_scale": 1,
+    "source_points_match": true,
+    "loaded_xyz": [
+      4.7,
+      4.549,
+      3.7
+    ],
+    "reserved_xyz": [
+      6,
+      5,
+      4
+    ],
+    "wall_planes": [
+      -1.85,
+      1.85
+    ],
+    "sampled_poses": 121,
+    "pins_clear_before_drop": true,
+    "initial_lug_pocket_clearance_checked": true,
+    "supports_contact_wall_plates": true,
+    "lower_racks_clear_upper_sweep": true,
+    "sampled_falling_payloads_clear_structure_and_each_other": true,
+    "fixed_plates_stable": true,
+    "GUI_game": "NOT_RUN"
+  },
+  "all_870": {
+    "capacity": 6,
+    "payload_scale": 1,
+    "source_points_match": true,
+    "loaded_xyz": [
+      5.2,
+      4.83,
+      3.7
+    ],
+    "reserved_xyz": [
+      6,
+      5,
+      4
+    ],
+    "wall_planes": [
+      -1.85,
+      1.85
+    ],
+    "sampled_poses": 121,
+    "pins_clear_before_drop": true,
+    "initial_lug_pocket_clearance_checked": true,
+    "supports_contact_wall_plates": true,
+    "lower_racks_clear_upper_sweep": true,
+    "sampled_falling_payloads_clear_structure_and_each_other": true,
+    "fixed_plates_stable": true,
+    "GUI_game": "NOT_RUN"
+  }
+}
