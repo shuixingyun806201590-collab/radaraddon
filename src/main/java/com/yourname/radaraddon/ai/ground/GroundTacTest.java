@@ -215,6 +215,7 @@ public final class GroundTacTest {
 			GroundModel model = t.wheeled ? GroundModel.IFV_W : GroundModel.T72;
 			if (t.wheeled) GroundPilots.setModel(t.shipId, model);
 			GroundNavPilot pilot = new GroundNavPilot(slot, model, map, reservations);
+			pilot.team = t.team;   // GV-18: red / blue share the map; each pays only its own team's danger discs
 			t.unit = t.ifv ? new GroundTacUnit(t.shipId, slot, pilot, t.wheeled ? ifvWheeledRules : ifvRules, rcws, navBudget)
 					: new GroundTacUnit(t.shipId, slot, pilot, rules, gun, navBudget);
 			t.unit.home(t.homeX, t.homeZ);
