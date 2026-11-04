@@ -96,7 +96,8 @@ check("public boolean fillFromWorld(Level level, BlockPos anchor, Iterable<Block
 check('"CraneRigParts"' in BE and '"CraneRigAssembled"' in BE and 't.putUUID("Id", id);' in ROW, "part table saved")
 # ---- block / registry / assets ----
 decl = BLOCK.split("public class", 1)[1].split("{", 1)[0]
-check("extends DirectionalKineticBlock implements IBE<CraneBaseBlockEntity>" in decl and "OrdinanceTel" not in decl
+# RIG-6 flips the parent (six-way FACING -> HorizontalKineticBlock: a horizontal redstone front, the crane on top)
+check("extends HorizontalKineticBlock implements IBE<CraneBaseBlockEntity>" in decl and "OrdinanceTel" not in decl
       and "import com.yourname.radaraddon.ordnance" not in BLOCK,
       "crane base is a Create kinetic block, not an OrdinanceTelBlock")
 use = body(BLOCK, "public InteractionResult use(")
@@ -119,9 +120,11 @@ check('msg("assembled_root_only", world.size())' in ASM and 'msg("no_structure",
 check('"crane_base", com.yourname.radaraddon.crane.rig.CraneBaseBlock::new' in MOD and "CRANE_BASE_BE" in MOD
       and "RadarAddonMod.CRANE_BASE_ITEM" in TABS, "block / item / block entity registered, in the creative tab")
 bs = json.loads((RES / "assets/radaraddon/blockstates/crane_base.json").read_text(encoding="utf-8"))
-check(all(v["model"] == "radaraddon:block/crane_base" for v in bs["variants"].values()) and len(bs["variants"]) == 6
-      and json.loads((RES / "assets/radaraddon/models/block/crane_base.json").read_text(encoding="utf-8"))["parent"] == "create:block/bearing/item",
-      "own model (11-04): a Create bearing, its plate is the front face - no longer the turret's look")
+# RIG-6 flips this item (card 4): 8 variants (front x lit), unlit crane_base / lit crane_base_powered, an own model
+check(all(v["model"] == "radaraddon:block/crane_base" + ("_powered" if k.endswith("powered=true") else "")
+          for k, v in bs["variants"].items()) and len(bs["variants"]) == 8
+      and json.loads((RES / "assets/radaraddon/models/block/crane_base.json").read_text(encoding="utf-8"))["parent"] == "block/block",
+      "own model (11-04, RIG-6): a Create bearing plate on top, gearbox shaft faces, a redstone lamp front - no longer the turret's look")
 for rel in ("assets/radaraddon/blockstates/crane_base.json", "assets/radaraddon/models/item/crane_base.json", "assets/radaraddon/models/block/crane_base.json",
             "data/radaraddon/loot_tables/blocks/crane_base.json", "data/radaraddon/recipes/crane_base.json"):
     p = RES / rel

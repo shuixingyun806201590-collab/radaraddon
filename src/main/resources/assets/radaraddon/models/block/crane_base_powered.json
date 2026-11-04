@@ -1,0 +1,6 @@
+{
+  "parent": "radaraddon:block/crane_base",
+  "textures": {
+    "front": "minecraft:block/redstone_lamp_on"
+  }
+}

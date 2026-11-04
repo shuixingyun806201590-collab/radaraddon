@@ -133,7 +133,7 @@ public final class CraneRigProbeLog {
 	// ---- RIG-3: drive ---------------------------------------------------------------------------------------------------
 
 	public static void drive(BlockPos base, int source, float from, float to, float shaft, int axisSign) {
-		line("drive", base, String.format(Locale.ROOT, "%s rpm %.1f -> %.1f (own shaft %.1f, axis sign %d)", kind(source), from, to,
+		line("drive", base, String.format(Locale.ROOT, "%s rpm %.1f -> %.1f (its face shaft %.1f, axis sign %d)", kind(source), from, to,
 				shaft, axisSign));
 	}
 

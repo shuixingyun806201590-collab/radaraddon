@@ -166,20 +166,29 @@
 - **软项**：外观是否一眼看出正面和四根轴；说明文字是否够清楚。
 
 ## 5 自检
-- [ ] 已推送，提交号：
+- [x] 已推送，提交号：审后卡 f25b4d759 之后的 RIG-6 代码提交（`feat/crane-rig`）
 - [ ] 编译通过（Grok 4.7）
-- [ ] 相关测试全跑
-- [ ] 回归项：新纯类用变异清单代替
-- [ ] 无吞异常
-- [ ] 协议 / 存档键 / 注册 ID：无新包、无新键、无新 ID；方块状态属性改了（FACING 六向 → 水平朝向 + POWERED）
-- [ ] 流程：本卡审过之前不推代码
-- [ ] 不违反 TK-013 / TK-005
+- [x] 相关测试全跑
+- [x] 回归项：新纯类用变异清单代替（8 个变异全抓到）
+- [x] 无吞异常
+- [x] 协议 / 存档键 / 注册 ID：无新包、无新键、无新 ID；方块状态属性改了（FACING 六向 → 水平朝向 + POWERED）
+- [x] 流程：本卡审过之前不推代码（审前草稿只在本地，没提交）
+- [x] 不违反 TK-013 / TK-005（TK-013 加第 8 条"面与红石"和两条无效试法）
 
 ## 6 结果
-（执行者填）
+- 代码（Opus，`feat/crane-rig`）：
+  - 新纯类 `CraneBaseFaceMath`：左右后、面 ↔ 源、读数规则 `rpm`、齿轮箱系数 `gearboxModifier`；
+  - 新公共类 `CraneBaseFaces`：`face`、`shaftAt`（先 `isLoaded`）、`axisSpeed`（照抄 Create `getAxisModifier` 三支）、`rpm`；
+  - `CraneBaseBlock`：改继承 `HorizontalKineticBlock`，加 `POWERED`；放置朝人、`POWERED` 取初值；只有下面有轴、转轴 Y；`neighborChanged` / `onPlace` 只排 tick，`tick` 比信号、先写状态再 `requestAssembly`；`canConnectRedstone` 只认正面；
+  - `CraneBaseBlockEntity`：`facing()` 固定 UP、新 `front()`；`requestAssembly` 只记；tick 里玩家切换之后处理红石，不同才 `toggle(null)`（探针行 `assemble`）；`drive()` 三面经 `faceRpm` 与槽 `pick`，回转仍是自己的轴；
+  - 新渲染器 `CraneBaseRenderer`（`SafeBlockEntityRenderer`，四截 `SHAFT_HALF`，三面角度按面系数），在 `ClientSetup` 注册，不注册 Flywheel 实例；
+  - 资源：方块状态 8 变体；新模型 `crane_base`（顶板粘板、机芯齿轮箱轴孔、角柱、正面红石灯）与 `crane_base_powered`；中英 4 条文字；
+  - 探针 `drive` 行的 "own shaft" 改成 "its face shaft"。
+- 离线：`test_crane_base_faces` 36 项全过（真类 + 8 个变异：左右对调、读数不看面、全部取反、后 = 正面、顶面当轴、顺时针反了、齿轮箱侧面不反、齿轮箱系数恒 1；其余为源码检查）。按第 4 段翻转：`test_crane_rig_assembly` 方块父类、方块状态 8 变体与亮灯模型、自有模型；`test_crane_rig_drive` 回转来源写法（:188 原文保留）。`test_crane_rig*`、`test_kinetic_drive` 69、`test_crane_lift` 90、`test_crane_hook` 93、`test_crane_cable` 65、`test_telescopic_boom` 204、`test_boom_luff` 54、`test_log1_server_log` 全过。
+- 编译：未跑（容器无游戏库；改动文件 javac 语法级扫描无错），待 Grok 4.7；运行：待验（第 4 段游戏内各项）。
 
 ## 7 风险与未知
-- **旧存档里的回转座**：`facing=up/down` 读成正面朝北；已经装好的旧吊机如果当时搭在侧面（墙装），拆回会按"顶面"放回，位置不对。回转座只在测试版出现过，交付时提醒：更新前把装好的吊机先拆回。
+- **旧存档里的回转座**：`facing=up/down` 读成正面朝北；已经装好的旧吊机如果当时搭在侧面（墙装），拆回会按"顶面"放回，位置不对。回转座只在测试版出现过，交付时提醒：更新前把装好的吊机先拆回。旧回转座背面接过轴的，更新后拆下重放一次，让 Create 按新的底面轴重算网络。
 - **侧面三根不耗应力**：一个小马达就能驱动变幅 / 起升，与 RIG-3 控制座（4 SU/RPM）不一样。用户选定，只记在本卡。
 - **马达放侧面会背对回转座**：Create 的放法看不到侧面的轴。说明文字写"潜行放或扳手转"，实机项 5 核。
 - **`canConnectRedstone` 的方向凭记忆**：反了的话红石线不会自动指进正面（拉杆、按钮、实心方块传过来的信号不受影响），实机项 3 核，反了改一行。
