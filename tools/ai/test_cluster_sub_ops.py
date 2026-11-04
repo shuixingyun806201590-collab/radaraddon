@@ -124,7 +124,10 @@ STUBS = {
  static void tick(MinecraftServer s,ServerLevel l,long t,TickEvent.Phase phase)throws Exception {
   l.now=t;s.drain();hook("tick",TickEvent.ServerTickEvent.class,new TickEvent.ServerTickEvent(s,phase));
  }
- static boolean near(Vec3 v){return Math.abs(v.x-100)<=6.01&&Math.abs(v.z+40)<=6.01&&v.y>=80&&v.y<=81.4;}
+ static boolean near(Vec3 v){return near(v,6.01);}
+ // ART-INT-1 (user 11-04): the bread cluster canister scatters 16 over a sqrt(16/6)-wider square; explicit counts keep 12.
+ static boolean wide(Vec3 v){return near(v,12*Math.sqrt(16/6.0)/2+.01);}
+ static boolean near(Vec3 v,double h){return Math.abs(v.x-100)<=h&&Math.abs(v.z+40)<=h&&v.y>=80&&v.y<=81.4;}
  public static void main(String[] args)throws Exception{
   reset();var s=new MinecraftServer();var l=new ServerLevel(s,"overworld");
   if(args.length>0&&args[0].equals("old_coords")){
@@ -147,10 +150,11 @@ STUBS = {
   check(near(TestReceipts.fx.get(0))&&near(TestReceipts.audio.get(0))&&near(TestReceipts.ai.get(0)),"FX/sound/AI use same world center");
   check(!bomb.alive,"parent discarded after opening");
   tick(s,l,120,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==7,"claim-edge strike retains all six children");
-  for(Vec3 v:TestReceipts.blasts)check(near(v),"children offset in world space after rotated ship conversion");
+  check(TestReceipts.blasts.size()==17,"claim-edge strike retains all sixteen children");
+  for(Vec3 v:TestReceipts.blasts)check(wide(v),"children offset in world space after rotated ship conversion");
+  check(TestReceipts.blasts.stream().skip(1).anyMatch(v->!near(v)),"default canister pattern is wider than the old 12 blocks");
   ClusterSubOps.openCanister(l,28000000,40,28000000,bomb);tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==7,"duplicate parent cannot scatter twice");
+  check(TestReceipts.blasts.size()==17,"duplicate parent cannot scatter twice");
   reset();l.now=100;TestReceipts.allowed=false;
   ClusterSubOps.openCanister(l,100,80,-40,new Entity(l));tick(s,l,150,TickEvent.Phase.END);
   check(TestReceipts.blasts.isEmpty()&&TestReceipts.fx.isEmpty(),"cancelled parent has no children or effects");
@@ -168,12 +172,12 @@ STUBS = {
   reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40);hook("stop",ServerStoppedEvent.class,new ServerStoppedEvent());tick(s,l,150,TickEvent.Phase.END);
   check(TestReceipts.blasts.isEmpty(),"stop releases old world");
   reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40,100);tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==16,"per-canister count still capped at sixteen");
+  check(TestReceipts.blasts.size()==40,"per-canister count capped at forty");
   reset();l.now=100;Entity harmless=new Entity(l);harmless.getPersistentData().putBoolean("noGrief",true);
   ClusterSubOps.openCanister(l,100,80,-40,harmless);
   check(!harmless.alive&&TestReceipts.blasts.size()==1&&!TestReceipts.blocks.get(0),"no-grief parent still detonates without block permission");
   harmless.getPersistentData().putBoolean("noGrief",false);tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==7&&TestReceipts.fx.size()==7,"parent discard/no-grief does not cancel child living damage or FX");
+  check(TestReceipts.blasts.size()==17&&TestReceipts.fx.size()==17,"parent discard/no-grief does not cancel child living damage or FX");
   for(boolean permission:TestReceipts.blocks)check(!permission,"all child entries retain captured parent veto after discard");
   reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40,1);tick(s,l,150,TickEvent.Phase.END);
   check(TestReceipts.blocks.size()==1&&TestReceipts.blocks.get(0),"legacy source-less scatter retains normal block permission");

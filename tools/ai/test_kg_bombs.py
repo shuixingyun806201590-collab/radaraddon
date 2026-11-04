@@ -29,6 +29,8 @@ FILES = {
     'mount': J / 'bread/cannon/MountableWeaponRack.java', 'load': J / 'bread/cannon/RackLoadMap.java',
     'norden': J / 'bombsight/NordenRackGeometry.java', 'mod': J / 'RadarAddonMod.java', 'reg': KG / 'KgBombRegistry.java',
     'importer': ROOT / 'tools/ai/import_kg_bombs.py',
+    'cluster': J / 'munitions/ClusterSubOps.java', 'ccip': J / 'client/hmd/CcipHud.java',
+    'ordinance': J / 'ordnance/OrdinanceWarhead.java',
 }
 IDS = ['kg_bomb_rack', 'kg110_bomb', 'kg110_bomb_rack', 'kg110_bomb_bay', 'kg110_bomb_compact']
 
@@ -248,6 +250,23 @@ def run(src):
     check(fire.index('KgDrop.handles(b)') < fire.index('instanceof BombrackBlock'), 'KG fire before the bread general rack')
     check('isLiveLevel(sl)' in src['drop'], 'live level guard')
 
+    # 8 cluster bomblets by weight (user 11-04: bread 500 kg cluster 6 -> 16, linear in kg, pattern grows with sqrt(n/6))
+    c = src['cluster']
+    const = {k: float(v) for k, v in re.findall(r'public static final (?:int|double) (REFERENCE_KG|REFERENCE_COUNT|MIN_COUNT|MAX_COUNT|BASE_SPREAD) = ([\d.]+);', c)}
+    check(const == {'REFERENCE_KG': 500, 'REFERENCE_COUNT': 16, 'MIN_COUNT': 6, 'MAX_COUNT': 40, 'BASE_SPREAD': 12.0}, 'cluster constants %s' % const)
+    check('return Mth.clamp(Math.round(REFERENCE_COUNT * kg / (float) REFERENCE_KG), MIN_COUNT, MAX_COUNT);' in c, 'count formula')
+    check('return BASE_SPREAD * Math.sqrt(Math.max(count, MIN_COUNT) / (double) MIN_COUNT);' in c, 'spread formula')
+    check('private static final int COUNT = countForKg(REFERENCE_KG);' in c, 'bread cluster = 500 kg')
+    check(c.count('COUNT, spreadFor(COUNT)') == 2 and 'scatter(world, x, y, z, COUNT, true, spreadFor(COUNT));' in c, 'default canister paths widen')
+    check('scatter(world, x, y, z, count, true, BASE_SPREAD);' in c and 'openCanister(world, x, y, z, src, he, bombs, BASE_SPREAD);' in c,
+          'explicit-count callers (ordinance) keep the 12-block pattern')
+    check('* spread;' in c and c.count('* spread;') == 2 and 'Mth.clamp(count, 1, MAX_COUNT)' in c, 'scatter uses spread and the new cap')
+    check('ClusterSubOps.openCanister(missile.level(), x, y, z, missile, clusterHe, bombs);' in src['ordinance'], 'ordinance call unchanged')
+    check('ClusterSubOps.DEFAULT_HALF_SPREAD * fovPx' in src['ccip'], 'CCIP ring follows the pattern')
+    for kg, n in [(500, 16), (250, 8), (100, 6), (1000, 32), (2000, 40)]:
+        check(max(6, min(40, round(16 * kg / 500))) == n, 'count %d kg' % kg)
+    check(abs(12 * math.sqrt(16 / 6) - 19.6) < .01, 'bread cluster pattern ~19.6 blocks')
+
 
 def diff_only_adds():
     base = subprocess.run(['git', 'merge-base', 'HEAD', 'origin/integrate-20261014'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
@@ -255,7 +274,10 @@ def diff_only_adds():
                          cwd=ROOT, capture_output=True, text=True).stdout
     allowed_del = {'src/main/java/com/yourname/radaraddon/bread/procedures/BombexplodeProcedure.java': 1,
                    'src/main/resources/assets/radaraddon/lang/en_us.json': 1, 'src/main/resources/assets/radaraddon/lang/zh_cn.json': 1,
-                   'src/main/resources/data/radaraddon/tags/entity_types/bomb.json': 1}
+                   'src/main/resources/data/radaraddon/tags/entity_types/bomb.json': 1,
+                   # Batch 2 (user-approved cluster count): old COUNT/12-block lines replaced, CCIP ring radius.
+                   'src/main/java/com/yourname/radaraddon/munitions/ClusterSubOps.java': 12,
+                   'src/main/java/com/yourname/radaraddon/client/hmd/CcipHud.java': 2}
     for line in out.splitlines():
         a, d, path = line.split('\t')
         if d != '-' and int(d) > allowed_del.get(path, 0):
@@ -280,6 +302,11 @@ def main():
         ('bay', 'facing.getClockWise(), back = facing.getOpposite()', 'facing.getCounterClockWise(), back = facing.getOpposite()'),
         ('reg', 'register("kg_bomb_rack"', 'register("rack"'),
         ('norden', 'KgDrop.nextSpawn(level, rack)', 'null'),
+        ('cluster', 'REFERENCE_COUNT = 16;', 'REFERENCE_COUNT = 6;'),
+        ('cluster', 'private static final int COUNT = countForKg(REFERENCE_KG);', 'private static final int COUNT = 6;'),
+        ('cluster', 'scatter(world, x, y, z, count, true, BASE_SPREAD);', 'scatter(world, x, y, z, count, true, spreadFor(count));'),
+        ('cluster', 'Mth.clamp(count, 1, MAX_COUNT)', 'Mth.clamp(count, 1, 16)'),
+        ('ccip', 'ClusterSubOps.DEFAULT_HALF_SPREAD * fovPx', '6 * fovPx'),
     ]
     caught = 0
     for key, old, new in mutants:
