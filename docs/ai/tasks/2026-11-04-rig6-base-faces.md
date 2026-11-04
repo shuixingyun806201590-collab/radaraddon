@@ -227,3 +227,38 @@
 7. （低，建议）放置即亮灯不组装写进硬项 2。**已补。**
 8. （低，建议）模型细节：顶板底面贴图（建议 `andesite_casing`）；灯面可发光（不改也行）；红石火把不给所贴方块供电记 §7。**已补顶板底面与火把；灯面不发光。**
 9. （低）卡头基线改为含审后本卡的提交；工作区已有的 `CraneBaseFaceMath.java` 在其上续写、加 `gearboxModifier`，不要重写。**已补。**
+
+### 代码审查
+代码审查：Claude Fable 5.1 / 最高，2026-11-04。证据：审查范围 `git diff f25b4d759 861969051`（18 文件，+983/−63）；Create 0.5.1 jar（modrinth 6R069CcK）javap：`HorizontalKineticBlock`（`HORIZONTAL_FACING` 为 `Property<Direction>`，构造器不注册默认态，`m_7926_` 先 add 再 super）、`KineticBlock.onPlace/onRemove/areStatesKineticallyEquivalent`（同方块同转轴 → `preventSpeedUpdate=2`）、`IBE.onRemove`（同方块且都有 BE 直接返回）/`withBlockEntityDo(BlockGetter,BlockPos,Consumer)`、`RotationPropagator.getAxisModifier`（守卫 → Gearbox 同轴同面 1 / 对面 −1、异轴同向 −1 否则 1 → `SplitShaftBlockEntity.getRotationSpeedModifier` → 1）、`Gearshift/Clutch/SequencedGearshiftBlockEntity.getRotationSpeedModifier`（通电 −1 / 0 / 虚拟 1）、`DirectionalShaftHalvesBlockEntity.getSourceFacing` public、`GearboxBlockEntity extends DirectionalShaftHalvesBlockEntity`、`KineticBlockEntity.getSpeed/hasSource/isSource/convertToDirection` public、`KineticBlockEntityRenderer.getAngleForTe/getRotationOffsetForPosition/kineticRotationTransform`（static public，`(时刻×speed×3/10+偏移) % 360 /180×π`）、`GearboxRenderer.renderSafe`（`Backend.canUseInstancing` 早返；对六向都用 `partialFacing`）、`SafeBlockEntityRenderer`（无参构造，`m_6922_` final，`renderSafe` 抽象）、`CachedBufferer.partialFacing(PartialModel,BlockState,Direction)`、`SuperByteBuffer.renderInto(PoseStack,VertexConsumer)`、`AnimationTickHolder.getRenderTime(LevelAccessor)`、`AllPartialModels.SHAFT_HALF`、`IWrenchable.getRotatedBlockState`（Y 面且有 `HORIZONTAL_FACING` → `Direction.getClockWise(Axis)`）；jar 内 `bearing_top/mechanical_bearing_side/gearbox/andesite_casing.png`、`shaft_half.json` 存在。CBC `createbigcannons@46a5d2a` `CannonMountBlock.neighborChanged/tick/hasNeighborSignal`、`CannonMountBlockEntity.onRedstoneUpdate`（raw.githubusercontent 取得）。本仓：`CraneBaseBlock`、`CraneBaseBlockEntity`（`toggle` :478、`tick` :514、`drive` :203）、`CraneBaseFaces/FaceMath`、`CraneBaseRenderer`、`ClientSetup`、`CraneDriveBlock.hasShaftTowards`（:68–75 对回转座 false）、`CraneRigDrive.pick`、`CraneRigProbeLog.line` public。本环境实跑 16 组测试全过：`test_crane_base_faces` 36、`test_crane_rig` 33、`layout` 22、`assembly` 52、`kinematics` 16、`drive` 24、`probe` 19、`lift` 43、`probes` 42、`test_kinetic_drive` 69、`test_crane_lift` 90、`test_crane_hook` 93、`test_crane_cable` 65、`test_telescopic_boom` 204、`test_boom_luff` 54、`test_log1_server_log` PASS；`workspace.py check` PASS。翻转后的 `test_crane_rig_assembly` / `test_crane_rig_drive` 在旧树 f25b4d759 上实跑：分别 2 条 / 1 条失败（正是翻转的三条），其余不变。`git merge-tree --write-tree origin/integrate-20261014 861969051` 无冲突（merge-base = 861969051：整合线已含本提交）。MC 原版 / Forge / Flywheel 无 jar，涉及处注"凭记忆"。
+
+**结论：通过（编译 / 实机待 Grok 4.7）。** 执行者提交号 861969051（§5 只写了"f25b4d759 之后"，此处补齐）。方向规则、面系数、红石时序、渲染路径、不变量全部核对成立；未发现会编译失败或运行时 NPE / 类加载的点；只有建议项，不阻断。
+
+**逐条验收（§4）**
+- 离线 1 左右后：完成。`FaceHarness` 用独立写出的四组期望（`lrb` 表）对 `left/right/back`，四个正面各三条。
+- 离线 2 分工：完成。四个正面下 ROOT→下、LUFF→后、SLIDE→左、HOIST→右；`source(face(k))==k`；正面、顶面 → −1；四面互不相同（`HashSet` 大小 4）；另测非水平正面 → −1。
+- 离线 3 方向：完成。面 ∈ {下、北、南、西、东} × v ∈ {+16, −16, +256, −1}，轴速 = 独立写的 `conv(v, opp(face))`，读回 v；四个正面左右两面同轴读数相反。
+- 离线 4 底面：完成。`rpm(下, ±10) == ±10`。
+- 离线 4b 齿轮箱系数：完成。源北出南 −1、出东 +1、出西 −1、同面 +1，另有源下 / 源东共 6 条；与 javap `getAxisModifier` 三支逐条一致。
+- 离线 5 变异 ≥5 并列出：完成，8 个（左右对调、读数不看面、全部取反（含底面取反）、后 = 正面、顶面当轴（`source(上)` 变为 ROOT）、顺时针反了、齿轮箱侧面不反、齿轮箱系数恒 1）；测试要求"抓到且不是编译错"，无等价变异（每个都改变被测函数在断言点的值）。
+- 源码检查（方块 / 方块实体 / `CraneBaseFaces` / 状态定义顺序 / 渲染器 / 资源 / 公共类不引客户端类）：完成，`test_crane_base_faces.py` :237–313 逐条有断言；`sendData();` 4 处（:429/:497/:583/:592）；无新 NBT 键；贴图名单 6 个全在 create.jar / 原版。
+- 回归：完成（上列 16 组）。
+- 翻转清单：完成。`assembly` 父类 / 模型父级 `block/block` / 8 变体与 `_powered`（:122 改法如卡）；`drive` 回转来源改写法、:188 `POSITIVE ? 1 : -1` 原文保留（rest.diff :358）。
+- 游戏内硬项 1–11：待验（Grok 4.7）。
+
+**核对通过（补充审卡未覆盖处）**
+- 编译面：`createBlockStateDefinition` protected 覆写并 super；`getStateForPlacement(BlockPlaceContext)`、`neighborChanged(BlockState,Level,BlockPos,Block,BlockPos,boolean)`、`onPlace(BlockState,Level,BlockPos,BlockState,boolean)`、`tick(BlockState,ServerLevel,BlockPos,RandomSource)`、`canConnectRedstone(BlockState,BlockGetter,BlockPos,@Nullable Direction)` 与 1.20.1 / Forge 签名一致（凭记忆）；`Level.getBlockTicks().willTickThisTick(pos, this)`、`scheduleTick(pos, this, 0)`、`getSignal(BlockPos, Direction)`、`isLoaded(BlockPos)`（本仓 Mixin 已在用）、`context.getHorizontalDirection()` 均存在（凭记忆）；`registerDefaultState` 在 Block 构造器调完 `createBlockStateDefinition` 之后，`POWERED` 已在状态表里；`instanceof` 模式匹配（Java 17）；`faceRpm` 用的 `level` 字段 protected 可见；`CraneRigProbeLog.line` public。
+- 类加载：`CraneBaseRenderer` 仅由 `ClientSetup`（客户端事件）以构造器引用注册；`CraneBaseFaces/FaceMath/CraneBaseBlock/BlockEntity` 不 import `net.minecraft.client`（测试有断言）。
+- 面系数方向参数：Create 在 `getRotationSpeedModifier(from,to)` 里对 from 调 `getAxisModifier(from, from→to 方向)`；本实现 `axisModifier(k, face.getOpposite())`（邻块朝回转座的面）与之同；回转座自己不是 `DirectionalShaftHalves`，to 侧系数 1。齿轮箱 `getSourceFacing()==null` 时取 1（Create 原文会 NPE，这里更稳）。
+- 渲染角度：三面 `(时刻×speed×系数×0.3+偏移) % 360` 与 `GearboxRenderer` 的"`(时刻×speed×0.3) % 360` ×系数 + 偏移"对 ±1 系数差 360 的整数倍，画出来相同（Java `%` 保留被除数符号）；系数 0（离合器断开）两边都停。底面用 `getAngleForTe(be, pos, Y)` 与 Create 轴渲染同式。`partialFacing` 对上下面与 `GearboxRenderer` 同用法。
+- 红石时序：lever 在 N 的玩家包处理阶段改变 → `scheduleTick(…, 0)` 触发时刻 N → N+1 的 `blockTicks.tick` 执行 → `setBlock(flag 3)` → `IBE.onRemove` 同方块早返（BE 保留，部件表不丢）、`KineticBlock.onPlace` 同转轴只置 `preventSpeedUpdate=2`（网络不重算）→ 本类 `onPlace` 再排一次 tick → N+2 比较相同、无动作（不自激，`LevelChunkTicks.schedule` 本身按 (pos, block) 去重）；BE tick 在同一 N+1 的 `tickBlockEntities` 里 `toggle(null)`（顺序凭记忆，与审卡一致）。`toggle(null)`：player 判空、失败只进 `lastException` + `sendData()`（已有的 4 处之一）；探针 `assemble` 行过 `on()` 开关。
+- 右键与红石混用：同 tick 玩家切换先处理，再按 `want != assembled` 决定，不会双切。
+- 扳手：Y 面点击 `HORIZONTAL_FACING.getClockWise(Y)`（javap），`switchToBlockState → setBlock` → `onPlace` 重判信号，与卡 §3 一致；组装中转向只换三面分工，`facing()` 固定 UP 不影响运动学。
+- 控制座：`CraneDriveBlock.hasShaftTowards` 对回转座返回 false，`shaftAt` 不会把它当轴重复计入；`pick(shaft, slot)` 对称，`shaft=0` 时退化为旧行为。
+- 不许碰清单：diff 的 18 个文件均不在 `ordinance_tel`、`OrdinanceTelNest*`、`CraneLiftOps`、VS 物理线程 5 类、`crane_drive` 代码之列；RIG-5 钉哈希测试（`test_crane_rig_lift` 43）过；Registry ID / NBT 键 / 通道 / 包无改动；方块状态属性改动已在 §5 登记。
+- 资源：8 变体 y 转角与模型正面 = 北对应（east y90 顺时针）；`Core` 轴孔中心对 y=8（uv v 4→15.05 对 y 12→0.95）；无共面（角柱内侧面在机芯体内，不与 0.95 面重合；顶板底面只露 0..0.95 边）；`_powered` 只换 `front`；物品模型父级不变。中英 4 条文字只改内容，键不变。
+
+**问题（场景 → 会错成什么 → 修法）**
+1. （低，建议，不阻断）正面前方已有一条**转角 / 十字形**红石线且带电时放下回转座 → 放置瞬间线还没指向本块，`getStateForPlacement` 读到 0、`POWERED=false`；放下后线 `updateShape` 经 `canConnectRedstone` 转向本块并 `neighborChanged`，下一 tick 变 true → `requestAssembly(true)` → 顶上没东西时留一条 `lastException`（有吊机时直接组装）→ 与硬项 2 "贴着已开信号放下不组装"的直觉不完全一致，但只发生在红石线这一形状（拉杆、按钮、实心方块、笔直指过来的线都在放置时就读到信号）→ 修法：实机项 3 顺手试一下；若要严格"放下不组装"，在 `onPlace` 里 `!oldState.is(this)` 时只写 `POWERED` 不 `requestAssembly`（约 5 行），由实机结果决定，不必现在改。
+2. （低，建议）§5 "已推送，提交号" 未写实际哈希（861969051）→ 下次按 REVIEW §1 写死哈希。
+3. （低，记录）`origin/integrate-20261014` 在审查前已含 861969051（merge-base = 本提交），merge-tree 自然无冲突；本卡"审后再合整合线"的顺序没守住，部署前请 Grok 4.6 以本结论为准。
+4. （低，建议）`CraneBaseFaces.shaftAt` 对邻格任何 `IRotate` 且 `hasShaftTowards` 为真的方块都读（轴承背面、锯、鼓风机等有轴的机器贴侧面也算一根轴）→ 这是卡 §3 的定义，不是错；若实机觉得"机器贴着也驱动吊机"奇怪，再议。
