@@ -2,6 +2,8 @@ package com.yourname.radaraddon.crane;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity;
+import com.yourname.radaraddon.crane.rig.CraneRigLayout;
 import com.yourname.radaraddon.ordnance.KineticDriveMath;
 import com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity;
 import com.yourname.radaraddon.ordnance.OrdinanceTelNestOps;
@@ -24,7 +26,8 @@ import java.util.Set;
  * turret tree it is linked to (server). Speed != 0: every level of the channel heads for the limit on that side at a
  * speed from the RPM (Create bearing / piston rates); speed back to 0: they hold once, after which the seat keys and
  * the GUI work again. Stress: Create's bearing default; on the hoist channel plus a little per tonne hanging from the
- * hooks (LIFT-3, refreshed once a second, the network told only on a change over 5%). Top-level class.
+ * hooks (LIFT-3, refreshed once a second, the network told only on a change over 5%). RIG-3: linked to a crane base
+ * instead, it only reports its channel's speed to the base every tick (CraneBaseBlockEntity.reportDrive). Top-level class.
  */
 public class CraneDriveBlockEntity extends KineticBlockEntity {
 
@@ -69,7 +72,7 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 		if (level == null || level.isClientSide()) {
 			return;
 		}
-		if (linked == null || --relink <= 0 || !(level.getBlockEntity(linked) instanceof OrdinanceTelBlockEntity)) {
+		if (linked == null || --relink <= 0 || !isTarget(level.getBlockEntity(linked))) {
 			linked = findTurret(level, worldPosition);
 			relink = RELINK_TICKS;
 		}
@@ -77,6 +80,15 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 		if (--stressCooldown <= 0) {
 			stressCooldown = STRESS_REFRESH_TICKS;
 			refreshStress(tel);
+		}
+		CraneBaseBlockEntity base = tel == null && linked != null && level.isLoaded(linked)
+				&& level.getBlockEntity(linked) instanceof CraneBaseBlockEntity b ? b : null;
+		if (base != null) {
+			// RIG-3: a crane base takes this channel's speed as a report; its own tick turns it into joint commands
+			if (base.assembled()) {
+				base.reportDrive(rigKind(channel()), getSpeed());
+			}
+			return;
 		}
 		float rpm = getSpeed();
 		if (rpm == 0.0F && lastRpm == 0.0F) {
@@ -119,9 +131,24 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 		}
 	}
 
+	/** What a drive works on: an ordinance_tel, or (RIG-3) a crane base. */
+	static boolean isTarget(@Nullable net.minecraft.world.level.block.entity.BlockEntity be) {
+		return be instanceof OrdinanceTelBlockEntity || be instanceof CraneBaseBlockEntity;
+	}
+
+	/** RIG-3: the crane rig joint kind (drive source) a channel works: turret = slew, luff, boom = slide, hoist. */
+	static int rigKind(CraneDriveChannel ch) {
+		return switch (ch) {
+			case TURRET -> CraneRigLayout.ROOT;
+			case LUFF -> CraneRigLayout.LUFF;
+			case BOOM -> CraneRigLayout.SLIDE;
+			case HOIST -> CraneRigLayout.HOIST;
+		};
+	}
+
 	/**
-	 * The ordinance_tel this drive works on: one touching it, or touching another drive block that touches it (walked
-	 * through at most MAX_CHAIN drive blocks). Null if none.
+	 * The ordinance_tel (or, RIG-3, crane base) this drive works on: one touching it, or touching another drive block
+	 * that touches it (walked through at most MAX_CHAIN drive blocks); the first found. Null if none.
 	 */
 	@Nullable
 	public static BlockPos findTurret(Level level, BlockPos start) {
@@ -136,7 +163,7 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 				if (!level.isLoaded(n)) {
 					continue;
 				}
-				if (level.getBlockEntity(n) instanceof OrdinanceTelBlockEntity) {
+				if (isTarget(level.getBlockEntity(n))) {
 					return n.immutable();
 				}
 				if (CraneDriveBlock.isDrive(level.getBlockState(n)) && seen.add(n.immutable())) {

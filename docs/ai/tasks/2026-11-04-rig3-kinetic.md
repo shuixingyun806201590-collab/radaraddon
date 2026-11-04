@@ -161,17 +161,28 @@
 - **软项**：默认速率手感（每 RPM 6°/s 对吊机是否太快）；控制座的护目镜几行是否还清楚。
 
 ## 5 自检
-- [ ] 已推送，提交号：
+- [x] 已推送，提交号：基线 480d9a76e 之后的 RIG-3 代码提交（`feat/crane-rig`）
 - [ ] 编译通过（Grok 4.7）
-- [ ] 相关测试全跑
-- [ ] 回归项：新纯类用变异清单代替
-- [ ] 无吞异常
-- [ ] 协议 / 存档键 / 注册 ID：无新包、无新键、无新 ID；只改一条语言文字
-- [ ] 流程：本卡审过之前不推代码
-- [ ] 不违反 TK-005（客户端不读转速、不乘速度系数）与 KD-1 旧行为
+- [x] 相关测试全跑
+- [x] 回归项：新纯类用变异清单代替
+- [x] 无吞异常
+- [x] 协议 / 存档键 / 注册 ID：无新包、无新键、无新 ID；只改语言文字（turret 通道名、linked / unlinked 两条）
+- [x] 流程：本卡审过之前不推代码（审后卡 5fb694c47 推送后才写代码）
+- [x] 不违反 TK-005（客户端不读转速、不乘速度系数）与 KD-1 旧行为
 
 ## 6 结果
-（执行者填）
+- 代码（Opus，`feat/crane-rig`）：
+  - 新纯类 `CraneRigDrive`：`pick`、`rate`、`apply`（幂等，不限位回转剩余不足 360° 时续到 ±3600）；
+  - `CraneRigServo`：直线速度下限 `LINEAR_SPEED_MIN` = 20/512（`TelescopicBoomMath.MIN_SLEW` 未动）；
+  - `CraneBaseBlockEntity`：应力 4 SU/RPM；`reportDrive` 4 槽；服务端伺服步进前 `drive()`，只在 `apply` 改了东西时 `commanded()`；组装、拆回清零已执行转速；
+  - `CraneDriveBlockEntity`：`isTarget` 认 `ordinance_tel` 或回转座；回转座分支先过 `isLoaded`，只 `reportDrive`；`ordinance_tel` 分支原文未动；`rigKind` 通道映射；
+  - `CraneDriveBlock.hasShaftTowards`：不向回转座送轴；
+  - 语言：turret 通道名"转台/回转"，linked / unlinked 两条改文字。
+- 离线：
+  - `test_crane_rig_drive` 24 项全过（真类 + 9 个变异全抓到：起升方向反、回转不看朝向、每次都算改动、不续转、不封顶、变幅朝错限位、`pick` 取第一个、不限位回转每次重设、直线下限回到 0.25；另有接线源码检查）；
+  - 测试里本卡翻转的断言按第 4 段改了：`test_crane_rig_kinematics` 两处速度下限、`test_crane_rig_assembly` 的应力；`test_kinetic_drive` 三条源码检查改成新写法（控制座不向转台和回转座送轴、找目标认两种方块实体、轴向判断改成提前返回），条目保留；
+  - `test_kinetic_drive` 69、`test_crane_rig*`、`test_crane_cable` / `hook` / `lift`、`test_telescopic_boom`、`test_boom_luff`、`test_log1_server_log` 全过。
+- 编译：未跑（容器无游戏库，只做了解析级检查），待 Grok 4.7；运行：待验（第 4 段游戏内各项）。
 
 ## 7 风险与未知
 - **每 RPM 6°/s 对吊机偏快**：照 Create 轴承规矩，30 RPM 就封顶 180°/s。实机若嫌快，改成齿轮比常量（例如回转 1/4），只改 `CraneRigDrive`，作为软项反馈。

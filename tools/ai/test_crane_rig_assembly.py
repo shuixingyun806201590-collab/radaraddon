@@ -82,7 +82,7 @@ check("super.tick();" in tk and ordered(tk, "s.step();", "CraneRigKinematics.sol
       "the base poses its parts in its own tick (after the entities): servos, kinematics, then setPose (RIG-2)")
 check("isLiveMinecraftLevel" in tk and "isLiveMinecraftLevel" in body(BE, "public void toggle(") and "isLiveMinecraftLevel" in rm,
       "every base entry point checks isLiveMinecraftLevel")
-check("return 0.0F;" in body(BE, "public float calculateStressApplied()"), "no stress number until RIG-3")
+check("return KineticDriveMath.STRESS_IMPACT;" in body(BE, "public float calculateStressApplied()"), "stress: none until RIG-3, from RIG-3 4 SU per RPM like a bearing")
 cp = body(PART, "private void claimOwner()")
 check("claimOwner();" in body(PART, "protected void tickContraption()") and "base.bind(this)" in cp and "level.isLoaded(owner)" in cp,
       "parts claim their base in their own tick (any chunk-load order, both sides)")

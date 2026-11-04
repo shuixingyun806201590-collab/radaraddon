@@ -2,6 +2,7 @@ package com.yourname.radaraddon.crane.rig;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ordnance.KineticDriveMath;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,14 +24,15 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * RIG-1/2 crane base (吊机回转座): the one tick source of a flat crane. Holds the part table and the joint servos
+ * RIG-1/2/3 crane base (吊机回转座): the one tick source of a flat crane. Holds the part table and the joint servos
  * ({@link CraneRigServo}, part-table order); the parts claim themselves here every tick ({@link CranePartEntity}), and
  * this block entity - ticking after the entities on both sides - steps the servos, solves the kinematics
  * ({@link CraneRigKinematics}) and poses them. The server is the authority: the joint table rides in this block entity's
  * own update packet (Create sendData, no channel packet) on a command, every {@link #SYNC_TICKS} while a joint moves, when
  * the joints stop, and on assembly / disassembly; the client runs the same servos, re-snaps only past the threshold and
- * holds still when the base has gone quiet ({@link #HEARTBEAT_TICKS}). A shaft on the back is
- * reserved for RIG-3 (no stress yet). Broken (not unloaded): the parts go back into the world. Top-level class.
+ * holds still when the base has gone quiet ({@link #HEARTBEAT_TICKS}). RIG-3: Create drives it - the back shaft turns
+ * the slew like a bearing, linked drive blocks report their channel's speed ({@link #reportDrive}); 4 SU per RPM like a
+ * bearing. Broken (not unloaded): the parts go back into the world. Top-level class.
  */
 public class CraneBaseBlockEntity extends KineticBlockEntity {
 
@@ -54,6 +56,10 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	private boolean wasMoving;
 	/** Client: ticks since the last packet of this base. */
 	private int quietTicks;
+	/** RIG-3, server: shaft speed per drive source reported this tick (4 slots, merged with CraneRigDrive.pick). */
+	private final float[] driveSlot = new float[CraneRigDrive.SOURCES];
+	/** RIG-3, server: the speed per source last turned into commands (not saved: re-applied on the first tick). */
+	private final float[] driveApplied = new float[CraneRigDrive.SOURCES];
 
 	public CraneBaseBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -63,11 +69,11 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		this(RadarAddonMod.CRANE_BASE_BE.get(), pos, state);
 	}
 
-	/** No stress until RIG-3 reads the shaft. */
+	/** RIG-3: a Create stress consumer like a mechanical bearing (SU per RPM of the back shaft). */
 	@Override
 	public float calculateStressApplied() {
-		this.lastStressApplied = 0.0F;
-		return 0.0F;
+		this.lastStressApplied = KineticDriveMath.STRESS_IMPACT;
+		return KineticDriveMath.STRESS_IMPACT;
 	}
 
 	public Direction facing() {
@@ -139,6 +145,37 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		return servo;
 	}
 
+	/**
+	 * RIG-3, server: a drive block linked to this base reports its shaft speed for one source (joint kind) this tick;
+	 * several reports for one source keep the larger |RPM|. Turned into commands in this base's own tick.
+	 */
+	public void reportDrive(int kind, float rpm) {
+		if (kind >= 0 && kind < CraneRigDrive.SOURCES && Float.isFinite(rpm)) {
+			driveSlot[kind] = CraneRigDrive.pick(driveSlot[kind], rpm);
+		}
+	}
+
+	/**
+	 * RIG-3, server, before the servos step: this tick's speed per source (the slew also from this base's own back shaft)
+	 * into joint commands - only when a speed changed, or a running unlimited slew needs its target carried on
+	 * (CraneRigDrive.apply is idempotent); synced through {@link #commanded} only when something changed.
+	 */
+	private void drive(CraneRigServo s) {
+		int axisSign = facing().getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : -1;
+		boolean changed = false;
+		for (int k = 0; k < CraneRigDrive.SOURCES; k++) {
+			float rpm = k == CraneRigLayout.ROOT ? CraneRigDrive.pick(getSpeed(), driveSlot[k]) : driveSlot[k];
+			driveSlot[k] = 0.0F;
+			if (rpm != driveApplied[k] || rpm != 0.0F) {
+				changed |= CraneRigDrive.apply(s, k, rpm, axisSign);
+			}
+			driveApplied[k] = rpm;
+		}
+		if (changed) {
+			commanded();
+		}
+	}
+
 	/** Server command: new target of joint i; returns where it will go (NaN: no such joint). */
 	public double setJointTarget(int i, double target) {
 		CraneRigServo s = commandServo(i);
@@ -208,6 +245,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 			setTable(o.parts());
 			servo = assembled ? freshServo(parts) : null;
 			bound.clear();
+			java.util.Arrays.fill(driveApplied, 0.0F);
 			syncAge = 0;
 			setChanged();
 			sendData();
@@ -234,6 +272,9 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		}
 		// after the entities ticked (both sides): servos, then the kinematics, then every claimed part
 		boolean client = level.isClientSide();
+		if (!client) {
+			drive(s);
+		}
 		if (!client || ++quietTicks <= HEARTBEAT_TICKS || !s.moving()) {
 			s.step();
 		}
@@ -272,6 +313,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 			setTable(List.of());
 			servo = null;
 			bound.clear();
+			java.util.Arrays.fill(driveApplied, 0.0F);
 		}
 	}
 

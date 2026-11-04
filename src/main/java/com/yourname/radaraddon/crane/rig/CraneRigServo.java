@@ -24,6 +24,11 @@ public final class CraneRigServo {
 	public static final double ROOT_SPEED = 45.0, LUFF_SPEED = 15.0;
 	public static final double LUFF_UP = 80.0, LUFF_DOWN = 10.0, LUFF_HARD = 80.0;
 	public static final double ANGLE_SPEED_MIN = 1.0, ANGLE_SPEED_MAX = 180.0;
+	/**
+	 * Slowest linear joint (blocks/s): a piston at 1 RPM (RIG-3: speed follows the shaft down to 1 RPM; the old boom's
+	 * TelescopicBoomMath.MIN_SLEW of 0.25 stays for the old boom).
+	 */
+	public static final double LINEAR_SPEED_MIN = 20.0 / 512.0;
 
 	private final int[] kind;
 	private final int[] reach;
@@ -268,7 +273,7 @@ public final class CraneRigServo {
 			return defaultSpeed(i);
 		}
 		return angular(kind[i]) ? clamp(s, ANGLE_SPEED_MIN, ANGLE_SPEED_MAX)
-				: clamp(s, TelescopicBoomMath.MIN_SLEW, TelescopicBoomMath.MAX_SLEW);
+				: clamp(s, LINEAR_SPEED_MIN, TelescopicBoomMath.MAX_SLEW);
 	}
 
 	static double clamp(double v, double lo, double hi) {
