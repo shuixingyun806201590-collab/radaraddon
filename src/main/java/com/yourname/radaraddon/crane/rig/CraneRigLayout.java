@@ -1,0 +1,283 @@
+package com.yourname.radaraddon.crane.rig;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * RIG-1 (PL-013 flat crane): splits the blocks of one assembled crane into rigid parts at its joint blocks, in memory,
+ * once - no per-level world search (the old architecture's silent failures). Plain Java, no game classes: the offline
+ * test runs exactly this. Positions are packed like Minecraft's {@code BlockPos.asLong}; facings use Minecraft's
+ * {@code Direction} order (0 down, 1 up, 2 north, 3 south, 4 west, 5 east).
+ * <ul>
+ *   <li>Joints and their cut faces (as {@code OrdinanceTelNestOps.cutFace}): a luff hinge its FACING, a telescopic boom
+ *       tip (the front-most section) its FACING, a boom head with a hook below it down.</li>
+ *   <li>A reversed boom (built before 0a03f46c: the tip faces the joint that carries it) is turned round first.</li>
+ *   <li>Joints are cut nearest first (graph distance from the seed; ties by position): the child part is what is
+ *       connected to the cell across the cut face, inside the joint's own part, in the half-space in front of the cut,
+ *       not through the joint.</li>
+ *   <li>Pivots as the old architecture, so the art lines up: base part = the seed; luff part = the hinge itself (its
+ *       pin, TK-005); slide part = the cell in front of the tip; hook part = the cell below the head.</li>
+ *   <li>Known limit (as the old peelInFront): tower blocks in front of a hinge's cut plane that touch the boom go with
+ *       the boom.</li>
+ * </ul>
+ * Inner crane bases / ordinance_tel blocks are classified PLAIN by the caller (no second slew level). Top-level class.
+ */
+public final class CraneRigLayout {
+	private CraneRigLayout() {}
+
+	public static final int PLAIN = 0, HINGE = 2, TIP = 3, SECTION = 4, HEAD_HOOK = 5;
+	/** Part kinds: the base part turns about the base axis, then luff / slide / hoist. */
+	public static final int ROOT = 0, LUFF = 1, SLIDE = 2, HOIST = 3;
+	public static final int MAX_PARTS = 8;
+	/** Longest boom (TelescopicBoomMath.MAX_SECTIONS). */
+	public static final int MAX_SECTIONS = 16;
+
+	public static final int OK = 0, NO_STRUCTURE = 1, EMPTY_JOINT = 2, TOO_MANY_PARTS = 3, JOINT_TAKEN = 4;
+
+	static final int[][] DIR = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+
+	/** A block of the crane: kind and FACING (meaningful for hinge, tip, section). Mutable only while laying out. */
+	public static final class Node {
+		public int kind;
+		public int facing;
+
+		public Node(int kind, int facing) {
+			this.kind = kind;
+			this.facing = facing;
+		}
+	}
+
+	/** One rigid part. */
+	public static final class Part {
+		public final int index;
+		/** Parent part index (-1 for the base part). */
+		public final int parent;
+		/** ROOT, LUFF, SLIDE or HOIST. */
+		public final int kind;
+		/** The joint block (in the parent), its cut face, and this part's pivot (luff: the hinge; else the cell across the cut). */
+		public final long joint;
+		public final int cut;
+		public final long pivot;
+		/** LUFF: turn axis (0 x, 1 y, 2 z); ROOT: the base axis; SLIDE: travel = cut; SLIDE: most slide (sections). */
+		public final int axis;
+		public final int maxSlide;
+		public final List<Long> blocks = new ArrayList<>();
+
+		Part(int index, int parent, int kind, long joint, int cut, long pivot, int axis, int maxSlide) {
+			this.index = index;
+			this.parent = parent;
+			this.kind = kind;
+			this.joint = joint;
+			this.cut = cut;
+			this.pivot = pivot;
+			this.axis = axis;
+			this.maxSlide = maxSlide;
+		}
+	}
+
+	public static final class Result {
+		public int error = OK;
+		/** EMPTY_JOINT / JOINT_TAKEN: the joint with nothing (or another part) in front of its cut face. */
+		public long errorAt;
+		public final List<Part> parts = new ArrayList<>();
+		/** Sections turned round (reversed boom): their new FACING and whether each is now the tip. */
+		public final Map<Long, int[]> turned = new HashMap<>();
+	}
+
+	/**
+	 * Lay out the crane whose blocks are {@code nodes} (modified: reversed booms are turned round in place), assembled
+	 * by a base at {@code base} facing {@code baseFacing}; the seed is the cell in front of the base.
+	 */
+	public static Result layout(Map<Long, Node> nodes, long base, int baseFacing) {
+		Result r = new Result();
+		long seed = offset(base, baseFacing, 1);
+		if (nodes == null || nodes.isEmpty() || !nodes.containsKey(seed)) {
+			r.error = NO_STRUCTURE;
+			return r;
+		}
+		turnReversed(nodes, base, r);
+		Map<Long, Integer> dist = distances(nodes, seed);
+
+		Map<Long, Integer> partOf = new HashMap<>();
+		for (Long p : nodes.keySet()) {
+			partOf.put(p, 0);
+		}
+		r.parts.add(new Part(0, -1, ROOT, base, baseFacing, seed, axisOf(baseFacing), 0));
+
+		List<Long> joints = new ArrayList<>();
+		for (Map.Entry<Long, Node> e : nodes.entrySet()) {
+			int k = e.getValue().kind;
+			if (k == HINGE || k == TIP || k == HEAD_HOOK) {
+				joints.add(e.getKey());
+			}
+		}
+		joints.sort((a, b) -> {
+			int c = Integer.compare(dist.getOrDefault(a, Integer.MAX_VALUE), dist.getOrDefault(b, Integer.MAX_VALUE));
+			return c != 0 ? c : Long.compare(a, b);
+		});
+		for (long j : joints) {
+			Node jn = nodes.get(j);
+			int cut = cutFace(jn);
+			int owner = partOf.get(j);
+			long start = offset(j, cut, 1);
+			if (!nodes.containsKey(start) || partOf.get(start) != owner) {
+				r.error = nodes.containsKey(start) ? JOINT_TAKEN : EMPTY_JOINT;
+				r.errorAt = j;
+				return r;
+			}
+			List<Long> child = frontComponent(nodes, partOf, owner, j, cut, start);
+			if (r.parts.size() >= MAX_PARTS) {
+				r.error = TOO_MANY_PARTS;
+				return r;
+			}
+			int idx = r.parts.size();
+			int kind = jn.kind == HINGE ? LUFF : jn.kind == TIP ? SLIDE : HOIST;
+			int axis = kind == LUFF ? luffAxis(cut) : axisOf(cut);
+			int slide = kind == SLIDE ? sections(nodes, j, jn.facing) : 0;
+			Part part = new Part(idx, owner, kind, j, cut, kind == LUFF ? j : start, axis, slide);
+			r.parts.add(part);
+			for (long p : child) {
+				partOf.put(p, idx);
+			}
+		}
+		for (Map.Entry<Long, Integer> e : partOf.entrySet()) {
+			r.parts.get(e.getValue()).blocks.add(e.getKey());
+		}
+		for (Part p : r.parts) {
+			Collections.sort(p.blocks);
+		}
+		return r;
+	}
+
+	/** Cut face of a joint node. */
+	static int cutFace(Node n) {
+		return n.kind == HEAD_HOOK ? 0 : n.facing;
+	}
+
+	/** The child: connected to {@code start} inside part {@code owner}, strictly in front of the cut, never through the joint. */
+	static List<Long> frontComponent(Map<Long, Node> nodes, Map<Long, Integer> partOf, int owner, long joint, int cut, long start) {
+		int[] j = unpack(joint), d = DIR[cut];
+		List<Long> out = new ArrayList<>();
+		Set<Long> seen = new HashSet<>();
+		ArrayDeque<Long> q = new ArrayDeque<>();
+		q.add(start);
+		seen.add(start);
+		while (!q.isEmpty()) {
+			long cur = q.removeFirst();
+			out.add(cur);
+			for (int f = 0; f < 6; f++) {
+				long n = offset(cur, f, 1);
+				if (n == joint || seen.contains(n) || !nodes.containsKey(n) || partOf.get(n) != owner) {
+					continue;
+				}
+				int[] p = unpack(n);
+				if ((p[0] - j[0]) * d[0] + (p[1] - j[1]) * d[1] + (p[2] - j[2]) * d[2] <= 0) {
+					continue;
+				}
+				seen.add(n);
+				q.add(n);
+			}
+		}
+		return out;
+	}
+
+	/** A tip facing the joint that carries it (a hinge, or the base) is a reversed boom: turn the whole section chain round. */
+	static void turnReversed(Map<Long, Node> nodes, long base, Result r) {
+		for (Long t : new ArrayList<>(nodes.keySet())) {
+			Node tip = nodes.get(t);
+			if (tip.kind != TIP) {
+				continue;
+			}
+			long front = offset(t, tip.facing, 1);
+			Node fn = nodes.get(front);
+			if (front != base && (fn == null || fn.kind != HINGE)) {
+				continue;
+			}
+			int f = tip.facing;
+			List<Long> chain = new ArrayList<>();
+			for (long at = t; chain.size() < MAX_SECTIONS; at = offset(at, f, -1)) {
+				Node n = nodes.get(at);
+				if (n == null || (n.kind != TIP && n.kind != SECTION) || n.facing != f) {
+					break;
+				}
+				chain.add(at);
+			}
+			int g = opposite(f);
+			long newTip = chain.get(chain.size() - 1);
+			for (long at : chain) {
+				Node n = nodes.get(at);
+				n.facing = g;
+				n.kind = at == newTip ? TIP : SECTION;
+				r.turned.put(at, new int[] {g, at == newTip ? 1 : 0});
+			}
+		}
+	}
+
+	/** Sections of the boom ending at {@code tip}: the tip plus same-facing sections behind it (TelescopicBoomMath.chainLength). */
+	static int sections(Map<Long, Node> nodes, long tip, int facing) {
+		int n = 1;
+		while (n < MAX_SECTIONS) {
+			Node b = nodes.get(offset(tip, facing, -n));
+			if (b == null || (b.kind != SECTION && b.kind != TIP) || b.facing != facing) {
+				break;
+			}
+			n++;
+		}
+		return n;
+	}
+
+	static Map<Long, Integer> distances(Map<Long, Node> nodes, long seed) {
+		Map<Long, Integer> d = new HashMap<>();
+		ArrayDeque<Long> q = new ArrayDeque<>();
+		d.put(seed, 0);
+		q.add(seed);
+		while (!q.isEmpty()) {
+			long cur = q.removeFirst();
+			int dc = d.get(cur);
+			for (int f = 0; f < 6; f++) {
+				long n = offset(cur, f, 1);
+				if (nodes.containsKey(n) && !d.containsKey(n)) {
+					d.put(n, dc + 1);
+					q.add(n);
+				}
+			}
+		}
+		return d;
+	}
+
+	/** Axis index (0 x, 1 y, 2 z) of a facing. */
+	public static int axisOf(int facing) {
+		return facing <= 1 ? 1 : facing <= 3 ? 2 : 0;
+	}
+
+	/** Luff axis across a hinge's facing (OrdinanceTelNestOps.luffAxis: up / down → x, else the facing turned clockwise). */
+	public static int luffAxis(int facing) {
+		return facing <= 1 ? 0 : axisOf(facing) == 2 ? 0 : 2;
+	}
+
+	public static int opposite(int facing) {
+		return facing ^ 1;
+	}
+
+	// ---- BlockPos.asLong packing (x 26 bits << 38, z 26 bits << 12, y 12 bits) ----
+
+	public static long pack(int x, int y, int z) {
+		return ((long) x & 0x3FFFFFFL) << 38 | ((long) y & 0xFFFL) | ((long) z & 0x3FFFFFFL) << 12;
+	}
+
+	public static int[] unpack(long p) {
+		return new int[] {(int) (p << 0 >> 38), (int) (p << 52 >> 52), (int) (p << 26 >> 38)};
+	}
+
+	public static long offset(long p, int facing, int n) {
+		int[] a = unpack(p);
+		int[] d = DIR[facing];
+		return pack(a[0] + d[0] * n, a[1] + d[1] * n, a[2] + d[2] * n);
+	}
+}
