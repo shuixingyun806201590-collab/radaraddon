@@ -55,6 +55,7 @@ GATES = [
     *[(s, "tacMsAvg", "<=", 0.15, "感知 + 战术每车每拍平均 ≤ 0.15 ms") for s in ALL],
     *[(s, "exemptTracked", "<=", 0, "豁免玩家从不进入记忆") for s in ALL],
     *[(s, "blindShots", "<=", 0, "GV-14：只对亲眼看见过的目标开炮（听到 / 报告的位置不开炮）") for s in ALL],
+    *[(s, "staleShots", "<=", 0, "GV-18：不往一秒多没有定位的目标开炮（烟里的只在刚进烟时打）") for s in ALL],
     *[(s, "shots", ">=", 1, "至少开火一次") for s in SHOOTING],
     ("tac_still_1", "detectT", "<=", 1.0, "静止步行玩家 300 m：发现 ≤ 1 s"),
     ("tac_still_1", "firstShotT", "<=", 15.0, "首发 ≤ 15 s（含转炮塔 / 进射击位）"),
@@ -278,7 +279,8 @@ MUTANTS = [
     ("在眼前消失的目标也去搜", "GroundSense.java", "if (t.age(now) > rules.vanishTicks && !t.shared && gone && stoodStill) {",
      "if (false) {", "tac_duel_open_s3,tac_duel_ridge_s1", [("tac_duel_open_s3", "searchT"), ("tac_duel_ridge_s1", "searchT")]),
     ("往烟里打不管多久没见", "GroundPlanner.java", "boolean inSmokeLately = t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.smokeFireAge && t.age(now) <= rules.vanishTicks;",
-     "boolean inSmokeLately = true;", "tac_hard_open_s3,tac_duel_open_s2", [("tac_hard_open_s3", "shotsAfterKill"), ("tac_duel_open_s2", "shotsAfterKill")]),
+     # (GV-18: a hull gone right after our round is dropped as destroyed — no rounds into the wreck's smoke to catch it there any more)
+     "boolean inSmokeLately = true;", "tac_enemy_smoke", [("tac_enemy_smoke", "staleShots")]),
     # GV-14 vision
     ("全向视野（背后也看得见）", "GroundSense.java", "		if (view <= 0.0) return 0.0;", "		if (view <= 0.0) view = rules.cmdGain;", "vis_behind",
      [("vis_behind", "detectT"), ("vis_behind", "shots")]),

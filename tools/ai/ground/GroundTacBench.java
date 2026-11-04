@@ -1413,7 +1413,7 @@ public final class GroundTacBench {
 		// GV-11
 		double repairT = -1, breakT = -1, coverT = -1, deadT = -1, firstSmokeT = -1, repairX = Double.NaN, repairZ = Double.NaN, movedAfterRepair = 0;
 		int hitsInRepair = 0, hitsAfterCover = 0, shotsAfterRepair = 0, enemyShots = 0, smokeBlocked = 0, hitsAfterSmoke = 0, shotsScreened = 0;
-		int crushes = 0, enemyMisses = 0, shotsAfterKill = 0, blindShots = 0;
+		int crushes = 0, enemyMisses = 0, shotsAfterKill = 0, blindShots = 0, staleShots = 0;
 		int missileHits = 0, missileOrderFoot = 0;   // GV-15
 		double[][] crushPrev = new double[n][3];
 		for (double[] cp : crushPrev) cp[0] = Double.NaN;
@@ -1626,6 +1626,7 @@ public final class GroundTacBench {
 				double[] gunW = turrets[sh.shooter].trunnionWorld();
 				if (!sc.targets.isEmpty() && sc.targets.get(0).killedT >= 0) shotsAfterKill++;   // GV-13: rounds at a hull already destroyed
 				if (tg != null && (tg.heard || !tg.everSeen())) blindShots++;   // GV-14: a round laid on a heard / reported spot
+				if (tg != null && tg.age(tick) > tr.vanishTicks + 10) staleShots++;   // GV-18: a round at a track with no fix for over a second
 				if (target != null) {
 					sh.range = Math.hypot(target.x - gunW[0], target.z - gunW[2]);
 					sh.losAtFire = trueLos(t, gunW[0], gunW[1] + 0.5, gunW[2], target.x, target.y, target.z);
@@ -2039,6 +2040,7 @@ public final class GroundTacBench {
 		out(sb, name, "outcome", killT >= 0 && (deadT < 0 || killT < deadT) ? 1 : deadT >= 0 ? -1 : 0);
 		out(sb, name, "shotsAfterKill", shotsAfterKill);
 		out(sb, name, "blindShots", blindShots);
+		out(sb, name, "staleShots", staleShots);
 		long launched = 0;
 		for (GroundTactician tc : tacs) launched += tc.missiles;
 		out(sb, name, "missiles", launched);
