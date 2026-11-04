@@ -74,11 +74,13 @@ public final class GroundTacRules {
 	 * and reach and a clear gun line does not stand on its firing spot: after {@code moveShots} shots there (or {@code moveDwell} ticks) it
 	 * takes the next spot {@code moveAngle} round the target, the other side each time (a weave at about the same range), and drives there
 	 * at {@code moveFireSpeed} while the stabilised gun keeps firing; out of sight it moves at the usual speed. Hurt, immobile or blind it
-	 * fights from hull-down spots as before. Values from tools/ai/tac_train.py over the 18 GV-13 duels (task card GV-17).
+	 * fights from hull-down spots as before. Only against an armed hull (vehicle / ship) at {@code moveFireMinRange} or more: persons cannot
+	 * hurt the tank (standing fire hits them better), and the close street fights keep the corner tactics of GV-12 / GV-14 (weaving round a
+	 * target 70 m away took the hull into its street). Values from tools/ai/tac_train.py over 54 GV-13 duels (task card GV-17).
 	 */
 	public boolean moveFire = true;
-	public double moveFireSpeed = 4.0, moveAngle = Math.toRadians(25.0), moveFireHp = 0.4;
-	public int moveShots = 1, moveDwell = 100;
+	public double moveFireSpeed = 4.0, moveAngle = Math.toRadians(25.0), moveFireHp = 0.4, moveFireMinRange = 100.0;
+	public int moveShots = 1, moveDwell = 60;
 	// ---- flank ----
 	public double flankBearing = Math.toRadians(70.0), flankRange = 250.0;
 	// ---- lost target / search ----

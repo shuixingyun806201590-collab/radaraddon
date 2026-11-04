@@ -410,12 +410,12 @@ public final class GroundPlanner {
 		} else if (!atPos && !(p.navArrived && Math.hypot(m.goalX - m.firePosX, m.goalZ - m.firePosZ) < 1.0)) {
 			setGoal(m, o, m.firePosX, m.firePosZ, p);
 			// GV-17: with the target in the sights the leg is driven at the speed the stabilised gun still hits from
-			o.speedCap = moveFireNow(p, visible, inReach, gunLine) ? rules.moveFireSpeed : rules.engageSpeed * 1.5;
+			o.speedCap = moveFireNow(p, t, r, visible, inReach, gunLine) ? rules.moveFireSpeed : rules.engageSpeed * 1.5;
 			o.why = (m.mode == GroundMode.SCOOT ? "换位 " : m.mode == GroundMode.FLANK ? "包抄 " : m.mode == GroundMode.CLOSE ? "接敌：开往有射界的位置 " : "进射击位 ")
 					+ Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，目标 " + Math.round(r) + " m";
 		} else {
 			// GV-17 fight on the move: on the spot, the shots fired (or the dwell over) → the next weave leg, firing on the way
-			if (moveFireNow(p, visible, inReach, gunLine) && m.mode != GroundMode.SCOOT && (m.shotsAtPos >= rules.moveShots || now - m.firePosTick >= rules.moveDwell)
+			if (moveFireNow(p, t, r, visible, inReach, gunLine) && m.mode != GroundMode.SCOOT && (m.shotsAtPos >= rules.moveShots || now - m.firePosTick >= rules.moveDwell)
 					&& weave(p, m, o, sight, drv, r, now)) {
 				return;
 			}
@@ -948,9 +948,13 @@ public final class GroundPlanner {
 	}
 
 	/** GV-7: the hull may stand and fight here: near its firing position, outside the minimum range, and the target in sight or the nav arrived. */
-	/** GV-17: fight on the move now — the rule is on, the hull healthy and mobile, the target in sight, in reach, the gun line clear. */
-	private boolean moveFireNow(GroundPicture p, boolean visible, boolean inReach, boolean gunLine) {
-		return rules.moveFire && p.hp >= rules.moveFireHp && !p.immobile && visible && inReach && gunLine;
+	/**
+	 * GV-17: fight on the move now — the rule is on, the hull healthy and mobile, an armed hull (vehicle / ship) at moveFireMinRange or more,
+	 * in sight, in reach, the gun line clear.
+	 */
+	private boolean moveFireNow(GroundPicture p, GroundTrack t, double r, boolean visible, boolean inReach, boolean gunLine) {
+		return rules.moveFire && p.hp >= rules.moveFireHp && !p.immobile && (t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP)
+				&& r >= rules.moveFireMinRange && visible && inReach && gunLine;
 	}
 
 	/**
