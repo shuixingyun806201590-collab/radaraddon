@@ -5,15 +5,25 @@
     "capacity": 2,
     "loaded_bounds_blocks": [
       1.82,
-      0.6558667927199395,
+      0.6558667927199396,
       2.0
     ],
     "structure_stays_inside_bounds": true,
     "sampled_poses": 97,
     "upper_sweeps_clear_retracted_lower_racks": true,
     "payloads_do_not_follow_retraction": true,
-    "wall_mount_pitch_blocks": 1,
+    "wall_mount_pitch_blocks": 0.6666666666666666,
     "arms_attach_to_wall_plates": true,
+    "reserved_bounds_blocks": [
+      2,
+      0.6666666666666666,
+      2
+    ],
+    "loaded_y_range_blocks": [
+      0.004133207280060364,
+      0.66
+    ],
+    "loaded_upper_payloads_clear_lower_mounts": true,
     "mount_planes_z": [
       -1,
       1
@@ -28,15 +38,25 @@
     "capacity": 6,
     "loaded_bounds_blocks": [
       1.82,
-      2.6558667927199395,
+      1.9892001052199395,
       2.0
     ],
     "structure_stays_inside_bounds": true,
     "sampled_poses": 97,
     "upper_sweeps_clear_retracted_lower_racks": true,
     "payloads_do_not_follow_retraction": true,
-    "wall_mount_pitch_blocks": 1,
+    "wall_mount_pitch_blocks": 0.6666666666666666,
     "arms_attach_to_wall_plates": true,
+    "reserved_bounds_blocks": [
+      2,
+      2.0,
+      2
+    ],
+    "loaded_y_range_blocks": [
+      0.004133207280060364,
+      1.9933333125
+    ],
+    "loaded_upper_payloads_clear_lower_mounts": true,
     "mount_planes_z": [
       -1,
       1
@@ -46,9 +66,9 @@
     "minecraft_tested": false
   },
   "files": {
-    "compact_pair_empty.bbmodel": "a809bd63f1ed7b2ac333cb5c73cb78814f098f4b9a3507e10318a25af935c00d",
-    "compact_pair_loaded.bbmodel": "e2142c736fc8c8db5b2315efb84023a88fc4b878bc27051238de9594b2b6d2d6",
-    "compact_six_empty.bbmodel": "b9ada75543ebc81009f823ef87d1e5651674454917bd976f85b5c5c89ae8329d",
-    "compact_six_loaded.bbmodel": "6ae33d6f9720bf88f3a0bf85708978c2fe1a78df5d59e7d32d84740a0b646af1"
+    "compact_pair_empty.bbmodel": "1d718758ce19be6e7d33353c62a852f81df59117d64c68fffe6cf55f99b105bd",
+    "compact_pair_loaded.bbmodel": "1187d21ca573da7b6f73e19e607c43eeb60de11f1b72edd31db803094a919e92",
+    "compact_six_empty.bbmodel": "e2cd079a28d180f98687bc289cdc9eb7faf431990fd48945485f5b283dfcd0ae",
+    "compact_six_loaded.bbmodel": "14862a3c5d7f7c510d32c3148e29b7cd18eff7807610565235721b316b05cfbf"
   }
 }

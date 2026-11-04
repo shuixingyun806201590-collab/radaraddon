@@ -1,4 +1,4 @@
-"""Opposing wall mounts: two bombs per tier, three tiers, within 2 x 3 x 2 blocks."""
+"""Opposing wall mounts: two bombs per tier, three tiers, within 2 x 2 x 2 blocks."""
 from pathlib import Path
 import runpy,copy,json,uuid,hashlib
 import numpy as np
@@ -6,10 +6,12 @@ from PIL import Image
 HERE=Path(__file__).resolve().parent
 r=runpy.run_path(str(HERE/'build.py'),run_name='compact_dependency');s=r['shared'];OUT=r['OUT']
 SCALE=.5;SHIFT=.32;LANE=.48;OUTER=.96;CYCLE=2.4
+PITCH=2/3;BASE_Y=-.28
+def tier_y(level):return level*PITCH+BASE_Y
 def uid(n):return str(uuid.uuid5(uuid.NAMESPACE_URL,'radaraddon:compact-six:'+n))
 
 def attach(m,source,level,lane,parent):
-    d=copy.deepcopy(source);prefix=f'L{level}_B{lane}_';delta=np.array([0,level+.12,(-1 if lane==0 else 1)*LANE])*16
+    d=copy.deepcopy(source);prefix=f'L{level}_B{lane}_';delta=np.array([0,tier_y(level)+.12,(-1 if lane==0 else 1)*LANE])*16
     mapping={e['uuid']:uid(prefix+e['uuid']) for e in d['elements']}
     mapping.update({g['uuid']:uid(prefix+g['uuid']) for g in s.rig.groups(d['outliner'])})
     for e in d['elements']:
@@ -33,8 +35,9 @@ def build(levels=3):
     s.SIZE=512;m=s.Model();m.atlas.image.paste(atlas,(0,0));m.atlas.free=[(1,258,510,252)]
     root=m.group('compact_bay');channels={};payloads=[]
     for level in range(levels):
-        tier=m.group(f'tier_{level}',root,(0,level,0));fixed=m.group(f'L{level}_fixed',tier)
-        box=lambda name,lo,hi,style='rack':m.box(f'L{level}_fixed_{name}',(np.array(lo)+[0,level,0]).tolist(),(np.array(hi)+[0,level,0]).tolist(),fixed,style)
+        y=tier_y(level)
+        tier=m.group(f'tier_{level}',root,(0,y,0));fixed=m.group(f'L{level}_fixed',tier)
+        box=lambda name,lo,hi,style='rack':m.box(f'L{level}_fixed_{name}',(np.array(lo)+[0,y,0]).tolist(),(np.array(hi)+[0,y,0]).tolist(),fixed,style)
         for sign in [-1,1]:
             # Thin plates lie against the existing bay walls at Z=+/-1.
             # The aircraft/player-built walls provide support; no freestanding
@@ -48,15 +51,15 @@ def build(levels=3):
             channels[prefix+'payload']={'position':[(0,[0,0,0]),(t+.22,[0,0,0]),(t+.45,[0,-8,0]),(t+1.,[0,-64,0])]}
             channels[prefix+'slide']={'position':[(0,[0,0,0]),(start,[0,0,0]),(end,[0,0,sign*SHIFT*16])]}
             for j,x in enumerate([-.18,.18]):
-                g=m.group(prefix+f'telescope_{j}',tier,(x,level+.82,sign*OUTER))
+                g=m.group(prefix+f'telescope_{j}',tier,(x,y+.82,sign*OUTER))
                 z0,z1=sorted([sign*LANE,sign*OUTER])
-                m.box(prefix+f'arm_{j}',(x-.04,level+.79,z0),(x+.04,level+.85,z1),g,'rack')
+                m.box(prefix+f'arm_{j}',(x-.04,y+.79,z0),(x+.04,y+.85,z1),g,'rack')
                 channels[g['name']]={'scale':[(0,[1,1,1]),(start,[1,1,1]),(end,[1,1,(OUTER-LANE-SHIFT)/(OUTER-LANE)])]}
     d=m.data(f'compact_{levels}_tiers');s.rig.clip(d,'bottom_to_top_release',levels*CYCLE,channels)
     for tex in d['textures']:
         for key in ['name','path','relative_path']:tex[key]='compact_rack.png'
-    d['compact_study']={'levels':levels,'bombs_per_level':2,'capacity':levels*2,'bounds_blocks':[2,levels,2],
-                        'axes':'X depth, Y height, Z width','tier_pitch':1,'payload_scale':SCALE,
+    d['compact_study']={'levels':levels,'bombs_per_level':2,'capacity':levels*2,'bounds_blocks':[2,levels*PITCH,2],
+                        'axes':'X depth, Y height, Z width','tier_pitch':PITCH,'payload_scale':SCALE,
                         'payload_roots':payloads,'retraction_per_side':SHIFT,'visual_only':True,
                         'mount_type':'opposing_wall_plates','mount_planes_z':[-1,1],'external_walls_required':True}
     return d,m.atlas.image
@@ -80,7 +83,7 @@ def verify(d):
     initial=scene(0);bounds=lambda p:(p.min(0),p.max(0))
     def separate(a,b):return np.any(np.maximum(a[0]-b[1],b[0]-a[1])>=-1e-7)
     pts=np.concatenate(list(initial.values()));lo,hi=bounds(pts)
-    assert np.all(hi-lo<=np.array([2,n,2])+1e-7)
+    assert np.all(lo>=np.array([-1,0,-1])-1e-7) and np.all(hi<=np.array([1,n*PITCH,1])+1e-7)
     assert not any('_post_' in k or '_end_tie_' in k or '_side_rail_' in k for k in initial)
     for level in range(n):
         for sign in [-1,1]:
@@ -97,6 +100,11 @@ def verify(d):
             prefix=f'L{level}_B{lane}_payload_01__'
             payload_boxes.append(bounds(np.concatenate([p for k,p in initial.items() if k.startswith(prefix)])))
     assert all(separate(a,b) for i,a in enumerate(payload_boxes) for b in payload_boxes[i+1:])
+    # The tighter tier spacing must clear even fully loaded lower mounts before
+    # any release or retraction, not merely at the end of the animation.
+    for level in range(1,n):
+        lower=[bounds(p) for k,p in initial.items() if k.startswith(f'L{level-1}_') and 'payload_01__' not in k]
+        assert all(separate(payload_boxes[level*2+lane],b) for lane in [0,1] for b in lower)
     for level in range(1,n):
         clear=scene(level*CYCLE)
         lower=[bounds(p) for k,p in clear.items() if any(k.startswith(f'L{j}_') for j in range(level)) and 'payload_01__' not in k]
@@ -104,7 +112,7 @@ def verify(d):
             low,high=payload_boxes[level*2+lane];low=low.copy();low[1]-=4
             assert all(separate((low,high),b) for b in lower),'Lower rack obstructs upper payload'
         for sign in [-1,1]:
-            assert np.isclose(initial[f'L{level}_fixed_wall_plate_{sign}'][:,1].mean()-initial[f'L{level-1}_fixed_wall_plate_{sign}'][:,1].mean(),1)
+            assert np.isclose(initial[f'L{level}_fixed_wall_plate_{sign}'][:,1].mean()-initial[f'L{level-1}_fixed_wall_plate_{sign}'][:,1].mean(),PITCH)
     for t in np.linspace(0,n*CYCLE,97):
         cur=scene(float(t));assert all(np.allclose(cur[k],initial[k]) for k in fixed)
         moving=np.concatenate([cur[k] for k in structure]);a,b=bounds(moving)
@@ -123,7 +131,9 @@ def verify(d):
                 assert np.isfinite(uv).all() and uv.min()>=0 and uv.max()<=512
     return {'levels':n,'bombs_per_level':2,'capacity':n*2,'loaded_bounds_blocks':(hi-lo).tolist(),
             'structure_stays_inside_bounds':True,'sampled_poses':97,'upper_sweeps_clear_retracted_lower_racks':True,
-            'payloads_do_not_follow_retraction':True,'wall_mount_pitch_blocks':1,'arms_attach_to_wall_plates':True,
+            'payloads_do_not_follow_retraction':True,'wall_mount_pitch_blocks':PITCH,'arms_attach_to_wall_plates':True,
+            'reserved_bounds_blocks':[2,n*PITCH,2],'loaded_y_range_blocks':[float(lo[1]),float(hi[1])],
+            'loaded_upper_payloads_clear_lower_mounts':True,
             'mount_planes_z':[-1,1],'no_perimeter_frame':True,'payload_scale':SCALE,'minecraft_tested':False}
 
 def main():
@@ -134,13 +144,13 @@ def main():
         title='双侧贴墙 / 单层两发' if levels==1 else '双侧贴墙 / 三层六发'
         view=[-.55,.32,1]
         for data,state in [(d,'loaded'),(e,'empty')]:
-            r['caption'](s.render(data,tex,view,(1200,1100)),title+(' / 空挂架' if state=='empty' else ''),'约 2×3×2 格内 · 两侧安装面 · 依靠现有舱壁固定' if levels==3 else '两侧底座贴墙 · 每层高 1 格').save(OUT/f'compact_{label}_{state}.png')
+            r['caption'](s.render(data,tex,view,(1200,1100)),title+(' / 空挂架' if state=='empty' else ''),'2×2×2 格内 · 实际高约 1.99 格 · 三层共六发' if levels==3 else '两侧底座贴墙 · 层距 2/3 格').save(OUT/f'compact_{label}_{state}.png')
         if levels==3:
             sheet=Image.new('RGB',(1600,1100),'#dce3e6')
-            for i,(v,title2) in enumerate([([-1,0,0],'正视：两列三层'),([0,0,1],'侧视：深 2 格'),([0,1,.001],'俯视：2×2 格'),(view,'三层六发')]):
+            for i,(v,title2) in enumerate([([-1,0,0],'正视：三层压入高 2 格'),([0,0,1],'侧视：深 2 格，高 2 格'),([0,1,.001],'俯视：2×2 格'),(view,'三层六发 / 高 2 格')]):
                 im=s.render(d,tex,v,(800,450));sheet.paste(r['caption'](im,title2,'同一导出工程'),((i%2)*800,(i//2)*550))
             sheet.save(OUT/'compact_multiview.png')
-            camera=np.array([[x,y,z] for x in [-16,16] for y in [-10,48] for z in [-16,16]])
+            camera=np.array([[x,y,z] for x in [-16,16] for y in [-10,32] for z in [-16,16]])
             frames=[]
             for t in np.linspace(0,7.2,97):
                 layer=min(2,int(t/CYCLE));stage='投放' if t%CYCLE<1.7 else '挂轨短距收回'
