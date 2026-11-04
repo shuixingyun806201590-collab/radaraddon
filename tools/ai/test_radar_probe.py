@@ -183,8 +183,8 @@ def v_test():
           and ev.find('t.ciwsHits = Math.max(t.ciwsHits, e.getPersistentData()') < ev.find('.s("verdict", t.verdict(why))'),
           "V CIWS hit count read on tick and before the end verdict")
     build = (P / "build.gradle").read_text(encoding="utf-8")
-    check("version = '1.1.6'" in build and '.s("probe", "1.1.6")' in srcs["RadarProbe.java"] and "radar-probe-1.1.6.jar" in (P / "README.md").read_text(encoding="utf-8"),
-          "V version 1.1.6 everywhere")
+    check("version = '1.1.7'" in build and '.s("probe", "1.1.7")' in srcs["RadarProbe.java"] and "radar-probe-1.1.7.jar" in (P / "README.md").read_text(encoding="utf-8"),
+          "V version 1.1.7 everywhere")
 
 
 IR_STUBS = {
@@ -420,6 +420,29 @@ def t_test():
           and "1/1 hits booked" in out and "10.0% of bar" in out, "T summary: sentinel = unreadable, diag shown, ledger share")
 
 
+def e_test():
+    """1.1.7: delayed end (same-tick burst after discard), CAMPAIGN_TRANSFER, campaign_shot watch, ship lookup fallback."""
+    ev = (SRC / "ProbeEvents.java").read_text(encoding="utf-8")
+    tr = (SRC / "ProbeTrack.java").read_text(encoding="utf-8")
+    cp = (SRC / "ProbeCampaign.java").read_text(encoding="utf-8")
+    rf = (SRC / "ProbeReflect.java").read_text(encoding="utf-8")
+    leave = ev[ev.find("public static void leave("):ev.find("private static void finish(")]
+    check("ENDING.put(t.uuid, t);" in leave and "ProbeWriter.emit" not in leave, "E leave only parks the round; the end line waits")
+    check("if (tick - t.endTick < ENDING_TICKS) continue;" in ev and "finish(t);" in ev and "ENDING_TICKS = 2" in ev,
+          "E end line written 2 ticks later (explosion started after the discard still counts)")
+    check("lookup(src.getUUID())" in ev and ev.count("TRACKS.get(src.getUUID())") == 0 and "lookup(direct.getUUID())" in ev,
+          "E explosion / detonate / hurt look up parked rounds too")
+    check('for (ProbeTrack t : new java.util.ArrayList<>(ENDING.values())) finish(t);' in ev, "E server stop flushes parked rounds")
+    check('if (campaignTransfer && starts == 0) return "CAMPAIGN_TRANSFER";' in tr and 'getBoolean("CampaignTransfer")' in ev,
+          "E CampaignCombat.adopt transfer is its own verdict")
+    check('combat.getMethod("shots", ServerLevel.class)' in cp and 'runtime.getMethod("unit", ServerLevel.class, long.class)' in cp
+          and 'Json.of("campaign_shot")' in cp and "ProbeCampaign.tick(tick);" in ev and "ProbeCampaign.flush();" in (SRC / "RadarProbe.java").read_text(encoding="utf-8"),
+          "E campaign logical shots followed each tick, one line when they end")
+    check(not __import__("re").search(r"\.set(Long|Int|Boolean|Double)?\(|\.discard\(|setPos", cp), "E campaign watch reads only")
+    check("return found != null ? found : ewShipById(level, id);" in rf and 'getMethod("shipById", Level.class, long.class)' in rf,
+          "E HP read: Early Warning shipById when VS getById finds nothing (11-04 'ship not loaded')")
+
+
 j_test()
 s_test()
 c_test()
@@ -429,6 +452,7 @@ i_test()
 f_test()
 n_test()
 t_test()
+e_test()
 for ok, n in results:
     print(("PASS " if ok else "FAIL ") + n)
 bad = sum(1 for ok, _ in results if not ok)

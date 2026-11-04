@@ -115,6 +115,17 @@ def summary(events, type_filter=None, show=8):
             lines.append(f"  #{e.get('id')} {e.get('type')} {e.get('aim')} targets={e.get('targets')} launch {e.get('launchDist')} -> min {e.get('minDist')} "
                          f"@{e.get('minAge')} end {e.get('endDist')} @{e.get('endAge')} lost@{e.get('lostAge')} guidedOff@{e.get('guidedOffAge')} "
                          f"reset@{e.get('pointResetAge')} {e.get('resetPoint') or ''} flown {e.get('flown')}")
+    cs = [e for e in events if e.get("ev") == "campaign_shot"]
+    if cs:
+        lines.append(f"campaign logical shots (1.1.7): {len(cs)}")
+        for (t, r2), n in sorted(collections.Counter((e.get("type"), e.get("result")) for e in cs).items()):
+            lines.append(f"  {t}: {r2}={n}")
+        for e in [x for x in cs if x.get("result") not in ("HIT", "NEAR")][:show]:
+            lines.append(f"  {e.get('type')} {e.get('result')} target={e.get('target')} {e.get('unitKind')} start {e.get('startDist')} -> min {e.get('minDist')} "
+                         f"@{e.get('minAge')} end {e.get('endDist')} @{e.get('endAge')} hp {e.get('hpFirst')}->{e.get('hpLast')} blind {e.get('blindMax')} missed@{e.get('missedAge')}")
+    cw = [e for e in events if e.get("ev") == "campaign_watch_off"]
+    for e in cw:
+        lines.append(f"campaign shot watch OFF: {e.get('why')}")
     hi = [e for e in events if e.get("ev") == "hotfix_ir_blind"]
     if hi:
         lines.append(f"HF-2 hotfix self-destructed {len(hi)} IR SAMs with no lock (hadLock {sum(1 for e in hi if e.get('hadLock'))})")

@@ -135,13 +135,30 @@ public final class ProbeReflect {
 	/** Loaded VS ship object by id, or null. */
 	public static Object loadedShip(ServerLevel level, long id) {
 		vs();
-		if (vsShipObjectWorld == null || level == null || id <= 0L) return null;
+		if (level == null || id <= 0L) return null;
+		if (vsShipObjectWorld == null) return ewShipById(level, id);
 		try {
 			Object world = vsShipObjectWorld.invoke(null, level);
 			Object loaded = world.getClass().getMethod("getLoadedShips").invoke(world);
 			Object found = loaded.getClass().getMethod("getById", long.class).invoke(loaded, id);
 			if (found instanceof Optional<?> o) found = o.orElse(null);
-			return found;
+			return found != null ? found : ewShipById(level, id);
+		} catch (Throwable t) {
+			return ewShipById(level, id);
+		}
+	}
+
+	private static Method ewShipByIdM;
+
+	/** 1.1.7: Early Warning's VsPhysics.shipById (11-04: the VS getLoadedShips().getById path found no ship for any HP read). */
+	static Object ewShipById(ServerLevel level, long id) {
+		if (level == null || id <= 0L || !ew()) return null;
+		try {
+			if (ewShipByIdM == null) {
+				ClassLoader cl = ModList.get().getModContainerById("radaraddon").map(c -> c.getMod().getClass().getClassLoader()).orElse(null);
+				ewShipByIdM = Class.forName("com.yourname.radaraddon.vs2.VsPhysics", true, cl).getMethod("shipById", Level.class, long.class);
+			}
+			return ewShipByIdM.invoke(null, level, id);
 		} catch (Throwable t) {
 			return null;
 		}

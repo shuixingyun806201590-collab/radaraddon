@@ -53,6 +53,13 @@ public final class ProbeTrack {
 	int awFirstAge = -1, awMinAge = -1, awLostAge = -1, awRegainAge = -1, awResetAge = -1, awGuidedOffAge = -1;
 	boolean awGuidedSeen;
 	Vec3 awResetPoint;
+	// 1.1.7 delayed end
+	Entity endEntity;
+	Entity.RemovalReason endWhy;
+	net.minecraft.server.level.ServerLevel endLevel;
+	long endTick;
+	Vec3 endPos;
+	boolean campaignTransfer;
 	final Set<Long> ships = new LinkedHashSet<>();
 
 	ProbeTrack(Entity e, String type, long tick, boolean fromDisk) {
@@ -71,6 +78,7 @@ public final class ProbeTrack {
 	String verdict(Entity.RemovalReason reason) {
 		if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER) return "UNLOADED";
 		if (reason == Entity.RemovalReason.CHANGED_DIMENSION) return "DIMENSION";
+		if (campaignTransfer && starts == 0) return "CAMPAIGN_TRANSFER"; // CampaignCombat.adopt: flies on as a logical shot (campaign_shot line)
 		if (starts > startsCancelled) {
 			if (detonates > 0 || blocks > 0 || hurts > 0) return "BURST";
 			return serviceStarts > 0 ? "BURST_EW_SERVICE" : "BURST_NO_EFFECT_SEEN";
