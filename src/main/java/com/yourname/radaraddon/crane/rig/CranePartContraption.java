@@ -113,11 +113,6 @@ public class CranePartContraption extends Contraption {
 		return true;
 	}
 
-	/** RIG-1: a glue box of the whole crane (world AABB); Create trims it to this part's blocks when it removes them. */
-	public void addGlue(AABB worldBox) {
-		superglue.add(worldBox.move(-anchor.getX(), -anchor.getY(), -anchor.getZ()));
-	}
-
 	/**
 	 * A cube around the pivot centre (0.5, 0.5, 0.5) whose half side is the farthest block corner from it: it holds the
 	 * part however it is turned.

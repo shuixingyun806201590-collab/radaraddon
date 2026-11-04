@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
@@ -43,8 +44,15 @@ public final class CraneRigAssembler {
 
 	private CraneRigAssembler() {}
 
-	/** What happened: the part table on success (null otherwise) and what to tell the player. */
-	public record Outcome(List<CraneRigPart> parts, Component message) {
+	/**
+	 * What happened: the part table on success (null otherwise), what to tell the player, and on assembly the crane's
+	 * glue boxes as built (relative to the base block's corner) for the base to keep.
+	 */
+	public record Outcome(List<CraneRigPart> parts, Component message, List<AABB> glue) {
+		public Outcome(List<CraneRigPart> parts, Component message) {
+			this(parts, message, List.of());
+		}
+
 		public boolean ok() {
 			return parts != null;
 		}
@@ -120,10 +128,12 @@ public final class CraneRigAssembler {
 				}
 			}
 		}
-		for (CranePartContraption c : cons) {
-			for (SuperGlueEntity g : glue) {
-				c.addGlue(g.getBoundingBox());
-			}
+		// 11-04 glue fix: the parts carry no glue (Create would trim it to each part's own blocks on removal and drop it
+		// across every joint, so the next assembly stopped at the luff hinge); the base keeps the crane's glue as built
+		// and puts it back after the parts (disassemble)
+		List<AABB> glueBoxes = new ArrayList<>();
+		for (SuperGlueEntity g : glue) {
+			glueBoxes.add(g.getBoundingBox().move(-base.getX(), -base.getY(), -base.getZ()));
 		}
 		// only now: every part takes its blocks out of the world; the glue entities last
 		for (CranePartContraption c : cons) {
@@ -154,7 +164,8 @@ public final class CraneRigAssembler {
 					world.size(), glue.size(), r.turned.size(), table, counts);
 		}
 		// one part only: no luff hinge / boom tip / hook reached - most often blocks not glued to what is in front (11-04)
-		return new Outcome(table, table.size() == 1 ? msg("assembled_root_only", world.size()) : msg("assembled", table.size()));
+		return new Outcome(table, table.size() == 1 ? msg("assembled_root_only", world.size()) : msg("assembled", table.size()),
+				List.copyOf(glueBoxes));
 	}
 
 	/**
@@ -162,10 +173,11 @@ public final class CraneRigAssembler {
 	 * other joint at 0 (CraneRigKinematics.restPose; Create's own rule then for what is in the way, as a bearing). A part
 	 * whose pivot chunk is not loaded refuses the whole thing (no half crane); one whose chunk is loaded but whose entity
 	 * is gone (killed, broken) counts as lost and is skipped. {@code force} (the base was broken): no refusal, whatever is
-	 * present goes back.
+	 * present goes back. Then the crane's glue as built ({@code glue}, kept by the base) is put back, turned with the crane
+	 * (CraneRigKinematics.restBox) - glue on the parts would come back cut at every joint (11-04).
 	 */
 	public static Outcome disassemble(ServerLevel level, BlockPos base, Direction facing, List<CraneRigPart> table,
-			double slew, Map<UUID, CranePartEntity> bound, boolean force) {
+			double slew, Map<UUID, CranePartEntity> bound, boolean force, List<AABB> glue) {
 		CraneRigKinematics.Pose[] rest = CraneRigKinematics.restPose(facing.get3DDataValue(), CraneRigPart.rows(table), slew);
 		CranePartEntity[] present = new CranePartEntity[table.size()];
 		List<String> missing = new ArrayList<>();
@@ -213,6 +225,14 @@ public final class CraneRigAssembler {
 			e.snapPose(new Vec3(base.getX() + a[0], base.getY() + a[1], base.getZ() + a[2]), rest[i].q);
 			e.setOwner(null);
 			e.disassemble();
+		}
+		for (AABB g : glue) {
+			double[] b = CraneRigKinematics.restBox(facing.get3DDataValue(), slew, new double[] {g.minX, g.minY, g.minZ, g.maxX, g.maxY, g.maxZ});
+			level.addFreshEntity(new SuperGlueEntity(level, new AABB(b[0], b[1], b[2], b[3], b[4], b[5])
+					.move(base.getX(), base.getY(), base.getZ())));
+		}
+		if (CraneRigProbeLog.on()) {
+			CraneRigProbeLog.line("disassemble", base, "glue boxes put back: " + glue.size());
 		}
 		return new Outcome(List.of(), msg("disassembled"));
 	}

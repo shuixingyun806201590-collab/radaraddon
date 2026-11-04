@@ -42,6 +42,8 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 	static final String NBT_PARTS = "CraneRigParts", NBT_ASSEMBLED = "CraneRigAssembled", NBT_JOINTS = "CraneRigJoints";
 	/** RIG-5: saved ropes per hook row; client packet ropes + holders (TelHookRopes format). */
 	static final String NBT_LEGS = "CraneRigLegs", NBT_ROPES = "CraneRigRopes";
+	/** 11-04 glue fix: the crane's glue boxes as built (relative to this block's corner), put back on disassembly. */
+	static final String NBT_GLUE = "CraneRigGlue";
 	/** Server: while a joint moves, the joint table is sent this often (ticks). */
 	static final int SYNC_TICKS = 40;
 	/**
@@ -87,6 +89,8 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 	private final long[] stallLogTick = new long[CraneRigLayout.MAX_PARTS];
 	/** RIG-5, server: sling ropes of each row's hook (only HOIST rows get any); saved as CraneRigLegs. */
 	private final List<List<CraneRopeLeg>> ropes = new ArrayList<>();
+	/** Server: the crane's glue as built (relative to this block's corner) while assembled; saved as CraneRigGlue. */
+	private final List<net.minecraft.world.phys.AABB> glue = new ArrayList<>();
 	/** RIG-5, server: this crane's lifting state (no static tables). */
 	private final CraneRigLift lift = new CraneRigLift();
 	/** RIG-5, client: the ropes and their holders per hook ({Hook, Legs, Holders}), for drawing. */
@@ -482,7 +486,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		CraneRigAssembler.Outcome o;
 		try {
 			o = assembled
-					? CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), false)
+					? CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), false, glue)
 					: CraneRigAssembler.assemble(sl, worldPosition, facing());
 		} catch (RuntimeException e) {
 			// a bug in the assembler must not take the whole server down from this tick (11-04 crash); logged in full
@@ -495,6 +499,9 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		if (o.ok()) {
 			// RIG-5: withdraw what the hooks published, then let the ropes go (assembly starts without any)
 			releaseAllRopes();
+			// the glue as built while assembled; none once put back (it is in the world again)
+			glue.clear();
+			glue.addAll(o.glue());
 			setTable(o.parts());
 			servo = assembled ? freshServo(parts) : null;
 			bound.clear();
@@ -612,7 +619,8 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		super.remove();
 		if (level instanceof ServerLevel sl && assembled && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			releaseAllRopes();
-			CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true);
+			CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true, glue);
+			glue.clear();
 			setTable(List.of());
 			servo = null;
 			bound.clear();
@@ -683,6 +691,18 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 				}
 			}
 			compound.put(NBT_LEGS, saved);
+			ListTag g = new ListTag();
+			for (net.minecraft.world.phys.AABB b : glue) {
+				CompoundTag t = new CompoundTag();
+				t.putDouble("X0", b.minX);
+				t.putDouble("Y0", b.minY);
+				t.putDouble("Z0", b.minZ);
+				t.putDouble("X1", b.maxX);
+				t.putDouble("Y1", b.maxY);
+				t.putDouble("Z1", b.maxZ);
+				g.add(t);
+			}
+			compound.put(NBT_GLUE, g);
 		}
 	}
 
@@ -711,6 +731,13 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 				if (row >= 0 && row < parts.size() && parts.get(row).kind == CraneRigLayout.HOIST) {
 					ropes(row).addAll(CraneRopeLeg.loadAll(t.getList("Legs", Tag.TAG_COMPOUND)));
 				}
+			}
+			glue.clear();
+			ListTag g = compound.contains(NBT_GLUE, Tag.TAG_LIST) ? compound.getList(NBT_GLUE, Tag.TAG_COMPOUND) : new ListTag();
+			for (int k = 0; k < g.size(); k++) {
+				CompoundTag t = g.getCompound(k);
+				glue.add(new net.minecraft.world.phys.AABB(t.getDouble("X0"), t.getDouble("Y0"), t.getDouble("Z0"),
+						t.getDouble("X1"), t.getDouble("Y1"), t.getDouble("Z1")));
 			}
 		}
 		if (!assembled) {

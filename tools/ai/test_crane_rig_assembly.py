@@ -54,10 +54,20 @@ check("search.removeBlocksFromWorld" not in ASM and "search.startMoving" not in 
 check("catch (AssemblyException e) {\n\t\t\treturn failed(base, e.component," in asm and "return new Outcome(null, message);" in ASM, "Create's own failures go to the player as they are")
 # ---- order: layout before any world change; capture all, glue, remove all, discard glue, spawn ----
 check(ordered(asm, "CraneRigLayout.layout(", "if (r.error != CraneRigLayout.OK) {", "level.setBlock(", "c.fillFromWorld(",
-              "SuperGlueEntity.isGlued(level, p, d, glue);", "c.addGlue(g.getBoundingBox());",
+              "SuperGlueEntity.isGlued(level, p, d, glue);", "glueBoxes.add(g.getBoundingBox().move(-base.getX(), -base.getY(), -base.getZ()));",
               "c.removeBlocksFromWorld(level, BlockPos.ZERO);", "g.discard();", "level.addFreshEntity(e);"),
       "layout (errors leave the world untouched) -> turn reversed booms -> every part captures -> glue -> every part removes -> glue discarded -> parts spawned")
-check("for (CranePartContraption c : cons) {\n\t\t\tfor (SuperGlueEntity g : glue) {" in asm, "every glue box goes to every part (Create trims it)")
+# 11-04 flip (in game: assembled once, then "joint ... empty" at the luff hinge - Create's removeBlocksFromWorld trims each
+# part's glue to its own blocks and drops boxes <= 1.01, so glue across every joint was gone after one disassembly)
+check("List.copyOf(glueBoxes)" in asm and "for (CranePartContraption c : cons) {\n\t\t\tfor (SuperGlueEntity g : glue) {" not in asm,
+      "the crane's glue as built goes to the base, not into the parts")
+dis = body(ASM, "public static Outcome disassemble(")
+check(0 <= dis.find("e.disassemble();") < dis.find("for (AABB g : glue) {")
+      and "CraneRigKinematics.restBox(facing.get3DDataValue(), slew," in dis and "level.addFreshEntity(new SuperGlueEntity(level, new AABB(" in dis,
+      "disassembly: the parts first, then the crane's glue as built, turned with the crane (restBox)")
+check('NBT_GLUE = "CraneRigGlue"' in BE and "compound.put(NBT_GLUE, g);" in BE and "compound.contains(NBT_GLUE, Tag.TAG_LIST)" in BE
+      and "glue.clear();\n\t\t\tglue.addAll(o.glue());" in BE and BE.count("boundNow(), false, glue)") == 1 and BE.count("boundNow(), true, glue);") == 1,
+      "the base keeps the glue (new key CraneRigGlue, server save only), takes it on assembly, hands it to both disassembly paths")
 check("e.setOwner(base);" in asm and "CraneRigMath.IDENTITY" in asm, "parts spawned owned by the base, at rest")
 check("2 | 16" in asm and "TelescopicBoomBlock.TIP" in asm, "reversed booms rewritten without neighbour shape updates")
 cl = body(ASM, "static CraneRigLayout.Node classify(")
@@ -74,7 +84,7 @@ check("for (int i = present.length - 1; i >= 0; i--) {" in dis and "e.disassembl
       and "e.snapPose(new Vec3(base.getX() + a[0], base.getY() + a[1], base.getZ() + a[2]), rest[i].q);" in dis,
       "deepest part first, in the disassembly pose (RIG-2: slew snapped to a quarter, other joints 0)")
 rm = body(BE, "public void remove()")
-check("super.remove();" in rm and "CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true);" in rm
+check("super.remove();" in rm and "CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true, glue);" in rm
       and "onChunkUnloaded" not in BE, "base broken -> parts back into the world; chunk unload does nothing")
 tk = body(BE, "public void tick()")
 check("super.tick();" in tk and ordered(tk, "s.step();", "CraneRigKinematics.solve(facing().get3DDataValue(), rows, s.values());",
@@ -91,8 +101,8 @@ check("compound.putLong(NBT_OWNER, owner.asLong());" in PART and 'NBT_OWNER = "C
 sp = body(PART, "public void setPose(")
 check("moved > 1.0e-6" in sp, "RIG-0 fix: an unchanged pose no longer dirties the entity data")
 check("public boolean fillFromWorld(Level level, BlockPos anchor, Iterable<BlockPos> worldPositions)" in CON
-      and "capture(level, at)" in body(CON, "public boolean fillFromWorld(") and "superglue.add(" in body(CON, "public void addGlue("),
-      "each part captures its own blocks; glue boxes moved into the part's frame")
+      and "capture(level, at)" in body(CON, "public boolean fillFromWorld(") and "addGlue" not in CON + ASM and "superglue" not in CON,
+      "each part captures its own blocks; 11-04 flip: the parts carry no glue (Create cut it at every joint on the way back)")
 check('"CraneRigParts"' in BE and '"CraneRigAssembled"' in BE and 't.putUUID("Id", id);' in ROW, "part table saved")
 # ---- block / registry / assets ----
 decl = BLOCK.split("public class", 1)[1].split("{", 1)[0]
