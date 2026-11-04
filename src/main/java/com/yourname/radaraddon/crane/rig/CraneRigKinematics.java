@@ -147,6 +147,28 @@ public final class CraneRigKinematics {
 		return p;
 	}
 
+	/**
+	 * 11-04 glue fix: a glue box of the crane as built ({x0, y0, z0, x1, y1, z1}, relative to the base block's corner) in
+	 * the disassembly pose - turned with the whole crane by the snapped slew about the base's axis through the base
+	 * block's centre (the root part's pivot lies on that axis, restPose); corners rounded to 1e-6.
+	 */
+	public static double[] restBox(int baseFacing, double slew, double[] box) {
+		int[] n = DIR[baseFacing];
+		double[] q = CraneRigMath.axisAngle(n[0], n[1], n[2], snapSlew(slew));
+		double[] lo = {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY};
+		double[] hi = {Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY};
+		for (int c = 0; c < 8; c++) {
+			double[] v = CraneRigMath.rotate(q, box[(c & 1) == 0 ? 0 : 3] - 0.5, box[(c & 2) == 0 ? 1 : 4] - 0.5,
+					box[(c & 4) == 0 ? 2 : 5] - 0.5);
+			for (int k = 0; k < 3; k++) {
+				double x = Math.round((v[k] + 0.5) * 1.0e6) / 1.0e6;
+				lo[k] = Math.min(lo[k], x);
+				hi[k] = Math.max(hi[k], x);
+			}
+		}
+		return new double[] {lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]};
+	}
+
 	/** Nearest whole quarter turn (degrees). */
 	public static double snapSlew(double deg) {
 		return Double.isFinite(deg) ? 90.0 * Math.round(deg / 90.0) : 0.0;

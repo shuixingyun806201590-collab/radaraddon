@@ -159,7 +159,7 @@ public class KinHarness {
         for (int i = 0; i < rows.length; i++) r1 &= near(rest[i].anchor, new double[] {rows[i].pivot[0], rows[i].pivot[1], rows[i].pivot[2]}, 1e-9) && qnear(rest[i].q, CraneRigMath.IDENTITY);
         ok(r1, "1. all joints 0: every anchor = its pivot, identity");
         // 2. slew and the disassembly pose, every base facing
-        int cases = 0, badBlocks = 0, badQ = 0, badInt = 0, badHook = 0, overlap = 0, hooks = 0;
+        int cases = 0, badBlocks = 0, badQ = 0, badInt = 0, badHook = 0, overlap = 0, hooks = 0, badGlue = 0, glueCells = 0;
         for (int f = 0; f < 6; f++) {
             Result rf = lay(f, 0);
             if (rf.error != OK) { ok(false, "2. layout on facing " + f + " error " + rf.error); continue; }
@@ -185,6 +185,12 @@ public class KinHarness {
                         double[] want = {seed[0] + w[0], seed[1] + w[1], seed[2] + w[2]};
                         if (!near(got, want, 1e-6)) { if (rr[i].kind == HOIST) badHook++; else badBlocks++; }
                         cells.add(List.of(Math.round(got[0]), Math.round(got[1]), Math.round(got[2])));
+                        // 11-04 glue fix: a glue box over this block as built comes back over the block's rest cell
+                        double[] gb = CraneRigKinematics.restBox(f, slew, new double[] {c[0], c[1], c[2], c[0] + 1, c[1] + 1, c[2] + 1});
+                        double[] cell = {Math.round(got[0]), Math.round(got[1]), Math.round(got[2])};
+                        glueCells++;
+                        if (!near(new double[] {gb[0], gb[1], gb[2]}, cell, 1e-6)
+                                || !near(new double[] {gb[3], gb[4], gb[5]}, new double[] {cell[0] + 1, cell[1] + 1, cell[2] + 1}, 1e-6)) badGlue++;
                         count++;
                     }
                 }
@@ -194,6 +200,7 @@ public class KinHarness {
         ok(cases >= 6 * 4 * 3 && badBlocks == 0, "2. disassembly pose: every block = the original turned k quarters about the base axis (" + badBlocks + " off)");
         ok(hooks >= 8 && badHook == 0, "2. disassembly pose: the hook turned with the crane as one rigid body, every base facing (" + badHook + " off, " + hooks + " hooks)");
         ok(overlap == 0, "2. disassembly pose: no two blocks of the crane in one cell (" + overlap + " poses)");
+        ok(glueCells > 100 && badGlue == 0, "2. glue put back (restBox) over the same cells as the blocks, every facing and slew (" + badGlue + " of " + glueCells + " off)");
         ok(badQ == 0, "2. disassembly pose: every part a single-axis quarter turn (" + badQ + " refused)");
         ok(badInt == 0, "2. disassembly pose: snapped slew, anchors already whole blocks before rounding (" + badInt + ")");
         // 3. luff: pin fixed, up raises the boom for every hinge heading, default limits
@@ -327,6 +334,10 @@ public class KinHarness {
 """
 
 MUTATIONS = [
+    ("glue turned about the base corner, not its centre",
+     ("crane/rig/CraneRigKinematics.java", "double x = Math.round((v[k] + 0.5) * 1.0e6) / 1.0e6;", "double x = Math.round((v[k] + 0.5 - 0.5) * 1.0e6) / 1.0e6;")),
+    ("glue not turned with the slew",
+     ("crane/rig/CraneRigKinematics.java", "double[] q = CraneRigMath.axisAngle(n[0], n[1], n[2], snapSlew(slew));", "double[] q = CraneRigMath.IDENTITY;")),
     ("luff composed the wrong way",
      ("crane/rig/CraneRigKinematics.java", "CraneRigMath.mul(p.q, CraneRigMath.axisAngle(e[0], e[1], e[2], r.up * val))",
       "CraneRigMath.mul(CraneRigMath.axisAngle(e[0], e[1], e[2], r.up * val), p.q)")),

@@ -17,7 +17,7 @@
 
 ## 不变量（改代码不能破坏）
 1. **姿态**（RIG-0）：`anchor` = 转心格中心 − 0.5；`q` = 局部 → 世界、绕转心中心；碰撞、渲染、`applyRotation` 同一来源；只有单轴整 90° 才放拆回。
-2. **组装**（RIG-1）：搜索结构只取方块集，永不 `removeBlocksFromWorld` / `startMoving`；全部部件先捕获，再逐个移除；每个胶框喂给每个部件，由 Create 裁剪；胶实体最后丢弃；切分出错时世界不动。自己填部件结构时，第一次 `addBlock` 之前先 `bounds = new AABB(BlockPos.ZERO)`（Create 构造器不初始化 `bounds`，它自己的搜索才设；`addBlock` 会扩它）。组装 / 拆回抛异常时回转座记 ERROR 全栈并报失败，不让方块实体 tick 把服务器带崩（根因照样要修）。
+2. **组装**（RIG-1）：搜索结构只取方块集，永不 `removeBlocksFromWorld` / `startMoving`；全部部件先捕获，再逐个移除；胶不进部件，整台的胶框（相对回转座）由回转座存档 `CraneRigGlue`，拆回时部件放完再按回转快照转好放回（`restBox`）；胶实体最后丢弃；切分出错时世界不动。自己填部件结构时，第一次 `addBlock` 之前先 `bounds = new AABB(BlockPos.ZERO)`（Create 构造器不初始化 `bounds`，它自己的搜索才设；`addBlock` 会扩它）。组装 / 拆回抛异常时回转座记 ERROR 全栈并报失败，不让方块实体 tick 把服务器带崩（根因照样要修）。
 3. **伺服与同步**（RIG-2）：服务端唯一权威；客户端跑同一伺服，不乘 Create 速度系数，只在新包时比较，偏差超过 max(12° / 0.25 格, 速度 × 0.3 s) 才取服务端值；关节表走回转座自己的更新包，只在命令、动中每 40 tick、停下、组装、拆回时发；客户端 120 tick 收不到包就停步。
 4. **拆回**（RIG-2）：整台刚体绕回转座轴转到最近 90°，吊钩也一样（不按铅垂放）；用 `snapPose` 同时写上一刻姿态，Create 搬人用的是它。
 5. **驱动**（RIG-3）：`CraneRigDrive.apply` 幂等，同一转速不再下令；转向与同轴机械轴承一致（朝负方向的回转座取反）；传动控制座不向回转座送轴。
@@ -30,6 +30,7 @@
 - 旧嵌套架构下逐级修补（LIFT-1～3、FIX-1～3）：问题出在结构本身，修一处冒一处。
 - 堵转时改目标（旧 TK-005 做法）：与 RIG-3 幂等驱动冲突。
 - 按运动方向四舍五入判前沿：变幅时方向斜，会看错格、探不到方块前角（RIG-4 审查 1）。
+- 把整台的胶喂给每个部件、让 Create 裁剪：`removeBlocksFromWorld` 把每个部件的胶缩到它自己的方块、丢掉 ≤1.01 的框，关节两边的胶拆回后就断了，第二次组装停在变幅铰座（11-04 实机）。
 - 侧面直接读邻格 `getSpeed()`：离合器断开仍读满速、反转齿轮箱贴面不反向（RIG-6 审查 1）。
 - 四面都当 Create 真轴：并成一个网络，四根轴转速不同 Create 直接崩方块。
 - 拆回按世界正下方放吊钩：墙装回转座转过后吊钩会落进臂里被打掉（RIG-2 审查 1）。
@@ -42,3 +43,4 @@
 
 ## 复发记录
 - 2026-11-04 实机（构建 7868a6f90，RIG-6 正面红石）：`[crane-rig] assemble ... redstone on` 后崩服，`Contraption.addBlock:644` "this.bounds is null"，栈 `CranePartContraption.fillFromWorld:96` ← `CraneRigAssembler.assemble:108`。根因：`fillFromWorld` / `fillBox` 没先初始化 `bounds`（RIG-0/1 起就有，此前组装从没真正走到 `addBlock`）。修：两处先设 `bounds`；`toggle` 兜住异常记 ERROR。回归：`test_crane_rig.py`、`test_crane_rig_assembly.py` 新增 3 条，旧代码上 3 条失败。
+- 2026-11-04 实机：组装成功一次、拆回后再组装一直报"关节 4, 73, -1108 前面是空的"（变幅铰座），方块都在。根因：胶喂给每个部件，Create 拆回时按部件裁剪，跨关节的胶没了，搜索到铰座就停。修：胶由回转座保存、拆回后整框放回。回归：`test_crane_rig_assembly` 4 条、`test_crane_rig_kinematics`（胶框与方块同格 + 2 个变异），旧代码上失败。
