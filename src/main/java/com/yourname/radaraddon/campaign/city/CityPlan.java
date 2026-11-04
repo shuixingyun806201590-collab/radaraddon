@@ -35,6 +35,9 @@ public final class CityPlan {
     /** CITY-5 naval base: dry dock basin cells, slipway deck cells, breakwater cells; the dock floor and quay level (MIN_VALUE: no base). */
     public final java.util.Set<Long> dock = new java.util.LinkedHashSet<>(), slipway = new java.util.LinkedHashSet<>(), breakwater = new java.util.LinkedHashSet<>();
     public int dockFloor = Integer.MIN_VALUE, navalLevel = Integer.MIN_VALUE;
+    /** CITY-20 (user 11-04 "希望港口能更大一点"): the commercial pier's deck (stem and T-head), the naval base's own pier, its
+     *  mooring quays out in the roads. */
+    public final java.util.Set<Long> pier = new java.util.HashSet<>(), navalPier = new java.util.HashSet<>(), moorings = new java.util.HashSet<>();
     public final List<String> log = new ArrayList<>();
 
     public CityPlan(int cx, int cz, int radius) {

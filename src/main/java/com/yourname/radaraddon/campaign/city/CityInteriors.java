@@ -34,7 +34,14 @@ public final class CityInteriors {
         if (b == null || b.equals(CityPlan.AIR)) return true;
         int i = b.indexOf('[');
         String id = i < 0 ? b : b.substring(0, i);
-        return id.endsWith("_carpet") || id.endsWith("_door") || id.endsWith("torch") || id.endsWith("_pressure_plate") || (id.endsWith("lantern") && b.contains("hanging=true"));
+        if (id.endsWith("_carpet") || id.endsWith("_door") || id.endsWith("torch") || id.endsWith("_pressure_plate") || (id.endsWith("lantern") && b.contains("hanging=true"))) return true;
+        // CITY-20: what a foot goes through as the checks count it - crops in a garden, flowers, grass (a back door over a
+        // vegetable bed two below its threshold was left open: the wheat stood for ground)
+        return id.endsWith("wheat") || id.endsWith("carrots") || id.endsWith("potatoes") || id.endsWith("beetroots") || id.endsWith("sapling")
+                || id.equals("minecraft:grass") || id.endsWith("fern") || id.endsWith("vine") || id.endsWith("ladder") || id.endsWith("_sign") || id.endsWith("_banner")
+                || id.endsWith("_button") || id.endsWith("lever") || id.contains("rail") || id.endsWith("dandelion") || id.endsWith("poppy") || id.endsWith("orchid")
+                || id.endsWith("allium") || id.endsWith("azure_bluet") || (id.endsWith("tulip") && !id.contains("potted")) || id.endsWith("oxeye_daisy") || id.endsWith("cornflower")
+                || id.endsWith("lily_of_the_valley");
     }
 
     static boolean solid(String b) {
