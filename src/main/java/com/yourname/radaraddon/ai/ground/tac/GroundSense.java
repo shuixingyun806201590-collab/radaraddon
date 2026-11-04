@@ -46,6 +46,16 @@ public final class GroundSense {
 			GroundSightBudget budget) {
 		senseTicks++;
 		m.lastSenseTick = now;
+		// GV-18: how fast a tracked gun fires (its report / flash within hearGun): the planner breaks contact early only against one that
+		// out-fires us
+		for (int i = 0; i < n; i++) {
+			GroundObs o = obs[i];
+			if (o == null || o.id == 0 || o.firedTick == Long.MIN_VALUE) continue;
+			GroundTrack t = m.track(o.id);
+			if (t == null || o.firedTick == t.lastFiredTick || Math.hypot(o.x - ex, o.z - ez) > rules.hearGun) continue;
+			if (t.lastFiredTick != Long.MIN_VALUE) t.fireGap = o.firedTick - t.lastFiredTick;
+			t.lastFiredTick = o.firedTick;
+		}
 		if (rules.vision) {
 			vision(m, now, ex, ey, ez, hullHeading, gunHeading, obs, n, sight, budget);
 		} else {

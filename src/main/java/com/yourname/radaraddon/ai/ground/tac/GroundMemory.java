@@ -44,6 +44,8 @@ public final class GroundMemory {
 	public long weaveTick = Long.MIN_VALUE;
 	/** GV-18: since when the line of sight to where target {@code emptyTarget} should be is clear and it is not seen (−1 = not). */
 	public long emptySince = -1, emptyTarget;
+	/** GV-18: tick of the previous hit taken and the last tick two hits came within outgunTicks (Long.MIN_VALUE = never). */
+	public long hitPrevTick = Long.MIN_VALUE, outgunTick = Long.MIN_VALUE;
 	/** Last tick the planner ran, and the fire-position search count (report). */
 	public long lastPlanTick = -1;
 	public int scoots, firePosSearches, shots;

@@ -182,6 +182,13 @@ public final class GroundTacRules {
 	public double breakHp = 0.45, breakSpeed = 12.0;
 	/** Under {@code breakHp} the hull fights again only from a hull-down spot; under this it stays in cover (gun on the threat). */
 	public double reengageHp = 0.3;
+	/**
+	 * GV-18: the same thresholds in a proven even exchange (the target's last two shots at least {@code outgunTicks} apart and no two hits
+	 * within that in the last {@code outgunMemory} ticks) — NaN = breakHp / reengageHp. Outgunned or not known yet keeps the GV-11 values
+	 * (bench tac_reverse / tac_break_dry: a gun that fires every 2–3 s, the first hit already under breakHp).
+	 */
+	public double breakHpEven = Double.NaN, reengageHpEven = Double.NaN;
+	public int outgunTicks = 140, outgunMemory = 600;
 	public double[] breakRadii = {10.0, 15.0, 20.0, 35.0, 50.0, 70.0};
 	public int breakBearings = 12, breakHold = 200, breakTimeout = 900;
 	/**

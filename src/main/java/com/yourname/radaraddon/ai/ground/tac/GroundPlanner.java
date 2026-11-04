@@ -132,7 +132,7 @@ public final class GroundPlanner {
 			m.fireGate = "";
 		}
 		if (crew(p, m, o, sight, drv, t, visible, prevPlan, now)) return;
-		if (p.hp < rules.reengageHp) {
+		if (p.hp < reengageHpNow(m, t, now)) {
 			// GV-11: too hurt to fight again: stay in cover, gun on the threat
 			hide(m, o, now, "重伤，隐蔽待机，目标 " + Math.round(r) + " m");
 			return;
@@ -276,7 +276,7 @@ public final class GroundPlanner {
 			m.firePosSearches++;
 			lastSearchTick = now;
 			// GV-11: a badly hurt hull only fights again from a hull-down spot
-			firePos.requireHullDown = p.hp < rules.breakHp;
+			firePos.requireHullDown = p.hp < breakHpNow(m, t, now);
 			firePos.unreach = m;
 			firePos.now = now;
 			lastSearchX = p.x;
@@ -305,7 +305,7 @@ public final class GroundPlanner {
 				setGoal(m, o, centreX, centreZ, p);
 				o.speedCap = rules.engageSpeed * 1.5;
 				return;
-			} else if (p.hp < rules.breakHp) {
+			} else if (p.hp < breakHpNow(m, t, now)) {
 				// GV-11: badly hurt and no hull-down spot: stay where the threat cannot see us, gun on it
 				hide(m, o, now, "受伤，等车体掩蔽射击位再战，目标 " + Math.round(r) + " m");
 				return;
@@ -353,7 +353,7 @@ public final class GroundPlanner {
 				return;
 			}
 		}
-		if (!m.hasFirePos() && p.hp < rules.breakHp) {
+		if (!m.hasFirePos() && p.hp < breakHpNow(m, t, now)) {
 			hide(m, o, now, "受伤，等车体掩蔽射击位再战，目标 " + Math.round(r) + " m");
 			return;
 		}
@@ -455,6 +455,29 @@ public final class GroundPlanner {
 	}
 
 	/**
+	 * GV-18: outgunned = two hits within outgunTicks in the last outgunMemory ticks, or the threat ({@code t}) fires faster than that (its
+	 * last two shots heard / seen), or we do not know yet (no target, fewer than two of its shots seen): only a proven even exchange is not.
+	 */
+	private boolean outgunned(GroundMemory m, GroundTrack t, long now) {
+		if (m.outgunTick != Long.MIN_VALUE && now - m.outgunTick <= rules.outgunMemory) return true;
+		return t == null || t.fireGap < rules.outgunTicks;
+	}
+
+	/**
+	 * GV-18 (user 11-04 "两边就纯蹲坑"): health under which a hull breaks contact, fights only from hull-down spots and hides without one —
+	 * {@code breakHp} when outgunned (the GV-11 gun that out-ranges and out-fires us: withdraw or die), {@code breakHpEven} in an even
+	 * exchange (two T-72s at 7.5 s: both withdrew at 25 % and the fight stood still; NaN = breakHp).
+	 */
+	private double breakHpNow(GroundMemory m, GroundTrack t, long now) {
+		return Double.isNaN(rules.breakHpEven) || outgunned(m, t, now) ? rules.breakHp : rules.breakHpEven;
+	}
+
+	/** GV-18: the same split for {@code reengageHp} (too hurt to fight again: stay in cover) — {@code reengageHpEven} in an even exchange. */
+	private double reengageHpNow(GroundMemory m, GroundTrack t, long now) {
+		return Double.isNaN(rules.reengageHpEven) || outgunned(m, t, now) ? rules.reengageHp : rules.reengageHpEven;
+	}
+
+	/**
 	 * GV-11 crew reactions; true when they took the movement (REPAIR / HOLD / BREAK). {@code t} = the target ({@link #tp} predicted) or
 	 * null; {@code visible} = own line of sight to it.
 	 */
@@ -464,6 +487,9 @@ public final class GroundPlanner {
 		if (newHit) {
 			m.lastHitSeen = p.hitTick;
 			m.hitsTaken++;
+			// GV-18: two hits within outgunTicks = the other side fires faster than we can (a gun we cannot outshoot, two hulls on us)
+			if (m.hitPrevTick != Long.MIN_VALUE && p.hitTick - m.hitPrevTick < rules.outgunTicks) m.outgunTick = now;
+			m.hitPrevTick = p.hitTick;
 		}
 		boolean underFire = hitKnown && now - p.hitTick <= rules.underFireTicks;
 		// the threat: the target, else (under fire) the unseen gun along the hit bearing
@@ -506,7 +532,7 @@ public final class GroundPlanner {
 		// smoke
 		int smokeLeft = rules.smokeCharges - m.smokeUsed;
 		boolean cooled = m.lastSmokeTick == Long.MIN_VALUE || now - m.lastSmokeTick >= rules.smokeCooldown;
-		boolean breakNow = threat && underFire && p.hp < rules.breakHp && !p.immobile;
+		boolean breakNow = threat && underFire && p.hp < breakHpNow(m, t, now) && !p.immobile;
 		boolean openHit = newHit && t != null && !m.firePosHullDown && !p.immobile && !breakNow;
 		// the screen thrown for the withdrawal dies (the mod's cloud lives 16 s) before the hull is in cover: another salvo
 		boolean screenDying = m.lastSmokeTick != Long.MIN_VALUE && now - m.lastSmokeTick >= rules.smokeDelay + rules.smokeLife - rules.smokeRenew;

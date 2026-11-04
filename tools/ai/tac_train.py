@@ -87,6 +87,13 @@ SWEEP_M2 = [("baseline", ""), ("b0.2", "breakHp=0.2"), ("b0.3", "breakHp=0.3"), 
             ("b0.2 s80 f8 l60", "breakHp=0.2;scootApproachMax=80;fireMin=8;lostAfter=60")]
 
 
+# GV-18 第三轮：breakHp 0.2 打破 GV-11 脱离（对面射得更快时要撤）→ 改成只在"势均力敌"时不撤（breakHpEven / reengageHpEven）；
+# 在此组合（B3）上加"视线对着认定位置却没看见就去搜"（emptyLook）与"只听到的目标等多久"（cueLost）
+B3 = "breakHpEven=0.2;reengageHpEven=0.2;scootApproachMax=80;fireMin=8;lostAfter=60"
+SWEEP_M3 = [("baseline", ""), ("even0.2", "breakHpEven=0.2;reengageHpEven=0.2"), ("B3", B3), ("B3 e100", B3 + ";emptyLook=100"),
+            ("B3 e200", B3 + ";emptyLook=200"), ("B3 c400", B3 + ";cueLost=400"), ("B3 e100 c400", B3 + ";emptyLook=100;cueLost=400")]
+
+
 def compile_bench(folder: Path):
     stub = folder / "stub/net/minecraft/world/phys"
     stub.mkdir(parents=True, exist_ok=True)
@@ -197,11 +204,11 @@ def main(argv=None) -> int:
     ap.add_argument("--jobs", type=int, default=2, help="同时跑几组（每组台架自己按核数并行场景）")
     ap.add_argument("--seeds", type=int, default=3, choices=(3, 9), help="每种对战的敌炮手种子数（9 = 54 场）")
     ap.add_argument("--detail", action="store_true", help="另列每组每场的胜负")
-    ap.add_argument("--sweep", choices=("v1", "v2", "v3", "v4", "v5", "v6", "m1", "m2"), default="v1", help="内置扫描表（m* = GV-18 AI 对 AI）")
+    ap.add_argument("--sweep", choices=("v1", "v2", "v3", "v4", "v5", "v6", "m1", "m2", "m3"), default="v1", help="内置扫描表（m* = GV-18 AI 对 AI）")
     ap.add_argument("--mirror", action="store_true", help="GV-18：AI 对 AI 对战（54 场 × 两种对局）")
     a = ap.parse_args(argv)
     sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else {"v1": SWEEP, "v2": SWEEP2, "v3": SWEEP3, "v4": SWEEP4, "v5": SWEEP5, "v6": SWEEP6,
-                                                                          "m1": SWEEP_M1, "m2": SWEEP_M2}[a.sweep]
+                                                                          "m1": SWEEP_M1, "m2": SWEEP_M2, "m3": SWEEP_M3}[a.sweep]
     if a.mirror or a.sweep.startswith("m"):
         return main_mirror(sweep, a)
     scen = DUELS9 if a.seeds == 9 else DUELS

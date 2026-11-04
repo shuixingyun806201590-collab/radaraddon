@@ -29,10 +29,14 @@ public final class GroundTrack {
 	 * (approximate: drive / look there, never fire), and the last tick its candidate was in this vehicle's feed (sense bookkeeping).
 	 */
 	public long seenTick = Long.MIN_VALUE;
+	/** GV-18: its last shot heard / seen (the candidate's firedTick) and the gap to the one before (ticks; −1 = not two yet). */
+	public long lastFiredTick = Long.MIN_VALUE, fireGap = -1;
 	public boolean heard;
 	public long obsTick = Long.MIN_VALUE;
 
 	public void clear() {
+		lastFiredTick = Long.MIN_VALUE;
+		fireGap = -1;
 		fixVisible = false;
 		seenTick = Long.MIN_VALUE;
 		heard = false;
