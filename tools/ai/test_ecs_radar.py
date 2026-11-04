@@ -233,6 +233,13 @@ public class EcsHarness {
   invalid=bytes.clone();invalid[40]=(byte)255;rejected(invalid,"invalid state");
   // Header fields have fixed lengths except the four-byte callsign and single-byte counts.
   int countOffset=40+1+1+8+1+4+24+8;invalid=bytes.clone();invalid[countOffset]=65;rejected(invalid,"oversized list");
+  // 11-04 disconnect "Invalid ECS frame": the 手动 key sends ApsMode.MANUAL (3) and an L-band antenna reaches 5500
+  for(ApsMode m:ApsMode.values()){FriendlyByteBuf o2=new FriendlyByteBuf();MissileWarningDataPacket.encode(new MissileWarningDataPacket(BlockPos.ZERO,p,List.of(tr),1000,m.ordinal()|0x40,8,2,true,EcsSensorState.ACTIVE,dish,"TEST",p,900,36),o2);
+   check((MissileWarningDataPacket.decode(new FriendlyByteBuf(o2.bytes())).apsMode&7)==m.ordinal(),"every ApsMode decodes ("+m+")");}
+  {FriendlyByteBuf o3=new FriendlyByteBuf();MissileWarningDataPacket.encode(new MissileWarningDataPacket(BlockPos.ZERO,p,List.of(tr),1000,2,8,2,true,EcsSensorState.ACTIVE,dish,"TEST",p,5500,36),o3);
+   check(MissileWarningDataPacket.decode(new FriendlyByteBuf(o3.bytes())).effectiveRange==MissileWarningDataPacket.MAX_RANGE,"5500-block antenna clamped on encode, not a disconnect");}
+  {FriendlyByteBuf o4=new FriendlyByteBuf();MissileWarningDataPacket.encode(new MissileWarningDataPacket(BlockPos.ZERO,p,List.of(tr),1000,ApsMode.values().length,8,2,true,EcsSensorState.ACTIVE,dish,"TEST",p,900,36),o4);
+   rejected(o4.bytes(),"unknown mode still rejected");}
   for(int[] wh:new int[][]{{320,240},{460,320},{640,360},{854,480},{1229,771},{1920,1080}}){var a=EcsLayout.fit(wh[0],wh[1]);check(a.x()>=0&&a.y()>=0&&a.x()+a.w()<=wh[0]&&a.y()+a.h()<=wh[1],"layout contained");check(a.bodyY()+a.bodyH()<=a.row1()&&a.row2()+EcsLayout.KEY_H<=a.y()+a.h(),"body never overlaps controls (ECS-2 14 px soft keys)");}
   System.out.println("PASS ECS "+checks+" assertions (actual console, memory, link, visibility, codec, layout; game boundaries are fixtures)");
  }
