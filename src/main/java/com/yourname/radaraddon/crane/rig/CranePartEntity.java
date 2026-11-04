@@ -34,7 +34,7 @@ import org.joml.Quaternionf;
  */
 public class CranePartEntity extends AbstractContraptionEntity {
 
-	static final String NBT_ROT = "CraneRot", NBT_SPIKE = "CraneSpike";
+	static final String NBT_ROT = "CraneRot", NBT_SPIKE = "CraneSpike", NBT_OWNER = "CraneRigOwner";
 	/** Server: pose written to entity data at least this often (ticks), and at once on a jump over RESYNC_DEG. */
 	static final int DATA_EVERY = 10;
 	static final double RESYNC_DEG = 2.0;
@@ -59,6 +59,9 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	/** RIG-0 spike parameters (null: not a spike part). */
 	@Nullable
 	CraneRigSpike.Params spike;
+	/** RIG-1: the crane base that owns this part (null: none). Saved and in the spawn data. */
+	@Nullable
+	private BlockPos owner;
 
 	public CranePartEntity(EntityType<?> type, Level level) {
 		super(type, level);
@@ -93,7 +96,9 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		rotationState = null;
 		Level level = level();
 		if (level != null && !level.isClientSide()) {
-			if (++dataAge >= DATA_EVERY || dataRot == null || angleBetween(dataRot, rot) > RESYNC_DEG) {
+			// only a changed pose dirties the entity data (RIG-1 review 8): every DATA_EVERY ticks, at once on a jump
+			double moved = dataRot == null ? Double.MAX_VALUE : angleBetween(dataRot, rot);
+			if (moved > 1.0e-6 && (++dataAge >= DATA_EVERY || moved > RESYNC_DEG || dataRot == null)) {
 				dataAge = 0;
 				dataRot = rot.clone();
 				entityData.set(ROT, toJoml(rot));
@@ -139,7 +144,39 @@ public class CranePartEntity extends AbstractContraptionEntity {
 			rotationState = null;
 		}
 		owned = false;
+		claimOwner();
 		tickActors();
+	}
+
+	/** RIG-1: owned by the crane base at {@code pos}. */
+	public void setOwner(@Nullable BlockPos pos) {
+		owner = pos == null ? null : pos.immutable();
+	}
+
+	@Nullable
+	public BlockPos owner() {
+		return owner;
+	}
+
+	/**
+	 * RIG-1, both sides, every tick (as Create's controlled structures find their bearing): the owner's block entity is
+	 * asked to take this part. Its chunk loaded but no crane base there (or one that does not list this part): an orphan -
+	 * the server puts its blocks back at rest instead of dropping them.
+	 */
+	private void claimOwner() {
+		Level level = level();
+		if (owner == null || level == null || !level.isLoaded(owner)) {
+			return;
+		}
+		if (level.getBlockEntity(owner) instanceof CraneBaseBlockEntity base && base.bind(this)) {
+			return;
+		}
+		if (!level.isClientSide() && isAlive()) {
+			CraneRigSpike.warnOnce("orphan crane part " + getId() + " (owner " + owner.toShortString() + "): put back");
+			setPose(getAnchorVec(), CraneRigMath.IDENTITY);
+			owner = null;
+			disassemble();
+		}
 	}
 
 	@Override
@@ -247,6 +284,9 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		if (spike != null) {
 			compound.put(NBT_SPIKE, spike.save());
 		}
+		if (owner != null) {
+			compound.putLong(NBT_OWNER, owner.asLong());
+		}
 	}
 
 	@Override
@@ -259,6 +299,7 @@ public class CranePartEntity extends AbstractContraptionEntity {
 			rotationState = null;
 		}
 		spike = compound.contains(NBT_SPIKE, Tag.TAG_COMPOUND) ? CraneRigSpike.Params.load(compound.getCompound(NBT_SPIKE)) : null;
+		owner = compound.contains(NBT_OWNER, Tag.TAG_LONG) ? BlockPos.of(compound.getLong(NBT_OWNER)) : null;
 	}
 
 	@Override

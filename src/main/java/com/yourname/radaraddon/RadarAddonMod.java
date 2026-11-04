@@ -776,6 +776,21 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   /** RIG-1 (PL-013 flat crane): crane base (吊机回转座) - assembles a freely built crane into parts. */
+   public static final RegistryObject<Block> CRANE_BASE = BLOCKS.register(
+      "crane_base", com.yourname.radaraddon.crane.rig.CraneBaseBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_BASE_ITEM = ITEMS.register(
+      "crane_base", () -> new BlockItem((Block)CRANE_BASE.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity>> CRANE_BASE_BE = BLOCK_ENTITIES.register(
+      "crane_base",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity(RadarAddonMod.CRANE_BASE_BE.get(), pos, state),
+               new Block[]{(Block)CRANE_BASE.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<MenuType<OrdinanceTankMenu>> ORDINANCE_TANK_MENU = MENUS.register(
       "ordinance_tank", () -> IForgeMenuType.create((windowId, inv, data) -> new OrdinanceTankMenu(windowId, inv, data.readBlockPos()))
    );

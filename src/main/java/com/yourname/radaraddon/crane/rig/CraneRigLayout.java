@@ -18,11 +18,15 @@ import java.util.Set;
  *   <li>Joints and their cut faces (as {@code OrdinanceTelNestOps.cutFace}): a luff hinge its FACING, a telescopic boom
  *       tip (the front-most section) its FACING, a boom head with a hook below it down.</li>
  *   <li>A reversed boom (built before 0a03f46c: the tip faces the joint that carries it) is turned round first.</li>
- *   <li>Joints are cut nearest first (graph distance from the seed): the child part is what is connected to the cell
- *       across the cut face, inside the joint's own part, in the half-space in front of the cut, not through the
- *       joint.</li>
+ *   <li>Joints are cut nearest first (graph distance from the seed; ties by position): the child part is what is
+ *       connected to the cell across the cut face, inside the joint's own part, in the half-space in front of the cut,
+ *       not through the joint.</li>
+ *   <li>Pivots as the old architecture, so the art lines up: base part = the seed; luff part = the hinge itself (its
+ *       pin, TK-005); slide part = the cell in front of the tip; hook part = the cell below the head.</li>
+ *   <li>Known limit (as the old peelInFront): tower blocks in front of a hinge's cut plane that touch the boom go with
+ *       the boom.</li>
  * </ul>
- * Top-level class.
+ * Inner crane bases / ordinance_tel blocks are classified PLAIN by the caller (no second slew level). Top-level class.
  */
 public final class CraneRigLayout {
 	private CraneRigLayout() {}
@@ -34,7 +38,7 @@ public final class CraneRigLayout {
 	/** Longest boom (TelescopicBoomMath.MAX_SECTIONS). */
 	public static final int MAX_SECTIONS = 16;
 
-	public static final int OK = 0, NO_STRUCTURE = 1, EMPTY_JOINT = 2, TOO_MANY_PARTS = 3;
+	public static final int OK = 0, NO_STRUCTURE = 1, EMPTY_JOINT = 2, TOO_MANY_PARTS = 3, JOINT_TAKEN = 4;
 
 	static final int[][] DIR = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
 
@@ -56,7 +60,7 @@ public final class CraneRigLayout {
 		public final int parent;
 		/** ROOT, LUFF, SLIDE or HOIST. */
 		public final int kind;
-		/** The joint block (in the parent), its cut face, and this part's pivot (the cell across the cut). */
+		/** The joint block (in the parent), its cut face, and this part's pivot (luff: the hinge; else the cell across the cut). */
 		public final long joint;
 		public final int cut;
 		public final long pivot;
@@ -79,7 +83,7 @@ public final class CraneRigLayout {
 
 	public static final class Result {
 		public int error = OK;
-		/** EMPTY_JOINT: the joint with nothing in front of its cut face. */
+		/** EMPTY_JOINT / JOINT_TAKEN: the joint with nothing (or another part) in front of its cut face. */
 		public long errorAt;
 		public final List<Part> parts = new ArrayList<>();
 		/** Sections turned round (reversed boom): their new FACING and whether each is now the tip. */
@@ -123,7 +127,7 @@ public final class CraneRigLayout {
 			int owner = partOf.get(j);
 			long start = offset(j, cut, 1);
 			if (!nodes.containsKey(start) || partOf.get(start) != owner) {
-				r.error = EMPTY_JOINT;
+				r.error = nodes.containsKey(start) ? JOINT_TAKEN : EMPTY_JOINT;
 				r.errorAt = j;
 				return r;
 			}
@@ -136,7 +140,7 @@ public final class CraneRigLayout {
 			int kind = jn.kind == HINGE ? LUFF : jn.kind == TIP ? SLIDE : HOIST;
 			int axis = kind == LUFF ? luffAxis(cut) : axisOf(cut);
 			int slide = kind == SLIDE ? sections(nodes, j, jn.facing) : 0;
-			Part part = new Part(idx, owner, kind, j, cut, start, axis, slide);
+			Part part = new Part(idx, owner, kind, j, cut, kind == LUFF ? j : start, axis, slide);
 			r.parts.add(part);
 			for (long p : child) {
 				partOf.put(p, idx);

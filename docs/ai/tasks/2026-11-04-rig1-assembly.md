@@ -155,6 +155,17 @@
 - [ ] 不违反 TK-005 / RIG-0 不变量
 
 ## 6 结果
+- 代码（Opus，`feat/crane-rig`）：
+  - `crane/rig/CraneRigLayout`（按审查改：变幅转心 = 铰座格，新增 `JOINT_TAKEN`）；
+  - `CraneSearchContraption`、`CraneRigAssembler`、`CraneRigPart`、`CraneBaseBlock`、`CraneBaseBlockEntity`；
+  - `CranePartContraption.fillFromWorld` / `addGlue`；`CranePartEntity` 加主人、认领、孤儿拆回，姿态不变时不写实体数据；
+  - 注册方块 / 物品 / 方块实体 `crane_base`，创造标签页；资源：方块状态、物品模型、掉落表、配方；10 条语言键。
+- 离线：
+  - `test_crane_rig_layout` 22 项全过，10 个变异全抓到。变异是：去掉半空间限制、关节远到近、去掉同距离时的坐标排序、反臂不掉头、滑出上限数反、子部件全挂基座、变幅轴取沿臂方向、y 无符号解包、变幅转心取前格、占用报成空；
+  - `test_crane_rig_assembly` 32 项全过（组装顺序、生命周期、注册与资源）；
+  - `test_crane_rig` 34 项全过；`test_log1_server_log` 通过；吊机和转台各旧套件全过。
+- 编译：未跑（容器无游戏库，仅 javac 语法检查），待 Grok 4.7；运行：待验（第 4 段游戏内各项）。
+
 
 ## 7 风险与未知
 - Create 的 `searchMovedStructure` 遇到别的 Create 方块会做特殊处理（轴承、活塞、底盘等会连带别的结构）。吊机上如果放了这些方块，先当普通方块处理，实机观察。

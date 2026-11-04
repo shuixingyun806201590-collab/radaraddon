@@ -75,6 +75,44 @@ public class CranePartContraption extends Contraption {
 	}
 
 	/**
+	 * RIG-1: take the blocks at {@code worldPositions} (block coordinates of {@code level}; a ship's by their shipyard
+	 * positions), anchor = {@code anchor} (the part's pivot; the hinge for a luff part). Each block is captured by this
+	 * part itself (Create rewrites multiblock controller references to this anchor). The caller removes the blocks from
+	 * the world only after every part captured its own. False if nothing was taken.
+	 */
+	public boolean fillFromWorld(Level level, BlockPos anchor, Iterable<BlockPos> worldPositions) {
+		this.anchor = anchor.immutable();
+		getBlocks().clear();
+		presentBlockEntities.clear();
+		for (BlockPos p : worldPositions) {
+			BlockPos at = p.immutable();
+			if (level.getBlockState(at).isAir()) {
+				continue;
+			}
+			Pair<StructureBlockInfo, BlockEntity> captured = capture(level, at);
+			if (captured == null || captured.getLeft() == null) {
+				continue;
+			}
+			addBlock(at, captured);
+		}
+		if (getBlocks().isEmpty()) {
+			return false;
+		}
+		bounds = rotationBounds(getBlocks().keySet());
+		try {
+			startMoving(level);
+		} catch (Throwable t) {
+			CraneRigSpike.warnOnce("crane part startMoving: " + t);
+		}
+		return true;
+	}
+
+	/** RIG-1: a glue box of the whole crane (world AABB); Create trims it to this part's blocks when it removes them. */
+	public void addGlue(AABB worldBox) {
+		superglue.add(worldBox.move(-anchor.getX(), -anchor.getY(), -anchor.getZ()));
+	}
+
+	/**
 	 * A cube around the pivot centre (0.5, 0.5, 0.5) whose half side is the farthest block corner from it: it holds the
 	 * part however it is turned.
 	 */

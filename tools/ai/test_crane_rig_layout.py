@@ -72,8 +72,8 @@ public class LayoutHarness {
         ok(r.error == OK && r.parts.size() == 4, "4 parts (" + sig(r) + ")");
         Part root = r.parts.get(0), luff = kind(r, LUFF), slide = kind(r, SLIDE), hoist = kind(r, HOIST);
         ok(root.kind == ROOT && root.parent == -1 && root.pivot == P(0, 1, 0) && root.axis == 1, "base part: pivot = cell above the base, y axis");
-        ok(luff != null && luff.parent == 0 && luff.joint == P(1, 5, 0) && luff.pivot == P(2, 5, 0) && luff.axis == 2,
-           "luff part on the hinge, pivot in front of it, axis across the boom (z for an east hinge)");
+        ok(luff != null && luff.parent == 0 && luff.joint == P(1, 5, 0) && luff.pivot == P(1, 5, 0) && luff.axis == 2,
+           "luff part on the hinge, pivot = the hinge itself (its pin, as the old art), axis across the boom (z for an east hinge)");
         ok(slide != null && slide.parent == luff.index && slide.joint == P(6, 5, 0) && slide.pivot == P(7, 5, 0) && slide.cut == EAST
            && slide.maxSlide == 5, "slide part in front of the tip, travels east, 5 sections");
         ok(hoist != null && hoist.parent == slide.index && hoist.joint == P(7, 5, 0) && hoist.pivot == P(7, 4, 0) && hoist.cut == DOWN,
@@ -101,6 +101,20 @@ public class LayoutHarness {
         empty.remove(P(7, 4, 0));
         Result re = layout(empty, base, UP);
         ok(re.error == EMPTY_JOINT && re.errorAt == P(1, 5, 0), "hinge with nothing in front -> EMPTY_JOINT at the hinge");
+        // two hinges feeding one boom: the nearer one takes it, the other one's front cell is taken
+        Map<Long, Node> two = crane(false, true, false);
+        two.put(P(1, 4, 0), new Node(HINGE, EAST));
+        two.put(P(2, 4, 0), new Node(PLAIN, 0));
+        Result rt = layout(two, base, UP);
+        ok(rt.error == JOINT_TAKEN && rt.errorAt == P(1, 5, 0), "second hinge onto a boom already taken -> JOINT_TAKEN (" + rt.error + ")");
+        // known limit, recorded: a platform in front of the hinge plane touching tower ledge and boom goes with the boom
+        Map<Long, Node> plat = crane(false, true, false);
+        plat.put(P(1, 7, 0), new Node(PLAIN, 0));
+        plat.put(P(2, 7, 0), new Node(PLAIN, 0));
+        plat.put(P(2, 6, 0), new Node(PLAIN, 0));
+        Result rp = layout(plat, base, UP);
+        ok(rp.error == OK && kind(rp, LUFF).blocks.containsAll(List.of(P(2, 6, 0), P(2, 7, 0))) && rp.parts.get(0).blocks.contains(P(1, 7, 0)),
+           "known limit: platform blocks in front of the hinge plane go with the boom, the ledge stays");
         Result rn = layout(crane(false, false, false), base, UP);
         ok(rn.error == OK && rn.parts.size() == 3 && kind(rn, HOIST) == null, "no hook -> 3 parts");
         Map<Long, Node> chain = new LinkedHashMap<>();
@@ -119,6 +133,20 @@ public class LayoutHarness {
             if (!sig(layout(m, base, UP)).equals(sig(layout(crane(true, true, true), base, UP)))) same = false;
         }
         ok(same, "same result whatever the input order");
+        // two booms at the same distance (hinges east and west of the tower): ties broken by position, any input order
+        Map<Long, Node> twin = crane(false, true, false);
+        twin.put(P(-1, 5, 0), new Node(HINGE, WEST));
+        for (int x = -2; x >= -4; x--) twin.put(P(x, 5, 0), new Node(PLAIN, 0));
+        String want = sig(layout(twin, base, UP));
+        boolean tie = layout(twin, base, UP).parts.size() == 5;
+        for (int k = 0; k < 20; k++) {
+            List<Map.Entry<Long, Node>> es = new ArrayList<>(twin.entrySet());
+            Collections.shuffle(es, rnd);
+            Map<Long, Node> m = new LinkedHashMap<>();
+            for (Map.Entry<Long, Node> e : es) m.put(e.getKey(), new Node(e.getValue().kind, e.getValue().facing));
+            if (!sig(layout(m, base, UP)).equals(want)) tie = false;
+        }
+        ok(tie, "two booms at the same distance: same parts, same order, whatever the input order");
         // parents always come before children
         boolean order = true;
         for (Part p : r.parts) if (p.parent >= p.index) order = false;
@@ -138,6 +166,10 @@ MUTATIONS = [
     ("children hung on the base part", "int owner = partOf.get(j);", "int owner = 0;"),
     ("luff axis along the boom", "return facing <= 1 ? 0 : axisOf(facing) == 2 ? 0 : 2;", "return axisOf(facing);"),
     ("unpack y unsigned", "(int) (p << 52 >> 52)", "(int) (p & 0xFFFL)"),
+    ("no tie-break by position", "return c != 0 ? c : Long.compare(a, b);", "return c;"),
+    ("luff pivot = front cell", "Part part = new Part(idx, owner, kind, j, cut, kind == LUFF ? j : start, axis, slide);",
+     "Part part = new Part(idx, owner, kind, j, cut, start, axis, slide);"),
+    ("taken joint reported as empty", "r.error = nodes.containsKey(start) ? JOINT_TAKEN : EMPTY_JOINT;", "r.error = EMPTY_JOINT;"),
 ]
 
 
