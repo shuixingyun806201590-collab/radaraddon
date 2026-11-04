@@ -17,9 +17,6 @@ public enum AirDefenseTier {
 	/** 重型舰空 / 地空、远程空空，约 60–180 kg（仍远小于反舰弹）。 */
 	HEAVY_SAM(Float.NaN, 0.12);
 
-	/** VS 船体包围盒最长边达到这一长度、且不是 TAOV 飞机类型，就按「船」算（与 DsContactKind.LARGE 一致）。 */
-	public static final double HULL_LENGTH = 28.0;
-
 	/** 打船时的拆块当量；NaN = 沿用调用方原当量（重型舰空弹原当量本来就 ≤10）。 */
 	public final float hullPower;
 	/** 打 TAOV 船时每发血条比例上限。 */
@@ -54,19 +51,14 @@ public enum AirDefenseTier {
 	}
 
 	/**
-	 * 目标是不是「船」。aiType：TAOV AI 黑板类型，null = 不是 TAOV AI 或没读到；longest：世界包围盒最长边（≤0 未知）。
-	 * 读到 TAOV 类型时以类型为准；否则按尺寸，未知一律当飞机（宁可不削弱打飞机）。
+	 * 目标是不是「船」。只用现有判断，不另造规则：
+	 * taovAircraft：TAOV 黑板类型经 TaovAllyIff.isAircraftType 的结果，null = 不是 TAOV AI 或没读到类型；
+	 * airborne：CiwsVsTargeting.airborne（中心高出地形 6 格）。读到 TAOV 类型时以类型为准，否则离地就当飞机。
+	 * 拿不准一律当飞机：对飞机的伤害必须与改前一致。
 	 */
-	public static boolean hullLike(String aiType, double longest) {
-		if (aiType != null && !aiType.isEmpty()) return !aircraftType(aiType);
-		return Double.isFinite(longest) && longest >= HULL_LENGTH;
-	}
-
-	/** 与 TaovAllyIff.isAircraftType 同一规则（复制在此以保持纯类）。 */
-	public static boolean aircraftType(String type) {
-		if (type == null || type.isEmpty()) return false;
-		String t = type.toLowerCase(java.util.Locale.ROOT);
-		return t.contains("aircraft") || t.contains("plane") || t.contains("seaplane") || t.contains("heli");
+	public static boolean hullLike(Boolean taovAircraft, boolean airborne) {
+		if (taovAircraft != null) return !taovAircraft;
+		return !airborne;
 	}
 
 	/** 拆块 / 战役当量：打船换成本档船体当量（不高于原值），打飞机或非防空弹不变。 */

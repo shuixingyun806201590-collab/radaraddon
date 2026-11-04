@@ -28,6 +28,7 @@ FILES = {
     "far": "bread/procedures/FarMissileexplodeProcedure.java",
     "iff": "compat/taov/TaovAllyIff.java",
     "naval": "fleet/NavalWarhead.java",
+    "ciws": "aps/CiwsVsTargeting.java",
 }
 
 # (label, kind, key, old power used by its procedure)  kind: cls = entity class name, fleet = FleetRound.id
@@ -112,9 +113,12 @@ def run_java(src):
   %s
   static void row(String k, AirDefenseTier t, float p) {
     double base = fractionForPower(p);
-    // aircraft: TAOV type "aircraft" / big player bomber with no type is still hull by size -> use type
-    boolean air = AirDefenseTier.hullLike("fighter_aircraft", 40.0);
-    boolean ship = AirDefenseTier.hullLike("destroyer", 60.0);
+    // two aircraft cases (TAOV aircraft type, airborne non-TAOV hull) must give the same numbers
+    boolean air = AirDefenseTier.hullLike(Boolean.TRUE, false);
+    boolean air2 = AirDefenseTier.hullLike(null, true);
+    boolean ship = AirDefenseTier.hullLike(Boolean.FALSE, true);
+    if (air != air2) System.out.println("AIRMISMATCH " + k);
+    if (t.blockPower(p, air2) != p) System.out.println("AIRPOWER " + k);
     // the ship blast power feeds fractionForPower in AiCombatMass.onBurst before the tier cap (TaovHeBlast.strike)
     float sp = t.blockPower(p, ship);
     System.out.println(k + " " + base + " " + t.fraction(fractionForPower(t.blockPower(p, air)), air) + " " + base
@@ -122,9 +126,9 @@ def run_java(src):
   }
   public static void main(String[] a) {
     %s
-    String[][] hl = {{"destroyer","60"},{"aircraft","60"},{"attack_helicopter","20"},{"Seaplane","30"},{null,"40"},
-        {null,"15"},{null,"0"},{"","40"},{"","10"},{null,"NaN"},{"frigate","10"}};
-    for (String[] c : hl) System.out.println("HL <" + c[0] + "> " + c[1] + " " + AirDefenseTier.hullLike(c[0], Double.parseDouble(c[1])));
+    Boolean[] ta = {Boolean.TRUE, Boolean.FALSE, null};
+    for (Boolean x : ta) for (boolean y : new boolean[]{true, false})
+      System.out.println("HL <" + x + "> " + y + " " + AirDefenseTier.hullLike(x, y));
   }
 }
 """ % (ffp, "\n    ".join(rows))
@@ -139,7 +143,9 @@ def run_java(src):
     out, hl = {}, {}
     for line in r.stdout.splitlines():
         p = line.split()
-        if p[0] == "HL":
+        if p[0] in ("AIRMISMATCH", "AIRPOWER"):
+            out.setdefault("__bad__", []).append(line)
+        elif p[0] == "HL":
             t = p[1][1:-1]
             hl[(None if t == "null" else t, p[2])] = p[3] == "true"
         else:
@@ -171,9 +177,10 @@ def checks(src):
             ok(abs(sp - exp[1]) < 1e-4, f"T {label}: ship block power {p}->{sp} (want {exp[1]})")
             ok(shipN <= shipO, f"T {label}: ship share never raised")
     hl = data["__hl__"]
-    want = {("destroyer", "60"): True, ("aircraft", "60"): False, ("attack_helicopter", "20"): False, ("Seaplane", "30"): False,
-            (None, "40"): True, (None, "15"): False, (None, "0"): False, ("", "40"): True, ("", "10"): False,
-            (None, "NaN"): False, ("frigate", "10"): True}
+    ok(not data.get("__bad__"), f"T aircraft cases identical, block power unchanged {data.get('__bad__')}")
+    # (TAOV aircraft?, airborne?) -> hull?   TAOV type wins; otherwise airborne = aircraft
+    want = {("true", "true"): False, ("true", "false"): False, ("false", "true"): True, ("false", "false"): True,
+            (None, "true"): False, (None, "false"): True}
     for k, v in want.items():
         ok(hl.get(k) == v, f"T hullLike{k} == {v} (got {hl.get(k)})")
     # tier ordering: small < big, all below an AGM's 0.22
@@ -193,6 +200,21 @@ def checks(src):
     bf = method(acm, "static double burstFraction(")
     ok("AirDefenseHit.tierOf(source)" in bf and "tier.fraction(base, AirDefenseHit.hullLike(sl, ship, shipId))" in bf, "W burstFraction body")
     ok("public static String aiType(ServerLevel level, long shipId)" in iff, "W TaovAllyIff.aiType")
+    # reuse the existing aircraft judgements, no copy
+    ok("TaovAllyIff.isAircraftType(type)" in hit and "CiwsVsTargeting.airborne(level, centre)" in hit, "W reuses TaovAllyIff / CIWS air rule")
+    ok("contains(\"heli\")" not in tier and "HULL_LENGTH" not in tier, "W no own aircraft rule in AirDefenseTier")
+    ciws = src["ciws"]
+    air_fn = method(ciws, "public static boolean airborne(ServerLevel level, Vec3 centre)")
+    ok("centre.y - level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, gx, gz) >= AIR_CLEARANCE" in air_fn
+       and "level.hasChunk(gx >> 4, gz >> 4)" in air_fn, "W CIWS airborne rule body unchanged")
+    ok("boolean air = airborne(level, ship.pos());" in ciws and "static final double AIR_CLEARANCE = 6.0;" in ciws, "W CIWS unknownSnapshot uses the same rule")
+    bp = method(hit, "public static float blockPower(")
+    ok(bp.count("if (!hullLike(level,") == 2 and bp.count("return airPower;") >= 5, "W any aircraft near the burst keeps the old blast")
+    # living damage / radius of the two procedures pinned to the pre-BAL-2 literals
+    for k, lits in (("close", ("scale(90, s)", "inflate(36 / 2d)", "beginTerminal(immediatesourceentity, new Vec3(x,y,z), 4)")),
+                    ("far", ("scale(100, s)", "inflate(40 / 2d)", "beginTerminal(immediatesourceentity, new Vec3(x,y,z), 8)"))):
+        for lit in lits:
+            ok(lit in src[k], f"W {k} keeps {lit}")
     ok("FleetRound.of(source)" in hit and "AirDefenseTier.ofFleetId(round.id)" in hit, "W fleet rounds tiered by id")
     ok("import net.minecraft" not in tier, "W AirDefenseTier is pure")
     for name, s in (("tier", tier), ("hit", hit)):
@@ -207,13 +229,16 @@ def checks(src):
 MUTANTS = [
     ("manpads share 0.34", "tier", "MANPADS(3.0F, 0.02)", "MANPADS(3.0F, 0.34)"),
     ("sraam power 16", "tier", "SRAAM(5.0F, 0.04)", "SRAAM(16.0F, 0.04)"),
-    ("aircraft type counts as hull", "tier", "return !aircraftType(aiType);", "return true;"),
-    ("unknown counts as hull", "tier", "return Double.isFinite(longest) && longest >= HULL_LENGTH;", "return true;"),
+    ("taov aircraft counts as hull", "tier", "if (taovAircraft != null) return !taovAircraft;", "if (taovAircraft != null) return true;"),
+    ("airborne counts as hull", "tier", "return !airborne;", "return true;"),
+    ("aircraft near burst ignored", "hit", "if (!hullLike(level, s, id)) return airPower;", "if (!hullLike(level, s, id)) continue;"),
+    ("own air rule", "hit", "CiwsVsTargeting.airborne(level, centre)", "centre.y > 80"),
+    ("ciws clearance changed", "ciws", "static final double AIR_CLEARANCE = 6.0;", "static final double AIR_CLEARANCE = 4.0;"),
+    ("close living damage changed", "close", "scale(90, s)", "scale(20, s)"),
     ("fraction ignores hull flag", "tier", "if (this == NONE || !hull) return base;", "if (this == NONE) return base;"),
     ("blockPower ignores hull flag", "tier", "if (this == NONE || !hull || Float.isNaN(hullPower)) return airPower;",
      "if (this == NONE || Float.isNaN(hullPower)) return airPower;"),
     ("ARM tiered", "tier", 'if (n.startsWith("farmissile")) return MRAAM;', 'if (n.contains("rmmissile")) return MRAAM;'),
-    ("heli not aircraft", "tier", '|| t.contains("heli")', ""),
     ("harpoon tiered", "tier", 'case "rim162_essm",', 'case "rgm84_harpoon", "rim162_essm",'),
     ("onBurst old fraction", "acm", "burstFraction(sl, ship, shipId, p, source)", "fractionForPower(p)"),
     ("close raw 16", "close", "com.yourname.radaraddon.munitions.AirDefenseHit.blockPower(world, immediatesourceentity, x, y, z, 16.0F)", "16.0F"),

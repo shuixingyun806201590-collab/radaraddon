@@ -113,15 +113,21 @@ public final class CiwsVsTargeting {
         if (pos == null) return null;
         double hull = Math.max(0.0, muzzle.distanceTo(pos));
         if (hull > CombatRangeConfig.CIWS_AIR_RANGE + 4.0) return null;
-        int gx = net.minecraft.util.Mth.floor(ship.pos().x), gz = net.minecraft.util.Mth.floor(ship.pos().z);
-        boolean air = level.hasChunk(gx >> 4, gz >> 4)
-                && ship.pos().y - level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, gx, gz) >= AIR_CLEARANCE;
+        boolean air = airborne(level, ship.pos());
         Vec3 vel = ship.vel() != null ? ship.vel() : Vec3.ZERO;
         return new Aim(ship.id(), pos, vel.scale(1.0 / 20.0), air, hull);
     }
 
     /** Unknown hull centre this far above the terrain = airborne. */
     static final double AIR_CLEARANCE = 6.0;
+
+    /** A non-TAOV hull counts as airborne when its centre is AIR_CLEARANCE above the loaded terrain (BAL-2 reuses it). */
+    public static boolean airborne(ServerLevel level, Vec3 centre) {
+        if (level == null || centre == null) return false;
+        int gx = net.minecraft.util.Mth.floor(centre.x), gz = net.minecraft.util.Mth.floor(centre.z);
+        return level.hasChunk(gx >> 4, gz >> 4)
+                && centre.y - level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, gx, gz) >= AIR_CLEARANCE;
+    }
 
     @Nullable
     private static Aim snapshot(ServerLevel level, Vec3 muzzle, long ownShipId, int ownCode, long shipId,

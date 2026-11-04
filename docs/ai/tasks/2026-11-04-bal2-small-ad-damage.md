@@ -13,7 +13,7 @@
 - 不许碰：反舰弹 / 炸弹 / 炮弹 / 反辐射弹数值；Registry ID、NBT 键、协议；`NavalWarhead` 对飞机的 `AIR_KILL`；CBC/TAOV 自有弹 pin/discard
 
 ## 1 目标与玩家可见结果
-防空/空空小弹头打船（水面舰、≥28 格的大 VS 船）只扣很小的血条、只炸一个小坑；打飞机（TAOV AI 飞机/直升机、小型 VS 机体）手感不变。
+防空/空空小弹头打船（TAOV 非飞机类型；非 TAOV 的 VS 船贴地/贴水时，地面载具也按船处理）只扣很小的血条、只炸一个小坑。打飞机（TAOV AI 飞机/直升机、离地的 VS 机体）的血条、拆块、近炸半径、实体伤害与改前完全一致（用户 11-04 经集成会话："按你的判断来，打飞机效果别变"）。
 
 ## 2 已证事实（基线 0fdaf262）
 - 单兵防空 `ManpadsLauncherOps:352` 与舰载防空架 `AntiairLauncherMountFire:48` 都发 `AntiairmissiletansheEntity`；起爆 `PortableantiairmissileexplodeProcedure` → `CloseMissileexplodeProcedure`。近距格斗弹 `Closemissile1/2tanshe` 走同一过程。
@@ -31,9 +31,10 @@
   - 档：`NONE`、`MANPADS(船体当量 3, 血条 0.02)`、`SRAAM(5, 0.04)`、`MRAAM(7, 0.07)`、`HEAVY_SAM(沿用原当量, 0.12)`。
   - `ofClassName`：antiairmissile / portableantimissile→MANPADS，closemissile→SRAAM，类名以 farmissile 开头→MRAAM（Armmissile 不命中），groundmissile3→HEAVY_SAM。
   - `ofFleetId`：essm/aim260a/9m96e2/pac3_mse→MRAAM；sm6/aim54c/r37m/40n6/48n6/pac2→HEAVY_SAM；其余（反舰、反辐射）NONE。
-  - `hullLike(aiType, longest)`：读到 TAOV 黑板类型就按类型（aircraft/plane/seaplane/heli 为飞机）；否则包围盒最长边 ≥28 才算船；未知一律当飞机。
+  - `hullLike(taovAircraft, airborne)`：复用现有判断，不另造。读到 TAOV 黑板类型时按 `TaovAllyIff.isAircraftType`；否则按近防炮的 `CiwsVsTargeting.airborne`（中心高出地形 ≥6 格 = 飞机），离地即当飞机。
   - `blockPower(air,hull)=hull?min(air,hullPower):air`；`fraction(base,hull)=hull?min(base,hullFraction):base`。
-- 新顶层 `munitions.AirDefenseHit`：`tierOf(entity)`（FleetRound 优先，其次类名）；`hullLike(level,ship,id)`（`TaovAllyIff.aiType` + `VsPhysics.worldBounds`）；`blockPower(world,src,x,y,z,air)`：爆心 `shipAt`，否则世界坐标 12 格内最近船；没船→原值。只读，不改坐标、不 discard。
+- 新顶层 `munitions.AirDefenseHit`：`tierOf(entity)`（FleetRound 优先，其次类名）；`hullLike(level,ship,id)`（`TaovAllyIff.aiType`+`isAircraftType`，否则 `CiwsVsTargeting.airborne`）；`blockPower(world,src,x,y,z,air)`：爆心 `shipAt` 的船和世界坐标 12 格内所有船，**只要有一架是飞机就用原值**，全是船才降档；没船→原值。只读，不改坐标、不 discard。
+- `CiwsVsTargeting.airborne(level, centre)`：把 `unknownSnapshot` 里原有的离地判断提成公开方法，表达式与 `AIR_CLEARANCE=6` 原样不变。
 - 接线（共用处，一处分档）：
   - `AiCombatMass.onBurst` → `burstFraction`：防空弹打船取档上限，其余不变。覆盖 CloseMissile/FarMissile/Groundmissile3/NavalWarhead 船体分支/splashNearbyShips/反导拦截。
   - `CloseMissileexplodeProcedure` / `FarMissileexplodeProcedure` 主 `strike` 的 power 改为 `AirDefenseHit.blockPower(...,16/18)`，拆块与战役当量随之分档。
@@ -61,10 +62,11 @@
 理由：按弹头量级 单兵 1–3 kg < 近距空空 ~10 kg < 中距/轻型舰空 20–40 kg < 重型舰空 60–180 kg ≪ 反舰 145–500 kg。对船：单兵 50 发、近距 25 发、中距 15 发、重型舰空 9 发才打掉一条船的血条（方块被炸掉另外掉血），都低于 AGM（0.22）。
 
 ## 4 验收（不许删改）
-- `python tools/ai/test_bal2_small_ad.py`：当前树 0 失败；`--rev 0fdaf262` 必须失败；`--mutants` 13/13 全抓到。
+- `python tools/ai/test_bal2_small_ad.py`：当前树 0 失败；`--rev 0fdaf262` 必须失败；`--mutants` 16/16 全抓到。
 - 正例：所有弹种对飞机的血条比例与原值相同；单兵/近距弹对 AI 飞机仍 0.34（3 发）。
 - 反例：单兵防空打船 0.34→0.02、拆块当量 16→3；对照组（反辐射、AGM、炸弹、反舰）完全不变。
-- 回归：ai_aircraft_hp、ciws_vs_damage、terminal_cancel_audit、own_ship_guard、ai_missile_fuze、named_aam_damage、iff_intercept、cannon_missile_contact、campaign_aa_damage、bal1_player_missile 与基线结果一致。
+- 对飞机钉死：每个弹种 TAOV 飞机与离地 VS 机体两种判定下的血条比例、拆块当量都与改前相同；CloseMissile/FarMissile 的实体伤害 90/100、半径 36/2 与 40/2、beginTerminal 4/8 原样不变；近炸/引信代码未动。
+- 回归：ai_aircraft_hp、ciws_tracers、ciws_vs_damage、terminal_cancel_audit、own_ship_guard、ai_missile_fuze、named_aam_damage、iff_intercept、cannon_missile_contact、campaign_aa_damage、bal1_player_missile 与基线结果一致。
 - 游戏内（运行待验）：
   - 单兵防空打 TAOV AI 驱逐舰：血条每发约 2%，坑约 5 格；日志 `[terminal] ad-tier MANPADS hull ship=… power 16.0->3.0`、`ai-combat-mass … fraction=0.020`。
   - 同一发射器打 TAOV AI 战斗机/直升机：仍约 3 发击落（`fraction=0.340`），无 `ad-tier` 行。
@@ -81,15 +83,16 @@
 - [x] 不变量：顶层类；只读已加载船；不 pin/discard；不改反舰/炸弹/炮弹
 
 ## 6 结果（执行者填）
-- 改动：`munitions/AirDefenseTier.java`（新）、`munitions/AirDefenseHit.java`（新）、`munitions/AiCombatMass.java`（onBurst→burstFraction）、`bread/procedures/CloseMissileexplodeProcedure.java`、`bread/procedures/FarMissileexplodeProcedure.java`、`compat/taov/TaovAllyIff.java`（aiType）、测试 `tools/ai/test_bal2_small_ad.py`。
-- 离线：新测试 118/118；`--rev 0fdaf262` 0/1 失败（无 AirDefenseTier）；变异 13/13。
+- 改动：`munitions/AirDefenseTier.java`（新）、`munitions/AirDefenseHit.java`（新）、`munitions/AiCombatMass.java`（onBurst→burstFraction）、`bread/procedures/CloseMissileexplodeProcedure.java`、`bread/procedures/FarMissileexplodeProcedure.java`、`compat/taov/TaovAllyIff.java`（aiType）、`aps/CiwsVsTargeting.java`（airborne 提为公开方法，行为不变）、测试 `tools/ai/test_bal2_small_ad.py`。
+- 离线（11-04 第二版，复用现有判断）：新测试 125/125；`--rev 0fdaf262` 0/1 失败（无 AirDefenseTier）；变异 16/16。CIWS 重构后 ciws_vs_damage、ciws_tracers(29)、iff_intercept(56) 仍 PASS；acm_a1a2(4 失败)、campaign_air_defence、acm_r3_joint_tasks(Windows 路径) 改前改后一致失败，原有。
 - 回归（当前树 vs 0fdaf262 干净 worktree）：ai_aircraft_hp、ciws_vs_damage、terminal_cancel_audit、own_ship_guard、ai_missile_fuze(11)、named_aam_damage、iff_intercept(56)、cannon_missile_contact、bal1_player_missile(51) 两边都 PASS；campaign_aa_damage 两边都失败，输出只差路径（替身编译 `Entity.getType` 等 5 个错误，基线原有）。
 - 经验：`工作经验/lessons/player-missile-vs-ai.md` BAL-2 段（aadmg.md 已近 3 KiB，改挂这里），索引 BAL1 行合并。
 - 编译未跑；游戏未验。
 
 ## 7 风险与未知
-- 判定"船/飞机"：TAOV 黑板缺失时按尺寸，<28 格的小艇按飞机吃满伤害；≥28 格、没有 TAOV 类型的玩家大型轰炸机按船算（拆块变小）。
-- 近炸点 12 格内最近的船决定拆块当量：飞机贴着舰船飞时，可能按飞机当量炸到舰船（血条仍由 AiCombatMass 按实际 AI 船分档）。
+- 判定都偏向"当飞机"（保证打飞机不变）：读不到 TAOV 类型、中心又高出地形 ≥6 格的高大舰船，按飞机吃原伤害（只是没压下来，不会变强）。
+- 降落在地面上的玩家飞机（非 TAOV、中心离地 <6 格）按地面载具/船处理，拆块变小；在航母甲板上的飞机，热图不含 VS 船，通常仍算离地。
+- 飞机贴着舰船飞时（12 格内有飞机），这一发对舰船也按原当量拆块；血条仍由 AiCombatMass 按实际 AI 船分档。
 - 实体伤害未改：单兵防空对人员仍 90×遮挡，用户如觉得对步兵过高再开卡。
 - `CampaignCollision.untracked`（TAOV 不认的战役船壳）仍按 `fractionForPower(当量)`；单兵打这种船壳为 0.08（当量已降到 3）。
 
