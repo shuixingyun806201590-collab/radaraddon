@@ -2941,16 +2941,19 @@ public final class CityPlanner {
                 int qx = (int) Math.round(q.x[i]) + ex * v, qz = (int) Math.round(q.z[i]) + ez * v;
                 if (water(qx + ex, qz + ez)) { x = qx; z = qz; found = true; }
             }
-            if (!found || !plan.quay.contains(CityPlan.cell(x, z))) continue;
+            Integer lev0 = found ? plan.street.get(CityPlan.cell(x, z)) : null;
+            // CITY-21 §11 (mc-river-hills, NullPointerException): a quay cell need not be street - a haven's wall, or paving the basin
+            // cut off from the streets - and a crane stands only on the quay street
+            if (!found || !plan.quay.contains(CityPlan.cell(x, z)) || lev0 == null) continue;
             boolean ok = true;
             for (int k = -1; k <= 6 && ok; k++) {
                 long jc = CityPlan.cell(x + ex * k, z + ez * k);
                 Integer kind = plan.streetKind.get(jc);
                 if ((k > 0 && (plan.harbour.contains(jc) || !water(x + ex * k, z + ez * k))) || (kind != null && kind != 1 && kind != 3)) ok = false;   // over open water, never over a carriageway
-                if (k <= 0 && plan.get(x + ex * k, plan.street.get(CityPlan.cell(x, z)) + 1, z + ez * k) != null && !CityPlan.AIR.equals(plan.get(x + ex * k, plan.street.get(CityPlan.cell(x, z)) + 1, z + ez * k))) ok = false;
+                if (k <= 0 && plan.get(x + ex * k, lev0 + 1, z + ez * k) != null && !CityPlan.AIR.equals(plan.get(x + ex * k, lev0 + 1, z + ez * k))) ok = false;
             }
             if (!ok) continue;
-            craneAt(x, z, ex, ez, plan.street.get(CityPlan.cell(x, z)));
+            craneAt(x, z, ex, ez, lev0);
             i += 36;
         }
     }
