@@ -47,16 +47,16 @@ import java.util.WeakHashMap;
 public final class CraneLiftOps {
 
 	/** Most crane blocks sampled per lifted craft per tick (pseudo-contact). */
-	static final int CONTACT_SAMPLES = 768;
+	public static final int CONTACT_SAMPLES = 768;
 	/** A rope this much shorter than its length counts as slack (blocks). */
-	static final double SLACK = 0.3;
+	public static final double SLACK = 0.3;
 	/** Shortest a sling is taken up to (blocks). */
-	static final double MIN_SLING = 0.5;
+	public static final double MIN_SLING = 0.5;
 	/** While slings are being taken up, the turret packet goes out this often (ticks), and once when it stops. */
-	static final long TAKE_UP_SYNC = 4L;
+	public static final long TAKE_UP_SYNC = 4L;
 
 	/** Probe (user 11-03: "你打了探针没有"): one [crane-probe] log line per hook holding a craft this often (ticks). */
-	static final long PROBE_TICKS = 40L;
+	public static final long PROBE_TICKS = 40L;
 	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 
 	private static final Map<Entity, Vec3> LAST_HOOK = new WeakHashMap<>();

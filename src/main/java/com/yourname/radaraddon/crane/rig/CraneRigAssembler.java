@@ -54,18 +54,25 @@ public final class CraneRigAssembler {
 		return Component.translatable("message.radaraddon.crane_base." + key, args);
 	}
 
+	private static Outcome failed(BlockPos base, Component message, String why) {
+		if (CraneRigProbeLog.on()) {
+			CraneRigProbeLog.assembleFailed(base, why);
+		}
+		return new Outcome(null, message);
+	}
+
 	public static Outcome assemble(ServerLevel level, BlockPos base, Direction facing) {
 		CraneSearchContraption search = new CraneSearchContraption(base);
 		try {
 			if (!search.search(level, facing)) {
-				return new Outcome(null, msg("no_structure"));
+				return failed(base, msg("no_structure"), "no structure in front of the base");
 			}
 		} catch (AssemblyException e) {
-			return new Outcome(null, e.component);
+			return failed(base, e.component, "Create: " + e.component.getString());
 		}
 		List<BlockPos> world = search.worldPositions();
 		if (world.isEmpty()) {
-			return new Outcome(null, msg("no_structure"));
+			return failed(base, msg("no_structure"), "no structure in front of the base");
 		}
 		Map<Long, CraneRigLayout.Node> nodes = new HashMap<>();
 		for (BlockPos p : world) {
@@ -73,7 +80,7 @@ public final class CraneRigAssembler {
 		}
 		CraneRigLayout.Result r = CraneRigLayout.layout(nodes, base.asLong(), facing.get3DDataValue());
 		if (r.error != CraneRigLayout.OK) {
-			return new Outcome(null, layoutError(r));
+			return failed(base, layoutError(r), "layout error " + r.error + " at " + BlockPos.of(r.errorAt).toShortString());
 		}
 		// reversed booms (built before 0a03f46c): turned round in the world, so the parts capture the right states
 		for (Map.Entry<Long, int[]> e : r.turned.entrySet()) {
@@ -84,10 +91,7 @@ public final class CraneRigAssembler {
 						.setValue(TelescopicBoomBlock.TIP, e.getValue()[1] == 1), 2 | 16);
 			}
 		}
-		if (!r.turned.isEmpty()) {
-			LOG.info("[crane-rig] turned a reversed telescopic boom round ({} sections) at base {}", r.turned.size(),
-					base.toShortString());
-		}
+		// (the turned sections are counted in the assemble probe line, RIG-P)
 		// every part captures its own blocks first
 		List<CranePartContraption> cons = new ArrayList<>();
 		for (CraneRigLayout.Part part : r.parts) {
@@ -97,7 +101,7 @@ public final class CraneRigAssembler {
 			}
 			CranePartContraption c = new CranePartContraption();
 			if (!c.fillFromWorld(level, BlockPos.of(part.pivot), ps)) {
-				return new Outcome(null, msg("no_structure"));
+				return failed(base, msg("no_structure"), "part " + cons.size() + " could not take its blocks");
 			}
 			cons.add(c);
 		}
@@ -135,6 +139,15 @@ public final class CraneRigAssembler {
 			table.add(new CraneRigPart(e.getUUID(), part.parent, part.kind, BlockPos.of(part.joint).subtract(base), part.cut,
 					pivot.subtract(base), part.axis, part.maxSlide, upSign(part)));
 		}
+		if (CraneRigProbeLog.on()) {
+			int[] counts = new int[r.parts.size()];
+			for (int i = 0; i < counts.length; i++) {
+				counts[i] = r.parts.get(i).blocks.size();
+			}
+			Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, base);
+			CraneRigProbeLog.assembled(base, facing.getName(), ship == null ? -1L : com.yourname.radaraddon.vs2.VsPhysics.shipId(ship),
+					world.size(), glue.size(), r.turned.size(), table, counts);
+		}
 		return new Outcome(table, msg("assembled", table.size()));
 	}
 
@@ -150,6 +163,7 @@ public final class CraneRigAssembler {
 		CraneRigKinematics.Pose[] rest = CraneRigKinematics.restPose(facing.get3DDataValue(), CraneRigPart.rows(table), slew);
 		CranePartEntity[] present = new CranePartEntity[table.size()];
 		List<String> missing = new ArrayList<>();
+		List<Integer> lost = new ArrayList<>();
 		for (int i = 0; i < table.size(); i++) {
 			CraneRigPart part = table.get(i);
 			CranePartEntity e = bound.get(part.id);
@@ -165,9 +179,23 @@ public final class CraneRigAssembler {
 			} else {
 				LOG.warn("[crane-rig] crane part {} of base {} is gone (pivot {} loaded): skipped", part.id, base.toShortString(),
 						pivot.toShortString());
+				lost.add(i);
 			}
 		}
-		if (!missing.isEmpty() && !force) {
+		List<Integer> here = new ArrayList<>();
+		List<String> anchors = new ArrayList<>();
+		for (int i = 0; i < present.length; i++) {
+			if (present[i] != null) {
+				here.add(i);
+				double[] a = rest[i].anchor;
+				anchors.add(i + ":" + base.offset((int) a[0], (int) a[1], (int) a[2]).toShortString());
+			}
+		}
+		boolean refused = !missing.isEmpty() && !force;
+		if (CraneRigProbeLog.on()) {
+			CraneRigProbeLog.disassembled(base, slew, CraneRigKinematics.snapSlew(slew), here, missing, lost, refused, anchors);
+		}
+		if (refused) {
 			return new Outcome(null, msg("parts_missing", String.join(", ", missing)));
 		}
 		for (int i = present.length - 1; i >= 0; i--) {

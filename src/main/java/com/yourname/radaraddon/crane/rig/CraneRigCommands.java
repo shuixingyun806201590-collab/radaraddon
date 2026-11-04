@@ -27,6 +27,19 @@ public final class CraneRigCommands {
 
 	private CraneRigCommands() {}
 
+	/** RIG-P: {@code probe on|off} - the [crane-rig] info lines (warnings and the RIG-0 spike line are not switched). */
+	static LiteralArgumentBuilder<CommandSourceStack> probeNode() {
+		return Commands.literal("probe")
+				.then(Commands.literal("on").executes(c -> probe(c, true)))
+				.then(Commands.literal("off").executes(c -> probe(c, false)));
+	}
+
+	static int probe(CommandContext<CommandSourceStack> c, boolean on) {
+		CraneRigProbeLog.setOn(on);
+		c.getSource().sendSuccess(() -> Component.literal("[crane-rig] probe lines " + (on ? "on" : "off")), true);
+		return 1;
+	}
+
 	static LiteralArgumentBuilder<CommandSourceStack> jointsNode() {
 		return Commands.literal("joints").executes(CraneRigCommands::joints);
 	}

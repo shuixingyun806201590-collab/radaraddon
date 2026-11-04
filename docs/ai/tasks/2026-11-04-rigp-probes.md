@@ -84,16 +84,30 @@
 - **软项**：日志量（吊着车动一分钟大约多少行）。
 
 ## 5 自检
-- [ ] 基线（开工时写死）：
-- [ ] 已推送，提交号：
+- [x] 基线（开工时写死）：`feat/crane-rig@6995ae5b4`（RIG-5 代码）
+- [x] 已推送，提交号：基线之后的 RIG-P 代码提交（`feat/crane-rig`）
 - [ ] 编译通过（Grok 4.7）
-- [ ] 相关测试全跑
-- [ ] 无吞异常
-- [ ] 协议 / 存档键 / 注册 ID：无
-- [ ] 流程：本卡审过之前不推代码
+- [x] 相关测试全跑
+- [x] 无吞异常（探针自己的异常 `warnOnce`）
+- [x] 协议 / 存档键 / 注册 ID：无
+- [x] 流程：本卡审过之前不推代码（审后卡 e6742d932 推送后才写代码）
 
 ## 6 结果
-（执行者填）
+- 代码（Opus，`feat/crane-rig`）：
+  - `CraneRigProbeLog`（RIG-4 建）补齐话题：`assemble`、`disassemble`、`claim`、`joints`、`resync`、`drive`、`stall`、`clear`、`rope`、`lift`、`render`；只持开关、`WARNED` 与格式器；
+  - 回转座：`commanded(source)` 一行列全部关节（来源 command / drive / probe / rope / lift），动中 40 tick 与停下各一行，起吊收紧那类同步按 40 tick 限频；驱动源转速变化一行；客户端按 `resync` 的位掩码记纠正（2 秒一行、其余计数）、心跳停步开始 / 结束；
+  - 组装器：成功一行（方块、胶、掉头臂节、各部件），失败一行（原因或 Create 的文本）；原来"掉头臂节"的 info 行并进这一行；拆回一行（吸附角、在场 / 缺件 / 丢件、各部件落点、被拒也记）；
+  - 部件：本会话首次被认领一行（分端，字段记），孤儿一行（原 `warnOnce` 保留）；
+  - 传动控制座：只在连接对象涉及回转座时记连接变化，回转座吊钩通道应力变化一行；`ordinance_tel` 分支不加；
+  - 起吊：收紧开始 / 停止；`lift` 行在 RIG-5 已有；
+  - 渲染器：找不到回转座或部件表时每个部件只记一次，客户端登出、世界卸载时清；
+  - `CraneRigServo.resync` 返回位掩码（纯类不带日志）；
+  - 命令 `/radar_crane_rig probe on|off`。
+- 离线：
+  - `test_crane_rig_probes` 42 项全过（各探针点、限频、开关在前、探针方法只读只写日志（用插了 `setTarget` 的变异副本验证检查有效）、纯类无日志、info 行只在探针类、旧分支无探针）；
+  - 本卡翻转的已推断言按新写法改：`commanded()` → `commanded(source)`（四处检查）、组装失败走 `failed(...)`、拆回拒绝用 `refused`、心跳写法；条目保留；
+  - `test_crane_rig*`、`test_kinetic_drive`、`test_crane_lift` / `hook` / `cable`、`test_telescopic_boom`、`test_boom_luff`、`test_log1_server_log` 全过；解析级检查抓到并修了一处重复局部变量（`read()` 里的 `before`）。
+- 编译：未跑（容器无游戏库，只做了解析级检查），待 Grok 4.7；运行：待验（第 4 段游戏内各项）。
 
 ## 7 风险与未知
 - **日志量**：吊着车动时每个吊钩每 2 秒一行，加上关节一行，长时间作业日志会变长。限频不够时，按用户反馈调成 100 tick。

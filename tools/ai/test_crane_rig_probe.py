@@ -262,7 +262,7 @@ check("kind == CraneRigLayout.SLIDE || kind == CraneRigLayout.HOIST ? 1 : kind =
       "probed: slide out, rope out, luff down only")
 check("CraneRigProbeMath.plan(v, next, dirs," in pb and "CraneRigProbeMath.subtree(parents, i)" in body(BE, "private CraneRigProbe.Result probeStep("),
       "cumulative plan over the subtree of each joint")
-check("s.stall(i, v[i], dirs[i]);" in pb and "setTarget" not in pb and "if (changed) {\n\t\t\tcommanded();" in pb and "sendData" not in pb,
+check("s.stall(i, v[i], dirs[i]);" in pb and "setTarget" not in pb and "if (changed) {\n\t\t\tcommanded(\"probe\");" in pb and "sendData" not in pb,
       "blocked: stall in the servo, target untouched, synced through commanded()")
 check("(gt + i) % STALL_RETRY_TICKS != 0L" in pb and "from[i] = at;" in pb and '"stall on its limit"' in pb and "STALL_RETRY_TICKS = 20L" in BE,
       "retry every 20 ticks by game time, from the stall value; a stall on its limit clears")

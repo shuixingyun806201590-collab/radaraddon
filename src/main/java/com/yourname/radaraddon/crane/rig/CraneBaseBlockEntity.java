@@ -2,6 +2,7 @@ package com.yourname.radaraddon.crane.rig;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.crane.CraneRopeLeg;
 import com.yourname.radaraddon.ordnance.KineticDriveMath;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
@@ -37,6 +38,8 @@ import java.util.UUID;
 public class CraneBaseBlockEntity extends KineticBlockEntity {
 
 	static final String NBT_PARTS = "CraneRigParts", NBT_ASSEMBLED = "CraneRigAssembled", NBT_JOINTS = "CraneRigJoints";
+	/** RIG-5: saved ropes per hook row; client packet ropes + holders (TelHookRopes format). */
+	static final String NBT_LEGS = "CraneRigLegs", NBT_ROPES = "CraneRigRopes";
 	/** Server: while a joint moves, the joint table is sent this often (ticks). */
 	static final int SYNC_TICKS = 40;
 	/**
@@ -58,6 +61,11 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	private boolean wasMoving;
 	/** Client: ticks since the last packet of this base. */
 	private int quietTicks;
+	/** RIG-P probe limits and counters (fields, not static): last joints line (server), last re-snap line and the
+	 * re-snaps since (client), whether the client is holding for a packet. */
+	private long jointsLogTick = Long.MIN_VALUE / 2, resyncLogTick = Long.MIN_VALUE / 2;
+	private int resyncSkipped;
+	private boolean holding;
 	/** RIG-3, server: shaft speed per drive source reported this tick (4 slots, merged with CraneRigDrive.pick). */
 	private final float[] driveSlot = new float[CraneRigDrive.SOURCES];
 	/** RIG-3, server: the speed per source last turned into commands (not saved: re-applied on the first tick). */
@@ -65,6 +73,13 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	/** RIG-4, server: game time each joint stalled (for the clear line) and of its last stall line (2 s limit). */
 	private final long[] stallSince = new long[CraneRigLayout.MAX_PARTS];
 	private final long[] stallLogTick = new long[CraneRigLayout.MAX_PARTS];
+	/** RIG-5, server: sling ropes of each row's hook (only HOIST rows get any); saved as CraneRigLegs. */
+	private final List<List<CraneRopeLeg>> ropes = new ArrayList<>();
+	/** RIG-5, server: this crane's lifting state (no static tables). */
+	private final CraneRigLift lift = new CraneRigLift();
+	/** RIG-5, client: the ropes and their holders per hook ({Hook, Legs, Holders}), for drawing. */
+	@Nullable
+	private ListTag ropeSync;
 
 	public CraneBaseBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -174,10 +189,13 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 			if (rpm != driveApplied[k] || rpm != 0.0F) {
 				changed |= CraneRigDrive.apply(s, k, rpm, axisSign);
 			}
+			if (rpm != driveApplied[k] && CraneRigProbeLog.on()) {
+				CraneRigProbeLog.drive(worldPosition, k, driveApplied[k], rpm, getSpeed(), axisSign);
+			}
 			driveApplied[k] = rpm;
 		}
 		if (changed) {
-			commanded();
+			commanded("drive");
 		}
 	}
 
@@ -253,7 +271,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 			}
 		}
 		if (changed) {
-			commanded();
+			commanded("probe");
 		}
 	}
 
@@ -268,12 +286,69 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		for (int j = 0; j < parents.length; j++) {
 			parents[j] = parts.get(j).parent;
 		}
+		if (parts.get(i).kind == CraneRigLayout.HOIST) {
+			// RIG-5 review 2: the one HOIST "why blocked" - a load set down stops the rope first, at the first probe and at
+			// every retry alike (else it would let out a step every retry and settle the hook onto the craft)
+			CranePartEntity hook = boundPart(i);
+			List<CraneRopeLeg> legs = ropes(i);
+			if (hook != null && !legs.isEmpty() && CraneRigLift.loadResting(sl, worldPosition, hook, legs)) {
+				return new CraneRigProbe.Result("load set down (every sling slack)", 0, 0, 0, false, 0L);
+			}
+		}
 		return CraneRigProbe.probe(sl, this, CraneRigProbeMath.subtree(parents, i), now, then, heldShips(i));
 	}
 
 	/** RIG-4 / RIG-5: VS craft the hook of row i holds (they do not block its own lowering). */
 	java.util.Set<Long> heldShips(int i) {
-		return java.util.Set.of();
+		java.util.Set<Long> out = new java.util.HashSet<>();
+		for (CraneRopeLeg leg : ropes(i)) {
+			out.add(leg.shipId);
+		}
+		return out;
+	}
+
+	// ---- RIG-5 ropes -------------------------------------------------------------------------------------------------------
+
+	/** Server: the sling ropes of row i's hook (mutable; an empty list for a row without any). */
+	public List<CraneRopeLeg> ropes(int row) {
+		while (ropes.size() <= row) {
+			ropes.add(new ArrayList<>());
+		}
+		return ropes.get(row);
+	}
+
+	/** Server: every rope of row i lets go (the next lift tick withdraws what it published for it). */
+	public void releaseRopes(int row) {
+		ropes(row).clear();
+	}
+
+	/** Server: ropes or holders changed - synced through {@link #commanded} only (RIG-5 review 4), one rope probe line. */
+	public void ropesChanged(String what) {
+		if (level == null || level.isClientSide()) {
+			return;
+		}
+		commanded("rope");
+		if (CraneRigProbeLog.on()) {
+			StringBuilder sb = new StringBuilder(what).append(" |");
+			for (int i = 0; i < ropes.size(); i++) {
+				for (CraneRopeLeg leg : ropes.get(i)) {
+					sb.append(" hook ").append(i).append(" craft ").append(leg.shipId).append(" len ")
+							.append(String.format(java.util.Locale.ROOT, "%.2f", leg.length));
+				}
+			}
+			CraneRigProbeLog.line("rope", worldPosition, sb.toString());
+		}
+	}
+
+	/** Client: the ropes and holders per hook from the last packet (null: none). */
+	@Nullable
+	public ListTag ropeSync() {
+		return ropeSync;
+	}
+
+	private void releaseAllRopes() {
+		lift.release();
+		ropes.clear();
 	}
 
 	/** Server command: new target of joint i; returns where it will go (NaN: no such joint). */
@@ -283,7 +358,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 			return Double.NaN;
 		}
 		double d = s.setTarget(i, target);
-		commanded();
+		commanded("command");
 		return d;
 	}
 
@@ -294,7 +369,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 			return Double.NaN;
 		}
 		double v = s.setSpeed(i, speed);
-		commanded();
+		commanded("command");
 		return v;
 	}
 
@@ -303,7 +378,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		CraneRigServo s = commandServo(i);
 		if (s != null) {
 			s.setLimits(i, lo, hi);
-			commanded();
+			commanded("command");
 		}
 	}
 
@@ -316,10 +391,22 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		return servo;
 	}
 
-	private void commanded() {
+	/**
+	 * Server: the joint table changed - saved, sent (one packet per tick at most), and one joints probe line naming the
+	 * cause (RIG-P; the lift's take-up sync every few ticks is periodic, so its line is limited like the moving line).
+	 */
+	private void commanded(String source) {
 		syncAge = 0;
 		setChanged();
 		sendData();
+		CraneRigServo s = servo;
+		if (s != null && CraneRigProbeLog.on() && level != null) {
+			long gt = level.getGameTime();
+			if (!"lift".equals(source) || gt - jointsLogTick >= CraneRigProbeLog.PERIOD_TICKS) {
+				jointsLogTick = gt;
+				CraneRigProbeLog.joints(worldPosition, source, s);
+			}
+		}
 	}
 
 	private static CraneRigServo freshServo(List<CraneRigPart> table) {
@@ -342,6 +429,8 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 				? CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), false)
 				: CraneRigAssembler.assemble(sl, worldPosition, facing());
 		if (o.ok()) {
+			// RIG-5: withdraw what the hooks published, then let the ropes go (assembly starts without any)
+			releaseAllRopes();
 			setTable(o.parts());
 			servo = assembled ? freshServo(parts) : null;
 			bound.clear();
@@ -376,7 +465,14 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 			drive(s);
 			probe(s);
 		}
-		if (!client || ++quietTicks <= HEARTBEAT_TICKS || !s.moving()) {
+		boolean hold = client && ++quietTicks > HEARTBEAT_TICKS && s.moving();
+		if (client && hold != holding) {
+			holding = hold;
+			if (CraneRigProbeLog.on()) {
+				CraneRigProbeLog.heartbeat(worldPosition, hold, quietTicks);
+			}
+		}
+		if (!hold) {
 			s.step();
 		}
 		CraneRigKinematics.Pose[] pose = CraneRigKinematics.solve(facing().get3DDataValue(), rows, s.values());
@@ -389,17 +485,37 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 						pose[i].q);
 			}
 		}
+		if (!client && level instanceof ServerLevel sl) {
+			// RIG-5, after the parts were posed: hooks publish to the rope physics; slings taken up when hauling at the top
+			try {
+				if (lift.tick(sl, this, driveApplied[CraneRigLayout.HOIST] > 0.0F)) {
+					commanded("lift");
+				}
+				if (sl.getGameTime() % 10L == 0L) {
+					com.yourname.radaraddon.crane.CraneRopeOps.tickHeld(sl, this, () -> ropesChanged("rope dropped"));
+				}
+			} catch (Throwable t) {
+				CraneRigProbeLog.warnOnce("crane rig lift", t);
+			}
+		}
 		if (!client) {
 			boolean moving = s.moving();
 			if (moving && ++syncAge >= SYNC_TICKS) {
 				syncAge = 0;
 				setChanged();
 				sendData();
+				if (CraneRigProbeLog.on()) {
+					jointsLogTick = level.getGameTime();
+					CraneRigProbeLog.joints(worldPosition, "moving", s);
+				}
 			} else if (!moving && wasMoving) {
 				// stopped: saved where it stopped, and the client told once more (review 5)
 				syncAge = 0;
 				setChanged();
 				sendData();
+				if (CraneRigProbeLog.on()) {
+					CraneRigProbeLog.joints(worldPosition, "stopped", s);
+				}
 			}
 			wasMoving = moving;
 		}
@@ -410,6 +526,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	public void remove() {
 		super.remove();
 		if (level instanceof ServerLevel sl && assembled && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
+			releaseAllRopes();
 			CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true);
 			setTable(List.of());
 			servo = null;
@@ -456,6 +573,29 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 			}
 			compound.put(NBT_JOINTS, l);
 		}
+		if (clientPacket) {
+			// RIG-5: same format as the turret's TelHookRopes (CraneRopeHolding, CraneCableRenderer)
+			List<UUID> hooks = new ArrayList<>();
+			List<List<CraneRopeLeg>> legs = new ArrayList<>();
+			for (int i = 0; i < parts.size(); i++) {
+				if (parts.get(i).kind == CraneRigLayout.HOIST) {
+					hooks.add(parts.get(i).id);
+					legs.add(i < ropes.size() ? ropes.get(i) : List.of());
+				}
+			}
+			compound.put(NBT_ROPES, com.yourname.radaraddon.crane.CraneRopeOps.writeSync(hooks, legs));
+		} else {
+			ListTag saved = new ListTag();
+			for (int i = 0; i < ropes.size(); i++) {
+				if (!ropes.get(i).isEmpty()) {
+					CompoundTag t = new CompoundTag();
+					t.putInt("Row", i);
+					t.put("Legs", CraneRopeLeg.saveAll(ropes.get(i)));
+					saved.add(t);
+				}
+			}
+			compound.put(NBT_LEGS, saved);
+		}
 	}
 
 	@Override
@@ -467,6 +607,21 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		setTable(loaded);
 		assembled = compound.getBoolean(NBT_ASSEMBLED) && !parts.isEmpty();
 		bound.keySet().removeIf(id -> parts.stream().noneMatch(p -> p.id.equals(id)));
+		if (clientPacket) {
+			ropeSync = compound.contains(NBT_ROPES, Tag.TAG_LIST) ? compound.getList(NBT_ROPES, Tag.TAG_COMPOUND) : null;
+			// RIG-5 review 1: the client cancels a rope holder's local placing / screens (as the turret's read does)
+			com.yourname.radaraddon.crane.CraneRopeHolding.noteSync(worldPosition, ropeSync == null ? new ListTag() : ropeSync);
+		} else {
+			ropes.clear();
+			ListTag saved = compound.contains(NBT_LEGS, Tag.TAG_LIST) ? compound.getList(NBT_LEGS, Tag.TAG_COMPOUND) : new ListTag();
+			for (int k = 0; k < saved.size(); k++) {
+				CompoundTag t = saved.getCompound(k);
+				int row = t.getInt("Row");
+				if (row >= 0 && row < parts.size() && parts.get(row).kind == CraneRigLayout.HOIST) {
+					ropes(row).addAll(CraneRopeLeg.loadAll(t.getList("Legs", Tag.TAG_COMPOUND)));
+				}
+			}
+		}
 		if (!assembled) {
 			servo = null;
 			return;
@@ -485,7 +640,18 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		boolean first = mine == null || mine.size() != got.size() || !before.equals(parts.stream().map(p -> p.id).toList());
 		if (clientPacket && !first) {
 			// client: targets / speeds / limits from the server, values only past the threshold (TK-005)
-			mine.resync(got, false);
+			double[] clientWas = mine.values();
+			int mask = mine.resync(got, false);
+			if (mask != 0 && CraneRigProbeLog.on() && level != null) {
+				long gt = level.getGameTime();
+				if (gt - resyncLogTick >= CraneRigProbeLog.RESYNC_TICKS) {
+					resyncLogTick = gt;
+					CraneRigProbeLog.resync(worldPosition, mask, clientWas, mine, resyncSkipped);
+					resyncSkipped = 0;
+				} else {
+					resyncSkipped++;
+				}
+			}
 		} else {
 			servo = got;
 		}

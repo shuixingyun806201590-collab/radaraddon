@@ -246,10 +246,10 @@ public final class CraneRigServo {
 	/**
 	 * Client, a packet from the server: targets, speeds and limits are the server's; a value is taken from the server only
 	 * on {@code first} or when it is off by more than the threshold, otherwise the client keeps its own (a wrapping root
-	 * re-expressed on the server's turn).
+	 * re-expressed on the server's turn). Returns the joints taken from the server (bit i; RIG-P probe).
 	 */
-	public void resync(CraneRigServo server, boolean first) {
-		int n = Math.min(kind.length, server.kind.length);
+	public int resync(CraneRigServo server, boolean first) {
+		int n = Math.min(kind.length, server.kind.length), mask = 0;
 		for (int i = 0; i < n; i++) {
 			min[i] = server.min[i];
 			max[i] = server.max[i];
@@ -262,6 +262,7 @@ public final class CraneRigServo {
 			double diff = wrap ? CraneRigMath.wrap(value[i] - sv) : value[i] - sv;
 			if (first || !Double.isFinite(diff) || Math.abs(diff) > threshold(i)) {
 				value[i] = prev[i] = sv;
+				mask |= 1 << i;
 			} else if (wrap) {
 				double shift = sv + diff - value[i];
 				value[i] += shift;
@@ -272,6 +273,7 @@ public final class CraneRigServo {
 				value[i] = prev[i] = stallAt[i];
 			}
 		}
+		return mask;
 	}
 
 	/** Re-snap threshold of joint i at its (synced) speed: max(floor, speed × RESNAP_SECONDS). */

@@ -62,6 +62,8 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	/** RIG-1: the crane base that owns this part (null: none). Saved and in the spawn data. */
 	@Nullable
 	private BlockPos owner;
+	/** RIG-P: this part's first claim this session was logged (a field, not a static set). */
+	private boolean claimLogged;
 
 	public CranePartEntity(EntityType<?> type, Level level) {
 		super(type, level);
@@ -191,10 +193,17 @@ public class CranePartEntity extends AbstractContraptionEntity {
 			return;
 		}
 		if (level.getBlockEntity(owner) instanceof CraneBaseBlockEntity base && base.bind(this)) {
+			if (!claimLogged && CraneRigProbeLog.on()) {
+				claimLogged = true;
+				CraneRigProbeLog.claimed(owner, base.rowOf(getUUID()), getUUID(), getId(), level.isClientSide());
+			}
 			return;
 		}
 		if (!level.isClientSide() && isAlive()) {
 			CraneRigSpike.warnOnce("orphan crane part " + getId() + " (owner " + owner.toShortString() + "): put back");
+			if (CraneRigProbeLog.on()) {
+				CraneRigProbeLog.orphan(owner, getId());
+			}
 			snapPose(getAnchorVec(), CraneRigMath.IDENTITY);
 			owner = null;
 			disassemble();

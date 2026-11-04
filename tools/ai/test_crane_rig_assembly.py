@@ -51,7 +51,7 @@ check("return pos.equals(base);" in body(SEARCH, "protected boolean isAnchoringB
 check("searchMovedStructure(level, base.relative(facing), null)" in SEARCH, "no forced direction (piston semantics)")
 asm = body(ASM, "public static Outcome assemble(")
 check("search.removeBlocksFromWorld" not in ASM and "search.startMoving" not in ASM, "the search structure is never removed or started")
-check("catch (AssemblyException e) {\n\t\t\treturn new Outcome(null, e.component);" in asm, "Create's own failures go to the player as they are")
+check("catch (AssemblyException e) {\n\t\t\treturn failed(base, e.component," in asm and "return new Outcome(null, message);" in ASM, "Create's own failures go to the player as they are")
 # ---- order: layout before any world change; capture all, glue, remove all, discard glue, spawn ----
 check(ordered(asm, "CraneRigLayout.layout(", "if (r.error != CraneRigLayout.OK) {", "level.setBlock(", "c.fillFromWorld(",
               "SuperGlueEntity.isGlued(level, p, d, glue);", "c.addGlue(g.getBoundingBox());",
@@ -66,7 +66,7 @@ check("CraneRigLayout.HINGE" in cl and "CraneRigLayout.TIP : CraneRigLayout.SECT
       "classification: hinge / tip / section / head with hook; everything else (inner bases, ordinance_tel) plain")
 # ---- disassembly / lifecycle ----
 dis = body(ASM, "public static Outcome disassemble(")
-check("!level.isLoaded(pivot)" in dis and 'msg("parts_missing"' in dis and "if (!missing.isEmpty() && !force) {" in dis,
+check("!level.isLoaded(pivot)" in dis and 'msg("parts_missing"' in dis and "boolean refused = !missing.isEmpty() && !force;" in dis and "if (refused) {" in dis,
       "a part in an unloaded chunk refuses the whole thing (no half crane), unless the base was broken")
 check("is gone (pivot {} loaded): skipped" in dis, "a part whose chunk is loaded but whose entity is gone counts as lost")
 check("for (int i = present.length - 1; i >= 0; i--) {" in dis and "e.disassemble();" in dis
@@ -118,12 +118,12 @@ check("net.minecraft.client" not in ASM + SEARCH + BE + BLOCK + PART + CON + ROW
 # ---- RIG-2: joints, sync, save, disassembly, render, debug command (card section 4, source checks) ----
 rd_pre = body(BE, "protected void read(CompoundTag compound, boolean clientPacket)")
 stop = tk.split("} else if (!moving && wasMoving) {", 1)[1].split("}", 1)[0] if "} else if (!moving && wasMoving) {" in tk else ""
-check(BE.count("sendData();") == 4 and "sendData();" in body(BE, "private void commanded()")
+check(BE.count("sendData();") == 4 and "sendData();" in body(BE, "private void commanded(String source)")
       and "if (moving && ++syncAge >= SYNC_TICKS) {" in tk and "static final int SYNC_TICKS = 40;" in BE
       and "sendData();" in stop and "setChanged();" in stop and "sendData();" in body(BE, "public void toggle("),
       "sendData only on a command, every 40 ticks while a joint moves, when the joints stop, and on assembly / disassembly")
 check("static final int HEARTBEAT_TICKS = 3 * SYNC_TICKS;" in BE
-      and "if (!client || ++quietTicks <= HEARTBEAT_TICKS || !s.moving()) {" in tk and "quietTicks = 0;" in rd_pre,
+      and "boolean hold = client && ++quietTicks > HEARTBEAT_TICKS && s.moving();" in tk and "if (!hold) {\n\t\t\ts.step();" in tk and "quietTicks = 0;" in rd_pre,
       "client: a moving joint holds after 120 ticks without a packet from its base (review 3)")
 sn = body(PART, "public void snapPose(")
 check("setPose(anchor, q);" in sn and "prevRot = rot.clone();" in sn and "e.snapPose(" in dis and "snapPose(getAnchorVec(), CraneRigMath.IDENTITY);" in cp
