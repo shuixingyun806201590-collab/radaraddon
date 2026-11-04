@@ -17,16 +17,18 @@
 
 ## 2 已证事实
 - 台架 GV-13 对战的"敌人"是站着不动的脚本靶车，台架上从未出现过两边都是 AI 的对峙；GV-17 的训练也测不到。
-- 根因 1（已修）：红蓝测试坦克共用一张导航图（`GroundTacTest.map`）。每辆车给已知敌车铺 70 m 威胁代价圈（GV-11），红方的圈正好罩在蓝方脚下、蓝方的罩在红方脚下 → 本地采样"往哪走都比站着贵" → 两边原地等 20 s 以上（台架 mir_open：交战中两边都站着 94 %、最长不开炮 18.5 s；关掉威胁圈 30 %、10.4 s）。
-- 根因 2：`fireMin` 15 m：城镇贴脸 11–15 m 两车并排 28 s 谁也不开炮（各自去找 64 m 外的射击位）。
-- 根因 3：挨打换位找不到近处的点时落到"接敌点"搜索，开出 120–230 m（城镇空档 32 s）。
-- 根因 4：两边同时打到 25 % 血 → 同时"脱离接触"退 70 m、掩蔽里再待 10 s → 17 s 空档；另一边"目标暂失"等 8 s（`lostAfter`）才去搜。
+- 根因 1（已修）：红蓝测试坦克共用一张导航图（`GroundTacTest.map`）。每辆车给已知敌车铺 70 m 威胁代价圈（GV-11），红方的圈正好罩在蓝方脚下、蓝方的罩在红方脚下 → 本地采样"往哪走都比站着贵" → 两边原地等。用户 11-04 日志：20:52–21:00 两车相距 80–100 m，每 15 s 都是"看不见 | 15 s 内移动 0–3 m"、`route FOUND`、驾驶 IDLE 刹 1.0；蓝车死后红车"无目标巡逻"仍 45 s 不动（圈 20 s 才过期）。台架 mir_open：两边都站着 94 %、最长不开炮 18.5 s；修后 30 %、10.4 s。
+- 根因 2：受伤 25 % 后低于 `reengageHp` 0.3 → "重伤，隐蔽待机"永远不出来（城镇对战空档 30–60 s、不分胜负）。
+- 根因 3：只听到 / 报告的目标要等 `cueLost` 60 s 才搜；两车各自开到能看见对方 45 s 前引擎声位置的地方，看到空地就等（mir_urban）。
+- 根因 4：`fireMin` 15 m：城镇贴脸 11–15 m 两车并排 28 s 谁也不开炮；挨打换位找不到近处的点时落到"接敌点"搜索，开出 120–230 m。
+- 无效：所有情况都不撤（`breakHp` 0.2）——打不过的炮（2–3 s 一发，tac_reverse / tac_break_dry）必死，脚本对战输 3–4 场；按"看见的对方射速"区分势均力敌（`breakHpEven`）——困难敌炮只在看见我们时才开，射速暴露太晚，仍输 3 场。
 - 游戏里测试坦克有情报：每个候选目标（含 700 m 内敌方坦克）第一次出现报告一次、误差 15 m（`GroundTacTest.report`）；台架 AI 对 AI 照此设置。
 
 ## 3 做法
 - 导航：代价圈带队伍（`GroundNavMap.penalize(..., team)`、`viewTeam`；`GroundNavPilot.team` 规划前设置；卡住铺的墙对所有车有效）。`GroundTacNav.avoid` 按本车队伍铺；测试坦克 `pilot.team = team`。
-- 台架 `GroundTacBench`：`Scen.teams`（AI 对 AI）：每辆车同时是对方队伍的目标（代理靶跟随车体，4 发击毁），双方都走真炮控；队伍各自的规则（`--rules=` / `--rulesB=`）、编队网、友车；场景 `mir_open/ridge/urban_s1..3`（`--train` 加 s4–9 与左右互换的 x1–9，共 54 场）；指标 `endT contactT quietMax stillFrac shotsA/B hitsA/B`。
-- 规则：`scootApproachMax`（换位最远开多远，超出改为沿连线压上）；训练 `fireMin`、`breakHp`、`breakHold`、`lostAfter` 等（`tools/ai/tac_train.py --sweep m1…`）。
+- 台架 `GroundTacBench`：`Scen.teams`（AI 对 AI）：每辆车同时是对方队伍的目标（代理靶跟随车体，4 发击毁），双方都走真炮控；队伍各自的规则（`--rules=` / `--rulesB=`）、编队网、友车；场景 `mir_open/ridge/urban_s1..3`（`--train` 加 s4–9 与左右互换的 x1–9，共 54 场）；指标 `endT contactT quietMax stillFrac shotsA/B hitsA/B staleShots`；回放记开火闸变化。
+- 规则（可训练）：`scootApproachMax`、`emptyLook`（视线对着认定位置却没看见 → 立即搜）、`breakHpEven / reengageHpEven / outgunTicks`（默认关）。默认开：`shotKillTicks`（站着的目标在我们一发后 3 s 内消失、最后一次是本车定位 = 打掉，不回头搜残骸）。
+- 测试：门 `staleShots ≤ 0`（不往一秒多没定位的目标开炮）；变异体锚点对到新代码（丢失搜索、脱离、接敌点、消失 = 打掉、往烟里打）。
 
 ## 4 验收（审查者逐条核对，不许删改）
 - [ ] AI 对 AI 训练表（第 5 段，54 场）：选定参数对现行默认胜负不差；双方都用选定参数时，平均交战时长与最长不开炮空档都比基线短
