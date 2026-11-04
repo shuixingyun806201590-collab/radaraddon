@@ -58,6 +58,20 @@ SWEEP4 = [("baseline", ""), ("off", "moveFire=false")] + [
 ]
 
 
+# 第五轮（11-04 查明第二轮困难山脊 54–0 来自 bug：开往普通射击位也被限速 → 路上开炮；做成规则 moveFireToSpot 再训）：
+# 开往射击位限速 开 / 关 × 血量门槛 0.4 / 0.5 / 0.6 / 0.7 × 每段最长 40 / 不限，含"关"对照（54 场）
+SWEEP5 = [("baseline", ""), ("off", "moveFire=false")] + [
+    (f"move{' spot' if s else ''} hp{h} leg{leg}", f"moveFire=true;moveFireToSpot={'true' if s else 'false'};moveFireHp={h};moveLegMax={leg}")
+    for s in (True, False) for h in (0.4, 0.5, 0.6, 0.7) for leg in (40, 1000)
+]
+
+
+# 第六轮（定稿复核，11-04 修了回归之后）：现行默认（开往射击位限速、血 ≥ 60 % 行进间开炮、≥ 70 % 才绕圈、20 m 内有友车不绕圈）
+# 对 不开 / 受伤也绕圈 / 开往射击位不限速 / 每段最长 40 m（54 场）
+SWEEP6 = [("baseline", ""), ("off", "moveFire=false"), ("weaveHp0.4", "weaveHp=0.4"), ("spot off", "moveFireToSpot=false"),
+          ("leg40", "moveLegMax=40")]
+
+
 def compile_bench(folder: Path):
     stub = folder / "stub/net/minecraft/world/phys"
     stub.mkdir(parents=True, exist_ok=True)
@@ -124,9 +138,9 @@ def main(argv=None) -> int:
     ap.add_argument("--jobs", type=int, default=2, help="同时跑几组（每组台架自己按核数并行场景）")
     ap.add_argument("--seeds", type=int, default=3, choices=(3, 9), help="每种对战的敌炮手种子数（9 = 54 场）")
     ap.add_argument("--detail", action="store_true", help="另列每组每场的胜负")
-    ap.add_argument("--sweep", choices=("v1", "v2", "v3", "v4"), default="v1", help="内置扫描表")
+    ap.add_argument("--sweep", choices=("v1", "v2", "v3", "v4", "v5", "v6"), default="v1", help="内置扫描表")
     a = ap.parse_args(argv)
-    sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else {"v1": SWEEP, "v2": SWEEP2, "v3": SWEEP3, "v4": SWEEP4}[a.sweep]
+    sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else {"v1": SWEEP, "v2": SWEEP2, "v3": SWEEP3, "v4": SWEEP4, "v5": SWEEP5, "v6": SWEEP6}[a.sweep]
     scen = DUELS9 if a.seeds == 9 else DUELS
     with tempfile.TemporaryDirectory(prefix="gv17-train-") as tmp:
         out = compile_bench(Path(tmp))

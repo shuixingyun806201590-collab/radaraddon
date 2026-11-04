@@ -168,6 +168,11 @@ GATES = [
     # GV-12 / GV-14: a scoot after a hit is driven to its spot, not stopped at first sight 25 m deeper into the enemy's street each time
     *[(s, "minShotRange", ">=", 70.0, "挨打换位开到位，不往敌人那条街里越钻越深") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3", "tac_duel_urban_s1"]],
     ("tac_urban_duel", "peeks", ">=", 1, "受伤后装填时退到拐角后（GV-13 装填掩蔽，GV-14 起只在血量 < 70 % 时）"),
+    # GV-17 (user 11-04 "T72就是感觉不喜欢移动 … 移动攻击能力还需要专门训练强化"): fight on the move, trained on 54 duels (tools/ai/tac_train.py)
+    *[(s, "weaves", ">=", 1, "GV-17 车况好、看得见：打一发就绕目标换下一个射击位") for s in ["tac_duel_ridge_s1", "tac_duel_ridge_s2", "tac_duel_ridge_s3"]],
+    *[(s, "fightMoveFrac", ">=", 0.6, "GV-17 交战时间里 ≥ 60 % 在动（不开行进间射击 28 %）") for s in ["tac_duel_ridge_s1", "tac_duel_ridge_s2", "tac_duel_ridge_s3"]],
+    *[(s, "searchT", "<=", -1, "在眼前打掉的目标不去搜残骸") for s in ["tac_duel_ridge_s1", "tac_duel_ridge_s2", "tac_duel_ridge_s3"]],
+    *[(s, "outcome", ">=", 1, "GV-17 困难山脊：开往射击位也限速、路上开炮，先打掉对方（不限速时输）") for s in ["tac_hard_ridge_s1", "tac_hard_ridge_s2"]],
     # GV-14 vision: what the crew sees and hears (the tank faces east; the vis_* hulls other than vis_front cannot drive)
     ("vis_front", "detectT", "<=", 1.0, "正前方 250 m 站着的人：炮长瞄准镜 1 s 内发现"),
     ("vis_front", "firstShotT", "<=", 5.0, "正前方：5 s 内开火"),
@@ -197,6 +202,21 @@ GATES = [
 ]
 # 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
 MUTANTS = [
+    # GV-17 fight on the move
+    ("不行进间射击", "GroundPlanner.java", "return rules.moveFire && p.hp >= rules.moveFireHp && !p.immobile",
+     "return false && rules.moveFire && p.hp >= rules.moveFireHp && !p.immobile", "tac_duel_ridge_s1",
+     [("tac_duel_ridge_s1", "weaves"), ("tac_duel_ridge_s1", "fightMoveFrac")]),
+    ("开往射击位不限速（路上不开炮）", "GroundPlanner.java", "o.speedCap = (m.weaveTick == m.firePosTick || rules.moveFireToSpot) && m.mode",
+     "o.speedCap = (m.weaveTick == m.firePosTick) && m.mode", "tac_hard_ridge_s1,tac_hard_ridge_s2",
+     [("tac_hard_ridge_s1", "outcome"), ("tac_hard_ridge_s2", "outcome")]),
+    ("受伤也绕圈（不退拐角）", "GroundPlanner.java", "if (p.hp < rules.weaveHp || !moveFireNow(", "if (!moveFireNow(", "tac_urban_duel",
+     [("tac_urban_duel", "peeks")]),
+    ("友车旁也绕圈", "GroundPlanner.java",
+     "for (int k = 0; k < p.mates; k++) if (Math.hypot(p.mateX[k] - p.x, p.mateZ[k] - p.z) < rules.moveMateClear) return false;", "",
+     "tac_platoon4_march_j1", [("tac_platoon4_march_j1", "vehOverlap")]),
+    ("抢修烟幕散了才补", "GroundPlanner.java", "boolean repairRenew = p.immobile && p.canRepair && screenDying",
+     "boolean repairRenew = false && p.immobile && p.canRepair && screenDying", "tac_smoke_repair",
+     [("tac_smoke_repair", "repairDur"), ("tac_smoke_repair", "hitsInRepair")]),
     ("去掉视线闸（无视线也开火）", "GroundPlanner.java", "o.fire = visible && inReach && lane && gunLine;",
      "o.fire = inReach && lane;", "tac_cover_1", [("tac_cover_1", "blockedShots")]),
     ("去掉误伤走廊", "GroundPlanner.java", "if (along > 0.0 && along < d && side < rules.fratricideLane) return false;", "", "tac_platoon2_lane",
@@ -254,8 +274,9 @@ MUTANTS = [
      [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "shots")]),
     ("装填时不退到掩蔽", "GroundPlanner.java", "if (armedThreat && !p.immobile && m.mode != GroundMode.SCOOT && left - rules.peekReturn >= rules.peekMin && p.hp < rules.peekHp) {",
      "if (false) {", "tac_urban_duel", [("tac_urban_duel", "peeks")]),
+    # (GV-17: open s1 / s2 kill the target on the move and never search either way; open s3 and the ridge duels still show it)
     ("在眼前消失的目标也去搜", "GroundSense.java", "if (t.age(now) > rules.vanishTicks && !t.shared && t.fixVisible && t.losState == GroundTrack.LOS_CLEAR && stoodStill) {",
-     "if (false) {", "tac_duel_open_s1,tac_duel_open_s2", [("tac_duel_open_s1", "searchT"), ("tac_duel_open_s2", "searchT")]),
+     "if (false) {", "tac_duel_open_s3,tac_duel_ridge_s1", [("tac_duel_open_s3", "searchT"), ("tac_duel_ridge_s1", "searchT")]),
     ("往烟里打不管多久没见", "GroundPlanner.java", "boolean inSmokeLately = t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.smokeFireAge && t.age(now) <= rules.vanishTicks;",
      "boolean inSmokeLately = true;", "tac_hard_open_s3,tac_duel_open_s2", [("tac_hard_open_s3", "shotsAfterKill"), ("tac_duel_open_s2", "shotsAfterKill")]),
     # GV-14 vision

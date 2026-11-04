@@ -409,20 +409,21 @@ public final class GroundPlanner {
 			o.why = "倒车换位 " + Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，正面朝敌，目标 " + Math.round(r) + " m";
 		} else if (!atPos && !(p.navArrived && Math.hypot(m.goalX - m.firePosX, m.goalZ - m.firePosZ) < 1.0)) {
 			// GV-17: near the end of a weave leg, its shots fired (or the dwell over): straight into the next leg, no stop on the spot
-			if (m.weaveTick == m.firePosTick && Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) < rules.moveChain && moveFireNow(p, t, r, visible, inReach, gunLine)
+			if (m.weaveTick == m.firePosTick && Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) < rules.moveChain && weaveNow(p, t, r, visible, inReach, gunLine)
 					&& (m.shotsAtPos >= rules.moveShots || now - m.firePosTick >= rules.moveDwell) && weave(p, m, o, sight, drv, r, now)) {
 				return;
 			}
 			setGoal(m, o, m.firePosX, m.firePosZ, p);
-			// GV-17: a weave leg with the target in the sights is driven at the speed the stabilised gun still hits from; every other move (a
-			// scoot after a hit above all: 11-04 bench tac_angle crawled away at 4 m/s, hit every 3 s, side and tail to the gun) at full speed
-			o.speedCap = m.weaveTick == m.firePosTick && m.mode != GroundMode.SCOOT && moveFireNow(p, t, r, visible, inReach, gunLine)
+			// GV-17: a weave leg (and with moveFireToSpot the drive to any firing / flank spot) with the target in the sights is driven at the
+			// speed the stabilised gun still hits from; a scoot after a hit at full speed (11-04 bench tac_angle crawled away at 4 m/s, hit
+			// every 3 s, side and tail to the gun)
+			o.speedCap = (m.weaveTick == m.firePosTick || rules.moveFireToSpot) && m.mode != GroundMode.SCOOT && moveFireNow(p, t, r, visible, inReach, gunLine)
 					? rules.moveFireSpeed : rules.engageSpeed * 1.5;
 			o.why = (m.mode == GroundMode.SCOOT ? "换位 " : m.mode == GroundMode.FLANK ? "包抄 " : m.mode == GroundMode.CLOSE ? "接敌：开往有射界的位置 " : "进射击位 ")
 					+ Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，目标 " + Math.round(r) + " m";
 		} else {
 			// GV-17 fight on the move: on the spot, the shots fired (or the dwell over) → the next weave leg, firing on the way
-			if (moveFireNow(p, t, r, visible, inReach, gunLine) && m.mode != GroundMode.SCOOT && (m.shotsAtPos >= rules.moveShots || now - m.firePosTick >= rules.moveDwell)
+			if (weaveNow(p, t, r, visible, inReach, gunLine) && m.mode != GroundMode.SCOOT && (m.shotsAtPos >= rules.moveShots || now - m.firePosTick >= rules.moveDwell)
 					&& weave(p, m, o, sight, drv, r, now)) {
 				return;
 			}
@@ -496,7 +497,10 @@ public final class GroundPlanner {
 		// the screen thrown for the withdrawal dies (the mod's cloud lives 16 s) before the hull is in cover: another salvo
 		boolean screenDying = m.lastSmokeTick != Long.MIN_VALUE && now - m.lastSmokeTick >= rules.smokeDelay + rules.smokeLife - rules.smokeRenew;
 		boolean renew = m.breaking() && m.breakSafeSince < 0 && screenDying && (visible || underFire);
-		boolean wantSmoke = breakNow && !m.breaking() || renew                               // cover the withdrawal (no cooldown)
+		// GV-17: the crew still out on the track when the repair screen dies: the next salvo before the gap, not after the threat sees us again
+		// (bench tac_smoke_repair: the cloud of 12 s gone at 29 s, renewed at 30 s, hit at 29.95 s, the repair stopped 5 s)
+		boolean repairRenew = p.immobile && p.canRepair && screenDying && now - m.lastSmokeTick < rules.smokeDelay + rules.smokeLife;
+		boolean wantSmoke = breakNow && !m.breaking() || renew || repairRenew                // cover the withdrawal / the repair (no cooldown)
 				|| cooled && (p.immobile && p.canRepair && (visible || underFire)             // mask the halted hull while the crew is out
 						|| newHit && t == null                                                 // shot by a gun we cannot see
 						|| openHit && smokeLeft > rules.smokeReserve);                         // hit in the open: smoke and move
@@ -506,7 +510,7 @@ public final class GroundPlanner {
 			o.smokeHeading = Math.atan2(thrX - p.x, thrZ - p.z);
 			m.smokeUsed++;
 			m.lastSmokeTick = now;
-			event("smoke " + (p.immobile ? "repair" : renew ? "renew" : breakNow ? "break" : t == null ? "unseen" : "scoot"), now);
+			event("smoke " + (p.immobile ? repairRenew ? "repair renew" : "repair" : renew ? "renew" : breakNow ? "break" : t == null ? "unseen" : "scoot"), now);
 		}
 		if (openHit && m.hasFirePos()) m.shotsAtPos = Math.max(m.shotsAtPos, rules.scootShots);   // a hit in the open: leave this spot
 		if (p.immobile) {
@@ -531,7 +535,8 @@ public final class GroundPlanner {
 		long dt = prevPlan < 0 ? 0 : Math.max(0, Math.min(2L * rules.sensePeriod, now - prevPlan));
 		boolean quiet = p.hitTick == Long.MIN_VALUE || now - p.hitTick >= rules.repairQuiet;
 		if (quiet) m.repairProgress += (int) dt;
-		if (t != null) faceThreat(p, m, o, t);
+		// no pivot to face the threat: the crew is out on the broken track, and a hull turning on the other one crawls out of its own screen
+		// (GV-17 bench tac_smoke_repair: the track shot off mid weave leg, side on; 16 s pivoting moved it 4 m, hit again in the repair)
 		int pct = (int) Math.min(100, 100L * m.repairProgress / Math.max(1, rules.repairTicks));
 		if (m.repairProgress >= rules.repairTicks) {
 			o.repairDone = true;
@@ -962,6 +967,18 @@ public final class GroundPlanner {
 	private boolean moveFireNow(GroundPicture p, GroundTrack t, double r, boolean visible, boolean inReach, boolean gunLine) {
 		return rules.moveFire && p.hp >= rules.moveFireHp && !p.immobile && (t.kind == GroundTrack.VEHICLE || t.kind == GroundTrack.SHIP)
 				&& r >= rules.moveFireMinRange && visible && inReach && gunLine;
+	}
+
+	/**
+	 * GV-17: weave on (leave the spot for the next leg): fight on the move and the hull still at weaveHp — a hurt one fights from its spot
+	 * with the GV-13 / GV-14 reload cover (bench tac_urban_duel), still firing on the drive to the next spot (moveFireHp, moveFireToSpot).
+	 */
+	private boolean weaveNow(GroundPicture p, GroundTrack t, double r, boolean visible, boolean inReach, boolean gunLine) {
+		if (p.hp < rules.weaveHp || !moveFireNow(p, t, r, visible, inReach, gunLine)) return false;
+		// not with a platoon mate close by: the pivot onto the leg sweeps the tail round, legs of two hulls cross (bench
+		// tac_platoon4_march_j1: two legs taken 0.15 s apart, one hull pivoting, the other passing 9 m off — hull boxes touched)
+		for (int k = 0; k < p.mates; k++) if (Math.hypot(p.mateX[k] - p.x, p.mateZ[k] - p.z) < rules.moveMateClear) return false;
+		return true;
 	}
 
 	/**

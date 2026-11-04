@@ -1795,7 +1795,10 @@ public final class GroundTacBench {
 			for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) {
 				GroundState a = tanks[i].gs(), b = tanks[j].gs();
 				double ha = GroundNavBridge.yawToNavHeading(a.yaw()), hb = GroundNavBridge.yawToNavHeading(b.yaw());
-				if (GroundNavMath.boxesOverlap(a.x(), a.z(), ha, rules.halfLength, rules.halfWidth, b.x(), b.z(), hb, rules.halfLength, rules.halfWidth, 0.0)) overlapTicks++;
+				if (GroundNavMath.boxesOverlap(a.x(), a.z(), ha, rules.halfLength, rules.halfWidth, b.x(), b.z(), hb, rules.halfLength, rules.halfWidth, 0.0)) {
+					overlapTicks++;
+					events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"overlap with %d\"},", time, i, j));
+				}
 				minGapRun = Math.min(minGapRun, Math.hypot(a.x() - b.x(), a.z() - b.z()));
 			}
 			// flank spread: both fighting the same target → angle between their bearings from it
