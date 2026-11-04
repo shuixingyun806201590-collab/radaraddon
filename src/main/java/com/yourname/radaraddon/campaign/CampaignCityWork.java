@@ -135,7 +135,11 @@ final class CampaignCityWork {
                 continue;
             }
             journal.note(pos.immutable(), cur, want);
-            if (l.setBlock(pos, want, FLAGS)) written++;
+            if (l.setBlock(pos, want, FLAGS)) {
+                written++;
+                // CITY-17: the station's train station and buffer stop target its track (their block entities' data)
+                if (want.hasBlockEntity() && plan.station != null) CampaignRailBlocks.bind(l, pos.immutable(), want, plan.station, plan.name);
+            }
         }
         list[0] = at;
         if (at >= list.length - 1 && written < budget) {

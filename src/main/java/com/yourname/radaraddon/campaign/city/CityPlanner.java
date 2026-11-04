@@ -157,13 +157,14 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 20;  // CITY-16: junctions paved, step slabs network-wide, masonry faces, doors over a drop walled up, radius 120 (CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 24;  // CITY-20: a bigger port (CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
         waterDistance();
         identity(seed);
         if (kind == CityIdentity.FORTRESS && !p.mut(CityParams.MUT_NO_IDENTITY)) fortSite(entry);   // CITY-11: its ground kept from the streets
+        stationSite(entry);                                      // CITY-17: the station's ground too
         CityPlan.Street main = mainStreet(entry);
         if (main == null) { plan.log.add("no main street (water or edge at the centre)"); return; }
         int hw = p.mut(CityParams.MUT_NARROW) ? 2 : p.streetHalf;
@@ -196,6 +197,7 @@ public final class CityPlanner {
             havenAlong(quays, hw);
         }
         else if (!p.mut(CityParams.MUT_NO_WATERFRONT)) waterfronts(hw, quays, far);
+        station();                                               // CITY-17: before the landmarks and houses take the frontage
         placeSpecial(1, hw);                                     // CITY-9: a tower mill and a water tower, before the houses take the frontage
         placeSpecial(2, hw);
         if (!p.mut(CityParams.MUT_NO_IDENTITY)) identityWorks(hw);   // CITY-11: what this kind of town has and shows from afar
@@ -208,6 +210,19 @@ public final class CityPlanner {
             for (CityPlan.Street b : cross) lots(b, hw, false, -1, false, true);
             landmarksOnly = false;
         }
+        // CITY-17: the church takes its frontage first, near the square (a pass of lots for it alone: on the main street within half
+        // the town, then any street within three fifths). Its one design is 36 wide; left to the house lots it found no room once a
+        // station's ground had shortened a side street and every block after it changed.
+        if (!p.mut(CityParams.MUT_NO_LANDMARKS) && !riverTown) {
+            landmarksOnly = true;
+            huntR = 0.5;
+            lots(main, hw, true, centre, false, true);
+            huntR = 0.6;
+            for (CityPlan.Street b : sides) if (churches > 0) lots(b, hw, false, -1, false, true);
+            for (CityPlan.Street b : cross) if (churches > 0) lots(b, hw, false, -1, false, true);
+            huntR = 0;
+            landmarksOnly = false;
+        }
         if (navalStreet != null) lots(navalStreet, hw, false, -1, naval);
         if (quay != null) lots(quay, hw, false, -1, true);      // CITY-8: after every street is laid (a quay street once ran over its lots)
         for (CityPlan.Street q : quays) lots(q, hw, false, -1, true);
@@ -217,6 +232,7 @@ public final class CityPlanner {
         for (CityPlan.Street b : far) lots(b, hw, false, -1, false);
         if (!p.mut(CityParams.MUT_NO_INFILL)) {               // CITY-7: close the gaps in the street walls
             int before = plan.houses.size();
+            if (navalStreet != null) lots(navalStreet, hw, false, -1, naval, true);   // CITY-19: the base's big buildings, cut back too
             if (quay != null) lots(quay, hw, false, -1, true, true);
             for (CityPlan.Street q : quays) lots(q, hw, false, -1, true, true);
             lots(main, hw, true, centre, false, true);
@@ -224,6 +240,11 @@ public final class CityPlanner {
             for (CityPlan.Street b : cross) lots(b, hw, false, -1, false, true);
             for (CityPlan.Street b : far) lots(b, hw, false, -1, false, true);
             plan.log.add("infill " + (plan.houses.size() - before) + " houses");
+        }
+        if (naval) {
+            Map<String, Integer> navy = new java.util.TreeMap<>();
+            for (CityPlan.House hh : plan.houses) if (!hh.type.startsWith("angled:") && CityHouses.kindOf(hh.type).equals("navy")) navy.merge(CityHouses.template(hh.type).name, 1, Integer::sum);
+            plan.log.add("naval base buildings " + navy);
         }
         if (!p.mut(CityParams.MUT_NO_LANDMARKS)) {
             plan.log.add("landmark misses " + LMWHY.toString().replace(";", ","));
@@ -303,6 +324,7 @@ public final class CityPlanner {
     private boolean wet(int x, int z) {
         if (!spanDeck.isEmpty() && spanDeck.contains(CityPlan.cell(x, z))) return false;   // CITY-8: a bridge's deck (its parapets stay water)
         if (!fortZone.isEmpty() && fortZone.contains(CityPlan.cell(x, z))) return true;   // CITY-11: the fort ruin's ground is not the town's
+        if (!stationZone.isEmpty() && stationZone.contains(CityPlan.cell(x, z))) return true;   // CITY-17: nor the station's
         if (!plan.ponds.isEmpty() && plan.ponds.contains(CityPlan.cell(x, z))) return (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
         return t.wet(x, z) || (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
     }
@@ -795,11 +817,14 @@ public final class CityPlanner {
     /** The pier; returns the cell where it leaves the land {x, z}, or null when it found no water ahead. */
     private int[] pier(double x0, double z0, double dx, double dz, int lev) {
         double nx = -dz, nz = dx;
-        int over = 0, overMax = 22, lastK = -1;
+        // CITY-20 (user 11-04 "希望港口能更大一点"): 9 wide and up to 32 out, a T-head 25 wide at its end (it was 5 wide, 22 out)
+        boolean big = !p.mut(CityParams.MUT_SMALL_PORT);
+        int half = big ? 8 : 4;
+        int over = 0, overMax = big ? 32 : 22, lastK = -1;
         int[] root = null;
         boolean wetSeen = false;
         List<long[]> deck = new ArrayList<>();
-        for (int k = 1; k <= 60 && over < overMax; k++) {
+        for (int k = 1; k <= 80 && over < overMax; k++) {
             double px = x0 + dx * k, pz = z0 + dz * k;
             int cxk = (int) Math.round(px), czk = (int) Math.round(pz);
             if (!inside(cxk, czk)) break;
@@ -807,28 +832,44 @@ public final class CityPlanner {
             if (!water && wetSeen) break;                     // land again beyond the water: a pier ends there
             if (water && !wetSeen) { wetSeen = true; root = new int[]{(int) Math.round(px - dx), (int) Math.round(pz - dz)}; }
             if (water) over++;
-            for (int l2 = -4; l2 <= 4; l2++) {
+            for (int l2 = -half; l2 <= half; l2++) {
                 double l = l2 / 2.0;
                 int x = (int) Math.round(px + nx * l), z = (int) Math.round(pz + nz * l);
                 long c = CityPlan.cell(x, z);
                 if (!inside(x, z) || (plan.street.containsKey(c) && plan.streetKind.get(c) != 3) || navalSea.contains(c)) continue;
                 if (!sea(x, z) && taken.contains(c) && !plan.harbour.contains(c)) continue;
-                deck.add(new long[]{c, k, Math.abs(l2) >= 4 ? 1 : 0});
+                deck.add(new long[]{c, k, Math.abs(l2) >= half ? 1 : 0, l2});
             }
             lastK = k;
         }
         if (!wetSeen || over < 6) return null;
+        boolean tHead = big && over >= 14;
+        if (tHead) {
+            for (long[] dk : deck) if (dk[1] >= lastK - 4) dk[2] = dk[1] == lastK ? 1 : 0;   // the stem runs on into the head
+            for (int k = lastK - 4; k <= lastK; k++)
+                for (int l2 = -24; l2 <= 24; l2++) {
+                    if (Math.abs(l2) <= half) continue;
+                    double l = l2 / 2.0;
+                    int x = (int) Math.round(x0 + dx * k + nx * l), z = (int) Math.round(z0 + dz * k + nz * l);
+                    long c = CityPlan.cell(x, z);
+                    if (!inside(x, z) || !sea(x, z) || navalSea.contains(c) || plan.street.containsKey(c) || taken.contains(c) || plan.harbour.contains(c)) continue;
+                    deck.add(new long[]{c, k, Math.abs(l2) >= 23 || k == lastK || k == lastK - 4 ? 1 : 0, l2});
+                }
+        }
         for (long[] dk : deck) {
             long c = dk[0];
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), k = (int) dk[1];
             boolean edge = dk[2] == 1, water = sea(x, z);
             int ground = t.ground(x, z);
+            int l2 = (int) dk[3];
             if (water) {
                 plan.set(x, lev, z, "minecraft:spruce_planks");
-                if (edge && k % 4 == 0) for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:spruce_log[axis=y]");
-                if (edge) plan.set(x, lev + 1, z, k == lastK ? "minecraft:spruce_fence" : "minecraft:spruce_fence");
-                if (edge && k == lastK) plan.set(x, lev + 2, z, "minecraft:lantern[hanging=false]");
+                boolean post = edge && (k % 4 == 0 || (k == lastK || k == lastK - 4) && Math.floorMod(l2, 8) == 0);
+                if (post || (big && !edge && k % 6 == 0 && Math.floorMod(l2, 6) == 0)) for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:spruce_log[axis=y]");
+                if (edge) plan.set(x, lev + 1, z, "minecraft:spruce_fence");
+                if (edge && k == lastK && Math.floorMod(l2, 8) == 0) plan.set(x, lev + 2, z, "minecraft:lantern[hanging=false]");
                 plan.harbour.add(c);
+                plan.pier.add(c);
             } else {
                 for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:stone_bricks");
                 plan.set(x, lev, z, "minecraft:stone_bricks");
@@ -839,12 +880,13 @@ public final class CityPlanner {
             fixed.put(c, lev);
             taken.add(c);
         }
-        // a Create crane near the pier head: a girder mast, an arm out over the water, a rope pulley, rope and magnet
-        int mk = Math.max(1, lastK - 3);
+        // a Create crane near the pier head: a girder mast, an arm out over the water, a rope pulley, rope and magnet (on the stem
+        // short of a T-head, its arm reaching past the stem's side)
+        int mk = Math.max(1, lastK - (tHead ? 8 : 3));
         int mx = (int) Math.round(x0 + dx * mk + nx), mz = (int) Math.round(z0 + dz * mk + nz);
         for (int y = lev + 1; y <= lev + 8; y++) plan.set(mx, y, mz, CityBlocks.GIRDER);
         int tx = mx, tz = mz;
-        for (int a = 1; a <= 5; a++) {
+        for (int a = 1; a <= (big ? 7 : 5); a++) {
             tx = (int) Math.round(mx + nx * a); tz = (int) Math.round(mz + nz * a);
             plan.set(tx, lev + 8, tz, CityBlocks.GIRDER);
             if (sea(tx, tz)) plan.harbour.add(CityPlan.cell(tx, tz));
@@ -912,7 +954,45 @@ public final class CityPlanner {
      * heads where the base street arrives (street cells, kind 3), a breakwater out in front of them with a light at its head.
      */
     static final int DOCK_LEN = 30, DOCK_IN = 5, SLIP_V0 = 10, SLIP_V1 = 18, SLIP_HEAD = 26, APRON_U1 = 37, QUAY_V0 = -9, QUAY_V1 = 20, BW_V0 = -14, BW_V1 = 22;
-    private static final int P_NONE = 0, P_BASIN = 1, P_GATE = 2, P_WALL = 3, P_SLIP = 4, P_QUAY = 5, P_BREAK = 6, P_MOUTH = 7;
+    private static final int P_NONE = 0, P_BASIN = 1, P_GATE = 2, P_WALL = 3, P_SLIP = 4, P_QUAY = 5, P_BREAK = 6, P_MOUTH = 7, P_PIER = 8, P_MOOR = 9;
+    /** CITY-20 (user 11-04 "希望港口能更大一点"): the quay runs on past the slipway to v 30, the base's own pier goes out from it beyond
+     *  the breakwater's end (v 23..29), two mooring quays stand out in the roads (Pearl Harbor's quays off Ford Island). */
+    static final int QUAY_V1_BIG = 30, PIER_V0 = 23, PIER_V1 = 29, PIER_OUT = 12, MOOR_U0 = 4, MOOR_U1 = 8;
+
+    private boolean bigPort() {
+        return !p.mut(CityParams.MUT_SMALL_PORT);
+    }
+
+    /** The base pier's last row out (0: no pier) and which mooring quays stand whole in free water within reach. */
+    private int pierEnd = -999;
+    private final boolean[] moorOk = {true, true};
+
+    /** CITY-20: the pier ends cleanly at the first row it cannot have whole; a mooring quay is built whole or not at all. */
+    private void portWorks() {
+        pierEnd = -(nBreak + PIER_OUT);
+        moorOk[0] = moorOk[1] = true;
+        if (!bigPort()) { pierEnd = 0; moorOk[0] = moorOk[1] = false; return; }
+        Map<Integer, Boolean> rowOk = new HashMap<>();
+        boolean[] ok2 = {true, true};
+        for (int[] c : footprint()) {
+            int pt = c[4];
+            if (pt != P_PIER && pt != P_MOOR) continue;
+            long k = CityPlan.cell(c[0], c[1]);
+            boolean w = sea(c[0], c[1]);
+            boolean ok = !t.blocked(c[0], c[1]) && !taken.contains(k) && (w ? reach(c[0], c[1]) : pt == P_PIER && inside(c[0], c[1]));
+            if (pt == P_PIER) rowOk.merge(c[2], ok, Boolean::logicalAnd);
+            else if (!ok) ok2[c[3] < 0 ? 0 : 1] = false;
+        }
+        int u = -1;
+        while (rowOk.getOrDefault(u, false)) u--;
+        pierEnd = u + 1 <= -6 ? u + 1 : 0;
+        moorOk[0] = ok2[0];
+        moorOk[1] = ok2[1];
+    }
+
+    private int quayV1() {
+        return bigPort() ? QUAY_V1_BIG : QUAY_V1;
+    }
     private boolean naval, nearQuay;
     private CityPlan.Street navalStreet;
     private double nOx, nOz, nDx, nDz, nVx, nVz;
@@ -947,9 +1027,11 @@ public final class CityPlanner {
         if (u == 0 && a <= DOCK_IN) return P_GATE;
         if (a <= DOCK_IN + 2 && u >= -4 && u <= DOCK_LEN) return u < 0 && a <= DOCK_IN ? P_MOUTH : P_WALL;   // the dock's mouth: water, dredged where the shore juts out
         if (v >= SLIP_V0 && v <= SLIP_V1 && u >= -(nBreak - 4) && u <= SLIP_HEAD) return P_SLIP;
-        if (u >= 0 && u <= APRON_U1 && v >= QUAY_V0 && v <= QUAY_V1) return P_QUAY;
+        if (u >= 0 && u <= APRON_U1 && v >= QUAY_V0 && v <= quayV1()) return P_QUAY;
         if (u >= -nBreak - 2 && u <= -nBreak && v >= BW_V0 && v <= BW_V1) return P_BREAK;
         if (u > -nBreak && u <= -1 && v >= BW_V0 && v <= BW_V0 + 2) return P_BREAK;
+        if (bigPort() && u <= -1 && u >= pierEnd && v >= PIER_V0 && v <= PIER_V1) return P_PIER;
+        if (bigPort() && u <= -(nBreak + MOOR_U0) && u >= -(nBreak + MOOR_U1) && (v >= -12 && v <= -8 && moorOk[0] || v >= 4 && v <= 8 && moorOk[1])) return P_MOOR;
         return P_NONE;
     }
 
@@ -957,8 +1039,8 @@ public final class CityPlanner {
     private List<int[]> footprint() {
         List<int[]> out = new ArrayList<>();
         int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE;
-        for (int u : new int[]{-nBreak - 3, APRON_U1 + 1})
-            for (int v : new int[]{BW_V0 - 1, QUAY_V1 + 3}) { int x = wx(u, v), z = wz(u, v); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        for (int u : new int[]{-nBreak - MOOR_U1 - 2, APRON_U1 + 1})
+            for (int v : new int[]{BW_V0 - 1, quayV1() + 3}) { int x = wx(u, v), z = wz(u, v); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
         for (int x = x0; x <= x1; x++)
             for (int z = z0; z <= z1; z++) {
                 int u = lu(x, z), v = lv(x, z), pt = part(u, v);
@@ -999,9 +1081,14 @@ public final class CityPlanner {
             nBreak = 8;
             for (int b = 12; b > 8; b--) if (reach(wx(-b - 2, BW_V1), wz(-b - 2, BW_V1))) { nBreak = b; break; }
             if (siteOk()) {
+                portWorks();
                 for (int[] c : footprint()) {
                     long k = CityPlan.cell(c[0], c[1]);
                     if (c[4] == P_BREAK) continue;
+                    if (c[4] == P_PIER || c[4] == P_MOOR) {         // CITY-20: best-effort works out in the water: only what is free and in reach
+                        boolean wet0 = sea(c[0], c[1]);
+                        if (t.blocked(c[0], c[1]) || taken.contains(k) || (wet0 ? !reach(c[0], c[1]) : c[4] == P_MOOR || !inside(c[0], c[1]))) continue;
+                    }
                     if (sea(c[0], c[1])) navalSea.add(k); else { reserved.add(k); taken.add(k); }
                 }
                 naval = true;
@@ -1024,7 +1111,7 @@ public final class CityPlanner {
         int landCells = 0, all = 0;
         for (int[] c : footprint()) {
             int x = c[0], z = c[1], u = c[2], pt = c[4];
-            if (pt == P_BREAK) continue;
+            if (pt == P_BREAK || pt == P_PIER || pt == P_MOOR) continue;
             all++;
             boolean water = sea(x, z);
             if (t.blocked(x, z) || taken.contains(CityPlan.cell(x, z))) return false;
@@ -1138,6 +1225,33 @@ public final class CityPlanner {
                     for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
                     if (Math.abs(v) == DOCK_IN + 1 && Math.floorMod(u, 6) == 3) plan.set(x, lev + 1, z, "minecraft:andesite_wall");   // bollards
                     break;
+                case P_PIER: {                                   // CITY-20: concrete on piles, bollards along both sides, lamps
+                    boolean side = v == PIER_V0 || v == PIER_V1;
+                    if (water) {
+                        if (side ? Math.floorMod(u, 4) == 0 : Math.floorMod(u, 4) == 0 && Math.floorMod(v - PIER_V0, 3) == 0)
+                            for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:stone_bricks");
+                    } else for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:stone_bricks");
+                    plan.set(x, lev, z, "minecraft:smooth_stone");
+                    for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+                    if (side && Math.floorMod(u, 5) == 0) plan.set(x, lev + 1, z, "minecraft:andesite_wall");
+                    if (side && Math.floorMod(u, 10) == 5) { plan.set(x, lev + 1, z, "minecraft:andesite_wall"); plan.set(x, lev + 2, z, "minecraft:lantern[hanging=false]"); }
+                    if (!plan.street.containsKey(k)) { plan.street.put(k, lev); plan.streetKind.put(k, 3); }
+                    plan.navalPier.add(k);
+                    break;
+                }
+                case P_MOOR: {                                   // CITY-20: a mooring quay out in the roads, a little over the water
+                    if (!water) continue;
+                    for (int y = ground + 1; y <= sea; y++) plan.set(x, y, z, y < sea - 1 ? "minecraft:stone_bricks" : "minecraft:smooth_stone");
+                    plan.set(x, sea + 1, z, "minecraft:smooth_stone");
+                    int mu = -(nBreak + MOOR_U0), mv = v < 0 ? -12 : 4;
+                    if ((u == mu || u == mu - 4) && (v == mv || v == mv + 4)) plan.set(x, sea + 2, z, "minecraft:andesite_wall");
+                    plan.moorings.add(k);
+                    plan.harbour.add(k);
+                    h.put(k, sea + 1);
+                    fixed.put(k, sea + 1);
+                    taken.add(k);
+                    continue;
+                }
                 case P_SLIP: {
                     int ys = Math.min(lev, sea + 1 + Math.floorDiv(u, 3));
                     if (water && ys <= ground) break;            // below the sea bed: the slipway has ended
@@ -1193,7 +1307,8 @@ public final class CityPlanner {
         plan.set(wx(tu, sm), lev + 13, wz(tu, sm), CityBlocks.PULLEY);
         for (int y = lev + 7; y <= lev + 12; y++) plan.set(wx(tu, sm), y, wz(tu, sm), CityBlocks.ROPE);
         plan.set(wx(tu, sm), lev + 6, wz(tu, sm), CityBlocks.MAGNET);
-        plan.log.add("naval base: dry dock " + plan.dock.size() + " cells, slipway " + plan.slipway.size() + ", breakwater " + plan.breakwater.size() + ", quay at " + (lev - sea) + " above the sea");
+        plan.log.add("naval base: dry dock " + plan.dock.size() + " cells, slipway " + plan.slipway.size() + ", breakwater " + plan.breakwater.size() + ", quay at " + (lev - sea) + " above the sea"
+                + ", pier " + plan.navalPier.size() + ", moorings " + plan.moorings.size());
     }
 
     // ------------------------------------------------------------------ lots and houses
@@ -1213,8 +1328,12 @@ public final class CityPlanner {
      * should try first, or null for an ordinary house.
      */
     private String landmark(CityPlan.Street st, int i, boolean main, boolean harbour, int centre, boolean infill) {
+        // CITY-19 (user 11-04 "参考二战珍珠港再来点建筑和设施"): the streets round a naval base make its district - the base's own
+        // buildings come first there (its own street is mostly taken by the dock and the slipway's ground)
+        if (navyLeft > 0 && naval && !p.mut(CityParams.MUT_NO_NAVY_YARD) && huntR == 0 && Math.hypot(st.x[i] - nOx, st.z[i] - nOz) < NAVY_REACH) return navyPick();
         if (p.mut(CityParams.MUT_NO_LANDMARKS) || harbour) return null;
         double r = Math.hypot(st.x[i] - cx, st.z[i] - cz) / p.radius;
+        if (huntR > 0) return churches > 0 && r < huntR ? CityHouses.ofKind(rng, "church") : null;
         if (main) {
             int off = centre >= 0 ? Math.abs(i - centre) : 999;
             if (tramStops == 2 && off > p.plaza + 2 && off < p.plaza + 24) return CityHouses.ofKind(rng, "tram");
@@ -1238,6 +1357,7 @@ public final class CityPlanner {
             case "park": parks--; break;
             case "tram": tramStops--; break;
             case "industry": factories--; break;
+            case "navy": navyLeft--; navyUsed.add(CityHouses.template(type).name); break;
             default:
         }
     }
@@ -1644,6 +1764,114 @@ public final class CityPlanner {
         double vx = cx - bx, vz = cz - bz;
         if (Math.abs(vx) >= Math.abs(vz)) { fortNx = vx > 0 ? 1 : -1; fortNz = 0; } else { fortNx = 0; fortNz = vz > 0 ? 1 : -1; }
         for (int[] o : CityFort.ZONE) fortZone.add(CityPlan.cell(bx + o[0], bz + o[1]));
+    }
+
+    /** CITY-17: the station's site (null: none) and its ground, kept from the streets until it is built (like the fort's). */
+    private CityStation station;
+    private final Set<Long> stationZone = new HashSet<>();
+
+    /**
+     * CITY-17 (user 11-03 "城市也要增加一个必定有的建筑 火车站" / "铁路 差不多就在公路附近"): every town's terminus, sited before
+     * the streets. Its track runs on a compass axis out to the town's edge (the outer end 2 past the rim), parallel to the way the
+     * road comes in where it can be (the line leaves beside the road), 16 or more off the main street's line through the centre and
+     * clear of the plaza; the building on the side toward that line. Each candidate's ground: dry, free, within the town (the line's
+     * corridor up to 3 past the rim), its platform level the median ground of the platform and building, every column within
+     * {@code STATION_CUT} below and {@code STATION_FILL} above. Best: the axis nearest the road's way in, then the least earthwork,
+     * then nearest the main street. Tried again on any axis, then with deeper cuts, before the town goes without one.
+     */
+    static final int STATION_CUT = 9, STATION_FILL = 6;
+    private void stationSite(double entry) {
+        if (p.mut(CityParams.MUT_NO_STATION)) return;
+        double ex = Math.cos(entry), ez = Math.sin(entry);
+        for (int pass = 0; pass < 3 && station == null; pass++) {
+            double best = Double.MAX_VALUE;
+            CityStation pick = null;
+            int cut = pass < 2 ? STATION_CUT : STATION_CUT + 6, fill = pass < 2 ? STATION_FILL : STATION_FILL + 3;
+            for (int[] u : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                double align = u[0] * ex + u[1] * ez;
+                if (pass == 0 && align < 0.6) continue;              // first: the line leaves where the road comes in
+                int px = -u[1], pz = u[0];
+                for (int c = -(p.radius - 24); c <= p.radius - 24; c += 2) {
+                    if (Math.abs(c) < 16) continue;                     // clear of the main street's line (and the road's way in)
+                    int s = c > 0 ? -1 : 1;                             // the building toward the main street
+                    double along = Math.sqrt((double) p.radius * p.radius - (double) c * c);
+                    int aOuter = (int) Math.round(along) + 2;
+                    int ox = cx + u[0] * (aOuter - CityStation.LENGTH) + px * c, oz = cz + u[1] * (aOuter - CityStation.LENGTH) + pz * c;
+                    CityStation st = new CityStation(ox, oz, u[0], u[1], px * s, pz * s, 0);
+                    // ground: dry, free, inside; the platform level from the platform's and building's ground
+                    List<Integer> lv = new ArrayList<>();
+                    boolean ok = true;
+                    for (int a = CityStation.A_MIN; a <= CityStation.LENGTH && ok; a++)
+                        for (int b = CityStation.B_MIN; b <= CityStation.B_MAX && ok; b++) {
+                            if (!CityStation.in(a, b)) continue;
+                            int x = st.x(a, b), z = st.z(a, b);
+                            double d = Math.hypot(x - cx, z - cz), off = Math.abs((x - cx) * ez - (z - cz) * ex);
+                            boolean corridor = a > CityStation.WIDE_END;
+                            if (d > p.radius + (corridor ? 3 : 0) || t.wet(x, z) || t.blocked(x, z) || fortZone.contains(CityPlan.cell(x, z))
+                                    || d < p.plaza + 14 || off < 12) { ok = false; break; }
+                            if (!corridor && b >= 2) lv.add(t.ground(x, z));
+                        }
+                    if (!ok || lv.isEmpty()) continue;
+                    java.util.Collections.sort(lv);
+                    int f = lv.get(lv.size() / 2) + 1;
+                    double work = 0;
+                    for (int a = CityStation.A_MIN; a <= CityStation.LENGTH && ok; a++)
+                        for (int b = CityStation.B_MIN; b <= CityStation.B_MAX && ok; b++) {
+                            if (!CityStation.in(a, b)) continue;
+                            int gr = t.ground(st.x(a, b), st.z(a, b)), top = a >= 0 && b >= -1 && b <= 1 ? f - 3 : f - 1;
+                            if (gr - top > cut || top - gr > fill) ok = false;
+                            work += Math.abs(gr - top);
+                        }
+                    if (!ok) continue;
+                    double score = (1 - align) * 4000 + work + Math.abs(c) * 2;
+                    if (score < best) { best = score; pick = new CityStation(ox, oz, u[0], u[1], px * s, pz * s, f); }
+                }
+            }
+            station = pick;
+        }
+        if (station == null) { plan.log.add("no site for the station"); return; }
+        stationZone.addAll(station.zone());
+    }
+
+    /** CITY-17: the station built on its site (after the streets, before the houses), a paved path from its forecourt to a street. */
+    private void station() {
+        if (station == null) return;
+        CityStation.Built b = station.build(plan, (x, z) -> t.ground(x, z));
+        for (Map.Entry<Long, Integer> e : b.surface.entrySet()) { taken.add(e.getKey()); h.put(e.getKey(), e.getValue()); fixed.put(e.getKey(), e.getValue()); }
+        // the shortest way over free ground from the forecourt's edge to a street, paved with even steps toward the street's level
+        Map<Long, Long> from = new HashMap<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        q.add(b.doorOut);
+        from.put(b.doorOut, b.doorOut);
+        long end = Long.MIN_VALUE;
+        while (!q.isEmpty() && end == Long.MIN_VALUE) {
+            long c = q.poll();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : CityAngled.STEP) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                if (from.containsKey(m)) continue;
+                if (plan.street.containsKey(m)) { from.put(m, c); end = m; break; }
+                if (stationZone.contains(m) || !inside(x + d[0], z + d[1]) || t.wet(x + d[0], z + d[1]) || t.blocked(x + d[0], z + d[1]) || taken.contains(m) || lots.contains(m) || from.size() > 6000) continue;
+                from.put(m, c);
+                q.add(m);
+            }
+        }
+        int path = 0;
+        if (end != Long.MIN_VALUE) {
+            List<Long> cells = new ArrayList<>();
+            for (long c = from.get(end); c != b.doorOut; c = from.get(c)) cells.add(c);   // street side first
+            java.util.Collections.reverse(cells);                                        // forecourt side first
+            int lev = station.floor - 1, street = plan.street.get(end), n = cells.size();
+            for (int k = 0; k < n; k++) {
+                int left = n - k;   // cells still to go to the street
+                int want = lev + Integer.signum(street - lev) * Math.max(0, Math.abs(street - lev) - (left - 1));
+                lev = Math.abs(want - lev) > 1 ? lev + Integer.signum(want - lev) : want;
+                pave(cells.get(k), lev);
+            }
+            path = n;
+        }
+        plan.station = station;
+        plan.log.add("station at " + (station.ox - cx) + "," + (station.oz - cz) + " heading " + station.ux + "," + station.uz + ", platform level " + station.floor + ", path " + (end == Long.MIN_VALUE ? "none" : path) + " to a street");
     }
 
     /** Angle between two directions, 0 to pi. */
@@ -2594,6 +2822,7 @@ public final class CityPlanner {
     private void haven(int px, int pz, int ex, int ez, int[] near, int u0, int u1, int vq, int w) {
         if (p.mut(CityParams.MUT_NO_WATERFRONT)) return;
         int R = p.radius, len = 18;
+        boolean big = !p.mut(CityParams.MUT_SMALL_PORT);
         // streets coming down to the quay (a carriageway cell just inland of the quay street's land-side pavement); the basin is
         // dug beside one of them, 14-20 wide
         List<int[]> arms = new ArrayList<>();               // {first, last} u of each street's carriageway there
@@ -2605,10 +2834,14 @@ public final class CityPlanner {
         }
         int[] best = null;
         double bestCost = Double.MAX_VALUE;
+        // CITY-20 (user 11-04 "希望港口能更大一点"): a basin up to 28 wide and 26 long where the ground allows (it was 20 x 18)
+        for (int tryLen : big ? new int[]{26, 18} : new int[]{18}) {
+        if (best != null) break;
+        len = tryLen;
         for (int[] arm : arms)
             for (int side = -1; side <= 1; side += 2) {
                 int edge = side > 0 ? arm[1] + p.pavement + 1 : arm[0] - p.pavement - 1;   // first cell beyond its pavement
-                for (int width = 20; width >= 12; width -= 4) {
+                for (int width = big ? 28 : 20; width >= 12; width -= 4) {
                     int ua = side > 0 ? edge : edge - width + 1, ub = side > 0 ? edge + width - 1 : edge;
                     if (ua < u0 + 2 || ub > u1 - 2) continue;
                     Integer lv = plan.street.get(CityPlan.cell(cx + px * ((ua + ub) / 2) + ex * vq, cz + pz * ((ua + ub) / 2) + ez * vq));
@@ -2627,6 +2860,7 @@ public final class CityPlanner {
                     break;
                 }
             }
+        }
         if (best == null) { plan.log.add("haven: no room beside a street down to the quay (" + arms.size() + " streets; " + havenWhy + ")"); return; }
         int ua = best[0], ub = best[1], lev = best[2];
         int ws = sea - 1;                                  // the water surface of the sea / river (y 62 at sea level 63)
@@ -2666,8 +2900,8 @@ public final class CityPlanner {
             }
         // a barge moored along each side of the haven
         String along = Math.abs(ex) == 1 ? "x" : "z";
-        for (int side = 0; side < 2; side++) {
-            int u = side == 0 ? ua + 1 : ub - 5;
+        for (int side = 0; side < (ub - ua >= 23 ? 3 : 2); side++) {      // a third in the middle of a wide basin
+            int u = side == 0 ? ua + 1 : side == 1 ? ub - 5 : (ua + ub) / 2 - 2;
             for (int k = 0; k < 13; k++)
                 for (int b = 0; b < 5; b++) {
                     int v = vEnd + 3 + k, x = cx + px * (u + b) + ex * v, z = cz + pz * (u + b) + ez * v;
@@ -3014,12 +3248,44 @@ public final class CityPlanner {
         lots(st, hw, main, centre, harbour, false);
     }
 
+    /** Lots now laid along the naval base's own street (CITY-19). */
+    private boolean navyStreet;
+    /** CITY-19: the base's buildings still to place in its district, the designs placed so far, the district's reach from the base. */
+    private int navyLeft = 6;
+    private final Set<String> navyUsed = new HashSet<>();
+    static final int NAVY_REACH = 100;
+
+    /** A base building, one of the designs not yet standing in the district if there is one. */
+    private String navyPick() {
+        List<CityTemplates.Template> ts = CityTemplates.kind("navy");
+        if (ts.isEmpty()) return null;
+        List<CityTemplates.Template> fresh = new ArrayList<>();
+        for (CityTemplates.Template t : ts) if (!navyUsed.contains(t.name)) fresh.add(t);
+        List<CityTemplates.Template> from = fresh.isEmpty() ? ts : fresh;
+        CityTemplates.Template t = from.get(rng.nextInt(from.size()));
+        return "rt:" + t.index + ":" + t.name;
+    }
+
+    /**
+     * CITY-19 (user 11-04 "参考二战珍珠港再来点建筑和设施"): the naval base's street is lined with the base's own buildings after
+     * Pearl Harbor in 1941 (control tower, seaplane hangars, escape training tower, fuel tanks, barracks, the hammerhead crane);
+     * every other street picks as before.
+     */
+    private String pickHouse(boolean main, boolean nearCentre, boolean byPlaza, boolean harbour) {
+        if (navyStreet) {
+            String t = navyPick();
+            if (t != null) return t;
+        }
+        return CityHouses.pick(rng, main, nearCentre, byPlaza, harbour);
+    }
+
     /**
      * CITY-7 (user 11-03 "不够像一个城市"): {@code infill} is the second pass over every street once all streets have their lots: the
      * gaps left in the street walls are filled with whatever fits (more picks, lots cut back to the building's own depth).
      */
     private void lots(CityPlan.Street st, int hw, boolean main, int centre, boolean harbour, boolean infill) {
         boolean flexible = !p.mut(CityParams.MUT_NO_INFILL);
+        navyStreet = st == navalStreet && naval && !p.mut(CityParams.MUT_NO_NAVY_YARD);
         // CITY-8 river towns: on a winding street a block along the compass takes more than one sample (a lot stepped by its
         // width in samples left gaps or ran into the one before), lots step back further, the ground in front of them paved (stoep)
         boolean along = riverTown;
@@ -3044,10 +3310,10 @@ public final class CityPlanner {
                 List<Long> path = new ArrayList<>();
                 double f0 = along ? Math.max(0.7, Math.max(Math.abs(st.dx[i]), Math.abs(st.dz[i]))) : 1;
                 String forced = landmark(st, i, main, harbour, centre, infill);   // CITY-8: the infill pass tries the landmarks still missing too
-                for (int attempt = 0; attempt < (landmarksOnly ? 1 : (infill ? 8 : 3) + (forced != null ? 1 : 0)) && rect == null; attempt++) {   // a landmark's try is extra
-                type = attempt == 0 && forced != null ? forced : CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
+                for (int attempt = 0; attempt < (landmarksOnly ? 1 : (infill || navyStreet ? 8 : 3) + (forced != null ? 1 : 0)) && rect == null; attempt++) {   // a landmark's try is extra; the base's buildings differ much in size
+                type = attempt == 0 && forced != null ? forced : pickHouse(main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
                 if (p.mut(CityParams.MUT_MONOTONE) && prevType != null && forced == null) type = prevType;
-                else for (int re = 0; re < 3 && (type.equals(prevType) || onStreet.contains(type)) && !(attempt == 0 && forced != null); re++) type = CityHouses.pick(rng, main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
+                else for (int re = 0; re < 3 && (type.equals(prevType) || onStreet.contains(type)) && !(attempt == 0 && forced != null); re++) type = pickHouse(main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
                 w = CityHouses.width(type);
                 ci = i + (along ? (int) Math.round((w / 2) / f0) : w / 2);   // its centre: lots of different widths meet edge to edge
                 if (ci >= st.n() - 6) { overflow = attempt == 0 && !infill; if (infill) continue; break; }
@@ -3114,6 +3380,8 @@ public final class CityPlanner {
 
     /** CITY-8 river towns: a pass of lots that places only the landmarks still missing. */
     private boolean landmarksOnly;
+    /** CITY-17: that pass for the church alone, within this fraction of the radius (0: off). */
+    private double huntR;
 
     /** Cells of the turned houses (CITY-8): they stand wall to wall with each other, a gap of one to the compass lots. */
     private final Set<Long> angledLots = new HashSet<>();
@@ -3577,6 +3845,9 @@ public final class CityPlanner {
             if (e.getValue() == 0 || fixed.containsKey(c)) continue;
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
             if (wet(x, z)) continue;               // never fill the sea or a river
+            // CITY-19 (user 11-04 "这土和草方块没清理掉"): nor the water a haven was dug for - the slope from its quay walls was
+            // laid over the basin as earth and turf, hanging over the water
+            if (plan.haven.contains(c) && !p.mut(CityParams.MUT_BLEND_HAVEN)) continue;
             int ground = g(x, z), lo = dn.get(c), hi = up.get(c);
             if (ground < lo) {
                 if (lo - ground > p.blendFill) { walls.add(new long[]{c, 1}); continue; }

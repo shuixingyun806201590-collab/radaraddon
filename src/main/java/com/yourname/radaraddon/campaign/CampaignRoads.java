@@ -118,7 +118,15 @@ public final class CampaignRoads {
     private static void ensureLoaded(ServerLevel l, CampaignRoadData rd) {
         if (loaded) return;
         loaded = true;
-        for (int z = 0; z < ZONES; z++) builder(z).reset(rd.graphs[z]);
+        for (int z = 0; z < ZONES; z++) {
+            builder(z).reset(rd.graphs[z]);
+            // RD-9 (user 11-03 "把已建好的路接缝补半砖也做了"): roads built before RD-8 lay their seams again, once per world
+            if (!CampaignRoadSeamPass.done(l.getServer(), z)) {
+                int n = builder(z).sweepSeams(rd.graphs[z]);
+                CampaignRoadSeamPass.started(z);
+                if (n > 0) RadarAddonMod.LOGGER.info("Campaign roads: zone {} one-time seam pass, {} sections near junctions queued", z, n);
+            }
+        }
     }
 
     @SubscribeEvent
@@ -178,6 +186,7 @@ public final class CampaignRoads {
                 int z = (int) ((now + k) % ZONES);
                 if (!rd.build[z] || UNDO[z] || REPLAN_REQUIRED[z] || rd.graphs[z] == null) continue;
                 CampaignRoadBuilder b = builder(z);
+                CampaignRoadSeamPass.check(l.getServer(), z, b);   // RD-9: the one-time pass is recorded once laid
                 if (b.idle()) continue;
                 if (ground == null) ground = new CampaignRoadGround(l);
                 boolean[] dirty = {false};
@@ -499,6 +508,7 @@ public final class CampaignRoads {
 
     private static void clear() {
         CampaignRoadCraters.clear();
+        CampaignRoadSeamPass.clear();
         CampaignRoadVerify.clear();
         if (job != null) job.cancel();
         job = null;

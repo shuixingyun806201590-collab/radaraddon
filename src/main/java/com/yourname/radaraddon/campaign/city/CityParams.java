@@ -50,7 +50,15 @@ public final class CityParams {
             /** CITY-15: turned houses left as empty shells (floors but no stair, no furniture) and back doors kept onto walls. */
             MUT_EMPTY_HOUSES = 20,
             /** CITY-16: streets joined as laid - pockets of earth at junctions, rises without slabs, earth faces under raised streets and lots. */
-            MUT_ROUGH_JOINS = 21;
+            MUT_ROUGH_JOINS = 21,
+            /** CITY-17 (user 11-03 "城市也要增加一个必定有的建筑 火车站"): no railway station. */
+            MUT_NO_STATION = 22,
+            /** CITY-19 (user 11-04 "参考二战珍珠港再来点建筑和设施"): the naval base street keeps the ordinary harbour houses. */
+            MUT_NO_NAVY_YARD = 23,
+            /** CITY-19 (user 11-04 "这土和草方块没清理掉"): the slopes blended over a dug haven (earth hanging over its water). */
+            MUT_BLEND_HAVEN = 24,
+            /** CITY-20 (user 11-04 "希望港口能更大一点"): the port as it was - a 5-wide pier, havens to 20 x 18, no base pier or moorings. */
+            MUT_SMALL_PORT = 25;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */

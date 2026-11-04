@@ -381,6 +381,7 @@ public final class CityChecks {
         String n = s.name;
         CityInteriorChecks.scene(n, plan);          // CITY-15: doors get through, stairs climb, turned houses have stairs and rooms
         CityJoinChecks.gates(s, p, plan);           // CITY-16: streets joined with slabs and paving, no earth faces, no door over a drop
+        CityStationChecks.gates(s, p, plan);        // CITY-17: a railway station, whole, its line's way out clear
         check(!plan.streets.isEmpty() && plan.houses.size() >= (n.equals("plain") ? 20 : 8), n + ": a town (streets " + plan.streets.size() + ", houses " + plan.houses.size() + ")");
         // CITY-4 density (integration review: "a one-street village, far from the Rotterdam prototype"): closed blocks, terraces
         if (n.equals("plain")) {
@@ -552,11 +553,26 @@ public final class CityChecks {
         onWater += 0;
         check(pondBig == 0, n + ": CITY-8 only puddles are built over, never part of a river or the sea (" + pondBig + " 'puddle' columns in a big water body)");
         check(onWater == 0, n + ": CITY-8 no house on a river or the sea (" + onWater + " lot columns on open water)");
+        // CITY-19 (user 11-04 "这土和草方块没清理掉"): nothing of the ground left or laid over a haven's dug water
+        int earthy = 0;
+        for (long c : plan.haven) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int y = s.seaLevel() - 6; y <= s.seaLevel() + 30; y++) {
+                String b = plan.get(x, y, z);
+                if (b != null && (b.startsWith("minecraft:dirt") || b.startsWith("minecraft:grass_block") || b.startsWith("minecraft:coarse_dirt"))) { earthy++; break; }
+            }
+        }
+        check(earthy == 0, n + ": CITY-19 no earth over a haven's water (" + earthy + " of " + plan.haven.size() + " haven columns)");
         // CITY-4 harbour: on the coast a pier out over the water, a Create crane, a CBC coastal battery; every mod block has a stand-in
         if (n.equals("coast")) {
             int[] crane = {0}, cannon = {0};
             plan.forEach((x, y, z, id) -> { if (id.startsWith(CityBlocks.GIRDER)) crane[0]++; if (id.startsWith(CityBlocks.BARREL)) cannon[0]++; });
             check(plan.harbour.size() >= 40 && crane[0] > 0 && cannon[0] > 0, n + ": a harbour: a pier over the water, a crane, a coastal battery (" + plan.harbour.size() + " cells over water, crane " + crane[0] + ", barrels " + cannon[0] + ")");
+            // CITY-20 (user 11-04 "希望港口能更大一点"): a big pier with a T-head (it was 5 wide and stopped at 22); a big haven
+            int span = 0;
+            for (long a : plan.pier) for (long b : plan.pier) span = Math.max(span, Math.max(Math.abs(CityPlan.cellX(a) - CityPlan.cellX(b)), Math.abs(CityPlan.cellZ(a) - CityPlan.cellZ(b))));
+            check(plan.pier.size() >= PIER_MIN && span >= 20, n + ": CITY-20 a big pier, a T-head at its end (" + plan.pier.size() + " deck cells over the water, " + span + " across)");
+            check(plan.haven.size() >= HAVEN_MIN, n + ": CITY-20 big havens (" + plan.haven.size() + " cells)");
             naval(s, plan);
         } else check(plan.dock.isEmpty() && plan.breakwater.isEmpty(), n + ": no naval base away from the sea (dock " + plan.dock.size() + ", breakwater " + plan.breakwater.size() + ")");
         int noFallback = 0;
@@ -580,6 +596,9 @@ public final class CityChecks {
      * water from the sea into the basin below sea level); a slipway from the quay down into the water; a breakwater out in the
      * water standing above it; the quay reached by the street network (the connectivity gate covers its cells).
      */
+    /** CITY-20: the coast scene's big pier and havens (measured 11-04 with the small port: pier 112, havens 800). */
+    static final int PIER_MIN = 250, HAVEN_MIN = 1000;
+
     static void naval(Scene s, CityPlan plan) {
         int sea = s.seaLevel(), lev = plan.navalLevel;
         int dryDock = 0;
@@ -613,6 +632,18 @@ public final class CityChecks {
         int quay = 0;
         for (Map.Entry<Long, Integer> e : plan.street.entrySet()) if (plan.streetKind.get(e.getKey()) == 3 && e.getValue() == lev && !s.wet(CityPlan.cellX(e.getKey()), CityPlan.cellZ(e.getKey()))) quay++;
         check(lev > sea && quay >= 150, "coast: the naval base quay is part of the street network (" + quay + " quay cells at " + (lev - sea) + " above the sea)");
+        // CITY-19 (user 11-04 "参考二战珍珠港再来点建筑和设施"): the base's own buildings line its street
+        Map<String, Integer> navy = new TreeMap<>();
+        for (CityPlan.House hh : plan.houses) {
+            if (hh.type.startsWith("angled:")) continue;
+            CityTemplates.Template t = CityTemplates.get(Integer.parseInt(hh.type.split(":")[1]));
+            if (t.kind.equals("navy")) navy.merge(t.name, 1, Integer::sum);
+        }
+        int ships = navy.values().stream().mapToInt(Integer::intValue).sum();
+        check(ships >= 3 && navy.size() >= 3, "coast: CITY-19 the naval base street lined with its own buildings, three kinds at least (" + ships + " " + navy + ")");
+        int pierWet = 0;
+        for (long c : plan.navalPier) if (s.wet(CityPlan.cellX(c), CityPlan.cellZ(c)) || s.ground(CityPlan.cellX(c), CityPlan.cellZ(c)) < sea) pierWet++;
+        check(pierWet >= 7 * 8 && plan.moorings.size() >= 25, "coast: CITY-20 the base's own pier out over the water and mooring quays in the roads (" + pierWet + " pier cells over the water, " + plan.moorings.size() + " mooring cells)");
     }
 
     /** Solid for water: a planned block other than air (fences, chains and the like do not stand below the water line here), or ground. */
@@ -738,8 +769,8 @@ public final class CityChecks {
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
         if (System.getenv("CITY_ONLY") != null) { System.out.println("production (some scenes): checks=" + checks + " failed=" + failed); System.exit(failed == 0 ? 0 : 1); }
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS, CityParams.MUT_NO_STATION, CityParams.MUT_NO_NAVY_YARD, CityParams.MUT_BLEND_HAVEN, CityParams.MUT_SMALL_PORT};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins", "no-station", "no-navy-yard", "blend-haven", "small-port"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

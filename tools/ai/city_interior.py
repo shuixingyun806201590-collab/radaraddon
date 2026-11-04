@@ -168,6 +168,13 @@ def climbable(L, fl, f):
 
 
 def fix_flights(L, log):
+    tops = {}                                          # CITY-18: the highest solid block of each column, to tell a roof from a floor
+    for (x, y, z), s in L.c.items():
+        if solid(s) and y > tops.get((x, z), -999):
+            tops[(x, z)] = y
+
+    def sky(c):
+        return c[1] > tops.get((c[0], c[2]), -999)
     for fl, f in flights(L):
         cells = set(fl)
         for p in fl:                                   # stairwell: cut the floor over the flight, clear furniture
@@ -178,6 +185,8 @@ def fix_flights(L, log):
                     continue
                 if furniture(s):
                     remove(L, c)
+                elif sky(up(c)) or sky(up(c, 2)):
+                    continue                           # a plank roof (user 11-04 "屋顶缺一层 有缝"): never cut through to the sky
                 elif base(s).endswith('_planks') or ('_slab[' in (s or '') and base(s).split('_slab')[0] in ('oak', 'spruce', 'dark_oak', 'birch')):
                     L.c[c] = AIR
                     log['stairwell cut'] = log.get('stairwell cut', 0) + 1

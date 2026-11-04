@@ -47,19 +47,29 @@ def parse_state(s):
 
 
 class Assets:
+    """Block states, models and textures from one or more sources (jars or folders), the first holding a file wins: the 1.20.1
+    client jar, and for RAIL-1 Create's and Steam 'n' Rails' jars (their track models, OBJ partials and textures)."""
+    CELL = 32    # atlas cell: Create's track textures are 32 x 32 (vanilla's 16 x 16 are scaled up, nearest)
+
     def __init__(self, path):
-        self.zip = zipfile.ZipFile(path) if path.endswith('.jar') or path.endswith('.zip') else None
-        self.root = path
-        self._json, self._img, self._model = {}, {}, {}
+        self.srcs = []
+        for p in path.split(','):
+            p = p.strip()
+            if p:
+                self.srcs.append(zipfile.ZipFile(p) if p.endswith('.jar') or p.endswith('.zip') else p)
+        self._json, self._img, self._model, self._obj = {}, {}, {}, {}
 
     def read(self, rel):
-        if self.zip:
-            try:
-                return self.zip.read(rel)
-            except KeyError:
-                return None
-        p = os.path.join(self.root, rel)
-        return open(p, 'rb').read() if os.path.exists(p) else None
+        for src in self.srcs:
+            if isinstance(src, zipfile.ZipFile):
+                try:
+                    return src.read(rel)
+                except KeyError:
+                    continue
+            q = os.path.join(src, rel)
+            if os.path.exists(q):
+                return open(q, 'rb').read()
+        return None
 
     def json(self, rel):
         if rel not in self._json:
@@ -67,28 +77,40 @@ class Assets:
             self._json[rel] = json.loads(b) if b else None
         return self._json[rel]
 
+    @staticmethod
+    def ns(ref, default='minecraft'):
+        return (ref.split(':', 1) if ':' in ref else (default, ref))
+
     def blockstate(self, name):
-        return self.json('assets/minecraft/blockstates/%s.json' % name.split(':')[1])
+        n, p = self.ns(name)
+        return self.json('assets/%s/blockstates/%s.json' % (n, p))
 
     def model(self, ref):
-        """Resolved model: textures (refs followed) and elements (from the nearest model in the parent chain that has them)."""
-        ref = ref.split(':')[-1]
+        """Resolved model: textures (refs followed), elements (from the nearest model in the parent chain that has them), or an
+        OBJ mesh ({'obj': path, 'flip_v': bool}) where a model in the chain loads one (Forge's obj loader)."""
+        if ':' not in ref:
+            ref = 'minecraft:' + ref
         if ref in self._model:
             return self._model[ref]
         chain, r = [], ref
         while r:
-            m = self.json('assets/minecraft/models/%s.json' % r)
+            n, p = self.ns(r)
+            m = self.json('assets/%s/models/%s.json' % (n, p))
             if m is None:
                 break
             chain.append(m)
-            r = m.get('parent', '').split(':')[-1] or None
-            if r and r.startswith('builtin/'):
+            r = m.get('parent', '') or None
+            if r and r.split(':')[-1].startswith('builtin/'):
                 break
-        tex, elements, ao = {}, None, True
+            if r and ':' not in r:
+                r = 'minecraft:' + r
+        tex, elements, ao, obj, flip = {}, None, True, None, False
         for m in reversed(chain):
             tex.update(m.get('textures', {}))
             if 'elements' in m:
                 elements = m['elements']
+            if m.get('loader') == 'forge:obj' and m.get('model'):
+                obj, flip = m['model'], m.get('flip_v', False)
             if 'ambientocclusion' in m:
                 ao = m['ambientocclusion']
 
@@ -96,23 +118,64 @@ class Assets:
             while v.startswith('#') and depth < 10:
                 v = tex.get(v[1:], 'missingno')
                 depth += 1
-            return v.split(':')[-1]
+            return v if ':' in v else 'minecraft:' + v
         textures = {k: res(v) for k, v in tex.items()}
-        out = {'textures': textures, 'elements': elements or [], 'ao': ao}
+        out = {'textures': textures, 'elements': elements or [], 'ao': ao, 'obj': obj, 'flip_v': flip}
         self._model[ref] = out
         return out
 
+    def objmesh(self, path):
+        """An OBJ file (Forge's obj loader): triangles of ((x, y, z) in block units, (u, v)), each with its material's texture key
+        ('#0' ... from the .mtl's map_Kd)."""
+        if path in self._obj:
+            return self._obj[path]
+        n, p = self.ns(path)
+        data = self.read('assets/%s/%s' % (n, p))
+        tris = []
+        if data:
+            mats, vs, vts, cur = {}, [], [], None
+            for line in data.decode('utf-8', 'replace').splitlines():
+                t = line.split()
+                if not t:
+                    continue
+                if t[0] == 'mtllib':
+                    mb = self.read('assets/%s/%s' % (n, os.path.join(os.path.dirname(p), t[1]).replace('\\', '/')))
+                    name = None
+                    for ml in (mb or b'').decode('utf-8', 'replace').splitlines():
+                        mt = ml.split()
+                        if mt and mt[0] == 'newmtl':
+                            name = mt[1]
+                        elif mt and mt[0] == 'map_Kd' and name:
+                            mats[name] = mt[1]
+                elif t[0] == 'v':
+                    vs.append(tuple(float(q) for q in t[1:4]))
+                elif t[0] == 'vt':
+                    vts.append((float(t[1]), float(t[2])))
+                elif t[0] == 'usemtl':
+                    cur = mats.get(t[1], t[1])
+                elif t[0] == 'f':
+                    idx = []
+                    for q in t[1:]:
+                        a = q.split('/')
+                        vi = int(a[0]); ti = int(a[1]) if len(a) > 1 and a[1] else 0
+                        idx.append((vs[vi - 1 if vi > 0 else vi], vts[ti - 1 if ti > 0 else ti] if ti else (0.0, 0.0)))
+                    for k in range(1, len(idx) - 1):
+                        tris.append((idx[0], idx[k], idx[k + 1], cur))
+        self._obj[path] = tris
+        return tris
+
     def texture(self, name):
-        """16x16 RGBA (first frame of an animated strip)."""
+        """CELL x CELL RGBA (first frame of an animated strip)."""
         if name not in self._img:
-            b = self.read('assets/minecraft/textures/%s.png' % name)
+            n, p = self.ns(name)
+            b = self.read('assets/%s/textures/%s.png' % (n, p))
             if b is None:
                 img = Image.new('RGBA', (16, 16), (255, 0, 255, 255))
             else:
                 img = Image.open(io.BytesIO(b)).convert('RGBA')
                 w = img.width
-                img = img.crop((0, 0, w, w)).resize((16, 16), Image.NEAREST)
-            self._img[name] = img
+                img = img.crop((0, 0, w, w))
+            self._img[name] = img.resize((self.CELL, self.CELL), Image.NEAREST)
         return self._img[name]
 
 
@@ -234,6 +297,26 @@ def tint_for(name, tex):
     return (255, 255, 255)
 
 
+def handle(s1, s2, a1, a2):
+    """BezierConnection.determineHandles: a turn by angle a gets radius * 4/3 * tan(a/4); a straight or sloped curve a third of the
+    distance between its ends."""
+    ang = abs(math.atan2(-a2[0], -a2[2]) - math.atan2(a1[0], a1[2]))
+    ang = (ang + 2 * math.pi) % (2 * math.pi)
+    if 2 * math.pi - ang < ang:
+        ang = 2 * math.pi - ang
+    if abs(ang) < 1e-6:
+        return math.dist(s1, s2) / 3
+    c1, c2 = (-a1[2], a1[0]), (-a2[2], a2[0])
+    det = c1[0] * -c2[1] - c1[1] * -c2[0]
+    if abs(det) < 1e-9:
+        return math.hypot(s2[0] - s1[0], s2[2] - s1[2]) / 3
+    rx, rz = s2[0] - s1[0], s2[2] - s1[2]
+    u = (c1[0] * rz - c1[1] * rx) / det
+    n = 2 * math.pi / ang
+    h = abs(u) * 4.0 / 3.0 * math.tan(math.pi / (2 * n))
+    return h if abs(h) > 1e-9 else 1
+
+
 class Scene:
     def __init__(self, assets):
         self.a = assets
@@ -251,6 +334,8 @@ class Scene:
         name, props = parse_state(state)
         if name in MOD_STANDIN:
             name, props = MOD_STANDIN[name], {}
+        elif not name.startswith('minecraft:') and self.a.blockstate(name) is not None:
+            pass   # RAIL-1: a mod whose jar is among the assets (Create's and Steam 'n' Rails' tracks) draws its own model
         elif name.startswith('create:') or name.startswith('createbigcannons:'):
             n = name.split(':')[1]
             if 'window_pane' in n:
@@ -373,13 +458,85 @@ class Scene:
         vs = variants(self.a, name, props)
         if props.get('waterlogged') == 'true':
             self.fluid(pos, 'block/water_still', TINT['water'])
-        if not vs or all(not self.a.model(v[0])['elements'] for v in vs):
+        if not vs or all(not self.a.model(v[0])['elements'] and not self.a.model(v[0])['obj'] for v in vs):
             return self.entity_block(pos, name, props, vs)
         tint = tint_for(name, None)
         for ref, rx, ry, _ in vs:
             m = self.a.model(ref)
+            if m['obj']:
+                self.mesh(m, lambda q, rx=rx, ry=ry: tuple(c / 16 + o for c, o in zip(block_rot((q[0] * 16, q[1] * 16, q[2] * 16), rx, ry), pos)))
+                continue
             for el in m['elements']:
                 self.element(pos, el, m['textures'], rx, ry, tint, name)
+
+    def mesh(self, m, place):
+        """An OBJ model's triangles, each vertex through {@code place} (block units -> world)."""
+        for a, b, c, mat in self.a.objmesh(m['obj']):
+            tname = m['textures'].get(mat[1:], 'minecraft:block/stone') if mat and mat.startswith('#') else 'minecraft:block/stone'
+            pts = [place(v[0]) for v in (a, b, c)]
+            uvs = [(v[1][0] * 16, (1 - v[1][1] if m['flip_v'] else v[1][1]) * 16) for v in (a, b, c)]
+            e1 = [pts[1][i] - pts[0][i] for i in range(3)]
+            e2 = [pts[2][i] - pts[0][i] for i in range(3)]
+            nx, ny, nz = e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]
+            ln = math.sqrt(nx * nx + ny * ny + nz * nz) or 1
+            nx, ny, nz = nx / ln, ny / ln, nz / ln
+            sh = 0.6 * nx * nx + 0.8 * nz * nz + (1.0 if ny > 0 else 0.5) * ny * ny
+            col = (int(255 * sh), int(255 * sh), int(255 * sh))
+            ti = self.tex(tname)
+            for q, (u, v) in zip(pts, uvs):
+                self.geo['solid'].append((q[0], q[1], q[2], ti, u, v, col))
+
+    def curves(self, path):
+        """RAIL-1: Create's curved track (TrackRenderer.renderBezierTurn): one tie and a left and right rail piece per segment of
+        about half a block along the Bezier, from the track material's partial models."""
+        for c in json.load(open(path)):
+            n, blk = self.a.ns(c['track'])
+            wood = blk[len('track_'):] if blk.startswith('track_') else None
+            base = '%s:block/track/%s/' % (n, wood) if wood and n != 'create' else 'create:block/track/'
+            tie, left, right = (self.a.model(base + k) for k in ('tie', 'segment_left', 'segment_right'))
+            s1, s2, a1, a2 = c['s1'], c['s2'], c['a1'], c['a2']
+            h = handle(s1, s2, a1, a2)
+            q1 = [s1[i] + a1[i] * h for i in range(3)]
+            q2 = [s2[i] + a2[i] * h for i in range(3)]
+            B = lambda t: [((1 - t) ** 3) * s1[i] + 3 * (1 - t) ** 2 * t * q1[i] + 3 * (1 - t) * t * t * q2[i] + t ** 3 * s2[i] for i in range(3)]
+            dB = lambda t: [3 * (1 - t) ** 2 * (q1[i] - s1[i]) + 6 * (1 - t) * t * (q2[i] - q1[i]) + 3 * t * t * (s2[i] - q2[i]) for i in range(3)]
+            length, prev = 0.0, B(0)
+            for i in range(1, 17):
+                p = B(i / 16); length += math.dist(p, prev); prev = p
+            N = max(1, int(length * 2))
+            comb, prev, lut = 0.0, B(0), [1.0]
+            for i in range(1, N + 1):
+                t = i / N; p = B(t); comb += math.dist(p, prev) / length; prev = p; lut.append(t / comb if comb else 1)
+            ts = [0.0] + [1.0 if i == N else i / N * lut[i] for i in range(1, N + 1)]
+            P, S = [], []
+            for t in ts:
+                p = B(t); d = dB(t); ld = math.sqrt(sum(x * x for x in d)) or 1; d = [x / ld for x in d]
+                side = [d[2], 0.0, -d[0]]; ls = math.hypot(side[0], side[2]) or 1; side = [side[0] / ls, 0.0, side[2] / ls]
+                P.append([p[0], p[1] + 0.1875, p[2]]); S.append(side)
+
+            def frame(diff, nrm):
+                lz = math.sqrt(sum(x * x for x in diff)) or 1; Z = [x / lz for x in diff]
+                Y = [diff[1] * nrm[2] - diff[2] * nrm[1], diff[2] * nrm[0] - diff[0] * nrm[2], diff[0] * nrm[1] - diff[1] * nrm[0]]
+                ly = math.sqrt(sum(x * x for x in Y)) or 1; Y = [x / ly for x in Y]
+                X = [Y[1] * Z[2] - Y[2] * Z[1], Y[2] * Z[0] - Y[0] * Z[2], Y[0] * Z[1] - Y[1] * Z[0]]
+                return X, Y, Z
+
+            def put(model, origin, X, Y, Z, pre, scale_z=1.0):
+                def place(v):
+                    x, y, z = v[0] + pre[0], v[1] + pre[1], (v[2] + pre[2]) * scale_z
+                    return tuple(origin[i] + X[i] * x + Y[i] * y + Z[i] * z for i in range(3))
+                self.mesh(model, place)
+
+            for i in range(1, N + 1):
+                n_i = S[i]
+                X, Y, Z = frame([P[i][k] - P[i - 1][k] for k in range(3)], n_i)
+                put(tie, P[i - 1], X, Y, Z, (-0.5, -0.12890625, 0))
+                for sg, model in ((1, left), (-1, right)):
+                    r0 = [P[i - 1][k] + S[i - 1][k] * 0.965 * sg for k in range(3)]
+                    r1 = [P[i][k] + n_i[k] * 0.965 * sg for k in range(3)]
+                    diff = [r1[k] - r0[k] for k in range(3)]
+                    X, Y, Z = frame(diff, n_i)
+                    put(model, r0, X, Y, Z, (0, -0.12890625, -0.03125), math.sqrt(sum(x * x for x in diff)) * (2.2 if i == N else 2.1))
 
     def element(self, pos, el, textures, rx, ry, tint, name):
         a, b = el['from'], el['to']
@@ -405,7 +562,7 @@ class Scene:
             k = (face.get('rotation', 0) // 90) % 4
             corners = [corners[(i + k) % 4] for i in range(4)]
             t = face.get('texture', '#missing')
-            tname = textures.get(t[1:], 'block/stone') if t.startswith('#') else t.split(':')[-1]
+            tname = textures.get(t[1:], 'minecraft:block/stone') if t.startswith('#') else t
             # normal for shading
             e1 = [quad[1][i] - quad[0][i] for i in range(3)]
             e2 = [quad[3][i] - quad[0][i] for i in range(3)]
@@ -496,10 +653,11 @@ class Scene:
         os.makedirs(out_dir, exist_ok=True)
         n = len(self.tex_index)
         cols = max(1, int(math.ceil(math.sqrt(n))))
-        size = 16 * cols
+        cell = Assets.CELL
+        size = cell * cols
         atlas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
         for name, i in self.tex_index.items():
-            atlas.paste(self.a.texture(name), ((i % cols) * 16, (i // cols) * 16))
+            atlas.paste(self.a.texture(name), ((i % cols) * cell, (i // cols) * cell))
         atlas.save(os.path.join(out_dir, 'atlas.png'))
         mins = [min(v[k] for g in self.geo.values() for v in g) for k in range(3)] if any(self.geo.values()) else [0, 0, 0]
         maxs = [max(v[k] for g in self.geo.values() for v in g) for k in range(3)] if any(self.geo.values()) else [1, 1, 1]
@@ -513,8 +671,8 @@ class Scene:
             for c0 in range(0, len(verts), CHUNK):
                 buf = bytearray()
                 for (x, y, z, ti, u, v, col) in verts[c0:c0 + CHUNK]:
-                    tu = ((ti % cols) * 16 + u) / size
-                    tv = ((ti // cols) * 16 + v) / size
+                    tu = ((ti % cols) * cell + max(0.0, min(16.0, u)) * cell / 16) / size
+                    tv = ((ti // cols) * cell + max(0.0, min(16.0, v)) * cell / 16) / size
                     buf += struct.pack('<5f4B', x, y, z, tu, tv, col[0], col[1], col[2], 255)
                 name = 'scene-%s-%d.bin' % (layer, len(files))
                 with open(os.path.join(out_dir, name), 'wb') as f:
@@ -545,11 +703,14 @@ def main():
     ap.add_argument('--zoom', type=float, default=1.0)
     ap.add_argument('--sky', default='#b9cfe4')
     ap.add_argument('--exterior', action='store_true', help='skip what cannot be seen from outside (towns)')
+    ap.add_argument('--curves', help='RAIL-1: Create track curves (JSON from RailChecks) drawn tie by tie')
     a = ap.parse_args()
     sc = Scene(Assets(a.assets))
     for x, y, z, s in read_blocks(a.blocks):
         sc.add(x, y, z, s)
     sc.build(a.exterior)
+    if a.curves:
+        sc.curves(a.curves)
     work = os.path.splitext(a.out)[0] + '.scene'
     meta = sc.write(work)
     w, h = a.size.split('x')

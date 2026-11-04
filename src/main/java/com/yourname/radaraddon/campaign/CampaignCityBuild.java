@@ -301,6 +301,8 @@ final class CampaignCityBuild {
     static BlockState state(String id) {
         return STATES.computeIfAbsent(id, s -> {
             BlockState got = parse(s);
+            String alt = got == null ? com.yourname.radaraddon.campaign.city.CityBlocks.alternative(s) : null;   // CITY-17: Create's track for Steam 'n' Rails'
+            if (got == null && alt != null) got = parse(alt);
             if (got == null) got = parse(com.yourname.radaraddon.campaign.city.CityBlocks.fallback(s));
             if (got == null) { RadarAddonMod.LOGGER.warn("Campaign city: unknown block {}, stone bricks instead", s); got = Blocks.STONE_BRICKS.defaultBlockState(); }
             return got;

@@ -37,6 +37,7 @@
 - [TK-010](TK-010-taov-tank-turret.md)：TAOV 坦克（结构炮塔 = CBC 炮座 + 左手 companion、谁也不自动装、`taov$assemble` 吞异常；池船 `repairAt`；ai_manager 出生记满血质量、0.75 线 6 s 回收；服务器卡顿履带过期弹跳）；源码 + 离线台架，实机待验。
 
 - [TK-011](TK-011-event-vehicles.md)：活动载具 VMod 服务器蓝图接法（makeFrom/placeAt 纯服务端反射、.vschem 存服务器）+ 超距 300 回收；待编译/实机验。
+- [TK-011b](TK-011-create-tracks.md)：用代码铺 Create / 气鸣铁道轨道（XO/ZO/PD/ND、`turn=true` 两端 + Bezier 双向连接、坡道规则、材质、车站 `TargetTrack`/`TargetDirection`、车挡在轨上一格）；读源码，游戏待验。
 
 - [TK-ACM](TK-ACM-native-lifetime.md)：体素原生页租约/超时/重复关闭，源码回归通过，游戏待验。
 
