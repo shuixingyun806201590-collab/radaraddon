@@ -271,6 +271,7 @@ public final class CraneRigSpike {
 
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent event) {
+		CraneRigProbeLog.reset();
 		PARTS.clear();
 		WARNED.clear();
 	}

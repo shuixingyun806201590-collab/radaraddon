@@ -65,8 +65,9 @@ public final class CraneRigCommands {
 		}
 		StringBuilder sb = new StringBuilder("[crane-rig] base " + base.getBlockPos().toShortString() + ":");
 		for (int i = 0; i < s.size(); i++) {
-			sb.append(String.format(Locale.ROOT, "\n %d %s value %.2f target %.2f limits [%s, %s] speed %.2f/s", i,
-					KIND[Math.max(0, Math.min(3, s.kind(i)))], s.value(i), s.target(i), lim(s.min(i)), lim(s.max(i)), s.speed(i)));
+			sb.append(String.format(Locale.ROOT, "\n %d %s value %.2f target %.2f limits [%s, %s] speed %.2f/s%s", i,
+					KIND[Math.max(0, Math.min(3, s.kind(i)))], s.value(i), s.target(i), lim(s.min(i)), lim(s.max(i)), s.speed(i),
+					s.stalled(i) ? String.format(Locale.ROOT, " stalled at %.2f (%s)", s.stallAt(i), s.stallDir(i) > 0 ? "+" : "-") : ""));
 		}
 		String text = sb.toString();
 		c.getSource().sendSuccess(() -> Component.literal(text), false);

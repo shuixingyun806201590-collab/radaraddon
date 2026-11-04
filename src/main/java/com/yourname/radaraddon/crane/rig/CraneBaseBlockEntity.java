@@ -44,6 +44,8 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	 * sends at least every SYNC_TICKS while a joint moves, so silence means its base is not ticking there).
 	 */
 	static final int HEARTBEAT_TICKS = 3 * SYNC_TICKS;
+	/** RIG-4: a stalled joint re-probes its way this often (ticks), as the old boom / hoist (STALL_RETRY_TICKS). */
+	static final long STALL_RETRY_TICKS = 20L;
 
 	private final List<CraneRigPart> parts = new ArrayList<>();
 	private final Map<UUID, WeakReference<CranePartEntity>> bound = new HashMap<>();
@@ -60,6 +62,9 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	private final float[] driveSlot = new float[CraneRigDrive.SOURCES];
 	/** RIG-3, server: the speed per source last turned into commands (not saved: re-applied on the first tick). */
 	private final float[] driveApplied = new float[CraneRigDrive.SOURCES];
+	/** RIG-4, server: game time each joint stalled (for the clear line) and of its last stall line (2 s limit). */
+	private final long[] stallSince = new long[CraneRigLayout.MAX_PARTS];
+	private final long[] stallLogTick = new long[CraneRigLayout.MAX_PARTS];
 
 	public CraneBaseBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -176,6 +181,101 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		}
 	}
 
+	/** RIG-4: the direction a joint grows in, which is probed (slide out, rope paid out, luff down); 0: never probed. */
+	static int growDir(int kind) {
+		return kind == CraneRigLayout.SLIDE || kind == CraneRigLayout.HOIST ? 1 : kind == CraneRigLayout.LUFF ? -1 : 0;
+	}
+
+	/**
+	 * RIG-4, server, after drive() and before the servos step: the joints about to grow this step are probed together
+	 * (CraneRigProbeMath.plan: parents first, each from the values let through so far); a blocked joint stalls in the
+	 * servo (the target stays, so the drive does not re-command it into a lurch). A stalled joint re-checks one step from
+	 * where it stopped every STALL_RETRY_TICKS (by game time) and is cleared when the way is free, or at once when its
+	 * stall lies on its limit. Changes are synced through {@link #commanded}.
+	 */
+	private void probe(CraneRigServo s) {
+		if (!(level instanceof ServerLevel sl)) {
+			return;
+		}
+		long gt = sl.getGameTime();
+		int n = s.size();
+		double[] v = s.values(), next = new double[n];
+		int[] dirs = new int[n];
+		CraneRigProbe.Result[] seen = new CraneRigProbe.Result[n];
+		boolean changed = false;
+		for (int i = 0; i < n; i++) {
+			int dir = growDir(s.kind(i));
+			next[i] = s.peek(i);
+			if (dir == 0) {
+				continue;
+			}
+			if (!s.stalled(i)) {
+				dirs[i] = dir;
+				continue;
+			}
+			if ((gt + i) % STALL_RETRY_TICKS != 0L) {
+				continue;
+			}
+			double at = s.stallAt(i), limit = dir > 0 ? s.max(i) : s.min(i);
+			double step = at + dir * s.speed(i) / 20.0;
+			step = dir > 0 ? Math.min(step, limit) : Math.max(step, limit);
+			String why;
+			if ((step - at) * dir <= 0.0) {
+				why = "stall on its limit";
+			} else {
+				double[] from = v.clone();
+				from[i] = at;
+				CraneRigProbe.Result r = probeStep(sl, i, from, step);
+				why = r.why() == null ? "way clear" : null;
+			}
+			if (why != null) {
+				s.clearStall(i);
+				changed = true;
+				if (CraneRigProbeLog.on()) {
+					CraneRigProbeLog.clear(worldPosition, i, s.kind(i), at, gt - stallSince[i], why);
+				}
+			}
+		}
+		boolean[] stall = CraneRigProbeMath.plan(v, next, dirs, (i, from, to) -> {
+			seen[i] = probeStep(sl, i, from, to[i]);
+			return seen[i].why() != null;
+		});
+		for (int i = 0; i < n; i++) {
+			if (!stall[i]) {
+				continue;
+			}
+			s.stall(i, v[i], dirs[i]);
+			stallSince[i] = gt;
+			changed = true;
+			if (CraneRigProbeLog.on() && gt - stallLogTick[i] >= CraneRigProbeLog.JOINT_TICKS) {
+				stallLogTick[i] = gt;
+				CraneRigProbeLog.stall(worldPosition, i, s.kind(i), v[i], next[i], seen[i]);
+			}
+		}
+		if (changed) {
+			commanded();
+		}
+	}
+
+	/** One probe of joint i from joint values {@code from} to the same with v[i] = next (subtree of i). */
+	private CraneRigProbe.Result probeStep(ServerLevel sl, int i, double[] from, double next) {
+		int facing = facing().get3DDataValue();
+		CraneRigKinematics.Pose[] now = CraneRigKinematics.solve(facing, rows, from);
+		double[] to = from.clone();
+		to[i] = next;
+		CraneRigKinematics.Pose[] then = CraneRigKinematics.solve(facing, rows, to);
+		int[] parents = new int[parts.size()];
+		for (int j = 0; j < parents.length; j++) {
+			parents[j] = parts.get(j).parent;
+		}
+		return CraneRigProbe.probe(sl, this, CraneRigProbeMath.subtree(parents, i), now, then, heldShips(i));
+	}
+
+	/** RIG-4 / RIG-5: VS craft the hook of row i holds (they do not block its own lowering). */
+	java.util.Set<Long> heldShips(int i) {
+		return java.util.Set.of();
+	}
+
 	/** Server command: new target of joint i; returns where it will go (NaN: no such joint). */
 	public double setJointTarget(int i, double target) {
 		CraneRigServo s = commandServo(i);
@@ -274,6 +374,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		boolean client = level.isClientSide();
 		if (!client) {
 			drive(s);
+			probe(s);
 		}
 		if (!client || ++quietTicks <= HEARTBEAT_TICKS || !s.moving()) {
 			s.step();
@@ -347,6 +448,10 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 					t.putDouble("Lo", s.min(i));
 					t.putDouble("Hi", s.max(i));
 				}
+				if (s.stalled(i)) {
+					t.putDouble("Sa", s.stallAt(i));
+					t.putDouble("Sd", s.stallDir(i));
+				}
 				l.add(t);
 			}
 			compound.put(NBT_JOINTS, l);
@@ -371,6 +476,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 		for (int i = 0; i < got.size() && i < l.size(); i++) {
 			CompoundTag t = l.getCompound(i);
 			got.load(i, num(t, "V"), num(t, "T"), num(t, "S"), num(t, "Lo"), num(t, "Hi"));
+			got.loadStall(i, num(t, "Sa"), num(t, "Sd"));
 		}
 		if (clientPacket) {
 			quietTicks = 0;

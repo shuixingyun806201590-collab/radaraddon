@@ -33,6 +33,12 @@ public final class CraneRigServo {
 	private final int[] kind;
 	private final int[] reach;
 	private final double[] value, prev, target, speed, min, max;
+	/**
+	 * RIG-4 stall: the joint may not go past {@code stallAt} in direction {@code stallDir} (NaN: not stalled). Lives in
+	 * the servo, not in the target, so the idempotent drive (CraneRigDrive.apply) never re-commands it into a lurch.
+	 */
+	private final double[] stallAt;
+	private final int[] stallDir;
 
 	/** Fresh servos at rest (value 0, target 0, default speed and limits); {@code reach} = a slide's sections. */
 	public CraneRigServo(int[] kinds, int[] reach) {
@@ -45,6 +51,9 @@ public final class CraneRigServo {
 		speed = new double[n];
 		min = new double[n];
 		max = new double[n];
+		stallAt = new double[n];
+		stallDir = new int[n];
+		java.util.Arrays.fill(stallAt, Double.NaN);
 		for (int i = 0; i < n; i++) {
 			this.reach[i] = i < reach.length ? Math.max(1, reach[i]) : 1;
 			speed[i] = defaultSpeed(i);
@@ -77,17 +86,57 @@ public final class CraneRigServo {
 	public void step() {
 		for (int i = 0; i < kind.length; i++) {
 			prev[i] = value[i];
-			double dest = dest(i), s = speed[i] / 20.0, d = dest - value[i];
-			value[i] = Math.abs(d) <= s ? dest : value[i] + Math.copySign(s, d);
+			value[i] = peek(i);
 			if (wraps(i)) {
 				rewrap(i);
 			}
 		}
 	}
 
-	/** Where joint i is heading: its target inside its limits. */
+	/** RIG-4: the value joint i would have after one step, without stepping (the server probes it first). */
+	public double peek(int i) {
+		double dest = dest(i), s = speed[i] / 20.0, d = dest - value[i];
+		return Math.abs(d) <= s ? dest : value[i] + Math.copySign(s, d);
+	}
+
+	/** Where joint i is heading: its target inside its limits, and not past a stall (RIG-4). */
 	public double dest(int i) {
-		return wraps(i) ? target[i] : clamp(target[i], min[i], max[i]);
+		double d = wraps(i) ? target[i] : clamp(target[i], min[i], max[i]);
+		if (!Double.isNaN(stallAt[i]) && (d - stallAt[i]) * stallDir[i] > 0.0) {
+			d = stallAt[i];
+		}
+		return d;
+	}
+
+	// ---- stall (RIG-4) -------------------------------------------------------------------------------------------------
+
+	/**
+	 * Joint i may not go past {@code at} in direction {@code dir} until {@link #clearStall}. The slew never stalls (it is
+	 * not probed; RIG-4 review 4): a no-op for ROOT.
+	 */
+	public void stall(int i, double at, int dir) {
+		if (kind[i] == CraneRigLayout.ROOT || !Double.isFinite(at)) {
+			return;
+		}
+		stallAt[i] = at;
+		stallDir[i] = dir < 0 ? -1 : 1;
+	}
+
+	public void clearStall(int i) {
+		stallAt[i] = Double.NaN;
+		stallDir[i] = 0;
+	}
+
+	public boolean stalled(int i) {
+		return !Double.isNaN(stallAt[i]);
+	}
+
+	public double stallAt(int i) {
+		return stallAt[i];
+	}
+
+	public int stallDir(int i) {
+		return stallDir[i];
 	}
 
 	/** Any joint not yet at its destination. */
@@ -108,6 +157,9 @@ public final class CraneRigServo {
 		value[i] -= k;
 		prev[i] -= k;
 		target[i] -= k;
+		if (!Double.isNaN(stallAt[i])) {
+			stallAt[i] -= k;
+		}
 	}
 
 	// ---- values ----------------------------------------------------------------------------------------------------------
@@ -181,6 +233,7 @@ public final class CraneRigServo {
 
 	/** Disassembly / reset: every joint at {@code v} (clamped), not moving. */
 	public void snapTo(int i, double v) {
+		clearStall(i);
 		double x = wraps(i) ? v : clamp(v, min[i], max[i]);
 		value[i] = prev[i] = target[i] = x;
 		if (wraps(i)) {
@@ -202,6 +255,8 @@ public final class CraneRigServo {
 			max[i] = server.max[i];
 			speed[i] = server.speed[i];
 			target[i] = server.target[i];
+			stallAt[i] = server.stallAt[i];
+			stallDir[i] = server.stallDir[i];
 			double sv = server.value[i];
 			boolean wrap = wraps(i);
 			double diff = wrap ? CraneRigMath.wrap(value[i] - sv) : value[i] - sv;
@@ -211,6 +266,10 @@ public final class CraneRigServo {
 				double shift = sv + diff - value[i];
 				value[i] += shift;
 				prev[i] += shift;
+			}
+			if (!Double.isNaN(stallAt[i]) && (value[i] - stallAt[i]) * stallDir[i] > 0.0) {
+				// past the server's stall already: put it there at once, not walked back at its speed (RIG-4 review 7)
+				value[i] = prev[i] = stallAt[i];
 			}
 		}
 	}
@@ -236,6 +295,15 @@ public final class CraneRigServo {
 		target[i] = Double.isFinite(t) ? (wraps(i) ? t : clamp(t, min[i], max[i])) : x;
 		if (wraps(i)) {
 			rewrap(i);
+		}
+	}
+
+	/** RIG-4: a saved / synced stall back in (NaN: none). */
+	public void loadStall(int i, double at, double dir) {
+		if (Double.isNaN(at) || Double.isNaN(dir) || dir == 0.0) {
+			clearStall(i);
+		} else {
+			stall(i, at, dir < 0.0 ? -1 : 1);
 		}
 	}
 
