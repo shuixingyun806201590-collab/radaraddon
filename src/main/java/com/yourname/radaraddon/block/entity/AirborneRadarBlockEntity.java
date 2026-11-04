@@ -557,6 +557,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, radarPos, SEARCH_RANGE, Double.NEGATIVE_INFINITY)) {
                 long id = ship.id();
                 if (id <= 0 || ctx.isOwn(id)) continue;
+                if (!com.yourname.radaraddon.radar.AirTargetCheck.isAir(level, id)) continue; // AIR-GND-1
                 Vec3 shipPos = ship.predictedPos(now);
                 if (!ctx.targetVisible(shipPos)) continue;
                 if (!ctx.inSector(shipPos)) continue;
@@ -886,6 +887,7 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             if (id <= 0 || ctx.isOwn(id)) continue;
             if (!isIffFriend(sl, myId, id)) continue;
             if (!ctx.targetVisible(ship.pos())) continue;
+            if (!com.yourname.radaraddon.radar.AirTargetCheck.isAir(sl, id)) continue; // AIR-GND-1: air picture only
             live.add(id);
             replaceContact(new AirborneRadarTarget(id, ship.pos(), ship.vel() != null ? ship.vel() : Vec3.ZERO,
                     ship.pos().distanceTo(origin), false, true));
@@ -1002,6 +1004,15 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
 
         while (it.hasNext()) {
             long shipId = it.next();
+            if (!radarSourceEmitters.containsKey(shipId)
+                    && !com.yourname.radaraddon.radar.AirTargetCheck.isAir(level, shipId)) {
+                // AIR-GND-1: the target landed / is a ground or surface unit (ARM emitter sources are kept).
+                removeLockInternal(shipId);
+                it.remove();
+                changed = true;
+                publishLocks(level);
+                continue;
+            }
             if (ctx.isOwn(shipId) || isIffFriend(level, ctx.ownShipId, shipId)) {
                 // AR-2: a locked ship that is (now) a friend — codes changed, or it joined the TAOV side — drops.
                 removeLockInternal(shipId);
@@ -1256,6 +1267,9 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     /** 武器官反喊：写入黄框候选，不改绿锁。 */
     public void offerWsoCue(long shipId) {
         if (shipId == 0L || isOwnAirframe(shipId)) return;
+        // AIR-GND-1: a WSO ground / ship designation stays the WSO's (GPS / pod); it is not an air cue.
+        if (level instanceof ServerLevel cueLevel
+                && !com.yourname.radaraddon.radar.AirTargetCheck.isAir(cueLevel, shipId)) return;
         boolean same = lastWsoCueId == shipId && candidateShipIds.contains(shipId);
         lastWsoCueId = shipId;
         if (lockedShipIds.contains(shipId)) return;
@@ -1366,6 +1380,14 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     private void applyLock(long shipId, ServerLevel level, Player actor, boolean radarGate) {
         long own = ScanContext.ownShipId(level, worldPosition);
         if (com.yourname.radaraddon.radar.OwnAirframe.isOwn(level, own, shipId)) return;
+        // AIR-GND-1: air modes lock air targets only (HMS / TWS / STT / WSO handoff all land here). A bound ARM emitter
+        // (markRadarSource / FCR ARM mark) is the one exception: anti-radiation rounds go for ground / ship radars.
+        if (!radarSourceEmitters.containsKey(shipId) && !com.yourname.radaraddon.radar.AirTargetCheck.isAir(level, shipId)) {
+            if (actor instanceof ServerPlayer sp) {
+                sp.displayClientMessage(Component.literal("§e地面/水面目标：空中模式不锁定（对地请用吊舱/GPS）"), true);
+            }
+            return;
+        }
         // AR-2: friends are never locked here (HUD filters them client-side only; WSO handoff, mark-source,
         // stale cues and AI paths reached this with a same-code ship and missiles then flew at a friend).
         if (isIffFriend(level, own, shipId)) {
@@ -1476,8 +1498,18 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         }
 
         addCandidate(targetId);
-        lock(targetId, level);
+        // AIR-GND-1: bind first, so the emitter is an ARM source (lock gate / tracking keep it).
         bindRadarSourceEmitter(targetId, threatRadarPos);
+        if (com.yourname.radaraddon.radar.AirTargetCheck.isAir(level, targetId)) {
+            lock(targetId, level);
+        } else {
+            // A ground / ship emitter is no longer in the air picture that lock() checks; lock it directly, inside the
+            // same lock range (the IFF / own / jam gates of applyLock still apply).
+            Vec3 srcPos = getTargetWorldPos(level, targetId);
+            if (srcPos != null && srcPos.distanceTo(airborneOrigin(level)) <= lockRange()) {
+                applyLock(targetId, level, null, true);
+            }
+        }
 
         publishLink(level);
     }

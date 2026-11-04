@@ -86,7 +86,8 @@ public final class SensorScanOps {
     }
 
     public static RadarFrame fillAirborne(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx) {
-        RadarFrame[] both = fillAirborneDwell(be, sl, ctx);
+        // Loyal wingman (WingmanSensorTick): its own target logic, picture unchanged by AIR-GND-1.
+        RadarFrame[] both = fillAirborneDwell(be, sl, ctx, false);
         return both == null ? null : both[1];
     }
 
@@ -94,7 +95,8 @@ public final class SensorScanOps {
      * AR-1：{raw, shown}。raw 只有这一次驻留波束照到的目标（光栅扫描按它刷新航迹档），
      * shown 是合进显示场的画面（包里的扫描场仍用它）。
      */
-    public static RadarFrame[] fillAirborneDwell(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx) {
+    public static RadarFrame[] fillAirborneDwell(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx,
+                                                 boolean airOnly) {
         if (!SensorCore.enabled() || be == null || sl == null || ctx == null) return null;
         Vec3 origin = ctx.origin;
         SensorPlatform.ingest(sl, origin, ctx.maxRange);
@@ -115,10 +117,17 @@ public final class SensorScanOps {
         fillJamFields(q, sl, ctx.ownShipId, origin, true, true);
         RadarFrame raw = SensorCore.query(q);
         com.yourname.radaraddon.campaign.CampaignIntel.observe(sl, origin, ctx.ownShipId, raw);
+        // AIR-GND-1: campaign map intel above still sees ground units; the air picture / track file / HUD do not.
+        if (airOnly) raw = AirTargetCheck.airOnly(sl, raw);
         RadarFrame shown = be.sensorField().merge(raw, sl.getGameTime()); // C10-4 game ticks, not wall clock.
         be.setLastSensorFrame(shown);
         for (var p : raw.illuminates) SensorIlluminateIndex.publish(sl, p);
         return new RadarFrame[]{raw, shown};
+    }
+
+    /** AR-1 dwell for the cockpit radar: air modes only (AIR-GND-1, ground / surface tracks dropped). */
+    public static RadarFrame[] fillAirborneDwell(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx) {
+        return fillAirborneDwell(be, sl, ctx, true);
     }
 
     public static Vec3 lockAim(ServerLevel sl, Vec3 radarPos, long shipId, Vec3 fallback, ScanContext ctx) {

@@ -126,17 +126,37 @@ public class MissileGuidanceSystem {
         PREV_TARGET_VEL_MPS.remove(id);
     }
 
+    /**
+     * AIR-GND-1：机载空空弹拿到地面/水面目标 → 不进航迹、不写锚点，按无锁发射飞（与"无锁发射"同一结果）。
+     * 只删目标键，不 discard、不改坐标。
+     */
+    private static void dropSurfaceTarget(Entity entity, long shipId, String where) {
+        var nbt = entity.getPersistentData();
+        nbt.remove("target_ship");
+        nbt.remove("ai_target_ship");
+        com.yourname.radaraddon.destruction.TerminalDiag.note("aam_air_only",
+                "aam-air-only drop surface target=" + shipId + " at=" + where + " cls=" + entity.getClass().getSimpleName());
+    }
+
     /** 由 ServerEvents 在写入 target_ship 后调用，避免与 Join 事件竞态漏注册。 */
     public static void register(Entity entity, long shipId) {
         if (shipId == 0 || entity == null) return;
         // A wing-kit heavy bomb owns a fixed GPS/inertial path, never a moving radar ship lock.
         if (entity instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombEntity h && h.kind().glide()) return;
         if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(entity)) return;
+        // AIR-GND-1: an air-launched AAM never takes a ground / surface target (EO lock, WSO GPS, stale cue …).
+        boolean surfaceTarget = entity.level() instanceof ServerLevel gateLevel
+                && com.yourname.radaraddon.radar.AirTargetCheck.rejects(gateLevel, entity, shipId);
         // 纯红外：发射捕获只当导引头初始指向，不进雷达航迹（IR-R1）
         if (com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(entity)) {
             BreadMissileVsSafety.rememberLaunchContext(entity);
             queueLaunchInertia(entity); // 冷发射继承载机速度（经验不变量）
+            if (surfaceTarget) shipId = 0L; // AIR-GND-1: no ground / surface cue; the seeker searches the air
             com.yourname.radaraddon.guidance.ir.IrSeekerFlight.cue(entity, shipId);
+            return;
+        }
+        if (surfaceTarget) {
+            dropSurfaceTarget(entity, shipId, "register");
             return;
         }
         if (BreadMissileVsSafety.rejectsFireControlLock(entity)) return;
@@ -384,6 +404,10 @@ public class MissileGuidanceSystem {
             if (shipId == 0L) shipId = entity.getPersistentData().getLong("ai_target_ship");
             if (shipId == 0L) return;
             if (BreadMissileVsSafety.isSameAsLaunchShip(entity, shipId)) return;
+            if (com.yourname.radaraddon.radar.AirTargetCheck.rejects(level, entity, shipId)) { // AIR-GND-1
+                dropSurfaceTarget(entity, shipId, "join");
+                return;
+            }
             TRACKED_MISSILES.add(entity.getUUID());
             TRACK_DATA.put(entity.getUUID(),
                     new MissileTrackSnap(level.dimension(), shipId, entity.getClass().getName().toLowerCase(), 0, 0));

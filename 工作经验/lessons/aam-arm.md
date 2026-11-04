@@ -17,3 +17,6 @@
 ## 不要
 - 不要把保险整个去掉，也不要吞掉 isArmed：保留 occupyingLaunchShip、isOwnShipBlast（5 s 窗口）、地面发射 12 格和通用 ARMING_TICKS 25（鱼雷/炸弹）。
 - 回归：`python tools/ai/test_named_aam_damage.py`（`--rev 024cb3e4` 旧码 16 项失败，`--mutants` 9/9）。
+
+## 相关：空空弹打到地面单位
+见 [AIR-GND-1 空中目标判定](aam-air-only.md)（11-04）。
