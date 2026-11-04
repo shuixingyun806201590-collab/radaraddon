@@ -58,11 +58,19 @@ public final class CityParams {
             /** CITY-19 (user 11-04 "这土和草方块没清理掉"): the slopes blended over a dug haven (earth hanging over its water). */
             MUT_BLEND_HAVEN = 24,
             /** CITY-20 (user 11-04 "希望港口能更大一点"): the port as it was - a 5-wide pier, havens to 20 x 18, no base pier or moorings. */
-            MUT_SMALL_PORT = 25;
+            MUT_SMALL_PORT = 25,
+            /** CITY-21 (user 11-04 "还需要你做个机场 类似于二战的柏林首都机场"): the capital without its airport. */
+            MUT_NO_AIRPORT = 26;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */
     public int province = -1;
+    /**
+     * CITY-21 (user 11-04 "太小了 可能跑道就要300格 40宽", one capital per world): the capital - a town of CAPITAL_RADIUS with the
+     * airport (its runway 300 x 40) in its outer ring. The campaign makes zone 0's town the capital when a site there has room.
+     */
+    public boolean capital;
+    public static final int CAPITAL_RADIUS = 230;
 
     public boolean mut(int m) {
         return mutation == m;
@@ -72,7 +80,7 @@ public final class CityParams {
         CityParams p = new CityParams();
         p.radius = radius; p.streetHalf = streetHalf; p.pavement = pavement; p.maxGrade = maxGrade; p.streetCut = streetCut;
         p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
-        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation; p.province = province;
+        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation; p.province = province; p.capital = capital;
         return p;
     }
 }

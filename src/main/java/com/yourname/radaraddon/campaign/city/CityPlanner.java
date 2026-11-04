@@ -157,13 +157,14 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 24;  // CITY-20: a bigger port (CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 25;  // CITY-21: the capital's airport (CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
         waterDistance();
         identity(seed);
         if (kind == CityIdentity.FORTRESS && !p.mut(CityParams.MUT_NO_IDENTITY)) fortSite(entry);   // CITY-11: its ground kept from the streets
+        airportSite(entry);                                      // CITY-21: the capital's airport's ground (first: the largest)
         stationSite(entry);                                      // CITY-17: the station's ground too
         CityPlan.Street main = mainStreet(entry);
         if (main == null) { plan.log.add("no main street (water or edge at the centre)"); return; }
@@ -198,6 +199,7 @@ public final class CityPlanner {
         }
         else if (!p.mut(CityParams.MUT_NO_WATERFRONT)) waterfronts(hw, quays, far);
         station();                                               // CITY-17: before the landmarks and houses take the frontage
+        airport();                                               // CITY-21
         placeSpecial(1, hw);                                     // CITY-9: a tower mill and a water tower, before the houses take the frontage
         placeSpecial(2, hw);
         if (!p.mut(CityParams.MUT_NO_IDENTITY)) identityWorks(hw);   // CITY-11: what this kind of town has and shows from afar
@@ -325,6 +327,7 @@ public final class CityPlanner {
         if (!spanDeck.isEmpty() && spanDeck.contains(CityPlan.cell(x, z))) return false;   // CITY-8: a bridge's deck (its parapets stay water)
         if (!fortZone.isEmpty() && fortZone.contains(CityPlan.cell(x, z))) return true;   // CITY-11: the fort ruin's ground is not the town's
         if (!stationZone.isEmpty() && stationZone.contains(CityPlan.cell(x, z))) return true;   // CITY-17: nor the station's
+        if (!airportZone.isEmpty() && airportZone.contains(CityPlan.cell(x, z))) return true;   // CITY-21: nor the airport's
         if (!plan.ponds.isEmpty() && plan.ponds.contains(CityPlan.cell(x, z))) return (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
         return t.wet(x, z) || (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
     }
@@ -1807,7 +1810,7 @@ public final class CityPlanner {
                             int x = st.x(a, b), z = st.z(a, b);
                             double d = Math.hypot(x - cx, z - cz), off = Math.abs((x - cx) * ez - (z - cz) * ex);
                             boolean corridor = a > CityStation.WIDE_END;
-                            if (d > p.radius + (corridor ? 3 : 0) || t.wet(x, z) || t.blocked(x, z) || fortZone.contains(CityPlan.cell(x, z))
+                            if (d > p.radius + (corridor ? 3 : 0) || t.wet(x, z) || t.blocked(x, z) || fortZone.contains(CityPlan.cell(x, z)) || airportZone.contains(CityPlan.cell(x, z))
                                     || d < p.plaza + 14 || off < 12) { ok = false; break; }
                             if (!corridor && b >= 2) lv.add(t.ground(x, z));
                         }
@@ -1872,6 +1875,138 @@ public final class CityPlanner {
         }
         plan.station = station;
         plan.log.add("station at " + (station.ox - cx) + "," + (station.oz - cz) + " heading " + station.ux + "," + station.uz + ", platform level " + station.floor + ", path " + (end == Long.MIN_VALUE ? "none" : path) + " to a street");
+    }
+
+    // ------------------------------------------------------------------ airport (CITY-21)
+    private final Set<Long> airportZone = new HashSet<>();
+    private CityAirport airport;
+    static final int AIR_CUT = 12, AIR_FILL = 8;
+
+    /**
+     * CITY-21 (user 11-04 "还需要你做个机场 类似于二战的柏林首都机场", then "太小了 可能跑道就要300格 40宽"): the capital has an airport
+     * after Berlin-Tempelhof in its outer ring, sited before the streets and the station. Its field lies along the rim, the runway on
+     * a compass axis, parallel to the main street's line first (so the main street keeps clear of it), the band and the entrance
+     * building inward toward the town. Every column of its ground: dry, free, inside the town, clear of the plaza, a fort and the
+     * main street's line; its level the median ground, nothing to cut over AIR_CUT or fill over AIR_FILL. Least earthwork wins.
+     */
+    private void airportSite(double entry) {
+        if (p.mut(CityParams.MUT_NO_AIRPORT) || !p.capital) return;
+        double ex = Math.cos(entry), ez = Math.sin(entry);
+        double best = Double.MAX_VALUE;
+        CityAirport pick = null;
+        int[] ab = CityAirport.zoneAB();
+        int cMax = (int) Math.floor(Math.sqrt((double) p.radius * p.radius - (CityAirport.LEN / 2.0 + 2) * (CityAirport.LEN / 2.0 + 2))) - 3;
+        for (int[] u : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            double align = Math.abs(u[0] * ex + u[1] * ez);          // the runway along the main street's line first (it keeps clear of it)
+            for (int sgn = -1; sgn <= 1; sgn += 2) {
+                int nx = -u[1] * sgn, nz = u[0] * sgn;                // outward, toward the rim
+                for (int c = cMax; c >= cMax - 12; c -= 4)
+                    for (int shift = -8; shift <= 8; shift += 4) {
+                        int ox = cx + nx * c - u[0] * (CityAirport.LEN / 2 - shift), oz = cz + nz * c - u[1] * (CityAirport.LEN / 2 - shift);
+                        CityAirport ap = new CityAirport(ox, oz, u[0], u[1], -nx, -nz, 0);
+                        int[] lv = new int[ab.length / 2];
+                        boolean ok = true;
+                        for (int i = 0; i < ab.length; i += 2) {
+                            int x = ap.x(ab[i], ab[i + 1]), z = ap.z(ab[i], ab[i + 1]);
+                            long k = CityPlan.cell(x, z);
+                            double d = Math.hypot(x - cx, z - cz), off = Math.abs((x - cx) * ez - (z - cz) * ex);
+                            if (d > p.radius || d < p.plaza + 14 || off < 12 || t.wet(x, z) || t.blocked(x, z) || fortZone.contains(k)) { ok = false; break; }
+                            lv[i / 2] = t.ground(x, z);
+                        }
+                        if (!ok) continue;
+                        int[] sorted = lv.clone();
+                        java.util.Arrays.sort(sorted);
+                        int f = sorted[sorted.length / 2] + 1;
+                        double work = 0;
+                        for (int g : lv) {
+                            if (g - (f - 1) > AIR_CUT || (f - 1) - g > AIR_FILL) { ok = false; break; }
+                            work += Math.abs(g - (f - 1));
+                        }
+                        if (!ok) continue;
+                        double score = work + (1 - align) * 40000 + Math.abs(shift) * 200;
+                        if (score < best) { best = score; pick = ap.at(f); }
+                    }
+            }
+        }
+        airport = pick;
+        if (airport == null) { plan.log.add("no site for the airport"); return; }
+        airportZone.addAll(airport.zone());
+    }
+
+    /** CITY-21: the airport's avenue runs at most this far from the forecourt to a street. */
+    static final int AVENUE_MAX = 60;
+
+    /**
+     * CITY-21: the airport built on its site (after the streets, before the houses). From its forecourt an avenue as wide as the
+     * entrance's middle runs straight into the town (toward the main street and the plaza) to the first street; when its middle line
+     * meets none, a paved path found round what stands in the way.
+     */
+    private void airport() {
+        if (airport == null) return;
+        CityAirport.Built b = airport.build(plan, (x, z) -> t.ground(x, z));
+        for (Map.Entry<Long, Integer> e : b.surface.entrySet()) { taken.add(e.getKey()); h.put(e.getKey(), e.getValue()); fixed.put(e.getKey(), e.getValue()); }
+        plan.runway.addAll(b.runway);
+        java.util.function.LongPredicate free = m -> {
+            int x = CityPlan.cellX(m), z = CityPlan.cellZ(m);
+            return !airportZone.contains(m) && !stationZone.contains(m) && !fortZone.contains(m) && inside(x, z) && !t.wet(x, z) && !t.blocked(x, z) && !taken.contains(m) && !lots.contains(m);
+        };
+        int ac = (int) CityAirport.AC, b0 = CityAirport.COURT_B1 + 3, path = 0;
+        String how = "avenue";
+        long end = Long.MIN_VALUE;
+        for (int k = 0; k <= AVENUE_MAX; k++) {
+            long c = CityPlan.cell(airport.x(ac, b0 + k), airport.z(ac, b0 + k));
+            if (plan.street.containsKey(c)) { end = c; path = k; break; }
+            if (!free.test(c)) break;
+        }
+        if (end != Long.MIN_VALUE) {
+            int street = plan.street.get(end);
+            for (int a = ac - CityAirport.AVENUE; a <= ac + CityAirport.AVENUE; a++) {
+                int lev = airport.floor - 1;
+                for (int k = 0; k < path; k++) {
+                    long c = CityPlan.cell(airport.x(a, b0 + k), airport.z(a, b0 + k));
+                    if (plan.street.containsKey(c) || !free.test(c)) break;
+                    int left = path - k;
+                    int want = lev + Integer.signum(street - lev) * Math.max(0, Math.abs(street - lev) - (left - 1));
+                    lev = Math.abs(want - lev) > 1 ? lev + Integer.signum(want - lev) : want;
+                    pave(c, lev);
+                }
+            }
+        } else {
+            how = "path";
+            Map<Long, Long> from = new HashMap<>();
+            ArrayDeque<Long> q = new ArrayDeque<>();
+            q.add(b.doorOut);
+            from.put(b.doorOut, b.doorOut);
+            while (!q.isEmpty() && end == Long.MIN_VALUE) {
+                long c = q.poll();
+                int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                for (int[] d : CityAngled.STEP) {
+                    long m = CityPlan.cell(x + d[0], z + d[1]);
+                    if (from.containsKey(m)) continue;
+                    if (plan.street.containsKey(m)) { from.put(m, c); end = m; break; }
+                    if (!free.test(m) || from.size() > 8000) continue;
+                    from.put(m, c);
+                    q.add(m);
+                }
+            }
+            if (end != Long.MIN_VALUE) {
+                List<Long> cells = new ArrayList<>();
+                for (long c = from.get(end); c != b.doorOut; c = from.get(c)) cells.add(c);
+                cells.add(b.doorOut);
+                java.util.Collections.reverse(cells);                                        // forecourt side first
+                int lev = airport.floor - 1, street = plan.street.get(end), n = cells.size();
+                for (int k = 0; k < n; k++) {
+                    int left = n - k;
+                    int want = lev + Integer.signum(street - lev) * Math.max(0, Math.abs(street - lev) - (left - 1));
+                    lev = Math.abs(want - lev) > 1 ? lev + Integer.signum(want - lev) : want;
+                    pave(cells.get(k), lev);
+                }
+                path = n;
+            }
+        }
+        plan.airport = airport;
+        plan.log.add("airport at " + (airport.ox - cx) + "," + (airport.oz - cz) + " runway along " + airport.ux + "," + airport.uz + ", field level " + airport.floor
+                + ", runway " + plan.runway.size() + " cells, " + how + " " + (end == Long.MIN_VALUE ? "none" : path) + " to a street");
     }
 
     /** Angle between two directions, 0 to pi. */

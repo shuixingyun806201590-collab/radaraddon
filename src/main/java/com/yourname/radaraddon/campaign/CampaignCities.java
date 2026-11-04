@@ -31,6 +31,12 @@ public final class CampaignCities {
     private static final int[] NEXT = new int[ZONES];
     private static final double[] BEST = new double[ZONES];
     private static final int[][] BEST_AT = new int[ZONES][];
+    /**
+     * CITY-21 (user 11-04 "太小了 可能跑道就要300格 40宽", one capital per world): zone 0's town is the capital, radius
+     * {@link CityParams#CAPITAL_RADIUS}, with the airport; when no site in the zone has room for it, a town like the others.
+     */
+    static final int CAPITAL_ZONE = 0;
+    private static final boolean[] NO_CAPITAL = new boolean[ZONES];
 
     private CampaignCities() {}
 
@@ -79,19 +85,58 @@ public final class CampaignCities {
         if (e.getLevel() instanceof ServerLevel l && l.dimension() == Level.OVERWORLD) CampaignCityBuild.save(l);
     }
 
-    /** /campaign cities status | undo <zone> (OP). */
+    /** /campaign cities status | undo <zone> | capital [zone] (OP). */
     static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> node() {
         return net.minecraft.commands.Commands.literal("cities").requires(s -> s.hasPermission(2))
             .then(net.minecraft.commands.Commands.literal("status").executes(c -> { for (String line : CampaignCityBuild.status(c.getSource().getServer().overworld()).split("\n")) c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(line), false); return 1; }))
             .then(net.minecraft.commands.Commands.literal("undo").then(net.minecraft.commands.Commands.argument("zone", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3))
-                .executes(c -> { String r = CampaignCityBuild.undo(c.getSource().getServer().overworld(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "zone")); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; })));
+                .executes(c -> { String r = CampaignCityBuild.undo(c.getSource().getServer().overworld(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "zone")); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; })))
+            .then(net.minecraft.commands.Commands.literal("capital")
+                .executes(c -> { String r = capital(c.getSource(), CAPITAL_ZONE); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; })
+                .then(net.minecraft.commands.Commands.argument("zone", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3))
+                    .executes(c -> { String r = capital(c.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "zone")); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; })));
+    }
+
+    /**
+     * CITY-21 (user 11-04 "然后需要加一个测试指令是能必定刷出来一个首都"): /campaign cities capital [zone] (OP, test). The zone's town
+     * (zone 0 unless given) becomes a capital - radius {@link CityParams#CAPITAL_RADIUS}, with the airport - centred where the
+     * command is run, sited at once with no candidate search; its way in lies just past the rim where the player faces, so it needs no
+     * built road. Refused over water and while a town stands, is being built or is being removed there (undo it first, wait for the
+     * removal). Preparation starts while a player is near, as for any town; a restart before its plan is made forgets the way in
+     * (run the command again).
+     */
+    static String capital(net.minecraft.commands.CommandSourceStack src, int zone) {
+        ServerLevel l = src.getServer().overworld();
+        CampaignSavedData d = CampaignSavedData.get(l);
+        if (!enabled(d) || d.regions.size() != ZONES) return "战役城镇未开启（先 /campaign config cities 1）";
+        CampaignCityData cd = CampaignCityData.get(l);
+        int st = cd.state[zone];
+        if (CampaignCityBuild.undoing(zone)) return "区 " + zone + " 的城镇正在拆除，拆完再试";
+        if (st == CampaignCityData.BUILDING || st == CampaignCityData.BUILT)
+            return "区 " + zone + " 已有城镇（" + CampaignCityData.STATES[st] + "），先 /campaign cities undo " + zone + "，拆完再试";
+        int x = (int) Math.floor(src.getPosition().x), z = (int) Math.floor(src.getPosition().z);
+        CityTerrain t = terrain(l);
+        if (t.wet(x, z)) return "脚下是水：首都的中心要在干地上";
+        double yaw = Math.toRadians(src.getRotation().y);
+        int out = CityParams.CAPITAL_RADIUS + 6;                     // the way in just past the rim, inside the snapshot
+        int ex = x + (int) Math.round(-Math.sin(yaw) * out), ez = z + (int) Math.round(Math.cos(yaw) * out);
+        cd.resite(zone, x, z, CityParams.CAPITAL_RADIUS, l.getSeed() ^ (0xC17L * (zone + 1)), ex, t.ground(ex, ez), ez);
+        CANDIDATES[zone] = null; NEXT[zone] = 0; BEST[zone] = 0; BEST_AT[zone] = null;
+        CampaignCityBuild.forced(l, zone);
+        boolean wet = Double.isNaN(CitySiting.score(t, x, z, CityParams.CAPITAL_RADIUS));
+        RadarAddonMod.LOGGER.info("Campaign cities: zone {} capital sited by command at {},{} radius {}, way in at {},{}", zone, x, z, CityParams.CAPITAL_RADIUS, ex, ez);
+        return "区 " + zone + " 首都选址在 " + x + "," + z + "，半径 " + CityParams.CAPITAL_RADIUS + "，进城方向是你面对的方向"
+            + (wet ? "（周围水多，机场可能放不下）" : "") + "；人在附近就开始准备，/campaign cities status 看进度";
     }
 
     private static void site(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone) {
         long seed = l.getSeed() ^ (0xC17L * (zone + 1));
+        boolean capital = zone == CAPITAL_ZONE && !NO_CAPITAL[zone];
+        int radius = capital ? CityParams.CAPITAL_RADIUS : PARAMS.radius;
         if (CANDIDATES[zone] == null) {
             CampaignRegion r = d.regions.get(zone);
-            CANDIDATES[zone] = CitySiting.candidates(r.x, r.z, avoid(l, d, zone), (int) Math.ceil(PARAMS.radius * CitySiting.MAX_GROWTH), GRID, seed, false);   // CITY-8: room for a larger town
+            int room = capital ? CityParams.CAPITAL_RADIUS : (int) Math.ceil(PARAMS.radius * CitySiting.MAX_GROWTH);   // CITY-8: room for a larger town
+            CANDIDATES[zone] = CitySiting.candidates(r.x, r.z, avoid(l, d, zone), room, GRID, seed, false);
             NEXT[zone] = 0;
             BEST[zone] = Double.MAX_VALUE;
             BEST_AT[zone] = null;
@@ -99,22 +144,28 @@ public final class CampaignCities {
         List<int[]> c = CANDIDATES[zone];
         if (NEXT[zone] < c.size()) {
             int[] q = c.get(NEXT[zone]++);
-            double s = CitySiting.score(terrain(l), q[0], q[1], PARAMS.radius);
+            double s = CitySiting.score(terrain(l), q[0], q[1], radius);
             if (!Double.isNaN(s) && s < BEST[zone] && CampaignTerrain.protectedArea(l, q[0], q[1]) == false) { BEST[zone] = s; BEST_AT[zone] = q; }
             return;
         }
         if (BEST_AT[zone] == null) {
+            if (capital) {
+                RadarAddonMod.LOGGER.info("Campaign cities: zone {} has no room for the capital among {} candidates; a town like the others", zone, c.size());
+                NO_CAPITAL[zone] = true;
+                CANDIDATES[zone] = null;
+                return;
+            }
             if (NEXT[zone] == c.size()) { RadarAddonMod.LOGGER.info("Campaign cities: zone {} has no usable city site among {} candidates", zone, c.size()); NEXT[zone]++; }
             return;
         }
         cd.x[zone] = BEST_AT[zone][0];
         cd.z[zone] = BEST_AT[zone][1];
-        cd.radius[zone] = CitySiting.radius(terrain(l), cd.x[zone], cd.z[zone], PARAMS.radius);   // CITY-8: larger on water and hills
+        cd.radius[zone] = capital ? CityParams.CAPITAL_RADIUS : CitySiting.radius(terrain(l), cd.x[zone], cd.z[zone], PARAMS.radius);   // CITY-8: larger on water and hills
         cd.seed[zone] = seed;
         cd.state[zone] = CampaignCityData.SITED;
         cd.setDirty();
         CANDIDATES[zone] = null;
-        RadarAddonMod.LOGGER.info("Campaign cities: zone {} city sited at {},{} (score {}, {} candidates)", zone, cd.x[zone], cd.z[zone], String.format("%.1f", BEST[zone]), c.size());
+        RadarAddonMod.LOGGER.info("Campaign cities: zone {} {} sited at {},{} radius {} (score {}, {} candidates)", zone, capital ? "capital" : "city", cd.x[zone], cd.z[zone], cd.radius[zone], String.format("%.1f", BEST[zone]), c.size());
     }
 
     /** No-go discs for a city: campaign nodes with their spacing, the zone's exclusions and ruins. */
@@ -146,7 +197,7 @@ public final class CampaignCities {
 
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent e) {
-        for (int z = 0; z < ZONES; z++) { CANDIDATES[z] = null; NEXT[z] = 0; BEST[z] = 0; BEST_AT[z] = null; }
+        for (int z = 0; z < ZONES; z++) { CANDIDATES[z] = null; NEXT[z] = 0; BEST[z] = 0; BEST_AT[z] = null; NO_CAPITAL[z] = false; }
         CampaignCityBuild.clear();
     }
 }
