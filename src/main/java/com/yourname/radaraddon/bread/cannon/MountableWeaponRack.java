@@ -76,6 +76,8 @@ public final class MountableWeaponRack {
 		if (current == null || current.isAir()) {
 			return MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState();
 		}
+		BlockState kg = com.yourname.radaraddon.munitions.kg.KgDrop.nextAfterFire(current);
+		if (kg != null) return kg;
 		Block b = current.getBlock();
 		if (RocketpodOps.isLight(b)) {
 			return RocketpodOps.nextLight(current);

@@ -714,6 +714,13 @@ public final class LaserPodRackScan {
             int count = Math.min(f.kind.cells, state.getValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO));
             return new Slot(p, count > 0, count, f.kind.round.rackKind());
         }
+        // ART-INT-1 KG bomb racks: the bread general bomb kind (23); the empty pylon is an empty rack (2).
+        if (b instanceof com.yourname.radaraddon.munitions.kg.KgLoadedRackBlock) return new Slot(p, true, 1, (byte) 23);
+        if (b instanceof com.yourname.radaraddon.munitions.kg.KgRackBlock) return new Slot(p, false, 0, (byte) 2);
+        if (b instanceof com.yourname.radaraddon.munitions.kg.KgBayBlock) {
+            int n = state.getValue(com.yourname.radaraddon.munitions.kg.KgBayBlock.AMMO);
+            return new Slot(p, n > 0, n, (byte) 23);
+        }
         if (b instanceof com.yourname.radaraddon.linecharge.LineChargeLauncherBlock) {
             // Root cell only, so the 2-block bay is listed once.
             if (state.getValue(com.yourname.radaraddon.linecharge.LineChargeLauncherBlock.PART) != com.yourname.radaraddon.linecharge.LineChargePart.BACK) return null;
@@ -1100,6 +1107,9 @@ public final class LaserPodRackScan {
         if (b == MianbaosModernwarfareModBlocks.NUCLEARBOMBRACK.get() || b instanceof NuclearbombrackBlock) {
             Nuclear_bomb_rack_dropProcedure.execute(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ(), true);
             return true;
+        }
+        if (com.yourname.radaraddon.munitions.kg.KgDrop.handles(b)) {
+            return com.yourname.radaraddon.munitions.kg.KgDrop.fire(sl, rackPos);
         }
         if (b == MianbaosModernwarfareModBlocks.BOMBRACK.get() || b instanceof BombrackBlock) {
             BombrackgoProcedure.execute(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ(), true);

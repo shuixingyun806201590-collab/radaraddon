@@ -2503,5 +2503,15 @@
   "message.radaraddon.crane_hook.tilted": "The hook is not upright",
   "message.radaraddon.crane_hook.blocked": "Landing spot is occupied",
   "message.radaraddon.crane_hook.protected": "This area is protected",
-  "message.radaraddon.crane_hook.ship": "Setting cargo down on a ship is not supported yet"
+  "message.radaraddon.crane_hook.ship": "Setting cargo down on a ship is not supported yet",
+  "item.radaraddon.kg110_bomb": "110KG Bomb",
+  "item.radaraddon.kg_bomb_rack": "Bomb Pylon",
+  "block.radaraddon.kg_bomb_rack": "Bomb Pylon",
+  "block.radaraddon.kg110_bomb_rack": "Bomb Pylon (110KG)",
+  "item.radaraddon.kg110_bomb_bay": "Compact Bomb Bay (6 × 110KG)",
+  "block.radaraddon.kg110_bomb_bay": "Compact Bomb Bay (6 × 110KG)",
+  "entity.radaraddon.kg110_bomb": "110KG Bomb",
+  "entity.radaraddon.kg110_bomb_compact": "110KG Bomb",
+  "item.radaraddon.kg_bomb.stats": "%s kg TNT equivalent · blast power %s",
+  "item.radaraddon.kg_bomb.load": "Right-click an empty bomb pylon or a compact bomb bay to load"
 }
