@@ -230,7 +230,7 @@ MUTANTS = [
     ("不包抄", "GroundPlanner.java", "&& net.engagedBy(t.id, member) >= 1) {", "&& false) {", "tac_platoon2_flank", [("tac_platoon2_flank", "flankSpread")]),
     ("不管直升机高度", "GroundSense.java", "return !(o.kind == GroundTrack.HELI && o.agl > rules.heliMaxAgl);", "return true;", "tac_heli_high",
      [("tac_heli_high", "heliTracked")]),
-    ("丢失目标不搜索", "GroundPlanner.java", "if (age > lostAfter) {", "if (false) {", "tac_lost_search", [("tac_lost_search", "searchT"), ("tac_lost_search", "searchReached")]),
+    ("丢失目标不搜索", "GroundPlanner.java", "if (age > lostAfter || empty) {", "if (false) {", "tac_lost_search", [("tac_lost_search", "searchT"), ("tac_lost_search", "searchReached")]),
     # GV-11
     ("不打烟", "GroundPlanner.java", "			o.smoke = true;", "			o.smoke = false;", "tac_smoke_repair",
      [("tac_smoke_repair", "smokes"), ("tac_smoke_repair", "repairT")]),
@@ -240,7 +240,7 @@ MUTANTS = [
      [("tac_repair", "repairT"), ("tac_repair", "mobileEnd")]),
     ("挨打也照修（不等安静）", "GroundPlanner.java", "boolean quiet = p.hitTick == Long.MIN_VALUE || now - p.hitTick >= rules.repairQuiet;", "boolean quiet = true;",
      "tac_repair_underfire", [("tac_repair_underfire", "repairT")]),
-    ("不脱离接触", "GroundPlanner.java", "boolean breakNow = threat && underFire && p.hp < rules.breakHp && !p.immobile;", "boolean breakNow = false;",
+    ("不脱离接触", "GroundPlanner.java", "boolean breakNow = threat && underFire && p.hp < breakHpNow(m, t, now) && !p.immobile;", "boolean breakNow = false;",
      "tac_break,tac_break_dry", [("tac_break", "breakT"), ("tac_break", "deadT"), ("tac_break_dry", "breakT"), ("tac_break_dry", "deadT")]),
     ("掩蔽位不看地形", "GroundPlanner.java", "				if (terrain.rayClear(thrX, eyeY, thrZ, cx, g + rules.coverHeight, cz)) continue;   // the threat sees the hull top there\n", "",
      "tac_break_dry", [("tac_break_dry", "hitsAfterCover"), ("tac_break_dry", "deadT")]),
@@ -253,8 +253,8 @@ MUTANTS = [
     ("不倒车（掉头开走）", "GroundPlanner.java", "m.backCommit = canBackTo(p, drv, x, z);", "m.backCommit = false;", "tac_reverse",
      [("tac_reverse", "reverseTicks"), ("tac_reverse", "rearTicks")]),
     # GV-12
-    ("不绕到目标侧找射界（只搜本车周围）", "GroundPlanner.java", "} else if (firePos.approach(sight, drv, p.x, p.z, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, avoidX, avoidZ, avoidR)) {",
-     "} else if (false) {", "tac_urban,tac_urban_foot", [("tac_urban", "firstShotT"), ("tac_urban", "hits"), ("tac_urban_foot", "firstShotT")]),
+    ("不绕到目标侧找射界（只搜本车周围）", "GroundPlanner.java", "} else if (firePos.approach(sight, drv, p.x, p.z, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, avoidX, avoidZ, avoidR)\n",
+     "} else if (false\n", "tac_urban,tac_urban_foot", [("tac_urban", "firstShotT"), ("tac_urban", "hits"), ("tac_urban_foot", "firstShotT")]),
     ("开火许可仍卡 60 m", "GroundPlanner.java", "boolean inReach = r <= reach && r >= rules.fireMin;", "boolean inReach = r <= reach && r >= rules.rangeMin;",
      "tac_urban_corner", [("tac_urban_corner", "firstShotT"), ("tac_urban_corner", "hits")]),
     ("本车位置的“友车”也挡射界（重复 AI）", "GroundPlanner.java", "if (mx * mx + mz * mz < MATE_SELF * MATE_SELF) continue;", "", "tac_still_1",
@@ -275,7 +275,7 @@ MUTANTS = [
     ("装填时不退到掩蔽", "GroundPlanner.java", "if (armedThreat && !p.immobile && m.mode != GroundMode.SCOOT && left - rules.peekReturn >= rules.peekMin && p.hp < rules.peekHp) {",
      "if (false) {", "tac_urban_duel", [("tac_urban_duel", "peeks")]),
     # (GV-17: open s1 / s2 kill the target on the move and never search either way; open s3 and the ridge duels still show it)
-    ("在眼前消失的目标也去搜", "GroundSense.java", "if (t.age(now) > rules.vanishTicks && !t.shared && t.fixVisible && t.losState == GroundTrack.LOS_CLEAR && stoodStill) {",
+    ("在眼前消失的目标也去搜", "GroundSense.java", "if (t.age(now) > rules.vanishTicks && !t.shared && gone && stoodStill) {",
      "if (false) {", "tac_duel_open_s3,tac_duel_ridge_s1", [("tac_duel_open_s3", "searchT"), ("tac_duel_ridge_s1", "searchT")]),
     ("往烟里打不管多久没见", "GroundPlanner.java", "boolean inSmokeLately = t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.smokeFireAge && t.age(now) <= rules.vanishTicks;",
      "boolean inSmokeLately = true;", "tac_hard_open_s3,tac_duel_open_s2", [("tac_hard_open_s3", "shotsAfterKill"), ("tac_duel_open_s2", "shotsAfterKill")]),
