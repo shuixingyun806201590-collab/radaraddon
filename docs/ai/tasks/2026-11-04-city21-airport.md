@@ -260,3 +260,4 @@
 - 测试台 `python tools/ai/city_terraform_checks.py`（`CityTerraformBench`）：
   - 九种极端地形，各分四个区，人在区 0，按游戏流程走：找地方、读快照、带进城口规划、不行就避开再找，最多 6 次。
   - 首都场景 production 81/0（含新检查）。
+- `CityPlanner.VERSION` 28→29：普通城镇的规划也变了（车站小路避开要塞，`wet()` 先查地块再查桥面）。用 v28 开工的城会暂停，要 undo 后重来。
