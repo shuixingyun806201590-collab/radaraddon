@@ -50,6 +50,11 @@ public final class CraneRigAssembler {
 		}
 	}
 
+	/** The base's front face, in words (11-04: which face the crane goes on). */
+	static Component dir(Direction facing) {
+		return Component.translatable("radaraddon.direction." + facing.getName());
+	}
+
 	static Component msg(String key, Object... args) {
 		return Component.translatable("message.radaraddon.crane_base." + key, args);
 	}
@@ -65,14 +70,14 @@ public final class CraneRigAssembler {
 		CraneSearchContraption search = new CraneSearchContraption(base);
 		try {
 			if (!search.search(level, facing)) {
-				return failed(base, msg("no_structure"), "no structure in front of the base");
+				return failed(base, msg("no_structure", dir(facing)), "no structure in front of the base");
 			}
 		} catch (AssemblyException e) {
 			return failed(base, e.component, "Create: " + e.component.getString());
 		}
 		List<BlockPos> world = search.worldPositions();
 		if (world.isEmpty()) {
-			return failed(base, msg("no_structure"), "no structure in front of the base");
+			return failed(base, msg("no_structure", dir(facing)), "no structure in front of the base");
 		}
 		Map<Long, CraneRigLayout.Node> nodes = new HashMap<>();
 		for (BlockPos p : world) {
@@ -80,7 +85,7 @@ public final class CraneRigAssembler {
 		}
 		CraneRigLayout.Result r = CraneRigLayout.layout(nodes, base.asLong(), facing.get3DDataValue());
 		if (r.error != CraneRigLayout.OK) {
-			return failed(base, layoutError(r), "layout error " + r.error + " at " + BlockPos.of(r.errorAt).toShortString());
+			return failed(base, layoutError(r, facing), "layout error " + r.error + " at " + BlockPos.of(r.errorAt).toShortString());
 		}
 		// reversed booms (built before 0a03f46c): turned round in the world, so the parts capture the right states
 		for (Map.Entry<Long, int[]> e : r.turned.entrySet()) {
@@ -101,7 +106,7 @@ public final class CraneRigAssembler {
 			}
 			CranePartContraption c = new CranePartContraption();
 			if (!c.fillFromWorld(level, BlockPos.of(part.pivot), ps)) {
-				return failed(base, msg("no_structure"), "part " + cons.size() + " could not take its blocks");
+				return failed(base, msg("no_structure", dir(facing)), "part " + cons.size() + " could not take its blocks");
 			}
 			cons.add(c);
 		}
@@ -148,7 +153,8 @@ public final class CraneRigAssembler {
 			CraneRigProbeLog.assembled(base, facing.getName(), ship == null ? -1L : com.yourname.radaraddon.vs2.VsPhysics.shipId(ship),
 					world.size(), glue.size(), r.turned.size(), table, counts);
 		}
-		return new Outcome(table, msg("assembled", table.size()));
+		// one part only: no luff hinge / boom tip / hook reached - most often blocks not glued to what is in front (11-04)
+		return new Outcome(table, table.size() == 1 ? msg("assembled_root_only", world.size()) : msg("assembled", table.size()));
 	}
 
 	/**
@@ -238,13 +244,13 @@ public final class CraneRigAssembler {
 		return new CraneRigLayout.Node(CraneRigLayout.PLAIN, 0);
 	}
 
-	static Component layoutError(CraneRigLayout.Result r) {
+	static Component layoutError(CraneRigLayout.Result r, Direction facing) {
 		String at = BlockPos.of(r.errorAt).toShortString();
 		return switch (r.error) {
 			case CraneRigLayout.EMPTY_JOINT -> msg("empty_joint", at);
 			case CraneRigLayout.JOINT_TAKEN -> msg("joint_taken", at);
 			case CraneRigLayout.TOO_MANY_PARTS -> msg("too_many_parts", CraneRigLayout.MAX_PARTS);
-			default -> msg("no_structure");
+			default -> msg("no_structure", dir(facing));
 		};
 	}
 }

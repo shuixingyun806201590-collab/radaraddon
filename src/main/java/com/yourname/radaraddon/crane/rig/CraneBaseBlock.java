@@ -57,6 +57,13 @@ public class CraneBaseBlock extends DirectionalKineticBlock implements IBE<Crane
 	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
 			BlockHitResult hit) {
 		if (!player.getItemInHand(hand).isEmpty()) {
+			// 11-04 user: "右键没反应" - say why (a block to place or Create's wrench keep their own use, no hint)
+			net.minecraft.world.item.ItemStack held = player.getItemInHand(hand);
+			net.minecraft.resources.ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(held.getItem());
+			if (hand == InteractionHand.MAIN_HAND && !level.isClientSide() && !(held.getItem() instanceof net.minecraft.world.item.BlockItem)
+					&& (id == null || !id.toString().equals("create:wrench"))) {
+				player.displayClientMessage(Component.translatable("message.radaraddon.crane_base.empty_hand"), true);
+			}
 			return InteractionResult.PASS;
 		}
 		if (level.isClientSide()) {

@@ -439,7 +439,8 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 			setChanged();
 			sendData();
 		}
-		player.displayClientMessage(o.message(), true);
+		// in the chat, not only above the hotbar (11-04 user: "右键没反应" - the action bar line was easy to miss)
+		player.displayClientMessage(o.message(), false);
 	}
 
 	private void setTable(List<CraneRigPart> table) {
