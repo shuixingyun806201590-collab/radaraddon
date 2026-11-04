@@ -49,7 +49,7 @@
   5. ESM 标记地面雷达后反辐射弹照常发射命中。
 
 ## 5 自检
-- [x] 已推送，提交号见第 6 段
+- [x] 已推送 `origin/fix/aam-air-only`
 - [ ] 编译通过——**未跑**（无 Gradle/Forge 缓存），需整合线 compileJava
 - [x] 相关测试全跑（第 6 段）
 - [x] 回归测试在旧代码上失败（`--rev` 0/1：AirTargetRule 不存在）
@@ -60,7 +60,9 @@
 
 ## 6 结果
 - 改动：`radar/AirTargetRule`、`radar/AirTargetCheck`（新）；`radar/SensorScanOps`、`block/entity/AirborneRadarBlockEntity`、`MissileGuidanceSystem`、`guidance/ir/IrSceneScan`、`guidance/ir/IrRackSeeker`、`guidance/aam/IrLaunchCueService`、`campaign/CampaignCiws`（airborne 改 public）；测试 `tools/ai/test_aam_air_only.py`。
-- 离线：本测试 70/70，变异 17/17，旧码失败。既有回归见推送说明（与基线 worktree 逐个对比）；`campaign_air_defence`、`campaign_aa_damage`、`campaign_shell`、`campaign_threat_hud`、`taov_campaign_separation` 在基线上就失败，非本卡引起。
+- 离线：本测试 70/70，变异 17/17，`--rev 05d4ef01` 失败。
+- 与基线 worktree 逐个对比引用改动文件的 41 个测试 + ground_campaign/ai_aircraft_hp/named_aam_damage/bal2_small_ad：新增失败 0（`airborne_radar_scan` 曾因签名前缀匹配失败，已调整重载顺序后 26/26）。基线就失败且 FAIL 行一致：acm_a1a2、acm_integration、acm_r2_fire_gate、acm_r2_shot_receipts、airborne_relock、ew09_c10、far_lock_fixes、radar_jam_consistency、campaign_air_defence、campaign_aa_damage、campaign_shell、campaign_threat_hud、taov_campaign_separation；fleet_catalog、fleet_guidance、munition_final_runtime 基线同样 javac 失败于未改动文件（仅路径不同）。
+- 通过：airborne_iff、ai_aircraft_hp、ir_seeker_reset、ir_seeker_r2、named_aam_damage、iff_intercept、bal2_small_ad 125/125、bal1_player_missile、airborne_self_exclusion、campaign_ciws/intruders/vehicles/ace、ground_campaign 126 门等。
 - 编译待验，运行待验。
 
 ## 7 风险与边界
