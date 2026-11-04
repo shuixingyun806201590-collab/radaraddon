@@ -202,7 +202,18 @@ public final class AiCombatMass {
 			DEBITED_THIS_TICK.entrySet().removeIf(e -> tick - e.getValue() > 2L);
 		}
 
-		applyFraction(shipId, VsPhysics.mass(ship), fractionForPower(p), sl, source, at, false);
+		applyFraction(shipId, VsPhysics.mass(ship), burstFraction(sl, ship, shipId, p, source), sl, source, at, false);
+	}
+
+	/**
+	 * BAL-2: a small air-defence warhead (MANPADS / SRAAM / MRAAM / SAM) takes only its tier's share of a ship's bar;
+	 * against an aircraft, and for every other weapon, the old power ladder is unchanged.
+	 */
+	static double burstFraction(ServerLevel sl, Object ship, long shipId, float power, @Nullable Entity source) {
+		double base = fractionForPower(power);
+		AirDefenseTier tier = AirDefenseHit.tierOf(source);
+		if (tier == AirDefenseTier.NONE) return base;
+		return tier.fraction(base, AirDefenseHit.hullLike(sl, ship, shipId));
 	}
 
 	public static void onPercent(LevelAccessor world, double x, double y, double z,

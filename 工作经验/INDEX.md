@@ -13,13 +13,13 @@
 - `半球坑 480 限额 船心补炸 穿甲方洞 核爆拉块 接触存档`→[破坏](lessons/weapon-destruction.md)；PvP打船没坑→[绝对R](lessons/absolute-destruction-radius.md)；重弹接入→[卡](../docs/ai/tasks/2026-10-25-heavy-bombs-ingame.md)/[UMPK](lessons/fab-umpk-glide.md)；`5分钟才坏 卡死 rays=128`→[调度](lessons/destruction-queue-latency.md)/[防空](lessons/aadmg.md)/[射线](lessons/blast-rays.md)
 - `光电卡手 假锁 解锁误发 无人机横滚 串弹`→[光电](lessons/eo-observation-authority.md)
 - `导弹过靶 AGM回追 关车悬停`→[气动](lessons/missile-aero-energy.md)；`弹入海`→[海面](lessons/fleet-sea-level.md)；`目标点-64 抢锁`→[ONX](lessons/onx-target-point.md)
-- `玩家弹打AI机 箔条每tick 锚点近炸`→[BAL1](lessons/player-missile-vs-ai.md)；待验
+- `玩家弹打AI机 箔条每tick 锚点近炸 单兵防空打船`→[BAL1/2](lessons/player-missile-vs-ai.md)；待验
 - `工坊 上传 下载串包 付费重放 dsDeploy 船坞坐标 假发射`→[部署](lessons/ds-workbench-deployment.md)；V2未放行
 - `jh17/直升机/串台`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[适配](lessons/munition-adapter-audit.md)；待验
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的接触](lessons/munition-guidance-contact.md)；待验
 - `旋翼别人看不转 扬尘不一致`→[旋翼同步](lessons/rotor-sync.md)
-- `spark 票普查 存档 genHeight 走栈 GPS`→[性能汇总](lessons/perf.md)（区块索引/普查/刷船/11-03）；`AI交界减速`→[票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)；待验
+- `spark 票普查 存档 genHeight 走栈 GPS`→[性能汇总](lessons/perf.md)；`AI交界减速`→[票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)；待验
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试`→[控制预测](lessons/munition-control-prediction.md)；待验
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴`→[逻辑弹](lessons/munition-runtime.md)
 - `EVENT 169 租约全表扫描 等待永不过期 owns kind3`→[EVENT](lessons/munition-event-leases.md)；替身过G1/G2待验
