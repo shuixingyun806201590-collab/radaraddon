@@ -99,7 +99,12 @@ decl = BLOCK.split("public class", 1)[1].split("{", 1)[0]
 check("extends DirectionalKineticBlock implements IBE<CraneBaseBlockEntity>" in decl and "OrdinanceTel" not in decl
       and "import com.yourname.radaraddon.ordnance" not in BLOCK,
       "crane base is a Create kinetic block, not an OrdinanceTelBlock")
-check("if (!player.getItemInHand(hand).isEmpty()) {\n\t\t\treturn InteractionResult.PASS;" in BLOCK, "empty hand only")
+use = body(BLOCK, "public InteractionResult use(")
+check("if (!player.getItemInHand(hand).isEmpty()) {" in use and use.find("return InteractionResult.PASS;") < use.find("withBlockEntityDo(")
+      and '"message.radaraddon.crane_base.empty_hand"' in use, "empty hand only; with something else in hand a hint, then PASS (11-04)")
+check("player.displayClientMessage(o.message(), false);" in BE, "outcome in the chat (11-04: the action bar line was missed)")
+check('msg("assembled_root_only", world.size())' in ASM and 'msg("no_structure", dir(facing))' in ASM,
+      "one part only: glue hint; nothing in front: which face is the front (11-04)")
 check('"crane_base", com.yourname.radaraddon.crane.rig.CraneBaseBlock::new' in MOD and "CRANE_BASE_BE" in MOD
       and "RadarAddonMod.CRANE_BASE_ITEM" in TABS, "block / item / block entity registered, in the creative tab")
 for rel in ("assets/radaraddon/blockstates/crane_base.json", "assets/radaraddon/models/item/crane_base.json",
@@ -110,7 +115,8 @@ for lang in ("zh_cn", "en_us"):
     d = json.loads((RES / f"assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))
     keys = ["block.radaraddon.crane_base", "radaraddon.crane_base.tooltip"] + [
         "message.radaraddon.crane_base." + k for k in ("assembled", "disassembled", "no_structure", "empty_joint", "joint_taken",
-                                                     "too_many_parts", "parts_missing")]
+                                                     "too_many_parts", "parts_missing", "assembled_root_only", "empty_hand")] + [
+        "radaraddon.direction." + d for d in ("up", "down", "north", "south", "west", "east")]
     miss = [k for k in keys if k not in d]
     check(not miss, f"{lang}: crane base keys {miss}")
 check("net.minecraft.client" not in ASM + SEARCH + BE + BLOCK + PART + CON + ROW + CMD, "common classes carry no client classes")
