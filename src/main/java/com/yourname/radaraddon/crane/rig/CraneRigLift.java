@@ -72,10 +72,15 @@ public final class CraneRigLift {
 			boolean taking = s != null && takeUp(s, i, legs, hauling);
 			boolean was;
 			if (taking) {
-				takingUp.add(id);
+				if (takingUp.add(id) && CraneRigProbeLog.on()) {
+					CraneRigProbeLog.takeUp(base.getBlockPos(), i, true);
+				}
 				was = true;
 			} else {
 				was = takingUp.remove(id);
+				if (was && CraneRigProbeLog.on()) {
+					CraneRigProbeLog.takeUp(base.getBlockPos(), i, false);
+				}
 			}
 			sync |= taking ? gt % CraneLiftOps.TAKE_UP_SYNC == 0L : was;
 			CranePartEntity hook = base.boundPart(i);

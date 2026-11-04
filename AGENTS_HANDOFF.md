@@ -26,7 +26,7 @@
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 履带 / Claude：[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)已合整合线，编译/实机待验。
 - GV 地面AI / Claude：GV-8–[15](docs/ai/tasks/2026-11-03-gv15-ifv-rcws.md)（含GV-10/11）已合整合线，实机待验。
-- 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、城镇 CITY-6–14、吊机 BOOM-1/2/3 已合整合线（ext12、event1），编译/实机待验；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md)选A：RIG-0–3在feat/crane-rig，编译/实机待验
+- 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、城镇 CITY-6–14、吊机 BOOM-1/2/3 已合整合线（ext12、event1），编译/实机待验；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md)选A：RIG-0–5+探针在feat/crane-rig，编译/实机待验
 - 动共享文件前核对变化；不以旧职责表当实时锁。
 
 ## 运行/发布基线

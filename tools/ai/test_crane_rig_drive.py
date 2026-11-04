@@ -179,7 +179,7 @@ dr = body(BE, "private void drive(CraneRigServo s)")
 check("return KineticDriveMath.STRESS_IMPACT;" in body(BE, "public float calculateStressApplied()"), "crane base: 4 SU per RPM like a bearing")
 check(tk.find("drive(s);") >= 0 and tk.find("drive(s);") < tk.find("s.step();") and "if (!client) {\n\t\t\tdrive(s);" in tk,
       "server: drive before the servos step")
-check("if (changed) {\n\t\t\tcommanded();" in dr and "sendData" not in dr and "if (rpm != driveApplied[k] || rpm != 0.0F) {" in dr,
+check("if (changed) {\n\t\t\tcommanded(\"drive\");" in dr and "sendData" not in dr and "if (rpm != driveApplied[k] || rpm != 0.0F) {" in dr,
       "commands only when apply changed something; the drive path never calls sendData itself")
 check("private final float[] driveSlot = new float[CraneRigDrive.SOURCES];" in BE and "driveSlot[k] = 0.0F;" in dr
       and "public static final int SOURCES = 4;" in SRC["crane/rig/CraneRigDrive.java"], "pending reports: 4 slots, cleared every tick")

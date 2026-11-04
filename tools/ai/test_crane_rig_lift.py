@@ -102,7 +102,7 @@ osl = body(REN, "private static void slingRopes(OrdinanceTelBlockEntity be")
 check("slingRopes(be.getLevel(), be.getBlockPos(), mine, eye, hook.getUUID().toString(), pt, vc, m, origin);" in osl
       and "drawSling(" not in osl, "3. the turret's slingRopes only hands over to the shared overload")
 check("cable(vc, m, level, p0, p1, origin," in body(REN, "private static void drawSling("), "3. drawSling lit from the Level")
-check("sendData" not in body(BE, "public void ropesChanged(") and "commanded();" in body(BE, "public void ropesChanged(")
+check("sendData" not in body(BE, "public void ropesChanged(") and "commanded(\"rope\");" in body(BE, "public void ropesChanged(")
       and BE.count("sendData();") == 4, "3. rope sync only through commanded() (sendData count unchanged, review 4)")
 
 # ---- 4. lifecycle ----

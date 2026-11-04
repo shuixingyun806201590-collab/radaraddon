@@ -38,6 +38,8 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 
 	@Nullable
 	private BlockPos linked;
+	/** RIG-P: the last logged link was a crane base. */
+	private boolean rigWas;
 	private int relink;
 	private float lastRpm;
 	private float stressImpact = KineticDriveMath.STRESS_IMPACT;
@@ -73,8 +75,16 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 			return;
 		}
 		if (linked == null || --relink <= 0 || !isTarget(level.getBlockEntity(linked))) {
+			BlockPos was = linked;
 			linked = findTurret(level, worldPosition);
 			relink = RELINK_TICKS;
+			if (!java.util.Objects.equals(was, linked) && com.yourname.radaraddon.crane.rig.CraneRigProbeLog.on()
+					&& (linked != null && level.getBlockEntity(linked) instanceof CraneBaseBlockEntity || rigWas)) {
+				// RIG-P: a crane base link changed (turret links are not probed here)
+				rigWas = linked != null && level.getBlockEntity(linked) instanceof CraneBaseBlockEntity;
+				com.yourname.radaraddon.crane.rig.CraneRigProbeLog.driveLink(worldPosition, channel().getSerializedName(),
+						linked == null ? "nothing" : (rigWas ? "crane base " : "turret ") + linked.toShortString());
+			}
 		}
 		OrdinanceTelBlockEntity tel = linked != null && level.getBlockEntity(linked) instanceof OrdinanceTelBlockEntity t ? t : null;
 		CraneBaseBlockEntity base = tel == null && linked != null && level.isLoaded(linked)
@@ -127,6 +137,11 @@ public class CraneDriveBlockEntity extends KineticBlockEntity {
 				load = com.yourname.radaraddon.crane.rig.CraneRigLift.liftedMass(level, base);
 			} catch (Throwable t) {
 				OrdinanceTelNestOps.warnDrive(t);
+			}
+			float to = KineticDriveMath.driveStress(load);
+			if (Math.abs(to - stressImpact) > 0.05F * Math.max(stressImpact, 1.0E-3F)
+					&& com.yourname.radaraddon.crane.rig.CraneRigProbeLog.on()) {
+				com.yourname.radaraddon.crane.rig.CraneRigProbeLog.driveStress(worldPosition, to, load);
 			}
 		}
 		float next = KineticDriveMath.driveStress(load);

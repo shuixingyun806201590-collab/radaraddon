@@ -133,7 +133,8 @@ public final class CraneRigSpike {
 								.executes(CraneRigSpike::spike))))))))))))
 				.then(Commands.literal("stop").executes(CraneRigSpike::stop))
 				.then(CraneRigCommands.jointsNode())
-				.then(CraneRigCommands.jointNode()));
+				.then(CraneRigCommands.jointNode())
+				.then(CraneRigCommands.probeNode()));
 	}
 
 	private static int spike(CommandContext<CommandSourceStack> c) {

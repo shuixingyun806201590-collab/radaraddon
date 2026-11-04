@@ -32,6 +32,8 @@ import java.util.function.UnaryOperator;
  * hoist rope from the guide sheave under the boom head (parent part) to the hook (CraneCableRenderer's rope). Reads the
  * owner base's part table and joint values only; draws nothing when they are not there. Top-level class.
  */
+@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = com.yourname.radaraddon.RadarAddonMod.MOD_ID,
+		value = net.minecraftforge.api.distmarker.Dist.CLIENT, bus = net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus.FORGE)
 public final class CraneRigRenderer {
 
 	private CraneRigRenderer() {}
@@ -48,9 +50,28 @@ public final class CraneRigRenderer {
 		return base.rowOf(part.getUUID()) >= 0 ? base : null;
 	}
 
+	/** RIG-P: parts whose missing base / table was logged once (client; cleared on logout and level unload). */
+	private static final java.util.Set<Integer> LOGGED = new java.util.HashSet<>();
+
+	@net.minecraftforge.eventbus.api.SubscribeEvent
+	public static void onLoggingOut(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+		LOGGED.clear();
+	}
+
+	@net.minecraftforge.eventbus.api.SubscribeEvent
+	public static void onLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+		if (event.getLevel().isClientSide()) {
+			LOGGED.clear();
+		}
+	}
+
 	public static void render(CranePartEntity part, float pt, PoseStack ms, MultiBufferSource buffers) {
 		CraneBaseBlockEntity base = base(part);
 		if (base == null) {
+			if (part.owner() != null && com.yourname.radaraddon.crane.rig.CraneRigProbeLog.on() && LOGGED.add(part.getId())) {
+				com.yourname.radaraddon.crane.rig.CraneRigProbeLog.line("render", part.owner(),
+						"part entity " + part.getId() + ": no assembled crane base listing it here, joint extras not drawn");
+			}
 			return;
 		}
 		Level level = part.level();
