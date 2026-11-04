@@ -69,7 +69,8 @@ public final class LaunchIdentity {
 		long launch = BreadMissileVsSafety.launchShipId(e);
 		int launchCode = launch == 0L ? 0 : IffRegistry.get(level, launch);
 		if (launchCode != 0) {
-			t.putInt(LaserPointerOps.NBT_LAUNCH_IFF, launchCode);
+			// keep a stamp a launch path already wrote (e.g. a radio-net strike job's code): LaserIlluminationIndex pairs on it
+			if (t.getInt(LaserPointerOps.NBT_LAUNCH_IFF) == 0) t.putInt(LaserPointerOps.NBT_LAUNCH_IFF, launchCode);
 			return;
 		}
 		if (t.getInt(LaserPointerOps.NBT_LAUNCH_IFF) != 0 || BreadMissileVsSafety.isRadaraddonEntity(e)) return;
