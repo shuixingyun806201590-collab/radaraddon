@@ -35,7 +35,7 @@ import java.util.UUID;
  * the slew like a bearing, linked drive blocks report their channel's speed ({@link #reportDrive}); 4 SU per RPM like a
  * bearing. Broken (not unloaded): the parts go back into the world. Top-level class.
  */
-public class CraneBaseBlockEntity extends KineticBlockEntity {
+public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simibubi.create.content.contraptions.IDisplayAssemblyExceptions {
 
 	static final String NBT_PARTS = "CraneRigParts", NBT_ASSEMBLED = "CraneRigAssembled", NBT_JOINTS = "CraneRigJoints";
 	/** RIG-5: saved ropes per hook row; client packet ropes + holders (TelHookRopes format). */
@@ -61,6 +61,13 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	private boolean wasMoving;
 	/** Client: ticks since the last packet of this base. */
 	private int quietTicks;
+	/** Server: assemble / put back on the next tick, for this player (Create bearing's assembleNextTick). Not saved. */
+	private boolean toggleNextTick;
+	@Nullable
+	private UUID toggleBy;
+	/** Why the last assembly failed (Create's goggles show it, as on a bearing); synced, not saved. */
+	@Nullable
+	private com.simibubi.create.content.contraptions.AssemblyException lastException;
 	/** RIG-P probe limits and counters (fields, not static): last joints line (server), last re-snap line and the
 	 * re-snaps since (client), whether the client is holding for a packet. */
 	private long jointsLogTick = Long.MIN_VALUE / 2, resyncLogTick = Long.MIN_VALUE / 2;
@@ -420,14 +427,34 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 
 	// ---- assemble / disassemble ----------------------------------------------------------------------------------------
 
-	/** Server, empty-hand right click: assemble, or put the crane back. */
-	public void toggle(ServerPlayer player) {
+	/** Server, empty-hand right click: assemble or put back on the next tick of this block entity (Create's bearing does). */
+	public void requestToggle(ServerPlayer player) {
+		toggleNextTick = true;
+		toggleBy = player.getUUID();
+	}
+
+	@Override
+	@Nullable
+	public com.simibubi.create.content.contraptions.AssemblyException getLastAssemblyException() {
+		return lastException;
+	}
+
+	@Override
+	public boolean addToGoggleTooltip(List<net.minecraft.network.chat.Component> tooltip, boolean isPlayerSneaking) {
+		boolean kinetic = super.addToGoggleTooltip(tooltip, isPlayerSneaking);
+		return addExceptionToTooltip(tooltip) || kinetic;
+	}
+
+	/** Server: assemble, or put the crane back; {@code player} (may be null) is told in the chat. */
+	public void toggle(@Nullable ServerPlayer player) {
 		if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
 		CraneRigAssembler.Outcome o = assembled
 				? CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), false)
 				: CraneRigAssembler.assemble(sl, worldPosition, facing());
+		// the failure stays on the block for Create's goggles, as on a bearing (cleared by the next success)
+		lastException = o.ok() ? null : new com.simibubi.create.content.contraptions.AssemblyException(o.message());
 		if (o.ok()) {
 			// RIG-5: withdraw what the hooks published, then let the ropes go (assembly starts without any)
 			releaseAllRopes();
@@ -437,10 +464,12 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 			java.util.Arrays.fill(driveApplied, 0.0F);
 			syncAge = 0;
 			setChanged();
-			sendData();
 		}
+		sendData();
 		// in the chat, not only above the hotbar (11-04 user: "右键没反应" - the action bar line was easy to miss)
-		player.displayClientMessage(o.message(), false);
+		if (player != null) {
+			player.displayClientMessage(o.message(), false);
+		}
 	}
 
 	private void setTable(List<CraneRigPart> table) {
@@ -455,6 +484,11 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	@Override
 	public void tick() {
 		super.tick();
+		if (toggleNextTick && level instanceof ServerLevel sl) {
+			toggleNextTick = false;
+			toggle(toggleBy == null ? null : sl.getServer().getPlayerList().getPlayer(toggleBy));
+			toggleBy = null;
+		}
 		CraneRigServo s = servo;
 		if (level == null || !assembled || s == null || s.size() != parts.size()
 				|| !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
@@ -552,6 +586,9 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	@Override
 	protected void write(CompoundTag compound, boolean clientPacket) {
 		super.write(compound, clientPacket);
+		if (clientPacket) {
+			com.simibubi.create.content.contraptions.AssemblyException.write(compound, lastException);
+		}
 		compound.putBoolean(NBT_ASSEMBLED, assembled);
 		compound.put(NBT_PARTS, CraneRigPart.saveAll(parts));
 		CraneRigServo s = servo;
@@ -602,6 +639,9 @@ public class CraneBaseBlockEntity extends KineticBlockEntity {
 	@Override
 	protected void read(CompoundTag compound, boolean clientPacket) {
 		super.read(compound, clientPacket);
+		if (clientPacket) {
+			lastException = com.simibubi.create.content.contraptions.AssemblyException.read(compound);
+		}
 		List<UUID> before = parts.stream().map(p -> p.id).toList();
 		List<CraneRigPart> loaded = compound.contains(NBT_PARTS, Tag.TAG_LIST)
 				? CraneRigPart.loadAll(compound.getList(NBT_PARTS, Tag.TAG_COMPOUND)) : List.of();

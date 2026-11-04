@@ -56,6 +56,13 @@ public class CraneBaseBlock extends DirectionalKineticBlock implements IBE<Crane
 	@SuppressWarnings("deprecation")
 	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
 			BlockHitResult hit) {
+		// as Create's mechanical bearing: no building rights, nothing; sneaking passes (place blocks against it)
+		if (!player.mayBuild()) {
+			return InteractionResult.FAIL;
+		}
+		if (player.isShiftKeyDown()) {
+			return InteractionResult.PASS;
+		}
 		if (!player.getItemInHand(hand).isEmpty()) {
 			// 11-04 user: "右键没反应" - say why (a block to place or Create's wrench keep their own use, no hint)
 			net.minecraft.world.item.ItemStack held = player.getItemInHand(hand);
@@ -70,7 +77,8 @@ public class CraneBaseBlock extends DirectionalKineticBlock implements IBE<Crane
 			return InteractionResult.SUCCESS;
 		}
 		if (player instanceof ServerPlayer sp) {
-			withBlockEntityDo(level, pos, be -> be.toggle(sp));
+			// as Create's bearing (assembleNextTick): assembled / put back in the block entity's own tick
+			withBlockEntityDo(level, pos, be -> be.requestToggle(sp));
 		}
 		return InteractionResult.SUCCESS;
 	}
