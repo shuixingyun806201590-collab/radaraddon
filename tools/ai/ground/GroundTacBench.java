@@ -69,6 +69,8 @@ public final class GroundTacBench {
 	static boolean replayAll;
 	/** GV-17 training: "--rules=key=value;key=value" sets public fields of the tanks' GroundTacRules (tools/ai/tac_train.py sweeps them). */
 	static String rulesOverride = null;
+	/** GV-17 training: "--train" adds enemy gunner seeds 4..9 to the GV-13 duels (54 instead of 18; the regression suite keeps 1..3). */
+	static boolean trainSeeds;
 
 	/** GV-17: applies {@link #rulesOverride} to {@code r} by reflection (double / int / boolean / long fields). */
 	static void override(GroundTacRules r) {
@@ -432,7 +434,7 @@ public final class GroundTacBench {
 		// GV-13 duels (user 11-03 "继续模拟 提升 ai 聪明程度"): an enemy T-72 that dies after 4 hits and kills us with 4 (0.25 a hit),
 		// reloading 4 s, gunner 80 % at rest (range, our crossing speed and a hull-down silhouette lower it), seeded; open ground, a crest
 		// that offers hull-down, the town. Outcome 1 = it died first
-		for (int seed = 1; seed <= 3; seed++) {
+		for (int seed = 1; seed <= (trainSeeds ? 9 : 3); seed++) {
 			l.add(duel("tac_duel_open_s" + seed, ScenarioLib.std(), -30, 60, ScenarioLib.EAST, 230, 60, seed, false));
 			l.add(duel("tac_duel_ridge_s" + seed, ScenarioLib.std().ridgeX(10, 1.5, 12), -50, 60, ScenarioLib.EAST, 230, 60, seed, false));
 			l.add(duel("tac_duel_urban_s" + seed, town(), 55, -50, ScenarioLib.NORTH, 185, 105, seed, false));
@@ -2299,6 +2301,7 @@ public final class GroundTacBench {
 			else if (a.startsWith("--frame=")) frameEvery = Integer.parseInt(a.substring(8));
 			else if (a.equals("--replay-all")) replayAll = true;
 			else if (a.startsWith("--rules=")) rulesOverride = a.substring(8);
+			else if (a.equals("--train")) trainSeeds = true;
 			else if (mode.equals("all") && (a.equals("scenarios") || a.equals("unit"))) mode = a;
 			else if (!a.equals("all")) only = a;
 		}

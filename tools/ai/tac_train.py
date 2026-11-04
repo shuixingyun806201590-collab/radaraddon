@@ -26,11 +26,20 @@ import test_ground_gunnery as gv3  # noqa: E402
 import test_ground_tac as tac  # noqa: E402
 
 DUELS = [f"tac_{k}_{d}_s{s}" for d in ("open", "ridge", "urban") for k in ("duel", "hard") for s in (1, 2, 3)]
+# --seeds 9: the bench's --train adds enemy gunner seeds 4..9 (54 duels)
+DUELS9 = [f"tac_{k}_{d}_s{s}" for d in ("open", "ridge", "urban") for k in ("duel", "hard") for s in range(1, 10)]
 
 # 扫描表：(名字, 覆盖) —— 第一行空覆盖 = 现行默认（基线）
 SWEEP = [("baseline", "")] + [
     (f"move v{v} a{a} s{n}", f"moveFire=true;moveFireSpeed={v};moveAngle={a * 3.141592653589793 / 180:.4f};moveShots={n}")
     for v in (3, 5, 7) for a in (15, 25, 35) for n in (1, 2)
+]
+
+
+# 第二轮：围绕第一轮最好的 3 m/s 细扫车速 / 角度，再看受伤门槛（54 场）
+SWEEP2 = [("baseline", "")] + [
+    (f"move v{v} a{a} s1 hp{h}", f"moveFire=true;moveFireSpeed={v};moveAngle={a * 3.141592653589793 / 180:.4f};moveShots=1;moveFireHp={h}")
+    for v in (2, 3, 4) for a in (20, 25, 30) for h in (0.4, 0.6)
 ]
 
 
@@ -49,7 +58,8 @@ def compile_bench(folder: Path):
 
 def run(out: Path, rules: str, scen=DUELS):
     java = shutil.which("java")
-    cmd = [java, "-cp", str(out), "GroundTacBench", "scenarios", ",".join(scen)] + ([f"--rules={rules}"] if rules else [])
+    cmd = [java, "-cp", str(out), "GroundTacBench", "scenarios", ",".join(scen)] + ([f"--rules={rules}"] if rules else []) \
+        + (["--train"] if len(scen) > len(DUELS) else [])
     r = subprocess.run(cmd, check=True, capture_output=True, text=True)
     metrics, _ = chain.parse(r.stdout)
     return metrics
@@ -97,14 +107,22 @@ def main(argv=None) -> int:
     ap.add_argument("--rules", action="append", help="一组覆盖，如 \"moveFire=true;moveFireSpeed=5\"；可多次")
     ap.add_argument("--md", help="另写 Markdown 表到这个文件")
     ap.add_argument("--jobs", type=int, default=2, help="同时跑几组（每组台架自己按核数并行场景）")
+    ap.add_argument("--seeds", type=int, default=3, choices=(3, 9), help="每种对战的敌炮手种子数（9 = 54 场）")
+    ap.add_argument("--detail", action="store_true", help="另列每组每场的胜负")
+    ap.add_argument("--sweep", choices=("v1", "v2"), default="v1", help="内置扫描表")
     a = ap.parse_args(argv)
-    sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else SWEEP
+    sweep = [("baseline", "")] + [(r, r) for r in a.rules] if a.rules else (SWEEP2 if a.sweep == "v2" else SWEEP)
+    scen = DUELS9 if a.seeds == 9 else DUELS
     with tempfile.TemporaryDirectory(prefix="gv17-train-") as tmp:
         out = compile_bench(Path(tmp))
         with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
-            res = list(ex.map(lambda nr: (nr[0], summary(run(out, nr[1]))), sweep))
+            raw = list(ex.map(lambda nr: (nr[0], run(out, nr[1], scen)), sweep))
+    res = [(n, summary(m, scen)) for n, m in raw]
     rows = sorted(res, key=lambda r: score(r[1]), reverse=True)
     text = table(rows)
+    if a.detail:
+        lost = {n: [s for s in scen if m.get(s, {}).get("outcome", 0) < 0] for n, m in raw}
+        text += "\n\n" + "\n".join(f"- {n}: 负 {', '.join(v) if v else '无'}" for n, v in lost.items())
     print(text)
     print("best:", rows[0][0])
     if a.md:
