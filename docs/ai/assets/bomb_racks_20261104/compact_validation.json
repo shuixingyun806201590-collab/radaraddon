@@ -4,15 +4,21 @@
     "bombs_per_level": 2,
     "capacity": 2,
     "loaded_bounds_blocks": [
-      2.0,
-      1.0,
+      1.82,
+      0.6558667927199395,
       2.0
     ],
     "structure_stays_inside_bounds": true,
     "sampled_poses": 97,
     "upper_sweeps_clear_retracted_lower_racks": true,
     "payloads_do_not_follow_retraction": true,
-    "tier_join_faces_touch": true,
+    "wall_mount_pitch_blocks": 1,
+    "arms_attach_to_wall_plates": true,
+    "mount_planes_z": [
+      -1,
+      1
+    ],
+    "no_perimeter_frame": true,
     "payload_scale": 0.5,
     "minecraft_tested": false
   },
@@ -21,22 +27,28 @@
     "bombs_per_level": 2,
     "capacity": 6,
     "loaded_bounds_blocks": [
-      2.0,
-      3.0,
+      1.82,
+      2.6558667927199395,
       2.0
     ],
     "structure_stays_inside_bounds": true,
     "sampled_poses": 97,
     "upper_sweeps_clear_retracted_lower_racks": true,
     "payloads_do_not_follow_retraction": true,
-    "tier_join_faces_touch": true,
+    "wall_mount_pitch_blocks": 1,
+    "arms_attach_to_wall_plates": true,
+    "mount_planes_z": [
+      -1,
+      1
+    ],
+    "no_perimeter_frame": true,
     "payload_scale": 0.5,
     "minecraft_tested": false
   },
   "files": {
-    "compact_pair_empty.bbmodel": "c8111cc57262e16ddb7f8384f45b1c48d29c9665426a7117d84685ee04a15c2a",
-    "compact_pair_loaded.bbmodel": "2774f6203c6ada7bc3ada6a512955ca1b2e08651c90b2ac8b060a3158f2a072f",
-    "compact_six_empty.bbmodel": "6703989fa6c13a77a94d767bdf20421ae47de6cfe865accd57a91dcba023d920",
-    "compact_six_loaded.bbmodel": "d9f934814e68460f88390983835e29a565dbfcbc1357653da7e6bb40cfd52697"
+    "compact_pair_empty.bbmodel": "a809bd63f1ed7b2ac333cb5c73cb78814f098f4b9a3507e10318a25af935c00d",
+    "compact_pair_loaded.bbmodel": "e2142c736fc8c8db5b2315efb84023a88fc4b878bc27051238de9594b2b6d2d6",
+    "compact_six_empty.bbmodel": "b9ada75543ebc81009f823ef87d1e5651674454917bd976f85b5c5c89ae8329d",
+    "compact_six_loaded.bbmodel": "6ae33d6f9720bf88f3a0bf85708978c2fe1a78df5d59e7d32d84740a0b646af1"
   }
 }

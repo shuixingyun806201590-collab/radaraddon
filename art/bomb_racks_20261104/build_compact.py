@@ -1,11 +1,11 @@
-"""Current six-bomb layout: two across, three tiers, within 2 x 3 x 2 blocks."""
+"""Opposing wall mounts: two bombs per tier, three tiers, within 2 x 3 x 2 blocks."""
 from pathlib import Path
 import runpy,copy,json,uuid,hashlib
 import numpy as np
 from PIL import Image
 HERE=Path(__file__).resolve().parent
 r=runpy.run_path(str(HERE/'build.py'),run_name='compact_dependency');s=r['shared'];OUT=r['OUT']
-SCALE=.5;SHIFT=.32;LANE=.48;OUTER=.90;CYCLE=2.4
+SCALE=.5;SHIFT=.32;LANE=.48;OUTER=.96;CYCLE=2.4
 def uid(n):return str(uuid.uuid5(uuid.NAMESPACE_URL,'radaraddon:compact-six:'+n))
 
 def attach(m,source,level,lane,parent):
@@ -36,15 +36,11 @@ def build(levels=3):
         tier=m.group(f'tier_{level}',root,(0,level,0));fixed=m.group(f'L{level}_fixed',tier)
         box=lambda name,lo,hi,style='rack':m.box(f'L{level}_fixed_{name}',(np.array(lo)+[0,level,0]).tolist(),(np.array(hi)+[0,level,0]).tolist(),fixed,style)
         for sign in [-1,1]:
-            z=sign*.90
-            box(f'side_rail_{sign}',(-.98,.78,z-.06),(.98,.86,z+.06))
-            x=sign*.96
-            box(f'end_tie_{sign}',(x-.04,.90,-.96),(x+.04,.98,.96))
-            for zsign in [-1,1]:
-                px=sign*.94;pz=zsign*.90
-                box(f'post_{sign}_{zsign}',(px-.04,0,pz-.04),(px+.04,1,pz+.04))
-                for y,label in [(0,'bottom'),(.94,'top')]:
-                    box(f'join_{label}_{sign}_{zsign}',(px-.06,y,pz-.10),(px+.06,y+.06,pz+.10),'steel')
+            # Thin plates lie against the existing bay walls at Z=+/-1.
+            # The aircraft/player-built walls provide support; no freestanding
+            # corner posts, perimeter crossbars, or common central backbone.
+            z0,z1=sorted([sign*.94,sign*1.0])
+            box(f'wall_plate_{sign}',(-.34,.67,z0),(.34,.94,z1))
         for lane,sign in enumerate([-1,1]):
             prefix,payload=attach(m,source,level,lane,tier);payloads.append(payload)
             t=level*CYCLE+.30+lane*.30;start=level*CYCLE+1.7;end=level*CYCLE+2.1
@@ -61,7 +57,8 @@ def build(levels=3):
         for key in ['name','path','relative_path']:tex[key]='compact_rack.png'
     d['compact_study']={'levels':levels,'bombs_per_level':2,'capacity':levels*2,'bounds_blocks':[2,levels,2],
                         'axes':'X depth, Y height, Z width','tier_pitch':1,'payload_scale':SCALE,
-                        'payload_roots':payloads,'retraction_per_side':SHIFT,'visual_only':True}
+                        'payload_roots':payloads,'retraction_per_side':SHIFT,'visual_only':True,
+                        'mount_type':'opposing_wall_plates','mount_planes_z':[-1,1],'external_walls_required':True}
     return d,m.atlas.image
 
 def empty_copy(d):
@@ -83,7 +80,16 @@ def verify(d):
     initial=scene(0);bounds=lambda p:(p.min(0),p.max(0))
     def separate(a,b):return np.any(np.maximum(a[0]-b[1],b[0]-a[1])>=-1e-7)
     pts=np.concatenate(list(initial.values()));lo,hi=bounds(pts)
-    assert np.allclose(hi-lo,[2,n,2])
+    assert np.all(hi-lo<=np.array([2,n,2])+1e-7)
+    assert not any('_post_' in k or '_end_tie_' in k or '_side_rail_' in k for k in initial)
+    for level in range(n):
+        for sign in [-1,1]:
+            plate=initial[f'L{level}_fixed_wall_plate_{sign}']
+            assert np.isclose((plate[:,2].min() if sign<0 else plate[:,2].max()),sign)
+            for j in [0,1]:
+                lane=0 if sign<0 else 1
+                arm=initial[f'L{level}_B{lane}_arm_{j}']
+                assert np.all(np.minimum(plate.max(0),arm.max(0))-np.maximum(plate.min(0),arm.min(0))>0),'Arm is not attached to wall plate'
     fixed=[k for k in initial if '_fixed_' in k];structure=[k for k in initial if 'payload_01__' not in k]
     payload_boxes=[]
     for level in range(n):
@@ -98,8 +104,7 @@ def verify(d):
             low,high=payload_boxes[level*2+lane];low=low.copy();low[1]-=4
             assert all(separate((low,high),b) for b in lower),'Lower rack obstructs upper payload'
         for sign in [-1,1]:
-            for side in [-1,1]:
-                assert np.isclose(initial[f'L{level-1}_fixed_join_top_{sign}_{side}'][:,1].max(),initial[f'L{level}_fixed_join_bottom_{sign}_{side}'][:,1].min())
+            assert np.isclose(initial[f'L{level}_fixed_wall_plate_{sign}'][:,1].mean()-initial[f'L{level-1}_fixed_wall_plate_{sign}'][:,1].mean(),1)
     for t in np.linspace(0,n*CYCLE,97):
         cur=scene(float(t));assert all(np.allclose(cur[k],initial[k]) for k in fixed)
         moving=np.concatenate([cur[k] for k in structure]);a,b=bounds(moving)
@@ -118,17 +123,18 @@ def verify(d):
                 assert np.isfinite(uv).all() and uv.min()>=0 and uv.max()<=512
     return {'levels':n,'bombs_per_level':2,'capacity':n*2,'loaded_bounds_blocks':(hi-lo).tolist(),
             'structure_stays_inside_bounds':True,'sampled_poses':97,'upper_sweeps_clear_retracted_lower_racks':True,
-            'payloads_do_not_follow_retraction':True,'tier_join_faces_touch':True,'payload_scale':SCALE,'minecraft_tested':False}
+            'payloads_do_not_follow_retraction':True,'wall_mount_pitch_blocks':1,'arms_attach_to_wall_plates':True,
+            'mount_planes_z':[-1,1],'no_perimeter_frame':True,'payload_scale':SCALE,'minecraft_tested':False}
 
 def main():
     report={}
     for levels,label in [(1,'pair'),(3,'six')]:
         d,tex=build(levels);tex.save(OUT/'compact_rack.png');e=empty_copy(d)
         d=r['export'](d,'compact',label+'_loaded');r['export'](e,'compact',label+'_empty');report[label]=verify(d)
-        title='两发拼接层 / 2×1×2' if levels==1 else '三层六发 / 2×3×2'
+        title='双侧贴墙 / 单层两发' if levels==1 else '双侧贴墙 / 三层六发'
         view=[-.55,.32,1]
         for data,state in [(d,'loaded'),(e,'empty')]:
-            r['caption'](s.render(data,tex,view,(1200,1100)),title+(' / 空架' if state=='empty' else ''),'每层两发 · 逐层投放 · 挂轨在框架内收回').save(OUT/f'compact_{label}_{state}.png')
+            r['caption'](s.render(data,tex,view,(1200,1100)),title+(' / 空挂架' if state=='empty' else ''),'约 2×3×2 格内 · 两侧安装面 · 依靠现有舱壁固定' if levels==3 else '两侧底座贴墙 · 每层高 1 格').save(OUT/f'compact_{label}_{state}.png')
         if levels==3:
             sheet=Image.new('RGB',(1600,1100),'#dce3e6')
             for i,(v,title2) in enumerate([([-1,0,0],'正视：两列三层'),([0,0,1],'侧视：深 2 格'),([0,1,.001],'俯视：2×2 格'),(view,'三层六发')]):
