@@ -4,6 +4,8 @@
 
   T  real AirTargetRule.java + real CampaignKind.java + real PlayerAirFeel.aircraft text (javac): ground PAC / tank /
      surface ship are not air, AI aircraft / helicopters are, boundary cases (low heli, ghost tracks, living).
+     R2 (user 11-04): the cockpit radar gate follows the selected HUD pylon (real aamFamily kinds + FleetRackKinds
+     BASE): anti-ship / AGM / none lock ships and PAC, an AAM does not; weapon switching; ARM emitter exempt.
   W  wiring: radar dwell filter, lock gate, tracking drop, ARM mark exemption, AAM register / join gate,
      IR scene filter (flares / sun untouched), MANPADS / wingman / EO pod untouched, FakeLevel guard, top-level.
   M  mutants (each must be caught).
@@ -36,6 +38,12 @@ FILES = {
     "cue": "guidance/aam/IrLaunchCueService.java",
     "manpads": "bread/cannon/ManpadsLauncherOps.java",
     "wing": "wingman/WingmanSensorTick.java",
+    "pkt": "network/SetAirborneModePacket.java",
+    "net": "network/RadarAddonNetwork.java",
+    "sync": "client/hmd/HudWeaponClassSync.java",
+    "scope": "client/hmd/HudRadarScope.java",
+    "pylon": "network/AirbornePylonSnap.java",
+    "fleetk": "fleet/FleetRackKinds.java",
 }
 
 # (label, campaignKind or None, vsHull, taovType or None, bottom-minus-floor or None, want air)
@@ -67,6 +75,24 @@ SCEN = [
     ("舰载机幽灵 / 僚机 / 诱饵（非船体）", None, False, None, None, True),
     ("未加载的船（读不到船体）", None, False, None, None, True),
 ]
+# Selected HUD pylon (rack kind byte; None = nothing selected) -> radar lock on (ship / PAC / enemy jet) allowed?
+# (label, kind, lock surface ship, lock PAC (campaign ground), lock enemy jet)
+WEAPONS = [
+    ("未选挂架（改前行为）", None, True, True, True),
+    ("近距格斗 13", 13, False, False, True),
+    ("远距空空 14", 14, False, False, True),
+    ("近距格斗二型 16", 16, False, False, True),
+    ("远距空空二型 17", 17, False, False, True),
+    ("中距空空 20", 20, False, False, True),
+    ("反舰巡航 5", 5, True, True, True),
+    ("空对地二型 18", 18, True, True, True),
+    ("航空炸弹 23", 23, True, True, True),
+    ("反辐射 15", 15, True, True, True),
+    ("舰载防空 21（不是机载空空）", 21, True, True, True),
+]
+# switching sequence: (selected kind, expect surface ship lock kept after updateTracking)
+SWITCH = [(5, True), (13, False), (18, True), (None, True), (17, False)]
+
 # (label, onGround, inWater, fallFlying, bottom-minus-floor, want)
 LIVING = [
     ("步行玩家", True, False, False, 0.0, False),
@@ -107,6 +133,33 @@ def method(src, sig):
     return ""
 
 
+def aam_family(src):
+    m = re.search(r"public boolean aamFamily\(\) \{.*?return (.*?);", src["pylon"], re.S)
+    return {int(x) for x in re.findall(r"kind == (\d+)", m.group(1))} if m else set()
+
+
+def fleet_first(src):
+    m = re.search(r"FIRST\s*=\s*(\w+);", src["fleetk"])
+    if not m:
+        return None
+    v = m.group(1)
+    if not v.isdigit():
+        d = re.search(r"\b" + v + r"\s*=\s*(\d+);", src["fleetk"])
+        v = d.group(1) if d else None
+    return int(v) if v else None
+
+
+def base_kind(src, kind):
+    """FleetRackKinds.base: fleet kinds 60.. map through BASE (real array text); others unchanged."""
+    m = re.search(r"BASE = \{([^}]*)\}", src["fleetk"])
+    f = fleet_first(src)
+    if m and f is not None:
+        arr = [int(x) for x in m.group(1).split(",")]
+        if f <= kind < f + len(arr):
+            return arr[kind - f]
+    return kind
+
+
 def jb(v):
     return "null" if v is None else ("Boolean.TRUE" if v else "Boolean.FALSE")
 
@@ -134,6 +187,21 @@ def run_java(src):
         rows.append(f'System.out.println("R{i} " + AirTargetRule.airOnlyRound({str(n).lower()}, {str(c).lower()}, '
                     f'{str(m).lower()}));')
     rows.append('System.out.println("C " + AirTargetRule.AIR_CLEARANCE);')
+    aam_kinds = aam_family(src)
+    def cls(kind):
+        if kind is None:
+            return "AirTargetRule.weaponClass(false, false)"
+        return f"AirTargetRule.weaponClass(true, {str(base_kind(src, kind) in aam_kinds).lower()})"
+    ship_air = "AirTargetRule.air(null, true, null, AirTargetRule.clear(-2.0, 0.0))"
+    pac_air = "AirTargetRule.air(aircraft(CampaignKind.PAC2), false, null, false)"
+    jet_air = "AirTargetRule.air(null, true, isAircraftType(\"aircraft\"), AirTargetRule.clear(80.0, 0.0))"
+    for i, (_, k, *_) in enumerate(WEAPONS):
+        rows.append(f'System.out.println("W{i} " + AirTargetRule.radarAccepts({cls(k)}, false, {ship_air}) + "," '
+                    f'+ AirTargetRule.radarAccepts({cls(k)}, false, {pac_air}) + "," + AirTargetRule.radarAccepts({cls(k)}, false, {jet_air}));')
+    for i, (k, _) in enumerate(SWITCH):
+        rows.append(f'System.out.println("Q{i} " + AirTargetRule.radarAccepts({cls(k)}, false, {ship_air}));')
+    rows.append(f'System.out.println("ARM " + AirTargetRule.radarAccepts({cls(13)}, true, {pac_air}));')
+    rows.append('System.out.println("CL " + AirTargetRule.clampWeapon(7) + "," + AirTargetRule.clampWeapon(-1) + "," + AirTargetRule.clampWeapon(1) + "," + AirTargetRule.clampWeapon(2));')
     harness = """public class H {
   %s
   %s
@@ -182,6 +250,22 @@ def checks(src, table=False):
     for i, (label, *_, want) in enumerate(ROUNDS):
         got = data.get(f"R{i}") == "true"
         ok(got == want, f"T 弹 {label}: air-only={got} (want {want})")
+    for i, (label, k, ws, wp, wj) in enumerate(WEAPONS):
+        got = data.get(f"W{i}", "")
+        want = f"{str(ws).lower()},{str(wp).lower()},{str(wj).lower()}"
+        if table:
+            print(f"  选中 {label:22} 锁水面船/PAC/敌机 = {got}")
+        ok(got == want, f"T 选中 {label}: 锁船,锁PAC,锁敌机 = {got} (want {want})")
+    for i, (k, want) in enumerate(SWITCH):
+        got = data.get(f"Q{i}") == "true"
+        ok(got == want, f"T 切换武器第 {i + 1} 步（kind {k}）：已锁水面船保留={got} (want {want})")
+    ok(data.get("ARM") == "true", "T 选空空弹时已绑定的反辐射辐射源仍可锁")
+    ok(data.get("CL") == "0,0,1,2", f"T 网络类别号越界当 NONE ({data.get('CL')})")
+    fk = fleet_first(src)
+    ok(fk is not None, "T FleetRackKinds.FIRST resolved")
+    if fk is not None:
+        named = [k for k in range(fk, fk + 18) if base_kind(src, k) == 17]
+        ok(len(named) == 3, f"T 命名空空弹挂架（AIM-54/260/R-37M）映射到 17 → 空空 ({named})")
     intel = src["intel"]
     ok(data.get("C") == "6.0" and re.search(r"AIR_CLEARANCE\s*=\s*6\b", intel), "T AIR_CLEARANCE = CampaignIntel.AIR_CLEARANCE = 6")
     ok("return bottom-floor>AIR_CLEARANCE;" in intel and "bottom - floor > AIR_CLEARANCE" in src["rule"],
@@ -202,24 +286,39 @@ def checks(src, table=False):
     i_obs, i_flt, i_merge = dwell.find("CampaignIntel.observe"), dwell.find("if (airOnly) raw = AirTargetCheck.airOnly(sl, raw);"), dwell.find("sensorField().merge(raw")
     ok(0 <= i_obs < i_flt < i_merge, "W radar dwell: campaign intel observes, then air filter, then display merge")
     ok("fillAirborneDwell(be, sl, ctx, false)" in method(ops, "public static RadarFrame fillAirborne("), "W wingman picture unchanged")
-    ok("fillAirborneDwell(be, sl, ctx, true)" in ops, "W cockpit dwell is air-only")
+    ok("fillAirborneDwell(be, sl, ctx, be != null && be.airGate())" in ops, "W cockpit dwell air-only only while an AAM is selected")
     ok("SensorScanOps.fillAirborne(radar, sl, ctx)" in src["wing"], "W WingmanSensorTick still uses fillAirborne")
+    acc = method(abe, "private boolean radarAccepts(ServerLevel sl, long shipId)")
+    ok("if (!airGate()) return true;" in acc and "AirTargetRule.radarAccepts(selectedWeapon," in acc
+       and "radarSourceEmitters.containsKey(shipId)" in acc and "AirTargetCheck.isAir(sl, shipId)" in acc,
+       "W BE radarAccepts: no world read unless AAM selected; ARM emitter flag; real rule")
+    ok("selectedWeapon = com.yourname.radaraddon.radar.AirTargetRule.clampWeapon(weaponClass);" in abe
+       and "private transient int selectedWeapon = com.yourname.radaraddon.radar.AirTargetRule.WEAPON_NONE;" in abe,
+       "W selected weapon kept in memory only, clamped, default NONE")
     gate = method(abe, "private void applyLock(long shipId, ServerLevel level, Player actor, boolean radarGate) {")
-    g = gate.find("AirTargetCheck.isAir(level, shipId)")
-    ok(re.search(r"if \(!radarSourceEmitters\.containsKey\(shipId\) && !com\.yourname\.radaraddon\.radar\.AirTargetCheck\.isAir\(level, shipId\)\)", gate)
-       and 0 <= g < gate.find("lockedShipIds.add"), "W applyLock: air gate before the lock (ARM emitter exempt)")
+    g = gate.find("if (!radarAccepts(level, shipId)) {")
+    ok(0 <= g < gate.find("lockedShipIds.add") and "当前选中空空弹" in gate, "W applyLock: gate before the lock, AAM wording")
     mrk = method(abe, "public void markRadarSource(ServerLevel level)")
     ok(0 <= mrk.find("bindRadarSourceEmitter(targetId, threatRadarPos);") < mrk.find("applyLock(targetId, level, null, true);")
-       and "lockRange()" in mrk, "W ARM mark: emitter bound first, surface emitter locks directly, range-gated")
+       and "if (!airGate() || com.yourname.radaraddon.radar.AirTargetCheck.isAir(level, targetId)) {" in mrk
+       and "lockRange()" in mrk, "W ARM mark: old path unless AAM selected; emitter bound first, range-gated")
     ok("AirTargetCheck" not in method(abe, "public int lockEo(long shipId, ServerLevel level, ServerPlayer player)"), "W EO pod lock untouched")
     trk = method(abe, "private void updateTracking(ServerLevel level, BlockPos pos)")
-    sblk = re.search(r"if \(!radarSourceEmitters\.containsKey\(shipId\)\s*&& !com\.yourname\.radaraddon\.radar\.AirTargetCheck\.isAir\(level, shipId\)\) \{(.*?)continue;", trk, re.S)
+    sblk = re.search(r"if \(!radarAccepts\(level, shipId\)\) \{(.*?)continue;", trk, re.S)
     ok(sblk and "removeLockInternal(shipId);" in sblk.group(1) and "it.remove();" in sblk.group(1),
-       "W tracking drops landed / surface locks (ARM source kept)")
+       "W tracking drops landed / surface locks while AAM selected")
     ps = method(abe, "private void performScan(ServerLevel level, BlockPos pos)")
-    ok("AirTargetCheck.isAir(level, id)) continue;" in ps, "W legacy (no-core) scan filtered")
-    ok("AirTargetCheck.isAir(sl, id)) continue;" in method(abe, "private void refreshIffFriends("), "W IFF friend overlay air-only")
-    ok("AirTargetCheck.isAir(cueLevel, shipId)) return;" in method(abe, "public void offerWsoCue(long shipId)"), "W WSO surface cue not an air cue")
+    ok("if (!radarAccepts(level, id)) continue;" in ps, "W legacy (no-core) scan gated")
+    ok("if (!radarAccepts(sl, id)) continue;" in method(abe, "private void refreshIffFriends("), "W IFF friend overlay gated")
+    ok("!radarAccepts(cueLevel, shipId)) return;" in method(abe, "public void offerWsoCue(long shipId)"), "W WSO surface cue gated")
+    pkt = src["pkt"]
+    ok('case "WPN" -> 13;' in pkt and 'case 13 -> "WPN";' in pkt and "radar.setSelectedWeapon(Math.round(pkt.scrScanAngle))" in pkt
+       and "Float.isFinite(pkt.scrScanAngle)" in pkt, "W SetAirborneMode code 13 WPN both ways + finite check")
+    ok('PROTOCOL_VERSION = "375"' in src["net"] and src["net"].count("registerMessage(") == 251, "W main protocol 375, no new packet (251)")
+    sync = src["sync"]
+    ok("AirTargetRule.weaponClass(p != null, p != null && p.aamFamily())" in sync and '"WPN", cls' in sync
+       and "RESEND_MS" in sync and sync.count("class ") == 1, "W client sync: real aamFamily, resend, top-level")
+    ok("HudWeaponClassSync.tick(radarPos);" in method(src["scope"], "public static void render(GuiGraphics g"), "W HUD radar render sends weapon class")
     reg = method(mgs, "public static void register(Entity entity, long shipId)")
     i_g, i_ir, i_drop, i_trk = reg.find("AirTargetCheck.rejects(gateLevel, entity, shipId)"), reg.find("if (surfaceTarget) shipId = 0L;"), reg.find('dropSurfaceTarget(entity, shipId, "register")'), reg.find("TRACKED_MISSILES.add")
     ok(0 <= i_g < i_ir < i_drop < i_trk, "W register: gate before IR cue and before radar track")
@@ -254,8 +353,15 @@ MUTANTS = [
     ("ops", "if (airOnly) raw = AirTargetCheck.airOnly(sl, raw);", "", "radar dwell not filtered"),
     ("ops", "fillAirborneDwell(be, sl, ctx, false)", "fillAirborneDwell(be, sl, ctx, true)", "wingman filtered"),
     ("abe", "        // AIR-GND-1: bind first, so the emitter is an ARM source (lock gate / tracking keep it).\n        bindRadarSourceEmitter(targetId, threatRadarPos);\n", "", "ARM emitter not bound before lock"),
-    ("abe", "if (!radarSourceEmitters.containsKey(shipId) && !com.yourname.radaraddon.radar.AirTargetCheck.isAir(level, shipId)) {", "if (false) {", "lock gate off"),
-    ("abe", "                // AIR-GND-1: the target landed / is a ground or surface unit (ARM emitter sources are kept).\n                removeLockInternal(shipId);\n                it.remove();\n", "", "landed lock kept"),
+    ("abe", "        if (!radarAccepts(level, shipId)) {\n            if (actor", "        if (false) {\n            if (actor", "lock gate off"),
+    ("abe", "            if (!radarAccepts(level, shipId)) {\n", "            if (false) {\n", "landed lock kept"),
+    ("rule", "return !airGate(weaponClass) || armEmitter || targetAir;", "return armEmitter || targetAir;", "gate regardless of weapon (blocks anti-ship)"),
+    ("rule", "return !airGate(weaponClass) || armEmitter || targetAir;", "return true;", "no gate even with AAM"),
+    ("rule", "return aamFamily ? WEAPON_AAM : WEAPON_OTHER;", "return WEAPON_OTHER;", "AAM never recognised"),
+    ("rule", "return raw == WEAPON_AAM || raw == WEAPON_OTHER ? raw : WEAPON_NONE;", "return raw;", "unclamped class"),
+    ("pkt", 'case "WPN" -> 13;', "", "WPN not encoded"),
+    ("ops", "fillAirborneDwell(be, sl, ctx, be != null && be.airGate())", "fillAirborneDwell(be, sl, ctx, true)", "picture filtered with anti-ship selected"),
+    ("scope", "        HudWeaponClassSync.tick(radarPos);", "", "client never reports weapon"),
     ("mgs", 'dropSurfaceTarget(entity, shipId, "register");', "", "register gate removed"),
     ("mgs", "            if (surfaceTarget) shipId = 0L; // AIR-GND-1: no ground / surface cue; the seeker searches the air\n", "", "IR cue on ground"),
     ("scene", "if(airOnly&&!com.yourname.radaraddon.radar.AirTargetCheck.isAir(l,ship.id()))continue;", "", "IR ship filter removed"),

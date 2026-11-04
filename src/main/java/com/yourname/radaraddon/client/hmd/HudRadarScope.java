@@ -244,6 +244,7 @@ public final class HudRadarScope {
     public static void render(GuiGraphics g, Font font, Minecraft mc, BlockPos radarPos,
                               SensorFeedCache.AirborneFeed feed, float alpha, boolean showButtons,
                               int mx, int my) {
+        HudWeaponClassSync.tick(radarPos); // AIR-GND-1: selected weapon class gates the cockpit radar
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         boolean bars = showButtons && chrome != 0;

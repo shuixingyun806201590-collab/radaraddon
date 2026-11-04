@@ -14,6 +14,12 @@ package com.yourname.radaraddon.radar;
  * 顶层类，勿写内部类型。
  */
 public final class AirTargetRule {
+    /**
+     * 驾驶员 HUD 当前选中的挂架（用户 11-04 裁决：座舱雷达没有对地/对海模式，空中闸按选中武器）：
+     * 没选/读不到 = NONE，空空弹 = AAM，其他（反舰雷达弹、AGM、炸弹…）= OTHER。只有 AAM 时雷达画面与锁定只认空中目标。
+     */
+    public static final int WEAPON_NONE = 0, WEAPON_AAM = 1, WEAPON_OTHER = 2;
+
     /** 与 CampaignIntel.AIR_CLEARANCE 相同（不另造阈值；测试核对两处一致）。 */
     public static final double AIR_CLEARANCE = 6.0;
 
@@ -41,6 +47,30 @@ public final class AirTargetRule {
     public static boolean livingAir(boolean onGround, boolean inWater, boolean fallFlying, double bottom, double floor) {
         if (onGround || inWater) return false;
         return fallFlying || clear(bottom, floor);
+    }
+
+    /** 挂架类别：有选中挂架时按 AirbornePylonSnap.aamFamily()（13/14/16/17/20，命名空空弹映射到 17）。 */
+    public static int weaponClass(boolean havePylon, boolean aamFamily) {
+        if (!havePylon) return WEAPON_NONE;
+        return aamFamily ? WEAPON_AAM : WEAPON_OTHER;
+    }
+
+    /** 收到的类别号（网络）规范化：越界当 NONE。 */
+    public static int clampWeapon(int raw) {
+        return raw == WEAPON_AAM || raw == WEAPON_OTHER ? raw : WEAPON_NONE;
+    }
+
+    /** 座舱雷达空中闸：只有选中空空弹时，画面滤地面/水面、拒锁、落地掉锁。NONE / OTHER = 改前行为。 */
+    public static boolean airGate(int weaponClass) {
+        return weaponClass == WEAPON_AAM;
+    }
+
+    /**
+     * 座舱雷达是否接受这个目标（画面 / 锁定 / 继续跟踪共用）：没选空空弹 → 照旧；选了空空弹 → 只要空中目标，
+     * 已绑定的反辐射辐射源例外。
+     */
+    public static boolean radarAccepts(int weaponClass, boolean armEmitter, boolean targetAir) {
+        return !airGate(weaponClass) || armEmitter || targetAir;
     }
 
     /**

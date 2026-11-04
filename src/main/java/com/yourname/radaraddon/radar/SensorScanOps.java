@@ -125,9 +125,9 @@ public final class SensorScanOps {
         return new RadarFrame[]{raw, shown};
     }
 
-    /** AR-1 dwell for the cockpit radar: air modes only (AIR-GND-1, ground / surface tracks dropped). */
+    /** AR-1 dwell for the cockpit radar: AIR-GND-1 drops ground / surface tracks only while an AAM is selected. */
     public static RadarFrame[] fillAirborneDwell(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx) {
-        return fillAirborneDwell(be, sl, ctx, true);
+        return fillAirborneDwell(be, sl, ctx, be != null && be.airGate());
     }
 
     public static Vec3 lockAim(ServerLevel sl, Vec3 radarPos, long shipId, Vec3 fallback, ScanContext ctx) {

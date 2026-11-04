@@ -48,6 +48,9 @@
   4. 锁住的敌机降落停稳后掉锁。
   5. ESM 标记地面雷达后反辐射弹照常发射命中。
 
+- R2（11-04 用户裁决后追加）：`test_aam_air_only.py` 96/96、`--mutants` 24/24；选反舰/AGM/炸弹/反辐射/未选时座舱雷达能锁水面船与 PAC，选空空弹（13/14/16/17/20、命名空空弹）锁不了船/PAC、能锁敌机；切换武器序列 5→13→18→无→17 已锁水面船分别 保留/掉/保留/保留/掉；协议 375 后 rcws_world_aim / rotor_sync / emals_assets 的协议号断言同步更新。
+- R2 游戏内：HUD 选反舰弹锁住船 → 切到空空弹，1 秒内绿锁掉、船从画面消失 → 切回反舰弹，船重新出点可锁；选 AGM 锁 PAC 正常。
+
 ## 5 自检
 - [x] 已推送 `origin/fix/aam-air-only`
 - [ ] 编译通过——**未跑**（无 Gradle/Forge 缓存），需整合线 compileJava
@@ -71,3 +74,11 @@
 - 未加载/读不到船体的 VS 号、幽灵、僚机、诱饵按空中（旧行为）。
 - 地面友军不再画绿点（空中画面只画空中友军）。
 - bread 原生生物锁（"target" UUID）不受本卡约束。
+
+## 8 R2：空中闸只在空空链路生效（用户 11-04 裁决，经整合会话转达）
+- 座舱雷达仍要能给对地/对海武器锁水面船与地面目标。座舱雷达没有对地/对海**模式**，所以**以驾驶员 HUD 当前选中挂架为准**：选中空空弹（`AirbornePylonSnap.aamFamily()`：13/14/16/17/20，命名 AIM-54/AIM-260/R-37M 经 FleetRackKinds 映射到 17）→ 画面滤地面/水面、拒锁、已锁目标落地/本是地面则掉锁、WSO 地面指示不进黄框；选其他武器或没选 → 与改前完全一样（含战役地面单位照旧显示）。
+- 纯规则 `AirTargetRule.weaponClass / clampWeapon / airGate / radarAccepts(weapon, armEmitter, targetAir)`；BE `radarAccepts(sl,id)` 只有选中空空弹时才去读目标是否在空中。已绑定的反辐射辐射源永远例外。`markRadarSource` 没选空空弹时走改前 `lock()`。
+- 选中挂架只在客户端（`HudStoresBar`），新增顶层 `client/hmd/HudWeaponClassSync`：`HudRadarScope.render` 每帧调用，变化即发、每 2 s 重发 `SetAirborneMode` 码 13 `"WPN"`（scrScanAngle = 0 未选 / 1 空空 / 2 其他），服务端 `setSelectedWeapon` 只存内存（transient，重进后 2 s 内恢复）。
+- **协议**：主通道 374 → 375，不加新包（仍 251 个 registerMessage），沿用 SetAirborneMode 加码先例（码 9–12）。须双端同 jar 全退再进。
+- 弹侧兜底不变：MGS register/join 删目标键、`IrSceneScan` airOnly、机载红外挂架只截获空中热源。所以"选反舰弹锁 PAC → 再切空空弹发射"的空空弹仍拿不到地面目标。
+- 边界：同一部雷达多人看 HUD 时最后发的人说了算；HUD 雷达镜不渲染（未开 HUD）时保持上次类别；未选挂架按改前行为。第 7 段第一条代价（雷达不能锁水面船）因 R2 已解除。
