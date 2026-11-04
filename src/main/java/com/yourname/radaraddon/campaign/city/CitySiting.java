@@ -102,6 +102,77 @@ public final class CitySiting {
         return best;
     }
 
+    /** CITY-21: the test command's search: how far round the player, its grid, how far from a place that failed. */
+    public static final int CAPITAL_SEARCH = 240, CAPITAL_STEP = 40, CAPITAL_AVOID = 96;
+    /** CITY-21: every how many cells of the airport's ground the search looks at (the plan looks at every one). */
+    public static final int CAPITAL_STRIDE = 4;
+
+    /** CITY-21: a capital search's progress (the planner's thread writes, the server thread reads) and its stop. */
+    public static final class CapitalSearch {
+        /** 1 ground, 2 the airport. */
+        public volatile int stage = 1, done, total;
+        public volatile boolean cancel;
+    }
+
+    /**
+     * How well a capital fits at x, z, lower better, NaN when it cannot: a capital needs dry flat land on every side (its airport lies
+     * in one quarter of the outer ring, and which one the planner chooses), so 37 samples over the disc, none of the centre's wet, at
+     * most four wet in all (each costs as much as 2.5 blocks of spread); the spread of the ground over the dry ones.
+     */
+    public static double capitalFit(CityTerrain t, int x, int z) {
+        if (t.wet(x, z)) return Double.NaN;
+        double r = CityParams.CAPITAL_RADIUS * 0.85 / 3;
+        int wet = 0, n = 0;
+        double sum = 0, sq = 0;
+        for (int i = -3; i <= 3; i++)
+            for (int j = -3; j <= 3; j++) {
+                if (i * i + j * j > 10) continue;
+                int sx = (int) Math.round(x + i * r), sz = (int) Math.round(z + j * r);
+                if (t.wet(sx, sz)) { if (i * i + j * j <= 2) return Double.NaN; wet++; continue; }
+                int g = t.ground(sx, sz);
+                sum += g; sq += (double) g * g; n++;
+            }
+        if (wet > 4 || n == 0) return Double.NaN;
+        double mean = sum / n;
+        return Math.sqrt(Math.max(0, sq / n - mean * mean)) + 2.5 * wet;
+    }
+
+    /**
+     * CITY-21 (user 11-04 "你这我就只能看到个有人就开始 等半天还是这个 你让我看什么": the command's capital on wet, hilly ground came out
+     * empty): where the test command's capital goes, round px, pz within CAPITAL_SEARCH on a CAPITAL_STEP grid, clear of the places that
+     * failed ({x, z, ...}). Every centre scored by {@link #capitalFit}, nearer first on a tie (a block of spread for 64 of distance);
+     * then in that order the first whose airport fits ({@link CityPlanner#airportSite}, every CAPITAL_STRIDE-th cell, the road arriving
+     * from {@code entry}). {x, z, fit x 10}, or null when nothing fits (or the search was stopped).
+     */
+    public static int[] capitalSite(CityTerrain t, CityParams p, int px, int pz, double entry, int[] failed, CapitalSearch s) {
+        List<int[]> cand = new ArrayList<>();
+        for (int dx = -CAPITAL_SEARCH; dx <= CAPITAL_SEARCH; dx += CAPITAL_STEP)
+            for (int dz = -CAPITAL_SEARCH; dz <= CAPITAL_SEARCH; dz += CAPITAL_STEP) {
+                if (dx * dx + dz * dz > CAPITAL_SEARCH * CAPITAL_SEARCH) continue;
+                boolean near = false;
+                for (int i = 0; i + 1 < failed.length && !near; i += 2) near = Math.hypot(failed[i] - px - dx, failed[i + 1] - pz - dz) < CAPITAL_AVOID;
+                if (!near) cand.add(new int[]{px + dx, pz + dz});
+            }
+        s.total = cand.size();
+        List<double[]> ok = new ArrayList<>();
+        for (int[] q : cand) {
+            if (s.cancel) return null;
+            double fit = capitalFit(t, q[0], q[1]);
+            s.done++;
+            if (!Double.isNaN(fit)) ok.add(new double[]{q[0], q[1], fit, fit + Math.hypot(q[0] - px, q[1] - pz) / 64});
+        }
+        ok.sort(java.util.Comparator.comparingDouble((double[] o) -> o[3]));
+        s.stage = 2; s.done = 0; s.total = ok.size();
+        for (double[] o : ok) {
+            if (s.cancel) return null;
+            int x = (int) o[0], z = (int) o[1];
+            CityAirport ap = CityPlanner.airportSite(t, p, x, z, entry, k -> false, CAPITAL_STRIDE, true, Integer.MAX_VALUE);
+            s.done++;
+            if (ap != null) return new int[]{x, z, (int) Math.round(o[2] * 10)};
+        }
+        return null;
+    }
+
     static boolean inside(double[] px, double[] pz, double x, double z) {
         boolean in = false;
         for (int i = 0, j = px.length - 1; i < px.length; j = i++)

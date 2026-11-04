@@ -101,6 +101,8 @@ public final class CampaignTerrain {
     public static void chargeProbe(ServerLevel l){long now=l.getGameTime();if(now!=probeTick){probeTick=now;probes=0;}probes++;}
     /** Ship chart (ShipDepthBook): the generator sea floor at (x, z), unmemoised and uncharged (the book keeps and charges it). */
     public static double seaFloorGen(ServerLevel l,int x,int z){return generator(l,x,z,Heightmap.Types.OCEAN_FLOOR_WG);}
+    /** CITY-21: the generator's height at (x, z), unmemoised and uncharged (the capital search on the planner's thread keeps its own memo). */
+    static int genRaw(ServerLevel l,int x,int z,Heightmap.Types type){return generator(l,x,z,type);}
     private static int generator(ServerLevel l,int x,int z,Heightmap.Types type){return l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());}
     /** Virtual aircraft terrain probe: interval, grid, and generator probes (cache misses) allowed per tick before aircraft defer theirs. */
     static final int AIR_PROBE_TICKS=100,AIR_CELL=64,PROBES_PER_TICK=2;
