@@ -194,7 +194,9 @@ public final class GroundPlanner {
 			}
 			stale = !atPos && now - m.approachBestTick > rules.approachStall;
 		} else {
-			stale = m.hasFirePos() && !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) / rules.engageSpeed;
+			// GV-17: a weave leg is driven at moveFireSpeed, not engageSpeed
+			double legSpeed = rules.moveFire ? Math.min(rules.engageSpeed, rules.moveFireSpeed) : rules.engageSpeed;
+			stale = m.hasFirePos() && !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) / legSpeed;
 		}
 		boolean noLosHere = atPos && !visible && t.losState == GroundTrack.LOS_BLOCKED && now - m.firePosTick > rules.firePosRefresh;
 		// GV-11: the target's smoke stands between us: move out of its shadow now, not after firePosRefresh
@@ -407,10 +409,16 @@ public final class GroundPlanner {
 			o.why = "倒车换位 " + Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，正面朝敌，目标 " + Math.round(r) + " m";
 		} else if (!atPos && !(p.navArrived && Math.hypot(m.goalX - m.firePosX, m.goalZ - m.firePosZ) < 1.0)) {
 			setGoal(m, o, m.firePosX, m.firePosZ, p);
-			o.speedCap = rules.engageSpeed * 1.5;
+			// GV-17: with the target in the sights the leg is driven at the speed the stabilised gun still hits from
+			o.speedCap = moveFireNow(p, visible, inReach, gunLine) ? rules.moveFireSpeed : rules.engageSpeed * 1.5;
 			o.why = (m.mode == GroundMode.SCOOT ? "换位 " : m.mode == GroundMode.FLANK ? "包抄 " : m.mode == GroundMode.CLOSE ? "接敌：开往有射界的位置 " : "进射击位 ")
 					+ Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，目标 " + Math.round(r) + " m";
 		} else {
+			// GV-17 fight on the move: on the spot, the shots fired (or the dwell over) → the next weave leg, firing on the way
+			if (moveFireNow(p, visible, inReach, gunLine) && m.mode != GroundMode.SCOOT && (m.shotsAtPos >= rules.moveShots || now - m.firePosTick >= rules.moveDwell)
+					&& weave(p, m, o, sight, drv, r, now)) {
+				return;
+			}
 			// on the spot: stand, frontal armour to the threat
 			if (m.hasFirePos() && !Double.isNaN(m.goalX)) {
 				o.halt = true;
@@ -940,6 +948,52 @@ public final class GroundPlanner {
 	}
 
 	/** GV-7: the hull may stand and fight here: near its firing position, outside the minimum range, and the target in sight or the nav arrived. */
+	/** GV-17: fight on the move now — the rule is on, the hull healthy and mobile, the target in sight, in reach, the gun line clear. */
+	private boolean moveFireNow(GroundPicture p, boolean visible, boolean inReach, boolean gunLine) {
+		return rules.moveFire && p.hp >= rules.moveFireHp && !p.immobile && visible && inReach && gunLine;
+	}
+
+	/**
+	 * GV-17: the next weave leg — a firing spot {@code moveAngle} round the target ({@link #tp}) from here, the other side than the last leg,
+	 * at about the present range (the same search as a flank: candidates round that point, gun line, reach, mates, unreachable spots out;
+	 * the spot we stand on left out). Sets it as the firing spot and the goal; false when none (then the hull stands and fires as before).
+	 */
+	private boolean weave(GroundPicture p, GroundMemory m, GroundOrder o, GroundSight sight, GroundDrivable drv, double r, long now) {
+		int side = m.weaveSide == 0 ? 1 : -m.weaveSide;
+		double bt = Math.atan2(p.x - tp[0], p.z - tp[2]);
+		double pb = wrap(bt + side * rules.moveAngle);
+		double cx = tp[0] + Math.sin(pb) * r, cz = tp[2] + Math.cos(pb) * r;
+		double avoidR = Math.max(rules.atPosRadius * 2.0, 0.5 * r * rules.moveAngle);
+		firePos.requireHullDown = false;
+		firePos.unreach = m;
+		firePos.now = now;
+		m.firePosSearches++;
+		lastSearchTick = now;
+		lastSearchX = p.x;
+		lastSearchZ = p.z;
+		m.weaveSide = side;
+		if (!firePos.search(sight, drv, p.x, p.z, cx, cz, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, pb, r, p.x, p.z, avoidR, rules.laneCost)) return false;
+		m.firePosX = firePos.bestX;
+		m.firePosZ = firePos.bestZ;
+		m.firePosHullDown = firePos.bestHullDown;
+		m.firePosFlank = false;
+		m.firePosApproach = false;
+		m.shotsAtPos = 0;
+		m.firePosTick = now;
+		m.weaves++;
+		fpTargetX = tp[0];
+		fpTargetZ = tp[2];
+		event("weave " + (side > 0 ? "right " : "left ") + Math.round(Math.hypot(firePos.bestX - p.x, firePos.bestZ - p.z)) + " m", now);
+		setGoal(m, o, m.firePosX, m.firePosZ, p);
+		o.mode = m.mode;
+		o.firePosX = m.firePosX;
+		o.firePosZ = m.firePosZ;
+		o.hullDown = m.firePosHullDown;
+		o.speedCap = rules.moveFireSpeed;
+		o.why = "行进间射击，换位 " + Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，目标 " + Math.round(r) + " m";
+		return true;
+	}
+
 	private boolean onSpot(double fpDist, double r, boolean visible, GroundPicture p) {
 		return fpDist < rules.atPosRadius && r >= rules.fireMin && (visible || p.navArrived);
 	}

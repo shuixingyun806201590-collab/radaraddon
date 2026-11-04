@@ -68,6 +68,17 @@ public final class GroundTacRules {
 	public double travelCost = 0.012, hullDownBonus = 1.5, elevationBonus = 0.02, rangeCost = 0.006, mateSpacing = 14.0, mateCost = 1.0, laneCost = 1.2;
 	/** Hull-down crest: a cover sample this far in front of the hull toward the target, at least {@code hullCoverMin} m away. */
 	public double hullCoverMin = 4.0, hullCoverMax = 45.0;
+	// ---- GV-17 fight on the move ----
+	/**
+	 * GV-17 (user 11-04 "T72就是感觉不喜欢移动 … 移动攻击能力还需要专门训练强化"): a hull with {@code hp ≥ moveFireHp}, the target in sight
+	 * and reach and a clear gun line does not stand on its firing spot: after {@code moveShots} shots there (or {@code moveDwell} ticks) it
+	 * takes the next spot {@code moveAngle} round the target, the other side each time (a weave at about the same range), and drives there
+	 * at {@code moveFireSpeed} while the stabilised gun keeps firing; out of sight it moves at the usual speed. Hurt, immobile or blind it
+	 * fights from hull-down spots as before. Values from tools/ai/tac_train.py over the 18 GV-13 duels (task card GV-17).
+	 */
+	public boolean moveFire = false;
+	public double moveFireSpeed = 5.0, moveAngle = Math.toRadians(20.0), moveFireHp = 0.6;
+	public int moveShots = 1, moveDwell = 100;
 	// ---- flank ----
 	public double flankBearing = Math.toRadians(70.0), flankRange = 250.0;
 	// ---- lost target / search ----
