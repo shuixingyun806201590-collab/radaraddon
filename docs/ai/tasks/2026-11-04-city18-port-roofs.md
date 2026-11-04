@@ -71,7 +71,7 @@
 ## 6 结果
 - city_kit --check：通过。
 - rail_checks：production 90/0，变异 6/6。
-- city_checks：见下行（本卡提交时填）。
+- city_checks：production 434/0，变异 23/23（含 CITY-15 家具门：宽 4 的房子抬顶前有一栋只剩 3 件）。
 - 预览：`docs/ai/previews/city18/`（quay-eye、quay-iso、speicher-iso、wharf-eye、office-eye、roof-compare）。
 - 游戏端只改了 `CityPlanner.VERSION` 一个常量和 bin 资源，未构建游戏 jar；实机待验。
 
