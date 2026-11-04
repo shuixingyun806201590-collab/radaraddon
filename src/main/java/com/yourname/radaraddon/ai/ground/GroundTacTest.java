@@ -52,6 +52,8 @@ public final class GroundTacTest {
 	static final int GIVE_UP_TICKS = 200, MISSING_TICKS = 60;
 	/** GV-16: a routed hull that stays within this radius (m) for {@link #QUIET_TICKS} is logged with its driver's state. */
 	static final double STILL_RADIUS = 2.0;
+	/** GV-16: a routed hull making under this fraction of the driver's asked speed (when it asks at least SLOW_ASK_MIN m/s) is logged. */
+	static final double SLOW_FRACTION = 0.35, SLOW_ASK_MIN = 1.5;
 	/** A target held this long without a shot is logged once per period with the gun's block reason. */
 	static final int QUIET_TICKS = 300;
 
@@ -282,6 +284,35 @@ public final class GroundTacTest {
 						t.shipId, side(t), QUIET_TICKS / 20, Math.round(STILL_RADIUS), t.unit.tac.order.why, nm2, Math.round(t.unit.pilot.goalX),
 						Math.round(t.unit.pilot.goalZ), t.unit.pilot.lastEvent, gp == null ? "没有驾驶员（核心没在跑？）" : (gp.model() == GroundModel.IFV_W ? "汽车模型 " : "履带模型 ") + gp.describe(now));
 				t.stillSince = now;
+			}
+			// GV-16 (11-04 "IFV的行动超级迟缓 几乎在原地不动"): routed and moving, but at under SLOW_FRACTION of the speed the driver asks for,
+			// over QUIET_TICKS → one line: asked vs made speed, VS mass, the driver's state (the "without moving" line only catches < 2 m)
+			GroundPilot gps = GroundPilots.pilot(t.shipId);
+			com.yourname.radaraddon.ai.ground.GroundDriveOutput out = gps == null ? null : gps.lastOutput();
+			if (!routed || out == null || t.slowSince < 0) {
+				t.slowSince = routed ? now : -1;
+				t.slowX = t.x;
+				t.slowZ = t.z;
+				t.slowAsk = 0.0;
+				t.slowTicks = 0;
+			} else {
+				t.slowAsk += out.car() ? Math.abs(out.left()) : 0.5 * (Math.abs(out.left()) + Math.abs(out.right()));
+				t.slowTicks++;
+				if (now - t.slowSince >= QUIET_TICKS) {
+					double secs = (now - t.slowSince) / 20.0, ask = t.slowAsk / Math.max(1, t.slowTicks);
+					double made = Math.hypot(t.x - t.slowX, t.z - t.slowZ) / secs;
+					if (ask >= SLOW_ASK_MIN && made < SLOW_FRACTION * ask) {
+						RadarAddonMod.LOGGER.info("[GV-16] test tank ship {} ({}): slow — asked {} m/s, made {} m/s over {} s, mass {} kg | {} | 驾驶 {}{}", t.shipId,
+								side(t), String.format(Locale.ROOT, "%.1f", ask), String.format(Locale.ROOT, "%.1f", made), Math.round(secs),
+								Math.round(com.yourname.radaraddon.ai.ground.body.GroundTaovTurret.inertiaMass(ship)), t.unit.tac.order.why,
+								gps.model() == GroundModel.IFV_W ? "汽车模型 " : "履带模型 ", gps.describe(now));
+					}
+					t.slowSince = now;
+					t.slowX = t.x;
+					t.slowZ = t.z;
+					t.slowAsk = 0.0;
+					t.slowTicks = 0;
+				}
 			}
 			// GV-12: a target held QUIET_TICKS without a shot → one line with the gun's block reason (in-game evidence for "never fires")
 			com.yourname.radaraddon.ai.ground.tac.GroundMemory mem = t.unit.tac.memory;
