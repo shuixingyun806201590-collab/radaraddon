@@ -62,6 +62,8 @@ public final class GroundTacRules {
 	// ---- shoot and scoot ----
 	public int scootShots = 3;
 	public double scootMin = 25.0, scootMax = 70.0;
+	/** GV-18: farthest approach spot (straight line, m) a scoot takes when no spot on the scoot rings has a gun line; further = close in. */
+	public double scootApproachMax = 1000.0;
 	/** Firing-position search: ring radii and bearings, travel penalty per metre, hull-down bonus, elevation bonus per metre. */
 	public double[] searchRadii = {0.0, 12.0, 25.0, 40.0, 60.0, 85.0};
 	public int searchBearings = 12;
@@ -107,6 +109,11 @@ public final class GroundTacRules {
 	// ---- lost target / search ----
 	/** Not seen for this long → go to the last known position; give up the search after {@code searchTimeout} ticks there. */
 	public int lostAfter = 160, searchTimeout = 400;
+	/**
+	 * GV-18: the line of sight to where the target should be has been clear this long, no fix of it for as long, and it is not seen: it is
+	 * not there — search now (a heard / reported spot otherwise holds the hull for cueLost). Integer.MAX_VALUE = off.
+	 */
+	public int emptyLook = Integer.MAX_VALUE;
 	// ---- patrol / march ----
 	public double patrolRadius = 90.0, patrolReach = 12.0, marchStep = 80.0, marchReach = 25.0;
 	public double patrolSpeed = 6.0, marchSpeed = 10.0, engageSpeed = 8.0;
@@ -175,6 +182,13 @@ public final class GroundTacRules {
 	public double breakHp = 0.45, breakSpeed = 12.0;
 	/** Under {@code breakHp} the hull fights again only from a hull-down spot; under this it stays in cover (gun on the threat). */
 	public double reengageHp = 0.3;
+	/**
+	 * GV-18: the same thresholds in a proven even exchange (the target's last two shots at least {@code outgunTicks} apart and no two hits
+	 * within that in the last {@code outgunMemory} ticks) — NaN = breakHp / reengageHp. Outgunned or not known yet keeps the GV-11 values
+	 * (bench tac_reverse / tac_break_dry: a gun that fires every 2–3 s, the first hit already under breakHp).
+	 */
+	public double breakHpEven = Double.NaN, reengageHpEven = Double.NaN;
+	public int outgunTicks = 140, outgunMemory = 600;
 	public double[] breakRadii = {10.0, 15.0, 20.0, 35.0, 50.0, 70.0};
 	public int breakBearings = 12, breakHold = 200, breakTimeout = 900;
 	/**

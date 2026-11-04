@@ -60,11 +60,11 @@ public final class GroundTacNav implements GroundNavPort {
 		return pilot.mode == GroundNavPilot.PLANNING || pilot.mode == GroundNavPilot.FOLLOWING || pilot.mode == GroundNavPilot.SEEKING;
 	}
 
-	/** GV-11: a danger disc on this pilot's map (the zone's map: every tank of the zone routes round it). */
+	/** GV-11: a danger disc on this pilot's map (the zone's map: every tank of its team routes round it — GV-18: not the other team's). */
 	@Override
 	public void avoid(double x, double z, double radius, double cost, int ttl) {
 		if (Double.isNaN(x) || radius <= 0.0 || cost <= 0.0) return;
-		pilot.map.penalize(x, z, radius, cost, pilot.map.tick() + ttl);
+		pilot.map.penalize(x, z, radius, cost, pilot.map.tick() + ttl, pilot.team);
 	}
 
 	@Override

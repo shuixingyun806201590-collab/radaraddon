@@ -64,6 +64,14 @@ public final class GroundNavMap {
 	/** Half thickness (m) of a {@link #penalizeWall} segment: a base plus a share of its half length (the inferred line's angle is uncertain). */
 	public double wallHalfThickness = 3.5, wallThicknessPerLength = 0.1, wallMaxHalfThickness = 8.0;
 	private final long[] penUntil = new long[MAX_PENALTIES];
+	/**
+	 * GV-18: the team a danger disc belongs to (0 = every vehicle: stuck walls, one-side maps). The red and blue test tanks share one map:
+	 * red's disc round the blue hull lay under blue's own tracks — every move dearer than standing, both sides froze for 20 s (bench
+	 * mir_open, user 11-04 "对峙时间太久了 两边就纯蹲坑"). {@link #viewTeam} is the team of the pilot planning now: the others' discs are not
+	 * charged.
+	 */
+	private final int[] penTeam = new int[MAX_PENALTIES];
+	public int viewTeam;
 	private GroundNavChunk last;
 
 	public GroundNavMap(GroundTerrain terrain, GroundNavRules rules) {
@@ -986,7 +994,13 @@ public final class GroundNavMap {
 
 	/** Adds a stuck penalty disc: {@code costPerMeter} at the centre, 0 at the rim, until {@code untilTick}. */
 	public void penalize(double x, double z, double radius, double costPerMeter, long untilTick) {
+		penalize(x, z, radius, costPerMeter, untilTick, 0);
+	}
+
+	/** {@link #penalize} charged only to the pilots of {@code team} (0 = all). */
+	public void penalize(double x, double z, double radius, double costPerMeter, long untilTick, int team) {
 		int slot = newSlot();
+		penTeam[slot] = team;
 		penX[slot] = x;
 		penZ[slot] = z;
 		penR[slot] = radius;
@@ -1005,6 +1019,7 @@ public final class GroundNavMap {
 	 */
 	public void penalizeWall(double x, double z, double heading, double halfLength, double costPerMeter, long untilTick) {
 		int slot = newSlot();
+		penTeam[slot] = 0;
 		penX[slot] = x;
 		penZ[slot] = z;
 		penR[slot] = -halfLength;
@@ -1046,7 +1061,7 @@ public final class GroundNavMap {
 	public double penaltyAt(double x, double z, long tick) {
 		double sum = 0.0;
 		for (int i = 0; i < penaltyCount; i++) {
-			if (penUntil[i] < tick) continue;
+			if (penUntil[i] < tick || penTeam[i] != 0 && penTeam[i] != viewTeam) continue;
 			if (penR[i] >= 0.0) {
 				double d = GroundNavMath.hypot(x - penX[i], z - penZ[i]);
 				if (d < penR[i]) sum += penCost[i] * (1.0 - d / penR[i]);
@@ -1098,6 +1113,7 @@ public final class GroundNavMap {
 			penThick[w] = penThick[i];
 			penCost[w] = penCost[i];
 			penUntil[w] = penUntil[i];
+			penTeam[w] = penTeam[i];
 			w++;
 		}
 		penaltyCount = w;

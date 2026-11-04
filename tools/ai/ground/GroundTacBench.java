@@ -71,11 +71,17 @@ public final class GroundTacBench {
 	static String rulesOverride = null;
 	/** GV-17 training: "--train" adds enemy gunner seeds 4..9 to the GV-13 duels (54 instead of 18; the regression suite keeps 1..3). */
 	static boolean trainSeeds;
+	/** GV-18 AI-vs-AI duels: "--rulesB=…" sets the rules of team 2 (team 1 takes --rules=); unset = the defaults. */
+	static String rulesOverrideB = null;
 
 	/** GV-17: applies {@link #rulesOverride} to {@code r} by reflection (double / int / boolean / long fields). */
 	static void override(GroundTacRules r) {
-		if (rulesOverride == null || rulesOverride.isEmpty()) return;
-		for (String kv : rulesOverride.split(";")) {
+		override(r, rulesOverride);
+	}
+
+	static void override(GroundTacRules r, String spec) {
+		if (spec == null || spec.isEmpty()) return;
+		for (String kv : spec.split(";")) {
 			int eq = kv.indexOf('=');
 			if (eq <= 0) continue;
 			try {
@@ -122,6 +128,8 @@ public final class GroundTacBench {
 		/** GV-14 vision: how hard it is to see (crouching in a bush ≈ 0.1), the last tick it fired (heard / flash), the tick it was reported (intel). */
 		double conceal = 1.0;
 		long lastFireTick = Long.MIN_VALUE, reportTick = -1;
+		/** GV-18: the AI tank this target stands for in an AI-vs-AI duel (its place read from the tank each tick); −1 = scripted. */
+		int tankIdx = -1;
 
 		Tgt(long id, int kind, double radius, double height, Mover mover) {
 			this.id = id;
@@ -186,6 +194,14 @@ public final class GroundTacBench {
 		double intelErr = 0.0;
 		/** GV-15: the tanks are IFVs (heavy RCWS: autocannon + missiles, {@code GroundTacRules.ifv()}). */
 		boolean ifv;
+		/**
+		 * GV-18 (user 11-04 "对峙时间太久了 两边就纯蹲坑"): the team of each tank (1 / 2) — an AI-vs-AI duel: each tank is also a target of the
+		 * other team (it dies after {@code teamKillHits} rounds), both sides under the real tactics; null = the scripted-target scenarios.
+		 */
+		int[] teams;
+		int teamKillHits = 4;
+		/** GV-18: varies the guns' dispersion seeds (the AI-vs-AI duels have no scripted gunner to seed). */
+		long seed;
 
 		Scen(String name) {
 			this.name = name;
@@ -442,6 +458,20 @@ public final class GroundTacBench {
 			l.add(duel("tac_hard_open_s" + seed, ScenarioLib.std(), -30, 60, ScenarioLib.EAST, 230, 60, seed, true));
 			l.add(duel("tac_hard_ridge_s" + seed, ScenarioLib.std().ridgeX(10, 1.5, 12), -50, 60, ScenarioLib.EAST, 230, 60, seed, true));
 			l.add(duel("tac_hard_urban_s" + seed, town(), 55, -50, ScenarioLib.NORTH, 185, 105, seed, true));
+		}
+		// GV-18 (user 11-04 "对峙时间太久了 两边就纯蹲坑 … ai要学会主动出击"): two T-72s, both under the real tactics — open ground, a crest
+		// in front of each side (both can go hull-down), the town; each with the sides swapped (team 1 = west / east) for the training
+		for (int seed = 1; seed <= (trainSeeds ? 9 : 3); seed++) {
+			l.add(mirror("mir_open_s" + seed, ScenarioLib.std(), -30, 60, ScenarioLib.EAST, 230, 60, ScenarioLib.WEST, seed));
+			l.add(mirror("mir_ridge_s" + seed, ScenarioLib.std().ridgeX(10, 1.5, 12).ridgeX(190, 1.5, 12), -30, 60, ScenarioLib.EAST, 230, 60,
+					ScenarioLib.WEST, seed));
+			l.add(mirror("mir_urban_s" + seed, town(), 55, -50, ScenarioLib.NORTH, 155, 195, ScenarioLib.SOUTH, seed));
+			if (trainSeeds) {
+				l.add(mirror("mir_open_x" + seed, ScenarioLib.std(), 230, 60, ScenarioLib.WEST, -30, 60, ScenarioLib.EAST, seed));
+				l.add(mirror("mir_ridge_x" + seed, ScenarioLib.std().ridgeX(10, 1.5, 12).ridgeX(190, 1.5, 12), 230, 60, ScenarioLib.WEST, -30, 60,
+						ScenarioLib.EAST, seed));
+				l.add(mirror("mir_urban_x" + seed, town(), 155, 195, ScenarioLib.SOUTH, 55, -50, ScenarioLib.NORTH, seed));
+			}
 		}
 		Scen corner = urban("tac_urban_corner", foot(1, still(130, 105)), 0);
 		corner.tanks.clear();
@@ -1216,7 +1246,7 @@ public final class GroundTacBench {
 		@Override
 		public void avoid(double x, double z, double radius, double cost, int ttl) {
 			if (Double.isNaN(x) || radius <= 0.0 || cost <= 0.0) return;
-			pilot.map.penalize(x, z, radius, cost, pilot.map.tick() + ttl);
+			pilot.map.penalize(x, z, radius, cost, pilot.map.tick() + ttl, pilot.team);
 			avoids++;
 		}
 
@@ -1270,6 +1300,14 @@ public final class GroundTacBench {
 		GroundTacRules tr = sc.ifv ? GroundTacRules.ifv() : new GroundTacRules();   // GV-15
 		if (sc.smokeCharges >= 0) tr.smokeCharges = sc.smokeCharges;
 		if (!sc.ifv) override(tr);   // GV-17 training sweeps (the T-72 rules only)
+		// GV-18: team 2 of an AI-vs-AI duel has its own rules (--rulesB=; default rules when unset)
+		boolean teamMode = sc.teams != null;
+		GroundTacRules trB = tr;
+		if (teamMode) {
+			trB = new GroundTacRules();
+			if (sc.smokeCharges >= 0) trB.smokeCharges = sc.smokeCharges;
+			override(trB, rulesOverrideB);
+		}
 		GroundSightBudget sightBudget = new GroundSightBudget();
 		Sight sight = new Sight(t);
 		GroundSmokeField smoke = new GroundSmokeField();
@@ -1294,6 +1332,7 @@ public final class GroundTacBench {
 		for (int i = 0; i < n; i++) {
 			double[] v = sc.tanks.get(i);
 			pilots[i] = new GroundNavPilot(i, model, map, res);
+			if (sc.teams != null) pilots[i].team = sc.teams[i];   // GV-18: as the red / blue test tanks (one shared map)
 			double jx = 0.0, jz = 0.0;
 			if (sc.jitter != 0) {
 				Random jr = new Random(sc.jitter * 31 + i);
@@ -1303,21 +1342,22 @@ public final class GroundTacBench {
 			tanks[i] = new GroundBench.Tank(terrain, v[0] + jx, v[1] + jz, GroundNavBridge.navHeadingToYaw(v[2]), 0.0);
 			tanks[i].intent = GroundDriveIntent.STOP;
 			states[i] = new GroundNavState();
-			tacs[i] = new GroundTactician(i, tr);
+			GroundTacRules ri = teamMode && sc.teams[i] == 2 ? trB : tr;
+			tacs[i] = new GroundTactician(i, ri);
 			navs[i] = new Nav(pilots[i], tanks[i]);
-			turrets[i] = new Turret(tanks[i], spec, 1234 + i, shells, i);
-			guns[i] = new GroundGunnery(turrets[i], spec, 100 + i);
+			turrets[i] = new Turret(tanks[i], spec, 1234 + i + 97 * (int) sc.seed, shells, i);
+			guns[i] = new GroundGunnery(turrets[i], spec, 100 + i + 97 * (int) sc.seed);
 			gunPorts[i] = new Gun(guns[i]);
 			if (sc.ifv) {
 				rcws[i] = new BenchRcws(tanks[i], t, sc, shells, missiles, i, 4321 + i);
 				gunPorts[i] = rcws[i];
 			}
-			crews[i] = new Crew(tanks[i], smoke, sight, tr);
+			crews[i] = new Crew(tanks[i], smoke, sight, ri);
 			crews[i].canRepair = sc.canRepair;
 			crews[i].hp = sc.startHp;
 			pics[i] = new GroundPicture();
-			pics[i].homeX = sc.homeX;
-			pics[i].homeZ = sc.homeZ;
+			pics[i].homeX = teamMode ? v[0] : sc.homeX;   // GV-18: each side patrols round its own start
+			pics[i].homeZ = teamMode ? v[1] : sc.homeZ;
 			pics[i].rank = sc.platoon > 0 ? i : 0;
 			if (i == 0) {
 				pics[i].marchX = sc.marchX;
@@ -1326,6 +1366,17 @@ public final class GroundTacBench {
 		}
 		GroundPlatoon platoon = null;
 		GroundPlatoonNet net = n > 1 ? new GroundPlatoonNet() : null;
+		// GV-18: one platoon net per team (the other team is no mate: lane rule, flank pairing); each tank also a target of the other team
+		GroundPlatoonNet[] nets = teamMode ? new GroundPlatoonNet[] {null, new GroundPlatoonNet(), new GroundPlatoonNet()} : null;
+		Tgt[] proxies = new Tgt[n];
+		if (teamMode) {
+			for (int i = 0; i < n; i++) {
+				proxies[i] = vehicle(101 + i, null);
+				proxies[i].tankIdx = i;
+				proxies[i].killHits = sc.teamKillHits;
+				sc.targets.add(proxies[i]);
+			}
+		}
 		if (sc.platoon > 0) {
 			GroundNavPilot[] f = new GroundNavPilot[sc.platoon];
 			for (int i = 0; i < sc.platoon; i++) f[i] = pilots[i + 1];
@@ -1337,6 +1388,13 @@ public final class GroundTacBench {
 		int nt = sc.targets.size();
 		GroundObs[] obs = new GroundObs[nt];
 		for (int i = 0; i < nt; i++) obs[i] = new GroundObs();
+		Tgt[] obsTgt = new Tgt[nt];
+		GroundObs[][] obsT = new GroundObs[n][nt];   // GV-18: what tank i may see (scripted targets + the other team's tanks)
+		int[] nObsT = new int[n];
+		double[] teamDeadT = {-1, -1, -1};
+		double contactT = -1, lastShotT = -1, quietMax = 0;
+		int stillTicks = 0, contactTicks = 0;
+		int[] teamShots = new int[3], teamHits = new int[3];
 		double[] mv = new double[4];
 		double[] followerX = new double[Math.max(1, sc.platoon)], followerZ = new double[Math.max(1, sc.platoon)];
 		// metrics
@@ -1367,7 +1425,8 @@ public final class GroundTacBench {
 		int tickCount = 0;
 		PrintWriter rp = null;
 		StringBuilder events = new StringBuilder();
-		String[] lastEvent = new String[n], lastTacEvent = new String[n];
+		String[] lastEvent = new String[n], lastTacEvent = new String[n], lastGate = new String[n];
+		java.util.Arrays.fill(lastGate, "");
 		GroundMode[] lastMode = new GroundMode[n];
 		GroundRoute[] routeWritten = new GroundRoute[n];
 		if (replayDir != null && (sc.replay || replayAll)) {
@@ -1384,8 +1443,10 @@ public final class GroundTacBench {
 			// targets this tick
 			int nObs = 0;
 			for (Tgt g : sc.targets) {
-				g.at(time, t, mv);
+				if (g.tankIdx >= 0) proxyAt(g, tanks[g.tankIdx].gs());
+				else g.at(time, t, mv);
 				if (!g.present(time) || g.exempt) continue;
+				obsTgt[nObs] = g;
 				GroundObs ob = obs[nObs++];
 				ob.set(g.id, g.kind, g.x, g.y, g.z, g.vx, 0.0, g.vz, g.radius, g.height, g.agl);
 				ob.conceal = g.conceal;
@@ -1454,7 +1515,7 @@ public final class GroundTacBench {
 				p.mates = 0;
 				p.matesEngaged = 0;
 				for (int j = 0; j < n && p.mates < 4; j++) {
-					if (j == i) continue;
+					if (j == i || teamMode && sc.teams[j] != sc.teams[i]) continue;
 					GroundState g = tanks[j].gs();
 					p.mateX[p.mates] = g.x();
 					p.mateZ[p.mates] = g.z();
@@ -1471,8 +1532,20 @@ public final class GroundTacBench {
 					k.intentAge = 0.0;
 					continue;
 				}
+				GroundObs[] seen = obs;
+				int nSeen = nObs;
+				if (teamMode) {
+					nObsT[i] = 0;
+					for (int k2 = 0; k2 < nObs; k2++) {
+						Tgt g = obsTgt[k2];
+						if (g.tankIdx >= 0 && sc.teams[g.tankIdx] == sc.teams[i]) continue;
+						obsT[i][nObsT[i]++] = obs[k2];
+					}
+					seen = obsT[i];
+					nSeen = nObsT[i];
+				}
 				long t0 = System.nanoTime();
-				tacs[i].tick(p, obs, nObs, smokeSight, sightBudget, drv, sc.roads, net, i, gunPorts[i], navs[i], crews[i]);
+				tacs[i].tick(p, seen, nSeen, smokeSight, sightBudget, drv, sc.roads, teamMode ? nets[sc.teams[i]] : net, i, gunPorts[i], navs[i], crews[i]);
 				tacNanos += System.nanoTime() - t0;
 				if (tacs[i].order.smoke && firstSmokeT < 0) firstSmokeT = time;
 				if (crews[i].repairedFlag) {
@@ -1568,6 +1641,12 @@ public final class GroundTacBench {
 				if (target != null && sh.losAtFire && smoke.blocks(gunW[0], gunW[1] + 0.5, gunW[2], target.x, target.y, target.z)) shotsScreened++;
 				if (sh.moving) movingShots++;
 				shots++;
+				if (teamMode) {
+					proxies[sh.shooter].lastFireTick = tick;   // its gun heard, its flash seen
+					teamShots[sc.teams[sh.shooter]]++;
+					if (contactT >= 0) quietMax = Math.max(quietMax, time - (lastShotT >= 0 ? lastShotT : contactT));
+					lastShotT = time;
+				}
 				if (firstShotT < 0) {
 					firstShotT = time;
 					yAtFirstShot = tanks[sh.shooter].gs().y();
@@ -1592,11 +1671,27 @@ public final class GroundTacBench {
 					double qx = sh.x + (nx - sh.x) * f, qy = sh.y + (ny - sh.y) * f, qz = sh.z + (nz - sh.z) * f;
 					for (Tgt g : sc.targets) {
 						if (!g.present(time)) continue;
+						if (g.tankIdx >= 0 && sc.teams[g.tankIdx] == sc.teams[sh.shooter]) continue;   // GV-18: own team = the friend check below
 						if (g.dist(qx, qy, qz) <= 0.0) {
 							sh.outcome = 1;
 							g.hits++;
 							g.dmg += g.kind == GroundTrack.FOOT ? sh.dmgFoot : sh.dmgHull;
 							hits++;
+							if (g.tankIdx >= 0) {
+								// GV-18: an AI tank hit — its crew takes 1 / teamKillHits and knows where the round came from
+								GroundState sg = tanks[sh.shooter].gs();
+								Crew c = crews[g.tankIdx];
+								c.hit(tick, sg.x(), sg.z(), 1.0 / g.killHits);
+								teamHits[sc.teams[sh.shooter]]++;
+								events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"HIT by %d hp %.2f\"},", time, g.tankIdx, sh.shooter, c.hp));
+								if (g.dmg >= g.killHits - 1.0e-9) {
+									c.dead = true;
+									int tm = sc.teams[g.tankIdx];
+									boolean all = true;
+									for (int j = 0; j < n; j++) if (sc.teams[j] == tm && !crews[j].dead) all = false;
+									if (all && teamDeadT[tm] < 0) teamDeadT[tm] = time;
+								}
+							}
 							if (g.killHits > 0 && g.dmg >= g.killHits - 1.0e-9 && g.killedT < 0) {
 								g.killedT = time;
 								g.vanishAt = time;   // destroyed: no more fire, off the field
@@ -1620,6 +1715,7 @@ public final class GroundTacBench {
 					if (sh.outcome != 0) break;
 					for (int j = 0; j < n; j++) {
 						if (j == sh.shooter || tick - sh.tick0 < 1) continue;
+						if (teamMode && sc.teams[j] != sc.teams[sh.shooter]) continue;   // GV-18: an enemy tank is hit through its target box
 						GroundState g = tanks[j].gs();
 						if (boxDist(qx, qy, qz, g.x(), g.y(), g.z(), g.yaw(), 4.0, 2.5, 1.4) <= 0.0) {
 							sh.outcome = 3;
@@ -1710,6 +1806,26 @@ public final class GroundTacBench {
 			}
 			// physics
 			for (int i = 0; i < n; i++) tanks[i].run(DT);
+			// GV-18 AI-vs-AI: contact = a tank sees the other side; then how long nobody fires and how long everyone stands still
+			if (teamMode) {
+				boolean ended = teamDeadT[1] >= 0 || teamDeadT[2] >= 0;
+				if (contactT < 0) {
+					for (int i = 0; i < n && contactT < 0; i++) {
+						GroundTrack trk = crews[i].dead ? null : tacs[i].memory.target();
+						if (trk != null && trk.everSeen() && !trk.heard) contactT = time;
+					}
+				}
+				if (contactT >= 0 && !ended) {
+					contactTicks++;
+					boolean still = true;
+					for (int i = 0; i < n; i++) if (!crews[i].dead && Math.abs(tanks[i].gs().speed()) > 1.0) still = false;
+					if (still) stillTicks++;
+				}
+				if (ended && time > Math.max(teamDeadT[1], teamDeadT[2]) + 2.0) {
+					tick++;
+					break;
+				}
+			}
 			// metrics per tick
 			for (int i = 0; i < n; i++) {
 				GroundTactician tc = tacs[i];
@@ -1778,6 +1894,12 @@ public final class GroundTacBench {
 				if (mode == GroundMode.SEARCH) {
 					GroundState g = tanks[i].gs();
 					if (Math.hypot(g.x() - tc.memory.searchX, g.z() - tc.memory.searchZ) < 25.0) searchReached = true;
+				}
+				// GV-18: why the gun holds (the fire gate), when it changes while a target is held (replay diagnosis of quiet stretches)
+				String gate = tc.memory.targetId == 0 ? "" : tc.memory.fireGate;
+				if (!gate.equals(lastGate[i])) {
+					lastGate[i] = gate;
+					if (replayAll || sc.replay) events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"gate %s\"},", time, i, gate.isEmpty() ? "open" : gate));
 				}
 				if (tc.planner.lastEventTick == tick && !tc.planner.lastEvent.equals(lastTacEvent[i])) {
 					lastTacEvent[i] = tc.planner.lastEvent;
@@ -1897,6 +2019,22 @@ public final class GroundTacBench {
 		out(sb, name, "enemyMisses", enemyMisses);
 		// GV-13 duels: when the first target was destroyed, and the outcome (1 it died first, −1 we died first, 0 neither)
 		double killT = sc.targets.isEmpty() ? -1 : sc.targets.get(0).killedT;
+		if (teamMode) {
+			// GV-18: team 1's view — killT team 2 wiped out, deadT team 1 wiped out; how long the fight stood still
+			killT = teamDeadT[2];
+			deadT = teamDeadT[1];
+			double end = killT >= 0 && deadT >= 0 ? Math.min(killT, deadT) : Math.max(killT, deadT);
+			double stop = end >= 0 ? end : tick * DT;
+			if (contactT >= 0) quietMax = Math.max(quietMax, stop - (lastShotT >= 0 ? lastShotT : contactT));
+			out(sb, name, "endT", end);
+			out(sb, name, "contactT", contactT);
+			out(sb, name, "quietMax", contactT >= 0 ? quietMax : -1);
+			out(sb, name, "stillFrac", contactTicks > 0 ? (double) stillTicks / contactTicks : -1);
+			out(sb, name, "shotsA", teamShots[1]);
+			out(sb, name, "shotsB", teamShots[2]);
+			out(sb, name, "hitsA", teamHits[1]);
+			out(sb, name, "hitsB", teamHits[2]);
+		}
 		out(sb, name, "killT", killT);
 		out(sb, name, "outcome", killT >= 0 && (deadT < 0 || killT < deadT) ? 1 : deadT >= 0 ? -1 : 0);
 		out(sb, name, "shotsAfterKill", shotsAfterKill);
@@ -1956,6 +2094,37 @@ public final class GroundTacBench {
 	static boolean fighting(GroundMode m) {
 		return m == GroundMode.ENGAGE || m == GroundMode.SCOOT || m == GroundMode.FLANK || m == GroundMode.CLOSE || m == GroundMode.HOLD || m == GroundMode.SEARCH
 				|| m == GroundMode.REPAIR || m == GroundMode.BREAK;
+	}
+
+	/** GV-18: an AI tank's target box follows the tank (centre 0.3 m over its body origin ≈ 1.3 m over the ground, nav heading, velocity). */
+	static void proxyAt(Tgt g, GroundState gs) {
+		double h = GroundNavBridge.yawToNavHeading(gs.yaw());
+		g.x = gs.x();
+		g.z = gs.z();
+		g.y = gs.y() + 0.3;
+		g.heading = h;
+		g.vx = Math.sin(h) * gs.speed();
+		g.vz = Math.cos(h) * gs.speed();
+	}
+
+	/**
+	 * GV-18 AI-vs-AI duel: team 1 at (ax, az) facing ah, team 2 at (bx, bz) facing bh, both T-72s under the real tactics, vision and the
+	 * game's test intel (as the red / blue test tanks), one shared nav map, 4 rounds kill; the guns' dispersion and start poses vary with
+	 * the seed.
+	 */
+	static Scen mirror(String name, SynthTerrain terrain, double ax, double az, double ah, double bx, double bz, double bh, int seed) {
+		Scen s = new Scen(name);
+		s.terrain = terrain;
+		s.tank(ax, az, ah).tank(bx, bz, bh);
+		s.teams = new int[] {1, 2};
+		s.intelErr = 15.0;   // the game's test intel: each enemy reported once when it shows up, within 15 m (GroundTacTest.report)
+		s.seed = seed;
+		s.jitter = seed;
+		s.homeX = ax;
+		s.homeZ = az;
+		s.timeLimit = 180.0;
+		s.replay = seed == 1;
+		return s;
 	}
 
 	static Tgt find(Scen sc, long id) {
@@ -2304,6 +2473,7 @@ public final class GroundTacBench {
 			else if (a.startsWith("--frame=")) frameEvery = Integer.parseInt(a.substring(8));
 			else if (a.equals("--replay-all")) replayAll = true;
 			else if (a.startsWith("--rules=")) rulesOverride = a.substring(8);
+			else if (a.startsWith("--rulesB=")) rulesOverrideB = a.substring(9);
 			else if (a.equals("--train")) trainSeeds = true;
 			else if (mode.equals("all") && (a.equals("scenarios") || a.equals("unit"))) mode = a;
 			else if (!a.equals("all")) only = a;

@@ -73,6 +73,8 @@ public final class GroundNavPilot {
 	private final double[] oneX = new double[1], oneZ = new double[1];
 	/** Wall-clock spent this vehicle's lifetime in map upkeep, search steps and local decisions (report only). */
 	public long nanosMap, nanosSearch, nanosLocal;
+	/** GV-18: this vehicle's team on a shared map (0 = none): it pays only its own team's danger discs ({@link GroundNavMap#viewTeam}). */
+	public int team;
 
 	public GroundNavPilot(int id, GroundModel model, GroundNavMap map, GroundReservations reservations) {
 		this.id = id;
@@ -166,6 +168,7 @@ public final class GroundNavPilot {
 
 	/** Runs the navigation for this tick; {@code contacts[0..n)} are the dynamic obstacles within range (friends carry reservations). */
 	public GroundDriveIntent tick(GroundNavState state, GroundContact[] contacts, int nContacts, GroundNavBudget budget) {
+		map.viewTeam = team;
 		GroundDriveIntent in = step(state, contacts, nContacts, budget);
 		in.stopClear = stopClear(in.stopX, in.stopZ, contacts, nContacts);
 		// GV-10: the driver takes a car's last metres — also after its back-and-fill carried the hull a little further out
