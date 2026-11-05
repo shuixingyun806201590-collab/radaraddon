@@ -7,6 +7,10 @@ import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.network.RadioNetActionPacket;
 import com.yourname.radaraddon.network.MiluStrikeFirePacket;
 import com.yourname.radaraddon.network.MiluStrikePacket;
+import com.yourname.radaraddon.network.RadioNetChannel;
+import com.yourname.radaraddon.network.RadioNetOpPacket;
+import com.yourname.radaraddon.radionet.AirSupportCatalog;
+import com.yourname.radaraddon.radionet.AirSupportWheel;
 import com.yourname.radaraddon.radionet.MiluStrikeAmmo;
 import com.yourname.radaraddon.radionet.MiluStrikeCatalog;
 import com.yourname.radaraddon.radionet.RadioCallSnap;
@@ -29,6 +33,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import net.minecraftforge.api.distmarker.Dist;
@@ -93,18 +98,27 @@ public final class RadioWheelOverlay {
     private static final int KIND_MILU_SCATTER = 24;
     private static final int KIND_MILU_GRIEF = 23;
     private static final int KIND_MILU_CANCEL = 25;
+    /** PL-014 R6：场外支援种类里的队友机（召唤 / 打击本网标记 / 解散），走 radionet 既有 op 3/4/5。 */
+    private static final int KIND_WING = 26;
+    private static final int KIND_WING_TYPE = 27;
+    private static final int KIND_WING_STRIKE = 28;
+    private static final int KIND_WING_MARK = 29;
+    private static final int KIND_WING_DISMISS = 30;
 
     private static final int LAYER_MILU_KIND = 10;
     private static final int LAYER_MILU_AMMO = 11;
     private static final int LAYER_MILU_VOLLEY = 12;
     private static final int LAYER_MILU_SCATTER = 13;
     private static final int LAYER_MILU_GRIEF = 14;
+    private static final int LAYER_WING = 15;
+    private static final int LAYER_WING_MARK = 16;
 
     private static byte miluKind;
     private static byte miluAmmo;
     private static byte miluVolleys = 1;
     private static byte miluScatter = MiluStrikeCatalog.SCATTER_MED;
     private static int miluAmmoPage;
+    private static int wingMarkPage;
 
     private static final List<BlockPos> stationPos = new ArrayList<>();
     private static final List<String> phrasePick = new ArrayList<>();
@@ -269,7 +283,14 @@ public final class RadioWheelOverlay {
             g.drawCenteredString(font, "再选发送确认 DANGER CLOSE", cx, foot, withAlpha(0xFFFFFFFF, t));
             foot += 12;
         }
-        if (layer >= LAYER_MILU_KIND && layer <= LAYER_MILU_GRIEF) {
+        boolean wingHover = hover >= 0 && hover < kinds.size() && kinds.get(hover) == KIND_WING;
+        if (layer == LAYER_WING || layer == LAYER_WING_MARK || wingHover) {
+            g.drawCenteredString(font, layer == LAYER_WING_MARK
+                            ? "选本网标记：对地机下一轮进场打，制空 / 直升机飞过去交战"
+                            : "队友机 " + AirSupportCatalog.COST + "券 · 油量8分钟 · 弹药不限 · 召唤点=准星落点（看天则在头顶）",
+                    cx, foot, withAlpha(0xFFB0B0B0, t));
+            foot += 12;
+        } else if (layer >= LAYER_MILU_KIND && layer <= LAYER_MILU_GRIEF) {
             MiluStrikeAmmo a = MiluStrikeCatalog.byId(miluAmmo);
             int unit = MiluStrikeCatalog.costPerVolley(a);
             g.drawCenteredString(font, "每轮 " + unit + "券 · 封顶10 · 后续轮开火再扣",
@@ -425,7 +446,8 @@ public final class RadioWheelOverlay {
     private static boolean isLeafKind(int kind) {
         return kind == KIND_CLEAR || kind == KIND_ACK || kind == KIND_CLOSE
                 || kind == KIND_NATO_FN || kind == KIND_NATO_NOW || kind == KIND_REMARK
-                || kind == KIND_NOP || kind == KIND_MILU_GRIEF || kind == KIND_MILU_CANCEL;
+                || kind == KIND_NOP || kind == KIND_MILU_GRIEF || kind == KIND_MILU_CANCEL
+                || kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS;
     }
 
     private static String layerTitle() {
@@ -448,6 +470,8 @@ public final class RadioWheelOverlay {
             case LAYER_MILU_VOLLEY -> "轮数（每轮单独扣券）";
             case LAYER_MILU_SCATTER -> "弹幕散布";
             case LAYER_MILU_GRIEF -> "是否破坏方块";
+            case LAYER_WING -> "队友机 · " + AirSupportCatalog.COST + "券 · 8分钟";
+            case LAYER_WING_MARK -> "队友机打击 · 选标记";
             default -> "电台网";
         };
     }
@@ -515,6 +539,23 @@ public final class RadioWheelOverlay {
             addNato(MiluStrikeCatalog.kindZh(MiluStrikeCatalog.KIND_ROCKET) + " 5发/轮", KIND_MILU_KIND, MiluStrikeCatalog.KIND_ROCKET);
             addNato(MiluStrikeCatalog.kindZh(MiluStrikeCatalog.KIND_MISSILE) + " 1发/轮", KIND_MILU_KIND, MiluStrikeCatalog.KIND_MISSILE);
             addNato(MiluStrikeCatalog.kindZh(MiluStrikeCatalog.KIND_BOMB) + " 1发/轮", KIND_MILU_KIND, MiluStrikeCatalog.KIND_BOMB);
+            add("队友机 " + AirSupportCatalog.COST + "券/8分钟", KIND_WING);
+            add("返回", KIND_BACK);
+        } else if (layer == LAYER_WING) {
+            List<String> types = AirSupportCatalog.LABELS;
+            for (int i = 0; i < types.size(); i++) addNato(types.get(i), KIND_WING_TYPE, (byte) i);
+            add("队友机打击…", KIND_WING_STRIKE);
+            add("解散我的队友机", KIND_WING_DISMISS);
+            add("返回", KIND_BACK);
+        } else if (layer == LAYER_WING_MARK) {
+            Player me = Minecraft.getInstance().player;
+            double px = me == null ? 0 : me.getX(), pz = me == null ? 0 : me.getZ();
+            List<RadioMarkSnap> ordered = AirSupportWheel.order(RadioNetClient.marks, RadioNetClient.iff(), px, pz);
+            for (RadioMarkSnap m : AirSupportWheel.page(ordered, wingMarkPage)) {
+                addNato(AirSupportWheel.label(m, px, pz), KIND_WING_MARK, (byte) m.code);
+            }
+            if (ordered.isEmpty()) add("没有本网标记（先「标记准星」）", KIND_NOP);
+            if (ordered.size() > AirSupportWheel.MARKS_PER_PAGE) add("下一组", KIND_PAGE);
             add("返回", KIND_BACK);
         } else if (layer == LAYER_MILU_AMMO) {
             List<MiluStrikeAmmo> ammos = MiluStrikeCatalog.ofKind(miluKind);
@@ -630,6 +671,8 @@ public final class RadioWheelOverlay {
                 else if (layer == LAYER_MILU_SCATTER) resumeLayer = LAYER_MILU_VOLLEY;
                 else if (layer == LAYER_MILU_VOLLEY) resumeLayer = LAYER_MILU_AMMO;
                 else if (layer == LAYER_MILU_AMMO) resumeLayer = LAYER_MILU_KIND;
+                else if (layer == LAYER_WING_MARK) resumeLayer = LAYER_WING;
+                else if (layer == LAYER_WING) resumeLayer = LAYER_MILU_KIND;
                 else if (layer == LAYER_MILU_KIND) resumeLayer = 1;
                 else if (resumeLayer == 3 || layer == 3) resumeLayer = 2;
                 else if (layer == 2) resumeLayer = 1;
@@ -685,6 +728,27 @@ public final class RadioWheelOverlay {
                 RadarAddonNetwork.sendToServer(MiluStrikeFirePacket.cancel(radio));
                 resumeLayer = 0;
             }
+            case KIND_WING -> {
+                wingMarkPage = 0;
+                resumeLayer = LAYER_WING;
+            }
+            case KIND_WING_TYPE -> {
+                Vec3 at = player == null ? null : AirSupportWheel.summonPoint(aimFar(mc), player.position());
+                if (at != null) RadioNetChannel.sendToServer(RadioNetOpPacket.summon(radio, natoByteAt(hover), at.x, at.y, at.z));
+                resumeLayer = 0;
+            }
+            case KIND_WING_STRIKE -> {
+                wingMarkPage = 0;
+                resumeLayer = LAYER_WING_MARK;
+            }
+            case KIND_WING_MARK -> {
+                RadioNetChannel.sendToServer(RadioNetOpPacket.supportStrike(radio, natoByteAt(hover) & 0xFF));
+                resumeLayer = 0;
+            }
+            case KIND_WING_DISMISS -> {
+                RadioNetChannel.sendToServer(RadioNetOpPacket.supportDismiss());
+                resumeLayer = 0;
+            }
             case KIND_FIRE -> {
                 mission = RadioCallSnap.FIRE;
                 phrasePage = 0;
@@ -723,6 +787,9 @@ public final class RadioWheelOverlay {
                 } else if (layer == LAYER_MILU_AMMO) {
                     miluAmmoPage++;
                     resumeLayer = LAYER_MILU_AMMO;
+                } else if (layer == LAYER_WING_MARK) {
+                    wingMarkPage++;
+                    resumeLayer = LAYER_WING_MARK;
                 } else {
                     phrasePage++;
                     resumeLayer = 3;
@@ -780,7 +847,8 @@ public final class RadioWheelOverlay {
     private static void applyAfterActivate(int kind) {
         if (kind == KIND_CLOSE || kind == KIND_REMARK
                 || (kind == KIND_MILU_GRIEF && resumeLayer == 0)
-                || (kind == KIND_MILU_CANCEL && resumeLayer == 0)) {
+                || (kind == KIND_MILU_CANCEL && resumeLayer == 0)
+                || ((kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS) && resumeLayer == 0)) {
             closeWheel();
             consumeHold = true;
             return;
@@ -801,7 +869,7 @@ public final class RadioWheelOverlay {
             if (k == KIND_NATO_AFF || k == KIND_NATO_CAT || k == KIND_NATO_FN
                     || k == KIND_MILU_KIND || k == KIND_MILU_AMMO
                     || k == KIND_MILU_VOLLEY || k == KIND_MILU_SCATTER
-                    || k == KIND_MILU_GRIEF) n++;
+                    || k == KIND_MILU_GRIEF || k == KIND_WING_TYPE || k == KIND_WING_MARK) n++;
         }
         if (n >= 0 && n < natoBytes.size()) return natoBytes.get(n);
         return 0;
@@ -838,6 +906,19 @@ public final class RadioWheelOverlay {
         WorldShipRayHit hit = WorldShipRayClip.clip(player.level(), eye, end, 0L);
         if (hit != null && !hit.miss()) return hit.location();
         return pickHold != null ? pickHold : pickLook(player);
+    }
+
+    /** 队友机召唤点：冻结的视线方向打 {@link AirSupportWheel#AIM_RANGE} 格射线（跳过自己脚下的船）；没打到返回 null。 */
+    private static Vec3 aimFar(Minecraft mc) {
+        Player player = mc.player;
+        if (player == null || mc.level == null) return null;
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getLookAngle().scale(AirSupportWheel.AIM_RANGE));
+        long skip = 0L;
+        Object ship = VS2ReflectionHelper.getShipManagingPos(mc.level, player.blockPosition());
+        if (ship != null) skip = VS2ReflectionHelper.getShipId(ship);
+        WorldShipRayHit hit = WorldShipRayClip.clip(mc.level, eye, end, skip);
+        return hit == null || hit.miss() ? null : hit.location();
     }
 
     private static Vec3 pickLook(Player player) {
