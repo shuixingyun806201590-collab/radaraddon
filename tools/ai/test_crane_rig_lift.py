@@ -122,8 +122,11 @@ check("level.isLoaded(owner)" in crh and 'say(p, "rig_no_grab");' in crh and 'sa
 
 # ---- 5. RIG-4 interface ----
 ps = body(BE, "private CraneRigProbe.Result probeStep(")
+# RIG-7 flips the content (card 3.3 / 3.6): the HOIST probe no longer ignores the held craft (the hook sank into it),
+# the boom's probes ignore only hanging crafts (hangingShips); the set-down check still comes first
 check("CraneRigLift.loadResting(sl, worldPosition, hook, legs)" in ps and '"load set down (every sling slack)"' in ps
-      and ps.find("loadResting") < ps.find("CraneRigProbe.probe(") and "heldShips(i)" in ps,
+      and ps.find("loadResting") < ps.find("CraneRigProbe.probe(")
+      and "parts.get(i).kind == CraneRigLayout.HOIST ? java.util.Set.of() : hangingShips(sl, sub);" in ps,
       "5. one HOIST predicate (set down first, then geometry) for the first probe and every retry (review 2)")
 pb = body(BE, "private void probe(CraneRigServo s)")
 check(pb.count("probeStep(sl, i, ") == 2, "5. both the probe and the retry go through probeStep")

@@ -39,6 +39,12 @@ public class CranePartContraption extends Contraption {
 		return RadarAddonContraptionTypes.CRANE_PART;
 	}
 
+	/** RIG-7: a light volume that follows the part in its pose (Create's default is a 1x1x1 EmptyLighter: dark parts). */
+	@Override
+	public com.simibubi.create.content.contraptions.render.ContraptionLighter<?> makeLighter() {
+		return new CranePartLighter(this);
+	}
+
 	/**
 	 * Spike: take every non-air block of the box [min, max] (block coordinates of {@code level}: a ship's blocks by their
 	 * shipyard positions), anchor = {@code pivot}. The caller removes them from the world. False if nothing was taken.
