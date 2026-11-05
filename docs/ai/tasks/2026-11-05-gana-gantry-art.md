@@ -1,6 +1,6 @@
 # GAN-A 龙门吊美术：小车座、行走座、重轨
 
-- 状态：待接（GPT）
+- 状态：第一版已做（用户 11-05："关于美术 你先基于目前的吊机的经验来先自己搞"，改由 Opus 照扁平吊机美术做；GPT 之后可按本卡第 2 段再出正式版替换）
 - 来源：[PL-015](../plans/PL-015-gantry-crane-20261105.md) 第 6 段 GAN-A；用户 10-21 定"美术资源给 GPT 做"，11-05 选"专用重轨方块"。方块已用现有贴图拼了临时模型（GAN-1 / GAN-2），本卡只换模型和贴图。
 - 执行：GPT（美术）；只交美术，不改 `src/main/java`，不构建游戏包，不碰三包
 - 审查：Claude Opus 5.5（接入时核对朝向、尺寸、贴图、方块状态）
@@ -31,4 +31,9 @@
 3. 与临时模型同尺寸的碰撞（整格），不影响 GAN-1 / GAN-2 的逻辑（只是外观）。
 
 ## 5 结果
-（GPT 填交付分支与提交号；Opus 填接入提交号）
+- 第一版（Claude Opus 5.5，11-05）：`tools/ai/gen_gantry_art.py` 生成 9 张贴图（`crane_trolley_frame / wheel / tread`、`crane_gantry_port / flange`、`crane_rail_bed / plate / head / web`）和 4 个模型（`crane_trolley`、`crane_gantry_base`、`crane_gantry_base_powered`、`crane_rail`）。配色、画法照伸缩钢臂（`gen_telescopic_boom_art.py`：暗钢 + 黄铜 + 黄黑警示，平色加阴影色、不加噪点），并复用它的钢板 / 铰座板 / 卷筒 / 吊钩警示贴图，多元素 cutout 模型，元素间没有共面（RIG-8 闪烁教训）。方块状态、ID、碰撞都没改。
+  - 小车：四个轮子（侧面是带轮毂的圆盘）、两侧带铆钉的边梁、黄黑警示端梁、顶板、顶板上一个起升卷筒（两侧挡板）；挂梁下时方块状态整个翻过来，轮子抱住主梁、卷筒朝下。
+  - 行走座：正面黄黑警示边框里一个八颗螺栓的黄铜法兰盘（门架接这面）；后 / 左 / 右是带黄铜轴套的轴口（Create 半轴从中间出来）；顶板上红石灯（灭 / 亮两个模型，用原版红石灯贴图）。
+  - 重轨：混凝土底座、两块垫板、钢轨（轨底 / 轨腰 / 亮色轨头），轨头齐方块顶面，腿和人站在轨头上。
+- 预览：`tools/ai/build_gantry_preview.py`（three.js 按模组自己的模型和贴图搭一台龙门吊），截图 `docs/ai/previews/gantry/gantry-overview.png`、`gantry-blocks.png`、`gantry-blocks-side.png`。
+- 实机待验：贴图在游戏光照下的明暗、物品栏图标、挂梁下小车的翻转是否自然。

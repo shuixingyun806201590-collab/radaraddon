@@ -1,19 +1,105 @@
 {
-  "credit": "radaraddon GAN-2 gantry base (placeholder until GAN-A art): casing body, lamp on top, bearing plate on the front (north = travel), gearbox sides and back",
-  "parent": "block/block",
+  "credit": "radaraddon GAN-A gantry base (Opus, from the flat crane's art): flange front, shaft ports, lamp on top",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
-    "casing": "create:block/andesite_casing",
-    "front": "create:block/bearing_top",
-    "shaft": "create:block/gearbox",
-    "lamp": "minecraft:block/redstone_lamp",
-    "particle": "create:block/andesite_casing"
+    "particle": "radaraddon:block/telescopic_boom_hinge_plate",
+    "port": "radaraddon:block/crane_gantry_port",
+    "flange": "radaraddon:block/crane_gantry_flange",
+    "steel": "radaraddon:block/telescopic_boom_steel",
+    "plate": "radaraddon:block/telescopic_boom_hinge_plate",
+    "lamp": "minecraft:block/redstone_lamp"
   },
   "elements": [
     {
-      "name": "Body",
+      "name": "body",
       "from": [
         0,
         0,
+        1
+      ],
+      "to": [
+        16,
+        12,
+        16
+      ],
+      "faces": {
+        "south": {
+          "texture": "#port",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#port",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#port",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#plate",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        12,
+        1
+      ],
+      "faces": {
+        "north": {
+          "texture": "#flange",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "deck",
+      "from": [
+        0,
+        12,
         0
       ],
       "to": [
@@ -23,55 +109,58 @@
       ],
       "faces": {
         "north": {
-          "texture": "#front"
-        },
-        "east": {
-          "texture": "#shaft"
+          "texture": "#steel"
         },
         "south": {
-          "texture": "#shaft"
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
         },
         "west": {
-          "texture": "#shaft"
+          "texture": "#steel"
         },
         "up": {
-          "texture": "#casing"
+          "texture": "#plate",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
         },
         "down": {
-          "texture": "#casing"
+          "texture": "#steel"
         }
       }
     },
     {
-      "name": "Lamp",
+      "name": "lamp",
       "from": [
-        3,
+        4,
         13,
-        3
+        4
       ],
       "to": [
-        13,
+        12,
         16,
-        13
+        12
       ],
       "faces": {
         "north": {
-          "texture": "#casing"
-        },
-        "east": {
-          "texture": "#casing"
+          "texture": "#lamp"
         },
         "south": {
-          "texture": "#casing"
+          "texture": "#lamp"
+        },
+        "east": {
+          "texture": "#lamp"
         },
         "west": {
-          "texture": "#casing"
+          "texture": "#lamp"
         },
         "up": {
           "texture": "#lamp"
-        },
-        "down": {
-          "texture": "#casing"
         }
       }
     }

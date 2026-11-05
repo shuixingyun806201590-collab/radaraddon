@@ -101,7 +101,7 @@
 - [GAN-1 小车座](../tasks/2026-11-05-gan1-trolley.md)：审卡后实现，3d073df48。
 - [GAN-2 行走座 + 重轨](../tasks/2026-11-05-gan2-gantry-base.md)（合并了草稿里的 GAN-2 与 GAN-3）：审卡后实现，cb24ce970。
 - [GAN-4 抬吊](../tasks/2026-11-05-gan4-tandem-lift.md)：已支持、不改代码（Fable 审毕成立），测试 fad2f1b99 / 35b3cfe1c。
-- [GAN-A 美术](../tasks/2026-11-05-gana-gantry-art.md)：卡已写，待 GPT 接；在此之前用临时模型。
+- [GAN-A 美术](../tasks/2026-11-05-gana-gantry-art.md)：用户 11-05 改为 Opus 照扁平吊机美术先做，第一版已做（`tools/ai/gen_gantry_art.py`，预览图在 `docs/ai/previews/gantry/`）。
 - 全部代码一起审（Fable 5.1 代码审查）→ 修 → 整合；GAN-T 实机：GAN-1 / GAN-2 / GAN-4 卡第 4 段的 G 项，待 Grok 4.7。
 
 ## 7 拍板（用户填）

@@ -1,14 +1,17 @@
 {
-  "credit": "radaraddon GAN-2 heavy rail (placeholder until GAN-A art): smooth stone bed, iron rail along z",
-  "parent": "block/block",
+  "credit": "radaraddon GAN-A heavy rail (Opus, from the flat crane's art): concrete bed, tie plates, steel rail",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
-    "bed": "minecraft:block/smooth_stone",
-    "rail": "minecraft:block/iron_block",
-    "particle": "minecraft:block/smooth_stone"
+    "particle": "radaraddon:block/crane_rail_bed",
+    "bed": "radaraddon:block/crane_rail_bed",
+    "plate": "radaraddon:block/crane_rail_plate",
+    "head": "radaraddon:block/crane_rail_head",
+    "web": "radaraddon:block/crane_rail_web"
   },
   "elements": [
     {
-      "name": "Bed",
+      "name": "bed",
       "from": [
         0,
         0,
@@ -16,17 +19,17 @@
       ],
       "to": [
         16,
-        14,
+        12,
         16
       ],
       "faces": {
         "north": {
           "texture": "#bed"
         },
-        "east": {
+        "south": {
           "texture": "#bed"
         },
-        "south": {
+        "east": {
           "texture": "#bed"
         },
         "west": {
@@ -41,35 +44,155 @@
       }
     },
     {
-      "name": "Rail",
+      "name": "tie plate",
+      "from": [
+        3,
+        12,
+        1
+      ],
+      "to": [
+        13,
+        13,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#plate"
+        },
+        "south": {
+          "texture": "#plate"
+        },
+        "east": {
+          "texture": "#plate"
+        },
+        "west": {
+          "texture": "#plate"
+        },
+        "up": {
+          "texture": "#plate"
+        }
+      }
+    },
+    {
+      "name": "tie plate",
+      "from": [
+        3,
+        12,
+        11
+      ],
+      "to": [
+        13,
+        13,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#plate"
+        },
+        "south": {
+          "texture": "#plate"
+        },
+        "east": {
+          "texture": "#plate"
+        },
+        "west": {
+          "texture": "#plate"
+        },
+        "up": {
+          "texture": "#plate"
+        }
+      }
+    },
+    {
+      "name": "rail foot",
       "from": [
         5,
-        14,
+        13,
         0
       ],
       "to": [
         11,
+        14,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#web"
+        },
+        "south": {
+          "texture": "#web"
+        },
+        "east": {
+          "texture": "#web"
+        },
+        "west": {
+          "texture": "#web"
+        },
+        "up": {
+          "texture": "#web"
+        },
+        "down": {
+          "texture": "#web"
+        }
+      }
+    },
+    {
+      "name": "rail web",
+      "from": [
+        7,
+        14,
+        0
+      ],
+      "to": [
+        9,
+        15,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#web"
+        },
+        "south": {
+          "texture": "#web"
+        },
+        "east": {
+          "texture": "#web"
+        },
+        "west": {
+          "texture": "#web"
+        }
+      }
+    },
+    {
+      "name": "rail head",
+      "from": [
+        6,
+        15,
+        0
+      ],
+      "to": [
+        10,
         16,
         16
       ],
       "faces": {
         "north": {
-          "texture": "#rail"
-        },
-        "east": {
-          "texture": "#rail"
+          "texture": "#web"
         },
         "south": {
-          "texture": "#rail"
+          "texture": "#web"
+        },
+        "east": {
+          "texture": "#web"
         },
         "west": {
-          "texture": "#rail"
+          "texture": "#web"
         },
         "up": {
-          "texture": "#rail"
+          "texture": "#head"
         },
         "down": {
-          "texture": "#rail"
+          "texture": "#web"
         }
       }
     }
