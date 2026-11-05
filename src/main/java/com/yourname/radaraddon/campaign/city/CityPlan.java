@@ -83,6 +83,16 @@ public final class CityPlan {
     public final java.util.Set<Long> embankment = new java.util.HashSet<>();
     /** CITY-26: the naval base's ground on land (its dock, walls, slipway, aprons), for the checks. */
     public final java.util.Set<Long> naval = new java.util.HashSet<>();
+    /** CITY-27: the great port's water (a bay's or an estuary's, CityBays) and its kind ("" none, "bay", "estuary"), for the checks. */
+    public final java.util.Set<Long> portWater = new java.util.HashSet<>();
+    public String portKind = "";
+    /** CITY-27: its quay (the strip along the shore), its piers' decks, its moles and breakwater, every freighter's hull columns. */
+    public final java.util.Set<Long> portQuay = new java.util.HashSet<>(), portPiers = new java.util.HashSet<>(), moles = new java.util.HashSet<>();
+    public final List<java.util.Set<Long>> ships = new ArrayList<>();
+    /** CITY-27: its portal cranes, harbour lights, piers, warehouses (the port street's harbour buildings). */
+    public int cranes, portLights, piers, moleHeads;
+    /** CITY-27: the port streets (along the shore behind the quay): laid for the port, and the town's that the quay meets. */
+    public final List<Street> portStreets = new ArrayList<>(), portFronts = new ArrayList<>();
 
     /** CITY-24: the square and its landmark in the player's words ("" when there is none), for the chat when the capital is planned. */
     public String squareWords() {
