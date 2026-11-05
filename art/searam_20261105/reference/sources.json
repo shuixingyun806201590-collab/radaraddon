@@ -1,0 +1,35 @@
+{
+  "scope": "visual game-model reference only; no real weapon performance or construction guidance",
+  "references": [
+    {
+      "file": "rtx_searam_gal2.jpg",
+      "sourceURL": "https://www.rtx.com/raytheon/what-we-do/sea/searam-ship-defense-system",
+      "imageURL": "https://prd-sc102-cdn.rtx.com/raytheon/-/media/ray/what-we-do/sea/naval-sustainment/searam-ship-defense-system/2020-02/images/searam_gal2.jpg",
+      "credit": "U.S. Navy; published by Raytheon/RTX",
+      "view": "front, slightly elevated; entire 4-3-4 opening array and radar column; top of dome cropped",
+      "inspected": true,
+      "bytes": 85854,
+      "sha256": "65f4fb73ff381834f3e8ed91181276b88a749b414440baa8cbeab3d2e656ae4d"
+    },
+    {
+      "file": "rtx_searam_gal4.jpg",
+      "sourceURL": "https://www.rtx.com/raytheon/what-we-do/sea/searam-ship-defense-system",
+      "imageURL": "https://prd-sc102-cdn.rtx.com/raytheon/-/media/ray/what-we-do/sea/naval-sustainment/searam-ship-defense-system/2020-02/images/searam_gal4.jpg",
+      "credit": "U.S. Navy; published by Raytheon/RTX",
+      "view": "front side from below; launcher length, raised pose, support fork, radar behind and above",
+      "inspected": true,
+      "bytes": 38365,
+      "sha256": "d80face611c99ef2132d2c6a68d897f8c21734409fcf6bb636101b9c545c313f"
+    },
+    {
+      "file": "us_navy_100406-N-7653W-094.jpg",
+      "sourceURL": "https://commons.wikimedia.org/wiki/File:US_Navy_100406-N-7653W-094_Sailors_and_civilian_personnel_aboard_the_littoral_combat_ship_USS_Independence_(LCS_2)_hoist_a_training_round_into_the_Sea_Rolling_Air_Frame_Missile_(SEARAM)_launcher.jpg",
+      "imageURL": "https://upload.wikimedia.org/wikipedia/commons/1/11/US_Navy_100406-N-7653W-094_Sailors_and_civilian_personnel_aboard_the_littoral_combat_ship_USS_Independence_%28LCS_2%29_hoist_a_training_round_into_the_Sea_Rolling_Air_Frame_Missile_%28SEARAM%29_launcher.jpg",
+      "credit": "U.S. Navy photo by MC2 Justan Williams, 2010-04-06; public domain on Commons",
+      "view": "rear side during maintenance; most launcher obscured; confirms rear cylindrical radar and pedestal, temporary handling equipment excluded",
+      "inspected": true,
+      "bytes": 1508794,
+      "sha256": "56dc18c5fe23bda98c3a81fe87042d1affa5fe46b6ebdd39bc72c5bf4042b049"
+    }
+  ]
+}

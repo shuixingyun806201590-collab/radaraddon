@@ -1,0 +1,428 @@
+{
+  "schema_version": 1,
+  "texture": "searam_module.png",
+  "size": [
+    128,
+    128
+  ],
+  "coordinate_system": "top-left origin; x right, y down; rect=[x,y,width,height]; uv=[u0,v0,u1,v1] half-open pixel bounds",
+  "sampling": "nearest; use per-face named UV rectangles; no whole-atlas repetition",
+  "source_atlas": {
+    "file": "jin_fang_pao_shi_ti_.png",
+    "size": [
+      256,
+      256
+    ],
+    "sha256": "1357d7dc23dd149d4fa0ea711f98a3dffdc7e63eb816424d8aa67a582a992e0c",
+    "modified": false,
+    "selection": "opaque pixels, RGB channel spread <=12"
+  },
+  "palette": {
+    "seam": {
+      "rgba": [
+        115,
+        118,
+        121,
+        255
+      ],
+      "hex": "#737679",
+      "source_opaque_pixel_count": 76,
+      "mean_rgb_selection_band": [
+        100,
+        130
+      ]
+    },
+    "shadow": {
+      "rgba": [
+        158,
+        162,
+        165,
+        255
+      ],
+      "hex": "#9ea2a5",
+      "source_opaque_pixel_count": 984,
+      "mean_rgb_selection_band": [
+        150,
+        175
+      ]
+    },
+    "base": {
+      "rgba": [
+        190,
+        195,
+        198,
+        255
+      ],
+      "hex": "#bec3c6",
+      "source_opaque_pixel_count": 2170,
+      "mean_rgb_selection_band": [
+        180,
+        200
+      ]
+    },
+    "light": {
+      "rgba": [
+        197,
+        203,
+        207,
+        255
+      ],
+      "hex": "#c5cbcf",
+      "source_opaque_pixel_count": 304,
+      "mean_rgb_selection_band": [
+        201,
+        225
+      ]
+    },
+    "dark": {
+      "rgba": [
+        45,
+        46,
+        48,
+        255
+      ],
+      "hex": "#2d2e30",
+      "source_opaque_pixel_count": 3863,
+      "mean_rgb_selection_band": [
+        0,
+        60
+      ]
+    },
+    "warning": {
+      "rgba": [
+        186,
+        170,
+        88,
+        255
+      ],
+      "hex": "#baaa58",
+      "source": "new small functional caution accent"
+    }
+  },
+  "shell_tones": [
+    "seam",
+    "shadow",
+    "base",
+    "light"
+  ],
+  "regions": {
+    "shell_side": {
+      "rect": [
+        2,
+        2,
+        32,
+        16
+      ],
+      "uv": [
+        2,
+        2,
+        34,
+        18
+      ],
+      "normalized_uv": [
+        0.015625,
+        0.015625,
+        0.265625,
+        0.140625
+      ],
+      "safe_normalized_uv": [
+        0.01953125,
+        0.01953125,
+        0.26171875,
+        0.13671875
+      ],
+      "padding_px": 1,
+      "usage": "Long launcher side; horizontal lower reinforcement and a short service seam."
+    },
+    "shell_top": {
+      "rect": [
+        2,
+        22,
+        32,
+        24
+      ],
+      "uv": [
+        2,
+        22,
+        34,
+        46
+      ],
+      "normalized_uv": [
+        0.015625,
+        0.171875,
+        0.265625,
+        0.359375
+      ],
+      "safe_normalized_uv": [
+        0.01953125,
+        0.17578125,
+        0.26171875,
+        0.35546875
+      ],
+      "padding_px": 1,
+      "usage": "Launcher roof; quiet broad paint with one local service joint."
+    },
+    "shell_front": {
+      "rect": [
+        38,
+        2,
+        24,
+        16
+      ],
+      "uv": [
+        38,
+        2,
+        62,
+        18
+      ],
+      "normalized_uv": [
+        0.296875,
+        0.015625,
+        0.484375,
+        0.140625
+      ],
+      "safe_normalized_uv": [
+        0.30078125,
+        0.01953125,
+        0.48046875,
+        0.13671875
+      ],
+      "padding_px": 1,
+      "usage": "Surrounding front plate. Eleven 4-3-4 covers are separate geometry."
+    },
+    "shell_rear": {
+      "rect": [
+        66,
+        2,
+        24,
+        16
+      ],
+      "uv": [
+        66,
+        2,
+        90,
+        18
+      ],
+      "normalized_uv": [
+        0.515625,
+        0.015625,
+        0.703125,
+        0.140625
+      ],
+      "safe_normalized_uv": [
+        0.51953125,
+        0.01953125,
+        0.69921875,
+        0.13671875
+      ],
+      "padding_px": 1,
+      "usage": "Rear service panel; two fastening points and a shallow access seam."
+    },
+    "bevel": {
+      "rect": [
+        38,
+        22,
+        32,
+        3
+      ],
+      "uv": [
+        38,
+        22,
+        70,
+        25
+      ],
+      "normalized_uv": [
+        0.296875,
+        0.171875,
+        0.546875,
+        0.1953125
+      ],
+      "safe_normalized_uv": [
+        0.30078125,
+        0.17578125,
+        0.54296875,
+        0.19140625
+      ],
+      "padding_px": 1,
+      "usage": "Long narrow chamfer or return; keep the long UV axis along the edge."
+    },
+    "vent": {
+      "rect": [
+        38,
+        30,
+        14,
+        8
+      ],
+      "uv": [
+        38,
+        30,
+        52,
+        38
+      ],
+      "normalized_uv": [
+        0.296875,
+        0.234375,
+        0.40625,
+        0.296875
+      ],
+      "safe_normalized_uv": [
+        0.30078125,
+        0.23828125,
+        0.40234375,
+        0.29296875
+      ],
+      "padding_px": 1,
+      "usage": "Small recessed ventilation insert; three horizontal slots."
+    },
+    "cap": {
+      "rect": [
+        56,
+        30,
+        8,
+        8
+      ],
+      "uv": [
+        56,
+        30,
+        64,
+        38
+      ],
+      "normalized_uv": [
+        0.4375,
+        0.234375,
+        0.5,
+        0.296875
+      ],
+      "safe_normalized_uv": [
+        0.44140625,
+        0.23828125,
+        0.49609375,
+        0.29296875
+      ],
+      "padding_px": 1,
+      "usage": "Opaque pale cover face; disk/octagon silhouette comes from mesh geometry."
+    },
+    "rim": {
+      "rect": [
+        68,
+        30,
+        8,
+        8
+      ],
+      "uv": [
+        68,
+        30,
+        76,
+        38
+      ],
+      "normalized_uv": [
+        0.53125,
+        0.234375,
+        0.59375,
+        0.296875
+      ],
+      "safe_normalized_uv": [
+        0.53515625,
+        0.23828125,
+        0.58984375,
+        0.29296875
+      ],
+      "padding_px": 1,
+      "usage": "Opaque metal ring material; ring opening is mesh geometry, not a painted black disk."
+    },
+    "dark": {
+      "rect": [
+        80,
+        30,
+        4,
+        4
+      ],
+      "uv": [
+        80,
+        30,
+        84,
+        34
+      ],
+      "normalized_uv": [
+        0.625,
+        0.234375,
+        0.65625,
+        0.265625
+      ],
+      "safe_normalized_uv": [
+        0.62890625,
+        0.23828125,
+        0.65234375,
+        0.26171875
+      ],
+      "padding_px": 1,
+      "usage": "Recess/interior or small gasket, not the loaded front cover."
+    },
+    "metal": {
+      "rect": [
+        88,
+        30,
+        8,
+        8
+      ],
+      "uv": [
+        88,
+        30,
+        96,
+        38
+      ],
+      "normalized_uv": [
+        0.6875,
+        0.234375,
+        0.75,
+        0.296875
+      ],
+      "safe_normalized_uv": [
+        0.69140625,
+        0.23828125,
+        0.74609375,
+        0.29296875
+      ],
+      "padding_px": 1,
+      "usage": "Small exposed trunnion/fastener/edge material."
+    },
+    "warning": {
+      "rect": [
+        100,
+        30,
+        12,
+        3
+      ],
+      "uv": [
+        100,
+        30,
+        112,
+        33
+      ],
+      "normalized_uv": [
+        0.78125,
+        0.234375,
+        0.875,
+        0.2578125
+      ],
+      "safe_normalized_uv": [
+        0.78515625,
+        0.23828125,
+        0.87109375,
+        0.25390625
+      ],
+      "padding_px": 1,
+      "usage": "Single small yellow/charcoal caution strip; do not repeat across large surfaces."
+    }
+  },
+  "checks": {
+    "regions": 11,
+    "opaque_regions": true,
+    "no_padding_overlap": true,
+    "exact_one_pixel_edge_extrusion": true,
+    "shell_uses_four_source_tones_only": true,
+    "source_unchanged": true,
+    "random_noise": false,
+    "antialiasing": false
+  }
+}

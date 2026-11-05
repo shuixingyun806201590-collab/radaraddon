@@ -1,0 +1,58 @@
+{
+  "pass": true,
+  "glb_loads": [
+    {
+      "file": "searam.glb",
+      "status": 200
+    },
+    {
+      "file": "source_ciws.glb",
+      "status": 200
+    }
+  ],
+  "asset_sha256": {
+    "searam.glb": "b1cf80c3072efcda19372742e4a8fb4613bb17b9af524f79d9bb7c7da52a337e",
+    "source_ciws.glb": "79a247aaf082895f0c50e8be3ef459fcce99070786c3d35854783fd1395a5fc7",
+    "viewer_app.js": "b6f03768cf3ba8660fb5dab6f06d7d3ebc19dfef94e8639c0dc28fd21e318581",
+    "preview.html": "62571cd8624cffc0c5a4e3f1bb355ff850584ba52dceb03a801608d847913b0c"
+  },
+  "slots": 11,
+  "caps": 11,
+  "slot_rows": [
+    4,
+    3,
+    4
+  ],
+  "opaque_depth_writing_materials": {
+    "searam": [
+      {
+        "name": "Bread_CIWS_original",
+        "transparent": false,
+        "depthWrite": true,
+        "alphaTest": 0
+      },
+      {
+        "name": "SeaRAM_module",
+        "transparent": false,
+        "depthWrite": true,
+        "alphaTest": 0
+      }
+    ],
+    "source": [
+      {
+        "name": "Bread_CIWS_original",
+        "transparent": false,
+        "depthWrite": true,
+        "alphaTest": 0
+      }
+    ]
+  },
+  "base_fixed_under_yaw": true,
+  "radar_fixed_under_pitch": true,
+  "launcher_hinge_fixed": true,
+  "scrub_back_reversible": true,
+  "model_switch_and_camera_controls": "PASS",
+  "responsive_model_framing": "PASS",
+  "clean_glb_preview": "previews/searam_clean.png",
+  "page_errors": []
+}

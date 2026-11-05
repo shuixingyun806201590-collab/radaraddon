@@ -1,0 +1,583 @@
+{
+  "source_commit": "c627a413d9cfd6f131aa152122e7c6ce6e1e7385",
+  "source_path": "src/main/java/com/yourname/radaraddon/client/model/CiwsTurretModel.java",
+  "source_git_blob_sha": "a56d51fd82888e0f910051ef9fb26242e87aa04d",
+  "format": "Minecraft Java ModelPart/CubeListBuilder; local cuboids with box UVs",
+  "units_per_block": 16,
+  "texture_size": [
+    256,
+    256
+  ],
+  "texture": {
+    "path": "src/main/resources/assets/radaraddon/textures/entities/jin_fang_pao_shi_ti_.png",
+    "git_blob_sha": "f0cedfd2ca8d055869b58a2cc1c01eae467791c1"
+  },
+  "emissive_texture": {
+    "path": "src/main/resources/assets/radaraddon/textures/entities/jin_fang_pao_shi_ti_fa_guang_.png",
+    "git_blob_sha": "f7c8bb8a9bfe564147e26d5c82f0cda7692a0bde"
+  },
+  "coordinate_notes": [
+    "Numbers copied from Java without size, UV, pivot or Euler edits.",
+    "pivot is each ModelPart local translation from its parent, not a global Blockbench pivot.",
+    "ModelPart applies translate then Z/Y/X rotations (matrix Rz * Ry * Rx). Euler source values are radians; degrees are derived only.",
+    "Java model Y grows downward; the default barrel points along negative Z.",
+    "CubeDeformation inflates minimum by -deform and maximum by +deform; UVs still use the uninﬂated size.",
+    "Root all has translation (0,24,0). To display grounded in blocks, transform assembled Java coordinates to (-x/16,(24-y)/16,z/16).",
+    "The game BER additionally offsets world X/Z by .5 and world Y by .001; these renderer offsets are not geometry.",
+    "Default resting facing 180 degrees makes base/yaw yRot zero. yaw/base runtime animation replaces those yRot components."
+  ],
+  "animation": {
+    "base_yRot_radians": "facingYawRad - pi",
+    "yaw_yRot_radians": "yawRad - pi",
+    "pitch_xRot_radians": "pitchRad",
+    "gun_zRot_radians": "firing ? fireAgeTicks * pi / 180 * -36 : 0",
+    "type": "Procedural setupAnim in Java; no separate JSON animation asset for this runtime model"
+  },
+  "parts": [
+    {
+      "name": "all",
+      "parent": null,
+      "pivot": [
+        0.0,
+        24.0,
+        0.0
+      ],
+      "rotation_radians": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [],
+      "rotation_degrees": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "base",
+      "parent": "all",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_radians": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "name": "base_0",
+          "origin": [
+            -11.0,
+            -12.0,
+            -11.0
+          ],
+          "size": [
+            22.0,
+            6.0,
+            22.0
+          ],
+          "uv_offset": [
+            0,
+            75
+          ],
+          "mirror": false,
+          "deform": 0.0
+        },
+        {
+          "name": "base_1",
+          "origin": [
+            -16.0,
+            -6.0,
+            -16.0
+          ],
+          "size": [
+            32.0,
+            6.0,
+            32.0
+          ],
+          "uv_offset": [
+            0,
+            0
+          ],
+          "mirror": false,
+          "deform": 0.0
+        }
+      ],
+      "rotation_degrees": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "yaw",
+      "parent": "all",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_radians": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "name": "yaw_0",
+          "origin": [
+            -15.0,
+            -30.0,
+            -9.0
+          ],
+          "size": [
+            4.0,
+            18.0,
+            18.0
+          ],
+          "uv_offset": [
+            88,
+            78
+          ],
+          "mirror": false,
+          "deform": 0.0
+        },
+        {
+          "name": "yaw_1",
+          "origin": [
+            11.0,
+            -30.0,
+            -9.0
+          ],
+          "size": [
+            4.0,
+            18.0,
+            18.0
+          ],
+          "uv_offset": [
+            0,
+            103
+          ],
+          "mirror": false,
+          "deform": 0.0
+        }
+      ],
+      "rotation_degrees": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "cube_r1",
+      "parent": "yaw",
+      "pivot": [
+        -12.1716,
+        -12.0,
+        0.0
+      ],
+      "rotation_radians": [
+        0.0,
+        0.0,
+        -0.7854
+      ],
+      "cubes": [
+        {
+          "name": "cube_r1_0",
+          "origin": [
+            -2.0,
+            -2.0,
+            -9.0
+          ],
+          "size": [
+            4.0,
+            6.0,
+            18.0
+          ],
+          "uv_offset": [
+            88,
+            114
+          ],
+          "mirror": false,
+          "deform": 0.0
+        }
+      ],
+      "rotation_degrees": [
+        0.0,
+        0.0,
+        -45.00010522957486
+      ]
+    },
+    {
+      "name": "cube_r2",
+      "parent": "yaw",
+      "pivot": [
+        11.4645,
+        -11.2929,
+        0.0
+      ],
+      "rotation_radians": [
+        0.0,
+        0.0,
+        0.7854
+      ],
+      "cubes": [
+        {
+          "name": "cube_r2_0",
+          "origin": [
+            -2.0,
+            -3.0,
+            -9.0
+          ],
+          "size": [
+            4.0,
+            6.0,
+            18.0
+          ],
+          "uv_offset": [
+            44,
+            103
+          ],
+          "mirror": false,
+          "deform": 0.0
+        }
+      ],
+      "rotation_degrees": [
+        0.0,
+        0.0,
+        45.00010522957486
+      ]
+    },
+    {
+      "name": "pitch",
+      "parent": "yaw",
+      "pivot": [
+        0.0,
+        -24.5,
+        0.0
+      ],
+      "rotation_radians": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "name": "pitch_0",
+          "origin": [
+            -5.0,
+            -4.5,
+            -14.0
+          ],
+          "size": [
+            10.0,
+            10.0,
+            3.0
+          ],
+          "uv_offset": [
+            132,
+            134
+          ],
+          "mirror": false,
+          "deform": 0.0
+        },
+        {
+          "name": "pitch_1",
+          "origin": [
+            -9.0,
+            -6.5,
+            -11.0
+          ],
+          "size": [
+            18.0,
+            14.0,
+            23.0
+          ],
+          "uv_offset": [
+            0,
+            38
+          ],
+          "mirror": false,
+          "deform": 0.0
+        },
+        {
+          "name": "pitch_2",
+          "origin": [
+            -7.0,
+            -32.5,
+            -6.0
+          ],
+          "size": [
+            14.0,
+            26.0,
+            14.0
+          ],
+          "uv_offset": [
+            88,
+            38
+          ],
+          "mirror": false,
+          "deform": 0.0
+        },
+        {
+          "name": "pitch_3",
+          "origin": [
+            -16.0,
+            -2.5,
+            -5.0
+          ],
+          "size": [
+            7.0,
+            7.0,
+            10.0
+          ],
+          "uv_offset": [
+            44,
+            127
+          ],
+          "mirror": false,
+          "deform": 0.0
+        },
+        {
+          "name": "pitch_4",
+          "origin": [
+            9.0,
+            -2.5,
+            -5.0
+          ],
+          "size": [
+            7.0,
+            7.0,
+            10.0
+          ],
+          "uv_offset": [
+            128,
+            0
+          ],
+          "mirror": false,
+          "deform": 0.0
+        },
+        {
+          "name": "pitch_5",
+          "origin": [
+            -3.5,
+            -3.0,
+            -23.0
+          ],
+          "size": [
+            7.0,
+            7.0,
+            9.0
+          ],
+          "uv_offset": [
+            128,
+            17
+          ],
+          "mirror": false,
+          "deform": 0.3
+        },
+        {
+          "name": "pitch_6",
+          "origin": [
+            8.0,
+            -22.5,
+            -4.0
+          ],
+          "size": [
+            4.0,
+            4.0,
+            10.0
+          ],
+          "uv_offset": [
+            0,
+            6
+          ],
+          "mirror": false,
+          "deform": 0.0
+        },
+        {
+          "name": "pitch_7",
+          "origin": [
+            8.0,
+            -16.5,
+            -4.0
+          ],
+          "size": [
+            4.0,
+            4.0,
+            10.0
+          ],
+          "uv_offset": [
+            0,
+            6
+          ],
+          "mirror": false,
+          "deform": 0.0
+        },
+        {
+          "name": "pitch_8",
+          "origin": [
+            6.5,
+            -18.5,
+            -1.0
+          ],
+          "size": [
+            5.0,
+            2.0,
+            4.0
+          ],
+          "uv_offset": [
+            0,
+            20
+          ],
+          "mirror": false,
+          "deform": 0.0
+        }
+      ],
+      "rotation_degrees": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "gun",
+      "parent": "pitch",
+      "pivot": [
+        0.0,
+        0.5,
+        -31.4167
+      ],
+      "rotation_radians": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "name": "gun_0",
+          "origin": [
+            -2.8,
+            -2.8,
+            -5.5833
+          ],
+          "size": [
+            3.0,
+            3.0,
+            11.0
+          ],
+          "uv_offset": [
+            132,
+            78
+          ],
+          "mirror": false,
+          "deform": -0.5
+        },
+        {
+          "name": "gun_1",
+          "origin": [
+            -2.8,
+            -0.2,
+            -5.5833
+          ],
+          "size": [
+            3.0,
+            3.0,
+            11.0
+          ],
+          "uv_offset": [
+            132,
+            78
+          ],
+          "mirror": false,
+          "deform": -0.5
+        },
+        {
+          "name": "gun_2",
+          "origin": [
+            -0.2,
+            -2.8,
+            -5.5833
+          ],
+          "size": [
+            3.0,
+            3.0,
+            11.0
+          ],
+          "uv_offset": [
+            132,
+            78
+          ],
+          "mirror": false,
+          "deform": -0.5
+        },
+        {
+          "name": "gun_3",
+          "origin": [
+            -0.2,
+            -0.2,
+            -5.5833
+          ],
+          "size": [
+            3.0,
+            3.0,
+            11.0
+          ],
+          "uv_offset": [
+            132,
+            78
+          ],
+          "mirror": false,
+          "deform": -0.5
+        },
+        {
+          "name": "gun_4",
+          "origin": [
+            -3.5,
+            -3.5,
+            -2.5833
+          ],
+          "size": [
+            7.0,
+            7.0,
+            4.0
+          ],
+          "uv_offset": [
+            168,
+            97
+          ],
+          "mirror": false,
+          "deform": -1.0
+        },
+        {
+          "name": "gun_5",
+          "origin": [
+            -3.5,
+            -3.5,
+            4.4167
+          ],
+          "size": [
+            7.0,
+            7.0,
+            5.0
+          ],
+          "uv_offset": [
+            78,
+            138
+          ],
+          "mirror": false,
+          "deform": -0.5
+        }
+      ],
+      "rotation_degrees": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ]
+}

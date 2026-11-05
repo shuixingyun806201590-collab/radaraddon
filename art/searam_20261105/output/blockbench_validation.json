@@ -1,0 +1,2156 @@
+{
+  "pass": true,
+  "url": "https://web.blockbench.net/",
+  "http_status": 200,
+  "import_method": "Open Model file chooser; unmodified Blockbench Web codec",
+  "model_sha256": "db0bded140d76291f08bd98932b7223c4e5b35334cd2b3a616e08f43252cdc29",
+  "model_file": "searam.bbmodel",
+  "imported": {
+    "version": "5.2.2",
+    "project": "searam",
+    "format": "free",
+    "elements": 123,
+    "meshes": 123,
+    "groups": [
+      {
+        "name": "SEA_RAM",
+        "parent": null
+      },
+      {
+        "name": "base",
+        "parent": "SEA_RAM"
+      },
+      {
+        "name": "yaw",
+        "parent": "SEA_RAM"
+      },
+      {
+        "name": "radar",
+        "parent": "yaw"
+      },
+      {
+        "name": "launcher_pitch",
+        "parent": "yaw"
+      },
+      {
+        "name": "slot_01",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "cap_01",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "slot_02",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "cap_02",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "slot_03",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "cap_03",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "slot_04",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "cap_04",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "slot_05",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "cap_05",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "slot_06",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "cap_06",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "slot_07",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "cap_07",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "slot_08",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "cap_08",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "slot_09",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "cap_09",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "slot_10",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "cap_10",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "slot_11",
+        "parent": "launcher_pitch"
+      },
+      {
+        "name": "cap_11",
+        "parent": "launcher_pitch"
+      }
+    ],
+    "textures": [
+      {
+        "name": "bread_ciws.png",
+        "width": 256,
+        "height": 256,
+        "error": 0,
+        "imageWidth": 256,
+        "imageHeight": 256
+      },
+      {
+        "name": "searam_module.png",
+        "width": 128,
+        "height": 128,
+        "error": 0,
+        "imageWidth": 128,
+        "imageHeight": 128
+      }
+    ],
+    "animations": [
+      {
+        "name": "aim_demo",
+        "length": 6,
+        "animators": [
+          {
+            "name": "yaw",
+            "keyframes": 4
+          },
+          {
+            "name": "launcher_pitch",
+            "keyframes": 4
+          }
+        ]
+      }
+    ]
+  },
+  "actual_playback": {
+    "advanced": true,
+    "sample": {
+      "time": 0.2478999999994412,
+      "nodes": {
+        "base": {
+          "name": "base",
+          "parent": "SEA_RAM",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "yaw": {
+          "name": "yaw",
+          "parent": "SEA_RAM",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            -0.037849330325924205,
+            0,
+            0.9992834573802766
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            -0.037849330325924205,
+            0,
+            0.9992834573802768
+          ]
+        },
+        "radar": {
+          "name": "radar",
+          "parent": "yaw",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            -0.037849330325924205,
+            0,
+            0.9992834573802768
+          ]
+        },
+        "launcher_pitch": {
+          "name": "launcher_pitch",
+          "parent": "yaw",
+          "localPosition": [
+            0,
+            24.5,
+            -24
+          ],
+          "localQuaternion": [
+            0.037849330325924205,
+            0,
+            0,
+            0.9992834573802766
+          ],
+          "position": [
+            1.8154660640456493,
+            24.5,
+            -23.931236553306196
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        }
+      },
+      "caps": [
+        {
+          "name": "cap_01",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -8.1,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -4.967091098308167,
+            30.31088419211153,
+            -41.604395389385026
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        },
+        {
+          "name": "cap_02",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -2.7,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0.4174371261857277,
+            30.31088419211153,
+            -41.19591552497475
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        },
+        {
+          "name": "cap_03",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            2.7,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            5.801965350679622,
+            30.31088419211153,
+            -40.78743566056448
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        },
+        {
+          "name": "cap_04",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            8.1,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            11.186493575173515,
+            30.31088419211153,
+            -40.378955796154216
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        },
+        {
+          "name": "cap_05",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -5.4,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -2.249077634266677,
+            25.823777338366618,
+            -41.73958004962658
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        },
+        {
+          "name": "cap_06",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            0,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            3.135450590227217,
+            25.823777338366618,
+            -41.33110018521631
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        },
+        {
+          "name": "cap_07",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            5.4,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            8.51997881472111,
+            25.823777338366618,
+            -40.92262032080603
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        },
+        {
+          "name": "cap_08",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -8.1,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -4.915592394719081,
+            21.336670484621706,
+            -42.2832445742784
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        },
+        {
+          "name": "cap_09",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -2.7,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0.4689358297748121,
+            21.336670484621706,
+            -41.87476470986813
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        },
+        {
+          "name": "cap_10",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            2.7,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            5.853464054268707,
+            21.336670484621706,
+            -41.466284845457864
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        },
+        {
+          "name": "cap_11",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            8.1,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            11.2379922787626,
+            21.336670484621706,
+            -41.05780498104759
+          ],
+          "quaternion": [
+            0.0378222096676177,
+            -0.0378222096676177,
+            0.001432571806120926,
+            0.9985674281938791
+          ]
+        }
+      ]
+    }
+  },
+  "samples": {
+    "0": {
+      "time": 0,
+      "nodes": {
+        "base": {
+          "name": "base",
+          "parent": "SEA_RAM",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "yaw": {
+          "name": "yaw",
+          "parent": "SEA_RAM",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "radar": {
+          "name": "radar",
+          "parent": "yaw",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "launcher_pitch": {
+          "name": "launcher_pitch",
+          "parent": "yaw",
+          "localPosition": [
+            0,
+            24.5,
+            -24
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            24.5,
+            -24
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "caps": [
+        {
+          "name": "cap_01",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -8.1,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -8.1,
+            29,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_02",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -2.7,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -2.7,
+            29,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_03",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            2.7,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            2.7,
+            29,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_04",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            8.1,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            8.1,
+            29,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_05",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -5.4,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -5.4,
+            24.5,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_06",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            0,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            24.5,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_07",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            5.4,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            5.4,
+            24.5,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_08",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -8.1,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -8.1,
+            20,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_09",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -2.7,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -2.7,
+            20,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_10",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            2.7,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            2.7,
+            20,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_11",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            8.1,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            8.1,
+            20,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    "2": {
+      "time": 2,
+      "nodes": {
+        "base": {
+          "name": "base",
+          "parent": "SEA_RAM",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "yaw": {
+          "name": "yaw",
+          "parent": "SEA_RAM",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            -0.3007057995042731,
+            0,
+            0.9537169507482269
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            -0.3007057995042731,
+            0,
+            0.9537169507482269
+          ]
+        },
+        "radar": {
+          "name": "radar",
+          "parent": "yaw",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            -0.3007057995042731,
+            0,
+            0.9537169507482269
+          ]
+        },
+        "launcher_pitch": {
+          "name": "launcher_pitch",
+          "parent": "yaw",
+          "localPosition": [
+            0,
+            24.5,
+            -24
+          ],
+          "localQuaternion": [
+            0.3007057995042731,
+            0,
+            0,
+            0.9537169507482269
+          ],
+          "position": [
+            13.765834472425105,
+            24.5,
+            -19.659649062935802
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        }
+      },
+      "caps": [
+        {
+          "name": "cap_01",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -8.1,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            13.872558668043725,
+            38.22377183544377,
+            -33.93398605471058
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        },
+        {
+          "name": "cap_02",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -2.7,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            18.295979707204282,
+            38.22377183544377,
+            -30.836673298414937
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        },
+        {
+          "name": "cap_03",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            2.7,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            22.719400746364837,
+            38.22377183544377,
+            -27.739360542119286
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        },
+        {
+          "name": "cap_04",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            8.1,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            27.142821785525392,
+            38.22377183544377,
+            -24.642047785823635
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        },
+        {
+          "name": "cap_05",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -5.4,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            17.564723865141247,
+            34.53758763614331,
+            -34.499638073331056
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        },
+        {
+          "name": "cap_06",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            0,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            21.988144904301805,
+            34.53758763614331,
+            -31.402325317035405
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        },
+        {
+          "name": "cap_07",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            5.4,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            26.41156594346236,
+            34.53758763614331,
+            -28.305012560739755
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        },
+        {
+          "name": "cap_08",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -8.1,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            16.833468023078215,
+            30.851403436842844,
+            -38.162602848247175
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        },
+        {
+          "name": "cap_09",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -2.7,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            21.25688906223877,
+            30.851403436842844,
+            -35.065290091951525
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        },
+        {
+          "name": "cap_10",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            2.7,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            25.68031010139933,
+            30.851403436842844,
+            -31.967977335655874
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        },
+        {
+          "name": "cap_11",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            8.1,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            30.10373114055988,
+            30.851403436842844,
+            -28.870664579360223
+          ],
+          "quaternion": [
+            0.2867882181755231,
+            -0.2867882181755231,
+            0.09042397785550409,
+            0.909576022144496
+          ]
+        }
+      ]
+    },
+    "4": {
+      "time": 4,
+      "nodes": {
+        "base": {
+          "name": "base",
+          "parent": "SEA_RAM",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "yaw": {
+          "name": "yaw",
+          "parent": "SEA_RAM",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0.3007057995042731,
+            0,
+            0.9537169507482269
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0.3007057995042731,
+            0,
+            0.9537169507482269
+          ]
+        },
+        "radar": {
+          "name": "radar",
+          "parent": "yaw",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0.3007057995042731,
+            0,
+            0.9537169507482269
+          ]
+        },
+        "launcher_pitch": {
+          "name": "launcher_pitch",
+          "parent": "yaw",
+          "localPosition": [
+            0,
+            24.5,
+            -24
+          ],
+          "localQuaternion": [
+            0.46174861323503386,
+            0,
+            0,
+            0.8870108331782217
+          ],
+          "position": [
+            -13.765834472425105,
+            24.5,
+            -19.659649062935802
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        }
+      },
+      "caps": [
+        {
+          "name": "cap_01",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -8.1,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -24.043981380298046,
+            41.416254738637065,
+            -20.216445037886274
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        },
+        {
+          "name": "cap_02",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -2.7,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -19.62056034113749,
+            41.416254738637065,
+            -23.313757794181925
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        },
+        {
+          "name": "cap_03",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            2.7,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -15.197139301976934,
+            41.416254738637065,
+            -26.41107055047757
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        },
+        {
+          "name": "cap_04",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            8.1,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -10.773718262816379,
+            41.416254738637065,
+            -29.50838330677322
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        },
+        {
+          "name": "cap_05",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -5.4,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -23.94657925748606,
+            38.83516077505735,
+            -24.784646738516855
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        },
+        {
+          "name": "cap_06",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            0,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -19.523158218325506,
+            38.83516077505735,
+            -27.881959494812502
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        },
+        {
+          "name": "cap_07",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            5.4,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -15.09973717916495,
+            38.83516077505735,
+            -30.97927225110815
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        },
+        {
+          "name": "cap_08",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -8.1,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -28.27259817383463,
+            36.25406681147765,
+            -26.255535682851786
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        },
+        {
+          "name": "cap_09",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -2.7,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -23.84917713467408,
+            36.25406681147765,
+            -29.352848439147433
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        },
+        {
+          "name": "cap_10",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            2.7,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -19.42575609551352,
+            36.25406681147765,
+            -32.45016119544308
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        },
+        {
+          "name": "cap_11",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            8.1,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -15.002335056352965,
+            36.25406681147765,
+            -35.54747395173873
+          ],
+          "quaternion": [
+            0.4403774794267389,
+            0.2667293017598086,
+            -0.13885048591283022,
+            0.8459572670993779
+          ]
+        }
+      ]
+    },
+    "6": {
+      "time": 6,
+      "nodes": {
+        "base": {
+          "name": "base",
+          "parent": "SEA_RAM",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "yaw": {
+          "name": "yaw",
+          "parent": "SEA_RAM",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "radar": {
+          "name": "radar",
+          "parent": "yaw",
+          "localPosition": [
+            0,
+            0,
+            0
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        "launcher_pitch": {
+          "name": "launcher_pitch",
+          "parent": "yaw",
+          "localPosition": [
+            0,
+            24.5,
+            -24
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            24.5,
+            -24
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "caps": [
+        {
+          "name": "cap_01",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -8.1,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -8.1,
+            29,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_02",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -2.7,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -2.7,
+            29,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_03",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            2.7,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            2.7,
+            29,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_04",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            8.1,
+            4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            8.1,
+            29,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_05",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -5.4,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -5.4,
+            24.5,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_06",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            0,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0,
+            24.5,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_07",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            5.4,
+            0,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            5.4,
+            24.5,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_08",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -8.1,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -8.1,
+            20,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_09",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            -2.7,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            -2.7,
+            20,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_10",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            2.7,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            2.7,
+            20,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "name": "cap_11",
+          "parent": "launcher_pitch",
+          "localPosition": [
+            8.1,
+            -4.5,
+            -17.5
+          ],
+          "localQuaternion": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "position": [
+            8.1,
+            20,
+            -41.5
+          ],
+          "quaternion": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    }
+  },
+  "fixed_base": true,
+  "radar_independent_of_pitch": true,
+  "fixed_launcher_pivot": true,
+  "elevation_points_up": true,
+  "reversible_scrubbing": true,
+  "screenshot": "previews/blockbench_import.png",
+  "page_errors": []
+}

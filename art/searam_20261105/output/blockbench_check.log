@@ -1,0 +1,11 @@
+{
+  "pass": true,
+  "Blockbench": "5.2.2",
+  "meshes": 123,
+  "textures": 2,
+  "slots": 11,
+  "caps": 11,
+  "animation": "aim_demo",
+  "actual_playback": true,
+  "errors": []
+}

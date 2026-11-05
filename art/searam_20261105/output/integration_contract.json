@@ -1,0 +1,224 @@
+{
+  "baseline": "c627a413d9cfd6f131aa152122e7c6ce6e1e7385",
+  "model_units_per_block": 16,
+  "axes": {
+    "up": "+Y",
+    "front": "-Z"
+  },
+  "origin": "deck center, lowest base y=0",
+  "groups": {
+    "base": "fixed; original cubes preserved",
+    "yaw": "Y rotation; radar and side supports follow",
+    "radar": "fixed relative to yaw; never follows launcher elevation",
+    "launcher_pitch": {
+      "pivot": [
+        0,
+        24.5,
+        -24
+      ],
+      "axis": "+X",
+      "preview_range_degrees": [
+        0,
+        60
+      ]
+    }
+  },
+  "slots": [
+    {
+      "name": "slot_01",
+      "cap": "cap_01",
+      "local_asset_position": [
+        -8.1,
+        29,
+        -42
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "slot_02",
+      "cap": "cap_02",
+      "local_asset_position": [
+        -2.7,
+        29,
+        -42
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "slot_03",
+      "cap": "cap_03",
+      "local_asset_position": [
+        2.7,
+        29,
+        -42
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "slot_04",
+      "cap": "cap_04",
+      "local_asset_position": [
+        8.1,
+        29,
+        -42
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "slot_05",
+      "cap": "cap_05",
+      "local_asset_position": [
+        -5.4,
+        24.5,
+        -42
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "slot_06",
+      "cap": "cap_06",
+      "local_asset_position": [
+        0,
+        24.5,
+        -42
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "slot_07",
+      "cap": "cap_07",
+      "local_asset_position": [
+        5.4,
+        24.5,
+        -42
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "slot_08",
+      "cap": "cap_08",
+      "local_asset_position": [
+        -8.1,
+        20,
+        -42
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "slot_09",
+      "cap": "cap_09",
+      "local_asset_position": [
+        -2.7,
+        20,
+        -42
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "slot_10",
+      "cap": "cap_10",
+      "local_asset_position": [
+        2.7,
+        20,
+        -42
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "slot_11",
+      "cap": "cap_11",
+      "local_asset_position": [
+        8.1,
+        20,
+        -42
+      ],
+      "forward": [
+        0,
+        0,
+        -1
+      ]
+    }
+  ],
+  "animations": {
+    "aim_demo": "6 second reversible art demo; no real servo or weapon timing"
+  },
+  "reuse": {
+    "source_commit": "c627a413d9cfd6f131aa152122e7c6ce6e1e7385",
+    "retained_original_cubes": [
+      "base_0",
+      "base_1",
+      "yaw_0",
+      "yaw_1",
+      "cube_r1_0",
+      "cube_r2_0",
+      "pitch_1",
+      "pitch_2",
+      "pitch_3",
+      "pitch_4",
+      "pitch_6",
+      "pitch_7",
+      "pitch_8"
+    ],
+    "removed_original_cubes": [
+      "pitch_0",
+      "pitch_5",
+      "gun_0",
+      "gun_1",
+      "gun_2",
+      "gun_3",
+      "gun_4",
+      "gun_5"
+    ],
+    "launcher_count": 11,
+    "rows_top_to_bottom": [
+      4,
+      3,
+      4
+    ],
+    "status": "art_asset_not_registered",
+    "units_per_block": 16,
+    "front_axis": "-Z",
+    "texture_reuse": "bread_ciws.png and glow are byte-identical source PNGs; added module uses a separate original-palette atlas"
+  },
+  "integration": "No registry, weapon firing, target selection, network, save format or CIWS replacement; future runtime must transform slots with the same yaw/elevation pose as the mesh."
+}

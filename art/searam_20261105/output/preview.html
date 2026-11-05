@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2318252e'/%3E%3Cpath d='M8 10h16v12H8z' fill='%23aecdc4'/%3E%3C/svg%3E">
+  <title>海拉姆 SeaRAM · 模型评审</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#e5ecef;background:#111b23}
+    *{box-sizing:border-box}body{margin:0}button,input,a{-webkit-tap-highlight-color:transparent}button,a{font:inherit}
+    #stage{position:fixed;inset:0 340px 0 0}#stage canvas{display:block;width:100%;height:100%}
+    header{position:fixed;left:34px;top:29px;pointer-events:none}.eyebrow{font:10px/1.5 ui-monospace,monospace;letter-spacing:2.3px;color:#8ca2ae}
+    h1{font-size:34px;font-weight:550;letter-spacing:1px;margin:11px 0 4px}h1 span{font-size:21px;font-weight:400;letter-spacing:2px;color:#b6c5cd;margin-left:12px}
+    .subtitle{font-size:12px;line-height:1.8;color:#9baeb9}#modeBadge{position:fixed;left:34px;bottom:78px;padding:7px 12px;border:1px solid #4a616c;border-radius:4px;background:#192832e8;font-size:12px;color:#c4d5df}
+    footer{position:fixed;left:34px;bottom:25px;font-size:11px;line-height:1.9;color:#8ea4b1;pointer-events:none}
+    aside{position:fixed;inset:0 0 0 auto;width:340px;background:#18252e;border-left:1px solid #334550;padding:28px 25px;overflow-y:auto}
+    h2{font-size:12px;font-weight:500;color:#9eb3be;margin:26px 0 12px}.tabs,.row{display:flex;gap:7px}.tabs{margin-top:18px}
+    button,.download{border:1px solid #3e545f;background:#20333e;border-radius:4px;color:#d5e0e6;padding:10px 12px;text-align:center;cursor:pointer;transition:background .15s,border-color .15s}
+    button:hover,.download:hover{background:#2b424e;border-color:#77939f}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #b4d9d0;outline-offset:3px}
+    button.active{background:#aecdc4;border-color:#aecdc4;color:#162d2c}.tabs button{flex:1;font-size:13px}.row button{flex:1;font-size:12px;padding:8px 5px}
+    #description{font-size:12px;color:#b4c4cd;line-height:1.95;margin-top:15px;min-height:70px}
+    .metric{display:flex;justify-content:space-between;padding:11px 0;border-top:1px solid #31434e;font-size:12px;color:#9eb3be}.metric strong{color:#d7e2e7;font-weight:500}
+    .angle-label{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#c1d1d9;margin:18px 0 7px}.angle-label output{font:12px ui-monospace,monospace;color:#b7d9cc}
+    input[type=range]{width:100%;margin:6px 0 5px;accent-color:#adcfc4;cursor:pointer}.endpoints{display:flex;justify-content:space-between;font:10px ui-monospace,monospace;color:#728c9b}
+    fieldset{border:0;padding:0;margin:0;min-width:0}fieldset:disabled{opacity:.4}.hint{font-size:11px;line-height:1.8;color:#8da5b2;margin:11px 0 0}#reset{margin-top:15px;width:100%;font-size:12px;padding:8px}
+    .checks{display:flex;gap:19px;margin-top:15px}.checks label{font-size:12px;display:flex;gap:5px;align-items:center;color:#a9beca}.checks input{accent-color:#adcfc4}
+    .download{display:block;margin-top:7px;font-size:12px;text-decoration:none;text-align:left;padding:10px 12px}.download span{float:right;font:10px ui-monospace,monospace;color:#8aa6b4;margin-top:2px}
+    #loading{position:fixed;left:calc((100% - 340px)/2);top:50%;transform:translate(-50%,-50%);font-size:13px;color:#c1d3dd;background:#182a35;padding:14px 22px;border:1px solid #3b515f;border-radius:4px}
+    #error{font-size:12px;line-height:1.8;color:#efb5a7;margin-top:15px}#error:empty{display:none}.asset-note{font-size:10px;line-height:1.8;color:#7892a1;margin-top:17px}
+    @media(max-width:850px){aside{width:285px;padding:22px 18px}#stage{right:285px}header,footer,#modeBadge{left:20px}h1{font-size:27px}h1 span{display:block;font-size:17px;margin:4px 0 0}header{top:23px}.subtitle{max-width:220px}#loading{left:calc((100% - 285px)/2)}}
+    @media(max-width:580px){#stage{position:relative;height:57vh;min-height:340px;inset:auto}header{position:absolute;top:18px;left:18px}h1{font-size:24px}h1 span{display:inline;font-size:15px;margin-left:7px}.subtitle{font-size:10px;max-width:290px}aside{position:relative;width:100%;padding:22px;border-left:0;border-top:1px solid #334550}#modeBadge{position:absolute;top:calc(57vh - 44px);bottom:auto;left:18px;font-size:10px}footer{display:none}#loading{position:absolute;left:50%;top:28vh}.tabs{margin-top:12px}#description{min-height:0}.asset-note{margin-bottom:4px}}
+  </style>
+</head>
+<body>
+  <main id="stage" aria-label="三维模型预览"></main>
+  <header><div class="eyebrow">RADARADDON / MODEL REVIEW</div><h1>海拉姆<span>SeaRAM</span></h1><div class="subtitle">面包近防炮衍生模型 · 11 单元发射器</div></header>
+  <aside aria-label="模型评审控制">
+    <div class="eyebrow">ASSET COMPARISON</div>
+    <div class="tabs" role="group" aria-label="模型切换"><button data-model="searam" class="active">海拉姆</button><button data-model="source">原近防炮</button></div>
+    <div id="description"></div>
+    <div class="metric"><span>当前模型</span><strong id="modelName">SeaRAM</strong></div>
+    <div class="metric"><span>发射单元</span><strong id="slotCount">11</strong></div>
+    <h2>姿态预览</h2>
+    <fieldset id="poseControls" aria-label="海拉姆关节控制">
+      <label class="angle-label" for="yaw">水平转向<output id="yawValue" for="yaw">0°</output></label>
+      <input id="yaw" aria-label="水平转向角度" type="range" min="-180" max="180" step="1" value="0"><div class="endpoints"><span>−180°</span><span>+180°</span></div>
+      <label class="angle-label" for="pitch">发射器俯仰<output id="pitchValue" for="pitch">0°</output></label>
+      <input id="pitch" aria-label="发射器俯仰角度" type="range" min="0" max="60" step="1" value="0"><div class="endpoints"><span>0°</span><span>60°</span></div>
+      <button id="reset">姿态归零</button>
+    </fieldset>
+    <p id="poseHint" class="hint">底座固定；上部水平转动。发射器独立俯仰，雷达保持直立。</p>
+    <h2>观察视角</h2>
+    <div class="row" role="group" aria-label="相机视角"><button id="front">正面</button><button id="side">侧面</button><button id="rear">后面</button><button id="hero" class="active">三四视图</button></div>
+    <div class="checks"><label><input id="wire" type="checkbox">线框</label><label><input id="grid" type="checkbox" checked>地面网格</label></div>
+    <h2>海拉姆模型文件</h2>
+    <a class="download" href="searam.glb" download>通用三维模型<span>GLB</span></a>
+    <a class="download" href="searam.bbmodel" download>Blockbench 可编辑模型<span>BBMODEL</span></a>
+    <a class="download" href="searam.blend" download>Blender 工程<span>BLEND</span></a>
+    <div class="asset-note">独立美术资源与关节预览。可供后续模组接入使用。</div>
+    <div id="error" role="alert"></div>
+  </aside>
+  <div id="modeBadge">海拉姆 · 4 / 3 / 4 发射阵列</div>
+  <footer>左键拖动旋转 · 滚轮缩放 · 右键平移<br>原近防炮作为比例与造型对照</footer>
+  <div id="loading" role="status">正在载入模型与贴图…</div>
+  <script type="importmap">{"imports":{"three":"./viewer/three.module.js"}}</script>
+  <script type="module" src="./viewer_app.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+  "checks": {
+    "finite_vertices": true,
+    "positive_object_scales": true,
+    "nonzero_faces": true,
+    "UV_in_bounds": true,
+    "tri_or_quad_faces": true,
+    "retained_original_count": true,
+    "11_slot_groups": true,
+    "no_launcher_original_collision_0_to_60": true,
+    "solid_glb_materials_opaque": true
+  },
+  "meshes": 123,
+  "triangles": 3450,
+  "bounds_blender_blocks": [
+    [
+      -1.0,
+      -1.0,
+      0.0
+    ],
+    [
+      1.0,
+      2.6287500858306885,
+      3.5625
+    ]
+  ],
+  "pitch_samples_degrees": [
+    0,
+    5,
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60
+  ],
+  "fixed_pitch_pivot": true,
+  "radar_independent_of_pitch": true,
+  "unintended_original_intersections": [],
+  "scope": "model geometry/UV/rig validation, not Minecraft/Forge runtime verification"
+}

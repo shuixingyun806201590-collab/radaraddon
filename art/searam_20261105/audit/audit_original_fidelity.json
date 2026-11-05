@@ -1,0 +1,913 @@
+{
+  "passed": true,
+  "issues": [],
+  "source_commit": "c627a413d9cfd6f131aa152122e7c6ce6e1e7385",
+  "source_java_git_blob_sha": "a56d51fd82888e0f910051ef9fb26242e87aa04d",
+  "java_parts": 7,
+  "java_cubes": 21,
+  "retained_cubes": [
+    "base_0",
+    "base_1",
+    "cube_r1_0",
+    "cube_r2_0",
+    "pitch_1",
+    "pitch_2",
+    "pitch_3",
+    "pitch_4",
+    "pitch_6",
+    "pitch_7",
+    "pitch_8",
+    "yaw_0",
+    "yaw_1"
+  ],
+  "removed_cubes": [
+    "gun_0",
+    "gun_1",
+    "gun_2",
+    "gun_3",
+    "gun_4",
+    "gun_5",
+    "pitch_0",
+    "pitch_5"
+  ],
+  "textures": [
+    {
+      "file": "bread_ciws.png",
+      "byte_identical": true,
+      "bytes": 4347,
+      "dimensions": [
+        256,
+        256
+      ],
+      "git_blob_sha": "f0cedfd2ca8d055869b58a2cc1c01eae467791c1",
+      "sha256": "1357d7dc23dd149d4fa0ea711f98a3dffdc7e63eb816424d8aa67a582a992e0c"
+    },
+    {
+      "file": "bread_ciws_glow.png",
+      "byte_identical": true,
+      "bytes": 901,
+      "dimensions": [
+        256,
+        256
+      ],
+      "git_blob_sha": "f7c8bb8a9bfe564147e26d5c82f0cda7692a0bde",
+      "sha256": "049cb040ffb3b7a3793632c95d9371e3825415be1ed1105c2e9e572f80a99589"
+    }
+  ],
+  "bbmodel_cubes": [
+    {
+      "asset": "searam",
+      "cube": "base_0",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 1452.0,
+      "source_local_dimensions": [
+        22.0,
+        6.0,
+        22.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "base_1",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 3072.0,
+      "source_local_dimensions": [
+        32.0,
+        6.0,
+        32.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "yaw_0",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 648.0,
+      "source_local_dimensions": [
+        4.0,
+        18.0,
+        18.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "yaw_1",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 648.0,
+      "source_local_dimensions": [
+        4.0,
+        18.0,
+        18.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "cube_r1_0",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 215.99999999999974,
+      "source_local_dimensions": [
+        4.0,
+        6.0,
+        18.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "cube_r2_0",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 215.9999999999997,
+      "source_local_dimensions": [
+        4.0,
+        6.0,
+        18.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_1",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 2898.0,
+      "source_local_dimensions": [
+        18.0,
+        14.0,
+        23.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_2",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 2548.0,
+      "source_local_dimensions": [
+        14.0,
+        26.0,
+        14.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_3",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 245.0,
+      "source_local_dimensions": [
+        7.0,
+        7.0,
+        10.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_4",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 245.0,
+      "source_local_dimensions": [
+        7.0,
+        7.0,
+        10.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_6",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 80.0,
+      "source_local_dimensions": [
+        4.0,
+        4.0,
+        10.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_7",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 80.0,
+      "source_local_dimensions": [
+        4.0,
+        4.0,
+        10.0
+      ]
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_8",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 20.0,
+      "source_local_dimensions": [
+        5.0,
+        2.0,
+        4.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "base_0",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 1452.0,
+      "source_local_dimensions": [
+        22.0,
+        6.0,
+        22.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "base_1",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 3072.0,
+      "source_local_dimensions": [
+        32.0,
+        6.0,
+        32.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "yaw_0",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 648.0,
+      "source_local_dimensions": [
+        4.0,
+        18.0,
+        18.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "yaw_1",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 648.0,
+      "source_local_dimensions": [
+        4.0,
+        18.0,
+        18.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "cube_r1_0",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 215.99999999999974,
+      "source_local_dimensions": [
+        4.0,
+        6.0,
+        18.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "cube_r2_0",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 215.9999999999997,
+      "source_local_dimensions": [
+        4.0,
+        6.0,
+        18.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_0",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 150.0,
+      "source_local_dimensions": [
+        10.0,
+        10.0,
+        3.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_1",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 2898.0,
+      "source_local_dimensions": [
+        18.0,
+        14.0,
+        23.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_2",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 2548.0,
+      "source_local_dimensions": [
+        14.0,
+        26.0,
+        14.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_3",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 245.0,
+      "source_local_dimensions": [
+        7.0,
+        7.0,
+        10.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_4",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 245.0,
+      "source_local_dimensions": [
+        7.0,
+        7.0,
+        10.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_5",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 277.2479999999998,
+      "source_local_dimensions": [
+        7.0,
+        7.0,
+        9.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_6",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 80.0,
+      "source_local_dimensions": [
+        4.0,
+        4.0,
+        10.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_7",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 80.0,
+      "source_local_dimensions": [
+        4.0,
+        4.0,
+        10.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_8",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 20.0,
+      "source_local_dimensions": [
+        5.0,
+        2.0,
+        4.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_0",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 19.99999999999993,
+      "source_local_dimensions": [
+        3.0,
+        3.0,
+        11.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_1",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 19.99999999999993,
+      "source_local_dimensions": [
+        3.0,
+        3.0,
+        11.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_2",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 19.999999999999925,
+      "source_local_dimensions": [
+        3.0,
+        3.0,
+        11.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_3",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 19.999999999999925,
+      "source_local_dimensions": [
+        3.0,
+        3.0,
+        11.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_4",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 25.0,
+      "source_local_dimensions": [
+        7.0,
+        7.0,
+        4.0
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_5",
+      "vertex_max_abs_error": 0.0,
+      "faces": 6,
+      "min_outward_dot": 72.0,
+      "source_local_dimensions": [
+        7.0,
+        7.0,
+        5.0
+      ]
+    }
+  ],
+  "glb_cubes": [
+    {
+      "asset": "searam",
+      "cube": "base_0",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam",
+      "cube": "base_1",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam",
+      "cube": "cube_r1_0",
+      "triangles": 12,
+      "max_position_error_blocks": 2.6645305739592118e-08,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 1.2986753112897986e-06
+    },
+    {
+      "asset": "searam",
+      "cube": "cube_r2_0",
+      "triangles": 12,
+      "max_position_error_blocks": 2.8669574936301956e-08,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 1.2986753112897986e-06
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_1",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_3",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_4",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam",
+      "cube": "yaw_0",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam",
+      "cube": "yaw_1",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_2",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_6",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_7",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam",
+      "cube": "pitch_8",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "base_0",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "base_1",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "cube_r1_0",
+      "triangles": 12,
+      "max_position_error_blocks": 2.6645305739592118e-08,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 1.2986753112897986e-06
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "cube_r2_0",
+      "triangles": 12,
+      "max_position_error_blocks": 2.8669574936301956e-08,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 1.2986753112897986e-06
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "yaw_0",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "yaw_1",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_0",
+      "triangles": 12,
+      "max_position_error_blocks": 4.768371586472142e-08,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_1",
+      "triangles": 12,
+      "max_position_error_blocks": 4.768371586472142e-08,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_2",
+      "triangles": 12,
+      "max_position_error_blocks": 4.768371586472142e-08,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_3",
+      "triangles": 12,
+      "max_position_error_blocks": 4.768371586472142e-08,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_4",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "gun_5",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_0",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_1",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_2",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_3",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_4",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_5",
+      "triangles": 12,
+      "max_position_error_blocks": 4.768371586472142e-08,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_6",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_7",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "source_ciws",
+      "cube": "pitch_8",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "base_0",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "base_1",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "cube_r1_0",
+      "triangles": 12,
+      "max_position_error_blocks": 2.6645305739592118e-08,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 1.2986753112897986e-06
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "cube_r2_0",
+      "triangles": 12,
+      "max_position_error_blocks": 2.8669574936301956e-08,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 1.2986753112897986e-06
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "pitch_1",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "pitch_3",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "pitch_4",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "yaw_0",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "yaw_1",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "pitch_2",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "pitch_6",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "pitch_7",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    },
+    {
+      "asset": "searam_aim_demo",
+      "cube": "pitch_8",
+      "triangles": 12,
+      "max_position_error_blocks": 0,
+      "max_uv_error_normalized": 0,
+      "max_normal_error": 0
+    }
+  ],
+  "glb_embedded_textures": [
+    {
+      "asset": "searam",
+      "image": "bread_ciws_glow",
+      "byte_identical": true,
+      "pixel_identical": true,
+      "dimensions": [
+        256,
+        256
+      ]
+    },
+    {
+      "asset": "searam",
+      "image": "bread_ciws",
+      "byte_identical": true,
+      "pixel_identical": true,
+      "dimensions": [
+        256,
+        256
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "image": "bread_ciws_glow",
+      "byte_identical": true,
+      "pixel_identical": true,
+      "dimensions": [
+        256,
+        256
+      ]
+    },
+    {
+      "asset": "source_ciws",
+      "image": "bread_ciws",
+      "byte_identical": true,
+      "pixel_identical": true,
+      "dimensions": [
+        256,
+        256
+      ]
+    },
+    {
+      "asset": "searam_aim_demo",
+      "image": "bread_ciws_glow",
+      "byte_identical": true,
+      "pixel_identical": true,
+      "dimensions": [
+        256,
+        256
+      ]
+    },
+    {
+      "asset": "searam_aim_demo",
+      "image": "bread_ciws",
+      "byte_identical": true,
+      "pixel_identical": true,
+      "dimensions": [
+        256,
+        256
+      ]
+    }
+  ],
+  "limitations": [
+    "Mesh objects bake original local transforms into their vertices; this audit verifies neutral world-space position, orientation, dimensions and UVs. The new radar/yaw grouping intentionally changes source pitch animation behavior.",
+    "No .blend existed at audit start; GLB is the actual exported Blender mesh evidence.",
+    "Java numeric literals parsed as Python doubles; GLB errors tolerate float32 export quantization.",
+    "Minecraft ModelPart.Cube topology is independently specified from its standard constructor; no network fetch or original build script execution."
+  ]
+}
