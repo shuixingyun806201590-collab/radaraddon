@@ -16,7 +16,7 @@ ART-INT-2 (docs/ai/tasks/2026-11-05-art-int2.md): heavy marks from docs/ai/asset
 (240/540/870KG, art frame as mk82, nose -X). Each: textures {block,sam}/kgNNN_bomb.png (asset png as is), item OBJ, SamModels
 falling mesh, and the loaded single pylon kgNNN_bomb_rack = single_empty.obj (rack texture) + the bomb (its own texture,
 second material) lowered by (heavy lug bridge top - mk82 lug bridge top) so the lugs sit in the same rail notches as the
-110KG round. No compact bay for these marks (asset README: the 2x2x2 bay holds 0.5-scale rounds only).
+110KG round. The final import_large_kg_bay step supplies full-size 4x5x6 bays for all marks; compact generation below is legacy intermediate input.
 
 Bay motion is the asset's own rig (build_compact.py): pins +0.06 Z in 0.18 s, rail group slides 0.32 to its wall,
 arms scale Z to (0.96-0.48-0.32)/0.48 about the wall plane. Run: python tools/ai/import_kg_bombs.py
@@ -25,6 +25,7 @@ from pathlib import Path
 import json
 import re
 import shutil
+from polygon_triangles import triangles
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "docs/ai/assets"
@@ -83,8 +84,9 @@ def write_forge_obj(name, folder, src, tex, transform, centre=False):
     out += ["vt %.7f %.7f" % (u, 1 - v) for u, v in vts]
     for g, faces in groups.items():
         out.append("g " + g)
-        for f in faces:
-            out.append("f " + " ".join(f"{i + 1}/{t + 1}" for i, t in f))
+        for face in faces:
+            for tri in triangles([vs[i] for i, _ in face]):
+                out.append("f " + " ".join(f"{face[k][0] + 1}/{face[k][1] + 1}" for k in tri))
     d = RES / "models" / folder
     d.mkdir(parents=True, exist_ok=True)
     (d / f"{name}.obj").write_text("\n".join(out) + "\n", encoding="utf-8")
@@ -121,7 +123,7 @@ def quads(vs, vts, faces, f):
     for face in faces:
         pts = [f(vs[i]) for i, _ in face]
         uvs = [(vts[t][0], 1 - vts[t][1]) if t is not None else (0., 0.) for _, t in face]
-        tris = [tuple(range(len(face)))] if len(face) == 4 else [(0, k, k + 1) for k in range(1, len(face) - 1)]
+        tris = triangles(pts)
         for tri in tris:
             a, b, c = pts[tri[0]], pts[tri[1]], pts[tri[2]]
             u = [b[k] - a[k] for k in range(3)]
@@ -177,8 +179,9 @@ def write_loaded_pylon(name, bomb_src, bomb_tex):
         out += ["vt %.7f %.7f" % (u, 1 - v) for u, v in vts]
         for g, faces in groups.items():
             out.append("g " + prefix + g)
-            for f in faces:
-                out.append("f " + " ".join(f"{i + 1 + vbase}/{t + 1 + tbase}" for i, t in f))
+            for face in faces:
+                for tri in triangles([vs[i] for i, _ in face]):
+                    out.append("f " + " ".join(f"{face[k][0] + 1 + vbase}/{face[k][1] + 1 + tbase}" for k in tri))
         vbase += len(vs)
         tbase += len(vts)
     d = RES / "models/block"
@@ -263,6 +266,8 @@ def main():
     ay = bomb_mesh()
     bay_mesh()
     heavy_marks()
+    from import_large_kg_bay import main as large_bay
+    large_bay()
     print("kg bombs imported; bomb axis_y=%.5f" % ay)
 
 

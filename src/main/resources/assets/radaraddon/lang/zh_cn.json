@@ -2575,12 +2575,12 @@
   "item.radaraddon.kg_bomb_rack": "航弹挂架",
   "block.radaraddon.kg_bomb_rack": "航弹挂架",
   "block.radaraddon.kg110_bomb_rack": "航弹挂架（110KG）",
-  "item.radaraddon.kg110_bomb_bay": "紧凑弹舱挂架（6×110KG）",
-  "block.radaraddon.kg110_bomb_bay": "紧凑弹舱挂架（6×110KG）",
+  "item.radaraddon.kg110_bomb_bay": "大型六发弹舱（110/240/540/870KG）",
+  "block.radaraddon.kg110_bomb_bay": "大型六发弹舱（110/240/540/870KG）",
   "entity.radaraddon.kg110_bomb": "110KG 航弹",
   "entity.radaraddon.kg110_bomb_compact": "110KG 航弹",
   "item.radaraddon.kg_bomb.stats": "TNT 当量 %s kg · 爆炸威力 %s",
-  "item.radaraddon.kg_bomb.load": "右键空航弹挂架或紧凑弹舱挂架装填",
+  "item.radaraddon.kg_bomb.load": "手持航弹右键装填单挂架或大型六发弹舱",
   "item.radaraddon.kg240_bomb": "240KG 航弹",
   "block.radaraddon.kg240_bomb_rack": "航弹挂架（240KG）",
   "entity.radaraddon.kg240_bomb": "240KG 航弹",
@@ -2595,5 +2595,9 @@
   "item.radaraddon.rim7_sea_sparrow": "中型反导导弹（海麻雀）",
   "entity.radaraddon.rim7_portableantimissilemissile": "海麻雀",
   "block.radaraddon.searam": "海拉姆近程反导系统",
-  "block.radaraddon.searam.tooltip": "装便携反导弹（11 发，右键 / 漏斗 / 机械臂，侧面或底部进弹；比较器读弹数）。空手右键开面板选模式：自动（无交战站接管时自主拦截，过 IFF）/ ECS / 红石 / 关闭。"
+  "block.radaraddon.searam.tooltip": "装便携反导弹（11 发，右键 / 漏斗 / 机械臂，侧面或底部进弹；比较器读弹数）。空手右键开面板选模式：自动（无交战站接管时自主拦截，过 IFF）/ ECS / 红石 / 关闭。",
+  "message.radaraddon.kg_bay_space": "弹舱需要宽4×高5×长6格的完整空间，请移开障碍或重新放置。",
+  "message.radaraddon.kg_bay_full": "弹舱已装满（6/6）。",
+  "message.radaraddon.kg_bay_type": "请先投空弹舱，再更换弹种。",
+  "message.radaraddon.kg_bay_load": "手持110/240/540/870KG航弹右键装填；同舱同弹种，最多6发。"
 }

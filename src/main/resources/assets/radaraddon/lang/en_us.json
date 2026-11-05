@@ -2513,12 +2513,12 @@
   "item.radaraddon.kg_bomb_rack": "Bomb Pylon",
   "block.radaraddon.kg_bomb_rack": "Bomb Pylon",
   "block.radaraddon.kg110_bomb_rack": "Bomb Pylon (110KG)",
-  "item.radaraddon.kg110_bomb_bay": "Compact Bomb Bay (6 × 110KG)",
-  "block.radaraddon.kg110_bomb_bay": "Compact Bomb Bay (6 × 110KG)",
+  "item.radaraddon.kg110_bomb_bay": "Large six-round bomb bay (110/240/540/870KG)",
+  "block.radaraddon.kg110_bomb_bay": "Large six-round bomb bay (110/240/540/870KG)",
   "entity.radaraddon.kg110_bomb": "110KG Bomb",
   "entity.radaraddon.kg110_bomb_compact": "110KG Bomb",
   "item.radaraddon.kg_bomb.stats": "%s kg TNT equivalent · blast power %s",
-  "item.radaraddon.kg_bomb.load": "Right-click an empty bomb pylon or a compact bomb bay to load",
+  "item.radaraddon.kg_bomb.load": "Right-click a pylon or large six-round bay with the bomb to load",
   "item.radaraddon.kg240_bomb": "240KG Bomb",
   "block.radaraddon.kg240_bomb_rack": "Bomb Pylon (240KG)",
   "entity.radaraddon.kg240_bomb": "240KG Bomb",
@@ -2533,5 +2533,9 @@
   "item.radaraddon.rim7_sea_sparrow": "Sea Sparrow (Medium Anti-Missile)",
   "entity.radaraddon.rim7_portableantimissilemissile": "Sea Sparrow",
   "block.radaraddon.searam": "SeaRAM Close-In Anti-Missile System",
-  "block.radaraddon.searam.tooltip": "Loads portable anti-missile rounds (11; right-click, hopper or Create feed from the sides / bottom; comparator reads the rounds). Empty-hand right-click opens the panel: Auto (own IFF-checked intercepts unless an ECS station holds it) / ECS / Redstone / Off."
+  "block.radaraddon.searam.tooltip": "Loads portable anti-missile rounds (11; right-click, hopper or Create feed from the sides / bottom; comparator reads the rounds). Empty-hand right-click opens the panel: Auto (own IFF-checked intercepts unless an ECS station holds it) / ECS / Redstone / Off.",
+  "message.radaraddon.kg_bay_space": "Bay needs 4 wide x 5 high x 6 long clear blocks. Clear obstacles or replace it.",
+  "message.radaraddon.kg_bay_full": "Bomb bay full (6/6).",
+  "message.radaraddon.kg_bay_type": "Empty the bay before changing bomb type.",
+  "message.radaraddon.kg_bay_load": "Right-click with a 110/240/540/870KG bomb; up to six rounds of one type."
 }

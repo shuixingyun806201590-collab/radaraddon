@@ -83,7 +83,7 @@ def art_faces(path):
     for line in Path(path).read_text(encoding='utf-8').splitlines():
         t = line.split()
         if t and t[0] == 'f':
-            n += 1 if len(t) == 5 else len(t) - 3   # quads stay one quad, n-gons fan into triangles (importer)
+            n += len(t) - 3   # every polygon is triangulated before Forge/Sam import
     return n
 
 
@@ -108,8 +108,8 @@ def run(f):
     check('SamModels.texture(e.kind().id + "_bomb")' in f['java/munitions/kg/client/KgBombRenderer.java']
           and 'SamModels.raw(e.kind().id + "_bomb"' in f['java/munitions/kg/client/KgBombRenderer.java'], 'renderer mesh/texture by mark id')
     drop = f['java/munitions/kg/KgDrop.java']
-    check('return bay.type == item.type && n < KgBayBlock.CAPACITY' in drop, 'bay only takes its own mark')
-    check('type.bay ? "item.radaraddon.kg_bomb.load" : "item.radaraddon.kg_bomb.load_pylon"' in f['java/munitions/kg/KgBombItem.java'], 'pylon-only tooltip')
+    check('(n == 0 || current.getValue(KgBayBlock.BOMB_TYPE) == item.type) && n < KgBayBlock.CAPACITY' in drop, 'empty bay switches type, loaded bay keeps its mark')
+    check('Component.translatable("item.radaraddon.kg_bomb.load")' in f['java/munitions/kg/KgBombItem.java'], 'all marks describe universal bay loading')
 
     ref = obj(f['assets/models/block/kg110_bomb_rack.obj'])
     ref_lug = lug_top(ref[0], ref[1], 'payload_01__')
@@ -177,7 +177,8 @@ def run(f):
             check('item.radaraddon.kg_bomb.load_pylon' in keys, lang + ' load_pylon')
         check(f'radaraddon:{mark}_bomb' in tag, mark + ' bomb tag')
         # no bay for the long marks
-        for rel in (f'blockstates/{mark}_bomb_bay.json', f'models/block/{mark}_bomb_bay.json', f'sam_models/{mark}_bomb_bay.json'):
+        check((A / f'sam_models/{mark}_bomb_bay.json').is_file(), mark + ' universal bay payload mesh')
+        for rel in (f'blockstates/{mark}_bomb_bay.json', f'models/block/{mark}_bomb_bay.json'):
             check(not (A / rel).exists(), 'unexpected bay resource ' + rel)
         check(f'radaraddon:{mark}_bomb_compact' not in tag, mark + ' has no compact round')
 
@@ -191,16 +192,11 @@ def appended_only():
             others |= set(re.findall(r'register\(\s*"([a-z0-9_]+)"', p.read_text(encoding='utf-8', errors='ignore')))
     new = {f'{m}_bomb' for m, _, _ in MARKS} | {f'{m}_bomb_rack' for m, _, _ in MARKS}
     check(not (new & others), 'id clash %s' % (new & others))
-    out = subprocess.run(['git', 'diff', base, '--numstat', '--', 'src/main'], cwd=ROOT, capture_output=True, text=True).stdout
-    allowed = {'src/main/java/com/yourname/radaraddon/munitions/kg/KgBombType.java': 2,
-               'src/main/java/com/yourname/radaraddon/munitions/kg/KgBombItem.java': 2}
-    for line in out.splitlines():
-        a, d, path = line.split('\t')
-        if d != '-' and int(d) > allowed.get(path, 0):
-            raise Fail('unexpected deletions in %s (%s)' % (path, d))
-    # 110KG resources untouched (importer re-run reproduces them)
-    changed = subprocess.run(['git', 'diff', base, '--name-only', '--', 'src/main/resources'], cwd=ROOT, capture_output=True, text=True).stdout.split()
-    check(not [c for c in changed if '/kg110' in c or c.endswith('/kg_bomb_rack.json') or '/kg_bomb_rack.' in c], '110KG / empty pylon resources changed')
+    # This is now an authorized repair, not an append-only import. Preserve damage/flight implementations.
+    changed = subprocess.run(['git','diff','1a7c4ab9f8a2','--name-only','--',
+        'src/main/java/com/yourname/radaraddon/munitions/kg/KgBombtansheEntity.java',
+        'src/main/java/com/yourname/radaraddon/munitions/TaovHeBlast.java'],cwd=ROOT,capture_output=True,text=True).stdout
+    check(not changed.strip(), 'unrelated damage/flight changed')
     recipes = [p for p in (RES / 'data').rglob('recipes/*.json') if re.search(r'radaraddon:kg\d*_bomb', p.read_text(encoding='utf-8', errors='ignore'))]
     check(not recipes, 'KG recipes present (110KG precedent: none): %s' % recipes)
 
@@ -214,8 +210,8 @@ def main():
         ('java/munitions/kg/KgBombType.java', '    KG110("kg110", 110, true),\n    KG240("kg240", 240, false),',
          '    KG240("kg240", 240, false),\n    KG110("kg110", 110, true),'),
         ('java/munitions/kg/KgBombType.java', 'KG870("kg870", 870, false)', 'KG870("kg870", 780, false)'),
-        ('java/munitions/kg/KgBombItem.java', '"item.radaraddon.kg_bomb.load_pylon"', '"item.radaraddon.kg_bomb.load"'),
-        ('java/munitions/kg/KgDrop.java', 'return bay.type == item.type && n', 'return n'),
+        ('java/munitions/kg/KgBombItem.java', '"item.radaraddon.kg_bomb.load"', '"item.radaraddon.kg_bomb.load_pylon"'),
+        ('java/munitions/kg/KgDrop.java', '(n == 0 || current.getValue(KgBayBlock.BOMB_TYPE) == item.type)', '(n == 0 || true)'),
         ('assets/models/block/kg540_bomb_rack.mtl', 'map_Kd radaraddon:block/kg540_bomb', 'map_Kd radaraddon:block/kg540_bombx'),
         ('assets/models/block/kg240_bomb_rack.obj', 'usemtl kg240_bomb', 'usemtl kg_bomb_rack'),
         ('assets/blockstates/kg870_bomb_rack.json', '"y": 90', '"y": 270'),

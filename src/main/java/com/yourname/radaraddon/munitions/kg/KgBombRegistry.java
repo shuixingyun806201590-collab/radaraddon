@@ -49,6 +49,8 @@ public final class KgBombRegistry {
         }
     }
 
+    public static final RegistryObject<Block> BAY_PART = BLOCKS.register("kg_bomb_bay_part", KgBayPartBlock::new);
+
     /** Same tracking as the bread bombtanshe (range 512, interval 1, velocity updates). */
     private static RegistryObject<EntityType<KgBombtansheEntity>> entity(String id) {
         return ENTITY_TYPES.register(id, () -> EntityType.Builder.<KgBombtansheEntity>of(KgBombtansheEntity::new, MobCategory.MISC)

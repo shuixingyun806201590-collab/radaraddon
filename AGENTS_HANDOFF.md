@@ -5,7 +5,7 @@
 
 ## 当前任务与范围
 - HA-3/发布 / GPT：EW0.1.5.4@1a7c4ab9/ECD8E0DB已覆盖海猴，旧包备份；构建/封存/CRC及僚机115断言过；[记录](docs/ai/deploy-log.md)，游戏待验、专服未同步。
-- HELI-IRCM / GPT：[卡](docs/ai/tasks/2026-11-05-heli-ircm-int.md)已合，待验。
+- GPT：[吊舱](docs/ai/tasks/2026-11-05-heli-ircm-int.md)/[六发舱](docs/ai/tasks/2026-11-05-model-fit.md)已合待验。
 - 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
 - 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
@@ -28,7 +28,7 @@
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - 履带 / Claude：[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)已合整合线，编译/实机待验。
-- GV 地面AI / Claude：GV-8–17/[18](docs/ai/tasks/2026-11-04-gv18-aggression.md)（含GV-10/11；16动AiCombatMass）已合整合线，实机待验。
+- GV 地面AI / Claude：GV-8–17/[18](docs/ai/tasks/2026-11-04-gv18-aggression.md)已合，实机待验。
 - 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机 BOOM-1/2/[3](docs/ai/tasks/2026-11-03-crane-hook.md)、[KD-1](docs/ai/tasks/2026-11-03-kinetic-drive.md)、[LIFT-1–3](docs/ai/tasks/2026-11-03-crane-lift.md)、城镇 CITY-6–[15](docs/ai/tasks/2026-11-03-city15-interiors-trees.md)+RD-7 已合整合线（ext13、event1），编译待验；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md)选A：RIG-0–6+P已合，编译/实机待验
 - RADIO / Claude：R6-6/7 已合；[R6](docs/ai/tasks/2026-11-05-r6-ai-wingman-support.md)
 - 共享变更先核对。

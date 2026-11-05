@@ -3,6 +3,7 @@ package com.yourname.radaraddon.bread.cannon;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
@@ -57,19 +58,30 @@ public final class RackLoadMap {
 	 * 火箭弹仍由 {@link RocketpodOps#reload} 处理。
 	 */
 	public static boolean tryPlayerReload(LevelAccessor world, BlockPos pos, @Nullable Player player) {
+		return tryPlayerReload(world, pos, player, InteractionHand.MAIN_HAND);
+	}
+
+	public static boolean tryPlayerReload(LevelAccessor world, BlockPos pos, @Nullable Player player, InteractionHand hand) {
 		if (world == null || pos == null || player == null) {
 			return false;
 		}
-		ItemStack held = player.getMainHandItem();
+        if (!(world instanceof Level live) || !com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(live)) return false;
+		ItemStack held = player.getItemInHand(hand);
 		if (held.isEmpty() || RocketpodOps.isRocketAmmo(held)) {
 			return false;
 		}
 		BlockState cur = world.getBlockState(pos);
 		BlockState next = nextLoaded(cur, held);
-		if (next == null || next.getBlock() == cur.getBlock()) {
+		if (next == null || next.equals(cur)) {
 			return false;
 		}
-		RackStateSwap.setKeepingData(world, pos, next);
+		if (world instanceof Level client && client.isClientSide()) return true;
+        if (next.getBlock() == cur.getBlock()) {
+            if (!world.setBlock(pos, next, 3)) return false;
+        } else {
+            RackStateSwap.setKeepingData(world, pos, next);
+            if (!world.getBlockState(pos).equals(next)) return false;
+        }
 		if (world instanceof Level level) {
 			var sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("block.candle.place"));
 			if (sound != null) {
