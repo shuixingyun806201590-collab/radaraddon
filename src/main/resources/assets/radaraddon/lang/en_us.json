@@ -2589,5 +2589,7 @@
   "subtitles.radaraddon.light_lance_impact": "Beam scorches",
   "subtitles.radaraddon.light_lance_overload": "Light lance overload alarm",
   "subtitles.radaraddon.light_lance_ready": "Light lance ready",
-  "subtitles.radaraddon.light_lance_vent": "Light lance vents heat"
+  "subtitles.radaraddon.light_lance_vent": "Light lance vents heat",
+  "block.radaraddon.beam_pd": "Small Beam Point-Defence Turret",
+  "block.radaraddon.beam_pd.tooltip": "FE only (any face, 6000 FE/s while lasing), no ammunition. About 600 blocks: a held beam builds damage on incoming missiles / bombs / shells, a little below the CIWS; clear 100% / rain 50% / thunderstorm 25%. IFF-checked. Right-click: Auto+ECS / ECS only / Redstone only / Hold fire; optional \"also burn mobs\" (hostile only)."
 }

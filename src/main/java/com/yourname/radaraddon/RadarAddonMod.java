@@ -2154,6 +2154,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.munitions.heavy.HeavyBombRegistry.register(bus);
       com.yourname.radaraddon.munitions.kg.KgBombRegistry.register(bus);
       com.yourname.radaraddon.antimissile.AmRegistry.register(bus);
+      com.yourname.radaraddon.beampd.BeamPdRegistry.register(bus);
       com.yourname.radaraddon.bombsight.NordenSightRegistry.register(bus); // NB-1 Norden bombsight
       ModParticles.PARTICLE_TYPES.register(bus);
       ModSounds.SOUND_EVENTS.register(bus);

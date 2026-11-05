@@ -109,6 +109,15 @@ stub("com.yourname.radaraddon.antimissile.SeaRamBlockEntity", '''public class Se
  public SeaRamMode mode(){return mode;}public boolean ecsAccepts(){return SeaRamControl.ecsAccepts(mode);}public void notifyEcs(net.minecraft.core.BlockPos c){if(ecsAccepts()&&c!=null)lease=c;}
  public void releaseEcs(net.minecraft.core.BlockPos c){if(lease==null||c==null||lease.equals(c))lease=null;}
  public net.minecraft.world.entity.Entity fireAt(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity t,int src){shots++;lastSource=src;var e=new net.minecraft.world.entity.Entity();e.id=77;return e;} }''')
+# LZ-1: beam point-defence turret API as in beampd/BeamPdBlockEntity.java (BeamPdTuning compiled for real).
+stub("com.yourname.radaraddon.beampd.BeamPdBlockEntity", '''public class BeamPdBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {public int orders,fe=120000;public com.yourname.radaraddon.antimissile.SeaRamMode mode=com.yourname.radaraddon.antimissile.SeaRamMode.AUTO;
+ public net.minecraft.core.BlockPos lease;public java.util.UUID target;public boolean refuse;
+ public BeamPdBlockEntity(net.minecraft.core.BlockPos p,net.minecraft.world.level.Level l){super(p,l);}
+ public int energy(){return fe;}public float yaw(){return 0f;}public int phase(){return target!=null?3:0;}public double weather(){return 1.0;}public java.util.UUID target(){return target;}
+ public com.yourname.radaraddon.antimissile.SeaRamMode mode(){return mode;}public boolean ecsAccepts(){return com.yourname.radaraddon.antimissile.SeaRamControl.ecsAccepts(mode);}
+ public void notifyEcs(net.minecraft.core.BlockPos c){if(ecsAccepts()&&c!=null)lease=c;}public void releaseEcs(net.minecraft.core.BlockPos c){if(lease==null||c==null||lease.equals(c)){lease=null;target=null;}}
+ public boolean ecsBusy(){return target!=null;}
+ public boolean ecsEngage(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity t){if(refuse||!ecsAccepts())return false;orders++;target=java.util.UUID.randomUUID();return true;} }''')
 stub("com.yourname.radaraddon.world.ExistingBlockEntities", "public class ExistingBlockEntities {public static net.minecraft.world.level.block.entity.BlockEntity get(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.bes.get(p);}public static net.minecraft.world.level.block.entity.BlockEntity sensorFor(net.minecraft.server.level.ServerPlayer p,net.minecraft.core.BlockPos b){return null;}}")
 stub("com.yourname.radaraddon.radar.ScanContext", '''public class ScanContext {public net.minecraft.world.phys.Vec3 origin=new net.minecraft.world.phys.Vec3(0,70,0);public double maxRange=2000;
  public boolean inSector(net.minecraft.world.phys.Vec3 p){return true;}public static long ownShipId(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){return 0;}}''')
@@ -124,7 +133,7 @@ stub("com.yourname.radaraddon.network.NetworkGuards", "public class NetworkGuard
 stub("com.yourname.radaraddon.network.SafeClientDispatch", "public class SafeClientDispatch {public static void run(String h,String m,Class<?> c,Object o){}}")
 
 REAL_ECS2 = ["EcsThreatProbes", "EcsShooter", "EcsVlsShooter", "EcsFleetShooter", "EcsCiwsShooter", "EcsRcwsShooter",
-             "EcsAmFleetShooter", "EcsSeaRamShooter", "EcsAmMounts",
+             "EcsAmFleetShooter", "EcsSeaRamShooter", "EcsBeamPdShooter", "EcsAmMounts",
              "EcsArmory", "EcsArmoryCache", "EcsLiveWorld", "EcsAirContacts", "EcsAntennaScan", "Ecs2Network",
              "Ecs2CommandPacket", "Ecs2FramePacket", "Ecs2HudPacket"]
 
@@ -189,7 +198,8 @@ def tree():
         t.add(k, v)
     for rel in ["aps/ApsMode.java", "aps/ApsThreatHint.java", "aps/ApsCellStatus.java", "aps/EcsRadarMemory.java",
                 "aps/EcsRadarContact.java", "rcws/RcwsBallistics.java", "rcws/GunPodBallistics.java",
-                "antimissile/SeaRamControl.java", "antimissile/SeaRamMode.java", "antimissile/SeaRamGeometry.java"]:
+                "antimissile/SeaRamControl.java", "antimissile/SeaRamMode.java", "antimissile/SeaRamGeometry.java",
+                "beampd/BeamPdTuning.java"]:
         t.real(rel)
     import test_ecs2_core as core
     for name in core.PURE + ["EcsHitReceipts"]:

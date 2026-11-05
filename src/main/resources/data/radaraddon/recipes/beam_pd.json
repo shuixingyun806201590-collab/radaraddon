@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GDG",
+    "RCR",
+    "III"
+  ],
+  "key": {
+    "G": { "item": "minecraft:glass" },
+    "D": { "item": "minecraft:diamond" },
+    "R": { "item": "minecraft:redstone_block" },
+    "C": { "item": "minecraft:copper_block" },
+    "I": { "item": "minecraft:iron_block" }
+  },
+  "result": { "item": "radaraddon:beam_pd", "count": 1 }
+}
