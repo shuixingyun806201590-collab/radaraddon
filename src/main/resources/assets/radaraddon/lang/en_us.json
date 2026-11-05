@@ -2513,5 +2513,6 @@
   "entity.radaraddon.kg110_bomb": "110KG Bomb",
   "entity.radaraddon.kg110_bomb_compact": "110KG Bomb",
   "item.radaraddon.kg_bomb.stats": "%s kg TNT equivalent · blast power %s",
-  "item.radaraddon.kg_bomb.load": "Right-click an empty bomb pylon or a compact bomb bay to load"
+  "item.radaraddon.kg_bomb.load": "Right-click an empty bomb pylon or a compact bomb bay to load",
+  "block.radaraddon.sea_sparrow_quad": "Sea Sparrow Quad Launch Box"
 }

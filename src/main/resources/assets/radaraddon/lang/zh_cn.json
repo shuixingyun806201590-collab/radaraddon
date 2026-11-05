@@ -2575,5 +2575,6 @@
   "entity.radaraddon.kg110_bomb": "110KG 航弹",
   "entity.radaraddon.kg110_bomb_compact": "110KG 航弹",
   "item.radaraddon.kg_bomb.stats": "TNT 当量 %s kg · 爆炸威力 %s",
-  "item.radaraddon.kg_bomb.load": "右键空航弹挂架或紧凑弹舱挂架装填"
+  "item.radaraddon.kg_bomb.load": "右键空航弹挂架或紧凑弹舱挂架装填",
+  "block.radaraddon.sea_sparrow_quad": "海麻雀四联装发射箱"
 }

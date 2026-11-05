@@ -18,6 +18,7 @@ public record FleetFootprint(int minX,int minY,int minZ,int maxX,int maxY,int ma
   case SPIKE_BOX,SPIKE_TWIN -> new FleetFootprint(0,0,-1,0,0,1);
   case TERMIT_RACK,TERMIT_BOX -> new FleetFootprint(-1,0,-4,1,3,4);
   case HARPOON_RACK -> new FleetFootprint(0,0,0,0,0,0);
+  case SEA_SPARROW_QUAD -> new FleetFootprint(0,0,-3,1,1,0); // 2 x 2 x 4 box (art 1.664 x 1.640 x 4.187), muzzles north
   default -> throw new IllegalArgumentException("Unknown launcher "+kind);
  };}
  public static BlockPos rotate(BlockPos p,Direction facing){int x=p.getX(),y=p.getY(),z=p.getZ();return switch(facing){case SOUTH->new BlockPos(-x,y,-z);case EAST->new BlockPos(-z,y,x);case WEST->new BlockPos(z,y,-x);default->p;};}
