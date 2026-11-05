@@ -135,11 +135,12 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			lastHeight = Double.NaN;
 			return;
 		}
+		// [rule heightmap] (GV-20: tools/ai/ground_world/WorldClassify ports these rules in this order; test_ground_nav compares the tags)
 		int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
 		int minY = level.getMinBuildHeight();
-		// GV-16: a chain / bars / lantern hanging over the street with the hull's headroom under it is not the ground (town tram wires)
+		// [rule overhang] GV-16: a chain / bars / lantern hanging over the street with the hull's headroom under it is not the ground (town tram wires)
 		top = column.surface(chunk, x, z, top, hullHeight);
-		// GV-16: a built road column whose heightmap top stands over the road by more than the hull (an RD-3 tunnel: the hill over the
+		// [rule tunnel] GV-16: a built road column whose heightmap top stands over the road by more than the hull (an RD-3 tunnel: the hill over the
 		// bore) is driven on the road's pavement when the bore is open there (bridge columns keep their deck)
 		int road = top < minY ? CampaignRoadQuery.NONE : CampaignRoadQuery.builtClass(level, x, z);
 		if (road == CampaignRoadQuery.ROAD) {
@@ -148,6 +149,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 				top = GroundColumnFloor.roadSurface(top, deck, hullHeight, boreOpen(chunk, x, deck - 1, z));
 			}
 		}
+		// [rule empty]
 		if (top < minY) {
 			lastClass = GroundCell.UNKNOWN;
 			lastHeight = Double.NaN;
@@ -155,6 +157,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		}
 		BlockState state = chunk.getBlockState(pos.set(x, top, z));
 		FluidState fluid = state.getFluidState();
+		// [rule fluid]
 		if (!fluid.isEmpty()) {
 			if (fluid.is(FluidTags.LAVA)) {
 				lastClass = GroundCell.LAVA;
@@ -169,11 +172,13 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			lastDepth = top - y;
 			return;
 		}
+		// [rule fire]
 		if (state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE) || state.is(Blocks.MAGMA_BLOCK)) {
 			lastClass = GroundCell.LAVA;
 			lastHeight = top + 1.0;
 			return;
 		}
+		// [rule trunk]
 		if (state.is(BlockTags.LOGS)) {
 			// trunk: the ground is under it
 			int y = top;
@@ -182,9 +187,9 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			lastHeight = y + 1.0;
 			return;
 		}
-		// GV-13: a fence / garden wall / glass the tracks crush (before the overhang and tag rules that would call it SOLID)
+		// [rule crush] GV-13: a fence / garden wall / glass the tracks crush (before the overhang and tag rules that would call it SOLID)
 		if (crushColumn(x, z, top)) return;
-		// what stands above the surface within the hull height
+		// [rule above] what stands above the surface within the hull height
 		for (int dy = 1; dy <= hullHeight; dy++) {
 			BlockState above = chunk.getBlockState(pos.set(x, top + dy, z));
 			if (above.isAir()) continue;
@@ -199,6 +204,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 				return;
 			}
 		}
+		// [rule tags]
 		if (state.is(BlockTags.FENCES) || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.WALLS) || state.is(BlockTags.DOORS)
 				|| state.is(BlockTags.TRAPDOORS) || state.getBlock() instanceof AbstractGlassBlock || state.getBlock() instanceof IronBarsBlock
 				|| state.is(Blocks.POWDER_SNOW) || state.is(Blocks.CACTUS) || state.is(Blocks.BAMBOO)) {
@@ -208,6 +214,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		}
 		VoxelShape shape = state.getCollisionShape(level, pos.set(x, top, z));
 		double surface = shape.isEmpty() ? top + 1.0 : top + shape.max(Direction.Axis.Y);
+		// [rule tall]
 		if (!shape.isEmpty() && shape.max(Direction.Axis.Y) > 1.0) {
 			// anything taller than a block that is not a fence / wall by tag (mod blocks): treat as hard
 			lastClass = GroundCell.SOLID;
@@ -215,17 +222,19 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			return;
 		}
 		lastHeight = surface;
+		// [rule built-road]
 		if (road != CampaignRoadQuery.NONE) {
 			lastClass = GroundCell.ROAD;
-		} else if (state.is(Blocks.DIRT_PATH) || state.is(Blocks.GRAVEL) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE)
+		} else if (/* [rule road-blocks] */ state.is(Blocks.DIRT_PATH) || state.is(Blocks.GRAVEL) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE)
 				|| state.is(BlockTags.STONE_BRICKS) || state.is(Blocks.BRICKS) || state.is(Blocks.SMOOTH_STONE) || state.is(BlockTags.PLANKS)
 				|| state.is(Blocks.STONE_BRICK_SLAB) || state.is(Blocks.COBBLESTONE_SLAB)) {
 			lastClass = GroundCell.ROAD;
-		} else if (state.is(BlockTags.SAND) || state.is(Blocks.SOUL_SAND) || state.is(Blocks.SOUL_SOIL) || state.is(Blocks.MUD)
+		} else if (/* [rule soft-blocks] */ state.is(BlockTags.SAND) || state.is(Blocks.SOUL_SAND) || state.is(Blocks.SOUL_SOIL) || state.is(Blocks.MUD)
 				|| state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.SLIME_BLOCK) || state.is(Blocks.HONEY_BLOCK)
 				|| (state.is(Blocks.SNOW) && shape.max(Direction.Axis.Y) >= 0.5)) {
 			lastClass = GroundCell.SOFT;
 		} else {
+			// [rule open]
 			lastClass = GroundCell.OPEN;
 		}
 	}
