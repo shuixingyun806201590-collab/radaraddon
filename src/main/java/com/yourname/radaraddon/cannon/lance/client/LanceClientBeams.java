@@ -41,7 +41,7 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * LANCE-1 客户端：收包 → 远距光柱（自有 buffer，加色，不依赖实体追踪/目标区块）、音画时序、命中特效、散热白烟。
  * <ul>
- * <li>声：充能 3.5 s → fire_start 一次（4.29 s）→ 接 fire_loop 3.573 s 循环（挂炮口）→ 停火 stop（截断起音/循环）；命中声循环挂命中点；过载每秒一声警报。</li>
+ * <li>声：时序全在 LanceSoundPlan/LanceSoundCue：充能 3.5 s → fire_start 一次（4.29 s）→ 86 tick 后接 fire_loop 3.573 s 循环（挂炮口）→ 停火 stop（截断起音/循环），热量 ≥0.5 再加散热片排气 vent；命中声循环挂命中点；过载每秒一声；冷却完 ready。</li>
  * <li>白烟：面包 whitetrailsmoke_1 原帧（radaraddon 命名空间里的那套），节奏见 LanceSmokeMath（美术 thermal_fx.json）；
  *     预算：每门同时 ≤40 片、全局 ≤96 片，粒子设置“最少”时不出。</li>
  * <li>LANCE-2：BER（LanceModuleRenderer）经 {@link #poseFor} 取动画姿态；收包时把炮体里的光矛 BE 绑到实体 id。</li>
@@ -58,8 +58,6 @@ public final class LanceClientBeams {
     private static final List<Object[]> RIDES = new ArrayList<>();
     private static final LanceAnimPose REST = new LanceAnimPose();
     private static final int EXPIRE_TICKS = 40;
-    /** laser_fire_start.wav 4.2855 s。 */
-    private static final int FIRE_START_TICKS = 86;
     private static final Map<Integer, int[]> SMOKE_RING = new HashMap<>();
     private static int globalSmoke;
     private static final int[] GLOBAL_RING = new int[SMOKE_LIFE];
@@ -106,30 +104,64 @@ public final class LanceClientBeams {
     private static void transitions(ClientLevel level, LanceClientLance l, LancePhase before, LanceStage stageBefore) {
         LancePhase now = l.phase;
         if (now == before) {
-            if (now.beam()) syncImpactLoop(l);
+            syncImpactLoop(l);
             return;
         }
-        if (now == LancePhase.CHARGING) {
-            play(level, l.from, LanceRegistry.SND_CHARGE.get(), 1.5f, 1.0f);
-            l.chargeTick = clientTick;
-        }
-        if (now.beam() && !before.beam()) {
-            l.fireTick = clientTick;
-            // 美术时序：fire_start（4.29 s）只播一次，其尾与 3.573 s 循环自然衔接 → 循环延后 FIRE_START_TICKS 再起。
-            l.fireStart = new LanceLoopSound(LanceRegistry.SND_FIRE_START.get(), 1.5f, 1.0f,
-                    () -> alive(l) && l.phase.beam() ? l.from : null, false);
-            Minecraft.getInstance().getSoundManager().play(l.fireStart);
-            l.fireLoop = new LanceLoopSound(LanceRegistry.SND_FIRE_LOOP.get(), 1.5f, 1.0f,
-                    () -> alive(l) && l.phase.beam() ? l.from : null);
-            Minecraft.getInstance().getSoundManager().playDelayed(l.fireLoop, FIRE_START_TICKS);
-        }
-        if (now.beam()) syncImpactLoop(l);
+        if (now == LancePhase.CHARGING) l.chargeTick = clientTick;
+        if (now.beam() && !before.beam()) l.fireTick = clientTick;
         if (now == LancePhase.OVERLOAD && before != LancePhase.OVERLOAD) l.overloadSince = clientTick;
         if (!now.beam() && before.beam()) {
-            play(level, l.from, LanceRegistry.SND_STOP.get(), 1.5f, 1.0f);
             l.stopSounds();
             l.stopTick = clientTick;
         }
+        for (com.yourname.radaraddon.cannon.lance.LanceSoundCue cue
+                : com.yourname.radaraddon.cannon.lance.LanceSoundPlan.onTransition(before, now, l.heat)) {
+            cue(level, l, cue);
+        }
+        syncImpactLoop(l);
+    }
+
+    /** 按 LanceSoundPlan 放一个声音：循环/起音用跟随声（停火即截断），其余一次性；位置按声源（炮口/命中点/散热片）。 */
+    private static void cue(ClientLevel level, LanceClientLance l, com.yourname.radaraddon.cannon.lance.LanceSoundCue cue) {
+        SoundEvent ev = event(cue);
+        switch (cue) {
+            case FIRE_START -> {
+                l.fireStart = new LanceLoopSound(ev, 1.5f, 1.0f, () -> alive(l) && l.phase.beam() ? l.from : null, false);
+                Minecraft.getInstance().getSoundManager().play(l.fireStart);
+            }
+            case FIRE_LOOP -> {
+                l.fireLoop = new LanceLoopSound(ev, 1.5f, 1.0f, () -> alive(l) && l.phase.beam() ? l.from : null);
+                Minecraft.getInstance().getSoundManager().playDelayed(l.fireLoop, cue.delayTicks);
+            }
+            default -> {
+                if (cue.delayTicks > 0) {
+                    l.pending.add(new long[]{clientTick + cue.delayTicks, cue.ordinal()});
+                } else {
+                    play(level, where(l, cue.emitter), ev, 1.5f, 1.0f);
+                }
+            }
+        }
+    }
+
+    static SoundEvent event(com.yourname.radaraddon.cannon.lance.LanceSoundCue cue) {
+        return switch (cue) {
+            case CHARGE -> LanceRegistry.SND_CHARGE.get();
+            case FIRE_START -> LanceRegistry.SND_FIRE_START.get();
+            case FIRE_LOOP -> LanceRegistry.SND_FIRE_LOOP.get();
+            case IMPACT_LOOP -> LanceRegistry.SND_IMPACT.get();
+            case STOP -> LanceRegistry.SND_STOP.get();
+            case VENT -> LanceRegistry.SND_VENT.get();
+            case READY -> LanceRegistry.SND_READY.get();
+            case OVERLOAD -> LanceRegistry.SND_OVERLOAD.get();
+        };
+    }
+
+    private static Vec3 where(LanceClientLance l, com.yourname.radaraddon.cannon.lance.LanceSoundEmitter e) {
+        return switch (e) {
+            case HIT -> l.to;
+            case RADIATOR -> l.from == null ? null : exhaust(l, 0, true);
+            default -> l.from;
+        };
     }
 
     /** 已组装炮体里的光矛 BE 认领所属实体 id（BER 按它取动画状态）；Create 客户端 contraption 的 BE 都在 presentBlockEntities。 */
@@ -157,11 +189,12 @@ public final class LanceClientBeams {
     }
 
     private static void syncImpactLoop(LanceClientLance l) {
-        if (l.hit && l.impactLoop == null) {
+        boolean want = com.yourname.radaraddon.cannon.lance.LanceSoundPlan.impactLoop(l.phase, l.hit);
+        if (want && l.impactLoop == null) {
             l.impactLoop = new LanceLoopSound(LanceRegistry.SND_IMPACT.get(), 1.5f, 1.0f,
                     () -> alive(l) && l.phase.beam() && l.hit ? l.to : null);
             Minecraft.getInstance().getSoundManager().play(l.impactLoop);
-        } else if (!l.hit && l.impactLoop != null) {
+        } else if (!want && l.impactLoop != null) {
             l.impactLoop.finish();
             l.impactLoop = null;
         }
@@ -209,8 +242,15 @@ public final class LanceClientBeams {
                 SMOKE_RING.remove(l.id);
                 continue;
             }
-            if (l.phase == LancePhase.OVERLOAD && (clientTick - l.overloadSince) % 20 == 0) {
+            if (com.yourname.radaraddon.cannon.lance.LanceSoundPlan.overloadBeep(l.phase, clientTick - l.overloadSince)) {
                 play(level, l.from, LanceRegistry.SND_OVERLOAD.get(), 1.5f, 1.0f);
+            }
+            for (Iterator<long[]> pi = l.pending.iterator(); pi.hasNext(); ) {
+                long[] p = pi.next();
+                if (clientTick < p[0]) continue;
+                pi.remove();
+                com.yourname.radaraddon.cannon.lance.LanceSoundCue c = com.yourname.radaraddon.cannon.lance.LanceSoundCue.values()[(int) p[1]];
+                play(level, where(l, c.emitter), event(c), 1.5f, 1.0f);
             }
             l.heatShown += (l.heat - l.heatShown) * 0.25;
             if (!particles || l.from == null) continue;

@@ -26,6 +26,8 @@ final class LanceClientLance {
     /** 显示用热量：包里 heat 每 10 tick 才更新一次，这里每 tick 追 1/4，散热片红热连续变化。 */
     double heatShown;
     long bindAt = Long.MIN_VALUE;
+    /** 延时一次性声 {到点 tick, LanceSoundCue 序号}。 */
+    final java.util.List<long[]> pending = new java.util.ArrayList<>();
     int smokeSerial;
     LanceLoopSound fireStart;
     LanceLoopSound fireLoop;

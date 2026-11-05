@@ -6,13 +6,13 @@ package com.yourname.radaraddon.cannon.lance;
  */
 public enum LanceStage {
     NONE(0, 0x000000, 0x000000),
-    RED(1, 0xFF3A22, 0xFFB09A),
-    YELLOW(2, 0xFFC832, 0xFFF0B0),
+    RED(1, 0xFF3A22, 0xFFE4DC),
+    YELLOW(2, 0xFFC832, 0xFFF8E4),
     WHITE(3, 0xF4F4FF, 0xFFFFFF),
-    BLUE(4, 0x8FD4FF, 0xE8F8FF);
+    BLUE(4, 0x8FD4FF, 0xF2FBFF);
 
     public final int index;
-    /** 光柱外壳色 / 内芯色（0xRRGGBB）。 */
+    /** 光柱外壳色 / 内芯色（0xRRGGBB）。LANCE-2：按美术演示光束材质“白芯 + 色边”，内芯各阶段都近白，边色随阶段。 */
     public final int shell;
     public final int core;
 

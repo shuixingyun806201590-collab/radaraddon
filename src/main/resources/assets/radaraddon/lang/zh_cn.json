@@ -2649,5 +2649,7 @@
   "subtitles.radaraddon.light_lance_fire_loop": "光矛光束持续",
   "subtitles.radaraddon.light_lance_stop": "光矛停火",
   "subtitles.radaraddon.light_lance_impact": "光束灼烧",
-  "subtitles.radaraddon.light_lance_overload": "光矛过载警报"
+  "subtitles.radaraddon.light_lance_overload": "光矛过载警报",
+  "subtitles.radaraddon.light_lance_ready": "光矛就绪",
+  "subtitles.radaraddon.light_lance_vent": "光矛散热排气"
 }
