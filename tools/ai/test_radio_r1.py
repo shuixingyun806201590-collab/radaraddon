@@ -228,6 +228,10 @@ stub(P + 'network/RadarAddonNetwork', '''public class RadarAddonNetwork {
  public static final RadarAddonNetwork INSTANCE = new RadarAddonNetwork();
  public void send(net.minecraftforge.network.PacketDistributor.PacketTarget t, Object msg) { SENT.add(new Sent(t.who(), msg)); }
 }''')
+stub(P + 'network/RadioNetChannel', '''public class RadioNetChannel {
+ public static final java.util.List<RadarAddonNetwork.Sent> SENT = new java.util.ArrayList<>();
+ public static void sendTo(net.minecraft.server.level.ServerPlayer p, Object msg) { SENT.add(new RadarAddonNetwork.Sent(p, msg)); }
+}''')
 stub(P + 'network/NetworkGuards', '''public class NetworkGuards {
  public static boolean isFiniteVec(double x, double y, double z) { return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z); }
  public static boolean isFiniteVec(net.minecraft.world.phys.Vec3 v) { return v != null && isFiniteVec(v.x, v.y, v.z); }
@@ -305,7 +309,8 @@ REAL = ['radionet/RadioNetOps.java', 'radionet/RadioNetSavedData.java', 'radione
         'radionet/RadioJointMember.java', 'radionet/RadioJointReview.java', 'radionet/TacticalRadioBlockEntity.java',
         'network/RadioNetSyncPacket.java']
 REAL_NEW = ['radionet/RadioNetRules.java', 'radionet/RadioNetView.java', 'radionet/MiluNoGrief.java',
-            'radionet/RadioServerConfig.java', 'radionet/MiluStrikeJob.java', 'client/RadioNetClient.java']
+            'radionet/RadioServerConfig.java', 'radionet/MiluStrikeJob.java', 'client/RadioNetClient.java',
+            'radionet/RadioNetFeed.java', 'radionet/RadioNetFeedSub.java', 'network/RadioNetDeltaPacket.java']
 
 PROBE = r'''
 import com.yourname.radaraddon.*;
@@ -346,7 +351,7 @@ public class RadioProbe {
   try { var d = RadioNetSyncPacket.decode(b); ck(b.readableBytes() == 0, "decoder consumes the whole sync packet"); return d; }
   catch (RuntimeException e) { ck(false, "server sync packet decodes (" + e.getMessage() + ")"); return new RadioNetSyncPacket(null, null, null, null, null, false); }
  }
- static void fresh() { W = new ServerLevel("overworld"); RadarAddonNetwork.SENT.clear(); IffRegistry.CODES.clear(); RadioNetIndex.clearDimension(W.dimension()); W.now += 1000; }
+ static void fresh() { W = new ServerLevel("overworld"); RadarAddonNetwork.SENT.clear(); RadioNetChannel.SENT.clear(); RadioNetFeed.clear(); IffRegistry.CODES.clear(); RadioNetIndex.clearDimension(W.dimension()); W.now += 1000; }
 
  public static void main(String[] a) {
   // ---------------- R1-1 bounded sync, aligned decode
@@ -507,6 +512,49 @@ public class RadioProbe {
   tr.setRemoved();
   ck(!RadioStationPublish.isLiveStation(W, tr.getBlockPos(), 7777) && !RadioStationPublish.isLiveStation(W, new BlockPos(999, 1, 1), 7777), "removed or missing block entity is not a station");
 
+  // ---------------- R2 / D5 incremental net picture for players who used a radio of the net
+  fresh();
+  var R = radio(0, 8888, "R", 0); var Q = radio(50, 9999, "Q", 0);
+  ServerPlayer pf = at("pf", R.getBlockPos()), pw = at("pw", R.getBlockPos()), pq = at("pq", Q.getBlockPos());
+  RadioNetOps.sendSync(pf, R.getBlockPos()); RadioNetOps.sendSync(pq, Q.getBlockPos());
+  ck(RadioNetFeed.subscribedTo(pf.getUUID(), 8888) && RadioNetFeed.subscribedTo(pq.getUUID(), 9999), "full sync subscribes the player to that net");
+  ck(RadioNetFeed.flush(pf) == null, "nothing changed since the full sync: no delta");
+  pf.pos = new Vec3(5000, 64, 5000);   // walks away from every radio
+  RadioNetOps.markAt(pw, R.getBlockPos(), 300, 64, 0, 0);
+  RadioMarkSnap wm = data().marks.get(data().marks.size() - 1);
+  var d1 = RadioNetFeed.flush(pf);
+  ck(d1 != null && !d1.reset && d1.markUps.size() == 1 && d1.markUps.get(0).code == wm.code && d1.stationUps.isEmpty(), "away from the radio, a new net mark arrives as a one-mark delta");
+  ck(RadioNetChannel.SENT.size() == 1 && RadioNetChannel.SENT.get(0).msg() == d1, "delta goes out on radaraddon:radionet");
+  ck(RadioNetFeed.flush(pf) == null, "unchanged picture sends nothing");
+  ck(RadioNetFeed.flush(pq) == null, "other net's subscriber sees nothing of this net");
+  RadioNetOps.unmark(pw, R.getBlockPos(), wm.code);
+  var d2 = RadioNetFeed.flush(pf);
+  ck(d2 != null && d2.markGone.contains(wm.code) && d2.markUps.isEmpty(), "deleted mark arrives as a removal");
+  var R2 = radio(80, 8888, "R2", 0);
+  var d3 = RadioNetFeed.flush(pf);
+  ck(d3 != null && d3.stationUps.size() == 1 && d3.stationUps.get(0).pos.equals(R2.getBlockPos()), "new station of the net arrives");
+  // wire round trip and client apply
+  try {
+  RadioNetOps.markAt(pw, R.getBlockPos(), 310, 64, 0, 0);
+  var d4 = RadioNetFeed.flush(pf);
+  var buf = new FriendlyByteBuf(); RadioNetDeltaPacket.encode(d4, buf); var back4 = RadioNetDeltaPacket.decode(buf);
+  ck(buf.readableBytes() == 0 && back4.iff == 8888 && back4.markUps.size() == 1, "delta round-trips on the wire");
+  com.yourname.radaraddon.client.RadioNetClient.apply(R.getBlockPos(), RadioNetIndex.get(W, R.getBlockPos()), List.of(RadioNetIndex.get(W, R.getBlockPos())), List.of(), List.of());
+  net.minecraft.client.Minecraft.getInstance().level.time = W.now;
+  com.yourname.radaraddon.client.RadioNetClient.applyDelta(back4);
+  ck(com.yourname.radaraddon.client.RadioNetClient.marks.size() == 1 && com.yourname.radaraddon.client.RadioNetClient.marks.get(0).code == back4.markUps.get(0).code, "client applies the delta to its map cache");
+  com.yourname.radaraddon.client.RadioNetClient.applyDelta(new RadioNetDeltaPacket(9999, true, List.of(), List.of(), List.of(), List.of()));
+  ck(com.yourname.radaraddon.client.RadioNetClient.marks.size() == 1, "delta of another net is ignored");
+  com.yourname.radaraddon.client.RadioNetClient.applyDelta(new RadioNetDeltaPacket(8888, false, List.of(), List.of(), List.of(), List.of(back4.markUps.get(0).code)));
+  ck(com.yourname.radaraddon.client.RadioNetClient.marks.isEmpty(), "client removal by mark code");
+  } catch (RuntimeException e) { ck(false, "R2 wire/client section: " + e); }
+  // expiry and logout
+  W.now += RadioNetFeed.SUBSCRIBE_TICKS + 1;
+  RadioNetOps.markAt(pw, R.getBlockPos(), 320, 64, 0, 0);
+  ck(RadioNetFeed.flush(pf) == null && !RadioNetFeed.subscribedTo(pf.getUUID(), 8888), "subscription lapses five minutes after last radio use");
+  RadioNetFeed.forget(pq.getUUID());
+  ck(!RadioNetFeed.subscribedTo(pq.getUUID(), 9999), "logout forgets the subscription");
+
   if (!FAIL.isEmpty()) { System.out.println("FAIL " + FAIL.size() + "/" + n); for (String f : FAIL) System.out.println("  - " + f); System.exit(1); }
   System.out.println("PASS radio_r1 " + n + " assertions");
  }
@@ -575,6 +623,8 @@ if __name__ == '__main__':
     assert code == 1 and 'third station cannot answer' in out and 'no task evicted' in out and 'never forges laser' in out, out[-3000:]
     print('EXPECTED FAILURE [baseline RadioNetOps]: answer rights / eviction / laser forge')
     expect_fail('isLiveStation ignores FCR', mutate('radionet/RadioStationPublish.java', 'if (be instanceof AirborneFcrBlockEntity fcr) return !fcr.isRemoved() && iffOfFcr(sl, fcr) == iff;', ''), 'airborne FCR of the net is a live station')
+    expect_fail('feed resends unchanged', mutate('radionet/RadioNetFeed.java', 'if (old == null || old != h) mUps.add(m);', 'mUps.add(m);'), 'unchanged picture sends nothing')
+    expect_fail('feed never lapses', mutate('radionet/RadioNetFeed.java', '|| now - sub.lastUse > SUBSCRIBE_TICKS', ''), 'subscription lapses')
     expect_fail('MiluNoGrief ignores tag', mutate('radionet/MiluNoGrief.java', 'return e != null && e.getPersistentData().getBoolean(NBT_NOGRIEF);', 'return false;'), 'only tagged Milu rounds are exempt')
     expect_fail('open-call cap off', mutate('radionet/RadioNetRules.java', 'public static final int MAX_OPEN_CALLS_PER_PLAYER = 8;', 'public static final int MAX_OPEN_CALLS_PER_PLAYER = 999;'), 'ninth open call rejected')
     # Wiring contracts for classes not compiled here (MiluStrikeOps, BreadSpreadFields, RadarAddonMod): source checks, not behaviour.
@@ -587,5 +637,7 @@ if __name__ == '__main__':
     assert spread.count('MiluNoGrief.taggedNear(') == 2 and 'if (paintingNoGrief ||' in spread and 'if (!noGrief && st.isAir()' in spread
     mod = (SRC / 'RadarAddonMod.java').read_text(encoding='utf-8')
     assert 'ModConfig.Type.SERVER,\n         com.yourname.radaraddon.radionet.RadioServerConfig.SPEC' in mod
+    assert 'com.yourname.radaraddon.network.RadioNetChannel.register();' in mod, 'radaraddon:radionet channel not registered'
+    assert 'RadioNetFeed.subscribed(player, sl, radio, iff, stations, marks);' in (SRC / 'radionet/RadioNetOps.java').read_text(encoding='utf-8')
     print('CONTRACT OK: Milu window removed, grief gated by server config, spread fields attributed, config registered')
     print('ALL radio_r1 checks done')

@@ -76,4 +76,12 @@
 - 测试：`test_acm_r3_joint_tasks.py` 修替身漂移（补真实 `fleet/FleetRackKinds`），新增 D8 断言（无站点无视距→不通；本网机载火控→通）与 `pre_d8` 反例（`032ced36` 版 `DsJointTasks` 失败）；Linux 下 37 项 + 1 变异 + 3 个修复前反例全按预期。`test_radio_r1.py` 47 项（新增真实 `isLiveStation` 5 项 + 变异"忽略 FCR"）。`test_ds_joint_ops` 的 J7"ARM no cue"为基线既有失败，与本批无关。编译/实机待验。
 - 游戏内（待验）：k 两架同 IFF 的 AI 机只装机载火控（无战术电台）、相距 >200 m 或无视线 → 联合任务仍能互通（集结/护航照常）；拆掉火控后 100 tick 内掉线。
 
+## 11 第四批（R2 / D5：独立通道 + 按网增量 + 5 分钟订阅）
+- **新通道** `radaraddon:radionet` 协议 **1**（`network/RadioNetChannel`，`RadarAddonMod` 通用初始化里注册；构建标识与 `workspace.py` 协议清单加 `radionet=1`）。主通道仍 375 / 251 包，未追加。双端必须同 jar（缺此通道的旧客户端握手被拒，与其他独立通道一致）。
+- **包** `network/RadioNetDeltaPacket`（S2C）：iff、reset、站点 upsert（≤64）/删除键（坐标 asLong）、标记 upsert（≤64）/删除代号；解码读完声明条目，声明 >4096 视为坏包。
+- **服务端** `radionet/RadioNetFeed` + 顶层状态 `RadioNetFeedSub` + 事件 `RadioNetFeedEvents`（每 10 tick 对在线玩家 `flush`；登出/停服清理）。订阅在每次全量同步（`RadioNetOps.send`：开电台、操作、对讲机、电台旁通知）时建立/续期，并以那次全量内容为基准；最近 5 分钟没用过本网电台即失效；换维度失效。差异按指纹（站点按整格坐标/呼号/船；标记按全部字段），无变化不发包。
+- **客户端** `RadioNetClient.applyDelta`：只套用到当前网；按键删除/替换，上限 64；配合第一批的 TTL 裁剪。
+- 测试：`test_radio_r1.py` 61 项；新增反例"无变化也重发""订阅永不过期"均失败；共 11 个反例 + 2 个基线反例。`test_build_identity`（JAVA_HOME 指向替身）6 项通过。编译/实机待验。
+- 游戏内（待验）：l A、B 同网，B 开过电台后走开 >10 格（5 分钟内），A 在电台标点/删点/改兵牌 → B 的世界地图 0.5 s 内出现/消失/变化；B 5 分钟不碰电台后不再更新；m 两个网的玩家互相看不到对方的标点；n 网内站点所在船移动，B 地图上的站点位置跟着动。
+
 ## 8 审查结论（审查者填）
