@@ -1,0 +1,5 @@
+newmtl cluster_3
+Kd 1 1 1
+d 1
+illum 1
+map_Kd cluster_3.png

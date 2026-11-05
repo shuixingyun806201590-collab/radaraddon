@@ -1,0 +1,50 @@
+{
+  "heavy_1": {
+    "elements": 17,
+    "bounds_blocks": [
+      4.05,
+      0.9042,
+      0.7283
+    ],
+    "fins": 4,
+    "lugs": 2,
+    "lug_pitch_blocks": 0.75,
+    "lug_interface_center_y": 1.2400000000000002,
+    "uv_checked": true,
+    "fin_root_and_lug_contact_checked": true,
+    "embedded_texture_matches": true,
+    "GUI_game": "NOT_RUN"
+  },
+  "heavy_2": {
+    "elements": 17,
+    "bounds_blocks": [
+      4.7,
+      1.079,
+      0.898
+    ],
+    "fins": 4,
+    "lugs": 2,
+    "lug_pitch_blocks": 0.75,
+    "lug_interface_center_y": 1.33,
+    "uv_checked": true,
+    "fin_root_and_lug_contact_checked": true,
+    "embedded_texture_matches": true,
+    "GUI_game": "NOT_RUN"
+  },
+  "heavy_3": {
+    "elements": 17,
+    "bounds_blocks": [
+      5.2,
+      1.36,
+      1.16
+    ],
+    "fins": 4,
+    "lugs": 2,
+    "lug_pitch_blocks": 0.75,
+    "lug_interface_center_y": 1.48,
+    "uv_checked": true,
+    "fin_root_and_lug_contact_checked": true,
+    "embedded_texture_matches": true,
+    "GUI_game": "NOT_RUN"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "GUI_game": "NOT_RUN",
+  "models": 3,
+  "embedded_pngs": true,
+  "keyframes_within_clip": true,
+  "effects": "reuse existing Bread FireBomb effects at game integration; not wired in this art task",
+  "custom_effect_assets": false,
+  "media": {
+    "rack_demo/all_500_release.gif": {
+      "frames": 63,
+      "duration_ms": 10300,
+      "all_frames_decoded": true
+    }
+  }
+}

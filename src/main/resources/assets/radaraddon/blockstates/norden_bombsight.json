@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/norden_bombsight" },
+    "facing=east":  { "model": "radaraddon:block/norden_bombsight", "y": 90 },
+    "facing=south": { "model": "radaraddon:block/norden_bombsight", "y": 180 },
+    "facing=west":  { "model": "radaraddon:block/norden_bombsight", "y": 270 }
+  }
+}

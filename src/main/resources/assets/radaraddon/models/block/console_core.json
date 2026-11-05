@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "radaraddon:block/console/core_front",
+    "side": "radaraddon:block/console/core_front",
+    "top": "radaraddon:block/console/panel_face",
+    "particle": "radaraddon:block/console/panel_side"
+  }
+}

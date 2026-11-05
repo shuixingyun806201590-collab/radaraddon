@@ -1,0 +1,73 @@
+{
+  "baseline": "698a09f9",
+  "scope": "production Java with world stand-ins; no game runtime",
+  "mutations": [
+    {
+      "name": "powered-turn",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: turn adds no speed"
+    },
+    {
+      "name": "wrong-glide-ratio",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: glide ratio 6-8"
+    },
+    {
+      "name": "cruise-speed-control-stall",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: Y500 to Y64 reaches 2500, including stationary rack"
+    },
+    {
+      "name": "ignore-target-flag",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: invalid GPS falls back to inertial"
+    },
+    {
+      "name": "unlimited-turn",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: limited lateral turn"
+    },
+    {
+      "name": "folded-has-lift",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: late tracking and deployment gate"
+    },
+    {
+      "name": "ground-overwrite",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: ground stops glide"
+    },
+    {
+      "name": "collision-overwrite",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: collision velocity not overwritten"
+    },
+    {
+      "name": "stale-coordinate",
+      "caught": "Exception in thread \"main\" java.lang.AssertionError: stale rack values without mode ignored"
+    },
+    {
+      "name": "wrong-roll-axis",
+      "caught": "GLTF/SamNode transform mismatch"
+    },
+    {
+      "name": "wrong-hinge",
+      "caught": "GLTF/SamNode transform mismatch"
+    },
+    {
+      "name": "demo-translation",
+      "caught": "GLTF/SamNode transform mismatch"
+    },
+    {
+      "name": "single-color-kit",
+      "caught": "GLTF/SamNode transform mismatch"
+    }
+  ],
+  "java": "RANGE 300 60 2222.088 33.30 73.024\nRANGE 300 105 2316.155 25.65 86.761\nRANGE 300 150 2396.462 25.70 86.739\nRANGE 1000 60 7472.216 101.45 79.701\nRANGE 1000 105 7567.190 89.40 81.205\nRANGE 1000 150 7648.614 89.45 81.203\nRANGE 3000 60 22472.428 289.40 80.477\nRANGE 3000 105 22568.918 277.20 80.480\nRANGE 3000 150 22652.273 277.20 80.480\nGPS 300 105 1200 0 0.000000\nGPS 1000 105 4000 1000 0.000000\nGPS 3000 150 1000 0 0.000000\nGPS 3000 150 5000 0 0.000000\nGPS 3000 150 12000 0 0.000000\nGPS 3000 150 18000 0 0.000000\nLOW_RELEASE FAB3000_UMPK 0 false 2831.578 53.80\nLOW_RELEASE FAB3000_UMPK 0 true 2500.000 49.00\nLOW_RELEASE FAB3000_UMPK 10 false 2946.680 55.55\nLOW_RELEASE FAB3000_UMPK 10 true 2500.000 49.05\nLOW_RELEASE FAB3000_UMPK 20 false 3007.263 54.55\nLOW_RELEASE FAB3000_UMPK 20 true 2500.000 47.20\nLOW_RELEASE FAB3000_UMPK 40 false 3076.174 49.45\nLOW_RELEASE FAB3000_UMPK 40 true 2500.000 41.40\nLOW_RELEASE FAB3000_UMPK 60 false 3131.954 44.05\nLOW_RELEASE FAB3000_UMPK 60 true 2500.000 35.70\nLOW_RELEASE FAB3000_UMPK 80 false 3182.525 39.35\nLOW_RELEASE FAB3000_UMPK 80 true 2500.000 30.95\nLOW_RELEASE FAB3000_UMPK 105 false 3243.040 36.50\nLOW_RELEASE FAB3000_UMPK 105 true 2500.000 27.80\nLOW_RELEASE FAB3000_UMPK 150 false 3334.645 36.65\nLOW_RELEASE FAB3000_UMPK 150 true 2500.000 26.90\nLOW_RELEASE FAB9000_UMPK 0 false 2831.578 53.80\nLOW_RELEASE FAB9000_UMPK 0 true 2500.000 49.00\nLOW_RELEASE FAB9000_UMPK 10 false 2946.680 55.55\nLOW_RELEASE FAB9000_UMPK 10 true 2500.000 49.05\nLOW_RELEASE FAB9000_UMPK 20 false 3007.263 54.55\nLOW_RELEASE FAB9000_UMPK 20 true 2500.000 47.20\nLOW_RELEASE FAB9000_UMPK 40 false 3076.174 49.45\nLOW_RELEASE FAB9000_UMPK 40 true 2500.000 41.40\nLOW_RELEASE FAB9000_UMPK 60 false 3131.954 44.05\nLOW_RELEASE FAB9000_UMPK 60 true 2500.000 35.70\nLOW_RELEASE FAB9000_UMPK 80 false 3182.525 39.35\nLOW_RELEASE FAB9000_UMPK 80 true 2500.000 30.95\nLOW_RELEASE FAB9000_UMPK 105 false 3243.040 36.50\nLOW_RELEASE FAB9000_UMPK 105 true 2500.000 27.80\nLOW_RELEASE FAB9000_UMPK 150 false 3334.645 36.65\nLOW_RELEASE FAB9000_UMPK 150 true 2500.000 26.90\nPASS Java gates 99291\n",
+  "legacy_bitwise_traces": "FAB3000 false 1314.895270191920 0.000000000000 310 6503d44485c21cfe0f4d18ae47a3bab55ff65cc36786bd4e411290ad1882963f\nFAB3000 true 1314.895270191920 0.000000000000 310 6503d44485c21cfe0f4d18ae47a3bab55ff65cc36786bd4e411290ad1882963f\nFAB9000 false 1314.895270191920 0.000000000000 310 6503d44485c21cfe0f4d18ae47a3bab55ff65cc36786bd4e411290ad1882963f\nFAB9000 true 1314.895270191920 0.000000000000 310 6503d44485c21cfe0f4d18ae47a3bab55ff65cc36786bd4e411290ad1882963f\nGBU57 false 1314.895270191920 0.000000000000 310 6503d44485c21cfe0f4d18ae47a3bab55ff65cc36786bd4e411290ad1882963f\nGBU57 true 2009.024304940090 301.467222945177 407 ac469ecc9c46a0038d44506c650a64d904e93b9e3f4b5878a2473e26ca94842c\n",
+  "old_feature": {
+    "baseline_exit": 1,
+    "baseline_error": "Exception in thread \"main\" java.lang.IllegalArgumentException: No enum constant com.yourname.radaraddon.munitions.heavy.HeavyBombType.FAB3000_UMPK",
+    "new_exit": 0
+  },
+  "asset_gates": 88,
+  "kit_texture_gates": 8,
+  "real_renderer": {
+    "frames": 16,
+    "production": "SamNode.draw + SamTrack + actual Forge PoseStack/Axis/JOML",
+    "max_tolerance": 4e-06
+  },
+  "passed": true
+}

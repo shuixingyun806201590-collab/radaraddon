@@ -104,11 +104,15 @@ canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var
         <button class="btn" data-shape="2" aria-pressed="false">马克菱形</button>
         <button class="btn" id="skirtBtn" aria-pressed="true">侧裙</button>
         <button class="btn" id="bogieBtn" aria-pressed="false">平衡肘</button>
+        <button class="btn" id="ilBtn" aria-pressed="false">交错（重型新方块）</button>
+        <button class="btn" id="chBtn" aria-pressed="false">克里斯蒂（新方块）</button>
       </div>
       <div class="field"><label for="dyF">诱导轮 ↑</label><input type="range" id="dyF" step="1"><output id="dyFOut"></output></div>
       <div class="field"><label for="dzF">诱导轮 ←</label><input type="range" id="dzF" step="1"><output id="dzFOut"></output></div>
       <div class="field"><label for="dyR">主动轮 ↑</label><input type="range" id="dyR" step="1"><output id="dyROut"></output></div>
       <div class="field"><label for="dzR">主动轮 →</label><input type="range" id="dzR" step="1"><output id="dzROut"></output></div>
+      <div class="field"><label for="drop">负重轮下移</label><input type="range" id="drop" step="1"><output id="dropOut"></output></div>
+      <p class="note">负重轮下移（TU-1，扳手左键点中间格底面，潜行反向）：整排负重轮连同扭杆 / 平衡肘 / 液气往下平移，诱导轮、主动轮留在方块上，履带从高处的端轮斜着下到负重轮；车身抬高，方块（安装板 / 侧裙 / 挡泥板）可以埋进车体，中间不画吊架。</p>
       <span class="label">损伤（TR-4，同游戏画面）</span>
       <div class="row" role="group" aria-label="损伤">
         <button class="btn" data-dmg="ok" aria-pressed="true">完好</button>
@@ -138,7 +142,7 @@ canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var
           <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
         </select>
         <select id="cam" aria-label="镜头" style="width:auto">
-          <option value="side">侧面</option><option value="chase">尾随</option><option value="front">正面</option><option value="top">俯视</option>
+          <option value="side">左侧</option><option value="side2">右侧</option><option value="chase">尾随</option><option value="front">正面</option><option value="top">俯视</option>
         </select>
       </div>
       <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="时间">
@@ -165,11 +169,39 @@ function cellType(front, back) { return front && back ? MID : back ? FRONT_END :
 const VARIANT = ["mid", "front", "rear", "single"];
 function P(kind) { return DATA.kinds[kind].params; }
 function suspMax(kind) { return P(kind).susp_max; }
-function susp(kind, comp) { const p = P(kind); return Math.max(-p.static * 16, Math.min(suspMax(kind), (comp - p.static) * 16)); }
+function susp(kind, comp) { const p = P(kind); return Math.max(-p.static * 16 - p.bogie_droop, Math.min(suspMax(kind), (comp - p.static) * 16)); }
 function singleCentre(kind, u) { const p = P(kind); return Math.min(p.y_b0 + u + p.rho_s, C.FENDER_Y - 0.8 - p.belt / 2 - p.rho_s); }
 function endRoad(kind, front, dy, dz) {
   const p = P(kind), ey = (front ? p.y_i : p.y_s) + dy - C.HUB_Y;
   return Math.sqrt(dz * dz + ey * ey) >= p.road_r + (front ? p.wheel_ri : p.wheel_rs) + 0.3;
+}
+// IL-1 R2 一排的轮位 [[外排格内 z, 内排格内 z, 外排不画, 内排不画]]（geometry.il_layout / TrackPose.ilLayout 同式）：理想 = 格中心 ∓IL_DZ；
+// 两头够不着端轮那段里能放几个放几个（轮距 ≥ IL_MIN_GAP），不够就等距排满；轮位归最近的有轮格（每格最多两个），偶数个 = 外排
+function ilLayout(kind, n, rf, rb, dzf, dzr) {
+  const p = P(kind), out = Array.from({ length: n }, () => [0, 0, true, true]);
+  const cells = [];
+  for (let i = 0; i < n; i++) if (n > 1 && ((i > 0 && i < n - 1) || (i === 0 && rf) || (i === n - 1 && rb))) cells.push(i);
+  if (!cells.length) return out;
+  const zc = i => -16 * (n - 1 - i), ideal = [];
+  for (const i of cells) ideal.push(zc(i) - C.IL_DZ, zc(i) + C.IL_DZ);
+  const first = Math.max(ideal[0], zc(0) - dzf + p.road_r + p.wheel_ri + 0.3), last = Math.min(ideal[ideal.length - 1], zc(n - 1) + dzr - p.road_r - p.wheel_rs - 0.3);
+  let cands;
+  if (first === ideal[0] && last === ideal[ideal.length - 1]) cands = [ideal];
+  else if (last < first) cands = [[]];
+  else {
+    const m = Math.min(ideal.length, Math.floor((last - first) / p.il_min_gap + 1e-9) + 1);
+    cands = [m === 1 ? [(first + last) / 2] : Array.from({ length: m }, (_, k) => first + k * (last - first) / (m - 1))];
+  }
+  for (const pos of cands) {
+    for (const o of out) { o[0] = 0; o[1] = 0; o[2] = true; o[3] = true; }
+    const used = {}; let j = 0;
+    pos.forEach((z, k) => {
+      while (j + 1 < cells.length && (Math.abs(z - zc(cells[j + 1])) < Math.abs(z - zc(cells[j])) || (used[cells[j]] || 0) >= 2)) j++;
+      const i = cells[j], r = k % 2;
+      used[i] = (used[i] || 0) + 1; out[i][r] = z - zc(i); out[i][2 + r] = false;
+    });
+  }
+  return out;
 }
 // TR-3 端轮随本格减震上下（装着挡泥板时顶到挡泥板为止）
 function endLift(kind, dy, u, skirt) { return skirt ? Math.min(u, Math.max(0, P(kind).fender_dy - dy)) : u; }
@@ -632,18 +664,24 @@ function linkPlace(lp, s, step, wheels, half) {
   if (push > 0) { z = z + cy * push; y = y - cz * push; }
   return [y, z, Math.atan2(-cy, cz)];
 }
-// 画出来的轮子 [z, y, 画面半径]（geometry.drawn_wheels 同式）
-function drawnWheels(kind, cs) {
-  const p = P(kind), out = [];
+// 画出来的轮子 [z, y, 画面半径]（geometry.drawn_wheels 同式；IL-1 交错 = 格中心前后 ∓IL_DZ 两只，车头格只有后那只、车尾格只有前那只）
+function drawnWheels(kind, cs, il, dzf, dzr) {
+  const p = P(kind), out = [], n = cs.reduce((m, c) => Math.max(m, c[4]), 0) + 1;
+  const lay = il ? ilLayout(kind, n, cs.some(c => c[3] === "road" && c[4] === 0), cs.some(c => c[3] === "road" && c[4] === n - 1), dzf || 0, dzr || 0) : null;
   for (const c of cs) {
     if (c[3] === "idler" || c[3] === "sprocket") out.push([c[0], c[1], c[2] - p.belt / 2 - 0.05]);
-    else if (c[3] === "road" || c[3] === "wheel") out.push([c[0], c[1], p.road_r]);
+    else if (c[3] === "road" || c[3] === "wheel") {
+      if (!il) { out.push([c[0], c[1], p.road_r]); continue; }
+      const [oa, ob, ha, hb] = lay[c[4]];
+      if (!ha) out.push([c[0] + oa, c[1], p.road_r]);
+      if (!hb) out.push([c[0] + ob, c[1], p.road_r]);
+    }
   }
   return out;
 }
-function loopLinks(kind, us, fo, ro, d, lifts, lost) {
+function loopLinks(kind, us, fo, ro, d, lifts, lost, il) {
   const n = us.length, cs = rowCircles(kind, us, fo, ro, lifts, lost), lp = loop(cs), count = linkCount(kind, n, fo, ro);
-  const ref = n > 1 ? loopRef(lp, -8 * (n - 1)) : 0, step = lp.len / count, out = [], wheels = drawnWheels(kind, cs), half = P(kind).belt / 2;
+  const ref = n > 1 ? loopRef(lp, -8 * (n - 1)) : 0, step = lp.len / count, out = [], wheels = drawnWheels(kind, cs, il, fo[1], ro[1]), half = P(kind).belt / 2;
   for (let k = 0; k < count; k++) out.push(linkPlace(lp, ref + C.P0 + d * 16 + k * step, step, wheels, half));
   return out;
 }
@@ -656,22 +694,54 @@ function loopRest(lp, z, r) {
     if (s >= lp.bottom) return best;
   }
 }
-function pose(kind, comp, d, right, front, back, off, skirt) {
-  const p = P(kind), type = cellType(front, back), u = susp(kind, comp), sign = right ? -1 : 1, mz = right ? 1 : -1, d16 = d * 16;
+// TU-1 drop = 负重轮整排下移 px（TrackPose.of 同式）：负重轮 / 摆臂 / 端头 / 支柱往下 drop，端轮 / 曲柄 / 撑臂不动，端格画不画负重轮按 dy + drop
+function pose(kind, comp, d, right, front, back, off, skirt, drop) {
+  const p = P(kind), type = cellType(front, back), u = susp(kind, comp), sign = right ? -1 : 1, mz = right ? 1 : -1, d16 = d * 16, dl = drop || 0;
   const [dy, dz] = off, single = type === SINGLE, lift = endLift(kind, dy, u, skirt);
-  const road = type === MID || ((type === FRONT_END || type === REAR_END) && endRoad(kind, type === FRONT_END, dy, dz));
+  const road = type === MID || ((type === FRONT_END || type === REAR_END) && endRoad(kind, type === FRONT_END, dy + dl, dz));
   // TR-3 扭杆：负重轮拖曳臂（枢轴在轮前，车头格反过来）、诱导轮曲柄（装在诱导轮座上）；臂转到指向轮心并沿臂拉伸（预览不演示液气）
   const aim = (pz, py, hz, hy, len) => [Math.atan2(-(hy - py), hz - pz), Math.sqrt((hz - pz) * (hz - pz) + (hy - py) * (hy - py)) / len];
   const apz = -p.arm_len, apy = C.HUB_Y + p.arm_dy, pz = (type === FRONT_END ? -1 : 1) * mz * apz;
   const [ra, rs] = aim(pz, apy, 0, C.HUB_Y + u, p.arm_len);
-  const ipz = p.idler_pivot[0], ipy = p.y_i + p.idler_pivot[1], iz = mz * ipz - mz * dz, iy = ipy + dy;
+  // M1 诱导轮座（曲柄枢轴）夹在安装板面里（TrackPose.seatZ / seatY）
+  const seat = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const ipz = p.idler_pivot[0], ipy = p.y_i + p.idler_pivot[1];
+  const iz = seat(mz * ipz - mz * dz, -(C.PLATE_HALF - C.TBAR_R), C.PLATE_HALF - C.TBAR_R), iy = seat(ipy + dy, C.TBAR_R, C.PLATE_TOP - C.TBAR_R);
   const [ia, is] = aim(iz, iy, -mz * dz, p.y_i + dy + lift, ipz);
-  return { type, u, road: [u, 0, sign * d16 / p.road_r, road], idler: [dy + lift, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
+  return { type, u, road: [u - dl, 0, sign * d16 / p.road_r, road], idler: [dy + lift, C.REST_Z - mz * dz, sign * d16 / (p.idler_rho - p.belt / 2), type === FRONT_END],
            sprocket: [single ? singleCentre(kind, u) - p.y_s : dy + lift, -C.REST_Z + (single ? 0 : mz * dz), sign * d16 / p.rho_s, type === REAR_END || single],
-           road_arm: [0, pz - apz, ra, road, rs], road_tbar: [0, pz - apz, ra, road],
+           road_arm: [-dl, pz - apz, ra, road, rs], road_tbar: [-dl, pz - apz, ra, road],
+           road_strut: [-dl, pz - apz, Math.PI / 2, false, 1], idler_strut: [iy - ipy, iz - ipz, Math.PI / 2, false, 1],
            idler_arm: [iy - ipy, iz - ipz, ia, type === FRONT_END, is], idler_tbar: [iy - ipy, iz - ipz, ia, type === FRONT_END],
            idler_boom: (() => { const bz = -mz * C.BOOM_Z, [ba, bs] = aim(bz, p.y_i, -mz * dz, p.y_i + dy + lift, C.BOOM_Z);
                                 return [0, bz + C.BOOM_Z, ba, type === FRONT_END, bs]; })() };
+}
+// M1 打坏的轮子歪在轴上（TrackBones.tilt / geometry.dead_tilt 同式）：绕沿臂方向（轮心 → 臂枢轴）的轴转、上沿往外、顺轴往外滑；
+// 臂对准歪后的轮轴接点（预览的打坏负重轮不挪到履带上，照本格减震）。返回 [Δrx, rotY, rotZ, R10, R20]
+function deadTilt(dz, dy) {
+  const n = Math.hypot(dz, dy), uz = n > 1e-9 ? dz / n : -1, uy = n > 1e-9 ? dy / n : 0;
+  const th = uz <= 0 ? C.DEAD_TILT : -C.DEAD_TILT, s = Math.sin(th), c = Math.cos(th);
+  return [Math.atan2((1 - c) * uy * uz, c + (1 - c) * uz * uz), Math.asin(s * uy), Math.atan2(s * uz, c), s * uz, -s * uy];
+}
+function deadPose(kind, q, roadDead, endTilt) {
+  const p = P(kind), dxArm = p.plate + C.ARM_MID_X - p.x_c, dxBoom = p.plate + C.BOOM_MID_X - p.x_c;
+  const reaim = (n, pz, py, hz, hy, len) => { const dz = hz - pz, dy = hy - py, v = q[n].slice();
+    v[2] = Math.atan2(-dy, dz); if (v.length > 4) v[4] = Math.hypot(dz, dy) / len; q[n] = v; };
+  const tilted = (v, t) => [v[0], v[1], v[2] + t[0], v[3], v.length > 4 ? v[4] : 1, t[1], t[2], -C.DEAD_SLIDE];
+  if (roadDead) {
+    const ra = q.road_arm, pz = ra[1] - p.arm_len, py = C.HUB_Y + p.arm_dy + ra[0], hy = C.HUB_Y + q.road[0];
+    const t = deadTilt(pz, py - hy);
+    q.road = tilted(q.road, t);
+    for (const n of ["road_arm", "road_tbar"]) reaim(n, pz, py, dxArm * t[4], hy + dxArm * t[3], p.arm_len);
+  }
+  if (endTilt && q.type === FRONT_END) {
+    const ia = q.idler_arm, iz = p.idler_pivot[0] + ia[1], iy = p.y_i + p.idler_pivot[1] + ia[0];
+    const hz = q.idler[1] - C.REST_Z, hy = p.y_i + q.idler[0], t = deadTilt(iz - hz, iy - hy);
+    q.idler = tilted(q.idler, t);
+    for (const n of ["idler_arm", "idler_tbar"]) reaim(n, iz, iy, hz + dxArm * t[4], hy + dxArm * t[3], p.idler_pivot[0]);
+    reaim("idler_boom", q.idler_boom[1] - C.BOOM_Z, p.y_i, hz + dxBoom * t[4], hy + dxBoom * t[3], C.BOOM_Z);
+  }
+  if (endTilt && (q.type === REAR_END || q.type === SINGLE)) q.sprocket = tilted(q.sprocket, deadTilt(-1, 0));
 }
 
 // TR-6 F 平衡肘（TrackBogie.mate / TrackPose.bogie / geometry.py 同式；预览不演示液气）：本排第 i 格的同组格；组内车头格画支架 / 两臂 / 弹簧
@@ -688,7 +758,8 @@ function bogiePose(kind, uF, uR, right) {
   return { bogie_bracket: [g[0] - g0[0], mz * 8 - 8, 0, true],
            bogie_arm_f: [g[0] - g0[0], g[1] - g0[1], Math.atan2(g[4], -g[3]), true, g[5] / g0[5]],
            bogie_arm_r: [g[0] - g0[0], g[2] - g0[2], Math.atan2(-g[7], g[6]), true, g[8] / g0[8]],
-           bogie_spring: [g[10] - g0[10], g[9] - g0[9], Math.atan2(-sy, sz), true, Math.sqrt(sz * sz + sy * sy) / ls0] };
+           bogie_spring: [g[10] - g0[10], g[9] - g0[9], Math.atan2(-sy, sz), true, Math.sqrt(sz * sz + sy * sy) / ls0],
+           bogie_strut: [0, mz * 8 - 8, Math.PI / 2, false, 1] };   // TR-6 R1 液气支柱（预览不演示液气，升程 0 不画）
 }
 
 // ---------- 贴图 ----------
@@ -737,7 +808,9 @@ function buildStatics(kind, name, group) {
 // ---------- 一格（GeckoLib 规则：bone = T(pos)·T(pivot)·Rx·T(−pivot)） ----------
 function buildCell(kind, front, back, right, skirt, withShaft) {
   const k = DATA.kinds[kind], p = k.params;
-  const root = new THREE.Group(), bones = {};
+  // TU-1 下沉：行走机构骨骼挂在 gear 组下（整组往下平移），方块模型本体 / 半截轴挂在 root 上不动（同 TrackRenderer）
+  const root = new THREE.Group(), gear = new THREE.Group(), bones = {};
+  root.add(gear);
   for (const b of k.bones) {
     const g = new THREE.Group();
     const pp = b.parent ? k.bones.find(x => x.name === b.parent).pivot : [0, 0, 0];
@@ -745,11 +818,12 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
     g.userData.pivot = b.pivot;
     g.position.copy(g.userData.base);
     bones[b.name] = g;
-    (b.parent ? bones[b.parent] : root).add(g);
+    (b.parent ? bones[b.parent] : gear).add(g);
   }
   for (const c of k.cubes) {
     const bone = bones[c.bone], pv = bone.userData.pivot;
     const m = new THREE.Mesh(boxGeo(c.size, c.uv), MAT);
+    m.userData.axle = isAxle(c);   // TR-6 H 端轮打掉后车上只剩这块（断轴）
     const ctr = [c.min[0] + c.size[0] / 2, c.min[1] + c.size[1] / 2, c.min[2] + c.size[2] / 2];
     if (c.rot[0]) {
       const holder = new THREE.Group();
@@ -773,14 +847,58 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
     root.add(shaft);
   }
   root.scale.setScalar(1 / 16);
-  return { kind, root, bones, shaft, front, back, type: cellType(front, back) };
+  return { kind, root, gear, bones, shaft, front, back, type: cellType(front, back) };
+}
+// TR-6 H 端轮骨骼里的轮轴方块（截面 2 × 2 px、不转；同 client.TrackAxleCubes）
+function isAxle(c) { return Math.abs(c.size[1] - 2) < 1e-4 && Math.abs(c.size[2] - 2) < 1e-4 && c.size[0] > 2 && !c.rot[0]; }
+// TR-6 H 掉下来的端轮：诱导轮 / 主动轮骨骼的方块（不含轮轴：断轴留在车上），以轮心为原点、焦黑（同 client.ThrownWheelRenderer）
+function buildDebris(kind, idler) {
+  const k = DATA.kinds[kind], p = k.params, name = idler ? "idler" : "sprocket";
+  const hub = [p.x_c, idler ? p.y_i : p.y_s, idler ? -C.REST_Z : C.REST_Z], inner = new THREE.Group(), g = new THREE.Group();
+  for (const c of k.cubes) {
+    if (c.bone !== name || isAxle(c)) continue;
+    const m = new THREE.Mesh(boxGeo(c.size, c.uv), MAT);
+    const ctr = [c.min[0] + c.size[0] / 2, c.min[1] + c.size[1] / 2, c.min[2] + c.size[2] / 2];
+    if (c.rot[0]) {
+      const h = new THREE.Group();
+      h.position.set(c.pivot[0] - hub[0], c.pivot[1] - hub[1], c.pivot[2] - hub[2]); h.rotation.x = c.rot[0] * PI / 180;
+      m.position.set(ctr[0] - c.pivot[0], ctr[1] - c.pivot[1], ctr[2] - c.pivot[2]); h.add(m); inner.add(h);
+    } else {
+      m.position.set(ctr[0] - hub[0], ctr[1] - hub[1], ctr[2] - hub[2]); inner.add(m);
+    }
+  }
+  inner.scale.setScalar(1 / 16); paint(inner, shadeMat(0.32)); g.add(inner); g.visible = false;
+  return g;
+}
+// TR-6 H 回放帧 i、时刻 t：掉了的端轮那格只画断轴；掉下来的轮子按回放位姿（Java WheelDebris 算的，帧间线性 / 球面插值）
+const qd = new THREE.Quaternion(), qe = new THREE.Quaternion();
+// 回放帧 i 第 s 侧那格的端轮掉没掉（poseRow 先读它：掉了的不歪、臂对准断轴）
+function goneAt(i, s, c) {
+  const end = c.type === FRONT_END ? 0 : c.type === MID ? -1 : 1;
+  return end >= 0 && R.rep.wheel && ((R.rep.wheel[i][0] >> (2 * s + end)) & 1) === 1;
+}
+function poseGone(i, t) {
+  const W = R.rep.wheel, f = R.frames, j = Math.min(W.length - 1, i + 1), a = W[i], b = W[j];
+  rows.forEach((row, s) => row.cells.forEach(c => {
+    if (c.type === MID) return;
+    const gone = goneAt(i, s, c), bone = c.bones[c.type === FRONT_END ? "idler" : "sprocket"];
+    bone.traverse(o => { if (o.isMesh) o.visible = !gone || o.userData.axle; });
+  }));
+  if (!R.debris) return;
+  R.debris.visible = a[0] !== 0;
+  if (!R.debris.visible) return;
+  const w = b[0] !== 0 && f[j][0] > f[i][0] ? Math.max(0, Math.min(1, (t - f[i][0]) / (f[j][0] - f[i][0]))) : 0;
+  R.debris.position.set(a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w, a[3] + (b[3] - a[3]) * w);
+  qd.set(a[5], a[6], a[7], a[4]); qe.set(b[5], b[6], b[7], b[4]); qd.slerp(qe, w); R.debris.quaternion.copy(qd);
 }
 function applyPose(cell, q) {
   const B = cell.bones;
-  const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom",
-                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring"];
-  for (const n of names) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0); B[n].scale.set(1, 1, 1); }
-  const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; if (v.length > 4) B[n].scale.z = v[4]; };
+  const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom", "road_strut", "idler_strut",
+                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f", "il_beam_r", "il_arm", "ch_road"];
+  for (const n of names) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0, "ZYX"); B[n].scale.set(1, 1, 1); }
+  // M1 打坏歪的轮子：[…, rotY, rotZ, posX]（GeckoLib posX 取反：模型里往 −posX 挪）
+  const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; if (v.length > 4) B[n].scale.z = v[4];
+    if (v.length > 7) { B[n].rotation.y = v[5]; B[n].rotation.z = v[6]; B[n].position.x -= v[7]; } };
   for (const n of names) if (q[n]) set(n, q[n]); else B[n].visible = false;   // TR-6 F 平衡肘骨骼只在组内车头格摆
 }
 // 一排：第 0 格在车头。右侧模型不转（车头 −Z）；左侧绕 Y 转 180°。整圈履带板挂在排尾格（最后一格）的模型空间里
@@ -799,21 +917,41 @@ function offOf(c, fo, ro) { return c.type === FRONT_END ? fo : c.type === REAR_E
 // override：TR-5 演示回放直接给的画面履带板 [[y, z, rotX], …]（离线仿真同一份 Java 摆的：上段松紧 / 断带挂着的部分），不再按环带算
 function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
   row.cells.forEach((c, i) => {
-    const q = pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt);
+    const q = pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt, row.drop);
     // TR-6 F 平衡肘（row.bogie）：成组的两格不画扭杆臂，组内车头格画支架 / 两臂 / 弹簧；负重轮打坏的格和它的同组格照旧独立
     const j = row.bogie ? bogieMate(i, comps.length) : -1;
     if (j >= 0 && !(dmg && !(dmg.road[i] > 0 && dmg.road[j] > 0))) {
       q.road_arm = q.road_arm.slice(); q.road_arm[3] = false; q.road_tbar = q.road_tbar.slice(); q.road_tbar[3] = false;
-      if (j > i) Object.assign(q, bogiePose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
+      if (j > i) {
+        Object.assign(q, bogiePose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
+        // TU-1 平衡肘整组跟负重轮下移
+        if (row.drop) for (const n of ["bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut"]) if (q[n]) { q[n] = q[n].slice(); q[n][0] -= row.drop; }
+      }
     }
+    // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackBones / TrackRenderer.shade）；TR-6 H 端轮掉了只剩断轴、不歪
+    const roadHp = dmg ? dmg.road[i] : 100, endHp = dmg ? dmg.end[i] : 100, gone = !!(dmg && dmg.gone && dmg.gone[i]);
+    deadPose(kind, q, !(roadHp > 0) && !row.interleave, c.type !== MID && !(endHp > 0) && !gone);
+    // IL-1 交错负重轮（row.interleave，geometry.render_pose / TrackBones 同式）：负重轮拆成前后两只单片轮挂在短梁上，扭杆臂（安装板那层）接梁中点
+    if (row.interleave) {
+      const n = comps.length, dl = row.drop || 0;
+      const [oa, ob, ha, hb] = ilLayout(kind, n, endRoad(kind, true, fo[0] + dl, fo[1]), endRoad(kind, false, ro[0] + dl, ro[1]), fo[1], ro[1])[i];
+      const r = q.road, mz = row.right ? 1 : -1, va = r[3] && !ha, vb = r[3] && !hb, offs = [];
+      if (va) offs.push(oa); if (vb) offs.push(ob);
+      const lf = offs.length ? Math.max(1, C.IL_BEAM_OVER - Math.min(...offs)) : 1, lr = offs.length ? Math.max(1, Math.max(...offs) + C.IL_BEAM_OVER) : 1;
+      q.il_a = [r[0], mz * oa + C.IL_DZ, r[2], va]; q.il_b = [r[0], mz * ob - C.IL_DZ, r[2], vb];
+      q.il_beam_f = [r[0], lf * (1 - mz) / 2, 0, va || vb, lf / C.IL_BEAM_END]; q.il_beam_r = [r[0], -lr * (1 - mz) / 2, 0, va || vb, lr / C.IL_BEAM_END];
+      q.il_arm = q.road_arm.slice(); q.il_arm[3] = va || vb;
+      q.road = r.slice(); q.road[3] = false; q.road_arm = q.road_arm.slice(); q.road_arm[3] = false;
+    }
+    // CH-1 克里斯蒂悬挂履带（row.christie，TrackBones / geometry.render_pose 同式）：大胶胎负重轮照搬负重轮姿态，负重轮本身不画
+    if (row.christie && !row.interleave) { q.ch_road = q.road.slice(); q.road = q.road.slice(); q.road[3] = false; }
     applyPose(c, q);
-    // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackRenderer.tilt / shade）
-    const roadHp = dmg ? dmg.road[i] : 100, endHp = dmg ? dmg.end[i] : 100;
-    tilt(c.bones.road, !(roadHp > 0)); tilt(c.bones.idler, c.type !== MID && !(endHp > 0)); tilt(c.bones.sprocket, c.type !== MID && !(endHp > 0));
     paint(c.bones.road, shadeMat(hpShade(roadHp))); paint(c.bones.idler, shadeMat(hpShade(endHp))); paint(c.bones.sprocket, shadeMat(hpShade(endHp)));
   });
-  const us = comps.map(c => susp(kind, c)), n = us.length;
-  let lk = override || loopLinks(kind, us, fo, ro, dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)]);
+  const us = comps.map(c => susp(kind, c)), n = us.length, dl = row.drop || 0;
+  // TU-1 环带在负重轮下移了的环带系里求（端轮 dy + 下移，挡泥板截按扳手 dy），画时往下 dl 回到方块系
+  let lk = override || loopLinks(kind, us, [fo[0] + dl, fo[1]], [ro[0] + dl, ro[1]], dist, [endLift(kind, fo[0], us[0], row.skirt), endLift(kind, ro[0], us[n - 1], row.skirt)],
+                                 undefined, row.interleave);
   const shade = lk.map(q => hpShade(dmg && !override ? dmg.belt[cellOf(q[1], n)] : 100)), hide = lk.map(() => false);
   if (override) { /* 仿真已经摆好 */ }
   else if (dmg && dmg.off) lk = [];
@@ -827,12 +965,12 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
       breakAt(kind, us, lk, shade, hide, dmg.breakLink);
     }
   }
-  while (row.links.length < lk.length) { const L = row.template.clone(); row.leader.root.add(L); row.links.push(L); }
+  while (row.links.length < lk.length) { const L = row.template.clone(); row.leader.gear.add(L); row.links.push(L); }
   const mz = row.right ? 1 : -1, base = row.template.userData.base;
   row.links.forEach((L, k) => {
     L.visible = k < lk.length && !hide[k];
     if (!L.visible) return;
-    L.position.set(base.x, lk[k][0], mz * lk[k][1]); L.rotation.x = mz * lk[k][2];
+    L.position.set(base.x, lk[k][0] - dl, mz * lk[k][1]); L.rotation.x = mz * lk[k][2];
     paint(L, shadeMat(shade[k]));
   });
   return lk.length;
@@ -848,7 +986,6 @@ function shadeMat(s) {
 }
 function hpShade(hp) { return !(hp > 0) ? 0.32 : hp >= 100 ? 1 : 0.55 + 0.4 * hp / 100; }
 function paint(obj, mat) { obj.traverse(o => { if (o.isMesh && !Array.isArray(o.material) && o.material !== SHAFT_MAT && o.material !== SHAFT_DARK) o.material = mat; }); }
-function tilt(bone, dead) { bone.rotation.order = "ZYX"; bone.rotation.z = dead ? -0.2 : 0; bone.rotation.y = dead ? 0.1 : 0; }
 function cellOf(z, n) { return Math.max(0, Math.min(n - 1, Math.round(n - 1 + z / 16))); }
 function sag(kind, us, lk) {
   const p = P(kind), n = us.length;
@@ -929,7 +1066,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColor
 
 const bench = new THREE.Group(); scene.add(bench);
 const B = { kind: "light", n: 5, right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, dist: 0, row: null, ground: null, extShaft: null,
-            fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0, bogie: false };
+            fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0, bogie: false,
+            drop: 0, interleave: false, christie: false };
 function fitsSkirt() { return Math.max(B.n > 1 ? B.fo[0] : 0, B.n > 1 ? B.ro[0] : 0) <= P(B.kind).fender_dy; }
 function syncSliders() {
   for (const [id, v] of [["dyF", B.fo[0]], ["dzF", B.fo[1]], ["dyR", B.ro[0]], ["dzR", B.ro[1]]]) {
@@ -938,9 +1076,14 @@ function syncSliders() {
     el.value = v; el.disabled = B.n < 2;
     document.getElementById(id + "Out").textContent = v + " px";
   }
+  const dr = document.getElementById("drop");
+  dr.min = 0; dr.max = C.DROP_MAX; dr.value = B.drop;
+  document.getElementById("dropOut").textContent = B.drop + " px";
   document.querySelectorAll("[data-shape]").forEach(x => x.setAttribute("aria-pressed", +x.dataset.shape === B.shape));
   document.getElementById("skirtBtn").setAttribute("aria-pressed", B.skirt);
   document.getElementById("bogieBtn").setAttribute("aria-pressed", B.bogie);
+  document.getElementById("ilBtn").setAttribute("aria-pressed", B.interleave);
+  document.getElementById("chBtn").setAttribute("aria-pressed", B.christie);
 }
 function showBench() {
   bench.clear();
@@ -948,20 +1091,23 @@ function showBench() {
   if (!fitsSkirt()) B.skirt = false;
   const row = buildRow(B.kind, B.n, B.right, B.skirt, true);
   row.bogie = B.bogie;
+  row.interleave = B.interleave && B.kind === "heavy";   // IL-1 只有重型交错负重轮履带这一个方块
+  row.christie = B.christie;   // CH-1 轻 / 重型克里斯蒂悬挂履带
+  row.drop = B.drop;
   bench.add(row.g);
   const ext = new THREE.Group(); ext.position.set(B.right ? -1 : 1, 0.5, 0);
   ext.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.25), SHAFT_MAT));
   ext.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.253, 0.0625), SHAFT_DARK));
   bench.add(ext);
-  const gy = (C.HUB_Y - p.r) / 16;
+  const gy = (C.HUB_Y - p.r - B.drop) / 16;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 16), new THREE.MeshLambertMaterial({ color: 0x6f7476 }));
   ground.rotation.x = -PI / 2; ground.position.set(0, gy, B.n / 2); bench.add(ground);
   bench.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(B.right ? 1.3 : -1.3, gy + 0.02, 0.6), 1.4, 0x2f6f9f, 0.3, 0.2));
   B.row = row; B.ground = ground; B.extShaft = ext; B.chain = null;
   setDamage(B.dmgMode);
-  const tall = Math.max(B.fo[0], B.ro[0]) / 16;
-  camera.position.set(B.right ? 3.4 + 0.45 * B.n + tall : -3.4 - 0.45 * B.n - tall, 1.2 + tall * 0.6, B.n / 2 + 0.8 + 0.35 * B.n);
-  controls.target.set(0, 0.25 + tall * 0.4, (B.n - 1) / 2);
+  const tall = Math.max(B.fo[0], B.ro[0]) / 16, low = B.drop / 16;
+  camera.position.set(B.right ? 3.4 + 0.45 * B.n + tall + low : -3.4 - 0.45 * B.n - tall - low, 1.2 + tall * 0.6 - low * 0.5, B.n / 2 + 0.8 + 0.35 * B.n);
+  controls.target.set(0, 0.25 + tall * 0.4 - low * 0.5, (B.n - 1) / 2);
   syncSliders();
 }
 function specs() {
@@ -969,10 +1115,12 @@ function specs() {
   document.getElementById("specs").innerHTML = [
     ["接地半径 / 主动轮节圆", `${(p.r / 16).toFixed(3)} / ${(p.rho_s / 16).toFixed(3)} m`],
     ["履带宽 / 板厚 / 齿数", `${((p.x1 - p.x0) / 16).toFixed(3)} m / ${p.belt} px / ${p.teeth}`],
-    ["整圈块数", `${linkCount(B.kind, n, B.fo, B.ro)}`],
-    ["越障（前进 / 倒车）", n > 1 ? `${climb(B.kind, true, B.fo[0]).toFixed(2)} / ${climb(B.kind, false, B.ro[0]).toFixed(2)} 格` : "1.00 格"],
+    ["整圈块数", `${linkCount(B.kind, n, [B.fo[0] + B.drop, B.fo[1]], [B.ro[0] + B.drop, B.ro[1]])}`],
+    ["越障（前进 / 倒车）", n > 1 ? `${climb(B.kind, true, B.fo[0] + B.drop).toFixed(2)} / ${climb(B.kind, false, B.ro[0] + B.drop).toFixed(2)} 格` : "1.00 格"],
+    ["负重轮下移", `${B.drop} px（${(B.drop / 16).toFixed(2)} 格）`],
     ["侧裙", B.skirt ? "装着" : fitsSkirt() ? "拆了" : `拆了（端轮高过挡泥板 ${p.fender_dy} px）`],
-    ["悬挂", B.bogie ? `平衡肘 ${Math.max(0, Math.floor((n - 2) / 2))} 组（其余扭杆独立）` : "扭杆独立"],
+    ["悬挂", B.bogie ? `平衡肘 ${Math.max(0, Math.floor((n - 2) / 2))} 组（其余扭杆独立）` : B.interleave && B.kind === "heavy" ? "交错负重轮（重型交错负重轮履带方块）"
+      : B.christie ? "克里斯蒂（断带 / 甩掉后负重轮直接驱动，抓地 × 0.7）" : "扭杆独立"],
     ["256 RPM 地速", `${(256 * p.speed_per_rpm).toFixed(1)} m/s`],
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
 }
@@ -998,8 +1146,8 @@ function setDamage(mode) {
 function showChain(on) {
   if (B.chain) { bench.remove(B.chain); B.chain = null; }
   if (!on || !B.row) return;
-  const p = P(B.kind), sx = (B.right ? 1 : -1) * (p.x_c / 16 + 0.95), gy = (C.HUB_Y - p.r) / 16 + p.belt / 32;
-  B.chain = thrownChain(B.row, linkCount(B.kind, B.n, B.fo, B.ro), k => [sx + 0.05 * Math.sin(k * 0.4), gy, -0.5 + k * C.LINK_PITCH / 16, 0.05 * Math.cos(k * 0.4)]);
+  const p = P(B.kind), sx = (B.right ? 1 : -1) * (p.x_c / 16 + 0.95), gy = (C.HUB_Y - p.r - B.drop) / 16 + p.belt / 32;
+  B.chain = thrownChain(B.row, linkCount(B.kind, B.n, [B.fo[0] + B.drop, B.fo[1]], [B.ro[0] + B.drop, B.ro[1]]), k => [sx + 0.05 * Math.sin(k * 0.4), gy, -0.5 + k * C.LINK_PITCH / 16, 0.05 * Math.cos(k * 0.4)]);
   bench.add(B.chain);
 }
 // 火花（命中 / 扳手敲击）：点精灵，自有贴图，不是原版粒子
@@ -1082,7 +1230,7 @@ function updateBench(dt) {
   stepSparks(dt);
   document.getElementById("rpmOut").textContent = rpm + " RPM";
   document.getElementById("compOut").textContent = (B.comp * 100).toFixed(0) + " cm";
-  hud.innerHTML = `履带速度 <b>${v.toFixed(1)}</b> m/s ${v > 0.05 ? "前进" : v < -0.05 ? "后退" : ""}<br>减震 <b>${susp(B.kind, B.comp).toFixed(1)}</b> px · 整圈 <b>${count}</b> 块<br>${B.right ? "车右侧" : "车左侧"} · ${B.n} 格一排<br>${phase || DMG_TEXT[B.dmgMode] || ""}`;
+  hud.innerHTML = `履带速度 <b>${v.toFixed(1)}</b> m/s ${v > 0.05 ? "前进" : v < -0.05 ? "后退" : ""}<br>减震 <b>${susp(B.kind, B.comp).toFixed(1)}</b> px · 整圈 <b>${count}</b> 块<br>${B.right ? "车右侧" : "车左侧"} · ${B.n} 格一排<br>${phase || DMG_TEXT[B.dmgMode] || ""}${B.christie && (B.dmgMode === "broken" || B.dmgMode === "off") ? "<br>克里斯蒂：负重轮直接驱动，照样能开（抓地 × 0.7）" : ""}`;
 }
 
 // ---------- 整车回放（含履带印 / 扬尘） ----------
@@ -1090,10 +1238,12 @@ const world = new THREE.Group();
 const car = new THREE.Group(); world.add(car);
 let rows = [], terrainGroup = null;
 const SCEN = [
+  ["TR-6 端轮打掉", "idlerShot", "诱导轮被打飞、同一发断履带", "3 m/s 开着，右侧诱导轮被大口径穿甲（200 m/s）从外侧车头 30° 打到 0：弹往车尾打，轮子顺弹道被打进自己这排的履带，只往外往上蹦出侧裙（不穿本车负重轮 / 履带 / 侧裙，也不朝射手那边飞），落在车侧外 1–2 m、往前 2 m 左右（多是车速带着的），车开过去它从履带外侧往后过（自己的刚体物理：落地反弹、慢了往外倒下侧躺、睡下不抖）。侧面 45°–135° 来弹不打飞、只掉下：落到侧裙外再往外倒平，停在断轴 1.5 m 内，车接着开也不从它身上过去；车尾方向来弹顺弹道往前飞；机炮冲量小，基本只是掉下来。车上那格只剩断轴；同一发断履带，断口在诱导轮弧上离命中点最近那块板，断带链条边开边铺（这一侧不驱动，拖着直走到铺完），刹停。扳手修时轮子在 6 格内就捡回去装上（8 s），找不到现场配一只（16 s）。"],
   ["TR-6 平衡肘", "bogieStep", "平衡肘过台阶", "扳手左键点中间格顶面换成平衡肘：中间格从车头起两两一组挂一个车体支架（格界处），两根摆臂从支架下的销转到各自轮心，两臂间一根横弹簧跟着两臂张开伸缩。停在 1 格台阶前、默认设定起步开上去：组里前轮被台阶顶起、后轮压住，摆角在限位内两轮平分载荷；超出限位支架整组抬起。"],
   ["TR-5 履带链条", "slack", "上段松紧：猛拉松、刹车 / 倒车绷直", "静置 → 两侧 256 RPM 猛拉（后驱：主动轮拉下段，上段是松边，垂到负重轮顶附近）→ 红石满刹（主动轮往回拽上段：绷直）→ 倒车 3 m/s（绷直）。松紧按车身加速度 + 坡度二阶跟随，会过冲晃一下；> 4 m/s 上段沿履带抖。"],
   ["TR-5 履带链条", "unwind", "断带：边开边铺、铺完甩掉", "停着打断右侧履带：断的那一刻还挂在轮上，断口两头垂着、跟着车晃；车一动，断口前段经诱导轮铺到车前、后段经主动轮铺到车后（每铺一块离上一块一个节距），开够挂着部分一半长才整条落地；落地后倒车压回链条：被顶起、不穿。"],
-  ["TR-5 履带链条", "unwindTurn", "断带时转弯：链条顺着路弯着铺", "右侧断带、只有左侧驱动 → 车往右拐，铺下的链条按每块落地时的世界位置定住，顺着走过的路弯着铺。"],
+  ["TR-5 履带链条", "unwindTurn", "断带时转弯：链条横向刚、整段被拖着转", "右侧断带、只有左侧驱动 → 车绕右侧往右拐。履带板往旁边最多拐 3°（最小横向弯曲半径约 5 m）：这一排几乎绕自己原地转，比链条能弯的急——压在车底下那截被导齿夹着跟着车整段转、两头没定住的被拖着横滑，铺下的链条只在每块 3° 以内弯，不弯成 U、不交叉。"],
+  ["TR-5 履带链条", "unwindPivot", "断带时急转 90°：不折成 U、不交叉", "右侧断带、边拖边急转 90°（半径 0.6 m），再直着拖到铺完：没定住的链条被车拖着横滑、相邻两块横向 ≤ 3°；急转时车尾那头往回退铺下的折回，往前开时被链拽开，不在原地越叠越高。"],
   ["TR-4 自动档 / 宽度采样 / 损伤", "gears", "自动档：平地起步逐级升档", "两侧 256 RPM、默认功率重量比 20 hp/t：1 档起步，转速到顶且还在加速、高一档的力够用才升一档，1 → 6 逐级升（不跳档、不来回跳），换档 0.25 s 力掉一半（车身一晃）；最终到直驱地速。左下角 HUD 显示档位 / 转速 / 车速。"],
   ["TR-4 自动档 / 宽度采样 / 损伤", "hillgear", "自动档：冲 30° 坡自动降档", "6 m/s 冲上 30° 坡：掉速后自动降到 1–2 档、低档扭矩大爬上去，坡上不升档（不搜档）。"],
   ["TR-4 自动档 / 宽度采样 / 损伤", "edge", "宽度采样：半条履带压在方块边上", "TR-4：左侧履带外半边压在 1 格高方块上。三条剖面（中线 + 两侧）取顶得最高的：车身朝悬空的一侧倾，履带不穿进方块（≤ 5 cm），静置不晃。"],
@@ -1146,7 +1296,8 @@ function buildCar(rep) {
     car.add(row.g); rows.push(row);
     // TR-4 损伤标志（WheelCommand.TRACK_*：1 不驱动、2 甩掉光负重轮、4 负重轮没了）→ 同游戏的损伤画面
     const f = rep.dmg ? rep.dmg.slice((right ? 1 : 0) * N, (right ? 1 : 0) * N + N) : new Array(N).fill(0);
-    const off = f.every(x => x & 2), noDrive = f.some(x => x & 1);
+    // 带每帧板（R.plates：断带 / 打掉端轮的回放）时断带 / 甩掉 / 不驱动按帧看（那一侧这一帧没有板 = 还完好），静态标志只取负重轮没了（4）
+    const live = !!rep.plates, off = !live && f.every(x => x & 2), noDrive = !live && f.some(x => x & 1);
     row.dmg = { belt: new Array(N).fill(100), road: f.map(x => (x & 4) ? 0 : 100), end: new Array(N).fill(100), off, breakLink: -1 };
     if (noDrive && !off) row.dmg.end[N - 1] = 0;
     row.status = off ? "off" : noDrive ? "nodrive" : "ok";
@@ -1226,13 +1377,20 @@ function loadScenario(key) {
   R.kind = buildCar(R.rep); buildTerrain(R.rep); resetFx(); R.lastI = -1; R.lastPos = null;
   const s = SCEN.find(x => key.startsWith(x[1] + "_"));
   document.getElementById("scenarioNote").textContent = (s ? s[3] : "") + (R.rep.note ? "（" + R.rep.note + "）" : "");
-  if (key.startsWith("edge")) document.getElementById("cam").value = "front";   // 看侧倾 / 穿模
+  // 场景自带镜头：侧倾 / 穿模看正面；TR-6 H 打掉的是右侧诱导轮，看右侧（断轴 / 松垂 / 滚走的轮子）。换场景时自动设的镜头还回左侧
+  const camSel = document.getElementById("cam");
+  if (R.autoCam && camSel.value === R.autoCam) camSel.value = "side";
+  R.autoCam = key.startsWith("edge") ? "front" : key.startsWith("idlerShot") ? "side2" : null;
+  if (R.autoCam) camSel.value = R.autoCam;
   // TR-4 甩掉的履带：车开走前它在右侧那排后面平铺在地上（ThrownTrackEntity）
   if (R.chain) { world.remove(R.chain); R.chain = null; }
   // TR-5：带画面履带板的回放（铺下 / 甩掉的板按世界坐标画在 world 里，环带上的按帧给的位置摆）
   R.plates = R.rep.plates || null;
+  // TR-6 H 掉下来的端轮（回放带 wheel 时）：哪头看掩码（侧 × 2 + 0 诱导轮 / 1 主动轮）
+  if (R.debris) { world.remove(R.debris); R.debris = null; }
+  if (R.rep.wheel) { const m = R.rep.wheel.reduce((x, w) => x | w[0], 0); R.debris = buildDebris(R.kind, (m & 5) !== 0); world.add(R.debris); }
   if (R.laid) { world.remove(R.laid); R.laid = null; }
-  if (R.plates) { R.laid = new THREE.Group(); R.laid.userData.pool = []; world.add(R.laid); }
+  if (R.plates) { R.laid = new THREE.Group(); R.laid.userData.pool = []; world.add(R.laid); R.world = worldPlates(R.plates); }
   const N = R.rep.cells, f0 = R.frames[0], p = P(R.kind);
   car.position.set(f0[1], f0[2], f0[3]); qq.set(f0[4], f0[5], f0[6], f0[7]); car.quaternion.copy(qq);
   const yaw = new THREE.Euler().setFromQuaternion(qq, "YXZ").y;
@@ -1363,12 +1521,15 @@ function driveHud(r, speed) {
   if (g !== R.gearShown) { R.prevGear = R.gearShown === undefined ? g : R.gearShown; R.gearShown = g; }
   let gear = g > 0 ? "D" + g : g < 0 ? "R" + (-g) : "N";
   if (sh) gear += Math.abs(g) > Math.abs(R.prevGear) ? "↑" : "↓";
-  const side = (name, row) => {
-    const st = row.status === "off" ? ["甩掉", "bad"] : row.status === "nodrive" ? ["主动轮坏", "warn"] : ["完好", ""];
+  // TR-6 H 端轮掉了（回放 wheel 掩码：侧 × 2 + 0 诱导轮 / 1 主动轮）
+  const gm = R.rep.wheel ? R.rep.wheel[Math.max(0, R.lastI)][0] : 0;
+  const side = (name, row, s) => {
+    const st = row.status === "off" ? ["甩掉", "bad"] : row.status === "broken" ? ["断带", "bad"] : (gm >> (2 * s + 1)) & 1 ? ["主动轮掉", "warn"] : row.status === "nodrive" ? ["主动轮坏", "warn"]
+      : (gm >> (2 * s)) & 1 ? ["诱导轮掉", "warn"] : ["完好", ""];
     return `<span class="${st[1]}">${name} ${st[0]}</span>`;
   };
   el.innerHTML = `<b>${gear.padEnd(3, " ")}</b><span class="bar"><i class="${e > 0.95 ? "hot" : ""}" style="width:${(e * 100).toFixed(0)}%"></i></span>${Math.round(RATED_RPM * e / 10) * 10} rpm<br>`
-    + `${Math.round(speed * 3.6)} km/h · 负荷 ${Math.round(100 * Math.max(0, Math.min(1, r[13 + 2 * N])))}%<br>${side("L", rows[0])} · ${side("R", rows[1])}`;
+    + `${Math.round(speed * 3.6)} km/h · 负荷 ${Math.round(100 * Math.max(0, Math.min(1, r[13 + 2 * N])))}%<br>${side("L", rows[0], 0)} · ${side("R", rows[1], 1)}`;
 }
 // TR-5 帧 i 与 i + 1 之间按时间插值第 s 侧环带上的板（链上第几块顺序固定；rotX = 99 = 已经铺下、不在环带上）；
 // 这一侧完好（null）→ undefined：poseRow 按 loopLinks 自己算（同式）
@@ -1385,14 +1546,31 @@ function platesOf(i, t, s) {
   }
   return out;
 }
-// TR-5 铺下 / 甩掉的板：回放最后整份（世界坐标板心、走向 headX headZ、俯仰；只往后加、定住不动），这一帧画前几块；同 ThrownTrackRenderer 逐块画
+// TR-5 每帧世界坐标的板（帧里第 5 / 6 项：[链上序号 j, x y z headX headZ 俯仰]×m）→ 每帧每侧整份 [x y z headX headZ 俯仰]×m：
+// 铺下 / 甩掉的板按 j 往后沿用（只在第一次出现与被车拖动时写；俯仰 99 = 拿掉；j = −2 = 换了一层先清空），挂在车和地之间的（j = −1）只这一帧
+function worldPlates(plates) {
+  const maps = [new Map(), new Map()];
+  return plates.map(fr => [0, 1].map(s => {
+    const w = fr[4 + s], spans = [];
+    if (w === null || w === undefined) { maps[s].clear(); return []; }
+    for (let k = 0; k + 6 < w.length; k += 7) {
+      const j = Math.round(w[k]), pose = w.slice(k + 1, k + 7);
+      if (j === -2) maps[s].clear();
+      else if (j === -1) spans.push(pose);
+      else if (pose[5] === 99) maps[s].delete(j);
+      else maps[s].set(j, pose);
+    }
+    return [...maps[s].values(), ...spans].flat();
+  }));
+}
+// TR-5 铺下 / 甩掉 / 挂在车和地之间的板（世界坐标板心、走向 headX headZ、俯仰），同 ThrownTrackRenderer 逐块画
 function poseLaid(i) {
-  const pool = R.laid.userData.pool, fr = R.plates[i];
+  const pool = R.laid.userData.pool;
   let used = 0;
   for (let s = 0; s < 2; s++) {
-    const d = R.rep.laid ? R.rep.laid[s] : null, cnt = fr[2 + s];
+    const d = R.world[i][s];
     if (!d) continue;
-    for (let k = 0; k < cnt && 6 * k + 5 < d.length; k++) {
+    for (let k = 0; 6 * k + 5 < d.length; k++) {
       if (used >= pool.length) {
         const holder = new THREE.Group(), L = rows[s].template.clone();
         L.visible = true; L.position.set(0, 0, 0); L.rotation.set(0, 0, 0); paint(L, shadeMat(0.85));
@@ -1418,15 +1596,20 @@ function updateReplay(dt) {
   }
   car.position.set(r[1], r[2], r[3]);
   qq.set(r[4], r[5], r[6], r[7]); car.quaternion.copy(qq);
-  rows.forEach((row, s) => poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs, row.dmg,
-    R.plates ? platesOf(i, R.t, s) : undefined));
+  // 带每帧板的回放：这一侧这一帧没有板 = 完好；板全铺下 / 没了 = 甩掉；其余 = 断带（HUD 用）
+  if (R.plates) rows.forEach((row, s) => { const a = R.plates[i][s]; row.status = a === null ? "ok" : a.every((v, k) => k % 3 !== 2 || v === 99) ? "off" : "broken"; });
+  rows.forEach((row, s) => {
+    if (row.dmg) row.dmg.gone = row.cells.map(c => goneAt(i, s, c));
+    poseRow(row, R.kind, r.slice(8 + s * N, 8 + (s + 1) * N), r[8 + 2 * N + s], R.offs, R.offs, row.dmg, R.plates ? platesOf(i, R.t, s) : undefined);
+  });
   if (R.plates) poseLaid(i);
+  if (R.rep.wheel) poseGone(i, R.t);
   drawFx();
   const vx = (rf[1] - prev[1]) / fdt, vz = (rf[3] - prev[3]) / fdt;   // 车速按相邻两帧（插值姿态只管画面）
   const yaw = new THREE.Euler().setFromQuaternion(qq, "YXZ").y;
   const mode = document.getElementById("cam").value;
   const tgt = new THREE.Vector3(r[1], r[2] - 0.3, r[3]);
-  const off = mode === "side" ? new THREE.Vector3(-12, 1.2, 0) : mode === "top" ? new THREE.Vector3(0.01, 16, 0.01)
+  const off = mode === "side" ? new THREE.Vector3(-12, 1.2, 0) : mode === "side2" ? new THREE.Vector3(12, 1.2, 0) : mode === "top" ? new THREE.Vector3(0.01, 16, 0.01)
     : mode === "front" ? new THREE.Vector3(0.6, 1.0, -10) : new THREE.Vector3(5, 4.2, 11);
   off.applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), mode === "top" ? 0 : yaw));
   camera.position.copy(tgt).add(off); controls.target.copy(tgt);
@@ -1472,7 +1655,9 @@ document.querySelectorAll("[data-shape]").forEach(b => b.onclick = () => {
   B.shape = +b.dataset.shape; const pr = P(B.kind).presets[B.shape]; B.fo = pr.slice(); B.ro = pr.slice();
   B.skirt = B.shape === 0 ? true : fitsSkirt() && B.skirt; rebuild(); });
 document.getElementById("skirtBtn").onclick = () => { if (!B.skirt && !fitsSkirt()) return; B.skirt = !B.skirt; rebuild(); };
-document.getElementById("bogieBtn").onclick = () => { B.bogie = !B.bogie; rebuild(); };
+document.getElementById("bogieBtn").onclick = () => { B.bogie = !B.bogie; if (B.bogie) { B.interleave = false; B.christie = false; } rebuild(); };
+document.getElementById("ilBtn").onclick = () => { B.interleave = !B.interleave; if (B.interleave) { B.bogie = false; B.christie = false; } rebuild(); };
+document.getElementById("chBtn").onclick = () => { B.christie = !B.christie; if (B.christie) { B.bogie = false; B.interleave = false; } rebuild(); };
 for (const id of ["dyF", "dzF", "dyR", "dzR"]) document.getElementById(id).addEventListener("input", e => {
   const v = +e.target.value, arr = id[2] === "F" ? B.fo : B.ro; arr[id[1] === "y" ? 0 : 1] = v; B.shape = -1;
   const skirtBefore = B.skirt; if (!fitsSkirt()) B.skirt = false;
@@ -1482,6 +1667,7 @@ document.querySelectorAll("[data-dmg]").forEach(b => b.onclick = () => setDamage
 const demoBtn = document.getElementById("demoBtn");
 demoBtn.onclick = () => { B.demo = !B.demo; demoBtn.setAttribute("aria-pressed", B.demo); };
 for (const id of ["comp", "rpm"]) document.getElementById(id).addEventListener("input", () => { B.demo = false; demoBtn.setAttribute("aria-pressed", false); });
+document.getElementById("drop").addEventListener("input", e => { B.drop = Math.max(0, Math.min(C.DROP_MAX, +e.target.value)); rebuild(); });
 scenSel.onchange = e => loadScenario(e.target.value);
 document.getElementById("playBtn").onclick = e => { R.playing = !R.playing; e.target.textContent = R.playing ? "暂停" : "播放"; };
 document.getElementById("rate").onchange = e => R.rate = +e.target.value;

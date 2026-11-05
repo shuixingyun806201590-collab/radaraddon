@@ -127,6 +127,27 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
         lastClientTracerGameTime = t;
     }
 
+    /** Client only: fake rounds of the renderer, and the synced distance to the current target (0 = none). */
+    private com.yourname.radaraddon.aps.CiwsTracerBurst clientTracers;
+    private float clientTargetDist;
+    /** Server: distance to what the gun is on this tick (for the client rounds' end point). */
+    private float targetDist;
+
+    @Override
+    public com.yourname.radaraddon.aps.CiwsTracerBurst clientTracers() {
+        return clientTracers;
+    }
+
+    @Override
+    public void setClientTracers(com.yourname.radaraddon.aps.CiwsTracerBurst burst) {
+        clientTracers = burst;
+    }
+
+    @Override
+    public float clientTargetDist() {
+        return clientTargetDist;
+    }
+
     @Override
     public AABB getRenderBoundingBox() {
         return new AABB(worldPosition).inflate(2.5, 3.0, 2.5);
@@ -182,6 +203,12 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
         } else {
             threat = resolveThreat(level, pos);
             shipAim = threat == null ? resolveShipAim(level, pos) : null;
+        }
+        if (threat != null || shipAim != null) {
+            Vec3 mz = muzzleWorld(level, pos);
+            targetDist = (float) Math.min(320.0, threat != null ? threat.position().distanceTo(mz) : shipAim.dist());
+        } else {
+            targetDist = 0f;
         }
         if (threat != null) {
             restHold = 0;
@@ -399,7 +426,7 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
             level.sendParticles(spark, p.x, p.y, p.z, 4, 0.25, 0.25, 0.25, 0.08);
         }
         level.sendParticles(ParticleTypes.SMOKE, p.x, p.y, p.z, 3, 0.2, 0.2, 0.2, 0.02);
-        CiwsVsTargeting.applyHit(level, p, threat.shipId(), true);
+        CiwsVsTargeting.applyHit(level, muzzle, p, threat.shipId(), true);
         return true;
     }
 
@@ -539,6 +566,7 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
         firing = tag.contains("Fire") && tag.getBoolean("Fire");
         fireUsed = Mth.clamp(tag.getInt("fireUsed"), 0, FIRE_BUDGET);
         coolLeft = Math.max(0, tag.getInt("coolLeft"));
+        if (tag.contains("TgtD")) clientTargetDist = tag.getFloat("TgtD");
     }
 
     @Override
@@ -547,6 +575,8 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
         tag.putFloat("Yaw", yawDeg);
         tag.putFloat("Pitch", pitchDeg);
         tag.putBoolean("Fire", firing);
+        // client sync only (not saved): where the renderer's fake rounds end
+        tag.putFloat("TgtD", targetDist);
         return tag;
     }
 

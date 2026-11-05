@@ -14,8 +14,11 @@ import com.yourname.radaraddon.block.entity.MissileWarningTrack;
 import com.yourname.radaraddon.aps.EcsSensorState;
 import com.yourname.radaraddon.aps.EcsRadarMemory;
 import com.yourname.radaraddon.aps.EcsWeaponStock;
+import com.yourname.radaraddon.aps.ApsMode;
 
 public class MissileWarningDataPacket {
+    /** Effective radar range carried for the display; longer antennas are clamped on encode, never rejected. */
+    public static final float MAX_RANGE = 3000f;
     public final BlockPos pos;
     public final Vec3 radarWorldPos;
     public final List<MissileWarningTrack> tracks;
@@ -85,7 +88,8 @@ public class MissileWarningDataPacket {
         buf.writeDouble(pkt.antennaOrigin.x);
         buf.writeDouble(pkt.antennaOrigin.y);
         buf.writeDouble(pkt.antennaOrigin.z);
-        buf.writeFloat(pkt.effectiveRange);
+        // never send what decode rejects: an L-band antenna reaches 5500 (K1); the display caps at MAX_RANGE
+        buf.writeFloat(Math.max(0f, Math.min(MAX_RANGE, pkt.effectiveRange)));
         buf.writeFloat(pkt.heading);
         buf.writeVarInt(pkt.tracks.size());
         for (var t : pkt.tracks) {
@@ -127,9 +131,10 @@ public class MissileWarningDataPacket {
         Vec3 origin = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
         float range = buf.readFloat(), heading = buf.readFloat();
         if (!EcsRadarMemory.finite(radarWorldPos) || !EcsRadarMemory.finite(origin)
-                || !Float.isFinite(range) || range < 0 || range > 3000 || !Float.isFinite(heading)
+                || !Float.isFinite(range) || range < 0 || range > MAX_RANGE || !Float.isFinite(heading)
                 || radius < 500 || radius > 3000 || readyRounds < 0 || readyCells < 0
-                || (apsMode & ~0x47) != 0 || (apsMode & 7) > 2)
+                // ECS-2 appended ApsMode.MANUAL = 3; the old "> 2" check dropped the client on the 手动 key (11-04)
+                || (apsMode & ~0x47) != 0 || (apsMode & 7) > ApsMode.values().length - 1)
             throw new IllegalArgumentException("Invalid ECS frame");
         int count = buf.readVarInt();
         if (count < 0 || count > EcsRadarMemory.CAP) throw new IllegalArgumentException("ECS track count");

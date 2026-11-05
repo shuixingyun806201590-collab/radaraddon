@@ -13,24 +13,54 @@ import net.minecraft.world.phys.Vec3;
 public final class AamMissileRender {
     private AamMissileRender() {}
 
+    /** RLV-4: nose sinks this much a tick while unpowered, up to {@link #FREEFALL_SINK_MAX} deg. */
+    static final float FREEFALL_SINK_DEG = 0.5f;
+    static final float FREEFALL_SINK_MAX = 5.0f;
+    /** RLV-4: after the motor lights the model turns from the rack attitude to the flight path over this many ticks. */
+    static final float IGNITE_BLEND_TICKS = 6.0f;
+
     public static void applyPose(PoseStack poseStack, Entity entity, float partialTicks) {
         float yRot;
         float xRot;
         Vec3 launch = launchDirIfPresent(entity);
-        boolean lockLaunch = launch != null && com.yourname.radaraddon.AamDropSafe.inFreefall(entity);
+        boolean dropTagged = launch != null && com.yourname.radaraddon.AamDropSafe.isDropTagged(entity);
+        boolean lockLaunch = dropTagged && com.yourname.radaraddon.AamDropSafe.inFreefall(entity);
+        float flightYaw = Mth.lerp(partialTicks, entity.yRotO, entity.getYRot());
+        float flightPitch = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
         if (lockLaunch) {
             double horiz = Math.sqrt(launch.x * launch.x + launch.z * launch.z);
             yRot = (float) (Math.toDegrees(Math.atan2(launch.x, launch.z)));
-            xRot = (float) (Math.toDegrees(Math.atan2(launch.y, horiz)));
+            xRot = (float) (Math.toDegrees(Math.atan2(launch.y, horiz))) - sink(entity.tickCount + partialTicks);
+        } else if (dropTagged && entity.level().isClientSide()
+                && com.yourname.radaraddon.AamDropSafe.clientLitTick(entity) >= 0) {
+            // RLV-4: no one-frame snap at ignition: blend the rack attitude (with its sunk nose) into the flight path.
+            int lit = com.yourname.radaraddon.AamDropSafe.clientLitTick(entity);
+            float k = Mth.clamp((entity.tickCount + partialTicks - lit) / IGNITE_BLEND_TICKS, 0f, 1f);
+            k = k * k * (3f - 2f * k);
+            double horiz = Math.sqrt(launch.x * launch.x + launch.z * launch.z);
+            float ly = (float) (Math.toDegrees(Math.atan2(launch.x, launch.z)));
+            float lx = (float) (Math.toDegrees(Math.atan2(launch.y, horiz))) - sink(lit);
+            yRot = ly + Mth.wrapDegrees(flightYaw - ly) * k;
+            xRot = lx + (flightPitch - lx) * k;
         } else if (entity.tickCount < 3) {
             yRot = entity.getYRot();
             xRot = entity.getXRot();
         } else {
-            yRot = Mth.lerp(partialTicks, entity.yRotO, entity.getYRot());
-            xRot = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
+            yRot = flightYaw;
+            xRot = flightPitch;
+        }
+        // RLV-5: a cold-ejected round is drawn in its aircraft's drawn frame until the motor lights.
+        var glued = com.yourname.radaraddon.client.RackReleaseVisualClient.apply(poseStack, entity, partialTicks, yRot, xRot);
+        if (glued != null) {
+            yRot = glued.yRot();
+            xRot = glued.xRot();
         }
         poseStack.mulPose(Axis.YP.rotationDegrees(yRot - 90f));
         poseStack.mulPose(Axis.ZP.rotationDegrees(90f + xRot));
+    }
+
+    static float sink(float ticks) {
+        return Math.min(FREEFALL_SINK_MAX, Math.max(0f, ticks) * FREEFALL_SINK_DEG);
     }
 
     private static Vec3 launchDirIfPresent(Entity entity) {

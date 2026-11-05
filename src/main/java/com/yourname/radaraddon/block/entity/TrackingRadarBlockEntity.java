@@ -121,6 +121,18 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
         super(RadarAddonMod.TRACKING_RADAR_ENTITY.get(), pos, state);
     }
 
+    /**
+     * 按坐标取到的方块实体 → 跟踪雷达：本身是跟踪雷达方块，或操作台火控席核心自带的那台（PL-008 FC-5，坐标 = 核心）。
+     * 按坐标找火控（制导、随动、交接、反辐射）都走这里，否则核心火控打出去的弹找不到照射源。
+     * 返回类型故意是 {@link BlockEntity}：调用处写 {@code of(be) instanceof TrackingRadarBlockEntity t}（Java 17 不收无条件模式）。
+     */
+    @Nullable
+    public static BlockEntity of(@Nullable BlockEntity be) {
+        if (be instanceof TrackingRadarBlockEntity t) return t;
+        if (be instanceof com.yourname.radaraddon.console.ConsoleCoreBlockEntity c) return c.fireControl().hosted();
+        return null;
+    }
+
     public static Set<TrackingRadarBlockEntity> getActiveRadars(ServerLevel level) {
         return ACTIVE_TRACKING.computeIfAbsent(level.dimension(), k -> ConcurrentHashMap.newKeySet());
     }
@@ -147,11 +159,14 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
     /** 已锁定的火控是否正在用这面碟（共享碟让路用）。 */
     public static boolean isLockedUsingDish(Level level, BlockPos dish) {
         if (level == null || dish == null) return false;
+        // 客户端：操作台火控席自带的跟踪雷达只在服务端登记，客户端靠包 7 标志另记（否则同碟的搜索台在本地把盯视收回转圈，碟来回抽）
+        if (level.isClientSide && com.yourname.radaraddon.console.ConsoleFcStare.holds(level, dish)) return true;
         Set<TrackingRadarBlockEntity> set = ACTIVE_TRACKING.get(level.dimension());
         if (set != null) {
             for (TrackingRadarBlockEntity t : set) {
                 if (t == null || t.isRemoved() || t.level != level) continue;
-                if (!t.powered || t.lockedShipId == 0L) continue;
+                if (!t.powered || (t.lockedShipId == 0L && level.getGameTime() > t.manualUntil)) continue;
+                if (!t.controlsDish()) continue; // 操作台火控席 ANT CTL 拨下：锁着也不占碟
                 RadarAntennaBlockEntity ant = AntennaIndex.findForConsole(level, t.worldPosition);
                 if (ant != null && dish.equals(ant.getBlockPos())) return true;
             }
@@ -1110,6 +1125,23 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
 
     public boolean isLocked() { return lockedShipId != 0; }
     public long getLockedShipId() { return lockedShipId; }
+    /** 操作台火控席手动跟踪（PL-008 FC-2）：手动指向期间搜索台让出共享碟（同已锁定）。操作台每 tick 续一次。 */
+    private long manualUntil = Long.MIN_VALUE;
+
+    public void markManual(long gameTime) {
+        manualUntil = gameTime + 10;
+        if (level != null) ACTIVE_TRACKING.computeIfAbsent(level.dimension(), k -> ConcurrentHashMap.newKeySet()).add(this);
+    }
+
+    /** 操作台火控席（PL-008 FC-1）只读：跟踪质量 0..1。 */
+    public float getTrackQuality() { return trackQuality; }
+    /** 操作台火控席只读：锁定后稳定还剩几 tick（0 = 已稳定跟踪）。 */
+    public int getLockSettleTicks() { return lockSettleTicks; }
+    /** 操作台火控席只读：锁定且已过稳定期。 */
+    public boolean isLockSettled() { return lockedShipId != 0 && lockSettleTicks <= 0; }
+    /** 操作台火控席只读：锁定目标世界坐标（无锁 / 丢失 → null）。 */
+    @Nullable
+    public Vec3 lockedTargetPos(ServerLevel sl) { return lockedShipId == 0 ? null : lockedWorldPos(sl); }
     public double getAntennaAngle() { return normalizeAngle(antennaAngle); }
     public double getLockRange() { return lockRange; }
 
@@ -1145,6 +1177,11 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
     private void releaseDishStare() {
         RadarAntennaBlockEntity ant = AntennaIndex.findForConsole(level, worldPosition);
         if (ant != null) ant.endStare();
+    }
+
+    /** 锁定 / 手动时是否把碟拧向目标（跟踪雷达方块恒为 true；操作台火控席可由 ANT CTL 放开，PL-008 FC-6）。 */
+    public boolean controlsDish() {
+        return true;
     }
 
     public void driveAntenna(Level sl) {

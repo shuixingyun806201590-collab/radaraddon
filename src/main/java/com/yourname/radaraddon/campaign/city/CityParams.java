@@ -1,0 +1,116 @@
+package com.yourname.radaraddon.campaign.city;
+
+/** CITY-1 planner parameters (blocks). Streets that tanks use have a 9-wide carriageway (user 10-31: tanks need 8 or more). */
+public final class CityParams {
+    /** City radius round its centre. CITY-16 (user 11-03 "城市还可以再大一点 反正一个世界就4个城市 一个城市就只花费了1分钟不到就生成完毕了"): 120, was 90. */
+    public int radius = 120;
+    /** Carriageway half width (2 * 4 + 1 = 9) and pavement width each side, for main and side streets. */
+    public int streetHalf = 4, pavement = 1;
+    /** Longest climb a street may make: one block in four (tanks, as on the roads). */
+    public double maxGrade = 0.25;
+    /** A street stops where it would stand more than this above or below the ground. */
+    public int streetCut = 11;   // CITY-8: real hills (was 8)
+    /** Side streets grow from the main street every this many blocks, up to branchSteps steps of 3 blocks. */
+    public int branchEvery = 40, branchSteps = 18;
+    /** Central square half size. */
+    public int plaza = 7;
+    /** A lot is used only where its ground lies within these of the floor. */
+    public int maxFill = 7, maxCut = 8;   // CITY-8: real hills; deeper lots stand on masonry terraces
+    /** Free ground round what is built is sloped 1:1 within blendRadius; more than blendFill/blendCut gets a retaining wall. */
+    public int blendRadius = 6, blendFill = 4, blendCut = 5;
+    /** CITY-7: streets on a north-south / east-west grid (lots are compass-square: street walls close up). */
+    public boolean grid = true;
+    /**
+     * CITY-26: the town's ground is graded first to this slope (blocks up per block across, at most 1/2: neighbours a block apart at
+     * most; a block in three: the streets, a block in four for the tanks, follow it up a hill - the peaks' capital site has 598
+     * houses, graded to a block in two 134), the ring of gradeRim outside the radius held as it lies; its streets climb up to
+     * gradeStreet, and the free ground round what is built is sloped out to gradeBlend (no wall short of it).
+     */
+    public double gradeSlope = 0.34, gradeStreet = 0.25;
+    public int gradeRim = 16, gradeBlend = 24;
+    /** Lamp posts every this many blocks along a street, both sides. */
+    public int lampEvery = 12;
+
+    /** Test-only mutation switch (0 = production): each re-creates one wrong behaviour so a check can prove it fails. */
+    public int mutation;
+    public static final int MUT_NO_GRADE = 1, MUT_NARROW = 2, MUT_DOOR_BACK = 3, MUT_OVERLAP = 4, MUT_IGNORE_BLOCKED = 5, MUT_SPARSE = 6, MUT_NO_HARBOUR = 7,
+            MUT_NO_NAVAL = 8, MUT_DOCK_OPEN = 9,
+            /** CITY-6: template block states are stamped as written for a north-facing lot (not turned with the lot). */
+            MUT_NO_TURN = 10,
+            /** CITY-7: one pass of lots at full template depth (gaps in the street walls stay open, as before). */
+            MUT_NO_INFILL = 11,
+            /** CITY-7: winding streets at any heading, as before the grid. */
+            MUT_ORGANIC = 12,
+            /** CITY-7: no landmarks or infrastructure (church, park, tram line and stops, factories, street-corner details). */
+            MUT_NO_LANDMARKS = 13,
+            /** CITY-8: no quays, barges or bridges: streets stop short of the water, a river splits the city (as before). */
+            MUT_NO_WATERFRONT = 14,
+            /** CITY-9: every turned house of one design, templates repeated next to each other (no variety). */
+            MUT_MONOTONE = 15,
+            /** CITY-10: the templates in their own colours, no gardens, one road and square paving everywhere. */
+            MUT_PLAIN_GROUNDS = 16,
+            /** CITY-11: no identity - no walls, no signature landmark, no extra mills, no gasworks; the plain style everywhere. */
+            MUT_NO_IDENTITY = 17,
+            /** CITY-12: one skyline everywhere - the first design of every landmark, limes only. */
+            MUT_ONE_SKYLINE = 18,
+            /** CITY-15: a turned house's door on any front wall cell (a corner, a step of a slanting front): a wall behind it, a way round it. */
+            MUT_CORNER_DOOR = 19,
+            /** CITY-15: turned houses left as empty shells (floors but no stair, no furniture) and back doors kept onto walls. */
+            MUT_EMPTY_HOUSES = 20,
+            /** CITY-16: streets joined as laid - pockets of earth at junctions, rises without slabs, earth faces under raised streets and lots. */
+            MUT_ROUGH_JOINS = 21,
+            /** CITY-17 (user 11-03 "城市也要增加一个必定有的建筑 火车站"): no railway station. */
+            MUT_NO_STATION = 22,
+            /** CITY-19 (user 11-04 "参考二战珍珠港再来点建筑和设施"): the naval base street keeps the ordinary harbour houses. */
+            MUT_NO_NAVY_YARD = 23,
+            /** CITY-19 (user 11-04 "这土和草方块没清理掉"): the slopes blended over a dug haven (earth hanging over its water). */
+            MUT_BLEND_HAVEN = 24,
+            /** CITY-20 (user 11-04 "希望港口能更大一点"): the port as it was - a 5-wide pier, havens to 20 x 18, no base pier or moorings. */
+            MUT_SMALL_PORT = 25,
+            /** CITY-21 (user 11-04 "还需要你做个机场 类似于二战的柏林首都机场"): the capital without its airport. */
+            MUT_NO_AIRPORT = 26,
+            /** CITY-22 (user 11-04 "然后再丰富一下机场的设施"): the airport without its facilities (hangars, depot, fire station, flak...) nor
+             *  (CITY-23, "正好把航站楼里面的内购做一下") the terminal's furnishing. */
+            MUT_BARE_AIRPORT = 27,
+            /** CITY-21 §11 (user 11-04 "积极主动去改地形 改地形也要专门训练"): the airport's field levelled with no banks round it (a wall). */
+            MUT_NO_BANKS = 28,
+            /** CITY-24 (user 11-05 "首都带一个中央广场 一个地标 类似于巴黎一样 或者柏林"): the capital with the plain square - no round square,
+             *  no landmark, no avenues, the main street grown as in any town. */
+            MUT_NO_ETOILE = 29,
+            /** CITY-25 (user 11-05 "城内街道还需要一部分的防空建筑 比如说防空炮阵地 使用cbc的大炮装饰 还要加上沙袋掩体之类的"): the capital
+             *  without its anti-aircraft positions. */
+            MUT_NO_FLAK = 30,
+            /** CITY-26 (user 11-05 "我更希望你是把山平缓一点 然后在上面盖有坡度的街道"): the ground as it lies, not graded first. */
+            MUT_NO_GRADING = 31,
+            /** CITY-26 (user 11-05 "如果是湖泊的话也就是围起来加上栏杆罢了"): the shores of the town's water left as they lie. */
+            MUT_OPEN_SHORES = 32;
+    /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
+    public int bridgeSpan = 40;
+    /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */
+    public int province = -1;
+    /**
+     * CITY-21 (user 11-04 "太小了 可能跑道就要300格 40宽", one capital per world): the capital - a town of CAPITAL_RADIUS with the
+     * airport (its runway 300 x 40) in its outer ring. The campaign makes zone 0's town the capital when a site there has room.
+     */
+    public boolean capital;
+    /** CITY-24 (user 11-05 "房子数可以更大一点"): 260, was 230 - the airport sits further out, the town round the square has the room. */
+    public static final int CAPITAL_RADIUS = 260;
+    /**
+     * CITY-24: a saved town of this radius or more is the capital (230 before CITY-24, 260 since; a market town grows to
+     * 120 x CitySiting.MAX_GROWTH = 174 at most): a capital sited before keeps its airport.
+     */
+    public static final int CAPITAL_SAVED = 200;
+
+    public boolean mut(int m) {
+        return mutation == m;
+    }
+
+    public CityParams copy() {
+        CityParams p = new CityParams();
+        p.radius = radius; p.streetHalf = streetHalf; p.pavement = pavement; p.maxGrade = maxGrade; p.streetCut = streetCut;
+        p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
+        p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation; p.province = province; p.capital = capital;
+        p.gradeSlope = gradeSlope; p.gradeStreet = gradeStreet; p.gradeRim = gradeRim; p.gradeBlend = gradeBlend;
+        return p;
+    }
+}

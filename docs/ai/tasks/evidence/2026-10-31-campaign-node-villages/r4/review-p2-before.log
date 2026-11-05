@@ -1,0 +1,3 @@
+preexisting gateway chest=BlockPos[x=-27, y=65, z=63] writes=0 slot=6 expected=6 compacted=true chosen=0,86,0
+same world starting next candidate writes=2913 slot=6 compacted=true chosen=86,0,3
+REPRODUCED: a preexisting chest in common gateway commits an empty completed site despite a viable adjacent candidate

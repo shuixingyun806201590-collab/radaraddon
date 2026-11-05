@@ -33,8 +33,12 @@ public final class TrackPose {
 		return 6.5;
 	}
 
+	/**
+	 * M1（用户 10-30「悬空在底盘上」）：两种都 −0.3 px（枢轴高 1.7 px，八角端头 0.5..2.9 px 整个贴在安装板外侧面上）。原来重型 −3.0：
+	 * 枢轴在方块底下 1 px、端头 −2.2..0.2 px 挂在安装板下面，液气 0 时又没有支柱 → 悬空。重型下段履带压到底时连接器顶 −2.41 px，离端头仍有 2.9 px。
+	 */
 	public static double armDy(WheelKind kind) {
-		return heavy(kind) ? -3.0 : -0.3;
+		return -0.3;
 	}
 
 	public static double idlerPivotZ(WheelKind kind) {
@@ -46,11 +50,11 @@ public final class TrackPose {
 	}
 
 	/** 摆臂骨骼（建模：枢轴起沿 +z 长 length）转到指向 (hz, hy) 的 rotX；GeckoLib 绕 +X 右手转 θ：(0,0,1) → (0, −sin θ, cos θ)。 */
-	private static double aimRot(double pz, double py, double hz, double hy) {
+	static double aimRot(double pz, double py, double hz, double hy) {
 		return Math.atan2(-(hy - py), hz - pz);
 	}
 
-	private static double aimScale(double pz, double py, double hz, double hy, double length) {
+	static double aimScale(double pz, double py, double hz, double hy, double length) {
 		double dz = hz - pz, dy = hy - py;
 		return Math.sqrt(dz * dz + dy * dy) / length;
 	}
@@ -66,7 +70,21 @@ public final class TrackPose {
 	public double roadArmPosY, roadArmPosZ, roadArmRotX, roadArmScale = 1.0, idlerArmPosY, idlerArmPosZ, idlerArmRotX, idlerArmScale = 1.0;
 	/** TR-3 诱导轮内侧撑臂（在履带内侧，枢轴在车头格前沿往里 {@link #BOOM_Z}，船体固定）：posZ、rotX、沿臂拉伸。 */
 	public double boomPosZ, boomRotX, boomScale = 1.0;
+	/** TR-6 R1 本格液气升程 px（扭杆 / 曲柄端头与平衡肘支架随它往下平移，液气支柱从安装板里伸下来接住，长度 = 它）。 */
+	public double hydroPx;
+	/** TU-1 A 负重轮整排下移 px（负重轮那一组骨骼已减进 posY；{@link TrackBones} 的液气支柱 / 平衡肘按它平移）。 */
+	public double roadDrop;
+	/**
+	 * 液气支柱骨骼（建模：静止枢轴上方 {@link #STRUT_UP} 起沿 +z 长 1 px）转到朝下的 rotX、拉到升程 + STRUT_UP（下端正好在降下来的枢轴）；
+	 * 升程不到 {@link #STRUT_MIN} px 不画。geometry.py STRUT_* 同值。
+	 */
+	public static final double STRUT_ROT = Math.PI / 2, STRUT_MIN = 0.05, STRUT_UP = 1.2;
 	public static final double BOOM_Z = 6.5;
+	/**
+	 * M1 扭杆 / 曲柄八角端头外接圆 px（geometry.TBAR_R）；安装板外侧面 = 方块高 0..{@link #PLATE_TOP}、前后 ±{@link #PLATE_HALF}（各种格、拆没拆侧裙
+	 * 都一样）。诱导轮座（曲柄枢轴）夹在这块板上：端头整个在板面里，端轮挪出方块 / 抬到方块上面时曲柄从板边拉长到轮心，不再悬空。
+	 */
+	public static final double TBAR_R = 1.2, PLATE_TOP = 16.0, PLATE_HALF = 8.0;
 
 	private TrackPose(int type, boolean road, double roadPosY, double roadRotX, double idlerPosY, double idlerPosZ, double idlerRotX,
 			double sprocketPosY, double sprocketPosZ, double sprocketRotX) {
@@ -174,11 +192,14 @@ public final class TrackPose {
 		return susp(kind, compression) - clampHydro(kind, hydro) * 16.0;
 	}
 
-	/** 减震 px = (压缩 − 静载压缩) × 16，夹在 −静载 .. {@link #suspMax}。 */
+	/**
+	 * 减震 px = (压缩 − 静载压缩) × 16，夹在 −静载 − {@link #bogieDroop} .. {@link #suspMax}（TR-6 F R3：平衡肘格的压缩可到 −下垂行程；
+	 * 其他格的压缩不会小于 0，下限放宽对它们没影响）。
+	 */
 	public static double susp(WheelKind kind, double compression) {
 		double sc = kind.sag * kind.travel;
 		double c = Double.isFinite(compression) ? compression : sc;
-		return Math.max(-sc * 16.0, Math.min(suspMax(kind), (c - sc) * 16.0));
+		return Math.max(-sc * 16.0 - bogieDroop(kind), Math.min(suspMax(kind), (c - sc) * 16.0));
 	}
 
 	/** TR-3 液气悬挂最大升高 m（轮心相对车身再往下伸，车身升高）：轻 6 px、重 8 px。只升不降到原高度以下（扭杆 / 挡泥板留不出空间）。 */
@@ -212,9 +233,104 @@ public final class TrackPose {
 		return Math.max(END_DZ_MIN, Math.min(END_DZ_MAX, dz));
 	}
 
+	/**
+	 * TU-1 A 负重轮整排下移上限 px（用户 10-31「无限制」，按 32 格封顶）：每一格的负重轮连同扭杆 / 平衡肘 / 液气支柱、各格物理接地一起往下
+	 * 平移 D px；车头诱导轮、车尾主动轮（端轮）连同曲柄 / 撑臂留在方块上（仍按扳手 dy / dz），履带从高处的端轮斜着下到负重轮。下限 0（只往下）：
+	 * 负重轮接地底只比端轮外缘底低 1.4–3 px（重型主动轮最紧），重型压到底时负重轮顶上的履带已经贴挡泥板（{@link #roadFenderMax}），往上没有余量。
+	 * 每格存档 {@code TrackDropPx}（整排同值，扳手左键中间格底面调，{@code TrackAdjust}）。
+	 */
+	public static final int DROP_MIN = 0, DROP_MAX = 512;
+
+	public static int clampDrop(int px) {
+		return Math.max(DROP_MIN, Math.min(DROP_MAX, px));
+	}
+
+	/** 负重轮下移 m（夹过）。 */
+	public static double dropM(int px) {
+		return clampDrop(px) / 16.0;
+	}
+
+	/**
+	 * TU-1 A 交给物理的支柱伸出量 m = 液气升高 + 负重轮下移（{@code TrackBlockEntity.extensionNow}）。下移 0 时原样返回液气（不做 {@code + 0.0}：
+	 * −0.0 + 0.0 = +0.0，原来夹到 0..max 时 −0.0 会原样留下）；只往下，伸出量不会因下移变负（{@link WheelCommand} 下限 0 不动）。
+	 */
+	public static double extension(double hydro, int dropPx) {
+		int d = clampDrop(dropPx);
+		return d == 0 ? hydro : hydro + d / 16.0;
+	}
+
+	/**
+	 * TU-1 A 环带系 / 物理轮心系原点（本格模型原点 = 方块底面中心，负重轮下移 D 时这一系跟着往下）在船坞 / 世界坐标里的高：方块底面 y − D。
+	 * 环带（{@link TrackLoop}）、断带排架、命中点换环带都在这一系里；下移 0 时 = 方块底面（逐位相同）。
+	 */
+	public static double gearBase(double blockY, int dropPx) {
+		return blockY - dropM(dropPx);
+	}
+
+	/**
+	 * TU-1 A 端轮在环带系里的 dy：扳手 dy + 下移 D（端轮留在方块上 = 相对下移了的负重轮高出 D）。环带 / 物理接地外形 / 端格画不画负重轮 /
+	 * 越障 / 块数都按它；挡泥板相关（{@link #endLift}、{@link #endCapPx}，挡泥板在方块上）仍按扳手 dy。
+	 */
+	public static int loopDy(int dy, int dropPx) {
+		return dy + clampDrop(dropPx);
+	}
+
+	/** 环带系 dy 的范围（{@link #loopDy}：扳手 dy 范围 + 下移上限），缓存键用。 */
+	public static int clampLoopDy(int dy) {
+		return Math.max(END_DY_MIN, Math.min(END_DY_MAX + DROP_MAX, dy));
+	}
+
 	/** 端轮最外缘半径 px（诱导轮轮缘 / 主动轮齿尖）。 */
 	public static double endWheelR(WheelKind kind, boolean front) {
 		return (front ? idlerRho(kind) : sprocketRho(kind)) - beltPx(kind) / 2.0 - 0.05;
+	}
+
+	/**
+	 * IL-1 交错负重轮（geometry.IL_*；重型交错负重轮履带方块，虎王式双片钢缘轮两排错开）：理想轮位离格中心前后 {@link #IL_DZ} px，
+	 * 梁建模时从中点往前 / 后伸 {@link #IL_BEAM_END} px（渲染时沿 z 拉到够着本格轮位 + {@link #IL_BEAM_OVER}）。
+	 */
+	public static final double IL_DZ = 4.0, IL_BEAM_END = IL_DZ + 1.0, IL_BEAM_OVER = 0.8, IL_AXLE_R = 0.6;
+
+	/** IL-1 最小轮距 px：邻轮位轮轴（转起来方角离轴 √2 × 半宽）穿过对面那排的层，让开那排的轮片 + 0.1。geometry.il_min_gap 同式。 */
+	public static double ilMinGap(WheelKind kind) {
+		return roadRadius(kind) * 16.0 + IL_AXLE_R * Math.sqrt(2.0) + 0.1;
+	}
+
+	/**
+	 * IL-1 R2 一排的轮位（用户 11-02「这个空隙都能再塞入一个轮了」）：每格 {外排格内 z, 内排格内 z, 外排不画 (1/0), 内排不画 (1/0)}，
+	 * 下标 = 格（0 = 车头格），右侧坐标（车头 −z）。有负重轮的格（中间格；端格要端轮挪开 rf / rb）理想轮位 = 格中心 ∓{@link #IL_DZ}；
+	 * 两头够不着端轮那段（离诱导轮 / 主动轮心 ≥ 负重轮 + 端轮外缘 + 0.3，只看前后）里能放几个放几个（轮距 ≥ {@link #ilMinGap}），
+	 * 不够理想排法就等距排满；第 k 个轮位（车头起）归最近的有轮格（单调，每格最多两个），
+	 * k 偶数 = 外排。geometry.il_layout 同式。
+	 */
+	public static double[][] ilLayout(WheelKind kind, int n, boolean rf, boolean rb, int dzF, int dzR) {
+		double[][] out = new double[Math.max(1, n)][];
+		for (int i = 0; i < out.length; i++) out[i] = new double[]{0.0, 0.0, 1.0, 1.0};
+		int[] cells = new int[Math.max(1, n)];
+		int nc = 0;
+		for (int i = 0; i < n; i++) if (n > 1 && (i > 0 && i < n - 1 || i == 0 && rf || i == n - 1 && rb)) cells[nc++] = i;
+		if (nc == 0) return out;
+		double zc0 = -16.0 * (n - 1), rr = roadRadius(kind) * 16.0;
+		double ideal0 = zc0 + 16.0 * cells[0] - IL_DZ, idealN = zc0 + 16.0 * cells[nc - 1] + IL_DZ;
+		double first = Math.max(ideal0, zc0 - dzF + rr + endWheelR(kind, true) + 0.3);
+		double last = Math.min(idealN, dzR - rr - endWheelR(kind, false) - 0.3);
+		int top;
+		boolean exact = first == ideal0 && last == idealN;
+		if (exact) top = 2 * nc;
+		else if (last < first) return out;
+		else top = Math.min(2 * nc, (int) Math.floor((last - first) / ilMinGap(kind) + 1e-9) + 1);
+		int[] used = new int[n];
+		int j = 0;
+		for (int k = 0; k < top; k++) {
+			double z = exact ? zc0 + 16.0 * cells[k / 2] + (k % 2 == 0 ? -IL_DZ : IL_DZ)
+					: top == 1 ? (first + last) / 2.0 : first + k * (last - first) / (top - 1);
+			while (j + 1 < nc && (Math.abs(z - (zc0 + 16.0 * cells[j + 1])) < Math.abs(z - (zc0 + 16.0 * cells[j])) || used[cells[j]] >= 2)) j++;
+			int i = cells[j], r = k % 2;
+			used[i]++;
+			out[i][r] = z - (zc0 + 16.0 * i);
+			out[i][2 + r] = 0.0;
+		}
+		return out;
 	}
 
 	/** 端格也画负重轮（端格接地外形多一个格中心的圆）：端轮挪开到碰不到本格负重轮（留 0.3 px；TR-3 起端轮与负重轮同挂本格扭杆、一起上下）。 */
@@ -236,6 +352,11 @@ public final class TrackPose {
 	 * 中间格 = 格中心 ±{@link #FLAT_HALF} 两个接地圆（整格下段履带平着压地）；车头格 = 靠里格界的接地圆（+ 端轮挪开后格中心一个）
 	 * + 诱导轮（履带外表面）；车尾格反过来接主动轮；单独一格 → null（照原式按圆轮）。与 {@link TrackLoop} 画的环带同一组圆。
 	 */
+	/** TU-1 A 同下，负重轮下移 {@code dropPx}：外形相对（下移了的）本格轮心，端轮按 {@link #loopDy}（留在方块上）。 */
+	public static double[] shoe(WheelKind kind, int type, int dy, int dz, int dropPx) {
+		return shoe(kind, type, loopDy(dy, dropPx), dz);
+	}
+
 	public static double[] shoe(WheelKind kind, int type, int dy, int dz) {
 		if (type == SINGLE) return null;
 		double r = kind.radius, l = FLAT_HALF / 16.0;
@@ -256,11 +377,16 @@ public final class TrackPose {
 	 * 停，物理也停（再压是硬顶），画出来的环带与物理接地外形在任何压缩下同形。单独一格 → null。
 	 */
 	public static double[] shoeCaps(WheelKind kind, int type, int dy, int dz, boolean skirt) {
+		return shoeCaps(kind, type, dy, dz, skirt, 0);
+	}
+
+	/** TU-1 A 同上，负重轮下移 {@code dropPx}：端格有没有负重轮按 {@link #loopDy}，端轮上限按扳手 dy（挡泥板在方块上）。 */
+	public static double[] shoeCaps(WheelKind kind, int type, int dy, int dz, boolean skirt, int dropPx) {
 		if (type == SINGLE) return null;
 		double sc = kind.sag * kind.travel, road = sc + suspMax(kind) / 16.0, end = sc + endCapPx(kind, dy, skirt) / 16.0;
 		if (type == MID) return new double[]{road, road};
 		boolean front = type == FRONT_END;
-		boolean hasRoad = endRoad(kind, front, dy, dz);
+		boolean hasRoad = endRoad(kind, front, loopDy(dy, dropPx), dz);
 		if (front) return hasRoad ? new double[]{road, road, end} : new double[]{road, end};
 		return hasRoad ? new double[]{end, road, road} : new double[]{end, road};
 	}
@@ -302,14 +428,35 @@ public final class TrackPose {
 	}
 
 	/**
-	 * 平衡肘两臂相对摆角的软限位 D：每轮 ±D px（组内两轮压缩差的一半 |xa − xb| / 2 ≤ D 时两轮平分载荷，超出由 {@link TrackBogie#STOP}
-	 * 倍刚度顶住）。取轻 0.75 / 重 1.0 px（离线仿真 {@code test_track_sim.py} bogieStep：1 格台阶 16 种起步方式 / 落点合计选的）：
-	 * 再大，轻型（一排只有一组）一轮被顶起时支架把另一轮拉离地面的比例就超过扭杆独立，过台阶顶上那一下车身在支点上翘得多、车尾多弹一次；
-	 * 再小，重型过台阶峰值 g 回到扭杆独立的水平。静载起再压 D 也碰不到限位块（{@link WheelTuning#BUMP_START} 处：轻 1.9 / 重 1.2 px）。
+	 * 平衡肘两臂相对摆角的软限位 D：每轮 ±D px（组内两轮压缩差的一半 |xa − xb| / 2 ≤ D 时两轮平分载荷，超出由 {@link TrackBogie#stop}
+	 * 倍刚度顶住）。TR-6 F R4 取轻 0.5 / 重 2.0 px（原 0.75 / 1.0；离线仿真 {@code test_track_sim.py} bogieStep / bogieBump 选的）：
+	 * <ul>
+	 *   <li>轻型 8 m/s 过坎：车头那组前轮被坎顶起比后轮多 2.2 px，越过 D 以后限位软（6k）时一半压到后轮，前轮只 23 kN（扭杆 42），车头抬得慢、
+	 *       诱导轮顶到硬接触多 12 kN；D 0.5 + 限位 16k（{@link TrackBogie#stop}）后前轮自己扛，峰值 3.793 → 3.595 g（扭杆 3.693），
+	 *       坎往前挪 8 档里平衡肘更差的从 4 档降到 1 档；</li>
+	 *   <li>重型：臂下垂 3 px 后（{@link #bogieDroop}）D 1.0 时过台阶最大峰值 2.801 g 超过扭杆 2.749（同组后轮垂下去够着地，越限的刚度一下子
+	 *       把两轮一起顶起来）；D 2.0 → 2.678，离地 178 → 130（扭杆 160）。</li>
+	 * </ul>
 	 */
 	public static double bogieSwing(WheelKind kind) {
-		return heavy(kind) ? 1.0 : 0.75;
+		return heavy(kind) ? 2.0 : 0.5;
 	}
+
+	/**
+	 * TR-6 F R3 平衡肘臂的下垂行程 px：平衡肘格的轮子可比独立扭杆臂的全伸位置（压缩 0）再往下伸这么多——组内一轮被顶起、支架一摆，另一轮
+	 * 往下够着地（真 VVSS 两轮都着地靠的就是这个；原模型每轮压缩 ≥ 0 把它卡掉了）。物理按它找接地（{@link TrackBogie#droopOf}），
+	 * 画面减震下限跟着放（{@link #susp}）；art/track/geometry.py `bogie_droop` 同式。
+	 * <p>
+	 * TR-6 F R4 两型都取 {@link #BOGIE_DROOP} = 3 px（18.75 cm；R3 按镜像几何轻 1.44 / 重 0.5 px）：过 1 格台阶时组内一轮爬上斜坡，车身在这组
+	 * 那里抬起来，另一轮要比独立臂全伸再往下够 2.5–3 px 才着得到地。轻型组内另一轮离地比例（扭杆 0.012）下垂 1.44 / 2 / 2.5 / 3 px 时
+	 * 0.176 / 0.039 / 0.004 / 0；重型离地次数（扭杆 160）0.5 / 2 / 2.5 / 3 px 时 178 / 178 / 162 / 130。
+	 */
+	public static double bogieDroop(WheelKind kind) {
+		return BOGIE_DROOP;
+	}
+
+	/** TR-6 F R4 平衡肘臂下垂行程 px（两型同）。 */
+	public static final double BOGIE_DROOP = 3.0;
 
 	/**
 	 * TR-6 F 平衡肘一组的骨骼姿态（组内车头格的模型空间；右侧坐标，左侧 z / 角取反）：
@@ -373,30 +520,42 @@ public final class TrackPose {
 	/** 同上；{@code hydro} = 本格液气悬挂升高 m（轮心相对车身往下伸：负重轮 / 端轮一起往下画，{@link #lift}）。 */
 	public static TrackPose of(WheelKind kind, double compression, double distance, boolean right, boolean front, boolean back,
 			int dy, int dz, boolean skirt, double hydro) {
+		return of(kind, compression, distance, right, front, back, dy, dz, skirt, hydro, 0);
+	}
+
+	/**
+	 * 同上；TU-1 A {@code dropPx} = 负重轮整排下移 px：负重轮 / 扭杆摆臂 / 端头（与平衡肘、液气支柱，{@link TrackBones}）往下平移 D（posY − D，
+	 * 转角 / 拉伸不变），端轮 / 曲柄 / 撑臂不动（按扳手 dy），端格画不画负重轮按 {@link #loopDy}。下移 0 = 原式逐位相同。
+	 */
+	public static TrackPose of(WheelKind kind, double compression, double distance, boolean right, boolean front, boolean back,
+			int dy, int dz, boolean skirt, double hydro, int dropPx) {
 		int type = cellType(front, back);
 		double u = lift(kind, compression, hydro);
 		double d16 = (Double.isFinite(distance) ? distance : 0.0) * 16.0;
 		double sign = right ? -1.0 : 1.0, mz = right ? 1.0 : -1.0;
 		boolean single = type == SINGLE;
-		boolean road = type == MID || ((type == FRONT_END || type == REAR_END) && endRoad(kind, type == FRONT_END, dy, dz));
+		int drop = clampDrop(dropPx);
+		boolean road = type == MID || ((type == FRONT_END || type == REAR_END) && endRoad(kind, type == FRONT_END, loopDy(dy, drop), dz));
 		double lift = endLift(kind, dy, u, skirt);
 		double sprY = single ? singleCentre(kind, u) - sprocketY(kind) : dy + lift;
 		double sprZ = -REST_Z + (single ? 0.0 : mz * dz);
-		TrackPose p = new TrackPose(type, road, u, sign * d16 / (roadRadius(kind) * 16.0), dy + lift, REST_Z - mz * dz,
+		TrackPose p = new TrackPose(type, road, drop == 0 ? u : u - drop, sign * d16 / (roadRadius(kind) * 16.0), dy + lift, REST_Z - mz * dz,
 				sign * d16 / (idlerRho(kind) - beltPx(kind) / 2.0), sprY, sprZ, sign * d16 / sprocketRho(kind));
 		// TR-3 扭杆：拖曳臂枢轴在轮前（左侧 z 取反；车头格反过来），曲柄枢轴在车头格靠后；臂转到指向轮心并沿臂拉伸
 		// 车头格的负重轮（端轮挪开后才有）臂反过来、枢轴在轮后：轮前是斜着包上诱导轮的那段履带
 		// 枢轴骑在液气支柱上：液气升降时整组一起平移，摆臂只随减震摆（船体固定的枢轴会露到跟着液气降的环带外面）
 		double h16 = clampHydro(kind, hydro) * 16.0;
+		p.hydroPx = h16;
 		double apz = -armLen(kind), apy = HUB_Y + armDy(kind);
 		double pz = (type == FRONT_END ? -1.0 : 1.0) * mz * apz;
-		p.roadArmPosY = -h16;
+		p.roadArmPosY = drop == 0 ? -h16 : -h16 - drop;
+		p.roadDrop = drop;
 		p.roadArmPosZ = pz - apz;
 		p.roadArmRotX = aimRot(pz, apy - h16, 0.0, HUB_Y + u);
 		p.roadArmScale = aimScale(pz, apy - h16, 0.0, HUB_Y + u, armLen(kind));
-		// 曲柄枢轴装在诱导轮座上：随 dy dz 与液气一起挪，曲柄只随减震摆
+		// 曲柄枢轴装在诱导轮座上：随 dy dz 与液气一起挪，曲柄只随减震摆；M1 座夹在安装板面里（端头不出板），液气照旧由支柱接住
 		double ipz = idlerPivotZ(kind), ipy = idlerY(kind) + idlerPivotDy(kind);
-		double iz = mz * ipz - mz * dz, iy = ipy + dy - h16;
+		double iz = seatZ(mz * ipz - mz * dz), iy = seatY(ipy + dy) - h16;
 		p.idlerArmPosY = iy - ipy;
 		p.idlerArmPosZ = iz - ipz;
 		p.idlerArmRotX = aimRot(iz, iy, -mz * dz, idlerY(kind) + dy + lift);
@@ -407,5 +566,15 @@ public final class TrackPose {
 		p.boomRotX = aimRot(bz, idlerY(kind), -mz * dz, idlerY(kind) + dy + lift);
 		p.boomScale = aimScale(bz, idlerY(kind), -mz * dz, idlerY(kind) + dy + lift, BOOM_Z);
 		return p;
+	}
+
+	/** M1 诱导轮座（曲柄枢轴，液气 0）前后 z px 夹在安装板面里：八角端头不出板的前后沿。 */
+	public static double seatZ(double z) {
+		return Math.max(-(PLATE_HALF - TBAR_R), Math.min(PLATE_HALF - TBAR_R, z));
+	}
+
+	/** M1 诱导轮座高 y px 夹在安装板面里：八角端头不出板的上下沿。 */
+	public static double seatY(double y) {
+		return Math.max(TBAR_R, Math.min(PLATE_TOP - TBAR_R, y));
 	}
 }

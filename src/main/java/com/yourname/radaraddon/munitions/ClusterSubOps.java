@@ -30,21 +30,59 @@ import java.util.PriorityQueue;
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ClusterSubOps {
 
-	private static final int COUNT = 6;
-	private static final int AIRBURST_TICKS = 30;
+	/**
+	 * Bomblets by canister weight (user 11-04: "按当量给子弹数量", the bread 500 kg cluster bomb 6 -> 16): linear in kg,
+	 * 16 per 500 kg, at least the old 6, at most {@link #MAX_COUNT}. KG cluster marks use {@link #countForKg} too.
+	 */
+	public static final int REFERENCE_KG = 500;
+	public static final int REFERENCE_COUNT = 16;
+	public static final int MIN_COUNT = 6;
+	public static final int MAX_COUNT = 40;
+	/** Square side of the bomblet pattern for the old 6-bomblet canister; explicit-count callers (ordinance) keep it. */
+	public static final double BASE_SPREAD = 12.0;
+	/** Bread cluster bomb (rack canister, cluster block): 16 bomblets. */
+	private static final int COUNT = countForKg(REFERENCE_KG);
+	/** Half side of the bread cluster bomb's pattern (CCIP ring). */
+	public static final double DEFAULT_HALF_SPREAD = spreadFor(COUNT) / 2;
+
+	public static int countForKg(int kg) {
+		return Mth.clamp(Math.round(REFERENCE_COUNT * kg / (float) REFERENCE_KG), MIN_COUNT, MAX_COUNT);
+	}
+
+    /** Read the already-synced rack state for the CCIP ring, without loading a chunk or changing the protocol. */
+    public static double halfSpreadForRack(Level level, BlockPos pos) {
+        if (level == null || pos == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || !level.hasChunkAt(pos)) return DEFAULT_HALF_SPREAD;
+        var state = level.getBlockState(pos);
+        com.yourname.radaraddon.munitions.kg.KgBombType type = null;
+        if (state.getBlock() instanceof com.yourname.radaraddon.munitions.kg.KgLoadedRackBlock rack) type = rack.type;
+        else if (state.getBlock() instanceof com.yourname.radaraddon.munitions.kg.KgBayBlock)
+            type = state.getValue(com.yourname.radaraddon.munitions.kg.KgBayBlock.BOMB_TYPE);
+        return type != null && type.cluster() ? spreadFor(countForKg(type.massClassKg)) / 2 : DEFAULT_HALF_SPREAD;
+    }
+
+	public static int countFor(Entity src) {
+        return src instanceof com.yourname.radaraddon.munitions.kg.KgClusterBombtansheEntity kg ? countForKg(kg.kind().massClassKg) : COUNT;
+    }
+
+	/** User 11-04 "随数量放大": side grows with sqrt(count / 6), so bomblet density stays that of the old canister. */
+	public static double spreadFor(int count) {
+		return BASE_SPREAD * Math.sqrt(Math.max(count, MIN_COUNT) / (double) MIN_COUNT);
+	}
+	/** Entity ticks before a rack canister opens in the air (CCIP-1 reads it for the burst point). */
+	public static final int AIRBURST_TICKS = 30;
 	private static final Map<ServerLevel, PriorityQueue<ClusterSubDetonation>> PENDING = new IdentityHashMap<>();
 
 	private ClusterSubOps() {}
 
 	public static void scatter(LevelAccessor world, double x, double y, double z) {
-		scatter(world, x, y, z, COUNT);
+		scatter(world, x, y, z, COUNT, true, spreadFor(COUNT));
 	}
 
 	public static void scatter(LevelAccessor world, double x, double y, double z, int count) {
-		scatter(world, x, y, z, count, true);
+		scatter(world, x, y, z, count, true, BASE_SPREAD);
 	}
 
-	private static void scatter(LevelAccessor world, double x, double y, double z, int count, boolean blocksAllowed) {
+	private static void scatter(LevelAccessor world, double x, double y, double z, int count, boolean blocksAllowed, double spread) {
 		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) {
 			return;
 		}
@@ -65,13 +103,13 @@ public final class ClusterSubOps {
 			queue = new PriorityQueue<>();
 			PENDING.put(sl, queue);
 		}
-		int n = Mth.clamp(count, 1, 16);
+		int n = Mth.clamp(count, 1, MAX_COUNT);
 		RandomSource rng = sl.getRandom();
 		long now = sl.getGameTime();
 		for (int i = 0; i < n; i++) {
-			double ox = center.x + (rng.nextDouble() - 0.5) * 12.0;
+			double ox = center.x + (rng.nextDouble() - 0.5) * spread;
 			double oy = center.y + rng.nextDouble() * 1.4;
-			double oz = center.z + (rng.nextDouble() - 0.5) * 12.0;
+			double oz = center.z + (rng.nextDouble() - 0.5) * spread;
 			long when = now + 7 + rng.nextInt(12);
 			queue.add(new ClusterSubDetonation(when, ox, oy, oz, blocksAllowed));
 		}
@@ -117,16 +155,22 @@ public final class ClusterSubOps {
 		if (nbt.getInt("cl_t") < AIRBURST_TICKS) {
 			return;
 		}
-		openCanister(world, x, y, z, src, TaovHeBlast.bombHe(src), COUNT);
+		openCanister(world, x, y, z, src, TaovHeBlast.bombHe(src), countFor(src), spreadFor(countFor(src)));
 	}
 
 	public static void openCanister(LevelAccessor world, double x, double y, double z, Entity src) {
 		float he = src != null ? TaovHeBlast.bombHe(src) : TaovHeBlast.CLUSTER_POWER;
-		openCanister(world, x, y, z, src, he, COUNT);
+		openCanister(world, x, y, z, src, he, countFor(src), spreadFor(countFor(src)));
+	}
+
+	/** Explicit bomblet count (ordinance warhead): the old 12-block pattern. */
+	public static void openCanister(LevelAccessor world, double x, double y, double z, Entity src,
+			float he, int bombs) {
+		openCanister(world, x, y, z, src, he, bombs, BASE_SPREAD);
 	}
 
 	public static void openCanister(LevelAccessor world, double x, double y, double z, Entity src,
-			float he, int bombs) {
+			float he, int bombs, double spread) {
 		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) {
 			return;
 		}
@@ -157,7 +201,7 @@ public final class ClusterSubOps {
 		AiCombatMass.onBurst(world, center.x, center.y, center.z, power, src);
 		TaovHeBlast.splashNearbyShips(sl, src, center, power, null);
 		TaovHeBlast.craterForHe(sl, center.x, center.y, center.z, power);
-		scatter(sl, center.x, center.y, center.z, bombs, blocksAllowed);
+		scatter(sl, center.x, center.y, center.z, bombs, blocksAllowed, spread);
 		if (src != null && !src.level().isClientSide() && src.isAlive()) {
 			src.discard();
 		}

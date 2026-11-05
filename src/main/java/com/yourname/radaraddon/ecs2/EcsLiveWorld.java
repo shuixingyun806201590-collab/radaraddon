@@ -40,6 +40,13 @@ public final class EcsLiveWorld implements EcsWorld {
         engageHostileVs = on;
     }
 
+    /** Console switch "近防打未知VS" (CiwsUnknownVsRule), passed to the guns on every dispatch. */
+    private boolean engageUnknownVs;
+
+    public void engageUnknownVs(boolean on) {
+        engageUnknownVs = on;
+    }
+
     private String dimension() {
         return level.dimension().location().toString();
     }
@@ -81,8 +88,17 @@ public final class EcsLiveWorld implements EcsWorld {
 
     @Override public int fire(EcsPlanItem item, EcsTrackView track, EcsShooterState shooter) {
         if (item.kind() == EcsShooterKind.VLS) {
+            // The bread VLS shooter already picks the best ready cell: ask it once, as before. ART-INT-1 anti-missile
+            // launchers (Sea Sparrow box, SeaRAM) answer only when it cannot fire, in armory order.
+            boolean vlsAsked = false;
             for (EcsShooter s : armory) {
-                if (s.kind() == EcsShooterKind.VLS) return s.fire(level, console, track, excludedVls);
+                if (s.kind() != EcsShooterKind.VLS) continue;
+                if (s instanceof EcsVlsShooter) {
+                    if (vlsAsked) continue;
+                    vlsAsked = true;
+                }
+                int res = s.fire(level, console, track, excludedVls);
+                if (res >= 0) return res;
             }
             return -1;
         }
@@ -97,6 +113,10 @@ public final class EcsLiveWorld implements EcsWorld {
     }
 
     @Override public void guns(EcsGunPolicy policy, List<EcsTrackView> targets) {
+        if (policy == EcsGunPolicy.RELEASE) {
+            // RAM-1: ECS off / radar lost hands SeaRAM turrets back to their own mode at once (no waiting for the lease).
+            for (EcsShooter s : armory) if (s instanceof EcsSeaRamShooter r) r.release(console);
+        }
         switch (policy) {
             case RELEASE -> CiwsGunControl.release(level, console);
             case HOLD -> CiwsGunControl.hold(level, console);
@@ -106,7 +126,7 @@ public final class EcsLiveWorld implements EcsWorld {
                     hints.add(new ApsThreatHint(t.id(), t.distance(), t.ttiSec(), t.closing(), new Vec3(t.x(), t.y(), t.z()),
                             t.inbound(), t.closingBpt(), t.cpaM()));
                 }
-                CiwsGunControl.dispatch(level, console, ApsMode.AUTO, hints, engageHostileVs);
+                CiwsGunControl.dispatch(level, console, ApsMode.AUTO, hints, engageHostileVs, engageUnknownVs);
             }
         }
     }

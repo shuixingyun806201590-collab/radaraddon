@@ -1,0 +1,56 @@
+// PR-1 server-only probe. Same Forge / mappings as the main project (build.gradle at the repo root), so it builds
+// offline from the same Gradle cache:  ..\..\..\gradlew.bat -p tools\probe\radarprobe reobfJar --offline
+// Only Forge (+ Mixin annotations) on the classpath: VS, TAOV and radaraddon are read by reflection (none is required).
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+version = '1.1.7'
+group = 'com.radarprobe'
+
+base {
+    archivesName = 'radar-probe'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.2.0'
+    // HF-1 hotfix mixin (annotations only; Forge ships Mixin 0.8.5 at runtime). Same artefact as the main project, so
+    // it is already in the offline cache. remap=false everywhere: no refmap needed.
+    compileOnly 'org.spongepowered:mixin:0.8.5'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/mods.toml') {
+        expand 'version': project.version
+    }
+}
+
+jar {
+    manifest {
+        attributes([
+            'Specification-Title'   : 'radarprobe',
+            'Implementation-Title'  : project.name,
+            'Implementation-Version': project.version,
+            'MixinConfigs'          : 'mixins.radarprobe.json',
+        ])
+    }
+}
+
+tasks.named('jar').configure { finalizedBy('reobfJar') }

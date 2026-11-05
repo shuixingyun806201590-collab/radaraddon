@@ -56,6 +56,50 @@
     {
       "id": "radaraddon:heavy_bomb",
       "required": false
+    },
+    {
+      "id": "radaraddon:kg110_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg110_bomb_compact",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg240_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg540_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg870_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:fire250_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:fire500_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:fire1000_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cluster250_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cluster500_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cluster1000_bomb",
+      "required": false
     }
   ]
 }

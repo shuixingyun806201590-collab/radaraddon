@@ -108,10 +108,20 @@ public final class TaovAllyIff {
         return snap != null && snap.hasBb && isAircraftType(snap.type);
     }
 
+    /** BAL-2: TAOV AI blackboard type ("" when the board has none), or null when no AI board was read. */
+    public static String aiType(ServerLevel level, long shipId) {
+        if (!ensure() || level == null || shipId == 0L) return null;
+        begin(level);
+        Snap snap = aiSnap(level, shipId);
+        return snap != null && snap.hasBb ? (snap.type == null ? "" : snap.type) : null;
+    }
+
     public static boolean isAircraftType(String type) {
         if (type == null || type.isEmpty()) return false;
         String t = type.toLowerCase();
-        return t.contains("aircraft") || t.contains("plane") || t.contains("seaplane");
+        // CV-1: TAOV attack / transport helicopters ("...helicopter", HA-1 rseji / ch53) are aircraft too: the CIWS
+        // skipped them unless "engage hostile VS" was on, and then hit them with the surface-ship share (0.2 %, not 1.2 %).
+        return t.contains("aircraft") || t.contains("plane") || t.contains("seaplane") || t.contains("heli");
     }
 
     private static boolean containsTeam(List<?> list, String team) {

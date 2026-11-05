@@ -6,6 +6,7 @@ import com.simibubi.create.content.contraptions.bearing.BearingBlock;
 import com.simibubi.create.foundation.render.CachedBufferer;
 import com.simibubi.create.foundation.render.SuperByteBuffer;
 import com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity;
+import com.yourname.radaraddon.ordnance.OrdinanceTelNestOps;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -15,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 未组装时转 TAOV radar_top 指示当前角；组装后由 Contraption 实体画结构。
+ * 未组装时转 TAOV radar_top 指示当前角；组装后由 Contraption 实体画结构，这里只补伸缩臂套筒（PL-011）。
  */
 public class OrdinanceTelRenderer implements BlockEntityRenderer<OrdinanceTelBlockEntity> {
 
@@ -28,6 +29,12 @@ public class OrdinanceTelRenderer implements BlockEntityRenderer<OrdinanceTelBlo
 			return;
 		}
 		if (be.isRunning() && be.getMovedContraption() != null && be.getMovedContraption().isAlive()) {
+			try {
+				TelescopicBoomRenderer.render(be, partialTicks, ms, bufferSource);
+				CraneCableRenderer.render(be, partialTicks, ms, bufferSource);
+			} catch (RuntimeException e) {
+				OrdinanceTelNestOps.warnRender(e);
+			}
 			return;
 		}
 		BlockState state = be.getBlockState();

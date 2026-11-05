@@ -7,11 +7,16 @@ import com.yourname.radaraddon.vehicle.arrest.TailhookSpec;
 import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
 import com.yourname.radaraddon.vehicle.catapult.CatapultOutput;
 import com.yourname.radaraddon.vehicle.catapult.CatapultTuning;
+import com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrushScan;
+import com.yourname.radaraddon.vehicle.wheel.TrackHullFace;
+import com.yourname.radaraddon.vehicle.wheel.TrackHullShape;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
+import com.yourname.radaraddon.vehicle.wheel.WheelColumnCache;
 import com.yourname.radaraddon.vehicle.wheel.WheelControlBus;
 import com.yourname.radaraddon.vehicle.wheel.WheelControls;
 import com.yourname.radaraddon.vehicle.wheel.WheelFrame;
+import com.yourname.radaraddon.vehicle.wheel.WheelLevelProbe;
 import com.yourname.radaraddon.vehicle.wheel.WheelSpec;
 import com.yourname.radaraddon.vehicle.wheel.WheelStepResult;
 import com.yourname.radaraddon.vehicle.wheel.WheelTuning;
@@ -24,6 +29,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.annotation.Nullable;
+import net.minecraft.world.level.Level;
 import org.joml.Matrix3d;
 import org.joml.Matrix3dc;
 import org.joml.Quaterniondc;
@@ -69,6 +75,8 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	/** HUD 刹车：按住期间客户端每 10 tick 续一次，到期（{@link #HUD_BRAKE_HOLD_TICKS} 没续）自动松开；停机刹车是锁存。 */
 	public static final long HUD_BRAKE_HOLD_TICKS = 20;
 	private transient volatile long hudBrakeUntil = Long.MIN_VALUE;
+	/** GV-1 地面 AI 驱动覆盖（主线程写、主线程读：车轮方块实体构造 WheelCommand 时用；物理线程不读）。 */
+	private transient volatile GroundDriveOverride groundDrive;
 	private transient volatile boolean hudPark;
 	private transient volatile WheelBodyState lastState;
 	private transient volatile WheelStepResult lastResult;
@@ -129,6 +137,16 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	}
 
 	public int wheelCount() { return wheels.size(); }
+
+	/** GV-10：本船挂着 CT-1 汽车轮胎、没有履带（地面 AI 按汽车开：前轮转向、不原地转）。主线程读，遍历几格车轮。 */
+	public boolean tiresOnly() {
+		boolean tire = false;
+		for (WheelSpec w : wheels.values()) {
+			if (w.kind().isTrack()) return false;
+			if (w.kind().isTire()) tire = true;
+		}
+		return tire;
+	}
 
 	public WheelControlBus bus() { return bus; }
 
@@ -198,6 +216,13 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	public double massHint() { return massHint; }
 
+	/** GV-1：地面 AI 本 tick 的驱动覆盖（{@link GroundDriveOverride#command}）；没有 = null。主线程。 */
+	@Nullable
+	public GroundDriveOverride groundDrive() { return groundDrive; }
+
+	/** GV-1：地面 AI 写驱动覆盖（主线程，经 {@code VsPhysics.groundDrive}）；null = 撤掉。 */
+	public void setGroundDrive(@Nullable GroundDriveOverride o) { groundDrive = o; }
+
 	/** TR-6 G：本船履带碾碎墙后主线程加一（{@link #touchTerrain}）；车轮方块实体见它变了就重采地形条带（静止时也采）。 */
 	private transient volatile long terrainEpoch;
 
@@ -205,6 +230,48 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	/** TR-6 G（主线程）：地形被本船拆了，所有车轮下一 tick 重采。 */
 	public void touchTerrain() { terrainEpoch = terrainEpoch + 1; }
+
+	/** WP-1 P1：整船地形列缓存（主线程独占，物理线程不碰）与它所属的世界 / tick / 地形代次。 */
+	private transient WheelColumnCache columnCache;
+	private transient Level columnLevel;
+	private transient long columnTick = Long.MIN_VALUE;
+	private transient long columnEpoch;
+
+	/**
+	 * WP-1 P1（仅服务端主线程）：本船本 tick 所有车轮 / 履带格共用的方块列缓存（{@link WheelLevelProbe} 的结果只由方块列和 y 范围定）。
+	 * 世界、tick、{@link #terrainEpoch} 任一变了就换代清空；世界变了底层探针随之重建。
+	 */
+	public WheelColumnCache columnCache(Level level, long gameTime, long epoch) {
+		if (columnCache == null || columnLevel != level) {
+			columnCache = new WheelColumnCache(new WheelLevelProbe(level));
+			columnLevel = level;
+		} else if (columnTick != gameTime || columnEpoch != epoch) {
+			columnCache.nextGeneration();
+		}
+		columnTick = gameTime;
+		columnEpoch = epoch;
+		return columnCache;
+	}
+
+	/** TR-6 G R2：车体正面快照（主线程 TrackHullSampler 写、物理线程只读）；null = 没在动 / 没有。 */
+	private transient volatile TrackHullFace hullFace;
+	/** TR-6 G R2（主线程）：本船船形（车头 / 车尾面）与上次采样的 tick。 */
+	private transient TrackHullShape hullShape;
+	private transient long hullTick = Long.MIN_VALUE;
+
+	public void setHullFace(@Nullable TrackHullFace face) { hullFace = face; }
+
+	@Nullable
+	public TrackHullShape hullShape() { return hullShape; }
+
+	public void setHullShape(@Nullable TrackHullShape shape) { hullShape = shape; }
+
+	/** TR-6 G R2（主线程）：这一 tick 还没采过就记下并返回 true（一船一 tick 只采一次）。 */
+	public boolean claimHullTick(long gameTime) {
+		if (hullTick == gameTime) return false;
+		hullTick = gameTime;
+		return true;
+	}
 
 	/** TR-4 履带车变速箱快照 {档位（负 = 倒档）, 换档中 1/0, 发动机转速比 0..1, 负荷 0..1}（主线程只读）。 */
 	public double[] gearboxState() { return gearbox.clone(); }
@@ -286,13 +353,14 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		for (int i = 0; i < specs.length; i++) keys[i] = specs[i].key();
 		lastKeys = keys;
 		lastResult = r;
-		// TR-6 G：履带格顶到世界地形墙面且够快 → 记碾压候选进本船队列（物理线程只入队，判定 / 拆方块 / 补速度在主线程 TrackCrushService）
-		if (r.contacts() > 0) {
-			try {
-				TrackCrushScan.offer(shipId, state, specs, solver.lastContacts(), dt, now);
-			} catch (RuntimeException e) {
-				logOnce("trackCrush", e);  // 候选出错不能连累这一步的车轮力
-			}
+		// TR-6 G：履带格顶到世界地形墙面且够快 → 记碾压候选进本船队列（物理线程只入队，判定 / 拆方块 / 补速度在主线程 TrackCrushService）；
+		// G R2 车体正面（主线程采好的快照）同样只入队
+		try {
+			if (r.contacts() > 0) TrackCrushScan.offer(shipId, state, specs, solver.lastContacts(), dt, now);
+			TrackHullFace hull = hullFace;
+			if (hull != null) TrackCrushScan.offerHull(shipId, state, hull, dt, now);
+		} catch (RuntimeException e) {
+			logOnce("trackCrush", e);  // 候选出错不能连累这一步的车轮力
 		}
 		com.yourname.radaraddon.vehicle.wheel.TrackGearbox gb = solver.gearbox();
 		gearbox = new double[]{gb.gear(), gb.shifting() ? 1 : 0, gb.engine(), gb.load()};

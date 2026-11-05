@@ -56,15 +56,20 @@ public final class BreadSpreadFields {
 			new ResourceLocation("minecraft", "plants"));
 
 	private static final List<BreadSpreadSnap> FIELDS = new ArrayList<>();
+	/** 正在铺开的那一圈属于米露"不破坏"弹（服务器线程，tick 内设置/复位）。 */
+	private static boolean paintingNoGrief;
 
 	private BreadSpreadFields() {}
 
-	public static void igniteSphere(ServerLevel sl, double x, double y, double z) {
+	public static void igniteSphere(ServerLevel sl, double x, double y, double z) { igniteSphere(sl, x, y, z, 1.0); }
+
+    public static void igniteSphere(ServerLevel sl, double x, double y, double z, double scale) {
 		if (sl == null || farCoord(x, z)) {
 			return;
 		}
 		SimpleParticleType large = MianbaosModernwarfareModParticleTypes.EXPLOSIONLARGE.get();
 		RandomSource rng = sl.random;
+		boolean noGrief = com.yourname.radaraddon.radionet.MiluNoGrief.taggedNear(sl, new net.minecraft.world.phys.Vec3(x, y, z));
 		int fires = 0;
 		int puffs = 0;
 		for (int i = -5; i <= 5; i++) {
@@ -74,7 +79,7 @@ public final class BreadSpreadFields {
 					if (dist > 1.0) {
 						continue;
 					}
-					BlockPos pos = BlockPos.containing(x + xi, y + i, z + zi);
+					BlockPos pos = BlockPos.containing(x + xi * scale, y + i * scale, z + zi * scale);
 					if (!FireSpreadHandler.chunkReady(sl, pos)) {
 						continue;
 					}
@@ -82,12 +87,12 @@ public final class BreadSpreadFields {
 						double jx = Mth.nextDouble(rng, -1.0, 1.0);
 						double jy = Mth.nextDouble(rng, -1.0, 1.0);
 						double jz = Mth.nextDouble(rng, -1.0, 1.0);
-						puff(sl, large, x + xi, y + i, z + zi,
+						puff(sl, large, x + xi * scale, y + i * scale, z + zi * scale,
 								(xi + jx) * 2.25, (i + jy) * 2.25, (zi + jz) * 2.25, 0.1f, 0);
 						puffs++;
 					}
 					BlockState st = sl.getBlockState(pos);
-					if (st.isAir() && com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(sl,pos) && Blocks.FIRE.defaultBlockState().canSurvive(sl, pos)) {
+					if (!noGrief && st.isAir() && com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(sl,pos) && Blocks.FIRE.defaultBlockState().canSurvive(sl, pos)) {
 						sl.setBlock(pos, Blocks.FIRE.defaultBlockState(), 3);
 						fires++;
 					}
@@ -139,6 +144,10 @@ public final class BreadSpreadFields {
 		add(sl, x, y, z, true);
 	}
 
+    public static void startNapalm(ServerLevel sl, double x, double y, double z, double scale) {
+        add(sl, x, y, z, true, scale);
+    }
+
 	public static void startGas(ServerLevel sl, double x, double y, double z) {
 		add(sl, x, y, z, false);
 	}
@@ -163,16 +172,23 @@ public final class BreadSpreadFields {
 				continue;
 			}
 			double radius = c.step;
-			if (c.napalm) {
-				ringNapalm(sl, c.x, c.y, c.z, radius);
-			} else {
-				ringGas(sl, c.x, c.y, c.z, radius);
+			paintingNoGrief = c.noGrief;
+			try {
+				if (c.napalm) {
+					ringNapalm(sl, c.x, c.y, c.z, radius);
+				} else {
+					ringGas(sl, c.x, c.y, c.z, radius);
+				}
+			} finally {
+				paintingNoGrief = false;
 			}
 			c.step++;
 		}
 	}
 
-	private static void add(ServerLevel sl, double x, double y, double z, boolean napalm) {
+	private static void add(ServerLevel sl, double x, double y, double z, boolean napalm) { add(sl, x, y, z, napalm, 1.0); }
+
+    private static void add(ServerLevel sl, double x, double y, double z, boolean napalm, double scale) {
 		if (sl == null || farCoord(x, z)) {
 			return;
 		}
@@ -190,8 +206,10 @@ public final class BreadSpreadFields {
 				}
 			}
 		}
-		int last = 15 + sl.random.nextInt(2);
-		FIELDS.add(new BreadSpreadSnap(sl.dimension(), x, y, z, napalm, last));
+		int last = Math.max(1, (int) Math.round((15 + sl.random.nextInt(2)) * scale));
+		BreadSpreadSnap snap = new BreadSpreadSnap(sl.dimension(), x, y, z, napalm, last);
+		snap.noGrief = com.yourname.radaraddon.radionet.MiluNoGrief.taggedNear(sl, new net.minecraft.world.phys.Vec3(x, y, z));
+		FIELDS.add(snap);
 	}
 
 	private static void ringNapalm(ServerLevel sl, double x, double y, double z, double radius) {
@@ -305,7 +323,7 @@ public final class BreadSpreadFields {
 	}
 
 	private static boolean paint(ServerLevel sl, BlockPos pos, boolean napalm) {
-        if (!com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(sl,pos)) return false;
+        if (paintingNoGrief || !com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(sl,pos)) return false;
 		BlockState block = sl.getBlockState(pos);
 		if (block.isAir()) {
 			if (napalm && !sl.getBlockState(pos.below()).isAir()

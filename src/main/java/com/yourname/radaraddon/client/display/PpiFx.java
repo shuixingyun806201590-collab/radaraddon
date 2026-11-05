@@ -16,10 +16,15 @@ public final class PpiFx {
 
     /** 外框井 + 四角高光 */
     public static void drawBezel(PixelCanvas c, int pad, int scope, int accentRgb) {
+        drawBezel(c, pad, scope, accentRgb, 0xFF010604, 0xFF06140E, 0xFF0A1C14);
+    }
+
+    /** 外框井 + 四角高光（三层井色由调色板给，PL-008 D4） */
+    public static void drawBezel(PixelCanvas c, int pad, int scope, int accentRgb, int outer, int mid, int inner) {
         int x0 = pad - 3, y0 = pad - 3, x1 = pad + scope + 3, y1 = pad + scope + 3;
-        c.fill(x0, y0, x1, y1, 0xFF010604);
-        c.fill(pad - 2, pad - 2, pad + scope + 2, pad + scope + 2, 0xFF06140E);
-        c.fill(pad - 1, pad - 1, pad + scope + 1, pad + scope + 1, 0xFF0A1C14);
+        c.fill(x0, y0, x1, y1, outer);
+        c.fill(pad - 2, pad - 2, pad + scope + 2, pad + scope + 2, mid);
+        c.fill(pad - 1, pad - 1, pad + scope + 1, pad + scope + 1, inner);
         int a = (0xAA << 24) | (accentRgb & 0x00FFFFFF);
         int len = Math.max(8, scope / 18);
         // 四角 L
@@ -125,6 +130,37 @@ public final class PpiFx {
         if (PpiDetail.current().softGlow()) {
             c.softDisk(hx, hy, 5, (0x48 << 24) | rgbMasked);
             c.softDisk(cx, cy, 3, (0x28 << 24) | rgbMasked);
+        }
+    }
+
+    /**
+     * 荧光余辉扫描扇（PL-008 D4 CRT）：第 i 条线的年龄 = 落后扫描头的角度 / 角速度，
+     * alpha = {@code 255·tailMax·I(age)}（{@link CrtPhosphor#persist} 两段指数），替代旧的 t³。
+     *
+     * @param degPerSec 天线角速度（°/s，&gt; 0）
+     */
+    public static void drawSweepFanPhosphor(PixelCanvas c, int cx, int cy, int R, double scanDeg, double trailDeg,
+                                            int rgb, CrtPhosphor p, double degPerSec, float glowAlpha) {
+        int rgbMasked = rgb & 0x00FFFFFF;
+        double dps = degPerSec > 1e-3 ? degPerSec : 36.0;
+        int steps = Math.min(96, Math.max(28, (int) Math.abs(trailDeg)));
+        for (int i = steps; i >= 0; i--) {
+            double off = trailDeg * i / steps;
+            int alpha = p.tailAlpha(Math.abs(off) / dps);
+            if (alpha <= 0) continue;
+            double rad = Math.toRadians(scanDeg - off);
+            c.blendLine(cx, cy,
+                    cx + (int) (R * Math.cos(rad)),
+                    cy + (int) (R * Math.sin(rad)),
+                    (alpha << 24) | rgbMasked);
+        }
+        double rad = Math.toRadians(scanDeg);
+        int hx = cx + (int) (R * Math.cos(rad));
+        int hy = cy + (int) (R * Math.sin(rad));
+        c.line(cx, cy, hx, hy, 0xFF000000 | rgbMasked);
+        if (PpiDetail.current().softGlow()) {
+            int ga = Math.max(0, Math.min(255, Math.round(glowAlpha * 255f)));
+            c.softDisk(hx, hy, 4, (ga << 24) | rgbMasked);
         }
     }
 

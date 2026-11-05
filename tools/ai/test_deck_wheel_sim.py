@@ -397,7 +397,7 @@ GATES = [
 ]
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe", "WheelGround",
-        "WheelKind", "WheelCommand", "LandingGearPose", "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox"]
+        "WheelKind", "WheelCommand", "LandingGearPose", "WheelSpec", "WheelTune", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "TrackPose", "TrackBogie"]
 
 
 def source_contracts():
@@ -410,7 +410,9 @@ def source_contracts():
                                          rd("vs2/VsDeckInducer.java"), rd("vs2/DeckRegistry.java"), rd("vs2/ShipQosManager.java"),
                                          rd("vs2/DeckGroundSampler.java"), rd("vehicle/wheel/WheelVehicleSolver.java"))
     checks = [
-        ("DeckGroundSampler.sample(level, id, anchor" in be and "System.nanoTime(), deckId)" in be,
+        # TU-1 A′: the sample anchor is `sa` (= anchor when the road wheels are not dropped)
+        (("DeckGroundSampler.sample(level, id, anchor" in be or ("DeckGroundSampler.sample(level, id, sa," in be
+          and "WheelVec sa = sd == 0.0 ? anchor :" in be)) and ("System.nanoTime(), deckId)" in be or "System.nanoTime(), deckId, tune())" in be),
          "[src] 起落架/车轮：先找脚下甲板船，条带与 deckId 一起交给物理线程"),
         ("WorldShipRayClip.clip(" in smp and "ownShipId)" in smp and "VsPhysics.pointToLocal(deck" in smp
          and "VsDeckInducer.getOrCreate(deck)" in smp, "[src] 甲板采样：射线跳过本船、条带在甲板船坞坐标、给甲板船挂快照发布器"),

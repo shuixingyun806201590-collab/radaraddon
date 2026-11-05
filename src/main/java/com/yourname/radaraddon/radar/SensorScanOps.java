@@ -8,7 +8,6 @@ import com.yourname.radaraddon.ScanExposureRegistry;
 import com.yourname.radaraddon.VirtualTargetRegistry;
 import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
-import com.yourname.radaraddon.block.entity.SearchRadarBlockEntity;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
 import com.yourname.radaraddon.sensor.ClutterSample;
 import com.yourname.radaraddon.sensor.IlluminateKind;
@@ -41,7 +40,7 @@ public final class SensorScanOps {
 
     private SensorScanOps() {}
 
-    public static boolean fillSearch(SearchRadarBlockEntity be, ServerLevel sl, BlockPos pos, ScanContext ctx) {
+    public static boolean fillSearch(RadarSetHost be, ServerLevel sl, BlockPos pos, ScanContext ctx) {
         if (!SensorCore.enabled() || be == null || sl == null || ctx == null) return false;
         Vec3 origin = ctx.origin;
         double range = ctx.maxRange;
@@ -76,18 +75,19 @@ public final class SensorScanOps {
      * Search-radar kernel query as {@link #fillSearch} sends it, without overlays or ingest.
      * {@code /radarsight} plans its terrain rays from this so they match the live clutter map.
      */
-    public static RadarQuery searchQuery(SearchRadarBlockEntity be, ServerLevel sl, BlockPos pos, ScanContext ctx) {
+    public static RadarQuery searchQuery(RadarSetHost be, ServerLevel sl, BlockPos pos, ScanContext ctx) {
         RadarQuery q = queryFrom(ctx, sl, RadarQueryMode.RWS);
-        if (be.getRadarMode() == SearchRadarBlockEntity.RadarMode.TWS) {
+        if (be.radarSet().tws) {
             q.mode = RadarQueryMode.TWS;
-            q.halfAzDeg = SearchRadarBlockEntity.TWS_HALF_ANGLE;
+            q.halfAzDeg = be.radarSet().sectorHalf;
         }
         q.rayBudget = SensorTickGate.shouldRun(sl, pos) ? 48 : 24;
         return q;
     }
 
     public static RadarFrame fillAirborne(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx) {
-        RadarFrame[] both = fillAirborneDwell(be, sl, ctx);
+        // Loyal wingman (WingmanSensorTick): its own target logic, picture unchanged by AIR-GND-1.
+        RadarFrame[] both = fillAirborneDwell(be, sl, ctx, false);
         return both == null ? null : both[1];
     }
 
@@ -95,7 +95,8 @@ public final class SensorScanOps {
      * AR-1：{raw, shown}。raw 只有这一次驻留波束照到的目标（光栅扫描按它刷新航迹档），
      * shown 是合进显示场的画面（包里的扫描场仍用它）。
      */
-    public static RadarFrame[] fillAirborneDwell(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx) {
+    public static RadarFrame[] fillAirborneDwell(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx,
+                                                 boolean airOnly) {
         if (!SensorCore.enabled() || be == null || sl == null || ctx == null) return null;
         Vec3 origin = ctx.origin;
         SensorPlatform.ingest(sl, origin, ctx.maxRange);
@@ -116,10 +117,17 @@ public final class SensorScanOps {
         fillJamFields(q, sl, ctx.ownShipId, origin, true, true);
         RadarFrame raw = SensorCore.query(q);
         com.yourname.radaraddon.campaign.CampaignIntel.observe(sl, origin, ctx.ownShipId, raw);
+        // AIR-GND-1: campaign map intel above still sees ground units; the air picture / track file / HUD do not.
+        if (airOnly) raw = AirTargetCheck.airOnly(sl, raw);
         RadarFrame shown = be.sensorField().merge(raw, sl.getGameTime()); // C10-4 game ticks, not wall clock.
         be.setLastSensorFrame(shown);
         for (var p : raw.illuminates) SensorIlluminateIndex.publish(sl, p);
         return new RadarFrame[]{raw, shown};
+    }
+
+    /** AR-1 dwell for the cockpit radar: AIR-GND-1 drops ground / surface tracks only while an AAM is selected. */
+    public static RadarFrame[] fillAirborneDwell(AirborneRadarBlockEntity be, ServerLevel sl, ScanContext ctx) {
+        return fillAirborneDwell(be, sl, ctx, be != null && be.airGate());
     }
 
     public static Vec3 lockAim(ServerLevel sl, Vec3 radarPos, long shipId, Vec3 fallback, ScanContext ctx) {

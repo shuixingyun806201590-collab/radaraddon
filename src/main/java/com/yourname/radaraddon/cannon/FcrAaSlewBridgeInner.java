@@ -56,6 +56,10 @@ final class FcrAaSlewBridgeInner {
         if (trackOpt.isEmpty()) {
             trackOpt = com.yourname.radaraddon.cannon.TurretRadarBind.trackFor(sl, slewMount);
         }
+        if (trackOpt.isEmpty()) {
+            // FC-3：没有任何火控锁时，跟操作台火控席的手动视线（ext.fc_slave）
+            trackOpt = com.yourname.radaraddon.firecontrol.FcrDirector.nearest(sl, slewMount);
+        }
         if (trackOpt.isEmpty()) return false;
         FireControlTrack track = trackOpt.get();
 

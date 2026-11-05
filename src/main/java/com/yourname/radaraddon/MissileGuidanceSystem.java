@@ -126,15 +126,37 @@ public class MissileGuidanceSystem {
         PREV_TARGET_VEL_MPS.remove(id);
     }
 
+    /**
+     * AIR-GND-1：机载空空弹拿到地面/水面目标 → 不进航迹、不写锚点，按无锁发射飞（与"无锁发射"同一结果）。
+     * 只删目标键，不 discard、不改坐标。
+     */
+    private static void dropSurfaceTarget(Entity entity, long shipId, String where) {
+        var nbt = entity.getPersistentData();
+        nbt.remove("target_ship");
+        nbt.remove("ai_target_ship");
+        com.yourname.radaraddon.destruction.TerminalDiag.note("aam_air_only",
+                "aam-air-only drop surface target=" + shipId + " at=" + where + " cls=" + entity.getClass().getSimpleName());
+    }
+
     /** 由 ServerEvents 在写入 target_ship 后调用，避免与 Join 事件竞态漏注册。 */
     public static void register(Entity entity, long shipId) {
         if (shipId == 0 || entity == null) return;
+        // A wing-kit heavy bomb owns a fixed GPS/inertial path, never a moving radar ship lock.
+        if (entity instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombEntity h && h.kind().glide()) return;
         if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(entity)) return;
+        // AIR-GND-1: an air-launched AAM never takes a ground / surface target (EO lock, WSO GPS, stale cue …).
+        boolean surfaceTarget = entity.level() instanceof ServerLevel gateLevel
+                && com.yourname.radaraddon.radar.AirTargetCheck.rejects(gateLevel, entity, shipId);
         // 纯红外：发射捕获只当导引头初始指向，不进雷达航迹（IR-R1）
         if (com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(entity)) {
             BreadMissileVsSafety.rememberLaunchContext(entity);
             queueLaunchInertia(entity); // 冷发射继承载机速度（经验不变量）
+            if (surfaceTarget) shipId = 0L; // AIR-GND-1: no ground / surface cue; the seeker searches the air
             com.yourname.radaraddon.guidance.ir.IrSeekerFlight.cue(entity, shipId);
+            return;
+        }
+        if (surfaceTarget) {
+            dropSurfaceTarget(entity, shipId, "register");
             return;
         }
         if (BreadMissileVsSafety.rejectsFireControlLock(entity)) return;
@@ -382,6 +404,10 @@ public class MissileGuidanceSystem {
             if (shipId == 0L) shipId = entity.getPersistentData().getLong("ai_target_ship");
             if (shipId == 0L) return;
             if (BreadMissileVsSafety.isSameAsLaunchShip(entity, shipId)) return;
+            if (com.yourname.radaraddon.radar.AirTargetCheck.rejects(level, entity, shipId)) { // AIR-GND-1
+                dropSurfaceTarget(entity, shipId, "join");
+                return;
+            }
             TRACKED_MISSILES.add(entity.getUUID());
             TRACK_DATA.put(entity.getUUID(),
                     new MissileTrackSnap(level.dimension(), shipId, entity.getClass().getName().toLowerCase(), 0, 0));
@@ -432,6 +458,7 @@ public class MissileGuidanceSystem {
         BreadMissileVsSafety.applyLaunchInertia(projectile);
         if (BreadMissileVsSafety.shouldIgnoreImpact(projectile, event.getRayTraceResult())) {
             event.setCanceled(true);
+            BreadMissileVsSafety.noteIgnoredHit(projectile, event.getRayTraceResult());
             BreadMissileVsSafety.unstickLaunchCollision(projectile);
             return;
         }
@@ -449,6 +476,9 @@ public class MissileGuidanceSystem {
         Vec3 pos = explosion.getPosition();
         if (pos != null && BreadMissileVsSafety.isOwnShipBlast(src, pos)) {
             event.setCanceled(true);
+            // TC-1: say which own-ship rule held (11-01: a target misread as the launch ship cancelled 65 hits).
+            com.yourname.radaraddon.destruction.TerminalDiag.declined(src,
+                    "own_ship_blast:" + BreadMissileVsSafety.ownShipBlastReason(src, pos), pos);
         }
     }
 
@@ -723,7 +753,14 @@ public class MissileGuidanceSystem {
                         || farActive;
                 var aamRes = com.yourname.radaraddon.guidance.SeekerBrain.evaluate(level, missile, impactAim, targetVel, aamProf, contract,
                         AamSeekerPhaseContext.of(term));
-                if (aamRes.outcome() == AamSeekerOutcome.AIRBURST) {
+                // TC-2 G6: the seeker's air burst goes through the same fuze gate as every other proximity burst.
+                boolean airburst = aamRes.outcome() == AamSeekerOutcome.AIRBURST;
+                if (airburst && !canDetonateNow(missile)) {
+                    com.yourname.radaraddon.destruction.TerminalDiag.declined(missile, "aam_airburst_gated:"
+                            + fuzeGateReason(missile), missile.position());
+                    airburst = false;
+                }
+                if (airburst) {
                     logMissileDetonate(missile, "aam_airburst", impactAim, centerPos, shipDx, shipDy, shipDz, shipIdFinal);
                     detonateGuidedMissile(missile, level);
                     it.remove();
@@ -861,18 +898,30 @@ public class MissileGuidanceSystem {
     private static void detonateGuidedMissile(Entity missile, ServerLevel level) {
         if (missile == null || !missile.isAlive()) return;
         if(missile instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity sam&&sam.round().sam()){
-            com.yourname.radaraddon.fleet.NavalWarhead.explode(missile,com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile),sam.round().power);return;
+            com.yourname.radaraddon.fleet.NavalWarhead.explode(missile,com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile),sam.round().power);
+            // TC-2 G4: a SAM the warhead refused (unarmed) is no longer tracked here; it ended as an unguided ghost.
+            if(missile.isAlive()){
+                com.yourname.radaraddon.destruction.TerminalDiag.declined(missile,"sam_refused_discard",missile.position());
+                MissileChaseChunkSupport.notifyDestroyed(level,missile.getId());
+                missile.discard();
+            }
+            return;
         }
         if(missile instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity){
             com.yourname.radaraddon.fleet.SpikeWarhead.explode(missile,
                     com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile));return;
         }
         if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile)) {
-            if (AamDropSafe.isDud(missile) || AamDropSafe.inFreefall(missile)) return;
-            com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(missile, missile.position());
-            return;
+            if (AamDropSafe.isDud(missile) || AamDropSafe.inFreefall(missile)) {
+                com.yourname.radaraddon.destruction.TerminalDiag.declined(missile,
+                        AamDropSafe.isDud(missile) ? "mgs_runtime_dud" : "mgs_runtime_freefall", missile.position());
+                return;
+            }
+            // TC-2 G5: a round the runtime has no record of is not swallowed; it falls through to the normal burst.
+            if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.interceptImpact(missile, missile.position())) return;
         }
         if (!BreadMissileVsSafety.isRadaraddonEntity(missile)) {
+            com.yourname.radaraddon.destruction.TerminalDiag.declined(missile, "mgs_foreign_discard", missile.position());
             missile.discard();
             return;
         }
@@ -885,6 +934,7 @@ public class MissileGuidanceSystem {
             if (Double.isNaN(p.x)) p = missile.position(); // still bad — skip spectacle coords
         }
         if (Double.isNaN(p.x) || Double.isNaN(p.y) || Double.isNaN(p.z)) {
+            com.yourname.radaraddon.destruction.TerminalDiag.declined(missile, "mgs_nan_discard", null);
             missile.discard();
             return;
         }
@@ -904,6 +954,15 @@ public class MissileGuidanceSystem {
         }
 
         boolean ok = invokeBreadExplodeProcedure(missile, level, p.x, p.y, p.z);
+        // TC-1: a bread procedure that returned early (unarmed, own-ship blast, dud/freefall, drop fuse, already claimed)
+        // still came back "ok" from reflection, and the round was then discarded below with no event and no line.
+        // Behaviour kept (the round ends here, no fallback blast past the procedure's own guards); now it is logged.
+        if (ok && !terminalBegan(missile)) {
+            String why = BreadMissileVsSafety.unarmedReason(missile);
+            if (why == null) why = BreadMissileVsSafety.ownShipBlastReason(missile, p);
+            com.yourname.radaraddon.destruction.TerminalDiag.declined(missile,
+                    "bread_procedure_declined:" + (why == null ? "other" : why), p);
+        }
         if (!ok) {
             WeaponSpectacle.from(level, p.x, p.y, p.z, missile);
             com.yourname.radaraddon.munitions.TaovHeBlast.strike(level, missile, p.x, p.y, p.z,
@@ -919,6 +978,43 @@ public class MissileGuidanceSystem {
             MagazineBreadNuke.playSmallSpectacle(level, p);
         }
         if (missile.isAlive())         missile.discard();
+    }
+
+    /**
+     * TC-1: did the procedure start a terminal event? beginTerminal stamps {@code radaraddon_destruction_terminal};
+     * the AAM procedures claim {@link com.yourname.radaraddon.munition.MissileDetonateGate#NBT} before any effect
+     * (BvrBioBurst bursts without beginTerminal).
+     */
+    static boolean terminalBegan(Entity missile) {
+        var tag = missile.getPersistentData();
+        return tag.getBoolean("radaraddon_destruction_terminal")
+                || tag.getBoolean(com.yourname.radaraddon.munition.MissileDetonateGate.NBT);
+    }
+
+    /** TC-2 rules 2+3: the fuze must not fire here (own target, or the narrow own-ship blast backstop). */
+    static boolean ownFuzeBlock(Entity missile, Vec3 pos) {
+        return BreadMissileVsSafety.isOwnShipBlast(missile, pos) || !fuzeTargetsOk(missile);
+    }
+
+    /** TC-2 rule 2: neither ship target of the round is its launch ship / group. */
+    static boolean fuzeTargetsOk(Entity missile) {
+        var n = missile.getPersistentData();
+        return BreadMissileVsSafety.fuzeTargetOk(missile, n.getLong("target_ship"))
+                && BreadMissileVsSafety.fuzeTargetOk(missile, n.getLong("ai_target_ship"));
+    }
+
+    /** TC-2: the one fuze gate (guideMissile proximity / contact, seeker air burst): armed and not own. */
+    static boolean canDetonateNow(Entity missile) {
+        Vec3 pos = com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile);
+        return BreadMissileVsSafety.isArmed(missile) && !ownFuzeBlock(missile, pos);
+    }
+
+    private static String fuzeGateReason(Entity missile) {
+        String why = BreadMissileVsSafety.unarmedReason(missile);
+        if (why != null) return why;
+        Vec3 pos = com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile);
+        String own = BreadMissileVsSafety.ownShipBlastReason(missile, pos);
+        return own != null ? own : "own_target";
     }
 
     /** 幽灵弹落地：走面包爆炸过程。 */
@@ -1217,10 +1313,10 @@ public class MissileGuidanceSystem {
                 (pos.x - centerPos.x) * (pos.x - centerPos.x) + (pos.z - centerPos.z) * (pos.z - centerPos.z));
 
         boolean armed = BreadMissileVsSafety.isArmed(missile);
-        boolean ownHull = BreadMissileVsSafety.stillInsideLaunchShip(missile)
-                || BreadMissileVsSafety.isOwnShipBlast(missile, pos)
-                || BreadMissileVsSafety.isSameAsLaunchShip(missile, missile.getPersistentData().getLong("target_ship"))
-                || BreadMissileVsSafety.isSameAsLaunchShip(missile, missile.getPersistentData().getLong("ai_target_ship"));
+        // TC-2 (user 11-03): the launch ship's AABB+8 no longer blocks the fuze for the whole flight (G1: a big ship's box
+        // covered real targets beside it). Own-ship safety = hits on own hull ignored (rule 1), fuze target never own
+        // (rule 2), blast backstop within 2 blocks of a launch voxel in the first 60 ticks (rule 3).
+        boolean ownHull = BreadMissileVsSafety.isOwnShipBlast(missile, pos) || !fuzeTargetsOk(missile);
         boolean canDetonate = armed && !ownHull;
         com.yourname.radaraddon.fleet.FleetRound namedRound = com.yourname.radaraddon.fleet.FleetRound.of(missile);
         boolean aam = className.contains("closemissile") || className.contains("farmissile")
@@ -1282,7 +1378,12 @@ public class MissileGuidanceSystem {
                 double radius = missile instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity ? 2.0
                         : aam ? 5.0 : (className.contains("groundmissile") ? 4.0 : 6.0);
                 double gate = radius + Math.max(8.0, vel.length() * 2.0 + 2.0);
-                if (distAim <= gate && ShipAimContact.proximity(sl, missile, sid, radius)) {
+                Vec3 closest = distAim <= gate ? ShipAimContact.proximityPoint(sl, missile, sid, radius) : null;
+                if (closest != null) {
+                    // TC-1: the fuze judges the whole prev->next segment, but the round used to burst where it stood,
+                    // up to one tick of flight (10-14 blocks) short of the closest approach: he_anchor_proximity 6-15
+                    // blocks off the hull, no-dose (log 11-02). Burst at the closest approach, as IR / PlayerAirFuze do.
+                    missile.setPos(closest.x, closest.y, closest.z);
                     return aam ? "aam_anchor_proximity" : "he_anchor_proximity";
                 }
                 // BAL1: a player's AAM at a live campaign aircraft also bursts on the real hull (the anchor is one voxel).
@@ -1358,6 +1459,12 @@ public class MissileGuidanceSystem {
         }
 
         if (com.yourname.radaraddon.fleet.FleetRound.of(missile) != null) {
+            // ONX-1: a floor / non-finite aim is no target; keep the last fresh command (or hold) instead of turning to it.
+            if (!com.yourname.radaraddon.fleet.FleetAimPoint.plausible(impactAim.x, impactAim.y, impactAim.z,
+                    missile.level().getMinBuildHeight())) {
+                com.yourname.radaraddon.fleet.FleetRadarGuidance.continueCommand(missile);
+                return null;
+            }
             com.yourname.radaraddon.fleet.FleetRadarGuidance.steer(missile, impactAim, targetVelMps);
             return null;
         }

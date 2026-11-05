@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,hook=false": {
+      "model": "radaraddon:block/crane_boom_head"
+    },
+    "facing=north,hook=true": {
+      "model": "radaraddon:block/crane_boom_head"
+    },
+    "facing=east,hook=false": {
+      "model": "radaraddon:block/crane_boom_head",
+      "y": 90
+    },
+    "facing=east,hook=true": {
+      "model": "radaraddon:block/crane_boom_head",
+      "y": 90
+    },
+    "facing=south,hook=false": {
+      "model": "radaraddon:block/crane_boom_head",
+      "y": 180
+    },
+    "facing=south,hook=true": {
+      "model": "radaraddon:block/crane_boom_head",
+      "y": 180
+    },
+    "facing=west,hook=false": {
+      "model": "radaraddon:block/crane_boom_head",
+      "y": 270
+    },
+    "facing=west,hook=true": {
+      "model": "radaraddon:block/crane_boom_head",
+      "y": 270
+    }
+  }
+}

@@ -37,7 +37,7 @@ public class MissilerackgoProcedure {
 		double fromX = 0;
 		double fromY = 0;
 		// 导弹实体生成后由 WeaponFlightChunkSupport 挂临时票。
-		RackLaunchSpawn launch = RackVsLaunch.resolve(world, x, y, z, 2.6, -1.0, RackVsLaunch.pitchBiasAt(world, x, y, z));
+		RackLaunchSpawn launch = RackVsLaunch.resolveSeat(world, x, y, z, RackVsLaunch.pitchBiasAt(world, x, y, z));
 		fromX = launch.x();
 		fromY = launch.y();
 		fromZ = launch.z();

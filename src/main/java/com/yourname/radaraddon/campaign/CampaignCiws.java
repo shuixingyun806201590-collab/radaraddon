@@ -56,7 +56,7 @@ public final class CampaignCiws {
         return best;
     }
     /** Hull bottom above ground/sea by more than CampaignIntel.AIR_CLEARANCE (unloaded ground counts as sea level). */
-    static boolean airborne(ServerLevel l,long id){
+    public static boolean airborne(ServerLevel l,long id){
         Object raw=VS2ReflectionHelper.getLoadedShipById(l,id);AABB box=raw==null?null:VS2ReflectionHelper.getShipAABB(raw);
         if(box==null||!Double.isFinite(box.minY))return false;
         int x=net.minecraft.util.Mth.floor((box.minX+box.maxX)/2),z=net.minecraft.util.Mth.floor((box.minZ+box.maxZ)/2);

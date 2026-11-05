@@ -27,6 +27,8 @@ public final class CampaignBodies {
     /** How far over live_limit the stronghold's own must-be-real aircraft may go when nothing can be freed (the transport and a formation of 3). */
     static final int OVER_LIMIT=4;
     /** Stronghold aircraft that must be real hulls to be shot down: the transport and the bomber formation (10-24: both shown inbound and never there). */
+    /** PERF2-S: spawn pacing, and the TAOV time of the spawn materialize() just made (0 = TAOV was not called). */
+    static final CampaignSpawnPace PACE=new CampaignSpawnPace();private static long spawnNs;
     static boolean formationMate(CampaignSavedData d,CampaignUnit u){return u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null;}
     static boolean mustBeReal(CampaignSavedData d,CampaignUnit u){return u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null||CampaignFront.nukeBomber(d,u)&&u.alive();} // CZ-1: the nuke bomber must be there to be shot down
     /** 最多等出生区块加载这么久（tick）。 */
@@ -157,7 +159,10 @@ public final class CampaignBodies {
         // A helicopter on a person: that player is its only target (TAOV's own gun aims at players); no ships.
         if(players){CampaignUnit hunter=CampaignRuntime.unit(l,id);ServerPlayer prey=hunter==null?null:personFocus(l,hunter);if(prey!=null)return permits(l,id,0)?java.util.List.of(prey):java.util.List.of();}
         else{CampaignUnit hunter=CampaignRuntime.unit(l,id);if(hunter!=null&&personFocus(l,hunter)!=null)return java.util.List.of();}
-        if(players){if(target<=0||!permits(l,id,target))return java.util.List.of();CampaignUnit u=CampaignRuntime.unit(l,id);ServerPlayer p=u==null||u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);return p==null?java.util.List.of():java.util.List.of(p);}
+        // LOG-1 (server logs 10-30): a player seated on a VS vehicle stands in the shipyard (the seat lives there). TAOV paired that raw position
+        // with its own world position and VS refused the box ("Collision box is too big", ~1650 times in five logs). That player is a target
+        // through its hull (the ships list below); hand TAOV only players whose own position is in the world.
+        if(players){if(target<=0||!permits(l,id,target))return java.util.List.of();CampaignUnit u=CampaignRuntime.unit(l,id);ServerPlayer p=u==null||u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);return p==null||!CampaignIntel.inWorld(p.position())?java.util.List.of():java.util.List.of(p);}
         return ship!=null&&permits(l,id,target)?java.util.List.of(ship):java.util.List.of();
     }
     /** /campaign debug: would holdsPilot keep the stick right now (no side effects). */
@@ -288,9 +293,14 @@ public final class CampaignBodies {
             // A waiting stronghold transport may take the slot of any quiet live unit (it must be real to be shot down); never evict the transport itself,
             // a formation on its bomb run, or one within SPAWN_MIN_AIR of a player (it vanished in front of them).
             boolean transportWaits=candidates.stream().anyMatch(u->mustBeReal(d,u));
+            // CZ-3: a stronghold slot aircraft / escort / the ace waiting (it holds a stronghold slot, and the HUD only shows it once real) may
+            // also take the slot of a quiet live aircraft (not a ship: seen from afar) that is out of the fight (patrol, heading home) and not a stronghold's own, beyond
+            // SPAWN_MIN_AIR. Before, only one past `materialize` was freed, so a wave's slots sat virtual behind idle hulls near the players.
+            boolean siegeWaits=!transportWaits&&candidates.stream().anyMatch(u->CampaignFront.capExempt(d,u));
             // Farthest first; one that cannot be torn down right now (a ship or entity touching it) no longer blocks the next.
             List<CampaignUnit> far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS
-                    &&(transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR:CampaignRuntime.near(l,x.pos)>d.config.get("materialize")))
+                    &&(transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR
+                      :CampaignRuntime.near(l,x.pos)>d.config.get("materialize")||siegeWaits&&x.kind!=CampaignKind.SHIP&&!CampaignFront.capExempt(d,x)&&!CampaignRuntime.committed(x)&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR))
                 .sorted(Comparator.comparingDouble((CampaignUnit x)->CampaignRuntime.near(l,x.pos)).reversed()).limit(3).toList();
             boolean freed=false;for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;freed=true;break;}
             // Nothing could be freed: the transport comes in one over the physics budget rather than waiting virtual on the ring for good
@@ -304,12 +314,19 @@ public final class CampaignBodies {
             if(formation!=0&&u.group!=formation)continue; // after a formation hull: only its mates this tick
             // Physics full: only a unit that will be a shell (outside shell_near) may come in.
             if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
+            // PERF2-S (log 10-30: one 9.1 Mt ship spawn 1384 ms inside TAOV, 41 ticks behind): a big hull only as the first heavy work of a fresh
+            // tick, nothing after it this tick, the next spawn after the catch-up. Order and choice of hulls unchanged: a waiting one keeps its turn.
+            int pace=PACE.admit(d.clock,u.blueprint,u.kind==CampaignKind.SHIP,formation!=0,CampaignBudget.fresh());
+            if(pace!=CampaignSpawnPace.OK){if(pace==CampaignSpawnPace.COOLDOWN)d.spawnWhy="大船生成后冷却";if(formation!=0)continue;break;}
             if(tries++>=3)break;
             if(formation==0&&!CampaignBudget.take())break; // tick budget spent: next round (a formation's mates still come in together)
             // Spawned (live, or awaiting its ack) uses the slot.
             // A stronghold formation comes in together: the rest of it may spawn this same tick (it used to be one hull per spawn_gap, the lead
             // real and its wingmen still virtual when it reached the site; 10-24 "one plane in the sky").
-            if(materialize(l,d,u)||!u.representation.equals("VIRTUAL")){u.spawnFails=0;u.spawnHoldUntil=-1;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");
+            spawnNs=0;boolean made=materialize(l,d,u);
+            if(spawnNs>0){int hold=PACE.spawned(d.clock,u.blueprint,spawnNs);if(hold>0){CampaignBudget.spike(hold);
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign spawn of {} {} took {} ms in TAOV: other heavy campaign work waits {} ticks, the next spawn {} ticks",u.contact,u.blueprint,spawnNs/1_000_000L,hold,PACE.coolUntil()-d.clock);}}
+            if(made||!u.representation.equals("VIRTUAL")){u.spawnFails=0;u.spawnHoldUntil=-1;d.nextSpawn=d.clock+d.config.ticks("spawn_gap");
                 if(!formationMate(d,u))return;formation=u.group;continue;}
             // Spawn chunk still loading (user 10-19: far units never appeared, only ones already over the player): the chunk lease lasts 2 s,
             // but the retry waited 10 s+ while the unit flew on into other unloaded chunks. Hold the unit still and retry every 0.5 s
@@ -515,7 +532,8 @@ public final class CampaignBodies {
         u.representation="MATERIALIZING";u.missingSince=-1;d.setDirty();
         try{
             AIVehicleBlackboard bb=info(u);bb.generateDistance=4000;
-            AISpawnResult result=TaovAISpawningUtils.spawnVehicleFromUnit(template,u.pos,l,bb);
+            long t0=System.nanoTime();
+            AISpawnResult result;try{result=TaovAISpawningUtils.spawnVehicleFromUnit(template,u.pos,l,bb);}finally{spawnNs=Math.max(1,System.nanoTime()-t0);} // PERF2-S: TAOV's own time
             if(result==null||result.status!=AISpawnResult.Status.SUCCESS||result.id<=0){u.diagnostic="spawn_rejected";u.representation="VIRTUAL";if(result!=null&&result.id>0)dropOrphan(l,result.id);return false;}
             u.shipId=result.id;d.shipsChanged();Object ship=VsPhysics.shipById(l,u.shipId);
             if(ship==null){u.diagnostic="awaiting_spawn_ack";return false;}

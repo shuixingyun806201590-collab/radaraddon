@@ -78,12 +78,14 @@ public final class HullContactFuze {
         }
         Vec3 next = cur.add(vel);
         long launch = BreadMissileVsSafety.launchShipId(missile);
+        // TC-2 rule 1: the launch ship's whole airframe / assembly group is transparent to the round.
+        long[] own = BreadMissileVsSafety.launchGroup(level, launch);
         AABB near = new AABB(prev, next).inflate(MAX_SHIP_STEP + 1.0);
         WorldShipRayHit best = null;
         double bestSq = Double.POSITIVE_INFINITY;
         for (Object ship : VsPhysics.allShips(level)) {
             long id = VsPhysics.shipId(ship);
-            AABB box = id <= 0L || id == launch ? null : VsPhysics.worldBounds(ship);
+            AABB box = id <= 0L || id == launch || com.yourname.radaraddon.OwnShipGuard.ownHull(id, launch, 0L, own) ? null : VsPhysics.worldBounds(ship);
             if (box == null || !box.intersects(near)) {
                 continue;
             }

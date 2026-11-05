@@ -29,7 +29,7 @@ public final class CampaignBases {
         // only its own pad is laid, the standing components are not touched.
         else if(n.placed&&!n.placing&&!n.disabled&&d.clock>=n.seatRetryAt&&nearFlat(l,n.pos)<=Math.max(PLACE_DISTANCE,d.config.get("base_distance"))){
             Set<CampaignUnit> missing=new LinkedHashSet<>();
-            for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!n.blocks.containsValue(u.id)&&!CampaignFront.sideVehicle(u))missing.add(u); // side-mission vehicles kilometres out: laid by the branch below when a player nears them
+            for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&u.alive()&&!n.blocks.containsValue(u.id)&&!CampaignFront.sideVehicle(u)&&!CampaignGroundTanks.owns(d,u))missing.add(u); // GV-5: T-72s are ground AI tanks (ground_ai=1), never laid as blocks // side-mission vehicles kilometres out: laid by the branch below when a player nears them
             // Vehicles (200-800 blocks out) are laid one at a time: one on bad ground must not hold up the pads or the others.
             Set<CampaignUnit> pads=new LinkedHashSet<>();CampaignUnit vehicle=null;
             for(CampaignUnit u:missing)if(!CampaignVehicles.vehicle(u.kind))pads.add(u);else if(vehicle==null)vehicle=u;
@@ -228,15 +228,22 @@ public final class CampaignBases {
     public static void confirmed(ServerLevel l,Entity missile){var d=CampaignSavedData.get(l);CampaignUnit u=CampaignRuntime.unit(l,missile.getPersistentData().getLong("CampaignSource"));if(u==null||u.pending.isEmpty()||!u.pending.hasUUID("UUID")||!u.pending.getUUID("UUID").equals(missile.getUUID()))return;
         u.ammo=Math.max(0,u.ammo-1);u.pending=new CompoundTag();u.restartAfter=d.clock+100;d.setDirty();}
     /** 发射架朝向：四个水平方向里，前方 48 格内地形最低（最开阔）的那个；区块没加载的方向不选。 */
-    static Direction openFacing(ServerLevel l,BlockPos root){
-        Direction best=Direction.SOUTH;double bestRise=Double.MAX_VALUE;
-        for(Direction dir:new Direction[]{Direction.SOUTH,Direction.EAST,Direction.NORTH,Direction.WEST}){
-            double rise=0;boolean known=true;
-            for(int k=8;k<=48;k+=8){BlockPos c=root.relative(dir,k);if(!CampaignChunks.loaded(l,c)){known=false;break;}
-                rise=Math.max(rise,(l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,c.getX(),c.getZ())-root.getY())/(double)k);}
-            if(known&&rise<bestRise){bestRise=rise;best=dir;}
+    static Direction openFacing(ServerLevel l,BlockPos root){return openFacing(l,root,2);}
+    static Direction openFacing(ServerLevel l,BlockPos root,int preferred){
+        Direction[] directions={Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST};double[] rise=new double[4];boolean[] known={true,true,true,true};
+        for(int q=0;q<4;q++)for(int k=8;k<=48;k+=8){BlockPos c=root.relative(directions[q],k);
+            if(!CampaignChunks.loaded(l,c)){known[q]=false;break;}
+            rise[q]=Math.max(rise[q],(l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,c.getX(),c.getZ())-root.getY())/(double)k);
         }
-        return best;
+        return directions[CampaignBatteryLayout.facing(rise,known,preferred)];
+    }
+    static int preferredFacing(ServerLevel l,CampaignSavedData d,CampaignNode n,CampaignUnit u){
+        // Only a component newly created by the dispersed layout has an optional heading. Old units and vehicle roles retain legacy ties.
+        return CampaignVillageData.get(l).batteryHeadings.getOrDefault(u.contact,2);
+    }
+    static Direction componentFacing(ServerLevel l,BlockPos root,int fallback){
+        if(CampaignChunks.loaded(l,root)){BlockState s=l.getBlockState(root);if(s.hasProperty(FleetLauncherBlock.FACING))return s.getValue(FleetLauncherBlock.FACING);}
+        return new Direction[]{Direction.NORTH,Direction.EAST,Direction.SOUTH,Direction.WEST}[Math.floorMod(fallback,4)];
     }
     /** 已放置发射架的实际朝向（发射几何跟着它转）；没放置/未加载时按南。 */
     static Direction launcherFacing(ServerLevel l,BlockPos root){
@@ -263,6 +270,9 @@ public final class CampaignBases {
         if(s.is(net.minecraft.tags.BlockTags.PLANKS)||s.is(net.minecraft.tags.BlockTags.WOOL)||s.is(net.minecraft.tags.BlockTags.STAIRS)||s.is(net.minecraft.tags.BlockTags.SLABS)
             ||s.is(net.minecraft.tags.BlockTags.WALLS)||s.is(net.minecraft.tags.BlockTags.FENCES)||s.is(net.minecraft.tags.BlockTags.DOORS)||s.is(net.minecraft.tags.BlockTags.TRAPDOORS)
             ||s.is(net.minecraftforge.common.Tags.Blocks.GLASS)||s.is(net.minecraftforge.common.Tags.Blocks.GLASS_PANES))return false;
+        // N-1 (log 10-31: node 2 moved back and forth between two sites every 14 s): other mods' natural stone, ores, deposits, plants
+        // and tree parts are terrain here as on the roads (CampaignNatural, worldgen tags and plant base classes; no block entity here)
+        if(CampaignNatural.groundOrDeposit(s)||CampaignNatural.plant(s)||CampaignNatural.treeName(s))return true;
         var key=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock());
         if(key==null||!"minecraft".equals(key.getNamespace()))return false;  // other mods' blocks are someone's build
         String id=key.getPath();
@@ -279,6 +289,14 @@ public final class CampaignBases {
     static final int SEAT_STEP=4,SEAT_RINGS=5;static final long SEAT_RETRY=100;
     /** 7×7 地基下或根格有水 → site_water；场地内有不可清的方块 → site_obstructed@坐标 方块ID；可用返回 null。 */
     static String siteProblem(ServerLevel l,BlockPos root,int radius){
+        // CNV-1: bounded cut/fill, not a ten-block-deep square shaved out of a hillside.
+        int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE;
+        for(int x=-radius;x<=radius;x++)for(int z=-radius;z<=radius;z++){
+            if(!CampaignChunks.loaded(l,root.offset(x,0,z)))return "site_chunks_not_ready";
+            if(CampaignRoadQuery.isPlanned(l,root.getX()+x,root.getZ()+z)||CampaignRoadQuery.isRoad(l,root.getX()+x,root.getZ()+z))return "site_road";
+            int y=ground(l,root.getX()+x,root.getZ()+z);low=Math.min(low,y);high=Math.max(high,y);
+        }
+        if(!CampaignVillageLayout.weaponPad(low,high,root.getY()))return "site_slope";
         // Shallow water/marsh/ice is fine: the foundation fills up to FOUNDATION_DEPTH below the pad. Only water too deep to fill (or on the pad itself) rejects.
         for(int x=-3;x<=3;x+=3)for(int z=-3;z<=3;z+=3){
             if(wet(l,root.offset(x,0,z)))return "site_water";
@@ -286,7 +304,7 @@ public final class CampaignBases {
             if(depth>=FOUNDATION_DEPTH)return "site_water";
         }
         for(BlockPos p:BlockPos.betweenClosed(root.offset(-radius,0,-radius),root.offset(radius,9,radius)))
-            if(!clearable(l.getBlockState(p)))return "site_obstructed@"+p.toShortString()+" "+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock());
+            if(CampaignVillages.owns(l,p)||!clearable(l.getBlockState(p)))return "site_obstructed@"+p.toShortString()+" "+net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock());
         return null;
     }
     static boolean wet(ServerLevel l,BlockPos p){return !l.getFluidState(p).isEmpty()||l.getBlockState(p).is(net.minecraft.tags.BlockTags.ICE);}
@@ -344,7 +362,7 @@ public final class CampaignBases {
         }
         LinkedHashMap<BlockPos,BlockState> writes=new LinkedHashMap<>();LinkedHashMap<BlockPos,UUID> ownership=new LinkedHashMap<>();
         for(var e:roots.entrySet()){CampaignUnit u=e.getKey();BlockPos root=e.getValue();BlockState state=state(u);
-            if(state.hasProperty(FleetLauncherBlock.FACING))state=state.setValue(FleetLauncherBlock.FACING,openFacing(l,root)); // never aim the canisters into a hill
+            if(state.hasProperty(FleetLauncherBlock.FACING))state=state.setValue(FleetLauncherBlock.FACING,openFacing(l,root,preferredFacing(l,d,n,u))); // never aim the canisters into a hill
             writes.put(root,state);ownership.put(root,u.id);
             if(state.getBlock() instanceof FleetLauncherBlock)for(BlockPos off:FleetStructure.cells(state))ownership.put(root.offset(off),u.id);
         }
@@ -387,6 +405,7 @@ public final class CampaignBases {
             if(CampaignVehicles.vehicle(u.kind)&&row.getKey().equals(root)&&l.getBlockState(root).getBlock() instanceof CampaignVehicleBlock){l.setBlock(root,l.getBlockState(root).setValue(CampaignVehicleBlock.WRECK,true),3);if(l.getBlockEntity(root) instanceof CampaignVehicleBlockEntity be)be.markWreck(l);}
             else if((row.getKey().equals(root)&&expected!=null&&l.getBlockState(root).is(expected.getBlock()))||FleetStructure.owns(l,row.getKey(),root))l.removeBlock(row.getKey(),false);n.blocks.remove(row.getKey());}
         CampaignVehicles.forget(l,u);
+        if(u.kind==CampaignKind.T72)CampaignGroundTanks.died(l,d,u); // GV-5: a ground AI tank's hull goes and leaves the same wreck block (once)
         if(u.kind==CampaignKind.RADAR){RadiatingEmitterIndex.remove(l,BlockPos.containing(u.pos));CampaignEmcon.forget(u.id);}
     }
 }

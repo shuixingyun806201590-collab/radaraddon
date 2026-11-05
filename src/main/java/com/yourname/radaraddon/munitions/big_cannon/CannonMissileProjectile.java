@@ -20,8 +20,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import rbasamoyai.createbigcannons.CreateBigCannons;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.ProjectileContext;
 import rbasamoyai.createbigcannons.config.CBCConfigs;
 import rbasamoyai.createbigcannons.index.CBCMunitionPropertiesHandlers;
 import rbasamoyai.createbigcannons.munitions.ShellExplosion;
@@ -67,7 +70,7 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
     private static final double MAX_TURN_RATE_PER_TICK = 3.0; // 最大角速度（度/tick）
     private static final double MAX_TURN_RATE_RAD = Math.toRadians(MAX_TURN_RATE_PER_TICK);
     private static final double THRUST_PER_TICK = 0.06;       // 沿当前方向加速
-    private static final double MAX_SPEED = 20.0;             // 基础上限，格/tick
+    private static final double MAX_SPEED = 6.0;             // 世界默认2.5倍后300m/s；仅限制继续加速，不抹掉炮口惯性
     private static final double MAX_DIVE_ANGLE = 60.0;        // 最大俯冲角
     // === 近炸引信 ===
     private static final double DETONATION_RANGE = 5.0;
@@ -301,10 +304,12 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
 
         // 7. 沿新方向加速（矢量喷口转向）
         var tuning = com.yourname.radaraddon.flight.MissileTuning.get(this);
-        Vec3 newVel = newDir.scale(speed + THRUST_PER_TICK * tuning.acceleration());
+        double authoredCap = MAX_SPEED * tuning.speed();
+        double motorDelta = Math.min(THRUST_PER_TICK * tuning.acceleration(), Math.max(0, authoredCap - speed));
+        Vec3 newVel = newDir.scale(speed + motorDelta);
 
         // 8. 限制最大速度
-        double maxSpeed = MAX_SPEED * tuning.speed();
+        double maxSpeed = Math.max(speed, authoredCap);
         if (newVel.length() > maxSpeed) {
             newVel = newVel.normalize().scale(maxSpeed);
         }
@@ -329,7 +334,7 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
 
             BlockEntity be = sl.getBlockEntity(bpos);
             boolean valid = false;
-            if (be instanceof TrackingRadarBlockEntity radar) {
+            if (TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity radar) {
                 if (radar.isPowered() && radar.isLocked() && radar.getLockedShipId() == shipId) {
                     valid = true;
                 }
@@ -370,6 +375,28 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
         }
         com.yourname.radaraddon.destruction.WeaponDestruction.atStorage(
                 level(), this, position.x(), position.y(), position.z(), getAllProperties().explosion().explosivePower());
+    }
+
+    /**
+     * Built-in contact fuze (see {@link CannonMissileFuze}). CBC calls this on every block and entity contact; a fuze
+     * item that fires still wins. Returning true makes CBC remove the round next tick.
+     */
+    @Override
+    protected boolean onImpact(HitResult hitResult, AbstractCannonProjectile.ImpactResult impactResult,
+                               ProjectileContext projectileContext) {
+        if (super.onImpact(hitResult, impactResult, projectileContext)) return true;
+        if (level().isClientSide() || isRemoved() || hitResult == null) return false;
+        int tick = this.getPersistentData().getInt("missile_tick");
+        if (!CannonMissileFuze.contactArmed(tick)) {
+            long dropped = com.yourname.radaraddon.destruction.DiagThrottle.allow("cannon_missile:contact_unarmed");
+            if (dropped >= 0) RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
+                    "[CannonMissile] contact before arming tick=%d at=%.1f,%.1f,%.1f (+%d similar)",
+                    tick, hitResult.getLocation().x, hitResult.getLocation().y, hitResult.getLocation().z, dropped));
+            return false;
+        }
+        Vec3 at = hitResult.getLocation();
+        detonate(at);
+        return true;
     }
 
     @Override
@@ -419,3 +446,4 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
         return props;
     }
 }
+

@@ -165,6 +165,8 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.OrdinanceMissileRenderer::new);
         event.registerEntityRenderer(RadarAddonMod.LOYAL_WINGMAN.get(),
                 com.yourname.radaraddon.client.LoyalWingmanRenderer::new);
+        event.registerEntityRenderer(RadarAddonMod.CRANE_PART.get(),
+                com.yourname.radaraddon.client.CranePartRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.PERISCOPE_ENTITY.get(),
                 com.yourname.radaraddon.client.PeriscopeBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.LASER_TARGETING_POD_ENTITY.get(),
@@ -183,6 +185,8 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.TrackRenderer::new);
         event.registerEntityRenderer(RadarAddonMod.THROWN_TRACK.get(),
                 com.yourname.radaraddon.client.ThrownTrackRenderer::new);
+        event.registerEntityRenderer(RadarAddonMod.THROWN_WHEEL.get(),
+                com.yourname.radaraddon.client.ThrownWheelRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.EMALS_TRACK_BE.get(),
                 com.yourname.radaraddon.client.EmalsTrackRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.ARREST_SHEAVE_BE.get(),
@@ -197,8 +201,20 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.SteeringGearGeoRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.RADAR_ANTENNA_ENTITY.get(),
                 com.yourname.radaraddon.client.RadarAntennaRenderer::new);
+        // PL-011: a loose telescopic boom section shows its share of the inner section
+        event.registerBlockEntityRenderer(RadarAddonMod.TELESCOPIC_BOOM_BE.get(),
+                com.yourname.radaraddon.client.TelescopicBoomBlockRenderer::new);
+        // PL-011: a loose luff hinge shows its boom foot (same renderer)
+        event.registerBlockEntityRenderer(RadarAddonMod.BOOM_LUFF_HINGE_BE.get(),
+                com.yourname.radaraddon.client.TelescopicBoomBlockRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.ORDINANCE_TEL_BE.get(),
                 com.yourname.radaraddon.client.OrdinanceTelRenderer::new);
+        // KD-1: the drive block's shaft turns (Create's renderer; Flywheel instance below)
+        event.registerBlockEntityRenderer(RadarAddonMod.CRANE_DRIVE_BE.get(),
+                com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer::new);
+        // RIG-6: the crane base's four turning half shafts (own renderer, drawn with and without Flywheel; no instance)
+        event.registerBlockEntityRenderer(RadarAddonMod.CRANE_BASE_BE.get(),
+                com.yourname.radaraddon.client.CraneBaseRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.AIRBORNE_RADAR_ENTITY.get(),
                 com.yourname.radaraddon.client.AirborneRadarBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.CIWS_ENTITY.get(),
@@ -336,6 +352,11 @@ public class ClientSetup {
             com.jozufozu.flywheel.backend.instancing.InstancedRenderRegistry
                     .configure(RadarAddonMod.NAVAL_SCREW_BREECH_BE.get())
                     .factory(com.yourname.radaraddon.client.NavalScrewBreechInstance::new)
+                    .apply();
+            // KD-1 drive block: a Create shaft through it (without this the shaft is invisible under Flywheel)
+            com.jozufozu.flywheel.backend.instancing.InstancedRenderRegistry
+                    .configure(RadarAddonMod.CRANE_DRIVE_BE.get())
+                    .factory(com.simibubi.create.content.kinetics.base.ShaftInstance::new)
                     .apply();
         });
 

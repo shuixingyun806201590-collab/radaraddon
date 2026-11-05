@@ -27,4 +27,12 @@ public interface CiwsTurretAnim {
     long clientTracerGameTime();
 
     void setClientTracerGameTime(long t);
+
+    /** Client only: the fake rounds of the renderer (client.CiwsRounds), created on first fire. */
+    com.yourname.radaraddon.aps.CiwsTracerBurst clientTracers();
+
+    void setClientTracers(com.yourname.radaraddon.aps.CiwsTracerBurst burst);
+
+    /** Client only: synced distance to the current target (update tag "TgtD"), 0 = none. */
+    float clientTargetDist();
 }

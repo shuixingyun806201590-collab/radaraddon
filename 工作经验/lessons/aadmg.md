@@ -30,3 +30,9 @@
 ## 定位入口
 `campaign/CampaignCombat.step`（船体分支）、`fleet/NavalWarhead.explode`、`destruction/WeaponDestructionService`、
 [CA-1 卡](../../docs/ai/tasks/2026-10-28-ca1-campaign-aa-damage.md)、[爆炸晚到](destruction-queue-latency.md)
+
+## CV-1 近防炮打 VS 船无伤（11-03，`fix/ciws-vs-damage`，离线过、实机待验）
+- 同一规律：非 TAOV 船（玩家飞机挨 AI 近防炮）只有拆块通道。命中点是目标 AABB 离炮口最近点，稀疏机体在那里是空气；旧法向质心走 8×0.55 格找方块，离线 4 种机体 333/480 次找不到 → 命中静默无效。
+- 改：炮口→质心 / 瞄点 / 质心±1.5 y 射线取真实体素，旧走法兜底；无效命中打 `[terminal] ciws hit applied nothing reason=`。
+- `isAircraftType` 不认 `helicopter`：玩家近防炮默认不打 AI 直升机，打了也按水面 0.2%（飞机 1.2%）。
+- 验证：`python tools/ai/test_ciws_vs_damage.py`。

@@ -1,12 +1,10 @@
 package com.yourname.radaraddon.network;
 
 import com.yourname.radaraddon.wingman.DroneStationBlockEntity;
-import com.yourname.radaraddon.wingman.DroneStationMenu;
 import com.yourname.radaraddon.wingman.WingmanBehaviorKind;
 import com.yourname.radaraddon.wingman.WingmanFormation;
 import com.yourname.radaraddon.wingman.WingmanMode;
 import com.yourname.radaraddon.wingman.WingmanStripSnap;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
@@ -226,30 +224,6 @@ public class DroneStationSyncPacket {
 	public static void handle(DroneStationSyncPacket pkt, Supplier<NetworkEvent.Context> ctx) {
 		ctx.get().enqueueWork(() -> SafeClientDispatch.run("droneStationSync", DroneStationSyncPacket.class, pkt));
 		ctx.get().setPacketHandled(true);
-	}
-
-	public static void applyClient(DroneStationSyncPacket pkt) {
-		com.yourname.radaraddon.client.WingmanHudClient.accept(pkt);
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.player != null && mc.player.containerMenu instanceof DroneStationMenu m
-				&& pkt.pos.equals(m.getBlockPos())) {
-			m.bound = pkt.bound;
-			m.mode = WingmanMode.byOrdinal(pkt.modeOrd);
-			m.status = pkt.status;
-			m.selected = pkt.selected;
-			m.boundCount = pkt.wingmen.size();
-			m.fireAsk = pkt.fireAsk;
-			m.behaviorOrd = pkt.behaviorOrd;
-			m.strips = pkt.strips;
-			m.hasGps = pkt.hasGps;
-			m.gpsX = pkt.gpsX;
-			m.gpsY = pkt.gpsY;
-			m.gpsZ = pkt.gpsZ;
-			m.iffCode = pkt.iffCode;
-			m.profileOrd = pkt.profileOrd;
-			m.cruiseAlt = pkt.cruiseAlt;
-			m.selectedMask = pkt.selectedMask;
-		}
 	}
 
 	private static List<WingmanStripSnap> emptyStrips() {

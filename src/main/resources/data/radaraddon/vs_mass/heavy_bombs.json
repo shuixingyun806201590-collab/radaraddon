@@ -13,5 +13,15 @@
     "block": "radaraddon:gbu57_rack",
     "mass": 13708.0,
     "friction": 0.5
+  },
+  {
+    "block": "radaraddon:fab3000_umpk_rack",
+    "mass": 3347.0,
+    "friction": 0.5
+  },
+  {
+    "block": "radaraddon:fab9000_umpk_rack",
+    "mass": 9907.0,
+    "friction": 0.5
   }
 ]

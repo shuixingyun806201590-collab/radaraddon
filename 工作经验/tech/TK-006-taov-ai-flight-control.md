@@ -58,5 +58,6 @@
 - `tools/ai/test_ai_legacy_restore.py`、`tools/ai/test_ai_feud.py`、`tools/ai/test_campaign_ace.py`、`tools/ai/test_taov_flight_model.py`（蓝图参数 + 飞控律机理 + 轨迹回放 + JS 对拍）、`tools/ai/test_taov_pilot_authority.py`（持杆账本 + 生产桥接在 TAOV 形状桩上运行）。
 
 ## 复发记录
+- 2026-10-29｜[HA-3/GA-B](../../docs/ai/tasks/2026-10-29-air-strike-accuracy.md)：497 被判旋翼毁后回池、换 AGM 复用，DOWN 残留令新飞控拒接；GaPilot 型号也只在创建时读取。回池完成后清除两类驾驶员/显式名单/旧编队，重新按蓝图创建；池已恢复并停放的船不得再恢复旧驾驶快照。离线过，真实回池钩子待验。
 - 2026-10-25｜noxes 不发弹被删、FV-80 不打 noxes2｜AI-LR1。
 - 2026-10-25｜接管先静音、交还不复原、直升机包线全局｜AI-S0。

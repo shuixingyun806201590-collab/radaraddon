@@ -128,7 +128,8 @@ def main():
     wbe = src("vehicle/wheel/WheelBlockEntityBase.java")
     solver = strip(src("vehicle/wheel/WheelVehicleSolver.java"))
     check("caster = -Math.toRadians(held.yawDeg());" in wbe and "steerCmd = 0.0;" in wbe
-          and "WheelTuning.driveSpeed(kind, rpm), accel, extensionNow(), caster, trackFlags());" in wbe
+          # GV-1：构造挪进 GroundDriveOverride.command（无覆盖时逐字段同原式，test_ground_ai baseline 门），随动角原样传入
+          and "sequencer.gear(), rpm, accel, extensionNow(), caster, trackFlags());" in wbe
           and "if (cmd.castering()) lat = 0.0;" in solver and "specs[i].cmd().castering()" in solver,
           "R4：前轮挂上弹射器后断开转向、自由随动（没有侧向力，转角 = −机头偏航，弹射杆顺着轨道）")
     check("!(r.normalLoad()[i] > 0)" not in wbe, "R4：前起落架放下锁定就登记挂钩候选，不要求本 tick 承重（有人驾驶一颠就掉）")
@@ -159,7 +160,7 @@ def main():
 
     pkt = src("network/SetAirborneModePacket.java")
     check('case "CAT" -> 12;' in pkt and 'case 12 -> "CAT";' in pkt and "CatapultHud.fire(sender, radar)" in pkt, "HUD 弹射键：码 12 双向 + 服务端处理")
-    check('PROTOCOL_VERSION = "373"' in src("network/RadarAddonNetwork.java"), "主通道协议 373（巨炮音效 playAudio 起；码 12 仍在）")
+    check('PROTOCOL_VERSION = "376"' in src("network/RadarAddonNetwork.java"), "主通道协议 376（ART-INT-1 种类 79；AIR-GND-1 码 13 WPN；码 12 仍在）")
     check("HUD_CATAPULT" in src("client/KeyBindings.java") and "event.register(HUD_CATAPULT);" in src("client/KeyBindings.java"),
           "按键 HUD_CATAPULT 注册")
 

@@ -83,6 +83,9 @@ def paint():
     # 弹簧：铜色，上亮下暗
     region("spring", lambda i, j: "spring_l" if j % 3 == 0 else "spring_d" if j % 3 == 2 else "spring")
     region("rod", lambda i, j: "rod_d" if i in (0, 15) else "rod")
+    # WD-1 瘪胎胎侧：同正常胎侧的暗橡胶，中间一道浅褶；钢圈外缘：亮钢 + 中间一道暗线
+    region("sidewall", lambda i, j: "rubber")
+    region("rimband", lambda i, j: "rim_d" if j in (7, 8) else "rim_l" if j in (0, 15) else "rim")
     # 滑槽底：暗底 + 两条竖导轨
     _, _, w, _ = TILES["slot"]
     region("slot", lambda i, j: "rail" if i == 0 else "rail_d" if i == w - 1 else "slot")

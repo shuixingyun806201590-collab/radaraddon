@@ -1,0 +1,38 @@
+[
+  {
+    "label": "single",
+    "model": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\zhong_xing_hang_kong_zha_dan_1gua_jia_.json",
+    "model_sha256": "3f6a12df5389e0cbdd0f242631fc7b694293cca963b346a62283fb09053d7322",
+    "texture": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\zhong_xing_hang_kong_zha_dan_1gua_jia_.png",
+    "texture_sha256": "1693a6632053ad1c0a10aef027c9b95d8b6608f815df8008679472549e507635",
+    "elements": 38,
+    "texture_size": [
+      66,
+      131
+    ]
+  },
+  {
+    "label": "single_empty",
+    "model": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\zhong_xing_hang_kong_zha_dan_1gua_jia_.json",
+    "model_sha256": "3f6a12df5389e0cbdd0f242631fc7b694293cca963b346a62283fb09053d7322",
+    "texture": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\zhong_xing_hang_kong_zha_dan_1gua_jia_.png",
+    "texture_sha256": "1693a6632053ad1c0a10aef027c9b95d8b6608f815df8008679472549e507635",
+    "elements": 21,
+    "texture_size": [
+      66,
+      131
+    ]
+  },
+  {
+    "label": "compound",
+    "model": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\zha_dan_fu_he_gua_jia_.json",
+    "model_sha256": "f4cc851dd46df865d463b10e7eeedcc4517654164de76adb9f612b7c0a57d890",
+    "texture": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\fu_he_gua_jia_.png",
+    "texture_sha256": "bffffa90aec95aa045b08430d1a615f03f586481c512ba1335d787c1bfe35fba",
+    "elements": 29,
+    "texture_size": [
+      64,
+      64
+    ]
+  }
+]

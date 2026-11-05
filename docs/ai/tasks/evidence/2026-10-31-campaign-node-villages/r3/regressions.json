@@ -1,0 +1,98 @@
+[
+  {
+    "test": "test_campaign_component_repair.py",
+    "tree": "baseline",
+    "exit": 1,
+    "seconds": 0.03
+  },
+  {
+    "test": "test_campaign_ciws.py",
+    "tree": "baseline",
+    "exit": 0,
+    "seconds": 0.03
+  },
+  {
+    "test": "test_campaign_air_defence.py",
+    "tree": "baseline",
+    "exit": 0,
+    "seconds": 0.11
+  },
+  {
+    "test": "test_campaign_vehicles.py",
+    "tree": "baseline",
+    "exit": 0,
+    "seconds": 0.1
+  },
+  {
+    "test": "test_campaign_scars.py",
+    "tree": "baseline",
+    "exit": 0,
+    "seconds": 0.03
+  },
+  {
+    "test": "test_campaign_capture.py",
+    "tree": "baseline",
+    "exit": 0,
+    "seconds": 0.05
+  },
+  {
+    "test": "test_campaign_dimension.py",
+    "tree": "baseline",
+    "exit": 0,
+    "seconds": 7.68
+  },
+  {
+    "test": "test_campaign_ensure_backoff.py",
+    "tree": "baseline",
+    "exit": 0,
+    "seconds": 0.6
+  },
+  {
+    "test": "test_campaign_component_repair.py",
+    "tree": "candidate",
+    "exit": 1,
+    "seconds": 0.11
+  },
+  {
+    "test": "test_campaign_ciws.py",
+    "tree": "candidate",
+    "exit": 0,
+    "seconds": 0.06
+  },
+  {
+    "test": "test_campaign_air_defence.py",
+    "tree": "candidate",
+    "exit": 0,
+    "seconds": 0.25
+  },
+  {
+    "test": "test_campaign_vehicles.py",
+    "tree": "candidate",
+    "exit": 0,
+    "seconds": 0.21
+  },
+  {
+    "test": "test_campaign_dimension.py",
+    "tree": "candidate",
+    "exit": 0,
+    "seconds": 6.79
+  },
+  {
+    "test": "test_campaign_scars.py",
+    "tree": "candidate",
+    "exit": 0,
+    "seconds": 0.05
+  },
+  {
+    "test": "test_campaign_ensure_backoff.py",
+    "tree": "candidate",
+    "exit": 0,
+    "seconds": 0.75
+  },
+  {
+    "test": "test_campaign_capture.py",
+    "tree": "candidate",
+    "exit": 0,
+    "seconds": 1.16
+  }
+]

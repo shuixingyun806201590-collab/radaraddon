@@ -1,0 +1,16 @@
+{
+  "resource_check": "28 resources / vanilla states + real Java fort geometry PASS",
+  "corruption_gates": "8/8 rejected",
+  "deterministic_regeneration": 7,
+  "compound_road_clearance": "15 plans, full footprint plus11 blocks excludes actual built centreline",
+  "weapon_road_clearance": "all unit pads plus shoulders exclude actual built roads",
+  "hashes": {
+    "src/main/resources/data/radaraddon/campaign_structures/fort_ciws.json": "8ba96b36efe3292ece1256e654618a27ab2828f06dd425d33c9b6adc33baba3e",
+    "src/main/resources/data/radaraddon/campaign_structures/fort_launcher.json": "15b9d4162d266ee908fa1b3fed18caa5f61131094b8aa71d6151c1067f09ecf1",
+    "src/main/resources/data/radaraddon/campaign_structures/fort_sensor.json": "5482f74473391f0abde5e443e234538271e02cf9f638dd22c62d5a3dcc517ffc",
+    "src/main/resources/data/radaraddon/campaign_structures/fort_coastal.json": "e34cf41d1645a734ebfa490c3370fdb484e7e5ce2461691f021ddd4a0ad3c680",
+    "art/campaign_nodes/fortifications.json": "bee983c37c9fa52ebf40ca438af0508ef1ae5d46ee7bd08dde8a452f3f86fb1d",
+    "art/campaign_nodes/preview/layouts.json": "81c3105263715afd3f516eb8e6afb0e3e7ed7f04a2db765d4bd5f1f80e48edb1",
+    "art/campaign_nodes/preview/roads.json": "21d87c22c89822e5d29672359f8ba7c12c1466ac601e10129d535281b483a763"
+  }
+}

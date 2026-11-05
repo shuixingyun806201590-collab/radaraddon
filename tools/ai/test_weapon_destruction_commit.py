@@ -154,7 +154,9 @@ public class StrikeZoneOps {public static boolean protect;public static boolean 
 'com/yourname/radaraddon/magazine/MagazineBreakCause.java': '''package com.yourname.radaraddon.magazine;public class MagazineBreakCause {public static void markAp(Object p){}public static void markBlast(Object p){}}''',
 'com/yourname/radaraddon/campaign/CampaignScars.java': '''package com.yourname.radaraddon.campaign;public class CampaignScars {public static void noteBreak(Object l,Object p,Object s){}}''',
 # TR-4：履带格逐格提交时跳过（破甲射流按破甲扣履带耐久）；替身里没有履带
-'com/yourname/radaraddon/vehicle/wheel/TrackArmor.java': '''package com.yourname.radaraddon.vehicle.wheel;public class TrackArmor {public static boolean isTrack(Object s){return false;}public static void heat(Object l,Object p){}}''',
+'com/yourname/radaraddon/vehicle/wheel/TrackArmor.java': '''package com.yourname.radaraddon.vehicle.wheel;public class TrackArmor {public static boolean isTrack(Object s){return false;}public static void heat(Object l,Object p){}public static void heat(Object l,Object p,Object e){}}''',
+# WD-1：受保护的车轮 / 汽车轮胎 / 起落架机轮格同样跳过（射流按破甲扣车轮耐久）；替身里没有车轮
+'com/yourname/radaraddon/vehicle/wheel/WheelArmor.java': '''package com.yourname.radaraddon.vehicle.wheel;public class WheelArmor {public static boolean protects(Object l,Object p){return false;}public static boolean heat(Object l,Object p,Object e){return false;}}''',
 'rbasamoyai/createbigcannons/block_armor_properties/BlockArmorPropertiesHandler.java': '''package rbasamoyai.createbigcannons.block_armor_properties;
 public class BlockArmorPropertiesHandler {public static Provider getProperties(net.minecraft.world.level.block.state.BlockState s){return new Provider();}public static class Provider {
 public double toughness(Object l,net.minecraft.world.level.block.state.BlockState s,Object p,boolean f){return s.toughness;}

@@ -1,0 +1,170 @@
+{
+  "scope": "original game art, local only",
+  "files": [
+    {
+      "path": "art/bomb_racks_20261104/build.py",
+      "sha256": "04806a7d62a62ca0ed8a6d2434d104da047f34de9ca3d66546301a5bd729139f",
+      "bytes": 13241
+    },
+    {
+      "path": "art/heavy_bomber_bombs_20261104/make_bombs.py",
+      "sha256": "9a72127a9b974fbb98ed3b8ff5c461b43219098af4f660b84afd8b65b597493d",
+      "bytes": 12350
+    },
+    {
+      "path": "art/heavy_bomber_bombs_20261104/specs.json",
+      "sha256": "8262ff04d0649f7196a7eca306f6bb01c36029846e900d10216e09c5981f2f32",
+      "bytes": 440
+    },
+    {
+      "path": "art/incendiary_bomb_20261104/make_incendiary.py",
+      "sha256": "42470874ca61d4ba43612fd1ef5edf7dc64abf8f8f697bb55681382df8809381",
+      "bytes": 5605
+    },
+    {
+      "path": "art/incendiary_bomb_20261104/make_rack_demo.py",
+      "sha256": "fcb465983c68d5c137f1a935e501b8e99ab33b8c0a3df65662c0e1915886b0dc",
+      "bytes": 14104
+    },
+    {
+      "path": "art/incendiary_bomb_20261104/package_assets.py",
+      "sha256": "3278a6c5c1f573594fba8fb47122987401a3ee4da6ebfdc8c726969821b64520",
+      "bytes": 2922
+    },
+    {
+      "path": "art/incendiary_bomb_20261104/specs.json",
+      "sha256": "493c49714c1346459436313a6fc51774d309fa67e7360ddd68377b2a2f08dcb7",
+      "bytes": 156
+    },
+    {
+      "path": "art/phalanx_20261104/build.py",
+      "sha256": "687269cf6889a9303e888b444a23a3e9b5b93ec202289846067d74fc11333b86",
+      "bytes": 17674
+    },
+    {
+      "path": "art/phalanx_20261104/model_class.py.inc",
+      "sha256": "b95cd2112795492cd6a50b673f71d856121ea917206a26894c335ae595eb51f2",
+      "bytes": 3628
+    },
+    {
+      "path": "art/phalanx_20261104/render_support.py",
+      "sha256": "d9d179f5e4808218930ad56f5d5de6f2d501c55031adee8bd87e558a3e645c65",
+      "bytes": 3363
+    },
+    {
+      "path": "art/phalanx_20261104/rig_support.py",
+      "sha256": "20f9094f0b1f15ea6a455f24364346864d0e5ccd61f7ed1699e99a64d74f752c",
+      "bytes": 4657
+    },
+    {
+      "path": "art/phalanx_20261104/structure_parts.py",
+      "sha256": "14775eba918aa34faa4da7ce01a71134b97d653e02de5988738b7b65fe97ae98",
+      "bytes": 6216
+    },
+    {
+      "path": "art/phalanx_20261104/texture_paint.py",
+      "sha256": "36140baf850fa25ec7eb6545836ca41f3b99bc8cc5197e907d493611ebf7f321",
+      "bytes": 5664
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/delivery_validation.json",
+      "sha256": "21054111d68862245af40e01b4a53598535a79a612b2936502274c216ad3597f",
+      "bytes": 393
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/incendiary_1.bbmodel",
+      "sha256": "14f05fc95d7d54d262e5717c61604b8696818235eef1c488d6117857925966ce",
+      "bytes": 96301
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/incendiary_1.mtl",
+      "sha256": "4085b178e1290f46408623fd6a027241a6ee399a5ef3a1e05adaf5413568e475",
+      "bytes": 70
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/incendiary_1.obj",
+      "sha256": "faa4b379725629412bd69a2bc299686b18ba48a260b5bc8725b60637b803e1ba",
+      "bytes": 27973
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/incendiary_1.png",
+      "sha256": "54eb9317751af761f60d0a3e64d818d40fa14a8b11a383b94a37af783571d3a7",
+      "bytes": 1308
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/preview.png",
+      "sha256": "ce50f0bb0c788212b838952ed0b7d9f54fd6f4812b8946e7e2cf38836237422f",
+      "bytes": 33416
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/rack_demo/all_500_atlas.png",
+      "sha256": "0f2ee807728929326d82d758ef5387d04b5f75df6eaa92edeb9b2071a30b0dd3",
+      "bytes": 2435
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/rack_demo/all_500_empty.bbmodel",
+      "sha256": "8d9eed6f5bbda7238cfedf4fd6e58747ce89450f9caa46acb2023a06df20a015",
+      "bytes": 399188
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/rack_demo/all_500_empty.mtl",
+      "sha256": "e1b5212258f47083028e7b6ccd00b9d6d12ef2bc44172dbb4156c397265e6889",
+      "bytes": 72
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/rack_demo/all_500_empty.obj",
+      "sha256": "8589a359d8981ee8120a7325be1ecef2567f5742b30f24a85c40ca297ede840c",
+      "bytes": 126719
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/rack_demo/all_500_loaded.bbmodel",
+      "sha256": "1f1d488feb65d0572c0a2459efdff9787210fc1cf1d82ee436b1e84e0bf040a8",
+      "bytes": 1035064
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/rack_demo/all_500_loaded.mtl",
+      "sha256": "649a3773aa3f17f789a64fc14b413f1f47358c52554be70c3a36ef85cfa56e7e",
+      "bytes": 73
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/rack_demo/all_500_loaded.obj",
+      "sha256": "0026ea2a6916a410e00f4568b76fafbf17eac1f17b2d70b28f0f5288bdcb9e3b",
+      "bytes": 304967
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/rack_demo/all_500_loaded.png",
+      "sha256": "cb8b8844c78062e5b2b9782eb4a8ef531c59b8a36cb4fb9a9f418c13dbc01526",
+      "bytes": 66572
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/rack_demo/all_500_release.gif",
+      "sha256": "ef7e7ee5f08000fadae77a2f537edd9ff9b37040bef1927e355823fcd5a9890c",
+      "bytes": 1499494
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/rack_demo/validation.json",
+      "sha256": "78fccf9079596893fd34e02f2948923e1e2e7dc64f231e867b6b9cf164eae3f3",
+      "bytes": 622
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/README_CN.md",
+      "sha256": "0c340fd4951e90521b25b1ef982c5550c33ece53787dad999948c732deb9840d",
+      "bytes": 2606
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/validation.json",
+      "sha256": "7f06d91a4263b582f13cf450b76fc37f2ae9522d19f399282d9dd915c02e7b44",
+      "bytes": 134
+    },
+    {
+      "path": "docs/ai/assets/incendiary_bomb_20261104/views.png",
+      "sha256": "594e826ec791112ccec132f579078bc458febc79ad578b9d242f134ff04f9ef9",
+      "bytes": 45193
+    },
+    {
+      "path": "docs/ai/tasks/2026-11-04-incendiary-bomb-art.md",
+      "sha256": "a1f1068d3238c27aedf906ac2fd611ed65c969ba0acae9f1af423fd7ed910f77",
+      "bytes": 2217
+    }
+  ]
+}

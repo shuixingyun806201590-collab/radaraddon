@@ -39,6 +39,8 @@ public final class HeliDriver {
 	private static final Map<String, Set<Long>> SEEN = new HashMap<>();
 	/** Campaign hulls taken by {@link #adopt}: the scan leaves them alone, CampaignAiPilots hands them back. */
 	private static final Set<Long> ADOPTED = new HashSet<>();
+	/** PL-014 R6: player-summoned friendly helicopters (GaSupport); the scan leaves them alone. */
+	private static final Set<Long> SUPPORT = new HashSet<>();
 
 	private HeliDriver() {
 	}
@@ -47,7 +49,7 @@ public final class HeliDriver {
 	public static void onLevelTick(TickEvent.LevelTickEvent e) {
 		if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel l)) return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
-		if (!HeliRoster.anyWanted() && PILOTS.isEmpty()) return;
+		if (!HeliRoster.anyWanted() && PILOTS.isEmpty() && SUPPORT.isEmpty()) return;
 		String world = TaovAirFlightBridge.worldKey(l);
 		if (l.getGameTime() % SCAN == 0) enrol(l, world);
 		for (Iterator<Map.Entry<Long, HeliPilot>> it = PILOTS.entrySet().iterator(); it.hasNext(); ) {
@@ -61,10 +63,13 @@ public final class HeliDriver {
 				WORLD.remove(sid);
 				it.remove();
 				if (ADOPTED.remove(sid)) CampaignAiPilots.letGo(sid);
+				SUPPORT.remove(sid);
 				continue;
 			}
 			HeliPilot p = row.getValue();
+			if (p.support != null) p.support.beforeHeli(p, l.getGameTime());
 			p.tick(l, ship);
+			if (p.support != null) p.support.afterHeli(p, l.getGameTime());
 			if (p.dead) {
 				p.release(l, ship, p.rotors == 0 ? "旋翼被毁，坠落" : "飞控被毁，坠落");
 				RadarAddonMod.LOGGER.info("Attack helicopter {} lost its {}: back to physics", sid, p.rotors == 0 ? "rotors" : "ai_flight");
@@ -72,6 +77,7 @@ public final class HeliDriver {
 				HeliRoster.activate(sid, false);
 				WORLD.remove(sid);
 				it.remove();
+				SUPPORT.remove(sid);
 				if (ADOPTED.remove(sid)) CampaignAiPilots.letGo(sid);
 			}
 		}
@@ -121,6 +127,7 @@ public final class HeliDriver {
 		for (Object ship : VS2ReflectionHelper.getAllShips(l)) {
 			long sid = VS2ReflectionHelper.getShipId(ship);
 			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l) || ADOPTED.contains(sid)) continue;
+			if (SUPPORT.contains(sid)) continue; // PL-014 R6: player support helicopters are flown by HeliDriver.support only
 			boolean have = PILOTS.containsKey(sid);
 			String name = AiInfoName.of(ship);
 			boolean want = HeliRoster.named(sid) || HeliRoster.listed(name);
@@ -145,6 +152,47 @@ public final class HeliDriver {
 		HeliRoster.activate(sid, false);
 	}
 
+	/** PL-014 R6: a helicopter TAOV just built for a player: keep the scan off it until {@link #support} takes it. */
+	public static void reserveSupport(long sid) {
+		if (sid > 0L && !PILOTS.containsKey(sid)) SUPPORT.add(sid);
+	}
+
+	/**
+	 * PL-014 R6: fly a player-summoned friendly helicopter as {@code kind}: patrol {@code anchor}, ground targets from GaSupport.scan only,
+	 * no two-scan wait (we built it). Same refusals as the scan. Null = flying.
+	 */
+	public static String support(ServerLevel l, long sid, int kind, net.minecraft.world.phys.Vec3 anchor) {
+		if (anchor == null || !Double.isFinite(anchor.x) || !Double.isFinite(anchor.z)) return "盘旋中心无效";
+		Object ship = VsPhysics.shipById(l, sid);
+		if (PILOTS.containsKey(sid)) return SUPPORT.contains(sid) ? null : "已由直升机 AI 名单接管";
+		String no = refusal(l, ship, sid);
+		if (no != null) return no;
+		HeliPilot p = new HeliPilot(sid, kind);
+		p.support = new GaSupport(sid, GaSupport.HELI, anchor);
+		PILOTS.put(sid, p);
+		WORLD.put(sid, TaovAirFlightBridge.worldKey(l));
+		SUPPORT.add(sid);
+		HeliRoster.activate(sid, true);
+		RadarAddonMod.LOGGER.info("Attack-helicopter AI flies player support helicopter {} ({})", sid, HeliPilot.kindLabel(kind));
+		return null;
+	}
+
+	public static GaSupport supportOf(long sid) {
+		HeliPilot p = SUPPORT.contains(sid) ? PILOTS.get(sid) : null;
+		return p == null ? null : p.support;
+	}
+
+	/** PL-014 R6: fly to {@code point} and engage ground targets there. Null = accepted. */
+	public static String supportStrike(ServerLevel l, long sid, net.minecraft.world.phys.Vec3 point) {
+		GaSupport s = supportOf(sid);
+		return s == null ? "不是盘旋中的队友机" : s.callStation(point, l.getGameTime());
+	}
+
+	public static void endSupport(ServerLevel l, long sid, String why) {
+		if (!SUPPORT.remove(sid)) return;
+		drop(l, sid, VsPhysics.shipById(l, sid), why);
+	}
+
 	/** /radar_ai heli on: name the hull and start now; returns the refusal (the name is kept) or null. */
 	public static String start(ServerLevel l, long sid) {
 		HeliRoster.name(sid, true);
@@ -163,6 +211,30 @@ public final class HeliDriver {
 
 	public static HeliPilot pilot(long sid) {
 		return PILOTS.get(sid);
+	}
+
+	/** AIPool has actually retired this incarnation. Do not teleport its parked hull
+	 * back to the old HeliBody pose; just relinquish the lease and forget its death. */
+	public static void returnedToPool(long sid) {
+		var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+		if (server == null) return;
+		if (!server.isSameThread()) { server.execute(() -> returnedToPool(sid)); return; }
+		if (!com.yourname.radaraddon.arena.TaovAiBridge.availableNow().contains(sid)) return;
+		String world = WORLD.remove(sid);
+		if (world != null) for (ServerLevel level : server.getAllLevels()) {
+			if (!world.equals(TaovAirFlightBridge.worldKey(level))) continue;
+			// AIPool already restored/parked the hull. Never reapply a previous incarnation's snapshot.
+			com.yourname.radaraddon.compat.taov.TaovPilotAuthority.release(world, sid,
+					com.yourname.radaraddon.compat.taov.TaovPilotOwner.PROGRAM, level.getGameTime(), "直升机回池");
+			com.yourname.radaraddon.vs2.KinematicShipVelocity.remove(sid);
+		}
+		PILOTS.remove(sid);
+		DOWN.remove(sid);
+		SUPPORT.remove(sid);
+		if (ADOPTED.remove(sid)) CampaignAiPilots.letGo(sid);
+		SEEN.values().forEach(ids -> ids.remove(sid));
+		HeliRoster.activate(sid, false);
+		HeliRoster.name(sid, false);
 	}
 
 	/** Every hull back to physics before the world saves (VS saves "static" with the ship), then the defaults. */
@@ -185,6 +257,7 @@ public final class HeliDriver {
 		DOWN.clear();
 		SEEN.clear();
 		ADOPTED.clear();
+		SUPPORT.clear();
 		HeliRoster.reset();
 	}
 }

@@ -1,0 +1,19 @@
+PASS pad clearing remembers what it cleared
+PASS foundations remember the ground and that they are ours
+PASS component blocks: prior before, placed after
+PASS weapon destruction journals world blocks it breaks
+PASS vanilla / CBC explosions journal what they will blow
+PASS only the first prior state is kept (repeated battles still restore the original ground)
+PASS weapon damage counts within 32 blocks of a component
+PASS a node leaving its site (rebuilt elsewhere, retaken, depot) restores the whole site
+PASS a component rebuilt in place fills its craters first, other pads untouched
+PASS restore only touches loaded chunks, with a per-tick budget
+PASS lowest blocks first (sand and gravel do not fall)
+PASS never overwrites a block a player put there
+PASS journals are their own files, the campaign SavedData format is unchanged
+PASS journal size is capped per node
+PASS /campaign debug shows journal and queue size
+PASS CampaignScars is a top-level class
+PASS CampaignScar is a top-level class
+PASS CampaignScarBatch is a top-level class
+ALL PASS

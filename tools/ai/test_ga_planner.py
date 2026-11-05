@@ -9,6 +9,7 @@
   repeat from new angles after opening ~800 m, rockets and gun on players and hulls, flares, never below 80 m, no NaN.
 - Wiring: jh17 in the jar and on the default list; old brains and the tactical AI stand down; PROGRAM owner; virtual weapons only.
 """
+import ast
 import json
 import math
 import os
@@ -24,6 +25,35 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src/main/java/com/yourname/radaraddon"
 VIEWER = ROOT / "tools/ai/tac_viewer.html"
 PASS = FAIL = 0
+
+
+def constant_value(expression):
+    """Read numeric Java/JS initializer arithmetic only; never execute source text."""
+    def number(node):
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return float(node.value)
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            return number(node.operand) * (-1 if isinstance(node.op, ast.USub) else 1)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):
+            a, b = number(node.left), number(node.right)
+            if isinstance(node.op, ast.Add): return a + b
+            if isinstance(node.op, ast.Sub): return a - b
+            if isinstance(node.op, ast.Mult): return a * b
+            return a / b
+        raise ValueError("not a numeric constant initializer: " + expression)
+    return number(ast.parse(expression.strip(), mode="eval").body)
+
+
+def named_constants(source, names, pattern):
+    return {name: constant_value(re.search(pattern.format(name=name), source).group(1)) for name in names}
+
+
+# Fixtures must describe the production drag classes. Their landing-distance requirements
+# stay independent (-25..+25 m stick / reaching the target in a toss), even when k0 changes.
+BOMB_DRAG = named_constants((SRC / "munition/BombDrag.java").read_text(encoding="utf-8"),
+                            ("LOW", "NORMAL", "HIGH"), r"\b{name}\(([^,\n]+),")
+BOMB_G = named_constants((SRC / "munition/BombBallistics.java").read_text(encoding="utf-8"),
+                        ("G",), r"\b{name}\s*=\s*([^;,\n]+)")["G"]
 
 
 def check(ok, what):
@@ -215,11 +245,11 @@ def bb_impact(pos, vel, ty, k0, ticks=600):
         if s_ > 1e-9:
             dv = min(s_, k0 * max(.05, math.exp(-max(0, y - 63) / 2300)) * s_ * s_)
             v = [c - c / s_ * dv for c in v]
-        v[1] -= 9.81 / 400.0
+        v[1] -= BOMB_G
     return None
 
 
-HIGH_K0, LOW_K0 = 7.0e-4, 3.2e-5
+HIGH_K0, LOW_K0 = BOMB_DRAG["HIGH"], BOMB_DRAG["LOW"]
 # a high-drag bomb let go from 80 m (77 m: GaPlanner.BOMB_DROP) level at 93 m/s (cruise 48 + BOOST_ADD 45) falls this far ahead
 BOMB_THROW = bb_impact([0, 77, 0], [0, 0, 93], 0, HIGH_K0)[1]
 # a low-drag JDAM let go 30 m into the toss (130 m) climbing at 45 degrees, 55 m/s, falls this far ahead
@@ -275,6 +305,10 @@ TARGETED = [
     ("bomb: the first goes when a bomb let go now lands 25 m short (6 over 50 m across the target)", bomb_at(-24), dict(phase=P("DIVE")),
      lambda c: c["fireBomb"] and c["bombAim"] == [0, 0, BOMB_THROW + 24] and c["mode"] == "DIVE"),
     ("bomb: not 27 m short", bomb_at(-27), dict(phase=P("DIVE")), lambda c: not c["fireBomb"]),
+    ("bomb: second at -14 m", bomb_at(-14, bombs=5), dict(phase=P("DIVE")), lambda c: c["fireBomb"]),
+    ("bomb: third at -4 m", bomb_at(-4, bombs=4), dict(phase=P("DIVE")), lambda c: c["fireBomb"]),
+    ("bomb: fifth at +16 m", bomb_at(16, bombs=2), dict(phase=P("DIVE")), lambda c: c["fireBomb"]),
+    ("bomb: late first release 300 m beyond target rejected", bomb_at(300), dict(phase=P("DIVE")), lambda c: not c["fireBomb"]),
     ("bomb: the fourth waits for its 10 m step (+5 m)", bomb_at(3, bombs=3), dict(phase=P("DIVE")), lambda c: not c["fireBomb"]),
     ("bomb: the fourth at +6 m", bomb_at(6, bombs=3), dict(phase=P("DIVE")), lambda c: c["fireBomb"]),
     ("bomb: the last at +26 m", bomb_at(26, bombs=1), dict(phase=P("DIVE")), lambda c: c["fireBomb"]),
@@ -716,10 +750,19 @@ def run():
               "viewer glue: same magazine, 20-tick (1 s) salvo, rocket cadence, cruise, second-lock reach and obstruction sensing as GaPilot / GaSense")
         hv = re.search(r"HEAVY_ROUNDS = (\d+), HEAVY_GAP = (\d+);", gp)
         phys = (SRC / "fleet/S25OPhysics.java").read_text(encoding="utf-8")
-        ph = {k_: re.search(k_ + r"=([\d.]+)", phys).group(1) for k_ in ("MUZZLE_SPEED", "MAX_SPEED", "THRUST", "GRAVITY", "DRAG", "BURN_TICKS", "ARM_TICKS")}
+        fields = {"MUZZLE_SPEED": "MUZZLE", "MAX_SPEED": "MAX", "THRUST": "THRUST", "GRAVITY": "G", "DRAG": "DRAG", "BURN_TICKS": "BURN", "ARM_TICKS": "ARM"}
+        ph = named_constants(phys, fields, r"\b{name}\s*=\s*([^;,\n]+)")
+        s25_js = re.search(r"const S25 = \{([^}]+)\}", sim).group(1)
+        js_ph = named_constants(s25_js, fields.values(), r"\b{name}:\s*([^,]+)")
+        ballistics = (SRC / "ai/tac/GaBallistics.java").read_text(encoding="utf-8")
+        aim_fields = {"S25_FUZE": "FUZE", **{k: k for k in ("LAUNCH_STEP", "MAX_TICKS", "NEWTON", "LEAD_PASSES", "PROBE", "CLOSE")}}
+        aim_ph = named_constants(ballistics, aim_fields, r"\b{name}\s*=\s*([^;,\n]+)")
+        aim_js = re.search(r"const S25_AIM = \{([^}]+)\}", sim).group(1)
+        js_aim = named_constants(aim_js, aim_fields.values(), r"\b{name}:\s*([^,]+)")
         check(hv and hv.group(1) == "4" and f"HEAVY_ROUNDS = {hv.group(1)}, HEAVY_GAP = {hv.group(2)};" in sim
-              and f"MUZZLE: {ph['MUZZLE_SPEED']}, MAX: {ph['MAX_SPEED']}, THRUST: {ph['THRUST']}, G: {ph['GRAVITY']}, DRAG: {ph['DRAG']}, BURN: {ph['BURN_TICKS']}, ARM: {ph['ARM_TICKS']}," in sim,
-              "viewer: four S-25O a pass at GaPilot's spacing, flown by S25OPhysics' own numbers")
+              and all(math.isclose(ph[k], js_ph[v], rel_tol=1e-12, abs_tol=1e-15) for k, v in fields.items())
+              and all(math.isclose(aim_ph[k], js_aim[v], rel_tol=1e-12, abs_tol=1e-15) for k, v in aim_fields.items()),
+              "viewer: four S-25O a pass at GaPilot's spacing, S25OPhysics flight and GaBallistics aiming constants")
 
 
 run()
@@ -839,9 +882,13 @@ check("CMD_SPEED = 2.6;" in _jsrc and "ARROW_GRAVITY = 0.05;" in _jsrc and "FOV_
 _bb = (SRC / "munition/BombBallistics.java").read_text(encoding="utf-8")
 _bd = (SRC / "munition/BombDrag.java").read_text(encoding="utf-8")
 _ba = (SRC / "munition/BombAero.java").read_text(encoding="utf-8")
+_bb_js = re.search(r"const BB = \{([^}]+)\}", VIEWER.read_text(encoding="utf-8")).group(1)
+_js_drag = named_constants(_bb_js, BOMB_DRAG, r"\b{name}:\s*([^,]+)")
+_js_g = named_constants(_bb_js, ("G", "LIFT_PER_DRAG", "MAX_LATERAL"), r"\b{name}:\s*([^,]+)")
 check("G = 9.81 / 400.0;" in _bb and "LIFT_PER_DRAG = 8.0, MAX_LATERAL = 4 * G;" in _bb and "Math.max(.05, Math.exp(-Math.max(0, y - 63) / 2300))" in _bb
-      and "LOW(3.2e-5," in _bd and "NORMAL(6.3e-5," in _bd and "HIGH(7.0e-4," in _bd and "if (e instanceof HighresistancebombtansheEntity) return BombDrag.HIGH;" in _ba
-      and "const BB = { G: 9.81 / 400.0, LOW: 3.2e-5, NORMAL: 6.3e-5, HIGH: 7.0e-4, LIFT_PER_DRAG: 8.0, MAX_LATERAL: 4 * (9.81 / 400.0) };" in VIEWER.read_text(encoding="utf-8")
+      and all(math.isclose(BOMB_DRAG[k], _js_drag[k], rel_tol=1e-12, abs_tol=1e-15) for k in BOMB_DRAG)
+      and "if (e instanceof HighresistancebombtansheEntity) return BombDrag.HIGH;" in _ba
+      and math.isclose(_js_g["G"], BOMB_G, rel_tol=1e-12) and _js_g["LIFT_PER_DRAG"] == 8.0 and math.isclose(_js_g["MAX_LATERAL"], 4 * BOMB_G, rel_tol=1e-12)
       and "Math.max(.05, Math.exp(-Math.max(0, y - 63) / 2300))" in VIEWER.read_text(encoding="utf-8"),
       "viewer bombs (JDAM and high-drag) fly BombBallistics' own drag classes, gravity and air density; the planner's toss / stick solution is the same integration")
 # GA-7 nuke wiring
@@ -854,7 +901,7 @@ check("new NuclearbombtansheEntity(MianbaosModernwarfareModEntities.NUCLEARBOMBT
       and "p.nukes = nuke ? nukesLeft : 0;" in gp and "p.gun = !jdam && !bomb && !nuke;" in gp and "if (!nuke || g.shipId > 0)" in gp,
       "nuke: one virtual nuclear bomb (its own blast, BombAero LOW) from under the hull with our velocity, marked as the AI's, never reloaded; "
       "VS hulls only (\"先做成打击VS船\"); no AGM / rockets / gun")
-check("boost(l, bomb && c.boost, own);" in gp, "the boost's sonic boom and vapour stay the bomb loadout's (the nuke run in is boosted silently)")
+check("boost(l, bomb && c.boost, own);" in gp, "the boost stays the bomb loadout's (the nuke run in is boosted silently)")
 gdr = (SRC / "ai/tac/GaDriver.java").read_text(encoding="utf-8")
 check("NUKE_GONE = 3000, NUKE_GONE_T = 90;" in gp and "burstAt != null && own.distanceTo(burstAt) >= NUKE_GONE || now - nukeAt > NUKE_GONE_T * 20" in gp
       and "if (p.gone()) {" in gdr and "AiCombatMass.discardAi(l, sid);" in gdr and "VS2ShipOps.deleteShipById(l, sid);" in gdr
@@ -901,13 +948,14 @@ check("new HighresistancebombtansheEntity(MianbaosModernwarfareModEntities.HIGHR
       and "BOMB_ROUNDS = GaPlanner.BOMB_STICK" in gp and "bombsLeft = BOMB_ROUNDS;" in gp and "int bombsLeft = BOMB_ROUNDS," in gp
       and "let bombLeft = BOMB_STICK," in VIEWER.read_text(encoding="utf-8") and "p.bombs = bomb ? bombsLeft : 0;" in gp,
       "bombs: the virtual high-resistance bomb (its own blast, BombAero HIGH) from under alternate wings 3 m out with our velocity, six reloaded each pass")
-check("if (on && !boosting) {" in gp and "crackAt = now + BOOM_GAP;" in gp and "boost(l, bomb && c.boost, own);" in gp
-      and all(x in gp for x in ("ModSounds.SONIC_BOOM_NEAR", "ModSounds.SONIC_BOOM_MID", "ModSounds.SONIC_BOOM_FAR", "BOOM_NEAR = 360, BOOM_MID = 900, BOOM_FAR = 2000"))
-      and "if (!on || ticks % VAPOUR_EVERY != 0) return;" in gp and "ModParticles.SONIC_BOOM_VAPOR.get(), true," in gp,
-      "boost: a sonic boom (near / mid / far by each player's distance, as SonicBoomClient's bands, and a second crack) when it starts; vapour only while it lasts")
+# User 10-30 ("ai机 不再因加力就播放了 现在音爆改成100m/s 才会音爆"): the boost plays no boom and no vapour from the server;
+# SonicBoomClient booms once if the jet really passes 100 m/s.
+check("if (on && !boosting) {" in gp and "boost(l, bomb && c.boost, own);" in gp
+      and not any(x in gp for x in ("SONIC_BOOM_NEAR", "SONIC_BOOM_MID", "SONIC_BOOM_FAR", "SONIC_BOOM_VAPOR", "crackAt", "BOOM_GAP")),
+      "boost: no server sonic boom or vapour on afterburner (the client booms by real speed, 100 m/s)")
 _snd = (SRC / "init/ModSounds.java").read_text(encoding="utf-8")
 check('registerFixed("sonic_boom_near", 360f)' in _snd and 'registerFixed("sonic_boom_mid", 900f)' in _snd and 'registerFixed("sonic_boom_far", 2000f)' in _snd,
-      "the three sonic boom sounds' hearing ranges are the bands GaPilot picks by")
+      "the three sonic boom sounds' hearing ranges (SonicBoomClient bands)")
 for new, src_ in (("jh17-jdam", "jh17"), ("noxes-jdam", "noxes"), ("jh17-bomb", "jh17"), ("noxes-bomb", "noxes"), ("jh17-nuke", "jh17")):
     _, bp = __import__("jar_ai_blueprint").read_nbt((res / f"ai_schematics/default-{new}.nbt").read_bytes())
     _, og = __import__("jar_ai_blueprint").read_nbt((res / f"ai_schematics/default-{src_}.nbt").read_bytes())
@@ -921,3 +969,4 @@ check(all((res / f"ai_contraptions/default-{n_}.nbt").read_bytes() == (res / "ai
       "jh17-jdam, jh17-bomb and jh17-nuke keep jh17's six flaps")
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} ga_planner {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)
+

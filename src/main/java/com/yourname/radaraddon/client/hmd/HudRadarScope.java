@@ -244,6 +244,7 @@ public final class HudRadarScope {
     public static void render(GuiGraphics g, Font font, Minecraft mc, BlockPos radarPos,
                               SensorFeedCache.AirborneFeed feed, float alpha, boolean showButtons,
                               int mx, int my) {
+        HudWeaponClassSync.tick(radarPos); // AIR-GND-1: selected weapon class gates the cockpit radar
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         boolean bars = showButtons && chrome != 0;
@@ -1240,7 +1241,7 @@ public final class HudRadarScope {
     }
 
     @Nullable
-    private static SensorFeedCache.AirborneFeed pylonFeed(BlockPos radarPos) {
+    static SensorFeedCache.AirborneFeed pylonFeed(BlockPos radarPos) {
         SensorFeedCache.AirborneFeed feed = SensorFeedCache.getAirborne(radarPos);
         if (feed != null && feed.pylons != null && !feed.pylons.isEmpty()) return feed;
         BlockPos crewR = com.yourname.radaraddon.client.CrewBusClient.radarPos;
@@ -1275,19 +1276,9 @@ public final class HudRadarScope {
             }
             return;
         }
-        int i = HudStoresBar.selectedIndex();
         boolean wantRocket = selectedStoreIsRocket(radarPos);
-        if (i < 0 || i >= feed.pylons.size() || feed.pylons.get(i) == null || !feed.pylons.get(i).loaded()) {
-            i = -1;
-            for (int k = 0; k < feed.pylons.size(); k++) {
-                AirbornePylonSnap cand = feed.pylons.get(k);
-                if (cand == null || !cand.loaded() || cand.pos() == null) continue;
-                if (wantRocket && !LaserPodRackScan.isRocketKind(cand.kind())) continue;
-                i = k;
-                HudStoresBar.select(k);
-                break;
-            }
-        }
+        int i = firePylonIndex(feed, wantRocket);
+        if (i >= 0 && i != HudStoresBar.selectedIndex()) HudStoresBar.select(i);
         if (i < 0) {
             if (mc.player != null) {
                 mc.player.displayClientMessage(
@@ -1317,6 +1308,40 @@ public final class HudRadarScope {
             seeker = com.yourname.radaraddon.client.HeadTrackRenderer.cachedPrimaryLockedId;
         }
         RadarAddonNetwork.INSTANCE.sendToServer(new AirborneRackFirePacket(radarPos, p.pos(), seeker));
+    }
+
+    /**
+     * The pylon the fire key takes now: the selected one if loaded, else the first loaded one (rockets only when a rocket is
+     * selected); -1 when none. No side effects; {@link #fireSelected} and the CCIP (CcipHud) both use it.
+     */
+    static int firePylonIndex(SensorFeedCache.AirborneFeed feed, boolean wantRocket) {
+        if (feed == null || feed.pylons == null) return -1;
+        int i = HudStoresBar.selectedIndex();
+        if (i >= 0 && i < feed.pylons.size() && feed.pylons.get(i) != null && feed.pylons.get(i).loaded()) return i;
+        for (int k = 0; k < feed.pylons.size(); k++) {
+            AirbornePylonSnap cand = feed.pylons.get(k);
+            if (cand == null || !cand.loaded() || cand.pos() == null) continue;
+            if (wantRocket && !LaserPodRackScan.isRocketKind(cand.kind())) continue;
+            return k;
+        }
+        return -1;
+    }
+
+    /**
+     * CCIP-1: the rack a free-fall bomb would leave from if the fire key were pressed now (fireSelected's order: a planned
+     * mission drop, else {@link #firePylonIndex}); null when that is not a store the CCIP takes on the client's side
+     * (rocket, ordinance, decoy, or not a free-fall kind: NordenRackGeometry.freeFall). The server re-checks the rack.
+     */
+    @Nullable
+    static BlockPos ccipRack(BlockPos radarPos) {
+        if (selectedStoreIsRocket(radarPos) || selectedStoreIsOrdinance(radarPos)) return null;
+        BlockPos mission = com.yourname.radaraddon.client.AirborneMissionClient.nextDropRack();
+        if (mission != null) return mission;
+        SensorFeedCache.AirborneFeed feed = pylonFeed(radarPos);
+        int i = firePylonIndex(feed, false);
+        if (i < 0) return null;
+        AirbornePylonSnap p = feed.pylons.get(i);
+        return p != null && p.pos() != null && com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(p.kind()) ? p.pos() : null;
     }
 
     private static AirbornePylonSnap pickRocketRipple(SensorFeedCache.AirborneFeed feed, byte kind) {

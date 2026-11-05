@@ -36,7 +36,9 @@ public class FleetCruisemissileEntity extends CruisemissiletansheEntity {
     public int detached(){return entityData.get(DETACHED);}
     public void detach(int bits){entityData.set(DETACHED,detached()|bits);}
     public int flightAge(){return entityData.get(AGE);}
-    @Override public void tick(){float previousYaw=getYRot(),previousPitch=getXRot();if(!level().isClientSide&&round().antiRadiation())FleetArmGuidance.beforeTick(this);super.tick();
+    @Override public void tick(){float previousYaw=getYRot(),previousPitch=getXRot();if(!level().isClientSide&&round().antiRadiation())FleetArmGuidance.beforeTick(this);
+     if(!level().isClientSide)FleetAimPoint.guard(this,level().getMinBuildHeight()); // ONX-1: no flight at a floor/default point
+     super.tick();
      if(level().isClientSide){FleetFlight.clientPose(this,previousYaw,previousPitch);return;}
      if(!isRemoved()){
      com.yourname.radaraddon.munition.MissileBurnout.tick(this);

@@ -140,6 +140,19 @@ public final class RackVsLaunch {
      */
     public static RackLaunchSpawn resolve(LevelAccessor world, double x, double y, double z,
                                 double alongFacing, double dropY, double pitchBias) {
+        return resolve(world, x, y, z, alongFacing, dropY, pitchBias, true);
+    }
+
+    /** Same spawn as {@link #resolveBombDrop} without the INFO log line: the NB-1 bombsight asks every tick. */
+    public static RackLaunchSpawn resolveBombDropQuiet(LevelAccessor world, double x, double y, double z) {
+        BlockPos pos = BlockPos.containing(x, y, z);
+        AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(world, pos);
+        return resolve(world, x, y, z, BOMB_ALONG, BOMB_DROP_Y, AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()), false);
+    }
+
+    /** {@link #resolve(LevelAccessor, double, double, double, double, double, double)}; log=false skips the [AamOrient] line. */
+    public static RackLaunchSpawn resolve(LevelAccessor world, double x, double y, double z,
+                                double alongFacing, double dropY, double pitchBias, boolean log) {
         Direction face = facingAt(world, x, y, z);
         double sdx = face.getStepX();
         double sdy = face.getStepY();
@@ -178,6 +191,7 @@ public final class RackVsLaunch {
         }
 
         RackLaunchSpawn spawn = new RackLaunchSpawn(yardSx, yardSy, yardSz, shootDx, shootDy, shootDz);
+        if (!log) return spawn;
         RadarAddonMod.LOGGER.info(
                 "[AamOrient] rack resolve rack={} face={} yardStep=({},{},{}) worldDir=({},{},{}) shipId={} transformed={} spawn=({},{},{})",
                 rackPos,
@@ -188,6 +202,14 @@ public final class RackVsLaunch {
                 transformed,
                 fmt(yardSx), fmt(yardSy), fmt(yardSz));
         return spawn;
+    }
+
+    /**
+     * RLV-2：导弹挂架从挂架座（模型上弹体所在处）出生，而不是前 2.6、下 1 格。射向/俯仰与 {@link #resolve} 相同。
+     * 出生点在本舰挂架方块内：出膛穿模由 {@code BreadMissileVsSafety.wantsLaunchNoclip} 的净空检查结束。
+     */
+    public static RackLaunchSpawn resolveSeat(LevelAccessor world, double x, double y, double z, double pitchBias) {
+        return resolve(world, x, y, z, RackSeat.ALONG, RackSeat.DROP_Y, pitchBias);
     }
 
     /**
@@ -394,6 +416,59 @@ public final class RackVsLaunch {
                 com.yourname.radaraddon.airborne.AirbornePgBoard.applyGps(missile, gps);
             }
         }
+    }
+
+    /** RLV-3: the rack's ship "down" in the world (ground rack: world down). Used as the cold-eject direction. */
+    public static Vec3 shipDownWorld(Level level, BlockPos rackPos) {
+        Vec3 down = new Vec3(0.0, -1.0, 0.0);
+        if (level == null || rackPos == null) return down;
+        Object ship = VS2ReflectionHelper.shipManaging(level, rackPos);
+        if (ship == null) return down;
+        Vec3 w = VS2ReflectionHelper.transformDirectionToWorld(ship, 0.0, -1.0, 0.0);
+        return w != null && w.lengthSqr() > 1.0e-10 ? w.normalize() : down;
+    }
+
+    /**
+     * RLV-4: is the cold-eject drop below the seat blocked? Three rays (body rear / middle / nose) from just under the
+     * rack block down {@link com.yourname.radaraddon.ColdEject#PATH_BLOCKS} blocks against the own ship's voxels, the
+     * world and every other ship (a deck rack, a jet parked on a moving carrier, a low pass over ground).
+     */
+    public static boolean ejectPathBlocked(Level level, BlockPos rackPos, Vec3 seatWorld, Vec3 down, @Nullable Vec3 axis) {
+        if (level == null || rackPos == null || seatWorld == null || down == null) return true;
+        Object ship = VS2ReflectionHelper.shipManaging(level, rackPos);
+        long own = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
+        Vec3 d = down.lengthSqr() > 1.0e-10 ? down.normalize() : new Vec3(0.0, -1.0, 0.0);
+        Vec3 a = axis != null && axis.lengthSqr() > 1.0e-10 ? axis.normalize() : Vec3.ZERO;
+        // RLV-6: both the straight drop (fast platform, no slide) and the slow-platform slide path (up to
+        // SLIDE_MAX_BPT along the rack for 15 ticks), each for the body's rear / middle / nose.
+        for (double slide : new double[] { 0.0, com.yourname.radaraddon.ColdEject.SLIDE_MAX_BPT }) {
+            for (double along : new double[] { -1.2, 0.0, 1.2 }) {
+                Vec3 prev = null;
+                for (int t = 0; t <= 15; t += 5) {
+                    double drop = 0.55 + com.yourname.radaraddon.RackReleaseVisual.drop(t);
+                    Vec3 p = seatWorld.add(a.scale(along + slide * t)).add(d.scale(drop));
+                    if (prev != null && segmentBlocked(level, own, prev, p)) return true;
+                    prev = p;
+                }
+                if (prev != null && segmentBlocked(level, own, prev, prev.add(d.scale(1.5)))) return true;
+                if (slide == 0.0) {
+                    Vec3 from = seatWorld.add(a.scale(along)).add(d.scale(0.55));
+                    if (segmentBlocked(level, own, from, from.add(d.scale(com.yourname.radaraddon.ColdEject.PATH_BLOCKS)))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean segmentBlocked(Level level, long own, Vec3 from, Vec3 to) {
+        if (own != 0L) {
+            var hit = com.yourname.radaraddon.vs2.WorldShipRayClip.clipShip(level, own, from, to);
+            if (hit != null && !hit.miss()) return true;
+        }
+        var any = com.yourname.radaraddon.vs2.WorldShipRayClip.clip(level, from, to, own);
+        return any != null && !any.miss();
     }
 
     /** 挂架世界坐标；组装挂架只接受同维度、同挂架且两 tick 内的发射提示。 */

@@ -60,6 +60,16 @@ public class GearSimProbe {
  double ext = EXT, extTarget = -1;  // extTarget ≥ 0：按 StrutExtender（游戏同一规则）向它伸缩
  StrutExtender extender;
  double extFor(int i) { return LandingGearPose.extendable(kinds[i]) ? ext : 0.0; }
+ // WD-1 每只机轮的损伤标志（WheelCommand.track，null = 全完好）：台架用字面 32（爆胎）/ 4（打飞）置位，不引常量（旧码忽略 32 → 新门红）
+ int[] flags;
+ WheelCommand cmdFor(int i) {
+  return flags == null ? new WheelCommand(brake, steerIn, deployed(i), driveSpeed, accel, extFor(i))
+    : new WheelCommand(brake, steerIn, deployed(i), driveSpeed, accel, extFor(i), Double.NaN, flags[i]);
+ }
+ // WD-1：第 i 只的挂点 / 轮心（世界；放下锁定时轮心 = 挂点沿机身向下伸出 加长 + 行程 − 压缩）、状态都有限
+ double anchorY(int i) { return state().toWorld(anchors[i]).y; }
+ WheelVec hub(int i) { WheelBodyState b = state(); return b.toWorld(anchors[i]).addScaled(b.rot().apply(new WheelVec(0, -1, 0)), extFor(i) + kinds[i].travel - last.compression()[i]); }
+ boolean finite() { return pos.finite() && vel.finite() && omega.finite() && Double.isFinite(qx + qy + qz + qw); }
 
  // ---- 气动 ----
  double liftAtRef = 0, vRef = 40, thrust = 0, sideForce = 0, weathercock = 0, aeroDamp = 0.6;
@@ -187,7 +197,7 @@ public class GearSimProbe {
   for (int i = 0; i < specs.length; i++) {
    WheelSpec s = specs[i];
    specs[i] = new WheelSpec(s.key(), s.anchorShip(), s.forwardShip(), s.kind(), s.ground(),
-     new WheelCommand(brake, steerIn, deployed(i), driveSpeed, accel, extFor(i)), s.refreshNanos());
+     cmdFor(i), s.refreshNanos());
   }
   WheelBodyState b = state();
   WheelStepResult r = solver.step(b, specs, DT, nanos());
@@ -742,6 +752,47 @@ public class GearSimProbe {
    bus.post(2, 103, 0, 0, 0, 15); WheelControls c2 = bus.resolve(103);
    out("bus", "stale", (!c2.retract() && c2.brake() == 0 && c2.steer() == 1.0) ? 1 : 0);
   }
+  // WD-1 爆胎 / 打飞（前三点 20 t；左主轮 = 下标 1，在机身左侧 −X；台架用字面 32 / 4 置位）
+  {
+   // 停机爆一只主轮：轮心离地 = 0.75 r ± 1 cm、该角下沉 ≥ 0.5 · r · (1 − 0.75)、向爆胎侧（左）侧倾 > 0
+   GearSimProbe p = new GearSimProbe(20000, true, 0);
+   p.placeAbove(0.2); p.refresh(); p.brake = 1;
+   p.run(3.0);
+   double r = p.kinds[1].radius, y0 = p.anchorY(1), h0 = p.hub(1).y - GROUND;
+   p.flags = new int[]{0, 32, 0}; p.refresh();
+   p.run(3.0);
+   double h = p.hub(1).y - GROUND;
+   out("wd1FlatRest", "hubIntact", h0 / r); out("wd1FlatRest", "hubRel", h / r); out("wd1FlatRest", "hubErr", Math.abs(h - 0.75 * r));
+   out("wd1FlatRest", "sinkRel", (y0 - p.anchorY(1)) / (r * (1 - 0.75))); out("wd1FlatRest", "rollToFlat", p.rollPitchDeg()[0]);
+   out("wd1FlatRest", "finite", p.finite() ? 1 : 0);
+  }
+  {
+   // landing(20 t, 3 m/s, 50 m/s) 一只主轮爆胎：最大侧倾 < 10°、无 NaN
+   GearSimProbe p = landing(20000, 3.0, 50, 0, 0, true, false);
+   p.flags = new int[]{0, 32, 0};
+   boolean ok = true;
+   for (int i = 0; i < 360; i++) { p.tick(); ok &= p.finite(); }
+   out("wd1FlatLand", "roll", p.maxRoll); out("wd1FlatLand", "finite", ok ? 1 : 0); out("wd1FlatLand", "vEnd", p.speed());
+   out("wd1FlatLand", "pen", p.maxPen);
+   GearSimProbe q = landing(20000, 3.0, 50, 0, 0, true, false);
+   q.run(6.0);
+   out("info_wd1IntactLand", "roll", q.maxRoll); out("info_wd1IntactLand", "vEnd", q.speed());
+  }
+  {
+   // 停机打飞一只主轮（字面 4 = 不接地）：那一侧落下、无 NaN、不弹起（落到最低以后再弹到最终停住位置之上的高度 ≤ 落差 10%）
+   GearSimProbe p = new GearSimProbe(20000, true, 0);
+   p.placeAbove(0.2); p.refresh(); p.brake = 1;
+   p.run(3.0);
+   double y0 = p.anchorY(1), low = y0, highAfterLow = y0; boolean ok = true;
+   p.flags = new int[]{0, 4, 0}; p.refresh();
+   for (int i = 0; i < 300; i++) {
+    p.tick(); ok &= p.finite(); double cy = p.anchorY(1);
+    if (cy < low) { low = cy; highAfterLow = cy; } else highAfterLow = Math.max(highAfterLow, cy);
+   }
+   double drop = y0 - p.anchorY(1), rebound = highAfterLow - p.anchorY(1);
+   out("wd1GoneRest", "drop", drop); out("wd1GoneRest", "rebound", rebound); out("wd1GoneRest", "reboundRel", rebound / Math.max(1e-6, drop));
+   out("wd1GoneRest", "finite", ok ? 1 : 0); out("wd1GoneRest", "contacts", p.last.contacts());
+  }
   System.out.println("DONE");
  }
 }
@@ -765,6 +816,16 @@ GATES = [
     ("land", "nosePeak", "<=", 4.0, "前轮砸地峰值 ≤4 倍其静载"),
     ("land", "pitchMin", ">=", -1.5, "着陆后不低头砸前轮（俯仰 ≥−1.5°）"),
     ("land", "roll", "<=", 0.5, "对称着陆不侧倾"),
+    # WD-1 爆胎 / 打飞（台架字面 32 / 4；旧码忽略 32 → 爆胎停机门红）
+    ("wd1FlatRest", "hubErr", "<=", 0.01, "WD-1 停机爆一只主轮：轮心离地 = 0.75 r ± 1 cm"),
+    ("wd1FlatRest", "sinkRel", ">=", 0.5, "WD-1 停机爆胎：该角下沉 ≥ 0.5 · r · (1 − 0.75)"),
+    ("wd1FlatRest", "rollToFlat", ">", 0.0, "WD-1 停机爆胎：向爆胎侧侧倾 > 0"),
+    ("wd1FlatRest", "finite", ">=", 1, "WD-1 停机爆胎：无 NaN"),
+    ("wd1FlatLand", "roll", "<", 10.0, "WD-1 landing(20 t, 3 m/s, 50 m/s) 一只主轮爆胎：最大侧倾 < 10°"),
+    ("wd1FlatLand", "finite", ">=", 1, "WD-1 爆胎着陆：无 NaN"),
+    ("wd1GoneRest", "drop", ">", 0.0, "WD-1 停机打飞一只主轮：那一侧落下"),
+    ("wd1GoneRest", "reboundRel", "<=", 0.1, "WD-1 打飞主轮：落到底以后弹回到最终停住位置之上 ≤ 落差 10%（不弹起）"),
+    ("wd1GoneRest", "finite", ">=", 1, "WD-1 打飞主轮：无 NaN"),
     ("brake", "dist", "<=", 140.0, "40 m/s 满刹 ≤140 m（主轮刹车、前轮不刹、扰流板 0.3）"),
     ("brake", "pitchMin", ">=", -3.0, "刹车点头 ≤3°"),
     ("brake", "nosePeak", "<=", 3.5, "刹车前轮载荷 ≤3.5 倍静载"),
@@ -937,7 +998,7 @@ GATES = [
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "StrutExtender",
-        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox"]
+        "WheelSpec", "WheelTune", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "TrackPose", "TrackBogie"]
 
 
 def check(metrics):
@@ -957,6 +1018,10 @@ def check(metrics):
                 ok, shown = v <= thr, f"{v:.4g} ≤ {thr}"
             elif op == ">=":
                 ok, shown = v >= thr, f"{v:.4g} ≥ {thr}"
+            elif op == "<":
+                ok, shown = v < thr, f"{v:.4g} < {thr}"
+            elif op == ">":
+                ok, shown = v > thr, f"{v:.4g} > {thr}"
             else:
                 ok, shown = thr[0] <= v <= thr[1], f"{v:.4g} ∈ [{thr[0]}, {thr[1]}]"
             rows.append((ok, s, key, shown, label))

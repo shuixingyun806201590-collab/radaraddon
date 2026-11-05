@@ -2,13 +2,14 @@
 
 - 状态：全 mod 1426 个方块 / 物品 / geo 模型 + 起落架实际姿态扫描为零；游戏待验（ZF-1）
 - 适用范围：`src/main/resources/assets/radaraddon/{models,geo,blockbench}`、各模型生成脚本、`art/landing_gear`；2026-10-28
-- 检索词：闪烁 z-fighting 共面 衔接处 贴图闪 八角轮 撑杆 Blockbench 重叠方块
+- 检索词：闪烁 z-fighting 共面 衔接处 贴图闪 八角轮 撑杆 Blockbench 重叠方块 深度写入 冰面透明 履带印
 - 来源：[ZF-1 任务卡](../../docs/ai/tasks/2026-10-28-zf1-model-zfighting.md)；`tools/ai/zfight_lib.py`、`tools/ai/test_model_zfight.py`、`art/landing_gear/zfight.py`
 
 ## 事实与根因
 - 两个块的面在同一平面、朝向相同、有重叠且露在外面 → 深度缓冲分不清，远看闪。朝向相反（两块贴合处）、被别的块挡住的不闪。
 - 扫出 913 个文件约 2.9 万处：手搓 Blockbench 模型的重叠方块 / 贴片最多；八角轮四条臂端面同平面；舱壁顶面与顶板同平面；同一层板的竖直段 / 45° 段 / 铰座侧面同平面；缩到 1e-4 高的撑杆骨骼所有端面压在接头一个平面上。
 - GeckoLib 起落架用 `entityCutoutNoCull`（不剔背面），骨骼静止姿态不代表游戏姿态，要按放下 / 收好 / 加长查。
+- 贴地半透明特效（履带印）在 `AFTER_ENTITIES` 画、却用写深度的 `entityTranslucent`：冰 / 水 / 染色玻璃在它之后才画，被印的深度挡掉 → 冰面开洞透出海底（10-31）。贴地特效只写颜色（`TrackMarkRenderType`）。
 
 ## 修复与无效尝试
 - 有效：生成器里按设计错开（八角轮臂两端各缩 k×0.06 px、舱壁止于顶板下、45° 段比竖直段窄一级、铰座凸一级、轴端藏进件里、筋只在法兰之间）；没加长的撑杆渲染器直接隐藏。

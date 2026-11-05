@@ -7,6 +7,10 @@ import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.network.RadioNetActionPacket;
 import com.yourname.radaraddon.network.MiluStrikeFirePacket;
 import com.yourname.radaraddon.network.MiluStrikePacket;
+import com.yourname.radaraddon.network.RadioNetChannel;
+import com.yourname.radaraddon.network.RadioNetOpPacket;
+import com.yourname.radaraddon.radionet.AirSupportCatalog;
+import com.yourname.radaraddon.radionet.AirSupportWheel;
 import com.yourname.radaraddon.radionet.MiluStrikeAmmo;
 import com.yourname.radaraddon.radionet.MiluStrikeCatalog;
 import com.yourname.radaraddon.radionet.RadioCallSnap;
@@ -15,6 +19,7 @@ import com.yourname.radaraddon.radionet.RadioNatoCatalog;
 import com.yourname.radaraddon.radionet.RadioNatoType;
 import com.yourname.radaraddon.radionet.RadioNetPhrase;
 import com.yourname.radaraddon.radionet.RadioNetPhrases;
+import com.yourname.radaraddon.radionet.RadioNetSavedData;
 import com.yourname.radaraddon.radionet.RadioStationSnap;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -29,6 +34,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import net.minecraftforge.api.distmarker.Dist;
@@ -47,14 +53,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 对讲机长按 RMB 开径向轮盘，左键进入下级/执行。钉死 yaw/pitch。禁止 grabMouse/releaseMouse。禁止内部 record。
+ * 对讲机（radaraddon:firesupportcallermortar）的 commo rose（用户 11-05 重置："卡卡的，参考战争附言 / 丝瓜的 T 键"）：
+ * 轻点右键 = 准星处快速标敌（2 km 射线，满 3 个先替换我最旧的）；长按右键 {@link RadioRoseModel#TAP_TICKS} tick 开轮盘，
+ * 光标逐帧直接跟鼠标（{@link #captureMouse}，经 EoMouseInput 链，视角不动）；松开右键执行光标下的标记 / 修改 / 回执，
+ * 回到中心松开 = 取消；左键进入子菜单或执行（付费的场外支援 / 队友机与发送呼叫只认左键）。"我的标记…"可改敌友、改类型、
+ * 移到准星处、删除。规则在 {@link RadioRoseModel}。禁止 grabMouse/releaseMouse。禁止内部 record。
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class RadioWheelOverlay {
 
-    private static final int HOLD_TICKS = 6;
+    private static final int HOLD_TICKS = RadioRoseModel.TAP_TICKS;
     private static final int USE_MAX = 72000;
-    private static final int ENTER_MS = 200;
+    private static final int ENTER_MS = RadioRoseModel.ENTER_MS;
 
     private static boolean open;
     private static int layer;
@@ -93,18 +103,42 @@ public final class RadioWheelOverlay {
     private static final int KIND_MILU_SCATTER = 24;
     private static final int KIND_MILU_GRIEF = 23;
     private static final int KIND_MILU_CANCEL = 25;
+    /** PL-014 R6：场外支援种类里的队友机（召唤 / 打击本网标记 / 解散），走 radionet 既有 op 3/4/5。 */
+    private static final int KIND_WING = 26;
+    private static final int KIND_WING_TYPE = 27;
+    private static final int KIND_WING_STRIKE = 28;
+    private static final int KIND_WING_MARK = 29;
+    private static final int KIND_WING_DISMISS = 30;
+    /** 轮盘重置（11-05）：一步快标、我的标记、修改。 */
+    private static final int KIND_QUICK = 31;
+    private static final int KIND_MINE = 32;
+    private static final int KIND_MINE_PICK = 33;
+    private static final int KIND_EDIT_AFF = 34;
+    private static final int KIND_EDIT_TYPE = 35;
+    private static final int KIND_EDIT_MOVE = 36;
+    private static final int KIND_EDIT_DEL = 37;
 
     private static final int LAYER_MILU_KIND = 10;
     private static final int LAYER_MILU_AMMO = 11;
     private static final int LAYER_MILU_VOLLEY = 12;
     private static final int LAYER_MILU_SCATTER = 13;
     private static final int LAYER_MILU_GRIEF = 14;
+    private static final int LAYER_WING = 15;
+    private static final int LAYER_WING_MARK = 16;
+    private static final int LAYER_MINE = 17;
+    private static final int LAYER_EDIT = 18;
 
     private static byte miluKind;
     private static byte miluAmmo;
     private static byte miluVolleys = 1;
     private static byte miluScatter = MiluStrikeCatalog.SCATTER_MED;
     private static int miluAmmoPage;
+    private static int wingMarkPage;
+    /** 正在修改的我的标记代号；patching = 兵牌大类 / 类型层是在改它而不是新标。 */
+    private static int editCode;
+    private static boolean patching;
+    /** 开轮盘时准星（冻结视线）2 km 射线的落点；null = 看天。 */
+    private static Vec3 aimHold;
 
     private static final List<BlockPos> stationPos = new ArrayList<>();
     private static final List<String> phrasePick = new ArrayList<>();
@@ -138,6 +172,7 @@ public final class RadioWheelOverlay {
             open = true;
             layer = resumeLayer;
             armFreeze(mc);
+            aimHold = aimFar(mc);
             rebuild();
             beginEnter();
         }
@@ -147,13 +182,35 @@ public final class RadioWheelOverlay {
     public static void onUseStop(LivingEntityUseItemEvent.Stop event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || event.getEntity() != mc.player) return;
-        if (!isWalkie(event.getItem())) {
-            closeWheel();
-            consumeHold = false;
-            return;
+        if (isWalkie(event.getItem())) {
+            if (open) {
+                // 松开右键 = 执行光标下的标记 / 修改 / 回执；中心死区 = 取消；付费项与发送仍要左键
+                pickHover(mc);
+                if (hover >= 0 && hover < kinds.size() && releaseExecutes(kinds.get(hover))) activate(mc);
+            } else if (!consumeHold && RadioRoseModel.isTap(USE_MAX - event.getDuration())) {
+                placeAt(mc, RadioMarkSnap.AFF_HOSTILE, RadioMarkSnap.FN_UNKNOWN); // 轻点 = 快速标敌，之后在"我的标记"里改
+            }
         }
         closeWheel();
         consumeHold = false;
+    }
+
+    /** 轮盘开着时吃掉鼠标转动（EoMouseInput 链最前）：视角不动，光标逐帧跟鼠标，不再"转了再拉回"。 */
+    public static boolean captureMouse(double dYawDeg, double dPitchDeg) {
+        if (!open) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen != null) return true;
+        double cap = Math.min(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight()) * RadioRoseModel.CURSOR_CAP;
+        double[] c = RadioRoseModel.cursor(stickX, stickY, dYawDeg, dPitchDeg, cap);
+        stickX = c[0];
+        stickY = c[1];
+        return true;
+    }
+
+    /** 松开右键就执行的项：标记、改敌友、移动、回执。付费 / 删除 / 清除 / 发送 / 进子菜单都不在内。 */
+    private static boolean releaseExecutes(int kind) {
+        return kind == KIND_QUICK || kind == KIND_NATO_FN || kind == KIND_NATO_NOW || kind == KIND_ACK
+                || kind == KIND_EDIT_AFF || kind == KIND_EDIT_MOVE;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -240,21 +297,23 @@ public final class RadioWheelOverlay {
         String head = hover >= 0 && hover < labels.size() ? labels.get(hover) : layerTitle();
         String hint;
         if (hover < 0 || hover >= kinds.size()) {
-            hint = "移动准星选择";
+            hint = aimHold == null ? "准星无落点 · 回中心松开取消"
+                    : "准星 " + Math.round(mc.player.getEyePosition().distanceTo(aimHold)) + "m · 回中心松开取消";
         } else {
             int k = kinds.get(hover);
             if (k == KIND_BACK) hint = "左键返回";
+            else if (releaseExecutes(k)) hint = "松开右键执行";
             else if (isLeafKind(k) || k == KIND_SEND) hint = "左键执行";
             else hint = "左键进入";
         }
         int tw = font.width(head);
-        int boxW = Math.max(tw, font.width("松开右键关闭")) + 16;
+        int boxW = Math.max(Math.max(tw, font.width(hint)), font.width("松开右键关闭")) + 16;
         g.fill(cx - boxW / 2, cy - 16, cx + boxW / 2, cy + 18, withAlpha(0xAA000000, t));
         g.drawCenteredString(font, head, cx, cy - 12, withAlpha(hover >= 0 ? 0xFFFFFFFF : 0xFFC8C8C8, t));
         g.drawCenteredString(font, hint, cx, cy + 2, withAlpha(hover >= 0 ? 0xFFFFFFFF : 0xFF888888, t));
         g.pose().popPose();
         int foot = cy + wheelOuter(w, h) + 8;
-        g.drawCenteredString(font, "松开右键关闭", cx, foot, withAlpha(0xFF888888, t));
+        g.drawCenteredString(font, "轻点右键 = 快速标敌 · 长按选择 · 松开执行", cx, foot, withAlpha(0xFF888888, t));
         foot += 12;
         if (RadioNetClient.iff() <= 0) {
             g.drawCenteredString(font, "先打开电台/火控设置 IFF", cx, foot, withAlpha(0xFFC0C0C0, t));
@@ -269,7 +328,14 @@ public final class RadioWheelOverlay {
             g.drawCenteredString(font, "再选发送确认 DANGER CLOSE", cx, foot, withAlpha(0xFFFFFFFF, t));
             foot += 12;
         }
-        if (layer >= LAYER_MILU_KIND && layer <= LAYER_MILU_GRIEF) {
+        boolean wingHover = hover >= 0 && hover < kinds.size() && kinds.get(hover) == KIND_WING;
+        if (layer == LAYER_WING || layer == LAYER_WING_MARK || wingHover) {
+            g.drawCenteredString(font, layer == LAYER_WING_MARK
+                            ? "选本网标记：对地机下一轮进场打，制空 / 直升机飞过去交战"
+                            : "队友机 " + AirSupportCatalog.COST + "券 · 油量8分钟 · 弹药不限 · 召唤点=准星落点（看天则在头顶）",
+                    cx, foot, withAlpha(0xFFB0B0B0, t));
+            foot += 12;
+        } else if (layer >= LAYER_MILU_KIND && layer <= LAYER_MILU_GRIEF) {
             MiluStrikeAmmo a = MiluStrikeCatalog.byId(miluAmmo);
             int unit = MiluStrikeCatalog.costPerVolley(a);
             g.drawCenteredString(font, "每轮 " + unit + "券 · 封顶10 · 后续轮开火再扣",
@@ -318,6 +384,7 @@ public final class RadioWheelOverlay {
             int ly = cy + (int) (Math.sin(ang) * iconR);
             int kind = kinds.size() > i ? kinds.get(i) : KIND_NOP;
             boolean hi = i == hover;
+            drawSliceIcon(g, font, lx, ly, kind, natoByteAt(i));
             drawSliceFace(g, font, lx, ly, kind, labels.get(i), hi, fade);
         }
         int px = cx + (int) Math.round(stickX);
@@ -338,6 +405,38 @@ public final class RadioWheelOverlay {
         g.drawCenteredString(font, shortL, lx, ly, withAlpha(ink, fade));
     }
 
+    /** 兵牌项画一个北约符号（敌友形状 + 类型），在文字上方。 */
+    private static void drawSliceIcon(GuiGraphics g, Font font, int lx, int ly, int kind, byte b) {
+        byte aff, fn;
+        switch (kind) {
+            case KIND_QUICK -> { aff = RadioMarkSnap.AFF_HOSTILE; fn = b; }
+            case KIND_NATO_AFF -> { aff = b; fn = RadioNatoPick.fn; }
+            case KIND_NATO_FN -> { aff = iconAff(); fn = b; }
+            case KIND_EDIT_AFF -> {
+                RadioMarkSnap m = RadioNetClient.markByCode(editCode);
+                aff = b;
+                fn = m == null ? RadioMarkSnap.FN_UNKNOWN : m.function;
+            }
+            case KIND_MINE_PICK -> {
+                RadioMarkSnap m = RadioNetClient.markByCode(b & 0xFF);
+                if (m == null) return;
+                aff = m.affiliation;
+                fn = m.function;
+            }
+            default -> { return; }
+        }
+        RadioNatoSymbology.drawSymbol(g, font, lx, ly - 9, aff, fn, "", null, 5);
+    }
+
+    /** 类型层的图标颜色：改类型时用那个标记的敌友，否则用当前选的。 */
+    private static byte iconAff() {
+        if (patching) {
+            RadioMarkSnap m = RadioNetClient.markByCode(editCode);
+            if (m != null) return m.affiliation;
+        }
+        return RadioNatoPick.aff;
+    }
+
     private static String clipLabel(Font font, String label, int max) {
         if (label == null) return "";
         if (font.width(label) <= max) return label;
@@ -346,13 +445,6 @@ public final class RadioWheelOverlay {
             s = s.substring(0, s.length() - 1);
         }
         return s + "…";
-    }
-
-    private static int sectorOf(double dx, double dy, int n) {
-        double ang = Math.atan2(dy, dx) + Math.PI / 2;
-        if (ang < 0) ang += Math.PI * 2;
-        int i = (int) Math.floor(ang / (Math.PI * 2 / n));
-        return Mth.clamp(i, 0, n - 1);
     }
 
     private static void pinLook(Minecraft mc) {
@@ -384,22 +476,19 @@ public final class RadioWheelOverlay {
         float dyaw = yaw - holdYaw;
         float dpitch = pitch - holdPitch;
         pinLook(mc);
+        // 后备：鼠标已被 captureMouse 吃掉时视角不变、这里为 0；没吃到（别的模组改了 MouseHandler）才按转角推光标
+        if (dyaw == 0f && dpitch == 0f) return;
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
-        double s = mc.options.sensitivity().get() * 0.6 + 0.2;
-        float k = (float) (s * s * 28.0);
-        stickX += dyaw * k;
-        stickY += dpitch * k;
-        double cap = Math.min(sw, sh) * 0.36;
-        double d = Math.hypot(stickX, stickY);
-        if (d > cap && d > 1e-4) {
-            stickX *= cap / d;
-            stickY *= cap / d;
-        }
+        double[] c = RadioRoseModel.cursor(stickX, stickY, dyaw, dpitch, Math.min(sw, sh) * RadioRoseModel.CURSOR_CAP);
+        stickX = c[0];
+        stickY = c[1];
     }
 
     private static void closeWheel() {
         open = false;
+        patching = false;
+        aimHold = null;
         resumeLayer = 0;
         layer = 0;
         hover = -1;
@@ -425,7 +514,9 @@ public final class RadioWheelOverlay {
     private static boolean isLeafKind(int kind) {
         return kind == KIND_CLEAR || kind == KIND_ACK || kind == KIND_CLOSE
                 || kind == KIND_NATO_FN || kind == KIND_NATO_NOW || kind == KIND_REMARK
-                || kind == KIND_NOP || kind == KIND_MILU_GRIEF || kind == KIND_MILU_CANCEL;
+                || kind == KIND_NOP || kind == KIND_MILU_GRIEF || kind == KIND_MILU_CANCEL
+                || kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS
+                || kind == KIND_QUICK || kind == KIND_EDIT_AFF || kind == KIND_EDIT_MOVE || kind == KIND_EDIT_DEL;
     }
 
     private static String layerTitle() {
@@ -436,7 +527,11 @@ public final class RadioWheelOverlay {
                 return "备注 / " + RadioNetPhrases.groupTitle(g);
             }
         }
+        if (patching && (layer == 5 || layer == 6)) return "标记 " + String.format("%02d", editCode) + " · 改类型";
         return switch (layer) {
+            case 0 -> "电台网 · 标记";
+            case LAYER_MINE -> "我的标记（每人 " + RadioNetSavedData.MAX_MARKS_PER_PLAYER + " 个）";
+            case LAYER_EDIT -> "标记 " + String.format("%02d", editCode) + " · 修改";
             case 1 -> "选择呼叫对象";
             case 2 -> "选择支援打击";
             case 3 -> "备注 / 预制语";
@@ -448,6 +543,8 @@ public final class RadioWheelOverlay {
             case LAYER_MILU_VOLLEY -> "轮数（每轮单独扣券）";
             case LAYER_MILU_SCATTER -> "弹幕散布";
             case LAYER_MILU_GRIEF -> "是否破坏方块";
+            case LAYER_WING -> "队友机 · " + AirSupportCatalog.COST + "券 · 8分钟";
+            case LAYER_WING_MARK -> "队友机打击 · 选标记";
             default -> "电台网";
         };
     }
@@ -459,11 +556,35 @@ public final class RadioWheelOverlay {
         phrasePick.clear();
         natoBytes.clear();
         if (layer == 0) {
-            add("标记准星", KIND_MARK);
-            add("清除标记", KIND_CLEAR);
-            add("呼叫支援", KIND_CALL);
+            addNato("标敌（快速）", KIND_QUICK, RadioMarkSnap.FN_UNKNOWN);
+            addNato("敌步兵", KIND_QUICK, RadioMarkSnap.FN_INF);
+            addNato("敌装甲", KIND_QUICK, RadioMarkSnap.FN_ARMOR);
+            addNato("敌防空", KIND_QUICK, RadioMarkSnap.FN_AD);
+            addNato("敌空中", KIND_QUICK, RadioMarkSnap.FN_AIR);
+            add("更多兵牌…", KIND_MARK);
+            add("我的标记…", KIND_MINE);
+            add("呼叫支援…", KIND_CALL);
             add("回复已收到", KIND_ACK);
-            add("关闭", KIND_CLOSE);
+        } else if (layer == LAYER_MINE) {
+            Player me = Minecraft.getInstance().player;
+            double px = me == null ? 0 : me.getX(), pz = me == null ? 0 : me.getZ();
+            boolean any = false;
+            for (RadioMarkSnap m : RadioRoseModel.mine(RadioNetClient.marks, me == null ? null : me.getUUID(), RadioNetClient.iff())) {
+                addNato(RadioRoseModel.label(m, affZh(m.affiliation), fnZh(m.function), px, pz), KIND_MINE_PICK, (byte) m.code);
+                any = true;
+            }
+            if (any) add("清除我的全部标记", KIND_CLEAR);
+            else add("还没有我的标记（轻点右键快速标敌）", KIND_NOP);
+            add("返回", KIND_BACK);
+        } else if (layer == LAYER_EDIT) {
+            addNato("改为敌军", KIND_EDIT_AFF, RadioMarkSnap.AFF_HOSTILE);
+            addNato("改为友军", KIND_EDIT_AFF, RadioMarkSnap.AFF_FRIEND);
+            addNato("改为中立", KIND_EDIT_AFF, RadioMarkSnap.AFF_NEUTRAL);
+            addNato("改为未知", KIND_EDIT_AFF, RadioMarkSnap.AFF_UNKNOWN);
+            add("改类型…", KIND_EDIT_TYPE);
+            add("移到准星处", KIND_EDIT_MOVE);
+            add("删除", KIND_EDIT_DEL);
+            add("返回", KIND_BACK);
         } else if (layer == 1) {
             BlockPos self = RadioNetClient.radio;
             for (RadioStationSnap s : RadioNetClient.stations) {
@@ -515,6 +636,23 @@ public final class RadioWheelOverlay {
             addNato(MiluStrikeCatalog.kindZh(MiluStrikeCatalog.KIND_ROCKET) + " 5发/轮", KIND_MILU_KIND, MiluStrikeCatalog.KIND_ROCKET);
             addNato(MiluStrikeCatalog.kindZh(MiluStrikeCatalog.KIND_MISSILE) + " 1发/轮", KIND_MILU_KIND, MiluStrikeCatalog.KIND_MISSILE);
             addNato(MiluStrikeCatalog.kindZh(MiluStrikeCatalog.KIND_BOMB) + " 1发/轮", KIND_MILU_KIND, MiluStrikeCatalog.KIND_BOMB);
+            add("队友机 " + AirSupportCatalog.COST + "券/8分钟", KIND_WING);
+            add("返回", KIND_BACK);
+        } else if (layer == LAYER_WING) {
+            List<String> types = AirSupportCatalog.LABELS;
+            for (int i = 0; i < types.size(); i++) addNato(types.get(i), KIND_WING_TYPE, (byte) i);
+            add("队友机打击…", KIND_WING_STRIKE);
+            add("解散我的队友机", KIND_WING_DISMISS);
+            add("返回", KIND_BACK);
+        } else if (layer == LAYER_WING_MARK) {
+            Player me = Minecraft.getInstance().player;
+            double px = me == null ? 0 : me.getX(), pz = me == null ? 0 : me.getZ();
+            List<RadioMarkSnap> ordered = AirSupportWheel.order(RadioNetClient.marks, RadioNetClient.iff(), px, pz);
+            for (RadioMarkSnap m : AirSupportWheel.page(ordered, wingMarkPage)) {
+                addNato(AirSupportWheel.label(m, px, pz), KIND_WING_MARK, (byte) m.code);
+            }
+            if (ordered.isEmpty()) add("没有本网标记（先「标记准星」）", KIND_NOP);
+            if (ordered.size() > AirSupportWheel.MARKS_PER_PAGE) add("下一组", KIND_PAGE);
             add("返回", KIND_BACK);
         } else if (layer == LAYER_MILU_AMMO) {
             List<MiluStrikeAmmo> ammos = MiluStrikeCatalog.ofKind(miluKind);
@@ -563,6 +701,20 @@ public final class RadioWheelOverlay {
         }
     }
 
+    private static String affZh(byte aff) {
+        return switch (aff) {
+            case RadioMarkSnap.AFF_FRIEND -> "友";
+            case RadioMarkSnap.AFF_NEUTRAL -> "中立";
+            case RadioMarkSnap.AFF_UNKNOWN -> "未知";
+            default -> "敌";
+        };
+    }
+
+    private static String fnZh(byte fn) {
+        RadioNatoType ty = RadioNatoCatalog.byFn(fn);
+        return ty == null ? "" : ty.zh;
+    }
+
     private static void addNato(String label, int kind, byte value) {
         add(label, kind);
         natoBytes.add(value);
@@ -574,11 +726,7 @@ public final class RadioWheelOverlay {
     }
 
     private static int hoverIndex(int w, int h) {
-        int n = labels.size();
-        if (n <= 0) return -1;
-        double dead = wheelInner(w, h);
-        if (stickX * stickX + stickY * stickY < dead * dead) return -1;
-        return sectorOf(stickX, stickY, n);
+        return RadioRoseModel.sector(stickX, stickY, labels.size(), wheelInner(w, h));
     }
 
     private static void pickHover(Minecraft mc) {
@@ -624,12 +772,16 @@ public final class RadioWheelOverlay {
             }
             case KIND_BACK -> {
                 if (layer == 6) resumeLayer = 5;
-                else if (layer == 5) resumeLayer = 4;
+                else if (layer == 5) resumeLayer = patching ? LAYER_EDIT : 4;
+                else if (layer == LAYER_EDIT) resumeLayer = LAYER_MINE;
+                else if (layer == LAYER_MINE) resumeLayer = 0;
                 else if (layer == 4) resumeLayer = 0;
                 else if (layer == LAYER_MILU_GRIEF) resumeLayer = LAYER_MILU_SCATTER;
                 else if (layer == LAYER_MILU_SCATTER) resumeLayer = LAYER_MILU_VOLLEY;
                 else if (layer == LAYER_MILU_VOLLEY) resumeLayer = LAYER_MILU_AMMO;
                 else if (layer == LAYER_MILU_AMMO) resumeLayer = LAYER_MILU_KIND;
+                else if (layer == LAYER_WING_MARK) resumeLayer = LAYER_WING;
+                else if (layer == LAYER_WING) resumeLayer = LAYER_MILU_KIND;
                 else if (layer == LAYER_MILU_KIND) resumeLayer = 1;
                 else if (resumeLayer == 3 || layer == 3) resumeLayer = 2;
                 else if (layer == 2) resumeLayer = 1;
@@ -685,6 +837,71 @@ public final class RadioWheelOverlay {
                 RadarAddonNetwork.sendToServer(MiluStrikeFirePacket.cancel(radio));
                 resumeLayer = 0;
             }
+            case KIND_WING -> {
+                wingMarkPage = 0;
+                resumeLayer = LAYER_WING;
+            }
+            case KIND_QUICK -> {
+                placeAt(mc, RadioMarkSnap.AFF_HOSTILE, natoByteAt(hover));
+                resumeLayer = 0;
+            }
+            case KIND_MINE -> {
+                patching = false;
+                resumeLayer = LAYER_MINE;
+            }
+            case KIND_MINE_PICK -> {
+                editCode = natoByteAt(hover) & 0xFF;
+                resumeLayer = LAYER_EDIT;
+            }
+            case KIND_EDIT_AFF -> {
+                RadioMarkSnap m = RadioNetClient.markByCode(editCode);
+                if (m != null) RadarAddonNetwork.sendToServer(RadioNetActionPacket.patch(radio, editCode,
+                        RadioMarkSnap.packMeta(natoByteAt(hover), m.function, m.source)));
+                resumeLayer = 0;
+            }
+            case KIND_EDIT_TYPE -> {
+                RadioMarkSnap m = RadioNetClient.markByCode(editCode);
+                RadioNatoType ty = m == null ? null : RadioNatoCatalog.byFn(m.function);
+                if (ty != null) RadioNatoPick.cat = ty.cat;
+                RadioNatoPick.catPage = 0;
+                patching = m != null;
+                resumeLayer = m != null ? 5 : LAYER_MINE;
+            }
+            case KIND_EDIT_MOVE -> {
+                RadioMarkSnap m = RadioNetClient.markByCode(editCode);
+                Vec3 at = aimNow(mc);
+                if (m == null || at == null) {
+                    if (player != null) player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                            m == null ? "§e这个标记已经没了" : "§c准星没有打到地面/船体（2 km 内）"), true);
+                } else {
+                    // 服务端没有"移动"：删掉再在准星处按原敌友 / 类型标一个（代号会换）
+                    RadarAddonNetwork.sendToServer(RadioNetActionPacket.unmark(radio, editCode));
+                    RadarAddonNetwork.sendToServer(RadioNetActionPacket.markAt(radio, at.x, at.y, at.z,
+                            RadioMarkSnap.packMeta(m.affiliation, m.function, RadioMarkSnap.SRC_WALKIE)));
+                }
+                resumeLayer = 0;
+            }
+            case KIND_EDIT_DEL -> {
+                RadarAddonNetwork.sendToServer(RadioNetActionPacket.unmark(radio, editCode));
+                resumeLayer = 0;
+            }
+            case KIND_WING_TYPE -> {
+                Vec3 at = player == null ? null : AirSupportWheel.summonPoint(aimFar(mc), player.position());
+                if (at != null) RadioNetChannel.sendToServer(RadioNetOpPacket.summon(radio, natoByteAt(hover), at.x, at.y, at.z));
+                resumeLayer = 0;
+            }
+            case KIND_WING_STRIKE -> {
+                wingMarkPage = 0;
+                resumeLayer = LAYER_WING_MARK;
+            }
+            case KIND_WING_MARK -> {
+                RadioNetChannel.sendToServer(RadioNetOpPacket.supportStrike(radio, natoByteAt(hover) & 0xFF));
+                resumeLayer = 0;
+            }
+            case KIND_WING_DISMISS -> {
+                RadioNetChannel.sendToServer(RadioNetOpPacket.supportDismiss());
+                resumeLayer = 0;
+            }
             case KIND_FIRE -> {
                 mission = RadioCallSnap.FIRE;
                 phrasePage = 0;
@@ -723,6 +940,9 @@ public final class RadioWheelOverlay {
                 } else if (layer == LAYER_MILU_AMMO) {
                     miluAmmoPage++;
                     resumeLayer = LAYER_MILU_AMMO;
+                } else if (layer == LAYER_WING_MARK) {
+                    wingMarkPage++;
+                    resumeLayer = LAYER_WING_MARK;
                 } else {
                     phrasePage++;
                     resumeLayer = 3;
@@ -765,7 +985,13 @@ public final class RadioWheelOverlay {
             }
             case KIND_NATO_FN -> {
                 RadioNatoPick.fn = natoByteAt(hover);
-                sendWalkieMark(player, radio);
+                RadioMarkSnap m = patching ? RadioNetClient.markByCode(editCode) : null;
+                if (m != null) {
+                    RadarAddonNetwork.sendToServer(RadioNetActionPacket.patch(radio, editCode,
+                            RadioMarkSnap.packMeta(m.affiliation, RadioNatoPick.fn, m.source)));
+                } else {
+                    sendWalkieMark(player, radio);
+                }
                 resumeLayer = 0;
             }
             case KIND_NATO_NOW -> {
@@ -780,7 +1006,9 @@ public final class RadioWheelOverlay {
     private static void applyAfterActivate(int kind) {
         if (kind == KIND_CLOSE || kind == KIND_REMARK
                 || (kind == KIND_MILU_GRIEF && resumeLayer == 0)
-                || (kind == KIND_MILU_CANCEL && resumeLayer == 0)) {
+                || (kind == KIND_MILU_CANCEL && resumeLayer == 0)
+                || ((kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS) && resumeLayer == 0)
+                || ((isLeafKind(kind) && kind != KIND_NOP || kind == KIND_SEND) && resumeLayer == 0)) {
             closeWheel();
             consumeHold = true;
             return;
@@ -801,23 +1029,42 @@ public final class RadioWheelOverlay {
             if (k == KIND_NATO_AFF || k == KIND_NATO_CAT || k == KIND_NATO_FN
                     || k == KIND_MILU_KIND || k == KIND_MILU_AMMO
                     || k == KIND_MILU_VOLLEY || k == KIND_MILU_SCATTER
-                    || k == KIND_MILU_GRIEF) n++;
+                    || k == KIND_MILU_GRIEF || k == KIND_WING_TYPE || k == KIND_WING_MARK
+                    || k == KIND_QUICK || k == KIND_MINE_PICK || k == KIND_EDIT_AFF) n++;
         }
         if (n >= 0 && n < natoBytes.size()) return natoBytes.get(n);
         return 0;
     }
 
     private static void sendWalkieMark(Player player, BlockPos radio) {
-        Vec3 hit = pickHold != null ? pickHold : pickLook(player);
-        if (hit == null) {
-            if (player != null) player.displayClientMessage(
-                    net.minecraft.network.chat.Component.literal("§c准星没有打到地面/船体"), true);
-            return;
-        }
         byte fn = RadioNatoSymbology.functionFromPhrases(String.join(",", phraseIds));
         if (fn == RadioMarkSnap.FN_UNKNOWN) fn = RadioNatoPick.fn;
-        int meta = RadioMarkSnap.packMeta(RadioNatoPick.aff, fn, RadioMarkSnap.SRC_WALKIE);
-        RadarAddonNetwork.sendToServer(RadioNetActionPacket.mark(radio, hit.x, hit.y, hit.z, meta));
+        placeAt(Minecraft.getInstance(), RadioNatoPick.aff, fn);
+    }
+
+    /**
+     * 在准星处标一个（{@code markAt}，2 km 射线落点；服务端限 2100 格）。已有每人上限个标记时先删我最旧的那个（轻点快标不被
+     * "最多 3 个"挡住）。准星没打到东西就提示，不发包。
+     */
+    private static void placeAt(Minecraft mc, byte aff, byte fn) {
+        Player player = mc.player;
+        if (player == null) return;
+        Vec3 at = aimNow(mc);
+        if (at == null) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("§c准星没有打到地面/船体（2 km 内）"), true);
+            return;
+        }
+        BlockPos radio = RadioNetClient.radio == null ? BlockPos.ZERO : RadioNetClient.radio;
+        int old = RadioRoseModel.replaceCode(RadioNetClient.marks, player.getUUID(), RadioNetClient.iff(), RadioNetSavedData.MAX_MARKS_PER_PLAYER);
+        if (old > 0) RadarAddonNetwork.sendToServer(RadioNetActionPacket.unmark(radio, old));
+        RadioNatoPick.aff = aff;
+        RadioNatoPick.fn = fn;
+        RadarAddonNetwork.sendToServer(RadioNetActionPacket.markAt(radio, at.x, at.y, at.z, RadioMarkSnap.packMeta(aff, fn, RadioMarkSnap.SRC_WALKIE)));
+    }
+
+    /** 轮盘开着时用开盘那一刻（视线冻结）的落点，轻点时用现在的视线。 */
+    private static Vec3 aimNow(Minecraft mc) {
+        return open && aimHold != null ? aimHold : aimFar(mc);
     }
 
     private static Vec3 pickStrike(Player player) {
@@ -838,6 +1085,19 @@ public final class RadioWheelOverlay {
         WorldShipRayHit hit = WorldShipRayClip.clip(player.level(), eye, end, 0L);
         if (hit != null && !hit.miss()) return hit.location();
         return pickHold != null ? pickHold : pickLook(player);
+    }
+
+    /** 队友机召唤点：冻结的视线方向打 {@link AirSupportWheel#AIM_RANGE} 格射线（跳过自己脚下的船）；没打到返回 null。 */
+    private static Vec3 aimFar(Minecraft mc) {
+        Player player = mc.player;
+        if (player == null || mc.level == null) return null;
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getLookAngle().scale(AirSupportWheel.AIM_RANGE));
+        long skip = 0L;
+        Object ship = VS2ReflectionHelper.getShipManagingPos(mc.level, player.blockPosition());
+        if (ship != null) skip = VS2ReflectionHelper.getShipId(ship);
+        WorldShipRayHit hit = WorldShipRayClip.clip(mc.level, eye, end, skip);
+        return hit == null || hit.miss() ? null : hit.location();
     }
 
     private static Vec3 pickLook(Player player) {

@@ -51,7 +51,7 @@ def main():
     asl = (SRC / "guidance/aam/AamSeekerLogic.java").read_text(encoding="utf-8")
     check("flareBeatsShip" not in asl and "radaraddon_ir_block" not in asl, "old deterministic FOX2 flare rule and MANPADS block counter removed")
     check('"maxThrust"' not in (SRC / "guidance/aam/IrHeatIndex.java").read_text(encoding="utf-8"), "idle engines no longer read as full thrust")
-    check("evaluateAutonomous(sl, pkt.rackPos" in (SRC / "network/FcrWeaponActionPacket.java").read_text(encoding="utf-8"), "ship fire-control IR launch no longer stuck in warmup")
+    check("IrLaunchCueService.evaluateAutonomous(sl, rackPos" in (SRC / "network/FcrWeaponActionPacket.java").read_text(encoding="utf-8"), "ship fire-control IR launch no longer stuck in warmup (FC-1: body moved into FcrWeaponActionPacket.fire)")
     check("foxNearPassed" in (SRC / "ai/FighterAirPilot.java").read_text(encoding="utf-8"), "AI near FOX2 roll survives the capture warmup")
     check("NBT_CUE_SHIP) == shipId" in (SRC / "airborne/PendingPgBind.java").read_text(encoding="utf-8"), "HUD handoff accepts the seeker cue")
     print(("FAIL %d" % len(FAILS)) if FAILS else "PASS ir seeker reset")

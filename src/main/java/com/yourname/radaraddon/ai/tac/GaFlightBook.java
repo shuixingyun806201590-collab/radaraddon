@@ -169,4 +169,14 @@ public final class GaFlightBook {
 		far.clear();
 		ready.clear();
 	}
+
+	/** Retired incarnation: reassemble only its flight; unrelated flights retain readiness. */
+	public void forget(long id) {
+		long lead = leadOf(id);
+		ArrayList<Long> members = flights.remove(lead);
+		if (members != null) for (long member : members) far.remove(member);
+		far.remove(id);
+		assemble.remove(lead);
+		ready.remove(lead);
+	}
 }

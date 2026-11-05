@@ -21,6 +21,7 @@
     {"id": "radaraddon:portableantiairmissiletanshe_2", "required": false},
     {"id": "radaraddon:portableantiairsystemmissiletanshe", "required": false},
     {"id": "radaraddon:portableantimissilemissiletanshe", "required": false},
+    {"id": "radaraddon:rim7_portableantimissilemissile", "required": false},
     {"id": "radaraddon:nuclearcruisemissiletanshe", "required": false},
     {"id": "radaraddon:agm_1tanshe", "required": false},
     {"id": "radaraddon:agm_2tanshe", "required": false},

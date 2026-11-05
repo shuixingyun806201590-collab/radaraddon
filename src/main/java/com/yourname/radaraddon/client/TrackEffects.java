@@ -3,7 +3,6 @@ package com.yourname.radaraddon.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
@@ -19,7 +18,6 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -239,7 +237,8 @@ public final class TrackEffects {
 
 	/**
 	 * 扬尘：期望个数 ∝ 地速 + 2 × 打滑，按材质 / 格的位置加权；全局每 tick 限额。TR-4 只用本模组 / 面包军火库的粒子（用户 10-29：不用原版
-	 * 粒子和贴图）：{@code ROTOR_SAND} 土块 / 砂粒、{@code ROTOR_DUST} 尘云，都按地面颜色染；硬地打滑冒面包 {@code SSMOKE_6SMALL} 灰烟。
+	 * 粒子和贴图）：{@code ROTOR_SAND} 土块 / 砂粒，按地面颜色染。TR-5 R1 用户 10-29 截图"这团白的不要"：去掉 {@code ROTOR_DUST} 尘云
+	 * （沙地上发白）、硬地急刹的面包灰烟、湿地水雾，只留贴地往后甩的地面色土粒（急刹时多一倍）。
 	 */
 	private static void dust(Level level, TrackBlockEntity be, Vec3 c, Vec3 h, double top, double speed, double slip, boolean skid,
 			boolean wet, int mat, int col) {
@@ -255,33 +254,19 @@ public final class TrackEffects {
 		ParticleEngine pe = Minecraft.getInstance().particleEngine;
 		double half = TrackPose.beltWidth(be.kind()) / 2.0;
 		float r = ((col >> 16) & 255) / 255f, g = ((col >> 8) & 255) / 255f, b = (col & 255) / 255f;
-		float grow = 1.0f + (float) Math.min(0.6, speed * 0.04);
 		for (int i = 0; i < n && spent < BUDGET; i++, spent++) {
 			double lat = (rnd.nextDouble() * 2 - 1) * half;
 			double x = c.x - h.z * lat, z = c.z + h.x * lat, y = top + 0.08;
 			double kick = -0.06 * Math.min(speed, 12.0);
 			double vx = h.x * kick + (rnd.nextDouble() - 0.5) * 0.08, vz = h.z * kick + (rnd.nextDouble() - 0.5) * 0.08;
-			if (wet) {
-				spawn(pe, ModParticles.ROTOR_DUST.get(), x, top + 0.15, z, vx, 0.12 + rnd.nextDouble() * 0.1, vz, 0.82f, 0.88f, 0.95f, 0.22f);
+			if (mat == HARD && !wet) {
+				spawn(pe, ModParticles.ROTOR_SAND.get(), x, y, z, vx, 0.06, vz, r * 0.8f, g * 0.8f, b * 0.8f, 0.14f);
 				continue;
 			}
-			if (mat == HARD) {
-				if (skid) {
-					Particle p = spawn(pe, MianbaosModernwarfareModParticleTypes.SSMOKE_6SMALL.get(), x, y, z, 0, 0, 0, 0.62f, 0.62f, 0.6f, 0.45f);
-					if (p != null) p.setParticleSpeed(vx * 0.3, 0.02, vz * 0.3);
-				} else {
-					spawn(pe, ModParticles.ROTOR_SAND.get(), x, y, z, vx, 0.06, vz, r * 0.8f, g * 0.8f, b * 0.8f, 0.14f);
-				}
-				continue;
-			}
-			// 软地：土块往后上甩，再带一团地面颜色的尘云（雪地多一团白的）
+			// 软地 / 湿地：土块（泥点）往后上甩，地面颜色压暗
+			float dark = wet ? 0.55f : 0.75f;
 			spawn(pe, ModParticles.ROTOR_SAND.get(), x, y, z, vx * 1.5, 0.12 + rnd.nextDouble() * 0.1, vz * 1.5,
-					r * 0.75f, g * 0.75f, b * 0.75f, 0.18f);
-			if (mat == SNOW && rnd.nextBoolean())
-				spawn(pe, ModParticles.ROTOR_DUST.get(), x, y + 0.2, z, vx * 0.5, 0.05, vz * 0.5, 0.95f, 0.96f, 1.0f, 0.2f * grow);
-			if (rnd.nextDouble() < 0.6)
-				spawn(pe, ModParticles.ROTOR_DUST.get(), x, y + 0.15, z, vx * 0.6, 0.04 + rnd.nextDouble() * 0.04, vz * 0.6,
-						Math.min(1, r * 1.05f), Math.min(1, g * 1.05f), Math.min(1, b * 1.05f), 0.3f * grow);
+					r * dark, g * dark, b * dark, 0.18f);
 		}
 	}
 
@@ -328,7 +313,8 @@ public final class TrackEffects {
 		PoseStack pose = e.getPoseStack();
 		Matrix4f m4 = pose.last().pose();
 		Matrix3f m3 = pose.last().normal();
-		VertexConsumer out = BUFFERS.getBuffer(RenderType.entityTranslucent(MARK));
+		// 只写颜色不写深度（TrackMarkRenderType）：冰 / 染色玻璃在本阶段之后才画，印写了深度会把冰面挖成洞、透出海底
+		VertexConsumer out = BUFFERS.getBuffer(TrackMarkRenderType.get(MARK));
 		for (int i = 0; i < size; i++) {
 			TrackMark m = MARKS[(head - 1 - i + CAP) % CAP];
 			if (m == null || m.level != mc.level) continue;

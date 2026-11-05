@@ -19,7 +19,8 @@ import net.minecraft.world.phys.Vec3;
  *   <li>{@link #roundOf}：按弹丸实体的注册名 + 类名认弹种（CBC / CBCMS / cbc_at / 本模组），认不出来的一律不伤；</li>
  *   <li>{@link #hit}：命中点（船坞坐标，在方块面上）→ 从哪个面进来（外侧面 + 装着侧裙 = 先过侧裙）→ 往里 2 px 按侧视图分部位
  *       （{@link TrackDamage#part}）→ 扣耐久（{@link TrackBlockEntity#applyHit}）。命中点是世界坐标时先换回船坞坐标；</li>
- *   <li>{@link #heat}：本模组破甲射流（{@code WeaponDestructionService} 里打穿的格，没有命中点）按打在履带板上算。</li>
+ *   <li>{@link #heat}：本模组破甲射流（{@code WeaponDestructionService} 里打穿的格）按打在履带板上算；TR-6 H R1 ③ 带射流进这一格的点
+ *       （按它找打在哪块板上）。</li>
  * </ul>
  * CBC 那边经 {@link TrackArmorBridge} 按类名反射调用（外部 Mixin 不硬引本模组实现）。
  */
@@ -55,6 +56,13 @@ public final class TrackArmor {
 	 * 返回 true = 是履带格（已按穿甲处理，方块不拆）。
 	 */
 	public static boolean hit(Level level, BlockPos pos, @Nullable Vec3 at, int round, boolean fast) {
+		return hit(level, pos, at, round, fast, null);
+	}
+
+	/**
+	 * 同上，{@code vel} = 弹丸世界速度 m/s（TR-6 H R1：端轮被打掉时按弹的动量打飞，{@link TrackWheelKick}；null = 按默认大口径穿甲）。
+	 */
+	public static boolean hit(Level level, BlockPos pos, @Nullable Vec3 at, int round, boolean fast, @Nullable Vec3 vel) {
 		if (level == null || level.isClientSide || round < 0) return false;
 		BlockState s = level.getBlockState(pos);
 		if (!isTrack(s)) return false;
@@ -78,16 +86,27 @@ public final class TrackArmor {
 		Vec3 in = p.subtract(n.scale(2.0 / 16.0)).subtract(c);
 		double sPx = (in.x * f.getStepX() + in.z * f.getStepZ()) * 16.0;
 		double yPx = (in.y + 0.5) * 16.0;
-		int part = TrackDamage.part(t.kind(), t.cellType(), t.endDy(), t.endDz(), sPx, yPx);
-		t.applyHit(part, TrackDamage.damage(round, fast, skirt), p, round == TrackDamage.HEAT, round == TrackDamage.AUTO_AP);
+		// TU-1 A 负重轮下移：方块里只剩端轮 / 履带板（负重轮圆在 HUB_Y − D）
+		int part = TrackDamage.part(t.kind(), t.cellType(), t.endDy(), t.endDz(), t.activeDrop(), sPx, yPx);
+		t.applyHit(part, TrackDamage.damage(round, fast, skirt), p, round == TrackDamage.HEAT, round == TrackDamage.AUTO_AP, vel, round);
 		return true;
 	}
 
 	/** 本模组破甲射流打穿了这一格（没有命中点）：按打在履带板上（格中心）算。 */
 	public static boolean heat(Level level, BlockPos pos) {
+		return heat(level, pos, null);
+	}
+
+	/**
+	 * 同上；TR-6 H R1 ③ {@code entry} = 射流进这一格的点（船坞坐标，{@code DestructionJob.jetEntry}）：按它找打在哪块板上；null / 不在这格边上
+	 * = 格中心（照旧）。部位照旧按履带板算。
+	 */
+	public static boolean heat(Level level, BlockPos pos, @Nullable Vec3 entry) {
 		BlockState s = level.getBlockState(pos);
 		if (!isTrack(s) || !(level.getBlockEntity(pos) instanceof TrackBlockEntity t)) return false;
-		t.applyHit(TrackDamage.BELT, TrackDamage.damage(TrackDamage.HEAT, false, false), Vec3.atCenterOf(pos), true);
+		Vec3 c = Vec3.atCenterOf(pos);
+		Vec3 at = entry != null && entry.distanceToSqr(c) <= 0.76 ? entry : c;
+		t.applyHit(TrackDamage.BELT, TrackDamage.damage(TrackDamage.HEAT, false, false), at, true);
 		return true;
 	}
 }

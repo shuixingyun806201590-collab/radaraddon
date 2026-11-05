@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "radaraddon:portableantimissilemissile"
+    },
+    {
+      "item": "radaraddon:portableantimissilemissile"
+    },
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "item": "minecraft:iron_ingot"
+    }
+  ],
+  "result": {
+    "item": "radaraddon:rim7_sea_sparrow"
+  }
+}

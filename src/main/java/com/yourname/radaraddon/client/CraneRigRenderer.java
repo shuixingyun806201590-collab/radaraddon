@@ -1,0 +1,207 @@
+package com.yourname.radaraddon.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.simibubi.create.foundation.utility.VecHelper;
+import com.yourname.radaraddon.crane.CraneHoistMath;
+import com.yourname.radaraddon.crane.TelescopicBoomMath;
+import com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity;
+import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.crane.rig.CraneRigLayout;
+import com.yourname.radaraddon.crane.rig.CraneRigPart;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+
+import java.util.List;
+import java.util.function.UnaryOperator;
+
+/**
+ * RIG-2 (PL-013 flat crane), client: what moves with the joints but is no block of a part, drawn after Create drew the
+ * part (CranePartRenderer), in the part's own frame through {@link CranePartEntity#renderPoint} (the same interpolated
+ * pose as the structure): the boom foot in a luff hinge (TelescopicBoomRenderer's cell, turning with the boom), the
+ * telescopic inner sections of every slide child (TelescopicBoomMath.sleeves at the interpolated extension) and the
+ * hoist rope from the guide sheave under the boom head (parent part) to the hook (CraneCableRenderer's rope). Reads the
+ * owner base's part table and joint values only; draws nothing when they are not there. Top-level class.
+ */
+@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = com.yourname.radaraddon.RadarAddonMod.MOD_ID,
+		value = net.minecraftforge.api.distmarker.Dist.CLIENT, bus = net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus.FORGE)
+public final class CraneRigRenderer {
+
+	private CraneRigRenderer() {}
+
+	/** The owner base of a part on this client, if it is loaded and lists the part. */
+	@Nullable
+	static CraneBaseBlockEntity base(CranePartEntity part) {
+		Level level = part.level();
+		BlockPos owner = part.owner();
+		if (level == null || owner == null || !level.isLoaded(owner)
+				|| !(level.getBlockEntity(owner) instanceof CraneBaseBlockEntity base) || !base.assembled()) {
+			return null;
+		}
+		return base.rowOf(part.getUUID()) >= 0 ? base : null;
+	}
+
+	/** RIG-P: parts whose missing base / table was logged once (client; cleared on logout and level unload). */
+	private static final java.util.Set<Integer> LOGGED = new java.util.HashSet<>();
+
+	@net.minecraftforge.eventbus.api.SubscribeEvent
+	public static void onLoggingOut(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+		LOGGED.clear();
+	}
+
+	@net.minecraftforge.eventbus.api.SubscribeEvent
+	public static void onLevelUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+		if (event.getLevel().isClientSide()) {
+			LOGGED.clear();
+		}
+	}
+
+	public static void render(CranePartEntity part, float pt, PoseStack ms, MultiBufferSource buffers) {
+		CraneBaseBlockEntity base = base(part);
+		if (base == null) {
+			if (part.owner() != null && com.yourname.radaraddon.crane.rig.CraneRigProbeLog.on() && LOGGED.add(part.getId())) {
+				com.yourname.radaraddon.crane.rig.CraneRigProbeLog.line("render", part.owner(),
+						"part entity " + part.getId() + ": no assembled crane base listing it here, joint extras not drawn");
+			}
+			return;
+		}
+		Level level = part.level();
+		List<CraneRigPart> parts = base.parts();
+		int i = base.rowOf(part.getUUID());
+		CraneRigPart row = parts.get(i);
+		Vec3 origin = new Vec3(Mth.lerp(pt, part.xo, part.getX()), Mth.lerp(pt, part.yo, part.getY()),
+				Mth.lerp(pt, part.zo, part.getZ()));
+		UnaryOperator<Vec3> map = l -> part.renderPoint(l, pt).subtract(origin);
+		Matrix4f m = ms.last().pose();
+		if (row.kind == CraneRigLayout.LUFF) {
+			foot(part, row, level, pt, m, map, buffers);
+		}
+		for (int c = 0; c < parts.size(); c++) {
+			CraneRigPart child = parts.get(c);
+			if (child.parent == i && child.kind == CraneRigLayout.SLIDE) {
+				sleeves(part, row, child, (float) base.jointValue(c, pt), level, pt, m, map, buffers);
+			}
+		}
+		if (row.kind == CraneRigLayout.HOIST && row.parent >= 0 && row.parent < parts.size()) {
+			rope(part, row, parts.get(row.parent), base.boundPart(row.parent), level, pt, m, origin, buffers);
+		}
+		if (row.kind == CraneRigLayout.HOIST) {
+			net.minecraft.nbt.CompoundTag mine = slingEntry(base, part);
+			if (mine != null) {
+				// RIG-5: the hook's slings, drawn as the turret's (CraneCableRenderer micro-physics), from the hook's bowl
+				Vec3 eye = part.renderPoint(VecHelper.getCenterOf(BlockPos.ZERO)
+						.add(0.0, -com.yourname.radaraddon.crane.CraneRopeOps.HOOK_EYE_DOWN, 0.0), pt);
+				CraneCableRenderer.slingRopes(level, base.getBlockPos(), mine, eye, part.getUUID().toString(), pt,
+						buffers.getBuffer(RenderType.entityCutoutNoCull(CraneCableRenderer.CABLE)), m, origin);
+			}
+		}
+	}
+
+	/** RIG-5: this hook's entry {Hook, Legs, Holders} in the base's rope packet, or null. */
+	@Nullable
+	static net.minecraft.nbt.CompoundTag slingEntry(CraneBaseBlockEntity base, CranePartEntity hook) {
+		net.minecraft.nbt.ListTag sync = base.ropeSync();
+		if (sync == null) {
+			return null;
+		}
+		for (int i = 0; i < sync.size(); i++) {
+			net.minecraft.nbt.CompoundTag t = sync.getCompound(i);
+			if (t.hasUUID("Hook") && t.getUUID("Hook").equals(hook.getUUID())) {
+				return t;
+			}
+		}
+		return null;
+	}
+
+	/** The boom foot: one full lattice cell in the hinge block (this part's local origin), in this part's frame. */
+	private static void foot(CranePartEntity part, CraneRigPart row, Level level, float pt, Matrix4f m, UnaryOperator<Vec3> map,
+			MultiBufferSource buffers) {
+		Direction face = Direction.from3DDataValue(row.cut);
+		// the cell spans the hinge block: its front face is the hinge's face toward the boom
+		Vec3 front = VecHelper.getCenterOf(BlockPos.ZERO).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.5));
+		int light = light(level, part.renderPoint(VecHelper.getCenterOf(BlockPos.ZERO), pt));
+		float[] cell = TelescopicBoomRenderer.FOOT_CELL;
+		TelescopicBoomRenderer.panels(buffers.getBuffer(RenderType.entityCutoutNoCull(TelescopicBoomRenderer.LATTICE)), m, map,
+				front, face, cell, light);
+		TelescopicBoomRenderer.chords(buffers.getBuffer(RenderType.entityCutoutNoCull(TelescopicBoomRenderer.CHORD)), m, map,
+				front, face, cell, light);
+	}
+
+	/** The inner sections of a slide child, from its tip's front face, in this (the boom's) part's frame. */
+	private static void sleeves(CranePartEntity part, CraneRigPart row, CraneRigPart child, float extension, Level level,
+			float pt, Matrix4f m, UnaryOperator<Vec3> map, MultiBufferSource buffers) {
+		Direction travel = Direction.from3DDataValue(child.cut);
+		Vec3 t = Vec3.atLowerCornerOf(travel.getNormal());
+		Vec3 face = VecHelper.getCenterOf(child.jointRel.subtract(row.pivotRel)).add(t.scale(0.5));
+		float[][] cells = TelescopicBoomMath.sleeves(child.maxSlide, extension);
+		int[] light = new int[cells.length];
+		for (int k = 0; k < cells.length; k++) {
+			light[k] = light(level, part.renderPoint(face.add(t.scale((cells[k][0] + cells[k][1]) / 2)), pt));
+		}
+		VertexConsumer panel = buffers.getBuffer(RenderType.entityCutoutNoCull(TelescopicBoomRenderer.LATTICE));
+		for (int k = 0; k < cells.length; k++) {
+			TelescopicBoomRenderer.panels(panel, m, map, face, travel, cells[k], light[k]);
+		}
+		VertexConsumer chord = buffers.getBuffer(RenderType.entityCutoutNoCull(TelescopicBoomRenderer.CHORD));
+		for (int k = 0; k < cells.length; k++) {
+			TelescopicBoomRenderer.chords(chord, m, map, face, travel, cells[k], light[k]);
+		}
+	}
+
+	/** The hoist rope: guide sheave under the boom head (parent part's frame) straight down to the hook's top. */
+	private static void rope(CranePartEntity hook, CraneRigPart row, CraneRigPart parentRow, @Nullable CranePartEntity parent,
+			Level level, float pt, Matrix4f m, Vec3 origin, MultiBufferSource buffers) {
+		if (parent == null) {
+			return;
+		}
+		Vec3 head = VecHelper.getCenterOf(row.jointRel.subtract(parentRow.pivotRel));
+		Vec3 top = parent.renderPoint(head.add(0.0, -CraneHoistMath.PIVOT_DOWN, 0.0), pt).add(0.0, -CraneHoistMath.SHEAVE_RADIUS, 0.0);
+		Vec3 bottom = hook.renderPoint(VecHelper.getCenterOf(BlockPos.ZERO).add(0.0, CraneHoistMath.HOOK_TOP, 0.0), pt);
+		if (top.y - bottom.y >= 0.02) {
+			CraneCableRenderer.cable(buffers.getBuffer(RenderType.entityCutoutNoCull(CraneCableRenderer.CABLE)), m, level, top,
+					bottom, origin, CraneCableRenderer.SOCKET_B);
+		}
+	}
+
+	/** Render box of a part with what it draws: a boom's inner sections reach its longest slide out, a hook's rope up. */
+	@Nullable
+	public static AABB cullBox(CranePartEntity part) {
+		CraneBaseBlockEntity base = base(part);
+		if (base == null) {
+			return null;
+		}
+		List<CraneRigPart> parts = base.parts();
+		int i = base.rowOf(part.getUUID());
+		int reach = 0;
+		for (CraneRigPart c : parts) {
+			if (c.parent == i && c.kind == CraneRigLayout.SLIDE) {
+				reach = Math.max(reach, c.maxSlide);
+			}
+		}
+		AABB box = part.getBoundingBox();
+		if (reach > 0) {
+			box = box.inflate(reach + 1.0);
+		}
+		if (parts.get(i).kind == CraneRigLayout.HOIST) {
+			box = box.expandTowards(0.0, base.jointValue(i) + 2.0, 0.0);
+			if (slingEntry(base, part) != null) {
+				// RIG-5 review 10: slings reach up to MAX_ROPE from the hook; a hook off screen keeps drawing them
+				box = box.inflate(com.yourname.radaraddon.crane.CraneRopeOps.MAX_ROPE);
+			}
+		}
+		return box;
+	}
+
+	private static int light(Level level, Vec3 at) {
+		return LevelRenderer.getLightColor(level, BlockPos.containing(at.x, at.y, at.z));
+	}
+}

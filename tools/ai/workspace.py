@@ -187,6 +187,8 @@ def protocol_tokens() -> str:
         ('munition', JAVA / 'munition/runtime/net/MunitionNetwork.java', r'VERSION\s*=\s*"([^"]+)"'),
         ('ext', JAVA / 'network/ExtNetwork.java', r'PROTOCOL\s*=\s*"([^"]+)"'),
         ('rcws', JAVA / 'network/RcwsNetwork.java', r'PROTOCOL\s*=\s*"([^"]+)"'),
+        ('radionet', JAVA / 'network/RadioNetChannel.java', r'PROTOCOL\s*=\s*"([^"]+)"'),
+        ('track', JAVA / 'network/TrackNetwork.java', r'PROTOCOL\s*=\s*"([^"]+)"'),
         ('dsAsset', JAVA / 'deadlystrike/DsAssetChannel.java', r'PROTOCOL\s*=\s*"([^"]+)"'),
         ('dsFigurine', JAVA / 'deadlystrike/DsFigurineChannel.java', r'PROTOCOL\s*=\s*"([^"]+)"'),
         ('dsPolicy', JAVA / 'deadlystrike/DsPolicyChannel.java', r'PROTOCOL\s*=\s*"([^"]+)"'),

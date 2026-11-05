@@ -44,6 +44,7 @@ public final class HeavyBombDrop {
             nbt.putDouble("target_z", pd != null && pd.contains("target_z") ? pd.getDouble("target_z") : -1);
         }
         RackVsLaunch.tagBombDrop(bomb, level, rackPos, launch);
+        if (type.glide()) UmpkFlight.prepare(bomb, pd);
         if (!level.addFreshEntity(bomb)) return;
         emptyRack(level, rackPos, pd);
     }

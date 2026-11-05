@@ -85,7 +85,7 @@ public final class FireControlTarget {
                 if (!level.hasChunk(cx, cz)) continue;
                 LevelChunk chunk = level.getChunk(cx, cz);
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    if (!(be instanceof TrackingRadarBlockEntity tr) || !tr.isLocked()) continue;
+                    if (!(TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity tr) || !tr.isLocked()) continue;
                     BlockPos rp = tr.getBlockPos();
                     if (rp.getY() < y0 || rp.getY() > y1) continue;
                     if (Math.abs(rp.getX() - origin.getX()) > r) continue;
@@ -114,7 +114,7 @@ public final class FireControlTarget {
     public static Optional<FireControlTrack> fromRadar(ServerLevel level, BlockPos radarPos) {
         if (level == null || radarPos == null) return Optional.empty();
         BlockEntity be = ExistingBlockEntities.get(level, radarPos);
-        if (!(be instanceof TrackingRadarBlockEntity tr) || !tr.isLocked()) return Optional.empty();
+        if (!(TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity tr) || !tr.isLocked()) return Optional.empty();
         long lockId = tr.getLockedShipId();
         if (lockId == 0L) return Optional.empty();
         long ownShip = 0;

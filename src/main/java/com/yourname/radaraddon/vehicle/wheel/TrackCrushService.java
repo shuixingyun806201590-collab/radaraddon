@@ -2,45 +2,34 @@ package com.yourname.radaraddon.vehicle.wheel;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignScars;
-import com.yourname.radaraddon.destruction.WeaponDestructionService;
-import com.yourname.radaraddon.radionet.MiluStrikeOps;
-import com.yourname.radaraddon.strike.StrikeZoneOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * TR-6 G 履带碾压薄墙的服务端主线程部分。顶层类。
+ * TR-6 G 履带碾压薄墙的服务端主线程部分（G R2 起含车体正面）。顶层类。
  * <p>
- * 每个服务端 tick 末尾（{@link TickEvent.ServerTickEvent} END）把每艘船的碾压队列（物理线程 {@link TrackCrushScan} 攒的）取空：
- * 找到墙那一格、读方块事实（只读已加载区块，FakeLevel 先 isLiveLevel）、交纯 Java {@link TrackCrush#decide} 判定；拆就整列
- * {@code level.destroyBlock(pos, false)}（不掉落、原版破碎粒子 / 声音、照常通知邻居），下一 tick 再沿墙面法线给车补一次速度
- * （{@link VsPhysics#applyDeltaV}）。同一格 {@link TrackCrush#COOLDOWN_TICKS} tick 冷却。船卸载（在哪个维度都找不到）/ 停服整个清掉。
+ * 每个服务端 tick 末尾（{@link TickEvent.ServerTickEvent} END）把每艘船的碾压队列（物理线程 {@link TrackCrushScan} 攒的：履带接地 +
+ * 车体正面）取空，交纯 Java {@link TrackCrushPlan}（方块事实走 {@link TrackCrushLevel}：只读已加载区块，FakeLevel 先 isLiveLevel；
+ * 墙段 / 判定 / 冷却都在里面）安排，这里照着整段 {@code level.destroyBlock(pos, false)}（不掉落、原版破碎粒子 / 声音、照常通知邻居），
+ * 下一 tick 再沿墙面法线给车补一次速度（{@link VsPhysics#applyDeltaV}）。船卸载（在哪个维度都找不到）/ 停服整个清掉。
  * <p>
- * 为什么不用 {@code destruction.DestructionBreaker}：它是爆炸批量写（包内可见，故意不通知邻居、等整坑挖完再 settle），这里一次至多
- * 几格、要照常通知邻居（墙上的火把掉、上面的沙子落）。项目破坏服务的保护照用（{@link #guarded}：CBC 禁止方块破坏 / 打击区 /
- * 米卢打击区），世界方块被拆前记战役节点疤（{@link CampaignScars#noteBreak}，节点撤走时补回）；setBlock 的 Mixin 钩子照常走。
+ * 为什么不用 {@code destruction.DestructionBreaker}：它是爆炸批量写（包内可见，故意不通知邻居、等整坑挖完再 settle），这里一次只有
+ * 车前一段墙、要照常通知邻居（墙上的火把掉、上面的沙子落）。项目破坏服务的保护照用（{@link TrackCrushLevel}：CBC 禁止方块破坏 /
+ * 打击区 / 米卢打击区），世界方块被拆前记战役节点疤（{@link CampaignScars#noteBreak}，节点撤走时补回）；setBlock 的 Mixin 钩子照常走。
  * <p>
- * 一 tick 里同一艘船的多个候选（两条履带同时撞上两列墙）各自按整车动能判（卡 3-G），掉速按拆掉的总代价从最快那处一起扣
- * （√(u² − 2ΣC/m)，扣光就停）；只要有一处没拆动（硬度 / 后面顶着 / 冷却中还立着），这次就不补速度（车还被那一处顶着）。
- * 明确不做：车体（非履带）撞墙、拆别的船的方块、推土 / 推方块。
+ * G R2（用户 10-30「他履带两侧能推倒中间没履带的部分推不倒那就没意义了」）撤销原"明确不做：车体撞墙"：车体前缘（两排履带之间及以上）
+ * 顶上的墙和履带前那段算同一段，整段一个结论。仍不做：拆别的船 / 本船的方块（只读世界坐标的方块，船坞方块一律不拆）、推土 / 推方块。
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class TrackCrushService {
@@ -99,145 +88,20 @@ public final class TrackCrushService {
 		}
 		List<TrackCrushCandidate> list = q.drain();
 		if (list.isEmpty()) return;
-		long now = System.nanoTime();
-		List<double[]> order = new ArrayList<>(list.size());
-		for (int i = 0; i < list.size(); i++) {
-			TrackCrushCandidate c = list.get(i);
-			if (now - c.nanos() > TrackCrush.STALE_NANOS) continue;  // 主线程卡了：车早不在那儿了
-			double u = TrackCrush.approach(c.vn(), c.velocity(), TrackCrush.axis(c.normal()));
-			// 斜着擦过墙面（沿真墙面法线的分量不到门槛）不算撞：不判、不冷却、不算"还被顶着"
-			if (u > TrackCrush.SPEED_MIN) order.add(new double[]{u, i});
-		}
-		order.sort(Comparator.comparingDouble((double[] e) -> -e[0]).thenComparingLong(e -> list.get((int) e[1]).key()));
 		AABB box = VsPhysics.worldBounds(ship);
-		double spent = 0.0, mass = 0.0;
-		boolean held = false;
-		double[] first = null;
-		for (double[] e : order) {
-			TrackCrushCandidate c = list.get((int) e[1]);
-			int[] d = TrackCrush.axis(c.normal());
-			BlockPos pos = resolve(level, c, d);
-			if (pos == null) continue;  // 那里已经没有挡着的东西了（同一 tick 前一列刚拆掉 / 接触点落在空处）
-			if (q.cooling(pos.asLong(), tick)) {
-				held = true;  // 刚判过没拆动、还立着
-				continue;
-			}
-			q.cool(pos.asLong(), tick);
-			// 卡 3-G：每处各用整车动能 ½ m u² 判（两条履带同时撞上两列墙，各自够就各自碎）
-			TrackCrushVerdict v = TrackCrush.decide(c.mass(), e[0], column(level, pos, d, box));
-			if (!v.crush()) {
-				held = true;
-				continue;
-			}
-			crush(level, pos, v.count(), q, tick);
-			spent += v.cost();
-			if (first == null) {
-				first = new double[]{d[0], d[1], c.point().x, c.point().y, c.point().z, 0.0, e[0]};
-				mass = c.mass();
-			}
-		}
-		if (first == null) return;
-		// 地形变了：本船所有车轮下一 tick 重采条带（静止的也采）
 		VsWheelInducer ind = VsPhysics.wheelControllerIfPresent(ship);
-		if (ind != null) ind.touchTerrain();
-		if (!held) {
-			// 掉速按这一 tick 拆掉的总代价从最快那处扣：√(u² − 2ΣC/m)，不够扣就停（不会凭空多出速度）
-			first[5] = TrackCrush.remaining(first[6], mass, spent);
-			q.setImpulse(first, tick);
-		}
-	}
-
-	/**
-	 * 候选 → 墙朝车那一层的那一格。接触点算出来的那格（{@link TrackCrush#cell}）一般就是；为了稳，沿碾压方向 d 从车那边
-	 * （往回 {@link TrackCrush#FACE_BACK} 格）看到往前 {@link TrackCrush#FACE_AHEAD} 格，取第一格有碰撞的（本身，或下面那格高过一格的
-	 * 碰撞箱够得着接触点：围墙 / 栅栏；{@link TrackCrush#firstFace}）：高速撞墙硬接触有力上限、接触点压进墙里一格多，或硬接触提前记下
-	 * 时接触点还在墙外，都落回朝车那一层。最靠车那格前面还有碰撞（整块实心里）/ 一路都空 / 碰到没加载的区块 → null（不判）。
-	 */
-	@Nullable
-	private static BlockPos resolve(ServerLevel level, TrackCrushCandidate c, int[] d) {
-		BlockPos p0 = new BlockPos(c.x(), c.y(), c.z());
-		int n = TrackCrush.FACE_BACK + TrackCrush.FACE_AHEAD + 1;
-		BlockPos[] faces = new BlockPos[n];
-		boolean[] has = new boolean[n];
-		for (int i = 0; i < n; i++) {
-			int j = i - TrackCrush.FACE_BACK;
-			BlockPos cell = p0.offset(d[0] * j, 0, d[1] * j);
-			if (!loaded(level, cell)) return null;
-			faces[i] = solid(level, cell) ? cell : tallBelow(level, cell, c.point().y);
-			has[i] = faces[i] != null;
-		}
-		boolean beforeSolid = false;
-		if (has[0]) {
-			BlockPos before = p0.offset(-d[0] * (TrackCrush.FACE_BACK + 1), 0, -d[1] * (TrackCrush.FACE_BACK + 1));
-			beforeSolid = !loaded(level, before) || solid(level, before);
-		}
-		int i = TrackCrush.firstFace(has, beforeSolid);
-		return i < 0 ? null : faces[i];
-	}
-
-	/** cell 本身没碰撞时，下面那格高过一格的碰撞箱（围墙 / 栅栏 1.5 格）够得着接触点 → 下面那格；否则 null。 */
-	@Nullable
-	private static BlockPos tallBelow(ServerLevel level, BlockPos cell, double contactY) {
-		BlockPos below = cell.below();
-		BlockState st = level.getBlockState(below);
-		if (st.isAir()) return null;
-		VoxelShape shape = st.getCollisionShape(level, below);
-		if (shape.isEmpty()) return null;
-		double top = shape.max(Direction.Axis.Y);
-		return top > 1.0 && TrackCrush.touchesBelow(contactY, cell.getY(), top) ? below : null;
-	}
-
-	/** 从 pos 往上的一列方块事实：至多 {@link TrackCrush#COLUMN_MAX} 格，船世界外框顶以上的不算（外框读不到只看 pos 一格）。 */
-	private static TrackCrushBlock[] column(ServerLevel level, BlockPos pos, int[] d, @Nullable AABB box) {
-		TrackCrushBlock[] up = new TrackCrushBlock[TrackCrush.COLUMN_MAX];
-		for (int k = 0; k < up.length; k++) {
-			BlockPos p = pos.above(k);
-			if (k > 0 && (box == null || !(p.getY() < box.maxY))) break;
-			up[k] = facts(level, p, d);
-			if (!TrackCrush.eligible(up[k])) break;  // 不合格这一列就到它下面为止，再往上不用读
-		}
-		return up;
-	}
-
-	/** 一格的方块事实（只读已加载区块；后面两格没加载 = 顶着）。 */
-	private static TrackCrushBlock facts(ServerLevel level, BlockPos p, int[] d) {
-		if (!loaded(level, p)) return new TrackCrushBlock(false, false, false, false, false, false, -1.0, true, true);
-		BlockState st = level.getBlockState(p);
-		boolean air = st.isAir();
-		boolean solid = !air && !st.getCollisionShape(level, p).isEmpty();
-		boolean backed = backed(level, p.offset(d[0], 0, d[1])) || backed(level, p.offset(2 * d[0], 0, 2 * d[1]));
-		return new TrackCrushBlock(true, VsPhysics.shipAt(level, p) != null, air, !st.getFluidState().isEmpty(), st.hasBlockEntity(), solid,
-				st.getDestroySpeed(level, p), backed, guarded(level, p));
-	}
-
-	private static boolean backed(ServerLevel level, BlockPos q) {
-		return !loaded(level, q) || solid(level, q);
-	}
-
-	/** 项目破坏服务的保护：米卢打击区、打击区；装了 CBC 再看它的"禁止方块破坏"（同 WeaponDestructionService.mayAlterSurface）。 */
-	private static boolean guarded(ServerLevel level, BlockPos p) {
-		Vec3 c = Vec3.atCenterOf(p);
-		if (!MiluStrikeOps.mayBreakAt(level, c) || StrikeZoneOps.protectsBlocks(level, c.x, c.z)) return true;
-		return ModList.get().isLoaded("createbigcannons") && !WeaponDestructionService.mayAlterSurface(level, p);
-	}
-
-	private static boolean loaded(ServerLevel level, BlockPos p) {
-		return level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null;
-	}
-
-	private static boolean solid(ServerLevel level, BlockPos p) {
-		BlockState st = level.getBlockState(p);
-		return !st.isAir() && !st.getCollisionShape(level, p).isEmpty();
-	}
-
-	/** 从上往下拆（上面的先没，下面那格拆时不会让上面的沙子之类先落下来）：不掉落，原版破碎粒子 / 声音，照常通知邻居。 */
-	private static void crush(ServerLevel level, BlockPos pos, int count, TrackCrushQueue q, long tick) {
-		for (int k = count - 1; k >= 0; k--) {
-			BlockPos p = pos.above(k);
+		// G R2：判定 / 墙段 / 冷却都在纯 Java 的 TrackCrushPlan（离线仿真同一份），这里只照着拆
+		TrackCrushPlan plan = TrackCrushPlan.plan(new TrackCrushLevel(level), q, tick, list, System.nanoTime(), box == null ? Double.NaN : box.maxY,
+				ind == null ? null : ind.hullShape(), ind == null ? null : ind.lastState());
+		for (int[] c : plan.breaks) {
+			BlockPos p = new BlockPos(c[0], c[1], c[2]);
 			CampaignScars.noteBreak(level, p, level.getBlockState(p));
 			level.destroyBlock(p, false);
-			q.cool(p.asLong(), tick);
 		}
+		if (plan.crushed == 0) return;
+		// 地形变了：本船所有车轮下一 tick 重采条带（静止的也采）
+		if (ind != null) ind.touchTerrain();
+		if (plan.impulse != null) q.setImpulse(plan.impulse, tick);
 	}
 
 	/** 把车在墙面法线方向的速度补 / 减到拆完剩下的那么多（一次 Δv 冲量，走 VsPhysics）。 */

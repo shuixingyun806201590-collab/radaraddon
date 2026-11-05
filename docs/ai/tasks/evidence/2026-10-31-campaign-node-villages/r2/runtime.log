@@ -1,0 +1,30 @@
+PAC variant=0 compoundCells=7747 written=3172
+RADAR variant=0 compoundCells=7747 written=3172
+COASTAL variant=0 compoundCells=7767 written=3197
+DEPOT variant=0 compoundCells=7830 written=3279
+STRIKE variant=0 compoundCells=7646 written=3319
+PAC variant=1 compoundCells=7747 written=3172
+RADAR variant=1 compoundCells=7747 written=3172
+COASTAL variant=1 compoundCells=7767 written=3197
+DEPOT variant=1 compoundCells=7830 written=3279
+STRIKE variant=1 compoundCells=7646 written=3319
+PAC variant=2 compoundCells=7747 written=3172
+RADAR variant=2 compoundCells=7747 written=3172
+COASTAL variant=2 compoundCells=7767 written=3197
+DEPOT variant=2 compoundCells=7830 written=3279
+STRIKE variant=2 compoundCells=7646 written=3319
+PASS 358319 compound runtime gates; max preflight state reads=28028; real production classes with world boundary stand-ins
+
+
+PASS mutation killed: budget
+PASS mutation killed: player
+PASS mutation killed: path_wait
+PASS mutation killed: road_height
+PASS mutation killed: history
+PASS mutation killed: late_link
+PASS mutation killed: late_spur
+PASS mutation killed: alternate_site
+PASS mutation killed: role_change
+PASS mutation killed: revision
+PASS mutation killed: preflight
+PASS mutation killed: terrain

@@ -252,6 +252,15 @@ def planner_outputs(viewer, cases, tmp):
 
 
 def isolation(new_viewer, old_viewer, tmp):
+    # Isolate the JH-2 orbit change under the same current bomb physics. The
+    # untouched historical viewer still reproduces the original multipass bug
+    # in run(); changing drag is not a change to the orbit rules checked here.
+    bb_pattern = r'\bconst BB = \{[^}]+\};'
+    current_bb = re.findall(bb_pattern, new_viewer)
+    if len(current_bb) != 1 or len(re.findall(bb_pattern, old_viewer)) != 1:
+        check(False, '盘旋隔离对照：旧 / 新规划器各有一份完整 BB 物理常量')
+        return
+    old_viewer = re.sub(bb_pattern, lambda _: current_bb[0], old_viewer, count=1)
     rng = random.Random(1029)
     cases = [TGP.random_case(rng) for _ in range(2500)] + TGP.targeted()
     a, b = planner_outputs(old_viewer, cases, tmp), planner_outputs(new_viewer, cases, tmp)
@@ -445,3 +454,4 @@ if __name__ == '__main__':
     run()
     print(f'ga_multipass {passed} passed, {len(failed)} failed' + (f' (--old {OLD_REV})' if OLD else ''))
     sys.exit(1 if failed else 0)
+

@@ -890,9 +890,9 @@ def source_checks():
        == ['RcwsActionPacket', 'RequestEnterCannonTurretPacket', 'RcwsShotPacket', 'RcwsImpactPacket'],
        'rcws channel ids unchanged; no new packet')
     main = read('network/RadarAddonNetwork.java')
-    ok('PROTOCOL_VERSION = "373"' in main, 'current integration main channel protocol (373, naval audio playAudio)')
+    ok('PROTOCOL_VERSION = "376"' in main, 'current integration main channel protocol (376, ART-INT-1 kind 79 after AIR-GND-1)')
     ok(len(re.findall(r'\.registerMessage\(\s*id\+\+', main)) == 251, 'current integration main channel has 251 literal registrations')
-    ok(re.search(r'PROTOCOL\s*=\s*"7"', read('network/ExtNetwork.java')), 'current integration ext channel (7, SH-3)')
+    ok(re.search(r'PROTOCOL\s*=\s*"(8|9|10|11|12|13)"', read('network/ExtNetwork.java')), 'current integration ext channel (8 SH-4 / 9 RLV-5 / 10 RLV-6 / 11 PL-011 boom / 12 luff / 13 hoist)')
     be = read('rcws/RcwsStationBlockEntity.java')
     ok('riderShip' not in be and 'owner.level()' not in be and 'owner.blockPosition()' not in be,
        'station BE never resolves the operator ship')

@@ -73,7 +73,12 @@ STUBS = {
  public class VsPhysics {public static boolean transform=true;private static final Object SHIP=new Object();
  public static Object shipAt(Level l,BlockPos p){return p.x()>=28000000&&p.x()<28000016&&p.z()>=28000000&&p.z()<28000016?SHIP:null;}
  public static long shipId(Object s){return 7;} public static Vec3 pointToWorld(Object s,Vec3 p,boolean render){
- if(!transform)return null;return new Vec3(100-(p.z-28000000),80+(p.y-40),-40+(p.x-28000000));}}''',
+ if(!transform)return null;return new Vec3(100-(p.z-28000000),80+(p.y-40),-40+(p.x-28000000));}
+ public static net.minecraft.world.phys.AABB localBounds(Object s){return null;}}''',
+ 'net/minecraft/world/phys/AABB.java': '''package net.minecraft.world.phys;public class AABB {public AABB inflate(double r){return this;} public boolean contains(Vec3 p){return false;}}''',
+ # WP-1: BlastWorldPoint only converts points in the ship's shipyard (box, else the claim band) and logs a kept one.
+ PACKAGE+'vs2/ShipyardBand.java': '''package com.yourname.radaraddon.vs2;public final class ShipyardBand {public static boolean maybeShipyardBlock(int x,int z){return Math.abs(x)>1000000||Math.abs(z)>1000000;}}''',
+ PACKAGE+'destruction/TerminalDiag.java': '''package com.yourname.radaraddon.destruction;public final class TerminalDiag {public static void note(String k,String t){}}''',
  PACKAGE+'munitions/WeaponFxGate.java': '''package com.yourname.radaraddon.munitions;import net.minecraft.world.entity.Entity;
  public class WeaponFxGate {public static boolean skipForeign(Entity e){return e!=null&&e.foreign;}}''',
  PACKAGE+'munitions/TestReceipts.java': '''package com.yourname.radaraddon.munitions;import net.minecraft.world.phys.Vec3;
@@ -119,7 +124,10 @@ STUBS = {
  static void tick(MinecraftServer s,ServerLevel l,long t,TickEvent.Phase phase)throws Exception {
   l.now=t;s.drain();hook("tick",TickEvent.ServerTickEvent.class,new TickEvent.ServerTickEvent(s,phase));
  }
- static boolean near(Vec3 v){return Math.abs(v.x-100)<=6.01&&Math.abs(v.z+40)<=6.01&&v.y>=80&&v.y<=81.4;}
+ static boolean near(Vec3 v){return near(v,6.01);}
+ // ART-INT-1 (user 11-04): the bread cluster canister scatters 16 over a sqrt(16/6)-wider square; explicit counts keep 12.
+ static boolean wide(Vec3 v){return near(v,12*Math.sqrt(16/6.0)/2+.01);}
+ static boolean near(Vec3 v,double h){return Math.abs(v.x-100)<=h&&Math.abs(v.z+40)<=h&&v.y>=80&&v.y<=81.4;}
  public static void main(String[] args)throws Exception{
   reset();var s=new MinecraftServer();var l=new ServerLevel(s,"overworld");
   if(args.length>0&&args[0].equals("old_coords")){
@@ -142,10 +150,11 @@ STUBS = {
   check(near(TestReceipts.fx.get(0))&&near(TestReceipts.audio.get(0))&&near(TestReceipts.ai.get(0)),"FX/sound/AI use same world center");
   check(!bomb.alive,"parent discarded after opening");
   tick(s,l,120,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==7,"claim-edge strike retains all six children");
-  for(Vec3 v:TestReceipts.blasts)check(near(v),"children offset in world space after rotated ship conversion");
+  check(TestReceipts.blasts.size()==17,"claim-edge strike retains all sixteen children");
+  for(Vec3 v:TestReceipts.blasts)check(wide(v),"children offset in world space after rotated ship conversion");
+  check(TestReceipts.blasts.stream().skip(1).anyMatch(v->!near(v)),"default canister pattern is wider than the old 12 blocks");
   ClusterSubOps.openCanister(l,28000000,40,28000000,bomb);tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==7,"duplicate parent cannot scatter twice");
+  check(TestReceipts.blasts.size()==17,"duplicate parent cannot scatter twice");
   reset();l.now=100;TestReceipts.allowed=false;
   ClusterSubOps.openCanister(l,100,80,-40,new Entity(l));tick(s,l,150,TickEvent.Phase.END);
   check(TestReceipts.blasts.isEmpty()&&TestReceipts.fx.isEmpty(),"cancelled parent has no children or effects");
@@ -163,18 +172,36 @@ STUBS = {
   reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40);hook("stop",ServerStoppedEvent.class,new ServerStoppedEvent());tick(s,l,150,TickEvent.Phase.END);
   check(TestReceipts.blasts.isEmpty(),"stop releases old world");
   reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40,100);tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==16,"per-canister count still capped at sixteen");
+  check(TestReceipts.blasts.size()==40,"per-canister count capped at forty");
   reset();l.now=100;Entity harmless=new Entity(l);harmless.getPersistentData().putBoolean("noGrief",true);
   ClusterSubOps.openCanister(l,100,80,-40,harmless);
   check(!harmless.alive&&TestReceipts.blasts.size()==1&&!TestReceipts.blocks.get(0),"no-grief parent still detonates without block permission");
   harmless.getPersistentData().putBoolean("noGrief",false);tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==7&&TestReceipts.fx.size()==7,"parent discard/no-grief does not cancel child living damage or FX");
+  check(TestReceipts.blasts.size()==17&&TestReceipts.fx.size()==17,"parent discard/no-grief does not cancel child living damage or FX");
   for(boolean permission:TestReceipts.blocks)check(!permission,"all child entries retain captured parent veto after discard");
   reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40,1);tick(s,l,150,TickEvent.Phase.END);
   check(TestReceipts.blocks.size()==1&&TestReceipts.blocks.get(0),"legacy source-less scatter retains normal block permission");
   System.out.println("PASS "+checks+" cluster entry/scheduling assertions");
  }}'''
 }
+# New special classes reuse this production queue. The world/registry boundary remains stubbed.
+STUBS.update({
+ PACKAGE+'munitions/kg/KgBombType.java':'''package com.yourname.radaraddon.munitions.kg;public class KgBombType{public int massClassKg;public KgBombType(int kg){massClassKg=kg;}public boolean cluster(){return true;}}''',
+ PACKAGE+'munitions/kg/KgClusterBombtansheEntity.java':'''package com.yourname.radaraddon.munitions.kg;public class KgClusterBombtansheEntity extends net.minecraft.world.entity.Entity {KgBombType type;public KgClusterBombtansheEntity(net.minecraft.world.level.Level l,int kg){super(l);type=new KgBombType(kg);}public KgBombType kind(){return type;}}''',
+ PACKAGE+'munitions/kg/KgLoadedRackBlock.java':'''package com.yourname.radaraddon.munitions.kg;public class KgLoadedRackBlock{public KgBombType type=new KgBombType(500);}''',
+ PACKAGE+'munitions/kg/KgBayBlock.java':'''package com.yourname.radaraddon.munitions.kg;public class KgBayBlock{public static Object BOMB_TYPE=new Object();}''',
+ 'net/minecraft/world/level/block/state/BlockState.java':'''package net.minecraft.world.level.block.state;public class BlockState{public Object getBlock(){return null;}public com.yourname.radaraddon.munitions.kg.KgBombType getValue(Object key){return null;}}''',
+})
+STUBS['net/minecraft/world/level/Level.java']=STUBS['net/minecraft/world/level/Level.java'].replace('public boolean isClientSide;', 'public boolean hasChunkAt(net.minecraft.core.BlockPos p){return true;}public net.minecraft.world.level.block.state.BlockState getBlockState(net.minecraft.core.BlockPos p){return new net.minecraft.world.level.block.state.BlockState();}public boolean isClientSide;')
+STUBS[PACKAGE+'vs2/VS2ReflectionHelper.java']=STUBS[PACKAGE+'vs2/VS2ReflectionHelper.java'].replace('isLiveMinecraftLevel(ServerLevel l){return l.live;}', 'isLiveMinecraftLevel(net.minecraft.world.level.Level l){return !(l instanceof ServerLevel s)||s.live;}')
+STUBS['ClusterEntryTest.java']=STUBS['ClusterEntryTest.java'].replace('  System.out.println(', '''  for(int kg:new int[]{250,500,1000}){
+    reset();l.now=100;var tierBomb=new com.yourname.radaraddon.munitions.kg.KgClusterBombtansheEntity(l,kg);
+    ClusterSubOps.openCanister(l,100,80,-40,tierBomb);check(TestReceipts.blasts.size()==1&&!tierBomb.alive,"special parent detonates once");
+    tick(s,l,150,TickEvent.Phase.END);check(TestReceipts.blasts.size()==1+kg*16/500,"tier children count "+kg);
+    ClusterSubOps.openCanister(l,100,80,-40,tierBomb);tick(s,l,200,TickEvent.Phase.END);check(TestReceipts.blasts.size()==1+kg*16/500,"no duplicate children");
+  }
+  System.out.println(''')
+
 STUBS['net/minecraft/util/RandomSource.java'] = STUBS['net/minecraft/util/RandomSource.java'].replace(
     'private int i,j;', 'private int i,j;public void reset(){i=j=0;}')
 
@@ -191,7 +218,7 @@ def run(legacy=None, mode=None):
         for name,source in files.items():
             path=root/name;path.parent.mkdir(parents=True,exist_ok=True)
             path.write_text(source,encoding='utf-8');paths.append(str(path))
-        built=subprocess.run([shutil.which('javac'),'-encoding','UTF-8','-d',folder,*paths],capture_output=True,text=True,encoding='utf-8')
+        built=subprocess.run([shutil.which('javac'),'-J-Duser.language=en','-encoding','UTF-8','-d',folder,*paths],capture_output=True,text=True,encoding='utf-8')
         assert built.returncode==0,built.stderr
         return subprocess.run([shutil.which('java'),'-cp',folder,'ClusterEntryTest',*([mode] if mode else [])],
                               capture_output=True,text=True,encoding='utf-8',timeout=30)

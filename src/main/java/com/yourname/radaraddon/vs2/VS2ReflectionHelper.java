@@ -1695,13 +1695,13 @@ public class VS2ReflectionHelper {
         // 船坞 AABB → 世界：与 getBlockWorldPos 同一条变换链，最抗「AABB/transform 吐船坞坐标」污染。
         // 旧逻辑在 transform 与 AABB 都错成 ~500 且彼此接近时会误判为「一致」并采用错误值。
         Vec3 fromYard = shipyardAabbCenterToWorld(ship);
-        Vec3 fromTransform = readPositionInWorld(ship);
-        Vec3 fromAabb = readWorldAabbCenter(ship);
-
         if (fromYard != null) {
             // 若 transform 与 yard 接近，可任选；yard 优先保证和船上方块坐标一致
+            // spark 11-03 (getShipPos 0.45 %): the two reads below are side-effect-free getters, only needed when yard is null.
             return fromYard;
         }
+        Vec3 fromTransform = readPositionInWorld(ship);
+        Vec3 fromAabb = readWorldAabbCenter(ship);
         if (fromTransform != null) {
             // transform 与 AABB 都在时：若差过大，宁可相信 transform（TAOV 用法）
             if (fromAabb != null && fromTransform.distanceToSqr(fromAabb) <= 250_000.0) {
@@ -1977,20 +1977,13 @@ public class VS2ReflectionHelper {
      */
     public static boolean aabbMixesShipyardAndWorld(AABB box) {
         if (box == null) return false;
-        if (!Double.isFinite(box.minX) || !Double.isFinite(box.maxX)
-                || !Double.isFinite(box.minZ) || !Double.isFinite(box.maxZ)) {
-            return true;
-        }
-        boolean minYard = Math.abs(box.minX) >= 100_000.0 || Math.abs(box.minZ) >= 100_000.0;
-        boolean maxYard = Math.abs(box.maxX) >= 100_000.0 || Math.abs(box.maxZ) >= 100_000.0;
-        return minYard != maxYard;
+        return VsEntityQueryBox.mixesShipyardAndWorld(box.minX, box.minZ, box.maxX, box.maxZ);
     }
 
     /** VS Get Entities Mixin：边长约 1000+ 会 new Exception 并返回空列表。 */
     public static boolean aabbTooBigForVsGetEntities(AABB box) {
         if (box == null) return true;
-        if (aabbMixesShipyardAndWorld(box)) return true;
-        return box.getXsize() > 900.0 || box.getYsize() > 900.0 || box.getZsize() > 900.0;
+        return VsEntityQueryBox.tooBig(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
     }
 
     /** 分块查询用的单片边长，必须低于 mixin 的 ~1000。 */
@@ -2128,12 +2121,18 @@ public class VS2ReflectionHelper {
         return null;
     }
 
-    private static final ConcurrentHashMap<String, Object> NUM_ACCESS = new ConcurrentHashMap<>();
+    /**
+     * Field-or-getter per receiver class and member name. Spark 11-03 (getDouble 0.79 % of the busy server thread): the key used to
+     * be built as {@code className + '#' + name} on every read (a string concat and its hash, for each coordinate of each ship);
+     * now a ClassValue (no Class leak) holding a map by name. Same resolution order, same accessor, same exceptions.
+     */
+    private static final ClassValue<ConcurrentHashMap<String, Object>> NUM_ACCESS = new NumAccessByClass();
 
     private static double getDouble(Object obj, String name) throws Exception {
         Class<?> c = obj.getClass();
-        String key = c.getName() + '#' + name;
-        Object acc = NUM_ACCESS.get(key);
+        ConcurrentHashMap<String, Object> byName = NUM_ACCESS.get(c);
+        String key = name;
+        Object acc = byName.get(key);
         if (acc instanceof Field f) {
             return ((Number) f.get(obj)).doubleValue();
         }
@@ -2143,12 +2142,12 @@ public class VS2ReflectionHelper {
         try {
             Field f = c.getField(name);
             f.setAccessible(true);
-            NUM_ACCESS.put(key, f);
+            byName.put(key, f);
             return ((Number) f.get(obj)).doubleValue();
         } catch (Exception ex) {
             Method m = c.getMethod(name);
             m.setAccessible(true);
-            NUM_ACCESS.put(key, m);
+            byName.put(key, m);
             return ((Number) m.invoke(obj)).doubleValue();
         }
     }

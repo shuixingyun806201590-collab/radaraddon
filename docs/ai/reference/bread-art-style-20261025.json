@@ -1,0 +1,1158 @@
+{
+  "source": "Original extracted 2.6.0 assets; META-INF/mods.toml checked",
+  "scope": "9 selected static item/block models; not a full mod inventory or game render validation",
+  "samples": [
+    {
+      "id": "block/groundmissilelauncherhead",
+      "label": "垂发头部",
+      "elements": 8,
+      "zero_thickness_elements": 0,
+      "rotation_angles": {
+        "0": 4,
+        "-45": 2,
+        "45": 2
+      },
+      "textures": {
+        "#0": {
+          "width": 128,
+          "height": 128,
+          "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\dao_dan_chui_zhi_fa_she_qi_.png",
+          "sha256": "9dbd95d0671b62139aeaab5a5284225c7bdb801cad3c67f86692fafc3ee12526",
+          "alpha": [
+            0,
+            255
+          ],
+          "colors": 21,
+          "top_colors": [
+            {
+              "rgba": [
+                176,
+                186,
+                191,
+                255
+              ],
+              "count": 1264
+            },
+            {
+              "rgba": [
+                191,
+                203,
+                210,
+                255
+              ],
+              "count": 890
+            },
+            {
+              "rgba": [
+                138,
+                147,
+                151,
+                255
+              ],
+              "count": 313
+            },
+            {
+              "rgba": [
+                42,
+                43,
+                43,
+                255
+              ],
+              "count": 196
+            },
+            {
+              "rgba": [
+                197,
+                208,
+                215,
+                255
+              ],
+              "count": 196
+            },
+            {
+              "rgba": [
+                158,
+                167,
+                172,
+                255
+              ],
+              "count": 160
+            },
+            {
+              "rgba": [
+                45,
+                46,
+                46,
+                255
+              ],
+              "count": 88
+            },
+            {
+              "rgba": [
+                50,
+                51,
+                51,
+                255
+              ],
+              "count": 84
+            }
+          ],
+          "url": "textures/dao_dan_chui_zhi_fa_she_qi_.png"
+        }
+      },
+      "face_axis_texels_per_block_top": [
+        [
+          16.0,
+          80
+        ],
+        [
+          11.32,
+          16
+        ]
+      ],
+      "degenerate_uv_axes": 0,
+      "sources": [
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\block\\groundmissilelauncherhead.json",
+          "sha256": "b1f51dc2b4e09a1992043e48aae13bd31548828a264b5f33316124da5fc3f8ce"
+        },
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\dao_dan_chui_zhi_fa_she_qi_.json",
+          "sha256": "61acd3144b1a053ce2e5cafefa4a8442783ce0fd67d51ffa343f1979217c54d4"
+        }
+      ]
+    },
+    {
+      "id": "block/groundmissilelaunchertail",
+      "label": "垂发尾部",
+      "elements": 2,
+      "zero_thickness_elements": 0,
+      "rotation_angles": {
+        "0": 2
+      },
+      "textures": {
+        "#0": {
+          "width": 64,
+          "height": 64,
+          "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\dao_dan_chui_zhi_fa_she_qi_wei_bu_.png",
+          "sha256": "a861bea0e7dc63e83128ead59f9ed069953bc2696b19b84abb856b03103e173e",
+          "alpha": [
+            0,
+            255
+          ],
+          "colors": 21,
+          "top_colors": [
+            {
+              "rgba": [
+                176,
+                186,
+                191,
+                255
+              ],
+              "count": 870
+            },
+            {
+              "rgba": [
+                191,
+                203,
+                210,
+                255
+              ],
+              "count": 249
+            },
+            {
+              "rgba": [
+                197,
+                208,
+                215,
+                255
+              ],
+              "count": 249
+            },
+            {
+              "rgba": [
+                42,
+                43,
+                43,
+                255
+              ],
+              "count": 200
+            },
+            {
+              "rgba": [
+                185,
+                195,
+                200,
+                255
+              ],
+              "count": 124
+            },
+            {
+              "rgba": [
+                124,
+                132,
+                136,
+                255
+              ],
+              "count": 112
+            },
+            {
+              "rgba": [
+                138,
+                147,
+                151,
+                255
+              ],
+              "count": 104
+            },
+            {
+              "rgba": [
+                164,
+                174,
+                178,
+                255
+              ],
+              "count": 104
+            }
+          ],
+          "url": "textures/dao_dan_chui_zhi_fa_she_qi_wei_bu_.png"
+        }
+      },
+      "face_axis_texels_per_block_top": [
+        [
+          16.0,
+          24
+        ]
+      ],
+      "degenerate_uv_axes": 0,
+      "sources": [
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\block\\groundmissilelaunchertail.json",
+          "sha256": "a07f9720150cfebe99e082f18e161da7da0158dbb4af8a582fee7c161d98500e"
+        },
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\dao_dan_chui_zhi_fa_she_qi_wei_bu_.json",
+          "sha256": "0f7c799c32b2b453227e63c89702f55f629af83079354e0133d1960e35300597"
+        }
+      ]
+    },
+    {
+      "id": "block/heavy_rocketpod",
+      "label": "重型火箭巢",
+      "elements": 67,
+      "zero_thickness_elements": 0,
+      "rotation_angles": {
+        "0": 35,
+        "-45": 23,
+        "45": 5,
+        "22.5": 2,
+        "-22.5": 2
+      },
+      "textures": {
+        "#0": {
+          "width": 128,
+          "height": 128,
+          "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\zhong_xing_huo_jian_chao_.png",
+          "sha256": "f8f66ad6677b8eda65638fb30485a43c8d8686518f6553e420f116043e6415cc",
+          "alpha": [
+            0,
+            255
+          ],
+          "colors": 24,
+          "top_colors": [
+            {
+              "rgba": [
+                174,
+                174,
+                174,
+                255
+              ],
+              "count": 2759
+            },
+            {
+              "rgba": [
+                128,
+                128,
+                128,
+                255
+              ],
+              "count": 456
+            },
+            {
+              "rgba": [
+                89,
+                89,
+                89,
+                255
+              ],
+              "count": 452
+            },
+            {
+              "rgba": [
+                141,
+                141,
+                141,
+                255
+              ],
+              "count": 356
+            },
+            {
+              "rgba": [
+                142,
+                142,
+                142,
+                255
+              ],
+              "count": 335
+            },
+            {
+              "rgba": [
+                153,
+                153,
+                153,
+                255
+              ],
+              "count": 286
+            },
+            {
+              "rgba": [
+                162,
+                162,
+                162,
+                255
+              ],
+              "count": 248
+            },
+            {
+              "rgba": [
+                159,
+                159,
+                159,
+                255
+              ],
+              "count": 146
+            }
+          ],
+          "url": "textures/zhong_xing_huo_jian_chao_.png"
+        }
+      },
+      "face_axis_texels_per_block_top": [
+        [
+          16.0,
+          408
+        ],
+        [
+          17.78,
+          84
+        ],
+        [
+          11.43,
+          56
+        ],
+        [
+          80.0,
+          56
+        ],
+        [
+          14.55,
+          40
+        ],
+        [
+          160.0,
+          40
+        ]
+      ],
+      "degenerate_uv_axes": 0,
+      "sources": [
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\block\\heavy_rocketpod.json",
+          "sha256": "c212915783b13c4a0efd376f64ff1e1e6c1af78503cc06ffc39dcfcc91f70b71"
+        },
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\zhong_xing_huo_jian_chao_.json",
+          "sha256": "0dff41a8fe86e2bc591724ba5621ccce65a69f8713a0bea3a7418caa1313b872"
+        }
+      ]
+    },
+    {
+      "id": "block/ammobox_1",
+      "label": "弹药箱",
+      "elements": 16,
+      "zero_thickness_elements": 0,
+      "rotation_angles": {
+        "0": 13,
+        "45": 1,
+        "22.5": 2
+      },
+      "textures": {
+        "#0": {
+          "width": 64,
+          "height": 64,
+          "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\dan_yao_he_2.png",
+          "sha256": "36aa27822d5fe8e80ef342ba673bd28b5280a0374ead580e6ae728d384b8d789",
+          "alpha": [
+            0,
+            255
+          ],
+          "colors": 18,
+          "top_colors": [
+            {
+              "rgba": [
+                40,
+                42,
+                30,
+                255
+              ],
+              "count": 399
+            },
+            {
+              "rgba": [
+                42,
+                45,
+                31,
+                255
+              ],
+              "count": 220
+            },
+            {
+              "rgba": [
+                52,
+                52,
+                52,
+                255
+              ],
+              "count": 216
+            },
+            {
+              "rgba": [
+                47,
+                50,
+                34,
+                255
+              ],
+              "count": 140
+            },
+            {
+              "rgba": [
+                38,
+                40,
+                28,
+                255
+              ],
+              "count": 92
+            },
+            {
+              "rgba": [
+                50,
+                53,
+                36,
+                255
+              ],
+              "count": 71
+            },
+            {
+              "rgba": [
+                36,
+                37,
+                29,
+                255
+              ],
+              "count": 42
+            },
+            {
+              "rgba": [
+                79,
+                79,
+                79,
+                255
+              ],
+              "count": 14
+            }
+          ],
+          "url": "textures/dan_yao_he_2.png"
+        }
+      },
+      "face_axis_texels_per_block_top": [
+        [
+          16.0,
+          72
+        ],
+        [
+          32.0,
+          56
+        ],
+        [
+          17.78,
+          16
+        ],
+        [
+          16.99,
+          12
+        ],
+        [
+          15.48,
+          8
+        ],
+        [
+          13.33,
+          8
+        ]
+      ],
+      "degenerate_uv_axes": 0,
+      "sources": [
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\block\\ammobox_1.json",
+          "sha256": "e5fa10e061ce5b0bfd2a0f035af45c32bfb3f491222e1287c3ba6cc2965f2d9c"
+        },
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\dan_yao_he_.json",
+          "sha256": "0c71a74d05021a88050870cb1925688f99b68fa81ba7940e267a64cdd7c5c216"
+        }
+      ]
+    },
+    {
+      "id": "block/h_2_multiplesmokelauncherleft",
+      "label": "烟雾弹发射器",
+      "elements": 32,
+      "zero_thickness_elements": 0,
+      "rotation_angles": {
+        "22.5": 32
+      },
+      "textures": {
+        "#0": {
+          "width": 64,
+          "height": 64,
+          "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\duo_zhong_pao_she_yan_wu_dan_lu_se_fu_he_.png",
+          "sha256": "0146a565f304a6aeae5a44e22fe53f33992aff3273aedcaf42e2759f752f8368",
+          "alpha": [
+            0,
+            255
+          ],
+          "colors": 13,
+          "top_colors": [
+            {
+              "rgba": [
+                81,
+                89,
+                64,
+                255
+              ],
+              "count": 1393
+            },
+            {
+              "rgba": [
+                20,
+                20,
+                20,
+                255
+              ],
+              "count": 432
+            },
+            {
+              "rgba": [
+                79,
+                75,
+                75,
+                255
+              ],
+              "count": 92
+            },
+            {
+              "rgba": [
+                70,
+                67,
+                67,
+                255
+              ],
+              "count": 70
+            },
+            {
+              "rgba": [
+                94,
+                102,
+                77,
+                255
+              ],
+              "count": 68
+            },
+            {
+              "rgba": [
+                65,
+                71,
+                51,
+                255
+              ],
+              "count": 66
+            },
+            {
+              "rgba": [
+                108,
+                108,
+                108,
+                255
+              ],
+              "count": 66
+            },
+            {
+              "rgba": [
+                61,
+                61,
+                61,
+                255
+              ],
+              "count": 30
+            }
+          ],
+          "url": "textures/duo_zhong_pao_she_yan_wu_dan_lu_se_fu_he_.png"
+        }
+      },
+      "face_axis_texels_per_block_top": [
+        [
+          17.78,
+          96
+        ],
+        [
+          18.46,
+          48
+        ],
+        [
+          17.14,
+          48
+        ],
+        [
+          3.72,
+          48
+        ],
+        [
+          10.58,
+          24
+        ],
+        [
+          5.25,
+          24
+        ]
+      ],
+      "degenerate_uv_axes": 0,
+      "sources": [
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\block\\h_2_multiplesmokelauncherleft.json",
+          "sha256": "0572a0b74a37865141e13e2e5846baa4b9168f570904f5d66fe8a88934957065"
+        },
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\h2duo_zhong_pao_she_yan_wu_dan_lu_se_zuo_.json",
+          "sha256": "36f1f1371ca82e2450f86554d2b722421520ea596f13aaa14e9b3cfafdbacec9"
+        }
+      ]
+    },
+    {
+      "id": "block/antiairmissilelauncherblock",
+      "label": "防空导弹发射器",
+      "elements": 167,
+      "zero_thickness_elements": 0,
+      "rotation_angles": {
+        "0": 93,
+        "45": 70,
+        "-45": 4
+      },
+      "textures": {
+        "#0": {
+          "width": 256,
+          "height": 256,
+          "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\fang_kong_dao_dan_fa_she_qi_.png",
+          "sha256": "96390960ce2164e1d1dcc4ebe89ba65fb81e7889407e6d3b6e0190cec4859f3d",
+          "alpha": [
+            0,
+            255
+          ],
+          "colors": 8,
+          "top_colors": [
+            {
+              "rgba": [
+                194,
+                194,
+                194,
+                255
+              ],
+              "count": 9514
+            },
+            {
+              "rgba": [
+                96,
+                96,
+                96,
+                255
+              ],
+              "count": 2452
+            },
+            {
+              "rgba": [
+                41,
+                41,
+                41,
+                255
+              ],
+              "count": 1984
+            },
+            {
+              "rgba": [
+                103,
+                103,
+                103,
+                255
+              ],
+              "count": 640
+            },
+            {
+              "rgba": [
+                116,
+                116,
+                116,
+                255
+              ],
+              "count": 408
+            },
+            {
+              "rgba": [
+                32,
+                32,
+                32,
+                255
+              ],
+              "count": 160
+            },
+            {
+              "rgba": [
+                174,
+                58,
+                58,
+                255
+              ],
+              "count": 62
+            },
+            {
+              "rgba": [
+                207,
+                143,
+                79,
+                255
+              ],
+              "count": 32
+            }
+          ],
+          "url": "textures/fang_kong_dao_dan_fa_she_qi_.png"
+        }
+      },
+      "face_axis_texels_per_block_top": [
+        [
+          16.0,
+          876
+        ],
+        [
+          14.05,
+          384
+        ],
+        [
+          80.0,
+          384
+        ],
+        [
+          12.88,
+          136
+        ],
+        [
+          14.55,
+          104
+        ],
+        [
+          15.45,
+          64
+        ]
+      ],
+      "degenerate_uv_axes": 0,
+      "sources": [
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\block\\antiairmissilelauncherblock.json",
+          "sha256": "9c13799b293755c8163ff08757f5f1edea522cebed3f0835b365f1b262a5e8a1"
+        },
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\fang_kong_dao_dan_fa_she_qi_.json",
+          "sha256": "699114096a1b70c280ff004830fdc20b3553284b6ab2d365140cba72b3eba77c"
+        }
+      ]
+    },
+    {
+      "id": "item/glidebombitem",
+      "label": "滑翔炸弹",
+      "elements": 16,
+      "zero_thickness_elements": 8,
+      "rotation_angles": {
+        "45": 13,
+        "0": 3
+      },
+      "textures": {
+        "#0": {
+          "width": 64,
+          "height": 64,
+          "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\hua_xiang_zha_dan_.png",
+          "sha256": "b7243e39d1aa3419b40464026666442cc0820700a3f4dcb404958a9a522333f2",
+          "alpha": [
+            0,
+            255
+          ],
+          "colors": 21,
+          "top_colors": [
+            {
+              "rgba": [
+                156,
+                160,
+                160,
+                255
+              ],
+              "count": 216
+            },
+            {
+              "rgba": [
+                46,
+                50,
+                35,
+                255
+              ],
+              "count": 176
+            },
+            {
+              "rgba": [
+                180,
+                186,
+                186,
+                255
+              ],
+              "count": 148
+            },
+            {
+              "rgba": [
+                51,
+                56,
+                38,
+                255
+              ],
+              "count": 114
+            },
+            {
+              "rgba": [
+                153,
+                156,
+                156,
+                255
+              ],
+              "count": 72
+            },
+            {
+              "rgba": [
+                129,
+                132,
+                132,
+                255
+              ],
+              "count": 64
+            },
+            {
+              "rgba": [
+                55,
+                60,
+                42,
+                255
+              ],
+              "count": 62
+            },
+            {
+              "rgba": [
+                139,
+                142,
+                142,
+                255
+              ],
+              "count": 60
+            }
+          ],
+          "url": "textures/hua_xiang_zha_dan_.png"
+        }
+      },
+      "face_axis_texels_per_block_top": [
+        [
+          16.0,
+          144
+        ],
+        [
+          17.78,
+          16
+        ]
+      ],
+      "degenerate_uv_axes": 0,
+      "sources": [
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\item\\glidebombitem.json",
+          "sha256": "bbd4c515688aaf63dd319b8ea995ff7b79879648ff4180074b831c3efe22a84d"
+        },
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\hua_xiang_zha_dan_.json",
+          "sha256": "4f45fe22fc5614b6169bfcc9566edf6d9763960a6f14cb0ec7ed1128253f005f"
+        }
+      ]
+    },
+    {
+      "id": "item/agmmissile_4",
+      "label": "攻顶导弹二型",
+      "elements": 50,
+      "zero_thickness_elements": 32,
+      "rotation_angles": {
+        "0": 10,
+        "-22.5": 2,
+        "22.5": 2,
+        "45": 28,
+        "-45": 8
+      },
+      "textures": {
+        "#0": {
+          "width": 128,
+          "height": 128,
+          "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\kong_dui_di_dao_dan_gong_ding_er_xing_.png",
+          "sha256": "f627db50e13293926aa1a4ccddc52109a27309ecd52a3fa15f80ca7520683ade",
+          "alpha": [
+            0,
+            255
+          ],
+          "colors": 25,
+          "top_colors": [
+            {
+              "rgba": [
+                232,
+                243,
+                243,
+                255
+              ],
+              "count": 1634
+            },
+            {
+              "rgba": [
+                37,
+                42,
+                42,
+                255
+              ],
+              "count": 760
+            },
+            {
+              "rgba": [
+                180,
+                189,
+                189,
+                255
+              ],
+              "count": 280
+            },
+            {
+              "rgba": [
+                142,
+                147,
+                147,
+                255
+              ],
+              "count": 272
+            },
+            {
+              "rgba": [
+                188,
+                196,
+                196,
+                255
+              ],
+              "count": 171
+            },
+            {
+              "rgba": [
+                33,
+                36,
+                36,
+                255
+              ],
+              "count": 128
+            },
+            {
+              "rgba": [
+                173,
+                177,
+                177,
+                255
+              ],
+              "count": 117
+            },
+            {
+              "rgba": [
+                37,
+                40,
+                40,
+                255
+              ],
+              "count": 84
+            }
+          ],
+          "url": "textures/kong_dui_di_dao_dan_gong_ding_er_xing_.png"
+        }
+      },
+      "face_axis_texels_per_block_top": [
+        [
+          16.0,
+          456
+        ],
+        [
+          11.43,
+          16
+        ]
+      ],
+      "degenerate_uv_axes": 0,
+      "sources": [
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\item\\agmmissile_4.json",
+          "sha256": "4b65171dae44460bfc936eeff9bda450f0749762cf2353259d82033794243135"
+        },
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\kong_dui_di_dao_dan_gong_ding_er_xing_.json",
+          "sha256": "b1e3ecec8293af5ccfc13ed45fdbc886434e888866e3a9acdde729baac09a8e8"
+        }
+      ]
+    },
+    {
+      "id": "item/bombitem",
+      "label": "普通航弹",
+      "elements": 17,
+      "zero_thickness_elements": 4,
+      "rotation_angles": {
+        "0": 13,
+        "45": 2,
+        "-45": 2
+      },
+      "textures": {
+        "#0": {
+          "width": 64,
+          "height": 64,
+          "source": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\textures\\block\\zhong_xing_hang_kong_zha_dan_1.png",
+          "sha256": "d895dda632256ea9ab6a8738cd74031e4e8d02e5cf59643b261baf7ab24837d7",
+          "alpha": [
+            0,
+            255
+          ],
+          "colors": 20,
+          "top_colors": [
+            {
+              "rgba": [
+                42,
+                46,
+                31,
+                255
+              ],
+              "count": 689
+            },
+            {
+              "rgba": [
+                40,
+                43,
+                29,
+                255
+              ],
+              "count": 192
+            },
+            {
+              "rgba": [
+                45,
+                50,
+                33,
+                255
+              ],
+              "count": 111
+            },
+            {
+              "rgba": [
+                49,
+                54,
+                36,
+                255
+              ],
+              "count": 104
+            },
+            {
+              "rgba": [
+                41,
+                46,
+                28,
+                255
+              ],
+              "count": 56
+            },
+            {
+              "rgba": [
+                45,
+                50,
+                32,
+                255
+              ],
+              "count": 56
+            },
+            {
+              "rgba": [
+                56,
+                61,
+                42,
+                255
+              ],
+              "count": 56
+            },
+            {
+              "rgba": [
+                140,
+                145,
+                37,
+                255
+              ],
+              "count": 52
+            }
+          ],
+          "url": "textures/zhong_xing_hang_kong_zha_dan_1.png"
+        }
+      },
+      "face_axis_texels_per_block_top": [
+        [
+          16.0,
+          176
+        ],
+        [
+          16.33,
+          4
+        ],
+        [
+          16.55,
+          4
+        ],
+        [
+          12.31,
+          4
+        ]
+      ],
+      "degenerate_uv_axes": 0,
+      "sources": [
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\item\\bombitem.json",
+          "sha256": "d10cf1817c1f54aca3a0c4e86dcf87f077a628ca2b7f442ab8206511c264c032"
+        },
+        {
+          "path": "D:\\5\\_tmp_mianbao_260\\assets\\mianbaos_modernwarfare\\models\\custom\\zhong_xing_hang_kong_zha_dan_1.json",
+          "sha256": "7d7d1870774ac3e8c0f5afe1554b50747bbdeb0fbef0371340ed2836a8755872"
+        }
+      ]
+    }
+  ],
+  "version_evidence": {
+    "path": "D:\\5\\_tmp_mianbao_260\\META-INF\\mods.toml",
+    "sha256": "1d3f7b8a89dad72229b9bff6d409e6e074b8d0bce034b6ac25382ce544b3f9de",
+    "declared_version": "2.6.0"
+  }
+}

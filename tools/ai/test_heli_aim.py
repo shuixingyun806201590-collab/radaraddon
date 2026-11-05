@@ -36,7 +36,8 @@ def main():
     else:policy=method(policy,'public static boolean legalHeliPlayer(')
     sense=read('ai/tac/HeliSense.java')
     sense='\n'.join(method(sense,h) for h in ['static java.util.List<GaTarget> campaign(', 'static GaTarget crew(', 'static GaTarget now('])
-    weapons=re.sub(r'(?m)^(package|import) .*;\s*','',read('ai/tac/HeliWeapons.java'))
+    # HA-2 tests AGM entry; HA-3's RK methods are exercised by test_air_strike_accuracy.
+    weapons='final class HeliWeapons {'+method(read('ai/tac/HeliWeapons.java'),'static boolean agm(')+'}'
     template=(ROOT/'tools/ai/heli-aim-tests/HeliEntryChecks.java.txt').read_text(encoding='utf-8-sig')
     template=simple(template.replace('/* POLICY */',policy).replace('/* SENSE */',sense).replace('/* WEAPONS */',weapons).replace('/* GUNLAY */',method(read('ai/tac/GaWeapons.java'),'static Vec3 gunLay(')).replace('/* AIMGUN */',method(read('ai/tac/HeliPilot.java'),'private void aimGun(')))
     with tempfile.TemporaryDirectory(prefix='heli-aim-') as folder:
@@ -54,9 +55,12 @@ def main():
         for cls in ['HeliEntryChecks','HeliAimChecks']:
             results.append(subprocess.run([str(jdk/'java.exe'),'-cp',folder+os.pathsep+cp,cls]+(['before'] if BEFORE else []),cwd=ROOT).returncode)
     # Shared weapon behaviours: exact baseline source hashes, not reimplemented assertions.
-    unchanged=['ai/AiNoseGun.java','ai/AiHeliAgmLegacy.java','ai/AiHeliGunLegacy.java','ai/tac/GaWeapons.java','ai/tac/GaSense.java','ai/tac/GaPlanner.java','ai/tac/HeliPlanner.java','MissileFlightProfiles.java','flight/FlightKernelWork.java','flight/MissileTuning.java']
+    unchanged=['ai/AiNoseGun.java','ai/AiHeliAgmLegacy.java','ai/AiHeliGunLegacy.java','ai/tac/GaSense.java','ai/tac/HeliPlanner.java','MissileFlightProfiles.java','flight/FlightKernelWork.java','flight/MissileTuning.java']
     for path in unchanged:
-        if read(path)!=read(path,True):raise AssertionError('shared path changed: '+path)
+        # 0.1.5 upstream aero profiles changed; this feature must preserve them exactly.
+        baseline = '698a09f9' if path == 'MissileFlightProfiles.java' else BASE
+        expected=subprocess.check_output(['git','show',f'{baseline}:src/main/java/com/yourname/radaraddon/{path}'],cwd=ROOT).decode('utf-8')
+        if read(path)!=expected:raise AssertionError('shared path changed: '+path)
     print('PASS shared weapon/core baseline unchanged',len(unchanged))
     pilot=read('ai/tac/HeliPilot.java',BEFORE)
     wiring='HeliWeapons.agm(' in pilot and 'gun.lay(lay)' in pilot and 'aimGun(ship, c)' in pilot and 'HeliSense.campaign(' in pilot

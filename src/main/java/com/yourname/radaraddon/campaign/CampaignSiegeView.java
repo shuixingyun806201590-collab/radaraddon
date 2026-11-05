@@ -50,6 +50,9 @@ public final class CampaignSiegeView {
             else if(s.formation!=0&&u.group==s.formation)code=FORMATION;
             else if(u.group==group){for(SiegeSlot slot:s.slots)if(u.id.equals(slot.unit))code=slot.type;if(code<0&&u.task.equals("REINFORCE")||code<0&&u.task.equals("ENGAGE"))code=ESCORT;}
             if(code<0||u.task.equals("RETURN"))continue;
+            // CZ-3 (user 11-05): real hulls only. A virtual unit (waiting on the physics budget, its spawn failing, or never spawning) drew an
+            // arrow and set off the voice to a point where nothing was; it shows up here the moment it is real (CampaignHerald says so in chat).
+            if(!u.live())continue;
             CompoundTag r=new CompoundTag();r.putInt("k",code);r.putLong("u",u.contact);CampaignUnit.vector(r,"p",u.pos);in.add(r); // u: the HUD announces each unit once
         }
         a.put("inbound",in);

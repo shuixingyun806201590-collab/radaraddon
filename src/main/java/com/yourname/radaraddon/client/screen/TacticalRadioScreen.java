@@ -280,7 +280,7 @@ public class TacticalRadioScreen extends Screen {
             RadioCallSnap c = RadioNetClient.calls.get(idx);
             int ly = y + i * INBOX_H;
             boolean sel = c.id == selectedCallId;
-            int col = c.status == RadioCallSnap.ACKED ? RadarWorkstationUi.MIL_MUTED : RadarWorkstationUi.MIL_AMBER;
+            int col = c.status == RadioCallSnap.ACKED || c.closed() ? RadarWorkstationUi.MIL_MUTED : RadarWorkstationUi.MIL_AMBER;
             int rail = switch (c.mission) {
                 case RadioCallSnap.AIR -> RadioNatoSymbology.COL_FRIEND;
                 case RadioCallSnap.SPOT -> RadarWorkstationUi.MIL_AMBER;
@@ -311,6 +311,8 @@ public class TacticalRadioScreen extends Screen {
                 drawChip(g, sideX + 120, ly + 64, "ROGER");
                 drawChip(g, sideX + 10, ly + 76, "UNABLE");
                 drawChip(g, sideX + 60, ly + 76, "SAY AGAIN");
+                String close = closeChip(c);
+                if (close != null) drawChip(g, sideX + 122, ly + 76, close);
             }
         }
         if (RadioNetClient.calls.isEmpty()) {
@@ -344,6 +346,18 @@ public class TacticalRadioScreen extends Screen {
     private boolean clickChip(double mx, double my, int x, int y, String t) {
         int tw = this.font.width(t);
         return mx >= x - 2 && mx <= x + tw + 2 && my >= y - 1 && my <= y + 9;
+    }
+
+    /** D7：收件站看到"完成"，发起人看到"撤销"；已结束的不显示。服务端另行校验权限。 */
+    private String closeChip(RadioCallSnap c) {
+        if (c == null || c.closed() || c.joint != null) return null;
+        if (radio.equals(c.toRadio)) return "完成";
+        return isMine(c) ? "撤销" : null;
+    }
+
+    private static boolean isMine(RadioCallSnap c) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        return mc.player != null && c != null && mc.player.getUUID().equals(c.from);
     }
 
     private void jumpTo(double wx, double wz) {
@@ -451,6 +465,13 @@ public class TacticalRadioScreen extends Screen {
                 }
                 if (clickChip(mouseX, mouseY, sideX + 60, ly + 76, "SAY AGAIN")) {
                     RadarAddonNetwork.sendToServer(RadioNetActionPacket.ack(radio, c.id, "say"));
+                    return true;
+                }
+                String close = closeChip(c);
+                if (close != null && clickChip(mouseX, mouseY, sideX + 122, ly + 76, close)) {
+                    com.yourname.radaraddon.network.RadioNetChannel.sendToServer("完成".equals(close)
+                            ? com.yourname.radaraddon.network.RadioNetOpPacket.complete(radio, c.id)
+                            : com.yourname.radaraddon.network.RadioNetOpPacket.cancel(radio, c.id));
                     return true;
                 }
             }

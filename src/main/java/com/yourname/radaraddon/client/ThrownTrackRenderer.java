@@ -58,8 +58,10 @@ public class ThrownTrackRenderer extends GeoEntityRenderer<ThrownTrackEntity> {
 			bone.setRotX(-e.linkPitch(k));
 			bone.setHidden(false);
 			int light = LevelRenderer.getLightColor(e.level(), BlockPos.containing(e.linkPos(k).add(0, 0.3, 0)));
+			// TR-6 H R1 ③ 甩出来之前在履带上受损的板照样暗
+			float s = TrackRenderer.shade(e.linkHp(k));
 			super.renderRecursively(poseStack, e, bone, renderType, bufferSource, buffer, isReRender, partialTick, light,
-					packedOverlay, red, green, blue, alpha);
+					packedOverlay, red * s, green * s, blue * s, alpha);
 		}
 		bone.setPosX(0f);
 		bone.setPosY(0f);

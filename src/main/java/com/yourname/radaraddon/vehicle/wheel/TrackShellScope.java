@@ -17,6 +17,8 @@ import net.minecraft.world.phys.Vec3;
  *   <li>这一排履带完好 → 方块不拆；穿甲弹按 {@link TrackArmor#hit} 扣耐久（同一发同一格只扣一次），非穿甲不伤；</li>
  *   <li>这一排已经断带 / 甩掉 → 照常拆（用户：先打断履带，再被打中才能摧毁这一格）。</li>
  * </ul>
+ * WD-1：车轮 / 汽车轮胎 / 起落架机轮格并列按 {@link WheelArmor#protects} 分流（{@link #wheelBlocks}）：轮子还在 → 不拆、穿甲扣车轮耐久；
+ * 轮子早已打飞（只剩支柱）→ 照常拆。
  */
 public final class TrackShellScope {
 	private static Entity current;
@@ -66,6 +68,7 @@ public final class TrackShellScope {
 			return false;
 		}
 		BlockState cur = level.getBlockState(pos);
+		if (WheelArmor.isWheelBlock(cur)) return wheelBlocks(level, pos, next, p);
 		if (!TrackArmor.isTrack(cur) || TrackArmor.isTrack(next)) return false;
 		BlockEntity be = level.getBlockEntity(pos);
 		if (!(be instanceof TrackBlockEntity t)) return false;
@@ -83,7 +86,23 @@ public final class TrackShellScope {
 		lastKey = key;
 		boolean big = !p.getClass().getName().toLowerCase(java.util.Locale.ROOT).contains("autocannon");
 		int round = TrackArmor.roundOf(p, big);
-		if (round >= 0) TrackArmor.hit(level, pos, p.position(), round, !big && TrackArmor.fast(p));
+		if (round >= 0) TrackArmor.hit(level, pos, p.position(), round, !big && TrackArmor.fast(p), p.getDeltaMovement().scale(20.0));
+		return true;
+	}
+
+	/**
+	 * WD-1 车轮 / 汽车轮胎 / 起落架机轮格（顺序照履带）：同一发还在同一格上 → 照样护住；不受保护（轮子早已打飞、只剩支柱）→ 照常拆；
+	 * 受保护 → 穿甲弹按 {@link WheelArmor#hit} 打一次（同一发同一格只一次），方块不拆。
+	 */
+	private static boolean wheelBlocks(Level level, BlockPos pos, BlockState next, Entity p) {
+		if (WheelArmor.isWheelBlock(next)) return false;
+		long key = 31L * p.getId() + pos.asLong();
+		if (key == lastKey) return true;
+		if (!WheelArmor.protects(level, pos)) return false;
+		lastKey = key;
+		boolean big = !p.getClass().getName().toLowerCase(java.util.Locale.ROOT).contains("autocannon");
+		int round = TrackArmor.roundOf(p, big);
+		if (round >= 0) WheelArmor.hit(level, pos, p.position(), round, !big && TrackArmor.fast(p), p.getDeltaMovement().scale(20.0));
 		return true;
 	}
 }

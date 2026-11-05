@@ -36,7 +36,7 @@ import com.yourname.radaraddon.bread.procedures.McreatorArrow;
 public class CloseMissile1rackgoProcedure {
 	public static boolean execute(LevelAccessor world, double x, double y, double z) {
 		AamRackSettings.Data cfg = com.yourname.radaraddon.aam.RackTune.read(world, BlockPos.containing(x, y, z));
-		RackLaunchSpawn launch = RackVsLaunch.resolve(world, x, y, z, 2.6, -1.0,
+		RackLaunchSpawn launch = RackVsLaunch.resolveSeat(world, x, y, z,
 				AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()));
 		Vec3 seeker = RackVsLaunch.seekerBoresight(world, x, y, z);
 		double fromX = launch.x();
@@ -70,7 +70,7 @@ public class CloseMissile1rackgoProcedure {
 			// 弹道略下抛；光轴/视场锁挂架前向（不低头）
 			_entityToSpawn.shoot(launch.dx(), launch.dy(), launch.dz(), 2, 0);
 			com.yourname.radaraddon.AamDropSafe.setLaunchDir(_entityToSpawn, seeker);
-			com.yourname.radaraddon.AamDropSafe.markFromRack(_entityToSpawn, (Level) world, rackPos, seeker);
+			com.yourname.radaraddon.AamDropSafe.markFromRackSeat(_entityToSpawn, (Level) world, rackPos, seeker);
 			boolean inserted = false;
 			try {
 				inserted = projectileLevel.addFreshEntity(_entityToSpawn) && !_entityToSpawn.isRemoved();

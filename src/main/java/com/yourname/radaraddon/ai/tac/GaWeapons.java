@@ -176,7 +176,7 @@ final class GaWeapons {
 	}
 
 	/** Outside the hull beside the nose, side -1 / +1 a wing. */
-	private static Vec3 muzzle(ServerLevel sl, Object ship, Vec3 own, Vec3 n, int side) {
+	static Vec3 muzzle(ServerLevel sl, Object ship, Vec3 own, Vec3 n, int side) {
 		double along = 10.0;
 		AABB box = VS2ReflectionHelper.getShipAABB(ship);
 		if (box != null) along = Math.abs(n.x) * box.getXsize() * 0.5 + Math.abs(n.y) * box.getYsize() * 0.5 + Math.abs(n.z) * box.getZsize() * 0.5 + 6.0;
@@ -197,8 +197,8 @@ final class GaWeapons {
 		BlockPos brain = TacSense.brainPos(ship);
 		Vec3 center = VS2ReflectionHelper.getShipPos(ship);
 		if (brain == null || center == null || aim == null) return null;
-		AABB box = VS2ReflectionHelper.getShipAABB(ship);
-		Vec3 at = new Vec3(center.x, (box == null ? center.y - 4 : box.minY) - 2.0, center.z);
+		Vec3 at = bombOrigin(ship, null, 0);
+		if (at == null) return null;
 		try {
 			Projectile bomb = McreatorArrow.of(new Jdam2TansheEntity(MianbaosModernwarfareModEntities.JDAM_2_TANSHE.get(), sl), 20, 5);
 			bomb.setPos(at.x, at.y, at.z);
@@ -216,6 +216,17 @@ final class GaWeapons {
 		}
 	}
 
+	/** The same physical point used below for virtual high-drag/JDAM drops. */
+	static Vec3 bombOrigin(Object ship, Vec3 nose, int side) {
+		Vec3 center = VsPhysics.worldPos(ship);
+		if (center == null) return null;
+		Vec3 right = nose == null ? Vec3.ZERO : new Vec3(-nose.z, 0, nose.x);
+		right = right.lengthSqr() < 1e-6 ? new Vec3(1,0,0) : right.normalize();
+		AABB box = VS2ReflectionHelper.getShipAABB(ship);
+		Vec3 at = center.add(right.scale(WING_OFF * side));
+		return new Vec3(at.x, (box == null ? center.y - 4 : box.minY) - 2, at.z);
+	}
+
 	/**
 	 * One virtual high-drag bomb (GA-6): the high-resistance bomb entity (its own blast, BombAero flies it as BombDrag.HIGH), from under
 	 * the wing, side -1 / +1 = left / right WING_OFF m off the centre line, with our velocity (RackVsLaunch.tagBombDrop without a rack).
@@ -224,11 +235,8 @@ final class GaWeapons {
 		BlockPos brain = TacSense.brainPos(ship);
 		Vec3 center = VS2ReflectionHelper.getShipPos(ship);
 		if (brain == null || center == null) return false;
-		Vec3 right = nose == null ? null : new Vec3(-nose.z, 0, nose.x);
-		right = right == null || right.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : right.normalize();
-		AABB box = VS2ReflectionHelper.getShipAABB(ship);
-		Vec3 at = center.add(right.scale(WING_OFF * side));
-		at = new Vec3(at.x, (box == null ? center.y - 4 : box.minY) - 2.0, at.z);
+		Vec3 at = bombOrigin(ship, nose, side);
+		if (at == null) return false;
 		try {
 			Projectile bomb = McreatorArrow.of(new HighresistancebombtansheEntity(MianbaosModernwarfareModEntities.HIGHRESISTANCEBOMBTANSHE.get(), sl), 20, 5);
 			bomb.setPos(at.x, at.y, at.z);
@@ -289,7 +297,7 @@ final class GaWeapons {
 		return dir != null && podRocket(sl, ship, at, dir, side);
 	}
 
-	private static boolean podRocket(ServerLevel sl, Object ship, Vec3 at, Vec3 dir, int side) {
+	static boolean podRocket(ServerLevel sl, Object ship, Vec3 at, Vec3 dir, int side) {
 		RocketstanshewuEntity r = new RocketstanshewuEntity(MianbaosModernwarfareModEntities.ROCKETSTANSHEWU.get(), sl);
 		r.setBaseDamage(16);
 		r.setKnockback(4);

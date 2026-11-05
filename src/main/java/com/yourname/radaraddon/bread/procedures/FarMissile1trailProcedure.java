@@ -64,8 +64,10 @@ public class FarMissile1trailProcedure {
 			Vec3 boost = immediatesourceentity.getDeltaMovement();
 			double sp = boost.length();
 			if (sp > 1.0e-6 && sp < 5.0 * com.yourname.radaraddon.flight.MissileTuning.get(immediatesourceentity).speed()) {
-				double mul = Math.min(com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(6, 0.1)), 5.0 * com.yourname.radaraddon.flight.MissileTuning.get(immediatesourceentity).speed() / sp);
-				com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity, boost.scale(mul));
+				double base = com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(6, 0.1));
+				double cap = 5.0 * com.yourname.radaraddon.flight.MissileTuning.get(immediatesourceentity).speed() / sp;
+				com.yourname.radaraddon.munition.ServerVel.set(immediatesourceentity,
+						com.yourname.radaraddon.AamDropSafe.motorBoost(immediatesourceentity, boost, base, cap));
 			}
 		}
 		// 远程空空（ARH）：无火控锁目标则直飞，禁止锥内搜舰。

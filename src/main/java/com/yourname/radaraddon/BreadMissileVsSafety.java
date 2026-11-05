@@ -41,6 +41,14 @@ public final class BreadMissileVsSafety {
 	public static final String NBT_SPAWN_X = "radaraddon_spawn_x";
 	public static final String NBT_SPAWN_Y = "radaraddon_spawn_y";
 	public static final String NBT_SPAWN_Z = "radaraddon_spawn_z";
+	/** First launch-context call came after the round had already flown: its position is no launch point. */
+	public static final String NBT_CTX_LATE = "radaraddon_ctx_late";
+	/** A first call this many ticks after spawn is "late" (the launch chain itself stamps at tick 0-1). */
+	public static final int CTX_LATE_TICKS = 3;
+
+	static boolean lateFirstContext(int tickCount) {
+		return tickCount > CTX_LATE_TICKS;
+	}
 	public static final String NBT_INERTIA = "radaraddon_vs_inertia";
 	/** 发射瞬间本舰世界速度（格/tick），空空极速上限叠这一项。 */
 	public static final String NBT_VS_SPD = "radaraddon_vs_spd";
@@ -58,7 +66,7 @@ public final class BreadMissileVsSafety {
 	/** 无论武装与否，前若干 tick 一律忽略对本舰撞击（防追尾） */
 	public static final int LAUNCH_SHIP_IGNORE_TICKS = 60;
 	/** 出膛穿模只给离开体素的短窗口。60 tick 无碰撞会穿墙、无重力，看起来下落极慢。 */
-	public static final int EJECT_NOCLIP_TICKS = 8;
+	public static final int EJECT_NOCLIP_TICKS = com.yourname.radaraddon.munition.BombReleaseKinematics.NOCLIP_TICKS;
 	/** 单位方向水平分量低于此值视为近垂直：yaw 限速跟，避免 atan2 噪声抽动。约 70° 俯仰。 */
 	public static final double STEEP_HORIZ = 0.35;
 	/** 再陡则 xz atan2 无意义，保持当前 yaw。约 85°。 */
@@ -67,10 +75,18 @@ public final class BreadMissileVsSafety {
 	public static final float STEEP_YAW_STEP = 12.0F;
 	/** 陡升时单 tick yaw 跳过此值当噪声，不跟。 */
 	public static final float STEEP_YAW_REJECT = 50.0F;
-	private static final double ARROW_GRAVITY = 0.05;
+	private static final double ARROW_GRAVITY = com.yourname.radaraddon.munition.BombReleaseKinematics.NOCLIP_GRAVITY;
 	private static final String NBT_NOCLIP = "radaraddon_launch_noclip";
 	public static final String NBT_AABB_PASS_UNTIL = "radaraddon_aabb_pass_until";
 	public static final String NBT_AABB_SHIP = "radaraddon_aabb_ship";
+	/** RLV-2: rack / muzzle block the round was launched from (BlockPos.asLong). New key; written once. */
+	public static final String NBT_RACK_BLOCK = "radaraddon_rack_block";
+	/** RLV-2: per-tick cache of the hull clearance probe (game time, result). */
+	private static final String NBT_CLEAR_T = "radaraddon_clear_t";
+	private static final String NBT_CLEAR_V = "radaraddon_clear_v";
+	/** TC-2 rule 4 (new transient keys): last seat distance in the launch ship's frame, and this tick's hold answer. */
+	private static final String NBT_SEAT_D = "radaraddon_seat_d";
+	private static final String NBT_HOLD_V = "radaraddon_hold_v";
 	private static final Map<UUID, ResourceKey<Level>> LAUNCH_NOCLIP = new ConcurrentHashMap<>();
 	/** 客户端无 launch_ship 同步：出膛期间本地 noclip，避免 VS 碰撞在本机改方块。 */
 	private static final Map<UUID, Entity> CLIENT_NOCLIP = new ConcurrentHashMap<>();
@@ -83,12 +99,18 @@ public final class BreadMissileVsSafety {
 		if (entity == null || entity.level() == null) return;
 		com.yourname.radaraddon.wingman.WingmanContactRegistry.stampActiveLaunch(entity);
 		CompoundTag nbt = entity.getPersistentData();
-		if (!nbt.contains(NBT_SPAWN_X)) {
+		boolean first = !nbt.contains(NBT_SPAWN_X);
+		if (first) {
 			nbt.putDouble(NBT_SPAWN_X, entity.getX());
 			nbt.putDouble(NBT_SPAWN_Y, entity.getY());
 			nbt.putDouble(NBT_SPAWN_Z, entity.getZ());
+			if (lateFirstContext(entity.tickCount)) nbt.putBoolean(NBT_CTX_LATE, true);
 		}
-        if (nbt.getLong(NBT_LAUNCH_SHIP) == 0L) {
+		// The launch ship is inferred from the round's position once, while it is still at the launcher. Re-inferring
+		// whenever it is 0 stamped the TARGET as the launch ship once the round stood in the target's shipyard (an
+		// AbstractArrow hit moves it there), and isOwnShipBlast then cancelled the hit (logs 11-01: 65 blasts, "hits on AI
+		// ships break nothing"). A ground launch stays 0 for good.
+		if (first && !nbt.getBoolean(NBT_CTX_LATE) && nbt.getLong(NBT_LAUNCH_SHIP) == 0L) {
 			Object ship = VS2ReflectionHelper.getShipManagingPos(entity.level(), BlockPos.containing(entity.position()));
 			long id = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
 			if (id != 0L) nbt.putLong(NBT_LAUNCH_SHIP, id);
@@ -112,6 +134,9 @@ public final class BreadMissileVsSafety {
 		if (entity == null || entity.level().isClientSide()) return;
 		rememberLaunchContext(entity);
 		if (rackOrMuzzle == null || !(entity.level() instanceof ServerLevel sl)) return;
+		if (!entity.getPersistentData().contains(NBT_RACK_BLOCK)) {
+			entity.getPersistentData().putLong(NBT_RACK_BLOCK, rackOrMuzzle.asLong());
+		}
 		if (com.yourname.radaraddon.wingman.WingmanContactRegistry.isWingmanId(
 				entity.getPersistentData().getLong(NBT_LAUNCH_SHIP))) {
 			return;
@@ -130,8 +155,16 @@ public final class BreadMissileVsSafety {
 	 */
 	public static boolean skipLaunchHit(Entity projectile, HitResult hit) {
 		if (!shouldIgnoreImpact(projectile, hit) && !isOwnShipHit(projectile, hit)) return false;
+		noteIgnoredHit(projectile, hit);
 		unstickLaunchCollision(projectile);
 		return true;
+	}
+
+	/** TC-2 rule 5: one throttled line per ignored hit kind (own hull = rule 1, anything else = launch / fuse guards). */
+	public static void noteIgnoredHit(Entity projectile, HitResult hit) {
+		if (projectile == null || hit == null || projectile.level().isClientSide()) return;
+		com.yourname.radaraddon.destruction.TerminalDiag.declined(projectile,
+				isOwnShipHit(projectile, hit) ? "ignore_hit:own_hull" : "ignore_hit:launch_guard", hit.getLocation());
 	}
 
 	/** 取消撞击后清 inGround / 开 noclip，客户端也要做，否则 VS 会在本机改方块。 */
@@ -202,7 +235,10 @@ public final class BreadMissileVsSafety {
 				continue;
 			}
 			rememberLaunchContext(ent);
-			boolean keep = wantsLaunchNoclip(ent);
+			// RLV-4: the client has no launch ship, so wantsLaunchNoclip ends at 8 ticks while the server may still hold
+			// (holdForHullClearance). The client arrow then hit the hull locally: inGround -> dud (no exhaust) during
+			// freefall or discard (the round vanished) after ignition. Hold here too while any ship voxel is near.
+			boolean keep = wantsLaunchNoclip(ent) || clientHullHold(ent);
 			if (ent instanceof AbstractArrow arrow) {
 				if (keep) {
 					clearInGround(arrow);
@@ -210,9 +246,9 @@ public final class BreadMissileVsSafety {
 					ent.hasImpulse = true;
 					applyNoclipGravity(arrow);
 				} else {
+					// No snapOldTransform here (RLV-4): on the client it froze the round for one tick (xo = x).
 					if (arrow.isNoPhysics()) {
 						arrow.setNoPhysics(false);
-						snapOldTransform(ent);
 					}
 					ent.getPersistentData().remove(NBT_NOCLIP);
 					it.remove();
@@ -295,13 +331,13 @@ public final class BreadMissileVsSafety {
 	public static int armingTicks(Entity entity) {
 		if (entity == null) return ARMING_TICKS;
 		var nbt = entity.getPersistentData();
-		if (nbt.contains(NBT_ARM_TICKS)) {
-			return net.minecraft.util.Mth.clamp(nbt.getInt(NBT_ARM_TICKS), 0, com.yourname.radaraddon.aam.AamRackSettings.FUSE_MAX);
-		}
-		if (isPodRocket(entity)) {
-			return com.yourname.radaraddon.aam.AamRackSettings.ROCKET_FUSE_DEFAULT;
-		}
-		return ARMING_TICKS;
+		// Named AAM / air-defence rounds arm after MunitionArmingRule.AIR_DEFENSE_TICKS, not 25 (user 11-02: close R-37M
+		// hits refused unarmed, no damage). A stamped fuse still wins; own-ship guards are separate and unchanged.
+		var fleet = com.yourname.radaraddon.fleet.FleetRound.of(entity);
+		return MunitionArmingRule.ticks(nbt.contains(NBT_ARM_TICKS) ? Math.max(0, nbt.getInt(NBT_ARM_TICKS)) : -1,
+				com.yourname.radaraddon.aam.AamRackSettings.FUSE_MAX,
+				isPodRocket(entity) ? com.yourname.radaraddon.aam.AamRackSettings.ROCKET_FUSE_DEFAULT : -1,
+				fleet != null && fleet.airDefense());
 	}
 
 	public static void stampPodRocketFuse(Entity entity, Level level, BlockPos rack) {
@@ -448,6 +484,12 @@ public final class BreadMissileVsSafety {
 		rememberLaunchContext(entity);
 		if (!immediate && entity.tickCount < 1 && entity.getDeltaMovement().lengthSqr() < 1.0e-10) return;
 
+		Vec3 shipVelMps = platformVelocityMps(entity);
+		applyLaunchInertiaWith(entity, nbt, shipVelMps, barrelBoost);
+	}
+
+	/** Launch platform's world velocity at the round (blocks/s): wingman, VS ship point velocity, or cached ship. */
+	private static Vec3 platformVelocityMps(Entity entity) {
 		Vec3 shipVelMps = Vec3.ZERO;
 		boolean fromWingman = false;
 		long launch = launchShipId(entity);
@@ -477,7 +519,52 @@ public final class BreadMissileVsSafety {
 				if (cached.isPresent()) shipVelMps = cached.get().vel();
 			}
 		}
+		return shipVelMps == null ? Vec3.ZERO : shipVelMps;
+	}
 
+	/** RLV-3: this round was cold-ejected (no rail boost); AamDropSafe uses it for the freefall drag and ignition. */
+	public static final String NBT_COLD_EJECT = "radaraddon_cold_eject";
+	/** RLV-6: slide speed along the rack axis given at release (b/t); the client draws it (RackReleasePacket). */
+	public static final String NBT_COLD_SLIDE = "radaraddon_cold_slide";
+
+	/**
+	 * RLV-3 cold eject (rack AAMs, called instead of {@link #applyLaunchInertiaNow} before {@code addFreshEntity}): from a
+	 * platform at {@link ColdEject#MIN_PLATFORM_BPT} or more the round keeps the platform's point velocity plus
+	 * {@link ColdEject#EJECT_BPT} along {@code downWorld}, with no rail speed, barrel boost or 0.55-block jump. Slower /
+	 * ground platforms keep the rail launch. Returns true when ejected.
+	 */
+	public static boolean applyColdEjectNow(Entity entity, @Nullable Vec3 axis, @Nullable Vec3 downWorld,
+			boolean pathBlocked) {
+		if (entity == null || entity.level().isClientSide() || !isRadaraddonEntity(entity)) return false;
+		CompoundTag nbt = entity.getPersistentData();
+		if (nbt.getBoolean(NBT_INERTIA)) return nbt.getBoolean(NBT_COLD_EJECT);
+		rememberLaunchContext(entity);
+		Vec3 shipVelMps = platformVelocityMps(entity);
+		Vec3 add = shipVelMps.scale(1.0 / 20.0);
+		Vec3 down = downWorld == null || downWorld.lengthSqr() < 1.0e-10 ? new Vec3(0.0, -1.0, 0.0) : downWorld.normalize();
+		if (!ColdEject.allowed(-down.y, pathBlocked) || axis == null || axis.lengthSqr() < 1.0e-8) {
+			applyLaunchInertiaWith(entity, nbt, shipVelMps, true);
+			return false;
+		}
+		Vec3 ax = axis.normalize();
+		double slide = ColdEject.slideBpt(add.dot(ax));
+		double[] v = ColdEject.releaseVelocity(add.x, add.y, add.z, down.x, down.y, down.z, ax.x, ax.y, ax.z, slide);
+		nbt.putDouble(NBT_COLD_SLIDE, slide);
+		nbt.putDouble(NBT_VS_SPD, add.length());
+		entity.setDeltaMovement(v[0], v[1], v[2]);
+		entity.hasImpulse = true;
+		Vec3 n = axis.normalize();
+		nbt.putDouble(NBT_MUZZLE_DX, n.x);
+		nbt.putDouble(NBT_MUZZLE_DY, n.y);
+		nbt.putDouble(NBT_MUZZLE_DZ, n.z);
+		nbt.putBoolean(NBT_INERTIA, true);
+		nbt.putBoolean(NBT_COLD_EJECT, true);
+		alignLookToDir(entity, n, true);
+		snapOldTransform(entity);
+		return true;
+	}
+
+	private static void applyLaunchInertiaWith(Entity entity, CompoundTag nbt, Vec3 shipVelMps, boolean barrelBoost) {
 		// 块/秒 → 块/tick
 		Vec3 add = shipVelMps.scale(1.0 / 20.0);
 		nbt.putDouble(NBT_VS_SPD, add.length());
@@ -602,12 +689,108 @@ public final class BreadMissileVsSafety {
 			int window = fuse <= 0 ? 2 : Math.min(EJECT_NOCLIP_TICKS, Math.max(2, fuse));
 			return entity.tickCount < window || occupyingLaunchShip(entity);
 		}
-		if (entity.tickCount < EJECT_NOCLIP_TICKS || occupyingLaunchShip(entity)) return true;
+		// TC-2 rule 4: a rack missile with a launch ship ends its noclip by separation (clear AND moving away from its seat
+		// in the hull's frame), not after a fixed tick count; bombs and ground launches keep the plain window.
+		boolean separates = separationHold(entity);
+		if ((entity.tickCount < EJECT_NOCLIP_TICKS && !separates) || occupyingLaunchShip(entity)) return true;
+		if (holdForHullClearance(entity)) return true;
 		if (entity instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity
 				&& entity.tickCount < com.yourname.radaraddon.ordnance.OrdinanceBallisticFlight.airborneSafeTicks(entity)) {
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * RLV-2: a rack round (spawned at its seat, inside its own pylon) keeps noclip after {@link #EJECT_NOCLIP_TICKS}
+	 * until no launch-ship voxel is within {@link LaunchClearance#RADIUS} of its body (one body length ahead/behind
+	 * along its velocity), against the hull pose of THIS tick plus a sweep for the physics thread's lead. Capped at
+	 * {@link LaunchClearance#MAX_HOLD_TICKS}. Ground launches (no ship) and non-rack rounds keep the old window.
+	 * Server only: the client has no launch ship (its noclip ends at the plain window, as before).
+	 */
+	static boolean holdForHullClearance(Entity entity) {
+		if (entity == null || !(entity.level() instanceof ServerLevel sl)) return false;
+		CompoundTag nbt = entity.getPersistentData();
+		if (!nbt.contains(NBT_RACK_BLOCK)) return false;
+		// Rack missiles only (RLV-2 scope; TV / ATGM rack rounds are not in AamDropSafe's cold-launch list). Bombs also carry NBT_RACK_BLOCK (BombDropSafe stamps the rack) but keep the fixed
+		// EJECT_NOCLIP_TICKS window: the NB-1 bombsight predicts their fall with exactly that window, and the noclip tick
+		// (applyNoclipGravity + nudgeOffLaunchHull) is not the arrow tick, so a longer, hull-dependent window moves the impact.
+		if (BombDropSafe.isDropTagged(entity)) return false;
+		long launch = launchShipId(entity);
+		if (launch == 0L || com.yourname.radaraddon.wingman.WingmanContactRegistry.isWingmanId(launch)) return false;
+		long now = sl.getGameTime();
+		if (nbt.contains(NBT_CLEAR_T) && nbt.getLong(NBT_CLEAR_T) == now) {
+			return nbt.getBoolean(NBT_HOLD_V);
+		}
+		boolean clear = entity.tickCount >= LaunchClearance.MAX_HOLD_TICKS || hullClear(sl, entity, launch);
+		// TC-2 rule 4: distance from the rack seat in the launch ship's own frame (the rack block lives in its shipyard),
+		// measured every tick from launch; the hold ends once the round is clear AND that distance grows.
+		double prev = nbt.contains(NBT_SEAT_D) ? nbt.getDouble(NBT_SEAT_D) : Double.NaN;
+		double seat = seatDistance(sl, entity, launch, BlockPos.of(nbt.getLong(NBT_RACK_BLOCK)));
+		if (Double.isFinite(seat)) nbt.putDouble(NBT_SEAT_D, seat); else nbt.remove(NBT_SEAT_D);
+		// A rack that is not on the launch ship (no seat in its frame) keeps the old clearance-only rule.
+		boolean hold = Double.isFinite(seat) || Double.isFinite(prev)
+				? LaunchClearance.holdNoclip(entity.tickCount, true, clear, prev, seat)
+				: LaunchClearance.holdNoclip(entity.tickCount, true, clear);
+		nbt.putLong(NBT_CLEAR_T, now);
+		nbt.putBoolean(NBT_CLEAR_V, clear);
+		nbt.putBoolean(NBT_HOLD_V, hold);
+		return hold;
+	}
+
+	/** TC-2 rule 4: does this round end its launch noclip by separation (rack missile with a launch ship)? */
+	static boolean separationHold(Entity entity) {
+		if (entity == null || !(entity.level() instanceof ServerLevel)) return false;
+		CompoundTag nbt = entity.getPersistentData();
+		if (!nbt.contains(NBT_RACK_BLOCK) || BombDropSafe.isDropTagged(entity)) return false;
+		long launch = launchShipId(entity);
+		return launch != 0L && !com.yourname.radaraddon.wingman.WingmanContactRegistry.isWingmanId(launch);
+	}
+
+	/** Distance from the rack seat in the launch ship's frame, or NaN when the rack is not on that ship. */
+	private static double seatDistance(ServerLevel sl, Entity entity, long launch, BlockPos rack) {
+		Object ship = VS2ReflectionHelper.getShipById(sl, launch);
+		if (ship == null) return Double.NaN;
+		Object rackShip = VS2ReflectionHelper.getShipManagingPos(sl, rack);
+		if (rackShip == null || VS2ReflectionHelper.getShipId(rackShip) != launch) return Double.NaN;
+		Vec3 local = com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(ship, entity.position(), false);
+		return local == null ? Double.NaN : local.distanceTo(Vec3.atCenterOf(rack));
+	}
+
+	private static boolean hullClear(ServerLevel sl, Entity entity, long launch) {
+		Vec3 p = entity.position();
+		Vec3 v = entity.getDeltaMovement();
+		// Unpowered rounds fall (noclip adds ARROW_GRAVITY itself); a motor's push is not predicted.
+		double g = entity.isNoGravity() ? 0.0 : -ARROW_GRAVITY;
+		double[] seg = LaunchClearance.segments(p.x, p.y, p.z, v.x, v.y, v.z, 0.0, g, 0.0,
+				com.yourname.radaraddon.vs2.ShipVoxelNear.motion(sl, launch));
+		return !com.yourname.radaraddon.vs2.ShipVoxelNear.any(sl, launch, seg, LaunchClearance.RADIUS);
+	}
+
+	/**
+	 * RLV-4 client mirror of {@link #holdForHullClearance}: the client does not know the launch ship, so it holds while
+	 * ANY loaded ship has a voxel within {@link LaunchClearance#RADIUS} of the round's body / short look-ahead.
+	 */
+	static boolean clientHullHold(Entity entity) {
+		if (entity == null || !entity.level().isClientSide() || entity.tickCount >= LaunchClearance.MAX_HOLD_TICKS) {
+			return false;
+		}
+		if (entity.tickCount < EJECT_NOCLIP_TICKS) return true;
+		Vec3 p = entity.position();
+		Vec3 v = entity.getDeltaMovement();
+		double g = entity.isNoGravity() ? 0.0 : -ARROW_GRAVITY;
+		return com.yourname.radaraddon.vs2.ShipVoxelNear.anyShipNearClient(entity.level(), p, v, g, LaunchClearance.RADIUS);
+	}
+
+	/** RLV-2 2c: a ground rack (no launch ship) does not hit the block it was launched from. */
+	public static boolean hitsOwnRackBlock(Entity projectile, HitResult hit) {
+		if (projectile == null || hit == null || hit.getType() != HitResult.Type.BLOCK
+				|| !(hit instanceof BlockHitResult bhr)) {
+			return false;
+		}
+		CompoundTag nbt = projectile.getPersistentData();
+		if (!nbt.contains(NBT_RACK_BLOCK) || launchShipId(projectile) != 0L) return false;
+		return bhr.getBlockPos().asLong() == nbt.getLong(NBT_RACK_BLOCK);
 	}
 
 	public static boolean isVlsLike(Entity entity) {
@@ -794,7 +977,9 @@ public final class BreadMissileVsSafety {
 
 	/** 还嵌在发射舰体素里时沿相对速度再推一把，低 TPS 时船体物理帧可能追上弹。 */
 	private static void nudgeOffLaunchHull(Entity entity) {
-		if (entity == null || !occupyingLaunchShip(entity)) return;
+		// RLV-4: a cold-ejected round starts inside its rack block by design; a 0.25 b/t push here made the 4 m/s
+		// eject ~9 m/s and, with a stale cached ship speed, pushed it fore/aft ("thrown" again).
+		if (entity == null || entity.getPersistentData().getBoolean(NBT_COLD_EJECT) || !occupyingLaunchShip(entity)) return;
 		Vec3 vel = entity.getDeltaMovement();
 		long launch = launchShipId(entity);
 		Vec3 shipBt = Vec3.ZERO;
@@ -828,6 +1013,8 @@ public final class BreadMissileVsSafety {
 		CompoundTag nbt = entity.getPersistentData();
 		Vec3 spawn = new Vec3(nbt.getDouble(NBT_SPAWN_X), nbt.getDouble(NBT_SPAWN_Y), nbt.getDouble(NBT_SPAWN_Z));
 		long launch = launchShipId(entity);
+		// A late-recorded spawn is where the round was when first looked at (often the impact point): it has flown.
+		if (nbt.getBoolean(NBT_CTX_LATE)) return true;
 		if (launch == 0) {
 			return entity.position().distanceTo(spawn) >= MIN_ARM_DISTANCE;
 		}
@@ -879,6 +1066,10 @@ public final class BreadMissileVsSafety {
 		rememberLaunchContext(projectile);
 
 		if (isOwnShipHit(projectile, hit)) return true;
+		if (hitsOwnRackBlock(projectile, hit)) {
+			unstickLaunchCollision(projectile);
+			return true;
+		}
 		if (isPodRocket(projectile) && projectile.tickCount < armingTicks(projectile)) {
 			if (level instanceof ServerLevel fuseLevel
 					&& dudOnForeignHull(projectile, hit, shipIdFromHit(fuseLevel, hit), launchShipId(projectile))) {
@@ -992,6 +1183,8 @@ public final class BreadMissileVsSafety {
 		if (projectile.level() instanceof ServerLevel sl) {
 			com.yourname.radaraddon.MissileChaseChunkSupport.notifyDestroyed(sl, projectile.getId());
 		}
+		// TC-1: a foreign-hull dud breaks up with no event; it was silent.
+		com.yourname.radaraddon.destruction.TerminalDiag.declined(projectile, "dud_on_foreign_hull:" + hitShip, hit.getLocation());
 		projectile.discard();
 		return true;
 	}
@@ -1010,6 +1203,9 @@ public final class BreadMissileVsSafety {
 			}
 		}
 		if (launch != 0L && hitShip == launch) return true;
+		// TC-2 rule 1: the launch ship's airframe / assembly group (ControlCraft / Clockwork sub-ships) is own hull too.
+		if (hitShip != 0L && launch != 0L && level instanceof ServerLevel groupLevel
+				&& OwnShipGuard.ownHull(hitShip, launch, 0L, launchGroup(groupLevel, launch))) return true;
 		if (hitShip != 0L) {
 			long spawnShip = spawnShipId(projectile);
 			if (spawnShip != 0L && spawnShip == hitShip) return true;
@@ -1025,20 +1221,88 @@ public final class BreadMissileVsSafety {
 	public static boolean isOwnShipBlast(Entity entity, Vec3 pos) {
 		if (entity == null || pos == null || entity.level() == null) return false;
 		rememberLaunchContext(entity);
-		Level level = entity.level();
-		Vec3 vel = entity.getDeltaMovement();
 		long launch = launchShipId(entity);
-		if (launch != 0L && occupyingShip(level, pos, vel, launch)) return true;
+		// TC-2 rule 3: no AABB, no "inside the launch voxels at any age": only the narrow backstop below.
+		return ownShipBlastWindow(entity, pos, launch);
+	}
+
+	/**
+	 * TC-1: which own-ship rule holds this blast ({@code launch_voxel}, {@code spawn_ship_voxel}, {@code launch_window}),
+	 * or null. Diagnostic only: {@link #isOwnShipBlast} stays the one decision; this re-asks its rules for the log line.
+	 */
+	@Nullable
+	public static String ownShipBlastReason(Entity entity, Vec3 pos) {
+		if (!isOwnShipBlast(entity, pos)) return null;
+		return "launch_voxel_2m_" + OwnShipGuard.BLAST_TICKS + "t";
+	}
+
+	/**
+	 * TC-1: the first {@link #isArmed} guard that holds ({@code drop_prox}, {@code dud}, {@code drop_fuse}, {@code arm_ticks},
+	 * {@code in_launch_ship}, {@code spawn_dist}), or null when armed. Diagnostic only; isArmed itself is unchanged.
+	 */
+	@Nullable
+	public static String unarmedReason(Entity entity) {
+		if (entity == null || isArmed(entity)) return null;
+		if (AamDropSafe.suppressProximity(entity)) return "drop_prox";
+		if (AamDropSafe.isDud(entity)) return "dud";
+		if (BombDropSafe.inFuse(entity)) return "drop_fuse";
+		if (entity.tickCount < armingTicks(entity)) return "arm_ticks";
+		if (occupyingLaunchShip(entity)) return "in_launch_ship";
+		return "spawn_dist";
+	}
+
+	/**
+	 * RLV-2 2b: for 5 s after launch a blast with a launch-ship voxel within {@link LaunchClearance#RADIUS} (hull pose
+	 * of this tick, swept back for the physics lead) is the launch ship's own and does not count. Needs a launch
+	 * ship stamped at launch (rack / muzzle), so a target is never mistaken for it (11-01 lesson).
+	 */
+	static boolean ownShipBlastWindow(Entity entity, Vec3 pos, long launch) {
+		if (launch == 0L || !(entity.level() instanceof ServerLevel sl)) return false;
+		if (!LaunchClearance.ownBlastWindow(entity.tickCount) || entity.getPersistentData().getBoolean(NBT_CTX_LATE)) {
+			return false;
+		}
+		if (com.yourname.radaraddon.wingman.WingmanContactRegistry.isWingmanId(launch)) return false;
+		// TC-2 rule 3: a voxel of the launch ship, the ship the round spawned on, or the launch group, within 2 blocks of
+		// the burst, against this tick's hull pose swept back over the physics lead (LaunchClearance.blastSegments).
 		long spawnShip = spawnShipId(entity);
-		if (spawnShip != 0L && spawnShip != launch && occupyingShip(level, pos, vel, spawnShip)) return true;
-		return false;
+		boolean near = voxelNear(sl, launch, pos) || spawnShip != 0L && spawnShip != launch && voxelNear(sl, spawnShip, pos);
+		if (!near) {
+			for (long id : launchGroup(sl, launch)) {
+				if (id != launch && id != spawnShip && voxelNear(sl, id, pos)) {
+					near = true;
+					break;
+				}
+			}
+		}
+		return OwnShipGuard.cancelBlast(true, false, entity.tickCount, near);
+	}
+
+	private static boolean voxelNear(ServerLevel sl, long ship, Vec3 pos) {
+		double[] seg = LaunchClearance.blastSegments(pos.x, pos.y, pos.z,
+				com.yourname.radaraddon.vs2.ShipVoxelNear.motion(sl, ship));
+		return com.yourname.radaraddon.vs2.ShipVoxelNear.any(sl, ship, seg, OwnShipGuard.BLAST_RADIUS);
+	}
+
+	/** TC-2: the launch ship and its airframe / assembly sub-ships (OwnAirframe, rebuilt every 40 ticks per dimension). */
+	public static long[] launchGroup(ServerLevel sl, long launch) {
+		return launch == 0L ? new long[0] : com.yourname.radaraddon.radar.OwnAirframe.members(sl, launch);
+	}
+
+	/** TC-2 rule 2: may a fuze fire on {@code target} (target_ship / ai_target_ship) for this round? */
+	public static boolean fuzeTargetOk(Entity entity, long target) {
+		if (entity == null || target == 0L) return true;
+		rememberLaunchContext(entity);
+		long launch = launchShipId(entity);
+		long[] group = entity.level() instanceof ServerLevel sl ? launchGroup(sl, launch) : null;
+		return OwnShipGuard.fuzeTarget(target, launch, spawnShipId(entity), group);
 	}
 
 	public static long spawnShipId(Entity entity) {
 		if (entity == null || entity.level() == null) return 0L;
 		CompoundTag nbt = entity.getPersistentData();
 		Vec3 spawn = new Vec3(nbt.getDouble(NBT_SPAWN_X), nbt.getDouble(NBT_SPAWN_Y), nbt.getDouble(NBT_SPAWN_Z));
-		if (!nbt.contains(NBT_SPAWN_X)) spawn = entity.position();
+		// No (or a late) launch point: the ship under the round now is not its spawn ship.
+		if (!nbt.contains(NBT_SPAWN_X) || nbt.getBoolean(NBT_CTX_LATE)) return launchShipId(entity);
 		long at = shipAt(entity.level(), spawn);
 		return at != 0L ? at : launchShipId(entity);
 	}

@@ -1,0 +1,126 @@
+package com.yourname.radaraddon.ai.ground.body;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * GV-3: queue of AI tank builds (blueprint → VS hull → assembled turret), stepped once per server tick by
+ * {@link com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry}. GV-5 calls {@link #request} when it materialises a
+ * campaign unit and watches the returned build. Server thread only; cleared on server stop. Top-level class.
+ */
+public final class GroundTankSpawner {
+	static final int MAX_ACTIVE = 4;
+	private static final List<GroundTankBuild> ACTIVE = new ArrayList<>();
+	private static final List<GroundTankBuild> FINISHED = new ArrayList<>();
+	private static final Map<String, GroundBlueprint> CACHE = new HashMap<>();
+
+	private GroundTankSpawner() {}
+
+	/** Starts building {@code blueprint} with its turret ring over {@code ground}, nose to {@code headingDeg} (MC yaw). */
+	@Nullable
+	public static GroundTankBuild request(ServerLevel level, String blueprint, Vec3 ground, double headingDeg) {
+		if (ACTIVE.size() >= MAX_ACTIVE) {
+			return null;
+		}
+		GroundBlueprint bp = CACHE.computeIfAbsent(blueprint, n -> GroundBlueprint.load(level, n));
+		if (bp == null) {
+			CACHE.remove(blueprint);
+			return null;
+		}
+		GroundTankBuild b = new GroundTankBuild(level, bp, ground, headingDeg);
+		// GV-9: the T-72 hull comes from the bundled TAOV schematic when TAOV knows it (the old place-and-glue path cannot assemble a
+		// gun in this pack: CBC refuses loose cannon blocks to a Create bearing, GV-8). GV-16: the IFVs too — a TAOV pool ship (ai_manager
+		// HP / wreck / pool recycling like the T-72) spawned in the air, not blocks placed into the hillside where the old path stood them
+		String key = GroundTaovSpawn.keyFor(blueprint);
+		b.taovKey = key != null && GroundTaovSpawn.available(key) ? key : null;
+		b.taov = b.taovKey != null;
+		ACTIVE.add(b);
+		return b;
+	}
+
+	@Nullable
+	public static GroundBlueprint blueprint(ServerLevel level, String name) {
+		GroundBlueprint bp = CACHE.computeIfAbsent(name, n -> GroundBlueprint.load(level, n));
+		if (bp == null) {
+			CACHE.remove(name);
+		}
+		return bp;
+	}
+
+	/** Builds finished since the last call (success or not). */
+	public static List<GroundTankBuild> drainFinished() {
+		List<GroundTankBuild> out = new ArrayList<>(FINISHED);
+		FINISHED.clear();
+		return out;
+	}
+
+	public static void tick() {
+		for (Iterator<GroundTankBuild> it = ACTIVE.iterator(); it.hasNext(); ) {
+			GroundTankBuild b = it.next();
+			b.tick();
+			if (b.done) {
+				it.remove();
+				FINISHED.add(b);
+			}
+		}
+	}
+
+	public static void clear() {
+		ACTIVE.clear();
+		FINISHED.clear();
+		CACHE.clear();
+	}
+
+	public static boolean ok(GroundTankBuild b) {
+		return b.ok;
+	}
+
+	public static String result(GroundTankBuild b) {
+		return b.result;
+	}
+
+	/** GV-8: the hull was made but the turret would not assemble ({@link GroundTurretWhy} code in {@link #turretWhy}). */
+	public static boolean turretFailed(GroundTankBuild b) {
+		return b.turretFailed;
+	}
+
+	public static String turretWhy(GroundTankBuild b) {
+		return b.turretWhy;
+	}
+
+	public static long shipId(GroundTankBuild b) {
+		return b.shipId;
+	}
+
+	public static net.minecraft.core.BlockPos telYard(GroundTankBuild b) {
+		return b.telYard;
+	}
+
+	public static GroundBlueprint blueprintOf(GroundTankBuild b) {
+		return b.bp;
+	}
+
+	public static ServerLevel level(GroundTankBuild b) {
+		return b.level;
+	}
+
+	/** GV-5: the build has ended (then {@link #ok} / {@link #shipId} / {@link #telYard} are final). */
+	public static boolean done(GroundTankBuild b) {
+		return b.done;
+	}
+
+	/** GV-5: world cells a {@link #request} at {@code ground} would place blocks in (spawn-spot checks before asking for a build). */
+	public static List<net.minecraft.core.BlockPos> footprint(GroundBlueprint bp, Vec3 ground) {
+		net.minecraft.core.BlockPos o = GroundTankBuild.origin(bp, ground);
+		List<net.minecraft.core.BlockPos> out = new ArrayList<>(bp.positions.size());
+		for (net.minecraft.core.BlockPos rel : bp.positions) out.add(o.offset(rel));
+		return out;
+	}
+}

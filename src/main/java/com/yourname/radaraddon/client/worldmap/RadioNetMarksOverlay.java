@@ -43,7 +43,7 @@ public final class RadioNetMarksOverlay {
                 }
             }
         }
-        for (RadioMarkSnap m : RadioNetClient.marks) {
+        for (RadioMarkSnap m : RadioNetClient.liveMarks()) {
             int[] s = view.worldToScreen(m.x, m.z, x, y, w, h);
             int px = s[0], py = s[1];
             if (!inPad(px, py, x, y, w, h, 18)) continue;
@@ -62,7 +62,7 @@ public final class RadioNetMarksOverlay {
     public static RadioMarkSnap hitMark(double mx, double my, int x, int y, int w, int h, WorldMapView view) {
         RadioMarkSnap best = null;
         double bestD = RadioCopChrome.HIT_R * RadioCopChrome.HIT_R;
-        for (RadioMarkSnap m : RadioNetClient.marks) {
+        for (RadioMarkSnap m : RadioNetClient.liveMarks()) {
             int[] s = view.worldToScreen(m.x, m.z, x, y, w, h);
             double d = (s[0] - mx) * (s[0] - mx) + (s[1] - my) * (s[1] - my);
             if (d < bestD) {

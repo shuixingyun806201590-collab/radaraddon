@@ -73,7 +73,8 @@ public final class CampaignTerrain {
                     if(cached!=null)top=Math.max(top,cached.maxHeight());else com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.offer(l,Mth.floor(x)>>4,Mth.floor(z)>>4);
                     com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.offer(l,Mth.floor(x+flat.x*reach)>>4,Mth.floor(z+flat.z*reach)>>4);}
                 if(top==Integer.MIN_VALUE&&probeBudget(now)&&CampaignBudget.room())top=airHeight(l,p.x,p.z); // a noise probe builds a noise chunk: not past this tick's budget (hitch 10-25)
-                if(top!=Integer.MIN_VALUE){u.seaCheckAt=now;u.airFloor=top;}}
+                else if(top==Integer.MIN_VALUE)offerAir(l,p.x,p.z); // PERF-2b: deferred, the worker builds that column meanwhile
+                if(top!=Integer.MIN_VALUE){u.seaCheckAt=now;u.airFloor=top;offerAir(l,p.x+flat.x*(reach-60),p.z+flat.z*(reach-60));}} // PERF-2b: where it will be at the next probe
             ceiling=u.airFloor;
         }
         if(p.y<=ceiling+48){u.vel=new Vec3(u.vel.x*.9,Math.max(8,u.vel.y),u.vel.z*.9);u.pos=u.pos.add(0,.4,0);return false;}return true;
@@ -83,14 +84,41 @@ public final class CampaignTerrain {
      * columns over and over (cruise floors, coast/dry/deep-water checks, virtual aircraft). Cleared on level unload.
      */
     static int genHeight(ServerLevel l,int x,int z,Heightmap.Types type){
-        long key=(((long)(x>>2))<<32)^((z>>2)&0xffffffffL)^((long)type.ordinal()<<60);
-        Integer hit=GEN_CACHE.get(key);if(hit!=null)return hit;
-        long now=l.getGameTime();if(now!=probeTick){probeTick=now;probes=0;}probes++;
-        int h=l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());
-        if(GEN_CACHE.size()>GEN_CACHE_MAX)GEN_CACHE.clear();GEN_CACHE.put(key,h);return h;
+        long key=memoKey(x,z,type);
+        CampaignHeightMemo memo=GEN_CACHE.get(l);if(memo==null){memo=new CampaignHeightMemo(GEN_CACHE_LIMIT);GEN_CACHE.put(l,memo);}
+        int hit=memo.get(key);if(hit!=CampaignHeightMemo.ABSENT)return hit;
+        chargeProbe(l);
+        // PERF-2b (spark 11-03, 1.51 %): a surface column the worker built ahead (checked, identical) instead of building it here; same charge, same memo
+        int h=type==Heightmap.Types.WORLD_SURFACE_WG?com.yourname.radaraddon.ai.ship.AirHeightAhead.surface(l,x,z):generator(l,x,z,type);
+        memo.put(key,h);return h;
     }
-    private static final java.util.Map<Long,Integer> GEN_CACHE=new java.util.HashMap<>();static final int GEN_CACHE_MAX=200_000;
-    static void clearCache(){GEN_CACHE.clear();}
+    /**
+     * PERF-2b: the airHeight cell centre of (x, z) offered to the worker, unless genHeight's memo already holds it (a peek: no hit or
+     * miss counted, nothing moved between generations). Worker side only: nothing the campaign sees changes.
+     */
+    static void offerAir(ServerLevel l,double x,double z){
+        int cx=Math.floorDiv((int)Math.floor(x),AIR_CELL)*AIR_CELL+AIR_CELL/2,cz=Math.floorDiv((int)Math.floor(z),AIR_CELL)*AIR_CELL+AIR_CELL/2;
+        CampaignHeightMemo memo=GEN_CACHE.get(l);
+        if(memo!=null&&memo.contains(memoKey(cx,cz,Heightmap.Types.WORLD_SURFACE_WG)))return;
+        com.yourname.radaraddon.ai.ship.AirHeightAhead.offer(l,cx,cz);
+    }
+    static long memoKey(int x,int z,Heightmap.Types type){return (((long)(x>>2))<<32)^((z>>2)&0xffffffffL)^((long)type.ordinal()<<60);}
+    /**
+     * PERF2-T (spark 10-30, genHeight 3.7 % of the server thread): one memo per world (it was one map for every dimension), two
+     * generations of GEN_CACHE_LIMIT keys instead of a boxed map cleared whole at 200 000 (CampaignHeightMemo). The ship chart's probes
+     * no longer pass through it (ShipDepthBook keeps them; they never hit here and pushed the aircraft and road keys out).
+     */
+    private static final java.util.Map<ServerLevel,CampaignHeightMemo> GEN_CACHE=new java.util.IdentityHashMap<>();static final int GEN_CACHE_LIMIT=100_000;
+    static void clearCache(ServerLevel l){GEN_CACHE.remove(l);}
+    /** One generator probe of this tick's shared count (aircraft defer theirs past PROBES_PER_TICK); the ship chart charges its probes here too. */
+    public static void chargeProbe(ServerLevel l){long now=l.getGameTime();if(now!=probeTick){probeTick=now;probes=0;}probes++;}
+    /** Ship chart (ShipDepthBook): the generator sea floor at (x, z), unmemoised and uncharged (the book keeps and charges it). */
+    public static double seaFloorGen(ServerLevel l,int x,int z){return generator(l,x,z,Heightmap.Types.OCEAN_FLOOR_WG);}
+    /** AirHeightAhead (PERF-2b): the live generator surface (WORLD_SURFACE_WG) at (x, z), unmemoised and uncharged (genHeight does both). */
+    public static int surfaceGen(ServerLevel l,int x,int z){return generator(l,x,z,Heightmap.Types.WORLD_SURFACE_WG);}
+    /** CITY-21: the generator's height at (x, z), unmemoised and uncharged (the capital search on the planner's thread keeps its own memo). */
+    static int genRaw(ServerLevel l,int x,int z,Heightmap.Types type){return generator(l,x,z,type);}
+    private static int generator(ServerLevel l,int x,int z,Heightmap.Types type){return l.getChunkSource().getGenerator().getBaseHeight(x,z,type,l,l.getChunkSource().randomState());}
     /** Virtual aircraft terrain probe: interval, grid, and generator probes (cache misses) allowed per tick before aircraft defer theirs. */
     static final int AIR_PROBE_TICKS=100,AIR_CELL=64,PROBES_PER_TICK=2;
     private static long probeTick=-1;private static int probes;
@@ -120,8 +148,20 @@ public final class CampaignTerrain {
     /** SH-1 ship AI: the first free y above the sea floor (loaded heightmap; else the generator when {@code probe}, memoised), NaN when unknown. */
     public static double seaFloor(ServerLevel l,int x,int z,boolean probe){
         var c=l.getChunkSource().getChunkNow(x>>4,z>>4);
-        if(c!=null)return c.getHeight(Heightmap.Types.OCEAN_FLOOR,x&15,z&15)+1;
+        if(c!=null){int top=c.getHeight(Heightmap.Types.OCEAN_FLOOR,x&15,z&15);return CampaignRoads.bridgeColumn(x,z)?underBridge(l,c,x,z,top)+1:top+1;}
         return probe?genHeight(l,x,z,Heightmap.Types.OCEAN_FLOOR_WG):Double.NaN;
+    }
+    /**
+     * RD-3: a road bridge deck over water tops the OCEAN_FLOOR heightmap, and the ship chart would read the whole bridge as land
+     * (user 10-30: tall arch bridges must not block boats). Down through blocks the roads placed and air to the water, then to the floor
+     * under it; a pier (road blocks down to the ground, no water met) or anything not ours keeps the heightmap answer.
+     */
+    static int underBridge(ServerLevel l,net.minecraft.world.level.chunk.LevelChunk c,int x,int z,int top){
+        BlockPos.MutableBlockPos p=new BlockPos.MutableBlockPos();int lim=Math.max(l.getMinBuildHeight(),top-140); // deck 60 over the sea + truss
+        for(int y=top;y>lim;y--){var b=c.getBlockState(p.set(x,y,z));
+            if(!b.getFluidState().isEmpty()){for(int w=y;w>lim;w--){var f=c.getBlockState(p.set(x,w,z));if(f.getFluidState().isEmpty())return f.blocksMotion()?w:top;}return top;}
+            if(!b.isAir()&&!CampaignRoads.placedByRoads(l,p,b))return top;}
+        return top;
     }
     public static boolean spawnShip(ServerLevel l,CampaignSavedData d,CampaignNode n){
         // Bug fix (10-19): only loaded chunks were checked, so ships almost never spawned away from players. Use the generator noise probe instead.

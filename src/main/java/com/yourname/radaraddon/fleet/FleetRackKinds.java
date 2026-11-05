@@ -28,6 +28,11 @@ public final class FleetRackKinds {
     public static final byte LD10 = 75;
     public static final byte KH58 = 76;
     public static final byte KH31P = 77;
+    /**
+     * ART-INT-1: medium anti-missile launcher (Sea Sparrow box, FleetRound.SEA_SPARROW). Not a fleet code (79 sits past
+     * UR-77's 78, outside FIRST..LAST): it has no fleet table row; LaserPodRackScan.KIND_ANTI_MISSILE names it.
+     */
+    public static final byte ANTI_MISSILE = 79;
     public static final byte FIRST = HARPOON;
     public static final byte LAST = KH31P;
 
@@ -57,7 +62,7 @@ public final class FleetRackKinds {
     private static final float[] MIN_RANGE = {
             300, 500, 400, 300, 600, 60, 150, 200, 120, 40, 80, 40, 150, 100, 200, 200, 300, 300};
     private static final double[] SPEED_BPT = {
-            3.2, 5.8, 2.8, 3.4, 8.0, 6.0, 7.5, 8.0, 7.2, 6.5, 6.5, 7.0, 7.8, 8.5, 9.0, 4.6, 5.2, 6.8};
+            1.6, 5.6, 1.8, 1.7, 9.0, 7.0, 8.0, 9.0, 8.0, 7.0, 7.0, 8.0, 8.0, 9.0, 10.0, 4.6, 6.0, 6.4};
     private static final String[] MID = {
             "惯导+火控数据链", "惯导+火控数据链", "惯导+火控数据链", "惯导+火控数据链", "惯导+火控数据链",
             "惯导+火控数据链", "惯导+火控数据链",

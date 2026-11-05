@@ -30,6 +30,33 @@ public abstract class MixinAIPoolArenaKeep {
     @Unique
     private static Method radarCampaign$blocks;
 
+    @Unique private static Method radarHeli$retired;
+    @Unique private static Method radarGa$retired;
+    @Unique private static Method radarGround$pooled;
+
+    @Inject(method = "discard", at = @At("RETURN"), remap = false)
+    private void radar$retireHeli(long id, CallbackInfo ci) {
+        try {
+            if (radarHeli$retired == null) radarHeli$retired = Class.forName(
+                    "com.yourname.radaraddon.ai.tac.HeliDriver", true, radarArena$cl()).getMethod("returnedToPool", long.class);
+            radarHeli$retired.invoke(null, id);
+            if (radarGa$retired == null) radarGa$retired = Class.forName(
+                    "com.yourname.radaraddon.ai.tac.GaDriver", true, radarArena$cl()).getMethod("returnedToPool", long.class);
+            radarGa$retired.invoke(null, id);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("radaraddon strike aircraft pool lifecycle bridge failed", failure);
+        }
+        // GV-12: the hull really went back (a discard cancelled at HEAD never gets here); TAOV hands its id out again on the next spawn,
+        // so the ground AI drops what it keeps under that id (user 11-03: the second tank on ship 8 inherited the dead one's AI and hits)
+        try {
+            if (radarGround$pooled == null) radarGround$pooled = Class.forName(
+                    "com.yourname.radaraddon.ai.ground.GroundShipReset", true, radarArena$cl()).getMethod("pooled", long.class);
+            radarGround$pooled.invoke(null, id);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("radaraddon ground AI pool lifecycle bridge failed", failure);
+        }
+    }
+
     @Inject(method = "discard", at = @At("HEAD"), cancellable = true, remap = false)
     private void radar$blockArenaDiscard(long id, CallbackInfo ci) {
         // Campaign hulls: CampaignBodies.blocksPoolDiscard keeps a live campaign hull from TAOV's sweeps (battle end, /cai resets, surrender /

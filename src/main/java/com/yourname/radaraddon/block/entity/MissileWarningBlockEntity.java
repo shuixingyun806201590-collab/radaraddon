@@ -32,6 +32,8 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
     private int searchRadius = 1000;
     private ApsMode apsMode = ApsMode.AUTO;
     private boolean engageHostileVs;
+    /** ECS switch "近防打未知VS" (CiwsUnknownVsRule): guns may engage non-TAOV, non-friend VS hulls. Default off. */
+    private boolean engageUnknownVs;
     private BlockPos boundAntenna;
     private boolean antennaExclusive;
     private float lastScanHeading = Float.NaN;
@@ -99,6 +101,7 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
     private com.yourname.radaraddon.ecs2.EcsLiveWorld world(ServerLevel sl) {
         if (liveWorld == null || liveWorld.level() != sl) liveWorld = new com.yourname.radaraddon.ecs2.EcsLiveWorld(sl, worldPosition, engageHostileVs);
         liveWorld.engageHostileVs(engageHostileVs);
+        liveWorld.engageUnknownVs(engageUnknownVs);
         return liveWorld;
     }
     public com.yourname.radaraddon.ecs2.Ecs2Station ecs2() { return ecs2; }
@@ -248,6 +251,12 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
                 return;
             }
             case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.RESET_STATS -> ecs2.ledger().resetStats();
+            case com.yourname.radaraddon.ecs2.Ecs2CommandPacket.SET_UNKNOWN_VS -> {
+                engageUnknownVs = p.arg != 0;
+                player.displayClientMessage(Component.literal(engageUnknownVs
+                        ? "§eECS：近防炮将攻击未知 VS 实体（非友军、非本舰；未设 IFF 的玩家船也会被打）"
+                        : "§aECS：近防炮只打敌方 AI 与来袭弹"), true);
+            }
             default -> { return; }
         }
         setChanged();
@@ -296,7 +305,9 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
                 radar.antenna() == null ? "" : radar.antenna().effectiveCallsign(), origin, range, heading, weapons);
         for (ServerPlayer p : viewers) RadarAddonNetwork.sendToClient(p, pkt);
         var frame = new com.yourname.radaraddon.ecs2.Ecs2FramePacket(worldPosition, ecs2.frame(world(sl), apsMode,
-                com.yourname.radaraddon.ecs2.EcsAntennaScan.options(sl, worldPosition, boundAntenna)));
+                com.yourname.radaraddon.ecs2.EcsAntennaScan.options(sl, worldPosition, boundAntenna))
+                .withHull(com.yourname.radaraddon.ecs2.EcsHullScan.plan(sl, worldPosition, own))
+                .withVsFlags((engageHostileVs ? 1 : 0) | (engageUnknownVs ? 2 : 0)));
         for (ServerPlayer p : viewers) com.yourname.radaraddon.ecs2.Ecs2Network.sendToClient(p, frame);
     }
     public void setAntennaBind(BlockPos pos, boolean exclusive) {
@@ -340,6 +351,7 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         super.saveAdditional(tag);
         tag.putBoolean("powered", powered); tag.putInt("radius", searchRadius);
         tag.putInt("apsMode", apsMode.ordinal()); tag.putBoolean("EngageVs", engageHostileVs);
+        if (engageUnknownVs) tag.putBoolean("EngageUnknownVs", true);
         if (boundAntenna != null) tag.putLong("ecs_antenna", boundAntenna.asLong());
         tag.putBoolean("ecs_antenna_exclusive", antennaExclusive);
         // ECS-2 optional keys: absent on old consoles (they load the standard preset).
@@ -355,6 +367,7 @@ public class MissileWarningBlockEntity extends BlockEntity implements MenuProvid
         if (tag.contains("radius")) searchRadius = Math.max(500, Math.min(3000, tag.getInt("radius")));
         if (tag.contains("apsMode")) apsMode = ApsMode.fromOrdinal(tag.getInt("apsMode"));
         engageHostileVs = tag.getBoolean("EngageVs");
+        engageUnknownVs = tag.getBoolean("EngageUnknownVs");
         boundAntenna = tag.contains("ecs_antenna") ? BlockPos.of(tag.getLong("ecs_antenna")) : null;
         antennaExclusive = boundAntenna != null && tag.getBoolean("ecs_antenna_exclusive");
         memory.clear(); missileTracks.clear(); lastScanHeading = Float.NaN;

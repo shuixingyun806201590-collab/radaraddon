@@ -26,6 +26,10 @@
 /tools/*
 !/tools/ai/
 !/tools/seal/
+!/tools/probe/
+/tools/probe/**/build/
+/tools/probe/**/.gradle/
+/tools/probe/**/run/
 
 /.cursor/*
 !/.cursor/rules/
@@ -37,6 +41,8 @@
 !/art/arrest/
 !/art/car_tire/
 !/art/track/
+!/art/radar_console/
+!/art/ground/
 
 **/.env
 **/mcp.json

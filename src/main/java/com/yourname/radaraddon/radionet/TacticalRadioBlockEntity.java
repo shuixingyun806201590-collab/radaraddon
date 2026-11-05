@@ -3,7 +3,6 @@ package com.yourname.radaraddon.radionet;
 import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
-import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -12,7 +11,6 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 
 public class TacticalRadioBlockEntity extends BlockEntity {
 
@@ -96,22 +94,7 @@ public class TacticalRadioBlockEntity extends BlockEntity {
 
     private void publish() {
         if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
-        RadioStationSnap s = new RadioStationSnap();
-        s.pos = worldPosition.immutable();
-        s.iff = iffCode;
-        s.callsign = callsign == null ? "" : callsign;
-        Vec3 w = VsShipCache.getBlockWorldPos(sl, worldPosition);
-        s.wx = w.x;
-        s.wy = w.y;
-        s.wz = w.z;
-        if (VS2ReflectionHelper.isVS2Present()) {
-            Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
-            if (ship != null) {
-                s.shipId = VS2ReflectionHelper.getShipId(ship);
-                s.shipSlug = VS2ReflectionHelper.getShipSlug(ship);
-            }
-        }
-        RadioNetIndex.put(sl, s);
+        RadioStationPublish.put(sl, worldPosition, iffCode, callsign);
     }
 
     @Override

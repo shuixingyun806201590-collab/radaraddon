@@ -1,0 +1,31 @@
+{
+  "duration": 2.4,
+  "axes": "art: nose -X, up +Y; roll about X",
+  "stages": [
+    {
+      "time": 0,
+      "state": "mounted, folded, kit below, eyes above"
+    },
+    {
+      "time": 0.2,
+      "state": "release begins; rack remains fixed"
+    },
+    {
+      "time": 0.5,
+      "state": "wings start opening after separation"
+    },
+    {
+      "time": 0.65,
+      "state": "whole bomb begins longitudinal half-roll"
+    },
+    {
+      "time": 1.8,
+      "state": "wings open, kit above, half-roll complete"
+    },
+    {
+      "time": 2.4,
+      "state": "end"
+    }
+  ],
+  "scope": "presentation animation only; translation and timing are not flight simulation"
+}

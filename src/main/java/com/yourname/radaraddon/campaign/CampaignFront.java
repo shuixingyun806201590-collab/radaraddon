@@ -126,6 +126,7 @@ public final class CampaignFront {
             else if(s.state==CampaignSite.CLOSING&&d.clock-s.changedAt>CampaignSite.ANIM_TICKS){clearPallet(l,s);d.sites.remove(s);d.setDirty();}
         }
         if(current(d)==null)for(CampaignSite s:d.sites)if(s.state==CampaignSite.QUEUED){open(l,d,s);break;}
+        CampaignHerald.tick(l,d); // CZ-3: inbound bearings from real hulls, stuck units rerolled / given up
         updateHoles(d);
     }
     /** 每 tick：托盘挂索下降（悬停进度的小数部分插值，展示实体逐 tick 移动）。 */
@@ -248,9 +249,11 @@ public final class CampaignFront {
         u.hp=CampaignKind.HELI.hp*CampaignSiege.TRANSPORT_HP; // a CH-53, not a gunship: one missile leaves it about half, like TAOV's own bar (10-24: shot down "at half health")
         aim(d,u,s,null,"SUPPLY");s.transport=u.id;s.transportEnd=end;s.hover=0;
         // 最后一波的运输机带两架 FOX3 护航（不占栏位）。
-        if(s.wave>=CampaignSiege.WAVES){UUID foe=anyHolder(l,d,s);for(int i=0;i<2&&foe!=null;i++){CampaignUnit e=CampaignRuntime.newUnit(d,from,CampaignKind.FIGHTER,at.add((i*2-1)*60,226,0));e.blueprint=CampaignSiege.BLUEPRINT[1];aim(d,e,s,foe,"REINFORCE");}}
-        double eta=flat(at,s.pos)/CampaignKind.HELI.speed;
-        all(l,"§4[战役] 敌方运输直升机从据点 #"+s.id+" "+bearing(s,at)+"方向飞来"+(end?"（第 "+s.wave+" 波最后一架）":"")+"，约 "+Math.max(1,Math.round(eta/60))+" 分钟后抵达。击落它！");
+        if(s.wave>=CampaignSiege.WAVES){UUID foe=anyHolder(l,d,s);for(int i=0;i<2&&foe!=null;i++){CampaignUnit e=CampaignRuntime.newUnit(d,from,CampaignKind.FIGHTER,at.add((i*2-1)*60,226,0));e.blueprint=CampaignSiege.BLUEPRINT[1];aim(d,e,s,foe,"REINFORCE");CampaignHerald.expect(l,d,s,e,CampaignHerald.ESCORT,null);}}
+        // CZ-3 (user 11-05): no bearing yet. The unit is virtual at a planned entry point and may wait on the physics budget or fail to spawn;
+        // CampaignHerald announces its bearing / distance / ETA from the real hull once it exists (the planned bearing was said here, and players
+        // flew out to an empty sky).
+        CampaignHerald.expect(l,d,s,u,CampaignHerald.TRANSPORT,"§4[战役] 敌方运输直升机正在向据点 #"+s.id+" 集结"+(end?"（第 "+s.wave+" 波最后一架）":"")+"，出现后报告方位。准备击落它！");
         d.setDirty();return true;
     }
 
@@ -317,6 +320,7 @@ public final class CampaignFront {
         CampaignUnit u=CampaignRuntime.newUnit(d,from,k,entry(l,s).add(0,k==CampaignKind.HELI?CampaignRuntime.HELI_ALT:k==CampaignKind.BOMBER?200:220,0));u.blueprint=CampaignSiege.blueprint(type,u.contact);
         aim(d,u,s,in.get((int)Math.floorMod(u.contact,(long)in.size())).getUUID(),"REINFORCE");
         SiegeSlot slot=new SiegeSlot();slot.bomber=CampaignSiege.bomber(type);slot.type=type;slot.unit=u.id;slot.lastTarget=d.clock;s.slots.add(slot);d.setDirty();
+        CampaignHerald.expect(l,d,s,u,CampaignHerald.SLOT,null); // CZ-3: no chat; HUD/voice once real; given up (slot freed) if it never spawns
         return true;
     }
     static void aim(CampaignSavedData d,CampaignUnit u,CampaignSite s,UUID hostile,String task){
@@ -346,9 +350,10 @@ public final class CampaignFront {
         CampaignNode from=owner(d,s);if(from==null)return;Vec3 at=entry(l,s);
         int count=s.failures>0?CampaignSiege.FORMATION_PUNISHED:CampaignSiege.FORMATION,group=(int)d.nextId;
         for(int i=0;i<count;i++){CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.BOMBER,at.add((i-1)*50,200+i*6,0));u.blueprint=CampaignRuntime.BOMBER_RAID;
-            aim(d,u,s,in.get(0).getUUID(),"RAID");u.group=group;u.ammo=CampaignRaids.BOMBS;}
+            aim(d,u,s,in.get(0).getUUID(),"RAID");u.group=group;u.ammo=CampaignRaids.BOMBS;
+            // CZ-3: the line is staged once per group with no bearing; CampaignHerald gives the bearing when the first bomber is real.
+            CampaignHerald.expect(l,d,s,u,CampaignHerald.FORMATION,"§4[战役] 敌方轰炸机编队（"+count+" 架）正在集结，目标据点 #"+s.id+"，出现后报告方位。投弹成功本波延长 "+span(CampaignSiege.extendTicks(s))+"！");}
         s.formation=group;s.formationDropped=false;d.setDirty();
-        all(l,"§4[战役] 敌方轰炸机编队（"+count+" 架）从"+bearing(s,at)+"方向飞来，目标据点 #"+s.id+"。投弹成功本波延长 "+span(CampaignSiege.extendTicks(s))+"——拦截它们！");
     }
     /** 编队第一次投弹命中据点（CampaignRaids.overTarget）：本波立刻延长。原来等全编队离场才延长，期间本波结尾运输机已出发就被吞掉。 */
     static void formationHit(ServerLevel l,CampaignSite s){
@@ -556,7 +561,7 @@ public final class CampaignFront {
     }
     private static ListTag floats(float... v){ListTag t=new ListTag();for(float f:v)t.add(FloatTag.valueOf(f));return t;}
     /** Level unload (CampaignRuntime.unload): site ids restart in another world, so per-site transient state must not carry over. */
-    static void clearTransient(){DROP.clear();HOVER_AT.clear();STATION_AT.clear();}
+    static void clearTransient(){DROP.clear();HOVER_AT.clear();STATION_AT.clear();CampaignHerald.clear();}
     private static void dropGone(ServerLevel l,CampaignSite s){HOVER_AT.remove(s.id);STATION_AT.remove(s.id);UUID id=DROP.remove(s.id);if(id!=null){Entity e=l.getEntity(id);if(e!=null)e.discard();}}
     /** 重启/崩溃留下的下落展示实体。 */
     private static void sweepDisplays(ServerLevel l,CampaignSite s){

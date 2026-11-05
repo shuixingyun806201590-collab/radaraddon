@@ -1,0 +1,69 @@
+//FILE net/minecraft/network/chat/Component.java
+package net.minecraft.network.chat;
+public class Component{public final String text;private Component(String t){text=t;}public static Component literal(String t){return new Component(t);}}
+//FILE net/minecraft/server/players/PlayerList.java
+package net.minecraft.server.players;
+public class PlayerList{public static final java.util.List<String> SAID=new java.util.ArrayList<>();
+    public void broadcastSystemMessage(net.minecraft.network.chat.Component c,boolean overlay){SAID.add(c.text);}}
+//FILE net/minecraft/server/MinecraftServer.java
+package net.minecraft.server;
+public class MinecraftServer{final net.minecraft.server.players.PlayerList list=new net.minecraft.server.players.PlayerList();public net.minecraft.server.players.PlayerList getPlayerList(){return list;}}
+//FILE net/minecraft/server/level/ServerLevel.java
+package net.minecraft.server.level;
+public class ServerLevel{final net.minecraft.server.MinecraftServer server=new net.minecraft.server.MinecraftServer();public net.minecraft.server.MinecraftServer getServer(){return server;}}
+//FILE net/minecraft/world/phys/Vec3.java
+package net.minecraft.world.phys;
+public class Vec3{public final double x,y,z;public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
+    public Vec3 add(double a,double b,double c){return new Vec3(x+a,y+b,z+c);}public double lengthSqr(){return x*x+y*y+z*z;}
+    public Vec3 scale(double k){return new Vec3(x*k,y*k,z*k);}public Vec3 normalize(){double l=Math.sqrt(lengthSqr());return l<1e-4?new Vec3(0,0,0):new Vec3(x/l,y/l,z/l);}}
+//FILE com/yourname/radaraddon/RadarAddonMod.java
+package com.yourname.radaraddon;
+public class RadarAddonMod{public static final Log LOGGER=new Log();
+    public static class Log{public static final java.util.List<String> LINES=new java.util.ArrayList<>();
+        public void info(String f,Object... a){StringBuilder b=new StringBuilder();int i=0,k=0;while(i<f.length()){if(f.startsWith("{}",i)&&k<a.length){b.append(a[k++]);i+=2;}else b.append(f.charAt(i++));}LINES.add(b.toString());}}}
+//FILE com/yourname/radaraddon/campaign/CampaignKind.java
+package com.yourname.radaraddon.campaign;
+public enum CampaignKind{FIGHTER(70),BOMBER(40),SHIP(12),HELI(35);public final double speed;CampaignKind(double s){speed=s;}}
+//FILE com/yourname/radaraddon/campaign/CampaignUnit.java
+package com.yourname.radaraddon.campaign;
+import net.minecraft.world.phys.Vec3;import java.util.UUID;
+public class CampaignUnit{public final UUID id=UUID.randomUUID();public long contact;public CampaignKind kind;public Vec3 pos,home,vel=new Vec3(0,0,0);
+    public String task="REINFORCE",representation="VIRTUAL",diagnostic="";public int group,spawnFails;public boolean ace,destroyed,retired;public double hp=100;public long spawnRetryAt,spawnHoldUntil=-1,shipId;
+    public CampaignUnit(long c,CampaignKind k,Vec3 p){contact=c;kind=k;pos=p;home=p;}
+    public boolean alive(){return !destroyed&&!retired&&hp>0;}public boolean live(){return shipId>0&&representation.equals("LIVE");}
+    public void real(Vec3 p){pos=p;shipId=7;representation="LIVE";}public void virt(){shipId=0;representation="VIRTUAL";}}
+//FILE com/yourname/radaraddon/campaign/SiegeSlot.java
+package com.yourname.radaraddon.campaign;
+public final class SiegeSlot{public boolean bomber;public int type;public java.util.UUID unit;}
+//FILE com/yourname/radaraddon/campaign/CampaignSite.java
+package com.yourname.radaraddon.campaign;
+import net.minecraft.world.phys.Vec3;import java.util.*;
+public class CampaignSite{public static final int CONTESTED=0,WAVE=0,SIDE=1;public int id,state,phase,wave=2,formation;public Vec3 pos=new Vec3(0,64,0);
+    public UUID transport,nukeUnit;public boolean transportEnd;public final List<SiegeSlot> slots=new ArrayList<>();public final long[] ready=new long[14];}
+//FILE com/yourname/radaraddon/campaign/CampaignSavedData.java
+package com.yourname.radaraddon.campaign;
+import java.util.*;
+public class CampaignSavedData{public long clock;public final Map<UUID,CampaignUnit> units=new LinkedHashMap<>();public final List<CampaignSite> sites=new ArrayList<>();public transient String spawnWhy="";
+    public void setDirty(){}public CampaignUnit add(CampaignUnit u){units.put(u.id,u);return u;}}
+//FILE com/yourname/radaraddon/campaign/CampaignRuntime.java
+package com.yourname.radaraddon.campaign;
+public class CampaignRuntime{public static double NEAR=1500;public static double near(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 p){return NEAR;}}
+//FILE com/yourname/radaraddon/campaign/CampaignShell.java
+package com.yourname.radaraddon.campaign;
+public class CampaignShell{static double spawnRange(CampaignSavedData d,CampaignKind k){return 1800;}}
+//FILE com/yourname/radaraddon/campaign/CampaignSiege.java
+package com.yourname.radaraddon.campaign;
+public class CampaignSiege{static long extendTicks(CampaignSite s){return 5*60*20;}}
+//FILE com/yourname/radaraddon/campaign/CampaignAce.java
+package com.yourname.radaraddon.campaign;
+public class CampaignAce{static final String CALLSIGN="赤蝎";static final int HP_MULT=2,REWARD_MULT=3;}
+//FILE com/yourname/radaraddon/campaign/CampaignFront.java
+package com.yourname.radaraddon.campaign;
+import net.minecraft.world.phys.Vec3;
+public class CampaignFront{static final double ENTRY_R=1500;static int ENTRIES;
+    /** Rerolled entries walk east, south, west, ... */
+    static Vec3 entry(net.minecraft.server.level.ServerLevel l,CampaignSite s){double a=Math.PI/2*(ENTRIES++%4);return new Vec3(s.pos.x+Math.sin(a)*ENTRY_R,s.pos.y,s.pos.z-Math.cos(a)*ENTRY_R);}
+    static int group(CampaignSite s){return -(1000+s.id);}
+    static double flat(Vec3 a,Vec3 b){return Math.hypot(a.x-b.x,a.z-b.z);}
+    static String span(long t){return t/1200+" 分钟";}
+    public static void vanish(net.minecraft.server.level.ServerLevel l,CampaignSavedData d,CampaignUnit u){u.retired=true;u.task="RETURN";}}

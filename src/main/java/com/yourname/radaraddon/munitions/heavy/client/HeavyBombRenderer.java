@@ -26,7 +26,7 @@ public class HeavyBombRenderer extends EntityRenderer<HeavyBombEntity> {
         p.pushPose();
         p.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(pt, e.yRotO, e.getYRot())));
         p.mulPose(Axis.XP.rotationDegrees(-90 - Mth.lerp(pt, e.xRotO, e.getXRot())));
-        SamModels.raw(e.kind().id, -1, null, p, b, light, OverlayTexture.NO_OVERLAY);
+        SamModels.raw(e.kind().id, -1, e.kind().glide() ? new float[]{e.glideAge(pt)} : null, p, b, light, OverlayTexture.NO_OVERLAY);
         p.popPose();
         super.render(e, yaw, pt, p, b, light);
     }

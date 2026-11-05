@@ -1,0 +1,574 @@
+{
+  "date": "2026-10-15",
+  "head": "bdf706b6d60bf1c56e9ef8d739a57e0ea1e49a61",
+  "scope": "Four ground-launch missile variants plus VLS-compatible interceptor. Static source/PNG inspection; no game validation.",
+  "samples": [
+    {
+      "id": "groundmissile_1item",
+      "files": [
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/renderer/GroundmissiletansheRenderer.java",
+          "sha256": "1299c63b8f210dd5ffc648d022bccf862044bef7efc539950e20b6bc10632c9a"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/model/Model陆基垂发高爆导弹实体.java",
+          "sha256": "f2511dce36f13a596922055f1b934750decf15d6f076f4f43ea1bbca92f6113a"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/entities/lu_ji_chui_fa_gao_bao_dao_dan_shi_ti_.png",
+          "sha256": "5e02265c6ff4a315f1956093268c56cab2a88ff9e40d5bd77ea88e0b88322107"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/item/groundmissile_1item.json",
+          "sha256": "3ddf9ba4c58e1f635e7873e4dd00a6bef529a337485b298eec9b4620adabd92a"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/custom/lu_ji_chui_fa_gao_bao_dao_dan_.json",
+          "sha256": "f85ecbcfff887f9b105c17cd9417e656d1ce461730b087f36e1d78a9f7a09b71"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/block/lu_ji_chui_fa_gao_bao_dao_dan_.png",
+          "sha256": "b93f8923fce3f21f355f82c02c2fddc7ae7c8735ea3467d190ba0246fde88775"
+        }
+      ],
+      "entity": {
+        "model": "Model陆基垂发高爆导弹实体",
+        "boxes": 41,
+        "zero_thickness_boxes": 16,
+        "parts": 18,
+        "texture_size": [
+          128,
+          128
+        ],
+        "alpha_values": [
+          0,
+          255
+        ],
+        "visible_colors": 22,
+        "visible_pixels": 5641,
+        "dominant_rgba": [
+          {
+            "pixels": 2072,
+            "rgba": [
+              219,
+              228,
+              230,
+              255
+            ]
+          },
+          {
+            "pixels": 1816,
+            "rgba": [
+              186,
+              193,
+              195,
+              255
+            ]
+          },
+          {
+            "pixels": 399,
+            "rgba": [
+              31,
+              33,
+              33,
+              255
+            ]
+          },
+          {
+            "pixels": 260,
+            "rgba": [
+              154,
+              160,
+              161,
+              255
+            ]
+          }
+        ]
+      },
+      "item": {
+        "elements": 41,
+        "zero_thickness_elements": 16,
+        "declared_texture_size": [
+          128,
+          128
+        ],
+        "actual_texture_size": [
+          128,
+          128
+        ],
+        "textures": {
+          "0": "radaraddon:block/lu_ji_chui_fa_gao_bao_dao_dan_",
+          "particle": "radaraddon:item/lu_ji_chui_fa_ji_shu_dao_dan_"
+        }
+      }
+    },
+    {
+      "id": "groundmissile_2item",
+      "files": [
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/renderer/Groundmissile2tansheRenderer.java",
+          "sha256": "21a3cfb868c83bbc684d6acee86a7653199806211ff1d6c5105cfba4ac777ee3"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/model/Model陆基垂发集束导弹实体.java",
+          "sha256": "881db81ee9ca33c9dd5b80fbeb3d06a743a83c6958bf15cb306ee03e5e6ec5ed"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/entities/lu_ji_chui_fa_ji_shu_dao_dan_shi_ti_.png",
+          "sha256": "5dfbd2ad2a8ee7a807632cbe56c4b135df9c641c5dee42c452c75da7cd945208"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/item/groundmissile_2item.json",
+          "sha256": "00fcaf35c2a5fbf6676f2508cdb08671ea56384c033494e782e2f9d4b2a707dd"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/custom/lu_ji_chui_fa_ji_shu_dao_dan_.json",
+          "sha256": "b6e8438f37b67048b24fd84fc2eeae350ee74f7b3196be255cdf56f5bb013f78"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/block/lu_ji_chui_fa_ji_shu_dao_dan_.png",
+          "sha256": "7f85340eeb0937b5c66a5fa881d6cfc986bc1e7c8df1e2c5061e93f1784f04b0"
+        }
+      ],
+      "entity": {
+        "model": "Model陆基垂发集束导弹实体",
+        "boxes": 45,
+        "zero_thickness_boxes": 20,
+        "parts": 18,
+        "texture_size": [
+          128,
+          128
+        ],
+        "alpha_values": [
+          0,
+          255
+        ],
+        "visible_colors": 25,
+        "visible_pixels": 5860,
+        "dominant_rgba": [
+          {
+            "pixels": 2040,
+            "rgba": [
+              219,
+              228,
+              230,
+              255
+            ]
+          },
+          {
+            "pixels": 1898,
+            "rgba": [
+              186,
+              193,
+              195,
+              255
+            ]
+          },
+          {
+            "pixels": 456,
+            "rgba": [
+              31,
+              33,
+              33,
+              255
+            ]
+          },
+          {
+            "pixels": 271,
+            "rgba": [
+              154,
+              160,
+              161,
+              255
+            ]
+          }
+        ]
+      },
+      "item": {
+        "elements": 45,
+        "zero_thickness_elements": 20,
+        "declared_texture_size": [
+          128,
+          128
+        ],
+        "actual_texture_size": [
+          128,
+          128
+        ],
+        "textures": {
+          "0": "radaraddon:block/lu_ji_chui_fa_ji_shu_dao_dan_",
+          "particle": "radaraddon:item/lu_ji_chui_fa_ji_shu_dao_dan_"
+        }
+      }
+    },
+    {
+      "id": "groundmissile_3item",
+      "files": [
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/renderer/Groundmissile3tansheRenderer.java",
+          "sha256": "92e3b549429f57ce81e58f158dc154e7be4d84c3f510eddad085cfe903cc8615"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/model/Model陆基垂发巡航导弹实体.java",
+          "sha256": "c105fa4300e46417684103857b9a38d2c83136558939e708cb30089d6dfd615b"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/entities/lu_ji_chui_fa_xun_hang_dao_dan_shi_ti_.png",
+          "sha256": "5949697a1128d1d12704f6a4077ceb5c79b84832545089409aeeccf90e7f4ef7"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/item/groundmissile_3item.json",
+          "sha256": "afa1b40eff9546ef11eb2e0b3666c6a76a60a8e44a5cc4b64b77edd0d6cfbd69"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/custom/lu_ji_chui_fa_xun_hang_dao_dan_.json",
+          "sha256": "58d7c4e388563801238d071dc750c3c8fd1e88bb400252ed6592cb9cc029e258"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/block/lu_ji_chui_fa_xun_hang_dao_dan_.png",
+          "sha256": "8153ccc8477a85c83380f55013ad6c0e1024eafa32e910dbb62c0b5d04489eaa"
+        }
+      ],
+      "entity": {
+        "model": "Model陆基垂发巡航导弹实体",
+        "boxes": 39,
+        "zero_thickness_boxes": 10,
+        "parts": 20,
+        "texture_size": [
+          128,
+          128
+        ],
+        "alpha_values": [
+          0,
+          255
+        ],
+        "visible_colors": 21,
+        "visible_pixels": 6754,
+        "dominant_rgba": [
+          {
+            "pixels": 2411,
+            "rgba": [
+              219,
+              228,
+              230,
+              255
+            ]
+          },
+          {
+            "pixels": 2326,
+            "rgba": [
+              186,
+              193,
+              195,
+              255
+            ]
+          },
+          {
+            "pixels": 462,
+            "rgba": [
+              154,
+              160,
+              161,
+              255
+            ]
+          },
+          {
+            "pixels": 399,
+            "rgba": [
+              31,
+              33,
+              33,
+              255
+            ]
+          }
+        ]
+      },
+      "item": {
+        "elements": 37,
+        "zero_thickness_elements": 8,
+        "declared_texture_size": [
+          128,
+          128
+        ],
+        "actual_texture_size": [
+          128,
+          128
+        ],
+        "textures": {
+          "0": "radaraddon:block/lu_ji_chui_fa_xun_hang_dao_dan_",
+          "particle": "radaraddon:item/lu_ji_chui_fa_xun_hang_dao_dan_"
+        }
+      }
+    },
+    {
+      "id": "groundnuclearcruisemissileitem",
+      "files": [
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/renderer/GroundnuclearcruisemissiletansheRenderer.java",
+          "sha256": "3d274e87f0125607f0df35fec57959831ec8a9e10173e86939421dd78c70652c"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/model/Model陆基垂发巡航导弹实体.java",
+          "sha256": "c105fa4300e46417684103857b9a38d2c83136558939e708cb30089d6dfd615b"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/entities/lu_ji_chui_fa_xun_hang_he_dao_dan_shi_ti_.png",
+          "sha256": "f21f368ab192878e742cfa7cd11d60ce57f54992b1e34bb461e8a1204af0465d"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/item/groundnuclearcruisemissileitem.json",
+          "sha256": "a7250b1d1c98c1d83268b163abf909c38c77c6b5715a8003326fb917a5960d2c"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/custom/lu_ji_chui_fa_xun_hang_he_dao_dan_.json",
+          "sha256": "58d7c4e388563801238d071dc750c3c8fd1e88bb400252ed6592cb9cc029e258"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/block/lu_ji_chui_fa_xun_hang_he_dao_dan_.png",
+          "sha256": "78751ee428989c8fa9180f559dabe5bd1eb269a0776cdc104b25a377e3660649"
+        }
+      ],
+      "entity": {
+        "model": "Model陆基垂发巡航导弹实体",
+        "boxes": 39,
+        "zero_thickness_boxes": 10,
+        "parts": 20,
+        "texture_size": [
+          128,
+          128
+        ],
+        "alpha_values": [
+          0,
+          255
+        ],
+        "visible_colors": 23,
+        "visible_pixels": 6754,
+        "dominant_rgba": [
+          {
+            "pixels": 2411,
+            "rgba": [
+              219,
+              228,
+              230,
+              255
+            ]
+          },
+          {
+            "pixels": 2286,
+            "rgba": [
+              186,
+              193,
+              195,
+              255
+            ]
+          },
+          {
+            "pixels": 397,
+            "rgba": [
+              31,
+              33,
+              33,
+              255
+            ]
+          },
+          {
+            "pixels": 382,
+            "rgba": [
+              154,
+              160,
+              161,
+              255
+            ]
+          }
+        ]
+      },
+      "item": {
+        "elements": 37,
+        "zero_thickness_elements": 8,
+        "declared_texture_size": [
+          128,
+          128
+        ],
+        "actual_texture_size": [
+          128,
+          128
+        ],
+        "textures": {
+          "0": "radaraddon:block/lu_ji_chui_fa_xun_hang_he_dao_dan_",
+          "particle": "radaraddon:item/lu_ji_chui_fa_xun_hang_he_dao_dan_"
+        }
+      }
+    },
+    {
+      "id": "portableantimissilemissile",
+      "files": [
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/renderer/PortableantimissilemissiletansheRenderer.java",
+          "sha256": "54e571fbe1674540a6158f7c5ee1a117c17382f016928ec0b69063cbbe8d0ec6"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/model/Model反导导弹实体.java",
+          "sha256": "fd4391b29d723ddb111d07d529f7db250919b6022181ebe11e272bdac8ce47ab"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/entities/fan_dao_dao_dan_shi_ti_.png",
+          "sha256": "212a0127e4867966c2a2313e4397bbfab793e6d2ff430279751d4a7db019d645"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/item/portableantimissilemissile.json",
+          "sha256": "7567ae381a5c97b2c23d82feb27257b1140c8442cfc0a856a250fd7766e31ec0"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/custom/fan_dao_dao_dan_.json",
+          "sha256": "f6d6bb4e33cc36c223c2cd1c01da058ead8449a590edd5f95fe69415744304c9"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/block/fan_dao_dao_dan_.png",
+          "sha256": "afa70ce9a7d9e29f37f1e0d1bf922ad73ae626a15d945043d986ef2eefd32b3e"
+        }
+      ],
+      "entity": {
+        "model": "Model反导导弹实体",
+        "boxes": 25,
+        "zero_thickness_boxes": 20,
+        "parts": 3,
+        "texture_size": [
+          128,
+          128
+        ],
+        "alpha_values": [
+          0,
+          255
+        ],
+        "visible_colors": 11,
+        "visible_pixels": 1602,
+        "dominant_rgba": [
+          {
+            "pixels": 918,
+            "rgba": [
+              217,
+              217,
+              217,
+              255
+            ]
+          },
+          {
+            "pixels": 450,
+            "rgba": [
+              181,
+              181,
+              181,
+              255
+            ]
+          },
+          {
+            "pixels": 82,
+            "rgba": [
+              85,
+              85,
+              85,
+              255
+            ]
+          },
+          {
+            "pixels": 80,
+            "rgba": [
+              56,
+              109,
+              241,
+              255
+            ]
+          }
+        ]
+      },
+      "item": {
+        "elements": 25,
+        "zero_thickness_elements": 20,
+        "declared_texture_size": [
+          64,
+          64
+        ],
+        "actual_texture_size": [
+          64,
+          64
+        ],
+        "textures": {
+          "0": "radaraddon:block/fan_dao_dao_dan_",
+          "particle": "radaraddon:item/fan_dao_dao_dan_"
+        }
+      }
+    }
+  ],
+  "launchers": [
+    {
+      "id": "groundmissilelauncherhead",
+      "elements": 14,
+      "texture_size": [
+        64,
+        64
+      ],
+      "files": [
+        {
+          "path": "src/main/resources/assets/radaraddon/models/block/groundmissilelauncherhead.json",
+          "sha256": "84744a131ce5095e890bb4520f8b96b3aee5fa36126953a2a4a5c6ffce61bfc9"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/custom/dao_dan_chui_zhi_fa_she_qi_.json",
+          "sha256": "0e3a5d8704072e7e400cc4b29155cdb346328f2d538f1189477f0b29b724c8ad"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/block/dao_dan_chui_zhi_fa_she_qi_.png",
+          "sha256": "63652f6f55912b3ca5609dd63000ed14d4bcb0f08739024b95d3de67b06e286d"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/blockstates/groundmissilelauncherhead.json",
+          "sha256": "21cb434c6b2235bd69652543e56a94e46f08a442eba4df545bef74b141e7a31c"
+        }
+      ]
+    },
+    {
+      "id": "groundmissilelaunchertail",
+      "elements": 5,
+      "texture_size": [
+        128,
+        128
+      ],
+      "files": [
+        {
+          "path": "src/main/resources/assets/radaraddon/models/block/groundmissilelaunchertail.json",
+          "sha256": "cff8165570c4a79be940f12277da1bd09b264a220bca5514ec1edfcee90fc672"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/custom/dao_dan_chui_zhi_fa_she_qi_wei_bu_.json",
+          "sha256": "0608f7b042c60fd4f1e25f0684078a6133f6eadba4cbe2f34ae22a5d61961a30"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/block/dao_dan_chui_zhi_fa_she_qi_wei_bu_.png",
+          "sha256": "fc338fef6921db9ddf8e155622d119acb6ea0d6029b69bbaf8aab0d070713579"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/blockstates/groundmissilelaunchertail.json",
+          "sha256": "dd30db7c88052661b070076c5b162d3dae3b9f24d8f8f5b0844b1b56002a37f7"
+        }
+      ]
+    }
+  ],
+  "launch_chain_files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/aps/ApsFireControl.java",
+      "sha256": "ac134aba340c5d0247cd8a59ced4d34947030309110f3ff58eae27c97196afb9"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/block/entity/GroundmissilelauncherheadBlockEntity.java",
+      "sha256": "7c411bead64674478a27376a1ad11be78f93b0961c09ce0bfc9584e4fc6c5845"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/procedures/RackVsLaunch.java",
+      "sha256": "6e23872333213da54e259b86639e543817443c3e13a6f4ee39553cdb27ca3cd6"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/munition/VlsFlight.java",
+      "sha256": "ae9e1c74f44a1edc27f8c96d05f1729cebde5585fdcb71bcae181d1dcb2ff976"
+    }
+  ]
+}

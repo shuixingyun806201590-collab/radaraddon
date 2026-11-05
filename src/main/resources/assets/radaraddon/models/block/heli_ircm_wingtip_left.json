@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "forge:obj",
+  "model": "radaraddon:models/block/heli_ircm_wingtip_left.obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:sam/heli_ircm_wingtip_left"
+  }
+}

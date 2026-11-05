@@ -36,13 +36,15 @@ public final class RcwsHeatGuide {
     public static boolean launch(ServerLevel level, @Nullable ServerPlayer owner, Vec3 from, Vec3 look,
                               long lockShip, boolean laser, double lx, double ly, double lz,
                               boolean shipLocal, double shipX, double shipY, double shipZ, BlockPos station) {
-        if (level == null || owner == null || from == null || look == null) return false;
+        // GV-15: owner null = the ground AI's IFV (no player behind the station); the missile is then made without an owner
+        if (level == null || from == null || look == null) return false;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return false;
         if (Math.abs(from.x) > 8.0E6 || Math.abs(from.z) > 8.0E6) return false;
         if (look.lengthSqr() < 1.0E-6) return false;
         Vec3 dir = look.normalize();
-        Antitankmissile5tansheEntity missile = new Antitankmissile5tansheEntity(
-                MianbaosModernwarfareModEntities.ANTITANKMISSILE_5TANSHE.get(), owner, level);
+        Antitankmissile5tansheEntity missile = owner != null
+                ? new Antitankmissile5tansheEntity(MianbaosModernwarfareModEntities.ANTITANKMISSILE_5TANSHE.get(), owner, level)
+                : new Antitankmissile5tansheEntity(MianbaosModernwarfareModEntities.ANTITANKMISSILE_5TANSHE.get(), level);
         missile.setPos(from.x, from.y, from.z);
         missile.shoot(dir.x, dir.y, dir.z, 1.6F, 0.0F);
         missile.setSilent(true);

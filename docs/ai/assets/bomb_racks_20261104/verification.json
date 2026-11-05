@@ -1,0 +1,40 @@
+{
+  "single": {
+    "capacity": 1,
+    "loaded_elements": 25,
+    "empty_elements": 8,
+    "lug_bridge_contacts": 2,
+    "min_payload_aabb_separation_blocks": null,
+    "sampled_poses": 77,
+    "fixed_structure_unchanged": true,
+    "uv_and_references_valid": true,
+    "gui_tested": false,
+    "minecraft_tested": false,
+    "payload_geometry_unchanged": true,
+    "payload_texture_unchanged": true,
+    "embedded_texture_matches": true,
+    "pins_clear_before_drop": true,
+    "retracted_pins_inside_housings": true,
+    "shell_rail_gap_blocks": 0.07,
+    "lugs_fit_open_bottom_pockets": true
+  },
+  "six": {
+    "capacity": 6,
+    "loaded_elements": 149,
+    "empty_elements": 47,
+    "lug_bridge_contacts": 12,
+    "min_payload_aabb_separation_blocks": 0.2565328291202416,
+    "sampled_poses": 77,
+    "fixed_structure_unchanged": true,
+    "uv_and_references_valid": true,
+    "gui_tested": false,
+    "minecraft_tested": false,
+    "payload_geometry_unchanged": true,
+    "payload_texture_unchanged": true,
+    "embedded_texture_matches": true,
+    "pins_clear_before_drop": true,
+    "retracted_pins_inside_housings": true,
+    "shell_rail_gap_blocks": 0.07,
+    "lugs_fit_open_bottom_pockets": true
+  }
+}

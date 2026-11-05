@@ -55,6 +55,9 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
     /** Doctrine preview scale: the outer ring while it is being set, otherwise the VLS / CIWS rings. */
     private boolean previewOuter;
     private long frameSeen;
+    /** ECS-UI deployment plan: focused weapon (clicked on the plan), hovered weapon, scale mode, last mouse. */
+    private long focusShooter, hoverShooter;
+    private int planMode = EcsDeployPlan.MODE_HULL, mouseX, mouseY;
     private final List<EcsButton> tabs = new ArrayList<>(), modes = new ArrayList<>();
     private EcsButton power, engage, confirmAll, zoomOut, zoomIn, center, mapStyle, close, bindBest, share, exclusive, unlink;
     private EditBox callsignInput;
@@ -215,7 +218,7 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
     // ------------------------------------------------------------------ paint
 
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-        renderBackground(g); widgets(); hots.clear();
+        renderBackground(g); widgets(); hots.clear(); mouseX = mx; mouseY = my;
         EcsUi.milFrame(g, layout.x(), layout.y(), layout.w(), layout.h());
         EcsUi.text(g, font, "ECS-2  防御控制台  ·  " + modeTitle(), layout.x() + 8, layout.y() + 4, layout.w() - 40, EcsUi.PHOS);
         status(g);
@@ -332,6 +335,7 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
         EcsDoctrine d = doctrine();
         List<MissileWarningTrack> list = new ArrayList<>(lastReceivedTracks);
         list.removeIf(t -> age(t) > EcsRadarMemory.DISPLAY_AGE);
+        Map<UUID, Integer> rank = EcsDeployPlan.ranks(list, notes);
         ladderScroll = Math.max(0, Math.min(ladderScroll, Math.max(0, list.size() - rows)));
         g.enableScissor(x + 1, top, x + w - 1, y + h - 1);
         try {
@@ -345,7 +349,8 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
                 int col = stale ? EcsUi.MUTED : EcsUi.threatColor(n == null ? cls.baseValue : n.value());
                 if (t.id().equals(selected)) g.fill(x + 2, ry, x + w - 2, ry + rowH - 1, 0x4430A050);
                 EcsUi.symbol(g, cls, x + 7, ry + 5, col);
-                String head = cls.tag + " " + t.id().toString().substring(0, 4).toUpperCase(Locale.ROOT) + "  " + EcsUi.range(t.distance());
+                Integer pr = rank.get(t.id());
+                String head = (pr == null ? "" : "#" + pr + " ") + cls.tag + " " + t.id().toString().substring(0, 4).toUpperCase(Locale.ROOT) + "  " + EcsUi.range(t.distance());
                 EcsUi.text(g, font, head, x + 13, ry + 1, w - 60, EcsUi.TEXT);
                 String tti = t.closing() && t.ttiSec() >= 0 ? EcsUi.seconds(t.ttiSec()) : "--";
                 EcsUi.textRight(g, font, tti, x + w - 5, ry + 1, col);
@@ -546,7 +551,9 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
                 new EcsOption("保护范围", d.protectR == 0 ? "本舰" : "半径 " + d.protectR, () -> { d.protectR = cycle(protects, d.protectR); sendDoctrine(d); }),
                 new EcsOption("搜索半径", lastReceivedRadius + " 格", () -> RadarAddonNetwork.INSTANCE.sendToServer(new MissileWarningRadiusPacket(menu.getBlockPos(), cycle(radii, lastReceivedRadius)))),
                 new EcsOption("近防打敌舰", lastVsEngage ? "开" : "关", () -> RadarAddonNetwork.INSTANCE.sendToServer(new MissileWarningApsModePacket(menu.getBlockPos(),
-                        lastVsEngage ? MissileWarningApsModePacket.CIWS_VS_OFF : MissileWarningApsModePacket.CIWS_VS_ON))));
+                        lastVsEngage ? MissileWarningApsModePacket.CIWS_VS_OFF : MissileWarningApsModePacket.CIWS_VS_ON))),
+                new EcsOption("近防打未知VS", (frame().vsFlags() & 2) != 0 ? "开·非友即打" : "关", () -> Ecs2Network.sendToServer(new Ecs2CommandPacket(
+                        menu.getBlockPos(), Ecs2CommandPacket.SET_UNKNOWN_VS, null, (frame().vsFlags() & 2) != 0 ? 0 : 1, 0L, null))));
         int cols = w >= 300 ? 2 : 1, colW = (w - 4) / cols;
         for (int i = 0; i < opts.size(); i++) {
             EcsOption o = opts.get(i);
@@ -583,40 +590,77 @@ public class MissileWarningScreen extends AbstractContainerScreen<MissileWarning
         List<EcsShooterState> list = frame().shooters();
         String head = "受控武器 " + list.size() + "  ·  点格子启用/停用  ·  垂发 " + readyOf(EcsShooterKind.VLS)
                 + " 舰空 " + readyOf(EcsShooterKind.FLEET_SAM) + " 近防 " + countKind(EcsShooterKind.CIWS) + " 武器站 " + countKind(EcsShooterKind.RCWS);
-        EcsUi.text(g, font, head, x + 2, y + 1, w - 4, EcsUi.TEXT);
-        int cellW = 112, cellH = 46, cols = Math.max(1, (w + 4) / (cellW + 4));
-        cellW = (w - (cols - 1) * 4) / cols;
+        // ECS-UI: wide screens get the deployment plan on the right (hull top view, weapon places, ranges, coverage, priority).
+        boolean plan = w >= 420 && h >= 120;
+        // list column: two cells wide at most; the plan takes the rest of the page
+        int listW = plan ? Math.min(w - 230, Math.max(232, Math.min(2 * 116 + 4, (int) (w * 0.38)))) : w;
+        int planW = plan ? w - listW - 8 : 0;
+        EcsUi.text(g, font, head, x + 2, y + 1, listW - 4, EcsUi.TEXT);
+        int cellW = 112, cellH = 46, cols = Math.max(1, (listW + 4) / (cellW + 4));
+        cellW = (listW - (cols - 1) * 4) / cols;
         int top = y + 12, rows = Math.max(1, (h - 12) / (cellH + 4));
         int totalRows = (list.size() + cols - 1) / cols;
         weaponScroll = Math.max(0, Math.min(weaponScroll, Math.max(0, totalRows - rows)));
-        g.enableScissor(x, top, x + w, y + h);
+        hoverShooter = 0;
+        g.enableScissor(x, top, x + listW, y + h);
         try {
             if (list.isEmpty()) {
-                EcsUi.text(g, font, "本舰附近未发现受控武器 · 垂发头、舰队防空发射器、近防炮、遥控武器站需在控制台 3 区块内同船", x + 4, top + 6, w - 8, EcsUi.AMBER);
-                if (!weapons.isEmpty()) EcsUi.text(g, font, "垂发库存：" + weaponName(weapons.get(0)) + " 就绪 " + weapons.get(0).ready(), x + 4, top + 18, w - 8, EcsUi.MUTED);
+                EcsUi.text(g, font, "附近未发现受控武器 · 垂发头、舰队防空发射器、近防炮、遥控武器站需在控制台 3 区块内（同船，或同在陆地）", x + 4, top + 6, listW - 8, EcsUi.AMBER);
+                if (!weapons.isEmpty()) EcsUi.text(g, font, "垂发库存：" + weaponName(weapons.get(0)) + " 就绪 " + weapons.get(0).ready(), x + 4, top + 18, listW - 8, EcsUi.MUTED);
             }
             for (int i = weaponScroll * cols; i < list.size() && i < (weaponScroll + rows) * cols; i++) {
                 EcsShooterState s = list.get(i);
                 int cx = x + (i % cols) * (cellW + 4), cy = top + (i / cols - weaponScroll) * (cellH + 4);
-                cell(g, s, cx, cy, cellW, cellH);
+                if (mouseX >= cx && mouseX < cx + cellW && mouseY >= cy && mouseY < cy + cellH) hoverShooter = s.key();
+                cell(g, s, cx, cy, cellW, cellH, s.key() == focusShooter || s.key() == hoverShooter);
                 long key = s.key();
                 hots.add(new EcsHot(cx, cy, cellW, cellH, () -> Ecs2Network.sendToServer(
                         new Ecs2CommandPacket(menu.getBlockPos(), Ecs2CommandPacket.TOGGLE_SHOOTER, null, 0, key, null)), null));
             }
         } finally { g.disableScissor(); }
+        if (plan) deployPlan(g, x + listW + 8, y, planW, h);
     }
 
-    private void cell(GuiGraphics g, EcsShooterState s, int x, int y, int w, int h) {
+    private void deployPlan(GuiGraphics g, int x, int y, int size, int h) {
+        // size = plan width; the plan is a rectangle using the page height (a long hull fills it)
+        Ecs2Frame f = frame();
+        boolean ground = !f.hull().present();
+        EcsUi.text(g, font, ground ? "部署图 · 陆基阵地" : planMode == EcsDeployPlan.MODE_HULL ? "部署图 · 本舰俯视（沿船体轴线）" : "部署图 · 射界（北向上）", x + 2, y + 1, size - 96, EcsUi.TEXT);
+        String[] labels = {"舰体", "射界"};
+        for (int i = 0; i < 2; i++) {
+            int px = x + size - 2 * 44 + i * 44, m = i;
+            pill(g, px, y, 42, labels[i], planMode == i, EcsUi.CYAN);
+            hots.add(new EcsHot(px, y, 42, 12, () -> planMode = m, null));
+        }
+        int py = y + 14, ph = Math.max(40, h - 26), ps = ph;
+        long focus = hoverShooter != 0 ? hoverShooter : focusShooter;
+        List<long[]> markers = EcsDeployPlan.draw(g, font, x, py, size, ph, f, lastReceivedTracks, lastReceivedRadarWorldPos, notes(), focus, planMode);
+        for (long[] m : markers) {
+            long key = m[0];
+            int mx = (int) m[1], my = (int) m[2];
+            if (mx < x || my < py || mx >= x + size || my >= py + ph) continue;
+            if (mouseX >= mx - 9 && mouseX < mx + 9 && mouseY >= my - 9 && mouseY < my + 9) hoverShooter = key;
+            hots.add(new EcsHot(mx - 9, my - 9, 18, 18, () -> focusShooter = focusShooter == key ? 0 : key, null));
+        }
+        EcsUi.text(g, font, planMode == EcsDeployPlan.MODE_RANGE ? "绿底深浅=覆盖层数 · 红扇区=低空遮挡盲区 · 实线=射程 · 红虚线=近界 · 方块数字=拦截优先级"
+                : "深浅=甲板层高 · 炮外环红段=低空被本舰遮挡 · 白线=炮口 · 虚线=正在打 · 方块数字=拦截优先级", x + 2, py + ps + 2, size - 4, EcsUi.MUTED);
+    }
+
+    private void cell(GuiGraphics g, EcsShooterState s, int x, int y, int w, int h, boolean focus) {
         int c = EcsUi.kindColor(s.kind());
         boolean on = s.enabled();
         g.fill(x, y, x + w, y + h, on ? 0xFF06120C : 0xFF050807);
-        EcsUi.frame(g, x, y, w, h, on ? EcsUi.alpha(c, 0xC0) : 0xFF1B2A22);
-        EcsUi.chip(g, font, x + 3, y + 3, s.kind(), on && s.ready() > 0);
-        EcsUi.text(g, font, s.label() + (on ? "" : " · 已停用"), x + 15, y + 3, w - 18, on ? EcsUi.TEXT : EcsUi.MUTED);
+        EcsUi.frame(g, x, y, w, h, focus ? EcsUi.TEXT : on ? EcsUi.alpha(c, 0xC0) : 0xFF1B2A22);
+        // ECS-UI: the weapon's own inventory icon in a family-coloured well; the chip only when no icon resolves.
+        g.fill(x + 2, y + 2, x + 20, y + 20, EcsUi.alpha(c, on ? 0x38 : 0x14));
+        EcsUi.frame(g, x + 2, y + 2, 18, 18, EcsUi.alpha(c, on ? 0xA0 : 0x40));
+        if (!EcsWeaponIcons.draw(g, s, x + 3, y + 3)) EcsUi.chip(g, font, x + 7, y + 7, s.kind(), on && s.ready() > 0);
+        if (!on) g.fill(x + 3, y + 3, x + 19, y + 19, 0x90000000);
+        EcsUi.text(g, font, s.label() + (on ? "" : " · 已停用"), x + 23, y + 3, w - 26, on ? EcsUi.TEXT : EcsUi.MUTED);
         String ammo = s.kind() == EcsShooterKind.CIWS || s.kind() == EcsShooterKind.RCWS ? "弹 " + s.loaded() : "弹 " + s.ready() + "/" + s.loaded();
-        EcsUi.text(g, font, ammo, x + 4, y + 14, w / 2, s.ready() > 0 ? EcsUi.PHOS : EcsUi.AMBER);
-        EcsUi.textRight(g, font, s.cooldown() > 0 ? "冷却" : s.firing() ? "开火" : s.ready() > 0 ? "就绪" : "无弹", x + w - 4, y + 14,
-                s.firing() ? EcsUi.WARN : s.cooldown() > 0 ? EcsUi.AMBER : EcsUi.MUTED);
+        EcsUi.text(g, font, ammo, x + 23, y + 12, w / 2 - 20, s.ready() > 0 ? EcsUi.PHOS : EcsUi.AMBER);
+        EcsUi.textRight(g, font, s.cooldown() > 0 ? "冷却" : s.firing() ? "开火" : s.ready() > 0 ? "就绪" : s.loaded() <= 0 ? "需装弹" : "无弹", x + w - 4, y + 12,
+                s.firing() ? EcsUi.WARN : s.cooldown() > 0 ? EcsUi.AMBER : s.loaded() <= 0 ? EcsUi.WARN : EcsUi.MUTED);
         double ammoFrac = s.kind() == EcsShooterKind.CIWS ? s.loaded() / 256.0 : s.kind() == EcsShooterKind.RCWS ? s.loaded() / 100.0
                 : s.loaded() <= 0 ? 0 : s.ready() / (double) Math.max(1, s.loaded());
         EcsUi.bar(g, x + 4, y + 25, w - 30, 3, ammoFrac, c);

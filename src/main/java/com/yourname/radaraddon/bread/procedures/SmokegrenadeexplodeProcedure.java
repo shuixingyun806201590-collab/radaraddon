@@ -60,26 +60,57 @@ public class SmokegrenadeexplodeProcedure {
 			double vx = rng.nextGaussian() * 0.35;
 			double vy = 0.08 + rng.nextDouble() * 0.25;
 			double vz = rng.nextGaussian() * 0.35;
-			sl.sendParticles(smoke1, x + ox, y + oy, z + oz, 1, vx, vy, vz, 0.18);
-			sl.sendParticles(smoke6, x + ox * 0.7, y + oy * 0.7, z + oz * 0.7, 1, vx, vy, vz, 0.18);
+			send(sl, smoke1, x + ox, y + oy, z + oz, vx, vy, vz, 0.18);
+			send(sl, smoke6, x + ox * 0.7, y + oy * 0.7, z + oz * 0.7, vx, vy, vz, 0.18);
 		}
 	}
 
+	/** Optical cloud geometry (OpticalObscurants.smoke: radius 8, centre 2 m over the cloud, grows from 25 % over 60 ticks). */
+	static final double CLOUD_RADIUS = 8.0, CLOUD_LIFT = 2.0, CLOUD_GROW = 60.0;
+
+	/** Cloud puffs, legacy callers (age unknown: full size). */
 	public static void puffCloud(Level level, Entity cloud) {
+		puffCloud(level, cloud, (int) CLOUD_GROW);
+	}
+
+	/**
+	 * One puff of the cloud (every 8 ticks): the particles fill the sphere the optical model blocks sight with — it grows from 25 % to
+	 * the full 8 m over 60 ticks, centred 2 m over the cloud — so what players see is what stops the AI's and the EO sights (GV-12, user
+	 * 11-03: the AI's ground-burst clouds were a low 2 m smudge half in the ground while the optical sphere was 16 m across).
+	 */
+	public static void puffCloud(Level level, Entity cloud, int age) {
 		if (!(level instanceof ServerLevel sl) || cloud == null) {
 			return;
 		}
 		RandomSource rng = sl.getRandom();
 		var smoke1 = MianbaosModernwarfareModParticleTypes.NEWSMOKE_1.get();
 		var smoke6 = MianbaosModernwarfareModParticleTypes.NEWSMOKE_6.get();
+		double rad = CLOUD_RADIUS * Math.min(1.0, 0.25 + Math.max(0, age) / CLOUD_GROW);
 		double x = cloud.getX();
-		double y = cloud.getY() + 0.4;
+		double y = cloud.getY() + CLOUD_LIFT * 0.8;
 		double z = cloud.getZ();
-		for (int i = 0; i < 4; i++) {
-			sl.sendParticles(smoke1, x + rng.nextGaussian() * 2.2, y + rng.nextGaussian(), z + rng.nextGaussian() * 2.2,
-					1, 0.05, 0.08, 0.05, 0.04);
-			sl.sendParticles(smoke6, x + rng.nextGaussian() * 1.6, y + rng.nextGaussian() * 0.7, z + rng.nextGaussian() * 1.6,
-					1, 0.04, 0.06, 0.04, 0.03);
+		double h = Math.max(1.6, 0.42 * rad), v = Math.max(0.7, 0.28 * rad);
+		int n = 2 + (int) Math.round(3.0 * rad / CLOUD_RADIUS);
+		for (int i = 0; i < n; i++) {
+			send(sl, smoke1, x + rng.nextGaussian() * h, y + rng.nextGaussian() * v, z + rng.nextGaussian() * h, 0.05, 0.08, 0.05, 0.04);
+			send(sl, smoke6, x + rng.nextGaussian() * h * 0.75, y + rng.nextGaussian() * v * 0.75, z + rng.nextGaussian() * h * 0.75,
+					0.04, 0.06, 0.04, 0.03);
+		}
+	}
+
+	/** Players this far from a smoke particle still get it (a battle is watched from 100–300 m). */
+	static final double VIEW_RANGE = 256.0;
+
+	/**
+	 * One particle to every player within {@link #VIEW_RANGE}, with the packet's limiter override: {@code ServerLevel.sendParticles}
+	 * without it reaches only players within 32 m (GV-12, user 11-03: "有时候一点烟都没有" — AI smoke 25 m in front of a tank 100 m away
+	 * was sent to nobody).
+	 */
+	static void send(ServerLevel sl, net.minecraft.core.particles.ParticleOptions type, double x, double y, double z,
+			double dx, double dy, double dz, double speed) {
+		double r2 = VIEW_RANGE * VIEW_RANGE;
+		for (net.minecraft.server.level.ServerPlayer p : sl.players()) {
+			if (p.distanceToSqr(x, y, z) <= r2) sl.sendParticles(p, type, true, x, y, z, 1, dx, dy, dz, speed);
 		}
 	}
 }

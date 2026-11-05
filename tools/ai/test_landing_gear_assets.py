@@ -70,7 +70,7 @@ def java_pose_parity(G):
         return False
     wheel = SRC / "vehicle/wheel"
     names = ["WheelKind", "WheelTuning", "LandingGearPose", "WheelVec", "WheelFrame", "WheelLoadSplit", "WheelContact",
-             "WheelHeightProbe", "WheelGround", "WheelCommand", "WheelSpec", "WheelBodyState", "WheelStepResult"]
+             "WheelHeightProbe", "WheelGround", "WheelCommand", "WheelSpec", "WheelTune", "WheelBodyState", "WheelStepResult"]
     with tempfile.TemporaryDirectory(prefix="lg-pose-") as d:
         h = Path(d) / "PoseParity.java"
         h.write_text(POSE_HARNESS, encoding="utf-8")
@@ -391,7 +391,7 @@ def main():
 
     # 6 顶层类：新增/改动的 Java 文件无嵌套类、匿名类
     files = ["vehicle/wheel/" + n + ".java" for n in (
-        "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "WheelSpec",
+        "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "WheelSpec", "WheelTune",
         "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "WheelBlockEntityBase", "StandardWheelBlockEntity", "LandingGearBlockEntity",
         "StandardWheelBlock", "LandingGearBlock", "FlatLandingGearBlock", "WheelBlockUse")] + ["client/LandingGearRenderer.java", "client/LandingGearGeoModel.java",
                                                                        "vs2/VsWheelInducer.java"]

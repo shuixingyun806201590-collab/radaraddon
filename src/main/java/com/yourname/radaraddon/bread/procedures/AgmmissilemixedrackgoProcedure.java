@@ -27,7 +27,7 @@ public class AgmmissilemixedrackgoProcedure {
 		double fromZ = 0;
 		double fromX = 0;
 		double fromY = 0;
-		RackLaunchSpawn launch = RackVsLaunch.resolve(world, x, y, z, 2.6, 0.5, RackVsLaunch.pitchBiasAt(world, x, y, z));
+		RackLaunchSpawn launch = RackVsLaunch.resolveSeat(world, x, y, z, RackVsLaunch.pitchBiasAt(world, x, y, z));
 		fromX = launch.x();
 		fromY = launch.y();
 		fromZ = launch.z();

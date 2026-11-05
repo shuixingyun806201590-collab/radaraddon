@@ -72,7 +72,15 @@ public class AntiairmissiletrailProcedure {
 		// 舰载红外防空 / 单兵防空 / 双模（IR-R1、IR-R2）：一律由弹上红外导引头接管（只追热点，雷达只做双模中制导）。
 		// 旧的船号截获、频道、生物 UUID 锁定已删除（旧码见 archive/pre-ir-eo-reset-20261019）。
 		if (world instanceof ServerLevel irLevel) {
-			com.yourname.radaraddon.guidance.ir.IrSeekerFlight.tick(irLevel, missile);
+			boolean ir = com.yourname.radaraddon.guidance.ir.IrSeekerFlight.tick(irLevel, missile);
+			// SL-1: no lock (never, or lost past the seeker memory) -> self-destruct now, not at the 1500-block envelope
+			if (ir && missile.isAlive() && com.yourname.radaraddon.guidance.ir.IrSeekerFlight.blindTooLong(missile)) {
+				com.yourname.radaraddon.destruction.TerminalDiag.note("ir_sam_blind_destruct", "IR SAM " + missile.getId()
+						+ " self-destruct: no seeker lock for " + missile.getPersistentData().getInt(com.yourname.radaraddon.guidance.ir.IrSeekerFlight.NBT_BLIND)
+						+ " ticks (hadLock=" + missile.getPersistentData().getBoolean(com.yourname.radaraddon.guidance.ir.IrSeekerFlight.NBT_HAD_LOCK) + ") age=" + missile.tickCount);
+				PortableantiairmissileexplodeProcedure.execute(world, x, y, z, missile);
+				return;
+			}
 		}
 		MunitionFlightBudget.rememberLaunch(missile);
 		float flyBudget = kind == AamKind.AA_IR_RADAR ? CombatRangeConfig.AA_DUAL_FLY : CombatRangeConfig.AA_IR_FLY;

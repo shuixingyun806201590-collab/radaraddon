@@ -25,3 +25,4 @@
 `GaBallistics.solve`、`GaWeapons.rocketAt/heavy/gunLay`、`GaPilot.tick` 开火段、`GaSense.playerVel`。
 
 多轮后打高 / 不开火（盘旋转入几何）见 [JH-2](ga-multipass.md)。
+池复用、RK、JDAM/BOMB 偏投见 [HA-3/GA-B](air-strike-lifecycle.md)。

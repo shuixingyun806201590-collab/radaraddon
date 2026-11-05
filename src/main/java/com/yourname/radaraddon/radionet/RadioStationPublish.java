@@ -39,6 +39,18 @@ public final class RadioStationPublish {
         RadioNetIndex.put(sl, s);
     }
 
+    /**
+     * 索引只是提示：这个坐标此刻真有一台属于 {@code iff} 网的站点（战术电台或机载火控）。
+     * 只读已存在的方块实体，不加载区块。PL-014 D8（用户 11-05）：AI 通信链与玩家网同口径，认机载火控。
+     */
+    public static boolean isLiveStation(ServerLevel sl, @Nullable BlockPos pos, int iff) {
+        if (sl == null || pos == null || iff <= 0) return false;
+        net.minecraft.world.level.block.entity.BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, pos);
+        if (be instanceof TacticalRadioBlockEntity radio) return !radio.isRemoved() && radio.getIffCode() == iff;
+        if (be instanceof AirborneFcrBlockEntity fcr) return !fcr.isRemoved() && iffOfFcr(sl, fcr) == iff;
+        return false;
+    }
+
     public static void fromFcr(ServerLevel sl, @Nullable AirborneFcrBlockEntity fcr) {
         if (sl == null || fcr == null || fcr.isRemoved()) return;
         put(sl, fcr.getBlockPos(), iffOfFcr(sl, fcr), fcr.getRadioCallsign());

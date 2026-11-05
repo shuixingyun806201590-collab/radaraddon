@@ -180,8 +180,14 @@ public final class ObserverController {
         if (!watching) return false;
         if (MC.screen == null && weaponView()) weaponRig.look(dx, dy, System.nanoTime());
         else if (MC.screen == null) {
+            // OBS-07 (user 11-04: "手感很油滑…鼠标移动和视角移动不是随动随停"): the mouse used to move only the smoothed target,
+            // so the camera kept sliding for ~0.3 s after the hand stopped. Apply the same step to the smoothed sphere too:
+            // the mouse turns the view 1:1 and stops with it; the smoothing now only filters the vehicle's own motion.
+            double before = elevation;
             orbit = ObserverRig.wrapDegrees(orbit + dx);
             elevation = ObserverCameraMath.pitchOffset(basePitch, elevation, dy);
+            if (Double.isFinite(dx)) sphereYaw = ObserverRig.wrapDegrees(sphereYaw + dx);
+            spherePitch += elevation - before;
         }
         return true;
     }

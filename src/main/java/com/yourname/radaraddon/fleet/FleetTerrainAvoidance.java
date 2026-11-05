@@ -18,7 +18,7 @@ public final class FleetTerrainAvoidance {
   double slope;
   if(n.contains("FleetTerrainAt")&&now>=previous&&now-previous<4){slope=n.getDouble("FleetTerrainSlope");}
   else{
-   FleetTerrainResult result=FleetTerrainCourse.scan(pos.x,pos.y,pos.z,course.x,course.z,remaining,speed,(x,z)->{
+   FleetTerrainResult result=FleetTerrainCourse.scan(pos.x,pos.y,pos.z,course.x,course.z,remaining,speed,target.y,(x,z)->{
     int bx=(int)Math.floor(x),bz=(int)Math.floor(z);
     var chunk=level.getChunkSource().getChunkNow(bx>>4,bz>>4);
     return chunk==null?Integer.MIN_VALUE:chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,bx&15,bz&15)+1;

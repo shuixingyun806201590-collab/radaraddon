@@ -6,26 +6,41 @@ package com.yourname.radaraddon.vehicle.wheel;
  * <ul>
  *   <li>候选（物理线程，{@link TrackCrushScan}）：履带格接地法线是墙面（竖直分量 &lt; {@link WheelTuning#TRACK_CLIMB_NORMAL_UP}，
  *       同求解器）且朝墙速度 vn = −v·n &gt; {@link #SPEED_MIN} → 记下墙那一格（{@link #cell}）；</li>
- *   <li>判定（主线程，{@link TrackCrushService} 读好方块事实 {@link TrackCrushBlock} 后调 {@link #decide}）：从接触那格往上连续
- *       {@link #eligible 合格}的方块（至多 {@link #COLUMN_MAX} 格、不超过船顶）算一列，E = ½ m u² ≥ C = Σ 硬度 × {@link #JOULES_PER_HARDNESS}
- *       就整列拆掉，车朝墙速度变成 √(u² − 2C/m)；否则不动（照旧顶住 / 爬）。</li>
+ *   <li>判定（主线程，{@link TrackCrushPlan} 按 {@link TrackCrushWorld} 读好方块事实 {@link TrackCrushBlock} 后调 {@link #decide}）：从接触那格往上连续
+ *       {@link #eligible 合格}的方块（至多 {@link #COLUMN_MAX} 格、不超过船顶）算一列，整列一起拆或不拆。</li>
  * </ul>
- * "单薄"按墙后面量：沿碾压方向 d（−n 水平分量量化到占优的轴）pos + d、pos + 2d（同高）任何一格有碰撞箱 = 后面顶着
- * （土堆、山坡、厚墙）→ 永远不碎。硬度 &gt; {@link #HARDNESS_MAX}（黑曜石）/ 不可破坏（基岩，−1）永远不碎。
+ * TR-6 G R1（用户 10-29 试玩：「速度过于逆天了 我的意思是这种一层的不需要什么速度就能碾 但是那种双层以上的就要根据速度了」）按墙厚分级：
+ * <ul>
+ *   <li>单层（这一列每格后面都没东西）：朝墙速度过 {@link #SPEED_MIN} 就碾，只耗一点速度（每点硬度 {@link #THIN_LOSS} J/kg）；</li>
+ *   <li>两层 / 三层：要的比能 ½u² ≥ Σ 硬度 × 层数权重（{@link #weight}）× {@link #J_PER_KG} × 参考车重 / 车重（夹在
+ *       {@link #MASS_MIN}–{@link #MASS_MAX}），车越重越快越碾得动，碾完朝墙速度 √(u² − 2 × 比能)；整块撞穿（这一行几层拆几层）；</li>
+ *   <li>四层以上（{@link #THICK_MAX} 以上）、天然地形方块（{@link TrackCrushBlock#terrain}）两层以上：碾不动（土堆、山坡、厚墙）。</li>
+ * </ul>
+ * 厚度按墙在这一高度沿碾压方向 d（−n 水平分量量化到占优的轴）连续有碰撞箱的格数量。硬度 &gt; {@link #HARDNESS_MAX}（黑曜石）/
+ * 不可破坏（基岩，−1）永远不碎。
  */
 public final class TrackCrush {
 	/** 朝墙速度门槛 m/s：慢慢顶着墙不算撞。 */
 	public static final double SPEED_MIN = 0.5;
 	/** 硬度上限（destroySpeed）：石头 1.5、石砖 1.5、圆石 2、铁块 5、黑曜石 50 → 铁块以上永远不碎。 */
 	public static final double HARDNESS_MAX = 4.0;
-	/** 每 1 点硬度要的能量 J：20 t 撞两格高石砖墙（C = 90 kJ）要 3 m/s。 */
-	public static final double JOULES_PER_HARDNESS = 30_000.0;
+	/** 墙最厚几层还碾得动（再厚 = 土堆 / 山坡 / 厚墙）。主线程量厚度量到这个 + 1 为止。 */
+	public static final int THICK_MAX = 3;
+	/** 单层墙每点硬度耗掉的比能 J/kg：两格高单层石砖墙（硬度合计 3）耗 0.15 J/kg，1 m/s 撞过去还剩 0.84 m/s。 */
+	public static final double THIN_LOSS = 0.05;
+	/**
+	 * 两 / 三层墙每点"硬度 × 层数权重"要的比能 J/kg（参考车重 {@link #REF_MASS}）：20 t 两格高双层石砖墙（Σ 3）要 3.0 m/s、
+	 * 三层（Σ 9）5.2 m/s；双层泥土 1.7 m/s。
+	 */
+	public static final double J_PER_KG = 1.5;
+	/** 参考车重 kg 与车重夹的范围（VS 船质量差得多：太轻的搭建按 10 t 算，不会要逆天的速度）。 */
+	public static final double REF_MASS = 20_000.0, MASS_MIN = 10_000.0, MASS_MAX = 60_000.0;
 	/** 一列至多几格。 */
 	public static final int COLUMN_MAX = 4;
 	/** 同一格判过以后多少 tick 不再判。 */
 	public static final int COOLDOWN_TICKS = 20;
-	/** 每船队列上限（每格每 tick 一条）。 */
-	public static final int QUEUE_MAX = 32;
+	/** 每船队列上限（每格每 tick 一条；G R2 车体正面一段墙几十格）。 */
+	public static final int QUEUE_MAX = 128;
 	/** 候选在队列里放超过这么久（主线程卡顿）就丢掉 ns：车早不在那儿了。 */
 	public static final long STALE_NANOS = 500_000_000L;
 	/**
@@ -100,10 +115,36 @@ public final class TrackCrush {
 		return Double.isFinite(u) ? u : 0.0;
 	}
 
-	/** 这一格能碾：已加载、不在船上、不是空气 / 流体、没有方块实体、有碰撞箱、硬度 ∈ [0, {@link #HARDNESS_MAX}]、后面没顶着、没受保护。 */
+	/**
+	 * 这一格能碾：已加载、不在船上、不是空气 / 流体、没有方块实体、有碰撞箱、硬度 ∈ [0, {@link #HARDNESS_MAX}]、没受保护、
+	 * 厚 1–{@link #THICK_MAX} 层（天然地形只能 1 层）。
+	 */
 	public static boolean eligible(TrackCrushBlock b) {
-		return b != null && b.loaded() && !b.onShip() && !b.air() && !b.fluid() && !b.blockEntity() && b.solid() && !b.backed()
-				&& !b.guarded() && b.hardness() >= 0.0 && b.hardness() <= HARDNESS_MAX;
+		return b != null && b.loaded() && !b.onShip() && !b.air() && !b.fluid() && !b.blockEntity() && b.solid() && !b.guarded()
+				&& b.hardness() >= 0.0 && b.hardness() <= HARDNESS_MAX && b.thick() >= 1 && b.thick() <= (b.terrain() ? 1 : THICK_MAX);
+	}
+
+	/** 层数权重：单层只算磨损（0.1），双层 1、三层 3（越厚越难，涨得比层数快）。 */
+	public static double weight(int thick) {
+		return thick <= 1 ? 0.1 : thick == 2 ? 1.0 : 3.0;
+	}
+
+	/** 前 count 格是不是都只有一层（单层墙：不要什么速度就碾）。 */
+	public static boolean thin(TrackCrushBlock[] up, int count) {
+		for (int k = 0; k < count; k++) if (up[k].thick() > 1) return false;
+		return count > 0;
+	}
+
+	/**
+	 * 碾掉前 count 格要 / 耗的比能 J/kg：单层 Σ 硬度 × {@link #THIN_LOSS}；有两 / 三层的 Σ 硬度 × {@link #weight} × {@link #J_PER_KG}
+	 * × 参考车重 / 车重（夹在 {@link #MASS_MIN}–{@link #MASS_MAX}）。
+	 */
+	public static double specific(TrackCrushBlock[] up, int count, double mass) {
+		boolean thin = thin(up, count);
+		double e = 0.0;
+		for (int k = 0; k < count; k++) e += up[k].hardness() * (thin ? THIN_LOSS : weight(up[k].thick()) * J_PER_KG);
+		if (!thin) e *= REF_MASS / Math.max(MASS_MIN, Math.min(MASS_MAX, mass));
+		return e;
 	}
 
 	/** 从接触那格（up[0]）往上连续合格的格数，至多 {@link #COLUMN_MAX}；null = 那一格在船顶以上（不算），到此为止。 */
@@ -117,12 +158,6 @@ public final class TrackCrush {
 		return n;
 	}
 
-	/** 前 count 格的代价 J。 */
-	public static double cost(TrackCrushBlock[] up, int count) {
-		double c = 0.0;
-		for (int k = 0; k < count; k++) c += up[k].hardness() * JOULES_PER_HARDNESS;
-		return c;
-	}
 
 	/** 拆掉代价 cost 后剩下的朝墙速度 √(u² − 2C/m)（不够 = 0）。 */
 	public static double remaining(double u, double mass, double cost) {
@@ -131,15 +166,15 @@ public final class TrackCrush {
 	}
 
 	/**
-	 * 判定：整车质量 mass kg、朝墙速度 u m/s、接触那格往上的方块事实 up（up[0] = 接触那格）。合格的一列 E = ½ m u² ≥ C 才拆，
-	 * 整列一起（接触那格不合格 = 0 格 = 不拆）；u ≤ {@link #SPEED_MIN} 一律不拆。
+	 * 判定：整车质量 mass kg、朝墙速度 u m/s、接触那格往上的方块事实 up（up[0] = 接触那格）。整列一起（接触那格不合格 = 0 格 = 不拆）；
+	 * u ≤ {@link #SPEED_MIN} 一律不拆。单层：过门槛就拆；两 / 三层：E = ½ m u² ≥ C = m × {@link #specific} 才拆。碾完剩 √(u² − 2C/m)。
 	 */
 	public static TrackCrushVerdict decide(double mass, double u, TrackCrushBlock[] up) {
 		int count = column(up);
-		double cost = cost(up, count);
 		boolean moving = mass > 0 && Double.isFinite(mass) && u > SPEED_MIN && Double.isFinite(u);
+		double cost = count > 0 && mass > 0 && Double.isFinite(mass) ? specific(up, count, mass) * mass : 0.0;
 		double energy = moving ? 0.5 * mass * u * u : 0.0;
-		boolean crush = moving && count > 0 && energy >= cost;
+		boolean crush = moving && count > 0 && (thin(up, count) || energy >= cost);
 		return new TrackCrushVerdict(crush, count, cost, energy, crush ? remaining(u, mass, cost) : u);
 	}
 
@@ -163,12 +198,12 @@ public final class TrackCrush {
 
 	/**
 	 * 拆完以后给车的速度变化 m/s（沿 d）：把朝墙速度从现在的 now 变成 target = √(u² − 2C/m)。候选提前一点记下时墙在车到之前就拆了，
-	 * 这里是减速；车已被硬接触 / 方块碰撞刹停、弹回（离线仿真：正撞 4 m/s 两个物理步内停住）时是"还回去"一部分。夹在 ±u0
-	 * （撞墙时的朝墙速度）以内。
+	 * 这里是减速；车已被硬接触 / 方块碰撞刹停、弹回（离线仿真：正撞 4 m/s 两个物理步内停住；G R2 车体方块顶墙弹回 −1.2 m/s）时是
+	 * "还回去"。夹在 [−u0, target + u0]（u0 = 撞墙时的朝墙速度；弹回不会比撞上来还快，所以最多把弹回的那份和 target 一起还回去）。
 	 */
 	public static double restore(double target, double now, double u0) {
 		double dv = target - now;
-		if (!Double.isFinite(dv) || !(u0 > 0)) return 0.0;
-		return Math.max(-u0, Math.min(u0, dv));
+		if (!Double.isFinite(dv) || !(u0 > 0) || !Double.isFinite(target)) return 0.0;
+		return Math.max(-u0, Math.min(target + u0, dv));
 	}
 }

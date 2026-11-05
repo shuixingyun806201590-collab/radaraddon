@@ -38,6 +38,7 @@ public final class FleetModels {
  public static void missile(FleetRound r,float age,int detached,PoseStack p,MultiBufferSource b,int light,int overlay){
   if(r.sam()){SamModels.missile(r,p,b,light,overlay);return;}
   if(r==FleetRound.S25O){SamModels.raw(r.id,1,new float[]{age},p,b,light,overlay);return;}
+  if(r==FleetRound.SEA_SPARROW){SamModels.raw(r.id,-1,null,p,b,light,overlay);return;} // ART-INT-1 RIM-7 art mesh
   if(r.meshModel()){SamModels.raw(r.id,-1,null,p,b,light,overlay);return;}
   draw(missile(r),p,b,light,overlay,root->{
    if(r==FleetRound.SM6)root.getChild("booster").visible=(detached&FleetStageRules.BOOSTER)==0;
@@ -108,6 +109,11 @@ public final class FleetModels {
  }
  private static void authoredLauncher(FleetLauncherKind k,int mask,float[] hatch,int capGone,PoseStack p,MultiBufferSource b,int light,int overlay){
   if(k.mk41()||k==FleetLauncherKind.SM6_TUBE){NavalLauncherVisual.draw(k,mask,hatch,p,b,light,overlay);return;}
+  if(k==FleetLauncherKind.SEA_SPARROW_QUAD){
+   // Art mesh already in this frame; lid track runs t 0..1 = hatch 0..1 (ages are seconds * 20).
+   float[] ages=new float[k.cells];for(int i=0;i<ages.length;i++)ages[i]=hatch==null?0:hatch[i]*20;
+   SamModels.raw(k.id,mask,ages,p,b,light,overlay);return;
+  }
   if(k.round.meshModel()){meshRack(k,mask,p,b,light,overlay);return;}
   if(k.standardRack()){
    Minecraft.getInstance().getBlockRenderer().renderSingleBlock(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.RACK.get().defaultBlockState(),p,b,light,overlay);

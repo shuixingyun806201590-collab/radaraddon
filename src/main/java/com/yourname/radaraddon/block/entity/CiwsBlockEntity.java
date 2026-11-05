@@ -128,6 +128,9 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
     private boolean lastFiring;
     /** 客户端曳光：同一 gameTime 只喷一次（BER 每帧都会走） */
     public long lastClientTracerGameTime = Long.MIN_VALUE;
+    /** Client only: fake rounds of the renderer (aps.CiwsTracerBurst), and the synced distance to the current target (0 = none). */
+    public com.yourname.radaraddon.aps.CiwsTracerBurst clientTracers;
+    public float clientTargetDist;
 
     private int magazineRounds;
     private int lastDemand;
@@ -242,7 +245,23 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
     }
 
     public void applyEcsVsPolicy(boolean engageHostileVs) {
+        applyEcsVsPolicy(engageHostileVs, false);
+    }
+
+    /**
+     * ECS policy per scan. {@code engageUnknownVs} ("近防打未知VS") lasts {@link #UNKNOWN_VS_HOLD} ticks after the last ECS scan
+     * that set it: a gun the console no longer reaches falls back to TAOV-AI targets only.
+     */
+    public void applyEcsVsPolicy(boolean engageHostileVs, boolean engageUnknownVs) {
         this.engageHostileVs = engageHostileVs;
+        this.unknownVsUntil = engageUnknownVs && level != null ? level.getGameTime() + UNKNOWN_VS_HOLD : 0L;
+    }
+
+    static final long UNKNOWN_VS_HOLD = 60L;
+    private long unknownVsUntil;
+
+    public boolean engageUnknownVs() {
+        return level != null && level.getGameTime() < unknownVsUntil;
     }
 
     public void notifyEcs(ApsMode mode, UUID threatId) {
@@ -303,6 +322,21 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
 
     public void setClientTracerGameTime(long t) {
         lastClientTracerGameTime = t;
+    }
+
+    @Override
+    public com.yourname.radaraddon.aps.CiwsTracerBurst clientTracers() {
+        return clientTracers;
+    }
+
+    @Override
+    public void setClientTracers(com.yourname.radaraddon.aps.CiwsTracerBurst burst) {
+        clientTracers = burst;
+    }
+
+    @Override
+    public float clientTargetDist() {
+        return clientTargetDist;
     }
 
     public void notifyPlayer(Player player) {
@@ -563,7 +597,7 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         Vec3 muzzle = muzzleWorld(level, pos);
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
         long ownId = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
-        CiwsVsTargeting.Aim aim = CiwsVsTargeting.pick(level, muzzle, ownId, assignedShipId, engageHostileVs);
+        CiwsVsTargeting.Aim aim = CiwsVsTargeting.pick(level, muzzle, ownId, assignedShipId, engageHostileVs, this.iffCode, engageUnknownVs());
         assignedShipId = aim != null ? aim.shipId() : 0L;
         return aim;
     }
@@ -573,7 +607,8 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
         long shipId = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
         Vec3 muzzle = muzzleWorld(level, pos);
-        if (IncomingMunitionFilter.ignoreForWarnAndAps(level, shipId, muzzle, e)) return false;
+        // IFF-1: the gun's own code is the station code (ground guns have no hull code); the shared rule compares the launcher.
+        if (IncomingMunitionFilter.ignoreForWarnAndAps(level, shipId, muzzle, e, this.iffCode)) return false;
         if (IncomingMunitionFilter.matchesMunitionIff(e, this.iffCode)) return false;
         boolean ecsMunition = ecsAssigned && e.getUUID().equals(assigned)
                 && com.yourname.radaraddon.combat.RwrScan.isMunition(e);
@@ -688,7 +723,7 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
             level.sendParticles(spark, p.x, p.y, p.z, 4, 0.25, 0.25, 0.25, 0.08);
         }
         level.sendParticles(ParticleTypes.SMOKE, p.x, p.y, p.z, 3, 0.2, 0.2, 0.2, 0.02);
-        CiwsVsTargeting.applyHit(level, p, threat.shipId(), threat.aircraft());
+        CiwsVsTargeting.applyHit(level, muzzle, p, threat.shipId(), threat.aircraft());
         return true;
     }
 
@@ -857,6 +892,7 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         magazineRounds = Mth.clamp(tag.getInt("Mag"), 0, MAG_MAX);
         if (tag.contains("iff_code")) iffCode = IffRegistry.clamp(tag.getInt("iff_code"));
         if (tag.contains("inv")) items.deserializeNBT(tag.getCompound("inv"));
+        if (tag.contains("TgtD")) clientTargetDist = tag.getFloat("TgtD");
     }
 
     @Override
@@ -868,6 +904,8 @@ public class CiwsBlockEntity extends BlockEntity implements MenuProvider, CiwsTu
         tag.putInt("fe", energy.getEnergyStored());
         tag.putInt("Mag", magazineRounds);
         tag.putInt("iff_code", iffCode);
+        // client sync only (not saved): where the fake rounds of the renderer end
+        tag.putFloat("TgtD", lastDist10 / 10f);
         return tag;
     }
 

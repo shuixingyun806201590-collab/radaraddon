@@ -46,6 +46,7 @@ public final class NavalWarhead {
 			return false;
 		}
 		if (at == null) {
+			com.yourname.radaraddon.destruction.TerminalDiag.declined(source, "naval_shell_no_world_point", null);
 			return false;
 		}
 		// 响档（HE / 舱内爆）用巨炮专用近远两层爆音，关掉通用演出音层（视觉、伤害、击退不变）；碎裂小爆照旧。

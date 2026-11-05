@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.radionet.RadioCallSnap;
 import com.yourname.radaraddon.radionet.RadioMarkSnap;
+import com.yourname.radaraddon.radionet.RadioNetSavedData;
 import com.yourname.radaraddon.radionet.RadioStationSnap;
 import net.minecraft.core.BlockPos;
 
@@ -29,6 +30,52 @@ public final class RadioNetClient {
         if (mk != null) marks.addAll(mk);
         calls.clear();
         if (cl != null) calls.addAll(cl);
+    }
+
+    /** 退出/换档时清空，避免地图显示上个存档的网内标记、轮盘用旧电台坐标发包（PL-014 B2）。 */
+    public static void clear() {
+        radio = BlockPos.ZERO;
+        self = null;
+        stations.clear();
+        marks.clear();
+        calls.clear();
+    }
+
+    /** 客户端时钟可能略落后于服务端；超过这个差距才当作时钟倒退（换档）。 */
+    public static final long CLOCK_SKEW_TICKS = 200L;
+
+    /** 删掉服务端已过期（{@link RadioNetSavedData#TTL_TICKS}）的标记；时钟明显倒退（换档）时也删。 */
+    public static void pruneExpired(long gameTime) {
+        marks.removeIf(m -> m == null || gameTime + CLOCK_SKEW_TICKS < m.createdTick
+                || gameTime - m.createdTick > RadioNetSavedData.TTL_TICKS);
+    }
+
+    /** 地图用：先按客户端时钟裁掉过期标记（离开电台后不再收同步，PL-014 B3）。 */
+    public static List<RadioMarkSnap> liveMarks() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.level != null) pruneExpired(mc.level.getGameTime());
+        return marks;
+    }
+
+    /**
+     * R2/D5：独立通道上的按网增量（离开电台后态势图照常更新）。只套用到当前所在网；键：站点坐标、标记代号。
+     */
+    public static void applyDelta(com.yourname.radaraddon.network.RadioNetDeltaPacket pkt) {
+        if (pkt == null || pkt.iff <= 0 || pkt.iff != iff()) return;
+        if (pkt.reset) {
+            stations.clear();
+            marks.clear();
+        }
+        for (Long gone : pkt.stationGone) stations.removeIf(s -> s.pos != null && s.pos.asLong() == gone);
+        for (RadioStationSnap up : pkt.stationUps) {
+            stations.removeIf(s -> s.pos != null && s.pos.equals(up.pos));
+            if (stations.size() < com.yourname.radaraddon.network.RadioNetDeltaPacket.MAX_LIST) stations.add(up);
+        }
+        for (Integer gone : pkt.markGone) marks.removeIf(m -> m.code == gone);
+        for (RadioMarkSnap up : pkt.markUps) {
+            marks.removeIf(m -> m.code == up.code);
+            if (marks.size() < com.yourname.radaraddon.network.RadioNetDeltaPacket.MAX_LIST) marks.add(up);
+        }
     }
 
     public static int iff() {

@@ -2,16 +2,16 @@
  "errors": [],
  "models": {
   "small": {
-   "cubes": 15,
-   "bones": 6
+   "cubes": 31,
+   "bones": 8
   },
   "medium": {
-   "cubes": 19,
-   "bones": 6
+   "cubes": 49,
+   "bones": 8
   },
   "large": {
-   "cubes": 19,
-   "bones": 6
+   "cubes": 49,
+   "bones": 8
   }
  },
  "texture": {
@@ -20,7 +20,7 @@
    128
   ],
   "opaque": true,
-  "sha256": "4fab6150a2c5771e92e9dc472886ce2d96e8551fe18c0d6da7a8fe6eae634665"
+  "sha256": "690ca37e1e8059093b4386240f01977ef0e72c9fa9eb339b7fda307e520dc817"
  },
  "checks": [
   "正体积",

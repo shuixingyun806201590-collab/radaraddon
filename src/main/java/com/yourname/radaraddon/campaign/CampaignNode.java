@@ -21,6 +21,8 @@ public final class CampaignNode {
     public long lastSalvo=-100000;
     /** 连续落位失败轮数（不存档）：到 CampaignBases.SEAT_GIVE_UP 换址。 */
     public int seatFails;
+    /** N-1（不存档）：落位失败而换走的旧址 {x,z}，最近 16 个；换址不再回到它们 90 格内（日志 10-31：节点在两个都放不下的点之间每 14 秒来回搬）。 */
+    public final java.util.ArrayDeque<double[]> failedSites=new java.util.ArrayDeque<>();
     /** 节点类型（用户 10-19）：PAC 防空 / RADAR 雷达站 / STRIKE 打击节点（战役绑定的空袭战区）。旧档默认 PAC。 */
     public String type="PAC";
     /** 所在控制区下标 0..3；旧档默认 id/3。 */

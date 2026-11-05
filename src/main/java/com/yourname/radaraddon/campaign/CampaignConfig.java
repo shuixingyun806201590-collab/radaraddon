@@ -57,7 +57,15 @@ public final class CampaignConfig {
         // pm_flare 实体战役飞机热焰弹在玩家红外导引头里的视在热倍率（旧 1）；pm_evade 虚拟飞机躲玩家导弹的机动加速度倍率（默认=旧 1）。
         Map.entry("pm_feel",1d),Map.entry("pm_fuze",PlayerAirFeel.FUZE),Map.entry("pm_decoy",PlayerAirFeel.DECOY),Map.entry("pm_flare",PlayerAirFeel.FLARE),Map.entry("pm_evade",PlayerAirFeel.EVADE),
         // pm_chaff 实体战役飞机的箔条骗走玩家雷达空空弹的概率倍率，且每枚诱饵只掷一次（旧：每 tick 重掷，4 枚约 38%/tick，几乎必被骗）。
-        Map.entry("pm_chaff",PlayerAirFeel.CHAFF));
+        Map.entry("pm_chaff",PlayerAirFeel.CHAFF),
+        // 控制区路网（RD-1，用户 10-29）：roads=1 规划并施工节点间道路/桥；road_blocks_tick = 施工每 tick 最多放置/清除的方块数（只在已加载区块）。
+        // 10-31 用户（spark 0.1.5.3 卡服）：默认关，/campaign config roads 1 打开。
+        Map.entry("roads",0d),Map.entry("road_blocks_tick",160d),
+        // 地面 AI 坦克（GV-5，PL-007）：1 = 节点 T-72 换成真会开的 VS 坦克（CampaignGroundTanks），0 = 回退旧的静态方块 T-72（同一批战役单位，平滑切换）。
+        // 10-31 用户：默认关（避免卡服），/campaign config ground_ai 1 打开。
+        Map.entry("ground_ai",0d),
+        // CITY-2/3（PL-009，用户 11-02 定默认关）：cities=1 每个控制区选一处城址并接入路网（施工见 CITY-3）。
+        Map.entry("cities",0d),Map.entry("city_blocks_tick",128d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
@@ -77,7 +85,7 @@ public final class CampaignConfig {
     }
     public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);t.putInt("cfg_ver",CFG_VER);return t;}
     /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。 */
-    static final int CFG_VER=1;
+    static final int CFG_VER=2;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
     static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     private static boolean validValue(String key,double value){
@@ -86,11 +94,12 @@ public final class CampaignConfig {
         if(key.equals("pm_decoy")||key.equals("pm_flare")||key.equals("pm_chaff"))return value<=1;
         if(key.equals("pm_fuze"))return value>=1&&value<=16;
         if(key.equals("pm_evade"))return value>=.1&&value<=2;
-        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell")||key.equals("pm_feel");
+        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell|roads")||key.equals("pm_feel");
         if(value==0&&!weight&&!key.equals("reserve")&&!key.equals("strike_restock")&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
         if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap")||key.equals("capture_bombers")||key.equals("shell_limit")||key.equals("shell_period"))&&value!=Math.floor(value))return false;
         if(key.equals("pm_feel")&&value>1)return false;
         if(key.equals("shell")&&value>1||key.equals("shell_limit")&&value>24||key.equals("shell_period")&&value>20)return false;
+        if((key.equals("roads")||key.equals("cities"))&&value>1||key.equals("city_blocks_tick")&&(value>4000||value!=Math.floor(value))||key.equals("road_blocks_tick")&&(value>4000||value!=Math.floor(value)))return false;
         if(key.equals("capture_penalty")&&value>1||key.equals("capture_bombers")&&value>8)return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.endsWith("_cap")&&value>8);
     }
@@ -103,6 +112,9 @@ public final class CampaignConfig {
         for(String k:DEFAULTS.keySet())if(t.contains(k)&&validValue(k,t.getDouble(k)))values.put(k,t.getDouble(k));
         // 10-19: real TAOV aircraft appear within 1800 blocks (user); saves still on the old 3000/3600 defaults move over.
         if(t.getInt("cfg_ver")<1&&get("materialize")==3000d&&get("virtualize")==3600d){values.put("materialize",1800d);values.put("virtualize",2400d);}
+        // cfg 2 (user 10-31, spark 0.1.5.3): control-zone ground AI tanks and road generation off once for existing saves; the
+        // config command turns them back on and the choice is then kept (saved with cfg_ver 2).
+        if(t.getInt("cfg_ver")<2){values.put("ground_ai",0d);values.put("roads",0d);}
         if(get("virtualize")<=get("materialize")){values.put("materialize",1800d);values.put("virtualize",2400d);}
         if(get("patrol_min")>get("patrol_max")){values.put("patrol_min",480d);values.put("patrol_max",900d);}
         if(get("shell_near")>=get("shell_far")){values.put("shell_near",1500d);values.put("shell_far",3500d);}

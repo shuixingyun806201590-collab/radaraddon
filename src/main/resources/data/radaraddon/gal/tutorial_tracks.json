@@ -1,0 +1,148 @@
+{
+  "id": "tutorial_tracks",
+  "title": "教程·履带载具",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第五课：履带。坦克、装甲车都靠它。先说清楚——履带没有按键，全靠 Create 转速。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "一块履带方块就是一个负重轮。朝车头方向连着放一排，同朝向同侧自动连成一条，两头自己变主动轮和诱导轮。两侧各一排。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "text": "动力只接内侧面，任一格接上轴整排就转。转弯靠左右两边转速差，履带不打方向。别找方向盘了。",
+      "next": "n3",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "cmd": "flag set tutorial_tracks_done",
+      "text": "右边大窗是思索：搭两排、接轴、盖车体，再坐上去看左下 HUD。点进去全屏，ESC 回来。",
+      "next": "n4",
+      "media": "lesson:tracks",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "自动档：前进 6 档、倒车 4 档，自己换。换档那 0.25 秒半功率，箭头闪。潜行空手右键顶面以外的面，换功率重量比 5～60 hp/t。",
+      "next": "n5",
+      "media": "lesson:tracks",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "液气悬挂没有界面：顶面接红石，信号越强升得越高。潜行空手右键 / 左键顶面，行程加减 25%，调成负的就反过来。内侧面红石是刹车。",
+      "next": "n6",
+      "media": "lesson:tracks",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "扳手也有活：左键端格挪主动轮，左键中间格顶面切扭杆 / 平衡肘，左键外侧面换外形，潜行左键外侧面装裙板。",
+      "next": "n7",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "text": "断带：只有穿甲和破甲伤履带。大炮一发就断，断了还开会甩掉。下车，手拿扳手对着坏格按住右键，车要停稳。",
+      "next": "n8",
+      "media": "lesson:tracks",
+      "choices": []
+    },
+    {
+      "id": "n8",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。履带断了，你人还坐在车里按住右键，会怎样？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "修不了，先下车",
+          "next": "n_ok"
+        },
+        {
+          "label": "自己修好",
+          "next": "n_bad"
+        },
+        {
+          "label": "换个档",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "……座椅上修不了。下车、扳手、对着坏格按住右键。再看一遍思索后半段。",
+      "next": "n7",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_tracks_done",
+      "text": "对。修一格 8 秒；6 格内有甩掉的履带就接回去，8 秒；没有就现场拼接，16 秒。松手进度留 30 秒。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "下一章：起落架",
+          "next": "@tutorial_gear"
+        },
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}

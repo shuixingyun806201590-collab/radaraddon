@@ -43,6 +43,8 @@ public final class TrackLoop {
 	private final int[] kindOf;
 	/** TR-5 画出来的轮子 {z, y, 画面半径}（{@link #drawnWheels}）与履带半厚 px：摆板时往外推到让开。 */
 	private double[][] wheels = new double[0][];
+	/** IL-1 同上，负重轮按交错摆（{@link #drawnWheels(WheelKind, double[][], boolean)}；交错履带方块的板让开它们）。 */
+	private double[][] wheelsIl = new double[0][];
 	private double half;
 	/** 弧：a = 圆心 z，b = 圆心 y，c = ρ，d = 入切法角；直段：a = 起点 z，b = 起点 y，c = tz，d = ty。 */
 	private final double[] start, len, pa, pb, pc, pd;
@@ -92,19 +94,81 @@ public final class TrackLoop {
 		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost);
 		TrackLoop lp = wrap(n, c[0], c[1], c[2], c[3], c[4]);
 		lp.wheels = drawnWheels(kind, c);
+		lp.wheelsIl = drawnWheels(kind, c, true, dzF, dzR);
+		lp.half = TrackPose.beltPx(kind) / 2.0;
+		return lp;
+	}
+
+	/**
+	 * 同上，TR-6 H {@code goneF} / {@code goneR} = 车头诱导轮 / 车尾主动轮打掉了（{@link TrackSlackEnd}）：那头的端轮圆换成贴地的松垂折回圆，
+	 * 环带不再绕被删掉的轮子。单独一格主动轮没了 → null（整圈没东西绕）。只有 Java（预览演示用仿真帧里的板）。
+	 */
+	public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,
+			boolean goneF, boolean goneR) {
+		if (!goneF && !goneR) return of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost);
+		return slack(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, goneF ? TrackSlackEnd.reach(kind, true, dyF, dzF) : Double.NaN,
+				goneR ? TrackSlackEnd.reach(kind, false, dyR, dzR) : Double.NaN);
+	}
+
+	/** TR-6 H：端轮圆换成离端格格中心往排外 reachF / reachR px 的折回圆（NaN = 那头端轮还在）；折回圆不算画出来的轮子。 */
+	static TrackLoop slack(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,
+			double reachF, double reachR) {
+		int n = us.length;
+		if (n <= 1) return null;
+		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost);
+		int last = c[0].length - 1;
+		double rho = TrackSlackEnd.foldRho(kind), drop = TrackSlackEnd.foldDrop(kind);
+		double[] drawn = c[3].clone();
+		if (!Double.isNaN(reachF)) {
+			c[0][0] = -16.0 * (n - 1) - reachF;
+			c[1][0] = TrackPose.HUB_Y + us[0] - drop;
+			c[2][0] = rho;
+			drawn[0] = CONTACT;
+		}
+		if (!Double.isNaN(reachR)) {
+			c[0][last] = reachR;
+			c[1][last] = TrackPose.HUB_Y + us[n - 1] - drop;
+			c[2][last] = rho;
+			drawn[last] = CONTACT;
+		}
+		TrackLoop lp = wrap(n, c[0], c[1], c[2], c[3], c[4]);
+		double[][] cd = {c[0], c[1], c[2], drawn, c[4]};
+		lp.wheels = drawnWheels(kind, cd);
+		lp.wheelsIl = drawnWheels(kind, cd, true, dzF, dzR);
 		lp.half = TrackPose.beltPx(kind) / 2.0;
 		return lp;
 	}
 
 	/** TR-5 画出来的轮子 {z, y, 画面半径}：诱导轮轮缘 / 主动轮齿尖（离履带内表面 0.05）、负重轮（16 边形外接圆）。geometry.drawn_wheels 同式。 */
 	static double[][] drawnWheels(WheelKind kind, double[][] c) {
-		int n = c[0].length, k = 0;
-		double[][] out = new double[n][];
-		double b = TrackPose.beltPx(kind);
+		return drawnWheels(kind, c, false, 0, 0);
+	}
+
+	/**
+	 * 同上，{@code interleave} = IL-1 交错负重轮：负重轮换成 {@link TrackPose#ilLayout} 排的轮位（右侧坐标车头 −z）；
+	 * dzF / dzR = 两端端轮前后偏移。geometry.drawn_wheels 同式。
+	 */
+	static double[][] drawnWheels(WheelKind kind, double[][] c, boolean interleave, int dzF, int dzR) {
+		int n = c[0].length, k = 0, last = 0;
+		boolean rf = false, rb = false;
+		for (int i = 0; i < n; i++) last = Math.max(last, (int) c[4][i]);
 		for (int i = 0; i < n; i++) {
-			int ro = (int) c[3][i];
+			if ((int) c[3][i] != ROAD) continue;
+			if ((int) c[4][i] == 0) rf = true;
+			if ((int) c[4][i] == last) rb = true;
+		}
+		double[][] lay = interleave ? TrackPose.ilLayout(kind, last + 1, rf, rb, dzF, dzR) : null;
+		double[][] out = new double[2 * n][];
+		double b = TrackPose.beltPx(kind), rr = kind.radius * 16.0 - b;
+		for (int i = 0; i < n; i++) {
+			int ro = (int) c[3][i], cell = (int) c[4][i];
 			if (ro == IDLER || ro == SPROCKET) out[k++] = new double[]{c[0][i], c[1][i], c[2][i] - b / 2.0 - 0.05};
-			else if (ro == ROAD || ro == WHEEL) out[k++] = new double[]{c[0][i], c[1][i], kind.radius * 16.0 - b};
+			else if ((ro == ROAD || ro == WHEEL) && lay == null) out[k++] = new double[]{c[0][i], c[1][i], rr};
+			else if (ro == ROAD || ro == WHEEL) {
+				double[] sl = lay[cell];
+				if (sl[2] == 0.0) out[k++] = new double[]{c[0][i] + sl[0], c[1][i], rr};
+				if (sl[3] == 0.0) out[k++] = new double[]{c[0][i] + sl[1], c[1][i], rr};
+			}
 		}
 		return Arrays.copyOf(out, k);
 	}
@@ -814,6 +878,12 @@ public final class TrackLoop {
 	 * @param distance 行驶距离 m（前进为正：下段相对车身向 +z 走）
 	 */
 	public void links(double distance, int n, double[] ys, double[] zs, double[] rots) {
+		links(distance, n, ys, zs, rots, false);
+	}
+
+	/** 同上，{@code interleave} = IL-1 交错负重轮履带（板让开交错摆的两只轮）。 */
+	public void links(double distance, int n, double[] ys, double[] zs, double[] rots, boolean interleave) {
+		double[][] wheels = interleave ? wheelsIl : this.wheels;
 		double ref = cells > 1 ? ref(-8.0 * (cells - 1)) : 0.0;
 		double step = length / n;
 		double d16 = Double.isFinite(distance) ? distance * 16.0 : 0.0;

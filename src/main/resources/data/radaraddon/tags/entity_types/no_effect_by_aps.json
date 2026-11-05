@@ -33,6 +33,7 @@
     {"id": "radaraddon:c4_tanshe", "required": false},
     {"id": "radaraddon:c_4tanshe_2", "required": false},
     {"id": "radaraddon:groundnuclearcruisemissiletanshe", "required": false},
+    {"id": "radaraddon:rim7_portableantimissilemissile", "required": false},
     {"id": "radaraddon:portableantimissilemissiletanshe", "required": false}
   ]
 }

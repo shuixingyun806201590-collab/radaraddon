@@ -35,14 +35,20 @@ public final class IrSceneScan {
     public static List<IrHeatSource> scan(ServerLevel l,Entity missile,Vec3 pos,Vec3 axis,double halfDeg,IrSeekerSpec spec){
         long launch=com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(missile);
         UUID owner=missile.tickCount<60?com.yourname.radaraddon.campaign.CampaignCombat.owner(missile):null;
-        return scan(l,pos,axis,halfDeg,spec,launch,owner);
+        return scan(l,pos,axis,halfDeg,spec,launch,owner,com.yourname.radaraddon.radar.AirTargetCheck.airOnly(missile));
+    }
+
+    public static List<IrHeatSource> scan(ServerLevel l,Vec3 pos,Vec3 axis,double halfDeg,IrSeekerSpec spec,long ownShip,UUID ownEntity){
+        return scan(l,pos,axis,halfDeg,spec,ownShip,ownEntity,false);
     }
 
     /**
      * 通用采样（在飞导弹与发射前挂架/单兵导引头共用）。
      * @param ownShip 本平台船号（不算热源）；@param ownEntity 发射者（不算热源），可为 null
+     * @param airOnly AIR-GND-1：机载空空弹 / 机载红外挂架只看空中热源（船/生物/战役单位按 AirTargetCheck），热焰与太阳照旧。
+     *                单兵/舰载/陆基防空传 false，行为不变。
      */
-    public static List<IrHeatSource> scan(ServerLevel l,Vec3 pos,Vec3 axis,double halfDeg,IrSeekerSpec spec,long ownShip,UUID ownEntity){
+    public static List<IrHeatSource> scan(ServerLevel l,Vec3 pos,Vec3 axis,double halfDeg,IrSeekerSpec spec,long ownShip,UUID ownEntity,boolean airOnly){
         List<IrHeatSource> out=new ArrayList<>();
         double cosHalf=Math.cos(Math.toRadians(Math.min(89,halfDeg+1.5))),rangeSq=spec.range*spec.range;
         // VS ships and aircraft: one shared per-tick snapshot, no per-scan query/sort
@@ -52,6 +58,7 @@ public final class IrSceneScan {
             if(ship.id()==ownShip||ship.id()==0)continue;Vec3 to=ship.pos().subtract(pos);double dSq=to.lengthSqr();if(dSq>rangeSq||dSq<1e-6)continue;
             double d=Math.sqrt(dSq),allow=Math.toDegrees(Math.atan2(.5*Math.max(ship.dx(),ship.dz()),d));
             if(IrSeekerLogic.angleDeg(axis,to)>halfDeg+allow)continue;
+            if(airOnly&&!com.yourname.radaraddon.radar.AirTargetCheck.isAir(l,ship.id()))continue;
             double heat=IrSignature.ship(IrSceneShips.heat(l,snap,i),ship.vel(),to,spec.frontAspect);
             IrHeatSource h=new IrHeatSource(IrHeatSource.SHIP,"ship:"+ship.id(),ship.pos(),ship.vel(),IrSignature.apparent(heat,d));h.shipId=ship.id();out.add(h);
         }
@@ -61,11 +68,21 @@ public final class IrSceneScan {
         UUID owner=ownEntity;
         for(LivingEntity e:l.getEntitiesOfClass(LivingEntity.class,box,e->e.isAlive()&&!e.isSpectator())){
             if(owner!=null&&owner.equals(e.getUUID()))continue;
-            if(com.yourname.radaraddon.vs2.VsPhysics.shipAt(l,e.blockPosition())!=null)continue;
             Vec3 c=e.position().add(0,e.getBbHeight()*.5,0),to=c.subtract(pos);double d=to.length();if(d>lr||d<1e-3)continue;
             if(to.normalize().dot(axis)<cosHalf)continue;
             boolean player=e instanceof Player;boolean flying=e.isFallFlying()||(e instanceof Player p&&p.getAbilities().flying)||(!e.onGround()&&e.getDeltaMovement().lengthSqr()>.25);
             double heat=IrSignature.living(player,flying,e.isOnFire(),e.getBbWidth()*e.getBbWidth()*e.getBbHeight());
+            long aboard=com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.entityShip(e));
+            if(aboard!=0){
+                // A seated player is in world space, not in the shipyard. Keep their body heat on the actual hull
+                // signature, so an occupied cold vehicle remains a weak close-range source rather than an ent: lock
+                // that bypasses the hull's IRCM. No nearest-ship or stale launch-cue reassignment.
+                if(aboard!=ownShip)for(IrHeatSource hull:out)if(hull.kind==IrHeatSource.SHIP&&hull.shipId==aboard){
+                    hull.apparent+=IrSignature.apparent(heat,hull.pos.distanceTo(pos));break;
+                }
+                continue;
+            }
+            if(airOnly&&!com.yourname.radaraddon.radar.AirTargetCheck.isAirLiving(l,e))continue;
             IrHeatSource h=new IrHeatSource(IrHeatSource.LIVING,"ent:"+e.getUUID(),c,e.getDeltaMovement().scale(20),IrSignature.apparent(heat,d));h.entity=e.getUUID();out.add(h);
         }
         // Flares (entity-less decoys; BOTH-type dispensers count as flares)
@@ -79,6 +96,7 @@ public final class IrSceneScan {
             for(var u:com.yourname.radaraddon.campaign.CampaignSavedData.get(l).units.values()){
                 if(!u.alive()||!u.kind.mobile()||u.live())continue;Vec3 to=u.pos.subtract(pos);double d=to.length();
                 if(d>spec.range||d<1e-3||to.normalize().dot(axis)<cosHalf)continue;
+                if(airOnly&&!com.yourname.radaraddon.campaign.PlayerAirFeel.aircraft(u.kind))continue;
                 double heat=IrSignature.campaign(u.kind.name(),u.vel,to,spec.frontAspect);
                 IrHeatSource h=new IrHeatSource(IrHeatSource.CAMPAIGN,"cmp:"+u.contact,u.pos,u.vel,IrSignature.apparent(heat,d));h.contact=u.contact;out.add(h);
             }

@@ -43,6 +43,8 @@ public final class TacPilot {
 	boolean steering;
 	long shotsFar, shotsClose, gunRounds, flares;
 	long guideTarget, guideUntil = -1;
+	/** PL-014 R6: set only for a player-summoned friendly fighter (TacDriver.support); null for every other pilot. */
+	GaSupport support;
 
 	TacPilot(long shipId) {
 		this.shipId = shipId;
@@ -57,7 +59,8 @@ public final class TacPilot {
 		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
 		if (!Double.isFinite(cruise)) cruise = nativeCruise(l, ship);
 		p.cruise = cruise;
-		targetId = TacSense.target(l, ship, shipId, targetId, ticks % TacSense.RETARGET == 0, p);
+		targetId = support != null ? GaSupport.tacTarget(l, ship, shipId, targetId, p, support)
+				: TacSense.target(l, ship, shipId, targetId, ticks % TacSense.RETARGET == 0, p);
 		if (ticks % TacSense.THREAT_EVERY == 0 || last == null) TacSense.near(l, ship, shipId, targetId, p);
 		else if (last.hasNear) {
 			p.hasNear = true;
@@ -78,8 +81,13 @@ public final class TacPilot {
 		}
 		p.far = far;
 		p.close = close;
+        // Warm the real seeker every tick, including during the shot interval. A failed lock must not spend the
+        // planner's four-second firing opportunity. The stored picture still reports the actual magazine below.
+        if (p.hasTarget && p.targetAir && close > 0 && com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.capture(l,
+                shipId, targetId, new Vec3(p.pos.x,p.pos.y,p.pos.z), new Vec3(p.nose.x,p.nose.y,p.nose.z)) == null) p.close = 0;
 		TacMode was = memory.mode;
 		TacCommand c = TacPlanner.plan(p, memory);
+        p.close = close;
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		steering = TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM, c.dir.x, c.dir.y, c.dir.z, c.speed);
 		Vec3 own = new Vec3(p.pos.x, p.pos.y, p.pos.z), nose = new Vec3(p.nose.x, p.nose.y, p.nose.z);

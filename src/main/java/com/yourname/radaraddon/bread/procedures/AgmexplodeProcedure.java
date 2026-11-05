@@ -40,7 +40,7 @@ public class AgmexplodeProcedure {
 			com.yourname.radaraddon.fleet.SpikeWarhead.explode(immediatesourceentity,new Vec3(x,y,z));return;
 		}
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
-		if (!com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity)) return;
+		if (!com.yourname.radaraddon.BreadMissileVsSafety.isArmed(immediatesourceentity)) {com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"unarmed:"+com.yourname.radaraddon.BreadMissileVsSafety.unarmedReason(immediatesourceentity),x,y,z);return;}
 		if (!(world instanceof ServerLevel sl)) {
 			if (!immediatesourceentity.level().isClientSide()) immediatesourceentity.discard();
 			return;

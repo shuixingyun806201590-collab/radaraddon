@@ -1,0 +1,11 @@
+{
+  "source":"https://offshorewind.rvo.nl/file/download/c076ab4b-bd84-431c-aa39-62c8b4a71177/ijv_20200514_uxo-desk-study_reaseuro.pdf#page=71",
+  "publisher":"REASeuro / Netherlands Enterprise Agency (RVO)",
+  "document":"RO-200012 final version 2.0, 17 April 2020",
+  "location":"Printed p.68, PDF p.71, Figure 35 horizontal-axis markers only",
+  "method":"Visually read labeled prototype markers on the TNT-equivalent weight axis and round to approximately 10 kg; graph estimates, not exact specifications",
+  "reference_kg_approx":{"Mk83_mod3_4_5":240,"Mk84_mod1_7":540,"M118":870},
+  "visible_label_rule":"number + KG only; no prototype or TNT letters",
+  "gameplay_bound":false,
+  "scope":"Reference-specific approximate label; not universal across fills or explosive-effect metrics. No damage/range model."
+}

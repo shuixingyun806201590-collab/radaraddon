@@ -1,0 +1,16 @@
+v1/v2 production helper compatibility PASS sha256=5c44d4d631f1226809662e087b85339b4613ce62cb57a884a302c975e38e3734
+PAC plans=519 counts=[5, 6, 7, 8] groups=[2, 3] ID-multisets=257 normalized-shapes=517 keys=517
+RADAR plans=519 counts=[5, 6, 7, 8] groups=[2, 3] ID-multisets=203 normalized-shapes=517 keys=517
+STRIKE plans=519 counts=[5, 6, 7, 8] groups=[2, 3] ID-multisets=257 normalized-shapes=517 keys=517
+COASTAL plans=519 counts=[5, 6, 7, 8] groups=[2, 3] ID-multisets=237 normalized-shapes=517 keys=517
+DEPOT plans=519 counts=[5, 6, 7, 8] groups=[2, 3] ID-multisets=262 normalized-shapes=517 keys=517
+real-layout contract checks=15 [bounds, building-count, catalog-coverage, determinism, entrances, future-reservations, gate-exit, groups, module-metadata, no-overlap, rotation, seed-diversity, spacing, three-wide-access, type-functions]; plans=2595 rotated-door-routes=67596 three-wide-cells=13330452 PASS
+actual JSON size, entrance floor, doorway alignment/headroom checks=12/12 PASS
+mutation caught: constant-seed: Exception in thread "main" java.lang.AssertionError: seed-diversity: PAC seed=-81985529216486895 all four building counts required: [5]
+mutation caught: fixed-building-count: Exception in thread "main" java.lang.AssertionError: seed-diversity: PAC seed=-81985529216486895 all four building counts required: [6]
+mutation caught: fixed-role-models: Exception in thread "main" java.lang.AssertionError: seed-diversity: STRIKE seed=-81985529216486895 at least 24 real ID multisets, got 15
+mutation caught: lost-building-gap: Exception in thread "main" java.lang.AssertionError: spacing: PAC seed=0 within-group gap=0
+mutation caught: future-footprint-unreserved: Exception in thread "main" java.lang.AssertionError: future-reservations: PAC seed=0 entire future footprint clusters/signals_room
+mutation caught: wrong-door-offset: Exception in thread "main" java.lang.AssertionError: entrances: PAC seed=0 clusters/command_l entrance must match rotated JSON threshold
+mutation caught: gateway-inside-envelope: Exception in thread "main" java.lang.AssertionError: gate-exit: PAC seed=0 gateway clearance outside all buildings
+semantic mutations caught=7/7; only real pure production classes compiled; no runtime/Forge claim

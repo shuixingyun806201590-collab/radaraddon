@@ -246,11 +246,11 @@ public class FcrSplitProbe {
   // 5. heavy-SAM panel readout: envelope / ETA identical to the FCR fire handler's test
   int sm6 = FleetRackKinds.SM6;
   float max = FleetRackKinds.maxRange(sm6), min = FleetRackKinds.minRange(sm6);
-  check("SM-6 range from FleetRound (9000)", max == 9000f && Math.abs(FleetRackKinds.speedBpt(sm6) - 7.5) < 1e-9);
+  check("SM-6 range from FleetRound (9000)", max == 9000f && Math.abs(FleetRackKinds.speedBpt(sm6) - 8.0) < 1e-9);
   for (double r : new double[]{10, min * 0.99, min, 2000, max, max + 1, 20000}) {
    boolean preMiss = r > max || (min > 0 && r < min);   // FcrWeaponActionPacket before FCR-W1
    check("envelope("+r+") matches FCR preMiss", (FleetRackKinds.envelope(sm6, r) != 0) == preMiss);
-   float oldEta = (float) Math.max(1.2, Math.min(480.0, r / Math.max(8f, (float) (7.5 * 20.0))));
+   float oldEta = (float) Math.max(1.2, Math.min(480.0, r / Math.max(8f, (float) (8.0 * 20.0))));
    check("eta("+r+") matches FCR launch TOI", FleetRackKinds.etaSec(sm6, r) == oldEta);
   }
   HeavySamReadout in = HeavySamReadout.of(sm6, c, 3000, true);
@@ -260,7 +260,7 @@ public class FcrSplitProbe {
   check("panel launch progress 60%", in.launch.contains("60%"));
   check("panel guidance", in.midcourse.contains("数据链") && in.terminal.contains("主动雷达") && in.terminal.contains("120"));
   check("panel illumination / lock / in-flight", in.illumination.contains("不需要") && in.illumination.contains("锁定 有") && in.illumination.contains("在飞 3"));
-  check("panel intercept in envelope", in.envelope == 0 && in.intercept.contains("包线内") && in.etaSec == FleetRackKinds.etaSec(sm6, 3000) && in.intercept.contains("T≈20s"));
+  check("panel intercept in envelope", in.envelope == 0 && in.intercept.contains("包线内") && in.etaSec == FleetRackKinds.etaSec(sm6, 3000) && in.intercept.contains("T≈19s"));
   check("panel beyond range", HeavySamReadout.of(sm6, c, 9500, true).envelope == 1 && HeavySamReadout.of(sm6, c, 9500, true).intercept.contains("超射程"));
   check("panel inside safe range", HeavySamReadout.of(sm6, c, 100, true).envelope == 2 && HeavySamReadout.of(sm6, c, 100, true).intercept.contains("安全距"));
   HeavySamReadout none = HeavySamReadout.of(sm6, new FleetCellState(8, 0, -1, -1, 0), Double.NaN, false);

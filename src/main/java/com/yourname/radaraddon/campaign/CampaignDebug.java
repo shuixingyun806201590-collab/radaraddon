@@ -63,6 +63,7 @@ public final class CampaignDebug {
         if(zone>=0){int z=zone;StringBuilder mix=new StringBuilder();for(CampaignNode x:d.nodes.values())if(x.zone==z)mix.append(x.type).append(x.disabled?"(毁)":"").append(' ');line(s,"本区节点 "+mix.toString().trim());}
         line(s,"HUD 警告最后发送 "+CampaignThreats.lastSent(p,l.getGameTime()));
         line(s,CampaignScars.status());
+        for(String road:CampaignRoads.status(l).split("\n"))line(s,road);
         return 1;
     }
     private static void line(CommandSourceStack s,String t){s.sendSuccess(()->Component.literal(t),false);}

@@ -82,7 +82,58 @@ public class MixinPartialBlockDamageManager {
     private static boolean radar$isTrack(BlockState state) {
         net.minecraft.resources.ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
         return id != null && "radaraddon".equals(id.getNamespace())
-                && ("track_light".equals(id.getPath()) || "track_heavy".equals(id.getPath()));
+                && ("track_light".equals(id.getPath()) || "track_heavy".equals(id.getPath()) || "track_heavy_interleave".equals(id.getPath())
+                    || "track_light_christie".equals(id.getPath()) || "track_heavy_christie".equals(id.getPath()));
+    }
+
+    /** WD-1 车轮 / 汽车轮胎 / 起落架机轮的 13 个注册名（按注册名判，不硬引本模组实现）。 */
+    @org.spongepowered.asm.mixin.Unique
+    private static boolean radar$isWheel(BlockState state) {
+        net.minecraft.resources.ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        if (id == null || !"radaraddon".equals(id.getNamespace())) return false;
+        String p = id.getPath();
+        return "standard_wheel".equals(p) || "car_tire_small".equals(p) || "car_tire_medium".equals(p) || "car_tire_large".equals(p)
+                || "landing_gear_nose".equals(p) || "landing_gear_main".equals(p) || "landing_gear_tail".equals(p)
+                || "landing_gear_flat".equals(p) || "landing_gear_tandem".equals(p) || "landing_gear_pod".equals(p)
+                || "landing_gear_nose_big".equals(p) || "landing_gear_main_big".equals(p) || "landing_gear_tail_big".equals(p);
+    }
+
+    /** WD-1 车轮格是否受保护：反射 TrackArmorBridge.wheelProtected(Level, BlockPos)（找法同 MixinAbstractBigCannonProjectile 的履带桥）；反射失败按保护。 */
+    @org.spongepowered.asm.mixin.Unique
+    private static volatile java.lang.reflect.Method radar$wheelM;
+    @org.spongepowered.asm.mixin.Unique
+    private static volatile boolean radar$wheelLooked;
+    @org.spongepowered.asm.mixin.Unique
+    private static volatile boolean radar$wheelWarned;
+
+    @org.spongepowered.asm.mixin.Unique
+    private static boolean radar$wheelProtected(Level level, BlockPos pos) {
+        if (!radar$wheelLooked) {
+            java.lang.reflect.Method m = null;
+            try {
+                ClassLoader cl = Thread.currentThread().getContextClassLoader();
+                Object inst = net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon")
+                        .map(net.minecraftforge.fml.ModContainer::getMod).orElse(null);
+                if (inst != null) cl = inst.getClass().getClassLoader();
+                m = Class.forName("com.yourname.radaraddon.vehicle.wheel.TrackArmorBridge", true, cl)
+                        .getMethod("wheelProtected", Level.class, BlockPos.class);
+            } catch (Throwable t) {
+                org.slf4j.LoggerFactory.getLogger("radaraddon").warn("[radaraddon] WD-1 wheel bridge lookup failed; wheel cells keep CBC cracks off (treated as protected)", t);
+            }
+            radar$wheelM = m;
+            radar$wheelLooked = true;
+        }
+        java.lang.reflect.Method m = radar$wheelM;
+        if (m == null) return true;
+        try {
+            return Boolean.TRUE.equals(m.invoke(null, level, pos));
+        } catch (Throwable t) {
+            if (!radar$wheelWarned) {
+                radar$wheelWarned = true;
+                org.slf4j.LoggerFactory.getLogger("radaraddon").warn("[radaraddon] WD-1 wheel bridge call failed; treated as protected", t);
+            }
+            return true;
+        }
     }
 
     private static void absorb(
@@ -104,6 +155,11 @@ public class MixinPartialBlockDamageManager {
         } catch (Throwable ignored) {}
         // TR-4 兜底：履带格不攒 CBC 裂纹（穿甲在弹丸命中处已按履带耐久算，爆炸不伤履带）；按注册名判，不硬引本模组实现
         if (state != null && radar$isTrack(state)) {
+            cir.setReturnValue(false);
+            return;
+        }
+        // WD-1 兜底：车轮 / 汽车轮胎 / 起落架机轮在车上时同样不攒裂纹（按注册名判，再经桥问保护；轮子打飞后剩下的支柱照常攒）
+        if (state != null && radar$isWheel(state) && radar$wheelProtected(level, pos)) {
             cir.setReturnValue(false);
             return;
         }

@@ -68,7 +68,14 @@ check("compound.putFloat(NBT_YAW, yaw());" in BE, "write keeps the legacy Create
 
 # 4. parent servo: no speed scale / diff pull on the client
 spd = body(BE, "public float getAngularSpeed() {")
-check("ServerSpeedProvider" not in BE and "clientAngleDiff / 3.0F" not in spd and "CLIENT_RESNAP_DEG" in spd, "parent client servo cannot overshoot")
+# KD-1: a shaft-driven turret spinning freely (no target) uses Create's bearing correction; the servo and the aim paths
+# (both have a target to overshoot) must not
+_ks = body(BE, "private float kineticStep() {")
+_aim = _ks.split("if (kineticAiming()) {", 1)[1].split("\n\t\t}\n", 1)[0] if "if (kineticAiming()) {" in _ks else ""
+_rest = BE.replace(_ks, "")
+check("ServerSpeedProvider" not in _rest and "ServerSpeedProvider" not in _aim and "clientAngleDiff / 3.0F" not in spd
+      and "clientAngleDiff / 3.0F" not in _aim and "CLIENT_RESNAP_DEG" in spd and "CLIENT_RESNAP_DEG" in _aim,
+      "parent client servo cannot overshoot (free shaft spin excepted)")
 
 # 5. collision matrix and disassembly in source
 rs = body(OPS, "public static AbstractContraptionEntity.ContraptionRotationState nestRotationState(")

@@ -118,7 +118,11 @@ public final class RcwsShellFlight {
             if (com.yourname.radaraddon.vehicle.wheel.TrackArmor.isTrack(state)) {
                 // TR-4 履带格：武器站机炮弹按机炮穿甲扣履带耐久，不进 CBC 破块
                 com.yourname.radaraddon.vehicle.wheel.TrackArmor.hit(level, pos, at,
-                        com.yourname.radaraddon.vehicle.wheel.TrackDamage.AUTO_AP, false);
+                        com.yourname.radaraddon.vehicle.wheel.TrackDamage.AUTO_AP, false, shell.vel == null ? null : shell.vel.scale(20.0));
+            } else if (com.yourname.radaraddon.vehicle.wheel.WheelArmor.protects(level, pos)) {
+                // WD-1 车轮 / 汽车轮胎 / 起落架机轮格：同履带按机炮穿甲扣车轮耐久，不进 CBC 破块
+                com.yourname.radaraddon.vehicle.wheel.WheelArmor.hit(level, pos, at,
+                        com.yourname.radaraddon.vehicle.wheel.TrackDamage.AUTO_AP, false, shell.vel == null ? null : shell.vel.scale(20.0));
             } else if (!state.isAir() && state.getDestroySpeed(level, pos) >= 0.0F) {
                 chip(level, pos, state);
             }

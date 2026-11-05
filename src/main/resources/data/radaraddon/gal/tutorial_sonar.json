@@ -1,0 +1,139 @@
+{
+  "id": "tutorial_sonar",
+  "title": "教程·声纳·鱼雷",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第十五课：声纳。水下听船，不是雷达；鱼雷跟的是声纳的锁。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "右键声纳打开界面，手里拿什么都行。默认被动、关机，右下 OFF / CLICK 开机，或者点黑着的显示区。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "cmd": "flag set tutorial_sonar_done",
+      "text": "被动：滚轮转水听器，扇区半角 12°，量程 750 米。扫到船，扇区变红。安静，但只听得到这一条线。",
+      "next": "n3",
+      "media": "lesson:sonar_torpedo",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "M 键或 MODE 钮切主动：量程 1500 米，还能扫出 400 米内的海底，滚轮升降切片。主动会发声，128 格内听得见。",
+      "next": "n4",
+      "media": "lesson:sonar_torpedo",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "点回波锁定，黄圈带距离。再点一下解锁；连续 16 次扫不到自动断锁。HUD 钮开了，关掉界面也能看船体滤镜。",
+      "next": "n5",
+      "media": "lesson:sonar_torpedo",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "制导鱼雷管：手拿鱼雷右键装填，最多 9 发；空手右键打开管里的格子。给红石发射。",
+      "next": "n6",
+      "media": "lesson:sonar_torpedo",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "注意：红石一直开着，它每 1.5 秒发一条直到打空。只要一条，就给短脉冲。直航鱼雷管不跟锁，上升沿发一次、方块用掉。",
+      "next": "n7",
+      "media": "lesson:sonar_torpedo",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。制导鱼雷发出去了却不拐弯，最可能？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "声纳没锁目标",
+          "next": "n_ok"
+        },
+        {
+          "label": "红石太弱",
+          "next": "n_bad"
+        },
+        {
+          "label": "鱼雷管朝向不对",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "……红石只管发不发。拐不拐弯看锁：本船声纳的锁，没有就找 96 格内开着并锁着的声纳。",
+      "next": "n4",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_sonar_done",
+      "text": "对。鱼雷先认本船声纳的锁，没有就找 96 格内的；途中 256 格内还会再找。下一章：固定相控阵。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "下一章：固定相控阵",
+          "next": "@tutorial_array"
+        },
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}

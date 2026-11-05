@@ -31,7 +31,11 @@ public final class CampaignCbcHits {
         if(projectile==null||pos==null||!(projectile.level() instanceof ServerLevel l)||!CampaignProtection.active(l))return false;
         // A Gepard round on a campaign-side hull (own AI fighter crossing the line) stops without damage.
         if(projectile.getPersistentData().getLong("CampaignSource")!=0L&&CampaignGepardGun.campaignSide(l,com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(l,pos))))return true;
-        CampaignUnit u=CampaignBases.at(l,pos);if(u==null)return false;
+        CampaignUnit u=CampaignBases.at(l,pos);
+        // GV-5: a round on a campaign T-72's real hull charges the old T-72's kinetic damage (same hit points, same shots to kill) and stops;
+        // a track cell is left to TR-4 (the belt breaks, the tank fights where it stands).
+        // WD-1: a protected wheel / tyre / gear cell is left to WheelArmor the same way (the tyre goes flat or the wheel flies off).
+        if(u==null){u=CampaignGroundTanks.hullUnit(l,pos);if(u==null||com.yourname.radaraddon.vehicle.wheel.TrackArmor.isTrack(l.getBlockState(pos))||com.yourname.radaraddon.vehicle.wheel.WheelArmor.protects(l,pos))return false;}
         if(projectile.getPersistentData().getLong("CampaignSource")!=0L)return true; // the campaign's own Gepard rounds stop on its own armour
         if(!u.alive())return true; // wreck block waiting to be cleared: absorbs the round, no second kill
         double speed=projectile.getDeltaMovement().length();
@@ -44,6 +48,7 @@ public final class CampaignCbcHits {
     /** 出膛（EntityJoinLevelEvent）：记下开炮者。舰炮记这条船上的玩家，岸炮记炮位附近最近的玩家。 */
     static void stamp(ServerLevel l,Entity e){
         if(!cannonRound(e))return;var tag=e.getPersistentData();if(tag.hasUUID(SHOOTER)||tag.getLong("CampaignSource")!=0L)return;
+        long ground=CampaignGroundTanks.sourceNear(l,e.position());if(ground!=0L){tag.putLong("CampaignSource",ground);return;} // GV-5: a ground AI tank's own round (stops on campaign armour, credits no player)
         UUID who=null;Vec3 at=e.position();
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(l,BlockPos.containing(at));long id=com.yourname.radaraddon.vs2.VsPhysics.shipId(ship);
         if(id!=0){at=com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,at,false);for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==id){who=p.getUUID();break;}}

@@ -1,0 +1,139 @@
+{
+  "id": "tutorial_eo_pod",
+  "title": "教程·光电吊舱",
+  "published": true,
+  "builtin": true,
+  "nodes": [
+    {
+      "id": "n0",
+      "speaker": "米露",
+      "portrait": "idle",
+      "text": "第八课：光电吊舱 II 型。打地打船，先得看清楚。",
+      "next": "n1",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n1",
+      "speaker": "米露",
+      "portrait": "wonder",
+      "text": "挂机腹，朝机头。离它 12 格内右键进；同一条船 96 格内也行。有人在用？Shift+右键接管，只限队友、同机组和 OP。",
+      "next": "n2",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n2",
+      "speaker": "米露",
+      "portrait": "talk_pout",
+      "cmd": "flag set tutorial_eo_pod_done",
+      "text": "飞的时候按 T，或者头显的 EO 钮，直接进吊舱。再按 T 或 ESC 出来。",
+      "next": "n3",
+      "media": "lesson:eo_tgp",
+      "choices": []
+    },
+    {
+      "id": "n3",
+      "speaker": "米露",
+      "portrait": "smile",
+      "text": "画面左上：通道、视场、跟踪状态、激光码。滚轮换视场，WIDE 到 NAR3；底下两行是按键提示。",
+      "next": "n4",
+      "media": "lesson:eo_tgp",
+      "choices": []
+    },
+    {
+      "id": "n4",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "十字对准按 F：虚线框缩一缩是在截获，实角框 PT 是跟住了，斜距 5 km 内。对空地按 F 是区域跟踪 AREA，G 解除。",
+      "next": "n5",
+      "media": "lesson:eo_tgp",
+      "choices": []
+    },
+    {
+      "id": "n5",
+      "speaker": "米露",
+      "portrait": "brow_open",
+      "text": "N 切 TV、红外白热、红外黑热。L 开激光，默认码 1688。M 把跟踪点存成 GPS 点。",
+      "next": "n6",
+      "media": "lesson:eo_tgp",
+      "choices": []
+    },
+    {
+      "id": "n6",
+      "speaker": "米露",
+      "portrait": "wry",
+      "text": "1～9 或 Shift+滚轮选挂架，左键或空格发射。V 弹头视图，[ ] 换在途弹，P 控制面板，X 精简 / 完整显示。",
+      "next": "n7",
+      "media": "lesson:eo_tgp",
+      "choices": []
+    },
+    {
+      "id": "n7",
+      "speaker": "米露",
+      "portrait": "shade_sneer",
+      "text": "小测验。激光制导炸弹追光斑，你得先按什么？",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "L 开激光",
+          "next": "n_ok"
+        },
+        {
+          "label": "N 切红外",
+          "next": "n_bad"
+        },
+        {
+          "label": "M 存 GPS",
+          "next": "n_bad"
+        }
+      ]
+    },
+    {
+      "id": "n_bad",
+      "speaker": "米露",
+      "portrait": "dislike",
+      "text": "红外是看得清，GPS 点是给 GPS 弹的。激光弹只认激光——L。",
+      "next": "n5",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_ok",
+      "speaker": "米露",
+      "portrait": "smirk",
+      "cmd": "flag set tutorial_eo_pod_done",
+      "text": "对。下一章：航母的弹射和阻拦索。",
+      "next": "n_end",
+      "media": "",
+      "choices": []
+    },
+    {
+      "id": "n_end",
+      "speaker": "米露",
+      "portrait": "gentle",
+      "text": "思索随时能回目录再看。挂断也行，我还在频道上。",
+      "next": "",
+      "media": "",
+      "choices": [
+        {
+          "label": "下一章：弹射 · 阻拦索",
+          "next": "@tutorial_carrier"
+        },
+        {
+          "label": "教程目录",
+          "next": "@tutorial_hub"
+        },
+        {
+          "label": "回大厅对话",
+          "next": "@welcome"
+        },
+        {
+          "label": "挂断",
+          "next": ""
+        }
+      ]
+    }
+  ]
+}
