@@ -112,9 +112,26 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		return KineticDriveMath.STRESS_IMPACT;
 	}
 
-	/** RIG-6: the crane always stands on the top face (kinematics, assembly, putting back, probes). */
+	/**
+	 * RIG-6: the crane always stands on the top face (kinematics, assembly, putting back, probes). GAN-2: a gantry base's
+	 * crane is built on its front and travels that way.
+	 */
 	public Direction facing() {
+		if (gantry()) {
+			return front();
+		}
 		return Direction.UP;
+	}
+
+	/** GAN-2: this is a gantry base (its root travels along {@link #facing}), not a crane base. */
+	public boolean gantry() {
+		return getBlockState().getBlock() instanceof CraneGantryBaseBlock;
+	}
+
+	/** RIG-6 / GAN-2: the face driving this source (crane base or gantry base table); null if none. */
+	@Nullable
+	public Direction driveFace(int source) {
+		return gantry() ? CraneBaseFaces.gantryFace(source, front()) : CraneBaseFaces.face(source, front());
 	}
 
 	/** RIG-6: the redstone front (horizontal); back, left and right are taken from it (CraneBaseFaceMath). */
@@ -193,6 +210,11 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 	 */
 	public void reportDrive(int kind, float rpm) {
 		if (kind >= 0 && kind < CraneRigDrive.SOURCES && Float.isFinite(rpm)) {
+			if (kind == CraneRigLayout.ROOT && gantry() && facing().getAxisDirection() == Direction.AxisDirection.NEGATIVE) {
+				// GAN-2 review suggestion 2: a drive block's turret channel set positive drives a gantry forward, whichever
+				// way it faces (the travel's own shaft is signed by the facing, as a motor behind the base)
+				rpm = -rpm;
+			}
 			driveSlot[kind] = CraneRigDrive.pick(driveSlot[kind], rpm);
 		}
 	}
@@ -227,7 +249,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 
 	/** RIG-6: the speed of the shaft touching the face that drives this source (0 without one). */
 	private float faceRpm(int source, Direction front) {
-		Direction face = CraneBaseFaces.face(source, front);
+		Direction face = gantry() ? CraneBaseFaces.gantryFace(source, front) : CraneBaseFaces.face(source, front);
 		return face == null ? 0.0F : CraneBaseFaces.rpm(level, worldPosition, face);
 	}
 
@@ -236,7 +258,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 	 * CraneRigProbeMath.BOTH (GAN-1 trolley): the way it moves this step.
 	 */
 	static int growDir(int kind) {
-		return kind == CraneRigLayout.TROLLEY ? CraneRigProbeMath.BOTH
+		return kind == CraneRigLayout.TROLLEY || kind == CraneRigLayout.TRAVEL ? CraneRigProbeMath.BOTH
 				: kind == CraneRigLayout.SLIDE || kind == CraneRigLayout.HOIST ? 1 : kind == CraneRigLayout.LUFF ? -1 : 0;
 	}
 
@@ -315,6 +337,13 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 
 	/** One probe of joint i from joint values {@code from} to the same with v[i] = next (subtree of i). */
 	private CraneRigProbe.Result probeStep(ServerLevel sl, int i, double[] from, double next) {
+		int dir = (int) Math.signum(next - from[i]);
+		// (code review 3: the rail is only counted for a step forward - back toward the base it is never needed)
+		if (parts.get(i).kind == CraneRigLayout.TRAVEL && dir > 0
+				&& !CraneRigProbeMath.railAllows(dir, next, railRun(parts.get(i).back), parts.get(i).back)) {
+			// GAN-2: forward only while the heavy rail in front of the base reaches under the near foot's front cell
+			return new CraneRigProbe.Result("end of the gantry rail", 0, 0, 0, false, 0L);
+		}
 		int facing = facing().get3DDataValue();
 		CraneRigKinematics.Pose[] now = CraneRigKinematics.solve(facing, rows, from);
 		double[] to = from.clone();
@@ -338,6 +367,24 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		// craft hanging from it (the pseudo-contact pushes it away) but by one set down (it cannot be pushed: RIG-7 review 2)
 		java.util.Set<Long> ignore = parts.get(i).kind == CraneRigLayout.HOIST ? java.util.Set.of() : hangingShips(sl, sub);
 		return CraneRigProbe.probe(sl, this, sub, now, then, ignore);
+	}
+
+	/**
+	 * GAN-2: heavy rail cells in a row along the front, one block below this base, from the cell under the seed on (as
+	 * many as the travel can use: MAX_TRAVEL + the near foot; an unloaded chunk ends the row).
+	 */
+	int railRun(int foot) {
+		if (level == null) {
+			return 0;
+		}
+		Direction t = front();
+		BlockPos under = worldPosition.below();
+		int max = CraneRigLayout.MAX_TRAVEL + Math.max(1, foot);
+		int n = 0;
+		while (n < max && CraneRailBlock.railAt(level, under.relative(t, n + 1), t.getAxis())) {
+			n++;
+		}
+		return n;
 	}
 
 	/** RIG-7: crafts held by the hooks among {@code rows} that hang (some sling taut), not the ones set down. */

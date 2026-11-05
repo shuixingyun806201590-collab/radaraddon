@@ -127,6 +127,38 @@ public class TandemHarness {
         // hung from one end: the centre under the hook, attach point 4.27 m from the centre, 3 m rope
         ok(g.com.finite() && low > 10 - 3 - 4.27 - 1.0 && late < 0.5 * early, "4. one hook lets go: the other still holds it, the swing dies down ("
            + low + " lowest, " + early + " -> " + late + " m/s)");
+        // 5. (review 3) each hook four slings, to the four top corners at its end: two hooks, eight ropes - still settles level
+        Body e = fresh();
+        WheelVec[] c1 = {SHIP.add(new WheelVec(-4, 1.5, -1)), SHIP.add(new WheelVec(-4, 1.5, 1)), SHIP.add(new WheelVec(-3, 1.5, -1)), SHIP.add(new WheelVec(-3, 1.5, 1))};
+        WheelVec[] c2 = {SHIP.add(new WheelVec(4, 1.5, -1)), SHIP.add(new WheelVec(4, 1.5, 1)), SHIP.add(new WheelVec(3, 1.5, -1)), SHIP.add(new WheelVec(3, 1.5, 1))};
+        double[] len4 = new double[4];
+        for (int i = 0; i < 4; i++) len4[i] = new WheelVec(-3.5, 10, 0).sub(new WheelVec(c1[i].x - SHIP.x, 10 - 3 - 0.1, c1[i].z - SHIP.z)).length();
+        for (int k = 0; k < 1800; k++) {
+            clock += (long) (DT * 1e9);
+            Map<UUID, CraneLoadLink> links = new HashMap<>();
+            links.put(new UUID(1, 1), new CraneLoadLink(0, new WheelVec(-3.5, 10, 0), WheelVec.ZERO, c1, len4, clock));
+            links.put(new UUID(2, 2), new CraneLoadLink(0, new WheelVec(3.5, 10, 0), WheelVec.ZERO, c2, len4, clock));
+            double[] r = CraneLoadStep.step(e.st(), links, null, clock);
+            e.step(f(r).add(new WheelVec(0, -G * e.m, 0)), t(r));
+        }
+        ok(e.com.finite() && e.v.length() < 0.01 && e.w.length() < 0.01 && Math.abs(e.tilt()) < 0.5, "5. two hooks x 4 slings: settles level (" + e.v.length() + ", " + e.tilt() + ")");
+        // 6. (review 3) both hooks jerked up at 8 m/s for 0.5 s then stopped: the cap really bites and holds
+        Body j = fresh();
+        for (int k = 0; k < 600; k++) { clock += (long) (DT * 1e9); double[] r = ropes(j, h1, WheelVec.ZERO, h2, WheelVec.ZERO, clock); j.step(f(r).add(new WheelVec(0, -G * j.m, 0)), t(r)); }
+        WheelVec r1 = h1, r2 = h2; double minScale = 1, maxPull = 0; double[] diag = new double[CraneLoadStep.DIAG_LEN];
+        for (int k = 0; k < 1200; k++) {
+            clock += (long) (DT * 1e9);
+            if (k % 3 == 0) { hv = k < 30 ? new WheelVec(0, 8, 0) : WheelVec.ZERO; r1 = r1.add(hv.mul(3 * DT)); r2 = r2.add(hv.mul(3 * DT)); pub = clock; }
+            Map<UUID, CraneLoadLink> links = new HashMap<>();
+            links.put(new UUID(1, 1), new CraneLoadLink(0, r1, hv, new WheelVec[] {A1}, new double[] {3}, pub));
+            links.put(new UUID(2, 2), new CraneLoadLink(0, r2, hv, new WheelVec[] {A2}, new double[] {3}, pub));
+            double[] r = CraneLoadStep.step(j.st(), links, null, clock, diag);
+            minScale = Math.min(minScale, diag[CraneLoadStep.D_SCALE]);
+            maxPull = Math.max(maxPull, f(r).length());
+            j.step(f(r).add(new WheelVec(0, -G * j.m, 0)), t(r));
+        }
+        ok(minScale < 1.0 && maxPull <= CraneRopeMath.CAP_G * M * G * 1.0001, "6. jerked up: the cap bites (scale " + minScale + "), pull never above it");
+        ok(j.com.finite() && j.v.length() < 0.05 && Math.abs(j.tilt()) < 1.0, "6. and it settles level after (" + j.v.length() + ", " + j.tilt() + ")");
         System.out.println("HARNESS fails=" + fails);
     }
 }
@@ -169,7 +201,7 @@ if step.count(site) == 1:
     m = dict(LOAD_SRC)
     m["CraneLoadStep"] = step.replace(site, "\t\tfor (CraneLoadLink link : links.values().stream().limit(1).toList()) {")
     out = run(m)
-    check(out is not None and "HARNESS fails=0" not in out, "mutant caught: one hook's pull only")
+    check(out is not None and "HARNESS fails=" in out and "HARNESS fails=0" not in out, "mutant caught (compiled and failed): one hook's pull only")
 else:
     check(False, "mutant site present: the per-link loop")
 

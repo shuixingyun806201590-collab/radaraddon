@@ -222,7 +222,7 @@ for name, old, new in MUTANTS:
         check(False, "8. mutant site missing: " + name)
         continue
     out = run(MATH.replace(old, new))
-    check(out is not None and "HARNESS OK" not in out, "8. mutant caught: " + name)
+    check(out is not None and "HARNESS" in out and "HARNESS OK" not in out, "8. mutant caught: " + name)
 
 # 9. source checks
 def rd(rel):

@@ -1,275 +1,444 @@
 {
-  "credit": "radaraddon GAN-1 crane trolley (placeholder until GAN-A art): andesite casing body, iron wheels, bearing plate (riding on top, travels north)",
-  "parent": "block/block",
+  "credit": "radaraddon GAN-A gantry trolley (Opus, from the flat crane's art): wheels, frames, warning ends, deck, drum",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
-    "casing": "create:block/andesite_casing",
-    "wheel": "minecraft:block/iron_block",
-    "plate": "create:block/bearing_top",
-    "axle": "create:block/gearbox",
-    "particle": "create:block/andesite_casing"
+    "particle": "radaraddon:block/crane_trolley_frame",
+    "frame": "radaraddon:block/crane_trolley_frame",
+    "wheel": "radaraddon:block/crane_trolley_wheel",
+    "tread": "radaraddon:block/crane_trolley_tread",
+    "stripe": "radaraddon:block/crane_hook_plate",
+    "steel": "radaraddon:block/telescopic_boom_steel",
+    "plate": "radaraddon:block/telescopic_boom_hinge_plate",
+    "drum": "radaraddon:block/telescopic_boom_drum"
   },
   "elements": [
     {
-      "name": "Body",
+      "name": "wheel",
       "from": [
         1,
-        4,
+        0,
         2
       ],
       "to": [
-        15,
-        13,
+        3,
+        4,
+        6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tread"
+        },
+        "south": {
+          "texture": "#tread"
+        },
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#tread"
+        },
+        "down": {
+          "texture": "#tread"
+        }
+      }
+    },
+    {
+      "name": "wheel",
+      "from": [
+        1,
+        0,
+        10
+      ],
+      "to": [
+        3,
+        4,
         14
       ],
       "faces": {
         "north": {
-          "texture": "#casing"
-        },
-        "east": {
-          "texture": "#casing"
+          "texture": "#tread"
         },
         "south": {
-          "texture": "#casing"
+          "texture": "#tread"
+        },
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
         },
         "west": {
-          "texture": "#casing"
+          "texture": "#wheel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
         },
         "up": {
-          "texture": "#casing"
+          "texture": "#tread"
         },
         "down": {
-          "texture": "#casing"
+          "texture": "#tread"
         }
       }
     },
     {
-      "name": "Plate",
+      "name": "wheel",
       "from": [
-        0,
         13,
-        0
+        0,
+        2
       ],
       "to": [
-        16,
-        16,
-        16
+        15,
+        4,
+        6
       ],
       "faces": {
         "north": {
-          "texture": "#plate"
-        },
-        "east": {
-          "texture": "#plate"
+          "texture": "#tread"
         },
         "south": {
-          "texture": "#plate"
+          "texture": "#tread"
+        },
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
         },
         "west": {
-          "texture": "#plate"
+          "texture": "#wheel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
         },
         "up": {
-          "texture": "#plate"
+          "texture": "#tread"
         },
         "down": {
-          "texture": "#plate"
+          "texture": "#tread"
         }
       }
     },
     {
-      "name": "Axle",
+      "name": "wheel",
       "from": [
+        13,
         0,
+        10
+      ],
+      "to": [
+        15,
+        4,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tread"
+        },
+        "south": {
+          "texture": "#tread"
+        },
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#tread"
+        },
+        "down": {
+          "texture": "#tread"
+        }
+      }
+    },
+    {
+      "name": "side frame west",
+      "from": [
         1,
+        4,
+        1
+      ],
+      "to": [
+        3,
+        9,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frame"
+        },
+        "south": {
+          "texture": "#frame"
+        },
+        "east": {
+          "texture": "#frame"
+        },
+        "west": {
+          "texture": "#frame"
+        },
+        "up": {
+          "texture": "#frame"
+        },
+        "down": {
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "name": "side frame east",
+      "from": [
+        13,
+        4,
+        1
+      ],
+      "to": [
+        15,
+        9,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#frame"
+        },
+        "south": {
+          "texture": "#frame"
+        },
+        "east": {
+          "texture": "#frame"
+        },
+        "west": {
+          "texture": "#frame"
+        },
+        "up": {
+          "texture": "#frame"
+        },
+        "down": {
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "name": "end beam north",
+      "from": [
+        3,
+        5,
+        1
+      ],
+      "to": [
+        13,
+        9,
         3
       ],
-      "to": [
-        16,
-        3,
-        5
-      ],
       "faces": {
         "north": {
-          "texture": "#axle"
-        },
-        "east": {
-          "texture": "#axle"
+          "texture": "#stripe"
         },
         "south": {
-          "texture": "#axle"
-        },
-        "west": {
-          "texture": "#axle"
+          "texture": "#steel"
         },
         "up": {
-          "texture": "#axle"
+          "texture": "#steel"
         },
         "down": {
-          "texture": "#axle"
+          "texture": "#steel"
         }
       }
     },
     {
-      "name": "Axle",
+      "name": "end beam south",
       "from": [
-        0,
-        1,
-        11
-      ],
-      "to": [
-        16,
         3,
+        5,
         13
       ],
+      "to": [
+        13,
+        9,
+        15
+      ],
       "faces": {
         "north": {
-          "texture": "#axle"
-        },
-        "east": {
-          "texture": "#axle"
+          "texture": "#steel"
         },
         "south": {
-          "texture": "#axle"
-        },
-        "west": {
-          "texture": "#axle"
+          "texture": "#stripe"
         },
         "up": {
-          "texture": "#axle"
+          "texture": "#steel"
         },
         "down": {
-          "texture": "#axle"
+          "texture": "#steel"
         }
       }
     },
     {
-      "name": "Wheel",
+      "name": "deck",
       "from": [
         1,
-        0,
-        2
-      ],
-      "to": [
-        4,
-        4,
-        6
-      ],
-      "faces": {
-        "north": {
-          "texture": "#wheel"
-        },
-        "east": {
-          "texture": "#wheel"
-        },
-        "south": {
-          "texture": "#wheel"
-        },
-        "west": {
-          "texture": "#wheel"
-        },
-        "up": {
-          "texture": "#wheel"
-        },
-        "down": {
-          "texture": "#wheel"
-        }
-      }
-    },
-    {
-      "name": "Wheel",
-      "from": [
-        12,
-        0,
-        2
+        9,
+        1
       ],
       "to": [
         15,
-        4,
+        10,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#plate",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "drum",
+      "from": [
+        3,
+        10,
         6
       ],
+      "to": [
+        13,
+        14,
+        10
+      ],
       "faces": {
         "north": {
-          "texture": "#wheel"
-        },
-        "east": {
-          "texture": "#wheel"
+          "texture": "#drum"
         },
         "south": {
-          "texture": "#wheel"
-        },
-        "west": {
-          "texture": "#wheel"
+          "texture": "#drum"
         },
         "up": {
-          "texture": "#wheel"
+          "texture": "#drum"
         },
-        "down": {
-          "texture": "#wheel"
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
         }
       }
     },
     {
-      "name": "Wheel",
+      "name": "drum cheek",
       "from": [
-        1,
-        0,
-        10
+        2,
+        10,
+        5
       ],
       "to": [
-        4,
-        4,
-        14
-      ],
-      "faces": {
-        "north": {
-          "texture": "#wheel"
-        },
-        "east": {
-          "texture": "#wheel"
-        },
-        "south": {
-          "texture": "#wheel"
-        },
-        "west": {
-          "texture": "#wheel"
-        },
-        "up": {
-          "texture": "#wheel"
-        },
-        "down": {
-          "texture": "#wheel"
-        }
-      }
-    },
-    {
-      "name": "Wheel",
-      "from": [
-        12,
-        0,
-        10
-      ],
-      "to": [
+        3,
         15,
-        4,
-        14
+        11
       ],
       "faces": {
         "north": {
-          "texture": "#wheel"
-        },
-        "east": {
-          "texture": "#wheel"
+          "texture": "#plate"
         },
         "south": {
-          "texture": "#wheel"
-        },
-        "west": {
-          "texture": "#wheel"
+          "texture": "#plate"
         },
         "up": {
-          "texture": "#wheel"
+          "texture": "#plate"
         },
-        "down": {
-          "texture": "#wheel"
+        "east": {
+          "texture": "#plate"
+        },
+        "west": {
+          "texture": "#plate"
+        }
+      }
+    },
+    {
+      "name": "drum cheek",
+      "from": [
+        13,
+        10,
+        5
+      ],
+      "to": [
+        14,
+        15,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#plate"
+        },
+        "south": {
+          "texture": "#plate"
+        },
+        "up": {
+          "texture": "#plate"
+        },
+        "east": {
+          "texture": "#plate"
+        },
+        "west": {
+          "texture": "#plate"
         }
       }
     }

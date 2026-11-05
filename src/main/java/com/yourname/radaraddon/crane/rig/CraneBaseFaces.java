@@ -29,6 +29,13 @@ public final class CraneBaseFaces {
 		return f < 0 ? null : Direction.from3DDataValue(f);
 	}
 
+	/** GAN-2: the face of a gantry base travelling toward {@code travel} driving this source; null if none. */
+	@Nullable
+	public static Direction gantryFace(int source, Direction travel) {
+		int f = CraneBaseFaceMath.gantryFace(source, travel.get3DDataValue());
+		return f < 0 ? null : Direction.from3DDataValue(f);
+	}
+
 	/**
 	 * The Create block entity whose shaft touches this face of the base (its block an IRotate with a shaft toward the
 	 * base, as OrdinanceTelBlockEntity.kineticDrive); null when there is none or its chunk is not loaded.

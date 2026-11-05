@@ -32,6 +32,8 @@ public final class CraneRigServo {
 	public static final double LINEAR_SPEED_MIN = 20.0 / 512.0;
 	/** GAN-1 (user 11-05: "小车 4 格/秒"): fastest trolley, blocks/s. */
 	public static final double TROLLEY_MAX = 4.0;
+	/** GAN-2 (user 11-05: "大车 2 格/秒"): fastest gantry travel, blocks/s. */
+	public static final double TRAVEL_MAX = 2.0;
 
 	private final int[] kind;
 	private final int[] reach;
@@ -359,6 +361,7 @@ public final class CraneRigServo {
 		}
 		return angular(kind[i]) ? clamp(s, ANGLE_SPEED_MIN, ANGLE_SPEED_MAX)
 				: kind[i] == CraneRigLayout.TROLLEY ? clamp(s, LINEAR_SPEED_MIN, TROLLEY_MAX)
+				: kind[i] == CraneRigLayout.TRAVEL ? clamp(s, LINEAR_SPEED_MIN, TRAVEL_MAX)
 				: clamp(s, LINEAR_SPEED_MIN, TelescopicBoomMath.MAX_SLEW);
 	}
 

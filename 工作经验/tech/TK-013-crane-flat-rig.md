@@ -25,9 +25,10 @@
 7. **起吊**（RIG-5）：物理线程一侧（`CraneLoadRegistry` / `CraneLoadStep` / `VsCraneLoadInducer` / `VsDeckInducer`）只认"载具 id + 吊钩 UUID"，不许为扁平吊机改；主线程一侧 `CraneRigLift` 复刻 `CraneLiftOps`，只换数据来源。**改 LIFT 主线程逻辑时两边一起改。** 吊钩放绳的"为什么挡"是一个谓词（先落地判断，再几何），初探与复查都调它。RIG-7 起：吊钩的探测不再忽略自己吊着的船（不然吊钩扎进去）；变幅 / 伸缩只忽略**悬着的**被吊船，落地的仍挡（取代 RIG-5 §3"不忽略被吊载具"那句）。
 8. **面与红石**（RIG-6）：吊机总在顶面（`facing()` = UP）；只有底面是 Create 轴（一个方块实体一个网络），后 / 左 / 右只读贴面轴的转速，读法照 Create `getAxisModifier` 乘面系数（齿轮箱、离合器、反转齿轮箱）；服务端与渲染同一读法（`CraneBaseFaces`）。正面红石照 CBC 炮座：`neighborChanged` 只排 tick，方块 tick 比 `POWERED`，变了先写状态再 `requestAssembly`，方块实体同一 tick `toggle(null)`。
 9. **画面**（RIG-7）：部件的光照体积跟着部件的当前姿态走（`CranePartLighter`，压在 Create 上限一半内；Create 默认是 1×1×1 会发黑）；吊机自己画的根部、内节、钢索、吊索、滑轮钢索，法线都过 `ms.last().normal()`（`CraneRigDraw`），旧转台 / 散放伸缩臂的画法不动。根部和内节比原尺寸往里缩半像素（`INSET`，RIG-8）：原尺寸的弦杆面正好落在铰座 / 伸缩节模型的面上，同一部件里永远重合，一直闪。
-10. 不加通道、不加包；新存档键只追加（`CraneRigParts`、`CraneRigAssembled`、`CraneRigJoints`（含 `Sa` / `Sd`）、`CraneRigLegs`、`CraneRigGlue`、部件行 `Up`、部件 `CraneRigOwner`）。
+10. 不加通道、不加包；新存档键只追加（`CraneRigParts`、`CraneRigAssembled`、`CraneRigJoints`（含 `Sa` / `Sd`）、`CraneRigLegs`、`CraneRigGlue`、部件行 `Up`、部件行 `Back`（GAN-1 小车的后退限位 / GAN-2 近脚长）、部件 `CraneRigOwner`；部件种类只追加：`TROLLEY = 4`、`TRAVEL = 5`）。
 11. **爬绳**（RIG-9）：起升钢索和绷紧（弦 ≥ 长 − `CraneLiftOps.SLACK`）的吊索当梯子爬，移动客户端说了算：抓绳 / 松手 / 拉回在本地玩家 tick 首尾，**跟随在回转座摆好部件之后**（`CraneRopeClimb.posed`，与部件渲染同一帧端点）；钢索保持离吊钩的距离、吊索保持比例，人相对吊臂的方位随回转转、视角同转；服务端只在离绳近且没在快速下落时清摔落、清飞行计数。入口只有 `ContraptionClimb` 一行和回转座 tick 两行，不加 Mixin。
 12. **小车**（GAN-1，PL-015 龙门吊第一步）：小车座是唯一跟着子部件走的关节（主梁格当切面的"关节"）；限位是最大位移（不含起点格），压着父部件的每格都得还在父部件上、任何一格都不许走进父部件格（门腿、立柱——探测看不见本吊机自己的部件）；贴着父枢轴（塔身 / 门腿）放的小车座拒装；两个方向都探，堵住后反向走照探（`CraneRigProbeMath.probeDir`）；与伸缩共用 SLIDE 源，最快 `TROLLEY_MAX = 4` 格/秒只定义一处。
+13. **大车**（GAN-2，PL-015 龙门吊第二步）：龙门吊行走座与回转座共用 `CraneBaseBlockEntity` 类（另一个 BE 类型），按方块区分；`facing()` = 行进方向 T，组装 / 运动学 / 探测都经它；根关节 TRAVEL 只平移不转，限位 128，能走多远看行走座下一层前方连续同轴重轨减近脚长 F（存根行 `Back`），**重轨检查在 `probeStep` 里**（堵转复查也走）；拆回对 TRAVEL 根取 0（瞬间回原位，`disassemble` 开头置 0，BE 调用文本不动）；面表 `gantryFace`：后 = 大车（自己的轴）、左 = 小车 / 伸缩、右 = 起升、无变幅面；红石读正面以外五面（正面是门架的脚）；组装后扳手不转；传动控制座不送轴进行走座、回转通道正值 = 往前。
 
 ## 无效试法
 - 旧嵌套架构下逐级修补（LIFT-1～3、FIX-1～3）：问题出在结构本身，修一处冒一处。
@@ -45,7 +46,7 @@
 - 拆回按世界正下方放吊钩：墙装回转座转过后吊钩会落进臂里被打掉（RIG-2 审查 1）。
 
 ## 回归保护
-`tools/ai/test_crane_rig.py`、`test_crane_rig_layout.py`、`test_crane_rig_assembly.py`、`test_crane_rig_kinematics.py`、`test_crane_rig_drive.py`、`test_crane_rig_probe.py`、`test_crane_rig_lift.py`、`test_crane_base_faces.py`、`test_crane_rig_fixes.py`、`test_crane_rope_climb.py`、`test_crane_trolley.py`（各带变异清单）；旧 `test_crane_lift.py`、`test_kinetic_drive.py` 保证旧路径不变。
+`tools/ai/test_crane_rig.py`、`test_crane_rig_layout.py`、`test_crane_rig_assembly.py`、`test_crane_rig_kinematics.py`、`test_crane_rig_drive.py`、`test_crane_rig_probe.py`、`test_crane_rig_lift.py`、`test_crane_base_faces.py`、`test_crane_rig_fixes.py`、`test_crane_rope_climb.py`、`test_crane_trolley.py`、`test_crane_gantry.py`、`test_crane_tandem.py`（各带变异清单）；旧 `test_crane_lift.py`、`test_kinetic_drive.py` 保证旧路径不变。
 
 ## 排查
 日志里找 `[crane-rig]`（RIG-P）：`assemble` / `disassemble` / `joints` / `drive` / `stall` / `clear` / `rope` / `lift`；客户端日志看 `resync`、`render`。

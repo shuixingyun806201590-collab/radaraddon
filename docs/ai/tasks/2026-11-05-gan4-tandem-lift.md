@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待 Fable 审卡 + 审离线测试；结论是"已支持，不改代码"）
+- 状态：已审（Fable 5.1 11-05：结论"已支持、不改代码"成立；必须改 1–2 已补，建议 3–6 已补 / 记入第 6 段，不必复审）
 - 来源：[PL-015](../plans/PL-015-gantry-crane-20261105.md) 第 6 段 GAN-4："两只吊钩吊同一条 VS 船：先离线核起吊力学叠加，必要时只改主线程一侧（TK-013 第 7 条）"。用户 11-05："一直做就行 直到把龙门吊做完"。
 - 执行：离线核实：Claude Opus 5.5 / 高；实机：Grok 4.7 / xhigh
 - 准入：执行者能推送 GitHub；实机执行者能进游戏
@@ -18,8 +18,8 @@
 - 明确不做：不同吊机抬同一条船时的应力分摊（每台各算一次全重，偏保守）；抬吊专用的"同步收绳"控制（两只钩本来就由同一根右面轴一起开）。
 
 ## 2 已证事实
-- **物理步按船汇总所有钩**：`CraneLoadRegistry` 存 `Map<craftId, Map<hookUuid, CraneLoadLink>>`（:23），`publish(craftId, hook, link)`（:42）；`VsCraneLoadInducer` 每步取 `links(id)`（:63）交给 `CraneLoadStep.step`，后者对每个新鲜的 link、每根腿算张力并**相加**（:42–96），再按船重 `capScale(force, mB)` 统一封顶（:97–104），反作用力分别记回各自吊机的船（:105–107）。
-- **主线程按钩发布**：`CraneRigLift.publishHook` 每只钩按船分组发布自己的 link（:118–135）。
+- **物理步按船汇总所有钩**：`CraneLoadRegistry` 存 `Map<craftId, Map<hookUuid, CraneLoadLink>>`（:23），`publish(craftId, hook, link)`（:42）；`VsCraneLoadInducer` 每步取 `links(id)`（:63）交给 `CraneLoadStep.step`，后者对每个新鲜的 link、每根腿算张力并**相加**（:42–101），再按船重 `capScale(force, mB)` 统一封顶（:102–108），反作用力分别记回各自吊机的船（:109–111）。
+- **主线程按钩发布**：`CraneRigLift.publishHook` 每只钩按船分组发布自己的 link（整段 :118–175）。
 - **应力每台吊机每条船一次**：`CraneRigLift.liftedMass`（:291–313）用 `seen` 集合，同一条船只加一次 `inertiaMass`。
 - **挂第二只钩不受限**：`CraneRopeOps.attachRig`（:258–300）只拒绝"吊机自己的船"、超长、满 4 根；不看别的钩是否已吊这条船。
 - **起升同轴**：GAN-2 行走座右面 / 回转座右面驱动所有 HOIST 关节（`CraneRigDrive.apply` 按源命令所有同源关节），两只钩同转速同步收放。
@@ -43,22 +43,61 @@
 - G4 护目镜看回转座 / 行走座应力：同一条船两只钩只算一次重量。
 
 ## 5 自检
-- [ ] 已推送，提交号：
+- [x] 已推送，提交号：`fad2f1b99`（卡 + 测试），审查后补测试与卡见第 6 段
 - [x] 编译通过：不涉及（无游戏代码改动）
-- [ ] 相关测试全跑，各自通过数
-- [ ] 回归测试在旧代码上失败：不适用（核实已有行为；变异"只算一只钩"代替）
+- [x] 相关测试全跑：`test_crane_tandem` 6/6（含变异：可编译且被抓到），`test_crane_lift` 90/90，`test_crane_trolley` 25/25（加了"一根梁两台小车各带吊钩"的布局例，审查未核实 8）
+- [x] 回归测试在旧代码上失败：不适用（核实已有行为；变异"只算一只钩"代替，审查实跑确认它编译通过且 5 条断言失败）
 - [x] 无吞异常；无新增静态状态（无代码改动）
 - [x] 协议 / 存档键 / 注册 ID：未改
-- [ ] 与整合线冲突文件
+- [x] 与整合线冲突文件：审查对 `origin/integrate-20261014` 试合并 0 冲突（本卡两个文件均为新增）
 - [x] 没有违反 TK-013 的不变量（第 7 条：物理线程一侧不动）
 
 ## 6 结果
-（执行者填）
+- 结论：两只钩抬吊同一条船**已支持、不改代码**（Fable 5.1 审毕成立）。
+- 审查后补：测试的变异判定要求变异体编译并跑完（审查 2；同样的问题顺手修了 `test_crane_trolley` / `test_crane_gantry` / `test_crane_rope_climb`）；加两例（审查 3）：两钩各 4 根吊索仍水平停稳；两钩以 8 m/s 急起 0.5 s 后停，封顶真的生效（`D_SCALE < 1`）、拉力不超封顶、之后水平停稳。船上吊机两钩的反作用力（审查 3 第三例）未仿真，留实机。
+- 给整合卡 / Grok 的两条提示（审查 6）：(a) 探针 `[crane-probe]` lift 行的 phys 段按船记，物理吊钩点只记最后遍历到的那只钩，两只钩的 lift 行 phys 段相同、`fresh 2 taut 2` 是正常的；(b) 只开一台小车时，它的探测只忽略**自己钩**悬着的船：自己钩的索全松而船仍悬在另一只钩上时，小车会被这条船挡住停下（伪碰撞推开后 1 s 复查放行），G1"吊着移动小车"顺便看。
+- 编译：不涉及；运行待验：G1–G4。
 
 ## 7 风险与未知
-- **刚度翻倍**：每根绳的弹簧按"折合质量"取（`CraneRopeMath.reducedMass`），两只钩同吊时总刚度是一只钩的两倍，固有频率高 √2 倍；离线 60 Hz 积分稳定（第 1、2 条），VS 实际物理步频率更高，应更稳；实机 G1 看有没有高频抖动。
+- **刚度翻倍**：每根绳的弹簧按"折合质量"取（`CraneRopeMath.reducedMass`），两只钩同吊时总刚度是一只钩的两倍，固有频率高 √2 倍；离线 60 Hz 积分稳定（第 1、2、5 条；审查按 2 钩 × 4 腿 = 8 根绳实跑也稳），VS 默认物理步也是 60 Hz（审查 4，未查整合包配置）；实机 G1 看有没有高频抖动。
 - **吊机在动的船上**：两只钩分属同一台吊机时反作用力记回同一条船，与单钩相同路径；两台不同船上的吊机抬同一条船未测。
-- **离线仿真是简化刚体**（同 LIFT-2 仿真），不含 VS 碰撞；被吊船碰到东西时的伪碰撞照旧每钩一份（`CraneRigLift.contact`）。
+- **离线仿真是简化刚体**（同 LIFT-2 仿真），不含 VS 碰撞；被吊船碰到东西时的伪碰撞是每台吊机每条船一份（`CraneRigLift.java:91–93`，审查 4），不会叠加两倍推力；不同吊机抬同一条船时 `CraneLoadRegistry.contact` 按船只存一份、后发布的覆盖先发布的（审查未核实 9，本卡不做，整合卡记为已知限制）。
 
 ## 8 审查结论
 （Fable 5.1 填）
+
+**Fable 5.1，11-05，审 `fad2f1b99`（基线 `c53557555` 为其祖先；`git diff c5355755 fad2f1b9 -- src/main` 为空）。结论：修后可开工——"两钩抬同一条船已支持、不改代码"成立，可交实机；下面第 1、2 条由执行者补完即可，不必复审。**
+
+审查环境实跑：`test_crane_tandem.py` 6/6（含变异）、`test_crane_lift.py` 90/90。变异体"物理步只算第一只钩"真实输出：可编译，第 1 条（停稳 / 水平居中）、第 2 条（抬起 / 水平）、第 3 条（倾角）共 5 个断言失败——不是靠编译错误混过的。与 `origin/integrate-20261014` 试合并 0 处文字冲突（本卡两个文件均为新增）。
+
+第 2 段逐条核对（文件:行号，均成立）：
+- 物理步按船汇总：`vs2/CraneLoadRegistry.java:23`（船 → 钩 → link）、`:42–46` publish、`:49–60` 按钩 withdraw；`vs2/VsCraneLoadInducer.java:63–68` 每步取该船全部 link 交 `CraneLoadStep.step`；`vs2/CraneLoadStep.java:42–101` 每个新鲜 link 每根腿算张力并累加（`:92–93`），`:102–108` 按船重统一封顶，`:109–111` 每根绳反作用力记回各自吊机船。
+- 主线程按钩发布：`crane/rig/CraneRigLift.java:130–133` 按船分组、`:154–155` `publish(id, hookId, …)`、`:168–174` 本钩不再挂的船 withdraw。
+- 应力一船一次：`CraneRigLift.java:296–311`（`seen`），`crane/CraneDriveBlockEntity.java:137` 每个传动座各算一次。
+- 第二只钩不被拒：`crane/CraneRopeOps.java:267–295` 只拒 not_ship / own_ship / too_far / 本钩满 4 根。
+- 起升同轴：`crane/rig/CraneRigDrive.java:60–64` 同源全部关节一起下令，`:94` 速度各关节同默认（`CraneRigServo.java:331`）。注意两只钩是两台独立伺服：一边被挡堵转（`CraneBaseBlockEntity.java:295–305`），另一边继续走，船就倾斜——设计内，G2 实机顺便看。
+
+两钩同船的主线程路径逐条过（无需改代码）：
+- `loadResting`（`CraneRigLift.java:273–289`）只看本钩的腿，用于放绳挡（`CraneBaseBlockEntity.java:327–335`）、`hangingShips`（`:344–357`）、`liftedMass`（`CraneRigLift.java:303`）。一钩全松、另一钩绷着：松的钩只停自己放绳（再放也是松，无害），应力经绷着的钩计一次；船真落地两钩都松：都停放绳、都不计——正确。
+- 收绳到顶自动收紧（`CraneRigLift.java:101–116`）按钩行只缩本钩吊索；两钩都到顶就都缩，同速。
+- 伪碰撞是**每台吊机每条船一份**（`CraneRigLift.java:91–93` 按 `crafts` 集合调 `contact`，`:252–253` 按船发布），不是每钩一份，不会叠加两倍推力；第 7 段第 3 条写反了（见第 4 条）。
+- 松开 / 掉线：`CraneBaseBlockEntity.java:379–381` 清本行吊索 → 下一刻 `publishHook` 按钩 withdraw（`CraneRigLift.java:168–174`），另一只钩的 link 不受影响；拆装 `release()`（`:257–267`）全撤；吊钩实体没了（`boundPart` 为 null）不调 publish，靠 3 s 过期（`CraneLoadRegistry.java:19`），与单钩相同。
+- 吊钩探测：HOIST 行 ignore 为空（`CraneBaseBlockEntity.java:339`），钩 B 下放照样被船挡，与单钩同；行走座 / 回转座的 ignore 取子树内所有钩的悬着船并集（`:339, :344–357`），两钩同船时两钩都在子树里——正确。
+- 刚度翻倍：每根绳 k = mEff·ω²（`crane/CraneRopeMath.java:44–49`），两绳 ω' = √2·ω ≈ 10.7 rad/s、沿绳阻尼比 √2·ζ ≈ 1.13；俯仰模态最坏（挂点在两端、杆状惯量）≈ 2.45·ω ≈ 18.5 rad/s，60 Hz 下 ω·dt ≈ 0.31。极限 2 钩 × 4 腿 = 8 根绳（ω' = 2.83·ω）我按本卡仿真改绳数实跑：第 1–4 条照样全过，5 s 后竖直速度无逐步变号抖动（峰值 3e-5 m/s）。论证成立。
+
+必须改（执行者，补完不必复审）：
+1. 第 5 段自检未勾"已推送 / 相关测试通过数 / 冲突文件"，第 6 段空（REVIEW.md 第 1 条）。请填：提交 `fad2f1b99`；tandem 6/6、lift 90/90；与 `integrate-20261014` 无冲突。
+2. `tools/ai/test_crane_tandem.py:172` 变异判定 `"HARNESS fails=0" not in out`：变异体若编译失败，`out` 是 `"compile:…"`，也算"抓到"（我用一个语法错误变异体试过，确实误判为通过）。改为同时要求 `"HARNESS fails=" in out`。真实变异体本身可编译、确被抓到，所以不影响本次结论。
+
+建议改（低）：
+3. 仿真只有地面吊机（craneShip 0）且每钩 1 腿、无急停：第 2 条"拉力不超封顶"在准静态下必然成立，没有真正触到 `capScale`。建议加三例：两钩各 4 腿（我已跑过，稳）；两钩 2 m/s 急停看封顶生效；船上吊机两钩（`CraneLoadStep.java:109–111` 两根绳反作用力都记回同一船，反力 = −(F1+F2)）。
+4. 第 7 段两处改字：第 3 条"伪碰撞照旧每钩一份"→"每台吊机每条船一份（`CraneRigLift.java:91–93`）"；第 1 条"VS 实际物理步频率更高"未证（VS2 默认物理步 60 Hz，与仿真相同，不是更高），改成"VS 默认 60 Hz 与仿真同"。
+5. 第 2 段行号校正：累加 `:42–101`、封顶 `:102–108`、反作用 `:109–111`；`publishHook` 整段 `:118–175`。
+6. 写整合卡时给 Grok 两条提示：(a) 探针 `[crane-probe]` 的 phys 段按船记（`CraneLoadStep.java:75–78` 的物理吊钩点只记最后遍历到的那只钩），两只钩的 lift 行 phys 段相同、`fresh 2 taut 2` 是正常的，不要当单钩错；(b) 只开一台小车时，其 ignore 只含**自己钩**悬着的船（`CraneBaseBlockEntity.java:336–340` 子树 = 该小车及其钩）：自己钩的索全松而船仍悬在另一只钩上时，小车会被这条船挡住停下（伪碰撞会把船推开，之后 1 s 复查放行）。边缘情况，G1 "吊着移动小车"顺便看。
+
+未核实：
+7. VS2 实际物理步频（第 4 条按默认 60 Hz 写，未查 VS 源 / 整合包配置）。
+8. 同一 base 上两台小车各带一个 HOIST 行能否组装出来（`CraneRigLayout.java:168–198` 每个关节节点一个 part，看起来不限 HOIST 数；GAN-1/GAN-2 布局测试未在本次跑）。
+9. 第 4 段 G1–G4 实机：待整合卡；不同吊机抬同一条船时 `CraneLoadRegistry.contact` 按船只存一份（`CraneLoadRegistry.java:67–76`），后发布的吊机覆盖先发布的——本卡"明确不做"范围内，整合卡记为已知限制即可。
+
+代码合审：见 [docs/ai/reviews/2026-11-05-gantry-code-review-fable.md](../reviews/2026-11-05-gantry-code-review-fable.md)，结论 修后合（本卡第 4 段 1–2 完成，`test_crane_tandem` 6/6 含变异、无 `src/main` 改动；待修项不在本卡）。

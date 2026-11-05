@@ -16,6 +16,9 @@ import com.yourname.radaraddon.ordnance.KineticDriveMath;
  *   <li>0 RPM holds where it is; a joint at its limit stops there;</li>
  *   <li>{@link #apply} is idempotent: the same speed again changes nothing (so no packet), except an unlimited slew with
  *       less than {@link #RENEW_BELOW} degrees left, whose target is then carried on {@link #TURN_AHEAD} degrees.</li>
+ *   <li>GAN-2: a gantry's travel is driven by the root's source (the gantry base's own back shaft, the drive block's turret
+ *       channel), at most {@link CraneRigServo#TRAVEL_MAX} blocks/s; positive = away from the base, signed by the base's
+ *       facing as the slew is ({@code axisSign}: a motor behind the base, pointing in, set positive drives it forward).</li>
  *   <li>GAN-1: a trolley is driven by the slide's source (the base's left face, the drive block's boom channel), at
  *       most {@link CraneRigServo#TROLLEY_MAX} blocks/s; positive = toward the trolley block's facing.</li>
  * </ul>
@@ -45,12 +48,18 @@ public final class CraneRigDrive {
 	public static double rate(int kind, float rpm) {
 		double r = CraneRigServo.angular(kind) ? Math.min(TURN_MAX, KineticDriveMath.degPerSecond(rpm, Float.MAX_VALUE) * TURN_RATIO)
 				: KineticDriveMath.blocksPerSecond(rpm, TelescopicBoomMath.MAX_SLEW);
+		if (kind == CraneRigLayout.TRAVEL) {
+			r = Math.min(CraneRigServo.TRAVEL_MAX, r); // GAN-2: the gantry at most TRAVEL_MAX (user 11-05: 2 blocks/s)
+		}
 		// GAN-1: a trolley at most TROLLEY_MAX (user 11-05: 4 blocks/s)
 		return kind == CraneRigLayout.TROLLEY ? Math.min(CraneRigServo.TROLLEY_MAX, r) : r;
 	}
 
 	/** GAN-1: the drive source of a joint kind - a trolley shares the slide's; every other kind is its own source. */
 	public static int source(int kind) {
+		if (kind == CraneRigLayout.TRAVEL) {
+			return CraneRigLayout.ROOT; // GAN-2: the gantry base's own shaft
+		}
 		return kind == CraneRigLayout.TROLLEY ? CraneRigLayout.SLIDE : kind;
 	}
 
@@ -88,6 +97,9 @@ public final class CraneRigDrive {
 			} else {
 				target = d > 0 ? s.max(i) : s.min(i);
 			}
+		} else if (kind == CraneRigLayout.TRAVEL) {
+			// GAN-2: forward (away from the base) signed by the base's facing, as the slew
+			target = dir * (axisSign < 0 ? -1 : 1) > 0 ? s.max(i) : s.min(i);
 		} else {
 			target = dir > 0 ? s.max(i) : s.min(i);
 		}

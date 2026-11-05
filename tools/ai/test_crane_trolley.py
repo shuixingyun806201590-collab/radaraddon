@@ -132,6 +132,19 @@ public class TrolleyHarness {
         Result r2 = layout(two, base, UP);
         List<Part> ts = all(r2, TROLLEY);
         ok(r2.error == OK && ts.size() == 2 && ts.get(0).blocks.size() == 1 && ts.get(1).blocks.size() == 1, "2. two trolleys, two parts, neither holds the other");
+        // GAN-4 review: two trolleys under one girder, each with its own boom head and hook - two hoist parts, one per trolley
+        Map<Long, Node> two2 = gantry();
+        two2.put(P(8, 4, 0), new Node(PLAIN, 0));
+        for (int x : new int[] {3, 6}) {
+            two2.put(P(x, 4, 0), new Node(TROLLEY_BLOCK, EAST, UP));
+            two2.put(P(x, 3, 0), new Node(HEAD_HOOK, 0));
+            two2.put(P(x, 2, 0), new Node(PLAIN, 0));
+        }
+        Result rt = layout(two2, base, UP);
+        List<Part> tt = all(rt, TROLLEY), hh = all(rt, HOIST);
+        ok(rt.error == OK && tt.size() == 2 && hh.size() == 2 && hh.get(0).parent != hh.get(1).parent
+           && tt.stream().anyMatch(p -> p.index == hh.get(0).parent) && tt.stream().anyMatch(p -> p.index == hh.get(1).parent),
+           "2. two trolleys under one girder, each with a hook: two hoist parts, one on each trolley (" + rt.error + ")");
         Part west = ts.get(0).cut == WEST ? ts.get(0) : ts.get(1);
         ok(west.maxSlide == 6 && west.back == 2, "2. a west-facing trolley at x 6: ahead (west) 6, back 2");
         // 3. kinematics
@@ -254,7 +267,7 @@ for name, f, old, new in MUTANTS:
     m = dict(SRC)
     m[f] = SRC[f].replace(old, new)
     out = run(m)
-    check(out is not None and "HARNESS OK" not in out, "8. mutant caught: " + name)
+    check(out is not None and "HARNESS" in out and "HARNESS OK" not in out, "8. mutant caught: " + name)
 
 
 # 7 / 9. source checks
