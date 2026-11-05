@@ -113,11 +113,11 @@ public final class ClusterSubOps {
 		long now = sl.getGameTime();
 		for (int i = 0; i < n; i++) {
 			double ox = center.x + (rng.nextDouble() - 0.5) * spread;
-			double oy = center.y + rng.nextDouble() * 1.4;
+			double oy = center.y + rng.nextDouble() * com.yourname.radaraddon.munition.ClusterBombletKinematics.BURST_DY;
 			double oz = center.z + (rng.nextDouble() - 0.5) * spread;
             if (queue.size() >= 8192) break;
             queue.add(new ClusterSubDetonation(now + 1, ox, oy, oz, blocksAllowed,
-                    inherited.x, Math.min(-.1, inherited.y), inherited.z, launchShip));
+                    inherited.x, Math.min(com.yourname.radaraddon.munition.ClusterBombletKinematics.VY_START, inherited.y), inherited.z, launchShip));
 		}
 	}
 
@@ -147,9 +147,10 @@ public final class ClusterSubOps {
 
     /** Cleanup never detonates. Unknown columns wait; sweeps cannot tunnel through a thin deck. */
     private static boolean advance(ServerLevel level, ClusterSubDetonation child) {
-        if (++child.age > 1200 || child.y < level.getMinBuildHeight() - 64) return false;
+        if (++child.age > com.yourname.radaraddon.munition.ClusterBombletKinematics.MAX_AGE || child.y < level.getMinBuildHeight() - 64) return false;
         Vec3 from = new Vec3(child.x, child.y, child.z);
-        double vy = Math.max(-4.0, child.vy - .05);
+        // values shared with the bombsight / CCIP pattern-centre solve (NordenCcip.bombletCentre)
+        double vy = Math.max(com.yourname.radaraddon.munition.ClusterBombletKinematics.VY_MIN, child.vy - com.yourname.radaraddon.munition.ClusterBombletKinematics.GRAVITY);
         Vec3 to = new Vec3(child.x + child.vx, child.y + vy, child.z + child.vz);
         if (!level.hasChunkAt(BlockPos.containing(from)) || !level.hasChunkAt(BlockPos.containing(to))) return true;
         // Same loaded-world/real ship-voxel contract as PBK, not a ship AABB hit.
@@ -166,7 +167,7 @@ public final class ClusterSubOps {
             return false;
         }
         child.x = to.x; child.y = to.y; child.z = to.z;
-        child.vx *= .99; child.vy = vy; child.vz *= .99;
+        child.vx *= com.yourname.radaraddon.munition.ClusterBombletKinematics.DAMP; child.vy = vy; child.vz *= com.yourname.radaraddon.munition.ClusterBombletKinematics.DAMP;
         if (child.age % 4 == 0) level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,
                 to.x, to.y, to.z, 1, 0, 0, 0, 0);
         return true;
@@ -240,7 +241,7 @@ public final class ClusterSubOps {
 		Vec3 velocity = src == null ? Vec3.ZERO : src.getDeltaMovement();
         if (!Double.isFinite(velocity.x) || !Double.isFinite(velocity.y) || !Double.isFinite(velocity.z)) velocity = Vec3.ZERO;
         // Bound a malformed entity velocity; normal parent motion is inherited in world coordinates.
-        if (velocity.lengthSqr() > 64) velocity = velocity.normalize().scale(8);
+        if (velocity.lengthSqr() > com.yourname.radaraddon.munition.ClusterBombletKinematics.SPEED_CAP * com.yourname.radaraddon.munition.ClusterBombletKinematics.SPEED_CAP) velocity = velocity.normalize().scale(com.yourname.radaraddon.munition.ClusterBombletKinematics.SPEED_CAP);
         scatter(sl, center.x, center.y, center.z, bombs, blocksAllowed, spread, velocity,
                 src == null ? -1 : com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(src));
 		if (src != null && !src.level().isClientSide() && src.isAlive()) {

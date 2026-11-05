@@ -120,9 +120,12 @@ public final class NordenCcipService {
         boolean inAir = burst[0] > 0 && impact != null && impact.ticks >= burst[0];
         double step = 0;
         if (impact != null && inAir) {
-            NordenImpact next = NordenCcip.releaseNow(arr(sp0.add(dsp)), arr(plat.add(dpl)), arr(down), arr(hang), drag.k0,
-                    (x, z) -> NordenSightBlockEntity.groundY(sl, x, z), SEA_LEVEL, new boolean[1], burst[0]);
-            if (next != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);
+            // cluster: the canister opens in the air and its bomblets fall to the ground; aim at their pattern centre
+            impact = NordenCcip.effect(impact, burst[0], (x, z) -> NordenSightBlockEntity.groundY(sl, x, z), SEA_LEVEL, est);
+            NordenImpact next = NordenCcip.effect(NordenCcip.releaseNow(arr(sp0.add(dsp)), arr(plat.add(dpl)), arr(down), arr(hang), drag.k0,
+                    (x, z) -> NordenSightBlockEntity.groundY(sl, x, z), SEA_LEVEL, new boolean[1], burst[0]), burst[0],
+                    (x, z) -> NordenSightBlockEntity.groundY(sl, x, z), SEA_LEVEL, new boolean[1]);
+            if (next != null && impact != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);
         } else if (impact != null) {
             // one tick of release delay later (the HUD's quantisation): spawn and velocity stepped by their measured change
             NordenImpact next = NordenBallistics.release(arr(sp0.add(dsp)), arr(plat.add(dpl)), arr(down), arr(hang), drag.k0, impact.y,

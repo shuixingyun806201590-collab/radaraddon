@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'src/main/java'
 PKG = 'com/yourname/radaraddon/'
 FILES = [PKG + 'munition/BombDrag.java', PKG + 'munition/BombBallistics.java', PKG + 'munition/BombReleaseKinematics.java',
+         PKG + 'munition/ClusterBombletKinematics.java',
          PKG + 'firecontrol/norden/NordenBallistics.java', PKG + 'firecontrol/norden/NordenImpact.java',
          PKG + 'firecontrol/norden/NordenReleaseClock.java', PKG + 'firecontrol/norden/NordenSync.java',
          PKG + 'firecontrol/norden/NordenGround.java', PKG + 'firecontrol/norden/NordenCcip.java']
@@ -53,6 +54,11 @@ MUTATIONS = [
      'PHASE = NordenBallistics.PHASE_BEFORE_ENTITIES;', 'PHASE = NordenBallistics.PHASE_BLOCK_ENTITY;'),
     ('CCIP: cluster burst one tick early', PKG + 'firecontrol/norden/NordenBallistics.java',
      'if (burstAge > 0 && age >= burstAge)', 'if (burstAge > 0 && age >= burstAge - 1)'),
+    ('cluster: aim at the burst point in the air (R13, before bomblets fell)', PKG + 'firecontrol/norden/NordenCcip.java',
+     'return bombletCentre(canister, ground, fallback, estimated);', 'return canister;'),
+    ('cluster bomblets: no horizontal damping', PKG + 'munition/ClusterBombletKinematics.java', 'DAMP = .99,', 'DAMP = 1.0,'),
+    ('cluster bomblets: start at the burst point, not its mean height', PKG + 'firecontrol/norden/NordenCcip.java',
+     'y = burst.y + ClusterBombletKinematics.BURST_DY / 2,', 'y = burst.y,'),
 ]
 
 
