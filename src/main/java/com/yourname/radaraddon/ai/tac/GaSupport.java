@@ -93,14 +93,13 @@ public final class GaSupport {
 		return SupportOrbit.centre(anchor, rtb, egress, striking, driver != GA, strikePoint == null ? null : TacSense.v(strikePoint));
 	}
 
-	/** 油尽：飞向离场点，不再交战。 */
+	/** 油尽：飞向离场点，不再交战（"燃油耗尽"提示由电台侧 AirSupportFuel 发，这里不另报）。 */
 	public void rtb(Vec3 pos, long now) {
 		if (rtb) return;
 		rtb = true;
 		rtbSince = now;
 		striking = false;
 		egress = SupportOrbit.egress(anchor, pos == null ? anchor : TacSense.v(pos));
-		report = "油量见底，返航离场";
 	}
 
 	/** 返航完成（电台侧据此删船）。 */

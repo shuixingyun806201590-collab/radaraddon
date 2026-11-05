@@ -131,6 +131,17 @@ public final class RadioNetFeed {
         return sub != null && sub.iff == iff;
     }
 
+    /** 本网当前的订阅者（{@link #SUBSCRIBE_TICKS} 内用过本网电台/对讲机），给服务器侧文字提示用（队友机留空）。不发包、不续期。 */
+    public static List<UUID> listeners(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, int iff, long now) {
+        List<UUID> out = new ArrayList<>();
+        if (dim == null || iff <= 0) return out;
+        for (Map.Entry<UUID, RadioNetFeedSub> e : SUBS.entrySet()) {
+            RadioNetFeedSub sub = e.getValue();
+            if (sub.iff == iff && sub.dim.equals(dim) && now >= sub.lastUse && now - sub.lastUse <= SUBSCRIBE_TICKS) out.add(e.getKey());
+        }
+        return out;
+    }
+
     public static int size() {
         return SUBS.size();
     }
