@@ -71,4 +71,9 @@
 - 游戏内（待验）：g 选"不破坏"米露炮击 → 落点方块不掉；同时间同地点别人扔 TNT/炸弹 → 正常掉块（旧版不掉）；h 米露燃烧弹"不破坏"→不点火、不改地表；i `serverconfig/radaraddon-radio-server.toml` 设 `allowGrief=false` → 选"破坏方块"下单提示已改为不破坏、落点不掉块；j 连发 9 条呼叫无人回复 → 第 9 条被拒。
 - 风险：无来源效果靠"8 格内有米露弹体"归属，与旧 `onDetonate` 兜底一致；米露弹体已消失后才生效的远端效果（若有）不再受保护——这是 D2 的预期。
 
+## 10 第三批（D8：AI 通信链认机载火控站点）
+- 改动：`radionet/RadioStationPublish.isLiveStation(level,pos,iff)`——索引坐标此刻确有本网战术电台或机载火控（只读已存在 BE，不加载区块）。`deadlystrike/DsJointTasks.linked`（ACM owner 文件，仅改电台判定这一段）改用它，并**先按两船船号过滤再查 BE**、两端都找到即返回（原先对同 IFF 每台电台都查 BE）。目标/鲜度/IFF/视距规则不变。
+- 测试：`test_acm_r3_joint_tasks.py` 修替身漂移（补真实 `fleet/FleetRackKinds`），新增 D8 断言（无站点无视距→不通；本网机载火控→通）与 `pre_d8` 反例（`032ced36` 版 `DsJointTasks` 失败）；Linux 下 37 项 + 1 变异 + 3 个修复前反例全按预期。`test_radio_r1.py` 47 项（新增真实 `isLiveStation` 5 项 + 变异"忽略 FCR"）。`test_ds_joint_ops` 的 J7"ARM no cue"为基线既有失败，与本批无关。编译/实机待验。
+- 游戏内（待验）：k 两架同 IFF 的 AI 机只装机载火控（无战术电台）、相距 >200 m 或无视线 → 联合任务仍能互通（集结/护航照常）；拆掉火控后 100 tick 内掉线。
+
 ## 8 审查结论（审查者填）
