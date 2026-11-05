@@ -88,6 +88,7 @@
 - [x] 没有违反 TK-013 的不变量（新增第 13 条"大车"）
 
 ## 6 结果
+- 提交：卡改 a2c326d63，代码 + 测试 + TK-013 cb24ce970（`feat/crane-rig`）；审查后测试补强 35b3cfe1c。
 - 代码（Claude Opus 5.5）：新顶层类 `crane/rig/CraneGantryBaseBlock`（复刻回转座写法；后面自己的轴、左右读轴；红石读正面以外五面；组装后扳手不转）、`crane/rig/CraneRailBlock`（`HORIZONTAL_AXIS`、`railAt`、Create 不可移动）；`CraneRigLayout`（`TRAVEL = 5`、`MAX_TRAVEL = 128`、四参 `layout`、`footLength`）；`CraneRigKinematics`（TRAVEL 根平移，`restPose` 对 TRAVEL 根取 0，原行保留）；`CraneRigServo`（`TRAVEL_MAX = 2`）；`CraneRigDrive`（`source(TRAVEL) = ROOT`、`rate` 封 2、`applyOne` 的 TRAVEL 分支按 `axisSign`）；`CraneRigProbeMath`（`railAllows(dir, next, rails, foot)`）；`CraneBaseFaceMath.gantryFace`、`CraneBaseFaces.gantryFace`；`CraneBaseBlockEntity`（`gantry()`、`facing()`、`driveFace()`、`faceRpm` 选表、`growDir` 加 TRAVEL、`probeStep` 先查重轨、`railRun`、`reportDrive` 对行走座按朝向换号）；`CraneRigAssembler`（按方块认行走座、行走座消息键、拆回对 TRAVEL 根取 0、远端部件区块未加载拒绝拆回）；`CraneDriveBlock`（不送轴进行走座）；`CraneRigCommands`（`"travel"`）；渲染器按 `driveFace` 画半轴，并为行走座 BE 类型再注册一次；注册、创造栏、方块状态、临时模型、物品模型、掉落、配方、中英文名 / 提示 / 消息。`CraneBaseBlock` 一行未改；`sendData();` 仍 4 处；旧测试锚点全部保留（`facing()` 的 `return Direction.UP;`、`growDir` 原式、`clampSpeed` 原行、`restPose` 的 `v[0] = snapSlew(slew);`、BE 两处拆回 / 组装调用、`msg("no_structure", dir(facing))` 等）。
 - 审查 1–8 全部落实；建议 1–5、7 落实，建议 2 定为"控制座正值 = 往前"，建议 6 已按做（根分支只换一行，旧锚点未动）。
 - 离线：`tools/ai/test_crane_gantry.py` 31 条：第 1–6 条在真类上；第 7 条 9 个变异全被抓到（含审查加的"往回也查重轨"）；第 8 条源码检查（含审查加的 6 条）。
