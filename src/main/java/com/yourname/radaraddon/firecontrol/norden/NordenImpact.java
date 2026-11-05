@@ -6,9 +6,15 @@ package com.yourname.radaraddon.firecontrol.norden;
  */
 public final class NordenImpact {
     public final double x, y, z, ticks, vx, vy, vz;
+    /** A cluster canister that opened in the air here (CCIP-1 / CLU-1), not a ground impact. */
+    public final boolean burst;
 
     public NordenImpact(double x, double y, double z, double ticks, double vx, double vy, double vz) {
-        this.x = x; this.y = y; this.z = z; this.ticks = ticks; this.vx = vx; this.vy = vy; this.vz = vz;
+        this(x, y, z, ticks, vx, vy, vz, false);
+    }
+
+    public NordenImpact(double x, double y, double z, double ticks, double vx, double vy, double vz, boolean burst) {
+        this.x = x; this.y = y; this.z = z; this.ticks = ticks; this.vx = vx; this.vy = vy; this.vz = vz; this.burst = burst;
     }
 
     /** Fall time in seconds. */

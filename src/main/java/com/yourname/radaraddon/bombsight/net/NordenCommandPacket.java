@@ -13,6 +13,8 @@ import java.util.function.Supplier;
 /** C2S (bombsight protocol 1): operator command; value = the new count / interval / mode where it applies. Top-level class. */
 public final class NordenCommandPacket {
     public static final int EXIT = 0, ARM = 1, SAFE = 2, MANUAL_RELEASE = 3, STICK_COUNT = 4, STICK_INTERVAL = 5, MODE = 6;
+    /** Protocol 6 (CLU-1): cycle the cluster height of burst setting (value ignored). */
+    public static final int HOB_NEXT = 7;
     public final BlockPos sight;
     public final int cmd, value;
 

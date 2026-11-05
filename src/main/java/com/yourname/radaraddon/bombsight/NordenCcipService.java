@@ -117,13 +117,13 @@ public final class NordenCcipService {
         boolean[] est = new boolean[1];
         NordenImpact impact = NordenCcip.releaseNow(arr(sp0), arr(plat), arr(down), arr(hang), drag.k0,
                 (x, z) -> NordenSightBlockEntity.groundY(sl, x, z), SEA_LEVEL, est, burst[0]);
-        boolean inAir = burst[0] > 0 && impact != null && impact.ticks >= burst[0];
+        boolean inAir = impact != null && impact.burst;
         double step = 0;
         if (impact != null && inAir) {
             // cluster: the canister opens in the air and its bomblets fall to the ground; aim at their pattern centre
-            impact = NordenCcip.effect(impact, burst[0], (x, z) -> NordenSightBlockEntity.groundY(sl, x, z), SEA_LEVEL, est);
+            impact = NordenCcip.effect(impact, (x, z) -> NordenSightBlockEntity.groundY(sl, x, z), SEA_LEVEL, est);
             NordenImpact next = NordenCcip.effect(NordenCcip.releaseNow(arr(sp0.add(dsp)), arr(plat.add(dpl)), arr(down), arr(hang), drag.k0,
-                    (x, z) -> NordenSightBlockEntity.groundY(sl, x, z), SEA_LEVEL, new boolean[1], burst[0]), burst[0],
+                    (x, z) -> NordenSightBlockEntity.groundY(sl, x, z), SEA_LEVEL, new boolean[1], burst[0]),
                     (x, z) -> NordenSightBlockEntity.groundY(sl, x, z), SEA_LEVEL, new boolean[1]);
             if (next != null && impact != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);
         } else if (impact != null) {

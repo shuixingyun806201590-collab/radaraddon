@@ -103,7 +103,7 @@ public final class NordenSightClient {
         cam.setId(LOCAL_ENTITY_ID);
         cam.snapTo(lens, headingYaw, 90f);
         mc.setCameraEntity(cam);
-        note("十字线 = 现在投弹的落点   左键投弹   滚轮变倍   [ ] 枚数   ; ' 间隔   Esc 退出");
+        note("十字线 = 现在投弹的落点   左键投弹   滚轮变倍   [ ] 枚数   ; ' 间隔   H 集束开舱高度   Esc 退出");
     }
 
     public static void onSolution(NordenSolutionPacket p) {
@@ -254,6 +254,7 @@ public final class NordenSightClient {
         if (edge(2, GLFW.GLFW_KEY_RIGHT_BRACKET)) send(NordenCommandPacket.STICK_COUNT, count + 1);
         if (edge(3, GLFW.GLFW_KEY_SEMICOLON)) send(NordenCommandPacket.STICK_INTERVAL, interval - 1);
         if (edge(4, GLFW.GLFW_KEY_APOSTROPHE)) send(NordenCommandPacket.STICK_INTERVAL, interval + 1);
+        if (edge(5, GLFW.GLFW_KEY_H)) send(NordenCommandPacket.HOB_NEXT, 0); // CLU-1: cluster height of burst
     }
 
     static void note(String s) {

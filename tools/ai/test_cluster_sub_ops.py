@@ -13,7 +13,8 @@ JAVA = ROOT / 'src/main/java'
 PACKAGE = 'com/yourname/radaraddon/'
 SOURCES = [PACKAGE+'munitions/ClusterSubOps.java', PACKAGE+'munitions/ClusterSubDetonation.java',
            PACKAGE+'munitions/ClusterSubPop.java', PACKAGE+'destruction/BlastWorldPoint.java',
-           PACKAGE+'munition/ClusterBombletKinematics.java']  # NB-1 R14: bomblet constants shared with the bombsight / CCIP
+           PACKAGE+'munition/ClusterBombletKinematics.java',  # NB-1 R14: bomblet constants shared with the bombsight / CCIP
+           PACKAGE+'munition/ClusterHobFuze.java']  # CLU-1: height-of-burst fuze rule
 
 STUBS = {
  'javax/annotation/Nullable.java': 'package javax.annotation; public @interface Nullable {}',
@@ -113,6 +114,8 @@ STUBS = {
  public class BreadBoomSounds {public static void heavyBomb(LevelAccessor l,double x,double y,double z){TestReceipts.audio.add(new Vec3(x,y,z));}}''',
 
 }
+# CLU-1: the HOB fuze's ground read is a world boundary (heightmap); tickAirburst is not driven here.
+STUBS[PACKAGE+'munitions/ClusterHobGround.java']='''package com.yourname.radaraddon.munitions;public final class ClusterHobGround{public static double groundY(net.minecraft.server.level.ServerLevel l,double x,double z){return Double.NaN;}}'''
 # New special classes reuse this production queue. The world/registry boundary remains stubbed.
 STUBS.update({
  PACKAGE+'munitions/kg/KgBombType.java':'''package com.yourname.radaraddon.munitions.kg;public class KgBombType{public int massClassKg;public KgBombType(int kg){massClassKg=kg;}public boolean cluster(){return true;}}''',
@@ -195,6 +198,14 @@ public class ClusterEntryTest {
   reset();ClusterSubOps.scatter(l,0,80,0);new ServerLevel(s,"world");fly(s,l,100);check(TestReceipts.blasts.isEmpty(),"world replacement clears children");s.levels.put(l.dim,l);
   reset();ClusterSubOps.scatter(l,0,80,0);ClusterSubOps.stop(new ServerStoppedEvent());fly(s,l,100);check(TestReceipts.blasts.isEmpty(),"stop clears children");
   reset();ClusterSubOps.scatter(l,0,80,0,100);fly(s,l,100);check(TestReceipts.blasts.size()==40,"count bounded");
+  // CLU-1: a canister opened by its height-of-burst fuze ("cl_hob" set by the bombsight) throws its bomblets outward along their
+  // pattern offset (this stub's random draw puts every bomblet at +x, -z); the timer canister (no key, old saves) does not.
+  reset();var tm=new Entity(l);tm.motion=new Vec3(1,-1,0);ClusterSubOps.openCanister(l,0,200,0,tm);fly(s,l,400);
+  Vec3 timerHit=TestReceipts.blasts.get(1);
+  reset();var hb=new Entity(l);hb.motion=new Vec3(1,-1,0);hb.n.putInt("cl_hob",200);ClusterSubOps.openCanister(l,0,200,0,hb);fly(s,l,400);
+  Vec3 hobHit=TestReceipts.blasts.get(1);
+  check(hobHit.x-timerHit.x>5&&timerHit.z-hobHit.z>5,"HOB opening throws bomblets outward ("+(hobHit.x-timerHit.x)+")");
+  check(TestReceipts.blasts.size()==17,"HOB opening keeps the bomblet count");
   System.out.println("PASS "+checks+" production cluster flight/contact assertions");
  }}
 """

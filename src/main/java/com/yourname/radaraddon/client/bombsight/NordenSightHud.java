@@ -91,6 +91,12 @@ public final class NordenSightHud {
             if (s != null) {
                 y = drum(g, font, lx, y, q, "存弹", String.format(Locale.ROOT, "%02d", clamp(s.bombs, 0, 99)), String.format(Locale.ROOT, "连投 %d×%dt", s.stickCount, s.stickInterval));
                 g.drawString(font, s.bombLabel, lx, y, DIM, false);
+                y += 12;
+                // CLU-1: cluster height of burst (H cycles it); the pattern half width when a cluster canister is up
+                boolean cbu = (s.flags & NordenSolutionPacket.BURST) != 0;
+                String hobText = s.hob > 0 ? String.format(Locale.ROOT, "集束开舱 离地 %d 格  [H]", s.hob) : "集束开舱 定时 1.5 秒  [H]";
+                g.drawString(font, hobText, lx, y, cbu ? CREAM : DIM, false);
+                if (cbu && s.spread > 0) g.drawString(font, String.format(Locale.ROOT, "散布半宽 约 %.0f 格", s.spread), lx, y + 10, CREAM, false);
             }
         }
 

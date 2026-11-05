@@ -18,11 +18,12 @@ import java.util.Optional;
  * {@link NordenCcipWatchPacket}, 5 S2C {@link NordenCcipPacket}. Protocol 4 (NB-1 R13, KG racks and cluster canisters): same
  * packets and fields; new flags NordenSolutionPacket.BURST / BAY_CYCLING and NordenCcipPacket.CYCLING. Protocol 5 (R14,
  * cluster bomblets fall to the ground since 11-05): with BURST the impact point is the bomblet pattern centre on the ground, no
- * longer the burst point in the air. Changing a field, an id or a meaning bumps the protocol.
+ * longer the burst point in the air. Protocol 6 (CLU-1, cluster height of burst set in the sight): command HOB_NEXT = 7;
+ * NordenSolutionPacket gains hob and spread at its end. Changing a field, an id or a meaning bumps the protocol.
  * Top-level class.
  */
 public final class NordenNetwork {
-    private static final String PROTOCOL = "5";
+    private static final String PROTOCOL = "6";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "bombsight"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;
