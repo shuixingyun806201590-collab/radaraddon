@@ -40,9 +40,9 @@ import java.util.List;
 public class HeliRotorBlockEntity extends KineticBlockEntity
         implements GeoBlockEntity, MenuProvider, IHaveGoggleInformation {
 
-    /** 控制学喷气默认上限 300000 N；我们略高。 */
+    /** 控制学喷气默认上限 300000 N；我们更高（用户 11-05"螺旋桨推力有点小"：1.25 → 2.0，+60%）。 */
     public static final double JET_REF_THRUST = 300_000.0;
-    public static final double THRUST_VS_JET = 1.25;
+    public static final double THRUST_VS_JET = 2.0;
     public static final float FULL_RPM = 256f;
     private static final double TILT_MAX = Math.toRadians(45.0);
     private static final float BLADE_RAD_PER_TICK = 0.95f;

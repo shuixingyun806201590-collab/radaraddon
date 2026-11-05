@@ -15,6 +15,9 @@ public final class AiHeliRotor {
 	private AiHeliRotor() {
 	}
 
+	/** Old rotor maximum over the current one: AI throttle stays at the same newtons it gave before the 11-05 thrust raise. */
+	static final float LEGACY_SCALE = (float) (1.25 / HeliRotorBlockEntity.THRUST_VS_JET);
+
 	public static int keep(ServerLevel sl, Object ship, long myId) {
 		if (sl == null || ship == null || myId == 0L) {
 			return 0;
@@ -39,8 +42,9 @@ public final class AiHeliRotor {
 						return;
 					}
 					rotor.setWingmanSpin(1.0f);
-					if (rotor.getThrottle() < 0.25f) {
-						rotor.setTargetThrottlePct(60);
+					// 11-05 rotor thrust 1.25 -> 2.0 x jet: keep the AI's absolute idle thrust as before (60 % / 25 % of the old max).
+					if (rotor.getThrottle() < 0.25f * LEGACY_SCALE) {
+						rotor.setTargetThrottlePct(Math.round(60f * LEGACY_SCALE));
 					}
 					n[0]++;
 				});
