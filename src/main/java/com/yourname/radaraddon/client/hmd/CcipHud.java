@@ -152,7 +152,7 @@ public final class CcipHud {
         if (burst) {
             // bomblets go off within half the pattern of the burst point (ClusterSubOps.scatter): that ring, at this range
             double fovPx = sh / (2 * Math.tan(Math.toRadians(HudWorldProjector.worldFovDeg()) / 2));
-            int rr = (int) Math.round(com.yourname.radaraddon.munitions.ClusterSubOps.DEFAULT_HALF_SPREAD * fovPx / Math.max(1, range));
+            int rr = (int) Math.round(com.yourname.radaraddon.munitions.ClusterSubOps.halfSpreadForRack(mc.level, watchRack) * fovPx / Math.max(1, range));
             if (rr > PIPPER_R + 3 && rr < sh) dashedRing(g, p[0], p[1], rr, dim);
         }
         String line = String.format(Locale.ROOT, "%.1fs  R%d", s.fallTicks / 20.0, Math.round(range));

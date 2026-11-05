@@ -256,6 +256,8 @@ public final class HeliPilot {
 			salvoAt = -1;
 			if (agm > 0) fireAgm(l, ship, HeliSense.now(l, shipId, salvoSecond, own));
 		}
+		// Keep the shared seeker observing between planner fire windows, as on the tactical fighter.
+        if (aam > 0 && air != null) com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.capture(l, shipId, air.shipId, own, nose);
 		if (c.fireAam && aam > 0 && air != null && TacWeapons.missile(l, ship, shipId, air.shipId, own, nose, air.pos, true)) {
 			aam--;
 			shotsAam++;

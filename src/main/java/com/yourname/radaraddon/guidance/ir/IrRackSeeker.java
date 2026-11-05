@@ -47,7 +47,7 @@ public final class IrRackSeeker {
                 st.goodObs=0;st.goodKey="";
                 v=new IrRackView(IrCaptureRules.FRIEND,"FRND",v.axis,v.locked,v.signal,null,now);st.last=v;
             }
-            if(prev==null||prev.code!=v.code)com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("[ir-capture] {} {}",key.rack,v.detail);
+            if(prev==null||prev.code!=v.code)com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("[ir-capture] {} {} owner={}",key.rack,v.detail,key.player);
             return v;
         }
     }

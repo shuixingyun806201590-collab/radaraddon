@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "radaraddon:blocks/cluster250_bomb_rack",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:kg_bomb_rack"
+        }
+      ]
+    },
+    {
+      "rolls": 1.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:cluster250_bomb"
+        }
+      ]
+    }
+  ]
+}

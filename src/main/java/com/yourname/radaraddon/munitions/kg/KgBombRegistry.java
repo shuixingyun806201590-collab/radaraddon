@@ -30,6 +30,8 @@ public final class KgBombRegistry {
     public static final EnumMap<KgBombType, RegistryObject<Item>> BOMBS = new EnumMap<>(KgBombType.class);
     public static final EnumMap<KgBombType, RegistryObject<Block>> LOADED = new EnumMap<>(KgBombType.class);
     public static final EnumMap<KgBombType, RegistryObject<EntityType<KgBombtansheEntity>>> ENTITIES = new EnumMap<>(KgBombType.class);
+    public static final EnumMap<KgBombType, RegistryObject<EntityType<KgFireBombtansheEntity>>> FIRE_ENTITIES = new EnumMap<>(KgBombType.class);
+    public static final EnumMap<KgBombType, RegistryObject<EntityType<KgClusterBombtansheEntity>>> CLUSTER_ENTITIES = new EnumMap<>(KgBombType.class);
     public static final EnumMap<KgBombType, RegistryObject<Block>> BAYS = new EnumMap<>(KgBombType.class);
     public static final EnumMap<KgBombType, RegistryObject<Item>> BAY_ITEMS = new EnumMap<>(KgBombType.class);
     public static final EnumMap<KgBombType, RegistryObject<EntityType<KgBombtansheEntity>>> COMPACT = new EnumMap<>(KgBombType.class);
@@ -39,7 +41,11 @@ public final class KgBombRegistry {
             String id = t.id + "_bomb";
             BOMBS.put(t, ITEMS.register(id, () -> new KgBombItem(t)));
             LOADED.put(t, BLOCKS.register(id + "_rack", () -> new KgLoadedRackBlock(t)));
-            ENTITIES.put(t, entity(id));
+            if (t.fire()) FIRE_ENTITIES.put(t, ENTITY_TYPES.register(id, () -> EntityType.Builder.<KgFireBombtansheEntity>of(KgFireBombtansheEntity::new, MobCategory.MISC)
+                    .setShouldReceiveVelocityUpdates(true).setTrackingRange(512).setUpdateInterval(1).sized(.5f,.5f).build(id)));
+            else if (t.cluster()) CLUSTER_ENTITIES.put(t, ENTITY_TYPES.register(id, () -> EntityType.Builder.<KgClusterBombtansheEntity>of(KgClusterBombtansheEntity::new, MobCategory.MISC)
+                    .setShouldReceiveVelocityUpdates(true).setTrackingRange(512).setUpdateInterval(1).sized(.5f,.5f).build(id)));
+            else ENTITIES.put(t, entity(id));
             if (t.bay) {
                 RegistryObject<Block> bay = BLOCKS.register(id + "_bay", () -> new KgBayBlock(t));
                 BAYS.put(t, bay);
@@ -62,7 +68,7 @@ public final class KgBombRegistry {
 
     public static KgBombType typeOf(EntityType<?> type) {
         for (KgBombType t : KgBombType.values()) {
-            if (ENTITIES.get(t).get() == type) return t;
+            if (entityType(t) == type) return t;
             RegistryObject<EntityType<KgBombtansheEntity>> c = COMPACT.get(t);
             if (c != null && c.get() == type) return t;
         }
@@ -72,6 +78,24 @@ public final class KgBombRegistry {
     public static boolean isCompact(EntityType<?> type) {
         for (RegistryObject<EntityType<KgBombtansheEntity>> c : COMPACT.values()) if (c.get() == type) return true;
         return false;
+    }
+
+    public static EntityType<? extends net.minecraft.world.entity.projectile.AbstractArrow> entityType(KgBombType t) {
+        if (t.fire()) return FIRE_ENTITIES.get(t).get();
+        if (t.cluster()) return CLUSTER_ENTITIES.get(t).get();
+        return ENTITIES.get(t).get();
+    }
+
+    public static net.minecraft.world.entity.projectile.AbstractArrow create(KgBombType t, net.minecraft.world.level.Level level) {
+        return entityType(t).create(level);
+    }
+
+    /** The existing bread items remain usable as 500-class ammunition on KG racks. */
+    public static KgBombType itemType(Item item) {
+        if (item instanceof KgBombItem kg) return kg.type;
+        if (item == com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems.FIRE_BOMBITEM.get()) return KgBombType.FIRE500;
+        if (item == com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems.CLUSTERBOMBITEM.get()) return KgBombType.CLUSTER500;
+        return null;
     }
 
     public static void register(IEventBus bus) {

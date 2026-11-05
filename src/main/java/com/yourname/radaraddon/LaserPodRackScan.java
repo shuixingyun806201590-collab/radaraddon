@@ -719,11 +719,11 @@ public final class LaserPodRackScan {
             return new Slot(p, count > 0, count, f.kind.round.rackKind());
         }
         // ART-INT-1 KG bomb racks: the bread general bomb kind (23); the empty pylon is an empty rack (2).
-        if (b instanceof com.yourname.radaraddon.munitions.kg.KgLoadedRackBlock) return new Slot(p, true, 1, (byte) 23);
+        if (b instanceof com.yourname.radaraddon.munitions.kg.KgLoadedRackBlock kg) return new Slot(p, true, 1, kg.type.rackKind);
         if (b instanceof com.yourname.radaraddon.munitions.kg.KgRackBlock) return new Slot(p, false, 0, (byte) 2);
         if (b instanceof com.yourname.radaraddon.munitions.kg.KgBayBlock) {
             int n = state.getValue(com.yourname.radaraddon.munitions.kg.KgBayBlock.AMMO);
-            return new Slot(p, n > 0, n, (byte) 23);
+            return new Slot(p, n > 0, n, state.getValue(com.yourname.radaraddon.munitions.kg.KgBayBlock.BOMB_TYPE).rackKind);
         }
         if (b instanceof com.yourname.radaraddon.linecharge.LineChargeLauncherBlock) {
             // Root cell only, so the 2-block bay is listed once.

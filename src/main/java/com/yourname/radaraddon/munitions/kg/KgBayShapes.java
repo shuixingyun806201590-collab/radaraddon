@@ -22,7 +22,8 @@ public final class KgBayShapes {
         });
     }
     public static synchronized VoxelShape shape(BlockState state,int part,boolean collision,CollisionContext context) {
-        if (collision && context instanceof EntityCollisionContext ec && ec.getEntity() instanceof KgBombtansheEntity) return Shapes.empty();
+        if (collision && context instanceof EntityCollisionContext ec && (ec.getEntity() instanceof KgBombtansheEntity
+                || ec.getEntity() instanceof KgFireBombtansheEntity || ec.getEntity() instanceof KgClusterBombtansheEntity)) return Shapes.empty();
         KgBombType type=state.getValue(KgBayBlock.BOMB_TYPE);
         int ammo=state.getValue(KgBayBlock.AMMO); Direction face=state.getValue(KgBayBlock.FACING);
         String key=type.id+":"+face+":"+ammo+":"+part+":"+collision;

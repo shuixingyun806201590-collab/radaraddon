@@ -81,8 +81,13 @@ public final class TacPilot {
 		}
 		p.far = far;
 		p.close = close;
+        // Warm the real seeker every tick, including during the shot interval. A failed lock must not spend the
+        // planner's four-second firing opportunity. The stored picture still reports the actual magazine below.
+        if (p.hasTarget && p.targetAir && close > 0 && com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.capture(l,
+                shipId, targetId, new Vec3(p.pos.x,p.pos.y,p.pos.z), new Vec3(p.nose.x,p.nose.y,p.nose.z)) == null) p.close = 0;
 		TacMode was = memory.mode;
 		TacCommand c = TacPlanner.plan(p, memory);
+        p.close = close;
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		steering = TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM, c.dir.x, c.dir.y, c.dir.z, c.speed);
 		Vec3 own = new Vec3(p.pos.x, p.pos.y, p.pos.z), nose = new Vec3(p.nose.x, p.nose.y, p.nose.z);

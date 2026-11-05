@@ -49,6 +49,21 @@ public final class ClusterSubOps {
 		return Mth.clamp(Math.round(REFERENCE_COUNT * kg / (float) REFERENCE_KG), MIN_COUNT, MAX_COUNT);
 	}
 
+    /** Read the already-synced rack state for the CCIP ring, without loading a chunk or changing the protocol. */
+    public static double halfSpreadForRack(Level level, BlockPos pos) {
+        if (level == null || pos == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level) || !level.hasChunkAt(pos)) return DEFAULT_HALF_SPREAD;
+        var state = level.getBlockState(pos);
+        com.yourname.radaraddon.munitions.kg.KgBombType type = null;
+        if (state.getBlock() instanceof com.yourname.radaraddon.munitions.kg.KgLoadedRackBlock rack) type = rack.type;
+        else if (state.getBlock() instanceof com.yourname.radaraddon.munitions.kg.KgBayBlock)
+            type = state.getValue(com.yourname.radaraddon.munitions.kg.KgBayBlock.BOMB_TYPE);
+        return type != null && type.cluster() ? spreadFor(countForKg(type.massClassKg)) / 2 : DEFAULT_HALF_SPREAD;
+    }
+
+	public static int countFor(Entity src) {
+        return src instanceof com.yourname.radaraddon.munitions.kg.KgClusterBombtansheEntity kg ? countForKg(kg.kind().massClassKg) : COUNT;
+    }
+
 	/** User 11-04 "随数量放大": side grows with sqrt(count / 6), so bomblet density stays that of the old canister. */
 	public static double spreadFor(int count) {
 		return BASE_SPREAD * Math.sqrt(Math.max(count, MIN_COUNT) / (double) MIN_COUNT);
@@ -140,12 +155,12 @@ public final class ClusterSubOps {
 		if (nbt.getInt("cl_t") < AIRBURST_TICKS) {
 			return;
 		}
-		openCanister(world, x, y, z, src, TaovHeBlast.bombHe(src), COUNT, spreadFor(COUNT));
+		openCanister(world, x, y, z, src, TaovHeBlast.bombHe(src), countFor(src), spreadFor(countFor(src)));
 	}
 
 	public static void openCanister(LevelAccessor world, double x, double y, double z, Entity src) {
 		float he = src != null ? TaovHeBlast.bombHe(src) : TaovHeBlast.CLUSTER_POWER;
-		openCanister(world, x, y, z, src, he, COUNT, spreadFor(COUNT));
+		openCanister(world, x, y, z, src, he, countFor(src), spreadFor(countFor(src)));
 	}
 
 	/** Explicit bomblet count (ordinance warhead): the old 12-block pattern. */

@@ -1,0 +1,8 @@
+newmtl kg_bomb_rack
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/kg_bomb_rack
+newmtl cluster500_bomb
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/cluster500_bomb

@@ -58,7 +58,7 @@ public final class KgDrop {
 
     private static boolean dropSingle(ServerLevel sl, BlockPos pos, BlockState state, KgBombType type) {
         RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(sl, pos.getX(), pos.getY(), pos.getZ());
-        Projectile bomb = McreatorArrow.of(new KgBombtansheEntity(KgBombRegistry.ENTITIES.get(type).get(), sl), 20, 5);
+        Projectile bomb = McreatorArrow.of(KgBombRegistry.create(type, sl), 20, 5);
         bomb.setPos(launch.x(), launch.y(), launch.z());
         RackVsLaunch.tagBombDrop(bomb, sl, pos, launch);
         if (!sl.addFreshEntity(bomb)) return false;
@@ -75,7 +75,7 @@ public final class KgDrop {
         if (ammo <= 0 || !KgBayStructure.ensure(sl, pos, state)) return false;
         if (!(sl.getBlockEntity(pos) instanceof KgBayBlockEntity be) || be.broken || sl.getGameTime() < be.nextFireTick) return false;
         RackLaunchSpawn launch = baySpawn(sl, pos, state, firstLoaded(ammo));
-        Projectile bomb = McreatorArrow.of(new KgBombtansheEntity(KgBombRegistry.ENTITIES.get(type).get(), sl), 20, 5);
+        Projectile bomb = McreatorArrow.of(KgBombRegistry.create(type, sl), 20, 5);
         bomb.setPos(launch.x(), launch.y(), launch.z());
         RackVsLaunch.tagBombDrop(bomb, sl, pos, launch);
         if (!sl.addFreshEntity(bomb)) return false;
@@ -95,7 +95,7 @@ public final class KgDrop {
         Direction right = face.getClockWise(), back = face.getOpposite();
         double artZ = (s % 2 == 0 ? -1 : 1) * LANE_Z;
         double r = 1.5 - artZ, b = 2.5;
-        Vec3 local = new Vec3(pos.getX() + 0.5 + right.getStepX() * r + back.getStepX() * b, pos.getY() + SLOT_Y[s],
+        Vec3 local = new Vec3(pos.getX() + 0.5 + right.getStepX() * r + back.getStepX() * b, pos.getY() + SLOT_Y[s] + state.getValue(KgBayBlock.BOMB_TYPE).bayLift(),
                 pos.getZ() + 0.5 + right.getStepZ() * r + back.getStepZ() * b);
         double pitch = AamRackSettings.pitchBiasFromDeg(RackTune.read(world, pos).pitchDeg());
         Vec3 dir = new Vec3(face.getStepX(), pitch, face.getStepZ());
@@ -124,8 +124,8 @@ public final class KgDrop {
     /** RackMunitionLaunch (rack on a Create contraption): the KG bomb instead of the bread one for kind 23. */
     @Nullable
     public static AbstractArrow arrowFor(ServerLevel sl, BlockState state) {
-        if (state.getBlock() instanceof KgLoadedRackBlock rack) return new KgBombtansheEntity(KgBombRegistry.ENTITIES.get(rack.type).get(), sl);
-        if (state.getBlock() instanceof KgBayBlock bay) return new KgBombtansheEntity(KgBombRegistry.ENTITIES.get(state.getValue(KgBayBlock.BOMB_TYPE)).get(), sl);
+        if (state.getBlock() instanceof KgLoadedRackBlock rack) return KgBombRegistry.create(rack.type, sl);
+        if (state.getBlock() instanceof KgBayBlock bay) return KgBombRegistry.create(state.getValue(KgBayBlock.BOMB_TYPE), sl);
         return null;
     }
 
@@ -140,15 +140,16 @@ public final class KgDrop {
     /** RackLoadMap.nextLoaded: KG bomb onto the empty pylon or into a bay of the same mark (null = not handled here). */
     @Nullable
     public static BlockState nextLoaded(BlockState current, ItemStack stack) {
-        if (!(stack.getItem() instanceof KgBombItem item)) return null;
+        KgBombType type = KgBombRegistry.itemType(stack.getItem());
+        if (type == null) return null;
         Block b = current.getBlock();
         if (b instanceof KgBayBlock bay) {
             int n = current.getValue(KgBayBlock.AMMO);
-            return (n == 0 || current.getValue(KgBayBlock.BOMB_TYPE) == item.type) && n < KgBayBlock.CAPACITY
-                    ? current.setValue(KgBayBlock.BOMB_TYPE, item.type).setValue(KgBayBlock.AMMO, n + 1) : null;
+            return (n == 0 || current.getValue(KgBayBlock.BOMB_TYPE) == type) && n < KgBayBlock.CAPACITY
+                    ? current.setValue(KgBayBlock.BOMB_TYPE, type).setValue(KgBayBlock.AMMO, n + 1) : null;
         }
         if (b instanceof KgRackBlock && !(b instanceof KgLoadedRackBlock)) {
-            return MountableWeaponRack.copyFacing(current, KgBombRegistry.LOADED.get(item.type).get().defaultBlockState());
+            return MountableWeaponRack.copyFacing(current, KgBombRegistry.LOADED.get(type).get().defaultBlockState());
         }
         return null;
     }
@@ -156,8 +157,8 @@ public final class KgDrop {
     /** Entity type of the round a rack holds (tests / tooling). */
     @Nullable
     public static EntityType<?> roundType(BlockState state) {
-        if (state.getBlock() instanceof KgLoadedRackBlock rack) return KgBombRegistry.ENTITIES.get(rack.type).get();
-        if (state.getBlock() instanceof KgBayBlock bay) return KgBombRegistry.ENTITIES.get(state.getValue(KgBayBlock.BOMB_TYPE)).get();
+        if (state.getBlock() instanceof KgLoadedRackBlock rack) return KgBombRegistry.entityType(rack.type);
+        if (state.getBlock() instanceof KgBayBlock bay) return KgBombRegistry.entityType(state.getValue(KgBayBlock.BOMB_TYPE));
         return null;
     }
 }
