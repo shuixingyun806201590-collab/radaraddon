@@ -30,3 +30,6 @@
 
 ## WCAM-1 远弹模型（11-04）
 飞出客户端范围后模型消失 → 客户端替身：见[远弹模型](weapon-cam-far-model.md)。
+
+## WCAM-2 抽搐（11-05）
+见[抽搐/偏心/震屏](weapon-cam-jitter.md)。

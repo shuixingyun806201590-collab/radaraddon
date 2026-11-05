@@ -42,8 +42,8 @@ check("if (lockView() && !MissileChaseCamController.hasOwnInFlight()) return;" i
 check(keys.count("takeOffLock();") >= 3 and "while (KeyBindings.HEADTRACK_LOCK.consumeClick()) {}" in keys, "a B used by the weapon camera is taken off the radar lock (enter, exit, Shift+B)")
 check("priority = net.minecraftforge.eventbus.api.EventPriority.HIGH" in keys, "weapon camera key tick runs before the HUD lock tick")
 check('ObfuscationReflectionHelper.findMethod(Camera.class, "m_90584_"' in campos and "CameraPositions.set(camera, tip);" in cam, "camera position set through SRG m_90584_ (VS 2.3 has no setPositionVS; 'setPosition' is dev-only)")
-check("Mth.clamp((now - hdgPoseNs) / 1.0e9, 0.0, 0.25)" in cam and "poseGapNs * .7" in cam, "far rounds: dead-reckoned from the newest pose at the measured pose rate, at most 0.25 s ahead (user 10-22: 卡顿不丝滑)")
-check("point = ahead.add(p.subtract(ahead).scale(1.0 - Math.exp(-dt / 0.1)))" in rig and "point.distanceToSqr(p) > 400.0" in rig and "RIG.follow(now, dt, p, v, velS, size, clip)" in cam, "the chased point moves with the round and eases onto it (no 3-6 block jumps between client and server sources)")
+check("Mth.clamp((now - hdgPoseNs) / 1.0e9, 0.0, 0.25)" in cam and "poseGapNs = posePeriods * poseBaseNs;" in cam, "far rounds: dead-reckoned from the newest pose at the measured pose rate, at most 0.25 s ahead (user 10-22: 卡顿不丝滑)")
+check("point = ahead.add(p.subtract(ahead).scale(1.0 - Math.exp(-dt / 0.1)))" in rig and "(gap2 > 400.0 && !glide)" in rig and "if (SOURCE.switched()) RIG.glideOnce();" in cam and "RIG.follow(now, dt, p, v, velS, size, clip)" in cam, "the chased point moves with the round and eases onto it (no 3-6 block jumps between client and server sources)")
 check("EntityJoinLevelEvent" in keys and "event.getLevel().isClientSide()" in keys and "MitlFlightRoster.ownedByLocal(w)" in keys and "pendingTicks = 2;" in keys,
       "auto-follow: own launch on the client, entered once it left the rail")
 check("@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)" in keys and "public final class WeaponCamKeys" in keys, "top-level client event class")
@@ -73,7 +73,9 @@ check("if (mitl) mc.player.setDeltaMovement(Vec3.ZERO);" in cam and "beginNoSign
 check(re.search(r"public static boolean isFollowView\(\) \{\s*return active && !sessionMitl && !mitlSteer && noSignalTicks <= 0;", cam) is not None, "follow view excludes MITL and the no-signal screen")
 
 # user 10-22 "视角还在原地": a fresh server pose wins over a drifted client copy; diagnostic per session
-check("pc.distanceToSqr(ps) > 64.0" in cam and "now - hdgPoseNs < 400_000_000L" in cam, "server pose wins when the client copy drifts")
+src = rd("client/WeaponChaseSource.java")
+check("SOURCE.select(now, pc != null, serverFresh, ps != null, pc != null && ps != null ? pc.distanceToSqr(ps) : 0.0)" in cam
+      and "ENTER2 = 64.0 * 64.0" in src and "now - hdgPoseNs < 400_000_000L" in cam, "server pose wins when the client copy is stuck/lost (64 blocks, WCAM-2 hysteresis)")
 check("[WeaponCam] id={} src={}" in cam and "followLogs < 15" in cam and "followLogs = 0;" in cam, "follow source logged, capped per session")
 
 print(("FAILED: " + "; ".join(FAILS)) if FAILS else "ALL PASS")

@@ -122,11 +122,16 @@ public final class MissileChaseCamController {
     /* ---- weapon camera (plain follow): the player stays the camera entity so its controls keep working ---- */
     private static final int LINGER_TICKS = 30;
     private static final WeaponChaseRig RIG = new WeaponChaseRig();
+    /** WCAM-2: client copy vs server pose with hysteresis (no per-frame flipping around the 8-block drift rule). */
+    private static final WeaponChaseSource SOURCE = new WeaponChaseSource();
     private static long followNs;
     private static Vec3 followVel = Vec3.ZERO;
     private static long followLogNs;
     /** Smoothed point the weapon camera chases; measured gap between server poses (ns). */
     private static long poseGapNs = 100_000_000L;
+    /** WCAM-2: measured period of one server pose (EMA of normal intervals only); poseGapNs = periods spanned x this. */
+    private static long poseBaseNs = 100_000_000L;
+    private static int posePeriods = 1;
     private static int followLogs;
     @javax.annotation.Nullable private static Vec3 lingerPos;
     private static int lingerTicks, goneTicks;
@@ -305,8 +310,10 @@ public final class MissileChaseCamController {
         }
         RIG.resetView();
         RIG.clearTrack();
+        SOURCE.reset();
         lingerPos = null;
-        poseGapNs = 100_000_000L;
+        poseGapNs = poseBaseNs = 100_000_000L;
+        posePeriods = 1;
         followNs = 0L;
         followLogs = 0;
         lingerTicks = goneTicks = 0;
@@ -336,6 +343,7 @@ public final class MissileChaseCamController {
         hasServerPose = false;
         hasPrevServer = false;
         WeaponCamProxy.hide();
+        SOURCE.reset();
         lingerTicks = goneTicks = 0;
         lingerPos = null;
         serverMissTicks = 0;
@@ -503,7 +511,8 @@ public final class MissileChaseCamController {
         lingerTicks = 0;
         RIG.clearTrack();
         lingerPos = null;
-        poseGapNs = 100_000_000L;
+        poseGapNs = poseBaseNs = 100_000_000L;
+        posePeriods = 1;
         sessionMitl = false;
         aimArmed = true;
         wasVDown = false;
@@ -554,10 +563,17 @@ public final class MissileChaseCamController {
         serverYaw = pkt.yaw;
         serverPitch = pkt.pitch;
         long poseNow = System.nanoTime();
-        if (hasPrevServer && hdgPoseNs > 0L) poseGapNs = Math.max(40_000_000L, Math.min(500_000_000L, (long) (poseGapNs * .7 + (poseNow - hdgPoseNs) * .3)));
+        if (hasPrevServer && hdgPoseNs > 0L) {
+            // WCAM-2: a dropped / merged pose makes this pair span 2+ periods; dividing its step by the usual period made the
+            // far round's dead-reckoned point overshoot and snap back. Normal intervals keep tracking the real pose rate (TPS).
+            long interval = poseNow - hdgPoseNs;
+            posePeriods = WeaponChaseSource.periods(interval, poseBaseNs);
+            if (posePeriods == 1) poseBaseNs = WeaponChaseSource.nextBase(poseBaseNs, interval);
+            poseGapNs = posePeriods * poseBaseNs;
+        }
         hdgPoseNs = poseNow;
         if (hasPrevServer && targetEntityId >= 0 && (mc.level == null || mc.level.getEntity(targetEntityId) == null)) {
-            Vec3 step = new Vec3(serverX - serverPX, serverY - serverPY, serverZ - serverPZ).scale(0.5);   // poses come every 2 ticks
+            Vec3 step = new Vec3(serverX - serverPX, serverY - serverPY, serverZ - serverPZ).scale(0.5 / posePeriods);   // poses come every 2 ticks
             followVel = step;
             lastSpeedKmh = step.length() * 20.0 * 3.6;
             lastAltM = serverY;
@@ -1283,6 +1299,8 @@ public final class MissileChaseCamController {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         if (!active && noSignalTicks <= 0) return;
+        // WCAM-2: an off-screen sensor feed renders with its own pose; do not step the chase rig or move its camera.
+        if (CameraOwnership.feedCapturing()) return;
         if (isFollowView()) computeFollowCamera((float) event.getPartialTick());
         if (isFollowView()) publishFarProxy(); else WeaponCamProxy.hide();
         event.setYaw(camYaw);
@@ -1324,14 +1342,16 @@ public final class MissileChaseCamController {
         // moving left the camera at the launch point while the HUD kept counting (user 10-22: "视角还在原地").
         boolean serverFresh = ps != null && hdgPoseNs > 0L && now - hdgPoseNs < 400_000_000L;
         Vec3 pc = client ? m.getPosition(pt).add(0, m.getBbHeight() * 0.45, 0) : null;
-        if (pc != null && !(serverFresh && pc.distanceToSqr(ps) > 64.0)) {
+        int source = SOURCE.select(now, pc != null, serverFresh, ps != null, pc != null && ps != null ? pc.distanceToSqr(ps) : 0.0);
+        if (SOURCE.switched()) RIG.glideOnce();
+        if (source == WeaponChaseSource.CLIENT) {
             p = pc;
             v = m.position().subtract(m.xo, m.yo, m.zo);
             if (v.lengthSqr() < 1.0e-6) v = m.getDeltaMovement();
             if (v.lengthSqr() < 1.0e-6) v = m.getLookAngle();
             followVel = v;
             velS = m.position().subtract(m.xo, m.yo, m.zo).scale(20.0);
-        } else if (ps != null) {
+        } else if (source == WeaponChaseSource.SERVER) {
             p = ps;
             v = pv;
             if (pv.lengthSqr() > 1.0e-6) followVel = pv.scale(0.5);   // poses come every 2 ticks

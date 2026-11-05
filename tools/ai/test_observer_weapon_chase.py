@@ -50,6 +50,13 @@ public class ClientLevel { public Entity entity; public double ground=Double.NEG
 "net/minecraft/client/Minecraft.java": "package net.minecraft.client; public class Minecraft { private static final Minecraft I=new Minecraft(); public net.minecraft.client.multiplayer.ClientLevel level; public Object player; public static Minecraft getInstance(){return I;} }",
 "com/yourname/radaraddon/RadarAddonMod.java": "package com.yourname.radaraddon; public class RadarAddonMod { public static final Log LOGGER=new Log(); public static class Log { public void info(String s,Object... a){} } }",
 "javax/annotation/Nullable.java": "package javax.annotation; public @interface Nullable {}",
+# WCAM-2: the source choice moved to WeaponChaseSource (hysteresis). For the refactor-equivalence run the new controller gets
+# this double with the pre-WCAM-2 per-frame rule and no source switch; production WeaponChaseSource is checked in
+# test_weapon_cam_jitter.py.
+"com/yourname/radaraddon/client/WeaponChaseSource.java": r'''package com.yourname.radaraddon.client;
+public final class WeaponChaseSource { public static final int NONE=0,CLIENT=1,SERVER=2;
+ public int select(long now,boolean client,boolean fresh,boolean has,double d2){return client&&!(fresh&&d2>64.0)?CLIENT:has?SERVER:NONE;}
+ public boolean switched(){return false;} public void reset(){} }''',
 "com/yourname/radaraddon/client/Clock.java": "package com.yourname.radaraddon.client; public class Clock { public static long t=1_000_000_000L; public static long now(){return t;} }",
 }
 
@@ -71,7 +78,7 @@ FIELDS_OLD = r'''
 FIELDS_NEW = r'''
     static final Minecraft mc=Minecraft.getInstance();
     static boolean active=true;static boolean isFollowView(){return true;}
-    static final WeaponChaseRig RIG=new WeaponChaseRig();
+    static final WeaponChaseRig RIG=new WeaponChaseRig();static final WeaponChaseSource SOURCE=new WeaponChaseSource();
     static long followNs;static int lingerTicks;static Vec3 lingerPos;
     static double camX,camY,camZ;static float camYaw,camPitch;
     static boolean hasServerPose,hasPrevServer;static double serverX,serverY,serverZ,serverPX,serverPY,serverPZ;static float serverYaw,serverPitch;
