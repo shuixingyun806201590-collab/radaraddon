@@ -143,6 +143,7 @@
 | 来袭放弃 | 未播报卡 90 s、播报后虚拟 60 s、换入场方位每 30 s ≤2 次、栏位 30 s 重派 | `HeraldRules` | CZ-3 来袭 |
 | R6 | 20 券 / 8 分钟 / 每人 1 架 / 每网 2 架、召唤点上空 300 m、ENGAGE 600 / AIR 3000 / LOCK 80、离场 4000 / 消失 2500 或 60 s | `GaSupport.java:39-41`、`SupportOrbit.java:10-52` | **用户** E1–E8、R6-4/5 |
 | 王牌 | 眼镜蛇 125°、GAP 60、冷却 220（桶滚 120）、追尾 650、加力 37° 内 >250、速度旋钮 90 / 偏航 18 / 俯仰 10 | `AcePilot` | ACE 迭代 |
+| 旋翼推力（11-05，整合 6009b9bf） | 玩家旋翼上限 `THRUST_VS_JET` 1.25→**2.0**×CC 喷口；AI 怠速 60%/25% × `LEGACY_SCALE`=1.25/2.0（实际 38%，绝对推力≈旧值 +1%） | `rotor/HeliRotorBlockEntity.java:45`、`ai/AiHeliRotor.java:19,46-47` | **用户**"螺旋桨推力有点小"；只影响 TAOV 驾驶/旧脑的直升机——HA-1 的 HeliPilot 是静态运动学摆位，不吃旋翼推力 |
 | 持杆租约 | 5 s（100 tick） | `TaovPilotAuthority.java:24` | S0 |
 | 游戏尺度 | 喷气机约 100 m/s、音速 100 m/s（**AI 速度未按此改**） | [TK-008](TK-008-game-scale-speeds.md) | 用户 10-30 |
 
