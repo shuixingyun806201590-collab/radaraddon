@@ -63,7 +63,8 @@ GAME = ["ai/ship/ShipTargetPolicy.java", "ai/ship/ShipCampaignPolicy.java", "ai/
         "ai/ship/core/ShipCores.java", "ai/ship/core/ShipCoreSpot.java", "ai/ship/core/ShipCoreBlockEntity.java",
         "network/ShipCoreCommandPacket.java", "network/ShipCoreCommandWork.java", "menu/ShipCoreData.java",
         "firecontrol/FireControlSolver.java", "firecontrol/FireControlSolution.java", "firecontrol/FireControlSimHit.java", "firecontrol/FireControlPitchResult.java",
-        "firecontrol/FireControlWarmStart.java", "firecontrol/FireControlWarmEntry.java", "firecontrol/MunitionLoadout.java"]
+        "firecontrol/FireControlWarmStart.java", "firecontrol/FireControlWarmEntry.java", "firecontrol/MunitionLoadout.java",
+        "radionet/AirSupportHulls.java"]  # PL-014 R6: ShipIff judges support hulls as player vehicles
 
 STUBS = {
     # ---------------- Minecraft ----------------
