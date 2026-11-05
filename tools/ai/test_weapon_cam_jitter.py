@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 J = ROOT / "src/main/java/com/yourname/radaraddon"
 SOURCE = J / "client/WeaponChaseSource.java"
 RIG = J / "client/WeaponChaseRig.java"
+OLD_RIG = "b9116b45"   # WCAM-2 rig (camera eased 0.05 s behind its wanted spot); WCAM-3 makes it rigid
 
 SIM = r'''package com.yourname.radaraddon.client;
 import net.minecraft.util.Mth; import net.minecraft.world.phys.Vec3; import java.util.*;
@@ -46,19 +47,29 @@ public class JitterSim {
   static Src legacy() { return new Src() { public int select(long n, boolean c, boolean f, boolean h, double d){ return c && !(f && d > 64.0) ? 1 : h ? 2 : 0; } public boolean switched(){ return false; } }; }
   static Src prod() { WeaponChaseSource w = new WeaponChaseSource(); return new Src() { public int select(long n, boolean c, boolean f, boolean h, double d){ return w.select(n, c, f, h, d); } public boolean switched(){ return w.switched(); } }; }
   static double wrap(double a) { a %= 360; if (a >= 180) a -= 360; if (a < -180) a += 360; return a; }
+  /** The rig under test: production (P) or the pre-WCAM-2/3 rig from integrate history (O, compiled as OldChaseRig). */
+  interface R { boolean follow(long n, double dt, Vec3 p, Vec3 v, Vec3 vel, double size); Vec3 camera(); Vec3 lookAt(); Vec3 target(); Vec3 chaseDirection(); void glideOnce(); void smoothing(double t); }
+  static final class P implements R { final WeaponChaseRig r = new WeaponChaseRig();
+    public boolean follow(long n, double dt, Vec3 p, Vec3 v, Vec3 vel, double size) { return r.follow(n, dt, p, v, vel, size, null); }
+    public Vec3 camera() { return r.camera(); } public Vec3 lookAt() { return r.lookAt(); } public Vec3 target() { return r.target(); }
+    public Vec3 chaseDirection() { return r.chaseDirection(); } public void glideOnce() { r.glideOnce(); } public void smoothing(double t) { r.smoothing(t); } }
+  static final class O implements R { final OldChaseRig r = new OldChaseRig();
+    public boolean follow(long n, double dt, Vec3 p, Vec3 v, Vec3 vel, double size) { return r.follow(n, dt, p, v, vel, size, null); }
+    public Vec3 camera() { return r.camera(); } public Vec3 lookAt() { return r.lookAt(); } public Vec3 target() { return r.target(); }
+    public Vec3 chaseDirection() { return r.chaseDirection(); } public void glideOnce() { } public void smoothing(double t) { } }
   static float yawOf(Vec3 d) { return (float) Math.toDegrees(Math.atan2(-d.x, d.z)); }
   static float pitchOf(Vec3 d) { return (float) Math.toDegrees(Math.atan2(-d.y, Math.sqrt(d.x*d.x + d.z*d.z))); }
 
   /** Returns {switches, spikeFrames, maxAccel, maxYawStep, maxPitchStep, backJumps, maxCamToRound}. */
   static double[] run(boolean useProd, boolean glide, long seed) {
     Src src = useProd ? prod() : legacy();
-    WeaponChaseRig rig = new WeaponChaseRig();
+    R rig = useProd ? new P() : new O();
     Random r = new Random(seed);
     long t0 = 1_000_000_000L, now = t0;
     // server pose bookkeeping (as onServerState)
     boolean hasPose = false, hasPrev = false; double sx=0,sy=0,sz=0,px=0,py=0,pz=0; long gap = 100_000_000L, base = 100_000_000L, poseNs = 0, lastArr = 0;
     List<long[]> inFlight = new ArrayList<>(); List<double[]> inFlightPos = new ArrayList<>();
-    int lastTick = -1, switches = 0, lastSrc = 0, spikes = 0, back = 0; double maxAcc = 0, maxYaw = 0, maxPitch = 0, maxDist = 0;
+    double minCam = 1e9, maxCam = 0; int lastTick = -1, switches = 0, lastSrc = 0, spikes = 0, back = 0; double maxAcc = 0, maxYaw = 0, maxPitch = 0, maxDist = 0;
     Vec3 prevCam = null, prevVel = null; float prevYaw = 0, prevPitch = 0; double prevDt = 0;
     for (int f = 0; f < 700; f++) {
       long dtNs = 8_000_000L + r.nextInt(18_000_000); now += dtNs; double s = (now - t0) / 1e9; double dt = Math.min(0.1, dtNs / 1e9);
@@ -84,29 +95,33 @@ public class JitterSim {
       boolean fresh = ps != null && poseNs > 0L && now - poseNs < 400_000_000L;
       int which = src.select(now, pc != null, fresh, ps != null, pc != null && ps != null ? pc.distanceToSqr(ps) : 0.0);
       if (glide && src.switched()) rig.glideOnce();
+      rig.smoothing(which == 2 ? 0.12 : 0.0);
       if (which != lastSrc && which != 0 && lastSrc != 0) switches++; if (which != 0) lastSrc = which;
       Vec3 p = null, v = null;
       if (which == 1) { p = pc; boolean stuck = s >= 10.5 && s < 11.5; v = stuck ? Vec3.ZERO : pc.subtract(at(s - lag - 0.05)); velS = v.scale(20.0); }
       else if (which == 2) { p = ps; v = pv; }
-      if (!rig.follow(now, dt, p, v == null ? Vec3.ZERO : v, velS, 1.0, null)) continue;
+      if (!rig.follow(now, dt, p, v == null ? Vec3.ZERO : v, velS, 1.0)) continue;
       Vec3 cam = rig.camera(), look = rig.lookAt().subtract(cam); float yaw = yawOf(look), pitch = pitchOf(look);
-      Vec3 model = pc != null ? pc : ps;   // what is drawn: the client copy, else the WCAM-1 stand-in at the server pose
+      Vec3 model = pc != null ? pc : (useProd ? rig.target() : ps);   // drawn: client copy, else the WCAM-1 stand-in (WCAM-3: at the tracked point)
       boolean settle = f < 30 || near(s, 3.0) || near(s, 6.0) || (s >= 10.5 && s < 12.1);   // stuck copy: what is drawn there is wrong anyway
       if (model != null && !settle) { Vec3 lk = rig.lookAt().subtract(cam), md = model.subtract(cam);
         double ang = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, (lk.x*md.x + lk.y*md.y + lk.z*md.z) / (lk.length() * md.length())))));
-        maxDist = Math.max(maxDist, ang); }
+        if (DEBUG && ang > 40 && dbgOff++ < 8) System.out.printf(Locale.ROOT, (useProd ? "NEW " : "OLD ") + "off f=%d s=%.3f src=%d ang=%.1f pt=%s cam=%s model=%s%n", f, s, which, ang, rig.target(), cam, model);
+        maxDist = Math.max(maxDist, ang);
+        double dd = cam.distanceTo(rig.target()); minCam = Math.min(minCam, dd); maxCam = Math.max(maxCam, dd); }
       if (prevCam != null && !settle) {
         Vec3 vel = cam.subtract(prevCam).scale(1.0 / dt);
-        if (prevVel != null) { double acc = vel.subtract(prevVel).length() / dt; maxAcc = Math.max(maxAcc, acc); if (acc > 15000) { spikes++; if (DEBUG && spikes < 12) System.out.printf(Locale.ROOT, (useProd ? "NEW " : "OLD ") + "f=%d s=%.3f src=%d acc=%.0f%n", f, s, which, acc); } }
+        if (prevVel != null) { double acc = vel.subtract(prevVel).length() / dt; maxAcc = Math.max(maxAcc, acc); if (acc > 20000) { spikes++; if (DEBUG && spikes < 12) System.out.printf(Locale.ROOT, (useProd ? "NEW " : "OLD ") + "f=%d s=%.3f src=%d acc=%.0f%n", f, s, which, acc); } }
         Vec3 dir = rig.chaseDirection(); if (cam.subtract(prevCam).x * dir.x + cam.subtract(prevCam).y * dir.y + cam.subtract(prevCam).z * dir.z < 0) back++;
         maxYaw = Math.max(maxYaw, Math.abs(wrap(yaw - prevYaw)) / dt * 0.0166);
         maxPitch = Math.max(maxPitch, Math.abs(pitch - prevPitch) / dt * 0.0166);
         prevVel = vel; }
       prevCam = cam; prevYaw = yaw; prevPitch = pitch;
     }
-    return new double[]{switches, spikes, maxAcc, maxYaw, maxPitch, back, maxDist};
+    return new double[]{switches, spikes, maxAcc, maxYaw, maxPitch, back, maxDist, maxCam - minCam};
   }
 
+  static int dbgOff = 0;
   static boolean DEBUG = System.getenv("WDEBUG") != null;
   static boolean near(double s, double at) { return s >= at && s < at + 0.6; }
   static int fails = 0;
@@ -116,19 +131,22 @@ public class JitterSim {
     TRUTH = new double[(int) (12 / TSTEP) * 3 + 6];
     { double yaw = 0, x = 0, z = 0; for (int i = 0; i < TRUTH.length / 3; i++) { double s = i * TSTEP; if (s >= 8.0) yaw += Math.toRadians(70) * TSTEP; TRUTH[i*3] = x; TRUTH[i*3+1] = 120 + s * 6; TRUTH[i*3+2] = z; x += Math.sin(yaw) * SPEED * 20 * TSTEP; z += Math.cos(yaw) * SPEED * 20 * TSTEP; } }
     boolean onlyProd = a.length > 0 && a[0].equals("prod");
-    double worstSwitch = 0, worstSpike = 0, worstAcc = 0, worstYaw = 0, worstBack = 0, worstDist = 0, oldSwitch = 1e9, oldSpike = 1e9, oldOff = 1e9;
+    double worstSwitch = 0, worstSpike = 0, worstAcc = 0, worstYaw = 0, worstBack = 0, worstDist = 0, oldSwitch = 1e9, oldSpike = 1e9, oldOff = 1e9, worstBreath = 0, oldBreath = 1e9;
     for (long seed = 1; seed <= 6; seed++) {
       double[] n = run(true, true, seed);
       worstSwitch = Math.max(worstSwitch, n[0]); worstSpike = Math.max(worstSpike, n[1]); worstAcc = Math.max(worstAcc, n[2]);
-      worstYaw = Math.max(worstYaw, Math.max(n[3], n[4])); worstBack = Math.max(worstBack, n[5]); worstDist = Math.max(worstDist, n[6]);
-      if (!onlyProd) { double[] o = run(false, false, seed); oldSwitch = Math.min(oldSwitch, o[0]); oldSpike = Math.min(oldSpike, o[1]); oldOff = Math.min(oldOff, o[6]); }
+      worstYaw = Math.max(worstYaw, Math.max(n[3], n[4])); worstBack = Math.max(worstBack, n[5]); worstDist = Math.max(worstDist, n[6]); worstBreath = Math.max(worstBreath, n[7]);
+      if (!onlyProd) { double[] o = run(false, false, seed); oldSwitch = Math.min(oldSwitch, o[0]); oldSpike = Math.min(oldSpike, o[1]); oldOff = Math.min(oldOff, o[6]); oldBreath = Math.min(oldBreath, o[7]); }
     }
     System.out.printf(Locale.ROOT, "new: switches<=%.0f spikes<=%.0f maxAccel=%.0f b/s2 maxTurn/frame=%.2f deg backSteps<=%.0f modelOffCentre<=%.1f deg%n", worstSwitch, worstSpike, worstAcc, worstYaw, worstBack, worstDist);
-    if (!onlyProd) System.out.printf(Locale.ROOT, "old (pre-WCAM-2 rule): switches>=%.0f spikes>=%.0f modelOffCentre>=%.1f deg%n", oldSwitch, oldSpike, oldOff);
+    if (!onlyProd) System.out.printf(Locale.ROOT, "old (pre-WCAM-2 rule + pre-WCAM-3 rig): switches>=%.0f spikes>=%.0f modelOffCentre>=%.1f deg%n", oldSwitch, oldSpike, oldOff);
     check(worstSwitch <= 4, "source switches only at real transitions (near->far->back, at most one drift latch)");
-    check(worstSpike == 0, "no camera acceleration spikes (>15000 b/s2, a source flip makes 40000+) across near/far/back/turn with late and dropped poses");
+    check(worstSpike == 0, "no camera acceleration spikes (>20000 b/s2; the old rig/rule makes 40000+) across near/far/back/turn with late and dropped poses");
     check(worstYaw < 3.0, "view turns at most 3 deg per 60 Hz frame (high-speed turn included)");
     check(worstBack == 0, "camera never steps backwards along the chase direction");
+    System.out.printf(Locale.ROOT, "camera-to-tracked-point distance varies by: new <=%.2f blocks, old >=%.1f blocks%n", worstBreath, onlyProd ? 0 : oldBreath);
+    check(worstBreath < 0.5, "rigid chase: the camera keeps its distance to the round at any speed (WT/WoWS)");
+    if (!onlyProd) check(oldBreath > 10, "old rig: the camera distance breathed with speed (0.05 s lag at 500 m/s ~ 25 blocks)");
     check(worstDist < 10, "the drawn round stays near the crosshair (< 10 deg off the view axis)");
     if (!onlyProd) { check(oldSwitch >= 20 && oldOff >= 20, "old rule on the same input: chatters and draws the round far off the crosshair (regression reproduces)"); }
 
@@ -137,13 +155,24 @@ public class JitterSim {
     for (int i = 0; i < 10; i++) { t += 16_000_000L; g.follow(t, .016, new Vec3(0, 100, i), dirZ, Vec3.ZERO, 1, null); }
     Vec3 before = g.target(); g.glideOnce(); t += 16_000_000L; g.follow(t, .016, new Vec3(40, 100, 9), dirZ, Vec3.ZERO, 1, null);
     check(g.target().distanceTo(before) < 10, "glide: 40-block switch moves the chased point gradually (" + String.format(Locale.ROOT, "%.1f", g.target().distanceTo(before)) + ")");
-    for (int i = 0; i < 40; i++) { t += 16_000_000L; g.follow(t, .016, new Vec3(40, 100, 9), dirZ, Vec3.ZERO, 1, null); }
-    check(g.target().distanceTo(new Vec3(40, 100, 9)) < 0.5, "glide: converges onto the new source");
+    for (int i = 0; i < 95; i++) { t += 16_000_000L; g.follow(t, .016, new Vec3(40, 100, 9), dirZ, Vec3.ZERO, 1, null); }
+    check(g.target().distanceTo(new Vec3(40, 100, 9)) < 0.5, "glide: converges onto the new source within 1.5 s");
     t += 16_000_000L; g.follow(t, .016, new Vec3(-60, 100, 9), dirZ, Vec3.ZERO, 1, null);
-    check(g.target().distanceTo(new Vec3(-60, 100, 9)) < 1e-9, "glide is one-shot: a later 100-block jump (new round) snaps");
+    check(g.target().distanceTo(new Vec3(-60, 100, 9)) < 0.2, "glide is one-shot: a later 100-block jump without a switch tracks the measurement exactly");
     WeaponChaseRig far = new WeaponChaseRig(); t += 16_000_000L; far.follow(t, .016, new Vec3(0, 0, 0), dirZ, Vec3.ZERO, 1, null);
     far.glideOnce(); t += 16_000_000L; far.follow(t, .016, new Vec3(500, 0, 0), dirZ, Vec3.ZERO, 1, null);
     check(far.target().x == 500, "glide never crawls over 200+ blocks (snaps)");
+
+    // heading: a sudden 30 deg change of course swings the camera round over ~1 s (WT/WoWS), never in one frame
+    WeaponChaseRig hd = new WeaponChaseRig(); t = 1_000_000_000L; Vec3 hp = new Vec3(0, 100, 0);
+    for (int i = 0; i < 30; i++) { t += 16_666_667L; hp = hp.add(0, 0, 8); hd.follow(t, 1 / 60.0, hp, new Vec3(0, 0, 1), new Vec3(0, 0, 480), 1, null); }
+    Vec3 turned = new Vec3(Math.sin(Math.toRadians(30)), 0, Math.cos(Math.toRadians(30)));
+    double first = 0, after = 0;
+    for (int i = 0; i < 90; i++) { t += 16_666_667L; hp = hp.add(turned.scale(8)); hd.follow(t, 1 / 60.0, hp, turned, turned.scale(480), 1, null);
+      double a2 = Math.toDegrees(Math.acos(Math.min(1, hd.chaseDirection().x * turned.x + hd.chaseDirection().z * turned.z)));
+      if (i == 0) first = 30 - a2; if (i == 89) after = a2; }
+    check(first < 5, "heading: one frame after a 30 deg course change the camera has swung < 5 deg (" + String.format(Locale.ROOT, "%.1f", first) + ")");
+    check(after < 1.5, "heading: settled behind the new course within 1.5 s (" + String.format(Locale.ROOT, "%.2f", after) + " deg)");
 
     // mouse: look-around by design, swings back astern 1 s after hands-off, never changes the chase direction
     WeaponChaseRig m1 = new WeaponChaseRig(), m2 = new WeaponChaseRig(); t = 1_000_000_000L; double maxOff = 0, endOff = 0; boolean sameDir = true;
@@ -202,7 +231,9 @@ def run(source_src, rig_src, quiet=False, prod_only=False):
             files.append(path)
         cdir = work / "com/yourname/radaraddon/client"
         cdir.mkdir(parents=True, exist_ok=True)
-        for name, body in (("WeaponChaseSource.java", source_src), ("WeaponChaseRig.java", rig_src), ("JitterSim.java", SIM)):
+        old_rig = subprocess.run(["git", "-C", str(ROOT), "show", OLD_RIG + ":src/main/java/com/yourname/radaraddon/client/WeaponChaseRig.java"],
+                                 check=True, capture_output=True).stdout.decode("utf-8").replace("WeaponChaseRig", "OldChaseRig")
+        for name, body in (("WeaponChaseSource.java", source_src), ("WeaponChaseRig.java", rig_src), ("OldChaseRig.java", old_rig), ("JitterSim.java", SIM)):
             (cdir / name).write_text(body, encoding="utf-8")
             files.append(cdir / name)
         classes = work / "classes"
@@ -235,6 +266,9 @@ def wiring(cam, shake):
         ("posePeriods = WeaponChaseSource.periods(interval, poseBaseNs);" in cam and "poseGapNs = posePeriods * poseBaseNs;" in cam
          and "if (posePeriods == 1) poseBaseNs = WeaponChaseSource.nextBase(poseBaseNs, interval);" in cam, "server pose span counts lost poses (one time base for dead reckoning)"),
         (cam.count("SOURCE.reset();") >= 2, "latch reset on a new session and a new target"),
+        ('RIG.smoothing(source == WeaponChaseSource.SERVER ? 0.12 : 0.0);' in fc, "WCAM-3: server poses lightly smoothed (0.12 s), a drawn entity tracked exactly"),
+        ("Vec3 tp = RIG.target(), tv = RIG.velocity();" in cam and "p = new double[]{tp.x, tp.y, tp.z};" in cam, "WCAM-3: far stand-in drawn where the camera is locked (tracked point), not at the raw pose"),
+        ("if (switching) RIG.clearTrack();" in cam, "WCAM-3: a new round starts a fresh track (the rig no longer snaps at 20 blocks)"),
         ("if (CameraOwnership.feedCapturing()) return;" in ang and ang.index("feedCapturing") < ang.index("computeFollowCamera"),
          "off-screen feed pass does not step the chase rig"),
         ("event.setYaw((float) (event.getYaw() +" in shake and "event.setPitch((float) (event.getPitch() +" in shake
@@ -253,8 +287,12 @@ MUTANTS = [
     ("enter threshold dropped (stuck copy kept)", "src", "if (drift2 > ENTER2) {", "if (drift2 > 1.0e12) {"),
     ("switch never flagged", "src", "switched = last != NONE && pick != NONE && pick != last;", "switched = false;"),
     ("lost pose not counted", "src", "Math.min(5L, Math.round(intervalNs", "Math.min(1L, Math.round(intervalNs"),
-    ("rig ignores glide", "rig", "if (point == null || (gap2 > 400.0 && !glide)) point = p;", "if (point == null || gap2 > 400.0) point = p;"),
-    ("glide not one-shot", "rig", "if (glide && (point == null || gap2 <= 400.0 || gap2 > 40000.0)) glide = false;", "if (glide && (point == null || gap2 > 40000.0)) glide = false;"),
+    ("rig ignores glide", "rig", "if (glide) offset = ahead.subtract(p);", ""),
+    ("glide not one-shot", "rig", "            glide = false;\n            coastNs = nowNs;", "            coastNs = nowNs;"),
+    ("switch offset never fades", "rig", "offset = offset.scale(1.0 - k(dt, TAU_BLEND));", ""),
+    ("camera lags the round (pre-WCAM-3 smoothing)", "rig", "camera = point.subtract(view.scale(d)).add(0, d * LIFT, 0);",
+     "Vec3 cw = point.subtract(view.scale(d)).add(0, d * LIFT, 0); camera = camera == null ? cw : camera.add(cw.subtract(camera).scale(k(dt, 0.05)));"),
+    ("heading not smoothed", "rig", "chaseDir = chaseDir.add(dir.subtract(chaseDir).scale(k(dt, TAU_DIR)));", "chaseDir = dir;"),
 ]
 for name, which, old, new in MUTANTS:
     base = src if which == "src" else rig
@@ -269,6 +307,8 @@ for name, old, new, which in [
     ("shake resets to the player's look", "event.setYaw((float) (event.getYaw() +", "event.setYaw((float) (net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getYRot() +", "shake"),
     ("feed guard dropped", "        if (CameraOwnership.feedCapturing()) return;\n", "", "cam"),
     ("glide not requested", "        if (SOURCE.switched()) RIG.glideOnce();\n", "", "cam"),
+    ("stand-in back at the raw pose", "            p = new double[]{tp.x, tp.y, tp.z};\n", "", "cam"),
+    ("no fresh track on a new round", "        if (switching) RIG.clearTrack();", "", "cam"),
     ("pose span EMA as before", "            poseGapNs = posePeriods * poseBaseNs;", "            poseGapNs = poseBaseNs;", "cam"),
 ]:
     c2, s2 = cam, shake

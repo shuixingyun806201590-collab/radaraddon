@@ -21,7 +21,7 @@
 - IFF-1+ECS-UI：[卡](docs/ai/tasks/2026-11-04-iff1-intercept-friendly.md)fix/iff-intercept待验
 - BAL-2：[卡](docs/ai/tasks/2026-11-04-bal2-small-ad-damage.md)待审
 - ART-INT:[1](docs/ai/tasks/2026-11-04-art-int1.md)[2](docs/ai/tasks/2026-11-05-art-int2.md)待验；[RAM-1](docs/ai/tasks/2026-11-05-ram1.md)待审
-- WCAM-1合；[WCAM-2](docs/ai/tasks/2026-11-05-wcam2-chase-jitter.md)fix/wcam2-chase-jitter待审
+- WCAM-1/2合；[WCAM-3](docs/ai/tasks/2026-11-05-wcam3-wt-chase.md)fix/wcam3-wt-chase待审
 - AIR-GND-1：[卡](docs/ai/tasks/2026-11-04-airgnd1-aam-air-only.md)fix/aam-air-only待审
 - 本会话 / Grok C：EW-02 第 7 步日志+崩溃已填第 6 段（`build=d79d78ddb019`）。下一步 R0 四格对照，用三包现 jar、不改代码。不覆盖三包。
 - 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
