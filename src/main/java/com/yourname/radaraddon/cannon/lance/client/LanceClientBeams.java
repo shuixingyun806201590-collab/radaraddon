@@ -3,15 +3,21 @@ package com.yourname.radaraddon.cannon.lance.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+import com.yourname.radaraddon.cannon.lance.LanceAnimMath;
+import com.yourname.radaraddon.cannon.lance.LanceAnimPose;
 import com.yourname.radaraddon.cannon.lance.LanceBeamPacket;
+import com.yourname.radaraddon.cannon.lance.LanceBlockEntity;
+import com.yourname.radaraddon.cannon.lance.LanceSmokeMath;
 import com.yourname.radaraddon.cannon.lance.LancePhase;
 import com.yourname.radaraddon.cannon.lance.LanceRayMath;
 import com.yourname.radaraddon.cannon.lance.LanceRegistry;
 import com.yourname.radaraddon.cannon.lance.LanceStage;
 import com.yourname.radaraddon.client.beam.BeamColumnRenderer;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
@@ -22,6 +28,8 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -34,17 +42,21 @@ import net.minecraftforge.fml.common.Mod;
  * LANCE-1 客户端：收包 → 远距光柱（自有 buffer，加色，不依赖实体追踪/目标区块）、音画时序、命中特效、散热白烟。
  * <ul>
  * <li>声：充能 3.5 s → fire_start 一次（4.29 s）→ 接 fire_loop 3.573 s 循环（挂炮口）→ 停火 stop（截断起音/循环）；命中声循环挂命中点；过载每秒一声警报。</li>
- * <li>白烟：面包 whitetrailsmoke_1 原帧（radaraddon 命名空间里的那套），每节散热顶部两个排气口交替；
- *     开火积烟、停火两次上冲。预算：每门同时 ≤40 片、全局 ≤96 片，粒子设置“最少”时不出。</li>
+ * <li>白烟：面包 whitetrailsmoke_1 原帧（radaraddon 命名空间里的那套），节奏见 LanceSmokeMath（美术 thermal_fx.json）；
+ *     预算：每门同时 ≤40 片、全局 ≤96 片，粒子设置“最少”时不出。</li>
+ * <li>LANCE-2：BER（LanceModuleRenderer）经 {@link #poseFor} 取动画姿态；收包时把炮体里的光矛 BE 绑到实体 id。</li>
  * </ul>
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class LanceClientBeams {
     private static final Map<Integer, LanceClientLance> LANCES = new HashMap<>();
     private static final RandomSource RNG = RandomSource.create();
-    private static final int SMOKE_LIFE = 46;          // 2.3 s，同美术
-    private static final int SMOKE_PER_LANCE = 40;
-    private static final int SMOKE_GLOBAL = 96;
+    private static final int SMOKE_LIFE = LanceSmokeMath.LIFE_TICKS;      // 2.3 s，同美术
+    private static final int SMOKE_PER_LANCE = LanceSmokeMath.PER_LANCE;
+    private static final int SMOKE_GLOBAL = LanceSmokeMath.GLOBAL;
+    /** 我们生成的烟片：每 tick 重设速度（补面包烟片重力），世界 +Y 匀速上浮。 */
+    private static final List<Object[]> RIDES = new ArrayList<>();
+    private static final LanceAnimPose REST = new LanceAnimPose();
     private static final int EXPIRE_TICKS = 40;
     /** laser_fire_start.wav 4.2855 s。 */
     private static final int FIRE_START_TICKS = 86;
@@ -79,6 +91,10 @@ public final class LanceClientBeams {
         l.radiators = Math.max(1, m.radiators);
         l.guides = m.guides;
         l.updateTick = clientTick;
+        if (clientTick >= l.bindAt) {
+            bind(mc.level, m.id);
+            l.bindAt = clientTick + 20;
+        }
         transitions(mc.level, l, before, stageBefore);
         if (l.phase == LancePhase.IDLE || l.phase == LancePhase.DESTROYED) {
             l.stopSounds();
@@ -95,8 +111,10 @@ public final class LanceClientBeams {
         }
         if (now == LancePhase.CHARGING) {
             play(level, l.from, LanceRegistry.SND_CHARGE.get(), 1.5f, 1.0f);
+            l.chargeTick = clientTick;
         }
         if (now.beam() && !before.beam()) {
+            l.fireTick = clientTick;
             // 美术时序：fire_start（4.29 s）只播一次，其尾与 3.573 s 循环自然衔接 → 循环延后 FIRE_START_TICKS 再起。
             l.fireStart = new LanceLoopSound(LanceRegistry.SND_FIRE_START.get(), 1.5f, 1.0f,
                     () -> alive(l) && l.phase.beam() ? l.from : null, false);
@@ -111,8 +129,31 @@ public final class LanceClientBeams {
             play(level, l.from, LanceRegistry.SND_STOP.get(), 1.5f, 1.0f);
             l.stopSounds();
             l.stopTick = clientTick;
-            smokeBurst(level, l, 1.25f); // 停火第一股上冲
         }
+    }
+
+    /** 已组装炮体里的光矛 BE 认领所属实体 id（BER 按它取动画状态）；Create 客户端 contraption 的 BE 都在 presentBlockEntities。 */
+    private static void bind(ClientLevel level, int id) {
+        Entity e = level.getEntity(id);
+        if (!(e instanceof com.simibubi.create.content.contraptions.AbstractContraptionEntity ace) || ace.getContraption() == null) return;
+        for (BlockEntity be : ace.getContraption().presentBlockEntities.values()) {
+            if (be instanceof LanceBlockEntity lbe) lbe.clientLanceId = id;
+        }
+    }
+
+    /** LanceModuleRenderer 每帧取姿态；无状态（未组装/空闲）= 静止姿态。 */
+    static LanceAnimPose poseFor(int id, float partial) {
+        LanceClientLance l = id < 0 ? null : LANCES.get(id);
+        if (l == null) return REST;
+        double now = clientTick + partial;
+        double sinceFire = l.fireTick < 0 ? 0 : (now - l.fireTick) / 20.0;
+        double sinceStop = l.stopTick < 0 ? 0 : (now - l.stopTick) / 20.0;
+        double charge = l.phase == LancePhase.CHARGING
+                ? Math.min(1.0, l.charge + (now - l.updateTick) / com.yourname.radaraddon.cannon.lance.LanceTuning.CHARGE_TICKS)
+                : l.charge;
+        LanceAnimPose p = LanceAnimMath.pose(l.phase, charge, sinceFire, sinceStop, l.heatShown);
+        p.tint = l.stage == LanceStage.NONE ? LanceStage.RED.shell : l.stage.shell;
+        return p;
     }
 
     private static void syncImpactLoop(LanceClientLance l) {
@@ -171,14 +212,32 @@ public final class LanceClientBeams {
             if (l.phase == LancePhase.OVERLOAD && (clientTick - l.overloadSince) % 20 == 0) {
                 play(level, l.from, LanceRegistry.SND_OVERLOAD.get(), 1.5f, 1.0f);
             }
+            l.heatShown += (l.heat - l.heatShown) * 0.25;
             if (!particles || l.from == null) continue;
-            if (l.phase.beam()) {
-                smoke(level, l, 0.10 + 0.25 * l.heat, 0.22f);
-                if (l.hit) impactFx(level, l);
-            } else if (l.phase == LancePhase.COOLING) {
-                if (l.stopTick >= 0 && clientTick - l.stopTick == 10) smokeBurst(level, l, 1.4f); // 第二股
-                smoke(level, l, 0.15 * l.heat, 0.25f);
+            if (l.phase.beam() && l.hit) impactFx(level, l);
+            long inPhase = l.phase.beam() ? clientTick - l.fireTick : clientTick - l.stopTick;
+            for (int i = 0; i < l.radiators && i < LanceSmokeMath.MAX_MODULES; i++) {
+                if (LanceSmokeMath.emits(l.phase, l.heat, inPhase, i)) {
+                    spawnSmoke(level, l, exhaust(l, i, LanceSmokeMath.leftVent(l.smokeSerial++)), (float) LanceSmokeMath.NORMAL_SCALE);
+                }
             }
+            if (l.stopTick >= 0 && LanceSmokeMath.burst(l.phase, clientTick - l.stopTick)) smokeBurst(level, l);
+        }
+        ride();
+    }
+
+    /** 让我们的烟片匀速上浮（面包烟片自带重力会下坠）。 */
+    private static void ride() {
+        Iterator<Object[]> it = RIDES.iterator();
+        while (it.hasNext()) {
+            Object[] r = it.next();
+            Particle p = (Particle) r[0];
+            if (!p.isAlive()) {
+                it.remove();
+                continue;
+            }
+            double[] v = (double[]) r[1];
+            p.setParticleSpeed(v[0], v[1] + LanceSmokeMath.GRAVITY_COMP, v[2]);
         }
     }
 
@@ -196,31 +255,26 @@ public final class LanceClientBeams {
         return l.from.subtract(dir.scale(back)).add(u.scale(0.55)).add(side);
     }
 
-    private static void smoke(ClientLevel level, LanceClientLance l, double chance, float scale) {
-        for (int i = 0; i < l.radiators && i < 16; i++) {
-            if (RNG.nextDouble() >= chance) continue;
-            spawnSmoke(level, l, exhaust(l, i, (l.smokeSerial++ & 1) == 0), scale, 0.26 + 0.1 * l.heat);
-        }
-    }
-
-    private static void smokeBurst(ClientLevel level, LanceClientLance l, float strength) {
-        if (Minecraft.getInstance().options.particles().get() == ParticleStatus.MINIMAL || l.from == null) return;
-        for (int i = 0; i < l.radiators && i < 16; i++) {
+    private static void smokeBurst(ClientLevel level, LanceClientLance l) {
+        for (int i = 0; i < l.radiators && i < LanceSmokeMath.MAX_MODULES; i++) {
             for (int k = 0; k < 2; k++) {
-                spawnSmoke(level, l, exhaust(l, i, k == 0), 0.28f * strength, 0.42 * strength);
+                spawnSmoke(level, l, exhaust(l, i, k == 0), (float) LanceSmokeMath.BURST_SCALE);
             }
         }
     }
 
-    private static void spawnSmoke(ClientLevel level, LanceClientLance l, Vec3 p, float scale, double rise) {
+    private static void spawnSmoke(ClientLevel level, LanceClientLance l, Vec3 p, float scale) {
         int[] ring = SMOKE_RING.computeIfAbsent(l.id, k -> new int[SMOKE_LIFE + 1]);
         if (ring[SMOKE_LIFE] >= SMOKE_PER_LANCE || globalSmoke >= SMOKE_GLOBAL) return;
         Particle pt = Minecraft.getInstance().particleEngine.createParticle(
                 MianbaosModernwarfareModParticleTypes.WHITETRAILSMOKE_1.get(), p.x, p.y, p.z,
-                (RNG.nextDouble() - 0.5) * 0.04, rise, (RNG.nextDouble() - 0.5) * 0.04);
+                0, 0, 0);
         if (pt == null) return;
         pt.setLifetime(SMOKE_LIFE);
         pt.scale(scale);
+        double[] v = {(RNG.nextDouble() - 0.5) * 0.01, LanceSmokeMath.rise(RNG.nextDouble()), (RNG.nextDouble() - 0.5) * 0.01};
+        pt.setParticleSpeed(v[0], v[1], v[2]);
+        RIDES.add(new Object[]{pt, v});
         int slot = (int) (clientTick % SMOKE_LIFE);
         ring[slot]++;
         ring[SMOKE_LIFE]++;
@@ -315,6 +369,7 @@ public final class LanceClientBeams {
         for (LanceClientLance l : LANCES.values()) l.stopSounds();
         LANCES.clear();
         SMOKE_RING.clear();
+        RIDES.clear();
         java.util.Arrays.fill(GLOBAL_RING, 0);
         globalSmoke = 0;
     }

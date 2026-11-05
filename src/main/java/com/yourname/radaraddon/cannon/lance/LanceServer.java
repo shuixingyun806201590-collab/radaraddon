@@ -82,7 +82,7 @@ public final class LanceServer {
         LanceStep step = r.core.tick(trigger, r.layout.radiators, energy);
         Pose pose = (step.phase == LancePhase.IDLE && !step.phaseChanged) ? null : pose(sl, c, poce, r);
         if (pose == null && step.phase != LancePhase.IDLE) {
-            applyHeat(poce, c, r, step.heat);
+            applyHeat(poce, c, r, 0.0); // LANCE-2：热态改客户端连续叠层；这里只把 v1 留下的 heat=1/2 归零一次
             if (step.exploded) { // 船无变换也要炸：用炮体实体位置（船上则换到世界）
                 OVERLOAD.remove(poce.getUUID());
                 Object ship = VsPhysics.shipAt(sl, poce.blockPosition());
@@ -109,7 +109,7 @@ public final class LanceServer {
             }
         }
         r.hitLast = hit;
-        applyHeat(poce, c, r, step.heat);
+        applyHeat(poce, c, r, 0.0); // LANCE-2：热态改客户端连续叠层；这里只把 v1 留下的 heat=1/2 归零一次
         if (step.overloadStarted && pose != null) {
             OVERLOAD.put(poce.getUUID(), new LanceOverloadWatch(poce, sl.dimension(), pose.receiver, r.layout.radiators));
         }
@@ -302,6 +302,8 @@ public final class LanceServer {
     }
 
     // ---------------------------------------------------------------- heat textures
+    // LANCE-2：散热片红热由客户端 LanceModuleRenderer 按 heat 连续叠画；服务端不再换方块态（省 Create 网格重建），
+    // 只在首个 tick 把 LANCE-1 时期留在炮体里的 heat>0 态归零（heatLevel(0)=0）。
 
     static void applyHeat(PitchOrientedContraptionEntity poce, MountedBigCannonContraption c, LanceRuntime r, double heat) {
         int lvl = LanceRuntime.heatLevel(heat);

@@ -20,8 +20,12 @@ final class LanceClientLance {
     Vec3 prevTo;
     long updateTick;
     long overloadSince = -1;
-    int stopBurstAt = -1;
     long stopTick = -1;
+    long fireTick = -1;
+    long chargeTick = -1;
+    /** 显示用热量：包里 heat 每 10 tick 才更新一次，这里每 tick 追 1/4，散热片红热连续变化。 */
+    double heatShown;
+    long bindAt = Long.MIN_VALUE;
     int smokeSerial;
     LanceLoopSound fireStart;
     LanceLoopSound fireLoop;
