@@ -73,7 +73,7 @@
 - 交界减速：VS 只给票表里有键的区块装物理地形；`hasChunkAt` ≠ 已加载导致主线程等生成（地形票）。
 
 ## 4 不变量（审查逐条对照，违反算阻断）
-1. **只用虚空武器**：TAC/GA/HA/R6 只生成虚空弹实体并打 `ai_controlled`（`ai/tac/TacWeapons.java:55`、`GaWeapons.java:87,207,245,269`、`HeliWeapons.java:54`），从不读挂架/火箭巢/发射器；旧脑按 `AiWeaponMode.legacyVirtual` 分两路（非战役 = 虚空，战役/联合/V2/ACM = 实体），两条路径方法文本互不改写（`test_ai_legacy_restore`）。`AiHeliGunLegacy`/`AiHeliAgmLegacy`/`AiNoseGun.spawnAlong` 逐字旧版不改。
+1. **只用虚空武器**：TAC/GA/HA/R6 只生成虚空弹实体并打 `ai_controlled`（`ai/tac/TacWeapons.java:55`、`GaWeapons.java:87,207,245,269`、`HeliWeapons.java:54`），从不读挂架/火箭巢/发射器；旧脑按 `AiWeaponMode.legacyVirtual` 分两路（非战役 = 虚空，战役/联合/V2/ACM = 实体），两条路径方法文本互不改写（`test_ai_legacy_restore`）；例外仅 `launchLegacy` 尾部的 AI FOX2 简化两处（用户 11-05 拍板 A，AIR-1，见 TK-006）。`AiHeliGunLegacy`/`AiHeliAgmLegacy`/`AiNoseGun.spawnAlong` 逐字旧版不改。
 2. **AiMissilePath.clear**：任何 AI 导弹生成前先过视线（`TacWeapons.java:44`、`FighterAirPilot.java:1532,1546`、`BvrAirPilot.java:572`）；诊断读它不得推进导引头。
 3. **MX-1 同一发射者的弹不互相引爆**：`combat/MunitionAirburst.sameLauncher`（`:117,124`：同发射船，否则同主人）覆盖空爆、线段扫描、`MixinProjectileSameLauncher`（`mixin/MixinProjectileSameLauncher.java:24`）、箭类互撞、CBC 炮弹（反射）。别家的弹照旧能打爆。（代码里无 "MX-1" 字样，出处是 GA-1 第 4 轮。）
 4. **MF-1 引信认真实船体**：对 VS 船近炸用 `vs2/ShipHullRange`（`contactToward`/`toHull`，`:19,33`）量真实体素，不用世界 AABB；红外"掠过"只在离船块 ≤1.6×半径后算并在最近点起爆（`guidance/ir/IrSeekerFlight.java:246`）；战役弹进 6 格壳后要求真实船体 6 格内（`campaign/CampaignCombat.java:157,275`）。不得为"打中"抬近炸或在目标处补炸。
@@ -143,6 +143,7 @@
 | 来袭放弃 | 未播报卡 90 s、播报后虚拟 60 s、换入场方位每 30 s ≤2 次、栏位 30 s 重派 | `HeraldRules` | CZ-3 来袭 |
 | R6 | 20 券 / 8 分钟 / 每人 1 架 / 每网 2 架、召唤点上空 300 m、ENGAGE 600 / AIR 3000 / LOCK 80、离场 4000 / 消失 2500 或 60 s | `GaSupport.java:39-41`、`SupportOrbit.java:10-52` | **用户** E1–E8、R6-4/5 |
 | 王牌 | 眼镜蛇 125°、GAP 60、冷却 220（桶滚 120）、追尾 650、加力 37° 内 >250、速度旋钮 90 / 偏航 18 / 俯仰 10 | `AcePilot` | ACE 迭代 |
+| 旋翼推力（11-05，整合 6009b9bf） | 玩家旋翼上限 `THRUST_VS_JET` 1.25→**2.0**×CC 喷口；AI 怠速 60%/25% × `LEGACY_SCALE`=1.25/2.0（实际 38%，绝对推力≈旧值 +1%） | `rotor/HeliRotorBlockEntity.java:45`、`ai/AiHeliRotor.java:19,46-47` | **用户**"螺旋桨推力有点小"；只影响 TAOV 驾驶/旧脑的直升机——HA-1 的 HeliPilot 是静态运动学摆位，不吃旋翼推力 |
 | 持杆租约 | 5 s（100 tick） | `TaovPilotAuthority.java:24` | S0 |
 | 游戏尺度 | 喷气机约 100 m/s、音速 100 m/s（**AI 速度未按此改**） | [TK-008](TK-008-game-scale-speeds.md) | 用户 10-30 |
 
@@ -184,11 +185,12 @@
 | `test_tactical` | 写死 `javac.exe` | 环境 |
 | `test_r6_naming` | RCWS 英文名旧值 | 非空中 AI，R6-8 已记 |
 - 复跑：`for t in <名单>; do python3 tools/ai/test_$t.py; done`，日志逐条与本表比对；新增失败才算回归。
+- **AIR-1 后（`fix/air1-seated-player-pos`，基于 integrate@6009b9bf，2026-11-05）**：56 个脚本（上表 53 + `air1_seated_player`、`contest_hud`、`campaign_vehicles`、`original_rotors`）**45 过、11 不过**；`test_ai_legacy_restore` 37/37 转绿（决定 A）；其余 11 个失败点与上表逐条相同（`test_heli_ircm` 只是白名单检查报出的第一个文件换成 `ai/tac/TacDriver.java`，同一固定基线易碎点）。零新增失败。
 
 ## 9 未决 / 风险 / 待实机验证
 ### 9.1 本次交接发现的风险与矛盾（未改代码）
-1. **座椅玩家的载具可能打不到（GA / 直升机对空 / 战役舰船）**：`CampaignAiPilots.legalShip`/`legalPlayer` 用 `p.position()` 算到据点的距离（`campaign/CampaignAiPilots.java:122,130`）；座椅玩家的 `position()` 可达 2.8e7 船坞坐标（TK-004、HA-2 已证），距离判越界 → `GaSense.scan`（`ai/tac/GaSense.java:53`）、`HeliSense` 对空（`HeliSense.java:63`）、`ShipCampaignPolicy` 全部拒绝该船。HA-2 只给直升机打人路径加了 `legalHeliPlayer`（用 `CampaignIntel.playerPos`）。**未实测**：要看实机里控制区 jh17 是否对"坐在自己 VS 车/船上的玩家"开火；修法候选是 `legalShip` 改用 `CampaignIntel.playerPos(p)`（一行，需开卡并补替身）。
-2. ★ `test_ai_legacy_restore` 两条失败（第 8 段）：TK-006 不变量"旧路径文本不改写"与用户 11-05"AI 不需要完整红外"冲突，需拍板后由 AI-LR1 owner 更新钉子；不要靠删断言过。
+1. ~~座椅玩家的载具可能打不到~~ → **AIR-1 已修**（[卡](../../docs/ai/tasks/2026-11-05-air1-seated-player-pos.md)，编译/游戏待验；`roles` 补位同修）。原记录：`CampaignAiPilots.legalShip`/`legalPlayer` 用 `p.position()` 算到据点的距离（`campaign/CampaignAiPilots.java:122,130`）；座椅玩家的 `position()` 可达 2.8e7 船坞坐标（TK-004、HA-2 已证），距离判越界 → `GaSense.scan`（`ai/tac/GaSense.java:53`）、`HeliSense` 对空（`HeliSense.java:63`）、`ShipCampaignPolicy` 全部拒绝该船。HA-2 只给直升机打人路径加了 `legalHeliPlayer`（用 `CampaignIntel.playerPos`）。**未实测**：要看实机里控制区 jh17 是否对"坐在自己 VS 车/船上的玩家"开火；修法候选是 `legalShip` 改用 `CampaignIntel.playerPos(p)`（一行，需开卡并补替身）。
+2. ~~★ `test_ai_legacy_restore` 两条失败~~ → **AIR-1 按用户决定 A 处理**（新钉只放行 AI FOX2 两处改动；诱饵按调用位置查）。原记录：TK-006 不变量"旧路径文本不改写"与用户 11-05"AI 不需要完整红外"冲突，需拍板后由 AI-LR1 owner 更新钉子；不要靠删断言过。
 3. 文本钉易碎：`test_campaign_pool_guard`、`test_campaign_shell`、`test_heli_ircm`、`test_ai_legacy_restore` 计数——以后写测试按第 5 段末条。
 4. 卡号撞名：两张都叫 CZ-3（10-28 区块普查、11-05 来袭提示）；引用时写全文件名。
 5. 已作废的旧结论：ACE 卡"`DsNoxesSpar.rivals` 让 FV-80 与 -2 方互为敌"——FF-1 后只认 `AiFeud`；FV-80 对 noxes2 需 `/radar_ai feud`。
@@ -210,6 +212,7 @@
 - AGGR-1：编译 + 游戏内（距离一路缩短、<800 也发弹、第 4 发起不侧飞、`-D` 开关）。
 - CZ-3 来袭：第 6 段 1–5。
 - R6-0～8 + RW-1/3：`selftest <0-3> <iff>` PASS、电台/轮盘入口、绿名、油量提示、8 分钟离场。
+- AIR-1：卡第 4 段第 5 条 a–e（坐进 VS 车/船/飞机后 jh17、舰船、rseji-aa 会打；补位按座椅驾驶的飞机给战斗机）。
 - AI FOX2（GPT）：同一 NOXES 对敌机复测 `[ai-fox2-launch]`/`ir-flight`，热焰诱偏与翼尖 IRCM 生效。
 
 ## 回归保护

@@ -1,0 +1,37 @@
+//FILE net/minecraft/world/phys/Vec3.java
+package net.minecraft.world.phys;
+public class Vec3 { public final double x, y, z; public Vec3(double x, double y, double z) { this.x = x; this.y = y; this.z = z; } }
+//FILE net/minecraft/server/level/ServerPlayer.java
+package net.minecraft.server.level;
+import net.minecraft.world.phys.Vec3;
+/** raw = Entity.position() (a seated player rides in the shipyard, ~2.87e7 out); world = what CampaignIntel.playerPos converts it to. */
+public class ServerPlayer {
+    public final Vec3 raw, world; public final long ship; public final boolean exempt, air;
+    public ServerPlayer(Vec3 raw, Vec3 world, long ship, boolean exempt, boolean air) { this.raw = raw; this.world = world; this.ship = ship; this.exempt = exempt; this.air = air; }
+    public Vec3 position() { return raw; }
+}
+//FILE net/minecraft/server/level/ServerLevel.java
+package net.minecraft.server.level;
+import java.util.*;
+public class ServerLevel { public final List<ServerPlayer> list = new ArrayList<>(); public List<ServerPlayer> players() { return list; } }
+//FILE com/yourname/radaraddon/campaign/CampaignSavedData.java
+package com.yourname.radaraddon.campaign;
+import net.minecraft.server.level.ServerLevel;
+public class CampaignSavedData { static final CampaignSavedData ONE = new CampaignSavedData(); public static CampaignSavedData get(ServerLevel l) { return ONE; } }
+//FILE com/yourname/radaraddon/campaign/CampaignSite.java
+package com.yourname.radaraddon.campaign;
+import net.minecraft.world.phys.Vec3;
+public class CampaignSite { public Vec3 pos; public CampaignSite(Vec3 p) { pos = p; } }
+//FILE com/yourname/radaraddon/campaign/CampaignSiege.java
+package com.yourname.radaraddon.campaign;
+public class CampaignSiege { public static final int ROLE_AIR = 1, ROLE_GROUND = 2; }
+//FILE com/yourname/radaraddon/campaign/CampaignIntel.java
+package com.yourname.radaraddon.campaign;
+import net.minecraft.server.level.*;
+import net.minecraft.world.phys.Vec3;
+public class CampaignIntel {
+    public static Vec3 playerPos(ServerPlayer p) { return p.world; }
+    public static boolean exempt(CampaignSavedData d, ServerPlayer p) { return p.exempt; }
+    public static long playerShip(ServerPlayer p) { return p.ship; }
+    public static boolean airborne(ServerLevel l, ServerPlayer p) { return p.air; }
+}
