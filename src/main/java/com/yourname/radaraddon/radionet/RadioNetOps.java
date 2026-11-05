@@ -76,10 +76,16 @@ public final class RadioNetOps {
     public static RadioStationSnap findNear(ServerPlayer player) {
         if (player == null || !(player.level() instanceof ServerLevel sl)) return null;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return null;
+        return findNear(player, RadioNetIndex.all(sl));
+    }
+
+    @Nullable
+    private static RadioStationSnap findNear(ServerPlayer player, List<RadioStationSnap> candidates) {
+        if (player == null || candidates == null || candidates.isEmpty()) return null;
         Vec3 p = player.position();
         RadioStationSnap best = null;
         double bestD = RANGE * RANGE;
-        for (RadioStationSnap s : RadioNetIndex.all(sl)) {
+        for (RadioStationSnap s : candidates) {
             double dx = s.wx - p.x;
             double dy = s.wy - p.y;
             double dz = s.wz - p.z;
@@ -124,51 +130,42 @@ public final class RadioNetOps {
     }
 
     public static void sendSync(ServerPlayer player, BlockPos radio) {
-        if (player == null || !(player.level() instanceof ServerLevel sl) || radio == null) return;
+        send(player, radio, false);
+    }
+
+    public static void openGui(ServerPlayer player, BlockPos radio) {
+        send(player, radio, true);
+    }
+
+    /** 唯一同步出口：同网、有界（{@link RadioNetView}），线格式不变。 */
+    private static void send(ServerPlayer player, BlockPos radio, boolean openGui) {
+        if (player == null || radio == null || !(player.level() instanceof ServerLevel sl)) return;
         RadioNetSavedData data = RadioNetSavedData.get(sl);
         data.prune(sl.getGameTime());
         RadioStationSnap self = RadioNetIndex.get(sl, radio);
         int iff = self == null ? 0 : self.iff;
-        List<RadioStationSnap> stations = iff > 0 ? RadioNetIndex.sameIff(sl, iff) : List.of();
-        List<RadioMarkSnap> marks = new ArrayList<>();
-        List<RadioCallSnap> calls = new ArrayList<>();
-        if (iff > 0) {
-            for (RadioMarkSnap m : data.marks) {
-                if (m.iff == iff) marks.add(m);
-            }
-            for (RadioCallSnap c : data.calls) {
-                if (c.iff == iff) calls.add(c);
-            }
-        }
+        List<RadioStationSnap> stations = iff > 0 ? RadioNetView.stations(RadioNetIndex.sameIff(sl, iff), self, iff) : List.of();
+        List<RadioMarkSnap> marks = RadioNetView.marks(data.marks, iff, player.getUUID());
+        List<RadioCallSnap> calls = RadioNetView.calls(data.calls, iff, radio);
         RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
-                new RadioNetSyncPacket(radio, self, stations, marks, calls, false));
+                new RadioNetSyncPacket(radio, self, stations, marks, calls, openGui));
     }
 
-    public static void openGui(ServerPlayer player, BlockPos radio) {
-        if (player == null || radio == null) return;
-        RadioNetSavedData data = RadioNetSavedData.get(player.serverLevel());
-        data.prune(player.serverLevel().getGameTime());
-        RadioStationSnap self = RadioNetIndex.get(player.serverLevel(), radio);
-        int iff = self == null ? 0 : self.iff;
-        List<RadioStationSnap> stations = iff > 0 ? RadioNetIndex.sameIff(player.serverLevel(), iff) : List.of();
-        List<RadioMarkSnap> marks = new ArrayList<>();
-        List<RadioCallSnap> calls = new ArrayList<>();
-        if (iff > 0) {
-            for (RadioMarkSnap m : data.marks) {
-                if (m.iff == iff) marks.add(m);
-            }
-            for (RadioCallSnap c : data.calls) {
-                if (c.iff == iff) calls.add(c);
-            }
-        }
-        RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
-                new RadioNetSyncPacket(radio, self, stations, marks, calls, true));
-    }
-
+    /** 通知"站在本网电台旁"的玩家。全维站点只取一次（旧实现每个玩家各遍历一遍）。 */
     public static void syncNearNet(ServerLevel sl, int iff) {
         if (sl == null || iff <= 0) return;
+        List<RadioStationSnap> all = RadioNetIndex.all(sl);
+        if (all.isEmpty()) return;
+        boolean any = false;
+        for (RadioStationSnap s : all) {
+            if (s.iff == iff) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) return;
         for (ServerPlayer p : sl.players()) {
-            RadioStationSnap n = findNear(p);
+            RadioStationSnap n = findNear(p, all);
             if (n != null && n.iff == iff) sendSync(p, n.pos);
         }
     }
@@ -179,13 +176,24 @@ public final class RadioNetOps {
         net.minecraft.world.level.block.entity.BlockEntity raw = ExistingBlockEntities.get(sl, pos);
         if (raw instanceof TacticalRadioBlockEntity be) {
             be.setIffCode(code, player);
+            boolean dropped = false;
+            if (!be.getCallsign().isEmpty() && callsignTaken(sl, be.getIffCode(), be.getCallsign(), pos)) {
+                be.setCallsign("");
+                dropped = true;
+            }
             sendSync(player, pos);
             syncNearNet(sl, be.getIffCode());
-            return code == 0 ? "§eIFF 已清除" : String.format("§aIFF 已绑定 %04d", be.getIffCode());
+            String msg = code == 0 ? "§eIFF 已清除" : String.format("§aIFF 已绑定 %04d", be.getIffCode());
+            return dropped ? msg + " §e（新网里代号重名，已清除代号）" : msg;
         }
         if (raw instanceof AirborneFcrBlockEntity fcr) {
             RadioStationPublish.bindFcrIff(sl, fcr, code, player);
             int iff = RadioStationPublish.iffOfFcr(sl, fcr);
+            String cs = fcr.getRadioCallsign();
+            if (cs != null && !cs.isEmpty() && callsignTaken(sl, iff, cs, pos)) {
+                fcr.setRadioCallsign("");
+                RadioStationPublish.fromFcr(sl, fcr);
+            }
             sendSync(player, pos);
             if (iff > 0) syncNearNet(sl, iff);
             return code == 0 ? "§eIFF 已清除" : String.format("§aIFF 已绑定 %04d", iff);
@@ -252,12 +260,10 @@ public final class RadioNetOps {
                 z = loc.z;
             }
         }
-        byte aff = meta == 0 ? RadioMarkSnap.AFF_HOSTILE : RadioMarkSnap.affOf(meta);
-        byte fn = meta == 0 ? RadioMarkSnap.FN_UNKNOWN : RadioMarkSnap.fnOf(meta);
-        byte src = meta == 0 ? RadioMarkSnap.SRC_WALKIE : RadioMarkSnap.srcOf(meta);
-        if (src == RadioMarkSnap.SRC_WALKIE && aff == RadioMarkSnap.AFF_HOSTILE && fn == RadioMarkSnap.FN_UNKNOWN) {
-            aff = RadioMarkSnap.AFF_HOSTILE;
-        }
+        byte aff = meta == 0 ? RadioMarkSnap.AFF_HOSTILE : RadioNetRules.affiliation(RadioMarkSnap.affOf(meta));
+        byte fn = meta == 0 ? RadioMarkSnap.FN_UNKNOWN : RadioNetRules.function(RadioMarkSnap.fnOf(meta));
+        // 准星标记不经激光校验，来源只能是对讲机。
+        byte src = RadioMarkSnap.SRC_WALKIE;
         return placeMark(player, radio, x, y, z, aff, fn, src, false);
     }
 
@@ -272,9 +278,9 @@ public final class RadioNetOps {
         if (!NetworkGuards.isFiniteVec(x, y, z)) return "§c落点无效";
         double max = 2100.0;
         if (player.position().distanceToSqr(x, y, z) > max * max) return "§c落点太远";
-        byte aff = RadioMarkSnap.affOf(meta);
-        byte fn = RadioMarkSnap.fnOf(meta);
-        byte src = RadioMarkSnap.srcOf(meta);
+        byte aff = RadioNetRules.affiliation(RadioMarkSnap.affOf(meta));
+        byte fn = RadioNetRules.function(RadioMarkSnap.fnOf(meta));
+        byte src = RadioNetRules.source(RadioMarkSnap.srcOf(meta));
         if (src == RadioMarkSnap.SRC_LASER) {
             net.minecraft.world.item.ItemStack lp = com.yourname.radaraddon.item.LaserPointerOps.held(player);
             if (lp == null || !com.yourname.radaraddon.item.LaserPointerOps.isOn(lp)) {
@@ -393,10 +399,9 @@ public final class RadioNetOps {
         }
         if (found == null) return "§e没有这个标记";
         if (!id.equals(found.owner)) return "§c只能改自己的标记";
-        found.affiliation = RadioMarkSnap.affOf(meta);
-        found.function = RadioMarkSnap.fnOf(meta);
-        byte src = RadioMarkSnap.srcOf(meta);
-        if (src != 0) found.source = src;
+        found.affiliation = RadioNetRules.affiliation(RadioMarkSnap.affOf(meta));
+        found.function = RadioNetRules.function(RadioMarkSnap.fnOf(meta));
+        found.source = RadioNetRules.patchedSource(found.source, RadioMarkSnap.srcOf(meta));
         data.setDirty();
         syncNearNet(sl, self.iff);
         sendSync(player, radio);
@@ -418,7 +423,12 @@ public final class RadioNetOps {
         String codes = ownMarkCodes(data, player.getUUID(), self.iff);
         if (codes.isEmpty()) return "§c先标记至少一个点";
         if (data.calls.size() >= RadioNetSavedData.MAX_CALLS) {
-            data.calls.remove(0);
+            int victim = RadioNetRules.evictIndex(data.calls);
+            if (victim < 0) return "§c收件箱已满（进行中的联合任务），稍后再呼叫";
+            if (!RadioNetRules.tryCallSlot(player.getUUID(), sl.getGameTime())) return "§e呼叫太快，稍等一秒";
+            data.calls.remove(victim);
+        } else if (!RadioNetRules.tryCallSlot(player.getUUID(), sl.getGameTime())) {
+            return "§e呼叫太快，稍等一秒";
         }
         RadioCallSnap c = new RadioCallSnap();
         c.id = data.nextCallId++;
@@ -461,8 +471,9 @@ public final class RadioNetOps {
         if (self == null || self.iff <= 0) return "§c先设置 IFF";
         RadioNetSavedData data = RadioNetSavedData.get(sl);
         data.prune(sl.getGameTime());
-        RadioCallSnap hit = findCall(data, self.iff, callId, radio, false);
+        RadioCallSnap hit = findCall(sl, data, self, callId, false);
         if (hit == null) return "§e没有待回复的呼叫";
+        if (!answerable(sl, self, hit)) return "§c这条呼叫不是发给本台的";
         String pid = phrase == null ? "" : phrase.trim();
         if ("say".equals(pid)) {
             ring(sl, hit.fromRadio);
@@ -490,8 +501,9 @@ public final class RadioNetOps {
         if (self == null || self.iff <= 0) return "§c先设置 IFF";
         RadioNetSavedData data = RadioNetSavedData.get(sl);
         data.prune(sl.getGameTime());
-        RadioCallSnap hit = findCall(data, self.iff, callId, radio, false);
+        RadioCallSnap hit = findCall(sl, data, self, callId, false);
         if (hit == null) return "§e没有待回读的呼叫";
+        if (!answerable(sl, self, hit)) return "§c这条呼叫不是发给本台的";
         if (hit.status == RadioCallSnap.ACKED) return "§e这份已经收到了";
         hit.status = RadioCallSnap.READBACK;
         hit.phase = RadioCallSnap.READBACK;
@@ -509,8 +521,9 @@ public final class RadioNetOps {
         if (self == null || self.iff <= 0) return "§c先设置 IFF";
         RadioNetSavedData data = RadioNetSavedData.get(sl);
         data.prune(sl.getGameTime());
-        RadioCallSnap hit = findCall(data, self.iff, callId, radio, true);
+        RadioCallSnap hit = findCall(sl, data, self, callId, true);
         if (hit == null) return "§e没有可写 MTO 的呼叫";
+        if (!answerable(sl, self, hit)) return "§c这条呼叫不是发给本台的";
         hit.mto = "MTO · 收到呼叫 · 待观察（无弹道）";
         if (hit.status == RadioCallSnap.PENDING) {
             hit.status = RadioCallSnap.READBACK;
@@ -632,26 +645,32 @@ public final class RadioNetOps {
         return hit[0];
     }
 
-    private static RadioCallSnap findCall(RadioNetSavedData data, int iff, int callId, BlockPos radio, boolean allowAcked) {
+    /**
+     * callId&gt;0：按编号取同网呼叫（是否可回由 {@link #answerable} 判）。
+     * callId=0（轮盘"收到"）：最新一条发给本台的，其次发给同船站点的；不再回落到同网任意呼叫。
+     */
+    @Nullable
+    private static RadioCallSnap findCall(ServerLevel sl, RadioNetSavedData data, RadioStationSnap self,
+                                          int callId, boolean allowAcked) {
         if (callId > 0) {
             for (RadioCallSnap c : data.calls) {
-                if (c.id == callId && c.iff == iff) return c;
+                if (c.id == callId && c.iff == self.iff) return c;
             }
             return null;
         }
-        RadioCallSnap hit = null;
-        RadioCallSnap fallback = null;
+        RadioCallSnap sameShip = null;
         for (int i = data.calls.size() - 1; i >= 0; i--) {
             RadioCallSnap c = data.calls.get(i);
-            if (c.iff != iff) continue;
+            if (c.iff != self.iff) continue;
             if (!allowAcked && c.status == RadioCallSnap.ACKED) continue;
-            if (radio.equals(c.toRadio)) {
-                hit = c;
-                break;
-            }
-            if (fallback == null) fallback = c;
+            if (self.pos.equals(c.toRadio) && RadioNetRules.canAnswer(c, self, null)) return c;
+            if (sameShip == null && RadioNetRules.canAnswer(c, self, RadioNetIndex.get(sl, c.toRadio))) sameShip = c;
         }
-        return hit != null ? hit : fallback;
+        return sameShip;
+    }
+
+    private static boolean answerable(ServerLevel sl, RadioStationSnap self, RadioCallSnap call) {
+        return RadioNetRules.canAnswer(call, self, RadioNetIndex.get(sl, call.toRadio));
     }
 
     private static boolean hasLaserMark(RadioNetSavedData data, UUID owner, int iff) {
@@ -700,12 +719,13 @@ public final class RadioNetOps {
         return -1;
     }
 
-    private static String sanitizePhrases(String csv) {
+    static String sanitizePhrases(String csv) {
         if (csv == null || csv.isBlank()) return "";
         StringBuilder b = new StringBuilder();
         for (String part : csv.split(",")) {
             String id = part.trim();
             if (RadioNetPhrases.byId(id) == null) continue;
+            if (RadioNetPhrases.containsId(b.toString(), id)) continue;
             if (b.length() > 0) b.append(',');
             b.append(id);
             if (b.length() > 200) break;
