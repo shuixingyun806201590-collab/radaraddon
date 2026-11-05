@@ -4,13 +4,18 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
 import java.util.UUID;
 
 /** 一架队友机的出勤记录（PL-014 R6）。只在内存（重启时 TAOV 收回所有 AI，退款靠 {@link AirSupportLedger}）。顶层类。 */
 public final class AirSupportSortie {
-    public static final int SPAWNING = 0, LOITER = 1, GONE = 2;
+    public static final int SPAWNING = 0, LOITER = 1, GONE = 2, RTB = 3;
+    /** 探针里程碑（按发生顺序记 tick）。 */
+    public static final List<String> MILESTONES = List.of("生成", "接管", "到达盘旋", "发现目标", "开火", "完成呼叫", "返航", "消失");
 
     public final long id;
+    /** 驾驶员：0 对地攻击、1 战术空战、2 攻击直升机（AirSupportCatalog.DRIVERS）。 */
+    public final int driver;
     public final UUID owner;
     public final String ownerName;
     public final ResourceKey<Level> dim;
@@ -26,10 +31,24 @@ public final class AirSupportSortie {
     public UUID lastCaller;
     /** 已打完至少一轮（重启退款用）。 */
     public boolean used;
+    /** 探针：每个里程碑首次发生的 tick（-1 = 还没有）。 */
+    public final long[] reached = new long[MILESTONES.size()];
+    /** 最近一条结束原因（探针）。 */
+    public String endWhy = "";
+    /** 自检（selftest）出勤：不收费，结束时报告里程碑。 */
+    public boolean selftest;
+    public final java.util.List<Long> selftestTargets = new java.util.ArrayList<>();
 
     public AirSupportSortie(long id, UUID owner, String ownerName, ResourceKey<Level> dim, int iff, String blueprint, String key,
                             String team, Vec3 anchor, int cost, long startTick, long untilTick) {
+        this(id, 0, owner, ownerName, dim, iff, blueprint, key, team, anchor, cost, startTick, untilTick);
+    }
+
+    public AirSupportSortie(long id, int driver, UUID owner, String ownerName, ResourceKey<Level> dim, int iff, String blueprint, String key,
+                            String team, Vec3 anchor, int cost, long startTick, long untilTick) {
         this.id = id;
+        this.driver = driver;
+        java.util.Arrays.fill(reached, -1L);
         this.owner = owner;
         this.ownerName = ownerName == null ? "" : ownerName;
         this.dim = dim;
@@ -50,14 +69,21 @@ public final class AirSupportSortie {
         return (int) (cost * left / total);
     }
 
-    /**
-     * 下线退款（用户 11-05 采纳的改法）：剩余时间比例与剩余轮次比例取小，向下取整——先把呼叫/自主轮次用完再下线退不到券。
-     */
-    public int logoutRefund(long now, int passesLeft, int passesTotal) {
-        int byTime = proRata(now);
-        if (passesTotal <= 0) return byTime;
-        int left = Math.max(0, Math.min(passesTotal, passesLeft));
-        return Math.min(byTime, cost * left / passesTotal);
+    /** 记一个里程碑（只记第一次）；返回是否新记。 */
+    public boolean reach(int milestone, long now) {
+        if (milestone < 0 || milestone >= reached.length || reached[milestone] >= 0) return false;
+        reached[milestone] = now;
+        return true;
+    }
+
+    /** 探针一行：每个里程碑距生成的秒数（未到为 ✗）。 */
+    public String milestones() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < reached.length; i++) {
+            if (b.length() > 0) b.append(' ');
+            b.append(MILESTONES.get(i)).append(reached[i] < 0 ? "✗" : "✓" + Math.round((reached[i] - startTick) / 20.0) + "s");
+        }
+        return b.toString();
     }
 
     public String label() {

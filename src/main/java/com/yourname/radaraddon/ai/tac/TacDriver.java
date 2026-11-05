@@ -29,6 +29,8 @@ public final class TacDriver {
 	static final long SCAN = 40;
 	private static final Map<Long, TacPilot> PILOTS = new HashMap<>();
 	private static final Map<Long, String> WORLD = new HashMap<>();
+	/** PL-014 R6: player-summoned friendly fighters (GaSupport); the scan leaves them alone. */
+	private static final java.util.Set<Long> SUPPORT = new java.util.HashSet<>();
 
 	private TacDriver() {
 	}
@@ -37,7 +39,7 @@ public final class TacDriver {
 	public static void onLevelTick(TickEvent.LevelTickEvent e) {
 		if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel l)) return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
-		if (!TacRoster.anyWanted() && PILOTS.isEmpty()) return;
+		if (!TacRoster.anyWanted() && PILOTS.isEmpty() && SUPPORT.isEmpty()) return;
 		String world = TaovAirFlightBridge.worldKey(l);
 		if (l.getGameTime() % SCAN == 0) enrol(l, world);
 		for (Iterator<Map.Entry<Long, TacPilot>> it = PILOTS.entrySet().iterator(); it.hasNext(); ) {
@@ -50,9 +52,13 @@ public final class TacDriver {
 				TacRoster.activate(sid, false);
 				WORLD.remove(sid);
 				it.remove();
+				SUPPORT.remove(sid);
 				continue;
 			}
-			row.getValue().tick(l, ship);
+			TacPilot p = row.getValue();
+			if (p.support != null) p.support.beforeTac(p, l.getGameTime());
+			p.tick(l, ship);
+			if (p.support != null) p.support.afterTac(p, l.getGameTime());
 		}
 	}
 
@@ -78,6 +84,7 @@ public final class TacDriver {
 		for (Object ship : VS2ReflectionHelper.getAllShips(l)) {
 			long sid = VS2ReflectionHelper.getShipId(ship);
 			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l)) continue;
+			if (SUPPORT.contains(sid)) continue; // PL-014 R6: player support fighters are flown by TacDriver.support only
 			boolean want = TacRoster.named(sid) || TacRoster.listed(AiInfoName.of(ship));
 			boolean have = PILOTS.containsKey(sid);
 			if (want && !have && refusal(l, ship, sid) == null) {
@@ -96,6 +103,45 @@ public final class TacDriver {
 		if (p != null) p.release(l, ship, why);
 		WORLD.remove(sid);
 		TacRoster.activate(sid, false);
+	}
+
+	/** PL-014 R6: a fighter TAOV just built for a player: keep the scan off it until {@link #support} takes it. */
+	public static void reserveSupport(long sid) {
+		if (sid > 0L && !PILOTS.containsKey(sid)) SUPPORT.add(sid);
+	}
+
+	/** PL-014 R6: fly a player-summoned friendly fighter: CAP over {@code anchor}, targets from GaSupport.tacTarget only. Null = flying. */
+	public static String support(ServerLevel l, long sid, net.minecraft.world.phys.Vec3 anchor) {
+		if (anchor == null || !Double.isFinite(anchor.x) || !Double.isFinite(anchor.z)) return "盘旋中心无效";
+		Object ship = VsPhysics.shipById(l, sid);
+		if (PILOTS.containsKey(sid)) return SUPPORT.contains(sid) ? null : "已由战术 AI 名单接管";
+		String no = refusal(l, ship, sid);
+		if (no != null) return no;
+		TacPilot p = new TacPilot(sid);
+		p.support = new GaSupport(sid, GaSupport.TAC, anchor);
+		PILOTS.put(sid, p);
+		WORLD.put(sid, TaovAirFlightBridge.worldKey(l));
+		SUPPORT.add(sid);
+		TacRoster.activate(sid, true);
+		GaSupport.kick(l, ship, 48);
+		RadarAddonMod.LOGGER.info("Tactical AI flies player support fighter {}", sid);
+		return null;
+	}
+
+	public static GaSupport supportOf(long sid) {
+		TacPilot p = SUPPORT.contains(sid) ? PILOTS.get(sid) : null;
+		return p == null ? null : p.support;
+	}
+
+	/** PL-014 R6: fly to {@code point} and engage enemy aircraft there. Null = accepted. */
+	public static String supportStrike(ServerLevel l, long sid, net.minecraft.world.phys.Vec3 point) {
+		GaSupport s = supportOf(sid);
+		return s == null ? "不是盘旋中的队友机" : s.callStation(point, l.getGameTime());
+	}
+
+	public static void endSupport(ServerLevel l, long sid, String why) {
+		if (!SUPPORT.remove(sid)) return;
+		drop(l, sid, VsPhysics.shipById(l, sid), why);
 	}
 
 	/** /radar_ai tac on: name the hull and start now; returns the refusal (the name is kept for when it becomes eligible) or null. */
@@ -123,6 +169,7 @@ public final class TacDriver {
 	public static void onStop(ServerStoppingEvent e) {
 		PILOTS.clear();
 		WORLD.clear();
+		SUPPORT.clear();
 		TacRoster.clear();
 	}
 }

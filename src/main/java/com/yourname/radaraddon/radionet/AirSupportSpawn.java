@@ -51,10 +51,16 @@ public final class AirSupportSpawn {
 
     /** 在 {@code pos} 生成蓝图 {@code key}，队伍 {@code team}、友好；{@code out[0]} 得船号。成功返回 null，否则原因。 */
     static String spawn(ServerLevel l, String key, Vec3 pos, String team, long[] out) {
+        return spawn(l, key, pos, team, true, out);
+    }
+
+    /** {@code friendly=false} 只给自检刷敌方靶机用。 */
+    static String spawn(ServerLevel l, String key, Vec3 pos, String team, boolean friendly, long[] out) {
         AIVehicleUnit template = CampaignBodies.find(key);
         if (template == null || TaovAiBridge.schematicMissing(template.namespace + "-" + template.name)) return "TAOV 没有蓝图 " + key;
         if (!TaovAiBridge.ensurePoolSlot(l)) return "TAOV AI 池没有空位";
         AIVehicleBlackboard bb = info(template, team);
+        bb.isFriendly = friendly;
         AISpawnResult r = TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, l, bb);
         if (r == null || r.status != AISpawnResult.Status.SUCCESS || r.id <= 0) {
             if (r != null && r.id > 0) {

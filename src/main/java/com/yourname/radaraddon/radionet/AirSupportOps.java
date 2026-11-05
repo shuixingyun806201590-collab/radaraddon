@@ -1,9 +1,9 @@
 package com.yourname.radaraddon.radionet;
 
 import com.yourname.radaraddon.IffRegistry;
-import com.yourname.radaraddon.ai.tac.GaDriver;
-import com.yourname.radaraddon.ai.tac.GaRoster;
+import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.tac.GaSupport;
+import com.yourname.radaraddon.ai.tac.SupportDrivers;
 import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
 import com.yourname.radaraddon.network.NetworkGuards;
@@ -28,26 +28,31 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * 召唤友方 AI 队友机（PL-014 R6，用户 11-05 E1–E8）：真 VS 实体 + jar 内 TAOV 蓝图，交给对地攻击 AI（{@link GaDriver#support}）飞，
- * 绕召唤点盘旋；本网新鲜敌对标记 600 m 内的敌方 AI 自己打；同网电台站点在地图上选标记"呼叫打击"→进场一轮再回盘旋。
- * 付费照米露：先扣券后生成，生成失败当场退；召唤者下线按剩余时间比例退；重启由 {@link AirSupportLedger} 处理。
+ * 召唤友方 AI 队友机（PL-014 R6，用户 11-05）：真 VS 实体 + jar 内 TAOV 蓝图，四种机型分给三种驾驶员（{@link SupportDrivers}）：
+ * jh17 / noxes-jdam 对地攻击，noxes-FOX2 制空，rseji-AGM 直升机。绕召唤点盘旋；本网新鲜敌对标记附近的敌方 AI 自己打；
+ * 同网电台站点在地图上选标记"队友机打击"。弹药不限，只有油量：{@link #LOITER_TICKS} 到了先返航飞远（{@code GaSupport.rtb}）再删船。
+ * 付费照米露：先扣券后生成，生成/接管失败当场全额退；召唤者下线按剩余油量（时间）比例退；重启由 {@link AirSupportLedger} 处理。
+ * 探针：每架记里程碑（生成→接管→到达盘旋→发现目标→开火→完成呼叫→返航→消失），{@code /radar_support probe} 与日志 [R6] 行可查；
+ * {@code /radar_support selftest <机型> <iff>} 免费召唤并刷一个敌方靶机、标敌对标记、到位后自动呼叫，结束时报告每个里程碑是否通过。
  * 服务器线程。顶层类。
  */
 public final class AirSupportOps {
 
-    /** E1：可召唤的蓝图（AI_INFO 名）；不开放 jh17-nuke。 */
     public static final List<String> BLUEPRINTS = AirSupportCatalog.BLUEPRINTS;
-    /** E2。 */
     public static final int COST = AirSupportCatalog.COST, PER_PLAYER = 1, PER_NET = 2;
-    public static final long LOITER_TICKS = 8L * 60L * 20L;
-    /** E8：召唤点地面以上。 */
+    /** 油量：8 分钟（自检 3 分钟）。 */
+    public static final long LOITER_TICKS = 8L * 60L * 20L, SELFTEST_TICKS = 3L * 60L * 20L;
+    /** 召唤点地面以上（E8）。 */
     public static final double SPAWN_UP = 300, MAX_RANGE = 2100;
     /** TAOV 给了船号但船迟迟不出现 / 接管不上的时限。 */
     public static final long ACK_TICKS = 200L;
     public static final long MAINT_EVERY = 20L;
+    /** 到达盘旋：离盘旋中心不超过这些米（对地/制空 700 m 圈、直升机 300 m 圈，各留余量）。 */
+    static final double[] ORBIT_OK = {1100, 1100, 500};
 
     private static final Map<Long, AirSupportSortie> SORTIES = new LinkedHashMap<>();
     private static long nextLocal = 1;
+    private static String lastRefusal = "", lastPickWhy = "";
 
     private AirSupportOps() {}
 
@@ -82,28 +87,33 @@ public final class AirSupportOps {
         return summonAs(player, self.iff, blueprint, point, true);
     }
 
-    /** 核心：{@code pay=false} 只给 OP 验证命令用。 */
+    /** 核心：{@code pay=false} 只给 OP 验证命令 / 自检用。 */
     public static String summonAs(ServerPlayer player, int iff, int blueprint, Vec3 point, boolean pay) {
-        if (player == null || !(player.level() instanceof ServerLevel l) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return "§c召唤失败";
-        if (iff <= 0) return "§c先设置 IFF";
-        if (blueprint < 0 || blueprint >= BLUEPRINTS.size()) return "§c没有这种队友机";
-        if (point == null || !NetworkGuards.isFiniteVec(point)) return "§c召唤点无效";
-        if (player.position().distanceToSqr(point.x, player.position().y, point.z) > MAX_RANGE * MAX_RANGE) return "§c召唤点太远（2100 格内）";
-        if (ownedBy(player.getUUID()) != null) return "§e你已有一架队友机（每人同时 " + PER_PLAYER + " 架）";
-        if (activeOnNet(l.dimension(), iff) >= PER_NET) return "§e本网已有 " + PER_NET + " 架队友机";
+        AirSupportSortie s = summonSortie(player, iff, blueprint, point, pay, LOITER_TICKS);
+        return s == null ? lastRefusal : "§a队友机 " + s.label() + " 起飞，在 (" + Math.round(point.x) + ", " + Math.round(point.z)
+                + ") 上空盘旋，油量 " + (s.untilTick - s.startTick) / 1200 + " 分钟" + (s.cost > 0 ? "，已扣 " + s.cost + " 券" : "");
+    }
+
+    @Nullable
+    private static AirSupportSortie summonSortie(ServerPlayer player, int iff, int blueprint, Vec3 point, boolean pay, long fuel) {
+        lastRefusal = refuse(player, iff, blueprint, point);
+        if (lastRefusal != null) return null;
+        ServerLevel l = (ServerLevel) player.level();
         String name = BLUEPRINTS.get(blueprint);
         String key = "default:" + name;
-        if (!AirSupportSpawn.available(key)) return "§c服务器没有蓝图 " + key;
-        if (!AirSupportSpawn.chunksReady(l, point)) return "§c召唤点区块没加载，靠近一点再召唤";
-        double ground = GaDriver.groundAt(l, point.x, point.z);
+        int driver = AirSupportCatalog.DRIVERS.get(blueprint);
+        double ground = SupportDrivers.groundAt(l, point.x, point.z);
         Vec3 at = new Vec3(point.x, Math.max(ground, l.getSeaLevel()) + SPAWN_UP, point.z);
-        if (!AirSupportSpawn.clear(l, at)) return "§c召唤点上空不空，换个地方";
+        if (!AirSupportSpawn.clear(l, at)) {
+            lastRefusal = "§c召唤点上空不空，换个地方";
+            return null;
+        }
         int cost = pay ? COST : 0;
         if (pay) {
-            if (!ChequeCurrency.itemsPresent()) return "§c未安装绿宝石券（taov_core:emerald_cheque）";
+            if (!ChequeCurrency.itemsPresent()) { lastRefusal = "§c未安装绿宝石券（taov_core:emerald_cheque）"; return null; }
             int have = ChequeCurrency.balanceInInventory(player.getInventory());
-            if (have < cost) return "§c券不够（队友机 " + cost + "，现有 " + have + "）";
-            if (!ChequeCurrency.tryTake(player, cost)) return "§c扣券失败";
+            if (have < cost) { lastRefusal = "§c券不够（队友机 " + cost + "，现有 " + have + "）"; return null; }
+            if (!ChequeCurrency.tryTake(player, cost)) { lastRefusal = "§c扣券失败"; return null; }
         }
         AirSupportLedger ledger = ledger(l.getServer());
         long id = ledger == null ? nextLocal++ : ledger.take(player.getUUID(), cost);
@@ -114,21 +124,37 @@ public final class AirSupportOps {
         if (err != null) {
             if (ledger != null) ledger.settle(id);
             if (cost > 0) ChequeCurrency.giveChequePoints(player, cost);
-            return "§c队友机没能起飞：" + err + (cost > 0 ? "，已退 " + cost + " 券" : "");
+            lastRefusal = "§c队友机没能起飞：" + err + (cost > 0 ? "，已退 " + cost + " 券" : "");
+            return null;
         }
         long now = l.getGameTime();
-        AirSupportSortie s = new AirSupportSortie(id, player.getUUID(), player.getGameProfile().getName(), l.dimension(), iff, name, key, team,
-                point, cost, now, now + LOITER_TICKS);
+        AirSupportSortie s = new AirSupportSortie(id, driver, player.getUUID(), player.getGameProfile().getName(), l.dimension(), iff, name, key,
+                team, point, cost, now, now + fuel);
         s.shipId = out[0];
         SORTIES.put(id, s);
-        GaDriver.reserveSupport(s.shipId);
+        SupportDrivers.reserve(driver, s.shipId);
         AirSupportHulls.add(s.shipId);
         IffRegistry.setTransient(l, s.shipId, iff);
-        return "§a队友机 " + s.label() + " 起飞，在 (" + Math.round(point.x) + ", " + Math.round(point.z) + ") 上空盘旋 8 分钟"
-                + (cost > 0 ? "，已扣 " + cost + " 券" : "");
+        mark(s, 0, now);
+        return s;
     }
 
-    /** 电台入口：同网站点在地图上选一个标记，呼叫盘旋中的队友机打一轮。 */
+    @Nullable
+    private static String refuse(ServerPlayer player, int iff, int blueprint, Vec3 point) {
+        if (player == null || !(player.level() instanceof ServerLevel l) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return "§c召唤失败";
+        if (iff <= 0) return "§c先设置 IFF";
+        if (blueprint < 0 || blueprint >= BLUEPRINTS.size()) return "§c没有这种队友机";
+        if (point == null || !NetworkGuards.isFiniteVec(point)) return "§c召唤点无效";
+        if (player.position().distanceToSqr(point.x, player.position().y, point.z) > MAX_RANGE * MAX_RANGE) return "§c召唤点太远（2100 格内）";
+        if (ownedBy(player.getUUID()) != null) return "§e你已有一架队友机（每人同时 " + PER_PLAYER + " 架）";
+        if (activeOnNet(l.dimension(), iff) >= PER_NET) return "§e本网已有 " + PER_NET + " 架队友机";
+        String key = "default:" + BLUEPRINTS.get(blueprint);
+        if (!AirSupportSpawn.available(key)) return "§c服务器没有蓝图 " + key;
+        if (!AirSupportSpawn.chunksReady(l, point)) return "§c召唤点区块没加载，靠近一点再召唤";
+        return null;
+    }
+
+    /** 电台入口：同网站点在地图上选一个标记，呼叫队友机去打。 */
     public static String strike(ServerPlayer player, BlockPos radio, int markCode) {
         if (player == null) return "§c呼叫失败";
         if (radio == null || BlockPos.ZERO.equals(radio)) {
@@ -150,45 +176,106 @@ public final class AirSupportOps {
         return strikeAt(player, self.iff, new Vec3(mark.x, mark.y, mark.z));
     }
 
-    /** 核心：挑本网一架能接的队友机（优先呼叫者自己的，否则离打击点最近的）下一轮打 {@code point}。 */
+    /** 核心：挑本网一架能接的队友机（优先呼叫者自己的，否则离打击点最近的）去打 {@code point}。 */
     public static String strikeAt(ServerPlayer player, int iff, Vec3 point) {
         if (player == null || !(player.level() instanceof ServerLevel l)) return "§c呼叫失败";
         if (point == null || !NetworkGuards.isFiniteVec(point)) return "§c打击点无效";
+        AirSupportSortie pick = pickFor(l, iff, player.getUUID(), point);
+        if (pick == null) return lastPickWhy;
+        String no = SupportDrivers.strike(l, pick.driver, pick.shipId, point);
+        if (no != null) return "§c" + no;
+        pick.lastCaller = player.getUUID();
+        return "§a" + pick.label() + " 收到，" + (pick.driver == 0 ? "下一轮进场打 (" : "前往 (") + Math.round(point.x) + ", " + Math.round(point.z) + ")";
+    }
+
+    @Nullable
+    private static AirSupportSortie pickFor(ServerLevel l, int iff, UUID caller, Vec3 point) {
         AirSupportSortie pick = null;
         double best = Double.MAX_VALUE;
-        String why = "§e本网没有盘旋中的队友机";
+        lastPickWhy = "§e本网没有盘旋中的队友机";
         for (AirSupportSortie s : SORTIES.values()) {
             if (s.iff != iff || s.state != AirSupportSortie.LOITER || !s.dim.equals(l.dimension())) continue;
-            GaSupport g = GaDriver.supportOf(s.shipId);
+            GaSupport g = SupportDrivers.supportOf(s.driver, s.shipId);
             if (g == null) continue;
             if (!g.canStrike()) {
-                why = g.striking() ? "§e队友机正在执行上一次呼叫" : "§e队友机的呼叫打击次数已用完";
+                lastPickWhy = g.returning() ? "§e队友机油量见底，正在返航" : "§e队友机正在执行上一次呼叫";
                 continue;
             }
-            double d = s.owner.equals(player.getUUID()) ? -1 : s.anchor.distanceToSqr(point);
+            double d = s.owner.equals(caller) ? -1 : s.anchor.distanceToSqr(point);
             if (d < best) {
                 best = d;
                 pick = s;
             }
         }
-        if (pick == null) return why;
-        String no = GaDriver.supportStrike(l, pick.shipId, point);
-        if (no != null) return "§c" + no;
-        pick.lastCaller = player.getUUID();
-        return "§a" + pick.label() + " 收到，下一轮进场打 (" + Math.round(point.x) + ", " + Math.round(point.z) + ")";
+        return pick;
     }
 
-    /** 召唤者主动解散（不退券；E6 只对下线/重启退）。 */
+    /** 召唤者主动解散（不退券）。 */
     public static String dismiss(ServerPlayer player) {
         AirSupportSortie s = player == null ? null : ownedBy(player.getUUID());
         if (s == null) return "§e你没有队友机";
         end(player.getServer(), s, "召唤者解散", 0);
-        return "§a" + s.label() + " 已解散返航";
+        return "§a" + s.label() + " 已解散";
+    }
+
+    // ------------------------------------------------------------------ self test (probe)
+
+    /**
+     * 自检（OP，免费）：在玩家前方 60 m 召唤第 {@code type} 种队友机（油量 3 分钟），再往前 100 m 刷一个敌方靶机（对地 / 直升机：T72，
+     * 制空：noxes），在靶机处标本网敌对标记；队友机到位后自动呼叫一次。结束时报告里程碑 PASS / FAIL。
+     */
+    public static String selftest(ServerPlayer player, int type, int iff) {
+        if (player == null || !(player.level() instanceof ServerLevel l)) return "§c自检失败";
+        Vec3 look = player.getLookAngle();
+        Vec3 flat = new Vec3(look.x, 0, look.z);
+        flat = flat.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : flat.normalize();
+        Vec3 point = player.position().add(flat.scale(60)); // 召唤点与靶机都要在已加载区块里（默认视距约 160 格）
+        AirSupportSortie s = summonSortie(player, iff, type, point, false, SELFTEST_TICKS);
+        if (s == null) return "§c自检召唤失败：" + lastRefusal;
+        s.selftest = true;
+        boolean air = s.driver == GaSupport.TAC;
+        Vec3 side = new Vec3(-flat.z, 0, flat.x);
+        Vec3 at = point.add(flat.scale(100)).add(side.scale(30));
+        double ground = SupportDrivers.groundAt(l, at.x, at.z);
+        Vec3 enemyAt = new Vec3(at.x, air ? Math.max(ground, l.getSeaLevel()) + 250 : ground + 4, at.z);
+        String enemyKey = air ? "default:noxes" : "default:T72";
+        long[] out = new long[1];
+        String err = !AirSupportSpawn.available(enemyKey) ? "没有蓝图 " + enemyKey
+                : !AirSupportSpawn.chunksReady(l, enemyAt) ? "靶机位置区块没加载"
+                : AirSupportSpawn.spawn(l, enemyKey, enemyAt, "radar_selftest_enemy", false, out);
+        if (err != null) {
+            end(l.getServer(), s, "自检靶机没能刷出：" + err, 0);
+            return "§c自检靶机没能刷出：" + err;
+        }
+        s.selftestTargets.add(out[0]);
+        hostileMark(l, player, iff, enemyAt);
+        return "§a自检 " + s.label() + "：队友机 船" + s.shipId + "，靶机 " + enemyKey + " 船" + out[0] + "，油量 3 分钟；/radar_support probe 看进度";
+    }
+
+    private static void hostileMark(ServerLevel l, ServerPlayer player, int iff, Vec3 at) {
+        RadioNetSavedData d = RadioNetSavedData.get(l);
+        boolean[] used = new boolean[100];
+        for (RadioMarkSnap m : d.marks) if (m.iff == iff && m.code >= 11 && m.code <= 99) used[m.code] = true;
+        int code = -1;
+        for (int c = 99; c >= 11; c--) if (!used[c]) { code = c; break; }
+        if (code < 0) return;
+        RadioMarkSnap m = new RadioMarkSnap();
+        m.owner = player.getUUID();
+        m.ownerName = player.getGameProfile().getName();
+        m.iff = iff;
+        m.code = code;
+        m.x = at.x;
+        m.y = at.y;
+        m.z = at.z;
+        m.createdTick = l.getGameTime();
+        m.affiliation = RadioMarkSnap.AFF_HOSTILE;
+        d.marks.add(m);
+        d.setDirty();
     }
 
     // ------------------------------------------------------------------ lifecycle
 
-    /** 每 {@link #MAINT_EVERY} tick：接管、刷新交战区与排除表、保持身份、回报、到期/用完/坠毁结算。 */
+    /** 每 {@link #MAINT_EVERY} tick：接管、刷新交战区与排除表、保持身份、回报、探针里程碑、油尽返航、飞远删船、坠毁结算。 */
     public static void tick(MinecraftServer server) {
         if (server == null || SORTIES.isEmpty()) return;
         Set<Long> hulls = new HashSet<>();
@@ -203,18 +290,20 @@ public final class AirSupportOps {
             long now = l.getGameTime();
             Object ship = VsPhysics.shipById(l, s.shipId);
             if (s.state == AirSupportSortie.SPAWNING) {
-                String no = ship == null ? "等待 TAOV 生成" : GaDriver.support(l, s.shipId, GaRoster.loadout(s.blueprint), s.anchor);
+                String no = ship == null ? "等待 TAOV 生成" : SupportDrivers.support(l, s.driver, s.shipId, s.blueprint, s.anchor);
                 if (no == null) {
                     s.state = AirSupportSortie.LOITER;
+                    mark(s, 1, now);
                     tell(server, s.owner, "§a队友机 " + s.label() + " 就位，开始盘旋");
                 } else if (now - s.startTick > ACK_TICKS) {
                     end(server, s, "没能接管：" + no, s.cost);
                 }
                 continue;
             }
-            GaSupport g = GaDriver.supportOf(s.shipId);
+            GaSupport g = SupportDrivers.supportOf(s.driver, s.shipId);
+            Vec3 pos = ship == null ? null : VsPhysics.worldPos(ship);
             if (ship == null || g == null) {
-                end(server, s, "队友机被击落或被收回", 0);
+                end(server, s, s.state == AirSupportSortie.RTB ? "返航途中失去联系" : "队友机被击落或被收回", 0);
                 continue;
             }
             g.pvp = pvp;
@@ -222,31 +311,55 @@ public final class AirSupportOps {
             g.zones = zones(l, s.iff);
             IffRegistry.setTransient(l, s.shipId, s.iff);
             AirSupportSpawn.keepInfo(ship, s.key, s.team);
+            probe(s, g, now);
             String report = g.takeReport();
             if (report != null) {
                 tell(server, s.owner, "§b" + s.label() + "：" + report);
                 if (s.lastCaller != null && !s.lastCaller.equals(s.owner)) tell(server, s.lastCaller, "§b" + s.label() + "：" + report);
             }
-            if (!s.used && g.callPasses() + g.autoPasses() > 0) {
+            if (!s.used && (g.calls() > 0 || g.shots > 0)) {
                 s.used = true;
                 AirSupportLedger ledger = ledger(server);
                 if (ledger != null) ledger.markUsed(s.id);
             }
-            if (now >= s.untilTick) end(server, s, "盘旋时间到", 0);
-            else if (g.spent()) end(server, s, "弹药与轮次用完", 0);
+            if (s.selftest && s.state == AirSupportSortie.LOITER && s.reached[2] >= 0 && s.lastCaller == null && !s.selftestTargets.isEmpty()) {
+                Object enemy = VsPhysics.shipById(l, s.selftestTargets.get(0));
+                Vec3 ep = enemy == null ? null : VsPhysics.worldPos(enemy);
+                if (ep != null && SupportDrivers.strike(l, s.driver, s.shipId, ep) == null) s.lastCaller = s.owner;
+            }
+            if (s.state == AirSupportSortie.LOITER && now >= s.untilTick) {
+                g.rtb(pos, now);
+                s.state = AirSupportSortie.RTB;
+                mark(s, 6, now);
+            } else if (s.state == AirSupportSortie.RTB && g.gone(pos, now)) {
+                mark(s, 7, now);
+                end(server, s, "返航离场", 0);
+            }
         }
     }
 
-    /** E6（11-05 修订）：召唤者下线 → 队友机消失，按剩余时间与剩余轮次两者比例取小退券。 */
+    /** 里程碑：到达盘旋（离盘旋中心够近）、发现目标、开火、完成呼叫。 */
+    static void probe(AirSupportSortie s, GaSupport g, long now) {
+        if (g.centreDist >= 0 && g.centreDist <= ORBIT_OK[Math.max(0, Math.min(2, s.driver))]) mark(s, 2, now);
+        if (g.hadTarget) mark(s, 3, now);
+        if (g.shots > 0) mark(s, 4, now);
+        if (g.calls() > 0) mark(s, 5, now);
+    }
+
+    private static void mark(AirSupportSortie s, int milestone, long now) {
+        if (s.reach(milestone, now)) {
+            RadarAddonMod.LOGGER.info("[R6] {} ship {} {} at {}s", s.label(), s.shipId, AirSupportSortie.MILESTONES.get(milestone),
+                    Math.round((now - s.startTick) / 20.0));
+        }
+    }
+
+    /** E6（11-05 修订）：召唤者下线 → 队友机消失，按剩余油量（时间）比例退券；返航中下线不退。 */
     public static void logout(ServerPlayer player) {
         AirSupportSortie s = player == null ? null : ownedBy(player.getUUID());
         if (s == null) return;
         ServerLevel l = player.getServer() == null ? null : player.getServer().getLevel(s.dim);
         long now = l == null ? s.startTick : l.getGameTime();
-        GaSupport g = GaDriver.supportOf(s.shipId);
-        int total = GaSupport.CALL_PASSES + GaSupport.AUTO_PASSES;
-        int left = g == null ? total : (GaSupport.CALL_PASSES - g.callPasses()) + (GaSupport.AUTO_PASSES - g.autoPasses());
-        int refund = s.state == AirSupportSortie.SPAWNING ? s.cost : s.logoutRefund(now, left, total);
+        int refund = s.state == AirSupportSortie.SPAWNING ? s.cost : s.state == AirSupportSortie.RTB ? 0 : s.proRata(now);
         end(player.getServer(), s, "召唤者下线", refund, player);
     }
 
@@ -278,24 +391,37 @@ public final class AirSupportOps {
         end(server, s, why, refund, null);
     }
 
-    /** 结算一架：放手、删船、清 IFF；账只结一次，退款只发一次。 */
+    /** 结算一架：放手、删船、清 IFF；账只结一次，退款只发一次；自检报告里程碑并清掉靶机。 */
     static void end(MinecraftServer server, AirSupportSortie s, String why, int refund, @Nullable ServerPlayer online) {
         if (s == null || s.state == AirSupportSortie.GONE) return;
         s.state = AirSupportSortie.GONE;
+        s.endWhy = why;
         SORTIES.remove(s.id);
-        ServerLevel l = server == null ? null : server.getLevel(s.dim);
         AirSupportHulls.remove(s.shipId);
+        ServerLevel l = server == null ? null : server.getLevel(s.dim);
         if (l != null && s.shipId > 0) {
-            GaDriver.endSupport(l, s.shipId, why);
+            SupportDrivers.end(l, s.driver, s.shipId, why);
             TaovAiBridge.purge(l, s.shipId);
             IffRegistry.setTransient(l, s.shipId, 0);
+            for (long t : s.selftestTargets) TaovAiBridge.purge(l, t);
         }
         AirSupportLedger ledger = ledger(server);
         boolean first = ledger == null || ledger.settle(s.id);
         ServerPlayer owner = online != null ? online : server == null ? null : server.getPlayerList().getPlayer(s.owner);
         if (first && refund > 0 && owner != null) ChequeCurrency.giveChequePoints(owner, Math.min(refund, s.cost));
-        if (owner != null) owner.displayClientMessage(Component.literal("§e队友机 " + s.label() + " 返航：" + why
-                + (first && refund > 0 ? "，退回 " + Math.min(refund, s.cost) + " 券" : "")), false);
+        if (owner != null) {
+            owner.displayClientMessage(Component.literal("§e队友机 " + s.label() + " 结束：" + why
+                    + (first && refund > 0 ? "，退回 " + Math.min(refund, s.cost) + " 券" : "")), false);
+            if (s.selftest) owner.displayClientMessage(Component.literal(selftestVerdict(s)), false);
+        }
+        RadarAddonMod.LOGGER.info("[R6] {} ship {} ended: {} | {}", s.label(), s.shipId, why, s.milestones());
+    }
+
+    /** 自检结论：生成、接管、到达盘旋、发现目标、开火、完成呼叫都到了才算通过（返航/消失看是否等到了油尽）。 */
+    static String selftestVerdict(AirSupportSortie s) {
+        List<String> miss = new ArrayList<>();
+        for (int i = 0; i <= 5; i++) if (s.reached[i] < 0) miss.add(AirSupportSortie.MILESTONES.get(i));
+        return (miss.isEmpty() ? "§a自检 PASS " : "§c自检 FAIL（缺：" + String.join("、", miss) + "）") + s.label() + " · " + s.milestones();
     }
 
     /** 本网新鲜（未过期）敌对标记的位置。 */
@@ -318,15 +444,24 @@ public final class AirSupportOps {
         return ow == null ? null : AirSupportLedger.get(ow);
     }
 
-    public static String status(UUID viewer) {
+    /** {@code /radar_support status|probe}：每架一行；probe 再加里程碑与当前模式 / 目标 / 离盘旋中心距离 / 累计开火。 */
+    public static String status(@Nullable MinecraftServer server, boolean probe) {
         StringBuilder b = new StringBuilder();
         for (AirSupportSortie s : SORTIES.values()) {
-            GaSupport g = GaDriver.supportOf(s.shipId);
+            GaSupport g = SupportDrivers.supportOf(s.driver, s.shipId);
+            ServerLevel l = server == null ? null : server.getLevel(s.dim);
+            long left = l == null ? -1 : Math.max(0, s.untilTick - l.getGameTime()) / 20;
             b.append(s.label()).append(" 船").append(s.shipId).append(" 网").append(String.format(Locale.ROOT, "%04d", s.iff))
-                    .append(" 主").append(s.ownerName).append(s.state == AirSupportSortie.SPAWNING ? " 生成中" : " 盘旋")
-                    .append(g == null ? "" : " 呼叫" + g.callPasses() + "/" + GaSupport.CALL_PASSES + " 自主" + g.autoPasses() + "/" + GaSupport.AUTO_PASSES
-                            + (g.striking() ? " 执行呼叫中" : ""))
-                    .append('\n');
+                    .append(" 主").append(s.ownerName)
+                    .append(s.state == AirSupportSortie.SPAWNING ? " 生成中" : s.state == AirSupportSortie.RTB ? " 返航" : " 盘旋")
+                    .append(left < 0 ? "" : " 剩油 " + left + " s")
+                    .append(g == null ? "" : " 呼叫完成 " + g.calls() + (g.striking() ? "（执行中）" : ""));
+            if (probe) {
+                b.append("\n  ").append(s.milestones());
+                if (g != null) b.append("\n  模式 ").append(g.mode).append(" 目标 ").append(g.targetLabel.isEmpty() ? "无" : g.targetLabel)
+                        .append(" 离盘旋中心 ").append(Math.round(g.centreDist)).append(" m 累计开火 ").append(g.shots);
+            }
+            b.append('\n');
         }
         return b.length() == 0 ? "没有队友机" : b.toString().trim();
     }

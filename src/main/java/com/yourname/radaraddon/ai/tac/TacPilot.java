@@ -43,6 +43,8 @@ public final class TacPilot {
 	boolean steering;
 	long shotsFar, shotsClose, gunRounds, flares;
 	long guideTarget, guideUntil = -1;
+	/** PL-014 R6: set only for a player-summoned friendly fighter (TacDriver.support); null for every other pilot. */
+	GaSupport support;
 
 	TacPilot(long shipId) {
 		this.shipId = shipId;
@@ -57,7 +59,8 @@ public final class TacPilot {
 		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
 		if (!Double.isFinite(cruise)) cruise = nativeCruise(l, ship);
 		p.cruise = cruise;
-		targetId = TacSense.target(l, ship, shipId, targetId, ticks % TacSense.RETARGET == 0, p);
+		targetId = support != null ? GaSupport.tacTarget(l, ship, shipId, targetId, p, support)
+				: TacSense.target(l, ship, shipId, targetId, ticks % TacSense.RETARGET == 0, p);
 		if (ticks % TacSense.THREAT_EVERY == 0 || last == null) TacSense.near(l, ship, shipId, targetId, p);
 		else if (last.hasNear) {
 			p.hasNear = true;
