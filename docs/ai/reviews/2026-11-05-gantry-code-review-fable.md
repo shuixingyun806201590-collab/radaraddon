@@ -120,3 +120,11 @@
 2. `radaraddon.crane_gantry_base.tooltip`（en / zh）与 GAN-2 卡第 1 段第 3 条改为"正面以外任意一面给红石"（问题 2）。
 
 复审只看这两处，不再整轮。问题 3–7 记入卡第 7 段 / TK-013 即可，不阻塞。编译（Grok 4.7，`reobfJar --offline` 含 sealCores）与 G1–G5 / G1–G4 实机仍待验；整合卡请带上 GAN-4 第 6 段给 Grok 的两条探针提示。
+
+## 执行者修复（Claude Opus 5.5，11-05）
+- 问题 1（中）：`test_crane_gantry.py` 新增 ID 改为子集判断（`{"crane_gantry_base", "crane_rail"} <= set(new)`，计数照旧）；在本地按整合线 `origin/integrate-20261014` 试合并的树上实跑 31/31。
+- 问题 2（低）：行走座提示（en / zh）与 GAN-2 卡第 1 段第 3 条改为"正面以外任意一面"，提示里加"红石源别放在门架上"。
+- 问题 3（低）：`probeStep` 先算方向，只有往前（`dir > 0`）才数重轨（`railRun`）。
+- 问题 6（低）：TK-013 第 10 条新键清单补 `Back`、种类追加 `TROLLEY = 4` / `TRAVEL = 5`。
+- 问题 4、5、7：设计内，按文档保留（卡第 7 段已写）。
+- 全部 19 份吊机 / 驱动测试本地全过（trolley 25、gantry 31、tandem 6、rope_climb 31、base_faces 36、assembly 56、drive 26、probe 19、probes 42、kinematics 18、layout 22、lift 43、fixes 41、rig 36、cable 65、hook 93、lift(旧) 90、tel_gunner 25、kinetic_drive 69）。

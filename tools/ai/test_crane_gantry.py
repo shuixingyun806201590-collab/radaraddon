@@ -224,7 +224,7 @@ check("if (!table.isEmpty() && table.get(0).kind == CraneRigLayout.TRAVEL) {\n\t
 check("under.relative(t, n + 1), t.getAxis())" in be and "BlockPos under = worldPosition.below();" in be and "st.getValue(AXIS) == axis" in rail,
       "8. rails counted one below the base along the front, same axis")
 pst = be.split("private CraneRigProbe.Result probeStep(", 1)[1].split("\n\t}\n", 1)[0]
-check("CraneRigProbeMath.railAllows((int) Math.signum(next - from[i]), next, railRun(parts.get(i).back), parts.get(i).back)" in pst
+check("CraneRigProbeMath.railAllows(dir, next, railRun(parts.get(i).back), parts.get(i).back)" in pst and "dir > 0" in pst
       and pst.find("railAllows") < pst.find("CraneRigProbe.probe("), "8. the rail check inside probeStep, before the world probe (review 1: the stall re-check goes through it)")
 check("&& !(next instanceof com.yourname.radaraddon.crane.rig.CraneGantryBaseBlock)" in rd("crane/CraneDriveBlock.java"),
       "8. a drive block never puts its shaft into a gantry base (review 3)")
@@ -244,7 +244,8 @@ ids = re.findall(r'(?:BLOCKS|ITEMS|BLOCK_ENTITIES)\.register\(\s*"([a-z0-9_]+)"'
 old_mod = git_show("src/main/java/com/yourname/radaraddon/RadarAddonMod.java") or ""
 old_ids = re.findall(r'(?:BLOCKS|ITEMS|BLOCK_ENTITIES)\.register\(\s*"([a-z0-9_]+)"', old_mod)
 new = sorted(set(ids) - set(old_ids))
-check(set(old_ids) <= set(ids) and new == ["crane_gantry_base", "crane_rail"] and ids.count("crane_gantry_base") == 3 and ids.count("crane_rail") == 2,
+# subset, not equality: a later integration line adds IDs of its own (code review 1: backpack_radio)
+check(set(old_ids) <= set(ids) and {"crane_gantry_base", "crane_rail"} <= set(new) and ids.count("crane_gantry_base") == 3 and ids.count("crane_rail") == 2,
       "8. new IDs: crane_gantry_base (block, item, BE type), crane_rail (block, item); no existing ID changed (" + str(new) + ")")
 check("RadarAddonMod.CRANE_GANTRY_BASE_BE.get(),\n                com.yourname.radaraddon.client.CraneBaseRenderer::new" in rd("client/screen/ClientSetup.java"),
       "8. the gantry base's half shafts drawn")

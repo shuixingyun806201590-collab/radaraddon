@@ -337,8 +337,10 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 
 	/** One probe of joint i from joint values {@code from} to the same with v[i] = next (subtree of i). */
 	private CraneRigProbe.Result probeStep(ServerLevel sl, int i, double[] from, double next) {
-		if (parts.get(i).kind == CraneRigLayout.TRAVEL
-				&& !CraneRigProbeMath.railAllows((int) Math.signum(next - from[i]), next, railRun(parts.get(i).back), parts.get(i).back)) {
+		int dir = (int) Math.signum(next - from[i]);
+		// (code review 3: the rail is only counted for a step forward - back toward the base it is never needed)
+		if (parts.get(i).kind == CraneRigLayout.TRAVEL && dir > 0
+				&& !CraneRigProbeMath.railAllows(dir, next, railRun(parts.get(i).back), parts.get(i).back)) {
 			// GAN-2: forward only while the heavy rail in front of the base reaches under the near foot's front cell
 			return new CraneRigProbe.Result("end of the gantry rail", 0, 0, 0, false, 0L);
 		}
