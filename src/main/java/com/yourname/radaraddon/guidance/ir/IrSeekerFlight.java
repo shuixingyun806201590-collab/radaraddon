@@ -35,6 +35,8 @@ public final class IrSeekerFlight {
     public static final int STEP_TICKS=2;
     /** SL-1：连续无制导 tick 计数 / 是否曾经 TRACK 过。 */
     public static final String NBT_BLIND="radaraddon_irs_blind",NBT_HAD_LOCK="radaraddon_irs_had";
+    /** Virtual AI launch without a thermal capture: this is an initial search bearing, never a heat lock. */
+    public static final String NBT_SEARCH_ONLY="radaraddon_irs_search_only";
     /** 锁丢后（导引头记忆已用完）1 秒、发射后一直没锁上 2 秒即自毁。 */
     public static final int LOST_DESTRUCT_TICKS=20,SEARCH_DESTRUCT_TICKS=40;
     /** 离轨前不转向（与面包推力爬升段一致）。 */
@@ -60,6 +62,7 @@ public final class IrSeekerFlight {
     /** 发射前导引头捕获的任意热源（船/生物/战役单位/干扰弹位置）→ 初始指向。 */
     public static void cue(Entity e,IrCue c){
         if(e==null)return;
+        e.getPersistentData().remove(NBT_SEARCH_ONLY);
         if(c==null){cue(e,0L);return;}
         CompoundTag t=e.getPersistentData();
         switch(c.kind){
@@ -70,6 +73,11 @@ public final class IrSeekerFlight {
         }
         c.save(t,NBT_CUE_POS);t.putString(NBT_CUE_KEY,c.key());
         cue(e,c.shipOrZero());
+    }
+    public static void searchCue(Entity e,Vec3 point){
+        if(e==null||point==null)return;
+        cue(e,new IrCue(IrCue.POS,0,0,null,point));
+        e.getPersistentData().putBoolean(NBT_SEARCH_ONLY,true);
     }
     /** 交接回执：这发弹是否已带上这条提示。 */
     public static boolean hasCue(Entity e,IrCue c){return e!=null&&c!=null&&c.key().equals(e.getPersistentData().getString(NBT_CUE_KEY));}
@@ -89,7 +97,10 @@ public final class IrSeekerFlight {
         IrSeekerState s=IrSeekerStore.load(t);
         Vec3 pos=MunitionKinematics.worldPos(m),vel=MunitionKinematics.worldDelta(m);
         Vec3 body=vel.lengthSqr()>1e-8?vel.normalize():AamDropSafe.getLaunchDir(m);
-        if(s.axis==null)IrSeekerLogic.cue(s,spec,pos,body,cuePos(l,t));
+        if(s.axis==null){
+            if(t.getBoolean(NBT_SEARCH_ONLY))IrSeekerLogic.searchCue(s,spec,pos,body,cuePos(l,t));
+            else IrSeekerLogic.cue(s,spec,pos,body,cuePos(l,t));
+        }
         long now=l.getGameTime();
         // Dual-mode midcourse: while the own fire-control radar still illuminates the cue ship and the IR seeker has nothing,
         // the radar track only points the seeker (and the missile); it never becomes the lock.

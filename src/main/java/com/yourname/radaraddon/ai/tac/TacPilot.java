@@ -81,10 +81,10 @@ public final class TacPilot {
 		}
 		p.far = far;
 		p.close = close;
-        // Warm the real seeker every tick, including during the shot interval. A failed lock must not spend the
-        // planner's four-second firing opportunity. The stored picture still reports the actual magazine below.
-        if (p.hasTarget && p.targetAir && close > 0 && com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.capture(l,
-                shipId, targetId, new Vec3(p.pos.x,p.pos.y,p.pos.z), new Vec3(p.nose.x,p.nose.y,p.nose.z)) == null) p.close = 0;
+        // Observe between shots, but do not turn a missing pre-launch capture into an empty magazine.
+        // Virtual AI rounds retain their original shot window and can search for heat after launch.
+        if (p.hasTarget && p.targetAir && close > 0) com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.capture(l,
+                shipId, targetId, new Vec3(p.pos.x,p.pos.y,p.pos.z), new Vec3(p.nose.x,p.nose.y,p.nose.z));
 		TacMode was = memory.mode;
 		TacCommand c = TacPlanner.plan(p, memory);
         p.close = close;

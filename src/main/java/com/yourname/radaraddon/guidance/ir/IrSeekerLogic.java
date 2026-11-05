@@ -87,4 +87,10 @@ public final class IrSeekerLogic {
         s.axis=to.normalize();s.locked=nose==null||angleDeg(nose,to)<=spec.gimbalDeg;
         if(!s.locked)s.axis=nose;
     }
+
+    /** A launch bearing points the optical axis but grants neither TRACK nor a remembered target. */
+    public static void searchCue(IrSeekerState s,IrSeekerSpec spec,Vec3 missilePos,Vec3 body,Vec3 cuePos){
+        cue(s,spec,missilePos,body,cuePos);
+        s.locked=false;s.lostTicks=0;s.key="";
+    }
 }

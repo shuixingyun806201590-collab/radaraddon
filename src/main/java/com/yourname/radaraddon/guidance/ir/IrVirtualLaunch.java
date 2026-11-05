@@ -6,7 +6,7 @@ import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
-/** Non-campaign AI retains its virtual ammunition, but requires the same actual heat capture as a real rack. */
+/** Optional pre-launch thermal observation for virtual AI rounds; absence does not forbid their original shot window. */
 public final class IrVirtualLaunch {
     private static final long SEEKER_KEY = 0x4149464f58320000L;
     private IrVirtualLaunch() {}

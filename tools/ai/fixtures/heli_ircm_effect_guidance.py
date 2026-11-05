@@ -85,6 +85,7 @@ P+'guidance/ir/IrSceneScan.java': '''package com.yourname.radaraddon.guidance.ir
 public class IrSceneScan {public static int scans;public static java.util.List<IrHeatSource> scan(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 a,double h,IrSeekerSpec s){scans++;return java.util.List.of();}}''',
 P+'guidance/ir/IrSeekerLogic.java': '''package com.yourname.radaraddon.guidance.ir;import net.minecraft.world.phys.Vec3;
 public class IrSeekerLogic {public static IrSeekerStep next;public static void cue(IrSeekerState s,IrSeekerSpec spec,Vec3 p,Vec3 body,Vec3 cue){s.axis=body;}
+public static void searchCue(IrSeekerState s,IrSeekerSpec spec,Vec3 p,Vec3 body,Vec3 point){cue(s,spec,p,body,point);s.locked=false;}
 public static IrSeekerStep step(IrSeekerState s,IrSeekerSpec spec,Vec3 p,Vec3 b,java.util.List<IrHeatSource> h,int dt,Vec3 mid){
 if(next!=null){s.locked=next.outcome==IrSeekerStep.TRACK||next.outcome==IrSeekerStep.MEMORY;if(next.primary!=null)s.key=next.primary.key;return next;}
 return new IrSeekerStep(s.outcome,s.aimDir,s.aimRange,s.aimVel,null);}
