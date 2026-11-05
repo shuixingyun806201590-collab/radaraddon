@@ -1,0 +1,77 @@
+{
+  "credit": "radaraddon GAN-2 heavy rail (placeholder until GAN-A art): smooth stone bed, iron rail along z",
+  "parent": "block/block",
+  "textures": {
+    "bed": "minecraft:block/smooth_stone",
+    "rail": "minecraft:block/iron_block",
+    "particle": "minecraft:block/smooth_stone"
+  },
+  "elements": [
+    {
+      "name": "Bed",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        14,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#bed"
+        },
+        "east": {
+          "texture": "#bed"
+        },
+        "south": {
+          "texture": "#bed"
+        },
+        "west": {
+          "texture": "#bed"
+        },
+        "up": {
+          "texture": "#bed"
+        },
+        "down": {
+          "texture": "#bed"
+        }
+      }
+    },
+    {
+      "name": "Rail",
+      "from": [
+        5,
+        14,
+        0
+      ],
+      "to": [
+        11,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rail"
+        },
+        "east": {
+          "texture": "#rail"
+        },
+        "south": {
+          "texture": "#rail"
+        },
+        "west": {
+          "texture": "#rail"
+        },
+        "up": {
+          "texture": "#rail"
+        },
+        "down": {
+          "texture": "#rail"
+        }
+      }
+    }
+  ]
+}

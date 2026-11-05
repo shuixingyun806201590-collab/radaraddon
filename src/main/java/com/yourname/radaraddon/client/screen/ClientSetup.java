@@ -215,6 +215,9 @@ public class ClientSetup {
         // RIG-6: the crane base's four turning half shafts (own renderer, drawn with and without Flywheel; no instance)
         event.registerBlockEntityRenderer(RadarAddonMod.CRANE_BASE_BE.get(),
                 com.yourname.radaraddon.client.CraneBaseRenderer::new);
+        // GAN-2: the gantry base, same block entity class - its back / left / right half shafts
+        event.registerBlockEntityRenderer(RadarAddonMod.CRANE_GANTRY_BASE_BE.get(),
+                com.yourname.radaraddon.client.CraneBaseRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.AIRBORNE_RADAR_ENTITY.get(),
                 com.yourname.radaraddon.client.AirborneRadarBlockEntityRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.CIWS_ENTITY.get(),

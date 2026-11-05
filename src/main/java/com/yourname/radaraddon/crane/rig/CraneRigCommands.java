@@ -23,7 +23,7 @@ import java.util.Locale;
  */
 public final class CraneRigCommands {
 
-	static final String[] KIND = {"root", "luff", "slide", "hoist", "trolley"};
+	static final String[] KIND = {"root", "luff", "slide", "hoist", "trolley", "travel"};
 
 	private CraneRigCommands() {}
 

@@ -115,6 +115,15 @@ public final class CraneRigProbeMath {
 		return m != 0 && m != stallDir ? m : stallDir;
 	}
 
+	/**
+	 * GAN-2: may a gantry moving {@code dir} travel to {@code next} (blocks from where it was assembled) with {@code rails}
+	 * heavy rail cells in a row ahead of its base and a near foot {@code foot} cells long: the foot's front cell stays over
+	 * the rail. Back toward the base (dir &lt;= 0) always (review 6).
+	 */
+	public static boolean railAllows(int dir, double next, int rails, int foot) {
+		return dir <= 0 || next <= rails - foot + 1.0e-9;
+	}
+
 	public static boolean[] plan(double[] values, double[] nexts, int[] dirs, Blocker blocker) {
 		boolean[] stall = new boolean[values.length];
 		double[] acc = values.clone();

@@ -71,7 +71,8 @@ public class CraneDriveBlock extends RotatedPillarKineticBlock implements IBE<Cr
 		}
 		net.minecraft.world.level.block.Block next = world.getBlockState(pos.relative(face)).getBlock();
 		return !(next instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlock)
-				&& !(next instanceof com.yourname.radaraddon.crane.rig.CraneBaseBlock);
+				&& !(next instanceof com.yourname.radaraddon.crane.rig.CraneBaseBlock)
+				&& !(next instanceof com.yourname.radaraddon.crane.rig.CraneGantryBaseBlock); // GAN-2: nor into a gantry base
 	}
 
 	@Override

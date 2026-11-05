@@ -67,6 +67,11 @@ public final class CraneRigAssembler {
 		return Component.translatable("message.radaraddon.crane_base." + key, args);
 	}
 
+	/** GAN-2: the gantry base's own wording for a few messages (faces, where to build). */
+	static Component gantryMsg(String key, Object... args) {
+		return Component.translatable("message.radaraddon.crane_gantry_base." + key, args);
+	}
+
 	private static Outcome failed(BlockPos base, Component message, String why) {
 		if (CraneRigProbeLog.on()) {
 			CraneRigProbeLog.assembleFailed(base, why);
@@ -75,23 +80,26 @@ public final class CraneRigAssembler {
 	}
 
 	public static Outcome assemble(ServerLevel level, BlockPos base, Direction facing) {
+		// GAN-2: a gantry base's root travels along its front instead of slewing; its own messages where they differ
+		boolean gantry = level.getBlockState(base).getBlock() instanceof CraneGantryBaseBlock;
+		int rootKind = gantry ? CraneRigLayout.TRAVEL : CraneRigLayout.ROOT;
 		CraneSearchContraption search = new CraneSearchContraption(base);
 		try {
 			if (!search.search(level, facing)) {
-				return failed(base, msg("no_structure", dir(facing)), "no structure in front of the base");
+				return failed(base, (gantry ? gantryMsg("no_structure", dir(facing)) : msg("no_structure", dir(facing))), "no structure in front of the base");
 			}
 		} catch (AssemblyException e) {
 			return failed(base, e.component, "Create: " + e.component.getString());
 		}
 		List<BlockPos> world = search.worldPositions();
 		if (world.isEmpty()) {
-			return failed(base, msg("no_structure", dir(facing)), "no structure in front of the base");
+			return failed(base, (gantry ? gantryMsg("no_structure", dir(facing)) : msg("no_structure", dir(facing))), "no structure in front of the base");
 		}
 		Map<Long, CraneRigLayout.Node> nodes = new HashMap<>();
 		for (BlockPos p : world) {
 			nodes.put(p.asLong(), classify(level.getBlockState(p)));
 		}
-		CraneRigLayout.Result r = CraneRigLayout.layout(nodes, base.asLong(), facing.get3DDataValue());
+		CraneRigLayout.Result r = CraneRigLayout.layout(nodes, base.asLong(), facing.get3DDataValue(), rootKind);
 		if (r.error != CraneRigLayout.OK) {
 			return failed(base, layoutError(r, facing), "layout error " + r.error + " at " + BlockPos.of(r.errorAt).toShortString());
 		}
@@ -164,7 +172,8 @@ public final class CraneRigAssembler {
 					world.size(), glue.size(), r.turned.size(), table, counts);
 		}
 		// one part only: no luff hinge / boom tip / hook reached - most often blocks not glued to what is in front (11-04)
-		return new Outcome(table, table.size() == 1 ? msg("assembled_root_only", world.size()) : msg("assembled", table.size()),
+		return new Outcome(table, table.size() == 1 ? (gantry ? gantryMsg("assembled_root_only", world.size()) : msg("assembled_root_only", world.size()))
+				: (gantry ? gantryMsg("assembled", table.size()) : msg("assembled", table.size())),
 				List.copyOf(glueBoxes));
 	}
 
@@ -178,6 +187,13 @@ public final class CraneRigAssembler {
 	 */
 	public static Outcome disassemble(ServerLevel level, BlockPos base, Direction facing, List<CraneRigPart> table,
 			double slew, Map<UUID, CranePartEntity> bound, boolean force, List<AABB> glue) {
+		// GAN-2: a gantry's parts are out along the rail by the travel (review 8: one not found there, in an unloaded chunk,
+		// refuses the putting back instead of being left behind as an orphan)
+		int travel = !table.isEmpty() && table.get(0).kind == CraneRigLayout.TRAVEL ? (int) Math.round(slew) : 0;
+		if (!table.isEmpty() && table.get(0).kind == CraneRigLayout.TRAVEL) {
+			// GAN-2 (user 11-05: "瞬间回原位"): a gantry goes back where it was assembled, nothing turned (glue included)
+			slew = 0.0;
+		}
 		CraneRigKinematics.Pose[] rest = CraneRigKinematics.restPose(facing.get3DDataValue(), CraneRigPart.rows(table), slew);
 		CranePartEntity[] present = new CranePartEntity[table.size()];
 		List<String> missing = new ArrayList<>();
@@ -192,7 +208,7 @@ public final class CraneRigAssembler {
 			BlockPos pivot = base.offset(part.pivotRel);
 			if (e != null) {
 				present[i] = e;
-			} else if (!level.isLoaded(pivot)) {
+			} else if (!level.isLoaded(pivot) || !level.isLoaded(pivot.relative(facing, travel))) {
 				missing.add(pivot.toShortString());
 			} else {
 				LOG.warn("[crane-rig] crane part {} of base {} is gone (pivot {} loaded): skipped", part.id, base.toShortString(),

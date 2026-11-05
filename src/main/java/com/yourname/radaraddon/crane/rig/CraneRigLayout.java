@@ -39,8 +39,12 @@ public final class CraneRigLayout {
 	public static final int PLAIN = 0, HINGE = 2, TIP = 3, SECTION = 4, HEAD_HOOK = 5, TROLLEY_BLOCK = 6;
 	/** Part kinds: the base part turns about the base axis, then luff / slide / hoist; GAN-1 trolley (appended). */
 	public static final int ROOT = 0, LUFF = 1, SLIDE = 2, HOIST = 3, TROLLEY = 4;
+	/** GAN-2: a gantry base's root - the whole crane moves along the base's (horizontal) facing (appended). */
+	public static final int TRAVEL = 5;
 	/** GAN-1: farthest a trolley travels either way (blocks). */
 	public static final int MAX_TROLLEY = 64;
+	/** GAN-2: farthest a gantry travels from where it was assembled (blocks). */
+	public static final int MAX_TRAVEL = 128;
 	public static final int MAX_PARTS = 8;
 	/** Longest boom (TelescopicBoomMath.MAX_SECTIONS). */
 	public static final int MAX_SECTIONS = 16;
@@ -117,6 +121,14 @@ public final class CraneRigLayout {
 	 * by a base at {@code base} facing {@code baseFacing}; the seed is the cell in front of the base.
 	 */
 	public static Result layout(Map<Long, Node> nodes, long base, int baseFacing) {
+		return layout(nodes, base, baseFacing, ROOT);
+	}
+
+	/**
+	 * GAN-2: {@code rootKind} ROOT (a crane base: the root slews) or TRAVEL (a gantry base: the root moves along
+	 * {@code baseFacing}; its row gets maxSlide = MAX_TRAVEL and back = the near foot's length, {@link #footLength}).
+	 */
+	public static Result layout(Map<Long, Node> nodes, long base, int baseFacing, int rootKind) {
 		Result r = new Result();
 		long seed = offset(base, baseFacing, 1);
 		if (nodes == null || nodes.isEmpty() || !nodes.containsKey(seed)) {
@@ -130,7 +142,7 @@ public final class CraneRigLayout {
 		for (Long p : nodes.keySet()) {
 			partOf.put(p, 0);
 		}
-		r.parts.add(new Part(0, -1, ROOT, base, baseFacing, seed, axisOf(baseFacing), 0));
+		r.parts.add(new Part(0, -1, rootKind == TRAVEL ? TRAVEL : ROOT, base, baseFacing, seed, axisOf(baseFacing), 0));
 
 		List<Long> joints = new ArrayList<>();
 		for (Map.Entry<Long, Node> e : nodes.entrySet()) {
@@ -202,6 +214,10 @@ public final class CraneRigLayout {
 		for (Part p : r.parts) {
 			Collections.sort(p.blocks);
 		}
+		if (r.parts.get(0).kind == TRAVEL) {
+			r.parts.get(0).maxSlide = MAX_TRAVEL;
+			r.parts.get(0).back = footLength(partOf, base, baseFacing);
+		}
 		for (Part p : r.parts) {
 			if (p.kind == TROLLEY) {
 				int[] lim = trolleyLimits(partOf, p.index, p.parent, p.side, p.cut, p.blocks);
@@ -245,6 +261,22 @@ public final class CraneRigLayout {
 			}
 		}
 		return MAX_TROLLEY;
+	}
+
+	/**
+	 * GAN-2: the near foot - root cells in a row from the seed (the cell in front of the base) along the base's facing, at
+	 * least 1 (the seed is the root's). The gantry may travel while the rail reaches under the foot's front cell.
+	 */
+	static int footLength(Map<Long, Integer> partOf, long base, int facing) {
+		int n = 0;
+		while (n < MAX_TRAVEL) {
+			Integer o = partOf.get(offset(base, facing, n + 1));
+			if (o == null || o != 0) {
+				break;
+			}
+			n++;
+		}
+		return Math.max(1, n);
 	}
 
 	/** Parent cells in a row beyond {@code from} toward {@code facing} (at most MAX_TROLLEY). */

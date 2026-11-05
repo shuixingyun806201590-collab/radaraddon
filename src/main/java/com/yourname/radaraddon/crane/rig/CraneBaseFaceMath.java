@@ -82,6 +82,27 @@ public final class CraneBaseFaceMath {
 		}
 	}
 
+	/**
+	 * GAN-2: the face of a gantry base that drives this source, the base travelling toward {@code travel} (horizontal):
+	 * as seen standing behind it looking along the rail - the back is its own shaft (travel), the left the slide /
+	 * trolley, the right the hoist; the luff has no face (a drive block's luff channel). -1 otherwise.
+	 */
+	public static int gantryFace(int source, int travel) {
+		if (!horizontal(travel)) {
+			return -1;
+		}
+		switch (source) {
+			case CraneRigLayout.ROOT:
+				return opposite(travel);
+			case CraneRigLayout.SLIDE:
+				return opposite(clockwise(travel));
+			case CraneRigLayout.HOIST:
+				return clockwise(travel);
+			default:
+				return -1;
+		}
+	}
+
 	/** The source a face drives, -1 for the front and the top (no shaft there). */
 	public static int source(int face, int front) {
 		for (int k = CraneRigLayout.ROOT; k <= CraneRigLayout.HOIST; k++) {
