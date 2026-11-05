@@ -4,7 +4,7 @@
   "forward": "-Z",
   "up": "+Y",
   "art_only": true,
-  "concept": "angular underbody pod and long paired wingtip pods",
+  "concept": "rectangular upper housing with original ball head; long paired wingtip pods",
   "body_length_blocks": 1.92,
   "body_width_blocks": 0.5,
   "mounts": [
@@ -27,7 +27,7 @@
   ],
   "head_pivot": [
     0,
-    -0.105,
+    -0.065,
     -0.52
   ],
   "yaw_pivot": [
@@ -55,11 +55,11 @@
   ],
   "minecraft_tested": false,
   "blockbench_gui_tested": false,
-  "revision": "R3: user rejected short window drum and requested less rounded first pod",
+  "revision": "R4: user clarified only the upper housing should be squared; original ball head restored",
   "variants": [
     {
       "id": "heli_ircm",
-      "label": "方头下视型",
+      "label": "方舱球头型",
       "texture": "heli_ircm.png",
       "animation": "head_sweep",
       "intended_coverage": {
@@ -74,7 +74,7 @@
         ],
         "center": [
           0,
-          -0.105,
+          -0.065,
           -0.52
         ]
       }

@@ -80,13 +80,26 @@ def main():
     require(all(b[n]==e for n,e in a.items()),'mounted example changed pod geometry or UV')
     a={e['name']:e for e in read('heli_ircm_lateral')['elements']};b={e['name']:e for e in read('heli_ircm_lateral_mounted')['elements']}
     require(all(b[n]==e for n,e in a.items()),'lateral mounted variant changed module')
-    # This iteration intentionally squares the body/head; preserve only the mount interface.
+    # User clarified the upper housing only: restore original head geometry and preserve lugs.
     original=json.loads(subprocess.check_output(['git','show','5e3f343d:docs/ai/assets/heli_ircm_20261105/heli_ircm.bbmodel'],cwd=art.ROOT))
     old={e['name']:e for e in original['elements']};now={e['name']:e for e in d['elements']}
     for n,e in now.items():
         if n.startswith('eye_'):
             for k in ['from','to','origin','rotation']:require(e[k]==old[n][k],'existing lug geometry changed')
-    require(now['optic_head']['vertices']!=old['optic_head']['vertices'],'head shape was not changed')
+    head_names={'optic_head','infrared_window',*(f'window_bezel_{i}' for i in range(8)),'yaw_seal','yoke_bridge',*(f'yoke_arm_{i}' for i in [-1,1]),*(f'pitch_bearing_{i}' for i in [-1,1])}
+    for n in head_names:
+        for k in ['vertices','from','to','origin','rotation']:
+            require(now[n].get(k)==old[n].get(k),'original round head/support not restored: '+n)
+    require(now['pod_shell']['vertices']!=old['pod_shell']['vertices'],'upper housing not changed')
+    report['original_ball_head_restored']=True
+    # Russian wingtip production art stays byte-for-byte identical to the preceding delivery.
+    for asset in ['heli_ircm_lateral','heli_ircm_lateral_right','heli_ircm_lateral_mounted','heli_ircm_lateral_pair']:
+        for suffix in ['.bbmodel','.glb']:
+            blob=subprocess.check_output(['git','show','631bcbd5:docs/ai/assets/heli_ircm_20261105/'+asset+suffix],cwd=art.ROOT)
+            require((art.OUT/(asset+suffix)).read_bytes()==blob,'wingtip asset changed')
+    blob=subprocess.check_output(['git','show','631bcbd5:docs/ai/assets/heli_ircm_20261105/heli_ircm_lateral.png'],cwd=art.ROOT)
+    require(blob==(art.OUT/'heli_ircm_lateral.png').read_bytes(),'wingtip texture changed')
+    report['wingtip_assets_byte_identical_to']='631bcbd5'
     # Independent point reflection confirms two handed pods, not a backwards one.
     left=points(read('heli_ircm_lateral')).copy();left[:,0]*=-1
     report['handed_geometry_error_blocks']=compare_clouds(left,points(read('heli_ircm_lateral_right')))

@@ -129,8 +129,8 @@ def main():
     sheet.save(art.OUT/'lateral_multiview.png')
     art.caption(tex.resize((1024,1024),Image.Resampling.NEAREST),'翼尖款像素图集 / 256 × 256','灰绿涂漆金属 · 暗色端盖 · 深色光学窗').save(art.OUT/'lateral_texture_sheet.png')
     manifest=json.loads((art.OUT/'manifest.json').read_text())
-    manifest.update(concept='angular underbody pod and long paired wingtip pods',revision='R3: user rejected short window drum and requested less rounded first pod',
-      variants=[dict(id='heli_ircm',label='方头下视型',texture='heli_ircm.png',animation='head_sweep',
+    manifest.update(concept='rectangular upper housing with original ball head; long paired wingtip pods',revision='R4: user clarified only the upper housing should be squared; original ball head restored',
+      variants=[dict(id='heli_ircm',label='方舱球头型',texture='heli_ircm.png',animation='head_sweep',
         intended_coverage=dict(kind='lower_hemisphere',azimuth_degrees=[0,360],elevation_degrees=[-90,0],center=list(art.HEAD))),
         dict(id=NAME,label='翼尖长舱型',texture=png,animation=None,
         intended_coverage=dict(kind='outboard_lateral_sector',azimuth_degrees=[180,360],elevation_degrees=[-40,40],center=list(CENTER)))],

@@ -5,8 +5,8 @@ import make_model as art
 
 def main():
     art.setup();out=art.OUT;d=json.loads((out/'heli_ircm.bbmodel').read_text());tex=Image.open(out/'heli_ircm.png')
-    art.caption(Image.open('/tmp/heli-ircm-pair.png'),'两款直升机红外对抗吊舱','左：俄式翼尖长舱　/　右：方头下视吊舱　·　同尺度实际 GLB 渲染').save(out/'comparison.png')
-    art.caption(Image.open('/tmp/heli-ircm-pair.png'),'两款直升机红外对抗吊舱','长舱安装在两侧翼尖；第一款改平直舱身与方形头部').save(out/'preview.png')
+    art.caption(Image.open('/tmp/heli-ircm-pair.png'),'两款直升机红外对抗吊舱','左：俄式翼尖长舱　/　右：方舱球头吊舱　·　同尺度实际 GLB 渲染').save(out/'comparison.png')
+    art.caption(Image.open('/tmp/heli-ircm-pair.png'),'两款直升机红外对抗吊舱','长舱安装在两侧翼尖；第一款方正主舱、保留原球头').save(out/'preview.png')
     sheet=Image.new('RGB',(1800,698),'#dce3e6')
     for i,(grey,unlit,title) in enumerate([(False,False,'普通光照'),(False,True,'原色贴图'),(True,False,'灰模')]):
         im=art.shared.render(d,tex,[-1,.3,-1.4],(600,600),grey=grey,unlit=unlit)
@@ -33,7 +33,7 @@ def main():
     import numpy as np
     bounds=np.array([[x,y,z] for x in [-.34,.34] for y in [-.34,.80] for z in [-1.02,1.02]])*16
     before_after=Image.new('RGB',(1800,848),'#dce3e6')
-    for i,(model,texture,title) in enumerate([(old,oldtex,'修改前 / 圆头'),(d,tex,'修改后 / 方头、平直舱身')]):
+    for i,(model,texture,title) in enumerate([(old,oldtex,'修改前 / 原主舱'),(d,tex,'修改后 / 方正主舱、保留球头')]):
         before_after.paste(art.caption(art.shared.render(model,texture,[-1,.3,-1.4],(900,750),bounds=bounds),title,'同一相机与尺度'),(i*900,0))
     before_after.save(out/'shape_before_after.png')
     report=json.loads((out/'validation.json').read_text())
