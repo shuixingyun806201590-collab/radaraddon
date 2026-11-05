@@ -18,8 +18,9 @@ CELL = .78
 BORE = .68
 BOTTOM = .34
 TOP = 4.34
-PIVOT = (0., 1.62, 0.)
-DEFAULT_PITCH = 60.
+# Presentation orientation only: a bare launch box lying horizontally, no mount.
+PIVOT = (0., .832, 0.)
+DEFAULT_PITCH = 90.
 COLORS = {
     'shell': ['#879491', '#b2beb8', '#d3dbcf', '#edf0de'],
     'navy': ['#465b61', '#62797d', '#829a9b', '#a3b7b1'],
@@ -152,23 +153,9 @@ def missile(m, name, parent=None, offset=(0,0,0), folded=False):
     return g
 
 def quad(m, loaded=True, tilt=DEFAULT_PITCH, open_lids=False):
-    root=m.group('launcher_base')
-    m.box('deck_foot',(-1.11,0,-.91),(1.11,.15,.91),root,'foot')
-    m.box('mounting_sill',(-.88,.15,-.67),(.88,.30,.67),root,'cradle')
-    # A short, wide bearing stand, with triangular cheeks that actually join it.
-    for s in [-1,1]:
-        x=s*.965
-        parts.prism(m,f'stand_{s}',[(.16,-.66),(.16,.66),(1.67,.30),(1.67,-.30)],
-                    [x-.105,x+.105],0,root,'cradle')
-        m.box(f'stand_foot_{s}',(x-.15,.14,-.72),(x+.15,.28,.72),root,'foot')
-        parts.octagon(m,f'bearing_{s}',(s*.98,PIVOT[1],0),.23,.30,'x',root,'hinge')
-    elevation=m.group('tube_elevation',root,PIVOT,(tilt,0,0))
-    # Structural hoop sits between the pivot bearings, with a real open center.
-    for s in [-1,1]:
-        m.box(f'cradle_cheek_{s}',(s*.85-.06,1.38,-.845),(s*.85+.06,1.86,.845),elevation,'cradle')
-        # Butt joints: overlapping coplanar cheeks/ties flicker in the real GLB viewer.
-        m.box(f'cradle_tie_{s}',(-.79,1.38,s*.80-.045),(.79,1.86,s*.80+.045),elevation,'cradle')
-    m.box('rear_baseplate',(-.82,BOTTOM-.09,-.82),(.82,BOTTOM,.82),elevation,'foot')
+    root=m.group('launch_box',origin=PIVOT,rotation=(tilt,0,0))
+    elevation=root
+    m.box('box_rear_panel',(-.82,BOTTOM-.09,-.82),(.82,BOTTOM,.82),root,'foot')
     for i,(x,z) in enumerate([(-CELL/2,-CELL/2),(CELL/2,-CELL/2),(-CELL/2,CELL/2),(CELL/2,CELL/2)],1):
         cell=m.group(f'cell_{i}',elevation,(x,BOTTOM,z))
         inner=BORE/2; outer=.375
@@ -181,10 +168,10 @@ def quad(m, loaded=True, tilt=DEFAULT_PITCH, open_lids=False):
                   (x+inner,TOP,z+s*(inner+outer)/2+(outer-inner)/2),cell,'panel',
                   faces={('north' if s>0 else 'south'):'inside_wall','up':'rim','down':'inside_wall'})
         m.box(f'cell_{i}_floor',(x-inner,BOTTOM,z-inner),(x+inner,BOTTOM+.045,z+inner),cell,'inside_floor')
-        # External mouth collar does not shrink the stated clear bore.
+        # External collar is offset from the liner plane to avoid coplanar flicker; clear bore is unchanged.
         for s in [-1,1]:
-            m.box(f'cell_{i}_rim_x{s}',(x+s*.366-.026,TOP-.15,z-.39),(x+s*.366+.026,TOP+.015,z+.39),cell,'rim')
-            m.box(f'cell_{i}_rim_z{s}',(x-.34,TOP-.15,z+s*.366-.026),(x+.34,TOP+.015,z+s*.366+.026),cell,'rim')
+            m.box(f'cell_{i}_rim_x{s}',(x+s*.371-.021,TOP-.15,z-.39),(x+s*.371+.021,TOP+.015,z+.39),cell,'rim')
+            m.box(f'cell_{i}_rim_z{s}',(x-.35,TOP-.15,z+s*.371-.021),(x+.35,TOP+.015,z+s*.371+.021),cell,'rim')
         s=-1 if x<0 else 1
         pivot=(x+s*.39,TOP+.045,z)
         lid=m.group(f'lid_{i}',elevation,pivot,(0,0,-s*110 if open_lids else 0))
@@ -249,8 +236,9 @@ def main():
     manifest={'art_only':True,'reference':'RIM-7 Sea Sparrow inspired','units_per_block':16,'missile_axis':'+Y',
         'missile_length_blocks':LENGTH,'body_width_blocks':.203,'tail_span_blocks':.620,'wing_span_blocks':1.020,
         'tail_span_source':'visual art estimate; not an engineering dimension','wing_fold_demo_degrees':90,'four_cell_count':4,'cell_pitch_blocks':CELL,'clear_bore_blocks':BORE,
-        'launcher_is_original_adaptation':True,'launcher_pitch_from_vertical_degrees':DEFAULT_PITCH,
-        'launcher_pivot_blocks':PIVOT,'lid_axis':'local Z','lid_open_degrees':110,
+        'revision':'box-only','includes_mount':False,
+        'launcher_is_original_adaptation':True,'presentation_pitch_from_vertical_degrees':DEFAULT_PITCH,
+        'presentation_origin_blocks':PIVOT,'lid_axis':'local Z','lid_open_degrees':110,
         'release_demo_only':True,'release_times_seconds':[1.25,2.15,3.05,3.95],
         'cover_open_complete_seconds':.95,'clip_loop':'hold','target_texture_density':16,
         'blockbench_gui_tested':False,'minecraft_tested':False,

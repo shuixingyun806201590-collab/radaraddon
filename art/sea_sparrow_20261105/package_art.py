@@ -7,9 +7,9 @@ import make_model as m
 def main():
     m.setup();out=m.OUT;tex=Image.open(out/'sea_sparrow.png')
     hero=Path(sys.argv[1]) if len(sys.argv)>1 else Path('/tmp/sea-sparrow-reference/blender_hero.png')
-    m.caption(Image.open(hero),'RIM-7 海麻雀 / 独立四联装','原创 MC 美术 · 四筒装弹 · 筒盖独立开合 · 实际 GLB 渲染').save(out/'preview.png')
-    views=[('quad_loaded',[-1,.7,1.5],'四联装 / 关闭'),('quad_open',[-.1,1.5,2.6],'四联装 / 装弹开盖'),
-           ('quad_empty',[-.35,1.25,2.2],'四联装 / 空筒'),('rim7',[-.16,.12,1],'RIM-7 / 展开中翼')]
+    m.caption(Image.open(hero),'RIM-7 四联装发射箱','箱体版 · 四筒装弹 · 独立筒盖 · 实际 GLB 渲染').save(out/'preview.png')
+    views=[('quad_loaded',[-1,.7,1.5],'发射箱 / 关闭'),('quad_open',[-.25,.25,2.6],'发射箱 / 装弹开盖'),
+           ('quad_empty',[-.4,.35,2.2],'发射箱 / 空箱'),('rim7',[-.16,.12,1],'RIM-7 / 展开中翼')]
     sheet=Image.new('RGB',(1600,1392),'#dce3e6')
     for i,(name,v,title) in enumerate(views):
         d=json.loads((out/(name+'.bbmodel')).read_text());p=m.shared.render(d,tex,v,(800,600))

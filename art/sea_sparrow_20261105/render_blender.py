@@ -6,7 +6,7 @@ from mathutils import Vector
 HERE=Path(__file__).resolve().parent
 OUT=HERE.parents[1]/'docs/ai/assets/sea_sparrow_quad_20261105'
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-name=args[0] if args else 'display'
+name=args[0] if args else 'quad_open'
 destination=args[1] if len(args)>1 else str(OUT/'render_hero.png')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(OUT/(name+'.glb')))
@@ -46,5 +46,5 @@ scene.render.resolution_x=1600;scene.render.resolution_y=1100;scene.render.resol
 scene.view_settings.view_transform='Standard';scene.view_settings.look='Medium High Contrast' if False else 'None'
 scene.view_settings.exposure=0;scene.view_settings.gamma=1
 scene.render.image_settings.file_format='PNG';scene.render.filepath=destination
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'preview_scene.blend')) if name=='display' else None
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'preview_scene.blend'))
 bpy.ops.render.render(write_still=True)

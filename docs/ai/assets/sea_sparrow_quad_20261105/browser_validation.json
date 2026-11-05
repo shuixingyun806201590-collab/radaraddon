@@ -7,23 +7,23 @@
     },
     {
       "name": "quad_empty",
-      "meshes": 10,
-      "positions": 1704
+      "meshes": 9,
+      "positions": 1368
     },
     {
-      "name": "quad_open",
-      "meshes": 46,
-      "positions": 4200
+      "name": "display",
+      "meshes": 54,
+      "positions": 4488
     },
     {
       "name": "quad_vertical",
-      "meshes": 46,
-      "positions": 4200
+      "meshes": 45,
+      "positions": 3864
     },
     {
       "name": "quad_loaded",
-      "meshes": 46,
-      "positions": 4200
+      "meshes": 45,
+      "positions": 3864
     }
   ],
   "materials": [

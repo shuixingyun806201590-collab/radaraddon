@@ -12,11 +12,13 @@
   "four_cell_count": 4,
   "cell_pitch_blocks": 0.78,
   "clear_bore_blocks": 0.68,
+  "revision": "box-only",
+  "includes_mount": false,
   "launcher_is_original_adaptation": true,
-  "launcher_pitch_from_vertical_degrees": 60.0,
-  "launcher_pivot_blocks": [
+  "presentation_pitch_from_vertical_degrees": 90.0,
+  "presentation_origin_blocks": [
     0.0,
-    1.62,
+    0.832,
     0.0
   ],
   "lid_axis": "local Z",

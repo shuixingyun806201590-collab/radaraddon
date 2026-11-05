@@ -4,10 +4,10 @@ const root=path.resolve(__dirname,'../../docs/ai/assets/sea_sparrow_quad_2026110
  const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:1400,height:1000},deviceScaleFactor:1});const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:8777/preview/');await page.waitForFunction(()=>window.artReady==='display');
+ await page.goto('http://127.0.0.1:8777/preview/');await page.waitForFunction(()=>window.artReady==='quad_open');
  await page.screenshot({path:path.join(root,'interactive_preview.png')});
  const tested=[];
- for(const name of ['rim7','quad_empty','quad_open','quad_vertical','quad_loaded']){
+ for(const name of ['rim7','quad_empty','display','quad_vertical','quad_loaded']){
   await page.selectOption('#model',name);await page.waitForFunction(n=>window.artReady===n,name);
   const info=await page.evaluate(()=>{let meshes=0,positions=0;window.artViewer.root.traverse(o=>{if(o.isMesh){meshes++;positions+=o.geometry.attributes.position.count;}});return {meshes,positions}});
   if(!info.meshes)throw Error('Empty model '+name);tested.push({name,...info});
@@ -26,7 +26,7 @@ const root=path.resolve(__dirname,'../../docs/ai/assets/sea_sparrow_quad_2026110
  // Fixed-camera full sequence, generated directly from the exported GLB.
  await page.addStyleTag({content:'header,.tools,#status,.note{display:none}'});
  await page.setViewportSize({width:1200,height:800});
- await page.evaluate(()=>{const v=window.artViewer;v.controls.target.set(0,3.2,4.2);v.camera.position.set(-12,8.5,15);v.controls.update();});
+ await page.evaluate(()=>{const v=window.artViewer;v.controls.target.set(0,1.0,4.2);v.camera.position.set(-12,7,15);v.controls.update();});
  const frames='/tmp/sea-sparrow-frames';fs.mkdirSync(frames,{recursive:true});
  for(let i=0;i<=120;i++){
   await page.evaluate(t=>{const v=window.artViewer;v.setTime(t);v.renderer.render(v.scene,v.camera)},i/20);

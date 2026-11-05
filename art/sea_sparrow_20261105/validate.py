@@ -41,6 +41,10 @@ def missile_shape(d):
 
 def launcher(d,full=True):
     gs=groups(d)
+    require('launch_box' in gs,'bare box root missing')
+    forbidden=('stand_','deck_','mounting_','bearing_','cradle_')
+    require(not any(e['name'].startswith(forbidden) for e in d['elements']),'mount hardware remains')
+    require('launcher_base' not in gs and 'tube_elevation' not in gs,'mount hierarchy remains')
     for i in range(1,5):
         require(f'cell_{i}' in gs,'missing cell')
         require(f'round_{i}' in gs,'missing loaded round')
@@ -73,9 +77,10 @@ def launcher(d,full=True):
             for j in range(i):
                 lo=np.maximum(covers[i][0],covers[j][0]);hi=np.minimum(covers[i][1],covers[j][1])
                 require(not np.all(hi-lo>1e-6),'covers overlap')
-        static={o['name']:o['_points'] for o in scene if o['name'].startswith(('stand_','deck_','mounting_','bearing_'))}
+        static={o['name']:o['_points'] for o in scene if o['name']=='box_rear_panel' or '_wall_' in o['name']}
+        require(len(static)==17,'fixed box shell missing')
         if base is None:base=static
-        else:require(all(np.allclose(base[n],p) for n,p in static.items()),'base moved with payload')
+        else:require(all(np.allclose(base[n],p) for n,p in static.items()),'box moved with payload')
         for i in range(1,5):
             x=(-1 if i%2 else 1)*art.CELL/2;z=(-1 if i<=2 else 1)*art.CELL/2
             payload=np.concatenate([o['_points'] for o in scene if o['name'].startswith(f'round_{i}_')])/16
@@ -90,12 +95,8 @@ def launcher(d,full=True):
             if abs(angle)>1e-6:require(local[:,1].min()>art.TOP+.015,'wing opened inside canister')
     # At the parked pose, no global scale change is hidden in the static hierarchy.
     for g in gs.values():require(np.allclose(g.get('scale',[1,1,1]),[1,1,1]),'static payload scale')
-    elements={e['name']:e for e in d['elements']}
-    for s in [-1,1]:
-        cheek=elements[f'cradle_cheek_{s}'];tie=elements[f'cradle_tie_{s}']
-        require(tie['from'][0]>=-.79*16-1e-6 and tie['to'][0]<=.79*16+1e-6,'cradle tie overlaps cheek outer plane')
     return {'sampled_poses':241,'minimum_vertex_bore_margin_blocks':round(min_margin,6),
-            'coverage':'convex payload vertex envelope in square channel; lids above rim and pairwise AABB separation; fixed base; timing; butt joints; no general mesh-mesh collision solver'}
+            'coverage':'bare box with no mount; convex payload vertex envelope in square channel; lids above rim and pairwise AABB separation; fixed shell; timing; no general mesh-mesh collision solver'}
 
 def quat_matrix(q):
     x,y,z,w=q
