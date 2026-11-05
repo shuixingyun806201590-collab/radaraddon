@@ -28,6 +28,7 @@
 10. 不加通道、不加包；新存档键只追加（`CraneRigParts`、`CraneRigAssembled`、`CraneRigJoints`（含 `Sa` / `Sd`）、`CraneRigLegs`、`CraneRigGlue`、部件行 `Up`、部件 `CraneRigOwner`）。
 11. **爬绳**（RIG-9）：起升钢索和绷紧（弦 ≥ 长 − `CraneLiftOps.SLACK`）的吊索当梯子爬，移动客户端说了算：抓绳 / 松手 / 拉回在本地玩家 tick 首尾，**跟随在回转座摆好部件之后**（`CraneRopeClimb.posed`，与部件渲染同一帧端点）；钢索保持离吊钩的距离、吊索保持比例，人相对吊臂的方位随回转转、视角同转；服务端只在离绳近且没在快速下落时清摔落、清飞行计数。入口只有 `ContraptionClimb` 一行和回转座 tick 两行，不加 Mixin。
 12. **小车**（GAN-1，PL-015 龙门吊第一步）：小车座是唯一跟着子部件走的关节（主梁格当切面的"关节"）；限位是最大位移（不含起点格），压着父部件的每格都得还在父部件上、任何一格都不许走进父部件格（门腿、立柱——探测看不见本吊机自己的部件）；贴着父枢轴（塔身 / 门腿）放的小车座拒装；两个方向都探，堵住后反向走照探（`CraneRigProbeMath.probeDir`）；与伸缩共用 SLIDE 源，最快 `TROLLEY_MAX = 4` 格/秒只定义一处。
+13. **大车**（GAN-2，PL-015 龙门吊第二步）：龙门吊行走座与回转座共用 `CraneBaseBlockEntity` 类（另一个 BE 类型），按方块区分；`facing()` = 行进方向 T，组装 / 运动学 / 探测都经它；根关节 TRAVEL 只平移不转，限位 128，能走多远看行走座下一层前方连续同轴重轨减近脚长 F（存根行 `Back`），**重轨检查在 `probeStep` 里**（堵转复查也走）；拆回对 TRAVEL 根取 0（瞬间回原位，`disassemble` 开头置 0，BE 调用文本不动）；面表 `gantryFace`：后 = 大车（自己的轴）、左 = 小车 / 伸缩、右 = 起升、无变幅面；红石读正面以外五面（正面是门架的脚）；组装后扳手不转；传动控制座不送轴进行走座、回转通道正值 = 往前。
 
 ## 无效试法
 - 旧嵌套架构下逐级修补（LIFT-1～3、FIX-1～3）：问题出在结构本身，修一处冒一处。
@@ -45,7 +46,7 @@
 - 拆回按世界正下方放吊钩：墙装回转座转过后吊钩会落进臂里被打掉（RIG-2 审查 1）。
 
 ## 回归保护
-`tools/ai/test_crane_rig.py`、`test_crane_rig_layout.py`、`test_crane_rig_assembly.py`、`test_crane_rig_kinematics.py`、`test_crane_rig_drive.py`、`test_crane_rig_probe.py`、`test_crane_rig_lift.py`、`test_crane_base_faces.py`、`test_crane_rig_fixes.py`、`test_crane_rope_climb.py`、`test_crane_trolley.py`（各带变异清单）；旧 `test_crane_lift.py`、`test_kinetic_drive.py` 保证旧路径不变。
+`tools/ai/test_crane_rig.py`、`test_crane_rig_layout.py`、`test_crane_rig_assembly.py`、`test_crane_rig_kinematics.py`、`test_crane_rig_drive.py`、`test_crane_rig_probe.py`、`test_crane_rig_lift.py`、`test_crane_base_faces.py`、`test_crane_rig_fixes.py`、`test_crane_rope_climb.py`、`test_crane_trolley.py`、`test_crane_gantry.py`、`test_crane_tandem.py`（各带变异清单）；旧 `test_crane_lift.py`、`test_kinetic_drive.py` 保证旧路径不变。
 
 ## 排查
 日志里找 `[crane-rig]`（RIG-P）：`assemble` / `disassemble` / `joints` / `drive` / `stall` / `clear` / `rope` / `lift`；客户端日志看 `resync`、`render`。
