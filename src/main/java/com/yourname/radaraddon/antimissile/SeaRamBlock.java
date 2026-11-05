@@ -1,11 +1,13 @@
 package com.yourname.radaraddon.antimissile;
 
-import com.yourname.radaraddon.aps.ApsFireControl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -26,12 +28,14 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * SeaRAM (art/searam-bread-study-20261105, the bread CIWS with an 11-round box): short-range anti-missile. Loads the bread
  * portable anti-missile round (the VLS anti-missile ammo), fires the same interceptor (SeaRamBlockEntity). ECS controls it
  * as an anti-missile shooter; a redstone pulse fires one round at the nearest valid threat in reach. Shapes as CiwsBlock.
+ * RAM-1: panel (empty hand), fire modes, own intercepts, hopper / Create feed (SeaRamAmmoHandler) and comparator output.
  */
 public class SeaRamBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
@@ -81,19 +85,45 @@ public class SeaRamBlock extends BaseEntityBlock {
         return level.isClientSide ? null : createTickerHelper(type, AmRegistry.SEARAM_BE.get(), SeaRamBlockEntity::tick);
     }
 
-    /** Right-click with bread portable anti-missile rounds: one per click up to eleven. */
+    /**
+     * RAM-1: empty main hand opens the panel; bread portable anti-missile rounds load one per click up to eleven; any other
+     * item (not a block being placed) gets a hint and goes on to its own use.
+     */
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         ItemStack held = player.getItemInHand(hand);
-        if (!ApsFireControl.isAntimissileStack(held)) return InteractionResult.PASS;
-        int n = state.getValue(AMMO);
-        if (n >= SeaRamGeometry.CELLS) return InteractionResult.CONSUME;
-        if (!level.isClientSide) {
-            level.setBlock(pos, state.setValue(AMMO, n + 1), 3);
-            if (!player.getAbilities().instabuild) held.shrink(1);
+        if (SeaRamBlockEntity.isAmmo(held)) {
+            int n = state.getValue(AMMO);
+            if (n >= SeaRamGeometry.CELLS) {
+                if (!level.isClientSide) player.displayClientMessage(Component.literal("海拉姆弹仓已满 " + n + "/" + SeaRamGeometry.CELLS), true);
+                return InteractionResult.CONSUME;
+            }
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof SeaRamBlockEntity be) {
+                be.addRounds(1);
+                if (!player.getAbilities().instabuild) held.shrink(1);
+                player.displayClientMessage(Component.literal("海拉姆装弹 " + (n + 1) + "/" + SeaRamGeometry.CELLS), true);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        if (held.isEmpty()) {
+            if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+            if (!level.isClientSide && player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof SeaRamBlockEntity be) {
+                NetworkHooks.openScreen(sp, be, pos);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+        if (!level.isClientSide && hand == InteractionHand.MAIN_HAND && !(held.getItem() instanceof BlockItem)) {
+            player.displayClientMessage(Component.literal("海拉姆只装便携反导弹（" + held.getHoverName().getString() + " 不能装）；空手右键打开面板"), true);
+        }
+        return InteractionResult.PASS;
     }
+
+    @Override
+    public boolean hasAnalogOutputSignal(BlockState state) { return true; }
+
+    /** RAM-1: comparator reads the rounds loaded (0 empty .. 15 full). */
+    @Override
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) { return SeaRamControl.comparator(state.getValue(AMMO)); }
 
     @Override
     public boolean canConnectRedstone(BlockState state, BlockGetter world, BlockPos pos, Direction side) { return true; }
@@ -108,7 +138,7 @@ public class SeaRamBlock extends BaseEntityBlock {
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         if (!level.isClientSide && !state.is(newState.getBlock())) {
             int n = state.getValue(AMMO);
-            if (n > 0) Block.popResource(level, pos, new ItemStack(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems.PORTABLEANTIMISSILEMISSILE.get(), n));
+            if (n > 0) Block.popResource(level, pos, SeaRamBlockEntity.ammoStack(n));
         }
         super.onRemove(state, level, pos, newState, moving);
     }

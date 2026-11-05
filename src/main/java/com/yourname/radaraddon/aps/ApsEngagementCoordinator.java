@@ -239,6 +239,17 @@ public final class ApsEngagementCoordinator {
         return arrow;
     }
 
+    /**
+     * RAM-1: a launcher outside the bread VLS (SeaRAM) fired at an ECS track: enter it in this console's engagement book
+     * the way {@link #launchVls} does, so other consoles and the book ageing see the threat as engaged.
+     */
+    public static void noteLaunch(ServerLevel level, BlockPos ecsPos, UUID threatId, Entity arrow) {
+        if (level == null || ecsPos == null || threatId == null || arrow == null) return;
+        INTERCEPTORS.put(arrow.getId(), new WeakReference<>(arrow));
+        view(level, ecsPos).put(threatId, new ApsEngagement(threatId, ApsEngStatus.LAUNCHED, arrow.getId(), System.currentTimeMillis()));
+        ApsDiagLog.event(level, ecsPos, "ENGAGE", "FIRE ecs2 ram id=" + shortId(threatId) + " icptEnt=" + arrow.getId());
+    }
+
     /** Interceptor still flying; an unloaded one counts as flying (the ECS-2 ledger bounds it by time). */
     public static boolean interceptorFlying(ServerLevel level, int entityId) {
         if (level == null || entityId <= 0) return false;

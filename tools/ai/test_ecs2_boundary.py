@@ -52,10 +52,11 @@ stub("com.yourname.radaraddon.IffRegistry", "public class IffRegistry {public st
 stub("com.yourname.radaraddon.combat.IncomingMunitionFilter", "public class IncomingMunitionFilter {public static int defenderCode(net.minecraft.server.level.ServerLevel l,long own,net.minecraft.world.phys.Vec3 p,int st){return 0;}}")
 stub("com.yourname.radaraddon.compat.taov.TaovAllyIff", "public class TaovAllyIff {public static boolean isPlayerSideAi(net.minecraft.server.level.ServerLevel l,long s){return false;}public static boolean isSameTeamOrAlly(net.minecraft.server.level.ServerLevel l,long a,long b){return false;}public static boolean isAircraft(net.minecraft.server.level.ServerLevel l,long s){return true;}}")
 stub("com.yourname.radaraddon.munitions.AiCombatMass", "public class AiCombatMass {public static boolean isTaovAi(long id){return id==42;}}")
-stub("com.yourname.radaraddon.aps.ApsEngagementCoordinator", '''public class ApsEngagementCoordinator {public static int launches;
- public static net.minecraft.world.entity.Entity launchVls(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id,java.util.Set<net.minecraft.core.BlockPos> x){launches++;var e=new net.minecraft.world.entity.Entity();e.id=55;return e;}
+stub("com.yourname.radaraddon.aps.ApsEngagementCoordinator", '''public class ApsEngagementCoordinator {public static int launches;public static boolean refuse;
+ public static net.minecraft.world.entity.Entity launchVls(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id,java.util.Set<net.minecraft.core.BlockPos> x){if(refuse)return null;launches++;var e=new net.minecraft.world.entity.Entity();e.id=55;return e;}
  public static boolean interceptorFlying(net.minecraft.server.level.ServerLevel l,int id){return true;}
- public static boolean engagedElsewhere(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id){return false;} }''')
+ public static boolean engagedElsewhere(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id){return false;}
+ public static java.util.List<java.util.UUID> noted=new java.util.ArrayList<>();public static void noteLaunch(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,java.util.UUID id,net.minecraft.world.entity.Entity a){noted.add(id);} }''')
 stub("com.yourname.radaraddon.aps.ApsFireControl", "public class ApsFireControl {public static java.util.List<ApsCellStatus> findReadyCells(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return java.util.List.of(new ApsCellStatus(new net.minecraft.core.BlockPos(1,64,1),4,0,true));}}")
 stub("com.yourname.radaraddon.aps.CiwsGunControl", '''public class CiwsGunControl {public static String last="";
  public static void release(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){last="release";}public static void hold(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){last="hold";}
@@ -102,9 +103,12 @@ stub("com.simibubi.create.content.contraptions.AbstractContraptionEntity", "publ
 stub("com.yourname.radaraddon.bread.cannon.MountedRackContraption", "public class MountedRackContraption extends com.simibubi.create.content.contraptions.Contraption {}")
 stub("com.yourname.radaraddon.antimissile.AmPendingThreat", "public final class AmPendingThreat {public static net.minecraft.world.entity.Entity t;public static void begin(net.minecraft.world.entity.Entity e){t=e;}public static void end(){t=null;}}")
 stub("com.yourname.radaraddon.antimissile.SeaSparrowPortableantimissileEntity", "public class SeaSparrowPortableantimissileEntity {public static final double RANGE_SCALE=2.0;}")
-stub("com.yourname.radaraddon.antimissile.SeaRamBlockEntity", '''public class SeaRamBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {public int shots;
+# RAM-1: mode / lease API as in antimissile/SeaRamBlockEntity.java (SeaRamControl / SeaRamMode compiled for real).
+stub("com.yourname.radaraddon.antimissile.SeaRamBlockEntity", '''public class SeaRamBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {public int shots,lastSource=-1;public SeaRamMode mode=SeaRamMode.AUTO;public net.minecraft.core.BlockPos lease;
  public SeaRamBlockEntity(net.minecraft.core.BlockPos p,net.minecraft.world.level.Level l){super(p,l);}public int ammo(){return 11;}public int cooldown(){return 0;}public float yaw(){return 180f;}
- public net.minecraft.world.entity.Entity fireAt(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity t){shots++;var e=new net.minecraft.world.entity.Entity();e.id=77;return e;} }''')
+ public SeaRamMode mode(){return mode;}public boolean ecsAccepts(){return SeaRamControl.ecsAccepts(mode);}public void notifyEcs(net.minecraft.core.BlockPos c){if(ecsAccepts()&&c!=null)lease=c;}
+ public void releaseEcs(net.minecraft.core.BlockPos c){if(lease==null||c==null||lease.equals(c))lease=null;}
+ public net.minecraft.world.entity.Entity fireAt(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity t,int src){shots++;lastSource=src;var e=new net.minecraft.world.entity.Entity();e.id=77;return e;} }''')
 stub("com.yourname.radaraddon.world.ExistingBlockEntities", "public class ExistingBlockEntities {public static net.minecraft.world.level.block.entity.BlockEntity get(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.bes.get(p);}public static net.minecraft.world.level.block.entity.BlockEntity sensorFor(net.minecraft.server.level.ServerPlayer p,net.minecraft.core.BlockPos b){return null;}}")
 stub("com.yourname.radaraddon.radar.ScanContext", '''public class ScanContext {public net.minecraft.world.phys.Vec3 origin=new net.minecraft.world.phys.Vec3(0,70,0);public double maxRange=2000;
  public boolean inSector(net.minecraft.world.phys.Vec3 p){return true;}public static long ownShipId(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){return 0;}}''')
@@ -162,6 +166,17 @@ public class BoundarySmoke {
   EcsArmory.clearAll();var w2=new EcsLiveWorld(l,console,false);var s2=w2.shooters(Set.of());
   req(s2.size()==5&&s2.get(2).kind()==EcsShooterKind.VLS&&"RAM".equals(s2.get(2).label())&&s2.get(3).kind()==EcsShooterKind.CIWS,"SeaRAM listed as anti-missile ("+s2.size()+")");
   req(w2.fire(new EcsPlanItem(msl.id(),EcsShooterKind.VLS,-1,1,msl.cls(),EcsLogCode.AUTO_FIRE),msl,null)==55&&ram.shots==0,"the bread VLS still answers first");
+  // RAM-1: the scan that lists the turret takes its lease; the ECS order reaches fireAt as an ECS shot and enters the book.
+  req(console.equals(ram.lease),"listing the turret renews its ECS lease");
+  req(ram.shots==0&&s2.get(2).health()==100,"ECS-capable mode is plannable");
+  ApsEngagementCoordinator.refuse=true;
+  req(w2.fire(new EcsPlanItem(msl.id(),EcsShooterKind.VLS,-1,1,msl.cls(),EcsLogCode.AUTO_FIRE),msl,null)==77&&ram.shots==1,"bread VLS empty: the SeaRAM answers the ECS order");
+  req(ram.lastSource==com.yourname.radaraddon.antimissile.SeaRamControl.S_ECS&&ApsEngagementCoordinator.noted.contains(msl.id()),"ECS shot entered in the engagement book");
+  ApsEngagementCoordinator.refuse=false;
+  w2.guns(EcsGunPolicy.RELEASE,List.of());req(ram.lease==null,"ECS release hands the turret back");
+  ram.mode=com.yourname.radaraddon.antimissile.SeaRamMode.REDSTONE;var s3=w2.shooters(Set.of());
+  req(s3.get(2).health()==0&&ram.lease==null&&s3.get(2).label().startsWith("RAM "),"redstone-mode turret listed, never planned, no lease");
+  ram.mode=com.yourname.radaraddon.antimissile.SeaRamMode.AUTO;w2.shooters(Set.of(ram.getBlockPos().asLong()));req(ram.lease==null,"operator-disabled turret takes no lease");
   System.out.println("PASS ECS-2 boundary "+n+" (adapters compiled against signature stubs; not a Minecraft compile)");
  }
 }
@@ -173,7 +188,8 @@ def tree():
     for k, v in S.items():
         t.add(k, v)
     for rel in ["aps/ApsMode.java", "aps/ApsThreatHint.java", "aps/ApsCellStatus.java", "aps/EcsRadarMemory.java",
-                "aps/EcsRadarContact.java", "rcws/RcwsBallistics.java", "rcws/GunPodBallistics.java"]:
+                "aps/EcsRadarContact.java", "rcws/RcwsBallistics.java", "rcws/GunPodBallistics.java",
+                "antimissile/SeaRamControl.java", "antimissile/SeaRamMode.java", "antimissile/SeaRamGeometry.java"]:
         t.real(rel)
     import test_ecs2_core as core
     for name in core.PURE + ["EcsHitReceipts"]:
