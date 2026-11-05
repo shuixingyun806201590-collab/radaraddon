@@ -113,7 +113,7 @@ public class SeaRamBlock extends BaseEntityBlock {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         if (!level.isClientSide && hand == InteractionHand.MAIN_HAND && !(held.getItem() instanceof BlockItem)) {
-            player.displayClientMessage(Component.literal("海拉姆只装便携反导弹（" + held.getHoverName().getString() + " 不能装）；空手右键打开面板"), true);
+            player.displayClientMessage(Component.literal("海拉姆只装「反导导弹」（垂发同款；" + held.getHoverName().getString() + " 不能装）；空手右键打开面板"), true);
         }
         return InteractionResult.PASS;
     }

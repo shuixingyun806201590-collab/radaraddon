@@ -2533,7 +2533,7 @@
   "item.radaraddon.rim7_sea_sparrow": "Sea Sparrow (Medium Anti-Missile)",
   "entity.radaraddon.rim7_portableantimissilemissile": "Sea Sparrow",
   "block.radaraddon.searam": "SeaRAM Close-In Anti-Missile System",
-  "block.radaraddon.searam.tooltip": "Loads portable anti-missile rounds (11; right-click, hopper or Create feed from the sides / bottom; comparator reads the rounds). Empty-hand right-click opens the panel: Auto (own IFF-checked intercepts unless an ECS station holds it) / ECS / Redstone / Off.",
+  "block.radaraddon.searam.tooltip": "Loads the Anti-missile missile item (the VLS round; 11; right-click, hopper or Create feed from the sides / bottom; comparator reads the rounds). Empty-hand right-click opens the panel: Auto (own IFF-checked intercepts unless an ECS station holds it) / ECS / Redstone / Off.",
   "message.radaraddon.kg_bay_space": "Bay needs 4 wide x 5 high x 6 long clear blocks. Clear obstacles or replace it.",
   "message.radaraddon.kg_bay_full": "Bomb bay full (6/6).",
   "message.radaraddon.kg_bay_type": "Empty the bay before changing bomb type.",
