@@ -79,6 +79,7 @@ GATES = [
     *[(s, "flip", "<=", 0, "GV-20 不翻") for s in W_T72 + W_CAR + W_CAR_OPEN],
     *[(s, "deepWater", "<=", 0, "GV-20 不下深水（不从桥 / 路堤掉下去）") for s in W_T72 + W_CAR + W_CAR_OPEN],
     *[(s, "solidHits", "<=", 0, "GV-20 车体角不进墙 / 护栏 / 树（能碾的长椅、栅栏不算）") for s in W_T72 + W_CAR],
+    ("car_w_cut", "time", "<=", 80.0, "GV-20 汽车按自家净距规划：长路堑 63 s（按 T-72 净距的路线要 98 s）"),
 ]
 # 变异：(名字, 原文, 改成, 跑哪些场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -108,9 +109,11 @@ MUTANTS = [
       ("w_tunnel", "solidHits"), ("w_town", "solidHits")], NAV / "GroundNavMap.java"),
     ("汽车净距余量照 T-72（0.75 m：9 宽桥面中心只剩一格）", "r.margin = m.car() ? carMargin : margin;", "r.margin = margin;", "car_w_bridge,car_w_capital",
      [(s, k) for s in ("car_w_bridge", "car_w_capital") for k in ("arrived", "failed", "partial", "solidHits")], NAV / "GroundNavRules.java"),
-    ("汽车按地图（T-72）净距寻路（跟线说路堵了、同一条路一直重规划）", "this.search = new GroundNavSearch(map, rules);", "this.search = new GroundNavSearch(map);",
-     "car_w_bridge,car_w_cut,car_w_capital", [(s, k) for s in ("car_w_bridge", "car_w_cut", "car_w_capital") for k in ("arrived", "failed", "partial", "solidHits")],
-     NAV / "GroundNavPilot.java"),
+    ("汽车按地图（T-72）净距寻路（路线贴着 T-72 的净距走，汽车局部层一路修正）", "this.search = new GroundNavSearch(map, rules);", "this.search = new GroundNavSearch(map);",
+     "car_w_cut", [("car_w_cut", "time")], NAV / "GroundNavPilot.java"),
+    ("汽车跟线按自家满净距判路堵（T-72 净距的路线一直重规划）", "routeNeed8 = model.car() ? Math.max(0, clearNeed8 - 4) : clearNeed8;", "routeNeed8 = clearNeed8;",
+     "car_w_bridge,car_w_cut,car_w_capital", [(s, k) for s in ("car_w_bridge", "car_w_cut", "car_w_capital") for k in ("arrived", "failed", "partial", "solidHits", "time")],
+     NAV / "GroundNavRules.java"),
 ]
 
 
