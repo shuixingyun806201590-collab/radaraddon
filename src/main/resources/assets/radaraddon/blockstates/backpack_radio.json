@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "radaraddon:block/backpack_radio" },
+    "facing=east":  { "model": "radaraddon:block/backpack_radio" },
+    "facing=south": { "model": "radaraddon:block/backpack_radio" },
+    "facing=west":  { "model": "radaraddon:block/backpack_radio" }
+  }
+}

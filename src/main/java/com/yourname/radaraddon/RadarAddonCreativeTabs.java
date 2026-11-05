@@ -64,7 +64,8 @@ public final class RadarAddonCreativeTabs {
 				RadarAddonMod.CANNON_SCOPE_ITEM, RadarAddonMod.BATTERY_TELESCOPE_ITEM,
 				RadarAddonMod.CANNONSCOPE_1_ITEM, RadarAddonMod.CANNONSCOPE_2_ITEM, RadarAddonMod.PERISCOPE_ITEM,
 				RadarAddonMod.AI_MISSILE_ITEM, RadarAddonMod.BVR_AIR_BRAIN_ITEM, RadarAddonMod.AI_SMOKE_ITEM,
-				MianbaosModernwarfareModItems.FIRESUPPORTCALLERMORTAR, RadarAddonMod.TACTICAL_RADIO_ITEM);
+				MianbaosModernwarfareModItems.FIRESUPPORTCALLERMORTAR, RadarAddonMod.TACTICAL_RADIO_ITEM,
+				RadarAddonMod.BACKPACK_RADIO);
 	}
 
 	private static void fillShip(CreativeModeTab.Output out, Set<Item> seen) {

@@ -1655,6 +1655,21 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> TACTICAL_RADIO_ITEM = ITEMS.register(
       "tactical_radio", () -> new BlockItem((Block)TACTICAL_RADIO.get(), new net.minecraft.world.item.Item.Properties())
    );
+   /** BP-1：背负电台（胸甲槽），背着 = 随身战术电台。 */
+   public static final RegistryObject<Item> BACKPACK_RADIO = ITEMS.register(
+      "backpack_radio", com.yourname.radaraddon.item.BackpackRadioItem::new
+   );
+   /** BP-1：放在地上的背负电台（没有自己的物品，掉落 / 放置都用 {@link #BACKPACK_RADIO}）。 */
+   public static final RegistryObject<Block> BACKPACK_RADIO_BLOCK = BLOCKS.register(
+      "backpack_radio", com.yourname.radaraddon.block.BackpackRadioBlock::new
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.radionet.BackpackRadioBlockEntity>> BACKPACK_RADIO_BE = BLOCK_ENTITIES.register(
+      "backpack_radio",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.radionet.BackpackRadioBlockEntity::new, new Block[]{(Block)BACKPACK_RADIO_BLOCK.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<BlockEntityType<TacticalRadioBlockEntity>> TACTICAL_RADIO_BE = BLOCK_ENTITIES.register(
       "tactical_radio",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(

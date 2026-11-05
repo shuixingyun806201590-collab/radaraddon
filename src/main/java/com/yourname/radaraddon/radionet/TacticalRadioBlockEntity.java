@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class TacticalRadioBlockEntity extends BlockEntity {
@@ -19,7 +20,12 @@ public class TacticalRadioBlockEntity extends BlockEntity {
     private int tick;
 
     public TacticalRadioBlockEntity(BlockPos pos, BlockState state) {
-        super(RadarAddonMod.TACTICAL_RADIO_BE.get(), pos, state);
+        this(RadarAddonMod.TACTICAL_RADIO_BE.get(), pos, state);
+    }
+
+    /** BP-1：放在地上的背负电台沿用同一套电台站逻辑，只是方块实体类型不同。 */
+    protected TacticalRadioBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
     }
 
     public int getIffCode() {
@@ -52,6 +58,22 @@ public class TacticalRadioBlockEntity extends BlockEntity {
     public void setCallsign(String name) {
         this.callsign = name == null ? "" : name;
         setChanged();
+        publish();
+    }
+
+    /**
+     * BP-1：背负电台放成方块时带上物品里的 IFF / 代号。不经 {@code setByPlayer} 改船 IFF：在船上按船现有 IFF 采纳（同读档）；
+     * 新网里代号已被占用就不带代号。
+     */
+    public void restore(int iff, String cs) {
+        this.iffCode = IffRegistry.clamp(iff);
+        this.callsign = cs == null ? "" : cs;
+        setChanged();
+        rebindShipIff();
+        if (level instanceof ServerLevel sl && !this.callsign.isEmpty()
+                && RadioNetOps.callsignTaken(sl, iffCode, this.callsign, worldPosition)) {
+            this.callsign = "";
+        }
         publish();
     }
 

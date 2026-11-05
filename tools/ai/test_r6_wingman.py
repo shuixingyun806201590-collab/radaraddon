@@ -194,7 +194,7 @@ REAL = ['ai/tac/GaSupport.java', 'ai/tac/GaTarget.java', 'ai/tac/GaMemory.java',
         'radionet/AirSupportOps.java', 'radionet/AirSupportCatalog.java', 'radionet/AirSupportSortie.java', 'radionet/AirSupportLedger.java', 'radionet/AirSupportLedgerEntry.java',
         'radionet/RadioServerConfig.java', 'radionet/RadioNetSavedData.java', 'radionet/RadioMarkSnap.java', 'radionet/RadioCallSnap.java',
         'radionet/RadioJointTask.java', 'radionet/RadioJointMember.java', 'radionet/RadioJointReview.java',
-        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java', 'radionet/AirSupportHulls.java', 'radionet/AirSupportFuel.java', 'radionet/AirSupportWheel.java', 'radionet/AirSupportIdentity.java', 'radionet/AirSupportClock.java',
+        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java', 'radionet/RadioWornKey.java', 'radionet/AirSupportHulls.java', 'radionet/AirSupportFuel.java', 'radionet/AirSupportWheel.java', 'radionet/AirSupportIdentity.java', 'radionet/AirSupportClock.java',
         'ai/ship/ShipIffRule.java', 'ai/ship/ShipIffFacts.java', 'ai/ship/ShipIffVerdict.java', 'ai/ship/ShipRoe.java',
         'aps/CiwsUnknownVsRule.java']
 

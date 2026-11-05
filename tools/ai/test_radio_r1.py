@@ -90,8 +90,18 @@ stub('net/minecraft/util/RandomSource', '''public class RandomSource {
  public int nextInt(int n) { return r.nextInt(n); }
  public double nextDouble() { return r.nextDouble(); }
 }''')
-stub('net/minecraft/world/item/ItemStack', 'public class ItemStack { public boolean on; public int iff; }')
+stub('net/minecraft/world/item/Item', 'public class Item {}')
+stub('net/minecraft/world/entity/EquipmentSlot', 'public enum EquipmentSlot { MAINHAND, OFFHAND, FEET, LEGS, CHEST, HEAD }')
+stub('net/minecraft/world/item/ItemStack', '''public class ItemStack { public boolean on; public int iff;
+ public static final ItemStack EMPTY = new ItemStack();
+ public net.minecraft.world.item.Item item; net.minecraft.nbt.CompoundTag tag;
+ public ItemStack() {} public ItemStack(net.minecraft.world.item.Item i) { item = i; }
+ public boolean isEmpty() { return item == null; } public boolean is(net.minecraft.world.item.Item i) { return item != null && item == i; }
+ public net.minecraft.nbt.CompoundTag getTag() { return tag; }
+ public net.minecraft.nbt.CompoundTag getOrCreateTag() { if (tag == null) tag = new net.minecraft.nbt.CompoundTag(); return tag; }
+}''')
 stub('net/minecraft/world/level/block/Block', 'public class Block {}')
+stub('net/minecraft/world/level/block/entity/BlockEntityType', 'public class BlockEntityType<T> {}')
 stub('net/minecraft/world/level/block/state/BlockState', '''public class BlockState {
  public final net.minecraft.world.level.block.Block block;
  public BlockState(net.minecraft.world.level.block.Block b) { block = b; }
@@ -150,7 +160,8 @@ stub('com/mojang/authlib/GameProfile', 'public record GameProfile(java.util.UUID
 stub('net/minecraft/server/level/ServerPlayer', '''public class ServerPlayer {
  public final java.util.UUID uuid; public final String name; public ServerLevel lvl; public net.minecraft.world.phys.Vec3 pos;
  public net.minecraft.world.phys.HitResult pickResult = new net.minecraft.world.phys.HitResult();
- public net.minecraft.world.item.ItemStack laser;
+ public net.minecraft.world.item.ItemStack laser, chest;
+ public net.minecraft.world.item.ItemStack getItemBySlot(net.minecraft.world.entity.EquipmentSlot s) { return s == net.minecraft.world.entity.EquipmentSlot.CHEST && chest != null ? chest : net.minecraft.world.item.ItemStack.EMPTY; }
  public final java.util.List<String> bar = new java.util.ArrayList<>();
  public ServerPlayer(String n, ServerLevel l, double x, double y, double z) { name = n; uuid = java.util.UUID.nameUUIDFromBytes(n.getBytes()); lvl = l; pos = new net.minecraft.world.phys.Vec3(x, y, z); l.players.add(this); }
  public net.minecraft.world.level.Level level() { return lvl; }
@@ -250,7 +261,9 @@ stub(P + 'Reg', 'public class Reg<T> implements java.util.function.Supplier<T> {
 stub(P + 'RadarAddonMod', '''public class RadarAddonMod {
  public static final Reg<net.minecraft.world.level.block.Block> TACTICAL_RADIO = new Reg<>(new net.minecraft.world.level.block.Block());
  public static final Reg<net.minecraft.world.level.block.Block> AIRBORNE_FCR_BLOCK = new Reg<>(new net.minecraft.world.level.block.Block());
- public static final Reg<Object> TACTICAL_RADIO_BE = new Reg<>(new Object());
+ public static final Reg<net.minecraft.world.level.block.entity.BlockEntityType<?>> TACTICAL_RADIO_BE = new Reg<>(new net.minecraft.world.level.block.entity.BlockEntityType<>());
+ public static final Reg<net.minecraft.world.item.Item> BACKPACK_RADIO = new Reg<>(new net.minecraft.world.item.Item());
+ public static final Reg<net.minecraft.world.level.block.Block> BACKPACK_RADIO_BLOCK = new Reg<>(new net.minecraft.world.level.block.Block());
 }''')
 stub(P + 'bread/init/MianbaosModernwarfareModSounds', 'public class MianbaosModernwarfareModSounds { public static final com.yourname.radaraddon.Reg<net.minecraft.sounds.SoundEvent> RADIO = new com.yourname.radaraddon.Reg<>(new net.minecraft.sounds.SoundEvent()); }')
 stub(P + 'IffRegistry', '''public class IffRegistry {
@@ -316,7 +329,7 @@ REAL = ['radionet/RadioNetOps.java', 'radionet/RadioNetSavedData.java', 'radione
 REAL_NEW = ['radionet/RadioNetRules.java', 'radionet/RadioNetView.java', 'radionet/MiluNoGrief.java',
             'radionet/RadioServerConfig.java', 'radionet/MiluStrikeJob.java', 'client/RadioNetClient.java',
             'radionet/RadioNetFeed.java', 'radionet/RadioNetFeedSub.java', 'network/RadioNetDeltaPacket.java',
-            'network/RadioNetOpPacket.java']
+            'network/RadioNetOpPacket.java', 'radionet/RadioWornKey.java', 'radionet/RadioWornStation.java']
 
 PROBE = r'''
 import com.yourname.radaraddon.*;
