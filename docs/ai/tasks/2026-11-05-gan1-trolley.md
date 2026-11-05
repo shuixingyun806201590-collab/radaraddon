@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待 Fable 审卡，审完才写代码）
+- 状态：修后可开工（Fable 5.1 11-05 审卡；第 8 段"必须改的"由卡作者改进第 3 / 4 段后才写代码）
 - 来源：[PL-014](../plans/PL-014-gantry-crane-20261105.md) 方案 A 第一步。用户 11-05："同时你再按照这个吊机的设计思路设计龙门吊"；拍板：A 分两步、专用重轨方块、拆开瞬间回原位、大车 2 格/秒、小车 4 格/秒。
 - 执行：代码 + 离线测试：Claude Opus 5.5 / 高；编译 / 实机：Grok 4.7 / xhigh
 - 准入：代码执行者能推送 GitHub；编译 / 实机执行者能本机编译并进游戏
@@ -105,4 +105,29 @@
 - **左面共用**：同一台吊机既有伸缩臂又有小车时一起动（PL-014 已接受；GAN-2 行走座的面另分）。
 
 ## 8 审查结论
-（Fable 5.1 填）
+（Fable 5.1，11-05，对照 `feat/crane-rig@58cd1459d` 源码逐条核过第 2 段的文件:行号，均属实）
+
+**结论：修后可开工。** 架构成立（小车座随小车走、主梁格留父部件、与伸缩共用 SLIDE 源、限位进部件行、运动学复用 SLIDE 式子、旧种类路径不动）；但下面 8 条会让第 4 段验收或实机 G1 直接失败或编译不过，卡作者先改第 3 / 4 段，不另起返修卡。
+
+### 必须改的
+1. **限位只数主梁格，小车会穿进自己的门腿 / 立柱**（阻断）。`crane/rig/CraneRigProbe.java:135-136` 的 `structures` 明确排除本吊机自己的部件（`!(cp.owner() == 本座)`），`frameBlocks` :92-124 只看世界方块；门腿已在根部件里、不在世界里，所以 G1"两腿 + 主梁 + 下挂小车"走到梁端会进腿里，探测不停。第 3 段"限位"加一条：对小车部件每个格 `c` 与每个 `k ≥ 1`，若 `offset(c, facing, k)` 属于父部件（任何父部件格，不只主梁），则 `ahead ≤ k − 1`；`back` 同理；与接触格规则取最小。第 4 段第 1 条加例：梁两端下面各一格腿、小车挂在梁下 → `ahead` / `back` 比按梁算的少 1；第 8 条变异加"不扣父部件格"。G1"走到主梁尽头停"按此理解为停在腿前。
+2. **`CraneRigServo` 把 reach 抬到 ≥ 1**：`crane/rig/CraneRigServo.java:59` `Math.max(1, reach[i])`。小车 `ahead = 0`（第 3 段说合法）会变成限位 `[−back, 1]`，小车开出梁端一格。新三参构造对 TROLLEY 不许套这个 max（ahead / back 允许 0）；第 4 段第 4 条加"ahead = 0 → max = 0"。
+3. **堵转后反向走这一步不探**（高）。`crane/rig/CraneBaseBlockEntity.java:262-267`：只有 `!s.stalled(i)` 才给 `dirs[i]`；已堵的关节进复查分支，`dirs[i]` 留 0，`CraneRigProbeMath.plan` :102 跳过。旧种类只朝一个方向探，反向不用探，没事；小车 +1 堵住后反转往 −1 走（`dest` :106 只截 stallDir 方向，反向放行），会一格不探直接走进后面的方块。改法：堵转时若 `signum(peek − value)` 与 `stallDir(i)` 相反，仍令 `dirs[i] = signum(peek − value)` 进 `plan`（复查照旧只在 stallDir 方向，一个堵转槽够用：反向堵住就覆盖）。第 4 段第 6 条加"+1 堵着时往 −1 走也被探（方向 −1）"，第 8 条变异加"堵转时反向不探"。
+4. **第 4 段第 6 条离线测不到**：方向逻辑在 `CraneBaseBlockEntity.java:235-267`（游戏类，javac 跑不了；旧 `tools/ai/test_crane_rig_probe.py:260-262` 只 grep 文本，不算测试）。方向决定要落成纯函数（如 `CraneRigProbeMath.probeDir(kind, stalled, stallDir, value, peek)`，BE 只调它），验收 6 和"只探正方向"变异对纯函数跑。旧测试 :261 断言 `growDir` 的原文子串 `kind == CraneRigLayout.SLIDE || kind == CraneRigLayout.HOIST ? 1 : kind == CraneRigLayout.LUFF ? -1 : 0`，新写法把 TROLLEY 分支放前面、保留这段子串，不改旧断言。
+5. **常量名撞车，编译不过**：第 3 段节点种类 `TROLLEY = 6` 与部件种类 `TROLLEY = 4` 同在 `CraneRigLayout`（现有两组常量在 :34 / :36）。节点种类另取名（如 `TROLLEY_SEAT = 6`），部件种类 `TROLLEY = 4`，`CraneRigPart` 的 `Kind` 存 4；第 2 段 / 第 3 段同步改名。`layout` :116 的关节收集和 :140 的种类映射都要加 TROLLEY_SEAT 分支（卡没写明）。
+6. **验收 1 的坐标说死**："9 格长、第 3 格、ahead = 5、back = 3"只在梁格 x = 0..8、小车座在 x = 3、计数不含 `offset(c, side)` 本格时成立；"第 3 格"按 1 起数就是 6 / 2。第 3 段写明"连续格数不含起点格（= 最大位移）"，验收 1 用坐标写（梁 x = 0..8，座在 x = 3，正面东）。接触 3 格的例子按此为 ahead = 4（x=4 起）、back = 2（x=2 起）。
+7. **小车座贴着塔身 / 门腿放会把整座塔吞进小车**（高）。`CraneRigLayout.java:164-188` `frontComponent` 的半空间是"严格在主梁格之下（或之上）"且只排除主梁格本身；挂在梁下的小车座若与塔身 / 门腿相邻，塔身全部（含根部件的 `pivot = seed`，:111）被拉进小车部件，根部件丢掉自己的转心格。比铰座那条已知限制严重：竖直半空间装得下整座塔，且"小车座贴塔放"是常见搭法。第 3 段加守卫：子部件若含父部件的 `pivot`，报错、`errorAt = t`（复用 `JOINT_TAKEN` 或追加新错误码 + lang）；第 4 段第 1 条加这一例，第 7 段"四周留一格空"保留。
+8. `crane/rig/CraneRigCommands.java:82` `Math.min(3, s.kind(i))` 改成按 `KIND.length - 1`，否则 `/joints` 把小车印成 hoist（第 3 段"探测"只提了加名字，漏了这处夹断）。
+
+### 建议改的
+1. `partOf(g) != owner` 报 `JOINT_TAKEN` 而非 `EMPTY_JOINT`：`CraneRigLayout.java:129-130` 对其它关节就这样分，lang 已有 `joint_taken`（`CraneRigAssembler.java:271`）。
+2. 4 格/秒只定义一处（`CraneRigServo.TROLLEY_MAX`），`CraneRigDrive.rate` :43-46 与 `clampSpeed` :342-348 都引用它；否则第 8 条"上限回 8"变异要同时改两处才抓得到。
+3. `CraneRigProbeLog.java:80` 部件行加 `back`；`CraneRigLayout.java:21-25` 头注释补"小车座是唯一留在子部件里的关节"。
+4. 骑在梁上的小车：吊臂头若直接放在小车座正上方，`HEAD_HOOK` cut 朝下、`start` 就是小车座（:128-134），座会被切进吊钩部件。第 7 段或方块提示写"吊臂头放在小车旁边、伸出梁外"。
+5. 第 7 段第 2 条写准：吊臂头同时贴着主梁时，后切的头 `start` = 梁格、`partOf != owner` → `JOINT_TAKEN`（:129），组装直接失败而不是吊钩挂错位置。
+6. 存档 / 同步无额外问题：`Back` 只追加，`CraneRigPart.save` :58-70 同一份写进存档和包，客户端 `freshServo` :464-471 从同步表重建限位，两端一致；`sendData();` 仍 4 处（:453/:532/:622/:631）。拆回 `restPose` :137-148 值取 0 即组装位，成立。
+
+### 未核实的
+1. 实机：临时模型在 Create 结构渲染下的样子；两台小车同轴一起开的手感；小车吊着 VS 船横移时 `hangingShips` 忽略规则（BE :333 走 else 分支，逻辑上同伸缩）。
+2. 试合并：本会话仓库远端只有 `feat/crane-rig`，没有 `integrate-*` 可比，交付审查时再做 `merge-tree`。
+3. `BlockStateProperties.VERTICAL_DIRECTION` 在 1.20.1 存在（滴水石用；仓库 `client/lesson/LessonLaunch.java:342` 已引用），但与 `HORIZONTAL_FACING` 组合 8 态的方块状态 json 要执行者自己核。
