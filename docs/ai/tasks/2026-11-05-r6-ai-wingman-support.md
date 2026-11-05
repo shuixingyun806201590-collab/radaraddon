@@ -77,9 +77,28 @@ E1 六机型无 nuke；E2 20 券、8 分钟、每人 1 架、每网 2 架；E3 �
 - 测试：`test_r6_wingman` 56 项（新增：先打 3 轮早下线只退 10 券、退款规则取小、同网/敌网近防炮规则、舰船核心同网友/敌网敌）；变异体 7 个（新增"只按时间退"）均失败；源码契约：近防炮分流在豁免之前且限非 AI 船、ShipIff 排除队友机、ECS/战役防空未动。`test_ship_ai_player` 编译清单补 `radionet/AirSupportHulls.java`。近防炮/舰船 AI/ECS/IFF/ACM 等 17 项与整合头 `f43dfb70` 基线对比零新增失败（失败项失败点逐条相同）。编译/实机待验。
 - 游戏内补验：⑥敌方玩家（不同 IFF、开"打未知船"）的近防炮会打我方队友机；同网玩家近防炮不打；⑦先呼叫打击 3 次再下线 → 只退约 10 券。
 
+### R6-4/5 四机型 · 弹药无限 · 油尽离场 · 闭环模拟与探针（用户 11-05）
+用户："4种飞机 jh17 常规、noxes FOX2 制空、noxes JDAM 炸弹、直升机 AGM+机枪，要做模拟测试和探针确保跑通"；"弹药无限，只有油量限制，到时间自动远离然后消失"。本段取代上文 E1 六机型与 E3 轮次/AGM 预算、修订 1 的"取小"。
+- 机型（`AirSupportCatalog`，菜单与命令同序）：0 `jh17` 对地（火箭/机炮/AGM，GaDriver）、1 `noxes-FOX2` 制空（雷达弹+红外弹+机炮，TacDriver）、2 `noxes-jdam` 轰炸（JDAM 抛投，GaDriver）、3 `rseji-AGM` 直升机（AGM+机枪，HeliDriver `KIND_AGM`）。
+- 弹药：每 tick 补满（对地 AGM、制空远/近弹、直升机 AGM）；呼叫与自主不再限轮次。开火节奏仍由各规划器自己的间隔管（AGM_GAP、FAR_GAP、CLOSE_GAP、每轮一组），模拟台钉住不会连发。
+- 油量 8 分钟：到点 `GaSupport.rtb` → 巡逻中心换成离场点（召唤点沿当前方位外推 4000 m，`SupportOrbit`），不交战、不接呼叫；离召唤点水平 ≥2500 m 或返航满 60 s 即删船。下线退款只按剩余油量比例；返航中下线不退。
+- 呼叫：对地机下一轮进场（80 m 内锁船，否则打点），**打出过弹的一轮**结束才完成——闭环模拟抓到：目标在正下方时规划器俯冲 0.5 s 就"飞越脱离"，旧规则把这轮算完成、一发没打；现在留住固定目标再进一轮，120 s 兜底作废。制空/直升机飞到呼叫点盘旋交战：开火后 30 s、或到点 60 s 无目标即完成。
+- 制空选敌：只收飞着的敌方 AI 飞机（离地 >20 m），在盘旋中心（呼叫中=呼叫点）或敌对标记 3000 m 内；直升机与对地机同用地面候选表。
+- `ai/tac` 新增改动面：`TacPilot`/`HeliPilot` 各加 `support` 字段与一处选敌/扫描分流；`TacDriver`/`HeliDriver` 加 `SUPPORT` 集合、tick 前后钩子（null 不进）与 `reserveSupport/support/supportOf/supportStrike/endSupport`；新 `SupportDrivers`（电台侧唯一入口）、`SupportOrbit`（纯规则）。`TacPlanner/HeliPlanner/HeliBody/TacSense/HeliSense/GaSense/GaPlanner` 零差异（钉住）。
+- 探针（OP）：`/radar_support probe` 每架一行：里程碑 生成/接管/到达盘旋/发现目标/开火/完成呼叫/返航/消失（各带秒数）、当前模式、目标、离盘旋中心、累计开火、剩余油量；日志 `[R6]`。"到达盘旋"判据：对地/制空离召唤点 ≤1100 m，直升机 ≤500 m。
+- 自检（OP，免费）：`/radar_support selftest <0-3> <iff>`：前方 60 m 召唤（油量 3 分钟），再前 100 m 刷敌方靶机（制空 `noxes`，其余 `T72`）并标本网敌对标记，到位后自动呼叫一次；结束时聊天 `自检 PASS` 或 `自检 FAIL（缺：…）` + 里程碑，靶机一起删。
+- 协议/存档：本批无变化（`radaraddon:radionet` 仍 3；`radaraddon_air_support` v1 不变）。
+- 验证：`test_r6_wingman` 98 项 + 两段源码钉住（GaPilot/GaDriver 对 `0ed15eb6`，Tac/Heli 驾驶员对 `349e354d`）+ 12 变异体；新 `test_r6_sim` 闭环模拟台：真实三套规划器 + HeliBody + GaSupport + AirSupportOps，喷气机用限转率/限过载质点替身，四机型各飞一整架次（无标记只盘旋→标记旁敌 AI 自主攻击、旁边友军与玩家载具诱饵不打→敌毁回盘旋→呼叫远处第二敌→完成→回盘旋不再开火→8 分钟返航飞远→删船结账）再飞一遍自检，189 项 PASS、6 个变异体（返航无离场点、到点不返航、制空不补弹、对地呼叫后不清目标、没打的一轮算完成、放行玩家载具）均失败。
+- 回归（46 项，含 GA/TAC/直升机/地面/ACM/IFF/电台/舰船 AI，基线 worktree 整合头 `349e354d`，同一 Linux JDK 替身脚本）：**零新增失败**。两边通过 36 项（含 ga_planner 202、tac_planner 60、heli_planner 68、campaign_nuke_mission 81、taov_pilot_authority 15、campaign_ace 42、ground_ai 288 门、radio_r1、r6_wingman）；两边都失败且失败点相同的 10 项为既有问题（缺 gradle 类路径 5 项、ship_nav matplotlib、ga_multipass 1 条、taov_campaign_separation 1 条、ship_ai_player 2 条、ground_nav 挂钟 p99）。`ground_tac` 本分支一次挂钟门 0.1553>0.15 ms（两套并跑负载），单独重跑 856 门全过。
+- javac（改动的 12 个游戏文件 + 源码树解析）：只缺 MC/Forge/TAOV/JOML 类型与继承的 `setDirty`，自有符号无错。gradle 编译/实机：**待验**。
+- 模拟结果（秒，自召唤起）：jh17 到位 2、标记后首发 27.6、呼叫→完成 37.6、→回盘旋 10.8、返航→消失 35.0（2537 m）；FOX2 25.1/84.1/53.0/26.9；JDAM 39.7/34.1/5.7/35.0；直升机 10.5/45.9/8.3/60.0（1744 m，按 60 s 消失）。四机型自检均 PASS。
+- 游戏内待验：①每型 `selftest <型> <iff>`，约 3–4 分钟后聊天出 PASS，中途 `probe` 看里程碑；②电台地图召唤四型各一次，标记敌方 AI → 自主攻击，标记旁友军/玩家不打；③呼叫打击后回盘旋；④8 分钟后飞远消失；⑤直升机贴地不入地；⑥FOX2 能打到 TAOV `noxes`。
+
 ## 7 风险与未知
 - TAOV 可能改写黑板 team/isFriendly → 周期重写（战役已有先例）；生成耗时 ≥250 ms 时可能卡一帧（`CampaignSpawnPace` 预算）。
 - 虚空弹与 BOUNDARIES"武器以挂架为准"冲突 → E3 拍板。
 - 召唤点区块未加载时无法生成 → E8 备选"从玩家身后 2 km 进场"。
+- 新生成的船若被战术/直升机驾驶员的准入拒绝（池化船、无 `ai_flight`、战役/突袭单位），10 s 未接管即删船全额退券，聊天与 `[R6]` 日志给原因；自检会报"缺：接管"。
+- 模拟台的喷气机是质点替身，不代表 TAOV 飞控的真实转弯/失速；直升机返航按巡逻速度 25 m/s，通常满 60 s 才删（离召唤点约 1.7 km）。
 
 ## 8 审查结论（审查者填）

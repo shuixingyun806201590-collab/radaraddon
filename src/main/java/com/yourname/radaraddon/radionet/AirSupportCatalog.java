@@ -2,14 +2,18 @@ package com.yourname.radaraddon.radionet;
 
 import java.util.List;
 
-/** 可召唤的队友机（PL-014 R6 E1）：服务端与界面共用的纯常量，不引用服务端类。顶层类。 */
+/**
+ * 可召唤的队友机（PL-014 R6；用户 11-05 定为四种）：服务端与界面共用的纯常量，不引用服务端类。顶层类。
+ * 驾驶员编号与 {@code ai.tac.GaSupport.GA / TAC / HELI} 一致（0 对地攻击、1 战术空战、2 攻击直升机）。
+ */
 public final class AirSupportCatalog {
 
-    /** AI_INFO 名（TAOV 键为 default:名）；不开放 jh17-nuke。 */
-    public static final List<String> BLUEPRINTS = List.of("jh17", "jh17-s25", "jh17-jdam", "jh17-bomb", "noxes-jdam", "noxes-bomb");
-    public static final List<String> LABELS = List.of("JH-17 火箭/机炮/AGM", "JH-17 S-25O 重火箭", "JH-17 JDAM 抛投",
-            "JH-17 高阻炸弹", "NOXES JDAM 抛投", "NOXES 高阻炸弹");
-    /** E2：每架次券价。 */
+    /** AI_INFO 名；TAOV 键为 default:名。 */
+    public static final List<String> BLUEPRINTS = List.of("jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM");
+    public static final List<Integer> DRIVERS = List.of(0, 1, 0, 2);
+    public static final List<String> LABELS = List.of("JH-17 对地（火箭/机炮/AGM）", "NOXES FOX2 制空", "NOXES JDAM 轰炸",
+            "RSEJI 直升机（AGM+机枪）");
+    /** E2：每架次券价。弹药不限，只有油量（{@code AirSupportOps.LOITER_TICKS}）。 */
     public static final int COST = 20;
 
     private AirSupportCatalog() {}

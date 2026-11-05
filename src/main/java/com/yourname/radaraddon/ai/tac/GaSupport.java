@@ -16,131 +16,245 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 玩家召唤的友方对地攻击机（PL-014 R6，用户 11-05 E1–E8）挂在 {@link GaPilot#support} 上的状态与规则。只对这类飞机生效；
- * 其他 GaPilot 的 support 为 null，行为一字不变。规划器（GaPlanner）不改，只用它已有的三个输入：
- * 巡逻中心 {@code memory.anchor}（绕召唤点盘旋）、固定目标 {@code fixed}（呼叫打击一轮）、候选目标表 {@code seen}（本类 {@link #scan}）。
+ * 玩家召唤的友方队友机（PL-014 R6，用户 11-05）的共用大脑，挂在三种驾驶员上：对地攻击 {@link GaPilot#support}（jh17 / noxes-jdam）、
+ * 战术空战 {@link TacPilot#support}（noxes-FOX2 制空）、攻击直升机 {@link HeliPilot#support}（rseji-AGM，AGM + 机枪）。
+ * 其他飞机的 support 为 null，行为一字不变。三套规划器都不改，只换输入：巡逻中心 {@code memory.anchor}（{@link SupportOrbit}）、
+ * 候选目标（本类 {@link #scan} / {@link #tacTarget}）、对地机的固定目标 {@code fixed}。
  * <ul>
- * <li>自主交战：只打本网新鲜敌对标记 {@link #ENGAGE_R} 米内的敌方 AI（TAOV AI 船或战役单位），没有标记只盘旋；</li>
- * <li>永不打步行玩家；默认不打玩家载具与别人召唤的队友机（服务器开 PvP 才打非友方玩家载具）；</li>
- * <li>预算：呼叫打击 {@link #CALL_PASSES} 轮、自主 {@link #AUTO_PASSES} 轮、AGM 全程 {@link #AGM_TOTAL} 发。</li>
+ * <li>弹药不限（用户 11-05）：每 tick 补满；只有油量（时间）限制，到时 {@link #rtb} 飞向远处离场点，飞远即由电台侧删船；</li>
+ * <li>自主交战：对地 / 直升机只打本网新鲜敌对标记 {@link #ENGAGE_R} 米内的敌方 AI 地面目标；制空只打盘旋中心或敌对标记
+ *     {@link #AIR_R} 米内的敌方 AI 飞机；没有就只盘旋；</li>
+ * <li>永不打步行玩家；默认不打玩家载具与任何队友机（服务器 PvP 开关放开）；</li>
+ * <li>呼叫：对地机下一轮进场打呼叫点（{@link #LOCK_R} 内有船锁船，否则打点），打完一轮回盘旋；制空 / 直升机飞到呼叫点盘旋交战，
+ *     开火后 {@link #ENGAGE_HOLD} 秒或到点 {@link #IDLE_HOLD} 秒没目标即完成；{@link #CALL_GIVE_UP} 秒没完成作废。</li>
  * </ul>
  * 服务器线程。顶层类。
  */
 public final class GaSupport {
-	public static final double ENGAGE_R = 600;
-	/** 呼叫打击时，标记点这么近的非友方船直接锁船，否则打点。 */
-	public static final double LOCK_R = 80;
-	public static final int CALL_PASSES = 3, AUTO_PASSES = 3, AGM_TOTAL = 4;
-	/** 呼叫打击这么久（tick）还没打完一轮（目标没了、打不到）就作废，回盘旋。 */
-	public static final long STRIKE_GIVE_UP = 90 * 20;
+	public static final int GA = 0, TAC = 1, HELI = 2;
+	public static final double ENGAGE_R = 600, AIR_R = 3000, LOCK_R = 80, ARRIVE_R = 600;
+	/** 秒。 */
+	public static final double ENGAGE_HOLD = 30, IDLE_HOLD = 60, CALL_GIVE_UP = 120;
 
 	public final long shipId;
+	public final int driver;
 	/** 召唤点（盘旋中心）。 */
 	public final TacV anchor;
-	/** 服务器 PvP 开关（RadioServerConfig），由电台侧每次维护时写入。 */
+	/** 服务器 PvP 开关（RadioServerConfig），电台侧每秒写入。 */
 	public boolean pvp;
 	/** 本网新鲜敌对标记（世界坐标），电台侧每秒刷新。 */
 	public List<Vec3> zones = List.of();
 	/** 永不当目标的船（所有队友机，含别人的），电台侧每秒刷新。 */
 	public Set<Long> exclude = Set.of();
 
-	int callPasses, autoPasses, lastPasses = -1;
+	int calls, lastPasses = -1;
 	boolean striking;
-	long strikeSince;
+	long strikeSince, firstShotAt = -1, arrivedAt = -1, shotsAtCall;
 	Vec3 strikePoint;
-	/** 轮末回报（电台侧取走后清空）。 */
+	boolean rtb;
+	long rtbSince;
+	TacV egress;
+	/** 轮末 / 呼叫完成 / 返航回报（电台侧取走后清空）。 */
 	String report;
 
+	/** 探针：累计开火数（导弹、火箭、炸弹、炮弹）、出现过目标、当前与盘旋中心的水平距离、当前模式名、当前目标。 */
+	public long shots;
+	public boolean hadTarget;
+	public double centreDist = -1;
+	public String mode = "", targetLabel = "";
+
 	public GaSupport(long shipId, Vec3 anchor) {
+		this(shipId, GA, anchor);
+	}
+
+	public GaSupport(long shipId, int driver, Vec3 anchor) {
 		this.shipId = shipId;
+		this.driver = driver;
 		this.anchor = new TacV(anchor.x, anchor.y, anchor.z);
 	}
 
-	public int callPasses() { return callPasses; }
-
-	public int autoPasses() { return autoPasses; }
+	public int calls() { return calls; }
 
 	public boolean striking() { return striking; }
 
-	public boolean canStrike() { return callPasses < CALL_PASSES && !striking; }
+	public boolean returning() { return rtb; }
 
-	/** 呼叫与自主的轮数都用完了。 */
-	public boolean spent() { return callPasses >= CALL_PASSES && autoPasses >= AUTO_PASSES; }
+	public boolean canStrike() { return !striking && !rtb; }
 
-	/** 取走一条轮末回报（没有则 null）。 */
+	/** 取走一条回报（没有则 null）。 */
 	public String takeReport() {
 		String r = report;
 		report = null;
 		return r;
 	}
 
-	/** GaPilot.tick 之前：钉住盘旋中心，按全程 AGM 预算压住 AGM 库存。 */
-	void before(GaPilot p, long now) {
-		p.memory.anchor = anchor;
-		long left = AGM_TOTAL - p.shotsAgm;
-		if (left <= 0) p.agm.rounds = 0;
-		else if (p.agm.rounds > left) p.agm.rounds = (int) left;
-		if (striking && now - strikeSince > STRIKE_GIVE_UP) {
-			striking = false;
-			p.fixed = null;
-			p.target = null;
-			report = "呼叫打击作废：90 秒内没能完成进场（目标丢失或打不到），回到盘旋";
-		}
+	/** 本 tick 的巡逻中心（制空 / 直升机呼叫时飞到呼叫点；返航时是离场点）。 */
+	public TacV centre() {
+		return SupportOrbit.centre(anchor, rtb, egress, striking, driver != GA, strikePoint == null ? null : TacSense.v(strikePoint));
 	}
 
-	/** GaPilot.tick 之后：数轮次（呼叫中的那一轮记呼叫，其余记自主），呼叫轮打完即清固定目标回盘旋。 */
-	void after(GaPilot p) {
-		int passes = p.memory.passes;
-		if (lastPasses < 0) lastPasses = passes;
-		while (lastPasses < passes) {
-			lastPasses++;
-			if (striking) {
-				striking = false;
-				callPasses++;
-				p.fixed = null;
-				p.target = null;
-				report = "呼叫打击完成一轮（第 " + callPasses + "/" + CALL_PASSES + " 次），回到盘旋";
-			} else {
-				autoPasses++;
-				if (autoPasses == AUTO_PASSES) report = "自主攻击 " + AUTO_PASSES + " 轮已用完，只响应呼叫";
-			}
-		}
+	/** 油尽：飞向离场点，不再交战。 */
+	public void rtb(Vec3 pos, long now) {
+		if (rtb) return;
+		rtb = true;
+		rtbSince = now;
+		striking = false;
+		egress = SupportOrbit.egress(anchor, pos == null ? anchor : TacSense.v(pos));
+		report = "油量见底，返航离场";
 	}
 
-	/**
-	 * 呼叫打击：打击点 {@link #LOCK_R} 内有本类会打的船就锁船，否则打点；下一轮进场。返回拒绝原因或 null。
-	 */
+	/** 返航完成（电台侧据此删船）。 */
+	public boolean gone(Vec3 pos, long now) {
+		return rtb && pos != null && SupportOrbit.gone(anchor, TacSense.v(pos), (now - rtbSince) / 20.0);
+	}
+
+	// ------------------------------------------------------------------ calls
+
+	/** 对地机呼叫：打击点 {@link #LOCK_R} 内有本类会打的船就锁船，否则打点；下一轮进场。返回拒绝原因或 null。 */
 	String callStrike(ServerLevel l, Object ship, GaPilot p, Vec3 point, long now) {
-		if (point == null || !Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z)) return "打击点无效";
-		if (striking) return "正在执行上一次呼叫";
-		if (!canStrike()) return "呼叫打击次数已用完";
+		String no = callRefusal(point);
+		if (no != null) return no;
 		Vec3 own = ship == null ? null : VsPhysics.worldPos(ship);
 		if (own == null) return "队友机不在";
-		GaSupport probe = new GaSupport(shipId, point);
+		GaSupport probe = new GaSupport(shipId, GA, point);
 		probe.pvp = pvp;
 		probe.exclude = exclude;
 		probe.striking = true;
 		probe.strikePoint = point;
 		List<GaTarget> near = scan(l, ship, shipId, own, probe);
-		strike(p, near.isEmpty() ? GaTarget.point(point, own.distanceTo(point)) : near.get(0), point, now);
+		startCall(point, now);
+		p.fixed = near.isEmpty() ? GaTarget.point(point, own.distanceTo(point)) : near.get(0);
+		p.target = null;
+		lastPasses = p.memory.passes;
 		return null;
 	}
 
-	/** 呼叫打击：下一轮进场打 {@code fixedTarget}（船或点）。 */
-	void strike(GaPilot p, GaTarget fixedTarget, Vec3 point, long now) {
+	/** 制空 / 直升机呼叫：飞到呼叫点交战。 */
+	String callStation(Vec3 point, long now) {
+		String no = callRefusal(point);
+		if (no != null) return no;
+		startCall(point, now);
+		return null;
+	}
+
+	private String callRefusal(Vec3 point) {
+		if (point == null || !Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z)) return "打击点无效";
+		if (rtb) return "队友机油量见底，正在返航";
+		if (striking) return "正在执行上一次呼叫";
+		return null;
+	}
+
+	private void startCall(Vec3 point, long now) {
 		striking = true;
 		strikeSince = now;
 		strikePoint = point;
-		p.fixed = fixedTarget;
-		p.target = null;
-		lastPasses = p.memory.passes;
+		firstShotAt = -1;
+		arrivedAt = -1;
+		shotsAtCall = shots;
 	}
+
+	private void endCall(String why) {
+		striking = false;
+		calls++;
+		report = why;
+	}
+
+	/** 制空 / 直升机呼叫进度：开火后坚持 {@link #ENGAGE_HOLD} 秒、或到点 {@link #IDLE_HOLD} 秒没开火，即完成。 */
+	void stationProgress(TacV pos, long now) {
+		if (!striking || strikePoint == null) return;
+		if (shots > shotsAtCall && firstShotAt < 0) firstShotAt = now;
+		if (arrivedAt < 0 && pos != null && pos.sub(TacSense.v(strikePoint)).flat().len() <= ARRIVE_R) arrivedAt = now;
+		if (firstShotAt >= 0 && now - firstShotAt >= ENGAGE_HOLD * 20)
+			endCall("呼叫点交战完成（第 " + (calls + 1) + " 次呼叫），回到盘旋");
+		else if (arrivedAt >= 0 && firstShotAt < 0 && now - arrivedAt >= IDLE_HOLD * 20)
+			endCall("到达呼叫点 " + Math.round(IDLE_HOLD) + " 秒没发现敌方目标，回到盘旋");
+	}
+
+	private boolean callTimedOut(long now) {
+		if (!striking || now - strikeSince <= CALL_GIVE_UP * 20) return false;
+		striking = false;
+		report = "呼叫作废：" + Math.round(CALL_GIVE_UP) + " 秒内没能完成（目标丢失或打不到），回到盘旋";
+		return true;
+	}
+
+	// ------------------------------------------------------------------ per-driver hooks
+
+	/** 对地机 tick 前：盘旋中心、弹药补满、呼叫超时 / 返航时清固定目标。 */
+	void before(GaPilot p, long now) {
+		p.memory.anchor = centre();
+		p.agm.rounds = GaAgmStock.ROUNDS;
+		if (callTimedOut(now) || rtb) {
+			if (p.fixed != null) {
+				p.fixed = null;
+				p.target = null;
+			}
+		}
+	}
+
+	/**
+	 * 对地机 tick 后：呼叫后打出过弹的一轮结束（passes 增加）即完成呼叫回盘旋；一发没打的一轮（目标在正下方、错过投放窗口等，
+	 * 规划器自己结束了这一轮）不算，固定目标留着再进一轮，{@link #CALL_GIVE_UP} 秒兜底。探针。
+	 */
+	void after(GaPilot p) {
+		shots = p.shotsAgm + p.rockets + p.gunRounds + p.jdamShots + p.bombShots + p.heavyShots;
+		int passes = p.memory.passes;
+		if (lastPasses < 0) lastPasses = passes;
+		while (lastPasses < passes) {
+			lastPasses++;
+			if (striking && shots > shotsAtCall) {
+				p.fixed = null;
+				p.target = null;
+				endCall("呼叫打击完成一轮（第 " + (calls + 1) + " 次呼叫），回到盘旋");
+			} else if (striking) report = "呼叫目标这一轮没打出去，再进一轮";
+		}
+		probe(p.target != null, p.target == null ? "" : p.target.label(), p.lastCmd == null ? "" : p.lastCmd.mode.label,
+				p.last == null ? null : p.last.pos);
+	}
+
+	/** 制空机 tick 前：盘旋中心、导弹补满。 */
+	void beforeTac(TacPilot p, long now) {
+		p.memory.anchor = centre();
+		p.far = TacPilot.FAR_ROUNDS;
+		p.close = TacPilot.CLOSE_ROUNDS;
+		callTimedOut(now);
+	}
+
+	void afterTac(TacPilot p, long now) {
+		shots = p.shotsFar + p.shotsClose + p.gunRounds;
+		TacV pos = p.last == null ? null : p.last.pos;
+		stationProgress(pos, now);
+		probe(p.targetId != 0, p.targetId == 0 ? "" : "船" + p.targetId, p.lastCmd == null ? "" : p.lastCmd.mode.label, pos);
+	}
+
+	/** 直升机 tick 前：盘旋中心、AGM / 空空弹补满。 */
+	void beforeHeli(HeliPilot p, long now) {
+		p.memory.anchor = centre();
+		p.agm = p.kind == HeliPlanner.KIND_AGM ? HeliPilot.AGM_ROUNDS : 0;
+		p.aam = p.kind == HeliPlanner.KIND_AA ? HeliPilot.AAM_ROUNDS : 0;
+		callTimedOut(now);
+	}
+
+	void afterHeli(HeliPilot p, long now) {
+		shots = p.shotsAgm + p.shotsAam + p.gunRounds + p.rockets;
+		TacV pos = p.body == null ? null : p.body.pos;
+		stationProgress(pos, now);
+		probe(p.target != null, p.target == null ? "" : p.target.label(), p.lastCmd == null ? "" : p.lastCmd.mode.label, pos);
+	}
+
+	private void probe(boolean target, String label, String modeLabel, TacV pos) {
+		hadTarget |= target;
+		targetLabel = label == null ? "" : label;
+		mode = modeLabel == null ? "" : modeLabel;
+		if (pos != null) centreDist = pos.sub(centre()).flat().len();
+	}
+
+	// ------------------------------------------------------------------ targets
 
 	/**
 	 * 一艘船能不能进候选表（纯规则，便于离线测试）。
 	 *
-	 * @param baseLegal  通用合法性（AiMissileTargeting.stillLegalBvr：池、干扰、IFF 友军、同队、阵营）
-	 * @param aiHull     TAOV AI 船或战役单位
+	 * @param baseLegal   通用合法性（AiMissileTargeting.stillLegalBvr：池、干扰、IFF 友军、同队、阵营）
+	 * @param aiHull      TAOV AI 船或战役单位
 	 * @param supportHull 别人或自己召唤的队友机
 	 */
 	public static boolean candidate(boolean baseLegal, boolean aiHull, boolean supportHull, boolean pvp,
@@ -162,21 +276,19 @@ public final class GaSupport {
 		return false;
 	}
 
-	/** 候选目标表，取代这架飞机的 GaSense.scan：呼叫中只看呼叫点附近，否则（自主轮数没用完）看本网敌对标记附近；从不收玩家。 */
+	/** 地面候选（对地机、直升机），取代这架飞机的 GaSense.scan；从不收玩家；返航时为空。 */
 	static List<GaTarget> scan(ServerLevel l, Object ship, long sid, Vec3 own, GaSupport s) {
 		List<GaTarget> out = new ArrayList<>();
 		BlockPos brain = TacSense.brainPos(ship);
-		if (brain == null || own == null) return out;
+		if (brain == null || own == null || s.rtb) return out;
 		List<Vec3> zones;
 		double radius;
 		if (s.striking && s.strikePoint != null) {
 			zones = List.of(s.strikePoint);
-			radius = LOCK_R;
-		} else if (s.autoPasses < AUTO_PASSES) {
+			radius = s.driver == GA ? LOCK_R : ENGAGE_R;
+		} else {
 			zones = s.zones;
 			radius = ENGAGE_R;
-		} else {
-			return out;
 		}
 		if (zones.isEmpty()) return out;
 		for (Object other : VS2ReflectionHelper.getAllShips(l)) {
@@ -197,13 +309,56 @@ public final class GaSupport {
 		return out;
 	}
 
+	/**
+	 * 制空目标，取代这架飞机的 TacSense.target：只收飞着的敌方 AI 飞机，在盘旋中心（呼叫中 = 呼叫点）或任一敌对标记 {@link #AIR_R} 内；
+	 * 返航时没有。填 {@code p} 的目标字段，返回船号（0 = 无）。
+	 */
+	static long tacTarget(ServerLevel l, Object ship, long sid, long current, TacPicture p, GaSupport s) {
+		BlockPos brain = TacSense.brainPos(ship);
+		long id = 0L;
+		if (!s.rtb && brain != null) {
+			TacV c = s.centre();
+			List<Vec3> zones = new ArrayList<>();
+			zones.add(new Vec3(c.x, c.y, c.z));
+			if (!s.striking) zones.addAll(s.zones);
+			double best = Double.MAX_VALUE;
+			for (Object other : VS2ReflectionHelper.getAllShips(l)) {
+				long oid = VS2ReflectionHelper.getShipId(other);
+				if (oid == sid || oid <= 0L || !VS2ReflectionHelper.isShipInDimension(other, l)) continue;
+				AABB box = VS2ReflectionHelper.getShipyardAABB(other);
+				if (box == null || Math.max(box.getXsize(), Math.max(box.getYsize(), box.getZsize())) < TacSense.MIN_SPAN) continue;
+				Vec3 op = VsPhysics.worldPos(other);
+				if (op == null || op.y - TacSense.ground(l, op.x, op.z) <= TacSense.AIR_AGL) continue;
+				if (!near(op, zones, AIR_R)) continue;
+				double d = op.distanceToSqr(p.pos.x, p.pos.y, p.pos.z);
+				if (oid != current && d >= best) continue;
+				if (!candidate(TacSense.legal(l, brain, sid, oid), aiHull(l, other, oid), s.exclude.contains(oid), s.pvp, op, zones, AIR_R)) continue;
+				if (oid == current) { id = oid; break; }
+				best = d;
+				id = oid;
+			}
+		}
+		Object t = id == 0L ? null : VsPhysics.shipById(l, id);
+		Vec3 tp = t == null ? null : VsPhysics.worldPos(t);
+		if (tp == null) {
+			p.hasTarget = false;
+			return 0L;
+		}
+		p.hasTarget = true;
+		p.bodyGap = TacSense.radius(ship) + TacSense.radius(t);
+		p.tpos = TacSense.v(tp);
+		p.tvel = TacSense.v(VsPhysics.pointVelocity(t, tp));
+		p.targetAir = true;
+		return id;
+	}
+
 	/** TAOV AI 船（有 AI_INFO 名）或战役单位。 */
 	static boolean aiHull(ServerLevel l, Object ship, long oid) {
 		String name = AiInfoName.of(ship);
 		return name != null && !name.isBlank() || CampaignBodies.member(l, oid);
 	}
 
-	/** 刚生成：沿机头给一个巡航初速，免得在空中失速掉下去。 */
+	/** 刚生成：沿机头给一个巡航初速，免得在空中失速掉下去（直升机不用：它由运动学模型摆位）。 */
 	static boolean kick(ServerLevel l, Object ship, double speed) {
 		TacPicture tp = new TacPicture();
 		if (!TacSense.own(l, ship, tp)) return false;
