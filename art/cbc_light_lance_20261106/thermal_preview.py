@@ -40,11 +40,11 @@ def heated(atlas,h):
         out.paste(tile.crop((0,0,1,H)),(u-1,v));out.paste(tile.crop((W-1,0,W,H)),(U,v))
     return out
 
-def emissions(d,clip,n,fire_end=4.38):
+def emissions(d,clip,n,fire_end=4.38,first_birth=3.35):
     packets=[]
     for i in range(n):
-        count=8+int(np.ceil(max(0,fire_end-4.38)/.25))
-        events=[(3.35+k*.25+(i%3)*.035,k,False) for k in range(count)]
+        count=max(1,1+int(np.floor((fire_end+.72-first_birth)/.25+1e-7)))
+        events=[(first_birth+k*.25+(i%3)*.035,k,False) for k in range(count)]
         events += [(fire_end+.10+(i%3)*.025,count,True),(fire_end+.22+(i%3)*.025,count+1,True)]
         for birth,k,burst in events:
             core=next(e for e in b.s.scene(d,clip,birth) if e['name']==f'cooler_{i}_core')['_points']/16

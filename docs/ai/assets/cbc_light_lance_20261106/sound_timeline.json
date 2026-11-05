@@ -1,37 +1,136 @@
 {
-  "status": "LOCAL ART AUDIO/VIDEO PREVIEW; game SoundEvent and playback NOT_IMPLEMENTED",
-  "source_path": "C:\\Users\\3k9s\\Downloads\\laser-sfx-reference\\Forts-extracted\\laser-verified\\laser_fire_01.wav",
-  "source_sha256": "5ce2d2fd579e25f8c8259512e37dfc183b70afc840cd0d14ba28c3f5a86273da",
-  "source_context": "Local laser-sfx-reference/Forts-extracted/laser-verified; filename selected by user screenshot.",
-  "source_audio": {
-    "seconds": 8.058666666666667,
+  "status": "ART_AUDIO_HANDOFF; game playback NOT_IMPLEMENTED",
+  "sources": {
+    "laser_fire_01.wav": {
+      "path": "C:\\Users\\3k9s\\Downloads\\laser-sfx-reference\\Forts-extracted\\laser-verified\\laser_fire_01.wav",
+      "sha256": "5ce2d2fd579e25f8c8259512e37dfc183b70afc840cd0d14ba28c3f5a86273da",
+      "seconds": 8.058666666666667,
+      "channels": 2
+    },
+    "laser_post_fire_01.wav": {
+      "path": "C:\\Users\\3k9s\\Downloads\\laser-sfx-reference\\Forts-extracted\\laser-verified\\laser_post_fire_01.wav",
+      "sha256": "6f63e00ae28403cccf258b594e972eed0874471a1713543b2f43b834b2162dcc",
+      "seconds": 4.0,
+      "channels": 1
+    },
+    "laser_reload_01.wav": {
+      "path": "C:\\Users\\3k9s\\Downloads\\laser-sfx-reference\\Forts-extracted\\laser-verified\\laser_reload_01.wav",
+      "sha256": "1807c096588805963691f8815d6e7db2f1200ad5dba762ba5105e7d4cbd3aab2",
+      "seconds": 5.504,
+      "channels": 1
+    },
+    "laser_impact_01.wav": {
+      "path": "C:\\Users\\3k9s\\Downloads\\laser-sfx-reference\\Forts-extracted\\laser-verified\\laser_impact_01.wav",
+      "sha256": "7a67e00db8727e78dc4cb23e184d018c11cfe639b53464c6285233820940bc08",
+      "seconds": 3.3706666666666667,
+      "channels": 1
+    }
+  },
+  "fire_split": {
+    "intro_seconds": 4.058666666666666,
+    "sustain_source_seconds": [
+      4.058666666666666,
+      8.058666666666667
+    ],
+    "sustain_length_seconds": 4,
+    "loop_sample_count": 192000,
     "sample_rate": 48000,
-    "channels": 2,
-    "bits_per_sample": 16
+    "start_asset": "laser_fire_start.wav",
+    "loop_asset": "laser_fire_loop.wav",
+    "raw_loop_asset": "laser_fire_loop_raw.wav"
   },
-  "source_copy": "laser_fire_01.wav",
-  "mix": "lance_sound_timeline.wav",
-  "video": "light_lance_sound_demo.mp4",
-  "timing_seconds": {
-    "aim_and_charge": [
-      0,
-      3.3
-    ],
-    "original_audio_and_continuous_beam": [
-      3.3,
-      11.358666666666668
-    ],
-    "cooldown_end": 14.978666666666669
+  "transition_processing": {
+    "edge_ramp_ms": 5,
+    "duration_or_pitch_change": false,
+    "raw_loop_boundary_jump_peak": 0.498809814453125,
+    "processed_loop_boundary_jump_peak": 0
   },
-  "editing": "Original PCM inserted unchanged after silence; no resampling, speed change, pitch change, cut or extra sounds. MP4 uses AAC encoding.",
+  "playback_contract": {
+    "start": "Once on entering fire; never restart at sustain boundaries.",
+    "sustain": "Repeat final four seconds while firing; three passes here are only a demo, no gameplay limit.",
+    "stop": "Stop sustain immediately on leaving fire, then play laser_post_fire_01 once; do not wait for loop end.",
+    "reload": "Play laser_reload_01 once on starting reload/recharge; do not repeat for each sustain pass.",
+    "impact": "Play laser_impact_01 at the hit location on a hit event; independent of the firing emitter and sustain phase."
+  },
+  "demo": {
+    "loop_passes": 3,
+    "timing_seconds": {
+      "aim_end": 1.0,
+      "loop_start": 5.058666666666666,
+      "stop": 17.058666666666667,
+      "reload_start": 21.058666666666667,
+      "ready": 26.562666666666665,
+      "end": 27.162666666666667,
+      "impact": 6.158666666666667
+    },
+    "events": [
+      {
+        "kind": "start",
+        "file": "laser_fire_start.wav",
+        "time": 1.0,
+        "gain": 0.72
+      },
+      {
+        "kind": "sustain",
+        "file": "laser_fire_loop.wav",
+        "time": 5.058666666666666,
+        "gain": 0.72
+      },
+      {
+        "kind": "sustain",
+        "file": "laser_fire_loop.wav",
+        "time": 9.058666666666667,
+        "gain": 0.72
+      },
+      {
+        "kind": "sustain",
+        "file": "laser_fire_loop.wav",
+        "time": 13.058666666666667,
+        "gain": 0.72
+      },
+      {
+        "kind": "stop",
+        "file": "laser_post_fire_01.wav",
+        "time": 17.058666666666667,
+        "gain": 0.9
+      },
+      {
+        "kind": "reload",
+        "file": "laser_reload_01.wav",
+        "time": 21.058666666666667,
+        "gain": 0.9
+      },
+      {
+        "kind": "impact_demo",
+        "file": "laser_impact_01.wav",
+        "time": 6.158666666666667,
+        "gain": 0.85
+      }
+    ],
+    "mix": "lance_sound_timeline.wav",
+    "master_gain": 0.7702073153563201,
+    "peak": 0.9500000000000001,
+    "spatial_note": "Stereo preview only; impact is an annotated audition event, not a simulated target hit or game spatial audio."
+  },
   "validation": {
-    "source_PCM_preserved": true,
-    "encoded_video_decodes": true,
-    "rendered_frames": 180,
-    "fps": 12,
-    "max_live_smoke_sprites": 45,
-    "smoke_gone_at_end": true,
-    "subjective_listening": "NOT_VERIFIED_BY_AGENT; user listening/approval pending"
+    "intro_once": true,
+    "sustain_4_seconds_each": true,
+    "sample_contiguous_repeats": true,
+    "stop_and_reload_once": true,
+    "impact_independent": true,
+    "no_clipping": true,
+    "source_files_copied_unchanged": true,
+    "subjective_listening": "NOT_VERIFIED_BY_AGENT; user listening pending"
   },
-  "scope": "Local preview and handoff only, not game integration. Source duration controls the longer demo; the 8-second silent examples remain unchanged."
+  "video": {
+    "file": "light_lance_sound_demo.mp4",
+    "seconds": 27.162666666666667,
+    "fps": 12,
+    "rendered_frames": 326,
+    "encoded_video_decodes": true,
+    "max_live_smoke_sprites": 46,
+    "smoke_gone_at_end": true,
+    "beam_stays_on_at_sustain_boundaries": true,
+    "hit_note": "An annotated audio audition event; no target geometry or gameplay hit detection added."
+  }
 }
