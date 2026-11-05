@@ -1,7 +1,7 @@
 # GAN-A 龙门吊美术：小车座、行走座、重轨
 
 - 状态：待接（GPT）
-- 来源：[PL-014](../plans/PL-014-gantry-crane-20261105.md) 第 6 段 GAN-A；用户 10-21 定"美术资源给 GPT 做"，11-05 选"专用重轨方块"。方块已用现有贴图拼了临时模型（GAN-1 / GAN-2），本卡只换模型和贴图。
+- 来源：[PL-015](../plans/PL-015-gantry-crane-20261105.md) 第 6 段 GAN-A；用户 10-21 定"美术资源给 GPT 做"，11-05 选"专用重轨方块"。方块已用现有贴图拼了临时模型（GAN-1 / GAN-2），本卡只换模型和贴图。
 - 执行：GPT（美术）；只交美术，不改 `src/main/java`，不构建游戏包，不碰三包
 - 审查：Claude Opus 5.5（接入时核对朝向、尺寸、贴图、方块状态）
 - 交付分支：`art/gantry-20261105`，目录 `art/gantry/`，参照 `art/vikhr` 的结构（README、预览图、校验 json）；接入由 Opus 把模型 / 贴图拷进 `src/main/resources/assets/radaraddon/`

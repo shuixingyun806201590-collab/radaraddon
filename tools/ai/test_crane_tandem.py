@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GAN-4 (PL-014 gantry crane): two hooks lifting one VS craft (tandem lift) - offline on the real physics-thread step
+"""GAN-4 (PL-015 gantry crane): two hooks lifting one VS craft (tandem lift) - offline on the real physics-thread step
 (CraneLoadStep / CraneRopeMath / DeckRegistry, unchanged: TK-013 invariant 7). The step sums every hook's rope pull on a
 craft (CraneLoadRegistry: one link per craft + hook) and caps the total by the craft's weight; this checks that two hooks
 on one craft hang it level and still, lift it together without blowing up, that one hook lifting alone tilts it within

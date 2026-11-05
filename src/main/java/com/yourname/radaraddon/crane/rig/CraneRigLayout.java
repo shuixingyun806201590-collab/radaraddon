@@ -25,7 +25,7 @@ import java.util.Set;
  *       pin, TK-005); slide part = the cell in front of the tip; hook part = the cell below the head.</li>
  *   <li>Known limit (as the old peelInFront): tower blocks in front of a hinge's cut plane that touch the boom go with
  *       the boom.</li>
- *   <li>GAN-1 (PL-014 gantry): a trolley block rides the girder cell on its {@code side}; unlike the other joints the
+ *   <li>GAN-1 (PL-015 gantry): a trolley block rides the girder cell on its {@code side}; unlike the other joints the
  *       trolley block goes with its part - the only joint that does (the girder cell is the "joint" of the cut), pivot =
  *       the trolley block. It travels along its FACING both ways, as far as every cell it rests on stays over its parent
  *       part and none runs into a parent cell (a leg, a post: {@link #trolleyLimits}). A trolley whose side would take

@@ -791,7 +791,7 @@ public class RadarAddonMod {
             )
             .build(null)
    );
-   /** GAN-1 (PL-014 gantry crane): trolley block (龙门吊小车座) - a trolley joint of the flat crane, no block entity. */
+   /** GAN-1 (PL-015 gantry crane): trolley block (龙门吊小车座) - a trolley joint of the flat crane, no block entity. */
    public static final RegistryObject<Block> CRANE_TROLLEY = BLOCKS.register(
       "crane_trolley", com.yourname.radaraddon.crane.rig.CraneTrolleyBlock::new
    );

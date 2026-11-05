@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GAN-1 (PL-014 gantry crane): the trolley joint - the real CraneRigLayout / CraneRigKinematics / CraneRigServo /
+"""GAN-1 (PL-015 gantry crane): the trolley joint - the real CraneRigLayout / CraneRigKinematics / CraneRigServo /
 CraneRigDrive / CraneRigProbeMath through javac (card section 4 items 1-6), mutations that must be caught (item 8),
 source checks (items 7 and 9).
 """
