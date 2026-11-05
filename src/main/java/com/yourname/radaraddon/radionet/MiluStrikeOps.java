@@ -13,7 +13,6 @@ import com.yourname.radaraddon.shipyard.ChequeCurrency;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -33,7 +32,6 @@ import net.minecraftforge.fml.common.Mod;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -53,7 +51,6 @@ public final class MiluStrikeOps {
     /** 轮与轮间隔约 2.8 秒；轮内迫击炮/火箭仍 8 tick。 */
     private static final int VOLLEY_GAP = 56;
     private static final Map<UUID, MiluStrikeJob> JOBS = new ConcurrentHashMap<>();
-    private static final List<MiluStrikeZone> ZONES = new ArrayList<>();
 
     private MiluStrikeOps() {}
 
@@ -122,6 +119,8 @@ public final class MiluStrikeOps {
             return "§e没有场外支援任务";
         }
         if (job.firstCost > 0 && (job.holding || job.waitingInbound)) {
+            // 退款即没有炮弹会来：免破坏窗口一并撤销（PL-014 S2）。
+            MiluStrikeZones.revoke(job);
             ChequeCurrency.giveChequePoints(player, job.firstCost);
             pushHold(player, MiluHoldSnapPacket.IDLE);
             return "§a已取消场外支援，退回" + job.firstCost + "券";
@@ -143,15 +142,7 @@ public final class MiluStrikeOps {
     public static boolean mayBreakAt(@Nullable LevelAccessor world, @Nullable Vec3 pos) {
         if (!(world instanceof Level level) || pos == null) return true;
         if (level.isClientSide()) return true;
-        long now = level.getGameTime();
-        ResourceKey<Level> dim = level.dimension();
-        synchronized (ZONES) {
-            for (MiluStrikeZone z : ZONES) {
-                if (z.untilTick < now) continue;
-                if (z.covers(dim, pos)) return false;
-            }
-        }
-        return true;
+        return !MiluStrikeZones.protects(level.dimension(), pos, level.getGameTime());
     }
 
     @SubscribeEvent
@@ -160,14 +151,7 @@ public final class MiluStrikeOps {
         if (event.getServer() == null) return;
         for (ServerLevel sl : event.getServer().getAllLevels()) {
             if (sl == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) continue;
-            long now = sl.getGameTime();
-            synchronized (ZONES) {
-                Iterator<MiluStrikeZone> it = ZONES.iterator();
-                while (it.hasNext()) {
-                    MiluStrikeZone z = it.next();
-                    if (z.dim.equals(sl.dimension()) && z.untilTick < now) it.remove();
-                }
-            }
+            MiluStrikeZones.expire(sl.dimension(), sl.getGameTime());
         }
         if (JOBS.isEmpty()) return;
         for (MiluStrikeJob job : new ArrayList<>(JOBS.values())) {
@@ -186,8 +170,10 @@ public final class MiluStrikeOps {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        RadioNetRules.forget(sp.getUUID());
         MiluStrikeJob job = JOBS.remove(sp.getUUID());
         if (job != null && job.firstCost > 0 && (job.holding || job.waitingInbound)) {
+            MiluStrikeZones.revoke(job);
             ChequeCurrency.giveChequePoints(sp, job.firstCost);
         }
         pushHold(sp, MiluHoldSnapPacket.IDLE);
@@ -240,9 +226,7 @@ public final class MiluStrikeOps {
         if (!job.grief) {
             long until = sl.getGameTime() + FIRST_DELAY + 200L
                     + (long) Math.max(1, job.volleysLeft) * 120L;
-            synchronized (ZONES) {
-                ZONES.add(new MiluStrikeZone(sl.dimension(), aim, 64.0 + job.scatterM, until));
-            }
+            MiluStrikeZones.open(job, sl.dimension(), aim, 64.0 + job.scatterM, until);
         }
         pushHold(player, MiluHoldSnapPacket.HOT);
         MiluStrikeAmmo ammo = MiluStrikeCatalog.byId(job.ammo);
