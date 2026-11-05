@@ -19,6 +19,7 @@
 
 ## 另见
 - 队友机呼叫完成却没开火（R6）：[r6-wingman](r6-wingman.md)
+- 站点键不一定是方块（BP-1 背负电台用 y=-2040 虚拟键）：凡把站点 pos 当世界坐标 / 方块用的（`ring`、`handoff`、BE 查找）先判 `RadioWornKey.isKey`；`syncNearNet` 不能按"最近"换台，先用玩家最后同步的那台。[BP-1](../../docs/ai/tasks/2026-11-05-bp1-backpack-radio.md)
 
 ## 下次如何验证
 `python tools/ai/test_radio_r1.py`（含变异体与基线反例）；实机按任务卡第 4 段 a–f。
