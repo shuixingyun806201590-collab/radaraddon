@@ -35,11 +35,18 @@ public final class SupportOrbit {
 
 	// ------------------------------------------------------------------ 指定进入方向（RW-3，用户 11-05：12 点钟盘选方向入场攻击）
 
-	/** 就位点离目标（m）：对地机 / 制空机够远才会直线进场（GaPlanner APPROACH > 1.5×ORBIT_RADIUS、DIVE_START 1500），直升机贴着 AGM 窗。 */
-	public static final double SETUP_JET = 2500, SETUP_FIGHTER = 3000, SETUP_HELI = 1100;
-	/** 就位判据：从目标看本机的方位与所选方向差 ≤ 这个角，且离目标 ≥ 就位距离的 {@link #SETUP_MIN} 倍；喷气机另要机头朝目标 ≤ {@link #SETUP_NOSE}。 */
-	public static final double SETUP_TOL = Math.toRadians(35), SETUP_MIN = 0.6, SETUP_NOSE = Math.toRadians(45);
-	/** 就位最长（s），到点仍未就位就照常打（不让呼叫卡死）；绕到对面那一侧制空机要飞 9~10 km。 */
+	/**
+	 * 就位圆半径（离目标，m）。RW-3b（用户 11-05："它飞的超级远，GPS 上都看不到，过了很久才飞回来进入攻击位置"）：原 2.5 / 3 km 加上
+	 * 规划器绕就位点盘旋（半径 700），喷气机飞到离目标 3.2 km、离召唤点 3.4 km，80~95 s 才就位。现取刚够直线进场的距离：
+	 * 对地机放出时 ≥ 0.9×1700 = 1530 m，在 GaPlanner DIVE_START 1500 与 APPROACH 1.5×ORBIT_RADIUS 1200 之外；制空机 2 km；直升机贴着 AGM 窗。
+	 */
+	public static final double SETUP_JET = 1700, SETUP_FIGHTER = 2000, SETUP_HELI = 1100;
+	/**
+	 * 就位判据：从目标看本机的方位与所选方向差 ≤ {@link #SETUP_TOL}，且离目标 ≥ 就位距离的 {@link #SETUP_MIN} 倍。不再等机头朝目标（RW-3b）：
+	 * 那要绕就位点盘一整圈、越飞越远；放出目标后规划器自己转向目标直线进场，转弯半径内仍在这一侧。
+	 */
+	public static final double SETUP_TOL = Math.toRadians(25), SETUP_MIN = 0.9;
+	/** 就位最长（s），到点仍未就位就照常打（不让呼叫卡死）；只有远处的呼叫点（制空机 6 km 外、绕到对面）才会用到。 */
 	public static final double SETUP_GIVE_UP = 150;
 	/** 绕行：航路点在目标外就位半径的圆上，每次最多比本机当前方位往所选方向多转这么多（不穿过目标上空去对面）。 */
 	public static final double SETUP_STEP = Math.toRadians(60);
@@ -76,17 +83,11 @@ public final class SupportOrbit {
 		return new TacV(target.x + Math.sin(a) * dist, target.y, target.z - Math.cos(a) * dist);
 	}
 
-	/**
-	 * 已在 {@code hour} 那一侧就位：方位差 ≤ {@link #SETUP_TOL}、离目标 ≥ {@code dist}×{@link #SETUP_MIN}；{@code vel} 非空时（喷气机）
-	 * 还要水平速度朝目标 ≤ {@link #SETUP_NOSE}，这样放出目标后规划器直线进场，不在侧面兜圈子换了方向。
-	 */
-	public static boolean onSide(TacV target, TacV pos, int hour, double dist, TacV vel) {
+	/** 已在 {@code hour} 那一侧就位：方位差 ≤ {@link #SETUP_TOL}、离目标 ≥ {@code dist}×{@link #SETUP_MIN}（机头朝哪都行）。 */
+	public static boolean onSide(TacV target, TacV pos, int hour, double dist) {
 		if (target == null || pos == null || !validHour(hour)) return false;
 		TacV off = pos.sub(target).flat();
 		if (off.len() < dist * SETUP_MIN) return false;
-		if (off.unit().angle(hourDir(hour)) > SETUP_TOL) return false;
-		if (vel == null) return true;
-		TacV vh = vel.flat();
-		return vh.len() > 1 && vh.unit().angle(off.scale(-1).unit()) <= SETUP_NOSE;
+		return off.unit().angle(hourDir(hour)) <= SETUP_TOL;
 	}
 }
