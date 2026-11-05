@@ -38,7 +38,7 @@
 | 机型 | 规则核心 | 游戏侧 | 默认接管 | 武器（全虚空） |
 |---|---|---|---|---|
 | 战术战斗机 TAC-1 | `TacPlanner`（13 模式）`TacPicture/Memory/Command/Mode` | `TacSense`、`TacPilot`、`TacDriver`（`eligible`：非战役、非突袭、非池船、有 ai_flight，`:73-78`）、`TacRoster`、`TacWeapons` | **默认关**；`/radar_ai tac on/near/blueprint add`；R6 制空队友机经 `TacDriver.support` | 雷达弹 4 + 红外弹 4（30 s 无目标补满）、机炮无限、诱饵云 |
-| 对地攻击机 GA-1 | `GaPlanner`（俯冲/AGM/火箭/S-25O/JDAM 抛投/高阻弹通场/核弹过肩）、`GaBallistics`（JH-1 逐 tick 弹道牛顿法）、`GaFlight`+`GaFlightBook`（GF-1 编队）、`GaBombGuide`、`JdamTrack` | `GaSense`、`GaPilot`、`GaDriver`、`GaRoster`（默认 jh17 系、`loadout`）、`GaWeapons`、`GaAgmStock`（JH-2 补弹） | jh17 / jh17-s25 / jh17-jdam / noxes-jdam / jh17-bomb / noxes-bomb / jh17-nuke 一出现即接管；战役经 `GaDriver.adopt`（`ai/tac/GaDriver.java:186`）；核弹机 `nukeAt`（`:172`） | AGM 8、火箭/机炮无限、S-25O 每轮 4、JDAM 每轮 1、高阻弹每轮 6、核弹 1 |
+| 对地攻击机 GA-1 | `GaPlanner`（俯冲/AGM/火箭/S-25O/JDAM 抛投/高阻弹通场/集束罐一字（GA-8）/核弹过肩）、`GaBallistics`（JH-1 逐 tick 弹道牛顿法）、`GaFlight`+`GaFlightBook`（GF-1 编队）、`GaBombGuide`、`JdamTrack` | `GaSense`、`GaPilot`、`GaDriver`、`GaRoster`（默认 jh17 系、`loadout`）、`GaWeapons`、`GaAgmStock`（JH-2 补弹） | jh17 / jh17-s25 / jh17-jdam / noxes-jdam / jh17-bomb / noxes-bomb / jh17-cbu / jh17-nuke 一出现即接管；战役经 `GaDriver.adopt`（`ai/tac/GaDriver.java:186`）；核弹机 `nukeAt`（`:172`） | AGM 8、火箭/机炮无限、S-25O 每轮 4、JDAM 每轮 1、高阻弹每轮 6、核弹 1 |
 | 攻击直升机 HA-1 | `HeliPlanner`（11 模式，KIND_GUN/AGM/AA/RK，`ai/tac/HeliPlanner.java:31`）、`HeliBody`（运动学机体：偏航 ≤45°/s、角加速度 ≤90°/s²、倾斜 ≤30°） | `HeliSense`、`HeliPilot`、`HeliDriver`（连续两次扫描合格才接管；击毁名单；关服交还）、`HeliRoster`、`HeliWeapons`、`HeliAgmAim`/`HeliAgmGuidance`（HA-2） | rseji / rsAGM / rseji-aa / rseji-rk；ch53 运输机不接；战役经 `HeliDriver.adopt`（`ai/tac/HeliDriver.java:90`） | 机炮、AGM 16（700–900 m）、近距空空 4、吊舱火箭 |
 
 旧脑：`FighterAirPilot.tick` 首行 `TacRoster.flies` 让位（`ai/FighterAirPilot.java:336`），`AcePilot` 同（`campaign/AcePilot.java:162`）；`TacRoster.flies` 同时认 GA/HA 名单；TAC/GA/HA 的 refusal 互斥（一船一种新 AI）。
@@ -54,7 +54,7 @@
 
 ### 2.4 R6 队友机（玩家方）
 - 电台侧唯一入口 `ai/tac/SupportDrivers`；`AirSupportOps/Sortie/Ledger/Spawn/Catalog/Events/Fuel/Wheel/Identity/Hulls`（`radionet/`）。
-- 复用三套驾驶员：jh17 / noxes-jdam → `GaDriver.support`（`:206`）；noxes-FOX2 → `TacDriver.support`（`:114`）；rseji-AGM → `HeliDriver.support`（`:164`）。各 Pilot 只多一个 `support` 字段 + 一处扫描分流（`GaSupport.scan`，`ai/tac/GaSupport.java:355`；`tacTarget` `:391`）；名单扫描/编队簿跳过 `SUPPORT`（`GaDriver.java:293-294`）。
+- 复用三套驾驶员（目录 `AirSupportCatalog`，只追加：0 jh17、1 noxes-FOX2、2 noxes-jdam、3 rseji-AGM、4 jh17-cbu（GA-8））：jh17 / noxes-jdam / jh17-cbu → `GaDriver.support`（`:206`）；noxes-FOX2 → `TacDriver.support`（`:114`）；rseji-AGM → `HeliDriver.support`（`:164`）。各 Pilot 只多一个 `support` 字段 + 一处扫描分流（`GaSupport.scan`，`ai/tac/GaSupport.java:355`；`tacTarget` `:391`）；名单扫描/编队簿跳过 `SUPPORT`（`GaDriver.java:293-294`）。
 - `GaSupport`：只打本网新鲜敌对标记 `ENGAGE_R`=600 m 内敌方 AI（制空 `AIR_R`=3000），过 `stillLegalBvr`（`:379`），永不收玩家/玩家载具（PvP 开关除外）/队友机；呼叫"打出过弹的一轮"才完成，`CALL_GIVE_UP`=120 s。`SupportOrbit`：油尽离场点外推 `EGRESS_DIST`=4000，离召唤点 ≥`GONE_DIST`=2500 或 60 s 删船；就位圆 `SETUP_JET`=1700 / `SETUP_FIGHTER`=2000 / `SETUP_HELI`=1100、方位差 ≤25°。
 - 黑板按 TAOV `createAllyVehicle`：team=allies[0]=召唤者键、`hired=true`、`isFriendly=true`（`radionet/AirSupportIdentity`），否则红名。
 
@@ -131,6 +131,7 @@
 | S-25O | 每轮 4、5 tick 一发、200–400 m | `GaPilot.java:32`、`GaPlanner.java:69` | **用户**"一次 4 发" |
 | JDAM | 100 m 低空进场、600 m 拉起 45°、高 300 m 保底、每次 1 枚、1500 m 盘旋 | `GaPlanner.java:90-92,105` | **用户**"只需一颗" |
 | 高阻弹 | 80 m 通场、6 颗、每 10 m、加速 +45 m/s、音爆 | `GaPlanner.java:93-94` | **用户**"一共 6 颗" |
+| 集束弹 jh17-cbu（GA-8） | 走高阻弹同一套 80 m 加速通场；每轮 8 枚 500kg 集束罐（KG CLUSTER500）、间隔 20 m（一字约 160 m）；罐离机 30 tick 开罐（约 67 m 高），16 子弹/罐、落区约 20×20 m；投放时机按 `clusterImpact`（罐 NORMAL 阻力 30 tick + 中间子弹） | `GaPlanner` `CBU_STICK`/`CBU_STEP`/`BOMBLET_*`、`clusterImpact`；`GaWeapons.cluster` | **用户**"8 枚 500kg 一字"、选约 160 m、jh17-bomb 飞法 |
 | 核弹 | 100 m 进场、拉起 30 m、投弹 90–135°、3 km / 90 s 后删船 | `GaPlanner.java:103`、`GaPilot.java:53` | **用户**"只有一发""投完消失" |
 | GA 编队 | 1500 格内、≤4 架、航线/纵距 俯冲 20/250、高阻 30/120、JDAM 30/300、集结 ≤90 s、远离 3 km 30 s 退出 | `GaFlight.java:39,50` | **用户**"1500 格内同大类" |
 | GA AGM 补弹 | 每 20 s 补 1、上限 8 | `GaAgmStock.java:11-12` | JH-2 |
@@ -153,6 +154,7 @@
 |---|---|---|
 | 战术战斗机 | `test_tac_planner.py` | Java↔机动台 `tac_planner` 块对拍 + 闭环 + 接线；变异 `FAR_MIN` 700 |
 | 对地机规划 | `test_ga_planner.py` | Java↔`ga_planner` 块；变异 `AGM_MIN`、`LOFT_RANGE`、`NUKE_LEAD` 等 |
+| 对地机集束弹 | `test_ga_cbu.py` | 常量钉 ClusterBombletKinematics/AIRBURST_TICKS；Java↔机动台 800 局面（含 36 次真实投放）；独立 Python 罐+子弹弹道；`ga_sim` 三场景闭环（每轮 8 枚、一字 ~160 m、目标在线内）；接线；7 变异体 |
 | 对地机弹道 | `test_ga_aim.py` | 3000 局逐 tick 弹道；`--old` 必须失败 |
 | 对地机编队 | `test_ga_flight.py` | Java↔`ga_flight` 块 + javac 规则 32 条 + 7 局闭环；变异 `LANE_BOMB` 30→32 |
 | 对地机多轮 | `test_ga_multipass.py`、`test_ga_multipass_external.py`、`test_jh2_review.py` | JH-2；external 需 gradle 类路径文件 |
