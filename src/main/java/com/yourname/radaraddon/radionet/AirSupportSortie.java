@@ -50,6 +50,16 @@ public final class AirSupportSortie {
         return (int) (cost * left / total);
     }
 
+    /**
+     * 下线退款（用户 11-05 采纳的改法）：剩余时间比例与剩余轮次比例取小，向下取整——先把呼叫/自主轮次用完再下线退不到券。
+     */
+    public int logoutRefund(long now, int passesLeft, int passesTotal) {
+        int byTime = proRata(now);
+        if (passesTotal <= 0) return byTime;
+        int left = Math.max(0, Math.min(passesTotal, passesLeft));
+        return Math.min(byTime, cost * left / passesTotal);
+    }
+
     public String label() {
         return blueprint.toUpperCase(java.util.Locale.ROOT) + "-" + id;
     }

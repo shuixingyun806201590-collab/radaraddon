@@ -144,6 +144,10 @@ public final class CiwsVsTargeting {
         if (ship == null || ship.id() <= 0L) return null;
         if (ownShipId != 0L && ship.id() == ownShipId) return null;
         if (!AiCombatMass.isTaovAi(ship.id())) return unknownSnapshot(level, muzzle, ownShipId, ownCode, ship, engageUnknown);
+        // PL-014 R6: a player-summoned support aircraft is judged as that player's own aircraft by player CIWS (IFF / team / the
+        // unknown-VS switch), not exempted as player-side AI; AI-owned CIWS keep the TAOV path below.
+        if (!AiCombatMass.isTaovAi(ownShipId) && com.yourname.radaraddon.radionet.AirSupportHulls.contains(ship.id()))
+            return unknownSnapshot(level, muzzle, ownShipId, ownCode, ship, engageUnknown);
         // A player's CIWS (on land or on a ship with no TAOV team) never engages the player side's hired/friendly AI;
         // the team checks below need a registered own team and were skipped entirely off a ship.
         if (!AiCombatMass.isTaovAi(ownShipId) && TaovAllyIff.isPlayerSideAi(level, ship.id())) return null;

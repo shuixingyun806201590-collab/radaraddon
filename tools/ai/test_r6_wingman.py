@@ -156,7 +156,9 @@ REAL = ['ai/tac/GaSupport.java', 'ai/tac/GaTarget.java', 'ai/tac/GaMemory.java',
         'radionet/AirSupportOps.java', 'radionet/AirSupportCatalog.java', 'radionet/AirSupportSortie.java', 'radionet/AirSupportLedger.java', 'radionet/AirSupportLedgerEntry.java',
         'radionet/RadioServerConfig.java', 'radionet/RadioNetSavedData.java', 'radionet/RadioMarkSnap.java', 'radionet/RadioCallSnap.java',
         'radionet/RadioJointTask.java', 'radionet/RadioJointMember.java', 'radionet/RadioJointReview.java',
-        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java']
+        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java', 'radionet/AirSupportHulls.java',
+        'ai/ship/ShipIffRule.java', 'ai/ship/ShipIffFacts.java', 'ai/ship/ShipIffVerdict.java', 'ai/ship/ShipRoe.java',
+        'aps/CiwsUnknownVsRule.java']
 
 PROBE = r'''
 package com.yourname.radaraddon.ai.tac;
@@ -166,6 +168,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
+
+class VsPhysicsProbe { static Object ship(ServerLevel l, long id) { return com.yourname.radaraddon.vs2.VsPhysics.shipById(l, id); } }
 
 public class R6Probe {
  static int n; static final List<String> FAIL = new ArrayList<>();
@@ -235,6 +239,7 @@ public class R6Probe {
   var so = AirSupportOps.ownedBy(al.getUUID());
   ck(r1.startsWith("§a") && so != null && al.inv.cheques == 30 && GaDriver.RES.contains(so.shipId) && IffRegistry.T.get(so.shipId) == 1234, "summon charges 20, reserves the hull and gives it the net IFF: " + r1);
   ck(AirSupportSpawn.teams.get(0).equals("team-al"), "spawned on the summoner's TAOV team");
+  ck(AirSupportHulls.contains(so.shipId), "hull listed as a support aircraft for player air defence");
   ck(Math.abs(W.ships.get(W.ships.size() - 1) instanceof TestShip t ? t.pos.y - (64 + AirSupportOps.SPAWN_UP) : 1) < 1e-9, "spawned 300 m over the summon point (E8)");
   ck(AirSupportOps.summonAs(al, 1234, 0, new Vec3(100, 64, 100), true).contains("每人"), "one sortie per player");
   AirSupportOps.summonAs(bo, 1234, 1, new Vec3(200, 64, 100), true);
@@ -269,13 +274,32 @@ public class R6Probe {
   W.now = so.startTick + AirSupportOps.LOITER_TICKS / 2 - AirSupportOps.MAINT_EVERY;
   int before = al.inv.cheques;
   AirSupportOps.logout(al);
-  ck(al.inv.cheques == before + 10 && W.purged.contains(so.shipId) && AirSupportOps.ownedBy(al.getUUID()) == null && IffRegistry.T.get(so.shipId) == null, "logout at half time refunds 10 of 20, removes the hull and clears its IFF");
+  ck(al.inv.cheques == before + 10 && W.purged.contains(so.shipId) && AirSupportOps.ownedBy(al.getUUID()) == null && IffRegistry.T.get(so.shipId) == null
+     && !AirSupportHulls.contains(so.shipId), "logout at half time refunds 10 of 20, removes the hull, clears its IFF and its support listing");
   AirSupportOps.logout(al);
   ck(al.inv.cheques == before + 10, "refund paid once");
   W.now = bos.untilTick;
   int bb = bo.inv.cheques; tick();
   ck(AirSupportOps.ownedBy(bo.getUUID()) == null && bo.inv.cheques == bb && W.purged.contains(bos.shipId), "8 minutes up: returns home, no refund");
   ck(AirSupportOps.dismiss(cy).contains("没有"), "dismiss without a sortie");
+  // passes spent early, then logout: refund = min(time left, passes left)
+  AirSupportOps.summonAs(cy, 2468, 0, new Vec3(0, 64, 0), true); tick();
+  var cys = AirSupportOps.ownedBy(cy.getUUID()); var cp = GaDriver.pilotFor(cys.shipId);
+  for (int i = 0; i < 3; i++) { GaDriver.supportOf(cys.shipId).callStrike(W, VsPhysicsProbe.ship(W, cys.shipId), cp, new Vec3(900, 64, 900), W.now); cp.memory.passes++; GaDriver.after(cys.shipId); }
+  W.now = cys.startTick + AirSupportOps.LOITER_TICKS / 10;
+  int cb = cy.inv.cheques; AirSupportOps.logout(cy);
+  ck(cy.inv.cheques == cb + 10, "3 of 6 passes flown early, logout refunds 10 (passes) not 18 (time): " + (cy.inv.cheques - cb));
+  ck(new AirSupportSortie(1, UUID.randomUUID(), "x", W.dimension(), 1, "jh17", "default:jh17", "t", Vec3.ZERO, 20, 0, 9600).logoutRefund(4800, 6, 6) == 10
+     && new AirSupportSortie(2, UUID.randomUUID(), "x", W.dimension(), 1, "jh17", "default:jh17", "t", Vec3.ZERO, 20, 0, 9600).logoutRefund(960, 0, 6) == 0, "refund rule = min(time share, pass share)");
+
+  // ---------------- player air defence judges the support aircraft as a player's own aircraft (real rules)
+  ck(!com.yourname.radaraddon.aps.CiwsUnknownVsRule.engage(true, false, false, 1234, 1234, false, 10), "same-net CIWS holds fire on our support aircraft");
+  ck(com.yourname.radaraddon.aps.CiwsUnknownVsRule.engage(true, false, false, 5555, 1234, false, 10), "enemy-net CIWS with the unknown-VS switch on engages it");
+  ck(!com.yourname.radaraddon.aps.CiwsUnknownVsRule.engage(false, false, false, 5555, 1234, false, 10), "switch off: no engagement (as for any player aircraft)");
+  var sf = new com.yourname.radaraddon.ai.ship.ShipIffFacts(); sf.taovAi = false; sf.ownCode = 1234; sf.otherCode = 1234;
+  ck(com.yourname.radaraddon.ai.ship.ShipIffRule.judge(sf) == com.yourname.radaraddon.ai.ship.ShipIffVerdict.FRIEND, "same-net player ship core: friend");
+  sf.ownCode = 5555; sf.taovAlly = true;
+  ck(com.yourname.radaraddon.ai.ship.ShipIffRule.judge(sf) == com.yourname.radaraddon.ai.ship.ShipIffVerdict.HOSTILE, "enemy-net player ship core: hostile despite the friendly TAOV board");
 
   // ---------------- lost hull, takeover failure
   fresh();
@@ -392,6 +416,15 @@ if __name__ == '__main__':
     expect_fail('fixed never cleared', mutate('ai/tac/GaSupport.java', '''				callPasses++;
 				p.fixed = null;''', '''				callPasses++;'''), 'fixed cleared, back to orbit')
     expect_fail('no AGM budget', mutate('ai/tac/GaSupport.java', '\t\telse if (p.agm.rounds > left) p.agm.rounds = (int) left;\n', ''), 'AGM capped')
-    expect_fail('logout full refund', mutate('radionet/AirSupportOps.java', 'int refund = s.state == AirSupportSortie.SPAWNING ? s.cost : s.proRata(now);', 'int refund = s.cost;'), 'refunds 10 of 20')
+    expect_fail('logout full refund', mutate('radionet/AirSupportOps.java', 'int refund = s.state == AirSupportSortie.SPAWNING ? s.cost : s.logoutRefund(now, left, total);', 'int refund = s.cost;'), 'refunds 10 of 20')
+    expect_fail('logout by time only', mutate('radionet/AirSupportSortie.java', 'return Math.min(byTime, cost * left / passesTotal);', 'return byTime;'), 'refunds 10 (passes) not 18')
     expect_fail('restart refunds used too', mutate('radionet/AirSupportLedger.java', 'if (!e.used && e.cost > 0) {', 'if (e.cost > 0) {'), 'used one not')
+    ciws = (SRC / 'aps/CiwsVsTargeting.java').read_text(encoding='utf-8')
+    i_sup = ciws.index('AirSupportHulls.contains(ship.id())'); i_side = ciws.index('TaovAllyIff.isPlayerSideAi(level, ship.id())')
+    assert i_sup < i_side and '!AiCombatMass.isTaovAi(ownShipId) && com.yourname.radaraddon.radionet.AirSupportHulls.contains(ship.id()))\n            return unknownSnapshot(' in ciws, 'player CIWS must route support hulls to the player-vehicle rule before the player-side-AI exemption'
+    shipiff = (SRC / 'ai/ship/ShipIff.java').read_text(encoding='utf-8')
+    assert '&& !com.yourname.radaraddon.radionet.AirSupportHulls.contains(other);' in shipiff
+    ecs = (SRC / 'ecs2/EcsAirContacts.java').read_text(encoding='utf-8'); gep = (SRC / 'campaign/CampaignGepardGun.java').read_text(encoding='utf-8')
+    assert 'AirSupportHulls' not in ecs and 'AirSupportHulls' not in gep, 'ECS / campaign AA unchanged'
+    print('CONTRACT OK: player CIWS and player ship cores judge support hulls as player aircraft; AI-owned CIWS, ECS, campaign AA unchanged')
     print('ALL r6_wingman checks done')
