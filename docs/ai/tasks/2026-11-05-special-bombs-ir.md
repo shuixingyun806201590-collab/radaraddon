@@ -51,3 +51,5 @@
 无效/不足：只查旧FighterAirPilot漏了TacDriver实际接管；只用MANPADS冷目标日志不能解释AI对AI。只在四秒开火时刻采样会预热失效，已改持续观察。
 
 相关既有任务：[吊舱](2026-11-05-heli-ircm-int.md)、[六发舱](2026-11-05-model-fit.md)。workspace.py check在稀疏树报告历史缺失链接/既有超长经验；本轮新增链接存在，根入口预算单独核对。
+
+代码/资源提交：98ce16536（用户最新要求仅GitHub）；不提供未封存编译产物为发行jar。
