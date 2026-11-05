@@ -57,6 +57,27 @@ public final class RadioNetClient {
         return marks;
     }
 
+    /**
+     * R2/D5：独立通道上的按网增量（离开电台后态势图照常更新）。只套用到当前所在网；键：站点坐标、标记代号。
+     */
+    public static void applyDelta(com.yourname.radaraddon.network.RadioNetDeltaPacket pkt) {
+        if (pkt == null || pkt.iff <= 0 || pkt.iff != iff()) return;
+        if (pkt.reset) {
+            stations.clear();
+            marks.clear();
+        }
+        for (Long gone : pkt.stationGone) stations.removeIf(s -> s.pos != null && s.pos.asLong() == gone);
+        for (RadioStationSnap up : pkt.stationUps) {
+            stations.removeIf(s -> s.pos != null && s.pos.equals(up.pos));
+            if (stations.size() < com.yourname.radaraddon.network.RadioNetDeltaPacket.MAX_LIST) stations.add(up);
+        }
+        for (Integer gone : pkt.markGone) marks.removeIf(m -> m.code == gone);
+        for (RadioMarkSnap up : pkt.markUps) {
+            marks.removeIf(m -> m.code == up.code);
+            if (marks.size() < com.yourname.radaraddon.network.RadioNetDeltaPacket.MAX_LIST) marks.add(up);
+        }
+    }
+
     public static int iff() {
         return self == null ? 0 : self.iff;
     }

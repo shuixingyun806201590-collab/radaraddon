@@ -144,7 +144,7 @@ radionet/
 | R1-4 | Milu：免破坏区绑定任务，取消/登出退款时撤区 | 无 | — |
 | R1-5 | 客户端：`RadioNetClient.clear()` 接 `ClientDisconnectGuard`；地图标记按 TTL 过期 | 无 | — |
 | R1-6 | 去重与性能：站点发布单实现；`syncNearNet` 按网先取站点再找玩家；索引无拷贝查询 + 按船查站 API（供 ACM 后续用） | 无 | R1-1 |
-| R2 | 独立通道 + 增量同步 + 网订阅（D5） | 新通道 v1 | D5 |
+| R2 | 独立通道 + 增量同步 + 网订阅（D5）——**已做**（任务卡第 11 段） | 新通道 `radaraddon:radionet` v1 | D5 |
 | R3 | 联合任务与玩家收件箱分表（旧 `calls[].joint` 迁入） | 新键 | ACM owner 同意 |
 | R4 | 权限（D1）、Milu 免破坏语义（D2/D3） | 可能新 NBT 键 | D1–D3 |
 | R5 | UI：呼叫选点、收件箱完成/取消、地图"呼叫支援"入口（PL-003 N4 雏形） | R2 | D7 |
