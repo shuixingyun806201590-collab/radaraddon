@@ -34,7 +34,7 @@ public final class GroundTacRules {
 	 * GV-12: the fire permission's own minimum range (m). {@code rangeMin} is where firing positions are chosen in the open; a target that
 	 * turns up closer (a street corner, user 11-03 "巷战") is still shot at — the gunnery refuses a lay its depression cannot reach by itself.
 	 */
-	public double fireMin = 15.0;
+	public double fireMin = 8.0;   // GV-18 trained (AI vs AI): 15 m left two hulls 11 m apart driving side by side for 28 s, neither firing
 	// ---- GV-12 approach to engage (urban: user 11-03 "不肯主动出击，喜欢爬窝") ----
 	/**
 	 * When no spot round the hull has a gun line to the target, look round the TARGET: {@code approachRays} rays out of it, each followed
@@ -65,7 +65,7 @@ public final class GroundTacRules {
 	public int scootShots = 3;
 	public double scootMin = 25.0, scootMax = 70.0;
 	/** GV-18: farthest approach spot (straight line, m) a scoot takes when no spot on the scoot rings has a gun line; further = close in. */
-	public double scootApproachMax = 1000.0;
+	public double scootApproachMax = 80.0;
 	/** Firing-position search: ring radii and bearings, travel penalty per metre, hull-down bonus, elevation bonus per metre. */
 	public double[] searchRadii = {0.0, 12.0, 25.0, 40.0, 60.0, 85.0};
 	public int searchBearings = 12;
@@ -110,12 +110,12 @@ public final class GroundTacRules {
 	public double flankBearing = Math.toRadians(70.0), flankRange = 250.0;
 	// ---- lost target / search ----
 	/** Not seen for this long → go to the last known position; give up the search after {@code searchTimeout} ticks there. */
-	public int lostAfter = 160, searchTimeout = 400;
+	public int lostAfter = 60, searchTimeout = 400;   // GV-18 trained: 8 s "目标暂失" waits in each lull
 	/**
 	 * GV-18: the line of sight to where the target should be has been clear this long, no fix of it for as long, and it is not seen: it is
 	 * not there — search now (a heard / reported spot otherwise holds the hull for cueLost). Integer.MAX_VALUE = off.
 	 */
-	public int emptyLook = Integer.MAX_VALUE;
+	public int emptyLook = 100;
 	// ---- patrol / march ----
 	public double patrolRadius = 90.0, patrolReach = 12.0, marchStep = 80.0, marchReach = 25.0;
 	public double patrolSpeed = 6.0, marchSpeed = 10.0, engageSpeed = 8.0;
@@ -183,7 +183,7 @@ public final class GroundTacRules {
 	/** Break contact below this health when under fire: cover spot candidates on these rings away from the threat; done after holding cover {@code breakHold} ticks unhit. */
 	public double breakHp = 0.45, breakSpeed = 12.0;
 	/** Under {@code breakHp} the hull fights again only from a hull-down spot; under this it stays in cover (gun on the threat). */
-	public double reengageHp = 0.3;
+	public double reengageHp = 0.2;   // GV-18 trained: 0.3 = a T-72 at 25 % (4 rounds kill) hid for good — the AI-vs-AI standoff
 	/**
 	 * GV-18: the same thresholds in a proven even exchange (the target's last two shots at least {@code outgunTicks} apart and no two hits
 	 * within that in the last {@code outgunMemory} ticks) — NaN = breakHp / reengageHp. Outgunned or not known yet keeps the GV-11 values
@@ -192,7 +192,7 @@ public final class GroundTacRules {
 	public double breakHpEven = Double.NaN, reengageHpEven = Double.NaN;
 	public int outgunTicks = 140, outgunMemory = 600;
 	public double[] breakRadii = {10.0, 15.0, 20.0, 35.0, 50.0, 70.0};
-	public int breakBearings = 12, breakHold = 200, breakTimeout = 900;
+	public int breakBearings = 12, breakHold = 100, breakTimeout = 900;   // GV-18 trained: breakHold 200 → 100
 	/**
 	 * Height of the turret roof (T-72 blueprint: 2.69 m hull + 0.5 m clearance) the threat must not see from its eye — turret-down, not
 	 * hull-down (bench 11-02: with 2.6 m the turret stayed in view "in cover") — and the bearing distance for a hit from an unseen gun.
@@ -280,6 +280,12 @@ public final class GroundTacRules {
 		r.breakHp = 0.55;
 		r.missiles = true;
 		r.moveFire = false;   // GV-17 was trained on the T-72 duels only
+		// GV-18 was trained on T-72 vs T-72 only: the IFV keeps the values before it
+		r.reengageHp = 0.3;
+		r.lostAfter = 160;
+		r.emptyLook = Integer.MAX_VALUE;
+		r.breakHold = 200;
+		r.scootApproachMax = 1000.0;
 		return r;
 	}
 
