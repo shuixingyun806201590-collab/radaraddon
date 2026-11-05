@@ -131,6 +131,9 @@ public final class NordenSightHud {
                 g.drawString(font, String.format(Locale.ROOT, "量化 ±%.1f 格", s.step / 2), rx, y, s.step > 6 ? CREAM : DIM, false);
                 y += 10;
                 if ((s.flags & NordenSolutionPacket.ESTIMATED_GROUND) != 0) { g.drawString(font, "落点未加载：按海平面估高", rx, y, CREAM, false); y += 10; }
+                // R13: cluster canisters open 30 ticks after release; their bomblets go off around that point, not on the ground
+                if ((s.flags & NordenSolutionPacket.BURST) != 0) { g.drawString(font, "集束：十字线 = 空中开舱点", rx, y, CREAM, false); y += 10; }
+                if ((s.flags & NordenSolutionPacket.BAY_CYCLING) != 0) { g.drawString(font, "弹舱换位中，稍候再投", rx, y, CREAM, false); y += 10; }
                 if ((s.flags & NordenSolutionPacket.GUIDED_WARN) != 0 && y + 9 < h) g.drawString(font, "制导弹：挂架有目标会改道", rx, y, CREAM, false);
             }
         }

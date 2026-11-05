@@ -12,9 +12,11 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * NB-1: which racks the bombsight drops and where their bomb is born. The spawn is the one the drop procedure itself computes
- * (RackVsLaunch.resolveBombDrop for every bread bomb rack, the heavy rack's own mount offset for FAB/GBU-57), without the per-call
- * log line. Kinds are LaserPodRackScan's. User 11-02: free-fall bombs plus guided bombs released as free fall (no glide kits, no
- * cluster / mine dispensers: they open in the air). Top-level class.
+ * (RackVsLaunch.resolveBombDrop for every bread bomb rack, the heavy rack's own mount offset for FAB/GBU-57, KgDrop's slot centre
+ * for the KG bay), without the per-call log line. Kinds are LaserPodRackScan's. User 11-02: free-fall bombs plus guided bombs
+ * released as free fall (no glide kits, no mine dispensers). NB-1 R13 (user 11-05 "GPT又做了几个挂架和炸弹…主动适配"): the KG
+ * marks (110/240/540/870 general, 250/500/1000 fire and cluster; single pylon and six-round bay) and cluster canisters, whose
+ * cross wires sit on the burst point in the air ({@link #ccipBurstAge}). Top-level class.
  */
 public final class NordenRackGeometry {
     private NordenRackGeometry() {}
@@ -41,7 +43,10 @@ public final class NordenRackGeometry {
                 && !LaserPodRackScan.isGlideKind(kind) && !LaserPodRackScan.isAirMineKind(kind);
     }
 
-    /** CCIP drag class: as the bombsight's, plus the cluster canister (BombAero NORMAL until it opens). Null = no CCIP. */
+    /**
+     * Drag class the bombsight (R13) and the CCIP solve with: {@link #drag}, plus the cluster canister (BombAero NORMAL until it
+     * opens; KG cluster marks are ClusterbombtansheEntity too). Null = neither takes this rack.
+     */
     @Nullable
     public static BombDrag ccipDrag(Block block, byte kind) {
         if (!(block instanceof HeavyBombRackBlock) && com.yourname.radaraddon.fleet.FleetRackKinds.base(kind) == 24) return BombDrag.NORMAL;
@@ -58,6 +63,22 @@ public final class NordenRackGeometry {
     public static boolean guided(Block block, byte kind) {
         if (block instanceof HeavyBombRackBlock hb) return hb.type.guided;
         return kind == 3 || kind == 4 || kind == 6;
+    }
+
+    /** KG mark of a KG pylon or bay, else null. */
+    @Nullable
+    public static com.yourname.radaraddon.munitions.kg.KgBombType kgType(net.minecraft.world.level.block.state.BlockState st) {
+        if (st.getBlock() instanceof com.yourname.radaraddon.munitions.kg.KgLoadedRackBlock rack) return rack.type;
+        if (st.getBlock() instanceof com.yourname.radaraddon.munitions.kg.KgBayBlock) return st.getValue(com.yourname.radaraddon.munitions.kg.KgBayBlock.BOMB_TYPE);
+        return null;
+    }
+
+    /** Bomb name for the sight's HUD: the KG mark ("240KG 航弹", "500KG 集束航弹") or the rack kind's name. Server side, no lang. */
+    public static String label(Level level, BlockPos rack, byte kind, int count) {
+        var kg = kgType(level.getBlockState(rack));
+        if (kg == null) return LaserPodRackScan.zhName(kind, count);
+        String what = kg.fire() ? "燃烧航弹" : kg.cluster() ? "集束航弹" : "航弹";
+        return kg.massClassKg + "KG " + what + (count > 1 ? " ×" + count : "");
     }
 
     /** Bomb spawn (world) and hang direction, as the rack's drop procedure computes them this tick. */

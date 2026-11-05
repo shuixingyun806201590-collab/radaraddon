@@ -17,6 +17,8 @@ import java.util.function.Supplier;
 public final class NordenCcipPacket {
     /** BURST: a cluster canister; the point is where it opens in the air (sub-bomblets go off within 6 blocks of it). */
     public static final int HAS_SOLUTION = 1, ESTIMATED_GROUND = 2, UNSUPPORTED = 4, BURST = 8;
+    /** Protocol 4: a KG bay is bringing its next round down (fire refuses it for up to 20 ticks): the HUD says WAIT. */
+    public static final int CYCLING = 16;
     public final BlockPos radar, rack;
     public final int flags;
     public final double ix, iy, iz;

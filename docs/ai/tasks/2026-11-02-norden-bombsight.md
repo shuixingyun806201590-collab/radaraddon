@@ -187,3 +187,32 @@
   - 投放：走小炸弹挂架同一条投放路径（`LittleBombRackBlock.drop` 的做法），投完把方块置空气。具体是 `RackVsLaunch.resolveBombDrop` 世界出生点 → `tagBombDrop`/`finishDrop` → `LittlebombEntity`，BombAero 按 NORMAL 阻力。所以 `NordenRackGeometry.spawn`（`resolveBombDropQuiet`）与求解器的逐 tick 流程对得上。
 - 未改、但需留意：方块自己的红石投放（`LittilebombblockBlock.drop`）出生点是船坞坐标、方块下 2 格，没换算到世界，初速却按世界舰速给（`finishDrop`）。在船上用红石投可能飞偏，求解器不模拟这条路径。瞄准器不走它；要不要修由用户/整合线定。
 - 验证：求解器未改，离线测试结果同 R11。MC 侧只做 javac 解析；编译未跑；游戏未验。游戏内看：船上放几个 `littilebombblock`，进瞄准器后存弹数是否包含它们、左键能否逐个投出、炸点是否落在十字线 3 格内（看 diag 日志）。
+
+## R13（11-05 用户："GPT又做了几个挂架和炸弹 你找一下然后主动适配一下诺顿瞄准器"）
+- 找到的新挂架和炸弹（GPT ART-INT-1/2 与特殊弹，`munitions/kg`）：
+  - 单挂架 `KgLoadedRackBlock`、大型六发弹舱 `KgBayBlock`（4×5×6 多方块）。
+  - 10 个弹种：KG110/240/540/870 普通（kind 23），燃烧 250/500/1000（kind 25），集束 250/500/1000（kind 24）。
+- 已由 GPT 接好、核对无误：
+  - `LaserPodRackScan.classify` 按 `type.rackKind` 给出 kind。
+  - `LaserPodRackScan.fire` 走 `KgDrop.fire`。
+  - `NordenRackGeometry.spawn` 走 `KgDrop.nextSpawn`：单挂架等同 `resolveBombDropQuiet`，弹舱取下一发的槽位中心。
+  - 弹体 `KgBombtansheEntity`、`KgFireBombtansheEntity`、`KgClusterBombtansheEntity` 继承面包普通/燃烧/集束弹，BombAero NORMAL 阻力；集束同样第 30 tick 开舱。
+  - 投放仍是 `tagBombDrop` → `finishDrop`。
+- 还没适配、本轮补上的：
+  1. **集束**：诺顿瞄准器原先不认 kind 24，所以 KG 集束和面包集束都会被跳过。现在和 CCIP 一样用 `ccipDrag` / `ccipBurstAge`。集束罐还没落地就开舱时，十字线压在空中开舱点，量化误差也按开舱点算。HUD 写"集束：十字线 = 空中开舱点"。子弹在开舱点那个高度引爆，不落地（`ClusterSubOps.scatter`）。
+  2. **六发弹舱换位**：`KgDrop.dropBay` 在一发投出后 20 tick 内拒绝再投（nextFireTick）。原先连投间隔小于 20 时，第二发会失败，整串连投就结束了。
+     - 现在先投别的挂架；只剩在换位的弹舱时就等它就绪，不结束连投。
+     - 手动投弹的按键留到弹舱就绪后才执行。
+     - HUD 写"弹舱换位中，稍候再投"；CCIP 准星旁显示琥珀色 WAIT。
+     - 新增 `KgDrop.cycling`，只读已有 BE。
+  3. **弹种名**：显示 KG 型号，例如"240KG 航弹·普通""500KG 集束航弹 ×6·普通"，原先是通用的"航空炸弹"。
+- 核对过、不需要改：弹舱上层的弹出生在弹舱结构里，按 `SLOT_Y` 3.94 和出膛速度算，第 8 tick 已落到弹舱底下约 0.7 格，出膛 noclip 不会被 `occupyingLaunchShip` 延长。前提是弹舱下面没有机身方块；有的话和其它装在机身里的挂架同一个风险（第 7 段）。
+- 协议：bombsight 3→4。包格式不变；新增标志 `NordenSolutionPacket.BURST=32` / `BAY_CYCLING=64`、`NordenCcipPacket.CYCLING=16`。主通道未动。
+- 验证：
+  - `test_norden_bombsight.py` 当前树 PASS 1260/1260（求解器未改，集束开舱点已在 H 项）。
+  - GPT 的 `test_kg_bombs` 18/18、`test_kg_heavy_bombs` 14/14、`test_kg_bay_runtime` 1244、`test_special_bombs` 都通过。
+  - `test_cluster_sub_ops` 要 `git show 4722ce01`，本容器是浅克隆、没有这个提交，没能跑；本轮没改 `ClusterSubOps`。
+  - MC 侧只做 javac 解析；编译未跑；游戏未验。
+- 游戏内看：
+  - KG 单挂架和弹舱各投一次普通、燃烧、集束：普通和燃烧看炸点离十字线是否 ≤3 格；集束看开舱点是否在十字线上。
+  - 只装一个六发弹舱时连投 4 发：应每 20 tick 投一发，投满 4 发不中断。

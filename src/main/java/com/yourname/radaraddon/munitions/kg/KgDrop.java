@@ -112,6 +112,16 @@ public final class KgDrop {
         return new RackLaunchSpawn(local.x, local.y, local.z, dir.x, dir.y, dir.z);
     }
 
+    /**
+     * NB-1 / CCIP: a bay still retracting its last round's rail ({@link #dropBay} refuses until nextFireTick, 20 ticks after
+     * a release). The bombsight waits instead of ending its stick; the CCIP says WAIT. Existing block entity only.
+     */
+    public static boolean cycling(Level level, BlockPos pos) {
+        if (level == null || pos == null || !(level.getBlockState(pos).getBlock() instanceof KgBayBlock)) return false;
+        return com.yourname.radaraddon.world.ExistingBlockEntities.get(level, pos) instanceof KgBayBlockEntity be
+                && level.getGameTime() < be.nextFireTick;
+    }
+
     /** NB-1 / CCIP: where the next round of this rack is born (null = not a KG rack). */
     @Nullable
     public static RackLaunchSpawn nextSpawn(Level level, BlockPos pos) {
