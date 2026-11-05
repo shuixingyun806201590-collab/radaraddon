@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：修后可开工（Fable 5.1 11-05 审卡；第 8 段"必须改的"由卡作者改进第 3 / 4 段后才写代码）
+- 状态：已审（Fable 5.1 11-05：修后可开工；第 8 段必须改 1–8、建议 1–5 已补进第 3 / 4 / 7 段，不再审一轮）
 - 来源：[PL-014](../plans/PL-014-gantry-crane-20261105.md) 方案 A 第一步。用户 11-05："同时你再按照这个吊机的设计思路设计龙门吊"；拍板：A 分两步、专用重轨方块、拆开瞬间回原位、大车 2 格/秒、小车 4 格/秒。
 - 执行：代码 + 离线测试：Claude Opus 5.5 / 高；编译 / 实机：Grok 4.7 / xhigh
 - 准入：代码执行者能推送 GitHub；编译 / 实机执行者能本机编译并进游戏
@@ -40,22 +40,25 @@
 - 注册 `crane_trolley`（新 ID，只追加）方块 + 物品、创造栏、掉落表、镐挖标签、中英文名与提示。临时模型用现有贴图拼（小车架 + 两根轮轴），8 个状态。GAN-A 出正式美术后只换模型 / 贴图。
 
 ### 布局
-- 节点种类 `TROLLEY = 6`（`Node` 加 `side` 字段与三参构造，旧两参构造 `side = 0`）；部件种类 `TROLLEY = 4`。`classify` 认小车座：`Node(TROLLEY, facing, side)`。
-- 关节循环里小车（与其它关节同排序）：主梁格 `g = offset(t, side)`；`owner = partOf(t)`；`g` 不在节点里或 `partOf(g) != owner` → `EMPTY_JOINT`，`errorAt = t`。子部件 = `frontComponent(nodes, partOf, owner, g, opposite(side), t)`——**从小车座自己出发**、以主梁格为"关节"，所以**小车座跟着小车走**，主梁格留在父部件。部件 `Part(idx, owner, TROLLEY, joint = t, cut = facing, pivot = t, axis = axisOf(facing), maxSlide = ahead)`，另加 `back`。
-- **限位**（循环之后、按最终 `partOf` 算）：接触格 = 小车部件里 `offset(c, side)` 属于父部件的格；`ahead` = 所有接触格中，从 `offset(c, side)` 沿 `facing` 连续仍属父部件的格数的最小值；`back` 同理沿反方向；各自上限 `MAX_TROLLEY = 64`。两头都是 0 也合法（走不动）。
+- 节点种类 `TROLLEY_BLOCK = 6`（审查 5：与部件种类不同名；`Node` 加 `side` 字段与三参构造，旧两参构造 `side = 0`）；部件种类 `TROLLEY = 4`。`classify` 认小车座：`Node(TROLLEY_BLOCK, facing, side)`；`layout` 的关节收集认 `TROLLEY_BLOCK`，并走自己的分支（不经 `cutFace` / 种类映射）。
+- 关节循环里小车（与其它关节同排序）：主梁格 `g = offset(t, side)`；`owner = partOf(t)`；`g` 不在节点里 → `EMPTY_JOINT`，`partOf(g) != owner` → `JOINT_TAKEN`（审查建议 1），`errorAt = t`。子部件 = `frontComponent(nodes, partOf, owner, g, opposite(side), t)`——**从小车座自己出发**、以主梁格为"关节"，所以**小车座跟着小车走**，主梁格留在父部件（小车座是唯一留在子部件里的关节）。**守卫**（审查 7）：子部件若含父部件的枢轴格（根部件即种子格），报 `JOINT_TAKEN`、`errorAt = t`——小车座贴着塔身 / 门腿放时整座塔会被拉进小车。部件 `Part(idx, owner, TROLLEY, joint = t, cut = facing, pivot = t, axis = axisOf(facing), maxSlide = ahead)`，另加 `back`。
+- **限位**（循环之后、按最终 `partOf` 算；格数都**不含起点格**，即最大位移）：
+  - 接触格 = 小车部件里 `offset(c, side)` 属于父部件的格；`ahead` = 所有接触格中，从 `offset(c, side)` 沿 `facing` 连续仍属父部件的格数的最小值；`back` 同理沿反方向；
+  - **不穿进父部件**（审查 1）：小车部件每个格 `c`、每个 `k ≥ 1`，若 `offset(c, facing, k)` 属于父部件（任何父部件格，如门腿、立柱），`ahead ≤ k − 1`；`back` 同理；
+  - 取以上最小，上限 `MAX_TROLLEY = 64`；两头都是 0 也合法（走不动）。没有接触格时 0 / 0。
 - `Part` 加 `back` 字段（其它种类为 0）。
 
 ### 部件行 / 运动学 / 伺服
 - `CraneRigPart` 加 `back`，NBT 新键 `Back`（只追加；缺省 0）。`Kind` 新值 4。
 - 运动学：`case SLIDE, TROLLEY ->` 同一个式子（沿 `DIR[cut]` 平移 `val`，`q = p.q`）。
-- 伺服：新构造 `CraneRigServo(kinds, reach, back)`，旧两参构造 = `back` 全 0；TROLLEY 的默认 / 硬限位 `[−back, reach]`；`clampSpeed` 对 TROLLEY 上限 `TROLLEY_MAX = 4.0`；默认速度同直线默认。`freshServo` 传 `back`。
+- 伺服：新构造 `CraneRigServo(kinds, reach, back)`，旧两参构造 = `back` 全 0；TROLLEY 的 `reach` / `back` **不套** `max(1, …)`（审查 2：`ahead = 0` 就是 0）；默认 / 硬限位 `[−back, reach]`；`clampSpeed` 对 TROLLEY 上限 `TROLLEY_MAX = 4.0`（4 格/秒只定义这一处，`CraneRigDrive.rate` 引用它）；默认速度同直线默认。`freshServo` 传 `back`。
 
 ### 驱动
 - `CraneRigDrive.source(kind)`：TROLLEY → SLIDE，其它 = kind。`apply(s, source, rpm, axisSign)` 命令所有 `source(s.kind(i)) == source` 的关节（旧种类结果不变）。`rate(TROLLEY, rpm) = min(TROLLEY_MAX, blocksPerSecond(rpm, MAX_SLEW))`。正转 → `max`（往正面）、反转 → `min`。回转座、传动控制座、面分配都不改。
 
 ### 探测
-- `growDir(TROLLEY) = BOTH`（新常量 2）：没堵转时 `dirs[i] = signum(peek − value)`（不动就 0，不探）；堵转复查按伺服里记的 `stallDir(i)` 的方向走一步。其它种类不变。
-- 探针日志 / 命令的种类名加 `"trolley"`。
+- 方向决定落成纯函数 `CraneRigProbeMath.probeDir(grow, stalled, stallDir, value, peek)`，BE 只调它（审查 4）。`growDir(TROLLEY) = CraneRigProbeMath.BOTH`（2），旧种类的 `growDir` 原式子保留。BOTH：没堵转 → `signum(peek − value)`（不动 0，不探）；堵转且正往反方向走 → 这个反方向（审查 3：照常进 `plan`，挡住就覆盖堵转）；堵转且不动或同向 → `stallDir`（复查照旧）。BE 循环：`dir != 0` 且（没堵转或 `dir != stallDir`）→ `dirs[i] = dir`；否则走复查。旧种类 `dir == grow == stallDir`，路径不变。
+- 探针日志 / 命令的种类名加 `"trolley"`；`CraneRigCommands` 的 `Math.min(3, …)` 改按 `KIND.length - 1`（审查 8）；探针日志部件行加 `back`（审查建议 3）。
 
 ### 不改
 - 画法（小车只是方块，Create 结构渲染）、起吊、爬绳（钢索顶取父部件里的吊臂头，父部件现在可以是小车）、光照、拆回（值取 0）、同步包（部件表本来就整表同步）。
@@ -69,13 +72,14 @@
 ## 4 验收（不许删改）
 离线（新 `tools/ai/test_crane_trolley.py`，javac 跑真的 `CraneRigLayout` / `CraneRigKinematics` / `CraneRigServo` / `CraneRigDrive` 及其纯依赖；旧吊机测试全过）：
 1. 布局：9 格长、沿 x 的主梁，第 3 格上骑一个小车座（正面朝东）→ 一个 TROLLEY 部件，父 = 主梁部件，部件含小车座和它上面的方块，`ahead = 5`、`back = 3`；同样位置挂在主梁下（`SIDE = UP`）结果对称；小车沿轴 3 格长、接触 3 格 → 限位按最短的那格缩；小车座侧面贴主梁、正下方不是主梁 → `EMPTY_JOINT` 且 `errorAt` 是小车座。
+   （审查 6 定坐标：梁 x = 0..8、y = 5，座在 x = 3；3 格长例为 ahead = 4、back = 2。审查 1 / 7 加例：梁两端下面各一格腿、小车挂梁下 → ahead / back 各比按梁算少 1；挂梁下的小车座贴着门腿 / 塔身 → `JOINT_TAKEN`、`errorAt` = 小车座。）
 2. 布局：挂在主梁下的小车座下面接吊臂头 + 吊钩 → 吊臂头在小车部件里、吊钩部件的父 = 小车部件；一根主梁上两个小车座 → 两个 TROLLEY 部件，各自限位不包含对方。
 3. 运动学：小车值 2.5 → 小车部件和它挂的吊钩沿正面平移 2.5；父部件回转 90° 后同一值沿转后的方向平移；值 0 = 组装位置（拆回）。
-4. 伺服：限位 `[−back, ahead]`，目标超出被夹住；速度上限 4；旧两参构造对旧种类与改动前逐项相同。
+4. 伺服：限位 `[−back, ahead]`，目标超出被夹住；速度上限 4；旧两参构造对旧种类与改动前逐项相同。（审查 2 加例：ahead = 0 → max = 0。）
 5. 驱动：同一 SLIDE 源的转速同时命令伸缩和小车；+64 RPM → 小车 2.5 格/秒往正面，+256 RPM → 小车 4、伸缩 8；−RPM → 往 `−back`；同一转速第二次不再改任何东西。
-6. 探测：小车往负方向走时被探（方向 −1），往正方向 +1，不动不探；堵转复查按堵转方向；其它种类的 `dirs` 与改动前相同。
+6. 探测：小车往负方向走时被探（方向 −1），往正方向 +1，不动不探；堵转复查按堵转方向；其它种类的 `dirs` 与改动前相同。（审查 3 / 4 加例：对纯函数 `probeDir` 跑；+1 堵着时往 −1 走也被探，方向 −1。）
 7. 部件行：带 `Back` 的存读来回一致；没有 `Back` 的旧行读成 0。
-8. 变异（至少各被一条抓到）：小车座留在父部件（不跟着走）、限位只按小车座一格算、只探正方向、小车速度上限回 8、`source` 不把小车归到 SLIDE。
+8. 变异（至少各被一条抓到）：小车座留在父部件（不跟着走）、限位只按小车座一格算、只探正方向、小车速度上限回 8、`source` 不把小车归到 SLIDE。（审查加：不扣父部件格、堵转时反向不探、不查父枢轴。）
 9. 源码：`crane_trolley` 是新增 ID，已有 ID 一个没改；`classify` 认小车座；模型 / 方块状态 / 物品模型 / 掉落表 / 标签 / 中英文名齐全；没有新通道 / 包 / Mixin；`sendData();` 仍 4 处。
 游戏内（交整合卡）：
 - G1 固定龙门：回转座 + 两腿 + 15 格主梁 + 下挂小车座 + 吊臂头 + 吊钩，左面接轴：小车两头走到主梁尽头停，反转回来；回转不接轴就不转。
@@ -85,21 +89,25 @@
 - G5 拆装来回 5 次：小车回到组装位置放回，不丢块、不错位。
 
 ## 5 自检
-- [ ] 已推送，提交号：
-- [ ] 编译通过（Grok 4.7）
-- [ ] 相关测试全跑，各自通过数
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；无新增静态状态
-- [ ] 协议 / 存档键 / 注册 ID：新增 `crane_trolley`、`Back`，其余未改
-- [ ] 与整合线冲突文件
-- [ ] 没有违反 TK-013 的不变量
+- [x] 已推送，提交号：见第 6 段
+- [ ] 编译通过（Grok 4.7；本会话无 Minecraft / Forge 依赖，未编译）
+- [x] 相关测试全跑：`test_crane_trolley` 25/25；`test_crane_base_faces` 36、`test_crane_cable` 65、`test_crane_hook` 93、`test_crane_lift` 90、`test_crane_rig` 36、`test_crane_rig_assembly` 56、`test_crane_rig_drive` 26、`test_crane_rig_fixes` 41、`test_crane_rig_kinematics` 18、`test_crane_rig_layout` 22、`test_crane_rig_lift` 43、`test_crane_rig_probe` 19、`test_crane_rig_probes` 42、`test_crane_rope_climb` 31、`test_tel_gunner` 25，全过
+- [x] 回归测试在旧代码上失败：`58cd1459d` 上跑 `test_crane_trolley.py` → `FileNotFoundError: …/crane/rig/CraneTrolleyBlock.java`（功能不存在）
+- [x] 无吞异常；无新增静态状态
+- [x] 协议 / 存档键 / 注册 ID：新增 `crane_trolley`（方块 + 物品）、部件行键 `Back`、`Kind = 4`，其余未改；无通道 / 包 / Mixin
+- [ ] 与整合线冲突文件：推送后由整合会话合并时 `merge-tree`（本会话已对 `integrate-20261014` 做过 RIG-9 的试合并，无冲突）
+- [x] 没有违反 TK-013 的不变量（TK-013 新增第 12 条"小车"）
 
 ## 6 结果
-（执行者填）
+- 代码（Claude Opus 5.5）：`crane/rig/CraneTrolleyBlock`（新，无方块实体）；`CraneRigLayout`（`TROLLEY_BLOCK = 6`、`TROLLEY = 4`、`Node.side`、`Part.back / side`、小车分支、父枢轴守卫、`trolleyLimits` + `free` + `run`）；`CraneRigPart`（`back`、键 `Back`、十参构造）；`CraneRigAssembler`（`classify`、`back` 进部件行）；`CraneRigKinematics`（`case SLIDE, TROLLEY`）；`CraneRigServo`（三参构造、`TROLLEY_MAX = 4`、限位 `[−back, reach]`、小车 reach 不抬到 1）；`CraneRigDrive`（`source()`、`apply` 按源、`rate` 引用 `TROLLEY_MAX`）；`CraneRigProbeMath`（`BOTH`、`probeDir`）；`CraneBaseBlockEntity`（`freshServo` 传 back、`growDir` 加小车、探测方向经 `probeDir`、堵转时反向照探）；`CraneRigCommands`（`"trolley"`、`KIND.length - 1`）；`CraneRigProbeLog`（部件行 `back`）；注册、创造栏、方块状态 8 态、临时模型、物品模型、掉落、配方、中英文名与提示。`sendData();` 仍 4 处。旧测试的变异锚点全部保持唯一（`rate` / `clampSpeed` 按原式子留着、小车另加一层），旧测试一条未改。
+- 审查 1–8、建议 1–5 全部落实（第 3 / 4 / 7 段已改）；建议 6 无需改动。
+- 离线：`tools/ai/test_crane_trolley.py` 25 条：第 1–6 条在真类上（含审查加例：两端有腿少 1、贴门腿 `JOINT_TAKEN`、两个小车座相贴 `JOINT_TAKEN`、小车骑小车合法、ahead = 0、堵转反向探 −1）；第 8 条 12 个变异全被抓到（含审查加的 5 个）；第 7 / 9 条源码检查（`Back` 存读走 MC 的 `CompoundTag`，离线只能查源码）。注：测试用的门架在 x = 0 有一条腿，挂梁下的例子按审查 1 得 back = 2（不是对称的 3）。
+- 编译通过：待 Grok 4.7；运行已验：无；运行待验：G1–G5。
 
 ## 7 风险与未知
-- **布局边界**：小车侧碰到主梁那侧以外的方块（比如主梁的栏杆和小车贴着）会被算进小车，同"塔身挨着吊臂会被算进吊臂"（`CraneRigLayout` 头注释）；提示里写清"小车四周留一格空"。
-- **吊臂头离主梁更近**：吊臂头若另外贴着主梁或门腿，按图距离它可能先被切，吊钩就挂在主梁上不随小车走；第 2 条验收只覆盖正常搭法，实机 G1 看。
+- **布局边界**：小车侧碰到主梁那侧以外的方块（比如主梁的栏杆和小车贴着）会被算进小车，同"塔身挨着吊臂会被算进吊臂"（`CraneRigLayout` 头注释）；提示里写清"小车四周留一格空"。吞进父部件枢轴（塔身 / 门腿）的情况由守卫报错（审查 7）。
+- **吊臂头贴着主梁**（审查建议 5）：后切的吊臂头 `start` 是梁格、不属于小车部件 → `JOINT_TAKEN`，组装直接失败（不会挂错位置）。
+- **骑在梁上的小车**（审查建议 4）：吊臂头直接放在小车座正上方时，它朝下的切面会把小车座切进吊钩部件；方块提示写"吊臂头放在小车旁边、伸出梁外"。
 - **部件不互相碰撞**：小车穿过主梁上别的部件（另一台小车）不会停；两台小车同轴一起开，玩家自己别让它们相撞。
 - **临时模型**：正式美术前样子简陋。
 - **左面共用**：同一台吊机既有伸缩臂又有小车时一起动（PL-014 已接受；GAN-2 行走座的面另分）。
