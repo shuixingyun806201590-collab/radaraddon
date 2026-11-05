@@ -30,7 +30,7 @@
 - 履带 / Claude：[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)已合整合线，编译/实机待验。
 - GV 地面AI / Claude：GV-8–17/[18](docs/ai/tasks/2026-11-04-gv18-aggression.md)已合，实机待验。
 - 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机 BOOM-1/2/[3](docs/ai/tasks/2026-11-03-crane-hook.md)、[KD-1](docs/ai/tasks/2026-11-03-kinetic-drive.md)、[LIFT-1–3](docs/ai/tasks/2026-11-03-crane-lift.md)、城镇 CITY-6–[15](docs/ai/tasks/2026-11-03-city15-interiors-trees.md)+RD-7 已合整合线（ext13、event1），编译待验；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md)选A：RIG-0–6+P已合，编译/实机待验
-- RADIO / Claude：R6-6/7 已合；[R6](docs/ai/tasks/2026-11-05-r6-ai-wingman-support.md)
+- RADIO / Claude：R6-6/7/8 已合；[R6](docs/ai/tasks/2026-11-05-r6-ai-wingman-support.md)
 - 共享变更先核对。
 
 ## 发布

@@ -12,8 +12,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 队友机的 TAOV 生成与身份（PL-014 R6）。走 TAOV 自己的 API（与 /cai spawn、GroundTaovSpawn 同路径），黑板写召唤者的队伍且友好；
- * 缺蓝图不生成（防空壳）；生成失败而 TAOV 仍给了船号时删掉孤儿船。只读已加载区块。顶层类，只在召唤时加载。
+ * 队友机的 TAOV 生成与身份（PL-014 R6）。走 TAOV 自己的 API（与 /cai spawn、GroundTaovSpawn 同路径）；
+ * 黑板按 TAOV 自己的"玩家方 AI"写法（{@code TaovAISpawningUtils.createAllyVehicle}）：{@code team} 与 {@code allies} 含召唤者的
+ * TAOV 键（{@code TaovTeamUtils.getPlayerDataKey}，= TaovFactionBridge.teamKey）、{@code hired=true}、友好。
+ * TAOV 头顶名牌只看 {@code allies} 是否含观看者的键（{@code IslandWorker.tickBlackboardSync}）：含则绿名、否则红名（用户 11-05 截图）。
+ * {@code hired} 让 TAOV 把它当玩家的 AI：清敌（AIPool.resetEnemy）不删、不计入玩家附近敌机数、被毁不记成击毁敌机。
+ * 索敌方式仍是 NORMAL（飞行与选敌由我们的驾驶员做）。缺蓝图不生成（防空壳）；生成失败而 TAOV 仍给了船号时删掉孤儿船。
+ * 只读已加载区块。顶层类，只在召唤时加载。
  */
 public final class AirSupportSpawn {
 
@@ -59,8 +64,7 @@ public final class AirSupportSpawn {
         AIVehicleUnit template = CampaignBodies.find(key);
         if (template == null || TaovAiBridge.schematicMissing(template.namespace + "-" + template.name)) return "TAOV 没有蓝图 " + key;
         if (!TaovAiBridge.ensurePoolSlot(l)) return "TAOV AI 池没有空位";
-        AIVehicleBlackboard bb = info(template, team);
-        bb.isFriendly = friendly;
+        AIVehicleBlackboard bb = info(template, team, friendly);
         AISpawnResult r = TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, l, bb);
         if (r == null || r.status != AISpawnResult.Status.SUCCESS || r.id <= 0) {
             if (r != null && r.id > 0) {
@@ -73,7 +77,8 @@ public final class AirSupportSpawn {
         return null;
     }
 
-    private static AIVehicleBlackboard info(AIVehicleUnit template, String team) {
+    /** {@code friendly=false} 只给自检的敌方靶机：不进 allies、不 hired（红名、照常是敌人）。 */
+    private static AIVehicleBlackboard info(AIVehicleUnit template, String team, boolean friendly) {
         AIVehicleBlackboard bb = AIVehicleBlackboard.getDefault();
         bb.namespace = template.namespace;
         bb.name = template.name;
@@ -84,20 +89,34 @@ public final class AirSupportSpawn {
         bb.dropLoots = false;
         bb.maxTime = -1;
         bb.isInBattle = false;
-        bb.isFriendly = true;
+        bb.isFriendly = friendly;
+        bb.hired = friendly;
+        if (friendly) bb.allies = AirSupportIdentity.withAlly(bb.allies, bb.team);
         bb.targetingType = AITargetingTypes.NORMAL;
         bb.generateDistance = 4000;
         return bb;
     }
 
-    /** TAOV 可能改写黑板：队伍不对就按召唤者队伍、友好重写（战役 keepInfo 同法）。 */
+    /**
+     * TAOV 可能改写黑板：队伍、allies、hired、友好任一不对就原地补回（不整块替换，免得把 TAOV 记的血量 hpRemain 等清零）；
+     * 黑板没了才按召唤者新建（战役 keepInfo 同法）。
+     */
     static void keepInfo(Object ship, String key, String team) {
-        if (!(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs)) return;
+        if (!(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs) || team == null || team.isEmpty()) return;
         var network = com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);
         var info = network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
-        if (info != null && team.equals(info.team) && info.isFriendly) return;
+        if (info != null && AirSupportIdentity.ok(team, info.team, info.allies, info.hired, info.isFriendly)) return;
+        if (info != null) {
+            info.team = team;
+            info.isFriendly = true;
+            info.hired = true;
+            info.allies = AirSupportIdentity.withAlly(info.allies, team);
+            network.getAttachedData().set(TaovAISpawningUtils.AI_INFO, info);
+            return;
+        }
         AIVehicleUnit template = CampaignBodies.find(key);
         if (template == null) return;
-        network.getAttachedData().set(TaovAISpawningUtils.AI_INFO, info(template, team));
+        network.getAttachedData().set(TaovAISpawningUtils.AI_INFO, info(template, team, true));
     }
+
 }

@@ -192,7 +192,7 @@ REAL = ['ai/tac/GaSupport.java', 'ai/tac/GaTarget.java', 'ai/tac/GaMemory.java',
         'radionet/AirSupportOps.java', 'radionet/AirSupportCatalog.java', 'radionet/AirSupportSortie.java', 'radionet/AirSupportLedger.java', 'radionet/AirSupportLedgerEntry.java',
         'radionet/RadioServerConfig.java', 'radionet/RadioNetSavedData.java', 'radionet/RadioMarkSnap.java', 'radionet/RadioCallSnap.java',
         'radionet/RadioJointTask.java', 'radionet/RadioJointMember.java', 'radionet/RadioJointReview.java',
-        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java', 'radionet/AirSupportHulls.java', 'radionet/AirSupportFuel.java', 'radionet/AirSupportWheel.java',
+        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java', 'radionet/AirSupportHulls.java', 'radionet/AirSupportFuel.java', 'radionet/AirSupportWheel.java', 'radionet/AirSupportIdentity.java',
         'ai/ship/ShipIffRule.java', 'ai/ship/ShipIffFacts.java', 'ai/ship/ShipIffVerdict.java', 'ai/ship/ShipRoe.java',
         'aps/CiwsUnknownVsRule.java']
 
@@ -474,6 +474,16 @@ public class R6Probe {
   ck(AirSupportWheel.page(om, 0).size() == 6 && AirSupportWheel.page(om, 2).size() == 2 && AirSupportWheel.page(om, 3).get(0).code == 20, "six marks a page, pages wrap");
   ck(AirSupportWheel.order(mks, 0, 0, 0).isEmpty(), "no IFF: no marks");
 
+  // ---------------- TAOV identity (user 11-05: "召唤出来是红色名字"): TAOV colours the name by allies ∋ viewer's key
+  ck(!AirSupportIdentity.ok("team-p", "team-p", List.of(), true, true), "team set but allies without the summoner's key: TAOV shows a red name");
+  ck(AirSupportIdentity.ok("team-p", "team-p", List.of("team-p"), true, true), "team + allies + hired + friendly: green name, TAOV's player AI");
+  ck(!AirSupportIdentity.ok("team-p", "team-p", List.of("team-p"), false, true) && !AirSupportIdentity.ok("team-p", "other", List.of("team-p"), true, true),
+     "not hired, or another team: rewrite");
+  ck(!AirSupportIdentity.ok("", "", List.of(""), true, true) && !AirSupportIdentity.ok(null, null, null, true, true), "no key: never taken as ok");
+  var allyList = AirSupportIdentity.withAlly(List.of("x"), "team-p");
+  ck(allyList.equals(List.of("x", "team-p")) && AirSupportIdentity.withAlly(allyList, "team-p").size() == 2 && AirSupportIdentity.withAlly(null, "team-p").equals(List.of("team-p")),
+     "withAlly: adds the key once, keeps the others, copes with an immutable or missing list");
+
   // ---------------- restart refunds (E6)
   fresh();
   var led = AirSupportLedger.get(W);
@@ -619,6 +629,7 @@ if __name__ == '__main__':
     expect_fail('no start mask', mutate('radionet/AirSupportFuel.java', 'if (threshold(n, total) >= total) mask |= 1 << n;', 'if (false) mask |= 1 << n;'), 'counts as passed at the start')
     expect_fail('no teammates', mutate('radionet/AirSupportOps.java', 'if (!u.equals(s.owner)) fuel.computeIfAbsent(u, k -> new ArrayList<>()).add(line);', ''), 'same-net radio user sees')
     expect_fail('wheel marks unsorted', mutate('radionet/AirSupportWheel.java', 'case RadioMarkSnap.AFF_HOSTILE -> 0;', 'case RadioMarkSnap.AFF_HOSTILE -> 9;'), 'hostile nearest first')
+    expect_fail('allies not checked', mutate('radionet/AirSupportIdentity.java', '&& allies != null && allies.contains(want) ', ''), 'TAOV shows a red name')
     expect_fail('restart refunds used too', mutate('radionet/AirSupportLedger.java', 'if (!e.used && e.cost > 0) {', 'if (e.cost > 0) {'), 'used one not')
     ciws = (SRC / 'aps/CiwsVsTargeting.java').read_text(encoding='utf-8')
     i_sup = ciws.index('AirSupportHulls.contains(ship.id())'); i_side = ciws.index('TaovAllyIff.isPlayerSideAi(level, ship.id())')
@@ -649,5 +660,23 @@ if __name__ == '__main__':
     assert 'case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId);' in op
     assert 'case OP_SUPPORT_DISMISS -> com.yourname.radaraddon.radionet.AirSupportOps.dismiss(player);' in op
     assert 'private static final String PROTOCOL = "3";' in (SRC / 'network/RadioNetChannel.java').read_text(encoding='utf-8'), 'radionet protocol unchanged'
+    spawn = (SRC / 'radionet/AirSupportSpawn.java').read_text(encoding='utf-8')
+    for needle in ('bb.isFriendly = friendly;', 'bb.hired = friendly;', 'if (friendly) bb.allies = AirSupportIdentity.withAlly(bb.allies, bb.team);',
+                   'if (info != null && AirSupportIdentity.ok(team, info.team, info.allies, info.hired, info.isFriendly)) return;',
+                   'info.hired = true;', 'info.allies = AirSupportIdentity.withAlly(info.allies, team);', 'AIVehicleBlackboard bb = info(template, team, friendly);'):
+        assert needle in spawn, 'AirSupportSpawn: ' + needle
+    i_patch = spawn.index('info.allies = AirSupportIdentity.withAlly(info.allies, team);')
+    i_replace = spawn.index('network.getAttachedData().set(TaovAISpawningUtils.AI_INFO, info(template, team, true));')
+    assert i_patch < i_replace and 'return;' in spawn[i_patch:i_replace], 'keepInfo patches the board in place; replaces it only when it is missing'
+    ops = (SRC / 'radionet/AirSupportOps.java').read_text(encoding='utf-8')
+    assert 'AirSupportSpawn.spawn(l, enemyKey, enemyAt, "radar_selftest_enemy", false, out)' in ops, 'selftest target stays an enemy (no allies, not hired)'
+    import json
+    langs = {f: json.loads((ROOT / 'src/main/resources/assets/radaraddon/lang' / f).read_text(encoding='utf-8')) for f in ('en_us.json', 'zh_cn.json')}
+    cat = (SRC / 'radionet/AirSupportCatalog.java').read_text(encoding='utf-8')
+    bps = re.search(r'BLUEPRINTS = List.of\(([^)]*)\)', cat).group(1).replace('"', '').replace(' ', '').split(',')
+    for f, d in langs.items():
+        missing = [b for b in bps + ['T72'] if 'ship.default.' + b not in d]
+        assert not missing, f + ' lacks TAOV ship names (raw ship.default.* on the name tag): ' + str(missing)
+    print('CONTRACT OK: wingman TAOV board = team + allies(summoner key) + hired + friendly (green name), patched in place; selftest target enemy; lang names for all four types + T72')
     print('CONTRACT OK: walkie wheel 场外支援种类 → 队友机 (4 types at the crosshair, strike a net mark, dismiss) sends radionet ops 3/4/5 to AirSupportOps; protocol still 3')
     print('ALL r6_wingman checks done')
