@@ -118,6 +118,7 @@ E1 六机型无 nuke；E2 20 券、8 分钟、每人 1 架、每网 2 架；E3 �
 
 ### 后续
 - 对讲机轮盘整体重置（轻点快标、长按松开执行、鼠标直驱、我的标记可改）另开卡：[RW-1](2026-11-05-rw1-walkie-rose.md)，分支 `feat/radio-walkie-rose`（基于本卡分支）。
+- 地图 12 点钟盘选进入方向（RW-3，同卡同分支）：`radaraddon:radionet` 协议 **3 → 4**（op 4 的 mission = 进入钟点）；`GaSupport` 增加"就位"阶段。
 
 ## 7 风险与未知
 - TAOV 可能改写黑板 team/isFriendly → 周期重写（战役已有先例）；生成耗时 ≥250 ms 时可能卡一帧（`CampaignSpawnPace` 预算）。
