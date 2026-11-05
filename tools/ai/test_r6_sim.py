@@ -143,7 +143,7 @@ public class R6Sim {
   pic.hasAgm = agmT != null && !r.jdam; if (agmT != null) pic.apos = tv(agmT.pos);
   pic.agm = r.jdam ? 0 : p.agm.rounds; pic.light = !r.jdam; pic.jdam = r.jdam; pic.gun = !r.jdam;
   GaCommand c = GaPlanner.plan(pic, p.memory);
-  p.lastCmd = c; TacPicture tp = new TacPicture(); tp.pos = r.jet.pos; p.last = tp;
+  p.lastCmd = c; TacPicture tp = new TacPicture(); tp.pos = r.jet.pos; tp.vel = r.jet.vel; p.last = tp; // GaPilot keeps TacSense.own's picture (pos + vel)
   double range = p.target == null ? 1e9 : r.jet.pos.sub(tv(p.target.pos)).len();
   long tid = p.target == null ? 0 : p.target.shipId;
   if (c.fireAgm && p.agm.rounds > 0 && agmT != null) { p.shotsAgm++; p.agm.rounds--; shot(r, "AGM", agmT.shipId, r.jet.pos, r.jet.pos.sub(tv(agmT.pos)).len(), GaPlanner.AGM_MAX + 50, true); }
@@ -255,7 +255,7 @@ public class R6Sim {
   r.enemies.addAll(List.of(901L, 904L)); r.decoys.addAll(List.of(902L, 903L));
   Vec3 mark1 = e1.pos;
   long t0 = r.s.startTick; double orbitMax = 0; double tMark = 60, tFirstE1 = -1, tKill = -1, tCall = -1, tCallDone = -1, tBack = -1, tRtb = -1;
-  Vec3 callPoint = null; double setupClosest = 1e9, startDist = -1;
+  Vec3 callPoint = null; double setupClosest = 1e9, startDist = -1, setupEnd = -1, setupFar = 0, setupHome = 0;
   double rtbDist = -1, goneDist = -1, goneAt = -1; int shotsAtRtb = -1, shotsAtDone = -1; String probe = null, callSay = null;
   String quiet = null, afterCall = null, rtbFire = null;
   int limit = (int) (AirSupportOps.LOITER_TICKS + 20 * 120);
@@ -283,7 +283,11 @@ public class R6Sim {
    if (tCall >= 0 && tCallDone < 0 && g.calls() > 0) { tCallDone = t; shotsAtDone = r.shots.size(); }
    // RW-3, fighter: where it enters 2.5 km of the call point once positioned (a dogfight's first shot says little about the ingress)
    if (air && tCall >= 0 && r.airEntry == null && !g.settingUp() && callPoint != null && flat(r.hull.pos, callPoint) <= 2500) r.airEntry = tv(r.hull.pos);
-   if (g.settingUp() && callPoint != null) setupClosest = Math.min(setupClosest, flat(r.hull.pos, callPoint));
+   if (g.settingUp() && callPoint != null) {
+    setupClosest = Math.min(setupClosest, flat(r.hull.pos, callPoint));
+    setupFar = Math.max(setupFar, flat(r.hull.pos, callPoint)); setupHome = Math.max(setupHome, flat(r.hull.pos, home));
+   }
+   if (tCall >= 0 && setupEnd < 0 && !g.settingUp()) setupEnd = t;
    if (tCallDone >= 0 && tBack < 0 && t >= tCallDone + 2 && g.centreDist >= 0 && g.centreDist <= ORBIT[type]) tBack = t;
    if (afterCall == null && tCallDone >= 0 && t > tCallDone + 15 && r.s.state == AirSupportSortie.LOITER && r.lastShotTick == W.now) afterCall = t + " s";
    if (probe == null && tCall >= 0 && t >= tCall + 10) probe = AirSupportOps.status(srv, true);
@@ -318,6 +322,13 @@ public class R6Sim {
   double setupR = r.s.driver == GaSupport.HELI ? SupportOrbit.SETUP_HELI : air ? SupportOrbit.SETUP_FIGHTER : SupportOrbit.SETUP_JET;
   ck(setupClosest >= Math.min(0.5 * setupR, startDist) - 100, N + " went round, not over the target, while positioning: closest " + Math.round(setupClosest)
      + " m (started " + Math.round(startDist) + " m out)");
+  // RW-3b (user 11-05 "飞的超级远，GPS 上都看不到，过了很久才飞回来"): quick and close positioning
+  double setupT = setupEnd < 0 ? 999 : setupEnd - tCall;
+  ck(setupT < SupportOrbit.SETUP_GIVE_UP - 1, N + " reached the " + HOUR[type] + " o'clock side before the give-up: " + Math.round(setupT) + " s");
+  if (!air) ck(setupT <= 60, N + " positioned within 60 s: " + Math.round(setupT) + " s");
+  if (!air) ck(tCallDone >= 0 && tCallDone - tCall <= 90, N + " directed call done within 90 s: " + Math.round(tCallDone - tCall) + " s");
+  ck(setupFar <= Math.max(startDist, setupR) + 300, N + " never farther out than its start or the setup circle (+300 m) while positioning: "
+     + Math.round(setupFar) + " m (start " + Math.round(startDist) + ", circle " + Math.round(setupR) + ")");
   boolean shotE2 = false; for (String s : r.shots) if (s.split(" ")[2].equals("904")) shotE2 = true;
   ck(shotE2, N + " fired on the called enemy");
   ck(tBack >= 0 && tBack - tCallDone <= 120, N + " back in orbit within 120 s after the call: " + (tBack < 0 ? "never" : String.valueOf(tBack - tCallDone)));
@@ -339,8 +350,8 @@ public class R6Sim {
   ck(probe != null && probe.contains("累计开火") && probe.contains("到达盘旋✓") && probe.contains(r.s.label()), N + " /radar_support probe shows milestones and fire: " + probe);
   int nShots = r.shots.size();
   Map<String, Integer> kinds = new TreeMap<>(); for (String s : r.shots) kinds.merge(s.split(" ")[1], 1, Integer::sum);
-  OUT.append(String.format(Locale.ROOT, "%-11s orbit<=%4.0fm arrive %3.0fs | E1 first shot %5.1fs | call %5.1fs from %2d o'clock -> done %+5.1fs (ingress off %3.0f°) -> orbit %+5.1fs | RTB %5.1fs -> gone %+5.1fs at %4.0fm | shots %s%n",
-    N, orbitMax, arrive, tFirstE1, tCall, HOUR[type], tCallDone - tCall, ingErr, tBack - tCallDone, tRtb, goneAt - tRtb, goneDist, kinds));
+  OUT.append(String.format(Locale.ROOT, "%-11s orbit<=%4.0fm arrive %3.0fs | E1 first shot %5.1fs | call %5.1fs from %2d o'clock (start %4.0fm) -> positioned %+5.1fs (<=%4.0fm from target, <=%4.0fm from home) -> done %+5.1fs (ingress off %3.0f°) -> orbit %+5.1fs | RTB %5.1fs -> gone %+5.1fs at %4.0fm | shots %s%n",
+    N, orbitMax, arrive, tFirstE1, tCall, HOUR[type], startDist, setupEnd - tCall, setupFar, setupHome, tCallDone - tCall, ingErr, tBack - tCallDone, tRtb, goneAt - tRtb, goneDist, kinds));
  }
 
  // ---------------- the in-game self test, flown
@@ -445,6 +456,7 @@ if __name__ == '__main__':
 				p.fixed = null;''', '''			if (striking && shots > shotsAtCall) {'''), 'jh17 after the call: no more shots')
     expect_fail('aborted pass ends the call', mutate('ai/tac/GaSupport.java', 'if (striking && shots > shotsAtCall) {', 'if (striking) {'), 'jh17 selftest call completes only after it fired')
     expect_fail('no positioning for a direction', mutate('ai/tac/GaSupport.java', 'setup = SupportOrbit.validHour(ingressHour);', 'setup = false;'), 'attacked from 7')
+    expect_fail('setup circle far again', mutate('ai/tac/SupportOrbit.java', 'SETUP_JET = 1700, SETUP_FIGHTER = 2000,', 'SETUP_JET = 2500, SETUP_FIGHTER = 3000,'), 'directed call done within 90 s')
     expect_fail('straight across the target', mutate('ai/tac/SupportOrbit.java', 'if (Math.abs(d) <= SETUP_STEP) return setupPoint(target, hour, dist);', 'if (true) return setupPoint(target, hour, dist);'), 'went round, not over the target')
     expect_fail('player vehicles allowed', mutate('ai/tac/GaSupport.java', '\t\tif (!aiHull && !pvp) return false;\n', ''), 'never picks the friendly AI or the player vehicle')
     print('ALL r6_sim checks done')

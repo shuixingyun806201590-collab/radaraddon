@@ -499,10 +499,15 @@ public class R6Probe {
   TacV sp = SupportOrbit.setupPoint(new TacV(100, 64, 100), 9, 2500);
   ck(Math.abs(sp.x + 2400) < 1e-6 && Math.abs(sp.z - 100) < 1e-6, "setup point 2.5 km to the west for 9 o'clock");
   TacV tgt = new TacV(0, 64, 0);
-  ck(SupportOrbit.onSide(tgt, new TacV(-2000, 400, 100), 9, 2500, new TacV(50, 0, 0)), "west of the target, heading at it: in position");
-  ck(!SupportOrbit.onSide(tgt, new TacV(-2000, 400, 100), 9, 2500, new TacV(-50, 0, 0)), "west but flying away: not yet (would orbit and lose the side)");
-  ck(!SupportOrbit.onSide(tgt, new TacV(2000, 400, 0), 9, 2500, null) && !SupportOrbit.onSide(tgt, new TacV(-500, 400, 0), 9, 2500, null), "wrong side / too close: not yet");
-  ck(SupportOrbit.onSide(tgt, new TacV(-1000, 100, 300), 9, 1100, null), "helicopter: side and distance only");
+  ck(SupportOrbit.onSide(tgt, new TacV(-1600, 400, 100), 9, SupportOrbit.SETUP_JET), "west of the target, 1.6 km out: in position, whatever the heading (RW-3b: no lap round the setup point)");
+  double a20 = Math.toRadians(270 + 20), a30 = Math.toRadians(270 + 30);
+  ck(SupportOrbit.onSide(tgt, new TacV(1600 * Math.sin(a20), 400, -1600 * Math.cos(a20)), 9, SupportOrbit.SETUP_JET)
+     && !SupportOrbit.onSide(tgt, new TacV(1600 * Math.sin(a30), 400, -1600 * Math.cos(a30)), 9, SupportOrbit.SETUP_JET), "20° off the side: in position; 30° off: not yet");
+  ck(!SupportOrbit.onSide(tgt, new TacV(-1450, 400, 0), 9, SupportOrbit.SETUP_JET) && SupportOrbit.SETUP_JET * SupportOrbit.SETUP_MIN > 1500 /* GaPlanner.DIVE_START, source-checked below */,
+     "jet released only outside GaPlanner's dive start (1530 m > 1500 m), so it runs in straight instead of orbiting the target");
+  ck(!SupportOrbit.onSide(tgt, new TacV(2000, 400, 0), 9, SupportOrbit.SETUP_JET) && !SupportOrbit.onSide(tgt, new TacV(-500, 400, 0), 9, SupportOrbit.SETUP_JET), "wrong side / too close: not yet");
+  ck(SupportOrbit.SETUP_JET <= 1800 && SupportOrbit.SETUP_FIGHTER <= 2000, "setup circles kept close (user 11-05: flew off the GPS map before attacking)");
+  ck(SupportOrbit.onSide(tgt, new TacV(-1000, 100, 300), 9, 1100), "helicopter: side and distance only");
   fresh();
   TestShip ih = ship(40, 2000, 364, 0, "rseji-AGM");
   ship(41, 0, 64, 0, "T72");
@@ -530,15 +535,15 @@ public class R6Probe {
      "GA call from 6 o'clock: target locked but held while positioning");
   gsi.before(gpi, 11);
   ck(gpi.fixed == null && Math.abs(Math.hypot(gpi.memory.anchor.x, gpi.memory.anchor.z) - SupportOrbit.SETUP_JET) < 1e-6
-     && gpi.memory.anchor.z > 2000 && gpi.memory.anchor.x > 1000, "GA positioning: round the circle toward the south side (60° ahead of its bearing)");
-  gpi.last.pos = new TacV(100, 364, 2300); gpi.last.vel = new TacV(0, 0, 55); gsi.before(gpi, 12);
-  ck(gpi.fixed == null && gsi.settingUp(), "south but flying away: keep circling");
-  gpi.last.vel = new TacV(0, 0, -55); gsi.before(gpi, 13);
-  ck(gpi.fixed != null && gpi.fixed.shipId == 51L && !gsi.settingUp() && gpi.memory.anchor.x == 3000, "south and heading at it: target released, planner runs in from the south");
+     && Math.abs(Math.toDegrees(Math.atan2(gpi.memory.anchor.x, -gpi.memory.anchor.z)) - 150) < 1e-6, "GA positioning: round the circle toward the south side (60° ahead of its bearing)");
+  gpi.last.pos = new TacV(100, 364, 1400); gsi.before(gpi, 12);
+  ck(gpi.fixed == null && gsi.settingUp(), "south but inside 0.9 of the setup circle: keep positioning");
+  gpi.last.pos = new TacV(100, 364, 1650); gpi.last.vel = new TacV(0, 0, 55); gsi.before(gpi, 13);
+  ck(gpi.fixed != null && gpi.fixed.shipId == 51L && !gsi.settingUp() && gpi.memory.anchor.x == 3000, "south, even flying away: target released at once, planner turns in from the south");
   gpi.memory.passes++; gsi.after(gpi);
   ck(gsi.settingUp() && gpi.fixed == null && gsi.takeReport().contains("6 点"), "a pass that fired nothing goes back to the south side");
   gsi.before(gpi, 13 + (long) (SupportOrbit.SETUP_GIVE_UP * 20) + 1);
-  ck(!gsi.settingUp() && gpi.fixed != null, "positioning gives up after 90 s and attacks anyway");
+  ck(!gsi.settingUp() && gpi.fixed != null, "positioning gives up after SETUP_GIVE_UP s and attacks anyway");
 
   // ---------------- restart refunds (E6)
   fresh();
@@ -687,8 +692,11 @@ if __name__ == '__main__':
     expect_fail('wheel marks unsorted', mutate('radionet/AirSupportWheel.java', 'case RadioMarkSnap.AFF_HOSTILE -> 0;', 'case RadioMarkSnap.AFF_HOSTILE -> 9;'), 'hostile nearest first')
     expect_fail('allies not checked', mutate('radionet/AirSupportIdentity.java', '&& allies != null && allies.contains(want) ', ''), 'TAOV shows a red name')
     expect_fail('no positioning hold', mutate('ai/tac/GaSupport.java', 'if (brain == null || own == null || s.rtb || s.setup) return out;', 'if (brain == null || own == null || s.rtb) return out;'), 'no targets yet')
-    expect_fail('release while flying away', mutate('ai/tac/SupportOrbit.java', 'return vh.len() > 1 && vh.unit().angle(off.scale(-1).unit()) <= SETUP_NOSE;', 'return true;'), 'keep circling')
+    expect_fail('release inside the dive start', mutate('ai/tac/SupportOrbit.java', 'SETUP_TOL = Math.toRadians(25), SETUP_MIN = 0.9;', 'SETUP_TOL = Math.toRadians(25), SETUP_MIN = 0.6;'), 'keep positioning')
+    expect_fail('wide side tolerance', mutate('ai/tac/SupportOrbit.java', 'SETUP_TOL = Math.toRadians(25), SETUP_MIN = 0.9;', 'SETUP_TOL = Math.toRadians(35), SETUP_MIN = 0.9;'), '30° off: not yet')
+    expect_fail('setup circle far again', mutate('ai/tac/SupportOrbit.java', 'SETUP_JET = 1700, SETUP_FIGHTER = 2000,', 'SETUP_JET = 2500, SETUP_FIGHTER = 3000,'), 'setup circles kept close')
     expect_fail('restart refunds used too', mutate('radionet/AirSupportLedger.java', 'if (!e.used && e.cost > 0) {', 'if (e.cost > 0) {'), 'used one not')
+    assert 'static final double DIVE_START = 1500,' in (SRC / 'ai/tac/GaPlanner.java').read_text(encoding='utf-8'), 'setup release distance assumes GaPlanner DIVE_START 1500'
     ciws = (SRC / 'aps/CiwsVsTargeting.java').read_text(encoding='utf-8')
     i_sup = ciws.index('AirSupportHulls.contains(ship.id())'); i_side = ciws.index('TaovAllyIff.isPlayerSideAi(level, ship.id())')
     assert i_sup < i_side and '!AiCombatMass.isTaovAi(ownShipId) && com.yourname.radaraddon.radionet.AirSupportHulls.contains(ship.id()))\n            return unknownSnapshot(' in ciws, 'player CIWS must route support hulls to the player-vehicle rule before the player-side-AI exemption'
