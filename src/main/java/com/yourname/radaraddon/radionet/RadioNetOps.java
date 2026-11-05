@@ -149,6 +149,8 @@ public final class RadioNetOps {
         List<RadioCallSnap> calls = RadioNetView.calls(data.calls, iff, radio);
         RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
                 new RadioNetSyncPacket(radio, self, stations, marks, calls, openGui));
+        // R2/D5：用过本网电台的玩家 5 分钟内离开电台也收增量态势；以这次全量为基准。
+        RadioNetFeed.subscribed(player, sl, radio, iff, stations, marks);
     }
 
     /** 通知"站在本网电台旁"的玩家。全维站点只取一次（旧实现每个玩家各遍历一遍）。 */
