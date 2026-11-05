@@ -67,6 +67,8 @@ public class NordenSightBlockEntity extends BlockEntity {
     private long leftAt = Long.MIN_VALUE;
     private boolean manualPending;
     private int stickCount = 1, stickInterval = 4, stickLeft;
+    /** CLU-1: index into ClusterHobFuze.LEVELS (0 = the timer); transient like the stick settings. */
+    private int hobIndex;
     private long nextStickTick;
     @Nullable private BlockPos lastRack;
     @Nullable private Vec3 prevSpawn, prevPlat;
@@ -130,6 +132,7 @@ public class NordenSightBlockEntity extends BlockEntity {
             case NordenCommandPacket.MANUAL_RELEASE -> { if (stickLeft <= 0) manualPending = true; } // dropped in serverTick
             case NordenCommandPacket.STICK_COUNT -> stickCount = Mth.clamp(value, 1, MAX_STICK);
             case NordenCommandPacket.STICK_INTERVAL -> stickInterval = Mth.clamp(value, MIN_INTERVAL, MAX_INTERVAL);
+            case NordenCommandPacket.HOB_NEXT -> hobIndex = (hobIndex + 1) % com.yourname.radaraddon.munition.ClusterHobFuze.LEVELS.length;
             default -> { } // ARM / SAFE / MODE (protocol 1) no longer mean anything
         }
     }
@@ -153,6 +156,7 @@ public class NordenSightBlockEntity extends BlockEntity {
         NordenImpact impact = null;
         double step = 0;
         boolean estimated = false, guidedWarn = false, burst = false, cycling = false;
+        double spread = 0;
         String label = "";
         if (rack == null) {
             status = NordenSightState.NO_RACK;
@@ -189,17 +193,24 @@ public class NordenSightBlockEntity extends BlockEntity {
             // The ground march reads up to a few thousand heightmap columns: only on the ticks the solution is sent or a bomb leaves.
             boolean needed = sendCooldown <= 1 || manualPending || stickLeft > 0;
             boolean[] est = new boolean[1];
+            // CLU-1: a cluster canister opens at the sight's height of burst (0 = the timer); other bombs ignore it
+            int hob = burstAge > 0 ? hob() : 0;
             impact = !needed ? null : NordenBallistics.onGround(arr(sp), arr(plat), arr(down), arr(hang), drag.k0, (x, z) -> groundY(sl, x, z),
-                    SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, est, burstAge);
+                    SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, est, burstAge, hob);
             estimated = est[0];
             // a cluster canister that opens in the air: its bomblets fall to the ground (ClusterSubOps since 11-05); the cross
-            // wires are on their pattern centre
-            burst = impact != null && burstAge > 0 && impact.ticks >= burstAge;
+            // wires are on their pattern centre, and the HUD gets the pattern's half width (wider with the height of burst)
+            burst = impact != null && impact.burst;
             if (impact != null && burst) {
-                impact = NordenCcip.effect(impact, burstAge, (x, z) -> groundY(sl, x, z), SEA_LEVEL, est);
+                NordenImpact can = impact;
+                impact = NordenCcip.effect(can, (x, z) -> groundY(sl, x, z), SEA_LEVEL, est);
                 estimated = est[0];
+                if (impact != null) {
+                    spread = com.yourname.radaraddon.munitions.ClusterSubOps.halfSpreadForRack(sl, rack)
+                            + com.yourname.radaraddon.munition.ClusterHobFuze.ejectReach(hob, impact.ticks - can.ticks);
+                }
                 NordenImpact next = NordenCcip.effect(NordenBallistics.onGround(arr(sp.add(dsp)), arr(plat.add(dpl)), arr(down), arr(hang), drag.k0,
-                        (x, z) -> groundY(sl, x, z), SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, new boolean[1], burstAge), burstAge,
+                        (x, z) -> groundY(sl, x, z), SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, new boolean[1], burstAge, hob),
                         (x, z) -> groundY(sl, x, z), SEA_LEVEL, new boolean[1]);
                 if (next != null && impact != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);
             } else if (impact != null) {
@@ -223,7 +234,7 @@ public class NordenSightBlockEntity extends BlockEntity {
         }
         if (--sendCooldown <= 0 || status == NordenSightState.RELEASE) {
             sendCooldown = 2;
-            sendSolution(sl, op, status, impact, step, bombs, label, guidedWarn, estimated, burst, cycling);
+            sendSolution(sl, op, status, impact, step, bombs, label, guidedWarn, estimated, burst, cycling, spread);
         }
     }
 
@@ -236,6 +247,9 @@ public class NordenSightBlockEntity extends BlockEntity {
 
     private static double[] arr(Vec3 v) { return new double[]{v.x, v.y, v.z}; }
 
+    /** The sight's cluster height of burst, blocks above ground (0 = timer). */
+    private int hob() { return com.yourname.radaraddon.munition.ClusterHobFuze.level(hobIndex); }
+
     @Nullable
     private static NordenImpact solve(Vec3 sp, Vec3 plat, Vec3 down, Vec3 hang, double k0, double targetY) {
         return NordenBallistics.release(new double[]{sp.x, sp.y, sp.z}, new double[]{plat.x, plat.y, plat.z},
@@ -245,11 +259,15 @@ public class NordenSightBlockEntity extends BlockEntity {
     private void dropOne(ServerLevel sl, BlockPos rack, boolean loose, @Nullable NordenImpact predicted, long now) {
         Vec3 at = NordenRackGeometry.spawn(sl, rack).pos();
         boolean fired;
+        // CLU-1: a cluster canister leaving this rack now carries the sight's height of burst (NordenHobStamp, on spawn)
+        NordenHobStamp.begin(hob());
         try {
             fired = loose ? NordenLooseBombs.drop(sl, rack) : LaserPodRackScan.fire(sl, rack);
         } catch (RuntimeException e) {
             RadarAddonMod.LOGGER.error("[NordenSight] release at {} failed", rack, e);
             fired = false;
+        } finally {
+            NordenHobStamp.end();
         }
         if (!fired) { stickLeft = 0; return; }
         if (loose) looseCache.remove(rack); else LaserPodRackScan.invalidateCacheNear(rack);
@@ -295,7 +313,7 @@ public class NordenSightBlockEntity extends BlockEntity {
 
     // ------------------------------------------------------------------------------------------------------------- client
     private void sendSolution(ServerLevel sl, ServerPlayer op, int status, @Nullable NordenImpact impact, double step, int bombs,
-            String label, boolean guided, boolean estimated, boolean burst, boolean cycling) {
+            String label, boolean guided, boolean estimated, boolean burst, boolean cycling, double spread) {
         Object ship = VsPhysics.shipAt(sl, worldPosition);
         Vec3 eye = sightWorld(sl);
         Vec3 v = ship != null ? VsPhysics.pointVelocity(ship, eye).scale(1 / 20.0) : Vec3.ZERO;
@@ -305,7 +323,7 @@ public class NordenSightBlockEntity extends BlockEntity {
         NordenNetwork.sendTo(op, new NordenSolutionPacket(worldPosition, status, bombs, stickCount, stickInterval, flags,
                 0f, impact != null ? (float) impact.ticks : 0f, 0f, 0f, (float) step,
                 (float) v.x, (float) v.y, (float) v.z, headingYaw(sl),
-                impact != null ? impact.x : 0, impact != null ? impact.y : 0, impact != null ? impact.z : 0, label));
+                impact != null ? impact.x : 0, impact != null ? impact.y : 0, impact != null ? impact.z : 0, label, hob(), (float) spread));
     }
 
     /** Sight point (world): block centre through the ship's simulation transform. */

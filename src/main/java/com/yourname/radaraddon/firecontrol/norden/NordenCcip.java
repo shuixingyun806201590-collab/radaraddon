@@ -27,12 +27,19 @@ public final class NordenCcip {
         return NordenBallistics.onGround(spawn, platform, down, hang, k0, ground, fallback, PHASE, estimated, burstAge);
     }
 
+    /** CLU-1: as above with the canister's height of burst (blocks above ground; 0 = timer). */
+    public static NordenImpact releaseNow(double[] spawn, double[] platform, double[] down, double[] hang, double k0, NordenGround ground,
+            double fallback, boolean[] estimated, int burstAge, int hob) {
+        return NordenBallistics.onGround(spawn, platform, down, hang, k0, ground, fallback, PHASE, estimated, burstAge, hob);
+    }
+
     /**
-     * Where the bomb's effect lands: the impact itself, or for a canister that opened in the air (ticks >= burstAge) the centre of
-     * its bomblet pattern on the ground ({@link #bombletCentre}). Bombsight and CCIP both aim at this point.
+     * Where the bomb's effect lands: the impact itself, or for a canister that opened in the air ({@link NordenImpact#burst}) the
+     * centre of its bomblet pattern on the ground ({@link #bombletCentre}; the middle bomblet gets no HOB throw). Bombsight and
+     * CCIP both aim at this point.
      */
-    public static NordenImpact effect(NordenImpact canister, int burstAge, NordenGround ground, double fallback, boolean[] estimated) {
-        if (canister == null || burstAge <= 0 || canister.ticks < burstAge) return canister;
+    public static NordenImpact effect(NordenImpact canister, NordenGround ground, double fallback, boolean[] estimated) {
+        if (canister == null || !canister.burst) return canister;
         return bombletCentre(canister, ground, fallback, estimated);
     }
 
@@ -63,7 +70,7 @@ public final class NordenCcip {
                         if (y + vy * m <= at(ground, x + vx * m, z + vz * m, fallback, est)) hi = m; else lo = m;
                     }
                     if (estimated != null && estimated.length > 0) estimated[0] |= est[0];
-                    return new NordenImpact(x + vx * hi, y + vy * hi, z + vz * hi, burst.ticks + age, vx, vy, vz);
+                    return new NordenImpact(x + vx * hi, y + vy * hi, z + vz * hi, burst.ticks + age, vx, vy, vz, false);
                 }
                 prev = f;
             }

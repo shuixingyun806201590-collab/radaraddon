@@ -69,7 +69,12 @@ public final class ClusterSubOps {
 		return BASE_SPREAD * Math.sqrt(Math.max(count, MIN_COUNT) / (double) MIN_COUNT);
 	}
 	/** Entity ticks before a rack canister opens in the air (CCIP-1 reads it for the burst point). */
-	public static final int AIRBURST_TICKS = 30;
+	public static final int AIRBURST_TICKS = com.yourname.radaraddon.munition.ClusterHobFuze.TIMER_TICKS;
+	/**
+	 * CLU-1: canister persistent-data key, height of burst in blocks above ground (ClusterHobFuze). Written only by a bombsight
+	 * set to a height (NordenHobStamp); absent / 0 = the timer, so old saves and every other drop path are unchanged.
+	 */
+	public static final String NBT_HOB = "cl_hob";
 	private static final Map<ServerLevel, PriorityQueue<ClusterSubDetonation>> PENDING = new IdentityHashMap<>();
 
 	private ClusterSubOps() {}
@@ -88,6 +93,12 @@ public final class ClusterSubOps {
 
     private static void scatter(LevelAccessor world, double x, double y, double z, int count,
                                 boolean blocksAllowed, double spread, Vec3 inherited, long launchShip) {
+        scatter(world, x, y, z, count, blocksAllowed, spread, inherited, launchShip, 0);
+    }
+
+    /** eject > 0 (CLU-1, opened by the HOB fuze): each bomblet also moves outward at up to eject blocks/tick along its offset. */
+    private static void scatter(LevelAccessor world, double x, double y, double z, int count,
+                                boolean blocksAllowed, double spread, Vec3 inherited, long launchShip, double eject) {
 		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) {
 			return;
 		}
@@ -112,12 +123,17 @@ public final class ClusterSubOps {
 		RandomSource rng = sl.getRandom();
 		long now = sl.getGameTime();
 		for (int i = 0; i < n; i++) {
-			double ox = center.x + (rng.nextDouble() - 0.5) * spread;
+			double rx = rng.nextDouble() - 0.5;
+			double ox = center.x + rx * spread;
 			double oy = center.y + rng.nextDouble() * com.yourname.radaraddon.munition.ClusterBombletKinematics.BURST_DY;
-			double oz = center.z + (rng.nextDouble() - 0.5) * spread;
+			double rz = rng.nextDouble() - 0.5;
+			double oz = center.z + rz * spread;
             if (queue.size() >= 8192) break;
+            // CLU-1: outward along the offset, at most eject (the square's corners are not faster than its edges)
+            double ex = rx * 2 * eject, ez = rz * 2 * eject, el = Math.hypot(ex, ez);
+            if (el > eject && el > 0) { ex *= eject / el; ez *= eject / el; }
             queue.add(new ClusterSubDetonation(now + 1, ox, oy, oz, blocksAllowed,
-                    inherited.x, Math.min(com.yourname.radaraddon.munition.ClusterBombletKinematics.VY_START, inherited.y), inherited.z, launchShip));
+                    inherited.x + ex, Math.min(com.yourname.radaraddon.munition.ClusterBombletKinematics.VY_START, inherited.y), inherited.z + ez, launchShip));
 		}
 	}
 
@@ -189,7 +205,10 @@ public final class ClusterSubOps {
 			return;
 		}
 		nbt.putInt("cl_t", nbt.getInt("cl_t") + 1);
-		if (nbt.getInt("cl_t") < AIRBURST_TICKS) {
+		// CLU-1: a bombsight-set height of burst (NBT_HOB) opens by the ground under the canister; without one, the 30-tick timer
+		int hob = nbt.getInt(NBT_HOB);
+		double groundY = hob > 0 && world instanceof ServerLevel hs ? ClusterHobGround.groundY(hs, x, z) : Double.NaN;
+		if (!com.yourname.radaraddon.munition.ClusterHobFuze.opens(nbt.getInt("cl_t"), y, groundY, hob)) {
 			return;
 		}
 		openCanister(world, x, y, z, src, TaovHeBlast.bombHe(src), countFor(src), spreadFor(countFor(src)));
@@ -243,7 +262,8 @@ public final class ClusterSubOps {
         // Bound a malformed entity velocity; normal parent motion is inherited in world coordinates.
         if (velocity.lengthSqr() > com.yourname.radaraddon.munition.ClusterBombletKinematics.SPEED_CAP * com.yourname.radaraddon.munition.ClusterBombletKinematics.SPEED_CAP) velocity = velocity.normalize().scale(com.yourname.radaraddon.munition.ClusterBombletKinematics.SPEED_CAP);
         scatter(sl, center.x, center.y, center.z, bombs, blocksAllowed, spread, velocity,
-                src == null ? -1 : com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(src));
+                src == null ? -1 : com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(src),
+                src == null ? 0 : com.yourname.radaraddon.munition.ClusterHobFuze.eject(src.getPersistentData().getInt(NBT_HOB)));
 		if (src != null && !src.level().isClientSide() && src.isAlive()) {
 			src.discard();
 		}
