@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：修后可开工（Fable 5.1 11-05 审卡：第 8 段 4 条必须改，改完卡再开工）
+- 状态：已审（Fable 5.1 11-05：修后可开工；第 8 段必须改 1–4、建议 5–11 已补进第 3 段，不再审一轮）
 - 来源：用户 11-05："然后吊机的吊绳可以让玩家攀爬 同时当吊臂移动时在绳子上的玩家也能跟着一起动和旋转"。追问后用户选定绳子 = "起升钢索（吊臂头→吊钩）" + "吊索（吊钩→货物）"；手感按提问里写的：像梯子——靠上去按前进/跳往上爬，潜行停在绳上不滑，没动作慢慢往下滑；变幅、回转、伸缩、收放绳时人跟着绳子走，回转时视角也跟着转。
 - 执行：代码 + 离线测试：Claude Opus 5.5 / 高；编译 / 实机：Grok 4.7 / xhigh
 - 准入：代码执行者能推送 GitHub；编译 / 实机执行者能本机编译并进游戏（含专用服 `allow-flight=false` 一项）
@@ -34,27 +34,30 @@
 ## 3 设计（定死）
 ### 新类（全是顶层类）
 - `crane/CraneRopeClimbMath`（纯 double，无 MC 依赖，离线测试直接 javac）：
-  - 常量：`GRAB = 0.45`（人轴到绳 ≤ 这个能抓）、`HOLD = 0.3`（抓着时人轴离绳最多这么远）、`LET_GO = 1.0`（离开这么远就算脱手，防表错位）、`SERVER_NEAR = 0.75`、`SLACK = 0.15`、`TOP_GAP = 1.9`（钢索顶下留出人高，头不顶进滑轮）、`FACE_COS = 0.5`（地上抓绳要面朝绳 ±60°）、`CHEST = 0.9`、`AXIS_LO = 0.1`、`AXIS_HI = 1.7`、`COOLDOWN = 10`。
+  - 常量：`GRAB = 0.45`（人轴到绳 ≤ 这个能抓）、`HOLD = 0.3`（抓着时人轴离绳最多这么远）、`LET_GO = 1.0`（离开这么远就算脱手，防表错位）、`SERVER_NEAR = 0.75`、`SLACK = 0.3`（审查 4：与 `CraneLiftOps.SLACK` 同值，源码检查钉住）、`TOP_GAP = 1.9`（钢索顶下留出人高，头不顶进滑轮）、`FACE_COS = 0.5`（地上抓绳要面朝绳 ±60°）、`CHEST = 0.9`、`CHEST_TOL = 0.25`、`KNEE = 0.5`、`FOOT_UNDER = 0.2`、`LET_GO_BACK = HOLD + 0.05`、`AXIS_LO = 0.1`、`AXIS_HI = 1.7`、`COOLDOWN = 10`。
   - `closest(a, b, p, q)`：线段 ab（绳，a 顶 b 底）与线段 pq（人轴，脚 +0.1 到 +1.7）最近点，返回 {t（绳上从 b 量的比例 0..1）, u（人轴上）, 距离}；平行时取人轴中点投影（Ericson 5.1.9）。
-  - `follow(a0, b0, a1, b1, hoist, pos, dYaw)`：旧绳上人脚投影点 Q0（从底量 t0），新点 Q1：钢索（`hoist`）保持**离底（吊钩）的距离** s = t0·|a0−b0|，夹到 [0, max(0, |a1−b1| − TOP_GAP)]；吊索保持比例 t0。人相对 Q0 的水平偏移按 dYaw 绕竖轴转（y 不变），返回位移 Q1 + 转后偏移 − pos。
+  - `follow(a0, b0, a1, b1, hoist, pos, dYaw)`：旧绳上人脚投影点 Q0（从底量 t0），新点 Q1：钢索（`hoist`）保持**离底（吊钩）的距离** s = t0·|a0−b0|，夹到 [0, max(0, |a1−b1| − TOP_GAP)]；吊索保持比例 t0。人相对 Q0 的水平偏移按 dYaw 绕竖轴转（y 不变），返回位移 Q1 + 转后偏移 − pos，第 4 个数 = 1 表示钢索被 TOP_GAP 压住了（审查 10）。
+  - `ropeY(a, b, feet)`：绳上离胸口点（脚 + CHEST）最近那点的 y（审查 3，绳斜时也对）。
   - `yawOf(x, z)` = `atan2(−x, z)` 度（MC 朝向）；`wrap`；`rotYaw(x, z, deg)`：使 `yawOf` 加 deg 的转动（x' = x cos − z sin，z' = x sin + z cos）。
   - `taut(chord, length)` = chord ≥ length − SLACK。
-  - `grab(dist, onGround, forward, jump, faceCos, ropeY, feetY)`：dist ≤ GRAB 且（不在地上 或 按跳 或（按前进 且 faceCos ≥ FACE_COS 且 ropeY ≥ feetY + CHEST））。
+  - `grab(dist, onGround, forward, faceCos, ropeY, feetY, minFeetY)`：dist ≤ GRAB、feetY ≥ minFeetY，且 地上：按前进、faceCos ≥ FACE_COS、ropeY ≥ feetY + CHEST − CHEST_TOL（审查 3）；空中：ropeY ≥ feetY + KNEE（审查 7，甲板挂点边跳一下不被粘住）。按跳 = 先跳起来、空中再按空中规则抓。钢索 minFeetY = 绳底（吊钩顶）− FOOT_UNDER（审查 10：人不和吊钩方块重叠，要先站上吊钩）；吊索 = −∞。
   - `hold(ox, oz)`：水平偏移长于 HOLD 时缩到 HOLD，返回要补的位移。
 - `crane/CraneRopeSeg`：一根可爬的绳（数据类）：回转座位置 `long base`、行 `row`、`leg`（−1 = 起升钢索）、世界端点 `top` / `bottom`、吊钩回转朝向 `heading`（MC 度）。
 - `crane/CraneRopeGrip`：客户端本地玩家抓绳状态（普通字段，不含客户端类引用，所以能放 common）：玩家 id、`CraneRopeSeg` 的键（base/row/leg）、上一 tick 的 top/bottom/heading、冷却。只在客户端线程读写。
 - `crane/CraneRopeClimb`（common，`@Mod.EventBusSubscriber` FORGE 总线）：
-  - **登记**：`track(CraneBaseBlockEntity)`，每侧一个弱引用集合（`Collections.newSetFromMap(new WeakHashMap<>())`），回转座 tick 里调；取用时滤掉 `isRemoved()`、`!assembled()`、关卡不同的。`ServerStoppedEvent` 清服务端集合。
+  - **登记**：`track(CraneBaseBlockEntity)`，每侧一个弱引用集合（`Collections.newSetFromMap(new WeakHashMap<>())`），回转座 tick 里调；取用时滤掉 `isRemoved()`、`!assembled()`、关卡不同的。`ServerStoppedEvent` 清服务端集合；客户端 `LevelEvent.Unload`（客户端关卡）和登出清客户端集合（审查 11）。
+  - **服务端缓存**（审查 5）：`segments` 服务端每关卡每 tick 算一次（按 gameTime 缓存）；客户端不缓存（START 一次、回转座摆位后一次只算那一台）。
   - **`segments(Level, List<CraneRopeSeg> out)`**：对该侧登记的每台吊机、每个 HOIST 行（父行有效、两个部件都 `boundPart` 到）：起升钢索按第 2 段几何（高差 ≥ 0.02 才算）；吊索 = 吊钩眼到每根 leg 的挂点（挂点所在船找不到就跳过；`taut` 才算）；腿表服务端 `base.ropes(row)`、客户端解析 `ropeSync()` 里该吊钩的 `Legs`。吊机所在船 `VsPhysics.shipAt(level, base.getBlockPos())` 不为空时端点用 `pointToWorld(crane, p, false)`、朝向用 `directionToWorld`。只走 `VsPhysics`。
-  - **`climbing(Player)`**（给 `ContraptionClimb` 调）：客户端 = `CraneRopeGrip` 抓着且是这个玩家；服务端 = 人轴离任一绳 ≤ `SERVER_NEAR`（每侧每 tick 缓存一个答案，同 `ContraptionClimb`）。
-  - **服务端 `PlayerTickEvent` END**：合格玩家（非旁观 / 飞行 / 坐着 / 睡觉 / 鞘翅 / 死亡）离绳 ≤ `SERVER_NEAR` 时 `resetFallDistance()` 并把 `aboveGroundTickCount` 清零（照抄 BoardingLadder 的反射：`f_9737_`、找不到 warn 一次后不再试，不吞成静默）。
+  - **`climbing(Player)`**（给 `ContraptionClimb` 调）：客户端 = `CraneRopeGrip` 抓着且是这个玩家；服务端 = 人轴离任一绳 ≤ `SERVER_NEAR` 且上一 tick 起下落 ≤ 0.2 格（审查 6，从吊臂头掉下、贴着钢索坠落的人照样摔伤）。
+  - **服务端 `PlayerTickEvent` END**：合格玩家（非旁观 / 飞行 / 坐着 / 睡觉 / 鞘翅 / 死亡 / 水中 / 游泳，审查 9）`climbing` 为真时 `resetFallDistance()` 并把 `aboveGroundTickCount` 清零（照抄 BoardingLadder 的反射：`f_9737_`、找不到 warn 一次后不再试，不吞成静默）。
 - `client/CraneRopeClimbClient`（`Dist.CLIENT`，FORGE 总线），只处理 `event.player == Minecraft.getInstance().player`：
-  - **`PlayerTickEvent` START**（在原版 `travel` 之前）：不合格 → 松手。算 `segments`。抓着：按键找回那根绳，找不到或人轴离它 > `LET_GO` → 松手；否则用上一 tick 记下的端点 / 朝向 `follow` 出位移，`move(MoverType.SHULKER, d)`（和世界方块碰撞），`dYaw` 加到 `yRot`、`yHeadRot`、`yBodyRot`；记下本 tick 端点 / 朝向。没抓、冷却为 0：取最近的、满足 `grab` 的那根抓住（只记端点，本 tick 不移动）。
-  - **`PlayerTickEvent` END**（`travel` 之后）：抓着时：后退（`zza < 0`）→ 离绳 > `GRAB` 就松手并进冷却；否则 `hold` 把人拉回 `HOLD` 以内（`move(MoverType.SHULKER, …)`）；站到东西上（`onGround`）且没按前进 / 跳 → 松手（踩到吊钩、甲板、地面）。
+  - **`PlayerTickEvent` START**（在原版 `travel` 之前）：不合格 → 松手。抓着：本 tick 的 `segments` 里找不到那根绳 → 松手。没抓、冷却为 0：算 `segments`，取最近的、满足 `grab` 的那根抓住（只记端点 / 朝向，不移动）。
+  - **跟随在回转座摆位之后**（审查 1）：`CraneBaseBlockEntity.tick` 摆位循环（:590–599）之后加一行 `CraneRopeClimb.posed(this)`；客户端且本地玩家正抓着这台吊机的绳时，经 `DistExecutor.unsafeRunWhenOn(Dist.CLIENT, …)` 调 `CraneRopeClimbClient.posed(base)`：只算这一台的绳，找回那根（找不到 → 松手），用记下的端点 / 朝向和本 tick 刚摆好的端点 `follow`，`move(MoverType.SHULKER, d)`（和世界方块碰撞），`dYaw` 加到 `yRot` / `yRotO`、`yHeadRot(O)`、`yBodyRot(O)`；被 TOP_GAP 压住时 `deltaMovement.y` 夹到 ≤ 0（审查 10）；人轴离绳 > `LET_GO` → 松手；记下本 tick 端点 / 朝向。这样人和绳用同一帧端点（渲染都在 lerp(N−1, N)），不慢一 tick。
+  - **`PlayerTickEvent` END**（`travel` 之后）：抓着时：按后退（`input.forwardImpulse < 0`）→ 这 tick 不 `hold`，偏移 > `LET_GO_BACK`（HOLD + 0.05）就松手并进冷却（审查 2：原版每 tick 最多退 0.15，从 0.3 一 tick 就过线）；否则 `hold` 把人拉回 `HOLD` 以内（`move(MoverType.SHULKER, …)`）；站到东西上（`onGround`）且没按前进 → 松手（踩到吊钩、甲板、地面）。
   - `ClientPlayerNetworkEvent.LoggingOut` 和换关卡时清 `CraneRopeGrip`。
 ### 改的地方（各一行，只加不删）
 - `ContraptionClimb.climbing`：在第 30 行的排除之后、缓存之前加 `if (CraneRopeClimb.climbing(p)) return true;`（不进结构梯子的缓存，抓住的当 tick 就生效）。现有两个 Mixin 不改，客户端"按前进补 horizontalCollision"对绳子自动生效。
-- `CraneBaseBlockEntity.tick`：在 :569–572 的守卫之后加 `CraneRopeClimb.track(this);`。
+- `CraneBaseBlockEntity.tick`：在 :569–572 的守卫之后加 `CraneRopeClimb.track(this);`，摆位循环（:590–599）之后加 `CraneRopeClimb.posed(this);`（审查 1）。
 ### 存档 / 网络
 - 不加 NBT 键、不加包、不改协议：移动本来就是客户端说了算，服务端只收位置包；服务端那一侧只管摔落和飞行计数。
 ### 明确不做
@@ -80,17 +83,20 @@
 - G6 机械动力结构上的梯子照旧能爬（回归）。
 
 ## 5 自检
-- [ ] 已推送，提交号：
-- [ ] 编译通过（Grok 4.7）
-- [ ] 相关测试全跑，各自通过数
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；新增静态状态在停服 / 退出时清理
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] 与整合线冲突文件
-- [ ] 没有违反 TK-013 / TK-005 的不变量
+- [x] 已推送，提交号：见第 6 段
+- [ ] 编译通过（Grok 4.7；本会话无 Minecraft / Forge 依赖，未编译）
+- [x] 相关测试全跑：`test_crane_rope_climb` 31/31；`test_crane_base_faces` 36、`test_crane_cable` 65、`test_crane_hook` 93、`test_crane_lift` 90、`test_crane_rig` 36、`test_crane_rig_assembly` 56、`test_crane_rig_drive` 26、`test_crane_rig_fixes` 41、`test_crane_rig_kinematics` 18、`test_crane_rig_layout` 22、`test_crane_rig_lift` 43、`test_crane_rig_probe` 19、`test_crane_rig_probes` 42、`test_tel_gunner` 25，全过
+- [x] 回归测试在旧代码上失败：`dc4fe4190` 上跑 `test_crane_rope_climb.py` → `FileNotFoundError: …/crane/CraneRopeClimbMath.java`（功能不存在）
+- [x] 无吞异常（反射失败 warn 一次带栈，照 BoardingLadder）；新增静态状态：服务端集合 / 缓存 / 上一 tick 高度 `ServerStoppedEvent` 清，客户端集合与抓绳状态登出、客户端关卡卸载清，全是弱引用表
+- [x] 协议 / 存档键 / 注册 ID：未改（源码检查钉住无 `put*("…")`、无通道；`mixins.radaraddon.json` 与基线逐项相同）
+- [x] 与整合线冲突文件：`git merge-tree --write-tree origin/integrate-20261014 HEAD`、`origin/integrate/all-prs-20261025` 均无冲突
+- [x] 没有违反 TK-013 / TK-005 的不变量（TK-013 新增第 11 条"爬绳"、无效试法 3 条）
 
 ## 6 结果
-（执行者填）
+- 代码（Claude Opus 5.5）：新顶层类 `crane/CraneRopeClimbMath`（纯数学）、`crane/CraneRopeSeg`、`crane/CraneRopeGrip`、`crane/CraneRopeClimb`（common：登记、绳段、`climbing`、`posed`、服务端摔落 / 飞行计数）、`client/CraneRopeClimbClient`（抓绳、跟随、拉回、松手）；`ContraptionClimb.climbing` 加 1 行（排除之后、缓存之前）；`CraneBaseBlockEntity.tick` 加 `track(this)`（守卫后）、`posed(this)`（摆位后）各 1 行。`sendData();` 仍 4 处。
+- 审查 1–4 与建议 5–11 全部落实（第 3 段已改）。第 4 段验收第 6 条的 `taut` 数值按审查 4 用 0.3 写（`taut(9.75, 10)` 可爬、`taut(9.65, 10)` 不可爬），第 4 段原文未动。
+- 离线：`tools/ai/test_crane_rope_climb.py` 31 条：第 1–7 条在真 `CraneRopeClimbMath` 上（含审查 8：t0 = 0.4、偏移 (0.3, 0.1)，闭环断言方位恒定）；第 8 条 8 个变异（钢索改比例、dYaw 反号、偏移不转、后退阈值回 0.45、SLACK 回 0.15、ropeY 用最近点、空中抓不看膝、无 TOP_GAP）全被抓到；第 9 条源码检查。
+- 编译通过：待 Grok 4.7；运行已验：无；运行待验：第 4 段 G1–G6 全部。
 
 ## 7 风险与未知
 - **船自己在动时**：跟随算的是绳点的世界位移，含吊机所在船的平移 / 转动；刚从甲板抓绳的前一会儿 VS 自己的"站船拖人"可能还在拖，会叠加一点（实机 G4 看）。不碰 VS 的拖人逻辑。
