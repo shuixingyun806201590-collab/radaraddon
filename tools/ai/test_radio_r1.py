@@ -310,7 +310,8 @@ REAL = ['radionet/RadioNetOps.java', 'radionet/RadioNetSavedData.java', 'radione
         'network/RadioNetSyncPacket.java']
 REAL_NEW = ['radionet/RadioNetRules.java', 'radionet/RadioNetView.java', 'radionet/MiluNoGrief.java',
             'radionet/RadioServerConfig.java', 'radionet/MiluStrikeJob.java', 'client/RadioNetClient.java',
-            'radionet/RadioNetFeed.java', 'radionet/RadioNetFeedSub.java', 'network/RadioNetDeltaPacket.java']
+            'radionet/RadioNetFeed.java', 'radionet/RadioNetFeedSub.java', 'network/RadioNetDeltaPacket.java',
+            'network/RadioNetOpPacket.java']
 
 PROBE = r'''
 import com.yourname.radaraddon.*;
@@ -555,6 +556,37 @@ public class RadioProbe {
   RadioNetFeed.forget(pq.getUUID());
   ck(!RadioNetFeed.subscribedTo(pq.getUUID(), 9999), "logout forgets the subscription");
 
+  // @@D7-BEGIN
+  // ---------------- D7 call chosen marks, addressee completes, caller cancels
+  fresh();
+  var K1 = radio(0, 4321, "K1", 0); var K2 = radio(100, 4321, "K2", 0); var K3 = radio(200, 4321, "K3", 0);
+  ServerPlayer pk1 = at("pk1", K1.getBlockPos()), pk2 = at("pk2", K2.getBlockPos()), pk3 = at("pk3", K3.getBlockPos());
+  RadioNetOps.markAt(pk3, K3.getBlockPos(), 500, 64, 0, 0);
+  int teamMark = data().marks.get(0).code;
+  String cm = RadioNetOps.callMarks(pk1, K1.getBlockPos(), K2.getBlockPos(), RadioCallSnap.FIRE, new int[]{teamMark, teamMark, 77}, "", "");
+  RadioCallSnap sel = data().calls.isEmpty() ? null : data().calls.get(data().calls.size() - 1);
+  ck(cm.startsWith("§a") && sel != null && sel.markCodes.equals(String.format("%02d", teamMark)) && pk1.getUUID().equals(sel.from), "call carries the chosen (teammate's) mark only, deduped, unknown dropped: " + cm);
+  ck(RadioNetOps.callMarks(pk1, K1.getBlockPos(), K2.getBlockPos(), 0, new int[]{55}, "", "").contains("不存在"), "call with no existing chosen mark rejected");
+  W.now += RadioNetRules.CALL_COOLDOWN_TICKS;
+  ck(RadioNetOps.complete(pk3, K3.getBlockPos(), sel.id).contains("不是发给本台") && !sel.closed(), "third station cannot mark a call done");
+  ck(RadioNetOps.cancel(pk2, K2.getBlockPos(), sel.id).contains("只能撤销自己") && !sel.closed(), "only the caller can cancel");
+  ck(RadioNetOps.complete(pk2, K2.getBlockPos(), sel.id).startsWith("§a") && sel.status == RadioCallSnap.DONE && "已完成".equals(sel.statusLabel()), "addressee marks the call done");
+  ck(RadioNetOps.ack(pk2, K2.getBlockPos(), sel.id, "wilco").contains("已完成") && sel.status == RadioCallSnap.DONE, "a done call cannot be answered again");
+  ck(RadioNetOps.cancel(pk1, K1.getBlockPos(), sel.id).contains("已完成"), "a done call cannot be cancelled");
+  W.now += RadioNetRules.CALL_COOLDOWN_TICKS;
+  RadioNetOps.callMarks(pk1, K1.getBlockPos(), K2.getBlockPos(), RadioCallSnap.SPOT, new int[]{teamMark}, "", "");
+  RadioCallSnap sel2 = data().calls.get(data().calls.size() - 1);
+  ck(RadioNetOps.cancel(pk1, K1.getBlockPos(), sel2.id).startsWith("§a") && sel2.status == RadioCallSnap.CANCELLED, "caller cancels own call");
+  ck(RadioNetRules.openCalls(data().calls, pk1.getUUID(), 4321) == 0, "done/cancelled calls free open-call slots");
+  RadioNetOps.ack(pk2, K2.getBlockPos(), 0, "roger");
+  ck(sel2.status == RadioCallSnap.CANCELLED, "wheel ack skips closed calls");
+  var evict = new ArrayList<RadioCallSnap>(); var openC = new RadioCallSnap(); var shut = new RadioCallSnap(); shut.status = RadioCallSnap.CANCELLED; evict.add(openC); evict.add(shut);
+  ck(RadioNetRules.evictIndex(evict) == 1, "closed calls evicted before open ones");
+  var ob = new FriendlyByteBuf(); RadioNetOpPacket.encode(RadioNetOpPacket.callMarks(K1.getBlockPos(), K2.getBlockPos(), 1, new int[]{11, 12, 13, 14, 15}), ob);
+  var op = RadioNetOpPacket.decode(ob);
+  ck(op.op == RadioNetOpPacket.OP_CALL_MARKS && op.target.equals(K2.getBlockPos()) && op.marks.length == RadioNetRules.MAX_CALL_MARKS && ob.readableBytes() == 0, "op packet round-trips, marks capped at 3");
+  // @@D7-END
+
   if (!FAIL.isEmpty()) { System.out.println("FAIL " + FAIL.size() + "/" + n); for (String f : FAIL) System.out.println("  - " + f); System.exit(1); }
   System.out.println("PASS radio_r1 " + n + " assertions");
  }
@@ -562,13 +594,19 @@ public class RadioProbe {
 '''
 
 
-def sources(overrides=None):
+def sources(overrides=None, legacy_ops=False):
+    """legacy_ops: pre-fix RadioNetOps has no D7 entry points, so drop the D7 section and its packet."""
     files = dict(S)
     for rel in REAL + REAL_NEW:
+        if legacy_ops and rel == 'network/RadioNetOpPacket.java':
+            continue
         files[P + rel] = (SRC / rel).read_text(encoding='utf-8')
     for k, v in (overrides or {}).items():
         files[P + k] = v
-    files['RadioProbe.java'] = PROBE
+    probe = PROBE
+    if legacy_ops:
+        probe = re.sub(r'  // @@D7-BEGIN.*?  // @@D7-END\n', '', probe, flags=re.S)
+    files['RadioProbe.java'] = probe
     return files
 
 
@@ -619,12 +657,16 @@ if __name__ == '__main__':
     # pre-fix production code (baseline) fails the same checks
     expect_fail('baseline sync packet', {'network/RadioNetSyncPacket.java': baseline('network/RadioNetSyncPacket.java')}, 'decoder skips surplus')
     base_ops = baseline('radionet/RadioNetOps.java')
-    code, out = run(sources({'radionet/RadioNetOps.java': base_ops}))
+    code, out = run(sources({'radionet/RadioNetOps.java': base_ops}, legacy_ops=True))
     assert code == 1 and 'third station cannot answer' in out and 'no task evicted' in out and 'never forges laser' in out, out[-3000:]
     print('EXPECTED FAILURE [baseline RadioNetOps]: answer rights / eviction / laser forge')
     expect_fail('isLiveStation ignores FCR', mutate('radionet/RadioStationPublish.java', 'if (be instanceof AirborneFcrBlockEntity fcr) return !fcr.isRemoved() && iffOfFcr(sl, fcr) == iff;', ''), 'airborne FCR of the net is a live station')
     expect_fail('feed resends unchanged', mutate('radionet/RadioNetFeed.java', 'if (old == null || old != h) mUps.add(m);', 'mUps.add(m);'), 'unchanged picture sends nothing')
     expect_fail('feed never lapses', mutate('radionet/RadioNetFeed.java', '|| now - sub.lastUse > SUBSCRIBE_TICKS', ''), 'subscription lapses')
+    expect_fail('complete without addressee check', mutate('radionet/RadioNetOps.java', '''        RadioCallSnap hit = callId > 0 ? findCall(sl, data, self, callId, true) : null;
+        if (hit == null) return "§e没有这条呼叫";
+        if (!answerable(sl, self, hit)) return "§c这条呼叫不是发给本台的";''', '''        RadioCallSnap hit = callId > 0 ? findCall(sl, data, self, callId, true) : null;
+        if (hit == null) return "§e没有这条呼叫";'''), 'third station cannot mark a call done')
     expect_fail('MiluNoGrief ignores tag', mutate('radionet/MiluNoGrief.java', 'return e != null && e.getPersistentData().getBoolean(NBT_NOGRIEF);', 'return false;'), 'only tagged Milu rounds are exempt')
     expect_fail('open-call cap off', mutate('radionet/RadioNetRules.java', 'public static final int MAX_OPEN_CALLS_PER_PLAYER = 8;', 'public static final int MAX_OPEN_CALLS_PER_PLAYER = 999;'), 'ninth open call rejected')
     # Wiring contracts for classes not compiled here (MiluStrikeOps, BreadSpreadFields, RadarAddonMod): source checks, not behaviour.
@@ -638,6 +680,8 @@ if __name__ == '__main__':
     mod = (SRC / 'RadarAddonMod.java').read_text(encoding='utf-8')
     assert 'ModConfig.Type.SERVER,\n         com.yourname.radaraddon.radionet.RadioServerConfig.SPEC' in mod
     assert 'com.yourname.radaraddon.network.RadioNetChannel.register();' in mod, 'radaraddon:radionet channel not registered'
+    chan = (ROOT / 'src/main/java' / P / 'network/RadioNetChannel.java').read_text(encoding='utf-8')
+    assert 'PROTOCOL = "2"' in chan and 'RadioNetOpPacket.class' in chan, 'radionet protocol must be 2 with the op packet'
     assert 'RadioNetFeed.subscribed(player, sl, radio, iff, stations, marks);' in (SRC / 'radionet/RadioNetOps.java').read_text(encoding='utf-8')
     print('CONTRACT OK: Milu window removed, grief gated by server config, spread fields attributed, config registered')
     print('ALL radio_r1 checks done')
