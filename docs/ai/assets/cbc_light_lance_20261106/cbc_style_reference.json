@@ -1,0 +1,284 @@
+{
+  "steel_cannon_barrel": {
+    "model_sha256": "f00d112f19dd99e360584702125529d7334a40bcdfed31183b9b7e1c97fd2d90",
+    "parent": "assets/createbigcannons/models/block/cannon_barrel.json",
+    "parent_sha256": "0d993922d09355a30e4a22f479c45a6bbb86110491081b4fb5ecb7d2bbb5c01c",
+    "elements": [
+      {
+        "from": [
+          2,
+          0,
+          2
+        ],
+        "to": [
+          14,
+          16,
+          14
+        ],
+        "color": 7,
+        "faces": {
+          "north": {
+            "uv": [
+              2,
+              0,
+              14,
+              16
+            ],
+            "texture": "#side"
+          },
+          "east": {
+            "uv": [
+              2,
+              0,
+              14,
+              16
+            ],
+            "texture": "#side"
+          },
+          "south": {
+            "uv": [
+              2,
+              0,
+              14,
+              16
+            ],
+            "texture": "#side"
+          },
+          "west": {
+            "uv": [
+              2,
+              0,
+              14,
+              16
+            ],
+            "texture": "#side"
+          },
+          "up": {
+            "uv": [
+              2,
+              2,
+              14,
+              14
+            ],
+            "texture": "#end"
+          },
+          "down": {
+            "uv": [
+              2,
+              2,
+              14,
+              14
+            ],
+            "texture": "#end"
+          }
+        }
+      }
+    ],
+    "textures": {
+      "side": {
+        "path": "assets/createbigcannons/textures/block/cannon_barrel/steel_cannon_barrel_side.png",
+        "size": [
+          16,
+          16
+        ],
+        "sha256": "b169980442a43e84fa88ee42488197eac33acc00b9bf4a392c4d5fa6b89d3890"
+      },
+      "end": {
+        "path": "assets/createbigcannons/textures/block/cannon_barrel/steel_cannon_barrel_end.png",
+        "size": [
+          16,
+          16
+        ],
+        "sha256": "aa68c7d76203feacde2efacb21f19df092e21b4588302f729347bcbeb56abe83"
+      }
+    }
+  },
+  "cast_iron_cannon_barrel": {
+    "model_sha256": "885eae083cda2ae793c44f1f7cd88414caabfcce96958ec544d6c878b9bf0250",
+    "parent": "assets/createbigcannons/models/block/cannon_barrel.json",
+    "parent_sha256": "0d993922d09355a30e4a22f479c45a6bbb86110491081b4fb5ecb7d2bbb5c01c",
+    "elements": [
+      {
+        "from": [
+          2,
+          0,
+          2
+        ],
+        "to": [
+          14,
+          16,
+          14
+        ],
+        "color": 7,
+        "faces": {
+          "north": {
+            "uv": [
+              2,
+              0,
+              14,
+              16
+            ],
+            "texture": "#side"
+          },
+          "east": {
+            "uv": [
+              2,
+              0,
+              14,
+              16
+            ],
+            "texture": "#side"
+          },
+          "south": {
+            "uv": [
+              2,
+              0,
+              14,
+              16
+            ],
+            "texture": "#side"
+          },
+          "west": {
+            "uv": [
+              2,
+              0,
+              14,
+              16
+            ],
+            "texture": "#side"
+          },
+          "up": {
+            "uv": [
+              2,
+              2,
+              14,
+              14
+            ],
+            "texture": "#end"
+          },
+          "down": {
+            "uv": [
+              2,
+              2,
+              14,
+              14
+            ],
+            "texture": "#end"
+          }
+        }
+      }
+    ],
+    "textures": {
+      "side": {
+        "path": "assets/createbigcannons/textures/block/cannon_barrel/cast_iron_cannon_barrel_side.png",
+        "size": [
+          16,
+          16
+        ],
+        "sha256": "3eaae071b13fb4b7a641ef5f349e9eaac9ee4c489b51e688700db995f829e4a3"
+      },
+      "end": {
+        "path": "assets/createbigcannons/textures/block/cannon_barrel/cast_iron_cannon_barrel_end.png",
+        "size": [
+          16,
+          16
+        ],
+        "sha256": "869b7a00cff30145e22775cd4c87408d4e807572795c04df486b3aa514481a14"
+      }
+    }
+  },
+  "built_up_steel_cannon_barrel": {
+    "model_sha256": "ff9f8dddff650322b5d23229677b23dfb554cfba168b2b2b794d2532cc2ac0f9",
+    "parent": "assets/createbigcannons/models/block/built_up_cannon_barrel.json",
+    "parent_sha256": "8b6da580a9d1980013894c97c7707f5f8ebf1eafe3148331e3958e88bf0b6ba3",
+    "elements": [
+      {
+        "from": [
+          1,
+          0,
+          1
+        ],
+        "to": [
+          15,
+          16,
+          15
+        ],
+        "faces": {
+          "north": {
+            "uv": [
+              1,
+              0,
+              15,
+              16
+            ],
+            "texture": "#side"
+          },
+          "east": {
+            "uv": [
+              1,
+              0,
+              15,
+              16
+            ],
+            "texture": "#side"
+          },
+          "south": {
+            "uv": [
+              1,
+              0,
+              15,
+              16
+            ],
+            "texture": "#side"
+          },
+          "west": {
+            "uv": [
+              1,
+              0,
+              15,
+              16
+            ],
+            "texture": "#side"
+          },
+          "up": {
+            "uv": [
+              1,
+              1,
+              15,
+              15
+            ],
+            "texture": "#end"
+          },
+          "down": {
+            "uv": [
+              1,
+              1,
+              15,
+              15
+            ],
+            "rotation": 180,
+            "texture": "#end"
+          }
+        }
+      }
+    ],
+    "textures": {
+      "side": {
+        "path": "assets/createbigcannons/textures/block/cannon_barrel/built_up_steel_cannon_barrel_side.png",
+        "size": [
+          16,
+          16
+        ],
+        "sha256": "fd511c52ab2535bff12063f0359137ff7152f657ed9cc6df007066042156ccfc"
+      },
+      "end": {
+        "path": "assets/createbigcannons/textures/block/cannon_barrel/built_up_steel_cannon_barrel_end.png",
+        "size": [
+          16,
+          16
+        ],
+        "sha256": "9d1e3f39bc03a2e7f525ed38567085a048aeb0f6fa0af283062b7ecd434f3dae"
+      }
+    }
+  }
+}

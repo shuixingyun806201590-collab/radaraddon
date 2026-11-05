@@ -9,6 +9,8 @@ def main():
     d=json.loads((b.OUT/'light_lance_mounted.bbmodel').read_text(encoding='utf-8'))
     local=json.loads((b.OUT/'light_lance.bbmodel').read_text(encoding='utf-8'))
     assert not any(e['name'].startswith('cbc_') for e in local['elements'])
+    assert all(e['type']=='cube' for e in local['elements']), 'Only cuboids in the new weapon: no round or polygonal-round parts'
+    assert not any(e['name']=='charge_core' for e in local['elements'])
     pivot=next(g['origin'] for g in b.s.rig.groups(local['outliner']) if g['name']=='pitch')
     assert pivot==[8,8,8]
     ids=[e['uuid'] for e in d['elements']]
@@ -32,12 +34,17 @@ def main():
                 for part in mount:
                     assert not support.penetrates(by[name],by[part]),(clip['name'],float(t),name,part)
                     checks+=1
-            for side in [-1,1]:
-                for part in [f'pod_roof_{side}',f'condenser_{side}',f'pod_band_{side}_0',f'pod_band_{side}_1']:
-                    assert not support.penetrates(by[f'cooler_cover_{side}'],by[part]),(clip['name'],float(t),'cooler',part)
+            for i in range(4):
+                for j in range(4):
+                    assert not support.penetrates(by[f'fan_blade_{i}'],by[f'fan_rim_{j}']),(clip['name'],float(t),'fan rim')
                     checks+=1
-                # Cover overlaps its lower hinges through the animation.
-                assert any(support.penetrates(by[f'cooler_cover_{side}'],by[f'cooler_hinge_{side}_{j}']) for j in [0,1]),(clip['name'],t,'hinge detached')
+                assert support.penetrates(by[f'fan_blade_{i}'],by['fan_hub'])
+            for n in by:
+                if n in ('lever_arm','lever_grip'):
+                    for radiator in [part for part in by if part.startswith('radiator_')]:
+                        assert not support.penetrates(by[n],by[radiator]),(clip['name'],t,n,radiator)
+                        checks+=1
+            assert support.penetrates(by['lever_shaft'],by['lever_hub'])
             assert support.penetrates(by['receiver_spine'],by['cbc_carriage_axle_0'])
             assert support.penetrates(by['receiver_spine'],by['cbc_carriage_axle_1'])
     # The independently exported block-local mesh preserves every mounted pose.
@@ -56,9 +63,9 @@ def main():
     result.update(fx_sampled_poses=97,fx_loop_endpoints_match=True,fx_excluded_from_main_mesh=True)
     points=np.concatenate(bounds)/16
     result.update(weapon_local_pivot=pivot,new_meshes_closed=True,UV_in_atlas=True,
-        targeted_clearance_pair_checks=checks,axle_receiver_contact=True,cooler_hinges_connected=True,
+        targeted_clearance_pair_checks=checks,axle_receiver_contact=True,lever_shaft_connected=True,fan_blades_connected=True,new_weapon_cuboids_only=True,no_central_round_emitter=True,
         sampled_mount_motion_bounds=[points.min(0).tolist(),points.max(0).tolist()],
-        local_export_preserves_animation=True,clearance_scope='205 sampled poses: all new geometry vs original CBC base/fork; covers vs own roof/pod. Not full continuous swept collision; no game test.')
+        local_export_preserves_animation=True,clearance_scope='205 sampled poses: new geometry vs original CBC base/fork; fan blades vs square rim; lever vs radiator. Not full continuous swept collision; no game test.')
     (b.OUT/'validation.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8');print(result)
 
 if __name__=='__main__':main()

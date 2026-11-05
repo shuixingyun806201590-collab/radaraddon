@@ -1,22 +1,22 @@
 {
-  "new_parts": 80,
+  "new_parts": 79,
   "cbc_reference_parts": 15,
   "weapon_bounds": [
     [
-      -1.04,
-      1.8599999999999999,
-      -3.39
+      -0.82,
+      1.97,
+      -3.54
     ],
     [
-      1.04,
-      3.24,
-      1.63
+      0.82,
+      3.21,
+      1.71
     ]
   ],
   "weapon_size": [
-    2.08,
-    1.3800000000000003,
-    5.02
+    1.64,
+    1.24,
+    5.25
   ],
   "clips": [
     "aim",
@@ -29,5 +29,35 @@
   "fixed_base_stable": true,
   "loop_endpoints_match": true,
   "CBC_game_assembly": "NOT_IMPLEMENTED",
-  "GUI_and_game": "NOT_RUN"
+  "GUI_and_game": "NOT_RUN",
+  "fx_sampled_poses": 97,
+  "fx_loop_endpoints_match": true,
+  "fx_excluded_from_main_mesh": true,
+  "weapon_local_pivot": [
+    8.0,
+    8.0,
+    8.0
+  ],
+  "new_meshes_closed": true,
+  "UV_in_atlas": true,
+  "targeted_clearance_pair_checks": 221195,
+  "axle_receiver_contact": true,
+  "lever_shaft_connected": true,
+  "fan_blades_connected": true,
+  "new_weapon_cuboids_only": true,
+  "no_central_round_emitter": true,
+  "sampled_mount_motion_bounds": [
+    [
+      -1.8787279528337062,
+      0.0,
+      -3.5966627442169723
+    ],
+    [
+      1.9039071507285685,
+      4.133612986726526,
+      1.7857970281149087
+    ]
+  ],
+  "local_export_preserves_animation": true,
+  "clearance_scope": "205 sampled poses: new geometry vs original CBC base/fork; fan blades vs square rim; lever vs radiator. Not full continuous swept collision; no game test."
 }
