@@ -10,6 +10,7 @@ import com.yourname.radaraddon.bombsight.net.NordenOpenPacket;
 import com.yourname.radaraddon.bombsight.net.NordenSolutionPacket;
 import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
 import com.yourname.radaraddon.firecontrol.norden.NordenBallistics;
+import com.yourname.radaraddon.firecontrol.norden.NordenCcip;
 import com.yourname.radaraddon.firecontrol.norden.NordenImpact;
 import com.yourname.radaraddon.munition.BombDrag;
 import com.yourname.radaraddon.munitions.kg.KgDrop;
@@ -191,12 +192,16 @@ public class NordenSightBlockEntity extends BlockEntity {
             impact = !needed ? null : NordenBallistics.onGround(arr(sp), arr(plat), arr(down), arr(hang), drag.k0, (x, z) -> groundY(sl, x, z),
                     SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, est, burstAge);
             estimated = est[0];
-            // a cluster canister that opens before it reaches the ground: the cross wires are on the burst point
+            // a cluster canister that opens in the air: its bomblets fall to the ground (ClusterSubOps since 11-05); the cross
+            // wires are on their pattern centre
             burst = impact != null && burstAge > 0 && impact.ticks >= burstAge;
             if (impact != null && burst) {
-                NordenImpact next = NordenBallistics.onGround(arr(sp.add(dsp)), arr(plat.add(dpl)), arr(down), arr(hang), drag.k0,
-                        (x, z) -> groundY(sl, x, z), SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, new boolean[1], burstAge);
-                if (next != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);
+                impact = NordenCcip.effect(impact, burstAge, (x, z) -> groundY(sl, x, z), SEA_LEVEL, est);
+                estimated = est[0];
+                NordenImpact next = NordenCcip.effect(NordenBallistics.onGround(arr(sp.add(dsp)), arr(plat.add(dpl)), arr(down), arr(hang), drag.k0,
+                        (x, z) -> groundY(sl, x, z), SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, new boolean[1], burstAge), burstAge,
+                        (x, z) -> groundY(sl, x, z), SEA_LEVEL, new boolean[1]);
+                if (next != null && impact != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);
             } else if (impact != null) {
                 NordenImpact next = solve(sp.add(dsp), plat.add(dpl), down, hang, drag.k0, impact.y);
                 if (next != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);

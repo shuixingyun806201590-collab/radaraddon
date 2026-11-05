@@ -23,7 +23,8 @@ import java.util.Locale;
  * <li>flight path marker: the aircraft's real velocity direction (server VS point velocity);</li>
  * <li>bomb fall line: from the marker to the pipper;</li>
  * <li>CCIP pipper: ring and centre dot on the impact point (dashed ring when the ground there is not loaded: "EST"); a cluster
- * canister marks its burst point in the air, with the 6-block bomblet ring; out of view: an edge caret toward it;</li>
+ * canister ("CBU") marks where its bomblets land, the centre of their pattern on the ground (they fall from the burst since
+ * 11-05), with the pattern's ring; out of view: an edge caret toward it;</li>
  * <li>readout under the pipper: fall time, slant range (blocks), quantisation when over 2 blocks.</li>
  * </ul>
  * Between solution packets (every 2 ticks) the point is carried at its measured rate (at most EXTRAPOLATE_S). Client only;
@@ -150,7 +151,7 @@ public final class CcipHud {
         g.fill(p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1, col);
         double range = cam.distanceTo(imp);
         if (burst) {
-            // bomblets go off within half the pattern of the burst point (ClusterSubOps.scatter): that ring, at this range
+            // bomblets land within half the pattern of its centre (ClusterSubOps.scatter, same velocity for all): that ring, at this range
             double fovPx = sh / (2 * Math.tan(Math.toRadians(HudWorldProjector.worldFovDeg()) / 2));
             int rr = (int) Math.round(com.yourname.radaraddon.munitions.ClusterSubOps.halfSpreadForRack(mc.level, watchRack) * fovPx / Math.max(1, range));
             if (rr > PIPPER_R + 3 && rr < sh) dashedRing(g, p[0], p[1], rr, dim);
@@ -158,7 +159,7 @@ public final class CcipHud {
         String line = String.format(Locale.ROOT, "%.1fs  R%d", s.fallTicks / 20.0, Math.round(range));
         if (s.step > 4) line += String.format(Locale.ROOT, "  ±%d", Math.round(s.step / 2));
         HmdSymbology.textCentered(g, font, line, p[0], p[1] + PIPPER_R + 4, col);
-        String tag = burst ? "BURST" : est ? "CCIP EST" : "CCIP";
+        String tag = burst ? "CBU" : est ? "CCIP EST" : "CCIP";
         HmdSymbology.text(g, font, tag, p[0] + PIPPER_R + 4, p[1] - PIPPER_R - 4, dim);
         if ((s.flags & NordenCcipPacket.CYCLING) != 0) { // KG bay bringing its next round down: the fire key would be refused now
             HmdSymbology.text(g, font, "WAIT", p[0] + PIPPER_R + 4, p[1] - PIPPER_R + 6, HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));

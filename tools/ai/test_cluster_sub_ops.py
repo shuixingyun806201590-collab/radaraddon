@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / 'src/main/java'
 PACKAGE = 'com/yourname/radaraddon/'
 SOURCES = [PACKAGE+'munitions/ClusterSubOps.java', PACKAGE+'munitions/ClusterSubDetonation.java',
-           PACKAGE+'munitions/ClusterSubPop.java', PACKAGE+'destruction/BlastWorldPoint.java']
+           PACKAGE+'munitions/ClusterSubPop.java', PACKAGE+'destruction/BlastWorldPoint.java',
+           PACKAGE+'munition/ClusterBombletKinematics.java']  # NB-1 R14: bomblet constants shared with the bombsight / CCIP
 
 STUBS = {
  'javax/annotation/Nullable.java': 'package javax.annotation; public @interface Nullable {}',

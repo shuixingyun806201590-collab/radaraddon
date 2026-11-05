@@ -216,3 +216,18 @@
 - 游戏内看：
   - KG 单挂架和弹舱各投一次普通、燃烧、集束：普通和燃烧看炸点离十字线是否 ≤3 格；集束看开舱点是否在十字线上。
   - 只装一个六发弹舱时连投 4 发：应每 20 tick 投一发，投满 4 发不中断。
+
+## R14（11-05：GPT `fix/cluster-impact-napalm-fx` 合入后，子弹落地才炸）
+- 起因：GPT 的 `9cda7a5e` 把集束子弹改成服务端逻辑落体（`ClusterSubOps.advance`）。子弹从开舱点出发，带母弹速度，每 tick `vy = max(-4, vy-0.05)`，移动后水平 ×0.99，接触地面、船或水才引爆。R13 的十字线和 CCIP 准星还压在空中开舱点，跟实际炸点对不上了。
+- 改：
+  - 新增纯类 `munition/ClusterBombletKinematics`，子弹常数唯一来源；`ClusterSubOps` 改为引用它，值不变。
+  - `NordenCcip.effect` / `bombletCentre`：开舱后接着算中间那枚子弹（偏移取均值 +0.7 格）落地，得到散布中心。
+  - 瞄准器和 CCIP 都瞄这个散布中心，量化误差同样按它算。
+  - HUD 文字：瞄准器写"集束：十字线 = 子弹落地散布中心"；CCIP 标签改为 CBU，散布圈按 GPT 的 `halfSpreadForRack`。
+- 协议：bombsight 4→5。字段不变，`BURST` 的含义从"开舱点"改为"子弹落地散布中心"。
+- 测试：
+  - `test_norden_bombsight` 1260/1260。H 项集束改为对照逐 tick 子弹参考（照 `ClusterSubOps.advance` 原文另写一份，不调求解器），max 0.0001 格。
+  - 变异 22/22 KILLED，新增 3 条：瞄准开舱点（R13 旧行为）、子弹无水平阻尼、子弹从开舱点起算而非平均高度。
+  - GPT 回归：`test_cluster_sub_ops` 68 断言 PASS（只在它的源文件表里加了新常数类）、`test_napalm_fx`、`test_special_bombs`、`test_kg_bombs` 18/18、`test_kg_heavy_bombs` 14/14、`test_kg_bay_runtime` 1244 都通过。
+  - MC 侧只做 javac 解析；编译未跑；游戏未验。
+- 演示页已同步：集束现在显示子弹落地和散布中心。

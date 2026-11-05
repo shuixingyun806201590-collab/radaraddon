@@ -514,8 +514,9 @@ public class NordenChecks {
                 b.pos = add(p, mv);
                 BombBallistics.step(s0, b.pos[1], b.k0);
                 b.delta = s0;
-                // ClusterbombtansheEntity.tick: after the move, ClusterSubOps.tickAirburst counts this tick and opens at burstAge
-                if (burstAge > 0 && b.tickCount == burstAge) return b.pos.clone();
+                // ClusterbombtansheEntity.tick: after the move, ClusterSubOps.tickAirburst counts this tick and opens at burstAge;
+                // since 11-05 the bomblets fall from there with the canister's velocity and go off on the ground
+                if (burstAge > 0 && b.tickCount == burstAge) return bombletLand(b.pos, b.delta, gr);
             }
             if (!packet && t == releaseTick) {
                 pred[0] = NordenBallistics.onGround(a.rackSpawn(), mul(a.pointVel(a.rackSpawn()), 1 / 20.0), a.down(), a.hang(), sc.drag.k0, gr,
@@ -531,6 +532,29 @@ public class NordenChecks {
         return null;
     }
 
+    /** ClusterSubOps.scatter + advance as read (11-05): the middle bomblet of a burst, from the burst point to its ground contact. */
+    static double[] bombletLand(double[] p0, double[] v0, com.yourname.radaraddon.firecontrol.norden.NordenGround gr) {
+        double vx = v0[0], vy = v0[1], vz = v0[2], s = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (s * s > 64) { vx = vx / s * 8; vy = vy / s * 8; vz = vz / s * 8; } // openCanister: bound the parent velocity
+        vy = Math.min(-.1, vy);                                                 // scatter: Math.min(-.1, inherited.y)
+        double x = p0[0], y = p0[1] + 0.7, z = p0[2];                          // oy = centre.y + rng * 1.4: its mean
+        for (int age = 1; age <= 1200; age++) {
+            vy = Math.max(-4.0, vy - .05);                                      // advance
+            double lo = 0, hi = -1;
+            for (int k = 1; k <= 32; k++) {
+                double f = k / 32.0;
+                if (y + vy * f <= gr.at(x + vx * f, z + vz * f)) { hi = f; lo = (k - 1) / 32.0; break; }
+            }
+            if (hi > 0) {
+                for (int it = 0; it < 30; it++) { double m = (lo + hi) / 2; if (y + vy * m <= gr.at(x + vx * m, z + vz * m)) hi = m; else lo = m; }
+                return v(x + vx * hi, y + vy * hi, z + vz * hi);
+            }
+            x += vx; y += vy; z += vz;
+            vx *= .99; vz *= .99;
+        }
+        return null;
+    }
+
     /** What the CCIP service computes at the END of the tick before the packet release. --legacy: the WSO CCRP's vacuum pipper. */
     static NordenImpact ccipPredict(Aircraft a, double k0, com.yourname.radaraddon.firecontrol.norden.NordenGround gr, int burstAge) {
         if (LEGACY) {
@@ -540,8 +564,9 @@ public class NordenChecks {
             double alt = Math.max(8.0, a.pos[1] - gy), fallT = Math.sqrt(2.0 * alt / 20.0);
             return new NordenImpact(a.pos[0] + a.vel[0] * fallT, gy, a.pos[2] + a.vel[2] * fallT, fallT * 20, 0, 0, 0);
         }
-        return com.yourname.radaraddon.firecontrol.norden.NordenCcip.releaseNow(a.rackSpawn(), mul(a.pointVel(a.rackSpawn()), 1 / 20.0),
+        NordenImpact can = com.yourname.radaraddon.firecontrol.norden.NordenCcip.releaseNow(a.rackSpawn(), mul(a.pointVel(a.rackSpawn()), 1 / 20.0),
                 a.down(), a.hang(), k0, gr, 63, new boolean[1], burstAge);
+        return com.yourname.radaraddon.firecontrol.norden.NordenCcip.effect(can, burstAge, gr, 63, new boolean[1]);
     }
 
     static java.util.Map<String, com.yourname.radaraddon.firecontrol.norden.NordenGround> grounds() {
@@ -585,20 +610,21 @@ public class NordenChecks {
             }
             stats("H CCIP " + g.getKey(), miss, "blocks (gate " + (blocky ? "1.0" : "0.25") + ")");
         }
-        // cluster canister (NORMAL drag, opens after 30 entity ticks): the CCIP marks the burst point in the air, in 3D
+        // cluster canister (NORMAL drag, opens after 30 entity ticks; bomblets fall from the burst with its velocity): the CCIP
+        // marks the middle bomblet's ground contact, the centre of the pattern
         List<Double> burst = new ArrayList<>();
         for (Scenario sc : terrainScenarios()) {
             sc.drag = BombDrag.NORMAL;
             for (var g : new String[]{"flat", "hills"}) {
                 NordenImpact[] pred = new NordenImpact[1];
                 double[] hit = landOnTerrain(sc, 7, grounds().get(g), pred, true, 30);
-                if (hit == null || pred[0] == null) { check(false, "H cluster no burst " + g + " " + sc); continue; }
+                if (hit == null || pred[0] == null) { check(false, "H cluster no landing " + g + " " + sc); continue; }
                 double e = len(sub(v(pred[0].x, pred[0].y, pred[0].z), hit));
                 burst.add(e);
-                check(e <= 0.25, String.format(Locale.ROOT, "H cluster burst %s: pipper vs true burst %.3f > 0.25 %s", g, e, sc));
+                check(e <= 0.25, String.format(Locale.ROOT, "H cluster %s: pipper vs true bomblet landing %.3f > 0.25 %s", g, e, sc));
             }
         }
-        stats("H CCIP cluster burst (3D)", burst, "blocks (gate 0.25)");
+        stats("H CCIP cluster bomblet centre (3D)", burst, "blocks (gate 0.25)");
     }
 
     static void terrainImpact() {
