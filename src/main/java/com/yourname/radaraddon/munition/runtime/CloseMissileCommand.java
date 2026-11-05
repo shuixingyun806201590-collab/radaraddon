@@ -10,8 +10,9 @@ import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 
 /**
- * Kind 3 only. The seeker publishes a world direction; {@link #observe} is the only writer of
- * {@code command.guidance}. Ignition stays on the command throttle, not a second steer path.
+ * Kind 3 only. The seeker publishes an unmodified world direction; {@link #observe} installs it,
+ * and {@link #consumeIrcm} revalidates a temporary game aim before each physics step.
+ * Ignition stays on the command throttle, not a second steer path.
  */
 public final class CloseMissileCommand {
     public static final int KIND = 3;
@@ -74,6 +75,41 @@ public final class CloseMissileCommand {
         if(age<0 || age>=5)return;
         var aim=record.seekerObservation;
         command.guidance.set(aim.x,aim.y,aim.z,true,Math.PI,state.elapsedSeconds+(5-age)*.05);
+    }
+
+    /**
+     * Every physics tick, including detached representations. The seeker observation is always the unmodified command.
+     * Restore it before testing the live pod, so removal or leaving coverage cannot retain yesterday's biased command.
+     * This does not refresh the observation timestamp or invoke the seeker/fuze a second time.
+     */
+    public static void consumeIrcm(ServerLevel level, MunitionRecord record) {
+        if(level==null||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
+        if(record==null||record.kind!=KIND||record.terminated||record.pendingImpact)return;
+        Entity entity=record.representation;
+        if(entity==null||!entity.isAlive()||entity.level()!=level)return;
+        // Optical adapters own their own command even when installed on a kind-3 representation.
+        if(com.yourname.radaraddon.eo.OpticalWeaponService.owns(entity))return;
+        if(AamDropSafe.inFreefall(entity)||AamDropSafe.isDud(entity)){
+            record.command.guidance.clear();return;
+        }
+        long now=level.getGameTime(),age=now-record.seekerTick;
+        if(!record.seekerObservation.active||record.seekerTick==Long.MIN_VALUE||age<0||age>=5){
+            record.command.guidance.clear();return;
+        }
+        var original=record.seekerObservation;
+        double expiry=record.state.elapsedSeconds+(5-age)*.05;
+        record.command.guidance.set(original.x,original.y,original.z,true,Math.PI,expiry);
+        if(!com.yourname.radaraddon.guidance.ir.IrSeekerFlight.owns(entity))return;
+        var seeker=com.yourname.radaraddon.guidance.ir.IrSeekerStore.load(entity.getPersistentData());
+        long target=com.yourname.radaraddon.guidance.ir.IrSeekerFlight.ircmTargetShip(seeker);
+        if(target==0||seeker.aimRange<=0||now<seeker.lastStep)return;
+        Vec3 pos=record.position();
+        Vec3 aim=pos.add(seeker.aimDir.scale(seeker.aimRange)).add(seeker.aimVel.scale((now-seeker.lastStep)/20.0));
+        Vec3 shifted=com.yourname.radaraddon.heliircm.HeliIrcmService.offsetAim(level,target,record.id,pos,aim);
+        if(shifted==null||shifted.equals(aim))return;
+        Vec3 direction=com.yourname.radaraddon.guidance.ir.IrSeekerFlight.ircmDirection(entity,pos,record.velocity().scale(.05),shifted,seeker.aimVel);
+        if(direction==null||direction.lengthSqr()<1e-12||!Double.isFinite(direction.lengthSqr()))return;
+        record.command.guidance.set(direction.x,direction.y,direction.z,true,Math.PI,expiry);
     }
 
     /** Ground contact before ignition is a dud, never a delayed explosion once the safety time expires. */

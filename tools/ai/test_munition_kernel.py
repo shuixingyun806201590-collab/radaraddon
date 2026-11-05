@@ -216,6 +216,16 @@ def main():
     with tempfile.TemporaryDirectory(prefix="radar-munition-kernel-") as folder:
         harness = Path(folder) / "MunitionKernelChecks.java"
         harness.write_text(SOURCE, encoding="utf-8")
+        # The kernel's diagnostic sink and AI tuning owner are external boundaries.
+        # Keep the production kernel/facade and all numerical assertions unchanged.
+        boundaries = {
+            "FoxGuideLog.java": "package com.yourname.radaraddon.deadlystrike; public final class FoxGuideLog {public static void emit(String h,String l,String m,String d){}}",
+            "SeekerGLimit.java": "package com.yourname.radaraddon.guidance; public final class SeekerGLimit {public static final double AI_G_MUL=.92;}",
+        }
+        for name, text in boundaries.items():
+            path = Path(folder) / name
+            path.write_text(text, encoding="utf-8")
+            files.append(path)
         subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, files), str(harness)], check=True)
         subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.flight.MunitionKernelChecks"], check=True)
 

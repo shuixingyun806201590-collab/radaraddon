@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/heli_ircm_pod"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/heli_ircm_pod",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/heli_ircm_pod",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/heli_ircm_pod",
+      "y": 270
+    }
+  }
+}

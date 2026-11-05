@@ -1,0 +1,119 @@
+{
+  "baseline": "0ed15eb659c14dcc7d244876af31e40fe4d3685a",
+  "units_per_block": 16,
+  "forward": "-Z",
+  "up": "+Y",
+  "art_only": true,
+  "concept": "rectangular upper housing with original ball head; long paired wingtip pods",
+  "body_length_blocks": 1.92,
+  "body_width_blocks": 0.5,
+  "mounts": [
+    {
+      "center": [
+        0,
+        0.6575,
+        -0.28
+      ],
+      "hole_axis": "X"
+    },
+    {
+      "center": [
+        0,
+        0.6575,
+        0.28
+      ],
+      "hole_axis": "X"
+    }
+  ],
+  "head_pivot": [
+    0,
+    -0.065,
+    -0.52
+  ],
+  "yaw_pivot": [
+    0,
+    0.19,
+    -0.52
+  ],
+  "animation": "head_sweep",
+  "duration": 6,
+  "demo_angles": {
+    "yaw": [
+      0,
+      360
+    ],
+    "pitch": [
+      -90,
+      0
+    ]
+  },
+  "references": [
+    "https://www.elbitsystems.com/air-space/airborne-self-protection/dircm-systems/mini-music",
+    "https://theaviationist.com/2020/07/08/lets-talk-about-the-vitebsk-l370-the-russian-new-generation-directional-ir-countermeasure-dircm-system/",
+    "https://theaviationist.com/wp-content/uploads/2020/07/Vitebks_PresidentS_3.jpg",
+    "https://ppt-online.org/665147"
+  ],
+  "minecraft_tested": false,
+  "blockbench_gui_tested": false,
+  "revision": "R4: user clarified only the upper housing should be squared; original ball head restored",
+  "variants": [
+    {
+      "id": "heli_ircm",
+      "label": "方舱球头型",
+      "texture": "heli_ircm.png",
+      "animation": "head_sweep",
+      "intended_coverage": {
+        "kind": "lower_hemisphere",
+        "azimuth_degrees": [
+          0,
+          360
+        ],
+        "elevation_degrees": [
+          -90,
+          0
+        ],
+        "center": [
+          0,
+          -0.065,
+          -0.52
+        ]
+      }
+    },
+    {
+      "id": "heli_ircm_lateral",
+      "label": "翼尖长舱型",
+      "texture": "heli_ircm_lateral.png",
+      "animation": null,
+      "intended_coverage": {
+        "kind": "outboard_lateral_sector",
+        "azimuth_degrees": [
+          180,
+          360
+        ],
+        "elevation_degrees": [
+          -40,
+          40
+        ],
+        "center": [
+          -0.34,
+          0.2,
+          0
+        ]
+      }
+    }
+  ],
+  "coverage_note": "Game-art intent only: each wingtip pod faces outboard over a 180 degree lateral sector, elevation +/-40 degrees. Paired sectors illustrate a lateral belt; no actual jamming range/logic or airframe occlusion implemented.",
+  "lateral_reference": "Mi-28 wingtip countermeasure container silhouette; original optical panels for user-requested game role, not a claim about the real flare/sensor pod being a DIRCM emitter.",
+  "lateral_model_pivot": [
+    -0.34,
+    0.2,
+    0
+  ],
+  "lateral_demo": "Fixed exterior. Video is a camera orbit, not mechanical rotation.",
+  "lateral_right_model": "heli_ircm_lateral_right",
+  "lateral_pair_model": "heli_ircm_lateral_pair",
+  "lateral_pair_centers_x": [
+    -1.8,
+    1.8
+  ]
+}

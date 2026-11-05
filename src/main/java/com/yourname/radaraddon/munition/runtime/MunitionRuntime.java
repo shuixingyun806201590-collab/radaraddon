@@ -168,6 +168,7 @@ public final class MunitionRuntime {
                 else r.definition.guidance().observe(level,r.representation,r.state,r.command);
                 r.guidanceObserved=true;
             }
+            CloseMissileCommand.consumeIrcm(level,r);
             FlightKernel.step(r.flightProfile(flightScale.speed(),flightScale.acceleration()),r.state,r.command,r.environment,r.result,r.scratch);
             if (r.representation != null && now % 20L == 0L) {
                 long irShot = r.representation.getPersistentData().getLong(

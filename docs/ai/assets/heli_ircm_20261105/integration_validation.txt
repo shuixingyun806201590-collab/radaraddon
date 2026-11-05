@@ -1,0 +1,83 @@
+HELI-IRCM-INT integration validation — Forge compile and Minecraft NOT_RUN
+Code baseline: b7c1eed45b4e99f91892b61b699031463540c717
+Pinned art: 9f60861866fe1b8846483e49c34fb0a8262ce726
+
+python tools/ai/test_heli_ircm.py --jdk <JDK path> — exit 0
+PASS art
+PASS geometry
+PASS resources
+PASS registration
+PASS preservation
+PASS real Item constructor/extension/renderer; BER 4 facings + 3 guards; SamNode 5 joint poses
+PASS real MountBlock 96 placement/rotation/mirror cases, including window and attachment surfaces
+PASS fixed baseline rejected: heli_ircm_pod: texture missing or duplicated in the block atlas
+CAUGHT missing runtime PNG -> missing file: src/main/resources/assets/radaraddon/textures/sam/heli_ircm_wingtip_left.png
+CAUGHT runtime PNG bytes changed with valid PNG encoding -> runtime PNG differs from R4: heli_ircm_pod
+CAUGHT source, GLB embedded image and all matching runtime PNGs changed together -> R4 source bytes changed: heli_ircm.glb
+CAUGHT source GLB geometry changed while remaining a valid GLB -> R4 source bytes changed: heli_ircm.glb
+CAUGHT missing head_pitch node and mesh -> heli_ircm_pod: GLB/Sam node names
+CAUGHT head_pitch uses local GLB translation as absolute Sam pivot -> heli_ircm_pod/head_pitch: absolute pivot mismatch
+CAUGHT head_pitch detached from yaw while static geometry stays unchanged -> heli_ircm_pod/head_pitch: parent mismatch
+CAUGHT Sam V coordinates flipped -> heli_ircm_pod/pod_fixed: triangle/UV/normal/winding mismatch (actual 124, expected 124)
+CAUGHT one face replaced by another without changing face count -> heli_ircm_pod/head_pitch: triangle/UV/normal/winding mismatch (actual 184, expected 184)
+CAUGHT one Sam face removed -> heli_ircm_wingtip_left/wingtip_fixed: triangle/UV/normal/winding mismatch (actual 319, expected 320)
+CAUGHT triangle winding reversed with its UV and normal values retained -> heli_ircm_pod/head_pitch: triangle/UV/normal/winding mismatch (actual 184, expected 184)
+CAUGHT normal direction reversed without changing positions -> heli_ircm_wingtip_left/wingtip_fixed: triangle/UV/normal/winding mismatch (actual 320, expected 320)
+CAUGHT left and right Sam resources swapped -> heli_ircm_wingtip_left/wingtip_fixed: triangle/UV/normal/winding mismatch (actual 320, expected 320)
+CAUGHT right pod made by turning left pod 180 degrees instead of mirroring -> heli_ircm_wingtip_right/wingtip_fixed: triangle/UV/normal/winding mismatch (actual 320, expected 320)
+CAUGHT split head geometry retains its world origin instead of rebasing -> heli_ircm_pod_head_pitch/head_pitch: rebased pivot
+CAUGHT production OBJ loses a face -> heli_ircm_wingtip_left: production OBJ: triangle/UV/normal/winding mismatch (actual 319, expected 320)
+CAUGHT MTL points right model at left texture -> heli_ircm_wingtip_right: OBJ texture routing
+CAUGHT east blockstate rotates the wrong way -> heli_ircm_wingtip_left: facing east
+CAUGHT right item inherits the left block model -> heli_ircm_wingtip_right: static item inherits its own model
+CAUGHT right block drops the left item -> heli_ircm_wingtip_right: self loot only
+CAUGHT new Chinese block name missing -> heli_ircm_pod: zh_cn name
+CAUGHT right texture omitted from the block atlas -> heli_ircm_wingtip_right: texture missing or duplicated in the block atlas
+CAUGHT unexpected appearance-item recipe added -> appearance items must not add recipes: src/main/resources/data/radaraddon/recipes/heli_ircm_mutant.json
+CAUGHT another connected registry registers the same block ID -> src/main/java/com/yourname/radaraddon/heliircm/HeliIrcmCollision.java: registry ID collision {'heli_ircm_pod'}
+CAUGHT two item entries reuse the left ID -> new registry identities/cardinality: Counter({('ITEMS', 'heli_ircm_wingtip_left'): 2, ('BLOCKS', 'heli_ircm_pod'): 1, ('BLOCKS', 'heli_ircm_wingtip_left'): 1, ('BLOCKS', 'heli_ircm_wingtip_right'): 1, ('ITEMS', 'heli_ircm_pod'): 1, ('BES', 'heli_ircm_pod'): 1})
+CAUGHT dependent appearance registry registered before main block registry -> existing registries must register before dependent appearance registry
+CAUGHT existing unrelated translation removed -> src/main/resources/assets/radaraddon/lang/en_us.json: existing translation changed/deleted
+CAUGHT existing SamModels texture routing changed outside the whitelist -> existing file modified outside whitelist: src/main/java/com/yourname/radaraddon/fleet/client/SamModels.java
+CAUGHT another task removed from the existing handoff -> handoff: another task was removed or rewritten
+CAUGHT BER uses the opposite facing rotation -> real BER north: triangle/UV/normal/winding mismatch (actual 548, expected 548)
+CAUGHT BER loses the live-level guard -> real BER guard: null/present
+CAUGHT BER split pitch origin is wrong -> real BER north: triangle/UV/normal/winding mismatch (actual 548, expected 548)
+CAUGHT SamNode ignores yaw track -> real SamNode pose yaw=37 pitch=-43: triangle/UV/normal/winding mismatch (actual 548, expected 548)
+CAUGHT item renderer draws only the housing -> real Item constructor -> extension -> item renderer: triangle/UV/normal/winding mismatch (actual 244, expected 548)
+CAUGHT mount mirror loses the left/right swap -> heli_ircm_wingtip_left: mirror handedness LEFT_RIGHT
+PASS heli ircm: 3 IDs, 1188 source triangles, 96 block transforms; 35/35 mutants caught
+
+antimissile — exit 0
+command: python tools/ai/test_antimissile.py
+PASS antimissile; 14/14 mutants caught
+
+emals-assets — exit 0
+command: python tools/ai/test_emals_assets.py
+ALL PASSED (73)
+
+kg-heavy-bombs — exit 0
+command: python tools/ai/test_kg_heavy_bombs.py
+PASS kg heavy bombs; 14/14 mutants caught
+
+kg-bombs — exit 0
+command: python tools/ai/test_kg_bombs.py
+PASS kg bombs; 18/18 mutants caught
+
+fleet-models — exit 0
+PASS production FleetMagazine: 179915 assertions
+PASS 16 original textures/source hashes/cuboid counts; 8 launchers resource and loaded-loot rules
+NOT_RUN Minecraft render, CBC mount, VS launch, flight guidance, save/restart and performance
+
+pod-frame — exit 0
+PASS pod_gps_frame 13 passed, 0 failed
+
+import_heli_ircm.py --check: 17 resources; source and embedded PNGs match.
+workspace.py check: PASS (exit 0); handoff 6131/6144; INDEX 6139/6144.
+Forge: wrapper distribution not cached; 14 local compile dependencies absent. Compile pending, game pending.
+
+python tools/ai/test_heli_ircm.py --against-base — expected exit 1
+FAIL heli ircm: heli_ircm_pod: texture missing or duplicated in the block atlas
+
+Source commit: 50742991f6500bb69de1022ca494cacb1ee7e0ff
+git merge-tree --write-tree origin/integrate-20261014 50742991: exit 0, no conflict. Integration head b7c1eed4 unchanged.

@@ -69,7 +69,7 @@ augment('net/minecraft/world/entity/Entity.java','''
 
  public Vec3 position(){return new Vec3(getX(),getY(),getZ());}
  public Vec3 getDeltaMovement(){return velocity;}
- public boolean isAlive(){return !isRemoved();} public boolean isPickable(){return true;}
+ public boolean isPickable(){return true;}
  public net.minecraft.world.phys.AABB getBoundingBox(){return new net.minecraft.world.phys.AABB(position(),position()).inflate(.5);}
  public RemovalReason getRemovalReason(){return RemovalReason.DISCARDED;}
  public enum RemovalReason {UNLOADED_TO_CHUNK,UNLOADED_WITH_PLAYER,DISCARDED}
