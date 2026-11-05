@@ -91,19 +91,19 @@ public class CityTerraformBench {
      * CITY-21 §11 regression on real terrain (terrain/mc-capital-knoll: vanilla 1.20.1, seed 20261104, the square round -8856,-9800,
      * which the capital simulation met): the capital planned there with its way in from the east, as the game had it. Its centre
      * stands on a knoll with a 9-block rise on the way in; the main street followed the contour round it until its steps ran out
-     * (15 short, plan empty). Now it is laid to the centre, and the airport with it.
+     * (15 short, plan empty). Now it is laid to the centre, and the airport with it. CITY-24: planned at the radius it was saved with
+     * (230, before CAPITAL_RADIUS became 260), as the game replans a capital saved before.
      */
     static void knoll() throws Exception {
         CityChecks.Scene s = CitySimulate.load(new File("tools/ai/city-tests/terrain/mc-capital-knoll.bin.gz"), "knoll");
         CityParams p = new CityParams();
-        p.radius = CityParams.CAPITAL_RADIUS;
+        p.radius = 230;                                     // CITY-24: a capital saved before (CAPITAL_SAVED): its radius and way in kept
         p.capital = true;
         p.province = 0;
-        int[] w = CitySiting.wayIn(0);                      // from the east (CITY-24: the dump 581 across, the way in past the larger rim)
-        CityPlan plan = CityPlanner.plan(s, p, s.cx, s.cz, s.cx + w[0], s.cz + w[1], s.ground(s.cx + w[0], s.cz + w[1]), 20261104L ^ 0xC17L);
+        CityPlan plan = CityPlanner.plan(s, p, s.cx, s.cz, s.cx + 236, s.cz, s.ground(s.cx + 236, s.cz), 20261104L ^ 0xC17L);
         boolean main = plan.log.stream().noneMatch(l -> l.contains("no main street"));
         System.out.println("== knoll: " + plan.houses.size() + " houses, airport " + (plan.airport != null) + "; " + String.join(" | ", plan.log.stream().filter(l -> l.contains("main street")).toList()));
-        check(main && plan.size() > 0 && plan.airport != null, "knoll: CITY-21 (11) the main street climbs to a centre on a knoll (it circled it), the capital and its airport planned");
+        check(main && plan.size() > 0 && plan.airport != null, "knoll: CITY-21 (11) the main street climbs to a centre on a knoll (it circled it), the capital and its airport planned (CITY-24: a capital of radius 230 saved before, replanned)");
         report.add("| knoll (real, fixed site) | 1 | - | " + s.cx + "," + s.cz + " | " + (plan.airport == null ? "none" : "level " + (plan.airport.floor - 1)) + " | " + summary(plan) + " | " + plan.airportBanks.size() + " | " + plan.houses.size() + " | - |");
     }
 

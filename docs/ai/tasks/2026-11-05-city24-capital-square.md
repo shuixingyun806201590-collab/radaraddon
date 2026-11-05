@@ -67,7 +67,7 @@
    - 变异全被抓到，含 no-etoile。
 2. `python tools/ai/rail_checks.py` 全过。
 3. `python tools/ai/city_kit.py --check` 通过。
-4. `python tools/ai/city_terraform_checks.py` 全过（九种极端地形和坡顶回归，加上广场检查）。
+4. `python tools/ai/city_terraform_checks.py` 全过（九种极端地形和坡顶回归，加上广场检查；极端地形上面朝广场的房子只报数；坡顶回归按它存档时的半径 230 规划，验证 CITY-24 以前存的首都照样建成）。
 5. 原版地形模拟 `CityCapitalSim` 六种地形都建成首都，并通过机场和广场检查。
 6. `docs/ai/previews/city24/` 有凯旋门和勃兰登堡门广场的立体图。
 7. 不改 Registry ID、NBT、CampaignCityData 格式、主通道；不放模组功能方块；提升 `CityPlanner.VERSION`。
