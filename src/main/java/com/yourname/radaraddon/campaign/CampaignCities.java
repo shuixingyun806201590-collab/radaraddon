@@ -119,7 +119,7 @@ public final class CampaignCities {
         if (!enabled(d) || d.regions.size() != ZONES) return "战役城镇未开启（先 /campaign config cities 1）";
         CampaignCityData cd = CampaignCityData.get(l);
         for (int z = 0; z < ZONES; z++)
-            if ((cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT) && cd.radius[z] >= CityParams.CAPITAL_RADIUS)
+            if ((cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT) && cd.radius[z] >= CityParams.CAPITAL_SAVED)
                 return "区 " + z + " 已有首都（" + CampaignCityData.STATES[cd.state[z]] + "），先 /campaign cities undo " + z + "，拆完再试";
         if (only >= 0) {
             if (CampaignCityBuild.undoing(only)) return "区 " + only + " 的城镇正在拆除，拆完再试";
@@ -139,6 +139,13 @@ public final class CampaignCities {
     }
 
     static final int CAPITAL_TRIES = 6;
+    /** CITY-21 §11: a test capital with fewer houses is tried elsewhere (but the last try keeps what it gets). */
+    static final int CAPITAL_MIN_HOUSES = 50;
+
+    /** CITY-21 §11: the test command may still try another place after this one. */
+    static boolean capitalTriesLeft() {
+        return CAPITAL_FROM != null && CAPITAL_TRIED + 1 < CAPITAL_TRIES;
+    }
 
     /** CITY-21: the test command's search for a capital's site, on the planner's thread (runtime only; one at a time). */
     private static final class CapitalJob {
@@ -146,6 +153,8 @@ public final class CampaignCities {
         final float yaw;
         final CitySiting.CapitalSearch progress = new CitySiting.CapitalSearch();
         java.util.concurrent.CompletableFuture<int[]> future;
+        final long started = System.nanoTime();
+        long told = started;
 
         CapitalJob(int px, int pz, float yaw) {
             this.px = px; this.pz = pz; this.yaw = yaw;
@@ -207,8 +216,9 @@ public final class CampaignCities {
         CapitalJob j = JOB;
         if (j == null) return null;
         CitySiting.CapitalSearch s = j.progress;
-        String[] what = {"", "看你周围的地面", "在你周围试机场位置", "看各区的地面", "在各区试机场位置"};
-        return "正在找首都选址：" + what[Math.max(1, Math.min(4, s.stage))] + " " + s.done + "/" + s.total;
+        String[] what = {"", "看你周围的地面", "在你周围试机场位置", "看各区的地面", "在各区试机场位置",
+                "没有现成的地方，准备在你周围改地形", "准备在各区改地形", "在你周围算改地形的土方", "在各区算改地形的土方"};
+        return "正在找首都选址：" + what[Math.max(1, Math.min(8, s.stage))] + " " + s.done.get() + "/" + s.total;
     }
 
     static boolean held(int zone) {
@@ -218,7 +228,11 @@ public final class CampaignCities {
     /** CITY-21: the test command's search done: the capital sited where it found room, or the player told there is none. */
     private static void searchStep(ServerLevel l, CampaignCityData cd) {
         CapitalJob j = JOB;
-        if (!j.future.isDone()) return;
+        if (!j.future.isDone()) {                                // CITY-21 §11: where it is, every half minute (a hard search takes minutes)
+            long now = System.nanoTime();
+            if (now - j.told > 30_000_000_000L) { j.told = now; tell(l, -1, searching() + "（已 " + (now - j.started) / 1_000_000_000L + " 秒）"); }
+            return;
+        }
         JOB = null;
         int[] pick;
         try {
@@ -229,8 +243,7 @@ public final class CampaignCities {
             return;
         }
         if (pick == null) {
-            tell(l, -1, "你周围和" + (CAPITAL_ONLY < 0 ? "四个区" : "区 " + CAPITAL_ONLY) + "里都找不到放得下首都和机场的干燥地方（机场要一块约 330×126 的干地，挖填后高差不超过 "
-                    + (com.yourname.radaraddon.campaign.city.CityPlanner.AIR_CUT_MAX + com.yourname.radaraddon.campaign.city.CityPlanner.AIR_FILL_MAX) + " 格）");
+            tell(l, -1, "你周围和" + (CAPITAL_ONLY < 0 ? "四个区" : "区 " + CAPITAL_ONLY) + "里连改地形的地方都没有（城中心和进城的路至少要在干地上），把 latest.log 发给开发者");
             return;
         }
         int x = pick[0], z = pick[1], zone = pick[3], ex = x + pick[4], ez = z + pick[5];
@@ -239,7 +252,7 @@ public final class CampaignCities {
             return;
         }
         for (int k = 0; k < ZONES; k++)                      // one capital: another zone's that is only sited chooses a town's site again
-            if (k != zone && cd.state[k] == CampaignCityData.SITED && cd.radius[k] >= CityParams.CAPITAL_RADIUS) {
+            if (k != zone && cd.state[k] == CampaignCityData.SITED && cd.radius[k] >= CityParams.CAPITAL_SAVED) {
                 RadarAddonMod.LOGGER.info("Campaign cities: zone {} capital site at {},{} given up for the command's in zone {}", k, cd.x[k], cd.z[k], zone);
                 CampaignCityBuild.drop(l, k);
                 cd.unsite(k);
@@ -250,7 +263,8 @@ public final class CampaignCities {
         CampaignCityBuild.forced(l, zone);
         int dist = (int) Math.hypot(x - j.px, z - j.pz), y = t.ground(x, z) + 1;
         RadarAddonMod.LOGGER.info("Campaign cities: zone {} capital sited by command at {},{} radius {} (fit {}), way in at {},{}, {} from the player", zone, x, z, CityParams.CAPITAL_RADIUS, pick[2] / 10.0, ex, ez, dist);
-        String msg = "首都选在区 " + zone + " 的 " + x + "," + z + "（离你 " + dist + " 格" + (pick[6] == 1 ? "" : "，你周围放不下") + "，机场放得下），半径 " + CityParams.CAPITAL_RADIUS
+        String msg = "首都选在区 " + zone + " 的 " + x + "," + z + "（离你 " + dist + " 格" + (pick[6] == 1 ? "" : "，你周围放不下")
+                + (pick[7] == 1 ? "；附近没有现成的平地，会改地形给机场平出一块场地，土方约 " + (pick[8] >= 10000 ? pick[8] / 10000 + " 万" : pick[8] + " ") + "方块，四周修成能走的坡" : "，机场放得下") + "），半径 " + CityParams.CAPITAL_RADIUS
                 + "。人到中心 " + (CityParams.CAPITAL_RADIUS + CampaignCityBuild.NEAR) + " 格内就开始准备，/campaign cities status 看进度 ";
         RadarAddonMod.LOGGER.info("Campaign cities: zone {}: {}", zone, msg);
         net.minecraft.server.level.ServerPlayer p = CAPITAL_BY == null ? null : l.getServer().getPlayerList().getPlayer(CAPITAL_BY);
@@ -326,7 +340,7 @@ public final class CampaignCities {
     /** CITY-21 §10: another zone has the capital (the test command put it there): sited, being built or standing. */
     private static boolean capitalElsewhere(CampaignCityData cd, int zone) {
         for (int k = 0; k < ZONES; k++)
-            if (k != zone && cd.radius[k] >= CityParams.CAPITAL_RADIUS && (cd.state[k] == CampaignCityData.SITED || cd.state[k] == CampaignCityData.BUILDING
+            if (k != zone && cd.radius[k] >= CityParams.CAPITAL_SAVED && (cd.state[k] == CampaignCityData.SITED || cd.state[k] == CampaignCityData.BUILDING
                     || cd.state[k] == CampaignCityData.BUILT)) return true;
         return false;
     }
@@ -356,16 +370,14 @@ public final class CampaignCities {
     }
 
     /**
-     * CITY-21: the generator's heights for a search on the town planner's thread (the capital test command's): its own memo on the same
-     * 4-block grid as the shared one (that is the server thread's), read at each cell's corner. The generator's base heights are what
-     * world generation itself asks for off the server thread (structures' footing).
+     * CITY-21: the generator's heights for a search off the server thread (the capital test command's, on its own few threads,
+     * CitySiting.THREADS): its own memo on an 8-block grid (SEARCH_GRID; the shared one is the server thread's), read at each cell's
+     * corner. The generator's base heights are what world generation itself asks for off the server thread, from several threads.
      */
     static CityTerrain genTerrain(ServerLevel l) {
-        java.util.HashMap<Long, Integer> memo = new java.util.HashMap<>();
-        java.util.function.IntBinaryOperator floor = (x, z) -> memo.computeIfAbsent(((long) (x >> 2) << 32) ^ ((z >> 2) & 0xFFFFFFFFL),
-                k -> CampaignTerrain.genRaw(l, x & ~3, z & ~3, Heightmap.Types.OCEAN_FLOOR_WG));
-        java.util.function.IntBinaryOperator top = (x, z) -> memo.computeIfAbsent(((long) (x >> 2) << 32) ^ ((z >> 2) & 0xFFFFFFFFL) ^ (1L << 62),
-                k -> CampaignTerrain.genRaw(l, x & ~3, z & ~3, Heightmap.Types.WORLD_SURFACE_WG));
+        java.util.concurrent.ConcurrentHashMap<Long, Integer> memo = new java.util.concurrent.ConcurrentHashMap<>();   // the search reads it from several threads
+        java.util.function.IntBinaryOperator floor = (x, z) -> gen(l, memo, x, z, Heightmap.Types.OCEAN_FLOOR_WG, 0);
+        java.util.function.IntBinaryOperator top = (x, z) -> gen(l, memo, x, z, Heightmap.Types.WORLD_SURFACE_WG, 1L << 62);
         return new CityTerrain() {
             @Override public int ground(int x, int z) { return floor.applyAsInt(x, z) - 1; }
             @Override public int water(int x, int z) {
@@ -374,6 +386,24 @@ public final class CampaignCities {
             }
             @Override public int seaLevel() { return l.getSeaLevel(); }
         };
+    }
+
+    /**
+     * CITY-21 §11: the search's memo grid, 1 << SEARCH_GRID blocks (8: a generator height costs about a millisecond, a search reads
+     * tens of thousands; the plan reads every column of its snapshot anyway, and a place that misses is tried again).
+     */
+    static final int SEARCH_GRID = 3;
+
+    /** One generator height of the search's memo (looked up, else read and kept: no lock held over the generator). */
+    private static int gen(ServerLevel l, java.util.concurrent.ConcurrentHashMap<Long, Integer> memo, int x, int z, Heightmap.Types type, long tag) {
+        long k = ((long) (x >> SEARCH_GRID) << 32) ^ ((z >> SEARCH_GRID) & 0xFFFFFFFFL) ^ tag;
+        Integer v = memo.get(k);
+        if (v == null) {
+            int m = ~((1 << SEARCH_GRID) - 1);
+            v = CampaignTerrain.genRaw(l, x & m, z & m, type);
+            memo.putIfAbsent(k, v);
+        }
+        return v;
     }
 
     /** Road vertex id of a zone's city. */

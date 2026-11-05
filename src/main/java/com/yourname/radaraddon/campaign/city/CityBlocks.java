@@ -51,6 +51,11 @@ public final class CityBlocks {
             case BREECH: case CHAMBER: return "minecraft:iron_block";
             case BARREL: return "minecraft:polished_basalt";
             case SHELL: case CARTRIDGE: return "minecraft:barrel";
+            // CITY-25: the anti-aircraft guns (CityFlak), pointing up
+            case "createbigcannons:steel_quickfiring_breech": case "createbigcannons:steel_cannon_chamber": case "createbigcannons:steel_autocannon_breech": return "minecraft:iron_block";
+            case "createbigcannons:steel_cannon_barrel": return "minecraft:polished_basalt";
+            case "createbigcannons:steel_autocannon_recoil_spring": return "minecraft:chain";
+            case "createbigcannons:steel_autocannon_barrel": return "minecraft:iron_bars";
             default: return "minecraft:stone_bricks";
         }
     }

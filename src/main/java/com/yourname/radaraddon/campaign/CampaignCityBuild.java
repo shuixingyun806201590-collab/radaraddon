@@ -103,7 +103,7 @@ final class CampaignCityBuild {
                 if (!near(l, cd.x[zone], cd.z[zone], r + NEAR)) return 0;
                 // CITY-21: a test capital's way in, as /campaign cities capital gave it, also after a restart (it lies CAPITAL_WAY_IN past
                 // the rim; a capital whose stored way in is a road's end there loses nothing by keeping it)
-                boolean byCommand = FORCED[zone] || cd.radius[zone] >= CityParams.CAPITAL_RADIUS
+                boolean byCommand = FORCED[zone] || cd.radius[zone] >= CityParams.CAPITAL_SAVED
                         && Math.abs(Math.hypot(cd.ex[zone] - cd.x[zone], cd.ez[zone] - cd.z[zone]) - (r + CampaignCities.CAPITAL_WAY_IN)) < 1.5;
                 int[] entry = byCommand ? new int[]{cd.ex[zone], cd.ez[zone], cd.ey[zone]} : roadEnd(l, zone, cd);
                 if (entry == null) return 0;                         // the road to the city is not fixed yet
@@ -137,10 +137,11 @@ final class CampaignCityBuild {
             case 3: {
                 if (!w.future.isDone()) return 0;
                 try { w.unpack(w.future.get()); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} planning failed: {}", zone, ex.toString()); reset(l, zone, w); return 0; }
-                if (FORCED[zone] && cd.radius[zone] >= CityParams.CAPITAL_RADIUS && (w.plan.airport == null || w.ox.length == 0)) {   // CITY-21: a test capital wants its airport
+                if (FORCED[zone] && cd.radius[zone] >= CityParams.CAPITAL_SAVED && (w.plan.airport == null || w.ox.length == 0
+                        || w.plan.houses.size() < CampaignCities.CAPITAL_MIN_HOUSES && CampaignCities.capitalTriesLeft())) {   // CITY-21: a test capital wants its airport (§11: and a town round it)
                     String why = why(w.plan);
                     int sx = cd.x[zone], sz = cd.z[zone];
-                    RadarAddonMod.LOGGER.warn("Campaign city zone {}: the test capital at {},{} came out without {} ({}); site rejected", zone, sx, sz, w.ox.length == 0 ? "a town" : "its airport", String.join("; ", w.plan.log));
+                    RadarAddonMod.LOGGER.warn("Campaign city zone {}: the test capital at {},{} came out {} ({}); site rejected", zone, sx, sz, w.ox.length == 0 ? "empty" : w.plan.airport == null ? "without its airport" : "with " + w.plan.houses.size() + " houses", String.join("; ", w.plan.log));
                     reset(l, zone, w);
                     cd.reject(zone);
                     FORCED[zone] = false;
@@ -193,8 +194,14 @@ final class CampaignCityBuild {
                 AmmoChunkLeases.release(l, OWNERS[zone]);
                 w.phase = 5;
                 RadarAddonMod.LOGGER.info("Campaign city zone {} planned for good: {} houses, {} blocks, {} kept columns left out", zone, w.plan.houses.size(), w.ox.length, w.heights.blocked.size());
-                if (FORCED[zone]) CampaignCities.tell(l, zone, "规划完成：" + w.plan.name + "，" + w.plan.houses.size() + " 栋房子" + (w.plan.airport != null ? "，机场在中心以外 " + (int) Math.hypot(w.plan.airport.x((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.x[zone], w.plan.airport.z((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.z[zone]) + " 格" : "")
-                        + "，共 " + w.ox.length + " 个方块。开始施工：离你近的区块先盖，人要在附近");
+                if (FORCED[zone]) {
+                    long fill = 0, cut = 0;                      // CITY-21 §11: the banks round the field
+                    for (int[] r : w.plan.airportBanks.values()) { if (r[1] == com.yourname.radaraddon.campaign.city.CityEarthworks.CUT) cut += r[2] - r[0]; else fill += Math.max(0, r[0] - r[2]); }
+                    boolean made = w.plan.log.stream().anyMatch(s0 -> s0.contains("ground made for it")), drained = w.plan.log.stream().anyMatch(s0 -> s0.contains("ground drained"));
+                    CampaignCities.tell(l, zone, "规划完成：" + w.plan.name + "，" + w.plan.houses.size() + " 栋房子" + w.plan.squareWords() + (w.plan.airport != null ? "，机场在中心以外 " + (int) Math.hypot(w.plan.airport.x((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.x[zone], w.plan.airport.z((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.z[zone]) + " 格" : "")
+                            + (made ? "，机场场地是改地形造出来的" : "") + (drained ? "，城里的浅水塘填平了" : "") + (fill + cut > 0 ? "，场地四周修坡（填 " + fill + "、挖 " + cut + " 方块）" : "")
+                            + "，共 " + w.ox.length + " 个方块。开始施工：离你近的区块先盖，人要在附近");
+                }
                 w.requested = false;
                 return 0;
             }
@@ -215,7 +222,7 @@ final class CampaignCityBuild {
         CityParams params = CampaignCities.PARAMS.copy();
         params.radius = cd.radius[zone];                    // CITY-8: the site's own radius (larger on water and hills)
         params.province = zone;                             // CITY-11: each zone a province with its own style
-        params.capital = cd.radius[zone] >= CityParams.CAPITAL_RADIUS;   // CITY-21: the capital (zone 0, sited with room for it) has the airport
+        params.capital = cd.radius[zone] >= CityParams.CAPITAL_SAVED;   // CITY-21: the capital (zone 0, sited with room for it) has the airport
         return params;
     }
 
@@ -475,7 +482,8 @@ final class CampaignCityBuild {
     static String why(CityPlan plan) {
         String log = String.join("; ", plan.log);
         if (log.contains("no main street")) return "主街铺不出去（中心或进城方向上是水或太陡）";
-        if (plan.airport == null) return "机场放不下（要一块约 330×126 的平地，挖填不超过 12/8 格）";
+        if (plan.airport == null) return "机场放不下（连改地形也放不下）";
+        if (plan.size() > 0 && plan.houses.size() < CampaignCities.CAPITAL_MIN_HOUSES) return "城太小（只有 " + plan.houses.size() + " 栋房子，地太陡或水太多）";
         return "规划结果为空";
     }
 

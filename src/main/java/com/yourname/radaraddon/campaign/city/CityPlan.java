@@ -68,6 +68,32 @@ public final class CityPlan {
     public final java.util.Set<Long> runway = new java.util.HashSet<>();
     /** CITY-22: one block of each airport facility as the airport wrote it (the checks find each still standing). */
     public final java.util.List<CityAirport.Mark> airportMarks = new java.util.ArrayList<>();
+    /** CITY-21 §11: the banks round the airport's field (CityEarthworks: cell -> {top, kind, natural ground, water}), for the checks. */
+    public final java.util.Map<Long, int[]> airportBanks = new java.util.LinkedHashMap<>();
+    /** CITY-24 (user 11-05 "首都带一个中央广场 一个地标 类似于巴黎一样 或者柏林"): the capital's round square (radius 0: none), its middle
+     *  and level; its landmark ("arc", "gate"; "" none) and the cells it stands on; the avenues out of the square. */
+    public int squareRadius, squareX, squareZ, squareLevel, avenues;
+    public String landmark = "";
+    public final java.util.Set<Long> monument = new java.util.HashSet<>();
+    /** CITY-25: the capital's anti-aircraft positions {kind (CityFlak: 0 heavy, 1 light), x, z, level, the top of the gun}. */
+    public final List<int[]> flak = new ArrayList<>();
+    /** CITY-26: the ground the town was planned on (graded first; null: as it lies), for the checks. */
+    public CityGrading.Surface graded;
+    /** CITY-26: the shore columns walled with a parapet (CityShores), for the checks. */
+    public final java.util.Set<Long> embankment = new java.util.HashSet<>();
+    /** CITY-26: the naval base's ground on land (its dock, walls, slipway, aprons), for the checks. */
+    public final java.util.Set<Long> naval = new java.util.HashSet<>();
+
+    /** CITY-24: the square and its landmark in the player's words ("" when there is none), for the chat when the capital is planned. */
+    public String squareWords() {
+        if (squareRadius == 0) return "";
+        int dx = squareX - cx, dz = squareZ - cz, d = (int) Math.round(Math.hypot(dx, dz));
+        String where = d <= 8 ? "城中心" : "中心以" + (Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? "东" : "西") : (dz > 0 ? "南" : "北")) + " " + d + " 格";
+        String what = landmark.equals("arc") ? "，正中是凯旋门（巴黎式）" : landmark.equals("gate") ? "，正中是勃兰登堡门（柏林式）" : "";
+        long heavy = flak.stream().filter(f -> f[0] == 0).count(), light = flak.size() - heavy;
+        return "，" + where + "是直径 " + (2 * squareRadius + 1) + " 格的圆形广场" + what + (avenues > 0 ? "，" + avenues + " 条大道从广场伸出" : "")
+                + (flak.isEmpty() ? "" : "，街边有 " + heavy + " 座重型、" + light + " 座轻型高射炮阵地");
+    }
 
     public static final class Street {
         public final int kind;

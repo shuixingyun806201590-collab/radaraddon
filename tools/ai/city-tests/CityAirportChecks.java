@@ -113,6 +113,7 @@ final class CityAirportChecks {
         int streets = 0;
         for (long c : plan.street.keySet()) if (zone.contains(c)) streets++;
         CityChecks.check(houses == 0 && streets == 0, n + ": CITY-21 the airport's ground is its own (house cells " + houses + ", street cells " + streets + ")");
+        CityTerraformBench.banks(s, plan);                       // CITY-21 §11: its banks walkable, no water let in, kept
         System.out.println("  " + n + " airport: runway along " + ap.ux + "," + ap.uz + ", field level " + f + ", " + glass + " panes, canopy " + canopy);
     }
 }

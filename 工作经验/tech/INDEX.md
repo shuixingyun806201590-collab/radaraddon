@@ -39,6 +39,10 @@
 - [TK-011](TK-011-event-vehicles.md)：活动载具 VMod 服务器蓝图接法（makeFrom/placeAt 纯服务端反射、.vschem 存服务器）+ 超距 300 回收；待编译/实机验。
 - [TK-011b](TK-011-create-tracks.md)：用代码铺 Create / 气鸣铁道轨道（XO/ZO/PD/ND、`turn=true` 两端 + Bezier 双向连接、坡道规则、材质、车站 `TargetTrack`/`TargetDirection`、车挡在轨上一格）；读源码，游戏待验。
 
+- [TK-012](TK-012-city-terraform.md)：城镇改地形（首都机场的坡、造地、挡水；坡面取两包络平均；机场地进 `taken`、填过的水当陆地；沼泽先填浅水；CITY-24 首都广场、地标、半径 260；CITY-26 规划前整坡 1/3、先去窄坑、坎面砌石、岸砌石加栏杆）；离线台架与原版地形模拟全过，实机待验。
+
+- [TK-013](TK-013-cbc-cannons.md)：CBC 大炮怎么用（炮座组装位置与 `Connections`、`setYaw/setPitch`、仰角限位 大炮 60°/机关炮 90°、速射闩装填、机关炮弹匣与射速表、高射弹要装引信、近炸引信大仰角失效）；首都防空的两条路；反编译 5.8.2 通读。
+
 - [TK-ACM](TK-ACM-native-lifetime.md)：体素原生页租约/超时/重复关闭，源码回归通过，游戏待验。
 
 - [TK-012](TK-012-own-ship-guard.md)：本舰保护（出膛撞本舰 vs AABB+8 误取消）：本组船透明、引信不认本舰、爆炸取消仅 ≤2 格/60 tick（领先 4 落后 3 扫掠）、出膛按分离；TC-2 离线过，编译/实机待验。

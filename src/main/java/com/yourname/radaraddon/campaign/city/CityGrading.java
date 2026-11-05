@@ -1,0 +1,199 @@
+package com.yourname.radaraddon.campaign.city;
+
+/**
+ * CITY-26 (user 11-05, the real-terrain capitals: streets and lots cut into a hill as level shelves, its face left standing 20 and
+ * more high: "你可以把山填平了其实 但是我更希望你是把山平缓一点 然后在上面盖有坡度的街道"): the town's ground graded before anything is
+ * planned on it - a hill kept as a hill, its slopes eased to at most {@code k} blocks up per block across, so streets climb it and
+ * houses stand on it instead of cutting shelves into it.
+ * <p>
+ * The graded surface is the average of the two envelopes of TK-012: the cut-only one (the highest surface under the ground whose
+ * slope is at most k) and the fill-only one (the lowest over it), each a k-Lipschitz function in the 4-neighbour metric, so their
+ * average is too; with k at most 1/2 its rounding steps one block at most between neighbours. The ring outside the town's radius
+ * stays as it lies and bounds the grade (the slope runs out to it); water is neither graded nor graded across, and the land beside
+ * it is kept at the water's surface or above (never dug below it to flood).
+ */
+public final class CityGrading {
+    private CityGrading() {
+    }
+
+    /** The graded ground over the square of half side {@code r + rim} round (cx, cz): a lookup that is the ground as it lies outside it. */
+    public static final class Surface {
+        public final int x0, z0, n;
+        final int[] level;
+        /** Columns cut and filled, blocks cut and filled, the deepest cut and highest fill. */
+        public long cutCols, fillCols, cut, fill;
+        public int maxCut, maxFill;
+        /** The puddles and small ponds graded as land (filled to the grade): the planner builds over them as it always has. */
+        public final java.util.Set<Long> ponds = new java.util.HashSet<>();
+
+        Surface(int x0, int z0, int n, int[] level) {
+            this.x0 = x0; this.z0 = z0; this.n = n; this.level = level;
+        }
+
+        /** The graded level at (x, z), or {@code Integer.MIN_VALUE} outside the graded square (the ground as it lies). */
+        public int at(int x, int z) {
+            int i = x - x0, j = z - z0;
+            if (i < 0 || j < 0 || i >= n || j >= n) return Integer.MIN_VALUE;
+            return level[i * n + j];
+        }
+    }
+
+    static final double FAR = 1e9;
+    /** The half width of the narrowest feature graded as ground, not as an outlier (pits and spikes narrower are levelled first). */
+    static final int OUTLIER = 3;
+
+    /**
+     * Grey-scale opening (spikes cut: {@code spikes}, min then max) or closing (pits filled: max then min) over a square of half
+     * side r, dry columns only.
+     */
+    static double[] open(double[] v, boolean[] wet, int n, int r, boolean spikes) {
+        double[] a = filter(v, wet, n, r, !spikes);
+        return filter(a, wet, n, r, spikes);
+    }
+
+    /** The max (or min) over a square of half side r, dry columns only (separable: rows, then columns); wet columns kept as they are. */
+    static double[] filter(double[] v, boolean[] wet, int n, int r, boolean max) {
+        double[] row = new double[n * n], out = new double[n * n];
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++) {
+                int c = i * n + j;
+                if (wet[c]) { row[c] = v[c]; continue; }
+                double b = v[c];
+                for (int k = Math.max(0, j - r); k <= Math.min(n - 1, j + r); k++) { int m = i * n + k; if (!wet[m]) b = max ? Math.max(b, v[m]) : Math.min(b, v[m]); }
+                row[c] = b;
+            }
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++) {
+                int c = i * n + j;
+                if (wet[c]) { out[c] = v[c]; continue; }
+                double b = row[c];
+                for (int k = Math.max(0, i - r); k <= Math.min(n - 1, i + r); k++) { int m = k * n + j; if (!wet[m]) b = max ? Math.max(b, row[m]) : Math.min(b, row[m]); }
+                out[c] = b;
+            }
+        return out;
+    }
+
+    /**
+     * Grades the ground within radius r of (cx, cz) to slope k (blocks per block, 4-neighbour), the ring from r to r + rim held as
+     * it lies.
+     */
+    public static Surface grade(CityTerrain t, int cx, int cz, int r, int rim, double k) {
+        int R = r + rim, n = 2 * R + 1, x0 = cx - R, z0 = cz - R;
+        double[] g = new double[n * n];
+        boolean[] wet = new boolean[n * n], fixed = new boolean[n * n];
+        int[] ground = new int[n * n], water = new int[n * n];
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++) {
+                int x = x0 + i, z = z0 + j, c = i * n + j;
+                ground[c] = t.ground(x, z);
+                water[c] = t.water(x, z);
+                wet[c] = water[c] > ground[c];
+                fixed[c] = Math.hypot(x - cx, z - cz) > r;
+                g[c] = ground[c];
+            }
+        // 0: a puddle or small pond (CityPlanner.PONDS columns at most, not reaching the edge) is land at its surface - the planner
+        // builds over it as land; left out of the grade it stood as a pit in it (a capital's swamp hollows: a street across one on
+        // an embankment 20 high)
+        Surface s = new Surface(x0, z0, n, new int[n * n]);
+        boolean[] seen = new boolean[n * n];
+        for (int c0 = 0; c0 < n * n; c0++) {
+            if (!wet[c0] || seen[c0]) continue;
+            java.util.List<Integer> comp = new java.util.ArrayList<>();
+            java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<>();
+            q.add(c0); seen[c0] = true;
+            boolean edge = false;
+            while (!q.isEmpty()) {
+                int c = q.poll();
+                comp.add(c);
+                int i = c / n, j = c % n;
+                if (i == 0 || j == 0 || i == n - 1 || j == n - 1) edge = true;
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    int a = i + d[0], b = j + d[1];
+                    if (a < 0 || b < 0 || a >= n || b >= n) continue;
+                    int m = a * n + b;
+                    if (wet[m] && !seen[m]) { seen[m] = true; q.add(m); }
+                }
+            }
+            if (edge || comp.size() > CityPlanner.PONDS) continue;
+            for (int c : comp) {
+                wet[c] = false;
+                g[c] = water[c];
+                if (!fixed[c]) s.ponds.add(CityPlan.cell(x0 + c / n, z0 + c % n));
+            }
+        }
+        // 0b: narrow pits and spikes (a ravine, a cave's mouth, a column read as a hole) taken out before the envelopes - one deep
+        // column drew a cone of cut k per block round it (the checks' river town: a hole at -8 at its rim and a ravine at 41 graded
+        // its middle 13 under the river); a pit or spike narrower than 2 * OUTLIER + 1 is filled or cut to its surroundings
+        double[] f = open(g, wet, n, OUTLIER, true);
+        f = open(f, wet, n, OUTLIER, false);
+        System.arraycopy(f, 0, g, 0, g.length);
+        // 1: the ring held as it lies bounds the town's ground: within k per block of every rim column (a cone from each)
+        double[] hi = new double[n * n], lo = new double[n * n];
+        for (int c = 0; c < n * n; c++) { hi[c] = fixed[c] && !wet[c] ? g[c] : FAR; lo[c] = fixed[c] && !wet[c] ? g[c] : -FAR; }
+        sweep(hi, wet, n, k, true);
+        sweep(lo, wet, n, k, false);
+        double[] up = new double[n * n], dn = new double[n * n];
+        for (int c = 0; c < n * n; c++) {
+            double v = g[c];
+            if (!fixed[c] && !wet[c]) {
+                if (lo[c] > hi[c]) v = (lo[c] + hi[c]) / 2;
+                else v = Math.min(Math.max(v, lo[c]), hi[c]);
+            }
+            up[c] = wet[c] ? FAR : v;
+            dn[c] = wet[c] ? -FAR : v;
+        }
+        // 2: the cut-only and fill-only envelopes, averaged
+        sweep(up, wet, n, k, true);
+        sweep(dn, wet, n, k, false);
+        int[] level = s.level;
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++) {
+                int c = i * n + j;
+                if (wet[c] || fixed[c]) { level[c] = ground[c]; continue; }
+                int v = (int) Math.floor((up[c] + dn[c]) / 2 + 0.5);
+                // 3: never below the water beside it (a bank dug under the water's surface floods)
+                for (int di = -1; di <= 1; di++)
+                    for (int dj = -1; dj <= 1; dj++) {
+                        int a = i + di, b = j + dj;
+                        if (a < 0 || b < 0 || a >= n || b >= n) continue;
+                        int m = a * n + b;
+                        if (wet[m]) v = Math.max(v, water[m]);
+                    }
+                level[c] = v;
+                int d = v - ground[c];
+                if (d > 0) { s.fillCols++; s.fill += d; s.maxFill = Math.max(s.maxFill, d); }
+                else if (d < 0) { s.cutCols++; s.cut -= d; s.maxCut = Math.max(s.maxCut, -d); }
+            }
+        return s;
+    }
+
+    /**
+     * The k-Lipschitz envelope (4-neighbour, over dry columns only): {@code min} with {@code +k} per block when {@code down} (the
+     * highest surface at or under the values), else {@code max} with {@code -k}. Raster passes both ways until nothing changes
+     * (water between makes one pair of passes inexact).
+     */
+    static void sweep(double[] v, boolean[] wet, int n, double k, boolean down) {
+        for (int pass = 0; pass < 64; pass++) {
+            boolean changed = false;
+            for (int i = 0; i < n; i++)
+                for (int j = 0; j < n; j++) {
+                    int c = i * n + j;
+                    if (wet[c]) continue;
+                    double b = v[c];
+                    if (i > 0 && !wet[c - n]) b = down ? Math.min(b, v[c - n] + k) : Math.max(b, v[c - n] - k);
+                    if (j > 0 && !wet[c - 1]) b = down ? Math.min(b, v[c - 1] + k) : Math.max(b, v[c - 1] - k);
+                    if (b != v[c]) { v[c] = b; changed = true; }
+                }
+            for (int i = n - 1; i >= 0; i--)
+                for (int j = n - 1; j >= 0; j--) {
+                    int c = i * n + j;
+                    if (wet[c]) continue;
+                    double b = v[c];
+                    if (i < n - 1 && !wet[c + n]) b = down ? Math.min(b, v[c + n] + k) : Math.max(b, v[c + n] - k);
+                    if (j < n - 1 && !wet[c + 1]) b = down ? Math.min(b, v[c + 1] + k) : Math.max(b, v[c + 1] - k);
+                    if (b != v[c]) { v[c] = b; changed = true; }
+                }
+            if (!changed) return;
+        }
+    }
+}
