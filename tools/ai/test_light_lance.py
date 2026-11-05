@@ -303,7 +303,9 @@ def main():
     cli = read(L + "client/LanceClientBeams.java")
     check("isLiveMinecraftLevel(mc.level)" in cli and "BeamColumnRenderer.begin()" in cli and "Tesselator" not in re.sub(r"/\*.*?\*/|//[^\n]*", "", cli, flags=re.S),
           "client: FakeLevel guard + own buffer")
-    check("WHITETRAILSMOKE_1" in cli and "SMOKE_PER_LANCE = 40" in cli and "SMOKE_GLOBAL" in cli, "bread white smoke with a budget")
+    smk = (J / L / "LanceSmokeMath.java").read_text(encoding="utf-8")
+    check("WHITETRAILSMOKE_1" in cli and "SMOKE_GLOBAL" in cli and ("SMOKE_PER_LANCE = 40" in cli or
+          ("SMOKE_PER_LANCE = LanceSmokeMath.PER_LANCE" in cli and "PER_LANCE = 40;" in smk)), "bread white smoke with a budget (40/lance)")
     check("l.to" in cli and "SND_IMPACT" in cli, "impact sound at the hit point")
     bcr = re.sub(r"/\*.*?\*/|//[^\n]*", "", read("client/beam/BeamColumnRenderer.java"), flags=re.S)
     check("ImmediateMeshGuard" in bcr and "Tesselator" not in bcr, "beam renderer owns its buffer")
