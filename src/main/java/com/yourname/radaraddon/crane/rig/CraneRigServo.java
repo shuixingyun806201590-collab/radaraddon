@@ -23,7 +23,8 @@ public final class CraneRigServo {
 	/** Defaults (old turret / luff / boom / hoist, OrdinanceTelBlockEntity, OrdinanceTelNestControl, CraneHoistMath). */
 	public static final double ROOT_SPEED = 45.0, LUFF_SPEED = 15.0;
 	public static final double LUFF_UP = 80.0, LUFF_DOWN = 10.0, LUFF_HARD = 80.0;
-	public static final double ANGLE_SPEED_MIN = 1.0, ANGLE_SPEED_MAX = 180.0;
+	/** RIG-8: the floor lowered to 0.5 deg/s so a geared-down turn keeps its rate at 1 RPM (0.75 deg/s). */
+	public static final double ANGLE_SPEED_MIN = 0.5, ANGLE_SPEED_MAX = 180.0;
 	/**
 	 * Slowest linear joint (blocks/s): a piston at 1 RPM (RIG-3: speed follows the shaft down to 1 RPM; the old boom's
 	 * TelescopicBoomMath.MIN_SLEW of 0.25 stays for the old boom).
