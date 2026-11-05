@@ -344,6 +344,7 @@ public final class MissileChaseCamController {
         hasPrevServer = false;
         WeaponCamProxy.hide();
         SOURCE.reset();
+        if (switching) RIG.clearTrack();   // WCAM-3: the rig no longer snaps on a 20-block gap; a new round starts fresh
         lingerTicks = goneTicks = 0;
         lingerPos = null;
         serverMissTicks = 0;
@@ -1344,6 +1345,7 @@ public final class MissileChaseCamController {
         Vec3 pc = client ? m.getPosition(pt).add(0, m.getBbHeight() * 0.45, 0) : null;
         int source = SOURCE.select(now, pc != null, serverFresh, ps != null, pc != null && ps != null ? pc.distanceToSqr(ps) : 0.0);
         if (SOURCE.switched()) RIG.glideOnce();
+        RIG.smoothing(source == WeaponChaseSource.SERVER ? 0.12 : 0.0);   // WCAM-3: pose arrival jitter; a drawn entity is exact
         if (source == WeaponChaseSource.CLIENT) {
             p = pc;
             v = m.position().subtract(m.xo, m.yo, m.zo);
@@ -1388,6 +1390,17 @@ public final class MissileChaseCamController {
         double[] v = WeaponCamProxyRules.velocityPerTick(serverX, serverY, serverZ, serverPX, serverPY, serverPZ, hasPrevServer, poseGapNs);
         float yaw = WeaponCamProxyRules.extrapolateAngle(hdgYawO, serverYaw, age, poseGapNs);
         float pitch = WeaponCamProxyRules.extrapolateAngle(hdgPitchO, serverPitch, age, poseGapNs);
+        // WCAM-3: draw the stand-in where the camera is locked (the rig's tracked point and smoothed velocity), not at the raw
+        // dead-reckoned pose: otherwise pose arrival jitter shakes the model on screen while the camera itself is steady.
+        Vec3 tp = RIG.target(), tv = RIG.velocity();
+        if (tp != null && tv != null && !client) {
+            p = new double[]{tp.x, tp.y, tp.z};
+            v = new double[]{tv.x / 20.0, tv.y / 20.0, tv.z / 20.0};
+            if (tv.lengthSqr() > 1.0) {
+                yaw = (float) (Mth.atan2(-tv.x, tv.z) * Mth.RAD_TO_DEG);
+                pitch = (float) (Mth.atan2(-tv.y, Math.sqrt(tv.x * tv.x + tv.z * tv.z)) * Mth.RAD_TO_DEG);
+            }
+        }
         WeaponCamProxy.publish(targetId, client, hasServerPose, lingerTicks > 0, age, p, yaw, pitch, v);
     }
 

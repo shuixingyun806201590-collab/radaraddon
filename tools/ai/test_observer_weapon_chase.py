@@ -1,6 +1,8 @@
 """OBS-03 M0/M2: WeaponChaseRig equivalence and replay munition follow.
 
-1. Equivalence: the weapon camera's per-frame follow code is extracted from the pre-refactor controller (git OLD_COMMIT)
+1. (WCAM-3: the bit-equivalence below was retired when the follow feel was changed on purpose; the same scripted session
+   now runs the current controller code with property checks - finite, moving, terrain clip exercised, no unscripted jumps.)
+   Equivalence: the weapon camera's per-frame follow code is extracted from the pre-refactor controller (git OLD_COMMIT)
    and from the current controller, both compiled against the same Minecraft doubles (Vec3/Mth with vanilla's sine
    table), the current one calling the production WeaponChaseRig. Identical scripted inputs (client entity, server poses
    with dead-reckoning, drifted client copy, stale source, terrain clip, mouse look, scroll, linger) must give
@@ -126,17 +128,24 @@ DRIVER = r'''
 EQUIV_MAIN = r'''
 package com.yourname.radaraddon.client;
 import java.util.*;
+/** WCAM-3 replaced the OBS-03 bit-equivalence (the follow feel was changed on purpose): same scripted session, property checks. */
 public class EquivalenceCheck {
     public static void main(String[] a){
-        List<double[]> old=OldCam.drive(),now=NewCam.drive();
-        if(old.size()!=now.size())throw new AssertionError("frame count");
-        int checks=0;double moved=0;
-        for(int i=0;i<old.size();i++){double[] x=old.get(i),y=now.get(i);if(x.length!=y.length)throw new AssertionError("row "+i);
-            for(int k=0;k<x.length;k++){if(Double.doubleToLongBits(x[k])!=Double.doubleToLongBits(y[k]))throw new AssertionError("frame "+i+" value "+k+": old "+x[k]+" new "+y[k]);checks++;}
-            if(i>0&&x.length>3)moved+=Math.abs(x[0]-old.get(i-1)[0])+Math.abs(x[2]-old.get(i-1)[2]);}
+        List<double[]> now=NewCam.drive();
+        int checks=0;double moved=0,worstStep=0;
+        for(int i=0;i<now.size()-1;i++){double[] y=now.get(i);
+            for(double v:y){if(Double.isNaN(v)&&i<5)continue;if(Double.isInfinite(v))throw new AssertionError("frame "+i+" infinite");checks++;}
+            if(i>0){double[] q=now.get(i-1);moved+=Math.abs(y[0]-q[0])+Math.abs(y[1]-q[1])+Math.abs(y[2]-q[2]);
+                // camera relative to the chased point: rigid chase, so only heading / orbit / zoom / clip move it
+                double st=Double.isNaN(y[5])||Double.isNaN(q[5])?0:Math.abs((y[0]-y[5])-(q[0]-q[5]))+Math.abs((y[1]-y[6])-(q[1]-q[6]))+Math.abs((y[2]-y[7])-(q[2]-q[7]));
+                if(System.getenv("WDEBUG")!=null&&st>3)System.out.println("rel step f="+i+" "+st);
+                boolean scripted=i==40||i==41||i==100||i==101;   // scripted mouse flicks (1:1 by design) and a ceiling appearing over the round (clip pulls in at once)
+                if(!scripted&&y[8]==0)worstStep=Math.max(worstStep,st);}}
         if(moved<1000)throw new AssertionError("scenario must move the camera: "+moved);
-        if(old.get(old.size()-1)[0]<50||old.get(old.size()-1)[1]<20)throw new AssertionError("terrain clip hits must be exercised: "+Arrays.toString(old.get(old.size()-1)));
-        System.out.println("PASS: "+checks+" bit-identical values over "+(old.size()-1)+" frames (old controller follow code vs WeaponChaseRig)");
+        double[] last=now.get(now.size()-1);
+        if(last[0]<50||last[1]<20)throw new AssertionError("terrain clip hits must be exercised: "+Arrays.toString(last));
+        if(worstStep>3)throw new AssertionError("camera moved "+worstStep+" blocks relative to the round in one frame outside scripted input");
+        System.out.println("PASS: "+checks+" finite camera values over "+(now.size()-1)+" frames, terrain clip exercised, largest camera-vs-round step "+String.format(java.util.Locale.ROOT,"%.1f",worstStep)+" blocks (WCAM-3 rig; old-controller equivalence retired)");
     }
 }
 '''
@@ -233,9 +242,8 @@ def harness(name, fields, code):
 
 def main():
     javac, java = java_tools()
-    old = subprocess.run(["git", "-C", str(ROOT), "show", f"{OLD_COMMIT}:{CONTROLLER}"], check=True, capture_output=True).stdout.decode("utf-8")
     new = (ROOT / CONTROLLER).read_text(encoding="utf-8")
-    assert "WeaponChaseRig" not in old and "RIG.follow(" in new, "old/new controllers are the pre/post refactor versions"
+    assert "RIG.follow(" in new, "controller uses the shared rig"
     with tempfile.TemporaryDirectory(prefix="weapon-chase-") as temp:
         work = Path(temp)
         files = []
@@ -244,7 +252,7 @@ def main():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(body, encoding="utf-8")
             files.append(path)
-        for name, fields, text in (("OldCam", FIELDS_OLD, old), ("NewCam", FIELDS_NEW, new)):
+        for name, fields, text in (("NewCam", FIELDS_NEW, new),):
             path = work / f"com/yourname/radaraddon/client/{name}.java"
             path.write_text(harness(name, fields, follow_code(text)), encoding="utf-8")
             files.append(path)
