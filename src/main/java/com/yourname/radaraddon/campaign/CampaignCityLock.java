@@ -12,9 +12,9 @@ import net.minecraft.server.level.ServerLevel;
 final class CampaignCityLock {
     private CampaignCityLock() {}
 
-    /** /campaign cities undo in progress, per zone (CampaignCityBuild sets these). */
-    static final boolean[] UNDO = new boolean[CampaignCityData.ZONES];
-    /** The zone whose builder is writing right now (its own fixtures do not lock against it), or -1. Server thread only. */
+    /** /campaign cities undo in progress, per city place (CampaignCityBuild sets these). */
+    static final boolean[] UNDO = new boolean[CampaignCityData.SLOTS];
+    /** The city place whose builder is writing right now (its own fixtures do not lock against it), or -1. Server thread only. */
     static int writing = -1;
 
     static boolean fixture(ServerLevel l, BlockPos pos) {

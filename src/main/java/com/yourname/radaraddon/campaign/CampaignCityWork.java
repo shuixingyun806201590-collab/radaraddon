@@ -36,6 +36,8 @@ final class CampaignCityWork {
     /** CITY-21: the plan's block indices in band order for the verify, and where each band's begin (one more entry at the end). */
     int[] vorder, vstart;
     CompletableFuture<CityPlan> future;
+    /** CITY-31: a town's own way in being worked out on the planner's thread (a town sited before CITY-31, no road to it). */
+    CompletableFuture<int[]> entry;
     CityPlan plan;
     /** The plan's blocks, and per chunk {next, op indices bottom up}. */
     int[] ox, oy, oz, oid;

@@ -18,18 +18,18 @@
 - `jh17/直升机/串台`→[瞄准](lessons/ga-aim.md)/[直升机](lessons/heli-aim.md)
 - `虚拟IR丢跟踪 模块点火延迟 无尾烟 反复装配 powered`→[适配审查](lessons/munition-adapter-audit.md)；待验
 - `失锁旧方向 哑弹继续飞 动态配置 穿透重复 船几何`→[寻的接触](lessons/munition-guidance-contact.md)；待验
-- `旋翼别人看不转 扬尘不一致`→[旋翼同步](lessons/rotor-sync.md)；待验
+- `旋翼别人看不转 扬尘`→[旋翼同步](lessons/rotor-sync.md)；待验
 - `spark 票普查 存档 genHeight`→[性能](lessons/server-perf-patches.md)/[区块](lessons/chunk-holder-scans.md)/[普查](lessons/chunk-ticket-census.md)/[刷船](lessons/perf2-terrain-spawn.md)；`AI交界减速`→[地形票](lessons/ai-terrain-tickets.md)；`vsphys 重启掉静态船`→[vsphys](lessons/vsphys-static-ownership.md)；`静态壳 传送朝向`→[静态壳](lessons/campaign-shell.md)；`Create 幽灵转速`→[传动](lessons/create-kinetics-guard.md)。实机待验
 - `滑翔定速 舵角存档 预测过期 未知高度 封存测试`→[控制预测](lessons/munition-control-prediction.md)；待验
 - `逻辑弹 重复UUID 存档复活 代次 区块就绪 弹轴`→[逻辑弹](lessons/munition-runtime.md)；待验
-- `EVENT 169 租约全表扫描 等待永不过期 owns kind3`→[EVENT一票](lessons/munition-event-leases.md)；替身过，G1/G2待验
+- `EVENT 169 租约全表扫描 owns kind3`→[EVENT一票](lessons/munition-event-leases.md)；替身过，G1/G2待验
 - `远距停飞 前探票 船坞缺块`→[远距续飞](lessons/munition-farflight.md)；待验
 - `虚拟弹/扫射特效 烟预算 高度代次 ID冲突`→[特效高度](lessons/munition-fx-height.md)；待验
 - `机炮吊舱 开一炮卡一下 CBC穿甲高爆`→[吊舱CBC弹](lessons/gun-pod-cbc.md)；待验
 - `CBC TAOV 炮弹消失 鱼雷 船坞 pin discard`→[弹坐标](lessons/projectile-shipyard.md)；`炮射哑弹`→[碰炸](lessons/hull-contact-fuze.md)；`巨炮没坑多方块`→[重置](lessons/naval-gun-reset.md)；`舰船AI核心 敌我 炮塔`→[SH-3](lessons/ship-ai-player-core.md)/`浮力`→[SH-4](lessons/ship-ai-buoyancy.md)
-- `车轮`→[轮](lessons/vs-wheels.md)/[抖](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[肘](lessons/track-bogie.md)/[起落](lessons/landing-gear.md)/[弹](lessons/emals-deck.md)/[阻](lessons/arresting-gear.md)；`AI坦克 路网 桥 河城 内饰 屋顶 港池`→[GV](lessons/ground-ai.md)/[路](lessons/campaign-roads-rd3.md)/[阵地](lessons/campaign-node-villages.md)/[城件](lessons/campaign-city-fixtures.md)/[河城](lessons/city-river-towns.md)
-- `所有船消失 industry dropShips claim 维度`→[删船](lessons/ship-dimension.md)；`box too big DISTXFORM 票`→[LOG-1](lessons/server-log-vs-box-dist.md)
-- `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)；实机未验
+- `车轮`→[轮](lessons/vs-wheels.md)/[抖](lessons/wheel-jitter.md)/[履带](lessons/tracks.md)/[肘](lessons/track-bogie.md)/[起落](lessons/landing-gear.md)/[弹](lessons/emals-deck.md)/[阻](lessons/arresting-gear.md)；`AI坦克 路网 桥 河城 内饰 屋顶 港池`→[GV](lessons/ground-ai.md)/[路](lessons/campaign-roads-rd3.md)/[阵地](lessons/campaign-node-villages.md)/[城件](lessons/campaign-city-fixtures.md)/[河城](lessons/city-river-towns.md)/[编译](lessons/campaign-game-typecheck.md)
+- `船消失 dropShips claim 维度`→[删船](lessons/ship-dimension.md)；`box too big DISTXFORM 票`→[LOG-1](lessons/server-log-vs-box-dist.md)
+- `VarInt too big 锁定掉线 256 registerMessage 协议`→[网络容量](lessons/network-capacity.md)；未验
 - `武器栏合并 舰空绑垂发 rackKind`→[自有kind](lessons/fleet-rack-kinds.md)；待验
 - `机载雷达自锁 附属船 AESA 串台 ANT 光栅`→[本机](lessons/airborne-own-airframe.md)/[AR-ANT](lessons/airborne-ant-crosstalk.md)/[AR-1](lessons/airborne-radar-raster.md)
 

@@ -57,7 +57,7 @@ public class CityFixtureCheck {
   boolean naval=false;for(long f:w.fixtures){int fx=(int)(f>>38),fz=(int)(f<<26>>38);if(plan.dock.contains(CityPlan.cell(fx,fz)))naval=true;}
   check(!plan.dock.isEmpty()&&naval,"the naval base's crane over the dry dock is among the fixtures (dock "+plan.dock.size()+" cells)");
   // 2. the lock follows the city's state
-  CampaignCityData cd=new CampaignCityData();boolean[] undoing=new boolean[4];
+  CampaignCityData cd=new CampaignCityData();boolean[] undoing=new boolean[CampaignCityData.SLOTS];
   cd.fixtures(2,w.fixtures);long one=w.fixtures[0];
   long plain=BlockPos.asLong(512,71,512);check(!mod.contains(plain),"a vanilla position to compare");
   cd.state[2]=CampaignCityData.SITED;boolean sited=cd.fixture(one,undoing,-1);
@@ -84,7 +84,7 @@ public class CityFixtureCheck {
   java.util.function.IntFunction<net.minecraft.world.level.block.state.BlockState> stateOf=i->{String id=plan.palette.get(i);return st.computeIfAbsent(id,k->k.equals(CityPlan.AIR)?net.minecraft.world.level.block.Blocks.AIR.defaultBlockState():new net.minecraft.world.level.block.Block(k).defaultBlockState());};
   CampaignRoadGround ground=new CampaignRoadGround(lv);CampaignRoadJournal jr=new CampaignRoadJournal(103);boolean[] done={false};
   CampaignCityLock.writing=3;
-  try{long chunk=net.minecraft.world.level.ChunkPos.asLong(at.getX()>>4,at.getZ()>>4);int guard=0;do{w.write(lv,jr,ground,chunk,4096,stateOf,done);}while(!done[0]&&guard++<1000);}
+  try{long chunk=net.minecraft.world.level.ChunkPos.asLong(at.getX()>>4,at.getZ()>>4);int guard=0;do{w.write(lv,jr,ground,chunk,4096,stateOf,done,new java.util.HashSet<>());}while(!done[0]&&guard++<1000);}
   finally{CampaignCityLock.writing=-1;}
   String wantId=plan.get(at.getX(),at.getY(),at.getZ());
   check(lv.getBlockState(at).getBlock().id.equals(wantId),"a fixture cell that still held earth is written by its own city ("+lv.getBlockState(at).getBlock().id+", want "+wantId+")");
@@ -125,16 +125,17 @@ def run(mutant=None):
         for name, body in STUB.items():
             p = tmp / Path(name.replace('.', '/') + '.java'); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('package ' + name.rsplit('.', 1)[0] + ';' + body); files.append(p)
         base = ROOT / 'src/main/java/com/yourname/radaraddon/campaign'
-        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignCityWork', 'CampaignCityData', 'CampaignCityLock'):
+        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignCityWork', 'CampaignCityFelling', 'CampaignCityFellLevel', 'CampaignCityFellWorld', 'CampaignCityData', 'CampaignCityLock'):
             src = (base / (n + '.java')).read_text()
             if mutant and MUTANTS[mutant][0] == n:
                 assert MUTANTS[mutant][1] in src, mutant
                 src = src.replace(MUTANTS[mutant][1], MUTANTS[mutant][2])
             p = tmp / (n + '.java'); p.write_text(src); files.append(p)
         p = tmp / 'CityFixtureCheck.java'; p.write_text(HARNESS); files.append(p)
-        files += sorted((base / 'road').glob('*.java')) + sorted((base / 'city').glob('*.java'))
+        files += sorted((base / 'road').glob('*.java')) + sorted((base / 'city').glob('*.java')) + sorted((base / 'rail').glob('*.java'))
         subprocess.run(['javac', '-nowarn', '-encoding', 'UTF-8', '-cp', cp, '-d', str(tmp / 'classes'), *map(str, files)], check=True)
-        return subprocess.run(['java', '-cp', str(tmp / 'classes') + os.pathsep + cp, PACKAGE + '.CityFixtureCheck'], capture_output=True, text=True)
+        res = str(ROOT / 'src/main/resources')                   # CITY-6 on: the house templates the planner reads
+        return subprocess.run(['java', '-cp', str(tmp / 'classes') + os.pathsep + res + os.pathsep + cp, PACKAGE + '.CityFixtureCheck'], capture_output=True, text=True)
 
 
 def main():

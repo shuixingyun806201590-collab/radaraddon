@@ -95,7 +95,9 @@ public final class CityParams {
             /** CITY-29: no marina. */
             MUT_NO_MARINA = 37,
             /** CITY-30 (user 11-05 "按地形换城的风格"): the town's colours by its province alone, not by its ground. */
-            MUT_NO_TERRAIN_STYLE = 38;
+            MUT_NO_TERRAIN_STYLE = 38,
+            /** CITY-31 (user 11-05 "开始做自动刷出了"): a town for a player sited anywhere in his zone, not near him. */
+            MUT_TOWN_ANYWHERE = 39;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */

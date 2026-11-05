@@ -227,7 +227,10 @@ public final class RoadParams {
             MUT_NO_JUNCTION_MERGE = 41,
             /** RD-9 (user 11-03 "把已建好的路接缝补半砖也做了"): a road built before the other road at its junction is never laid again
              *  there (no seam pass when the other road's section is built, no one-time pass over an existing world). */
-            MUT_NO_SEAM_REPAIR = 42;
+            MUT_NO_SEAM_REPAIR = 42,
+            /** CITY-31 (user 11-05 "开始做自动刷出了"): a town's own way in is a vertex like any other: its apron left unbuilt, a gap
+             *  between the road's end and the town's main street. */
+            MUT_NO_TOWN_GATE = 43;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {

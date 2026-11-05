@@ -115,6 +115,9 @@ public final class RoadRouter {
 
     private boolean avoided(int cx, int cz) {
         if (avoid.length == 0) return false;
+        // CITY-31: the edge's own end cells are never avoided (an end is never forbidden, RoadNodeAccess): a town's own way in lies 12
+        // past its rim, and the 32-block coarse cell holding it has its centre inside the town's disc
+        if (cx == gx && cz == gz || cx == sx && cz == sz) return false;
         double x = cx * (double) cellSize + cellSize / 2.0, z = cz * (double) cellSize + cellSize / 2.0;
         for (double[] a : avoid) if (Math.hypot(x - a[0], z - a[1]) < a[2]) return true;
         return false;

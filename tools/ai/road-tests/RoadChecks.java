@@ -51,9 +51,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SECTION_OVERLAP, RoadParams.MUT_SAMPLE_STEPS, RoadParams.MUT_NO_JUNCTION_MERGE, RoadParams.MUT_NO_SEAM_REPAIR};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SECTION_OVERLAP, RoadParams.MUT_SAMPLE_STEPS, RoadParams.MUT_NO_JUNCTION_MERGE, RoadParams.MUT_NO_SEAM_REPAIR, RoadParams.MUT_NO_TOWN_GATE};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "section-overlap", "sample-steps", "no-junction-merge", "no-seam-repair"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "section-overlap", "sample-steps", "no-junction-merge", "no-seam-repair", "no-town-gate"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -569,6 +569,34 @@ public final class RoadChecks {
         check(through >= r - 2, "CITY-2 other roads go round the city (nearest " + (int) through + " of " + r + ")");
     }
 
+    /**
+     * CITY-31 (user 11-05 "开始做自动刷出了"): a town begun with its own way in (no road fixed to it yet) is a vertex at that way in, 12
+     * past its rim, with a gate mark there: the road to it is built right up to the way in (where the town's main street starts, no
+     * gap), and no road comes into the town's disc.
+     */
+    static void cityGate(RoadParams p) {
+        int cx = 520, cz = 300, town = 90, r = town + 4, gx = cx - town - 12, gz = cz;
+        RoadScene s = new RoadScene("city-gate", 1024, 29).terrain(70, 4, 220, 4);
+        s.vertex(0, 150, 500, RoadVertex.NODE).vertex(1, 880, 520, RoadVertex.NODE).vertex(2, 520, 880, RoadVertex.NODE).vertex(9004, gx, gz, RoadVertex.CITY);
+        s.area.nodeObstacles.add(new double[]{cx, cz, r});
+        s.area.nodeObstacles.add(new double[]{gx, gz, 0, com.yourname.radaraddon.campaign.road.RoadNodeAccess.GATE});
+        RoadGraph g = plan(s, p, null);
+        int toCity = 0;
+        double reach = Double.MAX_VALUE, inside = Double.MAX_VALUE;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            boolean city = e.a == 9004 || e.b == 9004;
+            if (city) toCity++;
+            for (int i = 0; i < e.px.length; i++) {
+                if (!RoadKind.built(e.kind[i])) continue;
+                if (city) reach = Math.min(reach, Math.hypot(e.px[i] - gx, e.pz[i] - gz));
+                inside = Math.min(inside, Math.hypot(e.px[i] - cx, e.pz[i] - cz));
+            }
+        }
+        check(toCity > 0 && reach <= 2, "CITY-31 the road to a town's own way in is built up to it (" + toCity + " edges, nearest built " + (reach == Double.MAX_VALUE ? "none" : String.format("%.1f", reach)) + ", 2 at most)");
+        check(inside >= r - 2, "CITY-31 no road comes into the town (nearest " + (int) inside + " of " + r + ")");
+    }
+
     /** Runs the verifier to the end on fully readable ground: {verified edges, blocked edges}. */
     static int[] runVerifier(RoadVerifier v, RoadGraph g, RoadGroundProbe ground) {
         v.reset(g);
@@ -707,6 +735,7 @@ public final class RoadChecks {
         soundNarrows(p);
         verifyFreeze(p);
         cityVertex(p);
+        cityGate(p);
         detourReplan(p);
         System.out.printf("%-12s %5s %5s %4s %6s %6s %6s %5s %7s %7s %8s %8s %6s %6s %7s %7s %7s%n", "scene", "v", "edges", "comp", "len", "detour", "grade", "steps", "bridges", "maxSpan", "cut", "fill", "plan", "probes", "ops", "sec", "blkSec");
         Map<String, RoadGraph> graphs = new HashMap<>();

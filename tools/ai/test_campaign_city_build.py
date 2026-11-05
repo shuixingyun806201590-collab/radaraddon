@@ -31,6 +31,11 @@ STUB['net.minecraft.core.BlockPos'] = STUB['net.minecraft.core.BlockPos'].replac
 STUB['net.minecraft.server.level.ServerLevel'] = STUB['net.minecraft.server.level.ServerLevel'].replace(
     'public int reads,', 'public net.minecraft.server.MinecraftServer server=new net.minecraft.server.MinecraftServer();public net.minecraft.server.MinecraftServer getServer(){return server;}public int reads,')
 STUB['com.yourname.radaraddon.RadarAddonMod'] = '''public class RadarAddonMod{public static final Log LOGGER=new Log();public static class Log{public void info(String s,Object... a){}public void warn(String s,Object... a){}}}'''
+# CITY-15 reshape (neighbour shapes of panes, walls, stairs): the classes it asks for, and a Block that keeps a state as it is
+for k in ('CrossCollisionBlock', 'WallBlock', 'StairBlock'):
+    STUB['net.minecraft.world.level.block.' + k] = 'public class ' + k + ' extends Block{public ' + k + '(){super("' + k.lower() + '");}}'
+STUB['net.minecraft.world.level.block.Block'] = STUB['net.minecraft.world.level.block.Block'].replace('public final String id;', 'public final String id;public static net.minecraft.world.level.block.state.BlockState updateFromNeighbourShapes(net.minecraft.world.level.block.state.BlockState s,Object level,Object pos){return s;}', 1)
+STUB[PACKAGE + '.CampaignRailBlocks'] = '''final class CampaignRailBlocks{static void bind(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState s,com.yourname.radaraddon.campaign.city.CityPlan plan){}static boolean curve(net.minecraft.server.level.ServerLevel l,double[] c){return true;}}'''
 STUB['net.minecraft.server.MinecraftServer'] = '''public class MinecraftServer{public static java.nio.file.Path root;public java.nio.file.Path getWorldPath(Object r){return root;}}'''
 STUB['net.minecraft.world.level.storage.LevelResource'] = '''public class LevelResource{public static final Object ROOT=new Object();}'''
 
@@ -59,7 +64,7 @@ public class CityBuildCheck {
   BlockState theirBlock=new Block("player:crate").defaultBlockState();
   l.world.put(theirs,theirBlock);l.owned.add(theirs.asLong());
   int changed=0;boolean[] done={false};
-  for(long c:w.byChunk.keySet()){int n;do{n=w.write(l,j,ground,c,500,i->state(plan.palette.get(i)),done);changed+=n;}while(!done[0]);}
+  for(long c:w.byChunk.keySet()){int n;do{n=w.write(l,j,ground,c,500,i->state(plan.palette.get(i)),done,new java.util.HashSet<>());changed+=n;}while(!done[0]);}
   int[] wrong={0},journaled={0};
   plan.forEach((x,y,z,id)->{BlockPos q=new BlockPos(x,y,z);if(q.equals(theirs))return;BlockState want=state(id),now=l.getBlockState(q);if(now!=want)wrong[0]++;if(want!=initial(q)&&j.placed.get(q.asLong())!=Block.getId(want))journaled[0]++;});
   check(wrong[0]==0,"every planned block is in place ("+wrong[0]+" not)");
@@ -69,7 +74,7 @@ public class CityBuildCheck {
   check(changed==need[0],"a block already as planned is kept, not written or journaled ("+changed+" written, "+need[0]+" needed)");
   // restart: a new work from the same plan, every chunk cursor back at 0
   int before=l.writes;CampaignCityWork again=new CampaignCityWork();again.unpack(plan);int rewrote=0;
-  for(long c:again.byChunk.keySet()){do{rewrote+=again.write(l,j,ground,c,500,i->state(plan.palette.get(i)),done);}while(!done[0]);}
+  for(long c:again.byChunk.keySet()){do{rewrote+=again.write(l,j,ground,c,500,i->state(plan.palette.get(i)),done,new java.util.HashSet<>());}while(!done[0]);}
   check(rewrote==0&&l.writes==before,"a restart re-running every chunk writes nothing twice ("+rewrote+")");
   // the journal outlives a restart
   java.nio.file.Path dir=java.nio.file.Files.createTempDirectory("city-journal");net.minecraft.server.MinecraftServer.root=dir;
@@ -97,17 +102,19 @@ def run(mutant=None):
         for name, body in STUB.items():
             p = tmp / Path(name.replace('.', '/') + '.java'); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('package ' + name.rsplit('.', 1)[0] + ';' + body); files.append(p)
         base = ROOT / 'src/main/java/com/yourname/radaraddon/campaign'
-        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal'):
+        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignCityFelling', 'CampaignCityFellLevel', 'CampaignCityFellWorld'):
             p = tmp / (n + '.java'); p.write_text((base / (n + '.java')).read_text()); files.append(p)
         work = (base / 'CampaignCityWork.java').read_text()
         if mutant == 'keep': work = work.replace('if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;', '')
-        if mutant == 'rewrite': work = work.replace('if (cur == want) { journal.keep(pos.immutable()); continue; }', '')
-        if mutant == 'journal': work = work.replace('journal.note(pos.immutable(), cur, want);', '')
+        if mutant == 'rewrite': work = work.replace('if (cur == want) {', 'if (false) {')
+        if mutant == 'journal': work = work.replace('            journal.note(pos.immutable(), cur, want);\n            if (l.setBlock(pos, want, FLAGS)) {', '            if (l.setBlock(pos, want, FLAGS)) {')
+        assert mutant is None or work != (base / 'CampaignCityWork.java').read_text(), 'mutant ' + mutant + ' changed nothing: its pattern is stale'
         p = tmp / 'CampaignCityWork.java'; p.write_text(work); files.append(p)
         p = tmp / 'CityBuildCheck.java'; p.write_text(HARNESS); files.append(p)
-        files += sorted((base / 'road').glob('*.java')) + sorted((base / 'city').glob('*.java'))
+        files += sorted((base / 'road').glob('*.java')) + sorted((base / 'city').glob('*.java')) + sorted((base / 'rail').glob('*.java'))
         subprocess.run(['javac', '-nowarn', '-encoding', 'UTF-8', '-cp', cp, '-d', str(tmp / 'classes'), *map(str, files)], check=True)
-        return subprocess.run(['java', '-cp', str(tmp / 'classes') + os.pathsep + cp, PACKAGE + '.CityBuildCheck'], capture_output=True, text=True)
+        res = str(ROOT / 'src/main/resources')                   # CITY-6 on: the house templates the planner reads
+        return subprocess.run(['java', '-cp', str(tmp / 'classes') + os.pathsep + res + os.pathsep + cp, PACKAGE + '.CityBuildCheck'], capture_output=True, text=True)
 
 
 def main():
