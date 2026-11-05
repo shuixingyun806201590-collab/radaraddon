@@ -3,7 +3,7 @@ through world/player/network stand-ins.
 
 Real classes compiled: RadioNetOps, RadioNetSavedData, RadioNetIndex, RadioStationSnap, RadioStationPublish,
 RadioMarkSnap, RadioCallSnap, RadioNetPhrase(s), RadioNatoCatalog/Type, RadioNetRules, RadioNetView,
-RadioJointTask/Member/Review, TacticalRadioBlockEntity, MiluStrikeZones/Zone/Job, network.RadioNetSyncPacket,
+RadioJointTask/Member/Review, TacticalRadioBlockEntity, MiluNoGrief, RadioServerConfig, MiluStrikeJob, network.RadioNetSyncPacket,
 client.RadioNetClient.  Stand-ins: Minecraft/Forge types, VS2 helpers, IFF registry, FCR/CIC blocks, network send.
 
 Not a Forge/gradle compile and not an in-game test.
@@ -17,7 +17,7 @@ import os, re, shutil, subprocess, sys, tempfile
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'src/main/java/com/yourname/radaraddon'
 P = 'com/yourname/radaraddon/'
-BASELINE = 'origin/integrate-20261014'
+BASELINE = '032ced36'  # pre-RADIO-R1 integrate head; do not move
 
 
 def jdk():
@@ -56,7 +56,25 @@ stub('net/minecraft/world/phys/Vec3', '''public class Vec3 {
  public double distanceToSqr(double a, double b, double c) { return (x-a)*(x-a)+(y-b)*(y-b)+(z-c)*(z-c); }
  public double distanceTo(Vec3 v) { return Math.sqrt(distanceToSqr(v)); }
 }''')
-stub('net/minecraft/world/phys/AABB', 'public class AABB { public double minX, minY, minZ, maxX, maxY, maxZ; }')
+stub('net/minecraft/world/phys/AABB', '''public class AABB { public double minX, minY, minZ, maxX, maxY, maxZ;
+ public AABB() {}
+ public AABB(Vec3 a, Vec3 b) { minX = Math.min(a.x, b.x); minY = Math.min(a.y, b.y); minZ = Math.min(a.z, b.z); maxX = Math.max(a.x, b.x); maxY = Math.max(a.y, b.y); maxZ = Math.max(a.z, b.z); }
+ public AABB inflate(double r) { AABB o = new AABB(); o.minX = minX - r; o.minY = minY - r; o.minZ = minZ - r; o.maxX = maxX + r; o.maxY = maxY + r; o.maxZ = maxZ + r; return o; }
+ public boolean contains(Vec3 v) { return v.x >= minX && v.x <= maxX && v.y >= minY && v.y <= maxY && v.z >= minZ && v.z <= maxZ; }
+}''')
+stub('net/minecraft/world/entity/Entity', '''public class Entity {
+ public net.minecraft.world.phys.Vec3 pos; public boolean alive = true; final net.minecraft.nbt.CompoundTag data = new net.minecraft.nbt.CompoundTag();
+ public Entity(double x, double y, double z) { pos = new net.minecraft.world.phys.Vec3(x, y, z); }
+ public net.minecraft.nbt.CompoundTag getPersistentData() { return data; }
+ public boolean isAlive() { return alive; }
+}''')
+stub('net/minecraftforge/common/ForgeConfigSpec', '''public class ForgeConfigSpec {
+ public static class BooleanValue { public boolean get() { throw new IllegalStateException("not loaded"); } }
+ public static class Builder {
+  public Builder push(String s) { return this; } public Builder pop() { return this; } public Builder comment(String s) { return this; }
+  public BooleanValue define(String k, boolean d) { return new BooleanValue(); } public ForgeConfigSpec build() { return new ForgeConfigSpec(); }
+ }
+}''')
 stub('net/minecraft/world/phys/HitResult', '''public class HitResult {
  public enum Type { MISS, BLOCK, ENTITY }
  public Type type = Type.MISS; public Vec3 loc = Vec3.ZERO;
@@ -111,7 +129,10 @@ stub('net/minecraft/server/level/ServerLevel', '''public class ServerLevel exten
  public final java.util.Map<net.minecraft.core.BlockPos, net.minecraft.world.level.block.entity.BlockEntity> bes = new java.util.HashMap<>();
  public final java.util.Map<net.minecraft.core.BlockPos, Long> ships = new java.util.HashMap<>();
  public final Storage storage = new Storage();
+ public final java.util.List<net.minecraft.world.entity.Entity> entities = new java.util.ArrayList<>();
  public ServerLevel(String id) { super(id); }
+ public <T extends net.minecraft.world.entity.Entity> java.util.List<T> getEntitiesOfClass(Class<T> c, net.minecraft.world.phys.AABB box, java.util.function.Predicate<? super T> f) {
+  java.util.List<T> out = new java.util.ArrayList<>(); for (var e : entities) if (c.isInstance(e) && box.contains(e.pos) && f.test(c.cast(e))) out.add(c.cast(e)); return out; }
  public Storage getDataStorage() { return storage; }
  public long getGameTime() { return now; }
  public java.util.List<ServerPlayer> players() { return players; }
@@ -283,8 +304,8 @@ REAL = ['radionet/RadioNetOps.java', 'radionet/RadioNetSavedData.java', 'radione
         'radionet/RadioNatoCatalog.java', 'radionet/RadioNatoType.java', 'radionet/RadioJointTask.java',
         'radionet/RadioJointMember.java', 'radionet/RadioJointReview.java', 'radionet/TacticalRadioBlockEntity.java',
         'network/RadioNetSyncPacket.java']
-REAL_NEW = ['radionet/RadioNetRules.java', 'radionet/RadioNetView.java', 'radionet/MiluStrikeZones.java',
-            'radionet/MiluStrikeZone.java', 'radionet/MiluStrikeJob.java', 'client/RadioNetClient.java']
+REAL_NEW = ['radionet/RadioNetRules.java', 'radionet/RadioNetView.java', 'radionet/MiluNoGrief.java',
+            'radionet/RadioServerConfig.java', 'radionet/MiluStrikeJob.java', 'client/RadioNetClient.java']
 
 PROBE = r'''
 import com.yourname.radaraddon.*;
@@ -436,18 +457,32 @@ public class RadioProbe {
   var loaded = RadioNetSavedData.load(saved);
   ck(loaded.calls.size() == data().calls.size() && loaded.marks.size() == data().marks.size() && loaded.nextCallId == data().nextCallId, "radio_net save/load round-trip unchanged");
 
-  // ---------------- R1-4 Milu no-grief window follows its job
-  var dim = W.dimension();
-  var job = new MiluStrikeJob(new UUID(3, 3), dim, BlockPos.ZERO, (byte) 0, (byte) 0, 1, false, Vec3.ZERO, Vec3.ZERO, 1, 0, 0, 0, 1, true, 5);
-  MiluStrikeZones.open(job, dim, new Vec3(1000, 64, 1000), 64, W.now + 1500);
-  ck(MiluStrikeZones.protects(dim, new Vec3(1010, 64, 1000), W.now), "live job window protects");
-  MiluStrikeZones.revoke(job);
-  ck(!MiluStrikeZones.protects(dim, new Vec3(1010, 64, 1000), W.now) && job.zone == null, "refunded job leaves no protection bubble");
-  var job2 = new MiluStrikeJob(new UUID(4, 4), dim, BlockPos.ZERO, (byte) 0, (byte) 0, 1, false, Vec3.ZERO, Vec3.ZERO, 1, 0, 0, 0, 1, true, 5);
-  MiluStrikeZones.open(job2, dim, new Vec3(0, 64, 0), 64, W.now + 10); MiluStrikeZones.open(job2, dim, new Vec3(0, 64, 0), 64, W.now + 10);
-  ck(MiluStrikeZones.size() == 1, "re-opening replaces a job's window");
-  MiluStrikeZones.expire(dim, W.now + 11);
-  ck(MiluStrikeZones.size() == 0, "expired window pruned");
+  // ---------------- D6 open calls per player
+  fresh();
+  var G = radio(0, 6666, "G", 0); var H = radio(100, 6666, "H", 0);
+  ServerPlayer pg = at("pg", G.getBlockPos());
+  RadioNetOps.markAt(pg, G.getBlockPos(), 300, 64, 0, 0);
+  for (int i = 0; i < RadioNetRules.MAX_OPEN_CALLS_PER_PLAYER; i++) { W.now += RadioNetRules.CALL_COOLDOWN_TICKS; RadioNetOps.call(pg, G.getBlockPos(), H.getBlockPos(), 0, "", ""); }
+  ck(RadioNetRules.openCalls(data().calls, pg.getUUID(), 6666) == RadioNetRules.MAX_OPEN_CALLS_PER_PLAYER, "eight open calls accepted");
+  W.now += RadioNetRules.CALL_COOLDOWN_TICKS;
+  String ninth = RadioNetOps.call(pg, G.getBlockPos(), H.getBlockPos(), 0, "", "");
+  ck(ninth.contains("未被收到") && data().calls.size() == RadioNetRules.MAX_OPEN_CALLS_PER_PLAYER, "ninth open call rejected");
+  ServerPlayer ph = at("ph", H.getBlockPos()); RadioNetOps.ack(ph, H.getBlockPos(), 0, "roger");
+  W.now += RadioNetRules.CALL_COOLDOWN_TICKS;
+  ck(RadioNetOps.call(pg, G.getBlockPos(), H.getBlockPos(), 0, "", "").startsWith("§a"), "an acked call frees a slot");
+
+  // ---------------- D2 Milu no-grief = own rounds only; D3 config default
+  fresh();
+  var round = new net.minecraft.world.entity.Entity(10, 64, 10); round.getPersistentData().putBoolean(MiluNoGrief.NBT_NOGRIEF, true);
+  var enemy = new net.minecraft.world.entity.Entity(12, 64, 10);
+  ck(MiluNoGrief.tagged(round) && !MiluNoGrief.tagged(enemy) && !MiluNoGrief.tagged(null), "only tagged Milu rounds are exempt");
+  ck(!MiluNoGrief.taggedNear(W, new Vec3(12, 64, 10)), "no tagged round around: sourceless effect breaks blocks (no global window)");
+  W.entities.add(round);
+  ck(MiluNoGrief.taggedNear(W, new Vec3(15, 64, 10)), "sourceless effect at a live Milu no-grief round is attributed to it");
+  ck(!MiluNoGrief.taggedNear(W, new Vec3(30, 64, 10)), "beyond 8 blocks nothing is protected");
+  round.alive = false;
+  ck(!MiluNoGrief.taggedNear(W, new Vec3(15, 64, 10)), "dead round protects nothing");
+  ck(RadioServerConfig.miluAllowGrief(), "grief allowed by default (config not loaded)");
 
   // ---------------- R1-5 client cache lifecycle
   var mc = net.minecraft.client.Minecraft.getInstance(); mc.level = new net.minecraft.client.multiplayer.ClientLevel(); mc.player = new net.minecraft.client.player.LocalPlayer();
@@ -520,7 +555,6 @@ if __name__ == '__main__':
                 'if (true) return true;\n        BlockPos to = call.toRadio;'), 'third station cannot answer')
     expect_fail('evict oldest regardless', mutate('radionet/RadioNetRules.java', 'if (c == null || c.joint == null) return i;', 'return i;'), 'no task evicted')
     expect_fail('decode stops at 64', mutate('network/RadioNetSyncPacket.java', 'for (int i = 0; i < ns; i++) {', 'for (int i = 0; i < ns && i < MAX_LIST; i++) {'), 'decoder skips surplus')
-    expect_fail('revoke no-op', mutate('radionet/MiluStrikeZones.java', 'ZONES.remove(job.zone);\n        }\n        job.zone = null;', '}\n        job.zone = null;'), 'no protection bubble')
     expect_fail('patch keeps requested source', mutate('radionet/RadioNetRules.java', 'public static byte patchedSource(byte current, byte requested) {\n        return current;', 'public static byte patchedSource(byte current, byte requested) {\n        return requested != 0 ? requested : current;'), 'never forges laser')
     # pre-fix production code (baseline) fails the same checks
     expect_fail('baseline sync packet', {'network/RadioNetSyncPacket.java': baseline('network/RadioNetSyncPacket.java')}, 'decoder skips surplus')
@@ -528,10 +562,17 @@ if __name__ == '__main__':
     code, out = run(sources({'radionet/RadioNetOps.java': base_ops}))
     assert code == 1 and 'third station cannot answer' in out and 'no task evicted' in out and 'never forges laser' in out, out[-3000:]
     print('EXPECTED FAILURE [baseline RadioNetOps]: answer rights / eviction / laser forge')
-    # MiluStrikeOps wiring: refund paths must revoke the job window (contract check; MiluStrikeOps itself is not compiled here)
+    expect_fail('MiluNoGrief ignores tag', mutate('radionet/MiluNoGrief.java', 'return e != null && e.getPersistentData().getBoolean(NBT_NOGRIEF);', 'return false;'), 'only tagged Milu rounds are exempt')
+    expect_fail('open-call cap off', mutate('radionet/RadioNetRules.java', 'public static final int MAX_OPEN_CALLS_PER_PLAYER = 8;', 'public static final int MAX_OPEN_CALLS_PER_PLAYER = 999;'), 'ninth open call rejected')
+    # Wiring contracts for classes not compiled here (MiluStrikeOps, BreadSpreadFields, RadarAddonMod): source checks, not behaviour.
     milu = (SRC / 'radionet/MiluStrikeOps.java').read_text(encoding='utf-8')
-    refunds = [m.start() for m in re.finditer(r'giveChequePoints\((player|sp), job\.firstCost\)', milu)]
-    assert len(refunds) == 2 and all('MiluStrikeZones.revoke(job);' in milu[i - 160:i] for i in refunds), 'refund without revoke'
-    assert 'ZONES.add' not in milu and 'MiluStrikeZones.open(job,' in milu
-    print('CONTRACT OK: both Milu refund paths revoke the job window')
+    assert 'Zones' not in milu and 'ZONES' not in milu, 'global no-grief window still referenced'
+    assert milu.count('public static boolean mayBreakAt(') == 2 and milu.count('        return true;\n    }') >= 2, 'mayBreakAt must no longer protect coordinates'
+    assert 'return !MiluNoGrief.tagged(e);' in milu and 'MiluNoGrief.taggedNear(sl, at)' in milu
+    assert 'boolean grief = p.grief && RadioServerConfig.miluAllowGrief();' in milu and 'volleys, grief, player.position()' in milu
+    spread = (ROOT / 'src/main/java' / P / 'munitions/BreadSpreadFields.java').read_text(encoding='utf-8')
+    assert spread.count('MiluNoGrief.taggedNear(') == 2 and 'if (paintingNoGrief ||' in spread and 'if (!noGrief && st.isAir()' in spread
+    mod = (SRC / 'RadarAddonMod.java').read_text(encoding='utf-8')
+    assert 'ModConfig.Type.SERVER,\n         com.yourname.radaraddon.radionet.RadioServerConfig.SPEC' in mod
+    print('CONTRACT OK: Milu window removed, grief gated by server config, spread fields attributed, config registered')
     print('ALL radio_r1 checks done')
