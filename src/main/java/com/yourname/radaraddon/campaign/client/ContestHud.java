@@ -474,6 +474,11 @@ public final class ContestHud {
         slotsChange = now;
     }
 
+    /** CZ-3: the group of this kind is no longer inbound (shot down, gone home, or a unit that never became real): its marker goes now. */
+    public static void incomingGone(int kind) {
+        for (Iterator<ContestIncoming> it = INCOMING.iterator(); it.hasNext(); ) if (it.next().kind == kind) it.remove();
+    }
+
     /** A group heading in: world position and ground velocity (m, m/s), shown for lifeS unless refreshed. */
     public static void incoming(int kind, int count, double x, double z, double vx, double vz, double lifeS) {
         double now = now();

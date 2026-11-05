@@ -98,7 +98,7 @@ public final class CampaignFrontHud {
         if(fresh){showUntil=now+SHOW_NEW;nextShow=now+SHOW_EVERY;}
         else if(any&&now>=nextShow){showUntil=now+SHOW_AGAIN;nextShow=now+SHOW_EVERY;}
         for(int k=0;k<4;k++){
-            if(n[k]==0){IN_COUNT[k]=0;IN_LAST[k]=null;continue;}
+            if(n[k]==0){if(IN_COUNT[k]>0)ContestHud.incomingGone(k);IN_COUNT[k]=0;IN_LAST[k]=null;continue;} // CZ-3: nothing real of this kind any more: the arrow goes at once
             double x=c[k][0]/n[k],z=c[k][1]/n[k],vx=0,vz=0;double[] p=IN_LAST[k];
             if(p!=null&&now-p[2]>.2&&now-p[2]<5){vx=(x-p[0])/(now-p[2]);vz=(z-p[1])/(now-p[2]);}
             IN_LAST[k]=new double[]{x,z,now};IN_COUNT[k]=n[k];

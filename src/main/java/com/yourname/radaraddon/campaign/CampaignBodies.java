@@ -293,9 +293,14 @@ public final class CampaignBodies {
             // A waiting stronghold transport may take the slot of any quiet live unit (it must be real to be shot down); never evict the transport itself,
             // a formation on its bomb run, or one within SPAWN_MIN_AIR of a player (it vanished in front of them).
             boolean transportWaits=candidates.stream().anyMatch(u->mustBeReal(d,u));
+            // CZ-3: a stronghold slot aircraft / escort / the ace waiting (it holds a stronghold slot, and the HUD only shows it once real) may
+            // also take the slot of a quiet live aircraft (not a ship: seen from afar) that is out of the fight (patrol, heading home) and not a stronghold's own, beyond
+            // SPAWN_MIN_AIR. Before, only one past `materialize` was freed, so a wave's slots sat virtual behind idle hulls near the players.
+            boolean siegeWaits=!transportWaits&&candidates.stream().anyMatch(u->CampaignFront.capExempt(d,u));
             // Farthest first; one that cannot be torn down right now (a ship or entity touching it) no longer blocks the next.
             List<CampaignUnit> far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS
-                    &&(transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR:CampaignRuntime.near(l,x.pos)>d.config.get("materialize")))
+                    &&(transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR
+                      :CampaignRuntime.near(l,x.pos)>d.config.get("materialize")||siegeWaits&&x.kind!=CampaignKind.SHIP&&!CampaignFront.capExempt(d,x)&&!CampaignRuntime.committed(x)&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR))
                 .sorted(Comparator.comparingDouble((CampaignUnit x)->CampaignRuntime.near(l,x.pos)).reversed()).limit(3).toList();
             boolean freed=false;for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;freed=true;break;}
             // Nothing could be freed: the transport comes in one over the physics budget rather than waiting virtual on the ring for good
