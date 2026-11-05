@@ -39,7 +39,7 @@
 
 ## 最近结果（最多 3 条）
 - 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)履带已合待验
-- 11-05 Claude：CITY-16~23、[CITY-21](docs/ai/tasks/2026-11-04-city21-airport.md)机场改地形、[CITY-24](docs/ai/tasks/2026-11-05-city24-capital-square.md)首都广场地标半径260(v31)，feat/city7-rotterdam-facades 已推，离线过、实机待验
+- 11-05 Claude：CITY-16~23、[CITY-21](docs/ai/tasks/2026-11-04-city21-airport.md)机场改地形、[CITY-24](docs/ai/tasks/2026-11-05-city24-capital-square.md)首都广场地标蛛网街半径260、CITY-25高炮阵地(v31)、TK-013 CBC，feat/city7-rotterdam-facades 已推，离线过、实机待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
