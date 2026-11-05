@@ -28,7 +28,8 @@ import java.util.Set;
  * <li>呼叫：对地机下一轮进场打呼叫点（{@link #LOCK_R} 内有船锁船，否则打点），打完一轮回盘旋；制空 / 直升机飞到呼叫点盘旋交战，
  *     开火后 {@link #ENGAGE_HOLD} 秒或到点 {@link #IDLE_HOLD} 秒没目标即完成；{@link #CALL_GIVE_UP} 秒没完成作废。</li>
  * <li>指定进入方向（RW-3，地图 12 点钟盘）：先沿目标外的圆弧绕到那一侧的就位点（{@link SupportOrbit#setupWaypoint}），就位期间不取目标；
- *     到了那一侧（喷气机还要机头朝目标）才放出目标，规划器照常直线进场 / 直升机按当时方位定 AGM 站位，于是从那一侧打；
+ *     到了那一侧（方位差 ≤ 25°、在就位圆 0.9 倍外，机头朝哪都行；RW-3b）就放出目标，规划器自己转向直线进场 / 直升机按当时方位定 AGM 站位，
+ *     于是从那一侧打；
  *     {@link SupportOrbit#SETUP_GIVE_UP} 秒没就位就照常打；对地机没打出弹的一轮会再回那一侧重进。</li>
  * </ul>
  * 服务器线程。顶层类。
@@ -120,7 +121,7 @@ public final class GaSupport {
 	}
 
 	/** 就位检查（每 tick，在交给规划器前）：到了那一侧或就位超时就结束就位，放出目标、重置呼叫作废计时。返回是否刚结束。 */
-	boolean setupTick(TacV pos, TacV vel, long now) {
+	boolean setupTick(TacV pos, long now) {
 		lastNow = now;
 		if (pos != null) lastPos = pos;
 		if (!setup) return false;
@@ -128,7 +129,7 @@ public final class GaSupport {
 			setup = false;
 			return false;
 		}
-		boolean there = SupportOrbit.onSide(TacSense.v(strikePoint), pos, ingressHour, setupDist(), driver == HELI ? null : vel);
+		boolean there = SupportOrbit.onSide(TacSense.v(strikePoint), pos, ingressHour, setupDist());
 		boolean late = now - setupSince > SupportOrbit.SETUP_GIVE_UP * 20;
 		if (!there && !late) return false;
 		setup = false;
@@ -240,7 +241,7 @@ public final class GaSupport {
 
 	/** 对地机 tick 前：盘旋中心、弹药补满、呼叫超时 / 返航时清固定目标。 */
 	void before(GaPilot p, long now) {
-		if (setupTick(p.last == null ? null : p.last.pos, p.last == null ? null : p.last.vel, now) && heldFixed != null) {
+		if (setupTick(p.last == null ? null : p.last.pos, now) && heldFixed != null) {
 			p.fixed = heldFixed;
 			p.target = null;
 			heldFixed = null;
@@ -285,7 +286,7 @@ public final class GaSupport {
 
 	/** 制空机 tick 前：盘旋中心、导弹补满。 */
 	void beforeTac(TacPilot p, long now) {
-		setupTick(p.last == null ? null : p.last.pos, p.last == null ? null : p.last.vel, now);
+		setupTick(p.last == null ? null : p.last.pos, now);
 		p.memory.anchor = centre();
 		p.far = TacPilot.FAR_ROUNDS;
 		p.close = TacPilot.CLOSE_ROUNDS;
@@ -301,7 +302,7 @@ public final class GaSupport {
 
 	/** 直升机 tick 前：盘旋中心、AGM / 空空弹补满。 */
 	void beforeHeli(HeliPilot p, long now) {
-		setupTick(p.body == null ? null : p.body.pos, null, now);
+		setupTick(p.body == null ? null : p.body.pos, now);
 		p.memory.anchor = centre();
 		p.agm = p.kind == HeliPlanner.KIND_AGM ? HeliPilot.AGM_ROUNDS : 0;
 		p.aam = p.kind == HeliPlanner.KIND_AA ? HeliPilot.AAM_ROUNDS : 0;
