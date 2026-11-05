@@ -79,6 +79,9 @@ public final class CraneRigProbeLog {
 			CraneRigPart p = table.get(i);
 			sb.append(String.format(Locale.ROOT, " | %d %s parent %d pivot %s blocks %d up %d slide %d", i, kind(p.kind), p.parent,
 					p.pivotRel.toShortString(), i < partBlocks.length ? partBlocks[i] : -1, p.up, p.maxSlide));
+			if (p.back != 0) {
+				sb.append(" back ").append(p.back); // GAN-1: a trolley's travel back
+			}
 		}
 		line("assemble", base, sb.toString());
 	}

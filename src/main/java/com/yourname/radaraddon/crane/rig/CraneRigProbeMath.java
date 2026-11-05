@@ -95,6 +95,26 @@ public final class CraneRigProbeMath {
 	 * A blocked joint is stalled and stays out of the accumulated values; the others go in, so two joints that only
 	 * collide together stall the second.
 	 */
+	/** GAN-1: a grow direction meaning "whichever way the joint moves" (a trolley). */
+	public static final int BOTH = 2;
+
+	/**
+	 * GAN-1: the direction joint i is probed in this step: {@code grow} as given (+1 / -1 / 0), or for {@link #BOTH} the
+	 * way it moves ({@code next - value}; 0 standing still); a stalled one the way it was stopped ({@code stallDir}, the
+	 * re-check) - unless it now moves the other way, which is probed like any move (review 3: a trolley stopped ahead
+	 * and driven back must not walk into what is behind it unprobed).
+	 */
+	public static int probeDir(int grow, boolean stalled, int stallDir, double value, double next) {
+		if (grow != BOTH) {
+			return grow;
+		}
+		int m = (int) Math.signum(next - value);
+		if (!stalled) {
+			return m;
+		}
+		return m != 0 && m != stallDir ? m : stallDir;
+	}
+
 	public static boolean[] plan(double[] values, double[] nexts, int[] dirs, Blocker blocker) {
 		boolean[] stall = new boolean[values.length];
 		double[] acc = values.clone();

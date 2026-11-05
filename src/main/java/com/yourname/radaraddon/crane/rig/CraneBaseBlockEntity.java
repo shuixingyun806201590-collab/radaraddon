@@ -231,9 +231,13 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		return face == null ? 0.0F : CraneBaseFaces.rpm(level, worldPosition, face);
 	}
 
-	/** RIG-4: the direction a joint grows in, which is probed (slide out, rope paid out, luff down); 0: never probed. */
+	/**
+	 * RIG-4: the direction a joint grows in, which is probed (slide out, rope paid out, luff down); 0: never probed;
+	 * CraneRigProbeMath.BOTH (GAN-1 trolley): the way it moves this step.
+	 */
 	static int growDir(int kind) {
-		return kind == CraneRigLayout.SLIDE || kind == CraneRigLayout.HOIST ? 1 : kind == CraneRigLayout.LUFF ? -1 : 0;
+		return kind == CraneRigLayout.TROLLEY ? CraneRigProbeMath.BOTH
+				: kind == CraneRigLayout.SLIDE || kind == CraneRigLayout.HOIST ? 1 : kind == CraneRigLayout.LUFF ? -1 : 0;
 	}
 
 	/**
@@ -254,12 +258,14 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		CraneRigProbe.Result[] seen = new CraneRigProbe.Result[n];
 		boolean changed = false;
 		for (int i = 0; i < n; i++) {
-			int dir = growDir(s.kind(i));
 			next[i] = s.peek(i);
+			// GAN-1: a trolley is probed the way it moves; a stalled one re-checks the way it was stopped
+			int dir = CraneRigProbeMath.probeDir(growDir(s.kind(i)), s.stalled(i), s.stallDir(i), v[i], next[i]);
 			if (dir == 0) {
 				continue;
 			}
-			if (!s.stalled(i)) {
+			if (!s.stalled(i) || dir != s.stallDir(i)) {
+				// GAN-1 review 3: a stalled trolley moving the other way is probed as any move
 				dirs[i] = dir;
 				continue;
 			}
@@ -462,12 +468,13 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 	}
 
 	private static CraneRigServo freshServo(List<CraneRigPart> table) {
-		int[] kinds = new int[table.size()], reach = new int[table.size()];
+		int[] kinds = new int[table.size()], reach = new int[table.size()], back = new int[table.size()];
 		for (int i = 0; i < kinds.length; i++) {
 			kinds[i] = table.get(i).kind;
 			reach[i] = table.get(i).maxSlide;
+			back[i] = table.get(i).back;
 		}
-		return new CraneRigServo(kinds, reach);
+		return new CraneRigServo(kinds, reach, back);
 	}
 
 	// ---- assemble / disassemble ----------------------------------------------------------------------------------------

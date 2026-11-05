@@ -1,0 +1,38 @@
+{
+  "variants": {
+    "facing=north,vertical_direction=down": {
+      "model": "radaraddon:block/crane_trolley"
+    },
+    "facing=north,vertical_direction=up": {
+      "model": "radaraddon:block/crane_trolley",
+      "x": 180,
+      "y": 180
+    },
+    "facing=east,vertical_direction=down": {
+      "model": "radaraddon:block/crane_trolley",
+      "y": 90
+    },
+    "facing=east,vertical_direction=up": {
+      "model": "radaraddon:block/crane_trolley",
+      "x": 180,
+      "y": 270
+    },
+    "facing=south,vertical_direction=down": {
+      "model": "radaraddon:block/crane_trolley",
+      "y": 180
+    },
+    "facing=south,vertical_direction=up": {
+      "model": "radaraddon:block/crane_trolley",
+      "x": 180
+    },
+    "facing=west,vertical_direction=down": {
+      "model": "radaraddon:block/crane_trolley",
+      "y": 270
+    },
+    "facing=west,vertical_direction=up": {
+      "model": "radaraddon:block/crane_trolley",
+      "x": 180,
+      "y": 90
+    }
+  }
+}

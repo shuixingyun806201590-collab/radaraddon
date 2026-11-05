@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ICI",
+    "W W"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "create:andesite_casing"
+    },
+    "W": {
+      "item": "create:large_cogwheel"
+    }
+  },
+  "result": {
+    "item": "radaraddon:crane_trolley",
+    "count": 1
+  }
+}

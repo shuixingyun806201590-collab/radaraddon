@@ -27,9 +27,16 @@ public final class CraneRigPart {
 	public final int maxSlide;
 	/** RIG-2: +1 when a positive luff turn about +axis raises the boom (CraneRigKinematics.luffUpSign), -1 otherwise. */
 	public final int up;
+	/** GAN-1: a trolley's farthest travel back (against cut); 0 for every other kind. Saved as "Back" (appended). */
+	public final int back;
 
 	public CraneRigPart(UUID id, int parent, int kind, BlockPos jointRel, int cut, BlockPos pivotRel, int axis, int maxSlide,
 			int up) {
+		this(id, parent, kind, jointRel, cut, pivotRel, axis, maxSlide, up, 0);
+	}
+
+	public CraneRigPart(UUID id, int parent, int kind, BlockPos jointRel, int cut, BlockPos pivotRel, int axis, int maxSlide,
+			int up, int back) {
 		this.id = id;
 		this.parent = parent;
 		this.kind = kind;
@@ -39,6 +46,7 @@ public final class CraneRigPart {
 		this.axis = axis;
 		this.maxSlide = maxSlide;
 		this.up = up < 0 ? -1 : 1;
+		this.back = Math.max(0, back);
 	}
 
 	/** The kinematics row of this part. */
@@ -66,6 +74,9 @@ public final class CraneRigPart {
 		t.putInt("Axis", axis);
 		t.putInt("Slide", maxSlide);
 		t.putInt("Up", up);
+		if (back != 0) {
+			t.putInt("Back", back);
+		}
 		return t;
 	}
 
@@ -75,7 +86,7 @@ public final class CraneRigPart {
 		}
 		return new CraneRigPart(t.getUUID("Id"), t.getInt("Parent"), t.getInt("Kind"), BlockPos.of(t.getLong("Joint")),
 				t.getInt("Cut"), BlockPos.of(t.getLong("Pivot")), t.getInt("Axis"), t.getInt("Slide"),
-				t.contains("Up", Tag.TAG_INT) ? t.getInt("Up") : 1);
+				t.contains("Up", Tag.TAG_INT) ? t.getInt("Up") : 1, t.getInt("Back"));
 	}
 
 	public static ListTag saveAll(List<CraneRigPart> parts) {
