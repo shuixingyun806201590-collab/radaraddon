@@ -88,7 +88,9 @@ E1 六机型无 nuke；E2 20 券、8 分钟、每人 1 架、每网 2 架；E3 �
 - 探针（OP）：`/radar_support probe` 每架一行：里程碑 生成/接管/到达盘旋/发现目标/开火/完成呼叫/返航/消失（各带秒数）、当前模式、目标、离盘旋中心、累计开火、剩余油量；日志 `[R6]`。"到达盘旋"判据：对地/制空离召唤点 ≤1100 m，直升机 ≤500 m。
 - 自检（OP，免费）：`/radar_support selftest <0-3> <iff>`：前方 60 m 召唤（油量 3 分钟），再前 100 m 刷敌方靶机（制空 `noxes`，其余 `T72`）并标本网敌对标记，到位后自动呼叫一次；结束时聊天 `自检 PASS` 或 `自检 FAIL（缺：…）` + 里程碑，靶机一起删。
 - 协议/存档：本批无变化（`radaraddon:radionet` 仍 3；`radaraddon_air_support` v1 不变）。
-- 验证：`test_r6_wingman` 98 项 + 两段源码钉住（GaPilot/GaDriver 对 `0ed15eb6`，Tac/Heli 驾驶员对 `349e354d`）+ 12 变异体；新 `test_r6_sim` 闭环模拟台：真实三套规划器 + HeliBody + GaSupport + AirSupportOps，喷气机用限转率/限过载质点替身，四机型各飞一整架次（无标记只盘旋→标记旁敌 AI 自主攻击、旁边友军与玩家载具诱饵不打→敌毁回盘旋→呼叫远处第二敌→完成→回盘旋不再开火→8 分钟返航飞远→删船结账）再飞一遍自检，189 项 PASS、6 个变异体（返航无离场点、到点不返航、制空不补弹、对地呼叫后不清目标、没打的一轮算完成、放行玩家载具）均失败。回归与 javac 见第 6 段末。
+- 验证：`test_r6_wingman` 98 项 + 两段源码钉住（GaPilot/GaDriver 对 `0ed15eb6`，Tac/Heli 驾驶员对 `349e354d`）+ 12 变异体；新 `test_r6_sim` 闭环模拟台：真实三套规划器 + HeliBody + GaSupport + AirSupportOps，喷气机用限转率/限过载质点替身，四机型各飞一整架次（无标记只盘旋→标记旁敌 AI 自主攻击、旁边友军与玩家载具诱饵不打→敌毁回盘旋→呼叫远处第二敌→完成→回盘旋不再开火→8 分钟返航飞远→删船结账）再飞一遍自检，189 项 PASS、6 个变异体（返航无离场点、到点不返航、制空不补弹、对地呼叫后不清目标、没打的一轮算完成、放行玩家载具）均失败。
+- 回归（46 项，含 GA/TAC/直升机/地面/ACM/IFF/电台/舰船 AI，基线 worktree 整合头 `349e354d`，同一 Linux JDK 替身脚本）：**零新增失败**。两边通过 36 项（含 ga_planner 202、tac_planner 60、heli_planner 68、campaign_nuke_mission 81、taov_pilot_authority 15、campaign_ace 42、ground_ai 288 门、radio_r1、r6_wingman）；两边都失败且失败点相同的 10 项为既有问题（缺 gradle 类路径 5 项、ship_nav matplotlib、ga_multipass 1 条、taov_campaign_separation 1 条、ship_ai_player 2 条、ground_nav 挂钟 p99）。`ground_tac` 本分支一次挂钟门 0.1553>0.15 ms（两套并跑负载），单独重跑 856 门全过。
+- javac（改动的 12 个游戏文件 + 源码树解析）：只缺 MC/Forge/TAOV/JOML 类型与继承的 `setDirty`，自有符号无错。gradle 编译/实机：**待验**。
 - 模拟结果（秒，自召唤起）：jh17 到位 2、标记后首发 27.6、呼叫→完成 37.6、→回盘旋 10.8、返航→消失 35.0（2537 m）；FOX2 25.1/84.1/53.0/26.9；JDAM 39.7/34.1/5.7/35.0；直升机 10.5/45.9/8.3/60.0（1744 m，按 60 s 消失）。四机型自检均 PASS。
 - 游戏内待验：①每型 `selftest <型> <iff>`，约 3–4 分钟后聊天出 PASS，中途 `probe` 看里程碑；②电台地图召唤四型各一次，标记敌方 AI → 自主攻击，标记旁友军/玩家不打；③呼叫打击后回盘旋；④8 分钟后飞远消失；⑤直升机贴地不入地；⑥FOX2 能打到 TAOV `noxes`。
 
