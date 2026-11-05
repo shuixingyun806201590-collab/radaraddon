@@ -69,7 +69,7 @@ augment('net/minecraft/world/entity/Entity.java','''
 
  public Vec3 position(){return new Vec3(getX(),getY(),getZ());}
  public Vec3 getDeltaMovement(){return velocity;}
- public boolean isAlive(){return !isRemoved();} public boolean isPickable(){return true;}
+ public boolean isPickable(){return true;}
  public net.minecraft.world.phys.AABB getBoundingBox(){return new net.minecraft.world.phys.AABB(position(),position()).inflate(.5);}
  public RemovalReason getRemovalReason(){return RemovalReason.DISCARDED;}
  public enum RemovalReason {UNLOADED_TO_CHUNK,UNLOADED_WITH_PLAYER,DISCARDED}
@@ -95,6 +95,8 @@ import net.minecraft.world.entity.Entity;public class BreadMissileVsSafety {
 S['com/yourname/radaraddon/destruction/ImpactSnapshot.java']='package com.yourname.radaraddon.destruction; public record ImpactSnapshot(long tick,long collidedAt) {}'
 S['com/yourname/radaraddon/destruction/RuntimeImpactFreeze.java']='package com.yourname.radaraddon.destruction; public final class RuntimeImpactFreeze {public static int freezes; public static long lastFreezeTick=-1; public static boolean lastHadContact; public static net.minecraft.world.phys.Vec3 lastHit; public static ImpactSnapshot freeze(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 v,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,com.yourname.radaraddon.vs2.WorldShipRayHit h,long tick){freezes++;lastFreezeTick=tick;lastHadContact=h!=null&&a!=null&&b!=null;lastHit=h==null?null:h.location();return new ImpactSnapshot(tick,tick);} public static ImpactSnapshot release(ImpactSnapshot f,net.minecraft.world.phys.Vec3 v,long now,long max){return f==null?new ImpactSnapshot(now,-1):new ImpactSnapshot(now,f.collidedAt());}}'
 S['com/yourname/radaraddon/destruction/ImpactSnapshots.java']='package com.yourname.radaraddon.destruction; public final class ImpactSnapshots {public static int puts; public static long lastCollidedAt=-2, lastTick=-2; public static void putRuntime(net.minecraft.world.entity.Entity e,ImpactSnapshot s){puts++;lastCollidedAt=s.collidedAt();lastTick=s.tick();}}'
+# TC-1: MunitionRuntime logs swallowed impacts / lifetime ends through TerminalDiag.
+S['com/yourname/radaraddon/destruction/TerminalDiag.java']='package com.yourname.radaraddon.destruction; public final class TerminalDiag {public static int declined; public static boolean declined(net.minecraft.world.entity.Entity e,String r,net.minecraft.world.phys.Vec3 at){declined++;return false;}}'
 S['com/yourname/radaraddon/BombDropSafe.java']='package com.yourname.radaraddon; public class BombDropSafe {public static boolean blockDetonation(net.minecraft.world.entity.Entity e){return false;} public static boolean suppressGuidance(net.minecraft.world.entity.Entity e){return false;}}'
 S['com/yourname/radaraddon/eo/OpticalSeekerAdapter.java']='''package com.yourname.radaraddon.eo; public class OpticalSeekerAdapter {
  public static int calls;

@@ -83,12 +83,33 @@ public class Ecs2ScreenHarness {
    new EcsAntennaOption(new BlockPos(10,72,-8).asLong(),"SEA-02",14,900,2,true,false,false,true,false,-1,EcsAntennaPick.NO_FEED),
    new EcsAntennaOption(new BlockPos(60,64,60).asLong(),"PORT-1",85,2600,1,false,true,true,true,false,-1,EcsAntennaPick.BUSY));
   Ecs2Frame frame=new Ecs2Frame(doctrine.encode(),ApsMode.SEMI.ordinal(),true,notes,cards,shooters,icpt,flashes,log,stats,tally,ants,77);
+  {// destroyer, bow toward +local X, 25 deg off east: deck 3, forward gun deck, bridge 9, mast 14, funnel/hangar 7
+   int hc=56,hr=16;byte[] hh=new byte[hc*hr];
+   for(int j=0;j<hr;j++)for(int i=0;i<hc;i++){double c=Math.abs(j-7.5);double half=i<4?5.5+i*0.5:i>40?7.5*Math.sqrt(Math.max(0,(56-i)/16.0)):7.5;if(c>half)continue;int h=3;
+    if(i>=30&&i<=37&&c<4.5)h=9;if(i>=33&&i<=34&&c<1)h=14;if(i>=14&&i<=24&&c<4)h=7;if(i>=18&&i<=20&&c<1.6)h=11;if(i>=44&&i<=47&&c<2)h=5;hh[j*hc+i]=(byte)h;}
+   double a=Math.toRadians(25),ux=Math.cos(a),uz=Math.sin(a),vx=-Math.sin(a),vz=Math.cos(a);
+   frame=frame.withHull(new EcsHullPlan(hc,hr,1f,(float)(-28*ux-8*vx),-2f,(float)(-28*uz-8*vz),(float)ux,(float)uz,(float)vx,(float)vz,hh));
+   // weapons on the hull (local x along the bow, local z across): VLS x4 fore, ESSM/SM6 aft, CIWS on the bridge wing and the stern, RCWS amidships
+   double[][] at={{12,-1.2},{13.6,-1.2},{12,1.2},{13.6,1.2},{-16,-2},{-16,2},{9,4.5},{-25,0},{-2,-5.5}};double[] y={1,1,1,1,1,1,7,2,1};
+   for(int i=0;i<shooters.size()&&i<at.length;i++){var o=shooters.get(i);double lx=at[i][0],lz=at[i][1];
+    shooters.set(i,new EcsShooterState(o.index(),o.kind(),o.key(),o.label(),lx*ux+lz*vx,y[i],lx*uz+lz*vz,o.ready(),o.loaded(),o.cooldown(),o.inFlight(),o.health(),o.enabled(),o.yawDeg(),o.firing(),o.minRange(),o.maxRange(),o.target()));}
+   frame=new Ecs2Frame(frame.doctrine(),frame.mode(),frame.customSaved(),frame.tracks(),frame.cards(),shooters,frame.interceptors(),frame.flashes(),frame.log(),frame.stats(),frame.tally(),frame.antennas(),frame.logSeq(),frame.hull());}
+  {// ECS-UI masking + grid inverse on the destroyer fixture: stern CIWS (#8, local x -25, gun at y 2) sees the bridge
+   // (top -2+9=7 > 2.6) toward the bow (bearing 115) and open sea astern (295); the bridge-wing CIWS (#7, y 7) clears the bridge (7 < 7.6)
+   var hp=frame.hull();boolean[] m8=EcsDeployPlan.mask(hp,frame.shooters().get(7)),m7=EcsDeployPlan.mask(hp,frame.shooters().get(6));
+   check(m8[115/5]&&!m8[295/5],"stern CIWS: bow sector masked by the superstructure, stern sector clear");
+   var g7=frame.shooters().get(6);var high=new EcsShooterState(g7.index(),g7.kind(),g7.key(),g7.label(),g7.x(),20,g7.z(),1,1,0,0,100,true,0,false,0,180,null);
+   boolean anyHigh=false;for(boolean b:EcsDeployPlan.mask(hp,high))anyHigh|=b;int n7=0;for(boolean b:m7)if(b)n7++;
+   check(!anyHigh&&n7>0,"a gun above every deck is never masked; at bridge-wing height the mast and funnel mask it ("+n7+" bins)");
+   double[] gc=hp.gridAt(hp.worldX(10.5,3.5),hp.worldZ(10.5,3.5));check(Math.abs(gc[0]-10.5)<1e-3&&Math.abs(gc[1]-3.5)<1e-3,"hull grid inverse");
+   check(hp.heightAt(hp.worldX(33.5,7.5),hp.worldZ(33.5,7.5))==14&&hp.heightAt(hp.worldX(-3,-3),hp.worldZ(-3,-3))==0,"heightAt: mast 14, outside 0");}
   Ecs2ClientState.frame(console,frame);
-  for(int[] wh:new int[][]{{854,480},{460,320},{320,240}}){
+  for(int[] wh:new int[][]{{1280,720},{854,480},{460,320},{320,240}}){
    s.width=wh[0];s.height=wh[1];init(s);
    s.receive(new MissileWarningDataPacket(console,Vec3.ZERO,tracks,1000,ApsMode.SEMI.ordinal(),8,4,true,EcsSensorState.ACTIVE,new BlockPos(4,70,4),"SEA-01",new Vec3(4,70,4),900,35,stock));
    String[] names={"situation","doctrine","weapons","antenna","log"};
    for(int p=0;p<5;p++){page(s,p);paint(s,"ecs2-"+names[p]+"-"+wh[0]);}
+   {Field pm=MissileWarningScreen.class.getDeclaredField("planMode");pm.setAccessible(true);pm.setInt(s,EcsDeployPlan.MODE_RANGE);page(s,2);paint(s,"ecs2-weapons-range-"+wh[0]);pm.setInt(s,EcsDeployPlan.MODE_HULL);}
    page(s,0);
   }
   // ---- input at 854x480

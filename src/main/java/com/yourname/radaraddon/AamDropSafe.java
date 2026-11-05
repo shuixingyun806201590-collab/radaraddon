@@ -120,11 +120,41 @@ public final class AamDropSafe {
     }
 
     public static boolean inFreefall(Entity e) {
-        return isDropTagged(e) && !isDud(e) && e.tickCount <= freefallTicks(e);
+        if (!isDropTagged(e) || isDud(e)) return false;
+        if (e.level() != null && e.level().isClientSide()) return !clientLit(e);
+        return e.tickCount <= freefallTicks(e);
+    }
+
+    /** RLV-4: client-only latch (client PersistentData), tick the motor was seen lit. */
+    private static final String NBT_CLIENT_LIT = "radaraddon_c_lit";
+
+    /**
+     * RLV-4: the client does not get the rack's ignite delay (NBT is not synced) and used a fixed 10 ticks, so with
+     * any other GUI setting the client lit early or late (attitude unlock, exhaust and render snap out of step with the
+     * server). The server sets no-gravity once the motor lights (synced entity flag): latch on it. From tick 3 only (a
+     * spawn flag set by other code is cleared by the server's first freefall tick); capped at the GUI maximum.
+     */
+    public static boolean clientLit(Entity e) {
+        if (e == null) return true;
+        CompoundTag nbt = e.getPersistentData();
+        if (nbt.contains(NBT_CLIENT_LIT)) return true;
+        if ((e.tickCount >= 3 && e.isNoGravity()) || e.tickCount > AamRackSettings.IGNITE_MAX + 1) {
+            nbt.putInt(NBT_CLIENT_LIT, e.tickCount);
+            return true;
+        }
+        return false;
+    }
+
+    /** RLV-4: client tick the motor was seen lit, or -1. */
+    public static int clientLitTick(Entity e) {
+        if (e == null || !clientLit(e)) return -1;
+        return e.getPersistentData().getInt(NBT_CLIENT_LIT);
     }
 
     public static boolean suppressProximity(Entity e) {
-        return isAamMissile(e) && isDropTagged(e) && (isDud(e) || e.tickCount < PROX_SAFE_TICKS);
+        // TC-2 G2 (user 11-03): the rack AAM proximity safety is the round's arming time, not a separate 40 ticks; own-ship
+        // safety comes from OwnShipGuard (own hits ignored, fuze target never own, 2-block / 60-tick blast backstop).
+        return isAamMissile(e) && isDropTagged(e) && (isDud(e) || e.tickCount < BreadMissileVsSafety.armingTicks(e));
     }
 
     public static void markFromRack(Entity missile, Level level, BlockPos rackPos) {
@@ -132,6 +162,20 @@ public final class AamDropSafe {
     }
 
     public static void markFromRack(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir) {
+        markFromRack(missile, level, rackPos, worldShootDir, false);
+    }
+
+    /**
+     * RLV-4: the three AAM rack procedures (round spawned at the rack seat). Only these may cold-eject: the ship's SAM
+     * mount ({@code AntiairLauncherMountFire}) and contraption racks ({@code RackMunitionLaunch}) also come through
+     * markFromRack and were ejected into their own deck / from the old 2.6-ahead point.
+     */
+    public static void markFromRackSeat(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir) {
+        markFromRack(missile, level, rackPos, worldShootDir, true);
+    }
+
+    private static void markFromRack(Entity missile, Level level, BlockPos rackPos, @Nullable Vec3 worldShootDir,
+            boolean seatEject) {
         if (missile == null) return;
         if (com.yourname.radaraddon.diag.RadarDiagGate.on()) {
             com.yourname.radaraddon.diag.RadarDiagWeapons.launch(missile);
@@ -148,12 +192,26 @@ public final class AamDropSafe {
             setLaunchDir(missile, dirFromLook(missile));
         }
         BreadMissileVsSafety.rememberLaunchContextAt(missile, rackPos);
-        BreadMissileVsSafety.applyLaunchInertiaNow(missile);
+        // RLV-3: from a flying platform the round is ejected (platform velocity + 4 m/s away from the hull) instead of
+        // being shot out along the rack at +40 m/s; slow / ground platforms keep the rail launch inside this call.
+        boolean ejected = false;
+        if (seatEject && isAamMissile(missile)) {
+            Vec3 down = RackVsLaunch.shipDownWorld(level, rackPos);
+            boolean blocked = RackVsLaunch.ejectPathBlocked(level, rackPos, missile.position(), down, launchDir(missile));
+            if (BreadMissileVsSafety.applyColdEjectNow(missile, launchDir(missile), down, blocked)) {
+                ejected = stampReleaseVisual(missile, level, rackPos, cfg);
+            }
+        } else {
+            BreadMissileVsSafety.applyLaunchInertiaNow(missile);
+        }
         BreadMissileVsSafety.markLaunchNoclip(missile);
         com.yourname.radaraddon.combat.MunitionFlightBudget.resetLaunch(missile);
         reassertLaunchLook(missile, true);
         BreadMissileVsSafety.snapOldTransform(missile);
         trackFreefall(missile);
+        // RLV-5: an ejected round's puff is drawn by the client at the DRAWN pylon (RackReleaseVisualClient); a
+        // server world-space puff lands ahead of the drawn aircraft by its speed x the draw lag.
+        if (!ejected) com.yourname.radaraddon.bread.procedures.RackLaunchFx.coldEject(missile);
         RackVsLaunch.logEntityOrient("markFromRack", missile, rackPos, worldShootDir);
         if (!level.isClientSide()) {
             if (missile.isAddedToWorld()) {
@@ -164,9 +222,49 @@ public final class AamDropSafe {
         }
     }
 
+    /** RLV-5: what the client needs to draw the round in its aircraft's frame (see RackReleaseVisual). */
+    private static final String NBT_RV_SHIP = "radaraddon_rv_ship";
+    private static final String NBT_RV = "radaraddon_rv";
+
+    /** @return true when the client will draw this round (and its eject puff) in the aircraft's frame. */
+    private static boolean stampReleaseVisual(Entity missile, Level level, BlockPos rackPos, AamRackSettings.Data cfg) {
+        Object ship = RackVsLaunch.shipAt(level, rackPos);
+        long id = ship != null ? com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(ship) : 0L;
+        if (id == 0L) return false; // ground rack: the round and the ground are drawn on the same clock
+        net.minecraft.core.Direction face = RackVsLaunch.facing(level.getBlockState(rackPos));
+        double ax = face.getStepX(), ay = face.getStepY() + AamRackSettings.pitchBiasFromDeg(cfg.pitchDeg()), az = face.getStepZ();
+        double al = Math.sqrt(ax * ax + ay * ay + az * az);
+        if (al < 1.0e-6) return false;
+        CompoundTag v = new CompoundTag();
+        v.putDouble("sx", rackPos.getX() + 0.5);
+        v.putDouble("sy", rackPos.getY() + com.yourname.radaraddon.bread.procedures.RackSeat.DROP_Y);
+        v.putDouble("sz", rackPos.getZ() + 0.5);
+        v.putFloat("ax", (float) (ax / al));
+        v.putFloat("ay", (float) (ay / al));
+        v.putFloat("az", (float) (az / al));
+        missile.getPersistentData().putLong(NBT_RV_SHIP, id);
+        missile.getPersistentData().put(NBT_RV, v);
+        return true;
+    }
+
+    /** RLV-5: sent with the launch-dir sync, i.e. once the round is tracked. */
+    private static void sendReleaseVisual(Entity missile) {
+        CompoundTag nbt = missile.getPersistentData();
+        if (!nbt.contains(NBT_RV) || missile.tickCount > 2) return;
+        CompoundTag v = nbt.getCompound(NBT_RV);
+        com.yourname.radaraddon.network.ExtNetwork.CHANNEL.send(
+                PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> missile),
+                new com.yourname.radaraddon.network.RackReleasePacket(missile.getId(), nbt.getLong(NBT_RV_SHIP),
+                        v.getDouble("sx"), v.getDouble("sy"), v.getDouble("sz"),
+                        v.getFloat("ax"), v.getFloat("ay"), v.getFloat("az"),
+                        Math.min(AamRackSettings.IGNITE_MAX, freefallTicks(missile)),
+                        (float) nbt.getDouble(BreadMissileVsSafety.NBT_COLD_SLIDE)));
+    }
+
     /** 实体已进世界后发送挂架朝向（PersistentData 不同步） */
     public static void flushLaunchDirSync(Entity missile) {
         if (missile == null || missile.level() == null || missile.level().isClientSide()) return;
+        sendReleaseVisual(missile);
         CompoundTag nbt = missile.getPersistentData();
         Vec3 d = launchDir(missile);
         if (d == null) {
@@ -323,8 +421,9 @@ public final class AamDropSafe {
             if (!missile.level().isClientSide()) tickDud(missile);
             return true;
         }
+        boolean client = missile.level().isClientSide();
         int ff = freefallTicks(missile);
-        if (missile.tickCount <= ff) {
+        if (client ? !clientLit(missile) : missile.tickCount <= ff) {
             if (launchDir(missile) == null) setLaunchDir(missile, dirFromLook(missile));
             stabilizeFreefall(missile);
             trackFreefall(missile);
@@ -339,8 +438,10 @@ public final class AamDropSafe {
             return true;
         }
         FREEFALL_ACTIVE.remove(missile.getId());
-        if (missile.tickCount == ff + 1) {
+        if (client ? missile.tickCount == clientLitTick(missile) : missile.tickCount == ff + 1) {
+            igniteColdEject(missile);
             kickstartAfterFreefall(missile);
+            com.yourname.radaraddon.bread.procedures.RackLaunchFx.ignite(missile, launchDir(missile));
         }
         if (!missile.level().isClientSide()) {
             missile.setNoGravity(true);
@@ -353,7 +454,12 @@ public final class AamDropSafe {
         Vec3 launch = launchDir(missile);
         if (launch == null) return;
 
-        if (!missile.level().isClientSide()) {
+        if (!missile.level().isClientSide()
+                && missile.getPersistentData().getBoolean(BreadMissileVsSafety.NBT_COLD_EJECT)) {
+            // RLV-3: an unpowered missile is not an arrow: undo most of the x0.99 arrow drag, and no forward nudge
+            // (the round keeps the platform's speed; a nudge along the rack would throw it ahead again).
+            missile.setDeltaMovement(missile.getDeltaMovement().scale(com.yourname.radaraddon.ColdEject.freefallDragFix()));
+        } else if (!missile.level().isClientSide()) {
             Vec3 vel = missile.getDeltaMovement();
             Vec3 axis = launch.lengthSqr() > 1.0e-8
                     ? com.yourname.radaraddon.flight.MunitionKinematics.toEntityDir(missile, launch).normalize()
@@ -366,6 +472,38 @@ public final class AamDropSafe {
             }
         }
         reassertLaunchLook(missile, false);
+    }
+
+    /**
+     * RLV-6: one motor-boost tick of the AAM trail procedures. Rail-launched rounds: exactly the old
+     * {@code v * min(base, capMul)}. Cold-ejected rounds: the boost ramps up over the 10 ticks (same final speed) and
+     * pushes along the rack axis, so the path curves out of the drop instead of shooting along it in a hard line.
+     */
+    public static Vec3 motorBoost(Entity missile, Vec3 v, double base, double capMul) {
+        if (missile == null || v == null) return v;
+        if (!missile.getPersistentData().getBoolean(BreadMissileVsSafety.NBT_COLD_EJECT)) {
+            double f = Double.isFinite(capMul) ? Math.min(base, capMul) : base;
+            return v.scale(f);
+        }
+        Vec3 ax = launchDir(missile);
+        int k = (int) Math.round(missile.getPersistentData().getDouble("fadongji1"));
+        if (ax == null) ax = v;
+        double[] n = com.yourname.radaraddon.ColdEject.motorStep(v.x, v.y, v.z, ax.x, ax.y, ax.z, base, k, capMul);
+        return new Vec3(n[0], n[1], n[2]);
+    }
+
+    /** RLV-3: motor lights: turn the falling path 20% back toward the rack axis (same speed); guidance takes over. */
+    private static void igniteColdEject(Entity missile) {
+        if (missile.level().isClientSide()
+                || !missile.getPersistentData().getBoolean(BreadMissileVsSafety.NBT_COLD_EJECT)) {
+            return;
+        }
+        Vec3 axis = launchDir(missile);
+        if (axis == null) return;
+        Vec3 v = missile.getDeltaMovement();
+        double[] n = com.yourname.radaraddon.ColdEject.igniteVelocity(v.x, v.y, v.z, axis.x, axis.y, axis.z);
+        missile.setDeltaMovement(n[0], n[1], n[2]);
+        missile.hasImpulse = true;
     }
 
     private static void kickstartAfterFreefall(Entity missile) {

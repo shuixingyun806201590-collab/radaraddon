@@ -68,7 +68,8 @@ def tree():
  add('com.yourname.radaraddon.client.worldmap.WorldMapCoords','public class WorldMapCoords {public static final int MAX_LOD=7,TILE=256;public static int span(int lod){return TILE<<lod;}}')
  add('com.yourname.radaraddon.client.worldmap.WorldMapPainter','''public class WorldMapPainter {public static void draw(net.minecraft.client.gui.GuiGraphics g,int x,int y,int w,int h,WorldMapView v){g.fill(x,y,x+w,y+h,0xFF142E40);g.g.setColor(new java.awt.Color(0x36524B));g.g.fillPolygon(new int[]{x,x+w/3,x+w/4,x+w/2,x+w/3,x},new int[]{y,y,y+h/4,y+h/2,y+h,y+h},6);}}''')
  f['net/minecraft/util/Mth.java']=f['net/minecraft/util/Mth.java'].replace('public static int floor','public static double clamp(double a,double b,double c){return Math.max(b,Math.min(a,c));} public static int floor')
- for rel in ['client/screen/MissileWarningScreen.java','client/screen/EcsButton.java','client/worldmap/WorldMapView.java','client/screen/EcsUi.java','client/screen/EcsPpi.java','client/screen/EcsPpiView.java','client/screen/EcsHot.java','client/screen/EcsOption.java','client/ecs2/Ecs2ClientState.java']:
+ add('com.yourname.radaraddon.client.screen.EcsWeaponIcons','public class EcsWeaponIcons {public static boolean draw(net.minecraft.client.gui.GuiGraphics g,com.yourname.radaraddon.ecs2.EcsShooterState s,int x,int y){g.fill(x+2,y+2,x+14,y+14,0xFF8890A0);g.fill(x+5,y+5,x+11,y+11,0xFF404855);return true;}}')
+ for rel in ['client/screen/EcsDeployPlan.java','client/screen/EcsPlanProj.java','client/screen/MissileWarningScreen.java','client/screen/EcsButton.java','client/worldmap/WorldMapView.java','client/screen/EcsUi.java','client/screen/EcsPpi.java','client/screen/EcsPpiView.java','client/screen/EcsHot.java','client/screen/EcsOption.java','client/ecs2/Ecs2ClientState.java']:
   f[base.BASE+rel]=(base.ROOT/'src/main/java'/base.BASE/rel).read_text(encoding='utf-8-sig')
  return f
 

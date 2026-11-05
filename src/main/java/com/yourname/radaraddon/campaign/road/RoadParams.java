@@ -35,6 +35,8 @@ public final class RoadParams {
      * stands navClearance above the water (approaches climb at maxGrade); arches of grandArch samples between 3-thick piers.
      */
     public int grandSpan = 80, navClearance = 60, grandArch = 32;
+    /** RD-3 round 12: a crossing gets the tall deck only when at least this share of it is water (open water, not a coast road). */
+    public double openWater = 0.7;
     /** RD-3: dry pits up to pitWindow wide and deeper than pitDepth are bridged at rim level (tall arch viaduct) instead of descended. */
     public double pitWindow = 160;
     public int pitDepth = 12;
@@ -44,6 +46,13 @@ public final class RoadParams {
      * profile are tunnelled under instead of climbed.
      */
     public int tunnelCover = 6, tunnelMaxRise = 48;
+    /** RD-3 round 13: a gap of at most this many samples between two bores, with earth over the roof, is bored too. */
+    public int tunnelGap = 24;
+    /**
+     * RD-3 round 13 (user: "the tunnel is too narrow, AI tanks cannot drive in, at least 8 wide"): clear half-width of a bore
+     * (pavement, shoulders and verge: 2 * tunnelHalf + 1 = 9 wide, as wide as the road outside), lining one column further out.
+     */
+    public int tunnelHalf = 4;
     /** RD-3 (screenshots: overhangs over the cut): an open cut is dug to the ground surface up to this height above the road (was 2×cutLimit+clearance = 16, leaving earth hanging over the road); deeper ground is a tunnel. */
     public int openCutMax = 40;
     public double tunnelWindow = 256;
@@ -54,6 +63,18 @@ public final class RoadParams {
      * road level, then batter columns step back 1:1 (no sheer wall at the shoulder).
      */
     public int cutWiden = 2, batter = 4;
+    /**
+     * RD-3 round 6 (screenshot: "只扩宽了一层…还是很窄"): the batter goes on past its 1:1 columns at 2:1 up to batterReach columns
+     * (bank height batter + 2×(batterReach − batter) = 28) so a high bank is cut back to the hillside instead of left as a wall.
+     */
+    public int batterReach = 16;
+    /**
+     * RD-3 round 9 dressing (RoadDressing): pavement within townReach samples of a node is paved; beyond wildFrom its crown is
+     * overgrown; lamp posts every lampSpacing samples within lampReach of a node or portalLamps of a tunnel portal; a rest stop about
+     * every restEvery samples; a retaining wall retainHeight high at the foot of a cut deeper than retainDepth; one verge plant in
+     * vergePlants columns of cut ground.
+     */
+    public int townReach = 120, wildFrom = 320, lampReach = 100, lampSpacing = 12, portalLamps = 40, restEvery = 1000, retainDepth = 10, retainHeight = 6, vergePlants = 4;
     /** RD-3: a bridge deck at most this high above the ground is carried on a solid abutment (fill down to the ground), not on piers. */
     public int abutment = 6;
     /** RD-3: trees (natural logs / leaves only) are felled this many columns beyond the verge, and from road level up to treeHeight. */
@@ -64,7 +85,7 @@ public final class RoadParams {
     public int pierSpacing = 8;
     /** Dips narrower than this (blocks along the road) are bridged at rim level; ridges narrower than it and lower than 2×cutLimit are cut through. */
     public double dipWindow = 48;
-    /** RD-3: the ring road joining the roads at a node runs this far outside the apron. */
+    /** Node access clearance outside the apron; branch contacts add a small deterministic offset. */
     public int ringOffset = 12;
     /** Last blocks of an edge next to a node are not built (the node's own pads sit there). */
     public int apron = 20;
@@ -158,7 +179,65 @@ public final class RoadParams {
             /** open cuts capped at 2×cutLimit+clearance again (earth left hanging over the road) and no half-slab at steps. */
             MUT_OVERHANG = 20,
             /** no ring roads: every edge stops at its node's apron and the roads round a node never meet. */
-            MUT_NO_RING = 21;
+            MUT_NO_RING = 21,
+            /** RD-3 round 6: the batter stops after its 1:1 columns (a wall stands behind it) and soft columns missed by the rounded
+             *  cross-sections on a diagonal are left standing (pillars in the cut). */
+            MUT_SHORT_BATTER = 22,
+            /** RD-3 round 9: no dressing (one pavement material, bare cut ground, no lamps, signs, lights, rest stops, walls, checkpoints). */
+            MUT_PLAIN = 23,
+            /** RD-3 round 10: dressing ignores the other roads (a lamp post of one road on the lane of a branch that joins it). */
+            MUT_DRESS_ON_ROADS = 24,
+            /** Old constant-radius arcs instead of terrain-routed access branches. */
+            MUT_REGULAR_LINKS = 25,
+            /** Late roads ignore the installed battery envelope and end at the old fixed apron. */
+            MUT_NO_BATTERY_APRON = 26,
+            /** RD-3 round 11: tunnel cover is read (and cached) in chunks that are not loaded (build height = deep cover). */
+            MUT_TRUST_UNLOADED = 27,
+            /** RD-3 round 12: every wide water run is tall, also along a coast and where the ramps run into the node. */
+            MUT_TALL_ANYWHERE = 28,
+            /** RD-3 round 13: short gaps in the cover split a tunnel into pieces, each with its own portals. */
+            MUT_TUNNEL_GAPS = 29,
+            /** RD-3 round 13: a bore only pavement and shoulders wide (7), arch down to 4 at its sides, as before. */
+            MUT_NARROW_TUNNEL = 30,
+            /** RD-3 round 13: a water channel shorter than grandSpan is crossed low (round 12), not kept navClearance up. */
+            MUT_SHORT_CHANNEL_LOW = 31,
+            /** RD-3 round 13b: no narrows search: a pair with no crossing of at most bridgeMaxSpan goes straight to the ferry search. */
+            MUT_NO_NARROWS = 32,
+            /** RD-3 round 13b: a tall crossing stays tall even when its ramps make the elevated run longer than builtSpan. */
+            MUT_TALL_OVERLONG = 33,
+            /** RD-4: every section passes verification (edges are built without a virtual run, as before). */
+            MUT_BUILD_UNVERIFIED = 34,
+            /** RD-4: a re-plan retires started edges too (a built road changes, as before). */
+            MUT_RETIRE_STARTED = 35,
+            // RD-5 in-game fixes (each re-creates the old behaviour):
+            /** a kept ferry pair is routed again on every re-plan (a second ferry and its land stretches beside the first). */
+            MUT_FERRY_REROUTE = 36,
+            /** a bridge's rails, posts and truss panels stand on another road's pavement where two roads share a deck. */
+            MUT_RAIL_ON_ROAD = 37,
+            // RD-7 (user 11-03 screenshot: step slabs under flowers, stray slabs on the grass, none where a bridge meets the road); 38 is
+            // left to RD-6's MUT_SHORT_SEA (fix/rd6-roads-reach) so the two branches merge without renumbering
+            /** every section lays its whole footprint over its neighbours' (the later one wins: a clear, topsoil or a verge flower over
+             *  a step slab, one sample's pavement over another's) and a road's batter, topsoil and verge plants land on another road. */
+            MUT_SECTION_OVERLAP = 39,
+            /** step slabs by the old per-sample rule: samples i±1 only, ground pavement only (strays at the ends of the row, none on a
+             *  diagonal step, a bridge ramp or where a deck meets the road). */
+            MUT_SAMPLE_STEPS = 40,
+            /** RD-8 (user 11-03 "把路口两条路高度不同的台阶也做了"): RD-7's junctions again: both roads lay a column their hard widths
+             *  share (the later one wins, at its own height) and no step slab where either column lies on another road's hard width. */
+            MUT_NO_JUNCTION_MERGE = 41,
+            /** RD-9 (user 11-03 "把已建好的路接缝补半砖也做了"): a road built before the other road at its junction is never laid again
+             *  there (no seam pass when the other road's section is built, no one-time pass over an existing world). */
+            MUT_NO_SEAM_REPAIR = 42;
+
+    /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
+    public int batterCols() {
+        return mut(MUT_SHORT_BATTER) ? batter : Math.max(batter, batterReach);
+    }
+
+    /** Bank height above the road at batter column k (1-based): 1:1 for the first batter columns, then 2:1. */
+    public int bankRise(int k) {
+        return k <= batter ? k : batter + 2 * (k - batter);
+    }
 
     /** Longest water crossing that is built as a bridge (sea bridge when beyond bridgeMaxSpan). */
     public int builtSpan() {
@@ -166,6 +245,11 @@ public final class RoadParams {
     }
 
     /** Shoulder columns of a ground road beyond the pavement (1 + verge). */
+    /** Clear half-width of a tunnel bore (round 13: tunnelHalf; the mutation restores pavement + shoulders). */
+    public int boreHalf() {
+        return mut(MUT_NARROW_TUNNEL) ? halfWidth + 1 : tunnelHalf;
+    }
+
     public int shoulders() {
         return mut(MUT_NARROW) ? 1 : 1 + verge;
     }
@@ -181,7 +265,7 @@ public final class RoadParams {
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
-        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.ringOffset = ringOffset; p.dipWindow = dipWindow;
+        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.openWater = openWater; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelGap = tunnelGap; p.tunnelHalf = tunnelHalf; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.batterReach = batterReach; p.townReach = townReach; p.wildFrom = wildFrom; p.lampReach = lampReach; p.lampSpacing = lampSpacing; p.portalLamps = portalLamps; p.restEvery = restEvery; p.retainDepth = retainDepth; p.retainHeight = retainHeight; p.vergePlants = vergePlants; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.ringOffset = ringOffset; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;

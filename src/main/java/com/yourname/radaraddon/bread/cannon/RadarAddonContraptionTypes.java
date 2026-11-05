@@ -31,6 +31,10 @@ public final class RadarAddonContraptionTypes {
 	public static final ContraptionType ORDINANCE_TEL = ContraptionType.register(
 			new ResourceLocation("radaraddon", "ordinance_tel").toString(),
 			com.yourname.radaraddon.ordnance.OrdinanceTelContraption::new);
+	/** RIG-0 (PL-013 flat crane): one crane part. */
+	public static final ContraptionType CRANE_PART = ContraptionType.register(
+			new ResourceLocation("radaraddon", "crane_part").toString(),
+			com.yourname.radaraddon.crane.rig.CranePartContraption::new);
 
 	private RadarAddonContraptionTypes() {}
 

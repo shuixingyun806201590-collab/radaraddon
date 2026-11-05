@@ -24,3 +24,9 @@
 
 ## 验证
 `python tools/ai/test_bal1_player_missile.py`（`--old` 应失败，`--mutate all` 应全杀）；游戏验收见任务卡第 4 段。
+
+## BAL-2 防空小弹头打船过猛（11-04，[卡](../../docs/ai/tasks/2026-11-04-bal2-small-ad-damage.md)，实机待验）
+- 单兵防空/近距格斗弹 power 16（远距空空 18）：打船 0.34/发、坑半径 25.6，同重航弹。
+- 改：`AirDefenseTier` 按弹头分档，只对"船"（复用 isAircraftType/CIWS airborne，附近有飞机不降）压血条 0.02/0.04/0.07/0.12 与拆块当量 3/5/7；对飞机原值，接 `AiCombatMass.onBurst`。
+- 别全局降 power：玩家飞机只有拆块通道。
+- 验证：`python tools/ai/test_bal2_small_ad.py`（`--table`/`--mutants`）。

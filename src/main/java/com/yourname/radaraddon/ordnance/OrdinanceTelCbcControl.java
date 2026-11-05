@@ -9,12 +9,15 @@ import org.jetbrains.annotations.Nullable;
 import rbasamoyai.createbigcannons.cannon_control.ControlPitchContraption;
 import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 
+import java.lang.ref.WeakReference;
+
 /**
  * 转台上的 CBC 炮座结构控制器。炸膛时只拆这门炮，不拆一级转台。
  */
 public final class OrdinanceTelCbcControl implements ControlPitchContraption {
 
-	private PitchOrientedContraptionEntity poce;
+	/** Weak: value of a WeakHashMap keyed by this entity (OrdinanceTelNestOps.CBC); a strong link would pin dead mounts. */
+	private WeakReference<PitchOrientedContraptionEntity> poce = new WeakReference<>(null);
 	private final BlockPos dummyPos;
 
 	public OrdinanceTelCbcControl(BlockPos dummyPos) {
@@ -22,17 +25,19 @@ public final class OrdinanceTelCbcControl implements ControlPitchContraption {
 	}
 
 	public void bind(PitchOrientedContraptionEntity entity) {
-		this.poce = entity;
+		if (poce.get() != entity) {
+			this.poce = new WeakReference<>(entity);
+		}
 	}
 
 	@Override
 	public boolean isAttachedTo(AbstractContraptionEntity entity) {
-		return poce == entity;
+		return entity != null && poce.get() == entity;
 	}
 
 	@Override
 	public void attach(PitchOrientedContraptionEntity contraption) {
-		this.poce = contraption;
+		bind(contraption);
 	}
 
 	@Override
@@ -41,8 +46,8 @@ public final class OrdinanceTelCbcControl implements ControlPitchContraption {
 
 	@Override
 	public void disassemble() {
-		PitchOrientedContraptionEntity ent = poce;
-		poce = null;
+		PitchOrientedContraptionEntity ent = poce.get();
+		poce = new WeakReference<>(null);
 		if (ent != null && ent.isAlive()) {
 			ent.disassemble();
 		}

@@ -125,6 +125,11 @@ public final class AirborneHmdHud {
             HudLayoutEditor.record(HudLayoutPrefs.Piece.LADDER, cx - lw / 2, cy - lh / 2, lw, lh);
         }
 
+        if (rej < REJ_2) {
+            // CCIP-1: on by itself while the fire key's next store is a free-fall bomb
+            CcipHud.draw(g, font, mc, radarPos, cx, cy, sw, sh, alpha);
+        }
+
         AirborneHmdTdResult td = new AirborneHmdTdResult();
         if (live) {
             td = drawTargets(g, font, mc, feed, cx, cy, sw, sh, alpha, rej, flashWhite);

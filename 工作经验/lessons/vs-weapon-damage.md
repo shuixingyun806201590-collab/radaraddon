@@ -14,3 +14,8 @@
 - 正常移动不应丢掉已捕获伤害：冻结域+局部格提交，保护用当前世界点。不要仅凭目标移动就归因网络延迟。
 - `applied`只是CBC提交数；看`broken/shipBroken`和ticks。日志/效果证明不了拆块，未实机不能写成原存档已修。
 - 历史坐标/Copycat薄壳：[旧排错](destruction-ship-coords.md)；绝对区：[半径边界](absolute-destruction-radius.md)；核心算法：[统一破坏](weapon-destruction.md)。
+
+## 11-01 打 AI 船整发作废（伤害、方块都没有）
+- 日志 07:02–15:21：504 次爆炸里有 65 次（59 防空弹、6 航弹）被我们自己的 `onExplosionStart → isOwnShipBlast` 取消。玩家原话："打到地面会破坏方块，打到 ai 野怪不破坏方块"。
+- 根因：`rememberLaunchContext` 发现发射舰=0（地面发射）时，每次调用都按弹的**当前位置**重新推断。箭矢命中船后坐标落在目标船坞里，于是目标被记成了"发射舰"。首次调用来得晚时，出生点也会被记成命中点，导致永不解保。
+- 修：发射舰只在第一次、且是早期（≤3 tick）调用时推断一次；晚到的首次调用打 `NBT_CTX_LATE`，不信任它的位置，也不信任它脚下的船。验证：`test_launch_ctx_once.py`（旧码 10 项失败）。编译和实机都待验。

@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.radarprobe.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "MixinBlastWorldPointGuard",
+    "MixinIrSamBlindGuard"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

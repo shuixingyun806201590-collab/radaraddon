@@ -136,8 +136,8 @@ public final class ConsolePartTypes {
      * 操作的是火控席绑定那台火控的天线页（{@code ConsoleAntPanel}）；名牌、灯由服务端写，绑定仍存在火控雷达上。
      */
     public static final ConsolePartType ANT_PANEL = reg(new ConsolePartType("ant_panel", 2, 1, sz(2, 1),
-            List.of(b("Pos"), b("Count"), b("Btn"), b("Msg"), text("Name"), text("Bound"), bool("Remote")),
-            List.of(out("bound", SIG_B), out("remote", SIG_B)),
+            List.of(b("Pos"), b("Count"), b("Btn"), b("Msg"), text("Name"), text("Bound"), bool("Remote"), bool("Ctl")),
+            List.of(out("bound", SIG_B), out("remote", SIG_B), in("ctl", SIG_B)),
             false, mask(ConsoleAct.PRESS, ConsoleAct.RELEASE, ConsoleAct.KNOB_TO), 0));
 
     /** TK-007 §1.4：部件 / 台 */

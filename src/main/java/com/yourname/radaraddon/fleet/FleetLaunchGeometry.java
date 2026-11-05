@@ -12,6 +12,8 @@ public final class FleetLaunchGeometry {
  }
  private static Vec3 authoredOffset(FleetLauncherKind k,int cell){
   if(k==FleetLauncherKind.VIKHR_APU6)return Apu6Geometry.muzzle(cell);
+  // Nose tips of the four drawn rounds (tools/ai/import_sea_sparrow.py), relative to the anchor block centre.
+  if(k==FleetLauncherKind.SEA_SPARROW_QUAD)return new Vec3(cell%2==0?.89:.11,cell<2?.722:-.058,-3.318);
   if(k.standardRack())return new Vec3(0,FleetMountPose.center(k.round)-.5,-k.round.halfLength()*(k.round==FleetRound.MK62?1.25:1));
   return switch(k){
    case ESSM_CELL,SM6_CELL -> new Vec3(0,7.1,0);

@@ -1,0 +1,105 @@
+{
+  "buildings": [
+    {
+      "id": "aid_station",
+      "size": [
+        9,
+        10,
+        9
+      ],
+      "blocks": 324,
+      "accessible_interior_columns": 14,
+      "sha256": "76509d59232cbb9bc484a7a9bc2932b6705cc5dffe30dfd712071e9004cfe17c"
+    },
+    {
+      "id": "barracks",
+      "size": [
+        9,
+        10,
+        13
+      ],
+      "blocks": 500,
+      "accessible_interior_columns": 30,
+      "sha256": "9c6b71a0d1acb6856322c539d38ab7e0b4ae24367481da257f8080a1d32a28da"
+    },
+    {
+      "id": "checkpoint",
+      "size": [
+        9,
+        6,
+        7
+      ],
+      "blocks": 130,
+      "accessible_interior_columns": 9,
+      "sha256": "fe7c4dd6bfc40e44d78b6ca75d3b4521d6dcce7ae06fc94b50512536a48ada62"
+    },
+    {
+      "id": "command_house",
+      "size": [
+        11,
+        11,
+        11
+      ],
+      "blocks": 530,
+      "accessible_interior_columns": 29,
+      "sha256": "331bf4c83f4ceaba6ee56c75d6eed84cec98811fb8ff4e9c7dd4707322cd0dce"
+    },
+    {
+      "id": "mess_hall",
+      "size": [
+        11,
+        11,
+        13
+      ],
+      "blocks": 647,
+      "accessible_interior_columns": 40,
+      "sha256": "231b2152bf67bf61909e4aadd451ba9ed1e753f34b80883bed09b24fd77a9dc6"
+    },
+    {
+      "id": "radar_hut",
+      "size": [
+        9,
+        12,
+        9
+      ],
+      "blocks": 291,
+      "accessible_interior_columns": 10,
+      "sha256": "999772a68fcb0caf69bcdc0f60ff1bd0b282703619ec2a749fd530d695a9dd3a"
+    },
+    {
+      "id": "supply_shed",
+      "size": [
+        9,
+        7,
+        9
+      ],
+      "blocks": 164,
+      "accessible_interior_columns": 14,
+      "sha256": "1614680b4bfc603c3aaad9aa4272268c8350b07d20efd973cb41a234fb98d10f"
+    },
+    {
+      "id": "watchtower",
+      "size": [
+        7,
+        11,
+        7
+      ],
+      "blocks": 154,
+      "accessible_interior_columns": 5,
+      "sha256": "81745a3f961f1a2dec5a7fe543bbe385e5a6af051c58b6b448d8b7db29be0d20"
+    },
+    {
+      "id": "workshop",
+      "size": [
+        13,
+        12,
+        11
+      ],
+      "blocks": 660,
+      "accessible_interior_columns": 46,
+      "sha256": "fcc9205158d6f8fc0f39077a4d96b62686a581636999b82a6b436e72dd8645fb"
+    }
+  ],
+  "vanilla_properties_checked": true,
+  "scope": "resource and entrance validation, not Minecraft execution"
+}

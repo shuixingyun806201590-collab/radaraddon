@@ -21,6 +21,7 @@ public class GasBombexplodeProcedure {
 			return;
 		}
 		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(immediatesourceentity)) {
+			com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"drop_fuse",x,y,z);
 			return;
 		}
         if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity,new net.minecraft.world.phys.Vec3(x,y,z),5)) return;

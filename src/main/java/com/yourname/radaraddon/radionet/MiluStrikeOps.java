@@ -13,7 +13,6 @@ import com.yourname.radaraddon.shipyard.ChequeCurrency;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -23,7 +22,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -33,7 +31,6 @@ import net.minecraftforge.fml.common.Mod;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -45,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class MiluStrikeOps {
 
-    public static final String NBT_NOGRIEF = "radaraddon_milu_nogrief";
+    public static final String NBT_NOGRIEF = MiluNoGrief.NBT_NOGRIEF;
     public static final double MIN_RANGE = 80.0;
     public static final int INBOUND_SECONDS = 30;
     private static final double MAX_RANGE = 2500.0;
@@ -53,7 +50,6 @@ public final class MiluStrikeOps {
     /** 轮与轮间隔约 2.8 秒；轮内迫击炮/火箭仍 8 tick。 */
     private static final int VOLLEY_GAP = 56;
     private static final Map<UUID, MiluStrikeJob> JOBS = new ConcurrentHashMap<>();
-    private static final List<MiluStrikeZone> ZONES = new ArrayList<>();
 
     private MiluStrikeOps() {}
 
@@ -67,7 +63,7 @@ public final class MiluStrikeOps {
             RadioStationSnap near = RadioNetOps.findNear(player);
             radio = near == null ? BlockPos.ZERO : near.pos;
         }
-        if (!RadioNetOps.nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控";
+        if (!RadioNetOps.nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
         RadioStationSnap st = RadioNetIndex.get(sl, radio);
         int iff = st == null ? 0 : st.iff;
         if (iff <= 0) return "§c先打开电台/火控设置 IFF";
@@ -86,19 +82,22 @@ public final class MiluStrikeOps {
                     + ChequeCurrency.balanceInInventory(player.getInventory()) + "）";
         }
         if (!ChequeCurrency.tryTake(player, cost)) return "§c扣券失败";
+        // D3：服务器可禁止"破坏方块"的场外支援；禁止时改为不破坏（只免米露自身弹药）。
+        boolean grief = p.grief && RadioServerConfig.miluAllowGrief();
+        String griefNote = p.grief && !grief ? " §e（本服禁止破坏方块，已改为不破坏）" : "";
         int rounds = MiluStrikeCatalog.roundsPerVolley(ammo.kind);
         byte scatterId = MiluStrikeCatalog.clampScatter(p.scatter);
         double scatterM = MiluStrikeCatalog.scatterMeters(scatterId);
         MiluStrikeJob job = new MiluStrikeJob(
                 player.getUUID(), sl.dimension(), radio, ammo.kind, ammo.id,
-                volleys, p.grief, player.position(), Vec3.ZERO, iff, scatterM, 0.0,
+                volleys, grief, player.position(), Vec3.ZERO, iff, scatterM, 0.0,
                 sl.getGameTime() + 5L, rounds, true, cost);
         JOBS.put(player.getUUID(), job);
         pushHold(player, MiluHoldSnapPacket.HOLD);
         String laser = ammo.laser ? " · 激光弹开火后跟同 IFF 照射收束" : "";
         return "§a场外支援已挂起：" + MiluStrikeCatalog.kindZh(ammo.kind) + "·" + ammo.zh
                 + " ×" + volleys + "轮 · " + MiluStrikeCatalog.scatterZh(scatterId)
-                + "，已扣" + cost + "券。地图右键「开始打击」或激光指示器左键开火" + laser;
+                + "，已扣" + cost + "券。地图右键「开始打击」或激光指示器左键开火" + laser + griefNote;
     }
 
     @Nullable
@@ -130,27 +129,20 @@ public final class MiluStrikeOps {
         return "§a已取消剩余场外支援轮次";
     }
 
+    /** 米露"不破坏"弹体不掉块；其他来源一律照常（PL-014 D2：不再有全局免破坏区）。 */
     public static boolean mayBreak(@Nullable Entity e) {
-        if (e == null) return true;
-        if (e.getPersistentData().getBoolean(NBT_NOGRIEF)) return false;
-        return mayBreakAt(e.level(), e.position());
+        return !MiluNoGrief.tagged(e);
     }
 
+    /**
+     * 旧的坐标窗口判定。PL-014 D2（用户 11-05）删除了全局免破坏区：坐标本身不再受保护，
+     * 只按弹体标签（{@link #mayBreak}）或创建时的归属（{@link MiluNoGrief#taggedNear}）判。保留签名给破坏/履带调用方。
+     */
     public static boolean mayBreakAt(@Nullable LevelAccessor world, double x, double y, double z) {
-        return mayBreakAt(world, new Vec3(x, y, z));
+        return true;
     }
 
     public static boolean mayBreakAt(@Nullable LevelAccessor world, @Nullable Vec3 pos) {
-        if (!(world instanceof Level level) || pos == null) return true;
-        if (level.isClientSide()) return true;
-        long now = level.getGameTime();
-        ResourceKey<Level> dim = level.dimension();
-        synchronized (ZONES) {
-            for (MiluStrikeZone z : ZONES) {
-                if (z.untilTick < now) continue;
-                if (z.covers(dim, pos)) return false;
-            }
-        }
         return true;
     }
 
@@ -160,14 +152,6 @@ public final class MiluStrikeOps {
         if (event.getServer() == null) return;
         for (ServerLevel sl : event.getServer().getAllLevels()) {
             if (sl == null || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) continue;
-            long now = sl.getGameTime();
-            synchronized (ZONES) {
-                Iterator<MiluStrikeZone> it = ZONES.iterator();
-                while (it.hasNext()) {
-                    MiluStrikeZone z = it.next();
-                    if (z.dim.equals(sl.dimension()) && z.untilTick < now) it.remove();
-                }
-            }
         }
         if (JOBS.isEmpty()) return;
         for (MiluStrikeJob job : new ArrayList<>(JOBS.values())) {
@@ -186,6 +170,7 @@ public final class MiluStrikeOps {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        RadioNetRules.forget(sp.getUUID());
         MiluStrikeJob job = JOBS.remove(sp.getUUID());
         if (job != null && job.firstCost > 0 && (job.holding || job.waitingInbound)) {
             ChequeCurrency.giveChequePoints(sp, job.firstCost);
@@ -202,19 +187,10 @@ public final class MiluStrikeOps {
             return;
         }
         Vec3 at = event.getExplosion().getPosition();
-        if (at != null && !mayBreakAt(event.getLevel(), at)) {
-            event.getAffectedBlocks().clear();
-            return;
-        }
+        // 无爆炸者的爆炸：只在附近确有米露"不破坏"弹体时免（归属，不是区域）。
         if (src == null && at != null && event.getLevel() instanceof ServerLevel sl
-                && VS2ReflectionHelper.isLiveMinecraftLevel(sl)) {
-            AABB box = new AABB(at, at).inflate(8.0);
-            for (Entity e : sl.getEntitiesOfClass(Entity.class, box, ent -> ent != null && ent.isAlive())) {
-                if (e.getPersistentData().getBoolean(NBT_NOGRIEF)) {
-                    event.getAffectedBlocks().clear();
-                    return;
-                }
-            }
+                && VS2ReflectionHelper.isLiveMinecraftLevel(sl) && MiluNoGrief.taggedNear(sl, at)) {
+            event.getAffectedBlocks().clear();
         }
     }
 
@@ -237,13 +213,6 @@ public final class MiluStrikeOps {
         job.audioVolleysLeft = Math.max(1, job.volleysLeft);
         job.nextAudioTick = sl.getGameTime() + VOLLEY_GAP;
         playVolleyAudio(sl, job);
-        if (!job.grief) {
-            long until = sl.getGameTime() + FIRST_DELAY + 200L
-                    + (long) Math.max(1, job.volleysLeft) * 120L;
-            synchronized (ZONES) {
-                ZONES.add(new MiluStrikeZone(sl.dimension(), aim, 64.0 + job.scatterM, until));
-            }
-        }
         pushHold(player, MiluHoldSnapPacket.HOT);
         MiluStrikeAmmo ammo = MiluStrikeCatalog.byId(job.ammo);
         String zh = ammo == null ? "支援" : ammo.zh;

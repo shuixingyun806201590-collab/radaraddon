@@ -41,6 +41,7 @@ public final class RadioStationSnap {
 
     public String label() {
         String cs = shortCall().equals("??") ? "未命名" : shortCall();
+        if (RadioWornKey.isKey(pos)) return cs + " 背负";
         if (shipId != 0L) {
             return cs + " 舰:" + slugOrId();
         }

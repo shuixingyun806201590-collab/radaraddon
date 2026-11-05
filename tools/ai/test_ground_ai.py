@@ -33,7 +33,7 @@ WHEEL = SRC / "vehicle/wheel"
 GROUND = SRC / "ai/ground"
 BENCH = REPO / "tools/ai/ground/GroundBench.java"
 PURE_WHEEL = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe", "WheelGround", "WheelKind",
-              "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "WheelSpec", "WheelBodyState",
+              "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose", "WheelSpec", "WheelTune", "WheelBodyState",
               "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "CarTireMount", "TrackPose", "TrackLoop", "TrackShoeChain", "TrackPegTrial", "TrackBogie", "TrackSlackEnd",
               "TrackDamage", "GroundDriveOverride"]
 PURE_GROUND = ["GroundState", "GroundDriveIntent", "GroundDriveOutput", "GroundModel", "GroundDriver"]

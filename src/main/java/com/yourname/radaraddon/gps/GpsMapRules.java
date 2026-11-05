@@ -14,7 +14,9 @@ public final class GpsMapRules {
         return x%span==0&&z%span==0&&x>=-30_000_000&&z>=-30_000_000
                 &&(long)x+span<=30_000_000&&(long)z+span<=30_000_000;
     }
-    public static boolean dimension(String value){return value!=null&&value.length()<=128&&value.matches("[a-z0-9_.-]+:[a-z0-9/._-]+");}
+    /** Compiled once (spark 11-03: String.matches compiled it on every sampled player turn). Same regex, same answer. */
+    private static final java.util.regex.Pattern DIMENSION=java.util.regex.Pattern.compile("[a-z0-9_.-]+:[a-z0-9/._-]+");
+    public static boolean dimension(String value){return value!=null&&value.length()<=128&&DIMENSION.matcher(value).matches();}
     public static boolean inRange(double px,double pz,int x,int z,int step){
         return Double.isFinite(px)&&Double.isFinite(pz)&&tile(x,z,step)
                 &&Math.abs((x+step*SIDE*.5)-px)<=MAX_RANGE&&Math.abs((z+step*SIDE*.5)-pz)<=MAX_RANGE;

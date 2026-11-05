@@ -6,6 +6,8 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 /**
  * 像素画布。颜色按 Mojang NativeImage 约定：setPixelRGBA(ABGR 打包，低字节为 R)。
  * 方画布 {@code size × size}；PL-008 D4 起可建矩形画布（CRT A 显），此时 {@code size} = 宽，按 {@link #width}/{@link #height} 裁剪。
+ * <p>性能（PL-008 帧数）：所有画法读写堆内 {@link #raw()}（ABGR，行主序），{@link #upload()} 时才整块写进 NativeImage
+ * 一次——NativeImage 每像素读写都是带检查的原生内存访问，余辉 / 混合 / 成像一帧要读写同一像素好几遍。
  */
 public final class PixelCanvas implements AutoCloseable {
 
@@ -15,6 +17,8 @@ public final class PixelCanvas implements AutoCloseable {
     public final int height;
     private final NativeImage image;
     private final DynamicTexture texture;
+    /** 画面（ABGR，{@code y * width + x}）；NativeImage 只在上传时同步 */
+    private final int[] buf;
     private boolean dirty;
 
     public PixelCanvas(int size) {
@@ -26,6 +30,7 @@ public final class PixelCanvas implements AutoCloseable {
         this.width = width;
         this.height = height;
         this.image = new NativeImage(NativeImage.Format.RGBA, width, height, false);
+        this.buf = new int[width * height];
         this.texture = new DynamicTexture(image);
         // 亮青绿底，方便确认贴图是否上传成功
         clear(0xFF083828);
@@ -40,7 +45,7 @@ public final class PixelCanvas implements AutoCloseable {
         int px = pack(argb);
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                image.setPixelRGBA(x, y, px);
+                buf[y * width + x] = px;
             }
         }
         dirty = true;
@@ -54,7 +59,7 @@ public final class PixelCanvas implements AutoCloseable {
         int yb = Math.min(height, Math.max(y0, y1));
         for (int y = ya; y < yb; y++) {
             for (int x = xa; x < xb; x++) {
-                image.setPixelRGBA(x, y, px);
+                buf[y * width + x] = px;
             }
         }
         dirty = true;
@@ -62,14 +67,14 @@ public final class PixelCanvas implements AutoCloseable {
 
     public void set(int x, int y, int argb) {
         if ((x | y) < 0 || x >= width || y >= height) return;
-        image.setPixelRGBA(x, y, pack(argb));
+        buf[y * width + x] = pack(argb);
         dirty = true;
     }
 
     /** 读像素（ARGB）；越界返回 0。 */
     public int get(int x, int y) {
         if ((x | y) < 0 || x >= width || y >= height) return 0;
-        return unpack(image.getPixelRGBA(x, y));
+        return unpack(buf[y * width + x]);
     }
 
     /** Alpha 混合（src ARGB over dst）。用于扫描余晖 / 光晕。 */
@@ -78,11 +83,11 @@ public final class PixelCanvas implements AutoCloseable {
         int sa = (argb >>> 24) & 0xFF;
         if (sa <= 0) return;
         if (sa >= 255) {
-            image.setPixelRGBA(x, y, pack(argb));
+            buf[y * width + x] = pack(argb);
             dirty = true;
             return;
         }
-        int dst = image.getPixelRGBA(x, y); // ABGR
+        int dst = buf[y * width + x]; // ABGR
         int da = (dst >>> 24) & 0xFF;
         int db = (dst >>> 16) & 0xFF;
         int dg = (dst >>> 8) & 0xFF;
@@ -95,7 +100,7 @@ public final class PixelCanvas implements AutoCloseable {
         int og = (sg * sa + dg * inv) / 255;
         int ob = (sb * sa + db * inv) / 255;
         int oa = Math.min(255, sa + (da * inv) / 255);
-        image.setPixelRGBA(x, y, (oa << 24) | (ob << 16) | (og << 8) | or);
+        buf[y * width + x] = (oa << 24) | (ob << 16) | (og << 8) | or;
         dirty = true;
     }
 
@@ -139,7 +144,7 @@ public final class PixelCanvas implements AutoCloseable {
         int a = Math.max(0, Math.min(x0, x1));
         int b = Math.min(width - 1, Math.max(x0, x1));
         int px = pack(argb);
-        for (int x = a; x <= b; x++) image.setPixelRGBA(x, y, px);
+        for (int x = a; x <= b; x++) buf[y * width + x] = px;
         dirty = true;
     }
 
@@ -148,7 +153,7 @@ public final class PixelCanvas implements AutoCloseable {
         int a = Math.max(0, Math.min(y0, y1));
         int b = Math.min(height - 1, Math.max(y0, y1));
         int px = pack(argb);
-        for (int y = a; y <= b; y++) image.setPixelRGBA(x, y, px);
+        for (int y = a; y <= b; y++) buf[y * width + x] = px;
         dirty = true;
     }
 
@@ -160,7 +165,7 @@ public final class PixelCanvas implements AutoCloseable {
         int px = pack(argb);
         while (true) {
             if ((x | y) >= 0 && x < width && y < height) {
-                image.setPixelRGBA(x, y, px);
+                buf[y * width + x] = px;
             }
             if (x == x1 && y == y1) break;
             int e2 = 2 * err;
@@ -178,7 +183,7 @@ public final class PixelCanvas implements AutoCloseable {
             double rad = Math.toRadians(i);
             int x = cx + (int) Math.round(r * Math.cos(rad));
             int y = cy + (int) Math.round(r * Math.sin(rad));
-            if ((x | y) >= 0 && x < width && y < height) image.setPixelRGBA(x, y, px);
+            if ((x | y) >= 0 && x < width && y < height) buf[y * width + x] = px;
         }
         dirty = true;
     }
@@ -195,7 +200,7 @@ public final class PixelCanvas implements AutoCloseable {
             int xa = Math.max(0, cx - half);
             int xb = Math.min(width - 1, cx + half);
             for (int x = xa; x <= xb; x++) {
-                image.setPixelRGBA(x, y, px);
+                buf[y * width + x] = px;
             }
         }
         dirty = true;
@@ -212,7 +217,7 @@ public final class PixelCanvas implements AutoCloseable {
             for (int x = 0; x < w; x++) {
                 int dx = dstX + x;
                 if (dx < 0 || dx >= width) continue;
-                image.setPixelRGBA(dx, dy, src.image.getPixelRGBA(x, y));
+                buf[dy * width + dx] = src.buf[y * src.width + x];
             }
         }
         dirty = true;
@@ -231,14 +236,31 @@ public final class PixelCanvas implements AutoCloseable {
                 int dx = dstX + x;
                 if (dx < 0 || dx >= width) continue;
                 int sx = x * sw / dstW;
-                image.setPixelRGBA(dx, dy, src.image.getPixelRGBA(sx, sy));
+                buf[dy * width + dx] = src.buf[sy * src.width + sx];
             }
         }
         dirty = true;
     }
 
+    /**
+     * 画面数组（ABGR，{@code y * width + x}），给整幅逐像素处理（CRT 成像 {@code CrtPhosphor.finish}）直接读写；
+     * 写完调 {@link #markDirty()}。
+     */
+    public int[] raw() {
+        return buf;
+    }
+
+    public void markDirty() {
+        dirty = true;
+    }
+
+    /** 堆内画面 → NativeImage（整幅一次）→ GPU。 */
     public void upload() {
         if (!dirty) return;
+        int i = 0;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) image.setPixelRGBA(x, y, buf[i++]);
+        }
         com.yourname.radaraddon.client.ShaderPipelineCompat.aroundTextureUpload(texture::upload);
         dirty = false;
     }

@@ -76,9 +76,12 @@ for _ in range(300):
 check(ok, "sphere bounds hold every block of the child under any parent∘child rotation")
 
 # 3. gunner seat
-# ext protocol pin: 5 (TelGunnerAction) -> 6 (NG-D2 NavalGunFx appended after it; gunner id unchanged)
-check('PROTOCOL = "6"' in ext and ext.index("TelGunnerActionPacket.class") < ext.index("NavalGunFxPacket.class") and "TelGunnerActionPacket::handle" in ext and ext.split("TelGunnerActionPacket::handle")[1][:120].count("PLAY_TO_SERVER") == 1,
-      "ext channel protocol 6 (gunner id unchanged), gunner packet is C2S")
+# ext protocol: 5 (TelGunnerAction) -> 6 (NG-D2 NavalGunFx appended after it; gunner id unchanged); later packets are
+# appended after it too (RLV-5/6 took it to 10), so only "at least 6" is pinned here.
+import re as _re
+_proto = _re.search(r'PROTOCOL = "(\d+)"', ext)
+check(_proto is not None and int(_proto.group(1)) >= 6 and ext.index("TelGunnerActionPacket.class") < ext.index("NavalGunFxPacket.class") and "TelGunnerActionPacket::handle" in ext and ext.split("TelGunnerActionPacket::handle")[1][:120].count("PLAY_TO_SERVER") == 1,
+      "ext channel protocol >= 6 (gunner id unchanged), gunner packet is C2S")
 pkt = rd("network/TelGunnerActionPacket.java")
 check("BlockPos" not in pkt and "OrdinanceTelGunner.action(sender, pkt.action)" in pkt, "packet carries no position: the server only trusts the sender's vehicle")
 check("OrdinanceTelGunner.tick(this);" in be, "aim applied from the TEL server tick")

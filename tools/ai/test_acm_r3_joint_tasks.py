@@ -15,11 +15,11 @@ stub('net/minecraft/network/FriendlyByteBuf','public class FriendlyByteBuf {publ
 stub('net/minecraft/world/phys/Vec3','public class Vec3 {public final double x,y,z;public Vec3(double a,double b,double c){x=a;y=b;z=c;}public double distanceToSqr(Vec3 v){return (x-v.x)*(x-v.x)+(y-v.y)*(y-v.y)+(z-v.z)*(z-v.z);}public Vec3 add(double a,double b,double c){return new Vec3(x+a,y+b,z+c);}}')
 stub('net/minecraft/world/level/saveddata/SavedData','public abstract class SavedData {public void setDirty(){}public abstract net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag n);}')
 stub('net/minecraft/server/level/ServerLevel','''public class ServerLevel {
- public long now=100;public boolean ally=true,los=true,radio=false;public int admitted;
+ public long now=100;public boolean ally=true,los=true,radio=false,fcr=false;public int admitted;
  public final java.util.Map<Long,com.yourname.radaraddon.deadlystrike.DsLoadout> loads=new java.util.HashMap<>();
  public com.yourname.radaraddon.deadlystrike.v2.DsSituationSnapshot surface;
  public final Storage storage=new Storage();public Storage getDataStorage(){return storage;}
- public long getGameTime(){return now;}public boolean hasChunkAt(net.minecraft.core.BlockPos p){return radio;}
+ public long getGameTime(){return now;}public boolean hasChunkAt(net.minecraft.core.BlockPos p){return radio||fcr;}
  public static class Storage {Object data;public <T>T computeIfAbsent(java.util.function.Function<net.minecraft.nbt.CompoundTag,T> l,java.util.function.Supplier<T>s,String k){if(data==null)data=s.get();return (T)data;}}
 }''')
 stub(P+'vs2/VS2ReflectionHelper','public class VS2ReflectionHelper {public static boolean isLiveMinecraftLevel(net.minecraft.server.level.ServerLevel l){return true;}public static Object getLoadedShipById(net.minecraft.server.level.ServerLevel l,long n){return l;}}')
@@ -39,9 +39,12 @@ stub(P+'deadlystrike/DsSurfaceSense','public class DsSurfaceSense {public static
 stub(P+'deadlystrike/DsSurfaceDriver','public class DsSurfaceDriver implements com.yourname.radaraddon.deadlystrike.v2.DsUnitAdapter {net.minecraft.server.level.ServerLevel l;public DsSurfaceDriver(net.minecraft.server.level.ServerLevel w,long n){l=w;}public com.yourname.radaraddon.deadlystrike.v2.DsExecutionReceipt apply(com.yourname.radaraddon.deadlystrike.v2.DsActionProposal p,com.yourname.radaraddon.deadlystrike.v2.DsSituationSnapshot s){l.admitted++;return com.yourname.radaraddon.deadlystrike.v2.DsExecutionReceipt.accepted(p);}}')
 stub(P+'deadlystrike/DsDecisionAudit','public class DsDecisionAudit {public static com.yourname.radaraddon.deadlystrike.v2.DsUnitAdapter wrapTask(Object w,long n,String s,int t,String role,com.yourname.radaraddon.deadlystrike.v2.DsUnitAdapter a){return a;}}')
 stub(P+'radionet/RadioStationSnap','public class RadioStationSnap {public net.minecraft.core.BlockPos pos=net.minecraft.core.BlockPos.ZERO;public long shipId;public int iff=1;public RadioStationSnap(long n){shipId=n;}}')
-stub(P+'radionet/RadioNetIndex','public class RadioNetIndex {public static java.util.List<RadioStationSnap> sameIff(net.minecraft.server.level.ServerLevel l,int i){return l.radio?java.util.List.of(new RadioStationSnap(1),new RadioStationSnap(2),new RadioStationSnap(3),new RadioStationSnap(4),new RadioStationSnap(5)):java.util.List.of();}}')
+stub(P+'radionet/RadioNetIndex','public class RadioNetIndex {public static java.util.List<RadioStationSnap> sameIff(net.minecraft.server.level.ServerLevel l,int i){return l.radio||l.fcr?java.util.List.of(new RadioStationSnap(1),new RadioStationSnap(2),new RadioStationSnap(3),new RadioStationSnap(4),new RadioStationSnap(5)):java.util.List.of();}}')
 stub(P+'radionet/TacticalRadioBlockEntity','public class TacticalRadioBlockEntity {public int getIffCode(){return 1;}}')
-stub(P+'world/ExistingBlockEntities','public class ExistingBlockEntities {public static Object get(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.radio?new com.yourname.radaraddon.radionet.TacticalRadioBlockEntity():null;}}')
+stub(P+'world/ExistingBlockEntities','public class ExistingBlockEntities {public static Object get(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.radio?new com.yourname.radaraddon.radionet.TacticalRadioBlockEntity():l.fcr?new com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity():null;}}')
+stub(P+'block/entity/AirborneFcrBlockEntity','public class AirborneFcrBlockEntity {}')
+# PL-014 D8 seam: real logic is covered by test_radio_r1; here a tactical radio or an FCR station of the net counts.
+stub(P+'radionet/RadioStationPublish','public class RadioStationPublish {public static boolean isLiveStation(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,int iff){Object be=com.yourname.radaraddon.world.ExistingBlockEntities.get(l,p);return be instanceof TacticalRadioBlockEntity t&&t.getIffCode()==iff||be instanceof com.yourname.radaraddon.block.entity.AirborneFcrBlockEntity;}}')
 stub(P+'radionet/RadioMarkSnap','public class RadioMarkSnap {public java.util.UUID owner;public String ownerName;public int iff,code;public double x,y,z;public long createdTick;public byte affiliation,function,source;}')
 stub(P+'deadlystrike/learn/DsLearnLease','public class DsLearnLease {}')
 stub(P+'deadlystrike/learn/DsLearnPilot','public class DsLearnPilot {public static DsLearnLease lease(Object w,long n){return null;}public static DsLearnLease attach(Object w,long n,long t){return null;}}')
@@ -105,12 +108,15 @@ public class JointProbe {
   var task=new RadioJointTask();task.team=1;task.target=3;task.started=100;task.phaseAt=100;task.advance(100,false,false,false,false,false);task.advance(260,false,false,false,false,false);ck(task.phase.equals("RETREAT"),"no replacement cannot wait forever");
   for(int i=0;i<20;i++)task.review(3,i,"TEAM","LINK_TIMEOUT",300+i);ck(task.reviews.size()==8,"reflection capacity bounded");
   var malformed=task.save();malformed.putInt("version",99);ck(RadioJointTask.load(malformed)==null,"unknown task schema is not executed");
+  var dw=new ServerLevel();dw.los=false;var d1=unit(dw,1,44,4,true,false,0,true,true,false,true);var d2=unit(dw,2,14,2,true,false,80,false,true,false,false);
+  ck(!DsJointTasks.linked(dw,d2,d1),"no station and no line of sight: no link");
+  dw.fcr=true;ck(DsJointTasks.linked(dw,d2,d1),"airborne FCR stations of the net carry the radio link (PL-014 D8)");
   System.out.println("PASS "+n+" production joint lifecycle assertions");
  }
 }
 '''
-FILES=['radionet/RadioCallSnap.java','radionet/RadioNetSavedData.java','radionet/RadioJointTask.java','radionet/RadioJointMember.java','radionet/RadioJointReview.java','deadlystrike/DsJointTasks.java','deadlystrike/DsJointUnit.java','deadlystrike/DsLoadout.java','deadlystrike/DsWeaponSlot.java','deadlystrike/DsWeaponChannel.java','deadlystrike/v2/DsActionKind.java','deadlystrike/v2/DsActionProposal.java','deadlystrike/v2/DsActionArbiter.java','deadlystrike/v2/DsActionFrame.java','deadlystrike/v2/DsExecutionReceipt.java','deadlystrike/v2/DsReceiptKind.java','deadlystrike/v2/DsSituationSnapshot.java','deadlystrike/v2/DsTargetRef.java','deadlystrike/v2/DsJointView.java','deadlystrike/v2/DsSenseExtra.java','deadlystrike/v2/DsUnitAdapter.java','deadlystrike/learn/DsDecisionEvidence.java','deadlystrike/learn/DsFailureCause.java','combat/ShipLostReason.java','ai/TargetReservations.java','ai/TacticalConfig.java']
-def run(mutant=False,old_relay=False,old_receipt=False):
+FILES=['radionet/RadioCallSnap.java','radionet/RadioNetSavedData.java','radionet/RadioJointTask.java','radionet/RadioJointMember.java','radionet/RadioJointReview.java','deadlystrike/DsJointTasks.java','deadlystrike/DsJointUnit.java','deadlystrike/DsLoadout.java','deadlystrike/DsWeaponSlot.java','deadlystrike/DsWeaponChannel.java','deadlystrike/v2/DsActionKind.java','deadlystrike/v2/DsActionProposal.java','deadlystrike/v2/DsActionArbiter.java','deadlystrike/v2/DsActionFrame.java','deadlystrike/v2/DsExecutionReceipt.java','deadlystrike/v2/DsReceiptKind.java','deadlystrike/v2/DsSituationSnapshot.java','deadlystrike/v2/DsTargetRef.java','deadlystrike/v2/DsJointView.java','deadlystrike/v2/DsSenseExtra.java','deadlystrike/v2/DsUnitAdapter.java','deadlystrike/learn/DsDecisionEvidence.java','deadlystrike/learn/DsFailureCause.java','combat/ShipLostReason.java','ai/TargetReservations.java','ai/TacticalConfig.java','fleet/FleetRackKinds.java']
+def run(mutant=False,old_relay=False,old_receipt=False,pre_d8=False):
     files=dict(S)
     for rel in FILES: files[P+rel]=(SRC/rel).read_text(encoding='utf-8')
     if mutant:
@@ -120,6 +126,8 @@ def run(mutant=False,old_relay=False,old_receipt=False):
         files[P+'deadlystrike/DsJointTasks.java']=subprocess.check_output(['git','show','02d1d34b:src/main/java/'+P+'deadlystrike/DsJointTasks.java'],cwd=Path(__file__).resolve().parents[2]).decode('utf-8')
     if old_receipt:
         files[P+'deadlystrike/DsJointTasks.java']=subprocess.check_output(['git','show','648aec43:src/main/java/'+P+'deadlystrike/DsJointTasks.java'],cwd=Path(__file__).resolve().parents[2]).decode('utf-8')
+    if pre_d8:
+        files[P+'deadlystrike/DsJointTasks.java']=subprocess.check_output(['git','show','032ced36:src/main/java/'+P+'deadlystrike/DsJointTasks.java'],cwd=Path(__file__).resolve().parents[2]).decode('utf-8')
     files['JointProbe.java']=H
     with tempfile.TemporaryDirectory(prefix='acm-r3-joint-') as d:
         paths=[]
@@ -139,3 +147,6 @@ if __name__=='__main__':
 
     code,out=run(old_receipt=True);assert code!=0 and 'duplicate task receipt cannot spend a physical shot twice' in out,out
     print('EXPECTED PRE-FIX FAILURE: '+out.splitlines()[0])
+
+    code,out=run(pre_d8=True);assert code!=0 and 'airborne FCR stations of the net carry the radio link' in out,out
+    print('EXPECTED PRE-D8 FAILURE: tactical-radio-only link ignores FCR stations')

@@ -18,9 +18,15 @@ import java.util.Arrays;
  */
 public final class TrackBones {
 	public static final String[] NAMES = {"road", "road_arm", "road_tbar", "road_strut", "idler", "idler_arm", "idler_tbar", "idler_boom",
-			"idler_strut", "sprocket", "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut"};
+			"idler_strut", "sprocket", "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f",
+			"il_beam_r", "il_arm", "ch_road"};
 	public static final int ROAD = 0, ROAD_ARM = 1, ROAD_TBAR = 2, ROAD_STRUT = 3, IDLER = 4, IDLER_ARM = 5, IDLER_TBAR = 6, IDLER_BOOM = 7,
-			IDLER_STRUT = 8, SPROCKET = 9, BOGIE_BRACKET = 10, BOGIE_ARM_F = 11, BOGIE_ARM_R = 12, BOGIE_SPRING = 13, BOGIE_STRUT = 14;
+			IDLER_STRUT = 8, SPROCKET = 9, BOGIE_BRACKET = 10, BOGIE_ARM_F = 11, BOGIE_ARM_R = 12, BOGIE_SPRING = 13, BOGIE_STRUT = 14,
+			IL_A = 15, IL_B = 16, IL_BEAM_F = 17, IL_BEAM_R = 18, IL_ARM = 19, CH_ROAD = 20;
+	/** IL-1 交错负重轮（{@link TrackPose#IL_DZ} 等，纯 Java 那边 TrackLoop 也要用，放在 TrackPose）。 */
+	public static final double IL_DZ = TrackPose.IL_DZ, IL_BEAM_END = TrackPose.IL_BEAM_END;
+	/** 不交错时的轮位（{@link TrackPose#ilLayout} 一格那份）：理想位、两只都画。 */
+	private static final double[] IL_DEFAULT = {-TrackPose.IL_DZ, TrackPose.IL_DZ, 0.0, 0.0};
 	/**
 	 * 打坏的轮子歪在轴上多少 rad（≈ 原来外倾 0.2 + 前束 0.1 合起来），方向见 {@link #tilt}；顺轴往外滑多少 px（沿臂转的轴两边总有一半轮片往里，
 	 * 臂宽 ±0.75 那一条最多往里 0.16 px，内侧轮片离臂只有 0.1 px；滑 0.2 后轮轴仍插在臂里 ≥ 0.3 px、臂远端离轮轴 ≤ 0.4 px）。
@@ -52,7 +58,24 @@ public final class TrackBones {
 	 */
 	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
 			boolean endDead, boolean endGone, double sprocketTurn) {
+		return of(kind, p, right, paired, bogie, roadDead, roadRestPx, endDead, endGone, sprocketTurn, false, null, false);
+	}
+
+	/** 同下，不是克里斯蒂。 */
+	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
+			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot) {
+		return of(kind, p, right, paired, bogie, roadDead, roadRestPx, endDead, endGone, sprocketTurn, interleave, ilSlot, false);
+	}
+
+	/**
+	 * 同上，{@code interleave} = IL-1 本排是交错负重轮（不画 road / road_arm，画 il_*：两只轮跟负重轮同高同转角，打坏了只搭在履带上、不歪；
+	 * 扭杆臂换成安装板那层的 il_arm，对准梁中点 = 负重轮心）；{@code ilSlot} = {@link TrackPose#ilLayout} 给本格的那份（null = 理想位）。
+	 * 平衡肘组里的格不交错（保险）。{@code christie} = CH-1 克里斯蒂悬挂履带：ch_road（大胶胎负重轮，同 road 枢轴）照搬 road 的值，road 不画。
+	 */
+	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
+			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot, boolean christie) {
 		TrackBones b = new TrackBones();
+		boolean il = interleave && !paired;
 		double cx = kind.anchorSide * 16.0, pl = TrackPose.plateFace(kind), hub = TrackPose.HUB_Y;
 		boolean front = p.type == TrackPose.FRONT_END, spr = p.type == TrackPose.REAR_END || p.type == TrackPose.SINGLE;
 		if (p.type != TrackPose.MID && endGone) b.stub = front ? IDLER : SPROCKET;
@@ -60,14 +83,39 @@ public final class TrackBones {
 		// 负重轮：打坏的不进环带，搭在下段履带上（还没算到就照本格减震），歪在轴上（绕沿扭杆臂的轴，离开臂）
 		double roadY = roadDead && p.road && Double.isFinite(roadRestPx) ? roadRestPx - hub : p.roadPosY;
 		double len = TrackPose.armLen(kind), pz = p.roadArmPosZ - len, py = hub + TrackPose.armDy(kind) + p.roadArmPosY;
-		b.set(ROAD, roadY, 0.0, p.roadRotX, !p.road);
-		double[] rt = roadDead ? b.tilt(ROAD, pz, py - hub - roadY) : null;
+		b.set(ROAD, roadY, 0.0, p.roadRotX, !p.road || il);
+		double[] rt = roadDead && !il ? b.tilt(ROAD, pz, py - hub - roadY) : null;
 		// TR-3 扭杆摆臂 + 端头：枢轴（骑在液气支柱上）→ 画出来的负重轮轴接点
 		double[] j = joint(0.0, hub + roadY, pl + ARM_MID_X - cx, rt);
 		boolean noArm = !p.road || paired;
-		b.arm(ROAD_ARM, p.roadArmPosY, p.roadArmPosZ, pz, py, j, len, noArm);
+		b.arm(ROAD_ARM, p.roadArmPosY, p.roadArmPosZ, pz, py, j, len, noArm || il);
 		b.arm(ROAD_TBAR, p.roadArmPosY, p.roadArmPosZ, pz, py, j, len, noArm);
 		b.scaleZ[ROAD_TBAR] = 1.0;
+		// IL-1 交错：外排 / 内排两个轮位挪到 ilLayout 排的格内 z（右侧模型车头 −z；左侧模型 z 取反）；梁前后两半沿 z 拉到够着本格最前 /
+		// 最后那个轮位（+IL_BEAM_OVER，至少 1 px）；一个轮位都没有的格不画梁和扭杆臂
+		double mz = right ? 1.0 : -1.0;
+		double[] ws = ilSlot == null ? IL_DEFAULT : ilSlot;
+		boolean ha = !il || !p.road || ws[2] != 0.0, hb = !il || !p.road || ws[3] != 0.0, none = ha && hb;
+		double lo = Math.min(ha ? Double.POSITIVE_INFINITY : ws[0], hb ? Double.POSITIVE_INFINITY : ws[1]);
+		double hi = Math.max(ha ? Double.NEGATIVE_INFINITY : ws[0], hb ? Double.NEGATIVE_INFINITY : ws[1]);
+		double lf = none ? 1.0 : Math.max(1.0, TrackPose.IL_BEAM_OVER - lo), lr = none ? 1.0 : Math.max(1.0, hi + TrackPose.IL_BEAM_OVER);
+		b.set(IL_A, roadY, mz * ws[0] + IL_DZ, p.roadRotX, ha);
+		b.set(IL_B, roadY, mz * ws[1] - IL_DZ, p.roadRotX, hb);
+		b.set(IL_BEAM_F, roadY, lf * (1.0 - mz) / 2.0, 0.0, none);
+		b.scaleZ[IL_BEAM_F] = lf / IL_BEAM_END;
+		b.set(IL_BEAM_R, roadY, -lr * (1.0 - mz) / 2.0, 0.0, none);
+		b.scaleZ[IL_BEAM_R] = lr / IL_BEAM_END;
+		b.arm(IL_ARM, p.roadArmPosY, p.roadArmPosZ, pz, py, new double[]{0.0, hub + roadY}, len, none);
+		// CH-1 克里斯蒂：大胶胎负重轮照搬负重轮的姿态（含打坏歪 / 顺轴滑出 / 搭在履带上），负重轮本身不画
+		b.posX[CH_ROAD] = b.posX[ROAD];
+		b.posY[CH_ROAD] = b.posY[ROAD];
+		b.posZ[CH_ROAD] = b.posZ[ROAD];
+		b.rotX[CH_ROAD] = b.rotX[ROAD];
+		b.rotY[CH_ROAD] = b.rotY[ROAD];
+		b.rotZ[CH_ROAD] = b.rotZ[ROAD];
+		b.scaleZ[CH_ROAD] = b.scaleZ[ROAD];
+		b.hidden[CH_ROAD] = b.hidden[ROAD] || !christie || il;
+		if (christie) b.hidden[ROAD] = true;
 		// 诱导轮（车头格）：曲柄（座夹在安装板上，骑液气支柱）+ 内侧撑臂（船体固定枢轴）各对准轮轴上自己那层的接点
 		double iy0 = TrackPose.idlerY(kind), ihz = p.idlerPosZ - TrackPose.REST_Z, ihy = iy0 + p.idlerPosY;
 		double ipz = TrackPose.idlerPivotZ(kind), iz = ipz + p.idlerArmPosZ, iy = iy0 + TrackPose.idlerPivotDy(kind) + p.idlerArmPosY;
@@ -82,25 +130,32 @@ public final class TrackBones {
 		// 主动轮：跟履带板咬合的转角（没有臂：歪的轴按车头方向）
 		b.set(SPROCKET, p.sprocketPosY, p.sprocketPosZ, Double.isFinite(sprocketTurn) ? (right ? -sprocketTurn : sprocketTurn) : p.sprocketRotX, !spr);
 		if (endTilt && spr) b.tilt(SPROCKET, -1.0, 0.0);
-		// TR-6 F 平衡肘（组内车头格画整组）
+		// TR-6 F 平衡肘（组内车头格画整组）；TU-1 A 负重轮下移：整组跟负重轮往下平移
 		boolean nb = bogie == null;
-		b.set(BOGIE_BRACKET, nb ? 0.0 : bogie[0], nb ? 0.0 : bogie[1], 0.0, nb);
-		b.set(BOGIE_ARM_F, nb ? 0.0 : bogie[2], nb ? 0.0 : bogie[3], nb ? 0.0 : bogie[4], nb);
+		double dr = p.roadDrop;
+		b.set(BOGIE_BRACKET, nb ? 0.0 : down(bogie[0], dr), nb ? 0.0 : bogie[1], 0.0, nb);
+		b.set(BOGIE_ARM_F, nb ? 0.0 : down(bogie[2], dr), nb ? 0.0 : bogie[3], nb ? 0.0 : bogie[4], nb);
 		b.scaleZ[BOGIE_ARM_F] = nb ? 1.0 : bogie[5];
-		b.set(BOGIE_ARM_R, nb ? 0.0 : bogie[6], nb ? 0.0 : bogie[7], nb ? 0.0 : bogie[8], nb);
+		b.set(BOGIE_ARM_R, nb ? 0.0 : down(bogie[6], dr), nb ? 0.0 : bogie[7], nb ? 0.0 : bogie[8], nb);
 		b.scaleZ[BOGIE_ARM_R] = nb ? 1.0 : bogie[9];
-		b.set(BOGIE_SPRING, nb ? 0.0 : bogie[10], nb ? 0.0 : bogie[11], nb ? 0.0 : bogie[12], nb);
+		b.set(BOGIE_SPRING, nb ? 0.0 : down(bogie[10], dr), nb ? 0.0 : bogie[11], nb ? 0.0 : bogie[12], nb);
 		b.scaleZ[BOGIE_SPRING] = nb ? 1.0 : bogie[13];
-		// TR-6 R1 液气支柱：扭杆 / 曲柄端头与平衡肘支架随液气往下平移，从安装板里伸一根支柱下去接住
+		// TR-6 R1 液气支柱：扭杆 / 曲柄端头与平衡肘支架随液气往下平移，从安装板里伸一根支柱下去接住（TU-1 A 负重轮那两根跟着负重轮下移，
+		// 方块与下移的负重轮之间不画吊架；曲柄那根在端轮上，不动）
 		boolean strut = p.hydroPx > TrackPose.STRUT_MIN;
 		double sl = strut ? p.hydroPx + TrackPose.STRUT_UP : 1.0, bh = nb ? 0.0 : -bogie[0];
-		b.set(ROAD_STRUT, 0.0, p.roadArmPosZ, TrackPose.STRUT_ROT, !strut || noArm);
+		b.set(ROAD_STRUT, down(0.0, dr), p.roadArmPosZ, TrackPose.STRUT_ROT, !strut || noArm);
 		b.scaleZ[ROAD_STRUT] = sl;
 		b.set(IDLER_STRUT, p.idlerArmPosY + p.hydroPx, p.idlerArmPosZ, TrackPose.STRUT_ROT, !strut || !front);
 		b.scaleZ[IDLER_STRUT] = sl;
-		b.set(BOGIE_STRUT, 0.0, nb ? 0.0 : bogie[1], TrackPose.STRUT_ROT, bh <= TrackPose.STRUT_MIN);
+		b.set(BOGIE_STRUT, down(0.0, dr), nb ? 0.0 : bogie[1], TrackPose.STRUT_ROT, bh <= TrackPose.STRUT_MIN);
 		b.scaleZ[BOGIE_STRUT] = bh > TrackPose.STRUT_MIN ? bh + TrackPose.STRUT_UP : 1.0;
 		return b;
+	}
+
+	/** TU-1 A 负重轮那一组的 posY 往下平移 dr px（dr = 0 原值逐位不动）。 */
+	private static double down(double y, double dr) {
+		return dr == 0.0 ? y : y - dr;
 	}
 
 	/**

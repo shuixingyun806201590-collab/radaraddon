@@ -52,7 +52,7 @@ STUBS = {
     "org/spongepowered/asm/mixin/Mixin.java": """package org.spongepowered.asm.mixin;
 public @interface Mixin { Class<?>[] value() default {}; String[] targets() default {}; int priority() default 1000; boolean remap() default true; }""",
     "org/spongepowered/asm/mixin/Unique.java": "package org.spongepowered.asm.mixin; public @interface Unique {}",
-    "org/spongepowered/asm/mixin/injection/At.java": "package org.spongepowered.asm.mixin.injection; public @interface At { String value(); String target() default \"\"; }",
+    "org/spongepowered/asm/mixin/injection/At.java": "package org.spongepowered.asm.mixin.injection; public @interface At { String value(); String target() default \"\"; Shift shift() default Shift.NONE; enum Shift { NONE, BEFORE, AFTER, BY } }",
     "org/spongepowered/asm/mixin/injection/Inject.java": """package org.spongepowered.asm.mixin.injection;
 public @interface Inject { String[] method(); At[] at(); boolean cancellable() default false; boolean remap() default true; int require() default -1; }""",
     "org/spongepowered/asm/mixin/injection/callback/CallbackInfo.java": """package org.spongepowered.asm.mixin.injection.callback;
@@ -104,6 +104,8 @@ public class ChunkHolder { public interface ChunkLoadingFailure {} static final 
  public CompletableFuture<Either<LevelChunk,ChunkLoadingFailure>> getEntityTickingChunkFuture(){return entity;}
  static boolean live(CompletableFuture<Either<LevelChunk,ChunkLoadingFailure>> f){Either<LevelChunk,ChunkLoadingFailure> e=f.getNow(null);return e!=null&&e.left().isPresent();}
  public boolean liveFull(){return live(full);} public boolean liveTicking(){return live(ticking);}
+ /** test only: another holder object for the same chunk, same level and futures (a replacement nobody noted) */
+ public ChunkHolder twin(){ChunkHolder h=new ChunkHolder(pos,ticketLevel);h.oldTicketLevel=oldTicketLevel;h.full=full;h.ticking=ticking;h.entity=entity;return h;}
  protected void updateFutures(ChunkMap map,Executor ex){
   FullChunkStatus o=ChunkLevel.fullStatus(oldTicketLevel), n=ChunkLevel.fullStatus(ticketLevel);
   if(!o.isOrAfter(FullChunkStatus.FULL)&&n.isOrAfter(FullChunkStatus.FULL))full=new CompletableFuture<>();
@@ -131,10 +133,10 @@ public class ChunkMap implements ChunkIndexHost {
  private final Long2ObjectLinkedOpenHashMap<ChunkHolder> updatingChunkMap=new Long2ObjectLinkedOpenHashMap<>();
  private volatile Long2ObjectLinkedOpenHashMap<ChunkHolder> visibleChunkMap=new Long2ObjectLinkedOpenHashMap<>();
  final Long2ObjectLinkedOpenHashMap<ChunkHolder> pendingUnloads=new Long2ObjectLinkedOpenHashMap<>();
- public final LongSet toDrop=new LongOpenHashSet(); final List<ChunkHolder> changed=new ArrayList<>();
+ public final LongSet toDrop=new LongOpenHashSet(); final List<ChunkHolder> changed=new ArrayList<>(); boolean modified; public static boolean inPlace, skipHookOnce;
  private final ChunkHolderIndex radaraddon$index=new ChunkHolderIndex(); public static boolean hook=true;
  public ChunkHolderIndex radaraddon$holderIndex(){return radaraddon$index;}
- public Iterable<ChunkHolder> getChunks(){if(hook){Iterable<ChunkHolder> r=ChunkHolderIndex.chunksFor(this);if(r!=null)return r;}return Collections.unmodifiableCollection(visibleChunkMap.values());}
+ public Iterable<ChunkHolder> getChunks(){if(skipHookOnce)skipHookOnce=false;else if(hook){Iterable<ChunkHolder> r=ChunkHolderIndex.chunksFor(this);if(r!=null)return r;}return Collections.unmodifiableCollection(visibleChunkMap.values());}
  public Iterable<ChunkHolder> callGetChunks(){return getChunks();}
  public Collection<ChunkHolder> wholeMap(){return visibleChunkMap.values();} public ChunkHolder visible(long p){return visibleChunkMap.get(p);}
  public ChunkHolder updating(long p){return updatingChunkMap.get(p);} public int holders(){return visibleChunkMap.size();}
@@ -145,12 +147,14 @@ public class ChunkMap implements ChunkIndexHost {
   if(!ChunkLevel.isLoaded(old)&&!ChunkLevel.isLoaded(level))return h;
   if(h!=null)h.setTicketLevel(level);
   if(h!=null){if(!ChunkLevel.isLoaded(level))toDrop.add(p);else toDrop.remove(p);}
-  if(ChunkLevel.isLoaded(level)&&h==null){h=pendingUnloads.remove(p);if(h!=null)h.setTicketLevel(level);else h=new ChunkHolder(new ChunkPos(p),level);updatingChunkMap.put(p,h);}
+  if(ChunkLevel.isLoaded(level)&&h==null){h=pendingUnloads.remove(p);if(h!=null)h.setTicketLevel(level);else h=new ChunkHolder(new ChunkPos(p),level);updatingChunkMap.put(p,h);modified=true;}
   return h;}
  public void runUpdates(){for(ChunkHolder h:changed)h.updateFutures(this,null);changed.clear();}
- public void promote(){visibleChunkMap=updatingChunkMap.clone();}
+ /** vanilla promoteChunkMap: a new map only when holders were added or removed (inPlace: a hypothetical in-place edit) */
+ public void promote(){if(!modified)return;modified=false;if(inPlace){visibleChunkMap.clear();visibleChunkMap.putAll(updatingChunkMap);}else visibleChunkMap=updatingChunkMap.clone();}
  public void progress(Random r){for(ChunkHolder h:updatingChunkMap.values())h.progress(r);}
- public void processUnloads(Random r){LongIterator it=toDrop.iterator();while(it.hasNext()){long p=it.nextLong();it.remove();ChunkHolder h=updatingChunkMap.remove(p);if(h!=null)pendingUnloads.put(p,h);}
+ public boolean swap(long p){ChunkHolder h=updatingChunkMap.get(p);if(h==null||!h.liveFull())return false;updatingChunkMap.put(p,h.twin());modified=true;return true;}
+ public void processUnloads(Random r){LongIterator it=toDrop.iterator();while(it.hasNext()){long p=it.nextLong();it.remove();ChunkHolder h=updatingChunkMap.remove(p);if(h!=null){pendingUnloads.put(p,h);modified=true;}}
   pendingUnloads.values().removeIf(h->r.nextInt(4)==0);} }""",
     "net/minecraft/server/level/ServerChunkCache.java": """package net.minecraft.server.level;
 import java.util.*; import net.minecraft.world.level.ChunkPos; import net.minecraft.world.level.chunk.LevelChunk;
@@ -159,8 +163,11 @@ public class ServerChunkCache { public final ChunkMap chunkMap=new ChunkMap(); p
  public LevelChunk getChunkNow(int x,int z){long p=ChunkPos.asLong(x,z);ChunkHolder h=chunkMap.visible(p);
   if(h!=null&&ChunkLevel.fullStatus(h.getTicketLevel()).isOrAfter(FullChunkStatus.FULL)&&h.liveFull())return h.chunk;
   return extraLoaded.contains(p)?new LevelChunk(new ChunkPos(p)):null;}
- /** vanilla tickChunks loop with c2me's includeAccessibleChunks (the full-chunk future) */
- public Set<ChunkHolder> tickChunks(){Set<ChunkHolder> s=new HashSet<>();for(ChunkHolder h:chunkMap.getChunks()){iterated++;if(h.liveFull())s.add(h);}return s;} }""",
+ /** vanilla tickChunks loop with c2me's includeAccessibleChunks (the full-chunk future); woven: MixinServerChunkCacheScanMark's two hooks around the invoke */
+ public static boolean markWoven=true;
+ public Set<ChunkHolder> tickChunks(){Set<ChunkHolder> s=new HashSet<>();if(markWoven)com.yourname.radaraddon.world.ChunkHolderIndex.markTickChunks(chunkMap);
+  Iterable<ChunkHolder> all=chunkMap.getChunks();if(markWoven)com.yourname.radaraddon.world.ChunkHolderIndex.unmarkTickChunks();
+  for(ChunkHolder h:all){iterated++;if(h.liveFull())s.add(h);}return s;} }""",
     "net/minecraft/server/level/ServerLevel.java": """package net.minecraft.server.level;
 import java.util.*; import net.minecraft.core.BlockPos; import net.minecraft.world.level.Level;
 public class ServerLevel extends Level { public final ServerChunkCache cache=new ServerChunkCache(); public long time; public Object dim="minecraft:overworld";
@@ -196,23 +203,34 @@ public class Probe {
   boolean ask(long p){return isChunkToRemove(p);} }
 
  // tickets: {x, z, level}; players / a ship / an AI, region-ticket rule level(p) = min(ticket + chebyshev distance), capped at MAX+1
- static int R=48; static final List<int[]> TICKETS=new ArrayList<>();
+ static int R=48, WARM=20; static final List<int[]> TICKETS=new ArrayList<>();
  static int want(int x,int z){int best=ChunkLevel.MAX_LEVEL+1;for(int[] t:TICKETS)best=Math.min(best,t[2]+Math.max(Math.abs(x-t[0]),Math.abs(z-t[1])));return Math.min(best,ChunkLevel.MAX_LEVEL+1);}
 
  static String world(String mode){
   Random r=new Random(7); ServerLevel level=new ServerLevel(); ChunkMap map=level.getChunkSource().chunkMap; Woven dm=new Woven(map);
   if(mode.equals("missed")) ChunkHolder.missRate=0.002;
+  if(mode.equals("unwoven")) ServerChunkCache.markWoven=false;
+  if(mode.equals("inplace")) ChunkMap.inPlace=true;
+  long staleDiff=0, staleTried=0, walks0=0;
   TICKETS.clear(); TICKETS.add(new int[]{0,0,31}); TICKETS.add(new int[]{20,-10,31}); TICKETS.add(new int[]{-30,25,31}); TICKETS.add(new int[]{12,30,30});
+  // quiet: a stationary world; a loader inside the big ticket's halo toggles its level, so chunks change FULL status with no holder added or removed
+  boolean quiet=mode.equals("quiet"); if(quiet){TICKETS.clear();TICKETS.add(new int[]{0,0,31});TICKETS.add(new int[]{3,3,34});}
+  int swaps=0;
   int ticks=160; long diffTick=0, diffVs=0, diffScan=0, wholeTick=0, wholeVs=0, other=0, otherWhole=0, dropDiff=0, dropAsked=0;
   boolean diverged=false; long afterDiverge=0, wrongAfter=0, diffOff=0;
   for(int t=0;t<ticks;t++){ level.time=t;
    // players walk / fly, the AI dashes, the ship stays
-   TICKETS.get(0)[0]+=r.nextInt(3)-1; TICKETS.get(0)[1]+=r.nextInt(3)-1; TICKETS.get(1)[0]+=r.nextInt(5)-2;
-   TICKETS.get(3)[0]+=(t/20)%2==0?2:-2; if(t%37==0) TICKETS.get(2)[2]=TICKETS.get(2)[2]==31?33:31;
+   // (tickets move on one tick in four, like walking across chunk borders; futures keep completing every tick)
+   if(quiet){if(t%6==0)TICKETS.get(1)[2]=TICKETS.get(1)[2]==22?34:22;}
+   else if(t%4==0){TICKETS.get(0)[0]+=r.nextInt(3)-1; TICKETS.get(0)[1]+=r.nextInt(3)-1; TICKETS.get(1)[0]+=r.nextInt(5)-2;
+   TICKETS.get(3)[0]+=(t/20)%2==0?2:-2;} if(!quiet&&t%37==0) TICKETS.get(2)[2]=TICKETS.get(2)[2]==31?33:31;
    for(int x=-R;x<=R;x++)for(int z=-R;z<=R;z++)map.setLevel(ChunkPos.asLong(x,z),want(x,z));
    // ticket propagation reads every neighbour's level: getLevel asks isChunkToRemove first (vanilla ChunkTicketTracker.getLevel)
    for(int i=0;i<4000;i++){long p=ChunkPos.asLong(r.nextInt(2*R+1)-R,r.nextInt(2*R+1)-R);boolean v=map.toDrop.contains(p);dropAsked++;if(dm.ask(p)!=v){dropDiff++;if(diverged)wrongAfter++;}if(diverged)afterDiverge++;}
-   map.runUpdates(); map.promote(); map.progress(r);
+   map.runUpdates();
+   // a holder object replaced without a futures update (only the visibleChunkMap instance shows it); not with an in-place map
+   if(!ChunkMap.inPlace&&t>WARM&&t%23==0){for(ChunkHolder h:map.wholeMap())if(map.swap(h.getPos().toLong())){swaps++;break;}}
+   map.promote(); map.progress(r);
    if(mode.equals("diverge")&&t==40){for(ChunkHolder h:map.wholeMap())if(h.getTicketLevel()<=33){map.toDrop.add(h.getPos().toLong());diverged=true;
      for(int i=0;i<3000;i++){afterDiverge++;if(dm.ask(h.getPos().toLong())!=map.toDrop.contains(h.getPos().toLong()))wrongAfter++;}map.toDrop.remove(h.getPos().toLong());break;}}
    boolean offBefore=!ChunkHolderIndex.enabled(); Set<ChunkHolder> wantTick=new HashSet<>(),wantVs=new HashSet<>();
@@ -221,6 +239,9 @@ public class Probe {
    before=level.vsIterated; Set<ChunkHolder> gotVs=level.handler$bgj000$postTick(); int it2=level.vsIterated-before;
    if(!gotTick.equals(wantTick))diffTick++; if(!gotVs.equals(wantVs))diffVs++;
    wholeTick+=map.holders(); wholeVs+=map.holders(); other+=level.otherCaller(); otherWhole+=map.holders();
+   // a mark whose getChunks never reached our hook (another HEAD hook returned first): cleared after the invoke, so the next caller gets vanilla
+   if(t%9==4){ChunkMap.skipHookOnce=true;level.getChunkSource().tickChunks();staleTried++;if(level.otherCaller()!=map.holders())staleDiff++;}
+   if(t==WARM)walks0=ChunkHolderIndex.reuseStats(map)[2];
    // LoadedChunkScan: index positions vs the whole map's keys, same getChunkNow
    Set<Long> scan=new HashSet<>(); LoadedChunkScan.forEachLoadedChunk(level,new Collect(scan));
    Set<Long> all=new HashSet<>(); for(ChunkHolder h:map.wholeMap()){LevelChunk c=level.getChunkSource().getChunkNow(h.getPos().x,h.getPos().z);if(c!=null)all.add(c.getPos().toLong());}
@@ -229,7 +250,8 @@ public class Probe {
    map.processUnloads(r);
    if(t==ticks-1)System.out.println("SIZE holders="+map.holders()+" loaded="+wantTick.size()+" ticking="+wantVs.size()+" tickIter="+it1+" vsIter="+it2);
   }
-  return mode+" diffTick="+diffTick+" diffVs="+diffVs+" diffScan="+diffScan+" iterTick="+level.getChunkSource().iterated+" wholeTick="+wholeTick
+  long[] rs=ChunkHolderIndex.reuseStats(map);
+  return mode+" swaps="+swaps+" built="+rs[0]+" reused="+rs[1]+" walksAfterWarm="+(rs[2]-walks0)+" ticksAfterWarm="+(ticks-WARM)+" staleDiff="+staleDiff+" staleTried="+staleTried+" diffTick="+diffTick+" diffVs="+diffVs+" diffScan="+diffScan+" iterTick="+level.getChunkSource().iterated+" wholeTick="+wholeTick
    +" iterVs="+level.vsIterated+" wholeVs="+wholeVs+" other="+other+" otherWhole="+otherWhole+" indexOn="+ChunkHolderIndex.enabled()+" diffOff="+diffOff
    +" dropDiff="+dropDiff+" dropAsked="+dropAsked+" dropFast="+dm.fast+" dropOn="+ChunkDropFast.enabled()+" afterDiverge="+afterDiverge+" wrongAfter="+wrongAfter
    +" warn="+RadarAddonMod.LOGGER.lines.stream().filter(s->s.startsWith("WARN")).count();
@@ -300,13 +322,13 @@ public class Probe {
  }
 
  public static void main(String[] a){
-  if(a[0].equals("world")||a[0].equals("missed")||a[0].equals("diverge"))System.out.println("WORLD "+world(a[0]));
+  if(a[0].equals("world")||a[0].equals("missed")||a[0].equals("diverge")||a[0].equals("unwoven")||a[0].equals("inplace")||a[0].equals("quiet"))System.out.println("WORLD "+world(a[0]));
   if(a[0].equals("cbc"))System.out.println(cbc());
   if(a[0].equals("wreck"))System.out.println(wreck());
  } }
 """
 
-PROD = ["world/ChunkIndexHost.java", "world/ChunkHolderIndex.java", "world/DenseLongSet.java", "world/ChunkScanCaller.java", "world/ChunkDropFast.java",
+PROD = ["world/ChunkIndexHost.java", "world/ChunkHolderIndex.java", "world/ChunkHolderList.java", "mixin/perf/MixinServerChunkCacheScanMark.java", "world/DenseLongSet.java", "world/ChunkScanCaller.java", "world/ChunkDropFast.java",
         "vs2/LoadedChunkScan.java", "destruction/CbcDamageUnloaded.java", "wreck/AiWreckSite.java",
         "mixin/perf/MixinChunkMapDistanceDrop.java", "mixin/perf/MixinChunkMapHolderIndex.java", "mixin/perf/MixinChunkHolderIndex.java",
         "mixin/cbc/MixinPartialBlockDamageUnloaded.java"]
@@ -321,7 +343,10 @@ def kv(line):
     return out
 
 
-def runtime():
+MODES = ("world", "missed", "diverge", "unwoven", "inplace", "quiet", "cbc", "wreck")
+
+
+def runtime(edits=None, modes=MODES):
     javac, java = shutil.which("javac"), shutil.which("java")
     fu, dfu = find_jar("fastutil-8*.jar"), find_jar("datafixerupper-*.jar")
     jsr = find_jar("jsr305-*.jar")
@@ -337,7 +362,13 @@ def runtime():
         for rel in PROD:
             f = t / "src/com/yourname/radaraddon" / rel
             f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_text((SRC / rel).read_text(encoding="utf-8"), encoding="utf-8")
+            text = (SRC / rel).read_text(encoding="utf-8")
+            for erel, old, new in (edits or ()):
+                if erel == rel:
+                    if old not in text:
+                        return {"COMPILE": f"mutation anchor missing in {rel}: {old}"}
+                    text = text.replace(old, new, 1)
+            f.write_text(text, encoding="utf-8")
         (t / "src/probe").mkdir(parents=True, exist_ok=True)
         (t / "src/probe/Probe.java").write_text(PROBE, encoding="utf-8")
         cp = os.pathsep.join(str(x) for x in (fu, dfu, jsr) if x)
@@ -347,7 +378,7 @@ def runtime():
         if r.returncode:
             return {"COMPILE": r.stdout[-2500:] + r.stderr[-2500:]}
         res = {}
-        for mode in ("world", "missed", "diverge", "cbc", "wreck"):
+        for mode in modes:
             p = subprocess.run([java, "-cp", os.pathsep.join([str(t / "out"), cp]), "probe.Probe", mode], capture_output=True, text=True, env=env)
             res[mode] = "\n".join(ln for ln in (p.stdout + p.stderr).splitlines() if not ln.startswith("Picked up"))
         return res
@@ -359,7 +390,7 @@ if res is not None:
     if "COMPILE" in res:
         print(res["COMPILE"])
     else:
-        for mode in ("world", "missed", "diverge", "cbc", "wreck"):
+        for mode in MODES:
             print(res[mode])
         w = next((kv(ln) for ln in res["world"].splitlines() if ln.startswith("WORLD")), {})
         size = next((kv(ln) for ln in res["world"].splitlines() if ln.startswith("SIZE")), {})
@@ -372,6 +403,23 @@ if res is not None:
         print(f"ITER tickChunks {it_t}/{whole_t} ({100 * it_t / whole_t:.0f} %), VS {it_v}/{whole_v} ({100 * it_v / whole_v:.0f} %)")
         check(it_t < 0.75 * whole_t and it_v < it_t, "both loops walk only part of the map (VS: the ticking part)")
         check(w.get("other") == w.get("otherWhole"), "any other getChunks caller still gets every holder")
+        # PERF-2b: marked tickChunks call, holder list reuse
+        ticks_after = int(w.get("ticksAfterWarm", 1))
+        check(int(w.get("walksAfterWarm", 99999)) <= 2 * ticks_after + int(w.get("staleTried", 0)),
+              "PERF-2b: tickChunks' marked call is not stack-walked (only VS and other callers are)")
+        print(f"REUSE built {w.get('built')} reused {w.get('reused')}")
+        qt = next((kv(ln) for ln in res["quiet"].splitlines() if ln.startswith("WORLD")), {})
+        check(int(w.get("reused", 0)) >= 0.4 * (int(w.get("reused", 0)) + int(w.get("built", 0))) and int(w.get("swaps", 0)) > 0,
+              "PERF-2b: answers between ticket moves hand the holder list out again (world with holder swaps)")
+        check(qt.get("diffTick") == "0" and qt.get("diffVs") == "0" and qt.get("warn") == "0" and int(qt.get("reused", 0)) > int(qt.get("built", 0)),
+              f"PERF-2b: quiet world (FULL status changes, no holder churn): exact, mostly reused ({qt.get('built')} built / {qt.get('reused')} reused)")
+        check(w.get("staleDiff") == "0" and int(w.get("staleTried", 0)) > 0, "PERF-2b: a mark whose call skipped our hook is gone before the next caller")
+        uw = next((kv(ln) for ln in res["unwoven"].splitlines() if ln.startswith("WORLD")), {})
+        check(uw.get("diffTick") == "0" and uw.get("diffVs") == "0" and uw.get("indexOn") == "true" and uw.get("warn") == "0"
+              and int(uw.get("walksAfterWarm", 0)) > int(w.get("walksAfterWarm", 0)), "PERF-2b: mark not woven: tickChunks is walked again, still exact")
+        ip = next((kv(ln) for ln in res["inplace"].splitlines() if ln.startswith("WORLD")), {})
+        check(ip.get("diffTick") == "0" and ip.get("diffVs") == "0" and ip.get("diffScan") == "0" and ip.get("warn") == "0",
+              "PERF-2b: a visibleChunkMap edited in place (same instance) still gets exact answers (size + version keys)")
         check(w.get("dropDiff") == "0", "isChunkToRemove (mixin) equals toDrop.contains on every query")
         fast, asked = int(w.get("dropFast", 0)), int(w.get("dropAsked", 1))
         print(f"DROP fast {fast}/{asked}")
@@ -402,9 +450,30 @@ if res is not None:
         check(wr.get("missed") == "0" and int(wr.get("checked", 0)) > 0, "wreck bounds never exclude a chunk holding a cell")
         check(int(wr.get("farHits", 1)) == 0 and wr.get("emptyTouches") == "false", "chunks far from a site (and an empty site) are skipped")
 
+# PERF-2b mutants: each removed gate must show up as a wrong answer or a self-check trip
+MUTANTS = [
+    ("no version bump on note", [("world/ChunkHolderIndex.java", "        seen = true;\n        version++;", "        seen = true;")]),
+    ("cache ignores the visible map", [("world/ChunkHolderList.java", "this.visible == visible && this.size == size", "true")]),
+    ("mark leaks past its call", [("world/ChunkScanCaller.java", "        if (MARK.get() != null) MARK.remove();", ""),
+                                  ("world/ChunkScanCaller.java", "        MARK.remove();\n        return marked == map;", "        return marked == map;")]),
+]
+if res is not None and "COMPILE" not in res and "--no-mutations" not in __import__("sys").argv:
+    for name, edits in MUTANTS:
+        mr = runtime(edits, ("world", "quiet"))
+        if "COMPILE" in mr:
+            check(False, f"mutant '{name}' builds: {mr['COMPILE'][:300]}")
+            continue
+        caught = False
+        for md in ("world", "quiet"):
+            mw = next((kv(ln) for ln in mr[md].splitlines() if ln.startswith("WORLD")), {})
+            caught = caught or (mw.get("diffTick") != "0" or mw.get("diffVs") != "0" or mw.get("staleDiff") != "0"
+                                or mw.get("other") != mw.get("otherWhole") or int(mw.get("warn", 0)) > 0)
+        print("MUTANT", name, "caught" if caught else "NOT caught")
+        check(caught, f"PERF-2b mutant caught: {name} ({' '.join(f'{k}={mw.get(k)}' for k in ('diffTick', 'diffVs', 'staleDiff', 'warn'))})")
+
 # source contracts
 cfg = json.loads((ROOT / "src/main/resources/mixins.radaraddon.json").read_text(encoding="utf-8"))
-for name in ("perf.MixinChunkMapHolderIndex", "perf.MixinChunkHolderIndex", "perf.MixinChunkMapDistanceDrop", "cbc.MixinPartialBlockDamageUnloaded"):
+for name in ("perf.MixinChunkMapHolderIndex", "perf.MixinServerChunkCacheScanMark", "perf.MixinChunkHolderIndex", "perf.MixinChunkMapDistanceDrop", "cbc.MixinPartialBlockDamageUnloaded"):
     check(name in cfg["mixins"], f"{name} registered (common side)")
 hm = (SRC / "mixin/perf/MixinChunkMapHolderIndex.java").read_text(encoding="utf-8")
 check('"getChunks()Ljava/lang/Iterable;", "m_140416_()Ljava/lang/Iterable;"' in hm and '@At("HEAD")' in hm and "cancellable = true" in hm
@@ -417,7 +486,16 @@ check('targets = "net.minecraft.server.level.ChunkMap$DistanceManager"' in dd an
       and dd.count("require = 0") == 2, "isChunkToRemove HEAD + RETURN on ChunkMap.DistanceManager, optional")
 pb = (SRC / "mixin/cbc/MixinPartialBlockDamageUnloaded.java").read_text(encoding="utf-8")
 check('"tick(Lnet/minecraft/world/level/Level;)V"' in pb and "ci.cancel()" in pb and "CbcDamageUnloaded.after()" in pb, "CBC tick HEAD (may skip) + RETURN (put back)")
-for rel in ("world/ChunkHolderIndex.java", "world/ChunkScanCaller.java", "world/ChunkDropFast.java", "destruction/CbcDamageUnloaded.java"):
+sm = (SRC / "mixin/perf/MixinServerChunkCacheScanMark.java").read_text(encoding="utf-8")
+check(sm.count('"tickChunks()V", "m_8490_()V"') == 2 and sm.count("ChunkMap;getChunks()Ljava/lang/Iterable;") == 2
+      and sm.count("ChunkMap;m_140416_()Ljava/lang/Iterable;") == 2 and sm.count("shift = At.Shift.AFTER") == 2
+      and "ChunkHolderIndex.markTickChunks(" in sm and "ChunkHolderIndex.unmarkTickChunks()" in sm and sm.count("require = 0") == 2,
+      "PERF-2b: tickChunks getChunks INVOKE marked before / cleared after (dev + SRG), optional")
+ci = (SRC / "world/ChunkHolderIndex.java").read_text(encoding="utf-8")
+check(ci.split("chunksFor(ChunkMap map) {", 1)[1].lstrip().startswith("boolean marked = ChunkScanCaller.take(map);"),
+      "PERF-2b: the mark is taken before any early return")
+check("radaraddon.chunkIndexReuse" in ci and "radaraddon.chunkIndex\"" in ci, "PERF-2b: reuse switch beside the PERF-1 index switch")
+for rel in ("world/ChunkHolderIndex.java", "world/ChunkScanCaller.java", "world/ChunkHolderList.java", "world/ChunkDropFast.java", "destruction/CbcDamageUnloaded.java"):
     s = (SRC / rel).read_text(encoding="utf-8")
     check("->" not in s and "::" not in s, f"{rel}: no lambdas (tick path)")
 for prop in ("radaraddon.chunkIndex", "radaraddon.dropFast", "radaraddon.cbcDamagePause"):

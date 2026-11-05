@@ -1,0 +1,5 @@
+[
+  {"id":"heavy_1","title":"中型常规航弹","prototype":"Mk 83 exterior study","label":"240KG","length":4.05,"radius":0.34,"fin_radius":0.49},
+  {"id":"heavy_2","title":"重型常规航弹","prototype":"Mk 84 exterior study","label":"540KG","length":4.70,"radius":0.43,"fin_radius":0.61},
+  {"id":"heavy_3","title":"大型常规航弹","prototype":"M118 exterior study","label":"870KG","length":5.20,"radius":0.58,"fin_radius":0.76}
+]

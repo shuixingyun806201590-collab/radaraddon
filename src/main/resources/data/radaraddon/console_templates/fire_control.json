@@ -581,6 +581,19 @@
       "label": "ANT"
     },
     {
+      "id": "antctl",
+      "on": "d4",
+      "type": "toggle2",
+      "cell": [
+        1,
+        2
+      ],
+      "label": "ANT CTL",
+      "state": {
+        "Pos": 1
+      }
+    },
+    {
       "id": "fcrng",
       "on": "s4",
       "type": "crt_a",
@@ -769,6 +782,10 @@
     {
       "from": "core.out.video_fc",
       "to": "fcrng.video"
+    },
+    {
+      "from": "antctl.on",
+      "to": "ant.ctl"
     }
   ]
 }

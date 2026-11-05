@@ -41,6 +41,14 @@ public final class RoadMask {
                 if (dx * dx + dz * dz <= radius * radius + 0.25) set(x + dx, z + dz);
     }
 
+    /** Adds every column of {@code o} (RD-7: a union of per-edge masks). */
+    public void addAll(RoadMask o) {
+        for (Map.Entry<Long, long[]> en : o.chunks.entrySet()) {
+            long[] bits = chunks.computeIfAbsent(en.getKey(), k -> new long[4]), add = en.getValue();
+            for (int w = 0; w < 4; w++) { count += Long.bitCount(add[w] & ~bits[w]); bits[w] |= add[w]; }
+        }
+    }
+
     public int count() {
         return count;
     }

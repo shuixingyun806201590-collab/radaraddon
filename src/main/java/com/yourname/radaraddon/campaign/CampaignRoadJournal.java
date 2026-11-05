@@ -49,6 +49,12 @@ final class CampaignRoadJournal {
         staleKeys = null;
     }
 
+    /** RD-3 round 11: marks only the placed blocks whose position passes {@code which} (a detour's re-planned edges). */
+    void markStale(java.util.function.LongPredicate which) {
+        for (var it = placed.keySet().iterator(); it.hasNext(); ) { long k = it.nextLong(); if (which.test(k)) stale.add(k); }
+        staleKeys = null;
+    }
+
     /**
      * Restores up to {@code budget} stale blocks (highest first) in loaded chunks where {@code busy} says no section of the new plan
      * is still waiting (so a road under rebuild does not open a hole the builder fills a moment later); returns blocks handled.
@@ -69,10 +75,20 @@ final class CampaignRoadJournal {
             placed.remove(k);
             prior.remove(k);
             dirty = true;
-            if (mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
+            if (CampaignVillages.owns(l, p) || mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
             l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+            wake(l, p, want);
         }
         return n;
+    }
+
+    /**
+     * RD-3 round 7: a restored natural leaf re-counts its distance to a log (its trunk may stay cleared under the new road); without
+     * the tick it keeps the old distance and hangs in the air for good.
+     */
+    private static void wake(ServerLevel l, BlockPos p, BlockState s) {
+        if (s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && !s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))
+            l.scheduleTick(p.immutable(), s.getBlock(), 1);
     }
 
     /** The builder found {@code pos} already as the new plan wants it: it is current, not stale. */
@@ -111,8 +127,9 @@ final class CampaignRoadJournal {
             placed.remove(k);
             prior.remove(k);
             dirty = true;
-            if (mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
+            if (CampaignVillages.owns(l, p) || mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
             l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+            wake(l, p, want);
         }
         return n;
     }
@@ -138,7 +155,7 @@ final class CampaignRoadJournal {
         loaded = true;
         Path f = file(l.getServer());
         if (!Files.isRegularFile(f)) return;
-        try (DataInputStream in = new DataInputStream(new GZIPInputStream(Files.newInputStream(f)))) {
+        try (DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(new GZIPInputStream(Files.newInputStream(f), 1 << 16), 1 << 16))) {
             if (in.readInt() != MAGIC || in.readInt() != VERSION) throw new IOException("bad road journal header");
             int n = in.readInt();
             if (n < 0 || n > CAP) throw new IOException("road journal size " + n);
@@ -153,7 +170,7 @@ final class CampaignRoadJournal {
         try {
             Files.createDirectories(dir(server));
             if (placed.isEmpty()) { Files.deleteIfExists(file(server)); dirty = false; return; }
-            try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(Files.newOutputStream(file(server))))) {
+            try (DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(file(server)), 1 << 16), 1 << 16))) {
                 out.writeInt(MAGIC);
                 out.writeInt(VERSION);
                 out.writeInt(placed.size());

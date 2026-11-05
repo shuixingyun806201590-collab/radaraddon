@@ -1,0 +1,366 @@
+{
+  "schema": 1,
+  "style": "compact military compounds",
+  "entries": [
+    {
+      "id": "command_house",
+      "title": "作战指挥所 · 平顶机房",
+      "size": [
+        11,
+        8,
+        9
+      ],
+      "blocks": 581,
+      "entrance": [
+        5,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "barracks",
+      "title": "值勤营房 · 混凝土长屋",
+      "size": [
+        13,
+        8,
+        9
+      ],
+      "blocks": 683,
+      "entrance": [
+        6,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "workshop",
+      "title": "装备维修库 · 七格检修门",
+      "size": [
+        15,
+        10,
+        11
+      ],
+      "blocks": 1133,
+      "entrance": [
+        7,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "supply_shed",
+      "title": "军需装卸棚 · 钢灰货台",
+      "size": [
+        11,
+        7,
+        9
+      ],
+      "blocks": 253,
+      "entrance": [
+        5,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "watchtower",
+      "title": "混凝土警戒塔 · 观察室",
+      "size": [
+        7,
+        11,
+        7
+      ],
+      "blocks": 188,
+      "entrance": [
+        3,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "aid_station",
+      "title": "战地医务室 · 灰白预制房",
+      "size": [
+        9,
+        8,
+        9
+      ],
+      "blocks": 479,
+      "entrance": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "checkpoint",
+      "title": "基地警卫岗 · 宽门岗亭",
+      "size": [
+        7,
+        7,
+        5
+      ],
+      "blocks": 171,
+      "entrance": [
+        3,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "radar_hut",
+      "title": "通信机房 · 短波天线",
+      "size": [
+        11,
+        14,
+        9
+      ],
+      "blocks": 751,
+      "entrance": [
+        5,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "mess_hall",
+      "title": "勤务餐厅 · 砂灰长屋",
+      "size": [
+        13,
+        9,
+        9
+      ],
+      "blocks": 686,
+      "entrance": [
+        6,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_pac_0",
+      "title": "防空阵地 · 紧凑军用院区 1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_pac_1",
+      "title": "防空阵地 · 紧凑军用院区 2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_pac_2",
+      "title": "防空阵地 · 紧凑军用院区 3",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_depot_0",
+      "title": "装备保障基地 · 紧凑军用院区 1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7830,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_depot_1",
+      "title": "装备保障基地 · 紧凑军用院区 2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7830,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_depot_2",
+      "title": "装备保障基地 · 紧凑军用院区 3",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7830,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_strike_0",
+      "title": "战区指挥基地 · 紧凑军用院区 1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7646,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_strike_1",
+      "title": "战区指挥基地 · 紧凑军用院区 2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7646,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_strike_2",
+      "title": "战区指挥基地 · 紧凑军用院区 3",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7646,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_radar_0",
+      "title": "雷达勤务基地 · 紧凑军用院区 1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_radar_1",
+      "title": "雷达勤务基地 · 紧凑军用院区 2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_radar_2",
+      "title": "雷达勤务基地 · 紧凑军用院区 3",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7747,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_coastal_0",
+      "title": "海防警戒基地 · 紧凑军用院区 1",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7767,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_coastal_1",
+      "title": "海防警戒基地 · 紧凑军用院区 2",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7767,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "compound_coastal_2",
+      "title": "海防警戒基地 · 紧凑军用院区 3",
+      "size": [
+        39,
+        14,
+        37
+      ],
+      "blocks": 7767,
+      "entrance": [
+        19,
+        0,
+        0
+      ]
+    }
+  ]
+}

@@ -25,11 +25,9 @@ def fetch(url, dest):
     return dest
 
 
-def main() -> int:
-    args = sys.argv[1:]
-    cache = pathlib.Path(args[args.index("--cache") + 1]) if "--cache" in args else pathlib.Path(tempfile.gettempdir()) / "radaraddon-mc-1.20.1"
-    seed = args[args.index("--seed") + 1] if "--seed" in args else "12345"
-    count = args[args.index("--count") + 1] if "--count" in args else "3000"
+def mapped_jar(cache):
+    """The 1.20.1 server jar remapped to Mojang names and its libraries, made once in {cache} (needs network the first time).
+    Returns (mapped jar, libs dir). Shared with tools/ai/city_felling_check.py."""
     cache.mkdir(parents=True, exist_ok=True)
     mapped = cache / "mapped.jar"
     libs = cache / "libs"
@@ -51,6 +49,15 @@ def main() -> int:
         for j in libs.glob("*.jar"):
             cmd += ["--lib", str(j)]
         subprocess.run(cmd, check=True, capture_output=True)
+    return mapped, libs
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    cache = pathlib.Path(args[args.index("--cache") + 1]) if "--cache" in args else pathlib.Path(tempfile.gettempdir()) / "radaraddon-mc-1.20.1"
+    seed = args[args.index("--seed") + 1] if "--seed" in args else "12345"
+    count = args[args.index("--count") + 1] if "--count" in args else "3000"
+    mapped, libs = mapped_jar(cache)
     cp = ":".join([str(mapped)] + [str(j) for j in libs.glob("*.jar")]) if sys.platform != "win32" else ";".join([str(mapped)] + [str(j) for j in libs.glob("*.jar")])
     out = cache / "bench-classes"
     out.mkdir(exist_ok=True)

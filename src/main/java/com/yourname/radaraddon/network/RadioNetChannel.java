@@ -1,0 +1,51 @@
+package com.yourname.radaraddon.network;
+
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+/**
+ * 战术电台自己的通道（PL-014 R2 / D5）。增量态势图不再挤 {@code radaraddon:main}（主通道 251 包，不再追加）。
+ * 旧的全量同步与操作包仍在主通道，字段与编号不变。
+ */
+public final class RadioNetChannel {
+
+    /**
+     * 4: op 4 (support strike) reads mission as the attack-from clock hour 1..12, 0 = any (RW-3 map clock dial); layout unchanged.
+     * 3: RadioNetOpPacket gains x/y/z and ops 3-5 (PL-014 R6: summon / call / dismiss the friendly support aircraft).
+     * 2: RadioNetOpPacket (C2S, D7: call with chosen marks / addressee marks done / caller cancels).
+     * 1: RadioNetDeltaPacket (S2C, per-net incremental marks/stations for subscribed players).
+     */
+    private static final String PROTOCOL = "4";
+    public static String protocol() { return PROTOCOL; }
+    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            new ResourceLocation("radaraddon", "radionet"),
+            () -> PROTOCOL,
+            PROTOCOL::equals,
+            PROTOCOL::equals);
+    private static int id = 0;
+    private static boolean ready;
+
+    private RadioNetChannel() {}
+
+    public static void register() {
+        if (ready) return;
+        ready = true;
+        CHANNEL.registerMessage(id++, RadioNetDeltaPacket.class,
+                RadioNetDeltaPacket::encode, RadioNetDeltaPacket::decode, RadioNetDeltaPacket::handle);
+        CHANNEL.registerMessage(id++, RadioNetOpPacket.class,
+                RadioNetOpPacket::encode, RadioNetOpPacket::decode, RadioNetOpPacket::handle);
+    }
+
+    /** 客户端发服务端。 */
+    public static void sendToServer(Object packet) {
+        if (packet != null) CHANNEL.sendToServer(packet);
+    }
+
+    public static void sendTo(ServerPlayer player, Object packet) {
+        if (player == null || packet == null) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+    }
+}

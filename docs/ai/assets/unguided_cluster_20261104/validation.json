@@ -1,0 +1,47 @@
+{
+  "cluster_1": {
+    "elements": 35,
+    "mass_class_kg": 250,
+    "visual_samples": 6,
+    "bounds_xyz": [
+      3.525,
+      0.92,
+      0.86
+    ],
+    "uv_and_hierarchy": true,
+    "initial_samples_inside": true,
+    "open_shell_clearance_65_poses": true,
+    "embedded_texture_matches": true,
+    "GUI_game": "NOT_RUN"
+  },
+  "cluster_2": {
+    "elements": 39,
+    "mass_class_kg": 500,
+    "visual_samples": 8,
+    "bounds_xyz": [
+      4.225,
+      1.14,
+      1.1
+    ],
+    "uv_and_hierarchy": true,
+    "initial_samples_inside": true,
+    "open_shell_clearance_65_poses": true,
+    "embedded_texture_matches": true,
+    "GUI_game": "NOT_RUN"
+  },
+  "cluster_3": {
+    "elements": 43,
+    "mass_class_kg": 1000,
+    "visual_samples": 10,
+    "bounds_xyz": [
+      4.925,
+      1.36,
+      1.34
+    ],
+    "uv_and_hierarchy": true,
+    "initial_samples_inside": true,
+    "open_shell_clearance_65_poses": true,
+    "embedded_texture_matches": true,
+    "GUI_game": "NOT_RUN"
+  }
+}

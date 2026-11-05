@@ -1,0 +1,270 @@
+{
+  "schema": 1,
+  "revision": 4,
+  "type": "cluster_modules",
+  "modules": [
+    {
+      "id": "clusters/command_l",
+      "title": "作战楼 · 双层L形指挥机房",
+      "size": [
+        15,
+        11,
+        15
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "role": "command",
+      "tags": [
+        "l_plan",
+        "stepped_roof",
+        "two_storey"
+      ],
+      "roofStyle": "stepped_roof",
+      "blocks": 1336
+    },
+    {
+      "id": "clusters/command_compact",
+      "title": "值班指挥室 · 偏置设备顶",
+      "size": [
+        11,
+        8,
+        11
+      ],
+      "entrance": [
+        5,
+        0,
+        0
+      ],
+      "role": "command",
+      "tags": [
+        "single_storey",
+        "offset_equipment_roof"
+      ],
+      "roofStyle": "offset_equipment_roof",
+      "blocks": 718
+    },
+    {
+      "id": "clusters/barracks_long",
+      "title": "轮班营房 · 狭长双坡屋",
+      "size": [
+        9,
+        9,
+        19
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "role": "barracks",
+      "tags": [
+        "long_narrow",
+        "gable_roof",
+        "large"
+      ],
+      "roofStyle": "gable_roof",
+      "blocks": 846
+    },
+    {
+      "id": "clusters/barracks_short",
+      "title": "短班宿舍 · 低檐预制房",
+      "size": [
+        11,
+        7,
+        9
+      ],
+      "entrance": [
+        5,
+        0,
+        0
+      ],
+      "role": "barracks",
+      "tags": [
+        "short_wide",
+        "lean_to_roof",
+        "small"
+      ],
+      "roofStyle": "lean_to_roof",
+      "blocks": 476
+    },
+    {
+      "id": "clusters/garage_twin",
+      "title": "重装备车库 · 双开间高门洞",
+      "size": [
+        17,
+        10,
+        13
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "role": "workshop",
+      "tags": [
+        "two_high_bays",
+        "stepped_roof",
+        "large"
+      ],
+      "roofStyle": "stepped_roof",
+      "blocks": 1766
+    },
+    {
+      "id": "clusters/repair_canopy",
+      "title": "野战维修棚 · 开放侧面斜顶",
+      "size": [
+        13,
+        8,
+        11
+      ],
+      "entrance": [
+        6,
+        0,
+        0
+      ],
+      "role": "workshop",
+      "tags": [
+        "open_sides",
+        "lean_to_roof",
+        "small"
+      ],
+      "roofStyle": "lean_to_roof",
+      "blocks": 780
+    },
+    {
+      "id": "clusters/supply_bunker",
+      "title": "防护军需库 · 低矮覆土库房",
+      "size": [
+        15,
+        7,
+        13
+      ],
+      "entrance": [
+        7,
+        0,
+        0
+      ],
+      "role": "supply",
+      "tags": [
+        "low_earth_berm",
+        "earth_cover",
+        "recessed_entry",
+        "large"
+      ],
+      "roofStyle": "earth_cover",
+      "blocks": 584
+    },
+    {
+      "id": "clusters/supply_store",
+      "title": "前沿军需间 · 高脊窄库",
+      "size": [
+        9,
+        9,
+        11
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "role": "supply",
+      "tags": [
+        "high_narrow",
+        "gable_roof",
+        "small"
+      ],
+      "roofStyle": "gable_roof",
+      "blocks": 486
+    },
+    {
+      "id": "clusters/signals_room",
+      "title": "短波通信间 · 小雷达罩与短杆",
+      "size": [
+        9,
+        9,
+        9
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "role": "signals",
+      "tags": [
+        "equipment_roof",
+        "small_radome",
+        "short_mast"
+      ],
+      "roofStyle": "equipment_roof",
+      "blocks": 446
+    },
+    {
+      "id": "clusters/mess_kitchen",
+      "title": "勤务食堂 · 分体炊事间",
+      "size": [
+        15,
+        8,
+        11
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "role": "service",
+      "tags": [
+        "split_volume",
+        "split_roof",
+        "chimney",
+        "large"
+      ],
+      "roofStyle": "split_roof",
+      "blocks": 750
+    },
+    {
+      "id": "clusters/aid_post",
+      "title": "值勤医务室 · 前檐小站",
+      "size": [
+        9,
+        7,
+        9
+      ],
+      "entrance": [
+        4,
+        0,
+        0
+      ],
+      "role": "service",
+      "tags": [
+        "flat_canopy",
+        "small"
+      ],
+      "roofStyle": "flat_canopy",
+      "blocks": 369
+    },
+    {
+      "id": "clusters/sentry",
+      "title": "路侧门岗 · 观察窗与偏置檐",
+      "size": [
+        7,
+        7,
+        7
+      ],
+      "entrance": [
+        3,
+        0,
+        0
+      ],
+      "role": "checkpoint",
+      "tags": [
+        "glazed_front",
+        "offset_canopy"
+      ],
+      "roofStyle": "offset_canopy",
+      "blocks": 246
+    }
+  ]
+}

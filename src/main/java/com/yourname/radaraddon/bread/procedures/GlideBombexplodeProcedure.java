@@ -30,7 +30,7 @@ public class GlideBombexplodeProcedure {
 			return;
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
 		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(immediatesourceentity))
-			return;
+			{com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"drop_fuse",x,y,z);return;}
 		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 10)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, 10.0F, immediatesourceentity);

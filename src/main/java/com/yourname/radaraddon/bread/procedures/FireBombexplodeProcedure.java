@@ -22,11 +22,11 @@ import java.util.List;
 
 public class FireBombexplodeProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z, Entity immediatesourceentity) {
-		if (immediatesourceentity == null)
+		if (immediatesourceentity == null || !(world instanceof ServerLevel live) || !com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(live))
 			return;
 		if (com.yourname.radaraddon.munitions.WeaponFxGate.skipForeign(immediatesourceentity)) return;
 		if (com.yourname.radaraddon.BombDropSafe.blockDetonation(immediatesourceentity))
-			return;
+			{com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,"drop_fuse",x,y,z);return;}
 		if (world instanceof ServerLevel sl) {
 			Vec3 snap = FireBombScorch.snapDown(sl, new Vec3(x, y, z),
 					com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(immediatesourceentity));
@@ -34,10 +34,12 @@ public class FireBombexplodeProcedure {
 			y = snap.y;
 			z = snap.z;
 		}
+		double scale = immediatesourceentity instanceof com.yourname.radaraddon.munitions.kg.KgFireBombtansheEntity kg ? kg.kind().effectScale() : 1.0;
+        float power = (float) (6.0 * scale);
 		boolean wet = immediatesourceentity.isInWater();
-        if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity,new net.minecraft.world.phys.Vec3(x,y,z),6)) return;
+        if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity,new net.minecraft.world.phys.Vec3(x,y,z),power)) return;
 		if (world instanceof Level level && !level.isClientSide()) {
-			if (level instanceof ServerLevel sl) com.yourname.radaraddon.destruction.WeaponEntityBlast.apply(sl,immediatesourceentity,new net.minecraft.world.phys.Vec3(x,y,z),6.0F);
+			if (level instanceof ServerLevel sl) com.yourname.radaraddon.destruction.WeaponEntityBlast.apply(sl,immediatesourceentity,new net.minecraft.world.phys.Vec3(x,y,z),power);
 		}
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		BreadBoomSounds.heavyBomb(world, x, y, z);
@@ -51,17 +53,17 @@ public class FireBombexplodeProcedure {
 						SoundSource.NEUTRAL, 24.0F, pitch, false);
 			}
 		}
-		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, 12.0F, immediatesourceentity);
+		com.yourname.radaraddon.munitions.AiCombatMass.onBurst(world, x, y, z, (float)(12.0 * scale), immediatesourceentity);
 		if (world instanceof ServerLevel sl) {
 			if (wet) {
 				BreadSpreadFields.waterBurst(sl, x, y, z);
 			} else {
-				BreadSpreadFields.igniteSphere(sl, x, y, z);
-				BreadSpreadFields.startNapalm(sl, x, y, z);
+				BreadSpreadFields.igniteSphere(sl, x, y, z, scale);
+				BreadSpreadFields.startNapalm(sl, x, y, z, scale);
 			}
 		}
 		final Vec3 _center = new Vec3((x + 0.5), (y + 0.5), (z + 0.5));
-		List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(15), e -> true).stream().sorted(Comparator.comparingDouble(_entcnd -> _entcnd.distanceToSqr(_center))).toList();
+		List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(15 * scale), e -> true).stream().sorted(Comparator.comparingDouble(_entcnd -> _entcnd.distanceToSqr(_center))).toList();
 		for (Entity entityiterator : _entfound) {
 			entityiterator.setSecondsOnFire(30);
 			if (entityiterator instanceof Player || entityiterator instanceof ServerPlayer) {

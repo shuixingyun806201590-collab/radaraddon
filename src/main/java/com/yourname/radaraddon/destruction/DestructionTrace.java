@@ -50,12 +50,27 @@ public final class DestructionTrace {
                               String droppedShips, int dosed, int shipDosed, int filtered, int stale, int broken,
                               int shipBroken, long ticks, double peak, double peakToughness, double jet, int sub,
                               double bfRadius, double bfK, String bfWhy) {
+        return line(id, x, y, z, power, rays, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken,
+                shipBroken, ticks, peak, peakToughness, jet, sub, bfRadius, bfK, bfWhy, "");
+    }
+
+    /**
+     * TC-1 {@code goneShips}: ships of this blast that no longer existed when the job sampled or committed them (sunk /
+     * recycled by the TAOV pool in the tick between submit and the first job step, log 11-02). A blast that broke nothing
+     * on a ship because the ship was gone is verdict {@code ship-gone}, not {@code no-dose}, and lists {@code gone=[..]}.
+     */
+    public static String line(String id, double x, double y, double z, double power, int rays, String shipDomains,
+                              String droppedShips, int dosed, int shipDosed, int filtered, int stale, int broken,
+                              int shipBroken, long ticks, double peak, double peakToughness, double jet, int sub,
+                              double bfRadius, double bfK, String bfWhy, String goneShips) {
+        String goneList = goneShips == null ? "" : goneShips;
         boolean ship = !shipDomains.isEmpty() || !droppedShips.isEmpty() || shipDosed > 0;
         String why = bfWhy == null ? "" : bfWhy;
         boolean backface = bfRadius > 0 || !why.isEmpty() && !"nostack".equals(why);
         if (!ship && !backface && (dosed == 0 && sub == 0 || broken > 0)) return null;
         String verdict;
         if (!droppedShips.isEmpty() && shipDomains.isEmpty()) verdict = "ship-dropped";
+        else if (!goneList.isEmpty() && shipBroken == 0) verdict = "ship-gone";
         else if (dosed == 0) verdict = "no-dose";
         else if (filtered >= dosed) verdict = "all-filtered";
         else if (broken == 0) verdict = "below-break";
@@ -64,7 +79,8 @@ public final class DestructionTrace {
         return String.format(Locale.ROOT,
                 "[weapon-destruction] blast %s at %.1f %.1f %.1f power=%.1f rays=%d jet=%.0f ships=[%s] dropped=[%s] dosed=%d shipDosed=%d filtered=%d stale=%d broken=%d shipBroken=%d peak=%.0f/T%.1f sub=%d bf=%s ticks=%d -> %s",
                 id, x, y, z, power, rays, jet, shipDomains, droppedShips, dosed, shipDosed, filtered, stale, broken, shipBroken, peak, peakToughness, sub,
-                bfRadius > 0 ? String.format(Locale.ROOT, "%.2f/%.2f", bfRadius, bfK) : why.isEmpty() ? "-" : "-:" + why, ticks, verdict);
+                bfRadius > 0 ? String.format(Locale.ROOT, "%.2f/%.2f", bfRadius, bfK) : why.isEmpty() ? "-" : "-:" + why, ticks, verdict)
+                .replace(" ticks=", goneList.isEmpty() ? " ticks=" : " gone=[" + goneList + "] ticks=");
     }
 
     /**

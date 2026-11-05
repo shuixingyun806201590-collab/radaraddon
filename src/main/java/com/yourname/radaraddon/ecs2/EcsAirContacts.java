@@ -24,9 +24,11 @@ public final class EcsAirContacts {
     /** @return probes spent */
     public static int observe(ServerLevel sl, ScanContext ctx, long ownShipId, EcsRadarMemory memory, long now, int budget) {
         int probes = 0;
+        // IFF-1b: a ground console takes its area code (StationIff); before, off a hull no IFF test ran on aircraft at all.
+        int ownCode = com.yourname.radaraddon.combat.IncomingMunitionFilter.defenderCode(sl, ownShipId, ctx.origin, 0);
         for (VsShipCache.CachedShip s : VsShipCache.queryAround(sl, ctx.origin, ctx.maxRange, Double.NEGATIVE_INFINITY)) {
             if (probes >= budget) break;
-            if (!hostileAircraft(sl, ownShipId, s.id())) continue;
+            if (!hostileAircraft(sl, ownShipId, ownCode, s.id())) continue;
             Vec3 p = s.pos();
             if (!ctx.inSector(p)) continue;
             probes++;
@@ -39,8 +41,9 @@ public final class EcsAirContacts {
         return probes;
     }
 
-    static boolean hostileAircraft(ServerLevel sl, long ownShipId, long id) {
+    static boolean hostileAircraft(ServerLevel sl, long ownShipId, int ownCode, long id) {
         if (id <= 0L || id == ownShipId) return false;
+        if (ownCode != 0 && IffRegistry.get(sl, id) == ownCode) return false;
         if (!AiCombatMass.isTaovAi(id)) return false;
         if (!AiCombatMass.isTaovAi(ownShipId) && TaovAllyIff.isPlayerSideAi(sl, id)) return false;
         if (ownShipId != 0L && (IffRegistry.isFriend(sl, ownShipId, id) || TaovAllyIff.isSameTeamOrAlly(sl, ownShipId, id))) return false;

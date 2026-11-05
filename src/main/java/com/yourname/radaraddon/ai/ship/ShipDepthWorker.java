@@ -63,9 +63,14 @@ public final class ShipDepthWorker implements Runnable {
 
 	/** Queues a probe of (x, z) for world capture {@code id}; false when the queue is full. Server thread. */
 	static boolean offer(int id, int x, int z) {
+		return offer(id, x, z, ShipDepthJob.SEA_FLOOR);
+	}
+
+	/** Same, for a ShipDepthJob kind (AIR: the generator surface, PERF-2b AirHeightAhead). */
+	static boolean offer(int id, int x, int z, int kind) {
 		if (id <= 0) return false;
 		start();
-		return QUEUE.offer(new ShipDepthJob(id, x, z));
+		return QUEUE.offer(new ShipDepthJob(id, x, z, kind));
 	}
 
 	/** The next finished probe, or null. Server thread. */
@@ -116,7 +121,8 @@ public final class ShipDepthWorker implements Runnable {
 						random = RandomState.create(c.settings.value(), c.noises, c.seed);
 						samplerId = c.id;
 					}
-					job.height = generator.getBaseHeight(job.x, job.z, Heightmap.Types.OCEAN_FLOOR_WG, c.height, random);
+					job.height = generator.getBaseHeight(job.x, job.z,
+							job.kind == ShipDepthJob.AIR ? Heightmap.Types.WORLD_SURFACE_WG : Heightmap.Types.OCEAN_FLOOR_WG, c.height, random);
 				} catch (Throwable ignored) {
 					samplerId = 0;
 					job.height = Double.NaN;

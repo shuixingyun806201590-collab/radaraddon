@@ -1,0 +1,158 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.campaign.city.CityHeights;
+import com.yourname.radaraddon.campaign.city.CityPlan;
+import com.yourname.radaraddon.campaign.road.RoadGroundProbe;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.IntFunction;
+
+/**
+ * CITY-3: one zone's city work on the server thread (top-level: it lives on the tick path). Not saved: preparation starts over
+ * after a restart, a building city re-plans from its saved snapshot and {@link #write} finds what is already built (same state:
+ * kept, not written again).
+ */
+final class CampaignCityWork {
+    static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+
+    /** 0 idle, 1 leasing, 2 snapshot, 3 planning, 4 verifying, 5 building. */
+    int phase;
+    CityHeights heights;
+    int snapX, attempts, verifyAt;
+    boolean blockedSome, requested;
+    long since;
+    /** CITY-21: the band of chunk columns borrowed now (snapshot and verify go one band at a time), whether all its chunks are in. */
+    int band;
+    boolean loaded;
+    /** CITY-21: the plan's block indices in band order for the verify, and where each band's begin (one more entry at the end). */
+    int[] vorder, vstart;
+    CompletableFuture<CityPlan> future;
+    CityPlan plan;
+    /** The plan's blocks, and per chunk {next, op indices bottom up}. */
+    int[] ox, oy, oz, oid;
+    final Map<Long, int[]> byChunk = new HashMap<>();
+    /** Chunks in build order (nearest a player first), refreshed every few seconds, not every tick. */
+    List<Long> order = new ArrayList<>();
+    long orderedAt = Long.MIN_VALUE;
+    final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+    /** CITY-4 economy review M1: where the plan puts a Create / CBC block (palette id outside minecraft:), as BlockPos longs. The
+     *  builder hands them to {@link CampaignCityData} (saved), and {@link CampaignProtection} locks them while the city stands. */
+    long[] fixtures = new long[0];
+    /** CITY-15: the trees each chunk takes down once its plan blocks are in (not saved: a restart looks again). */
+    final Map<Long, CampaignCityFelling> felling = new HashMap<>();
+
+    /** Takes the plan apart: arrays of its blocks, grouped by chunk, each chunk from the bottom up (foundations before roofs). */
+    void unpack(CityPlan p) {
+        plan = p;
+        int n = p.size();
+        int[] k = {0};
+        ox = new int[n]; oy = new int[n]; oz = new int[n]; oid = new int[n];
+        Map<String, Integer> pal = new HashMap<>();
+        for (int i = 0; i < p.palette.size(); i++) pal.put(p.palette.get(i), i);
+        p.forEach((x, y, z, id) -> { int i = k[0]++; ox[i] = x; oy[i] = y; oz[i] = z; oid[i] = pal.get(id); });
+        boolean[] mod = new boolean[p.palette.size()];
+        int nf = 0;
+        for (int i = 0; i < mod.length; i++) mod[i] = !p.palette.get(i).startsWith("minecraft:");
+        for (int i = 0; i < n; i++) if (mod[oid[i]]) nf++;
+        fixtures = new long[nf];
+        for (int i = 0, f = 0; i < n; i++) if (mod[oid[i]]) fixtures[f++] = BlockPos.asLong(ox[i], oy[i], oz[i]);
+        Map<Long, List<Integer>> groups = new HashMap<>();
+        for (int i = 0; i < n; i++) groups.computeIfAbsent(ChunkPos.asLong(ox[i] >> 4, oz[i] >> 4), q -> new ArrayList<>()).add(i);
+        byChunk.clear();
+        for (Map.Entry<Long, List<Integer>> e : groups.entrySet()) {
+            List<Integer> idx = e.getValue();
+            idx.sort(java.util.Comparator.comparingInt(i -> oy[i]));
+            int[] list = new int[idx.size() + 1];
+            for (int q = 0; q < idx.size(); q++) list[q + 1] = idx.get(q);
+            byChunk.put(e.getKey(), list);
+        }
+        order = new ArrayList<>(byChunk.keySet());
+        orderedAt = Long.MIN_VALUE;
+        felling.clear();
+    }
+
+    /**
+     * Writes up to {@code budget} blocks of one chunk, journaled; returns blocks written. A position holding someone's block now
+     * (placed after the virtual run: a player's build, a village, protection) is skipped and never overwritten; a position already
+     * as planned is only kept (a restart re-running a chunk writes nothing twice). Written once (CITY-4 economy review M2): a
+     * position the journal already holds was written before and is never written again, so a block mined since (air now) is not put
+     * back when a restart re-runs the chunk. True in {@code done[0]} when the chunk is done.
+     */
+    /**
+     * RD-5 (screenshot 11-02: a shop's glazed front and every window showed loose glass "posts"): blocks are written with
+     * UPDATE_KNOWN_SHAPE and no neighbour updates, so a glass pane, iron bars, a wall, a fence or a stair keeps the bare state of
+     * its palette entry and never joins its neighbours. Once a chunk is finished, each such block in it - and in the finished
+     * chunks beside it, whose border blocks now have new neighbours - takes the shape its neighbours give it. Returns blocks changed.
+     */
+    int reshape(ServerLevel l, long chunk, java.util.Set<Long> finished) {
+        int cx = ChunkPos.getX(chunk), cz = ChunkPos.getZ(chunk), changed = 0;
+        long[] around = {chunk, ChunkPos.asLong(cx + 1, cz), ChunkPos.asLong(cx - 1, cz), ChunkPos.asLong(cx, cz + 1), ChunkPos.asLong(cx, cz - 1)};
+        for (long c : around) {
+            if (c != chunk && !finished.contains(c)) continue;
+            int[] list = byChunk.get(c);
+            if (list == null || l.getChunkSource().getChunkNow(ChunkPos.getX(c), ChunkPos.getZ(c)) == null) continue;
+            for (int q = 1; q < list.length; q++) {
+                int i = list[q];
+                pos.set(ox[i], oy[i], oz[i]);
+                BlockState cur = l.getBlockState(pos);
+                if (!connects(cur)) continue;
+                BlockState want = Block.updateFromNeighbourShapes(cur, l, pos);
+                if (want != cur && l.setBlock(pos, want, FLAGS)) changed++;
+            }
+        }
+        return changed;
+    }
+
+    /** Blocks whose state depends on their neighbours: panes and bars, walls, fences, stairs (corner shapes). */
+    static boolean connects(BlockState s) {
+        Block b = s.getBlock();
+        return b instanceof net.minecraft.world.level.block.CrossCollisionBlock || b instanceof net.minecraft.world.level.block.WallBlock || b instanceof net.minecraft.world.level.block.StairBlock;
+    }
+
+    /* CITY-15: once the plan blocks are in, the chunk's trees come down ({@link CampaignCityFelling}); the chunk is done after them.
+     * {@code finished}: the chunks already done (their plan is written, so their positions may be felled too). */
+    int write(ServerLevel l, CampaignRoadJournal journal, RoadGroundProbe ground, long chunk, int budget, IntFunction<BlockState> stateOf, boolean[] done, java.util.Set<Long> finished) {
+        int[] list = byChunk.get(chunk);
+        done[0] = false;
+        if (list == null) { done[0] = true; return 0; }
+        int at = list[0], written = 0;
+        while (at < list.length - 1 && written < budget) {
+            int i = list[1 + at++];
+            pos.set(ox[i], oy[i], oz[i]);
+            if (journal.placed.containsKey(pos.asLong())) continue;                                                   // written once
+            if (ground.classify(ox[i], oy[i], oz[i]) == RoadGroundProbe.KEEP && !CampaignRoads.placedByRoads(l, pos, l.getBlockState(pos))) continue;  // someone's since
+            BlockState want = stateOf.apply(oid[i]), cur = l.getBlockState(pos);
+            if (want == null) continue;
+            if (cur == want) {
+                // CITY-15: the plan's own log or leaves already standing there (an oak street tree in an oak wood) is noted as placed,
+                // so the felling after the chunk (natural tree blocks are those the journal does not hold) leaves it
+                if (CampaignCityFelling.part(want)) journal.note(pos.immutable(), cur, want);
+                else journal.keep(pos.immutable());
+                continue;
+            }
+            journal.note(pos.immutable(), cur, want);
+            if (l.setBlock(pos, want, FLAGS)) {
+                written++;
+                // CITY-17: the station's train station and buffer stop target its track (their block entities' data)
+                if (want.hasBlockEntity() && plan.station != null) CampaignRailBlocks.bind(l, pos.immutable(), want, plan.station, plan.name);
+            }
+        }
+        list[0] = at;
+        if (at >= list.length - 1 && written < budget) {
+            CampaignCityFelling f = felling.get(chunk);
+            if (f == null) felling.put(chunk, f = new CampaignCityFelling(this, chunk));
+            written += f.step(new CampaignCityFellLevel(l), this, journal, chunk, budget - written, finished);
+            if (f.done()) { felling.remove(chunk); done[0] = true; }
+        }
+        return written;
+    }
+}

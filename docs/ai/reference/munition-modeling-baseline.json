@@ -1,0 +1,404 @@
+{
+  "date": "2026-10-15",
+  "head": "bdf706b6d60bf1c56e9ef8d739a57e0ea1e49a61",
+  "scope": "Four source samples only. Box/part counts are syntax counts, not rendered polygons. No game or visual equivalence validation.",
+  "samples": [
+    {
+      "id": "glide_bomb",
+      "files": [
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/model/Model滑翔炸弹实体.java",
+          "sha256": "eddfcb9ffc48d39868f2f7f258d427a5484d0ac9caf124b34eb2929f4e38bbd8"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/renderer/GlidebombtansheRenderer.java",
+          "sha256": "7c052d688af0cafc0b9304e733009774b89cbba472d7d1bc92aadbac9bfb06b7"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/item/glidebombitem.json",
+          "sha256": "f8328d5d6096760fa0c3befcdb8c98537de349df1e176f1da5ffc721cc1035b5"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/custom/hua_xiang_zha_dan_.json",
+          "sha256": "20744d87f634b06f3694d29b603949ddde6040de68dd8ff3dc3fa13efac0ae73"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/entities/hua_xiang_zha_dan_shi_ti_.png",
+          "sha256": "51f07882759970d1cbc82bbb3609b908615e3d6e98238981af7dfc2d4fdcbce9"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/block/hua_xiang_zha_dan_.png",
+          "sha256": "b7243e39d1aa3419b40464026666442cc0820700a3f4dcb404958a9a522333f2"
+        }
+      ],
+      "entity": {
+        "boxes": 20,
+        "zero_thickness_boxes": 12,
+        "parts": 11,
+        "texture_size": [
+          64,
+          64
+        ],
+        "alpha_values": [
+          0,
+          255
+        ],
+        "visible_pixels": 1535,
+        "visible_colors": 18,
+        "dominant_rgba": [
+          {
+            "pixels": 353,
+            "rgba": [
+              51,
+              56,
+              38,
+              255
+            ]
+          },
+          {
+            "pixels": 319,
+            "rgba": [
+              156,
+              160,
+              160,
+              255
+            ]
+          },
+          {
+            "pixels": 214,
+            "rgba": [
+              180,
+              186,
+              186,
+              255
+            ]
+          },
+          {
+            "pixels": 179,
+            "rgba": [
+              46,
+              50,
+              35,
+              255
+            ]
+          }
+        ]
+      },
+      "item": {
+        "elements": 16,
+        "zero_thickness_elements": 8,
+        "declared_texture_size": [
+          64,
+          64
+        ],
+        "actual_texture_size": [
+          64,
+          64
+        ]
+      }
+    },
+    {
+      "id": "agm4",
+      "files": [
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/model/Model空对地导弹攻顶二型实体.java",
+          "sha256": "4646e73719c103da9804c20274357e2b577d3611a698dbca1e7e3475f5e58e32"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/renderer/Agm4tansheRenderer.java",
+          "sha256": "d5a85c9b4ff921bf4ec353f53c27c2837331d50fca72246d25661801ef79c4d3"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/item/agmmissile_4.json",
+          "sha256": "ef29efc4f2da7677a7fa999656bd9821fe023be3253a0e0cd42aad9198e64c4a"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/custom/kong_dui_di_dao_dan_gong_ding_er_xing_.json",
+          "sha256": "b1e3ecec8293af5ccfc13ed45fdbc886434e888866e3a9acdde729baac09a8e8"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/entities/kong_dui_di_dao_dan_gong_ding_er_xing_shi_ti_.png",
+          "sha256": "2d8e2c5cf73c6ccde2e7a16f5e944b566f31b497c258d42f732733138912d12f"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/block/kong_dui_di_dao_dan_gong_ding_er_xing_.png",
+          "sha256": "f627db50e13293926aa1a4ccddc52109a27309ecd52a3fa15f80ca7520683ade"
+        }
+      ],
+      "entity": {
+        "boxes": 50,
+        "zero_thickness_boxes": 32,
+        "parts": 17,
+        "texture_size": [
+          256,
+          256
+        ],
+        "alpha_values": [
+          0,
+          255
+        ],
+        "visible_pixels": 4161,
+        "visible_colors": 25,
+        "dominant_rgba": [
+          {
+            "pixels": 1690,
+            "rgba": [
+              232,
+              243,
+              243,
+              255
+            ]
+          },
+          {
+            "pixels": 759,
+            "rgba": [
+              37,
+              42,
+              42,
+              255
+            ]
+          },
+          {
+            "pixels": 368,
+            "rgba": [
+              180,
+              189,
+              189,
+              255
+            ]
+          },
+          {
+            "pixels": 272,
+            "rgba": [
+              142,
+              147,
+              147,
+              255
+            ]
+          }
+        ]
+      },
+      "item": {
+        "elements": 50,
+        "zero_thickness_elements": 32,
+        "declared_texture_size": [
+          128,
+          128
+        ],
+        "actual_texture_size": [
+          128,
+          128
+        ]
+      }
+    },
+    {
+      "id": "jdam2",
+      "files": [
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/model/Model复合制导炸弹_Converted.java",
+          "sha256": "c796b77fc83fae4871517a98172754d4d42edd07b0fe74242d1db5e0dee04cce"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/renderer/Jdam2TansheRenderer.java",
+          "sha256": "d268fce99d8b0dd068ccdbe81598bfe5cefe47004d8036f1a5e804fe0f0cec21"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/item/jdam_2.json",
+          "sha256": "0fc0bac66fd9dc4c295600441bf94b6f941e25b2cb240ee598fd7d2a300869ba"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/custom/fu_he_zhi_dao_zha_dan_.json",
+          "sha256": "0f65f3760197170d82c33586c0a863cea2bce5b5cffbc5faa686296d568dd3da"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/entities/fu_he_zhi_dao_zha_dan_shi_ti_.png",
+          "sha256": "c03da5848f11d8d214f1114eb45d5dbdafe8ff2d450605cbd215f19019e46e21"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/block/fu_he_zhi_dao_zha_dan_.png",
+          "sha256": "f8783f4a816283c4689733e0e8a5922e4abcfde7ac2477441b1f8c1a0845f578"
+        }
+      ],
+      "entity": {
+        "boxes": 28,
+        "zero_thickness_boxes": 20,
+        "parts": 2,
+        "texture_size": [
+          128,
+          128
+        ],
+        "alpha_values": [
+          0,
+          255
+        ],
+        "visible_pixels": 2017,
+        "visible_colors": 20,
+        "dominant_rgba": [
+          {
+            "pixels": 484,
+            "rgba": [
+              192,
+              192,
+              192,
+              255
+            ]
+          },
+          {
+            "pixels": 478,
+            "rgba": [
+              45,
+              50,
+              33,
+              255
+            ]
+          },
+          {
+            "pixels": 383,
+            "rgba": [
+              42,
+              46,
+              31,
+              255
+            ]
+          },
+          {
+            "pixels": 306,
+            "rgba": [
+              174,
+              174,
+              174,
+              255
+            ]
+          }
+        ]
+      },
+      "item": {
+        "elements": 28,
+        "zero_thickness_elements": 20,
+        "declared_texture_size": [
+          64,
+          64
+        ],
+        "actual_texture_size": [
+          64,
+          64
+        ]
+      }
+    },
+    {
+      "id": "bomb",
+      "files": [
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/model/Model航空炸弹1_Converted.java",
+          "sha256": "a155fd3e72714a97060f317cd9ff3918ff72ed590acf2d37d0f3b2b4e3ebc29c"
+        },
+        {
+          "path": "src/main/java/com/yourname/radaraddon/bread/client/renderer/BombtansheRenderer.java",
+          "sha256": "cb84c81a8a3d309b26705ad5c64533f6bfcdabfdf96d2822af049ef9303c5760"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/item/bombitem.json",
+          "sha256": "47dd35419c20c70961b845e1d5db9d321cec1d01f6a76385230429c5e828e720"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/models/custom/zhong_xing_hang_kong_zha_dan_1.json",
+          "sha256": "7d7d1870774ac3e8c0f5afe1554b50747bbdeb0fbef0371340ed2836a8755872"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/entities/hang_kong_zha_dan_1shi_ti_.png",
+          "sha256": "f948d497866a1644ee11c5b3107bd369f517e9cc74172392d6393f6320942292"
+        },
+        {
+          "path": "src/main/resources/assets/radaraddon/textures/block/zhong_xing_hang_kong_zha_dan_1.png",
+          "sha256": "d895dda632256ea9ab6a8738cd74031e4e8d02e5cf59643b261baf7ab24837d7"
+        }
+      ],
+      "entity": {
+        "boxes": 17,
+        "zero_thickness_boxes": 4,
+        "parts": 4,
+        "texture_size": [
+          128,
+          128
+        ],
+        "alpha_values": [
+          0,
+          255
+        ],
+        "visible_pixels": 1589,
+        "visible_colors": 3,
+        "dominant_rgba": [
+          {
+            "pixels": 1410,
+            "rgba": [
+              37,
+              42,
+              24,
+              255
+            ]
+          },
+          {
+            "pixels": 136,
+            "rgba": [
+              187,
+              194,
+              42,
+              255
+            ]
+          },
+          {
+            "pixels": 43,
+            "rgba": [
+              59,
+              15,
+              3,
+              255
+            ]
+          }
+        ]
+      },
+      "item": {
+        "elements": 17,
+        "zero_thickness_elements": 4,
+        "declared_texture_size": [
+          64,
+          64
+        ],
+        "actual_texture_size": [
+          64,
+          64
+        ]
+      }
+    }
+  ],
+  "render_chain_files": [
+    {
+      "path": "src/main/java/com/yourname/radaraddon/client/MunitionDisplay.java",
+      "sha256": "4ff18a0a4231d359b5f2625b8ff3b7dc6bf820c66097b65d58267629b15c0e04"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/munition/runtime/MunitionTypes.java",
+      "sha256": "17075b460ce27feb4f8a13e397ab7de48846873dd732ff5a9584aff48421e451"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/init/MianbaosModernwarfareModModels.java",
+      "sha256": "f9d4ee28a721c81f224a358a0f53d007c79e2a6fcd3ac3fe2d10a384e4f6bb53"
+    },
+    {
+      "path": "src/main/java/com/yourname/radaraddon/bread/init/MianbaosModernwarfareModEntityRenderers.java",
+      "sha256": "7d1a31cbe7138f2282f7a2143a1f95486cccd35f3c5d659545c236a209de3460"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/block/glidebombrack.json",
+      "sha256": "d4645cf297749a987edf17be01e37a69b398a5033b6f97baa0605f4cad404248"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/models/custom/hua_xiang_zha_dan_gua_jia_.json",
+      "sha256": "a2369694a8bcaa7736e483039356d3d6df061cc32e23663d4e8cf27c7efbf81b"
+    },
+    {
+      "path": "src/main/resources/assets/radaraddon/blockstates/glidebombrack.json",
+      "sha256": "0823debff2485242d8a0965b1f892cb8d4e43f24770bb433b0ac90c8840803ff"
+    }
+  ]
+}

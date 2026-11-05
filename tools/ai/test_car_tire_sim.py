@@ -87,7 +87,9 @@ public class CarTireSimProbe {
   return WheelTuning.driveSpeed(kind, rpm * sign);
  }
 
- WheelCommand cmd() { return new WheelCommand(brake, steerIn, 1, driveSpeed(), accel); }
+ // WD-1 每只轮胎的损伤标志（WheelCommand.track）：台架用字面 32（爆胎）/ 4（打飞）置位，不引常量（旧码忽略 32 → 新门红）
+ int[] flags = new int[4];
+ WheelCommand cmd(int i) { return new WheelCommand(brake, steerIn, 1, driveSpeed(), accel, 0.0, Double.NaN, flags[i]); }
 
  void refresh() {
   WheelBodyState b = state();
@@ -96,7 +98,7 @@ public class CarTireSimProbe {
   for (int i = 0; i < 4; i++) {
    WheelVec a = b.toWorld(anchors[i]);
    WheelGround g = WheelGround.sample(probe, a, fwd, b.pointVelocity(a).dot(fwd), R, TRAVEL, nanos());
-   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), kind, g, cmd(), nanos());
+   specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), kind, g, cmd(i), nanos());
   }
  }
 
@@ -109,7 +111,7 @@ public class CarTireSimProbe {
  void tick() {
   if (step % Math.max(1, Math.round(1 / (20 * DT))) == 0) refresh();  // 主线程 20 Hz 刷新接地
   WheelBodyState b = state();
-  for (int i = 0; i < 4; i++) specs[i] = specs[i].withCmd(cmd());
+  for (int i = 0; i < 4; i++) specs[i] = specs[i].withCmd(cmd(i));
   WheelStepResult r = solver.step(b, specs, DT, nanos());
   last = r;
   WheelVec contactF = r.force(), t = r.torque();
@@ -194,6 +196,12 @@ public class CarTireSimProbe {
  }
 
  static Terrain flat() { return (x, z) -> 63.0; }
+
+ // WD-1：第 i 只轮胎的挂点 / 轮心（世界；轮心 = 挂点沿车身向下伸出 行程 − 压缩）、状态都有限
+ double anchorY(int i) { return state().toWorld(anchors[i]).y; }
+ WheelVec hub(int i) { WheelBodyState b = state(); return b.toWorld(anchors[i]).addScaled(b.rot().apply(new WheelVec(0, -1, 0)), TRAVEL - last.compression()[i]); }
+ boolean finite() { return pos.finite() && vel.finite() && omega.finite() && Double.isFinite(qx + qy + qz + qw); }
+ static double wrap(double a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
 
  // 回放输出：一行 JSON
  static void dump(String name, CarTireSimProbe p, String note, String terrain) {
@@ -373,6 +381,66 @@ public class CarTireSimProbe {
      out("jitter_" + t, "rms", Math.sqrt(sum / 300));
     }
    }
+   // WD-1 爆胎 / 打飞（较轻那档车重；右前轮 = 下标 1，在车右侧 +X；台架用字面 32 / 4 置位）
+   {
+    double m = masses[ki][0];
+    String t = kind.id;
+    // 静止爆一只胎：轮心离地 = 0.75 r ± 1 cm、该角下沉 ≥ 0.5 · r · (1 − 0.75)、向爆胎侧（右）侧倾 > 0
+    CarTireSimProbe p = new CarTireSimProbe(kind, m, W, WB, flat(), kind.travel * kind.sag);
+    p.run(4.0);
+    double y0 = p.anchorY(1), h0 = p.hub(1).y - 63.0;
+    p.flags[1] = 32; p.refresh();
+    p.run(4.0);
+    double h = p.hub(1).y - 63.0;
+    out("flatRest_" + t, "hubIntact", h0 / kind.radius); out("flatRest_" + t, "hubRel", h / kind.radius);
+    out("flatRest_" + t, "hubErr", Math.abs(h - 0.75 * kind.radius));
+    out("flatRest_" + t, "sinkRel", (y0 - p.anchorY(1)) / (kind.radius * (1 - 0.75))); out("flatRest_" + t, "rollToFlat", -p.rollPitchDeg()[0]);
+    out("flatRest_" + t, "finite", p.finite() ? 1 : 0);
+    // 舵 0、10 m/s 直驶 10 s：偏航 ≥ 0.5° 且朝爆胎侧（右转 = yaw 增大）；完好对照只记数
+    double rpm10 = -10.0 / (kind.speedPerRpm);  // 车头 −Z、轴 +X：负转速 = 前进
+    for (int f = 0; f < 2; f++) {
+     CarTireSimProbe q = new CarTireSimProbe(kind, m, W, WB, flat(), kind.travel * kind.sag);
+     q.run(3.0);
+     if (f == 1) q.flags[1] = 32;  // 完好对照同一时间线（同样再走 1 s）
+     q.refresh(); q.run(1.0);
+     q.vel = new WheelVec(0, 0, -10); q.rpm = rpm10; q.accel = 2.0; q.steerIn = 0;
+     double prev = q.yaw(), turned = 0;
+     for (int i = 0; i < 600; i++) { q.tick(); double y = q.yaw(); turned += wrap(y - prev); prev = y; }
+     String sc = (f == 1 ? "flatDrive_" : "info_intactDrive_") + t;
+     out(sc, "yawToFlat", Math.toDegrees(turned)); out(sc, "vEnd", q.speed());
+     if (f == 1) out(sc, "finite", q.finite() ? 1 : 0);
+    }
+    // 同速（5 m/s）不驱动不刹车滑行 4 s：爆胎的距离比完好短
+    double[] dist = new double[2];
+    for (int f = 0; f < 2; f++) {
+     CarTireSimProbe q = new CarTireSimProbe(kind, m, W, WB, flat(), kind.travel * kind.sag);
+     q.run(3.0);
+     if (f == 1) q.flags[1] = 32;  // 完好对照同一时间线（同样再走 1 s）
+     q.refresh(); q.run(1.0);
+     q.vel = new WheelVec(0, 0, -5);
+     WheelVec s0 = q.pos;
+     q.run(4.0);
+     dist[f] = Math.hypot(q.pos.x - s0.x, q.pos.z - s0.z);
+    }
+    out("flatCoast_" + t, "intact", dist[0]); out("flatCoast_" + t, "flat", dist[1]); out("flatCoast_" + t, "ratio", dist[1] / dist[0]);
+    // 静止打飞一只（字面 4 = 不接地）：那角落下、无 NaN、不弹起（落到最低以后再弹到最终停住位置之上的高度 ≤ 落差 10%）
+    CarTireSimProbe g = new CarTireSimProbe(kind, m, W, WB, flat(), kind.travel * kind.sag);
+    g.run(4.0);
+    double gy0 = g.anchorY(1), up = 0; boolean ok = true;
+    g.flags[1] = 4; g.refresh();
+    double down = 0, low = gy0, highAfterLow = gy0;
+    for (int i = 0; i < 240; i++) {
+     g.tick(); ok &= g.finite();
+     double vy = g.state().pointVelocity(g.state().toWorld(g.anchors[1])).y, cy = g.anchorY(1);
+     up = Math.max(up, vy); down = Math.max(down, -vy);
+     if (cy < low) { low = cy; highAfterLow = cy; } else highAfterLow = Math.max(highAfterLow, cy);
+    }
+    double rebound = highAfterLow - g.anchorY(1);  // 落到最低以后再弹到最终停住位置之上的高度
+    out("goneRest_" + t, "drop", gy0 - g.anchorY(1)); out("goneRest_" + t, "cornerUp", up); out("goneRest_" + t, "cornerDown", down);
+    out("goneRest_" + t, "rebound", rebound); out("goneRest_" + t, "reboundRel", rebound / Math.max(1e-6, gy0 - g.anchorY(1)));
+    out("goneRest_" + t, "finite", ok ? 1 : 0);
+    out("goneRest_" + t, "clearBefore", p.clearance());
+   }
    // 直驱：256 RPM 目标地速 = 2πr/60 × 256；0 RPM 不驱动
    out("direct_" + kind.id, "v256", WheelTuning.driveSpeed(kind, 256) / (2 * Math.PI * kind.radius / 60 * 256));
    out("direct_" + kind.id, "zeroFree", Double.isNaN(WheelTuning.driveSpeed(kind, 0)) ? 1 : 0);
@@ -468,7 +536,7 @@ public class CarTireSimProbe {
 
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
-        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "TrackPose", "TrackBogie", "CarTireMount", "CarTirePose"]
+        "WheelSpec", "WheelTune", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "TrackPose", "TrackBogie", "CarTireMount", "CarTirePose"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)；门限同标准车轮（test_vs_wheel_sim），按轮胎尺寸给的单独注明
 GATES = [
@@ -520,13 +588,24 @@ GATES = [
     ("direct_", "zeroFree", ">=", 1, "0 RPM = 不驱动（自由滚动）"),
     ("mount_", "hubCentre", "<=", 1e-12, "挂点高 − 静载轮心下沉 = 方块中心"),
     ("mount_", "sideErr", "<=", 1e-12, "挂点沿外侧偏 anchorSide、前后不偏"),
-    ("stress_", "perR", "range", (19.99, 20.01), "应力 = 质量份额 × 加速度 × 半径 / 250（2.5 t、2 m/s²：每 m 半径 20 SU/RPM）"),
+    ("stress_", "perR", "range", (9.99, 10.01), "应力 = 质量份额 × 加速度 × 半径 / 500（2.5 t、2 m/s²：每 m 半径 10 SU/RPM；11-02 减半）"),
     ("pose_", "static", "<=", 1e-12, "静载画面：托架居中、弹簧原长"),
     ("pose_", "clampTop", "<=", 1e-12, "压缩到顶：托架夹在滑槽顶、上弹簧压扁"),
     ("pose_", "droop", "<=", 1e-12, "离地：托架下垂 = 静载压缩"),
     ("pose_", "springSum", "<=", 1e-12, "上下弹簧长度互补"),
     ("create", "visualVsShaft", "<=", 1e-9, "4 朝向 × 左右：画面轮子角速度 = Create 传动杆角速度"),
     ("create", "sameShaftSides", "<=", 1e-12, "同一根横轴两端的左右轮胎目标地速相同"),
+    # WD-1 爆胎 / 打飞（台架字面 32 / 4；旧码忽略 32 → 爆胎门红）
+    ("flatRest_", "hubErr", "<=", 0.01, "WD-1 静止爆胎：爆胎轮轮心离地 = 0.75 r ± 1 cm"),
+    ("flatRest_", "sinkRel", ">=", 0.5, "WD-1 静止爆胎：该角车身下沉 ≥ 0.5 · r · (1 − 0.75)"),
+    ("flatRest_", "rollToFlat", ">", 0.0, "WD-1 静止爆胎：向爆胎侧侧倾 > 0"),
+    ("flatRest_", "finite", ">=", 1, "WD-1 静止爆胎：无 NaN"),
+    ("flatDrive_", "yawToFlat", ">=", 0.5, "WD-1 舵 0、10 m/s 直驶 10 s：偏航 ≥ 0.5° 且朝爆胎侧"),
+    ("flatDrive_", "finite", ">=", 1, "WD-1 爆胎直驶：无 NaN"),
+    ("flatCoast_", "ratio", "<", 1.0, "WD-1 同速滑行 4 s：爆胎距离比完好短"),
+    ("goneRest_", "drop", ">=", 0.1, "WD-1 打飞一只：那角落下（≥ 0.1 m，落到驱动单元上）"),
+    ("goneRest_", "reboundRel", "<=", 0.1, "WD-1 打飞一只：那角不弹起（落到底以后弹回到最终停住位置之上 ≤ 落差 10%）"),
+    ("goneRest_", "finite", ">=", 1, "WD-1 打飞一只：无 NaN"),
 ]
 
 
@@ -545,6 +624,10 @@ def check(metrics):
             v = m[key]
             if op == "<=":
                 ok, shown = v <= thr, f"{v:.4g} ≤ {thr}"
+            elif op == "<":
+                ok, shown = v < thr, f"{v:.4g} < {thr}"
+            elif op == ">":
+                ok, shown = v > thr, f"{v:.4g} > {thr}"
             elif op == ">=":
                 ok, shown = v >= thr, f"{v:.4g} ≥ {thr}"
             elif op == "range":

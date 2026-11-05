@@ -33,14 +33,17 @@ public final class WeaponDestruction {
     }
     /** Child events can preserve a parent's block veto without retaining its Entity/terminal UUID. */
     public static boolean withEntityDamage(LevelAccessor world,Entity source,double x,double y,double z,double power,boolean blocksAllowed){
-        if(!Double.isFinite(power)||power<=0)return false;
-        if(WeaponFxGate.skipForeign(source)||source!=null&&TaovNukeStrike.isNuclearWarhead(source))return false;
+        // TC-1: every early return below used to be silent ("event fired, nothing hurt").
+        if(!Double.isFinite(power)||power<=0)return TerminalDiag.declined(source,"living:no_power",new Vec3(x,y,z));
+        if(WeaponFxGate.skipForeign(source))return TerminalDiag.declined(source,"living:foreign",new Vec3(x,y,z));
+        if(source!=null&&TaovNukeStrike.isNuclearWarhead(source))return TerminalDiag.declined(source,"living:nuclear_own_path",new Vec3(x,y,z));
         if(!(world instanceof ServerLevel server))return false;
         Vec3 at=worldCenter(server,new Vec3(x,y,z));
-        if(at==null||!allowStart(server,source,at,power))return false;
+        if(at==null)return TerminalDiag.declined(source,"living:no_world_center",new Vec3(x,y,z));
+        if(!allowStart(server,source,at,power))return TerminalDiag.declined(source,"living:start_cancelled",at);
         submitChecked(world,source,at,Vec3.ZERO,WarheadDestructionProfile.he(power),null,true,blocksAllowed);
         if(source!=null){
-            if(source.getPersistentData().getBoolean("radaraddon_destruction_living"))return false;
+            if(source.getPersistentData().getBoolean("radaraddon_destruction_living"))return TerminalDiag.declined(source,"living:already_applied",at);
             source.getPersistentData().putBoolean("radaraddon_destruction_living",true);
         }
         WeaponEntityBlast.apply(server,source,at,(float)power);
@@ -62,10 +65,11 @@ public final class WeaponDestruction {
         return submitChecked(world,source,center,direction,profile,childEvent,startChecked,true);
     }
     private static boolean submitChecked(LevelAccessor world,Entity source,Vec3 center,Vec3 direction,WarheadDestructionProfile profile,UUID childEvent,boolean startChecked,boolean inheritedBlocksAllowed){
-        if(!(world instanceof ServerLevel level)||WeaponFxGate.skipForeign(source))return false;
-        if(source!=null&&TaovNukeStrike.isNuclearWarhead(source))return false;
+        if(!(world instanceof ServerLevel level))return false;
+        if(WeaponFxGate.skipForeign(source))return TerminalDiag.declined(source,"submit:foreign",center);
+        if(source!=null&&TaovNukeStrike.isNuclearWarhead(source))return TerminalDiag.declined(source,"submit:nuclear_own_path",center);
         boolean blocksAllowed=inheritedBlocksAllowed&&(source==null||com.yourname.radaraddon.radionet.MiluStrikeOps.mayBreak(source));
-        if(!Double.isFinite(center.x)||!Double.isFinite(center.y)||!Double.isFinite(center.z))return false;
+        if(!Double.isFinite(center.x)||!Double.isFinite(center.y)||!Double.isFinite(center.z))return TerminalDiag.declined(source,"submit:non_finite",null);
         // FX-02: a collision snapshot gives the true hit face and the pre-impact velocity; without one, the old guess.
         ImpactSnapshot snap=source==null?null:ImpactSnapshots.take(source,level.getGameTime());
         Vec3 snapped=snapshotCenter(level,snap,center);
@@ -74,8 +78,9 @@ public final class WeaponDestruction {
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,net.minecraft.core.BlockPos.containing(center));
         if(ship!=null){
             Vec3 dir=direction.lengthSqr()>1e-12?com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,direction,false):direction;
+            Vec3 yard=center;
             center=worldCenter(level,center);
-            if(center==null)return false;
+            if(center==null)return TerminalDiag.declined(source,"submit:no_world_center",yard);
             if(dir!=null)direction=dir;
         }
         Vec3 incident=null;
@@ -90,7 +95,7 @@ public final class WeaponDestruction {
                 if(jet>0)profile=profile.withPenetration(jet);
             }
         }
-        if(!startChecked&&!allowStart(level,source,center,profile.power()))return false;
+        if(!startChecked&&!allowStart(level,source,center,profile.power()))return TerminalDiag.declined(source,"submit:start_cancelled",center);
         UUID sourceId=source==null?null:source.getUUID();
         UUID id=childEvent!=null?childEvent:sourceId==null?UUID.randomUUID():mainBlastId(sourceId);
         UUID owner=source instanceof Projectile projectile&&projectile.getOwner()!=null?projectile.getOwner().getUUID():null;
@@ -132,18 +137,30 @@ public final class WeaponDestruction {
         return beginTerminal(source,source==null?Vec3.ZERO:source.position(),1);
     }
     public static boolean beginTerminal(Entity source,Vec3 center,double power){
-        if(source==null||source.level().isClientSide()||WeaponFxGate.skipForeign(source))return false;
+        if(source==null||source.level().isClientSide())return false;
+        // Every refusal below used to be silent: a refused burst and an air burst that touched nothing looked the same in
+        // the log (user 11-02, R-37M). One throttled line per reason; behaviour unchanged.
+        if(WeaponFxGate.skipForeign(source))return refused(source,"foreign",center);
         // No world point (ship transform gone): end the munition rather than blast a guessed spot.
-        if(center==null){source.discard();return false;}
+        if(center==null){source.discard();return refused(source,"no_world_point",null);}
         var tag=source.getPersistentData();
-        if(tag.getBoolean("radaraddon_destruction_terminal"))return false;
+        if(tag.getBoolean("radaraddon_destruction_terminal"))return refused(source,"already_terminal",center);
         tag.putBoolean("radaraddon_destruction_terminal",true);
-        if(!(source.level() instanceof ServerLevel level)){source.discard();return false;}
+        if(!(source.level() instanceof ServerLevel level)){source.discard();return refused(source,"not_server_level",center);}
         Vec3 at=worldCenter(level,center);
-        if(at==null||!allowStart(level,source,at,power)){
-            source.discard();return false;
-        }
+        if(at==null){source.discard();return refused(source,"no_world_center",center);}
+        if(!allowStart(level,source,at,power)){source.discard();return refused(source,"start_cancelled",at);}
         return true;
+    }
+    /** Logs a refused terminal event (throttled per reason) and returns false. */
+    static boolean refused(Entity source,String reason,Vec3 at){
+        long dropped=DiagThrottle.allow("terminal:"+reason);
+        if(dropped>=0)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
+                "[weapon-destruction] terminal refused reason=%s source=%s id=%d age=%d at=%s launchShip=%d (+%d similar)",
+                reason,source==null?"none":source.getType().toShortString(),source==null?-1:source.getId(),source==null?-1:source.tickCount,
+                at==null?"null":String.format(java.util.Locale.ROOT,"%.1f,%.1f,%.1f",at.x,at.y,at.z),
+                source==null?0L:source.getPersistentData().getLong("launch_ship"),dropped));
+        return false;
     }
     private static boolean allowStart(ServerLevel level,Entity source,Vec3 center,double power){
         if(source!=null&&source.getPersistentData().contains("radaraddon_destruction_start"))return source.getPersistentData().getBoolean("radaraddon_destruction_start");
@@ -151,9 +168,10 @@ public final class WeaponDestruction {
         if(source!=null)source.getPersistentData().putBoolean("radaraddon_destruction_start",allowed);
         if(!allowed)startCancelled++;
         // Computed once per weapon: a listener cancelling it (own-ship safety, a protection mod) means no blast at all.
-        if(!allowed)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
-                "[weapon-destruction] blast start cancelled by an ExplosionEvent.Start listener: source=%s at %.1f %.1f %.1f",
-                source==null?"none":source.getClass().getSimpleName(),center.x,center.y,center.z));
+        if(!allowed&&DiagThrottle.allow("start_cancelled")>=0)com.yourname.radaraddon.RadarAddonMod.LOGGER.info(String.format(java.util.Locale.ROOT,
+                "[weapon-destruction] blast start cancelled by an ExplosionEvent.Start listener: source=%s at %.1f %.1f %.1f launchShip=%d",
+                source==null?"none":source.getClass().getSimpleName(),center.x,center.y,center.z,
+                source==null?0L:source.getPersistentData().getLong("launch_ship")));
         return allowed;
     }
 }

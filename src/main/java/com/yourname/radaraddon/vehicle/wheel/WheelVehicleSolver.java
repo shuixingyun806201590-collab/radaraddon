@@ -201,7 +201,7 @@ public final class WheelVehicleSolver {
 			WheelSpec s = specs[i];
 			WheelKind k = s.kind();
 			double w = staticLoads[i];
-			double kk = WheelTuning.springRate(w, k.sag * s.travel());
+			double kk = WheelTuning.springRate(w, k.sag * s.travel()) * s.tune().stiff();  // TU-1 硬度（默认 ×1 逐位同）
 			double c = WheelTuning.damping(kk, w, xdot[i] > 0 ? k.zetaCompress : k.zetaRebound);
 			double mEff = 1.0 / colInv[3 * i];
 			double kMax = WheelTuning.SPRING_DT_CAP * mEff / (dt * dt);
@@ -303,7 +303,7 @@ public final class WheelVehicleSolver {
 		for (int i = 0; i < n; i++) {
 			if (!on[i]) continue;
 			WheelCommand cmd = specs[i].cmd();
-			if (specs[i].kind().brakeable && cmd.brake() >= WheelTuning.HOLD_BRAKE) anyBrake = true;
+			if (specs[i].kind().brakeable && cmd.brake() * specs[i].tune().brake() >= WheelTuning.HOLD_BRAKE) anyBrake = true;
 			if (driveActive(specs[i])) {
 				anyDrive = true;
 				drivenLoad += spring[i];
@@ -344,9 +344,13 @@ public final class WheelVehicleSolver {
 			// VW-4：“这一步停住”按接地点的耦合有效质量分（见 couplingSums），重力 / 驻车锚点这类整车平动项仍按 m/n
 			double meLat = 1.0 / colInv[3 * i + 1], meLon = 1.0 / colInv[3 * i + 2];
 			double gl = gravityTop * WheelVec.UP.dot(fP), gs = gravityTop * WheelVec.UP.dot(sP);
-			double grip = WheelTuning.MU * load;
+			double grip = WheelTuning.MU * load * s.tune().grip();  // TU-1 抓地（默认 ×1 逐位同）
+			if (cmd.onWheels()) grip *= WheelTuning.CHRISTIE_WHEEL_GRIP;  // CH-1 克里斯蒂断带：胶胎负重轮直接压地
 			double latGrip = s.kind().latGrip;
-			double gripLat = grip * latGrip;  // TR-1：履带侧向抓地小（滑移转向），摩擦圆变椭圆；其他种类 latGrip = 1（原式）
+			// WD-1 爆胎：纵向（刹车上限 / 驱动饱和 / 摩擦椭圆）× FLAT_LON、侧向 × FLAT_LAT；没爆胎时两者照原式（逐位不变）
+			boolean flat = cmd.flat();
+			double gripLon = flat ? grip * WheelTuning.FLAT_LON : grip;
+			double gripLat = flat ? grip * latGrip * WheelTuning.FLAT_LAT : grip * latGrip;  // TR-1：履带侧向抓地小（滑移转向），摩擦圆变椭圆；其他种类 latGrip = 1（原式）
 			double ko = WheelTuning.NO_OVERSHOOT / dt;
 
 			// 侧向：简化 Pacejka；驻车时按"本步停住含重力"求，摩擦圆封顶
@@ -362,14 +366,15 @@ public final class WheelVehicleSolver {
 			if (cmd.castering()) lat = 0.0;  // 随动轮：横向只由弹射器导向托住
 
 			// 纵向：刹车优先于驱动；刹车/滚阻都不越零（含重力）；驱动按法向力分配
-			double brake = s.kind().brakeable ? cmd.brake() : 0.0;
+			double brake = s.kind().brakeable ? cmd.brake() * s.tune().brake() : 0.0;  // TU-1 刹车力
 			double drive = 0, brk = 0, rr = 0;
 			boolean slide = false;
 			if (brake > 0) {
 				double stopLong = -(meLon * vl * ko + me * (gl + (hold ? kp * holdOffset.dot(fP) : 0)));
-				double cap = brake * grip;
+				double cap = brake * gripLon;
 				// TR-2 急刹：履带满刹且这一步停不住 → 抱死在地上滑，纵向只剩动摩擦（画面履带停转，见下）
-				if (s.kind().isTrack() && brake >= 1.0 && Math.abs(vl) > WheelTuning.TRACK_SLIDE_SPEED && Math.abs(stopLong) > cap) {
+				// TU-1：抱死看红石满没满（cmd.brake()），不看乘了刹车力的量——不然刹车力 < 100% 进不了滑刹、上限反比 100% 时的动摩擦大（刹得更快）
+				if (s.kind().isTrack() && cmd.brake() >= 1.0 && Math.abs(vl) > WheelTuning.TRACK_SLIDE_SPEED && Math.abs(stopLong) > cap) {
 					cap *= WheelTuning.TRACK_KINETIC;
 					slide = true;
 				}
@@ -382,17 +387,22 @@ public final class WheelVehicleSolver {
 			} else if (vl != 0) {
 				// VW-4：滚阻一直作用到停（原来 0.05 m/s 以下不作用，碰一下就以几厘米每秒一直溜）；一步不越过零
 				// TR-4 履带甩掉：光负重轮压进地里滚，滚阻大；TR-5 R1 不驱动但还挂着的履带被车拖着走（链节销 / 坏主动轮的摩擦）
+				// CH-1 克里斯蒂断带：胶胎负重轮在地上滚，滚阻同普通车轮
 				double rolling = cmd.bare() ? WheelTuning.ROLLING_BARE
-						: s.kind().isTrack() && cmd.noDrive() ? WheelTuning.ROLLING_DEAD_TRACK : WheelTuning.ROLLING;
+						: s.kind().isTrack() && cmd.noDrive() && !cmd.onWheels() ? WheelTuning.ROLLING_DEAD_TRACK : WheelTuning.ROLLING;
 				rr = -Math.signum(vl) * Math.min(rolling * load, meLon * Math.abs(vl) * ko);
 			}
 			double lon = drive + brk + rr;
+			// WD-1 爆胎拖拽：叠在驱动 / 刹车 / 滚阻三个分支之外，一步不越零
+			if (flat && vl != 0) lon += -Math.signum(vl) * Math.min(WheelTuning.ROLLING_FLAT * load, meLon * Math.abs(vl) * ko);
 			double want = Math.abs(drive) + Math.abs(brk);
 			demand += want;
-			double mag = latGrip == 1.0 || !(grip > 0) ? Math.hypot(lon, lat) : grip * Math.hypot(lon / grip, lat / gripLat);
+			// 摩擦椭圆快路径：没爆胎照原式（latGrip == 1 = 圆）；WD-1 爆胎纵 / 横抓地不同，按 gripLat == gripLon 判
+			double mag = flat ? (gripLat == gripLon || !(gripLon > 0) ? Math.hypot(lon, lat) : gripLon * Math.hypot(lon / gripLon, lat / gripLat))
+					: latGrip == 1.0 || !(grip > 0) ? Math.hypot(lon, lat) : grip * Math.hypot(lon / grip, lat / gripLat);
 			double scale = 1.0;
-			if (mag > grip && mag > 0) {
-				scale = grip / mag;
+			if (mag > gripLon && mag > 0) {
+				scale = gripLon / mag;
 				lon *= scale;
 				lat *= scale;
 				saturated++;
@@ -402,7 +412,7 @@ public final class WheelVehicleSolver {
 			if (s.kind().isTrack()) {
 				if (slide) {
 					roll[i] = 0.0;
-				} else if (drive != 0 && mag >= 0.95 * grip && Math.abs(cmd.driveSpeed() - vl) > WheelTuning.DRIVE_BAND) {
+				} else if (drive != 0 && mag >= 0.95 * gripLon && Math.abs(cmd.driveSpeed() - vl) > WheelTuning.DRIVE_BAND) {
 					roll[i] = cmd.driveSpeed();
 				}
 			}
@@ -442,7 +452,7 @@ public final class WheelVehicleSolver {
 				int i = q == 0 ? a : b;
 				if (!on[i]) continue;
 				WheelKind kind = specs[i].kind();
-				double w = staticLoads[i], k0 = WheelTuning.springRate(w, kind.sag * specs[i].travel());
+				double w = staticLoads[i], k0 = WheelTuning.springRate(w, kind.sag * specs[i].travel()) * specs[i].tune().stiff();
 				double mEff = 1.0 / colInv[3 * i], cMax = WheelTuning.DAMP_DT_CAP * mEff / dt, kMax = WheelTuning.SPRING_DT_CAP * mEff / (dt * dt);
 				double kk = Math.min(k0, kMax);
 				cc += Math.min(WheelTuning.damping(k0, w, kind.zetaCompress), cMax);
@@ -558,7 +568,8 @@ public final class WheelVehicleSolver {
 			WheelVec fP = heading.reject(contact[i].normal()).normalize(fwdW);
 			double vl = b.pointVelocity(contact[i].point()).sub(groundVel[i]).dot(fP);
 			double err = WheelTuning.clamp((cmd - vl) / WheelTuning.DRIVE_BAND, -1, 1);
-			out[i] = WheelTuning.MU * spring[i] * err;
+			out[i] = WheelTuning.MU * spring[i] * err * s.tune().grip();
+			if (s.cmd().onWheels()) out[i] *= WheelTuning.CHRISTIE_WHEEL_GRIP;  // CH-1 克里斯蒂断带：负重轮直接驱动
 			sum += out[i];
 			load += spring[i];
 		}

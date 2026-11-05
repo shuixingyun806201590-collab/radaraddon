@@ -465,21 +465,19 @@ public class ConsoleCoreBlockEntity extends BlockEntity implements ConsoleGraphH
         radarSet.tws = p.has(ConsoleRadarSyncPacket.F_TWS);
         radarSet.sectorCtr = p.sectorCtr();
         radarSet.setSectorHalf(p.sectorHalf());
-        // FC-5：核心自带火控锁定中 → 客户端碟盯目标方位（同跟踪雷达方块 clientMirrorLock；包只在变化时来，40 tick 没续就放）
-        if ((p.fcFlags() & ConsoleRadarSyncPacket.FC_OWN_LOCK) != 0) {
-            clientStareAz = p.fcAz();
-            clientStareUntil = level.getGameTime() + 40L;
-        } else {
-            clientStareUntil = Long.MIN_VALUE;
-        }
+        // FC-5：核心自带火控锁定中 → 客户端碟归服务端同步的盯视（ConsoleFcStare）。按标志保持：包只在内容变化时来，
+        // 目标静止时很久没有新包；锁定 / 脱锁都会改标志、必然来包（10-31：原 40 tick 过期会让搜索把碟转走再被拉回）
+        clientOwnLock = (p.fcFlags() & ConsoleRadarSyncPacket.FC_OWN_LOCK) != 0;
+        clientStareAz = p.fcAz();
+        if (clientOwnLock) ConsoleFcStare.hold(level, worldPosition);
     }
 
     private float clientStareAz;
-    private long clientStareUntil = Long.MIN_VALUE;
+    private boolean clientOwnLock;
 
-    /** 客户端：自带火控锁定中（包 7 {@code FC_OWN_LOCK} 40 tick 内续过）→ 碟该盯的世界方位，否则 NaN（{@link ConsoleFcStare}）。 */
+    /** 客户端：自带火控锁定中 → 包 7 里的目标方位（只作标志用），否则 NaN（{@link ConsoleFcStare}）。 */
     public float clientStareAz(long gameTime) {
-        return gameTime <= clientStareUntil ? clientStareAz : Float.NaN;
+        return clientOwnLock ? clientStareAz : Float.NaN;
     }
 
     /** 包 7：CRT 回退用的显示状态，变了才发（≤ 1 包/tick/台）。 */

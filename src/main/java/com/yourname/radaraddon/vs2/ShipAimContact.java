@@ -89,11 +89,20 @@ public final class ShipAimContact {
      * HE/防空引信只围绕仍然存在的真实锚点判最近距，不使用船体空 AABB。
      */
     public static boolean proximity(ServerLevel level, Entity missile, long shipId, double radius) {
-        if (level == null || missile == null || shipId == 0L || radius <= 0.0) return false;
+        return proximityPoint(level, missile, shipId, radius) != null;
+    }
+
+    /**
+     * TC-1: the closest approach (in the round's frame, on the target-relative path) when it is within {@code radius}
+     * of the anchor, else null. The burst belongs there, not at the round's current position up to a tick earlier.
+     */
+    @Nullable
+    public static Vec3 proximityPoint(ServerLevel level, Entity missile, long shipId, double radius) {
+        if (level == null || missile == null || shipId == 0L || radius <= 0.0) return null;
         ShipAimAnchor anchor = ShipAimAnchor.load(missile, shipId);
-        if (anchor == null) return false;
+        if (anchor == null) return null;
         Vec3 aim = anchor.world(level);
-        if (aim == null || !anchor.isCollisionVoxel(level)) return false;
+        if (aim == null || !anchor.isCollisionVoxel(level)) return null;
         Vec3 now = missile.position();
         Vec3 old = new Vec3(missile.xo, missile.yo, missile.zo);
         Vec3 vel = missile.getDeltaMovement();
@@ -107,7 +116,8 @@ public final class ShipAimContact {
             old = old.add(step);
             next = next.subtract(step);
         }
-        return closestOnSegment(old, next, aim).distanceToSqr(aim) <= radius * radius;
+        Vec3 closest = closestOnSegment(old, next, aim);
+        return closest.distanceToSqr(aim) <= radius * radius ? closest : null;
     }
 
     public static boolean isArmorPiercing(Entity missile) {

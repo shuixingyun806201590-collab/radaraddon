@@ -44,6 +44,9 @@ public class WheelSimProbe {
  void drive(double v, double a) { driveSpeed = v; accel = a; brake = 0; }
  void coast() { driveSpeed = Double.NaN; accel = 0; }
  WheelStepResult last;
+ // WD-1 每只轮子的损伤标志（WheelCommand.track）：台架用字面 32（爆胎）/ 4（打飞）置位，不引常量（旧码忽略 32 → 新门红）
+ int[] flags = new int[4];
+ WheelCommand cmd(int i) { return new WheelCommand(brake, steerIn, 1, driveSpeed, accel, 0.0, Double.NaN, flags[i]); }
  // 对照组：常见写法——脚下单点 20 Hz 刷新、固定刚度（按 10 t 调）、侧向/制动一步清零、无封顶
  boolean naive = false;
  double[] naiveGround = new double[4];
@@ -86,7 +89,7 @@ public class WheelSimProbe {
    WheelVec a = b.toWorld(anchors[i]);
    WheelGround g = WheelGround.sample(probe, a, fwd, b.pointVelocity(a).dot(fwd), R, TRAVEL, nanos());
    specs[i] = new WheelSpec(i, anchors[i], new WheelVec(0, 0, -1), WheelKind.STANDARD, g,
-     new WheelCommand(brake, steerIn, 1, driveSpeed, accel), nanos());
+     cmd(i), nanos());
   }
  }
 
@@ -100,7 +103,7 @@ public class WheelSimProbe {
   if (step % 3 == 0) refresh();
   WheelBodyState b = state();
   if (!naive) for (int i = 0; i < specs.length; i++) { WheelSpec s = specs[i];
-   specs[i] = new WheelSpec(s.key(), s.anchorShip(), s.forwardShip(), s.kind(), s.ground(), new WheelCommand(brake, steerIn, 1, driveSpeed, accel), s.refreshNanos()); }
+   specs[i] = new WheelSpec(s.key(), s.anchorShip(), s.forwardShip(), s.kind(), s.ground(), cmd(i), s.refreshNanos()); }
   WheelStepResult r = naive ? naiveStep(b) : solver.step(b, specs, DT, nanos());
   last = r;
   WheelVec f = r.force(), t = r.torque();
@@ -190,6 +193,12 @@ public class WheelSimProbe {
 
  // 静置后放到稳定状态
  void settle() { run(3.0); }
+
+ // WD-1：第 i 只轮子的挂点 / 轮心（世界；轮心 = 挂点沿车身向下伸出 行程 − 压缩）、状态都有限
+ double anchorY(int i) { return state().toWorld(anchors[i]).y; }
+ WheelVec hub(int i) { WheelBodyState b = state(); return b.toWorld(anchors[i]).addScaled(b.rot().apply(new WheelVec(0, -1, 0)), TRAVEL - last.compression()[i]); }
+ boolean finite() { return pos.finite() && vel.finite() && omega.finite() && Double.isFinite(qx + qy + qz + qw); }
+ static double wrap(double a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
 
  static void out(String scen, String key, double v) { System.out.println("M " + scen + " " + key + " " + v); }
 
@@ -345,6 +354,69 @@ public class WheelSimProbe {
    for (int i = 0; i < 300; i++) { p.tick(); sum += p.vel.dot(p.vel) + p.omega.dot(p.omega); n++; }
    out("jitter", "rms", Math.sqrt(sum / n));
   }
+  // WD-1 爆胎 / 打飞（10 t，右前轮 = 下标 1，在车右侧 +X；台架用字面 32 / 4 置位）
+  {
+   // 静止爆一只胎：轮心离地 = 0.75 r ± 1 cm、该角下沉 ≥ 0.5 · r · (1 − 0.75)、向爆胎侧（右）侧倾 > 0
+   WheelSimProbe p = new WheelSimProbe(10000, 0, flat(), 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
+   p.run(4.0);
+   double y0 = p.anchorY(1), h0 = p.hub(1).y - 63.0;
+   p.flags[1] = 32; p.refresh();
+   p.run(4.0);
+   double h = p.hub(1).y - 63.0;
+   out("flatRest", "hubIntact", h0 / R); out("flatRest", "hubRel", h / R); out("flatRest", "hubErr", Math.abs(h - 0.75 * R));
+   out("flatRest", "sinkRel", (y0 - p.anchorY(1)) / (R * (1 - 0.75))); out("flatRest", "rollToFlat", -p.rollPitchDeg()[0]);
+   out("flatRest", "finite", p.finite() ? 1 : 0);
+  }
+  {
+   // 舵 0、10 m/s 直驶 10 s：偏航 ≥ 0.5° 且朝爆胎侧（右转 = yaw 增大）；完好对照只记数
+   for (int f = 0; f < 2; f++) {
+    WheelSimProbe p = new WheelSimProbe(10000, 0, flat(), 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
+    p.settle();
+    if (f == 1) p.flags[1] = 32;  // 完好对照同一时间线（同样再走 1 s）
+    p.refresh(); p.run(1.0);
+    p.vel = new WheelVec(0, 0, -10); p.drive(10, 2.0); p.steerIn = 0;
+    double y0 = p.yaw(), turned = 0, prev = y0;
+    for (int i = 0; i < 600; i++) { p.tick(); double y = p.yaw(); turned += wrap(y - prev); prev = y; }
+    out(f == 1 ? "flatDrive" : "info_intactDrive", "yawToFlat", Math.toDegrees(turned));
+    out(f == 1 ? "flatDrive" : "info_intactDrive", "vEnd", p.speed());
+    if (f == 1) out("flatDrive", "finite", p.finite() ? 1 : 0);
+   }
+  }
+  {
+   // 同速（5 m/s）不驱动不刹车滑行 4 s：爆胎的距离比完好短
+   double[] dist = new double[2];
+   for (int f = 0; f < 2; f++) {
+    WheelSimProbe p = new WheelSimProbe(10000, 0, flat(), 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
+    p.settle();
+    if (f == 1) p.flags[1] = 32;  // 完好对照同一时间线（同样再走 1 s）
+    p.refresh(); p.run(1.0);
+    p.vel = new WheelVec(0, 0, -5);
+    WheelVec s0 = p.pos;
+    p.run(4.0);
+    WheelVec d = p.pos.sub(s0);
+    dist[f] = Math.hypot(d.x, d.z);
+   }
+   out("flatCoast", "intact", dist[0]); out("flatCoast", "flat", dist[1]); out("flatCoast", "ratio", dist[1] / dist[0]);
+  }
+  {
+   // 静止打飞一只（字面 4 = 不接地）：那角落下、无 NaN、不弹起（落到最低以后再弹到最终停住位置之上的高度 ≤ 落差 10%）
+   WheelSimProbe p = new WheelSimProbe(10000, 0, flat(), 63.0 + 0.5 + TRAVEL * 0.65 + 0.6);
+   p.run(4.0);
+   double y0 = p.anchorY(1), up = 0; boolean ok = true;
+   p.flags[1] = 4; p.refresh();
+   double down = 0, low = y0, highAfterLow = y0;
+   for (int i = 0; i < 240; i++) {
+    p.tick(); ok &= p.finite();
+    double vy = p.state().pointVelocity(p.state().toWorld(p.anchors[1])).y, cy = p.anchorY(1);
+    up = Math.max(up, vy); down = Math.max(down, -vy);
+    if (cy < low) { low = cy; highAfterLow = cy; } else highAfterLow = Math.max(highAfterLow, cy);
+   }
+   double rebound = highAfterLow - p.anchorY(1);  // 落到最低以后再弹到最终停住位置之上的高度
+   out("goneRest", "drop", y0 - p.anchorY(1)); out("goneRest", "cornerUp", up); out("goneRest", "cornerDown", down);
+   out("goneRest", "rebound", rebound); out("goneRest", "reboundRel", rebound / Math.max(1e-6, y0 - p.anchorY(1)));
+   out("goneRest", "finite", ok ? 1 : 0);
+   out("goneRest", "contacts", p.last.contacts());
+  }
   // 对照组（不设门槛，只给方案卡对比用）
   for (double m : new double[]{2000, 60000}) {
    WheelSimProbe p = new WheelSimProbe(m, 0, flat(), 63.0 + 0.5 + TRAVEL + 0.3 + 0.6);
@@ -413,7 +485,7 @@ public class WheelSimProbe {
 # 纯逻辑类（不引 MC/VS；仿真直接编译）
 PURE = ["WheelVec", "WheelFrame", "WheelTuning", "WheelLoadSplit", "WheelContact", "WheelHeightProbe",
         "WheelGround", "WheelKind", "WheelCommand", "WheelControls", "WheelControlBus", "GearSequencer", "LandingGearPose",
-        "WheelSpec", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "TrackPose", "TrackBogie"]
+        "WheelSpec", "WheelTune", "WheelBodyState", "WheelStepResult", "WheelVehicleSolver", "TrackGearbox", "TrackPose", "TrackBogie"]
 
 # (场景前缀, 指标, 比较, 阈值, 中文说明)
 GATES = [
@@ -462,9 +534,20 @@ GATES = [
     ("strip", "missHit", "<=", 0, "无地形 = 腾空"),
     ("input", "sane", ">=", 1, "非法输入被清洗；0 RPM = 不驱动；256 RPM = 20 m/s"),
     ("coast", "v2s", "range", (4.4, 4.95), "不接动力不刹车：5 m/s 滑 2 s 只掉滚阻（不自动驻车）"),
-    ("stress", "std10t", "range", (9.99, 10.01), "应力 10 t/4 轮/2 m/s² = 每轮 10 SU/RPM"),
+    ("stress", "std10t", "range", (4.99, 5.01), "应力 10 t/4 轮/2 m/s² = 每轮 5 SU/RPM（11-02 减半：每 SU/RPM 500 N·m）"),
     ("stress", "ratio", "range", (3.99, 4.01), "应力随负载线性（质量份额×加速度）"),
     ("stress", "accelCycle", ">=", 1, "加速度档位循环 0.5…6"),
+    # WD-1 爆胎 / 打飞（台架字面 32 / 4；旧码忽略 32 → 爆胎门红）
+    ("flatRest", "hubErr", "<=", 0.01, "WD-1 静止爆胎：爆胎轮轮心离地 = 0.75 r ± 1 cm"),
+    ("flatRest", "sinkRel", ">=", 0.5, "WD-1 静止爆胎：该角车身下沉 ≥ 0.5 · r · (1 − 0.75)"),
+    ("flatRest", "rollToFlat", ">", 0.0, "WD-1 静止爆胎：向爆胎侧侧倾 > 0"),
+    ("flatRest", "finite", ">=", 1, "WD-1 静止爆胎：无 NaN"),
+    ("flatDrive", "yawToFlat", ">=", 0.5, "WD-1 舵 0、10 m/s 直驶 10 s：偏航 ≥ 0.5° 且朝爆胎侧"),
+    ("flatDrive", "finite", ">=", 1, "WD-1 爆胎直驶：无 NaN"),
+    ("flatCoast", "ratio", "<", 1.0, "WD-1 同速滑行 4 s：爆胎距离比完好短"),
+    ("goneRest", "drop", ">=", 0.3, "WD-1 打飞一只：那角落下（≥ 0.3 m，落到车体上）"),
+    ("goneRest", "reboundRel", "<=", 0.1, "WD-1 打飞一只：那角不弹起（落到底以后弹回到最终停住位置之上 ≤ 落差 10%）"),
+    ("goneRest", "finite", ">=", 1, "WD-1 打飞一只：无 NaN"),
 ]
 
 
@@ -485,6 +568,12 @@ def check(metrics):
             if op == "<=":
                 ok = v <= thr
                 shown = f"{v:.4g} ≤ {thr}"
+            elif op == "<":
+                ok = v < thr
+                shown = f"{v:.4g} < {thr}"
+            elif op == ">":
+                ok = v > thr
+                shown = f"{v:.4g} > {thr}"
             elif op == ">=":
                 ok = v >= thr
                 shown = f"{v:.4g} ≥ {thr}"

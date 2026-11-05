@@ -38,7 +38,8 @@ public final class ShipAttackLog {
 
 	@SubscribeEvent
 	public static void onJoin(EntityJoinLevelEvent e) {
-		if (!(e.getEntity() instanceof Projectile p) || !(e.getLevel() instanceof ServerLevel l)) return;
+		// IFF-1: a reloaded round is not at its launcher (its saved ShipAiFrom, if any, came back with it); defenders read this key now.
+		if (e.loadedFromDisk() || !(e.getEntity() instanceof Projectile p) || !(e.getLevel() instanceof ServerLevel l)) return;
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
 		if (p.getPersistentData().contains(FROM) || p.getPersistentData().getLong("radaraddon_host_ship") != 0) return;
 		long from = VsPhysics.shipId(VsPhysics.shipAt(l, BlockPos.containing(p.position())));

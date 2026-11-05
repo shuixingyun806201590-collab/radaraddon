@@ -1,0 +1,18 @@
+{
+  "source": "actual RoadPlanner/RoadCenterline/RoadSection + CampaignBatteryLayout",
+  "planner_version": 7,
+  "sha256": "21d87c22c89822e5d29672359f8ba7c12c1466ac601e10129d535281b483a763",
+  "repeat_identical": true,
+  "scenarios": {
+    "flat": {
+      "blocked_sections": 0,
+      "keep_hits": 0,
+      "min_root_to_road": 28.0178514522438
+    },
+    "gentle": {
+      "blocked_sections": 0,
+      "keep_hits": 0,
+      "min_root_to_road": 26.92582403567252
+    }
+  }
+}

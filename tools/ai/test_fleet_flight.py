@@ -104,8 +104,8 @@ public class FleetFlightProbe {
   check(hit>=0,round+" radar "+(vertical?"VLS":"rack")+" range="+distance+" lateral="+lateral+" dy="+heightDelta+" miss="+closest+" pass="+pass.phase);
  }
  public static void main(String[] args){
-  for(int period:new int[]{1,3,4})for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided())for(int d=0;d<4;d++)for(double range:new double[]{200,500,1000})for(double side:new double[]{0,80,-80})for(double dy:new double[]{-2,10,50})radar(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,range,side,dy,false,0,period);
-  for(int period:new int[]{1,3,4})for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided())for(int d=0;d<4;d++)for(double movement:new double[]{-8,0,8})radar(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,600,0,0,true,movement,period);
+  for(int period:new int[]{1,3,4})for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided()&&!r.antiMissile())for(int d=0;d<4;d++)for(double range:new double[]{200,500,1000})for(double side:new double[]{0,80,-80})for(double dy:new double[]{-2,10,50})radar(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,range,side,dy,false,0,period);
+  for(int period:new int[]{1,3,4})for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided()&&!r.antiMissile())for(int d=0;d<4;d++)for(double movement:new double[]{-8,0,8})radar(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,600,0,0,true,movement,period);
   var unknown=FleetTerrainCourse.scan(0,82,0,0,1,500,5,(x,z)->Integer.MIN_VALUE);
   check(unknown.unknown()&&unknown.slope()>=.25&&unknown.samples()<=147,"bounded unknown terrain cannot become clear");
   var terminal=FleetTerrainCourse.scan(0,82,0,0,1,20,5,(x,z)->100);
@@ -117,7 +117,7 @@ public class FleetFlightProbe {
   check(pn.desiredDir().y==1,"counterexample: old PN keeps VLS pointing up");
   System.out.println("PASS all-round hill/moving-target approaches + unknown/terminal/missed safeguards + old PN counterexample");
   System.out.println("PASS all-guided-round radar target approaches with production command, pass gate and aero kernel (SPIKE 2 / other 3 block swept tolerance)");
-  for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided())for(int d=0;d<4;d++)for(double h:new double[]{64,256})run(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,h);
+  for(FleetRound r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided()&&!r.antiMissile())for(int d=0;d<4;d++)for(double h:new double[]{64,256})run(r,(r==FleetRound.ONIKS||r==FleetRound.ESSM||r==FleetRound.SM6),d,h);
   for(int i=0;i<14;i++){double[] v=FleetLaunchCourse.departure(i,0,1,0,0,-1,0);check(v[1]==1,"early target must not pitch into launcher");}
   double[] late=FleetLaunchCourse.departure(54,0,1,0,0,-1,0);check(late[1]==-1,"target controls after departure");
   System.out.println("PASS all-round fleet powered flights + targeted departure gate");

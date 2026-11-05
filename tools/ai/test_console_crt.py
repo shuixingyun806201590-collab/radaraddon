@@ -49,7 +49,7 @@ import com.yourname.radaraddon.client.display.*; import com.yourname.radaraddon.
 import net.minecraft.core.BlockPos; import java.io.*; import java.util.*;
 public class LegacyPixels {
  static String out; static int n;
- static void dump(String name,PixelCanvas c)throws IOException{int[] px=c.texture().getPixels().raw();
+ static void dump(String name,PixelCanvas c)throws IOException{c.upload();int[] px=c.texture().getPixels().raw(); // the bytes the GPU gets (painted into the heap buffer, synced at upload)
   try(DataOutputStream d=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(out+"/"+name+".bin")))){for(int v:px)d.writeInt(v);}n++;}
  static void run(String name,int size,PpiDetail lod,SensorFeedCache.SearchFeed f,BlockPos key,int frames)throws IOException{
   PixelCanvas c=new PixelCanvas(size);
@@ -250,6 +250,12 @@ public class CrtChecks {
   ConsoleCrtGate z2=ConsoleCrtGate.decide(4*4,true,true,2,2),z3=ConsoleCrtGate.decide(1,true,true,3,3),zo=ConsoleCrtGate.decide(4*4,true,false,2,2),z6=ConsoleCrtGate.decide(6*6,true,true,2,2),za=ConsoleCrtGate.decide(1,true,true,2,1);
   req(z2.zoom()==2&&z2.texW()==512&&z3.texW()==640&&za.texW()==512&&za.texH()==192,"close tier: 2x2 = 512, 3x3 capped 640, A 2x1 = 512x192: "+z2.texW()+"/"+z3.texW()+"/"+za.texW()+"x"+za.texH());
   req(zo.zoom()==1&&zo.texW()==256&&z6.zoom()==1&&z6.texW()==256&&h.zoom()==1,"off-view or > 5 blocks: normal tier");
+  {ConsoleCrtGate side=ConsoleCrtGate.decide(4*4,true,true,false,2,2),look=ConsoleCrtGate.decide(4*4,true,true,true,2,2);
+   req(side.zoom()==1&&side.texW()==256&&side.animate()&&look.zoom()==2&&look.texW()==512,"close tier only for the screen looked at; neighbours stay normal but still animate");
+   req(ConsoleCrtGate.decide(4*4,true,false,true,2,2).zoom()==1,"gazed but outside the view cone: normal tier");
+   CrtPhosphor bp=PpiPalette.AMBER.phosphor;PixelCanvas bl=new PixelCanvas(32,32);bl.clear(0xFF0E0B07);bl.set(16,16,0xFFFFFFFF);bp.finish(bl,1f,PpiDetail.LOW);int lowN=bl.get(17,16);
+   PixelCanvas bh=new PixelCanvas(32,32);bh.clear(0xFF0E0B07);bh.set(16,16,0xFFFFFFFF);bp.finish(bh,1f,PpiDetail.HIGH);int highN=bh.get(17,16);
+   req(bp.bloom>0&&lum(highN)>lum(lowN),"HIGH bloom lights the dark neighbour of a bright dot (fast path must not skip glow): "+Integer.toHexString(lowN)+" -> "+Integer.toHexString(highN));}
   {int s1;PpiText.setZoom(1);PpiText.begin(new PixelCanvas(256));s1=PpiText.lineHeight();PpiText.setZoom(2);PpiText.begin(new PixelCanvas(512));
    req(PpiText.lineHeight()==2*s1&&PpiText.zoom()==2,"zoom 2: glyphs twice the pixels on a twice-as-big canvas (same physical size)");
    java.util.function.IntSupplier tiny=()->{PixelCanvas tc=new PixelCanvas(64);tc.clear(0xFF000000);PpiText.drawTiny(tc,"I",4,4,0xFFFFFFFF);int k=0;for(int y=0;y<64;y++)for(int x=0;x<64;x++)if((tc.get(x,y)&0xFF)>0x80)k++;return k;};
@@ -269,6 +275,11 @@ public class CrtChecks {
   TestClock.t=20_000_000L+DisplayTexturePool.CRT_BUCKET_MS*3;paints[0]=0;for(int i=0;i<10;i++)DisplayTexturePool.crtTexture("b"+i,64,64,2,0,true,p);
   req(paints[0]==DisplayTexturePool.CRT_PAINTS_PER_BUCKET,"repaint budget per 16 ms bucket: "+paints[0]);
   TestClock.t+=DisplayTexturePool.CRT_BUCKET_MS;paints[0]=0;for(int i=0;i<10;i++)DisplayTexturePool.crtTexture("b"+i,64,64,2,0,true,p);req(paints[0]==DisplayTexturePool.CRT_PAINTS_PER_BUCKET,"next bucket continues");
+  {long[] spin={0};java.util.function.Consumer<PixelCanvas> slow=c->{paints[0]++;long t0=System.nanoTime();while(System.nanoTime()-t0<DisplayTexturePool.CRT_BUDGET_NS+500_000L)spin[0]++;};
+   TestClock.t+=DisplayTexturePool.CRT_BUCKET_MS;paints[0]=0;for(int i=0;i<10;i++)DisplayTexturePool.crtTexture("b"+i,64,64,3,0,true,slow);
+   req(paints[0]==1,"time budget: one paint over the per-bucket CPU budget blocks the rest of the bucket: "+paints[0]);
+   TestClock.t+=DisplayTexturePool.CRT_BUCKET_MS;paints[0]=0;for(int i=0;i<10;i++)DisplayTexturePool.crtTexture("b"+i,64,64,3,0,true,p);
+   req(paints[0]==DisplayTexturePool.CRT_PAINTS_PER_BUCKET,"next bucket: budget restored, the skipped ones repaint: "+paints[0]);}
   int rel0=net.minecraft.client.Minecraft.getInstance().getTextureManager().released;
   for(int i=0;i<40;i++)DisplayTexturePool.crtTexture("cap"+i,32,32,0,0,false,c->{});
   req(DisplayTexturePool.crtEntryCount()<=DisplayTexturePool.CRT_MAX_ENTRIES&&net.minecraft.client.Minecraft.getInstance().getTextureManager().released>rel0,"CRT LRU cap 24, evicted textures released");
@@ -328,6 +339,10 @@ public class CrtPreview {
 '''
 
 MUTATIONS = {
+    "glass map dropped": ("client/display/CrtPhosphor.java", "float k = gl == null ? 0f : gl[i];", "float k = 0f;"),
+    "fast path ignores glow": ("client/display/CrtPhosphor.java", "if (v == 0f && k == 0f && (!glow || glowBuf[i] == 0f)) {", "if (v == 0f && k == 0f) {"),
+    "no time budget": ("client/display/DisplayTexturePool.java", "if (crtBucketPaints >= CRT_PAINTS_PER_BUCKET || crtBucketNs >= CRT_BUDGET_NS) return false;", "if (crtBucketPaints >= CRT_PAINTS_PER_BUCKET) return false;"),
+    "zoom ignores gaze": ("client/console/ConsoleCrtGate.java", "int zoom = inView && gazed && distSq", "int zoom = inView && distSq"),
     "GREEN accent +1 (wall pixels)": ("client/display/PpiPalette.java", "0xFF3CFF6A, 0xFFC8FFE0", "0xFF3CFF6B, 0xFFC8FFE0"),
     "ring alpha 0x55->0x56 (wall pixels)": ("client/display/SearchPpiPainter.java",
                                            "PpiFx.dashedCircle(c, cx, cy, rr, PpiPalette.a(0x55, pal.ringRgb), 6, 4);",
@@ -335,16 +350,16 @@ MUTATIONS = {
     "slow tail uses tau1": ("client/display/CrtPhosphor.java", "(1.0 - a) * Math.exp(-t / tau2)", "(1.0 - a) * Math.exp(-t / tau1)"),
     "no scanlines": ("client/display/CrtPhosphor.java", "(y & 1) == 1 ? 1f - scanline : 1f", "1f"),
     "gate 96->128": ("client/console/ConsoleCrtGate.java", "MAX_DIST_SQ = 96.0 * 96.0", "MAX_DIST_SQ = 128.0 * 128.0"),
-    "close tier ignores view": ("client/console/ConsoleCrtGate.java", "int zoom = inView && distSq <= CLOSE_DIST * CLOSE_DIST ? 2 : 1;", "int zoom = distSq <= CLOSE_DIST * CLOSE_DIST ? 2 : 1;"),
+    "close tier ignores view": ("client/console/ConsoleCrtGate.java", "int zoom = inView && gazed && distSq <= CLOSE_DIST * CLOSE_DIST ? 2 : 1;", "int zoom = gazed && distSq <= CLOSE_DIST * CLOSE_DIST ? 2 : 1;"),
     "tiny text ignores zoom": ("client/display/PpiText.java", "draw(c, text, x, y, color, zoom);", "draw(c, text, x, y, color, 1);"),
     "gate back face ignored": ("client/console/ConsoleCrtGate.java", "if (!frontFacing) return SKIP;", ""),
     "wired az ignored": ("client/console/ConsoleCrtParams.java", 'Float wAz = wired.apply("az_mark");', "Float wAz = null;"),
     "IFF off ignored": ("client/display/SearchPpiPainter.java", "boolean fr = ship.iffFriend && iffOn;", "boolean fr = ship.iffFriend;"),
     "MTI ignored": ("client/display/SearchPpiPainter.java", "        if (clutterOn) {", "        if (true) {"),
-    "no repaint budget": ("client/display/DisplayTexturePool.java", "if (crtBucketPaints >= CRT_PAINTS_PER_BUCKET) return false;", ""),
+    "no repaint budget": ("client/display/DisplayTexturePool.java", "if (crtBucketPaints >= CRT_PAINTS_PER_BUCKET || crtBucketNs >= CRT_BUDGET_NS) return false;", "if (crtBucketNs >= CRT_BUDGET_NS) return false;"),
     "rect canvas y bound uses width": ("client/display/PixelCanvas.java",
-                                       "if ((x | y) < 0 || x >= width || y >= height) return;\n        image.setPixelRGBA",
-                                       "if ((x | y) < 0 || x >= width || y >= width) return;\n        image.setPixelRGBA"),
+                                       "if ((x | y) < 0 || x >= width || y >= height) return;\n        buf[y * width + x] = pack(argb);",
+                                       "if ((x | y) < 0 || x >= width || y >= width) return;\n        buf[y * width + x] = pack(argb);"),
     "beam gain outside beam": ("client/display/AScopePainter.java", "if (d >= half) return 0f;", ""),
 }
 

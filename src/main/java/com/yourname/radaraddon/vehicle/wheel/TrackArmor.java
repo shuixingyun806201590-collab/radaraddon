@@ -86,7 +86,8 @@ public final class TrackArmor {
 		Vec3 in = p.subtract(n.scale(2.0 / 16.0)).subtract(c);
 		double sPx = (in.x * f.getStepX() + in.z * f.getStepZ()) * 16.0;
 		double yPx = (in.y + 0.5) * 16.0;
-		int part = TrackDamage.part(t.kind(), t.cellType(), t.endDy(), t.endDz(), sPx, yPx);
+		// TU-1 A 负重轮下移：方块里只剩端轮 / 履带板（负重轮圆在 HUB_Y − D）
+		int part = TrackDamage.part(t.kind(), t.cellType(), t.endDy(), t.endDz(), t.activeDrop(), sPx, yPx);
 		t.applyHit(part, TrackDamage.damage(round, fast, skirt), p, round == TrackDamage.HEAT, round == TrackDamage.AUTO_AP, vel, round);
 		return true;
 	}

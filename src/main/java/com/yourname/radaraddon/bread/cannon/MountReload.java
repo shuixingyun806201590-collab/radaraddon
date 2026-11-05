@@ -28,10 +28,51 @@ public final class MountReload {
 	 */
 	public static ItemStack insertAtMount(BlockEntity mountBe, ItemStack stack, boolean simulate) {
 		try {
-			return insertAtMountImpl(mountBe, stack, simulate);
+			if (simulate && recentlyRejected(mountBe, stack)) {
+				return stack;
+			}
+			ItemStack left = insertAtMountImpl(mountBe, stack, simulate);
+			if (simulate) {
+				rememberSimulation(mountBe, stack, left);
+			}
+			return left;
 		} catch (Throwable ignored) {
 			return stack == null ? ItemStack.EMPTY : stack;
 		}
+	}
+
+	/**
+	 * spark OrwYZ1kC28：Create 机械臂每 tick 对炮座模拟塞弹（{@code ArmBlockEntity.searchForItem → simulateInsertion}），
+	 * 每次都扫载具挂架 + 周围 10 格，约 3.7% 主线程。模拟被拒后同一炮座同一物品 {@value #MISS_TICKS} tick 内直接拒；
+	 * 真塞入（非模拟）不走缓存。挂架打空后最多晚 1 秒补弹。
+	 */
+	static final int MISS_TICKS = 20;
+	private static final java.util.Map<Level, java.util.Map<Long, MountInsertMiss>> MISSES = new java.util.WeakHashMap<>();
+
+	static boolean recentlyRejected(@Nullable BlockEntity mountBe, @Nullable ItemStack stack) {
+		if (mountBe == null || stack == null || stack.isEmpty() || mountBe.getLevel() == null || mountBe.getLevel().isClientSide()) {
+			return false;
+		}
+		java.util.Map<Long, MountInsertMiss> m = MISSES.get(mountBe.getLevel());
+		MountInsertMiss miss = m == null ? null : m.get(mountBe.getBlockPos().asLong());
+		return miss != null && miss.item() == stack.getItem() && mountBe.getLevel().getGameTime() < miss.until();
+	}
+
+	static void rememberSimulation(@Nullable BlockEntity mountBe, @Nullable ItemStack stack, @Nullable ItemStack left) {
+		if (mountBe == null || stack == null || stack.isEmpty() || mountBe.getLevel() == null || mountBe.getLevel().isClientSide()) {
+			return;
+		}
+		Level level = mountBe.getLevel();
+		java.util.Map<Long, MountInsertMiss> m = MISSES.computeIfAbsent(level, k -> new java.util.HashMap<>());
+		long key = mountBe.getBlockPos().asLong();
+		if (left != null && left.getCount() < stack.getCount()) {
+			m.remove(key);
+			return;
+		}
+		if (m.size() > 4096) {
+			m.clear();
+		}
+		m.put(key, new MountInsertMiss(stack.getItem(), level.getGameTime() + MISS_TICKS));
 	}
 
 	private static ItemStack insertAtMountImpl(BlockEntity mountBe, ItemStack stack, boolean simulate) {

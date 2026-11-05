@@ -103,6 +103,7 @@ public final class AiCombatMass {
 
 	public static boolean discardAi(@Nullable ServerLevel level, long shipId) {
 		if (shipId <= 0L) return false;
+		shipId = canonical(level, shipId);
 		ensureAi();
 		Method m = discardMethod;
 		Object mgr = aiManager;
@@ -120,6 +121,26 @@ public final class AiCombatMass {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * AH-1 (user 11-03 "AI 飞机都不扣血"): an AI aircraft is several VS ships (ControlCraft flaps / rudders / gear,
+	 * Clockwork rotors). The TAOV manager reads its own ship's account only: {@code effectiveMass(getShipOrGroundID())},
+	 * and it reports its HP span ({@link #noteHpSpan}) under that id every 4 ticks. A hit on a sub-ship was booked under
+	 * the sub-ship's id and never reached the bar. The member of the airframe group (OwnAirframe) that reports a span is
+	 * the manager's ship; with none known (no report yet) the id is unchanged.
+	 */
+	public static long canonical(@Nullable ServerLevel level, long shipId) {
+		if (shipId <= 0L || HP_SPAN.containsKey(shipId) || level == null) return shipId;
+		long[] group = com.yourname.radaraddon.radar.OwnAirframe.members(level, shipId);
+		for (long id : group) {
+			if (id != shipId && HP_SPAN.containsKey(id)) {
+				com.yourname.radaraddon.destruction.TerminalDiag.note("ai_sub_ship",
+						"ai-combat-mass sub-ship " + shipId + " booked to its AI manager's ship " + id);
+				return id;
+			}
+		}
+		return shipId;
 	}
 
 	public static double effectiveMass(long shipId, double vsMass) {
@@ -181,7 +202,18 @@ public final class AiCombatMass {
 			DEBITED_THIS_TICK.entrySet().removeIf(e -> tick - e.getValue() > 2L);
 		}
 
-		applyFraction(shipId, VsPhysics.mass(ship), fractionForPower(p), sl, source, at, false);
+		applyFraction(shipId, VsPhysics.mass(ship), burstFraction(sl, ship, shipId, p, source), sl, source, at, false);
+	}
+
+	/**
+	 * BAL-2: a small air-defence warhead (MANPADS / SRAAM / MRAAM / SAM) takes only its tier's share of a ship's bar;
+	 * against an aircraft, and for every other weapon, the old power ladder is unchanged.
+	 */
+	static double burstFraction(ServerLevel sl, Object ship, long shipId, float power, @Nullable Entity source) {
+		double base = fractionForPower(power);
+		AirDefenseTier tier = AirDefenseHit.tierOf(source);
+		if (tier == AirDefenseTier.NONE) return base;
+		return tier.fraction(base, AirDefenseHit.hullLike(sl, ship, shipId));
 	}
 
 	public static void onPercent(LevelAccessor world, double x, double y, double z,
@@ -305,8 +337,8 @@ public final class AiCombatMass {
         if (raw == null) raw = VS2ReflectionHelper.getShipById(sl, shipId);
         if (raw == null) return 0;
         Vec3 at = VsPhysics.worldPos(raw);
-        double removed = applyFraction(shipId, VsPhysics.mass(raw), aircraft ? 0.012 : 0.002, sl, null, at, false);
-        AiCombatDebit debit = BY_SHIP.get(shipId);
+        double removed = applyFraction(shipId, VsPhysics.mass(raw), aircraft ? com.yourname.radaraddon.combat.CombatRangeConfig.CIWS_AIR_HP_SHARE : 0.002, sl, null, at, false);
+        AiCombatDebit debit = BY_SHIP.get(canonical(sl, shipId));
         return debit == null ? 0 : ShipDamageFraction.posted(removed, debit.baseline());
     }
 
@@ -317,6 +349,8 @@ public final class AiCombatMass {
 	static double applyFraction(long shipId, double vsMass, double fraction,
 			@Nullable ServerLevel level, @Nullable Entity source, @Nullable Vec3 at, boolean zone) {
 		if (shipId <= 0L || fraction <= 0.0 || !Double.isFinite(vsMass)) return 0.0;
+		// AH-1: the debit goes to the ship whose TAOV AI manager reads it (see canonical), not a flap / rotor sub-ship.
+		if (level != null) shipId = canonical(level, shipId);
 		double[] added = new double[1];
 		double[] baseline = new double[1];
 		Double span = HP_SPAN.get(shipId);
@@ -342,6 +376,12 @@ public final class AiCombatMass {
 			}
 		}
 		if (removed < 1.0 || level == null) return removed;
+		// TC-1: a TAOV AI hull hit is often settled here only (air burst, nothing dosed, hull recycled before the
+		// destruction job ran): DestructionTrace prints nothing for it, so 58/70 fleet DETONATEs of 11-02 had no result line.
+		com.yourname.radaraddon.destruction.TerminalDiag.note("ai_combat_mass", String.format(java.util.Locale.ROOT,
+				"ai-combat-mass ship=%d fraction=%.3f removed=%.1f posted=%.4f source=%s at=%s",
+				shipId, fraction, removed, posted, source == null ? "none" : source.getType().toShortString(),
+				at == null ? "null" : String.format(java.util.Locale.ROOT, "%.1f,%.1f,%.1f", at.x, at.y, at.z)));
 		TaovHitCredit.note(level, shipId, source, added[0]);
 		if (zone && at != null) {
 			com.yourname.radaraddon.strike.StrikeZoneOps.noteWeapon(level, at, source,

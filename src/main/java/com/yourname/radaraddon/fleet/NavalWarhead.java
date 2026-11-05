@@ -21,6 +21,7 @@ public final class NavalWarhead {
 		}
 		if (source instanceof FleetCruisemissileEntity
 				&& !com.yourname.radaraddon.BreadMissileVsSafety.isArmed(source)) {
+			FleetBurstDiag.navalRefused(source, hit, "unarmed");
 			return;
 		}
 		Vec3 at = BlastWorldPoint.worldOrNull(level, hit);
@@ -29,9 +30,14 @@ public final class NavalWarhead {
 		NavalAirHit air = sam ? findAir(level, at, Math.max(24.0, power * 3.0)) : NavalAirHit.NONE;
 		float blast = air.id != 0L ? TaovHeBlast.VLS_POWER : power;
 		if (!WeaponDestruction.beginTerminal(source, at, blast)) {
+			// beginTerminal logs its own reason; this line adds the arming facts of the round.
+			FleetBurstDiag.navalRefused(source, at != null ? at : hit, "terminal_refused");
 			return;
 		}
-		if (WeaponDestruction.withEntityDamage(level, source, at.x, at.y, at.z, blast)) {
+		FleetBurstDiag.navalDetonated(source, at, blast, air.id);
+		if (!WeaponDestruction.withEntityDamage(level, source, at.x, at.y, at.z, blast)) {
+			FleetBurstDiag.navalRefused(source, at, "entity_damage_refused");
+		} else {
 			if (source instanceof NavalMineEntity) {
 				var pos = net.minecraft.core.BlockPos.containing(at);
 				boolean water = source.isInWater() || (level.hasChunkAt(pos)
@@ -47,12 +53,14 @@ public final class NavalWarhead {
 			boolean discarded = false;
 			double vs = 0.0;
 			double eff = 0.0;
-			if (air.id != 0L && AiCombatMass.isTaovAi(air.id)) {
-				AiCombatMass.onPercent(level, at.x, at.y, at.z, source, air.id, AIR_KILL);
+			// AH-1: the nearest airframe ship may be a flap / rotor sub-ship; the kill goes to its AI manager's ship.
+			long aiId = air.id == 0L ? 0L : AiCombatMass.canonical(level, air.id);
+			if (aiId != 0L && AiCombatMass.isTaovAi(aiId)) {
+				AiCombatMass.onPercent(level, at.x, at.y, at.z, source, aiId, AIR_KILL);
 				vs = VsPhysics.mass(air.ship);
-				eff = AiCombatMass.effectiveMass(air.id, vs);
-				AiCombatMass.sinkNow(level, air.id, vs);
-				discarded = AiCombatMass.discardAi(level, air.id);
+				eff = AiCombatMass.effectiveMass(aiId, vs);
+				AiCombatMass.sinkNow(level, aiId, vs);
+				discarded = AiCombatMass.discardAi(level, aiId);
 			} else {
 				double reach = Math.max(12.0, blast * 2.0);
 				for (Object ship : WeaponDestructionService.shipCandidates(level, new AABB(at, at).inflate(reach))) {

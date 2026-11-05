@@ -1,0 +1,74 @@
+{
+  "pair": {
+    "levels": 1,
+    "bombs_per_level": 2,
+    "capacity": 2,
+    "loaded_bounds_blocks": [
+      1.82,
+      0.6558667927199396,
+      2.0
+    ],
+    "structure_stays_inside_bounds": true,
+    "sampled_poses": 97,
+    "upper_sweeps_clear_retracted_lower_racks": true,
+    "payloads_do_not_follow_retraction": true,
+    "wall_mount_pitch_blocks": 0.6666666666666666,
+    "arms_attach_to_wall_plates": true,
+    "reserved_bounds_blocks": [
+      2,
+      0.6666666666666666,
+      2
+    ],
+    "loaded_y_range_blocks": [
+      0.004133207280060364,
+      0.66
+    ],
+    "loaded_upper_payloads_clear_lower_mounts": true,
+    "mount_planes_z": [
+      -1,
+      1
+    ],
+    "no_perimeter_frame": true,
+    "payload_scale": 0.5,
+    "minecraft_tested": false
+  },
+  "six": {
+    "levels": 3,
+    "bombs_per_level": 2,
+    "capacity": 6,
+    "loaded_bounds_blocks": [
+      1.82,
+      1.9892001052199395,
+      2.0
+    ],
+    "structure_stays_inside_bounds": true,
+    "sampled_poses": 97,
+    "upper_sweeps_clear_retracted_lower_racks": true,
+    "payloads_do_not_follow_retraction": true,
+    "wall_mount_pitch_blocks": 0.6666666666666666,
+    "arms_attach_to_wall_plates": true,
+    "reserved_bounds_blocks": [
+      2,
+      2.0,
+      2
+    ],
+    "loaded_y_range_blocks": [
+      0.004133207280060364,
+      1.9933333125
+    ],
+    "loaded_upper_payloads_clear_lower_mounts": true,
+    "mount_planes_z": [
+      -1,
+      1
+    ],
+    "no_perimeter_frame": true,
+    "payload_scale": 0.5,
+    "minecraft_tested": false
+  },
+  "files": {
+    "compact_pair_empty.bbmodel": "1d718758ce19be6e7d33353c62a852f81df59117d64c68fffe6cf55f99b105bd",
+    "compact_pair_loaded.bbmodel": "1187d21ca573da7b6f73e19e607c43eeb60de11f1b72edd31db803094a919e92",
+    "compact_six_empty.bbmodel": "e2cd079a28d180f98687bc289cdc9eb7faf431990fd48945485f5b283dfcd0ae",
+    "compact_six_loaded.bbmodel": "14862a3c5d7f7c510d32c3148e29b7cd18eff7807610565235721b316b05cfbf"
+  }
+}

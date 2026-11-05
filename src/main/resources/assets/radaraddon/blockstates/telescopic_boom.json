@@ -1,0 +1,56 @@
+{
+  "variants": {
+    "facing=up,tip=false": {
+      "model": "radaraddon:block/telescopic_boom"
+    },
+    "facing=up,tip=true": {
+      "model": "radaraddon:block/telescopic_boom_tip"
+    },
+    "facing=down,tip=false": {
+      "model": "radaraddon:block/telescopic_boom",
+      "x": 180
+    },
+    "facing=down,tip=true": {
+      "model": "radaraddon:block/telescopic_boom_tip",
+      "x": 180
+    },
+    "facing=north,tip=false": {
+      "model": "radaraddon:block/telescopic_boom",
+      "x": 90
+    },
+    "facing=north,tip=true": {
+      "model": "radaraddon:block/telescopic_boom_tip",
+      "x": 90
+    },
+    "facing=south,tip=false": {
+      "model": "radaraddon:block/telescopic_boom",
+      "x": 90,
+      "y": 180
+    },
+    "facing=south,tip=true": {
+      "model": "radaraddon:block/telescopic_boom_tip",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east,tip=false": {
+      "model": "radaraddon:block/telescopic_boom",
+      "x": 90,
+      "y": 90
+    },
+    "facing=east,tip=true": {
+      "model": "radaraddon:block/telescopic_boom_tip",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west,tip=false": {
+      "model": "radaraddon:block/telescopic_boom",
+      "x": 90,
+      "y": 270
+    },
+    "facing=west,tip=true": {
+      "model": "radaraddon:block/telescopic_boom_tip",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

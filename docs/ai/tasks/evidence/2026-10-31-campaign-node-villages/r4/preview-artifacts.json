@@ -1,0 +1,82 @@
+{
+  "tools/ai/export_campaign_node_demo.py": {
+    "bytes": 18487,
+    "sha256": "fcdf322b9a20f069ff1666cb64d8e700aea811f6dcc6a65c871a9ce96eb67194"
+  },
+  "art/campaign_nodes/README.md": {
+    "bytes": 5731,
+    "sha256": "a86d1be3a528ed15668bfffc2b95f45b54a2733a33b18fdcb389344b9b5455e2"
+  },
+  "art/campaign_nodes/preview/index.html": {
+    "bytes": 2275,
+    "sha256": "64233634183d776d85b4a153897c031b7cd170835e2bb333aae0d0b4bb0f689b"
+  },
+  "art/campaign_nodes/preview/viewer.js": {
+    "bytes": 27634,
+    "sha256": "adbe857da7a9ad6d4ffc9c0e52366c1a47a047124af83cf077ecaf65bee0d74e"
+  },
+  "art/campaign_nodes/preview/capture.cjs": {
+    "bytes": 3737,
+    "sha256": "be556d5ae33b72caf0ab2d49e84a6eeb842be687e34f2791d5e1f6fd8709e788"
+  },
+  "art/campaign_nodes/preview/video.cjs": {
+    "bytes": 2490,
+    "sha256": "8684d0f57cb40f79f58f074a58a7d4ce1779e77d04b283c884cbc2fbd0936f79"
+  },
+  "art/campaign_nodes/preview/source_hashes.cjs": {
+    "bytes": 3504,
+    "sha256": "c1f44df86ed40a38ba132743fbe122f5b311a2f73af771ec5b60ad8ea6fcf5d0"
+  },
+  "art/campaign_nodes/preview/layouts.json": {
+    "bytes": 313137,
+    "sha256": "ee02a5e47944f5b033dcb8058740baac514072e1dcc8572be6741e66508c051a"
+  },
+  "art/campaign_nodes/preview/validation.json": {
+    "bytes": 69289,
+    "sha256": "1e0338544ddd0c0e1a9d883cab751bec9c014ec10752781e4cb748b5c449efbc"
+  },
+  "art/campaign_nodes/preview/pac_0.png": {
+    "bytes": 1856750,
+    "sha256": "0838e34342967ad3164e6899a3b1583212ee924a8f3b4f46dddfacb96a95255b"
+  },
+  "art/campaign_nodes/preview/depot_0.png": {
+    "bytes": 1928978,
+    "sha256": "7a87fa21c246f535f8fcfab4754a35c5af0c3c8e70b96a431e0641b1d6ceeed8"
+  },
+  "art/campaign_nodes/preview/depot_1.png": {
+    "bytes": 1824944,
+    "sha256": "3c052f607510049e45fcb47aaf7c71103918d022c7f367f108f7e64386281b43"
+  },
+  "art/campaign_nodes/preview/strike_0.png": {
+    "bytes": 1839147,
+    "sha256": "bd350e766023650d7ac21d898cfbac67f2028026dc49157403e5e568438f568e"
+  },
+  "art/campaign_nodes/preview/radar_0.png": {
+    "bytes": 2459103,
+    "sha256": "d868837c0be6edad73dfa61131b11ae0cb30e6b91e2d9cf589b67e58bff079fb"
+  },
+  "art/campaign_nodes/preview/coastal_0.png": {
+    "bytes": 1771149,
+    "sha256": "ae01cb713842384db8cb90fe91d31a049d70d993f63fd46fa92b74429faa7d25"
+  },
+  "art/campaign_nodes/preview/depot_street.png": {
+    "bytes": 1171001,
+    "sha256": "21bd15f9b97d1762e65f1b4e3abd7caab1e574ec52c33bfa673d376b794f8d50"
+  },
+  "art/campaign_nodes/preview/depot_variant_detail.png": {
+    "bytes": 1245926,
+    "sha256": "b6b030585457225ae719fe65da845471a4570c4362643c5f038cc03e8d4575d0"
+  },
+  "art/campaign_nodes/preview/pac_context.png": {
+    "bytes": 1163701,
+    "sha256": "00ce73e3631151ebe5485b07b3b97b2cd77e1722380f87ef5f752fa71e5ea11b"
+  },
+  "art/campaign_nodes/preview/fortification_close.png": {
+    "bytes": 2326333,
+    "sha256": "d09788f832bd0b1dab9e116f711d01c23a5f628de85591c0cf4918ccac4dbc89"
+  },
+  "art/campaign_nodes/preview/tour.mp4": {
+    "bytes": 8211007,
+    "sha256": "8008c58b191d16e40ed51cea4a166236f2afbccad12d69747eafd660bf34fc59"
+  }
+}

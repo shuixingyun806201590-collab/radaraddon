@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """WP-1 P3 每船批量视觉同步（S2C）离线验收（无 Minecraft / 无 VS）。
 
-1. 源码契约：协议 5 / id 3 S2C；syncVisuals 判定与阈值、SYNC_MIN_TICKS、SYNC_HEARTBEAT_TICKS、变速箱 / 液气阈值一字未改；
+1. 源码契约：协议 6（WD-1 起；WP-1 时 5）/ id 3 S2C；syncVisuals 判定与阈值、SYNC_MIN_TICKS、SYNC_HEARTBEAT_TICKS、变速箱 / 液气阈值一字未改；
    高频调用点（syncVisuals + 变速箱 + 液气）全部走 queueVisualSync，事件类 sendData 一条没动；客户端赋值与 NBT 路径共用一个方法；
    批在服务端 tick END 按区块分包、停服清空；新类顶层、编解码纯 Java。
 2. WheelVisualsCodec 往返单测（纯 Java，javac + java）：量化误差 < 各同步阈值的 1/10、越界饱和、非有限值、> 256 条拒绝、截断拒绝。
@@ -319,7 +319,8 @@ def contracts(root, verbose):
     codec = read(root, "network/WheelVisualsCodec.java")
     entry = read(root, "network/WheelVisualEntry.java")
     client = read(root, "client/WheelVisualsClient.java")
-    check('PROTOCOL = "5"' in net and "协议 5" in net, "履带通道协议 5 且注释记了一行")
+    # WD-1 修理包语义扩到车轮 → 协议 6（只改协议值）
+    check('PROTOCOL = "6"' in net and "协议 6" in net, "履带通道协议 6 且注释记了一行")
     check("registerMessage(3, WheelVisualsPacket.class, WheelVisualsPacket::encode, WheelVisualsPacket::decode" in net
           and "NetworkDirection.PLAY_TO_CLIENT" in net and "registerMessage(2, TrackRepairPacket.class" in net
           and net.count("registerMessage(") == 2 and net.count("NetworkDirection.PLAY_TO_SERVER") == 1
@@ -354,9 +355,10 @@ def contracts(root, verbose):
     kept_track = [n for n in code_lines(track, "sendData()") if n not in range(*span(track, "protected void queueVisualSync()"))]
     if verbose:
         print(f"  仍用 sendData 的事件类调用点：WheelBlockEntityBase {kept_base}；TrackBlockEntity {kept_track}")
-    # 事件类调用点：基类 5（不在船上的收放 120 / 加长 120+265、弹射器状态 232、右键加长 / 加速度 493 / 508）、履带 17（卡初稿 16 个位置里 573-575 是两行）
-    check(len(kept_base) == 5 and len(kept_track) == 17,
-          f"事件类 sendData 调用点没动：WheelBlockEntityBase {len(kept_base)} 处（原 5）、TrackBlockEntity {len(kept_track)} 处（原 17，不含登记 / 展开断带退路）")
+    # 事件类调用点：基类 5（不在船上的收放 120 / 加长 120+265、弹射器状态 232、右键加长 / 加速度 493 / 508）、履带 17（卡初稿 16 个位置里 573-575 是两行）；
+    # WD-1 基类加 2 处车轮损伤事件（damageChanged 中弹 / 修好 / 指令 693、repairTick 修理进度 737）→ 基类 7，履带 17 不动
+    check(len(kept_base) == 7 and len(kept_track) == 17,
+          f"事件类 sendData 调用点没动：WheelBlockEntityBase {len(kept_base)} 处（原 5 + WD-1 损伤 2）、TrackBlockEntity {len(kept_track)} 处（原 17，不含登记 / 展开断带退路）")
 
     rd = method(base, "protected void read(CompoundTag tag, boolean clientPacket)")
     ap = method(base, "public final void applyVisualEntry(")

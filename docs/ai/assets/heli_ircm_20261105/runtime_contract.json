@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "art_commit": "9f60861866fe1b8846483e49c34fb0a8262ce726",
+  "art_revision": "R4",
+  "source_sha256": {
+    "heli_ircm.glb": "8d4ca3c40bd4e6a4d9494585ca250fb6c4148683a15155ef676ac5971c4e2102",
+    "heli_ircm.png": "95dd6cb940054bb2a07b4eefb80db3b225103a115abac9a7f32c4311edb56dbd",
+    "heli_ircm_lateral.glb": "14c69fc2da713adfa786b7f22c80d9fa8e653631e23e2c2e2b807b687e82adb5",
+    "heli_ircm_lateral.png": "3ca9c3154c0ba749b43662926cd9df4e6d967cc6ac940f7e2f8e8ed8d5eb0ce7",
+    "heli_ircm_lateral_right.glb": "a34300fe2bff9b3e777e16fbb825fddf294ccd572b411dd0bb8e2d4cf24c3e96"
+  },
+  "frame": "+Y up; -Z front; one GLB unit per block",
+  "sam_coordinates": "authored world vertices and absolute pivots; no axis conversion",
+  "uv": "source UV unchanged; top-left origin; Forge OBJ flip_v=false",
+  "pose": "static authored rest pose; no imported animation tracks",
+  "variants": {
+    "heli_ircm_pod": {
+      "source": "heli_ircm.glb",
+      "source_texture": "heli_ircm.png",
+      "sam_model": "sam_models/heli_ircm_pod.json",
+      "texture": "textures/sam/heli_ircm_pod.png",
+      "world_offset": [
+        0.5,
+        0.27,
+        0.5
+      ],
+      "geometry": {
+        "triangles": 548,
+        "nodes": 5,
+        "bounds": [
+          [
+            -0.268999994,
+            -0.240537109,
+            -0.959999979
+          ],
+          [
+            0.268999994,
+            0.729999997,
+            0.959999979
+          ]
+        ],
+        "pivots": {
+          "pod_fixed": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mount_eye_1": [
+            0.0,
+            0.61,
+            -0.28
+          ],
+          "mount_eye_2": [
+            0.0,
+            0.61,
+            0.28
+          ],
+          "head_yaw": [
+            0.0,
+            0.19,
+            -0.52
+          ],
+          "head_pitch": [
+            0.0,
+            -0.065,
+            -0.52
+          ]
+        }
+      }
+    },
+    "heli_ircm_wingtip_left": {
+      "source": "heli_ircm_lateral.glb",
+      "source_texture": "heli_ircm_lateral.png",
+      "sam_model": "sam_models/heli_ircm_wingtip_left.json",
+      "texture": "textures/sam/heli_ircm_wingtip_left.png",
+      "world_offset": [
+        0.5,
+        0.3,
+        0.5
+      ],
+      "geometry": {
+        "triangles": 320,
+        "nodes": 2,
+        "bounds": [
+          [
+            -0.354000002,
+            -0.079999998,
+            -1.317999959
+          ],
+          [
+            0.50999999,
+            0.479999989,
+            1.297999978
+          ]
+        ],
+        "pivots": {
+          "wingtip_assembly": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wingtip_fixed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "obj": {
+        "path": "models/block/heli_ircm_wingtip_left.obj",
+        "vertex_offset": [
+          0.5,
+          0.3,
+          0.5
+        ],
+        "flip_v": false,
+        "material_texture": "radaraddon:sam/heli_ircm_wingtip_left"
+      }
+    },
+    "heli_ircm_wingtip_right": {
+      "source": "heli_ircm_lateral_right.glb",
+      "source_texture": "heli_ircm_lateral.png",
+      "sam_model": "sam_models/heli_ircm_wingtip_right.json",
+      "texture": "textures/sam/heli_ircm_wingtip_right.png",
+      "world_offset": [
+        0.5,
+        0.3,
+        0.5
+      ],
+      "geometry": {
+        "triangles": 320,
+        "nodes": 2,
+        "bounds": [
+          [
+            -0.50999999,
+            -0.079999998,
+            -1.317999959
+          ],
+          [
+            0.354000002,
+            0.479999989,
+            1.297999978
+          ]
+        ],
+        "pivots": {
+          "wingtip_assembly": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wingtip_fixed": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "obj": {
+        "path": "models/block/heli_ircm_wingtip_right.obj",
+        "vertex_offset": [
+          0.5,
+          0.3,
+          0.5
+        ],
+        "flip_v": false,
+        "material_texture": "radaraddon:sam/heli_ircm_wingtip_right"
+      }
+    }
+  },
+  "segments": {
+    "heli_ircm_pod_body": {
+      "split_origin": [
+        0,
+        0,
+        0
+      ],
+      "geometry": {
+        "triangles": 244,
+        "nodes": 3,
+        "bounds": [
+          [
+            -0.268999994,
+            0.180000007,
+            -0.959999979
+          ],
+          [
+            0.268999994,
+            0.729999997,
+            0.959999979
+          ]
+        ],
+        "pivots": {
+          "pod_fixed": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mount_eye_1": [
+            0.0,
+            0.61,
+            -0.28
+          ],
+          "mount_eye_2": [
+            0.0,
+            0.61,
+            0.28
+          ]
+        }
+      }
+    },
+    "heli_ircm_pod_head_yaw": {
+      "split_origin": [
+        0.0,
+        0.19,
+        -0.52
+      ],
+      "geometry": {
+        "triangles": 120,
+        "nodes": 1,
+        "bounds": [
+          [
+            -0.254999995,
+            -0.312000006,
+            -0.140000001
+          ],
+          [
+            0.254999995,
+            0.02,
+            0.140000001
+          ]
+        ],
+        "pivots": {
+          "head_yaw": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "heli_ircm_pod_head_pitch": {
+      "split_origin": [
+        0.0,
+        -0.065,
+        -0.52
+      ],
+      "geometry": {
+        "triangles": 184,
+        "nodes": 1,
+        "bounds": [
+          [
+            -0.172000006,
+            -0.175537109,
+            -0.224999994
+          ],
+          [
+            0.172000006,
+            0.175537109,
+            0.175537109
+          ]
+        ],
+        "pivots": {
+          "head_pitch": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    }
+  },
+  "head_hierarchy": {
+    "parent": "head_yaw",
+    "child": "head_pitch",
+    "yaw_origin": [
+      0.0,
+      0.19,
+      -0.52
+    ],
+    "pitch_origin": [
+      0.0,
+      -0.065,
+      -0.52
+    ],
+    "pitch_from_yaw": [
+      0.0,
+      -0.255,
+      0.0
+    ]
+  },
+  "generated_files": [
+    "src/main/resources/assets/radaraddon/models/block/heli_ircm_wingtip_left.mtl",
+    "src/main/resources/assets/radaraddon/models/block/heli_ircm_wingtip_left.obj",
+    "src/main/resources/assets/radaraddon/models/block/heli_ircm_wingtip_right.mtl",
+    "src/main/resources/assets/radaraddon/models/block/heli_ircm_wingtip_right.obj",
+    "src/main/resources/assets/radaraddon/sam_models/heli_ircm_pod.json",
+    "src/main/resources/assets/radaraddon/sam_models/heli_ircm_pod_body.json",
+    "src/main/resources/assets/radaraddon/sam_models/heli_ircm_pod_head_pitch.json",
+    "src/main/resources/assets/radaraddon/sam_models/heli_ircm_pod_head_yaw.json",
+    "src/main/resources/assets/radaraddon/sam_models/heli_ircm_wingtip_left.json",
+    "src/main/resources/assets/radaraddon/sam_models/heli_ircm_wingtip_right.json",
+    "src/main/resources/assets/radaraddon/textures/sam/heli_ircm_pod.png",
+    "src/main/resources/assets/radaraddon/textures/sam/heli_ircm_pod_body.png",
+    "src/main/resources/assets/radaraddon/textures/sam/heli_ircm_pod_head_pitch.png",
+    "src/main/resources/assets/radaraddon/textures/sam/heli_ircm_pod_head_yaw.png",
+    "src/main/resources/assets/radaraddon/textures/sam/heli_ircm_wingtip_left.png",
+    "src/main/resources/assets/radaraddon/textures/sam/heli_ircm_wingtip_right.png"
+  ]
+}

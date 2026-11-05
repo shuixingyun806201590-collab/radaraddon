@@ -92,6 +92,7 @@ public final class CrtPhosphor {
             scratchT = new float[n];
         }
         float[] in = scratchI;
+        int[] px = c.raw(); // ABGR；最大通道与通道顺序无关
         // 强度只取决于最大通道 0..255 → 查表
         int bgMax = Math.max((bgRgb >> 16) & 255, Math.max((bgRgb >> 8) & 255, bgRgb & 255));
         float span = Math.max(1f, 255f - bgMax);
@@ -101,52 +102,79 @@ public final class CrtPhosphor {
             float v = (m - bgMax) / span;
             lut[m] = v <= 0f ? 0f : Math.min(peak, v * gain);
         }
-        for (int y = 0; y < h; y++) {
-            int row = y * w;
-            for (int x = 0; x < w; x++) {
-                int p = c.get(x, y);
-                int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
-                in[row + x] = lut[r > g ? (r > b ? r : b) : (g > b ? g : b)];
-            }
+        for (int i = 0; i < n; i++) {
+            int p = px[i];
+            int r = p & 255, g = (p >> 8) & 255, b = (p >> 16) & 255;
+            in[i] = lut[r > g ? (r > b ? r : b) : (g > b ? g : b)];
         }
         boolean glow = bloom > 0 && lod == PpiDetail.HIGH;
         if (glow) boxBlur(in, scratchT, scratchG, w, h, bloom);
         float br = (bgRgb >> 16) & 255, bg = (bgRgb >> 8) & 255, bb = bgRgb & 255;
         float pr = (phosphorRgb >> 16) & 255, pg = (phosphorRgb >> 8) & 255, pb = phosphorRgb & 255;
         float wr = 255f - pr, wg = 255f - pg, wb = 255f - pb;
-        // 玻璃：左上柔光，只在它的外接方框里算
-        boolean doGlass = glass > 0f && lod != PpiDetail.LOW;
-        float half = Math.min(w, h) * 0.5f;
-        float gx = w * 0.5f - half * 0.45f, gy = h * 0.5f - half * 0.5f, gr = half * 0.6f;
-        int gx0 = doGlass ? Math.max(0, (int) (gx - gr)) : 0, gx1 = doGlass ? Math.min(w - 1, (int) (gx + gr) + 1) : -1;
-        int gy0 = doGlass ? Math.max(0, (int) (gy - gr)) : 0, gy1 = doGlass ? Math.min(h - 1, (int) (gy + gr) + 1) : -1;
-        float invGr = 1f / Math.max(1f, gr), gk = glass * 255f;
+        // 玻璃：左上柔光，只与画布尺寸有关 → 按尺寸缓存的逐像素加亮表（0 = 不加）
+        float[] gl = glass > 0f && lod != PpiDetail.LOW ? glassMap(w, h) : null;
         float[] glowBuf = scratchG;
         for (int y = 0; y < h; y++) {
             int row = y * w;
             float sl = (y & 1) == 1 ? 1f - scanline : 1f;
-            boolean glassRow = y >= gy0 && y <= gy1;
+            // 没信号、没泛光、不在玻璃光斑里的像素 = 本行底色（与下面完整公式 e = hot = k = 0 时逐位相同）；屏上大半是这种
+            int rowBg = 0xFF000000 | (clamp255(bb * sl) << 16) | (clamp255(bg * sl) << 8) | clamp255(br * sl);
             for (int x = 0; x < w; x++) {
-                float v = in[row + x];
-                float e = glow ? v + glowBuf[row + x] * 0.5f : v;
+                int i = row + x;
+                float v = in[i];
+                float k = gl == null ? 0f : gl[i];
+                if (v == 0f && k == 0f && (!glow || glowBuf[i] == 0f)) {
+                    px[i] = rowBg;
+                    continue;
+                }
+                float e = glow ? v + glowBuf[i] * 0.5f : v;
                 float hot = v > 0.75f ? (v - 0.75f) * 0.25f : 0f;
                 float r = (br + e * pr + hot * wr) * sl;
                 float g = (bg + e * pg + hot * wg) * sl;
                 float b = (bb + e * pb + hot * wb) * sl;
-                if (glassRow && x >= gx0 && x <= gx1) {
-                    float dx = x - gx, dy = y - gy;
-                    float d2 = (dx * dx + dy * dy) * invGr * invGr;
-                    if (d2 < 1f) {
-                        float d = (float) Math.sqrt(d2);
-                        float k = (1f - d) * (1f - d) * gk;
-                        r += k;
-                        g += k;
-                        b += k;
-                    }
+                if (k > 0f) {
+                    r += k;
+                    g += k;
+                    b += k;
                 }
-                c.set(x, y, 0xFF000000 | (clamp255(r) << 16) | (clamp255(g) << 8) | clamp255(b));
+                px[row + x] = 0xFF000000 | (clamp255(b) << 16) | (clamp255(g) << 8) | clamp255(r);
             }
         }
+        c.markDirty();
+    }
+
+    /** 玻璃加亮表缓存（键 = 宽 × 高；同一荧光体参数固定），最多几种尺寸 */
+    private final java.util.LinkedHashMap<Long, float[]> glassMaps = new java.util.LinkedHashMap<>(8, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<Long, float[]> e) {
+            return size() > 8;
+        }
+    };
+
+    /** 左上柔光：圆心偏左上、半径 0.6 × 半边，(1 − d)² 衰减；只在外接方框里非 0（与原逐像素算法同式同序）。 */
+    private float[] glassMap(int w, int h) {
+        long key = ((long) w << 32) | h;
+        float[] m = glassMaps.get(key);
+        if (m != null) return m;
+        m = new float[w * h];
+        float half = Math.min(w, h) * 0.5f;
+        float gx = w * 0.5f - half * 0.45f, gy = h * 0.5f - half * 0.5f, gr = half * 0.6f;
+        int gx0 = Math.max(0, (int) (gx - gr)), gx1 = Math.min(w - 1, (int) (gx + gr) + 1);
+        int gy0 = Math.max(0, (int) (gy - gr)), gy1 = Math.min(h - 1, (int) (gy + gr) + 1);
+        float invGr = 1f / Math.max(1f, gr), gk = glass * 255f;
+        for (int y = gy0; y <= gy1; y++) {
+            for (int x = gx0; x <= gx1; x++) {
+                float dx = x - gx, dy = y - gy;
+                float d2 = (dx * dx + dy * dy) * invGr * invGr;
+                if (d2 < 1f) {
+                    float d = (float) Math.sqrt(d2);
+                    m[y * w + x] = (1f - d) * (1f - d) * gk;
+                }
+            }
+        }
+        glassMaps.put(key, m);
+        return m;
     }
 
     private static int clamp255(float v) {
@@ -165,13 +193,22 @@ public final class CrtPhosphor {
                 s += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
             }
         }
-        for (int x = 0; x < w; x++) {
-            float s = 0f;
-            for (int k = -r; k <= r; k++) s += tmp[Math.max(0, Math.min(h - 1, k)) * w + x];
-            for (int y = 0; y < h; y++) {
-                out[y * w + x] = s * inv;
-                s += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+        // 竖向：逐行推进每列的滑动和（同一列的加减顺序与逐列写法相同，结果逐位一致；按行访问，不跨行跳读）
+        float[] col = colScratch.length >= w ? colScratch : (colScratch = new float[w]);
+        java.util.Arrays.fill(col, 0, w, 0f);
+        for (int k = -r; k <= r; k++) {
+            int row = Math.max(0, Math.min(h - 1, k)) * w;
+            for (int x = 0; x < w; x++) col[x] += tmp[row + x];
+        }
+        for (int y = 0; y < h; y++) {
+            int row = y * w, add = Math.min(h - 1, y + r + 1) * w, sub = Math.max(0, y - r) * w;
+            for (int x = 0; x < w; x++) {
+                out[row + x] = col[x] * inv;
+                col[x] += tmp[add + x] - tmp[sub + x];
             }
         }
     }
+
+    /** 竖向模糊的列和（渲染线程独占） */
+    private static float[] colScratch = new float[0];
 }

@@ -196,6 +196,7 @@ REVIEWED = {
     'carrier/CarrierMocapStudio.java': 'mocap studio state, only CarrierMocapStudioRenderer (client) touches it',
     'munitions/big_cannon/NavalShellTrail.java': 'NavalShellTrailGate reflects into it on the client only; not preloaded',
     'wingman/LoyalWingmanEntity.java': 'PoseStack only on an @OnlyIn(Dist.CLIENT) method',
+    'crane/rig/CranePartEntity.java': 'PoseStack only on the @OnlyIn(Dist.CLIENT) applyLocalTransforms (RIG-0, as the wingman)',
 }
 
 

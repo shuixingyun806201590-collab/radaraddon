@@ -21,6 +21,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -40,6 +41,9 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * 睡着不动就不发。存盘：位姿 / 速度 / 角动量 / 睡没睡（{@code Body}）、种类（{@code Heavy} / {@code Idler}）、来自哪艘船（{@code Ship}）、
  * 哪一排（排尾格船坞坐标 {@code Row}）、哪一格（{@code Cell}）。落地声：本 tick 接近速度 ≥ {@link #IMPACT_SOUND} m/s 才放（弹几下的小磕碰不放），
  * 不冒白烟。画面复用履带模型的诱导轮 / 主动轮骨骼（{@code client.ThrownWheelRenderer}，不画轮轴：断轴留在车上）。
+ * <p>
+ * WD-1：汽车轮胎 / 起落架机轮被打飞（{@link #dropWheel}）也是这个实体（同一个注册 ID）：存盘 / 生成数据只新增 {@code Kind}（{@link WheelKind#id}；
+ * 旧实体没有 = 履带端轮原式），物理是通用圆柱碎块（{@link WheelDebris#WheelDebris(WheelKind)}），画面用那种轮子的模型只画一只轮子骨骼。
  */
 public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnData, GeoEntity {
 	private static final EntityDataAccessor<Float> QW = SynchedEntityData.defineId(ThrownWheelEntity.class, EntityDataSerializers.FLOAT);
@@ -52,6 +56,11 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 
 	private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 	private boolean heavy, idler;
+	/** WD-1 汽车轮胎 / 起落架机轮的种类（存盘 / 生成数据 {@code Kind}）；null = 履带端轮（旧实体）。 */
+	@Nullable
+	private WheelKind wheelKind;
+	/** WD-1 读到认不出的 {@code Kind}（不是能打飞的轮子）：下一 tick 记日志后移除，不拿履带端轮的形状去算。 */
+	private boolean badKind;
 	private long ship, rowKey, cellKey;
 	/** 服务端物理（客户端 null）。 */
 	@Nullable
@@ -149,7 +158,68 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 		return e;
 	}
 
-	public WheelKind kind() { return heavy ? WheelKind.TRACK_HEAVY : WheelKind.TRACK_LIGHT; }
+	/**
+	 * WD-1 服务端：汽车轮胎 / 起落架机轮 {@code be} 刚被打飞（{@code WheelBlockEntityBase.dropWheel}），在轮心世界位姿生成一只（每次打飞一只）；
+	 * 标准车轮（静态模型）/ 履带 / 不在活世界 → null（只有特效）。轮心 = 挂点沿船体向下伸出 加长 + 行程 − 压缩；本体 x = 轮轴（汽车轮胎朝外侧，
+	 * 起落架朝车头右侧）；初速 = 船上轮心的速度 + 沿来弹方向 3 m/s（不知道来弹 = 沿轮轴往外）+ 向上 2 m/s；自旋 = 轮速 / 半径（绕轮轴）。
+	 */
+	@Nullable
+	public static ThrownWheelEntity dropWheel(WheelBlockEntityBase be, @Nullable Vec3 shellVel) {
+		WheelKind kind = be.kind();
+		if (!(be.getLevel() instanceof ServerLevel level) || !VsPhysics.isLiveLevel(level) || !WheelDebris.supports(kind)) return null;
+		BlockState s = be.getBlockState();
+		if (!s.hasProperty(HorizontalDirectionalBlock.FACING)) return null;
+		Direction f = s.getValue(HorizontalDirectionalBlock.FACING);
+		Vec3 fwdS = new Vec3(f.getStepX(), 0, f.getStepZ()), upS = new Vec3(0, 1, 0);
+		Vec3 axleS = s.getBlock() instanceof CarTireBlock ? Vec3.atLowerCornerOf(CarTireBlock.outboard(s).getNormal()) : fwdS.cross(upS);
+		WheelVec a = be.anchorShip(kind, new WheelVec(fwdS.x, 0, fwdS.z));
+		Vec3 local = new Vec3(a.x, a.y - (be.extensionNow() + kind.travel - be.visComp), a.z);
+		Vec3 pos = local, ex = axleS, ey = upS, fw = fwdS, vel = Vec3.ZERO;
+		BlockPos p = be.getBlockPos();
+		Object sh = VsPhysics.shipAt(level, p);
+		if (sh != null) {
+			Vec3 w = VsPhysics.pointToWorld(sh, local, false), ax = VsPhysics.directionToWorld(sh, axleS, false),
+					b = VsPhysics.directionToWorld(sh, upS, false), c = VsPhysics.directionToWorld(sh, fwdS, false);
+			if (w != null && ax != null && b != null && c != null && ax.lengthSqr() > 1e-9 && b.lengthSqr() > 1e-9 && c.lengthSqr() > 1e-9) {
+				pos = w;
+				ex = ax.normalize();
+				ey = b.normalize();
+				fw = c.normalize();
+				vel = VsPhysics.pointVelocity(sh, w);
+			}
+		}
+		ey = ey.subtract(ex.scale(ey.dot(ex))).normalize();
+		fw = fw.subtract(ex.scale(fw.dot(ex))).subtract(ey.scale(fw.dot(ey))).normalize();
+		Vec3 ez = ex.cross(ey);
+		Vec3 dir = shellVel != null && shellVel.lengthSqr() > 1e-6 ? shellVel.normalize() : ex;
+		Vec3 v = vel.add(dir.scale(KNOCK_ALONG)).add(0.0, KNOCK_UP, 0.0);
+		Vec3 om = ey.cross(fw).scale(be.visRoll / kind.radius);
+		WheelDebris d = new WheelDebris(kind);
+		d.place(pos.x, pos.y, pos.z, WheelDebris.quat(new double[]{ex.x, ex.y, ex.z}, new double[]{ey.x, ey.y, ey.z}, new double[]{ez.x, ez.y, ez.z}),
+				new double[]{v.x, v.y, v.z}, new double[]{om.x, om.y, om.z}, -1.0);
+		ThrownWheelEntity e = new ThrownWheelEntity(RadarAddonMod.THROWN_WHEEL.get(), level);
+		e.wheelKind = kind;
+		e.body = d;
+		e.ship = VsPhysics.shipId(sh);
+		e.rowKey = e.cellKey = p.asLong();
+		e.setPos(pos.x, pos.y, pos.z);
+		e.syncPose();
+		level.addFreshEntity(e);
+		return e;
+	}
+
+	/** WD-1 打飞初速：沿来弹方向 / 向上 m/s（叠在船上那一点的速度上）。 */
+	public static final double KNOCK_ALONG = 3.0, KNOCK_UP = 2.0;
+
+	public WheelKind kind() { return wheelKind != null ? wheelKind : heavy ? WheelKind.TRACK_HEAVY : WheelKind.TRACK_LIGHT; }
+
+	/** WD-1 这只是汽车轮胎 / 起落架机轮（{@link #dropWheel}）；false = 履带端轮。 */
+	public boolean genericWheel() { return wheelKind != null; }
+
+	/** 物理碎块：WD-1 车轮 = 通用圆柱；履带端轮 = 诱导轮 / 主动轮形状。 */
+	private WheelDebris newBody() {
+		return wheelKind != null ? new WheelDebris(wheelKind) : new WheelDebris(kind(), idler);
+	}
 	/** 诱导轮（车头格）；false = 主动轮。 */
 	public boolean idler() { return idler; }
 	public long ship() { return ship; }
@@ -212,9 +282,14 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 			return;
 		}
 		if (!VsPhysics.isLiveLevel(level()) || !level().hasChunkAt(blockPosition())) return;
+		if (badKind) {
+			RadarAddonMod.LOGGER.warn("[radaraddon] thrown_wheel {} has an unknown Kind; removed", getUUID());
+			discard();
+			return;
+		}
 		if (body == null) {
 			// 读档读不出物理状态：在原地按默认朝向重新落地
-			body = new WheelDebris(kind(), idler);
+			body = newBody();
 			body.place(getX(), getY(), getZ(), new double[]{1, 0, 0, 0}, new double[3], new double[3], 1.0);
 		}
 		// 被别处挪了（/tp 等）：物理跟过去重新落地
@@ -286,10 +361,20 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 	@Override
 	public boolean shouldBeSaved() { return true; }
 
-	/** 实体位置 = 轮心：剔除框按轮心 ± 最大半径。 */
+	/** 实体位置 = 轮心：剔除框按轮心 ± 最大半径（WD-1 车轮 = 半径 + 0.3）。 */
 	@Override
 	public AABB getBoundingBoxForCulling() {
-		return new AABB(position(), position()).inflate(0.7);
+		return new AABB(position(), position()).inflate(wheelKind != null ? wheelKind.radius + 0.3 : 0.7);
+	}
+
+	/** WD-1 {@code Kind}：空 = 履带端轮；能打飞的轮子 = 那种；认不出 = 标坏（服务端下一 tick 移除）。 */
+	private void readKind(String id) {
+		wheelKind = null;
+		badKind = false;
+		if (id == null || id.isEmpty()) return;
+		WheelKind k = WheelKind.byId(id);
+		if (k.id.equals(id) && WheelDebris.supports(k)) wheelKind = k;
+		else badKind = true;
 	}
 
 	@Override
@@ -299,10 +384,13 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 		ship = tag.getLong("Ship");
 		rowKey = tag.getLong("Row");
 		cellKey = tag.getLong("Cell");
+		// WD-1 新键：旧实体没有 = 履带端轮
+		readKind(tag.contains("Kind") ? tag.getString("Kind") : "");
+		if (badKind) return;
 		ListTag list = tag.getList("Body", Tag.TAG_DOUBLE);
 		double[] d = new double[list.size()];
 		for (int i = 0; i < d.length; i++) d[i] = list.getDouble(i);
-		WheelDebris b = new WheelDebris(kind(), idler);
+		WheelDebris b = newBody();
 		body = b.load(d) ? b : null;
 		if (body != null) syncPose();
 	}
@@ -314,6 +402,7 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 		tag.putLong("Ship", ship);
 		tag.putLong("Row", rowKey);
 		tag.putLong("Cell", cellKey);
+		if (wheelKind != null) tag.putString("Kind", wheelKind.id);
 		if (body != null) {
 			ListTag list = new ListTag();
 			for (double v : body.save()) list.add(DoubleTag.valueOf(v));
@@ -326,7 +415,7 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 		return NetworkHooks.getEntitySpawningPacket(this);
 	}
 
-	/** 生成数据：重型、诱导轮 / 主动轮、此刻朝向（第一帧就对，不等同步数据）。 */
+	/** 生成数据：重型、诱导轮 / 主动轮、此刻朝向（第一帧就对，不等同步数据）；WD-1 末尾新增 {@code Kind}（空 = 履带端轮）。 */
 	@Override
 	public void writeSpawnData(FriendlyByteBuf buf) {
 		buf.writeBoolean(heavy);
@@ -335,6 +424,7 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 		buf.writeFloat(entityData.get(QX));
 		buf.writeFloat(entityData.get(QY));
 		buf.writeFloat(entityData.get(QZ));
+		buf.writeUtf(wheelKind == null ? "" : wheelKind.id);
 	}
 
 	@Override
@@ -343,6 +433,7 @@ public class ThrownWheelEntity extends Entity implements IEntityAdditionalSpawnD
 		idler = buf.readBoolean();
 		for (int i = 0; i < 4; i++) q[i] = qPrev[i] = qGoal[i] = buf.readFloat();
 		qSeen = true;
+		readKind(buf.isReadable() ? buf.readUtf() : "");
 	}
 
 	@Override

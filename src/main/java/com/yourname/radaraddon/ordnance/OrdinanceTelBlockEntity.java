@@ -62,6 +62,16 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 	private static final long NEST_SEND_GAP = 2L, NEST_RESYNC = 20L;
 	/** Client: a packet this far from the local servo angle is a real desync and is taken at once. */
 	private static final float CLIENT_RESNAP_DEG = 30.0F;
+	/**
+	 * KD-1 kinetic drive: game time until which the last aim command (seat, CC, controller, AI) holds a powered turret in
+	 * aim mode; after it the shaft turns the turret freely like a Create bearing. Synced in the client packet.
+	 */
+	private long aimUntil = Long.MIN_VALUE;
+	/** LIFT: client copy of the hooks' sling ropes and holders (CraneRopeOps.writeSync), for drawing. */
+	private net.minecraft.nbt.ListTag ropeSync = new net.minecraft.nbt.ListTag();
+
+	/** KD-1: angle resync period (ticks) while a shaft spins the turret freely. */
+	private static final long KINETIC_RESYNC = 40L;
 
 	public OrdinanceTelBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -118,14 +128,86 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 
 	public void setTargetAngle(float deg) {
 		this.targetAngle = clampToLimits(deg);
+		if (level != null) {
+			// an aim command: a powered turret follows it (at the shaft's speed) instead of turning freely
+			aimUntil = level.getGameTime() + KineticDriveMath.AIM_HOLD_TICKS;
+		}
 		setChanged();
 		sendData();
+	}
+
+	/**
+	 * KD-1 (user 11-03): a shaft into the back face (the bearing's input) drives this turret like a Create mechanical
+	 * bearing - the speed sets how fast, the direction which way, no power no movement, and it takes stress. Without one
+	 * it keeps its own servo (GUI target / seat / AI), as before. Same answer on both sides (block states only).
+	 */
+	public boolean kineticDrive() {
+		if (level == null) {
+			return false;
+		}
+		Direction back = facing().getOpposite();
+		BlockPos at = worldPosition.relative(back);
+		BlockState st = level.getBlockState(at);
+		return st.getBlock() instanceof com.simibubi.create.content.kinetics.base.IRotate r
+				&& r.hasShaftTowards(level, at, st, back.getOpposite());
+	}
+
+	/** LIFT: the hooks' sling ropes as last synced (client). */
+	public net.minecraft.nbt.ListTag ropeSync() {
+		return ropeSync;
+	}
+
+	/** A powered turret with a recent aim command follows the aim; otherwise the shaft turns it. */
+	public boolean kineticAiming() {
+		return level != null && level.getGameTime() <= aimUntil;
+	}
+
+	/** Shaft speed (RPM, 0 when overstressed or unpowered). */
+	public float shaftRpm() {
+		return getSpeed();
+	}
+
+	/** Create bearing stress (SU per RPM); only counts while a shaft drives it (KD-1). */
+	@Override
+	public float calculateStressApplied() {
+		this.lastStressApplied = KineticDriveMath.STRESS_IMPACT;
+		return KineticDriveMath.STRESS_IMPACT;
 	}
 
 	public void setSlewDegPerSec(float dps) {
 		this.slewDegPerSec = Mth.clamp(dps, MIN_SLEW_DPS, MAX_SLEW_DPS);
 		setChanged();
 		sendData();
+	}
+
+	/**
+	 * KD-1 turret drive block, turret channel (server, every tick the drive turns): turn like a shaft-driven bearing -
+	 * speed from the RPM, toward the limit the sign picks (an unlimited turret keeps going round), 0 holds. A turret with
+	 * its own shaft on the back follows that instead. Packets only when the command changes.
+	 */
+	public void driveTurret(float rpm) {
+		if (level == null || level.isClientSide() || !running || kineticDrive()) {
+			return;
+		}
+		int dir = KineticDriveMath.direction(rpm);
+		if (dir == 0) {
+			setTargetAngle(angle);
+			return;
+		}
+		float dps = Mth.clamp(KineticDriveMath.degPerSecond(rpm, MAX_SLEW_DPS), MIN_SLEW_DPS, MAX_SLEW_DPS);
+		boolean slewChanged = Math.abs(dps - slewDegPerSec) > 0.05F;
+		slewDegPerSec = dps;
+		float want;
+		if (isLimited()) {
+			want = dir > 0 ? maxAngle : minAngle;
+		} else {
+			// keep the target well ahead in the turning direction; renew it only when the turret catches up
+			float ahead = Mth.wrapDegrees(targetAngle - angle) * dir;
+			want = ahead > 60.0F ? targetAngle : Mth.wrapDegrees(angle + dir * 150.0F);
+		}
+		if (slewChanged || Math.abs(Mth.wrapDegrees(want - targetAngle)) > 1.0E-3F) {
+			setTargetAngle(want);
+		}
 	}
 
 	public void plantTarget(double v) {
@@ -291,11 +373,21 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 
 	@Override
 	public void onSpeedChanged(float previousSpeed) {
+		// not the bearing's own handler: that one schedules assemble / disassemble on every speed change
 		setChanged();
+		sequencedAngleLimit = -1;
+		if (sequenceContext != null && sequenceContext.instruction()
+				== com.simibubi.create.content.kinetics.transmission.sequencer.SequencerInstructions.TURN_ANGLE) {
+			// KD-1: a sequenced gearshift's "turn by angle" step works like on a Create bearing
+			sequencedAngleLimit = sequenceContext.getEffectiveValue(getTheoreticalSpeed());
+		}
 	}
 
 	@Override
 	public float getAngularSpeed() {
+		if (running && kineticDrive()) {
+			return kineticStep();
+		}
 		float step = servoStep();
 		// Both sides run the same clamped servo toward the synced target; Create's speed scale and clientAngleDiff
 		// pull made the client overshoot and hunt at the end of a slew (same fault as the radar antenna).
@@ -322,6 +414,12 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		if (!level.isClientSide() && running) {
 			OrdinanceTelGunner.tick(this);
 			syncNest(level.getGameTime());
+			com.yourname.radaraddon.crane.CraneRopeOps.tick(this);
+			com.yourname.radaraddon.crane.CraneLiftOps.tick(this);
+			if (getSpeed() != 0.0F && !kineticAiming() && level.getGameTime() % KINETIC_RESYNC == 0L && kineticDrive()) {
+				// KD-1 free spin: clients integrate the shaft speed; a periodic angle packet keeps them from drifting
+				sendData();
+			}
 		}
 		if (!level.isClientSide() && userAssemble) {
 			if (running) {
@@ -367,6 +465,8 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		compound.putFloat("TelPitchSign", pitchSign);
 		compound.putBoolean("TelRestReady", restPoseReady);
 		if (clientPacket) {
+			compound.putLong("TelAimUntil", aimUntil);
+			compound.put("TelHookRopes", com.yourname.radaraddon.crane.CraneRopeOps.writeSync(this));
 			compound.put("TelNestServos", OrdinanceTelNestOps.writeServos(this));
 		}
 		super.write(compound, clientPacket);
@@ -402,6 +502,13 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 		// the commanded pitch on every client packet and after every reload.
 		lastCmdYaw = fromCreateYaw(compound.getFloat(NBT_YAW));
 		lastCmdPitch = fromCreatePitch(compound.getFloat(NBT_PITCH));
+		if (clientPacket && compound.contains("TelHookRopes")) {
+			ropeSync = compound.getList("TelHookRopes", net.minecraft.nbt.Tag.TAG_COMPOUND);
+			com.yourname.radaraddon.crane.CraneRopeHolding.noteSync(getBlockPos(), ropeSync);
+		}
+		if (clientPacket && compound.contains("TelAimUntil")) {
+			aimUntil = compound.getLong("TelAimUntil");
+		}
 		if (clientPacket && compound.contains("TelNestServos")) {
 			OrdinanceTelNestOps.readServos(nestSync, compound.getList("TelNestServos", net.minecraft.nbt.Tag.TAG_COMPOUND));
 			nestSyncFresh = true;
@@ -448,6 +555,32 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 
 	public static float wrapLookPitch(float deg) {
 		return Mth.clamp(Mth.wrapDegrees(deg), -90.0F, 90.0F);
+	}
+
+	/**
+	 * KD-1, a shaft drives the turret. Aim mode (a command in the last AIM_HOLD_TICKS): toward the target at no more than
+	 * the shaft's bearing rate. Otherwise: turn at the shaft's rate like a Create bearing (client: Create's speed provider
+	 * and drift correction), stopping at the limits.
+	 */
+	private float kineticStep() {
+		float rpm = getSpeed();
+		boolean client = level != null && level.isClientSide();
+		if (kineticAiming()) {
+			float dest = clampToLimits(targetAngle);
+			float diff = isLimited() ? dest - angle : AngleHelper.getShortestAngleDiff(angle, dest);
+			float step = KineticDriveMath.aimStep(diff, rpm, MAX_SLEW_DPS);
+			if (client && Math.abs(clientAngleDiff) > CLIENT_RESNAP_DEG) {
+				step += clientAngleDiff;
+				clientAngleDiff = 0.0F;
+			}
+			return step;
+		}
+		float step = KineticDriveMath.freeStep(angle, rpm, minAngle, maxAngle, isLimited());
+		if (client) {
+			// free spin has no target to overshoot (TK-005 root cause 6 was the servo): Create's own bearing correction
+			step = step * com.simibubi.create.foundation.utility.ServerSpeedProvider.get() + clientAngleDiff / 3.0F;
+		}
+		return step;
 	}
 
 	private float servoStep() {
@@ -673,6 +806,12 @@ public class OrdinanceTelBlockEntity extends MechanicalBearingBlockEntity implem
 
 	@Override
 	public void attach(ControlledContraptionEntity contraption) {
+		// Nested levels carry this block as their controller position; while the root entity is not attached yet (client
+		// spawn order, chunk reload) Create's fallback would hand them here, and MechanicalBearingBlockEntity.attach
+		// would adopt the child (and drag it to the bearing anchor), locking the real root out for good.
+		if (OrdinanceTelNestOps.isNestedChild(contraption)) {
+			return;
+		}
 		if (movedContraption != null && movedContraption.isAlive() && contraption != movedContraption) {
 			return;
 		}

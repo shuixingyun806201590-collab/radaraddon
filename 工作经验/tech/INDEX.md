@@ -8,13 +8,13 @@
 |---|---|---|---|---|
 | [TK-001](TK-001-vs-shipyard-blast.md) | 打船不掉块 船坞坐标 2.8e7 爆心 外壳不破 copycat 炸弹 导弹 | destruction、bread 导弹、VsPhysics | 已缓解，实测待验 | 爆心用了船坞坐标；薄 copycat 外壳按碰撞盒算剂量；三轮 |
 
-- [TK-002](TK-002-fleet-guidance-altitude.md)：鱼叉/玛瑙/冥河/长钉雷达锁定后不转弯、不抬升；负闭合PN、分频hold、地形；代码/数值修复，实机待验。
+- [TK-002](TK-002-fleet-guidance-altitude.md)：鱼叉/玛瑙/冥河/长钉雷达锁定后不转弯、不抬升；负闭合PN、分频hold、地形；11-02 未加载区块爬升入海(FSL-1)；实机待验。
 
 - [TK-003](TK-003-mine-contact.md)：水雷不爆、投放擦船、深水无锚、滚轮定深；接触检测与锚泊武装门槛已修，全局失效根因待验。
 
 - [TK-004](TK-004-campaign-seated-player-position.md)：坐座椅时战役把玩家放到 3000 万格外（船坞坐标），PAC 不锁、节点不布置、AI 不来；`playerPos` 换算链+世界范围校验，实测待验。
 
-- [TK-005](TK-005-nested-contraption.md)：多级转台/嵌套 Create 结构（转台、以后的塔吊）；子转台客户端不转、异轴碰撞错位、拆装错位、读档丢参数、俯仰反号；源码+代数测试已过，实机待验。
+- [TK-005](TK-005-nested-contraption.md)：多级转台/嵌套 Create 结构（转台、以后的塔吊）；子转台客户端不转、异轴碰撞错位、拆装错位、读档丢参数、俯仰反号；伸缩臂平移级(PL-011)；源码+代数测试已过，实机待验。
 
 - [TK-006](TK-006-taov-ai-flight-control.md)：TAOV AI/飞控（池船体、AI_INFO 蓝图名、同队不打、接管与单位、虚空挂架 vs 实体、飞控律 wm/推力/抗重力、已纠正旧结论）；已按反编译核实，S0 持杆者已推。
 
@@ -36,4 +36,15 @@
 
 - [TK-010](TK-010-taov-tank-turret.md)：TAOV 坦克（结构炮塔 = CBC 炮座 + 左手 companion、谁也不自动装、`taov$assemble` 吞异常；池船 `repairAt`；ai_manager 出生记满血质量、0.75 线 6 s 回收；服务器卡顿履带过期弹跳）；源码 + 离线台架，实机待验。
 
+- [TK-011](TK-011-event-vehicles.md)：活动载具 VMod 服务器蓝图接法（makeFrom/placeAt 纯服务端反射、.vschem 存服务器）+ 超距 300 回收；待编译/实机验。
+- [TK-011b](TK-011-create-tracks.md)：用代码铺 Create / 气鸣铁道轨道（XO/ZO/PD/ND、`turn=true` 两端 + Bezier 双向连接、坡道规则、材质、车站 `TargetTrack`/`TargetDirection`、车挡在轨上一格）；读源码，游戏待验。
+
+- [TK-012](TK-012-city-terraform.md)：城镇改地形（首都机场的坡、造地、挡水；坡面取两包络平均；机场地进 `taken`、填过的水当陆地；沼泽先填浅水；CITY-24 首都广场、地标、半径 260；CITY-26 规划前整坡 1/3、先去窄坑、坎面砌石、岸砌石加栏杆）；离线台架与原版地形模拟全过，实机待验。
+
+- [TK-013](TK-013-cbc-cannons.md)：CBC 大炮怎么用（炮座组装位置与 `Connections`、`setYaw/setPitch`、仰角限位 大炮 60°/机关炮 90°、速射闩装填、机关炮弹匣与射速表、高射弹要装引信、近炸引信大仰角失效）；首都防空的两条路；反编译 5.8.2 通读。
+
 - [TK-ACM](TK-ACM-native-lifetime.md)：体素原生页租约/超时/重复关闭，源码回归通过，游戏待验。
+
+- [TK-012](TK-012-own-ship-guard.md)：本舰保护（出膛撞本舰 vs AABB+8 误取消）：本组船透明、引信不认本舰、爆炸取消仅 ≤2 格/60 tick（领先 4 落后 3 扫掠）、出膛按分离；TC-2 离线过，编译/实机待验。
+
+- [TK-013](TK-013-crane-flat-rig.md)：扁平吊机（吊机回转座 + 部件实体）：单 tick 源、伺服内堵转（不改目标）、拆回整台刚体转、起吊只换数据来源；RIG-0～5 已推，编译/实机待验。

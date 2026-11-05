@@ -34,6 +34,16 @@ public class NetChecks {
   req(back.shooters().get(1).target().equals(t1)&&back.shooters().get(0).key()==123456789L&&back.shooters().get(1).firing(),"shooters round trip");
   req(back.interceptors().equals(frame.interceptors())&&back.flashes().equals(frame.flashes())&&back.log().equals(frame.log()),"interceptors/flashes/log round trip");
   req(Arrays.equals(back.stats(),frame.stats())&&Arrays.equals(back.tally(),frame.tally())&&back.antennas().equals(frame.antennas())&&back.logSeq()==42,"stats/tally/antennas round trip");
+  // v2 hull plan round trip / truncation / bad shape
+  var hp=new EcsHullPlan(3,2,2f,-4f,-3f,1f,1f,0f,0f,1f,new byte[]{0,3,5,1,0,9});
+  byte[] hb0=enc(new Ecs2FramePacket(BlockPos.ZERO,frame.withHull(hp)));
+  req(Ecs2FramePacket.decode(new FriendlyByteBuf(hb0)).frame.hull().equals(hp),"hull plan round trip");
+  for(int i=b.length-1;i<hb0.length;i++)req(rejects(Arrays.copyOf(hb0,i),true),"truncated hull at "+i+" rejected");
+  byte[] hx=hb0.clone();hx[b.length-3]=(byte)49;req(rejects(hx,true),"hull cols above 48 rejected");
+  hx=hb0.clone();hx[b.length-2]=0;req(rejects(hx,true),"hull with zero rows rejected");
+  req(!back.hull().present(),"no hull = ground console");
+  byte[] vf=enc(new Ecs2FramePacket(BlockPos.ZERO,frame.withVsFlags(3)));req(Ecs2FramePacket.decode(new FriendlyByteBuf(vf)).frame.vsFlags()==3,"VS switch flags round trip");
+  byte[] vb=vf.clone();vb[vb.length-1]=4;req(rejects(vb,true),"unknown VS flag bit rejected");
   for(int i=0;i<b.length;i++)req(rejects(Arrays.copyOf(b,i),true),"truncated frame at "+i+" rejected");
   // doctrine length byte sits after the 8-byte position
   byte[] bad=b.clone();bad[8]=5;req(rejects(bad,true),"wrong doctrine length");
@@ -71,12 +81,12 @@ def channel_contract():
     # >= : ECS-2 needs its 366 bump; later tasks bump again (AR-1 went to 367 on the same main channel).
     assert pv >= 366, ("main protocol", pv)
     ecs2 = (root / "src/main/java/com/yourname/radaraddon/ecs2/Ecs2Network.java").read_text(encoding="utf-8")
-    assert 'VERSION = "1"' in ecs2 and '"ecs2"' in ecs2
+    assert 'VERSION = "2"' in ecs2 and '"ecs2"' in ecs2  # v2 = ECS-UI hull plan on the frame tail
     ids = re.findall(r"registerMessage\((\d+),", ecs2)
     assert ids == ["0", "1", "2"], ids
     mod = (root / "src/main/java/com/yourname/radaraddon/RadarAddonMod.java").read_text(encoding="utf-8")
     assert "ecs2.Ecs2Network.register()" in mod, "channel registered in common setup"
-    print(f"PASS channel contract: main messages {count(main)} (= {fx.OLD_REV}), main protocol {pv} (>= 366), ecs2 v1 ids 0..2")
+    print(f"PASS channel contract: main messages {count(main)} (= {fx.OLD_REV}), main protocol {pv} (>= 366), ecs2 v2 ids 0..2")
 
 
 if __name__ == "__main__":

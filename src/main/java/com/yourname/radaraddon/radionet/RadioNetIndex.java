@@ -29,7 +29,13 @@ public final class RadioNetIndex {
 
     public static void remove(Level level, BlockPos pos) {
         if (level == null || pos == null) return;
-        ConcurrentHashMap<Long, RadioStationSnap> m = BY_DIM.get(level.dimension());
+        remove(level.dimension(), pos);
+    }
+
+    /** 按维度键删（背负电台换维度 / 摘下时，人可能已不在那个维度）。 */
+    public static void remove(ResourceKey<Level> dim, BlockPos pos) {
+        if (dim == null || pos == null) return;
+        ConcurrentHashMap<Long, RadioStationSnap> m = BY_DIM.get(dim);
         if (m != null) m.remove(pos.asLong());
     }
 

@@ -89,7 +89,8 @@ public final class ConsolePartType {
             case "iff_panel": s.putFloat("Code", 0f); s.putBoolean("Down", false); s.putBoolean("Friend", false); s.putBoolean("Unknown", false); break;
             case "ant_panel":
                 s.putByte("Pos", (byte) 0); s.putByte("Count", (byte) 0); s.putByte("Btn", (byte) 0); s.putByte("Msg", (byte) 0);
-                s.putString("Name", ""); s.putString("Bound", ""); s.putBoolean("Remote", false); break;
+                s.putString("Name", ""); s.putString("Bound", ""); s.putBoolean("Remote", false);
+                s.putBoolean("Ctl", true); break; // 火控完全控制天线（IN ctl，不接线 = 控制）
             case "lit_button": s.putBoolean("Down", false); s.putBoolean("On", false); s.putByte("Color", (byte) 0); break;
             case "selector": s.putByte("Pos", (byte) 0); s.putByte("Count", (byte) 3); break;
             case "key_switch": s.putByte("Pos", (byte) 0); break;
@@ -391,6 +392,8 @@ public final class ConsolePartType {
                 return setBool(s, "On", value != 0f);
             case "buzzer":
                 return setBool(s, "On", value != 0f);
+            case "ant_panel":
+                return setBool(s, "Ctl", value != 0f);
             case "iff_panel":
                 if ("friend".equals(port)) return setBool(s, "Friend", value != 0f);
                 if ("unknown".equals(port)) return setBool(s, "Unknown", value != 0f);

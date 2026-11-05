@@ -53,9 +53,9 @@ public final class BombDropSafe {
     public static final int FUSE_DEFAULT = 40;
     public static final int FUSE_MAX = 100;
     /** Largest aircraft velocity a dropped bomb inherits, blocks/tick (500 m/s). */
-    public static final double RELEASE_SPEED_CAP = 25.0;
+    public static final double RELEASE_SPEED_CAP = com.yourname.radaraddon.munition.BombReleaseKinematics.SPEED_CAP;
 
-    private static final double EJECT_DOWN = 0.32;
+    private static final double EJECT_DOWN = com.yourname.radaraddon.munition.BombReleaseKinematics.EJECT_DOWN;
     private static final double VEL_EMA = 0.18;
     private static final float MAX_TURN_DEG = 5.0f;
     /** 高速：|v| 大时进一步限转角 */
@@ -248,7 +248,7 @@ public final class BombDropSafe {
 
         Vec3 shipBt = shipPointVelocityBlocksPerTick(level, rackPos, entity.position());
         Vec3 down = shipDown(level, rackPos);
-        entity.setDeltaMovement(shipBt.add(down.scale(EJECT_DOWN)).add(hang.scale(0.12)));
+        entity.setDeltaMovement(shipBt.add(down.scale(EJECT_DOWN)).add(hang.scale(com.yourname.radaraddon.munition.BombReleaseKinematics.HANG_PUSH)));
         entity.hasImpulse = true;
         entity.setNoGravity(false);
         nbt.putBoolean(BreadMissileVsSafety.NBT_INERTIA, true);
@@ -401,6 +401,11 @@ public final class BombDropSafe {
         double theta = Math.acos(dot) * t;
         Vec3 relative = b.subtract(a.scale(dot)).normalize();
         return a.scale(Math.cos(theta)).add(relative.scale(Math.sin(theta))).normalize();
+    }
+
+    /** The aircraft velocity finishDrop gives a bomb spawned at worldPoint from rackPos (blocks/tick, capped). NB-1 bombsight reads this. */
+    public static Vec3 releasePlatformVelocity(Level level, BlockPos rackPos, Vec3 worldPoint) {
+        return shipPointVelocityBlocksPerTick(level, rackPos, worldPoint);
     }
 
     private static Vec3 shipPointVelocityBlocksPerTick(Level level, BlockPos rackPos, Vec3 worldPoint) {

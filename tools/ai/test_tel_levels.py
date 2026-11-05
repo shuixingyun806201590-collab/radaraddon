@@ -34,7 +34,7 @@ def body(head):
 
 
 # 1. tree walk, bounded
-check("public static final int MAX_LEVELS = 5;" in OPS, "five levels")
+check("public static final int MAX_LEVELS = 7;" in OPS, "seven levels (five turret levels; BOOM-3: turret, luff, boom, head, hook, cargo)")
 tr = body("public static List<AbstractContraptionEntity> tree(@Nullable AbstractContraptionEntity top) {")
 check("if (level >= MAX_LEVELS) {" in tr and "ridingTel(child)" in tr and "levels.add(level + 1);" in tr, "tree is breadth-first, parents first, never past level 5")
 tick = body("public static void tick(OrdinanceTelBlockEntity tel) {")
@@ -57,7 +57,9 @@ check(sub.index("peelHost(live, world);") < sub.index("live.removeBlocksFromWorl
 check("if (level < MAX_LEVELS) {" in sub, "level 5 keeps its turret blocks as plain blocks")
 check("public final List<OrdinanceTelNestHub> nests" in NEST, "nested contraption remembers its hubs")
 ph = body("private static void peelHost(OrdinanceTelNestContraption c, Level world) {")
-check("peelInFront(c, hub);" in ph and "prepareCbc(c, world, hub);" in ph, "turrets and CBC mounts inside a level both peel")
+_pa = body("private static void peelAll(Contraption c, List<OrdinanceTelNestHub> nests, @Nullable Level world) {")
+check("peelAll(c, c.nests, world);" in ph and "peelInFront(c, hub);" in _pa and "prepareCbc(c, world, hub);" in _pa,
+      "turrets and CBC mounts inside a level both peel (shared peelAll, 11-03)")
 check('getDeclaredField("stabilizedSubContraptions")' in OPS and "rememberNest(oc, e.getUUID(), hub.localPos, hub.face);" in OPS,
       "every level records its riders' hubs (saved by Create, used for remount)")
 ana = body("public static boolean assembleNestAt(AbstractContraptionEntity parent, BlockPos localPos) {")

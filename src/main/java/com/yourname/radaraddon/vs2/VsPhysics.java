@@ -37,6 +37,12 @@ public final class VsPhysics {
    private VsPhysics() {
    }
 
+   /** Current VS seat or deck contact; unlike shipAt, this accepts entities in world coordinates. */
+   @Nullable
+   public static Object entityShip(net.minecraft.world.entity.Entity entity) {
+      return VsEntityShip.of(entity);
+   }
+
    @Nullable
    public static Object shipAt(Level level, BlockPos pos) {
       Object loaded = VS2ReflectionHelper.getLoadedShipManagingPos(level, pos);
@@ -65,6 +71,30 @@ public final class VsPhysics {
 
    public static double mass(@Nullable Object ship) {
       return VSCompat.getShipMass(ship);
+   }
+
+   private static final java.util.concurrent.atomic.AtomicBoolean INERTIA_MASS_WARNED = new java.util.concurrent.atomic.AtomicBoolean();
+
+   /**
+    * 船的真实质量 kg：VS 2.3 {@code ServerShip.getInertiaData().getMass()}。{@link #mass} 先走 {@code Ship.getMass()}——VS 2.3 没有这个方法，
+    * 恒回默认 100000（GV-9 {@code 07ba87c1} 同一处坑）；车轮应力按它分摊就永远按 100 t 算。读不到（不是 VS 船 / API 变了）→ {@link #mass}，
+    * 第一次记日志。服务端。
+    */
+   public static double inertiaMass(@Nullable Object ship) {
+      if (ship == null) return mass(null);
+      try {
+         Method gi = ReflectCache.publicMethod(ship.getClass(), "getInertiaData");
+         Object in = gi == null ? null : gi.invoke(ship);
+         Method gm = in == null ? null : ReflectCache.publicMethod(in.getClass(), "getMass");
+         if (gm == null && in != null) gm = ReflectCache.publicMethod(in.getClass(), "getShipMass");
+         Object m = gm == null ? null : gm.invoke(in);
+         if (m instanceof Number n && n.doubleValue() > 0 && Double.isFinite(n.doubleValue())) return n.doubleValue();
+      } catch (ReflectiveOperationException | RuntimeException e) {
+         if (INERTIA_MASS_WARNED.compareAndSet(false, true)) {
+            com.mojang.logging.LogUtils.getLogger().warn("[RadarWheel] inertia mass unreadable on {}: {}", ship.getClass().getName(), e.toString());
+         }
+      }
+      return mass(ship);
    }
 
    @Nullable
@@ -142,6 +172,16 @@ public final class VsPhysics {
    public static Level shipLevel(Level fallback, Object ship) {
       ServerLevel yard = ship == null ? null : VS2ReflectionHelper.getShipyardLevel(ship);
       return yard != null ? yard : fallback;
+   }
+   /** Centre-of-mass linear velocity (world, blocks/s); ZERO when unknown. */
+   public static Vec3 linearVelocity(@Nullable Object ship) {
+      Vec3 v = ship == null ? null : VS2ReflectionHelper.getShipVelocity(ship);
+      return v == null ? Vec3.ZERO : v;
+   }
+   /** Angular velocity (world, rad/s); ZERO when unknown. */
+   public static Vec3 angularVelocity(@Nullable Object ship) {
+      Vec3 w = ship == null ? null : VS2ReflectionHelper.getShipOmega(ship);
+      return w == null ? Vec3.ZERO : w;
    }
    public static Vec3 pointVelocity(Object ship, Vec3 worldPoint) {
       return ship == null ? Vec3.ZERO : VS2ReflectionHelper.getPointWorldVelocity(ship, worldPoint);

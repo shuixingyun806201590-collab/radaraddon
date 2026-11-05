@@ -34,6 +34,11 @@ public final class WheelTuning {
 	public static final double ROLLING = 0.015;
 	/** TR-4 履带甩掉后光负重轮在地上滚的滚阻系数（TR-5 R1 0.06 → 0.2：没有履带的负重轮压进地里犁着走，断带不该还跑得动）。 */
 	public static final double ROLLING_BARE = 0.2;
+	/**
+	 * CH-1 克里斯蒂悬挂履带断了 / 甩掉、负重轮直接驱动时的抓地（× 原抓地）：胶胎负重轮直接压地，比履带板咬地差（BT 坦克轮式行驶公路快、越野差）；
+	 * 驱动、刹车、侧向都按它。
+	 */
+	public static final double CHRISTIE_WHEEL_GRIP = 0.7;
 	/** TR-5 R1 主动轮坏 / 断带但履带还挂在轮子上：这一排不驱动、被车拖着走（链节销、坏掉的主动轮摩擦），比好履带自由滚大得多。 */
 	public static final double ROLLING_DEAD_TRACK = 0.1;
 	/**
@@ -41,6 +46,12 @@ public final class WheelTuning {
 	 * 比例（用户 10-29：断带后还跑得一样快）；滚阻再大，力封顶也压不住平地稳态速度，只能压目标地速。
 	 */
 	public static final double TRACK_LIMP = 0.35;
+	/**
+	 * WD-1 爆胎（{@link WheelCommand#WHEEL_FLAT}，只给非履带的车轮 / 汽车轮胎 / 起落架机轮）：按瘪了的半径接地（× {@link #FLAT_RADIUS}），
+	 * 侧向抓地 × {@link #FLAT_LAT}、纵向（刹车上限 / 驱动饱和 / 摩擦椭圆）× {@link #FLAT_LON}，另加一份拖拽（滚阻系数 {@link #ROLLING_FLAT}，
+	 * 一步不越零），叠在驱动 / 刹车 / 滚阻之外。没爆胎时这几项都不参与（物理逐位不变）。
+	 */
+	public static final double FLAT_RADIUS = 0.75, FLAT_LAT = 0.5, FLAT_LON = 0.7, ROLLING_FLAT = 0.08;
 	/** 简化 Pacejka：峰值侧偏角 8°，形状 C=1.3（滑出后仍保留约 89% 抓地）。 */
 	public static final double SLIP_PEAK = Math.toRadians(8.0);
 	public static final double PAC_C = 1.3;
@@ -89,12 +100,20 @@ public final class WheelTuning {
 	public static final double DRIVE_ACCEL_MAX = 6.0;
 	/** 目标速度附近 ±1 m/s 内驱动力线性收小（不越过目标、不来回抖）。 */
 	public static final double DRIVE_BAND = 1.0;
-	/** 应力：每 (SU/RPM) 对应的轮上扭矩 N·m。10 t 车 4 驱、2 m/s²、r 0.5 → 每轮约 10 SU/RPM。 */
-	public static final double TORQUE_PER_SU = 250.0;
+	/**
+	 * 应力：每 (SU/RPM) 对应的轮上扭矩 N·m。10 t 车 4 驱、2 m/s²、r 0.5 → 每轮 5 SU/RPM（用户 11-02「应力消耗减少一点」：250 → 500，减半；
+	 * 同时分摊质量改读真实质量 {@code VsPhysics.inertiaMass}，原来 VS 2.3 下恒按 100 t 摊）。
+	 */
+	public static final double TORQUE_PER_SU = 500.0;
 	public static final double STRESS_MIN = 0.5;
 	public static final double STRESS_MAX = 256.0;
 	/** 支柱加长：最多 3 格（m），液压伸缩速度 0.5 m/s（停在地上调长短会把飞机平稳顶起/放低，不弹）。 */
 	public static final double STRUT_EXT_MAX = 3.0;
+	/**
+	 * 物理接受的轮子整体下伸上限 m（{@link WheelCommand#extension} 夹在 0..这个）：起落架加长自己仍按 {@link #STRUT_EXT_MAX}（界面 / 画面），
+	 * TU-1 汽车胎下移 50 px、履带负重轮整组下移（扳手不封顶，防出错夹 32 格）也走 extension，原来一律夹到 3 m（50 px 只抬了 48 px）。
+	 */
+	public static final double EXTENSION_MAX = 33.0;
 	public static final double STRUT_EXT_SPEED = 0.5;
 	/** 收起前加长段先缩回 0 的速度（m/s，空中无载）：3 格 2 s。 */
 	public static final double STRUT_STOW_SPEED = 1.5;

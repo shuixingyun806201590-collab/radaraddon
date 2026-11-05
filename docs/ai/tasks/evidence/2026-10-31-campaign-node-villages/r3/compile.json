@@ -1,0 +1,685 @@
+{
+  "sources": [
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignBases.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignBatteryLayout.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignBatterySite.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignFortifications.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadBuilder.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadGround.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadJob.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadJournal.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadLevelTerrain.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadNoise.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoads.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRuntime.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageData.java",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignVillages.java",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadArea.java",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadGraph.java",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadNodeAccess.java",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadNodeLinks.java",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadParams.java",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadPlanGuard.java",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadPlanner.java",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadProfile.java",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadTerrain.java"
+  ],
+  "source_hashes": {
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignBases.java": "2674ef155682e16b90607fb923826064857e4efcd77c34f7fb307dd4db1d48b0",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignBatteryLayout.java": "199362600c43a3b998aacf9c3eaeae55a3630135c313df93df9cea6538faafa8",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignBatterySite.java": "4d38471d82d0a268e0bf383df197ef4a9f6e092ec67301d8e34da835f0c15f53",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignFortifications.java": "e729b504fa0e428a0785c202407c35fce22f1e1c72834ed47c24d90b616c09d7",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadBuilder.java": "69ff6b820186e168b304e1e6618cb8e521cadebb1fa670840294886191292afd",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadGround.java": "90abf6fa308f9930ea21eba48e23470690631e1d0936eca4c5234d675bee41aa",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadJob.java": "060ec39b606055225dbbce7e04a17fe460eee448f57a22785e3084d3473318ab",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadJournal.java": "531c6658568dace502b646271046d09b4dcf8736524c0ac8fe0dfc10ff1bb2af",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadLevelTerrain.java": "b00e9aee4303ff832acd1d473d71d14d01842372bd8b2d4987c42460a7439bc5",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoadNoise.java": "35a0a489396448cfdab00371f3af2c52a6440ac7bc5e010dd0a47e1ab9659905",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRoads.java": "95ca92bf7dfc7e3b7fa2d9a2af51b8d74649613930eb61b5628c87cf190ea2d5",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignRuntime.java": "2e69c5faec925d4311b5ef4a0fefb46593ed9984ac97aa4788dea5cf4d917698",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignVillageData.java": "77f81f6582b48d6757ee60086a54d1cacb8bb8130c852bbaf5d4b016fafcc8ed",
+    "src/main/java/com/yourname/radaraddon/campaign/CampaignVillages.java": "e11733f1b16d9f62cc65c661aae8c28912bb76d0407d25a9b81d4c421d0f2225",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadArea.java": "ca1aa7c6493477dcd0c33ca69987dc57ffc953937dea0a8cc03904ec68ce12bb",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadGraph.java": "94de079feb72283c3f4f8a18aeafec055d61a060f25a3fd631f8a2f1d8f43e7f",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadNodeAccess.java": "bd75ccad76e65d7ca3367c60313af04f0cd3752e5ccc4d78f945d7fb128e74e0",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadNodeLinks.java": "ce41a35582214bad1c263078af4ab88c4dde8bb6d22d4130793706876f7dc0d1",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadParams.java": "abf94875629b76c5cf3f2a8abe91acb6c8a9e0b72ffaea5dfd83ac3c326d4504",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadPlanGuard.java": "1ac7501e09e5d201cfc7a9e5be050fb6b56551bfef798c8b4290130d6d65c8ba",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadPlanner.java": "fe64a0e9ccc15a3840551acf29fcd47df2bf81ca6397b094b2c7f49875890c04",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadProfile.java": "36208c67ae8e93bcb63149a14f00b483612210e0df79722a24f969d26f4f3feb",
+    "src/main/java/com/yourname/radaraddon/campaign/road/RoadTerrain.java": "cbdfffc4f4d47a69ec01e8ff6990a65f3191bfdeff4a10c36aedca24a886f486"
+  },
+  "baseline": {
+    "exit": 1,
+    "errors": 176,
+    "groups": [
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/AiInfoName.java",
+        "message": "cannot find symbol",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/AiInfoName.java",
+        "message": "package com.verr1.taov.unstable.valkyrienskies.attachments does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/AiInfoName.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java",
+        "message": "cannot find symbol",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "cannot find symbol",
+        "count": 6
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package AISpawnResult does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package com.verr1.taov.blocks.ai_spawner does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package com.verr1.taov.foundation.ai.targeting does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package com.verr1.taov.foundation.data.battles does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package com.verr1.taov.unstable.management does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTurretProbe.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretMount.java",
+        "message": "cannot find symbol",
+        "count": 3
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretMount.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGunAccess.java",
+        "message": "cannot find symbol",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGunAccess.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGunCollector.java",
+        "message": "cannot find symbol",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGunCollector.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGuns.java",
+        "message": "cannot find symbol",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGuns.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "cannot find symbol",
+        "count": 20
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "cannot infer type for local variable info",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package AISpawnResult does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.blocks.ai_spawner does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.foundation.ai.targeting does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.foundation.data.battles does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.unstable.management does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.unstable.valkyrienskies.attachments does not exist",
+        "count": 3
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignGroundTanks.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "cannot find symbol",
+        "count": 3
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "package com.verr1.taov.foundation.data does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "package com.verr1.taov.foundation.data.islands does not exist",
+        "count": 5
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "package com.verr1.taov.foundation.data.islands.relation does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "package com.verr1.taov.foundation.type.world does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/magazine/MagazineShipSide.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "cannot find symbol",
+        "count": 37
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.blocks.ai_spawner does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.foundation.data does not exist",
+        "count": 4
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.foundation.data.battles does not exist",
+        "count": 4
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.foundation.data.islands does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.foundation.data.islands.buildings does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.foundation.island.shipdock does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.unstable.valkyrienskies.attachments does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 3
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ordnance/OrdinanceTelBlockEntity.java",
+        "message": "cannot find symbol",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ordnance/OrdinanceTelBlockEntity.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "cannot find symbol",
+        "count": 21
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package AISpawnResult does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package com.verr1.taov.blocks.ai_spawner does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package com.verr1.taov.foundation.ai.targeting does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package com.verr1.taov.foundation.data.battles does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package com.verr1.taov.unstable.management does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "cannot find symbol",
+        "count": 6
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "package com.verr1.taov.blocks.ai_spawner does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "package com.verr1.taov.foundation.ai.targeting does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "package com.verr1.taov.foundation.data.battles does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "package com.verr1.taov.unstable.management does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 1
+      }
+    ]
+  },
+  "candidate": {
+    "exit": 1,
+    "errors": 176,
+    "groups": [
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/AiInfoName.java",
+        "message": "cannot find symbol",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/AiInfoName.java",
+        "message": "package com.verr1.taov.unstable.valkyrienskies.attachments does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/AiInfoName.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java",
+        "message": "cannot find symbol",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTankBuild.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "cannot find symbol",
+        "count": 6
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package AISpawnResult does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package com.verr1.taov.blocks.ai_spawner does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package com.verr1.taov.foundation.ai.targeting does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package com.verr1.taov.foundation.data.battles does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package com.verr1.taov.unstable.management does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTaovSpawn.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/body/GroundTurretProbe.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretMount.java",
+        "message": "cannot find symbol",
+        "count": 3
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ground/gun/GroundTurretMount.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGunAccess.java",
+        "message": "cannot find symbol",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGunAccess.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGunCollector.java",
+        "message": "cannot find symbol",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGunCollector.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGuns.java",
+        "message": "cannot find symbol",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ai/ship/ShipGuns.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "cannot find symbol",
+        "count": 20
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "cannot infer type for local variable info",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package AISpawnResult does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.blocks.ai_spawner does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.foundation.ai.targeting does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.foundation.data.battles does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.unstable.management does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.unstable.valkyrienskies.attachments does not exist",
+        "count": 3
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/campaign/CampaignGroundTanks.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "cannot find symbol",
+        "count": 3
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "package com.verr1.taov.foundation.data does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "package com.verr1.taov.foundation.data.islands does not exist",
+        "count": 5
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "package com.verr1.taov.foundation.data.islands.relation does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "package com.verr1.taov.foundation.type.world does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/compat/taov/TaovFactionBridge.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/magazine/MagazineShipSide.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "cannot find symbol",
+        "count": 37
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.blocks.ai_spawner does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.foundation.data does not exist",
+        "count": 4
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.foundation.data.battles does not exist",
+        "count": 4
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.foundation.data.islands does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.foundation.data.islands.buildings does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.foundation.island.shipdock does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.unstable.valkyrienskies.attachments does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/munitions/TaovNukeStrike.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 3
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ordnance/OrdinanceTelBlockEntity.java",
+        "message": "cannot find symbol",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/ordnance/OrdinanceTelBlockEntity.java",
+        "message": "package com.verr1.taov.mixinduck does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "cannot find symbol",
+        "count": 21
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package AISpawnResult does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package com.verr1.taov.blocks.ai_spawner does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package com.verr1.taov.foundation.ai.targeting does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package com.verr1.taov.foundation.data.battles does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package com.verr1.taov.unstable.management does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/BomberRaidOps.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "cannot find symbol",
+        "count": 6
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "package com.verr1.taov.blocks.ai_spawner does not exist",
+        "count": 2
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "package com.verr1.taov.foundation.ai.targeting does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "package com.verr1.taov.foundation.data.battles does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "package com.verr1.taov.unstable.management does not exist",
+        "count": 1
+      },
+      {
+        "file": "src/main/java/com/yourname/radaraddon/strike/StrikeInterceptOps.java",
+        "message": "package com.verr1.taov.util does not exist",
+        "count": 1
+      }
+    ]
+  },
+  "added": []
+}

@@ -1,0 +1,192 @@
+package com.yourname.radaraddon.campaign.city;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * CITY-1 result: the blocks to write (block state strings in a palette, "minecraft:air" clears), the street and plaza cells with
+ * their paved level, and the houses with their doors. Insertion order is deterministic (same terrain, centre and seed → same plan).
+ */
+public final class CityPlan {
+    public static final String AIR = "minecraft:air";
+    public final int cx, cz, radius;
+    public final List<String> palette = new ArrayList<>();
+    private final Map<String, Integer> index = new HashMap<>();
+    /** packed (x, y, z) → palette index; a later write replaces an earlier one. */
+    private final LinkedHashMap<Long, Integer> blocks = new LinkedHashMap<>();
+
+    /** Street / plaza cell → paved level; and its kind: 0 carriageway, 1 pavement, 2 plaza. */
+    public final LinkedHashMap<Long, Integer> street = new LinkedHashMap<>();
+    public final Map<Long, Integer> streetKind = new HashMap<>();
+    public final List<Street> streets = new ArrayList<>();
+    public final List<House> houses = new ArrayList<>();
+    /** CITY-4: cells under houses (a terraced neighbour's roof overhang stops at them) and cells of harbour works over water. */
+    public final java.util.Set<Long> lots = new java.util.HashSet<>(), harbour = new java.util.HashSet<>();
+    /** CITY-8 waterfronts: quay cells (paved apron between the quay street and the water), bridge deck cells over the water. */
+    public final java.util.Set<Long> quay = new java.util.HashSet<>(), bridge = new java.util.HashSet<>();
+    public int barges, lighthouses;
+    /** CITY-8: a haven dug into the town (open water in the plan). */
+    public final java.util.Set<Long> haven = new java.util.HashSet<>();
+    /** CITY-8: puddles and small ponds inside the town (real terrain is full of them) that the city builds over as land. */
+    public final java.util.Set<Long> ponds = new java.util.HashSet<>();
+    /** CITY-5 naval base: dry dock basin cells, slipway deck cells, breakwater cells; the dock floor and quay level (MIN_VALUE: no base). */
+    public final java.util.Set<Long> dock = new java.util.LinkedHashSet<>(), slipway = new java.util.LinkedHashSet<>(), breakwater = new java.util.LinkedHashSet<>();
+    public int dockFloor = Integer.MIN_VALUE, navalLevel = Integer.MIN_VALUE;
+    /** CITY-20 (user 11-04 "希望港口能更大一点"): the commercial pier's deck (stem and T-head), the naval base's own pier, its
+     *  mooring quays out in the roads. */
+    public final java.util.Set<Long> pier = new java.util.HashSet<>(), navalPier = new java.util.HashSet<>(), moorings = new java.util.HashSet<>();
+    public final List<String> log = new ArrayList<>();
+
+    public CityPlan(int cx, int cz, int radius) {
+        this.cx = cx;
+        this.cz = cz;
+        this.radius = radius;
+    }
+
+    /** A street centreline sampled every block: x, z, unit direction, paved level; kind 0 main, 1 side. */
+    /** CITY-9: the town's character (its main and second palette, its favourite gable), for the checks and the log. */
+    public String character = "";
+    /** CITY-11: the town's name, kind (CityIdentity.TYPES) and province (CityIdentity.PROVINCES). */
+    public String name = "", kind = "", province = "";
+    /** CITY-14: a town on the sea (its harbour and lighthouse besides its kind's works). */
+    public boolean seaPort;
+    /** CITY-12: the town's landmark designs and tree kinds, for the checks and the log. */
+    public String skyline = "";
+    /** CITY-11 round 2: a fortress town's fort ruin: its star's columns; its ground with the open ground round it (not the
+     *  town's); its middle, level and the length of its footpath to a street. */
+    public final java.util.Set<Long> fort = new java.util.HashSet<>(), fortZone = new java.util.HashSet<>();
+    public int fortX, fortZ, fortFloor, fortPath;
+    /** Each column's level under the fort and its ditch (it follows the hill). */
+    public final java.util.Map<Long, Integer> fortLevel = new java.util.HashMap<>();
+    /** CITY-17: the town's railway station (its track's outer end is where the railway goes on), null when none fitted. */
+    public CityStation station;
+    /** CITY-21 (user 11-04 "还需要你做个机场 类似于二战的柏林首都机场"): the capital's airport (null: none) and its runway's cells. */
+    public CityAirport airport;
+    public final java.util.Set<Long> runway = new java.util.HashSet<>();
+    /** CITY-22: one block of each airport facility as the airport wrote it (the checks find each still standing). */
+    public final java.util.List<CityAirport.Mark> airportMarks = new java.util.ArrayList<>();
+    /** CITY-21 §11: the banks round the airport's field (CityEarthworks: cell -> {top, kind, natural ground, water}), for the checks. */
+    public final java.util.Map<Long, int[]> airportBanks = new java.util.LinkedHashMap<>();
+    /** CITY-24 (user 11-05 "首都带一个中央广场 一个地标 类似于巴黎一样 或者柏林"): the capital's round square (radius 0: none), its middle
+     *  and level; its landmark ("arc", "gate"; "" none) and the cells it stands on; the avenues out of the square. */
+    public int squareRadius, squareX, squareZ, squareLevel, avenues;
+    public String landmark = "";
+    public final java.util.Set<Long> monument = new java.util.HashSet<>();
+    /** CITY-25: the capital's anti-aircraft positions {kind (CityFlak: 0 heavy, 1 light), x, z, level, the top of the gun}. */
+    public final List<int[]> flak = new ArrayList<>();
+    /** CITY-26: the ground the town was planned on (graded first; null: as it lies), for the checks. */
+    public CityGrading.Surface graded;
+    /** CITY-26: the shore columns walled with a parapet (CityShores), for the checks. */
+    public final java.util.Set<Long> embankment = new java.util.HashSet<>();
+    /** CITY-26: the naval base's ground on land (its dock, walls, slipway, aprons), for the checks. */
+    public final java.util.Set<Long> naval = new java.util.HashSet<>();
+
+    /** CITY-24: the square and its landmark in the player's words ("" when there is none), for the chat when the capital is planned. */
+    public String squareWords() {
+        if (squareRadius == 0) return "";
+        int dx = squareX - cx, dz = squareZ - cz, d = (int) Math.round(Math.hypot(dx, dz));
+        String where = d <= 8 ? "城中心" : "中心以" + (Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? "东" : "西") : (dz > 0 ? "南" : "北")) + " " + d + " 格";
+        String what = landmark.equals("arc") ? "，正中是凯旋门（巴黎式）" : landmark.equals("gate") ? "，正中是勃兰登堡门（柏林式）" : "";
+        long heavy = flak.stream().filter(f -> f[0] == 0).count(), light = flak.size() - heavy;
+        return "，" + where + "是直径 " + (2 * squareRadius + 1) + " 格的圆形广场" + what + (avenues > 0 ? "，" + avenues + " 条大道从广场伸出" : "")
+                + (flak.isEmpty() ? "" : "，街边有 " + heavy + " 座重型、" + light + " 座轻型高射炮阵地");
+    }
+
+    public static final class Street {
+        public final int kind;
+        public final double[] x, z, dx, dz;
+        public final int[] level;
+
+        Street(int kind, double[] x, double[] z, double[] dx, double[] dz, int[] level) {
+            this.kind = kind; this.x = x; this.z = z; this.dx = dx; this.dz = dz; this.level = level;
+        }
+
+        public int n() {
+            return x.length;
+        }
+    }
+
+    /** A house: footprint {x0, z0, x1, z1}, floor y, front facing (0 N, 1 E, 2 S, 3 W), door block and the street cell outside it. */
+    public static final class House {
+        public final String type;
+        public final int[] rect;
+        public final int floor, facing, doorX, doorY, doorZ, outX, outZ, height;
+
+        /** CITY-8: the columns of a house turned to its street (CityAngled; its rect is only their bounds), null for a compass lot. */
+        public final java.util.Set<Long> cells;
+
+        House(String type, int[] rect, int floor, int facing, int doorX, int doorY, int doorZ, int outX, int outZ, int height) {
+            this(type, rect, floor, facing, doorX, doorY, doorZ, outX, outZ, height, null);
+        }
+
+        House(String type, int[] rect, int floor, int facing, int doorX, int doorY, int doorZ, int outX, int outZ, int height, java.util.Set<Long> cells) {
+            this.type = type; this.rect = rect; this.floor = floor; this.facing = facing; this.doorX = doorX; this.doorY = doorY; this.doorZ = doorZ;
+            this.outX = outX; this.outZ = outZ; this.height = height; this.cells = cells;
+        }
+    }
+
+    void set(int x, int y, int z, String id) {
+        Integer i = index.get(id);
+        if (i == null) { i = palette.size(); palette.add(id); index.put(id, i); }
+        long k = pack(x, y, z);
+        blocks.remove(k);   // keep "last write wins" in insertion order
+        blocks.put(k, i);
+    }
+
+    /** Block state string at (x, y, z), or null when the plan leaves it alone. */
+    public String get(int x, int y, int z) {
+        Integer i = blocks.get(pack(x, y, z));
+        return i == null ? null : palette.get(i);
+    }
+
+    public int size() {
+        return blocks.size();
+    }
+
+    /** Visits every block in write order: (x, y, z, block state string). */
+    public void forEach(BlockVisitor v) {
+        for (Map.Entry<Long, Integer> e : blocks.entrySet()) {
+            long k = e.getKey();
+            v.visit(unpackX(k), unpackY(k), unpackZ(k), palette.get(e.getValue()));
+        }
+    }
+
+    public interface BlockVisitor {
+        void visit(int x, int y, int z, String id);
+    }
+
+    public Integer streetLevel(int x, int z) {
+        return street.get(cell(x, z));
+    }
+
+    public static long cell(int x, int z) {
+        return ((long) x << 32) | (z & 0xffffffffL);
+    }
+
+    public static int cellX(long c) {
+        return (int) (c >> 32);
+    }
+
+    public static int cellZ(long c) {
+        return (int) c;
+    }
+
+    static long pack(int x, int y, int z) {
+        return (((long) x & 0x3FFFFFFL) << 38) | (((long) z & 0x3FFFFFFL) << 12) | (y & 0xFFFL);
+    }
+
+    static int unpackX(long k) {
+        return (int) (k >> 38);
+    }
+
+    static int unpackZ(long k) {
+        return (int) (k << 26 >> 38);
+    }
+
+    static int unpackY(long k) {
+        return (int) (k << 52 >> 52);
+    }
+}

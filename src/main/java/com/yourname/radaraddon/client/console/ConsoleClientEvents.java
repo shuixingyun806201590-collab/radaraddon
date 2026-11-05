@@ -21,6 +21,17 @@ public final class ConsoleClientEvents {
         ConsoleClientInteract.onRightClick(e);
     }
 
+    /** 摇杆鼠标操控中：右键 = 退出（不再交给方块 / 物品），左键吃掉（免得误拆台子）。 */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void useKey(InputEvent.InteractionKeyMappingTriggered e) {
+        if (!ConsoleStickCapture.active()) return;
+        if (e.isUseItem()) ConsoleStickCapture.exit();
+        if (e.isUseItem() || e.isAttack()) {
+            e.setCanceled(true);
+            e.setSwingHand(false);
+        }
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void scroll(InputEvent.MouseScrollingEvent e) {
         ConsoleClientInteract.onScroll(e);
@@ -30,6 +41,7 @@ public final class ConsoleClientEvents {
     public static void clientTick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         ConsoleClientInteract.tick();
+        ConsoleStickCapture.tick();
         ConsoleClientCable.tick();
         ConsoleBuzzerSounds.tick();
     }
@@ -48,5 +60,6 @@ public final class ConsoleClientEvents {
         ConsoleBuzzerSounds.clear();
         ConsoleCrtRenderer.reset();
         ConsoleCoreDisplayCache.clear();
+        com.yourname.radaraddon.console.ConsoleFcStare.clear();
     }
 }

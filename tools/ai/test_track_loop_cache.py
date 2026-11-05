@@ -447,7 +447,7 @@ def main():
          "wiring: 渲染器用缓存（A、B 各 links + 链条 apply 再插值，chain.step 仍只在 apply 里一次）")
     gate(rend.count("chain.step(") == 0 and chainc.count("chain.step(") == 1 and chainc.count("chain.apply(") == 1 and "public static void reapply(" in chainc,
          "wiring: TrackChainClient 每帧 step 一次、reapply 不推进状态")
-    gate("TrackLoop.of(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, goneF, goneR)" in rend and "unwindView.layout(be, n, partial, cellLight)" in rend
+    gate("TrackLoop.of(kind, us, lyF, dzF, lyR, dzR, liftF, liftR, lost, goneF, goneR)" in rend and "unwindView.layout(be, n, partial, cellLight)" in rend
          and "TrackLoopCache cache = breakCell < 0 ? be.loopCache() : null;" in rend, "wiring: 断带路径（TrackUnwindView / 塌带）仍每帧精确求环带，不进缓存")
     # 接线契约：usA / usB 必须在填 us 的同一个逐格循环里由 tickLift(false) / tickLift(true) 填（只分配不填 = 缓存环带按全 0 减震画）
     i0 = rend.find("us[i] = c == null ? 0.0 : TrackPose.lift(kind, c.renderCompression(partial), c.renderHydro(partial));")

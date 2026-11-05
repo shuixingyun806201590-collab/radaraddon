@@ -1,7 +1,10 @@
 package com.yourname.radaraddon.campaign.road;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** A zone's road network: vertices, edges, and the vertex-set signature the plan was made for. Pure data. */
 public final class RoadGraph {
@@ -15,6 +18,8 @@ public final class RoadGraph {
     public int planExpansions, planProbes;
     private RoadMask blockMask;
     private int blockMaskHalf = -1;
+    private RoadMask hardMask;
+    private int hardMaskHalf = -1;
 
     public RoadVertex vertex(int id) {
         for (RoadVertex v : vertices) if (v.id == id) return v;
@@ -36,7 +41,7 @@ public final class RoadGraph {
      * Planner generation folded into the signature (RD-3: sea / tall arch bridges, tunnels, wider verge): a plan saved by an older
      * planner no longer matches, and the game re-plans and rebuilds that zone once ({@link #legacySignature} recognises it).
      */
-    public static final long PLAN_VERSION = 6; // 4: RD-3 round 2 (water plants, deck gaps, abutments, wider cuts, sand, branches); 5: truss, 60-block clearance, flat decks; 6: rings, coast detours, shared heights, strict tunnels
+    public static final long PLAN_VERSION = 10; // 4: RD-3 round 2 (water plants, deck gaps, abutments, wider cuts, sand, branches); 5: truss, 60-block clearance, flat decks; 6: rings, coast detours, shared heights, strict tunnels; 7: shoulders opened to the sky, 16-column batter, missed-column fill, leaves woken beside each section, roadside dressing / terrain-routed open node branches; 8: both 7s together (RD-3 + campaign node buildings); 9: no tunnels read from unloaded chunks (false portals in flat ground rebuilt), bee nests felled with their tree; 10: tall decks over any channel that fits ramps counted in whole-block steps, tunnels bridge short gaps in the cover and are 9 wide, a narrows a sea bridge spans is searched before a ferry
 
     public static long signature(List<RoadVertex> vs) {
         return signatureAt(vs, PLAN_VERSION);
@@ -93,8 +98,148 @@ public final class RoadGraph {
         return m;
     }
 
+    /** Per-block mask of the hard width (pavement and shoulders; deck and rails on a bridge) of every usable edge: where roadside
+     *  dressing must not stand (RD-3 round 10: a lamp of one road on the lane of a branch joining it, or on its own shoulder where
+     *  a bend's cross-sections round onto the lamp's column). Rasterised the way RoadSection lays the body: rounded cross-sections,
+     *  then every column at most its 4-neighbour's lateral + 1 (RoadSection's curve gap closing and missed-column passes; taken to
+     *  the fixpoint over the whole edge, so a superset of what the sections build). Cached until invalidate(). */
+    public RoadMask hardMask(RoadParams p) {
+        int key = p.halfWidth * 64 + p.shoulders();
+        if (hardMask != null && hardMaskHalf == key) return hardMask;
+        RoadMask m = new RoadMask();
+        for (RoadEdge e : edges) if (e.usable()) m.addAll(hardOf(e, p));   // RD-7: the union of the per-edge masks, each rasterised once
+        hardMask = m;
+        hardMaskHalf = key;
+        return m;
+    }
+
+    RoadMask hardOf(RoadEdge e, RoadParams p) {
+        int key = p.halfWidth * 64 + p.shoulders();
+        if (hardOfKey != key) { hardOf.clear(); hardOfKey = key; }
+        return hardOf.computeIfAbsent(e.id, k -> { RoadMask m = new RoadMask(); hard(e, p, m); return m; });
+    }
+
+    private static void hard(RoadEdge e, RoadParams p, RoadMask m) {
+        RoadLine line = RoadCenterline.build(e, p);
+        Map<Long, int[]> cols = new HashMap<>();   // column -> {lateral, hard, x, z}
+        ArrayDeque<int[]> work = new ArrayDeque<>();
+        for (int i = 0; i < line.n; i++) {
+            if (!RoadKind.built(line.kind[i])) continue;
+            int hard = RoadKind.elevated(line.kind[i]) ? p.halfWidth + 3 : p.halfWidth + p.shoulders();
+            double nx = -line.dz[i], nz = line.dx[i];
+            for (int l = -hard; l <= hard; l++)
+                lower(cols, work, (int) Math.round(line.x[i] + nx * l), (int) Math.round(line.z[i] + nz * l), Math.abs(l), hard);
+        }
+        while (!work.isEmpty()) {
+            int[] c = work.poll();
+            if (c[0] >= c[1]) continue;
+            lower(cols, work, c[2] + 1, c[3], c[0] + 1, c[1]);
+            lower(cols, work, c[2] - 1, c[3], c[0] + 1, c[1]);
+            lower(cols, work, c[2], c[3] + 1, c[0] + 1, c[1]);
+            lower(cols, work, c[2], c[3] - 1, c[0] + 1, c[1]);
+        }
+        for (int[] c : cols.values()) if (c[0] <= c[1]) m.set(c[2], c[3]);
+    }
+
+    private final Map<Integer, RoadMask> hardOf = new HashMap<>();
+    private int hardOfKey = -1;
+
+    /**
+     * RD-7: the hard width ({@link #hardMask}) of every usable edge but {@code edgeId}, one mask per edge. At a junction one road's
+     * batter, topsoil and verge plants landed on the other's pavement and shoulders (in game: a flower where a step slab was). Its
+     * own hard width is no use here: {@link #hardMask} runs its gap closing to the fixpoint, a few columns wider than the sections
+     * lay, and those columns still need their batter. Cached per edge until invalidate() ({@link #hardMask} is their union).
+     */
+    public List<RoadMask> hardOfOthers(int edgeId, RoadParams p) {
+        List<RoadMask> out = new ArrayList<>();
+        for (RoadEdge e : edges) if (e.usable() && e.id != edgeId) out.add(hardOf(e, p));
+        return out;
+    }
+
+    private static void lower(Map<Long, int[]> cols, ArrayDeque<int[]> work, int x, int z, int lateral, int hard) {
+        if (lateral > hard) return;
+        long k = ((long) x << 32) ^ (z & 0xffffffffL);
+        int[] c = cols.get(k);
+        if (c == null) { c = new int[]{lateral, hard, x, z}; cols.put(k, c); work.add(c); }
+        else if (lateral < c[0]) { c[0] = lateral; c[1] = Math.max(c[1], hard); work.add(c); }
+    }
+
+    private final Map<Integer, RoadMask> paveOf = new HashMap<>();
+    private int paveHalf = -1;
+
+    /**
+     * RD-5: the drivable surface of every usable edge but {@code edgeId} (pavement; on a bridge the whole deck between the rails).
+     * Where two roads share a stretch (a branch riding a bridge already built), the second road's rails, posts and truss panels
+     * fell on the first one's deck (in game: posts and lanterns across a bridge). Cached per edge until invalidate().
+     */
+    public List<RoadMask> pavementOfOthers(int edgeId, RoadParams p) {
+        if (paveHalf != p.halfWidth) { paveOf.clear(); paveHalf = p.halfWidth; }
+        List<RoadMask> out = new ArrayList<>();
+        for (RoadEdge e : edges) {
+            if (!e.usable() || e.id == edgeId) continue;
+            out.add(paveOf.computeIfAbsent(e.id, k -> {
+                RoadMask m = new RoadMask();
+                RoadLine line = RoadCenterline.build(e, p);
+                for (int i = 0; i < line.n; i++)
+                    if (RoadKind.built(line.kind[i])) m.disc(line.x[i], line.z[i], (RoadKind.elevated(line.kind[i]) ? p.halfWidth + 2 : p.halfWidth) + 0.5);
+                return m;
+            }));
+        }
+        return out;
+    }
+
+    private final Map<Integer, RoadLevels> levelsOf = new HashMap<>();
+    private long levelsKey = Long.MIN_VALUE;
+
+    /** RD-8: the edge's columns as its sections lay them ({@link RoadLevels}, filled lazily round junctions). Cached per edge until
+     *  invalidate(), like {@link #hardOfOthers}. */
+    RoadLevels levels(RoadEdge e, RoadParams p) {
+        long key = RoadSection.columnSig(p) ^ ((long) p.mutation << 56);
+        if (key != levelsKey) { levelsOf.clear(); levelsKey = key; }
+        return levelsOf.computeIfAbsent(e.id, k -> new RoadLevels(e, p));
+    }
+
+    private Map<Long, RoadEdge[]> hardChunks;
+    private int hardChunksKey = -1;
+
+    /** RD-8: per 16x16 chunk ({@link RoadMask#chunkKey}), the usable edges whose hard mask has a column in it: a junction query
+     *  away from junctions is one lookup instead of one per edge. Cached until invalidate(). */
+    Map<Long, RoadEdge[]> hardChunks(RoadParams p) {
+        int key = p.halfWidth * 64 + p.shoulders();
+        if (hardChunks != null && hardChunksKey == key) return hardChunks;
+        Map<Long, List<RoadEdge>> m = new HashMap<>();
+        for (RoadEdge e : edges) if (e.usable()) for (long k : hardOf(e, p).raw().keySet()) m.computeIfAbsent(k, q -> new ArrayList<>(2)).add(e);
+        Map<Long, RoadEdge[]> out = new HashMap<>(m.size() * 2);
+        for (Map.Entry<Long, List<RoadEdge>> en : m.entrySet()) out.put(en.getKey(), en.getValue().toArray(new RoadEdge[0]));
+        hardChunks = out;
+        hardChunksKey = key;
+        return out;
+    }
+
+    /**
+     * RD-8: the road that lays column (x, z) once every road is built (junction ownership, {@link RoadLevels#rank}), among the usable
+     * edges whose hard width covers it within clearance of {@code y}: edge id << 32 | its section laying the column; -1 when none.
+     * Offline audits.
+     */
+    public long laidBy(int x, int z, int y, RoadParams p) {
+        long best = Long.MAX_VALUE, out = -1;
+        for (RoadEdge e : edges) {
+            if (!e.usable() || !hardOf(e, p).test(x, z)) continue;
+            long c = levels(e, p).get(x, z);
+            if (c == 0 || !RoadLevels.hard(c, p) || Math.abs(RoadLevels.y(c) - y) > p.clearance) continue;
+            long r = RoadLevels.rank(RoadLevels.drivable(c, p), RoadLevels.lateral(c), e.id);
+            if (r < best) { best = r; out = ((long) e.id << 32) | RoadLevels.section(c); }
+        }
+        return out;
+    }
+
     public void invalidate() {
         blockMask = null;
+        hardMask = null;
+        paveOf.clear();
+        hardOf.clear();
+        levelsOf.clear();
+        hardChunks = null;
     }
 
     public RoadGraph copy() {

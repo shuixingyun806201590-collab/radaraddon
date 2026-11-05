@@ -3,6 +3,7 @@ package com.yourname.radaraddon.campaign;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.road.RoadGraph;
 import com.yourname.radaraddon.campaign.road.RoadPlanner;
+import com.yourname.radaraddon.campaign.road.RoadPlanGuard;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
@@ -20,6 +21,7 @@ final class CampaignRoadJob {
     final long startedAt;
     final long startedNanos = System.nanoTime();
     final RoadPlanner planner;
+    final RoadPlanGuard guard;
     private final Thread thread;
     private volatile boolean done, failed;
     private volatile String error = "";
@@ -27,7 +29,8 @@ final class CampaignRoadJob {
     private long lastWork = -1, lastWorkNanos = System.nanoTime(), nextLogNanos = System.nanoTime() + 60_000_000_000L;
     private boolean stallWarned, budgetWarned;
 
-    CampaignRoadJob(int zone, RoadPlanner planner, Thread thread, long startedAt) {
+    CampaignRoadJob(int zone, RoadPlanner planner, Thread thread, long startedAt, RoadPlanGuard guard) {
+        this.guard = guard;
         this.zone = zone;
         this.planner = planner;
         this.thread = thread;

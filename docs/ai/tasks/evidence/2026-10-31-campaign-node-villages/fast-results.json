@@ -1,0 +1,43 @@
+[
+  {
+    "name": "test_campaign_component_repair.py",
+    "exit": 1,
+    "tail": [
+      "FAIL only unplaced live components are laid next to a standing node",
+      "FAIL campaign_component_repair 17 passed, 1 failed"
+    ],
+    "baseline_exit": 1,
+    "same_output": true
+  },
+  {
+    "name": "test_campaign_capture.py",
+    "exit": 0,
+    "tail": [
+      "PASS campaign_capture 113 passed, 0 failed"
+    ]
+  },
+  {
+    "name": "test_campaign_dimension.py",
+    "exit": 0,
+    "tail": [
+      "PASS contract mutant caught: exile deletes",
+      "ALL PASS"
+    ]
+  },
+  {
+    "name": "test_campaign_scars.py",
+    "exit": 0,
+    "tail": [
+      "PASS CampaignScarBatch is a top-level class",
+      "ALL PASS"
+    ]
+  },
+  {
+    "name": "test_campaign_ensure_backoff.py",
+    "exit": 0,
+    "tail": [
+      "PASS mutant caught: probe cap ignored",
+      "test_campaign_ensure_backoff: PASS (0 failed); live Minecraft NOT_RUN"
+    ]
+  }
+]

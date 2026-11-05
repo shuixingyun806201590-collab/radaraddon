@@ -50,6 +50,13 @@ public abstract class MixinAbstractBigCannonProjectile {
         AbstractBigCannonProjectile self = (AbstractBigCannonProjectile) (Object) this;
         com.yourname.radaraddon.munitions.WeaponFxGate.beginBigShellContact(self);
         if (state == null || blockHitResult == null) return;
+        // TC-2 rule 1: our shell passes its own launch ship (and that ship's airframe group) untouched, like a track cell.
+        if (!self.level().isClientSide && radar$ownHullPass(self, blockHitResult.getBlockPos())) {
+            com.yourname.radaraddon.munitions.WeaponFxGate.endBigShellContact();
+            cir.setReturnValue(new AbstractCannonProjectile.ImpactResult(
+                    AbstractCannonProjectile.ImpactResult.KinematicOutcome.PENETRATE, false));
+            return;
+        }
         // 战役节点部件：按弹速扣部件血、记功；炮弹停在部件上，不让 CBC 直接抹掉部件方块（那样整件秒杀且没人记功）。
         if (!self.level().isClientSide && radar$campaignKinetic(self, blockHitResult.getBlockPos(), true)) {
             try {
@@ -194,6 +201,38 @@ public abstract class MixinAbstractBigCannonProjectile {
             return r instanceof Integer i ? i : 0;
         } catch (Throwable ignored) {
             return 0;
+        }
+    }
+
+    @Unique
+    private static volatile java.lang.reflect.Method radar$ownPassM;
+    @Unique
+    private static volatile boolean radar$ownPassLooked;
+
+    /** TC-2 own-hull pass (reflection: OwnShipCbcBridge.transparent); any failure = old behaviour. */
+    @Unique
+    private static boolean radar$ownHullPass(net.minecraft.world.entity.Entity self, BlockPos pos) {
+        if (!radar$ownPassLooked) {
+            java.lang.reflect.Method m = null;
+            try {
+                ClassLoader cl = Thread.currentThread().getContextClassLoader();
+                try {
+                    Object inst = net.minecraftforge.fml.ModList.get().getModContainerById("radaraddon")
+                            .map(net.minecraftforge.fml.ModContainer::getMod).orElse(null);
+                    if (inst != null) cl = inst.getClass().getClassLoader();
+                } catch (Throwable ignored) {}
+                m = Class.forName("com.yourname.radaraddon.munitions.OwnShipCbcBridge", true, cl)
+                        .getMethod("transparent", net.minecraft.world.entity.Entity.class, BlockPos.class);
+            } catch (Throwable ignored) {}
+            radar$ownPassM = m;
+            radar$ownPassLooked = true;
+        }
+        java.lang.reflect.Method m = radar$ownPassM;
+        if (m == null) return false;
+        try {
+            return Boolean.TRUE.equals(m.invoke(null, self, pos));
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 

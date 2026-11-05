@@ -54,6 +54,8 @@ public final class NavalCbcBridge {
 	/** 炮弹真正 shoot 之后：特效 / 声音 / 后坐。{@code requested} 是钳速前的装药速度（后坐按它算）。 */
 	public static void onProjectileShot(ServerLevel level, PitchOrientedContraptionEntity poce,
 			MountedBigCannonContraption cannon, @Nullable Entity projectile, float requested) {
+		// TC-2 rule 1: remember which ship fired our shell, so its own hull is transparent to it.
+		com.yourname.radaraddon.munitions.OwnShipCbcBridge.stampLaunch(level, poce, projectile);
 		NavalCannonFireFx.onProjectileShot(level, poce, cannon, projectile, requested);
 		if (poce != null && NavalCannonIds.isNavalContraption(cannon)) {
 			NavalHullOps.checkLegacy(level, cannon, poce.blockPosition());

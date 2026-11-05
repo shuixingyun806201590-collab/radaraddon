@@ -52,12 +52,21 @@ public final class ShipDepth {
 		return book.floorY(x, z, now, TALLY, gen);
 	}
 
-	/** Hands finished worker probes to their world's book, once a tick. */
+	/** Finished worker probes reach their world now if they have not this tick (AirHeightAhead, PERF-2b). */
+	static void drainWorker(long now) {
+		if (now != drainedAt) drain(now);
+	}
+
+	/** Hands finished worker probes to their world's book (surface probes to AirHeightAhead), once a tick. */
 	private static void drain(long now) {
 		drainedAt = now;
 		for (int n = 0; n < ShipDepthWorker.QUEUE_MAX; n++) {
 			ShipDepthJob job = ShipDepthWorker.poll();
 			if (job == null) break;
+			if (job.kind == ShipDepthJob.AIR) {
+				AirHeightAhead.ready(job);
+				continue;
+			}
 			ShipDepthBook book = BY_CAPTURE.get(job.capture);
 			if (book != null) book.ready(job.x, job.z, job.height);
 		}
@@ -79,6 +88,7 @@ public final class ShipDepth {
 		ShipDepthBook b = BOOKS.remove(l);
 		GENS.remove(l);
 		if (b != null) BY_CAPTURE.values().remove(b);
+		AirHeightAhead.forget(l);
 		ShipDepthWorker.forget(l);
 	}
 
@@ -86,6 +96,7 @@ public final class ShipDepth {
 		BOOKS.clear();
 		GENS.clear();
 		BY_CAPTURE.clear();
+		AirHeightAhead.clear();
 		ShipDepthWorker.forgetAll();
 	}
 }

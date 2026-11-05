@@ -119,7 +119,7 @@ public final class IrLaunchCueService {
             if (c.isPresent()) cueDir = c.get().pos().subtract(from);
         }
         return IrRackSeeker.observe(level, new IrCaptureKey(player, rackPos.asLong()), from, nose, cueDir,
-                IrSeekerSpec.forRack(rackKind), own, null);
+                IrSeekerSpec.forRack(rackKind), own, null, true); // AIR-GND-1: aircraft IR racks see air heat only
     }
 
     private static long playerKey(ServerPlayer player) {

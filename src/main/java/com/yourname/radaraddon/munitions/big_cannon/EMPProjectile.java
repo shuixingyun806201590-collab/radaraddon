@@ -183,6 +183,7 @@ public class EMPProjectile extends FuzedBigCannonProjectile {
             int tick = this.getPersistentData().getInt("emp_tick");
             if (tick < ARMING_TICKS) {
                 // Soft-dud until armed: do nothing (CBC may discard; force arm next ticks via stuck)
+                com.yourname.radaraddon.destruction.TerminalDiag.declined(this, "emp_shell_unarmed", new Vec3(position.x(), position.y(), position.z()));
                 return;
             }
         }

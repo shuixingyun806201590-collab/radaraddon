@@ -13,6 +13,24 @@ import tempfile
 
 
 STUBS = {
+ # HELI-IRCM: this existing runtime suite has no pod and exercises the legacy seeker
+ # fallback. The dedicated effect suite executes the real IR/IRCM boundary instead.
+ 'com/yourname/radaraddon/guidance/ir/IrSeekerState.java':
+  '''package com.yourname.radaraddon.guidance.ir; public class IrSeekerState {
+  public long lastStep; public double aimRange;
+  public net.minecraft.world.phys.Vec3 aimDir=net.minecraft.world.phys.Vec3.ZERO,aimVel=net.minecraft.world.phys.Vec3.ZERO;}''',
+ 'com/yourname/radaraddon/guidance/ir/IrSeekerStore.java':
+  '''package com.yourname.radaraddon.guidance.ir; public class IrSeekerStore {
+  public static IrSeekerState load(net.minecraft.nbt.CompoundTag tag){return new IrSeekerState();}}''',
+ 'com/yourname/radaraddon/guidance/ir/IrSeekerFlight.java':
+  '''package com.yourname.radaraddon.guidance.ir; public class IrSeekerFlight {
+  public static boolean owns(net.minecraft.world.entity.Entity e){return false;}
+  public static boolean tick(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e){throw new AssertionError("fixture models legacy seeker fallback");}
+  public static long ircmTargetShip(IrSeekerState s){return 0;}
+  public static net.minecraft.world.phys.Vec3 ircmDirection(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 v,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 av){throw new AssertionError("no IRCM in runtime fixture");}}''',
+ 'com/yourname/radaraddon/heliircm/HeliIrcmService.java':
+  '''package com.yourname.radaraddon.heliircm; public class HeliIrcmService {
+  public static net.minecraft.world.phys.Vec3 offsetAim(net.minecraft.server.level.ServerLevel l,long ship,java.util.UUID id,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 a){return a;}}''',
     # Diagnostics are an I/O boundary: probes must not append to the live game log.
     'com/yourname/radaraddon/deadlystrike/DsNdjson.java': '''package com.yourname.radaraddon.deadlystrike;
 public final class DsNdjson {public static void log(String id,String where,String message,String json){}}''',
@@ -77,7 +95,7 @@ public class DimensionDataStorage {
  @SuppressWarnings("unchecked") public <T extends SavedData>T computeIfAbsent(Function<CompoundTag,T> load,Supplier<T> create,String key){return (T)entries.computeIfAbsent(key,k->create.get());}
 }''',
     "net/minecraft/world/phys/Vec3.java": r'''package net.minecraft.world.phys;
-public class Vec3 {public final double x,y,z;public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}public double length(){return Math.sqrt(x*x+y*y+z*z);}public double lengthSqr(){return x*x+y*y+z*z;}public Vec3 scale(double n){return new Vec3(x*n,y*n,z*n);} }''',
+public class Vec3 {public static final Vec3 ZERO=new Vec3(0,0,0);public final double x,y,z;public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}public double length(){return Math.sqrt(x*x+y*y+z*z);}public double lengthSqr(){return x*x+y*y+z*z;}public Vec3 scale(double n){return new Vec3(x*n,y*n,z*n);}public Vec3 add(Vec3 v){return new Vec3(x+v.x,y+v.y,z+v.z);} }''',
     "net/minecraft/server/level/ServerLevel.java": r'''package net.minecraft.server.level;
 import java.util.*;import net.minecraft.world.entity.Entity;import net.minecraft.world.level.storage.DimensionDataStorage;
 public class ServerLevel {
@@ -99,7 +117,7 @@ public class Entity {
  public float getYRot(){return yaw;}public float getXRot(){return pitch;}
  public void setPos(double a,double b,double c){x=a;y=b;z=c;}public void setDeltaMovement(double a,double b,double c){velocity=new Vec3(a,b,c);}
  public void setYRot(float r){yaw=r;}public void setXRot(float r){pitch=r;}public void setNoGravity(boolean v){noGravity=v;}
- public boolean isRemoved(){return removed;}public void discard(){removed=true;level.entities.remove(id,this);}
+ public boolean isAlive(){return !removed;} public boolean isRemoved(){return removed;}public void discard(){removed=true;level.entities.remove(id,this);}
 }''',
     "net/minecraft/world/entity/projectile/Projectile.java": r'''package net.minecraft.world.entity.projectile;
 import net.minecraft.world.entity.Entity;import net.minecraft.server.level.ServerLevel;

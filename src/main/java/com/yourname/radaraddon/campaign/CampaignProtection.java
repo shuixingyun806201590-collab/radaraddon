@@ -10,7 +10,9 @@ import java.util.*;
 public final class CampaignProtection {
     private CampaignProtection(){}
     public static boolean locked(net.minecraft.world.level.Level world,net.minecraft.core.BlockPos p){
-        if(p==null||!(world instanceof ServerLevel l)||!active(l))return false;
+        if(p==null||!(world instanceof ServerLevel l))return false;
+        if(cityLive(l)&&CampaignCityLock.fixture(l,p))return true; // a standing city's Create/CBC fixtures stay locked with the campaign off too (/campaign cities undo frees them)
+        if(!active(l))return false;
         return CampaignBases.at(l,p)!=null||CampaignFront.palletAt(l,p)||CampaignBodies.member(l,com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(l,p)));
     }
     @SubscribeEvent public static void piston(net.minecraftforge.event.level.PistonEvent.Pre e){
@@ -19,6 +21,8 @@ public final class CampaignProtection {
         for(var p:helper.getToDestroy())if(e.getLevel() instanceof net.minecraft.world.level.Level world&&locked(world,p)){e.setCanceled(true);return;}
     }
     /** Live overworld with the campaign enabled: after /campaign disable the leftovers can be dismantled. FakeLevel never reaches SavedData. */
+    /** Live overworld (cities live there; FakeLevel never reaches SavedData), campaign on or off. */
+    static boolean cityLive(ServerLevel l){return com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(l)&&l.dimension()==net.minecraft.world.level.Level.OVERWORLD;}
     static boolean active(ServerLevel l){return com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(l)&&l.dimension()==net.minecraft.world.level.Level.OVERWORLD&&CampaignSavedData.get(l).enabled;}
     @SubscribeEvent public static void breakBlock(BlockEvent.BreakEvent e){if(locked(e.getPlayer().level(),e.getPos()))e.setCanceled(true);}
     @SubscribeEvent public static void use(PlayerInteractEvent.RightClickBlock e){if(locked(e.getLevel(),e.getPos()))e.setCanceled(true);}
@@ -29,10 +33,12 @@ public final class CampaignProtection {
      * 也由 CbcExplosionHooks 在 CBC 没发 Detonate 时补调。
      */
     public static void explosion(ServerLevel l,net.minecraft.world.level.Explosion ex,List<net.minecraft.core.BlockPos> blocks){
+        if(blocks!=null&&cityLive(l))blocks.removeIf(p->CampaignCityLock.fixture(l,p)); // a city's Create/CBC fixtures are not blown up, campaign on or off
         if(ex==null||!active(l))return;
         CampaignSavedData d=CampaignSavedData.get(l);Set<CampaignUnit> direct=new HashSet<>();
         if(blocks!=null)blocks.removeIf(p->{if(CampaignFront.palletAt(l,p))return true;CampaignUnit u=CampaignBases.at(l,p);if(u==null)return false;direct.add(u);return true;}); // the dropped supply pallet cannot be destroyed
         if(blocks!=null)for(net.minecraft.core.BlockPos p:blocks)CampaignScars.noteBreak(l,p,l.getBlockState(p)); // craters at a node are put back later (CampaignScars)
+        CampaignRoadCraters.explosion(l,ex.getPosition(),blocks); // RD-3 round 9: craters in a road get a road crew, then a repair
         net.minecraft.world.phys.Vec3 at=ex.getPosition();if(at==null||!Double.isFinite(at.lengthSqr()))return;
         float r=com.yourname.radaraddon.strike.StrikeZoneOps.explosionRadius(ex);if(r<.5f)r=4; // radius unreadable: count it as TNT
         double base=Math.max(20,Math.min(150,15*r)),reach=2*r;

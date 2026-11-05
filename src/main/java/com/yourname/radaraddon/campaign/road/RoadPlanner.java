@@ -15,7 +15,7 @@ import java.util.Set;
  * be usable there) or in time slices on the server thread. Pure: no Minecraft types.
  */
 public final class RoadPlanner {
-    private static final int INIT = 0, ROUTE = 1, DONE = 2;
+    private static final int INIT = 0, ROUTE = 1, LINKS = 2, DONE = 3;
     private final List<RoadVertex> vertices;
     private final RoadGraph previous;
     private final RoadHeights heights;
@@ -29,6 +29,7 @@ public final class RoadPlanner {
     private int mstPairs;
     private RoadMask reuse, reuseCoarse;
     private RoadRouter router;
+    private RoadNodeLinks nodeLinks;
     private Set<Long> forbidden = new HashSet<>();
     private final StringBuilder log = new StringBuilder();
 
@@ -46,6 +47,7 @@ public final class RoadPlanner {
             switch (phase) {
                 case INIT -> init();
                 case ROUTE -> routeSlice(until);
+                case LINKS -> linkSlice(until);
                 default -> {}
             }
             if (System.nanoTime() >= until) break;
@@ -78,7 +80,7 @@ public final class RoadPlanner {
         result.signature = RoadGraph.signature(vertices);
         Map<Long, Integer> indexByKey = new HashMap<>();
         for (int i = 0; i < vertices.size(); i++) indexByKey.put(vertices.get(i).key(), i);
-        Set<Integer> kept = new HashSet<>();
+        Set<Integer> kept = new HashSet<>(), ferries = new HashSet<>(), seen = new HashSet<>();
         if (previous != null) {
             result.nextEdge = Math.max(1, previous.nextEdge);
             Map<Integer, RoadVertex> oldById = new HashMap<>();
@@ -89,8 +91,13 @@ public final class RoadPlanner {
                 boolean same = ia != null && ib != null && !p.mut(RoadParams.MUT_NO_INCREMENTAL);
                 if (old.state == RoadEdge.RETIRED) { if (old.done.length > 0) result.edges.add(old.copyMeta()); continue; } // kept for undo
                 if (same && old.usable()) {
+                    int key = Math.min(ia, ib) * 4096 + Math.max(ia, ib);
+                    // RD-5 (log 11-02: zone 1 went 4 -> 8 -> 12 usable edges on 4 vertices): a second unstarted edge of a pair already
+                    // served is a duplicate an earlier re-plan made; it is dropped (a started one stays: it is the player's road now)
+                    if (!seen.add(key) && progress(old) == 0 && old.state != RoadEdge.BUILT && !p.mut(RoadParams.MUT_FERRY_REROUTE)) { log.append("duplicate ").append(old).append(" dropped\n"); continue; }
                     result.edges.add(old.copyMeta());
-                    if (old.state != RoadEdge.FERRY) kept.add(Math.min(ia, ib) * 4096 + Math.max(ia, ib));
+                    if (old.state != RoadEdge.FERRY) kept.add(key);
+                    else ferries.add(key);
                 } else if (progress(old) > 0 || old.state == RoadEdge.BUILT) {
                     RoadEdge r = old.copyMeta();
                     r.state = RoadEdge.RETIRED;
@@ -102,14 +109,20 @@ public final class RoadPlanner {
         land = new int[vertices.size()];
         for (int i = 0; i < land.length; i++) land[i] = i;
         for (int k : kept) RoadTopology.union(land, k / 4096, k % 4096);
+        // RD-5: a kept ferry pair is linked for the topology (it was routed already; routing it again added a second ferry with
+        // its own land stretches next to the first on every re-plan) but its two shores stay separate land
+        Set<Integer> linked = new HashSet<>(kept);
+        if (!p.mut(RoadParams.MUT_FERRY_REROUTE)) {
+            linked.addAll(ferries);
+            for (int k : ferries) separated.add(new int[]{k / 4096, k % 4096});
+        }
         int[] treeCount = new int[1];
-        pairs = RoadTopology.plan(vertices, kept, p, treeCount);
+        pairs = RoadTopology.plan(vertices, linked, p, treeCount);
         mstPairs = treeCount[0];
         reuse = result.cellMask(p.cell);
         reuseCoarse = result.cellMask(p.cell * COARSE);
         for (RoadEdge e : result.edges) if (e.usable()) noteHeights(e);
-        phase = pairs.isEmpty() ? DONE : ROUTE;
-        if (phase == DONE) finish();
+        phase = pairs.isEmpty() ? LINKS : ROUTE;
     }
 
     public static int progress(RoadEdge e) {
@@ -124,6 +137,13 @@ public final class RoadPlanner {
     private RoadHeights coarseHeights;
     private RoadMask corridor;
     private boolean wide, ferryMode, detour;
+    /**
+     * RD-3 round 13b (user: "the far shore is 200 blocks away and it still will not build a bridge"): after no way round with
+     * crossings of at most bridgeMaxSpan, the pair is searched once more for crossings a sea bridge can span (builtSpan) before it
+     * becomes a ferry. The ferry search prices water at 2x land and so crossed 1-4 km straight over the sea, never going round by
+     * land to a narrows; this search does.
+     */
+    private boolean seaMode;
     /** RD-3: sea bridges longer than trussMin planned in this zone so far. */
     private int trussBridges;
     private Set<Long> coarseForbidden = new HashSet<>();
@@ -137,7 +157,7 @@ public final class RoadPlanner {
 
 
     private void routeSlice(long until) {
-        if (pairIndex >= pairs.size()) { phase = DONE; finish(); return; }
+        if (pairIndex >= pairs.size()) { phase = LINKS; return; }
         int[] pr = pairs.get(pairIndex);
         RoadVertex a = vertices.get(pr[0]), b = vertices.get(pr[1]);
         if (coarseHeights == null) coarseHeights = heights.withCell(p.cell * COARSE);
@@ -162,11 +182,12 @@ public final class RoadPlanner {
                     int cells = (int) Math.ceil(a.dist(b) / (p.cell * COARSE));
                     int probes = Math.max(3000, cells * p.coarseProbesPerCell);
                     // RD-3 (screenshot: a coast the road could have followed was crossed as a ferry): the retry looks further round
-                    if (detour) probes = probes + Math.min(probes * (p.coastDetourFactor - 1), 8000); // bounded: a sea that really separates must still leave the ferry search its budget
-                    coarse.limit(detour ? p.coarseMaxExpansions * p.coastDetourFactor : p.coarseMaxExpansions).probeLimit(probes).ferry(ferryMode);
-                    if (!ferryMode && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) coarse.spanLimit(p.bridgeMaxSpan);
+                    boolean wider = detour && !seaMode; // the narrows search keeps the base budget (full-size zones: columns over their cap)
+                    if (wider) probes = probes + Math.min(probes * (p.coastDetourFactor - 1), 8000); // bounded: a sea that really separates must still leave the ferry search its budget
+                    coarse.limit(wider ? p.coarseMaxExpansions * p.coastDetourFactor : p.coarseMaxExpansions).probeLimit(probes).ferry(ferryMode);
+                    if (!ferryMode && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) coarse.spanLimit(seaMode ? p.builtSpan() : p.bridgeMaxSpan);
                 }
-                stage = ferryMode ? "coarse-ferry" : "coarse";
+                stage = ferryMode ? "coarse-ferry" : seaMode ? "coarse-narrows" : "coarse";
             }
             if (coarse != null) {
                 boolean fin = coarse.step(256);
@@ -184,7 +205,13 @@ public final class RoadPlanner {
                     detour = true;
                     coarse = null;
                     continue;
-                } else if (!ferryMode) { // no way round with crossings ≤ bridgeMaxSpan within budget: route over the water, ferry gap
+                } else if (!ferryMode && !seaMode && pairIndex < mstPairs && p.builtSpan() > p.bridgeMaxSpan && !p.mut(RoadParams.MUT_NO_NARROWS)) {
+                    log.append("no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", narrows search\n");
+                    seaMode = true;
+                    edgeProbes0 = heights.probes(); // its own budget, as the ferry search after it
+                    coarse = null;
+                    continue;
+                } else if (!ferryMode) { // no way round with crossings ≤ bridgeMaxSpan (then ≤ builtSpan) within budget: route over the water, ferry gap
                     separated.add(new int[]{pr[0], pr[1]});
                     if (pairIndex >= mstPairs) { // a loop that needs a ferry adds no redundancy
                         log.append("no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", loop dropped\n");
@@ -192,9 +219,10 @@ public final class RoadPlanner {
                         next();
                         return;
                     }
-                    log.append("no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", ferry route\n");
+                    log.append(seaMode ? "no narrows " : "no short crossing ").append(a).append('-').append(b).append(" after ").append(coarse.expansions()).append(", ferry route\n");
                     ferryMode = true;
-                    if (detour) edgeProbes0 = heights.probes(); // RD-3: the ferry search gets its own budget after a failed coast detour
+                    if (detour || seaMode) edgeProbes0 = heights.probes(); // RD-3: the ferry search gets its own budget after a failed coast detour / narrows search
+                    seaMode = false;
                     coarse = null;
                     continue;
                 } else { unroutable(a, b, "coarse miss after " + coarse.expansions()); coarse = null; return; }
@@ -206,9 +234,9 @@ public final class RoadPlanner {
                 if (corridor != null && !(p.mut(RoadParams.MUT_FULL_GRID) && tries >= p.rerouteTries)) router.corridor(corridor, COARSE);
                 if (!p.mut(RoadParams.MUT_FULL_GRID)) {
                     router.weight(pairIndex >= mstPairs ? p.loopHeuristicWeight : p.fineHeuristicWeight).ferry(ferryMode);
-                    if (!ferryMode && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) router.spanLimit(p.bridgeMaxSpan);
+                    if (!ferryMode && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) router.spanLimit(seaMode ? p.builtSpan() : p.bridgeMaxSpan);
                 } else router.weight(p.heuristicWeight);
-                stage = (ferryMode ? "ferry-" : "") + (wide ? "fine-wide" : tries > 0 ? "fine-reroute" + tries : "fine");
+                stage = (ferryMode ? "ferry-" : seaMode ? "narrows-" : "") + (wide ? "fine-wide" : tries > 0 ? "fine-reroute" + tries : "fine");
             }
             boolean fin = router.step(256);
             edgeProgress = 0.3 + 0.7 * router.progress();
@@ -223,7 +251,7 @@ public final class RoadPlanner {
                 }
                 if (!wide && coarsePath != null) { corridor = corridorOf(coarsePath, p.corridorWide); wide = true; router = null; continue; }
                 if (!ferryMode && pairIndex >= mstPairs) { log.append("fine miss ").append(a).append('-').append(b).append(", loop dropped\n"); next(); return; }
-                if (!ferryMode) { log.append("fine miss ").append(a).append('-').append(b).append(", ferry route\n"); ferryMode = true; router = null; corridor = null; coarsePath = null; wide = false; continue; }
+                if (!ferryMode) { log.append("fine miss ").append(a).append('-').append(b).append(", ferry route\n"); ferryMode = true; seaMode = false; router = null; corridor = null; coarsePath = null; wide = false; continue; }
             }
             RoadEdge e = new RoadEdge();
             e.id = result.nextEdge++;
@@ -252,7 +280,7 @@ public final class RoadPlanner {
             // bridge spans over water: re-route round a crossing longer than the limit, else leave it unbuilt (ferry)
             int[] span = longestWaterSpan(e);
             if (span[0] > p.bridgeMaxSpan && !p.mut(RoadParams.MUT_NO_BRIDGE_LIMIT)) {
-                if (tries < p.rerouteTries && !ferryMode) {
+                if (tries < p.rerouteTries && !ferryMode && !seaMode) { // the narrows search went round to this crossing on purpose
                     // forbid the crossing on both grids and find a new corridor (cheap coarse search), never the whole zone
                     for (int i = span[1]; i <= span[2]; i++) {
                         forbidden.add(RoadHeights.key(heights.cellOf(e.px[i]), heights.cellOf(e.pz[i])));
@@ -350,13 +378,18 @@ public final class RoadPlanner {
         RoadRouter r = router, c = coarse;
         if (r != null) live += r.expansions();
         if (c != null) live += c.expansions();
-        return totalExpansions + live;
+        return totalExpansions + live + (nodeLinks == null ? 0 : nodeLinks.expansions());
     }
 
     /** Aprons of every vertex but the two ends, as (x, z, radius) discs the router keeps out of. */
     private double[][] avoid(RoadVertex a, RoadVertex b) {
         List<double[]> out = new ArrayList<>();
-        for (RoadVertex v : vertices) if (v != a && v != b) out.add(new double[]{v.x, v.z, p.apron + p.halfWidth + 3});
+        for (RoadVertex v : vertices) if (v != a && v != b)
+            out.add(new double[]{v.x, v.z, RoadNodeAccess.apron(heights.terrain(), p, v.x, v.z) + p.halfWidth + 3});
+        // Endpoint components are inside the enlarged non-built apron; forbid every other fixed footprint as usual.
+        for (double[] root : heights.terrain().nodeObstacles())
+            if (Math.hypot(root[0] - a.x, root[1] - a.z) > 96 && Math.hypot(root[0] - b.x, root[1] - b.z) > 96)
+                out.add(root);
         return out.toArray(new double[0][]);
     }
 
@@ -390,12 +423,13 @@ public final class RoadPlanner {
         coarsePath = null;
         wide = false;
         ferryMode = false;
+        seaMode = false;
         detour = false;
         forbidden = new HashSet<>();
         coarseForbidden = new HashSet<>();
         edgeProbes0 = -1;
         edgeProgress = 0;
-        if (pairIndex >= pairs.size()) { phase = DONE; finish(); }
+        if (pairIndex >= pairs.size()) phase = LINKS;
     }
 
     /** {length in blocks, first index, last index} of the longest run of deep-water waypoints. */
@@ -418,15 +452,26 @@ public final class RoadPlanner {
         return out;
     }
 
+    private void linkSlice(long until) {
+        stage = "node branches";
+        if (p.mut(RoadParams.MUT_REGULAR_LINKS)) { rings(); phase = DONE; finish(); return; }
+        if (!p.mut(RoadParams.MUT_NO_RING)) {
+            if (nodeLinks == null) nodeLinks = new RoadNodeLinks(result, heights, p, reuseY, log);
+            if (!nodeLinks.step(until)) return;
+        }
+        phase = DONE;
+        finish();
+    }
+
     private void finish() {
-        if (!p.mut(RoadParams.MUT_NO_RING)) rings();
         result.planNanos = System.nanoTime() - started;
-        result.planExpansions = totalExpansions;
+        result.planExpansions = totalExpansions + (nodeLinks == null ? 0 : nodeLinks.expansions());
         result.planProbes = heights.probes();
         result.invalidate();
     }
 
     /**
+     * Test-only regression mutation: the old constant-radius arcs. Production uses RoadNodeLinks.
      * RD-3 (user 10-30: roads stopped short of every node, two lines that never met): at each vertex the edges' first built samples
      * (just past the apron) are joined by arcs round the vertex, like a ring road round a town, leaving out the widest gap between
      * neighbouring ends (half a ring or more, never a full circle through the open side). A ring edge has both ends on the vertex

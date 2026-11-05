@@ -3,7 +3,6 @@ package com.yourname.radaraddon.radionet;
 import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
-import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -11,8 +10,8 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 
 public class TacticalRadioBlockEntity extends BlockEntity {
 
@@ -21,7 +20,12 @@ public class TacticalRadioBlockEntity extends BlockEntity {
     private int tick;
 
     public TacticalRadioBlockEntity(BlockPos pos, BlockState state) {
-        super(RadarAddonMod.TACTICAL_RADIO_BE.get(), pos, state);
+        this(RadarAddonMod.TACTICAL_RADIO_BE.get(), pos, state);
+    }
+
+    /** BP-1：放在地上的背负电台沿用同一套电台站逻辑，只是方块实体类型不同。 */
+    protected TacticalRadioBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
     }
 
     public int getIffCode() {
@@ -54,6 +58,22 @@ public class TacticalRadioBlockEntity extends BlockEntity {
     public void setCallsign(String name) {
         this.callsign = name == null ? "" : name;
         setChanged();
+        publish();
+    }
+
+    /**
+     * BP-1：背负电台放成方块时带上物品里的 IFF / 代号。不经 {@code setByPlayer} 改船 IFF：在船上按船现有 IFF 采纳（同读档）；
+     * 新网里代号已被占用就不带代号。
+     */
+    public void restore(int iff, String cs) {
+        this.iffCode = IffRegistry.clamp(iff);
+        this.callsign = cs == null ? "" : cs;
+        setChanged();
+        rebindShipIff();
+        if (level instanceof ServerLevel sl && !this.callsign.isEmpty()
+                && RadioNetOps.callsignTaken(sl, iffCode, this.callsign, worldPosition)) {
+            this.callsign = "";
+        }
         publish();
     }
 
@@ -96,22 +116,7 @@ public class TacticalRadioBlockEntity extends BlockEntity {
 
     private void publish() {
         if (!(level instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
-        RadioStationSnap s = new RadioStationSnap();
-        s.pos = worldPosition.immutable();
-        s.iff = iffCode;
-        s.callsign = callsign == null ? "" : callsign;
-        Vec3 w = VsShipCache.getBlockWorldPos(sl, worldPosition);
-        s.wx = w.x;
-        s.wy = w.y;
-        s.wz = w.z;
-        if (VS2ReflectionHelper.isVS2Present()) {
-            Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
-            if (ship != null) {
-                s.shipId = VS2ReflectionHelper.getShipId(ship);
-                s.shipSlug = VS2ReflectionHelper.getShipSlug(ship);
-            }
-        }
-        RadioNetIndex.put(sl, s);
+        RadioStationPublish.put(sl, worldPosition, iffCode, callsign);
     }
 
     @Override

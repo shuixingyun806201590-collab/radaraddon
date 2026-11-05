@@ -51,6 +51,8 @@ public final class HeliPilot {
 	HeliCommand lastCmd;
 	TacPicture last;
 	long shotsAgm, shotsAam, rockets, gunRounds, flares;
+	/** PL-014 R6: set only for a player-summoned friendly helicopter (HeliDriver.support); null for every other pilot. */
+	GaSupport support;
 
 	HeliPilot(long shipId, int kind) {
 		this.shipId = shipId;
@@ -86,7 +88,8 @@ public final class HeliPilot {
 		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
 		Vec3 own = vec(body.pos);
 		if (ticks % SCAN_EVERY == 1) {
-			seen = com.yourname.radaraddon.campaign.CampaignAiPilots.flies(shipId) ? HeliSense.campaign(l, shipId, own) : GaSense.scan(l, ship, shipId, own);
+			seen = com.yourname.radaraddon.campaign.CampaignAiPilots.flies(shipId) ? HeliSense.campaign(l, shipId, own)
+					: support != null ? GaSupport.scan(l, ship, shipId, own, support) : GaSense.scan(l, ship, shipId, own);
 			air = kind == HeliPlanner.KIND_AA ? HeliSense.air(l, ship, shipId, own) : null;
 		} else if (air != null) air = GaSense.now(l, air, own);
 		pick(l, own);
@@ -253,6 +256,8 @@ public final class HeliPilot {
 			salvoAt = -1;
 			if (agm > 0) fireAgm(l, ship, HeliSense.now(l, shipId, salvoSecond, own));
 		}
+		// Keep the shared seeker observing between planner fire windows, as on the tactical fighter.
+        if (aam > 0 && air != null) com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.capture(l, shipId, air.shipId, own, nose);
 		if (c.fireAam && aam > 0 && air != null && TacWeapons.missile(l, ship, shipId, air.shipId, own, nose, air.pos, true)) {
 			aam--;
 			shotsAam++;

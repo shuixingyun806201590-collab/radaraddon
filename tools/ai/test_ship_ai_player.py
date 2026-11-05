@@ -63,7 +63,8 @@ GAME = ["ai/ship/ShipTargetPolicy.java", "ai/ship/ShipCampaignPolicy.java", "ai/
         "ai/ship/core/ShipCores.java", "ai/ship/core/ShipCoreSpot.java", "ai/ship/core/ShipCoreBlockEntity.java",
         "network/ShipCoreCommandPacket.java", "network/ShipCoreCommandWork.java", "menu/ShipCoreData.java",
         "firecontrol/FireControlSolver.java", "firecontrol/FireControlSolution.java", "firecontrol/FireControlSimHit.java", "firecontrol/FireControlPitchResult.java",
-        "firecontrol/FireControlWarmStart.java", "firecontrol/FireControlWarmEntry.java", "firecontrol/MunitionLoadout.java"]
+        "firecontrol/FireControlWarmStart.java", "firecontrol/FireControlWarmEntry.java", "firecontrol/MunitionLoadout.java",
+        "radionet/AirSupportHulls.java"]  # PL-014 R6: ShipIff judges support hulls as player vehicles
 
 STUBS = {
     # ---------------- Minecraft ----------------
@@ -193,7 +194,7 @@ public class TickEvent { public enum Phase { START, END } public final Phase pha
     "net/minecraftforge/event/server/ServerStoppingEvent.java": """package net.minecraftforge.event.server;
 public class ServerStoppingEvent { final net.minecraft.server.MinecraftServer s; public ServerStoppingEvent(net.minecraft.server.MinecraftServer s){this.s=s;} public net.minecraft.server.MinecraftServer getServer(){return s;} }""",
     "net/minecraftforge/event/entity/EntityJoinLevelEvent.java": """package net.minecraftforge.event.entity;
-public class EntityJoinLevelEvent { final net.minecraft.world.entity.Entity e; final net.minecraft.world.level.Level l; public EntityJoinLevelEvent(net.minecraft.world.entity.Entity e,net.minecraft.world.level.Level l){this.e=e;this.l=l;} public net.minecraft.world.entity.Entity getEntity(){return e;} public net.minecraft.world.level.Level getLevel(){return l;} }""",
+public class EntityJoinLevelEvent { final net.minecraft.world.entity.Entity e; final net.minecraft.world.level.Level l; public EntityJoinLevelEvent(net.minecraft.world.entity.Entity e,net.minecraft.world.level.Level l){this.e=e;this.l=l;} public net.minecraft.world.entity.Entity getEntity(){return e;} public net.minecraft.world.level.Level getLevel(){return l;} public boolean loaded; public boolean loadedFromDisk(){return loaded;} }""",
     "net/minecraftforge/network/NetworkEvent.java": """package net.minecraftforge.network;
 public class NetworkEvent { public static class Context { public final net.minecraft.server.level.ServerPlayer sender; public Context(net.minecraft.server.level.ServerPlayer s){sender=s;} public void enqueueWork(Runnable r){r.run();} public net.minecraft.server.level.ServerPlayer getSender(){return sender;} public void setPacketHandled(boolean b){} } }""",
     "net/minecraftforge/server/ServerLifecycleHooks.java": """package net.minecraftforge.server; public class ServerLifecycleHooks { public static net.minecraft.server.MinecraftServer CURRENT; public static net.minecraft.server.MinecraftServer getCurrentServer(){return CURRENT;} }""",
@@ -787,7 +788,7 @@ def contracts():
     need("rot.mul(ROT_STAB * inertia * tilt)" in helm and "if (!drive && !buoy) return;" in helm, "VsHelmInducer: righting torque also while only the buoyancy is live")
     need("ShipHelm.buoyancy(l, ship, sid, submersion, draft, taovBuoyant)" in read("ai/ship/ShipPilot.java") and "l.getSeaLevel()" in read("ai/ship/ShipPilot.java"), "ShipPilot measures the draft against the sea level every tick")
     need("Class.forName(\"com.verr1.taov" in read("compat/taov/TaovBuoyancyProbe.java") and "import com.verr1" not in read("compat/taov/TaovBuoyancyProbe.java"), "TaovBuoyancyProbe: reflection only, no hard TAOV reference")
-    need('PROTOCOL = "8"' in net, "ext channel protocol 8 (draft field)")
+    need(any(f'PROTOCOL = "{v}"' in net for v in ("8", "9", "10")), "ext channel protocol >= 8 (draft field; 9 = RLV-5)")
     need("VsHelmInducer" not in guns and "applyForce" not in guns and "VS2ReflectionHelper.getShipOmega" in guns, "guns touch no physics, only read the hull's yaw rate")
     net = read("network/ExtNetwork.java")
     need("ShipCoreCommandPacket.class" in net, "ext channel carries ShipCoreCommandPacket")

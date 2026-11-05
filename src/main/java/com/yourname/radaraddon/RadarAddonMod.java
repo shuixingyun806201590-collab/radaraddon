@@ -285,6 +285,8 @@ public class RadarAddonMod {
       protocols.put("dsAsset", com.yourname.radaraddon.deadlystrike.DsAssetChannel.protocol());
       protocols.put("dsFigurine", com.yourname.radaraddon.deadlystrike.DsFigurineChannel.protocol());
       protocols.put("dsPolicy", com.yourname.radaraddon.deadlystrike.DsPolicyChannel.protocol());
+      protocols.put("bombsight", com.yourname.radaraddon.bombsight.net.NordenNetwork.protocol());
+      protocols.put("radionet", com.yourname.radaraddon.network.RadioNetChannel.protocol());
       protocols.put("bread", MianbaosModernwarfareMod.protocol());
       BUILD_LINE = BuildIdentity.line(BUILD, protocols);
       LOGGER.info(BUILD_LINE);
@@ -708,6 +710,88 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   /** PL-011 (11-03): telescopic steel boom; a row of N extends to 2N as a linear level of the turret tree. */
+   public static final RegistryObject<Block> TELESCOPIC_BOOM = BLOCKS.register(
+      "telescopic_boom", com.yourname.radaraddon.crane.TelescopicBoomBlock::new
+   );
+   public static final RegistryObject<Item> TELESCOPIC_BOOM_ITEM = ITEMS.register(
+      "telescopic_boom", () -> new BlockItem((Block)TELESCOPIC_BOOM.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   /** PL-011 (11-03): crane boom head (吊臂头) - the boom's front block, also a cable sheave. */
+   public static final RegistryObject<Block> CRANE_BOOM_HEAD = BLOCKS.register(
+      "crane_boom_head", com.yourname.radaraddon.crane.CraneBoomHeadBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_BOOM_HEAD_ITEM = ITEMS.register(
+      "crane_boom_head", () -> new BlockItem((Block)CRANE_BOOM_HEAD.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   /** BOOM-3 (11-03): crane hook (吊钩) - hung plumb under a boom head on the hoist rope as its own level. */
+   public static final RegistryObject<Block> CRANE_HOOK = BLOCKS.register(
+      "crane_hook", com.yourname.radaraddon.crane.CraneHookBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_HOOK_ITEM = ITEMS.register(
+      "crane_hook", () -> new BlockItem((Block)CRANE_HOOK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   /** PL-011 (11-03): crane cable sheave (拉索滑轮) - mast top / boom front; cables link themselves in a structure. */
+   public static final RegistryObject<Block> CRANE_CABLE_SHEAVE = BLOCKS.register(
+      "crane_cable_sheave", com.yourname.radaraddon.crane.CraneCableSheaveBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_CABLE_SHEAVE_ITEM = ITEMS.register(
+      "crane_cable_sheave", () -> new BlockItem((Block)CRANE_CABLE_SHEAVE.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   /** PL-011 (11-03): boom luff hinge (变幅铰座) - raises / lowers a boom as a turning level that the aim never drives. */
+   public static final RegistryObject<Block> BOOM_LUFF_HINGE = BLOCKS.register(
+      "boom_luff_hinge", com.yourname.radaraddon.crane.BoomLuffHingeBlock::new
+   );
+   public static final RegistryObject<Item> BOOM_LUFF_HINGE_ITEM = ITEMS.register(
+      "boom_luff_hinge", () -> new BlockItem((Block)BOOM_LUFF_HINGE.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   /** Same settings holder as the boom (TelTarget / TelSlew / TelMin / TelMax), its own type. */
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.crane.TelescopicBoomBlockEntity>> BOOM_LUFF_HINGE_BE = BLOCK_ENTITIES.register(
+      "boom_luff_hinge",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.crane.TelescopicBoomBlockEntity(RadarAddonMod.BOOM_LUFF_HINGE_BE.get(), pos, state),
+               new Block[]{(Block)BOOM_LUFF_HINGE.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.crane.TelescopicBoomBlockEntity>> TELESCOPIC_BOOM_BE = BLOCK_ENTITIES.register(
+      "telescopic_boom",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.crane.TelescopicBoomBlockEntity(RadarAddonMod.TELESCOPIC_BOOM_BE.get(), pos, state),
+               new Block[]{(Block)TELESCOPIC_BOOM.get()}
+            )
+            .build(null)
+   );
+   /** KD-1 (11-03): turret drive (传动控制座) - Create rotation drives one channel of a turret tree (luff/boom/hook/turret). */
+   public static final RegistryObject<Block> CRANE_DRIVE = BLOCKS.register(
+      "crane_drive", com.yourname.radaraddon.crane.CraneDriveBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_DRIVE_ITEM = ITEMS.register(
+      "crane_drive", () -> new BlockItem((Block)CRANE_DRIVE.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.crane.CraneDriveBlockEntity>> CRANE_DRIVE_BE = BLOCK_ENTITIES.register(
+      "crane_drive",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.crane.CraneDriveBlockEntity(RadarAddonMod.CRANE_DRIVE_BE.get(), pos, state),
+               new Block[]{(Block)CRANE_DRIVE.get()}
+            )
+            .build(null)
+   );
+   /** RIG-1 (PL-013 flat crane): crane base (吊机回转座) - assembles a freely built crane into parts. */
+   public static final RegistryObject<Block> CRANE_BASE = BLOCKS.register(
+      "crane_base", com.yourname.radaraddon.crane.rig.CraneBaseBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_BASE_ITEM = ITEMS.register(
+      "crane_base", () -> new BlockItem((Block)CRANE_BASE.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity>> CRANE_BASE_BE = BLOCK_ENTITIES.register(
+      "crane_base",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity(RadarAddonMod.CRANE_BASE_BE.get(), pos, state),
+               new Block[]{(Block)CRANE_BASE.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<MenuType<OrdinanceTankMenu>> ORDINANCE_TANK_MENU = MENUS.register(
       "ordinance_tank", () -> IForgeMenuType.create((windowId, inv, data) -> new OrdinanceTankMenu(windowId, inv, data.readBlockPos()))
    );
@@ -752,6 +836,20 @@ public class RadarAddonMod {
             .clientTrackingRange(256)
             .updateInterval(1)
             .build("loyal_wingman")
+   );
+   /** RIG-0 (PL-013 flat crane): a crane part in any orientation, posed by its owner every tick. */
+   public static final RegistryObject<EntityType<com.yourname.radaraddon.crane.rig.CranePartEntity>> CRANE_PART = ENTITIES.register(
+      "crane_part",
+      () -> Builder.<com.yourname.radaraddon.crane.rig.CranePartEntity>of(com.yourname.radaraddon.crane.rig.CranePartEntity::new, MobCategory.MISC)
+            .sized(1.0F, 1.0F)
+            .fireImmune()
+            .setShouldReceiveVelocityUpdates(false)
+            .setTrackingRange(160)
+            .setUpdateInterval(20)
+            .setCustomClientFactory((pkt, level) -> new com.yourname.radaraddon.crane.rig.CranePartEntity(pkt, level))
+            .clientTrackingRange(160)
+            .updateInterval(20)
+            .build("crane_part")
    );
    public static final RegistryObject<Block> AIRBORNE_RADAR_BLOCK = BLOCKS.register(
       "airborne_radar", () -> new AirborneRadarBlock(Properties.of().mapColor(MapColor.COLOR_BLUE).strength(2.0F).sound(SoundType.METAL)
@@ -946,17 +1044,47 @@ public class RadarAddonMod {
          com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY
       )
    );
+   // IL-1 重型交错负重轮履带（新增 ID）：种类同重型履带，负重轮画成交错的两只单片轮；见 docs/ai/tasks/2026-11-02-track-interleave.md
+   public static final RegistryObject<Block> TRACK_HEAVY_INTERLEAVE_BLOCK = BLOCKS.register(
+      "track_heavy_interleave", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.INTERLEAVE
+      )
+   );
+   // CH-1 克里斯蒂悬挂履带（新增 ID，轻 / 重各一）：种类同轻 / 重型履带，履带断了 / 甩掉后负重轮直接驱动；见 docs/ai/tasks/2026-11-02-track-christie.md
+   public static final RegistryObject<Block> TRACK_LIGHT_CHRISTIE_BLOCK = BLOCKS.register(
+      "track_light_christie", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(2.5F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_LIGHT, com.yourname.radaraddon.vehicle.wheel.TrackStyle.CHRISTIE
+      )
+   );
+   public static final RegistryObject<Block> TRACK_HEAVY_CHRISTIE_BLOCK = BLOCKS.register(
+      "track_heavy_christie", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.CHRISTIE
+      )
+   );
    public static final RegistryObject<Item> TRACK_LIGHT_ITEM = ITEMS.register(
       "track_light", () -> new BlockItem((Block)TRACK_LIGHT_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
    public static final RegistryObject<Item> TRACK_HEAVY_ITEM = ITEMS.register(
       "track_heavy", () -> new BlockItem((Block)TRACK_HEAVY_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
+   public static final RegistryObject<Item> TRACK_HEAVY_INTERLEAVE_ITEM = ITEMS.register(
+      "track_heavy_interleave", () -> new BlockItem((Block)TRACK_HEAVY_INTERLEAVE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_LIGHT_CHRISTIE_ITEM = ITEMS.register(
+      "track_light_christie", () -> new BlockItem((Block)TRACK_LIGHT_CHRISTIE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_HEAVY_CHRISTIE_ITEM = ITEMS.register(
+      "track_heavy_christie", () -> new BlockItem((Block)TRACK_HEAVY_CHRISTIE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity>> TRACK_BE = BLOCK_ENTITIES.register(
       "track",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity::new,
-               new Block[]{(Block)TRACK_LIGHT_BLOCK.get(), (Block)TRACK_HEAVY_BLOCK.get()}
+               new Block[]{(Block)TRACK_LIGHT_BLOCK.get(), (Block)TRACK_HEAVY_BLOCK.get(), (Block)TRACK_HEAVY_INTERLEAVE_BLOCK.get(),
+                  (Block)TRACK_LIGHT_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_CHRISTIE_BLOCK.get()}
             )
             .build(null)
    );
@@ -1527,6 +1655,21 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> TACTICAL_RADIO_ITEM = ITEMS.register(
       "tactical_radio", () -> new BlockItem((Block)TACTICAL_RADIO.get(), new net.minecraft.world.item.Item.Properties())
    );
+   /** BP-1：背负电台（胸甲槽），背着 = 随身战术电台。 */
+   public static final RegistryObject<Item> BACKPACK_RADIO = ITEMS.register(
+      "backpack_radio", com.yourname.radaraddon.item.BackpackRadioItem::new
+   );
+   /** BP-1：放在地上的背负电台（没有自己的物品，掉落 / 放置都用 {@link #BACKPACK_RADIO}）。 */
+   public static final RegistryObject<Block> BACKPACK_RADIO_BLOCK = BLOCKS.register(
+      "backpack_radio", com.yourname.radaraddon.block.BackpackRadioBlock::new
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.radionet.BackpackRadioBlockEntity>> BACKPACK_RADIO_BE = BLOCK_ENTITIES.register(
+      "backpack_radio",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.radionet.BackpackRadioBlockEntity::new, new Block[]{(Block)BACKPACK_RADIO_BLOCK.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<BlockEntityType<TacticalRadioBlockEntity>> TACTICAL_RADIO_BE = BLOCK_ENTITIES.register(
       "tactical_radio",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
@@ -1979,6 +2122,9 @@ public class RadarAddonMod {
       com.yourname.radaraddon.ai.ground.core.GroundCoreRegistry.register(bus); // GV-1 ground AI core block (PL-007)
       com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);
       com.yourname.radaraddon.munitions.heavy.HeavyBombRegistry.register(bus);
+      com.yourname.radaraddon.munitions.kg.KgBombRegistry.register(bus);
+      com.yourname.radaraddon.antimissile.AmRegistry.register(bus);
+      com.yourname.radaraddon.bombsight.NordenSightRegistry.register(bus); // NB-1 Norden bombsight
       ModParticles.PARTICLE_TYPES.register(bus);
       ModSounds.SOUND_EVENTS.register(bus);
       BLOCKS.register(bus);
@@ -1988,11 +2134,17 @@ public class RadarAddonMod {
       com.yourname.radaraddon.industry.IndustryDim.register(bus);
       com.yourname.radaraddon.activity.ActivityDim.register(bus);
       BLOCK_ENTITIES.register(bus);
+      com.yourname.radaraddon.heliircm.HeliIrcmRegistry.register(bus);
       MENUS.register(bus);
       ENTITIES.register(bus);
       com.yourname.radaraddon.deadlystrike.DsFigurineLuckyAura.EFFECTS.register(bus);
       CREATIVE_MODE_TABS.register(bus);
       MianbaosModernwarfareMod.hook(bus);
+      // PL-014 D3: per-world server switches for tactical radio / Milu support (serverconfig/radaraddon-radio-server.toml).
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.SERVER,
+         com.yourname.radaraddon.radionet.RadioServerConfig.SPEC,
+         com.yourname.radaraddon.radionet.RadioServerConfig.FILE);
       if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
          net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
             net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
@@ -2019,8 +2171,11 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.compat.create.RadarCreateMovement.boot();
                   RadarAddonNetwork.register();
                   com.yourname.radaraddon.network.RcwsNetwork.register();
+                  com.yourname.radaraddon.network.RadioNetChannel.register(); // PL-014 R2/D7: radaraddon:radionet (protocol in RadioNetChannel)
                   com.yourname.radaraddon.network.ExtNetwork.register();
                   com.yourname.radaraddon.network.CatapultNetwork.register();
+                  com.yourname.radaraddon.bombsight.net.NordenNetwork.register(); // NB-1 / CCIP-1: radaraddon:bombsight (protocol in NordenNetwork)
+                  com.yourname.radaraddon.eventveh.net.EventVehNetwork.register(); // PL-010: radaraddon:event protocol 1
                   com.yourname.radaraddon.network.TrackNetwork.register();
                   com.yourname.radaraddon.network.RotorNetwork.register();
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();

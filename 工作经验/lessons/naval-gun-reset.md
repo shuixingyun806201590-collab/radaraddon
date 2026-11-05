@@ -16,6 +16,7 @@
 - 不要在 CBC mixin 里硬引本模组；三个巨炮 mixin + 后坐动画 mixin 都只反射 `NavalCbcBridge`，失败 5 s 重试。
 - 主通道已 251/256：新表现包放 `ext` 通道（协议 6）。
 - 装弹类不铺 1×2 占位（会挡装填器沿炮轴推进），只收碰撞。
+- 11-01 装填机推药包，最后一包总留在门口（1 包时进不去）：CBC 螺闩 `canLoadBlock` 恒 false，推弹头进不了螺闩格。现在巨炮螺闩开闩时放行装填器，弹药判定仍走 CBC（`test_naval_breech_load.py`；编译和实机都还没验）。
 
 ## 下次如何验证
 1. `python tools/ai/test_naval_gun_reset.py` 过、`--old` 每段都失败。

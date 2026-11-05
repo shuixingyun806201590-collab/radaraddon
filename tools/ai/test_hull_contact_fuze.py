@@ -93,7 +93,8 @@ check("hitShip == launch" in dud and "isOwnShipHit(projectile, hit)" in dud and 
       "foreign hull blocks only")
 ign = SAFE.split("public static boolean shouldIgnoreImpact(Entity projectile, HitResult hit) {")[1].split("\n\t}\n")[0]
 check(ign.count("dudOnForeignHull(") == 4, "rack fuse, decoyed, freefall, dud: stop on a foreign hull")
-prox = AIM.split("public static boolean proximity(")[1].split("\n    }\n")[0]
+# TC-1: the segment test moved into proximityPoint (proximity() is proximityPoint(...) != null).
+prox = AIM.split("public static Vec3 proximityPoint(" if "public static Vec3 proximityPoint(" in AIM else "public static boolean proximity(")[1].split("\n    }\n")[0]
 check("VsPhysics.pointVelocity(VsPhysics.shipById(level, shipId), aim).scale(1.0 / 20.0)" in prox
       and "old = old.add(step);" in prox and "next = next.subtract(step);" in prox, "proximity fuze in the target's frame")
 

@@ -45,12 +45,19 @@ public final class CiwsGunControl {
     public static void dispatch(ServerLevel level, BlockPos ecsPos, ApsMode mode,
                                 Iterable<ApsThreatHint> threats,
                                 boolean engageHostileVs) {
+        dispatch(level, ecsPos, mode, threats, engageHostileVs, false);
+    }
+
+    /** As above; {@code engageUnknownVs} = the console's "近防打未知VS" switch (CiwsUnknownVsRule). */
+    public static void dispatch(ServerLevel level, BlockPos ecsPos, ApsMode mode,
+                                Iterable<ApsThreatHint> threats,
+                                boolean engageHostileVs, boolean engageUnknownVs) {
         if (level == null || ecsPos == null) return;
         List<CiwsBlockEntity> guns = findGuns(level, ecsPos);
         if (guns.isEmpty()) return;
 
         for (CiwsBlockEntity g : guns) {
-            g.applyEcsVsPolicy(engageHostileVs);
+            g.applyEcsVsPolicy(engageHostileVs, engageUnknownVs && mode != ApsMode.OFF);
         }
 
         if (mode == ApsMode.OFF) {

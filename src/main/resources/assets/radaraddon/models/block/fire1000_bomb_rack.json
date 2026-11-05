@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "forge:obj",
+  "model": "radaraddon:models/block/fire1000_bomb_rack.obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:block/kg_bomb_rack"
+  }
+}

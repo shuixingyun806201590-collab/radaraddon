@@ -81,7 +81,27 @@ public class OrdinanceTelMenu extends AbstractContainerMenu {
 	}
 
 	public boolean yawAxis() {
-		return data.get(OrdinanceTelData.YAW_AXIS) != 0;
+		return data.get(OrdinanceTelData.YAW_AXIS) == 1;
+	}
+
+	/** A telescopic boom level (PL-011): target / limits in blocks, speed in blocks per second. */
+	public boolean boom() {
+		return data.get(OrdinanceTelData.YAW_AXIS) == 2;
+	}
+
+	/** A boom luff hinge level (PL-011): degrees, shown as luffing. */
+	/** KD-1: a shaft drives this (root) turret. */
+	public boolean kinetic() {
+		return data.get(OrdinanceTelData.KINETIC) == 1;
+	}
+
+	/** KD-1: shaft speed, RPM (signed). */
+	public float rpm() {
+		return data.get(OrdinanceTelData.RPM) / 10.0F;
+	}
+
+	public boolean luff() {
+		return data.get(OrdinanceTelData.YAW_AXIS) == 3;
 	}
 
 	public static int packAngle(int base, float deg) {
@@ -90,7 +110,8 @@ public class OrdinanceTelMenu extends AbstractContainerMenu {
 	}
 
 	public static int packSlew(float dps) {
-		int raw = Math.round(Mth.clamp(dps, 1.0F, 180.0F) * 10.0F);
+		// down to 0.1: a boom runs 0.25..8 blocks/s (the turret clamps to its own 1..180 on the server)
+		int raw = Math.round(Mth.clamp(dps, 0.1F, 180.0F) * 10.0F);
 		return PACK_SLEW + Mth.clamp(raw, 0, 2000);
 	}
 

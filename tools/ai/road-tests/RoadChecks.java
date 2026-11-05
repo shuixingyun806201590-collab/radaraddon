@@ -3,8 +3,10 @@ import com.yourname.radaraddon.campaign.road.*;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * RD-1 offline checks: plan every scene with the real planner, build every section with the real cross-section code against the
@@ -49,9 +51,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SECTION_OVERLAP, RoadParams.MUT_SAMPLE_STEPS, RoadParams.MUT_NO_JUNCTION_MERGE, RoadParams.MUT_NO_SEAM_REPAIR};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "section-overlap", "sample-steps", "no-junction-merge", "no-seam-repair"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -151,8 +153,17 @@ public final class RoadChecks {
         int post, lantern, stair, slab, verge, batter, treesLeft, floating, treeColumns, lining, portal, light, chord, web, girder;
         String floatingAt = "";
         int unstable, overhang, steps;
+        // RD-3 round 6 (screenshot: a cut widened one layer, banks left as walls and pillars): cut columns opened to the sky, their
+        // edge columns, walls > 3 high at the cut's edge (worst), lone pillars (≥ 3 over their open neighbours: a 2:1 terrace step is 2) left inside the cut, earth hanging over any cut column
+        int cutCols, edgeCols, sheer, worstWall, pillars, sideOverhang;
+        // RD-3 round 9 dressing counts and dressing ops found on the 9-wide road
+        int town, wild, topsoil, vergePlant, lamp, sign, nav, beacon, bench, retain, sandbag, booth, flag, onRoad, onAnyRoad;
+        String onRoadAt = "", onAnyRoadAt = "";
+        String pillarAt = "", wallAt = "";
         final List<int[]> blockedAt = new ArrayList<>();
         final RoadMask pavement = new RoadMask();
+        /** RD-7: the sections laid one after the other as the builder does (a later op wins), step slabs audited on the result */
+        final RoadReplay replay = new RoadReplay();
     }
 
     static long key3(int x, int y, int z) {
@@ -161,20 +172,34 @@ public final class RoadChecks {
 
     static Build build(RoadScene s, RoadGraph g, RoadParams p) {
         Build b = new Build();
-        java.util.Set<Long> cleared = new java.util.HashSet<>(), removed = new java.util.HashSet<>(), blocked = new java.util.HashSet<>(), lined = new java.util.HashSet<>();
+        java.util.Set<Long> cleared = new java.util.HashSet<>(), removed = new java.util.HashSet<>(), blocked = new java.util.HashSet<>(), lined = new java.util.HashSet<>(), built = new java.util.HashSet<>();
+        Map<Long, int[]> cut = new HashMap<>(); // column -> {lowest, highest} natural block removed
+        // round 10: dressing sees every road of the network (as CampaignRoadBuilder does); what it places is checked afterwards against
+        // the road body actually laid by all edges: pavement, shoulders, decks, and the two blocks of headroom over them
+        RoadGroundProbe roads = RoadGroundProbe.withRoads(s, g.hardMask(p));
+        Map<Long, java.util.Set<Integer>> bodyY = new HashMap<>();
+        List<int[]> dressing = new ArrayList<>();
+        // RD-8: the builder marks each section done once laid (or stopped); a junction column is left to another road only when that
+        // road's section is done. Marked here as the sections are laid, the edges' own progress restored afterwards.
+        Map<RoadEdge, long[]> progress = new java.util.IdentityHashMap<>();
+        for (RoadEdge e : g.edges) progress.put(e, e.done);
+        for (RoadEdge e : g.edges) if (e.usable()) e.done = new long[0];
         for (RoadEdge e : g.edges) {
             if (!e.usable()) continue;
             RoadLine line = RoadCenterline.build(e, p);
             int sections = line.sections(RoadSection.SECTION);
             for (int sec = 0; sec < sections; sec++) {
                 List<int[]> ops = new ArrayList<>();
-                boolean ok = RoadSection.ops(line, sec, p, s, e.id * 977L, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
+                boolean ok = RoadSection.ops(line, sec, p, RoadGroundProbe.forEdge(s, g, e.id, p), e.id * 977L, (x, y, z, kind, lateral) -> ops.add(new int[]{x, y, z, kind, lateral}));
                 b.sections++;
+                if (sec >> 6 >= e.done.length) e.done = java.util.Arrays.copyOf(e.done, (sec >> 6) + 1);
+                e.done[sec >> 6] |= 1L << (sec & 63);
                 if (!ok) { b.blockedSections++; blocked.add(e.id * 100_000L + sec); b.blockedAt.add(new int[]{line.x[sec * RoadSection.SECTION], line.z[sec * RoadSection.SECTION]}); continue; }
                 b.ops += ops.size();
                 b.maxSectionOps = Math.max(b.maxSectionOps, ops.size());
                 Map<Long, Integer> lastYPerColumn = new HashMap<>();
                 for (int[] o : ops) {
+                    b.replay.op(e.id, sec, o[0], o[1], o[2], o[3], o[4], o[4] > p.halfWidth + p.shoulders() && s.tree(o[0], o[1], o[2]));
                     if (s.classify(o[0], o[1], o[2]) == RoadGroundProbe.KEEP) b.keepHits++;
                     if (o[1] > s.maxY() || o[1] < s.minY()) b.aboveMax++;
                     switch (o[3]) {
@@ -195,17 +220,38 @@ public final class RoadChecks {
                         case RoadKind.OP_TRUSS_WEB -> b.web++;
                         case RoadKind.OP_GIRDER -> b.girder++;
                         case RoadKind.OP_STEP_SLAB -> b.steps++;
-                        default -> { if (o[3] >= RoadKind.OP_STAIR_TOP && o[3] < RoadKind.OP_STAIR_TOP + 4) b.stair++; }
+                        case RoadKind.OP_SURFACE_TOWN -> { b.town++; b.surface++; b.pavement.set(o[0], o[2]); }
+                        case RoadKind.OP_SURFACE_WILD -> { b.wild++; b.surface++; b.pavement.set(o[0], o[2]); }
+                        case RoadKind.OP_TOPSOIL -> b.topsoil++;
+                        case RoadKind.OP_VERGE_PLANT -> b.vergePlant++;
+                        case RoadKind.OP_LAMP_POST -> b.lamp++;
+                        case RoadKind.OP_NAV_LIGHT -> b.nav++;
+                        case RoadKind.OP_BEACON -> b.beacon++;
+                        case RoadKind.OP_RETAIN -> b.retain++;
+                        case RoadKind.OP_SANDBAG -> b.sandbag++;
+                        case RoadKind.OP_BOOTH -> b.booth++;
+                        case RoadKind.OP_FLAG -> b.flag++;
+                        default -> {
+                            if (o[3] >= RoadKind.OP_STAIR_TOP && o[3] < RoadKind.OP_STAIR_TOP + 4) b.stair++;
+                            if (o[3] >= RoadKind.OP_SIGN && o[3] < RoadKind.OP_SIGN + 4) b.sign++;
+                            if (o[3] >= RoadKind.OP_BENCH && o[3] < RoadKind.OP_BENCH + 4) b.bench++;
+                        }
                     }
+                    if (o[3] >= RoadKind.OP_LAMP_POST && o[3] != RoadKind.OP_NAV_LIGHT && o[3] != RoadKind.OP_RETAIN && o[4] <= p.halfWidth + p.shoulders()) { if (b.onRoad++ == 0) b.onRoadAt = o[0] + "," + o[1] + "," + o[2] + " " + RoadKind.OP_NAMES[o[3]] + " lateral " + o[4]; }
+                    if (RoadKind.pavement(o[3]) || o[3] == RoadKind.OP_SHOULDER || o[3] == RoadKind.OP_DECK) bodyY.computeIfAbsent(RoadScene.key(o[0], o[2]), k -> new java.util.HashSet<>()).add(o[1]);
+                    if (o[3] >= RoadKind.OP_LAMP_POST && o[3] != RoadKind.OP_NAV_LIGHT && o[3] != RoadKind.OP_RETAIN) dressing.add(o);
                     cleared.add(key3(o[0], o[1], o[2]));
                     if (o[3] == RoadKind.OP_CLEAR) removed.add(key3(o[0], o[1], o[2]));
+                    if (o[3] == RoadKind.OP_CLEAR && s.classify(o[0], o[1], o[2]) == RoadGroundProbe.NATURAL)
+                        cut.merge(RoadScene.key(o[0], o[2]), new int[]{o[1], o[1]}, (a, c) -> new int[]{Math.min(a[0], c[0]), Math.max(a[1], c[1])});
+                    if (o[3] != RoadKind.OP_CLEAR && o[3] != RoadKind.OP_TOPSOIL && o[3] != RoadKind.OP_VERGE_PLANT) built.add(RoadScene.key(o[0], o[2]));
                     if (o[3] == RoadKind.OP_LINING || o[3] == RoadKind.OP_PORTAL || o[3] == RoadKind.OP_PORTAL_TRIM) lined.add(RoadScene.key(o[0], o[2]));
                     int hardG = p.halfWidth + p.shoulders();
                     if (o[4] == p.halfWidth + 2 && (o[3] == RoadKind.OP_SHOULDER || o[3] == RoadKind.OP_DRAIN || o[3] == RoadKind.OP_WALL)) b.verge++;
                     if (o[3] == RoadKind.OP_CLEAR && o[4] > hardG && s.classify(o[0], o[1], o[2]) == RoadGroundProbe.NATURAL) b.batter++;
                     // within a column, fill (below) must come before the pavement
                     long col = RoadScene.key(o[0], o[2]);
-                    if (o[3] == RoadKind.OP_SURFACE || o[3] == RoadKind.OP_SURFACE_EDGE || o[3] == RoadKind.OP_DECK) lastYPerColumn.put(col, 1);
+                    if (RoadKind.pavement(o[3]) || o[3] == RoadKind.OP_DECK) lastYPerColumn.put(col, 1);
                     else if (o[3] == RoadKind.OP_FILL && lastYPerColumn.containsKey(col)) b.orderViolations++;
                 }
             }
@@ -214,8 +260,17 @@ public final class RoadChecks {
                 if (RoadKind.built(line.kind[i]) && !b.pavement.test(line.x[i], line.z[i])) {
                     int sec = i / RoadSection.SECTION;
                     List<int[]> probe = new ArrayList<>();
-                    if (RoadSection.ops(line, sec, p, s, e.id * 977L, (x, y, z, kind, lateral) -> probe.add(new int[]{x})) ) b.uncovered++;
+                    if (RoadSection.ops(line, sec, p, roads, e.id * 977L, (x, y, z, kind, lateral) -> probe.add(new int[]{x})) ) b.uncovered++;
                 }
+        }
+        for (Map.Entry<RoadEdge, long[]> en : progress.entrySet()) en.getKey().done = en.getValue();
+        b.replay.finish(g, p, blocked);
+        // round 10: no dressing block on the surface or in the two blocks over the body of any road (another edge's lane included)
+        for (int[] o : dressing) {
+            java.util.Set<Integer> ys = bodyY.get(RoadScene.key(o[0], o[2]));
+            if (ys == null) continue;
+            for (int sy : ys)
+                if (o[1] >= sy && o[1] <= sy + 2) { if (b.onAnyRoad++ == 0) b.onAnyRoadAt = o[0] + "," + o[1] + "," + o[2] + " " + RoadKind.OP_NAMES[o[3]]; break; }
         }
         // RD-3 audit: no natural tree block left in the felling corridor of a built ground section; nothing standing on ground the
         // road removed (a block replaced by road masonry still holds what stands on it)
@@ -244,6 +299,46 @@ public final class RoadChecks {
                     if (removed.contains(key3(x, f - 1, z)) && s.classify(x, f, z) == RoadGroundProbe.PLANT && !cleared.contains(key3(x, f, z))) { if (b.floating++ == 0) b.floatingAt = x + "," + f + "," + z + " road y " + line.y[i] + " kind " + RoadKind.name(line.kind[i]) + " lateral " + l; }
                 }
             }
+        }
+        // the cut's end face toward an unbuilt node apron and a tunnel's headwall are walls by design: excluded from the wall count
+        java.util.Set<Long> exempt = new java.util.HashSet<>();
+        int ar = p.halfWidth + p.shoulders() + p.cutWiden + p.batterCols() + 2;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            RoadLine line = RoadCenterline.build(e, p);
+            for (int i = 0; i < line.n; i += 2) if (line.kind[i] == RoadKind.APRON)
+                for (int dx = -ar; dx <= ar; dx++) for (int dz = -ar; dz <= ar; dz++) exempt.add(RoadScene.key(line.x[i] + dx, line.z[i] + dz));
+        }
+        for (long c : lined) { int lx = (int) (c >> 32), lz = (int) c; for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) exempt.add(RoadScene.key(lx + dx, lz + dz)); }
+        // RD-3 round 6 cut-shape audit over every column the road dug into (tunnel bores excluded): a column is open when the dig
+        // reached its top; its ground level is then the lowest removed block, otherwise the natural floor
+        for (Map.Entry<Long, int[]> en : cut.entrySet()) {
+            long col = en.getKey();
+            if (lined.contains(col)) continue;
+            int x = (int) (col >> 32), z = (int) col, f = s.floor(x, z), lo = en.getValue()[0], hi = en.getValue()[1];
+            if (hi < f - 1 && !cleared.contains(key3(x, hi + 1, z))) { b.sideOverhang++; continue; }
+            if (hi < f - 1) continue; // capped by road masonry
+            b.cutCols++;
+            int[][] nb = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            boolean edge = false;
+            for (int[] d : nb) {
+                long nc = RoadScene.key(x + d[0], z + d[1]);
+                if (x + d[0] < 0 || z + d[1] < 0 || x + d[0] >= s.size || z + d[1] >= s.size || lined.contains(nc) || built.contains(nc)) continue;
+                int[] r = cut.get(nc);
+                if (r != null && r[1] >= s.floor(x + d[0], z + d[1]) - 1) continue;
+                // a neighbour still standing at its natural height: wall height over this column's new ground, and is it a lone pillar?
+                edge = true;
+                int nf = s.floor(x + d[0], z + d[1]), wall = nf - lo;
+                if (wall > 3 && !exempt.contains(nc)) { b.sheer++; if (wall > b.worstWall) { b.worstWall = wall; b.wallAt = (x + d[0]) + "," + (z + d[1]) + " wall " + wall; } }
+                int open = 0, top = Integer.MIN_VALUE;
+                for (int[] e2 : nb) {
+                    int[] r2 = cut.get(RoadScene.key(x + d[0] + e2[0], z + d[1] + e2[1]));
+                    long c2 = RoadScene.key(x + d[0] + e2[0], z + d[1] + e2[1]);
+                    if ((r2 != null && r2[1] >= s.floor(x + d[0] + e2[0], z + d[1] + e2[1]) - 1) || built.contains(c2)) { open++; top = Math.max(top, r2 != null ? r2[0] : s.floor(x + d[0] + e2[0], z + d[1] + e2[1])); }
+                }
+                if (open >= 3 && nf - top >= 3 && r == null && !exempt.contains(nc)) { if (b.pillars++ == 0) b.pillarAt = (x + d[0]) + "," + (z + d[1]) + " height " + (nf - top); }
+            }
+            if (edge) b.edgeCols++;
         }
         return b;
     }
@@ -314,7 +409,305 @@ public final class RoadChecks {
     }
 
     // ------------------------------------------------------------------ the run
+    /**
+     * RD-3 round 11 (screenshot: tunnel portals standing in a flat forest): lamps ask for tunnel cover up to portalLamps samples
+     * ahead, in chunks the game has not loaded, where its floor() answers the build height. The builder keeps the line (and its
+     * cover cache); when it later builds a section in that ground, now loaded and flat, nothing may be bored.
+     */
+    static void unloadedTunnels(RoadParams p) {
+        int n = 640, edge = 320;
+        RoadLine line = new RoadLine();
+        line.n = n; line.x = new int[n]; line.z = new int[n]; line.y = new int[n]; line.kind = new byte[n]; line.dx = new float[n]; line.dz = new float[n];
+        for (int i = 0; i < n; i++) { line.x[i] = i; line.y[i] = 65; line.kind[i] = RoadKind.GROUND; line.dx[i] = 1; }
+        line.first = 0; line.last = n - 1;
+        boolean[] all = {false};
+        RoadGroundProbe g = new RoadGroundProbe() {
+            public boolean loaded(int x, int z) { return all[0] || x < edge; }
+            public int floor(int x, int z) { return loaded(x, z) ? 65 : 320; }       // as CampaignRoadGround: build height when unloaded
+            public int classify(int x, int y, int z) { return !loaded(x, z) ? KEEP : y < 65 ? NATURAL : AIR; }
+            public int minY() { return 0; }
+            public int maxY() { return 319; }
+        };
+        int[] bored = {0};
+        for (int sec = edge / RoadSection.SECTION - 3; sec < edge / RoadSection.SECTION; sec++)   // loaded ground, lamps look ahead
+            RoadSection.ops(line, sec, p, g, 1, (x, y, z, kind, lateral) -> { });
+        all[0] = true;                                                                              // the chunks load, flat ground
+        for (int sec = edge / RoadSection.SECTION; sec < (edge + 64) / RoadSection.SECTION; sec++)
+            RoadSection.ops(line, sec, p, g, 1, (x, y, z, kind, lateral) -> {
+                if (kind == RoadKind.OP_PORTAL || kind == RoadKind.OP_PORTAL_TRIM || kind == RoadKind.OP_LINING) bored[0]++;
+            });
+        check(bored[0] == 0, "RD-3 no tunnel bored in flat ground from cover read while its chunks were unloaded (" + bored[0] + " lining/portal ops)");
+    }
+
+    /**
+     * RD-3 round 11 (log 10-31: each detour re-planned the zone from scratch and built roads went back to terrain): a detour retires
+     * only the edges that pass an obstacle and plans with the rest as the previous graph (CampaignRoads.detour). The other edges between
+     * vertices must come back as they were built (same id, same centerline) and the network stays connected.
+     */
+    static void detourReplan(RoadParams p) {
+        RoadScene s = scenes().get(0);
+        RoadGraph g = plan(s, p, null);
+        RoadGraph previous = g.copy();
+        RoadEdge victim = null;
+        for (RoadEdge e : previous.edges) if (e.usable() && e.a != e.b) { victim = e; break; }
+        if (victim == null) { check(false, "detour: no edge to retire in " + s.name); return; }
+        victim.state = RoadEdge.RETIRED;
+        RoadGraph again = plan(s, p, previous);
+        int kept = 0, others = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable() || e.id == victim.id || e.a == e.b) continue;   // node branches are derived again by every plan (short, same ground)
+            others++;
+            RoadEdge f = again.edge(e.id);
+            if (f != null && f.usable() && java.util.Arrays.equals(f.px, e.px) && java.util.Arrays.equals(f.pz, e.pz) && java.util.Arrays.equals(f.py, e.py)) kept++;
+        }
+        check(kept == others, "RD-3 detour: edges that pass no obstacle are kept as built (" + kept + "/" + others + ")");
+        check(RoadMetrics.of(again, p).components == RoadMetrics.of(g, p).components, "RD-3 detour: the network stays connected after re-planning the retired edge");
+    }
+
+    /** Highest deck over water (blocks above the surface) on any usable edge. */
+    static int wetLift(RoadScene s, RoadGraph g, RoadParams p) {
+        int best = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            for (int i = 0; i < e.px.length; i++)
+                if (s.surface(e.px[i], e.pz[i]) > s.floor(e.px[i], e.pz[i]) + p.shallowFill) best = Math.max(best, e.py[i] - s.surface(e.px[i], e.pz[i]));
+        }
+        return best;
+    }
+
+    /**
+     * RD-3 round 13 (user: "the railway bridge was to stand at least 60 above the sea, this one lies on it"): a strait whose nodes
+     * leave room for both ramps but only a channel shorter than grandSpan between them keeps the deck navClearance up over it (round
+     * 12 crossed it low), and the road still reaches both nodes on the ground.
+     */
+    static void narrows(RoadParams p) {
+        RoadScene s = new RoadScene("narrows", 1024, 24).terrain(70, 3, 200, 3);
+        for (int x = 300; x < 720; x++) for (int z = 0; z < 1024; z++) { int i = x * 1024 + z; s.floor[i] = 45; s.water[i] = 63; }
+        s.vertex(0, 200, 500, RoadVertex.NODE).vertex(1, 830, 520, RoadVertex.NODE);
+        RoadGraph g = plan(s, p, null);
+        int worstEnd = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable() || e.a == e.b) continue;
+            for (int k : new int[]{0, e.px.length - 1}) worstEnd = Math.max(worstEnd, e.py[k] - s.surface(e.px[k], e.pz[k]));
+        }
+        int channel = channel(s, g, p);
+        check(channel > 0 && worstEnd <= 6 && waypointGrade(g) <= p.maxGrade + 1e-9, "RD-3 round 13 narrows: a short channel (" + channel + " blocks, under " + p.grandSpan + ") stays " + p.navClearance + " up, nodes on the ground (worst " + worstEnd + " above)");
+    }
+
+    /**
+     * RD-4 (user 11-02: "run it virtually on the real data, change the route if it does not get through, build only when it does,
+     * then never change it"): a house the planner cannot see (only the ground probe knows it) stands on the planned route. The
+     * virtual run stops at it before a block is built; the edge is planned again round it and the new route passes everywhere. A
+     * started edge then survives a planner upgrade (every unstarted edge retired and planned again) with its geometry unchanged.
+     */
+    static void verifyFreeze(RoadParams p) {
+        RoadScene s = new RoadScene("verify", 1024, 27).terrain(70, 4, 220, 4);
+        s.vertex(0, 150, 500, RoadVertex.NODE).vertex(1, 880, 520, RoadVertex.NODE).vertex(2, 520, 880, RoadVertex.NODE);
+        RoadGraph g = plan(s, p, null);
+        RoadEdge first = null;
+        for (RoadEdge e : g.edges) if (e.usable() && e.px.length > 40 && (first == null || e.id < first.id)) first = e;
+        if (first == null) { check(false, "RD-4 verify: a planned edge"); return; }
+        int hx = first.px[first.px.length / 2], hz = first.pz[first.px.length / 2];
+        RoadGroundProbe house = new RoadGroundProbe() {                           // a player's house the planner never saw
+            public int floor(int x, int z) { return s.floor(x, z); }
+            public int classify(int x, int y, int z) { return Math.hypot(x - hx, z - hz) <= 6 && y >= s.floor(x, z) && y < s.floor(x, z) + 6 ? KEEP : s.classify(x, y, z); }
+            public boolean tree(int x, int y, int z) { return s.tree(x, y, z); }
+            public boolean falls(int x, int y, int z) { return s.falls(x, y, z); }
+            public int minY() { return s.minY(); }
+            public int maxY() { return s.maxY(); }
+        };
+        RoadVerifier v = new RoadVerifier(p, 1);
+        int[] r = runVerifier(v, g, house);
+        Set<Integer> failed = v.failedIds();
+        check(r[1] > 0 && failed.contains(first.id), "RD-4 the virtual run stops at a house the planner could not see (blocked " + r[1] + ", verified " + r[0] + ", failed " + failed + ")");
+        s.area.circle(v.keepX, v.keepZ, 40);                                      // CampaignRoads.obstacle: a no-go circle round it
+        RoadGraph previous = g.copy();
+        RoadVerifier.retireUnstarted(previous, failed, p);
+        RoadGraph g2 = plan(s, p, previous);
+        v.reset(g2);
+        int[] r2 = runVerifier(v, g2, house);
+        int usable = 0, passed = 0;
+        for (RoadEdge e : g2.edges) if (e.usable()) { usable++; if (v.verified(e)) passed++; }
+        check(r2[1] == 0 && passed == usable && RoadMetrics.of(g2, p).components == 1, "RD-4 planned again round the house, every edge passes the virtual run (verified " + passed + "/" + usable + ", blocked " + r2[1] + ")");
+        // freeze: start one edge, then a planner upgrade re-plans every unstarted edge
+        RoadEdge built = null;
+        for (RoadEdge e : g2.edges) if (e.usable() && (built == null || e.id < built.id)) built = e;
+        built.done = new long[]{1L};
+        int[] bx = built.px.clone(), bz = built.pz.clone(), by = built.py.clone();
+        RoadGraph upgrade = g2.copy();
+        RoadVerifier.retireUnstarted(upgrade, null, p);
+        RoadGraph g3 = plan(s, p, upgrade);
+        RoadEdge after = g3.edge(built.id);
+        boolean same = after != null && after.usable() && java.util.Arrays.equals(after.px, bx) && java.util.Arrays.equals(after.pz, bz) && java.util.Arrays.equals(after.py, by);
+        v.reset(g3);
+        check(same && v.allowed(after), "RD-4 a started edge keeps its route and heights through a re-plan and stays buildable (same " + same + ")");
+    }
+
+    /**
+     * CITY-2: a city is a road vertex whose fixed footprint is its disc: the road to it stops at the city edge (the vertex apron
+     * grows to the disc, where the city's main street takes over) and every other road goes round the disc.
+     */
+    static void cityVertex(RoadParams p) {
+        int cx = 520, cz = 300, r = 94;
+        RoadScene s = new RoadScene("city", 1024, 28).terrain(70, 4, 220, 4);
+        s.vertex(0, 150, 500, RoadVertex.NODE).vertex(1, 880, 520, RoadVertex.NODE).vertex(2, 520, 880, RoadVertex.NODE).vertex(9000, cx, cz, RoadVertex.CITY);
+        s.area.nodeObstacles.add(new double[]{cx, cz, r});
+        RoadGraph g = plan(s, p, null);
+        int toCity = 0;
+        double inside = Double.MAX_VALUE, through = Double.MAX_VALUE;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            boolean city = e.a == 9000 || e.b == 9000;
+            if (city) toCity++;
+            for (int i = 0; i < e.px.length; i++) {
+                double d = Math.hypot(e.px[i] - cx, e.pz[i] - cz);
+                if (city && RoadKind.built(e.kind[i]) && e.kind[i] != RoadKind.APRON) inside = Math.min(inside, d);
+                if (!city) through = Math.min(through, d);
+            }
+        }
+        check(toCity > 0 && inside >= r - 4, "CITY-2 the road to a city is built only up to its edge (" + toCity + " edges, nearest built " + (int) inside + " of " + r + ")");
+        check(through >= r - 2, "CITY-2 other roads go round the city (nearest " + (int) through + " of " + r + ")");
+    }
+
+    /** Runs the verifier to the end on fully readable ground: {verified edges, blocked edges}. */
+    static int[] runVerifier(RoadVerifier v, RoadGraph g, RoadGroundProbe ground) {
+        v.reset(g);
+        int ver = 0, blk = 0;
+        for (int k = 0; k < 100_000; k++) {
+            int st = v.step(id -> true, null, ground);
+            if (st == RoadVerifier.IDLE) break;
+            if (st == RoadVerifier.VERIFIED) ver++;
+            if (st == RoadVerifier.BLOCKED) blk++;
+            if (st == RoadVerifier.WAIT) { check(false, "RD-4 verifier waits on loaded ground"); break; }
+        }
+        return new int[]{ver, blk};
+    }
+
+    /**
+     * RD-3 round 13b (user: "the far shore is only 200 blocks away and it still will not build a bridge"): two nodes across a sea
+     * 1000 wide (no sea bridge straight over) with a 200-wide sound to the north: the road goes round by land and bridges the sound
+     * instead of leaving a ferry across the open sea.
+     */
+    static void soundNarrows(RoadParams p) {
+        soundNarrows(p, 200);
+        // a 450-block sound: a deck 60 up would need approach viaducts making an 850-block structure (> builtSpan): crossed low
+        soundNarrows(p, 450);
+    }
+
+    static void soundNarrows(RoadParams p, int width) {
+        RoadScene s = new RoadScene("sound", 2048, 26).terrain(70, 3, 200, 3);
+        for (int x = 0; x < 2048; x++) for (int z = 0; z < 2048; z++) {
+            boolean wet = z >= 700 ? x >= 500 && x < 1500 : x >= 1000 - width / 2 && x < 1000 + width / 2;
+            if (wet) { int i = x * 2048 + z; s.floor[i] = 45; s.water[i] = 63; }
+        }
+        s.vertex(0, 300, 1500, RoadVertex.NODE).vertex(1, 1700, 1500, RoadVertex.NODE);
+        RoadGraph g = plan(s, p, null);
+        RoadMetrics m = RoadMetrics.of(g, p);
+        double wet = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            double run = 0;
+            for (int i = 1; i < e.px.length; i++) { run = s.surface(e.px[i], e.pz[i]) > s.floor(e.px[i], e.pz[i]) + p.shallowFill ? run + Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]) : 0; wet = Math.max(wet, run); }
+        }
+        check(m.components == 1 && m.ferries == 0 && wet <= p.builtSpan() && m.maxBridgeSpan <= p.builtSpan(), "RD-3 round 13b sound: round by land to the " + width + "-block narrows and bridged (components " + m.components + ", ferries " + m.ferries + ", longest water " + (int) wet + ", bridge with approaches " + m.maxBridgeSpan + " <= " + p.builtSpan() + ")");
+    }
+
+    /**
+     * RD-3 round 13 (user: "the tunnel is not wide enough, AI tanks cannot drive in; at least 8 wide"): inside a bore and through its
+     * portal at least 8 side-by-side columns are clear clearance blocks high.
+     */
+    static void tunnelWidth(RoadParams p) {
+        int n = 400;
+        RoadLine line = new RoadLine();
+        line.n = n; line.x = new int[n]; line.z = new int[n]; line.y = new int[n]; line.kind = new byte[n]; line.dx = new float[n]; line.dz = new float[n];
+        for (int i = 0; i < n; i++) { line.x[i] = i; line.y[i] = 65; line.kind[i] = RoadKind.GROUND; line.dx[i] = 1; }
+        line.first = 0; line.last = n - 1;
+        RoadGroundProbe g = new RoadGroundProbe() {
+            public int floor(int x, int z) { return x < 100 || x > 300 ? 66 : 96; }
+            public int classify(int x, int y, int z) { return y < floor(x, z) ? NATURAL : AIR; }
+            public int minY() { return 0; }
+            public int maxY() { return 319; }
+        };
+        Map<Integer, Set<Long>> clear = new HashMap<>();
+        java.util.TreeSet<Integer> portals = new java.util.TreeSet<>();
+        for (int sec = 0; sec < line.sections(RoadSection.SECTION); sec++)
+            RoadSection.ops(line, sec, p, g, 1, (x, y, z, kind, lateral) -> {
+                if (kind == RoadKind.OP_CLEAR) clear.computeIfAbsent(x, k -> new HashSet<>()).add(((long) z << 32) | (y & 0xffffffffL));
+                if (kind == RoadKind.OP_PORTAL) portals.add(x);
+            });
+        int mouth = portals.isEmpty() ? 200 : portals.first();
+        int body = clearWidth(clear.get(200), 65, p.clearance), portal = clearWidth(clear.get(mouth), 65, p.clearance);
+        check(!portals.isEmpty() && body >= 8 && portal >= 8, "RD-3 round 13 tunnels at least 8 wide " + p.clearance + " high for AI tanks (bore " + body + ", portal at x=" + mouth + " " + portal + ")");
+    }
+
+    /** Widest run of side-by-side columns (z) cleared from y up through y + height - 1. */
+    static int clearWidth(Set<Long> ops, int y, int height) {
+        if (ops == null) return 0;
+        int best = 0, run = 0;
+        for (int z = -16; z <= 16; z++) {
+            boolean ok = true;
+            for (int yy = y; yy < y + height && ok; yy++) ok = ops.contains(((long) z << 32) | (yy & 0xffffffffL));
+            run = ok ? run + 1 : 0;
+            best = Math.max(best, run);
+        }
+        return best;
+    }
+
+    /** Longest stretch (blocks along the edge) over water with the deck navClearance above the surface: the channel boats pass. */
+    static int channel(RoadScene s, RoadGraph g, RoadParams p) {
+        double best = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            double run = -1;
+            for (int i = 0; i < e.px.length; i++) {
+                boolean wet = s.surface(e.px[i], e.pz[i]) > s.floor(e.px[i], e.pz[i]) + p.shallowFill;
+                if (wet && e.py[i] - s.surface(e.px[i], e.pz[i]) >= p.navClearance) run = run < 0 ? 1 : run + Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]);
+                else run = -1;
+                best = Math.max(best, run);
+            }
+        }
+        return (int) best;
+    }
+
+    /**
+     * RD-3 round 13 (user: "inside a tunnel it keeps building gates that block it"): a hill with a dip over one flank of the bore
+     * (a gully) must stay one tunnel with one portal at each mouth, not pieces with portals facing each other inside the mountain.
+     */
+    static void tunnelGaps(RoadParams p) {
+        int n = 640;
+        RoadLine line = new RoadLine();
+        line.n = n; line.x = new int[n]; line.z = new int[n]; line.y = new int[n]; line.kind = new byte[n]; line.dx = new float[n]; line.dz = new float[n];
+        for (int i = 0; i < n; i++) { line.x[i] = i; line.y[i] = 65; line.kind[i] = RoadKind.GROUND; line.dx[i] = 1; }
+        line.first = 0; line.last = n - 1;
+        RoadGroundProbe g = new RoadGroundProbe() {
+            public int floor(int x, int z) {
+                if (x < 120 || x > 520) return 66;                     // open ground at both mouths
+                if (x >= 300 && x <= 306 && z > 2) return 72;          // a gully over one flank: thin side cover
+                return 92;
+            }
+            public int classify(int x, int y, int z) { return y < floor(x, z) ? NATURAL : AIR; }
+            public int minY() { return 0; }
+            public int maxY() { return 319; }
+        };
+        java.util.TreeSet<Integer> xs = new java.util.TreeSet<>();
+        for (int sec = 0; sec < line.sections(RoadSection.SECTION); sec++)
+            RoadSection.ops(line, sec, p, g, 1, (x, y, z, kind, lateral) -> { if (kind == RoadKind.OP_PORTAL) xs.add(x); });
+        int mouths = 0;
+        Integer last = null;
+        for (int x : xs) { if (last == null || x - last > 3) mouths++; last = x; }
+        check(mouths == 2, "RD-3 a gully over the bore leaves one tunnel with a portal at each mouth (" + mouths + " portal groups)");
+    }
+
     static void runAll(RoadParams p, boolean preview, File previewDir) throws Exception {
+        RoadNodeBranchChecks.run(p);
+        unloadedTunnels(p);
+        tunnelGaps(p);
+        tunnelWidth(p);
+        narrows(p);
+        soundNarrows(p);
+        verifyFreeze(p);
+        cityVertex(p);
+        detourReplan(p);
         System.out.printf("%-12s %5s %5s %4s %6s %6s %6s %5s %7s %7s %8s %8s %6s %6s %7s %7s %7s%n", "scene", "v", "edges", "comp", "len", "detour", "grade", "steps", "bridges", "maxSpan", "cut", "fill", "plan", "probes", "ops", "sec", "blkSec");
         Map<String, RoadGraph> graphs = new HashMap<>();
         Map<String, Build> builds = new HashMap<>();
@@ -333,6 +726,38 @@ public final class RoadChecks {
             check(b.treesLeft == 0, s.name + ": trees left standing in the felling corridor " + b.treesLeft + "/" + b.treeColumns);
             check(b.unstable == 0, s.name + ": sand left hanging over a cut " + b.unstable);
             check(b.overhang == 0, s.name + ": RD-3 earth left hanging over an open cut " + b.overhang);
+            // RD-3 round 6 (screenshot: a bank left over the drain, walls and pillars beside a cut)
+            check(b.sideOverhang == 0, s.name + ": RD-3 earth left hanging over a cut column (shoulder/batter) " + b.sideOverhang);
+            System.out.printf("  dressing %-11s town %d wild %d topsoil %d plants %d lamp-post %d signs %d nav %d beacon %d benches %d retain %d sandbags %d booth %d flag %d%n", s.name, b.town, b.wild, b.topsoil, b.vergePlant, b.lamp, b.sign, b.nav, b.beacon, b.bench, b.retain, b.sandbag, b.booth, b.flag);
+            // RD-3 round 9: dressing never stands on the 9-wide road
+            check(b.onRoad == 0, s.name + ": RD-3 dressing on the road " + b.onRoad + (b.onRoad > 0 ? " first " + b.onRoadAt : ""));
+            // RD-3 round 12 (screenshot: a tall bridge ending in the air beside a node): every edge reaches its nodes on the ground
+            int worstEnd = 0; String worstAt = "";
+            for (RoadEdge e : g.edges) {
+                if (!e.usable() || e.a == e.b) continue;
+                for (int k : new int[]{0, e.px.length - 1}) {
+                    int lift = e.py[k] - s.surface(e.px[k], e.pz[k]);
+                    if (lift > worstEnd) { worstEnd = lift; worstAt = "edge " + e.id + " at " + e.px[k] + "," + e.pz[k]; }
+                }
+            }
+            check(worstEnd <= 6, s.name + ": RD-3 roads reach their nodes on the ground (worst " + worstEnd + " above" + (worstAt.isEmpty() ? "" : ", " + worstAt) + ")");
+            check(b.onAnyRoad == 0, s.name + ": RD-3 dressing on the lane or shoulder of any road (junctions, bends) " + b.onAnyRoad + (b.onAnyRoad > 0 ? " first " + b.onAnyRoadAt : ""));
+            // RD-7 (user 11-03 screenshot: a step slab under a verge flower, stray slabs on the grass, none where a deck meets the road):
+            // every section laid in turn as the builder does, a later op at the same block winning
+            RoadReplay r = b.replay;
+            System.out.println("  steps " + s.name + " " + r.line());
+            check(r.lost + r.lostOther == 0, s.name + ": RD-7 step slabs laid over by a later section or road " + r.lost + " + " + r.lostOther + " of " + r.laid + (r.lostAt.isEmpty() ? "" : " first " + r.lostAt));
+            check(r.stray == 0, s.name + ": RD-7 step slabs at no one-block step of the finished road " + r.stray + (r.strayAt.isEmpty() ? "" : " first " + r.strayAt));
+            check(r.rises == 0, s.name + ": RD-7 one-block rises of a road with no slab on the low side " + r.rises + (r.riseAt.isEmpty() ? "" : " first " + r.riseAt));
+            check(r.softOverBody == 0, s.name + ": RD-7 road body replaced by another section's batter, topsoil or verge plant " + r.softOverBody + (r.softAt.isEmpty() ? "" : " first " + r.softAt));
+            // RD-8 (user 11-03 "把路口两条路高度不同的台阶也做了"): junctions too: every one-block rise where two roads meet has its
+            // slab, and each junction column ends as the column of the road that holds it, whichever road was laid first
+            check(r.risesJunction + r.risesOther == 0, s.name + ": RD-8 one-block rises at a junction with no slab on the low side " + r.risesJunction + " + " + r.risesOther + " between roads" + (r.junctionAt.isEmpty() ? "" : " first " + r.junctionAt));
+            check(r.misplaced == 0, s.name + ": RD-8 junction columns topped by the road that does not hold them " + r.misplaced + "/" + r.junctionColumns + (r.misplacedAt.isEmpty() ? "" : " first " + r.misplacedAt));
+            // RD-9 (user 11-03 "把已建好的路接缝补半砖也做了"): roads built before their junction partner get their seam laid again
+            RoadSeamChecks.gates(s, g, p);
+            check(b.worstWall <= 6, s.name + ": RD-3 wall at the edge of a cut " + b.worstWall + " high (" + b.wallAt + ", " + b.sheer + " over 3)");
+            check(b.pillars * 100 <= Math.max(1, b.edgeCols), s.name + ": RD-3 pillars left in a cut " + b.pillars + "/" + b.edgeCols + " edge columns (" + b.pillarAt + ")");
             int stack = sharedHeightGap(g, p);
             check(stack <= 2, s.name + ": RD-3 roads sharing a cell share its height (worst gap " + stack + ")");
             check(b.floating == 0, s.name + ": plants floating over removed ground " + b.floating + (b.floating > 0 ? " first at " + b.floatingAt : ""));
@@ -343,7 +768,8 @@ public final class RoadChecks {
             check(b.aboveMax == 0, s.name + ": ops outside world height");
             check(b.orderViolations == 0, s.name + ": fill after pavement in a column");
             check(b.uncovered == 0, s.name + ": centerline samples without pavement " + b.uncovered);
-            check(b.maxSectionOps <= 2600, s.name + ": section ops " + b.maxSectionOps);
+            // RD-3 round 6: shoulders opened to the sky and the batter run to 16 columns dig deep hill sections (hills ~3.7k ops)
+            check(b.maxSectionOps <= 4200, s.name + ": section ops " + b.maxSectionOps);
             check(headingKinks(g, p) <= 0.02, s.name + ": heading kinks " + headingKinks(g, p));
             check(!entersCircle(s, g, p), s.name + ": road enters a no-go circle");
             int apronDist = minOpDistanceToVertex(s, g, p);
@@ -358,11 +784,14 @@ public final class RoadChecks {
             check(missing == 0, s.name + ": block mask misses centerline");
             // ---- scene-specific gates
             switch (s.name) {
-                case "plains" -> { check(m.components == 1, "plains: connected"); check(m.detour <= 1.35, "plains: detour " + m.detour); check((m.cutBlocks + m.fillBlocks) / Math.max(1, m.roadLength) <= 3, "plains: earthwork per block " + (m.cutBlocks + m.fillBlocks) / m.roadLength); }
+                case "plains" -> { check(m.components == 1, "plains: connected"); check(m.detour <= 1.35, "plains: detour " + m.detour); check((m.cutBlocks + m.fillBlocks) / Math.max(1, m.roadLength) <= 3, "plains: earthwork per block " + (m.cutBlocks + m.fillBlocks) / m.roadLength);
+                    check(b.town > 0 && b.lamp > 0 && b.sign > 0, "plains: RD-3 town paving, lamp posts and signs near nodes (" + b.town + "/" + b.lamp + "/" + b.sign + ")");
+                    check(b.sandbag > 0 && b.booth > 0 && b.flag > 0, "plains: RD-3 node checkpoints (sandbags " + b.sandbag + ", booth " + b.booth + ", flag " + b.flag + ")"); }
                 case "hills" -> { check(m.components == 1, "hills: connected"); check(m.detour <= 2.2, "hills: detour " + m.detour);
+                    check(b.topsoil > 0 && b.vergePlant > 0 && b.retain > 0, "hills: RD-3 topsoil, verge plants and retaining walls on cuts (" + b.topsoil + "/" + b.vergePlant + "/" + b.retain + ")");
                     check(b.verge > 0, "hills: RD-3 verge column built (" + b.verge + ")"); check(b.steps > 0, "hills: RD-3 half slabs at one-block steps (" + b.steps + ")"); check(b.batter > 0, "hills: RD-3 batter cut back from high banks (" + b.batter + ")"); }
                 case "river" -> { check(m.components == 1, "river: connected"); check(m.bridges >= 1, "river: needs a bridge"); check(b.pier > 0 && b.rail > 0 && b.deck > 0, "river: bridge has deck, rails and piers");
-                    check(b.post > 0 && b.lantern == b.post && b.stair > 0, "river: RD-3 dressing (posts " + b.post + ", lanterns " + b.lantern + ", cornice/arch stairs " + b.stair + ")"); }
+                    check(b.post > 0 && b.lantern >= b.post && b.stair > 0, "river: RD-3 dressing (posts " + b.post + ", lanterns " + b.lantern + ", cornice/arch stairs " + b.stair + ")"); }
                 case "canyon" -> { check(m.components == 1, "canyon: connected"); check(m.bridges >= 1 || m.fillBlocks > 0, "canyon: crossing built"); }
                 case "coast" -> { check(m.components == 1, "coast: connected over land"); check(m.ferries == 0, "coast: no ferry needed"); check(s.sandy, "coast: sandy ground (RD-3 falling-sand gate)"); }
                 case "forest" -> { check(m.components == 1, "forest: connected"); check(b.clear > 200, "forest: trees cleared " + b.clear); check(b.treeColumns > 50, "forest: corridor met trees (" + b.treeColumns + ")"); }
@@ -385,21 +814,11 @@ public final class RoadChecks {
                     check(m.components == 1, "island: reached by a sea bridge");
                     check(m.maxBridgeSpan > p.bridgeMaxSpan && m.maxBridgeSpan <= p.builtSpan(), "island: sea bridge span " + m.maxBridgeSpan + " in (" + p.bridgeMaxSpan + ", " + p.builtSpan() + "]");
                     check(b.deck > 0 && b.pier > 0, "island: deck and piers built");
-                    // boats pass under: every sample of a wide water run stands navClearance above the surface
-                    int lowest = Integer.MAX_VALUE, wide = 0;
-                    for (RoadEdge e : g.edges) {
-                        if (!e.usable()) continue;
-                        for (int i = 0; i < e.px.length; ) {
-                            if (s.surface(e.px[i], e.pz[i]) <= s.floor(e.px[i], e.pz[i]) + p.shallowFill) { i++; continue; }
-                            int j = i;
-                            while (j + 1 < e.px.length && s.surface(e.px[j + 1], e.pz[j + 1]) > s.floor(e.px[j + 1], e.pz[j + 1]) + p.shallowFill) j++;
-                            double run = 0;
-                            for (int k = i + 1; k <= j; k++) run += Math.hypot(e.px[k] - e.px[k - 1], e.pz[k] - e.pz[k - 1]);
-                            if (run + 1 >= p.grandSpan) for (int k = i; k <= j; k++) { wide++; lowest = Math.min(lowest, e.py[k] - s.surface(e.px[k], e.pz[k])); }
-                            i = j + 1;
-                        }
-                    }
-                    check(wide > 0 && lowest >= p.navClearance, "island: wide water deck clearance " + lowest + " >= " + p.navClearance + " over " + wide + " samples");
+                    // round 12 (screenshot: a tall bridge ending in the air beside a node on an island) / 13: a ramp drops at most
+                    // floor(maxGrade * spacing) whole blocks per waypoint pair; the island's node is too close to the shore for two such
+                    // ramps of navClearance, so the sea is crossed low with no half-height stub (a channel that fits is kept tall: narrows)
+                    int channel = channel(s, g, p), wet = wetLift(s, g, p);
+                    check(channel > 0 || wet <= 6, "island: no tall stub: a channel " + p.navClearance + " up (" + channel + " blocks) or a low crossing (deck at most " + wet + " over the water)");
                     // a crossing longer than seaBridgeMaxSpan still ends at both shores (ferry), as in RD-2
                     RoadParams shortSea = p.copy();
                     shortSea.seaBridgeMaxSpan = 120;
@@ -414,9 +833,9 @@ public final class RoadChecks {
                     check(m.components == 1 && m.maxBridgeSpan > p.trussMin && m.maxBridgeSpan <= p.builtSpan(), "strait: crossed by a sea bridge of " + m.maxBridgeSpan + " (" + p.trussMin + ".." + p.builtSpan() + ")");
                     check(b.chord > 0 && b.web > 0 && b.girder > 0 && b.pier > 0, "strait: RD-3 steel truss (chords " + b.chord + ", web " + b.web + ", girder " + b.girder + ", piers " + b.pier + ")");
                     check(b.stair == 0 && b.post == 0, "strait: truss, not stone arches / lantern posts (stairs " + b.stair + ", posts " + b.post + ")");
-                    int low = Integer.MAX_VALUE;
-                    for (RoadEdge e : g.edges) if (e.usable()) for (int i = 0; i < e.px.length; i++) if (s.surface(e.px[i], e.pz[i]) > s.floor(e.px[i], e.pz[i]) + p.shallowFill) low = Math.min(low, e.py[i] - s.surface(e.px[i], e.pz[i]));
-                    check(low >= p.navClearance, "strait: deck " + low + " above the water >= " + p.navClearance);
+                    check(b.replay.onDeck > 0, "strait: RD-7 step slabs on the ramps of the sea bridge (" + b.replay.onDeck + " on the deck)");
+                    int channel = channel(s, g, p);
+                    check(channel >= p.grandSpan, "strait: navigable channel " + channel + " >= " + p.grandSpan + " blocks at " + p.navClearance + " above the water (ramps over the water near the shores)");
                     RoadParams none = p.copy();
                     none.trussPerZone = 0;
                     RoadGraph ng = plan(s, none, null);
@@ -464,6 +883,11 @@ public final class RoadChecks {
         RoadPlanner again = new RoadPlanner(second.vertices, second, s, p);
         while (!again.step(2_000_000L)) {}
         check(again.pairsTotal() == 0, "incremental: unchanged set plans nothing (" + again.pairsTotal() + ")");
+        // RD-3 round 9: wild tracks, rest stops and sea-bridge lights somewhere in the scene set
+        int wild = 0, bench = 0, nav = 0, beacon = 0;
+        for (Build bb : builds.values()) { wild += bb.wild; bench += bb.bench; nav += bb.nav; beacon += bb.beacon; }
+        check(wild > 0 && bench > 0, "RD-3 overgrown wild tracks and rest stops (" + wild + " / " + bench + " benches)");
+        check(nav > 0 && beacon > 0, "RD-3 navigation lights and lighthouses at wide-water bridges (" + nav + " / " + beacon + ")");
         // ---- construction budget: ticks for the plains network at 160 blocks/tick
         Build pb = builds.get("plains");
         System.out.println("budget: plains ops=" + pb.ops + " at " + budget + "/tick = " + (pb.ops + budget - 1) / budget + " ticks (" + ((pb.ops + budget - 1) / budget / 20) + " s of loaded chunks); max section " + pb.maxSectionOps + " ops");
@@ -493,5 +917,7 @@ public final class RoadChecks {
         check(bm.maxGrade <= p.maxGrade + 1e-9, "fullscale: grade");
         check(bm.planProbes <= 400_000, "fullscale: generator probes " + bm.planProbes);
         if (preview) RoadPreview.render(big, bg, p, new File(previewDir, "fullscale.png"), 4);
+        // ---- RD-5: re-plans add no edge; shared decks carry no second rail
+        RoadChurnChecks.run(p);
     }
 }

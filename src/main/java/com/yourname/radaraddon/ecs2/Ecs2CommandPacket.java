@@ -13,8 +13,10 @@ import java.util.function.Supplier;
 /** Operator command to one ECS console. Same range / live-world guard as the other ECS packets. */
 public final class Ecs2CommandPacket {
     public static final int SET_MODE = 0, SET_DOCTRINE = 1, PRESET = 2, SAVE_CUSTOM = 3, CONFIRM = 4, VETO = 5,
-            REASSIGN = 6, CONFIRM_ALL = 7, ENGAGE = 8, TOGGLE_SHOOTER = 9, BIND_RECOMMENDED = 10, RESET_STATS = 11;
-    public static final int OP_COUNT = 12;
+            REASSIGN = 6, CONFIRM_ALL = 7, ENGAGE = 8, TOGGLE_SHOOTER = 9, BIND_RECOMMENDED = 10, RESET_STATS = 11,
+            /** ECS-2 v2: arg 0/1 = the console's "近防打未知VS" switch off / on. */
+            SET_UNKNOWN_VS = 12;
+    public static final int OP_COUNT = 13;
     public static final int MAX_ARRAY = 32;
 
     public final BlockPos console;

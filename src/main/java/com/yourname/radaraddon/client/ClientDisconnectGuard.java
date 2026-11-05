@@ -42,6 +42,7 @@ public final class ClientDisconnectGuard {
         } catch (Throwable ignored) {
         }
         invokeStatic("com.yourname.radaraddon.client.display.SearchPpiPainter", "forgetAll");
+        invokeStatic("com.yourname.radaraddon.client.RackReleaseVisualClient", "clear");
         invokeStatic("com.yourname.radaraddon.client.display.SensorFeedCache", "clearAll");
         invokeStatic("com.yourname.radaraddon.client.display.ThreatDesktop", "clearAllSessions");
         invokeStatic("com.yourname.radaraddon.client.display.PeriscopeFeedCapture", "clearAllForDisconnect");
@@ -57,6 +58,7 @@ public final class ClientDisconnectGuard {
         invokeStatic("com.yourname.radaraddon.client.NukeSpectacleRenderer", "clearAll");
         invokeStatic("com.yourname.radaraddon.client.AesaBeamRenderer", "forgetAll");
         invokeStatic("com.yourname.radaraddon.client.AirborneRadarAudio", "clearAll");
+        invokeStatic("com.yourname.radaraddon.client.RadioNetClient", "clear");
         // BlockPos 键缓存：新存档同坐标会串数据
         invokeStatic("com.yourname.radaraddon.client.display.PpiReplayBuffer", "clearAll");
         invokeStatic("com.yourname.radaraddon.client.display.PpiTrailStore", "clearAll");
