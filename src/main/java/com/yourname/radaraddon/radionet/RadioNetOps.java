@@ -422,6 +422,9 @@ public final class RadioNetOps {
         data.prune(sl.getGameTime());
         String codes = ownMarkCodes(data, player.getUUID(), self.iff);
         if (codes.isEmpty()) return "§c先标记至少一个点";
+        if (RadioNetRules.openCalls(data.calls, player.getUUID(), self.iff) >= RadioNetRules.MAX_OPEN_CALLS_PER_PLAYER) {
+            return "§c你已有 " + RadioNetRules.MAX_OPEN_CALLS_PER_PLAYER + " 条呼叫未被收到，等对方回复或 15 分钟过期";
+        }
         if (data.calls.size() >= RadioNetSavedData.MAX_CALLS) {
             int victim = RadioNetRules.evictIndex(data.calls);
             if (victim < 0) return "§c收件箱已满（进行中的联合任务），稍后再呼叫";
