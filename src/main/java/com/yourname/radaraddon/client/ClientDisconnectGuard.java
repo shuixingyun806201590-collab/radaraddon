@@ -58,6 +58,7 @@ public final class ClientDisconnectGuard {
         invokeStatic("com.yourname.radaraddon.client.NukeSpectacleRenderer", "clearAll");
         invokeStatic("com.yourname.radaraddon.client.AesaBeamRenderer", "forgetAll");
         invokeStatic("com.yourname.radaraddon.client.AirborneRadarAudio", "clearAll");
+        invokeStatic("com.yourname.radaraddon.client.RadioNetClient", "clear");
         // BlockPos 键缓存：新存档同坐标会串数据
         invokeStatic("com.yourname.radaraddon.client.display.PpiReplayBuffer", "clearAll");
         invokeStatic("com.yourname.radaraddon.client.display.PpiTrailStore", "clearAll");
