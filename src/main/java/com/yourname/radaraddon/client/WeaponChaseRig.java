@@ -18,6 +18,8 @@ public final class WeaponChaseRig {
     private long orbitInputNs;
     private Vec3 chaseDir = new Vec3(0, 0, 1);
     @javax.annotation.Nullable private Vec3 point, target, camera, look;
+    /** WCAM-2: the next samples come from another source of the same round; ease across the gap instead of jumping. */
+    private boolean glide;
 
     /** Mouse look-around (degrees, already scaled like Entity.turn). */
     public void look(double dYaw, double dPitch, long nowNs) {
@@ -39,6 +41,15 @@ public final class WeaponChaseRig {
     /** Forget the round and the camera; the chase direction is kept so a new round starts from the last heading. */
     public void clearTrack() {
         camera = target = point = null;
+        glide = false;
+    }
+
+    /**
+     * The caller switched between the client copy and the server pose of the same round (WCAM-2): ease the chased point
+     * across the gap (up to 200 blocks) instead of snapping when it is over 20 blocks. A new round still snaps.
+     */
+    public void glideOnce() {
+        glide = true;
     }
 
     /** Last chased point (null before the first sample). */
@@ -63,7 +74,9 @@ public final class WeaponChaseRig {
         // The point the camera chases moves with the round's velocity and eases onto the measured position, so the 3-6 block
         // client/server disagreement and pose arrival jitter glide instead of jumping. A stalled source holds it still.
         if (p != null) {
-            if (point == null || point.distanceToSqr(p) > 400.0) point = p;
+            double gap2 = point == null ? 0.0 : point.distanceToSqr(p);
+            if (glide && (point == null || gap2 <= 400.0 || gap2 > 40000.0)) glide = false;
+            if (point == null || (gap2 > 400.0 && !glide)) point = p;
             else { Vec3 ahead = point.add(velocity.scale(dt)); point = ahead.add(p.subtract(ahead).scale(1.0 - Math.exp(-dt / 0.1))); }
             p = point;
         }
