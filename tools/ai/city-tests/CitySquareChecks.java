@@ -53,5 +53,18 @@ final class CitySquareChecks {
         System.out.printf("  %s square: %d houses face it%n", n, facing);
         if (n.equals("capital")) CityChecks.check(facing >= 10, n + ": CITY-24 houses round the square face it (" + facing + ", >= 10; on the extreme grounds of the bench only reported)");
         if (n.equals("capital")) CityChecks.check(plan.houses.size() >= 650, n + ": CITY-24 a larger capital (" + plan.houses.size() + " houses, >= 650; 530 at radius 230)");
+        // CITY-24b (user 11-05 "首都街道不用非得是直线交叉 你可以用斜线或者曲线去盖 只不过有些房子也是斜的盖"): streets off the compass and
+        // curved (rings round the square), turned houses along them
+        int curved = 0, slanted = 0, turned = 0;
+        for (CityPlan.Street st : plan.streets) {
+            double turn = 0;
+            for (int i = 1; i < st.n(); i++) turn += Math.abs(Math.atan2(st.dx[i - 1] * st.dz[i] - st.dz[i - 1] * st.dx[i], st.dx[i - 1] * st.dx[i] + st.dz[i - 1] * st.dz[i]));
+            if (turn > Math.toRadians(25) && st.n() >= 30) curved++;
+            int mid = st.n() / 2;
+            if (Math.min(Math.abs(st.dx[mid]), Math.abs(st.dz[mid])) > 0.3) slanted++;
+        }
+        for (CityPlan.House h : plan.houses) if (h.type.startsWith("angled:")) turned++;
+        System.out.printf("  %s streets: %d curved, %d off the compass; %d turned houses%n", n, curved, slanted, turned);
+        if (n.equals("capital")) CityChecks.check(curved >= 10 && slanted >= 4 && turned >= 200, n + ": CITY-24b streets round and across the square: " + curved + " curved (>= 10), " + slanted + " off the compass (>= 4), " + turned + " turned houses along them (>= 200)");
     }
 }

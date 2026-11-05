@@ -244,7 +244,7 @@ public final class CityPlanner {
         if (sqR > 0) etoileSquare();
         else plaza(main.x[centre], main.z[centre], main.level[centre]);
         airportBanks();                                          // CITY-21 §11
-        if (sqR > 0) avenues(hw, true);                          // CITY-24: the cross avenue out of the square
+        if (sqR > 0 && riverTown) avenues(hw, true);             // CITY-24: a river capital's cross avenue out of the square (CITY-24b: radials otherwise)
         // CITY-5: a naval base's ground is set aside before the side streets take the shore, and its street laid first
         // the naval base is a sea port's: a random world (seed -2586880968916184236, zone 0) put a dry dock, slipway and breakwater on
         // a narrow river, and the river town's rows inland found no room (4 streets, 14 houses)
@@ -255,8 +255,13 @@ public final class CityPlanner {
             riverStreets(main, centre, hw, quays, sides, cross);   // CITY-8 (user 11-03 "依河而建"): the streets follow the river
             if (sqR > 0) avenues(hw, false);                     // CITY-24: the diagonals, once the side streets stand
         } else {
-            comb(main, centre, hw, sides, cross, null);
-            if (sqR > 0) avenues(hw, false);                     // CITY-24: the diagonals, once the side streets stand
+            if (sqR > 0) {
+                // CITY-24b: radials and rings round the square, not a grid; beyond the outermost ring (the square may stand off the
+                // centre) side streets off the main street as in any town
+                double outer = radiant(main, hw, sides) + RING_GAP / 2.0;
+                CityPlan.Street m0 = main;
+                comb(main, centre, hw, sides, cross, i -> Math.hypot(m0.x[i] - sqX, m0.z[i] - sqZ) > outer);
+            } else comb(main, centre, hw, sides, cross, null);
             // CITY-8 (user 11-03 "海岸城和山地城太小了"): a larger town grows a ring further out: from each cross street (the far edge of
             // the grid) side streets on outward, a cross street closing each new block. Only outward, never through a block already
             // laid (a second level of streets inside the grid cut its blocks and the street walls lost more than the town gained).
@@ -1125,6 +1130,123 @@ public final class CityPlanner {
         }
         plan.avenues = avenues.size();
         if (!cross) plan.log.add("avenues " + avenues.size());
+    }
+
+    /**
+     * CITY-24b (user 11-05 "首都街道不用非得是直线交叉 你可以用斜线或者曲线去盖 只不过有些房子也是斜的盖"): the capital's streets as
+     * Paris and Karlsruhe have them, radiating from the square and ringing it instead of a grid: avenues every 45 degrees (the main
+     * axis two of them) from the square out to the edge, the first water, the airport's ground or a street; rings every RING_GAP
+     * from the square (arcs from avenue to avenue, broken where the ground is wet or set aside); from the second ring out, where the
+     * sectors widen, a street midway between two avenues. Every street off the compass takes turned houses.
+     */
+    static final int RING_GAP = 40, RING_FIRST = 36;
+    /** CITY-24b: the ring whose arcs the streets midway between avenues start from is MID_FROM - 1. */
+    static final int MID_FROM = 3;
+
+    private double radiant(CityPlan.Street main, int hw, List<CityPlan.Street> sides) {
+        double a0 = Math.atan2(sqAz, sqAx);
+        double[] reach = new double[16];                         // how far each of 16 directions' street goes from the square's middle
+        for (int i = 0; i < main.n(); i++) {                     // the main axis: directions 0 and 8
+            double d = Math.hypot(main.x[i] - sqX, main.z[i] - sqZ), along = (main.x[i] - sqX) * sqAx + (main.z[i] - sqZ) * sqAz;
+            if (Math.abs((main.z[i] - sqZ) * sqAx - (main.x[i] - sqX) * sqAz) > 2) continue;   // off the axis (the way in to it)
+            int idx = along >= 0 ? 0 : 8;
+            reach[idx] = Math.max(reach[idx], d);
+        }
+        for (int k = 1; k < 8; k++) {
+            if (k == 4) continue;
+            CityPlan.Street st = ray(a0 + k * Math.PI / 4, sqR - 4, hw);
+            if (st == null) continue;
+            avenues.add(st);
+            if (k % 2 == 1) turned.add(st);
+            reach[2 * k] = far(st);
+        }
+        plan.avenues = avenues.size();
+        int rings = 0, arcs = 0, mids = 0;
+        double outer = sqR;
+        for (int ring = 1; ; ring++) {
+            double r = sqR + RING_FIRST + RING_GAP * (ring - 1);
+            if (r > p.radius - 16) break;
+            if (ring >= MID_FROM)                                // the sectors widen: a street midway between two avenues, from the ring before out
+                for (int idx = 1; idx < 16; idx += 2) {
+                    double r0 = r - RING_GAP, a = a0 + idx * Math.PI / 8;
+                    if (reach[idx] > 0 || reach[idx - 1] < r0 - 3 || reach[(idx + 1) % 16] < r0 - 3) continue;
+                    if (!plan.street.containsKey(CityPlan.cell((int) Math.round(sqX + Math.cos(a) * r0), (int) Math.round(sqZ + Math.sin(a) * r0)))) continue;
+                    CityPlan.Street st = ray(a, r0, hw);
+                    if (st == null) continue;
+                    sides.add(st);
+                    turned.add(st);
+                    reach[idx] = far(st);
+                    mids++;
+                }
+            List<Integer> at = new ArrayList<>();
+            for (int idx = 0; idx < 16; idx++) if (reach[idx] >= r - 3) at.add(idx);
+            if (at.isEmpty()) break;
+            int laid = 0;
+            for (int j = 0; j < at.size(); j++) {
+                int from = at.get(j), to = j + 1 < at.size() ? at.get(j + 1) : at.get(0) + 16;
+                if (at.size() == 1) to = from + 16;
+                for (CityPlan.Street st : arc(r, a0 + from * Math.PI / 8, a0 + to * Math.PI / 8, hw)) { sides.add(st); turned.add(st); laid++; }
+            }
+            if (laid > 0) { rings++; outer = r; }
+            arcs += laid;
+        }
+        plan.log.add("radiant: avenues " + avenues.size() + ", rings " + rings + " (" + arcs + " arcs, the outermost " + (int) outer + "), streets between avenues " + mids);
+        return outer;
+    }
+
+    /** CITY-24b: how far a street goes from the square's middle. */
+    private double far(CityPlan.Street st) {
+        double d = 0;
+        for (int i = 0; i < st.n(); i++) d = Math.max(d, Math.hypot(st.x[i] - sqX, st.z[i] - sqZ));
+        return d;
+    }
+
+    /**
+     * CITY-24b: a street from radius {@code from} straight out at angle a to the town's edge, the first water or set-aside ground, or a
+     * street it meets; pinned to the level of the street it leaves. The street as laid, or null.
+     */
+    private CityPlan.Street ray(double a, double from, int hw) {
+        double ux = Math.cos(a), uz = Math.sin(a);
+        List<double[]> raw = new ArrayList<>();
+        raw.add(new double[]{sqX + ux * from, sqZ + uz * from});
+        for (double d = from + 3; d <= 2 * p.radius; d += 3) {
+            double x = sqX + ux * d, z = sqZ + uz * d;
+            if (!inside(x, z) || !clear(x, z)) break;
+            raw.add(new double[]{x, z});
+            if (d > from + 9 && plan.street.containsKey(CityPlan.cell((int) Math.round(x), (int) Math.round(z)))) break;   // met a street: joined
+        }
+        if (raw.size() < 6) return null;
+        Integer pin = plan.street.get(CityPlan.cell((int) Math.round(raw.get(0)[0]), (int) Math.round(raw.get(0)[1])));
+        CityPlan.Street st = street(1, raw, pin != null ? pin : sqLev);
+        if (st != null) st = clip(st, hw);
+        if (st == null || !lay(st, hw)) return null;
+        return plan.streets.get(plan.streets.size() - 1);
+    }
+
+    /**
+     * CITY-24b: the ring of radius r from angle a to b (counter-clockwise), in pieces where it is dry, inside and free; each piece
+     * pinned to the street it starts on and laid where it joins one. The pieces laid.
+     */
+    private List<CityPlan.Street> arc(double r, double a, double b, int hw) {
+        List<CityPlan.Street> out = new ArrayList<>();
+        List<double[]> piece = new ArrayList<>();
+        int n = (int) Math.ceil((b - a) * r / 3);
+        for (int i = 0; i <= n + 1; i++) {
+            double t = a + (b - a) * Math.min(i, n) / n, x = sqX + Math.cos(t) * r, z = sqZ + Math.sin(t) * r;
+            boolean ok = i <= n && inside(x, z) && clear(x, z);
+            if (ok) piece.add(new double[]{x, z});
+            if ((!ok || i == n) && !piece.isEmpty()) {
+                if (piece.size() >= 6) {
+                    Integer pin = plan.street.get(CityPlan.cell((int) Math.round(piece.get(0)[0]), (int) Math.round(piece.get(0)[1])));
+                    CityPlan.Street st = street(1, piece, pin != null ? pin : Double.NaN);
+                    if (st != null) st = clip(st, hw);
+                    if (st != null && lay(st, hw)) out.add(plan.streets.get(plan.streets.size() - 1));
+                }
+                piece = new ArrayList<>();
+                if (i == n) break;
+            }
+        }
+        return out;
     }
 
     private void plaza(double px, double pz, int lev) {
