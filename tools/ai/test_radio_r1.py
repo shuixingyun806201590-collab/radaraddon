@@ -228,6 +228,10 @@ stub(P + 'network/RadarAddonNetwork', '''public class RadarAddonNetwork {
  public static final RadarAddonNetwork INSTANCE = new RadarAddonNetwork();
  public void send(net.minecraftforge.network.PacketDistributor.PacketTarget t, Object msg) { SENT.add(new Sent(t.who(), msg)); }
 }''')
+stub(P + 'radionet/AirSupportOps', '''public final class AirSupportOps {
+ public static String summon(net.minecraft.server.level.ServerPlayer p, net.minecraft.core.BlockPos r, int t, net.minecraft.world.phys.Vec3 v) { return ""; }
+ public static String strike(net.minecraft.server.level.ServerPlayer p, net.minecraft.core.BlockPos r, int c) { return ""; }
+ public static String dismiss(net.minecraft.server.level.ServerPlayer p) { return ""; } }''')
 stub(P + 'network/RadioNetChannel', '''public class RadioNetChannel {
  public static final java.util.List<RadarAddonNetwork.Sent> SENT = new java.util.ArrayList<>();
  public static void sendTo(net.minecraft.server.level.ServerPlayer p, Object msg) { SENT.add(new RadarAddonNetwork.Sent(p, msg)); }
@@ -585,6 +589,9 @@ public class RadioProbe {
   var ob = new FriendlyByteBuf(); RadioNetOpPacket.encode(RadioNetOpPacket.callMarks(K1.getBlockPos(), K2.getBlockPos(), 1, new int[]{11, 12, 13, 14, 15}), ob);
   var op = RadioNetOpPacket.decode(ob);
   ck(op.op == RadioNetOpPacket.OP_CALL_MARKS && op.target.equals(K2.getBlockPos()) && op.marks.length == RadioNetRules.MAX_CALL_MARKS && ob.readableBytes() == 0, "op packet round-trips, marks capped at 3");
+  var sb = new FriendlyByteBuf(); RadioNetOpPacket.encode(RadioNetOpPacket.summon(K1.getBlockPos(), 2, 10.5, 70, -3.25), sb);
+  var sop = RadioNetOpPacket.decode(sb);
+  ck(sop.op == RadioNetOpPacket.OP_SUMMON && sop.mission == 2 && sop.x == 10.5 && sop.y == 70 && sop.z == -3.25 && sb.readableBytes() == 0, "R6 summon op carries type and point (protocol 3)");
   // @@D7-END
 
   if (!FAIL.isEmpty()) { System.out.println("FAIL " + FAIL.size() + "/" + n); for (String f : FAIL) System.out.println("  - " + f); System.exit(1); }
@@ -681,7 +688,7 @@ if __name__ == '__main__':
     assert 'ModConfig.Type.SERVER,\n         com.yourname.radaraddon.radionet.RadioServerConfig.SPEC' in mod
     assert 'com.yourname.radaraddon.network.RadioNetChannel.register();' in mod, 'radaraddon:radionet channel not registered'
     chan = (ROOT / 'src/main/java' / P / 'network/RadioNetChannel.java').read_text(encoding='utf-8')
-    assert 'PROTOCOL = "2"' in chan and 'RadioNetOpPacket.class' in chan, 'radionet protocol must be 2 with the op packet'
+    assert 'PROTOCOL = "3"' in chan and 'RadioNetOpPacket.class' in chan, 'radionet protocol must be 3 (D7 ops + R6 support ops)'
     assert 'RadioNetFeed.subscribed(player, sl, radio, iff, stations, marks);' in (SRC / 'radionet/RadioNetOps.java').read_text(encoding='utf-8')
     print('CONTRACT OK: Milu window removed, grief gated by server config, spread fields attributed, config registered')
     print('ALL radio_r1 checks done')

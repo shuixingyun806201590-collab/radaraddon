@@ -2,7 +2,7 @@
 
 - 类型：疑难决策 + 版本路线（子系统重构）
 - 作者：RADIO-R1 会话（Claude Opus 5.5 / 高）｜拍板：用户｜复核：主会话
-- 状态：R1 第一批已合整合线（`776db986`）；D1–D8 用户 11-05 已拍板（见第 7 段）；R6 方案待拍板（第 10 段 E1–E8）
+- 状态：R1 第 1–5 批已合整合线；D1–D8、E1–E8 用户 11-05 已拍板；R6 已实现待审（[R6 卡](../tasks/2026-11-05-r6-ai-wingman-support.md)，`feat/radio-r6-wingman`）
 - 基线：`integrate-20261014@032ced36`｜分支：`feat/radio-reset`（只推分支，不合线、不开 PR、不部署）
 - 上游：[PL-003 战术网](PL-003-tacnet-20261015.md)（1.1 方案二，N2–N6 未开）、[N0 IFF 持久化](../tasks/2026-10-15-n0-iff-persist.md)（已合：`IffRegistry.setByPlayer/adopt`）、[N1 改名](../tasks/2026-10-15-n1-radio-rename.md)、[ACM R3 联合任务](../tasks/2026-10-18-acm-r3-joint-tasks.md)
 - 技术卡：已查 [索引](../../../工作经验/tech/INDEX.md)，无电台/标点卡；网络读 [网络容量](../../../工作经验/lessons/network-capacity.md)
@@ -148,7 +148,7 @@ radionet/
 | R3 | 联合任务与玩家收件箱分表（旧 `calls[].joint` 迁入） | 新键 | ACM owner 同意 |
 | R4 | 权限（D1）、Milu 免破坏语义（D2/D3） | 可能新 NBT 键 | D1–D3 |
 | R5 | UI：呼叫选点、收件箱完成/取消、地图"呼叫支援"入口（PL-003 N4 雏形）——**已做**（任务卡第 12 段） | `radaraddon:radionet` v2 | D7 |
-| R6 | 召唤友方 AI 队友机（jh17 等 TAOV 蓝图）：盘旋待命、自动打报点附近敌方 AI、呼叫后进场一轮 | R2 通道 | 第 10 段 E1–E8；GA owner 同意动 `ai/tac` |
+| R6 | 召唤友方 AI 队友机（jh17 等 TAOV 蓝图）：盘旋待命、自动打报点附近敌方 AI、呼叫后进场一轮——**已做，待审** | `radaraddon:radionet` v3；新 SavedData `radaraddon_air_support` | E1–E8 已拍板；`ai/tac` 改动已获同意 |
 
 ## 7 需要用户拍板（每项附推荐）
 - **D1 谁能改电台 IFF/呼号**：现状任何人走到 10 格内即可改，而改电台 IFF 会改整船 IFF（敌人摸上船即可让你的近防打友军）。①维持；②**放置者/船主锁 + 可授权同网成员（推荐）**，旧电台无主人时首个改码者成为主人；③仅 OP。
