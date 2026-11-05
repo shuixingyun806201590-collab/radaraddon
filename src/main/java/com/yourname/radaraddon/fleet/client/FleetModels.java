@@ -38,6 +38,7 @@ public final class FleetModels {
  public static void missile(FleetRound r,float age,int detached,PoseStack p,MultiBufferSource b,int light,int overlay){
   if(r.sam()){SamModels.missile(r,p,b,light,overlay);return;}
   if(r==FleetRound.S25O){SamModels.raw(r.id,1,new float[]{age},p,b,light,overlay);return;}
+  if(r==FleetRound.SEA_SPARROW){SamModels.raw(r.id,-1,null,p,b,light,overlay);return;} // ART-INT-1 RIM-7 art mesh
   if(r.meshModel()){SamModels.raw(r.id,-1,null,p,b,light,overlay);return;}
   draw(missile(r),p,b,light,overlay,root->{
    if(r==FleetRound.SM6)root.getChild("booster").visible=(detached&FleetStageRules.BOOSTER)==0;

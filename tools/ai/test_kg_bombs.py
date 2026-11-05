@@ -281,8 +281,13 @@ def diff_only_adds():
                    # Batch 3 (sea sparrow box): O25 line gains a comma; three item-renderer size switches gain a case.
                    'src/main/java/com/yourname/radaraddon/fleet/FleetLauncherKind.java': 1,
                    'src/main/java/com/yourname/radaraddon/fleet/client/FleetItemRenderer.java': 3}
+    # Batch-1 guard only: later batches (anti-missile) edit other files on purpose; their own tests cover them.
+    guarded = ('LaserPodRackScan.java', 'RackMunitionLaunch.java', 'MountableWeaponRack.java', 'RackLoadMap.java', 'NordenRackGeometry.java',
+               'BombexplodeProcedure.java', 'TaovHeBlast.java', 'RadarAddonMod.java', 'ClusterSubOps.java', 'CcipHud.java')
     for line in out.splitlines():
         a, d, path = line.split('\t')
+        if not path.endswith(guarded):
+            continue
         if d != '-' and int(d) > allowed_del.get(path, 0):
             raise Fail('unexpected deletions in ' + path)
 

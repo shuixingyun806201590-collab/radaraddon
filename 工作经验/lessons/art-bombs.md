@@ -10,3 +10,4 @@
 - 无效试法：让子类方块继承 `BombrackBlock/RackBlock` 会带上 bread 的 BE 类型（构造器写死类型），新方块不在其 validBlocks 内，不采用。
 - 集束子弹数集中在 `ClusterSubOps`：默认路径（bread 罐）与显式数量路径（模块化弹头）分开传散布，改默认数时别连带改了 `OrdinanceWarhead`；`test_cluster_sub_ops` 用 javac+桩跑生产代码，本容器可用来做无依赖的编译级验证。
 - 新发射箱优先做成 `FleetLauncherKind` 追加项：CBC 炮座组装/发射、FCR、装填、多格碰撞都已现成；要补的只有 `FleetFootprint`、`FleetLaunchGeometry`（弹头位置，相对锚格中心）、`FleetModels.authoredLauncher` 分支、物品图标尺寸。fleet 若干 javac 桩测试在基线即失败，比对时先在干净 worktree 跑基线。
+- 反导拦截弹靠**名字**认己方：`ApsInterceptorGuidance.isInterceptor`（类名含 antimissile）、`IncomingMunitionFilter`/`MissileBurnout`/`FcrStrikeTracker`（含 portableantimissile）。新拦截弹子类的类名和实体 ID 都要带这些子串，并进 `missile`/`no_effect_by_aps` 标签，否则会被自家 ECS/近防当来袭弹。追加挂架种类字节或舰队弹种要升主通道/舰队通道协议（Vikhr、S25O 先例），并同步各“当前协议”测试。

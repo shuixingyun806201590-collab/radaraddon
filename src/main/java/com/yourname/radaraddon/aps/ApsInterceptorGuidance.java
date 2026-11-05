@@ -45,6 +45,11 @@ public final class ApsInterceptorGuidance {
     public static final String NBT_TVX = "aps_tvx";
     public static final String NBT_TVY = "aps_tvy";
     public static final String NBT_TVZ = "aps_tvz";
+    /**
+     * ART-INT-1 (user 11-05, Sea Sparrow = "便携反导弹放大"): per-interceptor multiplier on the non-ballistic seek range and
+     * guided life. Absent = 1, so every existing interceptor (VLS, AI ESM, far rocket) keeps its numbers.
+     */
+    public static final String NBT_RANGE_SCALE = "aps_range_scale";
 
     private static final TagKey<EntityType<?>> MISSILE_TAG =
             TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation("radaraddon", "missile"));
@@ -75,6 +80,12 @@ public final class ApsInterceptorGuidance {
     private static final double TURN_TERMINAL_LOW_DEG = 2.2;
 
     private ApsInterceptorGuidance() {}
+
+    public static double rangeScale(Entity interceptor) {
+        if (interceptor == null) return 1.0;
+        double k = interceptor.getPersistentData().getDouble(NBT_RANGE_SCALE);
+        return k > 1.0 && k <= 4.0 ? k : 1.0;
+    }
 
     public static void tagLock(Entity interceptor, Entity threat) {
         if (interceptor == null || threat == null) return;
@@ -134,7 +145,7 @@ public final class ApsInterceptorGuidance {
         Entity tagged = null;
         if (data.hasUUID(NBT_TARGET) && level instanceof ServerLevel sl0) {
             tagged = com.yourname.radaraddon.ActiveMissileIndex.resolve(sl0, data.getUUID(NBT_TARGET));
-            if (!isValidThreat(tagged) || tagged.distanceTo(interceptor) > seekRangeOf(tagged)) {
+            if (!isValidThreat(tagged) || tagged.distanceTo(interceptor) > seekRangeOf(interceptor, tagged)) {
                 tagged = null;
             }
         }
@@ -152,7 +163,7 @@ public final class ApsInterceptorGuidance {
         double cruise = (ballistic ? BALLISTIC_CRUISE : CRUISE_SPEED) * tuning.speed();
         double maxSpd = (ballistic ? BALLISTIC_MAX : MAX_SPEED) * tuning.speed();
         int boostEnd = ballistic ? 6 : BOOST_END;
-        int guideEnd = ballistic ? 20 * 35 : GUIDE_END;
+        int guideEnd = ballistic ? 20 * 35 : (int) Math.round(GUIDE_END * rangeScale(interceptor));
         if (age >= 2 && age <= boostEnd) {
             double next = ballistic
                     ? Math.min(cruise, tuning.isDefault() ? spd0 * 1.55 + 2.4 : spd0 + (spd0 * .55 + 2.4) * tuning.acceleration())
@@ -340,8 +351,13 @@ public final class ApsInterceptorGuidance {
         return e instanceof com.yourname.radaraddon.ordnance.OrdinanceMissileEntity;
     }
 
-    private static double seekRangeOf(Entity threat) {
-        return isBallisticThreat(threat) ? BALLISTIC_SEEK_M : MAX_SEEK_M;
+    private static double seekRangeOf(Entity interceptor, Entity threat) {
+        return isBallisticThreat(threat) ? BALLISTIC_SEEK_M : MAX_SEEK_M * rangeScale(interceptor);
+    }
+
+    /** Seek range a launcher may lock at (ECS envelope, nearest-threat pick). */
+    public static double seekRange(Entity interceptor, Entity threat) {
+        return seekRangeOf(interceptor, threat);
     }
 
     private static boolean sweptNear(Vec3 from, Vec3 to, Vec3 tgt, double radius) {
@@ -487,7 +503,7 @@ public final class ApsInterceptorGuidance {
             return null;
         }
         Entity e = com.yourname.radaraddon.ActiveMissileIndex.resolve(sl, data.getUUID(NBT_TARGET));
-        if (isValidThreat(e) && e.distanceTo(interceptor) <= seekRangeOf(e)) {
+        if (isValidThreat(e) && e.distanceTo(interceptor) <= seekRangeOf(interceptor, e)) {
             return e;
         }
         data.remove(NBT_TARGET);
