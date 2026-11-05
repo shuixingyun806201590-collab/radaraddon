@@ -31,6 +31,8 @@ public final class MiluStrikeJob {
     public boolean waitingInbound;
     public int audioVolleysLeft;
     public long nextAudioTick;
+    /** 本任务开的"不破坏"窗口；退款时撤销（PL-014 S2）。 */
+    public MiluStrikeZone zone;
 
     public MiluStrikeJob(UUID player, ResourceKey<Level> dim, BlockPos radio, byte kind, byte ammo,
                          int volleys, boolean grief, Vec3 origin, Vec3 aim, int iff, double scatterM,
