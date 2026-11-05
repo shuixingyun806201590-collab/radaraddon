@@ -15,11 +15,13 @@ import java.util.Optional;
  * 3 S2C {@link NordenSolutionPacket}. Protocol 2 (R11, the sight looks at the inertial impact point; zoom and release only):
  * same packets and fields; status READY = 9 and flag ESTIMATED_GROUND = 16 are new, the aim packet and ARM / SAFE / MODE
  * commands are ignored, the impact point lies on the real ground. Protocol 3 (CCIP-1, the airborne HUD's CCIP): 4 C2S
- * {@link NordenCcipWatchPacket}, 5 S2C {@link NordenCcipPacket}. Changing a field, an id or a meaning bumps the protocol.
+ * {@link NordenCcipWatchPacket}, 5 S2C {@link NordenCcipPacket}. Protocol 4 (NB-1 R13, KG racks and cluster canisters): same
+ * packets and fields; new flags NordenSolutionPacket.BURST / BAY_CYCLING and NordenCcipPacket.CYCLING. Changing a field, an id
+ * or a meaning bumps the protocol.
  * Top-level class.
  */
 public final class NordenNetwork {
-    private static final String PROTOCOL = "3";
+    private static final String PROTOCOL = "4";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "bombsight"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
     private static boolean ready;

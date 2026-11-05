@@ -160,6 +160,9 @@ public final class CcipHud {
         HmdSymbology.textCentered(g, font, line, p[0], p[1] + PIPPER_R + 4, col);
         String tag = burst ? "BURST" : est ? "CCIP EST" : "CCIP";
         HmdSymbology.text(g, font, tag, p[0] + PIPPER_R + 4, p[1] - PIPPER_R - 4, dim);
+        if ((s.flags & NordenCcipPacket.CYCLING) != 0) { // KG bay bringing its next round down: the fire key would be refused now
+            HmdSymbology.text(g, font, "WAIT", p[0] + PIPPER_R + 4, p[1] - PIPPER_R + 6, HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
+        }
     }
 
     /** Velocity vector: ring, two wings, a fin. */

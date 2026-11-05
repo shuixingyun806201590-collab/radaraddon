@@ -24,6 +24,8 @@ public final class NordenSolutionPacket {
     public static final int ARMED = 1, HARDCORE = 2, GUIDED_WARN = 4, HAS_SOLUTION = 8;
     /** Protocol 2: the impact ground lies in an unloaded column; sea level stood in. */
     public static final int ESTIMATED_GROUND = 16;
+    /** Protocol 4 (R13): the impact point is a cluster canister's burst point in the air; a KG bay is bringing its next round down. */
+    public static final int BURST = 32, BAY_CYCLING = 64;
 
     public NordenSolutionPacket(BlockPos sight, int status, int bombs, int stickCount, int stickInterval, int flags, float ttg,
             float fallTicks, float alongErr, float crossErr, float step, float vx, float vy, float vz, float headingYaw, double ix,

@@ -12,6 +12,7 @@ import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
 import com.yourname.radaraddon.firecontrol.norden.NordenBallistics;
 import com.yourname.radaraddon.firecontrol.norden.NordenImpact;
 import com.yourname.radaraddon.munition.BombDrag;
+import com.yourname.radaraddon.munitions.kg.KgDrop;
 import com.yourname.radaraddon.network.NetworkGuards;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -150,7 +151,7 @@ public class NordenSightBlockEntity extends BlockEntity {
         int status;
         NordenImpact impact = null;
         double step = 0;
-        boolean estimated = false, guidedWarn = false;
+        boolean estimated = false, guidedWarn = false, burst = false, cycling = false;
         String label = "";
         if (rack == null) {
             status = NordenSightState.NO_RACK;
@@ -171,9 +172,11 @@ public class NordenSightBlockEntity extends BlockEntity {
             }
         } else {
             Block rackBlock = sl.getBlockState(rack).getBlock();
-            BombDrag drag = loose ? BombDrag.NORMAL : NordenRackGeometry.drag(rackBlock, kind);
+            BombDrag drag = loose ? BombDrag.NORMAL : NordenRackGeometry.ccipDrag(rackBlock, kind);
+            int burstAge = loose ? 0 : NordenRackGeometry.ccipBurstAge(rackBlock, kind);
             guidedWarn = !loose && NordenRackGeometry.guided(rackBlock, kind);
-            label = loose ? LOOSE_LABEL : LaserPodRackScan.zhName(kind, slot.count()) + "·" + (drag != null ? drag.label : "");
+            cycling = !loose && KgDrop.cycling(sl, rack);
+            label = loose ? LOOSE_LABEL : NordenRackGeometry.label(sl, rack, kind, slot.count()) + "·" + (drag != null ? drag.label : "");
             RackLaunchSpawn spawn = NordenRackGeometry.spawn(sl, rack);
             Vec3 sp = spawn.pos();
             Vec3 hang = spawn.dir().lengthSqr() > 1e-10 ? spawn.dir().normalize() : new Vec3(0, 0, 1);
@@ -186,18 +189,25 @@ public class NordenSightBlockEntity extends BlockEntity {
             boolean needed = sendCooldown <= 1 || manualPending || stickLeft > 0;
             boolean[] est = new boolean[1];
             impact = !needed ? null : NordenBallistics.onGround(arr(sp), arr(plat), arr(down), arr(hang), drag.k0, (x, z) -> groundY(sl, x, z),
-                    SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, est);
+                    SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, est, burstAge);
             estimated = est[0];
-            if (impact != null) {
+            // a cluster canister that opens before it reaches the ground: the cross wires are on the burst point
+            burst = impact != null && burstAge > 0 && impact.ticks >= burstAge;
+            if (impact != null && burst) {
+                NordenImpact next = NordenBallistics.onGround(arr(sp.add(dsp)), arr(plat.add(dpl)), arr(down), arr(hang), drag.k0,
+                        (x, z) -> groundY(sl, x, z), SEA_LEVEL, NordenBallistics.PHASE_BLOCK_ENTITY, new boolean[1], burstAge);
+                if (next != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);
+            } else if (impact != null) {
                 NordenImpact next = solve(sp.add(dsp), plat.add(dpl), down, hang, drag.k0, impact.y);
                 if (next != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);
             }
             lastRack = rack; prevSpawn = sp; prevPlat = plat; prevTick = now;
 
+            // A KG bay takes 20 ticks to bring its next round down (KgDrop.cycling): wait for it, do not end the stick.
             if (stickLeft > 0) {
                 status = NordenSightState.STICK;
-                if (now >= nextStickTick) dropOne(sl, rack, loose, impact, now);
-            } else if (manualPending) {
+                if (now >= nextStickTick && !cycling) dropOne(sl, rack, loose, impact, now);
+            } else if (manualPending && !cycling) {
                 manualPending = false;
                 stickLeft = stickCount;
                 dropOne(sl, rack, loose, impact, now);
@@ -208,7 +218,7 @@ public class NordenSightBlockEntity extends BlockEntity {
         }
         if (--sendCooldown <= 0 || status == NordenSightState.RELEASE) {
             sendCooldown = 2;
-            sendSolution(sl, op, status, impact, step, bombs, label, guidedWarn, estimated);
+            sendSolution(sl, op, status, impact, step, bombs, label, guidedWarn, estimated, burst, cycling);
         }
     }
 
@@ -256,32 +266,37 @@ public class NordenSightBlockEntity extends BlockEntity {
         return c;
     }
 
+    /** First loaded rack the sight takes; a KG bay still cycling its rail gives way to another rack, else it is kept (waited for). */
     @Nullable
     private LaserPodRackScan.Slot pickRack(ServerLevel sl) {
         List<LaserPodRackScan.Slot> slots = LaserPodRackScan.scan(sl, worldPosition, RACK_SLOTS);
+        LaserPodRackScan.Slot waiting = null;
         for (LaserPodRackScan.Slot s : slots) {
             if (!s.loaded() || !sl.isLoaded(s.pos())) continue;
-            if (NordenRackGeometry.drag(sl.getBlockState(s.pos()).getBlock(), s.kind()) != null) return s;
+            if (NordenRackGeometry.ccipDrag(sl.getBlockState(s.pos()).getBlock(), s.kind()) == null) continue;
+            if (!KgDrop.cycling(sl, s.pos())) return s;
+            if (waiting == null) waiting = s;
         }
-        return null;
+        return waiting;
     }
 
     private int countBombs(ServerLevel sl) {
         int n = 0;
         for (LaserPodRackScan.Slot s : LaserPodRackScan.scan(sl, worldPosition, RACK_SLOTS)) {
-            if (s.loaded() && NordenRackGeometry.drag(sl.getBlockState(s.pos()).getBlock(), s.kind()) != null) n += Math.max(1, s.count());
+            if (s.loaded() && NordenRackGeometry.ccipDrag(sl.getBlockState(s.pos()).getBlock(), s.kind()) != null) n += Math.max(1, s.count());
         }
         return n;
     }
 
     // ------------------------------------------------------------------------------------------------------------- client
     private void sendSolution(ServerLevel sl, ServerPlayer op, int status, @Nullable NordenImpact impact, double step, int bombs,
-            String label, boolean guided, boolean estimated) {
+            String label, boolean guided, boolean estimated, boolean burst, boolean cycling) {
         Object ship = VsPhysics.shipAt(sl, worldPosition);
         Vec3 eye = sightWorld(sl);
         Vec3 v = ship != null ? VsPhysics.pointVelocity(ship, eye).scale(1 / 20.0) : Vec3.ZERO;
         int flags = (guided ? NordenSolutionPacket.GUIDED_WARN : 0) | (impact != null ? NordenSolutionPacket.HAS_SOLUTION : 0)
-                | (estimated ? NordenSolutionPacket.ESTIMATED_GROUND : 0);
+                | (estimated ? NordenSolutionPacket.ESTIMATED_GROUND : 0) | (burst ? NordenSolutionPacket.BURST : 0)
+                | (cycling ? NordenSolutionPacket.BAY_CYCLING : 0);
         NordenNetwork.sendTo(op, new NordenSolutionPacket(worldPosition, status, bombs, stickCount, stickInterval, flags,
                 0f, impact != null ? (float) impact.ticks : 0f, 0f, 0f, (float) step,
                 (float) v.x, (float) v.y, (float) v.z, headingYaw(sl),

@@ -130,7 +130,7 @@ public final class NordenCcipService {
             if (next != null) step = Math.hypot(next.x - impact.x, next.z - impact.z);
         }
         int flags = (impact != null ? NordenCcipPacket.HAS_SOLUTION : 0) | (est[0] ? NordenCcipPacket.ESTIMATED_GROUND : 0)
-                | (inAir ? NordenCcipPacket.BURST : 0);
+                | (inAir ? NordenCcipPacket.BURST : 0) | (com.yourname.radaraddon.munitions.kg.KgDrop.cycling(sl, w.rack) ? NordenCcipPacket.CYCLING : 0);
         NordenNetwork.sendTo(sp, new NordenCcipPacket(w.radar, w.rack, flags, impact != null ? impact.x : 0, impact != null ? impact.y : 0,
                 impact != null ? impact.z : 0, impact != null ? (float) impact.ticks : 0f, (float) step, (float) plat.x, (float) plat.y, (float) plat.z));
     }
