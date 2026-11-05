@@ -89,13 +89,15 @@ public final class DsJointTasks {
         if (iff == 0 || iff != com.yourname.radaraddon.IffRegistry.get(level, b.id)) return false;
         boolean ra = false, rb = false;
         for (RadioStationSnap radio : RadioNetIndex.sameIff(level, iff)) {
-            if (radio.pos == null || !level.hasChunkAt(radio.pos)) continue;
+            // Only stations on the two hulls matter; skip the rest before touching block entities.
+            if (radio.pos == null || radio.shipId != a.id && radio.shipId != b.id) continue;
+            if (!level.hasChunkAt(radio.pos)) continue;
             // The index is only a hint; an unloaded or removed station cannot keep a link alive.
-            if (!(com.yourname.radaraddon.world.ExistingBlockEntities.get(level, radio.pos)
-                    instanceof com.yourname.radaraddon.radionet.TacticalRadioBlockEntity actual)
-                    || actual.getIffCode() != iff) continue;
+            // PL-014 D8 (user 11-05): a tactical radio or an airborne FCR station of this net, as for players.
+            if (!com.yourname.radaraddon.radionet.RadioStationPublish.isLiveStation(level, radio.pos, iff)) continue;
             if (radio.shipId == a.id) ra = true;
             if (radio.shipId == b.id) rb = true;
+            if (ra && rb) return true;
         }
         // Tactical RadioNet currently models dimension + IFF, not RadioCommsHub's player-to-console PTT range.
         return ra && rb;
