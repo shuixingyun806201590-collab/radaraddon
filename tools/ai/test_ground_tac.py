@@ -48,6 +48,7 @@ VISION = ["vis_front", "vis_behind", "vis_behind_fire", "vis_bush", "vis_open30"
 IFV = ["ifv_foot", "ifv_runner", "ifv_vehicle"] + [f"ifv_duel_s{s}" for s in (1, 2, 3)]
 # GV-18 AI vs AI (open, ridge, town; seeds 1..3)
 MIRROR = [f"mir_{d}_s{s}" for d in ("open", "ridge", "urban") for s in (1, 2, 3)]
+MIRROR += ["mir_urban_s5"]   # GV-20: both hulls at 25 % in the town (hurtHideMax)
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
 SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + HARD10 + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
@@ -330,6 +331,13 @@ MUTANTS = [
      "RcwsBallistics.Vec3d tv = RcwsBallistics.Vec3d.ZERO;", "ifv_runner", [("ifv_runner", "hitRate")]),
     ("汽车在窄处也把终点交给驾驶员盲开（城镇脱离接触：倒车挪进路灯柱）", "../nav/GroundNavPilot.java", "&& (carRoomAt(own.x, own.z)",
      "&& (true || carRoomAt(own.x, own.z)", "wenc_town_ifv", [("wenc_town_ifv", "wallTanks")]),
+    # GV-20 mir_urban_s3 / s5 (AI vs AI in the town: the longest lull)
+    ("换位往后退（按 300 m 偏好距离：城镇里一退就互相看不见）", "GroundTacRules.java", "public boolean scootKeepRange = true;",
+     "public boolean scootKeepRange = false;", "mir_urban_s3", [("mir_urban_s3", "quietMax")]),
+    ("受伤找不到车体掩蔽位就一直躲（城镇没有）", "GroundTacRules.java", "public int hurtHideMax = 140;", "public int hurtHideMax = 0;", "mir_urban_s5",
+     [("mir_urban_s5", "quietMax")]),
+    ("跟线限速按投影进度读（冲过短路线的弯、停在终点旁 8 m：限速 0 僵住）", "../nav/GroundRouteFollower.java",
+     "double s0 = Math.max(0.0, route.length() - Math.max(remaining, toGoal));", "double s0 = progress;", "mir_urban_s3", [("mir_urban_s3", "quietMax")]),
     ("危险区不交给寻路", "GroundTactician.java", "nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);", "", "tac_break",
      [("tac_break", "avoids")]),
 ]

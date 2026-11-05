@@ -73,7 +73,7 @@ public final class GroundTacRules {
 	 * from any spot again — unless outgunned (two T-72s at 25 % in a town: no hull-down spot anywhere, one hid 40 s, bench mir_urban_s3).
 	 * 0 = hide for good.
 	 */
-	public int hurtHideMax = 200;
+	public int hurtHideMax = 140;
 	/** Firing-position search: ring radii and bearings, travel penalty per metre, hull-down bonus, elevation bonus per metre. */
 	public double[] searchRadii = {0.0, 12.0, 25.0, 40.0, 60.0, 85.0};
 	public int searchBearings = 12;

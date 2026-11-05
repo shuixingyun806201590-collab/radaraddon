@@ -472,6 +472,10 @@ public final class GroundTacBench {
 			l.add(mirror("mir_ridge_s" + seed, ScenarioLib.std().ridgeX(10, 1.5, 12).ridgeX(190, 1.5, 12), -30, 60, ScenarioLib.EAST, 230, 60,
 					ScenarioLib.WEST, seed));
 			l.add(mirror("mir_urban_s" + seed, town(), 55, -50, ScenarioLib.NORTH, 155, 195, ScenarioLib.SOUTH, seed));
+			if (!trainSeeds && seed == 3) {
+				// GV-20: the town seed where both hulls end at 25 % and one would hide for good for want of a hull-down spot (hurtHideMax)
+				l.add(mirror("mir_urban_s5", town(), 55, -50, ScenarioLib.NORTH, 155, 195, ScenarioLib.SOUTH, 5));
+			}
 			if (trainSeeds) {
 				l.add(mirror("mir_open_x" + seed, ScenarioLib.std(), 230, 60, ScenarioLib.WEST, -30, 60, ScenarioLib.EAST, seed));
 				l.add(mirror("mir_ridge_x" + seed, ScenarioLib.std().ridgeX(10, 1.5, 12).ridgeX(190, 1.5, 12), 230, 60, ScenarioLib.WEST, -30, 60,
