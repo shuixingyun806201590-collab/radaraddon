@@ -117,6 +117,17 @@ public class CityCapitalSim {
         System.exit(CityTerraformBench.failed == 0 && CityChecks.failed == 0 ? 0 : 1);
     }
 
+    /**
+     * The chat a player would read, as CampaignCities and CampaignCityBuild word it (their messages copied here, the numbers the
+     * simulation's own), printed as "CHAT " lines: what the command looks like from the player's side.
+     */
+    static void chat(String line) {
+        System.out.println("CHAT " + line);
+    }
+
+    static final String[] STAGE = {"", "看你周围的地面", "在你周围试机场位置", "看各区的地面", "在各区试机场位置",
+            "没有现成的地方，准备在你周围改地形", "准备在各区改地形", "在你周围算改地形的土方", "在各区算改地形的土方"};
+
     static String run(String kind, int px, int pz, Gen t, double[][] zx, double[][] zz, long world, ExecutorService pool, File blocks) throws Exception {
         CityParams p = new CityParams();
         p.radius = CityParams.CAPITAL_RADIUS;
@@ -125,11 +136,16 @@ public class CityCapitalSim {
         for (int k = 0; k < 4; k++) avoid.add(List.of(new double[]{0, 0, 3000}));   // the spawn (taken at the origin)
         int[] failed = new int[0];
         double search = 0;
+        chat("> /campaign cities capital");
+        chat("正在找放得下首都和机场的地方：先找你周围 " + CitySiting.CAPITAL_SEARCH + " 格，没有就找四个区（后台算，一般一两分钟，难找的地方更久，每半分钟报一次进度），找到后在聊天栏告诉你，可点击传送过去");
         for (int tries = 1; tries <= 6; tries++) {
             CitySiting.CapitalSearch prog = new CitySiting.CapitalSearch();
             long t0 = System.nanoTime();
             ScheduledExecutorService tick = Executors.newSingleThreadScheduledExecutor(job -> { Thread th = new Thread(job); th.setDaemon(true); return th; });
-            tick.scheduleAtFixedRate(() -> System.out.printf("    searching %.0f s: stage %d, %d/%d, %d heights read%n", (System.nanoTime() - t0) / 1e9, prog.stage, prog.done.get(), prog.total, t.memo.size()), 30, 30, TimeUnit.SECONDS);
+            tick.scheduleAtFixedRate(() -> {
+                System.out.printf("    searching %.0f s: stage %d, %d/%d, %d heights read%n", (System.nanoTime() - t0) / 1e9, prog.stage, prog.done.get(), prog.total, t.memo.size());
+                chat("[首都] 正在找首都选址：" + STAGE[Math.max(1, Math.min(8, prog.stage))] + " " + prog.done.get() + "/" + prog.total + "（已 " + Math.round((System.nanoTime() - t0) / 1e9) + " 秒）");
+            }, 30, 30, TimeUnit.SECONDS);
             int[] pick = CitySiting.capitalSite(t, p, px, pz, Math.PI, zx, zz, new boolean[]{true, true, true, true}, avoid, -1, failed, prog);
             tick.shutdownNow();
             search += (System.nanoTime() - t0) / 1e9;
@@ -137,6 +153,11 @@ public class CityCapitalSim {
             if (pick == null) return "| " + kind + " | " + px + "," + pz + " | " + tries + " | none | - | - | - | - | - | " + String.format("%.1f", search) + " |";
             int x = pick[0], z = pick[1], zone = pick[3], ex = x + pick[4], ez = z + pick[5];
             p.province = zone;
+            chat("[首都] 首都选在区 " + zone + " 的 " + x + "," + z + "（离你 " + (int) Math.hypot(x - px, z - pz) + " 格" + (pick[6] == 1 ? "" : "，你周围放不下")
+                    + (pick[7] == 1 ? "；附近没有现成的平地，会改地形给机场平出一块场地，土方约 " + (pick[8] >= 10000 ? pick[8] / 10000 + " 万" : pick[8] + " ") + "方块，四周修成能走的坡" : "，机场放得下")
+                    + "），半径 " + CityParams.CAPITAL_RADIUS + "。人到中心 " + (CityParams.CAPITAL_RADIUS + 160) + " 格内就开始准备，/campaign cities status 看进度 [点这里传送到中心]");
+            int x0 = x - CityHeights.span(p.radius) / 2;
+            chat("[首都] 开始准备：分 " + ((((x0 + CityHeights.span(p.radius) - 1) >> 4) - (x0 >> 4)) / 8 + 1) + " 片借区块、读地形（要几分钟，人别走远），然后规划约十几秒");
             int size = CityHeights.span(p.radius), half = size / 2;
             CityHeights hts = new CityHeights(x - half, z - half, size, 63);
             short[] g = new short[size * size], w = new short[size * size];
@@ -159,10 +180,22 @@ public class CityCapitalSim {
             System.out.println("  try " + tries + ": zone " + zone + " " + x + "," + z + " (" + (int) Math.hypot(x - px, z - pz) + " from the player" + (pick[7] == 1 ? ", ground to be made" : "") + ") -> " + plan.houses.size() + " houses; " + air);
             if (plan.airport == null || plan.size() == 0 || plan.houses.size() < 50 && tries < 6) {   // CampaignCities.CAPITAL_MIN_HOUSES
                 System.out.println("  given up: " + String.join("; ", plan.log.stream().filter(l -> l.contains("main street") || l.contains("airport")).toList()));
+                String log = String.join("; ", plan.log);
+                String why = log.contains("no main street") ? "主街铺不出去（中心或进城方向上是水或太陡）" : plan.airport == null ? "机场放不下（连改地形也放不下）"
+                        : plan.size() > 0 && plan.houses.size() < 50 ? "城太小（只有 " + plan.houses.size() + " 栋房子，地太陡或水太多）" : "规划结果为空";
+                chat("[首都] 首都在 " + x + "," + z + " 没建成：" + why + "。换个地方再试（第 " + (tries + 1) + "/6 次）");
                 failed = Arrays.copyOf(failed, failed.length + 2);
                 failed[failed.length - 2] = x;
                 failed[failed.length - 1] = z;
                 continue;
+            }
+            {
+                long fill = 0, cut = 0;
+                for (int[] r : plan.airportBanks.values()) { if (r[1] == CityEarthworks.CUT) cut += r[2] - r[0]; else fill += Math.max(0, r[0] - r[2]); }
+                boolean made = plan.log.stream().anyMatch(l -> l.contains("ground made for it")), drained = plan.log.stream().anyMatch(l -> l.contains("ground drained"));
+                int ad = (int) Math.hypot(plan.airport.x((int) CityAirport.AC, 60) - x, plan.airport.z((int) CityAirport.AC, 60) - z);
+                chat("[首都] 规划完成：" + plan.name + "，" + plan.houses.size() + " 栋房子，机场在中心以外 " + ad + " 格" + (made ? "，机场场地是改地形造出来的" : "") + (drained ? "，城里的浅水塘填平了" : "")
+                        + (fill + cut > 0 ? "，场地四周修坡（填 " + fill + "、挖 " + cut + " 方块）" : "") + "，共 " + plan.size() + " 个方块。开始施工：离你近的区块先盖，人要在附近");
             }
             CityChecks.Scene here = new CityChecks.Scene(kind, x, z, Math.atan2(pick[5], pick[4]), hts::ground, null);
             here.waterF = hts::water;
