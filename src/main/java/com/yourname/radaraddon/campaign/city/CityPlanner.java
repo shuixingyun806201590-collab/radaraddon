@@ -2089,6 +2089,10 @@ public final class CityPlanner {
                         h.put(c, lev); fixed.put(c, lev); taken.add(c);
                         cornerPaved.add(c);
                         if (deep != 0) continue;
+                        // CITY-26: on the water's edge no furniture (the embankment's parapet goes there)
+                        boolean edge = false;
+                        for (int[] d : CityAngled.STEP) { long m = CityPlan.cell(x + d[0], z + d[1]); if (t.wet(x + d[0], z + d[1]) && !plan.ponds.contains(m) && !spanDeck.contains(m)) edge = true; }
+                        if (edge && !p.mut(CityParams.MUT_OPEN_SHORES)) continue;
                         // one piece of street furniture every few cells, chosen by position (stable across re-plans)
                         long hsh = (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL);
                         hsh ^= hsh >>> 29;
