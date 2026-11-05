@@ -47,6 +47,13 @@ def main():
             mounted={e['name']:e['_points'] for e in b.s.scene(d,clip,t)}
             for e in b.s.scene(local,lc,t):assert np.allclose(e['_points'],mounted[e['name']]+[8,-32,8])
     result=json.loads((b.OUT/'validation.json').read_text(encoding='utf-8'))
+    demo=json.loads((b.OUT/'light_lance_demo.bbmodel').read_text(encoding='utf-8'))
+    da=next(a for a in demo['animations'] if a['name']=='demonstration')
+    assert not any(e['name'].startswith('demo_') for e in local['elements'])
+    for t in np.linspace(0,8,97):
+        assert all(np.isfinite(e['_points']).all() for e in b.s.scene(demo,da,t))
+    assert all(np.allclose(x['_points'],y['_points']) for x,y in zip(b.s.scene(demo,da,0),b.s.scene(demo,da,8)))
+    result.update(fx_sampled_poses=97,fx_loop_endpoints_match=True,fx_excluded_from_main_mesh=True)
     points=np.concatenate(bounds)/16
     result.update(weapon_local_pivot=pivot,new_meshes_closed=True,UV_in_atlas=True,
         targeted_clearance_pair_checks=checks,axle_receiver_contact=True,cooler_hinges_connected=True,

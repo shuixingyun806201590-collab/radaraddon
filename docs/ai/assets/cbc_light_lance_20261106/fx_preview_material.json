@@ -1,0 +1,11 @@
+{
+  "format": "art handoff metadata, not a game material file",
+  "emissive_mesh_prefix": "demo_",
+  "emissive_atlas": "light_lance_demo_emissive.png",
+  "beam_diameter_blocks": 0.6,
+  "beam_peak_diameter_blocks": 0.69,
+  "beam_length_blocks": 6,
+  "main_weapon_contains_beam": false,
+  "pixel_bloom": "render_lance.py preview only; 4px grid with box blur",
+  "game_renderer": "NOT_IMPLEMENTED"
+}

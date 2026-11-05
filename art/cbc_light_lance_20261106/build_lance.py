@@ -1,4 +1,4 @@
-"""Original gothic-industrial game light lance, with CBC mount reference.
+"""Cold grey/navy heavy game light lance, with CBC mount reference.
 All dimensions are visual block units, not a real weapon design.
 """
 from pathlib import Path
@@ -8,26 +8,39 @@ from PIL import Image,ImageDraw,ImageFont
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'art/compact_laser_20261105'))
 import build_laser as prior
+from render_lance import render as render_fx
 s=prior.s;parts=prior.parts
 OUT=ROOT/'docs/ai/assets/cbc_light_lance_20261106'
 JAR=Path('D:/5/libs/createbigcannons-5.8.3edited.jar')
 CREATE_JAR=Path('D:/5/libs/create-1.20.1-0.5.1.j.jar')
 SOURCES={};TEXTURES={}
-PAL={'armor':('#723b36','#aa6250','#402c30'),'red_plain':('#723b36','#723b36','#723b36'),
- 'iron':('#414d50','#728184','#252f35'),'dark':('#253238','#47585b','#182128'),
- 'brass':('#a38b53','#d2bb7f','#675b3b'),'bone':('#b6b6a3','#ded7b9','#777e72'),
- 'vent':('#465052','#788482','#222e32'),'energy':('#c3954b','#eee1a0','#705537'),
- 'coil':('#607e85','#a0bab8','#33494f'),'seal':('#514440','#b6a16a','#302e2c')}
+PAL={'armor':('#aab5c0','#d5dce1','#697987'),
+ 'iron':('#465461','#70818d','#283440'),'dark':('#1c242e','#3a4756','#101820'),
+ 'navy':('#293d56','#536b82','#18293d'),
+ 'vent':('#424f5c','#788b99','#202c39'),'energy':('#b7e5f5','#f6fcff','#619ab9'),
+ 'coil':('#637e91','#a9c3d0','#364f63'),
+ 'beam':('#f2fbff','#ffffff','#71c9ee'),'flash':('#c8f3ff','#faffff','#75cef0')}
 
 def paint(style,w,h,p):
     if style.startswith('cbc:'):return TEXTURES[style].resize((w,h),Image.Resampling.NEAREST)
     if style=='glass':return prior.paint('glass',w,h,p)
     c,hi,lo=PAL[style];im=Image.new('RGBA',(w,h),c);d=ImageDraw.Draw(im)
-    if style=='red_plain':return im
+    if style in ('beam','flash'):
+        # Hard pixel bands: white core with two discrete cool edges, no PBR blur.
+        if style=='beam':
+            if w<h:
+                for x in range(w):
+                    edge=min(x,w-1-x);color=lo if edge==0 else '#b7ecff' if edge==1 else c
+                    d.line((x,0,x,h-1),fill=color)
+            else:
+                for y in range(h):
+                    edge=min(y,h-1-y);color=lo if edge==0 else '#b7ecff' if edge==1 else c
+                    d.line((0,y,w-1,y),fill=color)
+        return im
     if min(w,h)>=3:
         d.line((0,0,w-1,0),fill=hi);d.line((0,0,0,h-1),fill=hi)
         d.line((1,h-1,w-1,h-1),fill=lo);d.line((w-1,1,w-1,h-1),fill=lo)
-    if style in ('armor','iron','bone') and min(w,h)>7:
+    if style in ('armor','iron') and min(w,h)>7:
         d.line((2,h-3,w-3,h-3),fill=lo)
         for x,y in [(2,2),(w-3,2),(2,h-3),(w-3,h-3)]:
             d.point((x,y),fill=lo);d.point((x,y-1),fill=hi)
@@ -36,9 +49,6 @@ def paint(style,w,h,p):
         for y in range(2,h-2,3):d.line((2,y,w-3,y),fill=lo);d.line((2,y+1,w-3,y+1),fill=hi)
     if style=='coil' and w>3:
         for x in range(2,w-1,3):d.line((x,1,x,h-2),fill=lo);d.line((x+1,1,x+1,h-2),fill=hi)
-    if style=='seal' and min(w,h)>6:
-        # Original stylised lance sigil. No lettering or faction insignia.
-        x=w//2;d.polygon([(x,1),(x+2,h//2),(x,h//2),(x,h-2),(x-2,h//2),(x-1,h//2)],fill=hi)
     return im
 s.paint=paint;s.SIZE=512
 
@@ -102,27 +112,27 @@ def model():
         x=sign*.43
         m.box('forward_side_armor_'+str(sign),(x-.08,2.22,-2.87),(x+.08,2.78,-.88),pitch,'armor')
         for j,z in enumerate([-1.12,-1.65,-2.18,-2.72]):
-            m.box(f'collar_rib_{sign}_{j}',(x-.10,2.18,z-.07),(x+.10,2.84,z+.07),pitch,'brass')
-        m.box('feed_rail_'+str(sign),(sign*.28-.07,2.98,-2.86),(sign*.28+.07,3.10,1.12),pitch,'brass')
-    # Rear energy block: blocky arch roof, armoured condenser pods and heat vents.
+            m.box(f'collar_rib_{sign}_{j}',(x-.10,2.18,z-.07),(x+.10,2.84,z+.07),pitch,'navy')
+        m.box('feed_rail_'+str(sign),(sign*.28-.07,2.98,-2.86),(sign*.28+.07,3.10,1.12),pitch,'navy')
+    # Restrained rear power block: low bevel roof, no ornamental crest or gable.
     parts.prism(m,'rear_power_body',profile(.47,.48,2.5,.09),[.65,1.57],2,pitch,'armor')
-    parts.prism(m,'arched_power_roof',[(-.47,2.91),(-.47,3.12),(0,3.38),(.47,3.12),(.47,2.91)],[.62,1.58],2,pitch,'armor')
-    parts.prism(m,'arch_rear_trim',[(-.49,2.91),(-.49,3.13),(0,3.40),(.49,3.13),(.49,2.91)],[1.52,1.63],2,pitch,'brass')
+    parts.prism(m,'power_roof',[(-.47,2.91),(-.47,3.10),(-.35,3.22),(.35,3.22),(.47,3.10),(.47,2.91)],[.62,1.58],2,pitch,'armor')
+    parts.prism(m,'rear_trim',[(-.49,2.91),(-.49,3.11),(-.36,3.24),(.36,3.24),(.49,3.11),(.49,2.91)],[1.52,1.63],2,pitch,'navy')
     m.box('rear_service_plate',(-.34,2.18,1.568),(.34,2.87,1.61),pitch,'vent')
     for sign in [-1,1]:
         x=sign*.65
         m.box('condenser_foot_'+str(sign),(min(sign*.38,sign*.80),2.24,.69),(max(sign*.38,sign*.80),2.45,1.43),pitch,'iron')
-        parts.octagon(m,'condenser_'+str(sign),(x,2.65,1.10),.27,.92,'z',pitch,'coil','brass')
+        parts.octagon(m,'condenser_'+str(sign),(x,2.65,1.10),.27,.92,'z',pitch,'coil','navy')
         m.box('pod_roof_'+str(sign),(x-.32,2.88,.60),(x+.32,3.08,1.59),pitch,'armor')
         for j,z in enumerate([.69,1.43]):
-            m.box(f'pod_band_{sign}_{j}',(x-.33,2.86,z),(x+.33,3.13,z+.10),pitch,'brass')
+            m.box(f'pod_band_{sign}_{j}',(x-.33,2.86,z),(x+.33,3.13,z+.10),pitch,'navy')
         # Hinged outboard covers stay outside the roof and retain a fixed lower hinge.
         side=m.group('cooler_'+str(sign),pitch,origin=(sign*1.005,2.42,1.1))
         outside=sign*.938
         m.box('cooler_grille_'+str(sign),(outside-.025,2.43,.76),(outside+.025,2.86,1.43),pitch,'vent')
         m.box('cooler_cover_'+str(sign),(sign*1.005-.025,2.42,.75),(sign*1.005+.025,2.88,1.44),side,'armor')
         for j,z in enumerate([.80,1.30]):
-            m.box(f'cooler_hinge_{sign}_{j}',(min(sign*.84,sign*1.04),2.40,z),(max(sign*.84,sign*1.04),2.49,z+.08),pitch,'brass')
+            m.box(f'cooler_hinge_{sign}_{j}',(min(sign*.84,sign*1.04),2.40,z),(max(sign*.84,sign*1.04),2.49,z+.08),pitch,'navy')
         # Closed ducts are backed by the receiver/power body, not free-floating wires.
         m.box('power_bus_'+str(sign),(sign*.30-.065,2.94,.22),(sign*.30+.065,3.08,.91),pitch,'iron')
         for j,z in enumerate([.29,.45,.61,.77]):
@@ -130,14 +140,12 @@ def model():
     # Muzzle slide has a continuous overlap with the forward core.
     focus=m.group('focus',pitch,origin=(0,2.5,-3.05))
     ring(m,'focus_collar',profile(.68,.62),profile(.48,.45,cut=.07),-3.35,-2.86,focus,'iron')
-    ring(m,'muzzle_trim',profile(.70,.64),profile(.60,.54),-3.39,-3.29,focus,'brass')
+    ring(m,'muzzle_trim',profile(.70,.64),profile(.60,.54),-3.39,-3.29,focus,'navy')
     ring(m,'lens_recess',profile(.48,.45,cut=.07),profile(.42,.39,cut=.06),-3.36,-3.22,focus,'dark')
     parts.prism(m,'pixel_focus_lens',profile(.419,.389,cut=.06),[-3.225,-3.215],2,focus,'glass','glass')
     for sign in [-1,1]:
         m.box('muzzle_cheek_'+str(sign),(sign*.59-.10,2.10,-3.22),(sign*.59+.10,2.90,-2.81),focus,'armor')
         m.box('focus_guide_'+str(sign),(sign*.30-.05,3.03,-3.05),(sign*.30+.05,3.13,-2.55),focus,'iron')
-    m.box('muzzle_crest',(-.19,3.12,-3.40),(.19,3.32,-3.24),focus,'bone')
-    m.box('crest_sigil',(-.13,3.14,-3.407),(.13,3.30,-3.396),focus,'seal')
     charge=m.group('charge',focus,origin=(0,2.5,-3.24))
     parts.prism(m,'charge_core',profile(.10,.10,cut=.025),[-3.245,-3.235],2,charge,'energy','energy')
     return m
@@ -204,7 +212,7 @@ def main():
         if region['style']=='energy':
             u,v,U,V=region['uv'];mask.paste(m.atlas.image.crop((u,v,U,V)),(u,v))
     mask.save(OUT/'light_lance_emissive.png')
-    prior.caption(s.render(d,m.atlas.image,[1,.65,-1.25],(1280,960),demo,3.2),'「烛卫」重型光矛 · CBC 炮座装配','原创哥特工业造型 / 酒红装甲 / 黄铜箍环 / 像素聚焦镜').save(OUT/'preview.png')
+    prior.caption(s.render(d,m.atlas.image,[1,.65,-1.25],(1280,960),demo,3.2),'「烛卫」重型光矛 · 冷色第二版','灰白装甲 / 深蓝框架 / 黑色凹槽 / 去除装饰冠与尖顶').save(OUT/'preview.png')
     sheet=Image.new('RGB',(1600,1240))
     for i,(view,title) in enumerate([([0,.001,-1],'正面 · 大聚焦口'),([1,.001,0],'侧面 · 连续承力炮身'),([0,.001,1],'背面 · 能量模块'),([.7,.8,1],'后上方 · 散热结构')]):
         sheet.paste(prior.caption(s.render(d,m.atlas.image,view,(800,540)),title,'CBC 原底座参照 / 炮身为独立新模型'),((i%2)*800,(i//2)*620))
@@ -214,15 +222,34 @@ def main():
     if '--quick' in sys.argv:return
     # Beam belongs only to the presentation asset.
     preview=copy.deepcopy(d);focus=next(g for g in s.rig.groups(preview['outliner']) if g['name']=='focus')
-    ray=m.group('demo_ray',origin=(0,2.5,-3.40));m.box('demo_beam',(-.025,2.475,-6.9),(.025,2.525,-3.40),ray,'energy')
-    preview['elements']+=copy.deepcopy(m.elements[len(d['elements']):]);focus['children'].append(ray)
-    preview['textures']=m.data('demo')['textures'];a=s.rig.clip(preview,'beam_channel',8,{'demo_ray':{'scale':[(0,[.001]*3),(3.22,[.001]*3),(3.3,[1]*3),(4.3,[1]*3),(4.4,[.001]*3),(8,[.001]*3)]}})
+    ray=m.group('demo_ray',origin=(0,2.5,-3.40))
+    parts.prism(m,'demo_beam',profile(.30,.30,cut=.075),[-9.4,-3.40],2,ray,'beam','flash')
+    flash=m.group('demo_flash',origin=(0,2.5,-3.42))
+    star=[(0,3.45),(.18,2.72),(.75,2.5),(.18,2.28),(0,1.55),(-.18,2.28),(-.75,2.5),(-.18,2.72)]
+    # Closed centre-to-edge wedges avoid a concave polygon fan during preview export.
+    for i in range(8):parts.prism(m,'demo_flash_'+str(i),[(0,2.5),star[i],star[(i+1)%8]],[-3.48,-3.39],2,flash,'flash','flash')
+    preview['elements']+=copy.deepcopy(m.elements[len(d['elements']):]);focus['children'] += [ray,flash]
+    preview['textures']=m.data('demo')['textures'];a=s.rig.clip(preview,'beam_channel',8,{
+        'demo_ray':{'scale':[(0,[.001]*3),(3.22,[.001]*3),(3.3,[1.15,1.15,1]),(3.46,[1,1,1]),(4.25,[1,1,1]),(4.38,[.001,.001,1]),(4.45,[.001]*3),(8,[.001]*3)]},
+        'demo_flash':{'scale':[(0,[.001]*3),(3.23,[.001]*3),(3.30,[1]*3),(3.47,[.5]*3),(4.22,[.5]*3),(4.4,[.001]*3),(8,[.001]*3)]}})
     pd=next(a for a in preview['animations'] if a['name']=='demonstration');pd['animators'].update(a['animators']);preview['animations'].remove(a);save(m,preview,'light_lance_demo')
-    bounds=np.concatenate([e['_points'] for t in np.linspace(0,8,33) for e in s.scene(preview,pd,t)])
+    fxmask=Image.new('RGBA',(512,512))
+    for region in m.atlas.regions:
+        if region['style'] in ('energy','beam','flash'):
+            u,v,U,V=region['uv'];fxmask.paste(m.atlas.image.crop((u,v,U,V)),(u,v))
+    fxmask.save(OUT/'light_lance_demo_emissive.png')
+    (OUT/'fx_preview_material.json').write_text(json.dumps({'format':'art handoff metadata, not a game material file','emissive_mesh_prefix':'demo_','emissive_atlas':'light_lance_demo_emissive.png','beam_diameter_blocks':.6,'beam_peak_diameter_blocks':.69,'beam_length_blocks':6,'main_weapon_contains_beam':False,'pixel_bloom':'render_lance.py preview only; 4px grid with box blur','game_renderer':'NOT_IMPLEMENTED'},ensure_ascii=False,indent=2),encoding='utf-8')
+    camera=copy.deepcopy(preview)
+    # Keep the cannon readable while the long beam continues out of the frame.
+    for e in camera['elements']:
+        if e['name']=='demo_beam':
+            for p in e['vertices'].values():p[2]=max(p[2],-6.8*16)
+    bounds=np.concatenate([e['_points'] for t in np.linspace(0,8,33) for e in s.scene(camera,pd,t)])
+    prior.caption(render_fx(preview,m.atlas.image,[1,.55,-.8],(1440,850),pd,3.34,bounds=bounds),'「烛卫」· 蓝白重型光柱','光柱直径约 0.6 格 / 白芯蓝边 / 炮口短闪 / 仅为视觉演示').save(OUT/'firing_preview.png')
     frames=[]
     for i in range(96):
         t=i/12;state='转向瞄准' if t<1.5 else '充能 / 聚焦组件前移' if t<3.25 else '光矛发射' if t<4.45 else '停止发射 / 散热盖开启' if t<6.3 else '复位'
-        frames.append(prior.caption(s.render(preview,m.atlas.image,[1,.65,-1.1],(960,660),pd,t,bounds=bounds),'「烛卫」· 动作演示',state+' / 光束仅用于预览'))
+        frames.append(prior.caption(render_fx(preview,m.atlas.image,[1,.55,-.8],(1100,660),pd,t,bounds=bounds),'「烛卫」· 冷色第二版',state+' / 蓝白光柱仅用于预览'))
     frames[0].save(OUT/'animation.gif',save_all=True,append_images=frames[1:],duration=83,loop=0,optimize=False)
     contact=Image.new('RGB',(1440,740))
     for i,k in enumerate([0,29,41,49,60,89]):contact.paste(frames[k].resize((480,370)),((i%3)*480,(i//3)*370))

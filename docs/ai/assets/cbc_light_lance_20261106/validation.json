@@ -1,22 +1,22 @@
 {
-  "new_parts": 82,
+  "new_parts": 80,
   "cbc_reference_parts": 15,
   "weapon_bounds": [
     [
       -1.04,
       1.8599999999999999,
-      -3.407
+      -3.39
     ],
     [
       1.04,
-      3.4,
+      3.24,
       1.63
     ]
   ],
   "weapon_size": [
     2.08,
-    1.54,
-    5.037
+    1.3800000000000003,
+    5.02
   ],
   "clips": [
     "aim",
@@ -29,29 +29,5 @@
   "fixed_base_stable": true,
   "loop_endpoints_match": true,
   "CBC_game_assembly": "NOT_IMPLEMENTED",
-  "GUI_and_game": "NOT_RUN",
-  "weapon_local_pivot": [
-    8.0,
-    8.0,
-    8.0
-  ],
-  "new_meshes_closed": true,
-  "UV_in_atlas": true,
-  "targeted_clearance_pair_checks": 220170,
-  "axle_receiver_contact": true,
-  "cooler_hinges_connected": true,
-  "sampled_mount_motion_bounds": [
-    [
-      -2.058744166558537,
-      0.0,
-      -3.509819504235523
-    ],
-    [
-      2.067091358226626,
-      4.433416436351718,
-      1.9438501910619996
-    ]
-  ],
-  "local_export_preserves_animation": true,
-  "clearance_scope": "205 sampled poses: all new geometry vs original CBC base/fork; covers vs own roof/pod. Not full continuous swept collision; no game test."
+  "GUI_and_game": "NOT_RUN"
 }
