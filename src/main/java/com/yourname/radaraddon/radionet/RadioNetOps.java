@@ -424,6 +424,53 @@ public final class RadioNetOps {
         data.prune(sl.getGameTime());
         String codes = ownMarkCodes(data, player.getUUID(), self.iff);
         if (codes.isEmpty()) return "§c先标记至少一个点";
+        return placeCall(player, sl, data, self, dest, fromRadio, toRadio, mission, phrases, remark, codes,
+                hasLaserMark(data, player.getUUID(), self.iff));
+    }
+
+    /**
+     * D7 选点呼叫：带指定的网内标记（任何人标的都行，最多 {@link RadioNetRules#MAX_CALL_MARKS} 个），地图"呼叫支援"走这里。
+     */
+    public static String callMarks(ServerPlayer player, BlockPos fromRadio, BlockPos toRadio, int mission,
+                                   int[] markCodes, String phrases, String remark) {
+        if (fromRadio == null || BlockPos.ZERO.equals(fromRadio)) {
+            RadioStationSnap near = findNear(player);
+            if (near == null) return "§c附近 10 格需要电台或机载火控";
+            fromRadio = near.pos;
+        }
+        if (!nearRadio(player, fromRadio)) return "§c附近 10 格需要电台或机载火控";
+        ServerLevel sl = player.serverLevel();
+        RadioStationSnap self = RadioNetIndex.get(sl, fromRadio);
+        if (self == null || self.iff <= 0) return "§c先设置 IFF";
+        RadioStationSnap dest = RadioNetIndex.get(sl, toRadio);
+        if (dest == null || dest.iff != self.iff) return "§c呼叫对象不在同 IFF 网";
+        if (toRadio.equals(fromRadio)) return "§c不能呼叫自己的电台";
+        RadioNetSavedData data = RadioNetSavedData.get(sl);
+        data.prune(sl.getGameTime());
+        StringBuilder codes = new StringBuilder();
+        boolean laser = false;
+        int n = 0;
+        if (markCodes != null) {
+            for (int want : markCodes) {
+                if (n >= RadioNetRules.MAX_CALL_MARKS) break;
+                if (RadioNetPhrases.containsId(codes.toString(), String.format("%02d", want))) continue;
+                for (RadioMarkSnap m : data.marks) {
+                    if (m.iff != self.iff || m.code != want) continue;
+                    if (codes.length() > 0) codes.append(',');
+                    codes.append(String.format("%02d", m.code));
+                    laser |= m.source == RadioMarkSnap.SRC_LASER;
+                    n++;
+                    break;
+                }
+            }
+        }
+        if (n == 0) return "§c所选标记已不存在";
+        return placeCall(player, sl, data, self, dest, fromRadio, toRadio, mission, phrases, remark, codes.toString(), laser);
+    }
+
+    private static String placeCall(ServerPlayer player, ServerLevel sl, RadioNetSavedData data, RadioStationSnap self,
+                                    RadioStationSnap dest, BlockPos fromRadio, BlockPos toRadio, int mission,
+                                    String phrases, String remark, String codes, boolean laserMark) {
         if (RadioNetRules.openCalls(data.calls, player.getUUID(), self.iff) >= RadioNetRules.MAX_OPEN_CALLS_PER_PLAYER) {
             return "§c你已有 " + RadioNetRules.MAX_OPEN_CALLS_PER_PLAYER + " 条呼叫未被收到，等对方回复或 15 分钟过期";
         }
@@ -453,7 +500,7 @@ public final class RadioNetOps {
         c.phase = RadioCallSnap.PENDING;
         c.mto = "";
         c.createdTick = sl.getGameTime();
-        if (c.mission == RadioCallSnap.AIR && hasLaserMark(data, player.getUUID(), self.iff)
+        if (c.mission == RadioCallSnap.AIR && laserMark
                 && !RadioNetPhrases.containsId(c.phrases, "lzr")) {
             c.phrases = c.phrases.isEmpty() ? "lzr" : c.phrases + ",lzr";
         }
@@ -479,6 +526,7 @@ public final class RadioNetOps {
         RadioCallSnap hit = findCall(sl, data, self, callId, false);
         if (hit == null) return "§e没有待回复的呼叫";
         if (!answerable(sl, self, hit)) return "§c这条呼叫不是发给本台的";
+        if (hit.closed()) return "§e这条呼叫已" + hit.statusLabel().substring(1);
         String pid = phrase == null ? "" : phrase.trim();
         if ("say".equals(pid)) {
             ring(sl, hit.fromRadio);
@@ -509,6 +557,7 @@ public final class RadioNetOps {
         RadioCallSnap hit = findCall(sl, data, self, callId, false);
         if (hit == null) return "§e没有待回读的呼叫";
         if (!answerable(sl, self, hit)) return "§c这条呼叫不是发给本台的";
+        if (hit.closed()) return "§e这条呼叫已" + hit.statusLabel().substring(1);
         if (hit.status == RadioCallSnap.ACKED) return "§e这份已经收到了";
         hit.status = RadioCallSnap.READBACK;
         hit.phase = RadioCallSnap.READBACK;
@@ -529,6 +578,7 @@ public final class RadioNetOps {
         RadioCallSnap hit = findCall(sl, data, self, callId, true);
         if (hit == null) return "§e没有可写 MTO 的呼叫";
         if (!answerable(sl, self, hit)) return "§c这条呼叫不是发给本台的";
+        if (hit.closed()) return "§e这条呼叫已" + hit.statusLabel().substring(1);
         hit.mto = "MTO · 收到呼叫 · 待观察（无弹道）";
         if (hit.status == RadioCallSnap.PENDING) {
             hit.status = RadioCallSnap.READBACK;
@@ -539,6 +589,48 @@ public final class RadioNetOps {
         syncNearNet(sl, self.iff);
         sendSync(player, radio);
         return "§a已发 MTO（象征报文，无弹道）";
+    }
+
+    /** D7：收件站（或同船站点）把一条呼叫标为"已完成"。 */
+    public static String complete(ServerPlayer player, BlockPos radio, int callId) {
+        if (!nearRadio(player, radio)) return "§c靠近电台或机载火控";
+        ServerLevel sl = player.serverLevel();
+        RadioStationSnap self = RadioNetIndex.get(sl, radio);
+        if (self == null || self.iff <= 0) return "§c先设置 IFF";
+        RadioNetSavedData data = RadioNetSavedData.get(sl);
+        data.prune(sl.getGameTime());
+        RadioCallSnap hit = callId > 0 ? findCall(sl, data, self, callId, true) : null;
+        if (hit == null) return "§e没有这条呼叫";
+        if (!answerable(sl, self, hit)) return "§c这条呼叫不是发给本台的";
+        if (hit.closed()) return "§e这条呼叫已" + hit.statusLabel().substring(1);
+        hit.status = RadioCallSnap.DONE;
+        hit.phase = RadioCallSnap.DONE;
+        data.setDirty();
+        ring(sl, hit.fromRadio);
+        syncNearNet(sl, self.iff);
+        sendSync(player, radio);
+        return "§a已标记完成 · " + hit.missionLabel();
+    }
+
+    /** D7：发起人撤销自己的呼叫（在本网任一电台旁）。 */
+    public static String cancel(ServerPlayer player, BlockPos radio, int callId) {
+        if (!nearRadio(player, radio)) return "§c靠近电台或机载火控";
+        ServerLevel sl = player.serverLevel();
+        RadioStationSnap self = RadioNetIndex.get(sl, radio);
+        if (self == null || self.iff <= 0) return "§c先设置 IFF";
+        RadioNetSavedData data = RadioNetSavedData.get(sl);
+        data.prune(sl.getGameTime());
+        RadioCallSnap hit = callId > 0 ? findCall(sl, data, self, callId, true) : null;
+        if (hit == null || hit.joint != null) return "§e没有这条呼叫";
+        if (!player.getUUID().equals(hit.from)) return "§c只能撤销自己发的呼叫";
+        if (hit.closed()) return "§e这条呼叫已" + hit.statusLabel().substring(1);
+        hit.status = RadioCallSnap.CANCELLED;
+        hit.phase = RadioCallSnap.CANCELLED;
+        data.setDirty();
+        ring(sl, hit.toRadio);
+        syncNearNet(sl, self.iff);
+        sendSync(player, radio);
+        return "§a已撤销呼叫 · " + hit.missionLabel();
     }
 
     public static String openCop(ServerPlayer player, BlockPos radio) {
@@ -666,7 +758,7 @@ public final class RadioNetOps {
         RadioCallSnap sameShip = null;
         for (int i = data.calls.size() - 1; i >= 0; i--) {
             RadioCallSnap c = data.calls.get(i);
-            if (c.iff != self.iff) continue;
+            if (c.iff != self.iff || c.closed()) continue;
             if (!allowAcked && c.status == RadioCallSnap.ACKED) continue;
             if (self.pos.equals(c.toRadio) && RadioNetRules.canAnswer(c, self, null)) return c;
             if (sameShip == null && RadioNetRules.canAnswer(c, self, RadioNetIndex.get(sl, c.toRadio))) sameShip = c;
