@@ -152,7 +152,7 @@ public final class CraneRigAssembler {
 			e.setPose(anchor, CraneRigMath.IDENTITY);
 			level.addFreshEntity(e);
 			table.add(new CraneRigPart(e.getUUID(), part.parent, part.kind, BlockPos.of(part.joint).subtract(base), part.cut,
-					pivot.subtract(base), part.axis, part.maxSlide, upSign(part)));
+					pivot.subtract(base), part.axis, part.maxSlide, upSign(part), part.back));
 		}
 		if (CraneRigProbeLog.on()) {
 			int[] counts = new int[r.parts.size()];
@@ -259,6 +259,11 @@ public final class CraneRigAssembler {
 		}
 		if (CraneBoomHeadBlock.hoists(st)) {
 			return new CraneRigLayout.Node(CraneRigLayout.HEAD_HOOK, 0);
+		}
+		if (CraneTrolleyBlock.isTrolley(st)) {
+			// GAN-1: travels along its FACING, rides the girder on its SIDE
+			return new CraneRigLayout.Node(CraneRigLayout.TROLLEY_BLOCK, CraneTrolleyBlock.facingOf(st).get3DDataValue(),
+					CraneTrolleyBlock.sideOf(st).get3DDataValue());
 		}
 		// everything else, inner crane bases and ordinance_tel blocks included (no second slew level)
 		return new CraneRigLayout.Node(CraneRigLayout.PLAIN, 0);

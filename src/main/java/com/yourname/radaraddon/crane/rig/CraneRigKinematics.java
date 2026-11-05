@@ -13,6 +13,7 @@ import com.yourname.radaraddon.crane.CraneHoistMath;
  *   <li>root: turns by the slew about the base's facing normal, about its pivot (the seed cell, on the base's axis);</li>
  *   <li>luff: R = R_parent · Rot(+axis, up · angle), about the hinge cell (its pin), which moves with the parent;</li>
  *   <li>slide: R = R_parent, moved by the extension along R_parent · (tip facing);</li>
+ *   <li>trolley (GAN-1): the same as a slide, along R_parent · (trolley facing), both ways;</li>
  *   <li>hoist: hangs plumb (base frame -y) from the guide sheave under the boom head (CraneHoistMath), by HANG0 + rope;
  *       turned by the slew when the base stands vertical (stays upright), not turned otherwise. Disassembly
  *       ({@link #restPose}): rigid with the rest of the crane instead.</li>
@@ -98,7 +99,7 @@ public final class CraneRigKinematics {
 					at = add(p.anchor, CraneRigMath.rotate(p.q, r.pivot[0] - pr.pivot[0], r.pivot[1] - pr.pivot[1],
 							r.pivot[2] - pr.pivot[2]));
 				}
-				case CraneRigLayout.SLIDE -> {
+				case CraneRigLayout.SLIDE, CraneRigLayout.TROLLEY -> {
 					int[] n = DIR[r.cut];
 					q = p.q;
 					at = add(p.anchor, CraneRigMath.rotate(p.q, r.pivot[0] - pr.pivot[0] + n[0] * val,

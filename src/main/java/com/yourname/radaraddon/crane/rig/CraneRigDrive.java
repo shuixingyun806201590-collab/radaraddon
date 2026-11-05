@@ -16,6 +16,8 @@ import com.yourname.radaraddon.ordnance.KineticDriveMath;
  *   <li>0 RPM holds where it is; a joint at its limit stops there;</li>
  *   <li>{@link #apply} is idempotent: the same speed again changes nothing (so no packet), except an unlimited slew with
  *       less than {@link #RENEW_BELOW} degrees left, whose target is then carried on {@link #TURN_AHEAD} degrees.</li>
+ *   <li>GAN-1: a trolley is driven by the slide's source (the base's left face, the drive block's boom channel), at
+ *       most {@link CraneRigServo#TROLLEY_MAX} blocks/s; positive = toward the trolley block's facing.</li>
  * </ul>
  * Top-level class.
  */
@@ -41,15 +43,22 @@ public final class CraneRigDrive {
 
 	/** Joint speed for a shaft speed (deg/s or blocks/s, unsigned): a geared-down bearing turn, a piston's slide. */
 	public static double rate(int kind, float rpm) {
-		return CraneRigServo.angular(kind) ? Math.min(TURN_MAX, KineticDriveMath.degPerSecond(rpm, Float.MAX_VALUE) * TURN_RATIO)
+		double r = CraneRigServo.angular(kind) ? Math.min(TURN_MAX, KineticDriveMath.degPerSecond(rpm, Float.MAX_VALUE) * TURN_RATIO)
 				: KineticDriveMath.blocksPerSecond(rpm, TelescopicBoomMath.MAX_SLEW);
+		// GAN-1: a trolley at most TROLLEY_MAX (user 11-05: 4 blocks/s)
+		return kind == CraneRigLayout.TROLLEY ? Math.min(CraneRigServo.TROLLEY_MAX, r) : r;
 	}
 
-	/** Commands every joint of {@code kind} for {@code rpm}; true when anything changed (the caller then syncs). */
+	/** GAN-1: the drive source of a joint kind - a trolley shares the slide's; every other kind is its own source. */
+	public static int source(int kind) {
+		return kind == CraneRigLayout.TROLLEY ? CraneRigLayout.SLIDE : kind;
+	}
+
+	/** Commands every joint driven by {@code kind}'s source for {@code rpm}; true when anything changed (the caller then syncs). */
 	public static boolean apply(CraneRigServo s, int kind, float rpm, int axisSign) {
 		boolean changed = false;
 		for (int i = 0; i < s.size(); i++) {
-			if (s.kind(i) == kind) {
+			if (source(s.kind(i)) == kind) {
 				changed |= applyOne(s, i, rpm, axisSign);
 			}
 		}

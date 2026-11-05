@@ -792,6 +792,13 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   /** GAN-1 (PL-014 gantry crane): trolley block (龙门吊小车座) - a trolley joint of the flat crane, no block entity. */
+   public static final RegistryObject<Block> CRANE_TROLLEY = BLOCKS.register(
+      "crane_trolley", com.yourname.radaraddon.crane.rig.CraneTrolleyBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_TROLLEY_ITEM = ITEMS.register(
+      "crane_trolley", () -> new BlockItem((Block)CRANE_TROLLEY.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<MenuType<OrdinanceTankMenu>> ORDINANCE_TANK_MENU = MENUS.register(
       "ordinance_tank", () -> IForgeMenuType.create((windowId, inv, data) -> new OrdinanceTankMenu(windowId, inv, data.readBlockPos()))
    );
