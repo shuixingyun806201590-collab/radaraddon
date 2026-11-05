@@ -24,4 +24,9 @@ public interface RailTerrain {
     default boolean wet(int x, int z) {
         return water(x, z) > ground(x, z);
     }
+
+    /** CITY-28: an extra cost per block of line over this column (a town's spur keeps to its edge); 0 for a line across the land. */
+    default double cost(int x, int z) {
+        return 0;
+    }
 }

@@ -56,6 +56,7 @@ final class CityTerrainChecks {
         if (plan.station != null) b.addAll(plan.station.zone());
         if (plan.airport != null) b.addAll(plan.airport.zone());
         b.addAll(plan.airportBanks.keySet());                  // the airport's earthworks: its own gates (a street laid beside them later meets them with a wall)
+        b.addAll(plan.rail);                                   // CITY-28: the freight line's formation and its bridges over streets: CityFreightChecks
         for (int[] f : plan.flak) for (int x = f[1] - 8; x <= f[1] + 8; x++) for (int z = f[2] - 8; z <= f[2] + 8; z++) b.add(CityPlan.cell(x, z));
         return b;
     }

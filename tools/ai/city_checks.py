@@ -17,7 +17,7 @@ def main() -> int:
         return 1
     out = pathlib.Path(tempfile.mkdtemp(prefix="city1-"))
     try:
-        sources = sorted(str(p) for p in list(CORE.glob("*.java")) + list(TESTS.glob("*.java")))
+        sources = sorted(str(p) for p in list(CORE.glob("*.java")) + list((CORE.parent / "rail").glob("*.java")) + list(TESTS.glob("*.java")))
         javac = subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(out), *sources], capture_output=True, text=True)
         if javac.returncode != 0:
             sys.stdout.write(javac.stdout + javac.stderr)

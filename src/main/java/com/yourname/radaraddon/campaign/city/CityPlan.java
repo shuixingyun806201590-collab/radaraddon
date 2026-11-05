@@ -93,6 +93,19 @@ public final class CityPlan {
     public int cranes, portLights, piers, moleHeads;
     /** CITY-27: the port streets (along the shore behind the quay): laid for the port, and the town's that the quay meets. */
     public final List<Street> portStreets = new ArrayList<>(), portFronts = new ArrayList<>();
+    /** CITY-28: the port's freight line off the station's track: its Create curves (RailBuild.curves: ax, ay, az, bx, by, bz, s1xyz,
+     *  s2xyz, a1x, a1z, a2x, a2z, kind; the junction's first), its track blocks {x, y, z, heading, turn}, the columns it took. */
+    public final List<double[]> railCurves = new ArrayList<>();
+    public final List<int[]> railTrack = new ArrayList<>();
+    public final java.util.Set<Long> rail = new java.util.HashSet<>();
+    /** CITY-28: the blocks the game binds to a track: {x, y, z, track dx, dy, dz (from the block), TargetDirection 0/1, kind 0 a
+     *  train station, 1 a buffer stop}; the goods station's name ("" none); its siding {x, z, heading, length, track y}, its level
+     *  crossings, its length. */
+    public final List<int[]> railBinds = new ArrayList<>();
+    public String freightName = "";
+    public int[] siding;
+    public int railCrossings, railOverbridges;
+    public double railLength;
 
     /** CITY-24: the square and its landmark in the player's words ("" when there is none), for the chat when the capital is planned. */
     public String squareWords() {
@@ -103,6 +116,13 @@ public final class CityPlan {
         long heavy = flak.stream().filter(f -> f[0] == 0).count(), light = flak.size() - heavy;
         return "，" + where + "是直径 " + (2 * squareRadius + 1) + " 格的圆形广场" + what + (avenues > 0 ? "，" + avenues + " 条大道从广场伸出" : "")
                 + (flak.isEmpty() ? "" : "，街边有 " + heavy + " 座重型、" + light + " 座轻型高射炮阵地");
+    }
+
+    /** CITY-27/28: the great port and its freight line in the player's words ("" when there is none), for the chat. */
+    public String portWords() {
+        if (portKind.isEmpty() || portQuay.isEmpty()) return "";
+        return "，" + (portKind.equals("bay") ? "海湾" : "河口") + "大港（" + piers + " 条突堤、" + cranes + " 台门吊）"
+                + (siding == null ? "" : "，货运支线从车站接出 " + Math.round(railLength) + " 格到" + freightName);
     }
 
     public static final class Street {

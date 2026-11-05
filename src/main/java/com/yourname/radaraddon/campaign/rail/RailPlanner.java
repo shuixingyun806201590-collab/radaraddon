@@ -28,6 +28,23 @@ public final class RailPlanner {
     public static final double SINK = 0.3;
     /** Viaduct arches: piers about this far apart along the line, each this thick. */
     static final double ARCH_PITCH = 12, PIER = 3;
+    /** CITY-28: a bridge's deck over a road at least this much over its paving (5 clear for the street under it). */
+    public static final int OVER = 6;
+    /** CITY-28: a town's line looks this far to either side of its formation: the ground there within fillMax / cutMax and this
+     *  much more of the formation (its batters reach it). */
+    static final int SIDE = 4;
+
+    /** {the most the formation stands over, the most the ground stands over it} SIDE across from (x, z) on the four sides. */
+    private int[] side(int x, int z, int top) {
+        int f = Integer.MIN_VALUE, c = Integer.MIN_VALUE;
+        for (int[] d : new int[][]{{SIDE, 0}, {-SIDE, 0}, {0, SIDE}, {0, -SIDE}}) {
+            int g = t.wet(x + d[0], z + d[1]) || t.road(x + d[0], z + d[1]) != Integer.MIN_VALUE ? Integer.MIN_VALUE : t.ground(x + d[0], z + d[1]);
+            if (g == Integer.MIN_VALUE) continue;   // water and roads: the line's batters stop at them anyway
+            f = Math.max(f, top - g);
+            c = Math.max(c, g - top);
+        }
+        return new int[]{f, c};
+    }
     private final RailTerrain t;
     private final RailParams p;
     /** The road's centreline every few blocks (the corridor the line keeps near), bucketed by 32-block cells. */
@@ -71,7 +88,7 @@ public final class RailPlanner {
 
     private double blockCost(int x, int z, double along) {
         if (t.blocked(x, z)) return Double.NaN;
-        double c = along;
+        double c = along + t.cost(x, z) * along;
         if (t.wet(x, z)) c += 5 * along;
         if (t.road(x, z) != Integer.MIN_VALUE) c += 25;
         return c;
@@ -181,16 +198,136 @@ public final class RailPlanner {
         open.add(new double[]{gn + Math.hypot(gx - sx(n), gz - sz(n)), Double.longBitsToDouble(n)});
     }
 
+    // ------------------------------------------------------------------ route with its levels (CITY-28)
+
+    /** CITY-28: where a levelled route may end: the state (x, z, heading) with its track at level y. */
+    public interface LevelGoal {
+        boolean at(int x, int z, int h, int y);
+    }
+
+    private static long lstate(int x, int z, int h, int bent, int yo) {
+        return ((long) (x + (1 << 21)) << 42) | ((long) (z + (1 << 21)) << 20) | ((long) h << 17) | ((long) bent << 16) | (yo & 0xffff);
+    }
+
+    private static int lx(long s) { return (int) (s >>> 42) - (1 << 21); }
+
+    private static int lz(long s) { return (int) ((s >>> 20) & ((1L << 22) - 1)) - (1 << 21); }
+
+    private static int lh(long s) { return (int) ((s >>> 17) & 7); }
+
+    private static int lyo(long s) { return (int) (s & 0xffff); }
+
+    /**
+     * CITY-28 (a town's port spur, among its streets): the route found with its levels, so every level crossing it makes is one
+     * the line can keep. A* over (end block, heading, track level), the distance estimate weighted by {@link RailParams#greed}: a
+     * straight move of {@link RailParams#seg} blocks climbs at most {@link RailParams#climb} levels (the first leaves the start
+     * level), a 45 degree bend is level and never over a road; each block costs its length (more over water, a road, the terrain's
+     * {@link RailTerrain#cost}) and its earthwork as {@link #levels} counts it (a crossing: the track on the road, level over it
+     * with {@link RailParams#flatCrossings}, or a bridge {@link #OVER} over it with {@link RailParams#overbridge}). The route's
+     * nodes: x, z, heading, move (0 straight, 1 bend, -1 start), track level; {@code out.reached} false when the search gave up.
+     */
+    public List<int[]> routeLevelled(int x0, int z0, int h0, int y0, int gx, int gz, LevelGoal goal, RailBuild out) {
+        Map<Long, Double> g = new HashMap<>();
+        Map<Long, Long> from = new HashMap<>();
+        PriorityQueue<double[]> open = new PriorityQueue<>((a, b) -> Double.compare(a[0], b[0]));
+        int base = y0 - 0x7fff;
+        long s0 = lstate(x0, z0, h0, 1, y0 - base);
+        g.put(s0, 0.0);
+        open.add(new double[]{p.greed * Math.hypot(gx - x0, gz - z0), Double.longBitsToDouble(s0)});
+        int expanded = 0;
+        long goalS = Long.MIN_VALUE;
+        while (!open.isEmpty() && expanded < p.maxExpand) {
+            double[] top = open.poll();
+            long s = Double.doubleToRawLongBits(top[1]);
+            int x = lx(s), z = lz(s), h = lh(s), y = lyo(s) + base;
+            double gs = g.get(s);
+            if (top[0] > gs + p.greed * Math.hypot(gx - x, gz - z) + 1e-6) continue;
+            expanded++;
+            if (goal.at(x, z, h, y)) { goalS = s; break; }
+            boolean bent = (s & (1L << 16)) != 0, first = s == s0;
+            int nx = x + RailGeom.DX[h] * p.seg, nz = z + RailGeom.DZ[h] * p.seg;
+            double flat = straightCost(x, z, h);
+            if (!Double.isNaN(flat))
+                for (int dy = first ? 0 : -p.climb; dy <= (first ? 0 : p.climb); dy++) {
+                    double w = 0;
+                    for (int i = 1; i <= p.seg && w < 1e6; i++) w += work(x + RailGeom.DX[h] * i, z + RailGeom.DZ[h] * i, y + dy * (double) i / p.seg);
+                    if (w >= 1e6) continue;
+                    lrelax(s, lstate(nx, nz, h, 0, y + dy - base), gs + flat + w + Math.abs(dy) * Math.abs(dy), nx, nz, gx, gz, g, from, open);
+                }
+            if (!bent)
+                for (int turn = -1; turn <= 1; turn += 2) {
+                    RailGeom.Bend b = RailGeom.bend(x, z, h, turn);
+                    double c = 4, w = 0;
+                    for (double[] q : RailGeom.sample(b.s1x, 0, b.s1z, b.s2x, 0, b.s2z, b.a1x, b.a1z, b.a2x, b.a2z, 1.0)) {
+                        int bx = (int) Math.floor(q[0]), bz = (int) Math.floor(q[2]);
+                        double bc = blockCost(bx, bz, 1);
+                        if (Double.isNaN(bc) || t.road(bx, bz) != Integer.MIN_VALUE) { c = Double.NaN; break; }
+                        c += bc;
+                        w += work(bx, bz, y);
+                    }
+                    if (Double.isNaN(c) || w >= 1e6) continue;
+                    lrelax(s, lstate(b.bx, b.bz, b.hOut, 1, y - base), gs + c + w, b.bx, b.bz, gx, gz, g, from, open);
+                }
+        }
+        out.expanded = expanded;
+        out.reached = goalS != Long.MIN_VALUE;
+        List<int[]> nodes = new ArrayList<>();
+        if (!out.reached) return nodes;
+        for (long s = goalS; ; s = from.get(s)) {
+            Long f = from.get(s);
+            nodes.add(0, new int[]{lx(s), lz(s), lh(s), f == null ? -1 : (s & (1L << 16)) != 0 ? 1 : 0, lyo(s) + base});
+            if (f == null) break;
+        }
+        return nodes;
+    }
+
+    /** The blocks of a straight move's cost (length, water, roads, the terrain's own), NaN when one is blocked. */
+    private double straightCost(int x, int z, int h) {
+        double c = 0;
+        for (int i = 1; i <= p.seg; i++) {
+            double bc = blockCost(x + RailGeom.DX[h] * i, z + RailGeom.DZ[h] * i, RailGeom.stepLength(h));
+            if (Double.isNaN(bc)) return Double.NaN;
+            c += bc;
+        }
+        return c;
+    }
+
+    private void lrelax(long s, long n, double gn, int nx, int nz, int gx, int gz, Map<Long, Double> g, Map<Long, Long> from, PriorityQueue<double[]> open) {
+        Double old = g.get(n);
+        if (old != null && old <= gn) return;
+        g.put(n, gn);
+        from.put(n, s);
+        open.add(new double[]{gn + p.greed * Math.hypot(gx - nx, gz - nz), Double.longBitsToDouble(n)});
+    }
+
+    /** CITY-28: track and earthworks along levelled nodes (x, z, heading, move, track level; moves 0-3) as they stand. */
+    public RailBuild buildLevelled(List<int[]> nodes) {
+        RailBuild out = new RailBuild();
+        out.reached = true;
+        for (int[] nd : nodes) out.nodes.add(new int[]{nd[0], nd[1], nd[2], nd[4], nd[3]});
+        track(out);
+        works(out);
+        return out;
+    }
+
     // ------------------------------------------------------------------ levels
 
     /** Earthwork cost of the track standing at level y (track block y) over column (x, z). */
     private double work(int x, int z, double y) {
         int top = (int) Math.floor(y) - 1, gr = t.ground(x, z);
         int road = t.road(x, z);
-        if (road != Integer.MIN_VALUE) return Math.floor(y) == road + 1 ? 0 : 1e6;   // a level crossing: the track on the road
+        if (road != Integer.MIN_VALUE) {
+            if (Math.floor(y) == road + 1 && (!p.flatCrossings || y == Math.floor(y))) return 0;   // a level crossing: the track on the road (CITY-28: level over it)
+            return p.overbridge && top - road >= OVER ? 8 : 1e6;   // CITY-28: a bridge over the road
+        }
         if (t.wet(x, z)) {
             int w = t.water(x, z);
             return top <= w ? 1e6 : 8;   // over water: a viaduct, its deck above the water
+        }
+        if (p.townWorks) {   // CITY-28: in a town no tunnel and no cut too deep at the side; a viaduct where a batter would not reach the ground
+            int[] side = side(x, z, top);
+            if (gr - top > p.cutMax || side[1] > p.cutMax + SIDE) return 1e6;
+            if (top - gr > p.fillMax || side[0] > p.fillMax + SIDE) return 8 + Math.max(top - gr, side[0]) * 0.2;
         }
         if (top > gr) { int f = top - gr; return f > p.fillMax && !p.mut(RailParams.MUT_NO_BRIDGE) ? 8 + f * 0.2 : f * 1.0; }
         int c = gr - top;
@@ -200,8 +337,8 @@ public final class RailPlanner {
     /** The blocks a route move passes over (centres), for the level costs: x, z per block. */
     private List<int[]> blocksOf(int[] a, int[] b) {
         List<int[]> out = new ArrayList<>();
-        if (b[3] == 1) {
-            RailGeom.Bend bend = RailGeom.bend(a[0], a[1], a[2], ((b[2] - a[2]) & 7) == 1 ? 1 : -1);
+        if (b[3] == 1 || b[3] == 2) {
+            RailGeom.Bend bend = b[3] == 2 ? shiftOf(a, b) : RailGeom.bend(a[0], a[1], a[2], ((b[2] - a[2]) & 7) == 1 ? 1 : -1);
             double[][] pts = RailGeom.sample(bend.s1x, 0, bend.s1z, bend.s2x, 0, bend.s2z, bend.a1x, bend.a1z, bend.a2x, bend.a2z, 1.0);
             for (double[] q : pts) out.add(new int[]{(int) Math.floor(q[0]), (int) Math.floor(q[2])});
         } else {
@@ -210,6 +347,13 @@ public final class RailPlanner {
             for (int i = 1; i <= n; i++) out.add(new int[]{a[0] + dx * i, a[1] + dz * i});
         }
         return out;
+    }
+
+    /** CITY-28: the S-curve from node a to node b (b's move 2): along a's heading, across by what lies between them. */
+    private static RailGeom.Bend shiftOf(int[] a, int[] b) {
+        int h = a[2], dx = RailGeom.DX[h], dz = RailGeom.DZ[h];
+        int len = (b[0] - a[0]) * dx + (b[1] - a[1]) * dz, off = (b[1] - a[1]) * dx - (b[0] - a[0]) * dz;
+        return RailGeom.shift(a[0], a[1], h, len, off);
     }
 
     /** Levels of the nodes (track block y), the first fixed at y0. */
@@ -225,7 +369,7 @@ public final class RailPlanner {
         int climb = p.mut(RailParams.MUT_STEEP) ? 4 : 1;
         for (int k = 1; k < n; k++) {
             List<int[]> blocks = blocksOf(nodes.get(k - 1), nodes.get(k));
-            boolean bend = nodes.get(k)[3] == 1 || k == 1;   // the first move leaves the station level (its last block stays as laid)
+            boolean bend = nodes.get(k)[3] >= 1 || k == 1;   // the first move leaves the station level (its last block stays as laid); a curve is level, a siding's straight (3) too
             for (int yi = 0; yi < span; yi++) {
                 if (cost[k - 1][yi] == Double.MAX_VALUE) continue;
                 for (int dy = bend ? 0 : -climb; dy <= (bend ? 0 : climb); dy++) {
@@ -286,15 +430,15 @@ public final class RailPlanner {
         int k = 1;
         while (k < nd.size()) {
             int[] a = nd.get(k - 1), b = nd.get(k);
-            if (b[4] == 1) {   // a bend
+            if (b[4] == 1 || b[4] == 2) {   // a bend (CITY-28: or an S-curve across)
                 int turn = ((b[2] - a[2]) & 7) == 1 ? 1 : -1;
-                RailGeom.Bend bend = RailGeom.bend(a[0], a[1], a[2], turn);
+                RailGeom.Bend bend = b[4] == 2 ? shiftOf(new int[]{a[0], a[1], a[2]}, new int[]{b[0], b[1], b[2], 2}) : RailGeom.bend(a[0], a[1], a[2], turn);
                 put.accept(new int[]{a[0], a[3], a[1], a[2], 1});
                 put.accept(new int[]{b[0], b[3], b[1], b[2], 1});
-                out.curves.add(new double[]{a[0], a[3], a[1], b[0], b[3], b[1], bend.s1x, a[3], bend.s1z, bend.s2x, b[3], bend.s2z, bend.a1x, bend.a1z, bend.a2x, bend.a2z, 0});
+                out.curves.add(new double[]{a[0], a[3], a[1], b[0], b[3], b[1], bend.s1x, a[3], bend.s1z, bend.s2x, b[3], bend.s2z, bend.a1x, bend.a1z, bend.a2x, bend.a2z, b[4] == 2 ? 2 : 0});
                 for (double[] q : RailGeom.sample(bend.s1x, a[3], bend.s1z, bend.s2x, b[3], bend.s2z, bend.a1x, bend.a1z, bend.a2x, bend.a2z, 0.5))
                     out.line.add(new double[]{q[0], q[1], q[2], 0});
-                out.bends++;
+                if (b[4] == 2) out.shifts++; else out.bends++;
                 k++;
                 continue;
             }
@@ -365,8 +509,8 @@ public final class RailPlanner {
         // stands more than cutMax over it; a level crossing on a road
         for (double[] c : line) {
             int x = (int) Math.floor(c[0]), z = (int) Math.floor(c[2]), top = (int) Math.floor(c[1]) - 1, gr = t.ground(x, z);
-            if (t.road(x, z) != Integer.MIN_VALUE) c[3] = 4;
-            else if (t.wet(x, z) || (top - gr > p.fillMax && !p.mut(RailParams.MUT_NO_BRIDGE))) c[3] = 1;
+            if (t.road(x, z) != Integer.MIN_VALUE) c[3] = p.overbridge && top - t.road(x, z) >= OVER ? 5 : 4;
+            else if (t.wet(x, z) || (top - gr > p.fillMax && !p.mut(RailParams.MUT_NO_BRIDGE)) || (p.townWorks && side(x, z, top)[0] > p.fillMax + SIDE)) c[3] = 1;
             else if (gr - top > p.cutMax) c[3] = 2;
         }
         // arc length along the line; piers spaced evenly along each viaduct (pierEvery apart at most); portals where a tunnel begins or ends
@@ -401,6 +545,14 @@ public final class RailPlanner {
             int lat = (int) Math.round(d);
             if (flags == 4) {   // a level crossing: the road stays; clear over it
                 if (lat <= hw) for (int yy = y; yy <= y + clear; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
+                continue;
+            }
+            if (flags == 5) {   // CITY-28: a bridge over the road: a stone deck, a brick parapet under a coping, the road kept under it
+                if (lat > hw + 1) continue;
+                out.ops.add(new int[]{x, top, z, lat <= hw ? RailBuild.DECK : RailBuild.BAND});
+                if (half && lat <= hw) out.ops.add(new int[]{x, top + 1, z, RailBuild.BALLAST_SLAB});
+                if (lat == hw + 1) { out.ops.add(new int[]{x, y, z, RailBuild.BRICK}); out.ops.add(new int[]{x, y + 1, z, RailBuild.CORNICE}); }
+                for (int yy = y + (lat == hw + 1 ? 2 : 0); yy <= y + clear; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
                 continue;
             }
             if (flags == 1) {
@@ -495,7 +647,7 @@ public final class RailPlanner {
             nextMast = arc[i] + 30;
             boolean nearPortal = false;
             for (double q : portals) if (Math.abs(arc[i] - q) < 8) nearPortal = true;
-            if (c[3] == 2 || c[3] == 4 || nearPortal) continue;
+            if (c[3] == 2 || c[3] >= 4 || nearPortal) continue;
             double dx = line.get(i + 1)[0] - line.get(i - 1)[0], dz = line.get(i + 1)[2] - line.get(i - 1)[2], l = Math.hypot(dx, dz);
             if (l < 1e-9) continue;
             double nx = -dz / l, nz = dx / l;
@@ -513,8 +665,9 @@ public final class RailPlanner {
             if (c[3] == 1) out.viaduct++;
             else if (c[3] == 2) out.tunnel++;
             else if (c[3] == 4) out.crossings++;
+            else if (c[3] == 5) out.overbridges++;
         }
-        out.viaduct /= 2; out.tunnel /= 2; out.crossings /= 2;   // the line is sampled every half block
+        out.viaduct /= 2; out.tunnel /= 2; out.crossings /= 2; out.overbridges /= 2;   // the line is sampled every half block
         // ops sorted by column, lowest first (placement order)
         out.ops.sort((a, b) -> a[0] != b[0] ? Integer.compare(a[0], b[0]) : a[2] != b[2] ? Integer.compare(a[2], b[2]) : Integer.compare(a[1], b[1]));
     }

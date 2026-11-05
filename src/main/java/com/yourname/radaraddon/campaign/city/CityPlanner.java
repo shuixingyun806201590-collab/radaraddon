@@ -9,6 +9,12 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
+import com.yourname.radaraddon.campaign.rail.RailBuild;
+import com.yourname.radaraddon.campaign.rail.RailGeom;
+import com.yourname.radaraddon.campaign.rail.RailParams;
+import com.yourname.radaraddon.campaign.rail.RailPlanner;
+import com.yourname.radaraddon.campaign.rail.RailTerrain;
+
 /**
  * CITY-1 (PL-009): lays a town on real ground, deterministic for a terrain, centre, entry direction and seed. The main street comes
  * in where the road arrives, crosses the central square and goes on out; side streets grow off it following the lie of the land
@@ -291,7 +297,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 34;  // CITY-27: a bay's or an estuary's great port (v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 35;  // CITY-28: the great port's freight line off the station (v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -349,6 +355,7 @@ public final class CityPlanner {
         }
         else if (!p.mut(CityParams.MUT_NO_WATERFRONT)) waterfronts(hw, quays, far);
         station();                                               // CITY-17: before the landmarks and houses take the frontage
+        freight();                                               // CITY-28: the great port's freight line off the station's track
         airport();                                               // CITY-21
         flak(hw);                                                // CITY-25: the capital's anti-aircraft positions, before the lots
         placeSpecial(1, hw);                                     // CITY-9: a tower mill and a water tower, before the houses take the frontage
@@ -429,6 +436,7 @@ public final class CityPlanner {
         // CITY-15: a door left against a wall (a lot cut back to its block: the back door on the next lot's wall) is walled up
         if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) plan.log.add("doors walled up " + CityInteriors.backDoors(plan, p.mut(CityParams.MUT_ROUGH_JOINS) ? null : this::g));
         plan.log.add("girders turned " + girders());          // CITY-26 (user 11-05, in the game): the cranes' arms and beams lie as beams
+        if (freightLine != null) plan.log.add("freight line touched up " + freightTouchUp());   // CITY-28: last, over what every pass left
         plan.log.add("junction cells ramped " + ramped);
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
     }
@@ -516,6 +524,7 @@ public final class CityPlanner {
         if (!fortZone.isEmpty() && fortZone.contains(CityPlan.cell(x, z))) return true;   // CITY-11: the fort ruin's ground is not the town's
         if (!monumentZone.isEmpty() && monumentZone.contains(CityPlan.cell(x, z))) return true;   // CITY-24: nor the landmark's
         if (!stationZone.isEmpty() && stationZone.contains(CityPlan.cell(x, z))) return true;   // CITY-17: nor the station's
+        if (!freightZone.isEmpty() && freightZone.contains(CityPlan.cell(x, z))) return true;   // CITY-28: nor its freight junction's
         if (!airportZone.isEmpty() && airportZone.contains(CityPlan.cell(x, z))) return true;   // CITY-21: nor the airport's (CITY-21 §11: not even a bridge's deck)
         if (!spanDeck.isEmpty() && spanDeck.contains(CityPlan.cell(x, z))) return false;   // CITY-8: a bridge's deck (its parapets stay water)
         if (!plan.ponds.isEmpty() && plan.ponds.contains(CityPlan.cell(x, z))) return (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
@@ -3265,6 +3274,7 @@ public final class CityPlanner {
         }
         if (station == null) { plan.log.add("no site for the station"); return; }
         stationZone.addAll(station.zone());
+        freightSite();                                           // CITY-28: a great port's freight junction beside it
     }
 
     /** CITY-17: the station built on its site (after the streets, before the houses), a paved path from its forecourt to a street. */
@@ -3306,6 +3316,424 @@ public final class CityPlanner {
         }
         plan.station = station;
         plan.log.add("station at " + (station.ox - cx) + "," + (station.oz - cz) + " heading " + station.ux + "," + station.uz + ", platform level " + station.floor + ", path " + (end == Long.MIN_VALUE ? "none" : path) + " to a street");
+    }
+
+    // ------------------------------------------------------------------ freight line (CITY-28)
+
+    /** CITY-28: the freight junction's curve and the line's first straight beside the station, kept from the streets like its ground. */
+    private final Set<Long> freightZone = new HashSet<>();
+    /** The goods siding's length (five of the router's moves) and the router's search limit. */
+    static final int SIDING = 24, FREIGHT_EXPAND = 300_000;
+    /** Where the goods siding is looked for (in this order): 0 on the quay or a pier's deck, 1 on the port's paving (its streets
+     *  too), 2 on the port's ground (paving or land within 35 of its water, half of it within 25). */
+    private int sidingMode;
+    static final String[] SIDING_ON = {"the quay", "the port's paving", "the port's ground"};
+    /** The port's paving a goods siding lies on (the quay, the piers' decks, the port streets), for the freight line. */
+    private final Set<Long> portPaved = new HashSet<>();
+    private final Map<Long, Boolean> railBlockedAt = new HashMap<>();
+    /** The freight line as laid (null: none); the cells over its track kept open for a train (written air or left alone). */
+    private RailBuild freightLine;
+    private final Set<Long> railOpen = new java.util.LinkedHashSet<>();
+    /** Its buffer stop and goods station (packed position -> block), put back last like its track. */
+    private final Map<Long, String> railKeep = new java.util.LinkedHashMap<>();
+
+    /**
+     * The junction on the station's track, 4 in from its outer end: {x, z, heading in (toward the buffer stop), turn (toward the
+     * side away from the platform)}. A freight train off the line coming in turns there for the port.
+     */
+    private static int[] junction(CityStation st) {
+        int hIn = heading(-st.ux, -st.uz), h1 = (hIn + 1) & 7;
+        int turn = RailGeom.DX[h1] * st.vx + RailGeom.DZ[h1] * st.vz < 0 ? 1 : -1;
+        return new int[]{st.x(CityStation.LENGTH - 4, 0), st.z(CityStation.LENGTH - 4, 0), hIn, turn};
+    }
+
+    static int heading(int dx, int dz) {
+        for (int k = 0; k < 8; k++) if (RailGeom.DX[k] == Integer.signum(dx) && RailGeom.DZ[k] == Integer.signum(dz)) return k;
+        throw new IllegalArgumentException("no heading " + dx + "," + dz);
+    }
+
+    /** CITY-28: a town on a great port's water keeps its freight junction's ground beside the station (sited with it). */
+    private void freightSite() {
+        if (port == null || p.mut(CityParams.MUT_NO_FREIGHT)) return;
+        int[] j = junction(station);
+        RailGeom.Bend b = RailGeom.bend(j[0], j[1], j[2], j[3]);
+        for (double[] q : RailGeom.sample(b.s1x, 0, b.s1z, b.s2x, 0, b.s2z, b.a1x, b.a1z, b.a2x, b.a2z, 0.5)) keepFreight(q[0], q[2]);
+        for (int i = 0; i <= 16; i++) keepFreight(b.bx + 0.5 + RailGeom.DX[b.hOut] * i, b.bz + 0.5 + RailGeom.DZ[b.hOut] * i);
+    }
+
+    private void keepFreight(double x, double z) {
+        for (int i = -4; i <= 4; i++)
+            for (int k = -4; k <= 4; k++) {
+                int qx = (int) Math.floor(x) + i, qz = (int) Math.floor(z) + k;
+                long c = CityPlan.cell(qx, qz);
+                if (Math.hypot(qx + 0.5 - x, qz + 0.5 - z) <= 3.5 && !stationZone.contains(c)) freightZone.add(c);
+            }
+    }
+
+    /** The station's local frame of a column: {a, b}. */
+    private int[] local(CityStation st, int x, int z) {
+        return new int[]{(x - st.ox) * st.ux + (z - st.oz) * st.uz, (x - st.ox) * st.vx + (z - st.oz) * st.vz};
+    }
+
+    /**
+     * CITY-28 (user 11-05 "港口接铁路"): the great port's freight line, once the streets, the quay and its cranes stand (before the
+     * houses). It leaves the station's track 4 in from the outer end (a junction: a 45 degree curve off the straight, on the side
+     * away from the platform, so a train coming in off the line turns for the port) and runs as RAIL-1 lays a line - straights and
+     * 45 degree bends, climbing at most 1 in 8 - over the town's free ground and across its streets on their paving (level
+     * crossings), kept toward the town's edge, never over water, a lot, a plaza, a bridge or the station's and other works' ground,
+     * nor under anything standing on a street (a crane's leg, a bollard). It ends on the quay: a straight goods siding 40 long,
+     * level, all on the paving (most of it the quay), with a buffer stop at its end and Create's train station beside its middle
+     * (the goods station, named for the town).
+     */
+    private void freight() {
+        if (freightZone.isEmpty() || station == null) return;
+        freightZone.clear();                                    // its ground the line's now, or the town's again
+        if (plan.portQuay.isEmpty()) { plan.log.add("freight line: no great port"); return; }
+        long t0 = System.nanoTime();
+        int[] j = junction(station);
+        RailGeom.Bend jb = RailGeom.bend(j[0], j[1], j[2], j[3]);
+        int ty = station.trackY();
+        // the junction's ground: dry, in the town, nothing of the town on it outside the station's ground
+        Set<Long> jcells = new java.util.LinkedHashSet<>();
+        for (double[] q : RailGeom.sample(jb.s1x, ty, jb.s1z, jb.s2x, ty, jb.s2z, jb.a1x, jb.a1z, jb.a2x, jb.a2z, 0.5))
+            for (int i = -2; i <= 2; i++)
+                for (int k = -2; k <= 2; k++) {
+                    int qx = (int) Math.floor(q[0]) + i, qz = (int) Math.floor(q[2]) + k;
+                    if (Math.hypot(qx + 0.5 - q[0], qz + 0.5 - q[2]) <= 1.6) jcells.add(CityPlan.cell(qx, qz));
+                }
+        for (long c : jcells) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            if ((t.wet(x, z) && !plan.ponds.contains(c)) || Math.hypot(x - cx, z - cz) > p.radius + 2 || (!stationZone.contains(c) && (plan.street.containsKey(c) || taken.contains(c) || lots.contains(c)))) {
+                plan.log.add("freight line: the junction's ground is not free at " + x + "," + z);
+                return;
+            }
+        }
+        RailParams rp = new RailParams();
+        rp.maxExpand = FREIGHT_EXPAND;
+        rp.track = CityStation.TRACK_BLOCK;
+        rp.flatCrossings = true;
+        rp.overbridge = true;
+        rp.townWorks = true;                                   // cuts to 8 (12 at the side), a viaduct over 6 of fill (10 at the side)
+        rp.fillMax = 6;
+        rp.cutMax = 8;
+        RailTerrain rt = new RailTerrain() {
+            @Override public int ground(int x, int z) { return g(x, z); }
+            @Override public int water(int x, int z) { return openWater(x, z) ? t.water(x, z) : Integer.MIN_VALUE; }
+            @Override public boolean wet(int x, int z) { return openWater(x, z); }
+            @Override public boolean blocked(int x, int z) { return railBlocked(x, z); }
+            @Override public int road(int x, int z) { Integer sl = plan.street.get(CityPlan.cell(x, z)); return sl == null ? Integer.MIN_VALUE : sl; }
+            @Override public double cost(int x, int z) { return Math.max(0, p.radius * 0.75 - Math.hypot(x - cx, z - cz)) * 0.03; }   // toward the town's edge
+        };
+        // drawn toward the quay's middle
+        double sx = 0, sz = 0;
+        for (long c : plan.portQuay) { sx += CityPlan.cellX(c); sz += CityPlan.cellZ(c); }
+        sx /= plan.portQuay.size(); sz /= plan.portQuay.size();
+        long gc = plan.portQuay.iterator().next();
+        for (long c : plan.portQuay) if (Math.hypot(CityPlan.cellX(c) - sx, CityPlan.cellZ(c) - sz) < Math.hypot(CityPlan.cellX(gc) - sx, CityPlan.cellZ(gc) - sz)) gc = c;
+        // the port's paving a siding may lie on: the quay, the piers' decks, the port streets
+        portPaved.clear();
+        portPaved.addAll(plan.portQuay);
+        portPaved.addAll(plan.portPiers);
+        double reach = p.streetHalf + p.pavement + 0.5;
+        for (CityPlan.Street st : plan.portStreets)
+            for (int i = 0; i < st.n(); i++)
+                for (int a = (int) Math.floor(st.x[i] - reach); a <= st.x[i] + reach; a++)
+                    for (int b = (int) Math.floor(st.z[i] - reach); b <= st.z[i] + reach; b++)
+                        if (Math.hypot(a - st.x[i], b - st.z[i]) <= reach && plan.street.containsKey(CityPlan.cell(a, b))) portPaved.add(CityPlan.cell(a, b));
+        RailPlanner rpl = new RailPlanner(rt, rp, null);
+        // the siding on the quay or a pier first, else on the port's paving (its streets too), else on its ground
+        RailBuild probe = new RailBuild();
+        List<List<int[]>> tail = new ArrayList<>();
+        List<int[]> nodes = null;
+        StringBuilder why = new StringBuilder();
+        rp.greed = 1.5;
+        for (int mode = 0; mode <= 5; mode++) {                  // 1 in 8 first, 1 in 4 on a hill
+            sidingMode = mode % 3;
+            rp.climb = mode < 3 ? 1 : 2;
+            rp.maxExpand = sidingMode == 2 ? FREIGHT_EXPAND : FREIGHT_EXPAND / 5;   // the quay's and the paving's sidings are few: a short look
+            probe = new RailBuild();
+            nodes = rpl.routeLevelled(jb.bx, jb.bz, jb.hOut, ty, CityPlan.cellX(gc), CityPlan.cellZ(gc), (x, z, hd, y) -> {
+                List<int[]> got = siding(x, z, hd, y);
+                if (got == null) return false;
+                tail.add(got);
+                return true;
+            }, probe);
+            why.append(" ").append(SIDING_ON[sidingMode]).append(" (1 in ").append(8 / rp.climb).append("): ").append(probe.reached ? "found" : probe.expanded + " expanded");
+            if (probe.reached) break;
+        }
+        if (!probe.reached) { plan.log.add("freight line: no way to a siding at the port (" + why.toString().trim() + ")"); return; }
+        nodes.addAll(tail.get(tail.size() - 1));
+        RailBuild fb = rpl.buildLevelled(nodes);
+        // every level crossing on its street's paving (or a bridge over it)
+        int off = 0;
+        String first = "";
+        for (double[] c : fb.line) {
+            Integer sl = plan.street.get(CityPlan.cell((int) Math.floor(c[0]), (int) Math.floor(c[2])));
+            if (sl != null && Math.abs(c[1] - (sl + 1)) > 1e-6 && Math.floor(c[1] + 1e-9) - 1 - sl < RailPlanner.OVER && off++ == 0) first = String.format(java.util.Locale.ROOT, " (first at %d,%d: track %.2f over paving %d)", (int) Math.floor(c[0]) - cx, (int) Math.floor(c[2]) - cz, c[1], sl);
+        }
+        if (off > 0) { plan.log.add("freight line: " + off + " points of it off a street's paving where it crosses" + first + "; nodes " + fb.nodes.size() + ", junction level " + ty); return; }
+        layFreight(j, jb, ty, jcells, fb);
+        plan.log.add(String.format(java.util.Locale.ROOT, "freight line: %.0f blocks from the junction at %d,%d to the siding at %d,%d along %d,%d, bends %d, S-curves %d, slopes %d, level crossings %d, bridges over a street %d, worst grade %.3f, siding on %s, %d expanded, %d ms",
+                plan.railLength, j[0] - cx, j[1] - cz, plan.siding[0] - cx, plan.siding[1] - cz, RailGeom.DX[plan.siding[2]], RailGeom.DZ[plan.siding[2]], fb.bends + 1, fb.shifts, fb.ramps, fb.crossings, fb.overbridges, fb.worstGrade, SIDING_ON[sidingMode], probe.expanded, (System.nanoTime() - t0) / 1_000_000));
+    }
+
+    /**
+     * The route nodes laying the goods siding on from route state (x, z, heading) - a bend to a compass heading first when it is
+     * diagonal, then an S-curve across (up to 6, 12 to 23 along: its faces at least twice across apart, as Create asks) or a straight curve 9 to 15
+     * along (to meet the siding between the router's 8 block steps) or neither, then up to two straights - or null when none fits.
+     * Everything paved between the state and the siding's end lies at the siding's level (its curves are level).
+     */
+    private List<int[]> siding(int x, int z, int hd, int y) {
+        Integer pd = portDist.get(CityPlan.cell(x, z));
+        if (pd == null) return null;
+        if (!RailGeom.diagonal(hd)) return sidingFrom(x, z, hd, y, null);
+        for (int turn = -1; turn <= 1; turn += 2) {
+            RailGeom.Bend b = RailGeom.bend(x, z, hd, turn);
+            List<int[]> out = sidingFrom(b.bx, b.bz, b.hOut, y, b);
+            if (out != null) { out.add(0, new int[]{b.bx, b.bz, b.hOut, 1, y}); return out; }
+        }
+        return null;
+    }
+
+    /** From compass state (x, z, hd), track level y (reached by {@code bend}, whose samples are checked here too): see {@link #siding}. */
+    private List<int[]> sidingFrom(int x, int z, int hd, int y, RailGeom.Bend bend) {
+        int dx = RailGeom.DX[hd], dz = RailGeom.DZ[hd], lev = y - 1;
+        if (!levelWay(bend, lev)) return null;
+        for (int o : new int[]{0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6})
+            for (int len = o == 0 ? 0 : Math.max(12, 2 * Math.abs(o) + 1); len <= (o == 0 ? 15 : 23); len = len == 0 ? 9 : len + 1) {
+                int ex = x + dx * len - dz * o, ez = z + dz * len + dx * o;
+                RailGeom.Bend sh = len == 0 ? null : RailGeom.shift(x, z, hd, len, o);
+                for (int m = 0; m <= 2; m++) {
+                    if (!sidingOn(ex + dx * 8 * m, ez + dz * 8 * m, hd, lev)) continue;
+                    if (!levelWay(sh, lev)) break;
+                    boolean ok = true;
+                    for (int i = 1; i <= 8 * m && ok; i++) if (!wayAt(ex + dx * i, ez + dz * i, lev)) ok = false;
+                    if (!ok) continue;
+                    List<int[]> out = new ArrayList<>();
+                    if (sh != null) out.add(new int[]{ex, ez, hd, 2, y});
+                    for (int k = 1; k <= m + SIDING / 8; k++) out.add(new int[]{ex + dx * 8 * k, ez + dz * 8 * k, hd, k > m ? 3 : 0, y});
+                    return out;
+                }
+            }
+        return null;
+    }
+
+    /** A level curve's samples (null: none) all where the track may lie at level lev + 1. */
+    private boolean levelWay(RailGeom.Bend c, int lev) {
+        if (c == null) return true;
+        for (double[] q : RailGeom.sample(c.s1x, 0, c.s1z, c.s2x, 0, c.s2z, c.a1x, c.a1z, c.a2x, c.a2z, 0.5))
+            if (!wayAt((int) Math.floor(q[0]), (int) Math.floor(q[2]), lev)) return false;
+        return true;
+    }
+
+    /** The line may run level over column (x, z) with its track at lev + 1: not blocked, on paving at lev or land within 3 of it. */
+    private boolean wayAt(int x, int z, int lev) {
+        if (railBlocked(x, z)) return false;
+        Integer sl = plan.street.get(CityPlan.cell(x, z));
+        return sl != null ? sl == lev : Math.abs(g(x, z) - lev) <= 3;
+    }
+
+    private final Map<Long, Boolean> sidingAt = new HashMap<>();
+
+    /**
+     * Whether a goods siding fits from (x, z) on along compass heading hd with its track at lev + 1: SIDING + 1 columns where
+     * {@link #sidingGround} lets it lie (half of them the quay, the port's paving or within 25 of its water, by {@link #sidingMode}),
+     * nothing standing on them or beside them, no open water within 2 across; a place for the goods station two across from its
+     * middle.
+     */
+    private boolean sidingOn(int x, int z, int hd, int lev) {
+        long key = ((CityPlan.cell(x, z) * 8 + hd) * 4 + sidingMode) * 512 + (lev & 511);
+        Boolean had = sidingAt.get(key);
+        if (had != null) return had;
+        boolean v = sidingOn0(x, z, hd, lev);
+        sidingAt.put(key, v);
+        return v;
+    }
+
+    private boolean sidingOn0(int x, int z, int hd, int lev) {
+        int dx = RailGeom.DX[hd], dz = RailGeom.DZ[hd], near = 0;
+        for (int i = 0; i <= SIDING; i++) {
+            int qx = x + dx * i, qz = z + dz * i;
+            long c = CityPlan.cell(qx, qz);
+            if (railBlocked(qx, qz) || !sidingGround(qx, qz, lev)) return false;
+            for (int l = -2; l <= 2; l++) if (openWater(qx - dz * l, qz + dx * l)) return false;
+            Integer pd = portDist.get(c);
+            if (sidingMode == 0 ? plan.portQuay.contains(c) || plan.portPiers.contains(c) : sidingMode == 1 ? portPaved.contains(c) : pd != null && pd <= 250) near++;
+            if (sidingMode == 2 && pd == null) return false;
+        }
+        return near * 2 >= SIDING + 1 && goodsSide(x, z, hd, lev) != 0;
+    }
+
+    /** A column the siding (track at lev + 1) may lie on: paving at lev, or (on the port's ground) land within 2 of it. */
+    private boolean sidingGround(int x, int z, int lev) {
+        Integer sl = plan.street.get(CityPlan.cell(x, z));
+        return sl != null ? sl == lev : sidingMode == 2 && Math.abs(g(x, z) - lev) <= 2;
+    }
+
+    /** The side (+1 / -1 across, 0 none) the goods station takes beside the siding's middle: at its level, nothing on it. */
+    private int goodsSide(int x, int z, int hd, int lev) {
+        int dx = RailGeom.DX[hd], dz = RailGeom.DZ[hd], mx = x + dx * SIDING / 2, mz = z + dz * SIDING / 2;
+        for (int sg = 1; sg >= -1; sg -= 2) {
+            int qx = mx - dz * 2 * sg, qz = mz + dx * 2 * sg;
+            if (sidingGround(qx, qz, lev) && !railBlocked(qx, qz) && !openWater(qx, qz) && free27(qx, lev + 1, qz) && free27(qx, lev + 2, qz)) return sg;
+        }
+        return 0;
+    }
+
+    /** Water not built over (a pond filled, a pier's deck are not). */
+    private boolean openWater(int x, int z) {
+        long c = CityPlan.cell(x, z);
+        return t.wet(x, z) && !plan.ponds.contains(c) && !plan.portPiers.contains(c);
+    }
+
+    /** Where a freight train may not run (its line's centre): see {@link #freight}; a street's furniture keeps a column clear round it. */
+    private boolean railBlocked(int x, int z) {
+        long c = CityPlan.cell(x, z);
+        Boolean b = railBlockedAt.get(c);
+        if (b == null) railBlockedAt.put(c, b = railBlocked0(x, z, c));
+        return b;
+    }
+
+    private boolean railBlocked0(int x, int z, long c) {
+        if (Math.hypot(x - cx, z - cz) > p.radius - 2 || (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || openWater(x, z)) return true;
+        if (stationZone.contains(c) || airportZone.contains(c) || fortZone.contains(c) || monumentZone.contains(c) || plan.naval.contains(c) || plan.bridge.contains(c) || spanDeck.contains(c) || (plan.harbour.contains(c) && !plan.portPiers.contains(c))) return true;
+        if (plan.streetKind.getOrDefault(c, 0) == 2) return true;   // a plaza, the square
+        for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) if (standing(x + i, z + k)) return true;
+        return !plan.street.containsKey(c) && (taken.contains(c) || lots.contains(c));
+    }
+
+    /** Something of the town stands on column (x, z) in a train's way: a lot, or a street's furniture (a crane's leg, a bollard, a lamp). */
+    private boolean standing(int x, int z) {
+        long c = CityPlan.cell(x, z);
+        if (lots.contains(c)) return true;
+        Integer sl = plan.street.get(c);
+        if (sl == null) return false;
+        for (int y = sl + 1; y <= sl + 5; y++) {
+            if (free27(x, y, z)) continue;
+            String b = plan.get(x, y, z);
+            if (y == sl + 1 && b.contains("_slab")) continue;   // a street's half step: its paving (the track takes its place)
+            return true;
+        }
+        return false;
+    }
+
+    /** Writes the freight line: the junction and its curve, the line's earthworks and track, its curves, the buffer stop and the goods station. */
+    private void layFreight(int[] j, RailGeom.Bend jb, int ty, Set<Long> jcells, RailBuild fb) {
+        String stone = "minecraft:stone_bricks";
+        // the junction's ground: the station's bank and wall cut back where the line leaves its track, ballast under the curve
+        for (long c : jcells) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            int[] ab = local(station, x, z);
+            if (ab[0] >= 0 && ab[0] <= CityStation.LENGTH && ab[1] >= -1 && ab[1] <= 1) continue;   // the station's own track bed
+            int gr = g(x, z);
+            for (int y = gr + 1; y < ty - 1; y++) plan.set(x, y, z, stone);
+            plan.set(x, ty - 1, z, "minecraft:gravel");
+            for (int y = ty; y <= Math.max(gr, ty + 5); y++) plan.set(x, y, z, CityPlan.AIR);
+            h.put(c, ty - 1); fixed.put(c, ty - 1); taken.add(c); plan.rail.add(c);
+        }
+        // the line's earthworks: not on a street (crossed on its paving, only cleared over it), the station's track bed, other works
+        Map<Long, int[]> top = new HashMap<>();   // column -> {highest block written, lowest air written}
+        for (int[] op : fb.ops) {
+            int x = op[0], y = op[1], z = op[2], kind = op[3];
+            long c = CityPlan.cell(x, z);
+            Integer sl = plan.street.get(c);
+            if (sl != null && (kind == RailBuild.CLEAR ? y <= sl : y < sl + RailPlanner.OVER)) continue;   // its paving kept, a bridge's deck over it
+            if (openWater(x, z) || (stationZone.contains(c) && local(station, x, z)[1] >= -2)) continue;
+            if (lots.contains(c) || plan.naval.contains(c) || airportZone.contains(c) || fortZone.contains(c) || monumentZone.contains(c) || plan.harbour.contains(c) || plan.bridge.contains(c)) continue;
+            if (sl == null && taken.contains(c) && !plan.rail.contains(c) && !stationZone.contains(c)) continue;
+            plan.set(x, y, z, kind == RailBuild.CLEAR ? CityPlan.AIR : RailBuild.OFFLINE[kind]);
+            if (sl != null) continue;
+            int[] tp = top.computeIfAbsent(c, k -> new int[]{Integer.MIN_VALUE, Integer.MAX_VALUE});
+            if (kind == RailBuild.CLEAR) tp[1] = Math.min(tp[1], y); else if (kind != RailBuild.FENCE && kind != RailBuild.MAST) tp[0] = Math.max(tp[0], y);   // a fence or a mast stands on the ground
+        }
+        for (Map.Entry<Long, int[]> e : top.entrySet()) {
+            long c = e.getKey();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lv = e.getValue()[0] != Integer.MIN_VALUE ? e.getValue()[0] : Math.min(g(x, z), e.getValue()[1] == Integer.MAX_VALUE ? g(x, z) : e.getValue()[1] - 1);
+            h.put(c, lv); fixed.put(c, lv); taken.add(c);
+        }
+        // the line's own columns (its formation 5 wide), kept from the houses
+        for (double[] c : fb.line)
+            for (int i = -3; i <= 3; i++)
+                for (int k = -3; k <= 3; k++) {
+                    int x = (int) Math.floor(c[0]) + i, z = (int) Math.floor(c[2]) + k;
+                    if (Math.hypot(x + 0.5 - c[0], z + 0.5 - c[2]) <= 2.6) { plan.rail.add(CityPlan.cell(x, z)); taken.add(CityPlan.cell(x, z)); }
+                }
+        // the track: the junction's two ends and its curve first, then the line's
+        String tb = CityStation.TRACK_BLOCK;
+        plan.set(j[0], ty, j[1], RailBuild.trackState(tb, j[2], true));
+        plan.set(jb.bx, ty, jb.bz, RailBuild.trackState(tb, jb.hOut, true));
+        plan.railTrack.add(new int[]{j[0], ty, j[1], j[2], 1});
+        plan.railTrack.add(new int[]{jb.bx, ty, jb.bz, jb.hOut, 1});
+        plan.railCurves.add(new double[]{j[0], ty, j[1], jb.bx, ty, jb.bz, jb.s1x, ty, jb.s1z, jb.s2x, ty, jb.s2z, jb.a1x, jb.a1z, jb.a2x, jb.a2z, 0});
+        for (int[] b : fb.track) {
+            if (b[0] == jb.bx && b[2] == jb.bz && b[1] == ty) continue;   // the junction's far end, laid already
+            plan.set(b[0], b[1], b[2], RailBuild.trackState(tb, b[3], b[4] == 1));
+            plan.railTrack.add(b);
+        }
+        plan.railCurves.addAll(fb.curves);
+        // the siding's end: a buffer stop over its last block facing the trains that come in, the goods station beside its middle
+        int[] end = fb.nodes.get(fb.nodes.size() - 1);
+        int hd = end[2], ey = end[3], dx = RailGeom.DX[hd], dz = RailGeom.DZ[hd];
+        int x0 = end[0] - dx * SIDING, z0 = end[1] - dz * SIDING, sg = goodsSide(x0, z0, hd, ey - 1);
+        int dir = dx + dz < 0 ? 1 : 0;
+        String buffer = CityStation.BUFFER_BLOCK + "[facing=" + CityStation.facing(-dx, -dz) + ",style=standard,waterlogged=false]";
+        plan.set(end[0], ey + 1, end[1], buffer);
+        railKeep.put(CityPlan.pack(end[0], ey + 1, end[1]), buffer);
+        plan.railBinds.add(new int[]{end[0], ey + 1, end[1], 0, -1, 0, dir, 1});
+        if (sg != 0) {
+            int mx = x0 + dx * SIDING / 2, mz = z0 + dz * SIDING / 2, gx = mx - dz * 2 * sg, gz = mz + dx * 2 * sg;
+            plan.set(gx, ey, gz, CityStation.STATION_BLOCK + "[assembling=false,waterlogged=false]");
+            railKeep.put(CityPlan.pack(gx, ey, gz), CityStation.STATION_BLOCK + "[assembling=false,waterlogged=false]");
+            plan.railBinds.add(new int[]{gx, ey, gz, mx - gx, 0, mz - gz, dir, 0});
+            taken.add(CityPlan.cell(gx, gz));
+        }
+        plan.freightName = (plan.name.isEmpty() ? "" : plan.name + " ") + "港站";
+        plan.siding = new int[]{x0, z0, hd, SIDING, ey};
+        plan.railCrossings = fb.crossings;
+        plan.railOverbridges = fb.overbridges;
+        double jl = 0;
+        double[][] js = RailGeom.sample(jb.s1x, 0, jb.s1z, jb.s2x, 0, jb.s2z, jb.a1x, jb.a1z, jb.a2x, jb.a2z, 0.5);
+        for (int i = 1; i < js.length; i++) jl += Math.hypot(js[i][0] - js[i - 1][0], js[i][2] - js[i - 1][2]);
+        plan.railLength = fb.length + jl;
+        freightLine = fb;
+        // the way kept open over the track (3 across, 4 up, round a curve too): cleared now (a batter of a higher part of the line
+        // may have reached over a lower one) and kept so (freightTouchUp)
+        List<double[]> pts = new ArrayList<>(fb.line);
+        for (double[] q : js) pts.add(new double[]{q[0], ty, q[2], 0});
+        for (double[] c : pts) {
+            int y = (int) Math.floor(c[1] + 1e-6);
+            for (int i = -2; i <= 2; i++)
+                for (int k = -2; k <= 2; k++) {
+                    int x = (int) Math.floor(c[0]) + i, z = (int) Math.floor(c[2]) + k;
+                    if (Math.hypot(x + 0.5 - c[0], z + 0.5 - c[2]) > 2.1) continue;
+                    for (int yy = y + 1; yy <= y + 4; yy++) railOpen.add(CityPlan.pack(x, yy, z));
+                }
+        }
+        freightTouchUp();
+    }
+
+    /**
+     * CITY-28: the passes after the line (lamps, step slabs at a crossing, a tram's rails, a roof's eaves) may have put something in
+     * a train's way or on the track: the way taken out again, the track, its buffer stop and its goods station put back. Returns
+     * the blocks put right.
+     */
+    private int freightTouchUp() {
+        int n = 0;
+        for (long k : railOpen) {
+            int x = CityPlan.unpackX(k), y = CityPlan.unpackY(k), z = CityPlan.unpackZ(k);
+            String b = plan.get(x, y, z);
+            if (b != null && !b.equals(CityPlan.AIR) && !b.startsWith(CityStation.TRACK_BLOCK) && !b.startsWith(CityStation.BUFFER_BLOCK) && !b.startsWith(CityStation.STATION_BLOCK)) { plan.set(x, y, z, CityPlan.AIR); n++; }
+        }
+        String tb = CityStation.TRACK_BLOCK;
+        for (int[] b : plan.railTrack) {
+            String want = RailBuild.trackState(tb, b[3], b[4] == 1);
+            if (!want.equals(plan.get(b[0], b[1], b[2]))) { plan.set(b[0], b[1], b[2], want); n++; }
+        }
+        for (Map.Entry<Long, String> e : railKeep.entrySet()) {
+            int x = CityPlan.unpackX(e.getKey()), y = CityPlan.unpackY(e.getKey()), z = CityPlan.unpackZ(e.getKey());
+            if (!e.getValue().equals(plan.get(x, y, z))) { plan.set(x, y, z, e.getValue()); n++; }
+        }
+        return n;
     }
 
     // ------------------------------------------------------------------ airport (CITY-21)

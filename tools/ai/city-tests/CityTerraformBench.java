@@ -167,7 +167,7 @@ public class CityTerraformBench {
             CityPlan plan = CityPlanner.plan(h, p, x, z, ex, ez, s.ground(ex, ez), seed);
             String air = String.join(" | ", plan.log.stream().filter(l -> l.contains("airport")).toList());
             System.out.println("  try " + tries + ": " + x + "," + z + " (" + (int) Math.hypot(x - s.cx, z - s.cz) + " away, zone " + pick[3] + (pick[7] == 1 ? ", ground to be made" : "")
-                    + ") -> houses " + plan.houses.size() + ", blocks " + plan.size() + "; " + air);
+                    + ") -> houses " + plan.houses.size() + ", blocks " + plan.size() + "; " + air + "; " + String.join("; ", plan.log.stream().filter(l -> l.startsWith("great port:") || l.startsWith("freight line")).toList()));
             if (plan.airport == null || plan.size() == 0 || plan.houses.size() < 50 && tries < 6) {   // CampaignCities.CAPITAL_MIN_HOUSES
                 System.out.println("  given up: " + String.join("; ", plan.log.stream().filter(l -> l.contains("main street") || l.contains("airport")).toList()));
                 failedSites = Arrays.copyOf(failedSites, failedSites.length + 2);
