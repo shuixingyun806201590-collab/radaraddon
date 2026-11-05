@@ -71,7 +71,7 @@ public final class BreadSpreadFields {
 		RandomSource rng = sl.random;
 		boolean noGrief = com.yourname.radaraddon.radionet.MiluNoGrief.taggedNear(sl, new net.minecraft.world.phys.Vec3(x, y, z));
 		int fires = 0;
-		int puffs = 0;
+		// Bread 2.6 emits every point in the radius-five sphere (515 samples).
 		for (int i = -5; i <= 5; i++) {
 			for (int xi = -5; xi <= 5; xi++) {
 				for (int zi = -5; zi <= 5; zi++) {
@@ -83,13 +83,12 @@ public final class BreadSpreadFields {
 					if (!FireSpreadHandler.chunkReady(sl, pos)) {
 						continue;
 					}
-					if (puffs < 72 && dist > 0.15) {
+					{
 						double jx = Mth.nextDouble(rng, -1.0, 1.0);
 						double jy = Mth.nextDouble(rng, -1.0, 1.0);
 						double jz = Mth.nextDouble(rng, -1.0, 1.0);
-						puff(sl, large, x + xi * scale, y + i * scale, z + zi * scale,
+						puff(sl, large, x + (xi + rng.nextInt(3) - 1) * scale, y + (i + rng.nextInt(3) - 1) * scale, z + (zi + rng.nextInt(3) - 1) * scale,
 								(xi + jx) * 2.25, (i + jy) * 2.25, (zi + jz) * 2.25, 0.1f, 0);
-						puffs++;
 					}
 					BlockState st = sl.getBlockState(pos);
 					if (!noGrief && st.isAir() && com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(sl,pos) && Blocks.FIRE.defaultBlockState().canSurvive(sl, pos)) {
@@ -452,7 +451,9 @@ public final class BreadSpreadFields {
 		if (type == null) {
 			return;
 		}
-		double see2 = SEE * SEE;
+		// Original /particle ... force reaches 512 blocks; do not hide napalm behind the former 128-block cutoff.
+        double see = type == MianbaosModernwarfareModParticleTypes.EXPLOSIONLARGE.get() ? 512.0 : SEE;
+        double see2 = see * see;
 		Vec3 at = new Vec3(x, y, z);
 		for (ServerPlayer player : sl.players()) {
 			if (player.distanceToSqr(at) > see2) {

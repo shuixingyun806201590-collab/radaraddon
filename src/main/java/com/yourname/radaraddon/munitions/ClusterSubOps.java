@@ -24,8 +24,8 @@ import java.util.Map;
 import java.util.PriorityQueue;
 
 /**
- * 集束开罐 + 延迟 HE，不刷 AbstractArrow（会 VS 卡 tick / Forge CNF）。
- * World-space children wait for their level's actual game tick; no TickTask pseudo-delay.
+ * 集束开罐 + 服务端逻辑子弹下落，不刷 AbstractArrow。
+ * World-space children sweep each game tick and explode only on contact.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ClusterSubOps {
@@ -83,6 +83,11 @@ public final class ClusterSubOps {
 	}
 
 	private static void scatter(LevelAccessor world, double x, double y, double z, int count, boolean blocksAllowed, double spread) {
+        scatter(world, x, y, z, count, blocksAllowed, spread, Vec3.ZERO, -1);
+    }
+
+    private static void scatter(LevelAccessor world, double x, double y, double z, int count,
+                                boolean blocksAllowed, double spread, Vec3 inherited, long launchShip) {
 		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) {
 			return;
 		}
@@ -110,8 +115,9 @@ public final class ClusterSubOps {
 			double ox = center.x + (rng.nextDouble() - 0.5) * spread;
 			double oy = center.y + rng.nextDouble() * 1.4;
 			double oz = center.z + (rng.nextDouble() - 0.5) * spread;
-			long when = now + 7 + rng.nextInt(12);
-			queue.add(new ClusterSubDetonation(when, ox, oy, oz, blocksAllowed));
+            if (queue.size() >= 8192) break;
+            queue.add(new ClusterSubDetonation(now + 1, ox, oy, oz, blocksAllowed,
+                    inherited.x, Math.min(-.1, inherited.y), inherited.z, launchShip));
 		}
 	}
 
@@ -130,11 +136,41 @@ public final class ClusterSubOps {
 					&& !queue.isEmpty() && queue.peek().tick <= now) {
 				// Remove before submitting, so event callbacks cannot execute the same child twice.
 				ClusterSubDetonation child = queue.poll();
-				detonate(level, child.x, child.y, child.z, child.blocksAllowed);
+                if (advance(level, child)) {
+                    child.tick = now + 1;
+                    queue.add(child);
+                }
 			}
 			if (queue != null && queue.isEmpty()) PENDING.remove(level);
 		}
 	}
+
+    /** Cleanup never detonates. Unknown columns wait; sweeps cannot tunnel through a thin deck. */
+    private static boolean advance(ServerLevel level, ClusterSubDetonation child) {
+        if (++child.age > 1200 || child.y < level.getMinBuildHeight() - 64) return false;
+        Vec3 from = new Vec3(child.x, child.y, child.z);
+        double vy = Math.max(-4.0, child.vy - .05);
+        Vec3 to = new Vec3(child.x + child.vx, child.y + vy, child.z + child.vz);
+        if (!level.hasChunkAt(BlockPos.containing(from)) || !level.hasChunkAt(BlockPos.containing(to))) return true;
+        // Same loaded-world/real ship-voxel contract as PBK, not a ship AABB hit.
+        var trace = com.yourname.radaraddon.pbk.PbkTrace.contact(level, from, to, child.age < 3 ? child.launchShip : -1);
+        if (trace == null || !trace.complete()) return true;
+        var hit = trace.hit();
+        var water = com.yourname.radaraddon.vs2.WorldShipRayClip.clipFluid(level, from, to);
+        Vec3 contact = hit != null && !hit.miss() ? hit.location() : null;
+        if (water != null && water.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+                && (contact == null || from.distanceToSqr(water.getLocation()) < from.distanceToSqr(contact)))
+            contact = water.getLocation();
+        if (contact != null) {
+            detonate(level, contact.x, contact.y, contact.z, child.blocksAllowed);
+            return false;
+        }
+        child.x = to.x; child.y = to.y; child.z = to.z;
+        child.vx *= .99; child.vy = vy; child.vz *= .99;
+        if (child.age % 4 == 0) level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,
+                to.x, to.y, to.z, 1, 0, 0, 0, 0);
+        return true;
+    }
 
 	@SubscribeEvent public static void unload(LevelEvent.Unload event) { PENDING.remove(event.getLevel()); }
 	@SubscribeEvent public static void stop(ServerStoppedEvent event) { PENDING.clear(); }
@@ -201,7 +237,12 @@ public final class ClusterSubOps {
 		AiCombatMass.onBurst(world, center.x, center.y, center.z, power, src);
 		TaovHeBlast.splashNearbyShips(sl, src, center, power, null);
 		TaovHeBlast.craterForHe(sl, center.x, center.y, center.z, power);
-		scatter(sl, center.x, center.y, center.z, bombs, blocksAllowed, spread);
+		Vec3 velocity = src == null ? Vec3.ZERO : src.getDeltaMovement();
+        if (!Double.isFinite(velocity.x) || !Double.isFinite(velocity.y) || !Double.isFinite(velocity.z)) velocity = Vec3.ZERO;
+        // Bound a malformed entity velocity; normal parent motion is inherited in world coordinates.
+        if (velocity.lengthSqr() > 64) velocity = velocity.normalize().scale(8);
+        scatter(sl, center.x, center.y, center.z, bombs, blocksAllowed, spread, velocity,
+                src == null ? -1 : com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(src));
 		if (src != null && !src.level().isClientSide() && src.isAlive()) {
 			src.discard();
 		}
