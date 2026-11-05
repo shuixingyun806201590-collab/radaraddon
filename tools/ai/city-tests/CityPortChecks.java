@@ -68,6 +68,7 @@ final class CityPortChecks {
         int unreached = 0;
         for (long c : plan.portQuay) if (!reached.contains(c)) unreached++;
         for (long c : plan.portPiers) if (!reached.contains(c)) unreached++;
+        for (long c : plan.marina) if (!reached.contains(c)) unreached++;   // CITY-29: the marina's pontoons too
         boolean mouth = plan.portKind.equals("bay") ? plan.moleHeads >= 1 || plan.portLights >= 1 : plan.moleHeads >= 2 && plan.portLights >= 2;
         System.out.printf("  %s great port: %s; shore %d columns, %d built on; piers %d (%d deck columns over the water); cranes %d (magnets %d); ships %d (%d hull columns off the port's water); port street buildings %d; moles %d, harbour lights %d; quay %d, unreached %d%n",
                 n, plan.portKind, shore, onIt, plan.piers, deck, plan.cranes, magnets[0], plan.ships.size(), badHull, fronts, plan.moleHeads, plan.portLights, plan.portQuay.size(), unreached);
@@ -78,5 +79,57 @@ final class CityPortChecks {
         CityChecks.check(fronts >= 6, n + ": CITY-27 buildings along the port street (" + fronts + ", 6 at least)");
         CityChecks.check(mouth, n + ": CITY-27 the mouth's works (" + plan.portKind + ": moles " + plan.moleHeads + ", harbour lights " + plan.portLights + ")");
         CityChecks.check(unreached == 0, n + ": CITY-27 every quay and pier column reached from the streets in steps of one (" + unreached + " not)");
+        quayAndMarina(s, plan);
+    }
+
+    /** CITY-29: the scenes whose port street stands 3 and more over the water: the quay on two levels; the scenes with a marina. */
+    static final Set<String> TWO_LEVELS = Set.of("bay", "estuary"), MARINA = Set.of("bay", "estuary", "mc-coast");
+
+    /**
+     * CITY-29 gates (user 11-05 "两层码头 + 游艇码头"): the quay on two levels where the port street stands high over the water: a
+     * lower quay along the water at sea + 2, the upper quay at the street's level, the wall between them masonry with a railing
+     * (but at a stair's head), stairs down it (one for every 60 of wall at least); a marina: a pontoon with 4 fingers and more,
+     * 4 boats and more, all of them on the port's water (its reach from the streets: the CITY-27 gate above).
+     */
+    static void quayAndMarina(CityChecks.Scene s, CityPlan plan) {
+        String n = s.name;
+        int sea = s.seaLevel();
+        int railed = 0, masonry = 0, heads = 0, lowEdge = 0, edge = 0;
+        for (long c : plan.quayWall) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = plan.street.get(c);
+            boolean head = false;
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (plan.quayStairs.contains(CityPlan.cell(x + d[0], z + d[1]))) head = true;
+            String rail = plan.get(x, lev + 1, z), below = plan.get(x, lev - 1, z);
+            if (head) heads++;
+            else if (rail != null && (rail.contains("_wall") || rail.contains("iron_bars"))) railed++;
+            if (below != null && below.contains("stone_bricks")) masonry++;
+        }
+        for (long c : plan.lowerQuay) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            boolean wet = false;
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (s.wet(x + d[0], z + d[1]) && plan.portWater.contains(CityPlan.cell(x + d[0], z + d[1]))) wet = true;
+            if (!wet) continue;
+            edge++;
+            if (plan.street.get(c) == sea + 2) lowEdge++;
+        }
+        int stairHeads = 0;                                    // the upper columns the stairs go down from
+        for (long c : plan.upperQuay) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (plan.quayStairs.contains(CityPlan.cell(x + d[0], z + d[1]))) { stairHeads++; break; }
+        }
+        int wall = plan.quayWall.size();
+        System.out.printf("  %s quay: lower %d (edge %d, %d at sea + 2), upper %d, wall %d (railed %d, stair heads %d, masonry %d), stairs %d; marina %d pontoon columns, %d fingers, %d boats%n",
+                n, plan.lowerQuay.size(), edge, lowEdge, plan.upperQuay.size(), wall, railed, heads, masonry, plan.stairs, plan.marina.size(), plan.fingers, plan.boats.size());
+        if (TWO_LEVELS.contains(n)) {
+            CityChecks.check(plan.upperQuay.size() >= 100 && wall >= 40 && edge > 0 && lowEdge * 10 >= edge * 9, n + ": CITY-29 the quay on two levels: the lower along the water at sea + 2 (" + lowEdge + " of " + edge + " edge columns), the upper at the port street's (" + plan.upperQuay.size() + " columns, wall " + wall + ")");
+            CityChecks.check(railed + heads == wall && masonry == wall, n + ": CITY-29 the wall between the levels masonry (" + masonry + " of " + wall + ") with a railing but at a stair's head (" + railed + " railed, " + heads + " heads)");
+            CityChecks.check(plan.stairs >= Math.max(1, wall / 60) && stairHeads >= plan.stairs, n + ": CITY-29 stairs down the wall, one for every 60 of it at least (" + plan.stairs + " for " + wall + ", " + stairHeads + " heads on the upper quay)");
+        }
+        if (MARINA.contains(n)) {
+            int off = 0;
+            for (long c : plan.marina) if (!s.wet(CityPlan.cellX(c), CityPlan.cellZ(c))) off++;
+            for (Set<Long> b : plan.boats) for (long c : b) if (!s.wet(CityPlan.cellX(c), CityPlan.cellZ(c)) || !plan.portWater.contains(c)) off++;
+            CityChecks.check(plan.marina.size() >= 40 && plan.fingers >= 4 && plan.boats.size() >= 4 && off == 0, n + ": CITY-29 a marina: a pontoon with its fingers (" + plan.marina.size() + " columns, " + plan.fingers + " fingers), boats moored (" + plan.boats.size() + "), all on the port's water (" + off + " columns off it)");
+        }
     }
 }

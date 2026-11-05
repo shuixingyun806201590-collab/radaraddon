@@ -91,6 +91,15 @@ public final class CityPlan {
     public final List<java.util.Set<Long>> ships = new ArrayList<>();
     /** CITY-27: its portal cranes, harbour lights, piers, warehouses (the port street's harbour buildings). */
     public int cranes, portLights, piers, moleHeads;
+    /** CITY-29: the two-level quay: the lower quay along the water (sea + 2), the upper quay at the port street's level, the upper
+     *  cells at the top of the wall between them, the stairs' steps (walked) and their side walls. */
+    public final java.util.Set<Long> lowerQuay = new java.util.HashSet<>(), upperQuay = new java.util.HashSet<>(), quayWall = new java.util.HashSet<>(),
+            quayStairs = new java.util.HashSet<>(), stairWalls = new java.util.HashSet<>();
+    public int stairs;
+    /** CITY-29: the marina's pontoons (walked, at the water) and its boats' hulls; its fingers. */
+    public final java.util.Set<Long> marina = new java.util.HashSet<>();
+    public final List<java.util.Set<Long>> boats = new ArrayList<>();
+    public int fingers;
     /** CITY-27: the port streets (along the shore behind the quay): laid for the port, and the town's that the quay meets. */
     public final List<Street> portStreets = new ArrayList<>(), portFronts = new ArrayList<>();
     /** CITY-28: the port's freight line off the station's track: its Create curves (RailBuild.curves: ax, ay, az, bx, by, bz, s1xyz,
@@ -118,10 +127,11 @@ public final class CityPlan {
                 + (flak.isEmpty() ? "" : "，街边有 " + heavy + " 座重型、" + light + " 座轻型高射炮阵地");
     }
 
-    /** CITY-27/28: the great port and its freight line in the player's words ("" when there is none), for the chat. */
+    /** CITY-27/28/29: the great port (its two-level quay, its marina) and its freight line in the player's words ("" when there is none), for the chat. */
     public String portWords() {
         if (portKind.isEmpty() || portQuay.isEmpty()) return "";
-        return "，" + (portKind.equals("bay") ? "海湾" : "河口") + "大港（" + piers + " 条突堤、" + cranes + " 台门吊）"
+        return "，" + (portKind.equals("bay") ? "海湾" : "河口") + "大港（" + piers + " 条突堤、" + cranes + " 台门吊"
+                + (upperQuay.isEmpty() ? "" : "、上下两层码头（" + stairs + " 道石阶）") + (marina.isEmpty() ? "" : "、游艇码头（" + boats.size() + " 条船）") + "）"
                 + (siding == null ? "" : "，货运支线从车站接出 " + Math.round(railLength) + " 格到" + freightName);
     }
 

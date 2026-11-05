@@ -297,7 +297,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 35;  // CITY-28: the great port's freight line off the station (v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 36;  // CITY-29: the quay on two levels, a marina (v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -2002,7 +2002,12 @@ public final class CityPlanner {
         }
         quay.keySet().retainAll(keep);
         reserved.removeAll(portTaken); taken.removeAll(portTaken);   // what is not the quay goes back to the town
-        if (!p.mut(CityParams.MUT_ROUGH_JOINS)) ramped += rampJoins(quay);
+        // CITY-29: two levels where the port street stands 3 and more over the water's quay (the upper quay at its level); the rest,
+        // and where a street comes down to the water, ramped as before
+        Set<Long> upper = p.mut(CityParams.MUT_ONE_LEVEL_QUAY) ? new HashSet<>() : upperQuay(quay);
+        Map<Long, int[]> ramps = new HashMap<>(quay);
+        ramps.keySet().removeAll(upper);
+        if (!p.mut(CityParams.MUT_ROUGH_JOINS)) ramped += rampJoins(ramps);
         for (int pass = 0; pass < 3; pass++) {                     // where the ramp could not meet them all (beside a bridge's ramp): left out
             List<Long> drop = new ArrayList<>();
             for (Map.Entry<Long, int[]> e : quay.entrySet()) {
@@ -2011,11 +2016,35 @@ public final class CityPlanner {
                     long m = CityPlan.cell(x + d[0], z + d[1]);
                     Integer ol = plan.street.get(m);
                     int[] qm = quay.get(m);
+                    if (qm != null && upper.contains(m) != upper.contains(e.getKey())) continue;   // the wall between the two levels
                     if ((ol != null && Math.abs(ol - lv) >= 2) || (qm != null && Math.abs(qm[1] - lv) >= 2)) { drop.add(e.getKey()); break; }
                 }
             }
             if (drop.isEmpty()) break;
             quay.keySet().removeAll(drop);
+        }
+        upper.retainAll(quay.keySet());
+        Set<Long> stairTop = new HashSet<>();
+        Map<Long, Integer> stairSide = new HashMap<>();
+        if (!upper.isEmpty()) {
+            quayStairs(quay, upper, stairTop, stairSide);
+            // a part of the lower quay no stair reaches: the wall over it goes, its upper quay ramped down to it as before
+            Set<Long> reach = quayReach(quay), demote = new HashSet<>();
+            for (long c : quay.keySet()) {
+                if (reach.contains(c) || upper.contains(c)) continue;
+                int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) { long m = CityPlan.cell(x + i, z + j); if (upper.contains(m)) demote.add(m); }
+            }
+            if (!demote.isEmpty()) {
+                upper.removeAll(demote);
+                stairTop.removeAll(demote);
+                for (long c : demote) quay.get(c)[1] = sea + 2;
+                Map<Long, int[]> again = new HashMap<>(quay);
+                again.keySet().removeAll(upper);
+                again.keySet().removeAll(plan.quayStairs);
+                if (!p.mut(CityParams.MUT_ROUGH_JOINS)) ramped += rampJoins(again);
+                plan.log.add("quay: the wall over " + (quay.size() - reach.size()) + " columns no stair reaches ramped (" + demote.size() + " upper columns)");
+            }
         }
         List<Long> order = new ArrayList<>(quay.keySet());
         java.util.Collections.sort(order);
@@ -2030,6 +2059,7 @@ public final class CityPlanner {
             plan.quay.add(c); plan.portQuay.add(c);
             h.put(c, lev); fixed.put(c, lev); taken.add(c); reserved.add(c);
         }
+        if (!upper.isEmpty()) quayWall(quay, upper, stairTop, stairSide);
         mouthWorks();                                            // first: the mouth's moles and breakwater before anything takes the water
         // the streets the quay meets along 40 columns and more are the port's streets too (its warehouses' and houses' frontage)
         Map<CityPlan.Street, Integer> meets = new HashMap<>();
@@ -2067,8 +2097,10 @@ public final class CityPlanner {
                 if (lamp) { plan.set(x, lev + 2, z, "minecraft:polished_blackstone_wall"); plan.set(x, lev + 3, z, "minecraft:lantern[hanging=false]"); }
             }
         }
+        if (!p.mut(CityParams.MUT_NO_MARINA)) marina();          // CITY-29: in the water the port left
         if (!piers.isEmpty()) { int[] pr = piers.get(0); battery(pr[0], pr[1], pr[2], pr[3], pr[7]); }
-        plan.log.add("great port: " + plan.portKind + ", port streets " + plan.portStreets.size() + " (and " + plan.portFronts.size() + " of the town's), quay " + plan.portQuay.size() + " columns, piers " + plan.piers + " (" + plan.portPiers.size() + " deck columns), ships " + plan.ships.size() + ", cranes " + plan.cranes + ", harbour lights " + plan.portLights + ", moles " + plan.moleHeads + " (" + plan.moles.size() + " columns); piers missed " + pierWhy + ", ships missed " + shipWhy);
+        plan.log.add("great port: " + plan.portKind + ", port streets " + plan.portStreets.size() + " (and " + plan.portFronts.size() + " of the town's), quay " + plan.portQuay.size() + " columns, piers " + plan.piers + " (" + plan.portPiers.size() + " deck columns), ships " + plan.ships.size() + ", cranes " + plan.cranes + ", harbour lights " + plan.portLights + ", moles " + plan.moleHeads + " (" + plan.moles.size() + " columns); piers missed " + pierWhy + ", ships missed " + shipWhy
+                + "; quay: lower " + plan.lowerQuay.size() + ", upper " + plan.upperQuay.size() + " columns, wall " + plan.quayWall.size() + ", stairs " + plan.stairs + " (missed " + stairWhy + "); marina " + (plan.marina.isEmpty() ? "none (" + marinaWhy + ")" : plan.marina.size() + " pontoon columns, " + plan.fingers + " fingers, " + plan.boats.size() + " boats"));
         return true;
     }
 
@@ -3316,6 +3348,264 @@ public final class CityPlanner {
         }
         plan.station = station;
         plan.log.add("station at " + (station.ox - cx) + "," + (station.oz - cz) + " heading " + station.ux + "," + station.uz + ", platform level " + station.floor + ", path " + (end == Long.MIN_VALUE ? "none" : path) + " to a street");
+    }
+
+    // ------------------------------------------------------------------ two-level quay and marina (CITY-29)
+
+    /** The lower quay's depth from the water (tenths of a block, as portDist); stairs about this far apart along the shore. */
+    static final int LOWER_DEEP = 85, STAIR_EVERY = 24, WALL_MIN = 3;
+    private final Map<String, Integer> marinaWhy = new java.util.TreeMap<>(), stairWhy = new java.util.TreeMap<>();
+
+    /**
+     * CITY-29 (user 11-05 "两层码头"): the upper quay: the quay's columns more than LOWER_DEEP from the water, at the level of the
+     * street they meet (the nearest, carried in over the quay), ramped one a column where they meet the streets; only where it
+     * stands WALL_MIN and more over the lower quay (sea + 2), and as a whole of 24 columns and more. Their levels are set in
+     * {@code quay}. Empty: one level, the ramp.
+     */
+    private Set<Long> upperQuay(Map<Long, int[]> quay) {
+        Map<Long, int[]> up = new HashMap<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        for (long c : quay.keySet()) {
+            Integer pd = portDist.get(c);
+            if (pd == null || pd <= LOWER_DEEP) continue;
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                Integer sl = plan.street.get(m);
+                if (sl != null && !quay.containsKey(m) && !up.containsKey(c)) { up.put(c, new int[]{0, sl}); q.add(c); }
+            }
+        }
+        while (!q.isEmpty()) {                                    // the nearest street's level, carried in
+            long c = q.poll();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                Integer pd = portDist.get(m);
+                if (!quay.containsKey(m) || up.containsKey(m) || pd == null || pd <= LOWER_DEEP) continue;
+                up.put(m, new int[]{0, up.get(c)[1]});
+                q.add(m);
+            }
+        }
+        rampJoins(up);                                            // one a column where it meets the streets
+        up.values().removeIf(v -> v[1] - (sea + 2) < WALL_MIN);
+        // whole parts of 24 and more
+        Set<Long> out = new HashSet<>(), seen = new HashSet<>();
+        for (long c0 : up.keySet()) {
+            if (!seen.add(c0)) continue;
+            List<Long> comp = new ArrayList<>();
+            q.add(c0);
+            while (!q.isEmpty()) {
+                long c = q.poll();
+                comp.add(c);
+                int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + d[0], z + d[1]); if (up.containsKey(m) && seen.add(m)) q.add(m); }
+            }
+            if (comp.size() >= 24) out.addAll(comp);
+        }
+        for (long c : out) quay.get(c)[1] = up.get(c)[1];
+        return out;
+    }
+
+    /**
+     * CITY-29: stairs down the wall, about every STAIR_EVERY along the shore: from an upper column at the wall's top (the stair's
+     * head, no railing) one column wide straight out toward the water, a step of one a column, to the lower quay; its two sides
+     * solid masonry with a railing (taken out of the quay). Sets the steps' levels in {@code quay}; the heads and the sides
+     * (column -> the step's level beside it) into the two collections.
+     */
+    private void quayStairs(Map<Long, int[]> quay, Set<Long> upper, Set<Long> stairTop, Map<Long, Integer> stairSide) {
+        List<int[]> at = new ArrayList<>();
+        List<Long> heads = new ArrayList<>(upper);
+        java.util.Collections.sort(heads);
+        for (long w : heads) {
+            int wx = CityPlan.cellX(w), wz = CityPlan.cellZ(w), top = quay.get(w)[1], steps = top - (sea + 2);
+            boolean near = false;
+            for (int[] o : at) if (Math.abs(o[0] - wx) + Math.abs(o[1] - wz) < STAIR_EVERY) near = true;
+            if (near || steps < 2) continue;
+            for (int[] v : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int[] lv0 = quay.get(CityPlan.cell(wx + v[0], wz + v[1]));
+                if (lv0 == null || upper.contains(CityPlan.cell(wx + v[0], wz + v[1])) || lv0[1] != sea + 2) continue;   // the wall's foot that way
+                int ux = -v[1], uz = v[0];
+                String why = null;
+                for (int i = 1; i <= steps && why == null; i++) {
+                    int sx = wx + v[0] * i, sz = wz + v[1] * i;
+                    long sc = CityPlan.cell(sx, sz);
+                    int[] lv = quay.get(sc);
+                    if (lv == null || upper.contains(sc) || t.wet(sx, sz) || lv[1] != sea + 2 || plan.quayStairs.contains(sc)) why = "step " + i + (lv == null ? " off the quay" : upper.contains(sc) ? " upper" : t.wet(sx, sz) ? " water" : " level " + (lv[1] - sea));
+                    if (i == steps) {                                     // the lower quay the stair comes down to: the way along it goes round its foot
+                        for (int sg = -1; sg <= 1 && why == null; sg += 2) {
+                            long side = CityPlan.cell(sx + ux * sg, sz + uz * sg);
+                            int[] ls = quay.get(side);
+                            if (ls == null || upper.contains(side) || ls[1] != sea + 2 || t.wet(sx + ux * sg, sz + uz * sg)) why = "foot";
+                        }
+                        break;
+                    }
+                    for (int sg = -1; sg <= 1 && why == null; sg += 2) {
+                        long side = CityPlan.cell(sx + ux * sg, sz + uz * sg);
+                        if (!quay.containsKey(side) || upper.contains(side) || plan.quayStairs.contains(side) || t.wet(sx + ux * sg, sz + uz * sg)) why = "side";
+                    }
+                }
+                for (int sg = -1; sg <= 1 && why == null; sg += 2) if (!upper.contains(CityPlan.cell(wx + ux * sg, wz + uz * sg))) why = "head";   // the head in the wall
+                if (why != null) { stairWhy.merge(why, 1, Integer::sum); continue; }
+                for (int i = 1; i < steps; i++) {
+                    int sx = wx + v[0] * i, sz = wz + v[1] * i;
+                    quay.get(CityPlan.cell(sx, sz))[1] = top - i;
+                    plan.quayStairs.add(CityPlan.cell(sx, sz));
+                    for (int sg = -1; sg <= 1; sg += 2) {
+                        long side = CityPlan.cell(sx + ux * sg, sz + uz * sg);
+                        quay.remove(side);
+                        stairSide.put(side, top - i);
+                    }
+                }
+                stairTop.add(w);
+                at.add(new int[]{wx, wz});
+                plan.stairs++;
+                break;
+            }
+        }
+    }
+
+    /** CITY-29: the quay's columns a walker reaches from the town's streets (steps of one over the quay's levels). */
+    private Set<Long> quayReach(Map<Long, int[]> quay) {
+        Set<Long> seen = new HashSet<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        for (long c : quay.keySet()) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lv = quay.get(c)[1];
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                Integer sl = plan.street.get(CityPlan.cell(x + d[0], z + d[1]));
+                if (sl != null && !quay.containsKey(CityPlan.cell(x + d[0], z + d[1])) && Math.abs(sl - lv) <= 1 && seen.add(c)) { q.add(c); break; }
+            }
+        }
+        while (!q.isEmpty()) {
+            long c = q.poll();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lv = quay.get(c)[1];
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                int[] lm = quay.get(m);
+                if (lm != null && Math.abs(lm[1] - lv) <= 1 && seen.add(m)) q.add(m);
+            }
+        }
+        return seen;
+    }
+
+    /**
+     * CITY-29: the wall between the two levels: each upper column beside a lower one is masonry from the lower quay up (mossy at
+     * its foot) with a railing on top (not at a stair's head); the stairs' sides solid masonry up to their step, a railing over it.
+     */
+    private void quayWall(Map<Long, int[]> quay, Set<Long> upper, Set<Long> stairTop, Map<Long, Integer> stairSide) {
+        for (long c : upper) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = quay.get(c)[1];
+            boolean wall = false;
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                int[] lm = quay.get(m);
+                if ((lm != null && !upper.contains(m) && lm[1] <= lev - 2) || stairSide.containsKey(m)) wall = true;
+            }
+            plan.upperQuay.add(c);
+            if (!wall) continue;
+            plan.quayWall.add(c);
+            for (int y = sea + 2; y < lev; y++) plan.set(x, y, z, y <= sea + 3 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
+            plan.set(x, lev, z, "minecraft:smooth_stone");
+            if (!stairTop.contains(c)) plan.set(x, lev + 1, z, "minecraft:stone_brick_wall");
+        }
+        for (long c : quay.keySet()) if (!upper.contains(c)) plan.lowerQuay.add(c);
+        for (Map.Entry<Long, Integer> e : stairSide.entrySet()) {
+            long c = e.getKey();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = e.getValue(), ground = g(x, z);
+            for (int y = Math.min(ground, sea + 1); y <= lev; y++) plan.set(x, y, z, y <= sea + 3 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
+            plan.set(x, lev + 1, z, "minecraft:stone_brick_wall");
+            for (int y = lev + 2; y <= Math.max(ground, lev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
+            plan.stairWalls.add(c);
+            h.put(c, lev); fixed.put(c, lev); taken.add(c); reserved.add(c);
+        }
+    }
+
+    /** The marina's main pontoon's length out from the quay, its fingers' length, every how many along. */
+    static final int MARINA_OUT = 13, FINGER = 5, FINGER_EVERY = 4;
+
+    /**
+     * CITY-29 (user 11-05 "游艇码头"): a marina in the port's water the piers, ships and cranes left: from the lower quay at a shore
+     * point a pontoon 2 wide straight out MARINA_OUT (a gangway a block over the water from the quay, then the pontoon at it),
+     * fingers FINGER long either side every FINGER_EVERY, boats moored along them (sailing yachts and motor boats, 2 by 5). Its
+     * whole box (open water 2 deep and more, clear of every work, the river's channel and the naval base) is checked first.
+     */
+    private void marina() {
+        for (List<double[]> run : portRuns)
+            for (double a = 8; a < run.get(run.size() - 1)[5] - 8; a += 3) {
+                double[] pt = nearestArc(run, a);
+                int x0 = (int) pt[0], z0 = (int) pt[1];
+                long c0 = CityPlan.cell(x0, z0);
+                Integer lev = plan.street.get(c0);
+                if (lev == null || !plan.portQuay.contains(c0) || lev != sea + 2 || plan.upperQuay.contains(c0)) { marinaWhy.merge("not the lower quay", 1, Integer::sum); continue; }
+                double[] sw = seaward(x0, z0);
+                int[] v = axis(sw[0], sw[1]);
+                int ux = -v[1], uz = v[0];
+                if (!t.wet(x0 + v[0], z0 + v[1])) { marinaWhy.merge("no water ahead", 1, Integer::sum); continue; }
+                int ws = t.water(x0 + v[0], z0 + v[1]);
+                if (lev - 2 < ws || lev - 2 > ws + 1) { marinaWhy.merge("water level", 1, Integer::sum); continue; }   // the pontoon on the water or a block over it
+                String why = null;
+                for (int k = 1; k <= MARINA_OUT + 1 && why == null; k++)
+                    for (int l = -FINGER - 2; l <= FINGER + 3 && why == null; l++) {
+                        int x = x0 + v[0] * k + ux * l, z = z0 + v[1] * k + uz * l;
+                        long c = CityPlan.cell(x, z);
+                        if (!t.wet(x, z) || !portAll.contains(c)) why = "land";
+                        else if (!reach(x, z)) why = "reach";
+                        else if (taken.contains(c) || plan.street.containsKey(c) || navalSea.contains(c) || port.channel.contains(c) || plan.bridge.contains(c)) why = "taken";   // a crane's boom high over it is not in the way
+                        else if (t.water(x, z) - t.ground(x, z) < 2) why = "shallow";
+                    }
+                if (why != null) { marinaWhy.merge(why, 1, Integer::sum); continue; }
+                buildMarina(x0, z0, v[0], v[1], ux, uz, lev);
+                return;
+            }
+    }
+
+    private void buildMarina(int x0, int z0, int vx, int vz, int ux, int uz, int quayLev) {
+        int ws = t.water(x0 + vx, z0 + vz), pl = quayLev - 2;   // the pontoon two under the quay, a step of one by the gangway
+        String deck = "minecraft:spruce_slab[type=top,waterlogged=" + (pl == ws) + "]";
+        // the main pontoon (lateral 0 and 1), its first row a gangway a block higher
+        for (int k = 1; k <= MARINA_OUT; k++)
+            for (int l = 0; l <= 1; l++) pontoon(x0 + vx * k + ux * l, z0 + vz * k + uz * l, k == 1 ? pl + 1 : pl, k == 1 ? "minecraft:spruce_planks" : deck);
+        // fingers either side every FINGER_EVERY, a post at each tip; boats in the slips between them
+        int boat = 0;
+        for (int k = 4; k <= MARINA_OUT; k += FINGER_EVERY) {
+            for (int sg = -1; sg <= 1; sg += 2) {
+                for (int j = 1; j <= FINGER; j++) {
+                    int l = sg < 0 ? -j : 1 + j;
+                    pontoon(x0 + vx * k + ux * l, z0 + vz * k + uz * l, pl, deck);
+                }
+                int tl = sg < 0 ? -FINGER : 1 + FINGER;
+                plan.set(x0 + vx * k + ux * tl, pl + 1, z0 + vz * k + uz * tl, "minecraft:spruce_fence");
+                plan.fingers++;
+                // a boat in the slip after this finger (rows k + 1, k + 2), alongside it
+                if (k + 2 > MARINA_OUT) continue;
+                int l0 = sg < 0 ? -FINGER : 2, bx = x0 + vx * (k + 1) + ux * l0, bz = z0 + vz * (k + 1) + uz * l0;
+                Set<Long> hull = new HashSet<>();
+                boolean free = true;
+                for (int i = 0; i < FINGER; i++) for (int b = 0; b < 2; b++) {
+                    int x = bx + ux * i + vx * b, z = bz + uz * i + vz * b;
+                    if (taken.contains(CityPlan.cell(x, z)) || !t.wet(x, z) || t.water(x, z) - t.ground(x, z) < 2) free = false;
+                    hull.add(CityPlan.cell(x, z));
+                }
+                if (!free) continue;
+                // the bow away from the pontoon
+                int bowSign = sg < 0 ? -1 : 1, ox = sg < 0 ? bx + ux * (FINGER - 1) : bx, oz = sg < 0 ? bz + uz * (FINGER - 1) : bz;
+                CityPortWorks.boat(plan, ox, oz, ux * bowSign, uz * bowSign, vx, vz, ws, boat % 3 != 2);
+                taken.addAll(hull);
+                plan.harbour.addAll(hull);
+                plan.boats.add(hull);
+                boat++;
+            }
+        }
+        plan.log.add("marina at " + x0 + "," + z0 + " out along " + vx + "," + vz + ": pontoon " + MARINA_OUT + ", fingers " + plan.fingers + ", boats " + plan.boats.size());
+    }
+
+    /** A pontoon column at level lev over the water (a slab floating on it, or the gangway's planks a block higher). */
+    private void pontoon(int x, int z, int lev, String block) {
+        long c = CityPlan.cell(x, z);
+        plan.set(x, lev, z, block);
+        for (int y = lev + 1; y <= lev + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+        plan.street.put(c, lev); plan.streetKind.put(c, 3);
+        plan.marina.add(c); plan.harbour.add(c);
+        h.put(c, lev); fixed.put(c, lev); taken.add(c);
     }
 
     // ------------------------------------------------------------------ freight line (CITY-28)

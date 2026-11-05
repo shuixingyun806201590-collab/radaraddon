@@ -132,4 +132,32 @@ final class CityPortWorks {
             for (int u = 0; u < 5; u++) for (int v = 0; v < 2; v++) plan.set(x + ux * u + vx * v, lev + 1 + t, z + uz * u + vz * v, col);
         }
     }
+
+    /**
+     * CITY-29: a small boat in a marina's slip, 5 along u from (x, z) (its stern at u 0, its bow at u 4) and 2 across v, on water
+     * whose surface is {@code ws}: a white hull a block into the water, a deck of planks under a white rim; a sailing yacht (a
+     * mast, a mainsail behind it and a jib before it) or a motor boat (a cabin, its windscreen forward, a white roof).
+     */
+    static void boat(CityPlan plan, int x, int z, int ux, int uz, int vx, int vz, int ws, boolean sail) {
+        for (int k = 0; k < 5; k++)
+            for (int b = 0; b < 2; b++) {
+                int px = x + ux * k + vx * b, pz = z + uz * k + vz * b;
+                plan.set(px, ws - 1, pz, "minecraft:white_concrete");
+                plan.set(px, ws, pz, k == 4 ? "minecraft:light_blue_concrete" : "minecraft:white_concrete");
+                plan.set(px, ws + 1, pz, k == 0 || k == 4 ? "minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]" : "minecraft:spruce_slab[type=bottom,waterlogged=false]");
+            }
+        if (sail) {
+            int mx = x + ux * 2, mz = z + uz * 2;
+            for (int y = ws + 1; y <= ws + 6; y++) plan.set(mx, y, mz, "minecraft:spruce_fence[east=false,north=false,south=false,waterlogged=false,west=false]");
+            for (int y = ws + 2; y <= ws + 5; y++) plan.set(x + ux, y, z + uz, "minecraft:white_wool");   // the mainsail, abaft the mast
+            for (int y = ws + 2; y <= ws + 3; y++) plan.set(x + ux * 3, y, z + uz * 3, "minecraft:white_wool");   // the jib
+            return;
+        }
+        for (int k = 1; k <= 2; k++)
+            for (int b = 0; b < 2; b++) {
+                int px = x + ux * k + vx * b, pz = z + uz * k + vz * b;
+                plan.set(px, ws + 2, pz, k == 2 ? "minecraft:glass" : "minecraft:white_concrete");
+                plan.set(px, ws + 3, pz, "minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]");
+            }
+    }
 }
