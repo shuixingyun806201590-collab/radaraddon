@@ -44,7 +44,8 @@ public final class ShipIff {
 		CampaignUnit u = CampaignRuntime.unit(l, other);
 		f.campaignUnit = u != null && u.alive();
 		Object ship = VsPhysics.shipById(l, other);
-		f.taovAi = ship != null && !AiInfoName.of(ship).isEmpty();
+		// PL-014 R6: a player-summoned support aircraft is judged as a player's vehicle (IFF codes), not as TAOV AI.
+		f.taovAi = ship != null && !AiInfoName.of(ship).isEmpty() && !com.yourname.radaraddon.radionet.AirSupportHulls.contains(other);
 		f.taovAlly = f.taovAi && (TaovAllyIff.isSameTeamOrAlly(l, sid, other) || TaovAllyIff.isPlayerSideAi(l, other));
 		f.attacker = ShipAttackLog.attackedBy(sid, other, l.getGameTime());
 		return ShipIffRule.judge(f);

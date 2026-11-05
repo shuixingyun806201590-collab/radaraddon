@@ -122,6 +122,7 @@ public final class AirSupportOps {
         s.shipId = out[0];
         SORTIES.put(id, s);
         GaDriver.reserveSupport(s.shipId);
+        AirSupportHulls.add(s.shipId);
         IffRegistry.setTransient(l, s.shipId, iff);
         return "§a队友机 " + s.label() + " 起飞，在 (" + Math.round(point.x) + ", " + Math.round(point.z) + ") 上空盘旋 8 分钟"
                 + (cost > 0 ? "，已扣 " + cost + " 券" : "");
@@ -236,19 +237,23 @@ public final class AirSupportOps {
         }
     }
 
-    /** E6：召唤者下线 → 队友机消失，按剩余时间比例退券。 */
+    /** E6（11-05 修订）：召唤者下线 → 队友机消失，按剩余时间与剩余轮次两者比例取小退券。 */
     public static void logout(ServerPlayer player) {
         AirSupportSortie s = player == null ? null : ownedBy(player.getUUID());
         if (s == null) return;
         ServerLevel l = player.getServer() == null ? null : player.getServer().getLevel(s.dim);
         long now = l == null ? s.startTick : l.getGameTime();
-        int refund = s.state == AirSupportSortie.SPAWNING ? s.cost : s.proRata(now);
+        GaSupport g = GaDriver.supportOf(s.shipId);
+        int total = GaSupport.CALL_PASSES + GaSupport.AUTO_PASSES;
+        int left = g == null ? total : (GaSupport.CALL_PASSES - g.callPasses()) + (GaSupport.AUTO_PASSES - g.autoPasses());
+        int refund = s.state == AirSupportSortie.SPAWNING ? s.cost : s.logoutRefund(now, left, total);
         end(player.getServer(), s, "召唤者下线", refund, player);
     }
 
     /** E6：开服时上一次运行未结的账——没打完一轮的全额转待退。 */
     public static void started(MinecraftServer server) {
         SORTIES.clear();
+        AirSupportHulls.clear();
         AirSupportLedger ledger = ledger(server);
         if (ledger != null) ledger.restartSweep();
     }
@@ -266,6 +271,7 @@ public final class AirSupportOps {
 
     public static void stopped() {
         SORTIES.clear();
+        AirSupportHulls.clear();
     }
 
     static void end(MinecraftServer server, AirSupportSortie s, String why, int refund) {
@@ -278,6 +284,7 @@ public final class AirSupportOps {
         s.state = AirSupportSortie.GONE;
         SORTIES.remove(s.id);
         ServerLevel l = server == null ? null : server.getLevel(s.dim);
+        AirSupportHulls.remove(s.shipId);
         if (l != null && s.shipId > 0) {
             GaDriver.endSupport(l, s.shipId, why);
             TaovAiBridge.purge(l, s.shipId);
