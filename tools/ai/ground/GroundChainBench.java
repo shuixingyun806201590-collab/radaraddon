@@ -114,6 +114,10 @@ public final class GroundChainBench {
 		p.platoon = 1;
 		p.maxRatio = -1;
 		l.add(p);
+		// GV-20: marches on worlds the real road / town generators built (野外道路 / 城镇 / 首都), T-72 and the wheeled IFV ("car_"); only when the
+		// test exported them (-Dgw.dir)
+		l.addAll(WorldScenes.marches());
+		l.addAll(WorldScenes.carMarches());
 		return l;
 	}
 

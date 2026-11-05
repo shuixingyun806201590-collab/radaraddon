@@ -194,6 +194,8 @@ public final class GroundTacBench {
 		double intelErr = 0.0;
 		/** GV-15: the tanks are IFVs (heavy RCWS: autocannon + missiles, {@code GroundTacRules.ifv()}). */
 		boolean ifv;
+		/** GV-20: the IFVs are the wheeled IFV ({@code GroundModel.IFV_W}, car hull; the nav map stays T-72 as in the game). */
+		boolean car;
 		/**
 		 * GV-18 (user 11-04 "对峙时间太久了 两边就纯蹲坑"): the team of each tank (1 / 2) — an AI-vs-AI duel: each tank is also a target of the
 		 * other team (it dies after {@code teamKillHits} rounds), both sides under the real tactics; null = the scripted-target scenarios.
@@ -501,7 +503,60 @@ public final class GroundTacBench {
 			dl.ifv = true;
 			l.add(dl);
 		}
+		l.addAll(worldEncounters());
 		return l;
+	}
+
+	/**
+	 * GV-20 (user 11-05 "野外道路遭遇 / 城镇遭遇 / 首都遭遇"): encounters on worlds the real road and town generators built
+	 * ({@code WorldScenes}, exported by the test into {@code -Dgw.dir}): the GV-13 enemy tank (armed, 4 hits) ahead on the road beyond the
+	 * river bridge, beyond the ridge tunnel, at the far end of the steel truss sea bridge; in a town street near the middle; across the
+	 * capital's round square. The tank (T-72; "_ifv": the wheeled IFV with its RCWS) starts on the road / main street heading along it,
+	 * marches toward a point past the enemy and has the campaign's one intel report of it. None without the exported worlds.
+	 */
+	static List<Scen> worldEncounters() {
+		List<Scen> l = new ArrayList<>();
+		if (!WorldScenes.available()) return l;
+		for (int v = 0; v < 2; v++) {
+			boolean ifv = v == 1;
+			String sfx = ifv ? "_ifv" : "";
+			l.add(roadEnc("wenc_bridge" + sfx, "road-river", 4, 380, 560, 620, ifv, 150));
+			l.add(roadEnc("wenc_tunnel" + sfx, "road-ridge", 1, 240, 520, 560, ifv, 150));
+			l.add(roadEnc("wenc_truss" + sfx, "road-strait", 1, 40, 660, 700, ifv, 240));
+			WorldGrid.Street main = WorldGrid.streets("city-mc-river-hills").get(0);
+			double[] tc = WorldGrid.city("city-mc-river-hills");
+			double[] e = WorldScenes.nearestStreet("city-mc-river-hills", tc[0], tc[1]);
+			l.add(townEnc("wenc_town" + sfx, "city-mc-river-hills", main, 12, e[0], e[1], ifv, 200));
+			WorldGrid.Street cmain = WorldGrid.streets("city-capital").get(0);
+			double[] cc = WorldGrid.city("city-capital");
+			double rr = Math.max(8, cc[7] - 5);
+			double[] ce = WorldScenes.nearestStreet("city-capital", cc[5] - Math.cos(cc[3]) * rr, cc[6] - Math.sin(cc[3]) * rr);
+			l.add(townEnc("wenc_capital" + sfx, "city-capital", cmain, 12, ce[0], ce[1], ifv, 240));
+		}
+		return l;
+	}
+
+	static Scen roadEnc(String name, String world, int lineId, int i0, int iEnemy, int iMarch, boolean ifv, double limit) {
+		WorldGrid.Line ln = WorldScenes.line(world, lineId);
+		SynthTerrain t = WorldScenes.crop(world, ln.x, ln.z, i0, iMarch, 96);
+		Scen s = duel(name, t, ln.x[i0] + 0.5, ln.z[i0] + 0.5, WorldScenes.heading(ln.x, ln.z, i0), ln.x[iEnemy] + 0.5, ln.z[iEnemy] + 0.5, 1, false);
+		s.marchX = ln.x[iMarch] + 0.5;
+		s.marchZ = ln.z[iMarch] + 0.5;
+		s.timeLimit = limit;
+		s.ifv = ifv;
+		s.car = ifv;
+		return s;
+	}
+
+	static Scen townEnc(String name, String world, WorldGrid.Street main, int from, double ex, double ez, boolean ifv, double limit) {
+		SynthTerrain t = WorldGrid.load(world, ScenarioLib.FORD);
+		Scen s = duel(name, t, main.x[from] + 0.5, main.z[from] + 0.5, WorldScenes.heading(main.x, main.z, from), ex, ez, 1, false);
+		s.marchX = ex;
+		s.marchZ = ez;
+		s.timeLimit = limit;
+		s.ifv = ifv;
+		s.car = ifv;
+		return s;
 	}
 
 	/**
@@ -1293,8 +1348,8 @@ public final class GroundTacBench {
 		SynthTerrain t = sc.terrain;
 		t.computeHardDist();
 		GroundChainBench.NavTerrain terrain = new GroundChainBench.NavTerrain(t);
-		GroundModel model = GroundModel.T72;
-		GroundNavRules rules = new GroundNavRules(model);
+		GroundModel model = sc.car ? GroundModel.IFV_W : GroundModel.T72;   // GV-20: the wheeled IFV drives and plans as a car
+		GroundNavRules rules = new GroundNavRules(GroundModel.T72);
 		GroundNavBudget budget = new GroundNavBudget();   // count budgets only: a wall-clock cap would make the runs irreproducible (GV-2 lesson)
 		GroundNavMap map = new GroundNavMap(t, rules);
 		GroundTacRules tr = sc.ifv ? GroundTacRules.ifv() : new GroundTacRules();   // GV-15
@@ -1339,7 +1394,7 @@ public final class GroundTacBench {
 				jx = (jr.nextDouble() - 0.5) * 0.6;
 				jz = (jr.nextDouble() - 0.5) * 0.6;
 			}
-			tanks[i] = new GroundBench.Tank(terrain, v[0] + jx, v[1] + jz, GroundNavBridge.navHeadingToYaw(v[2]), 0.0);
+			tanks[i] = new GroundBench.Tank(terrain, v[0] + jx, v[1] + jz, GroundNavBridge.navHeadingToYaw(v[2]), 0.0, 0.0, sc.car);
 			tanks[i].intent = GroundDriveIntent.STOP;
 			states[i] = new GroundNavState();
 			GroundTacRules ri = teamMode && sc.teams[i] == 2 ? trB : tr;
@@ -1414,6 +1469,7 @@ public final class GroundTacBench {
 		double repairT = -1, breakT = -1, coverT = -1, deadT = -1, firstSmokeT = -1, repairX = Double.NaN, repairZ = Double.NaN, movedAfterRepair = 0;
 		int hitsInRepair = 0, hitsAfterCover = 0, shotsAfterRepair = 0, enemyShots = 0, smokeBlocked = 0, hitsAfterSmoke = 0, shotsScreened = 0;
 		int crushes = 0, enemyMisses = 0, shotsAfterKill = 0, blindShots = 0, staleShots = 0;
+		double travelled0 = 0.0;
 		int missileHits = 0, missileOrderFoot = 0;   // GV-15
 		double[][] crushPrev = new double[n][3];
 		for (double[] cp : crushPrev) cp[0] = Double.NaN;
@@ -1807,6 +1863,7 @@ public final class GroundTacBench {
 			}
 			// physics
 			for (int i = 0; i < n; i++) tanks[i].run(DT);
+			travelled0 += Math.abs(tanks[0].gs().speed()) * DT;   // GV-20
 			// GV-18 AI-vs-AI: contact = a tank sees the other side; then how long nobody fires and how long everyone stands still
 			if (teamMode) {
 				boolean ended = teamDeadT[1] >= 0 || teamDeadT[2] >= 0;
@@ -1958,6 +2015,9 @@ public final class GroundTacBench {
 		int tracked = 0;
 		for (GroundTactician tc : tacs) for (GroundTrack trk : tc.memory.tracks) if (trk.used) tracked++;
 		out(sb, name, "time", tick * DT);
+		out(sb, name, "travelled", travelled0);   // GV-20 driving: how far tank 0 drove, stuck events, a partial route (goal unreachable)
+		out(sb, name, "navStuck", pilots[0].stuckEventsTotal);
+		out(sb, name, "partial", pilots[0].partial ? 1 : 0);
 		out(sb, name, "detectT", detectT);
 		out(sb, name, "firstLosT", firstLosT);
 		out(sb, name, "firstShotT", firstShotT);
