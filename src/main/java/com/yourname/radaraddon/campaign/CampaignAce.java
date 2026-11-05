@@ -34,8 +34,9 @@ public final class CampaignAce {
 		CampaignFront.aim(d, u, s, in.get(0).getUUID(), "REINFORCE");
 		s.aceWave = s.wave;
 		d.setDirty();
-		l.getServer().getPlayerList().broadcastSystemMessage(Component.literal("§4[战役] 警报：敌方王牌「" + CALLSIGN + "」从"
-				+ CampaignFront.bearing(s, u.pos) + "方向进入据点 #" + s.id + " 空域！击落它可获得 " + REWARD_MULT + " 倍奖励。"), false);
+		// CZ-3: no bearing until the hull is real (CampaignHerald announces it from there; a correction if it never comes).
+		CampaignHerald.expect(l, d, s, u, CampaignHerald.ACE, "§4[战役] 警报：敌方王牌「" + CALLSIGN + "」正在接近据点 #" + s.id
+				+ " 空域，出现后报告方位。击落它可获得 " + REWARD_MULT + " 倍奖励。");
 		RadarAddonMod.LOGGER.info("Campaign ace {} sent to site {} ({})", u.id, s.id, u.blueprint);
 	}
 
