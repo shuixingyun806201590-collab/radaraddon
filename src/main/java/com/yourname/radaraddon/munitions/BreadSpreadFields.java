@@ -56,6 +56,8 @@ public final class BreadSpreadFields {
 			new ResourceLocation("minecraft", "plants"));
 
 	private static final List<BreadSpreadSnap> FIELDS = new ArrayList<>();
+	/** 正在铺开的那一圈属于米露"不破坏"弹（服务器线程，tick 内设置/复位）。 */
+	private static boolean paintingNoGrief;
 
 	private BreadSpreadFields() {}
 
@@ -65,6 +67,7 @@ public final class BreadSpreadFields {
 		}
 		SimpleParticleType large = MianbaosModernwarfareModParticleTypes.EXPLOSIONLARGE.get();
 		RandomSource rng = sl.random;
+		boolean noGrief = com.yourname.radaraddon.radionet.MiluNoGrief.taggedNear(sl, new net.minecraft.world.phys.Vec3(x, y, z));
 		int fires = 0;
 		int puffs = 0;
 		for (int i = -5; i <= 5; i++) {
@@ -87,7 +90,7 @@ public final class BreadSpreadFields {
 						puffs++;
 					}
 					BlockState st = sl.getBlockState(pos);
-					if (st.isAir() && com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(sl,pos) && Blocks.FIRE.defaultBlockState().canSurvive(sl, pos)) {
+					if (!noGrief && st.isAir() && com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(sl,pos) && Blocks.FIRE.defaultBlockState().canSurvive(sl, pos)) {
 						sl.setBlock(pos, Blocks.FIRE.defaultBlockState(), 3);
 						fires++;
 					}
@@ -163,10 +166,15 @@ public final class BreadSpreadFields {
 				continue;
 			}
 			double radius = c.step;
-			if (c.napalm) {
-				ringNapalm(sl, c.x, c.y, c.z, radius);
-			} else {
-				ringGas(sl, c.x, c.y, c.z, radius);
+			paintingNoGrief = c.noGrief;
+			try {
+				if (c.napalm) {
+					ringNapalm(sl, c.x, c.y, c.z, radius);
+				} else {
+					ringGas(sl, c.x, c.y, c.z, radius);
+				}
+			} finally {
+				paintingNoGrief = false;
 			}
 			c.step++;
 		}
@@ -191,7 +199,9 @@ public final class BreadSpreadFields {
 			}
 		}
 		int last = 15 + sl.random.nextInt(2);
-		FIELDS.add(new BreadSpreadSnap(sl.dimension(), x, y, z, napalm, last));
+		BreadSpreadSnap snap = new BreadSpreadSnap(sl.dimension(), x, y, z, napalm, last);
+		snap.noGrief = com.yourname.radaraddon.radionet.MiluNoGrief.taggedNear(sl, new net.minecraft.world.phys.Vec3(x, y, z));
+		FIELDS.add(snap);
 	}
 
 	private static void ringNapalm(ServerLevel sl, double x, double y, double z, double radius) {
@@ -305,7 +315,7 @@ public final class BreadSpreadFields {
 	}
 
 	private static boolean paint(ServerLevel sl, BlockPos pos, boolean napalm) {
-        if (!com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(sl,pos)) return false;
+        if (paintingNoGrief || !com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(sl,pos)) return false;
 		BlockState block = sl.getBlockState(pos);
 		if (block.isAir()) {
 			if (napalm && !sl.getBlockState(pos.below()).isAir()
