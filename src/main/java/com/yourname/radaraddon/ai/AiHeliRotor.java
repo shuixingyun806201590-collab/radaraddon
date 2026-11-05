@@ -42,7 +42,7 @@ public final class AiHeliRotor {
 						return;
 					}
 					rotor.setWingmanSpin(1.0f);
-					// 11-05 rotor thrust 1.25 -> 2.0 x jet: keep the AI's absolute idle thrust as before (60 % / 25 % of the old max).
+					// 11-05 rotor thrust 1.25 -> 2.5 x jet: keep the AI's absolute idle thrust as before (60 % / 25 % of the old max).
 					if (rotor.getThrottle() < 0.25f * LEGACY_SCALE) {
 						rotor.setTargetThrottlePct(Math.round(60f * LEGACY_SCALE));
 					}
