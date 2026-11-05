@@ -2,11 +2,11 @@
 
 > 给执行者：第 3 段是设计；第 4 段验收不许删改。动 `ai/tac`（GA owner 文件）前必须先过 R6-0 审卡。E1–E8 未拍板前按"推荐"占位，**不许开工 R6-3（付费/入口）**。
 
-- 状态：草稿（等用户拍板 E1–E8 + GA owner 审卡 R6-0）
+- 状态：R6-0/1/2/3 已实现待审（编译/实机待验）；E1–E8 用户 11-05 全按推荐拍板；GA owner 同意由集成会话代表用户给出（条件见第 5 段）
 - 来源：用户 11-05 追加需求；[PL-014 第 10 段](../plans/PL-014-tactical-radio-reset-20261105.md)
 - 执行：RADIO-R1 会话（Claude Opus 5.5 / 高）；审查：GA owner（`ai/tac` 边界）+ 主会话
 - 准入：能推 GitHub；实机由 Grok 4.6 / 用户
-- 基线：`feat/radio-reset@7ae3ea0e`（RADIO-R1 第 1–5 批之上）｜分支：`feat/radio-r6-wingman`（开工时从当时整合线头切）
+- 基线：`integrate-20261014@0ed15eb6`（RADIO-R1 第 1–5 批已合）｜分支：`feat/radio-r6-wingman`
 - 部署：本卡不部署
 - 相关技术卡：[TK-006 TAOV AI/飞控](../../../工作经验/tech/TK-006-taov-ai-flight-control.md)（不变量见第 2 段）
 - 不许碰：`GaPlanner`（GF-1/JH-1：只允许加输入）、`GaBallistics`/开火门、TAOV 自身选敌、`TaovPilotAuthority` 新 owner、池船体、`setShouldAITick`、主通道协议
@@ -44,11 +44,28 @@
 3. 实机（待验）：召唤后 10 s 内出现并绕召唤点盘旋；标记附近刷敌方 jh17/地面 AI → 队友机自主攻击；标记附近站一个敌方玩家、停一艘友方船 → 都不打；呼叫打击 → 进场一轮后回盘旋；8 分钟后消失；召唤者下线 → 消失并按规则退券；重启 → 无残留、按规则退券。
 
 ## 5 自检
-- [ ] R6-0 审卡结论
-- [ ] E1–E8 拍板记录
-- [ ] 每批推送提交号
+- [x] R6-0 审卡结论：集成会话代表用户同意改 `ai/tac`，条件 = GA/TAC 全套离线回归与基线 worktree 对比零新增失败、非队友机行为不变（测试钉住）。
+- [x] E1–E8 拍板记录：用户 11-05 全部按推荐（见 PL-014 10.4）。
+- [ ] 每批推送提交号（见第 6 段）
 
 ## 6 结果（执行者填）
+### 实际改动面（R6-0 审定范围内）
+- `ai/tac/GaPilot`：只加字段 `GaSupport support`（非队友机为 null）与一处分流 `seen = support != null ? GaSupport.scan(...) : GaSense.scan(...)`。
+- `ai/tac/GaDriver`：`SUPPORT` 集合；名单扫描跳过它、编队簿不收它（`|| p.support != null` / `|| SUPPORT.contains(sid)`）；tick 循环在 `p.tick` 前后各调一次 `support.before/after`（null 时不进）；船不在/回池/停服时同步移除；新入口 `reserveSupport`/`support`/`supportOf`/`supportStrike`/`endSupport`。
+- 新 `ai/tac/GaSupport`：盘旋中心钉住 `memory.anchor`；候选表（只收敌方 AI 船/战役单位、本网敌对标记 600 m 内、过 `AiMissileTargeting.stillLegalBvr`、永不收玩家、默认排除玩家载具与所有队友机，PvP 开关放开前两者）；呼叫打击 = 打击点 80 m 内能打的船就锁船、否则打点，`passes` 增加即清 `fixed/target` 回盘旋，90 s 未完成作废；预算呼叫 3 轮/自主 3 轮/AGM 全程 4 发；生成后沿机头给 55 m/s 初速。
+- **不改**：`GaPlanner`、`GaSense`、`GaBallistics`、开火门、`TaovPilotAuthority`（沿用 PROGRAM 持杆）、TAOV 选敌。`test_r6_wingman` 的源码钉住检查：基线 `0ed15eb6` 的 GaPilot/GaDriver 每一行原样保留或只追加队友机条件；GaSense/GaPlanner 零差异。
+- 电台侧新类：`radionet/AirSupportOps`（召唤/呼叫/解散/维护/结算）、`AirSupportSortie`、`AirSupportLedger`+`AirSupportLedgerEntry`（主世界新 SavedData 键 `radaraddon_air_support`，v1）、`AirSupportSpawn`（TAOV 生成，黑板队伍=召唤者 `TaovFactionBridge.teamKey`、`isFriendly=true`，缺蓝图不生成、失败删孤儿船、周期重写黑板）、`AirSupportCatalog`（E1 六机型、20 券）、`AirSupportEvents`（每秒维护、登录发还待退、下线退款、开服清账、OP 命令 `/radar_support summon <0-5> <iff> | strike <iff> <x> <y> <z> | dismiss | status`）。
+- `RadioServerConfig` 加 `airSupport.pvp`（默认 false，E5）。
+- 协议：`radaraddon:radionet` **2→3**（`RadioNetOpPacket` 加 x/y/z 与 op 3 召唤 / 4 队友机打击 / 5 解散）。主通道不变（375/251）。
+- UI：地图空地右键 → "召唤队友机…" → 六机型 / 解散我的队友机；地图标记右键 → "队友机打击"。
+### 规则落地（E1–E8）
+E1 六机型无 nuke；E2 20 券、8 分钟、每人 1 架、每网 2 架；E3 虚空弹 + 呼叫 3 / 自主 3 / AGM 4；E4 本网新鲜敌对标记 600 m 内、无标记只盘旋；E5 默认只打 AI、PvP 开关、步行玩家永不进候选表；E6 下线按剩余时间比例退、重启时未打完一轮的全额转待退（下次登录发还）、主动解散不退、坠毁/到期/用完不退、生成或接管失败全额退；E7 召唤者 + 同网任意电台站点（10 格内）可呼叫，优先呼叫者自己的那架；E8 召唤点地面上 300 m，周围 5×5 区块须已加载、生成体积须空。
+### 验证
+- `tools/ai/test_r6_wingman.py`：48 项通过 + 源码钉住；6 个变异体（候选不看标记、放行玩家载具、轮末不清固定目标、无 AGM 预算、下线全额退、重启连用过的也退）均失败。
+- `test_radio_r1.py` 74 项（新增召唤包往返；协议断言 3）。
+- 回归（GA/TAC/直升机/地面/ACM/IFF/电台等 45 项 + 新测，基线 worktree `0ed15eb6` 对比，同一 Linux JDK 替身脚本）：**零新增失败**。通过 35 项（含 ga_planner 202、ga_flight 28、ga_aim 29、heli_planner 68、campaign_nuke_mission 81、ground_ai 288 门、acm_r3 37、radio_r1 74）。两边都失败且失败点逐条相同的 9 项为基线既有问题：缺 gradle 类路径文件（air_strike_accuracy/heli_aim/ga_multipass_external/fab_umpk/strafe_fx）、缺 matplotlib（ship_nav）、旧规划器对比（ga_multipass 1 条）、`touch(ours=false)`（taov_campaign_separation 1 条）、ext 协议契约（ship_ai_player 2 条）。`ground_nav` 基线一次挂钟 p99 3.75 ms > 3.5 ms 的负载抖动，本分支通过。
+- 过程中抓到一条：`campaign_nuke_mission` 的源码契约要求 `GaDriver` 原样保留 `ADOPTED.contains(sid)) continue;`——队友机判断已改为另起一行，原行不动，该测试 81/81。
+- 编译（gradle）/实机：**待验**。javac 语法 + 源码树解析：无语法错误，自有 API 无缺成员。
 
 ## 7 风险与未知
 - TAOV 可能改写黑板 team/isFriendly → 周期重写（战役已有先例）；生成耗时 ≥250 ms 时可能卡一帧（`CampaignSpawnPace` 预算）。
