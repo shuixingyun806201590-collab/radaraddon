@@ -38,8 +38,8 @@ final class RailChecks {
         if (Arrays.asList(args).contains("--no-mutations")) { System.out.println("production: checks=" + checks + " failed=" + failed); System.exit(failed == 0 ? 0 : 1); }
         int pc = checks, pf = failed;
         List<String> pfs = new ArrayList<>(failures);
-        int[] muts = {RailParams.MUT_STEEP, RailParams.MUT_SHARP, RailParams.MUT_NO_BRIDGE, RailParams.MUT_LOW_CLEARANCE, RailParams.MUT_NO_ROAD, RailParams.MUT_GAP};
-        String[] names = {"steep", "sharp", "no-bridge", "low-clearance", "no-road", "gap"};
+        int[] muts = {RailParams.MUT_STEEP, RailParams.MUT_SHARP, RailParams.MUT_NO_BRIDGE, RailParams.MUT_LOW_CLEARANCE, RailParams.MUT_NO_ROAD, RailParams.MUT_GAP, RailParams.MUT_LOOSE_END};
+        String[] names = {"steep", "sharp", "no-bridge", "low-clearance", "no-road", "gap", "loose-end"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {
@@ -79,8 +79,80 @@ final class RailChecks {
         audit(s, b, rp, road, 960, 20, null, blocks);
     }
 
+    /**
+     * RAIL-2 (user 11-05 "还要包括对路和铁路的升级 ... 主动修改地形"): station to station across country - a ridge, a deep valley, a river,
+     * a road alongside - from station A's outer end into station B's (RailPlanner.link). {@code turn}: B's station lies across the
+     * line's way (its axis north-south), the line comes round into it. One track from A's buffer stop to B's, B's last stretch on its
+     * axis at its level, and RAIL-1's gates over the whole line.
+     */
+    static void link(RailParams rp, File blocks, boolean turn) throws Exception {
+        String name = turn ? "link-turn" : "link";
+        CityChecks.Scene s = new CityChecks.Scene(name, 0, 0, 0, (x, z) -> {
+            double ridge = 34 * Math.exp(-Math.pow((x - 300) / 32.0, 2)), valley = -22 * Math.exp(-Math.pow((x - 600) / 30.0, 2));
+            return 86 + (int) Math.round(ridge + valley + 1.5 * CityChecks.noise(x, z, 20, 9));
+        }, (x, z) -> Math.abs(x - 780) <= 9);
+        HALF = 1100;
+        // A heads east from (0, 20); B's outer end at (1000, 20) heading west (straight), or at (960, -180) heading south (turn)
+        int ax = 0, az = 20, bx = turn ? 960 : 1000, bz = turn ? -180 : 20, aux = 1, auz = 0, bux = turn ? 0 : -1, buz = turn ? 1 : 0;
+        CityStation sa = new CityStation(ax - aux * CityStation.LENGTH, az - auz * CityStation.LENGTH, aux, auz, -auz, aux, s.ground(ax, az) + 3);
+        CityStation sb = new CityStation(bx - bux * CityStation.LENGTH, bz - buz * CityStation.LENGTH, bux, buz, -buz, bux, s.ground(bx, bz) + 3);
+        List<int[]> road = new ArrayList<>();
+        for (int x = 0; x <= 1000; x += 3) road.add(new int[]{x, turn ? 40 : 0});        // turn: the road south of the line (B lies north)
+        if (turn) for (int z = 40; z >= -180; z -= 3) road.add(new int[]{1000, z});
+        RailTerrain terrain = new RailTerrain() {
+            public int ground(int x, int z) { return s.ground(x, z); }
+            public int water(int x, int z) { return s.water(x, z); }
+            public boolean blocked(int x, int z) {   // the scene's edge; the two stations' grounds behind their outer ends
+                if (x < -60 || x > 1060 || Math.abs(z) > 400) return true;
+                for (CityStation st : new CityStation[]{sa, sb})
+                    for (int a = 0; a < CityStation.LENGTH; a++) if (Math.abs(x - st.x(a, 0)) <= 4 && Math.abs(z - st.z(a, 0)) <= 4 && Math.abs((x - st.x(a, 0)) * st.ux + (z - st.z(a, 0)) * st.uz) == 0) return true;
+                return false;
+            }
+        };
+        RailPlanner planner = new RailPlanner(terrain, rp, road);
+        StringBuilder why = new StringBuilder();
+        RailBuild b = planner.link(sa.outerX(), sa.trackY(), sa.outerZ(), RailGeom.heading(aux, auz), sb.outerX(), sb.trackY(), sb.outerZ(), RailGeom.heading(bux, buz), why);
+        if (b == null) { check(false, name + ": RAIL-2 a line from station A into station B (" + why + ")"); return; }
+        audit(s, b, rp, road, sb.outerX(), sb.outerZ(), new Object[]{null, null, sa}, blocks);
+        // into B: the last node is B's outer end at its level, heading in; the line's last 8 track blocks on B's axis at its level
+        int[] last = b.nodes.get(b.nodes.size() - 1);
+        int in = RailGeom.heading(-bux, -buz), onAxis = 0;
+        for (int[] tb : b.track) {
+            int along = (tb[0] - sb.outerX()) * bux + (tb[2] - sb.outerZ()) * buz, across = (tb[0] - sb.outerX()) * -buz + (tb[2] - sb.outerZ()) * bux;
+            if (along >= 0 && along < 8 && across == 0 && tb[1] == sb.trackY() && (tb[3] & 3) == (in & 3)) onAxis++;
+        }
+        boolean end = last[0] == sb.outerX() && last[1] == sb.outerZ() && last[3] == sb.trackY() && last[2] == in;
+        check(end && onAxis >= 8, name + ": RAIL-2 the line comes into station B on its axis at its level (last node " + last[0] + "," + last[1] + " level " + last[3] + " heading " + last[2]
+                + ", B's end " + sb.outerX() + "," + sb.outerZ() + " level " + sb.trackY() + " heading in " + in + "; " + onAxis + " of the last 8 blocks on its axis)");
+        // one track from A's buffer stop to B's: both stations' tracks and the line
+        Map<Long, int[]> tracks = new HashMap<>();
+        for (CityStation st : new CityStation[]{sa, sb})
+            for (int a = 0; a <= CityStation.LENGTH; a++) tracks.put(key(st.x(a, 0), st.trackY(), st.z(a, 0)), new int[]{st.x(a, 0), st.trackY(), st.z(a, 0), st.ux != 0 ? 0 : 2});
+        for (int[] tb : b.track) tracks.put(key(tb[0], tb[1], tb[2]), tb);
+        Map<Long, List<Long>> links = new HashMap<>();
+        for (int[] tb : tracks.values())
+            for (int sg = -1; sg <= 1; sg += 2) {
+                long nk = key(tb[0] + RailGeom.DX[tb[3]] * sg, tb[1], tb[2] + RailGeom.DZ[tb[3]] * sg);
+                int[] o = tracks.get(nk);
+                if (o != null && (o[3] & 3) == (tb[3] & 3)) links.computeIfAbsent(key(tb[0], tb[1], tb[2]), k -> new ArrayList<>()).add(nk);
+            }
+        for (double[] c : b.curves) {
+            long ka = key((int) c[0], (int) c[1], (int) c[2]), kb = key((int) c[3], (int) c[4], (int) c[5]);
+            links.computeIfAbsent(ka, k -> new ArrayList<>()).add(kb);
+            links.computeIfAbsent(kb, k -> new ArrayList<>()).add(ka);
+        }
+        Set<Long> seen = new HashSet<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        long from = key(sa.x(0, 0), sa.trackY(), sa.z(0, 0)), to = key(sb.x(0, 0), sb.trackY(), sb.z(0, 0));
+        q.add(from); seen.add(from);
+        while (!q.isEmpty()) for (long nk : links.getOrDefault(q.poll(), List.of())) if (seen.add(nk)) q.add(nk);
+        check(seen.contains(to) && seen.size() == tracks.size(), name + ": RAIL-2 one track from A's buffer stop to B's (B's reached " + seen.contains(to) + ", " + (tracks.size() - seen.size()) + " blocks off it)");
+    }
+
     static void run(RailParams rp, File blocks) throws Exception {
         if (System.getenv("RAIL_ONLY") == null || Arrays.asList(System.getenv("RAIL_ONLY").split(",")).contains("country")) country(rp, blocks);
+        for (boolean turn : new boolean[]{false, true})
+            if (System.getenv("RAIL_ONLY") == null || Arrays.asList(System.getenv("RAIL_ONLY").split(",")).contains(turn ? "link-turn" : "link")) link(rp, blocks, turn);
         for (CityChecks.Scene s : CityChecks.scenes()) {
             if (System.getenv("RAIL_ONLY") != null && !Arrays.asList(System.getenv("RAIL_ONLY").split(",")).contains(s.name)) continue;
             CityParams sp = new CityParams();

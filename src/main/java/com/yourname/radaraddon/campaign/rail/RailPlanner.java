@@ -413,6 +413,113 @@ public final class RailPlanner {
         return out;
     }
 
+    // ------------------------------------------------------------------ RAIL-2: station to station
+
+    /** RAIL-2: the trunk aims at B's approach point this far out along B's heading; the join starts about this far before its end. */
+    public static final int LINK_TAIL = 160, LINK_JOIN = 240, LINK_TRIES = 4, LINK_BACK = 80;
+
+    /**
+     * RAIL-2 (user 11-05 "还要包括对路和铁路的升级 ... 主动修改地形"): the line from station A's outer end (ax, az: its last track block,
+     * track level ay, outward heading ah) into station B's outer end (bx, bz, by, B's outward heading bh: the line comes in along the
+     * reverse). The trunk is RAIL-1's route to B's approach point (LINK_TAIL out from B along bh) with its levels from A; then from a
+     * trunk node about LINK_JOIN before its end a levelled route (CITY-28) to B's approach line - on it, heading into B, at B's track
+     * level - reached by a bend to the compass when diagonal, an S-curve across (up to 6) or none, and the straight in to B's end; tried
+     * again LINK_BACK earlier up to LINK_TRIES times. Earthworks as RAIL-1's (with RD-10's banks where its batters reach). null with the
+     * reason in {@code why} when there is no such line.
+     */
+    public RailBuild link(int ax, int ay, int az, int ah, int bx, int by, int bz, int bh, StringBuilder why) {
+        long t0 = System.nanoTime();
+        int in = (bh + 4) & 7, px = bx + RailGeom.DX[bh] * LINK_TAIL, pz = bz + RailGeom.DZ[bh] * LINK_TAIL;
+        RailBuild probe = new RailBuild();
+        List<int[]> trunk = route(ax, az, ah, px, pz, 24, probe);
+        if (!probe.reached) { why.append("trunk: no way to B's approach (").append(probe.expanded).append(" expanded)"); return null; }
+        int[] lv = levels(trunk, ay);
+        double[] left = new double[trunk.size()];                 // the trunk's length from each node on to its end
+        for (int k = trunk.size() - 2; k >= 0; k--) left[k] = left[k + 1] + Math.hypot(trunk.get(k + 1)[0] - trunk.get(k)[0], trunk.get(k + 1)[1] - trunk.get(k)[1]);
+        int expanded = probe.expanded;
+        for (int attempt = 0; attempt < LINK_TRIES; attempt++) {
+            double want = LINK_JOIN + LINK_BACK * attempt;
+            int k = 0;
+            while (k + 1 < trunk.size() && left[k + 1] >= want) k++;
+            int[] st = trunk.get(k);
+            List<List<int[]>> tail = new ArrayList<>();
+            RailBuild jp = new RailBuild();
+            List<int[]> join = routeLevelled(st[0], st[1], st[2], lv[k], bx, bz, (x, z, h, y) -> {
+                List<int[]> got = approach(x, z, h, y, bx, bz, by, in);
+                if (got == null) return false;
+                tail.add(got);
+                return true;
+            }, jp);
+            expanded += jp.expanded;
+            if (!jp.reached) { why.append(" join from ").append((int) left[k]).append(" out: ").append(jp.expanded).append(" expanded;"); continue; }
+            List<int[]> nodes = new ArrayList<>();
+            for (int i = 0; i <= k; i++) { int[] nd = trunk.get(i); nodes.add(new int[]{nd[0], nd[1], nd[2], nd[3], lv[i]}); }
+            for (int i = 1; i < join.size(); i++) nodes.add(join.get(i));
+            nodes.addAll(tail.get(tail.size() - 1));
+            RailBuild out = buildLevelled(nodes);
+            out.expanded = expanded;
+            out.log.add(String.format(java.util.Locale.ROOT, "link: %.0f blocks, trunk %d nodes, joined %.0f before its end (try %d), bends %d, S-curves %d, slopes %d, viaduct %d, tunnel %d, crossings %d, worst grade %.3f, %d expanded, %d ms",
+                    out.length, k + 1, left[k], attempt + 1, out.bends, out.shifts, out.ramps, out.viaduct, out.tunnel, out.crossings, out.worstGrade, expanded, (System.nanoTime() - t0) / 1_000_000));
+            return out;
+        }
+        why.append(" no join after ").append(LINK_TRIES).append(" tries");
+        return null;
+    }
+
+    /**
+     * RAIL-2: the nodes from route state (x, z, h) at track level y into B's outer end (bx, bz) at its level by, coming in along compass
+     * heading in: a bend to it first when h is diagonal, an S-curve across onto B's axis (up to 6, 12 to 23 along, Create's rule) or
+     * none, then the straight in; all level and over columns the line may use. null when that does not fit from here.
+     */
+    private List<int[]> approach(int x, int z, int h, int y, int bx, int bz, int by, int in) {
+        if (y != by) return null;
+        if (p.mut(RailParams.MUT_LOOSE_END)) {                    // the mutation: anywhere near B, as it lies
+            if (Math.hypot(bx - x, bz - z) > 40) return null;
+            List<int[]> out = new ArrayList<>();
+            out.add(new int[]{bx, bz, h, 3, y});
+            return out;
+        }
+        if (RailGeom.diagonal(h)) {
+            for (int turn = -1; turn <= 1; turn += 2) {
+                if (((h + turn) & 7) != in) continue;
+                RailGeom.Bend b = RailGeom.bend(x, z, h, turn);
+                if (!levelOk(b, y)) continue;
+                List<int[]> rest = approach(b.bx, b.bz, in, y, bx, bz, by, in);
+                if (rest != null) { rest.add(0, new int[]{b.bx, b.bz, in, 1, y}); return rest; }
+            }
+            return null;
+        }
+        if (h != in) return null;
+        int dx = RailGeom.DX[in], dz = RailGeom.DZ[in];
+        int along = (bx - x) * dx + (bz - z) * dz, off = (bz - z) * dx - (bx - x) * dz;
+        if (along < 1) return null;
+        List<int[]> out = new ArrayList<>();
+        int ex = x, ez = z;
+        if (off != 0) {
+            if (Math.abs(off) > 6) return null;
+            int len = -1;
+            for (int l = Math.max(12, 2 * Math.abs(off) + 1); l <= Math.min(23, along); l++) { len = l; break; }
+            if (len < 0) return null;
+            RailGeom.Bend sh = RailGeom.shift(x, z, in, len, off);
+            if (!levelOk(sh, y)) return null;
+            ex = sh.bx; ez = sh.bz;
+            out.add(new int[]{ex, ez, in, 2, y});
+        }
+        for (int i = 1; i <= (bx - ex) * dx + (bz - ez) * dz; i++)
+            if (Double.isNaN(blockCost(ex + dx * i, ez + dz * i, 1)) || work(ex + dx * i, ez + dz * i, y) >= 1e6) return null;
+        if (ex != bx || ez != bz) out.add(new int[]{bx, bz, in, 3, y});
+        return out;
+    }
+
+    /** RAIL-2: a level curve's blocks all usable for the line at track level y. */
+    private boolean levelOk(RailGeom.Bend c, int y) {
+        for (double[] q : RailGeom.sample(c.s1x, 0, c.s1z, c.s2x, 0, c.s2z, c.a1x, c.a1z, c.a2x, c.a2z, 0.5)) {
+            int qx = (int) Math.floor(q[0]), qz = (int) Math.floor(q[2]);
+            if (Double.isNaN(blockCost(qx, qz, 1)) || t.road(qx, qz) != Integer.MIN_VALUE || work(qx, qz, y) >= 1e6) return false;
+        }
+        return true;
+    }
+
     /** Curve start of a straight end block (x, z) toward heading h: the middle of its face (cardinal) or its corner (diagonal). */
     private static double[] startOf(int x, int z, int h) {
         return new double[]{x + 0.5 + RailGeom.DX[h] * 0.5, z + 0.5 + RailGeom.DZ[h] * 0.5};
@@ -443,8 +550,8 @@ public final class RailPlanner {
                 continue;
             }
             if (b[3] == a[3] || p.mut(RailParams.MUT_GAP) && k % 9 == 4) {   // flat straight: every block (the mutation: a gap)
-                int h = b[2];
-                for (int i = 1; i <= p.seg; i++) {
+                int h = b[2], len = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));   // RAIL-2: a straight into a station's end, any length
+                for (int i = 1; i <= len; i++) {
                     int x = a[0] + RailGeom.DX[h] * i, z = a[1] + RailGeom.DZ[h] * i;
                     if (p.mut(RailParams.MUT_GAP) && k % 9 == 4 && i == 4) continue;
                     put.accept(new int[]{x, a[3], z, h, 0});

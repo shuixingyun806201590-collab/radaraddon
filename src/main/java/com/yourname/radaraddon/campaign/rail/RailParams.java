@@ -35,7 +35,9 @@ public final class RailParams {
     public double greed = 1;
     public int mutation = -1;
 
-    public static final int MUT_STEEP = 1, MUT_SHARP = 2, MUT_NO_BRIDGE = 3, MUT_LOW_CLEARANCE = 4, MUT_NO_ROAD = 5, MUT_GAP = 6;
+    public static final int MUT_STEEP = 1, MUT_SHARP = 2, MUT_NO_BRIDGE = 3, MUT_LOW_CLEARANCE = 4, MUT_NO_ROAD = 5, MUT_GAP = 6,
+            /** RAIL-2: a line into another station ends anywhere near its outer end, as the route lies, not on its axis. */
+            MUT_LOOSE_END = 7;
 
     public boolean mut(int m) {
         return mutation == m;

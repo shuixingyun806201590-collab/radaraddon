@@ -19,6 +19,12 @@ public final class RailGeom {
         return (h & 1) == 1;
     }
 
+    /** RAIL-2: the heading (0..7) of a direction (dx, dz), each -1, 0 or 1 (not both 0). */
+    public static int heading(int dx, int dz) {
+        for (int h = 0; h < 8; h++) if (DX[h] == Integer.signum(dx) && DZ[h] == Integer.signum(dz)) return h;
+        throw new IllegalArgumentException("no heading " + dx + "," + dz);
+    }
+
     /** Create's TrackShape name (lower case, as in the block state) for a straight block along heading h. */
     public static String shape(int h) {
         h &= 7;
