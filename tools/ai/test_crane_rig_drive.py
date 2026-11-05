@@ -44,7 +44,8 @@ public class DriveHarness {
     public static void main(String[] x) {
         // 1. directions and limits
         CraneRigServo s = crane();
-        ok(CraneRigDrive.apply(s, LUFF, 16, 1) && s.target(1) == 80 && near(s.speed(1), 96), "1. luff +16 RPM: up to 80 at 96 deg/s");
+        // RIG-8 (user 11-05) gears turns down to 1/8, at most 30 deg/s: the rates below are the new ones, the items unchanged
+        ok(CraneRigDrive.apply(s, LUFF, 16, 1) && s.target(1) == 80 && near(s.speed(1), 12), "1. luff +16 RPM: up to 80 at 12 deg/s");
         CraneRigDrive.apply(s, LUFF, -16, 1);
         ok(s.target(1) == -10, "1. luff -16 RPM: down to -10");
         ok(CraneRigDrive.apply(s, SLIDE, 64, 1) && s.target(2) == 5 && near(s.speed(2), 2.5), "1. slide +64 RPM: out to N at 2.5 blocks/s");
@@ -61,7 +62,7 @@ public class DriveHarness {
         CraneRigServo r = crane();
         CraneRigDrive.apply(r, ROOT, 10, 1);
         double r0 = r.value(0); r.step();
-        ok(r.value(0) > r0 && near(r.speed(0), 60) && r.target(0) - r.value(0) > 3000, "2. base facing a positive direction, +10 RPM: slew increases at 60 deg/s");
+        ok(r.value(0) > r0 && near(r.speed(0), 7.5) && r.target(0) - r.value(0) > 3000, "2. base facing a positive direction, +10 RPM: slew increases at 7.5 deg/s");
         CraneRigServo rn = crane();
         CraneRigDrive.apply(rn, ROOT, 10, -1);
         rn.step();
@@ -73,8 +74,12 @@ public class DriveHarness {
         CraneRigDrive.apply(rl, ROOT, -10, 1);
         ok(lim && rl.target(0) == -90, "2. limited slew: toward its limits");
         // 3. caps and floor
-        ok(CraneRigDrive.rate(LUFF, 256) == 180 && CraneRigDrive.rate(ROOT, -256) == 180 && CraneRigDrive.rate(SLIDE, 256) == 8
-           && CraneRigDrive.rate(HOIST, 256) == 8, "3. caps: 180 deg/s, 8 blocks/s");
+        ok(CraneRigDrive.rate(LUFF, 256) == 30 && CraneRigDrive.rate(ROOT, -256) == 30 && CraneRigDrive.rate(SLIDE, 256) == 8
+           && CraneRigDrive.rate(HOIST, 256) == 8 && near(CraneRigDrive.rate(ROOT, 32), 24) && near(CraneRigDrive.rate(LUFF, 1), 0.75),
+           "3. caps: 30 deg/s (RIG-8: 1/8 of a bearing, a hand crank 24 deg/s, 1 RPM 0.75), 8 blocks/s");
+        CraneRigServo g = crane();
+        CraneRigDrive.apply(g, LUFF, 1, 1);
+        ok(near(g.speed(1), 0.75), "3. luff at 1 RPM keeps 0.75 deg/s (floor 0.5)");
         CraneRigServo f = crane();
         CraneRigDrive.apply(f, SLIDE, 1, 1);
         ok(near(f.speed(2), 20.0 / 512.0), "3. slide at 1 RPM: 20/512 blocks/s, not lifted to 0.25 (" + f.speed(2) + ")");
@@ -90,14 +95,14 @@ public class DriveHarness {
         CraneRigServo z = crane();
         ok(!CraneRigDrive.apply(z, LUFF, 0, 1), "4. 0 RPM on a joint already holding: nothing to change");
         ok(extra == 0, "4. same speed for 100 ticks: only the first call changes anything, all four kinds (" + extra + ")");
-        // 5. carried on: unlimited slew at 180 deg/s for 100 s
+        // 5. carried on: unlimited slew at the top rate (RIG-8: 30 deg/s) for 200 s
         CraneRigServo c = crane();
         double turned = 0; int renew = -1;
-        for (int t = 0; t < 2000; t++) {
-            if (CraneRigDrive.apply(c, ROOT, 30, 1)) renew++;
+        for (int t = 0; t < 4000; t++) {
+            if (CraneRigDrive.apply(c, ROOT, 40, 1)) renew++;
             double b = c.value(0); c.step(); turned += CraneRigMath.wrap(c.value(0) - b);
         }
-        ok(Math.abs(turned - 18000) < 1e-6 && renew >= 1 && renew <= 6, "5. 100 s at 180 deg/s: 18000 deg without a stop, carried on " + renew + " times (" + turned + ")");
+        ok(Math.abs(turned - 6000) < 1e-6 && renew >= 1 && renew <= 6, "5. 200 s at 30 deg/s: 6000 deg without a stop, carried on " + renew + " times (" + turned + ")");
         // 6. pick
         ok(CraneRigDrive.pick(8, -16) == -16 && CraneRigDrive.pick(-16, 8) == -16 && CraneRigDrive.pick(16, -16) == 16
            && CraneRigDrive.pick(-16, 16) == 16 && CraneRigDrive.pick(0, 5) == 5 && CraneRigDrive.pick(-3, 0) == -3,
@@ -118,6 +123,8 @@ MUTATIONS = [
     ("no cap", ("crane/rig/CraneRigDrive.java", "KineticDriveMath.blocksPerSecond(rpm, TelescopicBoomMath.MAX_SLEW)", "KineticDriveMath.blocksPerSecond(rpm, 1.0e9F)")),
     ("luff toward the wrong limit", ("crane/rig/CraneRigDrive.java", "target = dir > 0 ? s.max(i) : s.min(i);", "target = dir > 0 ? s.min(i) : s.max(i);")),
     ("pick takes the first", ("crane/rig/CraneRigDrive.java", "return aa > ab ? a : b;", "return a;")),
+    ("turns not geared down (RIG-8)", ("crane/rig/CraneRigDrive.java", "KineticDriveMath.degPerSecond(rpm, Float.MAX_VALUE) * TURN_RATIO", "KineticDriveMath.degPerSecond(rpm, Float.MAX_VALUE)")),
+    ("turns not capped at 30 (RIG-8)", ("crane/rig/CraneRigDrive.java", "Math.min(TURN_MAX, KineticDriveMath", "Math.min(1.0e9, KineticDriveMath")),
     ("unlimited slew re-targeted every call", ("crane/rig/CraneRigDrive.java", "target = ahead ? t : value + d * TURN_AHEAD;", "target = value + d * TURN_AHEAD;")),
     ("linear floor back to 0.25", ("crane/rig/CraneRigServo.java", ": clamp(s, LINEAR_SPEED_MIN, TelescopicBoomMath.MAX_SLEW);",
                                    ": clamp(s, TelescopicBoomMath.MIN_SLEW, TelescopicBoomMath.MAX_SLEW);")),

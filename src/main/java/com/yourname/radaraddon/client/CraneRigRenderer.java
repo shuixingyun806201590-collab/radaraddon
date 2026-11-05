@@ -133,7 +133,10 @@ public final class CraneRigRenderer {
 		// the cell spans the hinge block: its front face is the hinge's face toward the boom
 		Vec3 front = VecHelper.getCenterOf(BlockPos.ZERO).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.5));
 		int light = light(level, part.renderPoint(VecHelper.getCenterOf(BlockPos.ZERO), pt));
-		float[] cell = TelescopicBoomRenderer.FOOT_CELL;
+		// RIG-8 (user 11-05: "材质一直在闪烁"): half a pixel inside the hinge cell - at 8 px the foot's chords lay in the
+		// hinge model's upright faces (z-fighting); the luff part holds the hinge, so they coincide at every angle
+		float[] cell = TelescopicBoomRenderer.FOOT_CELL.clone();
+		cell[2] -= INSET;
 		CraneRigDraw.panels(buffers.getBuffer(RenderType.entityCutoutNoCull(TelescopicBoomRenderer.LATTICE)), m, nm, map,
 				front, face, cell, light);
 		CraneRigDraw.chords(buffers.getBuffer(RenderType.entityCutoutNoCull(TelescopicBoomRenderer.CHORD)), m, nm, map,
@@ -147,6 +150,11 @@ public final class CraneRigRenderer {
 		Vec3 t = Vec3.atLowerCornerOf(travel.getNormal());
 		Vec3 face = VecHelper.getCenterOf(child.jointRel.subtract(row.pivotRel)).add(t.scale(0.5));
 		float[][] cells = TelescopicBoomMath.sleeves(child.maxSlide, extension);
+		for (float[] c : cells) {
+			// RIG-8: half a pixel in from the outer sections - at 7 px the inner section's chords lay in the section model's
+			// chord faces (z-fighting along the whole boom; the same frame, so they never part)
+			c[2] -= INSET;
+		}
 		int[] light = new int[cells.length];
 		for (int k = 0; k < cells.length; k++) {
 			light[k] = light(level, part.renderPoint(face.add(t.scale((cells[k][0] + cells[k][1]) / 2)), pt));
@@ -175,6 +183,9 @@ public final class CraneRigRenderer {
 					bottom, origin, CraneCableRenderer.SOCKET_B);
 		}
 	}
+
+	/** RIG-8: the boom foot and inner sections drawn this far (half a pixel) inside the faces of the block models. */
+	static final float INSET = 0.5F / 16.0F;
 
 	/** RIG-7: sheave cable tables per crane base (client; rebuilt when its part table changes). */
 	private static final java.util.Map<CraneBaseBlockEntity, CraneRigSheaveLinks> LINKS = new java.util.WeakHashMap<>();

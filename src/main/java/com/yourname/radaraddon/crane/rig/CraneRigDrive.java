@@ -8,8 +8,9 @@ import com.yourname.radaraddon.ordnance.KineticDriveMath;
  * (tools/ai/test_crane_rig_drive.py). Four sources, one per joint kind (CraneRigLayout ROOT, LUFF, SLIDE, HOIST): the
  * crane base's own back shaft and turret-channel drives feed the slew, the other drive channels feed their joints.
  * <ul>
- *   <li>rates as Create (KineticDriveMath): a turn like a bearing, 6 deg/s per RPM up to 180; a linear joint like a
- *       piston / rope pulley, 20/512 blocks/s per RPM up to 8;</li>
+ *   <li>rates as Create (KineticDriveMath): a linear joint like a piston / rope pulley, 20/512 blocks/s per RPM up to 8;
+ *       a turn (slew, luff) geared down to {@link #TURN_RATIO} of a bearing, at most {@link #TURN_MAX} deg/s (RIG-8, user
+ *       11-05: "一点点转速就超级快" - a hand crank's 32 RPM was 180 deg/s);</li>
  *   <li>positive = up / out / haul in (rope shorter); the slew turns like a bearing on the same shaft, about the positive
  *       axis, so against the base's facing when that faces a negative direction ({@code axisSign});</li>
  *   <li>0 RPM holds where it is; a joint at its limit stops there;</li>
@@ -22,6 +23,8 @@ public final class CraneRigDrive {
 
 	/** Drive sources: one per joint kind. */
 	public static final int SOURCES = 4;
+	/** RIG-8: a turn at 1/8 of a bearing's rate (0.75 deg/s per RPM), at most 30 deg/s (user's choice, 11-05). */
+	public static final double TURN_RATIO = 1.0 / 8.0, TURN_MAX = 30.0;
 	/** Unlimited slew: target this far ahead, carried on when less than RENEW_BELOW is left (degrees). */
 	public static final double TURN_AHEAD = 3600.0, RENEW_BELOW = 360.0;
 
@@ -36,9 +39,9 @@ public final class CraneRigDrive {
 		return Math.max(a, b);
 	}
 
-	/** Joint speed for a shaft speed (deg/s or blocks/s, unsigned, capped as Create's bearing / piston rates allow here). */
+	/** Joint speed for a shaft speed (deg/s or blocks/s, unsigned): a geared-down bearing turn, a piston's slide. */
 	public static double rate(int kind, float rpm) {
-		return CraneRigServo.angular(kind) ? KineticDriveMath.degPerSecond(rpm, (float) CraneRigServo.ANGLE_SPEED_MAX)
+		return CraneRigServo.angular(kind) ? Math.min(TURN_MAX, KineticDriveMath.degPerSecond(rpm, Float.MAX_VALUE) * TURN_RATIO)
 				: KineticDriveMath.blocksPerSecond(rpm, TelescopicBoomMath.MAX_SLEW);
 	}
 
