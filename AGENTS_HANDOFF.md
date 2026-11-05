@@ -4,6 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
+- 模型返修 / GPT：隔离 `D:/5/.tmp/model-fit-20261105`，基线1a7c4ab9；[卡](docs/ai/tasks/2026-11-05-model-fit.md)。SeaRAM/海麻雀/KG缺面/大六发舱与交互修复，编译及离线过，封存中、游戏待验。
 - HA-3/发布 / GPT：EW0.1.5.4@4bb421ac/A586CF24已覆盖海猴，旧包备份；构建/封存/CRC及BAL2/吊机/镜头检查过；[记录](docs/ai/deploy-log.md)，游戏待验、专服未同步。
 - 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
 - 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。

@@ -2,6 +2,8 @@
 
 [模板](../docs/ai/templates/lesson.md)·[技术卡](tech/INDEX.md)
 
+- `OBJ缺面 弹头缺口 同方块装填 大型六发舱` → [KG模型落地](lessons/kg-model-fit.md)；离线通过、实机待验。
+
 ## 定位
 - `Create SRG remap final IBE`→[构建入口](lessons/create-srg-render-build.md)；`多级转台 出盒`→[复审](lessons/tel-nest-review.md)
 - [录像](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS](lessons/gps-shared-atlas.md)；`观战抽搐 音爆不响`→[帧序](lessons/vs-render-frame-timing.md)/[音爆](lessons/sonic-boom-game-scale.md)；`船隐形 缺区块 F3+A`→[VSR-1](lessons/vs-ship-render-heal.md)

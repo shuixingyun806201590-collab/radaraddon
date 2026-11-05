@@ -74,7 +74,7 @@ public class KgRackBlock extends Block {
 
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        RackLoadMap.tryPlayerReload(level, pos, player);
+        RackLoadMap.tryPlayerReload(level, pos, player, hand);
         return InteractionResult.SUCCESS;
     }
 }

@@ -34,9 +34,9 @@ public final class KgDrop {
     private KgDrop() {}
 
     /** Bay slot s = 2 * tier + lane, released in order 0..5 (lower tier first, lane 0 then lane 1). */
-    public static final double[] SLOT_Y = {0.165, 0.165, 0.83167, 0.83167, 1.49833, 1.49833};
-    /** Art Z of each lane (walls at +/-1); lane 0 is -Z. */
-    public static final double LANE_Z = 0.48;
+    public static final double[] SLOT_Y = {0.64, 0.64, 2.29, 2.29, 3.94, 3.94};
+    /** Art Z of each lane (walls at +/-1.85); lane 0 is -Z. */
+    public static final double LANE_Z = 0.70;
 
     /** First loaded slot for an AMMO count: the remaining rounds are the upper slots. */
     public static int firstLoaded(int ammo) {
@@ -52,7 +52,7 @@ public final class KgDrop {
         if (!(level instanceof ServerLevel sl) || !VsPhysics.isLiveLevel(sl) || !sl.hasChunkAt(pos)) return false;
         BlockState state = sl.getBlockState(pos);
         if (state.getBlock() instanceof KgLoadedRackBlock rack) return dropSingle(sl, pos, state, rack.type);
-        if (state.getBlock() instanceof KgBayBlock bay) return dropBay(sl, pos, state, bay.type);
+        if (state.getBlock() instanceof KgBayBlock bay) return dropBay(sl, pos, state, state.getValue(KgBayBlock.BOMB_TYPE));
         return false;
     }
 
@@ -72,19 +72,21 @@ public final class KgDrop {
 
     private static boolean dropBay(ServerLevel sl, BlockPos pos, BlockState state, KgBombType type) {
         int ammo = state.getValue(KgBayBlock.AMMO);
-        if (ammo <= 0) return false;
+        if (ammo <= 0 || !KgBayStructure.ensure(sl, pos, state)) return false;
+        if (!(sl.getBlockEntity(pos) instanceof KgBayBlockEntity be) || be.broken || sl.getGameTime() < be.nextFireTick) return false;
         RackLaunchSpawn launch = baySpawn(sl, pos, state, firstLoaded(ammo));
-        Projectile bomb = McreatorArrow.of(new KgBombtansheEntity(KgBombRegistry.COMPACT.get(type).get(), sl), 20, 5);
+        Projectile bomb = McreatorArrow.of(new KgBombtansheEntity(KgBombRegistry.ENTITIES.get(type).get(), sl), 20, 5);
         bomb.setPos(launch.x(), launch.y(), launch.z());
         RackVsLaunch.tagBombDrop(bomb, sl, pos, launch);
         if (!sl.addFreshEntity(bomb)) return false;
+        be.nextFireTick = sl.getGameTime() + 20; // allow the released rail to retract before the next slot
         if (sl.getBlockState(pos).equals(state)) sl.setBlock(pos, state.setValue(KgBayBlock.AMMO, ammo - 1), 3);
         sl.playSound(null, pos, SoundEvents.METAL_PRESSURE_PLATE_CLICK_OFF, SoundSource.BLOCKS, 5, 0.6f);
         return true;
     }
 
     /**
-     * Spawn of bay slot s: the drawn bomb centre (KgBayRenderer: anchor centre, facing yaw, +0.5 right / +0.5 back, art
+     * Spawn of bay slot s: the drawn bomb centre (KgBayRenderer: anchor centre, facing yaw, +1.5 right / +2.5 back, art
      * frame turned so art -X is the facing). Direction = facing plus the rack's tuned pitch, as resolveBombDrop.
      */
     public static RackLaunchSpawn baySpawn(LevelAccessor world, BlockPos pos, BlockState state, int slot) {
@@ -92,7 +94,7 @@ public final class KgDrop {
         Direction face = state.getValue(KgBayBlock.FACING);
         Direction right = face.getClockWise(), back = face.getOpposite();
         double artZ = (s % 2 == 0 ? -1 : 1) * LANE_Z;
-        double r = 0.5 - artZ, b = 0.5;
+        double r = 1.5 - artZ, b = 2.5;
         Vec3 local = new Vec3(pos.getX() + 0.5 + right.getStepX() * r + back.getStepX() * b, pos.getY() + SLOT_Y[s],
                 pos.getZ() + 0.5 + right.getStepZ() * r + back.getStepZ() * b);
         double pitch = AamRackSettings.pitchBiasFromDeg(RackTune.read(world, pos).pitchDeg());
@@ -123,7 +125,7 @@ public final class KgDrop {
     @Nullable
     public static AbstractArrow arrowFor(ServerLevel sl, BlockState state) {
         if (state.getBlock() instanceof KgLoadedRackBlock rack) return new KgBombtansheEntity(KgBombRegistry.ENTITIES.get(rack.type).get(), sl);
-        if (state.getBlock() instanceof KgBayBlock bay) return new KgBombtansheEntity(KgBombRegistry.COMPACT.get(bay.type).get(), sl);
+        if (state.getBlock() instanceof KgBayBlock bay) return new KgBombtansheEntity(KgBombRegistry.ENTITIES.get(state.getValue(KgBayBlock.BOMB_TYPE)).get(), sl);
         return null;
     }
 
@@ -142,7 +144,8 @@ public final class KgDrop {
         Block b = current.getBlock();
         if (b instanceof KgBayBlock bay) {
             int n = current.getValue(KgBayBlock.AMMO);
-            return bay.type == item.type && n < KgBayBlock.CAPACITY ? current.setValue(KgBayBlock.AMMO, n + 1) : null;
+            return (n == 0 || current.getValue(KgBayBlock.BOMB_TYPE) == item.type) && n < KgBayBlock.CAPACITY
+                    ? current.setValue(KgBayBlock.BOMB_TYPE, item.type).setValue(KgBayBlock.AMMO, n + 1) : null;
         }
         if (b instanceof KgRackBlock && !(b instanceof KgLoadedRackBlock)) {
             return MountableWeaponRack.copyFacing(current, KgBombRegistry.LOADED.get(item.type).get().defaultBlockState());
@@ -154,7 +157,7 @@ public final class KgDrop {
     @Nullable
     public static EntityType<?> roundType(BlockState state) {
         if (state.getBlock() instanceof KgLoadedRackBlock rack) return KgBombRegistry.ENTITIES.get(rack.type).get();
-        if (state.getBlock() instanceof KgBayBlock bay) return KgBombRegistry.COMPACT.get(bay.type).get();
+        if (state.getBlock() instanceof KgBayBlock bay) return KgBombRegistry.ENTITIES.get(state.getValue(KgBayBlock.BOMB_TYPE)).get();
         return null;
     }
 }

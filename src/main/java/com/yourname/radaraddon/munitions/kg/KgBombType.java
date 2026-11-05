@@ -7,10 +7,10 @@ package com.yourname.radaraddon.munitions.kg;
  * Heavier marks scale by the cube root of the equivalent from that anchor, {@code power = 18 * cbrt(kg / 110)}:
  * 240 -> 23.4, 540 -> 30.6, 870 -> 35.9 (below the single-event cap 40).
  * ART-INT-2 (docs/ai/tasks/2026-11-05-art-int2.md) appends the three heavier marks with their art (heavy_1/2/3). They are
- * full-size rounds (4.05 / 4.70 / 5.20 blocks), so they load the single pylon only; the 2x2x2 compact bay is 110KG-only.
+ * full-size rounds (4.05 / 4.70 / 5.20 blocks). The original kg110 bay ID now represents a large universal six-round bay.
  * Append only: ordinals and ids are registry names.
  */
-public enum KgBombType {
+public enum KgBombType implements net.minecraft.util.StringRepresentable {
     KG110("kg110", 110, true),
     KG240("kg240", 240, false),
     KG540("kg540", 540, false),
@@ -21,7 +21,7 @@ public enum KgBombType {
     public final String id;
     /** TNT equivalent shown on the casing (kg). */
     public final int tntKg;
-    /** Has the six-round compact bay (only the 110KG art has one). */
+    /** Owns the legacy bay/item and compact entity registry IDs; not an ammo compatibility gate. */
     public final boolean bay;
 
     KgBombType(String id, int tntKg, boolean bay) {
@@ -29,6 +29,8 @@ public enum KgBombType {
     }
 
     /** Blast power for BombexplodeProcedure: the general bomb's 18 at 110KG, cube root of the equivalent above it. */
+    @Override public String getSerializedName() { return id; }
+
     public float power() {
         return (float) (com.yourname.radaraddon.munitions.TaovHeBlast.HEAVY_BOMB_POWER * Math.cbrt(tntKg / (double) ANCHOR_KG));
     }

@@ -61,11 +61,11 @@ def obj_groups(path):
 
 
 def payload_axes():
-    vs, g = obj_groups(ROOT / 'docs/ai/assets/bomb_racks_20261104/compact_six_loaded.obj')
+    vs, g = obj_groups(ROOT / 'docs/ai/assets/heavy_bomber_bombs_20261104/rack_demo/large_110_loaded.obj')
     out = {}
     for L in range(3):
         for B in range(2):
-            ix = set().union(*[s for n, s in g.items() if n.startswith(f'L{L}_B{B}_payload') and 'lug' not in n])
+            ix = set().union(*[s for n, s in g.items() if n.startswith(f'P{L*2+B+1}__') and 'lug' not in n])
             ys = [vs[i][1] for i in ix]
             zs = [vs[i][2] for i in ix]
             xs = [vs[i][0] for i in ix]
@@ -115,9 +115,9 @@ def java_spawn(src, facing, slot):
     lane = float(re.search(r'LANE_Z = ([\d.]+);', d).group(1))
     sign = -1 if slot % 2 == 0 else 1
     check(re.search(r'double artZ = \(s % 2 == 0 \? -1 : 1\) \* LANE_Z;', d), 'lane sign expression')
-    check('double r = 0.5 - artZ, b = 0.5;' in d, 'spawn right/back offsets')
+    check('double r = 1.5 - artZ, b = 2.5;' in d, 'spawn right/back offsets')
     art_z = sign * lane
-    r, b = 0.5 - art_z, 0.5
+    r, b = 1.5 - art_z, 2.5
     rx, rz = facing_vec(clockwise(facing))
     bx, bz = facing_vec(opposite(facing))
     return (0.5 + rx * r + bx * b, sy[slot], 0.5 + rz * r + bz * b)
@@ -206,7 +206,7 @@ def run(src):
                 p = renderer_point(src, facing, (art[0] + dx, art[1], art[2]))
                 cells.add((math.floor(p[0]), math.floor(p[1]), math.floor(p[2])))
         rx, rz = facing_vec(clockwise(facing)); bx, bz = facing_vec(opposite(facing))
-        foot = {(rx * r + bx * b, y, rz * r + bz * b) for y in (0, 1) for r in (0, 1) for b in (0, 1)}
+        foot = {(rx * r + bx * b, y, rz * r + bz * b) for y in range(5) for r in range(4) for b in range(6)}
         check(cells <= foot, facing + ' rounds inside the placement footprint')
     check('anchor.above(y).relative(right, r).relative(back, b)' in src['bay'] and 'facing.getClockWise(), back = facing.getOpposite()' in src['bay'],
           'footprint = right / back / up of the anchor')
@@ -216,11 +216,11 @@ def run(src):
         check(nodes['missile_%d' % i]['cell'] == i, 'missile cell %d' % i)
         slide = nodes['slide_%d' % i]
         end = slide['launch']['p'][-1][3]
-        check(abs(end - (-1 if i % 2 == 0 else 1) * .32) < 1e-9, 'slot %d rail retracts to its own wall' % i)
+        check(abs(end - (-1 if i % 2 == 0 else 1) * .88) < 1e-9, 'slot %d rail retracts to its own wall' % i)
         check(len(slide['children']) == 2 and all(c['cell'] == i for c in slide['children']), 'pins slot %d' % i)
         for j in (0, 1):
             arm = nodes['arm_%d_%d' % (i, j)]
-            check(abs(arm['launch']['s'][-1][3] - 1 / 3) < 1e-9 and abs(arm['p'][2]) == .96 and arm['p'][2] * end > 0, 'arm %d_%d' % (i, j))
+            check(abs(arm['launch']['s'][-1][3] - (1.79-.70-.88)/(1.79-.70)) < 1e-9 and abs(arm['p'][2]) == 1.79 and arm['p'][2] * end > 0, 'arm %d_%d' % (i, j))
     check('= (mask & (1 << s)) != 0 ? -1 : be.age(s, now, pt)' in src['render'], 'loaded slots use the ready pose')
 
     # 5 single pylon block model
@@ -269,7 +269,7 @@ def run(src):
 
 
 def diff_only_adds():
-    base = subprocess.run(['git', 'merge-base', 'HEAD', 'origin/integrate-20261014'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    base = '1a7c4ab9f8a2' # deployed baseline for this repair
     out = subprocess.run(['git', 'diff', base, '--numstat', '--', 'src/main/java', 'src/main/resources'],
                          cwd=ROOT, capture_output=True, text=True).stdout
     allowed_del = {'src/main/java/com/yourname/radaraddon/bread/procedures/BombexplodeProcedure.java': 1,
@@ -282,7 +282,7 @@ def diff_only_adds():
                    'src/main/java/com/yourname/radaraddon/fleet/FleetLauncherKind.java': 1,
                    'src/main/java/com/yourname/radaraddon/fleet/client/FleetItemRenderer.java': 3}
     # Batch-1 guard only: later batches (anti-missile) edit other files on purpose; their own tests cover them.
-    guarded = ('LaserPodRackScan.java', 'RackMunitionLaunch.java', 'MountableWeaponRack.java', 'RackLoadMap.java', 'NordenRackGeometry.java',
+    guarded = ('LaserPodRackScan.java', 'RackMunitionLaunch.java', 'MountableWeaponRack.java', 'NordenRackGeometry.java',
                'BombexplodeProcedure.java', 'TaovHeBlast.java', 'RadarAddonMod.java', 'ClusterSubOps.java', 'CcipHud.java')
     for line in out.splitlines():
         a, d, path = line.split('\t')
@@ -298,10 +298,10 @@ def main():
     diff_only_adds()
     mutants = [
         ('drop', 'double artZ = (s % 2 == 0 ? -1 : 1) * LANE_Z;', 'double artZ = (s % 2 == 0 ? 1 : -1) * LANE_Z;'),
-        ('drop', '{0.165, 0.165, 0.83167', '{0.83167, 0.83167, 0.165'),
+        ('drop', '{0.64, 0.64, 2.29', '{2.29, 2.29, 0.64'),
         ('drop', 'return KgBayBlock.CAPACITY - Math.max(0, Math.min(KgBayBlock.CAPACITY, ammo));', 'return Math.max(0, Math.min(KgBayBlock.CAPACITY, ammo));'),
         ('render', 'p.mulPose(Axis.YP.rotationDegrees(-90));', 'p.mulPose(Axis.YP.rotationDegrees(90));'),
-        ('render', 'p.translate(.5, 0, .5);\n        p.mulPose(Axis.YP.rotationDegrees(-90));', 'p.translate(-.5, 0, .5);\n        p.mulPose(Axis.YP.rotationDegrees(-90));'),
+        ('render', 'p.translate(1.5, 0, 2.5);\n        p.mulPose(Axis.YP.rotationDegrees(-90));', 'p.translate(-1.5, 0, 2.5);\n        p.mulPose(Axis.YP.rotationDegrees(-90));'),
         ('scan', 'return new Slot(p, true, 1, (byte) 23);', 'return new Slot(p, true, 1, (byte) 26);'),
         ('scan', 'KgDrop.handles(b)', 'KgDrop.handlez(b)'),
         ('type', 'ANCHOR_KG = 110;', 'ANCHOR_KG = 100;'),

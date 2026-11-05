@@ -16,6 +16,10 @@ public final class RackStateSwap {
 	private RackStateSwap() {}
 
 	public static void setKeepingData(LevelAccessor world, BlockPos pos, BlockState next) {
+        if (world.getBlockState(pos).getBlock() == next.getBlock()) {
+            world.setBlock(pos, next, 3);
+            return; // Same-block ammo changes retain the live BE; never mark it removed.
+        }
 		BlockEntity old = world.getBlockEntity(pos);
 		CompoundTag saved = null;
 		if (old != null) {

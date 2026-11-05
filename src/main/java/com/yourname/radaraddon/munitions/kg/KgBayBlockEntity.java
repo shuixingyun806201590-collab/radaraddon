@@ -12,12 +12,20 @@ import net.minecraft.world.phys.AABB;
 public class KgBayBlockEntity extends BlockEntity {
     /** Server: last redstone level, so one pulse drops one round. */
     boolean powered;
+    boolean broken;
+    boolean reserving;
+    long nextFireTick;
     /** Client renderer: AMMO last seen (-1 = not yet) and game time each slot was released (-1 = unknown / loaded). */
     private int seenAmmo = -1;
     private final long[] releasedAt = {-1, -1, -1, -1, -1, -1};
 
     public KgBayBlockEntity(BlockPos pos, BlockState state) {
         super(KgBombRegistry.BAY_BE.get(), pos, state);
+    }
+
+    @Override public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide()) level.scheduleTick(worldPosition, getBlockState().getBlock(), 1);
     }
 
     /** Updates the release clock for the current AMMO; returns the slot-load mask. */
@@ -44,6 +52,7 @@ public class KgBayBlockEntity extends BlockEntity {
 
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition).inflate(2.5);
+        BlockPos[] cells = KgBayBlock.footprint(worldPosition, getBlockState().getValue(KgBayBlock.FACING));
+        return new AABB(cells[0]).minmax(new AABB(cells[cells.length - 1]));
     }
 }

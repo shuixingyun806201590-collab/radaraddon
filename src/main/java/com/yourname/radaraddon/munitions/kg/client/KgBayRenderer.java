@@ -10,8 +10,8 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 
 /**
- * Compact bay: art mesh sam_models/&lt;id&gt;_bomb_bay.json. Anchor centre, facing yaw (blockstate convention), then +0.5 right and
- * +0.5 back to the 2 x 2 centre, then YP(-90) so art (x, y, z) -> (-z, y, x): art -X (noses) along the facing.
+ * Full-size bay: art mesh sam_models/&lt;id&gt;_bomb_bay.json. Anchor centre, facing yaw (blockstate convention), then +1.5 right and
+ * +2.5 back to the 4 x 6 centre, then YP(-90) so art (x, y, z) -> (-z, y, x): art -X (noses) along the facing.
  * Loaded slots show their round; a released slot runs the asset's own launch track (pins out, rail to the wall,
  * arms shortened) from its release time (KgBayBlockEntity.track). Must match KgDrop.baySpawn.
  */
@@ -29,9 +29,9 @@ public class KgBayRenderer implements BlockEntityRenderer<KgBayBlockEntity> {
         p.pushPose();
         p.translate(.5, 0, .5);
         p.mulPose(Axis.YP.rotationDegrees(180 - state.getValue(KgBayBlock.FACING).toYRot()));
-        p.translate(.5, 0, .5);
+        p.translate(1.5, 0, 2.5);
         p.mulPose(Axis.YP.rotationDegrees(-90));
-        SamModels.raw(bay.type.id + "_bomb_bay", mask, ages, p, b, light, overlay);
+        SamModels.raw(state.getValue(KgBayBlock.BOMB_TYPE).id + "_bomb_bay", mask, ages, p, b, light, overlay);
         p.popPose();
     }
 
