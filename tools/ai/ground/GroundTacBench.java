@@ -1481,6 +1481,7 @@ public final class GroundTacBench {
 		int hitsInRepair = 0, hitsAfterCover = 0, shotsAfterRepair = 0, enemyShots = 0, smokeBlocked = 0, hitsAfterSmoke = 0, shotsScreened = 0;
 		int crushes = 0, enemyMisses = 0, shotsAfterKill = 0, blindShots = 0, staleShots = 0;
 		double travelled0 = 0.0;
+		int weaves0 = 0, hurtWeaves = 0;
 		int missileHits = 0, missileOrderFoot = 0;   // GV-15
 		double[][] crushPrev = new double[n][3];
 		for (double[] cp : crushPrev) cp[0] = Double.NaN;
@@ -1875,6 +1876,11 @@ public final class GroundTacBench {
 			// physics
 			for (int i = 0; i < n; i++) tanks[i].run(DT);
 			travelled0 += Math.abs(tanks[0].gs().speed()) * DT;   // GV-20
+			// GV-20: weave legs tank 0 starts while hurt under its rules' weaveHp (GV-17: hurt, it takes the reload cover instead)
+			if (tacs[0].memory.weaves > weaves0) {
+				if (crews[0].hp < (teamMode && sc.teams[0] == 2 ? trB : tr).weaveHp) hurtWeaves++;
+				weaves0 = tacs[0].memory.weaves;
+			}
 			// GV-18 AI-vs-AI: contact = a tank sees the other side; then how long nobody fires and how long everyone stands still
 			if (teamMode) {
 				boolean ended = teamDeadT[1] >= 0 || teamDeadT[2] >= 0;
@@ -2119,6 +2125,7 @@ public final class GroundTacBench {
 		out(sb, name, "missileOrderFoot", missileOrderFoot);
 		out(sb, name, "peeks", tacs[0].memory.peeks);
 		out(sb, name, "weaves", tacs[0].memory.weaves);   // GV-17 fight-on-the-move legs
+		out(sb, name, "hurtWeaves", hurtWeaves);
 		out(sb, name, "peekTicks", tacs[0].memory.peekTicks);
 		out(sb, name, "vanished", tacs[0].memory.vanished);
 		out(sb, name, "settledTicks", settledTicks);

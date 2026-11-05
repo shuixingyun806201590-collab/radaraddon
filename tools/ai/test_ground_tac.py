@@ -183,6 +183,7 @@ GATES = [
     # the hard enemy's seed 3 still shows the reload cover
     ("tac_hard_urban_s3", "peeks", ">=", 1, "受伤后装填时退到拐角后（GV-13 装填掩蔽，GV-14 起只在血量 < 70 % 时）"),
     ("tac_urban_crush", "crushes", "<=", 30, "GV-20 只碾挡路的篱笆（14 格），不往厚墙里撞（不管碾压速度时 50 格）"),
+    *[(s, "hurtWeaves", "<=", 0, "GV-17 受伤（< weaveHp 70 %）不再绕圈机动（GV-20 起按事件计）") for s in DUEL + HARD + HARD10],
     # GV-18 (user 11-04 "对峙时间太久了 两边就纯蹲坑 … ai要学会主动出击"): two T-72s, both under the real tactics (tools/ai/tac_train.py --mirror)
     *[(s, "endT", ">=", 0, "GV-18 AI 对 AI：180 s 内分出胜负（不再两边都躲着）") for s in MIRROR],
     *[(s, "stillFrac", "<=", 0.7, "GV-18 交战中两边都站着 ≤ 70 %（红蓝威胁圈压在对方脚下时 94 %）") for s in MIRROR[:6]],
@@ -237,8 +238,8 @@ MUTANTS = [
     ("开往射击位不限速（路上不开炮）", "GroundPlanner.java", "o.speedCap = (m.weaveTick == m.firePosTick || rules.moveFireToSpot) && m.mode",
      "o.speedCap = (m.weaveTick == m.firePosTick) && m.mode", "tac_hard_ridge_s1,tac_hard_ridge_s2",
      [("tac_hard_ridge_s1", "outcome"), ("tac_hard_ridge_s2", "outcome")]),
-    ("受伤也绕圈（不退拐角）", "GroundPlanner.java", "if (p.hp < rules.weaveHp || !moveFireNow(", "if (!moveFireNow(", "tac_urban_duel",
-     [("tac_urban_duel", "peeks")]),
+    ("受伤也绕圈（不退拐角）", "GroundPlanner.java", "if (p.hp < rules.weaveHp || !moveFireNow(", "if (!moveFireNow(", "tac_hard_open_s3,tac_hard_ridge_s3",
+     [("tac_hard_open_s3", "hurtWeaves"), ("tac_hard_ridge_s3", "hurtWeaves")]),
     ("友车旁也绕圈", "GroundPlanner.java",
      "for (int k = 0; k < p.mates; k++) if (Math.hypot(p.mateX[k] - p.x, p.mateZ[k] - p.z) < rules.moveMateClear) return false;", "",
      "tac_platoon4_march_j1", [("tac_platoon4_march_j1", "vehOverlap")]),
