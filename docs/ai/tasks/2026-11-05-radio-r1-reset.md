@@ -1,0 +1,64 @@
+# RADIO-R1 战术电台重置：第一批（同步有界、回复权限、驱逐、Milu 白嫖、客户端缓存）
+
+> 给审查者：第 3 段是本批实际改法；第 4 段验收照跑。方案与待拍板项见 [PL-014](../plans/PL-014-tactical-radio-reset-20261105.md)。
+
+- 状态：待审（编译/实机待验）
+- 来源：用户 11-05"我们有个战术电台，这一块的架构和重置升级你来做"；[PL-014](../plans/PL-014-tactical-radio-reset-20261105.md) R1-1…R1-6（不需拍板的部分）
+- 执行：RADIO-R1 会话（Claude Opus 5.5 / 高）；构建负责人：未安排（本容器无 gradle）
+- 审查：主会话 Claude 或卡头另定；实现者不填审查通过
+- 基线：`integrate-20261014@032ced36`｜分支：`feat/radio-reset`（只推分支；不合线、不开 PR、不部署）
+- 源码提交：`2a58b3a0`（R1-1/2/3/6）、`125a8405`（R1-4）、`e460d4c3`（R1-5）、`ad43d592`（测试）
+- 部署：本卡不部署
+- 相关技术卡：已查，无
+- 不许碰（已遵守）：Registry ID、BE NBT 键、`radaraddon_radio_net` 结构、包字段与编号、主通道协议号（仍 375，251 包）、`DsJointTasks`（ACM owner）
+
+## 1 目标与玩家可见结果
+- 同网站点/标记很多时打开电台不再断线或乱数据。
+- 只有被呼叫的电台（或同一艘船上的站点）能回"收到/照办/回读/MTO"；轮盘"收到"不再替别人回。
+- 玩家刷呼叫不能挤掉 AI 进行中的联合任务；每人呼叫 1 秒冷却。
+- Milu"不破坏"支援：开火后取消退款时，免破坏窗口一起撤销。
+- 退出/换档后世界地图不再显示上个存档的网内标记；离开电台后地图标记按 15 分钟过期。
+
+## 2 已证事实
+见 PL-014 第 2 段 B1、S1–S4、B2–B5、P1、C1（文件:行 @032ced36）。
+
+## 3 实际改法
+| 步 | 文件 | 改动 |
+|---|---|---|
+| R1-1 | 新 `radionet/RadioNetView`；`network/RadioNetSyncPacket`；`RadioNetOps.send` | 同步唯一出口；每类 ≤64，超额按优先级（本站/最近站、看的人自己的标记/最新、涉及本台/最新呼叫）挑选并保持原序；编码 ≤64；解码读完全部声明条目、只留 64，声明 >4096 视为坏包 |
+| R1-2 | 新 `radionet/RadioNetRules`；`RadioNetOps.findCall/answerable/mark/markAt/patch/setIff/sanitizePhrases` | `canAnswer`：同网、非 AI 联合任务、本站=收件站或与收件站同船；callId=0 只找发给本台/同船站点的；`patch` 不改来源；准星标记来源固定对讲机；aff 0–3、fn 须在北约目录；预制语去重；改 IFF 进新网若代号重名则清空并提示 |
+| R1-3 | `RadioNetRules.evictIndex/tryCallSlot`；`RadioNetOps.call` | 满 64：先删最旧已收到玩家呼叫→最旧玩家呼叫→最旧已结束 AI 任务；进行中 AI 任务不删，全是则拒绝；每人 20 tick 冷却（登出清） |
+| R1-4 | 新 `radionet/MiluStrikeZones`；`MiluStrikeOps`、`MiluStrikeJob.zone` | 窗口归属任务；`cancel` 与 `onLogout` 两条退款路径先 `revoke(job)`；区语义不变（待 D2） |
+| R1-5 | `client/RadioNetClient.clear/pruneExpired/liveMarks`；`ClientDisconnectGuard`；`RadioNetMarksOverlay` | 退出清缓存（反射调用，不硬引）；地图按服务端 TTL 裁标记，允许 200 tick 时钟差 |
+| R1-6 | `TacticalRadioBlockEntity.publish`；`RadioNetOps.syncNearNet` | 发布改调 `RadioStationPublish.put`（删重复实现）；全维站点每次通知只拷贝一次 |
+协议/存档：**均未改**（线格式、op 编号、NBT 键、SavedData 键不变）。
+
+## 4 验收
+1. `python tools/ai/test_radio_r1.py` → `PASS radio_r1 37 assertions`；变异体 5 个（canAnswer 只判同网、驱逐不分任务、解码停在 64、revoke 空操作、patch 采用请求来源）与基线 `RadioNetSyncPacket`/`RadioNetOps` 均按预期失败；Milu 两条退款路径撤区为源码契约检查（`MiluStrikeOps` 本身未进替身编译）。
+2. 相关回归（本分支 vs 基线 worktree `032ced36`，同一 Linux JDK 替身脚本）：返回码完全一致。通过：`campaign_capture` 113、`contest_mlrs`、`iff_registry` 9、`rack_launch_seat`、`track_crush` 154/154、`airborne_iff` 12、`iff_intercept` 56。基线即失败（替身漂移/Windows 路径，非本卡引入）：`acm_r3_joint_tasks`、`campaign_aa_damage`、`cluster_sub_ops`、`ds_joint_ops`、`weapon_destruction_{backlog,commit,queue,rays,settle,wedge}`。
+3. 编译：本容器不能 gradle，**编译待验**（构建负责人跑 `compileJava --offline` 贴输出）。
+4. 游戏内（运行待验）：
+   - a 两人同网三台电台 A/B/C：A 呼叫 B；C 点"收到/回读/MTO"被拒（"不是发给本台的"）；B 或 B 同船火控可回。
+   - b 同网 ≥65 台电台或 ≥22 人各 3 标记：打开电台不掉线，自己的标记和本台都在列表里。
+   - c 64 条 AI 联合任务在跑时玩家呼叫被拒、AI 任务继续；连点呼叫提示"太快"。
+   - d Milu 选"不破坏"→地图开始打击→来袭前取消：退券，区内 TNT 正常掉块。
+   - e 进 A 存档看地图标记→退出进 B 存档：地图无 A 的标记；离开电台 15 分钟后标记消失。
+   - f 世界地图兵牌改型照常；激光指示器标记仍为"激光"。
+
+## 5 自检
+- [x] 已推送 `feat/radio-reset@ad43d592`
+- [ ] 编译通过（待构建负责人）
+- [x] 新测试 37 项 + 5 变异体 + 2 基线反例
+- [x] 回归与基线一致，无新增失败
+- [x] 未改协议/存档/注册 ID；无吞异常
+- [x] 只读服务端数据判权限（索引快照、存档），客户端字段只作请求
+
+## 6 结果
+见第 4 段。待用户拍板项 D1–D8 见 PL-014 第 7 段；R2 起的独立通道、R3 联合任务分表、R6 队友机支援见 PL-014 第 6 段。
+
+## 7 风险与未知
+- 收紧回复权限：原先在任意同网站点都能回别人的呼叫，现在只能收件站/同船站点回——属有意改动，实测确认手感。
+- 驱逐顺序变化：满 64 时不再无条件删最旧一条。
+- 地图标记客户端过期依赖客户端时钟与服务端同步（允许 200 tick 差）。
+
+## 8 审查结论（审查者填）

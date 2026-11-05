@@ -29,7 +29,8 @@
 - 履带 / Claude：[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)已合整合线，编译/实机待验。
 - GV 地面AI / Claude：GV-8–16c/[17](docs/ai/tasks/2026-11-04-gv17-move-fire.md)（含GV-10/11；16动AiCombatMass）已合整合线，实机待验。
 - 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机 BOOM-1/2/[3](docs/ai/tasks/2026-11-03-crane-hook.md)、[KD-1](docs/ai/tasks/2026-11-03-kinetic-drive.md)、[LIFT-1–3](docs/ai/tasks/2026-11-03-crane-lift.md)、城镇 CITY-6–[15](docs/ai/tasks/2026-11-03-city15-interiors-trees.md)+RD-7 已合整合线（ext13、event1），编译待验；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md)选A：RIG-0–6+P已合，编译/实机待验
-- 动共享文件前核对变化；不以旧职责表当实时锁。
+- RADIO-R1 / Claude：[卡](docs/ai/tasks/2026-11-05-radio-r1-reset.md) feat/radio-reset 未合，D1–8待拍板
+- 动共享文件前核对变化。
 
 ## 运行/发布基线
 - 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
@@ -38,7 +39,6 @@
 
 ## 共享文件
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
-任务卡写明 owner/基线/文件范围；文件交接不是互斥锁。
 
 ## 最近结果（最多 3 条）
 - 11-04 Claude：CITY-15–[23](docs/ai/tasks/2026-11-04-city22-airport-facilities.md)+RAIL-1/KD-1/GV-16–18/PERF-2b/ONX-1已合，待验
