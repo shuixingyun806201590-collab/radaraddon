@@ -132,3 +132,5 @@
 2. 脚下重轨不会挡：按 `PROBE = 0.45`、`FACE_INSET = 0.45`（`TelescopicBoomMath.java:19-29`）与 `frameBlocks` 只查样点所在格（`CraneRigProbe.java:96-121`）推算，沿 T 的前沿面样点 y 不出脚那一层，与第 7 段一致；实机 G1 看。
 3. 试合并：远端无 `integrate-*`，交付审查时做 `merge-tree`。
 4. 瞬间回原位覆盖到组装位置上新放的方块或站着的人：Create `addBlocksToWorld` 掉落被占格的方块，用户已接受；实机 G4 注意。
+
+代码合审：见 [docs/ai/reviews/2026-11-05-gantry-code-review-fable.md](../reviews/2026-11-05-gantry-code-review-fable.md)，结论 修后合（第 4 段 1–8 全部完成；须修：`test_crane_gantry.py:243-248` 新 ID 检查在整合线上失败 30/31，行走座提示 / 第 1 段"任意一面给红石"改为"正面以外"）。

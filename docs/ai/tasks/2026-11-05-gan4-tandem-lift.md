@@ -99,3 +99,5 @@
 7. VS2 实际物理步频（第 4 条按默认 60 Hz 写，未查 VS 源 / 整合包配置）。
 8. 同一 base 上两台小车各带一个 HOIST 行能否组装出来（`CraneRigLayout.java:168–198` 每个关节节点一个 part，看起来不限 HOIST 数；GAN-1/GAN-2 布局测试未在本次跑）。
 9. 第 4 段 G1–G4 实机：待整合卡；不同吊机抬同一条船时 `CraneLoadRegistry.contact` 按船只存一份（`CraneLoadRegistry.java:67–76`），后发布的吊机覆盖先发布的——本卡"明确不做"范围内，整合卡记为已知限制即可。
+
+代码合审：见 [docs/ai/reviews/2026-11-05-gantry-code-review-fable.md](../reviews/2026-11-05-gantry-code-review-fable.md)，结论 修后合（本卡第 4 段 1–2 完成，`test_crane_tandem` 6/6 含变异、无 `src/main` 改动；待修项不在本卡）。

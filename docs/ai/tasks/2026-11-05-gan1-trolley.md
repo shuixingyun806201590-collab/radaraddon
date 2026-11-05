@@ -140,3 +140,5 @@
 1. 实机：临时模型在 Create 结构渲染下的样子；两台小车同轴一起开的手感；小车吊着 VS 船横移时 `hangingShips` 忽略规则（BE :333 走 else 分支，逻辑上同伸缩）。
 2. 试合并：本会话仓库远端只有 `feat/crane-rig`，没有 `integrate-*` 可比，交付审查时再做 `merge-tree`。
 3. `BlockStateProperties.VERTICAL_DIRECTION` 在 1.20.1 存在（滴水石用；仓库 `client/lesson/LessonLaunch.java:342` 已引用），但与 `HORIZONTAL_FACING` 组合 8 态的方块状态 json 要执行者自己核。
+
+代码合审：见 [docs/ai/reviews/2026-11-05-gantry-code-review-fable.md](../reviews/2026-11-05-gantry-code-review-fable.md)，结论 修后合（本卡第 4 段 1–9 全部完成，无本卡代码问题；待修两处在 GAN-2 测试与文案）。
