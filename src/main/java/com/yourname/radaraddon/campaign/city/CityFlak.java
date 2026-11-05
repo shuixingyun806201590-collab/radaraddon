@@ -36,7 +36,7 @@ final class CityFlak {
             SHIELD = "minecraft:iron_trapdoor[facing=%s,half=bottom,open=true,powered=false,waterlogged=false]",
             SEAT = "minecraft:spruce_stairs[facing=%s,half=bottom,shape=straight,waterlogged=false]",
             BUSH = "minecraft:azalea", RACK = "minecraft:spruce_slab[type=bottom,waterlogged=false]";
-    static final String MOUNT = "createbigcannons:cannon_mount[assembly_powered=false,facing=%s,fire_powered=false,vertical_direction=up]",
+    static final String MOUNT = "createbigcannons:cannon_mount[assembly_powered=false,facing=%s,fire_powered=false,vertical_direction=down]",   // down: an upright mount (TK-013; up hangs it upside down)
             QF_BREECH = "createbigcannons:steel_quickfiring_breech[axis_along_first=false,facing=up]",
             CHAMBER = "createbigcannons:steel_cannon_chamber[facing=up]", BARREL = "createbigcannons:steel_cannon_barrel[facing=up]",
             AC_BREECH = "createbigcannons:steel_autocannon_breech[facing=up,handle=true]", AC_SPRING = "createbigcannons:steel_autocannon_recoil_spring[facing=up]",
