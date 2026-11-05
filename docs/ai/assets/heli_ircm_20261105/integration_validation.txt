@@ -78,3 +78,6 @@ Forge: wrapper distribution not cached; 14 local compile dependencies absent. Co
 
 python tools/ai/test_heli_ircm.py --against-base — expected exit 1
 FAIL heli ircm: heli_ircm_pod: texture missing or duplicated in the block atlas
+
+Source commit: 50742991f6500bb69de1022ca494cacb1ee7e0ff
+git merge-tree --write-tree origin/integrate-20261014 50742991: exit 0, no conflict. Integration head b7c1eed4 unchanged.
