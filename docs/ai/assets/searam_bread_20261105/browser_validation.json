@@ -8,12 +8,12 @@
     {
       "name": "searam_service",
       "meshes": 18,
-      "positions": 3756
+      "positions": 3768
     },
     {
       "name": "searam_bread",
       "meshes": 29,
-      "positions": 4284
+      "positions": 4296
     }
   ],
   "materials": [

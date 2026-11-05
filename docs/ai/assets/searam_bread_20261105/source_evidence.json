@@ -1278,6 +1278,17 @@
     512,
     256
   ],
+  "revision": "R2: smaller launcher enclosure, original Bread geometry retained",
+  "pod_shell_dimensions_blocks": [
+    1.36,
+    0.92,
+    1.43
+  ],
+  "previous_pod_shell_dimensions_blocks": [
+    1.6,
+    1.1,
+    1.83
+  ],
   "demo_only": {
     "yaw_degrees": [
       -30,

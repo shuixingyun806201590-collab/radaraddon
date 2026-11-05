@@ -24,7 +24,7 @@
         [
           -1.0,
           0.0,
-          -2.6759999999999997
+          -2.276
         ],
         [
           1.0,
@@ -32,7 +32,7 @@
           1.0
         ]
       ],
-      "glb_error_blocks": 1.4142135616287155e-07
+      "glb_error_blocks": 1.0000000028043132e-07
     },
     "searam_service": {
       "elements": 112,
@@ -41,7 +41,7 @@
         [
           -1.0,
           0.0,
-          -2.6759999999999997
+          -2.276
         ],
         [
           1.0,
@@ -49,23 +49,23 @@
           1.0
         ]
       ],
-      "glb_error_blocks": 1.4142135616287155e-07
+      "glb_error_blocks": 1.0000000028043132e-07
     }
   },
   "source_geometry_and_uv_retained": 14,
   "original_texels_unchanged": true,
   "motion": {
     "poses": 181,
-    "tower_longitudinal_envelope_gap_blocks": 0.234907,
+    "tower_longitudinal_envelope_gap_blocks": 0.262719,
     "adapter_minimum_aabb_overlap_blocks": 0.0,
     "coverage": "fixed base; yaw-only pedestal/sensors; whole launcher versus tower longitudinal separation; adapter AABB engagement; loop endpoints. No general swept collision or engineering simulation."
   },
   "animated_glb_errors": {
-    "0.41": 2.9999999973107094e-07,
-    "1.7": 7.874007872687251e-07,
-    "3.0": 1.7320508108236212e-07,
-    "4.65": 1.5556349185909067e-06,
-    "6.0": 1.4142135616287155e-07
+    "0.41": 2.999999998050858e-07,
+    "1.7": 6.7823299857757e-07,
+    "3.0": 1.414213560058623e-07,
+    "4.65": 1.3152946437373427e-06,
+    "6.0": 1.0000000028043132e-07
   },
   "rejected_mutations": {
     "edited_source_vertex": "changed original geometry/UV: bread_base_0",
@@ -75,24 +75,25 @@
   "blockbench_gui_tested": false,
   "minecraft_tested": false,
   "asset_sha256": {
-    "material_comparison.png": "64954e00dbc5588287730e1ac72af36d6a60ddfc1f28822dde8111dfbe4ca3f5",
-    "searam_bread.png": "e6226933f35b9cbb82175d7ed65a0100822684f81336f7bc08a8375b7205a684",
-    "tracking_demo.mp4": "10a5ca191431b38bd2e1fc1d5f3ea9fcb35e6e18b266bcc65716fa92856b57c5",
-    "grey_preview.png": "4a35575af3665487a5ca4f765fab0e4695d805da1b1808bd6d0619717a7aa83d",
-    "interactive_preview.png": "223220be83d69e2e077108b1f3c4fb27085c6294420f82f31cbe33f245474704",
-    "preview.png": "cef26cda48102e4296cd7a6f5cd84b4b210f84bd5e10ca7285f20bc41cb677dd",
+    "material_comparison.png": "5447a2c90d03f2e72b68614b828a66d57c964c81351d78bc6e75cfc51185ed2d",
+    "searam_bread.png": "7ba7fc3e66ff0f1c24fabfc27193c5051be0c3705b6060ed7f8cc87c4f9aff3c",
+    "tracking_demo.mp4": "e9d1746ed4d770f2fa0367ce57d6fc888b6eb9466d55fc1a5d549bcad3a3739c",
+    "grey_preview.png": "00b2a10bc967957d4828b4c28ee4688263aa6f249ea5020466aa97a5290471f2",
+    "interactive_preview.png": "0a9ddc62db539609c57b19715f375ff630d1991b2aa1e9c66ca8701400dc9009",
+    "revision_compare.png": "1165ca86337a38f675891608e86dd89a08303be6a65d45e51c0b92569b04f091",
+    "preview.png": "7d02471dafb78e0ffe3a524a037deeb179fb793ebb6676dac1376bc8b6ef382e",
     "searam_bread_glow.png": "81f9d5492e1dc54c6d7e92766399127701fd7fa2d6598be29d49b28f80e96aac",
-    "searam_service.glb": "c683fba3f80b7bbade578fb6a56f6ffb953d3bbe504a9165feeb93520e6731db",
-    "pitch_side.png": "f2070d09dc60e9f223c1425731b863959f65738b3cc60aab9c460dd3f1d11a88",
-    "bread_ciws_reference.glb": "123a3f5f7e159ff350a4db9cf2c44e67fd915d92e9601ffaf4f994a0a43c46f1",
-    "tracking_demo.gif": "abb681f3bac32a714beec6bd5a90036101871f7e9a6c0dc2cbabbbd436dd459f",
-    "service_front.png": "bb8a96bf5c4a9853a46af9d4e525ff066961797c991eb06c39a177d64beae67c",
-    "bread_ciws_reference.bbmodel": "c587e8fdfbd563298036100407e004e7999810fd60bb73d0849af67839e63db9",
-    "searam_service.bbmodel": "06aab8908cac0daf29ce9fce2c2a708b341fa3937315a9f8bd5c5cc16792c466",
-    "searam_bread.bbmodel": "4ad80959628102eab4a3337068168e41410f1f9f45863784f457213db342d3b7",
-    "preview_flat.png": "910b76996257bf9cf5ccd148e7b1c272070373dfbf942023ad45e060fa5c9a2c",
-    "searam_bread.glb": "94f55fb1a9023ea2ac610daca972145aca15652367d676c11bd195eeff87d71f",
-    "unlit_preview.png": "5b1da93a6523888875d778e2247342b75aab1513360904b85a77dfca48883e78",
-    "before_after.png": "f8f6d7598bd843362c7199218e7afc651de7a727ea2da1f3a3ae9c17f45f76d5"
+    "searam_service.glb": "48a70fc9fad07d97549be2210a78e0cc69acde5b7a81c949459889e7869b9112",
+    "pitch_side.png": "1219729fa2d537aec7eaf1b3bdb444aeb375a8c835f3b9ae2c74c1f46191777b",
+    "bread_ciws_reference.glb": "34064b86241304a7b9307e91c6a9faffc6025f603f0ae2a3eacec09593eabf92",
+    "tracking_demo.gif": "8a50350f05e7285998648fd8d7fd035de1286433132dbb33411c8a3a6eeb010d",
+    "service_front.png": "cea97956f4513bb667e2f29a3407d6f155def92aeeb2b8a84283ec8648af9b95",
+    "bread_ciws_reference.bbmodel": "10c47e73f784f5899326ba12b5a28a31e45437a04a138cf9ad446e5ae6f63961",
+    "searam_service.bbmodel": "d5101589e523c63df06a5f9e245ce9e246dd01c4b3787b6cdce670c13049cf61",
+    "searam_bread.bbmodel": "21750d25d07394bfaf489464dfd96ee90efaa8eac5b26373bb0a18b177c47d6f",
+    "preview_flat.png": "ecbffa5c0d39d4e6df6ab1b8f269e9712610705876b48ee8d4e78fcde6783878",
+    "searam_bread.glb": "e35334f3e18eb6f5faac8394543ca1a7720ff0e2296a6b942cc1f1ad1d97b62c",
+    "unlit_preview.png": "f3e9725a9f637b25e924cbbe7aa50faa48a9b65190f46222808a338f8bfac85a",
+    "before_after.png": "8b1eb6c0b59899253df71106d0adc6e42acdc113cd43481d284db519dc11e358"
   }
 }

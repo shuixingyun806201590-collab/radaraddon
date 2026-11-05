@@ -13,8 +13,10 @@ import mapbox_earcut
 import bread_source as bread
 
 OUT=ROOT/'docs/ai/assets/searam_bread_20261105'
-SIZE=512; PITCH=(0,24.5/16,0); FRONT=-2.65; BACK=-.82
-CELLS=[(x,PITCH[1]+y) for y,xs in [(.32,[-.525,-.175,.175,.525]),(0,[-.35,0,.35]),(-.32,[-.525,-.175,.175,.525])] for x in xs]
+SIZE=512; PITCH=(0,24.5/16,0); FRONT=-2.25; BACK=-.82
+# R2: reduce the added enclosure around the unchanged original front adapter.
+POD_WIDTH=1.36; POD_HEIGHT=.92; TUBE_OUTER=.126; TUBE_INNER=.099; CAP_APOTHEM=.089
+CELLS=[(x*.85,PITCH[1]+y*.84) for y,xs in [(.32,[-.525,-.175,.175,.525]),(0,[-.35,0,.35]),(-.32,[-.525,-.175,.175,.525])] for x in xs]
 LIGHT=['#7f8588','#9ba1a5','#bac0c3','#d1d5d6']
 DARK=['#202224','#292b2d','#36393c','#4b5053']
 REMOVED={'pitch_5',*(f'gun_{i}' for i in range(6))}
@@ -102,18 +104,18 @@ def ring(cx,cy,r,clockwise=False):
 def launcher(m,parent,inspection=False):
     pod=m.group('searam_launcher',parent,PITCH)
     # Compact package placed on the existing front adapter, not a second turret.
-    hx=.80;hy=.55;c=.10;cy=PITCH[1]
+    hx=POD_WIDTH/2;hy=POD_HEIGHT/2;c=.085;cy=PITCH[1]
     outer=[(-hx+c,cy-hy),(hx-c,cy-hy),(hx,cy-hy+c),(hx,cy+hy-c),(hx-c,cy+hy),(-hx+c,cy+hy),(-hx,cy+hy-c),(-hx,cy-hy+c)]
     inner=[(x*.95,cy+(y-cy)*.93) for x,y in outer]
     for k in range(8):
         j=(k+1)%8
         parts.prism(m,f'pod_skin_{k}',[outer[k],outer[j],inner[j],inner[k]],[FRONT+.024,BACK],2,pod,'shell')
-    plate(m,'eleven_aperture_front',outer,[ring(x,y,.148,True) for x,y in CELLS],FRONT-.025,FRONT+.024,pod,'frontplate')
+    plate(m,'eleven_aperture_front',outer,[ring(x,y,TUBE_OUTER,True) for x,y in CELLS],FRONT-.025,FRONT+.024,pod,'frontplate')
     # Rear end closes the tubes before the original front adapter begins.
     parts.prism(m,'pod_rear_bulkhead',inner,[BACK-.06,BACK],2,pod,'rear','shell')
     for i,(x,y) in enumerate(CELLS,1):
         tube=m.group(f'tube_{i:02d}',pod,(x,y,FRONT))
-        outside=ring(x,y,.148);inside=ring(x,y,.116)
+        outside=ring(x,y,TUBE_OUTER);inside=ring(x,y,TUBE_INNER)
         for k in range(8):
             j=(k+1)%8
             parts.prism(m,f'tube_{i:02d}_wall_{k}',[outside[k],outside[j],inside[j],inside[k]],
@@ -121,7 +123,7 @@ def launcher(m,parent,inspection=False):
         if not inspection:
             cap=m.group(f'cap_{i:02d}',tube,(x,y,FRONT+.045))
             # Removable sealed covers, not invented swinging doors.
-            parts.octagon(m,f'sealed_cap_{i:02d}',(x,y,FRONT+.045),.105,.025,'z',cap,'cap','cap')
+            parts.octagon(m,f'sealed_cap_{i:02d}',(x,y,FRONT+.045),CAP_APOTHEM,.025,'z',cap,'cap','cap')
     return pod
 
 def candidate(atlas,inspection=False):
@@ -166,6 +168,9 @@ def main():
                     removed_source_keys=sorted(REMOVED),cells=11,rows=[4,3,4],source_cube_count=21,retained_cube_count=14,
                     units_per_block=16,forward='-Z',new_geometry_coordinates='blocks in generator; BB x16',
                     source_texture_region=[0,0,256,256],new_texture_region=[256,0,512,256],
+                    revision='R2: smaller launcher enclosure, original Bread geometry retained',
+                    pod_shell_dimensions_blocks=[POD_WIDTH,POD_HEIGHT,round(BACK-FRONT,6)],
+                    previous_pod_shell_dimensions_blocks=[1.6,1.1,1.83],
                     demo_only=dict(yaw_degrees=[-30,30],pitch_degrees=[0,18],sensors_follow_yaw=True),
                     reference_urls=['https://www.rtx.com/raytheon/what-we-do/sea/searam-ship-defense-system'],
                     minecraft_tested=False,blockbench_gui_tested=False)
