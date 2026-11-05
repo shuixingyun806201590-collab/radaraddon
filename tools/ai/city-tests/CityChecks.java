@@ -305,6 +305,37 @@ public final class CityChecks {
         if (mainTrees >= 8) treeKinds.add(main);
         System.out.printf("  %s skyline: %s; landmarks %s; trees standing %s%n", n, plan.skyline, plan.houses.stream().filter(h -> h.type.matches("angled:(spire|lighthouse|windmill|watertower|gasworks).*")).map(h -> h.type.substring(7)).collect(java.util.stream.Collectors.toList()), trees);
         check(mainTrees >= 8, n + ": CITY-12 its streets planted with its own kind of tree (" + main + ": " + mainTrees + " trees, >= 8)");
+        // CITY-26 (in the game, user 11-05: a town tower with a slot down the whole of its wall, its floors open to the street): a
+        // tower's shaft closed - from its middle (under its finial), 2 to 20 over its floor, the air inside does not reach out of it
+        int towers = 0, open = 0;
+        for (CityPlan.House hh : plan.houses) {
+            if (!hh.type.startsWith("angled:spire.")) continue;
+            towers++;
+            int tx = Integer.MIN_VALUE, tz = 0;
+            for (int x = hh.rect[0]; x <= hh.rect[2]; x++)
+                for (int z = hh.rect[1]; z <= hh.rect[3]; z++)
+                    for (int y = hh.floor; y <= hh.floor + hh.height + 3; y++) if ("minecraft:lightning_rod[facing=up]".equals(plan.get(x, y, z))) { tx = x; tz = z; }
+            boolean out = tx == Integer.MIN_VALUE;
+            for (int y = hh.floor + 2; y <= hh.floor + 20 && !out; y++) {        // over the door, under the belfry
+                String b0 = plan.get(tx, y, tz);
+                if (b0 != null && !b0.equals(CityPlan.AIR)) continue;            // a floor
+                java.util.Set<Long> seen = new java.util.HashSet<>();
+                java.util.ArrayDeque<Long> q = new java.util.ArrayDeque<>();
+                q.add(CityPlan.cell(tx, tz)); seen.add(CityPlan.cell(tx, tz));
+                while (!q.isEmpty() && !out) {
+                    long c = q.poll();
+                    int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                    if (x < hh.rect[0] || z < hh.rect[1] || x > hh.rect[2] || z > hh.rect[3]) { out = true; break; }
+                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        String b = plan.get(x + d[0], y, z + d[1]);
+                        long m = CityPlan.cell(x + d[0], z + d[1]);
+                        if ((b == null || b.equals(CityPlan.AIR)) && seen.add(m)) q.add(m);
+                    }
+                }
+            }
+            if (out) { open++; System.out.printf("  %s open tower %s door %d,%d facing %d%n", n, hh.type, hh.doorX, hh.doorZ, hh.facing); }
+        }
+        check(open == 0, n + ": CITY-26 a town tower's shaft closed, no slot in its wall (" + open + " of " + towers + " open)");
         if (KIND.get(n).equals("market")) check(mill.size() >= 2, n + ": CITY-12 a market town's mills of 2 designs and more (" + mill + ")");
     }
 
@@ -406,7 +437,7 @@ public final class CityChecks {
         CityAirportChecks.gates(s, p, plan);        // CITY-21: a market town's airport, its runway clear
         CitySquareChecks.gates(s, p, plan);         // CITY-24: the capital's round square, its landmark, avenues
         CityFlakChecks.gates(s, p, plan);           // CITY-25: the capital's anti-aircraft positions
-        CityTerrainChecks.gates(s, p, plan);        // CITY-26: no cliffs in the town, the water's shore walled and railed
+        CityTerrainChecks.gates(s, s0, p, plan);    // CITY-26: no cliffs in the town, the water's shore walled and railed, no plants left in the air
         check(!plan.streets.isEmpty() && plan.houses.size() >= (n.equals("plain") ? 20 : 8), n + ": a town (streets " + plan.streets.size() + ", houses " + plan.houses.size() + ")");
         // CITY-4 density (integration review: "a one-street village, far from the Rotterdam prototype"): closed blocks, terraces
         if (n.equals("plain")) {
@@ -837,8 +868,8 @@ public final class CityChecks {
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
         if (System.getenv("CITY_ONLY") != null) { System.out.println("production (some scenes): checks=" + checks + " failed=" + failed); System.exit(failed == 0 ? 0 : 1); }
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS, CityParams.MUT_NO_STATION, CityParams.MUT_NO_NAVY_YARD, CityParams.MUT_BLEND_HAVEN, CityParams.MUT_SMALL_PORT, CityParams.MUT_NO_AIRPORT, CityParams.MUT_BARE_AIRPORT, CityParams.MUT_NO_BANKS, CityParams.MUT_NO_ETOILE, CityParams.MUT_NO_FLAK, CityParams.MUT_NO_GRADING, CityParams.MUT_OPEN_SHORES};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins", "no-station", "no-navy-yard", "blend-haven", "small-port", "no-airport", "bare-airport", "no-banks", "no-etoile", "no-flak", "no-grading", "open-shores"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS, CityParams.MUT_NO_STATION, CityParams.MUT_NO_NAVY_YARD, CityParams.MUT_BLEND_HAVEN, CityParams.MUT_SMALL_PORT, CityParams.MUT_NO_AIRPORT, CityParams.MUT_BARE_AIRPORT, CityParams.MUT_NO_BANKS, CityParams.MUT_NO_ETOILE, CityParams.MUT_NO_FLAK, CityParams.MUT_NO_GRADING, CityParams.MUT_OPEN_SHORES, CityParams.MUT_LEAVE_PLANTS};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins", "no-station", "no-navy-yard", "blend-haven", "small-port", "no-airport", "bare-airport", "no-banks", "no-etoile", "no-flak", "no-grading", "open-shores", "leave-plants"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

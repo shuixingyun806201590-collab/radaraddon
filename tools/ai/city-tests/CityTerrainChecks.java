@@ -65,12 +65,21 @@ final class CityTerrainChecks {
         return s.water(x, z) > s.ground(x, z) && !plan.ponds.contains(CityPlan.cell(x, z));
     }
 
-    /** {dry columns measured, drops >= 3, >= 10, the largest, faces >= 4 of open earth or ground, shore columns, open, under the water}. */
+    /** {dry columns measured, drops >= 3, >= 10, the largest, faces >= 4 of open earth or ground, shore columns, open, under the water, plants left}. */
     static int[] measure(CityChecks.Scene s, CityParams p, CityPlan plan, List<String> where) {
+        return measure(s, null, p, plan, where);
+    }
+
+    /**
+     * As above; with the ground as it lay ({@code s0}) also the columns graded (cut or filled) where the plan leaves a block of what
+     * grew there (from the lower of the two levels to 2 over the higher) as it was: grass and flowers in the air over a cut hilltop
+     * (user 11-05, in the game).
+     */
+    static int[] measure(CityChecks.Scene s, CityTerrain s0, CityParams p, CityPlan plan, List<String> where) {
         Set<Long> built = built(plan);
         int R = p.radius - 2, cx = plan.cx, cz = plan.cz;
         Map<Long, Integer> tops = new HashMap<>();
-        int[] m = new int[8];
+        int[] m = new int[9];
         for (int x = cx - R; x <= cx + R; x++)
             for (int z = cz - R; z <= cz + R; z++) {
                 if (Math.hypot(x - cx, z - cz) > R) continue;
@@ -78,6 +87,14 @@ final class CityTerrainChecks {
                 if (built.contains(c) || water(s, plan, x, z)) continue;
                 m[0]++;
                 int t = tops.computeIfAbsent(c, k -> top(s, plan, CityPlan.cellX(k), CityPlan.cellZ(k)));
+                if (s0 != null && plan.graded != null) {
+                    int g0 = s0.ground(x, z), l = plan.graded.at(x, z);
+                    if (l != Integer.MIN_VALUE && l != g0) {               // graded: cut or filled
+                        boolean left = false;
+                        for (int y = Math.min(l, g0) + 1; y <= Math.max(l, g0) + 2 && !left; y++) left = plan.get(x, y, z) == null;
+                        if (left) { m[8]++; if (where != null && m[8] <= 3) where.add("plants left at " + x + "," + z + " (ground " + g0 + " graded to " + l + ")"); }
+                    }
+                }
                 for (int[] d : new int[][]{{1, 0}, {0, 1}}) {
                     int qx = x + d[0], qz = z + d[1];
                     long q = CityPlan.cell(qx, qz);
@@ -110,13 +127,19 @@ final class CityTerrainChecks {
     }
 
     static void gates(CityChecks.Scene s, CityParams p, CityPlan plan) {
+        gates(s, null, p, plan);
+    }
+
+    /** {@code s0}: the ground as it lay (the plants on ground cut or filled are checked); null leaves that out. */
+    static void gates(CityChecks.Scene s, CityTerrain s0, CityParams p, CityPlan plan) {
         String n = s.name;
         List<String> where = new ArrayList<>();
-        int[] m = measure(s, p, plan, where);
-        System.out.printf("  %s ground: %d dry columns, drops >= 3: %d, >= 10: %d, largest %d, open faces >= 4: %d; shore %d columns, %d open, %d under the water%s%n",
-                n, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], where.isEmpty() ? "" : " (" + String.join("; ", where.subList(0, Math.min(4, where.size()))) + ")");
+        int[] m = measure(s, s0, p, plan, where);
+        System.out.printf("  %s ground: %d dry columns, drops >= 3: %d, >= 10: %d, largest %d, open faces >= 4: %d; shore %d columns, %d open, %d under the water; plants left %d%s%n",
+                n, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], where.isEmpty() ? "" : " (" + String.join("; ", where.subList(0, Math.min(4, where.size()))) + ")");
         CityChecks.check(m[3] <= 16 && m[2] * 1000 <= 3 * Math.max(1, m[0]), n + ": CITY-26 no cliffs in the town: drops between neighbouring columns 16 at most (" + m[3] + "), 10 and more in 0.3 % at most (" + m[2] + " of " + m[0] + ")");
         CityChecks.check(m[4] * 2000 <= Math.max(1, m[0]), n + ": CITY-26 a face of 4 and more is masonry, not open earth or the hill as it lay (" + m[4] + " open of " + m[0] + " columns, 0.05 % at most)");
         CityChecks.check(m[6] * 50 <= m[5] && m[7] == 0, n + ": CITY-26 the water's shore walled and railed or built on (" + m[6] + " of " + m[5] + " open, 2 % at most), none under the water (" + m[7] + ")");
+        if (s0 != null) CityChecks.check(m[8] == 0, n + ": CITY-26 nothing that grew on ground cut or filled is left in the air (" + m[8] + " columns)");
     }
 }

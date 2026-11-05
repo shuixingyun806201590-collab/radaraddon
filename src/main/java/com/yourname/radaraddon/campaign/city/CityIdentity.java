@@ -74,6 +74,15 @@ public final class CityIdentity {
         return k < 0 || p < 0 ? "" : TYPES_ZH[k] + " · " + PROVINCES_ZH[p];
     }
 
+    /**
+     * As above; the capital "首都 · 泽兰" whatever kind its ground gave it (in the game, user 11-05 "这个显示把首都说成集镇了": its
+     * kind, from its ground, still names it and picks its works).
+     */
+    public static String zh(String kind, String province, boolean capital) {
+        int p = java.util.Arrays.asList(PROVINCES).indexOf(province);
+        return capital && p >= 0 ? "首都 · " + PROVINCES_ZH[p] : zh(kind, province);
+    }
+
     private static final String[] HEADS = {"Ber", "Bro", "Del", "Gar", "Hel", "Kor", "Lin", "Mar", "Nor", "Ols", "Ros", "Schel", "Ste", "Vel", "Wes", "Zwa",
             "Ame", "Bree", "Dui", "Ede", "Ger", "Hoog", "Lee", "Mid", "Oos", "Rij", "Sloot", "Ter", "Vlie", "Wier", "Gaas", "Kat", "Lop", "Ny", "Sto", "Waal"};
     private static final String[] MIDS = {"", "", "", "en", "er", "ke", "in", "el", "e"};

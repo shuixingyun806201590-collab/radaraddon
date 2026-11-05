@@ -7,7 +7,9 @@ import java.util.*;
  * earth; on a hill doors high over the street with earth and grass steps under them), from the plan and the terrain only:
  * every one-block rise between two street cells has a slab on its lower side; no dry, unbuilt cell inside the town is left as a slot
  * between streets on opposite sides, or in a corner where streets of different levels meet (a deep hole or a high bank excepted); no earth shows in the face of a street or a lot standing two
- * or more over its neighbour; no door opens onto a drop of two or more.
+ * or more over its neighbour; no door opens onto a drop of two or more. CITY-26 (in the game, user 11-05, two streets meeting at
+ * different heights: "路面有一半是用不了的"): steps of two and more between neighbouring street cells in 1 of 300 street cells at most
+ * (a house's front path, a stoep, a quay's edge; streets meeting ramp to each other).
  */
 final class CityJoinChecks {
     static final int[][] D = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
@@ -34,7 +36,7 @@ final class CityJoinChecks {
 
     /** {rises without slab, pockets, earth faces, doors over a drop}, with a few examples. */
     static int[] measure(CityChecks.Scene s, CityParams p, CityPlan plan, List<String> where) {
-        int[] m = new int[4];
+        int[] m = new int[5];
         // the lots' floors by cell
         Map<Long, Integer> lotTop = new HashMap<>();
         for (CityPlan.House h : plan.houses) {
@@ -90,6 +92,18 @@ final class CityJoinChecks {
                 for (int y = low + 1; y < top; y++) if (earth(s, plan, x, y, z)) { m[2]++; if (where.size() < 18) where.add("earth face " + x + "," + y + "," + z); }
             }
         }
+        // CITY-26 (in the game, user 11-05: two streets meeting at different heights, a wall of masonry and steps across half the
+        // carriageway: "路面有一半是用不了的"): neighbouring street cells two and more apart
+        for (Map.Entry<Long, Integer> e : plan.street.entrySet()) {
+            int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey()), lev = e.getValue();
+            for (int[] d : new int[][]{{1, 0}, {0, 1}}) {
+                Integer nb = plan.street.get(CityPlan.cell(x + d[0], z + d[1]));
+                if (nb == null || Math.abs(nb - lev) < 2) continue;
+                if (plan.bridge.contains(e.getKey()) != plan.bridge.contains(CityPlan.cell(x + d[0], z + d[1]))) continue;   // a bridge's deck over a street under it
+                m[4]++;
+                if (where.size() < 30) where.add("street step " + Math.abs(nb - lev) + " at " + x + "," + z + (System.getProperty("city.why") != null ? " " + lev + "/" + nb + " kind " + plan.streetKind.get(e.getKey()) + "/" + plan.streetKind.get(CityPlan.cell(x + d[0], z + d[1])) + (plan.quay.contains(e.getKey()) ? " quay" : "") + (plan.harbour.contains(e.getKey()) ? " harbour" : "") + (plan.bridge.contains(e.getKey()) ? " bridge" : "") + " d" + d[0] + d[1] : ""));
+            }
+        }
         // doors onto a drop of two or more
         List<int[]> doors = new ArrayList<>();
         plan.forEach((x, y, z, id) -> { if (id.contains("_door[") && id.contains("half=lower") && !id.contains("trapdoor")) doors.add(new int[]{x, y, z}); });
@@ -116,10 +130,11 @@ final class CityJoinChecks {
         List<String> where = new ArrayList<>();
         int[] m = measure(s, p, plan, where);
         String n = s.name;
-        System.out.println("  " + n + " joins: rises without slab " + m[0] + ", pockets " + m[1] + " of " + plan.street.size() + " street cells, earth faces " + m[2] + ", doors over a drop " + m[3]);
+        System.out.println("  " + n + " joins: rises without slab " + m[0] + ", pockets " + m[1] + " of " + plan.street.size() + " street cells, earth faces " + m[2] + ", doors over a drop " + m[3] + ", street steps >= 2 " + m[4] + (m[4] > 0 ? " " + where.stream().filter(w -> w.startsWith("street step")).limit(System.getProperty("city.why") != null ? 30 : 4).collect(java.util.stream.Collectors.toList()) : ""));
         CityChecks.check(m[0] == 0, n + ": CITY-16 every one-block rise between streets has a slab (" + m[0] + " not" + (m[0] > 0 ? " " + where : "") + ")");
         CityChecks.check(m[1] <= plan.street.size() / 400, n + ": CITY-16 no pocket of earth between streets (" + m[1] + ", allowed " + plan.street.size() / 400 + ")");
         CityChecks.check(m[2] == 0, n + ": CITY-16 no earth in the face of a raised street or lot (" + m[2] + (m[2] > 0 ? " " + where : "") + ")");
         CityChecks.check(m[3] == 0, n + ": CITY-16 no door over a drop (" + m[3] + (m[3] > 0 ? " " + where : "") + ")");
+        CityChecks.check(m[4] * 300 <= plan.street.size(), n + ": CITY-26 streets meet in steps of one (with a slab): steps of two and more between neighbouring street cells " + m[4] + " (allowed " + plan.street.size() / 300 + ")");
     }
 }

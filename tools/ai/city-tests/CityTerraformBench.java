@@ -182,7 +182,7 @@ public class CityTerraformBench {
             CityAirportChecks.gates(here, p, plan);                // the airport's gates, its banks' among them
             CitySquareChecks.gates(here, p, plan);                 // CITY-24: the square and its landmark
             CityFlakChecks.gates(here, p, plan);                   // CITY-25: the anti-aircraft positions
-            CityTerrainChecks.gates(here, p, plan);                // CITY-26: no cliffs, the shores walled
+            CityTerrainChecks.gates(here, s, p, plan);             // CITY-26: no cliffs, the shores walled, no plants left in the air
             check(CityChecks.failed == before, s.name + ": the airport gates of the city checks");
             String banks = summary(plan);
             String stage = pick[7] == 1 ? (pick[6] == 1 ? "made near" : "made in a zone") : pick[6] == 1 ? "near" : "zone";

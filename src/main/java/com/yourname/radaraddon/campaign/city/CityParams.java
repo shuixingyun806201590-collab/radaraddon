@@ -83,7 +83,9 @@ public final class CityParams {
             /** CITY-26 (user 11-05 "我更希望你是把山平缓一点 然后在上面盖有坡度的街道"): the ground as it lies, not graded first. */
             MUT_NO_GRADING = 31,
             /** CITY-26 (user 11-05 "如果是湖泊的话也就是围起来加上栏杆罢了"): the shores of the town's water left as they lie. */
-            MUT_OPEN_SHORES = 32;
+            MUT_OPEN_SHORES = 32,
+            /** CITY-26 (user 11-05, in the game: "这里曾经是山顶 所以有些草和花还悬浮在空中"): ground cut or filled without its plants cleared. */
+            MUT_LEAVE_PLANTS = 33;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */

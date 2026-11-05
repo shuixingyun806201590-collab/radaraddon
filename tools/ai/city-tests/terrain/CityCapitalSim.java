@@ -204,7 +204,7 @@ public class CityCapitalSim {
             CityAirportChecks.gates(here, p, plan);
             CitySquareChecks.gates(here, p, plan);                   // CITY-24
             CityFlakChecks.gates(here, p, plan);                     // CITY-25
-            CityTerrainChecks.gates(here, p, plan);                // CITY-26: no cliffs, the shores walled
+            CityTerrainChecks.gates(here, hts, p, plan);           // CITY-26: no cliffs, the shores walled, no plants left in the air
             if (System.getProperty("sim.grid") != null) {           // debugging: tops (s: street level, l: lot, else the ground's top) over x0,z0,x1,z1
                 String[] gb = System.getProperty("sim.grid").split(",");
                 for (int qz = Integer.parseInt(gb[1]); qz <= Integer.parseInt(gb[3]); qz++) {

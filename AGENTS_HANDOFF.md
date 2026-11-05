@@ -38,7 +38,7 @@
 
 ## 最近结果（最多 3 条）
 - 11-05 [AGGR-1](docs/ai/tasks/2026-11-05-aggr1-campaign-fighter.md)已合
-- 11-05 CITY-16~25、[CITY-26](docs/ai/tasks/2026-11-05-city26-hills-rivers.md)整坡砌岸(v32)已合，实机待验
+- 11-05 CITY-16~25、[CITY-26](docs/ai/tasks/2026-11-05-city26-hills-rivers.md)整坡砌岸+实机修(v33)已合，实机待验
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。

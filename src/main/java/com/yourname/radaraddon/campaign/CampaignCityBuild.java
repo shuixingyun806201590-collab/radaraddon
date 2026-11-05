@@ -444,7 +444,7 @@ final class CampaignCityBuild {
             sb.append("区").append(z).append(' ').append(CampaignCityData.STATES[Math.min(cd.state[z], CampaignCityData.STATES.length - 1)]);
             if (cd.sited(z)) sb.append(" @").append(cd.x[z]).append(',').append(cd.z[z]);
             String[] who = cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT ? who(cd, z) : null;
-            if (who != null && !who[0].isEmpty()) sb.append(' ').append(who[0]).append('（').append(CityIdentity.zh(who[1], who[2])).append('）');
+            if (who != null && !who[0].isEmpty()) sb.append(' ').append(who[0]).append('（').append(CityIdentity.zh(who[1], who[2], cd.radius[z] >= CityParams.CAPITAL_SAVED)).append('）');
             CampaignCityWork w = WORK[z];
             boolean live = cd.state[z] == CampaignCityData.SITED || cd.state[z] == CampaignCityData.BUILDING;
             if (w != null && live) sb.append(' ').append(phases[Math.min(w.phase, phases.length - 1)]).append(w.plan != null ? " 房" + w.plan.houses.size() + " 块" + w.plan.size() : "");
