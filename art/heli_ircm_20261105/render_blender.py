@@ -9,7 +9,7 @@ args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 name=args[0] if args else 'heli_ircm'
 destination=args[1] if len(args)>1 else str(OUT/'render_hero.png')
 bpy.ops.wm.read_factory_settings(use_empty=True)
-for asset,offset in ([('heli_ircm',-.85),('heli_ircm_lateral',1.05)] if name=='pair' else [(name,0)]):
+for asset,offset in ([('heli_ircm',-1.05),('heli_ircm_lateral',1.05)] if name=='pair' else [(name,0)]):
     before=set(bpy.context.scene.objects)
     bpy.ops.import_scene.gltf(filepath=str(OUT/(asset+'.glb')))
     imported=set(bpy.context.scene.objects)-before
@@ -40,7 +40,7 @@ mat.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=1
 plane.data.materials.append(mat)
 bpy.ops.object.camera_add(location=target+Vector((-7.5,11,4)))
 cam=bpy.context.object;cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler()
-cam.data.type='ORTHO';cam.data.ortho_scale=4.25 if name=='pair' else 1.55 if 'lateral' in name else 2.8
+cam.data.type='ORTHO';cam.data.ortho_scale=4.65 if name=='pair' else 6.1 if name.endswith('_pair') else 3.4 if 'lateral' in name else 2.8
 
 bpy.context.scene.camera=cam
 def light(name,loc,power,size):

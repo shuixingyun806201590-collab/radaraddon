@@ -1,70 +1,79 @@
-# 两款直升机红外对抗吊舱
+# 两款直升机红外对抗吊舱 · 第三轮
 
-用户指定两种方向：原细长球头款面向下半球；俄式款面向侧向一圈，在顶部与底部留盲区。本轮交付两种原创 MC 美术模型、挂载示例、贴图、动作和实模预览，**未接入游戏干扰逻辑**。
+按用户本轮纠正，俄式款改为**安装在两侧机翼端部、像副油箱的长吊舱**；第一款改为**平直舱身、方形光电头与方窗**。上一轮短八面窗鼓方案已撤回，仅保留在 Git 历史 `5e3f343d`，不混入当前包。
 
 ![同尺度实模预览](comparison.png)
 
-| 类型 | 外形与动作 | 覆盖设计意图 |
+## 当前两型
+
+| 类型 | 外形与挂载 | 展示动作与覆盖意图 |
 |---|---|---|
-| 球头型 `heli_ircm` | 保留首版军绿细长壳、真实吊耳孔和独立灰色球头；头部可以转向正下方 | 下半球 |
-| 侧向窗带型 `heli_ircm_lateral` | 短粗八面窗带、灰绿上下护罩和短顶部挂点；窗带转动，护罩/挂点固定 | 水平周围一圈，上下留盲区 |
+| 方头下视型 `heli_ircm` | 1.92 格长，窄平直舱身、小倒角、方头方窗；双顶部吊耳 | 独立方位/俯仰，能朝正下方；下半球 |
+| 俄式翼尖长舱 `heli_ircm_lateral` | 约 2.62 格长，中央饱满、首尾收窄；外侧窗、内侧短连接座 | 固定外壳；每舱朝外侧、上下留盲区；两侧成对安装 |
 
-侧向款先采用上下护罩夹窗带的外观方案，待用户确认是否符合所指的 Mi-28 干扰器。参考的是俄式 Vitebsk 外观家族，不标成某一实物型号的精确复刻，也不将旧式 L166 和新式 Vitebsk 混为同一型号。
+第一款的旋转轴承保留必要的八角截面，主要轮廓已由球形改为方形。没有用材质遮住旧球体。第二款采用类似副油箱的八面长舱轮廓，不再保留圆柱灯塔、顶部吊耳或窗鼓旋转。
 
-## 文件
+![方头改前改后](shape_before_after.png)
 
-- `heli_ircm.bbmodel` / `.glb`：原球头型；`heli_ircm_mounted` 同名后缀文件为示意挂梁版。
-- `heli_ircm_lateral.bbmodel` / `.glb`：侧向款；`heli_ircm_lateral_mounted` 为示意挂梁版。
-- `heli_ircm.png`、`heli_ircm_lateral.png`：两张独立 256² 图集，各自已嵌入 BB/GLB。
-- `comparison.png` / `preview.png`：同一 Blender 场景、同尺度的两款实际 GLB；`comparison_scene.blend` 为该场景。
-- `multiview.png` / `lateral_multiview.png`：各自四视图；`mounted.png` / `lateral_mounted.png`：挂点示例。
-- `material_comparison.png` / `lateral_material_comparison.png`：普通光照、原色和灰模；`texture_sheet.png` / `lateral_texture_sheet.png` 为图集。
-- `head_sweep.mp4` / `.gif`、`lateral_head_sweep.mp4` / `.gif`：从各自 GLB 录制的 6 秒部件动作。
-- `coverage_comparison.png`：覆盖设计意图；`manifest.json` 保存可调整的示意角度。
-- `preview/index.html`：四模型、三材质、部件动作、拖动旋转和覆盖图开关。附 Three.js 与 MIT 许可证，不依赖 CDN。
-- `heli_ircm_pod.zip`：以上完整可编辑包；`validation.json` / `browser_validation.json` 是数据和浏览器检查记录。
+## 文件与查看
 
-从本目录运行 `python -m http.server 8000`，打开 `http://localhost:8000/preview/`。BB 为通用 mesh 工程，不能直接当 Minecraft 方块 JSON 使用。
+| 文件前缀 | 内容 |
+|---|---|
+| `heli_ircm` | 方头下视吊舱，BB/GLB |
+| `heli_ircm_mounted` | 同一吊舱与示意挂梁，BB/GLB |
+| `heli_ircm_lateral` | 左侧翼尖长舱，外窗朝 −X、接口朝 +X，BB/GLB |
+| `heli_ircm_lateral_right` | 右侧翼尖长舱，外窗朝 +X、接口朝 −X，BB/GLB |
+| `heli_ircm_lateral_mounted` | 左侧长舱与短机翼示意，BB/GLB |
+| `heli_ircm_lateral_pair` | 左右长舱与中性灰机翼示意，BB/GLB；不是完整直升机模型 |
 
-## 尺度、挂点与层级
+- 两张独立 256² 图集：`heli_ircm.png`、`heli_ircm_lateral.png`，已嵌入各自工程。
+- `comparison.png` / `preview.png` / `comparison_scene.blend`：同一 Blender 场景、同尺度实际 GLB。
+- `shape_before_after.png`：第一款旧圆头/新方头，同相机和尺度。
+- `wing_pair.png` / `wing_pair_webgl.png`：两侧挂载；`wing_pair_coverage.png`：左右各向外的覆盖示意。
+- 两型各有 `multiview`、`material_comparison`、`texture_sheet`、`mounted` 图；第二款文件加 `lateral_` 前缀。
+- `head_sweep.mp4` / `.gif`：第一款真实骨架转头；`lateral_orbit.mp4` / `.gif`：围绕第二款的**相机环绕**，装置本身固定。
+- `preview/index.html`：六工程、三材质、转头动作、覆盖开关与自动相机环绕。静态长舱禁用部件动画按钮。
+- `manifest.json` / `validation.json` / `browser_validation.json`：坐标/覆盖意图、几何导出检查、浏览器结果。
+- `heli_ircm_pod.zip`：完整可编辑包。Three.js 与 MIT 许可证随包，不依赖外部 CDN。
 
-原始 +Y 上、−Z 前；BB 16 单位/格，GLB 1 单位/格。没有负缩放。两型吊耳接口一致，孔沿 X，Z=±0.28、孔底/顶 Y=0.62/0.695；横销穿过真实开孔。示意挂梁不代表已适配全部现有游戏挂架。
+本目录运行 `python -m http.server 8000`，打开 `http://localhost:8000/preview/`。BB 为通用 mesh 工程，不是可直接放进 Minecraft 的方块 JSON。
 
-球头款主体长 1.92、宽 0.50 格；含头部/吊耳的静态包络 **宽 0.538 × 高 0.97054 × 长 1.92 格**。几何、UV、固定分组与首版 `c0345b1d` 保持一致，仅扩展展示动画。`pod_fixed` 固定舱身和吊耳，`head_yaw` 方位，`head_pitch` 俯仰；6 秒内方位 0→360°，俯仰 0→−90→0°，能朝正下方。
+## 坐标和连接
 
-侧向款静态包络 **宽 0.6652 × 高 0.825 × 长 0.80 格**。`lateral_fixed` 含上下罩、中心连接轴、挂点；`lateral_window_drum` 带窗鼓，下面八个 `window_station_*` 保持窗片贴合八面主体。窗鼓 6 秒转一周。上下罩通过中心轴相连，吊耳底脚落在短脊梁上，非悬浮拼件。动画只用于游戏美术展示，不是实物机构复原。
++Y 上、−Z 前；BB 16 单位/格，GLB 1 单位/格，无负缩放。方头款的吊耳孔位置与前版一致：Z=±0.28，孔底/顶 Y=0.62/0.695，孔轴 X；改变的是舱身和头部，不破坏吊耳接口。
 
-两型均以安静涂漆金属大面、局部接触暗部、有限像素高光表达；主面约 16 px/格，较浅面板和小窗约 32。没有随机斑点、照片材质或可见红色攻击射线。
+方头两轴：`head_yaw` 原点 (0,0.19,−0.52)，`head_pitch` 原点 (0,−0.105,−0.52)。六秒方位 0→360°、俯仰 0→−90→0°，固定壳体/吊耳不跟转。静态整体宽 0.538、高 0.970、长 1.92 格；运动包络见检查记录。
 
-## 覆盖图的含义
+翼尖款主体宽约 0.64、高 0.56、长 2.58 格；计入外窗、内侧接口和端窗后，单侧包络约 **宽 0.864 × 高 0.56 × 长 2.616 格**。左右模型只改变外窗/接口的左右方向，首尾方向保持一致。成对示意两舱中心 X=±1.8，连接座与短机翼端面接触；机翼是安装位置示意，不表示已适配现有直升机挂点或实现整机。
 
-![覆盖意图](coverage_comparison.png)
+主面从约 16 px/格规划，小窗/薄面板约 32；安静灰绿金属、暗端盖、局部接缝和像素高光，不加随机噪点，不给每个分面重复描亮框。
 
-- 球头款：全方位、仰角 −90° 到 0°。
-- 侧向款：全方位水平环带，暂用仰角 **−40° 到 +40°**，上下锥形区域为空。
-- 上述角度是本会话为表达用户意图选的**游戏示意参数**，可继续调整；不是从参考照片推算的真实覆盖指标。
-- 查看器中的 1.25 格半径只控制示意图大小，**不是游戏有效距离**。覆盖图独立于 GLB/BB，不烘焙进设备几何。
-- 尚未实现目标探测、干扰概率/距离、机身遮挡或游戏覆盖判定。机体安装后的遮挡应由后续逻辑和实机验证处理。
+## 覆盖意图（尚未实现功能）
 
-## 外观参考
+- 方头款：下半球，方位一周、仰角 −90～0°。
+- 单侧翼尖款：朝外的 180° 侧向区域，暂用仰角 −40～+40°，顶部与底部留空。左右两件组成侧向覆盖带；近处几何和机身遮挡尚未计算。
+- ±40°、单侧 180° 与图示半径 1.25 格均为本会话表达用户需求的**游戏示意参数**，不是现实性能、有效距离或已实现判定。
+- 覆盖网格仅在查看器中，未烘焙进 BB/GLB。尚未接入探测、干扰算法、距离、概率、机身遮挡、注册或部署。
 
-球头款沿用 [mini-MUSIC 公开页面](https://www.elbitsystems.com/air-space/airborne-self-protection/dircm-systems/mini-music) 中光电头与设备壳体的区分，并非精确复制。
+## 参考与本轮纠正
 
-俄式款参考 [Mi-28 / Vitebsk 外观介绍](https://theaviationist.com/2020/07/08/lets-talk-about-the-vitebsk-l370-the-russian-new-generation-directional-ir-countermeasure-dircm-system/) 和 [ARMY-2022 俄式干扰头近照](https://commons.wikimedia.org/wiki/File:Russian_DIRCM_jammer_head_at_ARMY-2022.jpg) 的金属上下盖、侧向光学罩轮廓。后者明确是在 **Mi-8** 上拍到的家族外观参考，不能写成 Mi-28 实物特写。另查看 Mi-28NM 标注图确认腹部装置位置；不据此复原内部器件或性能。
+第一款为原创通用光电吊舱，曾借鉴 [mini-MUSIC 公开外观](https://www.elbitsystems.com/air-space/airborne-self-protection/dircm-systems/mini-music) 的壳体/光电头分离，现在按用户要求方形化。
 
-照片未打入包中，几何与像素图由本会话制作。没有修改生产 `src/`、注册 ID、协议、干扰玩法或其他会话作品；未编译/部署游戏。
+第二款核对了 [Mi-28 翼尖装置照片](https://theaviationist.com/wp-content/uploads/2020/07/Vitebks_PresidentS_3.jpg)、[外观介绍](https://theaviationist.com/2020/07/08/lets-talk-about-the-vitebsk-l370-the-russian-new-generation-directional-ir-countermeasure-dircm-system/) 和 [UV-26M 翼尖舱近照所在图册（第 8 页）](https://ppt-online.org/665147)，提取长椭圆舱、首尾端盖与侧面设备区的轮廓。参考翼尖舱含传感器/热焰弹装置，不能称为腹部球形 DIRCM；本次将该外形用于用户指定的游戏红外对抗角色，侧窗为原创设计。
 
-## 验证和待验
+网络图片搜索曾将 Mi-35 照片描述成 Mi-28；实际打开后没有把它作为本轮翼尖舱依据。上一版 Mi-8 家族球头照片与本次翼尖长舱不匹配，已从当前清单撤下。照片不入包，纹理和几何原创。
 
-- 四套 BB/GLB 检查层级唯一性、有效 UV/面、独立嵌图与导出几何。球头单体 31 元素/548 三角形，挂梁版 38/632；侧向单体 34/616，挂梁版 41/700。
-- 各采样 121 姿态；固定壳/罩/挂点稳定、循环首尾一致。球头到横桥/侧臂包络最小间隔约 0.022/0.033 格；侧向窗鼓到上下罩各 0.016 格。检查中心轴连接、底脚落座和穿孔横销。**不是全网格扫掠或受力检查。**
-- 每模型 5 个时刻 BB 与独立 GLB 解码点云比较，共 20 次，最大误差 <0.000001 格；原球头几何与首版逐项相同，生产源码与基线一致。
-- Chromium 加载四模型；两款各三材质、播放/暂停/复位、覆盖开关；每款录制 91 帧。Blender 从实际 GLB 生成同尺度并排图。
-- **Blockbench GUI 往返、Minecraft 接入/机身遮挡/实机、用户视觉定稿、独立审查待验。**
+## 检查与待验
+
+- 六套 BB/GLB 通过有效面/UV、唯一层级、内嵌图集与独立 GLB 点云比较。
+- 第一款两工程各采样 121 姿态，固定舱身/挂点、循环、头与支架包络间隙通过；横桥最小约 0.0495、侧臂 0.033 格。每工程另取五时刻比较 BB/GLB，共十次，误差 <1e-6 格。
+- 四个翼尖工程无部件动画；检查左右手镜像点云、外窗朝外、接口朝内、机翼连接端面接触、成对模型与独立原件一致。不是全网格碰撞或受力验证。
+- Chromium 查看六工程，两型普通/原色/灰模，转头播放/暂停/复位；静态长舱的相机环绕；检查单侧和成对覆盖方向。Blender 导入实际两型 GLB 做并排图。
+- 生产 `src/` 未改，未编译/部署游戏 jar。**Blockbench GUI 往返、用户定稿、Minecraft 接入/实机和独立审查均待验。**
 
 ## 重建
 
-基线 `integrate-20261014@0ed15eb659c14dcc7d244876af31e40fe4d3685a`；分支 `art/heli-ircm-pod-20261105`。需要 Python numpy/Pillow、Blender、Node Playwright/Chromium、ffmpeg、Noto CJK 字体。先启动产物目录的本地 8779 静态服务器。
+仓库基线 `integrate-20261014@0ed15eb659c14dcc7d244876af31e40fe4d3685a`；本轮起点 `art/heli-ircm-pod-20261105@5e3f343d`。依赖 Python numpy/Pillow、Blender、Node Playwright/Chromium、ffmpeg 和 Noto CJK 字体；浏览器脚本需从产物目录启动 8779 本地静态服务器。
 
 ```sh
 python art/heli_ircm_20261105/make_model.py
@@ -74,5 +83,3 @@ blender -b -t 6 --python art/heli_ircm_20261105/render_blender.py -- pair /tmp/h
 node art/heli_ircm_20261105/check_preview.cjs
 python art/heli_ircm_20261105/package_art.py
 ```
-
-`preview_scene.blend` 为首版球头静态场景；新并排图请用 `comparison_scene.blend`，完整部件动画在 BB/GLB 内。通用几何/UV/导出工具复用仓库现有工具，没有复用近防炮几何。

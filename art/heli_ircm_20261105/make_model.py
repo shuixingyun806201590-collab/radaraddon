@@ -9,7 +9,7 @@ import build as shared
 import structure_parts as parts
 import rig_support as rig
 OUT=ROOT/'docs/ai/assets/heli_ircm_20261105';SIZE=256
-HEAD=(0,-.065,-.52);YAW=(0,.19,-.52)
+HEAD=(0,-.105,-.52);YAW=(0,.19,-.52)
 OLIVE=['#343e30','#4b5842','#67745a','#89947a']
 STEEL=['#20292d','#354247','#55646a','#849295']
 GLASS=['#241c27','#4a3044','#795266','#b6949c']
@@ -58,12 +58,12 @@ class ArtAtlas(shared.Atlas):
         return super().tile(style,w*density,h*density)
 
 def chamfer(hx,hy,cy):
-    c=min(hx,hy)*.29
+    c=min(hx,hy)*.12
     return [(-hx+c,cy-hy),(hx-c,cy-hy),(hx,cy-hy+c),(hx,cy+hy-c),
             (hx-c,cy+hy),(-hx+c,cy+hy),(-hx,cy+hy-c),(-hx,cy-hy+c)]
 
 def shell(m,parent):
-    levels=[(-.96,.12,.10),(-.75,.25,.18),(.56,.25,.18),(.88,.17,.13),(.96,.11,.09)]
+    levels=[(-.96,.22,.15),(-.82,.25,.18),(.60,.25,.18),(.83,.235,.165),(.96,.22,.15)]
     verts=[[x,y,z] for z,hx,hy in levels for x,y in chamfer(hx,hy,.36)]
     polys=[list(reversed(range(8))),list(range(32,40))]
     polys += [[j*8+k,j*8+(k+1)%8,(j+1)*8+(k+1)%8,(j+1)*8+k] for j in range(4) for k in range(8)]
@@ -100,17 +100,17 @@ def head(m,parent):
         m.box(f'yoke_arm_{s}',(a,HEAD[1]-.025,HEAD[2]-.052),(b,.147,HEAD[2]+.052),yaw,'head')
         parts.octagon(m,f'pitch_bearing_{s}',(s*.192,HEAD[1],HEAD[2]),.057,.054,'x',yaw,'rubber','steel')
     pitch=m.group('head_pitch',yaw,HEAD)
-    levels=[(-.172,.10),(-.12,.19),(.12,.19),(.172,.10)]
-    verts=[[x,HEAD[1]+r*math.cos(math.pi/8+k*math.pi/4),HEAD[2]+r*math.sin(math.pi/8+k*math.pi/4)] for x,r in levels for k in range(8)]
+    # Box-like optical head with shallow edge bevels, not a faceted sphere.
+    levels=[(-.70,.147,.11),(-.68,.172,.135),(-.37,.172,.135),(-.35,.147,.11)]
+    verts=[[x,y,z] for z,hx,hy in levels for x,y in chamfer(hx,hy,HEAD[1])]
     polys=[list(reversed(range(8))),list(range(24,32))]
     polys += [[j*8+k,j*8+(k+1)%8,(j+1)*8+(k+1)%8,(j+1)*8+k] for j in range(3) for k in range(8)]
     parts.mesh(m,'optic_head',verts,polys,pitch,'head')
-    outer=ring(0,HEAD[1],.115);inner=ring(0,HEAD[1],.083)
+    outer=chamfer(.115,.095,HEAD[1]);inner=chamfer(.086,.068,HEAD[1])
     for k in range(8):
         j=(k+1)%8
-        parts.prism(m,f'window_bezel_{k}',[outer[k],outer[j],inner[j],inner[k]],[-.745,-.675],2,pitch,'rubber','steel')
-    window=parts.octagon(m,'infrared_window',(0,HEAD[1],-.729),.075,.014,'z',pitch,'rubber','glass')
-    # Keep the optical highlight aligned to the face, not a diagonal gem pattern.
+        parts.prism(m,f'window_bezel_{k}',[outer[k],outer[j],inner[j],inner[k]],[-.733,-.697],2,pitch,'rubber','steel')
+    window=parts.prism(m,'infrared_window',chamfer(.082,.064,HEAD[1]),[-.727,-.713],2,pitch,'rubber','glass')
     for label in ['0','1']:
         f=window['faces'][label];ps=np.array([window['vertices'][key] for key in f['vertices']])
         u,v,U,V=m.atlas.tile('glass',np.ptp(ps[:,0]),np.ptp(ps[:,1]))
@@ -169,7 +169,7 @@ def main():
         references=['https://www.elbitsystems.com/air-space/airborne-self-protection/dircm-systems/mini-music'],
         minecraft_tested=False,blockbench_gui_tested=False),ensure_ascii=False,indent=2))
     print('Wrote 2 BB / GLB models, shared atlas and head animation',flush=True)
-    caption(shared.render(d,tex,[-1,.35,-1.4],(1450,900)),'直升机红外对抗吊舱','紧凑双吊耳 · 独立转动光电头 · 游戏美术样稿').save(OUT/'preview_flat.png')
+    caption(shared.render(d,tex,[-1,.35,-1.4],(1450,900)),'直升机红外对抗吊舱','平直舱身 · 方形光电头 · 下半球款').save(OUT/'preview_flat.png')
     bounds=np.array([[x,y,z] for x in [-.34,.34] for y in [-.30,.85] for z in [-1.02,1.02]])*16
     views=[([-1,.25,-1.3],'前侧'),([-1,0,0],'侧面'),([0,-1,.01],'底部'),([0,.15,1],'后部')]
     sheet=Image.new('RGB',(1800,1396),'#dce3e6')

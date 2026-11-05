@@ -6,7 +6,7 @@
     },
     {
       "name": "heli_ircm_lateral_mounted",
-      "meshes": 13
+      "meshes": 2
     },
     {
       "name": "heli_ircm",
@@ -14,7 +14,15 @@
     },
     {
       "name": "heli_ircm_lateral",
-      "meshes": 12
+      "meshes": 1
+    },
+    {
+      "name": "heli_ircm_lateral_right",
+      "meshes": 1
+    },
+    {
+      "name": "heli_ircm_lateral_pair",
+      "meshes": 5
     }
   ],
   "materials": [
@@ -22,25 +30,69 @@
     "unlit",
     "grey"
   ],
-  "play_pause_reset": true,
+  "head_play_pause_reset": true,
+  "static_pods_controls_disabled": true,
   "coverage": [
+    {
+      "name": "heli_ircm_lateral_pair",
+      "visible": true,
+      "sectors": 2,
+      "vertices": [
+        735,
+        735
+      ],
+      "limits": [
+        {
+          "minX": -1.25,
+          "maxX": 1.5308084995570108e-16,
+          "maxY": 0.8034844994544983,
+          "minY": -0.8034844994544983
+        },
+        {
+          "minX": 0,
+          "maxX": 1.25,
+          "maxY": 0.8034844994544983,
+          "minY": -0.8034844994544983
+        }
+      ],
+      "separateFromAsset": true
+    },
     {
       "name": "heli_ircm",
       "visible": true,
-      "vertices": 735,
-      "lowY": -1.25,
-      "highY": 0,
+      "sectors": 1,
+      "vertices": [
+        735
+      ],
+      "limits": [
+        {
+          "minX": -1.25,
+          "maxX": 1.25,
+          "maxY": 0,
+          "minY": -1.25
+        }
+      ],
       "separateFromAsset": true
     },
     {
       "name": "heli_ircm_lateral",
       "visible": true,
-      "vertices": 735,
-      "lowY": -0.8034844994544983,
-      "highY": 0.8034844994544983,
+      "sectors": 1,
+      "vertices": [
+        735
+      ],
+      "limits": [
+        {
+          "minX": -1.25,
+          "maxX": 1.5308084995570108e-16,
+          "maxY": 0.8034844994544983,
+          "minY": -0.8034844994544983
+        }
+      ],
       "separateFromAsset": true
     }
   ],
   "frames_per_variant": 91,
+  "wingtip_video": "camera orbit only",
   "errors": []
 }

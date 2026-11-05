@@ -5,7 +5,7 @@
 
 ## 当前任务与范围
 - HA-3/发布 / GPT：EW0.1.5.4@4bb421ac/A586CF24已覆盖海猴，旧包备份；构建/封存/CRC及BAL2/吊机/镜头检查过；[记录](docs/ai/deploy-log.md)，游戏待验、专服未同步。
-- 本会话：[红外对抗吊舱](docs/ai/tasks/2026-11-05-heli-ircm-pod.md)两型美术完成，未接游戏；重弹/节点/海拉姆旧交接见卡§4，待验。
+- 本会话：[红外对抗吊舱](docs/ai/tasks/2026-11-05-heli-ircm-pod.md)R3长舱/方头，未接游戏；重弹/节点/海拉姆旧交接见卡§4，待验。
 - 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。

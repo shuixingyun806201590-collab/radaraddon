@@ -7,7 +7,7 @@
       "bounds_blocks": [
         [
           -0.269,
-          -0.24053711117714452,
+          -0.24,
           -0.96
         ],
         [
@@ -19,15 +19,15 @@
       "static_glb_error_blocks": 0.0,
       "motion": {
         "poses": 121,
-        "head_to_bridge_vertical_gap_blocks": 0.022021,
+        "head_to_bridge_vertical_gap_blocks": 0.049544,
         "head_to_arm_lateral_gap_blocks": 0.033,
         "coverage": "fixed shell/mount; articulated head separated from bridge and arms by axis envelopes; pins inside eye apertures; loop endpoints. Not a general mesh collision or engineering solver."
       },
       "animated_glb_errors": {
-        "0.43": 1.4142135624137617e-07,
-        "1.7": 1.7320508076186836e-07,
+        "0.43": 1.0000000005838672e-07,
+        "1.7": 1.732050807258128e-07,
         "3.15": 1.4142135628062847e-07,
-        "4.72": 3.464101615237367e-07,
+        "4.72": 3.741657386770265e-07,
         "6.0": 0.0
       }
     },
@@ -38,7 +38,7 @@
       "bounds_blocks": [
         [
           -0.269,
-          -0.24053711117714452,
+          -0.24,
           -0.96
         ],
         [
@@ -50,123 +50,161 @@
       "static_glb_error_blocks": 0.0,
       "motion": {
         "poses": 121,
-        "head_to_bridge_vertical_gap_blocks": 0.022021,
+        "head_to_bridge_vertical_gap_blocks": 0.049544,
         "head_to_arm_lateral_gap_blocks": 0.033,
         "coverage": "fixed shell/mount; articulated head separated from bridge and arms by axis envelopes; pins inside eye apertures; loop endpoints. Not a general mesh collision or engineering solver."
       },
       "animated_glb_errors": {
-        "0.43": 1.4142135624137617e-07,
-        "1.7": 1.7320508076186836e-07,
+        "0.43": 1.0000000005838672e-07,
+        "1.7": 1.732050807258128e-07,
         "3.15": 1.4142135628062847e-07,
-        "4.72": 3.464101615237367e-07,
+        "4.72": 3.741657386770265e-07,
         "6.0": 0.0
       }
     },
     "heli_ircm_lateral": {
-      "elements": 34,
-      "groups": 12,
-      "triangles": 616,
+      "elements": 12,
+      "groups": 2,
+      "triangles": 320,
       "bounds_blocks": [
         [
-          -0.33259663170406323,
-          -0.095,
-          -0.39
+          -0.354,
+          -0.07999999999999996,
+          -1.3179999999999998
         ],
         [
-          0.33259663170406323,
-          0.73,
-          0.41
+          0.51,
+          0.4800000000000001,
+          1.2979999999999998
         ]
       ],
-      "static_glb_error_blocks": 1.0000000000287557e-07,
+      "static_glb_error_blocks": 1.0000000005838672e-07,
       "motion": {
-        "poses": 121,
-        "window_to_upper_cover_gap_blocks": 0.016,
-        "window_to_lower_cover_gap_blocks": 0.016,
-        "coverage": "Fixed covers, spindle and mounts; drum vertical envelope gaps; spindle and eye support contacts; loop. Not full mesh collision."
-      },
-      "animated_glb_errors": {
-        "0.43": 1.0000000000287557e-07,
-        "1.7": 1.0000000000287557e-07,
-        "3.15": 1.4142135624137617e-07,
-        "4.72": 1.4142135624137617e-07,
-        "6.0": 1.0000000000287557e-07
+        "articulation": "none; fixed exterior",
+        "outboard_windows": true,
+        "wing_interface_contact_checked": true
       }
     },
     "heli_ircm_lateral_mounted": {
-      "elements": 41,
-      "groups": 13,
-      "triangles": 700,
+      "elements": 13,
+      "groups": 2,
+      "triangles": 332,
       "bounds_blocks": [
         [
-          -0.33259663170406323,
-          -0.095,
-          -0.5
+          -0.354,
+          -0.07999999999999996,
+          -1.3179999999999998
         ],
         [
-          0.33259663170406323,
-          0.82,
-          0.5
+          1.34,
+          0.4800000000000001,
+          1.2979999999999998
         ]
       ],
-      "static_glb_error_blocks": 1.0000000000287557e-07,
+      "static_glb_error_blocks": 1.0000000005838672e-07,
       "motion": {
-        "poses": 121,
-        "window_to_upper_cover_gap_blocks": 0.016,
-        "window_to_lower_cover_gap_blocks": 0.016,
-        "coverage": "Fixed covers, spindle and mounts; drum vertical envelope gaps; spindle and eye support contacts; loop. Not full mesh collision."
-      },
-      "animated_glb_errors": {
-        "0.43": 1.0000000000287557e-07,
-        "1.7": 1.0000000000287557e-07,
-        "3.15": 1.4142135624137617e-07,
-        "4.72": 1.4142135624137617e-07,
-        "6.0": 1.0000000000287557e-07
+        "articulation": "none; fixed exterior",
+        "outboard_windows": true,
+        "wing_interface_contact_checked": true
+      }
+    },
+    "heli_ircm_lateral_right": {
+      "elements": 12,
+      "groups": 2,
+      "triangles": 320,
+      "bounds_blocks": [
+        [
+          -0.51,
+          -0.07999999999999996,
+          -1.3179999999999998
+        ],
+        [
+          0.354,
+          0.4800000000000001,
+          1.2979999999999998
+        ]
+      ],
+      "static_glb_error_blocks": 1.0000000005838672e-07,
+      "motion": {
+        "articulation": "none; fixed exterior",
+        "outboard_windows": true,
+        "wing_interface_contact_checked": true
+      }
+    },
+    "heli_ircm_lateral_pair": {
+      "elements": 27,
+      "groups": 5,
+      "triangles": 676,
+      "bounds_blocks": [
+        [
+          -2.154,
+          -0.07999999999999996,
+          -1.3179999999999998
+        ],
+        [
+          2.154,
+          0.4800000000000001,
+          1.2979999999999998
+        ]
+      ],
+      "static_glb_error_blocks": 1.0000000005838672e-07,
+      "motion": {
+        "articulation": "none; fixed exterior",
+        "outboard_windows": true,
+        "wing_interface_contact_checked": true
       }
     }
   },
   "blockbench_gui_tested": false,
   "minecraft_tested": false,
-  "ball_geometry_preserved": true,
+  "handed_geometry_error_blocks": 0.0,
+  "original_lug_geometry_preserved": true,
   "coverage_metadata_only": true,
   "production_unchanged": true,
   "sha256": {
-    "lateral_material_comparison.png": "dd4615749d8f6a9151fea4ee9e88e0e39e91302f7cb46da20a01b9555561f668",
-    "lateral_preview_flat.png": "a2dab0c0d184e3d6fb852daca463e3ce01158cbfc9d0bd3360d98c3aea11f0d1",
-    "comparison.png": "7f0c98729af4134dc434ff22c38d5cc5fb7dd70dea9b3bcc2e6814c7fc6965ab",
-    "material_comparison.png": "b37894cbe0d3ae27b1fded8999d09acead38cb62e58256e679569d4f55bd966b",
-    "multiview.png": "bf926e268ce5cb09b2ca461a623e909ea427c1e235d8357351169487e3111722",
-    "mounted.png": "1c2262fa557e068fbf7eaa7abc51b3c0b6ae3edaf311583a4d20065b2959e0c8",
-    "coverage_comparison.png": "a4e5cba7c7c0bdeb35779669b71d782973011e79ab028dbfb06a74ba4ce03246",
-    "lateral_texture_sheet.png": "493f9242c3aedbac12ec67284adb73a734fd514de014830485314b64505eef4e",
-    "grey_preview.png": "89ec6dbecf98945a7a314cbcfde72ee1ae1972111965f38901be3d372487527e",
-    "lateral_mounted.png": "58746cb7fdb4ed7e69b91502923b100c668aa07030115b798175e9a2eb3c81e5",
-    "preview.png": "30d4e61b8778399d9dfe40570267efce886677bf7c3e153c64269ec704a36f0b",
-    "heli_ircm_lateral_mounted.glb": "33173db06ede175a00058eb4e8bae2fbea3b4312922296a23dfee38be655eefe",
-    "texture_sheet.png": "ce6473e48af854de0a119ec83b176655ca636498c4e4a341821573bfb8dd320b",
-    "head_sweep.mp4": "dfd16b8b46b528978aec2e79644a16beb30cf65c830838c85dc3a7f41b8bffc5",
-    "lateral_coverage.png": "a378acac63880a9c3522edd31c6df427c454228ea4a0f7abdc8df23d8332ff25",
-    "lateral_lit_preview.png": "f6614e1549a42bdedf63ad9baae7c50377a4cd546bbe180ef6af351432b3457a",
-    "lateral_head_turned.png": "d8086d177c56bea675016edbeca8bd735f65679a616f148d3c642c06b46c3734",
-    "lateral_multiview.png": "242268f371a28492852262bacf4c93bf96f2a9b71b0d3c5b2b09d8fb768c4e22",
-    "heli_ircm_lateral.png": "faed5d8dae2a34c1dc890a4d5458f5de502925e6762a5d3c475f988454d99882",
-    "head_sweep.gif": "86a4544682f8159ce0eb9b56f7a17e7144e88d692478e06ec33bc39c98602655",
-    "heli_ircm_lateral_mounted.bbmodel": "b95515be5c83e15f71d18383326daf086c77d781f197fba4ee8c6e599d4437ad",
-    "head_turned.png": "0da60a2408ebec817bbe34f5de53c418174eefa9e71baf12be3a63630c608cfb",
-    "heli_ircm_mounted.glb": "353bc765cc86c5a585ace611516103f06e8e767d8198572b9edcc9a07e04e4f5",
-    "lateral_head_sweep.mp4": "4e80479e848762bae9833f494d6f2b1637ac83f1667138a0409b703da01f8302",
-    "lateral_head_sweep.gif": "130952c047bc5f42c39909a8c51ccf52e2a6f2ccce13a62854f076d02623977f",
-    "lateral_grey_preview.png": "99dd5fc333dcd27219a57fdf34df35d211002af2f22682a3f15645d17b0d0a2f",
-    "coverage.png": "99efd440de40de44c265ecc68784b56ee569eb09b1be207829af4aa6d90b636f",
-    "heli_ircm.bbmodel": "c16e769edc203df1ec7059e545e757fa57b1514d7873a0284a4974dd83b5c94d",
-    "heli_ircm_lateral.bbmodel": "3a760c03c9df53cdf499a75e378c5e6377e2d34e9db73c718fa011b80900d6af",
-    "preview_flat.png": "e183d288d2a8866b5a192c784b2709e701f66273f7d8a2d8cf7e498c1f575338",
-    "lateral_unlit_preview.png": "7ec0d74acf4628bd46bc1eff2cea13dc1802f0ef2972e1e64bd35601da11eece",
-    "lit_preview.png": "1680a6dfba7c5e68ecc172c414a8fa97a130695d3342445c0aafb934a378fde1",
-    "unlit_preview.png": "b337bad30a9ef7675096853bcb5955e9986b93a67d01555a0f906728f0254aa9",
-    "heli_ircm.glb": "69c209cf7041bc06e1b12ef961ac4f038de6a61d8398eaccbd097d64e688fa35",
-    "heli_ircm_lateral.glb": "f9448275b5471963aa911abd2227f58088b160f6593eeecf120d3f9e9cd5e0d3",
-    "heli_ircm.png": "276dee9d552d30e9ac8333017a2bd2e4055aada2fdd90ba472c1da50da1cb997",
-    "heli_ircm_mounted.bbmodel": "0915f31fe8b224c26d2b0c67cc1d94ecc86ada1d45a9bb9d94af0fc594b1ed26"
+    "lateral_material_comparison.png": "2cec3df2e22edd5cbb86dc6cdf25ad3c6f66231fe966a91df3fe40a58f86a43e",
+    "lateral_preview_flat.png": "f351f03f477b4f4143d718a167bbc298a2a6f5cce6857abd1c633a017d4e5184",
+    "wing_pair_coverage.png": "ff4ce4a6c146a97b51b5bd1a097692b10ff98e43432a5e54166812e8ff0a41e6",
+    "comparison.png": "03dc528c6a1e6a4b805c69c1ae1a16fa171188d8048c3c8f9a76b6dd08a5faf9",
+    "material_comparison.png": "9cb8f78c42cad8d06238f331384864972045871bd8bd9e1b66336ebc9df0a808",
+    "heli_ircm_lateral_right.glb": "a34300fe2bff9b3e777e16fbb825fddf294ccd572b411dd0bb8e2d4cf24c3e96",
+    "heli_ircm_lateral_right.bbmodel": "1d0b7fd73f6c8c894c7341cb73595eb3666404402bb0ec9087892762d510384e",
+    "heli_ircm_lateral_pair.glb": "6f5724f1a086e5714c57a4ffe07e332037ea98d5c9388a26693f4af6fb6bf07b",
+    "wing_pair_webgl.png": "11028e2c6bf0a14571049ac675a1a6654adb2ad24d1923a3db29981a5399e931",
+    "lateral_orbit.gif": "c6f8daf87c013a54ee6c328347b3ecc0c14025dd36c525d9c9721d82a47fd345",
+    "multiview.png": "7f474a64ce1a2769335c99fb040c527d2c396cac5d8a865745a1fbad72430674",
+    "mounted.png": "378ff3e21d4a7aeeb353fa15c10e8552595ffb9dd4fab3a61d4fb55b1f220dfe",
+    "coverage_comparison.png": "0b4cee982ca42e8c6c2950328a0ceaef24814540c6f6a15356ce204b80971e6b",
+    "lateral_texture_sheet.png": "86526a17e8babdf90dd084e59f63ce8ece116434334b5da833ac1d52fba87d61",
+    "grey_preview.png": "19d0b312f0acdea79b7b3c5c280515f926a7ffaeee98362f4e5f9d48be73a707",
+    "lateral_mounted.png": "17f206b32f42d1363d75c865203ed4ed76a5386048278c87b4681d47f6b64de0",
+    "preview.png": "9b82a6549a1f9298c127a134b7d4c3b78c713c595cd87238e107d2e5675c43a3",
+    "heli_ircm_lateral_mounted.glb": "e2cc6974cbdb065c89405c7433194311f85ae549fc6368cbcc88d92b23523e69",
+    "texture_sheet.png": "e46ebb2f1eb56eedd76aa5577dddada0e0b46cf0bc981232c23a8b590376d139",
+    "head_sweep.mp4": "4a928bdba2c3d3bb7a3f1c6cb5dfddbe6199a29e4f65011f716485c1f2806ad8",
+    "lateral_coverage.png": "e127f7b84f46f90f205f5c1bc78b3b3acfd7519c3e07e8cee3a390906f883a71",
+    "lateral_lit_preview.png": "f9f775eacb3623e1d9bd5bd7413a62499dd85943bb73641ffeb3c3d40d459bf8",
+    "lateral_multiview.png": "4b6d1364ddf1cef94c8fb3ee4a8bc06659d29dc3b32567ace31280c0c5a05b60",
+    "heli_ircm_lateral.png": "3ca9c3154c0ba749b43662926cd9df4e6d967cc6ac940f7e2f8e8ed8d5eb0ce7",
+    "head_sweep.gif": "ef7d9461c60ef7a92df10d50dbfa00d2d77a09a7e12a1055f0da736ae3e46bd7",
+    "shape_before_after.png": "05e7a6fac9ffa17510407c2dc9d2cc5d51656e38f65d617f0f11c364a2292436",
+    "heli_ircm_lateral_mounted.bbmodel": "3292544c1fce773fbe51bffaf8894cd0e2984601566132d4ec3b2b427e831e17",
+    "head_turned.png": "e5949d800dfba83d665705033471c48f0ff3fbb0c3a06d399985ac492e476ce3",
+    "heli_ircm_mounted.glb": "f509bffc0223773ba64329d6b4954985c2e4700b7afdc74a9e152d3da1c38f45",
+    "wing_pair.png": "092cf73d0fae19561b9b04391317932ce247b76c8d400515bf940831449f7883",
+    "lateral_grey_preview.png": "3fedcd4fb6d323abe2130fb2eee3e559133a925b3d95aed1a69826492a79e41f",
+    "coverage.png": "d810063dae89297c2ec0a371cdad800496eb15e7cf26e44743c3756da8cbce10",
+    "heli_ircm.bbmodel": "a25216046fd2a262d8c343a451ed1be9ae73739e06e84a0202c0c4c5219ed39b",
+    "heli_ircm_lateral.bbmodel": "f5eb4731e0ba076f7c1a4ea4419c898ce4db21510f622cebca669f5bdda1c2bc",
+    "preview_flat.png": "1a49bdf6d8c9e96ff0d18874ed0af6573fc96fbe3d95c25cd84833f13e3ba1e2",
+    "lateral_unlit_preview.png": "cd1cd258b9bc2ed08bacf9de8ca89cd7512c0f18e885cdd415fc0e72e7996f56",
+    "lit_preview.png": "f66fa7391f229f278bf6e75193abd3b799a402e0888466c5ead7fb06c15585bc",
+    "unlit_preview.png": "fd75e7d769189c29dc651ac1ded50d7d12b73db5f350728b9d49709989092a8b",
+    "heli_ircm.glb": "4c9b30e4d35af76efab04dd879bc1850358093d9d4c144d93149467dca9db472",
+    "heli_ircm_lateral.glb": "14c69fc2da713adfa786b7f22c80d9fa8e653631e23e2c2e2b807b687e82adb5",
+    "heli_ircm.png": "d0323f99c9c9d735f0337090661091e01b9998133ac5069e35c81066a6a18d13",
+    "heli_ircm_mounted.bbmodel": "ae07f093e9f73b3cc5bf0d1688eadc83af7def078410b79d400387801d709517",
+    "heli_ircm_lateral_pair.bbmodel": "44e676246ce740bd6f2dcadb315f983ebdf634d02a7aeb99e0a4e394486e6b9c",
+    "lateral_orbit.mp4": "c6be4aa0c3c2d266183bb38afbf267d195946bd9392b684dde4e8e64e64ca098"
   }
 }
