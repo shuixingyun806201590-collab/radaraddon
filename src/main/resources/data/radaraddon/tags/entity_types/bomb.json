@@ -64,6 +64,18 @@
     {
       "id": "radaraddon:kg110_bomb_compact",
       "required": false
+    },
+    {
+      "id": "radaraddon:kg240_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg540_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:kg870_bomb",
+      "required": false
     }
   ]
 }

@@ -1,0 +1,4 @@
+newmtl kg870_bomb
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/kg870_bomb

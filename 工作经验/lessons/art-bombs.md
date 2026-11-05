@@ -1,6 +1,6 @@
 # 原创航弹/挂架接入（ART-INT-1，11-04）
 
-- 卡：[ART-INT-1](../../docs/ai/tasks/2026-11-04-art-int1.md)。状态：离线测试过，编译/实机待验。
+- 卡：[ART-INT-1](../../docs/ai/tasks/2026-11-04-art-int1.md)；重弹 240/540/870 见[续篇](art-bombs-heavy.md)。状态：离线测试过，编译/实机待验。
 - 外观换皮、行为复用：新弹实体继承现有 bread 实体（`KgBombtansheEntity extends BombtansheEntity`），爆炸/阻力/安全引信全走原路径；`TaovHeBlast.bombHe` 按**类名子串**判档，新类名必须保留 `bombtanshe`，且不能含 `cluster/medium/little/jdam/highresistance`。
 - `MunitionTypes.CATALOG` 按**精确类**匹配：子类不会进逻辑弹运行时（与燃烧/集束/PBK 一样）；要进须先跑 EW-10。
 - 挂架种类只在 `LaserPodRackScan.classify` 一处判；子类挂架要排在父类之前（满挂架 23 先于空挂架 2）。无 BE 的方块自动走 paletted 扫描；有 BE 的走 chunk BE。
