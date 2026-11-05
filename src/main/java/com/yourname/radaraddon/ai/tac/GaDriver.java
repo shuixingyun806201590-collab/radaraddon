@@ -290,7 +290,8 @@ public final class GaDriver {
 	static void enrol(ServerLevel l, String world) {
 		for (Object ship : VS2ReflectionHelper.getAllShips(l)) {
 			long sid = VS2ReflectionHelper.getShipId(ship);
-			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l) || ADOPTED.contains(sid) || SUPPORT.contains(sid)) continue;
+			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l) || ADOPTED.contains(sid)) continue;
+			if (SUPPORT.contains(sid)) continue; // PL-014 R6: player support hulls are flown by GaDriver.support only
 			boolean have = PILOTS.containsKey(sid);
 			boolean want = GaRoster.named(sid) || GaRoster.listed(AiInfoName.of(ship));
 			if (want && !have && !SPENT.contains(sid) && refusal(l, ship, sid) == null) {
