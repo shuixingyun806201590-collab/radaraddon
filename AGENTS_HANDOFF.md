@@ -24,7 +24,7 @@
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
 - Claude已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)；GV-8–[18](docs/ai/tasks/2026-11-04-gv18-aggression.md)。
-- 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机 BOOM-1/2/[3](docs/ai/tasks/2026-11-03-crane-hook.md)、[KD-1](docs/ai/tasks/2026-11-03-kinetic-drive.md)、[LIFT-1–3](docs/ai/tasks/2026-11-03-crane-lift.md)、城镇 CITY-6–[15](docs/ai/tasks/2026-11-03-city15-interiors-trees.md)+RD-7 已合整合线（ext13、event1），编译待验；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md)选A：RIG-0–6+P已合，编译/实机待验
+- 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机 BOOM-1/2/[3](docs/ai/tasks/2026-11-03-crane-hook.md)、[KD-1](docs/ai/tasks/2026-11-03-kinetic-drive.md)、[LIFT-1–3](docs/ai/tasks/2026-11-03-crane-lift.md)、城镇 CITY-6–[15](docs/ai/tasks/2026-11-03-city15-interiors-trees.md)+RD-7 已合整合线（ext13、event1），编译待验；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md)选A：RIG-0–9+P已合，编译/实机待验
 - RADIO/Claude：R6-6~8、RW1~3、[BP-1](docs/ai/tasks/2026-11-05-bp1-backpack-radio.md)已合(radionet4)
 - 先核对共享变更。
 
