@@ -151,7 +151,9 @@ def pins():
           f"only FighterAirPilot uses CampaignFighterPress ({users})")
     for head in ("private void applyBvrEnvelope(double range, long myId)", "private void applyFox2Envelope(double range, long myId)",
                  "private void applyShipPass(double range)", "private void applyGraphFire(", "private boolean fireBvrFar(",
-                 "private boolean fireFox2(", "private boolean launch(ServerLevel sl, BlockPos worldPosition, boolean close, boolean fox2)",
+                 "private boolean fireFox2(",
+                 # launch() left out: GPT special-bombs-ir (11-05) made FOX-2 wait for a real thermal capture in launchLegacy;
+                 # the press still goes through launch() (contract below), its body is no longer this card's to pin.
                  "private void tickFox2(", "private void steerDefendLine(", "private void gunToward(", "public void save(CompoundTag tag)",
                  "public void load(CompoundTag tag)", "private boolean tickAcm(", "private boolean acmEligible("):
         b0, b1 = body(base, head), body(pilot, head)
