@@ -39,7 +39,7 @@
 
 ## 最近结果（最多 3 条）
 - 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)履带已合待验
-- 11-05 Claude：CITY-16~30(v37)、[31](docs/ai/tasks/2026-11-05-city31-auto-towns.md)城镇自动刷出，feat/city7-rotterdam-facades 已推，离线过实机待验；修了两处构建会失败的老错；下步RD-10路改地形、RAIL-2
+- 11-05 Claude：CITY-16~31(v37)城镇自动刷出、RD-10路改地形、[RAIL-2](docs/ai/tasks/2026-11-05-rail2-intertown-lines.md)城际铁路（`rails`默认0；站台轨道不再被锁），feat/city7-rotterdam-facades 已推，离线过实机待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

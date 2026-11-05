@@ -56,7 +56,7 @@ STUB.update({
 'net.minecraft.world.level.block.VineBlock':'''public class VineBlock extends Block{public VineBlock(String id){super(id);}}''',
 'net.minecraft.world.level.block.MultifaceBlock':'''public class MultifaceBlock extends Block{public MultifaceBlock(String id){super(id);}}''',
 'net.minecraft.world.level.block.SnowLayerBlock':'''public class SnowLayerBlock extends Block{public SnowLayerBlock(String id){super(id);}}''',
-'net.minecraft.resources.ResourceLocation':'''public record ResourceLocation(String path){public String getPath(){return path;}}''',
+'net.minecraft.resources.ResourceLocation':'''public record ResourceLocation(String path){public String getPath(){return path;}@Override public String toString(){return path;}}''',   # toString as the real one: "namespace:path"
 'net.minecraft.core.registries.BuiltInRegistries':'''public class BuiltInRegistries{public static final Reg BLOCK=new Reg();public static class Reg{public net.minecraft.resources.ResourceLocation getKey(net.minecraft.world.level.block.Block b){return new net.minecraft.resources.ResourceLocation(b.id);}}}''',
 'net.minecraft.network.chat.Component':'''public record Component(String text){public static Component literal(String s){return new Component(s);}}''',
 'net.minecraft.world.level.block.entity.SignText':'''public class SignText{public SignText setMessage(int line,net.minecraft.network.chat.Component c){return this;}}''',

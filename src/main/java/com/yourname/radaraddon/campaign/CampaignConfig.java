@@ -67,7 +67,9 @@ public final class CampaignConfig {
         // CITY-2/3（PL-009，用户 11-02 定默认关）：cities=1 每个控制区选一处城址并接入路网（施工见 CITY-3）。
         Map.entry("cities",0d),Map.entry("city_blocks_tick",128d),
         // CITY-31（用户 11-05"开始做自动刷出了"）：玩家走进控制区，附近自动选址建城；每区最多 towns_per_zone 座（1–6）。
-        Map.entry("towns_per_zone",6d));
+        Map.entry("towns_per_zone",6d),
+        // RAIL-2（用户 11-05"还要包括对路和铁路的升级"）：rails=1 建成的城之间自动修铁路（城镇也要开）；rail_blocks_tick = 每 tick 最多放的方块数。
+        Map.entry("rails",0d),Map.entry("rail_blocks_tick",96d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
@@ -90,6 +92,8 @@ public final class CampaignConfig {
     static final int CFG_VER=2;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
     static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
+    /** 开关（0 关 1 开）：0 是合法值（RAIL-2 发现 cities / ground_ai 设不回 0）。 */
+    static final java.util.Set<String> SWITCHES=java.util.Set.of("cities","rails","ground_ai");
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
@@ -97,12 +101,12 @@ public final class CampaignConfig {
         if(key.equals("pm_fuze"))return value>=1&&value<=16;
         if(key.equals("pm_evade"))return value>=.1&&value<=2;
         boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell|roads")||key.equals("pm_feel");
-        if(value==0&&!weight&&!key.equals("reserve")&&!key.equals("strike_restock")&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
+        if(value==0&&!weight&&!SWITCHES.contains(key)&&!key.equals("reserve")&&!key.equals("strike_restock")&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
         if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap")||key.equals("capture_bombers")||key.equals("shell_limit")||key.equals("shell_period"))&&value!=Math.floor(value))return false;
         if(key.equals("pm_feel")&&value>1)return false;
         if(key.equals("shell")&&value>1||key.equals("shell_limit")&&value>24||key.equals("shell_period")&&value>20)return false;
         if(key.equals("towns_per_zone")&&(value<1||value>6||value!=Math.floor(value)))return false;
-        if((key.equals("roads")||key.equals("cities"))&&value>1||key.equals("city_blocks_tick")&&(value>4000||value!=Math.floor(value))||key.equals("road_blocks_tick")&&(value>4000||value!=Math.floor(value)))return false;
+        if((key.equals("roads")||SWITCHES.contains(key))&&value>1||key.equals("rail_blocks_tick")&&(value>4000||value!=Math.floor(value))||key.equals("city_blocks_tick")&&(value>4000||value!=Math.floor(value))||key.equals("road_blocks_tick")&&(value>4000||value!=Math.floor(value)))return false;
         if(key.equals("capture_penalty")&&value>1||key.equals("capture_bombers")&&value>8)return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.endsWith("_cap")&&value>8);
     }

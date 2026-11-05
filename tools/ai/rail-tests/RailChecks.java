@@ -83,10 +83,12 @@ final class RailChecks {
      * RAIL-2 (user 11-05 "还要包括对路和铁路的升级 ... 主动修改地形"): station to station across country - a ridge, a deep valley, a river,
      * a road alongside - from station A's outer end into station B's (RailPlanner.link). {@code turn}: B's station lies across the
      * line's way (its axis north-south), the line comes round into it. One track from A's buffer stop to B's, B's last stretch on its
-     * axis at its level, and RAIL-1's gates over the whole line.
+     * axis at its level, and RAIL-1's gates over the whole line. {@code grid} (part B, as the game plans it: CampaignRailLines): the
+     * route and its levels found on the ground read at 8-block grid corners (the town search's memo of the generator), the track
+     * and earthworks then built along that route on every column's own ground.
      */
-    static void link(RailParams rp, File blocks, boolean turn) throws Exception {
-        String name = turn ? "link-turn" : "link";
+    static void link(RailParams rp, File blocks, boolean turn, boolean grid) throws Exception {
+        String name = grid ? "link-grid" : turn ? "link-turn" : "link";
         CityChecks.Scene s = new CityChecks.Scene(name, 0, 0, 0, (x, z) -> {
             double ridge = 34 * Math.exp(-Math.pow((x - 300) / 32.0, 2)), valley = -22 * Math.exp(-Math.pow((x - 600) / 30.0, 2));
             return 86 + (int) Math.round(ridge + valley + 1.5 * CityChecks.noise(x, z, 20, 9));
@@ -111,7 +113,24 @@ final class RailChecks {
         };
         RailPlanner planner = new RailPlanner(terrain, rp, road);
         StringBuilder why = new StringBuilder();
-        RailBuild b = planner.link(sa.outerX(), sa.trackY(), sa.outerZ(), RailGeom.heading(aux, auz), sb.outerX(), sb.trackY(), sb.outerZ(), RailGeom.heading(bux, buz), why);
+        RailBuild b;
+        if (!grid) b = planner.link(sa.outerX(), sa.trackY(), sa.outerZ(), RailGeom.heading(aux, auz), sb.outerX(), sb.trackY(), sb.outerZ(), RailGeom.heading(bux, buz), why);
+        else {
+            RailTerrain coarse = new RailTerrain() {
+                public int ground(int x, int z) { return terrain.ground(x & ~7, z & ~7); }
+                public int water(int x, int z) { return terrain.water(x & ~7, z & ~7); }
+                public boolean blocked(int x, int z) { return terrain.blocked(x, z); }
+            };
+            RailBuild route = new RailPlanner(coarse, rp, road).link(sa.outerX(), sa.trackY(), sa.outerZ(), RailGeom.heading(aux, auz), sb.outerX(), sb.trackY(), sb.outerZ(), RailGeom.heading(bux, buz), why);
+            b = null;
+            if (route != null) {
+                List<int[]> nodes = new ArrayList<>();                 // RailBuild's {x, z, h, y, move} as buildLevelled takes them (CampaignRailData.levelled)
+                for (int[] nd : route.nodes) nodes.add(new int[]{nd[0], nd[1], nd[2], nd[4], nd[3]});
+                b = planner.buildLevelled(nodes);
+                b.log.addAll(route.log);
+                b.log.add("grid: route on 8-block corners (" + route.track.size() + " track), earthworks on every column (viaduct " + route.viaduct + " -> " + b.viaduct + ", tunnel " + route.tunnel + " -> " + b.tunnel + ")");
+            }
+        }
         if (b == null) { check(false, name + ": RAIL-2 a line from station A into station B (" + why + ")"); return; }
         audit(s, b, rp, road, sb.outerX(), sb.outerZ(), new Object[]{null, null, sa}, blocks);
         // into B: the last node is B's outer end at its level, heading in; the line's last 8 track blocks on B's axis at its level
@@ -152,7 +171,8 @@ final class RailChecks {
     static void run(RailParams rp, File blocks) throws Exception {
         if (System.getenv("RAIL_ONLY") == null || Arrays.asList(System.getenv("RAIL_ONLY").split(",")).contains("country")) country(rp, blocks);
         for (boolean turn : new boolean[]{false, true})
-            if (System.getenv("RAIL_ONLY") == null || Arrays.asList(System.getenv("RAIL_ONLY").split(",")).contains(turn ? "link-turn" : "link")) link(rp, blocks, turn);
+            if (System.getenv("RAIL_ONLY") == null || Arrays.asList(System.getenv("RAIL_ONLY").split(",")).contains(turn ? "link-turn" : "link")) link(rp, blocks, turn, false);
+        if (System.getenv("RAIL_ONLY") == null || Arrays.asList(System.getenv("RAIL_ONLY").split(",")).contains("link-grid")) link(rp, blocks, false, true);
         for (CityChecks.Scene s : CityChecks.scenes()) {
             if (System.getenv("RAIL_ONLY") != null && !Arrays.asList(System.getenv("RAIL_ONLY").split(",")).contains(s.name)) continue;
             CityParams sp = new CityParams();

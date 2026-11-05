@@ -18,6 +18,12 @@ final class CampaignCityLock {
     static int writing = -1;
 
     static boolean fixture(ServerLevel l, BlockPos pos) {
-        return CampaignCityData.get(l).fixture(pos.asLong(), UNDO, writing);
+        return CampaignCityData.get(l).fixture(pos.asLong(), UNDO, writing) && !railway(l, pos);
+    }
+
+    /** RAIL-2: the railway (track, station, buffer stop) stays free for the players' trains, a town saved before RAIL-2 too. */
+    static boolean railway(ServerLevel l, BlockPos pos) {
+        var key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(pos).getBlock());
+        return key != null && com.yourname.radaraddon.campaign.city.CityStation.railway(key.toString());
     }
 }

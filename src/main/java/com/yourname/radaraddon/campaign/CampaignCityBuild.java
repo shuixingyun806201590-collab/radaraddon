@@ -239,7 +239,13 @@ final class CampaignCityBuild {
         w.phase = 3;
     }
 
-    private static CityParams params(CampaignCityData cd, int zone) {
+    /** RAIL-2: a town's plan while it is in memory (being built, or re-planned after a restart), else null. */
+    static CityPlan planOf(int slot) {
+        CampaignCityWork w = WORK[slot];
+        return w == null || w.phase < 5 ? null : w.plan;
+    }
+
+    static CityParams params(CampaignCityData cd, int zone) {
         CityParams params = CampaignCities.PARAMS.copy();
         params.radius = cd.radius[zone];                    // CITY-8: the site's own radius (larger on water and hills)
         params.province = CampaignCityData.zoneOf(zone);    // CITY-11: each zone a province with its own style (CITY-31: the place's zone)

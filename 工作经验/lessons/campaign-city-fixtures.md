@@ -21,12 +21,11 @@
 - 跟进（`fix/city-fixtures-followup`）：fixtures 一开工就登记，施工的地面探针也问保护 → 嵌进地形的 fixture 格被本城自己的锁挡住永不写；施工期间本城 fixtures 不算（`CampaignCityLock.writing`）。锁不再依赖战役开启，只看城状态，undo 释放。
 - 锁按位置不按方块：施工跳过（有人的方块）的 fixture 位置也会被锁；虚拟跑已把有人方块的列划出规划，实际极少。
 
-## 准备卡在"借区块"（CITY-21，2026-11-04）
-- 症状：首都（半径 230）一直停在"借区块"。
-- 根因：快照方形一次借全（首都约 1089 区块，半径 174 的城 729），超过 `AmmoChunkLeases.MAX_ACTIVE`=512，凑不齐，超时重来死循环。
-- 修复：`CampaignCityBuild` 每次借 8 列区块（≤272 票），读完验完就还；规划时不借。
-- 验证：离线只验了分片计算；运行待验。`test_campaign_city_*.py` 桩早已过期，编译不过。
+## CITY-21（11-04）
+- 首都卡"借区块"：快照一次借全（约 1089 区块）超 `AmmoChunkLeases.MAX_ACTIVE`=512 → 每次借 8 列（≤272 票），读完就还。
+- 指令首都没出现：脚下的点规划为空被拒 → 先周围后四区，再改地形（[TK-012](../tech/TK-012-city-terraform.md)）。
 
-## 指令首都没出现（CITY-21 §9）
-- 根因：指令原样用脚下的点（水多坡陡），规划为空被拒；区回到自动选址，挑到万格外，玩家不知道。
-- 修复：先周围后四区，都不行就改地形（[TK-012](../tech/TK-012-city-terraform.md)）；失败重试。
+## 铁路方块被锁（RAIL-2，11-05）
+- 症状（读码）：M1 锁全部非 `minecraft:` 方块，车站、轨道、车挡也在内；右键被取消 → 不能在站里组装火车。
+- 修复：`CampaignCityLock.fixture` 对 `CityStation.railway(id)` 放行（旧档按方块判）；钢炮等照锁。
+- 验证：`test_campaign_city_fixtures.py` 17 项 + rail-lock 变异；实机待验。

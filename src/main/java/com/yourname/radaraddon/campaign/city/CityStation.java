@@ -26,6 +26,15 @@ public final class CityStation {
     public static final String TRACK_BLOCK = "railways:track_spruce";
     public static final String BUFFER_BLOCK = "railways:buffer", STATION_BLOCK = "create:track_station";
 
+    /**
+     * RAIL-2: a railway block (Create's or Steam 'n' Rails' track, the station, a buffer stop) by its registry id. The town's and the
+     * lines' railway is for the players' trains (a train is put together by right-clicking the station's track and its station): it is
+     * not one of the town's locked fixtures (CITY-4 M1 locked every Create block, the station's too, so no train could be assembled).
+     */
+    public static boolean railway(String id) {
+        return id.equals("create:track") || id.equals(STATION_BLOCK) || id.startsWith("railways:track_") || id.startsWith("railways:") && id.contains("buffer");
+    }
+
     /** Create's TargetDirection for the station and the buffer stop: true when trains come in travelling toward -x / -z, i.e. the
      *  line goes on toward +x / +z (TrackTargetingBehaviour; TK-011 §5). */
     public boolean targetDirection() {
