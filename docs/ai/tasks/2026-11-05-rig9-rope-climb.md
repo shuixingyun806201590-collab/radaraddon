@@ -93,6 +93,7 @@
 - [x] 没有违反 TK-013 / TK-005 的不变量（TK-013 新增第 11 条"爬绳"、无效试法 3 条）
 
 ## 6 结果
+- 提交：卡改 193b90060，代码 + 测试 + TK-013 0080086eb（`feat/crane-rig`）。
 - 代码（Claude Opus 5.5）：新顶层类 `crane/CraneRopeClimbMath`（纯数学）、`crane/CraneRopeSeg`、`crane/CraneRopeGrip`、`crane/CraneRopeClimb`（common：登记、绳段、`climbing`、`posed`、服务端摔落 / 飞行计数）、`client/CraneRopeClimbClient`（抓绳、跟随、拉回、松手）；`ContraptionClimb.climbing` 加 1 行（排除之后、缓存之前）；`CraneBaseBlockEntity.tick` 加 `track(this)`（守卫后）、`posed(this)`（摆位后）各 1 行。`sendData();` 仍 4 处。
 - 审查 1–4 与建议 5–11 全部落实（第 3 段已改）。第 4 段验收第 6 条的 `taut` 数值按审查 4 用 0.3 写（`taut(9.75, 10)` 可爬、`taut(9.65, 10)` 不可爬），第 4 段原文未动。
 - 离线：`tools/ai/test_crane_rope_climb.py` 31 条：第 1–7 条在真 `CraneRopeClimbMath` 上（含审查 8：t0 = 0.4、偏移 (0.3, 0.1)，闭环断言方位恒定）；第 8 条 8 个变异（钢索改比例、dYaw 反号、偏移不转、后退阈值回 0.45、SLACK 回 0.15、ropeY 用最近点、空中抓不看膝、无 TOP_GAP）全被抓到；第 9 条源码检查。
