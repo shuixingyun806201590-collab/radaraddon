@@ -100,6 +100,7 @@
   - `test_campaign_rail_data.py`（新）15 项 + 变异 7/7：存读、重启后重规划的状态、车站认城址、两站连过不再连、**冻结的节点存读后真 `RailPlanner.buildLevelled` 建出一模一样的轨道和土方**；
   - `test_campaign_city_fixtures.py` 17 项 + 变异 8/8（新加：车站的轨道是固定件但不锁）；`road_runtime` 22（3/3）、`city_build` 9（3/3）、`city_rerun` 6（1/1）、`city_slots` 7（4/4）；
   - 类型检查（映射后的服务端 jar）：改动文件 0 个非 Forge 错误。
+  - `city_checks`：生产没有一项失败，CITY-28 的四条货运支线照旧（166、408、207、243 格）；规划器没改，变异只跑了前 10 个（全抓到），整套 40 个约两小时，没跑完。
 - 实机待验：Forge 事件、借区块、长线上的 Create 曲线、生成器逐列高度的耗时都只能在游戏里看。
 
 ## 7 风险
