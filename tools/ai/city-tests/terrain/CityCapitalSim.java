@@ -205,6 +205,27 @@ public class CityCapitalSim {
             CitySquareChecks.gates(here, p, plan);                   // CITY-24
             CityFlakChecks.gates(here, p, plan);                     // CITY-25
             CityTerrainChecks.gates(here, p, plan);                // CITY-26: no cliffs, the shores walled
+            if (System.getProperty("sim.grid") != null) {           // debugging: tops (s: street level, l: lot, else the ground's top) over x0,z0,x1,z1
+                String[] gb = System.getProperty("sim.grid").split(",");
+                for (int qz = Integer.parseInt(gb[1]); qz <= Integer.parseInt(gb[3]); qz++) {
+                    StringBuilder b = new StringBuilder("  grid z " + qz + ":");
+                    for (int qx = Integer.parseInt(gb[0]); qx <= Integer.parseInt(gb[2]); qx++) {
+                        long c = CityPlan.cell(qx, qz);
+                        b.append(String.format(" %4s", plan.street.containsKey(c) ? "s" + plan.street.get(c) : plan.lots.contains(c) ? "L" : String.valueOf(CityTerrainChecks.top(here, plan, qx, qz))));
+                    }
+                    System.out.println(b);
+                }
+            }
+            if (System.getProperty("sim.grid") != null)
+                for (int[] f : plan.flak) System.out.println("  flak " + (f[0] == 0 ? "heavy" : "light") + " at " + f[1] + "," + f[2] + " level " + f[3]);
+            if (System.getProperty("sim.col") != null)              // debugging: plan columns at x,z;x,z...
+                for (String xz : System.getProperty("sim.col").split(";")) {
+                    int qx = Integer.parseInt(xz.split(",")[0]), qz = Integer.parseInt(xz.split(",")[1]);
+                    long c = CityPlan.cell(qx, qz);
+                    StringBuilder b = new StringBuilder("  col " + xz + " ground " + here.ground(qx, qz) + " street " + plan.street.get(c) + " kind " + plan.streetKind.get(c) + (plan.lots.contains(c) ? " lot" : "") + (plan.monument.contains(c) ? " monument" : "") + ":");
+                    for (int y = here.ground(qx, qz) - 24; y <= here.ground(qx, qz) + 12; y++) { String bb = plan.get(qx, y, qz); if (bb != null) b.append(" ").append(y).append("=").append(bb.replace("minecraft:", "").replaceAll("\\[.*", "")); }
+                    System.out.println(b);
+                }
             CityTerraformBench.check(CityChecks.failed == before, kind + ": the airport gates of the city checks");
             String banks = CityTerraformBench.summary(plan);
             String stage = pick[7] == 1 ? (pick[6] == 1 ? "made near" : "made in a zone") : pick[6] == 1 ? "near" : "zone";

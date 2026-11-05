@@ -6,7 +6,7 @@ import java.util.*;
  * CITY-26 gates (user 11-05, the real-terrain capitals: streets and lots cut into a hill as level shelves, its face standing 20 and
  * more high: "我更希望你是把山平缓一点 然后在上面盖有坡度的街道 ... 有河有水你直接搭桥就是了 ... 如果是湖泊的话也就是围起来加上栏杆罢了"),
  * from the plan and the terrain only. Inside the town (2 short of its radius), between two neighbouring dry columns neither of
- * which is under something built (a house, a landmark, the fort, the station, the airport, a flak pit, a bridge, the harbour's
+ * which is under something built (a house, a landmark, the fort, the station, the airport and its banks, a flak pit, a bridge, the harbour's
  * or the naval base's works): the ground's top (the column of earth, stone, masonry and paving standing on the ground below) differs by 16 at most;
  * by 10 or more in 0.3 % of the columns at most; where it differs by 4 or more the face is masonry (a retaining wall), not open
  * earth or the hill as it lay (0.05 % at most). On the shore of the town's open water each free dry column is walled and railed
@@ -55,6 +55,7 @@ final class CityTerrainChecks {
         b.addAll(plan.dock); b.addAll(plan.slipway); b.addAll(plan.breakwater); b.addAll(plan.pier); b.addAll(plan.navalPier); b.addAll(plan.moorings); b.addAll(plan.runway); b.addAll(plan.naval);
         if (plan.station != null) b.addAll(plan.station.zone());
         if (plan.airport != null) b.addAll(plan.airport.zone());
+        b.addAll(plan.airportBanks.keySet());                  // the airport's earthworks: its own gates (a street laid beside them later meets them with a wall)
         for (int[] f : plan.flak) for (int x = f[1] - 8; x <= f[1] + 8; x++) for (int z = f[2] - 8; z <= f[2] + 8; z++) b.add(CityPlan.cell(x, z));
         return b;
     }
