@@ -199,7 +199,7 @@ radionet/
 - 服务端新顶层类 `radionet/AirSupportOps`（下单/扣券/幂等日志/生命周期/退款）+ `radionet/AirSupportSortie`（单架记录：召唤者、网 IFF、船号+代次、anchor、到期、已用攻击轮、状态 SUMMONING→LOITER→INBOUND→LOITER…→RTB/GONE）；`ai/tac/GaSupport`（包内访问 `GaPilot`：设 anchor、发起一轮、轮末回巡逻、目标过滤）；`GaDriver.support(...)` 与 `adopt` 同规则、带 ADOPTED。
 - 玩家流程：轮盘/地图"队友机"→选蓝图→在召唤点（≤2000 m、区块已加载）出现并盘旋；地图上显示为本网站点"JH17-1"；网内敌对标记 R 内的敌方 AI 自动打；玩家在地图选一个标记→"呼叫打击"→队友机下一轮进场打该点（标记附近有非友方 VS 船则锁船）→打完回盘旋并回报"完成一轮"。
 - 不改 `GaPlanner`（GF-1/JH-1 规定只加输入），只用 anchor / fixed / hold 三个输入；不新增持杆者；判友链只读服务端数据。
-- 分卡：R6-0 GA owner 审卡（动 `ai/tac` 的边界）→ R6-1 生成+阵营+盘旋+退场（命令 `/radar_ai support` 先跑通，不收费）→ R6-2 目标过滤+编队隔离+呼叫一轮 → R6-3 电台入口与付费（依赖 R2 通道）→ R6-4 实测。
+- 任务卡草稿：[R6 卡](../tasks/2026-11-05-r6-ai-wingman-support.md)。分卡：R6-0 GA owner 审卡（动 `ai/tac` 的边界）→ R6-1 生成+阵营+盘旋+退场（命令 `/radar_ai support` 先跑通，不收费）→ R6-2 目标过滤+编队隔离+呼叫一轮 → R6-3 电台入口与付费（依赖 R2 通道）→ R6-4 实测。
 
 ### 10.4 需要用户拍板（E1–E8，各附推荐）
 - **E1 可召唤的蓝图**：推荐 jh17（火箭+机炮+AGM）、jh17-s25、jh17-jdam、jh17-bomb、noxes-jdam、noxes-bomb；**不开放 jh17-nuke**。
