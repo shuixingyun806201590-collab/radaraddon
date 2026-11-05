@@ -31,7 +31,14 @@ public final class CityPlanner {
 
     private final long seed;
 
+    /** CITY-26: the ground is graded first ({@link #graded}): streets climb up to gradeStreet, free ground is sloped out to gradeBlend. */
+    private final boolean gradedGround;
+    /** The steepest a street climbs (blocks per block along it). */
+    private final double grade;
+
     private CityPlanner(CityTerrain t, CityParams p, int cx, int cz, long seed) {
+        this.gradedGround = !p.mut(CityParams.MUT_NO_GRADING) && p.gradeSlope > 0;
+        this.grade = gradedGround ? Math.max(p.maxGrade, p.gradeStreet) : p.maxGrade;
         this.t = t;
         this.p = p;
         this.cx = cx;
@@ -120,24 +127,68 @@ public final class CityPlanner {
 
     /** {@code entry}: direction (radians, atan2(dz, dx)) from the centre to where the road arrives. */
     public static CityPlan plan(CityTerrain t, CityParams p, int cx, int cz, double entry, long seed) {
-        return drainedPlan(t, p, cx, cz, seed, u -> {
+        return drainedPlan(t, p, cx, cz, seed, graded(p, cx, cz, u -> {
             CityPlanner c = new CityPlanner(u, p, cx, cz, seed);
             c.run(entry);
             return c.plan;
-        });
+        }));
     }
+
+    /**
+     * CITY-26 (user 11-05 "我更希望你是把山平缓一点 然后在上面盖有坡度的街道"): the town planned on its ground graded first
+     * ({@link CityGrading}: slopes eased to {@code gradeSlope} within the radius, the ring outside held as it lies), then the
+     * grading's cut and fill written where the plan writes nothing (cut: cleared to the ground as it lay, turf on top; fill: earth,
+     * turf on top). The plan keeps the graded surface ({@code CityPlan.graded}) for the checks.
+     */
+    private static java.util.function.Function<CityTerrain, CityPlan> graded(CityParams p, int cx, int cz, java.util.function.Function<CityTerrain, CityPlan> run) {
+        if (p.mut(CityParams.MUT_NO_GRADING) || p.gradeSlope <= 0) return run;
+        return u -> {
+            CityGrading.Surface s = CityGrading.grade(u, cx, cz, p.radius, p.gradeRim, p.gradeSlope);
+            CityPlan plan = run.apply(view(u, s));
+            plan.graded = s;
+            plan.ponds.addAll(s.ponds);                          // filled by the grade: built over as land, as any puddle
+            if (plan.size() == 0) return plan;
+            long cut = 0, fill = 0;
+            for (int x = s.x0; x < s.x0 + s.n; x++)
+                for (int z = s.z0; z < s.z0 + s.n; z++) {
+                    int l = s.at(x, z), g = u.ground(x, z);
+                    if (l == g || l == Integer.MIN_VALUE) continue;
+                    if (l < g) {
+                        for (int y = l + 1; y <= g; y++) if (plan.get(x, y, z) == null) { plan.set(x, y, z, AIR); cut++; }
+                        if (plan.get(x, l, z) == null) plan.set(x, l, z, TURF);
+                    } else {
+                        for (int y = g + 1; y < l; y++) if (plan.get(x, y, z) == null) { plan.set(x, y, z, "minecraft:dirt"); fill++; }
+                        if (plan.get(x, l, z) == null) { plan.set(x, l, z, TURF); fill++; }
+                    }
+                }
+            plan.log.add("graded to " + p.gradeSlope + ": cut " + cut + " blocks (" + s.cutCols + " columns, deepest " + s.maxCut + "), fill " + fill + " (" + s.fillCols + " columns, highest " + s.maxFill + ")");
+            return plan;
+        };
+    }
+
+    /** CITY-26: the ground graded (the surface's level where it has one), its water and the rest as they lie. */
+    static CityTerrain view(CityTerrain u, CityGrading.Surface s) {
+        return new CityTerrain() {
+            @Override public int ground(int x, int z) { int l = s.at(x, z); return l == Integer.MIN_VALUE ? u.ground(x, z) : l; }
+            @Override public int water(int x, int z) { return u.water(x, z); }
+            @Override public int seaLevel() { return u.seaLevel(); }
+            @Override public boolean blocked(int x, int z) { return u.blocked(x, z); }
+        };
+    }
+
+    static final String AIR = CityPlan.AIR, TURF = "minecraft:grass_block[snowy=false]";
 
     /**
      * CITY-3: the main street starts exactly where the road ends (its last built centreline point, outside the city disc) at the
      * road's level, so street and road meet without a gap or a step.
      */
     public static CityPlan plan(CityTerrain t, CityParams p, int cx, int cz, int roadX, int roadZ, int roadY, long seed) {
-        return drainedPlan(t, p, cx, cz, seed, u -> {
+        return drainedPlan(t, p, cx, cz, seed, graded(p, cx, cz, u -> {
             CityPlanner c = new CityPlanner(u, p, cx, cz, seed);
             c.roadX = roadX; c.roadZ = roadZ; c.roadY = roadY; c.hasRoad = true;
             c.run(Math.atan2(roadZ - cz, roadX - cx));
             return c.plan;
-        });
+        }));
     }
 
     /** CITY-21 §11: standing water at most this deep is drained for a capital on a swamp (earth up to the water's surface). */
@@ -207,6 +258,7 @@ public final class CityPlanner {
      */
     public static String[] who(CityTerrain t, CityParams p, int cx, int cz, long seed) {
         if (p.capital && swampy(t, cx, cz, p.radius)) t = drained(t);   // CITY-21 §11: as its plan sees it
+        if (!p.mut(CityParams.MUT_NO_GRADING) && p.gradeSlope > 0) t = view(t, CityGrading.grade(t, cx, cz, p.radius, p.gradeRim, p.gradeSlope));   // CITY-26: graded, as its plan sees it
         CityPlanner c = new CityPlanner(t, p, cx, cz, seed);
         c.ponds();
         c.waterDistance();
@@ -223,7 +275,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 31;  // CITY-24: the capital's round square, its landmark, avenues and their streets (v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 32;  // CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges (v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -349,8 +401,10 @@ public final class CityPlanner {
         if (!p.mut(CityParams.MUT_ROUGH_JOINS)) plan.log.add("joins " + joins() + ", step slabs " + stepSlabs());
         blend();
         if (!p.mut(CityParams.MUT_ROUGH_JOINS)) plan.log.add("masonry faces " + faces());
+        if (!p.mut(CityParams.MUT_OPEN_SHORES)) shores();       // CITY-26: the water's stone edge and its parapet, before the gardens
         plan.log.add("gardens " + gardens());
         lamps(hw);
+        if (gradedGround && !p.mut(CityParams.MUT_ROUGH_JOINS)) plan.log.add("steps faced " + faceSteps());   // CITY-26: last, over what every pass left
         // CITY-15: a door left against a wall (a lot cut back to its block: the back door on the next lot's wall) is walled up
         if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) plan.log.add("doors walled up " + CityInteriors.backDoors(plan, p.mut(CityParams.MUT_ROUGH_JOINS) ? null : this::g));
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
@@ -658,9 +712,9 @@ public final class CityPlanner {
         if (!Double.isNaN(pinStart)) s[0] = pinStart;
         if (!p.mut(CityParams.MUT_NO_GRADE))
             for (int pass = 0; pass < 3; pass++) {
-                for (int i = 1; i < n; i++) s[i] = Math.min(Math.max(s[i], s[i - 1] - p.maxGrade), s[i - 1] + p.maxGrade);
-                for (int i = n - 2; i >= 0; i--) s[i] = Math.min(Math.max(s[i], s[i + 1] - p.maxGrade), s[i + 1] + p.maxGrade);
-                if (!Double.isNaN(pinStart)) { s[0] = pinStart; for (int i = 1; i < n; i++) s[i] = Math.min(Math.max(s[i], s[i - 1] - p.maxGrade), s[i - 1] + p.maxGrade); }
+                for (int i = 1; i < n; i++) s[i] = Math.min(Math.max(s[i], s[i - 1] - grade), s[i - 1] + grade);
+                for (int i = n - 2; i >= 0; i--) s[i] = Math.min(Math.max(s[i], s[i + 1] - grade), s[i + 1] + grade);
+                if (!Double.isNaN(pinStart)) { s[0] = pinStart; for (int i = 1; i < n; i++) s[i] = Math.min(Math.max(s[i], s[i - 1] - grade), s[i - 1] + grade); }
             }
         else for (int i = 0; i < n; i++) s[i] = gr[i];
         int[] out = new int[n];
@@ -1002,7 +1056,7 @@ public final class CityPlanner {
                 while (a0 > 0 && Math.hypot(m.x[a0 - 1] - x0, m.z[a0 - 1] - z0) <= rr + 1) a0--;
                 while (b0 < m.n() - 1 && Math.hypot(m.x[b0 + 1] - x0, m.z[b0 + 1] - z0) <= rr + 1) b0++;
                 for (int i = 0; i < m.n(); i++) {
-                    int d = i < a0 ? a0 - i : i > b0 ? i - b0 : 0, cone = (int) Math.floor(d * p.maxGrade);
+                    int d = i < a0 ? a0 - i : i > b0 ? i - b0 : 0, cone = (int) Math.floor(d * grade);
                     lv[i] = Math.max(lev - cone, Math.min(lev + cone, lv[i]));
                 }
                 if (hasRoad && lv[0] != m.level[0]) continue;                 // the road's end stays where it is
@@ -1210,9 +1264,19 @@ public final class CityPlanner {
         double ux = Math.cos(a), uz = Math.sin(a);
         List<double[]> raw = new ArrayList<>();
         raw.add(new double[]{sqX + ux * from, sqZ + uz * from});
+        boolean compass = Math.abs(Math.abs(ux) - 1) < 1e-6 || Math.abs(Math.abs(uz) - 1) < 1e-6;
         for (double d = from + 3; d <= 2 * p.radius; d += 3) {
             double x = sqX + ux * d, z = sqZ + uz * d;
-            if (!inside(x, z) || !clear(x, z)) break;
+            if (!inside(x, z)) break;
+            if (!clear(x, z)) {
+                // CITY-26 (user 11-05 "有河有水你直接搭桥就是了"): a compass avenue meeting a river crosses it on a bridge, on beyond
+                double[] last = raw.get(raw.size() - 1), land = compass ? span(last[0], last[1], a) : null;
+                if (land == null) break;
+                int hops = (int) Math.ceil(Math.hypot(land[0] - last[0], land[1] - last[1]) / 3.0);
+                for (int s2 = 1; s2 <= hops; s2++) raw.add(new double[]{last[0] + (land[0] - last[0]) * s2 / hops, last[1] + (land[1] - last[1]) * s2 / hops});
+                d = (land[0] - sqX) * ux + (land[1] - sqZ) * uz;
+                continue;
+            }
             raw.add(new double[]{x, z});
             if (d > from + 9 && plan.street.containsKey(CityPlan.cell((int) Math.round(x), (int) Math.round(z)))) break;   // met a street: joined
         }
@@ -1683,7 +1747,7 @@ public final class CityPlanner {
                         boolean wet0 = sea(c[0], c[1]);
                         if (t.blocked(c[0], c[1]) || taken.contains(k) || (wet0 ? !reach(c[0], c[1]) : c[4] == P_MOOR || !inside(c[0], c[1]))) continue;
                     }
-                    if (sea(c[0], c[1])) navalSea.add(k); else { reserved.add(k); taken.add(k); }
+                    if (sea(c[0], c[1])) navalSea.add(k); else { reserved.add(k); taken.add(k); plan.naval.add(k); }
                 }
                 naval = true;
                 plan.log.add("naval base site at " + Math.round(nOx) + "," + Math.round(nOz) + " (" + (s > 0 ? "+" : "") + s + " along the shore)");
@@ -2003,6 +2067,9 @@ public final class CityPlanner {
      * lot took is paved at the pavement's level and furnished - plane trees with a bench, advertising columns, red post boxes,
      * cast-iron bollards, flower tubs, bicycles against a rack, a street-name post - instead of left as grass.
      */
+    /** CITY-26: the ground beyond a pavement corners() paved (on the water's edge the embankment takes it, when nothing stands on it). */
+    private final Set<Long> cornerPaved = new HashSet<>();
+
     private int corners(int hw) {
         int placed = 0;
         Set<Long> done = new HashSet<>();
@@ -2020,6 +2087,7 @@ public final class CityPlanner {
                         plan.set(x, lev, z, pick(x, z, "minecraft:polished_andesite", "minecraft:polished_andesite", "minecraft:andesite", "minecraft:stone_bricks"));
                         for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
                         h.put(c, lev); fixed.put(c, lev); taken.add(c);
+                        cornerPaved.add(c);
                         if (deep != 0) continue;
                         // one piece of street furniture every few cells, chosen by position (stable across re-plans)
                         long hsh = (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL);
@@ -2089,8 +2157,11 @@ public final class CityPlanner {
      * with the corridor reserved as a bridge at the near bank's level; null when there is none, the far bank is outside the town,
      * the town has its bridges (3, at least 40 apart), or this is the sea (no far bank).
      */
+    /** CITY-26 (user 11-05 "有河有水你直接搭桥就是了"): bridges a town may build over its water (3 before). */
+    static final int SPANS = 8;
+
     private double[] span(double x, double z, double ang) {
-        if (p.mut(CityParams.MUT_NO_WATERFRONT) || spans.size() >= 3) return null;
+        if (p.mut(CityParams.MUT_NO_WATERFRONT) || spans.size() >= SPANS) return null;
         int ux = (int) Math.round(Math.cos(ang)), uz = (int) Math.round(Math.sin(ang));
         int w = p.streetHalf + p.pavement;
         int bx = (int) Math.round(x), bz = (int) Math.round(z);
@@ -3001,7 +3072,7 @@ public final class CityPlanner {
         CityPlan.Street st = street(kind, raw, lev);
         if (st == null) return null;
         int n = st.n(), w = hw + p.pavement;
-        double g0 = p.mut(CityParams.MUT_NO_GRADE) ? 99 : p.maxGrade;
+        double g0 = p.mut(CityParams.MUT_NO_GRADE) ? 99 : grade;
         double[] lo = new double[n], hi = new double[n], gr = new double[n];
         for (int i = 0; i < n; i++) {
             Integer a = i == 0 ? Integer.valueOf(lev) : plan.street.get(CityPlan.cell((int) Math.round(st.x[i]), (int) Math.round(st.z[i])));
@@ -4716,11 +4787,15 @@ public final class CityPlanner {
     private void blend() {
         Map<Long, Integer> up = new HashMap<>(), dn = new HashMap<>(), dist = new HashMap<>();
         ArrayDeque<Long> q = new ArrayDeque<>();
+        // CITY-26: on graded ground the slopes run out until they meet it (gradeBlend), never a wall short of that: within 6 the
+        // free ground was pulled to the street or lot and the hill beyond stood as it lay, its face open 20 and more high
+        int radius = gradedGround ? Math.max(p.blendRadius, p.gradeBlend) : p.blendRadius;
+        int fillMax = gradedGround ? Integer.MAX_VALUE : p.blendFill, cutMax = gradedGround ? Integer.MAX_VALUE : p.blendCut;
         for (Map.Entry<Long, Integer> e : fixed.entrySet()) { up.put(e.getKey(), e.getValue()); dn.put(e.getKey(), e.getValue()); dist.put(e.getKey(), 0); q.add(e.getKey()); }
         while (!q.isEmpty()) {
             long c = q.poll();
             int dc = dist.get(c);
-            if (dc >= p.blendRadius) continue;
+            if (dc >= radius) continue;
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
             for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
                 long n = CityPlan.cell(x + d[0], z + d[1]);
@@ -4741,17 +4816,20 @@ public final class CityPlanner {
             if (plan.haven.contains(c) && !p.mut(CityParams.MUT_BLEND_HAVEN)) continue;
             int ground = g(x, z), lo = dn.get(c), hi = up.get(c);
             if (ground < lo) {
-                if (lo - ground > p.blendFill) { walls.add(new long[]{c, 1}); continue; }
+                if (lo - ground > fillMax) { walls.add(new long[]{c, 1}); continue; }
                 for (int y = ground + 1; y < lo; y++) plan.set(x, y, z, "minecraft:dirt");
                 plan.set(x, lo, z, "minecraft:grass_block");
                 h.put(c, lo);
+                sloped.add(c);
             } else if (ground > hi) {
-                if (ground - hi > p.blendCut) { walls.add(new long[]{c, 0}); continue; }
+                if (ground - hi > cutMax) { walls.add(new long[]{c, 0}); continue; }
                 for (int y = hi + 1; y <= ground; y++) plan.set(x, y, z, CityPlan.AIR);
                 plan.set(x, hi, z, "minecraft:grass_block");
                 h.put(c, hi);
+                sloped.add(c);
             }
         }
+        if (gradedGround) retaining();
         for (long[] wv : walls) {
             long c = wv[0];
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
@@ -4770,6 +4848,129 @@ public final class CityPlanner {
                 break;
             }
         }
+    }
+
+    /**
+     * CITY-26 (user 11-05 "和巴黎市区的塞纳河一样 城市和河流完美结合 如果是湖泊的话也就是围起来加上栏杆罢了"): the shores of the town's
+     * water - river, lake, the sea beyond the harbour's works - walled and railed where nothing else stands on them
+     * ({@link CityShores}), the promenade behind; the columns taken.
+     */
+    private void shores() {
+        int r = p.radius;
+        Set<Long> walk = new HashSet<>();
+        CityShores.Ground gr = new CityShores.Ground() {
+            @Override public int level(int x, int z) { Integer v = h.get(CityPlan.cell(x, z)); return v != null ? v : g(x, z); }
+            @Override public boolean water(int x, int z) { long c = CityPlan.cell(x, z); return t.wet(x, z) && !plan.ponds.contains(c) && !spanDeck.contains(c) && !plan.bridge.contains(c); }
+            @Override public int surface(int x, int z) { return t.water(x, z); }
+            @Override public boolean free(int x, int z) {
+                long c = CityPlan.cell(x, z);
+                if (Math.hypot(x - cx, z - cz) > r - 1 || wet(x, z) || lots.contains(c) || reserved.contains(c)) return false;
+                if ((fixed.containsKey(c) || taken.contains(c)) && !cornerPaved.contains(c)) return false;   // a corner's paving: walled on the water's side too
+                if (plan.street.containsKey(c) || plan.harbour.contains(c) || plan.quay.contains(c) || plan.haven.contains(c) || plan.bridge.contains(c) || plan.pier.contains(c)
+                        || plan.navalPier.contains(c) || plan.moorings.contains(c) || plan.dock.contains(c) || plan.slipway.contains(c) || plan.breakwater.contains(c) || plan.monument.contains(c)) return false;
+                int l = level(x, z);
+                for (int y = l + 1; y <= l + 3; y++) { String b = plan.get(x, y, z); if (b != null && !CityPlan.AIR.equals(b)) return false; }   // something stands on it
+                return true;
+            }
+            @Override public void set(int x, int z, int level) { long c = CityPlan.cell(x, z); h.put(c, level); taken.add(c); }
+        };
+        Set<Long> bank = CityShores.build(plan, gr, cx - r, cz - r, cx + r, cz + r, walk);
+        plan.log.add("shores: " + bank.size() + " columns embanked and railed, promenade " + walk.size());
+    }
+
+    static final Set<String> EARTH = Set.of("minecraft:dirt", "minecraft:coarse_dirt", "minecraft:podzol", "minecraft:grass_block", "minecraft:farmland", "minecraft:rooted_dirt");
+    static final Set<String> MASONRY = Set.of("minecraft:stone_bricks", "minecraft:mossy_stone_bricks", "minecraft:cracked_stone_bricks", "minecraft:polished_andesite", "minecraft:andesite",
+            "minecraft:cobblestone", "minecraft:stone", "minecraft:smooth_stone", "minecraft:bricks");
+
+    private static String bare(String b) {
+        int i = b.indexOf('[');
+        return i < 0 ? b : b.substring(0, i);
+    }
+
+    /** CITY-26: the top of the ground in a free column as planned: its earth, masonry or paving standing on the ground below. */
+    private int groundTop(int x, int z) {
+        int g = g(x, z), top = g - 33;
+        for (int y = g - 32; y <= g + 24; y++) {
+            String b = plan.get(x, y, z);
+            boolean ground = b == null ? y <= t.ground(x, z) || y <= g : EARTH.contains(bare(b)) || MASONRY.contains(bare(b));
+            if (!ground) break;
+            top = y;
+        }
+        return top;
+    }
+
+    /**
+     * CITY-26: every step of 3 and more left between two free columns of the town (the slopes of two things built close together
+     * that could not meet, a garden's beds, a cut round a corner) faced with masonry, whichever pass made it: no open earth face.
+     * Returns the columns faced.
+     */
+    private int faceSteps() {
+        int n = 0, r = p.radius;
+        Map<Long, Integer> top = new HashMap<>();
+        for (int x = cx - r; x <= cx + r; x++)
+            for (int z = cz - r; z <= cz + r; z++) {
+                long c = CityPlan.cell(x, z);
+                if (!stepFree(x, z, c)) continue;
+                int tc = top.computeIfAbsent(c, k -> groundTop(CityPlan.cellX(k), CityPlan.cellZ(k)));
+                for (int[] d : new int[][]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}) {
+                    int qx = x + d[0], qz = z + d[1];
+                    long m = CityPlan.cell(qx, qz);
+                    if (t.wet(qx, qz) && !plan.ponds.contains(m)) continue;
+                    int tm = fixed.containsKey(m) && !stepFree(qx, qz, m) ? fixed.get(m) : top.computeIfAbsent(m, k -> groundTop(CityPlan.cellX(k), CityPlan.cellZ(k)));
+                    if (tc - tm < 3) continue;                       // this column the higher one: its face
+                    boolean faced = false;
+                    for (int y = tm + 1; y < tc; y++) {
+                        String b = plan.get(x, y, z);
+                        if (b == null ? y > t.ground(x, z) && y > g(x, z) : !EARTH.contains(bare(b))) continue;
+                        plan.set(x, y, z, y <= sea + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
+                        faced = true;
+                    }
+                    if (faced) { n++; break; }
+                }
+            }
+        return n;
+    }
+
+    /** A column of the town no street, lot or work stands on (its ground is its own). */
+    private boolean stepFree(int x, int z, long c) {
+        return inside(x, z) && Math.hypot(x - cx, z - cz) <= p.radius && !plan.street.containsKey(c) && !lots.contains(c) && !(t.wet(x, z) && !plan.ponds.contains(c)) && !fixed.containsKey(c)
+                && !plan.harbour.contains(c) && !plan.quay.contains(c) && !plan.haven.contains(c) && !plan.naval.contains(c) && !plan.bridge.contains(c) && !plan.monument.contains(c) && !fortZone.contains(c)
+                && !stationZone.contains(c) && !airportZone.contains(c);
+    }
+
+    /** CITY-26: the free cells {@link #blend} filled or cut. */
+    private final Set<Long> sloped = new HashSet<>();
+
+    /**
+     * CITY-26: where the slopes from two things built close together at different heights cannot meet (a street and a lot below
+     * it, two streets climbing apart), the step left between them - 3 or more - is faced with masonry, a retaining wall, not an
+     * earth bank's open face. Returns the columns faced.
+     */
+    private int retaining() {
+        int n = 0;
+        Set<Long> done = new HashSet<>();
+        for (long c : sloped) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            int tc = h.containsKey(c) ? h.get(c) : g(x, z);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int qx = x + d[0], qz = z + d[1];
+                long m = CityPlan.cell(qx, qz);
+                if (t.wet(qx, qz) || !inside(qx, qz)) continue;
+                int tm = h.containsKey(m) ? h.get(m) : g(qx, qz);
+                if (Math.abs(tm - tc) < 3) continue;
+                long hiCell = tm > tc ? m : c;
+                if (fixed.containsKey(hiCell)) continue;            // a street's or a lot's own face: faces()
+                int hx = CityPlan.cellX(hiCell), hz = CityPlan.cellZ(hiCell), top = Math.max(tm, tc), low = Math.min(tm, tc);
+                for (int y = low + 1; y < top; y++) {
+                    String b = plan.get(hx, y, hz);
+                    if (b != null && !b.equals("minecraft:dirt") && !b.startsWith("minecraft:grass_block")) continue;
+                    plan.set(hx, y, hz, y <= sea + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
+                }
+                if (done.add(hiCell)) n++;
+            }
+        }
+        plan.log.add("retaining walls " + n + " columns");
+        return n;
     }
 
     /**

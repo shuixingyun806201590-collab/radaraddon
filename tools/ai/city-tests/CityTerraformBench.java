@@ -177,10 +177,12 @@ public class CityTerraformBench {
             }
             CityChecks.Scene here = new CityChecks.Scene(s.name, x, z, Math.atan2(pick[5], pick[4]), s.ground, null);
             here.waterF = s.waterF;
+            here = CityChecks.graded(here, plan);                  // CITY-26: the ground the town stands on
             int before = CityChecks.failed;
             CityAirportChecks.gates(here, p, plan);                // the airport's gates, its banks' among them
             CitySquareChecks.gates(here, p, plan);                 // CITY-24: the square and its landmark
             CityFlakChecks.gates(here, p, plan);                   // CITY-25: the anti-aircraft positions
+            CityTerrainChecks.gates(here, p, plan);                // CITY-26: no cliffs, the shores walled
             check(CityChecks.failed == before, s.name + ": the airport gates of the city checks");
             String banks = summary(plan);
             String stage = pick[7] == 1 ? (pick[6] == 1 ? "made near" : "made in a zone") : pick[6] == 1 ? "near" : "zone";

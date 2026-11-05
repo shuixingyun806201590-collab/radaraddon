@@ -77,6 +77,12 @@ public final class CityPlan {
     public final java.util.Set<Long> monument = new java.util.HashSet<>();
     /** CITY-25: the capital's anti-aircraft positions {kind (CityFlak: 0 heavy, 1 light), x, z, level, the top of the gun}. */
     public final List<int[]> flak = new ArrayList<>();
+    /** CITY-26: the ground the town was planned on (graded first; null: as it lies), for the checks. */
+    public CityGrading.Surface graded;
+    /** CITY-26: the shore columns walled with a parapet (CityShores), for the checks. */
+    public final java.util.Set<Long> embankment = new java.util.HashSet<>();
+    /** CITY-26: the naval base's ground on land (its dock, walls, slipway, aprons), for the checks. */
+    public final java.util.Set<Long> naval = new java.util.HashSet<>();
 
     /** CITY-24: the square and its landmark in the player's words ("" when there is none), for the chat when the capital is planned. */
     public String squareWords() {

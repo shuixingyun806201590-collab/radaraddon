@@ -1,9 +1,9 @@
 # TK-012 城镇改地形：机场的坡、造地、挡水，和"填过的水还被当水"
 
 - 状态：离线台架、真地形模拟全过；游戏内未验｜首次：2026-11-04｜耗时：约 12 轮
-- 关键词：`CityEarthworks` `airportPlace` `wetOk` `drainedPlan` `swampy` `capitalSite` `SEARCH_GRID` `airportZone` `taken` `spanDeck` `axisStreet` `etoileSquare` `CityMonuments` `CAPITAL_SAVED` 改地形 造地 坡 挡水 沼泽 首都找不到地方 中央广场 地标 房子少
+- 关键词：`CityEarthworks` `airportPlace` `wetOk` `drainedPlan` `swampy` `capitalSite` `SEARCH_GRID` `airportZone` `taken` `spanDeck` `axisStreet` `etoileSquare` `CityMonuments` `CAPITAL_SAVED` `CityGrading` `CityShores` `faceSteps` `CityChecks.graded` 改地形 造地 坡 挡水 沼泽 首都找不到地方 中央广场 地标 房子少 整坡 削山 石壁 陡坎 挡土墙 河岸 栏杆
 - 牵涉模块：`campaign/city`（CityPlanner、CityEarthworks、CitySiting）、`CampaignCities`
-- 相关：卡 [CITY-21 §9–§11](../../docs/ai/tasks/2026-11-04-city21-airport.md)、[CITY-24](../../docs/ai/tasks/2026-11-05-city24-capital-square.md)（广场、地标、半径 260）；经验 [城件](../lessons/campaign-city-fixtures.md)
+- 相关：卡 [CITY-21 §9–§11](../../docs/ai/tasks/2026-11-04-city21-airport.md)、[CITY-24](../../docs/ai/tasks/2026-11-05-city24-capital-square.md)（广场、地标、半径 260）、[CITY-26](../../docs/ai/tasks/2026-11-05-city26-hills-rivers.md)（整坡、岸、桥）；经验 [城件](../lessons/campaign-city-fixtures.md)
 
 ## 症状
 - 指令刷首都：在水多、坡陡的地方规划为空，或"附近找不到"。用户要求"没有合适的地方就主动改地形"。
@@ -24,6 +24,14 @@
 - 首都支街以广场为准每 40 格排开；斜向大道在支街之后补，只伸到碰上第一条街。大道不再各自长支街。
 - 存档里半径 ≥`CAPITAL_SAVED`（200）就是首都；改 `CAPITAL_RADIUS` 时旧首都靠它认出。
 
+- CITY-26 整坡（所有城）：
+  - 规划前把城半径内的地整成坡度 1/3（两包络平均），城外 16 格原样夹住；水不整，也不隔着水传；水边的地不低于水面；
+  - 先做半径 3 的开闭运算，去掉窄坑和窄尖：一个深坑（读成 -8 的洞、41 的峡谷）会拉出每格 k 的锥，把整个河城挖到河面以下；
+  - 不超过 64 格的小水塘当陆地整（填平），否则整坡后成了深坑，过街的路堤 20 多格高；
+  - 规划器在整好的地上跑，挖填只写规划没写的格子；`CityPlan.graded` 留着，检查用 `CityChecks.graded` 读整过的地；"同种子同城"要从原地形重新规划；
+  - 街坡仍是 1/4（坦克）；接坡 24 格，不砌墙；最后 `faceSteps` 把空地之间 ≥3 的坎一律砌石。
+- CITY-26 岸：城里的水（河、湖、海）岸边空地砌石加栏杆，后面两格步道；街角铺装也算空地；港口、海军基地、机场的坡自己有岸。
+
 ## 无效试法
 - 坡按邻格夹（每格取已定邻格 ±1）：斜邻和"绕悬崖两边过来"的邻格互相矛盾，留下 2–3 格台阶。
 - 坡做局部平滑（远的一格向近的一格靠拢）：距离相等的格子来回推，286 万次后还剩 81 处台阶。
@@ -33,8 +41,13 @@
 - CITY-24：广场四周 8 条大道各长支街，街区切成三角，合成首都从 530 栋降到 334 栋；只做十字大道也只有 397 栋。房子多少主要看城有多大和地形，半径 260 才到 820 栋。
 - CITY-24：放宽首都街道和地块的挖填（街 20、地块 12/10），真实地形只多约一成，还多出坑洼和门口被绕，未采用。
 
+- CITY-26：只整坡、接坡还是 6 格：≥10 的坎只少一半，坎都在 6 格外。
+- CITY-26：地整到 1/2、街 1/4：街爬不上山，冰封尖峰首都只有 134 栋；街坡放到 1/3 或 1/2 房子多，但破坏坦克坡度。改成地 1/3、街 1/4，598 栋。
+- CITY-26：量陡坎时从上往下取第一块地面方块，会把雨棚、门洞横梁当地面；从下往上数，埋在人行道下的台阶又把一列截断。改为"从上往下第一块、而且一直实到地面"。
+
 ## 回归保护
 - `python tools/ai/city_terraform_checks.py`：九种极端地形，按游戏流程（搜索、快照、规划、重试）跑完。机场闸门里的坡检查有四项：坡能走、场地和四周高差不超过 1、不漏水、坡顶没被覆盖。
 - `city_checks.py` 的首都场景会跑同样的坡检查；变异 `no-banks` 被抓到。
 - 真地形：`tools/ai/city-tests/terrain/CityCapitalSim.java`（原版 1.20.1 生成器，按生物群系挑玩家位置）。
 - `CitySquareChecks`（CITY-24）：广场半径、地标立着、主街穿门洞、大道、面朝广场的房子、合成首都 ≥650 栋；变异 `no-etoile`。
+- `CityTerrainChecks`（CITY-26）：相邻空地高差最大 ≤16、≥10 的 ≤0.3%、≥4 的坎面是砌石；岸边空地砌岸加栏杆（≤2% 没砌）、不低于水面；变异 `no-grading`、`open-shores`。

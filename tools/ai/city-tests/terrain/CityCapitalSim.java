@@ -199,10 +199,12 @@ public class CityCapitalSim {
             }
             CityChecks.Scene here = new CityChecks.Scene(kind, x, z, Math.atan2(pick[5], pick[4]), hts::ground, null);
             here.waterF = hts::water;
+            here = CityChecks.graded(here, plan);                  // CITY-26: the ground the town stands on
             int before = CityChecks.failed;
             CityAirportChecks.gates(here, p, plan);
             CitySquareChecks.gates(here, p, plan);                   // CITY-24
             CityFlakChecks.gates(here, p, plan);                     // CITY-25
+            CityTerrainChecks.gates(here, p, plan);                // CITY-26: no cliffs, the shores walled
             CityTerraformBench.check(CityChecks.failed == before, kind + ": the airport gates of the city checks");
             String banks = CityTerraformBench.summary(plan);
             String stage = pick[7] == 1 ? (pick[6] == 1 ? "made near" : "made in a zone") : pick[6] == 1 ? "near" : "zone";
