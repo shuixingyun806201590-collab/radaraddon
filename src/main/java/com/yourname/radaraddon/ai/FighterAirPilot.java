@@ -323,6 +323,12 @@ public final class FighterAirPilot {
 	private boolean acmEligible;
 	/** The hull this pilot last flew: onRemoved gives its stick back to TAOV (S0, TaovPilotOwner.LEGACY never expires on its own). */
 	private long taovShipId;
+	/** AGGR-1: campaign noxes fighters press instead of holding the BVR standoff (CampaignFighterPress); every other hull: off. */
+	private final CampaignFighterPress press = new CampaignFighterPress();
+	private boolean pressOn;
+	private long pressShip;
+	private int pressAct = -1;
+	private double pressReach = Double.NaN;
 
 	public void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {
 		if (sl == null || worldPosition == null || myId == 0L) return;
@@ -994,6 +1000,7 @@ public final class FighterAirPilot {
 	}
 
 	private void refreshGraph(ServerLevel sl, BlockPos worldPosition, long myId) {
+		pressAct = -1; // AGGR-1: set again below (applyPress) only for a campaign noxes fighter on an air target
 		DsProgram prog = DsHooks.programOf(myId);
 		scanAirframe(sl, worldPosition);
 		graphHeliAgm = frameHeliAgm
@@ -1333,6 +1340,7 @@ public final class FighterAirPilot {
 			applyShipPass(range);
 			applyFox2Envelope(range, myId);
 			applyBvrEnvelope(range, myId);
+			applyPress(sl, ship, own, range, inbound, missileX, missileZ, radar, myId);
 		}
 		if (tickCounter % 40 == 0) {
 			DsTaovTuneApply.apply(sl, myId, (DsGraphProgram) prog);
@@ -1466,6 +1474,10 @@ public final class FighterAirPilot {
 	}
 
 	private void tickBvr(ServerLevel sl, BlockPos worldPosition, long myId) {
+		if (pressAct >= 0) {
+			tickPress(sl, worldPosition, myId);
+			return;
+		}
 		if (DsContactKind.ship(tgtKind) || targetShipId == 0L) {
 			return;
 		}
@@ -1736,6 +1748,10 @@ public final class FighterAirPilot {
 		graphHeliYaw = false;
 		if (graphHeli) {
 			steerHeli(sl, ship, worldPosition);
+			return;
+		}
+		if (pressAct == CampaignFighterPress.ACT_EVADE) {
+			steerPressEvade(sl, ship, worldPosition);
 			return;
 		}
 		if (graphKind == DsIntentKind.WAIT || graphKind == DsIntentKind.CHAFF) {
@@ -2967,6 +2983,115 @@ public final class FighterAirPilot {
 			}
 		}
 		// #endregion
+	}
+
+	/**
+	 * AGGR-1: a campaign noxes fighter's decision for this tick (CampaignFighterPress), over what the BVR graph and applyBvrEnvelope
+	 * chose: close in (FACE), gun inside reach, beam an inbound missile a bounded number of times, break only to avoid collision. Air
+	 * targets only; RTB / HOLD from the graph stand. pressAct stays -1 for every other hull, so nothing below changes for them.
+	 */
+	private void applyPress(ServerLevel sl, Object ship, Vec3 own, double range, boolean inbound, double mx, double mz,
+			BvrRadarShot radar, long myId) {
+		if (pressShip != myId || tickCounter % 20 == 0) {
+			pressShip = myId;
+			pressOn = pressWanted(sl, myId);
+		}
+		pressAct = -1;
+		if (!pressOn || DsContactKind.ship(tgtKind) || targetShipId == 0L || own == null || !Double.isFinite(range)) {
+			return;
+		}
+		if (graphKind == DsIntentKind.RTB || graphKind == DsIntentKind.HOLD) {
+			return;
+		}
+		press.target(targetShipId);
+		Vec3 nose = ship == null ? null : VS2ReflectionHelper.getShipNose(ship);
+		if (nose == null && ship != null) {
+			nose = VS2ReflectionHelper.getShipForward(ship);
+		}
+		double yaw = nose == null ? 0.0 : Math.toDegrees(Math.atan2(nose.x, nose.z));
+		pressAct = press.step(sl.getGameTime(), range, inbound, own.x, own.z, tx, tz, mx, mz, yaw);
+		pressReach = radar != null && radar.hasRing ? radar.rMax : Double.NaN;
+		if (pressAct == CampaignFighterPress.ACT_BREAK) {
+			graphKind = DsIntentKind.SEPARATE;
+		} else if (pressAct == CampaignFighterPress.ACT_EVADE) {
+			graphKind = DsIntentKind.TURN;
+		} else if (pressAct == CampaignFighterPress.ACT_GUN) {
+			graphKind = DsIntentKind.FIRE_GUN;
+		} else {
+			graphKind = DsIntentKind.FACE;
+		}
+	}
+
+	/** AGGR-1: a live campaign FIGHTER unit (not the ace) on a noxes blueprint, flying the graph BVR program. */
+	private boolean pressWanted(ServerLevel sl, long myId) {
+		if (!CampaignFighterPress.ON || !graphBvr) {
+			return false;
+		}
+		com.yourname.radaraddon.campaign.CampaignUnit u = com.yourname.radaraddon.campaign.CampaignRuntime.unit(sl, myId);
+		return u != null && CampaignFighterPress.eligible(true, true,
+				u.kind == com.yourname.radaraddon.campaign.CampaignKind.FIGHTER, u.ace, u.blueprint, graphBvr);
+	}
+
+	/** AGGR-1: missiles with no range band (CampaignFighterPress.weapon), decoys while a missile is inbound. */
+	private void tickPress(ServerLevel sl, BlockPos worldPosition, long myId) {
+		Object ship = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
+		if (graphInbound) {
+			dumpDecoys(sl, ship, worldPosition);
+		}
+		if (targetShipId == 0L || benchHoldFire(myId)) {
+			return;
+		}
+		Vec3 own = origin(sl, worldPosition);
+		Vec3 nose = ship == null ? null : VS2ReflectionHelper.getShipNose(ship);
+		if (nose == null && ship != null) {
+			nose = VS2ReflectionHelper.getShipForward(ship);
+		}
+		if (own == null || nose == null || nose.lengthSqr() < 1.0e-8) {
+			return;
+		}
+		Vec3 to = new Vec3(tx, ty, tz).subtract(own);
+		if (to.lengthSqr() < 16.0) {
+			return;
+		}
+		double range = Math.hypot(to.x, to.z);
+		double dot = nose.normalize().dot(to.normalize());
+		boolean flying = ownRoundFlying(sl, worldPosition, myId);
+		int w = press.weapon(sl.getGameTime(), pressAct, range, dot, pressReach, foxLeft, farLeft, flying);
+		if (w == CampaignFighterPress.WPN_IR) {
+			double heat = com.yourname.radaraddon.guidance.aam.IrHeatIndex.heatOfShip(sl, targetShipId);
+			if (!DsContactKind.air(tgtKind) && !com.yourname.radaraddon.guidance.aam.IrHeatIndex.isHot(heat)) {
+				w = farLeft > 0 && dot >= CampaignFighterPress.RADAR_NOSE ? CampaignFighterPress.WPN_RADAR : CampaignFighterPress.WPN_NONE;
+			}
+		}
+		if (w == CampaignFighterPress.WPN_NONE) {
+			return;
+		}
+		boolean ir = w == CampaignFighterPress.WPN_IR;
+		if (launch(sl, worldPosition, ir, ir)) {
+			roundBusy = true;
+			press.fired(sl.getGameTime(), range);
+		}
+	}
+
+	/** AGGR-1: the beam turn (三九) CampaignFighterPress picked, at most 6 degrees a tick, decoys while the missile is inbound. */
+	private void steerPressEvade(ServerLevel sl, Object ship, BlockPos worldPosition) {
+		Vec3 own = origin(sl, worldPosition);
+		Vec3 nose = ship == null ? null : VS2ReflectionHelper.getShipNose(ship);
+		if (nose == null && ship != null) {
+			nose = VS2ReflectionHelper.getShipForward(ship);
+		}
+		if (nose == null) {
+			nose = new Vec3(0.0, 0.0, 1.0);
+		}
+		double yaw = Math.toDegrees(Math.atan2(nose.x, nose.z));
+		double floor = AiAltitude.floorAhead(sl, own.x, own.z, nose.x, nose.z, nose.x, nose.z);
+		double diff = wrapDeg(press.evadeYaw() - yaw);
+		double rad = Math.toRadians(yaw + Math.copySign(Math.min(6.0, Math.abs(diff)), diff));
+		steerAlong(new Vec3(Math.sin(rad), 0.0, Math.cos(rad)), steerPitch(own.y, floor, 0.0),
+				FighterManeuver.speed(FighterManeuver.BEAM));
+		if (graphInbound) {
+			dumpDecoys(sl, ship, worldPosition);
+		}
 	}
 
 	private void fillGunAim(ServerLevel sl, Object ship, BlockPos worldPosition) {

@@ -31,3 +31,4 @@
 - `工坊 保存重试 CAS 旧草稿覆盖 hullHash 半资产` → [工坊保存事务](lessons/ds-workbench-transactions.md)；故障注入过，游戏未验。（10-28 自索引移入）
 - `AI弹早爆` → [AI近炸](lessons/ai-missile-fuze-hull.md)；`AI近距不开炮` → [机炮](lessons/ai-close-guns.md)；`红外弹弱` → [红外](lessons/ir-aam-weak.md)（10-27 自索引移入）
 - `远距尾烟 硬色带 余烟`→[尾烟柔边](lessons/missile-far-trail.md)（2026-11-02 自索引移来）
+- `旋翼别人看不转 扬尘不一致`→[旋翼同步](lessons/rotor-sync.md)（11-05 自索引移入，AGGR-1 腾预算）
