@@ -133,7 +133,9 @@ public final class GroundChainBench {
 		if (System.getProperty("nav.carMargin") != null) rules.carMargin = Double.parseDouble(System.getProperty("nav.carMargin"));   // GV-20 sweeps
 		GroundNavRules hull = rules.forModel(model);
 		GroundNavBudget budget = new GroundNavBudget();
-		budget.nanosPerTick = 1_000_000L;
+		// GV-20: the generator-built world marches count budgets only (reproducible under load, as the tac bench); the GV-INT scenarios keep
+		// the in-game 1 ms wall-clock cap
+		if (!sc.name.startsWith("w_") && !sc.name.startsWith("car_w_")) budget.nanosPerTick = 1_000_000L;
 		GroundNavMap map = new GroundNavMap(t, rules);
 		int n = sc.vehicles.size();
 		GroundReservations res = new GroundReservations(Math.max(8, n));
@@ -168,6 +170,8 @@ public final class GroundChainBench {
 		int tickCount = 0;
 		double minClear = Double.POSITIVE_INFINITY, travelled0 = 0, minGap = Double.POSITIVE_INFINITY, maxV0 = 0;
 		int deepWater = 0, hardHits = 0, driverStuck = 0, maxAttempts = 0, escapeTicks = 0, pivots = 0;
+		double hardX = Double.NaN, hardZ = Double.NaN, hardT = -1;   // GV-20: where the hull first touched a hard column
+		int solidHits = 0;   // GV-20: ticks a leader's hull corner stood in a hard column that is no crushable obstacle (wall, rail, tree, deep water)
 		boolean flip = false, done = false;
 		int tick;
 		for (tick = 0; tick < maxTicks && !done; tick++) {
@@ -222,6 +226,15 @@ public final class GroundChainBench {
 				k.intent = GroundNavBridge.toDrive(in, states[i], pilots[i].arrived());
 				k.intentAge = 0.0;
 				GroundRoute r = pilots[i].route();
+				if (r != lastRoute[i] && i == 0 && r != null && sc.name.equals(System.getProperty("chain.trace")) && System.getProperty("chain.route") != null) {
+					StringBuilder rs = new StringBuilder("R " + sc.name + String.format(Locale.ROOT, " %.1f len %.1f:", tick * 0.05, r.length()));
+					double[] rp = new double[2];
+					for (double sv = 0; sv <= r.length(); sv += 4.0) {
+						r.pointAt(sv, rp);
+						rs.append(String.format(Locale.ROOT, " %.1f,%.1f", rp[0], rp[1]));
+					}
+					System.err.println(rs);
+				}
 				if (r != lastRoute[i]) {
 					lastRoute[i] = r;
 					k.driver.reset();   // GroundNavLink.replanned：换路后清驾驶员的卡住 / 到点状态
@@ -241,7 +254,12 @@ public final class GroundChainBench {
 				if (k.maxRoll > 60 || k.maxPitch > 60) flip = true;
 				double c = cornerClearance(t, g, hull.halfLength, hull.halfWidth);
 				if (c < minClear) minClear = c;
-				if (c <= 0.0) hardHits++;
+				if (c <= 0.0 && hardHits++ == 0) {
+					hardX = g.x();
+					hardZ = g.z();
+					hardT = tick * 0.05;
+				}
+				if (i == 0 && c <= 0.0 && solidCorner(t, g, hull.halfLength, hull.halfWidth)) solidHits++;
 				if (t.trueClass(g.x(), g.z()) == GroundCell.WATER && t.trueDepth(g.x(), g.z()) > model.fordDepth + 1e-6) deepWater++;
 				GroundDriveOutput o = k.lastOut;
 				if (o != null) {
@@ -310,6 +328,10 @@ public final class GroundChainBench {
 		out(sb, name, "maxV", maxV0);
 		out(sb, name, "minClear", minClear);
 		out(sb, name, "hardHits", hardHits);
+		out(sb, name, "solidHits", solidHits);
+		out(sb, name, "hardX", hardX);
+		out(sb, name, "hardZ", hardZ);
+		out(sb, name, "hardT", hardT);
 		out(sb, name, "wallPush", tanks[0].wallPush);
 		out(sb, name, "flip", flip ? 1 : 0);
 		out(sb, name, "deepWater", deepWater);
@@ -360,6 +382,18 @@ public final class GroundChainBench {
 		out(sb, name, "hardHits", hardHits);
 		out(sb, name, "flip", flip ? 1 : 0);
 		return sb.toString();
+	}
+
+	/** GV-20：某个车体角落在不能碾的硬格里（墙 / 护栏 / 树 / 深水；能碾的栅栏、长椅不算）。 */
+	static boolean solidCorner(SynthTerrain t, GroundState g, double halfLength, double halfWidth) {
+		double fx = Math.sin(g.yaw()) * halfLength, fz = -Math.cos(g.yaw()) * halfLength;
+		double rx = Math.cos(g.yaw()) * halfWidth, rz = Math.sin(g.yaw()) * halfWidth;
+		for (int k = 0; k < 4; k++) {
+			double px = g.x() + (k < 2 ? fx : -fx) + ((k & 1) == 0 ? rx : -rx), pz = g.z() + (k < 2 ? fz : -fz) + ((k & 1) == 0 ? rz : -rz);
+			int bx = (int) Math.floor(px), bz = (int) Math.floor(pz);
+			if (t.inside(bx, bz) && t.hard(bx, bz) && Float.isNaN(t.crushNeed[t.idx(bx, bz)])) return true;
+		}
+		return false;
 	}
 
 	/** 四个车体角到最近硬格面的最小距离 m（GV-1 航向：前 = (sin yaw, −cos yaw)，右 = (cos yaw, sin yaw)）。 */

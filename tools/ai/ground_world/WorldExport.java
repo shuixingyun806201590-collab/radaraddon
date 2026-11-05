@@ -133,16 +133,7 @@ public final class WorldExport {
 	}
 
 	static String className(int k) {
-		if (k == GroundCell.OPEN) return "OPEN";
-		if (k == GroundCell.ROAD) return "ROAD";
-		if (k == GroundCell.SOFT) return "SOFT";
-		if (k == GroundCell.WATER) return "WATER";
-		if (k == GroundCell.SOLID) return "SOLID";
-		if (k == GroundCell.TREE) return "TREE";
-		if (k == GroundCell.LAVA) return "LAVA";
-		if (k == GroundCell.UNKNOWN) return "UNKNOWN";
-		if (k == GroundCell.CRUSH) return "CRUSH";
-		return "?" + k;
+		return WorldClassify.className(k);
 	}
 
 	static String classLine(int[] counts) {

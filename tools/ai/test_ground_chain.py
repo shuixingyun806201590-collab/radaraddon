@@ -21,12 +21,18 @@ REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src/main/java/com/yourname/radaraddon"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_ground_ai as gv1  # noqa: E402  (PURE_WHEEL / PURE_GROUND 文件表、HULL、BENCH)
+import ground_worlds  # noqa: E402  (GV-20：真实道路 / 城镇生成器造的世界，按游戏地类规则分类)
 
 NAV = SRC / "ai/ground/nav"
 BRIDGE = SRC / "ai/ground/GroundNavBridge.java"
 HARNESS = REPO / "tools/ai/ground_nav"
 CHAIN = REPO / "tools/ai/ground/GroundChainBench.java"
 
+# GV-20：真实生成器造的世界上的行军（WorldScenes）；汽车在城镇主街和钢桁架桥上还到不了（卡片第 5 段，只门不翻、不下水）
+W_T72 = ["w_bridge", "w_tunnel", "w_truss", "w_fill", "w_cut", "w_town", "w_capital", "w_ring"]
+W_CAR = ["car_w_bridge", "car_w_tunnel", "car_w_fill", "car_w_cut", "car_w_capital", "car_w_ring"]
+W_CAR_OPEN = ["car_w_town", "car_w_truss"]
+GW_DIR = None
 # 真车闭环场景与门（时限 = GV-2 场景时限 × 1.5，GroundChainBench.TIME_FACTOR）
 CAR_SCEN = ["car_flat", "car_hills_gentle", "car_craters", "car_village", "car_uturn", "car_side_goal"]
 SCEN = ["flat", "hills_gentle", "ridge_climb", "river_bridge", "narrow_gate", "craters", "forest", "village", "crossing", "chain_uturn", "chain_platoon2",
@@ -66,6 +72,13 @@ GATES = [
     ("car_uturn", "maxV", ">=", 8.0, "汽车掉头：打满舵掉过来往前开（不是一路倒车，倒车限 2.5 m/s）"),
     ("car_uturn", "ratio", "<=", 1.4, "汽车掉头路程 / 参考 ≤ 1.4（掉头圈约 2 × 9.5 m）"),
     ("car_village", "minClear", ">=", 0.25, "汽车过村庄：车体角离硬格 ≥ 0.25 m"),
+    # ---- GV-20 真实生成器造的世界（野外道路：过河桥、山脊隧道、钢桁架海桥、路堤、长路堑；城镇主街进城；首都进城到圆广场、绕广场）----
+    *[(s, "arrived", ">=", 1, "GV-20 到达") for s in W_T72 + W_CAR],
+    *[(s, "partial", "<=", 0, "GV-20 不是走到一半的替代终点（目标可达）") for s in W_T72 + W_CAR],
+    *[(s, "failed", "<=", 0, "GV-20 导航未放弃") for s in W_T72 + W_CAR],
+    *[(s, "flip", "<=", 0, "GV-20 不翻") for s in W_T72 + W_CAR + W_CAR_OPEN],
+    *[(s, "deepWater", "<=", 0, "GV-20 不下深水（不从桥 / 路堤掉下去）") for s in W_T72 + W_CAR + W_CAR_OPEN],
+    *[(s, "solidHits", "<=", 0, "GV-20 车体角不进墙 / 护栏 / 树（能碾的长椅、栅栏不算）") for s in W_T72 + W_CAR],
 ]
 # 变异：(名字, 原文, 改成, 跑哪些场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -88,6 +101,17 @@ MUTANTS = [
     ("局部层用地图（T-72）规则当本车（汽车逻辑不生效）", "this.rules = map.rules.forModel(model);", "this.rules = map.rules;",
      "car_uturn,car_village", [("car_uturn", "pivots"), ("car_uturn", "arrived"), ("car_village", "pivots"), ("car_village", "hardHits"),
                               ("car_uturn", "goalDist"), ("car_village", "minClear")], NAV / "GroundNavPilot.java"),
+    # ---- GV-20（真实生成器造的世界）----
+    ("悬崖两边都堵（墙脚那格也堵：隧道只剩一格宽、城镇街道窄 2 格）", "if (wvalid[ni] && h0 - wh[ni] > maxStep) cliff = true;",
+     "if (wvalid[ni] && Math.abs(wh[ni] - h0) > maxStep) cliff = true;", "w_tunnel,w_town",
+     [("w_tunnel", "arrived"), ("w_tunnel", "partial"), ("w_tunnel", "failed"), ("w_town", "arrived"), ("w_town", "failed"), ("w_town", "partial"),
+      ("w_tunnel", "solidHits"), ("w_town", "solidHits")], NAV / "GroundNavMap.java"),
+    ("汽车净距余量照 T-72（0.75 m：9 宽桥面中心只剩一格）", "r.margin = m.car() ? carMargin : margin;", "r.margin = margin;", "car_w_bridge,car_w_tunnel",
+     [("car_w_bridge", "arrived"), ("car_w_bridge", "failed"), ("car_w_bridge", "partial"), ("car_w_tunnel", "arrived"), ("car_w_tunnel", "failed"),
+      ("car_w_tunnel", "partial")], NAV / "GroundNavRules.java"),
+    ("汽车按地图（T-72）净距寻路（跟线说路堵了、同一条路一直重规划）", "this.search = new GroundNavSearch(map, rules);", "this.search = new GroundNavSearch(map);",
+     "car_w_bridge,car_w_tunnel,car_w_cut", [(s, k) for s in ("car_w_bridge", "car_w_tunnel", "car_w_cut") for k in ("arrived", "failed", "partial", "solidHits")],
+     NAV / "GroundNavPilot.java"),
 ]
 
 
@@ -130,7 +154,7 @@ def compile_and_run(javac, java, folder, mode, only=None, bridge_src=None, overr
     out_dir.mkdir(parents=True, exist_ok=True)
     subprocess.run([javac, "--release", "17", "-encoding", "UTF-8", "-nowarn", "-proc:none", "-d", str(out_dir), *map(str, files)], check=True,
                    capture_output=True, text=True)
-    cmd = [java, "-cp", str(out_dir), "GroundChainBench", mode] + ([only] if only else [])
+    cmd = [java] + (["-Dgw.dir=" + str(GW_DIR)] if GW_DIR else []) + ["-cp", str(out_dir), "GroundChainBench", mode] + ([only] if only else [])
     r = subprocess.run(cmd, check=True, capture_output=True, text=True)
     return r.stdout
 
@@ -162,6 +186,8 @@ def check(metrics, gates, limit_time=True):
             fails.append(f"{scen}.{key}: {shown} ({label})")
     if limit_time:
         for scen, m in metrics.items():
+            if scen in W_CAR_OPEN:
+                continue   # GV-20: open items (card section 5), gated on no flip / no deep water only
             if "time" in m and "timeLimit" in m:
                 ok = m["time"] < m["timeLimit"] - 0.1
                 rows.append((ok, scen, "time", f"{m['time']:.1f} < {m['timeLimit']:.0f}", "时限内结束"))
@@ -204,6 +230,8 @@ def main():
     if not javac:
         ap.error("No javac found; supply --jdk pointing to JDK 17 or newer")
     java = str(Path(javac).with_name("java" + suffix))
+    global GW_DIR
+    GW_DIR = ground_worlds.ensure(javac=javac, java=java)   # GV-20: export (or reuse) the generator-built worlds
     with tempfile.TemporaryDirectory(prefix="radar-chain-") as folder:
         out = compile_and_run(javac, java, folder, "all", args.only)
     if "DONE" not in out:

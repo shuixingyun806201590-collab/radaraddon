@@ -517,12 +517,14 @@ public final class GroundTacBench {
 	static List<Scen> worldEncounters() {
 		List<Scen> l = new ArrayList<>();
 		if (!WorldScenes.available()) return l;
+		for (int seed = 1; seed <= worldSeeds; seed++)
 		for (int v = 0; v < 2; v++) {
 			boolean ifv = v == 1;
-			String sfx = ifv ? "_ifv" : "";
+			String sfx = (ifv ? "_ifv" : "") + (seed > 1 ? "_s" + seed : "");
+			int at = l.size();
 			l.add(roadEnc("wenc_bridge" + sfx, "road-river", 4, 380, 560, 620, ifv, 150));
 			l.add(roadEnc("wenc_tunnel" + sfx, "road-ridge", 1, 240, 520, 560, ifv, 150));
-			l.add(roadEnc("wenc_truss" + sfx, "road-strait", 1, 40, 660, 700, ifv, 240));
+			l.add(roadEnc("wenc_truss" + sfx, "road-strait", 1, 40, 540, 565, ifv, 240));   // on the truss (its east joint: WorldScenes)
 			WorldGrid.Street main = WorldGrid.streets("city-mc-river-hills").get(0);
 			double[] tc = WorldGrid.city("city-mc-river-hills");
 			double[] e = WorldScenes.nearestStreet("city-mc-river-hills", tc[0], tc[1]);
@@ -532,9 +534,14 @@ public final class GroundTacBench {
 			double rr = Math.max(8, cc[7] - 5);
 			double[] ce = WorldScenes.nearestStreet("city-capital", cc[5] - Math.cos(cc[3]) * rr, cc[6] - Math.sin(cc[3]) * rr);
 			l.add(townEnc("wenc_capital" + sfx, "city-capital", cmain, 12, ce[0], ce[1], ifv, 240));
+			for (int k = at; k < l.size(); k++) l.get(k).seed = seed - 1;   // GV-20 training: the guns' dispersion (as the GV-18 duels)
+			if (seed > 1) for (int k = at; k < l.size(); k++) l.get(k).targets.get(0).gunner = new Random(4242L * seed + 17);
 		}
 		return l;
 	}
+
+	/** GV-20: enemy gunner / dispersion seeds of the world encounters ({@code --worldSeeds=N}; the regression suite runs seed 1). */
+	static int worldSeeds = 1;
 
 	static Scen roadEnc(String name, String world, int lineId, int i0, int iEnemy, int iMarch, boolean ifv, double limit) {
 		WorldGrid.Line ln = WorldScenes.line(world, lineId);
@@ -2537,6 +2544,7 @@ public final class GroundTacBench {
 			else if (a.startsWith("--rules=")) rulesOverride = a.substring(8);
 			else if (a.startsWith("--rulesB=")) rulesOverrideB = a.substring(9);
 			else if (a.equals("--train")) trainSeeds = true;
+			else if (a.startsWith("--worldSeeds=")) worldSeeds = Integer.parseInt(a.substring(13));
 			else if (mode.equals("all") && (a.equals("scenarios") || a.equals("unit"))) mode = a;
 			else if (!a.equals("all")) only = a;
 		}

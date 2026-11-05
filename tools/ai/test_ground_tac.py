@@ -49,6 +49,12 @@ MIRROR = [f"mir_{d}_s{s}" for d in ("open", "ridge", "urban") for s in (1, 2, 3)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
 SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
 ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY
+# GV-20 (user 11-05 "野外道路遭遇 / 城镇遭遇 / 首都遭遇"): the GV-13 enemy tank on worlds the real generators built (-Dgw.dir); the IFV on the
+# truss bridge (stuck at its west viaduct) and its town wall contact are open items (card section 5)
+W_ENC = [f"wenc_{b}{v}" for b in ("bridge", "tunnel", "truss", "town", "capital") for v in ("", "_ifv")
+         if not (b == "truss" and v) and not (b == "town" and v)]
+W_ENC_OPEN = ["wenc_truss_ifv", "wenc_town_ifv"]
+GW_DIR = None
 GATES = [
     *[(s, "blockedShots", "<=", 0, "被视线遮挡时不开火（开火瞬间真实地形视线必须通）") for s in ALL],
     *[(s, "friendlyHits", "<=", 0, "无误伤友军（炮弹不穿过友车盒）") for s in ALL],
@@ -206,6 +212,12 @@ GATES = [
     ("ifv_vehicle", "outcome", ">=", 1, "导弹 + 机炮打掉 200 m 横穿的车"),
     *[(s, "outcome", ">=", 1, "步战车对正常敌坦克（4 s 装填、4 发打死）：先打掉") for s in ["ifv_duel_s1", "ifv_duel_s2", "ifv_duel_s3"]],
     *[(s, "missileHits", ">=", 1, "对坦克用导弹（机炮打坦克 10 发才顶 1 发）") for s in ["ifv_duel_s1", "ifv_duel_s2", "ifv_duel_s3"]],
+    # GV-20 真实生成器造的世界上的遭遇（野外道路：过河桥、山脊隧道、钢桁架桥；城镇；首都圆广场），T-72 与轮式步战车：开到交战位置并开火、
+    # 不是半路的替代终点、不翻；胜负靠一颗种子说明不了（多种子见卡片第 5 段）
+    *[(s, "firstShotT", ">=", 0.0, "GV-20 开到能打的位置并开火") for s in W_ENC],
+    *[(s, "partial", "<=", 0, "GV-20 去交战位置的路不是半截（目标可达）") for s in W_ENC + W_ENC_OPEN],
+    *[(s, "wallTanks", "<=", 0, "GV-20 不顶墙") for s in W_ENC],
+    *[(s, "flip", "<=", 0, "GV-20 不翻") for s in W_ENC + W_ENC_OPEN],
 ]
 # 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -335,7 +347,7 @@ def compile_and_run(javac, java, folder, mode, only=None, overrides=None, extra=
     files = sources(overrides) + [stub / "Vec3.java"]
     subprocess.run([javac, "--release", "17", "-encoding", "UTF-8", "-nowarn", "-proc:none", "-d", str(out_dir), *map(str, files)], check=True,
                    capture_output=True, text=True)
-    cmd = [java, "-cp", str(out_dir), "GroundTacBench", mode] + ([only] if only else []) + list(extra)
+    cmd = [java] + (["-Dgw.dir=" + str(GW_DIR)] if GW_DIR else []) + ["-cp", str(out_dir), "GroundTacBench", mode] + ([only] if only else []) + list(extra)
     r = subprocess.run(cmd, check=True, capture_output=True, text=True)
     return r.stdout
 
@@ -380,6 +392,8 @@ def main():
     if not javac:
         ap.error("No javac found; supply --jdk pointing to JDK 17 or newer")
     java = str(Path(javac).with_name("java" + suffix))
+    global GW_DIR
+    GW_DIR = chain.ground_worlds.ensure(javac=javac, java=java)   # GV-20: the generator-built worlds
     extra = []
     if args.replay:
         Path(args.replay).mkdir(parents=True, exist_ok=True)

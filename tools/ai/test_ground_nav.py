@@ -32,6 +32,85 @@ PASS = FAIL = 0
 # 本机空载 CALIB 69 ms（有并行编译时 100），推得作者机 CALIB_REF ≈ 69 / 1.8 = 38。门槛按 max(1, CALIB / CALIB_REF) 放大：作者机上原门不变，慢机器按比例折算。
 CALIB_REF = 38.0
 
+# GV-20: the offline port of the game's terrain reader (tools/ai/ground_world/WorldClassify, the generator-built worlds' classifier) and its
+# rule-by-rule cases (ClassifyCheck); the port must list the game's rule tags in the game's order; each port mutation must fail its case
+WORLD = ROOT / "tools/ai/ground_world"
+GAME_LEVEL = SRC / "ai/ground/GroundTerrainLevel.java"
+GAME_COLUMN = SRC / "ai/ground/GroundColumnRead.java"
+CLASSIFY_FILES = ["WorldBlocks.java", "WorldVoxels.java", "WorldClassify.java", "ClassifyCheck.java"]
+CLASSIFY_DEPS = [SRC / "campaign/road/RoadDeck.java", SRC / "campaign/road/RoadMask.java", NAV / "GroundColumnFloor.java", NAV / "GroundCell.java"] + \
+    [SRC / "vehicle/wheel" / (n + ".java") for n in ("TrackCrush", "TrackCrushBlock", "TrackCrushCandidate", "TrackCrushVerdict", "WheelVec",
+                                                     "WheelBodyState", "WheelFrame", "WheelTuning", "WheelKind")]
+CLASSIFY_MUTANTS = [
+    ("隧道 / 桥面只在路面掩膜半径内取路面（2.5，GV-16 原值）", "WorldClassify.java", "deck.y(x, z, hardRadius);", "deck.y(x, z, 2.5);", "tunnel-shoulder"),
+    ("桥面不认台阶半砖（只看样本路面高）", "WorldClassify.java", "		if (boreOpen(x, deck, z)) return deck;\n", "", "truss-step-slab"),
+    ("只修 ROAD 列（桥面不修：桁架横梁读成墙）", "WorldClassify.java", "		if (d != RoadDeck.NONE && top > d - 1 + hullHeight) {",
+     "		if (road == ROAD && d != RoadDeck.NONE && top > d - 1 + hullHeight) {", "truss-deck"),
+    ("悬挂的栏杆 / 墙不算细（城镇人行道读成墙）", "WorldBlocks.java", "return k == GroundColumnFloor.SOLID && hangable && !full ? GroundColumnFloor.THIN : k;", "return k;",
+     "hanging-fence"),
+    ("悬挂层下只看 16 格", "../../../src/main/java/com/yourname/radaraddon/ai/ground/nav/GroundColumnFloor.java", "THIN_MAX = 2, SCAN = 32;", "THIN_MAX = 2, SCAN = 16;",
+     "hanging-fence"),
+]
+
+
+def rule_tags(text, kind="rule"):
+    return re.findall(r"\[" + kind + r" ([a-z-]+)\]", text)
+
+
+def classify_run(jc, jv, out, override=None):
+    """Compiles the reader port (with one file replaced) and runs ClassifyCheck: {case: PASS?}."""
+    out.mkdir(parents=True, exist_ok=True)
+    files = [WORLD / f for f in CLASSIFY_FILES] + CLASSIFY_DEPS
+    if override:
+        files = [override[1] if f.resolve() == override[0].resolve() else f for f in files]
+    r = subprocess.run([str(jc), "--release", "17", "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(out)] + [str(f) for f in files],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        return None, r.stdout + r.stderr
+    r = subprocess.run([str(jv), "-cp", str(out), "ClassifyCheck"], capture_output=True, text=True)
+    cases = {}
+    for l in r.stdout.splitlines():
+        if l.startswith("COLUMN classify-"):
+            parts = l.split()
+            cases[parts[1][len("classify-"):]] = parts[2] == "PASS"
+    return cases, r.stdout
+
+
+def classify_checks(jc, jv, tmp, mutate):
+    cases, outp = classify_run(jc, jv, tmp / "classify")
+    check(cases is not None and len(cases) >= 20, "GV-20 reader port + rule cases compile and run (%d cases)" % (len(cases) if cases else 0) + ("" if cases else ": " + outp[-1500:]))
+    for name, ok in (cases or {}).items():
+        check(ok, "GV-20 classify " + name + " (same rule as GroundTerrainLevel.classify)")
+    game = rule_tags(GAME_LEVEL.read_text(encoding="utf-8")) + rule_tags(GAME_COLUMN.read_text(encoding="utf-8"))
+    port = rule_tags((WORLD / "WorldClassify.java").read_text(encoding="utf-8"))
+    check(game == port and len(game) >= 16, "GV-20 rule by rule: the port lists the game reader's rules in its order (game %s, port %s)" % (" ".join(game), " ".join(port)))
+    gk = rule_tags(GAME_COLUMN.read_text(encoding="utf-8"), "kind")
+    pk = rule_tags((WORLD / "WorldBlocks.java").read_text(encoding="utf-8"), "kind")
+    check(gk == pk and len(gk) == 5, "GV-20 column kinds: GroundColumnRead.kind and the port in the same order (%s / %s)" % (" ".join(gk), " ".join(pk)))
+    lv = GAME_LEVEL.read_text(encoding="utf-8")
+    tunnel = lv[lv.find("[rule tunnel]"):lv.find("[rule empty]")]
+    check("CampaignRoadQuery.hardRadius()" in tunnel and "boreFloor(" in tunnel and "road == CampaignRoadQuery.ROAD" not in tunnel,
+          "GV-20 game tunnel rule: road surface within the hard width, bridges too, step-tolerant bore floor")
+    col = GAME_COLUMN.read_text(encoding="utf-8")
+    check("layerKind(chunk.getBlockState(pos.set(x, top, z)))" in col and "pastThin ? kind(st) : layerKind(st)" in col,
+          "GV-20 game overhang rule: a hanging fence / wall / gate counts as thin in the top layer")
+    if not mutate:
+        return
+    for name, fname, old, new, case in CLASSIFY_MUTANTS:
+        src = (WORLD / fname).resolve()
+        text = src.read_text(encoding="utf-8")
+        if text.count(old) != 1:
+            check(False, "GV-20 mutant %s: anchor found %d times" % (name, text.count(old)))
+            continue
+        mdir = tmp / ("cmut_" + str(abs(hash(name)) % 100000))
+        mdir.mkdir(parents=True, exist_ok=True)
+        mf = mdir / src.name
+        mf.write_text(text.replace(old, new), encoding="utf-8")
+        mc, _ = classify_run(jc, jv, mdir / "classes", (src, mf))
+        caught = mc is None or not mc.get(case, True)
+        check(caught, "GV-20 mutant %s makes classify %s FAIL" % (name, case))
+
+
 MUTATIONS = [
     ("margin0", ["maze", "bridge_meeting", "platoon_bridge", "large_map"]),
     ("nocorner", ["dynamic_wall", "platoon_bridge", "platoon_forest_road"]),
@@ -157,6 +236,8 @@ def main():
     for l in cols:
         check(" PASS " in l, "column floor " + l[7:])
     check(r.returncode == 0 and r2.returncode == 0 and len(cols) >= 22, "column floor checks ran (%d cases)" % len(cols))
+    # GV-20: the generator-built worlds' classifier is the game's reader, rule by rule
+    classify_checks(jc, jv, tmp, mutate and only is None)
     bad = source_checks()
     check(not bad, "source constraints (no MC/Forge/VS imports, no lambda / method ref / anonymous or nested classes): " + ("; ".join(bad) if bad else "ok"))
     # 1. scenarios

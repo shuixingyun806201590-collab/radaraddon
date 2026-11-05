@@ -6,7 +6,7 @@ import com.yourname.radaraddon.vehicle.wheel.TrackCrush;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrushBlock;
 
 /**
- * GV-20: {@code GroundTerrainLevel.classify} offline — the same rules in the same order (each marked "[rule name]" as in the game file;
+ * GV-20: {@code GroundTerrainLevel.classify} offline — the same rules in the same order (each marked with a "rule" tag in brackets, as in the game file;
  * {@code test_ground_nav.py} compares the two lists of tags), reading a {@link WorldVoxels} block world instead of a loaded chunk and the
  * road builder's masks ({@link RoadMask} built / bridges, {@link RoadDeck} pavement heights, as {@code CampaignRoadQuery} reads them)
  * instead of the campaign. {@code GroundColumnRead.surface / kind} (thin overhangs) and {@code crushColumn} (GV-13 crushable obstacles,
@@ -140,11 +140,13 @@ final class WorldClassify {
 	/** {@code GroundColumnRead.surface}: block y of the surface under a thin overhang with {@code headroom}, else {@code top}. */
 	int surface(int x, int z, int top, int headroom) {
 		int minY = WorldVoxels.MIN_Y;
-		if (top < minY || v.props(x, top, z).columnKind() != GroundColumnFloor.THIN) return top;
+		// [rule layer]
+		if (top < minY || v.props(x, top, z).layerKind() != GroundColumnFloor.THIN) return top;
 		int n = 0;
 		boolean pastThin = false;
 		for (int y = top; y >= minY && n < kinds.length; y--) {
-			int k = v.props(x, y, z).columnKind();
+			WorldBlocks.Props st = v.props(x, y, z);
+			int k = pastThin ? st.columnKind() : st.layerKind();
 			kinds[n++] = k;
 			if (!pastThin && k == GroundColumnFloor.THIN) continue;
 			pastThin = true;
@@ -230,5 +232,19 @@ final class WorldClassify {
 		lastDepth = need;
 		crushTop = top;
 		return true;
+	}
+
+	/** The class's name for reports. */
+	static String className(int k) {
+		if (k == GroundCell.OPEN) return "OPEN";
+		if (k == GroundCell.ROAD) return "ROAD";
+		if (k == GroundCell.SOFT) return "SOFT";
+		if (k == GroundCell.WATER) return "WATER";
+		if (k == GroundCell.SOLID) return "SOLID";
+		if (k == GroundCell.TREE) return "TREE";
+		if (k == GroundCell.LAVA) return "LAVA";
+		if (k == GroundCell.UNKNOWN) return "UNKNOWN";
+		if (k == GroundCell.CRUSH) return "CRUSH";
+		return "?" + k;
 	}
 }

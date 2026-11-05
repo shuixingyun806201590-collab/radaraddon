@@ -29,6 +29,8 @@ final class WorldBlocks {
 		final boolean full;
 		/** {@code fluid}: the block has a fluid state (water / lava, or waterlogged); {@code air}: {@code isAir} (air, cave / void air). */
 		final boolean fluid, lava, log, leaves, fenceLike, wallTag, bars, fire, road, soft, snowLayer, air;
+		/** Fence, wall or fence gate (GV-20 hanging layer). */
+		boolean hangable;
 		/**
 		 * {@code blocksMotion} (1.20.1 {@code BlockStateBase.isSolid}: forced on for lanterns / chains / bells, else a collision box whose
 		 * mean size is ≥ 0.729 or that is a full block high): carpets, flower pots, candles, heads, lily pads do not stop the heightmap.
@@ -74,12 +76,23 @@ final class WorldBlocks {
 
 		/** {@code GroundColumnRead.kind}: FLUID, AIR (no collision), SOLID (fences / walls / gates / doors / logs / leaves / full cube), THIN. */
 		int columnKind() {
+			// [kind fluid]
 			if (fluid) return GroundColumnFloor.FLUID;
+			// [kind air]
 			if (!collides()) return GroundColumnFloor.AIR;
+			// [kind solid]
 			if (fenceLikeForKind() || log || leaves || full) return GroundColumnFloor.SOLID;
+			// [kind bars]
 			if (bars) return GroundColumnFloor.THIN;
+			// [kind thin]
 			double h = top - bottom;
 			return h <= 0.5 + 1.0e-6 || narrow ? GroundColumnFloor.THIN : GroundColumnFloor.SOLID;
+		}
+
+		/** {@code GroundColumnRead.layerKind} (GV-20): a fence, wall or gate in the hanging layer is THIN. */
+		int layerKind() {
+			int k = columnKind();
+			return k == GroundColumnFloor.SOLID && hangable && !full ? GroundColumnFloor.THIN : k;
 		}
 
 		/** The kind rule's tag test: fences, walls, fence gates, doors (not trapdoors, glass, bars). */
@@ -141,7 +154,7 @@ final class WorldBlocks {
 			"netherrack", "basalt", "blackstone", "crimson_nylium", "warped_nylium", "gravel", "clay", "snow_block", "soul_sand", "soul_soil",
 			"end_stone", "calcite");
 	/** Collision but not {@code blocksMotion} (small boxes, no forced solidity): the heightmap passes through them. */
-	static final Set<String> NOT_SOLID_EXACT = Set.of("flower_pot", "candle", "lily_pad", "end_rod", "ladder", "scaffolding", "snow", "moss_carpet",
+	static final Set<String> NOT_SOLID_EXACT = Set.of("flower_pot", "candle", "lily_pad", "end_rod", "ladder", "scaffolding", "moss_carpet",
 			"sea_pickle", "turtle_egg", "frogspawn", "small_amethyst_bud", "medium_amethyst_bud", "large_amethyst_bud", "amethyst_cluster",
 			"pointed_dripstone");
 	static final Set<String> BLOCK_ENTITY_EXACT = Set.of("chest", "trapped_chest", "barrel", "furnace", "smoker", "blast_furnace", "hopper",
@@ -271,9 +284,11 @@ final class WorldBlocks {
 		}
 		boolean solid = !Double.isNaN(top) && !NOT_SOLID_EXACT.contains(n) && !n.endsWith("_carpet") && !n.startsWith("potted_")
 				&& !n.endsWith("_candle") && !n.endsWith("_head") && !n.endsWith("_skull");
-		return new Props(n, top, bottom, narrow, full, fluid, lava, log, leaves, fenceLike, wallTag, bars, fire, road, soft, snowLayer,
+		Props out = new Props(n, top, bottom, narrow, full, fluid, lava, log, leaves, fenceLike, wallTag, bars, fire, road, soft, snowLayer,
 				hardness(n), BLOCK_ENTITY_EXACT.contains(n) || n.endsWith("_shulker_box") || n.equals("shulker_box"),
 				TERRAIN_EXACT.contains(n), air, solid);
+		out.hangable = fence || gate || wall;
+		return out;
 	}
 
 	/** Vanilla destroy time (the crush rule reads it; ≤ 4 crushable). Families first, then exceptions; unknown 1.5. */

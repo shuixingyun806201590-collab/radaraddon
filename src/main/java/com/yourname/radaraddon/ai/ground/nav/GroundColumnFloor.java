@@ -15,8 +15,12 @@ package com.yourname.radaraddon.ai.ground.nav;
 public final class GroundColumnFloor {
 	/** Column kinds, top down. */
 	public static final int AIR = 0, THIN = 1, SOLID = 2, FLUID = 3;
-	/** Default thin layer thickness and the blocks the game side reads below the top (thin layer + headroom + floor, with room). */
-	public static final int THIN_MAX = 2, SCAN = 16;
+	/**
+	 * Default thin layer thickness and the blocks the game side reads below the top (thin layer + headroom + floor, with room). GV-20: 32
+	 * (was 16) — the campaign towns hang fence + chain brackets 20 over their pavements; the scan stops at the floor, so a short gap costs
+	 * the same.
+	 */
+	public static final int THIN_MAX = 2, SCAN = 32;
 
 	private GroundColumnFloor() {
 	}

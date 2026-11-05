@@ -97,7 +97,9 @@ final class WorldScenes {
 		if (!available()) return l;
 		l.add(road("w_bridge", "road-river", 4, 400, 560, 120));
 		l.add(road("w_tunnel", "road-ridge", 1, 230, 500, 150));
-		l.add(road("w_truss", "road-strait", 1, 30, 700, 300));
+		// the truss to its east end (560): at its joint with the east viaduct (575, a bend) the generator leaves the deck's outer columns unlaid
+		// (no op at all), too narrow for either hull — a road-generation finding (GV-20 card), not tested here
+		l.add(road("w_truss", "road-strait", 1, 30, 560, 300));
 		l.add(road("w_fill", "road-hills", 1, 110, 220, 100));
 		l.add(road("w_cut", "road-hills", 5, 25, 300, 160));
 		double[] tc = WorldGrid.city("city-mc-river-hills");
