@@ -38,6 +38,8 @@ public final class GaDriver {
 	private static final Set<Long> SPENT = new HashSet<>();
 	/** Campaign hulls taken by {@link #adopt}: the scan leaves them alone, CampaignAiPilots hands them back. */
 	private static final Set<Long> ADOPTED = new HashSet<>();
+	/** PL-014 R6: player-summoned friendly support hulls (GaSupport); the scan leaves them alone, never in a formation. */
+	private static final Set<Long> SUPPORT = new HashSet<>();
 	/** Formations (GF-1), one book per world; re-sorted every FLIGHT_EVERY ticks, the wing states every tick. */
 	private static final Map<String, GaFlightBook> BOOKS = new HashMap<>();
 	static final long FLIGHT_EVERY = 20;
@@ -63,11 +65,14 @@ public final class GaDriver {
 				GaRoster.activate(sid, false);
 				WORLD.remove(sid);
 				it.remove();
+				SUPPORT.remove(sid);
 				if (ADOPTED.remove(sid)) CampaignAiPilots.letGo(sid);
 				continue;
 			}
 			GaPilot p = row.getValue();
+			if (p.support != null) p.support.before(p, l.getGameTime());
 			p.tick(l, ship);
+			if (p.support != null) p.support.after(p);
 			if (p.gone()) {
 				boolean campaign = ADOPTED.remove(sid);
 				p.release(l, ship, campaign ? "核弹任务完成，交还战役" : "核弹任务完成，撤离后移除");
@@ -102,7 +107,7 @@ public final class GaDriver {
 			java.util.List<GaFlightMember> now = new java.util.ArrayList<>();
 			for (Map.Entry<Long, GaPilot> row : PILOTS.entrySet()) {
 				GaPilot p = row.getValue();
-				if (!world.equals(WORLD.get(row.getKey())) || p.last == null || p.fixed != null) continue;
+				if (!world.equals(WORLD.get(row.getKey())) || p.last == null || p.fixed != null || p.support != null) continue;
 				String zone = CampaignAiPilots.zone(row.getKey());
 				now.add(new GaFlightMember(row.getKey(), GaFlight.family(p.loadout), zone == null ? "free" : zone, p.last.pos, !GaFlight.busy(p.memory.phase)));
 			}
@@ -194,6 +199,58 @@ public final class GaDriver {
 		return null;
 	}
 
+	/**
+	 * PL-014 R6: fly a player-summoned friendly support hull {@code sid} (radionet.AirSupportOps) with {@code loadout}: orbit {@code anchor},
+	 * targets from {@link GaSupport#scan} only, never in a formation, never taken by the scan. Same refusals as {@link #adopt}. Null = flying.
+	 */
+	public static String support(ServerLevel l, long sid, int loadout, net.minecraft.world.phys.Vec3 anchor) {
+		if (anchor == null || !Double.isFinite(anchor.x) || !Double.isFinite(anchor.z)) return "盘旋中心无效";
+		Object ship = VsPhysics.shipById(l, sid);
+		if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) return "船未加载或不在本维度";
+		if (PILOTS.containsKey(sid)) return SUPPORT.contains(sid) ? null : "已由其他对地攻击任务驾驶";
+		String no = refusal(l, ship, sid);
+		if (no != null) return no;
+		GaPilot p = new GaPilot(sid, loadout);
+		p.support = new GaSupport(sid, anchor);
+		PILOTS.put(sid, p);
+		WORLD.put(sid, TaovAirFlightBridge.worldKey(l));
+		SUPPORT.add(sid);
+		GaRoster.activate(sid, true);
+		GaSupport.kick(l, ship, GaPilot.CRUISE);
+		RadarAddonMod.LOGGER.info("Ground-attack AI flies player support ship {} (loadout {})", sid, loadout);
+		return null;
+	}
+
+	/**
+	 * PL-014 R6: a support hull TAOV just built: keep the blueprint scan off it until {@link #support} takes it (or {@link #endSupport}).
+	 * Same server tick as the spawn, so the scan cannot have taken it first.
+	 */
+	public static void reserveSupport(long sid) {
+		if (sid > 0L && !PILOTS.containsKey(sid)) SUPPORT.add(sid);
+	}
+
+	/** PL-014 R6: the support state of a hull flown here, or null. */
+	public static GaSupport supportOf(long sid) {
+		GaPilot p = SUPPORT.contains(sid) ? PILOTS.get(sid) : null;
+		return p == null ? null : p.support;
+	}
+
+	/**
+	 * PL-014 R6: next pass on {@code point} (a VS hull within GaSupport.LOCK_R that GaSupport would take is locked instead). Null = accepted.
+	 */
+	public static String supportStrike(ServerLevel l, long sid, net.minecraft.world.phys.Vec3 point) {
+		GaSupport s = supportOf(sid);
+		GaPilot p = s == null ? null : PILOTS.get(sid);
+		if (p == null) return "不是盘旋中的队友机";
+		return s.callStrike(l, VsPhysics.shipById(l, sid), p, point, l.getGameTime());
+	}
+
+	/** PL-014 R6: stop flying a support hull (the radio side then removes it). */
+	public static void endSupport(ServerLevel l, long sid, String why) {
+		if (!SUPPORT.remove(sid)) return;
+		drop(l, sid, VsPhysics.shipById(l, sid), why);
+	}
+
 	/** CZ-1: hand an adopted campaign hull back (to the campaign's own stick); nothing for a hull this driver did not adopt. */
 	public static void disown(ServerLevel l, long sid, Object ship, String why) {
 		if (ADOPTED.remove(sid)) drop(l, sid, ship, why);
@@ -233,7 +290,7 @@ public final class GaDriver {
 	static void enrol(ServerLevel l, String world) {
 		for (Object ship : VS2ReflectionHelper.getAllShips(l)) {
 			long sid = VS2ReflectionHelper.getShipId(ship);
-			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l) || ADOPTED.contains(sid)) continue;
+			if (sid <= 0L || !VS2ReflectionHelper.isShipInDimension(ship, l) || ADOPTED.contains(sid) || SUPPORT.contains(sid)) continue;
 			boolean have = PILOTS.containsKey(sid);
 			boolean want = GaRoster.named(sid) || GaRoster.listed(AiInfoName.of(ship));
 			if (want && !have && !SPENT.contains(sid) && refusal(l, ship, sid) == null) {
@@ -289,6 +346,7 @@ public final class GaDriver {
 		}
 		PILOTS.remove(sid);
 		SPENT.remove(sid);
+		SUPPORT.remove(sid);
 		if (ADOPTED.remove(sid)) CampaignAiPilots.letGo(sid);
 		for (GaFlightBook book : BOOKS.values()) book.forget(sid);
 		GaRoster.activate(sid, false);
@@ -301,6 +359,7 @@ public final class GaDriver {
 		WORLD.clear();
 		SPENT.clear();
 		ADOPTED.clear();
+		SUPPORT.clear();
 		BOOKS.clear();
 		GaSense.forgetPlayers();
 		GaAgmStock.reset();
