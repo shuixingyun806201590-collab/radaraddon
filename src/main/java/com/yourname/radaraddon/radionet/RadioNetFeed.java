@@ -122,6 +122,12 @@ public final class RadioNetFeed {
         return Objects.hash(m.owner, m.ownerName, m.code, m.x, m.y, m.z, m.createdTick, m.affiliation, m.function, m.source);
     }
 
+    /** 续订阅，不发包（背负电台背在身上 = 一直"在电台旁"）。没有订阅就什么都不做。 */
+    public static void touch(UUID player, long now) {
+        RadioNetFeedSub sub = player == null ? null : SUBS.get(player);
+        if (sub != null && now >= sub.lastUse) sub.lastUse = now;
+    }
+
     public static void forget(UUID player) {
         if (player != null) SUBS.remove(player);
     }

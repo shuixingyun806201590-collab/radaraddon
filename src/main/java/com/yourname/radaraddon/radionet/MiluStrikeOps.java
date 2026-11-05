@@ -63,7 +63,7 @@ public final class MiluStrikeOps {
             RadioStationSnap near = RadioNetOps.findNear(player);
             radio = near == null ? BlockPos.ZERO : near.pos;
         }
-        if (!RadioNetOps.nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控";
+        if (!RadioNetOps.nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
         RadioStationSnap st = RadioNetIndex.get(sl, radio);
         int iff = st == null ? 0 : st.iff;
         if (iff <= 0) return "§c先打开电台/火控设置 IFF";

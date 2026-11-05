@@ -889,7 +889,7 @@
   "message.radaraddon.airmine_agl": "Release %dm AGL · field radius %dm · 30 mines",
   "item.radaraddon.firesupportcallermortar": "Tactical Walkie (Net)",
   "item.radaraddon.firesupportcallermortar.description_0": "Tap RMB: quick enemy mark at the crosshair; hold RMB: wheel, release to pick",
-  "item.radaraddon.firesupportcallermortar.description_1": "Must be within 10 of a tactical radio or airborne FCR; SET IFF first",
+  "item.radaraddon.firesupportcallermortar.description_1": "Must be within 10 of a tactical radio or airborne FCR, or wear a backpack radio; SET IFF first",
   "item.radaraddon.firesupportcallergasmortar": "Fire support caller (smoke mortar)",
   "item.radaraddon.firesupportcallergasmortar.description_0": "cool time:3sec",
   "item.radaraddon.firesupportcallergasmortar.description_1": "usage limit:5 times",
@@ -2531,5 +2531,10 @@
   "item.radaraddon.rim7_sea_sparrow": "Sea Sparrow (Medium Anti-Missile)",
   "entity.radaraddon.rim7_portableantimissilemissile": "Sea Sparrow",
   "block.radaraddon.searam": "SeaRAM Close-In Anti-Missile System",
-  "block.radaraddon.searam.tooltip": "Loads portable anti-missile rounds (11). Fired by the ECS station as an anti-missile launcher; a redstone pulse fires at the nearest incoming missile."
+  "block.radaraddon.searam.tooltip": "Loads portable anti-missile rounds (11). Fired by the ECS station as an anti-missile launcher; a redstone pulse fires at the nearest incoming missile.",
+  "item.radaraddon.backpack_radio": "Backpack Radio",
+  "item.radaraddon.backpack_radio.description_0": "Wear in the chest slot: a tactical radio you carry, walkie works anywhere; teammates within 4 m get signal too and can right-click your back to open it",
+  "item.radaraddon.backpack_radio.description_1": "Use on a block face to set it down as a radio (one hit picks it up); sneak + use the walkie to set IFF / callsign, kept on the radio",
+  "item.radaraddon.firesupportcallermortar.description_2": "Sneak + use: open the radio screen (your backpack radio when worn)",
+  "block.radaraddon.backpack_radio": "Backpack Radio (placed)"
 }

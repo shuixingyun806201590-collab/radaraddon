@@ -63,11 +63,14 @@ public final class RadioNetOps {
     public static boolean isRadioStation(net.minecraft.world.level.block.state.BlockState state) {
         if (state == null) return false;
         return state.is(RadarAddonMod.TACTICAL_RADIO.get())
-                || state.is(RadarAddonMod.AIRBORNE_FCR_BLOCK.get());
+                || state.is(RadarAddonMod.AIRBORNE_FCR_BLOCK.get())
+                || state.is(RadarAddonMod.BACKPACK_RADIO_BLOCK.get()); // BP-1：放在地上的背负电台
     }
 
     public static boolean nearRadio(ServerPlayer player, BlockPos pos) {
         if (player == null || pos == null) return false;
+        // BP-1：背负电台的虚拟键：背着的本人在哪都算"在电台旁"，别人要在背的人 4 米内。
+        if (RadioWornKey.isKey(pos)) return RadioWornStation.usable(player, pos);
         if (!NetworkGuards.requireNearBlock(player, pos, RANGE)) return false;
         return isRadioStation(player.level().getBlockState(pos));
     }
@@ -76,6 +79,9 @@ public final class RadioNetOps {
     public static RadioStationSnap findNear(ServerPlayer player) {
         if (player == null || !(player.level() instanceof ServerLevel sl)) return null;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return null;
+        // 背着电台：对讲机 / 地图优先接自己背的那台（方块电台右键照旧用方块那台）。
+        RadioStationSnap worn = RadioWornStation.station(player);
+        if (worn != null) return worn;
         return findNear(player, RadioNetIndex.all(sl));
     }
 
@@ -86,6 +92,7 @@ public final class RadioNetOps {
         RadioStationSnap best = null;
         double bestD = RANGE * RANGE;
         for (RadioStationSnap s : candidates) {
+            if (RadioWornKey.isKey(s.pos) && RadioWornStation.own(player, s.pos)) return s; // 自己背的电台优先
             double dx = s.wx - p.x;
             double dy = s.wy - p.y;
             double dz = s.wz - p.z;
@@ -149,11 +156,15 @@ public final class RadioNetOps {
         List<RadioCallSnap> calls = RadioNetView.calls(data.calls, iff, radio);
         RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
                 new RadioNetSyncPacket(radio, self, stations, marks, calls, openGui));
+        RadioWornStation.noteSent(player.getUUID(), radio);
         // R2/D5：用过本网电台的玩家 5 分钟内离开电台也收增量态势；以这次全量为基准。
         RadioNetFeed.subscribed(player, sl, radio, iff, stations, marks);
     }
 
-    /** 通知"站在本网电台旁"的玩家。全维站点只取一次（旧实现每个玩家各遍历一遍）。 */
+    /**
+     * 通知"站在本网电台旁"的玩家。全维站点只取一次（旧实现每个玩家各遍历一遍）。
+     * BP-1：玩家最后用的那台还够得着就同步那台，不按"最近"换台（背着电台站在方块电台旁开着界面，不被背负站顶掉）。
+     */
     public static void syncNearNet(ServerLevel sl, int iff) {
         if (sl == null || iff <= 0) return;
         List<RadioStationSnap> all = RadioNetIndex.all(sl);
@@ -167,13 +178,25 @@ public final class RadioNetOps {
         }
         if (!any) return;
         for (ServerPlayer p : sl.players()) {
-            RadioStationSnap n = findNear(p, all);
+            RadioStationSnap n = current(p, all);
             if (n != null && n.iff == iff) sendSync(p, n.pos);
         }
     }
 
+    @Nullable
+    private static RadioStationSnap current(ServerPlayer p, List<RadioStationSnap> all) {
+        BlockPos last = RadioWornStation.last(p.getUUID());
+        if (last != null && nearRadio(p, last)) {
+            for (RadioStationSnap s : all) {
+                if (last.equals(s.pos)) return s;
+            }
+        }
+        return findNear(p, all);
+    }
+
     public static String setIff(ServerPlayer player, BlockPos pos, int code) {
         if (!nearRadio(player, pos)) return "§c靠近电台/火控（10格）再设置 IFF";
+        if (RadioWornKey.isKey(pos)) return RadioWornStation.setIff(player, pos, code);
         ServerLevel sl = player.serverLevel();
         net.minecraft.world.level.block.entity.BlockEntity raw = ExistingBlockEntities.get(sl, pos);
         if (raw instanceof TacticalRadioBlockEntity be) {
@@ -205,6 +228,7 @@ public final class RadioNetOps {
 
     public static String setCallsign(ServerPlayer player, BlockPos pos, String name) {
         if (!nearRadio(player, pos)) return "§c靠近电台/火控再设代号";
+        if (RadioWornKey.isKey(pos)) return RadioWornStation.setCallsign(player, pos, name);
         ServerLevel sl = player.serverLevel();
         net.minecraft.world.level.block.entity.BlockEntity raw = ExistingBlockEntities.get(sl, pos);
         String cs = sanitizeCallsign(name);
@@ -246,7 +270,7 @@ public final class RadioNetOps {
     }
 
     public static String mark(ServerPlayer player, BlockPos radio, double x, double y, double z, int meta) {
-        if (!nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控";
+        if (!nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
         ServerLevel sl = player.serverLevel();
         HitResult hr = player.pick(160.0, 0f, false);
         if (hr != null && hr.getType() != HitResult.Type.MISS) {
@@ -273,10 +297,10 @@ public final class RadioNetOps {
         if (player == null || !(player.level() instanceof ServerLevel sl)) return "§c无效";
         if (radio == null || radio.equals(BlockPos.ZERO)) {
             RadioStationSnap near = findNear(player);
-            if (near == null) return "§c附近 10 格需要电台或机载火控";
+            if (near == null) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
             radio = near.pos;
         }
-        if (!nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控";
+        if (!nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
         if (!NetworkGuards.isFiniteVec(x, y, z)) return "§c落点无效";
         double max = 2100.0;
         if (player.position().distanceToSqr(x, y, z) > max * max) return "§c落点太远";
@@ -412,7 +436,7 @@ public final class RadioNetOps {
 
     public static String call(ServerPlayer player, BlockPos fromRadio, BlockPos toRadio,
                              int mission, String phrases, String remark) {
-        if (!nearRadio(player, fromRadio)) return "§c附近 10 格需要电台或机载火控";
+        if (!nearRadio(player, fromRadio)) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
         ServerLevel sl = player.serverLevel();
         RadioStationSnap self = RadioNetIndex.get(sl, fromRadio);
         if (self == null || self.iff <= 0) return "§c先设置 IFF";
@@ -435,10 +459,10 @@ public final class RadioNetOps {
                                    int[] markCodes, String phrases, String remark) {
         if (fromRadio == null || BlockPos.ZERO.equals(fromRadio)) {
             RadioStationSnap near = findNear(player);
-            if (near == null) return "§c附近 10 格需要电台或机载火控";
+            if (near == null) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
             fromRadio = near.pos;
         }
-        if (!nearRadio(player, fromRadio)) return "§c附近 10 格需要电台或机载火控";
+        if (!nearRadio(player, fromRadio)) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
         ServerLevel sl = player.serverLevel();
         RadioStationSnap self = RadioNetIndex.get(sl, fromRadio);
         if (self == null || self.iff <= 0) return "§c先设置 IFF";
@@ -637,7 +661,7 @@ public final class RadioNetOps {
         if (player == null) return "§c无效";
         if (radio == null || radio.equals(BlockPos.ZERO)) {
             RadioStationSnap near = findNear(player);
-            if (near == null) return "§c附近 10 格需要电台或机载火控";
+            if (near == null) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
             radio = near.pos;
         }
         if (!nearRadio(player, radio)) return "§c靠近电台或机载火控";
@@ -649,15 +673,17 @@ public final class RadioNetOps {
         if (player == null || !(player.level() instanceof ServerLevel sl)) return "§c无效";
         if (radio == null || radio.equals(BlockPos.ZERO)) {
             RadioStationSnap near = findNear(player);
-            if (near == null) return "§c附近 10 格需要电台或机载火控";
+            if (near == null) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
             radio = near.pos;
         }
         if (!nearRadio(player, radio)) return "§c靠近电台或机载火控";
         if (!NetworkGuards.isFiniteVec(x, y, z)) return "§c坐标无效";
         if (player.position().distanceToSqr(x, y, z) > 2100.0 * 2100.0) return "§c落点太远";
         Vec3 point = new Vec3(x, y, z);
+        // 背负电台没有方块：按人脚下找同船的射击计算机 / 机载火控。
+        BlockPos anchor = RadioWornKey.isKey(radio) ? player.blockPosition() : radio;
         if (dest == DEST_CIC) {
-            BlockPos console = resolveCic(sl, player, radio);
+            BlockPos console = resolveCic(sl, player, anchor);
             if (console == null) return "§c同船没有射击计算机";
             long own = NavalFcSlewBridge.shipIdAt(sl, console);
             if (own == 0L) return "§c计算机必须装在 VS 船上";
@@ -674,7 +700,7 @@ public final class RadioNetOps {
             sendSync(player, radio);
             return String.format("§a已送射击计算机  %.0f %.0f %.0f", x, y, z);
         }
-        AirborneFcrBlockEntity fcr = resolveFcr(sl, player, radio);
+        AirborneFcrBlockEntity fcr = resolveFcr(sl, player, anchor);
         if (fcr == null) return "§c同船没有机载火控";
         fcr.setGpsPoint(point, 0L);
         fcr.forceClientSync();
@@ -781,6 +807,15 @@ public final class RadioNetOps {
         if (sl == null || pos == null) return;
         SoundEvent sfx = MianbaosModernwarfareModSounds.RADIO.get();
         if (sfx == null) return;
+        if (RadioWornKey.isKey(pos)) {
+            // 背负电台：在背的人身上响，提示只给他；没背 / 不在线就只留在收件箱。
+            ServerPlayer w = RadioWornStation.wearer(sl, pos);
+            if (w == null) return;
+            Vec3 at = w.position();
+            sl.playSound(null, at.x, at.y + 1.0, at.z, sfx, SoundSource.NEUTRAL, 0.8f, 1.15f);
+            w.displayClientMessage(Component.literal("§c■ 背负电台来报"), true);
+            return;
+        }
         Vec3 o = VsShipCache.getBlockWorldPos(sl, pos);
         sl.playSound(null, o.x, o.y, o.z, sfx, SoundSource.NEUTRAL, 0.8f, 1.15f);
         for (ServerPlayer p : sl.players()) {

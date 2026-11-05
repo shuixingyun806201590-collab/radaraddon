@@ -128,7 +128,7 @@ public class RadioNetActionPacket {
                     }
                     RadioStationSnap near = RadioNetOps.findNear(player);
                     if (near == null) {
-                        yield "§c附近 10 格没有电台或机载火控";
+                        yield "§c附近 10 格没有电台或机载火控，也没背背负电台";
                     }
                     RadioNetOps.sendSync(player, near.pos);
                     yield null;

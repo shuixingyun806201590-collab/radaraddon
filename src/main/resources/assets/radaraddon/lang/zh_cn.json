@@ -935,7 +935,7 @@
   "message.radaraddon.airmine_agl": "抛洒高度 %dm · 雷场半径 %dm · 30枚",
   "item.radaraddon.firesupportcallermortar": "战术对讲机（组网）",
   "item.radaraddon.firesupportcallermortar.description_0": "轻点右键：准星处快速标敌；长按右键：轮盘，松开执行",
-  "item.radaraddon.firesupportcallermortar.description_1": "须在战术电台或机载火控 10 格内；先 SET IFF",
+  "item.radaraddon.firesupportcallermortar.description_1": "须在战术电台 / 机载火控 10 格内，或背着背负电台；先 SET IFF",
   "item.radaraddon.firesupportcallergasmortar": "火力支援呼叫器（毒气迫击炮）",
   "item.radaraddon.firesupportcallergasmortar.description_0": "冷却时间：3秒",
   "item.radaraddon.firesupportcallergasmortar.description_1": "使用次数:5次",
@@ -2593,5 +2593,10 @@
   "item.radaraddon.rim7_sea_sparrow": "中型反导导弹（海麻雀）",
   "entity.radaraddon.rim7_portableantimissilemissile": "海麻雀",
   "block.radaraddon.searam": "海拉姆近程反导系统",
-  "block.radaraddon.searam.tooltip": "装便携反导弹（11 发）。由 ECS 反导交战站当反导发射器调用；红石脉冲朝最近的来袭导弹发射一发。"
+  "block.radaraddon.searam.tooltip": "装便携反导弹（11 发）。由 ECS 反导交战站当反导发射器调用；红石脉冲朝最近的来袭导弹发射一发。",
+  "item.radaraddon.backpack_radio": "背负电台",
+  "item.radaraddon.backpack_radio.description_0": "穿在胸甲槽：背着就是随身战术电台，在哪都能用对讲机；身边 4 米内队友的对讲机也有信号，可右键你背上的电台开界面",
+  "item.radaraddon.backpack_radio.description_1": "右键方块面放下当电台（左键一下收回）；潜行+右键对讲机设 IFF / 代号，设置存在电台上",
+  "item.radaraddon.firesupportcallermortar.description_2": "潜行+右键：打开电台界面（背着背负电台就是它）",
+  "block.radaraddon.backpack_radio": "背负电台（放置）"
 }

@@ -82,7 +82,7 @@ public final class AirSupportOps {
             RadioStationSnap near = RadioNetOps.findNear(player);
             radio = near == null ? BlockPos.ZERO : near.pos;
         }
-        if (!RadioNetOps.nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控";
+        if (!RadioNetOps.nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
         RadioStationSnap self = RadioNetIndex.get(player.serverLevel(), radio);
         if (self == null || self.iff <= 0) return "§c先打开电台/火控设置 IFF";
         return summonAs(player, self.iff, blueprint, point, true);
@@ -167,7 +167,7 @@ public final class AirSupportOps {
             RadioStationSnap near = RadioNetOps.findNear(player);
             radio = near == null ? BlockPos.ZERO : near.pos;
         }
-        if (!RadioNetOps.nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控";
+        if (!RadioNetOps.nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
         ServerLevel l = player.serverLevel();
         RadioStationSnap self = RadioNetIndex.get(l, radio);
         if (self == null || self.iff <= 0) return "§c先打开电台/火控设置 IFF";
