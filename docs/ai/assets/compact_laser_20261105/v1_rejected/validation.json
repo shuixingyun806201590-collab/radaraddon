@@ -1,0 +1,18 @@
+{
+  "elements": 43,
+  "retained_original_parts": 6,
+  "clips": [
+    "scan",
+    "deploy",
+    "track_fire",
+    "stow",
+    "demonstration"
+  ],
+  "sampled_poses": 205,
+  "fixed_base_stationary": true,
+  "loop_endpoints_match": true,
+  "original_texture_region_identical": true,
+  "source_texture_sha256": "1357d7dc23dd149d4fa0ea711f98a3dffdc7e63eb816424d8aa67a582a992e0c",
+  "GUI_and_game": "NOT_RUN",
+  "preview_beam_in_main_asset": false
+}
