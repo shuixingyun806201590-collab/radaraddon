@@ -90,7 +90,7 @@ final class WorldScenes {
 	/**
 	 * The march scenarios (T-72); {@link #car} gives the wheeled IFV's twins ("car_" + name). Road picks (exported meta, see the card):
 	 * river line 4 bridge at 471..490; ridge line 1 tunnel inside the cut 280..446; strait line 1 viaducts 72..145 / 576..659 and the
-	 * truss 146..575; hills line 1 embankments 152..177, line 5 cut 19..115.
+	 * truss 146..575; hills line 1 embankments 152..177, line 5 cut 19..115 (from sample 25: 0..19 is the unbuilt apron of the node on the hill above).
 	 */
 	static List<Scenario> marches() {
 		List<Scenario> l = new ArrayList<>();
@@ -99,16 +99,16 @@ final class WorldScenes {
 		l.add(road("w_tunnel", "road-ridge", 1, 230, 500, 150));
 		l.add(road("w_truss", "road-strait", 1, 30, 700, 300));
 		l.add(road("w_fill", "road-hills", 1, 110, 220, 100));
-		l.add(road("w_cut", "road-hills", 5, 5, 300, 160));
+		l.add(road("w_cut", "road-hills", 5, 25, 300, 160));
 		double[] tc = WorldGrid.city("city-mc-river-hills");
 		double[] g = nearestStreet("city-mc-river-hills", tc[0], tc[1]);
-		l.add(town("w_town", "city-mc-river-hills", 2, g[0], g[1], 200));
+		l.add(town("w_town", "city-mc-river-hills", 12, g[0], g[1], 200));
 		double[] cc = WorldGrid.city("city-capital");
 		// the round square: its ring road (radius ~ squareRadius - 5) on the side the main street arrives; then right round to the far side
 		double sx = cc[5], sz = cc[6], sr = cc[7], entry = cc[3];
 		double rr = Math.max(8, sr - 5);
-		l.add(town("w_capital", "city-capital", 2, sx + Math.cos(entry) * rr + 0.5, sz + Math.sin(entry) * rr + 0.5, 240));
-		Scenario ring = town("w_ring", "city-capital", 2, sx - Math.cos(entry) * rr + 0.5, sz - Math.sin(entry) * rr + 0.5, 300);
+		l.add(town("w_capital", "city-capital", 12, sx + Math.cos(entry) * rr + 0.5, sz + Math.sin(entry) * rr + 0.5, 240));
+		Scenario ring = town("w_ring", "city-capital", 12, sx - Math.cos(entry) * rr + 0.5, sz - Math.sin(entry) * rr + 0.5, 300);
 		l.add(ring);
 		return l;
 	}

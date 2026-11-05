@@ -83,7 +83,7 @@ public final class GroundNavPilot {
 		this.rules = map.rules.forModel(model);  // GV-10: a car on the shared (T-72) map keeps its own hull / kinematics in the local layer
 		this.map = map;
 		this.reservations = reservations;
-		this.search = new GroundNavSearch(map);
+		this.search = new GroundNavSearch(map, rules);   // GV-20: the car's own clearance (same rules for a T-72 on its map)
 		this.follower = new GroundRouteFollower(rules);
 		this.local = new GroundLocal(rules);
 	}
@@ -279,7 +279,7 @@ public final class GroundNavPilot {
 			} else if (searching && !onInterim && tick - planStartTick >= interimAfterTicks && follower.route == null) {
 				double dx = goalX - own.x, dz = goalZ - own.z, d = GroundNavMath.hypot(dx, dz);
 				if (d > interimDistance * 1.5) {
-					if (interim == null) interim = new GroundNavSearch(map);
+					if (interim == null) interim = new GroundNavSearch(map, rules);
 					interim.begin(own.x, own.z, own.x + dx / d * interimDistance, own.z + dz / d * interimDistance);
 					interimSearching = true;
 				}

@@ -43,7 +43,8 @@ import java.util.Map;
  * layers), powder snow, slime, honey: SOFT; everything else: OPEN. The height is the top of the block's collision shape (slabs,
  * stairs, carpets, paths read correctly).</li>
  * <li>GV-16: on a built road column whose top stands more than the hull over the road's pavement ({@link CampaignRoadQuery#deckY}) and
- * the bore is open: the pavement (RD-3 tunnels under a hill);</li>
+ * the bore is open: the pavement (RD-3 tunnels under a hill); GV-20: anywhere within the road's hard width
+ * ({@link CampaignRoadQuery#hardRadius}: the tunnel's whole bore, a truss bridge's deck under its cross beams);</li>
  * <li>GV-INT: a column the campaign road builder has finished ({@link CampaignRoadQuery#builtClass} ROAD or BRIDGE, O(1) bit masks, no
  * chunk access) is ROAD whatever its block (sandstone roads, worn edges, coarse-dirt shoulders); bridge rails are stone brick walls and
  * read SOLID through the wall tag, which is what keeps the planner from leaving a bridge sideways (PL-007 §6 RD-1 convention).</li>
@@ -141,13 +142,15 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		// [rule overhang] GV-16: a chain / bars / lantern hanging over the street with the hull's headroom under it is not the ground (town tram wires)
 		top = column.surface(chunk, x, z, top, hullHeight);
 		// [rule tunnel] GV-16: a built road column whose heightmap top stands over the road by more than the hull (an RD-3 tunnel: the hill over the
-		// bore) is driven on the road's pavement when the bore is open there (bridge columns keep their deck)
+		// bore) is driven on the road's pavement when the bore is open there. GV-20 (台架：真实道路生成器的隧道 / 钢桁架桥): across the road's
+		// whole hard width (shoulders too: the bore is 9 wide, the built mask only 5 — the T-72 read a 5-wide strip, under its 3.75 m
+		// clearance, and found no way through) and on bridge decks too (the truss bridge's full-width cross beams 12 over the deck read as
+		// walls across it every 8 m)
 		int road = top < minY ? CampaignRoadQuery.NONE : CampaignRoadQuery.builtClass(level, x, z);
-		if (road == CampaignRoadQuery.ROAD) {
-			int deck = CampaignRoadQuery.deckY(level, x, z);
-			if (deck != com.yourname.radaraddon.campaign.road.RoadDeck.NONE && top > deck - 1 + hullHeight) {
-				top = GroundColumnFloor.roadSurface(top, deck, hullHeight, boreOpen(chunk, x, deck - 1, z));
-			}
+		int deck = top < minY ? com.yourname.radaraddon.campaign.road.RoadDeck.NONE : CampaignRoadQuery.deckY(level, x, z, CampaignRoadQuery.hardRadius());
+		if (deck != com.yourname.radaraddon.campaign.road.RoadDeck.NONE && top > deck - 1 + hullHeight) {
+			int floor = boreFloor(chunk, x, deck, z);
+			if (floor != Integer.MIN_VALUE) top = GroundColumnFloor.roadSurface(top, floor + 1, hullHeight, true);
 		}
 		// [rule empty]
 		if (top < minY) {
@@ -237,6 +240,18 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			// [rule open]
 			lastClass = GroundCell.OPEN;
 		}
+	}
+
+	/**
+	 * GV-20: block y of the road surface under an overhead structure, given the nearest centreline sample's {@code deck} ("first free block
+	 * above the pavement"): its pavement (deck − 1), else one step up (the step slab on a grade: the truss bridge's deck under its cross
+	 * beams), else one step down — the first whose bore is open; {@link Integer#MIN_VALUE} when none is.
+	 */
+	private int boreFloor(LevelChunk chunk, int x, int deck, int z) {
+		if (boreOpen(chunk, x, deck - 1, z)) return deck - 1;
+		if (boreOpen(chunk, x, deck, z)) return deck;
+		if (boreOpen(chunk, x, deck - 2, z)) return deck - 2;
+		return Integer.MIN_VALUE;
 	}
 
 	/** GV-16: the pavement at y has collision and the hull's height over it has none (no fluid): a tunnel bore is open there. */

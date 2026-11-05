@@ -172,7 +172,7 @@ public final class GroundLocal {
 		admissible = 0;
 		bestCount = 0;
 		// escape relaxation: a pose below the clearance it should have may move, but only to poses with more room (+2/8 cell per sample)
-		int e = map.clear8At(own.x, own.z);
+		int e = centreClear8(own.x, own.z);
 		if (!relaxedPass) needNow = e >= rules.clearNeed8 ? rules.clearNeed8 : Math.min(rules.clearNeed8, Math.max(0, e) + 2);
 		double cornerNeed = (0.5 + cornerMargin) * 8.0;
 		double cc = cornerClearNow(own.x, own.z, own.heading);
@@ -369,17 +369,24 @@ public final class GroundLocal {
 			for (int q = 1; q <= subs && !hit; q++) {
 				double f = (double) q / subs;
 				double qx = prevX + (x - prevX) * f, qz = prevZ + (z - prevZ) * f, qh = prevH + GroundNavMath.wrap(h - prevH) * f;
-				int eq = map.clear8At(qx, qz);
+				int eq = centreClear8(qx, qz);
 				if (q == subs) e = eq;
 				budget.local(q == subs ? 0 : 1);
 				if (eq < needNow) {
 					hit = true;
+					if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit centre %d < %d at (%.2f,%.2f)", eq, needNow, qx, qz));
 					break;
 				}
-				if (eq < cornerSkipClear8 && cornerClearNow(qx, qz, qh) < cornerNeedNow) hit = true;
+				if (eq < cornerSkipClear8 && cornerClearNow(qx, qz, qh) < cornerNeedNow) {
+					hit = true;
+					if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit corner %.1f < %.1f at (%.2f,%.2f)", cornerClearNow(qx, qz, qh), cornerNeedNow, qx, qz));
+				}
 				// GV-13: a crushable obstacle (fence, garden wall) only gives way to a hull running into it fast enough (TR-6 G); slower
 				// it is a wall — no creeping or pivoting into it
-				if (!hit && crushHere && crushOutline(qx, qz, qh, Math.abs(vm), false)) hit = true;
+				if (!hit && crushHere && crushOutline(qx, qz, qh, Math.abs(vm), false)) {
+					hit = true;
+					if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit crush at (%.2f,%.2f)", qx, qz));
+				}
 			}
 			if (!hit && stepLen > 1.0e-6) {
 				double dirX = Math.sin(hm), dirZ = Math.cos(hm);
@@ -391,7 +398,10 @@ public final class GroundLocal {
 					// beyond a limit only counts when it is no improvement on the pose we are in (escape rule: must get better)
 					boolean crossBad = map.slopeMaxCross > rules.sideLimit() && map.slopeMaxCross >= crossNow - 0.02;
 					boolean alongBad = map.slopeMaxAlong > rules.climbLimit() && map.slopeMaxAlong >= alongNow - 0.02;
-					if (crossBad || alongBad) hit = true;
+					if (crossBad || alongBad) {
+						hit = true;
+						if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit slope cross %.2f along %.2f at (%.2f,%.2f)", map.slopeMaxCross, map.slopeMaxAlong, x, z));
+					}
 				}
 			}
 			if (!hit && nContacts > 0 && dynamicHit(prevX, prevZ, prevH, x, z, h, k)) {
@@ -470,7 +480,7 @@ public final class GroundLocal {
 			hErr = Math.abs(GroundNavMath.wrap(r.headingAt(s) - h));
 			if (lateral > r.halfWidthAt(s) + 1.0) {
 				r.pointAt(Math.min(r.length(), s + Math.max(lookMin, rejoinGain * lateral)), pt2);
-				if (!map.lineClear(x, z, pt2[0], pt2[1], rules.clearNeed8)) penalty += wRejoin;
+				if (!map.lineClear(x, z, pt2[0], pt2[1], rules.routeNeed8)) penalty += wRejoin;
 			}
 		} else {
 			double tEnd = endStep * dt;
@@ -609,6 +619,17 @@ public final class GroundLocal {
 			if (!already && speed < map.waterDepthAt(px, pz)) return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Clearance (eighths) at the hull centre: the cell's for a tracked hull; GV-20: for a car, interpolated between cell centres
+	 * ({@link GroundNavMap#clearInterp}) — the wheeled IFV is 7 m wide, a road bridge 9: its centre has a 1.4 m band there, which the
+	 * cell value (one cell row) cut to a single 1 m row the steering could not hold.
+	 */
+	private int centreClear8(double x, double z) {
+		if (!model.car()) return map.clear8At(x, z);
+		if (map.clear8At(x, z) < 0) return -1;
+		return (int) Math.floor(map.clearInterp(x, z) + 1.0e-9);
 	}
 
 	/** Smallest interpolated clearance (eighths) of the four hull corners at a pose (unbuilt chunks read as 0). */

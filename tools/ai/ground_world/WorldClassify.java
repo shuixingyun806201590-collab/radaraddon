@@ -20,8 +20,8 @@ final class WorldClassify {
 	int crushRise = 3;
 	double crushMass = 14_000.0;
 	static final double CRUSH_THIN = 1.0;
-	/** The road's half width + 0.5 ({@code CampaignRoadQuery.deckY}: {@code PARAMS.halfWidth + 0.5}). */
-	double deckRadius = 2.5;
+	/** The road's hard width + 0.5 ({@code CampaignRoadQuery.hardRadius}: half width + shoulders + 0.5). */
+	double hardRadius = 4.5;
 	final WorldVoxels v;
 	final RoadMask built, bridges;
 	final RoadDeck deck;
@@ -51,13 +51,12 @@ final class WorldClassify {
 		int top = v.top(x, z);
 		// [rule overhang]
 		top = surface(x, z, top, hullHeight);
-		// [rule tunnel]
+		// [rule tunnel] (GV-20: within the hard width, bridge decks too)
 		int road = top < minY ? NONE : builtClass(x, z);
-		if (road == ROAD) {
-			int d = deck.y(x, z, deckRadius);
-			if (d != RoadDeck.NONE && top > d - 1 + hullHeight) {
-				top = GroundColumnFloor.roadSurface(top, d, hullHeight, boreOpen(x, d - 1, z));
-			}
+		int d = top < minY ? RoadDeck.NONE : deck.y(x, z, hardRadius);
+		if (d != RoadDeck.NONE && top > d - 1 + hullHeight) {
+			int floor = boreFloor(x, d, z);
+			if (floor != Integer.MIN_VALUE) top = GroundColumnFloor.roadSurface(top, floor + 1, hullHeight, true);
 		}
 		// [rule empty]
 		if (top < minY) {
@@ -152,6 +151,14 @@ final class WorldClassify {
 			if (k != GroundColumnFloor.AIR) break;
 		}
 		return top - GroundColumnFloor.depth(kinds, n, headroom, GroundColumnFloor.THIN_MAX);
+	}
+
+	/** {@code GroundTerrainLevel.boreFloor}: the sample's pavement, one step up, one step down — the first with an open bore. */
+	int boreFloor(int x, int deck, int z) {
+		if (boreOpen(x, deck - 1, z)) return deck - 1;
+		if (boreOpen(x, deck, z)) return deck;
+		if (boreOpen(x, deck - 2, z)) return deck - 2;
+		return Integer.MIN_VALUE;
 	}
 
 	/** {@code GroundTerrainLevel.boreOpen}: the pavement at y has collision, the hull's height over it none and no fluid. */

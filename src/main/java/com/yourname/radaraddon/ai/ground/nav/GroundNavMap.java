@@ -379,10 +379,13 @@ public final class GroundNavMap {
 				int wi = wz * W + wx;
 				if (wblocked[wi]) continue;
 				float h0 = wh[wi];
+				// GV-20: a cell at the top of a drop is blocked (the hull would go over the edge); the cell at the foot of a wall is not — the
+				// wall's own top cell is, and the clearance keeps the hull off it, as with a hard wall (the old two-sided rule blocked the foot
+				// too: an RD-3 tunnel's 9-wide bore left the T-72 a broken one-cell band and no way through)
 				boolean cliff = false;
 				for (int s = 0; s < 4 && !cliff; s++) {
 					int ni = (wz + SZ[s]) * W + wx + SX[s];
-					if (wvalid[ni] && Math.abs(wh[ni] - h0) > maxStep) cliff = true;
+					if (wvalid[ni] && h0 - wh[ni] > maxStep) cliff = true;
 				}
 				double gx = gradient(wx, wz, 1, 0), gz = gradient(wx, wz, 0, 1);
 				if (cliff || gx * gx + gz * gz > tanClimb * tanClimb) wblocked[wi] = true;

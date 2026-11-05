@@ -48,7 +48,7 @@ public final class WorldExport {
 		RoadParams p = new RoadParams();
 		RoadWorld w = new RoadWorld(s, p);
 		WorldClassify c = new WorldClassify(w.voxels, w.built, w.bridges, w.deck);
-		c.deckRadius = p.halfWidth + 0.5;
+		c.hardRadius = p.halfWidth + p.shoulders() + 0.5;
 		String file = "road-" + name;
 		int[] counts = grid(new File(out, file + ".gw"), c, 0, 0, s.size, s.size);
 		try (PrintWriter m = new PrintWriter(new File(out, file + ".meta"), StandardCharsets.UTF_8)) {

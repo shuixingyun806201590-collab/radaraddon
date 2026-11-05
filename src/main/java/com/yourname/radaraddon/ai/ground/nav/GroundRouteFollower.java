@@ -91,7 +91,7 @@ public final class GroundRouteFollower {
 		}
 		if (!replan && tick - lastCheckTick >= 10) {
 			lastCheckTick = tick;
-			int need = rules.clearNeed8;
+			int need = rules.routeNeed8;
 			for (double d = 0.0; d <= blockedAhead && d <= remaining; d += 1.0) {
 				route.pointAt(progress + d, pt);
 				double h = route.headingAt(progress + d);

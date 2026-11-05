@@ -130,6 +130,7 @@ public final class GroundChainBench {
 		boolean car = sc.name.startsWith("car_");
 		GroundModel model = car ? GroundModel.IFV_W : GroundModel.T72;
 		GroundNavRules rules = new GroundNavRules(GroundModel.T72);
+		if (System.getProperty("nav.carMargin") != null) rules.carMargin = Double.parseDouble(System.getProperty("nav.carMargin"));   // GV-20 sweeps
 		GroundNavRules hull = rules.forModel(model);
 		GroundNavBudget budget = new GroundNavBudget();
 		budget.nanosPerTick = 1_000_000L;
@@ -204,6 +205,11 @@ public final class GroundChainBench {
 				platoon.update(g0.x(), g0.z(), GroundNavBridge.yawToNavHeading(g0.yaw()), g0.speed(), followerX, followerZ, budget);
 				leaderCap = platoon.suggestedCap;
 			}
+			if (sc.name.equals(System.getProperty("chain.trace")) && System.getProperty("chain.ltrace") != null) {   // GV-20: local candidates in [t0, t1]
+				String[] lt = System.getProperty("chain.ltrace").split(",");
+				double tt = tick * 0.05;
+				pilots[0].local.trace = tt >= Double.parseDouble(lt[0]) && tt <= Double.parseDouble(lt[1]);
+			}
 			for (int i = 0; i < n; i++) {
 				GroundBench.Tank k = tanks[i];
 				GroundNavBridge.toNav(k.gs(), k.lastOut, states[i]);
@@ -249,6 +255,14 @@ public final class GroundChainBench {
 				double d = Math.hypot(a.x() - b.x(), a.z() - b.z());
 				if (d < minGap) minGap = d;
 			}
+			// GV-20 debugging: -Dchain.trace=scenario prints the leader once a second
+			if (sc.name.equals(System.getProperty("chain.trace")) && tick % Integer.getInteger("chain.every", 20) == 0) {
+				GroundState g = tanks[0].gs();
+				GroundDriveOutput o = tanks[0].lastOut;
+				System.err.println(String.format(Locale.ROOT, "T %s %.2f x %.2f z %.2f y %.2f v %.2f yaw %.0f drv %s want %.2f k %.3f nav %s %s", sc.name, tick * 0.05, g.x(), g.z(), g.y(),
+						g.speed(), Math.toDegrees(GroundNavBridge.yawToNavHeading(g.yaw())), o == null ? "-" : String.valueOf(o.status()), pilots[0].intent.speed,
+						pilots[0].intent.curvature, pilots[0].lastEvent, pilots[0].intent.mode));
+			}
 			boolean allDone = true;
 			for (int i = 0; i < n; i++) {
 				if (platoon != null && i > 0) continue;
@@ -284,6 +298,7 @@ public final class GroundChainBench {
 		String name = sc.name;
 		out(sb, name, "arrived", pilots[0].arrived() ? 1 : 0);
 		out(sb, name, "failed", pilots[0].failed() ? 1 : 0);
+		out(sb, name, "partial", pilots[0].partial ? 1 : 0);   // GV-20: "arrived" at the end of a partial route (the goal unreachable)
 		out(sb, name, "time", tick * 0.05);
 		out(sb, name, "timeLimit", sc.timeLimit * TIME_FACTOR);
 		out(sb, name, "goalDist", goalDist);

@@ -74,8 +74,17 @@ public final class GroundNavSearch {
 	public int startClear8 = -1;
 
 	public GroundNavSearch(GroundNavMap map) {
+		this(map, map.rules);
+	}
+
+	/**
+	 * GV-20: a search for a hull with its own rules on a shared map ({@link GroundNavRules#forModel}: the wheeled IFV on the T-72 map) —
+	 * the start / goal snap, the fine search and the smoother keep that hull's clearance; the chunk graph stays the map's. Before, the
+	 * car's routes kept only the T-72's clearance, its follower found them "blocked" and replanned the same route every second.
+	 */
+	public GroundNavSearch(GroundNavMap map, GroundNavRules hull) {
 		this.map = map;
-		this.rules = map.rules;
+		this.rules = hull == null ? map.rules : hull;
 		this.smoother = new GroundNavSmoother(map, rules);
 	}
 
@@ -265,7 +274,7 @@ public final class GroundNavSearch {
 
 	/** Nearest cell (ring search by Chebyshev radius, then by true distance) with the hull's clearance into snapX / snapZ; false when none. */
 	private boolean snap(int x, int z, int radius) {
-		int need = rules.clearNeed8;
+		int need = rules.routeNeed8;
 		for (int r = 0; r <= radius; r++) {
 			double best = Double.POSITIVE_INFINITY;
 			for (int dz = -r; dz <= r; dz++) {
@@ -469,7 +478,7 @@ public final class GroundNavSearch {
 
 	private boolean fineStep(GroundNavBudget budget) {
 		long tick = budget.tick;
-		int need = rules.clearNeed8;
+		int need = rules.routeNeed8;
 		int cap = Math.max(maxFine, corridorCount * 512);
 		// keep the corridor's chunks from being evicted under us (a soft-capped map only evicts chunks unused for two ticks)
 		for (int i = 0; i < corridorCount; i++) map.peek(GroundNavMath.keyX(corridor[i]), GroundNavMath.keyZ(corridor[i]));
