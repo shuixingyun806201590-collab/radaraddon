@@ -686,6 +686,9 @@ public class RcwsStationBlockEntity extends BlockEntity {
      * 只把弹药和朝向交给正在操作的人。船坞格的 sendBlockUpdated 会走全图广播，
      * 专服上把同一条连接里的机载雷达包挤掉。世界里的站最多四 tick 一次。
      */
+    /** GV-19: players within this distance (m) of a ship-mounted station see it turn (the operator always does). */
+    static final double WATCH_RANGE = 192.0;
+
     private void sync() {
         syncPending = true;
         broadcastPending = true;
@@ -717,9 +720,13 @@ public class RcwsStationBlockEntity extends BlockEntity {
             sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
         if (sl.getServer() == null) return;
+        // GV-19 (user 11-05 "IFV的炮塔好像不会动"): a station on a ship turned by the ground AI has nobody at its screen — the yard cell is not
+        // broadcast (see above), so no client ever saw it turn. Turns go to the players near the ship instead (the station's world point).
+        Vec3 seen = yard && broadcast ? stationPoint(sl, Vec3.atCenterOf(at)) : null;
         for (ServerPlayer player : sl.getServer().getPlayerList().getPlayers()) {
-            if (!(player.containerMenu instanceof RcwsStationMenu menu)) continue;
-            if (at == null || !at.equals(menu.pos())) continue;
+            boolean operator = player.containerMenu instanceof RcwsStationMenu menu && at != null && at.equals(menu.pos());
+            boolean watcher = seen != null && player.level() == sl && player.distanceToSqr(seen) <= WATCH_RANGE * WATCH_RANGE;
+            if (!operator && !watcher) continue;
             Packet<ClientGamePacketListener> packet = getUpdatePacket();
             if (packet == null) continue;
             try {
