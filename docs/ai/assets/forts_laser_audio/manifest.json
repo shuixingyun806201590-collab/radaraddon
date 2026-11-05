@@ -1,0 +1,18 @@
+{
+  "file": "laser_fire_01.wav",
+  "sha256": "5ce2d2fd579e25f8c8259512e37dfc183b70afc840cd0d14ba28c3f5a86273da",
+  "bytes": 1547308,
+  "channels": 2,
+  "sample_rate_hz": 48000,
+  "bits_per_sample": 16,
+  "frames": 386816,
+  "duration_seconds": 8.058666666666667,
+  "source_game": "Forts",
+  "source_bank": "FSB5_1890b2958c0.fsb",
+  "subsound_index": 423,
+  "subsound_name": "laser_fire_01",
+  "approval": "User approved corrected sample on 2026-11-06",
+  "verification": "FMOD OPENONLY + SeekData(0) equals CREATESAMPLE + Sound_Lock PCM byte-for-byte",
+  "rights": "Third-party Forts game audio; no redistribution license established; not original or CC0 project audio",
+  "game_integration": false
+}
