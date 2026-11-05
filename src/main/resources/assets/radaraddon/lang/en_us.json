@@ -893,7 +893,7 @@
   "item.radaraddon.ghost_mine_fire": "Ghost mine (incendiary)",
   "message.radaraddon.airmine_agl": "Release %dm AGL · field radius %dm · 30 mines",
   "item.radaraddon.firesupportcallermortar": "Tactical Walkie (Net)",
-  "item.radaraddon.firesupportcallermortar.description_0": "Hold RMB: mark / call / ack wheel",
+  "item.radaraddon.firesupportcallermortar.description_0": "Tap RMB: quick enemy mark at the crosshair; hold RMB: wheel, release to pick",
   "item.radaraddon.firesupportcallermortar.description_1": "Must be within 10 of a tactical radio or airborne FCR; SET IFF first",
   "item.radaraddon.firesupportcallergasmortar": "Fire support caller (smoke mortar)",
   "item.radaraddon.firesupportcallergasmortar.description_0": "cool time:3sec",

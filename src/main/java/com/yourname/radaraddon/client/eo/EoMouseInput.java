@@ -9,6 +9,8 @@ public final class EoMouseInput {
     private EoMouseInput() {}
 
     public static boolean capture(double yaw, double pitch) {
+        // 对讲机轮盘（11-05 重置）：开着时鼠标只推光标、视角不动
+        if (com.yourname.radaraddon.client.RadioWheelOverlay.captureMouse(yaw * 0.15, pitch * 0.15)) return true;
         // PL-008 操作台摇杆：右键进入后鼠标推杆、视角不动（右键退出）
         if (com.yourname.radaraddon.client.console.ConsoleStickCapture.captureMouse(yaw * 0.15, pitch * 0.15)) return true;
         if (com.yourname.radaraddon.client.observer.ObserverController.captureMouse(yaw * .15, pitch * .15)) return true;

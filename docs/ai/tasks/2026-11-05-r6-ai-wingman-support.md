@@ -116,6 +116,9 @@ E1 六机型无 nuke；E2 20 券、8 分钟、每人 1 架、每网 2 架；E3 �
 - 同记分板队的玩家键相同 → 也看到绿名；同电台网但不同队的玩家看到红名（与 TAOV 雇佣 AI 一致）。
 - 验证：`test_r6_wingman` 129 项 + 20 变异体（新增"不查 allies"）+ 契约（黑板四项、原地补、自检靶机仍敌、四型 + T72 有中英名）；`test_r6_sim`、`test_radio_r1` 全过；读语言文件的 6 个旧测试中 `test_r6_naming`（RCWS 命名旧值）与 `test_fleet_catalog`（缺 deadlystrike 包）在改前 HEAD 同样失败、输出一致，其余 4 个通过。javac 只缺 MC/TAOV 类型。编译/实机待验：召唤后名字应为绿色"JH-17 攻击机"、血条绿色；自检靶机红名。
 
+### 后续
+- 对讲机轮盘整体重置（轻点快标、长按松开执行、鼠标直驱、我的标记可改）另开卡：[RW-1](2026-11-05-rw1-walkie-rose.md)，分支 `feat/radio-walkie-rose`（基于本卡分支）。
+
 ## 7 风险与未知
 - TAOV 可能改写黑板 team/isFriendly → 周期重写（战役已有先例）；生成耗时 ≥250 ms 时可能卡一帧（`CampaignSpawnPace` 预算）。
 - 虚空弹与 BOUNDARIES"武器以挂架为准"冲突 → E3 拍板。

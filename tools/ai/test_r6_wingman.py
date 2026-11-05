@@ -652,8 +652,8 @@ if __name__ == '__main__':
                    'RadioNetChannel.sendToServer(RadioNetOpPacket.supportDismiss());',
                    'else if (layer == LAYER_WING_MARK) resumeLayer = LAYER_WING;',
                    'else if (layer == LAYER_WING) resumeLayer = LAYER_MILU_KIND;',
-                   '|| k == KIND_MILU_GRIEF || k == KIND_WING_TYPE || k == KIND_WING_MARK) n++;',
-                   '|| ((kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS) && resumeLayer == 0)) {'):
+                   '|| k == KIND_MILU_GRIEF || k == KIND_WING_TYPE || k == KIND_WING_MARK',
+                   '|| ((kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS) && resumeLayer == 0)'):
         assert needle in wheel, 'wheel: ' + needle
     op = (SRC / 'network/RadioNetOpPacket.java').read_text(encoding='utf-8')
     assert 'case OP_SUMMON -> com.yourname.radaraddon.radionet.AirSupportOps.summon(player, pkt.radio, pkt.mission,' in op

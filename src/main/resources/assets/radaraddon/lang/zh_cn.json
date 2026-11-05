@@ -939,7 +939,7 @@
   "item.radaraddon.ghost_mine_fire": "幽灵地雷（燃烧）",
   "message.radaraddon.airmine_agl": "抛洒高度 %dm · 雷场半径 %dm · 30枚",
   "item.radaraddon.firesupportcallermortar": "战术对讲机（组网）",
-  "item.radaraddon.firesupportcallermortar.description_0": "长按右键开轮盘：标记 / 呼叫 / 回执",
+  "item.radaraddon.firesupportcallermortar.description_0": "轻点右键：准星处快速标敌；长按右键：轮盘，松开执行",
   "item.radaraddon.firesupportcallermortar.description_1": "须在战术电台或机载火控 10 格内；先 SET IFF",
   "item.radaraddon.firesupportcallergasmortar": "火力支援呼叫器（毒气迫击炮）",
   "item.radaraddon.firesupportcallergasmortar.description_0": "冷却时间：3秒",
