@@ -27,7 +27,8 @@ import java.util.UUID;
 /**
  * 纯红外弹（AamKind.IR_FOX2）的唯一制导入口（IR-R1，用户 10-19）：
  * 导引头每 2 tick 采样视场（IrSceneScan）→ IrSeekerLogic 跟踪热点 → 每 tick 比例导引转向；
- * 不读 target_ship，不进 MissileGuidanceSystem 雷达航迹；引信对导引头当前主热源（非诱饵）结算。AI 与玩家同一规则。
+ * 不读 target_ship，不进 MissileGuidanceSystem 雷达航迹；引信对当前目标（非诱饵）结算。
+ * 用户11-05指定的虚拟AI FOX2通过AiIrGuidance使用简化目标跟踪；玩家仍使用完整热源机制。
  */
 public final class IrSeekerFlight {
     public static final String NBT_OWNED="radaraddon_irs_owned",NBT_CUE_SHIP="radaraddon_irs_cue_ship",NBT_CUE_ENTITY="radaraddon_irs_cue_ent",
@@ -35,6 +36,8 @@ public final class IrSeekerFlight {
     public static final int STEP_TICKS=2;
     /** SL-1：连续无制导 tick 计数 / 是否曾经 TRACK 过。 */
     public static final String NBT_BLIND="radaraddon_irs_blind",NBT_HAD_LOCK="radaraddon_irs_had";
+    /** Virtual AI launch without a thermal capture: this is an initial search bearing, never a heat lock. */
+    public static final String NBT_SEARCH_ONLY="radaraddon_irs_search_only";
     /** 锁丢后（导引头记忆已用完）1 秒、发射后一直没锁上 2 秒即自毁。 */
     public static final int LOST_DESTRUCT_TICKS=20,SEARCH_DESTRUCT_TICKS=40;
     /** 离轨前不转向（与面包推力爬升段一致）。 */
@@ -60,6 +63,7 @@ public final class IrSeekerFlight {
     /** 发射前导引头捕获的任意热源（船/生物/战役单位/干扰弹位置）→ 初始指向。 */
     public static void cue(Entity e,IrCue c){
         if(e==null)return;
+        e.getPersistentData().remove(NBT_SEARCH_ONLY);
         if(c==null){cue(e,0L);return;}
         CompoundTag t=e.getPersistentData();
         switch(c.kind){
@@ -70,6 +74,11 @@ public final class IrSeekerFlight {
         }
         c.save(t,NBT_CUE_POS);t.putString(NBT_CUE_KEY,c.key());
         cue(e,c.shipOrZero());
+    }
+    public static void searchCue(Entity e,Vec3 point){
+        if(e==null||point==null)return;
+        cue(e,new IrCue(IrCue.POS,0,0,null,point));
+        e.getPersistentData().putBoolean(NBT_SEARCH_ONLY,true);
     }
     /** 交接回执：这发弹是否已带上这条提示。 */
     public static boolean hasCue(Entity e,IrCue c){return e!=null&&c!=null&&c.key().equals(e.getPersistentData().getString(NBT_CUE_KEY));}
@@ -89,19 +98,27 @@ public final class IrSeekerFlight {
         IrSeekerState s=IrSeekerStore.load(t);
         Vec3 pos=MunitionKinematics.worldPos(m),vel=MunitionKinematics.worldDelta(m);
         Vec3 body=vel.lengthSqr()>1e-8?vel.normalize():AamDropSafe.getLaunchDir(m);
-        if(s.axis==null)IrSeekerLogic.cue(s,spec,pos,body,cuePos(l,t));
+        boolean simpleAi=AiIrGuidance.owns(m);
+        if(s.axis==null){
+            if(t.getBoolean(NBT_SEARCH_ONLY))IrSeekerLogic.searchCue(s,spec,pos,body,cuePos(l,t));
+            else IrSeekerLogic.cue(s,spec,pos,body,cuePos(l,t));
+        }
         long now=l.getGameTime();
         // Dual-mode midcourse: while the own fire-control radar still illuminates the cue ship and the IR seeker has nothing,
         // the radar track only points the seeker (and the missile); it never becomes the lock.
         Vec3 midcourse=kind==AamKind.AA_IR_RADAR&&!s.locked?radarMidcourse(l,t):null;
         // Budgeted + staggered: first sample immediately, then every STEP_TICKS on this missile's phase; over budget = reuse last result.
         boolean first=s.lastStep==Long.MIN_VALUE;
-        if(first||(now-s.lastStep>=STEP_TICKS&&(IrScanBudget.due(now,m.getUUID(),STEP_TICKS)||now-s.lastStep>STEP_TICKS))&&IrScanBudget.tryAcquire(l)){
+        if(first||(now-s.lastStep>=STEP_TICKS&&(IrScanBudget.due(now,m.getUUID(),STEP_TICKS)||now-s.lastStep>STEP_TICKS))&&(simpleAi||IrScanBudget.tryAcquire(l))){
             int dt=first?STEP_TICKS:(int)Math.min(20,now-s.lastStep);
-            double half=s.locked?spec.gateHalfDeg:spec.searchHalfDeg;
-            List<IrHeatSource> seen=IrSceneScan.scan(l,m,pos,s.axis==null?body:s.axis,half+spec.trackRateDegPerTick*dt,spec);
-            com.yourname.radaraddon.campaign.PlayerAirFuze.discountFlares(l,m,seen); // BAL1: player rounds only, live campaign aircraft flares only
-            IrSeekerStep step=IrSeekerLogic.step(s,spec,pos,body,seen,dt,midcourse==null?null:midcourse.subtract(pos));
+            IrSeekerStep step;
+            if(simpleAi)step=AiIrGuidance.sample(l,m,pos,s,spec);
+            else{
+                double half=s.locked?spec.gateHalfDeg:spec.searchHalfDeg;
+                List<IrHeatSource> seen=IrSceneScan.scan(l,m,pos,s.axis==null?body:s.axis,half+spec.trackRateDegPerTick*dt,spec);
+                com.yourname.radaraddon.campaign.PlayerAirFuze.discountFlares(l,m,seen);
+                step=IrSeekerLogic.step(s,spec,pos,body,seen,dt,midcourse==null?null:midcourse.subtract(pos));
+            }
             s.outcome=step.outcome;s.aimDir=step.aimDir;s.aimRange=step.range;s.aimVel=step.aimVel;s.lastStep=now;
             if(step.outcome==IrSeekerStep.TRACK&&step.primary!=null&&!step.primary.decoy()){
                 s.trackPoint=pos.add(step.aimDir.scale(step.range));s.trackAt=now;

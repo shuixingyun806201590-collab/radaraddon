@@ -1,0 +1,11 @@
+{
+  "elements": 61,
+  "faces": 498,
+  "export_triangles": 1100,
+  "closed_mesh_edges": true,
+  "opaque_uv": true,
+  "unique_hierarchy": true,
+  "GUI_and_game": "NOT_RUN",
+  "density_px_per_block": 64,
+  "instrument_face_minimum_pixels": 12
+}

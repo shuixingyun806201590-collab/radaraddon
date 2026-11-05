@@ -1,0 +1,4 @@
+newmtl radio
+Kd 1 1 1
+d 1
+map_Kd backpack_radio.png

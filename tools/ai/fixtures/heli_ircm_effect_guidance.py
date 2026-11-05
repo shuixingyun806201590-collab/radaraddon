@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 
 from test_munition_runtime import STUBS as STORAGE
+from fixtures.ai_ir_support import SOURCES as CM_BOUNDARIES
 
 P = 'com/yourname/radaraddon/'
 REAL = ['guidance/ir/IrSeekerFlight.java', 'guidance/ir/IrSeekerStore.java', 'guidance/ir/IrSeekerState.java',
@@ -19,6 +20,7 @@ REAL = ['guidance/ir/IrSeekerFlight.java', 'guidance/ir/IrSeekerStore.java', 'gu
 REAL += ['flight/' + name + '.java' for name in ('MunitionProfile', 'ControlSurfaceProfile', 'FlightMassCenters', 'FlightAssemblyInput',
          'FlightAssemblyModule', 'FlightAssemblyEngine', 'EnvironmentSnapshot', 'FlightStepResult', 'FlightScratch',
          'FlightKernelWork', 'FlightKernel', 'FlightSeal', 'FlightSample', 'FlightWrite')]
+REAL += ['guidance/ir/AiIrGuidance.java', 'guidance/ir/IrSignature.java', 'guidance/aam/DecoySim.java']
 
 STUBS = {p: STORAGE[p] for p in ('net/minecraft/nbt/Tag.java', 'net/minecraft/nbt/CompoundTag.java', 'net/minecraft/nbt/ListTag.java')}
 STUBS.update({
@@ -50,7 +52,8 @@ public void setPos(double x,double y,double z){pos=new Vec3(x,y,z);} }''',
 P+'AamDropSafe.java': '''package com.yourname.radaraddon;import net.minecraft.world.entity.Entity;import net.minecraft.world.phys.Vec3;
 public class AamDropSafe {public static boolean inFreefall(Entity e){return e!=null&&e.getPersistentData().getBoolean("freefall");}public static boolean isDud(Entity e){return e!=null&&e.getPersistentData().getBoolean("dud");}
 public static boolean isDropTagged(Entity e){return e!=null&&e.getPersistentData().getBoolean("drop");}public static void becomeDud(Entity e){e.getPersistentData().putBoolean("dud",true);}public static Vec3 getLaunchDir(Entity e){return new Vec3(0,0,1);} }''',
-P+'BreadMissileVsSafety.java': '''package com.yourname.radaraddon;public class BreadMissileVsSafety {public static void rememberLaunchContext(net.minecraft.world.entity.Entity e){}public static boolean fuzeTargetOk(net.minecraft.world.entity.Entity e,long id){return true;}}''',
+P+'BreadMissileVsSafety.java': '''package com.yourname.radaraddon;public class BreadMissileVsSafety {public static long launchShipId(net.minecraft.world.entity.Entity e){return e.getPersistentData().getLong("launch");}public static void rememberLaunchContext(net.minecraft.world.entity.Entity e){}public static boolean fuzeTargetOk(net.minecraft.world.entity.Entity e,long id){return true;}}''',
+P+'IffRegistry.java': '''package com.yourname.radaraddon;public class IffRegistry {public static boolean isFriend(net.minecraft.server.level.ServerLevel l,long a,long b){return false;}}''',
 P+'MissileFlightProfile.java': 'package com.yourname.radaraddon;public class MissileFlightProfile {}',
 P+'MissileFlightProfiles.java': 'package com.yourname.radaraddon;public class MissileFlightProfiles {public static MissileFlightProfile forEntity(net.minecraft.world.entity.Entity e){return new MissileFlightProfile();}public static MissileFlightProfile ordinanceHigh(){return new MissileFlightProfile();}public static MissileFlightProfile ordinanceSam(){return new MissileFlightProfile();}}',
 P+'MissileDynamics.java': 'package com.yourname.radaraddon;public class MissileDynamics {public static double availableG(net.minecraft.world.entity.Entity e,MissileFlightProfile p,double s,boolean t,boolean a){return 20;}}',
@@ -85,12 +88,13 @@ P+'guidance/ir/IrSceneScan.java': '''package com.yourname.radaraddon.guidance.ir
 public class IrSceneScan {public static int scans;public static java.util.List<IrHeatSource> scan(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 a,double h,IrSeekerSpec s){scans++;return java.util.List.of();}}''',
 P+'guidance/ir/IrSeekerLogic.java': '''package com.yourname.radaraddon.guidance.ir;import net.minecraft.world.phys.Vec3;
 public class IrSeekerLogic {public static IrSeekerStep next;public static void cue(IrSeekerState s,IrSeekerSpec spec,Vec3 p,Vec3 body,Vec3 cue){s.axis=body;}
+public static void searchCue(IrSeekerState s,IrSeekerSpec spec,Vec3 p,Vec3 body,Vec3 point){cue(s,spec,p,body,point);s.locked=false;}
 public static IrSeekerStep step(IrSeekerState s,IrSeekerSpec spec,Vec3 p,Vec3 b,java.util.List<IrHeatSource> h,int dt,Vec3 mid){
 if(next!=null){s.locked=next.outcome==IrSeekerStep.TRACK||next.outcome==IrSeekerStep.MEMORY;if(next.primary!=null)s.key=next.primary.key;return next;}
 return new IrSeekerStep(s.outcome,s.aimDir,s.aimRange,s.aimVel,null);}
 public static Vec3 rotateToward(Vec3 a,Vec3 b,double d){return b;}public static double angleDeg(Vec3 a,Vec3 b){return 0;} }''',
 P+'vs2/VS2ReflectionHelper.java': 'package com.yourname.radaraddon.vs2;public class VS2ReflectionHelper {public static boolean isLiveMinecraftLevel(net.minecraft.world.level.Level l){return l!=null&&l.live;}}',
-P+'vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;public class VsPhysics {public static Object shipById(net.minecraft.server.level.ServerLevel l,long id){return null;}public static net.minecraft.world.phys.Vec3 worldPos(Object s){return null;}public static net.minecraft.world.phys.AABB worldBounds(Object s){return null;}}''',
+P+'vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;public class VsPhysics {public static boolean isLiveLevel(net.minecraft.server.level.ServerLevel l){return l!=null&&l.live;}public static Object shipById(net.minecraft.server.level.ServerLevel l,long id){return null;}public static net.minecraft.world.phys.Vec3 worldPos(Object s){return null;}public static net.minecraft.world.phys.AABB worldBounds(Object s){return null;}}''',
 P+'vs2/VsShipCache.java': '''package com.yourname.radaraddon.vs2;import net.minecraft.world.phys.Vec3;
 public class VsShipCache {public record Ship(Vec3 pos,Vec3 vel){}public static java.util.Optional<Ship> get(net.minecraft.server.level.ServerLevel l,long id){return java.util.Optional.of(new Ship(new Vec3(0,-100,100),Vec3.ZERO));}}''',
 P+'vs2/ShipAimContact.java': '''package com.yourname.radaraddon.vs2;public class ShipAimContact {public static int checks;public static boolean contact;public static long lastShip;
@@ -121,6 +125,8 @@ STUBS.update({
  P+'deadlystrike/FoxGuideLog.java': 'package com.yourname.radaraddon.deadlystrike;public class FoxGuideLog {public static void emit(String a,String b,String c,String d){}}',
 })
 
+
+STUBS.update(CM_BOUNDARIES)
 
 HARNESS = r'''import net.minecraft.world.phys.*;import net.minecraft.world.entity.*;import net.minecraft.server.level.*;import net.minecraft.nbt.*;
 import com.yourname.radaraddon.guidance.ir.*;import com.yourname.radaraddon.heliircm.*;import com.yourname.radaraddon.munition.runtime.*;
@@ -176,7 +182,13 @@ public class IrcmGuidanceChecks {
  FlightKernel.step(profile,s,command,environment,result,scratch);ok(result.valid,"real kernel accepts command");s.copyFrom(result.nextState);ok(Math.abs(s.elapsedSeconds-before-.05)<1e-9,"one physical advance per command");}
  return new Vec3(s.positionX,s.positionY,s.positionZ);}
  static void realPhysics(){Vec3 baseline=trajectory(false),biased=trajectory(true);ok(biased.x>baseline.x+.01,"real PN/G/kernel creates lateral displacement");ok(Math.abs(baseline.x)<1e-9,"baseline no artificial lateral motion");System.out.println("REAL_PHYSICS baseline="+baseline+" biased="+biased);}
- public static void main(String[] args){identity();ordinary();managed(false);managed(true);freshTrackAndFuze();realPhysics();System.out.println("PASS "+checks+" actual IR/command/PN/G/kernel assertions");}
+ static void simpleAi(){reset();ServerLevel l=new ServerLevel();Entity e=entity(l,new IrSeekerState());e.getPersistentData().putBoolean("ai_controlled",true);e.getPersistentData().putLong("launch",8);AiIrGuidance.arm(e,7);
+ IrSeekerFlight.tick(l,e);IrSeekerState s=IrSeekerStore.load(e.getPersistentData());
+ ok(IrSceneScan.scans==0&&s.outcome==IrSeekerStep.TRACK&&s.key.equals("ship:7"),"actual AI flight entry bypasses full thermal scene");
+ near(MissileGuidanceSystem.lastAim,new Vec3(48,-100,100),"simplified AI still receives IRCM aim offset");
+ HeliIrcmService.enabled=false;l.time+=2;IrSeekerFlight.tick(l,e);near(MissileGuidanceSystem.lastAim,new Vec3(0,-100,100),"simplified AI removal restores true target aim");
+ Entity player=entity(l,new IrSeekerState());IrSeekerFlight.tick(l,player);ok(IrSceneScan.scans==1,"unstamped player still enters thermal scene");}
+ public static void main(String[] args){identity();ordinary();managed(false);managed(true);freshTrackAndFuze();realPhysics();simpleAi();System.out.println("PASS "+checks+" actual IR/command/PN/G/kernel assertions");}
 }'''
 
 
@@ -212,6 +224,9 @@ def run_baseline(root, java, javac):
     for relative in ('guidance/ir/IrSeekerFlight.java', 'munition/runtime/CloseMissileCommand.java'):
         path = 'src/main/java/' + P + relative
         overrides[path] = subprocess.check_output(['git', 'show', base + ':' + path], cwd=root, text=True)
+    # This old entry predates the AI-only type and never calls it. Do not compile today's helper
+    # against an old entry's missing constants; the actual old flight/command behavior stays intact.
+    overrides['src/main/java/'+P+'guidance/ir/AiIrGuidance.java'] = 'package com.yourname.radaraddon.guidance.ir;public final class AiIrGuidance {}'
     harness = r'''import com.yourname.radaraddon.guidance.ir.*;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.entity.Entity;import net.minecraft.world.phys.Vec3;
 public class IrcmGuidanceChecks {public static void main(String[] args){ServerLevel level=new ServerLevel();Entity e=new Entity(level);IrSeekerState s=new IrSeekerState();s.locked=true;s.axis=new Vec3(0,0,1);s.outcome=IrSeekerStep.TRACK;s.key="ship:7";s.lastStep=level.time;s.aimDir=new Vec3(0,0,1);s.aimRange=100;
 e.getPersistentData().putBoolean(IrSeekerFlight.NBT_OWNED,true);IrSeekerStore.save(e.getPersistentData(),s);IrSeekerFlight.tick(level,e);Vec3 actual=com.yourname.radaraddon.MissileGuidanceSystem.lastAim;

@@ -81,16 +81,20 @@ public final class TacPilot {
 		}
 		p.far = far;
 		p.close = close;
-        // Warm the real seeker every tick, including during the shot interval. A failed lock must not spend the
-        // planner's four-second firing opportunity. The stored picture still reports the actual magazine below.
-        if (p.hasTarget && p.targetAir && close > 0 && com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.capture(l,
-                shipId, targetId, new Vec3(p.pos.x,p.pos.y,p.pos.z), new Vec3(p.nose.x,p.nose.y,p.nose.z)) == null) p.close = 0;
 		TacMode was = memory.mode;
 		TacCommand c = TacPlanner.plan(p, memory);
         p.close = close;
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		steering = TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM, c.dir.x, c.dir.y, c.dir.z, c.speed);
 		Vec3 own = new Vec3(p.pos.x, p.pos.y, p.pos.z), nose = new Vec3(p.nose.x, p.nose.y, p.nose.z);
+        // One line per aircraft per two seconds, including target loss; "R6 开火" may only mean gunfire.
+        if (ticks % 40 == 0 && RadarAddonMod.LOGGER.isDebugEnabled()) {
+            String ir = p.hasTarget ? "AI_SIMPLE" : "NO_TACTICAL_TARGET";
+            RadarAddonMod.LOGGER.debug("[ai-fox2-gate] own={} target={} tacticalAir={} ammo={} mode={} fire={} cooldown={} path={} {}",
+                    shipId, targetId, p.targetAir, close, c.mode, c.fireClose,
+                    Math.max(0, TacPlanner.CLOSE_GAP - (p.t - memory.lastClose)),
+                    p.hasTarget && com.yourname.radaraddon.ai.AiMissilePath.clear(l, own, new Vec3(p.tpos.x,p.tpos.y,p.tpos.z)), ir);
+        }
 		if (p.hasTarget) {
 			Vec3 tp = new Vec3(p.tpos.x, p.tpos.y, p.tpos.z);
 			if (c.fireFar && far > 0 && TacWeapons.missile(l, ship, shipId, targetId, own, nose, tp, false)) {
