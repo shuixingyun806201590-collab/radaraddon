@@ -57,7 +57,7 @@
 ## 6 结果（执行者填）
 - 做了：第 3 段全部。编译通过：仅纯类 javac；**整包编译待验**。运行：离线台架已过；**游戏内待验**。
 - 台架（平均距离 / 雷达弹距离）：BEFORE 平均 1185，雷达弹 16 发全在 2089–2199；AFTER 平均 908，雷达弹 119–2199（≥1600 占 0.62，3 发 <200）。AFTER 每局距离逐段下降（如 cross 1619→704→311、headon 1055→71→74、orbit 1476→500→72）；规避每局 3 次，拉开 0–253；BEFORE 规避 1–5 次且告警期间一直侧飞。代价：AFTER 被命中略多（台架 8 局被命中合计 20 vs 7），是放弃无限规避的预期结果。
-- 测试：`test_campaign_fighter_press.py` PASS 119 / FAIL 0（含 10 变异体）；36 个相关回归与基线逐一对比（第 6 段附表在提交信息/父会话报告中）。
+- 测试：`test_campaign_fighter_press.py` PASS 119 / FAIL 0（含 10 变异体）。36 个相关 AI 回归（close_guns/friendly_fire/campaign_ace/tac_planner/acm_*/ga/heli/rwr/feud/shell 等）基线与改后返回码、FAIL 行逐一相同：22 过、14 基线即失败（本容器环境：Windows `javac.exe` 路径、浅克隆缺 `8eb16ce7^` 等、`campaign_shell` 1 项旧失败），零新增。`workspace.py check` PASS。
 - 未验：整包编译、实机；`-D` 开关实机未试。
 
 ## 7 风险与未知
