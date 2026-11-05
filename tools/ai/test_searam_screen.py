@@ -65,12 +65,12 @@ public class RamScreenRun {
   return g;}
  public static void main(String[] a){
   // A: fresh turret, AUTO, full, nothing seen yet.
-  paint(menu(11,0,1800,0,false,0,0,0,0,0,0,-1,-1,0,false),"auto-idle",true,"弹仓 11/11","冷却 0.0s","指向 000° 俯仰 12°","ECS 未接管","本地 自动 · 自主拦截","最近目标 —","结果 —","模式 自动");
+  paint(menu(11,0,1800,0,false,0,0,0,0,0,0,-1,-1,0,false),"auto-idle",true,"弹仓 11/11","冷却 0.0s","指向 000° 俯仰 12°","ECS 未接管","本地 自主+ECS · 自己拦截","最近目标 —","结果 —","模式 自主+ECS");
   // B: ECS holds it, just fired at a threat to the east, cooling.
   paint(menu(8,18,-900,0,true,10,1,-20,58,SeaRamControl.R_LAUNCHED,SeaRamControl.S_ECS,12,312,-900,false),"ecs-fired",true,
    "弹仓 8/11","冷却 0.9s","指向 090° 俯仰 12°","ECS 接管 · 剩 2.9s","交战站 Δ+10,+1,-20","最近目标 312 格 090°","结果 已发射","来源 ECS · 上发 0.6s 前");
   // C: empty, OFF, refused a friendly, redstone on.
-  paint(menu(0,0,0,3,false,0,0,0,0,SeaRamControl.R_FRIENDLY,SeaRamControl.S_REDSTONE,640,80,0,true),"off-empty",true,"弹仓 0/11","结果 IFF 友方弹药·拒射","红石 有信号","模式 关闭");
+  paint(menu(0,0,0,3,false,0,0,0,0,SeaRamControl.R_FRIENDLY,SeaRamControl.S_REDSTONE,640,80,0,true),"off-empty",true,"弹仓 0/11","结果 IFF 友方弹药·拒射","红石 有信号","模式 停火");
   // D: worst-case numbers stay inside (may be cut, never outside).
   paint(menu(11,30,-1800,1,true,-32000,-32000,-32000,32000,SeaRamControl.R_HOLD,SeaRamControl.S_AUTO,32000,32000,1799,true),"extreme",false);
   // Mode buttons: inside, apart from the scope / column text, click -> vanilla container button id.

@@ -109,7 +109,7 @@ public final class SeaRamPanel {
         } else {
             text(g, f, "ECS 未接管", x, y, COL_W, MUTED);
             y += line;
-            text(g, f, "本地 " + v.mode().label + " · " + hint(v.mode()), x, y, COL_W, TEXT);
+            text(g, f, "本地 " + v.mode().label + " · " + hint(v.mode()), x, y, COL_W, v.mode() == SeaRamMode.ECS ? WARN : TEXT);
         }
         y += line + 3;
         if (v.targetDist() >= 0) {
@@ -130,8 +130,8 @@ public final class SeaRamPanel {
 
     static String hint(SeaRamMode m) {
         return switch (m) {
-            case AUTO -> "自主拦截";
-            case ECS -> "等交战站";
+            case AUTO -> "自己拦截";
+            case ECS -> "未接管不开火";
             case REDSTONE -> "脉冲发射";
             case OFF -> "不发射";
         };

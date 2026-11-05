@@ -2595,7 +2595,7 @@
   "item.radaraddon.rim7_sea_sparrow": "中型反导导弹（海麻雀）",
   "entity.radaraddon.rim7_portableantimissilemissile": "海麻雀",
   "block.radaraddon.searam": "海拉姆近程反导系统",
-  "block.radaraddon.searam.tooltip": "装「反导导弹」（垂发同款，11 发，右键 / 漏斗 / 机械臂，侧面或底部进弹；比较器读弹数）。空手右键开面板选模式：自动（无交战站接管时自主拦截，过 IFF）/ ECS / 红石 / 关闭。",
+  "block.radaraddon.searam.tooltip": "装「反导导弹」（垂发同款，11 发，右键 / 漏斗 / 机械臂，侧面或底部进弹；比较器读弹数）。空手右键开面板选模式：自主+ECS（自己拦截，过 IFF；交战站在用时由它接管）/ 仅交战站（没被接管就不开火）/ 仅红石 / 停火。",
   "message.radaraddon.kg_bay_space": "弹舱需要宽4×高5×长6格的完整空间，请移开障碍或重新放置。",
   "message.radaraddon.kg_bay_full": "弹舱已装满（6/6）。",
   "message.radaraddon.kg_bay_type": "请先投空弹舱，再更换弹种。",
