@@ -1,5 +1,6 @@
 """Rectilinear early-industrial cannon silhouette; all new weapon parts are cuboids."""
 import build_laser as prior
+import modular_parts
 s=prior.s;p=prior.parts
 
 def square_tube(m,name,r,z0,z1,parent,style):
@@ -14,28 +15,26 @@ def square_frame(m,name,r,inner,z0,z1,parent,style):
         e=m.box(name+'_'+str(i),(x0,y0,z0),(x1,y1,z1),parent,style)
         e['faces']['north']['uv']=[u+(r-x1)/(2*r)*(U-u),v+(2.5+r-y1)/(2*r)*(V-v),u+(r-x0)/(2*r)*(U-u),v+(2.5+r-y0)/(2*r)*(V-v)]
 
-def build(m,g):
+def build(m,g,radiator_count=1,guide_count=1):
+    assert isinstance(radiator_count,int) and radiator_count>=1
+    assert isinstance(guide_count,int) and guide_count>=0
     # Machined trunnion housing encloses the original CBC axle; no new base.
     m.box('receiver_spine',(-.42,2.10,-.65),(.42,2.92,.68),g,'cast')
     m.box('rear_machine_case',(-.42,2.04,.48),(.42,3.04,1.60),g,'cast')
     m.box('rear_lid',(-.44,3.01,.48),(.44,3.13,1.62),g,'armor')
-    m.box('receiver_bottom_shoe',(-.30,1.98,-2.65),(.30,2.17,1.56),g,'iron')
-    # One long constant-section barrel, not a forward-flared telescope assembly.
-    square_tube(m,'tube_rear',.41,-1.68,-.53,g,'tube')
-    square_tube(m,'tube_middle',.41,-2.62,-1.58,g,'tube')
-    square_frame(m,'tube_front',.41,.34,-3.50,-2.52,g,'tube')
-    square_tube(m,'middle_clamp',.44,-1.77,-1.63,g,'steel')
-    square_tube(m,'front_clamp',.44,-2.61,-2.48,g,'steel')
-    # Deep, repeated fins joined through the tube hub; each gap is a real air path.
-    for i in range(8):
-        z=-.72-i*.115
-        square_tube(m,'barrel_cooling_fin_'+str(i),.53,z-.048,z,g,'fin')
-    # Two lower supports engage the nested tube, not a decorative floating rail.
-    focus=m.group('focus',g,origin=(0,2.5,-3.05))
-    square_frame(m,'muzzle_plate',.45,.34,-3.54,-3.40,g,'steel')
-    square_frame(m,'lens_inner_seat',.34,.31,-3.31,-3.13,focus,'dark')
-    square_tube(m,'pixel_focus_lens',.309,-3.16,-3.15,focus,'glass')
-    m.box('front_sight_base',(-.075,2.90,-3.25),(.075,3.01,-3.08),g,'iron')
+    m.box('receiver_bottom_shoe',(-.30,1.98,-.5),(.30,2.20,1.56),g,'iron')
+    # Modular cooling and guide blocks. Only the muzzle translates with added blocks.
+    for i in range(radiator_count):modular_parts.radiator(m,g,i)
+    for i in range(guide_count):modular_parts.guide(m,g,i,radiator_count)
+    dz=-(radiator_count+guide_count-2)
+    muzzle=m.group('muzzle_module',g,origin=(0,2.5,-3.0+dz))
+    square_frame(m,'tube_front',.41,.34,-3.50+dz,-2.50+dz,muzzle,'tube')
+    m.box('muzzle_keel',(-.28,2.00,-3.18+dz),(.28,2.18,-2.5+dz),muzzle,'iron')
+    focus=m.group('focus',muzzle,origin=(0,2.5,-3.05+dz))
+    square_frame(m,'muzzle_plate',.45,.34,-3.54+dz,-3.40+dz,muzzle,'steel')
+    square_frame(m,'lens_inner_seat',.34,.31,-3.31+dz,-3.13+dz,focus,'dark')
+    square_tube(m,'pixel_focus_lens',.309,-3.16+dz,-3.15+dz,focus,'glass')
+    m.box('front_sight_base',(-.075,2.90,-3.25+dz),(.075,3.01,-3.08+dz),muzzle,'iron')
     m.box('rear_sight_block',(-.09,2.91,-.45),(.09,3.06,-.27),g,'iron')
     # Rear external radiators with visible fins and joined upper/lower manifolds.
     for sign in [-1,1]:
@@ -47,10 +46,10 @@ def build(m,g):
             m.box(f'radiator_fin_{sign}_{i}',(x0,2.24,z),(x1,2.85,z+.045),g,'fin')
         # Vertical inlet/outlet and visible right-angle unions complete each pipe run.
         x=sign*.34
-        m.box(f'coolant_front_vertical_{sign}',(x-.05,2.85,-1.17),(x+.05,3.10,-1.07),g,'pipe')
-        m.box(f'coolant_longitudinal_{sign}',(x-.05,3.05,-1.12),(x+.05,3.15,1.08),g,'pipe')
+        m.box(f'coolant_front_vertical_{sign}',(x-.055,2.88,-.50),(x+.055,3.10,-.40),g,'pipe')
+        m.box(f'coolant_longitudinal_{sign}',(x-.05,3.05,-.45),(x+.05,3.15,1.08),g,'pipe')
         m.box(f'coolant_rear_vertical_{sign}',(x-.05,2.95,1.03),(x+.05,3.13,1.13),g,'pipe')
-        for j,z in enumerate([-1.12,1.08]):
+        for j,z in enumerate([-.42,1.08]):
             m.box(f'pipe_union_{sign}_{j}',(x-.08,3.05,z-.08),(x+.08,3.21,z+.08),g,'steel')
         # Short fixed saddles secure the pipes to the rear lid.
         m.box(f'pipe_saddle_{sign}',(x-.08,3.00,.82),(x+.08,3.12,.94),g,'iron')
@@ -70,10 +69,10 @@ def build(m,g):
     m.box('lever_arm',(.695,2.54,.385),(.745,2.76,.435),lever,'iron')
     m.box('lever_grip',(.68,2.73,.32),(.76,2.80,.50),lever,'dark')
     # No central jewel or round emitter: two rectangular edge strips only.
-    charge=m.group('charge',focus,origin=(0,2.5,-3.17))
+    charge=m.group('charge',focus,origin=(0,2.5,-3.17+dz))
     for side in [-1,1]:
         y=2.5+side*.275
-        m.box('charge_edge_'+str(side),(-.20,y-.012,-3.172),(.20,y+.012,-3.163),charge,'energy')
+        m.box('charge_edge_'+str(side),(-.20,y-.012,-3.172+dz),(.20,y+.012,-3.163+dz),charge,'energy')
 
 def motion(d):
     def add(name,length,streams,loop='hold'):

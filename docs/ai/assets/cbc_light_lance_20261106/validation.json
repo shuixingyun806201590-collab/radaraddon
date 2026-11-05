@@ -1,10 +1,10 @@
 {
-  "new_parts": 79,
+  "new_parts": 90,
   "cbc_reference_parts": 15,
   "weapon_bounds": [
     [
       -0.82,
-      1.97,
+      1.98,
       -3.54
     ],
     [
@@ -15,7 +15,7 @@
   ],
   "weapon_size": [
     1.64,
-    1.24,
+    1.23,
     5.25
   ],
   "clips": [
@@ -40,7 +40,7 @@
   ],
   "new_meshes_closed": true,
   "UV_in_atlas": true,
-  "targeted_clearance_pair_checks": 221195,
+  "targeted_clearance_pair_checks": 250510,
   "axle_receiver_contact": true,
   "lever_shaft_connected": true,
   "fan_blades_connected": true,

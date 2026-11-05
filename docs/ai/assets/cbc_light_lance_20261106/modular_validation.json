@@ -1,0 +1,75 @@
+{
+  "runtime": "NOT_IMPLEMENTED",
+  "layouts": [
+    {
+      "radiators": 1,
+      "guides": 1,
+      "new_parts": 90,
+      "weapon_size_blocks": [
+        1.64,
+        1.23,
+        5.25
+      ]
+    },
+    {
+      "radiators": 4,
+      "guides": 1,
+      "new_parts": 147,
+      "weapon_size_blocks": [
+        1.64,
+        1.23,
+        8.25
+      ]
+    },
+    {
+      "radiators": 8,
+      "guides": 1,
+      "new_parts": 223,
+      "weapon_size_blocks": [
+        1.64,
+        1.23,
+        12.25
+      ]
+    },
+    {
+      "radiators": 16,
+      "guides": 1,
+      "new_parts": 375,
+      "weapon_size_blocks": [
+        1.64,
+        1.23,
+        20.25
+      ]
+    },
+    {
+      "radiators": 2,
+      "guides": 0,
+      "new_parts": 106,
+      "weapon_size_blocks": [
+        1.64,
+        1.23,
+        5.25
+      ]
+    },
+    {
+      "radiators": 2,
+      "guides": 3,
+      "new_parts": 115,
+      "weapon_size_blocks": [
+        1.64,
+        1.23,
+        8.25
+      ]
+    }
+  ],
+  "long_pose_checks": 123,
+  "module_ports_touch": true,
+  "fin_spreader_support": true,
+  "continuous_keel_and_manifolds": true,
+  "repeat_geometry_and_UVs_unchanged": true,
+  "component_local_exports_match": true,
+  "muzzle_FX_translation": true,
+  "original_CBC_and_receiver_unchanged": true,
+  "new_weapon_cuboids_only": true,
+  "scope": "Static ports and support contact; 123 aim poses, 0–20 degrees, modules vs CBC base/fork; loop endpoints. Not arbitrary combinations, continuous swept collision, structural physics, GUI or in-game testing."
+}

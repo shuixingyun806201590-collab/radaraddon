@@ -1,0 +1,37 @@
+{
+  "status": "LOCAL ART AUDIO/VIDEO PREVIEW; game SoundEvent and playback NOT_IMPLEMENTED",
+  "source_path": "C:\\Users\\3k9s\\Downloads\\laser-sfx-reference\\Forts-extracted\\laser-verified\\laser_fire_01.wav",
+  "source_sha256": "5ce2d2fd579e25f8c8259512e37dfc183b70afc840cd0d14ba28c3f5a86273da",
+  "source_context": "Local laser-sfx-reference/Forts-extracted/laser-verified; filename selected by user screenshot.",
+  "source_audio": {
+    "seconds": 8.058666666666667,
+    "sample_rate": 48000,
+    "channels": 2,
+    "bits_per_sample": 16
+  },
+  "source_copy": "laser_fire_01.wav",
+  "mix": "lance_sound_timeline.wav",
+  "video": "light_lance_sound_demo.mp4",
+  "timing_seconds": {
+    "aim_and_charge": [
+      0,
+      3.3
+    ],
+    "original_audio_and_continuous_beam": [
+      3.3,
+      11.358666666666668
+    ],
+    "cooldown_end": 14.978666666666669
+  },
+  "editing": "Original PCM inserted unchanged after silence; no resampling, speed change, pitch change, cut or extra sounds. MP4 uses AAC encoding.",
+  "validation": {
+    "source_PCM_preserved": true,
+    "encoded_video_decodes": true,
+    "rendered_frames": 180,
+    "fps": 12,
+    "max_live_smoke_sprites": 45,
+    "smoke_gone_at_end": true,
+    "subjective_listening": "NOT_VERIFIED_BY_AGENT; user listening/approval pending"
+  },
+  "scope": "Local preview and handoff only, not game integration. Source duration controls the longer demo; the 8-second silent examples remain unchanged."
+}

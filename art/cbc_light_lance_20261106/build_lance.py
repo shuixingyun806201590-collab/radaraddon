@@ -129,13 +129,13 @@ def profile(rx,ry,cy=2.5,cut=.10):
 def ring(m,name,outer,inner,z0,z1,g,style):
     for i in range(8):parts.prism(m,name+'_'+str(i),[outer[i],outer[(i+1)%8],inner[(i+1)%8],inner[i]],[z0,z1],2,g,style)
 
-def model():
+def model(radiator_count=1,guide_count=1):
     m=s.Model();m.atlas=Atlas();base=m.group('cbc_fixed_reference');yaw=m.group('yaw',origin=(0,2.5,0));pitch=m.group('pitch',yaw,origin=(0,2.5,0))
     with zipfile.ZipFile(JAR) as z:
         import_cbc(m,z,'assets/createbigcannons/models/block/cannon_mount/cannon_mount.json',base,0)
         import_cbc(m,z,'assets/createbigcannons/models/block/cannon_mount/rotating_mount.json',yaw,1)
         import_cbc(m,z,'assets/createbigcannons/models/block/cannon_carriage/carriage_axle.json',pitch,2)
-    industrial_parts.build(m,pitch)
+    industrial_parts.build(m,pitch,radiator_count,guide_count)
     return m
 
 def motion(d):
@@ -178,6 +178,24 @@ def obj(d,name):
             idx+=len(face)
     (OUT/(name+'.obj')).write_text('\n'.join(lines)+'\n',encoding='utf-8');(OUT/(name+'.mtl')).write_text(f'newmtl surface\nKd 1 1 1\nmap_Kd {name}.png\n',encoding='utf-8')
 
+def with_demo(m,d):
+    """Attach preview-only FX to the translated muzzle of any module layout."""
+    preview=copy.deepcopy(d)
+    focus=next(g for g in s.rig.groups(preview['outliner']) if g['name']=='focus')
+    muzzle=next(g for g in s.rig.groups(preview['outliner']) if g['name']=='muzzle_module')
+    dz=muzzle['origin'][2]/16+3.0
+    ray=m.group('demo_ray',origin=(0,2.5,-3.40+dz))
+    m.box('demo_beam',(-.30,2.20,-9.4+dz),(.30,2.80,-3.40+dz),ray,'beam')
+    flash=m.group('demo_flash',origin=(0,2.5,-3.42+dz))
+    star=[(0,3.45),(.18,2.72),(.75,2.5),(.18,2.28),(0,1.55),(-.18,2.28),(-.75,2.5),(-.18,2.72)]
+    for i in range(8):parts.prism(m,'demo_flash_'+str(i),[(0,2.5),star[i],star[(i+1)%8]],[-3.48+dz,-3.39+dz],2,flash,'flash','flash')
+    preview['elements']+=copy.deepcopy(m.elements[len(d['elements']):]);focus['children'] += [ray,flash]
+    preview['textures']=m.data('demo')['textures'];a=s.rig.clip(preview,'beam_channel',8,{
+        'demo_ray':{'scale':[(0,[.001]*3),(3.22,[.001]*3),(3.3,[1.1,1.1,1]),(3.46,[1,1,1]),(4.25,[1,1,1]),(4.38,[.001,.001,1]),(4.45,[.001]*3),(8,[.001]*3)]},
+        'demo_flash':{'scale':[(0,[.001]*3),(3.23,[.001]*3),(3.30,[1]*3),(3.47,[.5]*3),(4.22,[.5]*3),(4.4,[.001]*3),(8,[.001]*3)]}})
+    pd=next(a for a in preview['animations'] if a['name']=='demonstration');pd['animators'].update(a['animators']);preview['animations'].remove(a)
+    return preview,pd
+
 def main():
     OUT.mkdir(parents=True,exist_ok=True);m=model();d=copy.deepcopy(m.data('light_lance'));demo=motion(d)
     gun=subset(d,lambda e:not e['name'].startswith('cbc_'));local=localize(gun)
@@ -196,19 +214,7 @@ def main():
     prior.caption(s.render(gun,m.atlas.image,[1,.6,-1.3],(1280,720)),'方镜筒光矛 · 独立炮身','不包含 CBC 原底座；安装原点与炮轴说明见 README').save(OUT/'weapon_only.png')
     validate(d)
     if '--quick' in sys.argv:return
-    # Beam belongs only to the presentation asset.
-    preview=copy.deepcopy(d);focus=next(g for g in s.rig.groups(preview['outliner']) if g['name']=='focus')
-    ray=m.group('demo_ray',origin=(0,2.5,-3.40))
-    m.box('demo_beam',(-.30,2.20,-9.4),(.30,2.80,-3.40),ray,'beam')
-    flash=m.group('demo_flash',origin=(0,2.5,-3.42))
-    star=[(0,3.45),(.18,2.72),(.75,2.5),(.18,2.28),(0,1.55),(-.18,2.28),(-.75,2.5),(-.18,2.72)]
-    # Closed centre-to-edge wedges avoid a concave polygon fan during preview export.
-    for i in range(8):parts.prism(m,'demo_flash_'+str(i),[(0,2.5),star[i],star[(i+1)%8]],[-3.48,-3.39],2,flash,'flash','flash')
-    preview['elements']+=copy.deepcopy(m.elements[len(d['elements']):]);focus['children'] += [ray,flash]
-    preview['textures']=m.data('demo')['textures'];a=s.rig.clip(preview,'beam_channel',8,{
-        'demo_ray':{'scale':[(0,[.001]*3),(3.22,[.001]*3),(3.3,[1.1,1.1,1]),(3.46,[1,1,1]),(4.25,[1,1,1]),(4.38,[.001,.001,1]),(4.45,[.001]*3),(8,[.001]*3)]},
-        'demo_flash':{'scale':[(0,[.001]*3),(3.23,[.001]*3),(3.30,[1]*3),(3.47,[.5]*3),(4.22,[.5]*3),(4.4,[.001]*3),(8,[.001]*3)]}})
-    pd=next(a for a in preview['animations'] if a['name']=='demonstration');pd['animators'].update(a['animators']);preview['animations'].remove(a);save(m,preview,'light_lance_demo')
+    preview,pd=with_demo(m,d);save(m,preview,'light_lance_demo')
     fxmask=Image.new('RGBA',(512,512))
     for region in m.atlas.regions:
         if region['style'] in ('energy','beam','flash'):
@@ -227,8 +233,8 @@ def main():
         t=i/12;state='转向瞄准' if t<1.5 else '拨杆调焦 / 内镜前移' if t<3.25 else '光矛发射' if t<4.45 else '停止发射 / 风扇散热' if t<6.8 else '复位'
         frames.append(prior.caption(render_fx(preview,m.atlas.image,[1,.55,-.8],(1100,660),pd,t,bounds=bounds),'方镜筒光矛 · 工业机械重构版',state+' / 蓝白光柱仅用于预览'))
     frames[0].save(OUT/'animation.gif',save_all=True,append_images=frames[1:],duration=83,loop=0,optimize=False)
-    contact=Image.new('RGB',(1440,740))
-    for i,k in enumerate([0,29,41,49,60,89]):contact.paste(frames[k].resize((480,370)),((i%3)*480,(i//3)*370))
+    contact=Image.new('RGB',(1440,646))
+    for i,k in enumerate([0,29,41,49,60,89]):contact.paste(frames[k].resize((480,323)),((i%3)*480,(i//3)*323))
     contact.save(OUT/'animation_contact_sheet.png');print('ASSETS',OUT)
 
 def validate(d):

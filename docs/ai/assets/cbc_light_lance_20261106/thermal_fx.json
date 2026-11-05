@@ -1,0 +1,122 @@
+{
+  "status": "ART_PREVIEW_ONLY; no game heat values or spawning implemented",
+  "heat_curve_seconds": [
+    [
+      0,
+      0
+    ],
+    [
+      2.4,
+      0
+    ],
+    [
+      3.25,
+      0.28
+    ],
+    [
+      4.4,
+      1
+    ],
+    [
+      4.8,
+      0.95
+    ],
+    [
+      5.6,
+      0.62
+    ],
+    [
+      6.6,
+      0.2
+    ],
+    [
+      7.6,
+      0
+    ],
+    [
+      8,
+      0
+    ]
+  ],
+  "target_parts": "cooler_*_*fin_* and radiator_fin_*; no body/keel/collar recolor",
+  "heat_textures": [
+    "light_lance_heat_warm.png",
+    "light_lance_heat_hot.png"
+  ],
+  "mask": "light_lance_heat_mask.png",
+  "particle_id": "mianbaos_modernwarfare:whitetrailsmoke_1",
+  "source_jar": "mianbaos-modernwarfare-2.4.0b-forge-1.20.1.jar",
+  "source_files_sha256": {
+    "assets/mianbaos_modernwarfare/particles/whitetrailsmoke_1.json": "ad35198211a19ca0b038e515cbbc85c2e8375c8fe3a6f6780e890fb08a386aea",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_1.png": "c84b30e58f0f0554e7b9de95227c23e368bd189ba2798282b23d3f83e1e82745",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_2.png": "c84b30e58f0f0554e7b9de95227c23e368bd189ba2798282b23d3f83e1e82745",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_3.png": "c84b30e58f0f0554e7b9de95227c23e368bd189ba2798282b23d3f83e1e82745",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_4.png": "6a321da30840ed3a2892fcc2aef71ff5997436df081474b1493120888c194915",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_5.png": "6a321da30840ed3a2892fcc2aef71ff5997436df081474b1493120888c194915",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_6.png": "6a321da30840ed3a2892fcc2aef71ff5997436df081474b1493120888c194915",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_7.png": "792d4d7069bf0ed32659ab42a20df1d8551e97a76ee7441da73f042422a6a4e9",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_8.png": "792d4d7069bf0ed32659ab42a20df1d8551e97a76ee7441da73f042422a6a4e9",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_9.png": "792d4d7069bf0ed32659ab42a20df1d8551e97a76ee7441da73f042422a6a4e9",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_10.png": "48bc3cd1157a15ee916e439889f09e455c1810b5c1b3b593b097ac3b39e0f175",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_11.png": "48bc3cd1157a15ee916e439889f09e455c1810b5c1b3b593b097ac3b39e0f175",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_12.png": "48bc3cd1157a15ee916e439889f09e455c1810b5c1b3b593b097ac3b39e0f175",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_13.png": "ae33f3c324d08acecab2dadd219660b9ea54343f3740475093fef9908a6dd7f8",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_14.png": "ae33f3c324d08acecab2dadd219660b9ea54343f3740475093fef9908a6dd7f8",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_15.png": "ae33f3c324d08acecab2dadd219660b9ea54343f3740475093fef9908a6dd7f8",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_16.png": "eeb34879250e813d587723ebfdf0ee36c5d2fe73ae19a5d1f7f24085f9367d0a",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_17.png": "eeb34879250e813d587723ebfdf0ee36c5d2fe73ae19a5d1f7f24085f9367d0a",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_18.png": "eeb34879250e813d587723ebfdf0ee36c5d2fe73ae19a5d1f7f24085f9367d0a",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_19.png": "cce8ca388905bcb0da631e66db1094dc3eec6799e51d3b468ab01dcddf2e4bb4",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_20.png": "cce8ca388905bcb0da631e66db1094dc3eec6799e51d3b468ab01dcddf2e4bb4",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_21.png": "cce8ca388905bcb0da631e66db1094dc3eec6799e51d3b468ab01dcddf2e4bb4",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_22.png": "5b9409e151dabf55b718d197889f7435518332d3fcad8956b5e7a8abbda0c929",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_23.png": "5b9409e151dabf55b718d197889f7435518332d3fcad8956b5e7a8abbda0c929",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_24.png": "5b9409e151dabf55b718d197889f7435518332d3fcad8956b5e7a8abbda0c929",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_25.png": "d0022e92dfc0306ae10304bbba85ab6c9dc685799b9cb705927e18691ef567ec",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_26.png": "d0022e92dfc0306ae10304bbba85ab6c9dc685799b9cb705927e18691ef567ec",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_27.png": "d0022e92dfc0306ae10304bbba85ab6c9dc685799b9cb705927e18691ef567ec",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_28.png": "dd10fd168b8997cc98d72535f3e97168266a246baac9455447f478dab4723a16",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_29.png": "dd10fd168b8997cc98d72535f3e97168266a246baac9455447f478dab4723a16",
+    "assets/mianbaos_modernwarfare/textures/particle/whitetrailsmoke_1_30.png": "dd10fd168b8997cc98d72535f3e97168266a246baac9455447f478dab4723a16"
+  },
+  "source_note": "User-mentioned Downloads 2.6.0 jar is absent; actual sprites read from the named local 2.4.0b dependency.",
+  "frame_strip": "bread_white_smoke_frames.png",
+  "frame_count": 30,
+  "frame_size": [
+    32,
+    32
+  ],
+  "emission": "Two top vent positions per module, alternating; birth follows yaw/pitch; detached smoke rises world +Y.",
+  "preview_only_timing": {
+    "first_birth": 3.35,
+    "spacing": 0.25,
+    "packets_per_module": 10,
+    "life_seconds": 2.3,
+    "shutdown_burst_seconds": [
+      4.48,
+      4.6
+    ]
+  },
+  "preview_only_size": {
+    "normal_width_blocks": [
+      1.2,
+      2.8
+    ],
+    "shutdown_width_blocks": [
+      1.65,
+      3.25
+    ],
+    "world_rise_blocks_per_second": [
+      0.85,
+      1.54
+    ]
+  },
+  "validation": {
+    "frames_sampled": 80,
+    "cold_loop_endpoints": true,
+    "smoke_gone_at_loop_end": true,
+    "non_fin_texture_regions_unchanged": true,
+    "max_live_sprites": 40
+  },
+  "integration": "Reference Bread particle textures/ID at runtime; adapt emission lifetime and budget to heat state. BB keyframes alone do not animate material tint or world-space particles."
+}

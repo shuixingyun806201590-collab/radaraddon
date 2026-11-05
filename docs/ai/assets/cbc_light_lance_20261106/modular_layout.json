@@ -1,0 +1,158 @@
+{
+  "status": "ART_ONLY; placement, heat and CBC runtime assembly NOT_IMPLEMENTED",
+  "axis": "forward -Z; mounted pitch pivot [0,2.5,0]",
+  "parts": {
+    "receiver_module": {
+      "source_group": "receiver_module",
+      "translation_blocks": [
+        0.5,
+        -2,
+        0.5
+      ],
+      "bounds_blocks": [
+        [
+          -0.31999999999999995,
+          -0.020000000000000018,
+          -0.15000000000000002
+        ],
+        [
+          1.3199999999999998,
+          1.21,
+          2.21
+        ]
+      ],
+      "parts": 51
+    },
+    "radiator_module": {
+      "source_group": "radiator_module_0",
+      "translation_blocks": [
+        0.5,
+        -2,
+        1.5
+      ],
+      "bounds_blocks": [
+        [
+          0.010000000000000009,
+          0.0,
+          0.0
+        ],
+        [
+          0.99,
+          0.9900000000000002,
+          1.0
+        ]
+      ],
+      "parts": 19
+    },
+    "guide_module": {
+      "source_group": "guide_module_0",
+      "translation_blocks": [
+        0.5,
+        -2,
+        2.5
+      ],
+      "bounds_blocks": [
+        [
+          0.06,
+          0.0,
+          0.0
+        ],
+        [
+          0.94,
+          0.94,
+          1.0
+        ]
+      ],
+      "parts": 3
+    },
+    "muzzle_module": {
+      "source_group": "muzzle_module",
+      "translation_blocks": [
+        0.5,
+        -2,
+        3.5
+      ],
+      "bounds_blocks": [
+        [
+          0.04999999999999999,
+          0.0,
+          -0.040000000000000036
+        ],
+        [
+          0.95,
+          1.0099999999999998,
+          1.0
+        ]
+      ],
+      "parts": 17
+    }
+  },
+  "radiator_module_pitch_blocks": 1,
+  "guide_module_pitch_blocks": 1,
+  "repeatable_module_local_ports": {
+    "applies_to": [
+      "radiator_module",
+      "guide_module"
+    ],
+    "rear_z": 1,
+    "front_z": 0,
+    "core_center_xy": [
+      0.5,
+      0.5
+    ]
+  },
+  "assembly_formula": {
+    "radiator_i_z": [
+      -1.5,
+      -0.5
+    ],
+    "radiator_i_offset": [
+      0,
+      0,
+      "-i"
+    ],
+    "guide_j_z": [
+      -1.5,
+      -0.5
+    ],
+    "guide_j_offset": [
+      0,
+      0,
+      "-(radiator_count+j)"
+    ],
+    "muzzle_translation_z": "-(radiator_count+guide_count-2)"
+  },
+  "examples": [
+    {
+      "radiators": 1,
+      "guides": 1,
+      "length_blocks": 5.25
+    },
+    {
+      "radiators": 4,
+      "guides": 1,
+      "length_blocks": 8.25
+    },
+    {
+      "radiators": 8,
+      "guides": 1,
+      "length_blocks": 12.25
+    },
+    {
+      "radiators": 2,
+      "guides": 0,
+      "length_blocks": 5.25
+    },
+    {
+      "radiators": 2,
+      "guides": 3,
+      "length_blocks": 8.25
+    }
+  ],
+  "limits": "1/4/8 are preview examples, not a gameplay maximum; builder takes positive radiator count and nonnegative guide count.",
+  "runtime_cautions": [
+    "Core/receiver is larger than one voxel; geometry bounds are not collision boxes.",
+    "All modules rotate rigidly with the same original CBC pitch pivot.",
+    "Longer structures need runtime culling, collision and assembly logic; no heat values are inferred from appearance."
+  ]
+}
