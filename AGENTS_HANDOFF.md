@@ -39,7 +39,7 @@
 
 ## 最近结果（最多 3 条）
 - 10-30 Claude：[TR-5](docs/ai/tasks/2026-10-29-tracks-tr5.md)/[TR-6](docs/ai/tasks/2026-10-29-tracks-tr6.md)履带已合待验
-- 11-05 Claude：CITY-16~25（[24](docs/ai/tasks/2026-11-05-city24-capital-square.md)首都广场）、[CITY-26](docs/ai/tasks/2026-11-05-city26-hills-rivers.md)整坡砌岸(v32)、TK-013，feat/city7-rotterdam-facades 已推，离线过、实机待验
+- 11-05 Claude：CITY-16~25（[24](docs/ai/tasks/2026-11-05-city24-capital-square.md)首都广场）、[CITY-26](docs/ai/tasks/2026-11-05-city26-hills-rivers.md)整坡砌岸+实机修(v33)、TK-013，feat/city7-rotterdam-facades 已推，离线过、实机待验
 
 ## 去哪里查
 - 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。

@@ -160,10 +160,25 @@ public final class CityPlanner {
                         for (int y = g + 1; y < l; y++) if (plan.get(x, y, z) == null) { plan.set(x, y, z, "minecraft:dirt"); fill++; }
                         if (plan.get(x, l, z) == null) { plan.set(x, l, z, TURF); fill++; }
                     }
+                    // what grew on the ground as it lay (grass, flowers, a tall plant's top, cane) goes with it: a hilltop cut
+                    // down left its grass and flowers in the air where the ground had been (user 11-05, in the game)
+                    if (!p.mut(CityParams.MUT_LEAVE_PLANTS)) clearPlants(plan, x, z, Math.min(l, g), Math.max(l, g));
                 }
             plan.log.add("graded to " + p.gradeSlope + ": cut " + cut + " blocks (" + s.cutCols + " columns, deepest " + s.maxCut + "), fill " + fill + " (" + s.fillCols + " columns, highest " + s.maxFill + ")");
             return plan;
         };
+    }
+
+    /** CITY-26: how high what grows on the ground reaches (a tall flower's top, sugar cane, a cactus). */
+    static final int PLANTS = 3;
+
+    /**
+     * CITY-26: a column whose ground went from {@code from} to its new level (or the other way): the plants of the ground as it lay -
+     * up to PLANTS over the higher of the two - cleared where the plan leaves the column alone, so nothing grows in the air over a
+     * cut or pokes half out of a fill.
+     */
+    static void clearPlants(CityPlan plan, int x, int z, int low, int high) {
+        for (int y = low + 1; y <= high + PLANTS; y++) if (plan.get(x, y, z) == null) plan.set(x, y, z, AIR);
     }
 
     /** CITY-26: the ground graded (the surface's level where it has one), its water and the rest as they lie. */
@@ -218,6 +233,7 @@ public final class CityPlanner {
                     int g = t.ground(x, z), w = t.water(x, z);
                     for (int y = g + 1; y < w; y++) if (plan.get(x, y, z) == null) plan.set(x, y, z, "minecraft:dirt");
                     if (plan.get(x, w, z) == null) plan.set(x, w, z, "minecraft:grass_block[snowy=false]");
+                    if (!p.mut(CityParams.MUT_LEAVE_PLANTS)) clearPlants(plan, x, z, g, w);   // CITY-26: lily pads and reeds over the pool
                     n++;
                 }
             plan.log.add("ground drained: " + n + " columns of water at most " + DRAIN_DEPTH + " deep filled");
@@ -275,7 +291,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 32;  // CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges (v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 33;  // CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass (v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -407,7 +423,33 @@ public final class CityPlanner {
         if (gradedGround && !p.mut(CityParams.MUT_ROUGH_JOINS)) plan.log.add("steps faced " + faceSteps());   // CITY-26: last, over what every pass left
         // CITY-15: a door left against a wall (a lot cut back to its block: the back door on the next lot's wall) is walled up
         if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) plan.log.add("doors walled up " + CityInteriors.backDoors(plan, p.mut(CityParams.MUT_ROUGH_JOINS) ? null : this::g));
+        plan.log.add("girders turned " + girders());          // CITY-26 (user 11-05, in the game): the cranes' arms and beams lie as beams
+        plan.log.add("junction cells ramped " + ramped);
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
+    }
+
+    /**
+     * CITY-26 (user 11-05, in the game: the pier crane's arm a row of upright posts): Create's girder written bare is its default, a
+     * pole. Each girder with a girder beside it is a beam along that axis (both: a crossing), joined to a girder over or under it
+     * (a mast's head, a gantry's legs); one with none beside it stays a pole. Returns the girders made beams.
+     */
+    private int girders() {
+        List<int[]> at = new ArrayList<>();
+        plan.forEach((x, y, z, id) -> { if (id.equals(CityBlocks.GIRDER)) at.add(new int[]{x, y, z}); });
+        int n = 0;
+        for (int[] q : at) {
+            int x = q[0], y = q[1], z = q[2];
+            boolean ax = isGirder(x - 1, y, z) || isGirder(x + 1, y, z), az = isGirder(x, y, z - 1) || isGirder(x, y, z + 1);
+            if (!ax && !az) continue;
+            plan.set(x, y, z, CityBlocks.GIRDER + "[bottom=" + isGirder(x, y - 1, z) + ",top=" + isGirder(x, y + 1, z) + ",x=" + ax + ",z=" + az + "]");
+            n++;
+        }
+        return n;
+    }
+
+    private boolean isGirder(int x, int y, int z) {
+        String b = plan.get(x, y, z);
+        return b != null && b.startsWith(CityBlocks.GIRDER);
     }
 
     // ------------------------------------------------------------------ ground
@@ -817,6 +859,7 @@ public final class CityPlanner {
         }
         // a lone cell (rounding at a clipped end) with no neighbour in the street is left out
         cells.keySet().removeIf(c -> { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + d[0], z + d[1]); if (cells.containsKey(m) || plan.street.containsKey(m)) return false; } return true; });
+        if (!p.mut(CityParams.MUT_ROUGH_JOINS)) ramped += rampJoins(cells);
         // only what joins the streets already laid in steps of at most one block is paved (a side street that met another one at a
         // different height left a pocket behind the meeting): flood from the joining cells (the first street: from its start)
         Set<Long> reach = new HashSet<>();
@@ -885,6 +928,54 @@ public final class CityPlanner {
             }
         }
         return true;
+    }
+
+    /** Cells of later streets ramped to the streets they meet ({@link #rampJoins}). */
+    private int ramped;
+
+    /**
+     * CITY-26 (in the game, user 11-05: two streets meeting at different heights, the later one's masonry face and steps standing
+     * across half the carriageway: "路面有一半是用不了的"): the cells of the street being laid within reach of a street laid before
+     * ramp to its level - at most one block a cell from it (the step slabs make each step half a block), every cell between the
+     * two bounds the streets already laid put on it (a cone of one a cell from each of their cells); where those bounds cross (two
+     * streets too far apart in height for the room between them) a cell goes between them. Returns the cells changed.
+     */
+    private int rampJoins(Map<Long, int[]> cells) {
+        Map<Long, int[]> bound = new HashMap<>();           // cell -> {lowest allowed, highest allowed}
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        for (long c : cells.keySet()) {
+            if (plan.street.containsKey(c)) continue;          // a junction cell: the street laid first keeps it
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                Integer m = plan.street.get(CityPlan.cell(x + d[0], z + d[1]));
+                if (m == null) continue;
+                int[] b = bound.computeIfAbsent(c, k -> new int[]{Integer.MIN_VALUE, Integer.MAX_VALUE});
+                b[0] = Math.max(b[0], m - 1);
+                b[1] = Math.min(b[1], m + 1);
+            }
+            if (bound.containsKey(c)) q.add(c);
+        }
+        while (!q.isEmpty()) {
+            long c = q.poll();
+            int[] b = bound.get(c);
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                if (!cells.containsKey(m) || plan.street.containsKey(m)) continue;
+                int[] bm = bound.computeIfAbsent(m, k -> new int[]{Integer.MIN_VALUE, Integer.MAX_VALUE});
+                boolean changed = false;
+                if (b[0] != Integer.MIN_VALUE && b[0] - 1 > bm[0]) { bm[0] = b[0] - 1; changed = true; }
+                if (b[1] != Integer.MAX_VALUE && b[1] + 1 < bm[1]) { bm[1] = b[1] + 1; changed = true; }
+                if (changed) q.add(m);
+            }
+        }
+        int n = 0;
+        for (Map.Entry<Long, int[]> e : bound.entrySet()) {
+            int[] b = e.getValue(), v = cells.get(e.getKey());
+            int lev = b[0] <= b[1] ? Math.max(b[0], Math.min(b[1], v[1])) : Math.max(b[1], Math.min(b[0], v[1]));   // bounds crossed: between them, the steps on both sides as small as the room allows
+            if (lev != v[1]) { v[1] = lev; n++; }
+        }
+        return n;
     }
 
     /** CITY-10: the square's paving by the town: a chequer, rings of brick, a compass rose, a herringbone of brick and stone. */
@@ -1395,23 +1486,32 @@ public final class CityPlanner {
         return true;
     }
 
-    private void plaza(double px, double pz, int lev) {
+    private void plaza(double px, double pz, int lev0) {
         int x0 = (int) Math.round(px), z0 = (int) Math.round(pz);
+        Map<Long, int[]> sq = new HashMap<>();
         for (int x = x0 - p.plaza; x <= x0 + p.plaza; x++)
             for (int z = z0 - p.plaza; z <= z0 + p.plaza; z++) {
                 long c = CityPlan.cell(x, z);
                 if (!inside(x, z) || wet(x, z) || plan.street.containsKey(c)) continue;
-                int ground = g(x, z);
-                if (Math.abs(ground - lev) > p.streetCut) continue;
-                for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, (x == x0 - p.plaza || x == x0 + p.plaza || z == z0 - p.plaza || z == z0 + p.plaza) ? "minecraft:stone_bricks" : "minecraft:dirt");
-                plan.set(x, lev, z, squarePaving(x - x0, z - z0));
-                for (int y = lev + 1; y <= Math.max(ground, lev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
-                plan.street.put(c, lev);
-                plan.streetKind.put(c, 2);
-                h.put(c, lev);
-                fixed.put(c, lev);
-                taken.add(c);
+                if (Math.abs(g(x, z) - lev0) > p.streetCut) continue;
+                sq.put(c, new int[]{0, lev0});
             }
+        // CITY-26 (in the game, user 11-05): the square's edge ramps to the streets through it (a sloping main street left a step
+        // of two and more round the flat square)
+        if (!p.mut(CityParams.MUT_ROUGH_JOINS)) ramped += rampJoins(sq);
+        for (Map.Entry<Long, int[]> e : sq.entrySet()) {
+            long c = e.getKey();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = e.getValue()[1];
+            int ground = g(x, z);
+            for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, (x == x0 - p.plaza || x == x0 + p.plaza || z == z0 - p.plaza || z == z0 + p.plaza) ? "minecraft:stone_bricks" : "minecraft:dirt");
+            plan.set(x, lev, z, squarePaving(x - x0, z - z0));
+            for (int y = lev + 1; y <= Math.max(ground, lev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
+            plan.street.put(c, lev);
+            plan.streetKind.put(c, 2);
+            h.put(c, lev);
+            fixed.put(c, lev);
+            taken.add(c);
+        }
     }
 
     // ------------------------------------------------------------------ harbour (CITY-4)
@@ -4628,8 +4728,10 @@ public final class CityPlanner {
                         }
                         if (!clear) continue;
                     }
-                    // the door on the body's side toward the street, a path from it to the pavement
-                    int dx = (int) Math.floor(ccx - nx * (body - 0.5)), dz = (int) Math.floor(ccz - nz * (body - 0.5));
+                    // the door on the body's side toward the street, a path from it to the pavement: both along the compass (CITY-26,
+                    // in the game: beside a diagonal street a door set along the street's normal stood inside a square shaft, at
+                    // its corner, and the path from it along the compass took out a column of the wall - a slot the tower's height)
+                    int dx = (int) Math.floor(ccx + step[0] * (body - 0.5)), dz = (int) Math.floor(ccz + step[1] * (body - 0.5));
                     List<Long> path = new ArrayList<>();
                     int ox = dx + step[0], oz = dz + step[1];
                     Integer ol = null;
@@ -4823,12 +4925,14 @@ public final class CityPlanner {
                 if (lo - ground > fillMax) { walls.add(new long[]{c, 1}); continue; }
                 for (int y = ground + 1; y < lo; y++) plan.set(x, y, z, "minecraft:dirt");
                 plan.set(x, lo, z, "minecraft:grass_block");
+                if (!p.mut(CityParams.MUT_LEAVE_PLANTS)) clearPlants(plan, x, z, ground, lo);   // CITY-26: a tall plant's top over the fill
                 h.put(c, lo);
                 sloped.add(c);
             } else if (ground > hi) {
                 if (ground - hi > cutMax) { walls.add(new long[]{c, 0}); continue; }
                 for (int y = hi + 1; y <= ground; y++) plan.set(x, y, z, CityPlan.AIR);
                 plan.set(x, hi, z, "minecraft:grass_block");
+                if (!p.mut(CityParams.MUT_LEAVE_PLANTS)) clearPlants(plan, x, z, hi, ground);   // CITY-26: the grass and flowers of the slope cut away
                 h.put(c, hi);
                 sloped.add(c);
             }

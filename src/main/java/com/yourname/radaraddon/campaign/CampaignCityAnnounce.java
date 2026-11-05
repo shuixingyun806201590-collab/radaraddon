@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.city.CityIdentity;
+import com.yourname.radaraddon.campaign.city.CityParams;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
@@ -42,7 +43,7 @@ final class CampaignCityAnnounce {
             IN.put(id, at);
             if (who[0].isEmpty()) continue;
             pl.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 20));
-            pl.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(CityIdentity.zh(who[1], who[2])).withStyle(ChatFormatting.GRAY)));
+            pl.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(CityIdentity.zh(who[1], who[2], cd.radius[at] >= CityParams.CAPITAL_SAVED)).withStyle(ChatFormatting.GRAY)));
             pl.connection.send(new ClientboundSetTitleTextPacket(Component.literal(who[0]).withStyle(ChatFormatting.GOLD)));
         }
     }
