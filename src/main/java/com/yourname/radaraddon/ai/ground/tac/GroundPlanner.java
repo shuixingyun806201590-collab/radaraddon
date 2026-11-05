@@ -276,12 +276,16 @@ public final class GroundPlanner {
 			m.firePosSearches++;
 			lastSearchTick = now;
 			// GV-11: a badly hurt hull only fights again from a hull-down spot
-			firePos.requireHullDown = p.hp < breakHpNow(m, t, now);
+			firePos.requireHullDown = hurtNow(p, m, t, now);
+			// GV-20: a scoot moves aside, not back — scored toward the 300 m preferred range, a T-72 hit at 200 m in a town scooted 30 m
+			// back round a corner, both sides lost each other and searched 45 s (bench mir_urban_s3)
+			firePos.preferRangeMax = scoot && rules.scootKeepRange ? r : Double.POSITIVE_INFINITY;
 			firePos.unreach = m;
 			firePos.now = now;
 			lastSearchX = p.x;
 			lastSearchZ = p.z;
 			boolean found = firePos.search(sight, drv, p.x, p.z, centreX, centreZ, tp[0], tp[1], tp[2], p.mateX, p.mateZ, p.mates, preferBearing, preferRange, avoidX, avoidZ, avoidR, rules.laneCost);
+			firePos.preferRangeMax = Double.POSITIVE_INFINITY;
 			if (found) {
 				m.firePosX = firePos.bestX;
 				m.firePosZ = firePos.bestZ;
@@ -305,7 +309,7 @@ public final class GroundPlanner {
 				setGoal(m, o, centreX, centreZ, p);
 				o.speedCap = rules.engageSpeed * 1.5;
 				return;
-			} else if (p.hp < breakHpNow(m, t, now)) {
+			} else if (hurtNow(p, m, t, now)) {
 				// GV-11: badly hurt and no hull-down spot: stay where the threat cannot see us, gun on it
 				hide(m, o, now, "受伤，等车体掩蔽射击位再战，目标 " + Math.round(r) + " m");
 				return;
@@ -353,7 +357,7 @@ public final class GroundPlanner {
 				return;
 			}
 		}
-		if (!m.hasFirePos() && p.hp < breakHpNow(m, t, now)) {
+		if (!m.hasFirePos() && hurtNow(p, m, t, now)) {
 			hide(m, o, now, "受伤，等车体掩蔽射击位再战，目标 " + Math.round(r) + " m");
 			return;
 		}
@@ -472,6 +476,16 @@ public final class GroundPlanner {
 		return Double.isNaN(rules.breakHpEven) || outgunned(m, t, now) ? rules.breakHp : rules.breakHpEven;
 	}
 
+	/**
+	 * GV-11 / GV-18: hurt enough to fight only from a hull-down spot (and hide without one). GV-20: not after hiding {@code hurtHideMax}
+	 * ticks in an even exchange above {@code reengageHp} — a town has no hull-down spots, both hulls hid and the fight stood still.
+	 */
+	private boolean hurtNow(GroundPicture p, GroundMemory m, GroundTrack t, long now) {
+		if (p.hp >= breakHpNow(m, t, now)) return false;
+		return !(rules.hurtHideMax > 0 && m.hideSince != Long.MIN_VALUE && now - m.hideSince >= rules.hurtHideMax && p.hp >= reengageHpNow(m, t, now)
+				&& !outgunned(m, t, now));
+	}
+
 	/** GV-18: the same split for {@code reengageHp} (too hurt to fight again: stay in cover) — {@code reengageHpEven} in an even exchange. */
 	private double reengageHpNow(GroundMemory m, GroundTrack t, long now) {
 		return Double.isNaN(rules.reengageHpEven) || outgunned(m, t, now) ? rules.reengageHp : rules.reengageHpEven;
@@ -487,6 +501,7 @@ public final class GroundPlanner {
 		if (newHit) {
 			m.lastHitSeen = p.hitTick;
 			m.hitsTaken++;
+			m.hideSince = Long.MIN_VALUE;
 			// GV-18: two hits within outgunTicks = the other side fires faster than we can (a gun we cannot outshoot, two hulls on us)
 			if (m.hitPrevTick != Long.MIN_VALUE && p.hitTick - m.hitPrevTick < rules.outgunTicks) m.outgunTick = now;
 			m.hitPrevTick = p.hitTick;
@@ -759,6 +774,7 @@ public final class GroundPlanner {
 
 	/** GV-11: stand where we are (in cover after a break), gun still on the target. */
 	private void hide(GroundMemory m, GroundOrder o, long now, String why) {
+		if (m.hideSince == Long.MIN_VALUE) m.hideSince = now;
 		m.clearFirePos();
 		m.setMode(GroundMode.BREAK, now);
 		o.mode = GroundMode.BREAK;

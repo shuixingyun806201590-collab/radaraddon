@@ -70,8 +70,11 @@ public final class GroundRouteFollower {
 		double brake = rules.model.brakeDecel;
 		double want = rules.model.maxSpeed();
 		double horizon = want * want / (2.0 * brake) + 8.0;
-		for (double d = 0.0; d <= horizon && d <= remaining + 0.5; d += 2.0) {
-			double lim = route.capAt(progress + d);
+		// GV-20: the profile read from where the hull stands along the route by its distance to the end: projected onto the end 8 m beside it
+		// (a short break-contact route whose bend it overran) the end's cap 0 held it there for good (bench mir_urban_s3: 40 s in BREAK)
+		double s0 = Math.max(0.0, route.length() - Math.max(remaining, toGoal));
+		for (double d = 0.0; d <= horizon && d <= route.length() - s0 + 0.5; d += 2.0) {
+			double lim = route.capAt(s0 + d);
 			double allowed = Math.sqrt(lim * lim + 2.0 * brake * d);
 			if (allowed < want) want = allowed;
 		}

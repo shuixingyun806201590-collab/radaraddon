@@ -66,6 +66,14 @@ public final class GroundTacRules {
 	public double scootMin = 25.0, scootMax = 70.0;
 	/** GV-18: farthest approach spot (straight line, m) a scoot takes when no spot on the scoot rings has a gun line; further = close in. */
 	public double scootApproachMax = 80.0;
+	/** GV-20: a scoot's firing-position search prefers no longer a range than the current one (aside, not back). */
+	public boolean scootKeepRange = true;
+	/**
+	 * GV-20: a hull hurt under {@code breakHp} (above {@code reengageHp}) that has hidden this long (ticks) for want of a hull-down spot fights
+	 * from any spot again — unless outgunned (two T-72s at 25 % in a town: no hull-down spot anywhere, one hid 40 s, bench mir_urban_s3).
+	 * 0 = hide for good.
+	 */
+	public int hurtHideMax = 200;
 	/** Firing-position search: ring radii and bearings, travel penalty per metre, hull-down bonus, elevation bonus per metre. */
 	public double[] searchRadii = {0.0, 12.0, 25.0, 40.0, 60.0, 85.0};
 	public int searchBearings = 12;

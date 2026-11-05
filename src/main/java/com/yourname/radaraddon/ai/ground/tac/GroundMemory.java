@@ -16,6 +16,8 @@ public final class GroundMemory {
 	public boolean firePosHullDown;
 	public int shotsAtPos;
 	public long firePosTick = -1;
+	/** GV-20: when a hurt hull began hiding for want of a hull-down spot (Long.MIN_VALUE = not hiding); a new hit restarts it. */
+	public long hideSince = Long.MIN_VALUE;
 	/** Goal last handed to the navigation (NaN = none). */
 	public double goalX = Double.NaN, goalZ = Double.NaN;
 	/** Search: where the lost target was last predicted and since when the search runs. */

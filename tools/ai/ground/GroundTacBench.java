@@ -1466,7 +1466,7 @@ public final class GroundTacBench {
 		GroundObs[][] obsT = new GroundObs[n][nt];   // GV-18: what tank i may see (scripted targets + the other team's tanks)
 		int[] nObsT = new int[n];
 		double[] teamDeadT = {-1, -1, -1};
-		double contactT = -1, lastShotT = -1, quietMax = 0;
+		double contactT = -1, lastShotT = -1, quietMax = 0, quietFrom = -1;
 		int stillTicks = 0, contactTicks = 0;
 		int[] teamShots = new int[3], teamHits = new int[3];
 		double[] mv = new double[4];
@@ -1721,7 +1721,10 @@ public final class GroundTacBench {
 				if (teamMode) {
 					proxies[sh.shooter].lastFireTick = tick;   // its gun heard, its flash seen
 					teamShots[sc.teams[sh.shooter]]++;
-					if (contactT >= 0) quietMax = Math.max(quietMax, time - (lastShotT >= 0 ? lastShotT : contactT));
+					if (contactT >= 0 && time - (lastShotT >= 0 ? lastShotT : contactT) > quietMax) {
+						quietMax = time - (lastShotT >= 0 ? lastShotT : contactT);
+						quietFrom = lastShotT >= 0 ? lastShotT : contactT;
+					}
 					lastShotT = time;
 				}
 				if (firstShotT < 0) {
@@ -1886,9 +1889,14 @@ public final class GroundTacBench {
 			travelled0 += Math.abs(tanks[0].gs().speed()) * DT;   // GV-20
 			// GV-20 debugging: -Dtac.trace=scenario prints tank 0 once a second (-Dtac.every=ticks)
 			if (sc.name.equals(System.getProperty("tac.trace")) && tick % Integer.getInteger("tac.every", 20) == 0) {
-				GroundState g = tanks[0].gs();
-				System.err.println(String.format(Locale.ROOT, "TT %s %.2f x %.2f z %.2f v %.2f yaw %.0f mode %s wall %.3f drv %s", sc.name, tick * DT, g.x(), g.z(), g.speed(),
-						Math.toDegrees(GroundNavBridge.yawToNavHeading(g.yaw())), tacs[0].memory.mode, tanks[0].wallPush, (tanks[0].lastOut == null ? "-" : String.valueOf(tanks[0].lastOut.status())) + " " + navs[0].branch));
+				for (int i = 0; i < (teamMode ? n : 1); i++) {
+					GroundState g = tanks[i].gs();
+					System.err.println(String.format(Locale.ROOT, "TT %s %.2f #%d x %.2f z %.2f v %.2f yaw %.0f mode %s hp %.2f wall %.3f drv %s", sc.name, tick * DT, i, g.x(), g.z(),
+							g.speed(), Math.toDegrees(GroundNavBridge.yawToNavHeading(g.yaw())), tacs[i].memory.mode, crews[i].hp, tanks[i].wallPush,
+							(tanks[i].lastOut == null ? "-" : String.valueOf(tanks[i].lastOut.status())) + " " + navs[i].branch + " | " + tacs[i].order.why.replace(' ', '_') + " brk " + String.format(Locale.ROOT, "%.1f,%.1f", tacs[i].memory.breakX, tacs[i].memory.breakZ)
+							+ " pilot " + pilots[i].mode + (pilots[i].route() == null ? " noroute" : String.format(Locale.ROOT, " st%d len %.1f prog %.1f goal %.1f,%.1f", pilots[i].route().status,
+									pilots[i].route().length(), pilots[i].follower.progress, pilots[i].route().goalX, pilots[i].route().goalZ))));
+				}
 			}
 			// GV-20: weave legs tank 0 starts while hurt under its rules' weaveHp (GV-17: hurt, it takes the reload cover instead)
 			if (tacs[0].memory.weaves > weaves0) {
@@ -2117,10 +2125,14 @@ public final class GroundTacBench {
 			deadT = teamDeadT[1];
 			double end = killT >= 0 && deadT >= 0 ? Math.min(killT, deadT) : Math.max(killT, deadT);
 			double stop = end >= 0 ? end : tick * DT;
-			if (contactT >= 0) quietMax = Math.max(quietMax, stop - (lastShotT >= 0 ? lastShotT : contactT));
+			if (contactT >= 0 && stop - (lastShotT >= 0 ? lastShotT : contactT) > quietMax) {
+				quietMax = stop - (lastShotT >= 0 ? lastShotT : contactT);
+				quietFrom = lastShotT >= 0 ? lastShotT : contactT;
+			}
 			out(sb, name, "endT", end);
 			out(sb, name, "contactT", contactT);
 			out(sb, name, "quietMax", contactT >= 0 ? quietMax : -1);
+			out(sb, name, "quietFrom", quietFrom);   // GV-20: when the longest quiet stretch began
 			out(sb, name, "stillFrac", contactTicks > 0 ? (double) stillTicks / contactTicks : -1);
 			out(sb, name, "shotsA", teamShots[1]);
 			out(sb, name, "shotsB", teamShots[2]);
