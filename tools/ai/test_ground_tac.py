@@ -243,7 +243,7 @@ MUTANTS = [
      [("tac_hard_open_s3", "hurtWeaves"), ("tac_hard_ridge_s3", "hurtWeaves")]),
     ("友车旁也绕圈", "GroundPlanner.java",
      "for (int k = 0; k < p.mates; k++) if (Math.hypot(p.mateX[k] - p.x, p.mateZ[k] - p.z) < rules.moveMateClear) return false;", "",
-     "tac_platoon4_march_j1", [("tac_platoon4_march_j1", "vehOverlap")]),
+     "tac_platoon4_march_j1", [("unit", "weave_not_beside_mate")]),   # GV-20: no overlap in 12 jitter seeds with or without it now
     ("抢修烟幕散了才补", "GroundPlanner.java", "boolean repairRenew = p.immobile && p.canRepair && screenDying",
      "boolean repairRenew = false && p.immobile && p.canRepair && screenDying", "tac_smoke_repair",
      [("tac_smoke_repair", "repairDur"), ("tac_smoke_repair", "hitsInRepair")]),

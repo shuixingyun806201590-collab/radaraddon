@@ -1037,6 +1037,11 @@ public final class GroundPlanner {
 		return true;
 	}
 
+	/** Bench hook (GV-20 unit check of the GV-17 mate rule): {@link #weaveNow} as the planner would decide it. */
+	public boolean weaveAllowed(GroundPicture p, GroundTrack t, double r, boolean visible, boolean inReach, boolean gunLine) {
+		return weaveNow(p, t, r, visible, inReach, gunLine);
+	}
+
 	/**
 	 * GV-17: the next weave leg — a firing spot {@code moveAngle} round the target ({@link #tp}) from here, the other side than the last leg,
 	 * at about the present range (the same search as a flank: candidates round that point, gun line, reach, mates, unreachable spots out;

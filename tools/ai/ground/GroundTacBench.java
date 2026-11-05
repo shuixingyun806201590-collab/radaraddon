@@ -2443,6 +2443,18 @@ public final class GroundTacBench {
 			f.setTick(100 + sr.smokeDelay + sr.smokeLife + 1);
 			c(sb, "smoke_expires", !f.blocks(0.0, 66.0, 60.0, 200.0, 66.0, 60.0) && f.live() == 0);
 		}
+		// GV-17 weave rule (GV-20: its platoon bench overlap no longer shows in 12 jitter seeds): a lone hull weaves, one with a mate 10 m off not
+		{
+			com.yourname.radaraddon.ai.ground.tac.GroundPlanner wp = new com.yourname.radaraddon.ai.ground.tac.GroundPlanner(new GroundTacRules());
+			com.yourname.radaraddon.ai.ground.tac.GroundPicture wpic = new com.yourname.radaraddon.ai.ground.tac.GroundPicture();
+			com.yourname.radaraddon.ai.ground.tac.GroundTrack wt = new com.yourname.radaraddon.ai.ground.tac.GroundTrack();
+			wt.kind = com.yourname.radaraddon.ai.ground.tac.GroundTrack.VEHICLE;
+			boolean alone = wp.weaveAllowed(wpic, wt, 200.0, true, true, true);
+			wpic.mates = 1;
+			wpic.mateX[0] = 10.0;
+			wpic.mateZ[0] = 0.0;
+			c(sb, "weave_not_beside_mate", alone && !wp.weaveAllowed(wpic, wt, 200.0, true, true, true));
+		}
 		// coarse LOS: flat clear; a 3 m wall between blocks; a wall beside the line does not
 		SynthTerrain t = ScenarioLib.std();
 		Sight s = new Sight(t);
