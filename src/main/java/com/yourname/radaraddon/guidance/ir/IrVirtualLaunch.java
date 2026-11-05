@@ -27,4 +27,9 @@ public final class IrVirtualLaunch {
     static boolean matches(IrRackView view, long targetShip) {
         return view != null && view.captured() && view.cue.kind == IrHeatSource.SHIP && view.cue.shipId == targetShip;
     }
+
+    /** Latest observation only: diagnostic callers must not advance the seeker or consume scan budget. */
+    public static IrRackView last(long ownShip) {
+        return IrRackSeeker.last(new IrCaptureKey(ownShip, SEEKER_KEY));
+    }
 }
