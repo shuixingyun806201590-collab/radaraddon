@@ -196,7 +196,7 @@ for name, f, old, new in MUTANTS:
     m = dict(SRC)
     m[f] = SRC[f].replace(old, new)
     out = run(m)
-    check(out is not None and "HARNESS OK" not in out, "7. mutant caught: " + name)
+    check(out is not None and "HARNESS" in out and "HARNESS OK" not in out, "7. mutant caught: " + name)
 
 
 def rd(rel):
