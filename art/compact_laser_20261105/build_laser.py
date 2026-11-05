@@ -15,7 +15,7 @@ SOURCE=ROOT/'src/main/resources/assets/radaraddon/textures/entities/jin_fang_pao
 s.SIZE=512
 PALETTE={'body':('#7e8c8c','#afbab4','#4f6267'),'plain':('#7e8c8c','#afbab4','#4f6267'),
  'rim':('#606f72','#929fa0','#39494f'),'joint':('#424c50','#687575','#273237'),
- 'glass':('#24464e','#709da3','#172f38'),'glow':('#9bd9dd','#e2ffff','#60a6b2'),
+ 'glass':('#344c54','#b0c7c5','#23343d'),'glow':('#d5eee1','#f1f6df','#88b6ba'),
  'vent':('#657175','#929e9e','#354249'),'cover':('#899799','#b1bfbb','#576b70'),
  'sensor':('#243b42','#83b7bd','#142a30'),'status':('#c3ad69','#e1d69b','#786e4c'),'front':('#7e8c8c','#afbab4','#4f6267'),'frame_dark':('#2a353b','#2a353b','#2a353b'),'frame_light':('#55676b','#55676b','#55676b')}
 
@@ -28,13 +28,24 @@ def paint(style,w,h,p):
         for x,y in [(2,2),(w-3,2),(2,h-3),(w-3,h-3)]:
             d.rectangle((x,y,x+1,y+1),fill='#43545b');d.point((x,y),fill='#aebbb8')
         return im
-    if style in ('glass','glow'):
-        if min(w,h)>4:
-            d.line((2,2,w-3,2),fill=hi)
-            if style=='glass':
-                d.line((2,3,2,h-3),fill=hi)
-                d.line((3,h-3,w-3,h-3),fill=lo);d.line((w-3,3,w-3,h-3),fill=lo)
-                d.rectangle((4,4,min(w-4,6),min(h-4,5)),fill='#45676f')
+    if style=='glass':
+        # Opaque backed lens: sparse staircase reflections, no smooth gradient
+        # and no broad luminous overlay that would erase the glass pattern.
+        for y in range(1,h-1):
+            for x in range(1,w-1):
+                diagonal=x+y
+                if diagonal in (round(w*.65),round(w*.65)+1):
+                    d.point((x,y),fill=hi if x>2 and y>2 else '#617c84')
+                elif diagonal in (round(w*1.30),round(w*1.30)+1) and x>=w//2:
+                    d.point((x,y),fill='#718e94')
+                elif diagonal>round(w*1.55):
+                    d.point((x,y),fill='#2b3f49')
+        d.line((0,h-1,w-1,h-1),fill=lo);d.line((w-1,0,w-1,h-1),fill=lo)
+        d.line((1,0,w-3,0),fill='#617c84');d.line((0,1,0,h-3),fill='#617c84')
+        return im
+    if style=='glow':
+        if min(w,h)>=3:
+            d.point((w//2,h//2),fill=hi)
         return im
     if min(w,h)>=3:
         d.line((0,0,w-1,0),fill=hi);d.line((0,0,0,h-1),fill=hi)
@@ -132,7 +143,7 @@ def model():
     for side in [-1,1]:
         m.box('service_panel_'+str(side),(side*.642-.009,1.72,-.35),(side*.642+.009,1.94,.32),pitch,'body')
     glow=m.group('emitter_glow',pitch,origin=(0,1.55,-.791))
-    parts.prism(m,'emitter_highlight',square_port(.28),[-.793,-.791],2,glow,'glow','glow')
+    parts.prism(m,'emitter_highlight',square_port(.075,.025),[-.793,-.791],2,glow,'glow','glow')
     return m
 
 def motion(d):
@@ -187,7 +198,7 @@ def main():
             u,v,U,V=region['uv'];emissive.paste(tex.crop((u,v,U,V)),(u,v))
     emissive.save(OUT/'compact_laser_emissive.png')
     # Native model previews, not concept illustrations.
-    caption(s.render(d,tex,[.9,.48,-1.25],(1100,880),demo,3.2),'小型激光近程防御系统 · 第二版','面包近防炮原底盘 / 双侧俯仰轴 / 大开口 / 方块轮廓 / 像素面板').save(OUT/'preview.png')
+    caption(s.render(d,tex,[.9,.48,-1.25],(1100,880),demo,3.2),'小型激光近程防御系统 · 镜面返修','深色玻璃底 / 阶梯反光 / 小面积发光点 / 保留大开口').save(OUT/'preview.png')
     sheet=Image.new('RGB',(1440,1160),'#dfe6e8')
     for i,(v,title) in enumerate([([0,.001,-1],'正面 · 光学窗口'),([1,.001,0],'侧面 · 支撑与俯仰轴'),([0,.001,1],'背面 · 散热面板'),([.7,.7,-1],'斜上方 · 待机状态')]):
         a=demo if i<3 else next(a for a in d['animations'] if a['name']=='stow');t=3.2 if i<3 else 1
