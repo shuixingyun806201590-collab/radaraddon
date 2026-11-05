@@ -2639,5 +2639,15 @@
   "item.radaraddon.backpack_radio.description_0": "穿在胸甲槽：背着就是随身战术电台，在哪都能用对讲机；身边 4 米内队友的对讲机也有信号，可右键你背上的电台开界面",
   "item.radaraddon.backpack_radio.description_1": "右键方块面放下当电台（左键一下收回）；潜行+右键对讲机设 IFF / 代号，设置存在电台上",
   "item.radaraddon.firesupportcallermortar.description_2": "潜行+右键：打开电台界面（背着背负电台就是它）",
-  "block.radaraddon.backpack_radio": "背负电台（放置）"
+  "block.radaraddon.backpack_radio": "背负电台（放置）",
+  "block.radaraddon.light_lance_receiver": "光矛机匣",
+  "block.radaraddon.light_lance_radiator": "光矛散热节",
+  "block.radaraddon.light_lance_guide": "光矛直管",
+  "block.radaraddon.light_lance_muzzle": "光矛炮口",
+  "subtitles.radaraddon.light_lance_charge": "光矛充能",
+  "subtitles.radaraddon.light_lance_fire_start": "光矛开火",
+  "subtitles.radaraddon.light_lance_fire_loop": "光矛光束持续",
+  "subtitles.radaraddon.light_lance_stop": "光矛停火",
+  "subtitles.radaraddon.light_lance_impact": "光束灼烧",
+  "subtitles.radaraddon.light_lance_overload": "光矛过载警报"
 }

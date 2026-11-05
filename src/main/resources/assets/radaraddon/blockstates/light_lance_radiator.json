@@ -1,0 +1,73 @@
+{
+  "variants": {
+    "facing=north,heat=0": {
+      "model": "radaraddon:block/light_lance/radiator"
+    },
+    "facing=north,heat=1": {
+      "model": "radaraddon:block/light_lance/radiator_warm"
+    },
+    "facing=north,heat=2": {
+      "model": "radaraddon:block/light_lance/radiator_hot"
+    },
+    "facing=east,heat=0": {
+      "model": "radaraddon:block/light_lance/radiator",
+      "y": 90
+    },
+    "facing=east,heat=1": {
+      "model": "radaraddon:block/light_lance/radiator_warm",
+      "y": 90
+    },
+    "facing=east,heat=2": {
+      "model": "radaraddon:block/light_lance/radiator_hot",
+      "y": 90
+    },
+    "facing=south,heat=0": {
+      "model": "radaraddon:block/light_lance/radiator",
+      "y": 180
+    },
+    "facing=south,heat=1": {
+      "model": "radaraddon:block/light_lance/radiator_warm",
+      "y": 180
+    },
+    "facing=south,heat=2": {
+      "model": "radaraddon:block/light_lance/radiator_hot",
+      "y": 180
+    },
+    "facing=west,heat=0": {
+      "model": "radaraddon:block/light_lance/radiator",
+      "y": 270
+    },
+    "facing=west,heat=1": {
+      "model": "radaraddon:block/light_lance/radiator_warm",
+      "y": 270
+    },
+    "facing=west,heat=2": {
+      "model": "radaraddon:block/light_lance/radiator_hot",
+      "y": 270
+    },
+    "facing=up,heat=0": {
+      "model": "radaraddon:block/light_lance/radiator",
+      "x": 270
+    },
+    "facing=up,heat=1": {
+      "model": "radaraddon:block/light_lance/radiator_warm",
+      "x": 270
+    },
+    "facing=up,heat=2": {
+      "model": "radaraddon:block/light_lance/radiator_hot",
+      "x": 270
+    },
+    "facing=down,heat=0": {
+      "model": "radaraddon:block/light_lance/radiator",
+      "x": 90
+    },
+    "facing=down,heat=1": {
+      "model": "radaraddon:block/light_lance/radiator_warm",
+      "x": 90
+    },
+    "facing=down,heat=2": {
+      "model": "radaraddon:block/light_lance/radiator_hot",
+      "x": 90
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/light_lance/guide"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/light_lance/guide",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/light_lance/guide",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/light_lance/guide",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "radaraddon:block/light_lance/guide",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "radaraddon:block/light_lance/guide",
+      "x": 90
+    }
+  }
+}

@@ -82,6 +82,7 @@
         "cbc.MixinQuickfiringBreechNavalLoad",
         "cbc.MixinBigCannonNavalMunition",
         "cbc.MixinMountedBigCannonFire",
+        "cbc.MixinMountedBigCannonLance",
         "cbc.MixinMountedAutocannonFire",
         "cbc.MixinAutocannonBreechFiring",
         "cbc.MixinMountedDualCannonFire",
