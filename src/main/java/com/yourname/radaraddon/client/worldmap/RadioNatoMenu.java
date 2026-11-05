@@ -42,6 +42,7 @@ public final class RadioNatoMenu {
     private static final int ST_TYPE = 3;
     private static final int ST_CALL_TO = 4;
     private static final int ST_CALL_MISSION = 5;
+    private static final int ST_SUMMON = 6;
 
     private static final int K_AFF = 1;
     private static final int K_CAT = 2;
@@ -57,6 +58,11 @@ public final class RadioNatoMenu {
     private static final int K_CALL = 11;
     private static final int K_CALL_TO = 12;
     private static final int K_CALL_MISSION = 13;
+    /** PL-014 R6：空地上"召唤队友机"→ 选机型；标记上"队友机打击"；召唤表末尾"解散我的队友机"。 */
+    private static final int K_SUMMON = 14;
+    private static final int K_SUMMON_TYPE = 15;
+    private static final int K_SUPPORT_STRIKE = 16;
+    private static final int K_SUPPORT_DISMISS = 17;
 
     private static boolean open;
     private static int stage;
@@ -199,6 +205,7 @@ public final class RadioNatoMenu {
             add("删除标识", K_UNMARK, 0);
         }
         if (markCode > 0 && RadioNetClient.iff() > 0 && !otherStations().isEmpty()) add("呼叫支援…", K_CALL, 0);
+        if (markCode > 0 && RadioNetClient.iff() > 0) add("队友机打击", K_SUPPORT_STRIKE, 0);
         add("送机载火控", K_FCR, 0);
         add("送射击计算机", K_CIC, 0);
         add("取消", K_CANCEL, 0);
@@ -210,6 +217,7 @@ public final class RadioNatoMenu {
         title = patching ? "更改 · 敌友" : "放置 · 敌友";
         clearRows();
         if (MiluHoldClient.holding() && !patching) add("开始打击", K_MILU, 0);
+        if (!patching && markCode <= 0 && RadioNetClient.iff() > 0) add("召唤队友机…", K_SUMMON, 0);
         add("敌军", K_AFF, RadioMarkSnap.AFF_HOSTILE);
         add("友军", K_AFF, RadioMarkSnap.AFF_FRIEND);
         add("中立", K_AFF, RadioMarkSnap.AFF_NEUTRAL);
@@ -276,8 +284,32 @@ public final class RadioNatoMenu {
         finishRows();
     }
 
+    private static void goSummon() {
+        stage = ST_SUMMON;
+        title = "队友机 · " + com.yourname.radaraddon.radionet.AirSupportCatalog.COST + " 券 · 8 分钟";
+        clearRows();
+        List<String> labels = com.yourname.radaraddon.radionet.AirSupportCatalog.LABELS;
+        for (int i = 0; i < labels.size(); i++) add(labels.get(i), K_SUMMON_TYPE, i);
+        add("解散我的队友机", K_SUPPORT_DISMISS, 0);
+        add("返回", K_BACK, 0);
+        finishRows();
+    }
+
     private static void activate(int kind, int arg, byte fn) {
         switch (kind) {
+            case K_SUMMON -> goSummon();
+            case K_SUMMON_TYPE -> {
+                RadioNetChannel.sendToServer(RadioNetOpPacket.summon(radio, arg, wx, wy, wz));
+                close();
+            }
+            case K_SUPPORT_STRIKE -> {
+                if (markCode > 0) RadioNetChannel.sendToServer(RadioNetOpPacket.supportStrike(radio, markCode));
+                close();
+            }
+            case K_SUPPORT_DISMISS -> {
+                RadioNetChannel.sendToServer(RadioNetOpPacket.supportDismiss());
+                close();
+            }
             case K_CALL -> goCallTo();
             case K_CALL_TO -> {
                 callTo = arg >= 0 && arg < MAX_ROWS && callTargets[arg] != null ? callTargets[arg] : BlockPos.ZERO;
@@ -314,6 +346,7 @@ public final class RadioNatoMenu {
                 if (stage == ST_TYPE) goCat();
                 else if (stage == ST_CAT) goAff();
                 else if (stage == ST_CALL_MISSION) goCallTo();
+                else if (stage == ST_SUMMON) goAff();
                 else if (stage == ST_CALL_TO) goRoot();
                 else if (stage == ST_AFF && markCode > 0) goRoot();
                 else close();
