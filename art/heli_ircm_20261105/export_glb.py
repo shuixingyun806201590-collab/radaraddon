@@ -14,7 +14,7 @@ def export_glb(d,path,atlas):
     binary=bytearray()
     gltf={'asset':{'version':'2.0','generator':'radaraddon helicopter IR countermeasure pod art export'},
           'scene':0,'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],'bufferViews':[],'accessors':[],
-          'materials':[{'name':'heli_ircm_pixel','pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0,'roughnessFactor':1},'doubleSided':False,'alphaMode':'MASK','alphaCutoff':0.5}],
+          'materials':[{'name':d['name']+'_pixel','pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0,'roughnessFactor':1},'doubleSided':False,'alphaMode':'MASK','alphaCutoff':0.5}],
           'textures':[{'source':0,'sampler':0}],
           'samplers':[{'magFilter':9728,'minFilter':9728,'wrapS':33071,'wrapT':33071}]}
     def blob(raw,target=None):
@@ -30,7 +30,7 @@ def export_glb(d,path,atlas):
         else:a.update(min=arr.min(0).tolist(),max=arr.max(0).tolist())
         gltf['accessors'].append(a);return len(gltf['accessors'])-1
     stream=io.BytesIO();atlas.save(stream,format='PNG')
-    gltf['images']=[{'bufferView':blob(stream.getvalue()),'mimeType':'image/png','name':'heli_ircm.png'}]
+    gltf['images']=[{'bufferView':blob(stream.getvalue()),'mimeType':'image/png','name':d['textures'][0]['name']}]
     lookup={e['uuid']:e for e in d['elements']}; nodes={}; poses={}
     def walk(groups,parent_index=None,parent_origin=None):
         parent_origin=np.zeros(3) if parent_origin is None else parent_origin

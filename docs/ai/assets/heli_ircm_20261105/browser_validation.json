@@ -5,8 +5,16 @@
       "meshes": 6
     },
     {
+      "name": "heli_ircm_lateral_mounted",
+      "meshes": 13
+    },
+    {
       "name": "heli_ircm",
       "meshes": 5
+    },
+    {
+      "name": "heli_ircm_lateral",
+      "meshes": 12
     }
   ],
   "materials": [
@@ -15,5 +23,24 @@
     "grey"
   ],
   "play_pause_reset": true,
+  "coverage": [
+    {
+      "name": "heli_ircm",
+      "visible": true,
+      "vertices": 735,
+      "lowY": -1.25,
+      "highY": 0,
+      "separateFromAsset": true
+    },
+    {
+      "name": "heli_ircm_lateral",
+      "visible": true,
+      "vertices": 735,
+      "lowY": -0.8034844994544983,
+      "highY": 0.8034844994544983,
+      "separateFromAsset": true
+    }
+  ],
+  "frames_per_variant": 91,
   "errors": []
 }

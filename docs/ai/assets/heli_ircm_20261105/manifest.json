@@ -4,7 +4,7 @@
   "forward": "-Z",
   "up": "+Y",
   "art_only": true,
-  "concept": "generic helicopter DIRCM-style hanging pod",
+  "concept": "two helicopter IRCM game-art types: lower hemisphere ball and lateral window belt",
   "body_length_blocks": 1.92,
   "body_width_blocks": 0.5,
   "mounts": [
@@ -39,17 +39,73 @@
   "duration": 6,
   "demo_angles": {
     "yaw": [
-      -60,
-      60
+      0,
+      360
     ],
     "pitch": [
-      -30,
-      18
+      -90,
+      0
     ]
   },
   "references": [
-    "https://www.elbitsystems.com/air-space/airborne-self-protection/dircm-systems/mini-music"
+    "https://www.elbitsystems.com/air-space/airborne-self-protection/dircm-systems/mini-music",
+    "https://theaviationist.com/2020/07/08/lets-talk-about-the-vitebsk-l370-the-russian-new-generation-directional-ir-countermeasure-dircm-system/",
+    "https://commons.wikimedia.org/wiki/File:Russian_DIRCM_jammer_head_at_ARMY-2022.jpg"
   ],
   "minecraft_tested": false,
-  "blockbench_gui_tested": false
+  "blockbench_gui_tested": false,
+  "variants": [
+    {
+      "id": "heli_ircm",
+      "label": "下半球球头型",
+      "texture": "heli_ircm.png",
+      "animation": "head_sweep",
+      "intended_coverage": {
+        "kind": "lower_hemisphere",
+        "azimuth_degrees": [
+          0,
+          360
+        ],
+        "elevation_degrees": [
+          -90,
+          0
+        ],
+        "center": [
+          0,
+          -0.065,
+          -0.52
+        ]
+      }
+    },
+    {
+      "id": "heli_ircm_lateral",
+      "label": "侧向窗带型",
+      "texture": "heli_ircm_lateral.png",
+      "animation": "lateral_sweep",
+      "intended_coverage": {
+        "kind": "lateral_belt",
+        "azimuth_degrees": [
+          0,
+          360
+        ],
+        "elevation_degrees": [
+          -40,
+          40
+        ],
+        "center": [
+          0,
+          0.25,
+          0
+        ]
+      }
+    }
+  ],
+  "coverage_note": "User-requested game-art intent only. Lateral +/-40 degrees is an editable illustration chosen by this session, not a real specification. No game range, jamming logic or airframe-occlusion calculation is implemented.",
+  "lateral_reference": "Mi-28-related Vitebsk exterior family; stylized optical belt and metal covers, not a model-accurate reproduction",
+  "lateral_model_pivot": [
+    0,
+    0.25,
+    0
+  ],
+  "lateral_demo": "window drum turns 360 degrees in 6 seconds, covers and lugs fixed"
 }

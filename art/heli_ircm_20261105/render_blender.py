@@ -9,7 +9,12 @@ args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 name=args[0] if args else 'heli_ircm'
 destination=args[1] if len(args)>1 else str(OUT/'render_hero.png')
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=str(OUT/(name+'.glb')))
+for asset,offset in ([('heli_ircm',-.85),('heli_ircm_lateral',1.05)] if name=='pair' else [(name,0)]):
+    before=set(bpy.context.scene.objects)
+    bpy.ops.import_scene.gltf(filepath=str(OUT/(asset+'.glb')))
+    imported=set(bpy.context.scene.objects)-before
+    for o in imported:
+        if o.parent is None:o.location.x+=offset
 # Render a static rest scene; animated GLB/BB files are delivered separately.
 for o in bpy.context.scene.objects:
     if o.animation_data:o.animation_data_clear()
@@ -35,7 +40,7 @@ mat.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=1
 plane.data.materials.append(mat)
 bpy.ops.object.camera_add(location=target+Vector((-7.5,11,4)))
 cam=bpy.context.object;cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler()
-cam.data.type='ORTHO';cam.data.ortho_scale=2.8
+cam.data.type='ORTHO';cam.data.ortho_scale=4.25 if name=='pair' else 1.55 if 'lateral' in name else 2.8
 
 bpy.context.scene.camera=cam
 def light(name,loc,power,size):
@@ -47,9 +52,9 @@ scene=bpy.context.scene;scene.world=bpy.data.worlds.new('neutral_world');scene.w
 scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.70,.76,.80,1)
 scene.world.node_tree.nodes['Background'].inputs[1].default_value=.6
 scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
-scene.render.resolution_x=1600;scene.render.resolution_y=1100;scene.render.resolution_percentage=100
+scene.render.resolution_x=2000 if name=='pair' else 1600;scene.render.resolution_y=1100;scene.render.resolution_percentage=100
 scene.view_settings.view_transform='Standard';scene.view_settings.look='Medium High Contrast' if False else 'None'
 scene.view_settings.exposure=0;scene.view_settings.gamma=1
 scene.render.image_settings.file_format='PNG';scene.render.filepath=destination
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'preview_scene.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT/('comparison_scene.blend' if name=='pair' else name+'_scene.blend')))
 bpy.ops.render.render(write_still=True)

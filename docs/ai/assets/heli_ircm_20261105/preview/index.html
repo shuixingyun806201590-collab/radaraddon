@@ -5,14 +5,14 @@
 *{box-sizing:border-box}body{margin:0;background:#dce3e6;color:#233942;font-family:system-ui,"Noto Sans CJK SC",sans-serif}canvas{display:block;width:100%;height:100%}header{position:absolute;top:24px;left:28px;pointer-events:none}h1{font-size:25px;margin:0 0 5px;font-weight:650}p{font-size:13px;color:#516b76;margin:0}.tools{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:95%;padding:12px;background:#eff3f2ee;border:1px solid #b8c8ca;border-radius:12px;box-shadow:0 6px 25px #293e451a}button,select{padding:9px 12px;border:1px solid #acbfc3;border-radius:6px;background:#fff;color:#233942;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}button:hover{background:#dbe6e6}input{width:155px;accent-color:#486e78}#status{position:absolute;top:26px;right:28px;font-size:12px;color:#516b76}#time{font-size:12px;min-width:32px}.note{position:absolute;left:28px;bottom:105px;font-size:12px;color:#607a83}@media(max-width:650px){header{left:16px;top:16px}h1{font-size:19px}#status{top:75px;left:16px}.tools{width:94%;bottom:12px}.note{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
-<body><header><h1>直升机红外对抗吊舱</h1><p>紧凑舱体 / 双吊耳 / 独立转动光电头</p></header><div id="status">加载模型…</div>
+<body><header><h1>直升机红外对抗吊舱</h1><p>球头型 · 下半球 / 窗带型 · 侧向一圈</p></header><div id="status">加载模型…</div>
 <div class="note">拖动旋转 · 滚轮缩放 · 右键平移</div>
 <div class="tools">
-<select id="model" aria-label="模型"><option value="heli_ircm" selected>吊舱单体</option><option value="heli_ircm_mounted">挂载示意</option></select>
+<select id="model" aria-label="模型"><option value="heli_ircm" selected>球头型</option><option value="heli_ircm_mounted">球头型 · 挂载</option><option value="heli_ircm_lateral">侧向窗带型</option><option value="heli_ircm_lateral_mounted">侧向窗带型 · 挂载</option></select>
 <select id="material" aria-label="材质"><option value="lit">正常光照</option><option value="unlit">原色贴图</option><option value="grey">灰模</option></select>
 <button id="play">播放动作</button><button id="reset">复位</button>
 <input id="scrub" aria-label="动画进度" type="range" min="0" max="6" step=".01" value="0"><span id="time">0.00</span>
-<button id="front">前视</button><button id="side">侧面</button><button id="orbit">自动旋转</button>
+<button id="coverage" aria-pressed="false">显示覆盖示意</button><button id="front">前视</button><button id="side">侧面</button><button id="orbit">自动旋转</button>
 </div>
 <script type="module">
 import * as T from 'three';import{OrbitControls}from'./vendor/OrbitControls.js';import{GLTFLoader}from'./vendor/GLTFLoader.js';
@@ -20,17 +20,39 @@ const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,innerWidth/innerHeight,.02,100);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
 scene.add(new T.HemisphereLight(0xe4f0ef,0x74858b,2.0));const key=new T.DirectionalLight(0xfff8e9,2.2);key.position.set(-4,8,-6);scene.add(key);
 const grid=new T.GridHelper(18,18,0x9eb4b9,0xc5d0d1);grid.position.y=-.30;scene.add(grid);
-const loader=new GLTFLoader();let root=null,mixer=null,action=null,clock=new T.Clock(),playing=false,elapsed=0;const $=s=>document.getElementById(s);let serial=0;
+const loader=new GLTFLoader();let root=null,mixer=null,action=null,clock=new T.Clock(),playing=false,elapsed=0;const $=s=>document.getElementById(s);let serial=0,coverage=null,showCoverage=false,currentName='heli_ircm';
+const manifest=await fetch('../manifest.json').then(r=>r.json());
 function materials(){if(!root)return;root.traverse(o=>{if(!o.isMesh)return;if(!o.userData.original)o.userData.original=o.material;if(!o.userData.unlit)o.userData.unlit=new T.MeshBasicMaterial({map:o.material.map,alphaTest:.5});if(!o.userData.grey)o.userData.grey=new T.MeshStandardMaterial({color:0x99a9ab,roughness:1});o.material=$('material').value==='lit'?o.userData.original:$('material').value==='grey'?o.userData.grey:o.userData.unlit;});}
-function fit(){const box=new T.Box3().setFromObject(root),center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());controls.target.copy(center);const dist=Math.max(size.x,size.y,size.z)*2.1;camera.position.copy(center).add(new T.Vector3(-.56,.32,-.85).normalize().multiplyScalar(dist));controls.update();grid.visible=true;}
-async function load(name){const id=++serial;$('status').textContent='加载模型…';const result=await loader.loadAsync('../'+name+'.glb');if(id!==serial)return;if(root)scene.remove(root);root=result.scene;scene.add(root);mixer=new T.AnimationMixer(root);action=result.animations.length?mixer.clipAction(result.animations[0]):null;if(action){action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;}playing=false;elapsed=0;setTime(0);materials();fit();$('play').textContent='播放动作';$('status').textContent='模型已加载 · '+(name==='heli_ircm_mounted'?'挂载示意 / 游戏接入待验':'红外对抗吊舱 / 美术样稿');window.artReady=name;}
+function fit(){const box=new T.Box3().setFromObject(root);if(showCoverage&&coverage)box.expandByObject(coverage);const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());controls.target.copy(center);const dist=Math.max(size.x,size.y,size.z)*2.1;camera.position.copy(center).add(new T.Vector3(-.56,.32,-.85).normalize().multiplyScalar(dist));controls.update();grid.visible=!showCoverage;}
+async function load(name){const id=++serial;currentName=name;$('status').textContent='加载模型…';const result=await loader.loadAsync('../'+name+'.glb');if(id!==serial)return;if(root)scene.remove(root);root=result.scene;scene.add(root);mixer=new T.AnimationMixer(root);action=result.animations.length?mixer.clipAction(result.animations[0]):null;if(action){action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;}playing=false;elapsed=0;setTime(0);materials();updateCoverage();fit();$('play').textContent='播放动作';$('status').textContent='模型已加载 · '+(name.includes('lateral')?'侧向窗带型 / 上下盲区':'球头型 / 下半球');window.artReady=name;}
+function updateCoverage(){
+ if(coverage){scene.remove(coverage);coverage.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}
+ const spec=manifest.variants.find(v=>v.id===(currentName.includes('lateral')?'heli_ircm_lateral':'heli_ircm')).intended_coverage;
+ const [lo,hi]=spec.elevation_degrees.map(T.MathUtils.degToRad),[a,b]=spec.azimuth_degrees.map(T.MathUtils.degToRad);
+ coverage=new T.Group();coverage.name='coverage_intent_overlay';coverage.position.fromArray(spec.center);
+ const radius=1.25,positions=[],indices=[],azSteps=48,elSteps=14;
+ for(let j=0;j<=elSteps;j++){const e=lo+(hi-lo)*j/elSteps;for(let i=0;i<=azSteps;i++){const az=a+(b-a)*i/azSteps;positions.push(radius*Math.cos(e)*Math.sin(az),radius*Math.sin(e),-radius*Math.cos(e)*Math.cos(az));}}
+ for(let j=0;j<elSteps;j++)for(let i=0;i<azSteps;i++){const n=j*(azSteps+1)+i;indices.push(n,n+1,n+azSteps+2,n,n+azSteps+2,n+azSteps+1);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();
+ const color=currentName.includes('lateral')?0xb18d38:0x3b8b98;
+ coverage.add(new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:true,opacity:.12,side:T.DoubleSide,depthWrite:false})));
+ // Latitude/longitude guides stop at the coverage edge; no dome through blind zones.
+ function line(points){const geo=new T.BufferGeometry().setFromPoints(points);coverage.add(new T.Line(geo,new T.LineBasicMaterial({color,transparent:true,opacity:.5})));}
+ const point=(e,az)=>new T.Vector3(radius*Math.cos(e)*Math.sin(az),radius*Math.sin(e),-radius*Math.cos(e)*Math.cos(az));
+ for(const e of [lo,(lo+hi)/2,hi])line(Array.from({length:65},(_,i)=>point(e,a+(b-a)*i/64)));
+ for(let k=0;k<8;k++)line(Array.from({length:25},(_,i)=>point(lo+(hi-lo)*i/24,a+(b-a)*k/8)));
+ coverage.visible=showCoverage;scene.add(coverage);
+ grid.visible=!showCoverage;
+ document.querySelector('.note').textContent=showCoverage?'游戏覆盖意图示意 · 上下空白为盲区 · 尚未接逻辑':'拖动旋转 · 滚轮缩放 · 右键平移';
+}
+$('coverage').onclick=()=>{showCoverage=!showCoverage;$('coverage').setAttribute('aria-pressed',showCoverage);$('coverage').textContent=showCoverage?'隐藏覆盖示意':'显示覆盖示意';updateCoverage();fit();grid.visible=!showCoverage;};
 function setTime(t){elapsed=Math.max(0,Math.min(6,t));if(action){action.paused=false;action.enabled=true;action.play();mixer.setTime(elapsed);action.paused=true;}scene.updateMatrixWorld(true);$('scrub').value=elapsed;$('time').textContent=elapsed.toFixed(2);}
 $('model').onchange=()=>load($('model').value);$('material').onchange=materials;
 $('play').onclick=async()=>{if(!action){$('model').value='heli_ircm';await load('heli_ircm');}if(elapsed>=6)setTime(0);playing=!playing;$('play').textContent=playing?'暂停':'播放动作';};
 $('reset').onclick=()=>{playing=false;setTime(0);fit();$('play').textContent='播放动作';};$('scrub').oninput=async()=>{const t=+$('scrub').value;if(!action){$('model').value='heli_ircm';await load('heli_ircm');}playing=false;setTime(t);$('play').textContent='播放动作';};
 $('orbit').onclick=()=>controls.autoRotate=!controls.autoRotate;
 $('front').onclick=()=>{camera.position.copy(controls.target).add(new T.Vector3(0,.1,-4.5));controls.update();};$('side').onclick=()=>{camera.position.copy(controls.target).add(new T.Vector3(-4.5,.1,.01));controls.update();};
-window.artViewer={load,setTime,get scene(){return scene},get root(){return root},get camera(){return camera},get controls(){return controls},get renderer(){return renderer}};
+window.artViewer={load,setTime,get scene(){return scene},get coverage(){return coverage},get root(){return root},get camera(){return camera},get controls(){return controls},get renderer(){return renderer}};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(playing){setTime(elapsed+dt);if(elapsed>=6)setTime(0);}controls.update();renderer.render(scene,camera);}frame();load('heli_ircm').catch(e=>{$('status').textContent='加载失败：'+e.message;console.error(e)});
 </script></body></html>

@@ -80,10 +80,10 @@ def shell(m,parent):
 
 def ring(cx,cy,r):return [(cx+r*math.cos(math.pi/8+k*math.pi/4),cy+r*math.sin(math.pi/8+k*math.pi/4)) for k in range(8)]
 
-def mounts(m,parent):
+def mounts(m,parent,foot_y=.532):
     for i,z in enumerate([-.28,.28],1):
         g=m.group(f'mount_eye_{i}',parent,(0,.61,z))
-        m.box(f'eye_{i}_foot',(-.11,.532,z-.105),(.11,.585,z+.105),g,'steel')
+        m.box(f'eye_{i}_foot',(-.11,foot_y,z-.105),(.11,.585,z+.105),g,'steel')
         # Four bars create the actual through-hole; no dark decal masquerading as a hole.
         m.box(f'eye_{i}_bottom',(-.04,.585,z-.08),(.04,.62,z+.08),g,'steel')
         m.box(f'eye_{i}_top',(-.04,.695,z-.08),(.04,.73,z+.08),g,'steel')
@@ -135,8 +135,8 @@ def geometry(mounted=False):
         a,b=sorted([s*.266,s*.269]);m.box(f'fixed_window_{s}',(a,.312,-.624),(b,.409,-.516),root,'glass')
     if mounted:mounting_example(m,root)
     name='heli_ircm_mounted' if mounted else 'heli_ircm';d=m.data(name)
-    yaw=rig.smooth_samples([0,0,0],[0,60,0],0,2)+rig.smooth_samples([0,60,0],[0,-60,0],2,4)[1:]+rig.smooth_samples([0,-60,0],[0,0,0],4,6)[1:]
-    pitch=rig.smooth_samples([0,0,0],[-30,0,0],0,2)+rig.smooth_samples([-30,0,0],[18,0,0],2,4)[1:]+rig.smooth_samples([18,0,0],[0,0,0],4,6)[1:]
+    yaw=rig.smooth_samples([0,0,0],[0,180,0],0,3,37)+rig.smooth_samples([0,180,0],[0,360,0],3,6,37)[1:]
+    pitch=rig.smooth_samples([0,0,0],[-90,0,0],0,3,37)+rig.smooth_samples([-90,0,0],[0,0,0],3,6,37)[1:]
     rig.clip(d,'head_sweep',6,{'head_yaw':{'rotation':yaw},'head_pitch':{'rotation':pitch}})['loop']='loop'
     d['credit']='Original game-art DIRCM-style pod by this session; public exterior references only; not an exact real-world model.'
     return m,d
@@ -165,7 +165,7 @@ def main():
         art_only=True,concept='generic helicopter DIRCM-style hanging pod',body_length_blocks=1.92,
         body_width_blocks=.5,mounts=[dict(center=[0,.6575,z],hole_axis='X') for z in [-.28,.28]],
         head_pivot=HEAD,yaw_pivot=YAW,animation='head_sweep',duration=6,
-        demo_angles=dict(yaw=[-60,60],pitch=[-30,18]),
+        demo_angles=dict(yaw=[0,360],pitch=[-90,0]),
         references=['https://www.elbitsystems.com/air-space/airborne-self-protection/dircm-systems/mini-music'],
         minecraft_tested=False,blockbench_gui_tested=False),ensure_ascii=False,indent=2))
     print('Wrote 2 BB / GLB models, shared atlas and head animation',flush=True)
