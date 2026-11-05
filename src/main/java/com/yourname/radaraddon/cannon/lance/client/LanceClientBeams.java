@@ -1,0 +1,316 @@
+package com.yourname.radaraddon.cannon.lance.client;
+
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
+import com.yourname.radaraddon.cannon.lance.LanceBeamPacket;
+import com.yourname.radaraddon.cannon.lance.LancePhase;
+import com.yourname.radaraddon.cannon.lance.LanceRayMath;
+import com.yourname.radaraddon.cannon.lance.LanceRegistry;
+import com.yourname.radaraddon.cannon.lance.LanceStage;
+import com.yourname.radaraddon.client.beam.BeamColumnRenderer;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.ParticleStatus;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/**
+ * LANCE-1 客户端：收包 → 远距光柱（自有 buffer，加色，不依赖实体追踪/目标区块）、音画时序、命中特效、散热白烟。
+ * <ul>
+ * <li>声：充能 3.5 s → fire_start 一次 + fire_loop 循环（挂炮口）→ 停火 stop；命中循环挂命中点；过载每秒一声警报。</li>
+ * <li>白烟：面包 whitetrailsmoke_1 原帧（radaraddon 命名空间里的那套），每节散热顶部两个排气口交替；
+ *     开火积烟、停火两次上冲。预算：每门同时 ≤40 片、全局 ≤96 片，粒子设置“最少”时不出。</li>
+ * </ul>
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public final class LanceClientBeams {
+    private static final Map<Integer, LanceClientLance> LANCES = new HashMap<>();
+    private static final RandomSource RNG = RandomSource.create();
+    private static final int SMOKE_LIFE = 46;          // 2.3 s，同美术
+    private static final int SMOKE_PER_LANCE = 40;
+    private static final int SMOKE_GLOBAL = 96;
+    private static final int EXPIRE_TICKS = 40;
+    private static final Map<Integer, int[]> SMOKE_RING = new HashMap<>();
+    private static int globalSmoke;
+    private static final int[] GLOBAL_RING = new int[SMOKE_LIFE];
+    private static long clientTick;
+
+    private LanceClientBeams() {}
+
+    // ------------------------------------------------------------------ packets
+
+    static void accept(LanceBeamPacket m) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        LanceClientLance l = LANCES.computeIfAbsent(m.id, LanceClientLance::new);
+        LancePhase before = l.phase;
+        LanceStage stageBefore = l.stage;
+        Vec3 from = new Vec3(m.fx, m.fy, m.fz);
+        Vec3 to = new Vec3(m.tx, m.ty, m.tz);
+        boolean fresh = l.from == null || l.from.distanceToSqr(from) > 64.0;
+        l.prevFrom = fresh ? from : l.lerpFrom(progress(l, 0f));
+        l.prevTo = fresh || !before.beam() ? to : l.lerpTo(progress(l, 0f));
+        l.from = from;
+        l.to = to;
+        l.dir(); // 记住炮轴，冷却包里排烟位置用
+        l.phase = m.phase();
+        l.stage = m.stage();
+        l.heat = m.heat01();
+        l.charge = m.charge01();
+        l.hit = (m.flags & LanceBeamPacket.FLAG_HIT) != 0;
+        l.radiators = Math.max(1, m.radiators);
+        l.guides = m.guides;
+        l.updateTick = clientTick;
+        transitions(mc.level, l, before, stageBefore);
+        if (l.phase == LancePhase.IDLE || l.phase == LancePhase.DESTROYED) {
+            l.stopSounds();
+            LANCES.remove(l.id);
+            SMOKE_RING.remove(l.id);
+        }
+    }
+
+    private static void transitions(ClientLevel level, LanceClientLance l, LancePhase before, LanceStage stageBefore) {
+        LancePhase now = l.phase;
+        if (now == before) {
+            if (now.beam()) syncImpactLoop(l);
+            return;
+        }
+        if (now == LancePhase.CHARGING) {
+            play(level, l.from, LanceRegistry.SND_CHARGE.get(), 1.5f, 1.0f);
+        }
+        if (now.beam() && !before.beam()) {
+            play(level, l.from, LanceRegistry.SND_FIRE_START.get(), 1.5f, 1.0f);
+            l.fireLoop = new LanceLoopSound(LanceRegistry.SND_FIRE_LOOP.get(), 1.5f, 1.0f,
+                    () -> alive(l) && l.phase.beam() ? l.from : null);
+            Minecraft.getInstance().getSoundManager().play(l.fireLoop);
+        }
+        if (now.beam()) syncImpactLoop(l);
+        if (now == LancePhase.OVERLOAD && before != LancePhase.OVERLOAD) l.overloadSince = clientTick;
+        if (!now.beam() && before.beam()) {
+            play(level, l.from, LanceRegistry.SND_STOP.get(), 1.5f, 1.0f);
+            l.stopSounds();
+            l.stopTick = clientTick;
+            smokeBurst(level, l, 1.25f); // 停火第一股上冲
+        }
+    }
+
+    private static void syncImpactLoop(LanceClientLance l) {
+        if (l.hit && l.impactLoop == null) {
+            l.impactLoop = new LanceLoopSound(LanceRegistry.SND_IMPACT.get(), 1.5f, 1.0f,
+                    () -> alive(l) && l.phase.beam() && l.hit ? l.to : null);
+            Minecraft.getInstance().getSoundManager().play(l.impactLoop);
+        } else if (!l.hit && l.impactLoop != null) {
+            l.impactLoop.finish();
+            l.impactLoop = null;
+        }
+    }
+
+    private static boolean alive(LanceClientLance l) {
+        return LANCES.get(l.id) == l;
+    }
+
+    private static void play(ClientLevel level, Vec3 p, SoundEvent ev, float vol, float pitch) {
+        if (p == null) return;
+        level.playLocalSound(p.x, p.y, p.z, ev, SoundSource.BLOCKS, vol, pitch, false);
+    }
+
+    private static double progress(LanceClientLance l, float partial) {
+        return Math.max(0.0, Math.min(1.0, (clientTick + partial - l.updateTick) / 2.0));
+    }
+
+    // ------------------------------------------------------------------ tick: expiry, smoke, impact fx
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) {
+            if (!LANCES.isEmpty()) clear();
+            return;
+        }
+        if (mc.isPaused()) return;
+        clientTick++;
+        int slot = (int) (clientTick % SMOKE_LIFE);
+        globalSmoke -= GLOBAL_RING[slot];
+        GLOBAL_RING[slot] = 0;
+        boolean particles = mc.options.particles().get() != ParticleStatus.MINIMAL;
+        Iterator<LanceClientLance> it = LANCES.values().iterator();
+        while (it.hasNext()) {
+            LanceClientLance l = it.next();
+            int[] ring = SMOKE_RING.computeIfAbsent(l.id, k -> new int[SMOKE_LIFE + 1]);
+            ring[SMOKE_LIFE] -= ring[slot];
+            ring[slot] = 0;
+            if (clientTick - l.updateTick > EXPIRE_TICKS) {
+                l.stopSounds();
+                it.remove();
+                SMOKE_RING.remove(l.id);
+                continue;
+            }
+            if (l.phase == LancePhase.OVERLOAD && (clientTick - l.overloadSince) % 20 == 0) {
+                play(level, l.from, LanceRegistry.SND_OVERLOAD.get(), 1.5f, 1.0f);
+            }
+            if (!particles || l.from == null) continue;
+            if (l.phase.beam()) {
+                smoke(level, l, 0.10 + 0.25 * l.heat, 0.22f);
+                if (l.hit) impactFx(level, l);
+            } else if (l.phase == LancePhase.COOLING) {
+                if (l.stopTick >= 0 && clientTick - l.stopTick == 10) smokeBurst(level, l, 1.4f); // 第二股
+                smoke(level, l, 0.15 * l.heat, 0.25f);
+            }
+        }
+    }
+
+    /** 第 i 节散热（默认散热节在直管前）的顶部排气口；alt 交替两侧。 */
+    private static Vec3 exhaust(LanceClientLance l, int i, boolean alt) {
+        Vec3 dir = l.dir();
+        if (dir == null) {
+            // 非开火包里 to = from，方向用不上：烟从炮口附近冒
+            return l.from.add(0, 0.6, 0);
+        }
+        double back = 0.55 + l.radiators + l.guides - i;
+        double[] up = LanceRayMath.upOf(dir.x, dir.y, dir.z);
+        Vec3 u = new Vec3(up[0], up[1], up[2]);
+        Vec3 side = dir.cross(u).normalize().scale(alt ? 0.22 : -0.22);
+        return l.from.subtract(dir.scale(back)).add(u.scale(0.55)).add(side);
+    }
+
+    private static void smoke(ClientLevel level, LanceClientLance l, double chance, float scale) {
+        for (int i = 0; i < l.radiators && i < 16; i++) {
+            if (RNG.nextDouble() >= chance) continue;
+            spawnSmoke(level, l, exhaust(l, i, (l.smokeSerial++ & 1) == 0), scale, 0.26 + 0.1 * l.heat);
+        }
+    }
+
+    private static void smokeBurst(ClientLevel level, LanceClientLance l, float strength) {
+        if (Minecraft.getInstance().options.particles().get() == ParticleStatus.MINIMAL || l.from == null) return;
+        for (int i = 0; i < l.radiators && i < 16; i++) {
+            for (int k = 0; k < 2; k++) {
+                spawnSmoke(level, l, exhaust(l, i, k == 0), 0.28f * strength, 0.42 * strength);
+            }
+        }
+    }
+
+    private static void spawnSmoke(ClientLevel level, LanceClientLance l, Vec3 p, float scale, double rise) {
+        int[] ring = SMOKE_RING.computeIfAbsent(l.id, k -> new int[SMOKE_LIFE + 1]);
+        if (ring[SMOKE_LIFE] >= SMOKE_PER_LANCE || globalSmoke >= SMOKE_GLOBAL) return;
+        Particle pt = Minecraft.getInstance().particleEngine.createParticle(
+                MianbaosModernwarfareModParticleTypes.WHITETRAILSMOKE_1.get(), p.x, p.y, p.z,
+                (RNG.nextDouble() - 0.5) * 0.04, rise, (RNG.nextDouble() - 0.5) * 0.04);
+        if (pt == null) return;
+        pt.setLifetime(SMOKE_LIFE);
+        pt.scale(scale);
+        int slot = (int) (clientTick % SMOKE_LIFE);
+        ring[slot]++;
+        ring[SMOKE_LIFE]++;
+        GLOBAL_RING[slot]++;
+        globalSmoke++;
+    }
+
+    private static void impactFx(ClientLevel level, LanceClientLance l) {
+        Vec3 p = l.to;
+        int n = l.stage == LanceStage.BLUE ? 3 : l.stage == LanceStage.WHITE ? 2 : 1;
+        for (int i = 0; i < n; i++) {
+            ParticleOptions t = switch (l.stage) {
+                case RED -> RNG.nextBoolean() ? ParticleTypes.SMOKE : ParticleTypes.FLAME;
+                case YELLOW -> RNG.nextBoolean() ? ParticleTypes.LAVA : ParticleTypes.FLAME;
+                case WHITE -> RNG.nextBoolean() ? ParticleTypes.LAVA : ParticleTypes.END_ROD;
+                default -> RNG.nextBoolean() ? ParticleTypes.END_ROD : ParticleTypes.ELECTRIC_SPARK;
+            };
+            level.addParticle(t, p.x + (RNG.nextDouble() - 0.5) * 0.6, p.y + (RNG.nextDouble() - 0.5) * 0.6,
+                    p.z + (RNG.nextDouble() - 0.5) * 0.6, (RNG.nextDouble() - 0.5) * 0.15, RNG.nextDouble() * 0.12,
+                    (RNG.nextDouble() - 0.5) * 0.15);
+        }
+        if (clientTick % 4 == 0) level.addParticle(ParticleTypes.LARGE_SMOKE, p.x, p.y + 0.3, p.z, 0, 0.05, 0);
+    }
+
+    // ------------------------------------------------------------------ render
+
+    @SubscribeEvent
+    public static void render(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || LANCES.isEmpty()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(mc.level)) return;
+        Vec3 cam = event.getCamera().getPosition();
+        float partial = event.getPartialTick();
+        PoseStack pose = event.getPoseStack();
+        BeamColumnRenderer.beginAdditive();
+        BufferBuilder buf = BeamColumnRenderer.begin();
+        try {
+            for (LanceClientLance l : LANCES.values()) {
+                if (l.from == null) continue;
+                double t = progress(l, partial);
+                Vec3 a = l.lerpFrom(t).subtract(cam);
+                if (l.phase == LancePhase.CHARGING) {
+                    chargeGlow(buf, pose, l, a);
+                    continue;
+                }
+                if (!l.phase.beam()) continue;
+                Vec3 b = l.lerpTo(t).subtract(cam);
+                Vec3 d = b.subtract(a);
+                double len = d.length();
+                if (len < 0.05) continue;
+                Vec3 dir = d.scale(1.0 / len);
+                double[] u = LanceRayMath.upOf(dir.x, dir.y, dir.z);
+                Vec3 up = new Vec3(u[0], u[1], u[2]);
+                float flicker = 0.88f + 0.12f * (float) Math.sin((clientTick + partial) * 1.7 + l.id);
+                double shell = 0.30;
+                if (l.stage == LanceStage.BLUE) {
+                    shell = 0.30 + 0.03 * Math.sin((clientTick + partial) * 0.9); // 峰值 0.66 宽
+                }
+                BeamColumnRenderer.column(buf, pose, a, b, up, 0.11, shell, 0.62, 0.0022,
+                        l.stage.core, l.stage.shell, flicker);
+                if (l.hit) {
+                    double fl = 0.45 + 0.1 * flicker;
+                    BeamColumnRenderer.prism(buf, pose, b.subtract(dir.scale(fl)), b.add(dir.scale(0.1)), up, fl,
+                            BeamColumnRenderer.red(l.stage.core), BeamColumnRenderer.green(l.stage.core),
+                            BeamColumnRenderer.blue(l.stage.core), 0.35f);
+                }
+            }
+            BeamColumnRenderer.draw();
+        } finally {
+            BeamColumnRenderer.discard();
+            BeamColumnRenderer.endAdditive();
+        }
+    }
+
+    private static void chargeGlow(BufferBuilder buf, PoseStack pose, LanceClientLance l, Vec3 a) {
+        double c = l.charge;
+        if (c <= 0.02) return;
+        double half = 0.06 + 0.22 * c;
+        Vec3 up = new Vec3(0, 1, 0);
+        Vec3 side = new Vec3(1, 0, 0);
+        float alpha = (float) (0.25 + 0.5 * c);
+        BeamColumnRenderer.prism(buf, pose, a.subtract(side.scale(half)), a.add(side.scale(half)), up, half,
+                1.0f, 0.35f + 0.4f * (float) c, 0.2f + 0.6f * (float) c, alpha);
+    }
+
+    @SubscribeEvent
+    public static void loggedOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        clear();
+    }
+
+    private static void clear() {
+        for (LanceClientLance l : LANCES.values()) l.stopSounds();
+        LANCES.clear();
+        SMOKE_RING.clear();
+        java.util.Arrays.fill(GLOBAL_RING, 0);
+        globalSmoke = 0;
+    }
+}
