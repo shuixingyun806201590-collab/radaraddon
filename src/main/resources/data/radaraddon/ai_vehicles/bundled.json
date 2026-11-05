@@ -29,5 +29,6 @@
   {"namespace":"default","name":"jh17-nuke","vehicleType":"taov_core:aircraft","profession":"taov_core:normal","strengthReference":80,"weight":0,"generateDistance":400},
   {"namespace":"default","name":"T72","vehicleType":"taov_core:ship","profession":"taov_core:normal","strengthReference":80,"weight":0,"generateDistance":400},
   {"namespace":"default","name":"IFV","vehicleType":"taov_core:ship","profession":"taov_core:normal","strengthReference":80,"weight":0,"generateDistance":400},
-  {"namespace":"default","name":"IFVW","vehicleType":"taov_core:ship","profession":"taov_core:normal","strengthReference":80,"weight":0,"generateDistance":400}
+  {"namespace":"default","name":"IFVW","vehicleType":"taov_core:ship","profession":"taov_core:normal","strengthReference":80,"weight":0,"generateDistance":400},
+  {"namespace":"default","name":"jh17-cbu","vehicleType":"taov_core:aircraft","profession":"taov_core:normal","strengthReference":80,"weight":0,"generateDistance":400}
 ]

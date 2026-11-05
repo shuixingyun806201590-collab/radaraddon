@@ -51,7 +51,7 @@ public final class GaFlight {
 
 	/** The family of a GaRoster loadout: only the same family flies together. */
 	public static int family(int loadout) {
-		return loadout == GaRoster.POD || loadout == GaRoster.S25 ? DIVE : loadout == GaRoster.BOMB ? BOMB : loadout == GaRoster.JDAM ? JDAM : NONE;
+		return loadout == GaRoster.POD || loadout == GaRoster.S25 ? DIVE : loadout == GaRoster.BOMB || loadout == GaRoster.CBU ? BOMB : loadout == GaRoster.JDAM ? JDAM : NONE;
 	}
 
 	static int side(int rank) {

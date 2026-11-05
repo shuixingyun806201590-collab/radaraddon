@@ -93,6 +93,11 @@ public final class GaPilot {
 	 * straight from the approach is planned before the reload, and with none left the planner would end it at once); boosting.
 	 */
 	final boolean bomb;
+	/**
+	 * GA-8 cluster stick (GaRoster.CBU, jh17-cbu): flown as the bomb loadout (same low pass, boost and egress) with GaPlanner.CBU_STICK
+	 * 500 kg cluster canisters CBU_STEP m apart (GaWeapons.cluster) instead of six high-drag bombs.
+	 */
+	final boolean cbu;
 	int bombsLeft = BOMB_ROUNDS, wing = 1;
 	long bombShots, boosts;
 	boolean boosting;
@@ -112,9 +117,16 @@ public final class GaPilot {
 		this.loadout = loadout;
 		this.heavy = loadout == GaRoster.S25;
 		this.jdam = loadout == GaRoster.JDAM;
-		this.bomb = loadout == GaRoster.BOMB;
+		this.bomb = loadout == GaRoster.BOMB || loadout == GaRoster.CBU;
+		this.cbu = loadout == GaRoster.CBU;
+		this.bombsLeft = stick();
 		this.nuke = loadout == GaRoster.NUKE;
 		gun.continuous(true); // user 10-25 "做成连续的扫射": no 3 s burst / 5 s cool-down while the planner holds the trigger
+	}
+
+	/** Bombs a pass: the cluster stick (GA-8) or the six high-drag bombs. */
+	int stick() {
+		return cbu ? GaPlanner.CBU_STICK : BOMB_ROUNDS;
 	}
 
 	void tick(ServerLevel l, Object ship) {
@@ -187,7 +199,7 @@ public final class GaPilot {
 		p.agm = jdam || bomb || nuke ? 0 : agm.rounds;
 		if (memory.phase == GaMode.DIVE && lastPhase != GaMode.DIVE) { // a new pass: four S-25O, six bombs
 			heavyLeft = HEAVY_ROUNDS;
-			bombsLeft = BOMB_ROUNDS;
+			bombsLeft = stick();
 		}
 		lastPhase = memory.phase;
 		p.light = !heavy && !jdam && !bomb && !nuke;
@@ -195,6 +207,11 @@ public final class GaPilot {
 		p.jdam = jdam;
 		p.bomb = bomb;
 		p.bombs = bomb ? bombsLeft : 0;
+		if (cbu) {
+			p.stick = GaPlanner.CBU_STICK;
+			p.stickStep = GaPlanner.CBU_STEP;
+			p.burst = com.yourname.radaraddon.munitions.ClusterSubOps.AIRBURST_TICKS;
+		}
 		p.nuke = nuke;
 		p.nukes = nuke ? nukesLeft : 0;
 		p.gun = !jdam && !bomb && !nuke;
@@ -254,10 +271,11 @@ public final class GaPilot {
 		trackJdams(l);
 		if (bomb && c.fireBomb && bombsLeft > 0) {
 			wing = -wing;
-			if (GaWeapons.bomb(l, ship, nose, wing)) {
+			if (cbu ? GaWeapons.cluster(l, ship, nose, wing) : GaWeapons.bomb(l, ship, nose, wing)) {
 				bombsLeft--;
 				bombShots++;
-				if (bombsLeft == 0) note(l, "高阻炸弹六颗投完，" + Math.round(tp.agl) + " m 高，" + (target == null ? "" : target.label()));
+				if (bombsLeft == 0) note(l, (cbu ? "集束弹" + GaPlanner.CBU_STICK + "枚投完，" : "高阻炸弹六颗投完，") + Math.round(tp.agl) + " m 高，"
+						+ (target == null ? "" : target.label()));
 			}
 		}
 		boost(l, bomb && c.boost, own);
@@ -436,8 +454,8 @@ public final class GaPilot {
 				+ "，巡航 " + Math.round(cruise) + " m/s，已完成 " + memory.passes + " 轮攻击");
 		out.add("  目标 " + (target == null ? "无" : target.label() + " " + Math.round(target.dist) + " m") + "，视野内地面目标 " + seen.size()
 				+ "，AGM " + agm.rounds + "/" + AGM_ROUNDS + "（每 " + Math.round(GaAgmStock.every()) + " 秒补 1）" + (heavy ? "，S-25O 本轮剩 " + heavyLeft + "/" + HEAVY_ROUNDS : "")
-				+ (bomb ? "，高阻弹本轮剩 " + bombsLeft + "/" + BOMB_ROUNDS + (boosting ? "，加速中" : "") : "") + "；累计 AGM " + shotsAgm
-				+ (heavy ? " S-25O " + heavyShots : jdam ? " JDAM " + jdamShots : bomb ? " 高阻弹 " + bombShots + " 加速 " + boosts
+				+ (bomb ? (cbu ? "，集束弹本轮剩 " : "，高阻弹本轮剩 ") + bombsLeft + "/" + stick() + (boosting ? "，加速中" : "") : "") + "；累计 AGM " + shotsAgm
+				+ (heavy ? " S-25O " + heavyShots : jdam ? " JDAM " + jdamShots : bomb ? (cbu ? " 集束弹 " : " 高阻弹 ") + bombShots + " 加速 " + boosts
 				: nuke ? " 核弹 " + (1 - nukesLeft) + (burstAt != null ? "（已爆）" : "") : " 火箭 " + rockets) + " 炮弹 " + gunRounds + " 干扰 " + flares);
 		if (flight.role != GaWing.SOLO)
 			out.add("  编队：" + (flight.role == GaWing.LEAD ? "长机" : flight.rank + " 号僚机") + "，共 " + flight.size + " 架" + (flight.role == GaWing.LEAD

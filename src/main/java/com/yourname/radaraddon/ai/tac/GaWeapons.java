@@ -251,6 +251,33 @@ final class GaWeapons {
 	}
 
 	/**
+	 * GA-8 (jh17-cbu, user 11-05 "投放CBU集束炸弹 大概投放8枚 500kg"): one virtual 500 kg cluster canister (the KG cluster mark the racks
+	 * carry, KgBombType.CLUSTER500: its own airburst after ClusterSubOps.AIRBURST_TICKS, 16 bomblets in its square) from under the wing on
+	 * {@code side}, with our velocity, the way {@link #bomb} lets go a high-drag bomb. No rack: no drop fuse, so it opens on its 30th tick
+	 * (GaPlanner.clusterImpact). False when nothing spawned.
+	 */
+	static boolean cluster(ServerLevel sl, Object ship, Vec3 nose, int side) {
+		BlockPos brain = TacSense.brainPos(ship);
+		Vec3 center = VS2ReflectionHelper.getShipPos(ship);
+		if (brain == null || center == null) return false;
+		Vec3 at = bombOrigin(ship, nose, side);
+		if (at == null) return false;
+		try {
+			AbstractArrow canister = com.yourname.radaraddon.munitions.kg.KgBombRegistry.create(com.yourname.radaraddon.munitions.kg.KgBombType.CLUSTER500, sl);
+			if (canister == null) return false;
+			Projectile round = McreatorArrow.of(canister, 20, 5);
+			round.setPos(at.x, at.y, at.z);
+			RackVsLaunch.tagBombDrop(round, sl, brain, null);
+			CompoundTag nbt = round.getPersistentData();
+			nbt.putBoolean("ai_controlled", true);
+			nbt.putFloat(TaovHeBlast.NBT_AI_HE, com.yourname.radaraddon.munitions.kg.KgBombType.CLUSTER500.power());
+			return sl.addFreshEntity(round);
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
+	/**
 	 * The one virtual nuclear bomb (GA-7): the rack's own nuclear bomb entity (its blast, BombAero LOW), from under the hull with our velocity
 	 * (RackVsLaunch.tagBombDrop without a rack: the toss throws it), marked as the AI's (AiNukeTag: no announcement, no player credited, no
 	 * TAOV settlement), and as aimed at a campaign node when {@code node} (then it strikes the campaign). Null when nothing spawned.

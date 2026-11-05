@@ -318,8 +318,9 @@ public class R6Probe {
 
   // ---------------- AirSupportOps: four types, pay, limits
   fresh();
-  ck(AirSupportCatalog.BLUEPRINTS.equals(List.of("jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM")) && AirSupportCatalog.DRIVERS.equals(List.of(0, 1, 0, 2)),
-     "catalog = the four aircraft the user listed, each on its driver");
+  // GA-8 (user 11-05 "主要是为了接入那个支援电台的支援ai飞机使用"): jh17-cbu appended as the fifth; the four old indices unchanged
+  ck(AirSupportCatalog.BLUEPRINTS.equals(List.of("jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM", "jh17-cbu")) && AirSupportCatalog.DRIVERS.equals(List.of(0, 1, 0, 2, 0)),
+     "catalog = the four aircraft the user listed + jh17-cbu (GA-8, appended), each on its driver");
   ServerPlayer al = new ServerPlayer("al", W, 0, 64, 0); al.inv.cheques = 100;
   ServerPlayer bo = new ServerPlayer("bo", W, 0, 64, 0); bo.inv.cheques = 100;
   ServerPlayer cy = new ServerPlayer("cy", W, 0, 64, 0); cy.inv.cheques = 100;
@@ -338,8 +339,8 @@ public class R6Probe {
   AirSupportOps.summonAs(cy, 5555, 0, new Vec3(0, 64, 0), true); AirSupportOps.summonAs(dd, 6666, 2, new Vec3(0, 64, 0), true);
   ck(AirSupportOps.ownedBy(cy.getUUID()).driver == 0 && AirSupportOps.ownedBy(dd.getUUID()).driver == 0 && AirSupportSpawn.keys.get(3).equals("default:noxes-jdam"),
      "jh17 and noxes-jdam go to the ground-attack AI");
-  ck(AirSupportOps.summonAs(cy, 5555, 4, new Vec3(0, 64, 0), true).contains("没有这种") || AirSupportOps.summonAs(new ServerPlayer("ee", W, 0, 64, 0), 7777, 4, new Vec3(0, 64, 0), true).contains("没有这种"),
-     "no fifth type");
+  ck(AirSupportOps.summonAs(cy, 5555, 5, new Vec3(0, 64, 0), true).contains("没有这种") || AirSupportOps.summonAs(new ServerPlayer("ee", W, 0, 64, 0), 7777, 5, new Vec3(0, 64, 0), true).contains("没有这种"),
+     "no sixth type (index 5 refused)");
   AirSupportSpawn.fail = "TAOV AI 池没有空位";
   ServerPlayer ff = new ServerPlayer("ff", W, 0, 64, 0); ff.inv.cheques = 30;
   ck(AirSupportOps.summonAs(ff, 8888, 0, new Vec3(0, 64, 0), true).contains("没能起飞") && ff.inv.cheques == 30, "spawn failure refunds at once");
@@ -545,6 +546,14 @@ public class R6Probe {
   gsi.before(gpi, 13 + (long) (SupportOrbit.SETUP_GIVE_UP * 20) + 1);
   ck(!gsi.settingUp() && gpi.fixed != null, "positioning gives up after SETUP_GIVE_UP s and attacks anyway");
 
+  // ---------------- GA-8: the fifth type, jh17-cbu (user 11-05: for the radio support wingmen)
+  fresh();
+  ServerPlayer cbuP = new ServerPlayer("cbu", W, 0, 64, 0); cbuP.inv.cheques = 100;
+  int cbuKeys = AirSupportSpawn.keys.size();
+  String cbuR = AirSupportOps.summonAs(cbuP, 4321, 4, new Vec3(0, 64, 0), true);
+  ck(cbuR.startsWith("§a") && AirSupportOps.ownedBy(cbuP.getUUID()).driver == GaSupport.GA && AirSupportSpawn.keys.get(cbuKeys).equals("default:jh17-cbu")
+     && cbuP.inv.cheques == 80, "GA-8: type 4 = jh17-cbu, 20 cheques, flown by the ground-attack AI: " + cbuR);
+
   // ---------------- restart refunds (E6)
   fresh();
   var led = AirSupportLedger.get(W);
@@ -612,21 +621,51 @@ def expect_fail(label, overrides, needle):
     print('EXPECTED FAILURE [' + label + ']: ' + needle)
 
 
+# GA-8 (jh17-cbu cluster stick, GA owner 11-05): the only pre-R6 lines it rewrites, each to exactly this replacement (stripped). Any other
+# change to these files still fails the pin below; GaSense stays untouched, GaPlanner only gains GA-8's stick / cluster inputs.
+GA8_REWRITES = {
+    'ai/tac/GaPilot.java': {
+        'this.bomb = loadout == GaRoster.BOMB;': 'this.bomb = loadout == GaRoster.BOMB || loadout == GaRoster.CBU;',
+        'bombsLeft = BOMB_ROUNDS;': 'bombsLeft = stick();',
+        'if (GaWeapons.bomb(l, ship, nose, wing)) {': 'if (cbu ? GaWeapons.cluster(l, ship, nose, wing) : GaWeapons.bomb(l, ship, nose, wing)) {',
+        'if (bombsLeft == 0) note(l, "高阻炸弹六颗投完，" + Math.round(tp.agl) + " m 高，" + (target == null ? "" : target.label()));':
+            'if (bombsLeft == 0) note(l, (cbu ? "集束弹" + GaPlanner.CBU_STICK + "枚投完，" : "高阻炸弹六颗投完，") + Math.round(tp.agl) + " m 高，"',
+        '+ (bomb ? "，高阻弹本轮剩 " + bombsLeft + "/" + BOMB_ROUNDS + (boosting ? "，加速中" : "") : "") + "；累计 AGM " + shotsAgm':
+            '+ (bomb ? (cbu ? "，集束弹本轮剩 " : "，高阻弹本轮剩 ") + bombsLeft + "/" + stick() + (boosting ? "，加速中" : "") : "") + "；累计 AGM " + shotsAgm',
+        '+ (heavy ? " S-25O " + heavyShots : jdam ? " JDAM " + jdamShots : bomb ? " 高阻弹 " + bombShots + " 加速 " + boosts':
+            '+ (heavy ? " S-25O " + heavyShots : jdam ? " JDAM " + jdamShots : bomb ? (cbu ? " 集束弹 " : " 高阻弹 ") + bombShots + " 加速 " + boosts',
+    },
+    'ai/tac/GaPlanner.java': {
+        'double[] imp = impact(p, BombDrag.HIGH.k0);': 'double[] imp = p.burst > 0 ? clusterImpact(p) : impact(p, BombDrag.HIGH.k0);',
+        'double slot = (BOMB_STICK - p.bombs - (BOMB_STICK - 1) / 2.0) * STICK_STEP;': 'double slot = (n - p.bombs - (n - 1) / 2.0) * step;',
+    },
+}
+
+
+def _ga8(rel, old, added):
+    new = GA8_REWRITES.get(rel, {}).get(old.strip())
+    return new is not None and any(a.strip() == new for a in added)
+
+
 def pin_existing_lines():
-    """Every line GaPilot/GaDriver had before R6 is still there, or replaced by the same line plus a support clause."""
+    """Every line GaPilot/GaDriver had before R6 is still there, or replaced by the same line plus a support clause (or a GA-8 rewrite)."""
     for rel in ('ai/tac/GaPilot.java', 'ai/tac/GaDriver.java', 'ai/tac/GaSense.java', 'ai/tac/GaPlanner.java'):
         diff = subprocess.check_output(['git', 'diff', '-U0', BASE, '--', 'src/main/java/' + P + rel], cwd=ROOT).decode('utf-8')
         removed = [l[1:] for l in diff.splitlines() if l.startswith('-') and not l.startswith('---')]
         added = [l[1:] for l in diff.splitlines() if l.startswith('+') and not l.startswith('+++')]
-        if rel in ('ai/tac/GaSense.java', 'ai/tac/GaPlanner.java'):
+        if rel == 'ai/tac/GaSense.java':
             assert not removed and not added, rel + ' must not change'
             continue
+        if rel == 'ai/tac/GaPlanner.java':
+            assert all(_ga8(rel, old, added) for old in removed), rel + ' changed outside GA-8: ' + repr([o.strip() for o in removed if not _ga8(rel, o, added)])
+            assert not any('support' in a or 'SUPPORT' in a for a in added), rel + ': no support logic in the planner'
+            continue
         for old in removed:
-            ok = any(('support' in new or 'SUPPORT' in new) and _same_but_support(old, new) for new in added)
+            ok = _ga8(rel, old, added) or any(('support' in new or 'SUPPORT' in new) and _same_but_support(old, new) for new in added)
             assert ok, rel + ' changed a pre-R6 line: ' + old.strip()
         # added lines are new support members / clauses; a non-support pilot never reaches them (support == null, SUPPORT empty)
         assert any('support' in a or 'SUPPORT' in a for a in added), rel + ': expected support hooks'
-    print('PIN OK: pre-R6 lines of GaPilot/GaDriver unchanged except added support clauses; GaSense/GaPlanner untouched')
+    print('PIN OK: pre-R6 lines of GaPilot/GaDriver unchanged except added support clauses and the listed GA-8 rewrites; GaSense untouched, GaPlanner only GA-8')
     # R6-4: the fighter / helicopter pilots and drivers; their planners and senses untouched
     rewrites = {
         'if (!HeliRoster.anyWanted() && PILOTS.isEmpty()) return;': 'if (!HeliRoster.anyWanted() && PILOTS.isEmpty() && SUPPORT.isEmpty()) return;',

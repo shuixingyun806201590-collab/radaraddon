@@ -47,10 +47,10 @@ public class R6Sim {
  static void ck(boolean b, String m) { n++; if (!b) FAIL.add(m); }
  static MinecraftServer srv; static ServerLevel W;
  static final double GROUND = 64, DT = 0.05;
- static final String[] NAME = {"jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM"};
- static final double[] ORBIT = {1100, 1100, 1100, 500};
+ static final String[] NAME = {"jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM", "jh17-cbu"}; // GA-8 appended jh17-cbu
+ static final double[] ORBIT = {1100, 1100, 1100, 500, 1100};
  /** RW-3: the called enemy is attacked from the side opposite to where each type would come from on its own. */
- static final int[] HOUR = {7, 9, 7, 7};
+ static final int[] HOUR = {7, 9, 7, 7, 7};
 
  static TacV tv(Vec3 v) { return new TacV(v.x, v.y, v.z); }
  static Vec3 vv(TacV t) { return new Vec3(t.x, t.y, t.z); }
@@ -84,7 +84,7 @@ public class R6Sim {
    vel = nu.unit().scale(ns); pos = pos.add(vel.scale(DT)); } }
 
  /** One flown sortie and what it did. */
- static final class Run { int type; boolean jdam; AirSupportSortie s; long sid; TestShip hull; Jet jet; long ticks;
+ static final class Run { int type; boolean jdam, cbu; GaMode lastPhase = GaMode.PATROL; int left = GaPlanner.CBU_STICK; AirSupportSortie s; long sid; TestShip hull; Jet jet; long ticks;
   List<GaTarget> seen = List.of(); long tacTarget;
   final Set<Long> picked = new LinkedHashSet<>(); final List<String> shots = new ArrayList<>();
   long lastShotTick = Long.MIN_VALUE / 4; final Map<String, Long> lastOf = new HashMap<>(); final Map<String, Double> minGap = new TreeMap<>();
@@ -136,12 +136,17 @@ public class R6Sim {
   GaTarget agmT = p.target != null && p.target.shipId > 0 ? p.target : null;
   for (GaTarget t : r.seen) { if (agmT != null) break; if (t.shipId > 0 && t.dist <= GaPlanner.AGM_MAX) agmT = now(t, own); }
   GaPicture pic = new GaPicture(); pic.t = now / 20.0; pic.pos = r.jet.pos; pic.vel = r.jet.vel; pic.nose = r.jet.vel.unit();
-  if (r.jdam) { pic.bombPos = r.jet.pos.add(new TacV(0, -2, 0)); pic.bombVel = r.jet.vel; }
+  if (r.jdam || r.cbu) { pic.bombPos = r.jet.pos.add(new TacV(0, -2, 0)); pic.bombVel = r.jet.vel; }
+  // GA-8: GaPilot's cluster stick (reloaded when a pass begins), handed to the planner as GaPilot does
+  if (r.cbu && p.memory.phase == GaMode.DIVE && r.lastPhase != GaMode.DIVE) r.left = GaPlanner.CBU_STICK;
+  r.lastPhase = p.memory.phase;
   pic.agl = r.jet.pos.y - GROUND; pic.aglAhead = aglAhead(r.jet.pos, r.jet.vel, 5); pic.aglNear = pic.agl; pic.cruise = GaPilot.CRUISE;
   pic.hasTarget = p.target != null;
   if (p.target != null) { pic.tpos = tv(p.target.pos); pic.tvel = tv(p.target.vel); }
   pic.hasAgm = agmT != null && !r.jdam; if (agmT != null) pic.apos = tv(agmT.pos);
   pic.agm = r.jdam ? 0 : p.agm.rounds; pic.light = !r.jdam; pic.jdam = r.jdam; pic.gun = !r.jdam;
+  if (r.cbu) { pic.hasAgm = false; pic.agm = 0; pic.light = false; pic.gun = false; pic.bomb = true; pic.bombs = r.left;
+   pic.stick = GaPlanner.CBU_STICK; pic.stickStep = GaPlanner.CBU_STEP; pic.burst = 30; }
   GaCommand c = GaPlanner.plan(pic, p.memory);
   p.lastCmd = c; TacPicture tp = new TacPicture(); tp.pos = r.jet.pos; tp.vel = r.jet.vel; p.last = tp; // GaPilot keeps TacSense.own's picture (pos + vel)
   double range = p.target == null ? 1e9 : r.jet.pos.sub(tv(p.target.pos)).len();
@@ -150,7 +155,7 @@ public class R6Sim {
   if (c.fireRockets && r.ticks % GaPilot.ROCKET_EVERY == 0) { p.rockets++; shot(r, "rocket", tid, r.jet.pos, range, 2500, false); }
   if (c.fireGun) { p.gunRounds++; shot(r, "gun", tid, r.jet.pos, range, 2000, false); }
   if (c.fireJdam) { p.jdamShots++; shot(r, "JDAM", tid, r.jet.pos, range, 8000, true); }
-  if (c.fireBomb) { p.bombShots++; shot(r, "bomb", tid, r.jet.pos, range, 3000, false); }
+  if (c.fireBomb && (!r.cbu || r.left > 0)) { p.bombShots++; if (r.cbu) r.left--; shot(r, "bomb", tid, r.jet.pos, range, 3000, false); }
   r.jet.step(c.dir, c.speed);
   r.hull.pos = vv(r.jet.pos); r.hull.vel = vv(r.jet.vel);
   g.after(p);
@@ -237,7 +242,7 @@ public class R6Sim {
   Run r = new Run(); r.type = type; r.s = AirSupportOps.ownedBy(pl.getUUID());
   ck(say.startsWith("§a") && r.s != null && pl.inv.cheques == 80, N + " summoned, 20 paid: " + say);
   if (r.s == null) return;
-  r.sid = r.s.shipId; r.hull = byId(r.sid); r.jdam = r.s.blueprint.equals("noxes-jdam");
+  r.sid = r.s.shipId; r.hull = byId(r.sid); r.jdam = r.s.blueprint.equals("noxes-jdam"); r.cbu = r.s.blueprint.equals("jh17-cbu");
   boolean air = r.s.driver == GaSupport.TAC;
   ck(r.hull != null && Math.abs(r.hull.pos.y - (64 + AirSupportOps.SPAWN_UP)) < 1e-6, N + " spawned 300 m over the summon point");
   // the world: enemy 1 (marked later) with two decoys between it and home, enemy 2 far from every mark (call only)
@@ -363,7 +368,7 @@ public class R6Sim {
   Run r = new Run(); r.type = type; r.s = AirSupportOps.ownedBy(op.getUUID());
   ck(say.startsWith("§a") && r.s != null && r.s.selftest, N + " selftest starts: " + say);
   if (r.s == null) return;
-  r.sid = r.s.shipId; r.hull = byId(r.sid); r.jdam = r.s.blueprint.equals("noxes-jdam");
+  r.sid = r.s.shipId; r.hull = byId(r.sid); r.jdam = r.s.blueprint.equals("noxes-jdam"); r.cbu = r.s.blueprint.equals("jh17-cbu");
   long target = r.s.selftestTargets.get(0); r.enemies.add(target);
   List<Mover> movers = new ArrayList<>();
   if (r.s.driver == GaSupport.TAC) movers.add(new Mover(byId(target), 250, 60));
@@ -382,7 +387,7 @@ public class R6Sim {
  }
 
  public static void main(String[] a) {
-  for (int type = 0; type < 4; type++) { sortie(type); selftest(type); }
+  for (int type = 0; type < NAME.length; type++) { sortie(type); selftest(type); }
   System.out.print(OUT);
   if (!FAIL.isEmpty()) { System.out.println("FAIL " + FAIL.size() + "/" + n); for (String f : new LinkedHashSet<>(FAIL)) System.out.println("  - " + f); System.exit(1); }
   System.out.println("PASS r6_sim " + n + " assertions");

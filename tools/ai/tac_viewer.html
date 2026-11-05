@@ -666,6 +666,7 @@ const GA = (() => {
     ENTRY_LOS: 25 * DEG, ENTRY_MAX: 30 * DEG, ORBIT_FLOOR: 250, ORBIT_K: 0.004, ORBIT_SINK: 0.35, ENTRY_WAIT: 80,
     JDAM_AGL: 250, LOFT_RANGE: 600, LOFT_PITCH: 45 * DEG, LOFT_CLIMB: 300, LOFT_MIN_VY: 8, LOFT_GRACE: 1.5, LOFT_MAX: 8,
     JDAM_RUN_AGL: 100, BOMB_AGL: 80, BOMB_GATE: 60, BOMB_LEVEL: 4, STICK_STEP: 10, BOOST_ADD: 45, BOMB_DROP: 3, BOMB_STICK: 6, BALLISTIC_TICKS: 600,
+    CBU_STICK: 8, CBU_STEP: 20, BOMBLET_G: .05, BOMBLET_DAMP: .99, BOMBLET_VY_MIN: -4.0, BOMBLET_VY_START: -.1, BOMBLET_DY: 1.4, BOMBLET_CAP: 8.0,
     NUKE_AGL: 100, NUKE_PULL: 30, NUKE_ABEAM: 200, NUKE_LEAD: 60 * DEG, NUKE_RELEASE_MIN: 90 * DEG, NUKE_RELEASE_MAX: 135 * DEG, NUKE_TOSS_MAX: 8, NUKE_TOF: 22,
     UTURN_DESCEND: 0.3, JDAM_HOLD_K: 0.004, UTURN_TOL: 20 * DEG, UTURN_MAX: 25, JDAM_EXTEND: 1500, JDAM_ORBIT: 1500,
     MIN_CLEAR: 40, SEP_LEAD: 1.0, HOLD_RANGE: 2500, HOLD_APPROACH: 1.2, HOLD_SLOW: 10, SPEED_MAX_ADD: 25, SPEED_MIN_K: 0.55, TURN_ANGLE: 20 * DEG };
@@ -828,7 +829,10 @@ const GA = (() => {
       const missed = rh > 1 && rh < C.MISS_RANGE && offNose > C.MISSED;
       if (p.bombs <= 0 && p.t > m.phaseSince || missed) endPass(p, m, nose, false);
       else {
-        const imp = impact(p, BB.HIGH);
+        // GA-8: a cluster stick (p.burst > 0) lands where its bomblets do, n canisters step m apart; else the six high-drag bombs
+        const n = p.stick > 0 ? p.stick : C.BOMB_STICK;
+        const step = p.stickStep > 0 ? p.stickStep : C.STICK_STEP;
+        const imp = p.burst > 0 ? clusterImpact(p) : impact(p, BB.HIGH);
         const aim = imp == null ? p.tpos : add(p.tpos, scale(p.tvel, imp[2] / 20));
         const d = unit(add(unit(flat(sub(aim, p.pos))), [0, lowHold(p.agl, C.BOMB_AGL), 0]));
         const c = cmd("DIVE", d, cruise + C.BOOST_ADD, "低空通场 " + round(rh) + " m，剩 " + p.bombs + " 颗");
@@ -837,7 +841,7 @@ const GA = (() => {
         if (imp != null && len(vh) > 1 && p.agl < C.BOMB_AGL + C.BOMB_GATE && Math.abs(p.vel[1]) < C.BOMB_LEVEL) {
           vh = unit(vh);
           const along = (imp[0] - aim[0]) * vh[0] + (imp[1] - aim[2]) * vh[2];
-          const slot = (C.BOMB_STICK - p.bombs - (C.BOMB_STICK - 1) / 2) * C.STICK_STEP;
+          const slot = (n - p.bombs - (n - 1) / 2) * step;
           const cross = Math.abs((imp[0] - aim[0]) * vh[2] - (imp[1] - aim[2]) * vh[0]);
           const window = Math.max(2, len(flat(p.vel)) / 20 + 1);
           if (along >= slot && along <= slot + window && cross <= 5) {
@@ -1029,6 +1033,36 @@ const GA = (() => {
     return [(ax * c + px / pn * sn) * s, (ay * c + py / pn * sn) * s, (az * c + pz / pn * sn) * s];
   }
   const impact = (p, k0) => { const at=p.bombPos || add(p.pos,[0,-C.BOMB_DROP,0]), v=p.bombVel || p.vel; return bbImpact(at[0],at[1],at[2],v[0]/20,v[1]/20,v[2]/20,p.tpos[1],k0,C.BALLISTIC_TICKS); };
+  // GA-8 GaPlanner.clusterImpact, line for line: the canister p.burst ticks on NORMAL drag, then the middle bomblet (NordenCcip.bombletCentre)
+  function clusterImpact(p) {
+    const at = p.bombPos || add(p.pos, [0, -C.BOMB_DROP, 0]), v0 = p.bombVel || p.vel;
+    let x = at[0], y = at[1], z = at[2];
+    const ty = p.tpos[1], v = [v0[0] / 20, v0[1] / 20, v0[2] / 20];
+    for (let t = 0; t < p.burst; t++) {
+      const ny = y + v[1];
+      if (ny <= ty) {
+        const f = Math.abs(v[1]) > 1e-9 ? Math.max(0, Math.min(1, (ty - y) / v[1])) : 0;
+        return [x + v[0] * f, z + v[2] * f, t + f];
+      }
+      x += v[0]; y = ny; z += v[2];
+      bbStep(v, y, BB.NORMAL);
+    }
+    let vx = v[0], vy = v[1], vz = v[2];
+    const s = Math.sqrt(vx * vx + vy * vy + vz * vz);
+    if (s > C.BOMBLET_CAP) { vx *= C.BOMBLET_CAP / s; vy *= C.BOMBLET_CAP / s; vz *= C.BOMBLET_CAP / s; }
+    vy = Math.min(C.BOMBLET_VY_START, vy);
+    y += C.BOMBLET_DY / 2;
+    for (let age = 1; age <= C.BALLISTIC_TICKS; age++) {
+      vy = Math.max(C.BOMBLET_VY_MIN, vy - C.BOMBLET_G);
+      if (y + vy <= ty) {
+        const f = Math.max(0, Math.min(1, (ty - y) / vy));
+        return [x + vx * f, z + vz * f, p.burst + age - 1 + f];
+      }
+      x += vx; y += vy; z += vz;
+      vx *= C.BOMBLET_DAMP; vz *= C.BOMBLET_DAMP;
+    }
+    return null;
+  }
 
   function areaOffset(relH, walk, t) {
     const f = unit(relH);
@@ -1082,7 +1116,7 @@ const GA = (() => {
     return c;
   }
 
-  return { C, LABEL, plan, newMemory, rocketLead, rocketLaunch, heavyLead, areaOffset, BB, bbStep, bbImpact, bbSteer, density, startDive, guard, cruiseOf, jdamHold };
+  return { C, LABEL, plan, newMemory, rocketLead, rocketLaunch, heavyLead, areaOffset, BB, bbStep, bbImpact, bbSteer, density, startDive, guard, cruiseOf, jdamHold, clusterImpact };
 })();
 // END ga_planner
 // BEGIN ga_sim
@@ -1209,6 +1243,9 @@ const GASIM = (() => {
     ga_bomb_one: { label: "高阻弹通场：地面一辆 VS 车", bomb: true, targets: () => [ship(150, 3200, 0, 0)] },
     ga_bomb_two: { label: "高阻弹通场：海面两艘 VS 船", bomb: true, targets: () => [ship(-80, 3400, 4, 0), ship(110, 3550, -3, 2)] },
     ga_bomb_player: { label: "高阻弹通场：地面玩家", bomb: true, targets: () => [player(200, 2800)] },
+    ga_cbu_one: { label: "集束弹 jh17-cbu：地面一辆 VS 车", bomb: true, cbu: true, targets: () => [ship(150, 3200, 0, 0)] },
+    ga_cbu_moving: { label: "集束弹 jh17-cbu：6 m/s 的 VS 车", bomb: true, cbu: true, targets: () => [ship(150, 3200, 0, 6)] },
+    ga_cbu_player: { label: "集束弹 jh17-cbu：地面玩家", bomb: true, cbu: true, targets: () => [player(200, 2800)] },
     ga_nuke_one: { label: "核弹过肩抛投：地面一辆 VS 车", nuke: true, targets: () => [ship(150, 3200, 0, 0)] },
     ga_nuke_moving: { label: "核弹过肩抛投：海面 6 m/s 的 VS 船", nuke: true, targets: () => [ship(-200, 3400, 4, -4)] },
     ga_nuke_node: { label: "核弹过肩抛投：节点中心（固定点）", nuke: true, targets: () => [node(300, 3000)] }
@@ -1219,6 +1256,12 @@ const GASIM = (() => {
   // (JdamGpsSteer / Jdam2trailProcedure) from tick 11: 2.6 toward the point raised min(12, 0.08 x horizontal), .05 pre-added, inside
   // 95 degrees, turn min(900 / angle, 6). GaPilot (bomb loadout): BOMB_STICK high-drag bombs a pass, wings alternating BOMB_WING m out.
   const JDAM_TRACK = 60, JDAM_LEAD_MIN = 20, BOMB_STICK = 6, BOMB_WING = 3;
+  // GA-8 (jh17-cbu): GaPilot hands the planner GaPlanner.CBU_STICK / CBU_STEP and ClusterSubOps.AIRBURST_TICKS; each canister (KG CLUSTER500,
+  // BombAero NORMAL) opens on its CBU_OPEN-th tick into CBU_BOMBLETS bomblets scattered over a CBU_SPREAD m square (ClusterSubOps.scatter:
+  // spreadFor(16) = 12 x sqrt(16 / 6)), each from 0..BOMBLET_DY up with the canister's velocity (capped, vy at most VY_START), falling as
+  // ClusterBombletKinematics; seeded random (the game's is not) so a run repeats. CBU_HIT = a bomblet within this of a target counts.
+  const CBU_OPEN = 30, CBU_BOMBLETS = 16, CBU_SPREAD = 12 * Math.sqrt(16 / 6), CBU_HIT = 6;
+  const seeded = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
   const JD = { SPEED: 2.6, G: 0.05, FOV: 95, ARM: 10, HIT: 8 };
   // GaPilot (nuke loadout): one bomb, never reloaded; once it has burst and we are NUKE_GONE m from it (or NUKE_GONE_T s after the
   // release) the hull is removed. Nuclearbomb's blast (Nuke_dynamite_explodeProcedure): 1000 damage inside +-NUKE_KILL, fire to +-NUKE_FIRE.
@@ -1252,7 +1295,7 @@ const GASIM = (() => {
     return high[1] < high[0] ? -1 : 1;
   }
 
-  function picture(t, s, tgt, agmT, threat, agmLeft, blk, heavy, heavyLeft, jdam, bomb, bombLeft, nuke, nukeLeft) {
+  function picture(t, s, tgt, agmT, threat, agmLeft, blk, heavy, heavyLeft, jdam, bomb, bombLeft, nuke, nukeLeft, cbu) {
     const agl = s.p[1] - ground(s.p[0], s.p[2]);
     let ahead = agl;
     for (let k = 1; k <= GA.C.FLOOR_LOOK; k++) ahead = Math.min(ahead, s.p[1] + s.v[1] * k - ground(s.p[0] + s.v[0] * k, s.p[2] + s.v[2] * k));
@@ -1262,7 +1305,8 @@ const GASIM = (() => {
       blocked: blk.on, breakSide: blk.side,
       light: !heavy && !jdam && !bomb && !nuke, heavy: heavy ? heavyLeft : 0, jdam: !!jdam, bomb: !!bomb, bombs: bomb ? bombLeft : 0, nuke: !!nuke, nukes: nuke ? nukeLeft : 0,
       hasThreat: !!threat, mpos: threat ? threat.p.slice() : [0, 0, 0], mvel: threat ? threat.v.slice() : [0, 0, 0],
-      hasNear: false, npos: [0, 0, 0], nvel: [0, 0, 0], nearGap: 30 };
+      hasNear: false, npos: [0, 0, 0], nvel: [0, 0, 0], nearGap: 30,
+      stick: cbu ? GA.C.CBU_STICK : 0, stickStep: cbu ? GA.C.CBU_STEP : 0, burst: cbu ? CBU_OPEN : 0 };
   }
 
   function guide(mi, goal, gv) {
@@ -1291,8 +1335,10 @@ const GASIM = (() => {
       bombs: 0, bombHits: 0, bombPass: [], bombAgl: [], bombImpacts: [], selfMin: Infinity, booms: 0, boostMax: 0, boostTime: 0, afterBoost: [],
       nukes: 0, nukePullR: [], nukeFpa: [], nukeAgl: [], nukeR: [], nukeTof: [], nukeMiss: [], nukeStandoff: [], goneT: null, goneD: null, tossMinAgl: Infinity };
     const jdamOn = !!sc.jdam, bombOn = !!sc.bomb, nukeOn = !!sc.nuke, bombs = [];
+    const cbuOn = !!sc.cbu, stick = cbuOn ? GA.C.CBU_STICK : BOMB_STICK, bomblets = [], rnd = seeded(20261105);
+    stats.cbu = cbuOn; stats.patterns = []; stats.bombletHits = 0; stats.openAgl = [];
     let nukeLeft = 1, nukeAt = null, nukeBurst = null;
-    let bombLeft = BOMB_STICK, wasBoost = false, boostEnd = null; // GaPilot: loaded at the start (a pass begun straight from the approach is planned before the reload)
+    let bombLeft = stick, wasBoost = false, boostEnd = null; // GaPilot: loaded at the start (a pass begun straight from the approach is planned before the reload)
     let release = null;
     const heavyOn = !!sc.heavy, heavies = [];
     let heavyLeft = 0, lastHeavy = -99, heavyPhase = "PATROL";
@@ -1320,13 +1366,13 @@ const GASIM = (() => {
       if (mem.phase === "DIVE" && heavyPhase !== "DIVE") {
         if (heavyOn && stats.heavy) stats.heavyPass.push(HEAVY_ROUNDS - heavyLeft);
         heavyLeft = HEAVY_ROUNDS;
-        if (bombOn && stats.bombs) stats.bombPass.push(BOMB_STICK - bombLeft);
-        bombLeft = BOMB_STICK;
+        if (bombOn && stats.bombs) stats.bombPass.push(stick - bombLeft);
+        bombLeft = stick;
       }
       heavyPhase = mem.phase;
       const loftStart = mem.phase;
       const tossFrom = mem.phase;
-      const c = GA.plan(picture(t, s, cur, agmT, threat, agmLeft, blk, heavyOn, heavyLeft, jdamOn, bombOn, bombLeft, nukeOn, nukeLeft), mem);
+      const c = GA.plan(picture(t, s, cur, agmT, threat, agmLeft, blk, heavyOn, heavyLeft, jdamOn, bombOn, bombLeft, nukeOn, nukeLeft, cbuOn), mem);
       if (nukeOn && tossFrom !== "TOSS" && mem.phase === "TOSS" && cur) { stats.nukePullR.push(hlen(sub(cur.p, s.p))); events.push({ t, kind: "mode", msg: "到目标上空，拉起过肩抛投" }); }
       if (mem.phase === "TOSS") stats.tossMinAgl = Math.min(stats.tossMinAgl, s.p[1] - ground(s.p[0], s.p[2]));
       // GaPilot: the sonic boom at the start of each boost, vapour while it lasts (bomb loadout only)
@@ -1407,9 +1453,23 @@ const GASIM = (() => {
         bombLeft--; stats.bombs++; side = -side;
         const vh = unit([s.v[0], 0, s.v[2]]), right = [-vh[2], 0, vh[0]];
         stats.bombAgl.push(s.p[1] - ground(s.p[0], s.p[2]));
-        bombs.push({ kind: "high", p: add(add(s.p, [0, -3, 0]), scale(right, BOMB_WING * side)), v: scale(s.v, TICK), age: 0, g: cur, on: false, stored: null, done: null,
-          frame: { g: cur, f: vh, x: [vh[2], 0, -vh[0]] } });
-        if (bombLeft === 0) events.push({ t, kind: "shot", msg: "高阻弹 6 颗投完，离地 " + Math.round(s.p[1] - ground(s.p[0], s.p[2])) + " m" });
+        bombs.push({ kind: cbuOn ? "cbu" : "high", p: add(add(s.p, [0, -3, 0]), scale(right, BOMB_WING * side)), v: scale(s.v, TICK), age: 0, g: cur, on: false, stored: null, done: null,
+          frame: { g: cur, f: vh, x: [vh[2], 0, -vh[0]] }, pass: stats.passes });
+        if (bombLeft === 0) events.push({ t, kind: "shot", msg: (cbuOn ? "集束弹 " + stick + " 枚" : "高阻弹 6 颗") + "投完，离地 " + Math.round(s.p[1] - ground(s.p[0], s.p[2])) + " m" });
+      }
+      for (const k of bomblets) {
+        if (k.done) continue;
+        // ClusterSubOps.advance: vy floored, move, vx / vz damped; goes off where it meets the ground (a target within CBU_HIT counts it)
+        k.v[1] = Math.max(GA.C.BOMBLET_VY_MIN, k.v[1] - GA.C.BOMBLET_G);
+        const gy = ground(k.p[0] + k.v[0], k.p[2] + k.v[2]);
+        if (k.p[1] + k.v[1] <= gy) {
+          const f = Math.max(0, Math.min(1, (gy - k.p[1]) / k.v[1])), at = [k.p[0] + k.v[0] * f, gy, k.p[2] + k.v[2] * f];
+          k.done = true; k.p = at;
+          const d = sub(at, k.pat.frame.g.p); k.pat.pts.push([dot(d, k.pat.frame.f), dot(d, k.pat.frame.x)]);
+          for (const g of targets) if (hlen(sub(at, g.p)) < CBU_HIT) { g.hits++; stats.bombletHits++; break; }
+          continue;
+        }
+        k.p = add(k.p, k.v); k.v[0] *= GA.C.BOMBLET_DAMP; k.v[2] *= GA.C.BOMBLET_DAMP; k.age++;
       }
       if (release) {
         release.min = Math.min(release.min, hlen(sub(release.g.p, s.p)));
@@ -1418,13 +1478,22 @@ const GASIM = (() => {
       }
       for (const b of bombs) {
         if (b.done) continue;
-        const k0 = b.kind === "high" ? GA.BB.HIGH : GA.BB.LOW;
+        const k0 = b.kind === "high" ? GA.BB.HIGH : b.kind === "cbu" ? GA.BB.NORMAL : GA.BB.LOW;
         // BombAero.before: a guided bomb's flown velocity turns toward what its guidance asked, fin-limited, same speed
         if (b.kind === "jdam" && b.on) b.v = GA.bbSteer(b.stored, b.v, b.p[1], k0);
         const was = b.p.slice(), moved = b.v.slice();
         b.p = add(b.p, moved);
         // BombAero.after: one BombBallistics step from the velocity it moved by
         b.v = moved.slice(); GA.bbStep(b.v, b.p[1], k0); b.stored = b.v.slice(); b.on = true; b.age++;
+        if (b.kind === "cbu" && b.age >= CBU_OPEN && b.p[1] > ground(b.p[0], b.p[2])) {
+          // ClusterSubOps.openCanister -> scatter: CBU_BOMBLETS children round the burst, the canister's velocity (capped, vy <= VY_START)
+          b.done = "open"; stats.openAgl.push(b.p[1] - ground(b.p[0], b.p[2]));
+          let v = b.v.slice(); const sp = len(v); if (sp > GA.C.BOMBLET_CAP) v = scale(v, GA.C.BOMBLET_CAP / sp); v[1] = Math.min(GA.C.BOMBLET_VY_START, v[1]);
+          const pat = { frame: b.frame, pass: b.pass, pts: [] }; stats.patterns.push(pat);
+          for (let i = 0; i < CBU_BOMBLETS; i++) bomblets.push({ p: [b.p[0] + (rnd() - 0.5) * CBU_SPREAD, b.p[1] + rnd() * GA.C.BOMBLET_DY, b.p[2] + (rnd() - 0.5) * CBU_SPREAD], v: v.slice(), age: 0, done: false, pat });
+          events.push({ t, kind: "flare", msg: "集束罐开罐，离地 " + Math.round(b.p[1] - ground(b.p[0], b.p[2])) + " m" });
+          continue;
+        }
         // GaPilot.trackJdams: the GPS point is the target led by the bomb's time to it (horizontal distance / its horizontal speed), frozen after JDAM_TRACK ticks
         if (b.kind === "jdam" && b.age <= JDAM_TRACK) b.gps = add(b.g.p, scale(b.g.v, hlen(sub(b.g.p, b.p)) / Math.max(JDAM_LEAD_MIN, hlen(b.v) * 20)));
         if (b.kind === "jdam" && b.age > JD.ARM) {
@@ -1527,6 +1596,7 @@ const GASIM = (() => {
       if (cur && (mem.phase === "EGRESS" || mem.phase === "ORBIT")) stats.maxOut = Math.max(stats.maxOut, hlen(sub(cur.p, s.p)));
       const live = missiles.filter(m => !m.done).map(m => ({ p: m.p.slice(), mine: m.target !== "blue" })).concat(rockets.filter(r => !r.done).map(r => ({ p: r.p.slice(), mine: true })))
         .concat(bombs.filter(b => !b.done).map(b => ({ p: b.p.slice(), mine: true })))
+        .concat(bomblets.filter(k => !k.done).map(k => ({ p: k.p.slice(), mine: true })))
         .concat(heavies.filter(h => !h.done).map(h => ({ p: h.p.slice(), mine: true })));
       const tp = cur ? cur.p : [0, 0, 0];
       frames.push({ t, blue: s.p.slice(), bnose: nose, bv: len(s.v), red: tp.slice(), rnose: [0, 0, 1], rv: cur ? len(cur.v) : 0, mode: c.mode, why: c.why,
@@ -1553,14 +1623,14 @@ const GAF = (() => {
     JOIN_RANGE: 1500, BREAK_RANGE: 3000, BREAK_TIME: 30, MAX: 4 };
   const NONE = 0, DIVE = 1, BOMB = 2, JDAM = 3, SOLO = 0, LEAD = 1, WING = 2;
   // GaRoster loadouts
-  const POD = 0, S25 = 1, LJDAM = 2, LBOMB = 3, NUKE = 4;
+  const POD = 0, S25 = 1, LJDAM = 2, LBOMB = 3, NUKE = 4, LCBU = 5;
   const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const len = a => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
   const unit = a => { const l = len(a); return l < 1e-9 ? [0, 0, 0] : scale(a, 1 / l); };
   const flat = a => [a[0], 0, a[2]];
   const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
-  const family = loadout => loadout === POD || loadout === S25 ? DIVE : loadout === LBOMB ? BOMB : loadout === LJDAM ? JDAM : NONE;
+  const family = loadout => loadout === POD || loadout === S25 ? DIVE : loadout === LBOMB || loadout === LCBU ? BOMB : loadout === LJDAM ? JDAM : NONE;
   const side = rank => rank % 2 === 1 ? 1 : -1, row = rank => Math.floor((rank + 1) / 2);
   const lane = (rank, fam) => fam === JDAM ? rank * C.LANE_JDAM : side(rank) * row(rank) * (fam === DIVE ? C.LANE_DIVE : C.LANE_BOMB);
   const slotSide = (rank, fam) => fam === JDAM ? 1 : side(rank);
@@ -1730,7 +1800,7 @@ const GAF = (() => {
   function markReady(b, lead) { if (b.flights.has(lead)) b.ready.set(lead, true); }
   const ready = (b, lead) => b.ready.has(lead);
 
-  return { C, NONE, DIVE, BOMB, JDAM, SOLO, LEAD, WING, POD, S25, LJDAM, LBOMB, NUKE, family, lane, trail, inRun, busy, axis, slot, inSlot, newWing, plan, keep,
+  return { C, NONE, DIVE, BOMB, JDAM, SOLO, LEAD, WING, POD, S25, LJDAM, LBOMB, NUKE, LCBU, family, lane, trail, inRun, busy, axis, slot, inSlot, newWing, plan, keep,
     newBook, update, leadOf, rankOf, assembleSince, assembled, markReady, ready };
 })();
 // END ga_flight
@@ -2536,11 +2606,19 @@ function runSim() {
   const st = r.stats;
   const med = a => { if (!a.length) return NaN; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
   const deg = a => a.length ? a.map(x => Math.round(x)).join(" ") : "—";
-  const span = a => a.length ? Math.round(Math.min(...a)) + "…" + Math.round(Math.max(...a)) : "—";
+    // GA-8: a canister's pattern centre (mean bomblet landing, along / across its pass) and the first pass's line length (end centres + one pattern)
+  const cbuCentre = q => q.pts.length ? [q.pts.reduce((a, x) => a + x[0], 0) / q.pts.length, q.pts.reduce((a, x) => a + x[1], 0) / q.pts.length] : [NaN, NaN];
+  const cbuLine = ps => { const first = ps.filter(q => q.pass === ps[0].pass && q.pts.length), all = first.flatMap(q => q.pts.map(x => x[0]));
+    return all.length ? Math.max(...all) - Math.min(...all) : NaN; };
+const span = a => a.length ? Math.round(Math.min(...a)) + "…" + Math.round(Math.max(...a)) : "—";
   const one = a => a.length ? a.map(x => Math.round(x)).join(" ") : "—";
   const tiles = ga && r.nuke ? [[st.nukes, "核弹投下"], [one(st.nukePullR), "拉起时离目标 m"], [one(st.nukeFpa) + "°", "投弹航迹角"], [one(st.nukeAgl), "投弹离地 m"],
     [one(st.nukeTof), "炸弹飞行 s"], [one(st.nukeMiss), "落点离目标 m"], [one(st.nukeStandoff), "核爆时本机离爆心 m"],
     [st.goneT != null ? st.goneT.toFixed(1) + " s" : "—", "撤离后移除时刻"], [Math.round(st.minClear) + " m", "最低离地"]]
+    : ga && r.bomb && st.cbu ? [[st.bombs + " / " + st.bombletHits, "集束罐投下 / 子弹命中"], [deg(st.bombPass), "每轮投弹数"], [span(st.bombAgl), "投弹离地 m"],
+    [span(st.openAgl), "开罐离地 m"], [span(st.patterns.map(q => cbuCentre(q)[0])), "各罐落区中心沿航线 m（目标为 0）"],
+    [span(st.patterns.map(q => cbuCentre(q)[1])), "落区中心横向 m"], [st.patterns.length ? Math.round(cbuLine(st.patterns)) + " m" : "—", "首轮一字线长 m"],
+    [Math.round(st.boostMax) + " m/s", "加速段最高速度"], [st.passes, "攻击轮数"], [Math.round(st.minClear) + " m", "最低离地"]]
     : ga && r.bomb ? [[st.bombs + " / " + st.bombHits, "高阻弹投下 / 命中"], [deg(st.bombPass), "每轮投弹数"], [span(st.bombAgl), "投弹离地 m"],
     [span(st.bombImpacts.map(x => x[0])), "落点沿航线 m（目标为 0）"], [span(st.bombImpacts.map(x => x[1])), "落点横向 m"],
     [Math.round(st.boostMax) + " m/s", "加速段最高速度"], [deg(st.afterBoost), "加速结束后速度 m/s"], [st.booms, "音爆次数"],
