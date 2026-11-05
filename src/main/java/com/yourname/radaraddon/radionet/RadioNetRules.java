@@ -70,7 +70,7 @@ public final class RadioNetRules {
         if (calls == null) return -1;
         for (int i = 0; i < calls.size(); i++) {
             RadioCallSnap c = calls.get(i);
-            if (c != null && c.joint == null && c.status == RadioCallSnap.ACKED) return i;
+            if (c != null && c.joint == null && (c.status == RadioCallSnap.ACKED || c.closed())) return i;
         }
         for (int i = 0; i < calls.size(); i++) {
             RadioCallSnap c = calls.get(i);
@@ -83,12 +83,15 @@ public final class RadioNetRules {
         return -1;
     }
 
-    /** 这个玩家在这个网里还没被"收到"的玩家呼叫数（AI 联合任务不算）。 */
+    /** 一次呼叫最多带几个标记（D7 选点）。 */
+    public static final int MAX_CALL_MARKS = 3;
+
+    /** 这个玩家在这个网里还没被"收到"的玩家呼叫数（AI 联合任务、已完成/已撤销不算）。 */
     public static int openCalls(List<RadioCallSnap> calls, UUID player, int iff) {
         if (calls == null || player == null) return 0;
         int n = 0;
         for (RadioCallSnap c : calls) {
-            if (c != null && c.joint == null && c.iff == iff && player.equals(c.from) && c.status != RadioCallSnap.ACKED) n++;
+            if (c != null && c.joint == null && c.iff == iff && player.equals(c.from) && c.status != RadioCallSnap.ACKED && !c.closed()) n++;
         }
         return n;
     }

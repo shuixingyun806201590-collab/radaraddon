@@ -7,6 +7,10 @@ import com.yourname.radaraddon.client.screen.RadarWorkstationUi;
 import com.yourname.radaraddon.network.MiluStrikeFirePacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.network.RadioNetActionPacket;
+import com.yourname.radaraddon.network.RadioNetChannel;
+import com.yourname.radaraddon.network.RadioNetOpPacket;
+import com.yourname.radaraddon.radionet.RadioCallSnap;
+import com.yourname.radaraddon.radionet.RadioStationSnap;
 import com.yourname.radaraddon.radionet.RadioMarkSnap;
 import com.yourname.radaraddon.radionet.RadioNatoCatalog;
 import com.yourname.radaraddon.radionet.RadioNatoType;
@@ -36,6 +40,8 @@ public final class RadioNatoMenu {
     private static final int ST_AFF = 1;
     private static final int ST_CAT = 2;
     private static final int ST_TYPE = 3;
+    private static final int ST_CALL_TO = 4;
+    private static final int ST_CALL_MISSION = 5;
 
     private static final int K_AFF = 1;
     private static final int K_CAT = 2;
@@ -47,6 +53,10 @@ public final class RadioNatoMenu {
     private static final int K_BACK = 8;
     private static final int K_CANCEL = 9;
     private static final int K_MILU = 10;
+    /** D7：在地图标记上"呼叫支援"→ 选同网站点 → 选任务。 */
+    private static final int K_CALL = 11;
+    private static final int K_CALL_TO = 12;
+    private static final int K_CALL_MISSION = 13;
 
     private static boolean open;
     private static int stage;
@@ -67,6 +77,8 @@ public final class RadioNatoMenu {
     private static final int[] rowArg = new int[MAX_ROWS];
     private static final byte[] rowFn = new byte[MAX_ROWS];
     private static int rowN;
+    private static final BlockPos[] callTargets = new BlockPos[MAX_ROWS];
+    private static BlockPos callTo = BlockPos.ZERO;
 
     private RadioNatoMenu() {}
 
@@ -186,6 +198,7 @@ public final class RadioNatoMenu {
             add("更改标识", K_CHANGE, 0);
             add("删除标识", K_UNMARK, 0);
         }
+        if (markCode > 0 && RadioNetClient.iff() > 0 && !otherStations().isEmpty()) add("呼叫支援…", K_CALL, 0);
         add("送机载火控", K_FCR, 0);
         add("送射击计算机", K_CIC, 0);
         add("取消", K_CANCEL, 0);
@@ -229,8 +242,53 @@ public final class RadioNatoMenu {
         finishRows();
     }
 
+    private static List<RadioStationSnap> otherStations() {
+        List<RadioStationSnap> out = new java.util.ArrayList<>();
+        for (RadioStationSnap s : RadioNetClient.stations) {
+            if (s == null || s.pos == null || s.pos.equals(radio)) continue;
+            if (RadioNetClient.self != null && s.pos.equals(RadioNetClient.self.pos)) continue;
+            out.add(s);
+        }
+        return out;
+    }
+
+    private static void goCallTo() {
+        stage = ST_CALL_TO;
+        title = "呼叫 " + String.format("%02d", markCode) + " · 发给";
+        clearRows();
+        for (RadioStationSnap s : otherStations()) {
+            if (rowN >= MAX_ROWS - 1) break;
+            callTargets[rowN] = s.pos;
+            add(s.label(), K_CALL_TO, rowN);
+        }
+        add("返回", K_BACK, 0);
+        finishRows();
+    }
+
+    private static void goCallMission() {
+        stage = ST_CALL_MISSION;
+        title = "呼叫 " + String.format("%02d", markCode) + " · 任务";
+        clearRows();
+        add("火力支援", K_CALL_MISSION, RadioCallSnap.FIRE);
+        add("空中支援", K_CALL_MISSION, RadioCallSnap.AIR);
+        add("发现敌方", K_CALL_MISSION, RadioCallSnap.SPOT);
+        add("返回", K_BACK, 0);
+        finishRows();
+    }
+
     private static void activate(int kind, int arg, byte fn) {
         switch (kind) {
+            case K_CALL -> goCallTo();
+            case K_CALL_TO -> {
+                callTo = arg >= 0 && arg < MAX_ROWS && callTargets[arg] != null ? callTargets[arg] : BlockPos.ZERO;
+                goCallMission();
+            }
+            case K_CALL_MISSION -> {
+                if (!BlockPos.ZERO.equals(callTo) && markCode > 0) {
+                    RadioNetChannel.sendToServer(RadioNetOpPacket.callMarks(radio, callTo, arg, new int[]{markCode}));
+                }
+                close();
+            }
             case K_CHANGE -> {
                 patching = true;
                 goAff();
@@ -255,6 +313,8 @@ public final class RadioNatoMenu {
             case K_BACK -> {
                 if (stage == ST_TYPE) goCat();
                 else if (stage == ST_CAT) goAff();
+                else if (stage == ST_CALL_MISSION) goCallTo();
+                else if (stage == ST_CALL_TO) goRoot();
                 else if (stage == ST_AFF && markCode > 0) goRoot();
                 else close();
             }

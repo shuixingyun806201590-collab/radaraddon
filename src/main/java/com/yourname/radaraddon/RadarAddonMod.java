@@ -2154,7 +2154,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.compat.create.RadarCreateMovement.boot();
                   RadarAddonNetwork.register();
                   com.yourname.radaraddon.network.RcwsNetwork.register();
-                  com.yourname.radaraddon.network.RadioNetChannel.register(); // PL-014 R2: radaraddon:radionet protocol 1
+                  com.yourname.radaraddon.network.RadioNetChannel.register(); // PL-014 R2/D7: radaraddon:radionet (protocol in RadioNetChannel)
                   com.yourname.radaraddon.network.ExtNetwork.register();
                   com.yourname.radaraddon.network.CatapultNetwork.register();
                   com.yourname.radaraddon.bombsight.net.NordenNetwork.register(); // NB-1 / CCIP-1: radaraddon:bombsight (protocol in NordenNetwork)

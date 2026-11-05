@@ -11,6 +11,10 @@ public final class RadioCallSnap {
     public static final int PENDING = 0;
     public static final int ACKED = 1;
     public static final int READBACK = 2;
+    /** D7：收件站标记"已完成"。 */
+    public static final int DONE = 3;
+    /** D7：发起人撤销。 */
+    public static final int CANCELLED = 4;
 
     public static final int FIRE = 0;
     public static final int AIR = 1;
@@ -43,11 +47,18 @@ public final class RadioCallSnap {
         };
     }
 
+    /** 已完成或已撤销：不能再回复，也不占"未结呼叫"名额。 */
+    public boolean closed() {
+        return status == DONE || status == CANCELLED;
+    }
+
     public String statusLabel() {
         int st = phase != 0 ? phase : status;
         return switch (st) {
             case ACKED -> "已收到";
             case READBACK -> "已回读";
+            case DONE -> "已完成";
+            case CANCELLED -> "已撤销";
             default -> "待收";
         };
     }

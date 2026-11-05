@@ -12,8 +12,11 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class RadioNetChannel {
 
-    /** 1: RadioNetDeltaPacket (S2C, per-net incremental marks/stations for subscribed players). */
-    private static final String PROTOCOL = "1";
+    /**
+     * 2: RadioNetOpPacket (C2S, D7: call with chosen marks / addressee marks done / caller cancels).
+     * 1: RadioNetDeltaPacket (S2C, per-net incremental marks/stations for subscribed players).
+     */
+    private static final String PROTOCOL = "2";
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "radionet"),
@@ -30,6 +33,13 @@ public final class RadioNetChannel {
         ready = true;
         CHANNEL.registerMessage(id++, RadioNetDeltaPacket.class,
                 RadioNetDeltaPacket::encode, RadioNetDeltaPacket::decode, RadioNetDeltaPacket::handle);
+        CHANNEL.registerMessage(id++, RadioNetOpPacket.class,
+                RadioNetOpPacket::encode, RadioNetOpPacket::decode, RadioNetOpPacket::handle);
+    }
+
+    /** 客户端发服务端。 */
+    public static void sendToServer(Object packet) {
+        if (packet != null) CHANNEL.sendToServer(packet);
     }
 
     public static void sendTo(ServerPlayer player, Object packet) {
