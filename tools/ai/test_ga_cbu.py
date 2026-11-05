@@ -57,7 +57,11 @@ check(all(const(gpl, a) is not None and const(gpl, a) == const(ckin, b) for a, b
       "GaPlanner bomblet constants = ClusterBombletKinematics " + str({a: const(gpl, a) for a in pairs}))
 check(all(re.search(r"\b%s: %s\b" % (a, re.escape(m.group(1))), viewer) for a in pairs
           for m in [re.search(r"\b%s = ([-+0-9.eE]+)" % a, gpl)]), "viewer ga_planner bomblet constants = GaPlanner's")
-air = int(const(csub, "AIRBURST_TICKS"))
+air = const(csub, "AIRBURST_TICKS")
+if air is None:  # CLU-1 (11-06): ClusterSubOps.AIRBURST_TICKS = ClusterHobFuze.TIMER_TICKS (the untimed default, unchanged)
+    check("AIRBURST_TICKS = com.yourname.radaraddon.munition.ClusterHobFuze.TIMER_TICKS" in csub, "ClusterSubOps timer comes from ClusterHobFuze")
+    air = const(rd(SRC / "munition/ClusterHobFuze.java"), "TIMER_TICKS")
+air = int(air)
 ref_kg, ref_n, base, minc = const(csub, "REFERENCE_KG"), const(csub, "REFERENCE_COUNT"), const(csub, "BASE_SPREAD"), const(csub, "MIN_COUNT")
 n500 = int(ref_n * 500 / ref_kg)
 check(f"CBU_OPEN = {air}," in viewer and f"CBU_BOMBLETS = {n500}," in viewer and f"CBU_SPREAD = {int(base)} * Math.sqrt({n500} / {int(minc)})" in viewer,
