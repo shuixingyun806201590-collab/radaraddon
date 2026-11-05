@@ -37,6 +37,13 @@ public final class SupportDrivers {
 	}
 
 	public static String strike(ServerLevel l, int driver, long sid, Vec3 point) {
+		return strike(l, driver, sid, point, 0);
+	}
+
+	/** RW-3：{@code hour} = 进入方向钟点（1..12；其它 = 不指定），先交给这架的 GaSupport，再照常呼叫。 */
+	public static String strike(ServerLevel l, int driver, long sid, Vec3 point, int hour) {
+		GaSupport s = supportOf(driver, sid);
+		if (s != null) s.nextIngress(hour);
 		return switch (driver) {
 			case GaSupport.TAC -> TacDriver.supportStrike(l, sid, point);
 			case GaSupport.HELI -> HeliDriver.supportStrike(l, sid, point);
