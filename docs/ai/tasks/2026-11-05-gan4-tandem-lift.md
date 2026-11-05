@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待 Fable 审卡 + 审离线测试；结论是"已支持，不改代码"）
+- 状态：修后可开工（Fable 5.1 11-05 审毕：结论"已支持、不改代码"成立；执行者补第 5/6 段并修测试一处后可交实机，不必复审）
 - 来源：[PL-015](../plans/PL-015-gantry-crane-20261105.md) 第 6 段 GAN-4："两只吊钩吊同一条 VS 船：先离线核起吊力学叠加，必要时只改主线程一侧（TK-013 第 7 条）"。用户 11-05："一直做就行 直到把龙门吊做完"。
 - 执行：离线核实：Claude Opus 5.5 / 高；实机：Grok 4.7 / xhigh
 - 准入：执行者能推送 GitHub；实机执行者能进游戏
@@ -62,3 +62,37 @@
 
 ## 8 审查结论
 （Fable 5.1 填）
+
+**Fable 5.1，11-05，审 `fad2f1b99`（基线 `c53557555` 为其祖先；`git diff c5355755 fad2f1b9 -- src/main` 为空）。结论：修后可开工——"两钩抬同一条船已支持、不改代码"成立，可交实机；下面第 1、2 条由执行者补完即可，不必复审。**
+
+审查环境实跑：`test_crane_tandem.py` 6/6（含变异）、`test_crane_lift.py` 90/90。变异体"物理步只算第一只钩"真实输出：可编译，第 1 条（停稳 / 水平居中）、第 2 条（抬起 / 水平）、第 3 条（倾角）共 5 个断言失败——不是靠编译错误混过的。与 `origin/integrate-20261014` 试合并 0 处文字冲突（本卡两个文件均为新增）。
+
+第 2 段逐条核对（文件:行号，均成立）：
+- 物理步按船汇总：`vs2/CraneLoadRegistry.java:23`（船 → 钩 → link）、`:42–46` publish、`:49–60` 按钩 withdraw；`vs2/VsCraneLoadInducer.java:63–68` 每步取该船全部 link 交 `CraneLoadStep.step`；`vs2/CraneLoadStep.java:42–101` 每个新鲜 link 每根腿算张力并累加（`:92–93`），`:102–108` 按船重统一封顶，`:109–111` 每根绳反作用力记回各自吊机船。
+- 主线程按钩发布：`crane/rig/CraneRigLift.java:130–133` 按船分组、`:154–155` `publish(id, hookId, …)`、`:168–174` 本钩不再挂的船 withdraw。
+- 应力一船一次：`CraneRigLift.java:296–311`（`seen`），`crane/CraneDriveBlockEntity.java:137` 每个传动座各算一次。
+- 第二只钩不被拒：`crane/CraneRopeOps.java:267–295` 只拒 not_ship / own_ship / too_far / 本钩满 4 根。
+- 起升同轴：`crane/rig/CraneRigDrive.java:60–64` 同源全部关节一起下令，`:94` 速度各关节同默认（`CraneRigServo.java:331`）。注意两只钩是两台独立伺服：一边被挡堵转（`CraneBaseBlockEntity.java:295–305`），另一边继续走，船就倾斜——设计内，G2 实机顺便看。
+
+两钩同船的主线程路径逐条过（无需改代码）：
+- `loadResting`（`CraneRigLift.java:273–289`）只看本钩的腿，用于放绳挡（`CraneBaseBlockEntity.java:327–335`）、`hangingShips`（`:344–357`）、`liftedMass`（`CraneRigLift.java:303`）。一钩全松、另一钩绷着：松的钩只停自己放绳（再放也是松，无害），应力经绷着的钩计一次；船真落地两钩都松：都停放绳、都不计——正确。
+- 收绳到顶自动收紧（`CraneRigLift.java:101–116`）按钩行只缩本钩吊索；两钩都到顶就都缩，同速。
+- 伪碰撞是**每台吊机每条船一份**（`CraneRigLift.java:91–93` 按 `crafts` 集合调 `contact`，`:252–253` 按船发布），不是每钩一份，不会叠加两倍推力；第 7 段第 3 条写反了（见第 4 条）。
+- 松开 / 掉线：`CraneBaseBlockEntity.java:379–381` 清本行吊索 → 下一刻 `publishHook` 按钩 withdraw（`CraneRigLift.java:168–174`），另一只钩的 link 不受影响；拆装 `release()`（`:257–267`）全撤；吊钩实体没了（`boundPart` 为 null）不调 publish，靠 3 s 过期（`CraneLoadRegistry.java:19`），与单钩相同。
+- 吊钩探测：HOIST 行 ignore 为空（`CraneBaseBlockEntity.java:339`），钩 B 下放照样被船挡，与单钩同；行走座 / 回转座的 ignore 取子树内所有钩的悬着船并集（`:339, :344–357`），两钩同船时两钩都在子树里——正确。
+- 刚度翻倍：每根绳 k = mEff·ω²（`crane/CraneRopeMath.java:44–49`），两绳 ω' = √2·ω ≈ 10.7 rad/s、沿绳阻尼比 √2·ζ ≈ 1.13；俯仰模态最坏（挂点在两端、杆状惯量）≈ 2.45·ω ≈ 18.5 rad/s，60 Hz 下 ω·dt ≈ 0.31。极限 2 钩 × 4 腿 = 8 根绳（ω' = 2.83·ω）我按本卡仿真改绳数实跑：第 1–4 条照样全过，5 s 后竖直速度无逐步变号抖动（峰值 3e-5 m/s）。论证成立。
+
+必须改（执行者，补完不必复审）：
+1. 第 5 段自检未勾"已推送 / 相关测试通过数 / 冲突文件"，第 6 段空（REVIEW.md 第 1 条）。请填：提交 `fad2f1b99`；tandem 6/6、lift 90/90；与 `integrate-20261014` 无冲突。
+2. `tools/ai/test_crane_tandem.py:172` 变异判定 `"HARNESS fails=0" not in out`：变异体若编译失败，`out` 是 `"compile:…"`，也算"抓到"（我用一个语法错误变异体试过，确实误判为通过）。改为同时要求 `"HARNESS fails=" in out`。真实变异体本身可编译、确被抓到，所以不影响本次结论。
+
+建议改（低）：
+3. 仿真只有地面吊机（craneShip 0）且每钩 1 腿、无急停：第 2 条"拉力不超封顶"在准静态下必然成立，没有真正触到 `capScale`。建议加三例：两钩各 4 腿（我已跑过，稳）；两钩 2 m/s 急停看封顶生效；船上吊机两钩（`CraneLoadStep.java:109–111` 两根绳反作用力都记回同一船，反力 = −(F1+F2)）。
+4. 第 7 段两处改字：第 3 条"伪碰撞照旧每钩一份"→"每台吊机每条船一份（`CraneRigLift.java:91–93`）"；第 1 条"VS 实际物理步频率更高"未证（VS2 默认物理步 60 Hz，与仿真相同，不是更高），改成"VS 默认 60 Hz 与仿真同"。
+5. 第 2 段行号校正：累加 `:42–101`、封顶 `:102–108`、反作用 `:109–111`；`publishHook` 整段 `:118–175`。
+6. 写整合卡时给 Grok 两条提示：(a) 探针 `[crane-probe]` 的 phys 段按船记（`CraneLoadStep.java:75–78` 的物理吊钩点只记最后遍历到的那只钩），两只钩的 lift 行 phys 段相同、`fresh 2 taut 2` 是正常的，不要当单钩错；(b) 只开一台小车时，其 ignore 只含**自己钩**悬着的船（`CraneBaseBlockEntity.java:336–340` 子树 = 该小车及其钩）：自己钩的索全松而船仍悬在另一只钩上时，小车会被这条船挡住停下（伪碰撞会把船推开，之后 1 s 复查放行）。边缘情况，G1 "吊着移动小车"顺便看。
+
+未核实：
+7. VS2 实际物理步频（第 4 条按默认 60 Hz 写，未查 VS 源 / 整合包配置）。
+8. 同一 base 上两台小车各带一个 HOIST 行能否组装出来（`CraneRigLayout.java:168–198` 每个关节节点一个 part，看起来不限 HOIST 数；GAN-1/GAN-2 布局测试未在本次跑）。
+9. 第 4 段 G1–G4 实机：待整合卡；不同吊机抬同一条船时 `CraneLoadRegistry.contact` 按船只存一份（`CraneLoadRegistry.java:67–76`），后发布的吊机覆盖先发布的——本卡"明确不做"范围内，整合卡记为已知限制即可。
