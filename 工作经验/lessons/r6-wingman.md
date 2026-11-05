@@ -2,7 +2,7 @@
 
 - 状态：源码 + 离线闭环模拟已验；编译与实机待验
 - 适用范围：`ai/tac/GaSupport`、`SupportOrbit`、`radionet/AirSupportOps`；2026-11-05 @feat/radio-r6-wingman
-- 检索词：队友机 呼叫完成却没开火、自检 FAIL 缺开火、jh17 正下方 飞越脱离、弹药无限 连发
+- 检索词：队友机 呼叫完成却没开火、自检 FAIL 缺开火、jh17 正下方 飞越脱离、弹药无限 连发、轮盘里找不到队友机
 - 来源：[R6 卡](../../docs/ai/tasks/2026-11-05-r6-ai-wingman-support.md) 第 6 段 R6-4/5
 
 ## 事实、根因与修复
@@ -11,6 +11,11 @@
 - 修复：`GaSupport.after` 先算累计开火，再看 passes；呼叫后打出过弹的一轮才完成，否则留住固定目标再进一轮，120 s 兜底作废。
 - 无效试法：只在单元替身里手动 `passes++` 验"呼叫=一轮"——替身不飞，永远看不到这种轮次。要用真实规划器闭环飞一遍。
 
+
+## 入口只接了一半（11-05，用户截图）
+- 现象：玩家在对讲机轮盘"呼叫支援 → 场外支援种类"里找不到队友机。
+- 根因：只看了战术电台地图菜单就交付；场外支援还有对讲机长按右键轮盘这条链（`client/RadioWheelOverlay`，米露同链：轮盘 → 挂起 → 地图/激光开火）。
+- 做法：新玩法先把同类功能的**所有入口**列全（轮盘、地图右键、激光、命令）再接；交付前对每个入口写源码契约。
 
 ## 下次如何验证
 `python tools/ai/test_r6_wingman.py`、`python tools/ai/test_r6_sim.py`（四机型整架次 + 自检，含变异体）；游戏内 `/radar_support selftest <0-3> <iff>` 看聊天 PASS，`/radar_support probe` 看里程碑。
