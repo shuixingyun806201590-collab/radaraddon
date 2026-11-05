@@ -277,7 +277,10 @@ def diff_only_adds():
                    'src/main/resources/data/radaraddon/tags/entity_types/bomb.json': 1,
                    # Batch 2 (user-approved cluster count): old COUNT/12-block lines replaced, CCIP ring radius.
                    'src/main/java/com/yourname/radaraddon/munitions/ClusterSubOps.java': 12,
-                   'src/main/java/com/yourname/radaraddon/client/hmd/CcipHud.java': 2}
+                   'src/main/java/com/yourname/radaraddon/client/hmd/CcipHud.java': 2,
+                   # Batch 3 (sea sparrow box): O25 line gains a comma; three item-renderer size switches gain a case.
+                   'src/main/java/com/yourname/radaraddon/fleet/FleetLauncherKind.java': 1,
+                   'src/main/java/com/yourname/radaraddon/fleet/client/FleetItemRenderer.java': 3}
     for line in out.splitlines():
         a, d, path = line.split('\t')
         if d != '-' and int(d) > allowed_del.get(path, 0):

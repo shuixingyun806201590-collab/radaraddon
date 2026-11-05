@@ -9,3 +9,4 @@
 - 多发挂架的出生点与绘制位置要用**同一条变换链**测试（测试直接解析渲染器的 pose 操作），四个朝向都比；只比北向会漏掉左右手性错误。
 - 无效试法：让子类方块继承 `BombrackBlock/RackBlock` 会带上 bread 的 BE 类型（构造器写死类型），新方块不在其 validBlocks 内，不采用。
 - 集束子弹数集中在 `ClusterSubOps`：默认路径（bread 罐）与显式数量路径（模块化弹头）分开传散布，改默认数时别连带改了 `OrdinanceWarhead`；`test_cluster_sub_ops` 用 javac+桩跑生产代码，本容器可用来做无依赖的编译级验证。
+- 新发射箱优先做成 `FleetLauncherKind` 追加项：CBC 炮座组装/发射、FCR、装填、多格碰撞都已现成；要补的只有 `FleetFootprint`、`FleetLaunchGeometry`（弹头位置，相对锚格中心）、`FleetModels.authoredLauncher` 分支、物品图标尺寸。fleet 若干 javac 桩测试在基线即失败，比对时先在干净 worktree 跑基线。

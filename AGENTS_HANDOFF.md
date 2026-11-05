@@ -19,7 +19,7 @@
 - 整合 / Claude（integrate-20261014）：11-01/02 RLV-2、NB-1(bombsight 1)、NAAM-1、RD-4、N-1、CITY-1~5 已随 69326c25 出包。待修：[CITY-4 A档复核](docs/ai/tasks/2026-11-02-city4-dense-harbour.md)M1/M2+规划器版本键。旧条目见[归档](docs/ai/archive/2026-11-02-handoff-archive.md)。
 - IFF-1+ECS-UI：[卡](docs/ai/tasks/2026-11-04-iff1-intercept-friendly.md)fix/iff-intercept待验
 - BAL-2：[卡](docs/ai/tasks/2026-11-04-bal2-small-ad-damage.md)待审
-- ART-INT-1：[卡](docs/ai/tasks/2026-11-04-art-int1.md)待验
+- ART-INT-1：[卡](docs/ai/tasks/2026-11-04-art-int1.md)3批海麻雀待验
 - WCAM-1：[卡](docs/ai/tasks/2026-11-04-wcam1-far-round-model.md)fix/wcam-far-model待审
 - AIR-GND-1：[卡](docs/ai/tasks/2026-11-04-airgnd1-aam-air-only.md)fix/aam-air-only待审
 - 本会话 / Grok C：EW-02 第 7 步日志+崩溃已填第 6 段（`build=d79d78ddb019`）。下一步 R0 四格对照，用三包现 jar、不改代码。不覆盖三包。

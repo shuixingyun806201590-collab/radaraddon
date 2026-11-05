@@ -45,12 +45,13 @@ public class FleetItemRenderer extends BlockEntityWithoutLevelRenderer {
     SamModels.launcher(f.kind,0,null,p,b,light,overlay);p.popPose();return;
    }
    p.mulPose(Axis.XP.rotationDegrees(20));p.mulPose(Axis.YP.rotationDegrees(-35));
-   double height=switch(f.kind){case ESSM_VLS,SM6_VLS->8;case ESSM_CELL,SM6_CELL,SM6_TUBE->7.7;case MK62_RACK,KH38MT_RACK,LD10_RACK,KH58_RACK,KH31P_RACK,AIM54_RACK,AIM260_RACK,R37M_RACK,KH35U_RACK,KH32_RACK,O25->1;case VIKHR_APU6->1.8;case VLS->10;case ONIKS_TWIN->10;case ONIKS_TUBE->9.6;case SPIKE_BOX->.36;case SPIKE_TWIN->.67;case HARPOON_RACK->1;default->3.5;};
-   double width=switch(f.kind){case ESSM_VLS,SM6_VLS->5;case ESSM_CELL,SM6_CELL->1.1;case VLS->4;case ONIKS_TWIN->3;case TERMIT_RACK,TERMIT_BOX->3;default->1;};
-   double depth=switch(f.kind){case SPIKE_BOX,SPIKE_TWIN->1.9;case TERMIT_RACK,TERMIT_BOX->8;case ESSM_VLS,SM6_VLS,ONIKS_TWIN->3;case ESSM_CELL,SM6_CELL->1.2;case MK62_RACK->2.75;case KH38MT_RACK->4.2;case LD10_RACK,KH58_RACK,KH31P_RACK,AIM54_RACK,AIM260_RACK,R37M_RACK,KH35U_RACK,KH32_RACK,O25->f.kind.round.halfLength()*2;case VIKHR_APU6->3.1;case VLS->2;case HARPOON_RACK->4.75;default->1;};
+   double height=switch(f.kind){case ESSM_VLS,SM6_VLS->8;case ESSM_CELL,SM6_CELL,SM6_TUBE->7.7;case MK62_RACK,KH38MT_RACK,LD10_RACK,KH58_RACK,KH31P_RACK,AIM54_RACK,AIM260_RACK,R37M_RACK,KH35U_RACK,KH32_RACK,O25->1;case VIKHR_APU6->1.8;case SEA_SPARROW_QUAD->2;case VLS->10;case ONIKS_TWIN->10;case ONIKS_TUBE->9.6;case SPIKE_BOX->.36;case SPIKE_TWIN->.67;case HARPOON_RACK->1;default->3.5;};
+   double width=switch(f.kind){case ESSM_VLS,SM6_VLS->5;case ESSM_CELL,SM6_CELL->1.1;case VLS->4;case ONIKS_TWIN->3;case TERMIT_RACK,TERMIT_BOX->3;case SEA_SPARROW_QUAD->2;default->1;};
+   double depth=switch(f.kind){case SPIKE_BOX,SPIKE_TWIN->1.9;case TERMIT_RACK,TERMIT_BOX->8;case ESSM_VLS,SM6_VLS,ONIKS_TWIN->3;case ESSM_CELL,SM6_CELL->1.2;case MK62_RACK->2.75;case KH38MT_RACK->4.2;case LD10_RACK,KH58_RACK,KH31P_RACK,AIM54_RACK,AIM260_RACK,R37M_RACK,KH35U_RACK,KH32_RACK,O25->f.kind.round.halfLength()*2;case VIKHR_APU6->3.1;case SEA_SPARROW_QUAD->4;case VLS->2;case HARPOON_RACK->4.75;default->1;};
    float scale=(float)(contextScale/Math.max(width*.82+depth*.574,height*.94+(depth*.82+width*.574)*.342));
    p.scale(scale,scale,scale);
    p.translate(f.kind==FleetLauncherKind.VLS?0:-.5,f.kind==FleetLauncherKind.VLS?4.05:-height/2,f.kind==FleetLauncherKind.VLS?0:-.5);
+   if(f.kind==FleetLauncherKind.SEA_SPARROW_QUAD)p.translate(-.5,0,1.5); // box centre sits at (1, -, -1) from the anchor corner
    FleetModels.launcher(f.kind,0,new float[8],0,p,b,light,overlay);
   }
   p.popPose();
