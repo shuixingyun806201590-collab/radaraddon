@@ -1,0 +1,27 @@
+{
+  "loaded_models": [
+    {
+      "name": "bread_ciws_reference",
+      "meshes": 6,
+      "positions": 504
+    },
+    {
+      "name": "searam_service",
+      "meshes": 18,
+      "positions": 3756
+    },
+    {
+      "name": "searam_bread",
+      "meshes": 29,
+      "positions": 4284
+    }
+  ],
+  "materials": [
+    "lit",
+    "unlit",
+    "grey"
+  ],
+  "play_pause_reset": true,
+  "loop_endpoint": true,
+  "errors": []
+}

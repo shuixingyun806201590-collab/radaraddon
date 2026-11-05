@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>海拉姆 · 面包近防炮改装</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#dce3e6;color:#233942;font-family:system-ui,"Noto Sans CJK SC",sans-serif}canvas{display:block;width:100%;height:100%}header{position:absolute;top:24px;left:28px;pointer-events:none}h1{font-size:25px;margin:0 0 5px;font-weight:650}p{font-size:13px;color:#516b76;margin:0}.tools{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;max-width:95%;padding:12px;background:#eff3f2ee;border:1px solid #b8c8ca;border-radius:12px;box-shadow:0 6px 25px #293e451a}button,select{padding:9px 12px;border:1px solid #acbfc3;border-radius:6px;background:#fff;color:#233942;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}button:hover{background:#dbe6e6}input{width:155px;accent-color:#486e78}#status{position:absolute;top:26px;right:28px;font-size:12px;color:#516b76}#time{font-size:12px;min-width:32px}.note{position:absolute;left:28px;bottom:105px;font-size:12px;color:#607a83}@media(max-width:650px){header{left:16px;top:16px}h1{font-size:19px}#status{top:75px;left:16px}.tools{width:94%;bottom:12px}.note{display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
+<body><header><h1>海拉姆 · 面包近防炮改装</h1><p>本会话样稿 / 原底座、雷达、光电与贴图保留</p></header><div id="status">加载模型…</div>
+<div class="note">拖动旋转 · 滚轮缩放 · 右键平移</div>
+<div class="tools">
+<select id="model" aria-label="模型"><option value="searam_bread" selected>海拉姆 / 封盖</option><option value="searam_service">海拉姆 / 拆盖检查</option><option value="bread_ciws_reference">面包原近防炮</option></select>
+<select id="material" aria-label="材质"><option value="lit">正常光照</option><option value="unlit">原色贴图</option><option value="grey">灰模</option></select>
+<button id="play">播放动作</button><button id="reset">复位</button>
+<input id="scrub" aria-label="动画进度" type="range" min="0" max="6" step=".01" value="0"><span id="time">0.00</span>
+<button id="front">筒口</button><button id="side">侧面</button><button id="orbit">自动旋转</button>
+</div>
+<script type="module">
+import * as T from 'three';import{OrbitControls}from'./vendor/OrbitControls.js';import{GLTFLoader}from'./vendor/GLTFLoader.js';
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=T.SRGBColorSpace;renderer.setClearColor('#dce3e6');document.body.prepend(renderer.domElement);
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,innerWidth/innerHeight,.02,100);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
+scene.add(new T.HemisphereLight(0xe4f0ef,0x74858b,2.0));const key=new T.DirectionalLight(0xfff8e9,2.2);key.position.set(-4,8,-6);scene.add(key);
+const grid=new T.GridHelper(18,18,0x9eb4b9,0xc5d0d1);grid.position.y=-.035;scene.add(grid);
+const loader=new GLTFLoader();let root=null,mixer=null,action=null,clock=new T.Clock(),playing=false,elapsed=0;const $=s=>document.getElementById(s);let serial=0;
+function materials(){if(!root)return;root.traverse(o=>{if(!o.isMesh)return;if(!o.userData.original)o.userData.original=o.material;if(!o.userData.unlit)o.userData.unlit=new T.MeshBasicMaterial({map:o.material.map,alphaTest:.5});if(!o.userData.grey)o.userData.grey=new T.MeshStandardMaterial({color:0x99a9ab,roughness:1});o.material=$('material').value==='lit'?o.userData.original:$('material').value==='grey'?o.userData.grey:o.userData.unlit;});}
+function fit(){const box=new T.Box3().setFromObject(root),center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());controls.target.copy(center);const dist=Math.max(size.x,size.y,size.z)*2.1;camera.position.copy(center).add(new T.Vector3(-.56,.32,-.85).normalize().multiplyScalar(dist));controls.update();grid.visible=true;}
+async function load(name){const id=++serial;$('status').textContent='加载模型…';const result=await loader.loadAsync('../'+name+'.glb');if(id!==serial)return;if(root)scene.remove(root);root=result.scene;scene.add(root);mixer=new T.AnimationMixer(root);action=result.animations.length?mixer.clipAction(result.animations[0]):null;if(action){action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play();action.paused=true;}playing=false;elapsed=0;setTime(0);materials();fit();$('play').textContent='播放动作';$('status').textContent='模型已加载 · '+(name==='bread_ciws_reference'?'原模型 / 21 部件':'十一联装 / 4–3–4');window.artReady=name;}
+function setTime(t){elapsed=Math.max(0,Math.min(6,t));if(action){action.paused=false;action.enabled=true;action.play();mixer.setTime(elapsed);action.paused=true;}scene.updateMatrixWorld(true);$('scrub').value=elapsed;$('time').textContent=elapsed.toFixed(2);}
+$('model').onchange=()=>load($('model').value);$('material').onchange=materials;
+$('play').onclick=async()=>{if(!action){$('model').value='searam_bread';await load('searam_bread');}if(elapsed>=6)setTime(0);playing=!playing;$('play').textContent=playing?'暂停':'播放动作';};
+$('reset').onclick=()=>{playing=false;setTime(0);fit();$('play').textContent='播放动作';};$('scrub').oninput=async()=>{const t=+$('scrub').value;if(!action){$('model').value='searam_bread';await load('searam_bread');}playing=false;setTime(t);$('play').textContent='播放动作';};
+$('orbit').onclick=()=>controls.autoRotate=!controls.autoRotate;
+$('front').onclick=()=>{camera.position.copy(controls.target).add(new T.Vector3(0,.1,-9));controls.update();};$('side').onclick=()=>{camera.position.copy(controls.target).add(new T.Vector3(-9,.1,.01));controls.update();};
+window.artViewer={load,setTime,get scene(){return scene},get root(){return root},get camera(){return camera},get controls(){return controls},get renderer(){return renderer}};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);if(playing){setTime(elapsed+dt);if(elapsed>=6)setTime(0);}controls.update();renderer.render(scene,camera);}frame();load('searam_bread').catch(e=>{$('status').textContent='加载失败：'+e.message;console.error(e)});
+</script></body></html>
