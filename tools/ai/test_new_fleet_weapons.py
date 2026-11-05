@@ -72,7 +72,7 @@ check('case 47 -> "VKHR";' in rd("network/AirbornePylonSnap.java"), "HUD tag")
 check("FleetRound.VIKHR).get();" in rd("client/hmd/StoresVisuals.java"), "HUD store icon")
 check("33, 47 -> PG_STRIKE" in rd("guidance/SeekerArchetype.java"), "seeker archetype")
 check(int(re.search(r'PROTOCOL_VERSION = "(\d+)"', rd("network/RadarAddonNetwork.java")).group(1)) >= 364, "main protocol bumped (new kind byte; FCR-W1 365)")
-check('VERSION="8"' in rd("eo/net/EoNetwork.java") and 'VERSION="15"' in rd("fleet/FleetNetwork.java"), "EO + fleet protocols bumped")
+check('VERSION="8"' in rd("eo/net/EoNetwork.java") and 'VERSION="16"' in rd("fleet/FleetNetwork.java"), "EO + fleet protocols bumped")
 
 # 4. rendering
 check("if(r.meshModel()){SamModels.raw(r.id,-1,null,p,b,light,overlay);return;}" in models, "flight: mesh drawn centred in the flight frame")

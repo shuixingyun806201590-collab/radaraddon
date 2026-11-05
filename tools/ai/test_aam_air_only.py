@@ -314,7 +314,7 @@ def checks(src, table=False):
     pkt = src["pkt"]
     ok('case "WPN" -> 13;' in pkt and 'case 13 -> "WPN";' in pkt and "radar.setSelectedWeapon(Math.round(pkt.scrScanAngle))" in pkt
        and "Float.isFinite(pkt.scrScanAngle)" in pkt, "W SetAirborneMode code 13 WPN both ways + finite check")
-    ok('PROTOCOL_VERSION = "375"' in src["net"] and src["net"].count("registerMessage(") == 251, "W main protocol 375, no new packet (251)")
+    ok('PROTOCOL_VERSION = "376"' in src["net"] and src["net"].count("registerMessage(") == 251, "W main protocol 376 (ART-INT-1 kind 79), no new packet (251)")
     sync = src["sync"]
     ok("AirTargetRule.weaponClass(p != null, p != null && p.aamFamily())" in sync and '"WPN", cls' in sync
        and "RESEND_MS" in sync and sync.count("class ") == 1, "W client sync: real aamFamily, resend, top-level")

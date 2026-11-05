@@ -20,7 +20,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "radaraddon:rim162_essm",
+          "name": "radaraddon:rim7_sea_sparrow",
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -47,7 +47,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "radaraddon:rim162_essm",
+          "name": "radaraddon:rim7_sea_sparrow",
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -74,7 +74,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "radaraddon:rim162_essm",
+          "name": "radaraddon:rim7_sea_sparrow",
           "functions": [
             {
               "function": "minecraft:set_count",
@@ -101,7 +101,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "radaraddon:rim162_essm",
+          "name": "radaraddon:rim7_sea_sparrow",
           "functions": [
             {
               "function": "minecraft:set_count",

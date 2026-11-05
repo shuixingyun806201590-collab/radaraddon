@@ -100,6 +100,13 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   if(launched[cell]!=Long.MIN_VALUE&&level.getGameTime()-launched[cell]<kind().openTicks*2+55)return false;
   if(kind().round==FleetRound.KH38MT && !OpticalWeaponService.canLaunchInfrared(sl,original))return false;
   Projectile arrow=FleetLaunch.create(sl,kind().round);if(arrow==null)return false;
+  if(kind().round.antiMissile()){
+   // ART-INT-1: an interceptor needs an incoming missile: the ECS track (AmPendingThreat) or the nearest valid one in reach.
+   Vec3 at=worldPoint(Vec3.atCenterOf(local),ace,original);
+   Entity threat=at==null?null:com.yourname.radaraddon.antimissile.AmLaunch.lockFor(sl,original,at,arrow);
+   if(threat==null)return false;
+   com.yourname.radaraddon.aps.ApsInterceptorGuidance.tagLock(arrow,threat);
+  }else{
   // Freeze launch intent while its explicit scope is active; never search for a nearby missile.
   if(!kind().round.unguided()&&kind().round!=FleetRound.MK62&&kind().round!=FleetRound.KH38MT&&!kind().round.airDefense()&&!kind().round.antiRadiation())OpticalWeaponService.bindBeforeSpawn(arrow,original);
   // KH38MT has no delayed lid: bind the actual restored spawn object in FleetLaunch, inside this request scope.
@@ -111,6 +118,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
    if(aim!=null){var n=arrow.getPersistentData();n.putBoolean("\u5750\u6807\u6A21\u5F0F",true);n.putDouble("target_x",aim.x);n.putDouble("target_y",aim.y);n.putDouble("target_z",aim.z);}
   }
   if(kind().round.antiRadiation())FleetArmGuidance.prepare(arrow);
+  }
   if(getPersistentData().hasUUID("NavalLoader"))arrow.setOwner(sl.getPlayerByUUID(getPersistentData().getUUID("NavalLoader")));
   if(kind().exactHandoff())SamRadarScope.bind(arrow);
   pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;

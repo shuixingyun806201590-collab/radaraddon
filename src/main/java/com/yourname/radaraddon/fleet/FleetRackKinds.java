@@ -28,6 +28,11 @@ public final class FleetRackKinds {
     public static final byte LD10 = 75;
     public static final byte KH58 = 76;
     public static final byte KH31P = 77;
+    /**
+     * ART-INT-1: medium anti-missile launcher (Sea Sparrow box, FleetRound.SEA_SPARROW). Not a fleet code (79 sits past
+     * UR-77's 78, outside FIRST..LAST): it has no fleet table row; LaserPodRackScan.KIND_ANTI_MISSILE names it.
+     */
+    public static final byte ANTI_MISSILE = 79;
     public static final byte FIRST = HARPOON;
     public static final byte LAST = KH31P;
 

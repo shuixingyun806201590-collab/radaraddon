@@ -2576,5 +2576,9 @@
   "entity.radaraddon.kg110_bomb_compact": "110KG 航弹",
   "item.radaraddon.kg_bomb.stats": "TNT 当量 %s kg · 爆炸威力 %s",
   "item.radaraddon.kg_bomb.load": "右键空航弹挂架或紧凑弹舱挂架装填",
-  "block.radaraddon.sea_sparrow_quad": "海麻雀四联装发射箱"
+  "block.radaraddon.sea_sparrow_quad": "海麻雀四联装发射箱",
+  "item.radaraddon.rim7_sea_sparrow": "中型反导导弹（海麻雀）",
+  "entity.radaraddon.rim7_portableantimissilemissile": "海麻雀",
+  "block.radaraddon.searam": "海拉姆近程反导系统",
+  "block.radaraddon.searam.tooltip": "装便携反导弹（11 发）。由 ECS 反导交战站当反导发射器调用；红石脉冲朝最近的来袭导弹发射一发。"
 }

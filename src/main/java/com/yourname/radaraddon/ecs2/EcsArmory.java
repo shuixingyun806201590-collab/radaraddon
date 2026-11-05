@@ -42,7 +42,7 @@ public final class EcsArmory {
         CACHE.clear();
     }
 
-    /** Stable order: VLS cells, fleet launchers, CIWS, RCWS; at most {@link EcsShooterState#MAX}. */
+    /** Stable order: VLS cells, fleet launchers, anti-missile boxes / SeaRAM, CIWS, RCWS; at most {@link EcsShooterState#MAX}. */
     public static List<EcsShooter> find(ServerLevel level, BlockPos console) {
         List<EcsShooter> out = new ArrayList<>();
         for (ApsCellStatus c : ApsFireControl.findReadyCells(level, console)) {
@@ -53,6 +53,16 @@ public final class EcsArmory {
         for (BlockPos p : cache.fleet()) {
             if (ExistingBlockEntities.get(level, p) instanceof FleetLauncherBlockEntity f && EcsFleetShooter.controllable(f))
                 out.add(new EcsFleetShooter(f));
+        }
+        // ART-INT-1 anti-missile launchers (kind VLS pool): Sea Sparrow boxes placed or on CBC mounts, then SeaRAM turrets.
+        for (BlockPos p : cache.fleet()) {
+            if (ExistingBlockEntities.get(level, p) instanceof FleetLauncherBlockEntity f && EcsAmFleetShooter.controllable(f))
+                out.add(new EcsAmFleetShooter(f, null, p, p));
+        }
+        EcsAmMounts.collect(level, console, out, MAX_EACH);
+        for (BlockPos p : cache.ram()) {
+            if (ExistingBlockEntities.get(level, p) instanceof com.yourname.radaraddon.antimissile.SeaRamBlockEntity r
+                    && EcsSeaRamShooter.controllable(r)) out.add(new EcsSeaRamShooter(r));
         }
         for (CiwsBlockEntity g : CiwsGunControl.guns(level, console)) out.add(new EcsCiwsShooter(g));
         for (BlockPos p : cache.rcws()) {
@@ -67,7 +77,7 @@ public final class EcsArmory {
         long now = System.currentTimeMillis();
         EcsArmoryCache hit = CACHE.get(k);
         if (hit != null && now - hit.atMs() < CACHE_TTL_MS) return hit;
-        List<BlockPos> fleet = new ArrayList<>(), rcws = new ArrayList<>();
+        List<BlockPos> fleet = new ArrayList<>(), rcws = new ArrayList<>(), ram = new ArrayList<>();
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, console);
         long shipId = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
         int pcx = console.getX() >> 4, pcz = console.getZ() >> 4;
@@ -78,7 +88,8 @@ public final class EcsArmory {
                 if (chunk == null) continue;
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     boolean f = be instanceof FleetLauncherBlockEntity, r = be instanceof RcwsStationBlockEntity;
-                    if (!f && !r) continue;
+                    boolean a = be instanceof com.yourname.radaraddon.antimissile.SeaRamBlockEntity;
+                    if (!f && !r && !a) continue;
                     BlockPos bp = be.getBlockPos();
                     if (shipId != 0) {
                         Object s2 = VS2ReflectionHelper.getShipManagingPos(level, bp);
@@ -88,10 +99,12 @@ public final class EcsArmory {
                     }
                     if (f && fleet.size() < MAX_EACH) fleet.add(bp.immutable());
                     if (r && rcws.size() < MAX_EACH) rcws.add(bp.immutable());
+                    if (a && ram.size() < MAX_EACH) ram.add(bp.immutable());
                 }
             }
         }
-        EcsArmoryCache fresh = new EcsArmoryCache(Collections.unmodifiableList(fleet), Collections.unmodifiableList(rcws), now);
+        EcsArmoryCache fresh = new EcsArmoryCache(Collections.unmodifiableList(fleet), Collections.unmodifiableList(rcws),
+                Collections.unmodifiableList(ram), now);
         CACHE.put(k, fresh);
         if (CACHE.size() > 128) CACHE.keySet().stream().limit(32).toList().forEach(CACHE::remove);
         return fresh;

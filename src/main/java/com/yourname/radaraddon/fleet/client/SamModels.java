@@ -47,6 +47,12 @@ public final class SamModels {
   var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
   for(SamNode node:model)node.draw(p,out,light,overlay,mask,ages,icon);
  }
+ /** Same mesh drawn again with a full-bright emissive texture (as CiwsBlockEntityRenderer's glow pass): ART-INT-1 SeaRAM. */
+ public static void rawGlow(String id,ResourceLocation glow,int mask,float[] ages,PoseStack p,MultiBufferSource b,int light,int overlay){
+  List<SamNode> model=MODELS.get(id);if(model==null)return; // drawn once by raw() first, which loads it
+  var out=b.getBuffer(RenderType.eyes(glow));
+  for(SamNode node:model)node.draw(p,out,light,overlay,mask,ages,icon);
+ }
  public static void launcher(FleetLauncherKind kind,int mask,float[] ages,PoseStack p,MultiBufferSource b,int light,int overlay){
   p.pushPose();p.translate(.5,0,.5);p.mulPose(Axis.YP.rotationDegrees(180));raw(kind.id,mask,ages,p,b,light,overlay);p.popPose();
  }

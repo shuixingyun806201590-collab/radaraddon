@@ -38,11 +38,11 @@ public enum FleetLauncherKind {
  VIKHR_APU6("vikhr_apu6",FleetRound.VIKHR,6,0),
  O25("o25_launcher",FleetRound.S25O,1,0),
  /**
-  * ART-INT-1 (art/sea-sparrow-quad-20261105): RIM-7 four-cell box, no base; fires the existing ESSM round (the mod's
-  * medium ship-to-air missile, FCR kind 65) with ESSM's numbers and the MK41 cell's 24-tick lid delay. Horizontal, along
-  * the facing; CBC-mountable like every fleet launcher (MountedRackContraption / ContraptionRackAccess).
+  * ART-INT-1 (art/sea-sparrow-quad-20261105): RIM-7 four-cell box, no base. User 11-05: Sea Sparrow is a medium
+  * anti-missile, so it fires FleetRound.SEA_SPARROW (APS interceptor, rack kind 79), lid delay 24 as the MK41 cell.
+  * Horizontal, along the facing; CBC-mountable like every fleet launcher (MountedRackContraption / ContraptionRackAccess).
   */
- SEA_SPARROW_QUAD("sea_sparrow_quad",FleetRound.ESSM,4,24);
+ SEA_SPARROW_QUAD("sea_sparrow_quad",FleetRound.SEA_SPARROW,4,24);
  public final String id; public final FleetRound round; public final int cells,openTicks;
  FleetLauncherKind(String id,FleetRound r,int cells,int open){this.id=id;round=r;this.cells=cells;openTicks=open;}
  public boolean sam(){return round.sam();}

@@ -1,12 +1,12 @@
 """ART-INT-1 batch 3 offline checks: RIM-7 quad box as FleetLauncherKind.SEA_SPARROW_QUAD (no Minecraft).
 
-1. Kind appended last (ordinals of saved/synced kinds unchanged), round = existing ESSM, 4 cells, not a standard rack
-   (ordinaryRack(ESSM) must stay null: a bread rack loaded with ESSM must not turn into this box), not vertical.
+1. Kind appended last (ordinals of saved/synced kinds unchanged), round = SEA_SPARROW (anti-missile, batch 4), 4 cells, not a standard rack
+   (ordinaryRack must stay null: a bread rack loaded with the round must not turn into this box), not vertical.
 2. Footprint holds every drawn vertex for all four facings (FleetFootprint.rotate), box drawn in the launcher frame.
 3. FleetLaunchGeometry tips = the nose of each drawn round (missile_i), so the spawned ESSM leaves from the drawn tube.
 4. Lids: hinge at the outer edge, opening away from the box centre (outward, as the art), cell = missile cell.
 5. Hooks: FleetModels draws the mesh with hatch*20 ages; item renderer sizes; resources (blockstate, models, loot 1+4
-   ammo pools of rim162_essm, recipe, lang); texture is the art PNG unchanged.
+   ammo pools of rim7_sea_sparrow, recipe, lang); texture is the art PNG unchanged.
 Mutants must each be caught.
 """
 from pathlib import Path
@@ -41,7 +41,7 @@ def run(src, mesh):
     k = src['kind']
     entries = re.findall(r'^ ([A-Z0-9_]+)\("', k, re.M)
     check(entries[-1] == 'SEA_SPARROW_QUAD' and entries[-2] == 'O25', 'kind appended last: %s' % entries[-3:])
-    check(re.search(r'SEA_SPARROW_QUAD\("sea_sparrow_quad",FleetRound\.ESSM,4,24\);', k), 'ESSM round, 4 cells, ESSM cell delay 24')
+    check(re.search(r'SEA_SPARROW_QUAD\("sea_sparrow_quad",FleetRound\.SEA_SPARROW,4,24\);', k), 'own anti-missile round, 4 cells, MK41 cell delay 24')
     std = re.search(r'public boolean standardRack\(\)\{return (.*?);\}', k).group(1)
     check('SEA_SPARROW' not in std and 'round.newRackRound()||round.meshModel()' in std, 'not a standard rack')
     vert = re.search(r'public boolean vertical\(\)\{return (.*?);\}', k).group(1)
@@ -115,7 +115,7 @@ def run(src, mesh):
     check(len(loot['pools']) == 5, 'loot pools 1 + 4')
     for n in range(1, 5):
         pool = [p for p in loot['pools'][1:] if p['conditions'][0]['properties']['ammo'] == str(n)]
-        check(len(pool) == 1 and pool[0]['entries'][0]['name'] == 'radaraddon:rim162_essm' and pool[0]['entries'][0]['functions'][0]['count'] == n, 'loot ammo %d' % n)
+        check(len(pool) == 1 and pool[0]['entries'][0]['name'] == 'radaraddon:rim7_sea_sparrow' and pool[0]['entries'][0]['functions'][0]['count'] == n, 'loot ammo %d' % n)
     for lang in ('en_us', 'zh_cn'):
         check('block.radaraddon.sea_sparrow_quad' in json.loads((A / f'lang/{lang}.json').read_text(encoding='utf-8')), lang)
     art = ROOT / 'docs/ai/assets/sea_sparrow_quad_20261105/sea_sparrow.png'
@@ -130,7 +130,7 @@ def main():
     mesh = json.loads((A / 'sam_models/sea_sparrow_quad.json').read_text(encoding='utf-8'))
     run(real, mesh)
     mutants = [
-        ('kind', 'SEA_SPARROW_QUAD("sea_sparrow_quad",FleetRound.ESSM,4,24);', 'SEA_SPARROW_QUAD("sea_sparrow_quad",FleetRound.SM6,4,24);'),
+        ('kind', 'SEA_SPARROW_QUAD("sea_sparrow_quad",FleetRound.SEA_SPARROW,4,24);', 'SEA_SPARROW_QUAD("sea_sparrow_quad",FleetRound.ESSM,4,24);'),
         ('kind', 'public boolean standardRack(){return round.newRackRound()', 'public boolean standardRack(){return this==SEA_SPARROW_QUAD||round.newRackRound()'),
         ('foot', 'new FleetFootprint(0,0,-3,1,1,0)', 'new FleetFootprint(-1,0,-3,0,1,0)'),
         ('foot', 'new FleetFootprint(0,0,-3,1,1,0)', 'new FleetFootprint(0,0,0,1,1,3)'),

@@ -88,8 +88,17 @@ public final class EcsLiveWorld implements EcsWorld {
 
     @Override public int fire(EcsPlanItem item, EcsTrackView track, EcsShooterState shooter) {
         if (item.kind() == EcsShooterKind.VLS) {
+            // The bread VLS shooter already picks the best ready cell: ask it once, as before. ART-INT-1 anti-missile
+            // launchers (Sea Sparrow box, SeaRAM) answer only when it cannot fire, in armory order.
+            boolean vlsAsked = false;
             for (EcsShooter s : armory) {
-                if (s.kind() == EcsShooterKind.VLS) return s.fire(level, console, track, excludedVls);
+                if (s.kind() != EcsShooterKind.VLS) continue;
+                if (s instanceof EcsVlsShooter) {
+                    if (vlsAsked) continue;
+                    vlsAsked = true;
+                }
+                int res = s.fire(level, console, track, excludedVls);
+                if (res >= 0) return res;
             }
             return -1;
         }

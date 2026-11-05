@@ -71,8 +71,8 @@ stub("com.yourname.radaraddon.block.entity.CiwsBlockEntity", '''public class Ciw
 stub("com.yourname.radaraddon.block.entity.RadarAntennaBlockEntity", '''public class RadarAntennaBlockEntity {public enum Drive{SPIN,SECTOR,STARE,IDLE}
  public boolean hasFeed(){return true;}public boolean isExclusive(){return false;}public boolean isOwner(net.minecraft.core.BlockPos p){return false;}public Drive driveMode(){return Drive.SPIN;}public double detectRange(){return 1800;}public String effectiveCallsign(){return "SEA-1";}}''')
 stub("com.yourname.radaraddon.block.entity.MissileWarningBlockEntity", "public class MissileWarningBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {public MissileWarningBlockEntity(){super(null,null);}public void ecs2Command(net.minecraft.server.level.ServerPlayer p,com.yourname.radaraddon.ecs2.Ecs2CommandPacket c){}}")
-stub("com.yourname.radaraddon.fleet.FleetRound", '''public enum FleetRound {HARPOON,ESSM,SM6,AIM54,PAC2;
- public boolean airDefense(){return this!=HARPOON;}public boolean airToAir(){return this==AIM54;}public byte rackKind(){return (byte)(60+ordinal());}
+stub("com.yourname.radaraddon.fleet.FleetRound", '''public enum FleetRound {HARPOON,ESSM,SM6,AIM54,PAC2,SEA_SPARROW;
+ public boolean airDefense(){return this!=HARPOON&&this!=SEA_SPARROW;}public boolean antiMissile(){return this==SEA_SPARROW;}public boolean airToAir(){return this==AIM54;}public byte rackKind(){return (byte)(60+ordinal());}
  public static FleetRound of(net.minecraft.world.entity.Entity e){return null;}}''')
 stub("com.yourname.radaraddon.fleet.FleetLauncherKind", "public enum FleetLauncherKind {SM6_TUBE(FleetRound.SM6,30);public final FleetRound round;public final int openTicks;FleetLauncherKind(FleetRound r,int o){round=r;openTicks=o;}}")
 stub("com.yourname.radaraddon.fleet.FleetLauncherBlockEntity", '''public class FleetLauncherBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {public boolean structured=true;public int requests;
@@ -93,7 +93,18 @@ stub("com.yourname.radaraddon.vs2.VsShipCache", '''public class VsShipCache {pub
  static CachedShip ship(){return new CachedShip(42,new net.minecraft.world.phys.Vec3(0,120,600),new net.minecraft.world.phys.Vec3(0,0,-60),4,2,4,1);}
  public static java.util.List<CachedShip> queryAround(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 o,double r,double minY){return java.util.List.of(ship(),new CachedShip(7,new net.minecraft.world.phys.Vec3(0,64,100),net.minecraft.world.phys.Vec3.ZERO,20,10,30,1));}
  public static net.minecraft.world.phys.Vec3 getBlockWorldPos(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return net.minecraft.world.phys.Vec3.atCenterOf(p);} }''')
-stub("com.yourname.radaraddon.vs2.VS2ReflectionHelper", "public class VS2ReflectionHelper {public static Object getShipManagingPos(Object l,net.minecraft.core.BlockPos p){return null;}public static long getShipId(Object s){return 0;}}")
+stub("com.yourname.radaraddon.vs2.VS2ReflectionHelper", "public class VS2ReflectionHelper {public static Object getShipManagingPos(Object l,net.minecraft.core.BlockPos p){return null;}public static long getShipId(Object s){return 0;}"
+     "public static <T extends net.minecraft.world.entity.Entity> java.util.List<T> getEntitiesOfClassSafe(net.minecraft.world.level.Level l,Class<T> c,net.minecraft.world.phys.AABB b,java.util.function.Predicate<? super T> p){return new java.util.ArrayList<>();}}")
+# ART-INT-1 anti-missile adapters (EcsAmFleetShooter / EcsSeaRamShooter / EcsAmMounts): signatures from antimissile/*, Create, bread/cannon.
+stub("net.minecraft.world.phys.AABB", "public class AABB {public AABB(net.minecraft.core.BlockPos p){}public AABB(net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b){}public AABB inflate(double d){return this;}}")
+stub("com.simibubi.create.content.contraptions.Contraption", "public class Contraption {public net.minecraft.core.BlockPos anchor;public final java.util.Map<net.minecraft.core.BlockPos,net.minecraft.world.level.block.entity.BlockEntity> presentBlockEntities=new java.util.HashMap<>();}")
+stub("com.simibubi.create.content.contraptions.AbstractContraptionEntity", "public class AbstractContraptionEntity extends net.minecraft.world.entity.Entity {public com.simibubi.create.content.contraptions.Contraption getContraption(){return null;}}")
+stub("com.yourname.radaraddon.bread.cannon.MountedRackContraption", "public class MountedRackContraption extends com.simibubi.create.content.contraptions.Contraption {}")
+stub("com.yourname.radaraddon.antimissile.AmPendingThreat", "public final class AmPendingThreat {public static net.minecraft.world.entity.Entity t;public static void begin(net.minecraft.world.entity.Entity e){t=e;}public static void end(){t=null;}}")
+stub("com.yourname.radaraddon.antimissile.SeaSparrowPortableantimissileEntity", "public class SeaSparrowPortableantimissileEntity {public static final double RANGE_SCALE=2.0;}")
+stub("com.yourname.radaraddon.antimissile.SeaRamBlockEntity", '''public class SeaRamBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity {public int shots;
+ public SeaRamBlockEntity(net.minecraft.core.BlockPos p,net.minecraft.world.level.Level l){super(p,l);}public int ammo(){return 11;}public int cooldown(){return 0;}public float yaw(){return 180f;}
+ public net.minecraft.world.entity.Entity fireAt(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity t){shots++;var e=new net.minecraft.world.entity.Entity();e.id=77;return e;} }''')
 stub("com.yourname.radaraddon.world.ExistingBlockEntities", "public class ExistingBlockEntities {public static net.minecraft.world.level.block.entity.BlockEntity get(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.bes.get(p);}public static net.minecraft.world.level.block.entity.BlockEntity sensorFor(net.minecraft.server.level.ServerPlayer p,net.minecraft.core.BlockPos b){return null;}}")
 stub("com.yourname.radaraddon.radar.ScanContext", '''public class ScanContext {public net.minecraft.world.phys.Vec3 origin=new net.minecraft.world.phys.Vec3(0,70,0);public double maxRange=2000;
  public boolean inSector(net.minecraft.world.phys.Vec3 p){return true;}public static long ownShipId(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){return 0;}}''')
@@ -109,6 +120,7 @@ stub("com.yourname.radaraddon.network.NetworkGuards", "public class NetworkGuard
 stub("com.yourname.radaraddon.network.SafeClientDispatch", "public class SafeClientDispatch {public static void run(String h,String m,Class<?> c,Object o){}}")
 
 REAL_ECS2 = ["EcsThreatProbes", "EcsShooter", "EcsVlsShooter", "EcsFleetShooter", "EcsCiwsShooter", "EcsRcwsShooter",
+             "EcsAmFleetShooter", "EcsSeaRamShooter", "EcsAmMounts",
              "EcsArmory", "EcsArmoryCache", "EcsLiveWorld", "EcsAirContacts", "EcsAntennaScan", "Ecs2Network",
              "Ecs2CommandPacket", "Ecs2FramePacket", "Ecs2HudPacket"]
 
@@ -145,6 +157,11 @@ public class BoundarySmoke {
   var cmd=new net.minecraft.network.FriendlyByteBuf();Ecs2CommandPacket.encode(Ecs2CommandPacket.target(console,Ecs2CommandPacket.CONFIRM,new UUID(3,4),0),cmd);
   var c2=Ecs2CommandPacket.decode(new net.minecraft.network.FriendlyByteBuf(cmd.bytes()));req(c2.op==Ecs2CommandPacket.CONFIRM&&c2.target.equals(new UUID(3,4)),"command codec");
   req(EcsThreatProbes.classify(new net.minecraft.world.entity.Entity(),false).cls()==EcsThreatClass.AIR_TO_GROUND,"probe reads the registry path");
+  // ART-INT-1: a SeaRAM turret joins the armory as an anti-missile (VLS-kind) shooter after the fleet SAM, before the CIWS.
+  var ram=new com.yourname.radaraddon.antimissile.SeaRamBlockEntity(new BlockPos(6,64,6),l);l.bes.put(ram.getBlockPos(),ram);
+  EcsArmory.clearAll();var w2=new EcsLiveWorld(l,console,false);var s2=w2.shooters(Set.of());
+  req(s2.size()==5&&s2.get(2).kind()==EcsShooterKind.VLS&&"RAM".equals(s2.get(2).label())&&s2.get(3).kind()==EcsShooterKind.CIWS,"SeaRAM listed as anti-missile ("+s2.size()+")");
+  req(w2.fire(new EcsPlanItem(msl.id(),EcsShooterKind.VLS,-1,1,msl.cls(),EcsLogCode.AUTO_FIRE),msl,null)==55&&ram.shots==0,"the bread VLS still answers first");
   System.out.println("PASS ECS-2 boundary "+n+" (adapters compiled against signature stubs; not a Minecraft compile)");
  }
 }
