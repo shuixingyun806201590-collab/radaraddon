@@ -279,6 +279,7 @@ public final class CityPlanner {
         else if (!p.mut(CityParams.MUT_NO_WATERFRONT)) waterfronts(hw, quays, far);
         station();                                               // CITY-17: before the landmarks and houses take the frontage
         airport();                                               // CITY-21
+        flak(hw);                                                // CITY-25: the capital's anti-aircraft positions, before the lots
         placeSpecial(1, hw);                                     // CITY-9: a tower mill and a water tower, before the houses take the frontage
         placeSpecial(2, hw);
         if (!p.mut(CityParams.MUT_NO_IDENTITY)) identityWorks(hw);   // CITY-11: what this kind of town has and shows from afar
@@ -1247,6 +1248,87 @@ public final class CityPlanner {
             }
         }
         return out;
+    }
+
+    /** CITY-25: the capital's anti-aircraft positions: how many of each kind, how far apart at least, how far from the square. */
+    static final int FLAK_HEAVY = 6, FLAK_LIGHT = 10, FLAK_APART_HEAVY = 45, FLAK_APART = 28, FLAK_SQUARE = 25;
+    /** CITY-25: the ground kept clear round a position (a street tree's crown spreads 2-3 over its trunk). */
+    static final double FLAK_APRON = 4.5;
+
+    /**
+     * CITY-25 (user 11-05 "城内街道还需要一部分的防空建筑 比如说防空炮阵地 使用cbc的大炮装饰 还要加上沙袋掩体之类的"): anti-aircraft
+     * positions (CityFlak) beside the capital's streets, once every street is laid and before the lots take the frontage: a round pit
+     * just beyond a pavement, its opening toward it, on the street's level (earth cut or filled up to three under it), its ground
+     * free; spread over the town - each kind picked farthest from those already placed - FLAK_HEAVY heavy guns FLAK_APART_HEAVY
+     * apart, then FLAK_LIGHT light ones FLAK_APART from any; none within FLAK_SQUARE of the square.
+     */
+    private void flak(int hw) {
+        if (!p.capital || p.mut(CityParams.MUT_NO_FLAK)) return;
+        int placed = 0;
+        for (int kind = CityFlak.HEAVY; kind <= CityFlak.LIGHT; kind++) {
+            double r = CityFlak.RADIUS[kind], off = hw + p.pavement + 0.5 + r;
+            List<double[]> cand = new ArrayList<>();                 // {x, z, level, toward x, toward z}
+            Set<Long> seen = new HashSet<>();
+            for (CityPlan.Street st : plan.streets)
+                for (int i = 6; i < st.n() - 6; i += 3)
+                    for (int sd = -1; sd <= 1; sd += 2) {
+                        double nx = -st.dz[i] * sd, nz = st.dx[i] * sd;
+                        int x0 = (int) Math.round(st.x[i] + nx * off), z0 = (int) Math.round(st.z[i] + nz * off);
+                        if (!seen.add(CityPlan.cell(x0, z0))) continue;
+                        Integer lev = plan.street.get(CityPlan.cell((int) Math.round(st.x[i] + nx * (hw + p.pavement)), (int) Math.round(st.z[i] + nz * (hw + p.pavement))));
+                        if (lev == null) continue;
+                        if (sqR > 0 && Math.hypot(x0 - sqX, z0 - sqZ) < sqR + FLAK_SQUARE) continue;
+                        if (flakGround(x0, z0, r, lev)) cand.add(new double[]{x0, z0, lev, -nx, -nz});
+                    }
+            int want = kind == CityFlak.HEAVY ? FLAK_HEAVY : FLAK_LIGHT, apart = kind == CityFlak.HEAVY ? FLAK_APART_HEAVY : FLAK_APART;
+            for (int k = 0; k < want; k++) {
+                double[] best = null;
+                double bestD = -1;
+                for (double[] c : cand) {
+                    double d = Double.MAX_VALUE;
+                    for (int[] f : plan.flak) d = Math.min(d, Math.hypot(c[0] - f[1], c[1] - f[2]));
+                    if (plan.flak.isEmpty()) d = -Math.hypot(c[0] - cx, c[1] - cz);   // the first: nearest the centre
+                    if (d < apart && !plan.flak.isEmpty() || !flakGround((int) c[0], (int) c[1], r, (int) c[2])) continue;
+                    if (d > bestD || best == null) { bestD = d; best = c; }
+                }
+                if (best == null) break;
+                int x0 = (int) best[0], z0 = (int) best[1], lev = (int) best[2];
+                int n = (int) Math.ceil(r);
+                for (int x = x0 - n; x <= x0 + n; x++)
+                    for (int z = z0 - n; z <= z0 + n; z++) {
+                        if (Math.hypot(x - x0, z - z0) > r) continue;
+                        long c = CityPlan.cell(x, z);
+                        int ground = g(x, z);
+                        for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:dirt");
+                        for (int y = lev + 1; y <= Math.max(ground, lev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
+                        h.put(c, lev); fixed.put(c, lev); taken.add(c); lots.add(c);
+                    }
+                for (int x = x0 - n - 5; x <= x0 + n + 5; x++)                 // an apron kept clear round it (no street trees or furniture, no garden)
+                    for (int z = z0 - n - 5; z <= z0 + n + 5; z++) {
+                        double d = Math.hypot(x - x0, z - z0);
+                        long c = CityPlan.cell(x, z);
+                        if (d > r && d <= r + FLAK_APRON && !plan.street.containsKey(c) && !lots.contains(c)) taken.add(c);
+                    }
+                int[] top = CityFlak.build(kind, plan, x0, z0, lev, best[3], best[4]);
+                plan.flak.add(new int[]{kind, x0, z0, lev, top[1]});
+                placed++;
+            }
+        }
+        plan.log.add("flak: " + plan.flak.stream().filter(f -> f[0] == CityFlak.HEAVY).count() + " heavy, " + plan.flak.stream().filter(f -> f[0] == CityFlak.LIGHT).count() + " light");
+    }
+
+    /** CITY-25: a pit of radius r at x0, z0 fits on level lev: dry, inside, free of streets, lots and set-aside ground, three of the level. */
+    private boolean flakGround(int x0, int z0, double r, int lev) {
+        int n = (int) Math.ceil(r) + 1;
+        for (int x = x0 - n; x <= x0 + n; x++)
+            for (int z = z0 - n; z <= z0 + n; z++) {
+                double d = Math.hypot(x - x0, z - z0);
+                long c = CityPlan.cell(x, z);
+                if (d > r + 1) continue;
+                if (d > r) { if (lots.contains(c)) return false; continue; }   // a step clear of any lot
+                if (!inside(x, z) || wet(x, z) || taken.contains(c) || lots.contains(c) || plan.street.containsKey(c) || Math.abs(g(x, z) - lev) > 3) return false;
+            }
+        return true;
     }
 
     private void plaza(double px, double pz, int lev) {

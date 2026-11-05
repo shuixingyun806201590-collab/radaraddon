@@ -68,7 +68,10 @@ public final class CityParams {
             MUT_NO_BANKS = 28,
             /** CITY-24 (user 11-05 "首都带一个中央广场 一个地标 类似于巴黎一样 或者柏林"): the capital with the plain square - no round square,
              *  no landmark, no avenues, the main street grown as in any town. */
-            MUT_NO_ETOILE = 29;
+            MUT_NO_ETOILE = 29,
+            /** CITY-25 (user 11-05 "城内街道还需要一部分的防空建筑 比如说防空炮阵地 使用cbc的大炮装饰 还要加上沙袋掩体之类的"): the capital
+             *  without its anti-aircraft positions. */
+            MUT_NO_FLAK = 30;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */

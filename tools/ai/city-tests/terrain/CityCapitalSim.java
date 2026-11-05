@@ -202,6 +202,7 @@ public class CityCapitalSim {
             int before = CityChecks.failed;
             CityAirportChecks.gates(here, p, plan);
             CitySquareChecks.gates(here, p, plan);                   // CITY-24
+            CityFlakChecks.gates(here, p, plan);                     // CITY-25
             CityTerraformBench.check(CityChecks.failed == before, kind + ": the airport gates of the city checks");
             String banks = CityTerraformBench.summary(plan);
             String stage = pick[7] == 1 ? (pick[6] == 1 ? "made near" : "made in a zone") : pick[6] == 1 ? "near" : "zone";
