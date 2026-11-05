@@ -38,7 +38,8 @@ import java.util.WeakHashMap;
 public final class CraneCableRenderer {
 
 	static final ResourceLocation CABLE = new ResourceLocation("radaraddon", "textures/block/crane_cable.png");
-	private static final ResourceLocation DRUM = new ResourceLocation("radaraddon", "textures/block/telescopic_boom_drum.png");
+	/** Package-visible for the flat crane's sheave cables (RIG-7, CraneRigRenderer). */
+	static final ResourceLocation DRUM = new ResourceLocation("radaraddon", "textures/block/telescopic_boom_drum.png");
 	/** Sheave positions per structure (local), found once: a structure's blocks do not change while it is assembled. */
 	private static final Map<Contraption, List<BlockPos>> SHEAVES = Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -243,7 +244,8 @@ public final class CraneCableRenderer {
 	 * turret hook levels and (RIG-5) the flat crane's hook parts (CraneRigRenderer).
 	 */
 	static void slingRopes(net.minecraft.world.level.Level level, BlockPos cranePos, net.minecraft.nbt.CompoundTag mine, Vec3 eye,
-			String key, float pt, VertexConsumer vc, Matrix4f m, Vec3 origin) {
+			String key, float pt, VertexConsumer vc, Matrix4f m, Vec3 origin, boolean collide,
+			@org.jetbrains.annotations.Nullable org.joml.Matrix3f nm) {
 		Object crane = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, cranePos);
 		Vec3 g = new Vec3(0, -1, 0);
 		if (crane != null) {
@@ -257,7 +259,8 @@ public final class CraneCableRenderer {
 			Vec3 w = craft == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(craft, leg.attach, true);
 			Vec3 end = toFrame(crane, w);
 			if (end != null) {
-				drawSling(key + "#" + i, eye, end, g, leg.length, true, level, vc, m, origin);
+				drawSling(key + "#" + i, eye, end, g, leg.length, true, level, vc, m, origin, collide ? crane : null,
+						collide ? craft : null, nm);
 			}
 		}
 		net.minecraft.nbt.ListTag holders = mine.getList("Holders", net.minecraft.nbt.Tag.TAG_COMPOUND);
@@ -272,10 +275,17 @@ public final class CraneCableRenderer {
 			Vec3 end = toFrame(crane, hand);
 			if (end != null) {
 				// a held rope is paid out a little longer than the gap: it hangs between hook and hand
-				drawSling(key + "#h" + h.getUUID("P"), eye, end, g, eye.distanceTo(end) * 1.08 + 0.4, false, level, vc, m, origin);
+				drawSling(key + "#h" + h.getUUID("P"), eye, end, g, eye.distanceTo(end) * 1.08 + 0.4, false, level, vc, m, origin,
+						null, null, nm);
 			}
 		}
 		pruneSims();
+	}
+
+	/** The shared slings as before RIG-7 (the turret's hook levels): no collision with the craft, normals as they were. */
+	static void slingRopes(net.minecraft.world.level.Level level, BlockPos cranePos, net.minecraft.nbt.CompoundTag mine, Vec3 eye,
+			String key, float pt, VertexConsumer vc, Matrix4f m, Vec3 origin) {
+		slingRopes(level, cranePos, mine, eye, key, pt, vc, m, origin, false, null);
 	}
 
 	@org.jetbrains.annotations.Nullable
@@ -286,19 +296,62 @@ public final class CraneCableRenderer {
 		return crane == null ? world : com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(crane, world, true);
 	}
 
+	/**
+	 * {@code craft} (RIG-7, the flat crane only; null for the turret): the craft this sling holds - after the step, the
+	 * rope's nodes in its blocks are pushed out along its up (visual only, the server's rope does not change); the
+	 * nodes are in the crane's frame ({@code crane}: its ship, or null on the ground). {@code nm}: the pose's normal
+	 * matrix (null: the old normals).
+	 */
 	private static void drawSling(String key, Vec3 a, Vec3 b, Vec3 g, double length, boolean hooked,
-			net.minecraft.world.level.Level level, VertexConsumer vc, Matrix4f m, Vec3 origin) {
+			net.minecraft.world.level.Level level, VertexConsumer vc, Matrix4f m, Vec3 origin,
+			@org.jetbrains.annotations.Nullable Object crane, @org.jetbrains.annotations.Nullable Object craft,
+			@org.jetbrains.annotations.Nullable org.joml.Matrix3f nm) {
 		CraneRopeSim sim = SIMS.computeIfAbsent(key, k -> new CraneRopeSim(SLING_NODES));
 		long now = System.nanoTime();
 		long[] seen = SIM_SEEN.computeIfAbsent(key, k -> new long[] {now});
 		double dt = (now - seen[0]) / 1.0e9;
 		seen[0] = now;
 		sim.step(a.x, a.y, a.z, b.x, b.y, b.z, g.x, g.y, g.z, length, dt, SLING_ITERATIONS);
+		if (craft != null) {
+			pushOut(sim, level, crane, craft);
+		}
 		for (int i = 0; i < sim.nodes() - 1; i++) {
 			Vec3 p0 = new Vec3(sim.x(i), sim.y(i), sim.z(i));
 			Vec3 p1 = new Vec3(sim.x(i + 1), sim.y(i + 1), sim.z(i + 1));
-			cable(vc, m, level, p0, p1, origin, hooked && i == sim.nodes() - 2 ? SOCKET_B : 0);
+			int sock = hooked && i == sim.nodes() - 2 ? SOCKET_B : 0;
+			if (nm != null) {
+				CraneRigDraw.cable(vc, m, nm, level, p0, p1, origin, sock);
+			} else {
+				cable(vc, m, level, p0, p1, origin, sock);
+			}
 		}
+	}
+
+	/**
+	 * RIG-7 (user 11-05: slings through the lifted craft): rope nodes in the craft's blocks go up out of them along the
+	 * craft's own up, cell by cell (CraneRopeSim.raise in the craft's block grid), the same render transforms as the
+	 * sling's ends (crane frame -> world -> craft).
+	 */
+	private static void pushOut(CraneRopeSim sim, net.minecraft.world.level.Level level, @org.jetbrains.annotations.Nullable Object crane,
+			Object craft) {
+		Vec3 up = com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(craft, new Vec3(0, 1, 0), true);
+		if (up != null && crane != null) {
+			up = com.yourname.radaraddon.vs2.VsPhysics.directionToLocal(crane, up, true);
+		}
+		if (up == null || up.lengthSqr() < 1.0E-6) {
+			return;
+		}
+		Vec3 u = up.normalize();
+		com.yourname.radaraddon.crane.CraneCellTest solid = (x, y, z) -> {
+			BlockPos p = new BlockPos(x, y, z);
+			net.minecraft.world.level.block.state.BlockState st = level.getBlockState(p);
+			return !st.isAir() && !st.getCollisionShape(level, p).isEmpty();
+		};
+		sim.collide((x, y, z) -> {
+			Vec3 w = crane == null ? new Vec3(x, y, z) : com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(crane, new Vec3(x, y, z), true);
+			Vec3 l = w == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToLocal(craft, w, true);
+			return l == null ? 0.0 : CraneRopeSim.raise(l.x, l.y, l.z, solid);
+		}, u.x, u.y, u.z);
 	}
 
 	private static void pruneSims() {

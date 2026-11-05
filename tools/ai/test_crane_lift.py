@@ -180,9 +180,13 @@ def run(src):
         pkg = t / "com/yourname/radaraddon/crane"
         pkg.mkdir(parents=True)
         (pkg / "CraneRopeSim.java").write_text(src, encoding="utf-8")
+        # RIG-7: CraneRopeSim.collide / raise use two small interfaces of the same package (compiled alongside)
+        deps = [pkg / n for n in ("CraneRopePush.java", "CraneCellTest.java")]
+        for d in deps:
+            d.write_text((J / "crane" / d.name).read_text(encoding="utf-8"), encoding="utf-8")
         (t / "RopeHarness.java").write_text(HARNESS, encoding="utf-8")
-        r = subprocess.run([javac, "-d", str(t / "out"), str(pkg / "CraneRopeSim.java"), str(t / "RopeHarness.java")],
-                           capture_output=True, text=True)
+        r = subprocess.run([javac, "-d", str(t / "out"), str(pkg / "CraneRopeSim.java")] + [str(d) for d in deps]
+                           + [str(t / "RopeHarness.java")], capture_output=True, text=True)
         if r.returncode != 0:
             return "compile:" + r.stderr[-300:]
         return subprocess.run([java, "-cp", str(t / "out"), "RopeHarness"], capture_output=True, text=True, timeout=120).stdout

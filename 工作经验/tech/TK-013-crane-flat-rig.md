@@ -1,9 +1,9 @@
 # TK-013 扁平吊机（吊机回转座 + 部件实体，PL-013 方案 A）
 
-- 状态：RIG-0～6 代码已推 `feat/crane-rig`，编译 / 实机待验｜首次：2026-11-04｜取代：TK-005 里的吊机段（旧 `ordinance_tel` 嵌套吊机仍可用，不再扩展）
+- 状态：RIG-0～7 代码已推 `feat/crane-rig`，编译 / 实机待验｜首次：2026-11-04｜取代：TK-005 里的吊机段（旧 `ordinance_tel` 嵌套吊机仍可用，不再扩展）
 - 关键词：吊机回转座 crane_base 扁平吊机 四面传动轴 红石组装 CranePartEntity CraneRigLayout CraneRigKinematics CraneRigServo CraneRigDrive CraneRigProbe CraneRigLift 堵转 stall 吊索 LIFT
 - 牵涉模块：`crane/rig/*`、`client/CraneRigRenderer`、`client/CranePartRenderer`、`crane/CraneDriveBlockEntity`、`crane/CraneRopeOps`、`client/CraneCableRenderer`
-- 相关：[PL-013](../../docs/ai/plans/PL-013-crane-flat-rig-20261104.md)；任务卡 [RIG-0](../../docs/ai/tasks/2026-11-04-rig0-part-entity.md)、[RIG-1](../../docs/ai/tasks/2026-11-04-rig1-assembly.md)、[RIG-2](../../docs/ai/tasks/2026-11-04-rig2-joints.md)、[RIG-3](../../docs/ai/tasks/2026-11-04-rig3-kinetic.md)、[RIG-4](../../docs/ai/tasks/2026-11-04-rig4-probe.md)、[RIG-5](../../docs/ai/tasks/2026-11-04-rig5-lift.md)、[RIG-P](../../docs/ai/tasks/2026-11-04-rigp-probes.md)、[RIG-6](../../docs/ai/tasks/2026-11-04-rig6-base-faces.md)；旧架构 [TK-005](TK-005-nested-contraption.md)、[LIFT](../../docs/ai/tasks/2026-11-03-crane-lift.md)
+- 相关：[PL-013](../../docs/ai/plans/PL-013-crane-flat-rig-20261104.md)；任务卡 [RIG-0](../../docs/ai/tasks/2026-11-04-rig0-part-entity.md)、[RIG-1](../../docs/ai/tasks/2026-11-04-rig1-assembly.md)、[RIG-2](../../docs/ai/tasks/2026-11-04-rig2-joints.md)、[RIG-3](../../docs/ai/tasks/2026-11-04-rig3-kinetic.md)、[RIG-4](../../docs/ai/tasks/2026-11-04-rig4-probe.md)、[RIG-5](../../docs/ai/tasks/2026-11-04-rig5-lift.md)、[RIG-P](../../docs/ai/tasks/2026-11-04-rigp-probes.md)、[RIG-6](../../docs/ai/tasks/2026-11-04-rig6-base-faces.md)、[RIG-7](../../docs/ai/tasks/2026-11-05-rig7-field-fixes.md)；旧架构 [TK-005](TK-005-nested-contraption.md)、[LIFT](../../docs/ai/tasks/2026-11-03-crane-lift.md)
 
 ## 为什么换掉旧架构（LIFT 卡第 6 段）
 - 嵌套转台每一级都等上一级拆走方块后再搜世界；一块胶盖整台时，上一级把胶用掉了，下一级搜不到；装不出来不留痕迹。
@@ -22,21 +22,24 @@
 4. **拆回**（RIG-2）：整台刚体绕回转座轴转到最近 90°，吊钩也一样（不按铅垂放）；用 `snapPose` 同时写上一刻姿态，Create 搬人用的是它。
 5. **驱动**（RIG-3）：`CraneRigDrive.apply` 幂等，同一转速不再下令；转向与同轴机械轴承一致（朝负方向的回转座取反）；传动控制座不向回转座送轴。
 6. **堵转**（RIG-4）：堵转做在伺服里（`stallAt` 截断目的地），**不改目标**。与 TK-005 旧规则"挡住就把目标改成当前值"相反：那样会和幂等驱动打架，每 tick 一抖一弹。按局部轴面探前沿、多关节累积探，每 20 tick 从 stallAt 复查。
-7. **起吊**（RIG-5）：物理线程一侧（`CraneLoadRegistry` / `CraneLoadStep` / `VsCraneLoadInducer` / `VsDeckInducer`）只认"载具 id + 吊钩 UUID"，不许为扁平吊机改；主线程一侧 `CraneRigLift` 复刻 `CraneLiftOps`，只换数据来源。**改 LIFT 主线程逻辑时两边一起改。** 吊钩放绳的"为什么挡"是一个谓词（先落地判断，再几何），初探与复查都调它。
+7. **起吊**（RIG-5）：物理线程一侧（`CraneLoadRegistry` / `CraneLoadStep` / `VsCraneLoadInducer` / `VsDeckInducer`）只认"载具 id + 吊钩 UUID"，不许为扁平吊机改；主线程一侧 `CraneRigLift` 复刻 `CraneLiftOps`，只换数据来源。**改 LIFT 主线程逻辑时两边一起改。** 吊钩放绳的"为什么挡"是一个谓词（先落地判断，再几何），初探与复查都调它。RIG-7 起：吊钩的探测不再忽略自己吊着的船（不然吊钩扎进去）；变幅 / 伸缩只忽略**悬着的**被吊船，落地的仍挡（取代 RIG-5 §3"不忽略被吊载具"那句）。
 8. **面与红石**（RIG-6）：吊机总在顶面（`facing()` = UP）；只有底面是 Create 轴（一个方块实体一个网络），后 / 左 / 右只读贴面轴的转速，读法照 Create `getAxisModifier` 乘面系数（齿轮箱、离合器、反转齿轮箱）；服务端与渲染同一读法（`CraneBaseFaces`）。正面红石照 CBC 炮座：`neighborChanged` 只排 tick，方块 tick 比 `POWERED`，变了先写状态再 `requestAssembly`，方块实体同一 tick `toggle(null)`。
-9. 不加通道、不加包；新存档键只追加（`CraneRigParts`、`CraneRigAssembled`、`CraneRigJoints`（含 `Sa` / `Sd`）、`CraneRigLegs`、`CraneRigGlue`、部件行 `Up`、部件 `CraneRigOwner`）。
+9. **画面**（RIG-7）：部件的光照体积跟着部件的当前姿态走（`CranePartLighter`，压在 Create 上限一半内；Create 默认是 1×1×1 会发黑）；吊机自己画的根部、内节、钢索、吊索、滑轮钢索，法线都过 `ms.last().normal()`（`CraneRigDraw`），旧转台 / 散放伸缩臂的画法不动。
+10. 不加通道、不加包；新存档键只追加（`CraneRigParts`、`CraneRigAssembled`、`CraneRigJoints`（含 `Sa` / `Sd`）、`CraneRigLegs`、`CraneRigGlue`、部件行 `Up`、部件 `CraneRigOwner`）。
 
 ## 无效试法
 - 旧嵌套架构下逐级修补（LIFT-1～3、FIX-1～3）：问题出在结构本身，修一处冒一处。
 - 堵转时改目标（旧 TK-005 做法）：与 RIG-3 幂等驱动冲突。
 - 按运动方向四舍五入判前沿：变幅时方向斜，会看错格、探不到方块前角（RIG-4 审查 1）。
 - 把整台的胶喂给每个部件、让 Create 裁剪：`removeBlocksFromWorld` 把每个部件的胶缩到它自己的方块、丢掉 ≤1.01 的框，关节两边的胶拆回后就断了，第二次组装停在变幅铰座（11-04 实机）。
+- 实体渲染里把世界系法线原样 `normal(x, y, z)`：位姿栈含相机旋转，明暗随视角变，看起来发黑（RIG-7 审查 5）。
+- 部件不覆写 `makeLighter`，或用绕转心能装下任何朝向的立方体当光盒：长吊臂超 Create 光照体积上限后光盒不再移动（同僚机）。
 - 侧面直接读邻格 `getSpeed()`：离合器断开仍读满速、反转齿轮箱贴面不反向（RIG-6 审查 1）。
 - 四面都当 Create 真轴：并成一个网络，四根轴转速不同 Create 直接崩方块。
 - 拆回按世界正下方放吊钩：墙装回转座转过后吊钩会落进臂里被打掉（RIG-2 审查 1）。
 
 ## 回归保护
-`tools/ai/test_crane_rig.py`、`test_crane_rig_layout.py`、`test_crane_rig_assembly.py`、`test_crane_rig_kinematics.py`、`test_crane_rig_drive.py`、`test_crane_rig_probe.py`、`test_crane_rig_lift.py`、`test_crane_base_faces.py`（各带变异清单）；旧 `test_crane_lift.py`、`test_kinetic_drive.py` 保证旧路径不变。
+`tools/ai/test_crane_rig.py`、`test_crane_rig_layout.py`、`test_crane_rig_assembly.py`、`test_crane_rig_kinematics.py`、`test_crane_rig_drive.py`、`test_crane_rig_probe.py`、`test_crane_rig_lift.py`、`test_crane_base_faces.py`、`test_crane_rig_fixes.py`（各带变异清单）；旧 `test_crane_lift.py`、`test_kinetic_drive.py` 保证旧路径不变。
 
 ## 排查
 日志里找 `[crane-rig]`（RIG-P）：`assemble` / `disassemble` / `joints` / `drive` / `stall` / `clear` / `rope` / `lift`；客户端日志看 `resync`、`render`。

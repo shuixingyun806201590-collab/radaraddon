@@ -85,25 +85,39 @@ public final class CraneRigProbe {
 		return new Vec3(base.getX() + p[0] + 0.5, base.getY() + p[1] + 0.5, base.getZ() + p[2] + 0.5);
 	}
 
+	/** RIG-7: a sample counts inside a block's collision shape boxes grown by this much (thin blocks between samples). */
+	static final double SHAPE_MARGIN = 1.0 / 16.0;
+
 	@Nullable
 	private static String frameBlocks(ServerLevel level, BlockPos base, List<double[]> samples) {
-		Set<BlockPos> seen = new HashSet<>();
+		java.util.Map<BlockPos, List<net.minecraft.world.phys.AABB>> shapes = new java.util.HashMap<>();
 		for (double[] p : samples) {
 			Vec3 f = frame(base, p);
 			BlockPos at = BlockPos.containing(f.x, f.y, f.z);
-			if (!seen.add(at)) {
+			if (at.equals(base)) {
+				// RIG-7 (user 11-05: the boom could not luff below 0 over its own base): the base is the crane's own;
+				// a boom root on a hinge right above it dips at most 0.09 into its top at -10 deg
 				continue;
 			}
-			if (!level.isLoaded(at)) {
-				if (VS2ReflectionHelper.isShipyardClaimChunk(level, at.getX() >> 4, at.getZ() >> 4)) {
-					// a crane on a ship probes in the shipyard: a chunk the ship has no blocks in is empty space
-					continue;
+			List<net.minecraft.world.phys.AABB> boxes = shapes.get(at);
+			if (boxes == null) {
+				if (!level.isLoaded(at)) {
+					if (VS2ReflectionHelper.isShipyardClaimChunk(level, at.getX() >> 4, at.getZ() >> 4)) {
+						// a crane on a ship probes in the shipyard: a chunk the ship has no blocks in is empty space
+						shapes.put(at, List.of());
+						continue;
+					}
+					return "unloaded chunk at " + at.toShortString();
 				}
-				return "unloaded chunk at " + at.toShortString();
+				BlockState st = level.getBlockState(at);
+				boxes = st.isAir() ? List.of() : st.getCollisionShape(level, at).toAabbs();
+				shapes.put(at, boxes);
 			}
-			BlockState st = level.getBlockState(at);
-			if (!st.isAir() && !st.getCollisionShape(level, at).isEmpty()) {
-				return st.getBlock().getDescriptionId() + " at " + at.toShortString();
+			// RIG-7: inside the block's real shape (a hand crank on the base's side fills only part of its cell)
+			for (net.minecraft.world.phys.AABB b : boxes) {
+				if (b.move(at).inflate(SHAPE_MARGIN).contains(f)) {
+					return level.getBlockState(at).getBlock().getDescriptionId() + " at " + at.toShortString();
+				}
 			}
 		}
 		return null;

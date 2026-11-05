@@ -327,10 +327,30 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 				return new CraneRigProbe.Result("load set down (every sling slack)", 0, 0, 0, false, 0L);
 			}
 		}
-		return CraneRigProbe.probe(sl, this, CraneRigProbeMath.subtree(parents, i), now, then, heldShips(i));
+		java.util.Set<Integer> sub = CraneRigProbeMath.subtree(parents, i);
+		// RIG-7: the hook is stopped by the craft it holds too (user 11-05: it sank into it); the boom is not stopped by a
+		// craft hanging from it (the pseudo-contact pushes it away) but by one set down (it cannot be pushed: RIG-7 review 2)
+		java.util.Set<Long> ignore = parts.get(i).kind == CraneRigLayout.HOIST ? java.util.Set.of() : hangingShips(sl, sub);
+		return CraneRigProbe.probe(sl, this, sub, now, then, ignore);
 	}
 
-	/** RIG-4 / RIG-5: VS craft the hook of row i holds (they do not block its own lowering). */
+	/** RIG-7: crafts held by the hooks among {@code rows} that hang (some sling taut), not the ones set down. */
+	java.util.Set<Long> hangingShips(ServerLevel sl, java.util.Set<Integer> rows) {
+		java.util.Set<Long> out = new java.util.HashSet<>();
+		for (int r : rows) {
+			if (r < 0 || r >= parts.size() || parts.get(r).kind != CraneRigLayout.HOIST) {
+				continue;
+			}
+			CranePartEntity hook = boundPart(r);
+			List<CraneRopeLeg> legs = ropes(r);
+			if (hook != null && !legs.isEmpty() && !CraneRigLift.loadResting(sl, worldPosition, hook, legs)) {
+				out.addAll(heldShips(r));
+			}
+		}
+		return out;
+	}
+
+	/** RIG-4 / RIG-5: VS craft the hook of row i holds (RIG-7: ignored by the boom's probes while they hang). */
 	java.util.Set<Long> heldShips(int i) {
 		java.util.Set<Long> out = new java.util.HashSet<>();
 		for (CraneRopeLeg leg : ropes(i)) {

@@ -101,6 +101,54 @@ public final class CraneRopeSim {
 		}
 	}
 
+	/**
+	 * RIG-7 (user 11-05: slings through the lifted craft): after {@link #step}, every inner node (the ends stay pinned)
+	 * that {@code push} finds in solid blocks is moved out along the unit (ux, uy, uz) - its previous position too, so the
+	 * next step does not take the push for speed (the rope would jump). Visual only.
+	 */
+	public void collide(CraneRopePush push, double ux, double uy, double uz) {
+		if (!ready || push == null) {
+			return;
+		}
+		for (int i = 1; i < n - 1; i++) {
+			int k = i * 3;
+			double d = push.lift(x[k], x[k + 1], x[k + 2]);
+			if (d > 0.0 && Double.isFinite(d)) {
+				x[k] += ux * d;
+				x[k + 1] += uy * d;
+				x[k + 2] += uz * d;
+				px[k] += ux * d;
+				px[k + 1] += uy * d;
+				px[k + 2] += uz * d;
+			}
+		}
+	}
+
+	/** Push out of a solid cell: just above its top face (1/32), cell by cell, at most {@link #RAISE_CELLS} cells. */
+	public static final double RAISE_GAP = 1.0 / 32.0;
+	public static final int RAISE_CELLS = 8;
+
+	/**
+	 * RIG-7: in a frame where up is +y (a craft's own block grid), how far up the point (x, y, z) must go to be out of
+	 * solid cells - to the top face of its cell (plus a 1/32 gap) and again while the cell above is solid too, at most
+	 * {@link #RAISE_CELLS} cells; 0 when it is not in a solid cell.
+	 */
+	public static double raise(double x, double y, double z, CraneCellTest solid) {
+		if (solid == null || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
+			return 0.0;
+		}
+		int cx = (int) Math.floor(x), cz = (int) Math.floor(z);
+		double at = y;
+		for (int k = 0; k < RAISE_CELLS; k++) {
+			int cy = (int) Math.floor(at);
+			if (!solid.solid(cx, cy, cz)) {
+				break;
+			}
+			at = cy + 1.0 + RAISE_GAP;
+		}
+		return at - y;
+	}
+
 	private void tether(int i, double ox, double oy, double oz, double reach) {
 		int k = i * 3;
 		double dx = x[k] - ox, dy = x[k + 1] - oy, dz = x[k + 2] - oz;

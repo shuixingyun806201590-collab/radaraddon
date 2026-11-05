@@ -104,17 +104,24 @@
 - **软项**：吊索不等长时收到顶能否把货放平；明暗是否自然。
 
 ## 5 自检
-- [ ] 已推送，提交号：
+- [x] 已推送，提交号：审后卡 fe18ebc21 之后的 RIG-7 代码提交（`feat/crane-rig`）
 - [ ] 编译通过（Grok 4.7）
-- [ ] 相关测试全跑
-- [ ] 回归项：新纯类用变异清单代替
-- [ ] 无吞异常
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] 流程：本卡审过之前不推代码
-- [ ] 不违反 TK-013 / TK-005
+- [x] 相关测试全跑
+- [x] 回归项：新纯类用变异清单代替（6 个变异全抓到）
+- [x] 无吞异常
+- [x] 协议 / 存档键 / 注册 ID：未改
+- [x] 流程：本卡审过之前不推代码
+- [x] 不违反 TK-013 / TK-005（TK-013 不变量 7 追加、新增第 9 条"画面"、两条无效试法）
 
 ## 6 结果
-（执行者填）
+- 代码（Opus，`feat/crane-rig`）：
+  - 3.1 新类 `CranePartLighter`（`NonStationaryLighter` 子类，按当前姿态取盒，`sameAs(next, 2)` 才搬）与纯类 `CraneRigLightMath.box`；`CranePartContraption.makeLighter` 返回它；
+  - 3.2 新类 `CraneRigDraw`：吊机自己的格子、钢索、绳轮画法的**副本**，法线 `normal(nm, …)`，光取本格与上一格最亮的。卡里写的是"给 `TelescopicBoomRenderer` / `CraneCableRenderer` 加重载"，执行时改成独立副本：这两类的旧方法有测试钉着原文（`test_telescopic_boom` 的 `vertex(vc, m, p0, …)`、`test_crane_cable` 的 `drum` 体、`quad(vc, m, e0.add(c0)` 次数），副本让旧路径一字不改。`CraneCableRenderer.DRUM` 改为包内可见（只改可见性）；
+  - 3.3 / 3.6 `CraneBaseBlockEntity.probeStep`：HOIST 先落地判断，再 `Set.of()`；其余行 `hangingShips(sl, sub)`（子树中 `!loadResting` 的吊钩所吊船）。`CraneRigProbe.frameBlocks`：跳过回转座格，按碰撞形状 AABB（外扩 1/16）判断，按格缓存形状；
+  - 3.4 `CraneRopeSim.collide`（节点与 px 同移）+ `raise`（逐格上推，≤ 8 格）、两个小接口 `CraneRopePush` / `CraneCellTest`（顶层）；`CraneCableRenderer.slingRopes` 新 11 参数重载在前、原 9 参数重载委托（`false, null`），`drawSling` 有船时 `pushOut`；
+  - 3.5 `CraneRigRenderer.links`（按回转座缓存的连法表，新顶层类 `CraneRigSheaveLinks`）、`sheaveCables`（深的一端画，绳轮走 `renderPoint`）、`cullBox` 并上另一端。
+- 离线：`test_crane_rig_fixes` 38 项全过（真类 + 6 个变异：光盒不随姿态、不缩到上限、推出动端点、推出方向反、只推一格、不改 px；其余为源码检查，含 `CraneRopeSim.step` 哈希）。按本卡翻转：`test_crane_rig_lift` 第 5 项内容（HOIST 不再 `heldShips(i)`，改为 `Set.of()` / `hangingShips`）；`test_crane_lift` 的 `CraneRopeSim` 编译把两个新接口一并编译（断言不变）。`test_crane_rig*`、`test_crane_base_faces`、`test_kinetic_drive` 69、`test_crane_lift` 90、`test_crane_hook` 93、`test_crane_cable` 65、`test_telescopic_boom` 204、`test_boom_luff` 54、`test_log1_server_log` 全过。
+- 编译：未跑（容器无游戏库；改动文件 javac 语法级扫描无错），待 Grok 4.7；运行：待验（第 4 段游戏内各项）。
 
 ## 7 风险与未知
 - **光盒按姿态每 tick 重算**：只有盒子变了才搬光照体积（`sameAs` 容差 1 格），变幅中每隔一两 tick 搬一次，Create 自己的会动结构也是这样。
