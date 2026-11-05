@@ -192,7 +192,7 @@ REAL = ['ai/tac/GaSupport.java', 'ai/tac/GaTarget.java', 'ai/tac/GaMemory.java',
         'radionet/AirSupportOps.java', 'radionet/AirSupportCatalog.java', 'radionet/AirSupportSortie.java', 'radionet/AirSupportLedger.java', 'radionet/AirSupportLedgerEntry.java',
         'radionet/RadioServerConfig.java', 'radionet/RadioNetSavedData.java', 'radionet/RadioMarkSnap.java', 'radionet/RadioCallSnap.java',
         'radionet/RadioJointTask.java', 'radionet/RadioJointMember.java', 'radionet/RadioJointReview.java',
-        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java', 'radionet/AirSupportHulls.java', 'radionet/AirSupportFuel.java',
+        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java', 'radionet/AirSupportHulls.java', 'radionet/AirSupportFuel.java', 'radionet/AirSupportWheel.java',
         'ai/ship/ShipIffRule.java', 'ai/ship/ShipIffFacts.java', 'ai/ship/ShipIffVerdict.java', 'ai/ship/ShipRoe.java',
         'aps/CiwsUnknownVsRule.java']
 
@@ -215,6 +215,7 @@ public class R6Probe {
  static TestShip ship(long id, double x, double y, double z, String name) { TestShip s = new TestShip(id, x, y, z, name); W.ships.add(s); return s; }
  static void mark(int iff, int code, double x, double z, byte aff) { var m = new RadioMarkSnap(); m.iff = iff; m.code = code; m.x = x; m.y = 64; m.z = z; m.affiliation = aff; m.createdTick = W.now; RadioNetSavedData.get(W).marks.add(m); }
  static void tick() { W.now += AirSupportOps.MAINT_EVERY; AirSupportOps.tick(srv); }
+ static RadioMarkSnap snap(int iff, int code, double x, double z, byte aff) { var m = new RadioMarkSnap(); m.iff = iff; m.code = code; m.x = x; m.y = 64; m.z = z; m.affiliation = aff; return m; }
  static TestShip hull(long id) { return (TestShip) com.yourname.radaraddon.vs2.VsPhysics.shipById(W, id); }
 
  public static void main(String[] a) {
@@ -447,6 +448,32 @@ public class R6Probe {
   ck(ear.chat.stream().filter(c -> c.contains("[队友机]")).count() == earBefore && w1.chat.stream().filter(c -> c.contains("[队友机]")).count() == w1Before,
      "restart / re-login: nothing repeated");
 
+  // ---------------- walkie wheel: 呼叫支援 → 场外支援种类 → 队友机 (radio ops 3 / 4 / 5 into AirSupportOps.summon / strike / dismiss)
+  fresh();
+  var wst = new RadioStationSnap(); wst.pos = new net.minecraft.core.BlockPos(5, 64, 5); wst.iff = 1234; RadioNetIndex.put(W, wst);
+  ServerPlayer wp = new ServerPlayer("wheel", W, 0, 64, 0); wp.inv.cheques = 40;
+  String wsay = AirSupportOps.summon(wp, wst.pos, 2, AirSupportWheel.summonPoint(new Vec3(300, 70, 400), wp.position()));
+  var wso = AirSupportOps.ownedBy(wp.getUUID());
+  ck(wsay.startsWith("§a") && wso != null && wso.blueprint.equals("noxes-jdam") && wso.anchor.x == 300 && wso.anchor.z == 400 && wso.iff == 1234 && wp.inv.cheques == 20,
+     "wheel summon: type 2 over the crosshair point, the radio's net, 20 paid: " + wsay);
+  tick();
+  mark(1234, 37, 900, 500, RadioMarkSnap.AFF_HOSTILE);
+  String wk = AirSupportOps.strike(wp, wst.pos, 37);
+  ck(wk.startsWith("§a") && SupportDrivers.supportOf(wso.driver, wso.shipId).striking(), "wheel strike on the picked mark 37: " + wk);
+  ck(AirSupportOps.strike(wp, wst.pos, 55).contains("没有这个标记"), "a mark that is not there is refused");
+  ck(AirSupportOps.dismiss(wp).startsWith("§a") && AirSupportOps.ownedBy(wp.getUUID()) == null, "wheel dismiss");
+  ck(AirSupportWheel.summonPoint(null, wp.position()) == wp.position() && AirSupportWheel.summonPoint(new Vec3(Double.NaN, 0, 0), wp.position()) == wp.position(),
+     "crosshair on the sky: summon over the player");
+  var mks = List.of(snap(1234, 12, 100, 0, RadioMarkSnap.AFF_FRIEND), snap(1234, 13, 900, 0, RadioMarkSnap.AFF_HOSTILE), snap(1234, 14, 300, 0, RadioMarkSnap.AFF_HOSTILE),
+     snap(4321, 15, 50, 0, RadioMarkSnap.AFF_HOSTILE), snap(1234, 16, 200, 0, RadioMarkSnap.AFF_UNKNOWN));
+  List<Integer> codes = new ArrayList<>(); for (var m : AirSupportWheel.order(mks, 1234, 0, 0)) codes.add(m.code);
+  ck(codes.equals(List.of(14, 13, 16, 12)), "wheel mark list: own net only, hostile nearest first, then unknown, friend last: " + codes);
+  ck(AirSupportWheel.label(mks.get(2), 0, 0).equals("标记 14 敌 · 300m"), "mark row text: " + AirSupportWheel.label(mks.get(2), 0, 0));
+  List<RadioMarkSnap> many = new ArrayList<>(); for (int i = 0; i < 14; i++) many.add(snap(1234, 20 + i, 10 * i, 0, RadioMarkSnap.AFF_HOSTILE));
+  var om = AirSupportWheel.order(many, 1234, 0, 0);
+  ck(AirSupportWheel.page(om, 0).size() == 6 && AirSupportWheel.page(om, 2).size() == 2 && AirSupportWheel.page(om, 3).get(0).code == 20, "six marks a page, pages wrap");
+  ck(AirSupportWheel.order(mks, 0, 0, 0).isEmpty(), "no IFF: no marks");
+
   // ---------------- restart refunds (E6)
   fresh();
   var led = AirSupportLedger.get(W);
@@ -591,6 +618,7 @@ if __name__ == '__main__':
     expect_fail('fuel reminders not merged', mutate('radionet/AirSupportOps.java', 'String msg = AirSupportFuel.merge(e.getValue());', 'String msg = e.getValue().get(e.getValue().size() - 1);'), 'one merged line per node')
     expect_fail('no start mask', mutate('radionet/AirSupportFuel.java', 'if (threshold(n, total) >= total) mask |= 1 << n;', 'if (false) mask |= 1 << n;'), 'counts as passed at the start')
     expect_fail('no teammates', mutate('radionet/AirSupportOps.java', 'if (!u.equals(s.owner)) fuel.computeIfAbsent(u, k -> new ArrayList<>()).add(line);', ''), 'same-net radio user sees')
+    expect_fail('wheel marks unsorted', mutate('radionet/AirSupportWheel.java', 'case RadioMarkSnap.AFF_HOSTILE -> 0;', 'case RadioMarkSnap.AFF_HOSTILE -> 9;'), 'hostile nearest first')
     expect_fail('restart refunds used too', mutate('radionet/AirSupportLedger.java', 'if (!e.used && e.cost > 0) {', 'if (e.cost > 0) {'), 'used one not')
     ciws = (SRC / 'aps/CiwsVsTargeting.java').read_text(encoding='utf-8')
     i_sup = ciws.index('AirSupportHulls.contains(ship.id())'); i_side = ciws.index('TaovAllyIff.isPlayerSideAi(level, ship.id())')
@@ -600,4 +628,26 @@ if __name__ == '__main__':
     ecs = (SRC / 'ecs2/EcsAirContacts.java').read_text(encoding='utf-8'); gep = (SRC / 'campaign/CampaignGepardGun.java').read_text(encoding='utf-8')
     assert 'AirSupportHulls' not in ecs and 'AirSupportHulls' not in gep, 'ECS / campaign AA unchanged'
     print('CONTRACT OK: player CIWS and player ship cores judge support hulls as player aircraft; AI-owned CIWS, ECS, campaign AA unchanged')
+    wheel = (SRC / 'client/RadioWheelOverlay.java').read_text(encoding='utf-8')
+    i_bomb = wheel.index('KIND_MILU_KIND, MiluStrikeCatalog.KIND_BOMB);')
+    i_wing = wheel.index('add("队友机 " + AirSupportCatalog.COST + "券/8分钟", KIND_WING);')
+    i_back = wheel.index('add("返回", KIND_BACK);', i_bomb)
+    assert i_bomb < i_wing < i_back, 'wheel: 队友机 sits in 场外支援种类 next to the five fire-support kinds'
+    for needle in ('for (int i = 0; i < types.size(); i++) addNato(types.get(i), KIND_WING_TYPE, (byte) i);',
+                   'AirSupportWheel.summonPoint(aimFar(mc), player.position())',
+                   'RadioNetChannel.sendToServer(RadioNetOpPacket.summon(radio, natoByteAt(hover), at.x, at.y, at.z));',
+                   'AirSupportWheel.order(RadioNetClient.marks, RadioNetClient.iff(), px, pz)',
+                   'RadioNetChannel.sendToServer(RadioNetOpPacket.supportStrike(radio, natoByteAt(hover) & 0xFF));',
+                   'RadioNetChannel.sendToServer(RadioNetOpPacket.supportDismiss());',
+                   'else if (layer == LAYER_WING_MARK) resumeLayer = LAYER_WING;',
+                   'else if (layer == LAYER_WING) resumeLayer = LAYER_MILU_KIND;',
+                   '|| k == KIND_MILU_GRIEF || k == KIND_WING_TYPE || k == KIND_WING_MARK) n++;',
+                   '|| ((kind == KIND_WING_TYPE || kind == KIND_WING_MARK || kind == KIND_WING_DISMISS) && resumeLayer == 0)) {'):
+        assert needle in wheel, 'wheel: ' + needle
+    op = (SRC / 'network/RadioNetOpPacket.java').read_text(encoding='utf-8')
+    assert 'case OP_SUMMON -> com.yourname.radaraddon.radionet.AirSupportOps.summon(player, pkt.radio, pkt.mission,' in op
+    assert 'case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId);' in op
+    assert 'case OP_SUPPORT_DISMISS -> com.yourname.radaraddon.radionet.AirSupportOps.dismiss(player);' in op
+    assert 'private static final String PROTOCOL = "3";' in (SRC / 'network/RadioNetChannel.java').read_text(encoding='utf-8'), 'radionet protocol unchanged'
+    print('CONTRACT OK: walkie wheel 场外支援种类 → 队友机 (4 types at the crosshair, strike a net mark, dismiss) sends radionet ops 3/4/5 to AirSupportOps; protocol still 3')
     print('ALL r6_wingman checks done')
