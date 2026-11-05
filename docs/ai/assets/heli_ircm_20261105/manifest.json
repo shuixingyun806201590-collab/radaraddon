@@ -1,0 +1,55 @@
+{
+  "baseline": "0ed15eb659c14dcc7d244876af31e40fe4d3685a",
+  "units_per_block": 16,
+  "forward": "-Z",
+  "up": "+Y",
+  "art_only": true,
+  "concept": "generic helicopter DIRCM-style hanging pod",
+  "body_length_blocks": 1.92,
+  "body_width_blocks": 0.5,
+  "mounts": [
+    {
+      "center": [
+        0,
+        0.6575,
+        -0.28
+      ],
+      "hole_axis": "X"
+    },
+    {
+      "center": [
+        0,
+        0.6575,
+        0.28
+      ],
+      "hole_axis": "X"
+    }
+  ],
+  "head_pivot": [
+    0,
+    -0.065,
+    -0.52
+  ],
+  "yaw_pivot": [
+    0,
+    0.19,
+    -0.52
+  ],
+  "animation": "head_sweep",
+  "duration": 6,
+  "demo_angles": {
+    "yaw": [
+      -60,
+      60
+    ],
+    "pitch": [
+      -30,
+      18
+    ]
+  },
+  "references": [
+    "https://www.elbitsystems.com/air-space/airborne-self-protection/dircm-systems/mini-music"
+  ],
+  "minecraft_tested": false,
+  "blockbench_gui_tested": false
+}

@@ -1,0 +1,81 @@
+{
+  "models": {
+    "heli_ircm": {
+      "elements": 31,
+      "groups": 5,
+      "triangles": 548,
+      "bounds_blocks": [
+        [
+          -0.269,
+          -0.24053711117714452,
+          -0.96
+        ],
+        [
+          0.269,
+          0.73,
+          0.96
+        ]
+      ],
+      "static_glb_error_blocks": 0.0,
+      "motion": {
+        "poses": 121,
+        "head_to_bridge_vertical_gap_blocks": 0.022,
+        "head_to_arm_lateral_gap_blocks": 0.033,
+        "coverage": "fixed shell/mount; articulated head separated from bridge and arms by axis envelopes; pins inside eye apertures; loop endpoints. Not a general mesh collision or engineering solver."
+      }
+    },
+    "heli_ircm_mounted": {
+      "elements": 38,
+      "groups": 6,
+      "triangles": 632,
+      "bounds_blocks": [
+        [
+          -0.269,
+          -0.24053711117714452,
+          -0.96
+        ],
+        [
+          0.269,
+          0.82,
+          0.96
+        ]
+      ],
+      "static_glb_error_blocks": 0.0,
+      "motion": {
+        "poses": 121,
+        "head_to_bridge_vertical_gap_blocks": 0.022,
+        "head_to_arm_lateral_gap_blocks": 0.033,
+        "coverage": "fixed shell/mount; articulated head separated from bridge and arms by axis envelopes; pins inside eye apertures; loop endpoints. Not a general mesh collision or engineering solver."
+      }
+    }
+  },
+  "blockbench_gui_tested": false,
+  "minecraft_tested": false,
+  "animated_glb_errors": {
+    "0.43": 1.4142135627817523e-07,
+    "1.7": 2.4494897425136795e-07,
+    "3.15": 1.4142135628062847e-07,
+    "4.72": 1.4142135628062847e-07,
+    "6.0": 0.0
+  },
+  "production_unchanged": true,
+  "sha256": {
+    "material_comparison.png": "b37894cbe0d3ae27b1fded8999d09acead38cb62e58256e679569d4f55bd966b",
+    "multiview.png": "bf926e268ce5cb09b2ca461a623e909ea427c1e235d8357351169487e3111722",
+    "mounted.png": "1c2262fa557e068fbf7eaa7abc51b3c0b6ae3edaf311583a4d20065b2959e0c8",
+    "grey_preview.png": "145d58a5b13e0e5ab5bcb045e5bf3bee8bc2b7edc6dde7dc0d7628ccb1621115",
+    "preview.png": "2971df0df6d9b62b05556609684672cc47292e4d3f9a48e0edba010fd728d784",
+    "texture_sheet.png": "ce6473e48af854de0a119ec83b176655ca636498c4e4a341821573bfb8dd320b",
+    "head_sweep.mp4": "be4deed7334c0517f35498b134d4df815ae978453454238e004e8666cbe93465",
+    "head_sweep.gif": "61ef7839ae7a92957f511d82dff415fce7f3e92dd50325c470ea203ced16fb53",
+    "head_turned.png": "488a41b5992f189e6eb9046ab029a50393ab8f0b3067cea2f081a32524bdda9c",
+    "heli_ircm_mounted.glb": "7a62ac5a644f2b166033e81eaa0b162ddfcd3ece95f70f7df59c9cd01bae488e",
+    "heli_ircm.bbmodel": "45f80f9b23163c5ad762dfed4cb00355fe44cd13081ec1b053b2139249b8d5ba",
+    "preview_flat.png": "e183d288d2a8866b5a192c784b2709e701f66273f7d8a2d8cf7e498c1f575338",
+    "lit_preview.png": "4a959cff39e0e8664a7edce912527365f0b678b5656a8fd8b4bb70de9c739469",
+    "unlit_preview.png": "793d35f159c56d419d71ddb4059bc98d81835394a315e299be6274fa0f8461a2",
+    "heli_ircm.glb": "9223bbad28a769d4f74cdd35cd890872c2a441a087a0040baa6eeb2a5a9451a6",
+    "heli_ircm.png": "276dee9d552d30e9ac8333017a2bd2e4055aada2fdd90ba472c1da50da1cb997",
+    "heli_ircm_mounted.bbmodel": "69ce0dd28be83560b57b0303d1ea1138edde683f69eab8a7bb90ca7338b2ac8c"
+  }
+}

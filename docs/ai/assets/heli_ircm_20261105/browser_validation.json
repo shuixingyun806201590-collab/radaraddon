@@ -1,0 +1,19 @@
+{
+  "models": [
+    {
+      "name": "heli_ircm_mounted",
+      "meshes": 6
+    },
+    {
+      "name": "heli_ircm",
+      "meshes": 5
+    }
+  ],
+  "materials": [
+    "lit",
+    "unlit",
+    "grey"
+  ],
+  "play_pause_reset": true,
+  "errors": []
+}
