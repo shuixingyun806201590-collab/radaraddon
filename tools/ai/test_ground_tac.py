@@ -53,10 +53,10 @@ MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march
 SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + HARD10 + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
 ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY
 # GV-20 (user 11-05 "野外道路遭遇 / 城镇遭遇 / 首都遭遇"): the GV-13 enemy tank on worlds the real generators built (-Dgw.dir); the IFV on the
-# truss bridge (stuck at its west viaduct) and its town wall contact are open items (card section 5)
+# truss bridge (stuck at its west viaduct: the generator's unlaid deck at the east joint) is an open item (card section 5)
 W_ENC = [f"wenc_{b}{v}" for b in ("bridge", "tunnel", "truss", "town", "capital") for v in ("", "_ifv")
-         if not (b == "truss" and v) and not (b == "town" and v)]
-W_ENC_OPEN = ["wenc_truss_ifv", "wenc_town_ifv"]
+         if not (b == "truss" and v)]
+W_ENC_OPEN = ["wenc_truss_ifv"]
 GW_DIR = None
 GATES = [
     *[(s, "blockedShots", "<=", 0, "被视线遮挡时不开火（开火瞬间真实地形视线必须通）") for s in ALL],
@@ -328,6 +328,8 @@ MUTANTS = [
      [("ifv_foot", "missileOrderFoot")]),
     ("机炮不算提前量", "../../../rcws/GunPodBallistics.java", "RcwsBallistics.Vec3d tv = targetVelPerTick == null ? RcwsBallistics.Vec3d.ZERO : targetVelPerTick;",
      "RcwsBallistics.Vec3d tv = RcwsBallistics.Vec3d.ZERO;", "ifv_runner", [("ifv_runner", "hitRate")]),
+    ("汽车在窄处也把终点交给驾驶员盲开（城镇脱离接触：倒车挪进路灯柱）", "../nav/GroundNavPilot.java", "&& (carRoomAt(own.x, own.z)",
+     "&& (true || carRoomAt(own.x, own.z)", "wenc_town_ifv", [("wenc_town_ifv", "wallTanks")]),
     ("危险区不交给寻路", "GroundTactician.java", "nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);", "", "tac_break",
      [("tac_break", "avoids")]),
 ]

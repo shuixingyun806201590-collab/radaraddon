@@ -259,7 +259,11 @@ public final class GroundChainBench {
 					hardZ = g.z();
 					hardT = tick * 0.05;
 				}
-				if (i == 0 && c <= 0.0 && solidCorner(t, g, hull.halfLength, hull.halfWidth)) solidHits++;
+				if (i == 0 && c <= 0.0 && solidCorner(t, g, hull.halfLength, hull.halfWidth)) {
+					solidHits++;
+					if (sc.name.equals(System.getProperty("chain.trace")))
+						System.out.println(String.format(java.util.Locale.ROOT, "SOLID %s %.2f x %.2f z %.2f yaw %.0f v %.2f", sc.name, tick * 0.05, g.x(), g.z(), Math.toDegrees(g.yaw()), g.speed()));
+				}
 				if (t.trueClass(g.x(), g.z()) == GroundCell.WATER && t.trueDepth(g.x(), g.z()) > model.fordDepth + 1e-6) deepWater++;
 				GroundDriveOutput o = k.lastOut;
 				if (o != null) {
@@ -272,6 +276,24 @@ public final class GroundChainBench {
 				GroundState a = tanks[i].gs(), b = tanks[j].gs();
 				double d = Math.hypot(a.x() - b.x(), a.z() - b.z());
 				if (d < minGap) minGap = d;
+			}
+			// GV-20 debugging: -Dchain.clear=x0,z0,x1,z1,t prints the map's clearance (eighths, -1 unbuilt) over the box at time t
+			if (sc.name.equals(System.getProperty("chain.trace")) && System.getProperty("chain.clear") != null) {
+				String[] cb = System.getProperty("chain.clear").split(",");
+				if (tick == Math.round(Double.parseDouble(cb[4]) * 20.0)) {
+					int bx0 = Integer.parseInt(cb[0]), bz0 = Integer.parseInt(cb[1]), bx1 = Integer.parseInt(cb[2]), bz1 = Integer.parseInt(cb[3]);
+					StringBuilder sbc = new StringBuilder("C      ");
+					for (int x = bx0; x <= bx1; x++) sbc.append(String.format(Locale.ROOT, "%4d", x % 1000));
+					System.out.println(sbc);
+					for (int z = bz0; z <= bz1; z++) {
+						sbc = new StringBuilder(String.format(Locale.ROOT, "C %5d", z));
+						for (int x = bx0; x <= bx1; x++) sbc.append(String.format(Locale.ROOT, "%4d", map.clear8At(x + 0.5, z + 0.5)));
+						System.out.println(sbc);
+						sbc = new StringBuilder(String.format(Locale.ROOT, "G %5d", z));
+						for (int x = bx0; x <= bx1; x++) sbc.append(String.format(Locale.ROOT, "%4d", (int) Math.round(100 * Math.hypot(map.gradXAt(x + 0.5, z + 0.5), map.gradZAt(x + 0.5, z + 0.5)))));
+						System.out.println(sbc);
+					}
+				}
 			}
 			// GV-20 debugging: -Dchain.trace=scenario prints the leader once a second
 			if (sc.name.equals(System.getProperty("chain.trace")) && tick % Integer.getInteger("chain.every", 20) == 0) {

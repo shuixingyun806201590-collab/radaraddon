@@ -30,8 +30,8 @@ CHAIN = REPO / "tools/ai/ground/GroundChainBench.java"
 
 # GV-20：真实生成器造的世界上的行军（WorldScenes）；汽车在城镇主街、钢桁架桥、隧道还到不了（卡片第 5 段，只门不翻、不下水）
 W_T72 = ["w_bridge", "w_tunnel", "w_truss", "w_fill", "w_cut", "w_town", "w_capital", "w_ring"]
-W_CAR = ["car_w_bridge", "car_w_fill", "car_w_cut", "car_w_capital", "car_w_ring"]
-W_CAR_OPEN = ["car_w_town", "car_w_truss", "car_w_tunnel"]
+W_CAR = ["car_w_bridge", "car_w_fill", "car_w_cut", "car_w_capital", "car_w_ring", "car_w_town", "car_w_tunnel"]
+W_CAR_OPEN = ["car_w_truss"]
 GW_DIR = None
 # 真车闭环场景与门（时限 = GV-2 场景时限 × 1.5，GroundChainBench.TIME_FACTOR）
 CAR_SCEN = ["car_flat", "car_hills_gentle", "car_craters", "car_village", "car_uturn", "car_side_goal"]
@@ -96,9 +96,11 @@ MUTANTS = [
     ("导航到达时不写停车点（汽车一开始就在交接距离内：桥按 (0,0) 判太远、原地刹死）", "					intent.stopX = r.goalX;\n", "",
      "car_side_goal", [("car_side_goal", "driverArrived"), ("car_side_goal", "goalDist")], NAV / "GroundNavPilot.java"),
     ("汽车局部层也出原地转向", "if (!model.car() && !reverseOnly && Math.abs(v0) < 1.0", "if (!reverseOnly && Math.abs(v0) < 1.0",
-     "car_uturn", [("car_uturn", "pivots"), ("car_uturn", "arrived"), ("car_uturn", "goalDist")], NAV / "GroundLocal.java"),
+     "car_uturn,car_w_tunnel", [("car_uturn", "pivots"), ("car_uturn", "arrived"), ("car_uturn", "goalDist"), ("car_w_tunnel", "arrived"), ("car_w_tunnel", "failed")],
+     NAV / "GroundLocal.java"),
     ("汽车横向加速度取低速几何半径（转不动）", "if (wheelbase > 0.0 && this.radius[i] < 1.2 * Math.max(rGeom, rFloor)) continue;", "",
-     "car_uturn", [("car_uturn", "arrived"), ("car_uturn", "goalDist"), ("car_uturn", "maxV")], gv1.GROUND / "GroundModel.java"),
+     "car_uturn,car_w_bridge,car_w_cut,car_w_town", [("car_uturn", "arrived"), ("car_uturn", "goalDist"), ("car_uturn", "maxV")]
+     + [(s, k) for s in ("car_w_bridge", "car_w_cut", "car_w_town") for k in ("arrived", "failed")], gv1.GROUND / "GroundModel.java"),
     ("局部层用地图（T-72）规则当本车（汽车逻辑不生效）", "this.rules = map.rules.forModel(model);", "this.rules = map.rules;",
      "car_uturn,car_village", [("car_uturn", "pivots"), ("car_uturn", "arrived"), ("car_village", "pivots"), ("car_village", "hardHits"),
                               ("car_uturn", "goalDist"), ("car_village", "minClear")], NAV / "GroundNavPilot.java"),
@@ -114,6 +116,20 @@ MUTANTS = [
     ("汽车跟线按自家满净距判路堵（T-72 净距的路线一直重规划）", "routeNeed8 = model.car() ? Math.max(0, clearNeed8 - 4) : clearNeed8;", "routeNeed8 = clearNeed8;",
      "car_w_bridge,car_w_cut,car_w_capital", [(s, k) for s in ("car_w_bridge", "car_w_cut", "car_w_capital") for k in ("arrived", "failed", "partial", "solidHits", "time")],
      NAV / "GroundNavRules.java"),
+    # GV-20 步战车城镇 / 隧道（11-05 "把步战车城镇和隧道也修好"）
+    ("汽车不倒车调头（城镇主街急弯：路灯柱在内、花坛在外，12 m 车一次转不过）", "public double kTurnDist = 3.0", "public double kTurnDist = 0.0", "car_w_town",
+     [("car_w_town", "arrived"), ("car_w_town", "failed")], NAV / "GroundLocal.java"),
+    ("汽车只剩原地等时不放宽（静墙不会让开：转弯处一直等）", "boolean staticWait = model.car() && bestIndex >= 0", "boolean staticWait = false && bestIndex >= 0",
+     "car_w_town", [("car_w_town", "arrived"), ("car_w_town", "failed")], NAV / "GroundLocal.java"),
+    ("汽车路线不往窄处中间挪（9 宽桥 / 洞、街上路灯处贴边 1 m）", "public double centreShift = 1.5;", "public double centreShift = 0.0;", "car_w_bridge,car_w_tunnel",
+     [(s, k) for s in ("car_w_bridge", "car_w_tunnel") for k in ("arrived", "failed", "solidHits")], NAV / "GroundNavSmoother.java"),
+    ("汽车只按放宽净距拉直（弯内侧贴 29/8，局部层要 33/8 跟不上）", "public boolean twoLevel = true;", "public boolean twoLevel = false;", "car_w_tunnel",
+     [("car_w_tunnel", "arrived"), ("car_w_tunnel", "failed"), ("car_w_tunnel", "time")], NAV / "GroundNavSmoother.java"),
+    ("汽车圆角半径小于转弯半径也收（车跟不上，冲到广场外沿）", "public boolean carFillets = true;", "public boolean carFillets = false;", "car_w_town",
+     [("car_w_town", "arrived"), ("car_w_town", "failed"), ("car_w_town", "solidHits")], NAV / "GroundNavSmoother.java"),
+    ("汽车车角按坦克的跳过阈值（车心净距 ≥ 6 m 就不查 7 m 外的角）",
+     "skip8 = Math.max(cornerSkipClear8, (int) Math.ceil((rules.halfDiag + 0.5 + cornerMargin) * 8.0));", "skip8 = cornerSkipClear8;", "car_w_tunnel",
+     [("car_w_tunnel", "arrived"), ("car_w_tunnel", "failed")], NAV / "GroundLocal.java"),
 ]
 
 

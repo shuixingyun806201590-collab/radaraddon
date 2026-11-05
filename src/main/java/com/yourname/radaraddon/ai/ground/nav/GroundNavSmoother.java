@@ -26,6 +26,15 @@ public final class GroundNavSmoother {
 	private final GroundNavRules rules;
 	private final GroundModel model;
 	public double reach = 64.0, cutLength = 4.0, gradeChangeFull = 0.4;
+	/** GV-20: how far (m) a car's route vertex may move across the route toward the middle of a narrow passage ({@link #centre}). */
+	public double centreShift = 1.5;
+	/** GV-20: the most a car's route offset grows per metre along the route (tan 8°). */
+	public double centreSlope = 0.14;
+	/** GV-20: car routes pull and fillet at the car's full centre need first ({@link #full8}); false = the relaxed search need only. */
+	public boolean twoLevel = true;
+	/** GV-20: car fillets keep the car's turning radius and merge two corners whose legs are too short for it ({@link #fillet} strict). */
+	public boolean carFillets = true;
+	private boolean[] opin = new boolean[0];
 	// input
 	private double[] px, pz;
 	private int n;
@@ -34,6 +43,13 @@ public final class GroundNavSmoother {
 	private int m, i, j;
 	private boolean pulled;
 	private int need8;
+	/**
+	 * GV-20 (car): the clearance the pulling and the fillets try first — the car's centre need, over the relaxed search need it falls back
+	 * to only where the full need gets no further than the next vertex. Pulled at the relaxed need alone, a line round a town corner hugged
+	 * the inside lamp post at 29 / 8 cell while the local layer holds the hull centre at 33 / 8: the car could not follow it (braked to a
+	 * stop, "route blocked", replanned the same line). Tanks: the two are the same.
+	 */
+	private int full8, pullNeed;
 	private final double[] pt = new double[2];
 
 	GroundNavSmoother(GroundNavMap map, GroundNavRules rules) {
@@ -54,6 +70,8 @@ public final class GroundNavSmoother {
 		pz = z;
 		n = count;
 		this.need8 = need8;
+		full8 = model.car() && twoLevel ? Math.max(need8, rules.clearNeed8) : need8;
+		pullNeed = full8;
 		this.tick = tick;
 		if (prefix.length < n) prefix = new double[n + 16];
 		prefix[0] = 0.0;
@@ -115,6 +133,13 @@ public final class GroundNavSmoother {
 				if (visible(i, mid, budget)) lo = mid;
 				else hi = mid;
 			} else {
+				if (j <= i + 1 && pullNeed != need8) {
+					// the full need sees no further than the next vertex: pull this stretch at the search's relaxed need
+					pullNeed = need8;
+					j = i + 1;
+					pullStep = 0;
+					continue;
+				}
 				// emit: the final (i, j) shortcut may be a V; re-check it to recover the apex (one more line check)
 				if (j > i + 1 && !budget.expandLeft(worstCost(i, j))) return false;
 				if (j > i + 1 && visible(i, j, budget) && !Double.isNaN(apexX)) {
@@ -136,6 +161,7 @@ public final class GroundNavSmoother {
 				i = j;
 				j = i + 1;
 				pullStep = 0;
+				pullNeed = full8;
 				if (i >= n - 1) break;
 			}
 		}
@@ -168,7 +194,7 @@ public final class GroundNavSmoother {
 		budget.expand(lineUnits(dist));
 		double allowed = (prefix[b] - prefix[a]) * shortcutTolerance + shortcutSlackPerMeter * dist + 0.5;
 		apexX = Double.NaN;
-		if (map.lineClear(px[a], pz[a], px[b], pz[b], need8)) {
+		if (map.lineClear(px[a], pz[a], px[b], pz[b], pullNeed)) {
 			if (segmentCost(px[a], pz[a], px[b], pz[b]) <= allowed) return true;
 			return false;
 		}
@@ -180,7 +206,7 @@ public final class GroundNavSmoother {
 				double off = 0.5 * dist * V_TAN[k];
 				double ax = mx + nx * off * side, az = mz + nz * off * side;
 				budget.expand(lineUnits(dist));
-				if (!map.lineClear(px[a], pz[a], ax, az, need8) || !map.lineClear(ax, az, px[b], pz[b], need8)) continue;
+				if (!map.lineClear(px[a], pz[a], ax, az, pullNeed) || !map.lineClear(ax, az, px[b], pz[b], pullNeed)) continue;
 				if (!apexTurnOk(ax, az, GroundNavMath.headingOf(ax - px[a], az - pz[a]), GroundNavMath.headingOf(px[b] - ax, pz[b] - az))) continue;
 				double cost = segmentCost(px[a], pz[a], ax, az) + segmentCost(ax, az, px[b], pz[b]);
 				if (cost > allowed) continue;
@@ -244,6 +270,7 @@ public final class GroundNavSmoother {
 	void finish(GroundRoute r) {
 		// 1. fillets
 		double[] ox = new double[m * 40 + 2], oz = new double[m * 40 + 2], ov = new double[m * 40 + 2];
+		opin = new boolean[ox.length];
 		int k = 0;
 		double top = model.maxSpeed();
 		ox[0] = qx[0];
@@ -251,7 +278,25 @@ public final class GroundNavSmoother {
 		ov[0] = top;
 		k = 1;
 		for (int v = 1; v + 1 < m; v++) {
-			k = fillet(ox[k - 1], oz[k - 1], qx[v], qz[v], qx[v + 1], qz[v + 1], ox, oz, ov, k, top);
+			if (model.car() && carFillets) {
+				// GV-20: a car's arc has at least its turning radius; where the legs are too short for that, the corner and the next one
+				// make one wider turn about the crossing of the outer legs
+				int kk = fillet(ox[k - 1], oz[k - 1], qx[v], qz[v], qx[v + 1], qz[v + 1], ox, oz, ov, k, top, true);
+				if (kk >= 0) {
+					k = kk;
+					continue;
+				}
+				if (v + 2 < m && crossing(ox[k - 1], oz[k - 1], qx[v], qz[v], qx[v + 1], qz[v + 1], qx[v + 2], qz[v + 2])
+						&& map.lineClear(ox[k - 1], oz[k - 1], crossX, crossZ, need8) && map.lineClear(crossX, crossZ, qx[v + 2], qz[v + 2], need8)) {
+					kk = fillet(ox[k - 1], oz[k - 1], crossX, crossZ, qx[v + 2], qz[v + 2], ox, oz, ov, k, top, true);
+					if (kk >= 0) {
+						k = kk;
+						v++;
+						continue;
+					}
+				}
+			}
+			k = fillet(ox[k - 1], oz[k - 1], qx[v], qz[v], qx[v + 1], qz[v + 1], ox, oz, ov, k, top, false);
 		}
 		ox[k] = qx[m - 1];
 		oz[k] = qz[m - 1];
@@ -262,6 +307,7 @@ public final class GroundNavSmoother {
 		for (int a = 0; a + 1 < k; a++) total += Math.max(1, (int) Math.ceil(GroundNavMath.hypot(ox[a + 1] - ox[a], oz[a + 1] - oz[a]) / cutLength));
 		total += 1;
 		double[] rx = new double[total], rz = new double[total], rv = new double[total];
+		boolean[] rpin = new boolean[total];
 		int w = 0;
 		for (int a = 0; a + 1 < k; a++) {
 			int pieces = Math.max(1, (int) Math.ceil(GroundNavMath.hypot(ox[a + 1] - ox[a], oz[a + 1] - oz[a]) / cutLength));
@@ -270,6 +316,7 @@ public final class GroundNavSmoother {
 				rx[w] = ox[a] + (ox[a + 1] - ox[a]) * t;
 				rz[w] = oz[a] + (oz[a + 1] - oz[a]) * t;
 				rv[w] = p == 0 ? ov[a] : Math.min(ov[a], ov[a + 1]);
+				rpin[w] = p == 0 && opin[a];
 				w++;
 			}
 		}
@@ -277,6 +324,7 @@ public final class GroundNavSmoother {
 		rz[w] = oz[k - 1];
 		rv[w] = ov[k - 1];
 		w++;
+		if (model.car() && centreShift > 0.0) centre(rx, rz, rpin, w);
 		r.x = rx;
 		r.z = rz;
 		r.vCap = rv;
@@ -350,8 +398,122 @@ public final class GroundNavSmoother {
 		r.goalZ = rz[cnt - 1];
 	}
 
-	/** Appends the corner (prev -> corner -> next) as an arc or the corner itself; returns the new count. */
-	private int fillet(double ax, double az, double cx, double cz, double bx, double bz, double[] ox, double[] oz, double[] ov, int k, double top) {
+	/**
+	 * GV-20 (car): moves each inner vertex of the cut route across the route, at most {@link #centreShift} metres, to where the
+	 * interpolated clearance is largest, when it stands within a cell of the car's centre need ({@code clearNeed8 + 8}). The car's route
+	 * search and string pulling keep the relaxed {@code routeNeed8} (half a cell under the need: 9-wide bridges and bores), so in a
+	 * 9-wide town street (lamp posts, awnings) the pulled line ran a metre off the middle and the 7 m hull, already a metre off, drove its
+	 * corner into a lamp post. Fillet arcs, sharp corners and the two ends stay put ({@code pin}); an offset grows at most
+	 * {@link #centreSlope} per metre from the nearest pinned vertex and between neighbours (a lane change, no kink: pushed toward a
+	 * junction's open middle, a fillet's ends made the turn sharper than the car could follow); a shifted segment that is not clear at the
+	 * pulling need puts both ends back.
+	 */
+	private void centre(double[] rx, double[] rz, boolean[] pin, int w) {
+		if (w < 3) return;
+		int want = rules.clearNeed8 + 8;
+		double[] off = new double[w], nx = new double[w], nz = new double[w], s = new double[w];
+		for (int a = 1; a < w; a++) s[a] = s[a - 1] + GroundNavMath.hypot(rx[a] - rx[a - 1], rz[a] - rz[a - 1]);
+		int steps = (int) Math.floor(centreShift / 0.25 + 1.0e-9);
+		boolean any = false;
+		for (int a = 1; a + 1 < w; a++) {
+			if (pin[a]) continue;
+			double dx = rx[a + 1] - rx[a - 1], dz = rz[a + 1] - rz[a - 1], len = GroundNavMath.hypot(dx, dz);
+			if (len < 1.0e-6) continue;
+			nx[a] = dz / len;
+			nz[a] = -dx / len;
+			if (map.clear8At(rx[a], rz[a]) < 0) continue;
+			double best = map.clearInterp(rx[a], rz[a]);
+			if (best >= want) continue;
+			double bo = 0.0;
+			for (int q = 1; q <= steps; q++) {
+				for (int sgn = -1; sgn <= 1; sgn += 2) {
+					double o = 0.25 * q * sgn, x = rx[a] + nx[a] * o, z = rz[a] + nz[a] * o;
+					if (map.clear8At(x, z) < need8) continue;
+					double c = map.clearInterp(x, z);
+					if (c > best + 0.5) {
+						best = c;
+						bo = o;
+					}
+				}
+			}
+			off[a] = bo;
+			if (bo != 0.0) any = true;
+		}
+		if (!any) return;
+		// slope limit: from the nearest pinned vertex (either side) and between neighbours
+		double last = 0.0;
+		for (int a = 0; a < w; a++) {
+			if (a == 0 || a == w - 1 || pin[a]) last = s[a];
+			double lim = centreSlope * (s[a] - last);
+			off[a] = Math.max(-lim, Math.min(lim, off[a]));
+		}
+		last = s[w - 1];
+		for (int a = w - 1; a >= 0; a--) {
+			if (a == 0 || a == w - 1 || pin[a]) last = s[a];
+			double lim = centreSlope * (last - s[a]);
+			off[a] = Math.max(-lim, Math.min(lim, off[a]));
+		}
+		for (int a = 1; a < w; a++) {
+			double lim = centreSlope * (s[a] - s[a - 1]);
+			off[a] = Math.max(off[a - 1] - lim, Math.min(off[a - 1] + lim, off[a]));
+		}
+		for (int a = w - 2; a >= 0; a--) {
+			double lim = centreSlope * (s[a + 1] - s[a]);
+			off[a] = Math.max(off[a + 1] - lim, Math.min(off[a + 1] + lim, off[a]));
+		}
+		double[] sx = new double[w], sz = new double[w];
+		for (int a = 0; a < w; a++) {
+			boolean fixed = a == 0 || a == w - 1 || pin[a];
+			sx[a] = fixed ? rx[a] : rx[a] + nx[a] * off[a];
+			sz[a] = fixed ? rz[a] : rz[a] + nz[a] * off[a];
+		}
+		for (int pass = 0; pass < 8; pass++) {
+			boolean changed = false;
+			for (int a = 0; a + 1 < w; a++) {
+				boolean moved = sx[a] != rx[a] || sz[a] != rz[a] || sx[a + 1] != rx[a + 1] || sz[a + 1] != rz[a + 1];
+				if (!moved || map.lineClear(sx[a], sz[a], sx[a + 1], sz[a + 1], need8)) continue;
+				sx[a] = rx[a];
+				sz[a] = rz[a];
+				sx[a + 1] = rx[a + 1];
+				sz[a + 1] = rz[a + 1];
+				changed = true;
+			}
+			if (!changed) break;
+		}
+		System.arraycopy(sx, 0, rx, 0, w);
+		System.arraycopy(sz, 0, rz, 0, w);
+	}
+
+	private double crossX, crossZ;
+
+	/**
+	 * GV-20: the crossing of line a→c (ahead of c) with line b→e (before b) into crossX / crossZ: the corner of one turn replacing the two at
+	 * c and b. False when the lines are near parallel, the crossing is not ahead of c and behind e, or it lies more than 10 m from c.
+	 */
+	private boolean crossing(double ax, double az, double cx, double cz, double bx, double bz, double ex, double ez) {
+		double ux = cx - ax, uz = cz - az, wx = ex - bx, wz = ez - bz;
+		double lu = GroundNavMath.hypot(ux, uz), lw = GroundNavMath.hypot(wx, wz);
+		if (lu < 1.0e-6 || lw < 1.0e-6) return false;
+		ux /= lu;
+		uz /= lu;
+		wx /= lw;
+		wz /= lw;
+		double den = ux * wz - uz * wx;
+		if (Math.abs(den) < 0.05) return false;
+		double t = ((bx - cx) * wz - (bz - cz) * wx) / den;
+		double s = ((bx - cx) * uz - (bz - cz) * ux) / den;
+		if (t < 0.0 || t > 10.0 || s > lw) return false;
+		crossX = cx + ux * t;
+		crossZ = cz + uz * t;
+		return true;
+	}
+
+	/**
+	 * Appends the corner (prev -> corner -> next) as an arc or the corner itself; returns the new count. {@code strict} (GV-20, car): only
+	 * arcs of at least the car's turning radius ({@link GroundModel#minTurnRadius}), the whole incoming leg usable (the previous corner is
+	 * already done), −1 when none fits — a tighter arc the 12 m car cannot steer ran it wide into a plaza's far side.
+	 */
+	private int fillet(double ax, double az, double cx, double cz, double bx, double bz, double[] ox, double[] oz, double[] ov, int k, double top, boolean strict) {
 		double h1 = GroundNavMath.headingOf(cx - ax, cz - az), h2 = GroundNavMath.headingOf(bx - cx, bz - cz);
 		double turn = GroundNavMath.wrap(h2 - h1);
 		double theta = Math.abs(turn);
@@ -363,8 +525,9 @@ public final class GroundNavSmoother {
 		}
 		double l1 = GroundNavMath.hypot(cx - ax, cz - az), l2 = GroundNavMath.hypot(bx - cx, bz - cz);
 		double tanHalf = Math.tan(theta * 0.5);
-		double dMax = 0.5 * Math.min(l1, l2);
+		double dMax = strict ? Math.min(l1, 0.5 * l2) : 0.5 * Math.min(l1, l2);
 		double[] fr = { 1.0, 0.75, 0.5, 0.35, 0.2 };
+		for (int pass = full8 != need8 ? 0 : 1; pass < 2; pass++)
 		for (int c = 0; c < fr.length; c++) {
 			double v = top * fr[c];
 			double radius = model.turnRadius(v);
@@ -377,17 +540,23 @@ public final class GroundNavSmoother {
 				if (vr < v) v = vr;
 			}
 			if (radius < 0.5) continue;
-			int kk = arc(cx, cz, h1, h2, d, radius, ox, oz, ov, k, v);
-			if (kk > 0) return kk;
+			if (strict && radius < model.minTurnRadius() - 1.0e-6) continue;
+			int kk = arc(cx, cz, h1, h2, d, radius, ox, oz, ov, k, v, pass == 0 ? full8 : need8);
+			if (kk > 0) {
+				for (int q = k; q < kk; q++) opin[q] = true;
+				return kk;
+			}
 		}
+		if (strict) return -1;
 		ox[k] = cx;
 		oz[k] = cz;
 		ov[k] = 1.0;
+		opin[k] = true;
 		return k + 1;
 	}
 
 	/** Samples the fillet arc (every ~1 m, at least 4 points) checking clearance and slope direction; 0 when it does not fit. */
-	private int arc(double cx, double cz, double h1, double h2, double d, double radius, double[] ox, double[] oz, double[] ov, int k, double v) {
+	private int arc(double cx, double cz, double h1, double h2, double d, double radius, double[] ox, double[] oz, double[] ov, int k, double v, int need) {
 		double turn = GroundNavMath.wrap(h2 - h1);
 		double theta = Math.abs(turn);
 		double ux = Math.sin(h1), uz = Math.cos(h1);
@@ -403,7 +572,7 @@ public final class GroundNavSmoother {
 		for (int s = 0; s <= steps; s++) {
 			double h = h1 + turn * s / steps;
 			double sx = ccx - Math.cos(h) * sgn * radius, sz = ccz + Math.sin(h) * sgn * radius;
-			if (!map.drivable(sx, sz, Math.sin(h), Math.cos(h), need8)) return 0;
+			if (!map.drivable(sx, sz, Math.sin(h), Math.cos(h), need)) return 0;
 			if (kk >= ox.length) return 0;
 			ox[kk] = sx;
 			oz[kk] = sz;

@@ -86,6 +86,12 @@ public final class GroundLocal {
 	/** Escape mode (set by the pilot after a stuck event): only the reverse candidates are sampled, so backing out stays clear of terrain and traffic. */
 	public boolean reverseOnly;
 	private boolean relaxedPass;
+	// GV-20 k-turn: rollout mode (constant yaw for the whole horizon, stop after a distance) and its outputs
+	private boolean rolloutHold, kTurned;
+	private double rolloutMaxTravel = Double.POSITIVE_INFINITY, lastEndHeading, lastFree, kTurnLeft, kTurnSign, kTurnX, kTurnZ;
+	private long kTurnTick;
+	/** GV-20 (car) multi-point turn: leg length m (0 = off), back-up speed m/s, route heading this far ahead m, minimum heading error. */
+	public double kTurnDist = 3.0, kTurnSpeed = 1.5, kTurnLook = 8.0, kTurnAngle = Math.toRadians(20.0);
 	/** Debug aid (harness only): print every candidate's outcome of the next decision. */
 	public boolean trace;
 	/** Outputs of the last decision. */
@@ -108,6 +114,7 @@ public final class GroundLocal {
 	private GroundNavMap map;
 	private int needNow;
 	private double cornerNeedNow, crossNow, alongNow;
+	private int skip8;
 	/** Required clearance (eighths) of a hull corner: 0.5 cell plus {@code cornerMargin} metres from the nearest blocked cell's face ({@link GroundNavMap#cornerClear}). */
 	public double cornerMargin = 0.3;
 	// rollout outputs
@@ -177,6 +184,8 @@ public final class GroundLocal {
 		double cornerNeed = (0.5 + cornerMargin) * 8.0;
 		double cc = cornerClearNow(own.x, own.z, own.heading);
 		cornerNeedNow = cc >= cornerNeed ? cornerNeed : Math.min(cornerNeed, cc + 1.5);
+		// corners within reach of a blocked cell: a car's corners stand 7 m from its centre, past the tank-sized skip
+		skip8 = Math.max(cornerSkipClear8, (int) Math.ceil((rules.halfDiag + 0.5 + cornerMargin) * 8.0));
 		// GV-13: crushable cells the outline already touches (a fence the hull leans on) do not veto moving off them; the check runs only
 		// with crushable cells in the chunks a rollout can reach (8 s at 12 m/s; GV-2 wall-clock budget: none in the open)
 		crushNowCount = 0;
@@ -225,6 +234,15 @@ public final class GroundLocal {
 			bestCount = 1;
 			return;
 		}
+		// GV-20: a k-turn leg once begun is backed out to its length (or until blocked behind) before forward driving is tried again
+		if (kTurnLeft > 0.0 && tick - kTurnTick > 10) kTurnLeft = 0.0;   // a leg not continued (another task, an escape) is over
+		if (kTurnLeft > 0.0 && model.car() && !relaxedPass && !reverseOnly) {
+			kTurnLeft -= GroundNavMath.hypot(own.x - kTurnX, own.z - kTurnZ);
+			kTurnX = own.x;
+			kTurnZ = own.z;
+			if (kTurnLeft > 0.3 && kTurn(own, budget, intent, true)) return;
+			kTurnLeft = 0.0;
+		}
 		int idx = 0;
 		double bestV = 0.0, bestOmega = 0.0, bestH1 = own.heading;
 		// 1. pursuit
@@ -271,13 +289,22 @@ public final class GroundLocal {
 				keepBest();
 			}
 		}
-		if (bestIndex < 0 && !relaxedPass && e >= 0) {
+		// GV-20: a car whose only admissible choice is standing still with no traffic in any candidate (a 9-wide bore, the hull 0.9 m off
+		// its centre: every move steps below the centre need) waits on a wall forever — a static wall does not clear, so it is wedged too
+		boolean staticWait = model.car() && bestIndex >= 0 && Math.abs(bestV) < 0.05 && !anyDynamicHit && dist0 > 2.0 && cap > 0.3;
+		if ((bestIndex < 0 || staticWait) && !relaxedPass && e >= 0) {
 			// wedged: nothing keeps the clearance we have; allow one cell less than now (never below the corner minimum) and sample again
 			relaxedPass = true;
 			needNow = (int) Math.max(cornerNeedNow, Math.min(needNow, e) - 8);
 			decide(own, targetX, targetZ, targetHeading, targetSpeed, speedCap, follower, map, contacts, nContacts, reservations, selfId, selfPriority, budget, intent);
 			relaxedPass = false;
-			if (!blocked) intent.why = "unwedge";
+			if (!blocked && !kTurned) intent.why = "unwedge";
+			return;
+		}
+		kTurned = false;
+		if (model.car() && kTurnDist > 0.0 && (relaxedPass || e < 0) && !reverseOnly && (bestIndex < 0 || Math.abs(bestV) < 0.05) && !anyDynamicHit
+				&& dist0 > 2.0 && cap > 0.3 && kTurn(own, budget, intent, false)) {
+			kTurned = true;
 			return;
 		}
 		if (bestIndex < 0) {
@@ -312,6 +339,55 @@ public final class GroundLocal {
 		intent.drive(bestV, curvature, bestH1, bestV < 0.0 ? "reverse" : hasRoute ? "route" : "seek");
 	}
 
+	/**
+	 * GV-20 (car): one leg of a multi-point turn. Nothing drives forward (wedged at a bend: the 12 m hull at its 8.9 m turning radius
+	 * cannot swing round a town main street's corner between the lamp post inside and the benches outside) and the route a few metres
+	 * ahead points more than {@link #kTurnAngle} away: back up at most {@link #kTurnDist} metres on full lock the other way, so the nose
+	 * swings toward the route; the forward candidates take over as soon as one drives. True when a leg is admissible and turns the
+	 * heading at least 3° toward the route (the intent is set).
+	 */
+	private boolean kTurn(GroundNavState own, GroundNavBudget budget, GroundDriveIntent intent, boolean going) {
+		double want;
+		if (hasRoute) {
+			GroundRoute r = follower.route;
+			want = r.headingAt(Math.min(r.length(), progress0 + kTurnLook));
+		} else want = GroundNavMath.headingOf(tx - own.x, tz - own.z);
+		double herr = GroundNavMath.wrap(want - own.heading);
+		if (!going && Math.abs(herr) < kTurnAngle) return false;
+		double sgn = going ? kTurnSign : herr > 0.0 ? 1.0 : -1.0, bestGain = going ? -1.0e-3 : Math.toRadians(3.0), v = -Math.min(reverseSpeed, kTurnSpeed);
+		boolean found = false;
+		double kv = 0.0, kOmega = 0.0, kH1 = own.heading;
+		for (double frac : new double[] { 1.0, 0.6 }) {
+			rolloutHold = true;
+			rolloutMaxTravel = going ? kTurnLeft : kTurnDist;
+			double sc = rollout(own, false, sgn * frac, v, budget);
+			rolloutHold = false;
+			rolloutMaxTravel = Double.POSITIVE_INFINITY;
+			if (sc == Double.NEGATIVE_INFINITY || lastFree < 0.5) continue;
+			double gain = Math.abs(herr) - Math.abs(GroundNavMath.wrap(want - lastEndHeading));
+			if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    k-turn frac=%.1f free=%.1f gain=%.1f deg", sgn * frac, lastFree, Math.toDegrees(gain)));
+			if (gain > bestGain) {
+				bestGain = gain;
+				found = true;
+				kv = effSpeed;
+				kOmega = firstOmega;
+				kH1 = headingAt1s;
+				keepBest();
+			}
+		}
+		if (!found) return false;
+		if (!going) {
+			kTurnLeft = kTurnDist;
+			kTurnSign = sgn;
+			kTurnX = own.x;
+			kTurnZ = own.z;
+		}
+		waitTicks += 2;
+		kTurnTick = tick;
+		intent.drive(kv, kOmega / Math.max(Math.abs(own.speed), 1.0), kH1, "k-turn");
+		return true;
+	}
+
 	private void keepBest() {
 		System.arraycopy(cx, 0, bestX, 0, STEPS + 1);
 		System.arraycopy(cz, 0, bestZ, 0, STEPS + 1);
@@ -334,7 +410,7 @@ public final class GroundLocal {
 		for (int k = 1; k <= STEPS; k++) {
 			double t = k * dt;
 			double omega;
-			if (pursuit || t > firstPhase) omega = pursuitOmega(x, z, h, v, travelled, t - dt);
+			if (!rolloutHold && (pursuit || t > firstPhase)) omega = pursuitOmega(x, z, h, v, travelled, t - dt);
 			else omega = frac * model.pivotRate(v);
 			double lim = model.pivotRate(v);
 			if (Math.abs(v) > 0.3) lim = Math.min(lim, latA / Math.abs(v));
@@ -343,6 +419,8 @@ public final class GroundLocal {
 			// speed toward target; a seek candidate that has reached its (moving) station settles to the station's speed instead of
 			// overshooting and turning back, so a fast approach is scored by its approach, not by the U-turn after it
 			double vt = vTarget;
+			// GV-20: a k-turn leg stops after its distance
+			if (travelled >= rolloutMaxTravel) vt = 0.0;
 			if (!hasRoute && vTarget > 0.0) {
 				double stx = tx + tvx * (t - dt), stz = tz + tvz * (t - dt);
 				if (GroundNavMath.hypot(stx - x, stz - z) < 3.0) vt = Math.min(vTarget, Math.max(0.0, GroundNavMath.hypot(tvx, tvz)));
@@ -377,7 +455,7 @@ public final class GroundLocal {
 					if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit centre %d < %d at (%.2f,%.2f)", eq, needNow, qx, qz));
 					break;
 				}
-				if (eq < cornerSkipClear8 && cornerClearNow(qx, qz, qh) < cornerNeedNow) {
+				if (eq < skip8 && cornerClearNow(qx, qz, qh) < cornerNeedNow) {
 					hit = true;
 					if (trace) System.out.println(String.format(java.util.Locale.ROOT, "    hit corner %.1f < %.1f at (%.2f,%.2f)", cornerClearNow(qx, qz, qh), cornerNeedNow, qx, qz));
 				}
@@ -438,6 +516,8 @@ public final class GroundLocal {
 			cz[k] = z;
 		}
 		lastDynamicHit = dynamicHit;
+		lastEndHeading = h;
+		lastFree = collideStep > 0 ? freeDist : travelled;
 		if (trace) System.out.println(String.format(java.util.Locale.ROOT, "  cand pursuit=%b frac=%.1f v=%.1f collide=%d dyn=%b free=%.1f end=(%.1f,%.1f) h=%.0f", pursuit, frac, vTarget, collideStep, dynamicHit, freeDist, x, z, Math.toDegrees(h)));
 		if (collideStep == 1) {
 			if (pursuit && !dynamicHit) {

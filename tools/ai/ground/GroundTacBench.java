@@ -1301,6 +1301,7 @@ public final class GroundTacBench {
 
 		int avoids;
 		double backX = Double.NaN, backZ = Double.NaN, backSpeed;
+		String branch = "-";   // GV-20 trace: who drove the last tick (tactical back / face, or the nav pilot and its reason)
 
 		@Override
 		public void back(double x, double z, double speed) {
@@ -1342,9 +1343,16 @@ public final class GroundTacBench {
 				k.driver.reset();
 			}
 			boolean standing = pilot.mode == GroundNavPilot.IDLE || pilot.mode == GroundNavPilot.ARRIVED || pilot.mode == GroundNavPilot.FAILED;
-			if (!Double.isNaN(backX) && standing) k.intent = GroundNavBridge.back(backX, backZ, backSpeed);
-			else if (!Double.isNaN(face) && standing && pilot.local.canPivotTo(own, face, pilot.map)) k.intent = GroundNavBridge.face(face);   // GV-13: room to pivot
-			else k.intent = GroundNavBridge.toDrive(in, own, pilot.arrived());
+			if (!Double.isNaN(backX) && standing) {
+				k.intent = GroundNavBridge.back(backX, backZ, backSpeed);
+				branch = "back";
+			} else if (!Double.isNaN(face) && standing && pilot.local.canPivotTo(own, face, pilot.map)) {
+				k.intent = GroundNavBridge.face(face);   // GV-13: room to pivot
+				branch = "face";
+			} else {
+				k.intent = GroundNavBridge.toDrive(in, own, pilot.arrived());
+				branch = in == null ? "nav" : "nav:" + in.why;
+			}
 			k.intentAge = 0.0;
 		}
 	}
@@ -1876,6 +1884,12 @@ public final class GroundTacBench {
 			// physics
 			for (int i = 0; i < n; i++) tanks[i].run(DT);
 			travelled0 += Math.abs(tanks[0].gs().speed()) * DT;   // GV-20
+			// GV-20 debugging: -Dtac.trace=scenario prints tank 0 once a second (-Dtac.every=ticks)
+			if (sc.name.equals(System.getProperty("tac.trace")) && tick % Integer.getInteger("tac.every", 20) == 0) {
+				GroundState g = tanks[0].gs();
+				System.err.println(String.format(Locale.ROOT, "TT %s %.2f x %.2f z %.2f v %.2f yaw %.0f mode %s wall %.3f drv %s", sc.name, tick * DT, g.x(), g.z(), g.speed(),
+						Math.toDegrees(GroundNavBridge.yawToNavHeading(g.yaw())), tacs[0].memory.mode, tanks[0].wallPush, (tanks[0].lastOut == null ? "-" : String.valueOf(tanks[0].lastOut.status())) + " " + navs[0].branch));
+			}
 			// GV-20: weave legs tank 0 starts while hurt under its rules' weaveHp (GV-17: hurt, it takes the reload cover instead)
 			if (tacs[0].memory.weaves > weaves0) {
 				if (crews[0].hp < (teamMode && sc.teams[0] == 2 ? trB : tr).weaveHp) hurtWeaves++;
@@ -2154,6 +2168,8 @@ public final class GroundTacBench {
 		}
 		out(sb, name, "flip", flip ? 1 : 0);
 		out(sb, name, "wallTanks", hardHits);
+		out(sb, name, "wallPush0", tanks[0].wallPush);   // GV-20: our hull's wall contact (point-seconds / points)
+		out(sb, name, "wallPushMax", java.util.Arrays.stream(tanks).mapToDouble(k -> k.wallPush).max().orElse(0.0));
 		int endMode = tacs[0].memory.mode.ordinal();
 		out(sb, name, "endMode", endMode);
 		out(sb, name, "ammo0", guns[0].ammo());

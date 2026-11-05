@@ -101,6 +101,15 @@ public final class GroundNavPilot {
 		return mode == ARRIVED;
 	}
 
+	/** GV-20: clearance (m, capped at the map's 8 m) a car needs around itself and its goal before the driver backs and fills blind. */
+	public double carRoom = 8.0;
+	/** GV-20: between walls the driver still takes a car's goal this close to dead ahead (rad): it only drives straight on to it. */
+	public double carAheadAngle = Math.toRadians(15.0);
+
+	private boolean carRoomAt(double x, double z) {
+		return map.clear8At(x, z) >= Math.min(64, (int) Math.ceil(carRoom * 8.0));
+	}
+
 	public boolean searching() {
 		return searching;
 	}
@@ -343,9 +352,14 @@ public final class GroundNavPilot {
 			follower.update(own, map, budget);
 			fol = follower;
 			// GV-10: a car arrives within its turning reach of the goal (the end point may lie inside its turning circle, which the local layer's
-			// forward arcs cannot reach); the driver's stop-point mode backs and fills the last metres
+			// forward arcs cannot reach); the driver's stop-point mode backs and fills the last metres. GV-20: only in the open — that
+			// back-and-fill checks nothing (town encounter: the IFV breaking contact in a plaza swung its corner onto a lamp post); between
+			// walls it takes over only a goal straight ahead (a road cut's end), else the local layer drives the route to its end (its k-turns
+			// back and fill with the checks)
 			boolean carReach = model.car() && follower.route != null && follower.route.status != GroundNavStatus.PARTIAL && !onInterim
-					&& GroundNavMath.hypot(follower.route.goalX - own.x, follower.route.goalZ - own.z) <= carArriveReach();
+					&& GroundNavMath.hypot(follower.route.goalX - own.x, follower.route.goalZ - own.z) <= carArriveReach()
+					&& (carRoomAt(own.x, own.z) && carRoomAt(follower.route.goalX, follower.route.goalZ)
+							|| Math.abs(GroundNavMath.wrap(GroundNavMath.headingOf(follower.route.goalX - own.x, follower.route.goalZ - own.z) - own.heading)) < carAheadAngle);
 			if (follower.arrived || carReach) {
 				GroundRoute r = follower.route;
 				double toAsked = GroundNavMath.hypot(goalX - own.x, goalZ - own.z);
