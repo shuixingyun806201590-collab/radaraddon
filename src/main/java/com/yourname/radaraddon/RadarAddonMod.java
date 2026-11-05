@@ -2122,6 +2122,11 @@ public class RadarAddonMod {
       com.yourname.radaraddon.deadlystrike.DsFigurineLuckyAura.EFFECTS.register(bus);
       CREATIVE_MODE_TABS.register(bus);
       MianbaosModernwarfareMod.hook(bus);
+      // PL-014 D3: per-world server switches for tactical radio / Milu support (serverconfig/radaraddon-radio-server.toml).
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.SERVER,
+         com.yourname.radaraddon.radionet.RadioServerConfig.SPEC,
+         com.yourname.radaraddon.radionet.RadioServerConfig.FILE);
       if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
          net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
             net.minecraftforge.fml.config.ModConfig.Type.CLIENT,

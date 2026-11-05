@@ -14,6 +14,9 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class RadioNetRules {
 
+    /** 每人同一网里未回复（非"已收到"）的呼叫上限（PL-014 D6，用户 11-05）。 */
+    public static final int MAX_OPEN_CALLS_PER_PLAYER = 8;
+
     /** 每人两次呼叫之间至少间隔（tick）。 */
     public static final long CALL_COOLDOWN_TICKS = 20L;
 
@@ -78,6 +81,16 @@ public final class RadioNetRules {
             if (c.joint.terminal()) return i;
         }
         return -1;
+    }
+
+    /** 这个玩家在这个网里还没被"收到"的玩家呼叫数（AI 联合任务不算）。 */
+    public static int openCalls(List<RadioCallSnap> calls, UUID player, int iff) {
+        if (calls == null || player == null) return 0;
+        int n = 0;
+        for (RadioCallSnap c : calls) {
+            if (c != null && c.joint == null && c.iff == iff && player.equals(c.from) && c.status != RadioCallSnap.ACKED) n++;
+        }
+        return n;
     }
 
     /** 限流：同一玩家 {@link #CALL_COOLDOWN_TICKS} 内只放行一次呼叫。时钟倒退（换档）视为放行。 */

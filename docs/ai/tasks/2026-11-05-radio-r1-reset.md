@@ -1,4 +1,4 @@
-# RADIO-R1 战术电台重置：第一批（同步有界、回复权限、驱逐、Milu 白嫖、客户端缓存）
+# RADIO-R1 战术电台重置：第一批（同步有界、回复权限、驱逐、Milu 白嫖、客户端缓存）+ 第二批（D2/D3/D6）
 
 > 给审查者：第 3 段是本批实际改法；第 4 段验收照跑。方案与待拍板项见 [PL-014](../plans/PL-014-tactical-radio-reset-20261105.md)。
 
@@ -60,5 +60,15 @@
 - 收紧回复权限：原先在任意同网站点都能回别人的呼叫，现在只能收件站/同船站点回——属有意改动，实测确认手感。
 - 驱逐顺序变化：满 64 时不再无条件删最旧一条。
 - 地图标记客户端过期依赖客户端时钟与服务端同步（允许 200 tick 差）。
+
+## 9 第二批（用户 11-05 拍板 D2/D3/D6）
+- 基线：`integrate-20261014@776db986`（第一批已合）｜分支同上
+- **D2 删除全局免破坏区**：删 `MiluStrikeZones`/`MiluStrikeZone`/`MiluStrikeJob.zone`（第一批的撤区修复随之失效、被取代）。新顶层 `radionet/MiluNoGrief`：弹体带 `radaraddon_milu_nogrief` 才免；无来源效果（无爆炸者的爆炸、燃烧/毒气铺面）只在**创建那一刻 8 格内有活着的米露"不破坏"弹体**时免。`MiluStrikeOps.mayBreakAt` 保留签名、恒为 true（破坏服务/履带调用方不改）；`onDetonate` 删坐标窗口分支；`munitions/BreadSpreadFields`：`igniteSphere` 与铺面场创建时判归属（`BreadSpreadSnap.noGrief`），铺开时跳过改方块。
+- **D3 服务器开关**：新 `radionet/RadioServerConfig`（SERVER 配置 `serverconfig/radaraddon-radio-server.toml`，`miluStrike.allowGrief`，默认 true），`RadarAddonMod` 注册；为 false 时下单自动改为不破坏并提示。
+- **D6**：`RadioNetRules.MAX_OPEN_CALLS_PER_PLAYER = 8`（同网未被"收到"的玩家呼叫），第 9 条拒绝。
+- 协议/存档：未改。新增配置文件（每存档一份，缺省自动生成）。
+- 测试：`test_radio_r1.py` 42 项通过；反例共 8 个（新增：MiluNoGrief 忽略标签、上限关闭）+ 基线 2 个均失败；`MiluStrikeOps`/`BreadSpreadFields`/`RadarAddonMod` 接线为源码契约检查。17 项相关回归 + 4 项抽查与基线 worktree 返回码一致。编译/实机待验。
+- 游戏内（待验）：g 选"不破坏"米露炮击 → 落点方块不掉；同时间同地点别人扔 TNT/炸弹 → 正常掉块（旧版不掉）；h 米露燃烧弹"不破坏"→不点火、不改地表；i `serverconfig/radaraddon-radio-server.toml` 设 `allowGrief=false` → 选"破坏方块"下单提示已改为不破坏、落点不掉块；j 连发 9 条呼叫无人回复 → 第 9 条被拒。
+- 风险：无来源效果靠"8 格内有米露弹体"归属，与旧 `onDetonate` 兜底一致；米露弹体已消失后才生效的远端效果（若有）不再受保护——这是 D2 的预期。
 
 ## 8 审查结论（审查者填）

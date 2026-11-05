@@ -2,7 +2,7 @@
 
 - 类型：疑难决策 + 版本路线（子系统重构）
 - 作者：RADIO-R1 会话（Claude Opus 5.5 / 高）｜拍板：用户｜复核：主会话
-- 状态：阶段 A 已出方案；"无需拍板"部分（R1-1…R1-6）同分支实施中；D1–D8 待用户拍板
+- 状态：R1 第一批已合整合线（`776db986`）；D1–D8 用户 11-05 已拍板（见第 7 段）；R6 方案待拍板（第 10 段 E1–E8）
 - 基线：`integrate-20261014@032ced36`｜分支：`feat/radio-reset`（只推分支，不合线、不开 PR、不部署）
 - 上游：[PL-003 战术网](PL-003-tacnet-20261015.md)（1.1 方案二，N2–N6 未开）、[N0 IFF 持久化](../tasks/2026-10-15-n0-iff-persist.md)（已合：`IffRegistry.setByPlayer/adopt`）、[N1 改名](../tasks/2026-10-15-n1-radio-rename.md)、[ACM R3 联合任务](../tasks/2026-10-18-acm-r3-joint-tasks.md)
 - 技术卡：已查 [索引](../../../工作经验/tech/INDEX.md)，无电台/标点卡；网络读 [网络容量](../../../工作经验/lessons/network-capacity.md)
@@ -148,6 +148,7 @@ radionet/
 | R3 | 联合任务与玩家收件箱分表（旧 `calls[].joint` 迁入） | 新键 | ACM owner 同意 |
 | R4 | 权限（D1）、Milu 免破坏语义（D2/D3） | 可能新 NBT 键 | D1–D3 |
 | R5 | UI：呼叫选点、收件箱完成/取消、地图"呼叫支援"入口（PL-003 N4 雏形） | R2 | D7 |
+| R6 | 召唤友方 AI 队友机（jh17 等 TAOV 蓝图）：盘旋待命、自动打报点附近敌方 AI、呼叫后进场一轮 | R2 通道 | 第 10 段 E1–E8；GA owner 同意动 `ai/tac` |
 
 ## 7 需要用户拍板（每项附推荐）
 - **D1 谁能改电台 IFF/呼号**：现状任何人走到 10 格内即可改，而改电台 IFF 会改整船 IFF（敌人摸上船即可让你的近防打友军）。①维持；②**放置者/船主锁 + 可授权同网成员（推荐）**，旧电台无主人时首个改码者成为主人；③仅 OP。
@@ -159,6 +160,8 @@ radionet/
 - **D7 UI 重做范围**：①只修痛点（选点、完成/取消、地图入口，**推荐**）；②按 PL-003 N4 任务板整体重做。
 - **D8 AI 通信链是否认机载火控站点**：**推荐认**（与玩家网口径一致）；需 ACM owner 改 `DsJointTasks`。
 
+**用户拍板 2026-11-05**（经集成会话转达）：D1 维持现状（不加主人锁）；D2 删除全局免破坏区，"不破坏"只免 Milu 自身弹药；D3 "破坏方块"做成服务器配置开关、默认允许；D4–D8 全部按推荐（D4 IFF 码=网 + `RadioNetKey` 留口；D5 最近 5 分钟用过本网电台/对讲机的玩家收增量、独立通道 `radaraddon:radionet`；D6 每人未结呼叫 ≤8；D7 只修痛点；D8 AI 通信链认机载火控站点，改 `DsJointTasks` 须写清并跑 ACM/DS 回归）。
+
 ## 8 风险与验收
 - 风险：R1-2 收紧回复权限会改变"在 FCR 上回复同船电台来报"的手感 → 允许同船站点回复以保留；R1-3 拒绝新呼叫的条件极端（64 条全是进行中 AI 任务）才触发。ACM 测试替身已漂移（基线即编译失败），R3 前需 ACM owner 修复。
 - 每步离线测试：javac 编译**真实类**（`RadioNetView/Rules/SavedData/Ops 片段/MiluStrikeOps 区管理/RadioNetSyncPacket`）+ 替身，配旧代码失败反例/变异体；回归 `test_iff_registry`、`test_airborne_iff`、`test_iff_intercept`，对比基线不新增失败。
@@ -166,3 +169,44 @@ radionet/
 
 ## 9 回顾
 （实测后补）
+
+## 10 R6 召唤友方 AI 队友机（用户 11-05 追加需求）
+
+用户原话："研究 taov 和我们目前的 ai 机制……用 vs 实体 taov 的 ai（jh17 和 noxes 这些都是我们的 ai 蓝图）去实现新的支援方式，比如召唤一个 jh17 ai 作为队友（刷出来就是玩家那一方的，会攻击玩家报点附近的敌方 ai），jh17 在玩家召唤的位置盘旋，玩家标记目标后呼叫进入盘旋航线的 jh17 打击一次目标，jh17 就开始进场攻击一次目标。"
+
+### 10.1 现有零件（源码 @776db986，研究记录见本节证据）
+| 需要 | 现成 | 证据 |
+|---|---|---|
+| 蓝图 | jar 内 31 份；对地攻击 7 种 jh17 / jh17-s25 / jh17-jdam / noxes-jdam / jh17-bomb / noxes-bomb / jh17-nuke；生成池权重 0 不自然刷 | `resources/data/radaraddon/ai_schematics/index.txt`、`ai/tac/GaRoster.java:17-27`、`ai_vehicles/bundled.json:21-29` |
+| 刷真 VS 实体 | `CampaignBodies.spawnable/find` 取模板（缺蓝图返回 null，防空壳）→ `TaovAiBridge.ensurePoolSlot` → `spawnChunksReady`（只认已加载区块）/`clearSpawn` → `TaovAISpawningUtils.spawnVehicleFromUnit`；`bind` 写 AI_INFO、姿态、初速 | `campaign/CampaignBodies.java:502-537,553-584,606-657`、`arena/TaovAiBridge.java:185-272`、`ai/ground/body/GroundTaovSpawn.java:44-70` |
+| 谁来飞 | 对地攻击 AI `GaPilot`（PROGRAM 持杆），`GaDriver.adopt` 显式接管（带 ADOPTED，名单扫描不抢）；旧脑见 `TacRoster.flies` 自动让出 | `ai/tac/GaDriver.java:181-195,233-248`、`TacRoster.java:28-29`、`FighterAirPilot.java:330` |
+| 盘旋待命 | 规划器"无目标巡逻"= 绕 `memory.anchor` 半径 700 m、离地 250–500 m | `ai/tac/GaPlanner.java:54,133,207-219`、`GaMemory.java:16` |
+| 打一个指定点 | `GaPilot.strikeAt(Vec3)` 设 `fixed`，但只经 `GaDriver.nukeAt`（拒非核弹型）暴露，且 `fixed` 永不清→会反复打 | `GaPilot.java:312-334`、`GaDriver.java:167-175` |
+| 一轮的边界 | `memory.passes` 每轮结束 +1（进场→俯冲→脱离→盘旋） | `GaPilot.java:298-303`、`GaPlanner.java:56-79,353-427` |
+| 敌我 | 生成黑板 `team=TaovFactionBridge.teamKey(玩家)`、`isFriendly=true`；`IffRegistry.setTransient(船, 网 IFF)`（不存档，DroneStation 已这样用）；黑板需周期重写 | `compat/taov/TaovAllyIff.java:63-83,165-228`、`IffRegistry.java:79-106`、`CampaignBodies.java:500-505` |
+| 选目标 | `GaSense.scan` 每 10 tick 取 5 km 内最近的贴地 VS 船/步行玩家，过 `AiMissileTargeting.isLegalBvr` | `ai/tac/GaSense.java:29,39-66`、`ai/AiMissileTargeting.java:338-366` |
+| 付费/退款 | MiluStrikeOps 扣券→挂起→取消/下线退；生成类付款幂等日志 `DsSpawnQuote`（RESERVED/TAKEN/SETTLED/REFUND） | `radionet/MiluStrikeOps.java:58-130`、`deadlystrike/DsSpawnQuote.java:113-156`、`工作经验/lessons/ds-workbench-deployment.md:24` |
+
+### 10.2 缺口（必须新做或改别人的模块）
+1. **只打敌方 AI**：现有判定做不到"只打报点附近的敌方 AI、不打任何玩家"；需在 `GaSense.scan` 加支援分支（只收战役单位/敌方 TAOV AI，且在本网新鲜敌对标记 R 米内；永不收玩家与 isFriend/同队/玩家方 AI）。
+2. **僚机目标不复核**（`GaPilot.java:323-330`）、**非战役编队 zone 一律 "free"**（`GaDriver.java:105-107`）→ 队友机可能被编进敌方 jh17 编队跟着打友军；支援机必须不入编队或 zone=`support:<iff>`。
+3. **打一轮就回**：呼叫时设 `fixed`（点或标记附近的 VS 船）并记 `passes`；`passes` 增加即清 `fixed/target`→回到绕 anchor 巡逻。
+4. **退场**：到时/弹药预算用完/召唤者下线/受损（TAOV massDeadline 0.75）→ `GaDriver.disown/drop` + `TaovAiBridge.purge`；开服 `AIPool.reset` 会收回所有 AI（不能拦），支援活不过重启→需退款规则。
+5. **全程弹药上限**：对地 AI 用虚空弹（AGM 8 发、火箭/机炮无限，只有每轮上限）。
+6. **入口与协议**：新操作走 R2 独立通道 `radaraddon:radionet`（不再给主通道加 op 语义）。
+
+### 10.3 方案（推荐）
+- 服务端新顶层类 `radionet/AirSupportOps`（下单/扣券/幂等日志/生命周期/退款）+ `radionet/AirSupportSortie`（单架记录：召唤者、网 IFF、船号+代次、anchor、到期、已用攻击轮、状态 SUMMONING→LOITER→INBOUND→LOITER…→RTB/GONE）；`ai/tac/GaSupport`（包内访问 `GaPilot`：设 anchor、发起一轮、轮末回巡逻、目标过滤）；`GaDriver.support(...)` 与 `adopt` 同规则、带 ADOPTED。
+- 玩家流程：轮盘/地图"队友机"→选蓝图→在召唤点（≤2000 m、区块已加载）出现并盘旋；地图上显示为本网站点"JH17-1"；网内敌对标记 R 内的敌方 AI 自动打；玩家在地图选一个标记→"呼叫打击"→队友机下一轮进场打该点（标记附近有非友方 VS 船则锁船）→打完回盘旋并回报"完成一轮"。
+- 不改 `GaPlanner`（GF-1/JH-1 规定只加输入），只用 anchor / fixed / hold 三个输入；不新增持杆者；判友链只读服务端数据。
+- 分卡：R6-0 GA owner 审卡（动 `ai/tac` 的边界）→ R6-1 生成+阵营+盘旋+退场（命令 `/radar_ai support` 先跑通，不收费）→ R6-2 目标过滤+编队隔离+呼叫一轮 → R6-3 电台入口与付费（依赖 R2 通道）→ R6-4 实测。
+
+### 10.4 需要用户拍板（E1–E8，各附推荐）
+- **E1 可召唤的蓝图**：推荐 jh17（火箭+机炮+AGM）、jh17-s25、jh17-jdam、jh17-bomb、noxes-jdam、noxes-bomb；**不开放 jh17-nuke**。
+- **E2 价格与时长**：推荐每架次 20 券（Milu 一轮 AGM 为 6–9 券，约等于 2–3 轮），盘旋 8 分钟；每人同时 1 架、每网同时 2 架；TAOV 全服 12 架上限照算。
+- **E3 弹药**：①沿用对地 AI 的虚空弹（与现有 AI 一致，**推荐**），加全程上限：呼叫打击 3 轮 + 自主交战 3 轮，AGM 全程 4 发；②要求真实挂架弹药（与 BOUNDARIES"武器以挂架为准"一致，但蓝图默认无实物载荷，需另做装弹）。
+- **E4 自主交战范围**：推荐只打"本网新鲜敌对标记 600 m 内"的敌方 AI；没有标记时只盘旋不开火。
+- **E5 能不能打敌方玩家的载具**：推荐默认只打 AI（战役单位与敌方 TAOV AI），服务器配置可开 PvP；步行玩家任何情况都不打。
+- **E6 重启/掉线**：推荐召唤者下线→队友机返航消失、按剩余时间比例退券；服务器重启（TAOV 收回全部 AI）→尚未完成任何一轮则全额退，否则不退。
+- **E7 谁能呼叫它打击**：推荐召唤者 + 同网任何电台站点（经现有呼叫流程，收件人选"队友机"）。
+- **E8 出现位置**：推荐在召唤点上空 300 m 生成（要求该处区块已加载，否则拒绝并提示"靠近一点再召唤"）；备选：从玩家身后 2 km 进场。

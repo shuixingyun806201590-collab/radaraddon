@@ -15,6 +15,8 @@ public final class BreadSpreadSnap {
 	public final int lastStep;
 	public int step;
 	public int wait;
+	/** 创建时附近有米露"不破坏"弹体：铺开时不改方块（PL-014 D2，取代旧的全局免破坏区）。 */
+	public boolean noGrief;
 
 	public BreadSpreadSnap(ResourceKey<Level> dim, double x, double y, double z, boolean napalm, int lastStep) {
 		this.dim = dim;
