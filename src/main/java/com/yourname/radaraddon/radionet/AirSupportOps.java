@@ -281,6 +281,8 @@ public final class AirSupportOps {
         Set<Long> hulls = new HashSet<>();
         for (AirSupportSortie s : SORTIES.values()) if (s.shipId > 0) hulls.add(s.shipId);
         boolean pvp = RadioServerConfig.supportPvp();
+        Map<UUID, List<String>> fuel = new LinkedHashMap<>();
+        Set<UUID> owners = new HashSet<>();
         for (AirSupportSortie s : new ArrayList<>(SORTIES.values())) {
             ServerLevel l = server.getLevel(s.dim);
             if (l == null || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) {
@@ -331,9 +333,46 @@ public final class AirSupportOps {
                 g.rtb(pos, now);
                 s.state = AirSupportSortie.RTB;
                 mark(s, 6, now);
+                s.fuelNoted |= 1 << AirSupportFuel.OUT;
+                fuelNote(l, s, AirSupportFuel.outLine(s.label()), now, fuel, owners);
             } else if (s.state == AirSupportSortie.RTB && g.gone(pos, now)) {
                 mark(s, 7, now);
                 end(server, s, "返航离场", 0);
+            } else if (s.state == AirSupportSortie.LOITER) {
+                // 留空提示：50% / 2 分钟 / 1 分钟 / 30 秒各一次（一秒内跨几个节点只出一行）
+                long total = s.untilTick - s.startTick, left = s.untilTick - now;
+                int was = s.fuelNoted;
+                s.fuelNoted = AirSupportFuel.next(was, left, total);
+                if (s.fuelNoted != was) fuelNote(l, s, AirSupportFuel.line(s.label(), left, total), now, fuel, owners);
+            }
+        }
+        deliverFuel(server, fuel, owners);
+    }
+
+    /** 留空提示一行：召唤者 + 本网订阅者（不重复召唤者）。 */
+    private static void fuelNote(ServerLevel l, AirSupportSortie s, String line, long now, Map<UUID, List<String>> fuel, Set<UUID> owners) {
+        fuel.computeIfAbsent(s.owner, k -> new ArrayList<>()).add(line);
+        owners.add(s.owner);
+        for (UUID u : RadioNetFeed.listeners(l.dimension(), s.iff, now)) {
+            if (!u.equals(s.owner)) fuel.computeIfAbsent(u, k -> new ArrayList<>()).add(line);
+        }
+        RadarAddonMod.LOGGER.info("[R6] {} ship {} fuel note: {}", s.label(), s.shipId, line.substring(2));
+    }
+
+    /** 每个收件人这一秒只收一行（几架合并）；召唤者再听一声电台音，低于 1 分钟 / 油尽另在动作栏显示。离线跳过。 */
+    private static void deliverFuel(MinecraftServer server, Map<UUID, List<String>> fuel, Set<UUID> owners) {
+        for (Map.Entry<UUID, List<String>> e : fuel.entrySet()) {
+            ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
+            if (p == null) continue;
+            String msg = AirSupportFuel.merge(e.getValue());
+            p.displayClientMessage(Component.literal(msg), false);
+            if (!owners.contains(e.getKey())) continue;
+            AirSupportChime.play(p);
+            for (String line : e.getValue()) {
+                if (AirSupportFuel.urgent(line)) {
+                    p.displayClientMessage(Component.literal(line), true);
+                    break;
+                }
             }
         }
     }

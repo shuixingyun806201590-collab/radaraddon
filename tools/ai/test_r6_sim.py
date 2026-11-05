@@ -13,7 +13,8 @@ second enemy far from any mark -> GA: next pass on it, helicopter / fighter: fli
 no more shots -> fuel (8 min) out -> flies away from the summon point, no shot -> removed (消失), ledger settled.
 Gates per type: milestone order and times, orbit radius, targets only the enemies (never the decoys), every shot inside the weapon's
 envelope, magazines full at every plan (unlimited), fire pacing (no spam with unlimited rounds), never into the ground, no NaN,
-call complete within 150 s, back in orbit within 120 s, RTB gone within 61 s and at least 800 m further out, /radar_support probe text.
+call complete within 150 s, back in orbit within 120 s, RTB gone within 61 s and at least 800 m further out, /radar_support probe text,
+fuel reminders (50% / 2 min / 1 min / 30 s / out) once each to the owner and a same-net radio user.
 Self test per type: PASS verdict in chat (milestones 生成..完成呼叫), aircraft and target removed.
 Mutants (each must fail a gate): no egress on RTB, fuel-out never returns, fighter magazine not topped up, GA call target kept after the
 pass, player vehicles allowed as targets.
@@ -55,7 +56,7 @@ public class R6Sim {
 
  static void fresh() { srv = new MinecraftServer(); W = new ServerLevel("overworld"); W.server = srv; srv.ow = W; srv.levels.put(W.dimension(), W);
   AirSupportOps.started(srv); SupportDrivers.P.clear(); SupportDrivers.RES.clear(); SupportDrivers.refuse = null; SupportDrivers.ended.clear();
-  AirSupportSpawn.fail = null; AirSupportSpawn.keys.clear(); AirSupportSpawn.teams.clear(); IffRegistry.T.clear(); }
+  AirSupportSpawn.fail = null; AirSupportSpawn.keys.clear(); AirSupportSpawn.teams.clear(); IffRegistry.T.clear(); RadioNetFeed.NET.clear(); AirSupportChime.PLAYED.clear(); }
  static TestShip ship(long id, double x, double y, double z, String name) { TestShip s = new TestShip(id, x, y, z, name); W.ships.add(s); return s; }
  static TestShip byId(long id) { return (TestShip) com.yourname.radaraddon.vs2.VsPhysics.shipById(W, id); }
 
@@ -225,6 +226,7 @@ public class R6Sim {
   fresh();
   String N = NAME[type];
   ServerPlayer pl = new ServerPlayer("pilot" + type, W, 0, 64, 0); pl.inv.cheques = 100;
+  ServerPlayer mate = new ServerPlayer("mate" + type, W, 50, 64, 0); RadioNetFeed.NET.put(1234, List.of(mate.getUUID()));
   Vec3 home = new Vec3(0, 64, 0);
   String say = AirSupportOps.summonAs(pl, 1234, type, home, true);
   Run r = new Run(); r.type = type; r.s = AirSupportOps.ownedBy(pl.getUUID());
@@ -312,6 +314,11 @@ public class R6Sim {
   for (var e : r.minGap.entrySet()) ck(e.getValue() >= gap(e.getKey(), r.s.driver) - 0.05,
     N + " " + e.getKey() + " paced by its planner despite unlimited rounds: closest " + e.getValue() + " s >= " + gap(e.getKey(), r.s.driver));
   ck(!r.nan && r.minAgl >= (r.s.driver == GaSupport.HELI ? HeliPilot.FLOOR_CLEAR - 1e-6 : 20), N + " never into the ground (lowest " + Math.round(r.minAgl) + " m AGL), no NaN");
+  List<String> fuel = pl.chat.stream().filter(c -> c.contains("[队友机]")).toList();
+  ck(fuel.size() == 5 && fuel.get(0).contains("04:00（50%）") && fuel.get(1).contains("02:00（25%）") && fuel.get(2).contains("01:00（13%）")
+     && fuel.get(3).contains("00:30（6%）") && fuel.get(4).contains("燃油耗尽") && fuel.stream().allMatch(c -> c.contains(r.s.label())),
+     N + " fuel reminders 50% / 2 min / 1 min / 30 s / out, once each: " + fuel);
+  ck(mate.chat.stream().filter(c -> c.contains("[队友机]")).toList().equals(fuel), N + " same-net radio user gets the same reminders");
   ck(probe != null && probe.contains("累计开火") && probe.contains("到达盘旋✓") && probe.contains(r.s.label()), N + " /radar_support probe shows milestones and fire: " + probe);
   int nShots = r.shots.size();
   Map<String, Integer> kinds = new TreeMap<>(); for (String s : r.shots) kinds.merge(s.split(" ")[1], 1, Integer::sum);
@@ -336,6 +343,9 @@ public class R6Sim {
   for (int k = 0; k < limit && r.s.state != AirSupportSortie.GONE; k++) tick(r, movers);
   String verdict = op.chat.isEmpty() ? "" : op.chat.get(op.chat.size() - 1);
   ck(verdict.contains("自检 PASS"), N + " selftest verdict PASS: " + verdict);
+  List<String> fuel = op.chat.stream().filter(c -> c.contains("[队友机]")).toList();
+  ck(fuel.size() == 5 && fuel.get(0).contains("02:00（67%）") && fuel.get(1).contains("01:30（50%）") && fuel.get(2).contains("01:00（33%）")
+     && fuel.get(3).contains("00:30（17%）") && fuel.get(4).contains("燃油耗尽"), N + " 3 min selftest fuel reminders in order, once each: " + fuel);
   ck(W.purged.contains(r.sid) && W.purged.contains(target), N + " selftest removes aircraft and target");
   ck(r.wrongTarget.isEmpty() && r.outside.isEmpty(), N + " selftest shots at the target inside the envelope: " + r.wrongTarget + r.outside);
   long fired = r.s.reached[4], done = r.s.reached[5];

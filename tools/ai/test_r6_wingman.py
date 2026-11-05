@@ -92,7 +92,8 @@ stub('net/minecraft/server/level/ServerPlayer', '''public class ServerPlayer {
  public net.minecraft.world.phys.Vec3 position() { return pos; }
  public net.minecraft.world.phys.Vec3 getLookAngle() { return new net.minecraft.world.phys.Vec3(0, 0, 1); }
  public net.minecraft.world.entity.player.Inventory getInventory() { return inv; }
- public void displayClientMessage(net.minecraft.network.chat.Component c, boolean b) { chat.add(c.text()); }
+ public final java.util.List<String> bar = new java.util.ArrayList<>();
+ public void displayClientMessage(net.minecraft.network.chat.Component c, boolean b) { (b ? bar : chat).add(c.text()); }
 }''')
 stub('net/minecraftforge/network/NetworkEvent', 'public class NetworkEvent { public static class Context {} }')
 # world seams
@@ -177,6 +178,10 @@ stub(P + 'radionet/AirSupportSpawn', '''public final class AirSupportSpawn {
   if (fail != null) return fail; long id = next++; l.ships.add(new com.yourname.radaraddon.TestShip(id, pos.x, pos.y, pos.z, key.substring(8)));
   teams.add(team + (friendly ? "" : "!hostile")); keys.add(key); out[0] = id; return null; }
  static void keepInfo(Object ship, String key, String team) {} }''')
+stub(P + 'radionet/RadioNetFeed', '''public final class RadioNetFeed { public static final java.util.Map<Integer, java.util.List<java.util.UUID>> NET = new java.util.HashMap<>();
+ public static java.util.List<java.util.UUID> listeners(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, int iff, long now) { return NET.getOrDefault(iff, java.util.List.of()); } }''')
+stub(P + 'radionet/AirSupportChime', '''public final class AirSupportChime { public static final java.util.List<String> PLAYED = new java.util.ArrayList<>();
+ public static void play(net.minecraft.server.level.ServerPlayer p) { PLAYED.add(p.name); } }''')
 stub(P + 'radionet/RadioNetOps', '''public final class RadioNetOps {
  public static RadioStationSnap findNear(net.minecraft.server.level.ServerPlayer p) { return null; }
  public static boolean nearRadio(net.minecraft.server.level.ServerPlayer p, net.minecraft.core.BlockPos pos) { return true; } }''')
@@ -187,7 +192,7 @@ REAL = ['ai/tac/GaSupport.java', 'ai/tac/GaTarget.java', 'ai/tac/GaMemory.java',
         'radionet/AirSupportOps.java', 'radionet/AirSupportCatalog.java', 'radionet/AirSupportSortie.java', 'radionet/AirSupportLedger.java', 'radionet/AirSupportLedgerEntry.java',
         'radionet/RadioServerConfig.java', 'radionet/RadioNetSavedData.java', 'radionet/RadioMarkSnap.java', 'radionet/RadioCallSnap.java',
         'radionet/RadioJointTask.java', 'radionet/RadioJointMember.java', 'radionet/RadioJointReview.java',
-        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java', 'radionet/AirSupportHulls.java',
+        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java', 'radionet/AirSupportHulls.java', 'radionet/AirSupportFuel.java',
         'ai/ship/ShipIffRule.java', 'ai/ship/ShipIffFacts.java', 'ai/ship/ShipIffVerdict.java', 'ai/ship/ShipRoe.java',
         'aps/CiwsUnknownVsRule.java']
 
@@ -206,7 +211,7 @@ public class R6Probe {
  static MinecraftServer srv; static ServerLevel W;
  static void fresh() { srv = new MinecraftServer(); W = new ServerLevel("overworld"); W.server = srv; srv.ow = W; srv.levels.put(W.dimension(), W);
   AirSupportOps.started(srv); SupportDrivers.P.clear(); SupportDrivers.RES.clear(); SupportDrivers.refuse = null; SupportDrivers.ended.clear();
-  AirSupportSpawn.fail = null; AirSupportSpawn.keys.clear(); AirSupportSpawn.teams.clear(); IffRegistry.T.clear(); }
+  AirSupportSpawn.fail = null; AirSupportSpawn.keys.clear(); AirSupportSpawn.teams.clear(); IffRegistry.T.clear(); RadioNetFeed.NET.clear(); AirSupportChime.PLAYED.clear(); }
  static TestShip ship(long id, double x, double y, double z, String name) { TestShip s = new TestShip(id, x, y, z, name); W.ships.add(s); return s; }
  static void mark(int iff, int code, double x, double z, byte aff) { var m = new RadioMarkSnap(); m.iff = iff; m.code = code; m.x = x; m.y = 64; m.z = z; m.affiliation = aff; m.createdTick = W.now; RadioNetSavedData.get(W).marks.add(m); }
  static void tick() { W.now += AirSupportOps.MAINT_EVERY; AirSupportOps.tick(srv); }
@@ -398,6 +403,50 @@ public class R6Probe {
    ck(op.chat.stream().anyMatch(c -> c.contains("自检 PASS")), "selftest " + type + " verdict PASS: " + op.chat.get(op.chat.size() - 1));
   }
 
+  // ---------------- fuel reminders (留空提示): 50% / 2 min / 1 min / 30 s once each, then fuel out; owner + same-net listeners, merged
+  ck(AirSupportFuel.initial(9600) == 0 && AirSupportFuel.next(0, 9600, 9600) == 0 && AirSupportFuel.next(0, 4801, 9600) == 0, "8 min fuel: nothing before 50%");
+  int fm = AirSupportFuel.next(0, 4800, 9600);
+  ck(fm == 1 << AirSupportFuel.HALF && AirSupportFuel.next(fm, 4780, 9600) == fm, "50% node once");
+  ck(AirSupportFuel.line("JH17-1", 4800, 9600).equals("§e[队友机] JH17-1 剩余油量 04:00（50%），到时返航"), "line = type-number, mm:ss, percent: " + AirSupportFuel.line("JH17-1", 4800, 9600));
+  ck(AirSupportFuel.line("X", 2381, 9600).contains("02:00（25%）") && AirSupportFuel.line("X", 1181, 9600).contains("01:00（13%）"), "a node shows its round time whatever tick the second lands on");
+  ck(AirSupportFuel.line("X", 1181, 9600).startsWith("§e") && AirSupportFuel.line("X", 600, 9600).startsWith("§c") && AirSupportFuel.outLine("X").startsWith("§c"), "under 1 min (and fuel out) in red");
+  ck(AirSupportFuel.next(0, 500, 9600) == 15, "a jump over several nodes marks them all at once (one line)");
+  ck(AirSupportFuel.initial(2000) == 1 << AirSupportFuel.TWO_MIN, "100 s of fuel: the 2 min node counts as passed at the start");
+  fresh();
+  ServerPlayer fo = new ServerPlayer("fo", W, 0, 64, 0), mate = new ServerPlayer("mate", W, 0, 64, 0), stranger = new ServerPlayer("stranger", W, 0, 64, 0);
+  RadioNetFeed.NET.put(1234, List.of(fo.getUUID(), mate.getUUID())); RadioNetFeed.NET.put(4321, List.of(stranger.getUUID()));
+  AirSupportOps.summonAs(fo, 1234, 0, new Vec3(0, 64, 0), false);
+  var fso = AirSupportOps.ownedBy(fo.getUUID());
+  int seenHalf = -1;
+  while (fso.state != AirSupportSortie.RTB && W.now < fso.untilTick + 200) {
+   tick();
+   if (seenHalf < 0 && fo.chat.stream().anyMatch(c -> c.contains("（50%）"))) { seenHalf = fo.chat.size(); AirSupportOps.tick(srv); AirSupportOps.tick(srv); }
+  }
+  AirSupportOps.tick(srv);
+  List<String> ofo = fo.chat.stream().filter(c -> c.contains("[队友机]")).toList(), omate = mate.chat.stream().filter(c -> c.contains("[队友机]")).toList();
+  ck(ofo.size() == 5 && ofo.get(0).contains("04:00（50%）") && ofo.get(1).contains("02:00（25%）") && ofo.get(2).contains("01:00（13%）")
+     && ofo.get(3).contains("00:30（6%）") && ofo.get(4).contains("燃油耗尽"), "owner: 50%, 2 min, 1 min, 30 s, fuel out, once each, in order: " + ofo);
+  ck(ofo.get(0).contains(fso.label()) && ofo.get(3).startsWith("§c") && ofo.get(2).startsWith("§e"), "owner lines name the aircraft; red under 1 min");
+  ck(omate.equals(ofo), "same-net radio user sees the same five lines");
+  ck(stranger.chat.stream().noneMatch(c -> c.contains("[队友机]")), "another net sees nothing");
+  ck(AirSupportChime.PLAYED.stream().filter(n -> n.equals("fo")).count() == 5 && !AirSupportChime.PLAYED.contains("mate"), "owner hears the radio chime on each reminder, teammates do not");
+  ck(fo.bar.size() == 2 && fo.bar.get(0).contains("00:30") && fo.bar.get(1).contains("燃油耗尽") && mate.bar.isEmpty(), "owner's action bar for the red ones only: " + fo.bar);
+  ck(fo.chat.stream().noneMatch(c -> c.contains("油量见底")), "no second fuel-out report from the aircraft");
+  fresh();
+  ServerPlayer w1 = new ServerPlayer("w1", W, 0, 64, 0), w2 = new ServerPlayer("w2", W, 100, 64, 0), ear = new ServerPlayer("ear", W, 0, 64, 0);
+  RadioNetFeed.NET.put(1234, List.of(ear.getUUID()));
+  AirSupportOps.summonAs(w1, 1234, 0, new Vec3(0, 64, 0), false); AirSupportOps.summonAs(w2, 1234, 3, new Vec3(300, 64, 0), false);
+  var ws1 = AirSupportOps.ownedBy(w1.getUUID()); var ws2 = AirSupportOps.ownedBy(w2.getUUID());
+  while (ws1.state != AirSupportSortie.RTB && W.now < ws1.untilTick + 200) tick();
+  tick();
+  List<String> oear = ear.chat.stream().filter(c -> c.contains("[队友机]")).toList();
+  ck(oear.size() == 5 && oear.stream().allMatch(c -> c.contains(ws1.label()) && c.contains(ws2.label()) && c.contains(" §7| ")), "two aircraft in the air: one merged line per node for the net, not two: " + oear);
+  ck(w1.chat.stream().filter(c -> c.contains("[队友机]")).allMatch(c -> c.contains(ws1.label()) && !c.contains(ws2.label())), "each owner only hears about their own aircraft");
+  long earBefore = ear.chat.stream().filter(c -> c.contains("[队友机]")).count(), w1Before = w1.chat.stream().filter(c -> c.contains("[队友机]")).count();
+  AirSupportOps.started(srv); tick(); AirSupportOps.login(w1); AirSupportOps.login(ear); for (int i = 0; i < 5; i++) tick();
+  ck(ear.chat.stream().filter(c -> c.contains("[队友机]")).count() == earBefore && w1.chat.stream().filter(c -> c.contains("[队友机]")).count() == w1Before,
+     "restart / re-login: nothing repeated");
+
   // ---------------- restart refunds (E6)
   fresh();
   var led = AirSupportLedger.get(W);
@@ -538,6 +587,10 @@ if __name__ == '__main__':
     expect_fail('returning still fights', mutate('ai/tac/GaSupport.java', 'if (brain == null || own == null || s.rtb) return out;', 'if (brain == null || own == null) return out;'), 'returning aircraft does not engage')
     expect_fail('fuel-out never returns', mutate('radionet/AirSupportOps.java', '''            if (s.state == AirSupportSortie.LOITER && now >= s.untilTick) {''', '''            if (false) {'''), 'fuel out: return')
     expect_fail('logout full refund', mutate('radionet/AirSupportOps.java', 's.state == AirSupportSortie.RTB ? 0 : s.proRata(now);', 's.state == AirSupportSortie.RTB ? 0 : s.cost;'), 'refunds 15 of 20')
+    expect_fail('fuel reminder every second', mutate('radionet/AirSupportOps.java', 'if (s.fuelNoted != was) fuelNote(', 'if (s.fuelNoted != 0) fuelNote('), 'once each, in order')
+    expect_fail('fuel reminders not merged', mutate('radionet/AirSupportOps.java', 'String msg = AirSupportFuel.merge(e.getValue());', 'String msg = e.getValue().get(e.getValue().size() - 1);'), 'one merged line per node')
+    expect_fail('no start mask', mutate('radionet/AirSupportFuel.java', 'if (threshold(n, total) >= total) mask |= 1 << n;', 'if (false) mask |= 1 << n;'), 'counts as passed at the start')
+    expect_fail('no teammates', mutate('radionet/AirSupportOps.java', 'if (!u.equals(s.owner)) fuel.computeIfAbsent(u, k -> new ArrayList<>()).add(line);', ''), 'same-net radio user sees')
     expect_fail('restart refunds used too', mutate('radionet/AirSupportLedger.java', 'if (!e.used && e.cost > 0) {', 'if (e.cost > 0) {'), 'used one not')
     ciws = (SRC / 'aps/CiwsVsTargeting.java').read_text(encoding='utf-8')
     i_sup = ciws.index('AirSupportHulls.contains(ship.id())'); i_side = ciws.index('TaovAllyIff.isPlayerSideAi(level, ship.id())')

@@ -38,6 +38,8 @@ public final class AirSupportSortie {
     /** 自检（selftest）出勤：不收费，结束时报告里程碑。 */
     public boolean selftest;
     public final java.util.List<Long> selftestTargets = new java.util.ArrayList<>();
+    /** 已提示过的留空节点（{@link AirSupportFuel} 位掩码，只在内存，随架次生灭）。 */
+    public int fuelNoted;
 
     public AirSupportSortie(long id, UUID owner, String ownerName, ResourceKey<Level> dim, int iff, String blueprint, String key,
                             String team, Vec3 anchor, int cost, long startTick, long untilTick) {
@@ -60,6 +62,7 @@ public final class AirSupportSortie {
         this.cost = cost;
         this.startTick = startTick;
         this.untilTick = untilTick;
+        this.fuelNoted = AirSupportFuel.initial(untilTick - startTick);
     }
 
     /** 按剩余时间比例的退款（向下取整）。 */
