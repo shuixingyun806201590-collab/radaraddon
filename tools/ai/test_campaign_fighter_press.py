@@ -140,16 +140,15 @@ def pins():
     try:
         base = subprocess.run(["git", "show", f"{BASE}:src/main/java/com/yourname/radaraddon/ai/FighterAirPilot.java"],
                               cwd=ROOT, capture_output=True, text=True, check=True).stdout
-        changed = subprocess.run(["git", "diff", "--name-only", BASE, "--", "src/main"], cwd=ROOT, capture_output=True,
-                                 text=True, check=True).stdout.split()
-        untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", "src/main"], cwd=ROOT,
-                                   capture_output=True, text=True, check=True).stdout.split()
     except (subprocess.CalledProcessError, FileNotFoundError):
         print("SKIP pins: no git base", BASE)
         return
-    allowed = {"src/main/java/com/yourname/radaraddon/ai/FighterAirPilot.java",
-               "src/main/java/com/yourname/radaraddon/ai/CampaignFighterPress.java"}
-    check(set(changed + untracked) <= allowed, f"game code changed only in FighterAirPilot + CampaignFighterPress ({changed + untracked})")
+    # Scope, robust to other merges on the integration line: the press is used only by FighterAirPilot (and itself);
+    # FighterAirPilot's old envelope / fire / save code is pinned byte for byte below.
+    users = sorted(str(f.relative_to(SRC)).replace("\\", "/") for f in SRC.rglob("*.java")
+                   if "CampaignFighterPress" in f.read_text(encoding="utf-8", errors="replace"))
+    check(PROD.exists() and users == ["ai/CampaignFighterPress.java", "ai/FighterAirPilot.java"],
+          f"only FighterAirPilot uses CampaignFighterPress ({users})")
     for head in ("private void applyBvrEnvelope(double range, long myId)", "private void applyFox2Envelope(double range, long myId)",
                  "private void applyShipPass(double range)", "private void applyGraphFire(", "private boolean fireBvrFar(",
                  "private boolean fireFox2(", "private boolean launch(ServerLevel sl, BlockPos worldPosition, boolean close, boolean fox2)",
