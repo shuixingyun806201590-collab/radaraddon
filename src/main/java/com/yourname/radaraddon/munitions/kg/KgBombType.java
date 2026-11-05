@@ -5,11 +5,16 @@ package com.yourname.radaraddon.munitions.kg;
  *
  * <p>User 11-04 ("以航空炸弹 18 为锚"): 110KG is the bread general bomb (kind 23, {@code TaovHeBlast.HEAVY_BOMB_POWER} 18).
  * Heavier marks scale by the cube root of the equivalent from that anchor, {@code power = 18 * cbrt(kg / 110)}:
- * 240 -> 23.4, 540 -> 30.6, 870 -> 35.9 (below the single-event cap 40). They are appended once their art lands.
+ * 240 -> 23.4, 540 -> 30.6, 870 -> 35.9 (below the single-event cap 40).
+ * ART-INT-2 (docs/ai/tasks/2026-11-05-art-int2.md) appends the three heavier marks with their art (heavy_1/2/3). They are
+ * full-size rounds (4.05 / 4.70 / 5.20 blocks), so they load the single pylon only; the 2x2x2 compact bay is 110KG-only.
  * Append only: ordinals and ids are registry names.
  */
 public enum KgBombType {
-    KG110("kg110", 110, true);
+    KG110("kg110", 110, true),
+    KG240("kg240", 240, false),
+    KG540("kg540", 540, false),
+    KG870("kg870", 870, false);
 
     public static final int ANCHOR_KG = 110;
 
