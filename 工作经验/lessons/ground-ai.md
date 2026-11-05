@@ -1,7 +1,7 @@
 # 地面 AI 坦克经验入口（GV / RD）
 
 - 状态：入口页｜2026-10-30｜计划 [PL-007](../../docs/ai/plans/PL-007-ground-ai-tank-20261029.md)
-- 关键词：AI坦克 T-72 履带驾驶 炮塔 寻路 路网 桥 战术 战役 视觉 听觉 发现 轮式 汽车 TR-6 回退 ground_ai turret did not assemble 熔断 血 0% 卡着不动 步战车 no path 城镇 电车
+- 关键词：AI坦克 T-72 履带驾驶 炮塔 寻路 路网 桥 隧道 城镇 战术 战役 视觉 听觉 轮式 TR-6 回退 ground_ai turret did not assemble 熔断 血 0% 卡着不动 步战车 no path 城镇 电车
 
 | 主题 | 经验 |
 |---|---|
@@ -10,7 +10,7 @@
 | 炮塔装不上 / 刷了又没 / VS 建船断开 CBC 炮链 / 熔断（GV-8） | [ground-turret-assemble](ground-turret-assemble.md) |
 | TAOV 结构炮塔（炮座 + companion）/ 池船 T72 / 几秒被回收（质量线）/ 炮座伺服（GV-9） | [TK-010](../tech/TK-010-taov-tank-turret.md) |
 | 服务器卡顿时坦克蹦蹦跳跳、不会开（车轮过期） | [wheel-server-lag](wheel-server-lag.md) |
-| 寻路 | [ground-nav](ground-nav.md) |
+| 寻路；生成器的路 / 城（GV-20） | [ground-nav](ground-nav.md)、[ground-world-roads](ground-world-roads.md) |
 | 战术（排、掩体、侧翼） | [groundtac](groundtac.md) |
 | 乘员战术（打烟、抢修履带、脱离接触、危险区寻路，GV-11） | [ground-crew](ground-crew.md) |
 | 二次召唤失灵（TAOV 船号复用）/ 存蓝图丢炮塔 / AI 烟看不见（GV-12） | [ground-reuse](ground-reuse.md) |
@@ -18,7 +18,7 @@
 | 窄街篱笆可碾、打掉后还打残骸、斜置卡墙角、装填掩蔽（GV-13） | [ground-crush-nav](ground-crush-nav.md) |
 | 不再全知：视野 / 发现要时间 / 蹲草丛夜里 / 听枪炮引擎 / 炮塔扫视 / 绕圈搜索 / 少躲（GV-14） | [ground-vision](ground-vision.md) |
 | 步战车：AI 操纵重型机炮遥控武器站（机炮 + 反坦克导弹，锁定 / 限速 / 无玩家发射）（GV-15） | [ground-ifv](ground-ifv.md) |
-| 程序生成蓝图用 Copycats+ 伪装方块（形状 / 朝向 / 方块实体格式 / 不写 Item 变空框，轮式 ACV 步战车） | [copycat-shapes](copycat-shapes.md) |
+| 程序生成蓝图用 Copycats+ 伪装方块（形状 / 朝向 / 方块实体 / 不写 Item 变空框，ACV 步战车） | [copycat-shapes](copycat-shapes.md) |
 | 挨一发就 0 血躲着不动（扣血按 100 t 默认质量）/ 步战车走 TAOV 池船（GV-16） | [ground-hp-debit](ground-hp-debit.md) |
 | 城镇里全部 no path / 隔街看不见（电车锁链当成地面，GV-16c） | [ground-overhead](ground-overhead.md) |
 | T-72 不爱动：行进间射击、对战台架训练参数、抢修烟幕补放（GV-17） | [ground-move-fire](ground-move-fire.md) |

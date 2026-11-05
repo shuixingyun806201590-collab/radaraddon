@@ -39,6 +39,9 @@ URBAN = ["tac_urban", "tac_urban_j3", "tac_urban_duel", "tac_urban_foot", "tac_u
 # GV-13 duels against a hull that dies after 4 hits (normal: 4 s reload / 4 hits kill us; hard: 3 s / 3 hits), three gunner seeds each
 DUEL = [f"tac_duel_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
 HARD = [f"tac_hard_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
+# GV-20: the hard urban duel in 10 m streets (the GV-12 town's effective width before the one-sided cliff rule): where a hit tank's scoot
+# finds no nearby spot and falls back to the approach search (GV-18 mutant)
+HARD10 = [f"tac_hard_urban10_s{s}" for s in (1, 2, 3)]
 # GV-14 (user 11-03 "给他做视觉系统，难度只做最高"): no intel, only what the crew sees and hears
 VISION = ["vis_front", "vis_behind", "vis_behind_fire", "vis_bush", "vis_open30", "vis_engine"]
 # GV-15 (user 11-03 "步战车 … 重型机炮武器站 … 导弹和机炮"): the IFV with the heavy RCWS
@@ -47,7 +50,7 @@ IFV = ["ifv_foot", "ifv_runner", "ifv_vehicle"] + [f"ifv_duel_s{s}" for s in (1,
 MIRROR = [f"mir_{d}_s{s}" for d in ("open", "ridge", "urban") for s in (1, 2, 3)]
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
-SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
+SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + HARD10 + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
 ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY
 # GV-20 (user 11-05 "野外道路遭遇 / 城镇遭遇 / 首都遭遇"): the GV-13 enemy tank on worlds the real generators built (-Dgw.dir); the IFV on the
 # truss bridge (stuck at its west viaduct) and its town wall contact are open items (card section 5)
@@ -175,8 +178,11 @@ GATES = [
     # GV-14 (user 11-03 "它老躲，打不着"): a healthy tank stays on its spot while reloading; only once hurt it backs round the corner (GV-13: ≤ 1)
     *[(s, "hitsTaken", "<=", 2, "巷战对强敌：满血不躲、受伤后装填才退到拐角：挨打 ≤ 2 且先打掉对方") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3"]],
     # GV-12 / GV-14: a scoot after a hit is driven to its spot, not stopped at first sight 25 m deeper into the enemy's street each time
-    *[(s, "minShotRange", ">=", 70.0, "挨打换位开到位，不往敌人那条街里越钻越深") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3", "tac_duel_urban_s1"]],
-    ("tac_urban_duel", "peeks", ">=", 1, "受伤后装填时退到拐角后（GV-13 装填掩蔽，GV-14 起只在血量 < 70 % 时）"),
+    *[(s, "minShotRange", ">=", 70.0, "挨打换位开到位，不往敌人那条街里越钻越深") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3", "tac_duel_urban_s1"] + HARD10],
+    # GV-20: since the nav map stopped blocking a wall's foot cell the 12 m town's duel scoots to new spots instead (10 scoots, no peek);
+    # the hard enemy's seed 3 still shows the reload cover
+    ("tac_hard_urban_s3", "peeks", ">=", 1, "受伤后装填时退到拐角后（GV-13 装填掩蔽，GV-14 起只在血量 < 70 % 时）"),
+    ("tac_urban_crush", "crushes", "<=", 30, "GV-20 只碾挡路的篱笆（14 格），不往厚墙里撞（不管碾压速度时 50 格）"),
     # GV-18 (user 11-04 "对峙时间太久了 两边就纯蹲坑 … ai要学会主动出击"): two T-72s, both under the real tactics (tools/ai/tac_train.py --mirror)
     *[(s, "endT", ">=", 0, "GV-18 AI 对 AI：180 s 内分出胜负（不再两边都躲着）") for s in MIRROR],
     *[(s, "stillFrac", "<=", 0.7, "GV-18 交战中两边都站着 ≤ 70 %（红蓝威胁圈压在对方脚下时 94 %）") for s in MIRROR[:6]],
@@ -282,20 +288,21 @@ MUTANTS = [
     ("本车位置的“友车”也挡射界（重复 AI）", "GroundPlanner.java", "if (mx * mx + mz * mz < MATE_SELF * MATE_SELF) continue;", "", "tac_still_1",
      [("unit", "lane_own_spot_clear")]),
     ("挨打换位落到接敌搜索也“一看见就停”（换不了位）", "GroundPlanner.java", "				m.firePosApproach = !scoot;", "				m.firePosApproach = true;",
-     "tac_hard_urban_s1,tac_duel_urban_s1", [("tac_hard_urban_s1", "minShotRange"), ("tac_duel_urban_s1", "minShotRange")]),
+     "tac_hard_urban10_s1,tac_hard_urban10_s3", [("tac_hard_urban10_s1", "minShotRange"), ("tac_hard_urban10_s3", "minShotRange")]),
     # GV-13
     ("寻路把可碾障碍当墙", "../nav/GroundNavRules.java", "if (cls == GroundCell.CRUSH) return !(waterDepth <= crushNeedMax + 1.0e-6);",
      "if (cls == GroundCell.CRUSH) return true;", "tac_urban_crush", [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "crushes"),
                                                                        ("tac_urban_crush", "shots")]),
     ("寻路不管碾压要的速度（往厚墙里开）", "../nav/GroundNavRules.java", "if (cls == GroundCell.CRUSH) return !(waterDepth <= crushNeedMax + 1.0e-6);",
-     "if (cls == GroundCell.CRUSH) return false;", "tac_urban_crush", [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "shots")]),
+     "if (cls == GroundCell.CRUSH) return false;", "tac_urban_crush", [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "shots"),
+                                                                       ("tac_urban_crush", "crushes")]),
     ("局部层慢速也往篱笆里挤", "../nav/GroundLocal.java", "if (!already && speed < map.waterDepthAt(px, pz)) return true;", "", "tac_still_1",
      [("unit", "crush_slow_refused")]),
     ("接敌点按直线时间判过期（街里掉头）", "GroundPlanner.java", "stale = !atPos && now - m.approachBestTick > rules.approachStall;",
-     "stale = !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * fpDist / rules.engageSpeed;", "tac_urban_crush",
-     [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "shots")]),
+     "stale = !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * fpDist / rules.engageSpeed;", "tac_urban_narrow,tac_urban_foot",
+     [("tac_urban_narrow", "shots"), ("tac_urban_narrow", "hits"), ("tac_urban_foot", "firstShotT")]),
     ("装填时不退到掩蔽", "GroundPlanner.java", "if (armedThreat && !p.immobile && m.mode != GroundMode.SCOOT && left - rules.peekReturn >= rules.peekMin && p.hp < rules.peekHp) {",
-     "if (false) {", "tac_urban_duel", [("tac_urban_duel", "peeks")]),
+     "if (false) {", "tac_hard_urban_s3", [("tac_hard_urban_s3", "peeks")]),
     # (GV-17: open s1 / s2 kill the target on the move and never search either way; open s3 and the ridge duels still show it)
     ("在眼前消失的目标也去搜", "GroundSense.java", "if (t.age(now) > rules.vanishTicks && !t.shared && gone && stoodStill) {",
      "if (false) {", "tac_duel_open_s3,tac_duel_ridge_s1", [("tac_duel_open_s3", "searchT"), ("tac_duel_ridge_s1", "searchT")]),

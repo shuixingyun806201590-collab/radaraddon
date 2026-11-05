@@ -460,6 +460,10 @@ public final class GroundTacBench {
 			l.add(duel("tac_hard_open_s" + seed, ScenarioLib.std(), -30, 60, ScenarioLib.EAST, 230, 60, seed, true));
 			l.add(duel("tac_hard_ridge_s" + seed, ScenarioLib.std().ridgeX(10, 1.5, 12), -50, 60, ScenarioLib.EAST, 230, 60, seed, true));
 			l.add(duel("tac_hard_urban_s" + seed, town(), 55, -50, ScenarioLib.NORTH, 185, 105, seed, true));
+			// GV-20: the same fight in 10 m streets — the effective street width the GV-12 town had before the nav map stopped blocking the cell
+			// at a wall's foot (GV-20 one-sided cliff rule): the room where a hit tank finds no nearby fire position and falls back to the
+			// approach search (GV-18)
+			l.add(duel("tac_hard_urban10_s" + seed, town(10), 55, -50, ScenarioLib.NORTH, 185, 105, seed, true));
 		}
 		// GV-18 (user 11-04 "对峙时间太久了 两边就纯蹲坑 … ai要学会主动出击"): two T-72s, both under the real tactics — open ground, a crest
 		// in front of each side (both can go hull-down), the town; each with the sides swapped (team 1 = west / east) for the training

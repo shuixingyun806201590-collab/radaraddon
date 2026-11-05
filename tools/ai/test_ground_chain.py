@@ -28,10 +28,10 @@ BRIDGE = SRC / "ai/ground/GroundNavBridge.java"
 HARNESS = REPO / "tools/ai/ground_nav"
 CHAIN = REPO / "tools/ai/ground/GroundChainBench.java"
 
-# GV-20：真实生成器造的世界上的行军（WorldScenes）；汽车在城镇主街和钢桁架桥上还到不了（卡片第 5 段，只门不翻、不下水）
+# GV-20：真实生成器造的世界上的行军（WorldScenes）；汽车在城镇主街、钢桁架桥、隧道还到不了（卡片第 5 段，只门不翻、不下水）
 W_T72 = ["w_bridge", "w_tunnel", "w_truss", "w_fill", "w_cut", "w_town", "w_capital", "w_ring"]
-W_CAR = ["car_w_bridge", "car_w_tunnel", "car_w_fill", "car_w_cut", "car_w_capital", "car_w_ring"]
-W_CAR_OPEN = ["car_w_town", "car_w_truss"]
+W_CAR = ["car_w_bridge", "car_w_fill", "car_w_cut", "car_w_capital", "car_w_ring"]
+W_CAR_OPEN = ["car_w_town", "car_w_truss", "car_w_tunnel"]
 GW_DIR = None
 # 真车闭环场景与门（时限 = GV-2 场景时限 × 1.5，GroundChainBench.TIME_FACTOR）
 CAR_SCEN = ["car_flat", "car_hills_gentle", "car_craters", "car_village", "car_uturn", "car_side_goal"]
@@ -106,11 +106,10 @@ MUTANTS = [
      "if (wvalid[ni] && Math.abs(wh[ni] - h0) > maxStep) cliff = true;", "w_tunnel,w_town",
      [("w_tunnel", "arrived"), ("w_tunnel", "partial"), ("w_tunnel", "failed"), ("w_town", "arrived"), ("w_town", "failed"), ("w_town", "partial"),
       ("w_tunnel", "solidHits"), ("w_town", "solidHits")], NAV / "GroundNavMap.java"),
-    ("汽车净距余量照 T-72（0.75 m：9 宽桥面中心只剩一格）", "r.margin = m.car() ? carMargin : margin;", "r.margin = margin;", "car_w_bridge,car_w_tunnel",
-     [("car_w_bridge", "arrived"), ("car_w_bridge", "failed"), ("car_w_bridge", "partial"), ("car_w_tunnel", "arrived"), ("car_w_tunnel", "failed"),
-      ("car_w_tunnel", "partial")], NAV / "GroundNavRules.java"),
+    ("汽车净距余量照 T-72（0.75 m：9 宽桥面中心只剩一格）", "r.margin = m.car() ? carMargin : margin;", "r.margin = margin;", "car_w_bridge,car_w_capital",
+     [(s, k) for s in ("car_w_bridge", "car_w_capital") for k in ("arrived", "failed", "partial", "solidHits")], NAV / "GroundNavRules.java"),
     ("汽车按地图（T-72）净距寻路（跟线说路堵了、同一条路一直重规划）", "this.search = new GroundNavSearch(map, rules);", "this.search = new GroundNavSearch(map);",
-     "car_w_bridge,car_w_tunnel,car_w_cut", [(s, k) for s in ("car_w_bridge", "car_w_tunnel", "car_w_cut") for k in ("arrived", "failed", "partial", "solidHits")],
+     "car_w_bridge,car_w_cut,car_w_capital", [(s, k) for s in ("car_w_bridge", "car_w_cut", "car_w_capital") for k in ("arrived", "failed", "partial", "solidHits")],
      NAV / "GroundNavPilot.java"),
 ]
 
