@@ -1,0 +1,7 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "radaraddon:sam/heli_ircm_pod"
+  },
+  "elements": []
+}

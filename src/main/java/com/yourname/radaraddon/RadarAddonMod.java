@@ -2119,6 +2119,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.industry.IndustryDim.register(bus);
       com.yourname.radaraddon.activity.ActivityDim.register(bus);
       BLOCK_ENTITIES.register(bus);
+      com.yourname.radaraddon.heliircm.HeliIrcmRegistry.register(bus);
       MENUS.register(bus);
       ENTITIES.register(bus);
       com.yourname.radaraddon.deadlystrike.DsFigurineLuckyAura.EFFECTS.register(bus);

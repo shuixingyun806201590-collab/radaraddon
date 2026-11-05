@@ -1,4 +1,8 @@
 {
+  "block.radaraddon.heli_ircm_pod": "球头吊舱（外观）",
+  "block.radaraddon.heli_ircm_wingtip_left": "翼尖吊舱（左，外观）",
+  "block.radaraddon.heli_ircm_wingtip_right": "翼尖吊舱（右，外观）",
+  "block.radaraddon.heli_ircm_pod.appearance": "仅外观挂载，按放置朝向定向。",
   "block.modernwarfare.multiplesmokelauncher_1": "多重抛射烟雾弹（沙色复合）",
   "block.modernwarfare.multiplesmokelauncher_2": "多重抛射烟雾弹（绿色复合）",
   "block.modernwarfare.multiplesmokelauncherfuhe_1": "多重抛射烟雾弹（复合）",

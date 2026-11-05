@@ -1,9 +1,10 @@
-# 当前交接
+# 交接
 - 舰载/SAM / GPT：D:/5-build-repair@b5511fc8，integrate-sam-batteries-20261018 已推；S400/PAC2/PAC3五弹九架已接入，F504B9A0封存包已覆盖海猴，旧4A0DE721已备份；fleet=13，实机待验。
 
 仅改自己条目。
 
-## 当前任务与范围
+## 活跃任务
+- HELI-IRCM-INT / GPT：[卡](docs/ai/tasks/2026-11-05-heli-ircm-int.md)；吊舱接入，待验、未部署。
 - HA-3/发布 / GPT：EW0.1.5.4@4bb421ac/A586CF24已覆盖海猴，旧包备份；构建/封存/CRC及BAL2/吊机/镜头检查过；[记录](docs/ai/deploy-log.md)，游戏待验、专服未同步。
 - 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
 - 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
@@ -30,18 +31,18 @@
 - GV 地面AI / Claude：GV-8–16c/[17](docs/ai/tasks/2026-11-04-gv17-move-fire.md)（含GV-10/11；16动AiCombatMass）已合整合线，实机待验。
 - 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机 BOOM-1/2/[3](docs/ai/tasks/2026-11-03-crane-hook.md)、[KD-1](docs/ai/tasks/2026-11-03-kinetic-drive.md)、[LIFT-1–3](docs/ai/tasks/2026-11-03-crane-lift.md)、城镇 CITY-6–[15](docs/ai/tasks/2026-11-03-city15-interiors-trees.md)+RD-7 已合整合线（ext13、event1），编译待验；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md)选A：RIG-0–6+P已合，编译/实机待验
 - RADIO-R1 / Claude：已合；[R6](docs/ai/tasks/2026-11-05-r6-ai-wingman-support.md)待审
-- 动共享文件前核对变化。
+- 共享变更先核对。
 
-## 运行/发布基线
-- 三包身份与协议：[deploy-log](docs/ai/deploy-log.md)，核对 [G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
-- 构建/双端：[环境说明](AGENTS_DEV_ENV.md)。**必须双端同 jar 全退再进**。
-- `D:/5-hot352` 禁放主线升协议包；见 [边界约定](docs/ai/BOUNDARIES.md)。
+## 发布
+- 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
+- [构建](AGENTS_DEV_ENV.md)；必须双端同 jar 全退再进。
+- `D:/5-hot352` 禁放主线升协议包；[边界](docs/ai/BOUNDARIES.md)。
 
 ## 共享文件
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
-## 最近结果（最多 3 条）
+## 近况（最多3条）
 - 11-04 Claude：CITY-15–[23](docs/ai/tasks/2026-11-04-city22-airport-facilities.md)+RAIL-1/KD-1/GV-16–18/PERF-2b/ONX-1已合，待验
 
-## 去哪里查
-- 经验：[索引](工作经验/INDEX.md)。旧交接：[归档说明](docs/ai/ARCHIVE.md)。
+## 索引
+- [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。
