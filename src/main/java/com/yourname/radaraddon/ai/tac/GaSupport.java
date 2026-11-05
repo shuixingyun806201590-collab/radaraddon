@@ -27,6 +27,9 @@ import java.util.Set;
  * <li>永不打步行玩家；默认不打玩家载具与任何队友机（服务器 PvP 开关放开）；</li>
  * <li>呼叫：对地机下一轮进场打呼叫点（{@link #LOCK_R} 内有船锁船，否则打点），打完一轮回盘旋；制空 / 直升机飞到呼叫点盘旋交战，
  *     开火后 {@link #ENGAGE_HOLD} 秒或到点 {@link #IDLE_HOLD} 秒没目标即完成；{@link #CALL_GIVE_UP} 秒没完成作废。</li>
+ * <li>指定进入方向（RW-3，地图 12 点钟盘）：先沿目标外的圆弧绕到那一侧的就位点（{@link SupportOrbit#setupWaypoint}），就位期间不取目标；
+ *     到了那一侧（喷气机还要机头朝目标）才放出目标，规划器照常直线进场 / 直升机按当时方位定 AGM 站位，于是从那一侧打；
+ *     {@link SupportOrbit#SETUP_GIVE_UP} 秒没就位就照常打；对地机没打出弹的一轮会再回那一侧重进。</li>
  * </ul>
  * 服务器线程。顶层类。
  */
@@ -56,6 +59,13 @@ public final class GaSupport {
 	TacV egress;
 	/** 轮末 / 呼叫完成 / 返航回报（电台侧取走后清空）。 */
 	String report;
+	/** 进入方向（钟点 1..12，0 = 不指定）；setup = 正在往那一侧就位；heldFixed = 就位前先收着的对地机固定目标。 */
+	int ingressHour, pendingHour;
+	boolean setup;
+	long setupSince, lastNow;
+	/** 本机上一 tick 的位置（就位绕行的航路点按它算）。 */
+	TacV lastPos;
+	GaTarget heldFixed;
 
 	/** 探针：累计开火数（导弹、火箭、炸弹、炮弹）、出现过目标、当前与盘旋中心的水平距离、当前模式名、当前目标。 */
 	public long shots;
@@ -81,6 +91,17 @@ public final class GaSupport {
 
 	public boolean canStrike() { return !striking && !rtb; }
 
+	/** 本次呼叫指定的进入钟点（0 = 不指定）。 */
+	public int ingressHour() { return ingressHour; }
+
+	/** 正在往进入方向那一侧就位。 */
+	public boolean settingUp() { return setup; }
+
+	/** 下一次呼叫的进入钟点（电台侧在呼叫前设；1..12 有效，其它 = 不指定）。 */
+	public void nextIngress(int hour) {
+		pendingHour = SupportOrbit.validHour(hour) ? hour : 0;
+	}
+
 	/** 取走一条回报（没有则 null）。 */
 	public String takeReport() {
 		String r = report;
@@ -90,7 +111,30 @@ public final class GaSupport {
 
 	/** 本 tick 的巡逻中心（制空 / 直升机呼叫时飞到呼叫点；返航时是离场点）。 */
 	public TacV centre() {
+		if (setup && striking && !rtb && strikePoint != null) return SupportOrbit.setupWaypoint(TacSense.v(strikePoint), lastPos, ingressHour, setupDist());
 		return SupportOrbit.centre(anchor, rtb, egress, striking, driver != GA, strikePoint == null ? null : TacSense.v(strikePoint));
+	}
+
+	double setupDist() {
+		return driver == HELI ? SupportOrbit.SETUP_HELI : driver == TAC ? SupportOrbit.SETUP_FIGHTER : SupportOrbit.SETUP_JET;
+	}
+
+	/** 就位检查（每 tick，在交给规划器前）：到了那一侧或就位超时就结束就位，放出目标、重置呼叫作废计时。返回是否刚结束。 */
+	boolean setupTick(TacV pos, TacV vel, long now) {
+		lastNow = now;
+		if (pos != null) lastPos = pos;
+		if (!setup) return false;
+		if (!striking || rtb || strikePoint == null) {
+			setup = false;
+			return false;
+		}
+		boolean there = SupportOrbit.onSide(TacSense.v(strikePoint), pos, ingressHour, setupDist(), driver == HELI ? null : vel);
+		boolean late = now - setupSince > SupportOrbit.SETUP_GIVE_UP * 20;
+		if (!there && !late) return false;
+		setup = false;
+		strikeSince = now;
+		report = there ? "已到 " + ingressHour + " 点方向，进入攻击" : "没能绕到 " + ingressHour + " 点方向，按现在的位置进入攻击";
+		return true;
 	}
 
 	/** 油尽：飞向离场点，不再交战（"燃油耗尽"提示由电台侧 AirSupportFuel 发，这里不另报）。 */
@@ -100,6 +144,8 @@ public final class GaSupport {
 		rtbSince = now;
 		striking = false;
 		egress = SupportOrbit.egress(anchor, pos == null ? anchor : TacSense.v(pos));
+		setup = false;
+		heldFixed = null;
 	}
 
 	/** 返航完成（电台侧据此删船）。 */
@@ -122,7 +168,13 @@ public final class GaSupport {
 		probe.strikePoint = point;
 		List<GaTarget> near = scan(l, ship, shipId, own, probe);
 		startCall(point, now);
-		p.fixed = near.isEmpty() ? GaTarget.point(point, own.distanceTo(point)) : near.get(0);
+		GaTarget fixed = near.isEmpty() ? GaTarget.point(point, own.distanceTo(point)) : near.get(0);
+		if (setup) {
+			heldFixed = fixed;
+			p.fixed = null;
+		} else {
+			p.fixed = fixed;
+		}
 		p.target = null;
 		lastPasses = p.memory.passes;
 		return null;
@@ -150,10 +202,17 @@ public final class GaSupport {
 		firstShotAt = -1;
 		arrivedAt = -1;
 		shotsAtCall = shots;
+		ingressHour = pendingHour;
+		pendingHour = 0;
+		setup = SupportOrbit.validHour(ingressHour);
+		setupSince = now;
+		heldFixed = null;
 	}
 
 	private void endCall(String why) {
 		striking = false;
+		setup = false;
+		heldFixed = null;
 		calls++;
 		report = why;
 	}
@@ -170,8 +229,9 @@ public final class GaSupport {
 	}
 
 	private boolean callTimedOut(long now) {
-		if (!striking || now - strikeSince <= CALL_GIVE_UP * 20) return false;
+		if (!striking || setup || now - strikeSince <= CALL_GIVE_UP * 20) return false;
 		striking = false;
+		heldFixed = null;
 		report = "呼叫作废：" + Math.round(CALL_GIVE_UP) + " 秒内没能完成（目标丢失或打不到），回到盘旋";
 		return true;
 	}
@@ -180,6 +240,11 @@ public final class GaSupport {
 
 	/** 对地机 tick 前：盘旋中心、弹药补满、呼叫超时 / 返航时清固定目标。 */
 	void before(GaPilot p, long now) {
+		if (setupTick(p.last == null ? null : p.last.pos, p.last == null ? null : p.last.vel, now) && heldFixed != null) {
+			p.fixed = heldFixed;
+			p.target = null;
+			heldFixed = null;
+		}
 		p.memory.anchor = centre();
 		p.agm.rounds = GaAgmStock.ROUNDS;
 		if (callTimedOut(now) || rtb) {
@@ -204,6 +269,14 @@ public final class GaSupport {
 				p.fixed = null;
 				p.target = null;
 				endCall("呼叫打击完成一轮（第 " + (calls + 1) + " 次呼叫），回到盘旋");
+			} else if (striking && SupportOrbit.validHour(ingressHour) && p.fixed != null) {
+				// 指定了方向：没打出去的一轮回到那一侧重进，不在原地兜圈换了方向
+				heldFixed = p.fixed;
+				p.fixed = null;
+				p.target = null;
+				setup = true;
+				setupSince = lastNow;
+				report = "呼叫目标这一轮没打出去，回 " + ingressHour + " 点方向重进";
 			} else if (striking) report = "呼叫目标这一轮没打出去，再进一轮";
 		}
 		probe(p.target != null, p.target == null ? "" : p.target.label(), p.lastCmd == null ? "" : p.lastCmd.mode.label,
@@ -212,6 +285,7 @@ public final class GaSupport {
 
 	/** 制空机 tick 前：盘旋中心、导弹补满。 */
 	void beforeTac(TacPilot p, long now) {
+		setupTick(p.last == null ? null : p.last.pos, p.last == null ? null : p.last.vel, now);
 		p.memory.anchor = centre();
 		p.far = TacPilot.FAR_ROUNDS;
 		p.close = TacPilot.CLOSE_ROUNDS;
@@ -227,6 +301,7 @@ public final class GaSupport {
 
 	/** 直升机 tick 前：盘旋中心、AGM / 空空弹补满。 */
 	void beforeHeli(HeliPilot p, long now) {
+		setupTick(p.body == null ? null : p.body.pos, null, now);
 		p.memory.anchor = centre();
 		p.agm = p.kind == HeliPlanner.KIND_AGM ? HeliPilot.AGM_ROUNDS : 0;
 		p.aam = p.kind == HeliPlanner.KIND_AA ? HeliPilot.AAM_ROUNDS : 0;
@@ -279,7 +354,7 @@ public final class GaSupport {
 	static List<GaTarget> scan(ServerLevel l, Object ship, long sid, Vec3 own, GaSupport s) {
 		List<GaTarget> out = new ArrayList<>();
 		BlockPos brain = TacSense.brainPos(ship);
-		if (brain == null || own == null || s.rtb) return out;
+		if (brain == null || own == null || s.rtb || s.setup) return out;
 		List<Vec3> zones;
 		double radius;
 		if (s.striking && s.strikePoint != null) {
@@ -315,7 +390,7 @@ public final class GaSupport {
 	static long tacTarget(ServerLevel l, Object ship, long sid, long current, TacPicture p, GaSupport s) {
 		BlockPos brain = TacSense.brainPos(ship);
 		long id = 0L;
-		if (!s.rtb && brain != null) {
+		if (!s.rtb && !s.setup && brain != null) {
 			TacV c = s.centre();
 			List<Vec3> zones = new ArrayList<>();
 			zones.add(new Vec3(c.x, c.y, c.z));

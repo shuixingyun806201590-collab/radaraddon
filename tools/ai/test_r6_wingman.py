@@ -152,6 +152,8 @@ stub(P + 'ai/tac/SupportDrivers', '''public final class SupportDrivers {
   Object p = P.get(sid); if (p == null) return "不是盘旋中的队友机";
   if (p instanceof GaPilot g) return g.support.callStrike(l, com.yourname.radaraddon.vs2.VsPhysics.shipById(l, sid), g, pt, l.getGameTime());
   return supportOf(d, sid).callStation(pt, l.getGameTime()); }
+ public static String strike(net.minecraft.server.level.ServerLevel l, int d, long sid, net.minecraft.world.phys.Vec3 pt, int hour) {
+  GaSupport s0 = supportOf(d, sid); if (s0 != null) s0.nextIngress(hour); return strike(l, d, sid, pt); }
  public static void end(net.minecraft.server.level.ServerLevel l, int d, long sid, String why) { RES.remove(sid); P.remove(sid); ended.add(sid + ":" + why); }
  public static double groundAt(net.minecraft.server.level.ServerLevel l, double x, double z) { return 64; }
  /* test hooks into the package-private per-driver logic */
@@ -192,7 +194,7 @@ REAL = ['ai/tac/GaSupport.java', 'ai/tac/GaTarget.java', 'ai/tac/GaMemory.java',
         'radionet/AirSupportOps.java', 'radionet/AirSupportCatalog.java', 'radionet/AirSupportSortie.java', 'radionet/AirSupportLedger.java', 'radionet/AirSupportLedgerEntry.java',
         'radionet/RadioServerConfig.java', 'radionet/RadioNetSavedData.java', 'radionet/RadioMarkSnap.java', 'radionet/RadioCallSnap.java',
         'radionet/RadioJointTask.java', 'radionet/RadioJointMember.java', 'radionet/RadioJointReview.java',
-        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java', 'radionet/AirSupportHulls.java', 'radionet/AirSupportFuel.java', 'radionet/AirSupportWheel.java', 'radionet/AirSupportIdentity.java',
+        'radionet/RadioNetIndex.java', 'radionet/RadioStationSnap.java', 'radionet/AirSupportHulls.java', 'radionet/AirSupportFuel.java', 'radionet/AirSupportWheel.java', 'radionet/AirSupportIdentity.java', 'radionet/AirSupportClock.java',
         'ai/ship/ShipIffRule.java', 'ai/ship/ShipIffFacts.java', 'ai/ship/ShipIffVerdict.java', 'ai/ship/ShipRoe.java',
         'aps/CiwsUnknownVsRule.java']
 
@@ -484,6 +486,60 @@ public class R6Probe {
   ck(allyList.equals(List.of("x", "team-p")) && AirSupportIdentity.withAlly(allyList, "team-p").size() == 2 && AirSupportIdentity.withAlly(null, "team-p").equals(List.of("team-p")),
      "withAlly: adds the key once, keeps the others, copes with an immutable or missing list");
 
+  // ---------------- RW-3 attack-from clock dial: map hour -> side, position first, then release
+  ck(AirSupportClock.hourAt(100, 40, 100, 100, 14, 74) == 12 && AirSupportClock.hourAt(160, 100, 100, 100, 14, 74) == 3
+     && AirSupportClock.hourAt(100, 160, 100, 100, 14, 74) == 6 && AirSupportClock.hourAt(40, 100, 100, 100, 14, 74) == 9, "dial: up 12, right 3, down 6, left 9");
+  ck(AirSupportClock.hourAt(105, 98, 100, 100, 14, 74) == AirSupportClock.AUTO && AirSupportClock.hourAt(300, 100, 100, 100, 14, 74) == AirSupportClock.OUTSIDE,
+     "dial: centre = auto, outside = back");
+  ck(AirSupportClock.hourAt(100 + 50 * Math.sin(Math.toRadians(44)), 100 - 50 * Math.cos(Math.toRadians(44)), 100, 100, 14, 74) == 1
+     && AirSupportClock.hourAt(100 + 50 * Math.sin(Math.toRadians(46)), 100 - 50 * Math.cos(Math.toRadians(46)), 100, 100, 14, 74) == 2, "dial: nearest hour");
+  ck(AirSupportClock.hourZh(7).equals("7 点（西南）") && AirSupportClock.hourZh(0).equals("自动"), "hour text");
+  TacV h12 = SupportOrbit.hourDir(12), h3 = SupportOrbit.hourDir(3), h6 = SupportOrbit.hourDir(6);
+  ck(Math.abs(h12.z + 1) < 1e-9 && Math.abs(h3.x - 1) < 1e-9 && Math.abs(h6.z - 1) < 1e-9, "12 = north (-Z), 3 = east (+X), 6 = south (+Z)");
+  TacV sp = SupportOrbit.setupPoint(new TacV(100, 64, 100), 9, 2500);
+  ck(Math.abs(sp.x + 2400) < 1e-6 && Math.abs(sp.z - 100) < 1e-6, "setup point 2.5 km to the west for 9 o'clock");
+  TacV tgt = new TacV(0, 64, 0);
+  ck(SupportOrbit.onSide(tgt, new TacV(-2000, 400, 100), 9, 2500, new TacV(50, 0, 0)), "west of the target, heading at it: in position");
+  ck(!SupportOrbit.onSide(tgt, new TacV(-2000, 400, 100), 9, 2500, new TacV(-50, 0, 0)), "west but flying away: not yet (would orbit and lose the side)");
+  ck(!SupportOrbit.onSide(tgt, new TacV(2000, 400, 0), 9, 2500, null) && !SupportOrbit.onSide(tgt, new TacV(-500, 400, 0), 9, 2500, null), "wrong side / too close: not yet");
+  ck(SupportOrbit.onSide(tgt, new TacV(-1000, 100, 300), 9, 1100, null), "helicopter: side and distance only");
+  fresh();
+  TestShip ih = ship(40, 2000, 364, 0, "rseji-AGM");
+  ship(41, 0, 64, 0, "T72");
+  var hsi = new GaSupport(40, GaSupport.HELI, new Vec3(2000, 64, 0)); hsi.exclude = Set.of(40L);
+  var hpi = new HeliPilot(HeliPlanner.KIND_AGM); hpi.support = hsi; hpi.body = new HeliBody(new TacV(2000, 144, 0), new TacV(0, 0, 0), 0, 0);
+  hsi.nextIngress(9);
+  ck(hsi.callStation(new Vec3(0, 64, 0), 0) == null && hsi.settingUp() && hsi.ingressHour() == 9, "helicopter call from 9 o'clock: positioning first");
+  hsi.beforeHeli(hpi, 1);
+  TacV wpt = hpi.memory.anchor;
+  ck(Math.abs(Math.hypot(wpt.x, wpt.z) - SupportOrbit.SETUP_HELI) < 1e-6 && Math.abs(Math.toDegrees(Math.atan2(wpt.x, -wpt.z)) - 150) < 1e-6
+     && GaSupport.scan(W, ih, 40, ih.pos, hsi).isEmpty(), "positioning from the far side: go round on the circle (60° ahead), never across the target; no targets yet");
+  TacV near9 = SupportOrbit.setupWaypoint(tgt, new TacV(-1000, 0, -300), 9, 1100), sp9 = SupportOrbit.setupPoint(tgt, 9, 1100);
+  ck(Math.abs(near9.x - sp9.x) < 1e-9 && Math.abs(near9.z - sp9.z) < 1e-9, "within 60° of the side: head for the setup point itself");
+  hpi.body = new HeliBody(new TacV(-1000, 144, 50), new TacV(0, 0, 0), 0, 0); hsi.beforeHeli(hpi, 2);
+  ck(!hsi.settingUp() && hpi.memory.anchor.x == 0 && hsi.takeReport().contains("9 点"), "on the west side: release, fly in to the call point");
+  ck(!GaSupport.scan(W, ih, 40, new Vec3(-1000, 144, 50), hsi).isEmpty(), "targets again after positioning");
+  hsi.nextIngress(0);
+  fresh();
+  TestShip ig = ship(50, 3000, 364, 0, "jh17");
+  ship(51, 0, 64, 0, "T72");
+  var gsi = new GaSupport(50, GaSupport.GA, new Vec3(3000, 64, 0)); gsi.exclude = Set.of(50L);
+  var gpi = new GaPilot(); gpi.support = gsi; gpi.last = new TacPicture(); gpi.last.pos = new TacV(3000, 364, 0); gpi.last.vel = new TacV(0, 0, 55);
+  gsi.nextIngress(6);
+  ck(gsi.callStrike(W, ig, gpi, new Vec3(0, 64, 0), 10) == null && gpi.fixed == null && gsi.heldFixed != null && gsi.heldFixed.shipId == 51L,
+     "GA call from 6 o'clock: target locked but held while positioning");
+  gsi.before(gpi, 11);
+  ck(gpi.fixed == null && Math.abs(Math.hypot(gpi.memory.anchor.x, gpi.memory.anchor.z) - SupportOrbit.SETUP_JET) < 1e-6
+     && gpi.memory.anchor.z > 2000 && gpi.memory.anchor.x > 1000, "GA positioning: round the circle toward the south side (60° ahead of its bearing)");
+  gpi.last.pos = new TacV(100, 364, 2300); gpi.last.vel = new TacV(0, 0, 55); gsi.before(gpi, 12);
+  ck(gpi.fixed == null && gsi.settingUp(), "south but flying away: keep circling");
+  gpi.last.vel = new TacV(0, 0, -55); gsi.before(gpi, 13);
+  ck(gpi.fixed != null && gpi.fixed.shipId == 51L && !gsi.settingUp() && gpi.memory.anchor.x == 3000, "south and heading at it: target released, planner runs in from the south");
+  gpi.memory.passes++; gsi.after(gpi);
+  ck(gsi.settingUp() && gpi.fixed == null && gsi.takeReport().contains("6 点"), "a pass that fired nothing goes back to the south side");
+  gsi.before(gpi, 13 + (long) (SupportOrbit.SETUP_GIVE_UP * 20) + 1);
+  ck(!gsi.settingUp() && gpi.fixed != null, "positioning gives up after 90 s and attacks anyway");
+
   // ---------------- restart refunds (E6)
   fresh();
   var led = AirSupportLedger.get(W);
@@ -621,7 +677,7 @@ if __name__ == '__main__':
     expect_fail('helicopter AGM not topped up', mutate('ai/tac/GaSupport.java', 'p.agm = p.kind == HeliPlanner.KIND_AGM ? HeliPilot.AGM_ROUNDS : 0;', ''), 'helicopter AGM topped up')
     expect_fail('fighter takes ground targets', mutate('ai/tac/GaSupport.java', 'if (op == null || op.y - TacSense.ground(l, op.x, op.z) <= TacSense.AIR_AGL) continue;', 'if (op == null) continue;'), 'fighter picks the enemy aircraft')
     expect_fail('no RTB centre', mutate('ai/tac/SupportOrbit.java', '\t\tif (rtb && egress != null) return egress;\n', ''), 'egress point')
-    expect_fail('returning still fights', mutate('ai/tac/GaSupport.java', 'if (brain == null || own == null || s.rtb) return out;', 'if (brain == null || own == null) return out;'), 'returning aircraft does not engage')
+    expect_fail('returning still fights', mutate('ai/tac/GaSupport.java', 'if (brain == null || own == null || s.rtb || s.setup) return out;', 'if (brain == null || own == null || s.setup) return out;'), 'returning aircraft does not engage')
     expect_fail('fuel-out never returns', mutate('radionet/AirSupportOps.java', '''            if (s.state == AirSupportSortie.LOITER && now >= s.untilTick) {''', '''            if (false) {'''), 'fuel out: return')
     expect_fail('logout full refund', mutate('radionet/AirSupportOps.java', 's.state == AirSupportSortie.RTB ? 0 : s.proRata(now);', 's.state == AirSupportSortie.RTB ? 0 : s.cost;'), 'refunds 15 of 20')
     expect_fail('fuel reminder every second', mutate('radionet/AirSupportOps.java', 'if (s.fuelNoted != was) fuelNote(', 'if (s.fuelNoted != 0) fuelNote('), 'once each, in order')
@@ -630,6 +686,8 @@ if __name__ == '__main__':
     expect_fail('no teammates', mutate('radionet/AirSupportOps.java', 'if (!u.equals(s.owner)) fuel.computeIfAbsent(u, k -> new ArrayList<>()).add(line);', ''), 'same-net radio user sees')
     expect_fail('wheel marks unsorted', mutate('radionet/AirSupportWheel.java', 'case RadioMarkSnap.AFF_HOSTILE -> 0;', 'case RadioMarkSnap.AFF_HOSTILE -> 9;'), 'hostile nearest first')
     expect_fail('allies not checked', mutate('radionet/AirSupportIdentity.java', '&& allies != null && allies.contains(want) ', ''), 'TAOV shows a red name')
+    expect_fail('no positioning hold', mutate('ai/tac/GaSupport.java', 'if (brain == null || own == null || s.rtb || s.setup) return out;', 'if (brain == null || own == null || s.rtb) return out;'), 'no targets yet')
+    expect_fail('release while flying away', mutate('ai/tac/SupportOrbit.java', 'return vh.len() > 1 && vh.unit().angle(off.scale(-1).unit()) <= SETUP_NOSE;', 'return true;'), 'keep circling')
     expect_fail('restart refunds used too', mutate('radionet/AirSupportLedger.java', 'if (!e.used && e.cost > 0) {', 'if (e.cost > 0) {'), 'used one not')
     ciws = (SRC / 'aps/CiwsVsTargeting.java').read_text(encoding='utf-8')
     i_sup = ciws.index('AirSupportHulls.contains(ship.id())'); i_side = ciws.index('TaovAllyIff.isPlayerSideAi(level, ship.id())')
@@ -657,9 +715,9 @@ if __name__ == '__main__':
         assert needle in wheel, 'wheel: ' + needle
     op = (SRC / 'network/RadioNetOpPacket.java').read_text(encoding='utf-8')
     assert 'case OP_SUMMON -> com.yourname.radaraddon.radionet.AirSupportOps.summon(player, pkt.radio, pkt.mission,' in op
-    assert 'case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId);' in op
+    assert 'case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId, pkt.mission);' in op, 'op 4 carries the hour in mission'
     assert 'case OP_SUPPORT_DISMISS -> com.yourname.radaraddon.radionet.AirSupportOps.dismiss(player);' in op
-    assert 'private static final String PROTOCOL = "3";' in (SRC / 'network/RadioNetChannel.java').read_text(encoding='utf-8'), 'radionet protocol unchanged'
+    assert 'private static final String PROTOCOL = "4";' in (SRC / 'network/RadioNetChannel.java').read_text(encoding='utf-8'), 'radionet protocol 4 (RW-3 strike hour)'
     spawn = (SRC / 'radionet/AirSupportSpawn.java').read_text(encoding='utf-8')
     for needle in ('bb.isFriendly = friendly;', 'bb.hired = friendly;', 'if (friendly) bb.allies = AirSupportIdentity.withAlly(bb.allies, bb.team);',
                    'if (info != null && AirSupportIdentity.ok(team, info.team, info.allies, info.hired, info.isFriendly)) return;',
@@ -678,5 +736,5 @@ if __name__ == '__main__':
         missing = [b for b in bps + ['T72'] if 'ship.default.' + b not in d]
         assert not missing, f + ' lacks TAOV ship names (raw ship.default.* on the name tag): ' + str(missing)
     print('CONTRACT OK: wingman TAOV board = team + allies(summoner key) + hired + friendly (green name), patched in place; selftest target enemy; lang names for all four types + T72')
-    print('CONTRACT OK: walkie wheel 场外支援种类 → 队友机 (4 types at the crosshair, strike a net mark, dismiss) sends radionet ops 3/4/5 to AirSupportOps; protocol still 3')
+    print('CONTRACT OK: walkie wheel 场外支援种类 → 队友机 (4 types at the crosshair, strike a net mark, dismiss) sends radionet ops 3/4/5 to AirSupportOps; protocol 4')
     print('ALL r6_wingman checks done')

@@ -4,6 +4,7 @@ import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.tac.GaSupport;
 import com.yourname.radaraddon.ai.tac.SupportDrivers;
+import com.yourname.radaraddon.ai.tac.SupportOrbit;
 import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
 import com.yourname.radaraddon.network.NetworkGuards;
@@ -156,6 +157,11 @@ public final class AirSupportOps {
 
     /** 电台入口：同网站点在地图上选一个标记，呼叫队友机去打。 */
     public static String strike(ServerPlayer player, BlockPos radio, int markCode) {
+        return strike(player, radio, markCode, 0);
+    }
+
+    /** RW-3：{@code hour} = 进入方向钟点（1..12，12 = 北；其它 = 不指定）。 */
+    public static String strike(ServerPlayer player, BlockPos radio, int markCode, int hour) {
         if (player == null) return "§c呼叫失败";
         if (radio == null || BlockPos.ZERO.equals(radio)) {
             RadioStationSnap near = RadioNetOps.findNear(player);
@@ -173,19 +179,24 @@ public final class AirSupportOps {
             }
         }
         if (mark == null) return "§c没有这个标记";
-        return strikeAt(player, self.iff, new Vec3(mark.x, mark.y, mark.z));
+        return strikeAt(player, self.iff, new Vec3(mark.x, mark.y, mark.z), hour);
     }
 
     /** 核心：挑本网一架能接的队友机（优先呼叫者自己的，否则离打击点最近的）去打 {@code point}。 */
     public static String strikeAt(ServerPlayer player, int iff, Vec3 point) {
+        return strikeAt(player, iff, point, 0);
+    }
+
+    public static String strikeAt(ServerPlayer player, int iff, Vec3 point, int hour) {
         if (player == null || !(player.level() instanceof ServerLevel l)) return "§c呼叫失败";
         if (point == null || !NetworkGuards.isFiniteVec(point)) return "§c打击点无效";
         AirSupportSortie pick = pickFor(l, iff, player.getUUID(), point);
         if (pick == null) return lastPickWhy;
-        String no = SupportDrivers.strike(l, pick.driver, pick.shipId, point);
+        String no = SupportDrivers.strike(l, pick.driver, pick.shipId, point, hour);
         if (no != null) return "§c" + no;
         pick.lastCaller = player.getUUID();
-        return "§a" + pick.label() + " 收到，" + (pick.driver == 0 ? "下一轮进场打 (" : "前往 (") + Math.round(point.x) + ", " + Math.round(point.z) + ")";
+        String from = SupportOrbit.validHour(hour) ? "先绕到 " + AirSupportClock.hourZh(hour) + " 方向再进入，" : "";
+        return "§a" + pick.label() + " 收到，" + from + (pick.driver == 0 ? "下一轮进场打 (" : "前往 (") + Math.round(point.x) + ", " + Math.round(point.z) + ")";
     }
 
     @Nullable
@@ -498,7 +509,8 @@ public final class AirSupportOps {
             if (probe) {
                 b.append("\n  ").append(s.milestones());
                 if (g != null) b.append("\n  模式 ").append(g.mode).append(" 目标 ").append(g.targetLabel.isEmpty() ? "无" : g.targetLabel)
-                        .append(" 离盘旋中心 ").append(Math.round(g.centreDist)).append(" m 累计开火 ").append(g.shots);
+                        .append(" 离盘旋中心 ").append(Math.round(g.centreDist)).append(" m 累计开火 ").append(g.shots)
+                        .append(SupportOrbit.validHour(g.ingressHour()) ? " 进入方向 " + AirSupportClock.hourZh(g.ingressHour()) + (g.settingUp() ? "（就位中）" : "") : "");
             }
             b.append('\n');
         }

@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 
 /**
  * C2S 电台新操作（通道 {@code radaraddon:radionet} v3）：D7 选点呼叫、收件站标完成、发起人撤销；
- * R6 召唤队友机（mission=机型序号，xyz=召唤点）、呼叫队友机打击（callId=标记代号）、解散自己的队友机。
+ * R6 召唤队友机（mission=机型序号，xyz=召唤点）、呼叫队友机打击（callId=标记代号，mission=进入方向钟点 1..12 / 0 不指定，radionet 4）、解散自己的队友机。
  * 旧操作仍走主通道 {@code RadioNetActionPacket}，编号与字段不变。服务端只把这些字段当请求，权限全由 {@link RadioNetOps} 按服务端数据判。
  */
 public class RadioNetOpPacket {
@@ -71,7 +71,12 @@ public class RadioNetOpPacket {
     }
 
     public static RadioNetOpPacket supportStrike(BlockPos radio, int markCode) {
-        return new RadioNetOpPacket(OP_SUPPORT_STRIKE, radio, BlockPos.ZERO, 0, markCode, null, "", "");
+        return supportStrike(radio, markCode, 0);
+    }
+
+    /** RW-3（radionet 4）：mission = 进入方向钟点（1..12，12 = 北；0 = 不指定）。 */
+    public static RadioNetOpPacket supportStrike(BlockPos radio, int markCode, int hour) {
+        return new RadioNetOpPacket(OP_SUPPORT_STRIKE, radio, BlockPos.ZERO, hour, markCode, null, "", "");
     }
 
     public static RadioNetOpPacket supportDismiss() {
@@ -121,7 +126,7 @@ public class RadioNetOpPacket {
                 case OP_CANCEL -> RadioNetOps.cancel(player, pkt.radio, pkt.callId);
                 case OP_SUMMON -> com.yourname.radaraddon.radionet.AirSupportOps.summon(player, pkt.radio, pkt.mission,
                         new net.minecraft.world.phys.Vec3(pkt.x, pkt.y, pkt.z));
-                case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId);
+                case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId, pkt.mission);
                 case OP_SUPPORT_DISMISS -> com.yourname.radaraddon.radionet.AirSupportOps.dismiss(player);
                 default -> "§c未知电台操作";
             };
