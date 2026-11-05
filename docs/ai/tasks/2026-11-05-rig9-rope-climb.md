@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待 Fable 审卡，审完才写代码）
+- 状态：修后可开工（Fable 5.1 11-05 审卡：第 8 段 4 条必须改，改完卡再开工）
 - 来源：用户 11-05："然后吊机的吊绳可以让玩家攀爬 同时当吊臂移动时在绳子上的玩家也能跟着一起动和旋转"。追问后用户选定绳子 = "起升钢索（吊臂头→吊钩）" + "吊索（吊钩→货物）"；手感按提问里写的：像梯子——靠上去按前进/跳往上爬，潜行停在绳上不滑，没动作慢慢往下滑；变幅、回转、伸缩、收放绳时人跟着绳子走，回转时视角也跟着转。
 - 执行：代码 + 离线测试：Claude Opus 5.5 / 高；编译 / 实机：Grok 4.7 / xhigh
 - 准入：代码执行者能推送 GitHub；编译 / 实机执行者能本机编译并进游戏（含专用服 `allow-flight=false` 一项）
@@ -101,3 +101,26 @@
 
 ## 8 审查结论
 （Fable 5.1 填）
+
+**结论：修后可开工**（审的是卡，不是代码；基线 `dc4fe4190` 是 `6212c6145` 的父提交，核对无误；`sendData();` 现为 4 处；`test_tel_gunner.py` 第 1 段只按文本钉 `ContraptionClimb` 的 toLocalVector / CLIMBABLE / isPassenger / flying，第 3 段加一行不会碰到）。第 2 段的已证事实逐条对过源码，都成立：`ContraptionClimb.climbing` :30 排除、:36–43 缓存；`MixinLocalPlayerContraptionLadder` :22 条件；钢索几何 `CraneRigRenderer` :178–181；吊钩眼 :105–107 与 `CraneRigLift.publishHook` :123 同点；挂点世界化 `CraneRigLift` :282–283 走 `VsPhysics.pointToWorld(…, false)`；HOIST 只随回转 `CraneRigKinematics` :113–118（`q = q0`，回转座永远朝上）；回转座 tick 守卫 :569–572、摆位 :590–599；`BoardingLadderEntity.ground` :239–248；`CranePartEntity.renderPoint` :140–145 双端可用。设计不加 Mixin / 包 / NBT / 注册项，不碰禁区，VS 只走 `VsPhysics`（:186、:215），顶层类，守卫后才 `track`，与 TK-013 第 3 / 10 条和 TK-005"回退点"规则不冲突。下面 4 条必须改的都是设计层面的，改第 3 段文字即可，验收第 4 段不动。
+
+### 必须改
+1. **跟随慢一 tick，30°/s 时人看着离绳 0.6 格（高）。** 依据：客户端先 tick 实体再 tick 方块实体（TK-013 架构、卡 §2 第 8 条）；部件位姿在 `CraneBaseBlockEntity.tick` :590–599 写，渲染用的是部件的 `rot/prevRot`（`CranePartEntity` :131–145，`prevRot` 在 :164 实体 tick 开头记）。第 3 段把 follow 放在玩家 `PlayerTickEvent` START：第 N tick 玩家读到的是第 N−1 次回转座 tick 的端点，位移 = P(N−1) − P(N−2)，而同一帧绳子画的是 lerp(P(N−1), P(N))，人永远落后一 tick；§2 第 10 条自己算过绳上一点每 tick 走到 0.63 格，`hold` 只拉向旧端点，拉不掉这个差。改法：客户端的 follow（含记端点 / 朝向、转 yRot）放到 `CraneBaseBlockEntity.tick` 客户端分支摆位循环（:599）之后，再加一行 `CraneRopeClimb.posed(this)` 之类（和 `track(this)` 一样各一行），用本 tick 刚 setPose 的端点做差；START 只保留"不合格 → 松手"和抓绳判定，END 的 `hold` / 松手不动（它看的端点与上次 follow 用的同一份，自洽）。位置包在 `LocalPlayer.tick` 末尾已发，follow 晚一 tick 到服务端与机械动力结构推人同一情况。
+2. **直着后退永远松不了手（阻断 G1"后退 = 松手"）。** 依据：原版 `handleOnClimbable` 把 x/z 速度各夹到 ±0.15/tick（§2 第 2 条）；第 3 段 END 先判"离绳 > GRAB(0.45) 才松手"，否则 `hold` 缩回 HOLD(0.3)。每 tick 从 ≤0.3 出发最多走 0.15，到 0.45，`> 0.45` 永远不成立（斜着退 0.15×√2 才过线），人在 0.3 / 0.45 间来回抖。改法：松手阈值与 HOLD 挂钩，例如 `zza < 0` 且本 tick 偏移 > HOLD + 0.05 就松手，并且按后退键的那 tick 不做 `hold`；或改成"后退键连续 ≥3 tick 即松手"。离线第 6 条的 `hold` 不受影响；变异清单加一条"阈值改回 0.45 → 第 7 段新加的后退用例失败"由执行者在测试里自补。
+3. **"绳点在胸口以上"用线段最近点，绳一斜就抓不到（高，直接打 G3 / G4）。** 依据：`closest` 返回人轴与绳的最近点对，只有严格平行才取人轴中点；HOIST 行的绳在回转座坐标系里铅垂（`CraneRigKinematics` :117 直接减 y），吊机在横摇的 VS 船上时世界里就是斜的（`VsPhysics.pointToWorld` :186 整体转），吊索永远是斜的。绳稍向人头顶倾，最近点在人轴顶（1.7，能抓）；稍向脚倾，最近点在人轴底（0.1 < 0.9，地上按前进不抓），五五开。改法：`grab` 的 `ropeY` 改为"绳上离胸口点（脚 + CHEST）最近的点"的 y，规则 `ropeY ≥ feetY + CHEST − 0.25`；甲板挂点附近那条（绳的低端在脚下）仍判不抓，验收第 5 条原样能测。
+4. **`SLACK = 0.15` 与起吊判定的 `CraneLiftOps.SLACK = 0.3` 不一致（中）。** 依据：`CraneRigLift.loadResting` :281–288 以"每根弦 < 长 − 0.3"判货落地，即弦 ≥ 长 − 0.3 的腿就在吊着货；卡用 0.15，弦在 [长−0.3, 长−0.15) 的吊索明明吊着货却不能爬，与目标第 2 条"吊着货时同样能爬"对不上，画面上这段 Verlet 绳也近乎直线。改法：`taut` 直接用 `CraneLiftOps.SLACK`（纯数学类里写同值常量并在源码检查里钉住两者相等），验收第 6 条的数值由执行者按 0.3 写。
+
+### 建议改
+5. `segments` 每侧每 tick 缓存一次结果：服务端 END 事件对每个玩家都算，`onClimbable` 每 tick 又被调多次，每根吊索一次 `pointToWorld` 是 4 次 `worldPosToShipyard` + 求逆（`VsPhysics` :189–197）。
+6. 服务端清摔落只在"像在爬"时做：本 tick 服务端位置较上 tick 下落 ≤ 0.2 格才 `resetFallDistance`。不然从吊臂头掉下、沿钢索 0.75 内坠落的人零伤；客户端那侧空中 0.45 内会自动抓住，服务端这样收紧后两边仍一致。
+7. 空中自动抓也要求绳过膝（第 3 条的 `ropeY ≥ feetY + 0.5`）：被吊船甲板上挨着挂点跳一下就被吊索粘住，是误抓。
+8. 执行者写离线测试时：第 2 条钢索用例取 t0 = 0.4 左右、偏移非零（如 (0.3, 0.1)），否则"改成保持比例"在 t0 = 0 时不会失败；第 7 条闭环除 `≤ HOLD` 外再断言"人到绳方向与吊钩 +X 夹角恒定"，不然"dYaw 反号 / 偏移不转"被 `hold` 每 tick 拉回 0.3 以内，第 7 条抓不到，只剩第 2 / 4 条兜底。
+9. 不合格条件加 `isInWater()` / `isSwimming()`：原版 `travel` 水中分支不走梯子物理，抓住了只会被 follow 拖着走。
+10. 收绳到顶 `follow` 每 tick 把人压回 `长 − TOP_GAP`，而 `travel` 又给 +0.2 上爬，人会 0.2 格上下抖；END 里检测到被压过顶就把 `deltaMovement.y` 夹到 ≤ 0。抓钢索时脚低于吊钩顶（胸口齐绳底）人体与吊钩方块重叠，靠机械动力推开会抖，抓绳时要求脚 ≥ 绳底 − 0.2。
+11. 客户端弱引用集合在 `LoggingOut` / 关卡卸载时也清一下（与 `CraneRigRenderer.LOGGED` :59–68 同做法）。
+
+### 未核实
+- 原版 / Forge 1.20.1 行为按记忆判断，未开反编译源码：`LivingEntity.travel` 外层 `isControlledByLocalInstance()`；`handleOnClimbable` 的 ±0.15 / −0.15 / 潜行归零；`ServerGamePacketListenerImpl.tick` 里 `doTick()` → `absMoveTo(firstGood…)` → 再 `++aboveGroundTickCount`，因此服务端 `PlayerTickEvent` END 清零有效（`BoardingLadder.carry` 在实体 tick 清，同一相对顺序，实机已验）；`noBlocksAround` 只看脚下 0.55 内方块；`PlayerTickEvent` START / END 分别在 `Player.tick` 首尾、`LocalPlayer.sendPosition` 在 END 之后。
+- 机械动力碰撞器站在部件上会 `setOnGround(true)`（"踩到吊钩就松手"靠它）。
+- VS 站船拖人在离开甲板后还拖几 tick（卡 §7 第 1 条），叠加量实机看。
+- 本次只审卡，未做 REVIEW.md 第 5 步试合并；代码交付时按第 1–5 步再审。
