@@ -99,6 +99,7 @@
 - [x] 没有违反 TK-013 的不变量（TK-013 新增第 12 条"小车"）
 
 ## 6 结果
+- 提交：卡改 da28bb76c，代码 + 测试 + TK-013 3d073df48（`feat/crane-rig`）。
 - 代码（Claude Opus 5.5）：`crane/rig/CraneTrolleyBlock`（新，无方块实体）；`CraneRigLayout`（`TROLLEY_BLOCK = 6`、`TROLLEY = 4`、`Node.side`、`Part.back / side`、小车分支、父枢轴守卫、`trolleyLimits` + `free` + `run`）；`CraneRigPart`（`back`、键 `Back`、十参构造）；`CraneRigAssembler`（`classify`、`back` 进部件行）；`CraneRigKinematics`（`case SLIDE, TROLLEY`）；`CraneRigServo`（三参构造、`TROLLEY_MAX = 4`、限位 `[−back, reach]`、小车 reach 不抬到 1）；`CraneRigDrive`（`source()`、`apply` 按源、`rate` 引用 `TROLLEY_MAX`）；`CraneRigProbeMath`（`BOTH`、`probeDir`）；`CraneBaseBlockEntity`（`freshServo` 传 back、`growDir` 加小车、探测方向经 `probeDir`、堵转时反向照探）；`CraneRigCommands`（`"trolley"`、`KIND.length - 1`）；`CraneRigProbeLog`（部件行 `back`）；注册、创造栏、方块状态 8 态、临时模型、物品模型、掉落、配方、中英文名与提示。`sendData();` 仍 4 处。旧测试的变异锚点全部保持唯一（`rate` / `clampSpeed` 按原式子留着、小车另加一层），旧测试一条未改。
 - 审查 1–8、建议 1–5 全部落实（第 3 / 4 / 7 段已改）；建议 6 无需改动。
 - 离线：`tools/ai/test_crane_trolley.py` 25 条：第 1–6 条在真类上（含审查加例：两端有腿少 1、贴门腿 `JOINT_TAKEN`、两个小车座相贴 `JOINT_TAKEN`、小车骑小车合法、ahead = 0、堵转反向探 −1）；第 8 条 12 个变异全被抓到（含审查加的 5 个）；第 7 / 9 条源码检查（`Back` 存读走 MC 的 `CompoundTag`，离线只能查源码）。注：测试用的门架在 x = 0 有一条腿，挂梁下的例子按审查 1 得 back = 2（不是对称的 3）。
