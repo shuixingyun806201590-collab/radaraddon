@@ -8,14 +8,19 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 
-/** 跟随位置的循环声（开火循环挂炮口，命中循环挂命中点）。顶层类。 */
+/** 跟随位置的声音（开火起音/循环挂炮口，命中循环挂命中点），条件不满足即停。顶层类。 */
 final class LanceLoopSound extends AbstractTickableSoundInstance {
     private final Supplier<Vec3> where;
 
     LanceLoopSound(SoundEvent event, float volume, float pitch, Supplier<Vec3> where) {
+        this(event, volume, pitch, where, true);
+    }
+
+    /** looping=false：一次性但跟随位置、停火即截断（fire_start 4.29 s 不该拖过停火）。 */
+    LanceLoopSound(SoundEvent event, float volume, float pitch, Supplier<Vec3> where, boolean looping) {
         super(event, SoundSource.BLOCKS, RandomSource.create());
         this.where = where;
-        this.looping = true;
+        this.looping = looping;
         this.delay = 0;
         this.volume = volume;
         this.pitch = pitch;

@@ -11,7 +11,7 @@ are compiled with javac and driven by a harness:
   9 broadcast radius (distance to the beam segment)
  10 mutations of the production source that the harness must catch
  11 source / resource checks (mixin CNF + no cancel, destruction queue, no projectile pin/discard, VsPhysics,
-    isLiveMinecraftLevel, own channel, new ids only, Forts audio not shipped, sound timing, art copied as-is)
+    isLiveMinecraftLevel, own channel, new ids only, sounds = art hand-off converted to mono, sound timing, art copied as-is)
 Run: python tools/ai/test_light_lance.py
 """
 import json
@@ -141,7 +141,7 @@ public class LanceHarness {
         ok(fe.chargeTicks() == 0, "no FE: no charge progress");
         Bank exact = new Bank(LanceTuning.chargeFePerTick() * LanceTuning.CHARGE_TICKS);
         LanceCore fe2 = new LanceCore(); int cn = chargeUp(fe2, 1, exact);
-        ok(cn == 70 && exact.taken >= LanceTuning.CHARGE_FE && exact.taken < LanceTuning.CHARGE_FE + 70, "charge draws ~40 kFE: " + exact.taken);
+        ok(cn == 70 && exact.taken == 35_000L && LanceTuning.CHARGE_FE == 35_000L, "charge draws 35 kFE (500 FE/t, user 11-06): " + exact.taken);
         LanceStep cut = fe2.tick(true, 1, exact);
         ok(cut.stopped && cut.noPower && fe2.phase() == LancePhase.COOLING, "power cut while firing (not overload) stops the beam");
         Bank partial = new Bank(LanceTuning.chargeFePerTick() * 30);
@@ -150,7 +150,11 @@ public class LanceHarness {
         ok(z.aborted && m3 == 30 + LanceTuning.NO_POWER_ABORT_TICKS, "battery runs out mid-charge -> abort after 1 s");
         LanceCore rel = new LanceCore(); Bank rb = new Bank(INF); rel.tick(true, 1, rb); LanceStep r2 = rel.tick(false, 1, rb);
         ok(r2.aborted && rel.phase() == LancePhase.IDLE, "releasing during charge aborts (no beam, no cooldown)");
-        ok(LanceTuning.fireFePerTick(1) < LanceTuning.fireFePerTick(4), "fire FE rises with stage");
+        for (int st = 1; st <= 4; st++) ok(LanceTuning.fireFePerTick(st) == 500L, "fire 500 FE/t = 10 000 FE/s (user 11-06) stage " + st);
+        ok(LanceTuning.MAX_RECEIVE_FE >= 500 && LanceTuning.BUFFER_FE >= LanceTuning.CHARGE_FE + 500L * 20 * 10, "buffer: a full charge + 10 s of beam; input >= 500 FE/t");
+        LanceCore fb = new LanceCore(); Bank fbb = new Bank(INF); chargeUp(fb, 1, fbb); long before = fbb.taken;
+        for (int i = 0; i < 20; i++) fb.tick(true, 1, fbb);
+        ok(fbb.taken - before == 10_000L, "one second of beam costs 10 000 FE: " + (fbb.taken - before));
 
         // ---------- 5 weather
         ok(BeamWeatherMath.factor(false, false) == 1.0, "clear 100%");
@@ -342,18 +346,24 @@ def main():
         if e:
             name = e["sounds"][0]["name"].split(":")[1]
             check((RES / f"assets/radaraddon/sounds/{name}.ogg").is_file(), f"sound file for {ev}")
-    shipped = [p.name for p in (RES / "assets").rglob("*") if p.is_file() and re.search(r"laser_(fire|charge|stop|impact|reload|post_fire|firing)", p.name)]
-    check(not shipped, f"Forts laser_*.wav not shipped: {shipped}")
-    check(not list((RES / "assets").rglob("*.wav")) or all("light_lance" not in str(p) for p in (RES / "assets").rglob("*.wav")),
-          "no wav under the lance sounds")
+    shipped = [p.name for p in (RES / "assets").rglob("*.wav") if "light_lance" in str(p) or p.name.startswith("laser_")]
+    check(not shipped, f"no raw wav shipped (converted to ogg): {shipped}")
+    inst = (ROOT / "tools/ai/install_light_lance_sounds.py").read_text(encoding="utf-8")
+    check('"-ac", "1"' in inst and "laser_charge_ready" in inst and "laser_fire_loop" in inst and "laser_impact_ready" in inst,
+          "sounds converted from the art hand-off to mono (user 11-06: use Forts-derived sources, internal only)")
     ffprobe = shutil.which("ffprobe")
     if ffprobe:
         def dur(n):
             o = subprocess.run([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
                                 str(RES / f"assets/radaraddon/sounds/light_lance/{n}.ogg")], capture_output=True, text=True).stdout
             return float(o.strip() or 0)
-        check(abs(dur("charge") - 3.5) < 0.02, "charge placeholder 3.5 s (== CHARGE_TICKS)")
-        check(abs(dur("fire_loop") - 3.573) < 0.01, "fire loop placeholder 3.573 s")
+        check(abs(dur("charge") - 3.5) < 0.02, "charge 3.5 s (== CHARGE_TICKS)")
+        check(abs(dur("fire_loop") - 3.573) < 0.01, "fire loop 3.573 s")
+        check(abs(dur("fire_start") * 20 - 86) < 1, "fire_start length matches FIRE_START_TICKS 86")
+        for n in ("charge", "fire_start", "fire_loop", "stop", "impact", "overload"):
+            o = subprocess.run([ffprobe, "-v", "error", "-show_entries", "stream=channels", "-of", "csv=p=0",
+                                str(RES / f"assets/radaraddon/sounds/light_lance/{n}.ogg")], capture_output=True, text=True).stdout
+            check(o.strip() == "1", f"{n}.ogg is mono (3D attenuation)")
     else:
         print("SKIP ffprobe durations")
 
@@ -376,7 +386,7 @@ def main():
         tun = read(L + "LanceTuning.java")
         for key in ("CHARGE_TICKS = 70", "STAGE_TICKS = 80", "OVERLOAD_TICKS = 100", "MAX_RANGE = 384.0", "BROADCAST_RADIUS = 512.0"):
             check(key in tun, "tuning " + key)
-        for key in ("3.5 s", "0–4 s", "12 s", "5 s", "384", "512", "40 000", "1 + 0.5", "max(2 s"):
+        for key in ("3.5 s", "0–4 s", "12 s", "5 s", "384", "512", "35 000", "10 000 FE/s", "用户拍板", "1 + 0.5", "max(2 s", "Forts"):
             check(key in ct, "card table mentions " + key)
     else:
         check(False, "task card missing")

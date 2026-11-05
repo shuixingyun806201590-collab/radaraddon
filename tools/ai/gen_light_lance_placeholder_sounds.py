@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LANCE-1 placeholder sounds (synthesised here, original, no third-party audio).
+"""LANCE-1 synthesised sounds. Now only the overload beep is used (see SOUNDS); the other generators are kept for reference.
 
 The art branch's laser_*.wav come from the game Forts; redistribution is NOT confirmed, so they never go into
 the jar. These placeholders only keep the event timing of the art hand-off (sound_events.json):
@@ -94,8 +94,9 @@ def overload():
     return s * env(n, 0.005, 0.05)
 
 
-SOUNDS = {"charge": charge, "fire_start": fire_start, "fire_loop": fire_loop, "stop": stop, "impact": impact,
-          "overload": overload}
+# 11-06 user: the real (Forts-derived) sources are used for charge/fire_start/fire_loop/stop/impact
+# (install_light_lance_sounds.py); only the overload beep, which has no source, is still synthesised here.
+SOUNDS = {"overload": overload}
 
 
 def write_ogg(samples, path):

@@ -34,11 +34,13 @@ public final class LanceTuning {
     public static final double[] COOL_PER_FIRE_TICK = {0.0, 0.5, 0.75, 1.0, 1.0};
 
     // ---- 能量（FE） ----
-    /** 前摇总耗电。 */
-    public static final long CHARGE_FE = 40_000L;
+    /** 用户 11-06 拍板：出束约 10 000 FE/s = 500 FE/tick，各阶段同速（过载照常耗、但断电不停）。 */
+    public static final long FIRE_FE_PER_TICK_USER = 500L;
+    /** 前摇与出束同速：500 FE/tick × 70 tick = 35 000 FE。 */
+    public static final long CHARGE_FE = FIRE_FE_PER_TICK_USER * 70;
     /** 开火每 tick 耗电，下标 = 阶段。 */
-    public static final long[] FIRE_FE_PER_TICK = {0L, 800L, 1_200L, 1_600L, 2_000L};
-    /** 炮座附加 FE 缓存与单 tick 最大输入。 */
+    public static final long[] FIRE_FE_PER_TICK = {0L, FIRE_FE_PER_TICK_USER, FIRE_FE_PER_TICK_USER, FIRE_FE_PER_TICK_USER, FIRE_FE_PER_TICK_USER};
+    /** 炮座附加 FE 缓存与单 tick 最大输入：50 万 = 一次前摇 + 约 46 s 出束；单 tick 收 5 万 ≫ 500。 */
     public static final int BUFFER_FE = 500_000;
     public static final int MAX_RECEIVE_FE = 50_000;
 

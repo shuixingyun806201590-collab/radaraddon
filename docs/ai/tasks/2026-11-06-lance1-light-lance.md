@@ -42,23 +42,24 @@ CBC 炮座上方 2 格放「光矛机匣」，往前接 ≥1 节「散热节」�
 ### 3.1 数值表（第一版，改 `LanceTuning`）
 | 项 | 值 | 说明 |
 |---|---|---|
-| 前摇 | 3.5 s（70 tick），共 40 000 FE（572 FE/t） | 松扳机即放弃；断电 >1 s 放弃 |
+| 前摇 | 3.5 s（70 tick），共 35 000 FE（500 FE/t，与出束同速） | 松扳机即放弃；电不够不推进，断电 >1 s 放弃 |
 | 阶段（1 节散热） | 红 0–4 s / 黄 4–8 s / 白 8–12 s / 12 s 起淡蓝 | 每多 1 节散热拉长系数 k = 1 + 0.5 (R−1)（≤16 节）：2 节 0–6/6–12/12–18 s，4 节到过载 30 s，8 节 54 s |
 | 过载 | 5 s 后自爆，不能停、不看电 | 不随散热节拉长 |
 | 实体伤害 HP/s | 红 6 / 黄 12 / 白 24 / 淡蓝 48 | 锚：CBC 穿甲机关炮 14×50 发/分 ≈ 12 HP/s；白/淡蓝点燃 3/6 s |
 | 方块剂量 /s（CBC 损伤点） | 红 15 / 黄 35 / 白 80 / 淡蓝 200 | 满 10×韧性碎块；白+十字四邻 40%，淡蓝+3×3 八邻 60% |
-| 开火耗电 FE/t | 红 800 / 黄 1 200 / 白 1 600 / 淡蓝 2 000 | 炮座缓存 500 000 FE，单 tick 收 ≤50 000 |
+| 开火耗电 | **用户拍板 11-06：约 10 000 FE/s = 500 FE/t，各阶段同速** | 出束中断电 → 正常停火进冷却；过载照耗、断电不停照样 5 s 自爆。炮座缓存 500 000 FE（一次前摇 + 约 46 s 出束），单 tick 收 ≤50 000 |
 | 冷却 | max(2 s, 已开火时长 × 系数)，系数 红 0.5 / 黄 0.75 / 白 1.0 | 冷却中扳机无效；热度线性褪 |
 | 天气 | 晴 100% / 雨 75% / 雷暴 50% | 该列露天顶格不下雨（沙漠、雪）按晴 |
 | 射程 | 384 格（再截到已加载区块、世界高度） | |
 | 广播/可见 | 离光束线段 512 格内的玩家 | 渲染不看实体追踪、不看目标区块；远平面 = 视距×4 |
 | 自爆威力 | 10 + 0.5×散热节，≤16 | 项目爆炸路径（CBC 榴弹 8 为参照） |
 
-### 3.2 音效（时序已接，音源为占位）
-`sounds.json` 新事件 `light_lance_charge`(3.5 s) / `_fire_start`(一次) / `_fire_loop`(3.573 s 循环，挂炮口) / `_stop` / `_impact`(循环，挂命中点) / `_overload`(过载每秒一声)。占位 OGG 由 `tools/ai/gen_light_lance_placeholder_sounds.py` 合成（原创），**美术分支 `laser_*.wav` 与 `art/laser-audio-20261106` 是 Forts 提取原声，未确认再分发许可，未放进 jar；替换真实音源需用户确认授权**。
+### 3.2 音效（用户拍板 11-06：直接用美术成品音）
+`sounds.json` 事件 `light_lance_charge`(3.5 s) / `_fire_start`(4.29 s，只播一次，停火即截断) / `_fire_loop`(3.573 s 交叉淡化循环，起音后 86 tick 接上，挂炮口) / `_stop`(1.66 s) / `_impact`(3.23 s，循环挂命中点) / `_overload`(过载每秒一声)。
+前五个由 `tools/ai/install_light_lance_sounds.py` 从美术分支 `laser_charge_ready/fire_start/fire_loop/stop_ready/impact_ready.wav` 转单声道 OGG（立体声下混，MC 才做距离衰减），不变速。**音源来自第三方游戏 Forts，仅限本服内部使用，用户已知情（模组不发布）**；原占位方案作废。过载警报美术无源，仍为合成（`gen_light_lance_placeholder_sounds.py` 只产 overload）。
 
 ## 4 验收（不许删改）
-- `python tools/ai/test_light_lance.py`：真实 `LanceTuning/LanceCore/LanceLayout/LanceRayMath/BeamWeatherMath` 经 javac 跑：阶段与颜色、散热拉长同比例、冷却公式、过载不可停 5 s 自爆（松扳机+无电）、天气 100/75/50 与无雨按晴、FE 门（无电不充能 1 s 放弃/开火断电停/充能耗电）、模块拼接与长度/炮口位置、射线截到未加载区块、广播按线段距离；15 个变异必须被抓；源码/资源检查（mixin 不硬引不取消、只走 damageCell、不碰弹体、VsPhysics、isLiveMinecraftLevel、独立通道、新 ID、主通道未改、Forts 原声未打包、占位音长 3.5/3.573 s、美术原样）。
+- `python tools/ai/test_light_lance.py`：真实 `LanceTuning/LanceCore/LanceLayout/LanceRayMath/BeamWeatherMath` 经 javac 跑：阶段与颜色、散热拉长同比例、冷却公式、过载不可停 5 s 自爆（松扳机+无电）、天气 100/75/50 与无雨按晴、FE 门（无电不充能 1 s 放弃/开火断电停/充能耗电）、模块拼接与长度/炮口位置、射线截到未加载区块、广播按线段距离；15 个变异必须被抓；源码/资源检查（mixin 不硬引不取消、只走 damageCell、不碰弹体、VsPhysics、isLiveMinecraftLevel、独立通道、新 ID、主通道未改、音效为美术成品转单声道、时长 3.5/3.573 s、美术原样）。
 - 回归：CBC / 破坏 / 近防相关既有测试照跑，不新增失败。
 - 游戏内（交整合卡）：
   1. 创造：炮座 + 机匣/1 散热/1 直管/炮口组装成功，CBC 底座和炮体正常显示，四件模型朝向一致、接缝连续；

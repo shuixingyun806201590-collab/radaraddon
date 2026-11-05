@@ -60,7 +60,7 @@ public final class LanceRegistry {
         return type;
     });
 
-    // 声音事件只登记时序；音源暂为占位（项目已有/合成），替换 Forts 原声须用户确认授权。
+    // 声音：美术成品（Forts 来源，用户 11-06 同意仅本服内部用）转单声道；过载警报为合成。
     public static final RegistryObject<SoundEvent> SND_CHARGE = sound("light_lance_charge");
     public static final RegistryObject<SoundEvent> SND_FIRE_START = sound("light_lance_fire_start");
     public static final RegistryObject<SoundEvent> SND_FIRE_LOOP = sound("light_lance_fire_loop");

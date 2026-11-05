@@ -33,7 +33,7 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * LANCE-1 客户端：收包 → 远距光柱（自有 buffer，加色，不依赖实体追踪/目标区块）、音画时序、命中特效、散热白烟。
  * <ul>
- * <li>声：充能 3.5 s → fire_start 一次 + fire_loop 循环（挂炮口）→ 停火 stop；命中循环挂命中点；过载每秒一声警报。</li>
+ * <li>声：充能 3.5 s → fire_start 一次（4.29 s）→ 接 fire_loop 3.573 s 循环（挂炮口）→ 停火 stop（截断起音/循环）；命中声循环挂命中点；过载每秒一声警报。</li>
  * <li>白烟：面包 whitetrailsmoke_1 原帧（radaraddon 命名空间里的那套），每节散热顶部两个排气口交替；
  *     开火积烟、停火两次上冲。预算：每门同时 ≤40 片、全局 ≤96 片，粒子设置“最少”时不出。</li>
  * </ul>
@@ -46,6 +46,8 @@ public final class LanceClientBeams {
     private static final int SMOKE_PER_LANCE = 40;
     private static final int SMOKE_GLOBAL = 96;
     private static final int EXPIRE_TICKS = 40;
+    /** laser_fire_start.wav 4.2855 s。 */
+    private static final int FIRE_START_TICKS = 86;
     private static final Map<Integer, int[]> SMOKE_RING = new HashMap<>();
     private static int globalSmoke;
     private static final int[] GLOBAL_RING = new int[SMOKE_LIFE];
@@ -95,10 +97,13 @@ public final class LanceClientBeams {
             play(level, l.from, LanceRegistry.SND_CHARGE.get(), 1.5f, 1.0f);
         }
         if (now.beam() && !before.beam()) {
-            play(level, l.from, LanceRegistry.SND_FIRE_START.get(), 1.5f, 1.0f);
+            // 美术时序：fire_start（4.29 s）只播一次，其尾与 3.573 s 循环自然衔接 → 循环延后 FIRE_START_TICKS 再起。
+            l.fireStart = new LanceLoopSound(LanceRegistry.SND_FIRE_START.get(), 1.5f, 1.0f,
+                    () -> alive(l) && l.phase.beam() ? l.from : null, false);
+            Minecraft.getInstance().getSoundManager().play(l.fireStart);
             l.fireLoop = new LanceLoopSound(LanceRegistry.SND_FIRE_LOOP.get(), 1.5f, 1.0f,
                     () -> alive(l) && l.phase.beam() ? l.from : null);
-            Minecraft.getInstance().getSoundManager().play(l.fireLoop);
+            Minecraft.getInstance().getSoundManager().playDelayed(l.fireLoop, FIRE_START_TICKS);
         }
         if (now.beam()) syncImpactLoop(l);
         if (now == LancePhase.OVERLOAD && before != LancePhase.OVERLOAD) l.overloadSince = clientTick;

@@ -23,6 +23,7 @@ final class LanceClientLance {
     int stopBurstAt = -1;
     long stopTick = -1;
     int smokeSerial;
+    LanceLoopSound fireStart;
     LanceLoopSound fireLoop;
     LanceLoopSound impactLoop;
 
@@ -49,8 +50,10 @@ final class LanceClientLance {
     }
 
     void stopSounds() {
+        if (fireStart != null) fireStart.finish();
         if (fireLoop != null) fireLoop.finish();
         if (impactLoop != null) impactLoop.finish();
+        fireStart = null;
         fireLoop = null;
         impactLoop = null;
     }
