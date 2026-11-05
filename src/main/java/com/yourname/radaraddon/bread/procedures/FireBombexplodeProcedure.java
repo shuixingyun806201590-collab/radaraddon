@@ -41,7 +41,8 @@ public class FireBombexplodeProcedure {
 		if (world instanceof Level level && !level.isClientSide()) {
 			if (level instanceof ServerLevel sl) com.yourname.radaraddon.destruction.WeaponEntityBlast.apply(sl,immediatesourceentity,new net.minecraft.world.phys.Vec3(x,y,z),power);
 		}
-		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
+		// Napalm uses bread's flame/smoke animation, not the generic HE/Warium fireball.
+        com.yourname.radaraddon.FcrStrikeTracker.notifyImpact(immediatesourceentity, new Vec3(x, y, z));
 		BreadBoomSounds.heavyBomb(world, x, y, z);
 		if (world instanceof Level level) {
 			float pitch = (float) Mth.nextDouble(RandomSource.create(), 0.7, 1.0);

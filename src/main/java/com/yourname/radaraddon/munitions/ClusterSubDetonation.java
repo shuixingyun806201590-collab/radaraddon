@@ -1,17 +1,22 @@
 package com.yourname.radaraddon.munitions;
 
-/** Short-lived world-space child burst; the owning queue is tied to one ServerLevel. */
+/** Server-owned falling bomblet; tick is the next simulation step, never a detonation deadline. */
 public final class ClusterSubDetonation implements Comparable<ClusterSubDetonation> {
-    final long tick;
-    final double x, y, z;
+    long tick;
+    double x, y, z, vx, vy, vz;
+    int age;
     final boolean blocksAllowed;
+    final long launchShip;
 
     ClusterSubDetonation(long tick, double x, double y, double z, boolean blocksAllowed) {
-        this.tick = tick;
-        this.x = x;
-        this.y = y;
-        this.z = z;
+        this(tick, x, y, z, blocksAllowed, 0, -.1, 0, -1);
+    }
+
+    ClusterSubDetonation(long tick, double x, double y, double z, boolean blocksAllowed,
+                         double vx, double vy, double vz, long launchShip) {
+        this.tick = tick; this.x = x; this.y = y; this.z = z;
         this.blocksAllowed = blocksAllowed;
+        this.vx = vx; this.vy = vy; this.vz = vz; this.launchShip = launchShip;
     }
 
     @Override public int compareTo(ClusterSubDetonation other) { return Long.compare(tick, other.tick); }

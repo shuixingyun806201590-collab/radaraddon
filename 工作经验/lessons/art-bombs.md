@@ -1,6 +1,6 @@
-# 原创航弹/挂架接入（ART-INT-1，11-04）
+# 原创航弹/挂架接入
 
-[吊舱](heli-ircm.md)
+[吊舱](heli-ircm.md) · [集束触地/燃烧效果](bomb-impact-fx.md)
 
 - 卡：[ART-INT-1](../../docs/ai/tasks/2026-11-04-art-int1.md)；重弹 240/540/870 见[续篇](art-bombs-heavy.md)。状态：离线测试过，编译/实机待验。
 - 外观换皮、行为复用：新弹实体继承现有 bread 实体（`KgBombtansheEntity extends BombtansheEntity`），爆炸/阻力/安全引信全走原路径；`TaovHeBlast.bombHe` 按**类名子串**判档，新类名必须保留 `bombtanshe`，且不能含 `cluster/medium/little/jdam/highresistance`。

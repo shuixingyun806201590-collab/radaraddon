@@ -1,7 +1,7 @@
 """Production cluster entry/queue + real world-point boundary, external APIs stubbed.
 
-This executes Java, not Minecraft. Old code must fail both claim-edge coordinates
-and the TickTask pseudo-delay counterexamples.
+This executes Java, not Minecraft. The previous production scheduler must fail
+the high-altitude no-contact regression; lifecycle and world coordinates remain covered.
 """
 from pathlib import Path
 import shutil
@@ -110,79 +110,7 @@ STUBS = {
  PACKAGE+'bread/procedures/BreadBoomSounds.java': '''package com.yourname.radaraddon.bread.procedures;
  import net.minecraft.world.level.LevelAccessor;import net.minecraft.world.phys.Vec3;import com.yourname.radaraddon.munitions.TestReceipts;
  public class BreadBoomSounds {public static void heavyBomb(LevelAccessor l,double x,double y,double z){TestReceipts.audio.add(new Vec3(x,y,z));}}''',
- 'ClusterEntryTest.java': '''
- import com.yourname.radaraddon.munitions.*;import com.yourname.radaraddon.vs2.VsPhysics;
- import net.minecraft.server.MinecraftServer;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.entity.Entity;
- import net.minecraft.world.phys.Vec3;import net.minecraftforge.event.TickEvent;import net.minecraftforge.event.level.LevelEvent;
- import net.minecraftforge.event.server.ServerStoppedEvent;
- public class ClusterEntryTest {
- static int checks;static void check(boolean b,String m){checks++;if(!b)throw new AssertionError(m);}
- static void hook(String n,Class<?> type,Object value)throws Exception {
-  try{ClusterSubOps.class.getMethod(n,type).invoke(null,value);}catch(NoSuchMethodException old){}
- }
- static void reset()throws Exception{hook("stop",ServerStoppedEvent.class,new ServerStoppedEvent());TestReceipts.clear();VsPhysics.transform=true;}
- static void tick(MinecraftServer s,ServerLevel l,long t,TickEvent.Phase phase)throws Exception {
-  l.now=t;s.drain();hook("tick",TickEvent.ServerTickEvent.class,new TickEvent.ServerTickEvent(s,phase));
- }
- static boolean near(Vec3 v){return near(v,6.01);}
- // ART-INT-1 (user 11-04): the bread cluster canister scatters 16 over a sqrt(16/6)-wider square; explicit counts keep 12.
- static boolean wide(Vec3 v){return near(v,12*Math.sqrt(16/6.0)/2+.01);}
- static boolean near(Vec3 v,double h){return Math.abs(v.x-100)<=h&&Math.abs(v.z+40)<=h&&v.y>=80&&v.y<=81.4;}
- public static void main(String[] args)throws Exception{
-  reset();var s=new MinecraftServer();var l=new ServerLevel(s,"overworld");
-  if(args.length>0&&args[0].equals("old_coords")){
-   ClusterSubOps.openCanister(l,28000000,40,28000000,new Entity(l));
-   check(!TestReceipts.fx.isEmpty()&&near(TestReceipts.fx.get(0)),"shipyard center must convert before FX/children");return;
-  }
-  ClusterSubOps.scatter(l,100,80,-40,6);s.drain();
-  check(TestReceipts.blasts.isEmpty(),"future cluster children must not run when server tasks drain");
-  if(args.length>0)return;
-  check(s.tells==0,"uses true game-time queue, not TickTask metadata");
-  tick(s,l,106,TickEvent.Phase.END);check(TestReceipts.blasts.isEmpty(),"nothing before first due tick");
-  tick(s,l,107,TickEvent.Phase.START);check(TestReceipts.blasts.isEmpty(),"START does not process");
-  tick(s,l,107,TickEvent.Phase.END);check(TestReceipts.blasts.size()==1,"first child at seven ticks");
-  tick(s,l,107,TickEvent.Phase.END);check(TestReceipts.blasts.size()==1,"same tick cannot duplicate");
-  tick(s,l,111,TickEvent.Phase.END);check(TestReceipts.blasts.size()==5,"later children ordered by due time");
-  tick(s,l,112,TickEvent.Phase.END);check(TestReceipts.blasts.size()==6,"all six delivered");
-  reset();l.now=100;l.random.reset();Entity bomb=new Entity(l);
-  ClusterSubOps.openCanister(l,28000000,40,28000000,bomb);
-  check(TestReceipts.blasts.size()==1&&near(TestReceipts.blasts.get(0)),"main entry world coordinates");
-  check(near(TestReceipts.fx.get(0))&&near(TestReceipts.audio.get(0))&&near(TestReceipts.ai.get(0)),"FX/sound/AI use same world center");
-  check(!bomb.alive,"parent discarded after opening");
-  tick(s,l,120,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==17,"claim-edge strike retains all sixteen children");
-  for(Vec3 v:TestReceipts.blasts)check(wide(v),"children offset in world space after rotated ship conversion");
-  check(TestReceipts.blasts.stream().skip(1).anyMatch(v->!near(v)),"default canister pattern is wider than the old 12 blocks");
-  ClusterSubOps.openCanister(l,28000000,40,28000000,bomb);tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==17,"duplicate parent cannot scatter twice");
-  reset();l.now=100;TestReceipts.allowed=false;
-  ClusterSubOps.openCanister(l,100,80,-40,new Entity(l));tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.isEmpty()&&TestReceipts.fx.isEmpty(),"cancelled parent has no children or effects");
-  reset();l.now=100;VsPhysics.transform=false;
-  ClusterSubOps.openCanister(l,28000000,40,28000000,new Entity(l));ClusterSubOps.scatter(l,28000000,40,28000000);
-  tick(s,l,150,TickEvent.Phase.END);check(TestReceipts.blasts.isEmpty(),"missing ship transform never guesses");
-  reset();l.now=100;ClusterSubOps.scatter(l,Double.NaN,80,-40);tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.isEmpty(),"nonfinite center rejected");
-  reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40);l.loaded=false;tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.isEmpty(),"unloaded world chunk skipped without loading");l.loaded=true;
-  reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40);hook("unload",LevelEvent.Unload.class,new LevelEvent.Unload(l));tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.isEmpty(),"dimension unload releases tasks");
-  reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40);ServerLevel replaced=new ServerLevel(s,"overworld");tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.isEmpty(),"same dimension key cannot run old ServerLevel tasks");s.levels.put(l.dim,l);
-  reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40);hook("stop",ServerStoppedEvent.class,new ServerStoppedEvent());tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.isEmpty(),"stop releases old world");
-  reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40,100);tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==40,"per-canister count capped at forty");
-  reset();l.now=100;Entity harmless=new Entity(l);harmless.getPersistentData().putBoolean("noGrief",true);
-  ClusterSubOps.openCanister(l,100,80,-40,harmless);
-  check(!harmless.alive&&TestReceipts.blasts.size()==1&&!TestReceipts.blocks.get(0),"no-grief parent still detonates without block permission");
-  harmless.getPersistentData().putBoolean("noGrief",false);tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blasts.size()==17&&TestReceipts.fx.size()==17,"parent discard/no-grief does not cancel child living damage or FX");
-  for(boolean permission:TestReceipts.blocks)check(!permission,"all child entries retain captured parent veto after discard");
-  reset();l.now=100;ClusterSubOps.scatter(l,100,80,-40,1);tick(s,l,150,TickEvent.Phase.END);
-  check(TestReceipts.blocks.size()==1&&TestReceipts.blocks.get(0),"legacy source-less scatter retains normal block permission");
-  System.out.println("PASS "+checks+" cluster entry/scheduling assertions");
- }}'''
+
 }
 # New special classes reuse this production queue. The world/registry boundary remains stubbed.
 STUBS.update({
@@ -194,17 +122,81 @@ STUBS.update({
 })
 STUBS['net/minecraft/world/level/Level.java']=STUBS['net/minecraft/world/level/Level.java'].replace('public boolean isClientSide;', 'public boolean hasChunkAt(net.minecraft.core.BlockPos p){return true;}public net.minecraft.world.level.block.state.BlockState getBlockState(net.minecraft.core.BlockPos p){return new net.minecraft.world.level.block.state.BlockState();}public boolean isClientSide;')
 STUBS[PACKAGE+'vs2/VS2ReflectionHelper.java']=STUBS[PACKAGE+'vs2/VS2ReflectionHelper.java'].replace('isLiveMinecraftLevel(ServerLevel l){return l.live;}', 'isLiveMinecraftLevel(net.minecraft.world.level.Level l){return !(l instanceof ServerLevel s)||s.live;}')
-STUBS['ClusterEntryTest.java']=STUBS['ClusterEntryTest.java'].replace('  System.out.println(', '''  for(int kg:new int[]{250,500,1000}){
-    reset();l.now=100;var tierBomb=new com.yourname.radaraddon.munitions.kg.KgClusterBombtansheEntity(l,kg);
-    ClusterSubOps.openCanister(l,100,80,-40,tierBomb);check(TestReceipts.blasts.size()==1&&!tierBomb.alive,"special parent detonates once");
-    tick(s,l,150,TickEvent.Phase.END);check(TestReceipts.blasts.size()==1+kg*16/500,"tier children count "+kg);
-    ClusterSubOps.openCanister(l,100,80,-40,tierBomb);tick(s,l,200,TickEvent.Phase.END);check(TestReceipts.blasts.size()==1+kg*16/500,"no duplicate children");
-  }
-  System.out.println(''')
-
 STUBS['net/minecraft/util/RandomSource.java'] = STUBS['net/minecraft/util/RandomSource.java'].replace(
     'private int i,j;', 'private int i,j;public void reset(){i=j=0;}')
 
+
+# Contact regression: run actual production scheduler/flight against controlled world/ship/fluid planes.
+STUBS['net/minecraft/world/phys/Vec3.java']="""package net.minecraft.world.phys;public class Vec3 {
+ public static final Vec3 ZERO=new Vec3(0,0,0);public final double x,y,z;
+ public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
+ public double distanceToSqr(Vec3 v){return (x-v.x)*(x-v.x)+(y-v.y)*(y-v.y)+(z-v.z)*(z-v.z);}
+ public double lengthSqr(){return distanceToSqr(ZERO);}public Vec3 scale(double s){return new Vec3(x*s,y*s,z*s);}
+ public Vec3 normalize(){return scale(1/Math.sqrt(lengthSqr()));}}
+"""
+STUBS['net/minecraft/world/entity/Entity.java']=STUBS['net/minecraft/world/entity/Entity.java'].replace('public boolean alive=',
+ 'public net.minecraft.world.phys.Vec3 motion=net.minecraft.world.phys.Vec3.ZERO;public net.minecraft.world.phys.Vec3 getDeltaMovement(){return motion;} public boolean alive=')
+STUBS['net/minecraft/server/level/ServerLevel.java']=STUBS['net/minecraft/server/level/ServerLevel.java'].replace('public long now=100;',
+ 'public double ground=0,deck=Double.NEGATIVE_INFINITY,water=Double.NEGATIVE_INFINITY;public int traces;public int getMinBuildHeight(){return -64;}public boolean hasChunkAt(BlockPos p){return loaded;}public void sendParticles(Object p,double x,double y,double z,int n,double a,double b,double c,double speed){traces++;}public long now=100;')
+STUBS['net/minecraft/core/particles/ParticleTypes.java']='package net.minecraft.core.particles;public class ParticleTypes{public static final Object SMOKE=new Object();}'
+STUBS[PACKAGE+'BreadMissileVsSafety.java']='package com.yourname.radaraddon;public class BreadMissileVsSafety{public static long launchShipId(net.minecraft.world.entity.Entity e){return 7;}}'
+STUBS['net/minecraft/world/phys/HitResult.java']='package net.minecraft.world.phys;public class HitResult{public enum Type{MISS,BLOCK}}'
+STUBS['net/minecraft/world/phys/BlockHitResult.java']='package net.minecraft.world.phys;public record BlockHitResult(Vec3 p){public HitResult.Type getType(){return HitResult.Type.BLOCK;}public Vec3 getLocation(){return p;}}'
+STUBS[PACKAGE+'vs2/WorldShipRayHit.java']='package com.yourname.radaraddon.vs2;public record WorldShipRayHit(net.minecraft.world.phys.Vec3 location,boolean miss){}'
+STUBS[PACKAGE+'vs2/WorldShipRayClip.java']="""package com.yourname.radaraddon.vs2;
+ import net.minecraft.world.phys.*;import net.minecraft.server.level.ServerLevel;
+ public class WorldShipRayClip{
+ static Vec3 cross(Vec3 a,Vec3 b,double y){if(!Double.isFinite(y)||a.y<y||b.y>y)return null;double t=(a.y-y)/(a.y-b.y);return new Vec3(a.x+(b.x-a.x)*t,y,a.z+(b.z-a.z)*t);}
+ public static WorldShipRayHit clip(ServerLevel l,Vec3 a,Vec3 b,long skip){Vec3 p=cross(a,b,Math.max(l.ground,l.deck));return new WorldShipRayHit(p==null?b:p,p==null);}
+ public static BlockHitResult clipFluid(ServerLevel l,Vec3 a,Vec3 b){Vec3 p=cross(a,b,l.water);return p==null?null:new BlockHitResult(p);}}
+"""
+STUBS[PACKAGE+'vs2/WorldShipRayCheck.java']='package com.yourname.radaraddon.vs2;public record WorldShipRayCheck(WorldShipRayHit hit,boolean complete){}'
+STUBS[PACKAGE+'pbk/PbkTrace.java']='package com.yourname.radaraddon.pbk;import com.yourname.radaraddon.vs2.*;import net.minecraft.world.phys.Vec3;import net.minecraft.server.level.ServerLevel;public class PbkTrace{public static boolean complete=true;public static WorldShipRayCheck contact(ServerLevel l,Vec3 a,Vec3 b,long skip){return new WorldShipRayCheck(WorldShipRayClip.clip(l,a,b,skip),complete);}}'
+STUBS['ClusterEntryTest.java']="""
+import com.yourname.radaraddon.munitions.*;import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.server.MinecraftServer;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;import net.minecraftforge.event.TickEvent;import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+public class ClusterEntryTest {
+ static int checks;static void check(boolean b,String m){checks++;if(!b)throw new AssertionError(m);}
+ static void reset(){ClusterSubOps.stop(new ServerStoppedEvent());TestReceipts.clear();VsPhysics.transform=true;}
+ static void tick(MinecraftServer s,ServerLevel l,long t){l.now=t;ClusterSubOps.tick(new TickEvent.ServerTickEvent(s,TickEvent.Phase.END));}
+ static void fly(MinecraftServer s,ServerLevel l,int n){for(int j=0;j<n;j++)tick(s,l,l.now+1);}
+ public static void main(String[]args){
+  reset();var s=new MinecraftServer();var l=new ServerLevel(s,"world");
+  ClusterSubOps.scatter(l,100,1000,-40,6);s.drain();fly(s,l,60);
+  check(TestReceipts.blasts.isEmpty(),"no airborne explosions at high altitude after old delay/fuse");
+  fly(s,l,400);check(TestReceipts.blasts.size()==6,"all children eventually hit ground");
+  for(Vec3 p:TestReceipts.blasts)check(p.y==0,"contact point on terrain");
+  check(l.traces>0,"falling children visible");fly(s,l,50);check(TestReceipts.blasts.size()==6,"contact once only");
+  for(int kg:new int[]{250,500,1000}){
+   reset();l.now=100;var e=new com.yourname.radaraddon.munitions.kg.KgClusterBombtansheEntity(l,kg);
+   ClusterSubOps.openCanister(l,100,300,-40,e);check(!e.alive&&TestReceipts.blasts.size()==1,"parent opens once");
+   fly(s,l,20);check(TestReceipts.blasts.size()==1,"parent airburst separate from child contact");
+   fly(s,l,200);check(TestReceipts.blasts.size()==1+kg*16/500,"tier contact count");
+   ClusterSubOps.openCanister(l,100,300,-40,e);fly(s,l,200);check(TestReceipts.blasts.size()==1+kg*16/500,"no duplicate parent");
+  }
+  reset();l.deck=80;ClusterSubOps.scatter(l,0,100,0,6);fly(s,l,100);
+  check(TestReceipts.blasts.size()==6,"thin ship deck swept");for(Vec3 p:TestReceipts.blasts)check(p.y==80,"ship surface contact not ground");l.deck=Double.NEGATIVE_INFINITY;
+  reset();l.water=63;ClusterSubOps.scatter(l,0,100,0,6);fly(s,l,100);
+  check(TestReceipts.blasts.size()==6,"water contact");for(Vec3 p:TestReceipts.blasts)check(p.y==63,"nearest water before seabed");l.water=Double.NEGATIVE_INFINITY;
+  reset();com.yourname.radaraddon.pbk.PbkTrace.complete=false;ClusterSubOps.scatter(l,0,10,0,6);fly(s,l,50);check(TestReceipts.blasts.isEmpty(),"missing ship geometry waits instead of passing through");com.yourname.radaraddon.pbk.PbkTrace.complete=true;fly(s,l,60);check(TestReceipts.blasts.size()==6,"resume on geometry ready");
+  reset();l.ground=Double.NEGATIVE_INFINITY;ClusterSubOps.scatter(l,0,100000,0,6);fly(s,l,1300);
+  check(TestReceipts.blasts.isEmpty(),"cleanup is not an airburst");l.ground=99999;fly(s,l,100);check(TestReceipts.blasts.isEmpty(),"expired children removed");l.ground=0;
+  reset();l.loaded=false;ClusterSubOps.scatter(l,0,10,0,6);fly(s,l,50);check(TestReceipts.blasts.isEmpty(),"unloaded column not hit");l.loaded=true;fly(s,l,60);check(TestReceipts.blasts.size()==6,"resume when terrain available");
+  reset();var e=new Entity(l);e.n.putBoolean("noGrief",true);e.motion=new Vec3(1,-1,0);ClusterSubOps.openCanister(l,28000000,40,28000000,e);e.n.putBoolean("noGrief",false);
+  check(TestReceipts.blasts.get(0).x==100&&TestReceipts.blasts.get(0).y==80,"shipyard converted before offsets");fly(s,l,150);
+  check(TestReceipts.blasts.size()==17,"world-space children survive parent discard");for(boolean b:TestReceipts.blocks)check(!b,"captured no-grief preserved");
+  check(TestReceipts.blasts.stream().skip(1).allMatch(p->p.x>110&&p.y==0),"inherit parent velocity");
+  reset();TestReceipts.allowed=false;ClusterSubOps.openCanister(l,0,80,0,new Entity(l));fly(s,l,100);check(TestReceipts.fx.isEmpty(),"cancelled parent no effects");
+  reset();VsPhysics.transform=false;ClusterSubOps.scatter(l,28000000,40,28000000);ClusterSubOps.scatter(l,Double.NaN,100,0);fly(s,l,100);check(TestReceipts.blasts.isEmpty(),"missing transform/nonfinite rejected");
+  reset();ClusterSubOps.scatter(l,0,80,0);ClusterSubOps.unload(new LevelEvent.Unload(l));fly(s,l,100);check(TestReceipts.blasts.isEmpty(),"unload clears children");
+  reset();ClusterSubOps.scatter(l,0,80,0);new ServerLevel(s,"world");fly(s,l,100);check(TestReceipts.blasts.isEmpty(),"world replacement clears children");s.levels.put(l.dim,l);
+  reset();ClusterSubOps.scatter(l,0,80,0);ClusterSubOps.stop(new ServerStoppedEvent());fly(s,l,100);check(TestReceipts.blasts.isEmpty(),"stop clears children");
+  reset();ClusterSubOps.scatter(l,0,80,0,100);fly(s,l,100);check(TestReceipts.blasts.size()==40,"count bounded");
+  System.out.println("PASS "+checks+" production cluster flight/contact assertions");
+ }}
+"""
 
 def run(legacy=None, mode=None):
     with tempfile.TemporaryDirectory(prefix='cluster-entry-') as folder:
@@ -227,9 +219,8 @@ def run(legacy=None, mode=None):
 if __name__ == '__main__':
     result=run();assert result.returncode==0,result.stdout+result.stderr
     print(result.stdout,end='')
-    old=subprocess.run(['git','show','4722ce01:src/main/java/'+PACKAGE+'munitions/ClusterSubOps.java'],
+    old=subprocess.run(['git','show','c1a658624:src/main/java/'+PACKAGE+'munitions/ClusterSubOps.java'],
                        cwd=ROOT,capture_output=True,text=True,encoding='utf-8',check=True).stdout
-    for mode,expected in [('old_delay','future cluster children must not run'),('old_coords','shipyard center must convert')]:
-        result=run(old,mode)
-        assert result.returncode!=0 and expected in result.stderr,result.stdout+result.stderr
-        print('Old-code counterexample CONFIRMED: '+mode)
+    result=run(old)
+    assert result.returncode!=0 and 'no airborne explosions' in result.stderr,result.stdout+result.stderr
+    print('CONFIRMED old production code explodes at high altitude')
