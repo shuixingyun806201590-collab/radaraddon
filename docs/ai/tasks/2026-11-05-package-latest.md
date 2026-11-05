@@ -10,3 +10,15 @@
 - 海猴原包F993B753121C8556F51737D894AB5ABDCEA569C0F4BFE0691F802490F5857F2D，来源647e346c9ed4。已备份海猴radaraddon-backups/20261105-191519/early-warning-0.1.5.4.jar；同目录atomic-old.jar也是原包且hash一致。
 - 使用同卷暂存文件核对hash后File.Replace原子替换，2026-11-05 19:15:49+08:00完成；安装hash一致、mods仅一份本模组。首个File.Replace以PowerShell空参数传backup被.NET拒绝，原包未变；改显式备份路径后成功。最初检测游戏PID21420，实际成功替换前再次查询已无游戏进程；未结束/启动任何游戏进程。
 - 配置、存档、训练及录像未动。专服未同步；用户重启加载新包后运行待验。回退全退后恢复上述F993备份，保持mods单一版本。
+
+
+## 同日第二轮：a1c99984d 最新整合（21:12）
+
+- 用户再次授权拉最新、打包并覆盖海猴；Owner/工作树/分支不变。clean树从8fc92ade3快进合入origin/integrate-20261014@a1c99984df5dc16b0704e3b28f7b690e191d430a，无冲突、没有本轮生产代码另改。前轮城市变量修复已由上游eef10f0b3保留。
+- 本轮增量含AI FOX-2发射后热源搜索/简化跟踪（仍保留反制）、CITY-26游戏内修正/规划v33、RW-3b僚机进场与背负电台，其他既有功能保留。不把之前需要预捕获的旧验收当本轮行为目标；以最新AI卡为准。
+- 完整reobfJar --offline/sealCores成功3m5s、31蓝图；D:/5-package-20261105-r2-build.log，108警告，无编译错误。0.1.5.4、commit=a1c99984df5d、dirty=false；ZIP全CRC、三封存/无Work原文、mods.toml/Manifest版本一致通过。
+- 六组本轮专项最终全部通过/补跑通过：AI FOX2、载具IR捕获、背负电台、radio_r1、r6_wingman、r6_sim。D:/5-package-20261105-r2-tests.json及r2-test_*.py.log。后三项初跑在变异阶段因Python强制UTF8读取Java系统GBK输出失败，保留初始失败；PYTHONUTF8=0按本机编码完整重跑通过，含行为变异，见r2-native-test_*.py.log。没有修改测试判据或生产代码来绕过。编译/离线行为不等于实机，未重跑所有城市与全部资源审计；既有运行/测试缺口保留。
+- 产物build/release-candidates/0.1.5.4-a1c99984d/early-warning-0.1.5.4.jar，83,845,584 bytes；SHA256 4376033CD300E40BD895E3AE4A86EA905AAC1211C51BDA9CA0992523499883BF。目录内manifest.json/SHA256SUMS.txt/deployment.json。
+- 原包745A697ACE7694B08699592F12AF346091971125B974A657704AACA4ADF6AC80已核验备份海猴radaraddon-backups/20261105-211208/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦hash一致。
+- 2026-11-05 21:12:09+08:00核对旧包未被并发修改、核对暂存hash后原子替换海猴mods包；安装hash一致、mods仅一份本模组；替换时无游戏进程，未杀/启动进程。
+- 配置/存档/训练/录像未动。主376、radionet4、track6、ext13等以manifest为准；所有端同包重启。专服未同步，用户重启后实际效果待验；回退全退后恢复上述745A备份。
