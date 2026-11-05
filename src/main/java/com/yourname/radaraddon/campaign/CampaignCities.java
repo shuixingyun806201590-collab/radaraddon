@@ -119,7 +119,7 @@ public final class CampaignCities {
         if (!enabled(d) || d.regions.size() != ZONES) return "战役城镇未开启（先 /campaign config cities 1）";
         CampaignCityData cd = CampaignCityData.get(l);
         for (int z = 0; z < ZONES; z++)
-            if ((cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT) && cd.radius[z] >= CityParams.CAPITAL_RADIUS)
+            if ((cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT) && cd.radius[z] >= CityParams.CAPITAL_SAVED)
                 return "区 " + z + " 已有首都（" + CampaignCityData.STATES[cd.state[z]] + "），先 /campaign cities undo " + z + "，拆完再试";
         if (only >= 0) {
             if (CampaignCityBuild.undoing(only)) return "区 " + only + " 的城镇正在拆除，拆完再试";
@@ -252,7 +252,7 @@ public final class CampaignCities {
             return;
         }
         for (int k = 0; k < ZONES; k++)                      // one capital: another zone's that is only sited chooses a town's site again
-            if (k != zone && cd.state[k] == CampaignCityData.SITED && cd.radius[k] >= CityParams.CAPITAL_RADIUS) {
+            if (k != zone && cd.state[k] == CampaignCityData.SITED && cd.radius[k] >= CityParams.CAPITAL_SAVED) {
                 RadarAddonMod.LOGGER.info("Campaign cities: zone {} capital site at {},{} given up for the command's in zone {}", k, cd.x[k], cd.z[k], zone);
                 CampaignCityBuild.drop(l, k);
                 cd.unsite(k);
@@ -340,7 +340,7 @@ public final class CampaignCities {
     /** CITY-21 §10: another zone has the capital (the test command put it there): sited, being built or standing. */
     private static boolean capitalElsewhere(CampaignCityData cd, int zone) {
         for (int k = 0; k < ZONES; k++)
-            if (k != zone && cd.radius[k] >= CityParams.CAPITAL_RADIUS && (cd.state[k] == CampaignCityData.SITED || cd.state[k] == CampaignCityData.BUILDING
+            if (k != zone && cd.radius[k] >= CityParams.CAPITAL_SAVED && (cd.state[k] == CampaignCityData.SITED || cd.state[k] == CampaignCityData.BUILDING
                     || cd.state[k] == CampaignCityData.BUILT)) return true;
         return false;
     }

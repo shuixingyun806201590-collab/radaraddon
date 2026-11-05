@@ -99,7 +99,8 @@ public class CityTerraformBench {
         p.radius = CityParams.CAPITAL_RADIUS;
         p.capital = true;
         p.province = 0;
-        CityPlan plan = CityPlanner.plan(s, p, s.cx, s.cz, s.cx + 236, s.cz, s.ground(s.cx + 236, s.cz), 20261104L ^ 0xC17L);
+        int[] w = CitySiting.wayIn(0);                      // from the east (CITY-24: the dump 581 across, the way in past the larger rim)
+        CityPlan plan = CityPlanner.plan(s, p, s.cx, s.cz, s.cx + w[0], s.cz + w[1], s.ground(s.cx + w[0], s.cz + w[1]), 20261104L ^ 0xC17L);
         boolean main = plan.log.stream().noneMatch(l -> l.contains("no main street"));
         System.out.println("== knoll: " + plan.houses.size() + " houses, airport " + (plan.airport != null) + "; " + String.join(" | ", plan.log.stream().filter(l -> l.contains("main street")).toList()));
         check(main && plan.size() > 0 && plan.airport != null, "knoll: CITY-21 (11) the main street climbs to a centre on a knoll (it circled it), the capital and its airport planned");
@@ -178,6 +179,7 @@ public class CityTerraformBench {
             here.waterF = s.waterF;
             int before = CityChecks.failed;
             CityAirportChecks.gates(here, p, plan);                // the airport's gates, its banks' among them
+            CitySquareChecks.gates(here, p, plan);                 // CITY-24: the square and its landmark
             check(CityChecks.failed == before, s.name + ": the airport gates of the city checks");
             String banks = summary(plan);
             String stage = pick[7] == 1 ? (pick[6] == 1 ? "made near" : "made in a zone") : pick[6] == 1 ? "near" : "zone";
@@ -315,6 +317,26 @@ public class CityTerraformBench {
         if (!s.wet(x, z)) return Integer.MIN_VALUE;
         for (int y = s.water(x, z); y > s.ground(x, z); y--) if (at(s, plan, x, y, z).endsWith("water")) return y;
         return Integer.MIN_VALUE;
+    }
+
+    /** CITY-24: the capital's square and {@code half} round its middle as "x y z state" lines, x and z from the square's middle. */
+    static void square(CityChecks.Scene s, CityPlan plan, int half, File out) throws Exception {
+        out.getParentFile().mkdirs();
+        int cx = plan.squareX, cz = plan.squareZ;
+        try (java.io.Writer w = new java.io.OutputStreamWriter(new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(out)), java.nio.charset.StandardCharsets.UTF_8)) {
+            for (int x = cx - half; x <= cx + half; x++)
+                for (int z = cz - half; z <= cz + half; z++) {
+                    int g = s.ground(x, z), lo = Math.min(g, plan.squareLevel) - 3, hi = Math.max(g, plan.squareLevel) + 45;
+                    for (int y = lo; y <= hi; y++) {
+                        String id = at(s, plan, x, y, z);
+                        if (id.endsWith(":air")) continue;
+                        if (!id.endsWith("water") && y < g - 3 && plan.get(x, y, z) == null) continue;
+                        if (id.equals("minecraft:stone") && plan.get(x, y, z) == null && y == g) id = y < 63 && s.wet(x, z) ? "minecraft:sand" : "minecraft:grass_block[snowy=false]";
+                        else if (id.equals("minecraft:stone") && plan.get(x, y, z) == null && y > g - 3) id = "minecraft:dirt";
+                        w.write((x - cx) + " " + y + " " + (z - cz) + " " + id + "\n");
+                    }
+                }
+        }
     }
 
     /** The airport, its banks and the ground round them (60 out) as "x y z state" lines, x and z from the airport's middle. */

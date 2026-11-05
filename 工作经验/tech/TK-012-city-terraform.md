@@ -1,9 +1,9 @@
 # TK-012 城镇改地形：机场的坡、造地、挡水，和"填过的水还被当水"
 
 - 状态：离线台架、真地形模拟全过；游戏内未验｜首次：2026-11-04｜耗时：约 12 轮
-- 关键词：`CityEarthworks` `airportPlace` `wetOk` `drainedPlan` `swampy` `capitalSite` `SEARCH_GRID` `airportZone` `taken` `spanDeck` 改地形 造地 坡 挡水 沼泽 首都找不到地方
+- 关键词：`CityEarthworks` `airportPlace` `wetOk` `drainedPlan` `swampy` `capitalSite` `SEARCH_GRID` `airportZone` `taken` `spanDeck` `axisStreet` `etoileSquare` `CityMonuments` `CAPITAL_SAVED` 改地形 造地 坡 挡水 沼泽 首都找不到地方 中央广场 地标 房子少
 - 牵涉模块：`campaign/city`（CityPlanner、CityEarthworks、CitySiting）、`CampaignCities`
-- 相关：卡 [CITY-21 §9–§11](../../docs/ai/tasks/2026-11-04-city21-airport.md)；经验 [城件](../lessons/campaign-city-fixtures.md)
+- 相关：卡 [CITY-21 §9–§11](../../docs/ai/tasks/2026-11-04-city21-airport.md)、[CITY-24](../../docs/ai/tasks/2026-11-05-city24-capital-square.md)（广场、地标、半径 260）；经验 [城件](../lessons/campaign-city-fixtures.md)
 
 ## 症状
 - 指令刷首都：在水多、坡陡的地方规划为空，或"附近找不到"。用户要求"没有合适的地方就主动改地形"。
@@ -20,13 +20,21 @@
 - 首都城址中心一带是浅水（水深不超过 3），或原样规划失败时，填平浅水重新规划；`who()` 用同样的判断。
 - 有目标的街（`grow`）连续 `STALL` 步没有更近，就不再计爬坡，直奔目标（否则会绕着土丘转圈，步数耗尽；回归数据为 `mc-capital-knoll`）。
 
+- CITY-24 首都广场：机场入口前院伸到离中心约 21–31 格，广场不能压它，沿主轴移开找地方（最远 96 格），离机场、车站、要塞 ≥12 格。
+- 首都支街以广场为准每 40 格排开；斜向大道在支街之后补，只伸到碰上第一条街。大道不再各自长支街。
+- 存档里半径 ≥`CAPITAL_SAVED`（200）就是首都；改 `CAPITAL_RADIUS` 时旧首都靠它认出。
+
 ## 无效试法
 - 坡按邻格夹（每格取已定邻格 ±1）：斜邻和"绕悬崖两边过来"的邻格互相矛盾，留下 2–3 格台阶。
 - 坡做局部平滑（远的一格向近的一格靠拢）：距离相等的格子来回推，286 万次后还剩 81 处台阶。
 - 只按最短距离夹斜线，不在整个坡区重算距离：场地边上偶有 1–2 处台阶。
 - 搜索按 4 格网格读原版生成器：一次搜索 4 分钟以上。生成器每读一个高度约 1–4 毫秒，所以改成 8 格网格、3 个线程。
 
+- CITY-24：广场四周 8 条大道各长支街，街区切成三角，合成首都从 530 栋降到 334 栋；只做十字大道也只有 397 栋。房子多少主要看城有多大和地形，半径 260 才到 820 栋。
+- CITY-24：放宽首都街道和地块的挖填（街 20、地块 12/10），真实地形只多约一成，还多出坑洼和门口被绕，未采用。
+
 ## 回归保护
 - `python tools/ai/city_terraform_checks.py`：九种极端地形，按游戏流程（搜索、快照、规划、重试）跑完。机场闸门里的坡检查有四项：坡能走、场地和四周高差不超过 1、不漏水、坡顶没被覆盖。
 - `city_checks.py` 的首都场景会跑同样的坡检查；变异 `no-banks` 被抓到。
 - 真地形：`tools/ai/city-tests/terrain/CityCapitalSim.java`（原版 1.20.1 生成器，按生物群系挑玩家位置）。
+- `CitySquareChecks`（CITY-24）：广场半径、地标立着、主街穿门洞、大道、面朝广场的房子、合成首都 ≥650 栋；变异 `no-etoile`。

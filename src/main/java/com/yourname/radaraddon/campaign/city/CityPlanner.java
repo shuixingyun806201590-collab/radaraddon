@@ -223,7 +223,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 30;  // CITY-21 §11: a street making for its goal no longer circles a knoll (v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 31;  // CITY-24: the capital's round square, its landmark, avenues and their streets (v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -235,21 +235,28 @@ public final class CityPlanner {
         CityPlan.Street main = mainStreet(entry);
         if (main == null) { plan.log.add("no main street (water or edge at the centre)"); return; }
         int hw = p.mut(CityParams.MUT_NARROW) ? 2 : p.streetHalf;
+        if (etoile()) main = squareSite(main);                   // CITY-24: the round square's site, the street level over it
         if (!lay(main, hw)) { plan.log.add("main street not laid"); return; }
         main = plan.streets.get(plan.streets.size() - 1);   // as laid (its record may have been cut)
         laying = 1;
-        int centre = nearest(main, cx, cz);
-        plaza(main.x[centre], main.z[centre], main.level[centre]);
+        int centre = sqR > 0 ? nearest(main, sqX, sqZ) : nearest(main, cx, cz);   // CITY-24: the round square's middle (on the axis, off the centre when it must)
+        if (sqR > 0 && Math.hypot(main.x[centre] - sqX, main.z[centre] - sqZ) > 1) { plan.log.add("square: the main street was cut short of it"); sqR = 0; centre = nearest(main, cx, cz); }
+        if (sqR > 0) etoileSquare();
+        else plaza(main.x[centre], main.z[centre], main.level[centre]);
         airportBanks();                                          // CITY-21 §11
+        if (sqR > 0) avenues(hw, true);                          // CITY-24: the cross avenue out of the square
         // CITY-5: a naval base's ground is set aside before the side streets take the shore, and its street laid first
         // the naval base is a sea port's: a random world (seed -2586880968916184236, zone 0) put a dry dock, slipway and breakwater on
         // a narrow river, and the river town's rows inland found no room (4 streets, 14 houses)
         if (!p.mut(CityParams.MUT_NO_NAVAL) && seaTown && navalSite()) navalStreet(main, hw);
         List<CityPlan.Street> sides = new ArrayList<>(), cross = new ArrayList<>();
         List<CityPlan.Street> quays = new ArrayList<>(), far = new ArrayList<>();
-        if (riverTown) riverStreets(main, centre, hw, quays, sides, cross);   // CITY-8 (user 11-03 "依河而建"): the streets follow the river
-        else {
+        if (riverTown) {
+            riverStreets(main, centre, hw, quays, sides, cross);   // CITY-8 (user 11-03 "依河而建"): the streets follow the river
+            if (sqR > 0) avenues(hw, false);                     // CITY-24: the diagonals, once the side streets stand
+        } else {
             comb(main, centre, hw, sides, cross, null);
+            if (sqR > 0) avenues(hw, false);                     // CITY-24: the diagonals, once the side streets stand
             // CITY-8 (user 11-03 "海岸城和山地城太小了"): a larger town grows a ring further out: from each cross street (the far edge of
             // the grid) side streets on outward, a cross street closing each new block. Only outward, never through a block already
             // laid (a second level of streets inside the grid cut its blocks and the street walls lost more than the town gained).
@@ -295,6 +302,10 @@ public final class CityPlanner {
         if (navalStreet != null) lots(navalStreet, hw, false, -1, naval);
         if (quay != null) lots(quay, hw, false, -1, true);      // CITY-8: after every street is laid (a quay street once ran over its lots)
         for (CityPlan.Street q : quays) lots(q, hw, false, -1, true);
+        grand = true;                                            // CITY-24: the houses round the square face it, then the avenues'
+        if (ring != null) lots(ring, hw, false, -1, false);
+        for (CityPlan.Street av : avenues) lots(av, hw, false, -1, false);
+        grand = false;
         lots(main, hw, true, centre, false);
         for (CityPlan.Street b : sides) lots(b, hw, false, -1, false);
         for (CityPlan.Street b : cross) lots(b, hw, false, -1, false);
@@ -304,6 +315,10 @@ public final class CityPlanner {
             if (navalStreet != null) lots(navalStreet, hw, false, -1, naval, true);   // CITY-19: the base's big buildings, cut back too
             if (quay != null) lots(quay, hw, false, -1, true, true);
             for (CityPlan.Street q : quays) lots(q, hw, false, -1, true, true);
+            grand = true;
+            if (ring != null) lots(ring, hw, false, -1, false, true);
+            for (CityPlan.Street av : avenues) lots(av, hw, false, -1, false, true);
+            grand = false;
             lots(main, hw, true, centre, false, true);
             for (CityPlan.Street b : sides) lots(b, hw, false, -1, false, true);
             for (CityPlan.Street b : cross) lots(b, hw, false, -1, false, true);
@@ -392,6 +407,7 @@ public final class CityPlanner {
 
     private boolean wet(int x, int z) {
         if (!fortZone.isEmpty() && fortZone.contains(CityPlan.cell(x, z))) return true;   // CITY-11: the fort ruin's ground is not the town's
+        if (!monumentZone.isEmpty() && monumentZone.contains(CityPlan.cell(x, z))) return true;   // CITY-24: nor the landmark's
         if (!stationZone.isEmpty() && stationZone.contains(CityPlan.cell(x, z))) return true;   // CITY-17: nor the station's
         if (!airportZone.isEmpty() && airportZone.contains(CityPlan.cell(x, z))) return true;   // CITY-21: nor the airport's (CITY-21 §11: not even a bridge's deck)
         if (!spanDeck.isEmpty() && spanDeck.contains(CityPlan.cell(x, z))) return false;   // CITY-8: a bridge's deck (its parapets stay water)
@@ -406,6 +422,11 @@ public final class CityPlanner {
         double ex = hasRoad ? roadX : cx + Math.cos(entry) * (p.radius - 2), ez = hasRoad ? roadZ : cz + Math.sin(entry) * (p.radius - 2);
         for (int k = 0; k < p.radius && (wet((int) ex, (int) ez)); k++) { ex -= Math.cos(entry); ez -= Math.sin(entry); }
         if (wet((int) ex, (int) ez) || wet(cx, cz)) return null;
+        if (etoile()) {                                          // CITY-24: the capital's straight axis through its square
+            CityPlan.Street axis = axisStreet(ex, ez, entry);
+            if (axis != null) return axis;
+            plan.log.add("square: no straight axis through the centre, the main street grown as in any town");
+        }
         List<double[]> in = grow(ex, ez, entry + Math.PI, cx, cz, 120, null);
         if (in.isEmpty() || Math.hypot(in.get(in.size() - 1)[0] - cx, in.get(in.size() - 1)[1] - cz) > 6) {
             double[] e = in.isEmpty() ? new double[]{ex, ez} : in.get(in.size() - 1);
@@ -781,10 +802,7 @@ public final class CityPlanner {
             lastLaid.add(c);
             int ground = g(x, z);
             int kind = l <= hw ? 0 : 1;
-            String blk = kind == 0 ? (roadStyle == 1 && !p.mut(CityParams.MUT_PLAIN_GROUNDS) ? pick(x, z, "minecraft:bricks", "minecraft:bricks", "minecraft:polished_granite", "minecraft:bricks")   // CITY-10: brick klinkers
-                    : roadStyle == 2 && !p.mut(CityParams.MUT_PLAIN_GROUNDS) ? pick(x, z, "minecraft:smooth_basalt", "minecraft:polished_deepslate", "minecraft:smooth_basalt", "minecraft:deepslate_tiles")   // dark basalt setts
-                    : pick(x, z, "minecraft:andesite", "minecraft:cobblestone", "minecraft:stone_bricks", "minecraft:andesite"))
-                    : l <= hw + 0.5 ? "minecraft:smooth_stone" : "minecraft:polished_andesite";
+            String blk = kind == 0 ? roadBlock(x, z) : l <= hw + 0.5 ? "minecraft:smooth_stone" : "minecraft:polished_andesite";
             boolean edge = false;
             for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (!cells.containsKey(CityPlan.cell(x + d[0], z + d[1])) && !plan.street.containsKey(CityPlan.cell(x + d[0], z + d[1]))) edge = true;
             for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, edge ? (y <= sea + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks") : "minecraft:dirt");
@@ -818,6 +836,295 @@ public final class CityPlanner {
             case 3: return Math.floorMod(dx + 2 * dz, 4) < 2 ? "minecraft:bricks" : "minecraft:stone_bricks";
             default: return ((dx + dz) & 1) == 0 ? "minecraft:stone_bricks" : "minecraft:polished_andesite";
         }
+    }
+
+    /** The carriageway's setts by the town (CITY-10): brick klinkers, dark basalt, or andesite and cobbles. */
+    private String roadBlock(int x, int z) {
+        if (roadStyle == 1 && !p.mut(CityParams.MUT_PLAIN_GROUNDS)) return pick(x, z, "minecraft:bricks", "minecraft:bricks", "minecraft:polished_granite", "minecraft:bricks");
+        if (roadStyle == 2 && !p.mut(CityParams.MUT_PLAIN_GROUNDS)) return pick(x, z, "minecraft:smooth_basalt", "minecraft:polished_deepslate", "minecraft:smooth_basalt", "minecraft:deepslate_tiles");
+        return pick(x, z, "minecraft:andesite", "minecraft:cobblestone", "minecraft:stone_bricks", "minecraft:andesite");
+    }
+
+    // ------------------------------------------------------------------ the capital's square (CITY-24)
+
+    /**
+     * CITY-24 (user 11-05 "房子数可以更大一点 然后首都带一个中央广场 一个地标 类似于巴黎一样 或者柏林"): the capital's middle is a round
+     * square after the Etoile in Paris - ETOILE_R across at most, ETOILE_MIN at least - with its landmark (CityMonuments: the
+     * triumphal arch, or the Brandenburg Gate) standing across the main street, which comes in as a straight axis through the
+     * square and the landmark's middle opening; the cross avenue leaves it square to the axis, four short diagonals to the first
+     * side streets (the star round the square, the grid of side streets every branchEvery from it whole), and the houses round the
+     * square face it. With the larger capital (CAPITAL_RADIUS 260, was 230) the town has 820 houses on the checks' gentle ground
+     * (530 before).
+     */
+    static final int ETOILE_R = 32, ETOILE_MIN = 28;
+    /** The axis runs straight for this long before the square (from the turn it makes toward the centre), a multiple of 3. */
+    static final int AXIS_RUN = 18;
+    /** Avenues leave the square every 45 degrees; the ring road round the island is this wide. */
+    static final int RING_ROAD = 9;
+    /** CITY-24: the capital's outer ring may add this many streets (a town's 16). */
+    static final int RING_CAP = 48;
+    /** CITY-24: the square as built (radius 0: none), its middle, level and axis; the landmark's design (-1: none). */
+    private int sqR, sqX, sqZ, sqLev, sqAx, sqAz, monument = -1;
+    private final Set<Long> monumentZone = new HashSet<>();
+    /** CITY-24: the avenues out of the square; streets whose lots are turned houses (the diagonal avenues, the ring round the square). */
+    private final List<CityPlan.Street> avenues = new ArrayList<>();
+    private final Set<CityPlan.Street> turned = new HashSet<>();
+    /** CITY-24: the ring along the square's rim (a street record for its lots, not a street of its own: the square is paved). */
+    private CityPlan.Street ring;
+    /** CITY-24: lots now laid along an avenue or round the square (they take the main street's buildings). */
+    private boolean grand;
+
+    private boolean etoile() {
+        return p.capital && !p.mut(CityParams.MUT_NO_ETOILE);
+    }
+
+    /** The square's reach from the centre (samples of the main street it takes): the plaza's half size, or the round square's radius. */
+    private int plazaReach() {
+        return sqR > 0 ? sqR : p.plaza;
+    }
+
+    /** CITY-24: the square keeps this far from the airport's ground, the station's and a fort's (the houses round it have room). */
+    static final int SQUARE_CLEAR = 12;
+    /** CITY-24: how far along its axis the square may move off the town's centre to find its ground (the airport's court reaches in). */
+    static final int SQUARE_SHIFT = 96;
+
+    /**
+     * CITY-24: the capital's main street as a straight axis on the compass through its square: the square's place first - on a compass
+     * axis through the centre (the one nearest the way in first), as near the centre along it as its ground allows: a disc of ETOILE_R
+     * down to ETOILE_MIN, dry, inside the town with a block's room beyond, SQUARE_CLEAR from the airport's, the station's and a fort's
+     * ground, nine tenths within streetCut of its median; then the way from the road's end to a point AXIS_RUN short of the square
+     * (grown as any main street) and straight on through the square to the far edge or the first water. Null when no such axis is
+     * clear (the main street is then grown as in any town, with the plain square).
+     */
+    private CityPlan.Street axisStreet(double ex, double ez, double entry) {
+        double q = Math.PI / 2, want = entry + Math.PI;
+        List<Integer> dirs = new ArrayList<>(List.of(0, 1, 2, 3));
+        dirs.sort((d1, d2) -> Double.compare(Math.abs(Math.atan2(Math.sin(want - d1 * q), Math.cos(want - d1 * q))), Math.abs(Math.atan2(Math.sin(want - d2 * q), Math.cos(want - d2 * q)))));
+        Set<Long> keep = new HashSet<>();
+        for (Set<Long> zone : List.of(airportZone, stationZone, fortZone)) keep.addAll(zone);
+        for (int dir : dirs.subList(0, 2)) {                          // the two compass axes nearest the way in (never back out of it)
+            int ax = (int) Math.round(Math.cos(dir * q)), az = (int) Math.round(Math.sin(dir * q));
+            for (int k = 0; k <= 2 * SQUARE_SHIFT / 6; k++) {
+                int s = (k % 2 == 1 ? -1 : 1) * ((k + 1) / 2) * 6;          // 0, -6, 6, -12, 12 ... along the axis
+                int sx = cx + ax * s, sz = cz + az * s;
+                for (int r = ETOILE_R; r >= ETOILE_MIN; r -= 2) {
+                    if (Math.abs(s) + r > p.radius - 40 || !squareGround(sx, sz, r, keep)) continue;
+                    CityPlan.Street st = axisThrough(ex, ez, sx, sz, ax, az, r);
+                    if (st == null) break;                           // the axis is blocked here: try further along
+                    sqX = sx; sqZ = sz; sqR = r;                     // the place (its level once the street is laid over it)
+                    plan.log.add("square: at " + s + " along the axis " + ax + "," + az + ", radius " + r);
+                    return st;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** CITY-24: the square's ground at sx, sz of radius r: dry, inside, clear of the zones by SQUARE_CLEAR, nine tenths within streetCut of its median. */
+    private boolean squareGround(int sx, int sz, int r, Set<Long> keep) {
+        List<Integer> gs = new ArrayList<>();
+        int far = r + SQUARE_CLEAR;
+        for (int x = sx - far; x <= sx + far; x++)
+            for (int z = sz - far; z <= sz + far; z++) {
+                double d = Math.hypot(x - sx, z - sz);
+                if (d > far + 0.5) continue;
+                if (keep.contains(CityPlan.cell(x, z))) return false;
+                if (d > r + 0.5) continue;
+                if (!inside(x, z) || wet(x, z)) return false;
+                gs.add(g(x, z));
+            }
+        java.util.Collections.sort(gs);
+        int med = gs.get(gs.size() / 2), near = 0;
+        for (int gv : gs) if (Math.abs(gv - med) <= p.streetCut) near++;
+        return near * 10 >= gs.size() * 9;
+    }
+
+    /** CITY-24: the main street to the square at sx, sz along ax, az and straight through it; null when the way is not clear. */
+    private CityPlan.Street axisThrough(double ex, double ez, int sx, int sz, int ax, int az, int r) {
+        int run = ETOILE_R + AXIS_RUN, px = sx - ax * run, pz = sz - az * run;
+        for (int k = 0; k <= run + r + 12; k += 3) if (!inside(px + ax * k, pz + az * k) || !clear(px + ax * k, pz + az * k)) return null;
+        List<double[]> in = grow(ex, ez, Math.atan2(az, ax), px, pz, 120, null);
+        if (in.isEmpty() || Math.hypot(in.get(in.size() - 1)[0] - px, in.get(in.size() - 1)[1] - pz) > 0.5) return null;
+        for (double[] pt : in) if (Math.hypot(pt[0] - sx, pt[1] - sz) < r + 12) return null;   // the way to it crosses the square's ground
+        List<double[]> pts = new ArrayList<>(in);
+        for (int k = 3; k <= run + 2 * p.radius; k += 3) {             // on to the far edge (or the first water)
+            double x = px + ax * k, z = pz + az * k;
+            if (!inside(x, z) || !clear(x, z)) break;
+            pts.add(new double[]{x, z});
+        }
+        CityPlan.Street st = street(0, pts, hasRoad ? roadY : Double.NaN);
+        if (st == null) return null;
+        int c = nearest(st, sx, sz);
+        if (Math.hypot(st.x[c] - sx, st.z[c] - sz) > 1 || c + r + 12 >= st.n()) return null;   // cut short before the square's far side
+        return st;
+    }
+
+    /**
+     * CITY-24: the square on the main street as grown through its place ({@link #axisStreet}): its middle the street's sample there
+     * (straight on the compass), its radius the largest from the place's down to ETOILE_MIN whose ground is dry and nine tenths within
+     * streetCut of the level, its level the median ground under it (else the street's own there); the street flattened over it and
+     * held to the grade from there (a cone round the flat stretch), the road's end where it was. The street as it was, and no round
+     * square, when none will do.
+     */
+    private CityPlan.Street squareSite(CityPlan.Street m) {
+        if (sqR == 0) return m;
+        int c = nearest(m, sqX, sqZ), r0 = sqR;
+        sqR = 0;
+        int ax = (int) Math.round(m.dx[c]), az = (int) Math.round(m.dz[c]);
+        if (Math.hypot(m.x[c] - sqX, m.z[c] - sqZ) > 1 || Math.abs(ax) + Math.abs(az) != 1 || Math.abs(m.dx[c] * ax + m.dz[c] * az) < 0.999) {
+            plan.log.add("square: the main street is not straight on the compass at its place");
+            return m;
+        }
+        int x0 = (int) Math.round(m.x[c]), z0 = (int) Math.round(m.z[c]);
+        for (int rr = r0; rr >= ETOILE_MIN; rr -= 2) {
+            List<Integer> gs = new ArrayList<>();
+            boolean dry = true;
+            for (int x = x0 - rr; x <= x0 + rr && dry; x++)
+                for (int z = z0 - rr; z <= z0 + rr && dry; z++) {
+                    if (Math.hypot(x - x0, z - z0) > rr + 0.5) continue;
+                    if (!inside(x, z) || wet(x, z)) dry = false;
+                    else gs.add(g(x, z));
+                }
+            if (!dry) continue;
+            java.util.Collections.sort(gs);
+            for (int lev : new int[]{gs.get(gs.size() / 2), m.level[c]}) {
+                int near = 0;
+                for (int gv : gs) if (Math.abs(gv - lev) <= p.streetCut) near++;
+                if (near * 10 < gs.size() * 9) continue;
+                int[] lv = m.level.clone();
+                int a0 = c, b0 = c;
+                while (a0 > 0 && Math.hypot(m.x[a0 - 1] - x0, m.z[a0 - 1] - z0) <= rr + 1) a0--;
+                while (b0 < m.n() - 1 && Math.hypot(m.x[b0 + 1] - x0, m.z[b0 + 1] - z0) <= rr + 1) b0++;
+                for (int i = 0; i < m.n(); i++) {
+                    int d = i < a0 ? a0 - i : i > b0 ? i - b0 : 0, cone = (int) Math.floor(d * p.maxGrade);
+                    lv[i] = Math.max(lev - cone, Math.min(lev + cone, lv[i]));
+                }
+                if (hasRoad && lv[0] != m.level[0]) continue;                 // the road's end stays where it is
+                sqR = rr; sqX = x0; sqZ = z0; sqLev = lev; sqAx = ax; sqAz = az;
+                plan.log.add("square: radius " + rr + ", level " + lev + " (the street's own " + m.level[c] + "), the main street flattened over samples " + a0 + "-" + b0);
+                return new CityPlan.Street(m.kind, m.x, m.z, m.dx, m.dz, lv);
+            }
+        }
+        plan.log.add("square: no round square fits on the street as laid (ground wet or too steep): the plain square");
+        return m;
+    }
+
+    /**
+     * CITY-24: the round square: a ring road RING_ROAD wide round an island paved in rings and rays, a kerb between; earth under it
+     * faced with masonry at its rim; the main street's cells in it repaved as the square's (the tram ends at its rim); candelabra
+     * between the avenues; the landmark in the middle; the ring for the houses round it.
+     */
+    private void etoileSquare() {
+        int island = sqR - RING_ROAD - 1;
+        for (int x = sqX - sqR; x <= sqX + sqR; x++)
+            for (int z = sqZ - sqR; z <= sqZ + sqR; z++) {
+                double d = Math.hypot(x - sqX, z - sqZ);
+                if (d > sqR + 0.5) continue;
+                long c = CityPlan.cell(x, z);
+                int ground = g(x, z);
+                for (int y = ground + 1; y < sqLev; y++) plan.set(x, y, z, d > sqR - 0.5 ? "minecraft:stone_bricks" : "minecraft:dirt");
+                plan.set(x, sqLev, z, etoilePaving(x, z, d, island));
+                for (int y = sqLev + 1; y <= Math.max(ground, sqLev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
+                plan.street.put(c, sqLev);
+                plan.streetKind.put(c, 2);                                // the main street's cells in it too (the tram ends at its rim)
+                h.put(c, sqLev);
+                fixed.put(c, sqLev);
+                taken.add(c);
+            }
+        // the landmark: the town's (by its seed); the gate wants the larger island
+        if (!p.mut(CityParams.MUT_NO_IDENTITY)) {
+            int design = (int) Math.floorMod(seed * 0x2545F4914F6CDD1DL >>> 17, 2L);
+            if (CityMonuments.reach(design) > island) design = CityMonuments.ARC;
+            if (CityMonuments.reach(design) <= island) {
+                Set<Long> stands = CityMonuments.build(design, plan, sqX, sqZ, sqLev, sqAx, sqAz, quartzTown);
+                for (long c : stands) standAside(c);
+                monument = design;
+                plan.landmark = CityMonuments.NAMES[design];
+                plan.monument.addAll(stands);
+            }
+        }
+        // candelabra on the island's edge, between the avenues
+        for (int k = 0; k < 8; k++) {
+            double a = (k + 0.5) * Math.PI / 4;
+            int x = (int) Math.round(sqX + Math.cos(a) * (island - 2)), z = (int) Math.round(sqZ + Math.sin(a) * (island - 2));
+            long c = CityPlan.cell(x, z);
+            if (!plan.street.containsKey(c) || plan.streetKind.get(c) == 0) continue;
+            for (int y = 1; y <= 4; y++) plan.set(x, sqLev + y, z, "minecraft:polished_blackstone_wall");
+            plan.set(x, sqLev + 5, z, "minecraft:lantern[hanging=false]");
+            standAside(c);
+        }
+        plan.squareRadius = sqR;
+        plan.squareLevel = sqLev;
+        plan.squareX = sqX;
+        plan.squareZ = sqZ;
+        // the ring along the rim (its pavement's outer edge on the square's): the houses round the square front it
+        double rc = sqR - 5;
+        int n = (int) Math.round(2 * Math.PI * rc);
+        double[] rx = new double[n], rz = new double[n], rdx = new double[n], rdz = new double[n];
+        int[] rl = new int[n];
+        for (int i = 0; i < n; i++) {
+            double a = i * 2 * Math.PI / n;
+            rx[i] = sqX + Math.cos(a) * rc; rz[i] = sqZ + Math.sin(a) * rc; rdx[i] = -Math.sin(a); rdz[i] = Math.cos(a); rl[i] = sqLev;
+        }
+        ring = new CityPlan.Street(1, rx, rz, rdx, rdz, rl);
+        turned.add(ring);
+        plan.log.add("square: landmark " + (monument < 0 ? "none" : CityMonuments.NAMES[monument]) + ", island " + island);
+    }
+
+    /** CITY-24: a cell of the square something stands on (the landmark, a candelabrum): no longer the square's, set aside. */
+    private void standAside(long c) {
+        plan.street.remove(c);
+        plan.streetKind.remove(c);
+        monumentZone.add(c);
+        taken.add(c);
+        fixed.put(c, sqLev);
+        h.put(c, sqLev);
+    }
+
+    /** CITY-24: the round square's paving: the ring road in the town's setts, a kerb, the island in rings and eight rays. */
+    private String etoilePaving(int x, int z, double d, int island) {
+        if (d > island + 0.5) return roadBlock(x, z);
+        if (d > island - 0.5) return "minecraft:smooth_stone";
+        double ray = Double.MAX_VALUE;
+        for (int k = 0; k < 8; k++) {
+            double a = k * Math.PI / 4, along = (x - sqX) * Math.cos(a) + (z - sqZ) * Math.sin(a);
+            if (along > 0) ray = Math.min(ray, Math.abs((z - sqZ) * Math.cos(a) - (x - sqX) * Math.sin(a)));
+        }
+        if (ray < 0.75) return "minecraft:polished_andesite";
+        int r = (int) Math.floor(d);
+        if (r % 6 == 0) return "minecraft:stone_bricks";
+        return squareStyle == 1 && r % 6 == 3 ? "minecraft:bricks" : pick(x, z, "minecraft:andesite", "minecraft:andesite", "minecraft:polished_andesite");
+    }
+
+    /**
+     * CITY-24: streets out of the square: {@code cross} - the avenue square to the main axis, both ways, straight out to the town's
+     * edge, the first water, the airport's ground or a street it meets (it is the middle one of the side streets, laid before them);
+     * else the four diagonals (laid once the side streets stand), each from the square to the first street it meets - the star of
+     * the Etoile round the square, the grid beyond it whole - lined with turned houses.
+     */
+    private void avenues(int hw, boolean cross) {
+        double start = sqR - 4;
+        for (int k = 0; k < 8; k++) {
+            double a = k * Math.PI / 4, ux = Math.cos(a), uz = Math.sin(a), along = Math.abs(ux * sqAx + uz * sqAz);
+            if (cross ? along > 0.1 : k % 2 == 0) continue;               // the cross avenue now, or the diagonals
+            List<double[]> raw = new ArrayList<>();
+            raw.add(new double[]{sqX + ux * start, sqZ + uz * start});
+            String end = "the edge";
+            for (double d = start + 3; d <= 2 * p.radius; d += 3) {
+                double x = sqX + ux * d, z = sqZ + uz * d;
+                if (!inside(x, z) || !clear(x, z)) { end = !inside(x, z) ? "the edge" : "water or set-aside ground at " + (int) d; break; }
+                raw.add(new double[]{x, z});
+                if (d > sqR + 3 && plan.street.containsKey(CityPlan.cell((int) Math.round(x), (int) Math.round(z)))) { end = "a street at " + (int) d; break; }   // met a street: joined
+            }
+            if (raw.size() < 6) { plan.log.add("avenue " + k + ": no room (" + end + ")"); continue; }
+            CityPlan.Street st = street(1, raw, sqLev), cl = st == null ? null : clip(st, hw);
+            if (cl == null || !lay(cl, hw)) { plan.log.add("avenue " + k + ": not laid (" + (st == null ? "too steep by the square" : cl == null ? "meets a street off its level" : "joins nothing") + ", ends at " + end + ")"); continue; }
+            CityPlan.Street laid = plan.streets.get(plan.streets.size() - 1);
+            avenues.add(laid);
+            if (k % 2 == 1) turned.add(laid);
+        }
+        plan.avenues = avenues.size();
+        if (!cross) plan.log.add("avenues " + avenues.size());
     }
 
     private void plaza(double px, double pz, int lev) {
@@ -1419,9 +1726,10 @@ public final class CityPlanner {
         if (huntR > 0) return churches > 0 && r < huntR ? CityHouses.ofKind(rng, "church") : null;
         if (main) {
             int off = centre >= 0 ? Math.abs(i - centre) : 999;
-            if (tramStops == 2 && off > p.plaza + 2 && off < p.plaza + 24) return CityHouses.ofKind(rng, "tram");
-            if (tramStops == 1 && off > p.plaza + 30) return CityHouses.ofKind(rng, "tram");
-            if (churches > 0 && off > p.plaza + 2 && off < p.plaza + 50) return CityHouses.ofKind(rng, "church");
+            int pr = plazaReach();                                  // CITY-24: the round square's
+            if (tramStops == 2 && off > pr + 2 && off < pr + 24) return CityHouses.ofKind(rng, "tram");
+            if (tramStops == 1 && off > pr + 30) return CityHouses.ofKind(rng, "tram");
+            if (churches > 0 && off > pr + 2 && off < pr + 50) return CityHouses.ofKind(rng, "church");
             if (!infill) return null;
         }
         // CITY-8 (real hills and rivers leave little room on the main street): on the second pass, anywhere suitable, the missing
@@ -2043,7 +2351,7 @@ public final class CityPlanner {
         java.util.function.LongPredicate keep = k -> {
             int x = CityPlan.cellX(k), z = CityPlan.cellZ(k);
             if (Math.abs(x - cx) > edge || Math.abs(z - cz) > edge) return true;                          // the snapshot's edge
-            if (Math.hypot(x - cx, z - cz) < p.plaza + 14 || fortZone.contains(k) || stationZone.contains(k)) return true;
+            if ((sqR > 0 ? Math.hypot(x - sqX, z - sqZ) : Math.hypot(x - cx, z - cz)) < plazaReach() + 14 || fortZone.contains(k) || stationZone.contains(k)) return true;   // CITY-24: the round square's room
             for (int dx = -2; dx <= 2; dx++)                                                               // the main street and the square, two out
                 for (int dz = -2; dz <= 2; dz++)
                     if (plan.street.containsKey(CityPlan.cell(x + dx, z + dz))) return true;
@@ -2619,11 +2927,31 @@ public final class CityPlanner {
 
     /** The side streets off a street, staggered between its two sides, a cross street closing each block (CITY-4); where = samples. */
     private void comb(CityPlan.Street main, int centre, int hw, List<CityPlan.Street> sides, List<CityPlan.Street> cross, java.util.function.IntPredicate where) {
+        if (sqR > 0 && centre >= 0) {
+            // CITY-24: the capital's side streets every branchEvery from its square both ways, both sides alike (the square's cross
+            // avenue is the middle one): blocks square to the square, none lost beside it
+            for (int s = -1; s <= 1; s += 2)
+                for (int dir = -1; dir <= 1; dir += 2) {
+                    CityPlan.Street prev = null;
+                    for (int k = 1; ; k++) {
+                        int i = centre + dir * k * p.branchEvery;
+                        if (i < 12 || i >= main.n() - 12) break;
+                        if (where != null && !where.test(i)) { prev = null; continue; }
+                        CityPlan.Street b = branch(main, i, s, hw);
+                        if (b == null || !lay(b, hw)) { prev = null; continue; }
+                        CityPlan.Street laid = plan.streets.get(plan.streets.size() - 1);
+                        sides.add(laid);
+                        if (prev != null && !p.mut(CityParams.MUT_SPARSE)) { CityPlan.Street c = crossStreet(prev, laid, hw); if (c != null && lay(c, hw)) cross.add(plan.streets.get(plan.streets.size() - 1)); }
+                        prev = laid;
+                    }
+                }
+            return;
+        }
         // side streets staggered between the two sides (a comb of crossings on flat ground looked like a grid of ribs)
         for (int s = -1; s <= 1; s += 2) {
             CityPlan.Street prev = null;
             for (int i = 12 + (s > 0 ? p.branchEvery / 2 : 0); i < main.n() - 12; i += p.branchEvery + rng.nextInt(7) - 3) {
-                if (Math.abs(i - centre) < p.plaza + 3) continue;
+                if (Math.abs(i - centre) < (sqR > 0 ? sqR + 6 : p.plaza + 3)) continue;   // CITY-24: the houses round the square keep their ground
                 if (where != null && !where.test(i)) { prev = null; continue; }
                 CityPlan.Street b = branch(main, i, s, hw);
                 if (b == null || !lay(b, hw)) continue;
@@ -2641,9 +2969,9 @@ public final class CityPlanner {
      * a cross street closing each new block; up to 16 streets.
      */
     private int rings(List<CityPlan.Street> from, CityPlan.Street main, int hw, List<CityPlan.Street> sides, List<CityPlan.Street> cross, boolean river) {
-        int added = 0;
+        int added = 0, cap = sqR > 0 ? RING_CAP : 16;           // CITY-24: the capital's many blocks
         for (CityPlan.Street cs : from) {
-            if (added >= 16) break;
+            if (added >= cap) break;
             int mid = cs.n() / 2;
             double nx = -cs.dz[mid], nz = cs.dx[mid];
             int out;
@@ -2651,13 +2979,15 @@ public final class CityPlanner {
                 double[] gr = wgrad(cs.x[mid], cs.z[mid]);
                 if (gr == null) continue;
                 out = nx * gr[0] + nz * gr[1] >= 0 ? 1 : -1;
+            } else if (sqR > 0) {
+                out = ((cs.x[mid] - sqX) * nx + (cs.z[mid] - sqZ) * nz) >= 0 ? 1 : -1;   // CITY-24: away from the square (streets leave it every way)
             } else {
                 // outward: the side away from the main street's nearest point
                 int mi = nearest(main, cs.x[mid], cs.z[mid]);
                 out = ((cs.x[mid] - main.x[mi]) * nx + (cs.z[mid] - main.z[mi]) * nz) >= 0 ? 1 : -1;
             }
             CityPlan.Street prev = null;
-            for (int i = 6; i < cs.n() - 6 && added < 16; i += p.branchEvery) {
+            for (int i = 6; i < cs.n() - 6 && added < cap; i += p.branchEvery) {
                 if (Math.hypot(cs.x[i] - cx, cs.z[i] - cz) > p.radius - 35) continue;   // no room for a block beyond it
                 CityPlan.Street b = river ? branch(cs, i, out, hw, Math.atan2(nz * out, nx * out), p.branchEvery / 3 + 1) : branch(cs, i, out, hw);
                 if (b == null || !lay(b, hw)) continue;
@@ -3280,7 +3610,9 @@ public final class CityPlanner {
             int v = near[u + R] - 1, x = cx + px * u + ex * v, z = cz + pz * u + ez * v;
             long c = CityPlan.cell(x, z);
             if (!plan.quay.contains(c) || plan.haven.contains(c)) continue;
-            int lev = plan.street.get(c);
+            Integer lev0 = plan.street.get(c);
+            if (lev0 == null) continue;                          // CITY-24: a quay cell taken back since (as cranesAlong, CITY-21 §11)
+            int lev = lev0;
             boolean clearJib = true;
             for (int k = -1; k <= 6; k++) {
                 long jc = CityPlan.cell(x + ex * k, z + ez * k);
@@ -3643,7 +3975,7 @@ public final class CityPlanner {
         navyStreet = st == navalStreet && naval && !p.mut(CityParams.MUT_NO_NAVY_YARD);
         // CITY-8 river towns: on a winding street a block along the compass takes more than one sample (a lot stepped by its
         // width in samples left gaps or ran into the one before), lots step back further, the ground in front of them paved (stoep)
-        boolean along = riverTown;
+        boolean along = riverTown || turned.contains(st);   // CITY-24: the diagonal avenues and the square's rim too
         for (int s = -1; s <= 1; s += 2) {
             int i = 6;                                      // i: where the next lot's near edge starts along the street
             String prevType = null;                         // CITY-9: the template last placed on this side (not again next to it)
@@ -3666,9 +3998,9 @@ public final class CityPlanner {
                 double f0 = along ? Math.max(0.7, Math.max(Math.abs(st.dx[i]), Math.abs(st.dz[i]))) : 1;
                 String forced = landmark(st, i, main, harbour, centre, infill);   // CITY-8: the infill pass tries the landmarks still missing too
                 for (int attempt = 0; attempt < (landmarksOnly ? 1 : (infill || navyStreet ? 8 : 3) + (forced != null ? 1 : 0)) && rect == null; attempt++) {   // a landmark's try is extra; the base's buildings differ much in size
-                type = attempt == 0 && forced != null ? forced : pickHouse(main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
+                type = attempt == 0 && forced != null ? forced : pickHouse(main || grand, nearCentre, centre >= 0 && Math.abs(i - centre) < plazaReach() + 12, harbour);
                 if (p.mut(CityParams.MUT_MONOTONE) && prevType != null && forced == null) type = prevType;
-                else for (int re = 0; re < 3 && (type.equals(prevType) || onStreet.contains(type)) && !(attempt == 0 && forced != null); re++) type = pickHouse(main, nearCentre, centre >= 0 && Math.abs(i - centre) < p.plaza + 12, harbour);
+                else for (int re = 0; re < 3 && (type.equals(prevType) || onStreet.contains(type)) && !(attempt == 0 && forced != null); re++) type = pickHouse(main || grand, nearCentre, centre >= 0 && Math.abs(i - centre) < plazaReach() + 12, harbour);
                 w = CityHouses.width(type);
                 ci = i + (along ? (int) Math.round((w / 2) / f0) : w / 2);   // its centre: lots of different widths meet edge to edge
                 if (ci >= st.n() - 6) { overflow = attempt == 0 && !infill; if (infill) continue; break; }

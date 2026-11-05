@@ -194,19 +194,21 @@ public class CityCapitalSim {
                 for (int[] r : plan.airportBanks.values()) { if (r[1] == CityEarthworks.CUT) cut += r[2] - r[0]; else fill += Math.max(0, r[0] - r[2]); }
                 boolean made = plan.log.stream().anyMatch(l -> l.contains("ground made for it")), drained = plan.log.stream().anyMatch(l -> l.contains("ground drained"));
                 int ad = (int) Math.hypot(plan.airport.x((int) CityAirport.AC, 60) - x, plan.airport.z((int) CityAirport.AC, 60) - z);
-                chat("[首都] 规划完成：" + plan.name + "，" + plan.houses.size() + " 栋房子，机场在中心以外 " + ad + " 格" + (made ? "，机场场地是改地形造出来的" : "") + (drained ? "，城里的浅水塘填平了" : "")
+                chat("[首都] 规划完成：" + plan.name + "，" + plan.houses.size() + " 栋房子" + plan.squareWords() + "，机场在中心以外 " + ad + " 格" + (made ? "，机场场地是改地形造出来的" : "") + (drained ? "，城里的浅水塘填平了" : "")
                         + (fill + cut > 0 ? "，场地四周修坡（填 " + fill + "、挖 " + cut + " 方块）" : "") + "，共 " + plan.size() + " 个方块。开始施工：离你近的区块先盖，人要在附近");
             }
             CityChecks.Scene here = new CityChecks.Scene(kind, x, z, Math.atan2(pick[5], pick[4]), hts::ground, null);
             here.waterF = hts::water;
             int before = CityChecks.failed;
             CityAirportChecks.gates(here, p, plan);
+            CitySquareChecks.gates(here, p, plan);                   // CITY-24
             CityTerraformBench.check(CityChecks.failed == before, kind + ": the airport gates of the city checks");
             String banks = CityTerraformBench.summary(plan);
             String stage = pick[7] == 1 ? (pick[6] == 1 ? "made near" : "made in a zone") : pick[6] == 1 ? "near" : "zone";
             String tier = air.contains("ground made") ? "made" : air.contains("levelled harder") ? "harder" : "as it lies";
             if (air.contains("drained")) tier += ", drained";
             if (blocks != null) CityTerraformBench.dump(here, plan, new File(blocks, kind + "-airport.txt.gz"));
+            if (blocks != null && plan.squareRadius > 0) CityTerraformBench.square(here, plan, plan.squareRadius + 40, new File(blocks, kind + "-square.txt.gz"));   // CITY-24
             return "| " + kind + " | " + px + "," + pz + " | " + tries + " | " + stage + " | " + x + "," + z + " (" + (int) Math.hypot(x - px, z - pz) + ") | level " + (plan.airport.floor - 1) + ", " + tier
                     + " | " + banks + " | " + plan.airportBanks.size() + " | " + plan.houses.size() + " | " + String.format("%.1f", search) + " |";
         }
