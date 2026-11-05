@@ -266,10 +266,14 @@ check(m1 and m2 and float(m1.group(1)) == float(m2.group(1)), "9. taut slack is 
 new = climb + client + grip + seg + MATH
 check(not re.search(r"\.put(?:Int|Long|Double|Float|String|UUID|Boolean)?\(\"", new) and "SimpleChannel" not in new
       and "PacketDistributor" not in new and "registerMessage" not in new, "9. no new NBT keys, no packets")
-base_json = subprocess.run(["git", "-C", str(ROOT), "show", "dc4fe4190:src/main/resources/mixins.radaraddon.json"],
-                           capture_output=True, text=True)
-now_json = (ROOT / "src/main/resources/mixins.radaraddon.json").read_text(encoding="utf-8")
-check(base_json.returncode != 0 or json.loads(base_json.stdout) == json.loads(now_json), "9. mixins.radaraddon.json unchanged")
+# semantic, not against a fixed commit (an integration line adds its own mixins): no mixin entry or mixin class is about
+# the crane ropes; the climb goes through the two existing contraption-ladder mixins only
+mx = json.loads((ROOT / "src/main/resources/mixins.radaraddon.json").read_text(encoding="utf-8"))
+entries = [e for k in ("mixins", "client", "server") for e in mx.get(k, [])]
+mixin_src = "".join(p.read_text(encoding="utf-8") for p in (J / "mixin").rglob("*.java"))
+check(not any("Rope" in e for e in entries) and "CraneRope" not in mixin_src
+      and "MixinLivingEntityContraptionClimb" in mx["mixins"] and "client.MixinLocalPlayerContraptionLadder" in mx["client"],
+      "9. no new mixin: the ropes climb through the existing contraption-ladder mixins")
 check('"Holders"' not in climb and 'getList("Legs", Tag.TAG_COMPOUND)' in climb, "9. client slings from Legs only (rope ends held by players are not slings)")
 check("MoverType.SHULKER" in client and "MoverType.SELF" not in client, "9. follow / hold moves collide with the world, never as SELF (no forced climb)")
 print(f"test_crane_rope_climb: {PASS} passed, {FAIL} failed")
