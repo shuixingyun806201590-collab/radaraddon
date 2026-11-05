@@ -23,7 +23,6 @@
 - `--before` 必须失败。入口替身覆盖VS座椅、目标刷新、开火门、绑定/取消、友军与FakeLevel。共享机型10个原文件与基线逐字不变。
 - 真实VS碰撞、散布、专服异步飞行仍待验；逻辑弹药接管此弹后需重新测适配，不复用旧内核结论。
 
-## AIR-1（11-05）：同一坑没修全——GA / 舰船 / 补位也用 `p.position()`
-- HA-2 只给直升机打人加了 `legalHeliPlayer`；同文件的 `legalShip`/`legalPlayer` 与 `CampaignFront.roles` 仍用 `p.position()`，座椅玩家（船坞坐标）的载具对 jh17、直升机对空、战役舰船都"出界"，补位也看不到座椅驾驶的玩家。改用 `CampaignIntel.playerPos`。
-- 教训：修一类坐标 bug 时，`grep "\.position()"` 把同类调用点逐个列出、写清"改/不改+理由"（[AIR-1 卡](../../docs/ai/tasks/2026-11-05-air1-seated-player-pos.md) 第 2 段），不要只修报告里那一条路径。
-- 测试：`test_air1_seated_player.py` 切真实方法体上桩，`--rev 580b2838` 必须失败；计数/逐字钉改成按调用位置检查（`test_ai_legacy_restore` 诱饵检查）。
+## AIR-1（11-05）同坑没修全
+- `legalShip`/`legalPlayer`/`CampaignFront.roles` 仍用 `p.position()`：座椅玩家的载具对 jh17/直升机对空/舰船"出界"。改 `CampaignIntel.playerPos`。
+- 修坐标类 bug 先 grep 全部 `.position()`，逐个写改/不改理由（[AIR-1](../../docs/ai/tasks/2026-11-05-air1-seated-player-pos.md)）。
