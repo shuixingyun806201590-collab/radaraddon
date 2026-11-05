@@ -1,0 +1,41 @@
+{
+  "art_only": true,
+  "reference": "RIM-7 Sea Sparrow inspired",
+  "units_per_block": 16,
+  "missile_axis": "+Y",
+  "missile_length_blocks": 3.64,
+  "body_width_blocks": 0.203,
+  "tail_span_blocks": 0.62,
+  "wing_span_blocks": 1.02,
+  "tail_span_source": "visual art estimate; not an engineering dimension",
+  "wing_fold_demo_degrees": 90,
+  "four_cell_count": 4,
+  "cell_pitch_blocks": 0.78,
+  "clear_bore_blocks": 0.68,
+  "launcher_is_original_adaptation": true,
+  "launcher_pitch_from_vertical_degrees": 60.0,
+  "launcher_pivot_blocks": [
+    0.0,
+    1.62,
+    0.0
+  ],
+  "lid_axis": "local Z",
+  "lid_open_degrees": 110,
+  "release_demo_only": true,
+  "release_times_seconds": [
+    1.25,
+    2.15,
+    3.05,
+    3.95
+  ],
+  "cover_open_complete_seconds": 0.95,
+  "clip_loop": "hold",
+  "target_texture_density": 16,
+  "blockbench_gui_tested": false,
+  "minecraft_tested": false,
+  "sources": [
+    "https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168965/seasparrow-missile-rim-7/",
+    "https://commons.wikimedia.org/wiki/File:RIM-7_Sea_Sparrow_-_ID_070813-N-4166B-041.jpg",
+    "https://picryl.com/media/fire-controlmen-load-a-rim-7p-nato-sea-sparrow-missiles-into-a-mk-29-sea-sparrow-93f826"
+  ]
+}

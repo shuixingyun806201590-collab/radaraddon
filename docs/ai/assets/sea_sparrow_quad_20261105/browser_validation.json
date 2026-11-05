@@ -1,0 +1,37 @@
+{
+  "webgl_loaded_models": [
+    {
+      "name": "rim7",
+      "meshes": 9,
+      "positions": 624
+    },
+    {
+      "name": "quad_empty",
+      "meshes": 10,
+      "positions": 1704
+    },
+    {
+      "name": "quad_open",
+      "meshes": 46,
+      "positions": 4200
+    },
+    {
+      "name": "quad_vertical",
+      "meshes": 46,
+      "positions": 4200
+    },
+    {
+      "name": "quad_loaded",
+      "meshes": 46,
+      "positions": 4200
+    }
+  ],
+  "materials": [
+    "lit",
+    "unlit",
+    "grey"
+  ],
+  "play_pause_reset_pass": true,
+  "end_state_pass": true,
+  "errors": []
+}
