@@ -243,8 +243,8 @@ public final class ManpadsLauncherOps {
 		// IR-R2: the launcher's own IR seeker (same heat model as the missile) looks along the sight line.
 		// It locks whatever is hot enough: aircraft, ships, players, mobs, burning things, flares, the sun.
 		CompoundTag pd = player.getPersistentData();
-		Object standing = VS2ReflectionHelper.getShipManagingPos(level, player.blockPosition());
-		long own = standing == null ? 0L : VS2ReflectionHelper.getShipId(standing);
+        Object standing = com.yourname.radaraddon.vs2.VsPhysics.entityShip(player);
+        long own = com.yourname.radaraddon.vs2.VsPhysics.shipId(standing);
 		var view = com.yourname.radaraddon.guidance.ir.IrRackSeeker.observe(sl,
 				new com.yourname.radaraddon.guidance.aam.IrCaptureKey(
 						com.yourname.radaraddon.guidance.aam.IrCaptureSession.playerKey(player.getUUID()), SEEKER_RACK_KEY),
@@ -284,8 +284,8 @@ public final class ManpadsLauncherOps {
 			float sig = (float) view.signal;
 			playSound(level, player.blockPosition(), "radaraddon", "aps_on", 0.2F + 0.4F * sig, 0.6F + 0.8F * sig);
 		}
-		if (view.code == com.yourname.radaraddon.guidance.aam.IrCaptureRules.WARMUP && sfx % 10 == 1) {
-			player.displayClientMessage(Component.literal("正在锁定/LOCKING"), true);
+		if (sfx % 20 == 1) {
+			player.displayClientMessage(Component.literal(com.yourname.radaraddon.guidance.aam.IrCaptureRules.message(view.code)), true);
 		}
 	}
 

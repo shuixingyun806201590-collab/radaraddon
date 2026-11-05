@@ -61,7 +61,9 @@ public final class BreadSpreadFields {
 
 	private BreadSpreadFields() {}
 
-	public static void igniteSphere(ServerLevel sl, double x, double y, double z) {
+	public static void igniteSphere(ServerLevel sl, double x, double y, double z) { igniteSphere(sl, x, y, z, 1.0); }
+
+    public static void igniteSphere(ServerLevel sl, double x, double y, double z, double scale) {
 		if (sl == null || farCoord(x, z)) {
 			return;
 		}
@@ -77,7 +79,7 @@ public final class BreadSpreadFields {
 					if (dist > 1.0) {
 						continue;
 					}
-					BlockPos pos = BlockPos.containing(x + xi, y + i, z + zi);
+					BlockPos pos = BlockPos.containing(x + xi * scale, y + i * scale, z + zi * scale);
 					if (!FireSpreadHandler.chunkReady(sl, pos)) {
 						continue;
 					}
@@ -85,7 +87,7 @@ public final class BreadSpreadFields {
 						double jx = Mth.nextDouble(rng, -1.0, 1.0);
 						double jy = Mth.nextDouble(rng, -1.0, 1.0);
 						double jz = Mth.nextDouble(rng, -1.0, 1.0);
-						puff(sl, large, x + xi, y + i, z + zi,
+						puff(sl, large, x + xi * scale, y + i * scale, z + zi * scale,
 								(xi + jx) * 2.25, (i + jy) * 2.25, (zi + jz) * 2.25, 0.1f, 0);
 						puffs++;
 					}
@@ -142,6 +144,10 @@ public final class BreadSpreadFields {
 		add(sl, x, y, z, true);
 	}
 
+    public static void startNapalm(ServerLevel sl, double x, double y, double z, double scale) {
+        add(sl, x, y, z, true, scale);
+    }
+
 	public static void startGas(ServerLevel sl, double x, double y, double z) {
 		add(sl, x, y, z, false);
 	}
@@ -180,7 +186,9 @@ public final class BreadSpreadFields {
 		}
 	}
 
-	private static void add(ServerLevel sl, double x, double y, double z, boolean napalm) {
+	private static void add(ServerLevel sl, double x, double y, double z, boolean napalm) { add(sl, x, y, z, napalm, 1.0); }
+
+    private static void add(ServerLevel sl, double x, double y, double z, boolean napalm, double scale) {
 		if (sl == null || farCoord(x, z)) {
 			return;
 		}
@@ -198,7 +206,7 @@ public final class BreadSpreadFields {
 				}
 			}
 		}
-		int last = 15 + sl.random.nextInt(2);
+		int last = Math.max(1, (int) Math.round((15 + sl.random.nextInt(2)) * scale));
 		BreadSpreadSnap snap = new BreadSpreadSnap(sl.dimension(), x, y, z, napalm, last);
 		snap.noGrief = com.yourname.radaraddon.radionet.MiluNoGrief.taggedNear(sl, new net.minecraft.world.phys.Vec3(x, y, z));
 		FIELDS.add(snap);

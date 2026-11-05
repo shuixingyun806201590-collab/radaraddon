@@ -68,12 +68,21 @@ public final class IrSceneScan {
         UUID owner=ownEntity;
         for(LivingEntity e:l.getEntitiesOfClass(LivingEntity.class,box,e->e.isAlive()&&!e.isSpectator())){
             if(owner!=null&&owner.equals(e.getUUID()))continue;
-            if(com.yourname.radaraddon.vs2.VsPhysics.shipAt(l,e.blockPosition())!=null)continue;
             Vec3 c=e.position().add(0,e.getBbHeight()*.5,0),to=c.subtract(pos);double d=to.length();if(d>lr||d<1e-3)continue;
             if(to.normalize().dot(axis)<cosHalf)continue;
-            if(airOnly&&!com.yourname.radaraddon.radar.AirTargetCheck.isAirLiving(l,e))continue;
             boolean player=e instanceof Player;boolean flying=e.isFallFlying()||(e instanceof Player p&&p.getAbilities().flying)||(!e.onGround()&&e.getDeltaMovement().lengthSqr()>.25);
             double heat=IrSignature.living(player,flying,e.isOnFire(),e.getBbWidth()*e.getBbWidth()*e.getBbHeight());
+            long aboard=com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.entityShip(e));
+            if(aboard!=0){
+                // A seated player is in world space, not in the shipyard. Keep their body heat on the actual hull
+                // signature, so an occupied cold vehicle remains a weak close-range source rather than an ent: lock
+                // that bypasses the hull's IRCM. No nearest-ship or stale launch-cue reassignment.
+                if(aboard!=ownShip)for(IrHeatSource hull:out)if(hull.kind==IrHeatSource.SHIP&&hull.shipId==aboard){
+                    hull.apparent+=IrSignature.apparent(heat,hull.pos.distanceTo(pos));break;
+                }
+                continue;
+            }
+            if(airOnly&&!com.yourname.radaraddon.radar.AirTargetCheck.isAirLiving(l,e))continue;
             IrHeatSource h=new IrHeatSource(IrHeatSource.LIVING,"ent:"+e.getUUID(),c,e.getDeltaMovement().scale(20),IrSignature.apparent(heat,d));h.entity=e.getUUID();out.add(h);
         }
         // Flares (entity-less decoys; BOTH-type dispensers count as flares)

@@ -1538,7 +1538,7 @@ public final class FighterAirPilot {
         return true;
     }
 
-	/** Before 10-18 (8eb16ce7^ launch, verbatim): guided shots spawn the AI's own missile; unguided ones try a rack first. */
+	/** Non-campaign virtual ammunition: FOX-2 now requires thermal capture before its own missile is spawned. */
 	private boolean launchLegacy(ServerLevel sl, BlockPos worldPosition, boolean close, boolean fox2,
 			Vec3 radarPos, Vec3 targetPos, Object ship, Vec3 nose) {
 		boolean guided = fox2 || (graphBvr && !close);
@@ -1554,6 +1554,12 @@ public final class FighterAirPilot {
 			dryTicks = 0;
 			noseDownTicks = 0;
 			return true;
+		}
+		com.yourname.radaraddon.guidance.ir.IrCue irCue = null;
+		if (close) {
+			long ownShip = com.yourname.radaraddon.vs2.VsPhysics.shipId(ship);
+			irCue = com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.capture(sl, ownShip, targetShipId, radarPos, nose);
+			if (irCue == null) return false;
 		}
 		ResourceLocation id = close ? BvrAirShot.CLOSE : BvrAirShot.FAR;
 		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(id);
@@ -1611,6 +1617,11 @@ public final class FighterAirPilot {
 		String guide = close ? DsLearnGuide.IR : (guided ? DsLearnGuide.ARH : DsLearnGuide.GPS);
 		DsLearnLease lease = learnLease(sl, myId);
 		long shot = DsLearnGuide.reserve(lease, sl.getGameTime(), guide, Math.max(0L, targetShipId), "fighter-aam", myId, radarPos.distanceTo(targetPos));
+		if (irCue != null) {
+			com.yourname.radaraddon.guidance.ir.IrSeekerFlight.cue(missile, irCue);
+			nbt.putLong(com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT,
+					com.yourname.radaraddon.guidance.aam.IrLaunchCueService.nextShot());
+		}
 		boolean added = sl.addFreshEntity(missile);
 		if (!added) {
 			DsLearnGuide.abandon(shot);
@@ -1619,7 +1630,7 @@ public final class FighterAirPilot {
 		if (shot > 0L && DsLearnGuide.confirm(shot, missile.getUUID())) {
 			com.yourname.radaraddon.deadlystrike.DsLearnHits.stamp(missile, shot);
 		}
-		if (guided && targetShipId != 0L) {
+		if (guided && !close && targetShipId != 0L) {
 			var owned = DsLearnTrace.of(lease);
 			int generation = owned == null ? 0 : owned.generation;
 			if (shot <= 0L || DsLearnGuide.support(shot, guide, Math.max(0L, targetShipId), myId, generation, sl.getGameTime())) {

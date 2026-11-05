@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/fire1000_bomb_rack",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "radaraddon:block/fire1000_bomb_rack",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/fire1000_bomb_rack",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/fire1000_bomb_rack",
+      "y": 270
+    }
+  }
+}

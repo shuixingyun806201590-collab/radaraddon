@@ -1,0 +1,5 @@
+newmtl incendiary_250
+Kd 1 1 1
+d 1
+illum 1
+map_Kd incendiary_250.png

@@ -76,6 +76,30 @@
     {
       "id": "radaraddon:kg870_bomb",
       "required": false
+    },
+    {
+      "id": "radaraddon:fire250_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:fire500_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:fire1000_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cluster250_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cluster500_bomb",
+      "required": false
+    },
+    {
+      "id": "radaraddon:cluster1000_bomb",
+      "required": false
     }
   ]
 }

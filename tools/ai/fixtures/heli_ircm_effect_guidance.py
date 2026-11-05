@@ -22,6 +22,7 @@ REAL += ['flight/' + name + '.java' for name in ('MunitionProfile', 'ControlSurf
 
 STUBS = {p: STORAGE[p] for p in ('net/minecraft/nbt/Tag.java', 'net/minecraft/nbt/CompoundTag.java', 'net/minecraft/nbt/ListTag.java')}
 STUBS.update({
+P+'guidance/ir/IrFlightDiagnostics.java': 'package com.yourname.radaraddon.guidance.ir;public class IrFlightDiagnostics {public static void sample(net.minecraft.world.entity.Entity e,IrSeekerState s,net.minecraft.world.phys.Vec3 v){}}',
 'net/minecraft/world/phys/Vec3.java': '''package net.minecraft.world.phys;
 public class Vec3 {public static final Vec3 ZERO=new Vec3(0,0,0);public final double x,y,z;public Vec3(double a,double b,double c){x=a;y=b;z=c;}
 public Vec3 add(Vec3 v){return add(v.x,v.y,v.z);}public Vec3 add(double a,double b,double c){return new Vec3(x+a,y+b,z+c);}

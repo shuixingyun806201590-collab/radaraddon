@@ -1,0 +1,4 @@
+newmtl fire250_bomb
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/fire250_bomb

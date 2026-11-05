@@ -5,7 +5,7 @@
 
 ## 当前任务与范围
 - HA-3/发布 / GPT：EW0.1.5.4@647e346c/F993B753已覆盖海猴，旧包备份；构建/封存/CRC及模型/SeaRAM专项过；[记录](docs/ai/deploy-log.md)，游戏待验、专服未同步。
-- GPT：[吊舱](docs/ai/tasks/2026-11-05-heli-ircm-int.md)/[六发舱](docs/ai/tasks/2026-11-05-model-fit.md)已合
+- GPT：[吊舱](docs/ai/tasks/2026-11-05-heli-ircm-int.md)/[六发舱](docs/ai/tasks/2026-11-05-model-fit.md)/[特殊弹](docs/ai/tasks/2026-11-05-special-bombs-ir.md)已合
 - 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
 - 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
@@ -23,7 +23,7 @@
 - 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
-- Claude 已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)；GV-8–[18](docs/ai/tasks/2026-11-04-gv18-aggression.md)。
+- Claude已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)；GV-8–[18](docs/ai/tasks/2026-11-04-gv18-aggression.md)。
 - 活动载具 [EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机 BOOM-1/2/[3](docs/ai/tasks/2026-11-03-crane-hook.md)、[KD-1](docs/ai/tasks/2026-11-03-kinetic-drive.md)、[LIFT-1–3](docs/ai/tasks/2026-11-03-crane-lift.md)、城镇 CITY-6–[15](docs/ai/tasks/2026-11-03-city15-interiors-trees.md)+RD-7 已合整合线（ext13、event1），编译待验；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md)选A：RIG-0–6+P已合，编译/实机待验
 - RADIO/Claude：R6-6~8、RW1~3已合(radionet4)；[R6](docs/ai/tasks/2026-11-05-r6-ai-wingman-support.md)
 - 先核对共享变更。
@@ -37,8 +37,8 @@
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
-- 11-05 AGGR-1：[战区战斗机逼近](docs/ai/tasks/2026-11-05-aggr1-campaign-fighter.md)已合
-- 11-05 Claude：CITY-16~25（[24](docs/ai/tasks/2026-11-05-city24-capital-square.md)）、[CITY-26](docs/ai/tasks/2026-11-05-city26-hills-rivers.md)整坡砌岸(v32)已合，实机待验
+- 11-05 [AGGR-1](docs/ai/tasks/2026-11-05-aggr1-campaign-fighter.md)已合
+- 11-05 CITY-16~25、[CITY-26](docs/ai/tasks/2026-11-05-city26-hills-rivers.md)整坡砌岸(v32)已合，实机待验
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。

@@ -1,0 +1,4 @@
+newmtl cluster500_bomb
+Kd 1 1 1
+d 1
+map_Kd radaraddon:block/cluster500_bomb

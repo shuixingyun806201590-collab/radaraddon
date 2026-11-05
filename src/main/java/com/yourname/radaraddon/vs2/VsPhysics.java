@@ -37,6 +37,12 @@ public final class VsPhysics {
    private VsPhysics() {
    }
 
+   /** Current VS seat or deck contact; unlike shipAt, this accepts entities in world coordinates. */
+   @Nullable
+   public static Object entityShip(net.minecraft.world.entity.Entity entity) {
+      return VsEntityShip.of(entity);
+   }
+
    @Nullable
    public static Object shipAt(Level level, BlockPos pos) {
       Object loaded = VS2ReflectionHelper.getLoadedShipManagingPos(level, pos);

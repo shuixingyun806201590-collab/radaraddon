@@ -14,6 +14,8 @@ public final class KgBombClient {
     public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
         KgBombRegistry.ENTITIES.values().forEach(t -> e.registerEntityRenderer(t.get(), KgBombRenderer::new));
         KgBombRegistry.COMPACT.values().forEach(t -> e.registerEntityRenderer(t.get(), KgBombRenderer::new));
+        KgBombRegistry.FIRE_ENTITIES.values().forEach(t -> e.registerEntityRenderer(t.get(), KgBombRenderer::new));
+        KgBombRegistry.CLUSTER_ENTITIES.values().forEach(t -> e.registerEntityRenderer(t.get(), KgBombRenderer::new));
         e.registerBlockEntityRenderer(KgBombRegistry.BAY_BE.get(), KgBayRenderer::new);
     }
 }

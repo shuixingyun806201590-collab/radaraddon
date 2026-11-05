@@ -105,10 +105,10 @@ def run(f):
     check('KgBombRegistry.BOMBS.values().forEach(i -> e.accept(i.get()));' in f['java/munitions/kg/KgBombCreative.java'], 'creative tab lists every mark')
     check('KgBombRegistry.ENTITIES.values().forEach(t -> e.registerEntityRenderer(t.get(), KgBombRenderer::new));' in f['java/munitions/kg/client/KgBombClient.java'],
           'renderer for every mark')
-    check('SamModels.texture(e.kind().id + "_bomb")' in f['java/munitions/kg/client/KgBombRenderer.java']
-          and 'SamModels.raw(e.kind().id + "_bomb"' in f['java/munitions/kg/client/KgBombRenderer.java'], 'renderer mesh/texture by mark id')
+    check('SamModels.texture(KgBombRegistry.typeOf(e.getType()).id + "_bomb")' in f['java/munitions/kg/client/KgBombRenderer.java']
+          and 'SamModels.raw(KgBombRegistry.typeOf(e.getType()).id + "_bomb"' in f['java/munitions/kg/client/KgBombRenderer.java'], 'renderer mesh/texture by mark id')
     drop = f['java/munitions/kg/KgDrop.java']
-    check('(n == 0 || current.getValue(KgBayBlock.BOMB_TYPE) == item.type) && n < KgBayBlock.CAPACITY' in drop, 'empty bay switches type, loaded bay keeps its mark')
+    check('(n == 0 || current.getValue(KgBayBlock.BOMB_TYPE) == type) && n < KgBayBlock.CAPACITY' in drop, 'empty bay switches type, loaded bay keeps its mark')
     check('Component.translatable("item.radaraddon.kg_bomb.load")' in f['java/munitions/kg/KgBombItem.java'], 'all marks describe universal bay loading')
 
     ref = obj(f['assets/models/block/kg110_bomb_rack.obj'])
@@ -211,7 +211,7 @@ def main():
          '    KG240("kg240", 240, false),\n    KG110("kg110", 110, true),'),
         ('java/munitions/kg/KgBombType.java', 'KG870("kg870", 870, false)', 'KG870("kg870", 780, false)'),
         ('java/munitions/kg/KgBombItem.java', '"item.radaraddon.kg_bomb.load"', '"item.radaraddon.kg_bomb.load_pylon"'),
-        ('java/munitions/kg/KgDrop.java', '(n == 0 || current.getValue(KgBayBlock.BOMB_TYPE) == item.type)', '(n == 0 || true)'),
+        ('java/munitions/kg/KgDrop.java', '(n == 0 || current.getValue(KgBayBlock.BOMB_TYPE) == type)', '(n == 0 || true)'),
         ('assets/models/block/kg540_bomb_rack.mtl', 'map_Kd radaraddon:block/kg540_bomb', 'map_Kd radaraddon:block/kg540_bombx'),
         ('assets/models/block/kg240_bomb_rack.obj', 'usemtl kg240_bomb', 'usemtl kg_bomb_rack'),
         ('assets/blockstates/kg870_bomb_rack.json', '"y": 90', '"y": 270'),

@@ -184,6 +184,24 @@ STUBS = {
   System.out.println("PASS "+checks+" cluster entry/scheduling assertions");
  }}'''
 }
+# New special classes reuse this production queue. The world/registry boundary remains stubbed.
+STUBS.update({
+ PACKAGE+'munitions/kg/KgBombType.java':'''package com.yourname.radaraddon.munitions.kg;public class KgBombType{public int massClassKg;public KgBombType(int kg){massClassKg=kg;}public boolean cluster(){return true;}}''',
+ PACKAGE+'munitions/kg/KgClusterBombtansheEntity.java':'''package com.yourname.radaraddon.munitions.kg;public class KgClusterBombtansheEntity extends net.minecraft.world.entity.Entity {KgBombType type;public KgClusterBombtansheEntity(net.minecraft.world.level.Level l,int kg){super(l);type=new KgBombType(kg);}public KgBombType kind(){return type;}}''',
+ PACKAGE+'munitions/kg/KgLoadedRackBlock.java':'''package com.yourname.radaraddon.munitions.kg;public class KgLoadedRackBlock{public KgBombType type=new KgBombType(500);}''',
+ PACKAGE+'munitions/kg/KgBayBlock.java':'''package com.yourname.radaraddon.munitions.kg;public class KgBayBlock{public static Object BOMB_TYPE=new Object();}''',
+ 'net/minecraft/world/level/block/state/BlockState.java':'''package net.minecraft.world.level.block.state;public class BlockState{public Object getBlock(){return null;}public com.yourname.radaraddon.munitions.kg.KgBombType getValue(Object key){return null;}}''',
+})
+STUBS['net/minecraft/world/level/Level.java']=STUBS['net/minecraft/world/level/Level.java'].replace('public boolean isClientSide;', 'public boolean hasChunkAt(net.minecraft.core.BlockPos p){return true;}public net.minecraft.world.level.block.state.BlockState getBlockState(net.minecraft.core.BlockPos p){return new net.minecraft.world.level.block.state.BlockState();}public boolean isClientSide;')
+STUBS[PACKAGE+'vs2/VS2ReflectionHelper.java']=STUBS[PACKAGE+'vs2/VS2ReflectionHelper.java'].replace('isLiveMinecraftLevel(ServerLevel l){return l.live;}', 'isLiveMinecraftLevel(net.minecraft.world.level.Level l){return !(l instanceof ServerLevel s)||s.live;}')
+STUBS['ClusterEntryTest.java']=STUBS['ClusterEntryTest.java'].replace('  System.out.println(', '''  for(int kg:new int[]{250,500,1000}){
+    reset();l.now=100;var tierBomb=new com.yourname.radaraddon.munitions.kg.KgClusterBombtansheEntity(l,kg);
+    ClusterSubOps.openCanister(l,100,80,-40,tierBomb);check(TestReceipts.blasts.size()==1&&!tierBomb.alive,"special parent detonates once");
+    tick(s,l,150,TickEvent.Phase.END);check(TestReceipts.blasts.size()==1+kg*16/500,"tier children count "+kg);
+    ClusterSubOps.openCanister(l,100,80,-40,tierBomb);tick(s,l,200,TickEvent.Phase.END);check(TestReceipts.blasts.size()==1+kg*16/500,"no duplicate children");
+  }
+  System.out.println(''')
+
 STUBS['net/minecraft/util/RandomSource.java'] = STUBS['net/minecraft/util/RandomSource.java'].replace(
     'private int i,j;', 'private int i,j;public void reset(){i=j=0;}')
 
@@ -200,7 +218,7 @@ def run(legacy=None, mode=None):
         for name,source in files.items():
             path=root/name;path.parent.mkdir(parents=True,exist_ok=True)
             path.write_text(source,encoding='utf-8');paths.append(str(path))
-        built=subprocess.run([shutil.which('javac'),'-encoding','UTF-8','-d',folder,*paths],capture_output=True,text=True,encoding='utf-8')
+        built=subprocess.run([shutil.which('javac'),'-J-Duser.language=en','-encoding','UTF-8','-d',folder,*paths],capture_output=True,text=True,encoding='utf-8')
         assert built.returncode==0,built.stderr
         return subprocess.run([shutil.which('java'),'-cp',folder,'ClusterEntryTest',*([mode] if mode else [])],
                               capture_output=True,text=True,encoding='utf-8',timeout=30)

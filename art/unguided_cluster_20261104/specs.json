@@ -1,0 +1,29 @@
+[
+  {
+    "id": "cluster_1",
+    "mass": 250,
+    "label": "250KG",
+    "length": 3.5,
+    "radius": 0.29,
+    "fin_radius": 0.43,
+    "rows": 3
+  },
+  {
+    "id": "cluster_2",
+    "mass": 500,
+    "label": "500KG",
+    "length": 4.2,
+    "radius": 0.39,
+    "fin_radius": 0.55,
+    "rows": 4
+  },
+  {
+    "id": "cluster_3",
+    "mass": 1000,
+    "label": "1000KG",
+    "length": 4.9,
+    "radius": 0.49,
+    "fin_radius": 0.67,
+    "rows": 5
+  }
+]

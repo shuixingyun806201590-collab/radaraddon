@@ -132,6 +132,7 @@ public final class IrSeekerFlight {
         boolean guided=s.outcome==IrSeekerStep.TRACK||s.outcome==IrSeekerStep.MEMORY||midcourse!=null;
         if(guided){t.remove(NBT_BLIND);if(s.outcome==IrSeekerStep.TRACK)t.putBoolean(NBT_HAD_LOCK,true);}
         else t.putInt(NBT_BLIND,t.getInt(NBT_BLIND)+1);
+        IrFlightDiagnostics.sample(m,s,vel);
         IrSeekerStore.save(t,s);return true;
     }
 

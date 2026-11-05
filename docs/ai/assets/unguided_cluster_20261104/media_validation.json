@@ -1,0 +1,42 @@
+{
+  "media": {
+    "cluster_1_opening.gif": {
+      "frames": 39,
+      "duration_ms": 4560,
+      "decoded_all_frames": true
+    },
+    "cluster_2_opening.gif": {
+      "frames": 39,
+      "duration_ms": 4560,
+      "decoded_all_frames": true
+    },
+    "cluster_3_opening.gif": {
+      "frames": 39,
+      "duration_ms": 4560,
+      "decoded_all_frames": true
+    },
+    "rack_demo\\all_1000_release.gif": {
+      "frames": 64,
+      "duration_ms": 10300,
+      "decoded_all_frames": true
+    },
+    "rack_demo\\all_250_release.gif": {
+      "frames": 62,
+      "duration_ms": 10300,
+      "decoded_all_frames": true
+    },
+    "rack_demo\\all_500_release.gif": {
+      "frames": 63,
+      "duration_ms": 10300,
+      "decoded_all_frames": true
+    },
+    "rack_demo\\mixed_release.gif": {
+      "frames": 64,
+      "duration_ms": 10300,
+      "decoded_all_frames": true
+    }
+  },
+  "models_with_matching_embedded_png": 11,
+  "standalone_watertight_positive_volume_meshes": 93,
+  "GUI_game": "NOT_RUN"
+}

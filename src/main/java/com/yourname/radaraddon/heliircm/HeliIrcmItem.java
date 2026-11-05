@@ -19,6 +19,8 @@ public class HeliIrcmItem extends BlockItem {
     public void appendHoverText(ItemStack stack, Level level, List<Component> tip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tip, flag);
         tip.add(Component.translatable("block.radaraddon.heli_ircm_pod.effect").withStyle(ChatFormatting.GRAY));
+        tip.add(Component.translatable(getBlock() instanceof HeliIrcmPodBlock
+                ? "block.radaraddon.heli_ircm_pod.coverage" : "block.radaraddon.heli_ircm_wingtip.coverage").withStyle(ChatFormatting.GRAY));
     }
 
 }

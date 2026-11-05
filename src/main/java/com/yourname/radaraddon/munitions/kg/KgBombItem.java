@@ -19,7 +19,9 @@ public class KgBombItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, Level level, List<Component> tip, TooltipFlag flag) {
-        tip.add(Component.translatable("item.radaraddon.kg_bomb.stats", type.tntKg, Math.round(type.power() * 10) / 10f).withStyle(ChatFormatting.GRAY));
+        if (type.rackKind == 23) tip.add(Component.translatable("item.radaraddon.kg_bomb.stats", type.tntKg, Math.round(type.power() * 10) / 10f).withStyle(ChatFormatting.GRAY));
+        else tip.add(Component.translatable("item.radaraddon.special_bomb.mass", type.massClassKg).withStyle(ChatFormatting.GRAY));
+        if (type.cluster()) tip.add(Component.translatable("item.radaraddon.special_bomb.cluster", com.yourname.radaraddon.munitions.ClusterSubOps.countForKg(type.massClassKg)).withStyle(ChatFormatting.GRAY));
         tip.add(Component.translatable("item.radaraddon.kg_bomb.load").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

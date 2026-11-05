@@ -24,7 +24,7 @@ public class BayProbe {
  static int checks;
  static void check(boolean b,String message){checks++;if(!b)throw new AssertionError(message);}
  enum InteractionHand {MAIN_HAND,OFF_HAND}
- enum KgBombType {KG110,KG240,KG540,KG870}
+ enum KgBombType {KG110,KG240,KG540,KG870,FIRE250,FIRE500,FIRE1000,CLUSTER250,CLUSTER500,CLUSTER1000}
  enum Direction {NORTH,EAST,SOUTH,WEST;
   Direction getClockWise(){return values()[(ordinal()+1)%4];} Direction getOpposite(){return values()[(ordinal()+2)%4];}}
  record BlockPos(int x,int y,int z){
@@ -47,7 +47,7 @@ public class BayProbe {
  static class KgRackBlock extends Block {}
  static class KgLoadedRackBlock extends KgRackBlock {}
  record Ref<T>(T value){T get(){return value;}}
- static class KgBombRegistry {static final Ref<Block>BAY_PART=new Ref<>(new KgBayPartBlock());static Map<KgBombType,Ref<Block>>LOADED=new EnumMap<>(KgBombType.class);static{for(var t:KgBombType.values())LOADED.put(t,new Ref<>(new KgLoadedRackBlock()));}}
+ static class KgBombRegistry {static KgBombType itemType(Item i){return i instanceof KgBombItem b?b.type:null;}static final Ref<Block>BAY_PART=new Ref<>(new KgBayPartBlock());static Map<KgBombType,Ref<Block>>LOADED=new EnumMap<>(KgBombType.class);static{for(var t:KgBombType.values())LOADED.put(t,new Ref<>(new KgLoadedRackBlock()));}}
  static class Item {}
  static class KgBombItem extends Item {KgBombType type;KgBombItem(KgBombType t){type=t;}}
  static class ItemStack {Item item;int count;ItemStack(Item i,int n){item=i;count=n;}Item getItem(){return item;}boolean isEmpty(){return count==0;}void shrink(int n){count-=n;}}
@@ -88,7 +88,7 @@ public class BayProbe {
    if(hand==InteractionHand.OFF_HAND){user.off=user.main;user.main=new ItemStack(new Item(),0);}
    for(int n=1;n<=6;n++){check(RackLoadMap.tryPlayerReload(w,p,user,hand),"load "+t+hand+n);check(w.getBlockState(p).getValue(KgBayBlock.AMMO)==n,"count");check(w.getBlockState(p).getValue(KgBayBlock.BOMB_TYPE)==t,"chosen type");check(!be.removed,"BE remains live");}
    check(user.getItemInHand(hand).count==10,"consume exactly six");check(!RackLoadMap.tryPlayerReload(w,p,user,hand),"full");check(user.getItemInHand(hand).count==10,"full no loss");
-   BlockState partial=w.getBlockState(p).setValue(KgBayBlock.AMMO,1);w.blocks.put(p,partial);Player other=new Player(KgBombType.values()[(t.ordinal()+1)%4]);check(!RackLoadMap.tryPlayerReload(w,p,other,InteractionHand.MAIN_HAND),"mixed rejected");
+   BlockState partial=w.getBlockState(p).setValue(KgBayBlock.AMMO,1);w.blocks.put(p,partial);Player other=new Player(KgBombType.values()[(t.ordinal()+1)%KgBombType.values().length]);check(!RackLoadMap.tryPlayerReload(w,p,other,InteractionHand.MAIN_HAND),"mixed rejected");
    w.blocks.put(p,partial.setValue(KgBayBlock.AMMO,0));check(RackLoadMap.tryPlayerReload(w,p,other,InteractionHand.MAIN_HAND),"empty switches type");
    w.client=true;int sets=w.sets,count=other.main.count;check(RackLoadMap.tryPlayerReload(w,p,other,InteractionHand.MAIN_HAND),"client predicts");check(w.sets==sets&&other.main.count==count,"client no mutation");
    w.client=false;w.fail=p;check(!RackLoadMap.tryPlayerReload(w,p,other,InteractionHand.MAIN_HAND),"failed set");check(other.main.count==count,"failed set no consume");
