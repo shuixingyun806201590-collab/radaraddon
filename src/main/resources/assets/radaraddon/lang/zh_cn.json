@@ -2590,5 +2590,5 @@
   "item.radaraddon.rim7_sea_sparrow": "中型反导导弹（海麻雀）",
   "entity.radaraddon.rim7_portableantimissilemissile": "海麻雀",
   "block.radaraddon.searam": "海拉姆近程反导系统",
-  "block.radaraddon.searam.tooltip": "装便携反导弹（11 发）。由 ECS 反导交战站当反导发射器调用；红石脉冲朝最近的来袭导弹发射一发。"
+  "block.radaraddon.searam.tooltip": "装便携反导弹（11 发，右键 / 漏斗 / 机械臂，侧面或底部进弹；比较器读弹数）。空手右键开面板选模式：自动（无交战站接管时自主拦截，过 IFF）/ ECS / 红石 / 关闭。"
 }

@@ -62,7 +62,7 @@ public final class EcsArmory {
         EcsAmMounts.collect(level, console, out, MAX_EACH);
         for (BlockPos p : cache.ram()) {
             if (ExistingBlockEntities.get(level, p) instanceof com.yourname.radaraddon.antimissile.SeaRamBlockEntity r
-                    && EcsSeaRamShooter.controllable(r)) out.add(new EcsSeaRamShooter(r));
+                    && EcsSeaRamShooter.controllable(r)) out.add(new EcsSeaRamShooter(r, console));
         }
         for (CiwsBlockEntity g : CiwsGunControl.guns(level, console)) out.add(new EcsCiwsShooter(g));
         for (BlockPos p : cache.rcws()) {

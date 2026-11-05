@@ -178,10 +178,12 @@ def run(src, mesh):
     check('COOLDOWN_TICKS = 30;' in be and 'private static final int COOLDOWN_TICKS = 30;' in aps, 'cooldown = VLS cell cooldown')
     check('tagLock(arrow, threat)' in be and 'AmLaunch.spawn(sl, arrow, pos, from, dir)' in be and 'new PortableantimissilemissiletansheEntity(' in be,
           'SeaRAM fires the bread interceptor locked on the threat')
-    check('ApsFireControl.isAntimissileStack(held)' in src['ramblock'], 'SeaRAM loads the VLS anti-missile round')
+    # RAM-1: right-click and the hopper feed take exactly the round breaking the block returns (bread portable anti-missile).
+    check('SeaRamBlockEntity.isAmmo(held)' in src['ramblock'] and 'stack.is(MianbaosModernwarfareModItems.PORTABLEANTIMISSILEMISSILE.get())' in be,
+          'SeaRAM loads the VLS anti-missile round')
 
     a, lw = src['armory'], src['live']
-    check('EcsAmFleetShooter.controllable(f)' in a and 'EcsAmMounts.collect(level, console, out, MAX_EACH);' in a and 'new EcsSeaRamShooter(r)' in a, 'armory')
+    check('EcsAmFleetShooter.controllable(f)' in a and 'EcsAmMounts.collect(level, console, out, MAX_EACH);' in a and 'new EcsSeaRamShooter(r, console)' in a, 'armory')
     check(a.index('new EcsFleetShooter(f)') < a.index('new EcsAmFleetShooter(') < a.index('new EcsCiwsShooter(g)'), 'armory order')
     for k in ('amfleet', 'amram'):
         check('public EcsShooterKind kind() { return EcsShooterKind.VLS; }' in src[k], k + ' is an anti-missile shooter')
