@@ -495,6 +495,18 @@ public class RadioProbe {
   ck(com.yourname.radaraddon.client.RadioNetClient.radio.equals(BlockPos.ZERO) && com.yourname.radaraddon.client.RadioNetClient.marks.isEmpty()
      && com.yourname.radaraddon.client.RadioNetClient.stations.isEmpty() && com.yourname.radaraddon.client.RadioNetClient.self == null, "logout clears the client radio cache");
 
+  // ---------------- D8 live station check used by AI comms (real RadioStationPublish)
+  fresh();
+  var tr = radio(0, 7777, "T", 90L);
+  ck(RadioStationPublish.isLiveStation(W, tr.getBlockPos(), 7777), "tactical radio of the net is a live station");
+  ck(!RadioStationPublish.isLiveStation(W, tr.getBlockPos(), 1234), "tactical radio of another net is not");
+  var fp = new BlockPos(40, 64, 0); var fcr = new AirborneFcrBlockEntity(fp); fcr.setLevel(W); fcr.setRadioIff(7777); W.bes.put(fp, fcr);
+  ck(RadioStationPublish.isLiveStation(W, fp, 7777), "airborne FCR of the net is a live station (D8)");
+  fcr.setRadioIff(1111);
+  ck(!RadioStationPublish.isLiveStation(W, fp, 7777), "FCR of another net is not");
+  tr.setRemoved();
+  ck(!RadioStationPublish.isLiveStation(W, tr.getBlockPos(), 7777) && !RadioStationPublish.isLiveStation(W, new BlockPos(999, 1, 1), 7777), "removed or missing block entity is not a station");
+
   if (!FAIL.isEmpty()) { System.out.println("FAIL " + FAIL.size() + "/" + n); for (String f : FAIL) System.out.println("  - " + f); System.exit(1); }
   System.out.println("PASS radio_r1 " + n + " assertions");
  }
@@ -562,6 +574,7 @@ if __name__ == '__main__':
     code, out = run(sources({'radionet/RadioNetOps.java': base_ops}))
     assert code == 1 and 'third station cannot answer' in out and 'no task evicted' in out and 'never forges laser' in out, out[-3000:]
     print('EXPECTED FAILURE [baseline RadioNetOps]: answer rights / eviction / laser forge')
+    expect_fail('isLiveStation ignores FCR', mutate('radionet/RadioStationPublish.java', 'if (be instanceof AirborneFcrBlockEntity fcr) return !fcr.isRemoved() && iffOfFcr(sl, fcr) == iff;', ''), 'airborne FCR of the net is a live station')
     expect_fail('MiluNoGrief ignores tag', mutate('radionet/MiluNoGrief.java', 'return e != null && e.getPersistentData().getBoolean(NBT_NOGRIEF);', 'return false;'), 'only tagged Milu rounds are exempt')
     expect_fail('open-call cap off', mutate('radionet/RadioNetRules.java', 'public static final int MAX_OPEN_CALLS_PER_PLAYER = 8;', 'public static final int MAX_OPEN_CALLS_PER_PLAYER = 999;'), 'ninth open call rejected')
     # Wiring contracts for classes not compiled here (MiluStrikeOps, BreadSpreadFields, RadarAddonMod): source checks, not behaviour.
