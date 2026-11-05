@@ -56,6 +56,7 @@ public void endVertex(){System.out.println(p[0]+" "+p[1]+" "+p[2]+" "+u+" "+v+" 
 }''',
 'net/minecraft/core/Direction.java': '''package net.minecraft.core;
 public enum Direction { NORTH(180),EAST(270),SOUTH(0),WEST(90);private final float y;Direction(float v){y=v;}public float toYRot(){return y;}public Direction getOpposite(){return values()[(ordinal()+2)%4];} }''',
+'net/minecraft/core/BlockPos.java': 'package net.minecraft.core;public record BlockPos(int x,int y,int z){}',
 'net/minecraft/world/level/block/state/BlockState.java': '''package net.minecraft.world.level.block.state;
 public class BlockState {public final net.minecraft.core.Direction facing;private final net.minecraft.world.level.block.Block block;
 public BlockState(net.minecraft.core.Direction d){this(null,d);}public BlockState(net.minecraft.world.level.block.Block b,net.minecraft.core.Direction d){block=b;facing=d;}
@@ -74,7 +75,7 @@ return (this==LEFT_RIGHT&&z)||(this==FRONT_BACK&&!z)?Rotation.CLOCKWISE_180:Rota
 'net/minecraft/world/item/context/BlockPlaceContext.java': '''package net.minecraft.world.item.context;
 public class BlockPlaceContext {private final net.minecraft.core.Direction d;public BlockPlaceContext(net.minecraft.core.Direction v){d=v;}public net.minecraft.core.Direction getHorizontalDirection(){return d;}}''',
 'net/minecraft/world/level/Level.java': '''package net.minecraft.world.level;
-public class Level { public final boolean live;public Level(boolean value){live=value;} }''',
+public class Level { public final boolean live;public boolean isClientSide;public Level(boolean value){live=value;} }''',
 'net/minecraft/client/renderer/MultiBufferSource.java': '''package net.minecraft.client.renderer;public interface MultiBufferSource {}''',
 'net/minecraft/client/Minecraft.java': '''package net.minecraft.client;
 public class Minecraft {public static Minecraft getInstance(){return new Minecraft();}public Object getBlockEntityRenderDispatcher(){return null;}public Object getEntityModels(){return null;} }''',
@@ -85,10 +86,12 @@ public void renderByItem(net.minecraft.world.item.ItemStack stack,net.minecraft.
 public interface IClientItemExtensions {default net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer(){return null;}}''',
 'net/minecraft/world/level/block/Block.java': '''package net.minecraft.world.level.block;
 import net.minecraft.world.level.block.state.*;
-public class Block {public static class Properties {}protected final StateDefinition<Block,BlockState> stateDefinition;private BlockState state;
+public class Block {public static class Properties {}public static int placed,removed;protected final StateDefinition<Block,BlockState> stateDefinition;private BlockState state;
 public Block(){this(new Properties());}public Block(Properties p){stateDefinition=new StateDefinition<>(this);state=stateDefinition.any();createBlockStateDefinition(new StateDefinition.Builder<Block,BlockState>());}
 protected void registerDefaultState(BlockState s){state=s;}public BlockState defaultBlockState(){return state;}protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){}
-public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext c){return state;}public BlockState rotate(BlockState s,Rotation r){return s;}public BlockState mirror(BlockState s,Mirror m){return s;}}''',
+public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext c){return state;}public BlockState rotate(BlockState s,Rotation r){return s;}public BlockState mirror(BlockState s,Mirror m){return s;}
+public void onPlace(BlockState s,net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,BlockState old,boolean moving){placed++;}
+public void onRemove(BlockState s,net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,BlockState next,boolean moving){removed++;} }''',
 'net/minecraft/world/item/Item.java': '''package net.minecraft.world.item;
 public class Item {public static class Properties {}public net.minecraftforge.client.extensions.common.IClientItemExtensions extension;
 public Item(Properties p){initializeClient(value->extension=value);}public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer){} }''',
@@ -115,6 +118,10 @@ public net.minecraft.world.level.Level getLevel(){return level;} public boolean 
 public net.minecraft.world.level.block.state.BlockState getBlockState(){return new net.minecraft.world.level.block.state.BlockState(facing);} }''',
 'com/yourname/radaraddon/vs2/VS2ReflectionHelper.java': '''package com.yourname.radaraddon.vs2;
 public class VS2ReflectionHelper {public static boolean isLiveMinecraftLevel(net.minecraft.world.level.Level level){return level!=null&&level.live;} }''',
+'com/yourname/radaraddon/vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;
+public class VsPhysics {public static boolean isLiveLevel(net.minecraft.world.level.Level level){return VS2ReflectionHelper.isLiveMinecraftLevel(level);}}''',
+'com/yourname/radaraddon/heliircm/HeliIrcmService.java': '''package com.yourname.radaraddon.heliircm;
+public class HeliIrcmService {public static int calls;public static void clearAll(){calls++;}}''',
 'com/yourname/radaraddon/fleet/client/SamModels.java': '''package com.yourname.radaraddon.fleet.client;
 import com.google.gson.*;import java.io.*;import com.mojang.blaze3d.vertex.*;
 public class SamModels {public static File root;public static float yaw,pitch;
@@ -135,6 +142,12 @@ import com.yourname.radaraddon.heliircm.client.HeliIrcmPodRenderer;
 public class HeliIrcmRenderHarness {
 static String id(net.minecraft.world.level.block.Block b){return b==HeliIrcmRegistry.POD.get()?"heli_ircm_pod":b==HeliIrcmRegistry.WINGTIP_LEFT.get()?"heli_ircm_wingtip_left":b==HeliIrcmRegistry.WINGTIP_RIGHT.get()?"heli_ircm_wingtip_right":"unknown";}
 public static void main(String[] a){SamModels.root=new java.io.File(a[0]);PoseStack p=new PoseStack();
+if(a[1].equals("lifecycle")){for(HeliIrcmMountBlock block:new HeliIrcmMountBlock[]{HeliIrcmRegistry.POD.get(),HeliIrcmRegistry.WINGTIP_LEFT.get(),HeliIrcmRegistry.WINGTIP_RIGHT.get()}){
+var state=block.defaultBlockState();var pos=new net.minecraft.core.BlockPos(0,0,0);
+for(int mode=0;mode<3;mode++){var level=new net.minecraft.world.level.Level(mode!=1);level.isClientSide=mode==2;
+int before=HeliIrcmService.calls;block.onPlace(state,level,pos,state,false);System.out.println("place "+id(block)+" "+mode+" "+(HeliIrcmService.calls-before));
+before=HeliIrcmService.calls;block.onRemove(state,level,pos,state,false);System.out.println("remove "+id(block)+" "+mode+" "+(HeliIrcmService.calls-before));}}
+System.out.println("super "+net.minecraft.world.level.block.Block.placed+" "+net.minecraft.world.level.block.Block.removed);return;}
 if(a[1].equals("blocks")){for(HeliIrcmMountBlock block:new HeliIrcmMountBlock[]{HeliIrcmRegistry.POD.get(),HeliIrcmRegistry.WINGTIP_LEFT.get(),HeliIrcmRegistry.WINGTIP_RIGHT.get()})for(var direction:net.minecraft.core.Direction.values()){
 var state=block.defaultBlockState().setValue(HeliIrcmMountBlock.FACING,direction);
 for(var mirror:net.minecraft.world.level.block.Mirror.values()){var result=block.mirror(state,mirror);System.out.println("mirror "+id(block)+" "+direction+" "+mirror+" "+id(result.getBlock())+" "+result.getValue(HeliIrcmMountBlock.FACING));}

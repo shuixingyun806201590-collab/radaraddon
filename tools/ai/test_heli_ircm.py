@@ -421,6 +421,62 @@ def preservation_reference():
     return tracked, before
 
 
+def remove_java_method(tokens, name):
+    """Ignore only the authorized new method, preserving every other existing token."""
+    hits = [i for i, value in enumerate(tokens) if value == name and tokens[i-3:i-1] == ['public', 'static']]
+    check(len(hits) == 1, 'effect method identity: ' + name)
+    i = hits[0]
+    start = tokens.index('{', i)
+    depth = 1
+    end = start + 1
+    while depth:
+        depth += (tokens[end] == '{') - (tokens[end] == '}')
+        end += 1
+    return tokens[:i-3] + tokens[end:]
+
+
+def verify_effect_exception(path, old, new):
+    """Stage 2 authorization is narrow: strip the hooks, then require the old code intact.
+
+    Actual new behavior is exercised by test_heli_ircm_effect, not exempted here.
+    Legacy test changes are restricted to dependency fixtures; no assertion can disappear.
+    """
+    if path == J + 'guidance/ir/IrSeekerFlight.java':
+        anchor = 'if(s.outcome==IrSeekerStep.TRACK&&s.aimRange>0)'
+        original = next(line.strip() for line in old.splitlines() if line.strip().startswith(anchor))
+        start = new.index(anchor + '{')
+        brace = new.index('{', start)
+        depth, end = 1, brace + 1
+        while depth:
+            depth += (new[end] == '{') - (new[end] == '}')
+            end += 1
+        restored = java_tokens(new[:start] + original + new[end:])
+        for method in ('ircmTargetShip', 'ircmDirection'):
+            restored = remove_java_method(restored, method)
+        check(restored == java_tokens(old), path + ': non-IRCM flight behavior changed')
+    elif path == J + 'munition/runtime/CloseMissileCommand.java':
+        check(remove_java_method(java_tokens(new), 'consumeIrcm') == java_tokens(old), path + ': existing command behavior changed')
+    elif path == J + 'munition/runtime/MunitionRuntime.java':
+        hook = 'CloseMissileCommand.consumeIrcm(level,r);'
+        check(new.count(hook) == 1 and java_tokens(new.replace(hook, '')) == java_tokens(old), path + ': existing runtime behavior changed')
+    elif path == 'tools/ai/test_munition_runtime.py':
+        restored = re.sub(r' # HELI-IRCM:[\s\S]*?(?=    # Diagnostics)', '', new, count=1)
+        for addition in ('public static final Vec3 ZERO=new Vec3(0,0,0);',
+                         'public Vec3 add(Vec3 v){return new Vec3(x+v.x,y+v.y,z+v.z);}',
+                         'public boolean isAlive(){return !removed;} '):
+            restored = restored.replace(addition, '', 1)
+        check(restored == old, path + ': existing runtime test or assertion changed')
+    elif path == 'tools/ai/test_munition_farflight_runtime.py':
+        check(new.replace(' public boolean isPickable()', ' public boolean isAlive(){return !isRemoved();} public boolean isPickable()', 1) == old,
+              path + ': existing farflight test or assertion changed')
+    elif path == 'tools/ai/test_munition_kernel.py':
+        restored = re.sub(r'        # The kernel\'s diagnostic sink[\s\S]*?(?=        subprocess.run\(\[javac)', '', new, count=1)
+        check(restored == old, path + ': existing kernel test or assertion changed')
+    else:
+        return False
+    return True
+
+
 def verify_preservation(files, reference):
     tracked, before = reference
     java_allowed = {J + 'RadarAddonMod.java', J + 'RadarAddonCreativeTabs.java'}
@@ -454,6 +510,8 @@ def verify_preservation(files, reference):
             check(new.decode().replace('[原创/吊舱]', '[原创]') == old.decode(), 'index: unexpected existing content edit')
         elif path == '工作经验/lessons/art-bombs.md':
             check(subsequence(old.decode().splitlines(), new.decode().splitlines()), 'existing lesson text removed')
+        elif verify_effect_exception(path, old.decode(), new.decode()):
+            pass
         else:
             raise Fail('existing file modified outside whitelist: ' + path)
     for runtime in MODELS:
@@ -616,6 +674,16 @@ def runtime_mutants(real):
         ('BER split pitch origin is wrong', 'heliircm/HeliIrcmGeometry.java', 'PITCH_Y = -.065', 'PITCH_Y = -.255', 'render'),
         ('SamNode ignores yaw track', 'fleet/client/SamNode.java', 'rotation[1]+a[1].sample(t,1,0)', 'rotation[1]', 'render'),
         ('item renderer draws only the housing', 'heliircm/client/HeliIrcmItemRenderer.java', 'SamModels.raw("heli_ircm_pod",', 'SamModels.raw("heli_ircm_pod_body",', 'render'),
+        ('placement does not invalidate same-tick empty cache', 'heliircm/HeliIrcmMountBlock.java',
+         'public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {',
+         'public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) { super.onPlace(state,level,pos,oldState,moving); if (true) return;', 'lifecycle'),
+        ('removal does not invalidate cache', 'heliircm/HeliIrcmMountBlock.java',
+         'public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {',
+         'public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) { super.onRemove(state,level,pos,newState,moving); if (true) return;', 'lifecycle'),
+        ('placement touches service for FakeLevel', 'heliircm/HeliIrcmMountBlock.java',
+         'VsPhysics.isLiveLevel(level) && !level.isClientSide', '!level.isClientSide', 'lifecycle'),
+        ('removal skips parent block cleanup', 'heliircm/HeliIrcmMountBlock.java',
+         'super.onRemove(state, level, pos, newState, moving);', ';', 'lifecycle'),
     ]
     result = []
     for name, path, old, new, category in changes:
@@ -627,6 +695,30 @@ def runtime_mutants(real):
     check(source.count('if (this == HeliIrcmRegistry.WINGTIP_') == 2, 'mirror mutant anchors')
     source = re.sub(r'if \(this == HeliIrcmRegistry\.WINGTIP_(?:LEFT|RIGHT)\.get\(\)\)', 'if (false)', source)
     result.append(('mount mirror loses the left/right swap', real.changed(path, source), 'block'))
+    return result
+
+
+def verify_mount_lifecycle(harness):
+    lines = harness.execute('lifecycle').splitlines()
+    expected = [f'{action} {name} {mode} {int(mode == 0)}'
+                for name in MODELS for mode in range(3) for action in ('place', 'remove')]
+    expected.append('super 9 9')
+    check(lines == expected, 'actual MountBlock lifecycle: server/live guard, cache invalidation and parent cleanup')
+
+
+def effect_preservation_mutants(real):
+    changes = [
+        ('effect exception cannot change old steering', J + 'guidance/ir/IrSeekerFlight.java', 'speed*2.0,8.0', 'speed*2.0,9.0'),
+        ('effect exception cannot skip existing impact handling', J + 'munition/runtime/MunitionRuntime.java',
+         'if(r.pendingImpact) { commitImpact(r); continue; }', 'if(false) { commitImpact(r); continue; }'),
+        ('fixture exception cannot weaken existing assertions', 'tools/ai/test_munition_runtime.py',
+         'require(bomb.flightProfile(4,4)==bomb.profile,', 'require(true,'),
+    ]
+    result = []
+    for name, path, old, new in changes:
+        source = real.text(path)
+        check(source.count(old) == 1, 'preservation mutant anchor: ' + name)
+        result.append((name, real.changed(path, source.replace(old, new, 1)), 'preservation'))
     return result
 
 
@@ -661,6 +753,8 @@ def main():
         print('PASS real Item constructor/extension/renderer; BER 4 facings + 3 guards; SamNode 5 joint poses', flush=True)
         verify_block_transforms(scenes, harness)
         print('PASS real MountBlock 96 placement/rotation/mirror cases, including window and attachment surfaces', flush=True)
+        verify_mount_lifecycle(harness)
+        print('PASS real MountBlock 18 place/remove cases: live server, preview, client and parent cleanup', flush=True)
     try:
         verify_resources(GitFiles())
     except Fail as error:
@@ -668,7 +762,7 @@ def main():
     else:
         raise Fail('fixed baseline unexpectedly passes new resource acceptance')
     caught = 0
-    data_mutants = build(sys.modules[__name__], real)
+    data_mutants = build(sys.modules[__name__], real) + effect_preservation_mutants(real)
     for name, mutant, category in data_mutants:
         try:
             validators[category](mutant)
@@ -686,6 +780,8 @@ def main():
             try:
                 if category == 'block':
                     verify_block_transforms(scenes, harness)
+                elif category == 'lifecycle':
+                    verify_mount_lifecycle(harness)
                 else:
                     verify_render(mutant, scenes['heli_ircm_pod'], harness)
             except Fail as error:

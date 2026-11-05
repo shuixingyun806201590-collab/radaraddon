@@ -118,7 +118,14 @@ public final class IrSeekerFlight {
         campaignContact(l,m,pos,vel);
         if(!m.isAlive()){return true;}
         Vec3 memory=s.outcome==IrSeekerStep.MEMORY?memoryPoint(s,now):null;
-        if(s.outcome==IrSeekerStep.TRACK&&s.aimRange>0)steer(l,m,pos,vel,pos.add(s.aimDir.scale(s.aimRange)).add(s.aimVel.scale((now-s.lastStep)/20.0)),s.aimVel);
+        if(s.outcome==IrSeekerStep.TRACK&&s.aimRange>0){
+            Vec3 aim=pos.add(s.aimDir.scale(s.aimRange)).add(s.aimVel.scale((now-s.lastStep)/20.0));
+            // Logical rounds keep their observation unbiased; their consumer checks coverage every physics tick.
+            long target=ircmTargetShip(s);
+            if(target!=0&&!com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(m))
+                aim=com.yourname.radaraddon.heliircm.HeliIrcmService.offsetAim(l,target,m.getUUID(),pos,aim);
+            steer(l,m,pos,vel,aim,s.aimVel);
+        }
         else if(memory!=null)steer(l,m,pos,vel,memory,s.aimVel);   // IR-1: MEMORY keeps guiding on the extrapolated track (was: fly straight)
         else if(midcourse!=null)steer(l,m,pos,vel,midcourse,midcourseVel(l,t));
         else FlightPublisher.hold(m);
@@ -167,6 +174,28 @@ public final class IrSeekerFlight {
     }
     private static Vec3 midcourseVel(ServerLevel l,CompoundTag t){
         var c=VsShipCache.get(l,t.getLong(NBT_CUE_SHIP));return c.isPresent()&&c.get().vel()!=null?c.get().vel():Vec3.ZERO;
+    }
+
+    /** A sampled TRACK primary is authoritative. Neither a launch cue nor a remembered fuze target grants protection. */
+    public static long ircmTargetShip(IrSeekerState s){
+        if(s==null||!s.locked||s.outcome!=IrSeekerStep.TRACK||s.lastStep==Long.MIN_VALUE
+                ||s.key==null||!s.key.startsWith("ship:"))return 0;
+        try{long id=Long.parseLong(s.key.substring(5));return id>0&&s.key.equals("ship:"+id)?id:0;}
+        catch(NumberFormatException invalid){return 0;}
+    }
+
+    /** Re-evaluate a temporary game aim through the existing steering limits, without observing, fuzing or advancing flight. */
+    public static Vec3 ircmDirection(Entity m,Vec3 pos,Vec3 vel,Vec3 aim,Vec3 aimVelBps){
+        double dist=pos.distanceTo(aim),speed=Math.max(.05,vel.length());
+        boolean terminal=dist<=MissileSeekerRuntime.TERMINAL_RANGE;
+        MissileFlightProfile flight=MissileFlightProfiles.forEntity(m);
+        if(flight==null)return null;
+        Vec3 intercept=MissileGuidanceSystem.computeInterceptPoint(pos,Math.max(15.0,speed*20.0),aim,aimVelBps);
+        CompoundTag t=m.getPersistentData();
+        Vec3 prev=t.contains("radaraddon_irs_pvx")?new Vec3(t.getDouble("radaraddon_irs_pvx"),t.getDouble("radaraddon_irs_pvy"),t.getDouble("radaraddon_irs_pvz")):null;
+        ProportionalNavCmd cmd=ProportionalNav.compute(pos,vel,aim,aimVelBps,prev,false,intercept);
+        double gMax=MissileDynamics.availableG(m,flight,speed,terminal,SeekerGLimit.isAi(m));
+        return SeekerGLimit.clamp(cmd,speed,gMax).desiredDir();
     }
 
     private static void steer(ServerLevel l,Entity m,Vec3 pos,Vec3 vel,Vec3 aim,Vec3 aimVelBps){

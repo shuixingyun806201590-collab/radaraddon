@@ -1,0 +1,59 @@
+HELI-IRCM effect validation — 2026-11-05
+Branch: feat/heli-ircm-int
+Stage-2 baseline: 5a19ba0a321871efb75c12c57575d111c611a63f
+JDK: /workspace/aero-20261030/jdk (javac 21.0.13)
+Scope: game-only same-VS current IR TRACK temporary aim offset; range 300 blocks.
+
+Existing regressions, all exit 0 after fixture dependency adaptation:
+  test_antimissile.py: PASS, 14/14 mutants caught
+  test_emals_assets.py: ALL PASSED (73)
+  test_ir_aam_hit.py: 22 passed, 0 failed
+  test_ir_seeker_reset.py: 15 behavioral checks + wiring PASS
+  test_ir_seeker_r2.py: 17 behavioral checks + wiring PASS
+  test_munition_g3_lifecycle.py: PASS 59
+  test_munition_final_runtime.py: PASS 71
+  test_munition_farflight_runtime.py: PASS 41
+  test_munition_g4_runtime.py: PASS 19
+  test_munition_kernel.py: PASS 73841; allocation over 10000 steps = 0
+  test_munition_runtime.py: PASS 76
+
+Fixture adaptation evidence:
+  The fixed stage-2 baseline also fails final_runtime and kernel javac due to
+  missing boundary stubs. Baseline runtime itself passes 76 checks.
+  Added minimal IR/no-pod boundaries, Vec3/entity methods, diagnostic sink and
+  G-limit constant boundary. Original numerical/assertion requirements retained.
+  Actual IR/PN/G/kernel effect behavior is executed by the dedicated effect suite.
+
+Independent review:
+  VS/world service review found a sparse-bounds empty-coordinate iteration risk.
+  Resolved by using LoadedChunkScan loaded-index iteration plus bounds/palette
+  filtering. No ship size cap; no forced chunk load or BE creation.
+  GPT 6 Astra independently reviewed current-target eligibility, temporary aim,
+  managed per-tick consumption, original observation expiry and real hit paths.
+  It independently reran G3 59/final-runtime 71 and the production world/guidance
+  fixtures; final full-suite mutation acceptance is recorded in the task card.
+
+Forge build / game status:
+  Compilation pending; in-game validation pending.
+  Existing environment lacks Gradle 8.1.1 cache and 14 declared local dependency
+  jars; wrapper never reached Forge Java compilation. Production-class Java
+  fixtures are not a Forge build or a Minecraft/VS gameplay run.
+  No deployment, merge, main update, PR, protocol change or recipe addition.
+
+Final dedicated suites (both exit 0):
+  test_heli_ircm_effect.py --jdk /workspace/aero-20261030/jdk
+    math 2574 + real IR/PN/G/kernel 202 + actual runtime 55 + world 107 = 2938
+    47/47 behavior mutants compiled successfully and failed behavior assertions
+    fixed 5a19ba0a IR/command source compiled, then failed the new TRACK contract
+    separate --against-base exits 1 as required
+  test_heli_ircm.py --jdk /workspace/aero-20261030/jdk
+    original 35 mutants retained; 3 narrow-whitelist and 4 block lifecycle added
+    42/42 caught, 1188 triangles, 96 orientations, 18 block lifecycle cases
+    original Item/BER/SamNode production calls and byte-identical art retained
+  GPT 6 Astra independently reran the full effect suite with the same 2938/47
+    result. Dedicated code/offline acceptance PASS; no unresolved blocker.
+  workspace.py check: exit 0; handoff and INDEX <=6144 bytes
+  git diff --check: exit 0
+  git merge-tree --write-tree origin/integrate-20261014 HEAD: exit 0
+    integration head e2cec1c3; no conflicts; no actual merge performed
+  Budget: handoff 6137/6144 bytes, INDEX 6139/6144 bytes

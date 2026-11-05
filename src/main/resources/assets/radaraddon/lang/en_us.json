@@ -3,6 +3,7 @@
   "block.radaraddon.heli_ircm_wingtip_left": "Left Wingtip Pod (Decorative)",
   "block.radaraddon.heli_ircm_wingtip_right": "Right Wingtip Pod (Decorative)",
   "block.radaraddon.heli_ircm_pod.appearance": "Decorative mount, aligned with the placement facing.",
+  "block.radaraddon.heli_ircm_pod.effect": "Mount on an airframe: divert incoming IR projectiles tracking this ship within 300 blocks and coverage.",
   "block.modernwarfare.multiplesmokelauncher_1": "MULTIPLE SMOKE LAUNCHER (MIXED)",
   "block.modernwarfare.multiplesmokelauncher_2": "MULTIPLE SMOKE LAUNCHER (MIXED)",
   "block.modernwarfare.multiplesmokelauncherfuhe_1": "MULTIPLE SMOKE LAUNCHER (MIXED)",
