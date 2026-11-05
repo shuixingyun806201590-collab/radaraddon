@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待 Fable 审卡，审完才写代码）
+- 状态：已审（Fable 5.1 11-05：修后可开工；第 8 段必须改 1–8 先补进第 3 / 4 段再写代码，不再审一轮）
 - 来源：[PL-015](../plans/PL-015-gantry-crane-20261105.md) 方案 A 第二步，合并拆卡草稿里的 GAN-2（行走座）与 GAN-3（轨道与探测）——两者共用一个"大车"关节，分开交没法单独验。用户 11-05 拍板：专用重轨方块、拆开**瞬间回原位**、大车最快 **2 格/秒**；用户 11-05："一直做就行 直到把龙门吊做完"。
 - 执行：代码 + 离线测试：Claude Opus 5.5 / 高；编译 / 实机：Grok 4.7 / xhigh
 - 准入：代码执行者能推送 GitHub；编译 / 实机执行者能本机编译并进游戏
@@ -96,4 +96,31 @@
 - **瞬间回原位**：拆回时站在门架上的人留在原地，可能悬空掉下（用户已接受）。
 
 ## 8 审查结论
-（Fable 5.1 填）
+（Fable 5.1，11-05，对照 `feat/crane-rig@3d073df48` 源码逐条核过第 2 段的文件:行号，均属实；GAN-1 第 8 段的同类问题逐条对过）
+
+**结论：修后可开工。** 架构成立：同一 `CraneBaseBlockEntity` 挂两种方块可行（`IBE` 按 `getBlockEntityClass()` 判，类型只用于创建与有效方块表）；TRAVEL 根平移、`source(TRAVEL) = ROOT`、三面另开一张表、BOTH 探测对根成立（`plan` :118-134 根在第 0 行先探，子树 = 整台）；`stall()` 只对 ROOT 不生效（`CraneRigServo.java:131`），TRAVEL 能堵转；马达约定核过：贴后面、轴指向行走座的马达设 +v，`getSpeed() = v·step(T)`，`d = dir·axisSign = sign(v)`，正值 = 往前。回转座路径（facing 恒 UP、`axisSign` 恒 +1、面表不变）逐项不动。下面 8 条会让第 4 段验收或实机 G1 / G2 / G4 直接失败或引入回归，卡作者先改第 3 / 4 段，不另起返修卡。
+
+### 必须改的
+1. **重轨检查必须在 `probeStep` 里，复查也要走**（阻断）。`CraneBaseBlockEntity.java:272-286` 的堵转复查直接调 `probeStep`，不经 `plan` 的 blocker（:295-298）。若重轨检查放在 `plan` 之前或 lambda 里：堵在断头的大车每 20 tick 复查一次得"way clear"、放行一步，再被挡、再放行——以 0.1 格/20 tick 爬出轨道。与 RIG-5 审查 2 的 HOIST `loadResting`（:327-335）同位：`probeStep` 里 `parts.get(i).kind == TRAVEL && next > from[i]` 时先查重轨，返回 `Result("end of the gantry rail", …)`。第 3 段"探测"写明；第 4 段第 8 条加"重轨检查在 `probeStep` 内"。
+2. **红石"任意一面"会组装 / 拆回无限循环**（高）。门架正前方那格是部件：`level.hasNeighborSignal(pos)` 读到贴在近腿脚上的拉杆 / 红石块 / 红石火把 → 组装把脚拆走 → 信号没了 → 方块 tick 比 `POWERED` 变了（`CraneBaseBlock.java:118-125` 写法）→ 拆回 → 脚放回 → 又有信号 → 再组装。改成只读后 / 左 / 右 / 上 / 下五面 `getSignal(pos.relative(d), d) > 0`（照 `frontPowered` :74-76 写成静态方法）；第 7 段写"红石源别放进门架"。
+3. **`CraneDriveBlock.hasShaftTowards` 只排 `CraneBaseBlock` 实例**（`crane/CraneDriveBlock.java:72-74`；高）。行走座是新类：传动控制座沿 T 轴贴在行走座后面，轴直接送进行走座自己的网络——RIG-3 审查 1 的老问题（任何通道都开大车，且与 `reportDrive` 双算）。二选一：`CraneGantryBaseBlock extends CraneBaseBlock`，只覆写放置 / 轴 / 面 / 红石 / BE 类型，不改父类（`instanceof CraneBaseBlock` 自动成立）；或在 :74 追加排行走座。第 4 段第 8 条加这一查。
+4. **组装中扳手转向整台瞬移**（高）。`HorizontalKineticBlock` 的扳手 `rotate` 改 `HORIZONTAL_FACING`；回转座上转的只是红石面，行走座上转的是 T，运动学 / 驱动 / 探测方向当场换。`CraneGantryBaseBlock` 覆写 `getRotatedBlockState`（或 `onWrenched`）：方块实体 `assembled()` 时不转。
+5. **拆回传 0 的位置撞旧测试锚点**。`tools/ai/test_crane_rig_assembly.py:87` 锚死 `remove()` 里 `CraneRigAssembler.disassemble(sl, worldPosition, facing(), parts, jointValue(0), boundNow(), true, glue);`，:121 锚 toggle 里 `assemble(sl, worldPosition, facing());`，:83 锚 `restPose(facing.get3DDataValue(), CraneRigPart.rows(table), slew)`。按第 3 段"BE 对行走座传 slew = 0"改调用文本，旧测试挂。改法：BE 两处调用（:516、:654）不动，`CraneRigAssembler.disassemble` 开头 `if (!table.isEmpty() && table.get(0).kind == TRAVEL) slew = 0.0;`（:181 的 `restPose` 与 :230 的 `restBox` 都吃到 0，胶框不转）；`restPose` 自己也对 TRAVEL 根取 0，但保留 `v[0] = snapSlew(slew);` 原行再覆盖（`test_crane_rig_kinematics.py:361` 锚它）。第 3 段"方块实体"与第 4 段第 8 条"拆回对行走座传 0"改为"拆回路径对 TRAVEL 根取 0（`disassemble` + `restPose`）"。同理：`facing()` 新写法保留整句 `return Direction.UP;`（`test_crane_base_faces.py:201`）；`growDir` 保留原三元子串（`test_crane_rig_probe.py:260`，GAN-1 审查 4）；`clampSpeed` 保留 `: clamp(s, LINEAR_SPEED_MIN, TelescopicBoomMath.MAX_SLEW);`（`test_crane_rig_drive.py:129`）；TRAVEL 的 `d` 用与 ROOT 不同的写法（如 `int d = axisSign < 0 ? -dir : dir;`），否则 `test_crane_rig_drive.py:117` 的锚点不唯一、第 4 段第 7 条"`d` 不乘 `axisSign`"变异抓不准。
+6. **第 4 段第 5 条"往回永远不查"离线测不到**：方向判断若留在 BE，纯函数 `railAllows(next, rails, foot)` 不知道方向（GAN-1 审查 4 同类）。签名改 `railAllows(dir, next, rails, foot)`，`dir <= 0` 恒 true；BE 只传 `probeDir` 的结果。第 3 段同步。
+7. **`CraneRigCommands.KIND`（:26）要加 `"travel"`**（GAN-1 审查 8 同类）：否则 `/joints` 按 `KIND.length - 1` 夹（:82）把大车印成 trolley，探针日志 `kind()` 印 `?`（`CraneRigProbeLog.java:183-185`）。
+8. **远端部件实体不在时的拆回把门架拆成两截**（中）。`CraneRigAssembler.disassemble` :185-202：实体找不到、而**放回点**（`base.offset(pivotRel)`）的区块已加载 → 记 `lost` 跳过。大车开到百格外、部件所在区块卸载而行走座区块还在时拆回：表清空、胶放回，部件实体留在卸载区块里；区块再加载时 `CranePartEntity.claimOwner` :202-209 认不了主 → 当孤儿在百格外原地放回。改：实体找不到时还查它**当前位姿**所在格（`solve(facing, rows, 当前值)` 的 anchor，BE 已有 `rows` / `servo`）是否加载，未加载 → `missing`（拒绝、提示靠近），不是 `lost`；`force` 照旧。回转座几格内不会触发，行为不变。
+
+### 建议改的
+1. F 在关节循环**之后**按最终 `partOf` 数（同 `trolleyLimits` :205-211）：从 `seed` 沿 T 数 `partOf == 0` 且与 base 同 y 的连续格；F ≥ 1 已由 GAN-1 审查 7 的守卫保证（种子格不会进子部件）。写进第 3 段。
+2. 传动控制座回转通道的正负：`drive()` :208 的 `axisSign` 第一次真的出现 −1（回转座 facing 恒 UP），T = 北 / 西时控制座正转 = 往回。若要"控制座正值 = 往前"，在 `pick` 之前把 `driveSlot[ROOT]` 乘 `axisSign`（只对行走座）；或在第 1 段 / G2 写明控制座方向随 T 变。用户定。
+3. 重轨方块给 `PushReaction.BLOCK`（Create 判不可移动）：胶框盖到脚下重轨时 Create 直接报不可移动，而不是把轨道拆走随门架走、再在断头上数不到轨；第 7 段写"胶别盖重轨"。
+4. `CraneRigAssembler.msg` :66-68 写死 `crane_base.` 前缀，`assemble(level, base, facing)` 没有方块信息：三条行走座消息键要么给 `assemble` 加前缀参数，要么 BE 在 Outcome 之后按 `gantry()` 换键；`no_structure` 的 `dir(facing)` 对行走座印 east / west，文案按 T 写。
+5. `CraneBaseFaces.face(source, Direction front)` :27-30 与渲染器 :44、BE :230 都没有方块信息：加 `gantry` 参数，两处调用传 `be.gantry()`；旧两参 `CraneBaseFaceMath.face` 保留给 `test_crane_base_faces.py:58-72`。
+6. 改 `CraneRigKinematics.solve` 根分支（:82-89）前先 grep `tools/ai` 对该文件的锚点（`test_crane_rig_kinematics.py:338-361`），TRAVEL 平移另起一行，不改现有行。
+7. 第 7 段补：根部件实体（近腿 + 主梁 + 远腿一体）锚在近腿，开远后它所在区块若不再 tick / 卸载，`boundPart` 为空 → 探测跳过该行（`CraneRigProbe.java:52-56`）、不摆位；重载后跳到当前值的位置。128 格在默认视距内可接受，写明。
+
+### 未核实的
+1. 两种类型共用一个 BE 类：Create `IBE.getTicker` / `withBlockEntityDo` 按 `getBlockEntityClass()` 判，本会话无 Create jar 没 javap 核。注册必须走三参构造（`RadarAddonMod.java:789` 写法；`CraneBaseBlockEntity(pos, state)` :104-106 写死 `CRANE_BASE_BE`，不能用）；渲染器在 `ClientSetup.java:216-217` 再注册一次。
+2. 脚下重轨不会挡：按 `PROBE = 0.45`、`FACE_INSET = 0.45`（`TelescopicBoomMath.java:19-29`）与 `frameBlocks` 只查样点所在格（`CraneRigProbe.java:96-121`）推算，沿 T 的前沿面样点 y 不出脚那一层，与第 7 段一致；实机 G1 看。
+3. 试合并：远端无 `integrate-*`，交付审查时做 `merge-tree`。
+4. 瞬间回原位覆盖到组装位置上新放的方块或站着的人：Create `addBlocksToWorld` 掉落被占格的方块，用户已接受；实机 G4 注意。
