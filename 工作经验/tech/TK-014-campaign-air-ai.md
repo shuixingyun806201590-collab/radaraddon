@@ -201,6 +201,8 @@
 8. TAOV 假玩家视距票（CZ-3 区块普查方案 A）待用户拍板；`[ChunkCensus]` 数据未回收。
 9. 任务简报里"TaovHelmBridge / 驾驶权租约"：空中 AI 实际走 `TaovAirFlightBridge` + `TaovPilotAuthority`；`TaovHelmBridge` 是舰船 `ai_helm` 版。
 
+10. **耦合（GA-8 ↔ CLU-1）**：`GaPlanner.clusterImpact` 与 jh17-cbu 投放解算假设集束罐"离机第 `ClusterSubOps.AIRBURST_TICKS`(30) tick 开罐、`spreadFor(16)` 散布"（`GaPilot` 给 `p.burst`、机动台 `CBU_OPEN`/`CBU_SPREAD`）。投弹瞄准器会话若做 CLU-1（可调开舱高度 HOB），AI 投放的罐无 HOB 时须保持默认；若要让 AI 用 HOB，`p.burst` 改为按开罐高度换算并同步机动台与 `test_ga_cbu` 常量钉（钉会先报失败提醒）。
+
 ### 9.2 待编译 / 待实机（逐卡；本容器无 Gradle，全部"编译待验、游戏内待验"除非注明）
 - TAC-1：第 4 段运行①–⑥（Grok）。
 - ACE：验收 1–5；FV-80 舵面 `AiContraptions` 挂接是否被 ControlCraft 接受；眼镜蛇时机炮是否对准。
