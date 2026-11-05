@@ -119,4 +119,26 @@
 - **形状判断更宽松**：采样点之间的细方块（栅栏柱、铁栏）可能漏判，外扩 1/16 缓解；实机若嫌松再加采样。
 
 ## 8 审查结论
-（审查者填）
+审卡：Claude Fable 5.1 / 最高，2026-11-05。证据：卡在 `fe12ebd92`（只含本卡，代码基线 `5c8504c6f`，与卡头一致）；Create 0.5.1 jar javap：`Contraption.makeLighter` = `new EmptyLighter`（盒 (0,0,0)-(1,1,1)）、`NonStationaryLighter.tickLightListener`（`getVolume().volume() > maxContraptionLightVolume → return false`；然后 `bounds.sameAs(next, 2)` 不等才 `assign → growBoundsForEdgeData(grow 2) → lightVolume.move`）、`getContraptionBounds` = `contraption.bounds` 平移 `entity.blockPosition()`、`ContraptionLighter` 构造器里就调 `getContraptionBounds` + grow(2) + `new GPULightVolume`、`FlwContraption` 构造器调 `makeLighter`、`ContraptionRenderDispatcher` 按 `Backend.isOn()` 选 Flw / SBB，`SBBContraptionManager` 走 `SuperByteBuffer.light(world).hybridLight()` 不用 lighter；Flywheel jar 未取到（Modrinth 列表无 1.20.1 项），`sameAs` 语义凭记忆并由 Create 自己的用法反推。本地重跑：`test_crane_rig` 35、`test_crane_rig_probe` 19、`test_crane_rig_lift` 43、`test_crane_cable` 65、`test_crane_lift` 90、`test_crane_base_faces` 36 全过；`workspace.py check` PASS。
+
+**结论：修后可开工。** 五个方向都对，但 3.1 / 3.3 / 3.4 / 3.6 各有一处按卡写会出新 bug；1–6 改进 §3/§4 后开工，不必再审一轮。
+
+### 问题清单
+1. **（必改）3.1 `sameAs(…, 1)` 会每 tick 搬光照体积。** 基类模式是 `bounds.assign(next)` 后原地 grow(2)，存下的 `bounds` 比裸盒每面大 2；下一 tick 拿裸盒比，差正好 2，容差 1 永远"不同"→ 每 tick `move`（= 整盒 `getBrightness`×2 + GPU 重传，上限时 16k 次/部件/tick），回转时所有部件一起。改法：要么照 Create / 僚机用容差 2（grow 2 之后体积本就盖住 ±2 的移动），要么另存一份未 grow 的上次裸盒、容差 1 比它。§4 源码检查加一条"比较对象 / 容差"，离线加变异"盒不变 → tickLightListener 返回 false"。
+2. **（必改）3.6 第二条无条件忽略被吊的船 → 吊臂穿过落地的货。** 货放在地上 / 码头上时伪碰撞推不动它，变幅 / 伸缩就直接穿过去（`"world under held craft"` 分支只查射线段内的世界，短步长里没有地面）；这正是用户抱怨的穿模，且推翻 RIG-5 审查 3（RIG-5 §3："变幅、伸缩的探测不忽略被吊载具"）。改法：非 HOIST 行的 `ignoreShips` = 子树各吊钩中 **`!loadResting(h)`**（悬着的）所吊船的并集；落地的仍然挡。卡里写明这条取代 RIG-5 §3 那句，TK-013 不变量 7 追加。另：回转从不探测（`growDir` ROOT = 0），目标 6 的"回转"本来就不挡，删掉。
+3. **（必改）3.3 "起点在体素里的射线跳过"删掉。** 它想解决的"叠在一起卡死"不存在：堵转只截断增长方向（`CraneRigServo.peek`），收绳从不探测；悬着的货也不会被它挡（采样点在中心下 0.45，货顶在中心下 0.375 + 索长，索长取 MIN_SLING 0.5 时也余 0.425 > 步长）。而它有害：吊钩底面一旦低于甲板顶（船上浮顶上来、吊索分得开收到顶把钩拉到甲板上），之后每步起点都在体素里 → 永不判挡 → 吊钩逐步沉穿船体。HOIST = 先 `loadResting`，再 `ignoreShips` 空集的射线，到此为止；§4 删掉对应源码检查；§7 "吊索极短一放就停"按上面数字改写。
+4. **（必改）3.4 `collide` 三处补全。** (a) 只推到"该格上表面"：倾斜 20° 的船体 / 舱室厚 ≥ 2 格时节点推进上一格仍在实心里 → 沿 up 逐格上推到非实心为止（上限 8 格）；(b) 推出必须同时写 `px`（Verlet 上一位置），否则下一帧 `step` 把推出量当速度，松弛吊索抖动 / 弹起；(c) 共享的 `slingRopes(Level, BlockPos, …)` 本来就按腿算 `craft`，"是否碰撞"应是它末尾新增的 boolean 参数（转台重载传 false），加在末尾才不碰 `test_crane_lift.py:485/487` 的原文检查。§4 离线加"两格厚推出""推出后再 step 一次节点不弹起"两条，变异相应加两个。
+5. **（必改）3.2 的前提不成立，根部发黑另有原因。** 铰座在 LUFF 部件里（`CraneRigLayout`："luff part = the hinge itself"），组装时已从世界移走，那一格是空气、天光 15；"取上一格最亮"治不到它。更可能是 `TelescopicBoomRenderer.vertex` / `CraneCableRenderer.vertex` 把世界系法线原样 `normal(x,y,z)` 写进实体 RenderType，着色器按视空间光向做 `minecraft_mix_light`，亮度随视角在 0.4–1.0 间变，挨着正常的方块就显"发黑"。改法：法线经 `ms.last().normal()`（`normal(Matrix3f, …)`）；3.2 可保留当保险。实机项 1 加诊断：转动视角看根部 / 内节明暗是否跟着变（变 = 法线问题）。
+6. **（建议）3.5 绳轮端点用 `renderPoint`。** `drum` 现在用 `n.toGlobalVector(c, pt)` = 当前位置不插值；子部件的转心在回转中每 tick 移动，绳轮会 20 Hz 跳、钢索平滑，两头对不上。`Level` 重载改为传入"本地点 → 渲染点"映射（或部件本身）。另：每对连法整张表按回转座缓存（组装 / 关节表变更时重算），不要每部件每帧重算。
+7. **（建议）3.1 细则。** `getContraptionBounds` 在 `ContraptionLighter` 构造器里就被调，子类不得依赖实例字段（同僚机）；`CranePartLighter` 不加 `@OnlyIn`（校验 `makeLighter` 返回类型时服务端会加载它，僚机先例无注解、专用服已跑过）；Flywheel OFF 走 SBB 混合光，本卡不改也不坏，BATCHING / INSTANCING 都走 lighter，实机项 1 的"开"至少测 INSTANCING；船坞坐标 2.8e7 下着色器光盒 uniform 是 float32（ULP 2），光最多偏 2 格，与 Create 自带结构相同，§7 记一句。1/2 上限成立：20³ 盒 +pad+grow 后 24³ = 13824 < 16384。
+8. **（建议）3.6 第一条把数字写进 §2：** 铰座坐在回转座上、变幅 −10° 时吊臂根格的后下角只侵入回转座顶 ≤ 0.09 格，所以跳过回转座格是对的；栅栏柱 / 铁栏可能落在 3×3 采样之间（§7 已记）。
+9. **（建议）§4 实机：** 硬项 2 加"收到顶（吊索 0.5）后再放绳，货随钩下降不被判挡"；硬项 6 按第 2 条改写为"落地的货挡住吊臂（停）、悬着的货被推开（不弹飞、不卡进臂里）"；硬项 4 在 VS 船上也做一次。
+10. **（建议）§7 补一条已知边界：** 挂点分得很开时收到顶会把吊钩拉到甲板平面以下（索长 = 水平距时），DDA 在体素内不报命中，吊钩可再沉最多一格到下一格边界才停；`MIN_SLING` 在 `CraneLiftOps`（不许碰），本卡不修。
+
+### 核对通过
+- 基线、不许碰清单：不加包 / 通道 / NBT 键；物理线程 5 类、`CraneLiftOps`、`wingman/*` 不动；`sendData();` 现 4 处；`CraneRopeSim.step` 哈希锁定；旧转台 `render(OrdinanceTelBlockEntity…)` 不改、新加重载。
+- 3.1 在 common 类 `makeLighter` 里构造渲染类：与 `LoyalWingmanContraption.makeLighter` 同一做法，安全（见 7）。按姿态算盒取代 `rotationBounds` 立方体（半径 ≥ 12 即超 16384）是对症的；覆写 `tickLightListener` 去掉上限早退后返回 true 让 `LightUpdater` 重新登记分区，正确。
+- 3.3 保留"先落地判断"：谓词顺序与 RIG-5 审查 2 / TK-013 不变量 7 一致。
+- 3.4 坐标链：节点（吊机系）→ `pointToWorld(crane, ·, true)` → `pointToLocal(craft, ·, true)`，与 `toFrame` 算挂点同一对渲染变换，吊机在船上 / 不在船上都成立；绷直分支每帧重铺再推出，稳定。
+- 3.5 `link` 映射：`level` = 行号、`parent` = 行 parent（根 −1，只作目标）、`pos` = `pivotRel + 本地格`（静止装配系，同旧 `address`）；返回对的 from 总是深的一端，按 from 的行画即每对一次；`cullBox` 并上另一端实体框足够。
+- 3.6 第一条：按形状 AABB 判断对手摇曲柄有效（−9° 时采样点落在曲柄格但在其 AABB 外）。
