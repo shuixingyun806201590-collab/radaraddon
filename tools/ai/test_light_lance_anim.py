@@ -27,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 J = ROOT / "src/main/java/com/yourname/radaraddon"
 RES = ROOT / "src/main/resources/assets/radaraddon"
 L = "cannon/lance/"
-PURE = [L + n + ".java" for n in ("LanceAnimMath", "LanceAnimPose", "LanceSmokeMath", "LancePhase", "LanceStage", "LanceTuning")]
+PURE = [L + n + ".java" for n in ("LanceAnimMath", "LanceAnimPose", "LanceSmokeMath", "LancePhase", "LanceStage", "LanceTuning",
+                                   "LanceSoundPlan", "LanceSoundCue", "LanceSoundEmitter")]
 ART_REF = "origin/art/cbc-light-lance-20261106"
 ART = "docs/ai/assets/cbc_light_lance_20261106"
 LANCE1 = "c30aedd6"
@@ -108,6 +109,24 @@ public class AnimHarness {
         double bmin = LanceSmokeMath.BASE_WIDTH_MIN * LanceSmokeMath.BURST_SCALE, bmax = LanceSmokeMath.BASE_WIDTH_MAX * LanceSmokeMath.BURST_SCALE;
         ok(Math.abs(bmin - 1.65) < 0.05 && Math.abs(bmax - 3.25) < 0.1, "burst width ~1.65-3.25: " + bmin + "-" + bmax);
         ok(near(LanceSmokeMath.rise(0) * 20, 0.85) && near(LanceSmokeMath.rise(1) * 20, 1.54), "rise 0.85-1.54 block/s");
+        // 6 sound plan: triggers and emitters
+        java.util.List<LanceSoundCue> q;
+        q = LanceSoundPlan.onTransition(LancePhase.IDLE, LancePhase.CHARGING, 0);
+        ok(q.equals(java.util.List.of(LanceSoundCue.CHARGE)) && LanceSoundCue.CHARGE.emitter == LanceSoundEmitter.MUZZLE, "charge sound at the muzzle on charge start");
+        q = LanceSoundPlan.onTransition(LancePhase.CHARGING, LancePhase.FIRING, 0);
+        ok(q.equals(java.util.List.of(LanceSoundCue.FIRE_START, LanceSoundCue.FIRE_LOOP)), "fire start + loop on beam start " + q);
+        ok(!LanceSoundCue.FIRE_START.loop && LanceSoundCue.FIRE_LOOP.loop && LanceSoundCue.FIRE_LOOP.delayTicks == 86, "loop joins after the 4.29 s start");
+        ok(LanceSoundPlan.onTransition(LancePhase.FIRING, LancePhase.COOLING, 0.3).equals(java.util.List.of(LanceSoundCue.STOP)), "cool stop: stop only");
+        ok(LanceSoundPlan.onTransition(LancePhase.FIRING, LancePhase.COOLING, 0.7).equals(java.util.List.of(LanceSoundCue.STOP, LanceSoundCue.VENT)), "hot stop: stop + vent");
+        ok(LanceSoundCue.VENT.emitter == LanceSoundEmitter.RADIATOR && LanceSoundCue.VENT.delayTicks == LanceSmokeMath.BURST_TICKS[0], "vent from the radiator with the first smoke burst");
+        ok(LanceSoundPlan.onTransition(LancePhase.OVERLOAD, LancePhase.DESTROYED, 1).isEmpty(), "no stop sound on self-destruct");
+        ok(LanceSoundPlan.onTransition(LancePhase.COOLING, LancePhase.IDLE, 0).equals(java.util.List.of(LanceSoundCue.READY)), "ready when cooled");
+        ok(LanceSoundPlan.onTransition(LancePhase.CHARGING, LancePhase.IDLE, 0).isEmpty(), "aborted charge: silent");
+        ok(LanceSoundPlan.onTransition(LancePhase.FIRING, LancePhase.OVERLOAD, 1).isEmpty(), "overload entry keeps the loop going");
+        ok(LanceSoundCue.IMPACT_LOOP.emitter == LanceSoundEmitter.HIT && LanceSoundCue.IMPACT_LOOP.loop, "impact loops at the hit point");
+        ok(LanceSoundPlan.impactLoop(LancePhase.FIRING, true) && !LanceSoundPlan.impactLoop(LancePhase.FIRING, false) && !LanceSoundPlan.impactLoop(LancePhase.COOLING, true), "impact only while hitting");
+        ok(LanceSoundPlan.overloadBeep(LancePhase.OVERLOAD, 0) && LanceSoundPlan.overloadBeep(LancePhase.OVERLOAD, 40) && !LanceSoundPlan.overloadBeep(LancePhase.OVERLOAD, 10)
+                && !LanceSoundPlan.overloadBeep(LancePhase.FIRING, 0), "overload alarm once per second");
         // 5 facing
         String[] fs = {"north", "east", "south", "west", "up", "down"};
         StringBuilder sb = new StringBuilder();
@@ -187,6 +206,11 @@ def main():
         (L + "LanceSmokeMath.java", "public static final int[] BURST_TICKS = {2, 4};", "public static final int[] BURST_TICKS = {2};", "one burst"),
         (L + "LanceSmokeMath.java", "return heat > COOLING_MIN_HEAT && ", "return ", "cooling smoke when cold"),
         (L + "LanceSmokeMath.java", "public static final double BURST_SCALE = 0.233;", "public static final double BURST_SCALE = 0.5;", "burst too big"),
+        (L + "LanceSoundPlan.java", "public static final double VENT_MIN_HEAT = 0.5;", "public static final double VENT_MIN_HEAT = 0.0;", "vent on every stop"),
+        (L + "LanceSoundPlan.java", "if (before == LancePhase.COOLING && after == LancePhase.IDLE)", "if (after == LancePhase.IDLE)", "ready after abort"),
+        (L + "LanceSoundPlan.java", " && after != LancePhase.DESTROYED", "", "stop sound on self-destruct"),
+        (L + "LanceSoundCue.java", "FIRE_LOOP(LanceSoundEmitter.MUZZLE, true, 86)", "FIRE_LOOP(LanceSoundEmitter.MUZZLE, true, 0)", "loop overlaps start"),
+        (L + "LanceSoundCue.java", "IMPACT_LOOP(LanceSoundEmitter.HIT, true, 0)", "IMPACT_LOOP(LanceSoundEmitter.MUZZLE, true, 0)", "impact at the gun"),
     ]
     for rel, old, new, why in MUT:
         if src[rel].count(old) != 1:
@@ -282,6 +306,40 @@ def main():
     inst = subprocess.run([sys.executable, str(ROOT / "tools/ai/install_light_lance_assets.py"), "--check"], capture_output=True, text=True)
     if art_ok:
         check(inst.returncode == 0, "installed assets reproducible from the art branch: " + inst.stdout + inst.stderr[-200:])
+
+    # ---- sounds: every cue has an event + mono ogg from the art hand-off; client maps every cue
+    sj = json.loads((RES / "sounds.json").read_text(encoding="utf-8"))
+    cue_src = (J / L / "LanceSoundCue.java").read_text(encoding="utf-8")
+    cues = re.findall(r"^\s+([A-Z_]+)\(LanceSoundEmitter", cue_src, re.M)
+    cli_src = (J / L / "client/LanceClientBeams.java").read_text(encoding="utf-8")
+    ev_name = {"CHARGE": "charge", "FIRE_START": "fire_start", "FIRE_LOOP": "fire_loop", "IMPACT_LOOP": "impact", "STOP": "stop",
+               "VENT": "vent", "READY": "ready", "OVERLOAD": "overload"}
+    check(set(cues) == set(ev_name), f"cue set {cues}")
+    import shutil as _sh
+    fp = _sh.which("ffprobe")
+    for c in cues:
+        n = ev_name[c]
+        check(re.search(rf"case {c} -> LanceRegistry\.SND_", cli_src) is not None, f"client plays {c}")
+        e = sj.get("light_lance_" + n)
+        check(e is not None and e["sounds"][0]["name"] == f"radaraddon:light_lance/{n}", f"sounds.json light_lance_{n}")
+        ogg = RES / f"sounds/light_lance/{n}.ogg"
+        check(ogg.is_file(), f"{n}.ogg")
+        if fp and ogg.is_file():
+            ch = subprocess.run([fp, "-v", "error", "-show_entries", "stream=channels", "-of", "csv=p=0", str(ogg)], capture_output=True, text=True).stdout.strip()
+            check(ch == "1", f"{n}.ogg mono")
+    if fp:
+        d = float(subprocess.run([fp, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(RES / "sounds/light_lance/fire_start.ogg")],
+                                 capture_output=True, text=True).stdout.strip())
+        check(abs(d * 20 - 86) < 1, "FIRE_LOOP delay 86 == fire_start length")
+    snd = (ROOT / "tools/ai/install_light_lance_sounds.py").read_text(encoding="utf-8")
+    check('"laser_reload_01"' in snd and '"laser_post_fire_01"' in snd and "asetrate" in snd, "ready/overload/vent cut from the raw art audio (no synthesis)")
+    gen = (ROOT / "tools/ai/gen_light_lance_placeholder_sounds.py").read_text(encoding="utf-8")
+    check("if not names:" in gen, "synthesis generator is fallback-only")
+    bcr = (J / "client/beam/BeamColumnRenderer.java").read_text(encoding="utf-8")
+    check("PIXEL_HALO_STEPS" in bcr and re.search(r"for \(int k = 0; k < PIXEL_HALO_STEPS\.length", bcr), "beam pixel halo steps")
+    stg = (J / L / "LanceStage.java").read_text(encoding="utf-8")
+    cores = [int(x, 16) for x in re.findall(r"\(\d, 0x[0-9A-F]{6}, 0x([0-9A-F]{6})\)", stg)]
+    check(len(cores) == 5 and all(min((c >> 16) & 255, (c >> 8) & 255, c & 255) >= 0xD8 for c in cores[1:]), "white core for every stage")
 
     # ---- source contracts
     def code(rel):

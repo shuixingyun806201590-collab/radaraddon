@@ -2587,5 +2587,7 @@
   "subtitles.radaraddon.light_lance_fire_loop": "Light lance beam hums",
   "subtitles.radaraddon.light_lance_stop": "Light lance shuts off",
   "subtitles.radaraddon.light_lance_impact": "Beam scorches",
-  "subtitles.radaraddon.light_lance_overload": "Light lance overload alarm"
+  "subtitles.radaraddon.light_lance_overload": "Light lance overload alarm",
+  "subtitles.radaraddon.light_lance_ready": "Light lance ready",
+  "subtitles.radaraddon.light_lance_vent": "Light lance vents heat"
 }

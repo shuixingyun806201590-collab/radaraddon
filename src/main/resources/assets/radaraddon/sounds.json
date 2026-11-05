@@ -1172,5 +1172,7 @@
   "light_lance_fire_loop": {"sounds": [{"name": "radaraddon:light_lance/fire_loop", "stream": false, "attenuation_distance": 96}], "subtitle": "subtitles.radaraddon.light_lance_fire_loop"},
   "light_lance_stop": {"sounds": [{"name": "radaraddon:light_lance/stop", "stream": false, "attenuation_distance": 96}], "subtitle": "subtitles.radaraddon.light_lance_stop"},
   "light_lance_impact": {"sounds": [{"name": "radaraddon:light_lance/impact", "stream": false, "attenuation_distance": 64}], "subtitle": "subtitles.radaraddon.light_lance_impact"},
-  "light_lance_overload": {"sounds": [{"name": "radaraddon:light_lance/overload", "stream": false, "attenuation_distance": 64}], "subtitle": "subtitles.radaraddon.light_lance_overload"}
+  "light_lance_overload": {"sounds": [{"name": "radaraddon:light_lance/overload", "stream": false, "attenuation_distance": 64}], "subtitle": "subtitles.radaraddon.light_lance_overload"},
+  "light_lance_ready": {"sounds": [{"name": "radaraddon:light_lance/ready", "stream": false, "attenuation_distance": 48}], "subtitle": "subtitles.radaraddon.light_lance_ready"},
+  "light_lance_vent": {"sounds": [{"name": "radaraddon:light_lance/vent", "stream": false, "attenuation_distance": 48}], "subtitle": "subtitles.radaraddon.light_lance_vent"}
 }

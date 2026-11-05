@@ -330,7 +330,7 @@ def main():
     ids = set(re.findall(r'register\("([a-z0-9_]+)"', reg)) | set(re.findall(r'sound\("([a-z0-9_]+)"\)', reg))
     expect = {"light_lance_receiver", "light_lance_radiator", "light_lance_guide", "light_lance_muzzle", "light_lance",
               "light_lance_charge", "light_lance_fire_start", "light_lance_fire_loop", "light_lance_stop",
-              "light_lance_impact", "light_lance_overload"}
+              "light_lance_impact", "light_lance_overload", "light_lance_ready", "light_lance_vent"}
     check(ids == expect, f"registry ids {sorted(ids)}")
     base_src = subprocess.run(["git", "-C", str(ROOT), "grep", "-h", "-o", "-E", r'"light_lance[a-z_]*"', BASE, "--", "src"],
                               capture_output=True, text=True).stdout
@@ -342,7 +342,7 @@ def main():
 
     # sounds: events exist, files exist, no Forts audio shipped
     sj = json.loads((RES / "assets/radaraddon/sounds.json").read_text(encoding="utf-8"))
-    for ev in ("charge", "fire_start", "fire_loop", "stop", "impact", "overload"):
+    for ev in ("charge", "fire_start", "fire_loop", "stop", "impact", "overload", "ready", "vent"):
         e = sj.get("light_lance_" + ev)
         check(e is not None, "sounds.json event light_lance_" + ev)
         if e:
@@ -362,7 +362,7 @@ def main():
         check(abs(dur("charge") - 3.5) < 0.02, "charge 3.5 s (== CHARGE_TICKS)")
         check(abs(dur("fire_loop") - 3.573) < 0.01, "fire loop 3.573 s")
         check(abs(dur("fire_start") * 20 - 86) < 1, "fire_start length matches FIRE_START_TICKS 86")
-        for n in ("charge", "fire_start", "fire_loop", "stop", "impact", "overload"):
+        for n in ("charge", "fire_start", "fire_loop", "stop", "impact", "overload", "ready", "vent"):
             o = subprocess.run([ffprobe, "-v", "error", "-show_entries", "stream=channels", "-of", "csv=p=0",
                                 str(RES / f"assets/radaraddon/sounds/light_lance/{n}.ogg")], capture_output=True, text=True).stdout
             check(o.strip() == "1", f"{n}.ogg is mono (3D attenuation)")

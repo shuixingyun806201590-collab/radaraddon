@@ -17,7 +17,7 @@ import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlockEntity;
 import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlockItem;
 
 /**
- * LANCE-1 CBC 方镜筒光矛：只追加新 ID（4 方块/物品、1 BE、6 声音事件），不动已有注册。
+ * LANCE-1 CBC 方镜筒光矛：只追加新 ID（4 方块/物品、1 BE、6+2 声音事件），不动已有注册。
  * 网络走独立通道 {@link LanceNetwork}（radaraddon:light_lance），不占主通道。
  */
 public final class LanceRegistry {
@@ -67,6 +67,9 @@ public final class LanceRegistry {
     public static final RegistryObject<SoundEvent> SND_STOP = sound("light_lance_stop");
     public static final RegistryObject<SoundEvent> SND_IMPACT = sound("light_lance_impact");
     public static final RegistryObject<SoundEvent> SND_OVERLOAD = sound("light_lance_overload");
+    // LANCE-2：原始素材余下截段（只追加）
+    public static final RegistryObject<SoundEvent> SND_READY = sound("light_lance_ready");
+    public static final RegistryObject<SoundEvent> SND_VENT = sound("light_lance_vent");
 
     private static RegistryObject<SoundEvent> sound(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(NS, name)));

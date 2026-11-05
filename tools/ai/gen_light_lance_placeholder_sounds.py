@@ -94,9 +94,10 @@ def overload():
     return s * env(n, 0.005, 0.05)
 
 
-# 11-06 user: the real (Forts-derived) sources are used for charge/fire_start/fire_loop/stop/impact
-# (install_light_lance_sounds.py); only the overload beep, which has no source, is still synthesised here.
-SOUNDS = {"overload": overload}
+# LANCE-2: every lance sound now comes from the art hand-off (install_light_lance_sounds.py, overload included).
+# This generator is kept only as a fallback; it writes nothing unless names are passed on the command line.
+SOUNDS = {"charge": charge, "fire_start": fire_start, "fire_loop": fire_loop, "stop": stop, "impact": impact,
+          "overload": overload}
 
 
 def write_ogg(samples, path):
@@ -116,8 +117,13 @@ def write_ogg(samples, path):
 def main():
     if not shutil.which("ffmpeg"):
         raise SystemExit("ffmpeg required")
+    names = sys.argv[1:]
+    if not names:
+        print("fallback only: pass event names (e.g. overload) to overwrite them with synthesised placeholders")
+        return 0
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, fn in SOUNDS.items():
+    for name in names:
+        fn = SOUNDS[name]
         write_ogg(fn(), OUT / f"{name}.ogg")
         print("wrote", (OUT / f"{name}.ogg").relative_to(ROOT))
     return 0

@@ -1,7 +1,7 @@
-# LANCE-2 光矛动画与发光（拨杆/内镜/充能条/风扇、emissive、散热片连续红热、白烟节奏）
+# LANCE-2 光矛动画、贴图、音效全接（拨杆/内镜/充能条/风扇、emissive、散热片连续红热、白烟、光束材质、余下音效）
 
 - 状态：待审（编译待验、游戏内待验）
-- 来源：用户 11-06“让它接吧”（整合会话转达）；接 [LANCE-1](2026-11-06-lance1-light-lance.md) 第 3 段“明确不做”的动画/emissive
+- 来源：用户 11-06“让它接吧”“动画 贴图 音效全接”（整合会话转达）；接 [LANCE-1](2026-11-06-lance1-light-lance.md) 第 3 段“明确不做”的动画/emissive，范围扩到美术两分支全部资源
 - 执行：LANCE 子会话（Claude）；准入：能推 GitHub；容器无 Gradle/MC
 - 审查：整合会话 `session_01SwoeVDMmcxhb1tnsJRg9fP` 指定
 - 基线：`integrate-20261014@238d2fad`（含 LANCE-1 合并 04e06817）｜分支：`feat/light-lance-2`
@@ -52,6 +52,27 @@
 - 协议：不变（`radaraddon:light_lance` v1，`LanceNetwork`/`LanceBeamPacket` 与 LANCE-1 字节相同），不需要升版本。
 - 明确不做：炮口闪光模型（光柱渲染已覆盖）；风扇在冷却最后阶段的减速（冷却时长随开火时长变化，客户端不知道总长，到点直接停在 90° 对称角附近，视觉上不跳）。
 
+### 3.1 扩大范围（“动画 贴图 音效全接”）
+- 动画：
+  - aim 是 CBC 炮座本身的回转/俯仰，由 CBC 驱动，不另做；
+  - demonstration 只是把 aim/charge/fire/cool 连起来的 8 s 演示循环，游戏里由 phase 依次驱动同一组骨骼，不单独播放；
+  - charge/fire/cool 的全部骨骼（focus_lever、focus、charge、cooling_fan）都接上了。
+- 贴图：
+  - emissive：充能条全亮；
+  - 热态：heat_warm/hot 按 heat_mask 裁成只剩鳍片，连续插值；
+  - `assembly_*_heat_*.png` 是美术“整炮装配工程”的合并图集，UV 布局和游戏模块图集不同（文件、哈希都不同）。游戏按模块拼装，用的是逐模块的 light_lance_heat_*，内容等价，不重复接；
+  - 演示光束材质并入 `client/beam/BeamColumnRenderer`：各阶段白芯（LanceStage.core 都 ≥0xD8 近白）+ 阶段色边 + 光晕 + 两圈阶梯像素光晕（`PIXEL_HALO_STEPS` 1.35/1.75，透明度 0.10/0.05，近似美术 4 px 方框模糊）。
+- 音效（`LanceSoundCue`/`LanceSoundPlan` 纯 Java，客户端只按它触发）：
+  - 5 个成品不变；
+  - laser-audio 分支 `forts_laser_audio` 与美术分支里的原始文件是同一批（同名、同哈希来源）。charge_ready、stop_ready 本来就是 reload、post_fire 的截段，余下部分新截三段，单声道、做 10/30 ms 淡入淡出：
+    - `light_lance_ready`：reload 4.60–5.30 s 末段机械咔哒，冷却结束时在炮口放；
+    - `light_lance_overload`：reload 3.70–4.25 s，升调 ×1.6，过载期间每秒一声，取代原先的纯合成音；
+    - `light_lance_vent`：post_fire 2.35–3.20 s 第二股嘶声，降调 ×0.85，热量 ≥0.5 停火时随第一股白烟在第一节散热顶部放。
+  - 声源：charge/fire_start/fire_loop/stop/ready/overload 在炮口，impact 在命中点，vent 在散热片。
+  - 自爆不放停火声；中途放弃充能不放任何声。
+  - 合成脚本 `gen_light_lance_placeholder_sounds.py` 只留作后备，不带参数时什么都不写。
+- 新声音事件 ID：`light_lance_ready`、`light_lance_vent`（只追加）。
+
 ## 4 验收（不许删改）
 - `python tools/ai/test_light_lance_anim.py`：
   - 各阶段关键帧与时长：idle、charge、fire（0.15/0.45/0.6）、overload、cool（2.6 s 复位、风扇 1080°/2.6 s）；
@@ -62,6 +83,7 @@
   - 11 个变异必须被抓；
   - 资源：静态 + 部件 == 美术 OBJ、物品用全模型、枢轴 == bbmodel、fins 图集 == 美术图集在 mask 内且 mask 外透明、emissive 只在充能条上；
   - 源码契约：BER 不依赖 Flywheel/Tesselator/自建世界变换、注册齐全、服务端不换热度方块态、协议文件与 LANCE-1 相同、只用顶层类型。
+  - 声音：各阶段变化触发哪些声、声源在哪（炮口/命中点/散热片）、循环在起音后 86 tick 接上、热量 ≥0.5 才排气、自爆和放弃充能不响、冷却完放 ready、过载每秒一声；每个 cue 都有 sounds.json 事件和单声道 OGG，客户端每个 cue 都映射到声音；光束像素光晕与白芯。
 - `python tools/ai/test_light_lance.py` 继续通过。
 - 游戏内（交整合卡）：
   1. 放在地上的四件模块外观与 LANCE-1 相同（拨杆、风扇、内镜都在）；物品图标完整；
@@ -70,14 +92,16 @@
   4. 停火：两股大白烟，拨杆和内镜 2.6 s 复位，风扇转到冷却结束；
   5. 持续照射：散热片冷→暗红→亮红连续变化，机身不变色，夜里红热片发亮；
   6. Flywheel 开（默认）和关（`/flywheel backend off` 或配置关闭）各看一遍；VS 船上组装看一遍；
-  7. 一门炮在 96 格外：可动件不画，FPS 无明显变化。
+  7. 一门炮在 96 格外：可动件不画，FPS 无明显变化；
+  8. 听：充能 → 起音 → 循环衔接无断，命中声在目标处；高热停火有排气嘶声，冷却完有咔哒声，过载每秒警报；
+  9. 光束：每个阶段都是白芯 + 色边，外圈有阶梯光晕，远处仍可见。
 
 ## 5 自检
 - [x] 已推送（见第 6 段）
 - [ ] 编译：**待验**（容器无 Gradle/MC；Create 0.5.1.j / CBC 5.8.2 反编译核过 API）
-- [x] `test_light_lance_anim` 128/0，`test_light_lance` 151/0，回归见简报
+- [x] `test_light_lance_anim` 174/0（16 变异），`test_light_lance` 163/0，回归见简报
 - [x] 回归：新测试在基线上失败（基线没有 LanceAnimMath/部件模型）；变异全部被抓
-- [x] 协议、存档键、注册 ID 都没改（新加的只是模型、贴图资源和客户端类）
+- [x] 协议、存档键没改；注册只追加两个声音事件（ready/vent），其余新增的是模型、贴图资源和客户端类
 - [x] 新增静态状态（RIDES/LANCES）在登出时清理
 
 ## 6 结果

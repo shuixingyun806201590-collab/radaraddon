@@ -10,13 +10,17 @@ import org.joml.Matrix4f;
 
 /**
  * 世界空间方截面发光光柱（LANCE-1）。自有 buffer（{@link ImmediateMeshGuard}，不碰全局 Tesselator），
- * POSITION_COLOR + 加色混合；调用方负责 RenderSystem 状态与相机平移（见 {@link #beginAdditive}）。
+ * POSITION_COLOR + 加色混合；白芯 + 阶段色边 + 光晕 + 两圈阶梯像素光晕（美术演示光束材质）；调用方负责 RenderSystem 状态与相机平移（见 {@link #beginAdditive}）。
  * 远处可见：外层光晕半宽至少为“到相机距离 × minAngular”，再远也有几像素粗。
  * <p>
  * 设计为可复用顶层类：小型光束近防塔（feat/beam-pd）合入后两边统一用这一份。
  */
 public final class BeamColumnRenderer {
     private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("beam_column", 196608);
+
+    /** 像素光晕阶梯：光晕半宽的倍数与透明度（美术 render_lance.py 的 4 px 方框模糊近似）。 */
+    public static final double[] PIXEL_HALO_STEPS = {1.35, 1.75};
+    public static final float[] PIXEL_HALO_ALPHA = {0.10f, 0.05f};
 
     private BeamColumnRenderer() {}
 
@@ -100,6 +104,11 @@ public final class BeamColumnRenderer {
             double shell = Math.max(shellHalf, dist * minAngular * 0.5);
             float far = (float) Math.min(1.0, glowHalf / glow); // 远处光晕变宽时降透明度，总亮度不过曝
             prism(buf, pose, s0, s1, up, glow, red(shellRgb), green(shellRgb), blue(shellRgb), 0.22f * intensity * Math.max(0.35f, far));
+            // 美术“像素光晕”（4 px 网格方框模糊）：外面再两圈阶梯式方框，透明度逐级减半，不做平滑渐变。
+            for (int k = 0; k < PIXEL_HALO_STEPS.length; k++) {
+                prism(buf, pose, s0, s1, up, glow * PIXEL_HALO_STEPS[k], red(shellRgb), green(shellRgb), blue(shellRgb),
+                        PIXEL_HALO_ALPHA[k] * intensity * Math.max(0.35f, far));
+            }
             prism(buf, pose, s0, s1, up, shell, red(shellRgb), green(shellRgb), blue(shellRgb), 0.55f * intensity);
             prism(buf, pose, s0, s1, up, coreHalf, red(coreRgb), green(coreRgb), blue(coreRgb), 0.95f * intensity);
         }
