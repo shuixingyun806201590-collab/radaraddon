@@ -142,9 +142,11 @@
   | estuary | 243 | 4 / 1 / 5 | 24 / 0 | 港区大街（第 2 档） | 853 | 4 s |
 
   弯数含岔口的弯；平交点、跨街桥点按半格采样数。四个场景都从岔口走到车挡，曲线都合 Create 规则，净空、托底、绑定、平交都过。最陡 1/8，没用到 1/4。
-- 变异：待填。
+- 变异（v35，分三路逐个跑）：
+  - 1–35 和 101 全抓到，含 no-freight（35：mc-coast 没有货运支线）、no-great-port（34）；
+  - 17 第一次是四个 JVM 同跑被系统杀掉（rc 137），单独重跑抓到（plain 的风车只有一种）。
 - rail_checks：117/0，变异 6/6（RAIL-1 野外铁路不变）；city_kit --check 通过（188 个模板）。
-- city_terraform_checks：待填。
+- city_terraform_checks：failed=0。基准里的首都两次大港都放不下支线（日志写明三档、两种坡都试过），首都照样建成。
 - 预览：`docs/ai/previews/city28/`：
   - `estuary-siding.jpg`：支线弯进港区大街，沿仓库前铺到码头起重机和货轮后面；
   - `bay-siding.jpg`：海湾港区大街上的站线；

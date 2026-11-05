@@ -49,6 +49,8 @@ public final class CityPlan {
     /** A street centreline sampled every block: x, z, unit direction, paved level; kind 0 main, 1 side. */
     /** CITY-9: the town's character (its main and second palette, its favourite gable), for the checks and the log. */
     public String character = "";
+    /** CITY-30: the town's style by its ground (CityIdentity.STYLES: plain, hill, coast, river). */
+    public String style = "";
     /** CITY-11: the town's name, kind (CityIdentity.TYPES) and province (CityIdentity.PROVINCES). */
     public String name = "", kind = "", province = "";
     /** CITY-14: a town on the sea (its harbour and lighthouse besides its kind's works). */
@@ -125,6 +127,12 @@ public final class CityPlan {
         long heavy = flak.stream().filter(f -> f[0] == 0).count(), light = flak.size() - heavy;
         return "，" + where + "是直径 " + (2 * squareRadius + 1) + " 格的圆形广场" + what + (avenues > 0 ? "，" + avenues + " 条大道从广场伸出" : "")
                 + (flak.isEmpty() ? "" : "，街边有 " + heavy + " 座重型、" + light + " 座轻型高射炮阵地");
+    }
+
+    /** CITY-30: the town's style in the player's words ("" for a plain town's, its province's own). */
+    public String styleWords() {
+        int i = java.util.Arrays.asList(CityIdentity.STYLES).indexOf(style);
+        return i <= 0 ? "" : "（" + CityIdentity.STYLES_ZH[i] + "）";
     }
 
     /** CITY-27/28/29: the great port (its two-level quay, its marina) and its freight line in the player's words ("" when there is none), for the chat. */

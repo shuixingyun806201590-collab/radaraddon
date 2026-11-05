@@ -102,7 +102,7 @@ public final class CityPlanner {
     }
 
     /** CITY-10: wall bricks (red, dark clinker, yellow), roofs (deepslate, blackstone, red nether brick, clay), roads, squares. */
-    static final String[] WALLS = {"brick", "red_nether_brick", "end_stone_brick"}, ROOFS_T = {"deepslate_tile", "polished_blackstone_brick", "red_nether_brick", "brick"},
+    static final String[] WALLS = {"brick", "red_nether_brick", "end_stone_brick", "stone_brick"}, ROOFS_T = {"deepslate_tile", "polished_blackstone_brick", "red_nether_brick", "brick"},
             ROADS = {"setts", "klinker", "basalt"}, SQUARES = {"chequer", "rings", "compass", "herringbone"};
     private int wallTown, roofTown, roadStyle, squareStyle;
     private boolean quartzTown;
@@ -110,7 +110,7 @@ public final class CityPlanner {
     /** A compass lot's colours: mostly the town's, now and then another (so a street is not one colour). */
     private java.util.function.UnaryOperator<String> houseColours() {
         if (p.mut(CityParams.MUT_PLAIN_GROUNDS) || p.mut(CityParams.MUT_MONOTONE)) return null;
-        int w = drng.nextDouble() < 0.6 ? wallTown : drng.nextInt(WALLS.length);
+        int w = drng.nextDouble() < 0.6 ? wallTown : drng.nextInt(3);   // now and then another brick (the stone a hill town's own: CITY-30)
         int r = drng.nextDouble() < 0.7 ? roofTown : drng.nextInt(ROOFS_T.length);
         if (w == 1 && r == 2) r = 0;
         boolean q = drng.nextDouble() < 0.7 == quartzTown;
@@ -297,7 +297,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 36;  // CITY-29: the quay on two levels, a marina (v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 37;  // CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
 
     private void run(double entry) {
         ponds();
@@ -4348,10 +4348,36 @@ public final class CityPlanner {
         int relief = gs.isEmpty() ? 0 : gs.get(gs.size() * 9 / 10) - gs.get(gs.size() / 10);
         kind = CityIdentity.kind(riverTown, seaTown, relief, province);
         plan.kind = CityIdentity.TYPES[kind];
+        terrainStyle(seed, relief);
         plan.seaPort = seaTown;
         // a town on the sea takes a harbour's name half the time (-haven, -sluis, -zijl, -duin, -hoek)
         plan.name = CityIdentity.name(seed ^ (0x51ED27L * (province + 1)), cx, cz, seaTown && CityFort.hash(seed, cx, 77, cz) < 0.5 ? CityIdentity.PORT : kind);   // the province too: two provinces' towns of one seed and site differ
         plan.log.add("town " + plan.name + ": " + plan.kind + (seaTown ? " with a sea port" : "") + " in " + plan.province + " (ground spread " + relief + ")");
+    }
+
+    /**
+     * CITY-30 (user 11-05 "按地形换城的风格"): the town's style by its ground (CityIdentity.style) over its province's, each of its
+     * colours, gable, road and street trees the style's STYLE_ODDS of the time (by the seed, not the designs' draw). A plain town
+     * keeps its province's.
+     */
+    private void terrainStyle(long seed, int relief) {
+        int st = CityIdentity.style(riverTown, seaTown, relief);
+        plan.style = CityIdentity.STYLES[st];
+        if (st == CityIdentity.PLAIN || p.mut(CityParams.MUT_NO_TERRAIN_STYLE)) return;
+        Random r = new Random(seed * 0x9E3779B97F4A7C15L + 0x7E55A1L);
+        double o = CityIdentity.STYLE_ODDS;
+        if (r.nextDouble() < o) { swapTo(0, CityIdentity.STYLE_PALETTES[st][0]); swapTo(1, CityIdentity.STYLE_PALETTES[st][1]); }
+        if (r.nextDouble() < o) wallTown = CityIdentity.STYLE_WALL[st];
+        if (r.nextDouble() < o) roofTown = CityIdentity.STYLE_ROOF[st];
+        if (r.nextDouble() < o) quartzTown = CityIdentity.STYLE_QUARTZ[st];
+        if (r.nextDouble() < o) roadStyle = CityIdentity.STYLE_ROAD[st];
+        if (r.nextDouble() < o) favRoof = CityIdentity.STYLE_GABLE[st];
+        if (r.nextDouble() < o) { treeMain = CityIdentity.STYLE_TREE[st][0]; treeSecond = CityIdentity.STYLE_TREE[st][1]; }
+        if (wallTown == 1 && roofTown == 2) roofTown = 0;
+        plan.character = CityAngled.PALETTES[palOrder[0]][0] + "/" + CityAngled.PALETTES[palOrder[1]][0] + " " + CityAngled.ROOFS[favRoof]
+                + " | walls " + WALLS[wallTown] + ", roofs " + ROOFS_T[roofTown] + ", trim " + (quartzTown ? "quartz" : "sandstone") + ", road " + ROADS[roadStyle] + ", square " + SQUARES[squareStyle];
+        plan.skyline = plan.skyline.replaceAll(", trees .*$", ", trees " + CityIdentity.TREES[treeMain] + "/" + CityIdentity.TREES[treeSecond]);
+        plan.log.add("style " + plan.style + ": " + plan.character);
     }
 
     private double wd(double x, double z) {

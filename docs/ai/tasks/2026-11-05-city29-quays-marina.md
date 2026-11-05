@@ -106,7 +106,11 @@
   | mc-coast | 一层（港区大街不比码头高 3） | — | — | 56、6、4 |
 
   临水的下层码头格都在海面 +2；码头、突堤、浮桥都能从街网每步差 1 走到。mc-hills 有 656 格下层码头够不着石阶，那段墙降回了坡道。
-- 变异：one-level-quay 抓到（bay 没有两层）；no-marina、no-great-port 复验待填。
+- 变异（v36 逐个跑）：
+  - one-level-quay 抓到（bay 没有两层）；
+  - no-marina 抓到（mc-coast 没有游艇码头）；
+  - no-great-port 复验仍抓到（mc-coast 没有货运支线）。
+- rail_checks 117/0、变异 6/6；city_kit --check 通过（188 个模板）；city_terraform_checks failed=0（这三项在 CITY-30 的 v37 上跑，CITY-30 只换配色，不碰码头和铁路）。
 - 预览：`docs/ai/previews/city29/`：
   - `estuary-quay-marina.jpg`：河口港的下层码头（起重机）、挡墙、上层（货运站线），突堤边的游艇码头；
   - `bay-marina.jpg`：海湾里的游艇码头；

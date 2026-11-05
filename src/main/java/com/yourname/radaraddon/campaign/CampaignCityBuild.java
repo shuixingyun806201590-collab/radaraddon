@@ -198,7 +198,7 @@ final class CampaignCityBuild {
                     long fill = 0, cut = 0;                      // CITY-21 §11: the banks round the field
                     for (int[] r : w.plan.airportBanks.values()) { if (r[1] == com.yourname.radaraddon.campaign.city.CityEarthworks.CUT) cut += r[2] - r[0]; else fill += Math.max(0, r[0] - r[2]); }
                     boolean made = w.plan.log.stream().anyMatch(s0 -> s0.contains("ground made for it")), drained = w.plan.log.stream().anyMatch(s0 -> s0.contains("ground drained"));
-                    CampaignCities.tell(l, zone, "规划完成：" + w.plan.name + "，" + w.plan.houses.size() + " 栋房子" + w.plan.squareWords() + w.plan.portWords() + (w.plan.airport != null ? "，机场在中心以外 " + (int) Math.hypot(w.plan.airport.x((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.x[zone], w.plan.airport.z((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.z[zone]) + " 格" : "")
+                    CampaignCities.tell(l, zone, "规划完成：" + w.plan.name + w.plan.styleWords() + "，" + w.plan.houses.size() + " 栋房子" + w.plan.squareWords() + w.plan.portWords() + (w.plan.airport != null ? "，机场在中心以外 " + (int) Math.hypot(w.plan.airport.x((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.x[zone], w.plan.airport.z((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.z[zone]) + " 格" : "")
                             + (made ? "，机场场地是改地形造出来的" : "") + (drained ? "，城里的浅水塘填平了" : "") + (fill + cut > 0 ? "，场地四周修坡（填 " + fill + "、挖 " + cut + " 方块）" : "")
                             + "，共 " + w.ox.length + " 个方块。开始施工：离你近的区块先盖，人要在附近");
                 }
