@@ -148,7 +148,7 @@ radionet/
 | R3 | 联合任务与玩家收件箱分表（旧 `calls[].joint` 迁入） | 新键 | ACM owner 同意 |
 | R4 | 权限（D1）、Milu 免破坏语义（D2/D3） | 可能新 NBT 键 | D1–D3 |
 | R5 | UI：呼叫选点、收件箱完成/取消、地图"呼叫支援"入口（PL-003 N4 雏形）——**已做**（任务卡第 12 段） | `radaraddon:radionet` v2 | D7 |
-| R6 | 召唤友方 AI 队友机（jh17 等 TAOV 蓝图）：盘旋待命、自动打报点附近敌方 AI、呼叫后进场一轮——**已做，待审** | `radaraddon:radionet` v3；新 SavedData `radaraddon_air_support` | E1–E8 已拍板；`ai/tac` 改动已获同意 |
+| R6 | 召唤友方 AI 队友机（jh17 等 TAOV 蓝图）：盘旋待命、自动打报点附近敌方 AI、呼叫后进场一轮——**已做，待审**；R6-4/5：四机型（jh17、noxes-FOX2、noxes-jdam、rseji-AGM）、弹药无限、油尽飞远消失、闭环模拟台与 `/radar_support probe|selftest`（R6 卡第 6 段） | `radaraddon:radionet` v3；新 SavedData `radaraddon_air_support` | E1–E8 已拍板；`ai/tac` 改动已获同意 |
 
 ## 7 需要用户拍板（每项附推荐）
 - **D1 谁能改电台 IFF/呼号**：现状任何人走到 10 格内即可改，而改电台 IFF 会改整船 IFF（敌人摸上船即可让你的近防打友军）。①维持；②**放置者/船主锁 + 可授权同网成员（推荐）**，旧电台无主人时首个改码者成为主人；③仅 OP。
