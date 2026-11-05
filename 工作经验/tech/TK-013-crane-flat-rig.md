@@ -26,6 +26,7 @@
 8. **面与红石**（RIG-6）：吊机总在顶面（`facing()` = UP）；只有底面是 Create 轴（一个方块实体一个网络），后 / 左 / 右只读贴面轴的转速，读法照 Create `getAxisModifier` 乘面系数（齿轮箱、离合器、反转齿轮箱）；服务端与渲染同一读法（`CraneBaseFaces`）。正面红石照 CBC 炮座：`neighborChanged` 只排 tick，方块 tick 比 `POWERED`，变了先写状态再 `requestAssembly`，方块实体同一 tick `toggle(null)`。
 9. **画面**（RIG-7）：部件的光照体积跟着部件的当前姿态走（`CranePartLighter`，压在 Create 上限一半内；Create 默认是 1×1×1 会发黑）；吊机自己画的根部、内节、钢索、吊索、滑轮钢索，法线都过 `ms.last().normal()`（`CraneRigDraw`），旧转台 / 散放伸缩臂的画法不动。根部和内节比原尺寸往里缩半像素（`INSET`，RIG-8）：原尺寸的弦杆面正好落在铰座 / 伸缩节模型的面上，同一部件里永远重合，一直闪。
 10. 不加通道、不加包；新存档键只追加（`CraneRigParts`、`CraneRigAssembled`、`CraneRigJoints`（含 `Sa` / `Sd`）、`CraneRigLegs`、`CraneRigGlue`、部件行 `Up`、部件 `CraneRigOwner`）。
+11. **爬绳**（RIG-9）：起升钢索和绷紧（弦 ≥ 长 − `CraneLiftOps.SLACK`）的吊索当梯子爬，移动客户端说了算：抓绳 / 松手 / 拉回在本地玩家 tick 首尾，**跟随在回转座摆好部件之后**（`CraneRopeClimb.posed`，与部件渲染同一帧端点）；钢索保持离吊钩的距离、吊索保持比例，人相对吊臂的方位随回转转、视角同转；服务端只在离绳近且没在快速下落时清摔落、清飞行计数。入口只有 `ContraptionClimb` 一行和回转座 tick 两行，不加 Mixin。
 
 ## 无效试法
 - 旧嵌套架构下逐级修补（LIFT-1～3、FIX-1～3）：问题出在结构本身，修一处冒一处。
@@ -37,10 +38,13 @@
 - 部件不覆写 `makeLighter`，或用绕转心能装下任何朝向的立方体当光盒：长吊臂超 Create 光照体积上限后光盒不再移动（同僚机）。
 - 侧面直接读邻格 `getSpeed()`：离合器断开仍读满速、反转齿轮箱贴面不反向（RIG-6 审查 1）。
 - 四面都当 Create 真轴：并成一个网络，四根轴转速不同 Create 直接崩方块。
+- 爬绳跟随放在玩家 tick 开头：客户端先 tick 实体再 tick 方块实体，人用的是上一次摆位的端点，30°/s 时落后绳子 0.6 格（RIG-9 审查 1）。
+- 后退松手的阈值用抓绳距离 0.45：每 tick 拉回 0.3、原版梯子每 tick 只退 0.15，永远过不了线（RIG-9 审查 2）。
+- 地上抓绳"绳在胸口"用人轴与绳的最近点：绳一斜最近点就落在人轴顶或底，五五开抓不到；要用绳上离胸口最近的点（RIG-9 审查 3）。
 - 拆回按世界正下方放吊钩：墙装回转座转过后吊钩会落进臂里被打掉（RIG-2 审查 1）。
 
 ## 回归保护
-`tools/ai/test_crane_rig.py`、`test_crane_rig_layout.py`、`test_crane_rig_assembly.py`、`test_crane_rig_kinematics.py`、`test_crane_rig_drive.py`、`test_crane_rig_probe.py`、`test_crane_rig_lift.py`、`test_crane_base_faces.py`、`test_crane_rig_fixes.py`（各带变异清单）；旧 `test_crane_lift.py`、`test_kinetic_drive.py` 保证旧路径不变。
+`tools/ai/test_crane_rig.py`、`test_crane_rig_layout.py`、`test_crane_rig_assembly.py`、`test_crane_rig_kinematics.py`、`test_crane_rig_drive.py`、`test_crane_rig_probe.py`、`test_crane_rig_lift.py`、`test_crane_base_faces.py`、`test_crane_rig_fixes.py`、`test_crane_rope_climb.py`（各带变异清单）；旧 `test_crane_lift.py`、`test_kinetic_drive.py` 保证旧路径不变。
 
 ## 排查
 日志里找 `[crane-rig]`（RIG-P）：`assemble` / `disassemble` / `joints` / `drive` / `stall` / `clear` / `rope` / `lift`；客户端日志看 `resync`、`render`。

@@ -571,6 +571,8 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 				|| !VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			return;
 		}
+		// RIG-9: this side's climbable ropes come from the cranes seen here
+		com.yourname.radaraddon.crane.CraneRopeClimb.track(this);
 		// after the entities ticked (both sides): servos, then the kinematics, then every claimed part
 		boolean client = level.isClientSide();
 		if (!client) {
@@ -597,6 +599,8 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 						pose[i].q);
 			}
 		}
+		// RIG-9 review 1: a player holding one of our ropes is carried right after the parts moved (client)
+		com.yourname.radaraddon.crane.CraneRopeClimb.posed(this);
 		if (!client && level instanceof ServerLevel sl) {
 			// RIG-5, after the parts were posed: hooks publish to the rope physics; slings taken up when hauling at the top
 			try {
