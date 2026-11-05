@@ -81,10 +81,6 @@ public final class TacPilot {
 		}
 		p.far = far;
 		p.close = close;
-        // Observe between shots, but do not turn a missing pre-launch capture into an empty magazine.
-        // Virtual AI rounds retain their original shot window and can search for heat after launch.
-        if (p.hasTarget && p.targetAir && close > 0) com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.capture(l,
-                shipId, targetId, new Vec3(p.pos.x,p.pos.y,p.pos.z), new Vec3(p.nose.x,p.nose.y,p.nose.z));
 		TacMode was = memory.mode;
 		TacCommand c = TacPlanner.plan(p, memory);
         p.close = close;
@@ -93,8 +89,7 @@ public final class TacPilot {
 		Vec3 own = new Vec3(p.pos.x, p.pos.y, p.pos.z), nose = new Vec3(p.nose.x, p.nose.y, p.nose.z);
         // One line per aircraft per two seconds, including target loss; "R6 开火" may only mean gunfire.
         if (ticks % 40 == 0 && RadarAddonMod.LOGGER.isDebugEnabled()) {
-            String ir = p.hasTarget ? com.yourname.radaraddon.guidance.ir.IrVirtualDiagnostic.describe(l, targetId, own, nose,
-                    com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.last(shipId)) : "NO_TACTICAL_TARGET";
+            String ir = p.hasTarget ? "AI_SIMPLE" : "NO_TACTICAL_TARGET";
             RadarAddonMod.LOGGER.debug("[ai-fox2-gate] own={} target={} tacticalAir={} ammo={} mode={} fire={} cooldown={} path={} {}",
                     shipId, targetId, p.targetAir, close, c.mode, c.fireClose,
                     Math.max(0, TacPlanner.CLOSE_GAP - (p.t - memory.lastClose)),

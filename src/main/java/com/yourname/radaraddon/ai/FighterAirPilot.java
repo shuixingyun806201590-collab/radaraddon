@@ -1555,11 +1555,6 @@ public final class FighterAirPilot {
 			noseDownTicks = 0;
 			return true;
 		}
-		com.yourname.radaraddon.guidance.ir.IrCue irCue = null;
-		if (close) {
-			long ownShip = com.yourname.radaraddon.vs2.VsPhysics.shipId(ship);
-			irCue = com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.capture(sl, ownShip, targetShipId, radarPos, nose);
-		}
 		ResourceLocation id = close ? BvrAirShot.CLOSE : BvrAirShot.FAR;
 		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(id);
 		if (type == null) return false;
@@ -1617,8 +1612,7 @@ public final class FighterAirPilot {
 		DsLearnLease lease = learnLease(sl, myId);
 		long shot = DsLearnGuide.reserve(lease, sl.getGameTime(), guide, Math.max(0L, targetShipId), "fighter-aam", myId, radarPos.distanceTo(targetPos));
 		if (close) {
-			if (irCue != null) com.yourname.radaraddon.guidance.ir.IrSeekerFlight.cue(missile, irCue);
-			else com.yourname.radaraddon.guidance.ir.IrSeekerFlight.searchCue(missile, targetPos);
+			com.yourname.radaraddon.guidance.ir.AiIrGuidance.arm(missile, targetShipId);
 			nbt.putLong(com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT,
 					com.yourname.radaraddon.guidance.aam.IrLaunchCueService.nextShot());
 		}

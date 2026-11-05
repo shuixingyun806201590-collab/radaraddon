@@ -30,7 +30,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 /**
  * The tactical AI's virtual weapons only (user 10-25 "只用虚空武器"): racks and dispensers are never used. Missiles: the same entities,
  * tags and guidance hand-off as FighterAirPilot.launchLegacy's spawned rounds (farmissile = radar FOX3, closemissile = IR FOX2), always
- * radar-guided for FOX3; FOX2 hands off a thermal capture when available, otherwise only an initial search direction. Gun: an own AiNoseGun in virtual mode (unlimited spawned rounds, its own burst /
+ * radar-guided for FOX3; FOX2 uses the user's simplified designated-target AI guidance. Gun: an own AiNoseGun in virtual mode (unlimited spawned rounds, its own burst /
  * cool-down and ally-on-line checks). Flares: the decoy cloud FighterAirPilot.spawnFallbackChaff throws when no dispenser fires.
  * Top-level class.
  */
@@ -42,8 +42,6 @@ public final class TacWeapons {
 	public static boolean missile(ServerLevel sl, Object ship, long myId, long targetId, Vec3 own, Vec3 nose, Vec3 target, boolean close) {
 		if (targetId <= 0L || own == null || target == null) return false;
 		if (!AiMissilePath.clear(sl, own, target)) return false;
-        com.yourname.radaraddon.guidance.ir.IrCue irCue = close
-                ? com.yourname.radaraddon.guidance.ir.IrVirtualLaunch.capture(sl, myId, targetId, own, nose) : null;
 		ResourceLocation id = close ? BvrAirShot.CLOSE : BvrAirShot.FAR;
 		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(id);
 		Entity missile = type == null ? null : type.create(sl);
@@ -81,15 +79,14 @@ public final class TacWeapons {
 		BlockPos brain = TacSense.brainPos(ship);
 		if (brain != null) RackVsLaunch.stampShipVelocityBeforeSpawn(missile, sl, brain);
 		if (close) {
-            if (irCue != null) com.yourname.radaraddon.guidance.ir.IrSeekerFlight.cue(missile, irCue);
-            else com.yourname.radaraddon.guidance.ir.IrSeekerFlight.searchCue(missile, target);
+            com.yourname.radaraddon.guidance.ir.AiIrGuidance.arm(missile, targetId);
             nbt.putLong(com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT,
                     com.yourname.radaraddon.guidance.aam.IrLaunchCueService.nextShot());
         }
         if (!sl.addFreshEntity(missile)) return false;
         if (!close) MissileGuidanceSystem.register(missile, targetId);
         else com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("[ai-fox2-launch] own={} target={} missile={} range={} handoff={}",
-                myId, targetId, missile.getUUID(), Math.round(own.distanceTo(target)), irCue == null ? "SEARCH" : "CAPTURE");
+                myId, targetId, missile.getUUID(), Math.round(own.distanceTo(target)), "AI_SIMPLE");
 		return true;
 	}
 

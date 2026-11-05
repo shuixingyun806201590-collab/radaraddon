@@ -1,10 +1,11 @@
-"""Virtual AI keeps its shot window. Real capture is optional; uncaptured shots get a search bearing, not a lock.
-The previous hard-gate harness is retained as history, superseded by the user's regression report on 2026-11-05.
+"""User 11-05: AI rounds use designated-target tracking, not the full player acquisition mechanism.
+The previous hard-gate/search-only harnesses are retained as history, superseded by the user's explicit simplification.
 """
 from pathlib import Path
 import subprocess
 from test_ir_vehicle_capture import run, S, P, ROOT
 from test_kg_bay_runtime import method
+from fixtures.ai_ir_support import SOURCES as CM_BOUNDARIES
 
 def sources(body):
     extra = {
@@ -30,8 +31,8 @@ import com.yourname.radaraddon.munitions.TaovHeBlast;public class TacWeapons {''
         P+'guidance/ir/IrSeekerFlight.java':'''package com.yourname.radaraddon.guidance.ir;public class IrSeekerFlight{public static void cue(net.minecraft.world.entity.Entity e,IrCue c){e.getPersistentData().putLong("capture",c.shipId);}}''',
         P+'guidance/aam/IrLaunchCueService.java':'package com.yourname.radaraddon.guidance.aam;public class IrLaunchCueService{public static String NBT_SHOT="shot";public static long nextShot(){return 1;}}',
     }
-    extra[P+'BreadMissileVsSafety.java']=S[P+'BreadMissileVsSafety.java'].replace('public class BreadMissileVsSafety {','public class BreadMissileVsSafety {public static String NBT_ARM_TICKS="arm";public static void rememberLaunchContext(net.minecraft.world.entity.Entity e){}')
-    extra[P+'guidance/aam/AamKind.java']=S[P+'guidance/aam/AamKind.java'].replace('ARH_FOX3_FAR }','ARH_FOX3_FAR;public void tag(net.minecraft.world.entity.Entity e){e.getPersistentData().putBoolean("ir",this==IR_FOX2);} }')
+    extra[P+'BreadMissileVsSafety.java']=S[P+'BreadMissileVsSafety.java'].replace('public class BreadMissileVsSafety {','public class BreadMissileVsSafety {public static String NBT_ARM_TICKS="arm";public static void rememberLaunchContext(net.minecraft.world.entity.Entity e){}').replace('return 0;','return e.getPersistentData().getLong("launch");')
+    extra[P+'guidance/aam/AamKind.java']=S[P+'guidance/aam/AamKind.java'].replace('ARH_FOX3_FAR }','ARH_FOX3_FAR;public void tag(net.minecraft.world.entity.Entity e){e.getPersistentData().putBoolean("ir",this==IR_FOX2);} public static AamKind fromEntity(net.minecraft.world.entity.Entity e){return e.getPersistentData().getBoolean("ir")?IR_FOX2:ARH_FOX3_FAR;} }')
     extra['net/minecraft/nbt/CompoundTag.java']=S['net/minecraft/nbt/CompoundTag.java'].replace('private final Map', 'public void putBoolean(String k,boolean v){m.put(k,v);}public void putFloat(String k,float v){m.put(k,v);}public void putString(String k,String v){m.put(k,v);}public String getString(String k){return m.get(k) instanceof String s?s:"";}public void remove(String k){m.remove(k);}public boolean getBoolean(String k){return Boolean.TRUE.equals(m.get(k));} private final Map')
     extra['net/minecraft/world/entity/Entity.java']=S['net/minecraft/world/entity/Entity.java'].replace('public class Entity {','public class Entity {public net.minecraft.nbt.CompoundTag nbt=new net.minecraft.nbt.CompoundTag();public net.minecraft.nbt.CompoundTag getPersistentData(){return nbt;}public void setPos(Vec3 v){pos=v;}public void setDeltaMovement(Vec3 v){}')
     extra['net/minecraft/server/level/ServerLevel.java']=S['net/minecraft/server/level/ServerLevel.java'].replace('public long time=100;', '''public Entity last;public boolean addFreshEntity(Entity e){if(e.getPersistentData().getBoolean("ir")&&!e.getPersistentData().getBoolean("owned"))throw new AssertionError("IR cue must precede spawn");last=e;return true;}public long time=100;''')
@@ -40,6 +41,9 @@ import net.minecraft.world.entity.Entity;import net.minecraft.world.phys.Vec3;im
 public class IrSeekerFlight {public static final String NBT_SEARCH_ONLY="search",NBT_OWNED="owned",NBT_CUE_SHIP="ship",NBT_CUE_ENTITY="entity",NBT_CUE_CONTACT="contact",NBT_CUE_POS="cue",NBT_CUE_KEY="key";
 '''+''.join(method('guidance/ir/IrSeekerFlight.java',signature) for signature in (
         'public static void cue(Entity e,long shipId)', 'public static void cue(Entity e,IrCue c)', 'public static void searchCue(Entity e,Vec3 point)'))+'}'
+    extra.update(CM_BOUNDARIES)
+    for key in ['guidance/ir/AiIrGuidance.java','guidance/aam/DecoySim.java']:
+        extra[P+key]=(ROOT/'src/main/java'/P/key).read_text(encoding='utf-8')
     return extra
 
 PREVIOUS_GATE_HARNESS='''import com.yourname.radaraddon.guidance.ir.*;import com.yourname.radaraddon.vs2.*;
@@ -58,7 +62,7 @@ IrSceneShips.engine=0;IrRackSeeker.clear();l.time+=20;ok(TacWeapons.missile(l,8L
 ok(MissileGuidanceSystem.radar==1,"FOX3 radar registration retained");System.out.println("PASS "+n+" tactical launch assertions");}}
 '''
 
-HARNESS='''import com.yourname.radaraddon.guidance.ir.*;import com.yourname.radaraddon.vs2.*;
+POST_LAUNCH_SEARCH_HARNESS='''import com.yourname.radaraddon.guidance.ir.*;import com.yourname.radaraddon.vs2.*;
 import com.yourname.radaraddon.ai.tac.TacWeapons;import com.yourname.radaraddon.MissileGuidanceSystem;
 import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3;import net.minecraft.world.entity.EntityType;
 public class CaptureChecks{static int n;static void ok(boolean b,String s){n++;if(!b)throw new AssertionError(s);}
@@ -83,6 +87,50 @@ ok(TacWeapons.missile(l,8L,8,7,p,nose,t,true),"captured virtual shot still launc
 ok(!l.last.nbt.getBoolean("search")&&l.last.nbt.getLong("ship")==7,"real capture preferred when available");
 IrSceneShips.engine=0;IrRackSeeker.clear();l.time+=20;ok(TacWeapons.missile(l,8L,8,7,p,nose,t,false),"FOX3 unchanged");
 ok(MissileGuidanceSystem.radar==1,"only FOX3 registered with radar");System.out.println("PASS "+n+" virtual-launch/search/thermal-acquisition assertions");}}
+'''
+
+HARNESS='''import com.yourname.radaraddon.guidance.ir.*;import com.yourname.radaraddon.vs2.*;
+import com.yourname.radaraddon.ai.tac.TacWeapons;import com.yourname.radaraddon.MissileGuidanceSystem;
+import com.yourname.radaraddon.guidance.aam.*;import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;import net.minecraft.world.entity.*;import java.util.*;
+public class CaptureChecks{static int n;static void ok(boolean b,String s){n++;if(!b)throw new AssertionError(s);}
+public static void main(String[]args){var l=new ServerLevel();var p=new Vec3(0,100,0);var nose=new Vec3(0,0,1);var t=new Vec3(80,100,500);
+IrSceneShips.snap.ships=new VsShipCache.CachedShip[]{new VsShipCache.CachedShip(7,t,Vec3.ZERO,5,5)};
+IrSceneShips.engine=0;IrScanBudget.allowed=false;
+ok(TacWeapons.missile(l,8L,8,7,p,nose,t,true)&&EntityType.created==1,"virtual AI must still launch without pre-capture");
+var m=l.last;var tag=m.nbt;tag.putLong("launch",8);
+ok(AiIrGuidance.owns(m)&&tag.getLong(AiIrGuidance.TARGET)==7,"explicit simplified-AI target stamp precedes spawn");
+ok(!tag.contains("target_ship")&&!tag.contains("ai_target_ship")&&tag.getBoolean("stamped")&&tag.getLong("shot")>0,"handoff and carrier stamp retained");
+var s=new IrSeekerState();var q=AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM);
+ok(q.outcome==IrSeekerStep.TRACK&&q.primary.shipId==7,"cold designated target tracked without capture or scan budget");
+ok(s.key.equals("ship:7")&&s.locked&&MissileGuidanceSystem.radar==0,"common IRCM/fuze target identity, no radar guidance");
+var moved=new Vec3(150,120,400);var velocity=new Vec3(20,0,-30);
+IrSceneShips.snap.ships=new VsShipCache.CachedShip[]{new VsShipCache.CachedShip(7,moved,velocity,5,5)};
+q=AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM);
+ok(q.primary.pos.distanceTo(moved)<1e-8&&q.aimVel.distanceTo(velocity)<1e-8,"moving target updates position and velocity");
+var player=new Entity(l);player.nbt.putBoolean("ir",true);AiIrGuidance.arm(player,7);
+ok(!AiIrGuidance.owns(player)&&!player.nbt.contains(AiIrGuidance.TARGET),"player cannot opt in through arm");
+player.nbt.putLong(AiIrGuidance.TARGET,7);ok(!AiIrGuidance.owns(player),"marker without AI flag excluded");
+player.nbt.putBoolean("ai_controlled",true);player.nbt.putBoolean("ir",false);ok(!AiIrGuidance.owns(player),"AI radar missile excluded");
+var legacy=new Entity(l);legacy.nbt.putBoolean("ai_controlled",true);legacy.nbt.putBoolean("ir",true);ok(!AiIrGuidance.owns(legacy),"unstamped legacy shot unchanged");
+var flare=new DecoySim(UUID.randomUUID(),moved.add(2,0,0),new Vec3(.1,0,0),CountermeasureCloud.TYPE_CHAFF,7);flare.age=4;DecoyCloudIndex.clouds.add(flare);
+ok(AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM).primary.kind==IrHeatSource.SHIP,"chaff alone does not decoy IR");
+DecoyCloudIndex.clouds.clear();flare=new DecoySim(UUID.randomUUID(),new Vec3(-400,100,0),Vec3.ZERO,CountermeasureCloud.TYPE_FLARE,7);flare.age=4;DecoyCloudIndex.clouds.add(flare);
+ok(AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM).primary.kind==IrHeatSource.SHIP,"off-axis flare ignored");
+DecoyCloudIndex.clouds.clear();flare=new DecoySim(UUID.randomUUID(),moved,Vec3.ZERO,CountermeasureCloud.TYPE_FLARE,8);flare.age=4;DecoyCloudIndex.clouds.add(flare);
+ok(AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM).primary.kind==IrHeatSource.SHIP,"own launcher flare ignored");
+DecoyCloudIndex.clouds.clear();flare=new DecoySim(UUID.randomUUID(),moved.add(2,0,0),new Vec3(.1,0,0),CountermeasureCloud.TYPE_FLARE,7);flare.age=4;DecoyCloudIndex.clouds.add(flare);
+q=AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM);ok(q.primary.kind==IrHeatSource.FLARE&&CountermeasureCloud.isCommitted(m),"near-target hot flare seduces simplified round");
+ok(q.aimVel.distanceTo(new Vec3(2,0,0))<1e-8,"flare velocity converted to blocks per second");
+flare.pos=flare.pos.add(60,0,0);ok(AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM).primary.pos.distanceTo(flare.pos)<1e-8,"seduced round follows moving flare");
+flare.age=140;ok(AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM).outcome==IrSeekerStep.LOST&&!s.locked,"burnt flare loses guidance, no snap-back");
+tag.remove(CountermeasureCloud.KEY);DecoyCloudIndex.clouds.clear();
+com.yourname.radaraddon.IffRegistry.friend=true;ok(AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM).outcome==IrSeekerStep.LOST,"friendly target rejected");com.yourname.radaraddon.IffRegistry.friend=false;
+tag.putLong("launch",7);ok(AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM).outcome==IrSeekerStep.LOST,"own target rejected");tag.putLong("launch",8);
+IrSceneShips.snap.ships=new VsShipCache.CachedShip[0];ok(AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM).outcome==IrSeekerStep.LOST,"missing target loses guidance");
+l.live=false;ok(AiIrGuidance.sample(l,m,p,s,IrSeekerSpec.AAM).outcome==IrSeekerStep.LOST,"FakeLevel rejected");l.live=true;
+ok(TacWeapons.missile(l,8L,8,7,p,nose,t,false)&&MissileGuidanceSystem.radar==1,"FOX3 unchanged");
+System.out.println("PASS "+n+" simplified AI guidance and countermeasure assertions");}}
 '''
 
 def planner_sources(revision=None):
@@ -118,7 +166,7 @@ if __name__=='__main__':
         assert 'actual pilot suppressed valid shot' in str(e),e
         print('PASS deployed TacPilot gate compiles and reproduces no-launch regression')
     else:raise AssertionError('deployed gate unexpectedly fires')
-    for revision,expected in [('c473821f720b','virtual AI must still launch'),('647e346c9ed4','IR cue must precede spawn')]:
+    for revision,expected in [('c473821f720b','virtual AI must still launch'),('647e346c9ed4','IR cue must precede spawn'),('08b16f981','explicit simplified-AI target stamp')]:
         old=subprocess.check_output(['git','show',revision+':src/main/java/com/yourname/radaraddon/ai/tac/TacWeapons.java'],cwd=ROOT,text=True,encoding='utf-8')
         a=old.index('public static boolean missile(');b=old.index('\n\t/** One gun tick',a)
         try:run(extra=sources(old[a:b]),harness=HARNESS)
