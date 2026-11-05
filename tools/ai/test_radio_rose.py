@@ -8,6 +8,9 @@ mouse first in the capture chain (view never turns), a tap places a quick enemy 
 (paid support, wingman, send, delete, clear need a left click), the root ring, placement through markAt with the oldest own mark
 replaced, edits through patch / unmark, no server-pick OP_MARK left.  Mutants must fail.
 
+RW-2 (user 11-05: on-screen target markers like Squad / Post Scriptum, a "ta" when marking): the REAL client/RadioMarkHudModel
+(own net within 3 km, distance text, crosshair focus, one "ta" per new own mark only) and a contract on client/RadioMarkHud.
+
 Not a Forge/gradle compile, no game.  Usage: python tools/ai/test_radio_rose.py [--quick]
 """
 from pathlib import Path
@@ -52,6 +55,21 @@ public class RoseProbe {
   ck(RadioRoseModel.replaceCode(ms, ME, 1234, 4) == -1, "below the cap: nothing replaced");
   ck(RadioRoseModel.replaceCode(ms, YOU, 1234, 3) == -1, "another player with one mark: nothing replaced");
   ck(RadioRoseModel.label(ms.get(4), "敌", "步兵", 0, 0).equals("15 敌 步兵 · 500m"), "row text: " + RadioRoseModel.label(ms.get(4), "敌", "步兵", 0, 0));
+  // ---------------- RW-2 on-screen marks and the "ta"
+  var mk = m(ME, 1234, 7, 1000, 0, 0);
+  ck(RadioMarkHudModel.visible(mk, 1234, 500) && !RadioMarkHudModel.visible(mk, 4321, 500) && !RadioMarkHudModel.visible(mk, 1234, 3500)
+     && !RadioMarkHudModel.visible(mk, 0, 10) && !RadioMarkHudModel.visible(mk, 1234, Double.NaN), "drawn: own net, within 3 km");
+  ck(RadioMarkHudModel.distanceText(20.44).equals("20.4m") && RadioMarkHudModel.distanceText(320.4).equals("320m")
+     && RadioMarkHudModel.distanceText(1234).equals("1.2km"), "distance text 20.4m / 320m / 1.2km");
+  ck(RadioMarkHudModel.focused(100, 100, 110, 92) && !RadioMarkHudModel.focused(100, 100, 130, 100), "near the crosshair: focused");
+  mk.ownerName = "张三";
+  ck(RadioMarkHudModel.focusText(mk, "敌", "步兵").equals("07 敌 步兵 · 张三"), "focus text: " + RadioMarkHudModel.focusText(mk, "敌", "步兵"));
+  Set<Long> cued = new HashSet<>();
+  ck(RadioMarkHudModel.cue(mk, ME, 1010, cued), "my fresh mark: ta");
+  ck(!RadioMarkHudModel.cue(mk, ME, 1011, cued), "same mark again: silent (once)");
+  ck(!RadioMarkHudModel.cue(m(YOU, 1234, 8, 1005, 0, 0), ME, 1010, cued), "someone else's mark: silent");
+  ck(!RadioMarkHudModel.cue(m(ME, 1234, 9, 100, 0, 0), ME, 1010, cued), "an old mark seen on join / reopen: silent");
+  ck(RadioMarkHudModel.cue(m(ME, 1234, 7, 2000, 0, 0), ME, 2001, cued), "code 07 reused later by a new mark: ta again");
   if (!FAIL.isEmpty()) { System.out.println("FAIL " + FAIL.size() + "/" + n); for (String f : FAIL) System.out.println("  - " + f); System.exit(1); }
   System.out.println("PASS radio_rose " + n + " assertions");
  }
@@ -69,7 +87,7 @@ def jdk():
 def sources(overrides=None):
     files = {k: RS[k] for k in ('net/minecraft/network/FriendlyByteBuf.java', 'org/jetbrains/annotations/Nullable.java',
                                 'net/minecraft/core/BlockPos.java', 'net/minecraft/world/phys/Vec3.java')}
-    for rel in ('client/RadioRoseModel.java', 'radionet/RadioMarkSnap.java'):
+    for rel in ('client/RadioRoseModel.java', 'client/RadioMarkHudModel.java', 'radionet/RadioMarkSnap.java'):
         files[P + rel] = (SRC / rel).read_text(encoding='utf-8')
     for k, v in (overrides or {}).items():
         files[P + k] = v
@@ -147,6 +165,16 @@ def contracts():
     edit = w[w.index('        } else if (layer == LAYER_EDIT) {'):w.index('        } else if (layer == 1) {')]
     for s in ('改为敌军', '改为友军', '改为中立', '改为未知', '"改类型…", KIND_EDIT_TYPE', '"移到准星处", KIND_EDIT_MOVE', '"删除", KIND_EDIT_DEL'):
         assert s in edit, 'edit layer: ' + s
+    hud = (SRC / 'client/RadioMarkHud.java').read_text(encoding='utf-8')
+    for s in ('if (event.getOverlay() != VanillaGuiOverlay.CROSSHAIR.type()) return;', 'mc.screen != null) return;',
+              'List<RadioMarkSnap> marks = RadioNetClient.liveMarks();', 'if (!RadioMarkHudModel.visible(m, iff, d)) continue;',
+              'int[] p = HudWorldProjector.projectOnScreen(mc, at, sw, sh);', 'if (p == null) continue;',
+              'RadioNatoSymbology.drawSymbol(g, font, p[0], p[1], m.affiliation, m.function, "", null, r);',
+              'RadioMarkHudModel.distanceText(d)', 'ta |= RadioMarkHudModel.cue(m, me, now, CUED);',
+              'SimpleSoundInstance.forUI(SoundEvents.STONE_BUTTON_CLICK_ON,', 'CUED.clear();'):
+        assert s in hud, 'mark HUD: ' + s
+    assert 'sendToServer' not in hud, 'the mark HUD only reads, never sends'
+    print('CONTRACT OK: on-screen marks (own net, on screen only, symbol + distance, focus text) and one ta per new own mark')
     print('CONTRACT OK: rose takes the mouse, tap = quick mark, release executes only mark/edit/ack, root ring, markAt + replace oldest, edits via patch/unmark')
 
 
@@ -162,4 +190,8 @@ if __name__ == '__main__':
     expect_fail('cursor unclamped', mutate('client/RadioRoseModel.java', 'if (cap > 0 && d > cap) {', 'if (false) {'), 'cap circle')
     expect_fail('replace newest', mutate('client/RadioRoseModel.java', 'return own.get(own.size() - 1).code;', 'return own.get(0).code;'), 'replace my oldest')
     expect_fail('others count as mine', mutate('client/RadioRoseModel.java', 'm.iff == iff && me.equals(m.owner) && m.code > 0', 'm.iff == iff && m.code > 0'), 'this net only')
+    expect_fail('ta for everyone', mutate('client/RadioMarkHudModel.java', 'if (m == null || me == null || !me.equals(m.owner) || cued == null) return false;',
+                                           'if (m == null || me == null || cued == null) return false;'), "someone else's mark: silent")
+    expect_fail('ta every tick', mutate('client/RadioMarkHudModel.java', 'if (!cued.add(key(m))) return false;', 'cued.add(key(m));'), 'silent (once)')
+    expect_fail('ta for old marks', mutate('client/RadioMarkHudModel.java', 'return Math.abs(now - m.createdTick) <= CUE_WINDOW;', 'return true;'), 'seen on join')
     print('ALL radio_rose checks done')
