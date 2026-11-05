@@ -108,6 +108,14 @@ E1 六机型无 nuke；E2 20 券、8 分钟、每人 1 架、每网 2 架；E3 �
 - 服务端与协议：沿用 radionet 既有 op 3 召唤 / 4 打击（标记代号）/ 5 解散 → `AirSupportOps.summon/strike/dismiss`，与地图菜单同一路径；协议仍 3，未加包字段。
 - 验证：`test_r6_wingman` 124 项 + 18 变异体 + 源码契约（队友机在场外支援种类里、四机型/打击/解散发 op 3/4/5、返回链、轮盘关闭、协议仍 3）；`test_r6_sim`、`test_radio_r1` 全过。javac：轮盘与新类只缺 MC/Forge 类型。编译/实机待验：对讲机长按右键 → 呼叫支援 → 场外支援 → 队友机 → 选机型，准星处上空出现；标记准星后 → 队友机打击… → 选标记。
 
+### R6-8 绿名：按 TAOV 自己的"玩家方 AI"写黑板（用户 11-05 截图：召唤出来是红色名字 ship.default.jh17）
+- 根因（TAOV 0.7.21 反编译源码，研究分支 `research/taov-controlcraft-ai-20261025` 的 `docs/ai/reference/decompiled/taov-0.7.21`）：头顶名牌颜色只看黑板 `allies` 是否含观看玩家的 TAOV 键 `TaovTeamUtils.getPlayerDataKey`（有记分板队用队名，否则 UUID），含则绿名绿血条，否则红名（`IslandWorker.tickBlackboardSync` → `ShipBlackboardSyncPacket` → `ShipBlackboardGuiObject`）。我们原来只写了 `team` 与 `isFriendly`，`allies` 为空，所以红名。名字显示原始键是因为 jh17 / noxes-jdam 没有 `ship.default.*` 语言条目。
+- 改法：照 TAOV `TaovAISpawningUtils.createAllyVehicle` 写：`team` = `allies` 含召唤者键（= `TaovFactionBridge.teamKey`）、`hired=true`、`isFriendly=true`；索敌类型仍 NORMAL（飞行/选敌是我们的驾驶员）。新纯类 `radionet/AirSupportIdentity`（`ok`/`withAlly`）；`AirSupportSpawn.keepInfo` 改为原地补字段（不再整块替换，免得把 TAOV 记的 `hpRemain` 清回满血），黑板没了才新建。自检靶机（`friendly=false`）不进 allies、不 hired，仍红名。
+- `hired=true` 在 TAOV 里的连带（逐处读过）：`AIPool.resetEnemy` 不删它；`getAIShipsAround*` 不把它算成玩家附近的敌机；被毁走 `TaovBattleUtils.updateDestruction` 的雇佣分支（只整理队伍船坞的已部署表，没有匹配就不动），不再记成"击毁敌机"（战斗统计、阵营好感、战斗进度）；它造成的伤害记为召唤者队伍的贡献（`ProjectileTracker`）；敌方 TAOV 舰船/舰炮 AI 与我们的敌方 AI（`AiMissileTargeting` NORMAL 只打雇佣 AI）会把它当目标——与玩家雇佣的 AI 一样会被敌人打。TAOV 指挥电台只列船坞 `deployedShipId` 里的船，不会列出队友机。
+- 语言：en/zh 补 `ship.default.jh17`（JH-17 攻击机）、`ship.default.noxes-jdam`（诺克斯JDAM轰炸机）、`ship.default.T72`（T-72 坦克，自检靶机）；FOX2、rseji-AGM 原已有。同名蓝图的敌方战役单位也一并显示中文名。
+- 同记分板队的玩家键相同 → 也看到绿名；同电台网但不同队的玩家看到红名（与 TAOV 雇佣 AI 一致）。
+- 验证：`test_r6_wingman` 129 项 + 20 变异体（新增"不查 allies"）+ 契约（黑板四项、原地补、自检靶机仍敌、四型 + T72 有中英名）；`test_r6_sim`、`test_radio_r1` 全过；读语言文件的 6 个旧测试中 `test_r6_naming`（RCWS 命名旧值）与 `test_fleet_catalog`（缺 deadlystrike 包）在改前 HEAD 同样失败、输出一致，其余 4 个通过。javac 只缺 MC/TAOV 类型。编译/实机待验：召唤后名字应为绿色"JH-17 攻击机"、血条绿色；自检靶机红名。
+
 ## 7 风险与未知
 - TAOV 可能改写黑板 team/isFriendly → 周期重写（战役已有先例）；生成耗时 ≥250 ms 时可能卡一帧（`CampaignSpawnPace` 预算）。
 - 虚空弹与 BOUNDARIES"武器以挂架为准"冲突 → E3 拍板。
