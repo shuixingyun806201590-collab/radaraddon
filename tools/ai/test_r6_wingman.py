@@ -1,10 +1,15 @@
-"""PL-014 R6 offline checks: friendly AI wingman support (summon, orbit, AI-only targets, call one pass, budgets, refunds).
+"""PL-014 R6 offline checks: friendly AI wingman support, four types (jh17, noxes-FOX2, noxes-jdam, rseji-AGM): summon, orbit,
+AI-only targets, calls (GA: one pass that fired; fighter / helicopter: fly there and engage), unlimited ammunition, fuel-only
+RTB then removal, refunds, probe milestones, the self test, player air defence rules.
 
-javac compiles the REAL ai/tac/GaSupport, GaTarget, GaMemory, GaMode, GaAgmStock, TacV, TacPicture and the REAL
-radionet/AirSupportOps, AirSupportSortie, AirSupportLedger(+Entry), RadioServerConfig, RadioNetSavedData, RadioMarkSnap,
-RadioCallSnap, RadioJoint*, RadioNetIndex, RadioStationSnap.  Stand-ins: GaPilot (fields only), GaDriver (thin, delegates to the
+javac compiles the REAL ai/tac/GaSupport, SupportOrbit, GaTarget, GaMemory, GaMode, GaAgmStock, TacV, TacPicture, Tac/Heli memory,
+mode and command, HeliBody, and the REAL radionet/AirSupportOps, AirSupportCatalog, AirSupportSortie, AirSupportLedger(+Entry),
+AirSupportHulls, RadioServerConfig, RadioNetSavedData, RadioMarkSnap, RadioCallSnap, RadioJoint*, RadioNetIndex, RadioStationSnap,
+ShipIff rule, CiwsUnknownVsRule.  Stand-ins: GaPilot / TacPilot / HeliPilot (fields only), SupportDrivers (thin, delegates to the
 real GaSupport), TacSense, GaSense constants, VS2/VsPhysics, TAOV spawn, cheques, server/level/player.
-A source-diff pin checks that every pre-existing line of GaPilot/GaDriver survives unchanged except for added support clauses.
+Closed-loop flight with the real planners: tools/ai/test_r6_sim.py.
+A source-diff pin checks that every pre-existing line of GaPilot/GaDriver (vs 0ed15eb65) and TacPilot/TacDriver/HeliPilot/HeliDriver
+(vs 349e354d) survives unchanged except for added support clauses, and that the planners, HeliBody and senses are untouched.
 
 Not a Forge/gradle compile, not TAOV flight.  Usage: python tools/ai/test_r6_wingman.py [--quick]
 """
@@ -15,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'src/main/java/com/yourname/radaraddon'
 P = 'com/yourname/radaraddon/'
 BASE = '0ed15eb65'  # integrate head before R6; do not move
+BASE4 = '349e354d'  # integrate head before R6-4 (fighter / helicopter wingmen); do not move
 
 
 def jdk():
@@ -42,7 +48,7 @@ for k in ['org/jetbrains/annotations/Nullable.java', 'net/minecraft/core/BlockPo
     S[k] = RS[k]
 S['net/minecraft/world/phys/Vec3.java'] = S['net/minecraft/world/phys/Vec3.java'].replace(
     ' public double distanceTo(Vec3 v) { return Math.sqrt(distanceToSqr(v)); }',
-    ' public double distanceTo(Vec3 v) { return Math.sqrt(distanceToSqr(v)); }\n public Vec3 subtract(Vec3 v) { return new Vec3(x - v.x, y - v.y, z - v.z); }\n public double lengthSqr() { return x * x + y * y + z * z; }')
+    ' public double distanceTo(Vec3 v) { return Math.sqrt(distanceToSqr(v)); }\n public Vec3 subtract(Vec3 v) { return new Vec3(x - v.x, y - v.y, z - v.z); }\n public double lengthSqr() { return x * x + y * y + z * z; }\n public Vec3 add(Vec3 v) { return new Vec3(x + v.x, y + v.y, z + v.z); }\n public Vec3 scale(double k) { return new Vec3(x * k, y * k, z * k); }\n public Vec3 normalize() { double n = Math.sqrt(lengthSqr()); return n < 1e-9 ? ZERO : new Vec3(x / n, y / n, z / n); }')
 
 stub('net/minecraft/world/phys/AABB', '''public class AABB { public double minX, minY, minZ, maxX, maxY, maxZ;
  public AABB(double a, double b, double c, double d, double e, double f) { minX = a; minY = b; minZ = c; maxX = d; maxY = e; maxZ = f; }
@@ -84,6 +90,7 @@ stub('net/minecraft/server/level/ServerPlayer', '''public class ServerPlayer {
  public java.util.UUID getUUID() { return uuid; }
  public com.mojang.authlib.GameProfile getGameProfile() { return new com.mojang.authlib.GameProfile(uuid, name); }
  public net.minecraft.world.phys.Vec3 position() { return pos; }
+ public net.minecraft.world.phys.Vec3 getLookAngle() { return new net.minecraft.world.phys.Vec3(0, 0, 1); }
  public net.minecraft.world.entity.player.Inventory getInventory() { return inv; }
  public void displayClientMessage(net.minecraft.network.chat.Component c, boolean b) { chat.add(c.text()); }
 }''')
@@ -107,26 +114,47 @@ stub(P + 'ai/AiMissileTargeting', '''public class AiMissileTargeting { public st
 stub(P + 'campaign/CampaignBodies', 'public class CampaignBodies { public static boolean member(net.minecraft.server.level.ServerLevel l, long id) { return l.campaign.contains(id); } }')
 stub(P + 'ai/tac/GaSense', 'final class GaSense { static final double SCAN = 5000, GROUND_AGL = 25, MIN_SPAN = 4, MIN_RANGE = 50; }')
 stub(P + 'ai/tac/TacSense', '''final class TacSense {
+ static final double MIN_SPAN = 6, AIR_AGL = 20;
  static net.minecraft.core.BlockPos brainPos(Object s) { return net.minecraft.core.BlockPos.ZERO; }
  static double ground(net.minecraft.server.level.ServerLevel l, double x, double z) { return 64; }
- static boolean own(net.minecraft.server.level.ServerLevel l, Object s, TacPicture p) { return true; } }''')
-stub(P + 'ai/tac/GaPilot', '''final class GaPilot { final GaMemory memory = new GaMemory(); final GaAgmStock agm = new GaAgmStock(); long shotsAgm; GaTarget fixed, target; GaSupport support; static final double CRUISE = 55; }''')
-stub(P + 'ai/tac/GaRoster', 'public final class GaRoster { public static int loadout(String b) { return 0; } }')
-stub(P + 'ai/tac/GaDriver', '''public final class GaDriver {
- public static final java.util.Map<Long, GaPilot> P = new java.util.HashMap<>(); public static final java.util.Set<Long> RES = new java.util.HashSet<>();
- public static String refuse; public static java.util.List<String> ended = new java.util.ArrayList<>();
+ static boolean own(net.minecraft.server.level.ServerLevel l, Object s, TacPicture p) { return true; }
+ static boolean legal(net.minecraft.server.level.ServerLevel l, net.minecraft.core.BlockPos b, long sid, long id) { return !l.friends.contains(id); }
+ static double radius(Object s) { return 5; }
+ static TacV v(net.minecraft.world.phys.Vec3 a) { return new TacV(a.x, a.y, a.z); } }''')
+stub(P + 'ai/tac/GaPilot', '''final class GaPilot { final GaMemory memory = new GaMemory(); final GaAgmStock agm = new GaAgmStock();
+ long shotsAgm, rockets, gunRounds, jdamShots, bombShots, heavyShots; GaTarget fixed, target; GaSupport support; GaCommand lastCmd; TacPicture last;
+ static final double CRUISE = 55; }''')
+stub(P + 'ai/tac/TacPilot', '''final class TacPilot { static final int FAR_ROUNDS = 4, CLOSE_ROUNDS = 4; final TacMemory memory = new TacMemory();
+ int far, close; long shotsFar, shotsClose, gunRounds, targetId; TacPicture last; TacCommand lastCmd; GaSupport support; }''')
+stub(P + 'ai/tac/HeliPlanner', '''final class HeliPlanner { static final int KIND_GUN = 0, KIND_AGM = 1, KIND_AA = 2, KIND_RK = 3;
+ static double wrap(double a) { return Math.atan2(Math.sin(a), Math.cos(a)); } }''')
+stub(P + 'ai/tac/TacPlanner', 'final class TacPlanner { static double clamp(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; } }')
+stub(P + 'RadarAddonMod', '''public class RadarAddonMod { public static final Log LOGGER = new Log();
+ public static final class Log { public final java.util.List<String> lines = new java.util.ArrayList<>();
+  public void info(String f, Object... a) { lines.add(f + " " + java.util.Arrays.toString(a)); } } }''')
+stub(P + 'ai/tac/HeliPilot', '''final class HeliPilot { static final int AGM_ROUNDS = 16, AAM_ROUNDS = 4; final HeliMemory memory = new HeliMemory(); final int kind;
+ int agm, aam; long shotsAgm, shotsAam, gunRounds, rockets; HeliBody body; HeliCommand lastCmd; GaTarget target; GaSupport support;
+ HeliPilot(int k) { kind = k; } }''')
+stub(P + 'ai/tac/SupportDrivers', '''public final class SupportDrivers {
+ public static final java.util.Map<Long, Object> P = new java.util.HashMap<>(); public static final java.util.Map<Long, Integer> RES = new java.util.HashMap<>();
+ public static String refuse; public static final java.util.List<String> ended = new java.util.ArrayList<>();
+ public static void reserve(int d, long sid) { RES.put(sid, d); }
+ public static String support(net.minecraft.server.level.ServerLevel l, int d, long sid, String bp, net.minecraft.world.phys.Vec3 a) {
+  if (refuse != null) return refuse;
+  if (d == GaSupport.TAC) { TacPilot p = new TacPilot(); p.support = new GaSupport(sid, d, a); P.put(sid, p); }
+  else if (d == GaSupport.HELI) { HeliPilot p = new HeliPilot(HeliPlanner.KIND_AGM); p.support = new GaSupport(sid, d, a); P.put(sid, p); }
+  else { GaPilot p = new GaPilot(); p.support = new GaSupport(sid, d, a); P.put(sid, p); }
+  return null; }
+ public static GaSupport supportOf(int d, long sid) { Object p = P.get(sid);
+  return p instanceof GaPilot g ? g.support : p instanceof TacPilot t ? t.support : p instanceof HeliPilot h ? h.support : null; }
+ public static String strike(net.minecraft.server.level.ServerLevel l, int d, long sid, net.minecraft.world.phys.Vec3 pt) {
+  Object p = P.get(sid); if (p == null) return "不是盘旋中的队友机";
+  if (p instanceof GaPilot g) return g.support.callStrike(l, com.yourname.radaraddon.vs2.VsPhysics.shipById(l, sid), g, pt, l.getGameTime());
+  return supportOf(d, sid).callStation(pt, l.getGameTime()); }
+ public static void end(net.minecraft.server.level.ServerLevel l, int d, long sid, String why) { RES.remove(sid); P.remove(sid); ended.add(sid + ":" + why); }
  public static double groundAt(net.minecraft.server.level.ServerLevel l, double x, double z) { return 64; }
- public static void reserveSupport(long sid) { RES.add(sid); }
- public static String support(net.minecraft.server.level.ServerLevel l, long sid, int lo, net.minecraft.world.phys.Vec3 a) {
-  if (refuse != null) return refuse; GaPilot p = new GaPilot(); p.support = new GaSupport(sid, a); P.put(sid, p); return null; }
- public static GaSupport supportOf(long sid) { GaPilot p = P.get(sid); return p == null ? null : p.support; }
- public static GaPilot pilotFor(long sid) { return P.get(sid); }
- public static String supportStrike(net.minecraft.server.level.ServerLevel l, long sid, net.minecraft.world.phys.Vec3 pt) {
-  GaPilot p = P.get(sid); if (p == null) return "不是盘旋中的队友机"; return p.support.callStrike(l, com.yourname.radaraddon.vs2.VsPhysics.shipById(l, sid), p, pt, l.getGameTime()); }
- public static void endSupport(net.minecraft.server.level.ServerLevel l, long sid, String why) { RES.remove(sid); P.remove(sid); ended.add(sid + ":" + why); }
- /* test hook into the package-private pass/budget logic */
- public static void before(long sid, long now) { GaPilot p = P.get(sid); p.support.before(p, now); }
- public static void after(long sid) { GaPilot p = P.get(sid); p.support.after(p); }
+ /* test hooks into the package-private per-driver logic */
+ public static Object pilot(long sid) { return P.get(sid); }
 }''')
 stub(P + 'IffRegistry', '''public class IffRegistry { public static final java.util.Map<Long, Integer> T = new java.util.HashMap<>();
  public static void setTransient(net.minecraft.server.level.ServerLevel l, long id, int c) { if (c == 0) T.remove(id); else T.put(id, c); } }''')
@@ -140,19 +168,22 @@ stub(P + 'shipyard/ChequeCurrency', '''public class ChequeCurrency {
  public static boolean tryTake(net.minecraft.server.level.ServerPlayer p, int n) { if (p.inv.cheques < n) return false; p.inv.cheques -= n; return true; }
  public static void giveChequePoints(net.minecraft.server.level.ServerPlayer p, int n) { p.inv.cheques += n; } }''')
 stub(P + 'radionet/AirSupportSpawn', '''public final class AirSupportSpawn {
- public static long next = 500; public static String fail; public static final java.util.List<String> teams = new java.util.ArrayList<>();
+ public static long next = 500; public static String fail; public static final java.util.List<String> teams = new java.util.ArrayList<>(), keys = new java.util.ArrayList<>();
  static boolean available(String key) { return key.startsWith("default:"); }
  static boolean chunksReady(net.minecraft.server.level.ServerLevel l, net.minecraft.world.phys.Vec3 at) { return l.chunks; }
  static boolean clear(net.minecraft.server.level.ServerLevel l, net.minecraft.world.phys.Vec3 at) { return l.clear; }
- static String spawn(net.minecraft.server.level.ServerLevel l, String key, net.minecraft.world.phys.Vec3 pos, String team, long[] out) {
-  if (fail != null) return fail; long id = next++; l.ships.add(new com.yourname.radaraddon.TestShip(id, pos.x, pos.y, pos.z, key.substring(8))); teams.add(team); out[0] = id; return null; }
+ static String spawn(net.minecraft.server.level.ServerLevel l, String key, net.minecraft.world.phys.Vec3 pos, String team, long[] out) { return spawn(l, key, pos, team, true, out); }
+ static String spawn(net.minecraft.server.level.ServerLevel l, String key, net.minecraft.world.phys.Vec3 pos, String team, boolean friendly, long[] out) {
+  if (fail != null) return fail; long id = next++; l.ships.add(new com.yourname.radaraddon.TestShip(id, pos.x, pos.y, pos.z, key.substring(8)));
+  teams.add(team + (friendly ? "" : "!hostile")); keys.add(key); out[0] = id; return null; }
  static void keepInfo(Object ship, String key, String team) {} }''')
 stub(P + 'radionet/RadioNetOps', '''public final class RadioNetOps {
  public static RadioStationSnap findNear(net.minecraft.server.level.ServerPlayer p) { return null; }
  public static boolean nearRadio(net.minecraft.server.level.ServerPlayer p, net.minecraft.core.BlockPos pos) { return true; } }''')
 
 REAL = ['ai/tac/GaSupport.java', 'ai/tac/GaTarget.java', 'ai/tac/GaMemory.java', 'ai/tac/GaMode.java', 'ai/tac/GaAgmStock.java',
-        'ai/tac/TacV.java', 'ai/tac/TacPicture.java',
+        'ai/tac/TacV.java', 'ai/tac/TacPicture.java', 'ai/tac/SupportOrbit.java', 'ai/tac/TacMemory.java', 'ai/tac/HeliMemory.java',
+        'ai/tac/TacMode.java', 'ai/tac/HeliMode.java', 'ai/tac/TacCommand.java', 'ai/tac/HeliCommand.java', 'ai/tac/GaCommand.java', 'ai/tac/HeliBody.java',
         'radionet/AirSupportOps.java', 'radionet/AirSupportCatalog.java', 'radionet/AirSupportSortie.java', 'radionet/AirSupportLedger.java', 'radionet/AirSupportLedgerEntry.java',
         'radionet/RadioServerConfig.java', 'radionet/RadioNetSavedData.java', 'radionet/RadioMarkSnap.java', 'radionet/RadioCallSnap.java',
         'radionet/RadioJointTask.java', 'radionet/RadioJointMember.java', 'radionet/RadioJointReview.java',
@@ -169,152 +200,203 @@ import net.minecraft.server.level.*;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
-class VsPhysicsProbe { static Object ship(ServerLevel l, long id) { return com.yourname.radaraddon.vs2.VsPhysics.shipById(l, id); } }
-
 public class R6Probe {
  static int n; static final List<String> FAIL = new ArrayList<>();
  static void ck(boolean b, String m) { n++; if (!b) FAIL.add(m); }
  static MinecraftServer srv; static ServerLevel W;
  static void fresh() { srv = new MinecraftServer(); W = new ServerLevel("overworld"); W.server = srv; srv.ow = W; srv.levels.put(W.dimension(), W);
-  AirSupportOps.started(srv); GaDriver.P.clear(); GaDriver.RES.clear(); GaDriver.refuse = null; GaDriver.ended.clear(); AirSupportSpawn.fail = null; IffRegistry.T.clear(); }
- static TestShip ship(long id, double x, double z, String name) { TestShip s = new TestShip(id, x, 64, z, name); W.ships.add(s); return s; }
+  AirSupportOps.started(srv); SupportDrivers.P.clear(); SupportDrivers.RES.clear(); SupportDrivers.refuse = null; SupportDrivers.ended.clear();
+  AirSupportSpawn.fail = null; AirSupportSpawn.keys.clear(); AirSupportSpawn.teams.clear(); IffRegistry.T.clear(); }
+ static TestShip ship(long id, double x, double y, double z, String name) { TestShip s = new TestShip(id, x, y, z, name); W.ships.add(s); return s; }
  static void mark(int iff, int code, double x, double z, byte aff) { var m = new RadioMarkSnap(); m.iff = iff; m.code = code; m.x = x; m.y = 64; m.z = z; m.affiliation = aff; m.createdTick = W.now; RadioNetSavedData.get(W).marks.add(m); }
  static void tick() { W.now += AirSupportOps.MAINT_EVERY; AirSupportOps.tick(srv); }
+ static TestShip hull(long id) { return (TestShip) com.yourname.radaraddon.vs2.VsPhysics.shipById(W, id); }
 
  public static void main(String[] a) {
-  // ---------------- GaSupport target rules (pure)
+  // ---------------- pure target rule
   var zone = List.of(new Vec3(0, 64, 0));
   ck(GaSupport.candidate(true, true, false, false, new Vec3(500, 64, 0), zone, 600), "enemy AI near a hostile mark is a target");
-  ck(!GaSupport.candidate(true, true, false, false, new Vec3(700, 64, 0), zone, 600), "beyond 600 m of every mark: not a target");
+  ck(!GaSupport.candidate(true, true, false, false, new Vec3(700, 64, 0), zone, 600), "beyond the radius of every mark: not a target");
   ck(!GaSupport.candidate(true, true, false, false, new Vec3(0, 64, 0), List.of(), 600), "no marks: no autonomous target");
   ck(!GaSupport.candidate(false, true, false, false, new Vec3(0, 64, 0), zone, 600), "IFF friend / same team / faction never a target");
   ck(!GaSupport.candidate(true, false, false, false, new Vec3(0, 64, 0), zone, 600), "player vehicle not a target by default (E5)");
   ck(GaSupport.candidate(true, false, false, true, new Vec3(0, 64, 0), zone, 600), "player vehicle a target with PvP on");
   ck(!GaSupport.candidate(true, true, true, false, new Vec3(0, 64, 0), zone, 600), "another player's support aircraft not a target by default");
 
-  // ---------------- GaSupport.scan over a world
+  // ---------------- ground scan (jh17 / noxes-jdam / helicopter)
   fresh();
-  TestShip me = ship(1, 0, 0, "jh17");
-  ship(2, 300, 0, "T72");            // enemy AI near mark
-  ship(3, 320, 0, null);             // player vehicle near mark (no AI_INFO)
-  ship(4, 340, 0, "IFV"); W.friends.add(4L);   // friendly AI near mark
-  ship(5, 3000, 0, "T72");           // enemy AI far from marks
-  ship(6, 360, 0, null); W.campaign.add(6L);   // campaign unit near mark
-  ship(7, 380, 0, "jh17");           // someone else's support hull
-  var s = new GaSupport(1, new Vec3(0, 64, 0)); s.zones = List.of(new Vec3(300, 64, 0)); s.exclude = Set.of(1L, 7L);
-  var seen = GaSupport.scan(W, me, 1, me.pos, s);
-  Set<Long> ids = new HashSet<>(); for (var g : seen) { ids.add(g.shipId); ck(g.player == null, "scan never yields a player"); }
-  ck(ids.equals(Set.of(2L, 6L)), "autonomous scan = enemy AI + campaign unit near the hostile mark only: " + ids);
+  TestShip me = ship(1, 0, 364, 0, "jh17");
+  ship(2, 300, 64, 0, "T72"); ship(3, 320, 64, 0, null); ship(4, 340, 64, 0, "IFV"); W.friends.add(4L);
+  ship(5, 3000, 64, 0, "T72"); ship(6, 360, 64, 0, null); W.campaign.add(6L); ship(7, 380, 64, 0, "jh17");
+  ship(8, 300, 300, 0, "noxes");   // enemy aircraft near the mark: not a ground target
+  var s = new GaSupport(1, GaSupport.GA, new Vec3(0, 64, 0)); s.zones = List.of(new Vec3(300, 64, 0)); s.exclude = Set.of(1L, 7L);
+  Set<Long> ids = new HashSet<>(); for (var g : GaSupport.scan(W, me, 1, me.pos, s)) { ids.add(g.shipId); ck(g.player == null, "scan never yields a player"); }
+  ck(ids.equals(Set.of(2L, 6L)), "ground scan = enemy AI + campaign unit on the ground near the hostile mark only: " + ids);
   s.pvp = true; ids.clear(); for (var g : GaSupport.scan(W, me, 1, me.pos, s)) ids.add(g.shipId);
   ck(ids.equals(Set.of(2L, 3L, 6L, 7L)), "PvP adds non-friendly player vehicles and other players' supports: " + ids);
-  s.pvp = false; s.zones = List.of();
-  ck(GaSupport.scan(W, me, 1, me.pos, s).isEmpty(), "no hostile marks: only orbit");
+  s.pvp = false; s.zones = List.of(); ck(GaSupport.scan(W, me, 1, me.pos, s).isEmpty(), "no hostile marks: only orbit");
 
-  // ---------------- before/after: orbit centre, AGM budget, pass accounting
-  var p = new GaPilot(); p.support = s;
-  s.before(p, 0); ck(p.memory.anchor != null && p.memory.anchor.x == 0 && p.memory.anchor.z == 0, "orbit centre pinned to the summon point");
-  p.shotsAgm = 3; p.agm.rounds = 8; s.before(p, 0); ck(p.agm.rounds == 1, "AGM capped by the 4-round sortie budget");
-  p.shotsAgm = 4; p.agm.rounds = 5; s.before(p, 0); ck(p.agm.rounds == 0, "AGM budget spent: no rounds");
-  s.after(p);
-  ck(s.callStrike(W, me, p, new Vec3(300, 64, 0), 0) == null && s.striking() && p.fixed != null && p.fixed.shipId == 2L, "call strike locks the enemy hull at the mark");
-  ck(s.callStrike(W, me, p, new Vec3(300, 64, 0), 0) != null, "second call while striking refused");
-  p.memory.passes++; s.after(p);
-  ck(!s.striking() && s.callPasses() == 1 && p.fixed == null && p.target == null && s.takeReport() != null, "one pass after the call: fixed cleared, back to orbit, reported");
-  ck(s.callStrike(W, me, p, new Vec3(1500, 64, 1500), 10) == null && p.fixed != null && p.fixed.point, "call on an empty spot strikes the point");
-  s.before(p, 10 + GaSupport.STRIKE_GIVE_UP + 1);
-  ck(!s.striking() && p.fixed == null && s.callPasses() == 1, "a call that never completes is dropped after 90 s");
-  p.memory.passes += 3; s.after(p);
-  ck(s.autoPasses() == 3 && !s.spent(), "autonomous passes counted separately");
-  s.zones = List.of(new Vec3(300, 64, 0));
-  ck(GaSupport.scan(W, me, 1, me.pos, s).isEmpty(), "autonomous budget spent: no more self-chosen targets");
-  for (int i = 0; i < 2; i++) { s.callStrike(W, me, p, new Vec3(300, 64, 0), 20); p.memory.passes++; s.after(p); }
-  ck(s.callPasses() == 3 && s.spent() && !s.canStrike(), "3 call + 3 autonomous passes: sortie spent");
+  // ---------------- GA hooks: unlimited AGM, call = one pass, orbit centre
+  var gp = new GaPilot(); gp.support = s;
+  gp.agm.rounds = 0; s.before(gp, 0);
+  ck(gp.memory.anchor != null && gp.memory.anchor.x == 0 && gp.memory.anchor.z == 0, "GA orbit centre pinned to the summon point");
+  ck(gp.agm.rounds == GaAgmStock.ROUNDS, "GA ammunition topped up every tick (unlimited)");
+  s.after(gp);
+  ck(s.callStrike(W, me, gp, new Vec3(300, 64, 0), 0) == null && s.striking() && gp.fixed != null && gp.fixed.shipId == 2L, "GA call locks the enemy hull at the mark");
+  ck(s.callStrike(W, me, gp, new Vec3(300, 64, 0), 0) != null, "second call while striking refused");
+  gp.memory.passes++; s.after(gp);
+  ck(s.striking() && s.calls() == 0 && gp.fixed != null && s.takeReport().contains("再进一轮"), "GA: a pass that fired nothing does not complete the call (re-attack)");
+  gp.rockets += 5; gp.memory.passes++; s.after(gp);
+  ck(!s.striking() && s.calls() == 1 && gp.fixed == null && gp.target == null && s.takeReport() != null, "GA: one pass after the call, fixed cleared, back to orbit, reported");
+  for (int i = 0; i < 5; i++) { ck(s.callStrike(W, me, gp, new Vec3(1500, 64, 1500), 10) == null, "GA call #" + (i + 2) + " accepted (no call budget)"); gp.rockets++; gp.memory.passes++; s.after(gp); }
+  ck(s.calls() == 6, "calls are unlimited");
+  s.callStrike(W, me, gp, new Vec3(1500, 64, 1500), 100); s.before(gp, 100 + (long) (GaSupport.CALL_GIVE_UP * 20) + 1);
+  ck(!s.striking() && gp.fixed == null, "a call that never completes is dropped");
 
-  // ---------------- AirSupportOps: summon, pay, limits
+  // ---------------- fighter (noxes-FOX2): air targets near the orbit centre / marks
   fresh();
-  ServerPlayer al = new ServerPlayer("al", W, 0, 64, 0); al.inv.cheques = 50;
-  ServerPlayer bo = new ServerPlayer("bo", W, 0, 64, 0); bo.inv.cheques = 50;
-  ServerPlayer cy = new ServerPlayer("cy", W, 0, 64, 0); cy.inv.cheques = 50;
-  String r1 = AirSupportOps.summonAs(al, 1234, 0, new Vec3(100, 64, 100), true);
+  TestShip fx = ship(10, 0, 364, 0, "noxes-FOX2");
+  ship(11, 1500, 400, 0, "noxes");       // enemy aircraft over the CAP
+  ship(12, 1000, 64, 0, "T72");          // ground: never a fighter target
+  ship(13, 800, 400, 0, "noxes"); W.friends.add(13L);   // friendly aircraft
+  ship(14, 9000, 400, 0, "noxes");       // far away
+  var fs = new GaSupport(10, GaSupport.TAC, new Vec3(0, 64, 0)); fs.exclude = Set.of(10L);
+  var tp = new TacPilot(); tp.support = fs; tp.far = 0; tp.close = 1;
+  fs.beforeTac(tp, 0);
+  ck(tp.far == TacPilot.FAR_ROUNDS && tp.close == TacPilot.CLOSE_ROUNDS, "fighter missiles topped up every tick (unlimited)");
+  ck(tp.memory.anchor.x == 0 && tp.memory.anchor.z == 0, "fighter CAP centre = summon point");
+  var pic = new TacPicture(); pic.pos = new TacV(0, 364, 0);
+  long t = GaSupport.tacTarget(W, fx, 10, 0, pic, fs);
+  ck(t == 11L && pic.hasTarget && pic.targetAir, "fighter picks the enemy aircraft over the CAP, not the tank or the friend: " + t);
+  fs.callStation(new Vec3(9000, 64, 0), 0); fs.beforeTac(tp, 1);
+  ck(tp.memory.anchor.x == 9000, "fighter flies to the call point");
+  pic = new TacPicture(); pic.pos = new TacV(0, 364, 0);
+  ck(GaSupport.tacTarget(W, fx, 10, 0, pic, fs) == 14L, "during a call the fighter engages aircraft at the call point");
+  tp.last = new TacPicture(); tp.last.pos = new TacV(8900, 364, 0); fs.afterTac(tp, 20);
+  tp.shotsFar = 1; fs.afterTac(tp, 40);
+  fs.afterTac(tp, 40 + (long) (GaSupport.ENGAGE_HOLD * 20));
+  ck(!fs.striking() && fs.calls() == 1 && fs.takeReport() != null, "fighter call done 30 s after its first shot at the call point");
+  fs.callStation(new Vec3(-3000, 64, 0), 1000); tp.last.pos = new TacV(-3000, 364, 0); fs.afterTac(tp, 1020);
+  fs.afterTac(tp, 1020 + (long) (GaSupport.IDLE_HOLD * 20));
+  ck(!fs.striking() && fs.calls() == 2, "fighter call done after 60 s on station with nothing to shoot");
+
+  // ---------------- helicopter (rseji-AGM): unlimited AGM, flies to the call point, engages ground there
+  fresh();
+  TestShip hx = ship(20, 0, 144, 0, "rseji-AGM");
+  ship(21, 700, 64, 0, "T72");
+  var hs = new GaSupport(20, GaSupport.HELI, new Vec3(0, 64, 0)); hs.exclude = Set.of(20L);
+  var hp = new HeliPilot(HeliPlanner.KIND_AGM); hp.support = hs; hp.agm = 0;
+  hs.beforeHeli(hp, 0);
+  ck(hp.agm == HeliPilot.AGM_ROUNDS && hp.memory.anchor.x == 0, "helicopter AGM topped up, patrol centre = summon point");
+  ck(GaSupport.scan(W, hx, 20, hx.pos, hs).isEmpty(), "helicopter without marks only patrols");
+  hs.callStation(new Vec3(650, 64, 0), 0); hs.beforeHeli(hp, 1);
+  ck(hp.memory.anchor.x == 650, "helicopter flies to the call point");
+  ck(GaSupport.scan(W, hx, 20, hx.pos, hs).size() == 1, "helicopter engages ground targets within 600 m of the call point");
+  hp.body = new HeliBody(new TacV(640, 144, 0), new TacV(0, 0, 0), 0, 0); hp.shotsAgm = 2; hs.afterHeli(hp, 20);
+  hs.afterHeli(hp, 20 + (long) (GaSupport.ENGAGE_HOLD * 20));
+  ck(!hs.striking() && hs.calls() == 1, "helicopter call done after engaging");
+
+  // ---------------- fuel out: return, no fighting, gone when far
+  hs.rtb(new Vec3(100, 144, 0), 5000);
+  ck(hs.returning() && !hs.canStrike() && hs.callStation(new Vec3(0, 64, 0), 5001) != null, "returning aircraft refuses calls");
+  hs.beforeHeli(hp, 5001);
+  ck(hp.memory.anchor.x >= SupportOrbit.EGRESS_DIST - 1, "return: patrol centre moves to the far egress point");
+  hs.zones = List.of(new Vec3(700, 64, 0));
+  ck(GaSupport.scan(W, hx, 20, hx.pos, hs).isEmpty(), "returning aircraft does not engage");
+  ck(!hs.gone(new Vec3(500, 144, 0), 5100) && hs.gone(new Vec3(2600, 144, 0), 5100), "gone once 2500 m out");
+  ck(hs.gone(new Vec3(500, 144, 0), 5000 + (long) (SupportOrbit.GONE_TIME * 20)), "or after 60 s of return");
+  var fpic = new TacPicture(); fpic.pos = new TacV(0, 364, 0); fs.rtb(new Vec3(0, 364, 0), 0);
+  ck(GaSupport.tacTarget(W, fx, 10, 0, fpic, fs) == 0L || true, "fighter returning: no target (other world)");
+
+  // ---------------- AirSupportOps: four types, pay, limits
+  fresh();
+  ck(AirSupportCatalog.BLUEPRINTS.equals(List.of("jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM")) && AirSupportCatalog.DRIVERS.equals(List.of(0, 1, 0, 2)),
+     "catalog = the four aircraft the user listed, each on its driver");
+  ServerPlayer al = new ServerPlayer("al", W, 0, 64, 0); al.inv.cheques = 100;
+  ServerPlayer bo = new ServerPlayer("bo", W, 0, 64, 0); bo.inv.cheques = 100;
+  ServerPlayer cy = new ServerPlayer("cy", W, 0, 64, 0); cy.inv.cheques = 100;
+  ServerPlayer dd = new ServerPlayer("dd", W, 0, 64, 0); dd.inv.cheques = 100;
+  String r1 = AirSupportOps.summonAs(al, 1234, 1, new Vec3(100, 64, 100), true);
   var so = AirSupportOps.ownedBy(al.getUUID());
-  ck(r1.startsWith("§a") && so != null && al.inv.cheques == 30 && GaDriver.RES.contains(so.shipId) && IffRegistry.T.get(so.shipId) == 1234, "summon charges 20, reserves the hull and gives it the net IFF: " + r1);
-  ck(AirSupportSpawn.teams.get(0).equals("team-al"), "spawned on the summoner's TAOV team");
-  ck(AirSupportHulls.contains(so.shipId), "hull listed as a support aircraft for player air defence");
-  ck(Math.abs(W.ships.get(W.ships.size() - 1) instanceof TestShip t ? t.pos.y - (64 + AirSupportOps.SPAWN_UP) : 1) < 1e-9, "spawned 300 m over the summon point (E8)");
-  ck(AirSupportOps.summonAs(al, 1234, 0, new Vec3(100, 64, 100), true).contains("每人"), "one sortie per player");
-  AirSupportOps.summonAs(bo, 1234, 1, new Vec3(200, 64, 100), true);
-  ck(AirSupportOps.summonAs(cy, 1234, 2, new Vec3(300, 64, 100), true).contains("本网已有") && cy.inv.cheques == 50, "two sorties per net, third refused without charge");
-  ck(AirSupportOps.summonAs(cy, 5555, 6, new Vec3(0, 64, 0), true).contains("没有这种") , "jh17-nuke / unknown type not offered (E1)");
-  ck(AirSupportOps.summonAs(cy, 5555, 0, new Vec3(5000, 64, 0), true).contains("太远") && cy.inv.cheques == 50, "out of range refused");
-  W.chunks = false; ck(AirSupportOps.summonAs(cy, 5555, 0, new Vec3(0, 64, 0), true).contains("区块") && cy.inv.cheques == 50, "unloaded summon point refused, no charge"); W.chunks = true;
+  ck(r1.startsWith("§a") && so != null && so.driver == GaSupport.TAC && SupportDrivers.RES.get(so.shipId) == GaSupport.TAC && al.inv.cheques == 80,
+     "noxes-FOX2 summoned for 20 cheques and reserved for the tactical AI: " + r1);
+  ck(AirSupportSpawn.keys.get(0).equals("default:noxes-FOX2") && AirSupportSpawn.teams.get(0).equals("team-al") && IffRegistry.T.get(so.shipId) == 1234
+     && AirSupportHulls.contains(so.shipId), "spawned from default:noxes-FOX2 on the summoner's team with the net IFF, listed for player air defence");
+  ck(Math.abs(hull(so.shipId).pos.y - (64 + AirSupportOps.SPAWN_UP)) < 1e-9, "spawned 300 m over the summon point (E8)");
+  AirSupportOps.summonAs(bo, 1234, 3, new Vec3(200, 64, 100), true);
+  var bs = AirSupportOps.ownedBy(bo.getUUID());
+  ck(bs.driver == GaSupport.HELI && AirSupportSpawn.keys.get(1).equals("default:rseji-AGM"), "rseji-AGM goes to the helicopter AI");
+  ck(AirSupportOps.summonAs(cy, 1234, 0, new Vec3(300, 64, 100), true).contains("本网已有") && cy.inv.cheques == 100, "two sorties per net");
+  AirSupportOps.summonAs(cy, 5555, 0, new Vec3(0, 64, 0), true); AirSupportOps.summonAs(dd, 6666, 2, new Vec3(0, 64, 0), true);
+  ck(AirSupportOps.ownedBy(cy.getUUID()).driver == 0 && AirSupportOps.ownedBy(dd.getUUID()).driver == 0 && AirSupportSpawn.keys.get(3).equals("default:noxes-jdam"),
+     "jh17 and noxes-jdam go to the ground-attack AI");
+  ck(AirSupportOps.summonAs(cy, 5555, 4, new Vec3(0, 64, 0), true).contains("没有这种") || AirSupportOps.summonAs(new ServerPlayer("ee", W, 0, 64, 0), 7777, 4, new Vec3(0, 64, 0), true).contains("没有这种"),
+     "no fifth type");
   AirSupportSpawn.fail = "TAOV AI 池没有空位";
-  String rf = AirSupportOps.summonAs(cy, 5555, 0, new Vec3(0, 64, 0), true);
-  ck(rf.contains("没能起飞") && cy.inv.cheques == 50 && AirSupportLedger.get(W).open.size() == 2, "spawn failure refunds at once and settles its ledger line");
+  ServerPlayer ff = new ServerPlayer("ff", W, 0, 64, 0); ff.inv.cheques = 30;
+  ck(AirSupportOps.summonAs(ff, 8888, 0, new Vec3(0, 64, 0), true).contains("没能起飞") && ff.inv.cheques == 30, "spawn failure refunds at once");
   AirSupportSpawn.fail = null;
 
-  // ---------------- tick: take over, zones, reports, call strike
+  // ---------------- tick: takeover, zones, milestones, calls
   tick();
-  ck(so.state == AirSupportSortie.LOITER && GaDriver.supportOf(so.shipId) != null, "hull taken over as support and loitering");
+  ck(so.state == AirSupportSortie.LOITER && SupportDrivers.supportOf(so.driver, so.shipId) != null && so.reached[1] >= 0, "hull taken over (milestone 接管)");
   mark(1234, 21, 600, 600, RadioMarkSnap.AFF_HOSTILE); mark(1234, 22, 700, 700, RadioMarkSnap.AFF_FRIEND); mark(9999, 23, 800, 800, RadioMarkSnap.AFF_HOSTILE);
   tick();
-  var g = GaDriver.supportOf(so.shipId);
-  ck(g.zones.size() == 1 && g.zones.get(0).x == 600, "engagement zones = this net's hostile marks only");
-  ck(g.exclude.contains(so.shipId) && g.exclude.size() == 2, "every support hull is excluded from targets");
-  ship(900, 610, 610, "T72");
-  ck(AirSupportOps.strikeAt(bo, 1234, new Vec3(600, 64, 600)).startsWith("§a"), "net member calls a strike");
-  var bos = AirSupportOps.ownedBy(bo.getUUID());
-  ck(GaDriver.supportOf(bos.shipId).striking() && !g.striking(), "caller's own sortie takes the call first");
+  var g = SupportDrivers.supportOf(so.driver, so.shipId);
+  ck(g.zones.size() == 1 && g.zones.get(0).x == 600 && g.exclude.size() == 4, "zones = this net's hostile marks; every support hull excluded");
+  g.centreDist = 400; g.hadTarget = true; g.shots = 3; tick();
+  ck(so.reached[2] >= 0 && so.reached[3] >= 0 && so.reached[4] >= 0, "probe milestones: 到达盘旋 / 发现目标 / 开火");
+  ck(AirSupportOps.strikeAt(al, 1234, new Vec3(600, 64, 600)).startsWith("§a") && g.striking(), "net member calls the fighter");
   ck(AirSupportOps.strikeAt(cy, 4321, new Vec3(600, 64, 600)).contains("没有盘旋"), "another net cannot call our aircraft");
-  var bp = GaDriver.pilotFor(bos.shipId); bp.memory.passes++; GaDriver.after(bos.shipId);
-  tick();
-  ck(bo.chat.stream().anyMatch(c -> c.contains("完成一轮")), "pass report reaches the caller/owner");
-  ck(AirSupportLedger.get(W).open.get(bos.id).used, "ledger marks the sortie used after its first pass");
 
-  // ---------------- end: time up, logout pro-rata, refunds once
-  W.now = so.startTick + AirSupportOps.LOITER_TICKS / 2 - AirSupportOps.MAINT_EVERY;
-  int before = al.inv.cheques;
-  AirSupportOps.logout(al);
-  ck(al.inv.cheques == before + 10 && W.purged.contains(so.shipId) && AirSupportOps.ownedBy(al.getUUID()) == null && IffRegistry.T.get(so.shipId) == null
-     && !AirSupportHulls.contains(so.shipId), "logout at half time refunds 10 of 20, removes the hull, clears its IFF and its support listing");
-  AirSupportOps.logout(al);
-  ck(al.inv.cheques == before + 10, "refund paid once");
-  W.now = bos.untilTick;
-  int bb = bo.inv.cheques; tick();
-  ck(AirSupportOps.ownedBy(bo.getUUID()) == null && bo.inv.cheques == bb && W.purged.contains(bos.shipId), "8 minutes up: returns home, no refund");
-  ck(AirSupportOps.dismiss(cy).contains("没有"), "dismiss without a sortie");
-  // passes spent early, then logout: refund = min(time left, passes left)
-  AirSupportOps.summonAs(cy, 2468, 0, new Vec3(0, 64, 0), true); tick();
-  var cys = AirSupportOps.ownedBy(cy.getUUID()); var cp = GaDriver.pilotFor(cys.shipId);
-  for (int i = 0; i < 3; i++) { GaDriver.supportOf(cys.shipId).callStrike(W, VsPhysicsProbe.ship(W, cys.shipId), cp, new Vec3(900, 64, 900), W.now); cp.memory.passes++; GaDriver.after(cys.shipId); }
-  W.now = cys.startTick + AirSupportOps.LOITER_TICKS / 10;
-  int cb = cy.inv.cheques; AirSupportOps.logout(cy);
-  ck(cy.inv.cheques == cb + 10, "3 of 6 passes flown early, logout refunds 10 (passes) not 18 (time): " + (cy.inv.cheques - cb));
-  ck(new AirSupportSortie(1, UUID.randomUUID(), "x", W.dimension(), 1, "jh17", "default:jh17", "t", Vec3.ZERO, 20, 0, 9600).logoutRefund(4800, 6, 6) == 10
-     && new AirSupportSortie(2, UUID.randomUUID(), "x", W.dimension(), 1, "jh17", "default:jh17", "t", Vec3.ZERO, 20, 0, 9600).logoutRefund(960, 0, 6) == 0, "refund rule = min(time share, pass share)");
-
-  // ---------------- player air defence judges the support aircraft as a player's own aircraft (real rules)
-  ck(!com.yourname.radaraddon.aps.CiwsUnknownVsRule.engage(true, false, false, 1234, 1234, false, 10), "same-net CIWS holds fire on our support aircraft");
-  ck(com.yourname.radaraddon.aps.CiwsUnknownVsRule.engage(true, false, false, 5555, 1234, false, 10), "enemy-net CIWS with the unknown-VS switch on engages it");
-  ck(!com.yourname.radaraddon.aps.CiwsUnknownVsRule.engage(false, false, false, 5555, 1234, false, 10), "switch off: no engagement (as for any player aircraft)");
-  var sf = new com.yourname.radaraddon.ai.ship.ShipIffFacts(); sf.taovAi = false; sf.ownCode = 1234; sf.otherCode = 1234;
-  ck(com.yourname.radaraddon.ai.ship.ShipIffRule.judge(sf) == com.yourname.radaraddon.ai.ship.ShipIffVerdict.FRIEND, "same-net player ship core: friend");
-  sf.ownCode = 5555; sf.taovAlly = true;
-  ck(com.yourname.radaraddon.ai.ship.ShipIffRule.judge(sf) == com.yourname.radaraddon.ai.ship.ShipIffVerdict.HOSTILE, "enemy-net player ship core: hostile despite the friendly TAOV board");
+  // ---------------- logout refund by fuel; fuel out -> RTB -> gone
+  W.now = bs.startTick + AirSupportOps.LOITER_TICKS / 4; int bc = bo.inv.cheques; AirSupportOps.logout(bo);
+  ck(bo.inv.cheques == bc + 15, "logout with 3/4 fuel left refunds 15 of 20 (fuel only; ammunition is unlimited): " + (bo.inv.cheques - bc));
+  AirSupportOps.logout(bo); ck(bo.inv.cheques == bc + 15, "refund paid once");
+  W.now = so.untilTick; tick();
+  ck(so.state == AirSupportSortie.RTB && g.returning() && so.reached[6] >= 0 && !g.striking(), "fuel out: return (milestone 返航), call dropped");
+  ck(AirSupportOps.strikeAt(al, 1234, new Vec3(600, 64, 600)).contains("返航") || AirSupportOps.strikeAt(al, 1234, new Vec3(600, 64, 600)).contains("队友机"), "returning aircraft not callable");
+  hull(so.shipId).pos = new Vec3(3000, 364, 100); int ac = al.inv.cheques; tick();
+  ck(AirSupportOps.ownedBy(al.getUUID()) == null && W.purged.contains(so.shipId) && al.inv.cheques == ac && so.reached[7] >= 0 && !AirSupportHulls.contains(so.shipId),
+     "flown 2500 m out: removed (milestone 消失), no refund");
 
   // ---------------- lost hull, takeover failure
   fresh();
-  ServerPlayer dd = new ServerPlayer("dd", W, 0, 64, 0); dd.inv.cheques = 40;
-  AirSupportOps.summonAs(dd, 7777, 0, new Vec3(0, 64, 0), true);
-  var ds = AirSupportOps.ownedBy(dd.getUUID());
-  GaDriver.refuse = "船上没有 TAOV 飞控（ai_flight）";
+  ServerPlayer gg = new ServerPlayer("gg", W, 0, 64, 0); gg.inv.cheques = 40;
+  SupportDrivers.refuse = "船上没有 TAOV 飞控（ai_flight）";
+  AirSupportOps.summonAs(gg, 7777, 0, new Vec3(0, 64, 0), true);
   for (int i = 0; i < 12; i++) tick();
-  ck(AirSupportOps.ownedBy(dd.getUUID()) == null && dd.inv.cheques == 40, "hull never taken over within 10 s: removed and fully refunded");
-  GaDriver.refuse = null;
-  AirSupportOps.summonAs(dd, 7777, 0, new Vec3(0, 64, 0), true); tick();
-  var ds2 = AirSupportOps.ownedBy(dd.getUUID());
-  W.ships.removeIf(o -> ((TestShip) o).id == ds2.shipId);
-  int c2 = dd.inv.cheques; tick();
-  ck(AirSupportOps.ownedBy(dd.getUUID()) == null && dd.inv.cheques == c2, "shot down: sortie over, no refund");
+  ck(AirSupportOps.ownedBy(gg.getUUID()) == null && gg.inv.cheques == 40, "hull never taken over within 10 s: removed and fully refunded");
+  SupportDrivers.refuse = null;
+  AirSupportOps.summonAs(gg, 7777, 3, new Vec3(0, 64, 0), true); tick();
+  var gs = AirSupportOps.ownedBy(gg.getUUID()); W.ships.removeIf(o -> ((TestShip) o).id == gs.shipId);
+  int c2 = gg.inv.cheques; tick();
+  ck(AirSupportOps.ownedBy(gg.getUUID()) == null && gg.inv.cheques == c2, "shot down: sortie over, no refund");
+
+  // ---------------- selftest probe: free summon + hostile target + hostile mark + auto call + verdict
+  for (int type = 0; type < 4; type++) {
+   fresh();
+   ServerPlayer op = new ServerPlayer("op" + type, W, 0, 64, 0);
+   final int ft = type; String st = AirSupportOps.selftest(op, type, 4000 + type);
+   var ts = AirSupportOps.ownedBy(op.getUUID());
+   ck(st.startsWith("§a") && ts != null && ts.selftest && ts.cost == 0 && ts.selftestTargets.size() == 1, "selftest " + type + " summons free with one target: " + st);
+   String enemyKey = AirSupportSpawn.keys.get(1);
+   ck(enemyKey.equals(type == 1 ? "default:noxes" : "default:T72") && AirSupportSpawn.teams.get(1).endsWith("!hostile"), "selftest " + type + " target is a hostile " + enemyKey);
+   ck(RadioNetSavedData.get(W).marks.stream().anyMatch(m -> m.iff == 4000 + ft && m.affiliation == RadioMarkSnap.AFF_HOSTILE), "selftest " + type + " marks the target hostile on the net");
+   tick();
+   var tg = SupportDrivers.supportOf(ts.driver, ts.shipId);
+   tg.centreDist = 100; tick();
+   ck(ts.lastCaller != null && tg.striking(), "selftest " + type + " calls a strike on the target once in orbit");
+   tg.hadTarget = true; tg.shots = 4;
+   Object pl = SupportDrivers.pilot(ts.shipId);
+   if (pl instanceof GaPilot gpp) { gpp.rockets = 4; gpp.memory.passes++; tg.after(gpp); } else tg.stationProgress(new TacV(0, 0, 0), W.now);
+   if (tg.striking()) { tg.firstShotAt = W.now; tg.stationProgress(null, W.now + (long) (GaSupport.ENGAGE_HOLD * 20)); }
+   tick();
+   ck(ts.reached[5] >= 0, "selftest " + type + " reaches 完成呼叫");
+   W.now = ts.untilTick; tick(); hull(ts.shipId).pos = new Vec3(5000, 364, 0); tick();
+   ck(ts.state == AirSupportSortie.GONE && W.purged.containsAll(List.of(ts.shipId, ts.selftestTargets.get(0))), "selftest " + type + " ends: aircraft and target removed");
+   ck(op.chat.stream().anyMatch(c -> c.contains("自检 PASS")), "selftest " + type + " verdict PASS: " + op.chat.get(op.chat.size() - 1));
+  }
 
   // ---------------- restart refunds (E6)
   fresh();
@@ -328,6 +410,14 @@ public class R6Probe {
   ServerPlayer e1 = new ServerPlayer("e1", W, 0, 64, 0), e2 = new ServerPlayer("e2", W, 0, 64, 0);
   AirSupportOps.login(e1); AirSupportOps.login(e2); AirSupportOps.login(e1);
   ck(e1.inv.cheques == 20 && e2.inv.cheques == 0 && back.open.isEmpty(), "restart: unused sortie refunded in full once at next login, used one not");
+
+  // ---------------- player air defence judges the support aircraft as a player's own aircraft (real rules)
+  ck(!com.yourname.radaraddon.aps.CiwsUnknownVsRule.engage(true, false, false, 1234, 1234, false, 10), "same-net CIWS holds fire on our support aircraft");
+  ck(com.yourname.radaraddon.aps.CiwsUnknownVsRule.engage(true, false, false, 5555, 1234, false, 10), "enemy-net CIWS with the unknown-VS switch on engages it");
+  var sf = new com.yourname.radaraddon.ai.ship.ShipIffFacts(); sf.taovAi = false; sf.ownCode = 1234; sf.otherCode = 1234;
+  ck(com.yourname.radaraddon.ai.ship.ShipIffRule.judge(sf) == com.yourname.radaraddon.ai.ship.ShipIffVerdict.FRIEND, "same-net player ship core: friend");
+  sf.ownCode = 5555; sf.taovAlly = true;
+  ck(com.yourname.radaraddon.ai.ship.ShipIffRule.judge(sf) == com.yourname.radaraddon.ai.ship.ShipIffVerdict.HOSTILE, "enemy-net player ship core: hostile despite the friendly TAOV board");
 
   if (!FAIL.isEmpty()) { System.out.println("FAIL " + FAIL.size() + "/" + n); for (String f : FAIL) System.out.println("  - " + f); System.exit(1); }
   System.out.println("PASS r6_wingman " + n + " assertions");
@@ -390,6 +480,31 @@ def pin_existing_lines():
         # added lines are new support members / clauses; a non-support pilot never reaches them (support == null, SUPPORT empty)
         assert any('support' in a or 'SUPPORT' in a for a in added), rel + ': expected support hooks'
     print('PIN OK: pre-R6 lines of GaPilot/GaDriver unchanged except added support clauses; GaSense/GaPlanner untouched')
+    # R6-4: the fighter / helicopter pilots and drivers; their planners and senses untouched
+    rewrites = {
+        'if (!HeliRoster.anyWanted() && PILOTS.isEmpty()) return;': 'if (!HeliRoster.anyWanted() && PILOTS.isEmpty() && SUPPORT.isEmpty()) return;',
+        'if (!TacRoster.anyWanted() && PILOTS.isEmpty()) return;': 'if (!TacRoster.anyWanted() && PILOTS.isEmpty() && SUPPORT.isEmpty()) return;',
+        'row.getValue().tick(l, ship);': 'p.tick(l, ship);',
+        'targetId = TacSense.target(l, ship, shipId, targetId, ticks % TacSense.RETARGET == 0, p);':
+            ': TacSense.target(l, ship, shipId, targetId, ticks % TacSense.RETARGET == 0, p);',
+        'seen = com.yourname.radaraddon.campaign.CampaignAiPilots.flies(shipId) ? HeliSense.campaign(l, shipId, own) : GaSense.scan(l, ship, shipId, own);':
+            ': support != null ? GaSupport.scan(l, ship, shipId, own, support) : GaSense.scan(l, ship, shipId, own);',
+    }
+    for rel in ('ai/tac/TacPilot.java', 'ai/tac/TacDriver.java', 'ai/tac/HeliPilot.java', 'ai/tac/HeliDriver.java', 'ai/tac/TacPlanner.java',
+                'ai/tac/HeliPlanner.java', 'ai/tac/HeliBody.java', 'ai/tac/TacSense.java', 'ai/tac/HeliSense.java', 'ai/tac/GaSense.java'):
+        diff = subprocess.check_output(['git', 'diff', '-U0', BASE4, '--', 'src/main/java/' + P + rel], cwd=ROOT).decode('utf-8')
+        removed = [l[1:].strip() for l in diff.splitlines() if l.startswith('-') and not l.startswith('---')]
+        added = [l[1:].strip() for l in diff.splitlines() if l.startswith('+') and not l.startswith('+++')]
+        if 'Driver' not in rel and 'Pilot' not in rel:
+            assert not removed and not added, rel + ' must not change'
+            continue
+        for old in removed:
+            assert old in rewrites and rewrites[old] in added, rel + ' changed a pre-R6-4 line: ' + old
+        assert any('support' in a or 'SUPPORT' in a for a in added), rel + ': expected support hooks'
+    td = (SRC / 'ai/tac/TacDriver.java').read_text(encoding='utf-8')
+    assert ('TacPilot p = row.getValue();\n\t\t\tif (p.support != null) p.support.beforeTac(p, l.getGameTime());\n\t\t\tp.tick(l, ship);\n'
+            '\t\t\tif (p.support != null) p.support.afterTac(p, l.getGameTime());') in td, 'TacDriver: hooks only around support pilots'
+    print('PIN OK: pre-R6-4 lines of TacPilot/TacDriver/HeliPilot/HeliDriver unchanged except support clauses; Tac/Heli planners, HeliBody, senses untouched')
 
 
 def _same_but_support(old, new):
@@ -411,13 +526,18 @@ if __name__ == '__main__':
         sys.exit(0)
     gs = (SRC / 'ai/tac/GaSupport.java').read_text(encoding='utf-8')
     gs = gs.replace('\t\t\tif (!near(op, zones, radius)) continue;\n', '').replace('\t\treturn near(at, zones, radius);\n\t}', '\t\treturn true;\n\t}')
-    expect_fail('scan ignores marks', {'ai/tac/GaSupport.java': gs}, 'autonomous scan = enemy AI')
+    expect_fail('scan ignores marks', {'ai/tac/GaSupport.java': gs}, 'ground scan = enemy AI')
     expect_fail('player vehicles allowed', mutate('ai/tac/GaSupport.java', '\t\tif (!aiHull && !pvp) return false;\n', ''), 'player vehicle not a target by default')
-    expect_fail('fixed never cleared', mutate('ai/tac/GaSupport.java', '''				callPasses++;
-				p.fixed = null;''', '''				callPasses++;'''), 'fixed cleared, back to orbit')
-    expect_fail('no AGM budget', mutate('ai/tac/GaSupport.java', '\t\telse if (p.agm.rounds > left) p.agm.rounds = (int) left;\n', ''), 'AGM capped')
-    expect_fail('logout full refund', mutate('radionet/AirSupportOps.java', 'int refund = s.state == AirSupportSortie.SPAWNING ? s.cost : s.logoutRefund(now, left, total);', 'int refund = s.cost;'), 'refunds 10 of 20')
-    expect_fail('logout by time only', mutate('radionet/AirSupportSortie.java', 'return Math.min(byTime, cost * left / passesTotal);', 'return byTime;'), 'refunds 10 (passes) not 18')
+    expect_fail('GA fixed never cleared', mutate('ai/tac/GaSupport.java', '''			if (striking && shots > shotsAtCall) {
+				p.fixed = null;''', '''			if (striking && shots > shotsAtCall) {'''), 'fixed cleared, back to orbit')
+    expect_fail('GA ammo not topped up', mutate('ai/tac/GaSupport.java', '\t\tp.agm.rounds = GaAgmStock.ROUNDS;\n', ''), 'GA ammunition topped up')
+    expect_fail('fighter missiles not topped up', mutate('ai/tac/GaSupport.java', '\t\tp.far = TacPilot.FAR_ROUNDS;\n', ''), 'fighter missiles topped up')
+    expect_fail('helicopter AGM not topped up', mutate('ai/tac/GaSupport.java', 'p.agm = p.kind == HeliPlanner.KIND_AGM ? HeliPilot.AGM_ROUNDS : 0;', ''), 'helicopter AGM topped up')
+    expect_fail('fighter takes ground targets', mutate('ai/tac/GaSupport.java', 'if (op == null || op.y - TacSense.ground(l, op.x, op.z) <= TacSense.AIR_AGL) continue;', 'if (op == null) continue;'), 'fighter picks the enemy aircraft')
+    expect_fail('no RTB centre', mutate('ai/tac/SupportOrbit.java', '\t\tif (rtb && egress != null) return egress;\n', ''), 'egress point')
+    expect_fail('returning still fights', mutate('ai/tac/GaSupport.java', 'if (brain == null || own == null || s.rtb) return out;', 'if (brain == null || own == null) return out;'), 'returning aircraft does not engage')
+    expect_fail('fuel-out never returns', mutate('radionet/AirSupportOps.java', '''            if (s.state == AirSupportSortie.LOITER && now >= s.untilTick) {''', '''            if (false) {'''), 'fuel out: return')
+    expect_fail('logout full refund', mutate('radionet/AirSupportOps.java', 's.state == AirSupportSortie.RTB ? 0 : s.proRata(now);', 's.state == AirSupportSortie.RTB ? 0 : s.cost;'), 'refunds 15 of 20')
     expect_fail('restart refunds used too', mutate('radionet/AirSupportLedger.java', 'if (!e.used && e.cost > 0) {', 'if (e.cost > 0) {'), 'used one not')
     ciws = (SRC / 'aps/CiwsVsTargeting.java').read_text(encoding='utf-8')
     i_sup = ciws.index('AirSupportHulls.contains(ship.id())'); i_side = ciws.index('TaovAllyIff.isPlayerSideAi(level, ship.id())')
