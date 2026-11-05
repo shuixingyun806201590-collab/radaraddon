@@ -46,7 +46,21 @@ fap_old, fap = old(BEFORE, "ai/FighterAirPilot.java"), now("ai/FighterAirPilot.j
 old_launch = method(fap_old, "\tprivate boolean launch(ServerLevel sl, BlockPos worldPosition, boolean close, boolean fox2) {")
 tail = old_launch[old_launch.index("\t\tboolean guided = fox2 || (graphBvr && !close);"):]
 legacy = method(fap, "\tprivate boolean launchLegacy(")
-check(legacy.endswith(tail), "launchLegacy = the 8eb16ce7^ launch tail verbatim (own missile spawn, old NBT, guidance, spendRound)")
+# AIR-1 decision A (user 11-05 "测试冲突按A处理"): GPT special-bombs-ir / ai-fox2-simple (c1a658624, task card
+# docs/ai/tasks/2026-11-05-special-bombs-ir.md "最终方向") put the simple AI FOX2 hand-off into the legacy tail: a close round is armed
+# for AiIrGuidance before it is added, and no longer takes the radar learn-trace branch. Those two edits are the new baseline;
+# every other byte of the 8eb16ce7^ tail is still pinned.
+FOX2_ARM = ("\t\tif (close) {\n"
+            "\t\t\tcom.yourname.radaraddon.guidance.ir.AiIrGuidance.arm(missile, targetShipId);\n"
+            "\t\t\tnbt.putLong(com.yourname.radaraddon.guidance.aam.IrLaunchCueService.NBT_SHOT,\n"
+            "\t\t\t\t\tcom.yourname.radaraddon.guidance.aam.IrLaunchCueService.nextShot());\n"
+            "\t\t}\n")
+ADD = "\t\tboolean added = sl.addFreshEntity(missile);\n"
+GUIDED_OLD, GUIDED_NEW = "\t\tif (guided && targetShipId != 0L) {\n", "\t\tif (guided && !close && targetShipId != 0L) {\n"
+ok_base = tail.count(ADD) == 1 and tail.count(GUIDED_OLD) == 1
+tail_a = tail.replace(ADD, FOX2_ARM + ADD, 1).replace(GUIDED_OLD, GUIDED_NEW, 1)
+check(ok_base and legacy.endswith(tail_a),
+      "launchLegacy = the 8eb16ce7^ launch tail verbatim + only the 11-05 AI FOX2 hand-off (decision A: arm before add, no radar trace for IR)")
 cur_launch = method(fap, "\tprivate boolean launch(ServerLevel sl, BlockPos worldPosition, boolean close, boolean fox2) {")
 check(cur_launch.startswith(old_launch[:old_launch.index("\t\tboolean guided")]
       + "        if (legacyWeapons) return launchLegacy(sl, worldPosition, close, fox2, radarPos, targetPos, ship, nose);\n"),
@@ -64,9 +78,30 @@ check("\t\tif (DsFireGate.tryAgm(sl, worldPosition, targetShipId) || legacyWeapo
 check("\tprivate void dumpChaff(ServerLevel sl, Object ship, BlockPos worldPosition) {\n        dumpRackDecoys(sl, worldPosition);\n\t}" in fap
       and "if (!DsFireGate.tryAirRackExact(sl, worldPosition, targetShipId, close || fox2)) return false;\n        refreshPhysicalStock(sl, shipIdOf(sl, worldPosition));" in fap,
       "physical launch / decoys (campaign, joint, V2, ACM) unchanged")
-calls = re.findall(r"\bdumpChaff\(sl, ship, (?:worldPosition|pos)\);", fap)
-check(len(calls) == 1 and fap.count("dumpDecoys(sl, ship, worldPosition);") == 5 and fap.count("dumpDecoys(sl, ship, pos);") == 1,
-      "every decoy call goes through dumpDecoys (virtual -> legacy, else physical)")
+# AIR-1: by where each call sits, not by how many there are (AGGR-1 added two dumpDecoys calls in its press path and the old
+# "== 5" count failed although every one still went through dumpDecoys).
+METHOD_HEAD = re.compile(r"^\t(?:private|public|protected|static)[^;\n]*\b(\w+)\([^;\n]*\{$", re.M)
+
+
+def callers(src, call):
+    """Names of the methods holding each `call(` (word-bounded), definitions excluded."""
+    heads = [(m.start(), m.group(1)) for m in METHOD_HEAD.finditer(src)]
+    out = []
+    for m in re.finditer(r"(?<![\w.])" + re.escape(call) + r"\(", src):
+        line = src[src.rfind("\n", 0, m.start()) + 1:src.find("\n", m.start())]
+        if METHOD_HEAD.match(line):
+            continue
+        owner = [n for s, n in heads if s < m.start()]
+        out.append(owner[-1] if owner else "?")
+    return out
+
+
+chaff, chaff_leg, rack = callers(fap, "dumpChaff"), callers(fap, "dumpChaffLegacy"), callers(fap, "dumpRackDecoys")
+decoys = callers(fap, "dumpDecoys")
+check(chaff == ["dumpDecoys"] and chaff_leg == ["dumpDecoys"] and set(rack) <= {"dumpChaff", "tickAcm"} and "dumpDecoys" not in decoys
+      and len(decoys) >= 1 and "if (legacyWeapons) {" in method(fap, "\tprivate void dumpDecoys("),
+      f"every decoy call goes through dumpDecoys (virtual -> legacy, else physical); physical rack decoys only in dumpChaff / ACM "
+      f"(dumpDecoys from {sorted(set(decoys))})")
 
 # who is virtual this tick
 tick = fap[fap.index("\tpublic void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {"):fap.index("\t\tif (graphHeli) {\n\t\t\tAiHeliRotor.keep(sl, ship, myId);")]

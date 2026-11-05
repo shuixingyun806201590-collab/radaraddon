@@ -19,7 +19,7 @@
 
 ## 不变量（以后改代码不能破坏）
 - 识别某艘 TAOV 船"现在是什么蓝图"只读实时 `AI_INFO`（`AiInfoName.of`），不读按 id 存的名字。
-- 非战役 AI 的武器走 `AiWeaponMode.legacyVirtual`：虚空（自记弹数、自生成）；战役/联合/V2/ACM 走实体；两条路径的方法文本互不改写（`test_ai_legacy_restore`）。
+- 非战役 AI 的武器走 `AiWeaponMode.legacyVirtual`：虚空（自记弹数、自生成）；战役/联合/V2/ACM 走实体；两条路径的方法文本互不改写（`test_ai_legacy_restore`）。**唯一例外（用户 11-05 拍板 A，AIR-1）**：`launchLegacy` 尾部接受 GPT AI FOX2 简化的两处改动（红外弹添加前 `AiIrGuidance.arm` + 发射号；红外弹不走雷达学习轨迹分支），其余字节仍钉 `8eb16ce7^`；再改要再拍板。
 - 让两艘同队 AI 互打只经 `AiFeud`（`TaovAllyIff` 一处 + `DsNoxesSpar.rivals` + `isLegalBvr`），不写死蓝图名对手。
 - 不改 TAOV 自身选敌（`nativeTargets`/targeter 内部）；反编译已在 research 分支，改前先读对应分析篇。
 - 新飞行层不改旧 `FighterManeuver`/旧图路径的默认行为；新行为默认关、按名单开。

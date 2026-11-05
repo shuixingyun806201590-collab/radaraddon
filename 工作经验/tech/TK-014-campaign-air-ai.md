@@ -73,7 +73,7 @@
 - 交界减速：VS 只给票表里有键的区块装物理地形；`hasChunkAt` ≠ 已加载导致主线程等生成（地形票）。
 
 ## 4 不变量（审查逐条对照，违反算阻断）
-1. **只用虚空武器**：TAC/GA/HA/R6 只生成虚空弹实体并打 `ai_controlled`（`ai/tac/TacWeapons.java:55`、`GaWeapons.java:87,207,245,269`、`HeliWeapons.java:54`），从不读挂架/火箭巢/发射器；旧脑按 `AiWeaponMode.legacyVirtual` 分两路（非战役 = 虚空，战役/联合/V2/ACM = 实体），两条路径方法文本互不改写（`test_ai_legacy_restore`）。`AiHeliGunLegacy`/`AiHeliAgmLegacy`/`AiNoseGun.spawnAlong` 逐字旧版不改。
+1. **只用虚空武器**：TAC/GA/HA/R6 只生成虚空弹实体并打 `ai_controlled`（`ai/tac/TacWeapons.java:55`、`GaWeapons.java:87,207,245,269`、`HeliWeapons.java:54`），从不读挂架/火箭巢/发射器；旧脑按 `AiWeaponMode.legacyVirtual` 分两路（非战役 = 虚空，战役/联合/V2/ACM = 实体），两条路径方法文本互不改写（`test_ai_legacy_restore`）；例外仅 `launchLegacy` 尾部的 AI FOX2 简化两处（用户 11-05 拍板 A，AIR-1，见 TK-006）。`AiHeliGunLegacy`/`AiHeliAgmLegacy`/`AiNoseGun.spawnAlong` 逐字旧版不改。
 2. **AiMissilePath.clear**：任何 AI 导弹生成前先过视线（`TacWeapons.java:44`、`FighterAirPilot.java:1532,1546`、`BvrAirPilot.java:572`）；诊断读它不得推进导引头。
 3. **MX-1 同一发射者的弹不互相引爆**：`combat/MunitionAirburst.sameLauncher`（`:117,124`：同发射船，否则同主人）覆盖空爆、线段扫描、`MixinProjectileSameLauncher`（`mixin/MixinProjectileSameLauncher.java:24`）、箭类互撞、CBC 炮弹（反射）。别家的弹照旧能打爆。（代码里无 "MX-1" 字样，出处是 GA-1 第 4 轮。）
 4. **MF-1 引信认真实船体**：对 VS 船近炸用 `vs2/ShipHullRange`（`contactToward`/`toHull`，`:19,33`）量真实体素，不用世界 AABB；红外"掠过"只在离船块 ≤1.6×半径后算并在最近点起爆（`guidance/ir/IrSeekerFlight.java:246`）；战役弹进 6 格壳后要求真实船体 6 格内（`campaign/CampaignCombat.java:157,275`）。不得为"打中"抬近炸或在目标处补炸。

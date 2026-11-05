@@ -287,7 +287,7 @@ public final class CampaignFront {
     static int roles(ServerLevel l,CampaignSavedData d,CampaignSite s){
         int r=0;
         for(ServerPlayer p:l.players()){
-            if(CampaignIntel.exempt(d,p)||flat(p.position(),s.pos)>ROLE_RANGE)continue;
+            if(CampaignIntel.exempt(d,p)||flat(CampaignIntel.playerPos(p),s.pos)>ROLE_RANGE)continue; // AIR-1: seated pilots ride in the shipyard
             r|=CampaignIntel.airborne(l,p)?CampaignSiege.ROLE_AIR:CampaignSiege.ROLE_GROUND;
         }
         return r;
