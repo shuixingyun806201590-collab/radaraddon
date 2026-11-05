@@ -19,4 +19,12 @@ public final class BeamWeatherMath {
         if (!rainingHere) return CLEAR;
         return thundering ? THUNDER : RAIN;
     }
+
+    /**
+     * 同一判定、各武器自己的系数（LZ-1 小型光束近防塔：雨 0.5、雷暴 0.25；光矛仍用上面的 0.75 / 0.5）。
+     * @param rain 该位置下雨（不打雷）时的系数；@param thunder 该位置下雨且全局雷暴时的系数
+     */
+    public static double factor(boolean rainingHere, boolean thundering, double rain, double thunder) {
+        return rainingHere ? (thundering ? thunder : rain) : CLEAR;
+    }
 }

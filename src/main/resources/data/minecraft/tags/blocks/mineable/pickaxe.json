@@ -17,6 +17,7 @@
     "radaraddon:light_lance_receiver",
     "radaraddon:light_lance_radiator",
     "radaraddon:light_lance_guide",
-    "radaraddon:light_lance_muzzle"
+    "radaraddon:light_lance_muzzle",
+    "radaraddon:beam_pd"
   ]
 }

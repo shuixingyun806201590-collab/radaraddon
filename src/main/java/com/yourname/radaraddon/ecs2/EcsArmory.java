@@ -64,6 +64,11 @@ public final class EcsArmory {
             if (ExistingBlockEntities.get(level, p) instanceof com.yourname.radaraddon.antimissile.SeaRamBlockEntity r
                     && EcsSeaRamShooter.controllable(r)) out.add(new EcsSeaRamShooter(r, console));
         }
+        // LZ-1 beam point-defence turrets (kind VLS pool, after SeaRAM).
+        for (BlockPos p : cache.beam()) {
+            if (ExistingBlockEntities.get(level, p) instanceof com.yourname.radaraddon.beampd.BeamPdBlockEntity b
+                    && EcsBeamPdShooter.controllable(b)) out.add(new EcsBeamPdShooter(b, console));
+        }
         for (CiwsBlockEntity g : CiwsGunControl.guns(level, console)) out.add(new EcsCiwsShooter(g));
         for (BlockPos p : cache.rcws()) {
             if (ExistingBlockEntities.get(level, p) instanceof RcwsStationBlockEntity r && EcsRcwsShooter.controllable(r))
@@ -77,7 +82,7 @@ public final class EcsArmory {
         long now = System.currentTimeMillis();
         EcsArmoryCache hit = CACHE.get(k);
         if (hit != null && now - hit.atMs() < CACHE_TTL_MS) return hit;
-        List<BlockPos> fleet = new ArrayList<>(), rcws = new ArrayList<>(), ram = new ArrayList<>();
+        List<BlockPos> fleet = new ArrayList<>(), rcws = new ArrayList<>(), ram = new ArrayList<>(), beam = new ArrayList<>();
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, console);
         long shipId = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
         int pcx = console.getX() >> 4, pcz = console.getZ() >> 4;
@@ -89,7 +94,8 @@ public final class EcsArmory {
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     boolean f = be instanceof FleetLauncherBlockEntity, r = be instanceof RcwsStationBlockEntity;
                     boolean a = be instanceof com.yourname.radaraddon.antimissile.SeaRamBlockEntity;
-                    if (!f && !r && !a) continue;
+                    boolean z = be instanceof com.yourname.radaraddon.beampd.BeamPdBlockEntity;
+                    if (!f && !r && !a && !z) continue;
                     BlockPos bp = be.getBlockPos();
                     if (shipId != 0) {
                         Object s2 = VS2ReflectionHelper.getShipManagingPos(level, bp);
@@ -100,11 +106,12 @@ public final class EcsArmory {
                     if (f && fleet.size() < MAX_EACH) fleet.add(bp.immutable());
                     if (r && rcws.size() < MAX_EACH) rcws.add(bp.immutable());
                     if (a && ram.size() < MAX_EACH) ram.add(bp.immutable());
+                    if (z && beam.size() < MAX_EACH) beam.add(bp.immutable());
                 }
             }
         }
         EcsArmoryCache fresh = new EcsArmoryCache(Collections.unmodifiableList(fleet), Collections.unmodifiableList(rcws),
-                Collections.unmodifiableList(ram), now);
+                Collections.unmodifiableList(ram), Collections.unmodifiableList(beam), now);
         CACHE.put(k, fresh);
         if (CACHE.size() > 128) CACHE.keySet().stream().limit(32).toList().forEach(CACHE::remove);
         return fresh;

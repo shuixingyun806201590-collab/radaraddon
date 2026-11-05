@@ -338,7 +338,10 @@ def main():
     rmod = subprocess.run(["git", "-C", str(ROOT), "diff", BASE, "--", str(J / "RadarAddonMod.java")], capture_output=True, text=True).stdout
     added = [l for l in rmod.splitlines() if l.startswith("+") and not l.startswith("+++")]
     removed = [l for l in rmod.splitlines() if l.startswith("-") and not l.startswith("---")]
-    check(len(added) == 1 and not removed and "LanceRegistry.register(bus)" in added[0], "RadarAddonMod: one appended line")
+    # LZ-1: later features append their own one-line registry calls; LANCE-1's own footprint stays one line, nothing removed.
+    lance = [l for l in added if "LanceRegistry" in l]
+    others_ok = all(re.fullmatch(r"\+\s*com\.yourname\.radaraddon\.[a-z0-9_.]+\.[A-Za-z]+Registry\.register\(bus\);", l) for l in added if l not in lance)
+    check(len(lance) == 1 and not removed and "LanceRegistry.register(bus)" in lance[0] and others_ok, "RadarAddonMod: one appended line")
 
     # sounds: events exist, files exist, no Forts audio shipped
     sj = json.loads((RES / "assets/radaraddon/sounds.json").read_text(encoding="utf-8"))

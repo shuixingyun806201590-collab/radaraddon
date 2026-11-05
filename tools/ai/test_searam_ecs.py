@@ -69,7 +69,7 @@ MUTANTS = [
     ("ecs2/EcsSeaRamShooter.java", "ApsEngagementCoordinator.noteLaunch(level, console, track.id(), arrow);", ""),
     ("ecs2/EcsSeaRamShooter.java", "Entity arrow = be.fireAt(level, threat, SeaRamControl.S_ECS);", "Entity arrow = be.fireAt(level, threat, SeaRamControl.S_AUTO);"),
     ("ecs2/EcsSeaRamShooter.java", "if (!SeaRamControl.ecsFires(be.mode()) || be.ammo() <= 0 || be.cooldown() > 0) return -1;", ""),
-    ("ecs2/EcsLiveWorld.java", "for (EcsShooter s : armory) if (s instanceof EcsSeaRamShooter r) r.release(console);", ""),
+    ("ecs2/EcsLiveWorld.java", "if (s instanceof EcsSeaRamShooter r) r.release(console);", "if (s instanceof EcsSeaRamShooter r) {}"),
     ("ecs2/EcsLiveWorld.java", "                if (res >= 0) return res;\n", "                if (res >= 0) return res;\n                if (s instanceof EcsVlsShooter) return -1;\n"),
 ]
 
