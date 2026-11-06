@@ -9,9 +9,10 @@ import net.minecraftforge.network.simple.SimpleChannel;
 /**
  * 光矛独立通道 radaraddon:light_lance（不占主通道 RadarAddonNetwork 的编号）。
  * 版本 1：0 = LanceBeamPacket（服务端→客户端，光束起终点/阶段/热量/模块数）。
+ * 版本 2：同一包，FLAG_SHIP 时追加 shipId + 船坞炮口/炮轴 + 空射射程（11-06 高速 VS 飞机上光束跟不上）。
  */
 public final class LanceNetwork {
-    public static final String VERSION = "1";
+    public static final String VERSION = "2"; // v2: 船上光矛加船坞炮口/炮轴/空射射程（光束跟住高速飞机）；双端须同 jar
     public static final String CLIENT_HOOKS = "com.yourname.radaraddon.cannon.lance.client.LanceClientHooks";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "light_lance"), () -> VERSION, VERSION::equals, VERSION::equals);

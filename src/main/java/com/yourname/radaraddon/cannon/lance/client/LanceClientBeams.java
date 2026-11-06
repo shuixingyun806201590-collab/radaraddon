@@ -80,6 +80,7 @@ public final class LanceClientBeams {
         l.prevTo = fresh || !before.beam() ? to : l.lerpTo(progress(l, 0f));
         l.from = from;
         l.to = to;
+        l.packetTo = to;
         l.dir(); // 记住炮轴，冷却包里排烟位置用
         l.phase = m.phase();
         l.stage = m.stage();
@@ -89,6 +90,16 @@ public final class LanceClientBeams {
         l.radiators = Math.max(1, m.radiators);
         l.guides = m.guides;
         l.updateTick = clientTick;
+        l.shipId = m.onShip() ? m.shipId : 0L;
+        if (l.shipId != 0) {
+            l.yardMuzzle = new double[]{m.ymx, m.ymy, m.ymz};
+            l.yardDir = new double[]{m.ydx, m.ydy, m.ydz};
+            l.freeLen = m.freeLen;
+            if (followShip(mc.level, l)) { // 船上：起点不插值服务器的晚到世界点，直接用本机渲染变换
+                l.prevFrom = l.from;
+                l.prevTo = l.to;
+            }
+        }
         if (clientTick >= l.bindAt) {
             bind(mc.level, m.id);
             l.bindAt = clientTick + 20;
@@ -99,6 +110,29 @@ public final class LanceClientBeams {
             LANCES.remove(l.id);
             SMOKE_RING.remove(l.id);
         }
+    }
+
+    /** 船上光矛：用这艘船当前的渲染变换算 {from,to,dir}；不在船上/船没加载返回 null。 */
+    static double[] shipEndpoints(ClientLevel level, LanceClientLance l) {
+        if (l.shipId == 0 || l.yardMuzzle == null || level == null) return null;
+        Object ship = com.yourname.radaraddon.vs2.VsPhysics.loadedShipById(level, l.shipId);
+        if (ship == null) return null;
+        com.yourname.radaraddon.cannon.lance.LanceShipBeam.ShipTransform tf = (x, y, z) -> {
+            Vec3 w = com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, new Vec3(x, y, z), true);
+            return w == null ? null : new double[]{w.x, w.y, w.z};
+        };
+        return com.yourname.radaraddon.cannon.lance.LanceShipBeam.endpoints(tf, l.yardMuzzle, l.yardDir,
+                l.hit && l.phase.beam(), new double[]{l.packetTo.x, l.packetTo.y, l.packetTo.z}, l.freeLen);
+    }
+
+    /** 把 l.from/l.to/炮轴换成船当前位置（声音跟随、排烟口、命中特效用）。 */
+    private static boolean followShip(ClientLevel level, LanceClientLance l) {
+        double[] e = shipEndpoints(level, l);
+        if (e == null) return false;
+        l.from = new Vec3(e[0], e[1], e[2]);
+        l.to = l.phase.beam() ? new Vec3(e[3], e[4], e[5]) : l.from;
+        l.axis = new Vec3(e[6], e[7], e[8]);
+        return true;
     }
 
     private static void transitions(ClientLevel level, LanceClientLance l, LancePhase before, LanceStage stageBefore) {
@@ -243,6 +277,7 @@ public final class LanceClientBeams {
         Iterator<LanceClientLance> it = LANCES.values().iterator();
         while (it.hasNext()) {
             LanceClientLance l = it.next();
+            followShip(level, l); // 船上：声源/烟/命中特效的锚点每 tick 跟船
             int[] ring = SMOKE_RING.computeIfAbsent(l.id, k -> new int[SMOKE_LIFE + 1]);
             ring[SMOKE_LIFE] -= ring[slot];
             ring[slot] = 0;
@@ -365,13 +400,15 @@ public final class LanceClientBeams {
             for (LanceClientLance l : LANCES.values()) {
                 if (l.from == null) continue;
                 double t = progress(l, partial);
-                Vec3 a = l.lerpFrom(t).subtract(cam);
+                // 船上：本帧用该船渲染变换（本帧 partialTick）算炮口/远端；拿不到船再退回世界坐标插值。
+                double[] sp = shipEndpoints(mc.level, l);
+                Vec3 a = (sp != null ? new Vec3(sp[0], sp[1], sp[2]) : l.lerpFrom(t)).subtract(cam);
                 if (l.phase == LancePhase.CHARGING) {
                     chargeGlow(buf, pose, l, a);
                     continue;
                 }
                 if (!l.phase.beam()) continue;
-                Vec3 b = l.lerpTo(t).subtract(cam);
+                Vec3 b = (sp != null ? new Vec3(sp[3], sp[4], sp[5]) : l.lerpTo(t)).subtract(cam);
                 Vec3 d = b.subtract(a);
                 double len = d.length();
                 if (len < 0.05) continue;
