@@ -89,9 +89,6 @@ header p, .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 
 .banner .l2 { font-family: var(--font-mono); font-size: .95cqw; letter-spacing: .4em; color: var(--neutral); }
 .banner .rule { width: 26cqw; height: 1px; background: var(--fg); opacity: .6; }
 
-/* minimap, bottom right */
-.mini { position: absolute; right: 2cqw; bottom: 2cqw; width: 15cqw; height: 15cqw; background: var(--hud-ink); border: 1px solid rgba(233,228,220,.3); }
-.mini svg { width: 100%; height: 100%; display: block; }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 1.4cqw; height: 1.4cqw; transform: translate(-50%, -50%); }
 .crosshair::before, .crosshair::after { content: ""; position: absolute; background: rgba(233,228,220,.7); }
 .crosshair::before { left: 50%; top: 0; bottom: 0; width: 1px; }
@@ -109,8 +106,9 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* ---------- map ---------- */
 .mapcard { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.mapbox { border: 1px solid var(--line); background: var(--panel); aspect-ratio: 1 / 1; max-width: 100%; }
-.mapbox svg { width: 100%; height: 100%; display: block; }
+.mapbox { position: relative; border: 1px solid var(--line); background: #1b1f17; aspect-ratio: 1 / 1; max-width: 100%; overflow: hidden; }
+.mapbox canvas, .mapbox svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mapbox .xhead { position: absolute; left: 8px; top: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--fg); background: rgba(0,0,0,.55); padding: 2px 6px; }
 .legend { display: grid; gap: 8px; font-size: 13px; }
 .legend .li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; line-height: 1.55; }
 .sw { width: 16px; height: 16px; margin-top: 3px; border: 2px solid; border-radius: 50%; }
@@ -144,14 +142,13 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
       <div class="crosshair"></div>
       <div class="cap-panel" id="capPanel">
         <div class="cap-state" id="capState">正在占领</div>
-        <div class="cap-zone" id="capZone">火车站 · 半径 32 格</div>
+        <div class="cap-zone" id="capZone">火车站 区块</div>
         <div class="bar" id="bar"><div class="fill" id="fill"></div><div class="mid"></div><div class="ends"><span>敌占</span><span>中立</span><span>我占</span></div></div>
         <div class="counts" id="counts"></div>
         <div class="warn" id="warn"></div>
       </div>
       <div class="toasts" id="toasts" aria-live="polite"></div>
       <div class="banner" id="banner" hidden><div class="rule"></div><div class="l1" id="b1"></div><div class="l2" id="b2"></div><div class="rule"></div></div>
-      <div class="mini"><svg id="mini" viewBox="-300 -300 600 600" aria-hidden="true"></svg></div>
       <div class="example">EXAMPLE · 示例数据</div>
     </div>
   </div>
@@ -169,16 +166,16 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
       <button data-s="lost" aria-pressed="false">失守</button>
       <button data-s="won" aria-pressed="false">攻城胜利</button>
     </div>
-    <p class="note">进度条以中线为中立：向右蓝色是我方在拉，向左红色是敌方在夺回。一人从敌占拉到中立 30 秒、再到占领 30 秒；人多更快，最多 2.5 倍。圈里敌军 5 个及以上时我方拉不动（情形"敌军过多"）。预览里时间加速 3 倍。</p>
+    <p class="note">区块是拼接的多边形，"圈内"就是"在这个多边形里"。进度条以中线为中立：向右蓝色是我方在拉，向左红色是敌方在夺回。一人从敌占拉到中立 30 秒、再到占领 30 秒；人多更快，最多 2.5 倍。区块里敌军 5 个及以上时我方拉不动（情形"敌军过多"）。预览里时间加速 3 倍。</p>
   </div>
 
   <section class="mapcard">
-    <div class="mapbox"><svg id="map" viewBox="-300 -300 600 600" role="img" aria-label="城市地图上的区块边界"></svg></div>
+    <div class="mapbox"><canvas id="mapc" width="600" height="600"></canvas><svg id="map" viewBox="-300 -300 600 600" role="img" aria-label="Xaero 世界地图上的区块多边形"></svg><span class="xhead">Xaero 世界地图 · 叠加层示意</span></div>
     <div class="legend">
-      <h2>地图上的区块边界</h2>
-      <p class="note">战役地图和小地图用同一套画法：区块是实线圆，颜色表示归属；正在被拉的区块外圈多一道按进度走的弧；城市边界是细虚线；防空阵地是小三角（首都一直开火，普通城被攻或被惹时开火）。</p>
+      <h2>区块边界：只画在 Xaero 世界地图上</h2>
+      <p class="note">区块不是圆，是把整座城切成互相拼接的多边形，城里每一格都属于某个区块；站在多边形里就算在这个区块里。边界按方块格走（台阶状），画在 Xaero 世界地图的叠加层上，HUD 不再带小地图；没装 Xaero 时只少地图层，HUD 照常。正在被拉的区块，图标外多一道按进度走的弧。防空阵地是小三角。</p>
       <div class="li"><span class="sw" style="border-color: var(--ours)"></span><span>我占：蓝。拿下后每分钟给在城里的玩家发持续收益。</span></div>
-      <div class="li"><span class="sw" style="border-color: var(--foe)"></span><span>敌占：红。攻城开始时所有区块都是红色。</span></div>
+      <div class="li"><span class="sw" style="border-color: var(--foe)"></span><span>敌占：红。攻城开始时整座城都是红色。</span></div>
       <div class="li"><span class="sw" style="border-color: var(--neutral)"></span><span>中立：白。进度过了中线、还没拉满。</span></div>
       <div class="li"><span class="sw" style="border-color: var(--gold)"></span><span>争夺中：琥珀并闪烁。圈里双方人数相同，进度不动。</span></div>
       <div class="li"><svg width="16" height="16" viewBox="-8 -8 16 16" style="margin-top:3px" aria-hidden="true"><path d="M0,-6 L6,5 L-6,5 Z" fill="none" stroke="var(--foe)" stroke-width="1.6"/></svg><span>防空阵地（首都 20 门、普通城 8 门）。城被攻占后永久停火，图标变灰。</span></div>
@@ -194,11 +191,11 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
           <tr><td>城名行</td><td class="mono">顶部居中，y=30；字号 24 / 20</td><td>首都标签（仅首都）、城名、攻城状态</td><td>攻城中 / 暂停（全员离城 10 分钟）/ 已攻占</td></tr>
           <tr><td>区块徽标</td><td class="mono">城名行下，65×65，间距 13；标签字号 14</td><td>类型图标（广场·机场·车站·港口·居民区+字母）+ 外圈进度环</td><td><span class="chip" style="background:var(--ours)"></span>我占 <span class="chip" style="background:var(--foe)"></span>敌占 <span class="chip" style="background:var(--neutral)"></span>中立 <span class="chip" style="background:var(--gold)"></span>争夺中闪烁；玩家所在区块头上有白色小三角</td></tr>
           <tr><td>汇总行</td><td class="mono">徽标下，字号 16</td><td>已占 n/总数、本场持续收益 已发/上限、敌方动向</td><td>动向：平静 / 集结 / 反冲击中 / 空袭中</td></tr>
-          <tr><td>拉点面板</td><td class="mono">准星下方，宽 576，底边距屏幕底 260</td><td>状态大字、区块名与半径、双向进度条、双方人数（每人一格）</td><td>只在玩家站进区块圈时出现；离开后 1 秒淡出</td></tr>
+          <tr><td>拉点面板</td><td class="mono">准星下方，宽 576，底边距屏幕底 260</td><td>状态大字、区块名与半径、双向进度条、双方人数（每人一格）</td><td>只在玩家站进某个区块的多边形里时出现；离开城市后 1 秒淡出</td></tr>
           <tr><td>状态大字</td><td class="mono">字号 30，字距 0.18em</td><td>正在占领 / 争夺中 / 敌军过多 / 正在失守 / 已占领</td><td>蓝 / 琥珀 / 琥珀 / 红 / 蓝</td></tr>
           <tr><td>提示栏</td><td class="mono">右侧，x=1536 起，宽 365，最多 4 条</td><td>拿下奖励、持续收益、失守、敌方反冲击/空袭</td><td>左边条色同归属；每条停 6 秒</td></tr>
           <tr><td>横幅</td><td class="mono">屏幕 34% 高处，字号 60</td><td>区块拿下 / 区块失守 / 攻城胜利</td><td>停 3 秒；攻城胜利停 5 秒</td></tr>
-          <tr><td>小地图</td><td class="mono">右下，288×288，边距 38</td><td>城市轮廓、区块圈、防空阵地、玩家位置</td><td>北朝上，比例随城半径</td></tr>
+          <tr><td>Xaero 叠加层</td><td class="mono">Xaero 世界地图（GuiMap），随地图缩放平移</td><td>区块多边形（半透明填色 + 边线）、区块图标与名字、拉点进度弧、防空阵地</td><td>只在 Xaero 世界地图上画；不在 HUD、不在本模组自己的地图界面</td></tr>
         </tbody>
       </table>
     </div>
@@ -308,33 +305,67 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
     else if (n[0] > n[1]) { st = Z.v < 0 ? "正在压制" : "正在占领"; col = C.ours; }
     else { st = "—"; col = C.fg; }
     var e1 = document.getElementById("capState"); e1.textContent = st; e1.style.color = col;
-    document.getElementById("capZone").textContent = z.name + " · 半径 " + z.r + " 格";
+    document.getElementById("capZone").textContent = z.name + " 区块";
     var f = document.getElementById("fill"), v = Math.max(-1, Math.min(1, Z.v));
     if (v >= 0) { f.style.left = "50%"; f.style.width = (v * 50) + "%"; f.style.background = Z.contested ? C.gold : C.ours; }
     else { f.style.left = (50 + v * 50) + "%"; f.style.width = (-v * 50) + "%"; f.style.background = C.foe; }
     function pips(k, color) { var h = ""; for (var i = 0; i < Math.min(k, 8); i++) h += '<span class="pip" style="background:' + color + '"></span>'; return h; }
     document.getElementById("counts").innerHTML = '<span class="side" style="color:' + C.ours + '">我方 ' + n[0] + ' <span class="pips">' + pips(n[0], C.ours) + '</span></span><span class="vs">VS</span><span class="side" style="color:' + C.foe + '"><span class="pips">' + pips(n[1], C.foe) + '</span> ' + n[1] + ' 敌方</span>';
-    document.getElementById("warn").textContent = scen === "blocked" ? "圈内敌军 5 个及以上，先清掉守备才能拉点" : scen === "contest" ? "双方人数相同，进度不动" : scen === "lost" ? "圈内没有我方玩家，敌方正在夺回" : "";
+    document.getElementById("warn").textContent = scen === "blocked" ? "区块内敌军 5 个及以上，先清掉守备才能拉点" : scen === "contest" ? "双方人数相同，进度不动" : scen === "lost" ? "区块内没有我方玩家，敌方正在夺回" : "";
   }
+  // Sector polygons: every city cell goes to its nearest zone seed (weighted), so the sectors tile the city with
+  // block-stepped borders, the way S0 cuts a CityPlan. Drawn as a Xaero world-map overlay mock.
+  var mapCache = {};
+  function bound(c, a) { return c.r * (0.93 + 0.05 * Math.sin(3 * a + 1.1) + 0.03 * Math.sin(7 * a + 0.4)); }
+  function weight(z) { return z.type === "square" ? 0.8 : z.type === "home" ? 1.0 : 1.12; }
+  function sectors(c) {
+    if (mapCache[cityKey]) return mapCache[cityKey];
+    var cell = 4, n = Math.ceil(c.r * 2.3 / cell), half = n * cell / 2, ids = [];
+    for (var j = 0; j < n; j++) for (var i = 0; i < n; i++) {
+      var x = -half + (i + .5) * cell, y = -half + (j + .5) * cell, d = Math.hypot(x, y), a = Math.atan2(y, x), best = -1, bd = 1e9;
+      if (d <= bound(c, a)) c.zones.forEach(function (z, k) { var q = Math.hypot(x - z.x, y - z.y) / weight(z); if (q < bd) { bd = q; best = k; } });
+      ids.push(best);
+    }
+    return mapCache[cityKey] = { cell: cell, n: n, half: half, ids: ids };
+  }
+  function hexA(col, a) { var m = col.match(/^#([0-9a-f]{6})$/i); if (!m) return col; var v = parseInt(m[1], 16); return "rgba(" + (v >> 16) + "," + ((v >> 8) & 255) + "," + (v & 255) + "," + a + ")"; }
   function renderMap(svg, big) {
-    var c = city(), k = 280 / c.r, h = "";
-    h += '<circle cx="0" cy="0" r="' + (c.r * k) + '" fill="none" stroke="' + C.muted + '" stroke-width="' + (big ? 1.2 : 2) + '" stroke-dasharray="6 6" opacity=".7"/>';
-    var nAv = c.cap ? 8 : 4;
-    for (var i = 0; i < nAv; i++) { var a = i * Math.PI * 2 / nAv + (c.cap ? 0 : 0.3); h += '<line x1="0" y1="0" x2="' + (Math.cos(a) * c.r * k * .96).toFixed(1) + '" y2="' + (Math.sin(a) * c.r * k * .96).toFixed(1) + '" stroke="' + C.line + '" stroke-width="' + (big ? 7 : 9) + '"/>'; }
-    if (c.cap) [80, 150, 220].forEach(function (r) { h += '<circle cx="0" cy="0" r="' + r * k + '" fill="none" stroke="' + C.line + '" stroke-width="' + (big ? 5 : 7) + '"/>'; });
-    else h += '<circle cx="0" cy="0" r="' + 70 * k + '" fill="none" stroke="' + C.line + '" stroke-width="' + (big ? 5 : 7) + '"/>';
-    c.flak.forEach(function (p) { var x = p[0] * k, y = p[1] * k, s = big ? 6 : 9, col = scen === "won" ? C.muted : C.foe; h += '<path d="M' + x + ',' + (y - s) + ' L' + (x + s) + ',' + (y + s * .8) + ' L' + (x - s) + ',' + (y + s * .8) + ' Z" fill="none" stroke="' + col + '" stroke-width="' + (big ? 1.6 : 2.4) + '"/>'; });
-    c.zones.forEach(function (z) {
-      var Z = zones[z.id], col = ownerColor(Z.v, Z.contested), x = z.x * k, y = z.y * k, r = z.r * k;
-      h += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + col + '" fill-opacity=".10" stroke="' + col + '" stroke-width="' + (big ? 2.2 : 3.4) + '"/>';
-      if (Math.abs(Z.v) < 1) { var R = r + (big ? 6 : 9), L = 2 * Math.PI * R; h += '<circle cx="' + x + '" cy="' + y + '" r="' + R + '" fill="none" stroke="' + (Z.contested ? C.gold : Z.v >= 0 ? C.ours : C.foe) + '" stroke-width="' + (big ? 2 : 3) + '" stroke-dasharray="' + (L * Math.abs(Z.v)).toFixed(1) + ' ' + L.toFixed(1) + '" transform="rotate(-90 ' + x + ' ' + y + ')"/>'; }
-      var s = big ? 30 : 46;
-      h += '<g transform="translate(' + (x - s / 2) + ' ' + (y - s / 2) + ') scale(' + (s / 64) + ')">' + icon(z.type, z.letter, col) + '</g>';
-      if (big) h += '<text x="' + x + '" y="' + (y + r + 16) + '" text-anchor="middle" font-size="12" fill="' + C.fg + '" font-family="Noto Sans SC, sans-serif">' + z.name + '</text>';
+    var c = city(), k = 280 / c.r, S = sectors(c), cv = document.getElementById("mapc"), g = cv.getContext("2d"), px = S.cell * k;
+    var seed = cityKey === "cap" ? 11 : 5; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    g.fillStyle = "#2c3a24"; g.fillRect(0, 0, 600, 600);
+    for (var t = 0; t < 2600; t++) { g.fillStyle = rnd() < .5 ? "#334328" : "#27331f"; g.fillRect(Math.floor(rnd() * 150) * 4, Math.floor(rnd() * 150) * 4, 4, 4); }
+    g.fillStyle = "#24405e"; g.beginPath(); g.moveTo(0, 600); g.lineTo(0, 300 + 150 * k / 1.9); g.lineTo(300 - 120 * k, 600); g.fill();
+    var cols = c.zones.map(function (z) { var Z = zones[z.id]; return ownerColor(Z.v, Z.contested); });
+    for (var j = 0; j < S.n; j++) for (var i = 0; i < S.n; i++) {
+      var id = S.ids[j * S.n + i]; if (id < 0) continue;
+      var X = 300 + (-S.half + i * S.cell) * k, Y = 300 + (-S.half + j * S.cell) * k;
+      g.fillStyle = (i * 7 + j * 3) % 5 === 0 ? "#6b6e70" : "#585b5e"; g.fillRect(X, Y, px + .5, px + .5);
+      g.fillStyle = hexA(cols[id], .30); g.fillRect(X, Y, px + .5, px + .5);
+    }
+    g.lineWidth = 2;
+    for (var j2 = 0; j2 < S.n; j2++) for (var i2 = 0; i2 < S.n; i2++) {
+      var id2 = S.ids[j2 * S.n + i2]; if (id2 < 0) continue;
+      var X2 = 300 + (-S.half + i2 * S.cell) * k, Y2 = 300 + (-S.half + j2 * S.cell) * k;
+      var r = i2 + 1 < S.n ? S.ids[j2 * S.n + i2 + 1] : -1, d = j2 + 1 < S.n ? S.ids[(j2 + 1) * S.n + i2] : -1;
+      var l = i2 > 0 ? S.ids[j2 * S.n + i2 - 1] : -1, u = j2 > 0 ? S.ids[(j2 - 1) * S.n + i2] : -1;
+      g.strokeStyle = "rgba(233,228,220,.85)";
+      if (r !== id2) { g.beginPath(); g.moveTo(X2 + px, Y2); g.lineTo(X2 + px, Y2 + px); g.strokeStyle = r < 0 ? "rgba(10,12,15,.9)" : "rgba(233,228,220,.85)"; g.stroke(); }
+      if (d !== id2) { g.beginPath(); g.moveTo(X2, Y2 + px); g.lineTo(X2 + px, Y2 + px); g.strokeStyle = d < 0 ? "rgba(10,12,15,.9)" : "rgba(233,228,220,.85)"; g.stroke(); }
+      if (l < 0) { g.beginPath(); g.moveTo(X2, Y2); g.lineTo(X2, Y2 + px); g.strokeStyle = "rgba(10,12,15,.9)"; g.stroke(); }
+      if (u < 0) { g.beginPath(); g.moveTo(X2, Y2); g.lineTo(X2 + px, Y2); g.strokeStyle = "rgba(10,12,15,.9)"; g.stroke(); }
+    }
+    var h = "";
+    c.flak.forEach(function (p) { if (Math.hypot(p[0], p[1]) > bound(c, Math.atan2(p[1], p[0])) - 10) return; var x = p[0] * k, y = p[1] * k, s = 6, col = scen === "won" ? C.muted : C.foe; h += '<path d="M' + x + ',' + (y - s) + ' L' + (x + s) + ',' + (y + s * .8) + ' L' + (x - s) + ',' + (y + s * .8) + ' Z" fill="rgba(10,12,15,.6)" stroke="' + col + '" stroke-width="1.6"/>'; });
+    c.zones.forEach(function (z, idx) {
+      var Z = zones[z.id], col = cols[idx], x = z.x * k, y = z.y * k, R = 19;
+      h += '<circle cx="' + x + '" cy="' + y + '" r="16" fill="rgba(10,12,15,.78)" stroke="' + col + '" stroke-width="2"/>';
+      if (Math.abs(Z.v) < 1) { var L = 2 * Math.PI * R; h += '<circle cx="' + x + '" cy="' + y + '" r="' + R + '" fill="none" stroke="' + (Z.contested ? C.gold : Z.v >= 0 ? C.ours : C.foe) + '" stroke-width="2.4" stroke-dasharray="' + (L * Math.abs(Z.v)).toFixed(1) + ' ' + L.toFixed(1) + '" transform="rotate(-90 ' + x + ' ' + y + ')"/>'; }
+      h += '<g transform="translate(' + (x - 13) + ' ' + (y - 13) + ') scale(' + (26 / 64) + ')">' + icon(z.type, z.letter, col) + '</g>';
+      h += '<text x="' + x + '" y="' + (y + 32) + '" text-anchor="middle" font-size="12" fill="' + C.fg + '" stroke="rgba(10,12,15,.85)" stroke-width="3" paint-order="stroke" font-family="Noto Sans SC, sans-serif">' + z.name + '</text>';
     });
     var me = c.zones.filter(function (q) { return q.id === here; })[0];
-    if (me && scen !== "won") { var mx = (me.x + 10) * k, my = (me.y + 6) * k, s2 = big ? 7 : 11; h += '<path d="M' + mx + ',' + (my - s2) + ' L' + (mx + s2 * .7) + ',' + (my + s2) + ' L' + mx + ',' + (my + s2 * .45) + ' L' + (mx - s2 * .7) + ',' + (my + s2) + ' Z" fill="' + C.fg + '"/>'; }
-    if (big) h += '<text x="-288" y="-282" font-size="12" fill="' + C.muted + '" font-family="JetBrains Mono, monospace">N ↑ · 半径 ' + c.r + ' 格 · 示例布局</text>';
+    if (me && scen !== "won") { var mx = (me.x + 24) * k, my = (me.y - 10) * k, s2 = 7; h += '<path d="M' + mx + ',' + (my - s2) + ' L' + (mx + s2 * .7) + ',' + (my + s2) + ' L' + mx + ',' + (my + s2 * .45) + ' L' + (mx - s2 * .7) + ',' + (my + s2) + ' Z" fill="' + C.fg + '" stroke="rgba(10,12,15,.9)" stroke-width="1"/>'; }
+    h += '<text x="288" y="290" text-anchor="end" font-size="11" fill="' + C.fg + '" stroke="rgba(10,12,15,.85)" stroke-width="3" paint-order="stroke" font-family="JetBrains Mono, monospace">N ↑ · 城半径 ' + c.r + ' 格 · 示例布局</text>';
     svg.innerHTML = h;
   }
   function toast(kind, main, sub) {
@@ -344,7 +375,7 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
     var id = ++toastSeq; setTimeout(function () { if (d.parentNode && scen !== "won") d.parentNode.removeChild(d); }, 6000 + id * 0);
   }
   function banner(l1, l2, col) { var b = document.getElementById("banner"); document.getElementById("b1").textContent = l1; document.getElementById("b1").style.color = col; document.getElementById("b2").textContent = l2; b.hidden = false; }
-  function render() { renderTokens(); renderPanel(); renderMap(document.getElementById("mini"), false); renderMap(document.getElementById("map"), true); }
+  function render() { renderTokens(); renderPanel(); renderMap(document.getElementById("map"), true); }
 
   // ---- simulate (x3 speed) ----
   var bannerUntil = 0;
