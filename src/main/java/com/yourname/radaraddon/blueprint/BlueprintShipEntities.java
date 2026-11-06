@@ -987,24 +987,8 @@ public final class BlueprintShipEntities {
 
     @javax.annotation.Nullable
     private static Object shipMountedTo(Entity e) {
-        try {
-            Class<?> kt = Class.forName("org.valkyrienskies.mod.common.VSGameUtilsKt");
-            try {
-                return kt.getMethod("getShipMountedTo", Entity.class).invoke(null, e);
-            } catch (NoSuchMethodException ignored) {}
-            try {
-                Object data = kt.getMethod("getShipMountedToData", Entity.class).invoke(null, e);
-                if (data == null) return null;
-                for (String n : new String[]{"getShip", "ship"}) {
-                    try {
-                        var m = data.getClass().getMethod(n);
-                        Object r = m.invoke(data);
-                        if (r != null) return r;
-                    } catch (ReflectiveOperationException ignored) {}
-                }
-            } catch (NoSuchMethodException ignored) {}
-        } catch (Throwable ignored) {}
-        return null;
+        // VsMountedShip: no Class.getMethod on VSGameUtilsKt (its ClientLevel overloads throw on a dedicated server, user 11-06)
+        return com.yourname.radaraddon.vs2.VsMountedShip.of(e);
     }
 
     public static boolean isShipStructureEntity(Entity e) {

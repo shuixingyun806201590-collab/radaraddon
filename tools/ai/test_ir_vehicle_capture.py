@@ -39,7 +39,7 @@ P+'campaign/CampaignSavedData.java':'''package com.yourname.radaraddon.campaign;
 P+'campaign/PlayerAirFeel.java':'''package com.yourname.radaraddon.campaign;public class PlayerAirFeel {public static boolean aircraft(Object kind){return true;}}''',
 P+'radar/AirTargetCheck.java':'''package com.yourname.radaraddon.radar;public class AirTargetCheck {public static boolean airOnly(net.minecraft.world.entity.Entity e){return true;}public static boolean isAir(net.minecraft.server.level.ServerLevel l,long id){return true;}public static boolean isAirLiving(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.LivingEntity e){return !e.onGround();}}''',
 P+'radar/SensorScanOps.java':'''package com.yourname.radaraddon.radar;public class SensorScanOps {public static boolean clear=true;public static boolean irClear(net.minecraft.server.level.ServerLevel l,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b){return clear;}}''',
-P+'RadarAddonMod.java':'''package com.yourname.radaraddon;public class RadarAddonMod {public static Log LOGGER=new Log();public static class Log {public void debug(String s,Object... a){}}}''',
+P+'RadarAddonMod.java':'''package com.yourname.radaraddon;public class RadarAddonMod {public static Log LOGGER=new Log();public static class Log {public void debug(String s,Object... a){}public void warn(String s,Object... a){}}}''',
 P+'IffRegistry.java':'''package com.yourname.radaraddon;public class IffRegistry {public static boolean friend;public static boolean isFriend(net.minecraft.server.level.ServerLevel l,long a,long b){return friend;}}''',
 P+'guidance/ir/IrScanBudget.java':'''package com.yourname.radaraddon.guidance.ir;public class IrScanBudget {public static boolean allowed=true;public static boolean tryAcquire(net.minecraft.server.level.ServerLevel l){return allowed;}}''',
 })
@@ -73,7 +73,7 @@ public class CaptureChecks {
 '''
 
 def run(mutation=None, extra=None, harness=None):
-    files=['vs2/VsEntityShip.java','vs2/ReflectCache.java']
+    files=['vs2/VsEntityShip.java','vs2/ReflectCache.java','vs2/VsMountedShip.java']
     files += ['guidance/ir/'+x+'.java' for x in ('IrSceneScan','IrHeatSource','IrSignature','IrSeekerSpec','IrSeekerLogic','IrSeekerState','IrSeekerStep','IrRackJudge','IrRackSeekerState','IrRackView','IrCue','IrRackSeeker','IrVirtualLaunch')]
     files += ['guidance/aam/'+x+'.java' for x in ('IrCaptureKey','IrCaptureRules','IrCaptureDetail')]
     with tempfile.TemporaryDirectory(prefix='ir-vehicle-') as td:

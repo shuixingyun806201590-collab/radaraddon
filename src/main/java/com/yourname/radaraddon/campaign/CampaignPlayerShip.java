@@ -23,7 +23,6 @@ public final class CampaignPlayerShip {
     /** 包围盒余量：1 格 + 船体 LAG_TICKS tick 的位移（停着的船仍是 1 格，码头上的人不算在船上），封顶 MAX_SLACK。 */
     static final double LAG_TICKS=4,MAX_SLACK=40;
     static double slack(Object ship,AABB box){double v=VsPhysics.pointVelocity(ship,box.getCenter()).length()/20;return Math.min(MAX_SLACK,1+v*LAG_TICKS);}
-    private static volatile Method mounted;private static volatile boolean mountedLooked;
     private CampaignPlayerShip(){}
 
     public static long of(ServerPlayer p){
@@ -60,10 +59,6 @@ public final class CampaignPlayerShip {
         HOW.put(p.getUUID(),best!=0?"包围盒":p.getVehicle()==null?"无（没有骑乘任何实体）":"无（骑乘 "+p.getVehicle().getType().toShortString()+" 但不在船上）");
         return best;
     }
-    private static Object mountedShip(Entity e){
-        try{
-            if(!mountedLooked){mountedLooked=true;try{mounted=Class.forName("org.valkyrienskies.mod.common.VSGameUtilsKt").getMethod("getShipMountedTo",Entity.class);}catch(ReflectiveOperationException ignored){mounted=null;}}
-            return mounted==null?null:mounted.invoke(null,e);
-        }catch(ReflectiveOperationException|RuntimeException ex){return null;}
-    }
+    // getMethod on VSGameUtilsKt resolves its ClientLevel overloads: fails on a dedicated server (VsMountedShip, user 11-06)
+    private static Object mountedShip(Entity e){return com.yourname.radaraddon.vs2.VsMountedShip.of(e);}
 }

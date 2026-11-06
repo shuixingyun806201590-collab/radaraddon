@@ -14,8 +14,8 @@ final class VsEntityShip {
             Object ship = VsPhysics.shipAt(entity.level(), at.blockPosition());
             if (valid(entity, ship)) return ship;
         }
-        Class<?> api = ReflectCache.classVia(VsEntityShip.class, "org.valkyrienskies.mod.common.VSGameUtilsKt");
-        Object mounted = invoke(ReflectCache.publicMethod(api, "getShipMountedTo", Entity.class), null, entity);
+        // never Class.getMethod on VSGameUtilsKt: its ClientLevel overloads crash a dedicated server (VsMountedShip)
+        Object mounted = VsMountedShip.of(entity);
         if (valid(entity, mounted)) return mounted;
         // Deck contact is current only. Never use VS's lingering drag memory after the player jumps off.
         if (!entity.onGround()) return null;
