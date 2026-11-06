@@ -108,3 +108,14 @@
 - 产物build/release-candidates/0.1.6-54cbfae96/early-warning-0.1.6.jar，86,246,383 bytes，SHA256 FA0427E1AA5A89CD53AFC64A516005BDA7CE26E0B56A8DB10A23DF1728587730；manifest/SHA256SUMS/deployment.json同目录。
 - 旧0.1.5.4/F2DA9FB9核验备份海猴radaraddon-backups/20261106-234016/early-warning-0.1.5.4.jar与atomic-old.jar。核验暂存hash/旧包无并发变化后2026-11-06T23:40:17.5718101+08:00 File.Replace旧精确路径再重命名early-warning-0.1.6.jar；安装hash一致、mods仅新版本一份，无重复模组。当时未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
 - 主376/observer4等不变；联机所有端同包重启。回退完全退出后将新包移出mods并恢复上述0.1.5.4备份，避免双版本。
+
+
+## 11-07 拉新保持0.1.6（01:50）
+
+- 用户要求最新代码、0.1.6、直接覆盖。clean树快进origin/integrate-20261014@d04b229f189b8795b41b7583daec4a172afb3466，无冲突/另改源码；release/0.1.6-20261106继续使用。含TK-015共享船锚点、光矛随船显示/异步射线租约、专服反射dist错误处理、机载雷达串台修复、路网tick超支偿还；吊臂头漂移本次仅调查卡，不能称修复。
+- reobfJar --offline含sealCores通过2m39s、32蓝图、109警告，无编译错误；D:/5-package-20261107-build.log。包version0.1.6/commitd04b229f189b/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 五专项3 PASS：test_light_lance_ship（31项，含旧路径滞后与变异）、test_campaign_road_runtime、test_airborne_ant_screen；test_light_lance为167过/1旧资源字节复现失败，test_light_lance_anim为173过/同一失败，51文件47字节差异；两组仍记FAIL，不生成覆盖美术。证据D:/5-package-20261107-tests.json及对应test_*.py.log，Java/Python显式UTF8。世界替身、纯规则和源码契约不等于游戏/真实专服验证。
+- 旧寻路性能/HUD失败、步兵变异夹具过期、坦克/ground超时等未全量复审，缺口保留。专服踢人、雷达面板串台、快船光矛/射程及帧时运行待验；专服未同步。
+- 产物build/release-candidates/0.1.6-d04b229f1/early-warning-0.1.6.jar，86,259,325 bytes，SHA256 DDC54E726B2A8E6D41AB88BC2A83E05FBACA60257974FF8EACC91120A1E94938；manifest/SHA256SUMS/deployment.json同目录。
+- 旧FA0427E1AA5A89CD53AFC64A516005BDA7CE26E0B56A8DB10A23DF1728587730核验备份海猴radaraddon-backups/20261107-015044/early-warning-0.1.6.jar与atomic-old.jar；暂存hash及旧包无并发变化检查后2026-11-07T01:50:45.3493090+08:00原子File.Replace覆盖，安装hash一致、mods仅一份本模组。当时未检出游戏进程，未结束/启动进程，配置/存档/训练/录像未动。
+- light_lance协议升v3，observer4/主376等见manifest；联机所有端必须同jar重启，版本号相同不能代替包一致。回退完全退出后恢复上述FA0427E1备份。
