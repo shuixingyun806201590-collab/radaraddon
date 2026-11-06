@@ -80,5 +80,24 @@ cols = set(re.findall(r"0x[0-9A-Fa-f]{8}", hud))
 check(cols <= {"0xFF62B6FF", "0xFFFF5A4A", "0xFFE9E4DC", "0xFF98A0AA", "0x9E0A0C0F", "0x80E9E4DC"}, "S2: the HUD uses only blue / red as state colours (user 11-06), plus text greys")
 check("hp" in cs and '"he"' in cs and "SHAPES_SENT.values()" in cs, "S2: snapshot carries the player's sector heads; outlines resent after a relog")
 
+# ---- S4b: the town air-defence ring ----
+fl = rd("CampaignCityFlak.java")
+fs = rd("CampaignCityFlakShot.java")
+check("CampaignCityFlak.tick(l,d);" in rt, "S4b: the flak runs from the campaign tick")
+check("if (!CampaignCitySiege.enabled(d))" in fl, "S4b: gated by city_siege")
+check("CampaignCitySiege.taken(l, slot)" in fl and "if (!capital && !main) continue;" in fl, "S4b: taken towns and scenery towns never fire; the capital and main towns may")
+check("if (!capital && !besieged)" in fl and "PROVOKED_FOR = 2 * 60 * 20" in fl, "S4b: a main town fires under siege or for 2 min after being provoked; the capital always")
+check("IN_FLIGHT = 64" in fl and "FLYING.size() >= IN_FLIGHT" in fl and "ready.sort(" in fl, "S4b: at most 64 rounds in flight, nearest-target guns first")
+check("LIGHT_GAP = 10, HEAVY_GAP = 60, BURST = 40, REST = 40" in fl, "S4b: light 120/min in 2 s bursts with 2 s rests, heavy 20/min")
+check("LIGHT_RANGE = 500, HEAVY_RANGE = 900" in fl and "MIN_AGL = 8" in fl, "S4b: ranges 500 / 900, targets above 8 blocks over their ground")
+check("a.aircraft()" in fl and "inSight(" in fl and "friendlyInLine(" in fl, "S4b: aircraft only, in sight from the muzzle, no friendly in the line")
+check('"antiair_he_shell"' in fs and 'ModList.get().isLoaded(CBCMS)' in fs and "CampaignGepardGun.PROXIMITY" in fs and '"shrapnel_shell"' in fs, "S4b: heavy = CBCMS antiair_he_shell with CBC's proximity fuze, CBC shrapnel without CBCMS (D9)")
+check("CampaignGepardGun.fire(l, muzzle, aim, true, range, source)" in fs, "S4b: light = the Gepard's proximity-fused flak_autocannon")
+check("HEAVY_HP = 4, LIGHT_HP = 3" in fl and "CAPITAL_REPAIR = 20 * 60 * 20" in fl and "Long.MAX_VALUE" in fl, "S4b: D8 - sites silenced by hits; the capital's back in 20 min, a main town's when the siege ends")
+check("l.isLoaded(" in fl and fl.find("l.isLoaded(b)") < fl.find("l.getHeight("), "S4b: terrain read only in loaded chunks")
+for name, src in (("CampaignCityFlak.java", fl), ("CampaignCityFlakShot.java", fs)):
+    body3 = src[src.find("public final class"):]
+    check(not re.search(r"\n\s+(static\s+|private\s+|public\s+|final\s+)*(class|record|enum|interface)\s+\w+", body3), "S4b: " + name + " declares no nested types")
+
 print("ALL PASS" if not FAILS else str(len(FAILS)) + " FAILED")
 sys.exit(1 if FAILS else 0)

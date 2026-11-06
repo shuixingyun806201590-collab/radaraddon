@@ -54,6 +54,7 @@ public final class CampaignRuntime {
         t=CampaignBudget.mark(CampaignBudget.WRECK,t);
         CampaignMlrs.tick(l,d); // the MLRS side mission's batteries ripple their salvos round by round
         CampaignGroundTanks.tick(l,d); // GV-5: node T-72s as ground AI tanks (real near players, virtual elsewhere)
+        CampaignCityFlak.tick(l,d); // PL-016 S4b: town air-defence guns (city_siege; works four times a second)
         t=CampaignBudget.mark(CampaignBudget.UNITS,t);
         CampaignVillages.tick(l,d); // village scenery is incremental; also covers formerly empty DEPOT/STRIKE nodes
         t=CampaignBudget.mark(CampaignBudget.BASES,t);
