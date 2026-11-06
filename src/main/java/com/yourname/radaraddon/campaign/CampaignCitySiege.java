@@ -397,6 +397,14 @@ public final class CampaignCitySiege {
         return zone >= 0 && zone < ZONES ? CampaignSiegeData.get(l).main[zone] : -1;
     }
 
+    /** A town siege is running (city_siege on, a siege saved and not won): a queued stronghold waits (CampaignFront.free). */
+    public static boolean anyActive(ServerLevel l, CampaignSavedData d) {
+        if (!enabled(d)) return false;
+        CampaignSiegeData sd = CampaignSiegeData.get(l);
+        for (int s : sd.siege.keySet()) if (!sd.taken.contains(s)) return true;
+        return false;
+    }
+
     /** The town is under siege right now. */
     public static boolean besieged(int slot) {
         return slot >= 0 && slot < MAX_SLOTS && CITY[slot] != null && !CITY[slot].won();

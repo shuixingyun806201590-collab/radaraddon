@@ -125,7 +125,7 @@ raids = rd("CampaignRaids.java")
 # 1. trigger: launchers AND radar gone; PAC/coastal only; one at a time, the rest queue without a hole
 check("if(any&&eye!=null&&!eye.alive()&&!weapons){scuttle(l,d,n);" in rt and "CampaignFront.contest(l,d,n);return;}" in rt, "launchers + radar destroyed opens a stronghold")
 check('if(!(n.type.equals("PAC")||n.coastal())||n.nuked||holdsNode(d,n.id)' in front, "only PAC / coastal nodes, never twice, never in fallout")
-check("if(current(d)==null)open(l,d,s);" in front and "s.state=CampaignSite.QUEUED" in front, "one contest at a time; others queue")
+check("if(free(l,d))open(l,d,s);" in front and "return current(d)==null&&" in front and "s.state=CampaignSite.QUEUED" in front, "one contest at a time (and none during a town siege, PL-016 S3); others queue")
 check("if(s.active()&&s.radius>0&&" in front, "a queued site digs no hole")
 check("if(n.depot()||CampaignFront.holdsNode(d,n.id))return;" in rt, "a queued/contested/captured node is not rebuilt elsewhere and does not repair itself")
 # 2. waves and slot rotation

@@ -56,5 +56,10 @@ check("SiegeGate.pickMain(" in cs and "sd.main[zone]" in cs, "siege: one main to
 check("cd.state.length" in cs and "Math.floorMod(slot, ZONES)" in cs, "siege: keyed by town slot (CITY-31), zone = slot % ZONES")
 check("CampaignCityBuild.planOf(slot)" in cs, "siege: sectors from the town's plan via CampaignCityBuild.planOf (city7)")
 
+fr = rd("CampaignFront.java")
+check("static boolean free(ServerLevel l,CampaignSavedData d){return current(d)==null&&!CampaignCitySiege.anyActive(l,d);}" in fr, "one fight at a time: a stronghold opens only with no town siege running")
+check(fr.count("if(free(l,d))") == 2 and "if(current(d)==null)open(" not in fr and "if(current(d)==null)for(" not in fr, "one fight at a time: both places that open a queued stronghold check free()")
+check("busy = CampaignFront.current(d) != null || anotherSiege(" in cs, "one fight at a time: a siege does not start while a stronghold is contested")
+
 print("ALL PASS" if not FAILS else str(len(FAILS)) + " FAILED")
 sys.exit(1 if FAILS else 0)

@@ -76,6 +76,6 @@
 
 ## 7 风险与未知
 - 已核：按 group 找据点的地方（`formationSite`、`CampaignHerald`、`CampaignSiegeView`、`CampaignRaids`）都是等值比较据点自己的号，新号段不会命中；`siegeUnit` 会命中（见第 3 段，按据点增援对待）。
-- 攻城进行中时 `CampaignFront.contest` 仍可能开新据点（它不知道攻城）；SiegeGate 只挡“据点进行中不开攻城”这一边。实测若两头同时打，再加反向互斥。
+- ~~攻城进行中时 `CampaignFront.contest` 仍可能开新据点~~ → 11-06 已做成双向互斥（整合会话要求）：`CampaignFront.free(l,d)` = 没有争夺中的据点 **且** `CampaignCitySiege.anyActive` 为假；据点开启的两处（新开、排队顺延）都改用它；攻城一侧仍是 `SiegeGate` 的 BUSY。`city_siege` 关时攻城不挡据点。
 - 守城坦克（S5）没到之前，区块里的敌方只有附近节点的 T72，攻城会偏容易；导演仍会派空中。
 - `aboardAircraft` 用 `CampaignIntel.airborne` 是否把直升机悬停算进去未核。

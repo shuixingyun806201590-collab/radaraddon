@@ -61,6 +61,8 @@ public final class CampaignFront {
     /** 排队、争夺、占领期间原节点不在别处重建。 */
     public static boolean holdsNode(CampaignSavedData d,int node){return siteOfNode(d,node)!=null;}
     /** 正在打的那一个（失守后等修复的不算：下一个排队的可以开始）。 */
+    /** A queued stronghold may open: none contested and no town siege running (PL-016 S3: one fight at a time, both ways). */
+    static boolean free(ServerLevel l,CampaignSavedData d){return current(d)==null&&!CampaignCitySiege.anyActive(l,d);}
     static CampaignSite current(CampaignSavedData d){for(CampaignSite s:d.sites)if(s.state==CampaignSite.CONTESTED&&s.phase!=CampaignSite.REPAIR)return s;return null;}
     /** 本据点派出的栏位机、运输机、护航与支线防空车共用的 group。 */
     static int group(CampaignSite s){return -(1000+s.id);}
@@ -74,7 +76,7 @@ public final class CampaignFront {
         if(!(n.type.equals("PAC")||n.coastal())||n.nuked||holdsNode(d,n.id)||n.zone<0||n.zone>=d.regions.size()||CampaignNuke.ruined(d,n.pos.x,n.pos.z))return;
         CampaignSite s=new CampaignSite();s.id=d.nextSite++;s.node=n.id;s.zone=n.zone;s.nodeType=n.type;s.pos=n.pos;s.state=CampaignSite.QUEUED;s.createdAt=d.clock;s.changedAt=d.clock;
         d.sites.add(s);d.setDirty();
-        if(current(d)==null)open(l,d,s);
+        if(free(l,d))open(l,d,s);
         else all(l,"§7[战役] "+typeName(n.type)+"节点被摧毁，据点 #"+s.id+" 排队中：当前争夺结束后立即开始。");
         RadarAddonMod.LOGGER.info("Campaign site {} at node {} ({}) {}",s.id,n.id,s.pos,s.state==CampaignSite.QUEUED?"queued":"contested");
     }
@@ -125,7 +127,7 @@ public final class CampaignFront {
             if(s.state==CampaignSite.CONTESTED)siege(l,d,s);
             else if(s.state==CampaignSite.CLOSING&&d.clock-s.changedAt>CampaignSite.ANIM_TICKS){clearPallet(l,s);d.sites.remove(s);d.setDirty();}
         }
-        if(current(d)==null)for(CampaignSite s:d.sites)if(s.state==CampaignSite.QUEUED){open(l,d,s);break;}
+        if(free(l,d))for(CampaignSite s:d.sites)if(s.state==CampaignSite.QUEUED){open(l,d,s);break;}
         CampaignHerald.tick(l,d); // CZ-3: inbound bearings from real hulls, stuck units rerolled / given up
         updateHoles(d);
     }
