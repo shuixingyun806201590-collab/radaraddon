@@ -72,6 +72,9 @@ public final class ClassifyCheck {
 		// a closed trapdoor awning 2 over the pavement: the 3-high hull cannot pass under it
 		v.set(36, 64, 20, "smooth_stone");
 		v.set(36, 67, 20, "dark_oak_trapdoor");
+		// [rule crush] GV-20: a strip of bottom slabs across a street (a sloped town street's step, ground lower on both sides along x) is a
+		// half step the hull drives onto, not a crushable wall
+		for (int z = 9; z <= 11; z++) v.set(90, 65, z, "smooth_stone_slab[type=bottom]");
 		// [rule tall]: a mod block taller than a block reads hard: (none in the vanilla table: a fence gate stands 1.5 but is tagged)
 		// [rule overhang]: a tram chain 7 over the street (GV-16)
 		v.set(40, 72, 0, "chain[axis=x]");
@@ -121,6 +124,7 @@ public final class ClassifyCheck {
 		col("tunnel-shoulder", c, 64, 0, GroundCell.OPEN, 65.0);
 		col("truss-deck", c, 77, 0, GroundCell.ROAD, 65.0);
 		col("truss-step-slab", c, 80, 0, GroundCell.ROAD, 65.5);
+		col("street-slab-step", c, 90, 10, GroundCell.OPEN, 65.5);
 		System.out.println(fails == 0 ? "CLASSIFY ALL PASS" : "CLASSIFY FAIL " + fails);
 	}
 }

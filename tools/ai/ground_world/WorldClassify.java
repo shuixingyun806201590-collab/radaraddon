@@ -19,7 +19,7 @@ final class WorldClassify {
 	int hullHeight = 3;
 	int crushRise = 3;
 	double crushMass = 14_000.0;
-	static final double CRUSH_THIN = 1.0;
+	static final double CRUSH_THIN = 1.0, HALF_STEP = 0.5 + 1.0e-6;
 	/** The road's hard width + 0.5 ({@code CampaignRoadQuery.hardRadius}: half width + shoulders + 0.5). */
 	double hardRadius = 4.5;
 	final WorldVoxels v;
@@ -221,6 +221,11 @@ final class WorldClassify {
 		if (floor == Integer.MIN_VALUE) return false;
 		int count = top - floor;
 		if (count > crushUp.length) return false;
+		// GV-20: one block whose collision tops out at half a block (a bottom slab: a sloped street's step) is a step, not a wall
+		if (count == 1) {
+			WorldBlocks.Props step = v.props(x, top, z);
+			if (step.collides() && step.top <= HALF_STEP) return false;
+		}
 		for (int k = 0; k < count; k++) {
 			TrackCrushBlock b = block(x, floor + 1 + k, z, bestThick);
 			if (!TrackCrush.eligible(b)) return false;

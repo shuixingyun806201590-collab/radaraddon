@@ -66,6 +66,8 @@ public final class GroundTerrainLevel implements GroundTerrain {
 	public double crushMass = 14_000.0;
 	/** Approach speed reported for a single-layer obstacle (the crush rule needs more than {@link TrackCrush#SPEED_MIN}). */
 	static final double CRUSH_THIN = 1.0;
+	/** GV-20: a one-block obstacle whose collision tops out at this (a bottom slab, a carpet) is a step, not a crushable wall. */
+	static final double HALF_STEP = 0.5 + 1.0e-6;
 	private final TrackCrushLevel crushLevel;
 	private final TrackCrushBlock[] crushUp = new TrackCrushBlock[TrackCrush.COLUMN_MAX];
 	private final ServerLevel level;
@@ -316,6 +318,13 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		if (floor == Integer.MIN_VALUE) return false;
 		int count = top - floor;
 		if (count > crushUp.length) return false;
+		// GV-20 (towns v37+: a sloped street's half-slab steps, a slab strip between lower columns read as a 0.5 wall needing 5.1 m/s and
+		// narrowed main streets to 7 m): one block whose collision tops out at half a block is a step the hull drives onto, not a wall
+		if (count == 1) {
+			LevelChunk c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+			VoxelShape step = c == null ? null : c.getBlockState(pos.set(x, top, z)).getCollisionShape(level, pos);
+			if (step != null && !step.isEmpty() && step.max(Direction.Axis.Y) <= HALF_STEP) return false;
+		}
 		for (int k = 0; k < count; k++) {
 			TrackCrushBlock b = crushLevel.block(x, floor + 1 + k, z, bestThick);
 			if (!TrackCrush.eligible(b)) return false;
