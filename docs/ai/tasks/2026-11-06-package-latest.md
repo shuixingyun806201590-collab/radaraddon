@@ -88,3 +88,14 @@
 - 产物build/release-candidates/0.1.5.4-0a5ab8344/early-warning-0.1.5.4.jar，86,156,398 bytes；SHA256 C09D1BB9A010D0A2ABFD732550C8110F71D2B2DD3B214D2DE93A51C49EAD0AEE，同目录manifest/SHA256SUMS/deployment.json。
 - 旧B519D00A8513B4AC1BAF34E36A20BE773CE073259C104C429595348AD887D278核验备份海猴radaraddon-backups/20261106-221553/early-warning-0.1.5.4.jar及atomic-old.jar；核对暂存/旧包无并发变化后2026-11-06T22:15:54.9709852+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组；当时未检出游戏进程。
 - 未结束/启动游戏，配置/存档/训练/录像未动。主376/observer4等不变；所有端同包重启，专服未同步；新防空引信/弹道、出兵、冷却、复制外观及实际游戏运行待验。回退全退后恢复上述B519D00A备份。
+
+
+## 同日第九轮：a885c8b29 攻城生成与渲染优化（23:34）
+
+- 用户授权拉最新直接覆盖；clean树快进origin/integrate-20261014@a885c8b29f812b8fa1e23d536cf5fdd77ed8d84d，无冲突/本轮另改源码，版本0.1.5.4。增量含攻城固定翼远离城镇高空生成、坦克仅开放街道生成/越界回锚/最多3辆、步兵恢复与驻守/软依赖Musket发射和声音、步兵LOD与轨道二分查找、HUD圆环缓存。保留其他会话工作。
+- reobfJar --offline含sealCores通过3m2s、32蓝图、109警告、无编译错误；D:/5-package-20261106-r9-build.log。0.1.5.4/commita885c8b29f81/dirty=false，全ZIP CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 六专项3 PASS：test_siege_air_entry、test_siege_hud_cache、test_campaign_kill_hud；test_campaign_threat_hud FAIL原有launchers face the open side；test_soldier_rules主检查14926过0失败，但变异9的SoldierRoster锚点不再唯一匹配，测试夹具过期，整组FAIL；test_siege_tanks主检查4449过0失败，完整变异未在150s内完成，整组TIMEOUT150。证据D:/5-package-20261106-r9-tests.json及r9-test_*.py.log，不以主检查数代替整套通过、不反复跑到通过。
+- 上述带桩生产方法/纯规则/离线模拟/源码契约不等于游戏运行或性能提升。旧寻路性能FAIL、ground tac/campaign超时、光矛资源字节失败等未重审，继续保留。游戏帧时间、声音/软依赖弹丸、实体生成/碰撞/攻城及联机均运行待验，专服未同步。
+- 产物build/release-candidates/0.1.5.4-a885c8b29/early-warning-0.1.5.4.jar，86,246,391 bytes；SHA256 F2DA9FB9342437B29900C5024EFF67D2F8DD362B73005BB57B69344BB4C66B9B，同目录manifest/SHA256SUMS/deployment.json。
+- 旧C09D1BB9A010D0A2ABFD732550C8110F71D2B2DD3B214D2DE93A51C49EAD0AEE核验备份海猴radaraddon-backups/20261106-233428/early-warning-0.1.5.4.jar及atomic-old.jar；暂存hash和旧包无并发变化检查后2026-11-06T23:34:29.8776009+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组；未检出游戏进程，未结束/启动进程，配置/存档/训练/录像未动。
+- 主376/observer4等不变；各端同包重启。回退完全退出后恢复上述C09D1BB9备份。
