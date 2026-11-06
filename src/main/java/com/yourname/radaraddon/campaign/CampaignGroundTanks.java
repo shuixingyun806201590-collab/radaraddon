@@ -731,7 +731,9 @@ public final class CampaignGroundTanks {
 							solid[k] = s;
 						}
 					}
+					// every column must be loaded before the box is read: Level.getBlockState on an unloaded chunk loads it on the server thread
 					boolean clear = true;
+					for (int t : tops) if (t == Integer.MIN_VALUE) { clear = false; break; }
 					for (int dz = -half; dz <= half && clear; dz++) {
 						for (int dx = -half; dx <= half && clear; dx++) {
 							for (int y = floor + 1; y <= floor + height && clear; y++) {
