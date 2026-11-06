@@ -13,6 +13,11 @@ public final class SoldierClient {
 
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
+        if (SoldierContent.SOLDIER == null) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[Siege] soldier entity type not registered: no soldier renderer");
+            return;
+        }
         e.registerEntityRenderer(SoldierContent.SOLDIER, SiegeSoldierRenderer::new);
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] soldier renderer registered for {}", SoldierContent.ID);
     }
 }

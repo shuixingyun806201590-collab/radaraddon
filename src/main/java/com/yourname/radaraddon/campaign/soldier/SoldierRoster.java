@@ -81,4 +81,21 @@ public final class SoldierRoster {
         if (Math.abs(top - level) > LEVEL_TRUST) return new int[]{top, top - 12};
         return new int[]{Math.min(top, level + 6), level - 8};
     }
+
+    /**
+     * A resumed siege's garrison (soldiers are not saved): {sector, soldiers} - a squad of SoldierSquads.MIN in each sector the
+     * enemy holds (holder FOE), the square kind first, then by sector number, within SoldierSquads.CAP. Sectors the players
+     * hold or contest get none.
+     */
+    public static java.util.List<int[]> resumeGarrison(int[] kinds, int[] holder, int squareKind) {
+        java.util.List<int[]> out = new ArrayList<>();
+        int left = SoldierSquads.CAP;
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < holder.length && left >= SoldierSquads.MIN; i++) {
+                if (holder[i] != FOE || (kinds[i] == squareKind) != (pass == 0)) continue;
+                out.add(new int[]{i, SoldierSquads.MIN});
+                left -= SoldierSquads.MIN;
+            }
+        return out;
+    }
 }

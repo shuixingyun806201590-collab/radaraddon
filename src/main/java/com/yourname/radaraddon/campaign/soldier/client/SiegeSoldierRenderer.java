@@ -26,6 +26,19 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
     public SiegeSoldierRenderer(EntityRendererProvider.Context context) {
         super(context);
         shadowRadius = 0.5f;
+        // built on every resource (re)load: say whether the soldier art is there, and start parsing it off the render thread
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        int found = 0;
+        for (int k = 0; k < SoldierKind.COUNT; k++)
+            for (int p = SoldierPose.HOLD; p <= SoldierPose.RELOAD; p++) {
+                String id = SoldierKind.model(k, p);
+                if (k == SoldierKind.VERBA && p == SoldierPose.RELOAD) continue;   // VERBA reload shows hold
+                boolean json = context.getResourceManager().getResource(new ResourceLocation("radaraddon", "sam_models/" + id + ".json")).isPresent();
+                boolean png = context.getResourceManager().getResource(SamModels.texture(id)).isPresent();
+                if (json && png) { found++; SamModels.ready(id); } else missing.add(id + (json ? "" : " json") + (png ? "" : " png"));
+            }
+        if (missing.isEmpty()) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] soldier renderer ready: {} soldier models found, parsing in the background", found);
+        else com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Siege] soldier renderer: {} models found, MISSING {} - those soldiers will not show", found, missing);
     }
 
     @Override
