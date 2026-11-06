@@ -14,11 +14,12 @@ package com.yourname.radaraddon.cannon.lance;
  */
 public final class LanceBurn {
     /** Cells (Chebyshev, in the hit's own block grid: ship storage cells or world) a slide may jump between two hits. */
-    public static final int SLIDE = 2;
+    public static final int SLIDE = 3;
     /** Ticks without a hit after which the burn is lost (beam off the target, retargeted). */
     public static final long GAP = 12;
-    /** Carry cap in hits of the current dose (a still red beam needs ~6 hits per locometal layer). */
-    public static final double CARRY_HITS = 5.0;
+    /** Carry cap in hits of the current dose: 1.5 s of hits (BLOCK_PERIOD 1 = 20 a second), what a still red beam needs per locometal
+     *  layer, so a beam sliding across a moving hull burns about as fast as on a still one. */
+    public static final double CARRY_HITS = 30.0;
     /** A step whose share along the beam is at least this is "deeper" (burned through), not a slide. */
     public static final double DEEPER = 0.7;
 

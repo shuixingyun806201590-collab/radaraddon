@@ -61,7 +61,9 @@ public final class LanceTuning {
     /** 白/淡蓝点燃实体秒数。 */
     public static final int[] IGNITE_SECONDS = {0, 0, 0, 3, 6};
     public static final int ENTITY_PERIOD = 10;
-    public static final int BLOCK_PERIOD = 5;
+    /** 11-06 moving targets (user: "比之前好的多" but still weak): every tick, so the burn spot (LanceBurn) follows a fast hull one block at a time
+     *  instead of jumping 2-4 blocks between hits; the dose per second is unchanged (BLOCK_DPS x period / TPS). */
+    public static final int BLOCK_PERIOD = 1;
     /** 实体判定半宽（格），与美术光柱 0.6 宽同量级。 */
     public static final double HIT_HALF_WIDTH = 0.4;
 

@@ -99,9 +99,11 @@ public class LanceHarness {
             double hd = 100;
             LanceBurn still = new LanceBurn(); double sb = 0;
             for (int i = 0; i < 6; i++) sb += still.dose(7, 5, 5, 5, 0, 0, 1, 100 + 5 * i, hd);
+            ok(LanceTuning.BLOCK_PERIOD == 1 && LanceBurn.SLIDE >= 3 && LanceBurn.CARRY_HITS * LanceTuning.BLOCK_PERIOD == 30,
+               "burn: every tick, 3-block slides, carry 1.5 s (user 11-06: moving hulls still too hard)");
             ok(sb == 600, "burn: a still target gets exactly one hit's dose per hit (1.5 s calibration kept): " + sb);
             LanceBurn slide = new LanceBurn(); double last = 0, top = 0;
-            for (int i = 0; i < 10; i++) { last = slide.dose(7, 5 + i, 5, 5, 0, 0, 1, 100 + 5 * i, hd); top = Math.max(top, last); }
+            for (int i = 0; i < 60; i++) { last = slide.dose(7, 5 + i, 5, 5, 0, 0, 1, 100 + i, hd); top = Math.max(top, last); }
             ok(top == hd * (1 + LanceBurn.CARRY_HITS) && last == top, "burn: a beam sliding across a moving hull carries its burn, capped at 1+CARRY_HITS hits: " + top);
             LanceBurn deep = new LanceBurn(); deep.dose(7, 5, 5, 5, 0, 0, 1, 100, hd); deep.dose(7, 5, 5, 5, 0, 0, 1, 105, hd);
             ok(deep.dose(7, 5, 5, 6, 0, 0, 1, 110, hd) == hd, "burn: the next layer behind (deeper along the beam) starts fresh, no chain through the hull");
