@@ -141,7 +141,7 @@ public final class CampaignAiPilots {
 
     /** Server stop / campaign reset: nothing is flown any more (the drivers hand their own hulls back on stop). */
     public static synchronized void clear(){FLOWN.clear();REACH.clear();ZONES.clear();}
-    @SubscribeEvent public static void stopped(ServerStoppedEvent e){clear();}
+    @SubscribeEvent public static void stopped(ServerStoppedEvent e){clear();CampaignBodies.PURGE.clear();} // PERF-PHYS: purge queue holds ship ids of this save
 
     private static String bare(String blueprint){if(blueprint==null)return "";int c=blueprint.indexOf(':');return c<0?blueprint:blueprint.substring(c+1);}
 }

@@ -227,6 +227,15 @@ public final class PhysicsHistoryLog {
 
     /** Dedicated-safe: record PhysTPS without the heavy per-ship telemetry scan. */
     public static void onPipelineSample(VsPipelineMetrics m) {
+        onPipelineSample(m, null);
+    }
+
+    /**
+     * Light sampler. PERF-PHYS 11-06: with the server given, an incident also names ships (PhysLowTpsSuspects / PhysSuspectRank: heavy
+     * dynamic bodies, heavy hulls parked in TAOV's pool, most-pushed bodies) with id, blueprint, mass, voxel bound, Y and nearest player;
+     * the line also goes to the server log. The ship scan only runs for an incident (at most every 90 s). Server thread.
+     */
+    public static void onPipelineSample(VsPipelineMetrics m, MinecraftServer server) {
         if (m == null || !m.hooked() || m.tps() < 0) return;
         ensureLoaded();
         long now = System.currentTimeMillis();
@@ -238,12 +247,30 @@ public final class PhysicsHistoryLog {
         int sev = tps < 30 ? 3 : tps < 45 ? 2 : tps < 55 ? 1 : 0;
         SAMPLES.add(new Sample(now, tps, 0f, 0f, 0, 0, sev));
         while (SAMPLES.size() > MAX_SAMPLES) SAMPLES.remove(0);
+        java.util.Map<Long, Integer> forces = server == null ? null : PhysLowTpsSuspects.forceWindow();
         if (tps < LAG_TPS || (rollingTps - tps) >= DROP_DELTA) {
             if (now - lastIncidentMs >= INCIDENT_COOLDOWN_MS) {
                 lastIncidentMs = now;
-                INCIDENTS.add(new Incident(now, tps, 0f, 0L,
-                        String.format(Locale.ROOT, "PhysTPS %.1f（轻量采样）", tps),
-                        List.of()));
+                List<SuspectBrief> briefs = new ArrayList<>();
+                long hot = 0L;
+                String verdict = String.format(Locale.ROOT, "PhysTPS %.1f（轻量采样） voxelChunks=%d", tps, m.voxels());
+                if (server != null) {
+                    try {
+                        List<PhysSuspectRow> picked = PhysSuspectRank.pick(PhysLowTpsSuspects.collect(server, forces));
+                        for (PhysSuspectRow r : picked) {
+                            briefs.add(new SuspectBrief(r.id(), trim(r.name(), 24), PhysSuspectRank.tag(r),
+                                    (float) (r.massKg() / 1000.0), r.forces(), 0, 0L, false, false));
+                        }
+                        if (!picked.isEmpty()) {
+                            hot = picked.get(0).id();
+                            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[vsphys] PhysTPS {} (light sampler, {} voxel chunks): suspects {}",
+                                    String.format(Locale.ROOT, "%.1f", tps), m.voxels(), PhysSuspectRank.line(picked));
+                        }
+                    } catch (RuntimeException e) {
+                        verdict += " (suspect scan failed: " + e.getClass().getSimpleName() + ")";
+                    }
+                }
+                INCIDENTS.add(new Incident(now, tps, 0f, hot, verdict, briefs));
                 while (INCIDENTS.size() > MAX_INCIDENTS) INCIDENTS.remove(0);
             }
         }

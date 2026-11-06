@@ -88,6 +88,7 @@ public final class AiFarKeep {
 	@SubscribeEvent
 	public static void onUnload(LevelEvent.Unload event) {
 		if (!(event.getLevel() instanceof ServerLevel sl)) return;
+		if (sl.dimension() == net.minecraft.world.level.Level.OVERWORLD) KEEP_NOTE.clear(); // diagnostics of this save only
 		int dimKey = System.identityHashCode(sl.dimension());
 		Iterator<Map.Entry<Long, Integer>> it = DIM.entrySet().iterator();
 		while (it.hasNext()) {
@@ -142,8 +143,10 @@ public final class AiFarKeep {
 			// SP-1 (user 10-26 "你不删我的怪我也不删你的怪"): only our own hulls get the long expire range and no-player reset. The name match
 			// that used to cover every TAOV aircraft made TAOV's wild AI immortal: they piled up to its 12-AI cap and natural spawning stopped.
 			if (!campaign && !owned(id, team, lvl)) {
+				note(id, lvl == null ? "no_level" : "not_ours");
 				return false;
 			}
+			note(id, campaign ? "campaign" : "owned");
 			if (lvl instanceof ServerLevel osl) noteOurs(osl, id);
 			apply(be);
 			// A campaign shell (static, flown by teleport) keeps TAOV's 8000 expire range but no world-chunk ticket.
@@ -154,7 +157,12 @@ public final class AiFarKeep {
 				if (pos != null) pulse(sl, id, pos.x, pos.y, pos.z);
 			}
 			return true;
-		} catch (Throwable ignored) {
+		} catch (Throwable failure) {
+			try {
+				Object idObj = be.getClass().getMethod("getShipOrGroundID").invoke(be);
+				if (idObj instanceof Number n) note(n.longValue(), "error:" + failure.getClass().getSimpleName());
+			} catch (Throwable ignored) {
+			}
 			return false;
 		}
 	}
@@ -374,12 +382,40 @@ public final class AiFarKeep {
 		}
 	}
 
-	private static Object levelOf(Object be) {
-		try {
-			return be.getClass().getMethod("getLevel").invoke(be);
-		} catch (Throwable ignored) {
-			return null;
-		}
+	/**
+	 * The manager's level. PERF-PHYS 11-06: this used to be {@code getMethod("getLevel")} only, which finds nothing under the SRG
+	 * names Forge runs Minecraft with (BlockEntity.getLevel = m_58904_). levelOf returned null in the shipped jar, so the campaign
+	 * test in keepFromManager was always false: a campaign hull no pilot of ours touched (warships) kept TAOV's 550-block expire
+	 * range and was pooled OUT_OF_RANGE right after its 1800-block spawn, then rebuilt, pooled again... (ships 182/159/184/214/215).
+	 */
+	static Object levelOf(Object be) {
+		if (be instanceof net.minecraft.world.level.block.entity.BlockEntity b) return b.getLevel(); // compiled call: reobf maps it
+		return SrgInvoke.first(be, "getLevel", "m_58904_");
+	}
+
+	/** Why keepFromManager last kept or let go of a hull (pool log line, PERF-PHYS). Bounded; diagnostics only. */
+	private static final ConcurrentHashMap<Long, String> KEEP_NOTE = new ConcurrentHashMap<>();
+
+	static void note(long id, String why) {
+		if (id == 0L) return;
+		if (KEEP_NOTE.size() > 1024) KEEP_NOTE.clear();
+		KEEP_NOTE.put(id, why);
+	}
+
+	/** Last keepFromManager verdict for this hull: campaign / owned / not_ours / no_level / error:X, or "never" (hook never ran). */
+	public static String lastKeep(long id) {
+		String s = KEEP_NOTE.get(id);
+		return s == null ? "never" : s;
+	}
+
+	/**
+	 * Campaign heartbeat (CampaignBodies.bind / update): puts TAOV's AI managers on this hull on the long expire range directly,
+	 * not only through the hasPlayersAround hook. Ours by definition (a campaign member), so SP-1 holds.
+	 */
+	public static void keepCampaign(ServerLevel sl, Object ship, long id) {
+		if (sl == null || ship == null || id <= 0L) return;
+		bumpManagers(ship);
+		noteOurs(sl, id); // the hook's own verdict (KEEP_NOTE) is left alone: the pool log line wants that one
 	}
 
 	private static Vec3 worldOf(Object be, ServerLevel sl, long id) {

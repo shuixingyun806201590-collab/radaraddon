@@ -138,6 +138,15 @@ public final class ShipForceLedger {
                 (float) Double.longBitsToDouble(a.magSumBits.get()), a.javaNs.get());
     }
 
+    /** Force + torque calls per ship since the last reset, without resetting (light PhysTPS sampler, PhysLowTpsSuspects). */
+    public static Map<Long, Integer> totals() {
+        Map<Long, Integer> out = new java.util.HashMap<>(ACC.size() * 2);
+        for (Map.Entry<Long, ShipForceAcc> e : ACC.entrySet()) {
+            out.put(e.getKey(), e.getValue().forceHits.get() + e.getValue().torqueHits.get());
+        }
+        return out;
+    }
+
     /** 取出窗口快照并清零计数（保留 applier 绑定）；同步刷新热诱导集合 */
     public static Map<Long, ShipForceSnap> snapshotAndReset() {
         Map<Long, ShipForceSnap> out = new ConcurrentHashMap<>();
