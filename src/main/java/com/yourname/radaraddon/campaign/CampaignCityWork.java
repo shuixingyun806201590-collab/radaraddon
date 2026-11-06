@@ -36,6 +36,8 @@ final class CampaignCityWork {
     /** CITY-21: the plan's block indices in band order for the verify, and where each band's begin (one more entry at the end). */
     int[] vorder, vstart;
     CompletableFuture<CityPlan> future;
+    /** CITY-31: a town's own way in being worked out on the planner's thread (a town sited before CITY-31, no road to it). */
+    CompletableFuture<int[]> entry;
     CityPlan plan;
     /** The plan's blocks, and per chunk {next, op indices bottom up}. */
     int[] ox, oy, oz, oid;
@@ -47,6 +49,28 @@ final class CampaignCityWork {
     /** CITY-4 economy review M1: where the plan puts a Create / CBC block (palette id outside minecraft:), as BlockPos longs. The
      *  builder hands them to {@link CampaignCityData} (saved), and {@link CampaignProtection} locks them while the city stands. */
     long[] fixtures = new long[0];
+    /** CITY-28: the plan's track curves (CityPlan#railCurves) not written into their end blocks yet (not saved: a restart writes
+     *  again what is missing, a curve already there is kept). */
+    final java.util.Set<Integer> curvesDone = new java.util.HashSet<>();
+
+    /**
+     * CITY-28: each of the plan's curves whose two end blocks' chunks are finished and loaded goes into their block entities
+     * ({@link CampaignRailBlocks#curve}). Returns the curves still to write.
+     */
+    int curves(ServerLevel l, java.util.Set<Long> finished) {
+        int left = 0;
+        for (int i = 0; i < plan.railCurves.size(); i++) {
+            if (curvesDone.contains(i)) continue;
+            double[] c = plan.railCurves.get(i);
+            long ca = ChunkPos.asLong((int) Math.floor(c[0]) >> 4, (int) Math.floor(c[2]) >> 4), cb = ChunkPos.asLong((int) Math.floor(c[3]) >> 4, (int) Math.floor(c[5]) >> 4);
+            boolean ready = (finished.contains(ca) || !byChunk.containsKey(ca)) && (finished.contains(cb) || !byChunk.containsKey(cb))
+                    && l.getChunkSource().getChunkNow(ChunkPos.getX(ca), ChunkPos.getZ(ca)) != null && l.getChunkSource().getChunkNow(ChunkPos.getX(cb), ChunkPos.getZ(cb)) != null;
+            if (ready && CampaignRailBlocks.curve(l, c)) curvesDone.add(i);
+            else left++;
+        }
+        return left;
+    }
+
     /** CITY-15: the trees each chunk takes down once its plan blocks are in (not saved: a restart looks again). */
     final Map<Long, CampaignCityFelling> felling = new HashMap<>();
 
@@ -78,6 +102,7 @@ final class CampaignCityWork {
         order = new ArrayList<>(byChunk.keySet());
         orderedAt = Long.MIN_VALUE;
         felling.clear();
+        curvesDone.clear();
     }
 
     /**
@@ -143,7 +168,7 @@ final class CampaignCityWork {
             if (l.setBlock(pos, want, FLAGS)) {
                 written++;
                 // CITY-17: the station's train station and buffer stop target its track (their block entities' data)
-                if (want.hasBlockEntity() && plan.station != null) CampaignRailBlocks.bind(l, pos.immutable(), want, plan.station, plan.name);
+                if (want.hasBlockEntity()) CampaignRailBlocks.bind(l, pos.immutable(), want, plan);   // CITY-28: and the goods siding's
             }
         }
         list[0] = at;

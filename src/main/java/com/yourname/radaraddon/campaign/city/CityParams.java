@@ -85,7 +85,19 @@ public final class CityParams {
             /** CITY-26 (user 11-05 "如果是湖泊的话也就是围起来加上栏杆罢了"): the shores of the town's water left as they lie. */
             MUT_OPEN_SHORES = 32,
             /** CITY-26 (user 11-05, in the game: "这里曾经是山顶 所以有些草和花还悬浮在空中"): ground cut or filled without its plants cleared. */
-            MUT_LEAVE_PLANTS = 33;
+            MUT_LEAVE_PLANTS = 33,
+            /** CITY-27 (user 11-05 "识别这个海湾或者说入海口水体来建造大型港口"): no great port on a bay or an estuary (the one pier). */
+            MUT_NO_GREAT_PORT = 34,
+            /** CITY-28 (user 11-05 "港口接铁路"): the great port without its freight line off the station's track. */
+            MUT_NO_FREIGHT = 35,
+            /** CITY-29 (user 11-05 "两层码头 + 游艇码头"): the quay one ramp from the water to the port street, not two levels. */
+            MUT_ONE_LEVEL_QUAY = 36,
+            /** CITY-29: no marina. */
+            MUT_NO_MARINA = 37,
+            /** CITY-30 (user 11-05 "按地形换城的风格"): the town's colours by its province alone, not by its ground. */
+            MUT_NO_TERRAIN_STYLE = 38,
+            /** CITY-31 (user 11-05 "开始做自动刷出了"): a town for a player sited anywhere in his zone, not near him. */
+            MUT_TOWN_ANYWHERE = 39;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */

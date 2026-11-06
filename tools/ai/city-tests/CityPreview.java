@@ -118,7 +118,26 @@ final class CityPreview {
         }
         g2.dispose();
         ImageIO.write(iso, "png", new File(base.getPath() + "-iso.png"));
-        if (System.getProperty("city.blocks") != null) dump(world, top, s, r, new File(System.getProperty("city.blocks"), base.getName() + "-blocks.txt.gz"));
+        if (System.getProperty("city.blocks") != null) {
+            dump(world, top, s, r, new File(System.getProperty("city.blocks"), base.getName() + "-blocks.txt.gz"));
+            if (!plan.railCurves.isEmpty()) curves(plan, s, new File(System.getProperty("city.blocks"), base.getName() + "-curves.json"));
+        }
+    }
+
+    /** CITY-28: the freight line's Create curves (JSON, relative to the centre, as RailChecks writes them) for mc-render --curves. */
+    static void curves(CityPlan plan, CityChecks.Scene s, File out) throws Exception {
+        StringBuilder js = new StringBuilder("[");
+        for (double[] c : plan.railCurves) {
+            if (js.length() > 1) js.append(",");
+            js.append(String.format(java.util.Locale.ROOT, "{\"s1\":[%.4f,%.4f,%.4f],\"s2\":[%.4f,%.4f,%.4f],\"a1\":[%.6f,0,%.6f],\"a2\":[%.6f,0,%.6f],\"track\":\"%s\"}",
+                    c[6] - s.cx, c[7], c[8] - s.cz, c[9] - s.cx, c[10], c[11] - s.cz, c[12], c[13], c[14], c[15], CityStation.TRACK_BLOCK));
+        }
+        java.nio.file.Files.writeString(out.toPath(), js.append("]").toString());
+        if (plan.siding != null) {   // the siding's middle, for a preview's crop
+            int[] sd = plan.siding;
+            java.nio.file.Files.writeString(new File(out.getPath().replace("-curves.json", "-siding.txt")).toPath(),
+                    (sd[0] + com.yourname.radaraddon.campaign.rail.RailGeom.DX[sd[2]] * sd[3] / 2 - s.cx) + " " + (sd[1] + com.yourname.radaraddon.campaign.rail.RailGeom.DZ[sd[2]] * sd[3] / 2 - s.cz));
+        }
     }
 
     /** CITY-7: every visible block (terrain surface included) as "x y z state" lines for tools/ai/mc-render (textured previews). */

@@ -12,7 +12,7 @@ TESTS = ROOT / "tools/ai/city-tests"
 def main() -> int:
     out = pathlib.Path(tempfile.mkdtemp(prefix="city-mod-"))
     try:
-        sources = sorted(str(p) for p in list(CORE.glob("*.java")) + list(TESTS.glob("*.java")))
+        sources = sorted(str(p) for p in list(CORE.glob("*.java")) + list((CORE.parent / "rail").glob("*.java")) + list(TESTS.glob("*.java")))
         javac = subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(out), *sources], capture_output=True, text=True)
         if javac.returncode != 0:
             sys.stdout.write(javac.stdout + javac.stderr)

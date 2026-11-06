@@ -43,6 +43,11 @@ PACKAGE+'.CampaignRoadStyle':'''public class CampaignRoadStyle{static final net.
 STUB['net.minecraft.tags.BlockTags']=STUB['net.minecraft.tags.BlockTags'].replace('WALL_CORALS="wall_coral";','WALL_CORALS="wall_coral",MOSS_REPLACEABLE="#moss_replaceable",LUSH_GROUND_REPLACEABLE="#lush_ground",AZALEA_ROOT_REPLACEABLE="#azalea_root",DRIPSTONE_REPLACEABLE="#dripstone_replaceable",STONE_ORE_REPLACEABLES="#stone_ore",DEEPSLATE_ORE_REPLACEABLES="#deepslate_ore",BASE_STONE_NETHER="#base_stone_nether",PLANKS="planks",WOOL="wool",STAIRS="stairs",SLABS="slab",WALLS="wall",FENCES="fence",DOORS="door",TRAPDOORS="trapdoor",BEDS="bed";')
 STUB['net.minecraft.world.level.levelgen.Heightmap']='''public class Heightmap{public enum Types{MOTION_BLOCKING_NO_LEAVES,WORLD_SURFACE}}'''
 STUB['net.minecraft.core.BlockPos']=STUB['net.minecraft.core.BlockPos'].replace('public boolean equals(','public static long asLong(int x,int y,int z){return new BlockPos(x,y,z).asLong();}public BlockPos immutable(){return new BlockPos(x,y,z);}public boolean equals(')
+# N-1 (unbreakable blocks are kept) and CITY-15 (felling reads packed positions): the probe asks a state's destroy speed, the fellers
+# unpack positions and chunks
+STUB['net.minecraft.world.level.block.state.BlockState']=STUB['net.minecraft.world.level.block.state.BlockState'].replace('public Block getBlock(){return block;}','public Block getBlock(){return block;}public float getDestroySpeed(Object level,Object pos){return block.id.equals("bedrock")?-1:1;}')
+STUB['net.minecraft.core.BlockPos']=STUB['net.minecraft.core.BlockPos'].replace('public boolean equals(','public static int getX(long k){return (int)(k>>38);}public static int getY(long k){return (int)(k<<52>>52);}public static int getZ(long k){return (int)(k<<26>>38);}public boolean equals(')
+STUB['net.minecraft.world.level.ChunkPos']='''public class ChunkPos{public static long asLong(int x,int z){return (x&0xffffffffL)|((long)z<<32);}public static int getX(long k){return (int)k;}public static int getZ(long k){return (int)(k>>>32);}}'''
 STUB['net.minecraft.world.level.block.state.BlockState']=STUB['net.minecraft.world.level.block.state.BlockState'].replace('public boolean hasProperty(Object p){return false;}','public boolean hasProperty(Object p){return false;}public boolean hasBlockEntity(){return false;}public boolean isCollisionShapeFullBlock(Object level,Object pos){return block!=Blocks.AIR;}')
 STUB.update({
 'net.minecraftforge.common.Tags':'''public class Tags{public static class Blocks{public static final String GLASS="glass",CHESTS="chest",STONE="#forge_stone";}}''',
@@ -51,7 +56,7 @@ STUB.update({
 'net.minecraft.world.level.block.VineBlock':'''public class VineBlock extends Block{public VineBlock(String id){super(id);}}''',
 'net.minecraft.world.level.block.MultifaceBlock':'''public class MultifaceBlock extends Block{public MultifaceBlock(String id){super(id);}}''',
 'net.minecraft.world.level.block.SnowLayerBlock':'''public class SnowLayerBlock extends Block{public SnowLayerBlock(String id){super(id);}}''',
-'net.minecraft.resources.ResourceLocation':'''public record ResourceLocation(String path){public String getPath(){return path;}}''',
+'net.minecraft.resources.ResourceLocation':'''public record ResourceLocation(String path){public String getPath(){return path;}@Override public String toString(){return path;}}''',   # toString as the real one: "namespace:path"
 'net.minecraft.core.registries.BuiltInRegistries':'''public class BuiltInRegistries{public static final Reg BLOCK=new Reg();public static class Reg{public net.minecraft.resources.ResourceLocation getKey(net.minecraft.world.level.block.Block b){return new net.minecraft.resources.ResourceLocation(b.id);}}}''',
 'net.minecraft.network.chat.Component':'''public record Component(String text){public static Component literal(String s){return new Component(s);}}''',
 'net.minecraft.world.level.block.entity.SignText':'''public class SignText{public SignText setMessage(int line,net.minecraft.network.chat.Component c){return this;}}''',
@@ -75,7 +80,8 @@ public final class RoadRuntimeCheck{
   l.world.put(wild,new Block("create:limestone#moss_replaceable").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.NATURAL,"another mod's natural stone is ground");
   l.world.put(wild,new GrowingPlantBlock("kaleidoscope_tavern:wild_grapevine").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.PLANT,"a modded vine hung from a tree is a plant");
   l.world.put(wild,new SnowLayerBlock("vintagedelight:salt").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.PLANT,"a modded layer lying on the ground is a plant");
-  l.world.put(wild,new Block("othermod:machine").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.KEEP,"another mod's block without a natural tag or plant class stays someone's");
+  l.world.put(wild,new Block("othermod:machine").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.NATURAL,"CITY-15: another mod's block is cleared like the ground (roads and towns go where nobody built)");
+  l.world.put(wild,new Block("bedrock").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.KEEP,"a block nothing can break stays");
   l.world.put(wild,Blocks.AIR.defaultBlockState());
   int reads=l.reads;l.loaded=false;check(g.classify(0,64,0)==RoadGroundProbe.KEEP&&l.reads==reads,"unloaded chunks are never read");l.loaded=true;
   l.world.put(at,Blocks.OAK_LOG.defaultBlockState());check(!g.tree(0,64,0),"owned tree cannot be felled");l.owned.clear();check(g.tree(0,64,0),"natural unowned tree can be felled");

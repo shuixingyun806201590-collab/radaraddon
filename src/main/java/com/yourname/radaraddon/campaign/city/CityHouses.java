@@ -90,7 +90,7 @@ final class CityHouses {
         if (!id.startsWith("minecraft:")) return state;
         String n = id.substring(10), m = swap(n, "brick", wall);
         if (m == null) m = swap(n, "deepslate_tile", roof);
-        if (m == null && n.equals("granite") && !wall.equals("brick")) m = wall.equals("red_nether_brick") ? "nether_bricks" : "end_stone_bricks";   // the clumps follow the brick
+        if (m == null && n.equals("granite") && !wall.equals("brick")) m = wall.equals("red_nether_brick") ? "nether_bricks" : wall.equals("stone_brick") ? "cracked_stone_bricks" : "end_stone_bricks";   // the clumps follow the brick (CITY-30: a hill town's stone)
         if (m == null && quartz) m = QUARTZ.get(n);
         return m == null ? state : "minecraft:" + m + props;
     }

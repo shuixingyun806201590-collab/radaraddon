@@ -33,14 +33,16 @@ public final class RailBuild {
     public final List<int[]> track = new ArrayList<>();
     /**
      * Curves, primary end first: ax, ay, az, bx, by, bz (the two end blocks), s1x, s1y, s1z, s2x, s2y, s2z (curve starts, y at the
-     * track level), a1x, a1z, a2x, a2z (unit axes into the curve), kind (0 bend, 1 slope).
+     * track level), a1x, a1z, a2x, a2z (unit axes into the curve), kind (0 bend, 1 slope, 2 an S-curve across: CITY-28).
      */
     public final List<double[]> curves = new ArrayList<>();
-    /** The line's centre every ~half block: x, y (track level, fractional on a slope), z, flags (1 viaduct, 2 tunnel, 4 level crossing). */
+    /** The line's centre every ~half block: x, y (track level, fractional on a slope), z, flags (1 viaduct, 2 tunnel, 4 level crossing,
+     *  5 a bridge over a road: CITY-28). */
     public final List<double[]> line = new ArrayList<>();
-    /** The route's nodes: x, z, heading, track level, move kind that ended there (0 straight, 1 bend, -1 start). */
+    /** The route's nodes: x, z, heading, track level, move kind that ended there (0 straight, 1 bend, 2 S-curve, 3 a level straight
+     *  (a siding), -1 start). */
     public final List<int[]> nodes = new ArrayList<>();
-    public int bends, ramps, viaduct, tunnel, crossings, expanded;
+    public int bends, ramps, viaduct, tunnel, crossings, expanded, shifts, overbridges;
     public double length, worstGrade;
     public boolean reached;
     public final List<String> log = new ArrayList<>();
