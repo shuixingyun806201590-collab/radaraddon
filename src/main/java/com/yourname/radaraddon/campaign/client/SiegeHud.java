@@ -20,8 +20,41 @@ public final class SiegeHud {
     static final String[] GLYPH = {"场", "机", "站", "港", ""};
     static final String[] NAME = {"广场", "机场", "火车站", "港口", "居民区"};
     static final int TOKEN = 18, GAP = 5;
+    /**
+     * User 11-06 spark (the HUD 2.5 % of the render thread in a siege, nearly all the token rings rebuilt and ear-clipped every
+     * frame): the rings are recorded once (ThreatCanvas.recorder) and replayed each frame; rebuilt when the snapshot or the blink
+     * changes, at most every REBUILD_MS, or at once when the screen width, the GUI scale or the number of sectors change. Nothing is drawn away from the
+     * besieged town: only in one of its sectors or within NEAR of a sector's centre (the server sends the siege to everyone).
+     */
+    static final long REBUILD_MS = 250;
+    static final double NEAR = 600;
+    static ThreatRecording rings;
+    static CompoundTag ringsFor;
+    static boolean ringsBlink;
+    static int ringsW = -1, ringsN = -1;
+    static float ringsPx = -1;
+    static long ringsAt;
+    /** Ring rebuilds so far (tools/ai/test_siege_hud_cache.py). */
+    static int builds;
 
     private SiegeHud() {}
+
+    /** The player is in the besieged town: in one of its sectors, or within NEAR of a sector's centre. */
+    static boolean inTown(CompoundTag t, ListTag rows, double px, double pz) {
+        if (t.contains("here") && t.getInt("here") >= 0) return true;
+        for (int i = 0; i < rows.size(); i++) {
+            CompoundTag r = rows.getCompound(i);
+            double dx = r.getInt("x") + .5 - px, dz = r.getInt("z") + .5 - pz;
+            if (dx * dx + dz * dz <= NEAR * NEAR) return true;
+        }
+        return false;
+    }
+
+    /** Whether the recorded rings must be rebuilt now. */
+    static boolean stale(CompoundTag t, int n, boolean blink, int w, float px, long now) {
+        if (rings == null || ringsW != w || ringsPx != px || ringsN != n) return true;
+        return (ringsFor != t || ringsBlink != blink) && now - ringsAt >= REBUILD_MS;
+    }
 
     static String sectorName(CompoundTag r) {
         int k = r.getByte("kind");
@@ -40,7 +73,7 @@ public final class SiegeHud {
         Font font = mc.font;
         ListTag rows = t.getList("sectors", Tag.TAG_COMPOUND);
         int n = rows.size();
-        if (n == 0) return;
+        if (n == 0 || !inTown(t, rows, mc.player.getX(), mc.player.getZ())) return;
         int here = t.contains("here") ? t.getInt("here") : -1;
         boolean blink = (System.currentTimeMillis() / 450) % 2 == 0;
 
@@ -51,22 +84,17 @@ public final class SiegeHud {
         // tokens
         int total = n * TOKEN + (n - 1) * GAP, x0 = (w - total) / 2, y0 = 16;
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
-        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
-        c.begin();
-        for (int i = 0; i < n; i++) {
-            CompoundTag r = rows.getCompound(i);
-            double v = r.getShort("v") / 1000.0;
-            double cx = x0 + i * (TOKEN + GAP) + TOKEN / 2.0, cy = y0 + TOKEN / 2.0, rad = TOKEN / 2.0 - 1;
-            int col = sideColor(v) & 0xFFFFFF;
-            c.fill(circle(cx, cy, rad), 0x0A0C0F, .6f);
-            c.stroke(circle(cx, cy, rad), true, 1.2, 0xE9E4DC, .18f);
-            boolean contested = r.getByte("status") == SiegeCapture.CONTESTED;
-            float al = contested && !blink ? .3f : 1f;
-            double frac = Math.min(1, Math.abs(v));
-            if (frac > 0.005) c.stroke(arc(cx, cy, rad, frac, v < 0), false, 1.6, col, al);
-            if (Math.abs(v) >= 1) c.fill(circle(cx, cy, rad - 2.5), col, .18f);
+        long nowMs = System.currentTimeMillis();
+        if (stale(t, n, blink, w, minPx, nowMs)) {
+            rings = rings(rows, n, x0, y0, minPx, blink);
+            ringsFor = t;
+            ringsBlink = blink;
+            ringsW = w;
+            ringsN = n;
+            ringsPx = minPx;
+            ringsAt = nowMs;
         }
-        c.end();
+        ThreatCanvas.replay(g.pose().last().pose(), rings);
         for (int i = 0; i < n; i++) {
             CompoundTag r = rows.getCompound(i);
             int k = r.getByte("kind");
@@ -93,6 +121,26 @@ public final class SiegeHud {
             g.drawCenteredString(font, SiegeClient.banner, 0, 0, SiegeClient.bannerColor);
             g.pose().popPose();
         }
+    }
+
+    /** The token rings (fill, outline, progress arc, the full disc of a held sector), recorded. */
+    static ThreatRecording rings(ListTag rows, int n, int x0, int y0, float minPx, boolean blink) {
+        builds++;
+        ThreatCanvas c = ThreatCanvas.recorder(minPx);
+        for (int i = 0; i < n; i++) {
+            CompoundTag r = rows.getCompound(i);
+            double v = r.getShort("v") / 1000.0;
+            double cx = x0 + i * (TOKEN + GAP) + TOKEN / 2.0, cy = y0 + TOKEN / 2.0, rad = TOKEN / 2.0 - 1;
+            int col = sideColor(v) & 0xFFFFFF;
+            c.fill(circle(cx, cy, rad), 0x0A0C0F, .6f);
+            c.stroke(circle(cx, cy, rad), true, 1.2, 0xE9E4DC, .18f);
+            boolean contested = r.getByte("status") == SiegeCapture.CONTESTED;
+            float al = contested && !blink ? .3f : 1f;
+            double frac = Math.min(1, Math.abs(v));
+            if (frac > 0.005) c.stroke(arc(cx, cy, rad, frac, v < 0), false, 1.6, col, al);
+            if (Math.abs(v) >= 1) c.fill(circle(cx, cy, rad - 2.5), col, .18f);
+        }
+        return c.recording();
     }
 
     private static void panel(GuiGraphics g, Font font, int w, int h, CompoundTag r, int players, int enemies, boolean blink) {
