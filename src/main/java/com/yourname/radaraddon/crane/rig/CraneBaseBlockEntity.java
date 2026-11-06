@@ -595,6 +595,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		parts.addAll(table);
 		assembled = !parts.isEmpty();
 		rows = CraneRigPart.rows(parts);
+		unloadedLogged = 0L;
 	}
 
 	// ---- tick ------------------------------------------------------------------------------------------------------------
@@ -644,11 +645,13 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 			s.step();
 		}
 		CraneRigKinematics.Pose[] pose = CraneRigKinematics.solve(facing().get3DDataValue(), rows, s.values());
+		rebind(pose);
 		for (int i = 0; i < parts.size(); i++) {
 			WeakReference<CranePartEntity> ref = bound.get(parts.get(i).id);
 			CranePartEntity e = ref == null ? null : ref.get();
 			if (e != null && e.isAlive()) {
 				double[] a = pose[i].anchor;
+				e.beforePose();
 				e.setPose(new Vec3(worldPosition.getX() + a[0], worldPosition.getY() + a[1], worldPosition.getZ() + a[2]),
 						pose[i].q);
 			}
@@ -688,6 +691,69 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 				}
 			}
 			wasMoving = moving;
+		}
+	}
+
+	/** RIG-S1: unbound rows are looked up this often (ticks), the client within this far of where the part should be. */
+	static final int REBIND_TICKS = 10;
+	static final double REBIND_REACH = 16.0;
+	/** RIG-S1, server: rows whose part was seen in a chunk not loaded here (logged once per row and assembly). */
+	private long unloadedLogged;
+
+	/**
+	 * RIG-S1 (user 11-06, crane on a VS ship: boom head adrift and twitching, the rope not climbable after rejoining): a
+	 * part only claims its row from its own tick, and a part entity in a chunk this side has not loaded does not tick -
+	 * a client gets only the ship chunks VS sends (the ones with blocks), so a boom run out past the hull lost its tip
+	 * and hook there (the client log after rejoining claimed rows 0 and 1 only). The base looks such a row's entity up
+	 * itself: the server by UUID, the client near where the part should be. Server: a part in a chunk not loaded here is
+	 * not ticked or sent to players - logged once per row (evidence; this does not load chunks).
+	 */
+	private void rebind(CraneRigKinematics.Pose[] pose) {
+		if (level == null || level.getGameTime() % REBIND_TICKS != 0L) {
+			return;
+		}
+		boolean client = level.isClientSide();
+		for (int i = 0; i < parts.size() && i < pose.length; i++) {
+			UUID id = parts.get(i).id;
+			WeakReference<CranePartEntity> ref = bound.get(id);
+			CranePartEntity have = ref == null ? null : ref.get();
+			if (have != null && have.isAlive()) {
+				if (!client && i < 64 && (unloadedLogged & (1L << i)) == 0L
+						&& !level.isLoaded(BlockPos.containing(have.getX() + 0.5, have.getY() + 0.5, have.getZ() + 0.5))) {
+					unloadedLogged |= 1L << i;
+					if (CraneRigProbeLog.on()) {
+						CraneRigProbeLog.line("chunk", worldPosition, String.format(java.util.Locale.ROOT,
+								"part row %d entity %d at %s is in a chunk not loaded on the server (no ship blocks there?): it is"
+										+ " not ticked or sent to players while there", i, have.getId(),
+								BlockPos.containing(have.getX(), have.getY(), have.getZ()).toShortString()));
+					}
+				}
+				continue;
+			}
+			CranePartEntity found = null;
+			if (level instanceof ServerLevel sl) {
+				if (sl.getEntity(id) instanceof CranePartEntity e && e.isAlive()) {
+					found = e;
+				}
+			} else {
+				double[] a = pose[i].anchor;
+				net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(worldPosition.getX() + a[0],
+						worldPosition.getY() + a[1], worldPosition.getZ() + a[2], worldPosition.getX() + a[0] + 1.0,
+						worldPosition.getY() + a[1] + 1.0, worldPosition.getZ() + a[2] + 1.0).inflate(REBIND_REACH);
+				for (CranePartEntity e : level.getEntitiesOfClass(CranePartEntity.class, box,
+						c -> c.isAlive() && id.equals(c.getUUID()))) {
+					found = e;
+					break;
+				}
+			}
+			if (found != null) {
+				bound.put(id, new WeakReference<>(found));
+				if (CraneRigProbeLog.on()) {
+					CraneRigProbeLog.line("claim", worldPosition, String.format(java.util.Locale.ROOT,
+							"row %d part %s entity %d bound by the base (%s): it had not claimed itself - not ticking here", i, id,
+							found.getId(), client ? "client" : "server"));
+				}
+			}
 		}
 	}
 
