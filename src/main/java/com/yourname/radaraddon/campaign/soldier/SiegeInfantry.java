@@ -145,8 +145,10 @@ public final class SiegeInfantry {
         }
         tanks = lanes(l, d);
         List<CampaignSiegeInfantryOrder> dropped = new ArrayList<>();
+        int spawned = 0;
         for (CampaignSiegeInfantryOrder o : SoldierRoster.take(CampaignCitySiege.infantryOrders, d.clock, SoldierRoster.ORDER_TTL, dropped)) {
             if (!CampaignCitySiege.besieged(o.town)) { dropped.add(o); continue; }
+            if (spawned >= SoldierRoster.PER_SECOND) { CampaignCitySiege.infantryOrders.addLast(o); continue; }   // a burst (opening garrison): next second
             SiegeSectors sec = SECTORS.get(o.town);
             if (sec == null) {
                 // the siege counts before it orders, so this is rare: wait a little for the sectors, then drop
@@ -154,6 +156,7 @@ public final class SiegeInfantry {
                 continue;
             }
             spawnSquad(l, o, sec);
+            spawned++;
         }
         for (CampaignSiegeInfantryOrder o : dropped)
             RadarAddonMod.LOGGER.info("[Siege] town {} infantry order x{} -> sector {} not spawned (stale / town not besieged)", o.town, o.count, o.sector);
@@ -183,7 +186,10 @@ public final class SiegeInfantry {
         SiegeSoldier s = SoldierContent.SOLDIER == null ? null : SoldierContent.SOLDIER.create(l);
         if (s == null) return false;
         double[] off = SoldierSquads.offset(i, n);
-        double x = at.getX() + .5 + (i % 3 - 1) * 1.2, z = at.getZ() + .5 + (i / 3 - 0.5) * 1.2;
+        // members side by side round the spawn cell, each on a cell a soldier can stand in (else on the spawn cell itself)
+        int bx = at.getX() + (i % 3 - 1), bz = at.getZ() + (i / 3);
+        if (!new SoldierWorld(l).standable(bx, at.getY(), bz)) { bx = at.getX(); bz = at.getZ(); }
+        double x = bx + .5, z = bz + .5;
         float yaw = (float) (Mth.atan2(o.z - z, o.x - x) * Mth.RAD_TO_DEG) - 90f;
         s.moveTo(x, at.getY(), z, yaw, 0f);
         s.yBodyRot = yaw;

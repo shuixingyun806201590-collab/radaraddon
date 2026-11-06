@@ -14,6 +14,8 @@ import java.util.List;
 public final class SoldierRoster {
     /** Order TTL (ticks of campaign clock), as the siege's own (CampaignCitySiege.ORDER_TTL). */
     public static final long ORDER_TTL = 30 * 20;
+    /** Orders spawned a second at most (the siege's opening garrison queues one per sector at once); the rest wait their turn. */
+    public static final int PER_SECOND = 3;
 
     private SoldierRoster() {}
 
@@ -50,17 +52,19 @@ public final class SoldierRoster {
     static final int FOE = -1;
 
     /**
-     * Sectors to try for a squad's spawn, best first: enemy-held sectors touching the target, other enemy-held sectors, other
-     * sectors touching the target, then the target itself (holder[i]: SiegeCapture holder, or anything else when unknown).
+     * Sectors to try for a squad's spawn, best first. A target the enemy holds (the siege's opening garrison, a reinforcement)
+     * comes first: the squad starts where it defends. Then enemy-held sectors touching the target, other enemy-held sectors,
+     * other sectors touching the target, then the target itself (holder[i]: SiegeCapture holder, or anything else when unknown).
      */
     public static java.util.List<Integer> spawnOrder(int target, boolean[][] touch, int[] holder) {
         int n = holder.length;
         java.util.List<Integer> out = new ArrayList<>();
         boolean t = target >= 0 && target < n;
+        if (t && holder[target] == FOE) out.add(target);
         for (int i = 0; i < n; i++) if (i != target && holder[i] == FOE && t && touch[target][i]) out.add(i);
         for (int i = 0; i < n; i++) if (i != target && holder[i] == FOE && !out.contains(i)) out.add(i);
         for (int i = 0; i < n; i++) if (i != target && t && touch[target][i] && !out.contains(i)) out.add(i);
-        if (t) out.add(target);
+        if (t && !out.contains(target)) out.add(target);
         if (out.isEmpty()) for (int i = 0; i < n; i++) out.add(i);
         return out;
     }

@@ -352,6 +352,14 @@ public final class SoldierChecks {
         int[] holder = {1, 1, -1, -1, 0};   // target 0 ours; 1 ours (touching); 2 foe (touching); 3 foe; 4 neutral
         check(SoldierRoster.spawnOrder(0, touch, holder).equals(List.of(2, 3, 1, 0)), "spawn: foe touching, other foe, touching, target (" + SoldierRoster.spawnOrder(0, touch, holder) + ")");
         check(SoldierRoster.spawnOrder(0, touch, new int[]{-2, -2, -2, -2, -2}).equals(List.of(1, 2, 0)), "spawn: unknown holders fall back to touching sectors, then the target");
+        int[] opening = {-1, -1, -1, -1, -1};   // siege start: the enemy holds everything; the garrison squad for sector 0
+        check(SoldierRoster.spawnOrder(0, touch, opening).get(0) == 0, "spawn: a garrison squad starts in its own enemy-held sector (" + SoldierRoster.spawnOrder(0, touch, opening) + ")");
+        check(SoldierRoster.spawnOrder(0, touch, opening).size() == 5 && new HashSet<>(SoldierRoster.spawnOrder(0, touch, opening)).size() == 5, "spawn: every sector tried once");
+        check(SoldierRoster.PER_SECOND >= 1 && SoldierRoster.PER_SECOND <= 4, "spawn: a burst of orders is spread over seconds");
+        // an opening garrison of 6 squads of 4 for one player: all fit under 24 and none is trimmed below 4
+        int open = 0;
+        for (int i = 0; i < 6; i++) { int[] k = SoldierRoster.squad(4, 1, open, false); check(k.length == 4, "garrison: squad " + i + " of 4 kept whole"); open += k.length; }
+        check(open == 24 && SoldierRoster.squad(4, 1, open, false).length == 0, "garrison: 6 x 4 = 24, a seventh squad gets no room");
         // take: every fresh order off the head, stale dropped
         ArrayDeque<CampaignSiegeInfantryOrder> q = new ArrayDeque<>();
         q.add(new CampaignSiegeInfantryOrder(1, 0, 5, 0, 0, 0, 100));
