@@ -22,3 +22,14 @@
 - 原包093399F8F6BA1D0491D17C4CB440BCEC8E8C9D42A7999842E2C6395EEB982EA6已核验备份海猴radaraddon-backups/20261106-161834/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。核对旧包未被并发改动及暂存hash后，2026-11-06 16:18:35+08:00原子替换；安装hash一致，mods仅一份本模组。
 - 最初检测游戏PID9720，按用户此前明确直接覆盖授权准备原子替换，不强杀进程；实际替换时再次检测已无游戏进程。配置/存档/训练/录像未动。
 - 主376/radionet4/track6/ext13不变；联机所有端同包重启，专服未同步。游戏玩法/光矛供能/闪面/防空实际行为运行待验；旧测试缺口未全量重审。回退全退后恢复上述093399备份。
+
+
+## 同日第三轮：39177ad10 光矛方块伤害再调整（16:34）
+
+- 用户再次授权拉最新构建覆盖；Owner/工作树/分支不变。clean树合入origin/integrate-20261014@39177ad10，生成源码41429845d001cbe6e6ee2c6139699f7f5640d56e，无冲突，版本0.1.5.4，未另改源码。
+- 本轮仅LanceTuning与对应现有测试变动：在原×5方块剂量上再乘7/1.5，各阶段同比例；实体伤害、天气与资源不变。上游依据用户测得7s提出目标1.5s，离线参数测试不等于已证明实机烧穿时间达标。
+- reobfJar --offline/sealCores完整通过2m17s、32蓝图，D:/5-package-20261106-r3-build.log；108警告，无编译错误。0.1.5.4/commit41429845d001/dirty=false、全ZIP CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 本轮运行更新后的test_light_lance.py：153检查通过、1资源逐字节复现失败，D:/5-package-20261106-r3-test_light_lance.py.log；原测试仍记FAIL。原始51文件47字节差异与前轮一致，git diff确认资源及生成器均未变，前轮51文件文本/解码像素一致仅引用旧证据，未重复检查或计为本轮新通过。未重跑无关专项或完整实机。
+- 产物build/release-candidates/0.1.5.4-41429845d/early-warning-0.1.5.4.jar，85,994,756 bytes；SHA256 AC76C58097343E4E7DA21CEE6511489D1EBD78158C59BE8BA91307A135F5FA41。manifest/SHA256SUMS/deployment.json同目录。
+- 原包ED5B0A6388D460B1F1416ACD0B8A2896F7A6BA3C5DC39247C01506B262EF2EEB已核验备份海猴radaraddon-backups/20261106-163403/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。检查旧包无并发改动、暂存hash后2026-11-06 16:34:04+08:00原子替换；安装hash一致、mods仅一份本模组，当时无游戏进程。
+- 配置/存档/训练/录像未动，未杀/启动进程。协议不变；联机各端同包重启，专服未同步，游戏真实效果待验。回退全退后恢复上述ED5B备份。
