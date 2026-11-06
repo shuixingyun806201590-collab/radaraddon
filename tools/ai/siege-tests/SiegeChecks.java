@@ -291,6 +291,18 @@ public final class SiegeChecks {
         boolean foot = false, aa = false;
         for (int t = 0; t < 2000; t++) { SiegeOrder o = d.step(in, 5); if (o != null && o.kind == SiegeDirector.INFANTRY) foot = true; if (o != null && o.kind == SiegeDirector.AA_HELI) aa = true; }
         check(!foot && !aa, "director: no infantry before infantry exists, no anti-aircraft helicopter with nobody flying");
+        // PL-016 D7 / S8: squads of 4-6, never past 24 soldiers alive for a town
+        SiegeDirector df = new SiegeDirector(11);
+        SiegeDirectorInput fi = new SiegeDirectorInput();
+        fi.players = 4; fi.sectors = 6; fi.held = 2; fi.frontTarget = 1; fi.infantry = true; fi.liveInfantry = 0; fi.liveTanks = SiegeDirector.TANK_CAP;
+        int squads = 0; boolean sizes = true;
+        for (int t = 0; t < 2000; t++) { SiegeOrder o = df.step(fi, 5); if (o != null && o.kind == SiegeDirector.INFANTRY) { squads++; sizes &= o.count >= SiegeDirector.SQUAD_MIN && o.count <= SiegeDirector.SQUAD_MAX; } }
+        check(squads > 0 && sizes, "director: with soldiers available it orders squads of 4-6 (" + squads + " squads)");
+        SiegeDirector dc = new SiegeDirector(12);
+        fi.liveInfantry = SiegeDirector.INFANTRY_CAP - SiegeDirector.SQUAD_MIN + 1;
+        boolean capped = true;
+        for (int t = 0; t < 2000; t++) { SiegeOrder o = dc.step(fi, 5); if (o != null && o.kind == SiegeDirector.INFANTRY) capped = false; }
+        check(capped, "director: no squad that would take a town past 24 soldiers");
         SiegeDirectorInput none = new SiegeDirectorInput();
         none.players = 0; none.sectors = 6;
         SiegeDirector d2 = new SiegeDirector(8);

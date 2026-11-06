@@ -15,6 +15,8 @@ public final class SiegeDirector {
     /** Points per unit / per event (PL-016 4.5). */
     public static final int[] COST = {3, 1, 4, 4, 6, 10};
     public static final int TANK_CAP = 5;
+    /** PL-016 D7: soldiers alive for one town at most, and a squad's size. */
+    public static final int INFANTRY_CAP = 24, SQUAD_MIN = 4, SQUAD_MAX = 6;
     public static final double TAU = 60, PEAK_AT = 0.6, CALM_AT = 0.3;
     public static final double BUILD_MAX = 240, PEAK_MAX = 60, RELAX_MIN = 60, RELAX_MAX = 120, EVENT_GAP = 40, MAX_GAP = 150;
     public static final double M_MIN = 0.6, M_MAX = 1.5, M_UP = 0.1, M_DOWN = 0.15;
@@ -92,7 +94,7 @@ public final class SiegeDirector {
     private int cheapest(SiegeDirectorInput in) {
         int c = COST[GUN_HELI];
         if (in.liveTanks < TANK_CAP) c = Math.min(c, COST[TANKS]);
-        if (in.infantry) c = Math.min(c, COST[INFANTRY] * 4);
+        if (in.infantry && in.liveInfantry + SQUAD_MIN <= INFANTRY_CAP) c = Math.min(c, COST[INFANTRY] * SQUAD_MIN);
         return c;
     }
 
@@ -101,7 +103,7 @@ public final class SiegeDirector {
         double money = forced ? COST[GUN_HELI] : budget;
         boolean late = clock >= (in.capital ? SOFT_CAPITAL : SOFT_TOWN);
         boolean tanks = !late && in.liveTanks < TANK_CAP && money >= COST[TANKS] && in.frontTarget >= 0;
-        boolean foot = !late && in.infantry && money >= COST[INFANTRY] * 4 && in.frontTarget >= 0;
+        boolean foot = !late && in.infantry && in.liveInfantry + SQUAD_MIN <= INFANTRY_CAP && money >= COST[INFANTRY] * SQUAD_MIN && in.frontTarget >= 0;
         int kind;
         if ((tanks || foot) && rand() < 0.55) kind = tanks && (!foot || rand() < 0.6) ? TANKS : INFANTRY;
         else {
@@ -121,7 +123,7 @@ public final class SiegeDirector {
             count = Math.max(1, Math.min(Math.min(2, TANK_CAP - in.liveTanks), (int) (money / COST[TANKS])));
             target = target(in);
         } else if (kind == INFANTRY) {
-            count = Math.max(4, Math.min(6, (int) (money / COST[INFANTRY])));
+            count = Math.max(SQUAD_MIN, Math.min(Math.min(SQUAD_MAX, INFANTRY_CAP - in.liveInfantry), (int) (money / COST[INFANTRY])));
             target = target(in);
         }
         int cost = COST[kind] * (kind == TANKS || kind == INFANTRY ? count : 1);
