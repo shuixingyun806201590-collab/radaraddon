@@ -130,6 +130,8 @@ MUTANTS = [
     ("汽车车角按坦克的跳过阈值（车心净距 ≥ 6 m 就不查 7 m 外的角）",
      "skip8 = Math.max(cornerSkipClear8, (int) Math.ceil((rules.halfDiag + 0.5 + cornerMargin) * 8.0));", "skip8 = cornerSkipClear8;", "car_w_tunnel",
      [("car_w_tunnel", "arrived"), ("car_w_tunnel", "failed")], NAV / "GroundLocal.java"),
+    ("陡坡上的弯不按驾驶员陡坡偏航上限限速（桁架东引桥 0.25 坡上的 S 弯冲到外侧、净距挡死）", "steepYaw = 0.1;", "steepYaw = 0.0;", "w_truss",
+     [("w_truss", "arrived"), ("w_truss", "failed")], NAV / "GroundNavRules.java"),
 ]
 
 

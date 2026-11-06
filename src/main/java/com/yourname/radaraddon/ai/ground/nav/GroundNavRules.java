@@ -50,6 +50,13 @@ public final class GroundNavRules {
 	/** Speed loss on grades: uphill {@code 1 - gradeSlowUp x along/tanClimb}, downhill {@code 1 - gradeSlowDown x |along|/tanClimb}. */
 	public double gradeSlowUp = 0.6, gradeSlowDown = 0.3;
 	/**
+	 * GV-20 (strait: the truss comes down its east viaduct at the road's 0.25 grade and bends 30° on the ramp): on a pitch over
+	 * {@code GroundDriver.STEEP} (10°) the driver caps the yaw rate at {@code GroundDriver.STEEP_YAW} (0.12 rad/s, "straight up and down"),
+	 * so a tracked vehicle's bend on a grade steeper than {@code steepTan} is planned at ≤ {@code steepYaw} / curvature (0 = off). The nav does not see
+	 * the driver (nav compiles alone): the chain bench checks these stay inside the driver's numbers.
+	 */
+	public double steepTan = 0.9 * Math.tan(Math.toRadians(10.0)), steepYaw = 0.1;
+	/**
 	 * GV-13 (user 11-03: "得让它知道自己的履带是在一定速度上能碾压一点方块清除障碍的"): a {@link GroundCell#CRUSH} column is planned
 	 * through when the approach speed it needs is at most {@code crushNeedMax} m/s (a run-up the route gives in a street: single-layer
 	 * walls / fences need 0.5, a two-layer brick wall about 3.6 for a 14 t T-72 — not planned), at {@code crushCost} per metre (a detour of
@@ -111,6 +118,8 @@ public final class GroundNavRules {
 		r.roadEdgeCost = roadEdgeCost;
 		r.gradeSlowUp = gradeSlowUp;
 		r.gradeSlowDown = gradeSlowDown;
+		r.steepTan = steepTan;
+		r.steepYaw = steepYaw;
 		r.crushNeedMax = crushNeedMax;
 		r.crushCost = crushCost;
 		r.unknownBlocked = unknownBlocked;

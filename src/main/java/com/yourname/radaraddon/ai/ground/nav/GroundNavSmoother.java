@@ -15,7 +15,7 @@ import com.yourname.radaraddon.ai.ground.GroundModel;
  * fits the legs and whose samples are clear; the arc's points carry that speed as cap. A corner where no arc fits stays sharp with a
  * 1 m/s cap (a near-pivot; the follower turns in place when the heading error is large);</li>
  * <li>trajectory profile: segments are cut to ≤ 4 m pieces; each vertex gets the smallest of the top speed, the corner cap, the grade
- * cap ({@link GroundNavRules#slopeSpeed}), the grade-change cap (|Δgradient| to the vertex ~6 m ahead: 0.4 of tan over that window is a
+ * cap ({@link GroundNavRules#slopeSpeed}), on a grade over {@code steepTan} the bend cap {@code steepYaw} / curvature (GV-20), the grade-change cap (|Δgradient| to the vertex ~6 m ahead: 0.4 of tan over that window is a
  * crest or foot worth a full stop-and-crawl, so cap = top x (1 - |Δ|/0.4) with a 0.3 floor), the corridor cap (half-width within a
  * metre of the need: 50 %), and 0 at the end; then a backward pass with the brake deceleration and a forward pass with the acceleration
  * so the caps are reachable (the follower still brakes toward the cap ahead).</li>
@@ -347,6 +347,24 @@ public final class GroundNavSmoother {
 			double cap = rules.slopeSpeed(along[a]);
 			if (cap < rv[a]) rv[a] = cap;
 		}
+		// GV-20: a bend on a steep grade at the driver's steep-slope yaw rate (the turn over the two segments meeting at the vertex: the
+		// route is cut to ≤ 4 m and fillet arcs are sampled every ~1 m, so this is the arc's curvature; a wider window under-reads an S on a
+		// ramp). The grade the hull pitches to is the steepest within half a hull + 1 m: a bend at the foot of a ramp is taken still pitched.
+		// Tracked only: a car's bend is bounded by its turning circle, not its yaw rate, and slowed to a crawl on a ramp it does worse
+		// (GV-20 bench: river bridge / town / long cut lost with the cap on the wheeled IFV)
+		if (rules.steepYaw > 0.0 && !model.car())
+			for (int a = 1, lo = 0, hi = 0; a + 1 < cnt; a++) {
+				double reachS = rules.halfLength + 1.0, steep = 0.0;
+				while (r.s[a] - r.s[lo] > reachS) lo++;
+				while (hi + 1 < cnt && r.s[hi + 1] - r.s[a] <= reachS) hi++;
+				for (int b = lo; b <= hi; b++) steep = Math.max(steep, Math.abs(along[b]));
+				if (steep <= rules.steepTan) continue;
+				double h1 = GroundNavMath.headingOf(rx[a] - rx[a - 1], rz[a] - rz[a - 1]), h2 = GroundNavMath.headingOf(rx[a + 1] - rx[a], rz[a + 1] - rz[a]);
+				double ds = 0.5 * (r.s[a + 1] - r.s[a - 1]), turn = Math.abs(GroundNavMath.wrap(h2 - h1));
+				if (ds < 1.0e-6 || turn < 1.0e-3) continue;
+				double cap = Math.max(1.0, rules.steepYaw * ds / turn);
+				if (cap < rv[a]) rv[a] = cap;
+			}
 		for (int a = 0; a < cnt; a++) {
 			// grade change toward the vertex ~6 m ahead (crest / foot): slow before it
 			int b = a;

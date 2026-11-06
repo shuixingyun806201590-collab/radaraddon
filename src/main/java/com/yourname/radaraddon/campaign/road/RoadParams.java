@@ -227,7 +227,10 @@ public final class RoadParams {
             MUT_NO_JUNCTION_MERGE = 41,
             /** RD-9 (user 11-03 "把已建好的路接缝补半砖也做了"): a road built before the other road at its junction is never laid again
              *  there (no seam pass when the other road's section is built, no one-time pass over an existing world). */
-            MUT_NO_SEAM_REPAIR = 42;
+            MUT_NO_SEAM_REPAIR = 42,
+            /** RD-10 (GV-20 bench: the strait truss joins its east viaduct on a 45° bend, two deck columns on the outer side never laid,
+             *  the hull of either AI vehicle cannot cross): the deck's curve-gap pass once, as before (one column out from a laid one). */
+            MUT_DECK_ONE_PASS = 43;
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {

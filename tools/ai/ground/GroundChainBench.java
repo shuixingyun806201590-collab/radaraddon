@@ -131,6 +131,7 @@ public final class GroundChainBench {
 		GroundModel model = car ? GroundModel.IFV_W : GroundModel.T72;
 		GroundNavRules rules = new GroundNavRules(GroundModel.T72);
 		if (System.getProperty("nav.carMargin") != null) rules.carMargin = Double.parseDouble(System.getProperty("nav.carMargin"));   // GV-20 sweeps
+		if (System.getProperty("nav.steepYaw") != null) rules.steepYaw = Double.parseDouble(System.getProperty("nav.steepYaw"));
 		GroundNavRules hull = rules.forModel(model);
 		GroundNavBudget budget = new GroundNavBudget();
 		// GV-20: the generator-built world marches count budgets only (reproducible under load, as the tac bench); the GV-INT scenarios keep
@@ -495,6 +496,9 @@ public final class GroundChainBench {
 		c(sb, "nav_state", ns.x == 10 && ns.z == 20 && ns.y == 64 && Math.abs(ns.heading - Math.PI / 2) < eps && ns.speed == 3.0 && ns.yawRate == -0.2 && !ns.driverStuck);
 		GroundNavBridge.toNav(s, new GroundDriveOutput(0, 0, 1, GroundDriver.STUCK, 4, 5, 10, 20), ns);
 		c(sb, "nav_stuck", ns.driverStuck);
+		// GV-20: the nav plans bends on steep grades inside the driver's steep-slope yaw cap (GroundNavRules.steepTan / steepYaw)
+		com.yourname.radaraddon.ai.ground.nav.GroundNavRules sr = new com.yourname.radaraddon.ai.ground.nav.GroundNavRules(GroundModel.T72);
+		c(sb, "steep_bend_rules", sr.steepYaw > 0.0 && sr.steepYaw <= GroundDriver.STEEP_YAW && sr.steepTan < Math.tan(GroundDriver.STEEP));
 		c(sb, "driver_busy", GroundNavBridge.driverBusy(new GroundDriveOutput(0, 0, 0, GroundDriver.ESCAPE, 1, 5, Double.NaN, Double.NaN))
 				&& !GroundNavBridge.driverBusy(new GroundDriveOutput(0, 0, 0, GroundDriver.DRIVE, 0, 5, Double.NaN, Double.NaN)));
 		return sb.toString();
