@@ -76,12 +76,34 @@ public final class CraneRigRenderer {
 			}
 			return;
 		}
+		// RIG-S1 (user 11-06, crane on a VS ship: "钢索不见了" once the boom ran out past the hull): vanilla calls an entity's
+		// renderer only when the render section at its position is built, and a client never builds a ship chunk with no
+		// blocks - Create still draws the structures (instanced), but the hoist rope, inner sections and sheave cables a
+		// part past the hull drew from its own renderer vanished. The root part, standing on the base, draws them for
+		// every part instead (its cull box holds the whole crane: cullBox); the others draw nothing here.
+		if (base.rowOf(part.getUUID()) != 0) {
+			return;
+		}
+		Vec3 origin = new Vec3(Mth.lerp(pt, part.xo, part.getX()), Mth.lerp(pt, part.yo, part.getY()),
+				Mth.lerp(pt, part.zo, part.getZ()));
+		for (int r = 0; r < base.parts().size(); r++) {
+			CranePartEntity p = base.boundPart(r);
+			if (p != null) {
+				extras(base, p, origin, pt, ms, buffers);
+			}
+		}
+	}
+
+	/** RIG-S1: what part {@code part} draws besides its blocks, relative to {@code origin} (the drawing entity's). */
+	private static void extras(CraneBaseBlockEntity base, CranePartEntity part, Vec3 origin, float pt, PoseStack ms,
+			MultiBufferSource buffers) {
 		Level level = part.level();
 		List<CraneRigPart> parts = base.parts();
 		int i = base.rowOf(part.getUUID());
+		if (i < 0) {
+			return;
+		}
 		CraneRigPart row = parts.get(i);
-		Vec3 origin = new Vec3(Mth.lerp(pt, part.xo, part.getX()), Mth.lerp(pt, part.yo, part.getY()),
-				Mth.lerp(pt, part.zo, part.getZ()));
 		UnaryOperator<Vec3> map = l -> part.renderPoint(l, pt).subtract(origin);
 		Matrix4f m = ms.last().pose();
 		Matrix3f nm = ms.last().normal();
@@ -260,7 +282,10 @@ public final class CraneRigRenderer {
 		}
 	}
 
-	/** Render box of a part with what it draws: a boom's inner sections reach its longest slide out, a hook's rope up. */
+	/**
+	 * Render box of a part with what it draws: a boom's inner sections reach its longest slide out, a hook's rope up.
+	 * RIG-S1: the root part draws every part's extras (render), so its box holds every other part's box too.
+	 */
 	@Nullable
 	public static AABB cullBox(CranePartEntity part) {
 		CraneBaseBlockEntity base = base(part);
@@ -293,6 +318,16 @@ public final class CraneRigRenderer {
 				CranePartEntity other = links.row[pr[0]] == i ? base.boundPart(links.row[pr[1]]) : null;
 				if (other != null) {
 					box = box.minmax(other.getBoundingBox());
+				}
+			}
+		}
+		if (i == 0) {
+			// RIG-S1: the root draws for all (one level deep: the others' boxes are their own)
+			for (int r = 1; r < parts.size(); r++) {
+				CranePartEntity p = base.boundPart(r);
+				AABB b = p == null || p == part ? null : cullBox(p);
+				if (b != null) {
+					box = box.minmax(b);
 				}
 			}
 		}
