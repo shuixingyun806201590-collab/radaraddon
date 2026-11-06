@@ -427,6 +427,15 @@ public final class CampaignCitySiege {
         return false;
     }
 
+    /** Who holds sector {@code sector} of the town under siege (SiegeCapture.FOE / NEUTRAL / OURS), or {@link #NO_SIEGE} when the town
+     *  is not under siege or the sector does not exist. Read-only (S8 spawns soldiers on enemy-held ground first). */
+    public static int holder(int slot, int sector) {
+        SiegeCity c = slot >= 0 && slot < MAX_SLOTS ? CITY[slot] : null;
+        return c == null || c.won() || sector < 0 || sector >= c.sectors ? NO_SIEGE : c.cap[sector].holder;
+    }
+
+    public static final int NO_SIEGE = -2;
+
     /** The town is under siege right now. */
     public static boolean besieged(int slot) {
         return slot >= 0 && slot < MAX_SLOTS && CITY[slot] != null && !CITY[slot].won();
