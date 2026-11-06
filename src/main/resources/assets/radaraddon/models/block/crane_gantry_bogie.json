@@ -1,0 +1,1845 @@
+{
+  "credit": "radaraddon GAN-A v3 gantry bogie (tools/ai/gen_gantry_art.py)",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:block/crane_trolley_paint",
+    "paint": "radaraddon:block/crane_trolley_paint",
+    "stripe": "radaraddon:block/crane_trolley_stripe",
+    "wheel": "radaraddon:block/crane_trolley_wheel",
+    "tread": "radaraddon:block/crane_trolley_tread",
+    "motor": "radaraddon:block/crane_trolley_motor",
+    "steel": "radaraddon:block/telescopic_boom_steel",
+    "plate": "radaraddon:block/telescopic_boom_hinge_plate"
+  },
+  "elements": [
+    {
+      "name": "tread",
+      "from": [
+        6,
+        0,
+        2.5
+      ],
+      "to": [
+        10,
+        6,
+        4.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            10,
+            10,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            10,
+            10,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            2.5,
+            10,
+            4.5
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            11.5,
+            10,
+            13.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "tread",
+      "from": [
+        6,
+        1,
+        1.5
+      ],
+      "to": [
+        10,
+        5,
+        5.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            11,
+            10,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            11,
+            10,
+            15
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            1.5,
+            10,
+            5.5
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            10.5,
+            10,
+            14.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "tread",
+      "from": [
+        6,
+        2,
+        0.5
+      ],
+      "to": [
+        10,
+        4,
+        6.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            12,
+            10,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            12,
+            10,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            0.5,
+            10,
+            6.5
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            9.5,
+            10,
+            15.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        5.0,
+        -0.5,
+        2.0
+      ],
+      "to": [
+        6.0,
+        6.5,
+        5.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            2.0,
+            0.0,
+            5.0,
+            7.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            2.0,
+            0.0,
+            5.0,
+            7.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            10.0,
+            9.5,
+            11.0,
+            16.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            5.0,
+            9.5,
+            6.0,
+            16.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            5.0,
+            2.0,
+            6.0,
+            5.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            5.0,
+            11.0,
+            6.0,
+            14.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        5.05,
+        0.5,
+        1.0
+      ],
+      "to": [
+        5.95,
+        5.5,
+        6.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            1.0,
+            1.0,
+            6.0,
+            6.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            1.0,
+            1.0,
+            6.0,
+            6.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            10.05,
+            10.5,
+            10.95,
+            15.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            5.05,
+            10.5,
+            5.95,
+            15.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            5.05,
+            1.0,
+            5.95,
+            6.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            5.05,
+            10.0,
+            5.95,
+            15.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        5.1,
+        1.5,
+        0.0
+      ],
+      "to": [
+        5.9,
+        4.5,
+        7.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            0.0,
+            2.0,
+            7.0,
+            5.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            0.0,
+            2.0,
+            7.0,
+            5.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            10.1,
+            11.5,
+            10.9,
+            14.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            5.1,
+            11.5,
+            5.9,
+            14.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            5.1,
+            0.0,
+            5.9,
+            7.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            5.1,
+            9.0,
+            5.9,
+            16.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        10.0,
+        -0.5,
+        2.0
+      ],
+      "to": [
+        11.0,
+        6.5,
+        5.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            2.0,
+            0.0,
+            5.0,
+            7.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            2.0,
+            0.0,
+            5.0,
+            7.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            5.0,
+            9.5,
+            6.0,
+            16.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            10.0,
+            9.5,
+            11.0,
+            16.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            10.0,
+            2.0,
+            11.0,
+            5.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            10.0,
+            11.0,
+            11.0,
+            14.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        10.05,
+        0.5,
+        1.0
+      ],
+      "to": [
+        10.95,
+        5.5,
+        6.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            1.0,
+            1.0,
+            6.0,
+            6.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            1.0,
+            1.0,
+            6.0,
+            6.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            5.050000000000001,
+            10.5,
+            5.949999999999999,
+            15.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            10.05,
+            10.5,
+            10.95,
+            15.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            10.05,
+            1.0,
+            10.95,
+            6.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            10.05,
+            10.0,
+            10.95,
+            15.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        10.1,
+        1.5,
+        0.0
+      ],
+      "to": [
+        10.9,
+        4.5,
+        7.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            0.0,
+            2.0,
+            7.0,
+            5.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            0.0,
+            2.0,
+            7.0,
+            5.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            5.1,
+            11.5,
+            5.9,
+            14.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            10.1,
+            11.5,
+            10.9,
+            14.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            10.1,
+            0.0,
+            10.9,
+            7.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            10.1,
+            9.0,
+            10.9,
+            16.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "axle box",
+      "from": [
+        4,
+        2,
+        2.5
+      ],
+      "to": [
+        5,
+        4,
+        4.5
+      ],
+      "faces": {
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            0,
+            8,
+            2,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            11,
+            12,
+            12,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            12,
+            5,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            2.5,
+            5,
+            4.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            11.5,
+            5,
+            13.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "hanger",
+      "from": [
+        4.2,
+        4,
+        3.0
+      ],
+      "to": [
+        4.8,
+        6.5,
+        4.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            11.2,
+            9.5,
+            11.8,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            4.2,
+            9.5,
+            4.8,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            12.0,
+            9.5,
+            13.0,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            3.0,
+            9.5,
+            4.0,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "name": "axle box",
+      "from": [
+        11,
+        2,
+        2.5
+      ],
+      "to": [
+        12,
+        4,
+        4.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            0,
+            8,
+            2,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            12,
+            5,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            11,
+            12,
+            12,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            11,
+            2.5,
+            12,
+            4.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            11,
+            11.5,
+            12,
+            13.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "hanger",
+      "from": [
+        11.2,
+        4,
+        3.0
+      ],
+      "to": [
+        11.8,
+        6.5,
+        4.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            4.199999999999999,
+            9.5,
+            4.800000000000001,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            11.2,
+            9.5,
+            11.8,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            12.0,
+            9.5,
+            13.0,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            3.0,
+            9.5,
+            4.0,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "name": "tread",
+      "from": [
+        6,
+        0,
+        11.5
+      ],
+      "to": [
+        10,
+        6,
+        13.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            10,
+            10,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            10,
+            10,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            11.5,
+            10,
+            13.5
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            2.5,
+            10,
+            4.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "tread",
+      "from": [
+        6,
+        1,
+        10.5
+      ],
+      "to": [
+        10,
+        5,
+        14.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            11,
+            10,
+            15
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            11,
+            10,
+            15
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            10.5,
+            10,
+            14.5
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            1.5,
+            10,
+            5.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "tread",
+      "from": [
+        6,
+        2,
+        9.5
+      ],
+      "to": [
+        10,
+        4,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            12,
+            10,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            12,
+            10,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            9.5,
+            10,
+            15.5
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            6,
+            0.5,
+            10,
+            6.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        5.0,
+        -0.5,
+        11.0
+      ],
+      "to": [
+        6.0,
+        6.5,
+        14.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            2.0,
+            0.0,
+            5.0,
+            7.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            2.0,
+            0.0,
+            5.0,
+            7.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            10.0,
+            9.5,
+            11.0,
+            16.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            5.0,
+            9.5,
+            6.0,
+            16.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            5.0,
+            11.0,
+            6.0,
+            14.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            5.0,
+            2.0,
+            6.0,
+            5.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        5.05,
+        0.5,
+        10.0
+      ],
+      "to": [
+        5.95,
+        5.5,
+        15.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            1.0,
+            1.0,
+            6.0,
+            6.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            1.0,
+            1.0,
+            6.0,
+            6.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            10.05,
+            10.5,
+            10.95,
+            15.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            5.05,
+            10.5,
+            5.95,
+            15.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            5.05,
+            10.0,
+            5.95,
+            15.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            5.05,
+            1.0,
+            5.95,
+            6.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        5.1,
+        1.5,
+        9.0
+      ],
+      "to": [
+        5.9,
+        4.5,
+        16.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            0.0,
+            2.0,
+            7.0,
+            5.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            0.0,
+            2.0,
+            7.0,
+            5.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            10.1,
+            11.5,
+            10.9,
+            14.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            5.1,
+            11.5,
+            5.9,
+            14.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            5.1,
+            9.0,
+            5.9,
+            16.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            5.1,
+            0.0,
+            5.9,
+            7.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        10.0,
+        -0.5,
+        11.0
+      ],
+      "to": [
+        11.0,
+        6.5,
+        14.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            2.0,
+            0.0,
+            5.0,
+            7.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            2.0,
+            0.0,
+            5.0,
+            7.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            5.0,
+            9.5,
+            6.0,
+            16.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            10.0,
+            9.5,
+            11.0,
+            16.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            10.0,
+            11.0,
+            11.0,
+            14.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            10.0,
+            2.0,
+            11.0,
+            5.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        10.05,
+        0.5,
+        10.0
+      ],
+      "to": [
+        10.95,
+        5.5,
+        15.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            1.0,
+            1.0,
+            6.0,
+            6.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            1.0,
+            1.0,
+            6.0,
+            6.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            5.050000000000001,
+            10.5,
+            5.949999999999999,
+            15.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            10.05,
+            10.5,
+            10.95,
+            15.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            10.05,
+            10.0,
+            10.95,
+            15.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            10.05,
+            1.0,
+            10.95,
+            6.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "flange",
+      "from": [
+        10.1,
+        1.5,
+        9.0
+      ],
+      "to": [
+        10.9,
+        4.5,
+        16.0
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            0.0,
+            2.0,
+            7.0,
+            5.0
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            0.0,
+            2.0,
+            7.0,
+            5.0
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            5.1,
+            11.5,
+            5.9,
+            14.5
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            10.1,
+            11.5,
+            10.9,
+            14.5
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            10.1,
+            9.0,
+            10.9,
+            16.0
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            10.1,
+            0.0,
+            10.9,
+            7.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "axle box",
+      "from": [
+        4,
+        2,
+        11.5
+      ],
+      "to": [
+        5,
+        4,
+        13.5
+      ],
+      "faces": {
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            0,
+            8,
+            2,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            11,
+            12,
+            12,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            12,
+            5,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            11.5,
+            5,
+            13.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            2.5,
+            5,
+            4.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "hanger",
+      "from": [
+        4.2,
+        4,
+        12.0
+      ],
+      "to": [
+        4.8,
+        6.5,
+        13.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            11.2,
+            9.5,
+            11.8,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            4.2,
+            9.5,
+            4.8,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            3.0,
+            9.5,
+            4.0,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            12.0,
+            9.5,
+            13.0,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "name": "axle box",
+      "from": [
+        11,
+        2,
+        11.5
+      ],
+      "to": [
+        12,
+        4,
+        13.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            0,
+            8,
+            2,
+            10
+          ]
+        },
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            12,
+            5,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            11,
+            12,
+            12,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            11,
+            11.5,
+            12,
+            13.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            11,
+            2.5,
+            12,
+            4.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "hanger",
+      "from": [
+        11.2,
+        4,
+        12.0
+      ],
+      "to": [
+        11.8,
+        6.5,
+        13.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            4.199999999999999,
+            9.5,
+            4.800000000000001,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            11.2,
+            9.5,
+            11.8,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            3.0,
+            9.5,
+            4.0,
+            12
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            12.0,
+            9.5,
+            13.0,
+            12
+          ]
+        }
+      }
+    },
+    {
+      "name": "travel motor",
+      "from": [
+        12,
+        1,
+        1
+      ],
+      "to": [
+        14.5,
+        6,
+        6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#motor",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#motor",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#motor",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            12,
+            1,
+            14.5,
+            6
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            12,
+            10,
+            14.5,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "name": "end carriage",
+      "from": [
+        3,
+        6.5,
+        0.5
+      ],
+      "to": [
+        13,
+        11,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#stripe",
+          "uv": [
+            0,
+            3,
+            16,
+            12
+          ]
+        },
+        "south": {
+          "texture": "#stripe",
+          "uv": [
+            0,
+            3,
+            16,
+            12
+          ]
+        },
+        "east": {
+          "texture": "#paint",
+          "uv": [
+            0,
+            2,
+            16,
+            11
+          ]
+        },
+        "west": {
+          "texture": "#paint",
+          "uv": [
+            0,
+            2,
+            16,
+            11
+          ]
+        },
+        "up": {
+          "texture": "#paint",
+          "uv": [
+            3,
+            0.5,
+            13,
+            15.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            3,
+            0.5,
+            13,
+            15.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "pedestal",
+      "from": [
+        4,
+        11,
+        4
+      ],
+      "to": [
+        12,
+        14,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            2,
+            12,
+            5
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            2,
+            12,
+            5
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            2,
+            12,
+            5
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            4,
+            2,
+            12,
+            5
+          ]
+        }
+      }
+    },
+    {
+      "name": "seat plate",
+      "from": [
+        1,
+        14,
+        1
+      ],
+      "to": [
+        15,
+        16,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#paint",
+          "uv": [
+            1,
+            0,
+            15,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#paint",
+          "uv": [
+            1,
+            0,
+            15,
+            2
+          ]
+        },
+        "east": {
+          "texture": "#paint",
+          "uv": [
+            1,
+            0,
+            15,
+            2
+          ]
+        },
+        "west": {
+          "texture": "#paint",
+          "uv": [
+            1,
+            0,
+            15,
+            2
+          ]
+        },
+        "up": {
+          "texture": "#plate",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            1,
+            15,
+            15
+          ]
+        }
+      }
+    }
+  ],
+  "ambientocclusion": false
+}

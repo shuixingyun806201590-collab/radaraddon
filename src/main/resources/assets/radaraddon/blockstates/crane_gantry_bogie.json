@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=z": {
+      "model": "radaraddon:block/crane_gantry_bogie"
+    },
+    "axis=x": {
+      "model": "radaraddon:block/crane_gantry_bogie",
+      "y": 90
+    }
+  }
+}

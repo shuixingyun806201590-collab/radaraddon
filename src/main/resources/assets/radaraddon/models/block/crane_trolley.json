@@ -1,5 +1,5 @@
 {
-  "credit": "radaraddon GAN-A v2 gantry trolley (tools/ai/gen_gantry_art.py)",
+  "credit": "radaraddon GAN-A v3 gantry trolley (tools/ai/gen_gantry_art.py)",
   "parent": "minecraft:block/block",
   "render_type": "minecraft:cutout",
   "textures": {
@@ -15,517 +15,829 @@
   },
   "elements": [
     {
-      "name": "wheel tall",
+      "name": "wheel",
       "from": [
-        1.5,
+        1.0,
         0,
         3
       ],
       "to": [
-        3.5,
-        4,
+        3.0,
+        6,
         5
       ],
       "faces": {
         "east": {
           "texture": "#wheel",
           "uv": [
-            4,
+            10,
             0,
             12,
-            16
+            6
           ]
         },
         "west": {
           "texture": "#wheel",
           "uv": [
-            4,
+            10,
             0,
             12,
-            16
+            6
           ]
         },
         "north": {
           "texture": "#tread",
           "uv": [
-            12.5,
-            12,
-            14.5,
+            13.0,
+            10,
+            15.0,
             16
           ]
         },
         "south": {
           "texture": "#tread",
           "uv": [
-            1.5,
-            12,
-            3.5,
+            1.0,
+            10,
+            3.0,
             16
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            1.0,
+            3,
+            3.0,
+            5
           ]
         },
         "down": {
           "texture": "#tread",
           "uv": [
-            1.5,
+            1.0,
             11,
-            3.5,
+            3.0,
             13
           ]
         }
       }
     },
     {
-      "name": "wheel wide",
+      "name": "wheel",
       "from": [
-        1.55,
+        1.05,
         1,
         2
       ],
       "to": [
-        3.45,
-        3,
+        2.95,
+        5,
         6
       ],
       "faces": {
         "east": {
           "texture": "#wheel",
           "uv": [
-            0,
-            4,
-            16,
-            12
+            9,
+            1,
+            13,
+            5
           ]
         },
         "west": {
           "texture": "#wheel",
           "uv": [
-            0,
-            4,
-            16,
-            12
+            9,
+            1,
+            13,
+            5
           ]
         },
         "north": {
           "texture": "#tread",
           "uv": [
-            12.55,
-            13,
-            14.45,
+            13.05,
+            11,
+            14.95,
             15
           ]
         },
         "south": {
           "texture": "#tread",
           "uv": [
-            1.55,
-            13,
-            3.45,
+            1.05,
+            11,
+            2.95,
             15
           ]
         },
         "up": {
           "texture": "#tread",
           "uv": [
-            1.55,
+            1.05,
             2,
-            3.45,
+            2.95,
             6
           ]
         },
         "down": {
           "texture": "#tread",
           "uv": [
-            1.55,
+            1.05,
             10,
-            3.45,
+            2.95,
             14
           ]
         }
       }
     },
     {
-      "name": "wheel tall",
+      "name": "wheel",
       "from": [
-        1.5,
+        1.1,
+        2,
+        1
+      ],
+      "to": [
+        2.9,
+        4,
+        7
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            8,
+            2,
+            14,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            8,
+            2,
+            14,
+            4
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            13.1,
+            12,
+            14.9,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            1.1,
+            12,
+            2.9,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            1.1,
+            1,
+            2.9,
+            7
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            1.1,
+            9,
+            2.9,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "name": "wheel",
+      "from": [
+        1.0,
         0,
         11
       ],
       "to": [
-        3.5,
-        4,
+        3.0,
+        6,
         13
       ],
       "faces": {
         "east": {
           "texture": "#wheel",
           "uv": [
-            4,
+            10,
             0,
             12,
-            16
+            6
           ]
         },
         "west": {
           "texture": "#wheel",
           "uv": [
-            4,
+            10,
             0,
             12,
-            16
+            6
           ]
         },
         "north": {
           "texture": "#tread",
           "uv": [
-            12.5,
-            12,
-            14.5,
+            13.0,
+            10,
+            15.0,
             16
           ]
         },
         "south": {
           "texture": "#tread",
           "uv": [
-            1.5,
-            12,
-            3.5,
+            1.0,
+            10,
+            3.0,
             16
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            1.0,
+            11,
+            3.0,
+            13
           ]
         },
         "down": {
           "texture": "#tread",
           "uv": [
-            1.5,
+            1.0,
             3,
-            3.5,
+            3.0,
             5
           ]
         }
       }
     },
     {
-      "name": "wheel wide",
+      "name": "wheel",
       "from": [
-        1.55,
+        1.05,
         1,
         10
       ],
       "to": [
-        3.45,
-        3,
+        2.95,
+        5,
         14
       ],
       "faces": {
         "east": {
           "texture": "#wheel",
           "uv": [
-            0,
-            4,
-            16,
-            12
+            9,
+            1,
+            13,
+            5
           ]
         },
         "west": {
           "texture": "#wheel",
           "uv": [
-            0,
-            4,
-            16,
-            12
+            9,
+            1,
+            13,
+            5
           ]
         },
         "north": {
           "texture": "#tread",
           "uv": [
-            12.55,
-            13,
-            14.45,
+            13.05,
+            11,
+            14.95,
             15
           ]
         },
         "south": {
           "texture": "#tread",
           "uv": [
-            1.55,
-            13,
-            3.45,
+            1.05,
+            11,
+            2.95,
             15
           ]
         },
         "up": {
           "texture": "#tread",
           "uv": [
-            1.55,
+            1.05,
             10,
-            3.45,
+            2.95,
             14
           ]
         },
         "down": {
           "texture": "#tread",
           "uv": [
-            1.55,
+            1.05,
             2,
-            3.45,
+            2.95,
             6
           ]
         }
       }
     },
     {
-      "name": "wheel tall",
+      "name": "wheel",
       "from": [
-        12.5,
+        1.1,
+        2,
+        9
+      ],
+      "to": [
+        2.9,
+        4,
+        15
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            8,
+            2,
+            14,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            8,
+            2,
+            14,
+            4
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            13.1,
+            12,
+            14.9,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            1.1,
+            12,
+            2.9,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            1.1,
+            9,
+            2.9,
+            15
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            1.1,
+            1,
+            2.9,
+            7
+          ]
+        }
+      }
+    },
+    {
+      "name": "wheel",
+      "from": [
+        13.0,
         0,
         3
       ],
       "to": [
-        14.5,
-        4,
+        15.0,
+        6,
         5
       ],
       "faces": {
         "east": {
           "texture": "#wheel",
           "uv": [
-            4,
+            10,
             0,
             12,
-            16
+            6
           ]
         },
         "west": {
           "texture": "#wheel",
           "uv": [
-            4,
+            10,
             0,
             12,
-            16
+            6
           ]
         },
         "north": {
           "texture": "#tread",
           "uv": [
-            1.5,
-            12,
-            3.5,
+            1.0,
+            10,
+            3.0,
             16
           ]
         },
         "south": {
           "texture": "#tread",
           "uv": [
-            12.5,
-            12,
-            14.5,
+            13.0,
+            10,
+            15.0,
             16
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            13.0,
+            3,
+            15.0,
+            5
           ]
         },
         "down": {
           "texture": "#tread",
           "uv": [
-            12.5,
+            13.0,
             11,
-            14.5,
+            15.0,
             13
           ]
         }
       }
     },
     {
-      "name": "wheel wide",
+      "name": "wheel",
       "from": [
-        12.55,
+        13.05,
         1,
         2
       ],
       "to": [
-        14.45,
-        3,
+        14.95,
+        5,
         6
       ],
       "faces": {
         "east": {
           "texture": "#wheel",
           "uv": [
-            0,
-            4,
-            16,
-            12
+            9,
+            1,
+            13,
+            5
           ]
         },
         "west": {
           "texture": "#wheel",
           "uv": [
-            0,
-            4,
-            16,
-            12
+            9,
+            1,
+            13,
+            5
           ]
         },
         "north": {
           "texture": "#tread",
           "uv": [
-            1.5500000000000007,
-            13,
-            3.4499999999999993,
+            1.0500000000000007,
+            11,
+            2.9499999999999993,
             15
           ]
         },
         "south": {
           "texture": "#tread",
           "uv": [
-            12.55,
-            13,
-            14.45,
+            13.05,
+            11,
+            14.95,
             15
           ]
         },
         "up": {
           "texture": "#tread",
           "uv": [
-            12.55,
+            13.05,
             2,
-            14.45,
+            14.95,
             6
           ]
         },
         "down": {
           "texture": "#tread",
           "uv": [
-            12.55,
+            13.05,
             10,
-            14.45,
+            14.95,
             14
           ]
         }
       }
     },
     {
-      "name": "wheel tall",
+      "name": "wheel",
       "from": [
-        12.5,
+        13.1,
+        2,
+        1
+      ],
+      "to": [
+        14.9,
+        4,
+        7
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            8,
+            2,
+            14,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            8,
+            2,
+            14,
+            4
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            1.0999999999999996,
+            12,
+            2.9000000000000004,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            13.1,
+            12,
+            14.9,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            13.1,
+            1,
+            14.9,
+            7
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            13.1,
+            9,
+            14.9,
+            15
+          ]
+        }
+      }
+    },
+    {
+      "name": "wheel",
+      "from": [
+        13.0,
         0,
         11
       ],
       "to": [
-        14.5,
-        4,
+        15.0,
+        6,
         13
       ],
       "faces": {
         "east": {
           "texture": "#wheel",
           "uv": [
-            4,
+            10,
             0,
             12,
-            16
+            6
           ]
         },
         "west": {
           "texture": "#wheel",
           "uv": [
-            4,
+            10,
             0,
             12,
-            16
+            6
           ]
         },
         "north": {
           "texture": "#tread",
           "uv": [
-            1.5,
-            12,
-            3.5,
+            1.0,
+            10,
+            3.0,
             16
           ]
         },
         "south": {
           "texture": "#tread",
           "uv": [
-            12.5,
-            12,
-            14.5,
+            13.0,
+            10,
+            15.0,
             16
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            13.0,
+            11,
+            15.0,
+            13
           ]
         },
         "down": {
           "texture": "#tread",
           "uv": [
-            12.5,
+            13.0,
             3,
-            14.5,
+            15.0,
             5
           ]
         }
       }
     },
     {
-      "name": "wheel wide",
+      "name": "wheel",
       "from": [
-        12.55,
+        13.05,
         1,
         10
       ],
       "to": [
-        14.45,
-        3,
+        14.95,
+        5,
         14
       ],
       "faces": {
         "east": {
           "texture": "#wheel",
           "uv": [
-            0,
-            4,
-            16,
-            12
+            9,
+            1,
+            13,
+            5
           ]
         },
         "west": {
           "texture": "#wheel",
           "uv": [
-            0,
-            4,
-            16,
-            12
+            9,
+            1,
+            13,
+            5
           ]
         },
         "north": {
           "texture": "#tread",
           "uv": [
-            1.5500000000000007,
-            13,
-            3.4499999999999993,
+            1.0500000000000007,
+            11,
+            2.9499999999999993,
             15
           ]
         },
         "south": {
           "texture": "#tread",
           "uv": [
-            12.55,
-            13,
-            14.45,
+            13.05,
+            11,
+            14.95,
             15
           ]
         },
         "up": {
           "texture": "#tread",
           "uv": [
-            12.55,
+            13.05,
             10,
-            14.45,
+            14.95,
             14
           ]
         },
         "down": {
           "texture": "#tread",
           "uv": [
-            12.55,
+            13.05,
             2,
-            14.45,
+            14.95,
             6
+          ]
+        }
+      }
+    },
+    {
+      "name": "wheel",
+      "from": [
+        13.1,
+        2,
+        9
+      ],
+      "to": [
+        14.9,
+        4,
+        15
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wheel",
+          "uv": [
+            8,
+            2,
+            14,
+            4
+          ]
+        },
+        "west": {
+          "texture": "#wheel",
+          "uv": [
+            8,
+            2,
+            14,
+            4
+          ]
+        },
+        "north": {
+          "texture": "#tread",
+          "uv": [
+            1.0999999999999996,
+            12,
+            2.9000000000000004,
+            14
+          ]
+        },
+        "south": {
+          "texture": "#tread",
+          "uv": [
+            13.1,
+            12,
+            14.9,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#tread",
+          "uv": [
+            13.1,
+            9,
+            14.9,
+            15
+          ]
+        },
+        "down": {
+          "texture": "#tread",
+          "uv": [
+            13.1,
+            1,
+            14.9,
+            7
           ]
         }
       }
@@ -534,12 +846,12 @@
       "name": "side frame",
       "from": [
         1,
-        4,
+        6,
         1
       ],
       "to": [
         4,
-        8,
+        10,
         15
       ],
       "faces": {
@@ -547,18 +859,18 @@
           "texture": "#paint",
           "uv": [
             12,
-            8,
+            6,
             15,
-            12
+            10
           ]
         },
         "south": {
           "texture": "#paint",
           "uv": [
             1,
-            8,
+            6,
             4,
-            12
+            10
           ]
         },
         "east": {
@@ -603,12 +915,12 @@
       "name": "side frame",
       "from": [
         12,
-        4,
+        6,
         1
       ],
       "to": [
         15,
-        8,
+        10,
         15
       ],
       "faces": {
@@ -616,18 +928,18 @@
           "texture": "#paint",
           "uv": [
             1,
-            8,
+            6,
             4,
-            12
+            10
           ]
         },
         "south": {
           "texture": "#paint",
           "uv": [
             12,
-            8,
+            6,
             15,
-            12
+            10
           ]
         },
         "east": {
@@ -672,12 +984,12 @@
       "name": "end beam",
       "from": [
         4,
-        5,
+        7,
         1
       ],
       "to": [
         12,
-        8,
+        10,
         3
       ],
       "faces": {
@@ -714,12 +1026,12 @@
       "name": "end beam",
       "from": [
         4,
-        5,
+        7,
         13
       ],
       "to": [
         12,
-        8,
+        10,
         15
       ],
       "faces": {
@@ -756,12 +1068,12 @@
       "name": "deck",
       "from": [
         2,
-        8,
+        10,
         2
       ],
       "to": [
         14,
-        9,
+        11,
         14
       ],
       "faces": {
@@ -769,36 +1081,36 @@
           "texture": "#paint",
           "uv": [
             2,
-            7,
+            5,
             14,
-            8
+            6
           ]
         },
         "south": {
           "texture": "#paint",
           "uv": [
             2,
-            7,
+            5,
             14,
-            8
+            6
           ]
         },
         "east": {
           "texture": "#paint",
           "uv": [
             2,
-            7,
+            5,
             14,
-            8
+            6
           ]
         },
         "west": {
           "texture": "#paint",
           "uv": [
             2,
-            7,
+            5,
             14,
-            8
+            6
           ]
         },
         "up": {
@@ -825,12 +1137,12 @@
       "name": "drum",
       "from": [
         4,
-        9,
+        11,
         3.5
       ],
       "to": [
         11,
-        13,
+        15,
         7.5
       ],
       "faces": {
@@ -867,12 +1179,12 @@
       "name": "drum cheek",
       "from": [
         3,
-        9,
+        11,
         3
       ],
       "to": [
         4,
-        14,
+        16,
         8
       ],
       "faces": {
@@ -880,36 +1192,36 @@
           "texture": "#paint",
           "uv": [
             12,
-            2,
+            0,
             13,
-            7
+            5
           ]
         },
         "south": {
           "texture": "#paint",
           "uv": [
             3,
-            2,
+            0,
             4,
-            7
+            5
           ]
         },
         "east": {
           "texture": "#paint",
           "uv": [
             8,
-            2,
+            0,
             13,
-            7
+            5
           ]
         },
         "west": {
           "texture": "#paint",
           "uv": [
             3,
-            2,
+            0,
             8,
-            7
+            5
           ]
         },
         "up": {
@@ -927,12 +1239,12 @@
       "name": "drum cheek",
       "from": [
         11,
-        9,
+        11,
         3
       ],
       "to": [
         12,
-        14,
+        16,
         8
       ],
       "faces": {
@@ -940,36 +1252,36 @@
           "texture": "#paint",
           "uv": [
             4,
-            2,
+            0,
             5,
-            7
+            5
           ]
         },
         "south": {
           "texture": "#paint",
           "uv": [
             11,
-            2,
+            0,
             12,
-            7
+            5
           ]
         },
         "east": {
           "texture": "#paint",
           "uv": [
             8,
-            2,
+            0,
             13,
-            7
+            5
           ]
         },
         "west": {
           "texture": "#paint",
           "uv": [
             3,
-            2,
+            0,
             8,
-            7
+            5
           ]
         },
         "up": {
@@ -987,12 +1299,12 @@
       "name": "motor",
       "from": [
         5,
-        9,
+        11,
         9
       ],
       "to": [
         11,
-        13,
+        15,
         13
       ],
       "faces": {
@@ -1047,12 +1359,12 @@
       "name": "coupling",
       "from": [
         7,
-        10,
+        12,
         7.5
       ],
       "to": [
         9,
-        12,
+        14,
         9
       ],
       "faces": {
@@ -1060,18 +1372,18 @@
           "texture": "#steel",
           "uv": [
             7,
-            4,
+            2,
             8.5,
-            6
+            4
           ]
         },
         "west": {
           "texture": "#steel",
           "uv": [
             7.5,
-            4,
+            2,
             9,
-            6
+            4
           ]
         },
         "up": {

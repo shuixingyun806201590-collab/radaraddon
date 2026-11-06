@@ -71,17 +71,45 @@ def stripes():
     return im
 
 
+# pixel circles as nested boxes: (half width, half height) of each box, widest last; R = the circle's radius
+DISC7 = ((1.5, 3.5), (2.5, 2.5), (3.5, 1.5))
+DISC6 = ((1, 3), (2, 2), (3, 1))
+SHEET_DISC7 = (0, 0)     # wheel sheet: the 7 px flanged wheel face at 1 texel per model pixel
+SHEET_DISC6 = (8, 0)     # the 6 px trolley wheel face
+SHEET_CAP = (0, 8)       # a 2 px axle-box cap
+
+
+def disc_mask(shape):
+    r = max(h for h, _ in shape)
+    n = int(2 * r)
+    return {(x, y) for x in range(n) for y in range(n)
+            if any(abs(x + 0.5 - r) < hw and abs(y + 0.5 - r) < hh for hw, hh in shape)}, n
+
+
 def wheel():
-    """Wheel side, full 16 px (mapped onto a 4 px wheel): dark tyre ring, steel web, brass hub. Opaque - the model's cross
-    of two boxes makes the round outline, so no cut-out corners."""
+    """Wheel sheet (v3, user 11-06 "这轮子都没建模好啊"): wheel faces drawn at one texel per model pixel, so a wheel has
+    the block's own pixel size - the 7 px flanged wheel of the bogie, the 6 px trolley wheel, an axle-box cap. Each face:
+    dark rim on the round outline (the model's nested boxes make the outline), steel web lit top-left, brass hub, axle."""
     im = img(D1)
     px = im.load()
-    for y in range(16):
-        for x in range(16):
-            d = ((x - 7.5) ** 2 + (y - 7.5) ** 2) ** 0.5
-            px[x, y] = OUT if d > 6.6 else D1 if d > 5.4 else M3 if d > 2.8 else B2 if d > 1.4 else B4
-    for (x, y) in ((5, 3), (4, 4), (3, 5)):
-        px[x, y] = L1
+    for shape, (ox, oy) in ((DISC7, SHEET_DISC7), (DISC6, SHEET_DISC6)):
+        mask, n = disc_mask(shape)
+        c = (n - 1) / 2
+        for (x, y) in mask:
+            rim = any((x + dx, y + dy) not in mask for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            dx, dy = x - c, y - c
+            hub = abs(dx) <= 1 and abs(dy) <= 1
+            # light web inside a dark rim, so the round outline reads at a distance
+            if rim:
+                col = M2 if dx + dy < -1 else D1
+            elif hub:
+                col = D1 if dx == 0 and dy == 0 else B4 if dx + dy < 0 else B2 if dx + dy > 0 else B3
+            else:
+                col = RIV if dx + dy < -1.5 else L2 if dx + dy < 1.5 else L1
+            px[ox + x, oy + y] = col
+    ox, oy = SHEET_CAP
+    for (x, y), col in {(0, 0): B4, (1, 0): B3, (0, 1): B3, (1, 1): B1}.items():
+        px[ox + x, oy + y] = col
     return im
 
 
@@ -243,6 +271,24 @@ def box(name, a, b, tex, faces=DIRS, uv=None, cull=()):
     return el
 
 
+def disc(name, x0, x1, cy, cz, shape, sheet, side, edge, sides=("east", "west"), edges=("north", "south", "up", "down"),
+         inset=0.05):
+    """A round part on an axle along x (a wheel, a flange): nested boxes making a pixel circle (shape: half width / half
+    height per box) centred at (cy, cz). Each box's side faces map its own part of the wheel sheet at one texel per pixel
+    (sheet: where the face sits on the sheet), so the boxes show the same pixels where they overlap; each next box is
+    `inset` narrower in x so no two side faces share a plane (test_model_zfight)."""
+    r = max(h for h, _ in shape)
+    ou, ov = sheet
+    out = []
+    for k, (hz, hy) in enumerate(shape):
+        tex = {d: side for d in sides}
+        tex.update({d: edge for d in edges})
+        uv = [ou + r - hz, ov + r - hy, ou + r + hz, ov + r + hy]
+        out.append(box(name, (x0 + k * inset, cy - hy, cz - hz), (x1 - k * inset, cy + hy, cz + hz), tex,
+                       faces=tuple(sides) + tuple(edges), uv={d: uv for d in sides}))
+    return out
+
+
 def model(textures, elements, credit, ao=True):
     m = {"credit": credit, "parent": "minecraft:block/block", "render_type": "minecraft:cutout",
          "textures": textures, "elements": elements}
@@ -264,40 +310,70 @@ def trolley_model():
          "steel": "radaraddon:block/telescopic_boom_steel", "plate": "radaraddon:block/telescopic_boom_hinge_plate",
          "drum": "radaraddon:block/telescopic_boom_drum"}
     e = []
-    # wheels: 4 px round, a cross of a tall and a wide box (x 1.5..3.5 / 12.5..14.5), on the girder (y 0)
-    for x0 in (1.5, 12.5):
+    # wheels (v3, user 11-06 "这轮子都没建模好啊"): 6 px round, 2 px wide, a pixel circle of three nested boxes, on the
+    # girder (y 0); the wheel face at the block's own pixel size (wheel sheet), under the side frames
+    for x0 in (1, 13):
         for zc in (4, 12):
-            e.append(box("wheel tall", (x0, 0, zc - 1), (x0 + 2, 4, zc + 1),
-                         {"east": "#wheel", "west": "#wheel", "north": "#tread", "south": "#tread", "down": "#tread"},
-                         faces=("east", "west", "north", "south", "down"),
-                         uv={"east": [4, 0, 12, 16], "west": [4, 0, 12, 16]}))
-            # the wide box 0.05 px narrower: its sides sit just inside the tall box's, not on them (zfight lesson: the
-            # same pixels on one plane still fight in test_model_zfight); its top / bottom closed (hung under a girder)
-            e.append(box("wheel wide", (x0 + 0.05, 1, zc - 2), (x0 + 1.95, 3, zc + 2),
-                         {"east": "#wheel", "west": "#wheel", "north": "#tread", "south": "#tread", "up": "#tread",
-                          "down": "#tread"},
-                         faces=("east", "west", "north", "south", "up", "down"),
-                         uv={"east": [0, 4, 16, 12], "west": [0, 4, 16, 12]}))
-    # side frames (outside the wheels' planes: x 0..1.5 / 14.5..16 skirts would z-fight, so the frames sit above them)
+            e += disc("wheel", x0, x0 + 2, 3, zc, DISC6, SHEET_DISC6, "#wheel", "#tread")
     for x0, x1 in ((1, 4), (12, 15)):
-        e.append(box("side frame", (x0, 4, 1), (x1, 8, 15), "#paint",
+        e.append(box("side frame", (x0, 6, 1), (x1, 10, 15), "#paint",
                      uv={"east": [1, 0, 15, 16], "west": [1, 0, 15, 16]}))
     for z0, z1, out in ((1, 3, "north"), (13, 15, "south")):
-        e.append(box("end beam", (4, 5, z0), (12, 8, z1), {out: "#stripe", "up": "#paint", "down": "#paint"},
+        e.append(box("end beam", (4, 7, z0), (12, 10, z1), {out: "#stripe", "up": "#paint", "down": "#paint"},
                      faces=(out, "up", "down"), uv={out: [0, 4, 16, 10]}))
-    e.append(box("deck", (2, 8, 2), (14, 9, 14), {"up": "#plate", "down": "#steel", "north": "#paint", "south": "#paint",
-                                                  "east": "#paint", "west": "#paint"}, uv={"up": FULL}))
+    e.append(box("deck", (2, 10, 2), (14, 11, 14), {"up": "#plate", "down": "#steel", "north": "#paint", "south": "#paint",
+                                                    "east": "#paint", "west": "#paint"}, uv={"up": FULL}))
     # hoist on the deck: drum (along x) between cheeks, motor beside it
-    e.append(box("drum", (4, 9, 3.5), (11, 13, 7.5), {"north": "#drum", "south": "#drum", "up": "#drum"},
+    e.append(box("drum", (4, 11, 3.5), (11, 15, 7.5), {"north": "#drum", "south": "#drum", "up": "#drum"},
                  faces=("north", "south", "up"), uv={"north": [0, 0, 16, 16], "south": [0, 0, 16, 16], "up": [0, 0, 16, 16]}))
     for xa, xb in ((3, 4), (11, 12)):
-        e.append(box("drum cheek", (xa, 9, 3), (xb, 14, 8), "#paint", faces=("north", "south", "east", "west", "up")))
-    e.append(box("motor", (5, 9, 9), (11, 13, 13), {"north": "#motor", "south": "#motor", "east": "#motor",
-                                                     "west": "#motor", "up": "#steel"},
+        e.append(box("drum cheek", (xa, 11, 3), (xb, 16, 8), "#paint", faces=("north", "south", "east", "west", "up")))
+    e.append(box("motor", (5, 11, 9), (11, 15, 13), {"north": "#motor", "south": "#motor", "east": "#motor",
+                                                      "west": "#motor", "up": "#steel"},
                  faces=("north", "south", "east", "west", "up"),
                  uv={"north": FULL, "south": FULL, "east": FULL, "west": FULL}))
-    e.append(box("coupling", (7, 10, 7.5), (9, 12, 9), "#steel", faces=("east", "west", "up")))
-    return model(t, e, "radaraddon GAN-A v2 gantry trolley (tools/ai/gen_gantry_art.py)", ao=False)
+    e.append(box("coupling", (7, 12, 7.5), (9, 14, 9), "#steel", faces=("east", "west", "up")))
+    return model(t, e, "radaraddon GAN-A v3 gantry trolley (tools/ai/gen_gantry_art.py)", ao=False)
+
+
+def bogie_model():
+    """Gantry travel bogie (v3, user 11-06 "这轮子都没建模好啊", the dock-crane references): the foot of a gantry leg on
+    the heavy rail, rolling along z. Two 7 px double-flanged wheels on the rail head (treads x 6..10 = the head, y 0 = its
+    top; the flanges reach half a pixel down beside the head), axle boxes hung from a crane-yellow end carriage, a travel
+    gear motor on one axle, a pedestal and a bolted seat plate for the leg on top."""
+    t = {"particle": "radaraddon:block/crane_trolley_paint", "paint": "radaraddon:block/crane_trolley_paint",
+         "stripe": "radaraddon:block/crane_trolley_stripe", "wheel": "radaraddon:block/crane_trolley_wheel",
+         "tread": "radaraddon:block/crane_trolley_tread", "motor": "radaraddon:block/crane_trolley_motor",
+         "steel": "radaraddon:block/telescopic_boom_steel", "plate": "radaraddon:block/telescopic_boom_hinge_plate"}
+    e = []
+    cy = 3
+    for zc in (3.5, 12.5):
+        # tread between the flanges: no side faces (the flanges cover them)
+        e += disc("tread", 6, 10, cy, zc, DISC6, SHEET_DISC6, "#wheel", "#tread", sides=(), inset=0)
+        e += disc("flange", 5, 6, cy, zc, DISC7, SHEET_DISC7, "#wheel", "#tread")
+        e += disc("flange", 10, 11, cy, zc, DISC7, SHEET_DISC7, "#wheel", "#tread")
+        # a small brass-capped axle box on the wheel's hub (the light web stays seen round it), hung from the carriage
+        cap = [SHEET_CAP[0], SHEET_CAP[1], SHEET_CAP[0] + 2, SHEET_CAP[1] + 2]
+        for xa, xb, out in ((4, 5, "west"), (11, 12, "east")):
+            e.append(box("axle box", (xa, cy - 1, zc - 1), (xb, cy + 1, zc + 1),
+                         {out: "#wheel", "north": "#steel", "south": "#steel", "up": "#steel", "down": "#steel"},
+                         faces=(out, "north", "south", "up", "down"), uv={out: cap}))
+            e.append(box("hanger", (xa + 0.2, cy + 1, zc - 0.5), (xb - 0.2, 6.5, zc + 0.5), "#steel",
+                         faces=("north", "south", "east", "west")))
+    # travel drive: a gear motor on the east axle box of the north wheel
+    e.append(box("travel motor", (12, 1, 1), (14.5, 6, 6), {"north": "#motor", "south": "#motor", "east": "#motor",
+                                                            "up": "#steel", "down": "#steel"},
+                 faces=("north", "south", "east", "up", "down"), uv={"north": [0, 0, 16, 16], "south": [0, 0, 16, 16],
+                                                                     "east": [0, 0, 16, 16]}))
+    e.append(box("end carriage", (3, 6.5, 0.5), (13, 11, 15.5), {"north": "#stripe", "south": "#stripe", "east": "#paint",
+                                                                 "west": "#paint", "up": "#paint", "down": "#steel"},
+                 uv={"north": [0, 3, 16, 12], "south": [0, 3, 16, 12], "east": [0, 2, 16, 11], "west": [0, 2, 16, 11]}))
+    e.append(box("pedestal", (4, 11, 4), (12, 14, 12), "#steel", faces=("north", "south", "east", "west")))
+    e.append(box("seat plate", (1, 14, 1), (15, 16, 15), {"up": "#plate", "down": "#steel", "north": "#paint",
+                                                          "south": "#paint", "east": "#paint", "west": "#paint"},
+                 uv={"up": FULL, "north": [1, 0, 15, 2], "south": [1, 0, 15, 2], "east": [1, 0, 15, 2],
+                     "west": [1, 0, 15, 2]}))
+    return model(t, e, "radaraddon GAN-A v3 gantry bogie (tools/ai/gen_gantry_art.py)", ao=False)
 
 
 def gantry_base_model(lamp):
@@ -360,6 +436,7 @@ MODELS = {
     "crane_gantry_base": lambda: gantry_base_model("minecraft:block/redstone_lamp"),
     "crane_gantry_base_powered": lambda: gantry_base_model("minecraft:block/redstone_lamp_on"),
     "crane_rail": rail_model,
+    "crane_gantry_bogie": bogie_model,
 }
 
 
