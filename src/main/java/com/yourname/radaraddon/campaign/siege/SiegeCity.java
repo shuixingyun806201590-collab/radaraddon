@@ -162,6 +162,43 @@ public final class SiegeCity {
     }
 
     /** Fills the town's part of the director's input and clears the taken / lost counts. */
+    /**
+     * The town's defenders when its siege begins (user 11-06 test: "我没看到什么敌人"): squads of SQUAD_MIN soldiers, the square
+     * first, then the other sectors from the centre out, until INFANTRY_CAP; each {sector, soldiers}. Tanks for the garrison come
+     * from SiegeDirector.garrison and go to the square.
+     */
+    public int[][] garrisonSquads() {
+        Integer[] order = new Integer[sectors];
+        for (int i = 0; i < sectors; i++) order[i] = i;
+        java.util.Arrays.sort(order, (a, b) -> {
+            boolean sa = kinds[a] == SiegeZone.SQUARE, sb = kinds[b] == SiegeZone.SQUARE;
+            if (sa != sb) return sa ? -1 : 1;
+            int c = Double.compare(reach[a], reach[b]);
+            return c != 0 ? c : Integer.compare(a, b);
+        });
+        java.util.List<int[]> out = new java.util.ArrayList<>();
+        int left = SiegeDirector.INFANTRY_CAP;
+        for (int i : order) {
+            if (left < SiegeDirector.SQUAD_MIN) break;
+            out.add(new int[]{i, SiegeDirector.SQUAD_MIN});
+            left -= SiegeDirector.SQUAD_MIN;
+        }
+        return out.toArray(new int[0][]);
+    }
+
+    /** The square's sector (the garrison's tanks go there), -1 none. */
+    public int squareSector() {
+        for (int i = 0; i < sectors; i++) if (kinds[i] == SiegeZone.SQUARE) return i;
+        return -1;
+    }
+
+    /** Where ground counterattacks go while the players hold nothing yet: the sector with the most players in it (-1: nobody in one). */
+    public static int busiest(int[] players) {
+        int best = -1;
+        for (int i = 0; players != null && i < players.length; i++) if (players[i] > 0 && (best < 0 || players[i] > players[best])) best = i;
+        return best;
+    }
+
     public void fill(SiegeDirectorInput in) {
         in.held = held();
         in.sectors = sectors;
