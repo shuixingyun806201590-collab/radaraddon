@@ -60,6 +60,28 @@ public final class ReplayIO {
         }, IO);
     }
 
+    /** OBS-07: a downloaded server segment, saved as a local recording (srv-*.rarpl) after it decodes; an existing copy is kept. */
+    public static CompletableFuture<Path> importAsync(Path gameDir, String name, byte[] bytes) {
+        return CompletableFuture.supplyAsync(() -> { try { return importFile(gameDir, name, bytes); } catch (IOException e) { throw new java.util.concurrent.CompletionException(e); } }, IO);
+    }
+
+    static Path importFile(Path gameDir, String name, byte[] bytes) throws IOException {
+        if (name == null || !name.matches("srv-[A-Za-z0-9_.-]{1,220}\\.rarpl") || name.contains("..")) throw new IOException("下载文件名无效");
+        if (bytes == null || bytes.length > ReplayLimits.MAX_FILE_BYTES) throw new IOException("下载文件过大");
+        Path dir = directory(gameDir);
+        Files.createDirectories(dir);
+        Path target = dir.resolve(name);
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) return target;
+        if (list(gameDir).size() >= ReplayLimits.MAX_DIRECTORY_FILES) throw new IOException("本地录像已达 128 份，请先移走旧录像");
+        Path temp = dir.resolve(name + "." + UUID.randomUUID() + ".partial");
+        try {
+            Files.write(temp, bytes, StandardOpenOption.CREATE_NEW);
+            read(temp);   // only a file the codec accepts is published
+            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
+            return target;
+        } finally { Files.deleteIfExists(temp); }
+    }
+
     public static ReplayClip read(Path file) throws IOException {
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) > ReplayLimits.MAX_FILE_BYTES)
             throw new IOException("录像不存在或文件过大");

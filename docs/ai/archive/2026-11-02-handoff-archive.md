@@ -16,3 +16,4 @@
 - 11-04 AIR-GND-1 为腾预算移出原文：JH-2 / GPT：[复核](../reviews/2026-10-29-jh2-gpt.md)已合f105c042，离线过、实机待验。
 - （最近结果，11-05 AGGR-1 移出）11-04 Claude：CITY-15–[23](../tasks/2026-11-04-city22-airport-facilities.md)+RAIL-1/KD-1/GV-16–18/PERF-2b/ONX-1已合，待验
 - 11-06 PERF-PHYS 为腾预算移出原文：扫射FX / GPT：[自有网格](../tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
+- 11-06 OBS-07 为腾预算移出原文：策划 / Claude Fable（**只写策划卡、审查任务卡**，用户 10-15 定）：PL-001/002/003/005 已拍板、PL-004 已拆卡（详见各卡第 7 段与 `docs/ai/reviews/2026-10-15-*-fable.md`）；10-15 裁决：R3 Grok 代 Opus 用户接受，K1 L 波段 5500/重录 S1，K2 2b 选①改山厚度，EW-03/04/06/07/08/09/10/11/12/14 可开工或可合、EW-05 修后开工。

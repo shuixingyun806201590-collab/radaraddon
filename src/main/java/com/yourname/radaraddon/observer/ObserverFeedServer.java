@@ -86,7 +86,7 @@ public final class ObserverFeedServer {
      * has no render transform, so pointToWorld(..., true) is its physics shipToWorld matrix, one transform per point (the false path
      * inverts worldPosToShipyard four times per point).
      */
-    static ObserverFeedShip ship(Object ship) {
+    public static ObserverFeedShip ship(Object ship) {
         AABB b = VsPhysics.localBounds(ship);
         if (b == null) return null;
         Vec3 c = b.getCenter();

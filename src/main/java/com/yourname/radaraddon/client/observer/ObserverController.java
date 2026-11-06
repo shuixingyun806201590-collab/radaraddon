@@ -65,6 +65,7 @@ public final class ObserverController {
     static {
         ObserverClientBridge.install(ObserverController::accept);
         ObserverClientBridge.installFeed(ObserverController::acceptFeed);   // OBS-05 replay feed
+        ServerReplayClient.init();   // OBS-07 server recordings (listing, downloads)
     }
     private ObserverController() {}
 
