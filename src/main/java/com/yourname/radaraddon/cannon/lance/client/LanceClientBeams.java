@@ -173,6 +173,16 @@ public final class LanceClientBeams {
         }
     }
 
+    /**
+     * 光束当前颜色 {外壳, 内芯}：按客户端记的出束时刻估计已出束 tick，交给 LanceBeamColor 渐变；
+     * 估计值被夹在服务器同步的阶段窗口内，所以颜色永远不会跑到和伤害档不符的颜色。
+     */
+    static int[] beamColors(LanceClientLance l, float partial) {
+        if (!l.phase.beam() || l.stage == LanceStage.NONE) return new int[]{LanceStage.RED.shell, LanceStage.RED.core};
+        double fired = l.fireTick < 0 ? 0 : clientTick + partial - l.fireTick;
+        return com.yourname.radaraddon.cannon.lance.LanceBeamColor.colors(fired, l.stage.index, l.radiators);
+    }
+
     /** LanceModuleRenderer 每帧取姿态；无状态（未组装/空闲）= 静止姿态。 */
     static LanceAnimPose poseFor(int id, float partial) {
         LanceClientLance l = id < 0 ? null : LANCES.get(id);
@@ -184,7 +194,7 @@ public final class LanceClientBeams {
                 ? Math.min(1.0, l.charge + (now - l.updateTick) / com.yourname.radaraddon.cannon.lance.LanceTuning.CHARGE_TICKS)
                 : l.charge;
         LanceAnimPose p = LanceAnimMath.pose(l.phase, charge, sinceFire, sinceStop, l.heatShown);
-        p.tint = l.stage == LanceStage.NONE ? LanceStage.RED.shell : l.stage.shell;
+        p.tint = l.stage == LanceStage.NONE ? LanceStage.RED.shell : beamColors(l, partial)[0];
         return p;
     }
 
@@ -373,13 +383,14 @@ public final class LanceClientBeams {
                 if (l.stage == LanceStage.BLUE) {
                     shell = 0.30 + 0.03 * Math.sin((clientTick + partial) * 0.9); // 峰值 0.66 宽
                 }
+                int[] col = beamColors(l, partial); // 颜色渐变（伤害档仍按服务器的 stage 跳）
                 BeamColumnRenderer.column(buf, pose, a, b, up, 0.11, shell, 0.62, 0.0022,
-                        l.stage.core, l.stage.shell, flicker);
+                        col[1], col[0], flicker);
                 if (l.hit) {
                     double fl = 0.45 + 0.1 * flicker;
                     BeamColumnRenderer.prism(buf, pose, b.subtract(dir.scale(fl)), b.add(dir.scale(0.1)), up, fl,
-                            BeamColumnRenderer.red(l.stage.core), BeamColumnRenderer.green(l.stage.core),
-                            BeamColumnRenderer.blue(l.stage.core), 0.35f);
+                            BeamColumnRenderer.red(col[1]), BeamColumnRenderer.green(col[1]),
+                            BeamColumnRenderer.blue(col[1]), 0.35f);
                 }
             }
             BeamColumnRenderer.draw();

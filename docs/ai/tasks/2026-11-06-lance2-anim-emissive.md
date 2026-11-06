@@ -73,6 +73,11 @@
   - 合成脚本 `gen_light_lance_placeholder_sounds.py` 只留作后备，不带参数时什么都不写。
 - 新声音事件 ID：`light_lance_ready`、`light_lance_vent`（只追加）。
 
+### 3.2 光束颜色渐变（用户 11-06“这个光颜色变化能做成渐变吗”）
+- `cannon/lance/LanceBeamColor`（纯 Java）：每档前 60% 时间保持本色，最后 40%（`BLEND_FRACTION`，随散热节同比例拉长）用 smoothstep 过渡到下一档颜色，到升档那一刻正好是下一色；淡蓝（过载）不再变。外壳色、内芯色都渐变。
+- **只改颜色，伤害档不变**：伤害、破坏、耗电仍按服务器 `LanceTuning.stageAt` 跳档。颜色变化起到“快升档了”的预告作用。
+- 客户端 `LanceClientBeams.beamColors`：用本地记录的出束时刻估计已出束 tick，再夹进服务器同步的当前档时间窗，所以颜色不会跑到和伤害档不一致的颜色。光柱、命中点光团、镜片辉光都用它。协议不变（v1）。
+
 ## 4 验收（不许删改）
 - `python tools/ai/test_light_lance_anim.py`：
   - 各阶段关键帧与时长：idle、charge、fire（0.15/0.45/0.6）、overload、cool（2.6 s 复位、风扇 1080°/2.6 s）；
@@ -99,7 +104,7 @@
 ## 5 自检
 - [x] 已推送（见第 6 段）
 - [ ] 编译：**待验**（容器无 Gradle/MC；Create 0.5.1.j / CBC 5.8.2 反编译核过 API）
-- [x] `test_light_lance_anim` 174/0（16 变异），`test_light_lance` 163/0，回归见简报
+- [x] `test_light_lance_anim` 179/0（19 变异，含颜色渐变），`test_light_lance` 163/0，回归见简报
 - [x] 回归：新测试在基线上失败（基线没有 LanceAnimMath/部件模型）；变异全部被抓
 - [x] 协议、存档键没改；注册只追加两个声音事件（ready/vent），其余新增的是模型、贴图资源和客户端类
 - [x] 新增静态状态（RIDES/LANCES）在登出时清理
