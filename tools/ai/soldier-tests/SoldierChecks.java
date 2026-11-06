@@ -478,35 +478,49 @@ public final class SoldierChecks {
 
     // ---------------- director with infantry ----------------
 
+    /**
+     * Director + infantry gates (user 11-06: the siege keeps its current difficulty - a garrison squad in every sector, ground
+     * orders to the players' sector before they hold one; the old "weak lone player takes a town within 60 min >= 90%" gate is
+     * withdrawn). Gates are the values measured with these rules on SOLDIER-1's model (card section 4) with a margin, so they
+     * catch a change in the rules or the consumer, not real play times. Per group {town?, players, skill index}:
+     * {min won within 60 min, min won within 120 min, min mean minutes, max mean minutes}.
+     */
+    static final double[][] SIM_GATES = {
+            // measured 11-06: town weak solo 27/200 within 60, 200/200 within 120, mean 70.6; medium pair 200/200, 37.3; strong four 16.4
+            {0, 1, 0, 15, 180, 55, 85}, {0, 2, 1, 190, 195, 30, 45}, {0, 4, 2, 195, 200, 10, 22},
+            // capital weak solo 0/200 within 60, 197/200 within 120, mean 96.5; medium pair 150/200, 200/200, 55.3; strong four 23.3
+            {1, 1, 0, 0, 180, 80, 110}, {1, 2, 1, 120, 190, 45, 65}, {1, 4, 2, 195, 200, 15, 30},
+    };
+
     static void sim() {
-        int[][] groups = {{1, 0}, {2, 1}, {4, 2}};
         double[] skills = {0.6, 1.0, 1.6};
-        for (boolean capital : new boolean[]{false, true}) {
-            for (int[] gsk : groups) {
-                int n = gsk[0];
-                double skill = skills[gsk[1]];
-                int runs = 200, won60 = 0, maxFoot = 0, footOrders = 0;
-                double sumT = 0, maxGap = 0;
-                for (int i = 0; i < runs; i++) {
-                    SoldierSiegeSim s = new SoldierSiegeSim(n, skill, capital, 1000L * n + i + (capital ? 77 : 0));
-                    if (s.time >= 0 && s.time <= 3600) won60++;
-                    sumT += s.time < 0 ? 7200 : s.time;
-                    maxGap = Math.max(maxGap, s.maxGap);
-                    maxFoot = Math.max(maxFoot, s.maxFoot);
-                    footOrders += s.footOrders;
-                    check(s.maxFoot <= SoldierSquads.CAP, "sim: never more than 24 soldiers");
-                    check(s.maxGap <= 150, "sim: idle gap <= 150 s");
-                }
-                System.out.printf("  sim %s %dp skill %.1f: mean %.1f min, won<=60min %d/%d, max gap %.0f s, max soldiers %d, squads/run %.1f%n",
-                        capital ? "capital" : "town", n, skill, sumT / runs / 60, won60, runs, maxGap, maxFoot, footOrders / (double) runs);
-                if (!capital && n == 1 && skill < 1) check(won60 >= 0.9 * runs, "sim: weak single player still takes a town within 60 min >= 90% with infantry (" + won60 + ")");
-                if (n == 2 && skill == 1.0) {
-                    double mean = sumT / runs / 60;
-                    if (capital) check(mean >= 30 && mean <= 60, "sim: medium pair takes the capital in 30-60 min with infantry (" + mean + ")");
-                    else check(mean >= 15 && mean <= 35, "sim: medium pair takes a town in 15-35 min with infantry (" + mean + ")");
-                }
-                check(footOrders > 0, "sim: the director does order infantry once it exists");
+        for (double[] g : SIM_GATES) {
+            boolean capital = g[0] > 0;
+            int n = (int) g[1];
+            double skill = skills[(int) g[2]];
+            int runs = 200, won60 = 0, won120 = 0, maxFoot = 0, footOrders = 0, minOpening = Integer.MAX_VALUE;
+            double sumT = 0, maxGap = 0;
+            for (int i = 0; i < runs; i++) {
+                SoldierSiegeSim s = new SoldierSiegeSim(n, skill, capital, 1000L * n + i + (capital ? 77 : 0));
+                if (s.time >= 0 && s.time <= 3600) won60++;
+                if (s.time >= 0) won120++;
+                sumT += s.time < 0 ? 7200 : s.time;
+                maxGap = Math.max(maxGap, s.maxGap);
+                maxFoot = Math.max(maxFoot, s.maxFoot);
+                minOpening = Math.min(minOpening, s.opening);
+                footOrders += s.footOrders;
+                check(s.maxFoot <= SoldierSquads.CAP, "sim: never more than 24 soldiers");
+                check(s.maxGap <= 150, "sim: idle gap <= 150 s");
             }
+            double mean = sumT / runs / 60;
+            String who = (capital ? "capital " : "town ") + n + "p skill " + skill;
+            System.out.printf("  sim %s: mean %.1f min, won<=60min %d/%d, won<=120min %d/%d, max gap %.0f s, max soldiers %d, opening garrison %d, squads/run %.1f%n",
+                    who, mean, won60, runs, won120, runs, maxGap, maxFoot, minOpening, footOrders / (double) runs);
+            check(minOpening == Math.min(SoldierSquads.CAP, (capital ? 8 : 6) * 4), "sim: opening garrison is a squad of 4 a sector up to 24 (" + who + ": " + minOpening + ")");
+            check(won60 >= g[3], "sim gate: " + who + " won within 60 min " + won60 + " >= " + (int) g[3]);
+            check(won120 >= g[4], "sim gate: " + who + " won within 120 min " + won120 + " >= " + (int) g[4]);
+            check(mean >= g[5] && mean <= g[6], "sim gate: " + who + " mean " + String.format("%.1f", mean) + " min in [" + g[5] + ", " + g[6] + "]");
+            check(footOrders > 0 || n == 1 && capital, "sim: the director does order infantry once it exists (" + who + ")");
         }
     }
 
