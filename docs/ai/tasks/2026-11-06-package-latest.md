@@ -77,3 +77,14 @@
 - 包内0.1.5.4/commit7152821bbd28/dirty=false、全ZIP CRC、三封存/无原文Work、mods.toml/Manifest版本一致通过。产物build/release-candidates/0.1.5.4-7152821bb/early-warning-0.1.5.4.jar，86,145,569 bytes；SHA256 B519D00A8513B4AC1BAF34E36A20BE773CE073259C104C429595348AD887D278；manifest.json/SHA256SUMS.txt/deployment.json同目录。
 - 旧0A3552CE18A47075A7D3E3CC817D9D81248D7A8A08E14293C47ED3D782589F23核验备份海猴radaraddon-backups/20261106-212146/early-warning-0.1.5.4.jar，atomic-old.jar亦一致。检查暂存及旧包无并发变化后2026-11-06 21:21:47+08:00 File.Replace原子覆盖；安装hash一致、mods仅一份本模组，当时无游戏进程。未结束/启动游戏，存档/配置/训练/录像未动。
 - 主376、observer4等协议不变；联机所有端同包重启，专服未同步。轮座朝向/随门架移动/碰撞/视觉及新包实际游戏运行待验。回退完全退出后恢复上述0A3552CE备份。
+
+
+## 同日第八轮：0a5ab8344 防空/坦克/步兵/光矛/船坞（22:15）
+
+- 用户授权拉最新直接覆盖；clean树快进origin/integrate-20261014@0a5ab83447ecb60216916441babf900b3af49ff4，无冲突/本轮另改源码，版本0.1.5.4。含城市防空弹道/定时引信/只读已加载区块、坦克订单生产接线、步兵生成和姿态显示、光矛拆装冷却债、付费船坞复制保留copycat材质；保留其他会话工作。
+- 完整reobfJar --offline含sealCores通过2m40s、32蓝图、109警告，无编译错误；D:/5-package-20261106-r8-build.log。包版本/commit0a5ab83447ec/dirty=false、ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 六项专项五项PASS：test_city_flak_aim、test_city_flak_verdict、test_siege_glue、test_soldier_rules、test_ew07_magazine。D:/5-package-20261106-r8-tests.json和r8-test_*.py.log。含实际防空入口带世界替身、变异、离线规则/模拟及源码接线；不是实机性能或玩法证明。
+- test_light_lance初跑Java编译GBK输出导致Python UTF8解码失败，保留原日志；额外JAVA_TOOL_OPTIONS显式Java UTF8后完整重跑，161 PASS/1 FAIL，失败仍为原资源逐字节复现（51文件47字节不一致），D:/5-package-20261106-r8-lance-utf8.log。不把整套记通过、不覆盖生成资源。旧寻路性能FAIL、3项TIMEOUT150与其他待验缺口保留，未全量重审。
+- 产物build/release-candidates/0.1.5.4-0a5ab8344/early-warning-0.1.5.4.jar，86,156,398 bytes；SHA256 C09D1BB9A010D0A2ABFD732550C8110F71D2B2DD3B214D2DE93A51C49EAD0AEE，同目录manifest/SHA256SUMS/deployment.json。
+- 旧B519D00A8513B4AC1BAF34E36A20BE773CE073259C104C429595348AD887D278核验备份海猴radaraddon-backups/20261106-221553/early-warning-0.1.5.4.jar及atomic-old.jar；核对暂存/旧包无并发变化后2026-11-06T22:15:54.9709852+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组；当时未检出游戏进程。
+- 未结束/启动游戏，配置/存档/训练/录像未动。主376/observer4等不变；所有端同包重启，专服未同步；新防空引信/弹道、出兵、冷却、复制外观及实际游戏运行待验。回退全退后恢复上述B519D00A备份。
