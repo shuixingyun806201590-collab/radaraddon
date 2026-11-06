@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.city.CityParams;
 import com.yourname.radaraddon.campaign.city.CityPlan;
 import com.yourname.radaraddon.campaign.siege.SiegeCapture;
 import com.yourname.radaraddon.campaign.siege.SiegeCity;
@@ -14,6 +15,7 @@ import com.yourname.radaraddon.campaign.siege.SiegeTally;
 import com.yourname.radaraddon.campaign.siege.SiegeZone;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -33,17 +35,23 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * PL-016 S3 (user 11-06): town sieges in the campaign. With {@code city_siege} on, a built town whose prerequisites hold
- * (SiegeGate: the node nearest it taken; the capital only after every other town) comes under siege when a player comes into it;
- * its sectors (saved seeds, cut over the town's disc) are captured by head count, holding and taking pay cheques, the director
- * sends helicopters and attack aircraft (tank orders are queued for S5), and a town taken is the players' for good.
- * Runs once a second from CampaignRuntime after CampaignFront.tick. Rules live in campaign.siege (pure, offline-checked); this
- * class counts, pays, spawns, announces and saves. Server only; top-level; static state cleared on level unload.
+ * PL-016 S3 (user 11-06): town sieges in the campaign. Of the towns CITY-31 sites (up to six a zone, keyed by town slot, slot i in
+ * zone i % ZONES), each zone has one main town that can be attacked (user 11-06 "每区一座主城可攻"; SiegeGate.pickMain, chosen once
+ * and saved; the capital is its zone's main town); the rest are scenery. With {@code city_siege} on, a main town whose prerequisites
+ * hold (SiegeGate: the node nearest it taken; the capital only after every other zone's main town) comes under siege when a player
+ * comes into it; its sectors (saved seeds, cut over the town's disc) are captured by head count, holding and taking pay cheques, the
+ * director sends helicopters and attack aircraft (tank orders are queued for S5), and a town taken is the players' for good.
+ * Runs once a second from CampaignRuntime after CampaignFront.tick. Rules live in campaign.siege (pure, offline-checked); this class
+ * counts, pays, spawns and announces; CampaignSiegeData saves. Needs CITY-31's town slots and CampaignCityBuild.planOf (feat/city7,
+ * merged with S4a). Server only; top-level; static state cleared on level unload.
  */
 public final class CampaignCitySiege {
     static final int ZONES = CampaignCityData.ZONES;
-    /** Aircraft of a town's siege: their own group range, far from the strongholds' -(1000 + site id); still siege units
-     *  (CampaignFront.siegeUnit: group <= -1000), so exempt from fighter/bomber caps like stronghold aircraft, never from live_limit. */
+    /** Town slots this class keeps state for (CITY-31: 24). */
+    static final int MAX_SLOTS = 64;
+    /** Aircraft of a town's siege (by town slot): their own group range, far from the strongholds' -(1000 + site id); still siege
+     *  units (CampaignFront.siegeUnit: group <= -1000), so exempt from the fighter/bomber caps like stronghold aircraft, never from
+     *  the live entity budget. */
     static final int GROUP_BASE = 900000;
     /** Siege aircraft types (CampaignSiege indices): gun helicopter, anti-aircraft helicopter, attack jet, bomber. */
     static final int GUN_HELI = 2, AA_HELI = 11, JET = 8, BOMBER = 4;
@@ -60,41 +68,47 @@ public final class CampaignCitySiege {
 
     public static final ArrayDeque<CampaignSiegeTankOrder> tankOrders = new ArrayDeque<>();
 
-    private static final SiegeSectors[] SECTORS = new SiegeSectors[ZONES];
+    private static final SiegeSectors[] SECTORS = new SiegeSectors[MAX_SLOTS];
     @SuppressWarnings("unchecked")
-    private static final CompletableFuture<SiegeSectors>[] PREP = new CompletableFuture[ZONES];
-    private static final SiegeCity[] CITY = new SiegeCity[ZONES];
-    /** Per zone: player -> seconds in town this siege; per zone and sector: player -> recent seconds (0..RECENT). */
-    @SuppressWarnings("unchecked")
-    private static final Map<UUID, Integer>[] TOWN = new Map[ZONES];
-    private static final List<List<Map<UUID, Integer>>> RECENT_IN = new ArrayList<>();
+    private static final CompletableFuture<SiegeSectors>[] PREP = new CompletableFuture[MAX_SLOTS];
+    private static final SiegeCity[] CITY = new SiegeCity[MAX_SLOTS];
+    /** Per slot: player -> seconds in town this siege; per slot and sector: player -> recent seconds (0..RECENT). */
+    private static final Map<Integer, Map<UUID, Integer>> TOWN = new HashMap<>();
+    private static final Map<Integer, List<Map<UUID, Integer>>> RECENT_IN = new HashMap<>();
     private static final Map<UUID, Long> HINTED = new HashMap<>();
     private static final Map<UUID, Float> HEALTH = new HashMap<>();
     private static final Set<UUID> DEAD = new HashSet<>();
     private static int deaths;
     private static double damage;
-    /** Players who already got a town's sector outlines (the snapshot sends them once). */
-    @SuppressWarnings("unchecked")
-    private static final Set<UUID>[] SHAPES_SENT = new Set[ZONES];
+    /** Per slot: players who already got the town's sector outlines (the snapshot sends them once). */
+    private static final Map<Integer, Set<UUID>> SHAPES_SENT = new HashMap<>();
 
     private CampaignCitySiege() {}
 
-    static int group(int zone) {
-        return -(GROUP_BASE + zone);
+    static int group(int slot) {
+        return -(GROUP_BASE + slot);
     }
 
     public static boolean enabled(CampaignSavedData d) {
         return d.config.get("city_siege") >= 0.5;
     }
 
-    /** Level unload: forget everything transient (the saved state is in CampaignCityData). */
+    static int zoneOf(int slot) {
+        return Math.floorMod(slot, ZONES);
+    }
+
+    static boolean capital(CampaignCityData cd, int slot) {
+        return cd.radius[slot] >= CityParams.CAPITAL_SAVED;
+    }
+
+    /** Level unload: forget everything transient (the saved state is in CampaignSiegeData). */
     public static void clear() {
         java.util.Arrays.fill(SECTORS, null);
         java.util.Arrays.fill(PREP, null);
         java.util.Arrays.fill(CITY, null);
-        java.util.Arrays.fill(TOWN, null);
-        java.util.Arrays.fill(SHAPES_SENT, null);
+        TOWN.clear();
         RECENT_IN.clear();
+        SHAPES_SENT.clear();
         HINTED.clear();
         HEALTH.clear();
         DEAD.clear();
@@ -107,28 +121,84 @@ public final class CampaignCitySiege {
     public static void tick(ServerLevel l, CampaignSavedData d) {
         if (!enabled(d)) return;
         CampaignCityData cd = CampaignCityData.get(l);
+        CampaignSiegeData sd = CampaignSiegeData.get(l);
+        int slots = Math.min(MAX_SLOTS, cd.state.length);
         while (!tankOrders.isEmpty() && d.clock - tankOrders.peekFirst().at > ORDER_TTL) {
             CampaignSiegeTankOrder o = tankOrders.pollFirst();
-            RadarAddonMod.LOGGER.info("[Siege] zone {} tank order x{} -> sector {} dropped (not taken in 30 s)", o.zone, o.count, o.sector);
+            RadarAddonMod.LOGGER.info("[Siege] town {} tank order x{} -> sector {} dropped (not taken in 30 s)", o.town, o.count, o.sector);
         }
+        forgetGone(cd, sd, slots);
+        chooseMains(cd, sd, slots);
         watchHealth(l, d);
         for (int zone = 0; zone < ZONES; zone++) {
-            if (cd.state[zone] != CampaignCityData.BUILT || cd.taken[zone]) continue;
-            SiegeCity city = city(cd, zone);
-            if (city == null) { maybeStart(l, d, cd, zone); continue; }
-            run(l, d, cd, zone, city);
+            int slot = sd.main[zone];
+            if (slot < 0 || slot >= slots || cd.state[slot] != CampaignCityData.BUILT || sd.taken.contains(slot)) continue;
+            SiegeCity city = city(cd, sd, slot);
+            if (city == null) { maybeStart(l, d, cd, sd, slot); continue; }
+            run(l, d, cd, sd, slot, city);
+        }
+    }
+
+    // ---------------- main towns ----------------
+
+    /** A town undone or sited anew loses its siege state and its main-town role. */
+    private static void forgetGone(CampaignCityData cd, CampaignSiegeData sd, int slots) {
+        for (int s = 0; s < slots; s++) {
+            int st = cd.state[s];
+            if (st == CampaignCityData.BUILT || st == CampaignCityData.BUILDING) continue;
+            boolean known = sd.seeds.containsKey(s) || sd.siege.containsKey(s) || sd.taken.contains(s);
+            for (int m : sd.main) known |= m == s;
+            if (!known) continue;
+            sd.forget(s);
+            SECTORS[s] = null;
+            PREP[s] = null;
+            CITY[s] = null;
+            RadarAddonMod.LOGGER.info("[Siege] town {} gone (state {}): its siege is forgotten", s, st);
+        }
+    }
+
+    /** Each zone without a main town gets one as soon as one of its towns stands (then it never changes), except that the capital
+     *  takes over its zone's role from a town that is not under siege and not taken. */
+    private static void chooseMains(CampaignCityData cd, CampaignSiegeData sd, int slots) {
+        boolean[] built = new boolean[slots], cap = new boolean[slots];
+        int[] radius = new int[slots];
+        for (int s = 0; s < slots; s++) { built[s] = cd.state[s] == CampaignCityData.BUILT; cap[s] = capital(cd, s); radius[s] = cd.radius[s]; }
+        for (int zone = 0; zone < ZONES; zone++) {
+            List<Integer> mine = new ArrayList<>();
+            for (int s = 0; s < slots; s++) if (zoneOf(s) == zone) mine.add(s);
+            int[] list = new int[mine.size()];
+            for (int i = 0; i < list.length; i++) list[i] = mine.get(i);
+            int now = sd.main[zone];
+            if (now >= 0 && now < slots) {
+                if (cap[now]) continue;
+                int c = -1;
+                for (int s : list) if (built[s] && cap[s]) c = s;
+                if (c < 0 || sd.siege.containsKey(now) || sd.taken.contains(now)) continue;
+                sd.main[zone] = c;
+                sd.setDirty();
+                RadarAddonMod.LOGGER.info("[Siege] zone {} main town is now the capital (town {}), was town {}", zone, c, now);
+                continue;
+            }
+            int pick = SiegeGate.pickMain(list, built, cap, radius);
+            if (pick < 0) continue;
+            sd.main[zone] = pick;
+            sd.setDirty();
+            RadarAddonMod.LOGGER.info("[Siege] zone {} main town: town {} (radius {}{})", zone, pick, radius[pick], cap[pick] ? ", capital" : "");
         }
     }
 
     // ---------------- start ----------------
 
-    private static void maybeStart(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone) {
-        Vec3 c = centre(cd, zone);
-        List<ServerPlayer> in = players(l, d, c, cd.radius[zone] + START_IN);
+    private static void maybeStart(ServerLevel l, CampaignSavedData d, CampaignCityData cd, CampaignSiegeData sd, int slot) {
+        Vec3 c = centre(cd, slot);
+        List<ServerPlayer> in = players(l, d, c, cd.radius[slot] + START_IN);
         if (in.isEmpty()) return;
-        boolean capital = zone == CampaignCities.CAPITAL_ZONE;
-        boolean busy = CampaignFront.current(d) != null || anotherSiege(cd, zone);
-        int why = SiegeGate.check(true, capital, cd.taken, zone, nearestNodeTaken(d, zone, c), busy);
+        int zone = zoneOf(slot);
+        boolean capital = capital(cd, slot);
+        boolean[] takenZone = new boolean[ZONES];
+        for (int z = 0; z < ZONES; z++) takenZone[z] = sd.main[z] >= 0 && sd.taken.contains(sd.main[z]);
+        boolean busy = CampaignFront.current(d) != null || anotherSiege(sd, slot);
+        int why = SiegeGate.check(true, capital, takenZone, zone, nearestNodeTaken(d, zone, c), busy);
         if (why != SiegeGate.OK) {
             String words = SiegeGate.words(why);
             if (!words.isEmpty()) for (ServerPlayer p : in) {
@@ -139,81 +209,73 @@ public final class CampaignCitySiege {
             }
             return;
         }
-        SiegeSectors sec = sectors(l, cd, zone);
-        if (sec == null) return;   // still cutting (planner pool); next second
-        SiegeCity city = SiegeCity.of(zone, capital, sec, cd.x[zone], cd.z[zone], cd.seed[zone]);
-        CITY[zone] = city;
-        cd.siege[zone] = city.pack();
-        cd.setDirty();
-        all(l, "§c[攻城] " + townName(zone) + "攻城开始！共 " + sec.zones.size() + " 个区块，全部拿下即攻占（城的区块边界在 Xaero 世界地图上）");
-        RadarAddonMod.LOGGER.info("[Siege] zone {} siege begins: {} sectors {}", zone, sec.zones.size(), sec.zones);
+        SiegeSectors sec = sectors(cd, sd, slot);
+        if (sec == null) return;   // still cutting (planner pool) or the plan is not in memory yet; next second
+        SiegeCity city = SiegeCity.of(slot, capital, sec, cd.x[slot], cd.z[slot], cd.seed[slot]);
+        CITY[slot] = city;
+        sd.siege.put(slot, city.pack());
+        sd.setDirty();
+        all(l, "§c[攻城] " + townName(cd, slot) + "攻城开始！共 " + sec.zones.size() + " 个区块，全部拿下即攻占（区块边界在 Xaero 世界地图上）");
+        RadarAddonMod.LOGGER.info("[Siege] town {} (zone {}) siege begins: {} sectors {}", slot, zone, sec.zones.size(), sec.zones);
     }
 
-    /** The siege state of a zone: in memory, or loaded from the save (null when there is no siege or its sectors are not ready). */
-    private static SiegeCity city(CampaignCityData cd, int zone) {
-        if (CITY[zone] != null) return CITY[zone];
-        int[] saved = cd.siege[zone];
+    /** The siege state of a town: in memory, or loaded from the save (null when there is no siege or its sectors are not ready). */
+    private static SiegeCity city(CampaignCityData cd, CampaignSiegeData sd, int slot) {
+        if (CITY[slot] != null) return CITY[slot];
+        int[] saved = sd.siege.get(slot);
         if (saved == null) return null;
-        SiegeSectors sec = SECTORS[zone];
-        if (sec == null) {
-            sec = cutFromSeeds(cd, zone);
-            if (sec == null) return null;
-        }
-        SiegeCity city = SiegeCity.of(zone, zone == CampaignCities.CAPITAL_ZONE, sec, cd.x[zone], cd.z[zone], cd.seed[zone]);
-        if (!city.unpack(saved)) {
-            RadarAddonMod.LOGGER.warn("[Siege] zone {} saved siege does not fit its sectors; starting the sectors fresh", zone);
-        }
-        CITY[zone] = city;
+        SiegeSectors sec = SECTORS[slot] != null ? SECTORS[slot] : cutFromSeeds(sd, cd, slot);
+        if (sec == null) return null;
+        SiegeCity city = SiegeCity.of(slot, capital(cd, slot), sec, cd.x[slot], cd.z[slot], cd.seed[slot]);
+        if (!city.unpack(saved)) RadarAddonMod.LOGGER.warn("[Siege] town {} saved siege does not fit its sectors; its sectors start fresh", slot);
+        CITY[slot] = city;
         return city;
     }
 
-    /** The zone's sectors once cut; null while the cut (or the plan it needs) is running on the planner pool. */
-    private static SiegeSectors sectors(ServerLevel l, CampaignCityData cd, int zone) {
-        if (SECTORS[zone] != null) return SECTORS[zone];
-        SiegeSectors fromSeeds = cutFromSeeds(cd, zone);
-        if (fromSeeds != null || PREP[zone] != null) return fromSeeds;
-        int cx = cd.x[zone], cz = cd.z[zone], r = cd.radius[zone];
-        CityPlan plan = CampaignCityBuild.plannedOrNull(zone);
-        CompletableFuture<CityPlan> source = plan != null ? CompletableFuture.completedFuture(plan) : CampaignCityBuild.replan(cd, zone);
-        if (source == null) {
-            RadarAddonMod.LOGGER.warn("[Siege] zone {} has no plan and no ground snapshot: no siege", zone);
-            return null;
-        }
-        PREP[zone] = source.thenApplyAsync(p -> SiegeSectors.cut(SiegeSeeds.of(p), SiegeSeeds.disc(cx, cz, r)), CampaignCityBuild.pool());
+    /** The town's sectors once cut; null while the cut runs on the planner pool or its plan is not in memory yet. */
+    private static SiegeSectors sectors(CampaignCityData cd, CampaignSiegeData sd, int slot) {
+        if (SECTORS[slot] != null) return SECTORS[slot];
+        SiegeSectors fromSeeds = cutFromSeeds(sd, cd, slot);
+        if (fromSeeds != null || PREP[slot] != null) return fromSeeds;
+        CityPlan plan = CampaignCityBuild.planOf(slot);   // RAIL-2: in memory once built, or re-planned after a restart
+        if (plan == null) return null;
+        int cx = cd.x[slot], cz = cd.z[slot], r = cd.radius[slot];
+        PREP[slot] = CompletableFuture.supplyAsync(() -> SiegeSectors.cut(SiegeSeeds.of(plan), SiegeSeeds.disc(cx, cz, r)), CampaignCityBuild.pool());
         return null;
     }
 
     /** Sectors from the saved seeds (cut once on the planner pool, then cached); null while cutting or without saved seeds. */
-    private static SiegeSectors cutFromSeeds(CampaignCityData cd, int zone) {
-        if (SECTORS[zone] != null) return SECTORS[zone];
-        CompletableFuture<SiegeSectors> f = PREP[zone];
+    private static SiegeSectors cutFromSeeds(CampaignSiegeData sd, CampaignCityData cd, int slot) {
+        if (SECTORS[slot] != null) return SECTORS[slot];
+        CompletableFuture<SiegeSectors> f = PREP[slot];
         if (f != null) {
             if (!f.isDone()) return null;
-            PREP[zone] = null;
+            PREP[slot] = null;
             try {
                 SiegeSectors sec = f.join();
-                if (sec.zones.isEmpty()) { RadarAddonMod.LOGGER.warn("[Siege] zone {} cut gave no sectors", zone); return null; }
-                SECTORS[zone] = sec;
-                if (cd.siegeSeeds[zone].length == 0) { cd.siegeSeeds[zone] = SiegeSeeds.pack(sec.zones); cd.setDirty(); }
+                if (sec.zones.isEmpty()) { RadarAddonMod.LOGGER.warn("[Siege] town {} cut gave no sectors", slot); return null; }
+                SECTORS[slot] = sec;
+                if (!sd.seeds.containsKey(slot)) { sd.seeds.put(slot, SiegeSeeds.pack(sec.zones)); sd.setDirty(); }
                 return sec;
             } catch (RuntimeException e) {
-                RadarAddonMod.LOGGER.error("[Siege] zone {} sector cut failed", zone, e);
+                RadarAddonMod.LOGGER.error("[Siege] town {} sector cut failed", slot, e);
                 return null;
             }
         }
-        List<SiegeZone> seeds = SiegeSeeds.unpack(cd.siegeSeeds[zone]);
+        List<SiegeZone> seeds = SiegeSeeds.unpack(sd.seeds.get(slot));
         if (seeds.isEmpty()) return null;
-        int cx = cd.x[zone], cz = cd.z[zone], r = cd.radius[zone];
-        PREP[zone] = CompletableFuture.supplyAsync(() -> SiegeSectors.cut(seeds, SiegeSeeds.disc(cx, cz, r)), CampaignCityBuild.pool());
+        int cx = cd.x[slot], cz = cd.z[slot], r = cd.radius[slot];
+        PREP[slot] = CompletableFuture.supplyAsync(() -> SiegeSectors.cut(seeds, SiegeSeeds.disc(cx, cz, r)), CampaignCityBuild.pool());
         return null;
     }
 
-    private static boolean anotherSiege(CampaignCityData cd, int zone) {
-        for (int z = 0; z < ZONES; z++) if (z != zone && cd.siege[z] != null && !cd.taken[z]) return true;
+    private static boolean anotherSiege(CampaignSiegeData sd, int slot) {
+        for (int s : sd.siege.keySet()) if (s != slot && !sd.taken.contains(s)) return true;
         return false;
     }
 
-    /** The node nearest the town is taken: its stronghold captured (or the nearest point is a captured stronghold); a zone with no node at all counts as taken. */
+    /** The node nearest the town is taken: its stronghold captured (or the nearest point is a captured stronghold); a zone with no
+     *  node at all counts as taken. */
     static boolean nearestNodeTaken(CampaignSavedData d, int zone, Vec3 c) {
         double best = Double.MAX_VALUE;
         boolean taken = true;
@@ -236,22 +298,25 @@ public final class CampaignCitySiege {
 
     // ---------------- the running siege ----------------
 
-    private static void run(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone, SiegeCity city) {
-        SiegeSectors sec = SECTORS[zone];
+    private static void run(ServerLevel l, CampaignSavedData d, CampaignCityData cd, CampaignSiegeData sd, int slot, SiegeCity city) {
+        SiegeSectors sec = SECTORS[slot];
         if (sec == null) return;
-        Vec3 c = centre(cd, zone);
-        int r = cd.radius[zone];
-        if (TOWN[zone] == null) TOWN[zone] = new HashMap<>();
-        while (RECENT_IN.size() <= zone) RECENT_IN.add(null);
-        if (RECENT_IN.get(zone) == null) { List<Map<UUID, Integer>> m = new ArrayList<>(); for (int i = 0; i < city.sectors; i++) m.add(new HashMap<>()); RECENT_IN.set(zone, m); }
-        List<Map<UUID, Integer>> recent = RECENT_IN.get(zone);
+        Vec3 c = centre(cd, slot);
+        int r = cd.radius[slot];
+        Map<UUID, Integer> town = TOWN.computeIfAbsent(slot, k -> new HashMap<>());
+        List<Map<UUID, Integer>> recent = RECENT_IN.get(slot);
+        if (recent == null || recent.size() != city.sectors) {
+            recent = new ArrayList<>();
+            for (int i = 0; i < city.sectors; i++) recent.add(new HashMap<>());
+            RECENT_IN.put(slot, recent);
+        }
 
         SiegeTally tally = new SiegeTally(city.sectors);
         List<ServerPlayer> near = players(l, d, c, r + NEAR), inTown = new ArrayList<>();
         Map<UUID, Integer> where = new HashMap<>();
         for (ServerPlayer p : near) {
             Vec3 at = CampaignIntel.playerPos(p);
-            if (CampaignFront.flat(at, c) <= r + IN_TOWN) { inTown.add(p); TOWN[zone].merge(p.getUUID(), 1, Integer::sum); }
+            if (CampaignFront.flat(at, c) <= r + IN_TOWN) { inTown.add(p); town.merge(p.getUUID(), 1, Integer::sum); }
             int s = SiegeTally.sectorOf(sec, at.x, at.y, at.z, ground(l, at), CampaignIntel.airborne(l, p));
             if (s >= 0) { tally.players[s]++; where.put(p.getUUID(), s); }
         }
@@ -269,50 +334,52 @@ public final class CampaignCitySiege {
                 liveTanks++;
                 tally.enemy(sec, u.pos.x, u.pos.y, u.pos.z, ground(l, u.pos));
             }
-            if ((u.kind == CampaignKind.T72 || u.group == group(zone)) && touches(u.pos, near)) contact++;
+            if ((u.kind == CampaignKind.T72 || u.group == group(slot)) && touches(u.pos, near)) contact++;
         }
 
         city.step(tally.players, tally.enemies, !inTown.isEmpty(), !near.isEmpty(), 1);
+        boolean won = false;
         for (int[] ev : city.events) {
             switch (ev[0]) {
                 case SiegeCity.EV_TAKE: {
                     int s = ev[1];
-                    pay(d, recent.get(s), ev[2], "take:" + zone + ":" + s + ":" + Math.round(city.clock));
-                    all(l, "§9[攻城] " + townName(zone) + "：拿下" + sec.zones.get(s).name() + (ev[2] > 0 ? "（+" + ev[2] + " 券）" : ""));
-                    RadarAddonMod.LOGGER.info("[Siege] zone {} sector {} taken ({} cheques)", zone, s, ev[2]);
+                    pay(d, recent.get(s), ev[2], "take:" + slot + ":" + s + ":" + Math.round(city.clock));
+                    all(l, "§9[攻城] " + townName(cd, slot) + "：拿下" + sec.zones.get(s).name() + (ev[2] > 0 ? "（+" + ev[2] + " 券）" : ""));
+                    RadarAddonMod.LOGGER.info("[Siege] town {} sector {} taken ({} cheques)", slot, s, ev[2]);
                     break;
                 }
                 case SiegeCity.EV_LOST:
-                    all(l, "§c[攻城] " + townName(zone) + "：" + sec.zones.get(ev[1]).name() + " 失守");
-                    RadarAddonMod.LOGGER.info("[Siege] zone {} sector {} lost", zone, ev[1]);
+                    all(l, "§c[攻城] " + townName(cd, slot) + "：" + sec.zones.get(ev[1]).name() + " 失守");
+                    RadarAddonMod.LOGGER.info("[Siege] town {} sector {} lost", slot, ev[1]);
                     break;
                 case SiegeCity.EV_HOLD: {
                     Map<UUID, Integer> here = new HashMap<>();
                     for (ServerPlayer p : inTown) here.put(p.getUUID(), 1);
-                    pay(d, here, ev[2], "hold:" + zone + ":" + Math.round(city.clock));
+                    pay(d, here, ev[2], "hold:" + slot + ":" + Math.round(city.clock));
                     break;
                 }
                 case SiegeCity.EV_WIN:
-                    pay(d, TOWN[zone], ev[2], "win:" + zone);
-                    cd.taken[zone] = true;
-                    all(l, "§9[攻城] " + townName(zone) + "已攻占！城市永久归所有玩家，城防停火（+" + ev[2] + " 券）");
-                    RadarAddonMod.LOGGER.info("[Siege] zone {} taken for good ({} cheques)", zone, ev[2]);
+                    pay(d, town, ev[2], "win:" + slot);
+                    won = true;
+                    all(l, "§9[攻城] " + townName(cd, slot) + "已攻占！城市永久归所有玩家，城防停火（+" + ev[2] + " 券）");
+                    RadarAddonMod.LOGGER.info("[Siege] town {} taken for good ({} cheques)", slot, ev[2]);
                     break;
                 default:
             }
         }
-        if (cd.taken[zone]) {
-            cd.siege[zone] = null;
-            CITY[zone] = null;
-            TOWN[zone] = null;
-            RECENT_IN.set(zone, null);
-            for (CampaignUnit u : d.units.values()) if (u.group == group(zone) && u.alive()) { u.task = "RETURN"; u.hostile = null; }
-            cd.setDirty();
+        if (won) {
+            sd.taken.add(slot);
+            sd.siege.remove(slot);
+            sd.setDirty();
+            CITY[slot] = null;
+            TOWN.remove(slot);
+            RECENT_IN.remove(slot);
+            for (CampaignUnit u : d.units.values()) if (u.group == group(slot) && u.alive()) { u.task = "RETURN"; u.hostile = null; }
             return;
         }
-        if (d.clock % 100 == 0) director(l, d, cd, zone, city, sec, inTown, liveTanks, contact);
-        cd.siege[zone] = city.pack();
-        cd.setDirty();
+        if (d.clock % 100 == 0) director(l, d, cd, slot, city, sec, inTown, liveTanks, contact);
+        sd.siege.put(slot, city.pack());
+        sd.setDirty();
     }
 
     private static boolean touches(Vec3 at, List<ServerPlayer> players) {
@@ -320,9 +387,24 @@ public final class CampaignCitySiege {
         return false;
     }
 
+    /** A town the players took for good (S4b: its anti-aircraft guns stay silent). */
+    public static boolean taken(ServerLevel l, int slot) {
+        return CampaignSiegeData.get(l).taken.contains(slot);
+    }
+
+    /** The zone's main town slot, -1 none yet (S4b: only main towns' and the capital's guns fire). */
+    public static int mainOf(ServerLevel l, int zone) {
+        return zone >= 0 && zone < ZONES ? CampaignSiegeData.get(l).main[zone] : -1;
+    }
+
+    /** The town is under siege right now. */
+    public static boolean besieged(int slot) {
+        return slot >= 0 && slot < MAX_SLOTS && CITY[slot] != null && !CITY[slot].won();
+    }
+
     // ---------------- the director's orders ----------------
 
-    private static void director(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone, SiegeCity city, SiegeSectors sec,
+    private static void director(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int slot, SiegeCity city, SiegeSectors sec,
                                  List<ServerPlayer> inTown, int liveTanks, int contact) {
         SiegeDirectorInput in = new SiegeDirectorInput();
         city.fill(in);
@@ -337,26 +419,27 @@ public final class CampaignCitySiege {
         for (ServerPlayer p : inTown) if (CampaignIntel.airborne(l, p)) in.playersFlying = true;
         SiegeOrder o = city.director.step(in, 5);
         if (o == null || inTown.isEmpty()) return;
-        RadarAddonMod.LOGGER.info("[Siege] zone {} director {}", zone, o);
+        RadarAddonMod.LOGGER.info("[Siege] town {} director {}", slot, o);
         ServerPlayer target = inTown.get((int) Math.floorMod(d.clock / 100, (long) inTown.size()));
         switch (o.kind) {
             case SiegeDirector.TANKS: {
                 if (o.target < 0 || o.target >= sec.zones.size()) return;
                 SiegeZone t = sec.zones.get(o.target);
-                tankOrders.addLast(new CampaignSiegeTankOrder(zone, o.count, o.target, t.x + .5, t.z + .5, d.clock));
+                tankOrders.addLast(new CampaignSiegeTankOrder(slot, o.count, o.target, t.x + .5, t.z + .5, d.clock));
                 break;
             }
-            case SiegeDirector.GUN_HELI: for (int i = 0; i < o.count; i++) fly(l, d, cd, zone, GUN_HELI, target); break;
-            case SiegeDirector.AA_HELI: for (int i = 0; i < o.count; i++) fly(l, d, cd, zone, AA_HELI, target); break;
-            case SiegeDirector.JET: fly(l, d, cd, zone, JET, target); break;
-            case SiegeDirector.BOMBERS: fly(l, d, cd, zone, BOMBER, target); fly(l, d, cd, zone, BOMBER, target); break;
+            case SiegeDirector.GUN_HELI: for (int i = 0; i < o.count; i++) fly(l, d, cd, slot, GUN_HELI, target); break;
+            case SiegeDirector.AA_HELI: for (int i = 0; i < o.count; i++) fly(l, d, cd, slot, AA_HELI, target); break;
+            case SiegeDirector.JET: fly(l, d, cd, slot, JET, target); break;
+            case SiegeDirector.BOMBERS: fly(l, d, cd, slot, BOMBER, target); fly(l, d, cd, slot, BOMBER, target); break;
             default:   // infantry: S8
         }
     }
 
-    /** One siege aircraft, owned by the nearest intact node, entering ENTRY_R out on a random bearing, sent at the town (as CampaignFront.aim does for a stronghold). */
-    private static void fly(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone, int type, ServerPlayer target) {
-        Vec3 c = centre(cd, zone);
+    /** One siege aircraft, owned by the nearest intact node, entering ENTRY_R out on a random bearing, sent at the town (as
+     *  CampaignFront.aim does for a stronghold). */
+    private static void fly(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int slot, int type, ServerPlayer target) {
+        Vec3 c = centre(cd, slot);
         CampaignNode from = null;
         double best = Double.MAX_VALUE;
         for (CampaignNode n : d.nodes.values()) {
@@ -366,11 +449,11 @@ public final class CampaignCitySiege {
         }
         if (from == null) return;
         CampaignKind k = CampaignSiege.KIND[type];
-        double base = cd.ey[zone], a = l.random.nextDouble() * Math.PI * 2;
+        double base = cd.ey[slot], a = l.random.nextDouble() * Math.PI * 2;
         Vec3 at = new Vec3(c.x + Math.cos(a) * CampaignFront.ENTRY_R, base + (k == CampaignKind.HELI ? CampaignRuntime.HELI_ALT : k == CampaignKind.BOMBER ? 200 : 220), c.z + Math.sin(a) * CampaignFront.ENTRY_R);
         CampaignUnit u = CampaignRuntime.newUnit(d, from, k, at);
         u.blueprint = CampaignSiege.blueprint(type, u.contact);
-        u.group = group(zone);
+        u.group = group(slot);
         u.battleNode = u.node;
         u.reinforcement = true;
         u.task = "REINFORCE";
@@ -435,12 +518,12 @@ public final class CampaignCitySiege {
         d.setDirty();
     }
 
-    private static Vec3 centre(CampaignCityData cd, int zone) {
-        return new Vec3(cd.x[zone] + .5, cd.ey[zone], cd.z[zone] + .5);
+    private static Vec3 centre(CampaignCityData cd, int slot) {
+        return new Vec3(cd.x[slot] + .5, cd.ey[slot], cd.z[slot] + .5);
     }
 
-    private static String townName(int zone) {
-        return zone == CampaignCities.CAPITAL_ZONE ? "首都" : "第 " + (zone + 1) + " 区城市";
+    private static String townName(CampaignCityData cd, int slot) {
+        return capital(cd, slot) ? "首都" : "第 " + (zoneOf(slot) + 1) + " 区主城";
     }
 
     private static void all(ServerLevel l, String text) {
@@ -450,20 +533,23 @@ public final class CampaignCitySiege {
     // ---------------- snapshot (S2 HUD and Xaero overlay read it) ----------------
 
     /**
-     * The running siege for the snapshot key {@code siege} (null when none): zone, capital, name, the player's sector, held / all,
-     * holding paid / cap, the director's phase, and per sector {kind, letter, holder, v x 1000, status}; the sector outlines
-     * ({@code shapes}: per sector a list of loops of x,z ints) only the first time this player is sent this town.
+     * The running siege for the snapshot key {@code siege} (null when none): town slot, zone, capital, name, the player's sector,
+     * held, holding paid / cap, the director's phase, paused, and per sector {kind, letter, x, z, holder, v x 1000, status}; the sector
+     * outlines ({@code shapes}: per sector a list of loops, each an int array x0,z0,x1,z1,...) only the first time this player is
+     * sent this town.
      */
     public static CompoundTag view(ServerLevel l, CampaignSavedData d, ServerPlayer p) {
         if (!enabled(d)) return null;
-        for (int zone = 0; zone < ZONES; zone++) {
-            SiegeCity city = CITY[zone];
-            SiegeSectors sec = SECTORS[zone];
+        CampaignCityData cd = CampaignCityData.get(l);
+        for (int slot = 0; slot < MAX_SLOTS; slot++) {
+            SiegeCity city = CITY[slot];
+            SiegeSectors sec = SECTORS[slot];
             if (city == null || sec == null || city.won()) continue;
             CompoundTag t = new CompoundTag();
-            t.putInt("zone", zone);
+            t.putInt("town", slot);
+            t.putInt("zone", zoneOf(slot));
             t.putBoolean("capital", city.capital);
-            t.putString("name", townName(zone));
+            t.putString("name", townName(cd, slot));
             Vec3 at = CampaignIntel.playerPos(p);
             t.putInt("here", SiegeTally.sectorOf(sec, at.x, at.y, at.z, ground(l, at), CampaignIntel.airborne(l, p)));
             t.putInt("held", city.held());
@@ -485,15 +571,14 @@ public final class CampaignCitySiege {
                 rows.add(a);
             }
             t.put("sectors", rows);
-            if (SHAPES_SENT[zone] == null) SHAPES_SENT[zone] = new HashSet<>();
-            if (SHAPES_SENT[zone].add(p.getUUID())) {
+            if (SHAPES_SENT.computeIfAbsent(slot, k -> new HashSet<>()).add(p.getUUID())) {
                 ListTag shapes = new ListTag();
                 for (int i = 0; i < city.sectors; i++) {
                     ListTag loops = new ListTag();
                     for (List<int[]> loop : sec.outlines.get(i)) {
                         int[] flat = new int[loop.size() * 2];
                         for (int k = 0; k < loop.size(); k++) { flat[2 * k] = loop.get(k)[0]; flat[2 * k + 1] = loop.get(k)[1]; }
-                        loops.add(new net.minecraft.nbt.IntArrayTag(flat));
+                        loops.add(new IntArrayTag(flat));
                     }
                     shapes.add(loops);
                 }

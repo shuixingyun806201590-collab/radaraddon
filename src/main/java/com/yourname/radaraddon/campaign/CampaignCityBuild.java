@@ -218,22 +218,6 @@ final class CampaignCityBuild {
         w.phase = 3;
     }
 
-    /** PL-016 S3: the zone's plan if one is in memory (a town built this session), else null. */
-    static CityPlan plannedOrNull(int zone) {
-        CampaignCityWork w = WORK[zone];
-        return w == null ? null : w.plan;
-    }
-
-    /** PL-016 S3: a built town planned again from its saved snapshot on the planner pool (as startPlan does); null without a snapshot. */
-    static CompletableFuture<CityPlan> replan(CampaignCityData cd, int zone) {
-        CityHeights h = cd.heights[zone];
-        if (h == null) return null;
-        int x = cd.x[zone], z = cd.z[zone], ex = cd.ex[zone], ez = cd.ez[zone], ey = cd.ey[zone];
-        long seed = cd.seed[zone];
-        CityParams params = params(cd, zone);
-        return CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, params, x, z, ex, ez, ey, seed), pool());
-    }
-
     private static CityParams params(CampaignCityData cd, int zone) {
         CityParams params = CampaignCities.PARAMS.copy();
         params.radius = cd.radius[zone];                    // CITY-8: the site's own radius (larger on water and hills)

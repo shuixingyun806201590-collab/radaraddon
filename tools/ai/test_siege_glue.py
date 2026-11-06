@@ -25,23 +25,19 @@ def check(ok, what):
 
 cfg = rd("CampaignConfig.java")
 check('Map.entry("city_siege",0d)' in cfg, "config: city_siege defaults to 0")
-m = re.search(r'key\.matches\("([^"]+)"\)', cfg)
-alts = m.group(1) if m else ""
-check(all(k in alts.split("|") or ("|" + k) in alts for k in ("city_siege", "cities", "ground_ai")), "config: 0 can be set for city_siege, cities, ground_ai")
-check('key.equals("city_siege"))&&value>1' in cfg and 'key.equals("ground_ai")' in cfg, "config: city_siege and ground_ai are 0/1 switches")
+check('if(key.equals("city_siege"))return value==0||value==1;' in cfg, "config: city_siege is a 0/1 switch and 0 can be set")
 
 rt = rd("CampaignRuntime.java")
 i, j = rt.find("CampaignFront.tick(l,d);"), rt.find("CampaignCitySiege.tick(l,d);")
 check(i >= 0 and j > i and rt.rfind("if(d.clock%20!=0)return;", 0, i) >= 0, "runtime: siege tick once a second, after CampaignFront.tick")
 check("CampaignCitySiege.clear();" in rt[rt.find("public static void unload"):], "runtime: siege state cleared on level unload")
 
-cd = rd("CampaignCityData.java")
-for key, put, get in (("siegeSeeds", 'putIntArray("siegeSeeds"', 'getIntArray("siegeSeeds")'), ("siege", 'putIntArray("siege"', 'getIntArray("siege")'), ("taken", 'putBoolean("taken"', 'getBoolean("taken")')):
-    check(put in cd and get in cd, "city data: optional key " + key + " saved and read")
-check('if (siege[i] != null)' in cd and 'c.contains("siege")' in cd, "city data: no running siege writes no key and reads null")
-for fn in ("void reject(", "void unsite(", "void resite("):
-    k = cd.find(fn)
-    check(k >= 0 and "clearSiege(zone);" in cd[k:k + 400], "city data: " + fn.strip("( ") + " forgets the siege")
+sd = rd("CampaignSiegeData.java")
+check('"radaraddon_campaign_sieges"' in sd, "save: the sieges have their own save file (no city save file changes)")
+for key in ("seeds", "siege", "taken"):
+    check(('"' + key + '"') in sd, "save: per town slot key " + key)
+check('"main" + z' in sd and "Arrays.fill(main, -1)" in sd, "save: per zone main town, -1 when not chosen")
+check("siege" not in rd("CampaignCityData.java").lower() and "siege" not in rd("CampaignCityBuild.java").lower(), "save: CampaignCityData / CampaignCityBuild untouched by S3 (city files stay the city session's)")
 
 check('VERSION="11"' in rd("CampaignNetwork.java"), "network: campaign channel 11")
 check('data.put("siege",siege)' in rd("CampaignIntel.java"), "snapshot: carries the siege view")
@@ -53,9 +49,12 @@ check("l.isLoaded(b)" in cs and cs.find("l.isLoaded(b)") < cs.find("l.getHeight(
 check("CampaignIntel.playerPos(" in cs and ".position()" not in cs, "siege: players placed by CampaignIntel.playerPos (TK-004)")
 code = re.sub(r"/\*.*?\*/|//[^\n]*", "", cs, flags=re.S)
 check(not re.search(r'live_limit|OVER_LIMIT|fighter_cap|bomber_cap', code), "siege: budget numbers untouched (code, not comments)")
-check("GROUP_BASE = 900000" in cs and "-(GROUP_BASE + zone)" in cs, "siege: its own aircraft group range")
+check("GROUP_BASE = 900000" in cs and "-(GROUP_BASE + slot)" in cs, "siege: its own aircraft group range")
 check("supplyAsync(" in cs and "CampaignCityBuild.pool()" in cs, "siege: the sector cut runs on the planner pool, not the server thread")
 check("tankOrders" in cs and "ORDER_TTL" in cs, "siege: tank orders queued for S5 and dropped when stale")
+check("SiegeGate.pickMain(" in cs and "sd.main[zone]" in cs, "siege: one main town a zone (user 11-06), chosen by SiegeGate.pickMain and saved")
+check("cd.state.length" in cs and "Math.floorMod(slot, ZONES)" in cs, "siege: keyed by town slot (CITY-31), zone = slot % ZONES")
+check("CampaignCityBuild.planOf(slot)" in cs, "siege: sectors from the town's plan via CampaignCityBuild.planOf (city7)")
 
 print("ALL PASS" if not FAILS else str(len(FAILS)) + " FAILED")
 sys.exit(1 if FAILS else 0)

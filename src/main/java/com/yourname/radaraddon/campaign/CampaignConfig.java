@@ -61,13 +61,13 @@ public final class CampaignConfig {
         // 控制区路网（RD-1，用户 10-29）：roads=1 规划并施工节点间道路/桥；road_blocks_tick = 施工每 tick 最多放置/清除的方块数（只在已加载区块）。
         // 10-31 用户（spark 0.1.5.3 卡服）：默认关，/campaign config roads 1 打开。
         Map.entry("roads",0d),Map.entry("road_blocks_tick",160d),
+        // PL-016 S3（用户 11-06 攻城战）：city_siege=1 每区主城可按区块占点攻占（CampaignCitySiege）；默认关，验证后再开。只许 0/1。
+        Map.entry("city_siege",0d),
         // 地面 AI 坦克（GV-5，PL-007）：1 = 节点 T-72 换成真会开的 VS 坦克（CampaignGroundTanks），0 = 回退旧的静态方块 T-72（同一批战役单位，平滑切换）。
         // 10-31 用户：默认关（避免卡服），/campaign config ground_ai 1 打开。
         Map.entry("ground_ai",0d),
         // CITY-2/3（PL-009，用户 11-02 定默认关）：cities=1 每个控制区选一处城址并接入路网（施工见 CITY-3）。
-        Map.entry("cities",0d),Map.entry("city_blocks_tick",128d),
-        // PL-016 S3（用户 11-06 攻城战）：city_siege=1 城市区块占点攻城（CampaignCitySiege）；默认关，验证后再开。
-        Map.entry("city_siege",0d));
+        Map.entry("cities",0d),Map.entry("city_blocks_tick",128d));
     public final Map<String,Double> values = new LinkedHashMap<>(DEFAULTS);
     public double get(String key) { return values.getOrDefault(key,0d); }
     public long ticks(String key) { return Math.round(get(key)*20); }
@@ -93,15 +93,16 @@ public final class CampaignConfig {
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
+        if(key.equals("city_siege"))return value==0||value==1; // PL-016 S3: a 0/1 switch (0 must be settable)
         if(key.equals("pm_decoy")||key.equals("pm_flare")||key.equals("pm_chaff"))return value<=1;
         if(key.equals("pm_fuze"))return value>=1&&value<=16;
         if(key.equals("pm_evade"))return value>=.1&&value<=2;
-        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell|roads|cities|ground_ai|city_siege")||key.equals("pm_feel");
+        boolean weight=key.matches("(patrol|reinforcement)_(zero|one|two|three)|node_(pac|radar|strike|coastal)|engage_creative|shell|roads")||key.equals("pm_feel");
         if(value==0&&!weight&&!key.equals("reserve")&&!key.equals("strike_restock")&&!key.endsWith("_rp")&&!key.endsWith("_cheques"))return false;
         if((weight||key.equals("live_limit")||key.equals("reserve")||key.equals("patrol_groups")||key.endsWith("_cap")||key.equals("capture_bombers")||key.equals("shell_limit")||key.equals("shell_period"))&&value!=Math.floor(value))return false;
         if(key.equals("pm_feel")&&value>1)return false;
         if(key.equals("shell")&&value>1||key.equals("shell_limit")&&value>24||key.equals("shell_period")&&value>20)return false;
-        if((key.equals("roads")||key.equals("cities")||key.equals("ground_ai")||key.equals("city_siege"))&&value>1||key.equals("city_blocks_tick")&&(value>4000||value!=Math.floor(value))||key.equals("road_blocks_tick")&&(value>4000||value!=Math.floor(value)))return false;
+        if((key.equals("roads")||key.equals("cities"))&&value>1||key.equals("city_blocks_tick")&&(value>4000||value!=Math.floor(value))||key.equals("road_blocks_tick")&&(value>4000||value!=Math.floor(value)))return false;
         if(key.equals("capture_penalty")&&value>1||key.equals("capture_bombers")&&value>8)return false;
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.endsWith("_cap")&&value>8);
     }

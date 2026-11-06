@@ -292,6 +292,13 @@ public final class SiegeChecks {
         check(SiegeGate.check(true, false, three, 1, true, false) == SiegeGate.TAKEN, "gate: a held town is never attacked again -> TAKEN");
         check(SiegeGate.check(false, false, none, 2, true, false) == SiegeGate.OFF, "gate: city_siege off -> OFF");
         check(SiegeGate.nearest(0, 0, new double[]{500, -100, 300}, new double[]{0, 50, 400}) == 1, "gate: nearest node by distance");
+        boolean[] built = {true, true, false, true, true, true, false, false}, capf = new boolean[8];
+        int[] rad = {120, 150, 170, 150, 130, 140, 120, 120};
+        check(SiegeGate.pickMain(new int[]{1, 5}, built, capf, rad) == 1, "main town: the zone's largest built town");
+        check(SiegeGate.pickMain(new int[]{2, 6}, built, capf, rad) == -1, "main town: none while no town of the zone is built");
+        check(SiegeGate.pickMain(new int[]{1, 3}, built, capf, rad) == 1, "main town: equal size -> the lower slot");
+        capf[4] = true;
+        check(SiegeGate.pickMain(new int[]{0, 4}, built, capf, rad) == 4, "main town: the capital is its zone's main town");
 
         // a 3x1 strip town: sectors 0 | 1 | 2 along x, square in the middle
         List<SiegeZone> zs = List.of(new SiegeZone(SiegeZone.HOME, "A", 10, 10, 64), new SiegeZone(SiegeZone.SQUARE, "", 50, 10, 64), new SiegeZone(SiegeZone.HOME, "B", 90, 10, 64));
