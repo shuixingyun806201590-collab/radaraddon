@@ -54,7 +54,7 @@ check("supplyAsync(" in cs and "CampaignCityBuild.pool()" in cs, "siege: the sec
 check("tankOrders" in cs and "ORDER_TTL" in cs, "siege: tank orders queued for S5 and dropped when stale")
 check("SiegeGate.pickMain(" in cs and "sd.main[zone]" in cs, "siege: one main town a zone (user 11-06), chosen by SiegeGate.pickMain and saved")
 check("cd.state.length" in cs and "Math.floorMod(slot, ZONES)" in cs, "siege: keyed by town slot (CITY-31), zone = slot % ZONES")
-check("CampaignCityBuild.planOf(slot)" in cs, "siege: sectors from the town's plan via CampaignCityBuild.planOf (city7)")
+check("CampaignCityBuild.planOf(slot)" in cs and "CampaignCityBuild.replan(cd, slot)" in cs and "SiegeSeeds.fallback(" in cs and "PLAN_WAIT" in cs, "siege: seeds from the plan in memory, else a re-plan (S4a), else after a wait the plain cut (towns built by an older planner)")
 
 fr = rd("CampaignFront.java")
 check("static boolean free(ServerLevel l,CampaignSavedData d){return current(d)==null&&!CampaignCitySiege.anyActive(l,d);}" in fr, "one fight at a time: a stronghold opens only with no town siege running")

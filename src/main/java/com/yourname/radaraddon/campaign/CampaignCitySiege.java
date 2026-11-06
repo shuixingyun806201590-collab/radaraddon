@@ -75,6 +75,13 @@ public final class CampaignCitySiege {
     private static final SiegeSectors[] SECTORS = new SiegeSectors[MAX_SLOTS];
     @SuppressWarnings("unchecked")
     private static final CompletableFuture<SiegeSectors>[] PREP = new CompletableFuture[MAX_SLOTS];
+    /** Per slot: the re-plan asked of CampaignCityBuild (S4a), whether it was asked, and when the sectors were first wanted. */
+    @SuppressWarnings("unchecked")
+    private static final CompletableFuture<CityPlan>[] REPLAN = new CompletableFuture[MAX_SLOTS];
+    private static final boolean[] REPLAN_ASKED = new boolean[MAX_SLOTS];
+    private static final long[] WANTED = new long[MAX_SLOTS];
+    /** Ticks to wait for a plan before cutting the town plainly (square + quarters; SiegeSeeds.fallback). */
+    static final long PLAN_WAIT = 15 * 20;
     private static final SiegeCity[] CITY = new SiegeCity[MAX_SLOTS];
     /** Per slot: player -> seconds in town this siege; per slot and sector: player -> recent seconds (0..RECENT). */
     private static final Map<Integer, Map<UUID, Integer>> TOWN = new HashMap<>();
@@ -111,6 +118,9 @@ public final class CampaignCitySiege {
     public static void clear() {
         java.util.Arrays.fill(SECTORS, null);
         java.util.Arrays.fill(PREP, null);
+        java.util.Arrays.fill(REPLAN, null);
+        java.util.Arrays.fill(REPLAN_ASKED, false);
+        java.util.Arrays.fill(WANTED, 0L);
         java.util.Arrays.fill(CITY, null);
         java.util.Arrays.fill(LAST_P, null);
         java.util.Arrays.fill(LAST_E, null);
@@ -170,6 +180,9 @@ public final class CampaignCitySiege {
             if (infantry != null) infantry.end(l, s);
             SECTORS[s] = null;
             PREP[s] = null;
+            REPLAN[s] = null;
+            REPLAN_ASKED[s] = false;
+            WANTED[s] = 0;
             CITY[s] = null;
             RadarAddonMod.LOGGER.info("[Siege] town {} gone (state {}): its siege is forgotten", s, st);
         }
@@ -227,7 +240,7 @@ public final class CampaignCitySiege {
             }
             return;
         }
-        SiegeSectors sec = sectors(cd, sd, slot);
+        SiegeSectors sec = sectors(d, cd, sd, slot);
         if (sec == null) return;   // still cutting (planner pool) or the plan is not in memory yet; next second
         SiegeCity city = SiegeCity.of(slot, capital, sec, cd.x[slot], cd.z[slot], cd.seed[slot]);
         CITY[slot] = city;
@@ -251,14 +264,35 @@ public final class CampaignCitySiege {
     }
 
     /** The town's sectors once cut; null while the cut runs on the planner pool or its plan is not in memory yet. */
-    private static SiegeSectors sectors(CampaignCityData cd, CampaignSiegeData sd, int slot) {
+    /**
+     * The town's sectors once cut; null while waiting. Seeds come, in order, from: the saved seeds; the plan in memory
+     * (CampaignCityBuild.planOf: only during the session the town was built in); a re-plan from its ground snapshot
+     * (CampaignCityBuild.replan, S4a: only for a town built by the current planner version); else, after PLAN_WAIT, the plain cut
+     * (square + quarters A-D, SiegeSeeds.fallback) - every town built before the current planner. Whatever is used is saved.
+     */
+    private static SiegeSectors sectors(CampaignSavedData d, CampaignCityData cd, CampaignSiegeData sd, int slot) {
         if (SECTORS[slot] != null) return SECTORS[slot];
         SiegeSectors fromSeeds = cutFromSeeds(sd, cd, slot);
         if (fromSeeds != null || PREP[slot] != null) return fromSeeds;
-        CityPlan plan = CampaignCityBuild.planOf(slot);   // RAIL-2: in memory once built, or re-planned after a restart
-        if (plan == null) return null;
-        int cx = cd.x[slot], cz = cd.z[slot], r = cd.radius[slot];
-        PREP[slot] = CompletableFuture.supplyAsync(() -> SiegeSectors.cut(SiegeSeeds.of(plan), SiegeSeeds.disc(cx, cz, r)), CampaignCityBuild.pool());
+        if (WANTED[slot] == 0) WANTED[slot] = Math.max(1, d.clock);
+        int cx = cd.x[slot], cz = cd.z[slot], r = cd.radius[slot], level = cd.ey[slot];
+        CityPlan plan = CampaignCityBuild.planOf(slot);
+        if (plan == null && REPLAN[slot] != null && REPLAN[slot].isDone()) {
+            try { plan = REPLAN[slot].join(); } catch (RuntimeException e) { RadarAddonMod.LOGGER.error("[Siege] town {} re-plan failed", slot, e); }
+            REPLAN[slot] = null;
+        }
+        if (plan == null && !REPLAN_ASKED[slot]) {
+            REPLAN_ASKED[slot] = true;
+            REPLAN[slot] = CampaignCityBuild.replan(cd, slot);   // null: no snapshot, or built by another planner version
+        }
+        if (plan != null) {
+            CityPlan from = plan;
+            PREP[slot] = CompletableFuture.supplyAsync(() -> SiegeSectors.cut(SiegeSeeds.of(from), SiegeSeeds.disc(cx, cz, r)), CampaignCityBuild.pool());
+            return null;
+        }
+        if (REPLAN[slot] != null || d.clock - WANTED[slot] < PLAN_WAIT) return null;
+        RadarAddonMod.LOGGER.info("[Siege] town {} has no plan to read (built by planner v{}): cut plainly into square + quarters", slot, cd.planner[slot]);
+        PREP[slot] = CompletableFuture.supplyAsync(() -> SiegeSectors.cut(SiegeSeeds.fallback(cx, cz, r, level), SiegeSeeds.disc(cx, cz, r)), CampaignCityBuild.pool());
         return null;
     }
 
@@ -426,6 +460,15 @@ public final class CampaignCitySiege {
         for (int s : sd.siege.keySet()) if (!sd.taken.contains(s)) return true;
         return false;
     }
+
+    /** Who holds sector {@code sector} of the town under siege (SiegeCapture.FOE / NEUTRAL / OURS), or {@link #NO_SIEGE} when the town
+     *  is not under siege or the sector does not exist. Read-only (S8 spawns soldiers on enemy-held ground first). */
+    public static int holder(int slot, int sector) {
+        SiegeCity c = slot >= 0 && slot < MAX_SLOTS ? CITY[slot] : null;
+        return c == null || c.won() || sector < 0 || sector >= c.sectors ? NO_SIEGE : c.cap[sector].holder;
+    }
+
+    public static final int NO_SIEGE = -2;
 
     /** The town is under siege right now. */
     public static boolean besieged(int slot) {
