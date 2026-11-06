@@ -211,7 +211,7 @@ public final class ClusterSubOps {
 		if (!com.yourname.radaraddon.munition.ClusterHobFuze.opens(nbt.getInt("cl_t"), y, groundY, hob)) {
 			return;
 		}
-		openCanister(world, x, y, z, src, TaovHeBlast.bombHe(src), countFor(src), spreadFor(countFor(src)));
+		openCanister(world, x, y, z, src, TaovHeBlast.bombHe(src), countFor(src), spreadFor(countFor(src)), true);
 	}
 
 	public static void openCanister(LevelAccessor world, double x, double y, double z, Entity src) {
@@ -227,6 +227,15 @@ public final class ClusterSubOps {
 
 	public static void openCanister(LevelAccessor world, double x, double y, double z, Entity src,
 			float he, int bombs, double spread) {
+		openCanister(world, x, y, z, src, he, bombs, spread, false);
+	}
+
+	/**
+	 * {@code airburst}: opened in flight by its timer / height fuze ({@link #tickAirburst}); only then does CL-OWN apply. A canister that
+	 * touched something (its own hull included) keeps the old path: the own-ship guards decline that blast and nothing is scattered.
+	 */
+	private static void openCanister(LevelAccessor world, double x, double y, double z, Entity src,
+			float he, int bombs, double spread, boolean airburst) {
 		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) {
 			return;
 		}
@@ -251,12 +260,20 @@ public final class ClusterSubOps {
 		// Capture before the parent is discarded: null-source children keep their own IDs,
 		// while a parent's explicit no-grief flag can never become permission to break blocks.
 		boolean blocksAllowed = com.yourname.radaraddon.radionet.MiluStrikeOps.mayBreak(src);
-		if (!com.yourname.radaraddon.destruction.WeaponDestruction.withEntityDamage(sl, src, center.x, center.y, center.z, power, blocksAllowed)) return;
+		// CL-OWN (user 11-06 "集束炸弹全炸自己身上了"): opened next to the ship that dropped it, the canister only dispenses (bomblets,
+		// flash, sound); its HE opening blast, TAOV bar debit, ship splash and crater would land on its own carrier
+		boolean carrier = airburst && ClusterCarrier.near(sl, src, center, power);
+		if (carrier) com.yourname.radaraddon.destruction.TerminalDiag.note("cluster_open_carrier", String.format(java.util.Locale.ROOT,
+				"cluster canister opened next to its carrier ship=%d at=%.1f,%.1f,%.1f: dispenser only", com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(src),
+				center.x, center.y, center.z));
+		else if (!com.yourname.radaraddon.destruction.WeaponDestruction.withEntityDamage(sl, src, center.x, center.y, center.z, power, blocksAllowed)) return;
 		WeaponSpectacle.from(world, center.x, center.y, center.z, src);
 		com.yourname.radaraddon.bread.procedures.BreadBoomSounds.heavyBomb(world, center.x, center.y, center.z);
-		AiCombatMass.onBurst(world, center.x, center.y, center.z, power, src);
-		TaovHeBlast.splashNearbyShips(sl, src, center, power, null);
-		TaovHeBlast.craterForHe(sl, center.x, center.y, center.z, power);
+		if (!carrier) {
+			AiCombatMass.onBurst(world, center.x, center.y, center.z, power, src);
+			TaovHeBlast.splashNearbyShips(sl, src, center, power, null);
+			TaovHeBlast.craterForHe(sl, center.x, center.y, center.z, power);
+		}
 		Vec3 velocity = src == null ? Vec3.ZERO : src.getDeltaMovement();
         if (!Double.isFinite(velocity.x) || !Double.isFinite(velocity.y) || !Double.isFinite(velocity.z)) velocity = Vec3.ZERO;
         // Bound a malformed entity velocity; normal parent motion is inherited in world coordinates.
