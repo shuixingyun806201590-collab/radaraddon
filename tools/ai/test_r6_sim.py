@@ -47,6 +47,8 @@ public class R6Sim {
  static void ck(boolean b, String m) { n++; if (!b) FAIL.add(m); }
  static MinecraftServer srv; static ServerLevel W;
  static final double GROUND = 64, DT = 0.05;
+ /** GA-8b: main-thread stalls (every STALL_EVERY GA ticks VS flies the hull STALL_STEPS more 50 ms steps); NEXT_DT is what GaPilot measures next tick. */
+ static int STALL_EVERY, STALL_STEPS; static double NEXT_DT; static String TAG = "";
  static final String[] NAME = {"jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM", "jh17-cbu"}; // GA-8 appended jh17-cbu
  static final double[] ORBIT = {1100, 1100, 1100, 500, 1100};
  /** RW-3: the called enemy is attacked from the side opposite to where each type would come from on its own. */
@@ -147,6 +149,7 @@ public class R6Sim {
   pic.agm = r.jdam ? 0 : p.agm.rounds; pic.light = !r.jdam; pic.jdam = r.jdam; pic.gun = !r.jdam;
   if (r.cbu) { pic.hasAgm = false; pic.agm = 0; pic.light = false; pic.gun = false; pic.bomb = true; pic.bombs = r.left;
    pic.stick = GaPlanner.CBU_STICK; pic.stickStep = GaPlanner.CBU_STEP; pic.burst = 30; }
+  pic.dt = NEXT_DT; // GaPilot: real seconds since its last tick (0 on time)
   GaCommand c = GaPlanner.plan(pic, p.memory);
   p.lastCmd = c; TacPicture tp = new TacPicture(); tp.pos = r.jet.pos; tp.vel = r.jet.vel; p.last = tp; // GaPilot keeps TacSense.own's picture (pos + vel)
   double range = p.target == null ? 1e9 : r.jet.pos.sub(tv(p.target.pos)).len();
@@ -157,6 +160,8 @@ public class R6Sim {
   if (c.fireJdam) { p.jdamShots++; shot(r, "JDAM", tid, r.jet.pos, range, 8000, true); }
   if (c.fireBomb && (!r.cbu || r.left > 0)) { p.bombShots++; if (r.cbu) r.left--; shot(r, "bomb", tid, r.jet.pos, range, 3000, false); }
   r.jet.step(c.dir, c.speed);
+  NEXT_DT = 0;
+  if (STALL_EVERY > 0 && r.ticks % STALL_EVERY == 0) { for (int k = 0; k < STALL_STEPS; k++) r.jet.step(c.dir, c.speed); NEXT_DT = (1 + STALL_STEPS) * DT; }
   r.hull.pos = vv(r.jet.pos); r.hull.vel = vv(r.jet.vel);
   g.after(p);
  }
@@ -234,7 +239,7 @@ public class R6Sim {
  // ---------------- one whole sortie
  static void sortie(int type) {
   fresh();
-  String N = NAME[type];
+  String N = NAME[type] + TAG;
   ServerPlayer pl = new ServerPlayer("pilot" + type, W, 0, 64, 0); pl.inv.cheques = 100;
   ServerPlayer mate = new ServerPlayer("mate" + type, W, 50, 64, 0); RadioNetFeed.NET.put(1234, List.of(mate.getUUID()));
   Vec3 home = new Vec3(0, 64, 0);
@@ -355,6 +360,8 @@ public class R6Sim {
   ck(probe != null && probe.contains("累计开火") && probe.contains("到达盘旋✓") && probe.contains(r.s.label()), N + " /radar_support probe shows milestones and fire: " + probe);
   int nShots = r.shots.size();
   Map<String, Integer> kinds = new TreeMap<>(); for (String s : r.shots) kinds.merge(s.split(" ")[1], 1, Integer::sum);
+  // GA-8b (user 11-06 log: server 40-56 ticks behind, "这一轮没打出去" twice then the call void): two full sticks even so
+  if (STALL_EVERY > 0 && r.cbu) ck(kinds.getOrDefault("bomb", 0) >= 2 * GaPlanner.CBU_STICK - 2, N + " lays its sticks through server stalls: " + kinds);
   OUT.append(String.format(Locale.ROOT, "%-11s orbit<=%4.0fm arrive %3.0fs | E1 first shot %5.1fs | call %5.1fs from %2d o'clock (start %4.0fm) -> positioned %+5.1fs (<=%4.0fm from target, <=%4.0fm from home) -> done %+5.1fs (ingress off %3.0f°) -> orbit %+5.1fs | RTB %5.1fs -> gone %+5.1fs at %4.0fm | shots %s%n",
     N, orbitMax, arrive, tFirstE1, tCall, HOUR[type], startDist, setupEnd - tCall, setupFar, setupHome, tCallDone - tCall, ingErr, tBack - tCallDone, tRtb, goneAt - tRtb, goneDist, kinds));
  }
@@ -388,6 +395,8 @@ public class R6Sim {
 
  public static void main(String[] a) {
   for (int type = 0; type < NAME.length; type++) { sortie(type); selftest(type); }
+  // GA-8b: jh17-cbu again with the main thread stalling 0.3 s every 0.5 s (VS keeps flying the hull)
+  STALL_EVERY = 10; STALL_STEPS = 6; TAG = " stalled"; sortie(4); STALL_EVERY = 0; TAG = "";
   System.out.print(OUT);
   if (!FAIL.isEmpty()) { System.out.println("FAIL " + FAIL.size() + "/" + n); for (String f : new LinkedHashSet<>(FAIL)) System.out.println("  - " + f); System.exit(1); }
   System.out.println("PASS r6_sim " + n + " assertions");
@@ -461,6 +470,7 @@ if __name__ == '__main__':
 				p.fixed = null;''', '''			if (striking && shots > shotsAtCall) {'''), 'jh17 after the call: no more shots')
     expect_fail('aborted pass ends the call', mutate('ai/tac/GaSupport.java', 'if (striking && shots > shotsAtCall) {', 'if (striking) {'), 'jh17 selftest call completes only after it fired')
     expect_fail('no positioning for a direction', mutate('ai/tac/GaSupport.java', 'setup = SupportOrbit.validHour(ingressHour);', 'setup = false;'), 'attacked from 7')
+    expect_fail('GA-8b reverted (1/20 s window, no catch-up)', mutate('ai/tac/GaPlanner.java', 'boolean behind = p.bombs < n && along > slot + window && along <= (n - 1) / 2.0 * step + window;', 'boolean behind = false; window = Math.max(2, p.vel.flat().len() / 20.0 + 1);'), 'lays its sticks through server stalls')
     expect_fail('setup circle far again', mutate('ai/tac/SupportOrbit.java', 'SETUP_JET = 1700, SETUP_FIGHTER = 2000,', 'SETUP_JET = 2500, SETUP_FIGHTER = 3000,'), 'directed call done within 90 s')
     expect_fail('straight across the target', mutate('ai/tac/SupportOrbit.java', 'if (Math.abs(d) <= SETUP_STEP) return setupPoint(target, hour, dist);', 'if (true) return setupPoint(target, hour, dist);'), 'went round, not over the target')
     expect_fail('player vehicles allowed', mutate('ai/tac/GaSupport.java', '\t\tif (!aiHull && !pvp) return false;\n', ''), 'never picks the friendly AI or the player vehicle')
