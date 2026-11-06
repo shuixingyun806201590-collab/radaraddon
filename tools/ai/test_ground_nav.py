@@ -50,6 +50,8 @@ CLASSIFY_MUTANTS = [
      "hanging-fence"),
     ("悬挂层下只看 16 格", "../../../src/main/java/com/yourname/radaraddon/ai/ground/nav/GroundColumnFloor.java", "THIN_MAX = 2, SCAN = 32;", "THIN_MAX = 2, SCAN = 16;",
      "hanging-fence"),
+    ("街面上的下半砖台阶当可碾矮墙（新城镇坡街主街被夹成 7 格）", "WorldClassify.java", "			if (step.collides() && step.top <= HALF_STEP) return false;\n", "",
+     "street-slab-step"),
 ]
 
 

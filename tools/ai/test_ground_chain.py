@@ -112,7 +112,8 @@ MUTANTS = [
     ("汽车净距余量照 T-72（0.75 m：9 宽桥面中心只剩一格）", "r.margin = m.car() ? carMargin : margin;", "r.margin = margin;", "car_w_bridge,car_w_capital",
      [(s, k) for s in ("car_w_bridge", "car_w_capital") for k in ("arrived", "failed", "partial", "solidHits")], NAV / "GroundNavRules.java"),
     ("汽车按地图（T-72）净距寻路（路线贴着 T-72 的净距走，汽车局部层一路修正）", "this.search = new GroundNavSearch(map, rules);", "this.search = new GroundNavSearch(map);",
-     "car_w_cut", [("car_w_cut", "time")], NAV / "GroundNavPilot.java"),
+     "car_w_bridge,car_w_tunnel",
+     [(sc, k) for sc in ("car_w_bridge", "car_w_tunnel") for k in ("arrived", "failed", "solidHits")], NAV / "GroundNavPilot.java"),   # 11-06 new hills: the cut no longer shows it (70 s ≤ 80)
     ("汽车跟线按自家满净距判路堵（T-72 净距的路线一直重规划）", "routeNeed8 = model.car() ? Math.max(0, clearNeed8 - 4) : clearNeed8;", "routeNeed8 = clearNeed8;",
      "car_w_bridge,car_w_cut,car_w_capital", [(s, k) for s in ("car_w_bridge", "car_w_cut", "car_w_capital") for k in ("arrived", "failed", "partial", "solidHits", "time")],
      NAV / "GroundNavRules.java"),
@@ -125,12 +126,11 @@ MUTANTS = [
      [(s, k) for s in ("car_w_bridge", "car_w_tunnel") for k in ("arrived", "failed", "solidHits")], NAV / "GroundNavSmoother.java"),
     ("汽车只按放宽净距拉直（弯内侧贴 29/8，局部层要 33/8 跟不上）", "public boolean twoLevel = true;", "public boolean twoLevel = false;", "car_w_tunnel",
      [("car_w_tunnel", "arrived"), ("car_w_tunnel", "failed"), ("car_w_tunnel", "time")], NAV / "GroundNavSmoother.java"),
-    ("汽车圆角半径小于转弯半径也收（车跟不上，冲到广场外沿）", "public boolean carFillets = true;", "public boolean carFillets = false;", "car_w_town",
-     [("car_w_town", "arrived"), ("car_w_town", "failed"), ("car_w_town", "solidHits")], NAV / "GroundNavSmoother.java"),
+    # 11-06: "汽车圆角半径小于转弯半径也收" (carFillets) dropped — its trigger, the old town's ~86° square bend, is gone from the v37/38 town; to come back on a synthetic scene (GV-20 card)
     ("汽车车角按坦克的跳过阈值（车心净距 ≥ 6 m 就不查 7 m 外的角）",
      "skip8 = Math.max(cornerSkipClear8, (int) Math.ceil((rules.halfDiag + 0.5 + cornerMargin) * 8.0));", "skip8 = cornerSkipClear8;", "car_w_tunnel",
      [("car_w_tunnel", "arrived"), ("car_w_tunnel", "failed")], NAV / "GroundLocal.java"),
-    ("陡坡上的弯不按驾驶员陡坡偏航上限限速（桁架东引桥 0.25 坡上的 S 弯冲到外侧、净距挡死）", "steepYaw = 0.1;", "steepYaw = 0.0;", "w_truss",
+    ("陡坡上的弯不按驾驶员陡坡偏航上限限速（桁架东引桥 0.25 坡上的 S 弯冲到外侧、净距挡死）", "steepYaw = 0.07;", "steepYaw = 0.0;", "w_truss",
      [("w_truss", "arrived"), ("w_truss", "failed")], NAV / "GroundNavRules.java"),
 ]
 

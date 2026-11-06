@@ -53,9 +53,11 @@ public final class GroundNavRules {
 	 * GV-20 (strait: the truss comes down its east viaduct at the road's 0.25 grade and bends 30° on the ramp): on a pitch over
 	 * {@code GroundDriver.STEEP} (10°) the driver caps the yaw rate at {@code GroundDriver.STEEP_YAW} (0.12 rad/s, "straight up and down"),
 	 * so a tracked vehicle's bend on a grade steeper than {@code steepTan} is planned at ≤ {@code steepYaw} / curvature (0 = off). The nav does not see
-	 * the driver (nav compiles alone): the chain bench checks these stay inside the driver's numbers.
+	 * the driver (nav compiles alone): the chain bench checks these stay inside the driver's numbers. 0.07 (about 60 % of the driver's cap,
+	 * the rest for heading corrections): trained on two strait exports — before integrate 11-06 0.06–0.12 passed, after it (the same S bend,
+	 * the approach changed by edits elsewhere on the road) 0.05–0.08; 0.1 failed there.
 	 */
-	public double steepTan = 0.9 * Math.tan(Math.toRadians(10.0)), steepYaw = 0.1;
+	public double steepTan = 0.9 * Math.tan(Math.toRadians(10.0)), steepYaw = 0.07;
 	/**
 	 * GV-13 (user 11-03: "得让它知道自己的履带是在一定速度上能碾压一点方块清除障碍的"): a {@link GroundCell#CRUSH} column is planned
 	 * through when the approach speed it needs is at most {@code crushNeedMax} m/s (a run-up the route gives in a street: single-layer

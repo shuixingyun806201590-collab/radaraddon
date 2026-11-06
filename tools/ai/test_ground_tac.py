@@ -329,8 +329,8 @@ MUTANTS = [
      [("ifv_foot", "missileOrderFoot")]),
     ("机炮不算提前量", "../../../rcws/GunPodBallistics.java", "RcwsBallistics.Vec3d tv = targetVelPerTick == null ? RcwsBallistics.Vec3d.ZERO : targetVelPerTick;",
      "RcwsBallistics.Vec3d tv = RcwsBallistics.Vec3d.ZERO;", "ifv_runner", [("ifv_runner", "hitRate")]),
-    ("汽车在窄处也把终点交给驾驶员盲开（城镇脱离接触：倒车挪进路灯柱）", "../nav/GroundNavPilot.java", "&& (carRoomAt(own.x, own.z)",
-     "&& (true || carRoomAt(own.x, own.z)", "wenc_town_ifv", [("wenc_town_ifv", "wallTanks")]),
+    # 11-06: "汽车在窄处也把终点交给驾驶员盲开" (carRoomAt) dropped — the v37/38 town no longer backs the IFV into a lamp post (wallTanks 0
+    # either way; it now only costs the capital's outcome, which is not gated); to come back on a synthetic scene (GV-20 card)
     # GV-20 mir_urban_s3 / s5 (AI vs AI in the town: the longest lull)
     ("换位往后退（按 300 m 偏好距离：城镇里一退就互相看不见）", "GroundTacRules.java", "public boolean scootKeepRange = true;",
      "public boolean scootKeepRange = false;", "mir_urban_s3", [("mir_urban_s3", "quietMax")]),
