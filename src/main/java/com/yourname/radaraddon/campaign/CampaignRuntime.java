@@ -507,6 +507,8 @@ public final class CampaignRuntime {
             if(close!=null&&best<ring+100){Vec3 pp=CampaignIntel.playerPos(close);Vec3 out=best<1?new Vec3(1,0,0):new Vec3(u.pos.x-pp.x,0,u.pos.z-pp.z).normalize();target=new Vec3(pp.x+out.x*(ring+150),target.y,pp.z+out.z*(ring+150));holding=true;}
         }
         if(u.lastThreat+80>d.clock){double a=(u.id.getLeastSignificantBits()&1)==0?1:-1;Vec3 lateral=new Vec3(-u.vel.z,0,u.vel.x).normalize().scale(a*600);target=u.pos.add(lateral).add(0,u.kind==CampaignKind.SHIP?0:100*u.skill,0);}
+        // A town's siege jet/bomber keeps its cruise height while virtual (user 11-06: one aimed 45 over its player sank to the roofs and was made there).
+        {double floor=CampaignCitySiege.cruiseFloor(l,u);if(!Double.isNaN(floor)&&target.y<floor)target=new Vec3(target.x,floor,target.z);}
         double pace=1;
         // A formation wingman flies its slot on the lead here too (CampaignSteer.slot), speeding up or easing off to hold it.
         // Not while holding on the ring: a virtual wingman on its real lead's slot followed it over the site, where it can never become real,

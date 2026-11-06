@@ -3,6 +3,7 @@ package com.yourname.radaraddon.campaign;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.city.CityParams;
 import com.yourname.radaraddon.campaign.city.CityPlan;
+import com.yourname.radaraddon.campaign.siege.SiegeAirEntry;
 import com.yourname.radaraddon.campaign.siege.SiegeCapture;
 import com.yourname.radaraddon.campaign.siege.SiegeCity;
 import com.yourname.radaraddon.campaign.siege.SiegeDirector;
@@ -756,7 +757,9 @@ public final class CampaignCitySiege {
         if (from == null) return;
         CampaignKind k = CampaignSiege.KIND[type];
         double base = cd.ey[slot], a = l.random.nextDouble() * Math.PI * 2;
-        Vec3 at = new Vec3(c.x + Math.cos(a) * CampaignFront.ENTRY_R, base + (k == CampaignKind.HELI ? CampaignRuntime.HELI_ALT : k == CampaignKind.BOMBER ? 200 : 220), c.z + Math.sin(a) * CampaignFront.ENTRY_R);
+        Vec3 at;
+        if (k == CampaignKind.HELI) at = new Vec3(c.x + Math.cos(a) * CampaignFront.ENTRY_R, base + CampaignRuntime.HELI_ALT, c.z + Math.sin(a) * CampaignFront.ENTRY_R);
+        else { double[] p = SiegeAirEntry.order(c.x, c.z, base, a, l.random.nextDouble()); at = new Vec3(p[0], p[1], p[2]); }   // 1.5-3 km out, 220 up
         CampaignUnit u = CampaignRuntime.newUnit(d, from, k, at);
         u.blueprint = CampaignSiege.blueprint(type, u.contact);
         u.group = group(slot);
@@ -769,6 +772,60 @@ public final class CampaignCitySiege {
         Vec3 dir = new Vec3(c.x - at.x, 0, c.z - at.z);
         u.vel = (dir.lengthSqr() < 1 ? new Vec3(0, 0, 1) : dir.normalize()).scale(u.kind.speed);
         d.setDirty();
+    }
+
+    /** A town's siege unit: its town slot, else -1. */
+    static int siegeSlot(CampaignUnit u) {
+        long s = -(long) u.group - GROUP_BASE;
+        return s >= 0 && s < 1000 ? (int) s : -1;
+    }
+
+    /** A town's fixed-wing siege aircraft (attack jet, bomber): made out of town, kept at cruise height while virtual (SiegeAirEntry). */
+    static boolean fixedWing(CampaignUnit u) {
+        return (u.kind == CampaignKind.FIGHTER || u.kind == CampaignKind.BOMBER) && siegeSlot(u) >= 0;
+    }
+
+    /** Ground height under (x, z) from a loaded chunk only; NaN when not loaded. */
+    private static double groundUnder(ServerLevel l, double x, double z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        var ch = l.getChunkSource().getChunkNow(bx >> 4, bz >> 4);
+        return ch == null ? Double.NaN : ch.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, bx & 15, bz & 15) + 1;
+    }
+
+    /** The lowest a town's fixed-wing siege aircraft flies while virtual (CampaignRuntime.move); NaN for any other unit. */
+    static double cruiseFloor(ServerLevel l, CampaignUnit u) {
+        if (!fixedWing(u)) return Double.NaN;
+        CampaignCityData cd = CampaignCityData.get(l);
+        int slot = siegeSlot(u);
+        if (slot >= cd.state.length) return Double.NaN;
+        return SiegeAirEntry.floor(cd.ey[slot], groundUnder(l, u.pos.x, u.pos.z));
+    }
+
+    /**
+     * Just before a hull is made for a unit (CampaignBodies.materialize): a town's fixed-wing siege aircraft still inside 1.5 km of the
+     * town or under its cruise floor is put back out on its bearing and up (user 11-06: an IL-28 made on the ground in a street), and
+     * every one says where it is made and how high over the ground.
+     */
+    static void beforeSpawn(ServerLevel l, CampaignUnit u) {
+        if (!fixedWing(u)) return;
+        CampaignCityData cd = CampaignCityData.get(l);
+        int slot = siegeSlot(u);
+        if (slot >= cd.state.length) return;
+        double cx = cd.x[slot] + .5, cz = cd.z[slot] + .5, g = groundUnder(l, u.pos.x, u.pos.z);
+        Vec3 was = u.pos;
+        if (SiegeAirEntry.misplaced(cx, cz, cd.ey[slot], u.pos.x, u.pos.y, u.pos.z, g)) {
+            double[] p = SiegeAirEntry.place(cx, cz, cd.ey[slot], u.pos.x, u.pos.y, u.pos.z, g, l.random.nextDouble());
+            u.pos = new Vec3(p[0], p[1], p[2]);
+            Vec3 in = new Vec3(cx - p[0], 0, cz - p[2]);
+            u.vel = (in.lengthSqr() < 1 ? new Vec3(0, 0, 1) : in.normalize()).scale(u.kind.speed);
+            g = groundUnder(l, u.pos.x, u.pos.z);
+            RadarAddonMod.LOGGER.info("[Siege] town {} {} {} was at {} {} {} ({} m from the centre): moved out and up before its hull is made",
+                    slot, u.kind, u.contact, Math.round(was.x), Math.round(was.y), Math.round(was.z), Math.round(Math.hypot(was.x - cx, was.z - cz)));
+        }
+        if (u.spawnFails > 0 || u.spawnHoldUntil >= 0) return;   // said once, not on every retry while its chunks load
+        RadarAddonMod.LOGGER.info("[Siege] town {} {} {} ({}) hull at {} {} {}: {} m from the centre, AGL {}", slot, u.kind, u.contact, u.blueprint,
+                Math.round(u.pos.x), Math.round(u.pos.y), Math.round(u.pos.z), Math.round(Math.hypot(u.pos.x - cx, u.pos.z - cz)),
+                Double.isNaN(g) ? "? (ground not loaded; " + Math.round(u.pos.y - cd.ey[slot]) + " over the town)" : String.valueOf(Math.round(u.pos.y - g)));
     }
 
     // ---------------- players, pay, words ----------------
