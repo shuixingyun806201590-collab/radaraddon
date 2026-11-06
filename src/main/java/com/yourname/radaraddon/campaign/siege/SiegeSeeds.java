@@ -1,0 +1,142 @@
+package com.yourname.radaraddon.campaign.siege;
+
+import com.yourname.radaraddon.campaign.city.CityAirport;
+import com.yourname.radaraddon.campaign.city.CityPlan;
+import com.yourname.radaraddon.campaign.city.CityStation;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * PL-016 S0: the capture sectors' seeds from a planned town (user 11-06: "广场、机场、火车站、居民区 A/B/C/D、港口", only what the
+ * town has), and the cells that make up the town. Deterministic: the same {@link CityPlan} gives the same seeds. Pure Java.
+ */
+public final class SiegeSeeds {
+    /** A quarter with fewer houses than this gets no residential sector (PL-016 4.2). */
+    public static final int MIN_HOUSES = 8;
+
+    private SiegeSeeds() {}
+
+    public static List<SiegeZone> of(CityPlan plan) {
+        List<SiegeZone> out = new ArrayList<>();
+        // the square: the capital's round square, else the plaza cells nearest the centre
+        int sx = plan.cx, sz = plan.cz, sl = 0;
+        if (plan.squareRadius > 0) {
+            sx = plan.squareX; sz = plan.squareZ; sl = plan.squareLevel;
+        } else {
+            long best = Long.MAX_VALUE;
+            double bd = Double.MAX_VALUE;
+            for (java.util.Map.Entry<Long, Integer> e : plan.streetKind.entrySet()) {
+                if (e.getValue() != 2) continue;
+                double d = Math.hypot(CityPlan.cellX(e.getKey()) - plan.cx, CityPlan.cellZ(e.getKey()) - plan.cz);
+                if (d < bd || d == bd && e.getKey() < best) { bd = d; best = e.getKey(); }
+            }
+            if (best != Long.MAX_VALUE) {
+                // the plaza's middle: mean of the plaza cells within 12 of the nearest one
+                long n = 0, ax = 0, az = 0;
+                int bx = CityPlan.cellX(best), bz = CityPlan.cellZ(best);
+                for (java.util.Map.Entry<Long, Integer> e : plan.streetKind.entrySet()) {
+                    if (e.getValue() != 2) continue;
+                    int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey());
+                    if (Math.abs(x - bx) <= 12 && Math.abs(z - bz) <= 12) { ax += x; az += z; n++; }
+                }
+                sx = (int) Math.round((double) ax / n); sz = (int) Math.round((double) az / n);
+            }
+            Integer lv = plan.street.get(CityPlan.cell(sx, sz));
+            sl = lv == null ? 0 : lv;
+        }
+        out.add(new SiegeZone(SiegeZone.SQUARE, "", sx, sz, sl));
+        // the airport: the middle of its facilities
+        if (plan.airport != null && !plan.airportMarks.isEmpty()) {
+            long ax = 0, az = 0;
+            for (CityAirport.Mark m : plan.airportMarks) { ax += m.x; az += m.z; }
+            int n = plan.airportMarks.size();
+            out.add(new SiegeZone(SiegeZone.AIRPORT, "", (int) Math.round((double) ax / n), (int) Math.round((double) az / n), plan.airport.floor));
+        }
+        // the station: its building's middle
+        if (plan.station != null) {
+            CityStation st = plan.station;
+            out.add(new SiegeZone(SiegeZone.STATION, "", st.x(CityStation.MID, 10), st.z(CityStation.MID, 10), st.floor));
+        }
+        // the harbour: the middle of its quays (else of its harbour works), moved onto the nearest street or lot cell
+        Set<Long> works = !plan.quay.isEmpty() ? plan.quay : plan.harbour;
+        if (!works.isEmpty()) {
+            long ax = 0, az = 0;
+            for (long c : works) { ax += CityPlan.cellX(c); az += CityPlan.cellZ(c); }
+            int hx = (int) Math.round((double) ax / works.size()), hz = (int) Math.round((double) az / works.size());
+            long snap = nearest(plan, hx, hz, works);
+            out.add(new SiegeZone(SiegeZone.HARBOUR, "", CityPlan.cellX(snap), CityPlan.cellZ(snap), levelAt(plan, snap)));
+        }
+        // the quarters: houses by quarter round the square (north, east, south, west), each at its house nearest the quarter's mean
+        String[] letters = {"A", "B", "C", "D"};
+        int next = 0;
+        for (int q = 0; q < 4; q++) {
+            List<int[]> hs = new ArrayList<>();
+            for (CityPlan.House h : plan.houses) {
+                int hx = (h.rect[0] + h.rect[2]) / 2, hz = (h.rect[1] + h.rect[3]) / 2;
+                if (quarter(hx - sx, hz - sz) == q) hs.add(new int[]{hx, hz});
+            }
+            if (hs.size() < MIN_HOUSES) continue;
+            double mx = 0, mz = 0;
+            for (int[] h : hs) { mx += h[0]; mz += h[1]; }
+            mx /= hs.size(); mz /= hs.size();
+            int[] pick = null;
+            double bd = Double.MAX_VALUE;
+            for (int[] h : hs) {
+                double d = Math.hypot(h[0] - mx, h[1] - mz);
+                if (d < bd) { bd = d; pick = h; }
+            }
+            // keep apart from the seeds already placed (the works win)
+            boolean clear = true;
+            for (SiegeZone z : out) if (Math.hypot(z.x - pick[0], z.z - pick[1]) < SiegeZone.RADIUS[SiegeZone.HOME] + SiegeZone.RADIUS[z.kind]) clear = false;
+            if (!clear) continue;
+            long snap = nearest(plan, pick[0], pick[1], null);
+            out.add(new SiegeZone(SiegeZone.HOME, letters[next++], CityPlan.cellX(snap), CityPlan.cellZ(snap), levelAt(plan, snap)));
+        }
+        return out;
+    }
+
+    /** 0 north (-z), 1 east (+x), 2 south (+z), 3 west (-x). */
+    static int quarter(int dx, int dz) {
+        if (Math.abs(dz) >= Math.abs(dx)) return dz < 0 ? 0 : 2;
+        return dx > 0 ? 1 : 3;
+    }
+
+    /** The town's cells: within its radius, plus its streets, lots, harbour works and runway (the airport lies on the rim). */
+    public static Set<Long> cityCells(CityPlan plan) {
+        Set<Long> out = new HashSet<>();
+        int r = plan.radius;
+        for (int x = plan.cx - r; x <= plan.cx + r; x++)
+            for (int z = plan.cz - r; z <= plan.cz + r; z++)
+                if (Math.hypot(x - plan.cx, z - plan.cz) <= r) out.add(CityPlan.cell(x, z));
+        out.addAll(plan.street.keySet());
+        out.addAll(plan.lots);
+        out.addAll(plan.harbour);
+        out.addAll(plan.quay);
+        out.addAll(plan.pier);
+        out.addAll(plan.runway);
+        return out;
+    }
+
+    private static long nearest(CityPlan plan, int x, int z, Set<Long> also) {
+        long best = CityPlan.cell(x, z);
+        double bd = Double.MAX_VALUE;
+        for (int r = 0; r <= 24 && bd == Double.MAX_VALUE; r++)
+            for (int dx = -r; dx <= r; dx++)
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    long c = CityPlan.cell(x + dx, z + dz);
+                    if (!plan.street.containsKey(c) && !plan.lots.contains(c) && (also == null || !also.contains(c))) continue;
+                    double d = Math.hypot(dx, dz);
+                    if (d < bd) { bd = d; best = c; }
+                }
+        return best;
+    }
+
+    private static int levelAt(CityPlan plan, long c) {
+        Integer l = plan.street.get(c);
+        return l == null ? 0 : l;
+    }
+}
