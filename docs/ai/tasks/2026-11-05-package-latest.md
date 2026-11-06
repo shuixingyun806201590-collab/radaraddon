@@ -22,3 +22,15 @@
 - 原包745A697ACE7694B08699592F12AF346091971125B974A657704AACA4ADF6AC80已核验备份海猴radaraddon-backups/20261105-211208/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦hash一致。
 - 2026-11-05 21:12:09+08:00核对旧包未被并发修改、核对暂存hash后原子替换海猴mods包；安装hash一致、mods仅一份本模组；替换时无游戏进程，未杀/启动进程。
 - 配置/存档/训练/录像未动。主376、radionet4、track6、ext13等以manifest为准；所有端同包重启。专服未同步，用户重启后实际效果待验；回退全退后恢复上述745A备份。
+
+
+## 同日第三轮：7e73575d3 集束/燃烧显示和起重机修复（23:26）
+
+- 用户再次授权拉最新并打包覆盖；Owner/工作树/分支不变。clean树快进合入origin/integrate-20261014@7e73575d32a2335faeeb408ec83e621d07585e97，无冲突、无本轮生产代码另改，版本0.1.5.4。保留前轮FOX2/电台/城市及城市编译修复。
+- 增量：集束子弹改为逻辑飞行接触后起爆、燃烧弹原火焰球显示恢复；RIG-7起重机分部照明/法线/吊钩探测、变幅伸缩忽略悬挂货、塔机滑轮绳显示等修复。未改其他会话工作。
+- 完整reobfJar --offline/sealCores通过2m34s、31蓝图；D:/5-package-20261105-r3-build.log。108警告，无编译错误；版本/commit7e73575d32a2/dirty=false、ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 五组专项均通过：test_cluster_sub_ops（68生产调度/接触断言及旧码高空提前炸反例）、test_crane_lift（90）、test_crane_rig_fixes（38）、test_crane_rig_lift（43）、test_napalm_fx（旧终端通用HE与缺失半球两项行为反例）。D:/5-package-20261105-r3-tests.json及r3-test_*.py.log。实机渲染/VS接触、起重机操作和联机仍待验，旧测试缺口未重新审计，不冒充全量通过。
+- 产物build/release-candidates/0.1.5.4-7e73575d3/early-warning-0.1.5.4.jar，83,862,682 bytes；SHA256 B1F679B17D47F3C153683F8BC95C2B9148FFCACCA64834B1B5992AC2446A94B5；同目录manifest/SHA256SUMS/deployment.json。
+- 2026-11-05 23:26:58+08:00核对旧包未被并发修改和暂存hash后，原子替换海猴mods包；安装hash一致、mods仅一份本模组，替换时无游戏进程。
+- 旧4376033CD300E40BD895E3AE4A86EA905AAC1211C51BDA9CA0992523499883BF已核验备份海猴radaraddon-backups/20261105-232657/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。未强杀/启动进程，配置/存档/训练/录像未动。回退全退后恢复该旧包。
+- 主376/radionet4/track6/ext13等不变，联机所有端同包重启；专服未同步，游戏效果运行待验。

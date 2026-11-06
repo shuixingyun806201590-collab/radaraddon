@@ -1,0 +1,35 @@
+# 11-06 最新整合发行与海猴覆盖
+
+- Owner本会话GPT；用户授权拉最新、打包并覆盖海猴。工作树D:/5-package-20261021，release/0.1.5.4-20261105；clean树合入origin/integrate-20261014@73f5d1ed5，生成源码b3a5c3e2879b16a66a249df3898c233ec0b68e00，无冲突。版本0.1.5.4，不改生产代码/依赖、不动其他会话工作。
+- 本轮含攻城S0–S4a/S8、SOLDIER-1、光束近防/光矛、反装甲集束弹与飞机投放、起重机/绳索/城市/投弹瞄准等已合更新，不代表每张卡整层已实机验收。
+- 完整reobfJar --offline+sealCores通过2m28s，32蓝图；D:/5-package-20261106-build.log。无编译错误、108警告；干净源码b3a5c3e2879b、0.1.5.4、全ZIP CRC、三内核封存/无原文Work、mods.toml/Manifest版本一致通过。
+- 14组相关专项初跑11通过，GA-CBU因其Java子进程主动移除JAVA_TOOL_OPTIONS而输出GBK、脚本固定UTF8解码失败。原失败及native重跑失败保留；以JDK_JAVA_OPTIONS显式UTF8重跑完整行为/变异后55通过0失败（D:/5-package-20261106-utf8jdk-test_ga_cbu.py.log），未改测试判据。因此12组最终通过/补跑通过。
+- 两组未通过：test_light_lance.py为153检查过/1资源逐字节检查失败，test_light_lance_anim.py为169过/同一资源复现失败。生成器plan产生51文件，原始47字节不一致；补充逐项规范化换行文本/精确解码PNG模式尺寸像素比较，51文件内容均一致（D:/5-package-20261106-lance-portability.log）。没有重生成/覆盖资源，不把两组原测试记PASS，完整渲染/视觉待验。
+- 其余通过覆盖旧AI恢复、座椅玩家、光束近防/ECS、城市炮位、反装甲集束、攻城规则/接线、步兵、Norden与绳索攀爬。D:/5-package-20261106-tests.json及test_*.py.log；攻城/步兵含离线模拟，Norden含27个变异，不能以断言总数当游戏场景。旧测试缺口未全量重审。
+- 攻城测试生成10份已跟踪预览和2份新预览。初始树clean，核对仅这些预览改动后逐文件核hash保留build/test-generated-previews/20261106-b3a5c3e28（含manifest），只恢复这批测试生成的已跟踪文档，将两份新图移出源码目录；未覆盖其他会话。Jar在生成预览之前已写入dirty=false，生产源码未变，后续树也clean。
+- 产物build/release-candidates/0.1.5.4-b3a5c3e28/early-warning-0.1.5.4.jar，85,985,110 bytes；SHA256 093399F8F6BA1D0491D17C4CB440BCEC8E8C9D42A7999842E2C6395EEB982EA6。同目录manifest.json/SHA256SUMS.txt/deployment.json。
+- 原包B1F679B17D47F3C153683F8BC95C2B9148FFCACCA64834B1B5992AC2446A94B5已核验备份海猴radaraddon-backups/20261106-155421/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。核对旧包无并发变化及暂存hash后，2026-11-06 15:54:22+08:00原子替换海猴mods包；安装hash一致、mods仅一份本模组；当时无游戏进程，未杀/启动进程。
+- 配置/存档/训练/录像未动。主376/radionet4/track6/ext13等见manifest。专服未同步；所有端同jar重启，真实游戏玩法/渲染/性能/网络同步运行待验。回退全退后恢复上述B1F备份。
+
+
+## 同日第二轮：d16fda598 光矛供能/闪面/伤害与S4b（16:18）
+
+- 用户再次授权拉最新、打包并覆盖海猴；Owner/工作树/分支不变。clean树合入origin/integrate-20261014@d16fda598，生成源码4b42ceba988582e0ee43bd227f91c6ae3625a33d，无冲突、无本轮源码另改，版本0.1.5.4。保留此前全部交付，不动其他会话工作。
+- 增量：光矛撤掉CBC炮座FE能力改为自身运行态缓存并从邻块拉电，模型共面修正，按上游用户要求伤害×5；城市S4b防空开火接线。未称实机已验。
+- 完整reobfJar --offline/sealCores通过3m1s、32蓝图；D:/5-package-20261106-r2-build.log。108警告，无编译错误；版本/commit4b42ceba9885/dirty=false、全ZIP CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 本轮3项专项中test_siege_glue通过；test_light_lance为153过/1失败、test_light_lance_anim为169过/1失败，失败均为生成资源逐字节复现。51文件中47字节有差异，补充逐项规范化CRLF文本、精确PNG模式/尺寸/解码像素比较后内容差异0；D:/5-package-20261106-r2-lance-portability.log。原两组仍记FAIL，未重新生成/覆盖美术源文件；其余通过不能替代运行/完整美术审计。汇总r2-tests.json、r2-test_*.py.log。
+- 产物build/release-candidates/0.1.5.4-4b42ceba9/early-warning-0.1.5.4.jar，85,994,745 bytes；SHA256 ED5B0A6388D460B1F1416ACD0B8A2896F7A6BA3C5DC39247C01506B262EF2EEB；同目录manifest/SHA256SUMS/deployment.json。
+- 原包093399F8F6BA1D0491D17C4CB440BCEC8E8C9D42A7999842E2C6395EEB982EA6已核验备份海猴radaraddon-backups/20261106-161834/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。核对旧包未被并发改动及暂存hash后，2026-11-06 16:18:35+08:00原子替换；安装hash一致，mods仅一份本模组。
+- 最初检测游戏PID9720，按用户此前明确直接覆盖授权准备原子替换，不强杀进程；实际替换时再次检测已无游戏进程。配置/存档/训练/录像未动。
+- 主376/radionet4/track6/ext13不变；联机所有端同包重启，专服未同步。游戏玩法/光矛供能/闪面/防空实际行为运行待验；旧测试缺口未全量重审。回退全退后恢复上述093399备份。
+
+
+## 同日第三轮：39177ad10 光矛方块伤害再调整（16:34）
+
+- 用户再次授权拉最新构建覆盖；Owner/工作树/分支不变。clean树合入origin/integrate-20261014@39177ad10，生成源码41429845d001cbe6e6ee2c6139699f7f5640d56e，无冲突，版本0.1.5.4，未另改源码。
+- 本轮仅LanceTuning与对应现有测试变动：在原×5方块剂量上再乘7/1.5，各阶段同比例；实体伤害、天气与资源不变。上游依据用户测得7s提出目标1.5s，离线参数测试不等于已证明实机烧穿时间达标。
+- reobfJar --offline/sealCores完整通过2m17s、32蓝图，D:/5-package-20261106-r3-build.log；108警告，无编译错误。0.1.5.4/commit41429845d001/dirty=false、全ZIP CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 本轮运行更新后的test_light_lance.py：153检查通过、1资源逐字节复现失败，D:/5-package-20261106-r3-test_light_lance.py.log；原测试仍记FAIL。原始51文件47字节差异与前轮一致，git diff确认资源及生成器均未变，前轮51文件文本/解码像素一致仅引用旧证据，未重复检查或计为本轮新通过。未重跑无关专项或完整实机。
+- 产物build/release-candidates/0.1.5.4-41429845d/early-warning-0.1.5.4.jar，85,994,756 bytes；SHA256 AC76C58097343E4E7DA21CEE6511489D1EBD78158C59BE8BA91307A135F5FA41。manifest/SHA256SUMS/deployment.json同目录。
+- 原包ED5B0A6388D460B1F1416ACD0B8A2896F7A6BA3C5DC39247C01506B262EF2EEB已核验备份海猴radaraddon-backups/20261106-163403/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。检查旧包无并发改动、暂存hash后2026-11-06 16:34:04+08:00原子替换；安装hash一致、mods仅一份本模组，当时无游戏进程。
+- 配置/存档/训练/录像未动，未杀/启动进程。协议不变；联机各端同包重启，专服未同步，游戏真实效果待验。回退全退后恢复上述ED5B备份。
