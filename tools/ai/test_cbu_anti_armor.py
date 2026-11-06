@@ -21,7 +21,8 @@ import shutil, subprocess, sys, tempfile
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'src/main/java/com/yourname/radaraddon'
 P = 'com/yourname/radaraddon/'
-REAL = ['munitions/AiCombatMass.java', 'munitions/AiCombatDebit.java', 'combat/ShipDamageFraction.java', 'ai/ground/GroundArmorProbe.java']
+REAL = ['munitions/AiCombatMass.java', 'munitions/AiCombatDebit.java', 'combat/ShipDamageFraction.java', 'ai/ground/GroundArmorProbe.java',
+        'munitions/ClusterCarrier.java']  # CL-OWN (11-06): a canister opening next to its own carrier
 
 S = {}
 
@@ -46,7 +47,7 @@ stub('net/minecraft/world/level/LevelAccessor', 'public interface LevelAccessor 
 stub('net/minecraft/server/level/ServerLevel', '''public class ServerLevel implements net.minecraft.world.level.LevelAccessor {
  public long now = 100; public boolean isClientSide() { return false; } public long getGameTime() { return now; } }''')
 stub('net/minecraft/world/entity/EntityType', 'public class EntityType { public String toShortString() { return "e"; } }')
-stub('net/minecraft/world/entity/Entity', '''public class Entity { public java.util.UUID getUUID() { return new java.util.UUID(1, 2); }
+stub('net/minecraft/world/entity/Entity', '''public class Entity { public long launch; public java.util.UUID getUUID() { return new java.util.UUID(1, 2); }
  public EntityType getType() { return new EntityType(); } }''')
 stub(P + 'RadarAddonMod', '''public class RadarAddonMod { public static final String MOD_ID = "radaraddon";
  public static final Log LOGGER = new Log(); public static class Log { public void warn(String s, Object... a) {} public void info(String s, Object... a) {} } }''')
@@ -73,6 +74,7 @@ stub(P + 'combat/ShipDamageEvents', '''public class ShipDamageEvents { public st
  public static void mass(net.minecraft.server.level.ServerLevel l, long id, net.minecraft.world.entity.Entity s, double a) { MASS.add(new double[]{id, a}); }
  public static void sink(net.minecraft.server.level.ServerLevel l, long id, net.minecraft.world.entity.Entity s, double a) {}
  public static void discarded(net.minecraft.server.level.ServerLevel l, long id) {} }''')
+stub(P + 'BreadMissileVsSafety', 'public class BreadMissileVsSafety { public static long launchShipId(net.minecraft.world.entity.Entity e) { return e == null ? 0L : e.launch; } }')
 stub(P + 'combat/CombatRangeConfig', 'public class CombatRangeConfig { public static final double CIWS_AIR_HP_SHARE = 0.02; }')
 stub(P + 'munitions/WeaponFxGate', 'public class WeaponFxGate { public static boolean isOurWeapon(net.minecraft.world.entity.Entity e) { return true; } }')
 stub(P + 'munitions/AirDefenseTier', 'public enum AirDefenseTier { NONE; public double fraction(double base, boolean hull) { return base; } }')
@@ -98,6 +100,7 @@ stub('net/minecraftforge/fml/common/Mod', '''public @interface Mod { String valu
 
 PROBE = r'''
 import com.yourname.radaraddon.munitions.AiCombatMass;
+import com.yourname.radaraddon.munitions.ClusterCarrier;
 import com.yourname.radaraddon.ai.ground.*;
 import com.yourname.radaraddon.vs2.TestWorld;
 import com.verr1.taov.unstable.AIServer;
@@ -164,6 +167,18 @@ public class CbuProbe {
   reset();
   ck(Math.abs(hit(7, 3, 66, 1.8) - 0.08) < 1e-9, "probe cleared: back to 8 %");
 
+  // ---------------- CL-OWN (user 11-06 "集束炸弹全炸自己身上了"): the opening of a canister next to its own carrier is the dispenser only
+  ck(Math.abs(ClusterCarrier.clearance(10f) - 30) < 1e-9 && Math.abs(ClusterCarrier.clearance(4f) - 16) < 1e-9, "carrier clearance: 30 m for a 500 kg canister, never under 16 m");
+  // the log: canister 1848 grazed ship 224 at (189.3, 144.8, -978.2) at age 12; a canister opened at (187.6, 137.2, -980.2) and broke 31 of its blocks
+  TestWorld.SHIPS.put(224L, new TestWorld.TestShip(224, new AABB(182, 142.5, -985, 196, 147.5, -971), 100000));
+  var can = new net.minecraft.world.entity.Entity(); can.launch = 224;
+  ck(ClusterCarrier.near(W, can, new net.minecraft.world.phys.Vec3(187.6, 137.2, -980.2), 10f), "the logged opening next to ship 224 (its carrier) counts as next to the carrier");
+  ck(!ClusterCarrier.near(W, can, new net.minecraft.world.phys.Vec3(187.6, 80, -980.2), 10f), "57 m below the carrier: an ordinary opening (full blast)");
+  var other = new net.minecraft.world.entity.Entity(); other.launch = 7;
+  ck(!ClusterCarrier.near(W, other, new net.minecraft.world.phys.Vec3(187.6, 137.2, -980.2), 10f), "next to some other ship (not the one that dropped it): ordinary opening");
+  var untagged = new net.minecraft.world.entity.Entity();
+  ck(!ClusterCarrier.near(W, untagged, new net.minecraft.world.phys.Vec3(187.6, 137.2, -980.2), 10f) && !ClusterCarrier.near(W, null, null, 10f), "no launch ship stamped: ordinary opening");
+
   if (!FAIL.isEmpty()) { System.out.println("FAIL " + FAIL.size() + "/" + n); for (String f : FAIL) System.out.println("  - " + f); System.exit(1); }
   System.out.println("PASS cbu_anti_armor " + n + " assertions");
  }
@@ -219,7 +234,17 @@ def contracts():
     body = sub[i:sub.index('\n\t}\n', i)]
     assert 'AiCombatMass.onBomblet(sl, x, y, z, he);' in body and 'AiCombatMass.onBurst' not in body, 'every bomblet goes through onBomblet'
     assert sub.count('AiCombatMass.onBomblet(') == 1, 'only the bomblet burst (the canister opening stays onBurst)'
-    assert 'AiCombatMass.onBurst(world, center.x, center.y, center.z, power, src);' in sub, 'canister opening unchanged'
+    assert 'AiCombatMass.onBurst(world, center.x, center.y, center.z, power, src);' in sub, 'canister opening unchanged away from its carrier'
+    # only the timed airburst (canister still next to the jet) counts; a contact opening on the carrier's own hull keeps its blast
+    assert 'openCanister(world, x, y, z, src, TaovHeBlast.bombHe(src), countFor(src), spreadFor(countFor(src)), true);' in sub, 'CL-OWN: the airburst path passes airburst=true'
+    assert sub.count('openCanister(world, x, y, z, src, he, bombs, spread, false);') == 1 and sub.count('spreadFor(countFor(src)), true);') == 1, \
+        'CL-OWN: every public (contact / warhead) opening passes airburst=false; only tickAirburst passes true'
+    i = sub.index('boolean carrier = airburst && ClusterCarrier.near(sl, src, center, power);')
+    j = sub.index('scatter(sl, center.x, center.y, center.z, bombs, blocksAllowed, spread, velocity,')
+    body2 = sub[i:j]
+    assert 'else if (!com.yourname.radaraddon.destruction.WeaponDestruction.withEntityDamage(' in body2 and 'if (!carrier) {' in body2, 'CL-OWN: blast / debit / splash / crater only away from the carrier'
+    for k in ('AiCombatMass.onBurst(', 'TaovHeBlast.splashNearbyShips(', 'TaovHeBlast.craterForHe('):
+        assert body2.index(k) > body2.index('if (!carrier) {'), k
     pop = (SRC / 'munitions/ClusterSubPop.java').read_text(encoding='utf-8')
     assert 'ClusterSubOps.detonate(level, x, y, z);' in pop
     pilots = (SRC / 'ai/ground/GroundPilots.java').read_text(encoding='utf-8')
@@ -255,4 +280,8 @@ if __name__ == '__main__':
     expect_fail('probe never registered', mutate('ai/ground/GroundArmorProbe.java', '		AiCombatMass.groundAi(new GroundArmorProbe());\n', ''), 'penetrating hit')
     expect_fail('probe ignores the GV pilot', mutate('ai/ground/GroundArmorProbe.java', 'return shipId > 0L && GroundPilots.pilot(shipId) != null;', 'return shipId > 0L;'),
                 'probe = has a GV pilot')
+    C = 'munitions/ClusterCarrier.java'
+    expect_fail('CL-OWN clearance 2 m', mutate(C, 'return Math.max(16.0, 3.0 * power);', 'return 2.0;'), 'counts as next to the carrier')
+    expect_fail('CL-OWN any ship is the carrier', mutate(C, 'Object ship = VS2ReflectionHelper.getShipById(sl, launch);', 'Object ship = VS2ReflectionHelper.getShipById(sl, 224L);'),
+                'next to some other ship')
     print('ALL cbu_anti_armor checks done')

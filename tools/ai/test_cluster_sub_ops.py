@@ -145,6 +145,8 @@ STUBS['net/minecraft/server/level/ServerLevel.java']=STUBS['net/minecraft/server
  'public double ground=0,deck=Double.NEGATIVE_INFINITY,water=Double.NEGATIVE_INFINITY;public int traces;public int getMinBuildHeight(){return -64;}public boolean hasChunkAt(BlockPos p){return loaded;}public void sendParticles(Object p,double x,double y,double z,int n,double a,double b,double c,double speed){traces++;}public long now=100;')
 STUBS['net/minecraft/core/particles/ParticleTypes.java']='package net.minecraft.core.particles;public class ParticleTypes{public static final Object SMOKE=new Object();}'
 STUBS[PACKAGE+'BreadMissileVsSafety.java']='package com.yourname.radaraddon;public class BreadMissileVsSafety{public static long launchShipId(net.minecraft.world.entity.Entity e){return 7;}}'
+STUBS[PACKAGE+'munitions/ClusterCarrier.java']=('package com.yourname.radaraddon.munitions;public final class ClusterCarrier{public static boolean NEAR;'
+ 'public static boolean near(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 at,float p){return NEAR&&e!=null;}}')
 STUBS['net/minecraft/world/phys/HitResult.java']='package net.minecraft.world.phys;public class HitResult{public enum Type{MISS,BLOCK}}'
 STUBS['net/minecraft/world/phys/BlockHitResult.java']='package net.minecraft.world.phys;public record BlockHitResult(Vec3 p){public HitResult.Type getType(){return HitResult.Type.BLOCK;}public Vec3 getLocation(){return p;}}'
 STUBS[PACKAGE+'vs2/WorldShipRayHit.java']='package com.yourname.radaraddon.vs2;public record WorldShipRayHit(net.minecraft.world.phys.Vec3 location,boolean miss){}'
@@ -182,6 +184,22 @@ public class ClusterEntryTest {
    fly(s,l,200);check(TestReceipts.blasts.size()==1+kg*16/500,"tier contact count");
    ClusterSubOps.openCanister(l,100,300,-40,e);fly(s,l,200);check(TestReceipts.blasts.size()==1+kg*16/500,"no duplicate parent");
   }
+  // CL-OWN: opened next to the ship that dropped it: no HE opening blast, no AI-bar debit; the bomblets still fall and burst
+  reset();l.now=100;com.yourname.radaraddon.munitions.ClusterCarrier.NEAR=true;var own=new com.yourname.radaraddon.munitions.kg.KgClusterBombtansheEntity(l,500);
+  for(int k=0;k<29;k++)ClusterSubOps.tickAirburst(l,100,300,-40,own);
+  check(own.alive&&TestReceipts.fx.isEmpty(),"CL-OWN: the timer still holds the canister for 29 ticks");
+  ClusterSubOps.tickAirburst(l,100,300,-40,own);
+  check(!own.alive&&TestReceipts.blasts.isEmpty()&&TestReceipts.ai.isEmpty(),"CL-OWN: opened in flight next to its carrier: no HE opening blast, no AI-bar debit");
+  check(!TestReceipts.fx.isEmpty(),"CL-OWN: the opening still flashes / sounds");
+  fly(s,l,200);check(TestReceipts.blasts.size()==16&&TestReceipts.bomblets.size()==16,"CL-OWN: all 16 bomblets of a 500 kg canister still burst on contact");
+  // a canister that touched its own hull keeps the old path (the own-ship guards decline that blast; nothing scattered there)
+  reset();l.now=100;var touch=new com.yourname.radaraddon.munitions.kg.KgClusterBombtansheEntity(l,500);
+  ClusterSubOps.openCanister(l,100,300,-40,touch);
+  check(TestReceipts.blasts.size()==1&&TestReceipts.ai.size()==1,"CL-OWN: a contact opening is not the dispenser rule (old blast path)");
+  com.yourname.radaraddon.munitions.ClusterCarrier.NEAR=false;
+  reset();l.now=100;var away=new com.yourname.radaraddon.munitions.kg.KgClusterBombtansheEntity(l,500);
+  for(int k=0;k<30;k++)ClusterSubOps.tickAirburst(l,100,300,-40,away);
+  check(!away.alive&&TestReceipts.blasts.size()==1&&TestReceipts.ai.size()==1,"CL-OWN: opened in flight away from its carrier: the HE opening blast as before");
   reset();l.deck=80;ClusterSubOps.scatter(l,0,100,0,6);fly(s,l,100);
   check(TestReceipts.blasts.size()==6,"thin ship deck swept");for(Vec3 p:TestReceipts.blasts)check(p.y==80,"ship surface contact not ground");l.deck=Double.NEGATIVE_INFINITY;
   reset();l.water=63;ClusterSubOps.scatter(l,0,100,0,6);fly(s,l,100);
