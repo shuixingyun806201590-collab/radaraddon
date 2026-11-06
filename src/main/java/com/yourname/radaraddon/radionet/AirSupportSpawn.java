@@ -65,7 +65,13 @@ public final class AirSupportSpawn {
         if (template == null || TaovAiBridge.schematicMissing(template.namespace + "-" + template.name)) return "TAOV 没有蓝图 " + key;
         if (!TaovAiBridge.ensurePoolSlot(l)) return "TAOV AI 池没有空位";
         AIVehicleBlackboard bb = info(template, team, friendly);
-        AISpawnResult r = TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, l, bb);
+        AISpawnResult r;
+        com.yourname.radaraddon.compat.taov.TaovBuildScope.enter(l); // 11-06: no neighbour shape updates / TAOV debug lines while it builds
+        try {
+        	r = TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, l, bb);
+        } finally {
+        	com.yourname.radaraddon.compat.taov.TaovBuildScope.exit(l);
+        }
         if (r == null || r.status != AISpawnResult.Status.SUCCESS || r.id <= 0) {
             if (r != null && r.id > 0) {
                 com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l, r.id);

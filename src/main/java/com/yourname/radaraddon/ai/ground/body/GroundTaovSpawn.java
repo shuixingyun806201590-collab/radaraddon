@@ -62,7 +62,13 @@ public final class GroundTaovSpawn {
 		bb.isFriendly = false;
 		bb.targetingType = AITargetingTypes.NORMAL;
 		bb.generateDistance = 4000;
-		AISpawnResult r = TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, level, bb);
+		AISpawnResult r;
+		com.yourname.radaraddon.compat.taov.TaovBuildScope.enter(level); // 11-06: no neighbour shape updates / TAOV debug lines while it builds
+		try {
+			r = TaovAISpawningUtils.spawnVehicleFromUnit(template, pos, level, bb);
+		} finally {
+			com.yourname.radaraddon.compat.taov.TaovBuildScope.exit(level);
+		}
 		if (r == null || r.status != AISpawnResult.Status.SUCCESS || r.id <= 0) {
 			return "TAOV 拒绝生成（" + (r == null ? "null" : r.status) + "）";
 		}

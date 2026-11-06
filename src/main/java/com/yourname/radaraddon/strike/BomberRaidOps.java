@@ -490,7 +490,13 @@ public final class BomberRaidOps {
 		Vec3 pos = new Vec3(p.x, p.y, p.z);
 		try {
 			AIVehicleBlackboard bb = blackboard(unit);
-			AISpawnResult r = TaovAISpawningUtils.spawnVehicleFromUnit(unit, pos, sl, bb);
+			AISpawnResult r;
+			com.yourname.radaraddon.compat.taov.TaovBuildScope.enter(sl); // 11-06: no neighbour shape updates / TAOV debug lines while it builds
+			try {
+				r = TaovAISpawningUtils.spawnVehicleFromUnit(unit, pos, sl, bb);
+			} finally {
+				com.yourname.radaraddon.compat.taov.TaovBuildScope.exit(sl);
+			}
 			if (r == null || r.id <= 0L || r.status != AISpawnResult.Status.SUCCESS) {
 				return false;
 			}
