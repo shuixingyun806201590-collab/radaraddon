@@ -1746,15 +1746,30 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             if (!isViewer(p)) continue;
             BlockPos mp = p.containerMenu instanceof AirborneRadarMenu menu ? menu.getBlockPos() : null;
             if (mp != null && !mp.equals(pkt.pos) && menuIsThis(level, mp)) {
-                handPicture(p, pkt.keyed(mp));
+                handPicture(p, pkt.keyed(mp), true);
             } else {
-                handPicture(p, pkt);
+                handPicture(p, pkt, panelRadar(p, level));
             }
         }
     }
 
-    /** 和 1.5.0 一样交完整画面。只有写不进去或超过槽位上限才改精简包。 */
-    private static void handPicture(net.minecraft.server.level.ServerPlayer player, AirborneRadarDataPacket pkt) {
+    /**
+     * Whether this radar is the one the player's panel shows: the open radar menu's radar, else the radar last opened
+     * (PICTURE_VIEWERS). User 11-06 (log: the open menu's picture slot took three radars' pictures in turn - the menu's, the HMD
+     * head-track radar of another aircraft and an older one - each re-keyed to the panel, the antenna id and mode flicked A33B/A967):
+     * only this radar may fill the menu slot or be re-keyed to the panel's key; any other radar's picture goes under its own pos.
+     */
+    private boolean panelRadar(net.minecraft.server.level.ServerPlayer p, @Nullable ServerLevel sl) {
+        BlockPos watched = PICTURE_VIEWERS.get(p.getUUID());
+        // the open menu re-notes its own radar every 10 ticks (AirborneRadarMenu.pushPicture via ExistingBlockEntities.sensorFor),
+        // so PICTURE_VIEWERS also names the panel's radar when the shipyard / world match in menuIsThis fails on a dedicated server
+        if (p.containerMenu instanceof AirborneRadarMenu menu)
+            return menuIsThis(sl != null ? sl : p.serverLevel(), menu.getBlockPos()) || worldPosition.equals(watched);
+        return watched == null || worldPosition.equals(watched);
+    }
+
+    /** 和 1.5.0 一样交完整画面。只有写不进去或超过槽位上限才改精简包。forPanel=false：别的雷达的画面，不进面板槽、不改面板坐标。 */
+    private static void handPicture(net.minecraft.server.level.ServerPlayer player, AirborneRadarDataPacket pkt, boolean forPanel) {
         if (player == null || pkt == null) return;
         AirborneRadarDataPacket local = pkt;
         int bytes = AirborneRadarDataPacket.measure(pkt);
@@ -1763,13 +1778,13 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
                 "airborneRadarData", AirborneRadarDataPacket.class, local);
         BlockPos clientKey = PICTURE_KEYS.get(player.getUUID());
         AirborneRadarDataPacket wire = local;
-        if (clientKey != null && pkt.pos != null && !clientKey.equals(pkt.pos)) {
+        if (forPanel && clientKey != null && pkt.pos != null && !clientKey.equals(pkt.pos)) {
             wire = local.keyed(clientKey);
         }
         int wireBytes = AirborneRadarDataPacket.measure(wire);
         String side = net.minecraftforge.fml.loading.FMLEnvironment.dist
                 == net.minecraftforge.api.distmarker.Dist.CLIENT ? "integrated" : "dedicated";
-        if (player.containerMenu instanceof com.yourname.radaraddon.menu.AirborneRadarMenu menu) {
+        if (forPanel && player.containerMenu instanceof com.yourname.radaraddon.menu.AirborneRadarMenu menu) {
             try {
                 menu.offerPicture(wire);
             } catch (Throwable t) {
@@ -2125,14 +2140,14 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         } catch (Throwable t) {
             com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[AirborneRadar] syncToPlayer failed: {}", t.toString());
             try {
-                BlockPos key = requested != null ? requested : worldPosition;
+                BlockPos key = requested != null && panelRadar(player, sl) ? requested : worldPosition;
                 boolean aesa = false;
                 Vec3 radar = Vec3.ZERO;
                 try {
                     aesa = AntennaIndex.findAesaForConsole(sl, worldPosition) != null;
                     radar = airborneOrigin(sl);
                 } catch (Throwable ignored) {}
-                handPicture(player, AirborneRadarDataPacket.scopeFallback(key, true, aesa, radar));
+                handPicture(player, AirborneRadarDataPacket.scopeFallback(key, true, aesa, radar), panelRadar(player, sl));
             } catch (Throwable ignored) {}
         }
     }
@@ -2176,11 +2191,13 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
             }
         }
         String shortName = effectiveCallsign();
-        BlockPos key = requested != null ? requested : (view != null ? view : worldPosition);
+        boolean panel = panelRadar(player, sl);
+        // another radar (e.g. the HMD's on another hull) keeps its own pos: never the open panel's key (user 11-06 crosstalk)
+        BlockPos key = !panel ? worldPosition : requested != null ? requested : (view != null ? view : worldPosition);
         boolean aesa = AntennaIndex.findAesaForConsole(sl, worldPosition) != null;
         double heading = airbornePktHeading(sl);
         handPicture(player, buildPacket(radarPos, targets, missiles, tPos, tVel, dist, burnThrough, primaryLocked, shortName,
-                aesa, heading, key, true));
+                aesa, heading, key, true), panel);
         if (!pictureSent) {
             pictureSent = true;
             com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[AirborneRadar] picture sent {}", key.toShortString());
