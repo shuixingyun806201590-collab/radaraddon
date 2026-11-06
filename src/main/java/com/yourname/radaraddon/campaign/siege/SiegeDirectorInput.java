@@ -25,6 +25,8 @@ public final class SiegeDirectorInput {
     public boolean capital;
     /** Infantry exists (PL-016 D7/S8); until then infantry is never ordered. */
     public boolean infantry;
+    /** Soldiers alive for this town now (the director keeps them within {@link SiegeDirector#INFANTRY_CAP}). */
+    public int liveInfantry;
     /** The sector a ground counterattack should go for (player-held, touching enemy ground, most recently taken), -1 none. */
     public int frontTarget = -1;
 }

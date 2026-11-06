@@ -67,6 +67,10 @@ public final class CampaignCitySiege {
     static final long ORDER_TTL = 30 * 20;
 
     public static final ArrayDeque<CampaignSiegeTankOrder> tankOrders = new ArrayDeque<>();
+    /** PL-016 S8: infantry squads ordered by the director, taken by the soldier runtime (SOLDIER-1); dropped after ORDER_TTL. */
+    public static final ArrayDeque<CampaignSiegeInfantryOrder> infantryOrders = new ArrayDeque<>();
+    /** PL-016 S8: the soldier runtime, once it plugs in (null: vehicles only). */
+    public static volatile com.yourname.radaraddon.campaign.siege.SiegeInfantrySource infantry;
 
     private static final SiegeSectors[] SECTORS = new SiegeSectors[MAX_SLOTS];
     @SuppressWarnings("unchecked")
@@ -117,6 +121,7 @@ public final class CampaignCitySiege {
         HEALTH.clear();
         DEAD.clear();
         tankOrders.clear();
+        infantryOrders.clear();
         deaths = 0;
         damage = 0;
     }
@@ -131,7 +136,11 @@ public final class CampaignCitySiege {
             CampaignSiegeTankOrder o = tankOrders.pollFirst();
             RadarAddonMod.LOGGER.info("[Siege] town {} tank order x{} -> sector {} dropped (not taken in 30 s)", o.town, o.count, o.sector);
         }
-        forgetGone(cd, sd, slots);
+        while (!infantryOrders.isEmpty() && d.clock - infantryOrders.peekFirst().at > ORDER_TTL) {
+            CampaignSiegeInfantryOrder o = infantryOrders.pollFirst();
+            RadarAddonMod.LOGGER.info("[Siege] town {} infantry order x{} -> sector {} dropped (not taken in 30 s)", o.town, o.count, o.sector);
+        }
+        forgetGone(l, cd, sd, slots);
         chooseMains(cd, sd, slots);
         watchHealth(l, d);
         // a player who left gets the outlines again when back (the client forgets them on logout)
@@ -150,7 +159,7 @@ public final class CampaignCitySiege {
     // ---------------- main towns ----------------
 
     /** A town undone or sited anew loses its siege state and its main-town role. */
-    private static void forgetGone(CampaignCityData cd, CampaignSiegeData sd, int slots) {
+    private static void forgetGone(ServerLevel l, CampaignCityData cd, CampaignSiegeData sd, int slots) {
         for (int s = 0; s < slots; s++) {
             int st = cd.state[s];
             if (st == CampaignCityData.BUILT || st == CampaignCityData.BUILDING) continue;
@@ -158,6 +167,7 @@ public final class CampaignCitySiege {
             for (int m : sd.main) known |= m == s;
             if (!known) continue;
             sd.forget(s);
+            if (infantry != null) infantry.end(l, s);
             SECTORS[s] = null;
             PREP[s] = null;
             CITY[s] = null;
@@ -344,6 +354,7 @@ public final class CampaignCitySiege {
             }
             if ((u.kind == CampaignKind.T72 || u.group == group(slot)) && touches(u.pos, near)) contact++;
         }
+        if (infantry != null) infantry.count(l, slot, sec, tally);   // S8 soldiers count as enemies in their sectors
 
         LAST_P[slot] = tally.players;
         LAST_E[slot] = tally.enemies;
@@ -385,6 +396,7 @@ public final class CampaignCitySiege {
             TOWN.remove(slot);
             RECENT_IN.remove(slot);
             for (CampaignUnit u : d.units.values()) if (u.group == group(slot) && u.alive()) { u.task = "RETURN"; u.hostile = null; }
+            if (infantry != null) infantry.end(l, slot);
             return;
         }
         if (d.clock % 100 == 0) director(l, d, cd, slot, city, sec, inTown, liveTanks, contact);
@@ -433,7 +445,8 @@ public final class CampaignCitySiege {
         damage = 0;
         in.enemiesNear = contact;
         in.liveTanks = liveTanks;
-        in.infantry = false;
+        in.infantry = infantry != null && infantry.available(l, slot);
+        in.liveInfantry = infantry != null ? infantry.alive(l, slot) : 0;
         for (ServerPlayer p : inTown) if (CampaignIntel.airborne(l, p)) in.playersFlying = true;
         SiegeOrder o = city.director.step(in, 5);
         if (o == null || inTown.isEmpty()) return;
@@ -450,7 +463,13 @@ public final class CampaignCitySiege {
             case SiegeDirector.AA_HELI: for (int i = 0; i < o.count; i++) fly(l, d, cd, slot, AA_HELI, target); break;
             case SiegeDirector.JET: fly(l, d, cd, slot, JET, target); break;
             case SiegeDirector.BOMBERS: fly(l, d, cd, slot, BOMBER, target); fly(l, d, cd, slot, BOMBER, target); break;
-            default:   // infantry: S8
+            case SiegeDirector.INFANTRY: {
+                if (o.target < 0 || o.target >= sec.zones.size()) return;
+                SiegeZone t = sec.zones.get(o.target);
+                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot, 0, o.count, o.target, t.x + .5, t.z + .5, d.clock));
+                break;
+            }
+            default:
         }
     }
 
