@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：待审（离线已验，实机待验）
+- 状态：待审（离线已验，实机待验）｜feat/siege-s4a
 - 来源：策划卡 [PL-016](../plans/PL-016-city-siege-20261106.md) §4.7、§6 S4a（用户 11-06 拍板，整合会话 session_01SwoeVDMmcxhb1tnsJRg9fP 转派）
 - 执行：Claude（城市会话 session_01AcTM7NdPFY1eKXYn8Ctwzm）；审查：SIEGE 会话（session_01AcTM7Q6ZtjE8ux86JwEXEM，PL-016 §6 写定"本会话审"）
 - 基线：integrate-20261014@aea416fad 合入 feat/city7-rotterdam-facades@8dd974be（合并提交 82f01127f）｜分支：feat/siege-s4a
@@ -83,7 +83,24 @@
   - **攻城测试编译不过**：integrate 上的 `test_siege_rules.py` 编译 city-tests 时没带铁路包，CITY-28 以后城市检查要用 `RailGeom`。在编译清单里加上 `campaign/rail`。
 
 ## 6 结果
-- 见下方"结果"更新。
+- 分支 feat/siege-s4a：
+  - 82f01127f：integrate 头 aea416fad 合入 feat/city7；
+  - 261158025：S4a；
+  - cca6e46fe：给 S3 用的 `replan`；CITY-25 以前建成、没有防空的老首都也走城外补建。
+- city_checks（12 个场景）：
+  - 普通城都是 8 门（2 重 3 轻），首都 20 门（6 重 7 轻）。每个炮口都在对应炮管顶上，朝天无遮挡，和阵地对得上；从炮管认出来的和规划的一致。
+  - 老首都：认出 26 门，开 20 门（6 重 7 轻），两次结果相同。
+  - 老城补建：每个场景都是 5 处 8 门，都在城圈外、地面平且不积水，最近两处边到边 102–179 格，两次结果相同。
+  - 街边建满率：平原 69%、山地 68%、海边 58%、河边 68%、谷地 77%、首都 64%、海湾 67%、河口 55%（以上门槛 50%，平原 65%）；mc-river 59%、mc-river-hills 61%、mc-coast 57%、mc-hills 69%（门槛 45%）。
+  - 生产 930 项 0 失败。变异 42/42：完整跑的那次覆盖前 34 个（no-grade 到 leave-plants，含 no-flak），后 8 个单独跑（no-great-port、no-freight、one-level-quay、no-marina、no-terrain-style、town-anywhere，以及新加的 `flak-capital-only`、`muzzle-on-barrel`），全部抓到。完整那次整套超过两个半小时，所以拆开跑。
+- `test_campaign_city_guns.py`：7 项全过，变异 4/4。其余离线测试照旧：fixtures 17（8/8）、slots 7（4/4）、city_build 9（3/3）、city_rerun 6、rail_data 15（7/7）、road_runtime 22（3/3）、config_defaults 10（5/5）。
+- rail_checks：生产 150/0，变异 7/7。road_checks：生产 750/0，变异 44/44（合并后的代码）。
+- test_siege_rules：bay、estuary 两项"居民区区块为 0"失败，其余全过。这两项在合并后、S4a 之前的提交 82f01127f 上一样失败，见第 7 段。
+- 游戏端类型检查（映射后的服务端 jar）：改动的文件 0 个真错误（剩下的都是客户端、Forge、TAOV 的类）。
+- 预览：
+  - `docs/ai/previews/s4a/`：`s4a-plain-guns-map.png` 是新城的 8 门；`s4a-plain-retrofit-map.png` 是老城在城外补建的一圈；`s4a-heavy-iso.png`、`s4a-light-iso.png` 是两种阵地的近景，炮口圈出来了；
+  - `docs/ai/previews/city1/` 全部重画，新增了海湾和河口两座城。
+- 合并顺序：integrate 头 5c0b104a7 上的旧版 S3 给 `CampaignCityData` 加的数组按 4 个区开，和 24 个城位冲突，和本分支也冲突。SIEGE 会话的新版 feat/siege-s3（4aafb898）已经撤掉了这些改动，和本分支试合过：没有冲突，类型检查只剩缺 Forge 的错误。所以应当先合新版 S3，再合本分支。
 
 ## 7 风险
 - S0 区块规则和 CITY-27 大港城有冲突：bay、estuary 两个场景"居民区区块为 0"。这在 S4a 之前的合并提交上就失败，与本卡无关。原因是港口、车站种子离居民区种子太近，居民区就不设。由 SIEGE 会话定怎么处理。
