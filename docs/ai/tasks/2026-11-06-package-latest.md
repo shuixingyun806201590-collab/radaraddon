@@ -128,3 +128,14 @@
 - 产物build/release-candidates/0.1.6.1-10d5eff86/early-warning-0.1.6.1.jar，86,259,331 bytes，SHA256 2E46BF218609574BFCC4BDF5B7C6B46A72AD5CE44FA37C1162F5D975A7E8AFA1；manifest/SHA256SUMS/deployment.json同目录。
 - 旧0.1.6/DDC54E72核验备份海猴radaraddon-backups/20261107-015528/early-warning-0.1.6.jar与atomic-old.jar；核对暂存与旧包无并发变化后2026-11-07T01:55:29.5147105+08:00 File.Replace旧精确路径再重命名新版本。安装hash一致、mods仅0.1.6.1一份；未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
 - 主376/observer4/light_lance3不变；各端同包重启。回退全退后移出新包、恢复上述DDC54E72备份，避免双版本。
+
+
+## 11-07 第二轮拉新保持0.1.6.1（02:17）
+
+- 用户要求最新代码、保持0.1.6.1并直接覆盖。clean树快进origin/integrate-20261014@3da088c57a6f711d99ccecb4fa0e50e8a7f365cd，无冲突/另改源码；release/0.1.6.1-20261107继续使用。含RIG-S1船载吊机未tick姿态快照/重连重新认领与VS挂载查询MethodHandles隔离；保留其他会话修改。
+- reobfJar --offline含sealCores完整通过2m5s、32蓝图、109警告，无编译错误；D:/5-package-20261107-r2-build.log。包version0.1.6.1/commit3da088c57a6f/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 四专项全部PASS：test_crane_rig_ship（20项，含旧/新冻结姿态数值模型）、test_crane_rig、test_crane_rope_climb、test_ir_vehicle_capture。证据D:/5-package-20261107-r2-tests.json及r2-test_*.py.log。纯数值模型、带桩行为/源码接线不等于实服验证；专服反射路径未进行真实服务器运行。
+- 既有寻路/HUD/光矛资源FAIL、步兵旧变异锚点FAIL、坦克/ground超时等保留，未重审。RIG-S1卡说明的服务端空船坞区块部件不tick/不发送仍需实机日志，不称全部吊机问题已解决。船载伸缩臂/重连钢索攀爬/专服崩溃均运行待验，专服未同步。
+- 产物build/release-candidates/0.1.6.1-3da088c57/early-warning-0.1.6.1.jar，86,261,915 bytes，SHA256 2E3E2ED5D521C6966254F1DCDD247B1D28007FDEB336130E459EA4B68F2F875F；manifest/SHA256SUMS/deployment.json同目录。
+- 旧2E46BF218609574BFCC4BDF5B7C6B46A72AD5CE44FA37C1162F5D975A7E8AFA1核验备份海猴radaraddon-backups/20261107-021712/early-warning-0.1.6.1.jar与atomic-old.jar；暂存hash及旧包无并发变化检查后2026-11-07T02:17:13.5240681+08:00原子File.Replace覆盖，安装hash一致、mods仅一份本模组。当时未检出游戏进程，未结束/启动进程，配置/存档/训练/录像未动。
+- 主376/observer4/light_lance3不变；所有端同包重启。回退完全退出后恢复上述2E46BF21备份。
