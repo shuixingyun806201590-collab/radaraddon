@@ -40,15 +40,17 @@ public final class LanceTuning {
     public static final long CHARGE_FE = FIRE_FE_PER_TICK_USER * 70;
     /** 开火每 tick 耗电，下标 = 阶段。 */
     public static final long[] FIRE_FE_PER_TICK = {0L, FIRE_FE_PER_TICK_USER, FIRE_FE_PER_TICK_USER, FIRE_FE_PER_TICK_USER, FIRE_FE_PER_TICK_USER};
-    /** 炮座附加 FE 缓存与单 tick 最大输入：50 万 = 一次前摇 + 约 46 s 出束；单 tick 收 5 万 ≫ 500。 */
+    /** 光矛按炮座记的 FE 缓存（不存档、不对外暴露）与单 tick 最大拉电：50 万 = 一次前摇 + 约 46 s 出束；单 tick 收 5 万 ≫ 500。 */
     public static final int BUFFER_FE = 500_000;
     public static final int MAX_RECEIVE_FE = 50_000;
 
     // ---- 伤害（晴天值，再乘天气系数） ----
+    /** 用户 11-06："光矛的伤害过于低"，拍板全部 ×5（原 6/12/24/48、15/35/80/200）。 */
+    public static final double DAMAGE_SCALE_USER = 5.0;
     /** 实体 HP/s，下标 = 阶段。每 10 tick 结一次（半秒的量）。 */
-    public static final double[] ENTITY_DPS = {0.0, 6.0, 12.0, 24.0, 48.0};
+    public static final double[] ENTITY_DPS = {0.0, 6.0 * DAMAGE_SCALE_USER, 12.0 * DAMAGE_SCALE_USER, 24.0 * DAMAGE_SCALE_USER, 48.0 * DAMAGE_SCALE_USER};
     /** 落点方块 CBC 破坏剂量/秒（=CBC 损伤点，满 10×韧性 碎块），每 5 tick 结一次。 */
-    public static final double[] BLOCK_DPS = {0.0, 15.0, 35.0, 80.0, 200.0};
+    public static final double[] BLOCK_DPS = {0.0, 15.0 * DAMAGE_SCALE_USER, 35.0 * DAMAGE_SCALE_USER, 80.0 * DAMAGE_SCALE_USER, 200.0 * DAMAGE_SCALE_USER};
     /** 白：落点四邻（垂直光束的十字）按此比例；淡蓝：3×3 一圈八邻。 */
     public static final double[] SPLASH_FACTOR = {0.0, 0.0, 0.0, 0.4, 0.6};
     /** 白/淡蓝点燃实体秒数。 */

@@ -26,7 +26,7 @@
 - Claude已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)；GV-8–[18](docs/ai/tasks/2026-11-04-gv18-aggression.md)。
 - 已合待验：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机BOOM-1–3/KD-1/[LIFT](docs/ai/tasks/2026-11-03-crane-lift.md)、CITY-6–15+RD-7（ext13、event1）；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md) RIG-0–9+P、[PL-015](docs/ai/plans/PL-015-gantry-crane-20261105.md)龙门吊GAN-1/2/4
 - RADIO/Claude：R6/RW/BP-1已合(radionet4)；[CBU-AT](docs/ai/tasks/2026-11-06-cbu-at-cluster-anti-armor.md)已合
-- [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2/S3/S4a/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)已合,默认关
+- [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2-4b/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)已合,默认关
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。

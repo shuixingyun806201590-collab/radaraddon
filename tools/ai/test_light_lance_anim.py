@@ -184,6 +184,23 @@ def run(sources):
         return r.returncode == 0, r.stdout
 
 
+def near(a, b, tol=0.033):
+    """Same objects, faces and UVs; each vertex coordinate within tol (lance_obj_zfix moves flush faces <= 8 x 0.004)."""
+    if set(a) != set(b):
+        return False
+    for name in a:
+        fa, fb = a[name], b[name]
+        if len(fa) != len(fb):
+            return False
+        for x, y in zip(fa, fb):
+            if len(x) != len(y):
+                return False
+            for (va, ta), (vb, tb) in zip(x, y):
+                if ta != tb or any(abs(float(i) - float(j)) > tol for i, j in zip(va, vb)):
+                    return False
+    return True
+
+
 def objs(text):
     out, cur, v, vt = {}, None, [], []
     for line in text.splitlines():
@@ -269,9 +286,9 @@ def main():
             merged.update(po)
         if art_ok:
             full = objs(git_show(ART_REF, f"{ART}/{mod}_module.obj").decode("utf-8"))
-            check(merged == full, f"{mod}: static + parts == art OBJ (same vertices, UVs, faces)")
+            check(near(merged, full), f"{mod}: static + parts == art OBJ (same UVs, faces; vertices within the 11-06 anti-flicker nudge)")
             fullf = objs((RES / f"models/block/light_lance/{mod}_full.obj").read_text(encoding="utf-8"))
-            check(fullf == full, f"{mod}_full.obj (item) == art OBJ")
+            check(near(fullf, full), f"{mod}_full.obj (item) == art OBJ (within the anti-flicker nudge)")
     check(moving_names == {"lever_hub", "lever_arm", "lever_grip", "fan_hub", "fan_blade_0", "fan_blade_1", "fan_blade_2", "fan_blade_3",
                            "lens_inner_seat_0", "lens_inner_seat_1", "lens_inner_seat_2", "lens_inner_seat_3", "pixel_focus_lens",
                            "charge_edge_-1", "charge_edge_1"}, f"moving objects = art bones focus_lever/cooling_fan/focus/charge: {sorted(moving_names)}")
@@ -331,6 +348,8 @@ def main():
     em = json.loads((RES / "models/block/light_lance/parts/muzzle_charge_emissive.json").read_text(encoding="utf-8"))
     check(em["textures"]["lance"].endswith("light_lance_emissive") and em["model"].endswith("parts/muzzle_charge.obj"), "emissive model = charge bars + art emissive atlas")
     check((RES / "textures/block/light_lance/light_lance_emissive.png").is_file(), "emissive atlas installed")
+    zf = subprocess.run([sys.executable, str(ROOT / "tools/ai/lance_obj_zfix.py"), "--check"], capture_output=True, text=True)
+    check(zf.returncode == 0, "11-06 flicker: no flush coplanar same-facing faces left in the lance OBJs: " + zf.stdout[-300:])
     inst = subprocess.run([sys.executable, str(ROOT / "tools/ai/install_light_lance_assets.py"), "--check"], capture_output=True, text=True)
     if art_ok:
         check(inst.returncode == 0, "installed assets reproducible from the art branch: " + inst.stdout + inst.stderr[-200:])

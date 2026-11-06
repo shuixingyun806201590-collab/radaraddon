@@ -18,6 +18,7 @@ Extra models: receiver/radiator_warm/hot_fins (heat overlay, heat atlases cut to
 Run: python tools/ai/install_light_lance_assets.py [--ref origin/art/cbc-light-lance-20261106] [--check]
 """
 import argparse
+import lance_obj_zfix as zfix
 import json
 import subprocess
 import sys
@@ -160,6 +161,11 @@ def plan(ref):
         lib = f"radaraddon:models/block/light_lance/{m}_module.mtl"
         files[RES / f"models/block/light_lance/parts/{part}.obj"] = obj_subset(full, lambda n, names=names: n in names, lib).encode()
         files[RES / f"models/block/light_lance/parts/{part}.json"] = (json.dumps(model_json(m, "light_lance", "parts/" + part), indent=2) + "\n").encode()
+    # 11-06 flicker fix: flush coplanar faces pushed apart (tools/ai/lance_obj_zfix.py), same moves in full/static/parts
+    for m in MODULES:
+        moves, _left = zfix.nudges_for(files[RES / f"models/block/light_lance/{m}_full.obj"].decode())
+        for path in [p for p in files if p.suffix == ".obj" and (p.name.startswith(m + "_") or p.parent.name == "parts" and p.stem.startswith(m + "_"))]:
+            files[path] = zfix.apply(files[path].decode(), moves)[0].encode()
     files[RES / "models/block/light_lance/parts/muzzle_charge_emissive.json"] = (json.dumps(
         model_json("muzzle", "light_lance_emissive", "parts/muzzle_charge"), indent=2) + "\n").encode()
     mask = show(ref, f"{ART}/light_lance_heat_mask.png")

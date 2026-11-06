@@ -83,7 +83,6 @@ public final class LanceRegistry {
         ITEMS.register(bus);
         BES.register(bus);
         SOUNDS.register(bus);
-        MinecraftForge.EVENT_BUS.register(LanceEnergyAttach.class);
         MinecraftForge.EVENT_BUS.register(LanceServer.class);
     }
     // 创造栏：RadarAddonCreativeTabs.appendLeftovers 自动收 radaraddon:* 新物品；这里再 accept 会重复崩溃，故不加。

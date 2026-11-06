@@ -45,7 +45,7 @@ import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContr
  * LANCE-1 服务端：由 {@link LanceCbcBridge}（CBC mixin 反射入口）每 tick 驱动。
  * <ul>
  * <li>扳机：炮座开火面红石保持 = 按住；fireShot（AI/TAOV tryFiringShot）= 按住 10 tick。</li>
- * <li>电：只取炮座上的 FE（{@link LanceEnergyAttach}）；无电不能充能/开火。</li>
+ * <li>电：从炮座相邻供电方块取 FE（{@link LanceEnergyAttach}，炮座本身不挂 FE 能力）；无电不能充能/开火。</li>
  * <li>光束：炮口沿炮轴射线（VS 船上经 VsPhysics 取世界点/向），先截到已加载区块为止，再 WorldShipRayClip（本舰透明）。</li>
  * <li>破坏：落点格（及白/淡蓝时邻格）走 {@link WeaponDestructionService#damageCell} 排队（TK-009 那套），不另起调度；
  *     不碰任何 CBC/TAOV 弹体。</li>

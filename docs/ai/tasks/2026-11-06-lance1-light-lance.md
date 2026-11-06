@@ -10,7 +10,7 @@
 - 不许碰：主通道 `RadarAddonNetwork`、已有 Registry/NBT/SavedData、CBC/TAOV 弹体、破坏调度内部
 
 ## 1 目标与玩家可见结果
-CBC 炮座上方 2 格放「光矛机匣」，往前接 ≥1 节「散热节」、任意节「直管」、最后「炮口」，像 CBC 炮一样组装（CBC 渲染底座和炮体）。炮座通 FE（电缆推入或相邻电池被动拉电）后，开火面红石保持 = 按住扳机：3.5 s 充能 → 红光束，持续照射依次升黄、白、淡蓝；淡蓝即过载，不能停，5 s 后炮体自爆。散热片随热量变温/红热（美术 heat_warm/hot 贴图），开火积白烟、停火两股上冲白烟（面包 whitetrailsmoke_1 原帧）。光柱方截面、发光、远处可见。
+CBC 炮座上方 2 格放「光矛机匣」，往前接 ≥1 节「散热节」、任意节「直管」、最后「炮口」，像 CBC 炮一样组装（CBC 渲染底座和炮体）。炮座六面相邻放可放电的供电方块（创造电池、电池、蓄电器等）后，开火面红石保持 = 按住扳机：3.5 s 充能 → 红光束，持续照射依次升黄、白、淡蓝；淡蓝即过载，不能停，5 s 后炮体自爆。散热片随热量变温/红热（美术 heat_warm/hot 贴图），开火积白烟、停火两股上冲白烟（面包 whitetrailsmoke_1 原帧）。光柱方截面、发光、远处可见。
 
 ## 2 已证事实
 - CBC 5.8.2 反编译（Modrinth 官方 jar，与包内 5.8.3edited 差异未核）：
@@ -29,7 +29,7 @@ CBC 炮座上方 2 格放「光矛机匣」，往前接 ≥1 节「散热节」�
 - 方块（新 ID，只追加）：`light_lance_receiver`（闭口，只向 FACING 连）、`light_lance_radiator`（HEAT 0/1/2）、`light_lance_guide`、`light_lance_muzzle`（只向后连）；BE `light_lance`（`canLoadBlock=false`）。`cannon/lance/LanceModuleBlock` 继承 `BigCannonTubeBlock`（钢），放下即 `BigCannonBlock.onPlace` 自连；新放的件跟随所点光矛件朝向。
 - 链路：`mixin/cbc/MixinMountedBigCannonLance`（tick RETURN / onRedstoneUpdate HEAD / fireShot HEAD，**均不取消**）→ 反射 `LanceCbcBridge` → `LanceServer`（服务端主线程）。
 - 状态机 `LanceCore`（纯 Java）：IDLE → CHARGING → FIRING(红/黄/白) → OVERLOAD(淡蓝) → DESTROYED；FIRING 松扳机/断电 → COOLING → IDLE。
-- 电：`LanceEnergyAttach` 给 CBC 炮座 BE 挂 FE 能力（新 ForgeCaps 键 `radaraddon:light_lance_energy`）；光矛工作时低于半满从六面邻块拉电（被动电池可用）。
+- 电：用户 11-06 否决把炮座变成 FE 容器（别的模组会认不出炮座是功能方块），炮座不再挂任何能力。`LanceEnergyAttach` 在服务端为每个炮座记一个不存档的 500 000 FE 缓存（WeakHashMap），光矛工作时低于半满从六面邻块可放电的 IEnergyStorage 拉电。只往外推电、不许抽电的电缆不能直接接炮座，中间放一个电池。旧档炮座里的 `radaraddon:light_lance_energy` 键 Forge 读档忽略。
 - 扳机：炮座 `FIRE_POWERED` 每 tick 读（读档后也对）；非炮座控制器靠 onRedstoneUpdate；`tryFiringShot` = 按住 10 tick。
 - 光束：炮口 = 机匣中心沿炮轴 `R+G+1+0.55` 格；`poce.toGlobalVector(…,0)`，船上 `VsPhysics.pointToWorld`；先 `LanceRayMath.loadedLength`（`getChunkNow` 截到第一个未加载区块）再 `WorldShipRayClip.clip`（跳过本舰）。
 - 伤害：落点格每 5 tick `damageCell`；白=十字四邻×0.4，淡蓝=3×3 八邻×0.6（船上按船坞局部轴）；实体按 16 格分段取，半宽 0.4 判线段相交，每 10 tick `generic()` 伤害，白/淡蓝点燃。全部 × 天气系数（`beam/BeamWeather`：`isRainingAt` 露天顶格 + `isThundering`）。
@@ -45,8 +45,8 @@ CBC 炮座上方 2 格放「光矛机匣」，往前接 ≥1 节「散热节」�
 | 前摇 | 3.5 s（70 tick），共 35 000 FE（500 FE/t，与出束同速） | 松扳机即放弃；电不够不推进，断电 >1 s 放弃 |
 | 阶段（1 节散热） | 红 0–4 s / 黄 4–8 s / 白 8–12 s / 12 s 起淡蓝 | 每多 1 节散热拉长系数 k = 1 + 0.5 (R−1)（≤16 节）：2 节 0–6/6–12/12–18 s，4 节到过载 30 s，8 节 54 s |
 | 过载 | 5 s 后自爆，不能停、不看电 | 不随散热节拉长 |
-| 实体伤害 HP/s | 红 6 / 黄 12 / 白 24 / 淡蓝 48 | 锚：CBC 穿甲机关炮 14×50 发/分 ≈ 12 HP/s；白/淡蓝点燃 3/6 s |
-| 方块剂量 /s（CBC 损伤点） | 红 15 / 黄 35 / 白 80 / 淡蓝 200 | 满 10×韧性碎块；白+十字四邻 40%，淡蓝+3×3 八邻 60% |
+| 实体伤害 HP/s | 红 30 / 黄 60 / 白 120 / 淡蓝 240（用户 11-06 嫌低，全部 ×5；原 6/12/24/48） | 白/淡蓝点燃 3/6 s |
+| 方块剂量 /s（CBC 损伤点） | 红 75 / 黄 175 / 白 400 / 淡蓝 1000（×5；原 15/35/80/200） | 满 10×韧性碎块；白+十字四邻 40%，淡蓝+3×3 八邻 60% |
 | 开火耗电 | **用户拍板 11-06：约 10 000 FE/s = 500 FE/t，各阶段同速** | 出束中断电 → 正常停火进冷却；过载照耗、断电不停照样 5 s 自爆。炮座缓存 500 000 FE（一次前摇 + 约 46 s 出束），单 tick 收 ≤50 000 |
 | 冷却 | max(2 s, 已开火时长 × 系数)，系数 红 0.5 / 黄 0.75 / 白 1.0 | 冷却中扳机无效；热度线性褪 |
 | 天气 | 晴 100% / 雨 75% / 雷暴 50% | 该列露天顶格不下雨（沙漠、雪）按晴 |
@@ -90,7 +90,7 @@ CBC 炮座上方 2 格放「光矛机匣」，往前接 ≥1 节「散热节」�
 - 包内 CBC 5.8.3edited 与 5.8.2 差异未核：mixin `require=0`，方法签名变了则光矛不响应（不会崩）。
 - 统一点：feat/beam-pd 合入后，`beam/BeamWeatherMath`+`BeamWeather`、`client/beam/BeamColumnRenderer` 与对方实现合成一份（谁先合用谁的，另一方改调用）。
 - 热度/冷却为运行态（按炮体弱引用），重启或区块卸载后归零；过载中卸载区块不自爆（只在实体被销毁时补炸）。
-- 炮座 FE 能力挂在所有 CBC 炮座上（多一个 ForgeCaps 键）；若别的模组也给炮座挂 FE，按 IEnergyStorage 取。
+- 炮座不挂 FE 能力（11-06 撤掉）；缓存不存档，重启后要重新从邻块拉电（一次前摇 35 000 FE，首 tick 即可拉满）。
 - 散热节换热度会让 Create 重建该炮体网格（只在 3 档切换时，各 ≤2 次/循环）。
 - 远处可见受客户端远平面（视距×4）限制；更远需另做天空层绘制。
 

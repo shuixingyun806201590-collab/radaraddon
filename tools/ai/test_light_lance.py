@@ -89,6 +89,8 @@ public class LanceHarness {
             ok(LanceTuning.BLOCK_DPS[st] < LanceTuning.BLOCK_DPS[st + 1], "block dose rises with stage " + st);
         }
         ok(LanceTuning.BLOCK_DPS[4] == Arrays.stream(LanceTuning.BLOCK_DPS).max().getAsDouble(), "blue has the highest block damage");
+        ok(LanceTuning.ENTITY_DPS[1] == 30.0 && LanceTuning.ENTITY_DPS[4] == 240.0 && LanceTuning.BLOCK_DPS[1] == 75.0 && LanceTuning.BLOCK_DPS[4] == 1000.0,
+           "user 11-06: lance damage x5 (entity 30/60/120/240, blocks 75/175/400/1000 per second in clear weather)");
         ok(LanceTuning.blockDosePerHit(1, 0.5) >= 1.0, "red dose in a thunderstorm still reaches the 1-point damageCell floor");
 
         // ---------- 4 overload: cannot stop, 5 s, ignores power
@@ -299,7 +301,13 @@ def main():
     check("LanceRayMath.inBroadcast(" in scode and "PacketDistributor.PLAYER" in scode and "TRACKING_ENTITY" not in scode
           and "TRACKING_CHUNK" not in scode, "broadcast by distance to the beam, not by tracking")
     check("BeamWeather.factor(" in scode, "weather applied")
-    check("LanceEnergyAttach.energyOf(" in scode, "power from the mount FE")
+    check("LanceEnergyAttach.energyOf(" in scode, "power drawn next to the mount")
+    att = re.sub(r"/\*.*?\*/|//[^\n]*", "", read(L + "LanceEnergyAttach.java"), flags=re.S)
+    reg = re.sub(r"/\*.*?\*/|//[^\n]*", "", read(L + "LanceRegistry.java"), flags=re.S)
+    check("AttachCapabilitiesEvent" not in att and "addCapability" not in att and "LanceEnergyAttach.class" not in reg
+          and not (J / L / "LanceEnergyProvider.java").exists(),
+          "user 11-06: the CBC mount is not turned into an FE container (no capability attached to it)")
+    check("extractEnergy(" in att and "WeakHashMap" in att, "lance pulls from blocks next to the mount into its own unsaved buffer")
     cli = read(L + "client/LanceClientBeams.java")
     check("isLiveMinecraftLevel(mc.level)" in cli and "BeamColumnRenderer.begin()" in cli and "Tesselator" not in re.sub(r"/\*.*?\*/|//[^\n]*", "", cli, flags=re.S),
           "client: FakeLevel guard + own buffer")

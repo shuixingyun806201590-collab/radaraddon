@@ -4,7 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraftforge.energy.EnergyStorage;
 
-/** 炮座附加 FE 缓存（可收电、可被光矛取；不对外放电）。顶层类。 */
+/** 光矛按炮座记的 FE 缓存（服务端内存、不存档、不作为能力暴露给别的模组）。顶层类。 */
 public class LanceEnergyStorage extends EnergyStorage {
     public LanceEnergyStorage() {
         super(LanceTuning.BUFFER_FE, LanceTuning.MAX_RECEIVE_FE, 0);
