@@ -93,6 +93,10 @@ public final class CampaignCitySiege {
     private static double damage;
     /** Per slot: the last second's head counts per sector (the snapshot shows the player's own sector's). */
     private static final int[][] LAST_P = new int[MAX_SLOTS][], LAST_E = new int[MAX_SLOTS][];
+    /** Towns an OP started with /campaign siege test: they start as soon as their sectors are cut, prerequisites skipped. */
+    private static final Set<Integer> FORCED = new HashSet<>();
+    /** Per slot: the director's last orders, for /campaign siege status. */
+    private static final Map<Integer, ArrayDeque<String>> ORDERS = new HashMap<>();
     /** Per slot: players who already got the town's sector outlines (the snapshot sends them once). */
     private static final Map<Integer, Set<UUID>> SHAPES_SENT = new HashMap<>();
 
@@ -126,6 +130,8 @@ public final class CampaignCitySiege {
         java.util.Arrays.fill(LAST_E, null);
         TOWN.clear();
         RECENT_IN.clear();
+        FORCED.clear();
+        ORDERS.clear();
         SHAPES_SENT.clear();
         HINTED.clear();
         HEALTH.clear();
@@ -161,7 +167,11 @@ public final class CampaignCitySiege {
             int slot = sd.main[zone];
             if (slot < 0 || slot >= slots || cd.state[slot] != CampaignCityData.BUILT || sd.taken.contains(slot)) continue;
             SiegeCity city = city(cd, sd, slot);
-            if (city == null) { maybeStart(l, d, cd, sd, slot); continue; }
+            if (city == null) {
+                if (FORCED.contains(slot)) { if (begin(l, d, cd, sd, slot)) FORCED.remove(slot); }
+                else maybeStart(l, d, cd, sd, slot);
+                continue;
+            }
             run(l, d, cd, sd, slot, city);
         }
     }
@@ -240,14 +250,20 @@ public final class CampaignCitySiege {
             }
             return;
         }
+        begin(l, d, cd, sd, slot);
+    }
+
+    /** The siege starts (after the prerequisites, or forced by /campaign siege test); false while the sectors are still being cut. */
+    private static boolean begin(ServerLevel l, CampaignSavedData d, CampaignCityData cd, CampaignSiegeData sd, int slot) {
         SiegeSectors sec = sectors(d, cd, sd, slot);
-        if (sec == null) return;   // still cutting (planner pool) or the plan is not in memory yet; next second
-        SiegeCity city = SiegeCity.of(slot, capital, sec, cd.x[slot], cd.z[slot], cd.seed[slot]);
+        if (sec == null) return false;   // still cutting (planner pool) or waiting for a plan; next second
+        SiegeCity city = SiegeCity.of(slot, capital(cd, slot), sec, cd.x[slot], cd.z[slot], cd.seed[slot]);
         CITY[slot] = city;
         sd.siege.put(slot, city.pack());
         sd.setDirty();
         all(l, "§c[攻城] " + townName(cd, slot) + "攻城开始！共 " + sec.zones.size() + " 个区块，全部拿下即攻占（区块边界在 Xaero 世界地图上）");
-        RadarAddonMod.LOGGER.info("[Siege] town {} (zone {}) siege begins: {} sectors {}", slot, zone, sec.zones.size(), sec.zones);
+        RadarAddonMod.LOGGER.info("[Siege] town {} (zone {}) siege begins: {} sectors {}", slot, zoneOf(slot), sec.zones.size(), sec.zones);
+        return true;
     }
 
     /** The siege state of a town: in memory, or loaded from the save (null when there is no siege or its sectors are not ready). */
@@ -393,6 +409,18 @@ public final class CampaignCitySiege {
         LAST_P[slot] = tally.players;
         LAST_E[slot] = tally.enemies;
         city.step(tally.players, tally.enemies, !inTown.isEmpty(), !near.isEmpty(), 1);
+        Map<UUID, Integer> here = new HashMap<>();
+        for (ServerPlayer p : inTown) here.put(p.getUUID(), 1);
+        if (events(l, d, cd, slot, city, sec, recent, here, town)) { finish(l, d, sd, slot, true); return; }
+        if (d.clock % 100 == 0) director(l, d, cd, slot, city, sec, inTown, liveTanks, contact);
+        sd.siege.put(slot, city.pack());
+        sd.setDirty();
+    }
+
+    /** Pays and announces the town's events of the last step (or forced take); true when the town was won. recent: per sector, who
+     *  was there lately (take rewards); here: who is in town (holding); town: seconds in town this siege (the win's pool). */
+    private static boolean events(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int slot, SiegeCity city, SiegeSectors sec,
+                                  List<Map<UUID, Integer>> recent, Map<UUID, Integer> here, Map<UUID, Integer> town) {
         boolean won = false;
         for (int[] ev : city.events) {
             switch (ev[0]) {
@@ -407,12 +435,9 @@ public final class CampaignCitySiege {
                     all(l, "§c[攻城] " + townName(cd, slot) + "：" + sec.zones.get(ev[1]).name() + " 失守");
                     RadarAddonMod.LOGGER.info("[Siege] town {} sector {} lost", slot, ev[1]);
                     break;
-                case SiegeCity.EV_HOLD: {
-                    Map<UUID, Integer> here = new HashMap<>();
-                    for (ServerPlayer p : inTown) here.put(p.getUUID(), 1);
+                case SiegeCity.EV_HOLD:
                     pay(d, here, ev[2], "hold:" + slot + ":" + Math.round(city.clock));
                     break;
-                }
                 case SiegeCity.EV_WIN:
                     pay(d, town, ev[2], "win:" + slot);
                     won = true;
@@ -422,20 +447,27 @@ public final class CampaignCitySiege {
                 default:
             }
         }
-        if (won) {
-            sd.taken.add(slot);
-            sd.siege.remove(slot);
-            sd.setDirty();
-            CITY[slot] = null;
-            TOWN.remove(slot);
-            RECENT_IN.remove(slot);
-            for (CampaignUnit u : d.units.values()) if (u.group == group(slot) && u.alive()) { u.task = "RETURN"; u.hostile = null; }
-            if (infantry != null) infantry.end(l, slot);
-            return;
-        }
-        if (d.clock % 100 == 0) director(l, d, cd, slot, city, sec, inTown, liveTanks, contact);
-        sd.siege.put(slot, city.pack());
+        return won;
+    }
+
+    /** The siege of a town ends: won (the town is the players' for good) or stopped (/campaign siege end: the town stays the
+     *  enemy's and can be attacked again). Its aircraft go home, its soldiers and pending orders go, its guns' wear is forgotten. */
+    private static void finish(ServerLevel l, CampaignSavedData d, CampaignSiegeData sd, int slot, boolean won) {
+        if (won) sd.taken.add(slot);
+        sd.siege.remove(slot);
         sd.setDirty();
+        CITY[slot] = null;
+        TOWN.remove(slot);
+        RECENT_IN.remove(slot);
+        FORCED.remove(slot);
+        ORDERS.remove(slot);
+        LAST_P[slot] = null;
+        LAST_E[slot] = null;
+        tankOrders.removeIf(o -> o.town == slot);
+        infantryOrders.removeIf(o -> o.town == slot);
+        for (CampaignUnit u : d.units.values()) if (u.group == group(slot) && u.alive()) { u.task = "RETURN"; u.hostile = null; }
+        if (infantry != null) infantry.end(l, slot);
+        CampaignCityFlak.forget(slot);
     }
 
     private static boolean touches(Vec3 at, List<ServerPlayer> players) {
@@ -475,6 +507,129 @@ public final class CampaignCitySiege {
         return slot >= 0 && slot < MAX_SLOTS && CITY[slot] != null && !CITY[slot].won();
     }
 
+    // ---------------- OP test commands (/campaign siege, CampaignSiegeCommands) ----------------
+
+    /** The town under siege now, -1 none. */
+    static int activeSlot() {
+        for (int s = 0; s < MAX_SLOTS; s++) if (CITY[s] != null && !CITY[s].won()) return s;
+        return -1;
+    }
+
+    /**
+     * /campaign siege test: the main town of the player's zone (else the nearest main town not yet taken) comes under siege at
+     * once, prerequisites skipped (nearest node, other main towns); it starts through the normal path (begin) as soon as its
+     * sectors are cut. city_siege is switched on if it was off. A running stronghold contest or another siege is refused.
+     */
+    static String test(ServerLevel l, ServerPlayer p) {
+        CampaignSavedData d = CampaignSavedData.get(l);
+        if (!d.enabled || !d.initialized) return "§c战役未启用：先 /campaign enable";
+        String note = "";
+        if (!enabled(d)) { d.config.values.put("city_siege", 1d); d.setDirty(); note = "（city_siege 原为 0，已设为 1）"; }
+        CampaignCityData cd = CampaignCityData.get(l);
+        CampaignSiegeData sd = CampaignSiegeData.get(l);
+        int slots = Math.min(MAX_SLOTS, cd.state.length);
+        chooseMains(cd, sd, slots);
+        Vec3 at = CampaignIntel.playerPos(p);
+        int zone = -1;
+        for (CampaignRegion r : d.regions) if (r.contains(at.x, at.z)) zone = r.id;
+        int pick = zone >= 0 && zone < ZONES ? sd.main[zone] : -1;
+        if (pick < 0 || pick >= slots || cd.state[pick] != CampaignCityData.BUILT || sd.taken.contains(pick)) {
+            pick = -1;
+            double best = Double.MAX_VALUE;
+            for (int z = 0; z < ZONES; z++) {
+                int s = sd.main[z];
+                if (s < 0 || s >= slots || cd.state[s] != CampaignCityData.BUILT || sd.taken.contains(s)) continue;
+                double dist = CampaignFront.flat(at, centre(cd, s));
+                if (dist < best) { best = dist; pick = s; }
+            }
+        }
+        if (pick < 0) return "§c没有可攻的主城（还没有建成的城，或全部已攻下）" + note;
+        if (CITY[pick] != null) return "§e" + townName(cd, pick) + "（城位 " + pick + "）已在攻城中" + note;
+        CampaignSite contest = CampaignFront.current(d);
+        if (contest != null) return "§c据点 #" + contest.id + " 正在争夺（同一时间只打一场），等它结束再测" + note;
+        int other = activeSlot();
+        if (other >= 0) return "§c" + townName(cd, other) + "（城位 " + other + "）正在攻城，先 /campaign siege end" + note;
+        FORCED.add(pick);
+        boolean now = begin(l, d, cd, sd, pick);
+        if (now) FORCED.remove(pick);
+        int x = cd.x[pick], z = cd.z[pick], y = cd.ey[pick] + 40;
+        return (now ? "§a" + townName(cd, pick) + "（城位 " + pick + "）攻城开始" : "§e" + townName(cd, pick) + "（城位 " + pick + "）区块切分中，最多约 15 秒后自动开打")
+                + "，城心 " + x + ", " + z + "，传送：/tp @s " + x + " " + y + " " + z + note;
+    }
+
+    /** /campaign siege status: the town under siege, each sector's holder, progress and heads, and the director's last orders. */
+    static String status(ServerLevel l) {
+        int slot = activeSlot();
+        CampaignCityData cd = CampaignCityData.get(l);
+        if (slot < 0) return FORCED.isEmpty() ? "当前没有攻城" : "等待区块切分后开打：城位 " + FORCED;
+        SiegeCity city = CITY[slot];
+        SiegeSectors sec = SECTORS[slot];
+        StringBuilder b = new StringBuilder();
+        b.append("§e").append(townName(cd, slot)).append("（城位 ").append(slot).append("）攻城 ").append(Math.round(city.clock) / 60).append(" 分钟")
+                .append(city.paused() ? "（暂停）" : "").append("，已占 ").append(city.held()).append("/").append(city.sectors)
+                .append("，持续收益 ").append(city.income.holdPaid).append("/").append(city.income.holdCap())
+                .append("，导演阶段 ").append(city.director.phase).append(" 难度 ").append(String.format("%.2f", city.director.m));
+        String[] holder = {"敌", "中", "我"};
+        for (int i = 0; i < city.sectors; i++) {
+            int p = LAST_P[slot] != null && i < LAST_P[slot].length ? LAST_P[slot][i] : 0, e = LAST_E[slot] != null && i < LAST_E[slot].length ? LAST_E[slot][i] : 0;
+            b.append("\n #").append(i).append(" ").append(sec.zones.get(i).name()).append("  ").append(holder[city.cap[i].holder + 1])
+                    .append("  ").append(Math.round(city.cap[i].v * 100)).append("%  我方 ").append(p).append(" / 敌方 ").append(e)
+                    .append(statusWords(city.cap[i].status).isEmpty() ? "" : "  " + statusWords(city.cap[i].status));
+        }
+        ArrayDeque<String> log = ORDERS.get(slot);
+        b.append("\n导演最近派出：").append(log == null || log.isEmpty() ? "（无）" : "");
+        if (log != null) for (String o : log) b.append("\n  ").append(o);
+        b.append("\n待接单：坦克 ").append(tankOrders.size()).append("，步兵 ").append(infantryOrders.size());
+        return b.toString();
+    }
+
+    /** /campaign siege take <sector|all>: sectors handed to the players (takes, rewards, banner, and the win when all are held). */
+    static String take(ServerLevel l, ServerPlayer p, String which) {
+        int slot = activeSlot();
+        if (slot < 0) return "§c当前没有攻城";
+        CampaignSavedData d = CampaignSavedData.get(l);
+        CampaignCityData cd = CampaignCityData.get(l);
+        CampaignSiegeData sd = CampaignSiegeData.get(l);
+        SiegeCity city = CITY[slot];
+        SiegeSectors sec = SECTORS[slot];
+        List<Integer> todo = new ArrayList<>();
+        if (which.equals("all")) { for (int i = 0; i < city.sectors; i++) todo.add(i); }
+        else {
+            try { todo.add(Integer.parseInt(which)); } catch (NumberFormatException e) { return "§c区块写序号（见 /campaign siege status）或 all"; }
+            if (todo.get(0) < 0 || todo.get(0) >= city.sectors) return "§c区块序号 0.." + (city.sectors - 1);
+        }
+        Map<UUID, Integer> me = new HashMap<>();
+        if (p != null) me.put(p.getUUID(), 1);
+        List<Map<UUID, Integer>> recent = new ArrayList<>();
+        for (int i = 0; i < city.sectors; i++) recent.add(me);
+        Map<UUID, Integer> town = TOWN.getOrDefault(slot, new HashMap<>());
+        if (town.isEmpty()) town = me;
+        int done = 0;
+        for (int i : todo) {
+            city.force(i);
+            if (city.events.isEmpty()) continue;
+            done++;
+            if (events(l, d, cd, slot, city, sec, recent, me, town)) { finish(l, d, sd, slot, true); return "§a已判给玩家 " + done + " 个区块，城已攻下"; }
+        }
+        sd.siege.put(slot, city.pack());
+        sd.setDirty();
+        return done == 0 ? "§e这些区块已经是玩家的" : "§a已判给玩家 " + done + " 个区块（已占 " + city.held() + "/" + city.sectors + "）";
+    }
+
+    /** /campaign siege end: the siege stops without a winner; the town stays the enemy's (and can be attacked again). */
+    static String end(ServerLevel l) {
+        int slot = activeSlot();
+        if (slot < 0 && FORCED.isEmpty()) return "§e当前没有攻城";
+        CampaignSavedData d = CampaignSavedData.get(l);
+        CampaignSiegeData sd = CampaignSiegeData.get(l);
+        CampaignCityData cd = CampaignCityData.get(l);
+        if (slot < 0) { FORCED.clear(); return "§a已取消等待中的测试攻城"; }
+        finish(l, d, sd, slot, false);
+        all(l, "§e[攻城] " + townName(cd, slot) + "的攻城已由管理员结束");
+        RadarAddonMod.LOGGER.info("[Siege] town {} siege ended by an operator", slot);
+        return "§a已结束 " + townName(cd, slot) + "（城位 " + slot + "）的攻城，士兵、待接单与防空状态已清";
+    }
+
     // ---------------- the director's orders ----------------
 
     private static void director(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int slot, SiegeCity city, SiegeSectors sec,
@@ -494,6 +649,10 @@ public final class CampaignCitySiege {
         SiegeOrder o = city.director.step(in, 5);
         if (o == null || inTown.isEmpty()) return;
         RadarAddonMod.LOGGER.info("[Siege] town {} director {}", slot, o);
+        ArrayDeque<String> log = ORDERS.computeIfAbsent(slot, k -> new ArrayDeque<>());
+        long t = Math.round(city.clock);
+        log.addLast(String.format("%02d:%02d %s", t / 60, t % 60, o));
+        while (log.size() > 8) log.pollFirst();
         ServerPlayer target = inTown.get((int) Math.floorMod(d.clock / 100, (long) inTown.size()));
         switch (o.kind) {
             case SiegeDirector.TANKS: {

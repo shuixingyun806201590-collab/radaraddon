@@ -374,6 +374,16 @@ public final class SiegeChecks {
         check(wins == 1 && win == 10000 && w.won(), "city: holding every sector wins the town once (10000)");
         w.step(new int[]{0, 0, 0}, new int[]{9, 9, 9}, true, true, 60);
         check(w.events.isEmpty() && w.held() == 3, "city: a won town is the players' for good (no step changes it)");
+        // OP test command /campaign siege take: force() raises the same events a real take does
+        SiegeCity fz = SiegeCity.of(1, false, sec, 50, 10, 45);
+        fz.force(1);
+        boolean oneTake = fz.events.size() == 1 && fz.events.get(0)[0] == SiegeCity.EV_TAKE && fz.events.get(0)[2] == 2000 && fz.cap[1].holder == SiegeCapture.OURS;
+        fz.force(1);
+        boolean again = fz.events.isEmpty();
+        fz.force(0);
+        fz.force(2);
+        boolean last = fz.events.size() == 2 && fz.events.get(1)[0] == SiegeCity.EV_WIN && fz.events.get(1)[2] == 10000 && fz.won();
+        check(oneTake && again && last, "city: force() takes a sector with its reward, ignores a held one, and the last one wins the town");
         // drift order: square last
         SiegeCity q = SiegeCity.of(1, false, sec, 50, 10, 44);
         for (SiegeCapture k : q.cap) { k.v = 1; k.holder = SiegeCapture.OURS; }

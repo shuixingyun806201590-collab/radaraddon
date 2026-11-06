@@ -117,6 +117,22 @@ public final class SiegeCity {
         } else drift = 0;
     }
 
+    /**
+     * Test (OP command /campaign siege take): sector i handed to the players now. Fills {@link #events} the way a step does - the
+     * take with its reward, then the win if it was the last - so the runtime pays and announces exactly as for a real take.
+     */
+    public void force(int i) {
+        events.clear();
+        if (won() || i < 0 || i >= sectors || cap[i].holder == SiegeCapture.OURS && cap[i].v >= 1) return;
+        cap[i].v = 1;
+        cap[i].holder = SiegeCapture.OURS;
+        cap[i].status = SiegeCapture.IDLE;
+        lastTaken = i;
+        newTaken++;
+        events.add(new int[]{EV_TAKE, i, income.take(i, kinds[i])});
+        if (held() == sectors) events.add(new int[]{EV_WIN, -1, income.win()});
+    }
+
     public boolean paused() {
         return away >= PAUSE_AFTER;
     }

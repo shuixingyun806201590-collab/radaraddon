@@ -76,6 +76,13 @@
 
 - 11-06（城市会话读码确认）：已建成的城重启后 `planOf` 永远为 null；S4a 的 `CampaignCityBuild.replan(cd, slot)` 只给“当前规划器版本建的城”重规划，而 S4a 把规划器升到 v38，**现有的城全是 v38 以前建的**。因此区块种子取法改为：存档种子 → `planOf` → `replan` → 等 15 s 仍无计划就**简单切法**（城心广场 + 东南西北四个居民区，`SiegeSeeds.fallback`，没有车站/港口/机场区块），用了哪种都存档。离线检查：简单切法 5 块铺满城盘、各自连通。**本分支因此依赖 S4a 的 `replan`，合并顺序 city7 + S4a → siege-s2。**
 
+- 11-06（整合会话转用户：要快速测攻城）：OP 指令 `/campaign siege …`（`CampaignSiegeCommands`，挂 `CampaignCommands`，不加存档键）：
+  - `test`：玩家所在区的主城（没有就最近一座未攻下的主城）**跳过前置**直接开打——走正常的 `begin()`（区块没切好就挂 `FORCED`，切好自动开打）；`city_siege` 为 0 时设成 1 并提示；有据点争夺或另一场攻城时**报错**不硬开；回城心坐标和 `/tp` 指令（不自动传送，免摔死）。
+  - `status`：城名、各区块持有方 / 进度 / 双方人数、导演最近 8 条派单、待接坦克/步兵单数。
+  - `take <区块序号|all>`：`SiegeCity.force` 判给玩家，走与真实拿下同一套 `events()`（奖励给执行者、横幅、全拿下即攻下）。
+  - `end`：`finish(..., false)`，和攻下时同一套清理（攻城飞机返航、士兵 `end`、待接单、防空 `CampaignCityFlak.forget`），城仍是敌占、可再攻。
+  - 测试：`test_siege_rules` 加 `force()` 一条；`test_siege_glue` 加 8 条指令契约；全过。**未编译**。
+
 ## 7 风险与未知
 - 已核：按 group 找据点的地方（`formationSite`、`CampaignHerald`、`CampaignSiegeView`、`CampaignRaids`）都是等值比较据点自己的号，新号段不会命中；`siegeUnit` 会命中（见第 3 段，按据点增援对待）。
 - ~~攻城进行中时 `CampaignFront.contest` 仍可能开新据点~~ → 11-06 已做成双向互斥（整合会话要求）：`CampaignFront.free(l,d)` = 没有争夺中的据点 **且** `CampaignCitySiege.anyActive` 为假；据点开启的两处（新开、排队顺延）都改用它；攻城一侧仍是 `SiegeGate` 的 BUSY。`city_siege` 关时攻城不挡据点。
