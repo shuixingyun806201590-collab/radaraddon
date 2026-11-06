@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Campaign config, user 11-06 "加入到控制区里面自然刷新 默认开启": towns (cities) and the lines between them (rails) are on by
 default and come by themselves in the control zones. Against the real CampaignConfig with a small NBT double (not a Forge runtime):
- 1. a new config has cities 1 and rails 1 (roads and ground_ai stay off, as the user set them 10-31);
- 2. a save from before cfg 3 (cities 0 was then the default: 0 could not be set) loads with both on; roads / ground_ai as saved;
- 3. a cfg 3 save keeps an admin's cities 0 / rails 0; the save carries cfg_ver 3;
+ 1. a new config has cities 1, rails 1 and (user 11-06 again) roads 1; ground_ai stays off, as the user set it 10-31;
+ 2. a save from before cfg 3 (cities 0 was then the default: 0 could not be set) loads with both on; a save from before cfg 4
+    (roads 0 since cfg 2 turned them off for every save) with roads on; ground_ai as saved;
+ 3. a cfg 4 save keeps an admin's cities 0 / rails 0 / roads 0; the save carries cfg_ver 4;
  4. the switches cities, rails, ground_ai take 0 and 1 and nothing else; rail_blocks_tick a whole number up to 4000.
 Mutants must fail. Needs only a JDK."""
 import os, subprocess, sys, tempfile
@@ -25,21 +26,21 @@ public class ConfigDefaultsCheck {
   public static void main(String[] a){
     CampaignConfig c=new CampaignConfig();
     check(c.get("cities")==1&&c.get("rails")==1,"a new config has towns and rails on ("+c.get("cities")+", "+c.get("rails")+")");
-    check(c.get("roads")==0&&c.get("ground_ai")==0,"roads and ground AI stay off by default");
+    check(c.get("roads")==1&&c.get("ground_ai")==0,"roads on by default (11-06), ground AI off (" + c.get("roads") + ")");
     // 2. a save from before cfg 3: every key written, cities at its old default 0, no rails key, roads turned on by the admin
     CompoundTag old=new CompoundTag();
     for(var e:CampaignConfig.DEFAULTS.entrySet())if(!e.getKey().equals("rails"))old.putDouble(e.getKey(),e.getValue());
-    old.putDouble("cities",0);old.putDouble("roads",1);old.putDouble("ground_ai",0);old.putInt("cfg_ver",2);
+    old.putDouble("cities",0);old.putDouble("roads",0);old.putDouble("ground_ai",0);old.putInt("cfg_ver",2);
     CampaignConfig o=new CampaignConfig();o.load(old);
     check(o.get("cities")==1&&o.get("rails")==1,"an old save loads with towns and rails on ("+o.get("cities")+", "+o.get("rails")+")");
-    check(o.get("roads")==1&&o.get("ground_ai")==0,"an old save keeps roads and ground AI as saved");
+    check(o.get("roads")==1&&o.get("ground_ai")==0,"an old save loads with its roads on, ground AI as saved (" + o.get("roads") + ")");
     // 3. a cfg 3 save keeps the admin's choice
     CampaignConfig off=new CampaignConfig();
-    check(off.set("cities",0)&&off.set("rails",0),"cities and rails can be set back to 0");
+    check(off.set("cities",0)&&off.set("rails",0)&&off.set("roads",0),"cities, rails and roads can be set back to 0");
     CompoundTag t=off.save();
-    check(t.getInt("cfg_ver")==3,"the save carries cfg_ver 3 ("+t.getInt("cfg_ver")+")");
+    check(t.getInt("cfg_ver")==4,"the save carries cfg_ver 4 ("+t.getInt("cfg_ver")+")");
     CampaignConfig back=new CampaignConfig();back.load(t);
-    check(back.get("cities")==0&&back.get("rails")==0,"an admin's cities 0 / rails 0 survive save and load ("+back.get("cities")+", "+back.get("rails")+")");
+    check(back.get("cities")==0&&back.get("rails")==0&&back.get("roads")==0,"an admin's cities 0 / rails 0 / roads 0 survive save and load ("+back.get("cities")+", "+back.get("rails")+", "+back.get("roads")+")");
     // 4. the switches and the budget
     CampaignConfig s=new CampaignConfig();
     check(s.set("ground_ai",1)&&s.set("ground_ai",0)&&s.set("rails",1)&&s.set("cities",1),"the switches take 0 and 1");
@@ -54,6 +55,9 @@ MUTANTS = {
     'default-off': ('Map.entry("cities",1d)', 'Map.entry("cities",0d)', 'a new config has towns'),
     'no-migrate': ('if(t.getInt("cfg_ver")<3){values.put("cities",1d);values.put("rails",1d);}', '', 'an old save loads'),
     'migrate-always': ('if(t.getInt("cfg_ver")<3){', 'if(t.getInt("cfg_ver")<99){', "admin's cities 0"),
+    'roads-default-off': ('Map.entry("roads",1d)', 'Map.entry("roads",0d)', 'roads on by default'),
+    'roads-no-migrate': ('if(t.getInt("cfg_ver")<4)values.put("roads",1d);', '', 'with its roads on'),
+    'roads-migrate-always': ('if(t.getInt("cfg_ver")<4)values.put("roads",1d);', 'values.put("roads",1d);', "roads 0 survive"),
     'switch-zero': ('!SWITCHES.contains(key)&&', '', 'set back to 0'),
     'rails-range': ('(key.equals("roads")||SWITCHES.contains(key))&&(value>1||value!=Math.floor(value))', 'key.equals("roads")&&value>1', 'nothing else'),
 }

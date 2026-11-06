@@ -59,8 +59,8 @@ public final class CampaignConfig {
         // pm_chaff 实体战役飞机的箔条骗走玩家雷达空空弹的概率倍率，且每枚诱饵只掷一次（旧：每 tick 重掷，4 枚约 38%/tick，几乎必被骗）。
         Map.entry("pm_chaff",PlayerAirFeel.CHAFF),
         // 控制区路网（RD-1，用户 10-29）：roads=1 规划并施工节点间道路/桥；road_blocks_tick = 施工每 tick 最多放置/清除的方块数（只在已加载区块）。
-        // 10-31 用户（spark 0.1.5.3 卡服）：默认关，/campaign config roads 1 打开。
-        Map.entry("roads",0d),Map.entry("road_blocks_tick",160d),
+        // 10-31 用户（spark 0.1.5.3 卡服）：默认关；11-06 用户改"默认开启"（老档迁一次），/campaign config roads 0 关。
+        Map.entry("roads",1d),Map.entry("road_blocks_tick",160d),
         // PL-016 S3（用户 11-06 攻城战）：city_siege=1 每区主城可按区块占点攻占（CampaignCitySiege）；默认关，验证后再开。只许 0/1。
         Map.entry("city_siege",0d),
         // 地面 AI 坦克（GV-5，PL-007）：1 = 节点 T-72 换成真会开的 VS 坦克（CampaignGroundTanks），0 = 回退旧的静态方块 T-72（同一批战役单位，平滑切换）。
@@ -92,8 +92,8 @@ public final class CampaignConfig {
         values.put(key,value); return true;
     }
     public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);t.putInt("cfg_ver",CFG_VER);return t;}
-    /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。2 = 10-31 坦克 AI/路网关一次。3 = 11-06 城镇/城际铁路开一次。 */
-    static final int CFG_VER=3;
+    /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。2 = 10-31 坦克 AI/路网关一次。3 = 11-06 城镇/城际铁路开一次。4 = 11-06 路网开一次。 */
+    static final int CFG_VER=4;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
     static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     /** 开关（0 关 1 开）：0 是合法值（RAIL-2 发现 cities / ground_ai 设不回 0）。 */
@@ -131,6 +131,10 @@ public final class CampaignConfig {
         // `cities 0` could not be set (0 failed the check), so a saved 0 is the old default, never an admin's choice; the config command
         // turns them off again and the choice is then kept (saved with cfg_ver 3).
         if(t.getInt("cfg_ver")<3){values.put("cities",1d);values.put("rails",1d);}
+        // cfg 4 (user 11-06 "/campaign roads 的这个路是默认关闭吗 如果是的话默认开启"): the roads between the zones' nodes and towns on
+        // once for existing saves (cfg 2 had turned them off for every save); `/campaign config roads 0` turns them off again and that
+        // choice is then kept (saved with cfg_ver 4).
+        if(t.getInt("cfg_ver")<4)values.put("roads",1d);
         if(get("virtualize")<=get("materialize")){values.put("materialize",1800d);values.put("virtualize",2400d);}
         if(get("patrol_min")>get("patrol_max")){values.put("patrol_min",480d);values.put("patrol_max",900d);}
         if(get("shell_near")>=get("shell_far")){values.put("shell_near",1500d);values.put("shell_far",3500d);}
