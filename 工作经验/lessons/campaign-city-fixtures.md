@@ -22,11 +22,11 @@
 - 锁按位置不按方块：施工跳过（有人的方块）的 fixture 位置也会被锁；虚拟跑已把有人方块的列划出规划，实际极少。
 
 ## CITY-21（11-04）
-- 首都卡"借区块"：快照一次借全（约 1089 区块）超 `AmmoChunkLeases.MAX_ACTIVE`=512 → 每次借 8 列（≤272 票），读完就还。
+- 首都卡"借区块"：快照一次借全（~1089 区块）超租约上限 512 → 每次借 8 列，读完就还。
 - 指令首都没出现：脚下的点规划为空被拒 → 先周围后四区，再改地形（[TK-012](../tech/TK-012-city-terraform.md)）。
 
 ## 铁路方块被锁（RAIL-2，11-05）
 - 症状（读码）：M1 锁全部非 `minecraft:` 方块，车站、轨道、车挡也在内；右键被取消 → 不能在站里组装火车。
 - 修复：`CampaignCityLock.fixture` 对 `CityStation.railway(id)` 放行（旧档按方块判）；钢炮等照锁。
 - 验证：`test_campaign_city_fixtures.py` 17 项 + rail-lock 变异；实机待验。
-- 相关：游戏端类型检查的办法见 [campaign-game-typecheck](campaign-game-typecheck.md)。
+- 相关：[类型检查](campaign-game-typecheck.md)；城位 4+ 不开工、竹顶方块→[11-06](campaign-1106-towns.md)。
