@@ -12,7 +12,7 @@ SRC = ROOT / "src/main/java/com/yourname/radaraddon/campaign"
 def main() -> int:
     out = pathlib.Path(tempfile.mkdtemp(prefix="siege-"))
     try:
-        sources = sorted(str(p) for p in list((SRC / "city").glob("*.java")) + list((SRC / "siege").glob("*.java"))
+        sources = sorted(str(p) for p in list((SRC / "city").glob("*.java")) + list((SRC / "rail").glob("*.java")) + list((SRC / "siege").glob("*.java"))
                          + list((ROOT / "tools/ai/city-tests").glob("*.java")) + list((ROOT / "tools/ai/siege-tests").glob("*.java")))
         javac = subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(out), *sources], capture_output=True, text=True)
         if javac.returncode != 0:
