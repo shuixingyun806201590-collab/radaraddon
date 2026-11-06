@@ -228,9 +228,11 @@ def static_checks():
     unit_base = git_show(BASE, "src/main/java/com/yourname/radaraddon/campaign/CampaignUnit.java") or ""
     added = [l for l in unit_now.splitlines() if l not in unit_base.splitlines()]
     saves = "".join(added)
+    # PL-016 S5 adds one more optional key (a town defender's sector: -1 not written, old saves read -1) and its field (2 lines)
+    s5 = "if(siegeSector>=0)t.putInt(\"siegeSector\",siegeSector);" in saves and "u.siegeSector=t.contains(\"siegeSector\")?t.getInt(\"siegeSector\"):-1;" in saves
     rows.append(("save:optional-keys", "if(gvTel!=0)t.putLong(\"gvTel\",gvTel);if(gvBuild!=0)t.putLong(\"gvBuild\",gvBuild);" in saves
-                 and "u.gvTel=t.getLong(\"gvTel\");u.gvBuild=t.getLong(\"gvBuild\");" in saves and len(added) <= 6,
-                 "CampaignUnit 只加两个可选键（为 0 不写；旧档读成 0）"))
+                 and "u.gvTel=t.getLong(\"gvTel\");u.gvBuild=t.getLong(\"gvBuild\");" in saves and len(added) <= (8 if s5 else 6),
+                 "CampaignUnit 只加可选键（GV-5 两个：为 0 不写、旧档读成 0；S5 siegeSector：-1 不写、旧档读成 -1）"))
     cfg = (SRC / "campaign/CampaignConfig.java").read_text(encoding="utf-8")
     rows.append(("config:switch", 'Map.entry("ground_ai",0d)' in cfg and 'values.put("ground_ai",0d)' in cfg,
                  "配置开关 ground_ai（10-31 用户：默认 0 防卡服、老档 cfg_ver<2 迁成 0；1 = 新坦克，0 = 静态 T-72）"))

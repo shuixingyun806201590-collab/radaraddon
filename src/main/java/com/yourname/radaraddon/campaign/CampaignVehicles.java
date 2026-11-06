@@ -105,7 +105,7 @@ public final class CampaignVehicles {
     /** A node that goes down takes its garrison with it (wrecks), so its blocks never hold up the rebuild. */
     static void abandon(ServerLevel l, CampaignSavedData d, CampaignNode n) {
         for (CampaignUnit u : new java.util.ArrayList<>(d.units.values())) {
-            if (u.node != n.id || !vehicle(u.kind) || !u.alive()) continue;
+            if (u.node != n.id || !vehicle(u.kind) || !u.alive() || CampaignSiegeTanks.siege(u)) continue;   // PL-016 S5: a town defender only anchors on the node
             u.hp = 0;
             CampaignBases.destroy(l, d, u);
         }
