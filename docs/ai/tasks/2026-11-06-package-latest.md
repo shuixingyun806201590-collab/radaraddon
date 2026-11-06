@@ -99,3 +99,12 @@
 - 产物build/release-candidates/0.1.5.4-a885c8b29/early-warning-0.1.5.4.jar，86,246,391 bytes；SHA256 F2DA9FB9342437B29900C5024EFF67D2F8DD362B73005BB57B69344BB4C66B9B，同目录manifest/SHA256SUMS/deployment.json。
 - 旧C09D1BB9A010D0A2ABFD732550C8110F71D2B2DD3B214D2DE93A51C49EAD0AEE核验备份海猴radaraddon-backups/20261106-233428/early-warning-0.1.5.4.jar及atomic-old.jar；暂存hash和旧包无并发变化检查后2026-11-06T23:34:29.8776009+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组；未检出游戏进程，未结束/启动进程，配置/存档/训练/录像未动。
 - 主376/observer4等不变；各端同包重启。回退完全退出后恢复上述C09D1BB9备份。
+
+
+## 版本升级0.1.6（23:40）
+
+- 用户指定版本0.1.6。由clean基线33751e2eb新建release/0.1.6-20261106，仅build.gradle一行0.1.5.4→0.1.6，源码提交54cbfae96c4fb6d3f60f18b822455e94f4bc71bf；mods.toml/Manifest和产物名由Gradle统一生成，不改玩法/协议/其他会话工作。
+- reobfJar --offline含sealCores通过2m、32蓝图；D:/5-package-20261106-v016-build.log。包内version0.1.6/commit54cbfae96c4f/dirty=false、全ZIP CRC、三封存/无原文Work、mods.toml/Manifest版本一致通过。未重复跑未变行为专项，上轮3PASS/2FAIL/1TIMEOUT及更早缺口保留；游戏运行待验、专服未同步。
+- 产物build/release-candidates/0.1.6-54cbfae96/early-warning-0.1.6.jar，86,246,383 bytes，SHA256 FA0427E1AA5A89CD53AFC64A516005BDA7CE26E0B56A8DB10A23DF1728587730；manifest/SHA256SUMS/deployment.json同目录。
+- 旧0.1.5.4/F2DA9FB9核验备份海猴radaraddon-backups/20261106-234016/early-warning-0.1.5.4.jar与atomic-old.jar。核验暂存hash/旧包无并发变化后2026-11-06T23:40:17.5718101+08:00 File.Replace旧精确路径再重命名early-warning-0.1.6.jar；安装hash一致、mods仅新版本一份，无重复模组。当时未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主376/observer4等不变；联机所有端同包重启。回退完全退出后将新包移出mods并恢复上述0.1.5.4备份，避免双版本。
