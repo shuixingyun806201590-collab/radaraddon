@@ -101,6 +101,7 @@
   - `docs/ai/previews/s4a/`：`s4a-plain-guns-map.png` 是新城的 8 门；`s4a-plain-retrofit-map.png` 是老城在城外补建的一圈；`s4a-heavy-iso.png`、`s4a-light-iso.png` 是两种阵地的近景，炮口圈出来了；
   - `docs/ai/previews/city1/` 全部重画，新增了海湾和河口两座城。
 - 合并顺序：integrate 头 5c0b104a7 上的旧版 S3 给 `CampaignCityData` 加的数组按 4 个区开，和 24 个城位冲突，和本分支也冲突。SIEGE 会话的新版 feat/siege-s3（4aafb898）已经撤掉了这些改动，和本分支试合过：没有冲突，类型检查只剩缺 Forge 的错误。所以应当先合新版 S3，再合本分支。
+- 11-06 晚（整合转来"城市防空不开火"）：S4a 这边炮位正常（首都下午已是"防空20门"，GUNS_FOUND 已存档；新城 GUNS_PLANNED 建成即算 built）。S4b 选目标用 `pickShip`（最近的任意船）再要求 TAOV 飞机类型，玩家自拼 VS 飞机永远不算、更近的船会挡掉飞机 → 改 `CampaignCiws.pickAir`；加 `CityFlakVerdict` 诊断日志（每城有人在近处时 5 分钟最多一行 `town N flak: guns X built Y, firing=…`）。`test_city_flak_verdict.py` 14 项 + 11/11 变异，`test_siege_glue.py` 三条源码匹配随之改写（规则不变）。运行待验。见 [lesson](../../../工作经验/lessons/campaign-1106-towns.md)。
 
 ## 7 风险
 - S0 区块规则和 CITY-27 大港城有冲突：bay、estuary 两个场景"居民区区块为 0"。这在 S4a 之前的合并提交上就失败，与本卡无关。原因是港口、车站种子离居民区种子太近，居民区就不设。由 SIEGE 会话定怎么处理。
