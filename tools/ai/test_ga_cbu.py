@@ -104,6 +104,7 @@ public class CbuHarness {
    p.gun=false; p.light=false; p.bomb=true; p.bombs=(int)d[k++]; p.stick=(int)d[k++]; p.stickStep=d[k++]; p.burst=(int)d[k++];
    boolean sample=d[k++]!=0; TacV bp=new TacV(d[k++],d[k++],d[k++]), bv=new TacV(d[k++],d[k++],d[k++]); if(sample){p.bombPos=bp;p.bombVel=bv;}
    GaMemory m=new GaMemory(); m.mode=GaMode.DIVE; m.phase=GaMode.DIVE; m.modeSince=d[k++]; m.phaseSince=d[k++]; m.passes=(int)d[k++]; m.anchor=new TacV(0,0,0);
+   p.dt=k<d.length?d[k++]:0;
    double[] ci=p.burst>0?GaPlanner.clusterImpact(p):null;
    GaCommand c=GaPlanner.plan(p,m);
    if(!first)out.append(",\n"); first=false;
@@ -130,6 +131,7 @@ for (const d of rows) {
     blocked: false, breakSide: 1, hold: false };
   const sample = n() !== 0, bp = v3(), bv = v3(); if (sample) { p.bombPos = bp; p.bombVel = bv; }
   const m = GA.newMemory(); m.mode = "DIVE"; m.phase = "DIVE"; m.modeSince = n(); m.phaseSince = n(); m.passes = n(); m.anchor = [0, 0, 0];
+  p.dt = k < d.length ? n() : 0;
   const ci = p.burst > 0 ? GA.clusterImpact(p) : null;
   const c = GA.plan(p, m);
   out.push({ mode: c.mode, dir: c.dir, speed: c.speed, fireBomb: c.fireBomb, bombAim: c.bombAim, boost: c.boost, why: c.why, ci, phase: m.phase, passes: m.passes });
@@ -231,6 +233,54 @@ def pictures(n, seed=8):
 ROWS = pictures(800)
 
 
+def stall_pictures(n, seed=86):
+    """GA-8b (user 11-06 "投不下去", server 40-56 ticks behind): level cluster runs on the line with the predicted pattern centre placed
+    S  just after a stalled tick (dt 0.25-0.8 s): past the 1/20 s window, inside one real tick of flight -> must release;
+    B  mid-stick (1..7 canisters gone), behind a slot a stall jumped over, before the stick's last slot -> catch up (release);
+    L  the first canister late by more than one tick of flight on a normal tick -> still goes round (no dump after a late entry).
+    Returns (rows, kinds)."""
+    rng = random.Random(seed)
+    rows, kinds = [], []
+    for i in range(n):
+        kind = "SBL"[i % 3]
+        tx, tz = rng.uniform(-300, 300), rng.uniform(2000, 4000)
+        head = rng.uniform(-math.pi, math.pi)
+        hx, hz = math.sin(head), math.cos(head)
+        sp, agl, ty = rng.uniform(70, 105), rng.uniform(78, 84), rng.choice([0.0, 3.0, 1.0])
+        vel, nose = (hx * sp, 0.0, hz * sp), (hx, 0.0, hz)
+        dt = rng.uniform(0.25, 0.8) if kind == "S" else 0.0
+        bombs = stick if kind in "SL" else rng.randint(1, stick - 1)
+        if kind == "S" and rng.random() < 0.5:
+            bombs = rng.randint(1, stick)
+        win = max(2, sp / 20.0 + 1)
+        slot = (stick - bombs - (stick - 1) / 2.0) * step
+        last = (stick - 1) / 2.0 * step
+        if kind == "S":
+            want = slot + rng.uniform(win + 1, max(win + 1.5, sp * dt + 1 - 1))
+        elif kind == "B":
+            want = rng.uniform(slot + win + 1, last + win - 1) if slot + win + 1 < last + win - 1 else None
+        else:
+            want = slot + rng.uniform(win + 1, win + step)
+        if want is None:
+            continue
+        back = rng.uniform(300, 600)  # one distance: the run lies on the line through the target (cross 0)
+        px, pz = tx - hx * back, tz - hz * back
+        for _ in range(4):
+            gx, gz = canister(px, ty + agl - 3, pz, *vel, ty)
+            along = (gx - tx) * hx + (gz - tz) * hz
+            shift = want - along
+            px, pz = px + hx * shift, pz + hz * shift
+        t = rng.uniform(100, 400)
+        row = [t, px, ty + agl, pz, *vel, *nose, agl, agl - 5, agl - 2, 55, tx, ty, tz, 0, 0, 0, bombs,
+               stick, step, air, 0, px, ty + agl - 3, pz, *vel, t - 5, t - 2, 1, dt]
+        rows.append(" ".join(repr(float(x)) for x in row))
+        kinds.append(kind)
+    return rows, kinds
+
+
+STALL_ROWS, STALL_KINDS = stall_pictures(300)
+
+
 def run_java(rows, gpl_text=None):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -285,19 +335,41 @@ def compare(java, js):
 
 
 
-def agreement(viewer_text, gpl_text=None, label="current"):
-    java, err = run_java(ROWS, gpl_text)
+def agreement(viewer_text, gpl_text=None, label="current", rows=None):
+    rows = ROWS + STALL_ROWS if rows is None else rows
+    java, err = run_java(rows, gpl_text)
     if java is None:
         return False, "javac/java: " + err
-    js, err = run_js(ROWS, viewer_text)
+    js, err = run_js(rows, viewer_text)
     if js is None:
         return False, "node: " + err
     bad = compare(java, js)
-    return not bad, f"{len(ROWS) - len(bad)}/{len(ROWS)} agree" + (f"; first #{bad[0]}: java {java[bad[0]]} js {js[bad[0]]}" if bad else "")
+    return not bad, f"{len(rows) - len(bad)}/{len(rows)} agree" + (f"; first #{bad[0]}: java {java[bad[0]]} js {js[bad[0]]}" if bad else "")
+
+
+def stall_ok(gpl_text=None):
+    """GA-8b gates on the Java planner: S and B rows release, the same S rows on a 1/20 s tick go round, L rows go round."""
+    java, _ = run_java(STALL_ROWS, gpl_text)
+    zero = [r.rsplit(" ", 1)[0] + " 0.0" for r in STALL_ROWS]
+    java0, _ = run_java(zero, gpl_text)
+    if java is None or java0 is None:
+        return {}
+    by = lambda k, res, f: [f(r) for r, kk in zip(res, STALL_KINDS) if kk == k]
+    rel = lambda r: r["fireBomb"]
+    miss = lambda r: (not r["fireBomb"]) and r["why"] == "错过投放窗口，重新进入"
+    first = [int(float(r.split()[20])) == stick for r in STALL_ROWS]  # the first canister of the stick (no catch-up applies)
+    s0 = [miss(r) for r, kk, f in zip(java0, STALL_KINDS, first) if kk == "S" and f]
+    return {"S": all(by("S", java, rel)), "S0": bool(s0) and all(s0), "B": all(by("B", java, rel)), "L": all(by("L", java, miss)),
+            "n": {k: STALL_KINDS.count(k) for k in "SBL"}, "first": len(s0)}
 
 
 ok, msg = agreement(viewer)
-check(ok, "Java GaPlanner = viewer ga_planner on cluster-pass pictures (commands, memory, clusterImpact): " + msg)
+check(ok, "Java GaPlanner = viewer ga_planner on cluster-pass pictures incl. GA-8b stalled ticks (commands, memory, clusterImpact): " + msg)
+st = stall_ok()
+check(st.get("S") and st.get("S0"), f"GA-8b: after a stalled tick (dt 0.25-0.8 s) the canister goes; on a 1/20 s tick the same picture missed the "
+      f"window (the in-game \"这一轮没打出去\") {st.get('n')}")
+check(st.get("B"), "GA-8b: mid-stick, a slot a stall jumped over is caught up (one a tick) before the stick's last slot")
+check(st.get("L"), "GA-8b: a late first canister on a normal tick still goes round (no dump after a late entry)")
 java_now, _ = run_java(ROWS)
 check(java_now is not None and any(r["fireBomb"] for r in java_now) and any(r["ci"] for r in java_now)
       and any(not r["fireBomb"] and r["phase"] == "DIVE" for r in java_now),
@@ -446,7 +518,8 @@ def mutant(name, kind, old, new):
         ok_a, msg = agreement(viewer, gpl.replace(old, new, 1))
         java_m, _ = run_java(ROWS, gpl.replace(old, new, 1))
         w = independent(java_m) if java_m else 1e9
-        caught = not ok_a or w >= 0.05
+        st_m = stall_ok(gpl.replace(old, new, 1))
+        caught = not ok_a or w >= 0.05 or not (st_m.get("S") and st_m.get("S0") and st_m.get("B") and st_m.get("L"))
     check(caught, f"mutant caught: {name}")
 
 
@@ -460,6 +533,13 @@ mutant("Java clusterImpact without bomblet damping", "java", "\t\t\tvx *= BOMBLE
 mutant("Java clusterImpact on high drag", "java", "BombBallistics.step(v, y, BombDrag.NORMAL.k0);", "BombBallistics.step(v, y, BombDrag.HIGH.k0);")
 mutant("Java stick slot by the six-bomb constants", "java", "double slot = (n - p.bombs - (n - 1) / 2.0) * step;",
        "double slot = (BOMB_STICK - p.bombs - (BOMB_STICK - 1) / 2.0) * STICK_STEP;")
+
+mutant("GA-8b Java window back to 1/20 s", "java", "double window = Math.max(2, p.vel.flat().len() * tick + 1);",
+       "double window = Math.max(2, p.vel.flat().len() / 20.0 + 1);")
+mutant("GA-8b Java no catch-up after a stall", "java", "boolean behind = p.bombs < n && along > slot + window && along <= (n - 1) / 2.0 * step + window;",
+       "boolean behind = false;")
+mutant("GA-8b Java catch-up for the first canister too", "java", "boolean behind = p.bombs < n && along > slot + window", "boolean behind = along > slot + window")
+mutant("GA-8b viewer window back to 1/20 s", "viewer", "const window = Math.max(2, len(flat(p.vel)) * tick + 1);", "const window = Math.max(2, len(flat(p.vel)) / 20 + 1);")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} ga_cbu {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

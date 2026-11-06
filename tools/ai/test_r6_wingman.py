@@ -638,6 +638,11 @@ GA8_REWRITES = {
     'ai/tac/GaPlanner.java': {
         'double[] imp = impact(p, BombDrag.HIGH.k0);': 'double[] imp = p.burst > 0 ? clusterImpact(p) : impact(p, BombDrag.HIGH.k0);',
         'double slot = (BOMB_STICK - p.bombs - (BOMB_STICK - 1) / 2.0) * STICK_STEP;': 'double slot = (n - p.bombs - (n - 1) / 2.0) * step;',
+        # GA-8b (user 11-06 jh17-cbu "投不下去": a stalled server tick jumped the release window): the window is one real tick of flight
+        # (GaPicture.dt), and slots a stall skipped are caught up after the first bomb
+        'double window = Math.max(2, p.vel.flat().len() / 20.0 + 1);': 'double window = Math.max(2, p.vel.flat().len() * tick + 1);',
+        'if (along >= slot && along <= slot + window && cross <= 5) {': 'if (along >= slot && (along <= slot + window || behind) && cross <= 5) {',
+        'else if (along > slot + window) {': 'else if (along > slot + window && !behind) {',
     },
 }
 

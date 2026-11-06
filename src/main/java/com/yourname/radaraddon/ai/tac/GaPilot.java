@@ -100,6 +100,8 @@ public final class GaPilot {
 	final boolean cbu;
 	int bombsLeft = BOMB_ROUNDS, wing = 1;
 	long bombShots, boosts;
+	/** GA-8b: System.nanoTime of the previous tick (0 = none yet); the planner's bomb window is one real tick of flight. */
+	long lastNanos;
 	boolean boosting;
 	/** Nuke loadout: nukes left (one), when it went (game tick), the bomb, where it burst, the fixed strike point if any. */
 	final boolean nuke;
@@ -166,6 +168,10 @@ public final class GaPilot {
 		p.t = tp.t;
 		p.pos = tp.pos;
 		p.vel = tp.vel;
+		long ns = System.nanoTime();
+		// GA-8b: a stalled server tick (user 11-06 log: 40-56 ticks behind) let VS fly the hull further than 1/20 s; at most 1 s counts
+		if (lastNanos != 0) p.dt = Math.max(1 / 20.0, Math.min(1.0, (ns - lastNanos) / 1.0e9));
+		lastNanos = ns;
 		p.nose = tp.nose;
 		if (bomb || jdam) {
 			Vec3 at = GaWeapons.bombOrigin(ship, nose, bomb ? -wing : 0);

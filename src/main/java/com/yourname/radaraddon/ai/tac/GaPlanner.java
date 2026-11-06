@@ -318,12 +318,17 @@ public final class GaPlanner {
 					double slot = (n - p.bombs - (n - 1) / 2.0) * step;
 					double cross = Math.abs((imp[0] - aim.x) * vh.z - (imp[1] - aim.z) * vh.x);
 					// A lower bound alone releases every remaining bomb after a late/sideways entry.
-					double window = Math.max(2, p.vel.flat().len() / 20.0 + 1);
-					if (along >= slot && along <= slot + window && cross <= 5) {
+					// GA-8b (user 11-06 jh17-cbu "投不下去", server 40-56 ticks behind): VS flies on in real time while a server tick stalls,
+					// so the window is one real tick of flight (p.dt, 0 = 1/20 s); once the stick has started, slots a stall jumped over are
+					// caught up one a tick until its last slot is passed. The first bomb still needs its own window: a late entry goes round.
+					double tick = p.dt > 0 ? p.dt : 1 / 20.0;
+					double window = Math.max(2, p.vel.flat().len() * tick + 1);
+					boolean behind = p.bombs < n && along > slot + window && along <= (n - 1) / 2.0 * step + window;
+					if (along >= slot && (along <= slot + window || behind) && cross <= 5) {
 						c.fireBomb = true;
 						c.bombAim = aim;
 					}
-					else if (along > slot + window) {
+					else if (along > slot + window && !behind) {
 						endPass(p, m, nose, false);
 						c.why = "错过投放窗口，重新进入";
 					}
