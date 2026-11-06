@@ -114,12 +114,12 @@ public final class CampaignAiPilots {
     /** GaDriver let an adopted hull go by itself (the nuke run done): no longer flown, the campaign steers it from here. */
     public static synchronized void letGo(long sid){FLOWN.remove(sid);REACH.remove(sid);ZONES.remove(sid);}
 
-    /** A VS hull this campaign pilot may attack: a non-exempt player's vehicle within RANGE of its stronghold. */
+    /** A VS hull this campaign pilot may attack: a non-exempt player's vehicle within RANGE of its stronghold (measured from the player's world position, CampaignIntel.playerPos). */
     public static boolean legalShip(ServerLevel l,long sid,long target){
         Vec3 c;double reach;synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);}if(c==null||target<=0)return false;
         CampaignSavedData d=CampaignSavedData.get(l);
         for(ServerPlayer p:l.players())if(!CampaignIntel.exempt(d,p)&&CampaignIntel.playerShip(p)==target)
-            return CampaignFront.flat(p.position(),c)<=reach;
+            return CampaignFront.flat(CampaignIntel.playerPos(p),c)<=reach; // AIR-1: a seated player's position() is in the shipyard (TK-004)
         return false;
     }
 
@@ -127,7 +127,7 @@ public final class CampaignAiPilots {
     public static boolean legalPlayer(ServerLevel l,long sid,ServerPlayer p){
         Vec3 c;double reach;synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);}if(c==null||p==null)return false;
         CampaignSavedData d=CampaignSavedData.get(l);
-        return !CampaignIntel.exempt(d,p)&&CampaignIntel.playerShip(p)==0&&CampaignFront.flat(p.position(),c)<=reach;
+        return !CampaignIntel.exempt(d,p)&&CampaignIntel.playerShip(p)==0&&CampaignFront.flat(CampaignIntel.playerPos(p),c)<=reach; // AIR-1: world position
     }
 
     /** HA-2: helicopter-only player policy; world coordinates also for seated crew. */

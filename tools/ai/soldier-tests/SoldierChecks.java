@@ -1,0 +1,556 @@
+import com.yourname.radaraddon.campaign.CampaignSiegeInfantryOrder;
+import com.yourname.radaraddon.campaign.soldier.*;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+
+/**
+ * PL-016 S8 (SOLDIER-1) offline checks over the real production rule classes (campaign/soldier pure classes and the order
+ * class): brain state machine, gun timing, shot scatter / line of sight, target choice, small vehicle damage, squads and the
+ * per-town cap, the order queue, tank yield, cover, the client pose clock, the path budget, a director run with infantry, and
+ * source contracts (own PathfinderMob, no raider class, own goal only, not saved, top-level types, queue wired, art present).
+ * Usage: java SoldierChecks <repo root> [section ...]; exit 1 on any failure.
+ */
+public final class SoldierChecks {
+    static int pass, fail;
+    static Path root;
+
+    static void check(boolean ok, String what) {
+        if (ok) pass++;
+        else { fail++; System.out.println("FAIL " + what); }
+    }
+
+    public static void main(String[] a) throws Exception {
+        root = Path.of(a.length > 0 ? a[0] : ".");
+        Set<String> only = new HashSet<>(Arrays.asList(a).subList(Math.min(1, a.length), a.length));
+        if (only.isEmpty() || only.contains("brain")) brain();
+        if (only.isEmpty() || only.contains("gun")) gun();
+        if (only.isEmpty() || only.contains("shot")) shot();
+        if (only.isEmpty() || only.contains("targets")) targets();
+        if (only.isEmpty() || only.contains("squads")) squads();
+        if (only.isEmpty() || only.contains("queue")) queue();
+        if (only.isEmpty() || only.contains("yield")) yieldTank();
+        if (only.isEmpty() || only.contains("cover")) cover();
+        if (only.isEmpty() || only.contains("pose")) pose();
+        if (only.isEmpty() || only.contains("budget")) budget();
+        if (only.isEmpty() || only.contains("sim")) sim();
+        if (only.isEmpty() || only.contains("contract")) contract();
+        System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
+        System.exit(fail == 0 ? 0 : 1);
+    }
+
+    // ---------------- brain ----------------
+
+    static SoldierSense sense() {
+        return new SoldierSense();
+    }
+
+    static void brain() {
+        Random rng = new Random(1);
+        // nothing in sight, a far point: walk; there: hold
+        SoldierBrain b = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense s = sense();
+        s.goal = true;
+        b.step(s, rng);
+        check(b.state == SoldierBrain.MOVE && b.pose == SoldierPose.WALK && b.go == SoldierBrain.GO_GOAL && !b.fire, "brain: walks to the squad point");
+        s.atGoal = true;
+        b.step(s, rng);
+        check(b.state == SoldierBrain.HOLD && b.pose == SoldierPose.HOLD && b.go == SoldierBrain.GO_NONE, "brain: holds at the point");
+
+        // a target: shoulder 24 ticks, then fire; never before the raise
+        b = new SoldierBrain(SoldierKind.RIFLE);
+        s = sense();
+        s.target = true;
+        s.targetDist = 30;
+        int first = -1;
+        for (int t = 0; t < 60; t++) {
+            b.step(s, rng);
+            check(b.pose == SoldierPose.AIM, "brain: aim pose while engaging (t=" + t + ")");
+            if (b.fire && first < 0) first = t;
+        }
+        check(first == SoldierKind.RAISE - 1, "brain: first round right after the 24-tick raise (got " + first + ")");
+
+        // friendly in the line of fire: no round
+        b = new SoldierBrain(SoldierKind.RIFLE);
+        s.friendlyInLine = true;
+        int shots = 0;
+        for (int t = 0; t < 100; t++) if (b.step(s, rng).fire) shots++;
+        check(shots == 0, "brain: holds fire with a friendly in the line");
+        s.friendlyInLine = false;
+
+        // empty magazine: reload pose for the reload time, no fire, then raise again
+        b = new SoldierBrain(SoldierKind.RIFLE);
+        int t = 0;
+        while (b.gun.rounds > 0 && t < 2000) { b.step(s, rng); t++; }
+        check(b.gun.reloading(), "brain: empty magazine starts a reload");
+        int reloadTicks = 0, fireDuring = 0;
+        while (b.gun.reloading() && reloadTicks < 1000) {
+            b.step(s, rng);
+            reloadTicks++;
+            if (b.fire) fireDuring++;
+            if (b.gun.reloading()) check(b.pose == SoldierPose.RELOAD, "brain: reload pose during reload");
+        }
+        check(reloadTicks == SoldierKind.RELOAD[SoldierKind.RIFLE] - 1 || reloadTicks == SoldierKind.RELOAD[SoldierKind.RIFLE], "brain: reload lasts the kind's 64 ticks (got " + reloadTicks + ")");
+        check(fireDuring == 0, "brain: no round while reloading");
+        check(b.gun.rounds == SoldierKind.MAGAZINE[SoldierKind.RIFLE], "brain: magazine full after the reload");
+        int again = -1;
+        for (int k = 0; k < 40; k++) if (b.step(s, rng).fire) { again = k; break; }
+        check(again >= SoldierKind.RAISE - 2, "brain: raises again before firing after a reload (fired at " + again + ")");
+
+        // a tank in the way beats everything
+        b = new SoldierBrain(SoldierKind.LMG);
+        s = sense();
+        s.target = true;
+        s.yieldTank = true;
+        b.step(s, rng);
+        check(b.state == SoldierBrain.YIELD && b.go == SoldierBrain.GO_ASIDE && !b.fire, "brain: steps aside for a tank first");
+
+        // hit in the open with cover near: run to cover, then fight
+        b = new SoldierBrain(SoldierKind.RIFLE);
+        s = sense();
+        s.target = true;
+        s.hurt = true;
+        s.coverNear = true;
+        b.step(s, rng);
+        check(b.state == SoldierBrain.COVER && b.go == SoldierBrain.GO_COVER, "brain: runs to cover when hit in the open");
+        s.inCover = true;
+        b.step(s, rng);
+        check(b.state == SoldierBrain.ENGAGE, "brain: fights from cover");
+        // no endless dodging: after a run, the rest timer keeps it fighting
+        s.inCover = false;
+        b.step(s, rng);
+        check(b.state == SoldierBrain.ENGAGE, "brain: no second cover run right after one");
+        // the shoulder SAM never runs off to cover
+        SoldierBrain v = new SoldierBrain(SoldierKind.VERBA);
+        s = sense();
+        s.target = true;
+        s.hurt = true;
+        s.coverNear = true;
+        v.step(s, rng);
+        check(v.state == SoldierBrain.ENGAGE, "brain: shoulder SAM keeps tracking under fire");
+
+        // MG suppression after the target ducks; the rifle stops
+        SoldierBrain mg = new SoldierBrain(SoldierKind.LMG), rf = new SoldierBrain(SoldierKind.RIFLE);
+        s = sense();
+        s.target = true;
+        for (int k = 0; k < 30; k++) { mg.step(s, rng); rf.step(s, rng); }
+        s.target = false;
+        int mgShots = 0, rfShots = 0, lastMg = -1;
+        for (int k = 0; k < 80; k++) {
+            if (mg.step(s, rng).fire) { mgShots++; lastMg = k; check(mg.suppress, "brain: MG rounds after losing sight are suppression"); }
+            if (rf.step(s, rng).fire) rfShots++;
+        }
+        check(mgShots > 0 && lastMg < SoldierBrain.SUPPRESS, "brain: MG suppresses for up to 30 ticks (" + mgShots + " rounds, last " + lastMg + ")");
+        check(rfShots == 0, "brain: rifleman does not fire blind");
+        check(rf.state != SoldierBrain.ENGAGE && rf.pose != SoldierPose.AIM, "brain: rifleman lowers after the search time");
+
+        // shoulder SAM: no launch without the seeker's hold; launch after 30 ticks of hold; then the long cooldown
+        v = new SoldierBrain(SoldierKind.VERBA);
+        s = sense();
+        s.target = true;
+        int launches = 0;
+        for (int k = 0; k < 200; k++) if (v.step(s, rng).fire) launches++;
+        check(launches == 0, "brain: shoulder SAM never launches without a seeker hold");
+        s.locked = true;
+        int at = -1;
+        for (int k = 0; k < 200; k++) if (v.step(s, rng).fire) { launches++; if (at < 0) at = k; }
+        check(launches == 1 && at == SoldierKind.VERBA_LOCK - 1, "brain: one launch after 30 ticks of hold (at " + at + ", " + launches + " launches)");
+        check(v.gun.reloading() && v.gun.reloadLeft > SoldierKind.RELOAD[SoldierKind.VERBA] - 200, "brain: launcher cooldown after a launch");
+        int during = 0;
+        while (v.gun.reloading()) if (v.step(s, rng).fire) during++;
+        check(during == 0, "brain: no second launch inside the cooldown");
+
+        // low magazine and nothing in sight: tops up
+        b = new SoldierBrain(SoldierKind.RIFLE);
+        b.gun.rounds = 5;
+        s = sense();
+        b.step(s, rng);
+        check(b.state == SoldierBrain.RELOAD, "brain: reloads a low magazine in a lull");
+    }
+
+    // ---------------- gun ----------------
+
+    static void gun() {
+        for (int kind = 0; kind < 3; kind++) {
+            Random rng = new Random(7 + kind);
+            SoldierGun g = new SoldierGun(kind);
+            List<Integer> fireTicks = new ArrayList<>();
+            for (int t = 0; t < 20 * 60; t++) {
+                g.tick(true);
+                if (g.ready()) { g.fire(rng); fireTicks.add(t); }
+            }
+            // rate inside a burst never above the kind's
+            int minGap = Integer.MAX_VALUE;
+            for (int i = 1; i < fireTicks.size(); i++) minGap = Math.min(minGap, fireTicks.get(i) - fireTicks.get(i - 1));
+            check(minGap >= SoldierKind.INTERVAL[kind], SoldierKind.ART[kind] + ": never faster than its rate (min gap " + minGap + ")");
+            // bursts: runs of INTERVAL gaps
+            List<Integer> bursts = new ArrayList<>();
+            int run = 1;
+            for (int i = 1; i < fireTicks.size(); i++) {
+                int gap = fireTicks.get(i) - fireTicks.get(i - 1);
+                if (gap == SoldierKind.INTERVAL[kind] && kind != SoldierKind.SNIPER) run++;
+                else { bursts.add(run); run = 1; }
+            }
+            int lo = Integer.MAX_VALUE, hi = 0;
+            for (int i = 0; i < bursts.size() - 1; i++) { lo = Math.min(lo, bursts.get(i)); hi = Math.max(hi, bursts.get(i)); }
+            if (kind == SoldierKind.SNIPER) check(hi == 1, "marksman: single shots");
+            else check(lo >= 1 && hi <= SoldierKind.BURST[kind][1] && hi >= SoldierKind.BURST[kind][0], SoldierKind.ART[kind] + ": bursts within " + Arrays.toString(SoldierKind.BURST[kind]) + " (" + lo + ".." + hi + ")");
+            double perMin = fireTicks.size();
+            System.out.printf("  %s: %d rounds/min sustained (with reloads)%n", SoldierKind.ART[kind], fireTicks.size());
+            check(perMin > 0, SoldierKind.ART[kind] + ": fires");
+        }
+        // MG holds longer bursts than the rifle; rifle and MG sustain more than the marksman
+        check(SoldierKind.BURST[SoldierKind.LMG][0] > SoldierKind.BURST[SoldierKind.RIFLE][1], "MG bursts longer than the rifle's (suppression)");
+        check(SoldierKind.MAGAZINE[SoldierKind.LMG] > SoldierKind.MAGAZINE[SoldierKind.RIFLE], "MG box bigger than the rifle magazine");
+        check(SoldierKind.DAMAGE[SoldierKind.SNIPER] > 2 * SoldierKind.DAMAGE[SoldierKind.RIFLE] && SoldierKind.RANGE[SoldierKind.SNIPER] > SoldierKind.RANGE[SoldierKind.LMG], "marksman: far, single, heavy");
+        // anchors: under the player's mounted MG round (4.0); the marksman does not one-shot a bare player (20)
+        check(SoldierKind.DAMAGE[SoldierKind.RIFLE] < 4.0f && SoldierKind.DAMAGE[SoldierKind.LMG] < 4.0f, "gunner rounds stay under the mounted MG's 4.0");
+        check(SoldierKind.DAMAGE[SoldierKind.SNIPER] < 20f / 2, "marksman needs three hits on a bare player");
+        // no raise, no fire
+        SoldierGun g = new SoldierGun(SoldierKind.RIFLE);
+        for (int t = 0; t < SoldierKind.RAISE - 1; t++) { g.tick(true); check(!g.ready(), "gun: not ready before the raise (" + t + ")"); }
+        g.tick(false);
+        check(g.raised == 0, "gun: dropping the aim resets the raise");
+        // verba: one missile, then the cooldown
+        g = new SoldierGun(SoldierKind.VERBA);
+        for (int t = 0; t < SoldierKind.RAISE; t++) g.tick(true);
+        check(g.ready(), "verba: ready after the raise");
+        g.fire(new Random(1));
+        check(g.reloading() && g.reloadLeft == SoldierKind.RELOAD[SoldierKind.VERBA] && g.rounds == 0, "verba: launch empties the tube, cooldown starts");
+        check(SoldierKind.RELOAD[SoldierKind.VERBA] >= 5 * 100, "verba: cooldown well over a player's MANPADS 100 ticks");
+        check(SoldierKind.RANGE[SoldierKind.VERBA] == 400, "verba: range = MANPADS lock range 400");
+    }
+
+    // ---------------- shot ----------------
+
+    static void shot() {
+        Random rng = new Random(3);
+        double[] o = {0, 1.5, 0}, t = {0, 1.5, 100};
+        for (int kind = 0; kind < 3; kind++) {
+            double sum = 0, sum2 = 0;
+            int n = 4000;
+            for (int i = 0; i < n; i++) {
+                double[] d = SoldierShot.scatter(o, t, SoldierShot.sigma(kind, false), rng);
+                double ang = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, d[2]))));
+                sum += ang;
+                sum2 += ang * ang;
+                check(Math.abs(Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) - 1) < 1e-9, "shot: unit direction");
+            }
+            double rms = Math.sqrt(sum2 / n), expect = SoldierKind.SIGMA_DEG[kind] * Math.sqrt(2);
+            check(Math.abs(rms - expect) < 0.08 * expect, SoldierKind.ART[kind] + ": scatter rms " + String.format("%.3f", rms) + " ~ sigma*sqrt2 " + String.format("%.3f", expect));
+            double walking = 0;
+            for (int i = 0; i < n; i++) {
+                double[] d = SoldierShot.scatter(o, t, SoldierShot.sigma(kind, true), rng);
+                double ang = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, d[2]))));
+                walking += ang * ang;
+            }
+            check(Math.sqrt(walking / n) > 1.8 * rms, SoldierKind.ART[kind] + ": walking doubles the scatter");
+        }
+        // hit chance on a player-sized box at 100: marksman >> rifle
+        double[] box = {-0.4, 0.6, 99.7, 0.4, 2.4, 100.3};
+        int hitR = 0, hitS = 0, n = 4000;
+        for (int i = 0; i < n; i++) {
+            if (SoldierShot.enter(o, SoldierShot.scatter(o, t, SoldierShot.sigma(SoldierKind.RIFLE, false), rng), box, 200) >= 0) hitR++;
+            if (SoldierShot.enter(o, SoldierShot.scatter(o, t, SoldierShot.sigma(SoldierKind.SNIPER, false), rng), box, 200) >= 0) hitS++;
+        }
+        double[] t40 = {0, 1.5, 40}, box40 = {-0.4, 0.6, 39.7, 0.4, 2.4, 40.3};
+        int hit40 = 0, hitM40 = 0;
+        for (int i = 0; i < n; i++) {
+            if (SoldierShot.enter(o, SoldierShot.scatter(o, t40, SoldierShot.sigma(SoldierKind.RIFLE, false), rng), box40, 200) >= 0) hit40++;
+            if (SoldierShot.enter(o, SoldierShot.scatter(o, t40, SoldierShot.sigma(SoldierKind.LMG, false), rng), box40, 200) >= 0) hitM40++;
+        }
+        System.out.printf("  hit chance on a standing player: at 40 rifle %.0f%%, MG %.0f%%; at 100 rifle %.0f%%, marksman %.0f%%%n",
+                100.0 * hit40 / n, 100.0 * hitM40 / n, 100.0 * hitR / n, 100.0 * hitS / n);
+        check(hitS > 0.8 * n && hitR < 0.2 * n, "shot: marksman accurate at 100, rifle not");
+        check(hit40 > 0.15 * n && hit40 < 0.7 * n && hitM40 < hit40, "shot: rifle at 40 hits a fair share, the MG less (area fire)");
+        // box entry geometry
+        check(Math.abs(SoldierShot.enter(o, new double[]{0, 0, 1}, box, 200) - 99.7) < 1e-9, "shot: enters the box at its near face");
+        check(SoldierShot.enter(o, new double[]{0, 0, 1}, box, 50) < 0, "shot: box beyond range is not hit");
+        check(SoldierShot.enter(o, new double[]{0, 0, -1}, box, 200) < 0, "shot: box behind is not hit");
+        // line of sight: what the round meets first
+        check(SoldierShot.judge(40, -1, false) == SoldierShot.BODY, "judge: open line hits the body");
+        check(SoldierShot.judge(40, 20, false) == SoldierShot.BLOCK, "judge: wall in front stops the round");
+        check(SoldierShot.judge(40, 20, true) == SoldierShot.HULL, "judge: a hull in front takes the round");
+        check(SoldierShot.judge(15, 20, false) == SoldierShot.BODY, "judge: body in front of the wall is hit");
+        check(SoldierShot.judge(-1, -1, false) == SoldierShot.MISS, "judge: nothing on the ray is a miss");
+    }
+
+    // ---------------- targets ----------------
+
+    static SoldierContact c(int type, long id, double dist) {
+        return new SoldierContact(type, id, dist, true, false);
+    }
+
+    static void targets() {
+        List<SoldierContact> l = new ArrayList<>(List.of(c(SoldierContact.AIR, 1, 200), c(SoldierContact.GROUND, 2, 30), c(SoldierContact.PERSON, 3, 60)));
+        check(SoldierTargets.pick(SoldierKind.VERBA, l, 0) == 0, "targets: shoulder SAM takes the aircraft");
+        check(SoldierTargets.pick(SoldierKind.RIFLE, l, 0) == 2, "targets: rifleman takes the person on foot before a nearer vehicle");
+        List<SoldierContact> air = List.of(c(SoldierContact.AIR, 1, 30));
+        for (int k = 0; k < 3; k++) check(SoldierTargets.pick(k, air, 0) < 0, SoldierKind.ART[k] + ": never shoots an aircraft");
+        List<SoldierContact> ground = List.of(c(SoldierContact.GROUND, 2, 30), c(SoldierContact.PERSON, 3, 30));
+        check(SoldierTargets.pick(SoldierKind.VERBA, ground, 0) < 0, "targets: shoulder SAM never shoots a person or a ground vehicle");
+        check(SoldierTargets.pick(SoldierKind.RIFLE, List.of(c(SoldierContact.GROUND, 2, 30)), 0) == 0, "targets: rifleman takes a vehicle with no person");
+        check(SoldierTargets.pick(SoldierKind.RIFLE, List.of(c(SoldierContact.GROUND, 2, 70)), 0) < 0, "targets: vehicle only inside 80% of the range");
+        check(SoldierTargets.pick(SoldierKind.RIFLE, List.of(new SoldierContact(SoldierContact.PERSON, 3, 30, true, true)), 0) < 0, "targets: never the campaign side / an exempt player");
+        check(SoldierTargets.pick(SoldierKind.RIFLE, List.of(new SoldierContact(SoldierContact.PERSON, 3, 30, false, false)), 0) < 0, "targets: no line of sight, no target");
+        check(SoldierTargets.pick(SoldierKind.RIFLE, List.of(c(SoldierContact.PERSON, 3, 80)), 0) < 0, "targets: rifle range 72");
+        check(SoldierTargets.pick(SoldierKind.SNIPER, List.of(c(SoldierContact.PERSON, 3, 130)), 0) == 0, "targets: marksman reaches 130");
+        check(SoldierTargets.pick(SoldierKind.VERBA, List.of(c(SoldierContact.AIR, 1, 390)), 0) == 0 && SoldierTargets.pick(SoldierKind.VERBA, List.of(c(SoldierContact.AIR, 1, 410)), 0) < 0, "targets: shoulder SAM 400");
+        // sticky: keep the current target unless a person comes in at under half its distance
+        List<SoldierContact> two = List.of(c(SoldierContact.PERSON, 3, 30), c(SoldierContact.PERSON, 4, 50));
+        check(SoldierTargets.pick(SoldierKind.RIFLE, two, 4) == 1, "targets: keeps its current target");
+        List<SoldierContact> close = List.of(c(SoldierContact.PERSON, 3, 20), c(SoldierContact.PERSON, 4, 50));
+        check(SoldierTargets.pick(SoldierKind.RIFLE, close, 4) == 0, "targets: switches to a person at under half the distance");
+        // VS vehicles take only small damage: rare chips of soft blocks
+        for (int k = 0; k < 3; k++) check(SoldierKind.VEHICLE_CHIP[k] > 0 && SoldierKind.VEHICLE_CHIP[k] <= 0.2, SoldierKind.ART[k] + ": chip chance small (" + SoldierKind.VEHICLE_CHIP[k] + ")");
+        check(SoldierKind.CHIP_HARDNESS <= 2.0f, "vehicle damage: only blocks up to planks hardness");
+        check(SoldierShot.judge(30, 10, true) == SoldierShot.HULL, "vehicle damage: a round on a hull never reaches the crew behind it");
+    }
+
+    // ---------------- squads, cap, queue ----------------
+
+    static int count(int[] k, int kind) {
+        int n = 0;
+        for (int x : k) if (x == kind) n++;
+        return n;
+    }
+
+    static void squads() {
+        for (int n = 1; n <= 9; n++) {
+            int[] k = SoldierSquads.compose(n, false);
+            check(k.length >= 4 && k.length <= 6, "squad of " + n + " clamped to 4..6 (" + k.length + ")");
+            check(count(k, SoldierKind.LMG) == 1, "squad: one MG");
+            check(count(k, SoldierKind.SNIPER) == (k.length >= 5 ? 1 : 0), "squad: a marksman from five");
+            check(count(k, SoldierKind.VERBA) == 0, "squad: no shoulder SAM with nobody flying");
+            check(count(SoldierSquads.compose(n, true), SoldierKind.VERBA) == 1, "squad: one shoulder SAM when someone flies");
+        }
+        check(SoldierSquads.size(6, 1) == 4 && SoldierSquads.size(6, 2) == 5 && SoldierSquads.size(6, 3) == 6 && SoldierSquads.size(4, 4) == 4 && SoldierSquads.size(9, 9) == 6,
+                "squad: size 4..6 and at most 3 + players");
+        check(SoldierSquads.size(6, 1) < 5, "squad: a lone player's squad alone cannot block a capture (5)");
+        check(SoldierSquads.room(0) == 24 && SoldierSquads.room(20) == 4 && SoldierSquads.room(24) == 0 && SoldierSquads.room(30) == 0, "cap: 24 a town");
+        check(SoldierSquads.canOrder(20) && !SoldierSquads.canOrder(21), "cap: director may order while a whole squad fits");
+        Set<String> spots = new HashSet<>();
+        for (int i = 0; i < 6; i++) { double[] o = SoldierSquads.offset(i, 6); spots.add(Math.round(o[0] * 10) + "," + Math.round(o[1] * 10)); }
+        check(spots.size() == 6, "squad: members' points all differ");
+    }
+
+    static void queue() {
+        // one mixed squad per director order (kind 0); split on our side
+        int[] k6 = SoldierRoster.squad(6, 3, 0, true);
+        check(k6.length == 6 && count(k6, SoldierKind.LMG) == 1 && count(k6, SoldierKind.SNIPER) == 1 && count(k6, SoldierKind.VERBA) == 1 && count(k6, SoldierKind.RIFLE) == 3,
+                "squad: 6 = 1 MG, 1 marksman, 1 shoulder SAM, 3 riflemen (" + Arrays.toString(k6) + ")");
+        check(SoldierRoster.squad(6, 1, 0, false).length == 4, "squad: a lone player gets four");
+        check(SoldierRoster.squad(6, 3, 21, false).length == 3, "squad: trimmed to the room under 24");
+        int[] k2 = SoldierRoster.squad(6, 3, 22, true);
+        check(k2.length == 2 && k2[0] == SoldierKind.LMG && k2[1] == SoldierKind.VERBA, "squad: two places left keep the MG and the shoulder SAM (" + Arrays.toString(k2) + ")");
+        check(SoldierRoster.squad(6, 3, 24, true).length == 0, "squad: a full town spawns nothing");
+        // spawn sectors: enemy-held next to the target first
+        boolean[][] touch = new boolean[5][5];
+        touch[0][1] = touch[1][0] = touch[0][2] = touch[2][0] = true;
+        int[] holder = {1, 1, -1, -1, 0};   // target 0 ours; 1 ours (touching); 2 foe (touching); 3 foe; 4 neutral
+        check(SoldierRoster.spawnOrder(0, touch, holder).equals(List.of(2, 3, 1, 0)), "spawn: foe touching, other foe, touching, target (" + SoldierRoster.spawnOrder(0, touch, holder) + ")");
+        check(SoldierRoster.spawnOrder(0, touch, new int[]{-2, -2, -2, -2, -2}).equals(List.of(1, 2, 0)), "spawn: unknown holders fall back to touching sectors, then the target");
+        // take: every fresh order off the head, stale dropped
+        ArrayDeque<CampaignSiegeInfantryOrder> q = new ArrayDeque<>();
+        q.add(new CampaignSiegeInfantryOrder(1, 0, 5, 0, 0, 0, 100));
+        q.add(new CampaignSiegeInfantryOrder(7, 0, 4, 2, 0, 0, 0));   // stale at clock 700
+        q.add(new CampaignSiegeInfantryOrder(2, 0, 6, 1, 0, 0, 690));
+        List<CampaignSiegeInfantryOrder> dropped = new ArrayList<>();
+        List<CampaignSiegeInfantryOrder> got = SoldierRoster.take(q, 700, SoldierRoster.ORDER_TTL, dropped);
+        check(got.size() == 2 && got.get(0).town == 1 && got.get(1).town == 2, "queue: fresh orders taken oldest first");
+        check(dropped.size() == 1 && dropped.get(0).town == 7, "queue: stale order dropped");
+        check(q.isEmpty(), "queue: taking empties the queue (taken = accepted)");
+        // cap holds over many orders
+        int alive = 0;
+        for (int i = 0; i < 20; i++) {
+            alive += SoldierRoster.squad(6, 4, alive, i % 2 == 0).length;
+            check(alive <= SoldierSquads.CAP, "cap: never more than 24 alive (" + alive + ")");
+        }
+        check(alive == SoldierSquads.CAP, "cap: fills up to 24");
+    }
+
+    // ---------------- yield, cover ----------------
+
+    static void yieldTank() {
+        // tank at origin driving +x at 0.2 blocks a tick
+        check(SoldierYield.inWay(10, 1, 0, 0, 0.2, 0), "yield: soldier in the lane ahead");
+        check(!SoldierYield.inWay(10, 6, 0, 0, 0.2, 0), "yield: soldier off the lane stays");
+        check(!SoldierYield.inWay(-10, 0, 0, 0, 0.2, 0), "yield: soldier behind stays");
+        check(SoldierYield.inWay(2, 2, 0, 0, 0, 0), "yield: soldier right by a standing tank moves");
+        check(!SoldierYield.inWay(10, 0, 0, 0, 0, 0), "yield: standing tank's lane is not reserved");
+        double[] a = SoldierYield.aside(10, 1, 0, 0, 0.2, 0);
+        check(!SoldierYield.inWay(a[0], a[1], 0, 0, 0.2, 0) && a[1] > 0, "yield: the step leaves the lane on the soldier's side");
+        double[] b = SoldierYield.aside(2, 0, 0, 0, 0, 0);
+        check(!SoldierYield.inWay(b[0], b[1], 0, 0, 0, 0), "yield: the step leaves a standing tank's reach");
+    }
+
+    /** A flat floor at y=0 (feet at y=1) with given solid cells. */
+    static SoldierGround grid(Set<String> walls) {
+        return new SoldierGround() {
+            public boolean solid(int x, int y, int z) { return y == 0 || walls.contains(x + "," + y + "," + z); }
+            public boolean standable(int x, int y, int z) { return y == 1 && !walls.contains(x + "," + y + "," + z) && !walls.contains(x + "," + (y + 1) + "," + z); }
+        };
+    }
+
+    static void cover() {
+        Set<String> walls = new HashSet<>();
+        for (int z = -2; z <= 2; z++) { walls.add("4," + 2 + "," + z); walls.add("4," + 1 + "," + z); }   // wall along x=4, 2 high
+        SoldierGround g = grid(walls);
+        // threat far east (+x)
+        check(SoldierCover.covered(g, 3, 1, 0, 40, 0), "cover: behind the wall from an eastern threat");
+        check(!SoldierCover.covered(g, 3, 1, 0, -40, 0), "cover: the wall does nothing against a western threat");
+        check(!SoldierCover.covered(g, 0, 1, 8, 40, 0), "cover: open ground is not cover");
+        int[] f = SoldierCover.find(g, 0, 1, 0, 40, 0, false, 0, 0);
+        check(f != null && f[0] == 3 && Math.abs(f[2]) <= 2, "cover: finds the cell behind the wall (" + Arrays.toString(f) + ")");
+        check(SoldierCover.find(grid(new HashSet<>()), 0, 1, 0, 40, 0, false, 0, 0) == null, "cover: none on an open plain");
+        // sandbags: a single block at chest height (feet + 1) counts
+        Set<String> bag = new HashSet<>(Set.of("6,2,5"));
+        check(SoldierCover.covered(grid(bag), 5, 1, 5, 40, 5), "cover: sandbag at chest height counts");
+    }
+
+    // ---------------- pose clock ----------------
+
+    static void pose() {
+        float[] f = SoldierPose.frame(SoldierPose.AIM, SoldierPose.HOLD, 10, 0, 0);
+        check(f[0] == SoldierPose.AIM && f[1] == 10, "pose: raising plays the aim clip from 0");
+        f = SoldierPose.frame(SoldierPose.AIM, SoldierPose.HOLD, 300, 0, 0);
+        check(f[0] == SoldierPose.AIM && f[1] >= 24 && f[1] <= 48, "pose: stays shouldered (24..48) while aiming");
+        f = SoldierPose.frame(SoldierPose.HOLD, SoldierPose.AIM, 5, 0, 0);
+        check(f[0] == SoldierPose.AIM && f[1] > 48 && f[1] < 72, "pose: leaving aim lowers on the aim clip");
+        f = SoldierPose.frame(SoldierPose.HOLD, SoldierPose.AIM, 30, 30, 0);
+        check(f[0] == SoldierPose.HOLD, "pose: then holds");
+        f = SoldierPose.frame(SoldierPose.RELOAD, SoldierPose.AIM, 4, 0, 0);
+        check(f[0] == SoldierPose.AIM && f[1] > 48, "pose: lowers fast before a reload");
+        f = SoldierPose.frame(SoldierPose.RELOAD, SoldierPose.AIM, 64, 0, 0);
+        check(f[0] == SoldierPose.RELOAD && Math.abs(f[1] - 64) < 1e-3, "pose: reload still ends with the server's 64 ticks");
+        f = SoldierPose.frame(SoldierPose.RELOAD, SoldierPose.HOLD, 200, 0, 0);
+        check(f[0] == SoldierPose.RELOAD && f[1] == 64, "pose: reload clip plays once");
+        float last = Float.NEGATIVE_INFINITY;
+        boolean mono = true;
+        for (float t = 0; t < 72; t += 0.5f) {
+            float[] g = SoldierPose.frame(SoldierPose.RELOAD, SoldierPose.AIM, t, 0, 0);
+            float key = g[0] == SoldierPose.AIM ? g[1] - 72 : g[1];
+            if (key < last - 1e-4) mono = false;
+            last = key;
+        }
+        check(mono, "pose: aim->reload never jumps back");
+        f = SoldierPose.frame(SoldierPose.WALK, SoldierPose.HOLD, 3, 0, SoldierPose.STRIDE * 1.5f);
+        check(f[0] == SoldierPose.WALK && Math.abs(f[1] - 12) < 1e-3, "pose: walk loop follows the feet");
+        f = SoldierPose.frame(SoldierPose.HOLD, SoldierPose.WALK, 3, 100, 0);
+        check(f[0] == SoldierPose.HOLD && Math.abs(f[1] - 4) < 1e-3, "pose: hold loops on 48 ticks");
+        // model ids exist for every kind and pose (VERBA has no reload clip: hold)
+        for (int k = 0; k < SoldierKind.COUNT; k++)
+            for (int p = 0; p < 4; p++) {
+                String id = SoldierKind.model(k, p);
+                check(Files.exists(root.resolve("src/main/resources/assets/radaraddon/sam_models/" + id + ".json"))
+                        && Files.exists(root.resolve("src/main/resources/assets/radaraddon/textures/sam/" + id + ".png")), "art present: " + id);
+            }
+        check(SoldierKind.model(SoldierKind.VERBA, SoldierPose.RELOAD).equals("soldier_verba_hold"), "pose: verba reload shows hold");
+    }
+
+    // ---------------- budget ----------------
+
+    static void budget() {
+        SoldierPathBudget.clear();
+        int ok = 0;
+        for (int i = 0; i < 10; i++) if (SoldierPathBudget.take(5)) ok++;
+        check(ok == SoldierPathBudget.PER_TICK, "budget: 4 path searches a tick (" + ok + ")");
+        check(SoldierPathBudget.take(6), "budget: next tick has a new budget");
+        check(SoldierPathBudget.repath(10) < SoldierPathBudget.repath(70) && SoldierPathBudget.repath(70) < SoldierPathBudget.repath(150), "budget: re-plans less often far from players");
+        check(SoldierPathBudget.look(10) < SoldierPathBudget.look(150), "budget: looks less often far from players");
+        check(SoldierPathBudget.asleep(200) && !SoldierPathBudget.asleep(100), "budget: asleep past 160");
+        // 24 soldiers all wanting a path every tick: worst case per tick stays 4
+        SoldierPathBudget.clear();
+        int worst = 0;
+        for (long t = 0; t < 100; t++) { int n = 0; for (int s = 0; s < 24; s++) if (SoldierPathBudget.take(t)) n++; worst = Math.max(worst, n); }
+        check(worst == 4, "budget: 24 soldiers never search more than 4 paths a tick");
+    }
+
+    // ---------------- director with infantry ----------------
+
+    static void sim() {
+        int[][] groups = {{1, 0}, {2, 1}, {4, 2}};
+        double[] skills = {0.6, 1.0, 1.6};
+        for (boolean capital : new boolean[]{false, true}) {
+            for (int[] gsk : groups) {
+                int n = gsk[0];
+                double skill = skills[gsk[1]];
+                int runs = 200, won60 = 0, maxFoot = 0, footOrders = 0;
+                double sumT = 0, maxGap = 0;
+                for (int i = 0; i < runs; i++) {
+                    SoldierSiegeSim s = new SoldierSiegeSim(n, skill, capital, 1000L * n + i + (capital ? 77 : 0));
+                    if (s.time >= 0 && s.time <= 3600) won60++;
+                    sumT += s.time < 0 ? 7200 : s.time;
+                    maxGap = Math.max(maxGap, s.maxGap);
+                    maxFoot = Math.max(maxFoot, s.maxFoot);
+                    footOrders += s.footOrders;
+                    check(s.maxFoot <= SoldierSquads.CAP, "sim: never more than 24 soldiers");
+                    check(s.maxGap <= 150, "sim: idle gap <= 150 s");
+                }
+                System.out.printf("  sim %s %dp skill %.1f: mean %.1f min, won<=60min %d/%d, max gap %.0f s, max soldiers %d, squads/run %.1f%n",
+                        capital ? "capital" : "town", n, skill, sumT / runs / 60, won60, runs, maxGap, maxFoot, footOrders / (double) runs);
+                if (!capital && n == 1 && skill < 1) check(won60 >= 0.9 * runs, "sim: weak single player still takes a town within 60 min >= 90% with infantry (" + won60 + ")");
+                if (n == 2 && skill == 1.0) {
+                    double mean = sumT / runs / 60;
+                    if (capital) check(mean >= 30 && mean <= 60, "sim: medium pair takes the capital in 30-60 min with infantry (" + mean + ")");
+                    else check(mean >= 15 && mean <= 35, "sim: medium pair takes a town in 15-35 min with infantry (" + mean + ")");
+                }
+                check(footOrders > 0, "sim: the director does order infantry once it exists");
+            }
+        }
+    }
+
+    // ---------------- source contracts ----------------
+
+    static String src(String rel) {
+        try { return Files.readString(root.resolve("src/main/java/com/yourname/radaraddon/" + rel), StandardCharsets.UTF_8); }
+        catch (Exception e) { return ""; }
+    }
+
+    static void contract() {
+        String soldier = src("campaign/soldier/SiegeSoldier.java");
+        check(soldier.contains("extends PathfinderMob"), "contract: soldier is its own PathfinderMob");
+        for (String bad : new String[]{"Raider", "AbstractIllager", "Pillager", "PatrollingMonster", "Monster", "Enemy", "AbstractVillager"})
+            check(!java.util.regex.Pattern.compile("\\b(extends|implements)\\s+[^{]*\\b" + bad + "\\b").matcher(soldier).find(), "contract: not a " + bad);
+        check(!soldier.contains("import net.minecraft.world.entity.raid") && !soldier.contains("import net.minecraft.world.entity.monster"), "contract: no raid / monster imports");
+        String goals = soldier.substring(Math.max(0, soldier.indexOf("registerGoals")));
+        goals = goals.substring(0, Math.max(0, goals.indexOf("\n    }")));
+        check(goals.contains("new SoldierBrainGoal(this)") && !goals.contains("targetSelector") && goals.split("addGoal", -1).length == 2, "contract: one goal, its own, no target selector");
+        check(soldier.matches("(?s).*boolean shouldBeSaved\\(\\)\\s*\\{\\s*return false;.*"), "contract: never saved to the chunk");
+        check(soldier.contains("removeWhenFarAway") && soldier.contains("checkDespawn"), "contract: vanilla despawn off");
+        String content = src("campaign/soldier/SoldierContent.java");
+        check(content.contains("\"siege_soldier\"") && content.contains("MobCategory.MISC") && content.contains("EntityAttributeCreationEvent"), "contract: new ID siege_soldier, MISC, attributes registered");
+        // top-level rule: no nested types in the soldier package (EventBus / tick / render types)
+        try (var files = Files.walk(root.resolve("src/main/java/com/yourname/radaraddon/campaign/soldier"))) {
+            for (Path p : (Iterable<Path>) files.filter(x -> x.toString().endsWith(".java"))::iterator) {
+                String s = Files.readString(p, StandardCharsets.UTF_8);
+                int types = 0;
+                var m = java.util.regex.Pattern.compile("(?m)^\\s*(public |private |protected )?(static )?(final )?(abstract )?(class|interface|enum|record) \\w+").matcher(s);
+                while (m.find()) types++;
+                check(types == 1, "contract: top-level only in " + p.getFileName() + " (" + types + " type declarations)");
+                check(!s.contains("new SoldierGround() {"), "contract: no anonymous ground in production " + p.getFileName());
+            }
+        } catch (Exception e) { check(false, "contract: walk soldier package " + e); }
+        String content2 = src("campaign/soldier/SoldierContent.java");
+        check(content2.contains("CampaignCitySiege.infantry = new SoldierSource()"), "contract: soldiers plug into the siege seam");
+        String source = src("campaign/soldier/SoldierSource.java");
+        check(source.contains("implements SiegeInfantrySource"), "contract: SoldierSource implements the siege's interface");
+        String inf = src("campaign/soldier/SiegeInfantry.java");
+        check(inf.contains("CampaignCitySiege.infantryOrders"), "contract: consumes the siege's infantry queue");
+        check(inf.contains("tally.enemy(sec,"), "contract: soldiers counted in the sector tally");
+        check(inf.contains("enabled = CampaignCitySiege.enabled(d);") && java.util.regex.Pattern.compile("if \\(!enabled\\) \\{[^}]*clearAll\\(\\);").matcher(inf).find(),
+                "contract: city_siege off clears soldiers");
+        check(inf.contains("CampaignCitySiege.besieged("), "contract: a soldier lives only while its town is besieged");
+        check(inf.contains("LevelEvent.Unload"), "contract: level unload forgets the register");
+        check(source.contains("SiegeInfantry.clear(town)"), "contract: the siege's end() clears the town");
+        String fire = src("campaign/soldier/SoldierFire.java");
+        check(fire.contains("AntiairmissiletansheEntity") && fire.contains("IrSeekerSpec.MANPADS") && fire.contains("IrSeekerFlight.cue"), "contract: shoulder SAM reuses the man-portable IR missile and seeker");
+        check(fire.contains("RcwsGuns.chipSoft") && fire.contains("VEHICLE_CHIP"), "contract: VS hulls only get soft chips");
+        check(!fire.contains("new ResourceLocation(\"radaraddon\", \"soldier"), "contract: no new sound ids");
+        String goal = src("campaign/soldier/SoldierBrainGoal.java");
+        check(goal.contains("SoldierPathBudget.take(") && goal.contains("SoldierPathBudget.asleep("), "contract: path budget and sleep used");
+        check(goal.contains("CampaignGepardGun.friendlyInLine") && goal.contains("soldierInLine"), "contract: holds fire over friendlies (soldiers and campaign hulls)");
+    }
+}

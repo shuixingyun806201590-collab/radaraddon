@@ -20,30 +20,38 @@
 2. **组装**（RIG-1）：搜索结构只取方块集，永不 `removeBlocksFromWorld` / `startMoving`；全部部件先捕获，再逐个移除；胶不进部件，整台的胶框（相对回转座）由回转座存档 `CraneRigGlue`，拆回时部件放完再按回转快照转好放回（`restBox`）；胶实体最后丢弃；切分出错时世界不动。自己填部件结构时，第一次 `addBlock` 之前先 `bounds = new AABB(BlockPos.ZERO)`（Create 构造器不初始化 `bounds`，它自己的搜索才设；`addBlock` 会扩它）。组装 / 拆回抛异常时回转座记 ERROR 全栈并报失败，不让方块实体 tick 把服务器带崩（根因照样要修）。
 3. **伺服与同步**（RIG-2）：服务端唯一权威；客户端跑同一伺服，不乘 Create 速度系数，只在新包时比较，偏差超过 max(12° / 0.25 格, 速度 × 0.3 s) 才取服务端值；关节表走回转座自己的更新包，只在命令、动中每 40 tick、停下、组装、拆回时发；客户端 120 tick 收不到包就停步。
 4. **拆回**（RIG-2）：整台刚体绕回转座轴转到最近 90°，吊钩也一样（不按铅垂放）；用 `snapPose` 同时写上一刻姿态，Create 搬人用的是它。
-5. **驱动**（RIG-3）：`CraneRigDrive.apply` 幂等，同一转速不再下令；转向与同轴机械轴承一致（朝负方向的回转座取反）；传动控制座不向回转座送轴。
+5. **驱动**（RIG-3）：`CraneRigDrive.apply` 幂等，同一转速不再下令；转动（回转、变幅）RIG-8 起按轴承的 1/8、最快 30°/s（用户 11-05 选定：原每 RPM 6°/s，手摇 32 RPM 就 180°/s），直线照活塞；转向与同轴机械轴承一致（朝负方向的回转座取反）；传动控制座不向回转座送轴。
 6. **堵转**（RIG-4）：堵转做在伺服里（`stallAt` 截断目的地），**不改目标**。与 TK-005 旧规则"挡住就把目标改成当前值"相反：那样会和幂等驱动打架，每 tick 一抖一弹。按局部轴面探前沿、多关节累积探，每 20 tick 从 stallAt 复查。
 7. **起吊**（RIG-5）：物理线程一侧（`CraneLoadRegistry` / `CraneLoadStep` / `VsCraneLoadInducer` / `VsDeckInducer`）只认"载具 id + 吊钩 UUID"，不许为扁平吊机改；主线程一侧 `CraneRigLift` 复刻 `CraneLiftOps`，只换数据来源。**改 LIFT 主线程逻辑时两边一起改。** 吊钩放绳的"为什么挡"是一个谓词（先落地判断，再几何），初探与复查都调它。RIG-7 起：吊钩的探测不再忽略自己吊着的船（不然吊钩扎进去）；变幅 / 伸缩只忽略**悬着的**被吊船，落地的仍挡（取代 RIG-5 §3"不忽略被吊载具"那句）。
 8. **面与红石**（RIG-6）：吊机总在顶面（`facing()` = UP）；只有底面是 Create 轴（一个方块实体一个网络），后 / 左 / 右只读贴面轴的转速，读法照 Create `getAxisModifier` 乘面系数（齿轮箱、离合器、反转齿轮箱）；服务端与渲染同一读法（`CraneBaseFaces`）。正面红石照 CBC 炮座：`neighborChanged` 只排 tick，方块 tick 比 `POWERED`，变了先写状态再 `requestAssembly`，方块实体同一 tick `toggle(null)`。
-9. **画面**（RIG-7）：部件的光照体积跟着部件的当前姿态走（`CranePartLighter`，压在 Create 上限一半内；Create 默认是 1×1×1 会发黑）；吊机自己画的根部、内节、钢索、吊索、滑轮钢索，法线都过 `ms.last().normal()`（`CraneRigDraw`），旧转台 / 散放伸缩臂的画法不动。
-10. 不加通道、不加包；新存档键只追加（`CraneRigParts`、`CraneRigAssembled`、`CraneRigJoints`（含 `Sa` / `Sd`）、`CraneRigLegs`、`CraneRigGlue`、部件行 `Up`、部件 `CraneRigOwner`）。
+9. **画面**（RIG-7）：部件的光照体积跟着部件的当前姿态走（`CranePartLighter`，压在 Create 上限一半内；Create 默认是 1×1×1 会发黑）；吊机自己画的根部、内节、钢索、吊索、滑轮钢索，法线都过 `ms.last().normal()`（`CraneRigDraw`），旧转台 / 散放伸缩臂的画法不动。根部和内节比原尺寸往里缩半像素（`INSET`，RIG-8）：原尺寸的弦杆面正好落在铰座 / 伸缩节模型的面上，同一部件里永远重合，一直闪。
+10. 不加通道、不加包；新存档键只追加（`CraneRigParts`、`CraneRigAssembled`、`CraneRigJoints`（含 `Sa` / `Sd`）、`CraneRigLegs`、`CraneRigGlue`、部件行 `Up`、部件行 `Back`（GAN-1 小车的后退限位 / GAN-2 近脚长）、部件 `CraneRigOwner`；部件种类只追加：`TROLLEY = 4`、`TRAVEL = 5`）。
+11. **爬绳**（RIG-9）：起升钢索和绷紧（弦 ≥ 长 − `CraneLiftOps.SLACK`）的吊索当梯子爬，移动客户端说了算：抓绳 / 松手 / 拉回在本地玩家 tick 首尾，**跟随在回转座摆好部件之后**（`CraneRopeClimb.posed`，与部件渲染同一帧端点）；钢索保持离吊钩的距离、吊索保持比例，人相对吊臂的方位随回转转、视角同转；服务端只在离绳近且没在快速下落时清摔落、清飞行计数。入口只有 `ContraptionClimb` 一行和回转座 tick 两行，不加 Mixin。
+12. **小车**（GAN-1，PL-015 龙门吊第一步）：小车座是唯一跟着子部件走的关节（主梁格当切面的"关节"）；限位是最大位移（不含起点格），压着父部件的每格都得还在父部件上、任何一格都不许走进父部件格（门腿、立柱——探测看不见本吊机自己的部件）；贴着父枢轴（塔身 / 门腿）放的小车座拒装；两个方向都探，堵住后反向走照探（`CraneRigProbeMath.probeDir`）；与伸缩共用 SLIDE 源，最快 `TROLLEY_MAX = 4` 格/秒只定义一处。
+13. **大车**（GAN-2，PL-015 龙门吊第二步）：龙门吊行走座与回转座共用 `CraneBaseBlockEntity` 类（另一个 BE 类型），按方块区分；`facing()` = 行进方向 T，组装 / 运动学 / 探测都经它；根关节 TRAVEL 只平移不转，限位 128，能走多远看行走座下一层前方连续同轴重轨减近脚长 F（存根行 `Back`），**重轨检查在 `probeStep` 里**（堵转复查也走）；拆回对 TRAVEL 根取 0（瞬间回原位，`disassemble` 开头置 0，BE 调用文本不动）；面表 `gantryFace`：后 = 大车（自己的轴）、左 = 小车 / 伸缩、右 = 起升、无变幅面；红石读正面以外五面（正面是门架的脚）；组装后扳手不转；传动控制座不送轴进行走座、回转通道正值 = 往前。
 
 ## 无效试法
 - 旧嵌套架构下逐级修补（LIFT-1～3、FIX-1～3）：问题出在结构本身，修一处冒一处。
 - 堵转时改目标（旧 TK-005 做法）：与 RIG-3 幂等驱动冲突。
 - 按运动方向四舍五入判前沿：变幅时方向斜，会看错格、探不到方块前角（RIG-4 审查 1）。
 - 把整台的胶喂给每个部件、让 Create 裁剪：`removeBlocksFromWorld` 把每个部件的胶缩到它自己的方块、丢掉 ≤1.01 的框，关节两边的胶拆回后就断了，第二次组装停在变幅铰座（11-04 实机）。
+- 吊机自己画的格子与方块模型同尺寸（臂根 8 px、内节 7 px）：面与模型重合，z-fighting 闪烁（RIG-8，11-05 实机截图）。
 - 实体渲染里把世界系法线原样 `normal(x, y, z)`：位姿栈含相机旋转，明暗随视角变，看起来发黑（RIG-7 审查 5）。
 - 部件不覆写 `makeLighter`，或用绕转心能装下任何朝向的立方体当光盒：长吊臂超 Create 光照体积上限后光盒不再移动（同僚机）。
 - 侧面直接读邻格 `getSpeed()`：离合器断开仍读满速、反转齿轮箱贴面不反向（RIG-6 审查 1）。
 - 四面都当 Create 真轴：并成一个网络，四根轴转速不同 Create 直接崩方块。
+- 爬绳跟随放在玩家 tick 开头：客户端先 tick 实体再 tick 方块实体，人用的是上一次摆位的端点，30°/s 时落后绳子 0.6 格（RIG-9 审查 1）。
+- 后退松手的阈值用抓绳距离 0.45：每 tick 拉回 0.3、原版梯子每 tick 只退 0.15，永远过不了线（RIG-9 审查 2）。
+- 地上抓绳"绳在胸口"用人轴与绳的最近点：绳一斜最近点就落在人轴顶或底，五五开抓不到；要用绳上离胸口最近的点（RIG-9 审查 3）。
 - 拆回按世界正下方放吊钩：墙装回转座转过后吊钩会落进臂里被打掉（RIG-2 审查 1）。
 
 ## 回归保护
-`tools/ai/test_crane_rig.py`、`test_crane_rig_layout.py`、`test_crane_rig_assembly.py`、`test_crane_rig_kinematics.py`、`test_crane_rig_drive.py`、`test_crane_rig_probe.py`、`test_crane_rig_lift.py`、`test_crane_base_faces.py`、`test_crane_rig_fixes.py`（各带变异清单）；旧 `test_crane_lift.py`、`test_kinetic_drive.py` 保证旧路径不变。
+`tools/ai/test_crane_rig.py`、`test_crane_rig_layout.py`、`test_crane_rig_assembly.py`、`test_crane_rig_kinematics.py`、`test_crane_rig_drive.py`、`test_crane_rig_probe.py`、`test_crane_rig_lift.py`、`test_crane_base_faces.py`、`test_crane_rig_fixes.py`、`test_crane_rope_climb.py`、`test_crane_trolley.py`、`test_crane_gantry.py`、`test_crane_tandem.py`（各带变异清单）；旧 `test_crane_lift.py`、`test_kinetic_drive.py` 保证旧路径不变。
 
 ## 排查
 日志里找 `[crane-rig]`（RIG-P）：`assemble` / `disassemble` / `joints` / `drive` / `stall` / `clear` / `rope` / `lift`；客户端日志看 `resync`、`render`。
 
 ## 复发记录
 - 2026-11-04 实机（构建 7868a6f90，RIG-6 正面红石）：`[crane-rig] assemble ... redstone on` 后崩服，`Contraption.addBlock:644` "this.bounds is null"，栈 `CranePartContraption.fillFromWorld:96` ← `CraneRigAssembler.assemble:108`。根因：`fillFromWorld` / `fillBox` 没先初始化 `bounds`（RIG-0/1 起就有，此前组装从没真正走到 `addBlock`）。修：两处先设 `bounds`；`toggle` 兜住异常记 ERROR。回归：`test_crane_rig.py`、`test_crane_rig_assembly.py` 新增 3 条，旧代码上 3 条失败。
+- 2026-11-05 实机（含 RIG-7）：吊臂头、伸缩节一带材质闪烁；变幅 / 回转一点转速就极快。修（RIG-8，64174ef57）：臂根 / 内节缩半像素；转动按 1/8、最快 30°/s。回归：`test_crane_rig_fixes`、`test_crane_rig_drive`（新增 2 个变异）。
 - 2026-11-04 实机：组装成功一次、拆回后再组装一直报"关节 4, 73, -1108 前面是空的"（变幅铰座），方块都在。根因：胶喂给每个部件，Create 拆回时按部件裁剪，跨关节的胶没了，搜索到铰座就停。修：胶由回转座保存、拆回后整框放回。回归：`test_crane_rig_assembly` 4 条、`test_crane_rig_kinematics`（胶框与方块同格 + 2 个变异），旧代码上失败。

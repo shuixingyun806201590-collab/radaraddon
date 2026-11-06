@@ -122,3 +122,4 @@
 ## 追加（11-05，NB-1 R13）
 - KG 挂架和弹舱（普通 110–870、燃烧 250–1000、集束 250–1000）：CCIP 已经能用。种类、出生点和开舱规则都由 GPT 接进了 `LaserPodRackScan` / `KgDrop.nextSpawn`；集束散布圈按挂架型号读取（`ClusterSubOps.halfSpreadForRack`，GPT 改的）。
 - 本轮补：六发弹舱换位的 20 tick 内（`KgDrop.cycling`），包里带 `CYCLING=16`，准星旁显示琥珀色 WAIT，因为这时按开火会被拒绝。bombsight 协议升到 4，见 [NB-1 R13](2026-11-02-norden-bombsight.md)。
+- R14（11-05）：集束子弹改为落地才炸后，准星从空中开舱点改到子弹落地散布中心，标签 CBU；协议 5。详见 [NB-1 R14](2026-11-02-norden-bombsight.md)。

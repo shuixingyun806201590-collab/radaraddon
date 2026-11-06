@@ -1,0 +1,72 @@
+package com.yourname.radaraddon.campaign;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * PL-016 S3: the town sieges' own save file {@code radaraddon_campaign_sieges} (no other save file changes). Per town slot
+ * {@code s<slot>}: the capture-sector seeds ({@code seeds}, SiegeSeeds.pack - cut over the town's disc, so later planner versions do
+ * not move them), the running siege ({@code siege}, SiegeCity.pack; absent when none) and whether the players have taken it
+ * ({@code taken}, for good). Per zone {@code main<zone>}: the zone's main town slot (user 11-06: one attackable town a zone;
+ * -1 / absent = not chosen yet). Keyed by CampaignCityData's town slot (4 before CITY-31, 24 after).
+ */
+public final class CampaignSiegeData extends SavedData {
+    static final int SCHEMA = 1;
+    final Map<Integer, int[]> seeds = new HashMap<>(), siege = new HashMap<>();
+    final java.util.Set<Integer> taken = new java.util.HashSet<>();
+    final int[] main = new int[CampaignCityData.ZONES];
+
+    public CampaignSiegeData() {
+        java.util.Arrays.fill(main, -1);
+    }
+
+    public static CampaignSiegeData get(ServerLevel l) {
+        return l.getDataStorage().computeIfAbsent(CampaignSiegeData::load, CampaignSiegeData::new, "radaraddon_campaign_sieges");
+    }
+
+    @Override public CompoundTag save(CompoundTag t) {
+        t.putInt("schema", SCHEMA);
+        for (int z = 0; z < main.length; z++) if (main[z] >= 0) t.putInt("main" + z, main[z]);
+        java.util.Set<Integer> slots = new java.util.TreeSet<>(seeds.keySet());
+        slots.addAll(siege.keySet());
+        slots.addAll(taken);
+        for (int s : slots) {
+            CompoundTag c = new CompoundTag();
+            int[] a = seeds.get(s);
+            if (a != null && a.length > 0) c.putIntArray("seeds", a);
+            int[] b = siege.get(s);
+            if (b != null) c.putIntArray("siege", b);
+            if (taken.contains(s)) c.putBoolean("taken", true);
+            t.put("s" + s, c);
+        }
+        return t;
+    }
+
+    static CampaignSiegeData load(CompoundTag t) {
+        CampaignSiegeData d = new CampaignSiegeData();
+        for (int z = 0; z < d.main.length; z++) if (t.contains("main" + z)) d.main[z] = t.getInt("main" + z);
+        for (String k : t.getAllKeys()) {
+            if (!k.startsWith("s") || k.equals("schema")) continue;
+            int s;
+            try { s = Integer.parseInt(k.substring(1)); } catch (NumberFormatException e) { continue; }
+            CompoundTag c = t.getCompound(k);
+            if (c.contains("seeds")) d.seeds.put(s, c.getIntArray("seeds"));
+            if (c.contains("siege")) d.siege.put(s, c.getIntArray("siege"));
+            if (c.getBoolean("taken")) d.taken.add(s);
+        }
+        return d;
+    }
+
+    /** A town slot given up (undone, sited anew): its siege is forgotten, and it stops being its zone's main town. */
+    void forget(int slot) {
+        seeds.remove(slot);
+        siege.remove(slot);
+        taken.remove(slot);
+        for (int z = 0; z < main.length; z++) if (main[z] == slot) main[z] = -1;
+        setDirty();
+    }
+}

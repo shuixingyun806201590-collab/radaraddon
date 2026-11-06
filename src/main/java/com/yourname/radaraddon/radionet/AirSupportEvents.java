@@ -18,9 +18,9 @@ import net.minecraftforge.fml.common.Mod;
 
 /**
  * 队友机的节拍、登录/下线/开停服与 OP 验证命令（PL-014 R6）。只调 {@link AirSupportOps}。顶层类。
- * {@code /radar_support summon <0-3> <iff>}：在自己脚下召唤（不收费，验证用）；{@code strike <iff> <x> <y> <z>}；{@code dismiss}；
- * {@code status}；{@code probe}（里程碑探针）；{@code selftest <0-3> <iff>}（自检：免费召唤 + 敌方靶机 + 敌对标记 + 自动呼叫，结束报 PASS/FAIL）。
- * 机型：0 jh17 对地、1 noxes-FOX2 制空、2 noxes-jdam 轰炸、3 rseji-AGM 直升机。
+ * {@code /radar_support summon <0-4> <iff>}：在自己脚下召唤（不收费，验证用）；{@code strike <iff> <x> <y> <z>}；{@code dismiss}；
+ * {@code status}；{@code probe}（里程碑探针）；{@code selftest <0-4> <iff>}（自检：免费召唤 + 敌方靶机 + 敌对标记 + 自动呼叫，结束报 PASS/FAIL）。
+ * 机型：0 jh17 对地、1 noxes-FOX2 制空、2 noxes-jdam 轰炸、3 rseji-AGM 直升机、4 jh17-cbu 集束轰炸（GA-8）。
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AirSupportEvents {

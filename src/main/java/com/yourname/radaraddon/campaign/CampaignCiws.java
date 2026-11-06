@@ -55,6 +55,20 @@ public final class CampaignCiws {
         }
         return best;
     }
+    /**
+     * PL-016 S8 shoulder SAM: nearest player aircraft (TAOV's class, or a hull flying above ground / sea) within range; same
+     * exclusions as pickShip (campaign units, TAOV AI, system hulls, exempt players' vehicles).
+     */
+    @Nullable public static CiwsVsTargeting.Aim pickAir(ServerLevel l,Vec3 muzzle,long keep,double range){
+        CampaignSavedData d=CampaignSavedData.get(l);
+        CiwsVsTargeting.Aim best=null;
+        for(VsShipCache.CachedShip s:VsShipCache.queryAround(l,muzzle,range+64,Double.NEGATIVE_INFINITY)){
+            CiwsVsTargeting.Aim a=aim(l,d,muzzle,s,range);if(a==null||!a.aircraft()&&!airborne(l,a.shipId()))continue;
+            if(a.shipId()==keep)return a;
+            if(best==null||a.dist()<best.dist())best=a;
+        }
+        return best;
+    }
     /** Hull bottom above ground/sea by more than CampaignIntel.AIR_CLEARANCE (unloaded ground counts as sea level). */
     public static boolean airborne(ServerLevel l,long id){
         Object raw=VS2ReflectionHelper.getLoadedShipById(l,id);AABB box=raw==null?null:VS2ReflectionHelper.getShipAABB(raw);

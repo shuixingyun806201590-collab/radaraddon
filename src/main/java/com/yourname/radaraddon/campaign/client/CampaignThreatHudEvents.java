@@ -15,6 +15,7 @@ public final class CampaignThreatHudEvents {
         e.registerAboveAll("campaign_threat", new CampaignThreatOverlay());
         e.registerAboveAll("campaign_front", (gui, g, partial, w, h) -> CampaignFrontHud.render(g, w, h));
         e.registerAboveAll("campaign_contest", (gui, g, partial, w, h) -> ContestHud.render(g, w, h));
+        e.registerAboveAll("campaign_siege", (gui, g, partial, w, h) -> SiegeHud.render(g, w, h));   // PL-016 S2: town siege sectors
         e.registerAboveAll("campaign_nuke", (gui, g, partial, w, h) -> NukeInterceptHud.render(g, w, h));   // CZ-1 nuke intercept, under the kill notice
         e.registerAboveAll("campaign_kill", (gui, g, partial, w, h) -> CampaignKillHud.render(g, w, h));
     }

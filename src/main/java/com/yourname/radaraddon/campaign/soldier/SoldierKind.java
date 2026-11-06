@@ -1,0 +1,69 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+/**
+ * PL-016 S8 (D7): the four campaign infantry kinds and their weapon numbers. Anchors (SOLDIER-1 card, section 3): the player's
+ * mounted MG on a remote weapon station does 4.0 a round (RcwsRoundService), the node CIWS does 5 a second to a person on foot
+ * (CampaignCiws.PERSON_DPS); a rifleman stays under the mounted MG per round, the marksman hits harder but slowly. Vanilla hurt
+ * immunity (10 ticks) also caps how much several soldiers can put into one player at once. The shoulder SAM fires this mod's own
+ * man-portable IR missile (ManpadsLauncherOps numbers: 400 lock range, 100 tick cooldown for a player; a soldier waits longer).
+ * Pure Java (no Minecraft), top-level.
+ */
+public final class SoldierKind {
+    public static final int RIFLE = 0, LMG = 1, SNIPER = 2, VERBA = 3, COUNT = 4;
+    /** Art model prefixes (sam_models/soldier_<name>_<pose>.json, delivered on art/soldier-20261106). */
+    public static final String[] ART = {"rifle", "lmg", "sniper", "verba"};
+    public static final String[] WORDS = {"步枪兵", "机枪手", "精确射手", "肩扛防空兵"};
+
+    /** Damage per round that hits (half-hearts x2: 20 = a bare player). VERBA: the missile's own warhead decides. */
+    public static final float[] DAMAGE = {3.0f, 2.5f, 9.0f, 0f};
+    /** Ticks between rounds inside a burst (rifle 600/min, MG 650/min, marksman one aimed shot per 1.6 s). */
+    public static final int[] INTERVAL = {2, 2, 32, 0};
+    /** Rounds per burst: [min, max]. The marksman fires single shots; the MG holds long bursts to pin. */
+    public static final int[][] BURST = {{3, 5}, {8, 15}, {1, 1}, {1, 1}};
+    /** Ticks between bursts: [min, max]. */
+    public static final int[][] PAUSE = {{20, 40}, {16, 30}, {0, 0}, {0, 0}};
+    /** Magazine (rounds); VERBA: one missile in the tube, the next after the cooldown (RELOAD). */
+    public static final int[] MAGAZINE = {30, 100, 10, 1};
+    /** Reload ticks: the art's reload clip is 64 ticks (3.2 s); the MG box takes the same clip. VERBA: launcher cooldown. */
+    public static final int[] RELOAD = {64, 64, 64, 600};
+    /** Engagement range in blocks. VERBA: the man-portable seeker's lock range. */
+    public static final double[] RANGE = {72, 96, 140, 400};
+    /** Aim scatter, one standard deviation in degrees, standing still. Walking doubles it. */
+    public static final double[] SIGMA_DEG = {1.6, 2.4, 0.15, 0};
+    /** Chance a round that strikes a VS vehicle's soft block (hardness <= 2) chips it: small damage only (D7). */
+    public static final double[] VEHICLE_CHIP = {0.08, 0.06, 0.20, 0};
+    /** Hardest block (destroy speed) a soldier's round can chip; harder armour is never damaged. */
+    public static final float CHIP_HARDNESS = 2.0f;
+    /** Ticks to shoulder the weapon before the first round (the aim clip's raise: 1.2 s). */
+    public static final int RAISE = 24;
+    /** Ticks the shoulder SAM tracks a target with its seeker before it may launch. */
+    public static final int VERBA_LOCK = 30;
+
+    private SoldierKind() {}
+
+    public static boolean valid(int kind) {
+        return kind >= 0 && kind < COUNT;
+    }
+
+    public static int clamp(int kind) {
+        return valid(kind) ? kind : RIFLE;
+    }
+
+    /** True for the shoulder SAM: it engages aircraft only, and only aircraft (D7). */
+    public static boolean antiAir(int kind) {
+        return kind == VERBA;
+    }
+
+    /** Art model id for a kind and pose (SoldierPose.HOLD / WALK / AIM / RELOAD). VERBA has no reload clip: hold instead. */
+    public static String model(int kind, int pose) {
+        int k = clamp(kind);
+        String p;
+        switch (pose) {
+            case SoldierPose.WALK: p = "walk"; break;
+            case SoldierPose.AIM: p = "aim"; break;
+            case SoldierPose.RELOAD: p = k == VERBA ? "hold" : "reload"; break;
+            default: p = "hold";
+        }
+        return "soldier_" + ART[k] + "_" + p;
+    }
+}

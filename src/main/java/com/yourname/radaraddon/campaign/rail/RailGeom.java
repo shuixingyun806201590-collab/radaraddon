@@ -19,6 +19,12 @@ public final class RailGeom {
         return (h & 1) == 1;
     }
 
+    /** RAIL-2: the heading (0..7) of a direction (dx, dz), each -1, 0 or 1 (not both 0). */
+    public static int heading(int dx, int dz) {
+        for (int h = 0; h < 8; h++) if (DX[h] == Integer.signum(dx) && DZ[h] == Integer.signum(dz)) return h;
+        throw new IllegalArgumentException("no heading " + dx + "," + dz);
+    }
+
     /** Create's TrackShape name (lower case, as in the block state) for a straight block along heading h. */
     public static String shape(int h) {
         h &= 7;
@@ -94,6 +100,17 @@ public final class RailGeom {
                 }
             }
         throw new IllegalArgumentException("no bend from " + hIn + " turning " + turn);
+    }
+
+    /**
+     * CITY-28: an S-curve (Create's own, TrackPlacement's parallel ends) from the straight block (ax, az) heading h (a compass
+     * heading) to the block {@code len} on and {@code off} across (to the right of h), heading h again: level, its two ends'
+     * faces joined by a Bezier with both axes along h. Create takes it from a player when len is at least twice off.
+     */
+    public static Bend shift(int ax, int az, int h, int len, int off) {
+        if (diagonal(h)) throw new IllegalArgumentException("an S-curve on a compass heading only, not " + h);
+        int dx = DX[h], dz = DZ[h], bx = ax + dx * len - dz * off, bz = az + dz * len + dx * off;
+        return new Bend(bx, bz, h, ax + 0.5 + dx * 0.5, az + 0.5 + dz * 0.5, bx + 0.5 - dx * 0.5, bz + 0.5 - dz * 0.5, dx, dz, -dx, -dz);
     }
 
     // ---- Create's Bezier (BezierConnection.resolve / determineHandles, VecHelper.bezier)

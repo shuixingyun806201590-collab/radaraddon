@@ -1,0 +1,13 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+/**
+ * PL-016 S8: the few block facts cover search needs. The runtime answers from loaded chunks only (an unloaded cell is "not
+ * solid, not standable"); offline tests answer from a small grid. Top-level (project rule).
+ */
+public interface SoldierGround {
+    /** A full-ish solid block that stops a round (walls, sandbags, crates). */
+    boolean solid(int x, int y, int z);
+
+    /** A soldier can stand with feet in this cell: firm floor below, feet and head cells free, no water or lava. */
+    boolean standable(int x, int y, int z);
+}

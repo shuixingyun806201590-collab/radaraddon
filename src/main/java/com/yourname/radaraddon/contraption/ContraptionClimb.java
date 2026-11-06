@@ -30,6 +30,9 @@ public final class ContraptionClimb {
         if (!(e instanceof Player p) || p.isSpectator() || p.getAbilities().flying || p.isPassenger()) {
             return false;
         }
+        if (com.yourname.radaraddon.crane.CraneRopeClimb.climbing(p)) {
+            return true; // RIG-9: a flat crane's rope held (client) / near (server); not in this cache - a grab counts at once
+        }
         Level level = e.level();
         int side = level.isClientSide() ? 1 : 0;
         long now = level.getGameTime();

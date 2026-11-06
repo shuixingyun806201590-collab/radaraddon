@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "forge:obj",
+  "model": "radaraddon:models/block/light_lance/radiator_module.obj",
+  "automatic_culling": false,
+  "flip_v": true,
+  "shade_quads": true,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "lance": "radaraddon:block/light_lance/light_lance_heat_hot",
+    "particle": "radaraddon:block/light_lance/light_lance_heat_hot"
+  }
+}

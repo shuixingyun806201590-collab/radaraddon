@@ -100,6 +100,8 @@ final class CityJoinChecks {
                 Integer nb = plan.street.get(CityPlan.cell(x + d[0], z + d[1]));
                 if (nb == null || Math.abs(nb - lev) < 2) continue;
                 if (plan.bridge.contains(e.getKey()) != plan.bridge.contains(CityPlan.cell(x + d[0], z + d[1]))) continue;   // a bridge's deck over a street under it
+                long hi = nb > lev ? CityPlan.cell(x + d[0], z + d[1]) : e.getKey(), lo = nb > lev ? e.getKey() : CityPlan.cell(x + d[0], z + d[1]);
+                if (plan.quayWall.contains(hi) && plan.lowerQuay.contains(lo)) continue;   // CITY-29: the wall between the quay's two levels (CityPortChecks)
                 m[4]++;
                 if (where.size() < 30) where.add("street step " + Math.abs(nb - lev) + " at " + x + "," + z + (System.getProperty("city.why") != null ? " " + lev + "/" + nb + " kind " + plan.streetKind.get(e.getKey()) + "/" + plan.streetKind.get(CityPlan.cell(x + d[0], z + d[1])) + (plan.quay.contains(e.getKey()) ? " quay" : "") + (plan.harbour.contains(e.getKey()) ? " harbour" : "") + (plan.bridge.contains(e.getKey()) ? " bridge" : "") + " d" + d[0] + d[1] : ""));
             }

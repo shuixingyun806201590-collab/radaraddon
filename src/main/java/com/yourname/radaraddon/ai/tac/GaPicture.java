@@ -35,6 +35,14 @@ public final class GaPicture {
 	/** Low-level high-drag bomb loadout (jh17-bomb / noxes-bomb, GA-6), and its bombs left this pass (GaPlanner.BOMB_STICK a pass). */
 	public boolean bomb;
 	public int bombs;
+	/**
+	 * GA-8 cluster stick (jh17-cbu, flown as the bomb loadout): bombs a pass (0 = GaPlanner.BOMB_STICK), m between them along the track
+	 * (0 = GaPlanner.STICK_STEP), and the canister's opening age in ticks (0 = a plain bomb: lands where BombBallistics says; above 0 the
+	 * canister flies that long on BombDrag.NORMAL, then its bomblets fall as ClusterBombletKinematics: GaPlanner.clusterImpact).
+	 */
+	public int stick;
+	public double stickStep;
+	public int burst;
 	/** Nuke loadout (jh17-nuke, GA-7), and its nukes left (one; 0 = let go: fly out and never come back). */
 	public boolean nuke;
 	public int nukes;

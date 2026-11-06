@@ -22,3 +22,7 @@
 - AGM36例生产内核最近接近 p90 369.601→0.497格；包含实体移动/空气阻力顺序。旧值只隔离固定点分支，不含MGS调度竞争；不是游戏命中率。
 - `--before` 必须失败。入口替身覆盖VS座椅、目标刷新、开火门、绑定/取消、友军与FakeLevel。共享机型10个原文件与基线逐字不变。
 - 真实VS碰撞、散布、专服异步飞行仍待验；逻辑弹药接管此弹后需重新测适配，不复用旧内核结论。
+
+## AIR-1（11-05）同坑没修全
+- `legalShip`/`legalPlayer`/`CampaignFront.roles` 仍用 `p.position()`：座椅玩家的载具对 jh17/直升机对空/舰船"出界"。改 `CampaignIntel.playerPos`。
+- 修坐标类 bug 先 grep 全部 `.position()`，逐个写改/不改理由（[AIR-1](../../docs/ai/tasks/2026-11-05-air1-seated-player-pos.md)）。

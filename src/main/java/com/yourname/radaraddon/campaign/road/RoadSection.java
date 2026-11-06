@@ -23,6 +23,9 @@ public final class RoadSection {
         if (from >= to) return true;
         int hw = p.halfWidth, sh = p.shoulders();
         boolean trees = !p.mut(RoadParams.MUT_NO_TREE), lift = !p.mut(RoadParams.MUT_FLOATING_PLANTS), bat = !p.mut(RoadParams.MUT_NARROW);
+        // RD-10 (user 11-05 "首都的技术和思想得运用在路和铁路上 比如说主动修改地形"): a road on fill gets the capital's banks, one block down
+        // for each column out, instead of a sheer wall at its shoulder; a retaining wall at the foot of a deep cut is railed on top
+        boolean banks = bat && !p.mut(RoadParams.MUT_FILL_WALLS), railed = !p.mut(RoadParams.MUT_BARE_RETAIN);
         // column -> {lateral, y, kind, sampleIndex, x, z}
         Map<Long, int[]> cols = cachedColumns(line, section, p);
         // RD-7 (user 11-03 screenshot: step slabs replaced by flowers, stray slabs on the grass, none where a bridge meets the road):
@@ -104,13 +107,20 @@ public final class RoadSection {
                     int kk = k2 - p.cutWiden;
                     boolean retain = !p.mut(RoadParams.MUT_PLAIN) && kk >= 1 && fr - y > p.retainDepth;
                     bank = kk <= 0 ? y : retain ? y + p.retainHeight + (kk == 1 ? 0 : p.bankRise(kk - 1)) : y + p.bankRise(kk);
+                    // RD-10: the wall rises one more, level with the first step behind it, and carries a railing (cleared above that)
+                    if (retain && kk == 1 && railed) bank = y + p.retainHeight + 2;
                     int cap = Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax));
                     if (retain && kk == 1) {
                         wall = true;
-                        for (int yy = y; yy < y + p.retainHeight && !keep; yy++) {
+                        for (int yy = y; yy < y + p.retainHeight + (railed ? 1 : 0) && !keep; yy++) {
                             int cls = ground.classify(x, yy, z);
                             if (cls == RoadGroundProbe.KEEP || cls == RoadGroundProbe.FLUID) keep = true;
                             else buf = add(buf, n++, x, yy, z, RoadKind.OP_RETAIN, lateral);
+                        }
+                        if (railed && !keep) {
+                            int cls = ground.classify(x, y + p.retainHeight + 1, z);
+                            if (cls == RoadGroundProbe.KEEP) keep = true;
+                            else buf = add(buf, n++, x, y + p.retainHeight + 1, z, RoadKind.OP_RAIL, lateral);
                         }
                     }
                     for (int yy = bank; yy <= cap && !keep; yy++) {
@@ -119,6 +129,34 @@ public final class RoadSection {
                         else if (cls != RoadGroundProbe.AIR && cls != RoadGroundProbe.FLUID) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
                     }
                     if (bank <= cap && cap == fr - 1) cleared = cap;
+                }
+                // RD-10: the embankment's bank: its face one block down for each column out from the shoulders' tops round it (the
+                // capital's envelope, CityEarthworks: the highest of the nearby samples' shoulders less the distance), filled up from
+                // the ground, topsoil on its face (fill where the face lies under water); never on another road's hard width
+                int face = banks && !elevated && !other ? bankFace(line, i, x, z, hw + sh, ground) : Integer.MIN_VALUE;
+                // where no bank reaches this column (a road along a cliff, a dip closed at its rim, water beside the road) the column
+                // outside the shoulder is a wall up to the road with a railing on it: the road on fill stands like a bridge, 9 wide
+                // between its railings (the shoulder inside is walled by the same test: CampaignRoads' column owners may differ)
+                if (!keep && !elevated && banks && !other && k2 == 1 && y - 1 - fr >= 3 && face == Integer.MIN_VALUE) {
+                    for (int yy = Math.max(ground.minY(), fr); yy <= y - 1 && !keep; yy++) {
+                        int cls = ground.classify(x, yy, z);
+                        if (cls == RoadGroundProbe.KEEP) keep = true;
+                        else buf = add(buf, n++, x, yy, z, RoadKind.OP_WALL, lateral);
+                    }
+                    if (!keep) {
+                        int cls = ground.classify(x, y, z);
+                        if (cls == RoadGroundProbe.KEEP) keep = true;
+                        else buf = add(buf, n++, x, y, z, RoadKind.OP_RAIL, lateral);
+                    }
+                    face = Integer.MIN_VALUE;
+                }
+                if (!keep && !elevated && banks && !other && fr <= face) {
+                    boolean wet = ground.classify(x, face + 1, z) == RoadGroundProbe.FLUID;
+                    for (int yy = Math.max(ground.minY(), fr); yy <= face && !keep; yy++) {
+                        int cls = ground.classify(x, yy, z);
+                        if (cls == RoadGroundProbe.KEEP) keep = true;
+                        else buf = add(buf, n++, x, yy, z, yy == face && !wet ? RoadKind.OP_TOPSOIL : RoadKind.OP_FILL, lateral);
+                    }
                 }
                 if (!keep && lift && cleared != Integer.MIN_VALUE) { cnt[0] = n; int[] b = plants(ground, x, cleared + 1, z, buf, cnt, lateral); if (b == null) keep = true; else { buf = b; n = cnt[0]; } }
                 // RD-3 round 9 (user: verge greening): cut ground gets its topsoil back and now and then a plant
@@ -230,7 +268,9 @@ public final class RoadSection {
                 }
                 if (fr <= y) {
                     int fillHeight = y - 1 - fr;
-                    int op = fillHeight >= 3 ? RoadKind.OP_WALL : RoadKind.OP_FILL;
+                    // RD-10: banked from outside unless the column out there is another road's (a junction: the wall as before)
+                    boolean walled = fillHeight >= 3 && (!banks || outerRoad(line, i, x, z, ground) || outerBank(line, i, x, z, hw + sh, ground) == Integer.MIN_VALUE);
+                    int op = walled ? RoadKind.OP_WALL : RoadKind.OP_FILL;
                     for (int yy = Math.max(ground.minY(), fr); yy <= y - 2; yy++) {
                         int cls = ground.classify(x, yy, z);
                         if (cls == RoadGroundProbe.KEEP) return false;
@@ -238,7 +278,7 @@ public final class RoadSection {
                     }
                     int cls = ground.classify(x, y - 1, z);
                     if (cls == RoadGroundProbe.KEEP) return false;
-                    buf = add(buf, n++, x, y - 1, z, fillHeight >= 3 ? RoadKind.OP_WALL : RoadKind.OP_SHOULDER, lateral);
+                    buf = add(buf, n++, x, y - 1, z, walled ? RoadKind.OP_WALL : RoadKind.OP_SHOULDER, lateral);
                 } else if (fr > y + 1) {
                     // cut bank beside the road: a drain at road level keeps the face tidy
                     int cls = ground.classify(x, y - 1, z);
@@ -273,6 +313,68 @@ public final class RoadSection {
         n = cnt[0];
         for (int k = 0; k < n; k++) out.op(buf[k * 5], buf[k * 5 + 1], buf[k * 5 + 2], buf[k * 5 + 3], buf[k * 5 + 4]);
         return true;
+    }
+
+    /**
+     * RD-10: the face of a road's bank at (x, z): the highest, over the ground samples near sample i, of their shoulder's top (y - 1)
+     * less how many columns (x, z) lies beyond their hard width - so where the road steps down a block between two samples the bank
+     * steps with it, never two at once. The same answer whichever section lays the column (it depends on the line only).
+     */
+    static int bankFace(RoadLine line, int i, int x, int z, int hard, RoadGroundProbe ground) {
+        int face = Integer.MIN_VALUE, w = hard + BANK_REACH;
+        for (int j = Math.max(0, i - w); j < Math.min(line.n, i + w + 1); j++) {
+            if (RoadKind.elevated(line.kind[j]) || !RoadKind.built(line.kind[j])) continue;
+            int k = (int) Math.round(Math.hypot(x - line.x[j], z - line.z[j])) - hard;
+            if (k >= 1 && line.y[j] - 1 - k > face && k <= bankMeets(line, j, side(line, j, x, z), ground, hard)) face = line.y[j] - 1 - k;
+        }
+        return face;
+    }
+
+    /** RD-10: which side of sample i's centreline (x, z) lies on: 0 along its left normal (-dz, dx), 1 the other. */
+    static int side(RoadLine line, int i, int x, int z) {
+        return (x - line.x[i]) * -line.dz[i] + (z - line.z[i]) * line.dx[i] >= 0 ? 0 : 1;
+    }
+
+    /** RD-10: a bank from sample j's shoulder on this side meets the ground within BANK_REACH columns. */
+    static boolean bankFits(RoadLine line, int j, int side, RoadGroundProbe ground, int hard) {
+        return bankMeets(line, j, side, ground, hard) >= 0;
+    }
+
+    /**
+     * RD-10: how many columns beyond its hard width a bank from sample j's shoulder on this side runs before it meets the ground (the
+     * ground's top at or over the bank's face, out along the normal), -1 when not within BANK_REACH: the bank is laid that far and no
+     * farther. Kept per line and sample (it depends on the line and the ground only).
+     */
+    static int bankMeets(RoadLine line, int j, int side, RoadGroundProbe ground, int hard) {
+        if (line.bankFit == null || line.bankFit.length != 2 * line.n) line.bankFit = new byte[2 * line.n];
+        byte c = line.bankFit[2 * j + side];
+        if (c != 0) return c - 2;
+        double sg = side == 0 ? 1 : -1, nx = -line.dz[j] * sg, nz = line.dx[j] * sg;
+        int meet = -1;
+        for (int k = 0; k <= BANK_REACH && meet < 0; k++) {
+            int px = (int) Math.round(line.x[j] + nx * (hard + k)), pz = (int) Math.round(line.z[j] + nz * (hard + k)), f = ground.floor(px, pz);
+            if (f - 1 >= line.y[j] - 1 - k) meet = k;
+            else if (ground.classify(px, f, pz) == RoadGroundProbe.FLUID) break;   // water first: the road is walled and railed there, as the capital's shores
+        }
+        line.bankFit[2 * j + side] = (byte) (meet + 2);
+        return meet;
+    }
+
+    /** RD-10: how far out a bank reaches (a fill is at most fillLimit high; a causeway's bank runs on into the water). */
+    public static final int BANK_REACH = 20;
+
+    /** RD-10: the bank's face at the column just outside (x, z), away from sample i's centreline (MIN_VALUE: no bank reaches it). */
+    private static int outerBank(RoadLine line, int i, int x, int z, int hard, RoadGroundProbe ground) {
+        double dx = x - line.x[i], dz = z - line.z[i], l = Math.hypot(dx, dz);
+        if (l < 0.5) return Integer.MIN_VALUE;
+        return bankFace(line, i, (int) Math.round(x + dx / l), (int) Math.round(z + dz / l), hard, ground);
+    }
+
+    /** RD-10: the column just outside (x, z), away from sample i's centreline, lies on another road's hard width. */
+    private static boolean outerRoad(RoadLine line, int i, int x, int z, RoadGroundProbe ground) {
+        double dx = x - line.x[i], dz = z - line.z[i], l = Math.hypot(dx, dz);
+        if (l < 0.5) return false;
+        return ground.otherHard((int) Math.round(x + dx / l), (int) Math.round(z + dz / l));
     }
 
     /**

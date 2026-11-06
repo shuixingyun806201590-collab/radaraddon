@@ -1,0 +1,57 @@
+package com.yourname.radaraddon.campaign.soldier.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import com.yourname.radaraddon.campaign.soldier.SiegeSoldier;
+import com.yourname.radaraddon.campaign.soldier.SoldierKind;
+import com.yourname.radaraddon.campaign.soldier.SoldierPose;
+import com.yourname.radaraddon.fleet.client.SamModels;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+
+/**
+ * PL-016 S8: draws a campaign soldier with GPT's delivered art (art/soldier-20261106, copied verbatim): one SamModels model per
+ * kind and pose (soldier_<kind>_<hold|walk|aim|reload>, the weapon baked in on its own track, so no held item is drawn on top),
+ * the clip tick from SoldierPose.frame (raise / shouldered / lower, reload once, hold and walk loops; walk follows the feet).
+ * The art faces -Z with its origin at the feet in blocks: one yaw turn (180 - body yaw), no flip, scale once (1). The models are
+ * parsed off the render thread the first time a kind is seen (a soldier is skipped for those frames). Vanilla death tilt and
+ * hurt tint. Client only (entity renderer, no Flywheel). Top-level class.
+ */
+public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
+    public SiegeSoldierRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        shadowRadius = 0.5f;
+    }
+
+    @Override
+    public ResourceLocation getTextureLocation(SiegeSoldier soldier) {
+        return SamModels.texture(SoldierKind.model(soldier.kind(), SoldierPose.HOLD));
+    }
+
+    @Override
+    public void render(SiegeSoldier soldier, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        int kind = soldier.kind();
+        boolean ready = true;
+        for (int p = SoldierPose.HOLD; p <= SoldierPose.RELOAD; p++) ready &= SamModels.ready(SoldierKind.model(kind, p));
+        if (ready) {
+            float since = soldier.tickCount - soldier.clientChanged() + partial;
+            float[] f = SoldierPose.frame(soldier.clientPose(), soldier.clientBefore(), since, soldier.tickCount + partial,
+                    soldier.walkAnimation.position(partial));
+            pose.pushPose();
+            float body = Mth.rotLerp(partial, soldier.yBodyRotO, soldier.yBodyRot);
+            pose.mulPose(Axis.YP.rotationDegrees(180f - body));
+            if (soldier.deathTime > 0) {
+                float d = Mth.sqrt((soldier.deathTime + partial - 1f) / 20f * 1.6f);
+                pose.mulPose(Axis.ZP.rotationDegrees(Math.min(1f, d) * 90f));
+            }
+            SamModels.raw(SoldierKind.model(kind, (int) f[0]), -1, new float[]{f[1]}, pose, buffers, light,
+                    LivingEntityRenderer.getOverlayCoords(soldier, 0f));
+            pose.popPose();
+        }
+        super.render(soldier, yaw, partial, pose, buffers, light);
+    }
+}

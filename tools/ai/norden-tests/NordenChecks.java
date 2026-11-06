@@ -491,6 +491,12 @@ public class NordenChecks {
      */
     static double[] landOnTerrain(Scenario sc, int releaseTick, com.yourname.radaraddon.firecontrol.norden.NordenGround gr, NordenImpact[] pred,
             boolean packet, int burstAge) {
+        return landOnTerrain(sc, releaseTick, gr, pred, packet, burstAge, 0, null);
+    }
+
+    /** CLU-1: hob > 0 = the canister carries a height of burst; burstOut (if given) gets {x, y, z, tick, vx, vy, vz, AGL the tick before}. */
+    static double[] landOnTerrain(Scenario sc, int releaseTick, com.yourname.radaraddon.firecontrol.norden.NordenGround gr, NordenImpact[] pred,
+            boolean packet, int burstAge, int hob, double[] burstOut) {
         Aircraft a = sc.plane();
         Bomb b = null;
         for (int t = 1; t < 4000; t++) {
@@ -514,8 +520,15 @@ public class NordenChecks {
                 b.pos = add(p, mv);
                 BombBallistics.step(s0, b.pos[1], b.k0);
                 b.delta = s0;
-                // ClusterbombtansheEntity.tick: after the move, ClusterSubOps.tickAirburst counts this tick and opens at burstAge
-                if (burstAge > 0 && b.tickCount == burstAge) return b.pos.clone();
+                // ClusterbombtansheEntity.tick: after the move, ClusterSubOps.tickAirburst counts this tick and opens at burstAge;
+                // since 11-05 the bomblets fall from there with the canister's velocity and go off on the ground
+                if (burstAge > 0 && fuzeOpens(b.tickCount, b.pos, gr, hob, burstAge)) {
+                    if (burstOut != null) {
+                        System.arraycopy(b.pos, 0, burstOut, 0, 3); burstOut[3] = b.tickCount; System.arraycopy(b.delta, 0, burstOut, 4, 3);
+                        burstOut[7] = p[1] - gr.at(p[0], p[2]);
+                    }
+                    return bombletLand(b.pos, b.delta, gr);
+                }
             }
             if (!packet && t == releaseTick) {
                 pred[0] = NordenBallistics.onGround(a.rackSpawn(), mul(a.pointVel(a.rackSpawn()), 1 / 20.0), a.down(), a.hang(), sc.drag.k0, gr,
@@ -524,15 +537,42 @@ public class NordenChecks {
             }
             if (b != null) levelEnd(b);
             if (packet && t == releaseTick - 1) { // between ticks: after this tick's END, before the next tick's entity loop
-                pred[0] = ccipPredict(a, sc.drag.k0, gr, burstAge);
+                pred[0] = ccipPredict(a, sc.drag.k0, gr, burstAge, hob);
                 b = spawn(a, sc.drag.k0, t + 1);
             }
         }
         return null;
     }
 
+    /** ClusterSubOps.scatter + advance as read (11-05): the middle bomblet of a burst, from the burst point to its ground contact. */
+    static double[] bombletLand(double[] p0, double[] v0, com.yourname.radaraddon.firecontrol.norden.NordenGround gr) {
+        double vx = v0[0], vy = v0[1], vz = v0[2], s = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        if (s * s > 64) { vx = vx / s * 8; vy = vy / s * 8; vz = vz / s * 8; } // openCanister: bound the parent velocity
+        vy = Math.min(-.1, vy);                                                 // scatter: Math.min(-.1, inherited.y)
+        double x = p0[0], y = p0[1] + 0.7, z = p0[2];                          // oy = centre.y + rng * 1.4: its mean
+        for (int age = 1; age <= 1200; age++) {
+            vy = Math.max(-4.0, vy - .05);                                      // advance
+            double lo = 0, hi = -1;
+            for (int k = 1; k <= 32; k++) {
+                double f = k / 32.0;
+                if (y + vy * f <= gr.at(x + vx * f, z + vz * f)) { hi = f; lo = (k - 1) / 32.0; break; }
+            }
+            if (hi > 0) {
+                for (int it = 0; it < 30; it++) { double m = (lo + hi) / 2; if (y + vy * m <= gr.at(x + vx * m, z + vz * m)) hi = m; else lo = m; }
+                return v(x + vx * hi, y + vy * hi, z + vz * hi);
+            }
+            x += vx; y += vy; z += vz;
+            vx *= .99; vz *= .99;
+        }
+        return null;
+    }
+
     /** What the CCIP service computes at the END of the tick before the packet release. --legacy: the WSO CCRP's vacuum pipper. */
     static NordenImpact ccipPredict(Aircraft a, double k0, com.yourname.radaraddon.firecontrol.norden.NordenGround gr, int burstAge) {
+        return ccipPredict(a, k0, gr, burstAge, 0);
+    }
+
+    static NordenImpact ccipPredict(Aircraft a, double k0, com.yourname.radaraddon.firecontrol.norden.NordenGround gr, int burstAge, int hob) {
         if (LEGACY) {
             // AirborneFcrHud.predictedImpact: centre of mass, its velocity, fall time sqrt(2h/20), no drag / rack push / no-clip.
             // Given the true ground height under the aircraft (more than the HUD knows).
@@ -540,8 +580,88 @@ public class NordenChecks {
             double alt = Math.max(8.0, a.pos[1] - gy), fallT = Math.sqrt(2.0 * alt / 20.0);
             return new NordenImpact(a.pos[0] + a.vel[0] * fallT, gy, a.pos[2] + a.vel[2] * fallT, fallT * 20, 0, 0, 0);
         }
-        return com.yourname.radaraddon.firecontrol.norden.NordenCcip.releaseNow(a.rackSpawn(), mul(a.pointVel(a.rackSpawn()), 1 / 20.0),
-                a.down(), a.hang(), k0, gr, 63, new boolean[1], burstAge);
+        NordenImpact can = com.yourname.radaraddon.firecontrol.norden.NordenCcip.releaseNow(a.rackSpawn(), mul(a.pointVel(a.rackSpawn()), 1 / 20.0),
+                a.down(), a.hang(), k0, gr, 63, new boolean[1], burstAge, hob);
+        lastCanister = can;
+        return com.yourname.radaraddon.firecontrol.norden.NordenCcip.effect(can, gr, 63, new boolean[1]);
+    }
+
+    static NordenImpact lastCanister;
+
+    /** ClusterSubOps.tickAirburst as read (CLU-1): timer 30 without a height; with one, armed at 20, open at AGL <= hob; no ground: timer. */
+    static boolean fuzeOpens(int tickCount, double[] pos, com.yourname.radaraddon.firecontrol.norden.NordenGround gr, int hob, int timer) {
+        if (hob <= 0) return tickCount >= timer;
+        if (tickCount < 20) return false;
+        double gy = gr.at(pos[0], pos[2]);
+        if (Double.isNaN(gy)) return tickCount >= 30;
+        return pos[1] - gy <= hob;
+    }
+
+    /** A bomblet thrown by the HOB opening at its pattern edge (ClusterSubOps.scatter, rx = +0.5: +eject along x), its landing. */
+    static double[] edgeBombletLand(double[] burst, double[] vel, double half, double eject, com.yourname.radaraddon.firecontrol.norden.NordenGround gr) {
+        return bombletLand(v(burst[0] + half, burst[1], burst[2]), v(vel[0] + eject, vel[1], vel[2]), gr);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------- H2: CLU-1 HOB
+    static void clusterHob() {
+        int[] hobs = {50, 100, 200, 400};
+        double half = 12 * Math.sqrt(16 / 6.0) / 2;      // bread 500 kg canister, 16 bomblets
+        double eject = 0.35;                              // as read from ClusterHobFuze.EJECT (the scatter's throw)
+        List<Double> agl = new ArrayList<>(), centre = new ArrayList<>(), spreadErr = new ArrayList<>();
+        for (String gname : new String[]{"flat", "hills"}) {
+            var gr = grounds().get(gname);
+            for (Scenario base : new Scenario[]{new Scenario("hob", 450, 45, 0, 0, BombDrag.NORMAL, 64), new Scenario("hob", 520, 90, -10, 3, BombDrag.NORMAL, 64),
+                    new Scenario("hob", 480, 140, 5, 0, BombDrag.NORMAL, 64)}) {
+                double prevSpread = -1;
+                for (int hob : hobs) {
+                    NordenImpact[] pred = new NordenImpact[1];
+                    double[] burst = new double[8];
+                    double[] hit = landOnTerrain(base, 7, gr, pred, true, 30, hob, burst);
+                    if (hit == null || pred[0] == null || lastCanister == null) { check(false, "H2 no landing " + gname + " hob " + hob + " " + base); continue; }
+                    // the fuze opens on the first tick the canister is at or below the set height over the ground under it
+                    double h = burst[1] - gr.at(burst[0], burst[2]);
+                    agl.add(hob - h);
+                    check(h <= hob + 1e-9 && burst[7] > hob,
+                            String.format(Locale.ROOT, "H2 %s burst %.2f above ground (%.2f the tick before) for hob %d %s", gname, h, burst[7], hob, base));
+                    check(lastCanister.burst && Math.abs(lastCanister.ticks - burst[3]) < 1e-9, "H2 predicted opening tick " + gname + " hob " + hob);
+                    double e = len(sub(v(pred[0].x, pred[0].y, pred[0].z), hit));
+                    centre.add(e);
+                    check(e <= 0.25, String.format(Locale.ROOT, "H2 %s hob %d: pipper vs true pattern centre %.3f %s", gname, hob, e, base));
+                    if (gname.equals("flat")) {
+                        double[] edge = edgeBombletLand(burst, new double[]{burst[4], burst[5], burst[6]}, half, eject, gr);
+                        double trueHalf = edge[0] - hit[0];
+                        double predHalf = half + com.yourname.radaraddon.munition.ClusterHobFuze.ejectReach(hob, pred[0].ticks - lastCanister.ticks);
+                        spreadErr.add(Math.abs(predHalf - trueHalf));
+                        check(Math.abs(predHalf - trueHalf) <= 0.5, String.format(Locale.ROOT, "H2 spread hob %d: predicted %.2f true %.2f", hob, predHalf, trueHalf));
+                        check(trueHalf > prevSpread + 0.5, String.format(Locale.ROOT, "H2 spread grows with hob: %d -> %.2f after %.2f", hob, trueHalf, prevSpread));
+                        check(trueHalf <= half + com.yourname.radaraddon.munition.ClusterHobFuze.maxEjectReach() + 1e-9, "H2 spread capped hob " + hob);
+                        prevSpread = trueHalf;
+                    }
+                }
+            }
+        }
+        // released below the set height: opens as soon as it is armed (20 ticks)
+        {
+            NordenImpact[] pred = new NordenImpact[1];
+            double[] burst = new double[8];
+            landOnTerrain(new Scenario("low", 120, 60, 0, 0, BombDrag.NORMAL, 64), 7, grounds().get("flat"), pred, true, 30, 400, burst);
+            check(burst[3] == 20 && lastCanister != null && lastCanister.ticks == 20, "H2 below the hob: opens at arming, tick " + burst[3]);
+        }
+        // no ground known: the fuze and the prediction fall back to the 30-tick timer
+        {
+            com.yourname.radaraddon.firecontrol.norden.NordenGround unknown = (x, z) -> Double.NaN;
+            var a = new Scenario("nan", 300, 60, 0, 0, BombDrag.NORMAL, 64).plane();
+            for (int t = 0; t < 7; t++) a.tick();
+            NordenImpact can = com.yourname.radaraddon.firecontrol.norden.NordenCcip.releaseNow(a.rackSpawn(), mul(a.pointVel(a.rackSpawn()), 1 / 20.0),
+                    a.down(), a.hang(), BombDrag.NORMAL.k0, unknown, 63, new boolean[1], 30, 100);
+            check(can != null && can.burst && can.ticks == 30, "H2 unknown ground: timer opening at 30, got " + (can == null ? "-" : can.ticks));
+            check(fuzeOpens(30, v(0, 500, 0), unknown, 100, 30) && !fuzeOpens(29, v(0, 500, 0), unknown, 100, 30), "H2 reference timer fallback");
+        }
+        // no height set (every canister but the sight's, old saves): the 30-tick timer, exactly as before
+        check(!fuzeOpens(29, v(0, 70, 0), grounds().get("flat"), 0, 30) && fuzeOpens(30, v(0, 900, 0), grounds().get("flat"), 0, 30), "H2 default timer");
+        stats("H2 HOB burst below the set height", agl, "blocks (first tick at or below it)");
+        stats("H2 HOB pipper vs pattern centre", centre, "blocks (gate 0.25)");
+        stats("H2 HOB predicted vs true half width", spreadErr, "blocks (gate 0.5)");
     }
 
     static java.util.Map<String, com.yourname.radaraddon.firecontrol.norden.NordenGround> grounds() {
@@ -585,20 +705,21 @@ public class NordenChecks {
             }
             stats("H CCIP " + g.getKey(), miss, "blocks (gate " + (blocky ? "1.0" : "0.25") + ")");
         }
-        // cluster canister (NORMAL drag, opens after 30 entity ticks): the CCIP marks the burst point in the air, in 3D
+        // cluster canister (NORMAL drag, opens after 30 entity ticks; bomblets fall from the burst with its velocity): the CCIP
+        // marks the middle bomblet's ground contact, the centre of the pattern
         List<Double> burst = new ArrayList<>();
         for (Scenario sc : terrainScenarios()) {
             sc.drag = BombDrag.NORMAL;
             for (var g : new String[]{"flat", "hills"}) {
                 NordenImpact[] pred = new NordenImpact[1];
                 double[] hit = landOnTerrain(sc, 7, grounds().get(g), pred, true, 30);
-                if (hit == null || pred[0] == null) { check(false, "H cluster no burst " + g + " " + sc); continue; }
+                if (hit == null || pred[0] == null) { check(false, "H cluster no landing " + g + " " + sc); continue; }
                 double e = len(sub(v(pred[0].x, pred[0].y, pred[0].z), hit));
                 burst.add(e);
-                check(e <= 0.25, String.format(Locale.ROOT, "H cluster burst %s: pipper vs true burst %.3f > 0.25 %s", g, e, sc));
+                check(e <= 0.25, String.format(Locale.ROOT, "H cluster %s: pipper vs true bomblet landing %.3f > 0.25 %s", g, e, sc));
             }
         }
-        stats("H CCIP cluster burst (3D)", burst, "blocks (gate 0.25)");
+        stats("H CCIP cluster bomblet centre (3D)", burst, "blocks (gate 0.25)");
     }
 
     static void terrainImpact() {
@@ -628,6 +749,7 @@ public class NordenChecks {
         clockUnits();
         terrainImpact();
         ccipRelease();
+        clusterHob();
         System.out.printf(Locale.ROOT, "%s %d/%d%n", fails == 0 ? "PASS" : "FAIL", checks - fails, checks);
         System.exit(fails == 0 ? 0 : 1);
     }

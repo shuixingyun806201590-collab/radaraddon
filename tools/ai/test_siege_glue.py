@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""PL-016 S3 glue contract (the Minecraft side cannot run offline; the rules are run by test_siege_rules.py):
+  - city_siege is a config switch, default 0, only 0/1, and 0 can be set (also for cities / ground_ai, which could not before);
+  - CampaignRuntime runs CampaignCitySiege.tick once a second right after CampaignFront.tick and clears it on unload;
+  - CampaignCityData saves and reads siegeSeeds / siege / taken as optional keys and forgets them when a town is given up;
+  - the snapshot carries "siege" and the campaign channel is 11;
+  - CampaignCitySiege reads terrain only in loaded chunks, uses CampaignIntel.playerPos, keeps its own aircraft group range,
+    does not touch the budget numbers, declares no nested types.
+Run: python tools/ai/test_siege_glue.py"""
+import pathlib, re, sys
+
+C = pathlib.Path(__file__).resolve().parents[2] / "src/main/java/com/yourname/radaraddon/campaign"
+FAILS = []
+
+
+def rd(name):
+    return (C / name).read_text(encoding="utf-8")
+
+
+def check(ok, what):
+    print(("PASS " if ok else "FAIL ") + what)
+    if not ok:
+        FAILS.append(what)
+
+
+cfg = rd("CampaignConfig.java")
+check('Map.entry("city_siege",0d)' in cfg, "config: city_siege defaults to 0")
+check('if(key.equals("city_siege"))return value==0||value==1;' in cfg, "config: city_siege is a 0/1 switch and 0 can be set")
+
+rt = rd("CampaignRuntime.java")
+i, j = rt.find("CampaignFront.tick(l,d);"), rt.find("CampaignCitySiege.tick(l,d);")
+check(i >= 0 and j > i and rt.rfind("if(d.clock%20!=0)return;", 0, i) >= 0, "runtime: siege tick once a second, after CampaignFront.tick")
+check("CampaignCitySiege.clear();" in rt[rt.find("public static void unload"):], "runtime: siege state cleared on level unload")
+
+sd = rd("CampaignSiegeData.java")
+check('"radaraddon_campaign_sieges"' in sd, "save: the sieges have their own save file (no city save file changes)")
+for key in ("seeds", "siege", "taken"):
+    check(('"' + key + '"') in sd, "save: per town slot key " + key)
+check('"main" + z' in sd and "Arrays.fill(main, -1)" in sd, "save: per zone main town, -1 when not chosen")
+def code(f):  # comments may name the siege (S4a's replan doc); only code must not
+    return re.sub(r"/\*.*?\*/|//[^\n]*", "", rd(f), flags=re.S).lower()
+check("siege" not in code("CampaignCityData.java") and "siege" not in code("CampaignCityBuild.java"), "save: CampaignCityData / CampaignCityBuild code untouched by S3 (city files stay the city session's)")
+
+check('VERSION="11"' in rd("CampaignNetwork.java"), "network: campaign channel 11")
+check('data.put("siege",siege)' in rd("CampaignIntel.java"), "snapshot: carries the siege view")
+
+cs = rd("CampaignCitySiege.java")
+body = cs[cs.find("public final class CampaignCitySiege"):]
+check(not re.search(r"\n\s+(static\s+|private\s+|public\s+|final\s+)*(class|record|enum|interface)\s+\w+", body), "siege: no nested types (project rule)")
+check("l.isLoaded(b)" in cs and cs.find("l.isLoaded(b)") < cs.find("l.getHeight(Heightmap"), "siege: terrain read only in loaded chunks")
+check("CampaignIntel.playerPos(" in cs and ".position()" not in cs, "siege: players placed by CampaignIntel.playerPos (TK-004)")
+code = re.sub(r"/\*.*?\*/|//[^\n]*", "", cs, flags=re.S)
+check(not re.search(r'live_limit|OVER_LIMIT|fighter_cap|bomber_cap', code), "siege: budget numbers untouched (code, not comments)")
+check("GROUP_BASE = 900000" in cs and "-(GROUP_BASE + slot)" in cs, "siege: its own aircraft group range")
+check("supplyAsync(" in cs and "CampaignCityBuild.pool()" in cs, "siege: the sector cut runs on the planner pool, not the server thread")
+check("tankOrders" in cs and "ORDER_TTL" in cs, "siege: tank orders queued for S5 and dropped when stale")
+check("SiegeGate.pickMain(" in cs and "sd.main[zone]" in cs, "siege: one main town a zone (user 11-06), chosen by SiegeGate.pickMain and saved")
+check("cd.state.length" in cs and "Math.floorMod(slot, ZONES)" in cs, "siege: keyed by town slot (CITY-31), zone = slot % ZONES")
+check("CampaignCityBuild.planOf(slot)" in cs and "CampaignCityBuild.replan(cd, slot)" in cs and "SiegeSeeds.fallback(" in cs and "PLAN_WAIT" in cs, "siege: seeds from the plan in memory, else a re-plan (S4a), else after a wait the plain cut (towns built by an older planner)")
+
+fr = rd("CampaignFront.java")
+check("static boolean free(ServerLevel l,CampaignSavedData d){return current(d)==null&&!CampaignCitySiege.anyActive(l,d);}" in fr, "one fight at a time: a stronghold opens only with no town siege running")
+check(fr.count("if(free(l,d))") == 2 and "if(current(d)==null)open(" not in fr and "if(current(d)==null)for(" not in fr, "one fight at a time: both places that open a queued stronghold check free()")
+check("busy = CampaignFront.current(d) != null || anotherSiege(" in cs, "one fight at a time: a siege does not start while a stronghold is contested")
+
+# ---- S2: HUD and Xaero overlay ----
+CL = C / "client"
+cc = (CL / "CampaignClient.java").read_text(encoding="utf-8")
+check("SiegeClient.onSnapshot(n);state=n;" in cc and cc.count("SiegeClient.clear();") == 2, "S2: snapshots feed SiegeClient; cleared on logout and on a cleared campaign")
+xo = (C.parent / "client/StrikeZoneXaeroOverlay.java").read_text(encoding="utf-8")
+check("SiegeXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv);" in xo, "S2: sectors drawn on the Xaero world map")
+check("SiegeXaeroLayer" not in (CL / "CampaignMapScreen.java").read_text(encoding="utf-8") and "SiegeXaeroLayer" not in (CL / "SiegeHud.java").read_text(encoding="utf-8"), "S2: sectors only on Xaero (not the mod's own map, not the HUD)")
+check('registerAboveAll("campaign_siege"' in (CL / "CampaignThreatHudEvents.java").read_text(encoding="utf-8"), "S2: the siege HUD is a registered overlay")
+for name in ("SiegeClient.java", "SiegeHud.java", "SiegeXaeroLayer.java"):
+    src = (CL / name).read_text(encoding="utf-8")
+    body2 = src[src.find("public final class"):]
+    check(not re.search(r"\n\s+(static\s+|private\s+|public\s+|final\s+)*(class|record|enum|interface)\s+\w+", body2), "S2: " + name + " declares no nested types")
+hud = (CL / "SiegeHud.java").read_text(encoding="utf-8")
+cols = set(re.findall(r"0x[0-9A-Fa-f]{8}", hud))
+check(cols <= {"0xFF62B6FF", "0xFFFF5A4A", "0xFFE9E4DC", "0xFF98A0AA", "0x9E0A0C0F", "0x80E9E4DC"}, "S2: the HUD uses only blue / red as state colours (user 11-06), plus text greys")
+check("hp" in cs and '"he"' in cs and "SHAPES_SENT.values()" in cs, "S2: snapshot carries the player's sector heads; outlines resent after a relog")
+
+print("ALL PASS" if not FAILS else str(len(FAILS)) + " FAILED")
+sys.exit(1 if FAILS else 0)

@@ -56,6 +56,7 @@ final class CityTerrainChecks {
         if (plan.station != null) b.addAll(plan.station.zone());
         if (plan.airport != null) b.addAll(plan.airport.zone());
         b.addAll(plan.airportBanks.keySet());                  // the airport's earthworks: its own gates (a street laid beside them later meets them with a wall)
+        b.addAll(plan.rail);                                   // CITY-28: the freight line's formation and its bridges over streets: CityFreightChecks
         for (int[] f : plan.flak) for (int x = f[1] - 8; x <= f[1] + 8; x++) for (int z = f[2] - 8; z <= f[2] + 8; z++) b.add(CityPlan.cell(x, z));
         return b;
     }
@@ -120,7 +121,7 @@ final class CityTerrainChecks {
                 if (w == Integer.MIN_VALUE) continue;
                 m[5]++;
                 boolean done = plan.embankment.contains(c) || plan.street.containsKey(c) || plan.airportBanks.containsKey(c);   // the airport's banks: its own lips and dams (TK-012)
-                if (!done) { m[6]++; if (where != null && m[6] <= 3) where.add("open shore at " + x + "," + z); }
+                if (!done) { m[6]++; if (where != null && m[6] <= 3) where.add("open shore at " + x + "," + z + (System.getProperty("city.why") != null ? " (port water " + plan.portWater.contains(c) + ", ground " + s.ground(x, z) + ", top " + t + ", water " + w + ", block " + plan.get(x, t, z) + "/" + plan.get(x, t + 1, z) + ", emb " + plan.embankment.contains(c) + ", quay " + plan.quay.contains(c) + ", breakwater " + plan.breakwater.contains(c) + ", moles " + plan.moles.contains(c) + ", water beside " + w + ")" : "")); }
                 if (t < w) { m[7]++; if (where != null && m[7] <= 3) where.add("shore under the water at " + x + "," + z + " (" + t + " < " + w + ")"); }
             }
         return m;

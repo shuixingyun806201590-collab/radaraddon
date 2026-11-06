@@ -792,6 +792,35 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   /** GAN-1 (PL-015 gantry crane): trolley block (龙门吊小车座) - a trolley joint of the flat crane, no block entity. */
+   public static final RegistryObject<Block> CRANE_TROLLEY = BLOCKS.register(
+      "crane_trolley", com.yourname.radaraddon.crane.rig.CraneTrolleyBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_TROLLEY_ITEM = ITEMS.register(
+      "crane_trolley", () -> new BlockItem((Block)CRANE_TROLLEY.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   /** GAN-2 (PL-015 gantry crane): gantry base (龙门吊行走座) - the crane base's block entity, its root travels along the rail. */
+   public static final RegistryObject<Block> CRANE_GANTRY_BASE = BLOCKS.register(
+      "crane_gantry_base", com.yourname.radaraddon.crane.rig.CraneGantryBaseBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_GANTRY_BASE_ITEM = ITEMS.register(
+      "crane_gantry_base", () -> new BlockItem((Block)CRANE_GANTRY_BASE.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity>> CRANE_GANTRY_BASE_BE = BLOCK_ENTITIES.register(
+      "crane_gantry_base",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity(RadarAddonMod.CRANE_GANTRY_BASE_BE.get(), pos, state),
+               new Block[]{(Block)CRANE_GANTRY_BASE.get()}
+            )
+            .build(null)
+   );
+   /** GAN-2: heavy rail (龙门吊重轨) - a gantry travels along a line of it. */
+   public static final RegistryObject<Block> CRANE_RAIL = BLOCKS.register(
+      "crane_rail", com.yourname.radaraddon.crane.rig.CraneRailBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_RAIL_ITEM = ITEMS.register(
+      "crane_rail", () -> new BlockItem((Block)CRANE_RAIL.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<MenuType<OrdinanceTankMenu>> ORDINANCE_TANK_MENU = MENUS.register(
       "ordinance_tank", () -> IForgeMenuType.create((windowId, inv, data) -> new OrdinanceTankMenu(windowId, inv, data.readBlockPos()))
    );
@@ -2118,12 +2147,14 @@ public class RadarAddonMod {
       IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
       com.yourname.radaraddon.fleet.FleetRegistry.register(bus);
       com.yourname.radaraddon.linecharge.LineChargeRegistry.register(bus);
+      com.yourname.radaraddon.cannon.lance.LanceRegistry.register(bus); // LANCE-1 CBC light lance (own channel radaraddon:light_lance)
       com.yourname.radaraddon.ai.ship.core.ShipCoreRegistry.register(bus); // SH-2 ship AI core block
       com.yourname.radaraddon.ai.ground.core.GroundCoreRegistry.register(bus); // GV-1 ground AI core block (PL-007)
       com.yourname.radaraddon.vehicle.ladder.BoardingLadderRegistry.register(bus);
       com.yourname.radaraddon.munitions.heavy.HeavyBombRegistry.register(bus);
       com.yourname.radaraddon.munitions.kg.KgBombRegistry.register(bus);
       com.yourname.radaraddon.antimissile.AmRegistry.register(bus);
+      com.yourname.radaraddon.beampd.BeamPdRegistry.register(bus);
       com.yourname.radaraddon.bombsight.NordenSightRegistry.register(bus); // NB-1 Norden bombsight
       ModParticles.PARTICLE_TYPES.register(bus);
       ModSounds.SOUND_EVENTS.register(bus);

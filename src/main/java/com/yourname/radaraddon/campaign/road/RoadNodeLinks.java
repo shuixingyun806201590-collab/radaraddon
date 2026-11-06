@@ -79,7 +79,11 @@ public final class RoadNodeLinks {
         exclusions.add(new double[]{v.x, v.z, clearance(p)});
         for (double[] o : obstacles) if (Math.hypot(o[0] - v.x, o[1] - v.z) < 160) exclusions.add(o);
         avoid = exclusions.toArray(new double[0][]);
+        // CITY-31: a town's own way in: every road to it is built right up to it (no apron), so they meet there with no branch round it
+        boolean gate = false;
+        if (!p.mut(RoadParams.MUT_NO_TOWN_GATE)) for (double[] o : obstacles) gate |= RoadNodeAccess.gate(o) && Math.hypot(o[0] - v.x, o[1] - v.z) <= 1;
         for (RoadEdge e : graph.edges) {
+            if (gate) break;
             if (!e.usable() || e.a == e.b || (e.a != v.id && e.b != v.id) || e.px.length < 2) continue;
             // Unequal contacts, 40..52 with the default params, prevent a formal ring even on perfectly flat terrain.
             int other = e.a == v.id ? e.b : e.a;

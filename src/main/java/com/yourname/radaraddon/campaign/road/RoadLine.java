@@ -14,6 +14,8 @@ public final class RoadLine {
     public int first = -1, last = -1;
     /** RD-3 round 9: per-sample tunnel cover cache (0 unknown, 1 no, 2 yes), filled by RoadSection.deep. */
     byte[] deep;
+    /** RD-10: per sample and side (2 i + side) where a bank from its shoulder meets the ground: 0 unknown, 1 not within reach, k + 2 at k. */
+    byte[] bankFit;
 
     public int sections(int per) {
         return (n + per - 1) / per;

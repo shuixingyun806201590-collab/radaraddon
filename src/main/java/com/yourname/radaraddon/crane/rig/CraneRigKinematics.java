@@ -10,9 +10,11 @@ import com.yourname.radaraddon.crane.CraneHoistMath;
  * is its entity anchor relative to the base (anchor = pivot centre - 0.5, RIG-0), so at rest it is the part's pivot cell.
  * Rotations are unit quaternions {w, x, y, z} (CraneRigMath), local → base frame about the part's pivot.
  * <ul>
- *   <li>root: turns by the slew about the base's facing normal, about its pivot (the seed cell, on the base's axis);</li>
+ *   <li>root: turns by the slew about the base's facing normal, about its pivot (the seed cell, on the base's axis);
+ *       GAN-2 travel root (a gantry base): not turned, moved along the base's facing by the travel;</li>
  *   <li>luff: R = R_parent · Rot(+axis, up · angle), about the hinge cell (its pin), which moves with the parent;</li>
  *   <li>slide: R = R_parent, moved by the extension along R_parent · (tip facing);</li>
+ *   <li>trolley (GAN-1): the same as a slide, along R_parent · (trolley facing), both ways;</li>
  *   <li>hoist: hangs plumb (base frame -y) from the guide sheave under the boom head (CraneHoistMath), by HANG0 + rope;
  *       turned by the slew when the base stands vertical (stays upright), not turned otherwise. Disassembly
  *       ({@link #restPose}): rigid with the rest of the crane instead.</li>
@@ -84,7 +86,8 @@ public final class CraneRigKinematics {
 				if (i == 0) {
 					q0 = q;
 				}
-				out[i] = new Pose(new double[] {r.pivot[0], r.pivot[1], r.pivot[2]}, q);
+				double t = r.kind == CraneRigLayout.TRAVEL ? val : 0.0;
+				out[i] = new Pose(new double[] {r.pivot[0] + n[0] * t, r.pivot[1] + n[1] * t, r.pivot[2] + n[2] * t}, q);
 				continue;
 			}
 			Pose p = out[r.parent];
@@ -98,7 +101,7 @@ public final class CraneRigKinematics {
 					at = add(p.anchor, CraneRigMath.rotate(p.q, r.pivot[0] - pr.pivot[0], r.pivot[1] - pr.pivot[1],
 							r.pivot[2] - pr.pivot[2]));
 				}
-				case CraneRigLayout.SLIDE -> {
+				case CraneRigLayout.SLIDE, CraneRigLayout.TROLLEY -> {
 					int[] n = DIR[r.cut];
 					q = p.q;
 					at = add(p.anchor, CraneRigMath.rotate(p.q, r.pivot[0] - pr.pivot[0] + n[0] * val,
@@ -138,6 +141,10 @@ public final class CraneRigKinematics {
 		double[] v = new double[rows.length];
 		if (v.length > 0) {
 			v[0] = snapSlew(slew);
+			if (rows[0].kind == CraneRigLayout.TRAVEL) {
+				// GAN-2 (user 11-05: "瞬间回原位"): a gantry goes back where it was assembled
+				v[0] = 0.0;
+			}
 		}
 		Pose[] p = solve(baseFacing, rows, v, true);
 		for (int i = 0; i < p.length; i++) {

@@ -93,6 +93,15 @@ public final class GaPlanner {
 	static final double BOMB_AGL = 80, BOMB_GATE = 60, BOMB_LEVEL = 4, STICK_STEP = 10, BOOST_ADD = 45, BOMB_DROP = 3;
 	static final int BOMB_STICK = 6, BALLISTIC_TICKS = 600;
 	/**
+	 * GA-8 cluster stick (jh17-cbu, GaRoster.CBU): CBU_STICK 500 kg canisters a pass, CBU_STEP m apart (user 11-05: 8 x 500 kg in a line,
+	 * about 160 m: 7 x 20 m between pattern centres + one ~20 m bomblet square). GaPilot hands them in through GaPicture.stick/stickStep/burst.
+	 * The bomblet constants below are ClusterBombletKinematics' (GRAVITY, DAMP, VY_MIN, VY_START, BURST_DY, SPEED_CAP; test_ga_planner pins
+	 * them equal) so this pure core compiles without the munition package beyond BombBallistics / BombDrag.
+	 */
+	static final int CBU_STICK = 8;
+	static final double CBU_STEP = 20;
+	static final double BOMBLET_G = .05, BOMBLET_DAMP = .99, BOMBLET_VY_MIN = -4.0, BOMBLET_VY_START = -.1, BOMBLET_DY = 1.4, BOMBLET_CAP = 8.0;
+	/**
 	 * Nuke over-the-shoulder toss (GA-7): run in at NUKE_AGL at cruise + BOOST_ADD (no boom: GaPilot plays that for the bomb loadout only);
 	 * within NUKE_PULL m of the target (or with it abeam / behind inside NUKE_ABEAM) the loop starts in the run-in's vertical plane, the
 	 * command NUKE_LEAD ahead of the flight path; from NUKE_RELEASE_MIN the bomb goes when a low-drag one let go now lands back at the
@@ -293,7 +302,10 @@ public final class GaPlanner {
 			// none left ends the pass, but not on the tick it starts (a turn-in from the approach is planned before GaPilot loads the six)
 			if (p.bombs <= 0 && p.t > m.phaseSince || missed) endPass(p, m, nose, false);
 			else {
-				double[] imp = impact(p, BombDrag.HIGH.k0);
+				// GA-8: a cluster stick (p.burst > 0) lands where its bomblets do, n canisters step m apart; else the six high-drag bombs
+				int n = p.stick > 0 ? p.stick : BOMB_STICK;
+				double step = p.stickStep > 0 ? p.stickStep : STICK_STEP;
+				double[] imp = p.burst > 0 ? clusterImpact(p) : impact(p, BombDrag.HIGH.k0);
 				TacV aim = imp == null ? p.tpos : p.tpos.add(p.tvel.scale(imp[2] / 20.0));
 				// the whole low pass is flown at the boost ("低空通场时直接再加速"): a steady speed through the stick
 				TacV d = aim.sub(p.pos).flat().unit().add(new TacV(0, lowHold(p.agl, BOMB_AGL), 0)).unit();
@@ -303,7 +315,7 @@ public final class GaPlanner {
 				if (imp != null && vh.len() > 1 && p.agl < BOMB_AGL + BOMB_GATE && Math.abs(p.vel.y) < BOMB_LEVEL) {
 					vh = vh.unit();
 					double along = (imp[0] - aim.x) * vh.x + (imp[1] - aim.z) * vh.z;
-					double slot = (BOMB_STICK - p.bombs - (BOMB_STICK - 1) / 2.0) * STICK_STEP;
+					double slot = (n - p.bombs - (n - 1) / 2.0) * step;
 					double cross = Math.abs((imp[0] - aim.x) * vh.z - (imp[1] - aim.z) * vh.x);
 					// A lower bound alone releases every remaining bomb after a late/sideways entry.
 					double window = Math.max(2, p.vel.flat().len() / 20.0 + 1);
@@ -518,6 +530,51 @@ public final class GaPlanner {
 		TacV at = p.bombPos == null ? p.pos.add(new TacV(0, -BOMB_DROP, 0)) : p.bombPos;
 		TacV v = p.bombVel == null ? p.vel : p.bombVel;
 		return BombBallistics.impact(at.x, at.y, at.z, v.x / 20.0, v.y / 20.0, v.z / 20.0, p.tpos.y, k0, BALLISTIC_TICKS);
+	}
+
+	/**
+	 * GA-8: where the bomblets of a cluster canister let go now (BOMB_DROP m under us, our velocity) come down on the target's height:
+	 * {x, z, ticks}, or null. The canister flies p.burst ticks on BombDrag.NORMAL (BombAero; an AI drop has no rack fuse, so
+	 * ClusterSubOps.tickAirburst opens it on its p.burst-th tick), stopping where it hits the target's height first; then the middle bomblet
+	 * falls as NordenCcip.bombletCentre (speed capped, vy at most BOMBLET_VY_START, from BOMBLET_DY / 2 up, vy floored, vx / vz damped).
+	 */
+	static double[] clusterImpact(GaPicture p) {
+		TacV at = p.bombPos == null ? p.pos.add(new TacV(0, -BOMB_DROP, 0)) : p.bombPos;
+		TacV v0 = p.bombVel == null ? p.vel : p.bombVel;
+		double x = at.x, y = at.y, z = at.z, ty = p.tpos.y;
+		double[] v = {v0.x / 20.0, v0.y / 20.0, v0.z / 20.0};
+		for (int t = 0; t < p.burst; t++) {
+			double ny = y + v[1];
+			if (ny <= ty) {
+				double f = Math.abs(v[1]) > 1e-9 ? Math.max(0, Math.min(1, (ty - y) / v[1])) : 0;
+				return new double[]{x + v[0] * f, z + v[2] * f, t + f};
+			}
+			x += v[0];
+			y = ny;
+			z += v[2];
+			BombBallistics.step(v, y, BombDrag.NORMAL.k0);
+		}
+		double vx = v[0], vy = v[1], vz = v[2], s = Math.sqrt(vx * vx + vy * vy + vz * vz);
+		if (s > BOMBLET_CAP) {
+			vx *= BOMBLET_CAP / s;
+			vy *= BOMBLET_CAP / s;
+			vz *= BOMBLET_CAP / s;
+		}
+		vy = Math.min(BOMBLET_VY_START, vy);
+		y += BOMBLET_DY / 2;
+		for (int age = 1; age <= BALLISTIC_TICKS; age++) {
+			vy = Math.max(BOMBLET_VY_MIN, vy - BOMBLET_G);
+			if (y + vy <= ty) {
+				double f = Math.max(0, Math.min(1, (ty - y) / vy));
+				return new double[]{x + vx * f, z + vz * f, p.burst + age - 1 + f};
+			}
+			x += vx;
+			y += vy;
+			z += vz;
+			vx *= BOMBLET_DAMP;
+			vz *= BOMBLET_DAMP;
+		}
+		return null;
 	}
 
 	static double wrap(double a) {

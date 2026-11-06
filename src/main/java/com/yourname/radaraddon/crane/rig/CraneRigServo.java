@@ -23,15 +23,22 @@ public final class CraneRigServo {
 	/** Defaults (old turret / luff / boom / hoist, OrdinanceTelBlockEntity, OrdinanceTelNestControl, CraneHoistMath). */
 	public static final double ROOT_SPEED = 45.0, LUFF_SPEED = 15.0;
 	public static final double LUFF_UP = 80.0, LUFF_DOWN = 10.0, LUFF_HARD = 80.0;
-	public static final double ANGLE_SPEED_MIN = 1.0, ANGLE_SPEED_MAX = 180.0;
+	/** RIG-8: the floor lowered to 0.5 deg/s so a geared-down turn keeps its rate at 1 RPM (0.75 deg/s). */
+	public static final double ANGLE_SPEED_MIN = 0.5, ANGLE_SPEED_MAX = 180.0;
 	/**
 	 * Slowest linear joint (blocks/s): a piston at 1 RPM (RIG-3: speed follows the shaft down to 1 RPM; the old boom's
 	 * TelescopicBoomMath.MIN_SLEW of 0.25 stays for the old boom).
 	 */
 	public static final double LINEAR_SPEED_MIN = 20.0 / 512.0;
+	/** GAN-1 (user 11-05: "小车 4 格/秒"): fastest trolley, blocks/s. */
+	public static final double TROLLEY_MAX = 4.0;
+	/** GAN-2 (user 11-05: "大车 2 格/秒"): fastest gantry travel, blocks/s. */
+	public static final double TRAVEL_MAX = 2.0;
 
 	private final int[] kind;
 	private final int[] reach;
+	/** GAN-1: a trolley's travel back (its limits are [-back, reach]); 0 for every other kind. */
+	private final int[] back;
 	private final double[] value, prev, target, speed, min, max;
 	/**
 	 * RIG-4 stall: the joint may not go past {@code stallAt} in direction {@code stallDir} (NaN: not stalled). Lives in
@@ -42,9 +49,15 @@ public final class CraneRigServo {
 
 	/** Fresh servos at rest (value 0, target 0, default speed and limits); {@code reach} = a slide's sections. */
 	public CraneRigServo(int[] kinds, int[] reach) {
+		this(kinds, reach, new int[0]);
+	}
+
+	/** GAN-1: also {@code back} = a trolley's travel back (a trolley's reach is its travel ahead, at least 0). */
+	public CraneRigServo(int[] kinds, int[] reach, int[] back) {
 		int n = kinds.length;
 		this.kind = kinds.clone();
 		this.reach = new int[n];
+		this.back = new int[n];
 		value = new double[n];
 		prev = new double[n];
 		target = new double[n];
@@ -55,7 +68,9 @@ public final class CraneRigServo {
 		stallDir = new int[n];
 		java.util.Arrays.fill(stallAt, Double.NaN);
 		for (int i = 0; i < n; i++) {
-			this.reach[i] = i < reach.length ? Math.max(1, reach[i]) : 1;
+			this.reach[i] = kinds[i] == CraneRigLayout.TROLLEY ? (i < reach.length ? Math.max(0, reach[i]) : 0)
+					: i < reach.length ? Math.max(1, reach[i]) : 1;
+			this.back[i] = kinds[i] == CraneRigLayout.TROLLEY && i < back.length ? Math.max(0, back[i]) : 0;
 			speed[i] = defaultSpeed(i);
 			double[] lim = defaultLimits(i);
 			min[i] = lim[0];
@@ -325,6 +340,7 @@ public final class CraneRigServo {
 			case CraneRigLayout.ROOT -> new double[] {Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY};
 			case CraneRigLayout.LUFF -> new double[] {-LUFF_DOWN, LUFF_UP};
 			case CraneRigLayout.HOIST -> new double[] {0.0, CraneHoistMath.DEFAULT_MAX};
+			case CraneRigLayout.TROLLEY -> new double[] {-back[i], reach[i]};
 			default -> new double[] {0.0, reach[i]};
 		};
 	}
@@ -334,6 +350,7 @@ public final class CraneRigServo {
 			case CraneRigLayout.ROOT -> new double[] {-3600.0, 3600.0};
 			case CraneRigLayout.LUFF -> new double[] {-LUFF_HARD, LUFF_HARD};
 			case CraneRigLayout.HOIST -> new double[] {0.0, CraneHoistMath.REACH};
+			case CraneRigLayout.TROLLEY -> new double[] {-back[i], reach[i]};
 			default -> new double[] {0.0, reach[i]};
 		};
 	}
@@ -343,6 +360,8 @@ public final class CraneRigServo {
 			return defaultSpeed(i);
 		}
 		return angular(kind[i]) ? clamp(s, ANGLE_SPEED_MIN, ANGLE_SPEED_MAX)
+				: kind[i] == CraneRigLayout.TROLLEY ? clamp(s, LINEAR_SPEED_MIN, TROLLEY_MAX)
+				: kind[i] == CraneRigLayout.TRAVEL ? clamp(s, LINEAR_SPEED_MIN, TRAVEL_MAX)
 				: clamp(s, LINEAR_SPEED_MIN, TelescopicBoomMath.MAX_SLEW);
 	}
 

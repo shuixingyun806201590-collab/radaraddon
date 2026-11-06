@@ -95,6 +95,35 @@ public final class CraneRigProbeMath {
 	 * A blocked joint is stalled and stays out of the accumulated values; the others go in, so two joints that only
 	 * collide together stall the second.
 	 */
+	/** GAN-1: a grow direction meaning "whichever way the joint moves" (a trolley). */
+	public static final int BOTH = 2;
+
+	/**
+	 * GAN-1: the direction joint i is probed in this step: {@code grow} as given (+1 / -1 / 0), or for {@link #BOTH} the
+	 * way it moves ({@code next - value}; 0 standing still); a stalled one the way it was stopped ({@code stallDir}, the
+	 * re-check) - unless it now moves the other way, which is probed like any move (review 3: a trolley stopped ahead
+	 * and driven back must not walk into what is behind it unprobed).
+	 */
+	public static int probeDir(int grow, boolean stalled, int stallDir, double value, double next) {
+		if (grow != BOTH) {
+			return grow;
+		}
+		int m = (int) Math.signum(next - value);
+		if (!stalled) {
+			return m;
+		}
+		return m != 0 && m != stallDir ? m : stallDir;
+	}
+
+	/**
+	 * GAN-2: may a gantry moving {@code dir} travel to {@code next} (blocks from where it was assembled) with {@code rails}
+	 * heavy rail cells in a row ahead of its base and a near foot {@code foot} cells long: the foot's front cell stays over
+	 * the rail. Back toward the base (dir &lt;= 0) always (review 6).
+	 */
+	public static boolean railAllows(int dir, double next, int rails, int foot) {
+		return dir <= 0 || next <= rails - foot + 1.0e-9;
+	}
+
 	public static boolean[] plan(double[] values, double[] nexts, int[] dirs, Blocker blocker) {
 		boolean[] stall = new boolean[values.length];
 		double[] acc = values.clone();

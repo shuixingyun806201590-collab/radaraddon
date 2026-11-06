@@ -536,7 +536,8 @@ console.log(JSON.stringify(out));
 
 SIM_DRIVER = r"""
 const out = {};
-for (const scene of Object.keys(GASIM.SCENES)) for (const inc of [false, true]) {
+// GA-8: the cluster-stick scenes (ga_cbu_*) are checked by test_ga_cbu.py
+for (const scene of Object.keys(GASIM.SCENES).filter(k => !GASIM.SCENES[k].cbu)) for (const inc of [false, true]) {
   const r = GASIM.run({ scene, incoming: inc, seconds: 200 });
   const modes = {};
   r.modes.forEach((m, i) => { const end = i + 1 < r.modes.length ? r.modes[i + 1].t : 200; modes[m.mode] = (modes[m.mode] || 0) + end - m.t; });
@@ -941,12 +942,14 @@ check(bool(_nk) and f"NUKE_AGL: {_nk.group(1)}, NUKE_PULL: {_nk.group(2)}, NUKE_
       "nuke toss numbers the same in GaPlanner and the viewer; release no sooner than past the vertical (over the shoulder)")
 # GA-6 low-level high-drag bomb wiring
 check('BOMB_BLUEPRINTS = Set.of("jh17-bomb", "noxes-bomb");' in ros and '"jh17-bomb", "noxes-bomb"' in ros.split("DEFAULT_BLUEPRINTS = ")[1].split("\n")[0]
-      and "this.bomb = loadout == GaRoster.BOMB;" in gp, "jh17-bomb and noxes-bomb flown by default with the bomb loadout (by their live blueprint names)")
+      # GA-8: the cluster stick (jh17-cbu) is flown as the bomb loadout too
+      and "this.bomb = loadout == GaRoster.BOMB || loadout == GaRoster.CBU;" in gp, "jh17-bomb and noxes-bomb flown by default with the bomb loadout (by their live blueprint names)")
 check("new HighresistancebombtansheEntity(MianbaosModernwarfareModEntities.HIGHRESISTANCEBOMBTANSHE.get(), sl)" in gw
       and gw.count("RackVsLaunch.tagBombDrop(bomb, sl, brain, null);") == 3 and "center.add(right.scale(WING_OFF * side))" in gw and "WING_OFF = 3.0;" in gw
       and "TaovHeBlast.HIGHRES_POWER" in gw and "wing = -wing;" in gp and "GaWeapons.bomb(l, ship, nose, wing)" in gp
-      and "BOMB_ROUNDS = GaPlanner.BOMB_STICK" in gp and "bombsLeft = BOMB_ROUNDS;" in gp and "int bombsLeft = BOMB_ROUNDS," in gp
-      and "let bombLeft = BOMB_STICK," in VIEWER.read_text(encoding="utf-8") and "p.bombs = bomb ? bombsLeft : 0;" in gp,
+      and "BOMB_ROUNDS = GaPlanner.BOMB_STICK" in gp and "return cbu ? GaPlanner.CBU_STICK : BOMB_ROUNDS;" in gp
+      and gp.count("bombsLeft = stick();") == 2 and "int bombsLeft = BOMB_ROUNDS," in gp
+      and "let bombLeft = stick," in VIEWER.read_text(encoding="utf-8") and "stick = cbuOn ? GA.C.CBU_STICK : BOMB_STICK," in VIEWER.read_text(encoding="utf-8") and "p.bombs = bomb ? bombsLeft : 0;" in gp,
       "bombs: the virtual high-resistance bomb (its own blast, BombAero HIGH) from under alternate wings 3 m out with our velocity, six reloaded each pass")
 # User 10-30 ("ai机 不再因加力就播放了 现在音爆改成100m/s 才会音爆"): the boost plays no boom and no vapour from the server;
 # SonicBoomClient booms once if the jet really passes 100 m/s.

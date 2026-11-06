@@ -29,3 +29,4 @@ default-jh17-nuke.nbt
 default-T72.nbt
 default-IFV.nbt
 default-IFVW.nbt
+default-jh17-cbu.nbt

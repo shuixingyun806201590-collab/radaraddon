@@ -13,6 +13,11 @@
     "radaraddon:patriot_launcher_pac3_mse",
     "radaraddon:patriot_single_pac2",
     "radaraddon:patriot_single_pac3_mse",
-    "radaraddon:norden_bombsight"
+    "radaraddon:norden_bombsight",
+    "radaraddon:light_lance_receiver",
+    "radaraddon:light_lance_radiator",
+    "radaraddon:light_lance_guide",
+    "radaraddon:light_lance_muzzle",
+    "radaraddon:beam_pd"
   ]
 }

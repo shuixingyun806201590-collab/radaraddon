@@ -38,10 +38,9 @@ public class CraneBaseRenderer extends SafeBlockEntityRenderer<CraneBaseBlockEnt
 			return;
 		}
 		BlockState state = be.getBlockState();
-		Direction front = be.front();
 		VertexConsumer vc = buffer.getBuffer(RenderType.solid());
 		for (int k = CraneRigLayout.ROOT; k <= CraneRigLayout.HOIST; k++) {
-			Direction face = CraneBaseFaces.face(k, front);
+			Direction face = be.driveFace(k); // GAN-2: a gantry base's table (back / left / right)
 			if (face == null) {
 				continue;
 			}

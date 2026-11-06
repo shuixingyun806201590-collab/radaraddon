@@ -45,6 +45,29 @@ public final class CityIdentity {
         return table[province][CityFort.hash(seed, province, 900 + salt, 17) < 0.67 ? 0 : 1];
     }
 
+    /**
+     * CITY-30 (user 11-05 "按地形换城的风格"): the town's style by its ground, over its province's (the province keeps its name, its
+     * skyline's designs): a hill town (its ground spread over 18) grey stone and cream under dark blackstone, neck gables, basalt
+     * setts, elms; a town on the sea white plaster and yellow brick under red clay, bell gables, quartz trim, clinker, poplars; a
+     * river town red brick and white-trimmed brick under dark tiles, stepped gables, setts, limes; a plain town its province's.
+     * Each attribute most of the time (STYLE_ODDS), so two towns of one ground still differ.
+     */
+    public static final String[] STYLES = {"plain", "hill", "coast", "river"};
+    public static final String[] STYLES_ZH = {"平原", "山城：石砌、黑瓦、颈式山墙", "海滨：白灰黄砖、红瓦、钟形山墙", "河港：红砖、深色瓦、阶梯山墙"};
+    public static final int PLAIN = 0, HILL = 1, COAST = 2, RIVER = 3;
+    /** Per style (plain unused): the turned houses' two main palettes (CityAngled.PALETTES), the templates' wall (CityPlanner.WALLS,
+     *  3 stone brick), roof (ROOFS_T), quartz trim, gable, road, street trees. */
+    static final int[][] STYLE_PALETTES = {{}, {6, 4}, {3, 2}, {0, 1}};
+    static final int[] STYLE_WALL = {0, 3, 2, 0}, STYLE_ROOF = {0, 1, 3, 0}, STYLE_GABLE = {0, CityAngled.NECK, CityAngled.BELL, CityAngled.STEPPED}, STYLE_ROAD = {0, 2, 1, 0};
+    static final boolean[] STYLE_QUARTZ = {false, false, true, false};
+    static final int[][] STYLE_TREE = {{}, {IEP, SIERKERS}, {POPULIER, IEP}, {LINDE, POPULIER}};
+    static final double STYLE_ODDS = 0.85;
+
+    /** The style of a town's ground: the hills (a spread over 18) first, then a river, then the sea; else the plain. */
+    static int style(boolean river, boolean sea, int relief) {
+        return relief > 18 ? HILL : river ? RIVER : sea ? COAST : PLAIN;
+    }
+
     public static final String[] TYPES = {"port", "trade", "fortress", "market", "industry"};
     public static final String[] TYPES_ZH = {"港口城", "商贸城", "要塞城", "集镇", "工业城"};
     public static final int PORT = 0, TRADE = 1, FORTRESS = 2, MARKET = 3, INDUSTRY = 4;

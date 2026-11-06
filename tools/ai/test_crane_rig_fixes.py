@@ -261,6 +261,14 @@ check("box = box.minmax(other.getBoundingBox());" in body(RR, "public static AAB
       "3.5 the cull box reaches the other end")
 check(CCR.count("private static void drum(") == 1 and "n.toGlobalVector(" in body(CCR, "private static void drum("),
       "3.5 the turret's drum unchanged")
+# RIG-8 (user 11-05): no coplanar faces with the block models (z-fighting), turns geared down
+check("static final float INSET = 0.5F / 16.0F;" in RR and "TelescopicBoomRenderer.FOOT_CELL.clone();\n\t\tcell[2] -= INSET;" in body(RR, "private static void foot(")
+      and "c[2] -= INSET;" in body(RR, "private static void sleeves("), "RIG-8 foot and inner sections half a pixel inside the model faces")
+check("SLEEVE_HALF = 0.4375F" in rd("crane/TelescopicBoomMath.java") and "FOOT_CELL = {-1.0F, 0.0F, 0.5F, 0.0F}" in TBR,
+      "RIG-8 the turret / loose boom cell sizes unchanged")
+DRV = rd("crane/rig/CraneRigDrive.java")
+check("TURN_RATIO = 1.0 / 8.0, TURN_MAX = 30.0" in DRV and "Math.min(TURN_MAX, KineticDriveMath.degPerSecond(rpm, Float.MAX_VALUE) * TURN_RATIO)" in DRV
+      and "ANGLE_SPEED_MIN = 0.5" in rd("crane/rig/CraneRigServo.java"), "RIG-8 turns at 1/8 of a bearing, at most 30 deg/s")
 # invariants
 check(BE.count("sendData();") == 4, "sendData still 4")
 check("net.minecraft.client" not in CON + LIT + BE + PRB, "common classes carry no client classes")

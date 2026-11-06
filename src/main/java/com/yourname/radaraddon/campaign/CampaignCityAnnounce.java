@@ -23,7 +23,7 @@ import java.util.UUID;
 final class CampaignCityAnnounce {
     /** Beyond the town's radius a player still counts as in it (no title again when riding along the edge). */
     static final int LEAVE = 16;
-    /** The zone of the town each player is in, -1 outside every town. */
+    /** The place (CampaignCityData) of the town each player is in, -1 outside every town. */
     private static final Map<UUID, Integer> IN = new HashMap<>();
 
     private CampaignCityAnnounce() {}
@@ -35,7 +35,7 @@ final class CampaignCityAnnounce {
             int was = IN.getOrDefault(id, -1);
             if (was >= 0 && built(cd, was) && Math.hypot(pl.getX() - cd.x[was], pl.getZ() - cd.z[was]) <= cd.radius[was] + LEAVE) continue;   // still in it
             int at = -1;
-            for (int z = 0; z < CampaignCityData.ZONES && at < 0; z++)
+            for (int z = 0; z < CampaignCityData.SLOTS && at < 0; z++)
                 if (built(cd, z) && Math.hypot(pl.getX() - cd.x[z], pl.getZ() - cd.z[z]) <= cd.radius[z]) at = z;
             if (at < 0) { IN.remove(id); continue; }
             String[] who = CampaignCityBuild.who(cd, at);

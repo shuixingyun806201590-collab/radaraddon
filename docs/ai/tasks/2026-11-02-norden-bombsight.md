@@ -216,3 +216,51 @@
 - 游戏内看：
   - KG 单挂架和弹舱各投一次普通、燃烧、集束：普通和燃烧看炸点离十字线是否 ≤3 格；集束看开舱点是否在十字线上。
   - 只装一个六发弹舱时连投 4 发：应每 20 tick 投一发，投满 4 发不中断。
+
+## R14（11-05：GPT `fix/cluster-impact-napalm-fx` 合入后，子弹落地才炸）
+- 起因：GPT 的 `9cda7a5e` 把集束子弹改成服务端逻辑落体（`ClusterSubOps.advance`）。子弹从开舱点出发，带母弹速度，每 tick `vy = max(-4, vy-0.05)`，移动后水平 ×0.99，接触地面、船或水才引爆。R13 的十字线和 CCIP 准星还压在空中开舱点，跟实际炸点对不上了。
+- 改：
+  - 新增纯类 `munition/ClusterBombletKinematics`，子弹常数唯一来源；`ClusterSubOps` 改为引用它，值不变。
+  - `NordenCcip.effect` / `bombletCentre`：开舱后接着算中间那枚子弹（偏移取均值 +0.7 格）落地，得到散布中心。
+  - 瞄准器和 CCIP 都瞄这个散布中心，量化误差同样按它算。
+  - HUD 文字：瞄准器写"集束：十字线 = 子弹落地散布中心"；CCIP 标签改为 CBU，散布圈按 GPT 的 `halfSpreadForRack`。
+- 协议：bombsight 4→5。字段不变，`BURST` 的含义从"开舱点"改为"子弹落地散布中心"。
+- 测试：
+  - `test_norden_bombsight` 1260/1260。H 项集束改为对照逐 tick 子弹参考（照 `ClusterSubOps.advance` 原文另写一份，不调求解器），max 0.0001 格。
+  - 变异 22/22 KILLED，新增 3 条：瞄准开舱点（R13 旧行为）、子弹无水平阻尼、子弹从开舱点起算而非平均高度。
+  - GPT 回归：`test_cluster_sub_ops` 68 断言 PASS（只在它的源文件表里加了新常数类）、`test_napalm_fx`、`test_special_bombs`、`test_kg_bombs` 18/18、`test_kg_heavy_bombs` 14/14、`test_kg_bay_runtime` 1244 都通过。
+  - MC 侧只做 javac 解析；编译未跑；游戏未验。
+- 演示页已同步：集束现在显示子弹落地和散布中心。
+
+## CLU-1（11-05 用户："GPT做的集束炸弹 他没法调散落高度导致子炸弹散落范围有限"；"玩家能在投弹镜里面调就行"）
+- 原因：集束罐只认一条定时规则，投出后 30 个实体 tick 开舱（`ClusterSubOps.tickAirburst`），与离地高度无关。子弹散布是固定的正方形（`spreadFor(count)`），所以散落范围调不了。
+- 设计（纯规则 `munition/ClusterHobFuze`，游戏和求解器共用一份）：
+  - **档位**：瞄准器里按 **H** 循环，依次为定时（默认，原行为）、离地 50、100、200、400 格。HUD 左栏显示"集束开舱 离地 N 格 [H]"；当前挂架是集束时加显"散布半宽 约 N 格"。设置不存档，和连投设置一样。
+  - **开舱规则**：设了高度的集束罐在 20 tick 后解除保险，之后第一个离地不超过设定值的 tick 开舱。离地高度用世界高度图 MOTION_BLOCKING，只读已加载区块；读不到地面时回退为 30 tick 定时。没设高度（所有非瞄准器投放、旧存档）保持 30 tick 定时，行为不变。
+  - **散布随高度放大**：按高度开舱的罐，子弹沿各自偏移方向多出最多 0.35 格/tick 的外抛速度，中间那枚不抛。散布随下落时间增大，也就是随开舱高度增大。水平阻尼 0.99 把外抛距离封顶在 35 格，所以 500kg 罐的散布半宽最多约 45 格；子弹数不变，仍然落地才炸。
+  - **写到弹上**：瞄准器投弹时，`NordenHobStamp` 在本次投放的窗口里，给刚生成的集束罐写可选键 `cl_hob`（新键；没有这个键 = 定时）。只有瞄准器投的弹会带，CCIP、红石等其它投放路径都不写。
+  - **瞄准**：`NordenBallistics.onGround(..., burstAge, hob)` 按同一条规则求开舱点，再接 R14 的子弹散布中心，十字线压在那里；`NordenImpact.burst` 标记"是空中开舱"。散布半宽 = 基础半宽（`halfSpreadForRack`）+ `ClusterHobFuze.ejectReach`。
+- 协议：bombsight 5→6。命令新增 `HOB_NEXT=7`；`NordenSolutionPacket` 末尾加 hob、spread 两个字段。主通道未动；无新 ID 或 SavedData。实体持久数据只新增一个可选键 `cl_hob`。
+- GPT 文件改动（整合会话派给我的）：
+  - `ClusterSubOps`：开舱改调 `ClusterHobFuze.opens`；`scatter` 加外抛参数，随机数调用顺序不变；默认分支与原来逐字等价。
+  - 新增 `munitions/ClusterHobGround`，负责读高度图。
+  - `test_cluster_sub_ops`：源文件表加 `ClusterHobFuze`，补 `ClusterHobGround` 桩，新增 2 条断言（按高度开舱会外抛子弹、子弹数不变）。
+- 测试：
+  - `test_norden_bombsight` 当前树 PASS 1372/1372。
+  - 新增 H2 项（平地、丘陵 × 3 种投弹高度和速度 × 4 档 HOB）：
+    - 开舱发生在第一次不高于设定值的 tick，前一 tick 高于设定值；
+    - 预测开舱 tick 与实体一致；
+    - 准星对散布中心 max 0.0001 格；
+    - 预测散布半宽与边缘子弹实测相差 max 0.17 格；
+    - 散布随 HOB 单调增大且不超过上限；
+    - 低于设定高度投放时在第 20 tick 开舱；
+    - 读不到地形时回退为 30 tick 开舱；
+    - 不设高度时保持 30 tick 定时。
+  - 变异共 27/27 KILLED，新增 5 条：去掉保险延时、用绝对高度代替离地、读不到地形不回退、求解器忽略 HOB、外抛无阻尼。`--legacy` 仍 FAIL。
+  - `test_cluster_sub_ops` 70 断言 PASS（含旧代码对照）；napalm_fx、special_bombs、kg 18/18、kg heavy 14/14、kg bay 1244 都通过。
+  - MC 侧只做 javac 解析；编译未跑；游戏未验。
+- 游戏内看：
+  - 瞄准器选集束挂架，按 H 切到"离地 200"，HUD 应显示散布半宽。
+  - 在约 400 格高度投弹：集束罐应在离地约 200 格开舱，子弹落地范围明显大于定时开舱，十字线在散布中心附近。
+  - 切回"定时"投弹，应与原来一样。
+  - 用 CCIP 或红石投的集束不受影响。

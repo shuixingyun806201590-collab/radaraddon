@@ -219,9 +219,12 @@ public final class CampaignRoads {
             if (s.zone == zone && s.state == CampaignSite.CAPTURED && d.nodes.values().stream().noneMatch(n -> n.id == s.node && !n.disabled))
                 out.add(new RoadVertex(SITE_ID + s.id, (int) Math.floor(s.pos.x), (int) Math.floor(s.pos.z), RoadVertex.SITE));
         if (out.isEmpty()) return out;
-        // CITY-2: the zone's city, once sited (cities on)
+        // CITY-2: the zone's cities, once sited (cities on); CITY-31: up to PER_ZONE of them (places zone, zone + 4, ...), a city with its
+        // own way in a vertex at that way in (the roads are built up to it, CampaignCityData.own)
         CampaignCityData cities = CampaignCityData.get(l);
-        if (CampaignCities.enabled(d) && cities.vertex(zone)) out.add(new RoadVertex(CampaignCities.CITY_ID + zone, cities.x[zone], cities.z[zone], RoadVertex.CITY));
+        if (CampaignCities.enabled(d))
+            for (int s = zone; s < CampaignCityData.SLOTS; s += ZONES)
+                if (cities.vertex(s)) out.add(new RoadVertex(CampaignCities.CITY_ID + s, cities.own[s] ? cities.ex[s] : cities.x[s], cities.own[s] ? cities.ez[s] : cities.z[s], RoadVertex.CITY));
         CampaignRegion r = d.regions.get(zone);
         var spawn = l.getSharedSpawnPos();
         double best = Double.MAX_VALUE, gx = 0, gz = 0, cx = 0, cz = 0;
@@ -244,7 +247,13 @@ public final class CampaignRoads {
         // CITY-2: a sited city is a fixed footprint: its road stops at the city edge (the vertex apron grows to the disc), every
         // other road goes round it
         CampaignCityData cities = CampaignCityData.get(l);
-        if (CampaignCities.enabled(d) && cities.vertex(zone)) a.nodeObstacles.add(new double[]{cities.x[zone], cities.z[zone], cities.radius[zone] + 4});
+        if (CampaignCities.enabled(d))
+            for (int s = zone; s < CampaignCityData.SLOTS; s += ZONES) {
+                if (!cities.vertex(s)) continue;
+                a.nodeObstacles.add(new double[]{cities.x[s], cities.z[s], cities.radius[s] + 4});
+                // CITY-31: the gate at a city's own way in: no apron there, the road is built right up to it
+                if (cities.own[s]) a.nodeObstacles.add(new double[]{cities.ex[s], cities.ez[s], 0, com.yourname.radaraddon.campaign.road.RoadNodeAccess.GATE});
+            }
         for (var h : r.exclusions) a.circle(h.x, h.z, h.y);
         for (var ruin : d.ruins) a.circle(ruin.x, ruin.z, ruin.y);
         for (double[] o : OBSTACLES[zone]) {
@@ -429,7 +438,12 @@ public final class CampaignRoads {
     /** RD-3 round 9: what a road sign calls a vertex: node type and number, a captured site, or the zone's entrance. */
     static String label(ServerLevel l, int zone, int vertex) {
         if (zone < 0) return vertex == CampaignRoadTest.B_ID ? "测试城镇" : "测试起点";
-        if (vertex >= CampaignCities.CITY_ID) return (zone + 1) + " 区城镇";
+        if (vertex >= CampaignCities.CITY_ID) {                       // CITY-31: the town's name once it is known
+            int slot = vertex - CampaignCities.CITY_ID;
+            CampaignCityData cd = CampaignCityData.get(l);
+            String[] who = slot < CampaignCityData.SLOTS ? CampaignCityBuild.who(cd, slot) : null;
+            return who != null && !who[0].isEmpty() ? who[0] : (zone + 1) + " 区城镇";
+        }
         if (vertex >= SITE_ID) return "据点 #" + (vertex - SITE_ID);
         if (vertex >= GATE_ID) return (zone + 1) + " 区入口";
         CampaignNode n = CampaignSavedData.get(l).nodes.get(vertex);

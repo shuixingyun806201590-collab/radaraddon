@@ -62,6 +62,15 @@ public final class NordenBallistics {
      */
     public static NordenImpact onGround(double[] spawn, double[] platform, double[] down, double[] hang, double k0, NordenGround ground,
             double fallback, int phase, boolean[] estimated, int burstAge) {
+        return onGround(spawn, platform, down, hang, k0, ground, fallback, phase, estimated, burstAge, 0);
+    }
+
+    /**
+     * As above, with the canister's height of burst (CLU-1, ClusterHobFuze): hob > 0 opens it, once armed, on the first tick it is
+     * at most hob blocks above the ground under it (ground unknown: the timer, as the fuze does); hob 0 = the burstAge timer.
+     */
+    public static NordenImpact onGround(double[] spawn, double[] platform, double[] down, double[] hang, double k0, NordenGround ground,
+            double fallback, int phase, boolean[] estimated, int burstAge, int hob) {
         double[] v = new double[3];
         BombReleaseKinematics.releaseVelocity(platform, down, hang, v);
         boolean[] est = {false};
@@ -91,7 +100,9 @@ public final class NordenBallistics {
             z += v[2];
             BombBallistics.step(v, y, k0);
             if (BombReleaseKinematics.noclipGravityAt(age)) v[1] -= BombReleaseKinematics.NOCLIP_GRAVITY;
-            if (burstAge > 0 && age >= burstAge) hit = new NordenImpact(x, y, z, age, v[0], v[1], v[2]);
+            if (burstAge > 0 && (hob > 0 ? com.yourname.radaraddon.munition.ClusterHobFuze.opens(age, y, ground.at(x, z), hob) : age >= burstAge)) {
+                hit = new NordenImpact(x, y, z, age, v[0], v[1], v[2], true);
+            }
         }
         if (estimated != null && estimated.length > 0) estimated[0] = est[0];
         return hit;

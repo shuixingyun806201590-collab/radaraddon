@@ -9,6 +9,12 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
+import com.yourname.radaraddon.campaign.rail.RailBuild;
+import com.yourname.radaraddon.campaign.rail.RailGeom;
+import com.yourname.radaraddon.campaign.rail.RailParams;
+import com.yourname.radaraddon.campaign.rail.RailPlanner;
+import com.yourname.radaraddon.campaign.rail.RailTerrain;
+
 /**
  * CITY-1 (PL-009): lays a town on real ground, deterministic for a terrain, centre, entry direction and seed. The main street comes
  * in where the road arrives, crosses the central square and goes on out; side streets grow off it following the lie of the land
@@ -96,7 +102,7 @@ public final class CityPlanner {
     }
 
     /** CITY-10: wall bricks (red, dark clinker, yellow), roofs (deepslate, blackstone, red nether brick, clay), roads, squares. */
-    static final String[] WALLS = {"brick", "red_nether_brick", "end_stone_brick"}, ROOFS_T = {"deepslate_tile", "polished_blackstone_brick", "red_nether_brick", "brick"},
+    static final String[] WALLS = {"brick", "red_nether_brick", "end_stone_brick", "stone_brick"}, ROOFS_T = {"deepslate_tile", "polished_blackstone_brick", "red_nether_brick", "brick"},
             ROADS = {"setts", "klinker", "basalt"}, SQUARES = {"chequer", "rings", "compass", "herringbone"};
     private int wallTown, roofTown, roadStyle, squareStyle;
     private boolean quartzTown;
@@ -104,7 +110,7 @@ public final class CityPlanner {
     /** A compass lot's colours: mostly the town's, now and then another (so a street is not one colour). */
     private java.util.function.UnaryOperator<String> houseColours() {
         if (p.mut(CityParams.MUT_PLAIN_GROUNDS) || p.mut(CityParams.MUT_MONOTONE)) return null;
-        int w = drng.nextDouble() < 0.6 ? wallTown : drng.nextInt(WALLS.length);
+        int w = drng.nextDouble() < 0.6 ? wallTown : drng.nextInt(3);   // now and then another brick (the stone a hill town's own: CITY-30)
         int r = drng.nextDouble() < 0.7 ? roofTown : drng.nextInt(ROOFS_T.length);
         if (w == 1 && r == 2) r = 0;
         boolean q = drng.nextDouble() < 0.7 == quartzTown;
@@ -291,12 +297,13 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 33;  // CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass (v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 38;  // PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))
 
     private void run(double entry) {
         ponds();
         waterDistance();
         identity(seed);
+        findPort();                                              // CITY-27: a bay's or an estuary's water for a great port
         airportSite(entry);                                      // CITY-21: the capital's airport's ground (first: the largest; CITY-21 §11 before a fort too)
         if (kind == CityIdentity.FORTRESS && !p.mut(CityParams.MUT_NO_IDENTITY)) fortSite(entry);   // CITY-11: its ground kept from the streets
         stationSite(entry);                                      // CITY-17: the station's ground too
@@ -316,6 +323,7 @@ public final class CityPlanner {
         // CITY-5: a naval base's ground is set aside before the side streets take the shore, and its street laid first
         // the naval base is a sea port's: a random world (seed -2586880968916184236, zone 0) put a dry dock, slipway and breakwater on
         // a narrow river, and the river town's rows inland found no room (4 streets, 14 houses)
+        portSite();                                              // CITY-27: the great port's quay and street kept from the side streets
         if (!p.mut(CityParams.MUT_NO_NAVAL) && seaTown && navalSite()) navalStreet(main, hw);
         List<CityPlan.Street> sides = new ArrayList<>(), cross = new ArrayList<>();
         List<CityPlan.Street> quays = new ArrayList<>(), far = new ArrayList<>();
@@ -338,7 +346,8 @@ public final class CityPlanner {
                 if (added > 0) plan.log.add("outer ring streets " + added);
             }
         }
-        CityPlan.Street quay = p.mut(CityParams.MUT_NO_HARBOUR) || riverTown ? null : harbour(main, hw);
+        boolean great = greatPort(hw);                           // CITY-27: on a bay or an estuary the great port, not the one pier
+        CityPlan.Street quay = p.mut(CityParams.MUT_NO_HARBOUR) || riverTown || great ? null : harbour(main, hw);
         if (naval) navalBuild();
         if (riverTown) {
             for (CityPlan.Street q : quays) riverWorks(q, hw);
@@ -346,11 +355,13 @@ public final class CityPlanner {
         }
         else if (!p.mut(CityParams.MUT_NO_WATERFRONT)) waterfronts(hw, quays, far);
         station();                                               // CITY-17: before the landmarks and houses take the frontage
+        freight();                                               // CITY-28: the great port's freight line off the station's track
         airport();                                               // CITY-21
-        flak(hw);                                                // CITY-25: the capital's anti-aircraft positions, before the lots
+        if (p.capital) flak(hw);                                 // CITY-25: the capital's anti-aircraft positions, before the lots
         placeSpecial(1, hw);                                     // CITY-9: a tower mill and a water tower, before the houses take the frontage
         placeSpecial(2, hw);
         if (!p.mut(CityParams.MUT_NO_IDENTITY)) identityWorks(hw);   // CITY-11: what this kind of town has and shows from afar
+        if (!p.capital) flak(hw);                                // PL-016 S4a: a town's, after its mills, tower, lighthouse and fort, before the lots
         if (riverTown && !p.mut(CityParams.MUT_NO_LANDMARKS)) {
             // CITY-8 river towns: the landmarks first (compass lots, where a straight enough stretch has room), before the turned
             // houses fill the street walls
@@ -374,6 +385,7 @@ public final class CityPlanner {
             landmarksOnly = false;
         }
         if (navalStreet != null) lots(navalStreet, hw, false, -1, naval);
+        for (CityPlan.Street ps : plan.portStreets) lots(ps, hw, false, -1, true);   // CITY-27: the port street's warehouses
         if (quay != null) lots(quay, hw, false, -1, true);      // CITY-8: after every street is laid (a quay street once ran over its lots)
         for (CityPlan.Street q : quays) lots(q, hw, false, -1, true);
         grand = true;                                            // CITY-24: the houses round the square face it, then the avenues'
@@ -387,6 +399,7 @@ public final class CityPlanner {
         if (!p.mut(CityParams.MUT_NO_INFILL)) {               // CITY-7: close the gaps in the street walls
             int before = plan.houses.size();
             if (navalStreet != null) lots(navalStreet, hw, false, -1, naval, true);   // CITY-19: the base's big buildings, cut back too
+            for (CityPlan.Street ps : plan.portStreets) lots(ps, hw, false, -1, true, true);
             if (quay != null) lots(quay, hw, false, -1, true, true);
             for (CityPlan.Street q : quays) lots(q, hw, false, -1, true, true);
             grand = true;
@@ -424,6 +437,7 @@ public final class CityPlanner {
         // CITY-15: a door left against a wall (a lot cut back to its block: the back door on the next lot's wall) is walled up
         if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) plan.log.add("doors walled up " + CityInteriors.backDoors(plan, p.mut(CityParams.MUT_ROUGH_JOINS) ? null : this::g));
         plan.log.add("girders turned " + girders());          // CITY-26 (user 11-05, in the game): the cranes' arms and beams lie as beams
+        if (freightLine != null) plan.log.add("freight line touched up " + freightTouchUp());   // CITY-28: last, over what every pass left
         plan.log.add("junction cells ramped " + ramped);
         plan.log.add("streets " + plan.streets.size() + ", houses " + plan.houses.size() + ", blocks " + plan.size());
     }
@@ -511,6 +525,7 @@ public final class CityPlanner {
         if (!fortZone.isEmpty() && fortZone.contains(CityPlan.cell(x, z))) return true;   // CITY-11: the fort ruin's ground is not the town's
         if (!monumentZone.isEmpty() && monumentZone.contains(CityPlan.cell(x, z))) return true;   // CITY-24: nor the landmark's
         if (!stationZone.isEmpty() && stationZone.contains(CityPlan.cell(x, z))) return true;   // CITY-17: nor the station's
+        if (!freightZone.isEmpty() && freightZone.contains(CityPlan.cell(x, z))) return true;   // CITY-28: nor its freight junction's
         if (!airportZone.isEmpty() && airportZone.contains(CityPlan.cell(x, z))) return true;   // CITY-21: nor the airport's (CITY-21 §11: not even a bridge's deck)
         if (!spanDeck.isEmpty() && spanDeck.contains(CityPlan.cell(x, z))) return false;   // CITY-8: a bridge's deck (its parapets stay water)
         if (!plan.ponds.isEmpty() && plan.ponds.contains(CityPlan.cell(x, z))) return (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || (reserved.contains(CityPlan.cell(x, z)) && !nearQuay);
@@ -1405,8 +1420,13 @@ public final class CityPlanner {
         return out;
     }
 
-    /** CITY-25: the capital's anti-aircraft positions: how many of each kind, how far apart at least, how far from the square. */
-    static final int FLAK_HEAVY = 6, FLAK_LIGHT = 10, FLAK_APART_HEAVY = 45, FLAK_APART = 28, FLAK_SQUARE = 25;
+    /**
+     * CITY-25: the anti-aircraft positions: how many of each kind, how far apart at least, how far from the square. PL-016 S4a (user
+     * 11-06): the capital 20 guns (6 heavy + 7 light pairs; it had 10 pairs), every other town 8 (2 heavy + 3 light pairs).
+     */
+    static final int FLAK_HEAVY = 6, FLAK_LIGHT = 7, TOWN_FLAK_HEAVY = 2, TOWN_FLAK_LIGHT = 3, FLAK_APART_HEAVY = 45, FLAK_APART = 28, FLAK_SQUARE = 25;
+    /** PL-016 S4a: the guns a town and the capital have (a light position is a pair). */
+    public static final int TOWN_GUNS = TOWN_FLAK_HEAVY + 2 * TOWN_FLAK_LIGHT, CAPITAL_GUNS = FLAK_HEAVY + 2 * FLAK_LIGHT;
     /** CITY-25: the ground kept clear round a position (a street tree's crown spreads 2-3 over its trunk). */
     static final double FLAK_APRON = 4.5;
 
@@ -1415,10 +1435,12 @@ public final class CityPlanner {
      * positions (CityFlak) beside the capital's streets, once every street is laid and before the lots take the frontage: a round pit
      * just beyond a pavement, its opening toward it, on the street's level (earth cut or filled up to three under it), its ground
      * free; spread over the town - each kind picked farthest from those already placed - FLAK_HEAVY heavy guns FLAK_APART_HEAVY
-     * apart, then FLAK_LIGHT light ones FLAK_APART from any; none within FLAK_SQUARE of the square.
+     * apart, then FLAK_LIGHT light ones FLAK_APART from any; none within FLAK_SQUARE of the square. PL-016 S4a (user 11-06 "城镇防空圈"):
+     * every town has them (TOWN_FLAK_HEAVY, TOWN_FLAK_LIGHT), their muzzles in {@link CityPlan#guns}; where the town is too tight
+     * for them so far apart, they come closer (half, then any distance) rather than go missing.
      */
     private void flak(int hw) {
-        if (!p.capital || p.mut(CityParams.MUT_NO_FLAK)) return;
+        if (p.mut(CityParams.MUT_NO_FLAK) || !p.capital && p.mut(CityParams.MUT_FLAK_CAPITAL_ONLY)) return;
         int placed = 0;
         for (int kind = CityFlak.HEAVY; kind <= CityFlak.LIGHT; kind++) {
             double r = CityFlak.RADIUS[kind], off = hw + p.pavement + 0.5 + r;
@@ -1435,16 +1457,20 @@ public final class CityPlanner {
                         if (sqR > 0 && Math.hypot(x0 - sqX, z0 - sqZ) < sqR + FLAK_SQUARE) continue;
                         if (flakGround(x0, z0, r, lev)) cand.add(new double[]{x0, z0, lev, -nx, -nz});
                     }
-            int want = kind == CityFlak.HEAVY ? FLAK_HEAVY : FLAK_LIGHT, apart = kind == CityFlak.HEAVY ? FLAK_APART_HEAVY : FLAK_APART;
+            int want = kind == CityFlak.HEAVY ? (p.capital ? FLAK_HEAVY : TOWN_FLAK_HEAVY) : (p.capital ? FLAK_LIGHT : TOWN_FLAK_LIGHT);
+            int spread = kind == CityFlak.HEAVY ? FLAK_APART_HEAVY : FLAK_APART;
             for (int k = 0; k < want; k++) {
                 double[] best = null;
                 double bestD = -1;
-                for (double[] c : cand) {
-                    double d = Double.MAX_VALUE;
-                    for (int[] f : plan.flak) d = Math.min(d, Math.hypot(c[0] - f[1], c[1] - f[2]));
-                    if (plan.flak.isEmpty()) d = -Math.hypot(c[0] - cx, c[1] - cz);   // the first: nearest the centre
-                    if (d < apart && !plan.flak.isEmpty() || !flakGround((int) c[0], (int) c[1], r, (int) c[2])) continue;
-                    if (d > bestD || best == null) { bestD = d; best = c; }
+                for (int tight = 0; tight < 3 && best == null; tight++) {   // S4a: closer together before one goes missing
+                    double apart = tight == 0 ? spread : tight == 1 ? spread / 2.0 : 2 * r + 2;
+                    for (double[] c : cand) {
+                        double d = Double.MAX_VALUE;
+                        for (int[] f : plan.flak) d = Math.min(d, Math.hypot(c[0] - f[1], c[1] - f[2]));
+                        if (plan.flak.isEmpty()) d = (p.capital ? -1 : 1) * Math.hypot(c[0] - cx, c[1] - cz);   // the first: the capital's nearest the centre, a town's farthest (its dense middle kept for houses)
+                        if (d < apart && !plan.flak.isEmpty() || !flakGround((int) c[0], (int) c[1], r, (int) c[2])) continue;
+                        if (best == null || d > bestD) { bestD = d; best = c; }
+                    }
                 }
                 if (best == null) break;
                 int x0 = (int) best[0], z0 = (int) best[1], lev = (int) best[2];
@@ -1466,10 +1492,11 @@ public final class CityPlanner {
                     }
                 int[] top = CityFlak.build(kind, plan, x0, z0, lev, best[3], best[4]);
                 plan.flak.add(new int[]{kind, x0, z0, lev, top[1]});
+                for (int[] m : CityFlak.muzzles(kind, x0, z0, lev, best[3], best[4])) plan.guns.add(new int[]{m[0], m[1] - (p.mut(CityParams.MUT_MUZZLE_ON_BARREL) ? 1 : 0), m[2], kind, plan.flak.size() - 1});
                 placed++;
             }
         }
-        plan.log.add("flak: " + plan.flak.stream().filter(f -> f[0] == CityFlak.HEAVY).count() + " heavy, " + plan.flak.stream().filter(f -> f[0] == CityFlak.LIGHT).count() + " light");
+        plan.log.add("flak: " + plan.flak.stream().filter(f -> f[0] == CityFlak.HEAVY).count() + " heavy, " + plan.flak.stream().filter(f -> f[0] == CityFlak.LIGHT).count() + " light, " + plan.guns.size() + " guns");
     }
 
     /** CITY-25: a pit of radius r at x0, z0 fits on level lev: dry, inside, free of streets, lots and set-aside ground, three of the level. */
@@ -1700,6 +1727,697 @@ public final class CityPlanner {
     private static String compass(double dx, double dz) {
         if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? "east" : "west";
         return dz > 0 ? "south" : "north";
+    }
+
+    // ------------------------------------------------------------------ the great port (CITY-27)
+
+    /** CITY-27: the harbour water the great port stands on (CityBays), null when the town has none. */
+    private CityBays.Harbour port;
+    /** Its water with the strip along its shore the basin left out (3 from the land), its middle (a bay's centroid, off an estuary's mouth). */
+    private final Set<Long> portAll = new HashSet<>();
+    private double portPx, portPz;
+    /** The quay's strip (taken before the streets), the port street's way (kept from the streets until it is laid). */
+    private final Set<Long> portBand = new HashSet<>(), portWay = new HashSet<>(), portTaken = new HashSet<>(), portKept = new HashSet<>();
+
+    /** Within r (a square) of an estuary's river. */
+    private boolean nearChannel(long c, int r) {
+        if (port == null || port.channel.isEmpty()) return false;
+        int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+        for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) if (port.channel.contains(CityPlan.cell(x + i, z + j))) return true;
+        return false;
+    }
+    /** Each run of shore: its points {x, z, -, -, -, arc} in order along it, and its port street's line. */
+    private final List<List<double[]>> portRuns = new ArrayList<>();
+    private final List<List<double[]>> portLines = new ArrayList<>();
+    /** The land's distance (tenths of a block) from the port's water, over the town's dry ground (21 blocks at most). */
+    private final Map<Long, Integer> portDist = new HashMap<>();
+    /** Piers built: {minX, minZ, maxX, maxZ} of their decks. */
+    private final List<int[]> pierBoxes = new ArrayList<>(), craneAt = new ArrayList<>();
+    static final int QUAY_DEEP = 75, QUAY_TO = 110, PORT_WAY = 350, PORT_STREET = 155, PIER_EVERY = 44, PIERS = 4, PIER_HALF = 5, PIER_MAX = 48, PIER_MIN = 12, PIER_CLEAR = 20, PIER_GAP = 16, SHIPS = 3, CRANE_GAP = 12;
+
+    /** CITY-27: the harbour water, read once (a river town keeps its river's works). */
+    private void findPort() {
+        if (p.mut(CityParams.MUT_NO_GREAT_PORT) || riverTown) return;
+        CityBays.Harbour h0 = CityBays.find(t, cx, cz, p.radius, p.bridgeSpan / 2 + 1);
+        plan.log.add("harbour water: " + h0.why);
+        if (h0.kind != CityBays.NONE) port = h0;
+    }
+
+    /**
+     * CITY-27: the great port's ground, before the side streets take the shore. Its shore: the dry columns beside its water inside
+     * the town (not high over the sea, nothing on them yet), walked into runs along it; a run 30 and more along gets the quay (the
+     * land within 7.5 of the water: taken) and behind it the port street's way (27 steps in from the quay, never over a street nor
+     * within 6 of one: kept from the streets until the port street is laid, 15.5 back from the shore along the land's normal). Along
+     * an estuary's river nothing is kept: the town bridges it and builds on its banks first.
+     */
+    private boolean portSite() {
+        if (port == null) return false;
+        portAll.addAll(port.water);
+        ArrayDeque<long[]> fq = new ArrayDeque<>();
+        for (long c : port.water) fq.add(new long[]{c, 0});
+        while (!fq.isEmpty()) {                               // the water's strip along the land (the basin keeps 3 off it)
+            long[] e = fq.poll();
+            if (e[1] >= 4) continue;
+            int x = CityPlan.cellX(e[0]), z = CityPlan.cellZ(e[0]);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                if (t.wet(x + d[0], z + d[1]) && portAll.add(m)) fq.add(new long[]{m, e[1] + 1});
+            }
+        }
+        double px = port.mouthX, pz = port.mouthZ;
+        if (port.kind == CityBays.ESTUARY)                     // out in the water off the mouth: the coast either side is in sight
+            for (int k = 30; k > 0; k -= 2) {
+                int x = (int) Math.round(port.mouthX + port.outX * k), z = (int) Math.round(port.mouthZ + port.outZ * k);
+                if (port.water.contains(CityPlan.cell(x, z))) { px = x; pz = z; break; }
+            }
+        if (port.kind == CityBays.BAY) {
+            double sx = 0, sz = 0;
+            for (long c : port.water) { sx += CityPlan.cellX(c); sz += CityPlan.cellZ(c); }
+            px = sx / port.water.size(); pz = sz / port.water.size();
+            if (!port.water.contains(CityPlan.cell((int) Math.round(px), (int) Math.round(pz)))) {
+                double bd = Double.MAX_VALUE;
+                long bc = 0;
+                for (long c : port.water) { double d = Math.hypot(CityPlan.cellX(c) - px, CityPlan.cellZ(c) - pz); if (d < bd) { bd = d; bc = c; } }
+                px = CityPlan.cellX(bc); pz = CityPlan.cellZ(bc);
+            }
+        }
+        portPx = px; portPz = pz;
+        // the shore: the dry columns beside the port's water inside the town (not high over the sea, nothing on them yet),
+        // walked into chains along it (each step to a neighbour, 8 ways, a gap of 2 bridged)
+        Set<Long> shore = new HashSet<>();
+        for (long c : portAll) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int qx = x + d[0], qz = z + d[1];
+                long m = CityPlan.cell(qx, qz);
+                if (t.wet(qx, qz) || !inside(qx, qz) || shore.contains(m)) continue;
+                String why = Math.hypot(qx - cx, qz - cz) > p.radius - 8 ? "beyond the town" : g(qx, qz) > sea + 9 ? "high" : taken.contains(m) || reserved.contains(m) ? "taken" : null;
+                if (why == null) shore.add(m); else rayWhy.merge(why, 1, Integer::sum);
+            }
+        }
+        List<Long> left = new ArrayList<>(shore);
+        java.util.Collections.sort(left);
+        Set<Long> done = new HashSet<>();
+        for (long s0 : left) {
+            if (done.contains(s0)) continue;
+            // from the far end of this piece of shore: walk away from s0 first, then start from where that ended
+            long end = walkShore(s0, shore, new HashSet<>(done), null);
+            List<double[]> run = new ArrayList<>();
+            walkShore(end, shore, done, run);
+            portRun(run);
+        }
+        StringBuilder arcs = new StringBuilder();
+        for (List<double[]> r : portRuns) arcs.append(" ").append((int) r.get(r.size() - 1)[5]);
+        plan.log.add("great port shore: " + rayWhy + " left out, runs" + arcs);
+        if (portRuns.isEmpty()) { plan.log.add("great port: no shore for its quays"); port = null; return false; }
+        // the land's distance from the water (Dijkstra, 1 and 1.4 a step) within the town
+        java.util.PriorityQueue<long[]> pq = new java.util.PriorityQueue<>((a, b) -> Long.compare(a[1], b[1]));
+        for (long c : portAll) pq.add(new long[]{c, 0});
+        Map<Long, Integer> best = new HashMap<>();
+        while (!pq.isEmpty()) {
+            long[] e = pq.poll();
+            int x = CityPlan.cellX(e[0]), z = CityPlan.cellZ(e[0]);
+            for (int[] d : new int[][]{{1, 0, 10}, {-1, 0, 10}, {0, 1, 10}, {0, -1, 10}, {1, 1, 14}, {1, -1, 14}, {-1, 1, 14}, {-1, -1, 14}}) {
+                int qx = x + d[0], qz = z + d[1], nd = (int) e[1] + d[2];
+                long m = CityPlan.cell(qx, qz);
+                if (nd > PORT_WAY || t.wet(qx, qz) || Math.hypot(qx - cx, qz - cz) > p.radius) continue;
+                Integer had = best.get(m);
+                if (had != null && had <= nd) continue;
+                best.put(m, nd);
+                pq.add(new long[]{m, nd});
+            }
+        }
+        portDist.putAll(best);
+        for (Map.Entry<Long, Integer> e : best.entrySet()) {
+            long c = e.getKey();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            if (plan.street.containsKey(c) || taken.contains(c) || reserved.contains(c) || t.blocked(x, z)) continue;
+            if (e.getValue() <= QUAY_DEEP && Math.hypot(x - cx, z - cz) <= p.radius - 6 && g(x, z) <= sea + 9) portBand.add(c);
+        }
+        // the way: from the quay's strip inland, never over a street laid nor within 6 of one (the side streets start off them)
+        Set<Long> nearStreet = new HashSet<>();
+        for (long c : plan.street.keySet()) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int i = -6; i <= 6; i++) for (int j = -6; j <= 6; j++) nearStreet.add(CityPlan.cell(x + i, z + j));
+        }
+        for (long c : portBand) if (!nearChannel(c, 9)) portTaken.add(c);
+        // inland from the strip that is kept (not from an estuary's river banks), (PORT_WAY - QUAY_DEEP) / 10 steps deep
+        ArrayDeque<long[]> wq = new ArrayDeque<>();
+        for (long c : portTaken) wq.add(new long[]{c, 0});
+        Set<Long> wseen = new HashSet<>(portBand);
+        while (!wq.isEmpty()) {
+            long[] e = wq.poll();
+            if (e[1] >= (PORT_WAY - QUAY_DEEP) / 10) continue;
+            int x = CityPlan.cellX(e[0]), z = CityPlan.cellZ(e[0]);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                if (!wseen.add(m) || !best.containsKey(m) || plan.street.containsKey(m) || nearStreet.contains(m) || taken.contains(m) || reserved.contains(m) || t.blocked(x + d[0], z + d[1])) continue;
+                portWay.add(m);
+                wq.add(new long[]{m, e[1] + 1});
+            }
+        }
+        // kept from the streets: not along an estuary's river (the town bridges it and builds on its banks; the quay takes what
+        // is left there)
+        for (long c : portWay) if (!nearChannel(c, 22)) portKept.add(c);
+        reserved.addAll(portTaken); taken.addAll(portTaken); reserved.addAll(portKept);
+        // the port street's line along each run: 14.5 back from its shore along the land's normal, smoothed over 7 points
+        for (List<double[]> r : portRuns) {
+            List<double[]> back = new ArrayList<>(), line = new ArrayList<>();
+            for (double[] q : r) { double[] sw = seaward((int) q[0], (int) q[1]); back.add(new double[]{q[0] - sw[0] * PORT_STREET / 10.0, q[1] - sw[1] * PORT_STREET / 10.0}); }
+            for (int i = 0; i < back.size(); i++) {
+                double x = 0, z = 0; int c = 0;
+                for (int k = Math.max(0, i - 3); k <= Math.min(back.size() - 1, i + 3); k++) { x += back.get(k)[0]; z += back.get(k)[1]; c++; }
+                x /= c; z /= c;
+                if (Math.hypot(x - cx, z - cz) <= p.radius - 4 && (line.isEmpty() || Math.hypot(x - line.get(line.size() - 1)[0], z - line.get(line.size() - 1)[1]) >= 0.5)) line.add(new double[]{x, z});
+            }
+            portLines.add(line);
+        }
+        plan.portKind = CityBays.KINDS[port.kind];
+        plan.portWater.addAll(portAll);
+        plan.log.add("great port site: " + plan.portKind + ", " + portRuns.size() + " runs of shore, quay " + portBand.size() + " columns, way " + portWay.size());
+        return true;
+    }
+
+    /**
+     * Walks the shore from s0 (to an unvisited neighbour: the 4 ways first, then the diagonals, then within 2), marking what it
+     * passes in {@code done}; with {@code run}, adds each point {x, z, 0, 0, 0, arc}. Returns the last cell reached.
+     */
+    private long walkShore(long s0, Set<Long> shore, Set<Long> done, List<double[]> run) {
+        long c = s0;
+        done.add(c);
+        while (true) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            if (run != null) run.add(new double[]{x, z, 0, 0, 0, 0});
+            long next = Long.MIN_VALUE;
+            for (int r = 1; r <= 2 && next == Long.MIN_VALUE; r++)
+                for (int pass = 0; pass < 2 && next == Long.MIN_VALUE; pass++)
+                    for (int i = -r; i <= r && next == Long.MIN_VALUE; i++)
+                        for (int j = -r; j <= r; j++) {
+                            if (Math.max(Math.abs(i), Math.abs(j)) != r || (pass == 0 && i != 0 && j != 0)) continue;
+                            long m = CityPlan.cell(x + i, z + j);
+                            if (shore.contains(m) && !done.contains(m)) { next = m; break; }
+                        }
+            if (next == Long.MIN_VALUE) return c;
+            done.add(next);
+            c = next;
+        }
+    }
+
+    /** A run of shore points kept when it is 30 and more along: its points' arc lengths filled in. */
+    private void portRun(List<double[]> run) {
+        if (run.size() < 6) return;
+        double arc = 0;
+        for (int i = 0; i < run.size(); i++) {
+            if (i > 0) arc += Math.hypot(run.get(i)[0] - run.get(i - 1)[0], run.get(i)[1] - run.get(i - 1)[1]);
+            run.get(i)[5] = arc;
+        }
+        if (arc >= 30) portRuns.add(run);
+    }
+
+    /**
+     * CITY-27: the great port, once the town's streets are laid: the port street along each run (where it joins them), the quay
+     * from it to the water (sea + 2, ramped to the street; a stone quay wall), the piers out into the water with their containers,
+     * the freighters moored along them, the portal cranes, bollards and lamps, and the works at the water's mouth. False when no
+     * port street could be laid (the one pier then).
+     */
+    private boolean greatPort(int hw) {
+        if (port == null || portRuns.isEmpty()) return false;
+        reserved.removeAll(portKept);
+        int w = hw + p.pavement;
+        for (List<double[]> line : portLines) {
+            // a part of the line with the street's width dry and free all across (not over a creek, the naval base, the quay)
+            List<double[]> part = new ArrayList<>();
+            // not where a street laid already runs along behind the quay for 36 and more (it is the port's street there); a street
+            // that only crosses the line is met
+            boolean[] along = new boolean[line.size()];
+            for (int i = 0; i < line.size(); i++) along[i] = streetNear(line.get(i)[0], line.get(i)[1], w + 4);
+            for (int i = 0; i < line.size(); ) {
+                int j = i;
+                while (j < line.size() && along[j] == along[i]) j++;
+                if (along[i] && j - i < 36) for (int k = i; k < j; k++) along[k] = false;
+                i = j;
+            }
+            for (int i = 0; i <= line.size(); i++) {
+                boolean ok = i < line.size() && clear(line.get(i)[0], line.get(i)[1]) && !along[i];
+                if (ok) { part.add(line.get(i)); continue; }
+                if (part.size() >= 12) {
+                    CityPlan.Street st = street(1, part, Double.NaN);
+                    boolean laid = st != null && lay(st, hw);
+                    // it meets no street of the town: a street to its middle from the nearest street laid, then it again
+                    if (!laid && st != null && portLink(part.get(part.size() / 2), hw)) laid = lay(st, hw);
+                    if (laid) plan.portStreets.add(plan.streets.get(plan.streets.size() - 1));
+                }
+                part = new ArrayList<>();
+            }
+        }
+        if (plan.portStreets.isEmpty()) { reserved.removeAll(portTaken); taken.removeAll(portTaken); plan.log.add("great port: no port street joins the town"); port = null; return false; }
+        // the quay: the land from the water's edge in to the first street (4 steps through the strip and the way), ramped to the
+        // streets it meets; parts that meet none are left to the town
+        Map<Long, int[]> quay = new HashMap<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        for (long c : portBand) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            if (!portTaken.contains(c) && (taken.contains(c) || lots.contains(c) || reserved.contains(c) || plan.street.containsKey(c))) continue;   // the town's since
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (portAll.contains(CityPlan.cell(x + d[0], z + d[1]))) { if (quay.put(c, new int[]{0, sea + 2}) == null) q.add(c); break; }
+        }
+        while (!q.isEmpty()) {
+            long c = q.poll();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                boolean free = portTaken.contains(m) || (!taken.contains(m) && !lots.contains(m) && !reserved.contains(m));
+                Integer pd = portDist.get(m);
+                if (quay.containsKey(m) || plan.street.containsKey(m) || !free || pd == null || pd > QUAY_TO || !(portBand.contains(m) || portWay.contains(m))) continue;
+                if (t.wet(x + d[0], z + d[1]) || g(x + d[0], z + d[1]) > sea + 12) continue;
+                quay.put(m, new int[]{0, sea + 2});
+                q.add(m);
+            }
+        }
+        // keep the parts that reach a street
+        Set<Long> keep = new HashSet<>();
+        Set<Long> seen = new HashSet<>();
+        for (long c0 : quay.keySet()) {
+            if (seen.contains(c0)) continue;
+            List<Long> comp = new ArrayList<>();
+            boolean meets = false;
+            q.add(c0); seen.add(c0);
+            while (!q.isEmpty()) {
+                long c = q.poll();
+                comp.add(c);
+                int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    long m = CityPlan.cell(x + d[0], z + d[1]);
+                    if (plan.street.containsKey(m)) meets = true;
+                    if (quay.containsKey(m) && seen.add(m)) q.add(m);
+                }
+            }
+            if (meets && comp.size() >= 24) keep.addAll(comp);
+        }
+        quay.keySet().retainAll(keep);
+        reserved.removeAll(portTaken); taken.removeAll(portTaken);   // what is not the quay goes back to the town
+        // CITY-29: two levels where the port street stands 3 and more over the water's quay (the upper quay at its level); the rest,
+        // and where a street comes down to the water, ramped as before
+        Set<Long> upper = p.mut(CityParams.MUT_ONE_LEVEL_QUAY) ? new HashSet<>() : upperQuay(quay);
+        Map<Long, int[]> ramps = new HashMap<>(quay);
+        ramps.keySet().removeAll(upper);
+        if (!p.mut(CityParams.MUT_ROUGH_JOINS)) ramped += rampJoins(ramps);
+        for (int pass = 0; pass < 3; pass++) {                     // where the ramp could not meet them all (beside a bridge's ramp): left out
+            List<Long> drop = new ArrayList<>();
+            for (Map.Entry<Long, int[]> e : quay.entrySet()) {
+                int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey()), lv = e.getValue()[1];
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    long m = CityPlan.cell(x + d[0], z + d[1]);
+                    Integer ol = plan.street.get(m);
+                    int[] qm = quay.get(m);
+                    if (qm != null && upper.contains(m) != upper.contains(e.getKey())) continue;   // the wall between the two levels
+                    if ((ol != null && Math.abs(ol - lv) >= 2) || (qm != null && Math.abs(qm[1] - lv) >= 2)) { drop.add(e.getKey()); break; }
+                }
+            }
+            if (drop.isEmpty()) break;
+            quay.keySet().removeAll(drop);
+        }
+        upper.retainAll(quay.keySet());
+        Set<Long> stairTop = new HashSet<>();
+        Map<Long, Integer> stairSide = new HashMap<>();
+        if (!upper.isEmpty()) {
+            quayStairs(quay, upper, stairTop, stairSide);
+            // a part of the lower quay no stair reaches: the wall over it goes, its upper quay ramped down to it as before
+            Set<Long> reach = quayReach(quay), demote = new HashSet<>();
+            for (long c : quay.keySet()) {
+                if (reach.contains(c) || upper.contains(c)) continue;
+                int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) { long m = CityPlan.cell(x + i, z + j); if (upper.contains(m)) demote.add(m); }
+            }
+            if (!demote.isEmpty()) {
+                upper.removeAll(demote);
+                stairTop.removeAll(demote);
+                for (long c : demote) quay.get(c)[1] = sea + 2;
+                Map<Long, int[]> again = new HashMap<>(quay);
+                again.keySet().removeAll(upper);
+                again.keySet().removeAll(plan.quayStairs);
+                if (!p.mut(CityParams.MUT_ROUGH_JOINS)) ramped += rampJoins(again);
+                plan.log.add("quay: the wall over " + (quay.size() - reach.size()) + " columns no stair reaches ramped (" + demote.size() + " upper columns)");
+            }
+        }
+        List<Long> order = new ArrayList<>(quay.keySet());
+        java.util.Collections.sort(order);
+        for (long c : order) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = quay.get(c)[1], ground = g(x, z);
+            boolean edge = false;
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (t.wet(x + d[0], z + d[1])) edge = true;
+            for (int y = Math.min(ground, lev) - (edge ? 3 : 0); y < lev; y++) if (y > ground - (edge ? 4 : 1)) plan.set(x, y, z, edge ? (y <= sea + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks") : "minecraft:dirt");
+            plan.set(x, lev, z, edge ? "minecraft:smooth_stone" : pick(x, z, "minecraft:polished_andesite", "minecraft:stone_bricks", "minecraft:polished_andesite", "minecraft:andesite"));
+            for (int y = lev + 1; y <= Math.max(ground, lev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
+            plan.street.put(c, lev); plan.streetKind.put(c, 1);
+            plan.quay.add(c); plan.portQuay.add(c);
+            h.put(c, lev); fixed.put(c, lev); taken.add(c); reserved.add(c);
+        }
+        if (!upper.isEmpty()) quayWall(quay, upper, stairTop, stairSide);
+        mouthWorks();                                            // first: the mouth's moles and breakwater before anything takes the water
+        // the streets the quay meets along 40 columns and more are the port's streets too (its warehouses' and houses' frontage)
+        Map<CityPlan.Street, Integer> meets = new HashMap<>();
+        Map<Long, CityPlan.Street> owner = new HashMap<>();
+        for (CityPlan.Street st : plan.streets) for (int i = 0; i < st.n(); i++) owner.putIfAbsent(CityPlan.cell((int) Math.round(st.x[i]), (int) Math.round(st.z[i])), st);
+        for (long c : plan.portQuay) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            Set<CityPlan.Street> by = new HashSet<>();
+            for (int i = -6; i <= 6; i++) for (int j = -6; j <= 6; j++) { CityPlan.Street o = owner.get(CityPlan.cell(x + i, z + j)); if (o != null) by.add(o); }
+            for (CityPlan.Street o : by) meets.merge(o, 1, Integer::sum);
+        }
+        for (CityPlan.Street st : plan.streets) if (meets.getOrDefault(st, 0) >= 40 && !plan.portStreets.contains(st)) plan.portFronts.add(st);
+        // the piers, out from the shore every PIER_EVERY along it, then the ships along them, then the cranes, then the edge's furniture
+        List<int[]> piers = new ArrayList<>();
+        for (List<double[]> run : portRuns) {                  // every 6 along the shore till one stands, then PIER_EVERY on
+            double arc = run.get(run.size() - 1)[5];
+            for (double at = 12; at < arc - 10 && piers.size() < PIERS; ) {
+                int[] pr = pier27(nearestArc(run, at));
+                if (pr != null) { piers.add(pr); at += PIER_EVERY; } else at += 6;
+            }
+        }
+        plan.piers = piers.size();
+        for (int[] pr : piers) for (int sg = -1; sg <= 1 && plan.ships.size() < SHIPS; sg += 2) shipAlongPier(pr, sg);
+        for (List<double[]> run : portRuns) for (double at = 16; at < run.get(run.size() - 1)[5] - 16 && plan.ships.size() < SHIPS; at += 6) shipAlongQuay(nearestArc(run, at));
+        for (List<double[]> run : portRuns) for (double at = 8; at < run.get(run.size() - 1)[5] - 6; at += 4) quayCrane(nearestArc(run, at));
+        for (int[] pr : piers) pierCranes(pr);
+        for (List<double[]> run : portRuns) {
+            for (double at = 4; at < run.get(run.size() - 1)[5]; at += 8) {
+                double[] pt = nearestArc(run, at);
+                int x = (int) pt[0], z = (int) pt[1];
+                Integer lev = plan.street.get(CityPlan.cell(x, z));
+                if (lev == null || !plan.portQuay.contains(CityPlan.cell(x, z)) || !free27(x, lev + 1, z)) continue;
+                boolean lamp = Math.floorMod((int) Math.round(at), 24) == 4;
+                plan.set(x, lev + 1, z, "minecraft:polished_blackstone_wall");
+                if (lamp) { plan.set(x, lev + 2, z, "minecraft:polished_blackstone_wall"); plan.set(x, lev + 3, z, "minecraft:lantern[hanging=false]"); }
+            }
+        }
+        if (!p.mut(CityParams.MUT_NO_MARINA)) marina();          // CITY-29: in the water the port left
+        if (!piers.isEmpty()) { int[] pr = piers.get(0); battery(pr[0], pr[1], pr[2], pr[3], pr[7]); }
+        plan.log.add("great port: " + plan.portKind + ", port streets " + plan.portStreets.size() + " (and " + plan.portFronts.size() + " of the town's), quay " + plan.portQuay.size() + " columns, piers " + plan.piers + " (" + plan.portPiers.size() + " deck columns), ships " + plan.ships.size() + ", cranes " + plan.cranes + ", harbour lights " + plan.portLights + ", moles " + plan.moleHeads + " (" + plan.moles.size() + " columns); piers missed " + pierWhy + ", ships missed " + shipWhy
+                + "; quay: lower " + plan.lowerQuay.size() + ", upper " + plan.upperQuay.size() + " columns, wall " + plan.quayWall.size() + ", stairs " + plan.stairs + " (missed " + stairWhy + "); marina " + (plan.marina.isEmpty() ? "none (" + marinaWhy + ")" : plan.marina.size() + " pontoon columns, " + plan.fingers + " fingers, " + plan.boats.size() + " boats"));
+        return true;
+    }
+
+    /** CITY-27: a street from the nearest street laid toward (the middle of) a port street's line, as a harbour street grows. */
+    private boolean portLink(double[] to, int hw) {
+        CityPlan.Street from = null;
+        int fi = -1;
+        double bd = Double.MAX_VALUE;
+        for (CityPlan.Street st : plan.streets)
+            for (int i = 0; i < st.n(); i++) { double d = Math.hypot(st.x[i] - to[0], st.z[i] - to[1]); if (d < bd) { bd = d; from = st; fi = i; } }
+        if (from == null || bd < 6 || bd > 90) return false;
+        double hx = to[0] - from.x[fi], hz = to[1] - from.z[fi], hl = Math.hypot(hx, hz), off = hw + p.pavement;
+        List<double[]> raw = new ArrayList<>();
+        raw.add(new double[]{from.x[fi], from.z[fi]});
+        raw.addAll(grow(from.x[fi] + hx / hl * off, from.z[fi] + hz / hl * off, Math.atan2(hz, hx), to[0], to[1], (int) (hl / 3) + 8, new HashSet<>(plan.street.keySet())));
+        CityPlan.Street st = raw.size() < 6 ? null : street(1, raw, from.level[fi]);
+        if (st != null) st = clip(st, hw);
+        boolean ok = st != null && lay(st, hw);
+        plan.log.add("port link street " + (ok ? "laid" : "not laid") + " from " + (int) from.x[fi] + "," + (int) from.z[fi] + " (" + (int) bd + " off)");
+        return ok;
+    }
+
+    /** A street laid within r of (x, z). */
+    private boolean streetNear(double x, double z, int r) {
+        int ix = (int) Math.round(x), iz = (int) Math.round(z);
+        for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) if (i * i + j * j <= r * r && plan.street.containsKey(CityPlan.cell(ix + i, iz + j))) return true;
+        return false;
+    }
+
+    /** Nothing planned at (x, y, z) yet (or only air). */
+    private boolean free27(int x, int y, int z) {
+        String b = plan.get(x, y, z);
+        return b == null || b.equals(CityPlan.AIR);
+    }
+
+    private static double[] nearestArc(List<double[]> run, double at) {
+        double[] best = run.get(0);
+        for (double[] q : run) if (Math.abs(q[5] - at) < Math.abs(best[5] - at)) best = q;
+        return best;
+    }
+
+    /** The way to the port's water from a shore point: the mean offset of its water within 4 (the land's normal). */
+    private double[] seaward(int x, int z) {
+        double sx = 0, sz = 0;
+        for (int i = -4; i <= 4; i++)
+            for (int j = -4; j <= 4; j++)
+                if (i * i + j * j <= 16 && portAll.contains(CityPlan.cell(x + i, z + j)) && t.wet(x + i, z + j)) { sx += i; sz += j; }
+        double l = Math.hypot(sx, sz);
+        return l < 1e-9 ? new double[]{1, 0} : new double[]{sx / l, sz / l};
+    }
+
+    private final Map<String, Integer> pierWhy = new java.util.TreeMap<>(), shipWhy = new java.util.TreeMap<>(), rayWhy = new java.util.TreeMap<>();
+
+    /** The compass unit nearest (dx, dz). */
+    private static int[] axis(double dx, double dz) {
+        return Math.abs(dx) >= Math.abs(dz) ? new int[]{dx >= 0 ? 1 : -1, 0} : new int[]{0, dz >= 0 ? 1 : -1};
+    }
+
+    /**
+     * A pier from the shore point out into the water along the compass unit nearest the water's way: 11 wide, as long as the
+     * water ahead less PIER_CLEAR (PIER_MAX at most), clear of the other piers by PIER_GAP, within the town's reach. Returns
+     * {rootX, rootZ, ux, uz, first water row, last row, lateral x, level} or null.
+     */
+    private int[] pier27(double[] pt) {
+        int x0 = (int) pt[0], z0 = (int) pt[1];
+        double[] sw = seaward(x0, z0);
+        int[] u = axis(sw[0], sw[1]);
+        int ux = u[0], uz = u[1], lx = -uz, lz = ux;
+        int kw = -1, chord = 0;
+        for (int k = 1; k <= 200; k++) {
+            int x = x0 + ux * k, z = z0 + uz * k;
+            boolean w = t.wet(x, z) && portAll.contains(CityPlan.cell(x, z));
+            if (kw < 0) { if (w) kw = k; else if (k > 6) { pierWhy.merge("no water ahead", 1, Integer::sum); return null; } continue; }
+            if (!w) break;
+            chord++;
+        }
+        if (kw < 0) return null;
+        chord++;
+        int len = Math.min(PIER_MAX, chord - PIER_CLEAR);
+        if (port.kind == CityBays.BAY) len = Math.min(len, chord / 3);    // a third of the bay across at most (its piers point at its middle)
+        if (len < PIER_MIN) { pierWhy.merge("short " + chord, 1, Integer::sum); return null; }
+        int last = kw + len - 1;
+        Integer rootLev = plan.street.get(CityPlan.cell(x0 + ux * (kw - 1), z0 + uz * (kw - 1)));
+        if (rootLev == null || !plan.portQuay.contains(CityPlan.cell(x0 + ux * (kw - 1), z0 + uz * (kw - 1)))) { pierWhy.merge("no quay at the root", 1, Integer::sum); return null; }
+        int lev = rootLev;
+        int[] box = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        List<long[]> deck = new ArrayList<>();
+        // row by row out: it ends before the first row it cannot have whole (the town's reach, a work in the water, the land)
+        String stop = null;
+        for (int k = kw; k <= last && stop == null; k++) {
+            List<long[]> row = new ArrayList<>();
+            for (int l = -PIER_HALF; l <= PIER_HALF && stop == null; l++) {
+                int x = x0 + ux * k + lx * l, z = z0 + uz * k + lz * l;
+                long c = CityPlan.cell(x, z);
+                if (plan.portQuay.contains(c)) continue;                // a corner of the quay where the shore bends
+                if (!t.wet(x, z) || !portAll.contains(c) || !reach(x, z) || taken.contains(c) || plan.street.containsKey(c) || navalSea.contains(c) || t.blocked(x, z) || port.channel.contains(c)) stop = !t.wet(x, z) ? "land" : !portAll.contains(c) ? "not the port's water" : !reach(x, z) ? "reach" : port.channel.contains(c) ? "the river" : "taken";
+                else row.add(new long[]{c, k, l});
+            }
+            if (stop != null) { last = k - 1; break; }
+            deck.addAll(row);
+        }
+        if (last - kw + 1 < PIER_MIN) { pierWhy.merge(stop == null ? "short" : stop, 1, Integer::sum); return null; }
+        for (long[] d : deck) {
+            int x = CityPlan.cellX(d[0]), z = CityPlan.cellZ(d[0]);
+            box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], z); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], z);
+        }
+        len = last - kw + 1;
+        for (int[] o : pierBoxes) if (box[0] - o[2] < PIER_GAP && o[0] - box[2] < PIER_GAP && box[1] - o[3] < PIER_GAP && o[1] - box[3] < PIER_GAP) { pierWhy.merge("near another", 1, Integer::sum); return null; }
+        pierBoxes.add(box);
+        for (long[] d : deck) {
+            long c = d[0];
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), k = (int) d[1], l = (int) d[2];
+            boolean edge = Math.abs(l) == PIER_HALF || k == last;
+            for (int y = t.ground(x, z) + 1; y < lev; y++) plan.set(x, y, z, edge ? (y <= sea + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks") : "minecraft:cobblestone");
+            plan.set(x, lev, z, edge ? "minecraft:smooth_stone" : Math.abs(l) <= 1 ? "minecraft:polished_andesite" : "minecraft:smooth_stone");
+            plan.street.put(c, lev); plan.streetKind.put(c, 3);
+            plan.pier.add(c); plan.harbour.add(c); plan.portPiers.add(c);
+            h.put(c, lev); fixed.put(c, lev); taken.add(c);
+        }
+        // its containers: stacks 5 along by 2 across either side of the lane down its middle (l -1..1), 2 or 3 high
+        for (int k = kw + 3; k + 5 <= last - 3; k += 7)
+            for (int l0 : new int[]{-3, 2}) {
+                int x = x0 + ux * k + lx * l0, z = z0 + uz * k + lz * l0;
+                CityPortWorks.containers(plan, x, z, ux, uz, lx, lz, lev, 2 + Math.floorMod(k * 7 + l0, 2), seed);
+            }
+        CityPortWorks.light(plan, x0 + ux * last, z0 + uz * last, lev, pierBoxes.size() % 2 == 1);   // a light at its head
+        plan.portLights++;
+        plan.log.add("pier at " + x0 + "," + z0 + " out " + len + " along " + ux + "," + uz);
+        return new int[]{x0, z0, ux, uz, kw, last, lx, lev, lz};
+    }
+
+    /** A freighter moored along a pier's side (sg: which), its stern toward the shore, one block of water between. */
+    private void shipAlongPier(int[] pr, int sg) {
+        int x0 = pr[0], z0 = pr[1], ux = pr[2], uz = pr[3], kw = pr[4], last = pr[5], lx = pr[6], lz = pr[8];
+        int vx = lx * sg, vz = lz * sg, off = PIER_HALF + 2;
+        for (int[] sh : CityPortWorks.SHIPS)                     // its bow near the pier's head, else further in along it
+            for (int k0 = Math.max(kw + 1, last + 4 - sh[0]); k0 >= kw + 1; k0 -= 2)
+                if (moor(x0 + ux * k0 + vx * off, z0 + uz * k0 + vz * off, ux, uz, vx, vz, sh[0], sh[1])) return;
+        for (int[] sh : CityPortWorks.SHIPS)
+            for (int k0 = Math.max(kw + 1, last + 4 - sh[0]) + 2; k0 <= last; k0 += 2)
+                if (moor(x0 + ux * k0 + vx * off, z0 + uz * k0 + vz * off, ux, uz, vx, vz, sh[0], sh[1])) return;
+    }
+
+    /** A freighter along the quay at a shore point: its length along the shore, one block off the quay wall. */
+    private void shipAlongQuay(double[] pt) {
+        int x0 = (int) pt[0], z0 = (int) pt[1];
+        double[] sw = seaward(x0, z0);
+        int[] v = axis(sw[0], sw[1]);
+        int vx = v[0], vz = v[1], ux = -vz, uz = vx;
+        int k = 1;
+        while (k < 6 && !t.wet(x0 + vx * k, z0 + vz * k)) k++;
+        for (int[] sh : CityPortWorks.SHIPS)                     // one block off the wall, else a little further out
+            for (int off = k + 1; off <= k + 5; off++) if (moor(x0 + vx * off - ux * (sh[0] / 2), z0 + vz * off - uz * (sh[0] / 2), ux, uz, vx, vz, sh[0], sh[1])) return;
+    }
+
+    private boolean moor(int ox, int oz, int ux, int uz, int vx, int vz, int len, int beam) {
+        Set<Long> hull = CityPortWorks.hull(ox, oz, ux, uz, vx, vz, len, beam);
+        int ws = Integer.MIN_VALUE;
+        for (long c : hull) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            if (!t.wet(x, z) || !portAll.contains(c) || !reach(x, z) || taken.contains(c) || plan.street.containsKey(c) || plan.bridge.contains(c) || navalSea.contains(c) || port.channel.contains(c) || t.water(x, z) - t.ground(x, z) < 3) {
+                shipWhy.merge(!t.wet(x, z) ? "land" : !portAll.contains(c) ? "not the port's water" : !reach(x, z) ? "reach" : t.water(x, z) - t.ground(x, z) < 3 ? "shallow" : "taken", 1, Integer::sum);
+                return false;
+            }
+            // one block of open water round it (no hull against the land or a pier's side)
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + d[0], z + d[1]); if (!hull.contains(m) && (taken.contains(m) && !plan.portPiers.contains(m) || !t.wet(x + d[0], z + d[1]))) { shipWhy.merge("against something", 1, Integer::sum); return false; } }
+            ws = Math.max(ws, t.water(x, z));
+        }
+        CityPortWorks.freighter(plan, ox, oz, ux, uz, vx, vz, ws - 1, seed ^ plan.ships.size(), len, beam);
+        taken.addAll(hull);
+        plan.harbour.addAll(hull);
+        plan.ships.add(hull);
+        return true;
+    }
+
+    /** A portal crane on the quay's edge at a shore point, its boom out over the water along the compass. */
+    private void quayCrane(double[] pt) {
+        int x0 = (int) pt[0], z0 = (int) pt[1];
+        double[] sw = seaward(x0, z0);
+        int[] v = axis(sw[0], sw[1]);
+        crane27(x0, z0, -v[1], v[0], v[0], v[1]);
+    }
+
+    /** Portal cranes along both edges of a pier, every 16. */
+    private void pierCranes(int[] pr) {
+        int x0 = pr[0], z0 = pr[1], ux = pr[2], uz = pr[3], kw = pr[4], last = pr[5], lx = pr[6], lz = pr[8];
+        for (int sg = -1; sg <= 1; sg += 2)
+            for (int k = kw + 2; k + 3 <= last - 1; k += 4) crane27(x0 + ux * k + lx * sg * PIER_HALF, z0 + uz * k + lz * sg * PIER_HALF, ux, uz, lx * sg, lz * sg);
+    }
+
+    /** A portal crane at (x, z) when its legs stand on the port's paving, level and clear, and its boom and hook over open water. */
+    private void crane27(int x, int z, int ux, int uz, int vx, int vz) {
+        Integer lev = plan.street.get(CityPlan.cell(x, z));
+        if (lev == null) return;
+        for (int[] o : craneAt) if (Math.abs(o[0] - x) < CRANE_GAP && Math.abs(o[1] - z) < CRANE_GAP) return;
+        for (long c : CityPortWorks.craneLegs(x, z, ux, uz, vx, vz)) {
+            int lx2 = CityPlan.cellX(c), lz2 = CityPlan.cellZ(c);
+            Integer ll = plan.street.get(c);
+            if (ll == null || Math.abs(ll - lev) > 1 || !(plan.portQuay.contains(c) || plan.portPiers.contains(c))) return;
+            for (int y = ll + 1; y <= lev + CityPortWorks.CRANE_HIGH + 2; y++) if (!free27(lx2, y, lz2)) return;
+        }
+        int top = lev + CityPortWorks.CRANE_HIGH;
+        for (int v = -CityPortWorks.CRANE_BACK; v <= CityPortWorks.CRANE_REACH; v++) {
+            int bx = x + ux + vx * v, bz = z + uz + vz * v;
+            if (!reach(bx, bz)) return;
+            for (int y = top + 1; y <= top + 2; y++) if (!free27(bx, y, bz)) return;
+        }
+        long hook = CityPortWorks.craneHook(x, z, ux, uz, vx, vz);
+        int hx = CityPlan.cellX(hook), hz = CityPlan.cellZ(hook);
+        if (!t.wet(hx, hz) || plan.portPiers.contains(hook)) return;
+        for (int y = top - 4; y <= top; y++) if (!free27(hx, y, hz)) return;
+        CityPortWorks.crane(plan, x, z, ux, uz, vx, vz, lev);
+        for (long c : CityPortWorks.craneLegs(x, z, ux, uz, vx, vz)) {   // a leg on paving a block lower reaches down to it
+            int ll = plan.street.get(c);
+            if (ll < lev) plan.set(CityPlan.cellX(c), lev, CityPlan.cellZ(c), CityBlocks.GIRDER);
+        }
+        craneAt.add(new int[]{x, z});
+        for (int u = 0; u <= CityPortWorks.CRANE_SPAN; u++)               // what of it stands over the water is the harbour's
+            for (int v = -CityPortWorks.CRANE_BACK; v <= CityPortWorks.CRANE_REACH; v++) {
+                int bx = x + ux * u + vx * v, bz = z + uz * u + vz * v;
+                if (t.wet(bx, bz)) plan.harbour.add(CityPlan.cell(bx, bz));
+            }
+        plan.cranes++;
+    }
+
+    /**
+     * The works at the water's mouth. A bay whose mouth lies in the town's reach: a breakwater from the headland nearer the town
+     * out along the mouth (40 % of its width, 5 wide) with a harbour light at its head, and a light on the other headland when it
+     * is in the town. An estuary: a mole along each bank of the river out into the sea (4 wide, 36 at most), a light at each head.
+     */
+    private void mouthWorks() {
+        double ox = port.outX, oz = port.outZ, tx = -oz, tz = ox;
+        int mx = port.mouthX, mz = port.mouthZ;
+        int[][] heads = new int[2][];
+        for (int sgn = 0; sgn < 2; sgn++) {
+            double sx = sgn == 0 ? tx : -tx, sz = sgn == 0 ? tz : -tz;
+            for (double s = 1; s <= 200; s += 0.5) {
+                int x = (int) Math.round(mx + sx * s), z = (int) Math.round(mz + sz * s);
+                if (!inside(x, z)) break;
+                if (!t.wet(x, z)) { heads[sgn] = new int[]{x, z}; break; }
+            }
+        }
+        if (port.kind == CityBays.BAY) {
+            if (heads[0] == null || heads[1] == null) return;
+            int near = Math.hypot(heads[0][0] - cx, heads[0][1] - cz) <= Math.hypot(heads[1][0] - cx, heads[1][1] - cz) ? 0 : 1;
+            int[] a = heads[near], b = heads[1 - near];
+            double width = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            if (reach(mx, mz)) {
+                int[] u = axis(b[0] - a[0], b[1] - a[1]);
+                int len = (int) Math.round(width * 0.4), lev = sea + 2, built = 0;
+                int[] head = null;
+                for (int k = 1; k <= len; k++) {
+                    boolean row = true;
+                    for (int l = -2; l <= 2 && row; l++) { int x = a[0] + u[0] * k - u[1] * l, z = a[1] + u[1] * k + u[0] * l; if (!reach(x, z) || taken.contains(CityPlan.cell(x, z)) || (!t.wet(x, z) && k > 3)) row = false; }
+                    if (!row) break;
+                    for (int l = -2; l <= 2; l++) {
+                        int x = a[0] + u[0] * k - u[1] * l, z = a[1] + u[1] * k + u[0] * l;
+                        long c = CityPlan.cell(x, z);
+                        if (!t.wet(x, z)) continue;
+                        for (int y = t.ground(x, z) + 1; y < lev; y++) plan.set(x, y, z, Math.abs(l) == 2 ? "minecraft:stone_bricks" : "minecraft:cobblestone");
+                        plan.set(x, lev, z, "minecraft:smooth_stone");
+                        plan.moles.add(c); plan.harbour.add(c); taken.add(c);
+                    }
+                    head = new int[]{a[0] + u[0] * k, a[1] + u[1] * k};
+                    built++;
+                }
+                if (built >= 6) { CityPortWorks.light(plan, head[0], head[1], lev, true); plan.portLights++; plan.moleHeads++; }
+            }
+            if (Math.hypot(b[0] - cx, b[1] - cz) <= p.radius - 2 && !taken.contains(CityPlan.cell(b[0], b[1])) && free27(b[0], g(b[0], b[1]) + 1, b[1])) { CityPortWorks.light(plan, b[0], b[1], g(b[0], b[1]), false); plan.portLights++; }
+            if (Math.hypot(a[0] - cx, a[1] - cz) <= p.radius - 2 && plan.portLights == 0 && !taken.contains(CityPlan.cell(a[0], a[1])) && free27(a[0], g(a[0], a[1]) + 1, a[1])) { CityPortWorks.light(plan, a[0], a[1], g(a[0], a[1]), true); plan.portLights++; }
+            return;
+        }
+        // an estuary: the moles along the river's banks, out to sea
+        int[] o = axis(ox, oz);
+        for (int sgn = 0; sgn < 2; sgn++) {
+            if (heads[sgn] == null) continue;
+            int bx = heads[sgn][0], bz = heads[sgn][1];
+            // the mole on the bank's line and outward of it (away from the river's middle), across the way out
+            int lx = o[0] != 0 ? 0 : (bx >= mx ? 1 : -1), lz = o[0] != 0 ? (bz >= mz ? 1 : -1) : 0;
+            int lev = sea + 2, built = 0;
+            int[] head = null;
+            for (int k = 0; k <= 36 + 12; k++) {
+                boolean row = true, anyWet = false;
+                for (int j = 0; j < 4 && row; j++) {
+                    int x = bx + o[0] * k + lx * j, z = bz + o[1] * k + lz * j;
+                    if (!t.wet(x, z)) continue;                         // the bank (its quay): the mole starts where the water does
+                    anyWet = true;
+                    if (!reach(x, z) || taken.contains(CityPlan.cell(x, z)) || plan.street.containsKey(CityPlan.cell(x, z))) row = false;
+                }
+                if (!row || built >= 36) break;
+                if (!anyWet) continue;                               // still on the bank
+                for (int j = 0; j < 4; j++) {
+                    int x = bx + o[0] * k + lx * j, z = bz + o[1] * k + lz * j;
+                    long c = CityPlan.cell(x, z);
+                    if (!t.wet(x, z)) continue;
+                    for (int y = t.ground(x, z) + 1; y < lev; y++) plan.set(x, y, z, j == 0 || j == 3 ? "minecraft:stone_bricks" : "minecraft:cobblestone");
+                    plan.set(x, lev, z, "minecraft:smooth_stone");
+                    plan.moles.add(c); plan.harbour.add(c); taken.add(c);
+                }
+                head = new int[]{bx + o[0] * k + lx, bz + o[1] * k + lz};
+                built++;
+            }
+            if (built >= 6) { CityPortWorks.light(plan, head[0], head[1], lev, sgn == 0); plan.portLights++; plan.moleHeads++; }
+        }
     }
 
     // ------------------------------------------------------------------ naval base (CITY-5)
@@ -2601,6 +3319,7 @@ public final class CityPlanner {
         }
         if (station == null) { plan.log.add("no site for the station"); return; }
         stationZone.addAll(station.zone());
+        freightSite();                                           // CITY-28: a great port's freight junction beside it
     }
 
     /** CITY-17: the station built on its site (after the streets, before the houses), a paved path from its forecourt to a street. */
@@ -2642,6 +3361,682 @@ public final class CityPlanner {
         }
         plan.station = station;
         plan.log.add("station at " + (station.ox - cx) + "," + (station.oz - cz) + " heading " + station.ux + "," + station.uz + ", platform level " + station.floor + ", path " + (end == Long.MIN_VALUE ? "none" : path) + " to a street");
+    }
+
+    // ------------------------------------------------------------------ two-level quay and marina (CITY-29)
+
+    /** The lower quay's depth from the water (tenths of a block, as portDist); stairs about this far apart along the shore. */
+    static final int LOWER_DEEP = 85, STAIR_EVERY = 24, WALL_MIN = 3;
+    private final Map<String, Integer> marinaWhy = new java.util.TreeMap<>(), stairWhy = new java.util.TreeMap<>();
+
+    /**
+     * CITY-29 (user 11-05 "两层码头"): the upper quay: the quay's columns more than LOWER_DEEP from the water, at the level of the
+     * street they meet (the nearest, carried in over the quay), ramped one a column where they meet the streets; only where it
+     * stands WALL_MIN and more over the lower quay (sea + 2), and as a whole of 24 columns and more. Their levels are set in
+     * {@code quay}. Empty: one level, the ramp.
+     */
+    private Set<Long> upperQuay(Map<Long, int[]> quay) {
+        Map<Long, int[]> up = new HashMap<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        for (long c : quay.keySet()) {
+            Integer pd = portDist.get(c);
+            if (pd == null || pd <= LOWER_DEEP) continue;
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                Integer sl = plan.street.get(m);
+                if (sl != null && !quay.containsKey(m) && !up.containsKey(c)) { up.put(c, new int[]{0, sl}); q.add(c); }
+            }
+        }
+        while (!q.isEmpty()) {                                    // the nearest street's level, carried in
+            long c = q.poll();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                Integer pd = portDist.get(m);
+                if (!quay.containsKey(m) || up.containsKey(m) || pd == null || pd <= LOWER_DEEP) continue;
+                up.put(m, new int[]{0, up.get(c)[1]});
+                q.add(m);
+            }
+        }
+        rampJoins(up);                                            // one a column where it meets the streets
+        up.values().removeIf(v -> v[1] - (sea + 2) < WALL_MIN);
+        // whole parts of 24 and more
+        Set<Long> out = new HashSet<>(), seen = new HashSet<>();
+        for (long c0 : up.keySet()) {
+            if (!seen.add(c0)) continue;
+            List<Long> comp = new ArrayList<>();
+            q.add(c0);
+            while (!q.isEmpty()) {
+                long c = q.poll();
+                comp.add(c);
+                int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + d[0], z + d[1]); if (up.containsKey(m) && seen.add(m)) q.add(m); }
+            }
+            if (comp.size() >= 24) out.addAll(comp);
+        }
+        for (long c : out) quay.get(c)[1] = up.get(c)[1];
+        return out;
+    }
+
+    /**
+     * CITY-29: stairs down the wall, about every STAIR_EVERY along the shore: from an upper column at the wall's top (the stair's
+     * head, no railing) one column wide straight out toward the water, a step of one a column, to the lower quay; its two sides
+     * solid masonry with a railing (taken out of the quay). Sets the steps' levels in {@code quay}; the heads and the sides
+     * (column -> the step's level beside it) into the two collections.
+     */
+    private void quayStairs(Map<Long, int[]> quay, Set<Long> upper, Set<Long> stairTop, Map<Long, Integer> stairSide) {
+        List<int[]> at = new ArrayList<>();
+        List<Long> heads = new ArrayList<>(upper);
+        java.util.Collections.sort(heads);
+        for (long w : heads) {
+            int wx = CityPlan.cellX(w), wz = CityPlan.cellZ(w), top = quay.get(w)[1], steps = top - (sea + 2);
+            boolean near = false;
+            for (int[] o : at) if (Math.abs(o[0] - wx) + Math.abs(o[1] - wz) < STAIR_EVERY) near = true;
+            if (near || steps < 2) continue;
+            for (int[] v : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int[] lv0 = quay.get(CityPlan.cell(wx + v[0], wz + v[1]));
+                if (lv0 == null || upper.contains(CityPlan.cell(wx + v[0], wz + v[1])) || lv0[1] != sea + 2) continue;   // the wall's foot that way
+                int ux = -v[1], uz = v[0];
+                String why = null;
+                for (int i = 1; i <= steps && why == null; i++) {
+                    int sx = wx + v[0] * i, sz = wz + v[1] * i;
+                    long sc = CityPlan.cell(sx, sz);
+                    int[] lv = quay.get(sc);
+                    if (lv == null || upper.contains(sc) || t.wet(sx, sz) || lv[1] != sea + 2 || plan.quayStairs.contains(sc)) why = "step " + i + (lv == null ? " off the quay" : upper.contains(sc) ? " upper" : t.wet(sx, sz) ? " water" : " level " + (lv[1] - sea));
+                    if (i == steps) {                                     // the lower quay the stair comes down to: the way along it goes round its foot
+                        for (int sg = -1; sg <= 1 && why == null; sg += 2) {
+                            long side = CityPlan.cell(sx + ux * sg, sz + uz * sg);
+                            int[] ls = quay.get(side);
+                            if (ls == null || upper.contains(side) || ls[1] != sea + 2 || t.wet(sx + ux * sg, sz + uz * sg)) why = "foot";
+                        }
+                        break;
+                    }
+                    for (int sg = -1; sg <= 1 && why == null; sg += 2) {
+                        long side = CityPlan.cell(sx + ux * sg, sz + uz * sg);
+                        if (!quay.containsKey(side) || upper.contains(side) || plan.quayStairs.contains(side) || t.wet(sx + ux * sg, sz + uz * sg)) why = "side";
+                    }
+                }
+                for (int sg = -1; sg <= 1 && why == null; sg += 2) if (!upper.contains(CityPlan.cell(wx + ux * sg, wz + uz * sg))) why = "head";   // the head in the wall
+                if (why != null) { stairWhy.merge(why, 1, Integer::sum); continue; }
+                for (int i = 1; i < steps; i++) {
+                    int sx = wx + v[0] * i, sz = wz + v[1] * i;
+                    quay.get(CityPlan.cell(sx, sz))[1] = top - i;
+                    plan.quayStairs.add(CityPlan.cell(sx, sz));
+                    for (int sg = -1; sg <= 1; sg += 2) {
+                        long side = CityPlan.cell(sx + ux * sg, sz + uz * sg);
+                        quay.remove(side);
+                        stairSide.put(side, top - i);
+                    }
+                }
+                stairTop.add(w);
+                at.add(new int[]{wx, wz});
+                plan.stairs++;
+                break;
+            }
+        }
+    }
+
+    /** CITY-29: the quay's columns a walker reaches from the town's streets (steps of one over the quay's levels). */
+    private Set<Long> quayReach(Map<Long, int[]> quay) {
+        Set<Long> seen = new HashSet<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        for (long c : quay.keySet()) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lv = quay.get(c)[1];
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                Integer sl = plan.street.get(CityPlan.cell(x + d[0], z + d[1]));
+                if (sl != null && !quay.containsKey(CityPlan.cell(x + d[0], z + d[1])) && Math.abs(sl - lv) <= 1 && seen.add(c)) { q.add(c); break; }
+            }
+        }
+        while (!q.isEmpty()) {
+            long c = q.poll();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lv = quay.get(c)[1];
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                int[] lm = quay.get(m);
+                if (lm != null && Math.abs(lm[1] - lv) <= 1 && seen.add(m)) q.add(m);
+            }
+        }
+        return seen;
+    }
+
+    /**
+     * CITY-29: the wall between the two levels: each upper column beside a lower one is masonry from the lower quay up (mossy at
+     * its foot) with a railing on top (not at a stair's head); the stairs' sides solid masonry up to their step, a railing over it.
+     */
+    private void quayWall(Map<Long, int[]> quay, Set<Long> upper, Set<Long> stairTop, Map<Long, Integer> stairSide) {
+        for (long c : upper) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = quay.get(c)[1];
+            boolean wall = false;
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                long m = CityPlan.cell(x + d[0], z + d[1]);
+                int[] lm = quay.get(m);
+                if ((lm != null && !upper.contains(m) && lm[1] <= lev - 2) || stairSide.containsKey(m)) wall = true;
+            }
+            plan.upperQuay.add(c);
+            if (!wall) continue;
+            plan.quayWall.add(c);
+            for (int y = sea + 2; y < lev; y++) plan.set(x, y, z, y <= sea + 3 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
+            plan.set(x, lev, z, "minecraft:smooth_stone");
+            if (!stairTop.contains(c)) plan.set(x, lev + 1, z, "minecraft:stone_brick_wall");
+        }
+        for (long c : quay.keySet()) if (!upper.contains(c)) plan.lowerQuay.add(c);
+        for (Map.Entry<Long, Integer> e : stairSide.entrySet()) {
+            long c = e.getKey();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = e.getValue(), ground = g(x, z);
+            for (int y = Math.min(ground, sea + 1); y <= lev; y++) plan.set(x, y, z, y <= sea + 3 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
+            plan.set(x, lev + 1, z, "minecraft:stone_brick_wall");
+            for (int y = lev + 2; y <= Math.max(ground, lev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
+            plan.stairWalls.add(c);
+            h.put(c, lev); fixed.put(c, lev); taken.add(c); reserved.add(c);
+        }
+    }
+
+    /** The marina's main pontoon's length out from the quay, its fingers' length, every how many along. */
+    static final int MARINA_OUT = 13, FINGER = 5, FINGER_EVERY = 4;
+
+    /**
+     * CITY-29 (user 11-05 "游艇码头"): a marina in the port's water the piers, ships and cranes left: from the lower quay at a shore
+     * point a pontoon 2 wide straight out MARINA_OUT (a gangway a block over the water from the quay, then the pontoon at it),
+     * fingers FINGER long either side every FINGER_EVERY, boats moored along them (sailing yachts and motor boats, 2 by 5). Its
+     * whole box (open water 2 deep and more, clear of every work, the river's channel and the naval base) is checked first.
+     */
+    private void marina() {
+        for (List<double[]> run : portRuns)
+            for (double a = 8; a < run.get(run.size() - 1)[5] - 8; a += 3) {
+                double[] pt = nearestArc(run, a);
+                int x0 = (int) pt[0], z0 = (int) pt[1];
+                long c0 = CityPlan.cell(x0, z0);
+                Integer lev = plan.street.get(c0);
+                if (lev == null || !plan.portQuay.contains(c0) || lev != sea + 2 || plan.upperQuay.contains(c0)) { marinaWhy.merge("not the lower quay", 1, Integer::sum); continue; }
+                double[] sw = seaward(x0, z0);
+                int[] v = axis(sw[0], sw[1]);
+                int ux = -v[1], uz = v[0];
+                if (!t.wet(x0 + v[0], z0 + v[1])) { marinaWhy.merge("no water ahead", 1, Integer::sum); continue; }
+                int ws = t.water(x0 + v[0], z0 + v[1]);
+                if (lev - 2 < ws || lev - 2 > ws + 1) { marinaWhy.merge("water level", 1, Integer::sum); continue; }   // the pontoon on the water or a block over it
+                String why = null;
+                for (int k = 1; k <= MARINA_OUT + 1 && why == null; k++)
+                    for (int l = -FINGER - 2; l <= FINGER + 3 && why == null; l++) {
+                        int x = x0 + v[0] * k + ux * l, z = z0 + v[1] * k + uz * l;
+                        long c = CityPlan.cell(x, z);
+                        if (!t.wet(x, z) || !portAll.contains(c)) why = "land";
+                        else if (!reach(x, z)) why = "reach";
+                        else if (taken.contains(c) || plan.street.containsKey(c) || navalSea.contains(c) || port.channel.contains(c) || plan.bridge.contains(c)) why = "taken";   // a crane's boom high over it is not in the way
+                        else if (t.water(x, z) - t.ground(x, z) < 2) why = "shallow";
+                    }
+                if (why != null) { marinaWhy.merge(why, 1, Integer::sum); continue; }
+                buildMarina(x0, z0, v[0], v[1], ux, uz, lev);
+                return;
+            }
+    }
+
+    private void buildMarina(int x0, int z0, int vx, int vz, int ux, int uz, int quayLev) {
+        int ws = t.water(x0 + vx, z0 + vz), pl = quayLev - 2;   // the pontoon two under the quay, a step of one by the gangway
+        String deck = "minecraft:spruce_slab[type=top,waterlogged=" + (pl == ws) + "]";
+        // the main pontoon (lateral 0 and 1), its first row a gangway a block higher
+        for (int k = 1; k <= MARINA_OUT; k++)
+            for (int l = 0; l <= 1; l++) pontoon(x0 + vx * k + ux * l, z0 + vz * k + uz * l, k == 1 ? pl + 1 : pl, k == 1 ? "minecraft:spruce_planks" : deck);
+        // fingers either side every FINGER_EVERY, a post at each tip; boats in the slips between them
+        int boat = 0;
+        for (int k = 4; k <= MARINA_OUT; k += FINGER_EVERY) {
+            for (int sg = -1; sg <= 1; sg += 2) {
+                for (int j = 1; j <= FINGER; j++) {
+                    int l = sg < 0 ? -j : 1 + j;
+                    pontoon(x0 + vx * k + ux * l, z0 + vz * k + uz * l, pl, deck);
+                }
+                int tl = sg < 0 ? -FINGER : 1 + FINGER;
+                plan.set(x0 + vx * k + ux * tl, pl + 1, z0 + vz * k + uz * tl, "minecraft:spruce_fence");
+                plan.fingers++;
+                // a boat in the slip after this finger (rows k + 1, k + 2), alongside it
+                if (k + 2 > MARINA_OUT) continue;
+                int l0 = sg < 0 ? -FINGER : 2, bx = x0 + vx * (k + 1) + ux * l0, bz = z0 + vz * (k + 1) + uz * l0;
+                Set<Long> hull = new HashSet<>();
+                boolean free = true;
+                for (int i = 0; i < FINGER; i++) for (int b = 0; b < 2; b++) {
+                    int x = bx + ux * i + vx * b, z = bz + uz * i + vz * b;
+                    if (taken.contains(CityPlan.cell(x, z)) || !t.wet(x, z) || t.water(x, z) - t.ground(x, z) < 2) free = false;
+                    hull.add(CityPlan.cell(x, z));
+                }
+                if (!free) continue;
+                // the bow away from the pontoon
+                int bowSign = sg < 0 ? -1 : 1, ox = sg < 0 ? bx + ux * (FINGER - 1) : bx, oz = sg < 0 ? bz + uz * (FINGER - 1) : bz;
+                CityPortWorks.boat(plan, ox, oz, ux * bowSign, uz * bowSign, vx, vz, ws, boat % 3 != 2);
+                taken.addAll(hull);
+                plan.harbour.addAll(hull);
+                plan.boats.add(hull);
+                boat++;
+            }
+        }
+        plan.log.add("marina at " + x0 + "," + z0 + " out along " + vx + "," + vz + ": pontoon " + MARINA_OUT + ", fingers " + plan.fingers + ", boats " + plan.boats.size());
+    }
+
+    /** A pontoon column at level lev over the water (a slab floating on it, or the gangway's planks a block higher). */
+    private void pontoon(int x, int z, int lev, String block) {
+        long c = CityPlan.cell(x, z);
+        plan.set(x, lev, z, block);
+        for (int y = lev + 1; y <= lev + 4; y++) plan.set(x, y, z, CityPlan.AIR);
+        plan.street.put(c, lev); plan.streetKind.put(c, 3);
+        plan.marina.add(c); plan.harbour.add(c);
+        h.put(c, lev); fixed.put(c, lev); taken.add(c);
+    }
+
+    // ------------------------------------------------------------------ freight line (CITY-28)
+
+    /** CITY-28: the freight junction's curve and the line's first straight beside the station, kept from the streets like its ground. */
+    private final Set<Long> freightZone = new HashSet<>();
+    /** The goods siding's length (five of the router's moves) and the router's search limit. */
+    static final int SIDING = 24, FREIGHT_EXPAND = 300_000;
+    /** Where the goods siding is looked for (in this order): 0 on the quay or a pier's deck, 1 on the port's paving (its streets
+     *  too), 2 on the port's ground (paving or land within 35 of its water, half of it within 25). */
+    private int sidingMode;
+    static final String[] SIDING_ON = {"the quay", "the port's paving", "the port's ground"};
+    /** The port's paving a goods siding lies on (the quay, the piers' decks, the port streets), for the freight line. */
+    private final Set<Long> portPaved = new HashSet<>();
+    private final Map<Long, Boolean> railBlockedAt = new HashMap<>();
+    /** The freight line as laid (null: none); the cells over its track kept open for a train (written air or left alone). */
+    private RailBuild freightLine;
+    private final Set<Long> railOpen = new java.util.LinkedHashSet<>();
+    /** Its buffer stop and goods station (packed position -> block), put back last like its track. */
+    private final Map<Long, String> railKeep = new java.util.LinkedHashMap<>();
+
+    /**
+     * The junction on the station's track, 4 in from its outer end: {x, z, heading in (toward the buffer stop), turn (toward the
+     * side away from the platform)}. A freight train off the line coming in turns there for the port.
+     */
+    private static int[] junction(CityStation st) {
+        int hIn = heading(-st.ux, -st.uz), h1 = (hIn + 1) & 7;
+        int turn = RailGeom.DX[h1] * st.vx + RailGeom.DZ[h1] * st.vz < 0 ? 1 : -1;
+        return new int[]{st.x(CityStation.LENGTH - 4, 0), st.z(CityStation.LENGTH - 4, 0), hIn, turn};
+    }
+
+    static int heading(int dx, int dz) {
+        for (int k = 0; k < 8; k++) if (RailGeom.DX[k] == Integer.signum(dx) && RailGeom.DZ[k] == Integer.signum(dz)) return k;
+        throw new IllegalArgumentException("no heading " + dx + "," + dz);
+    }
+
+    /** CITY-28: a town on a great port's water keeps its freight junction's ground beside the station (sited with it). */
+    private void freightSite() {
+        if (port == null || p.mut(CityParams.MUT_NO_FREIGHT)) return;
+        int[] j = junction(station);
+        RailGeom.Bend b = RailGeom.bend(j[0], j[1], j[2], j[3]);
+        for (double[] q : RailGeom.sample(b.s1x, 0, b.s1z, b.s2x, 0, b.s2z, b.a1x, b.a1z, b.a2x, b.a2z, 0.5)) keepFreight(q[0], q[2]);
+        for (int i = 0; i <= 16; i++) keepFreight(b.bx + 0.5 + RailGeom.DX[b.hOut] * i, b.bz + 0.5 + RailGeom.DZ[b.hOut] * i);
+    }
+
+    private void keepFreight(double x, double z) {
+        for (int i = -4; i <= 4; i++)
+            for (int k = -4; k <= 4; k++) {
+                int qx = (int) Math.floor(x) + i, qz = (int) Math.floor(z) + k;
+                long c = CityPlan.cell(qx, qz);
+                if (Math.hypot(qx + 0.5 - x, qz + 0.5 - z) <= 3.5 && !stationZone.contains(c)) freightZone.add(c);
+            }
+    }
+
+    /** The station's local frame of a column: {a, b}. */
+    private int[] local(CityStation st, int x, int z) {
+        return new int[]{(x - st.ox) * st.ux + (z - st.oz) * st.uz, (x - st.ox) * st.vx + (z - st.oz) * st.vz};
+    }
+
+    /**
+     * CITY-28 (user 11-05 "港口接铁路"): the great port's freight line, once the streets, the quay and its cranes stand (before the
+     * houses). It leaves the station's track 4 in from the outer end (a junction: a 45 degree curve off the straight, on the side
+     * away from the platform, so a train coming in off the line turns for the port) and runs as RAIL-1 lays a line - straights and
+     * 45 degree bends, climbing at most 1 in 8 - over the town's free ground and across its streets on their paving (level
+     * crossings), kept toward the town's edge, never over water, a lot, a plaza, a bridge or the station's and other works' ground,
+     * nor under anything standing on a street (a crane's leg, a bollard). It ends on the quay: a straight goods siding 40 long,
+     * level, all on the paving (most of it the quay), with a buffer stop at its end and Create's train station beside its middle
+     * (the goods station, named for the town).
+     */
+    private void freight() {
+        if (freightZone.isEmpty() || station == null) return;
+        freightZone.clear();                                    // its ground the line's now, or the town's again
+        if (plan.portQuay.isEmpty()) { plan.log.add("freight line: no great port"); return; }
+        long t0 = System.nanoTime();
+        int[] j = junction(station);
+        RailGeom.Bend jb = RailGeom.bend(j[0], j[1], j[2], j[3]);
+        int ty = station.trackY();
+        // the junction's ground: dry, in the town, nothing of the town on it outside the station's ground
+        Set<Long> jcells = new java.util.LinkedHashSet<>();
+        for (double[] q : RailGeom.sample(jb.s1x, ty, jb.s1z, jb.s2x, ty, jb.s2z, jb.a1x, jb.a1z, jb.a2x, jb.a2z, 0.5))
+            for (int i = -2; i <= 2; i++)
+                for (int k = -2; k <= 2; k++) {
+                    int qx = (int) Math.floor(q[0]) + i, qz = (int) Math.floor(q[2]) + k;
+                    if (Math.hypot(qx + 0.5 - q[0], qz + 0.5 - q[2]) <= 1.6) jcells.add(CityPlan.cell(qx, qz));
+                }
+        for (long c : jcells) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            if ((t.wet(x, z) && !plan.ponds.contains(c)) || Math.hypot(x - cx, z - cz) > p.radius + 2 || (!stationZone.contains(c) && (plan.street.containsKey(c) || taken.contains(c) || lots.contains(c)))) {
+                plan.log.add("freight line: the junction's ground is not free at " + x + "," + z);
+                return;
+            }
+        }
+        RailParams rp = new RailParams();
+        rp.maxExpand = FREIGHT_EXPAND;
+        rp.track = CityStation.TRACK_BLOCK;
+        rp.flatCrossings = true;
+        rp.overbridge = true;
+        rp.townWorks = true;                                   // cuts to 8 (12 at the side), a viaduct over 6 of fill (10 at the side)
+        rp.fillMax = 6;
+        rp.cutMax = 8;
+        RailTerrain rt = new RailTerrain() {
+            @Override public int ground(int x, int z) { return g(x, z); }
+            @Override public int water(int x, int z) { return openWater(x, z) ? t.water(x, z) : Integer.MIN_VALUE; }
+            @Override public boolean wet(int x, int z) { return openWater(x, z); }
+            @Override public boolean blocked(int x, int z) { return railBlocked(x, z); }
+            @Override public int road(int x, int z) { Integer sl = plan.street.get(CityPlan.cell(x, z)); return sl == null ? Integer.MIN_VALUE : sl; }
+            @Override public double cost(int x, int z) { return Math.max(0, p.radius * 0.75 - Math.hypot(x - cx, z - cz)) * 0.03; }   // toward the town's edge
+        };
+        // drawn toward the quay's middle
+        double sx = 0, sz = 0;
+        for (long c : plan.portQuay) { sx += CityPlan.cellX(c); sz += CityPlan.cellZ(c); }
+        sx /= plan.portQuay.size(); sz /= plan.portQuay.size();
+        long gc = plan.portQuay.iterator().next();
+        for (long c : plan.portQuay) if (Math.hypot(CityPlan.cellX(c) - sx, CityPlan.cellZ(c) - sz) < Math.hypot(CityPlan.cellX(gc) - sx, CityPlan.cellZ(gc) - sz)) gc = c;
+        // the port's paving a siding may lie on: the quay, the piers' decks, the port streets
+        portPaved.clear();
+        portPaved.addAll(plan.portQuay);
+        portPaved.addAll(plan.portPiers);
+        double reach = p.streetHalf + p.pavement + 0.5;
+        for (CityPlan.Street st : plan.portStreets)
+            for (int i = 0; i < st.n(); i++)
+                for (int a = (int) Math.floor(st.x[i] - reach); a <= st.x[i] + reach; a++)
+                    for (int b = (int) Math.floor(st.z[i] - reach); b <= st.z[i] + reach; b++)
+                        if (Math.hypot(a - st.x[i], b - st.z[i]) <= reach && plan.street.containsKey(CityPlan.cell(a, b))) portPaved.add(CityPlan.cell(a, b));
+        RailPlanner rpl = new RailPlanner(rt, rp, null);
+        // the siding on the quay or a pier first, else on the port's paving (its streets too), else on its ground
+        RailBuild probe = new RailBuild();
+        List<List<int[]>> tail = new ArrayList<>();
+        List<int[]> nodes = null;
+        StringBuilder why = new StringBuilder();
+        rp.greed = 1.5;
+        for (int mode = 0; mode <= 5; mode++) {                  // 1 in 8 first, 1 in 4 on a hill
+            sidingMode = mode % 3;
+            rp.climb = mode < 3 ? 1 : 2;
+            rp.maxExpand = sidingMode == 2 ? FREIGHT_EXPAND : FREIGHT_EXPAND / 5;   // the quay's and the paving's sidings are few: a short look
+            probe = new RailBuild();
+            nodes = rpl.routeLevelled(jb.bx, jb.bz, jb.hOut, ty, CityPlan.cellX(gc), CityPlan.cellZ(gc), (x, z, hd, y) -> {
+                List<int[]> got = siding(x, z, hd, y);
+                if (got == null) return false;
+                tail.add(got);
+                return true;
+            }, probe);
+            why.append(" ").append(SIDING_ON[sidingMode]).append(" (1 in ").append(8 / rp.climb).append("): ").append(probe.reached ? "found" : probe.expanded + " expanded");
+            if (probe.reached) break;
+        }
+        if (!probe.reached) { plan.log.add("freight line: no way to a siding at the port (" + why.toString().trim() + ")"); return; }
+        nodes.addAll(tail.get(tail.size() - 1));
+        RailBuild fb = rpl.buildLevelled(nodes);
+        // every level crossing on its street's paving (or a bridge over it)
+        int off = 0;
+        String first = "";
+        for (double[] c : fb.line) {
+            Integer sl = plan.street.get(CityPlan.cell((int) Math.floor(c[0]), (int) Math.floor(c[2])));
+            if (sl != null && Math.abs(c[1] - (sl + 1)) > 1e-6 && Math.floor(c[1] + 1e-9) - 1 - sl < RailPlanner.OVER && off++ == 0) first = String.format(java.util.Locale.ROOT, " (first at %d,%d: track %.2f over paving %d)", (int) Math.floor(c[0]) - cx, (int) Math.floor(c[2]) - cz, c[1], sl);
+        }
+        if (off > 0) { plan.log.add("freight line: " + off + " points of it off a street's paving where it crosses" + first + "; nodes " + fb.nodes.size() + ", junction level " + ty); return; }
+        layFreight(j, jb, ty, jcells, fb);
+        plan.log.add(String.format(java.util.Locale.ROOT, "freight line: %.0f blocks from the junction at %d,%d to the siding at %d,%d along %d,%d, bends %d, S-curves %d, slopes %d, level crossings %d, bridges over a street %d, worst grade %.3f, siding on %s, %d expanded, %d ms",
+                plan.railLength, j[0] - cx, j[1] - cz, plan.siding[0] - cx, plan.siding[1] - cz, RailGeom.DX[plan.siding[2]], RailGeom.DZ[plan.siding[2]], fb.bends + 1, fb.shifts, fb.ramps, fb.crossings, fb.overbridges, fb.worstGrade, SIDING_ON[sidingMode], probe.expanded, (System.nanoTime() - t0) / 1_000_000));
+    }
+
+    /**
+     * The route nodes laying the goods siding on from route state (x, z, heading) - a bend to a compass heading first when it is
+     * diagonal, then an S-curve across (up to 6, 12 to 23 along: its faces at least twice across apart, as Create asks) or a straight curve 9 to 15
+     * along (to meet the siding between the router's 8 block steps) or neither, then up to two straights - or null when none fits.
+     * Everything paved between the state and the siding's end lies at the siding's level (its curves are level).
+     */
+    private List<int[]> siding(int x, int z, int hd, int y) {
+        Integer pd = portDist.get(CityPlan.cell(x, z));
+        if (pd == null) return null;
+        if (!RailGeom.diagonal(hd)) return sidingFrom(x, z, hd, y, null);
+        for (int turn = -1; turn <= 1; turn += 2) {
+            RailGeom.Bend b = RailGeom.bend(x, z, hd, turn);
+            List<int[]> out = sidingFrom(b.bx, b.bz, b.hOut, y, b);
+            if (out != null) { out.add(0, new int[]{b.bx, b.bz, b.hOut, 1, y}); return out; }
+        }
+        return null;
+    }
+
+    /** From compass state (x, z, hd), track level y (reached by {@code bend}, whose samples are checked here too): see {@link #siding}. */
+    private List<int[]> sidingFrom(int x, int z, int hd, int y, RailGeom.Bend bend) {
+        int dx = RailGeom.DX[hd], dz = RailGeom.DZ[hd], lev = y - 1;
+        if (!levelWay(bend, lev)) return null;
+        for (int o : new int[]{0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6})
+            for (int len = o == 0 ? 0 : Math.max(12, 2 * Math.abs(o) + 1); len <= (o == 0 ? 15 : 23); len = len == 0 ? 9 : len + 1) {
+                int ex = x + dx * len - dz * o, ez = z + dz * len + dx * o;
+                RailGeom.Bend sh = len == 0 ? null : RailGeom.shift(x, z, hd, len, o);
+                for (int m = 0; m <= 2; m++) {
+                    if (!sidingOn(ex + dx * 8 * m, ez + dz * 8 * m, hd, lev)) continue;
+                    if (!levelWay(sh, lev)) break;
+                    boolean ok = true;
+                    for (int i = 1; i <= 8 * m && ok; i++) if (!wayAt(ex + dx * i, ez + dz * i, lev)) ok = false;
+                    if (!ok) continue;
+                    List<int[]> out = new ArrayList<>();
+                    if (sh != null) out.add(new int[]{ex, ez, hd, 2, y});
+                    for (int k = 1; k <= m + SIDING / 8; k++) out.add(new int[]{ex + dx * 8 * k, ez + dz * 8 * k, hd, k > m ? 3 : 0, y});
+                    return out;
+                }
+            }
+        return null;
+    }
+
+    /** A level curve's samples (null: none) all where the track may lie at level lev + 1. */
+    private boolean levelWay(RailGeom.Bend c, int lev) {
+        if (c == null) return true;
+        for (double[] q : RailGeom.sample(c.s1x, 0, c.s1z, c.s2x, 0, c.s2z, c.a1x, c.a1z, c.a2x, c.a2z, 0.5))
+            if (!wayAt((int) Math.floor(q[0]), (int) Math.floor(q[2]), lev)) return false;
+        return true;
+    }
+
+    /** The line may run level over column (x, z) with its track at lev + 1: not blocked, on paving at lev or land within 3 of it. */
+    private boolean wayAt(int x, int z, int lev) {
+        if (railBlocked(x, z)) return false;
+        Integer sl = plan.street.get(CityPlan.cell(x, z));
+        return sl != null ? sl == lev : Math.abs(g(x, z) - lev) <= 3;
+    }
+
+    private final Map<Long, Boolean> sidingAt = new HashMap<>();
+
+    /**
+     * Whether a goods siding fits from (x, z) on along compass heading hd with its track at lev + 1: SIDING + 1 columns where
+     * {@link #sidingGround} lets it lie (half of them the quay, the port's paving or within 25 of its water, by {@link #sidingMode}),
+     * nothing standing on them or beside them, no open water within 2 across; a place for the goods station two across from its
+     * middle.
+     */
+    private boolean sidingOn(int x, int z, int hd, int lev) {
+        long key = ((CityPlan.cell(x, z) * 8 + hd) * 4 + sidingMode) * 512 + (lev & 511);
+        Boolean had = sidingAt.get(key);
+        if (had != null) return had;
+        boolean v = sidingOn0(x, z, hd, lev);
+        sidingAt.put(key, v);
+        return v;
+    }
+
+    private boolean sidingOn0(int x, int z, int hd, int lev) {
+        int dx = RailGeom.DX[hd], dz = RailGeom.DZ[hd], near = 0;
+        for (int i = 0; i <= SIDING; i++) {
+            int qx = x + dx * i, qz = z + dz * i;
+            long c = CityPlan.cell(qx, qz);
+            if (railBlocked(qx, qz) || !sidingGround(qx, qz, lev)) return false;
+            for (int l = -2; l <= 2; l++) if (openWater(qx - dz * l, qz + dx * l)) return false;
+            Integer pd = portDist.get(c);
+            if (sidingMode == 0 ? plan.portQuay.contains(c) || plan.portPiers.contains(c) : sidingMode == 1 ? portPaved.contains(c) : pd != null && pd <= 250) near++;
+            if (sidingMode == 2 && pd == null) return false;
+        }
+        return near * 2 >= SIDING + 1 && goodsSide(x, z, hd, lev) != 0;
+    }
+
+    /** A column the siding (track at lev + 1) may lie on: paving at lev, or (on the port's ground) land within 2 of it. */
+    private boolean sidingGround(int x, int z, int lev) {
+        Integer sl = plan.street.get(CityPlan.cell(x, z));
+        return sl != null ? sl == lev : sidingMode == 2 && Math.abs(g(x, z) - lev) <= 2;
+    }
+
+    /** The side (+1 / -1 across, 0 none) the goods station takes beside the siding's middle: at its level, nothing on it. */
+    private int goodsSide(int x, int z, int hd, int lev) {
+        int dx = RailGeom.DX[hd], dz = RailGeom.DZ[hd], mx = x + dx * SIDING / 2, mz = z + dz * SIDING / 2;
+        for (int sg = 1; sg >= -1; sg -= 2) {
+            int qx = mx - dz * 2 * sg, qz = mz + dx * 2 * sg;
+            if (sidingGround(qx, qz, lev) && !railBlocked(qx, qz) && !openWater(qx, qz) && free27(qx, lev + 1, qz) && free27(qx, lev + 2, qz)) return sg;
+        }
+        return 0;
+    }
+
+    /** Water not built over (a pond filled, a pier's deck are not). */
+    private boolean openWater(int x, int z) {
+        long c = CityPlan.cell(x, z);
+        return t.wet(x, z) && !plan.ponds.contains(c) && !plan.portPiers.contains(c);
+    }
+
+    /** Where a freight train may not run (its line's centre): see {@link #freight}; a street's furniture keeps a column clear round it. */
+    private boolean railBlocked(int x, int z) {
+        long c = CityPlan.cell(x, z);
+        Boolean b = railBlockedAt.get(c);
+        if (b == null) railBlockedAt.put(c, b = railBlocked0(x, z, c));
+        return b;
+    }
+
+    private boolean railBlocked0(int x, int z, long c) {
+        if (Math.hypot(x - cx, z - cz) > p.radius - 2 || (t.blocked(x, z) && !p.mut(CityParams.MUT_IGNORE_BLOCKED)) || openWater(x, z)) return true;
+        if (stationZone.contains(c) || airportZone.contains(c) || fortZone.contains(c) || monumentZone.contains(c) || plan.naval.contains(c) || plan.bridge.contains(c) || spanDeck.contains(c) || (plan.harbour.contains(c) && !plan.portPiers.contains(c))) return true;
+        if (plan.streetKind.getOrDefault(c, 0) == 2) return true;   // a plaza, the square
+        for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) if (standing(x + i, z + k)) return true;
+        return !plan.street.containsKey(c) && (taken.contains(c) || lots.contains(c));
+    }
+
+    /** Something of the town stands on column (x, z) in a train's way: a lot, or a street's furniture (a crane's leg, a bollard, a lamp). */
+    private boolean standing(int x, int z) {
+        long c = CityPlan.cell(x, z);
+        if (lots.contains(c)) return true;
+        Integer sl = plan.street.get(c);
+        if (sl == null) return false;
+        for (int y = sl + 1; y <= sl + 5; y++) {
+            if (free27(x, y, z)) continue;
+            String b = plan.get(x, y, z);
+            if (y == sl + 1 && b.contains("_slab")) continue;   // a street's half step: its paving (the track takes its place)
+            return true;
+        }
+        return false;
+    }
+
+    /** Writes the freight line: the junction and its curve, the line's earthworks and track, its curves, the buffer stop and the goods station. */
+    private void layFreight(int[] j, RailGeom.Bend jb, int ty, Set<Long> jcells, RailBuild fb) {
+        String stone = "minecraft:stone_bricks";
+        // the junction's ground: the station's bank and wall cut back where the line leaves its track, ballast under the curve
+        for (long c : jcells) {
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            int[] ab = local(station, x, z);
+            if (ab[0] >= 0 && ab[0] <= CityStation.LENGTH && ab[1] >= -1 && ab[1] <= 1) continue;   // the station's own track bed
+            int gr = g(x, z);
+            for (int y = gr + 1; y < ty - 1; y++) plan.set(x, y, z, stone);
+            plan.set(x, ty - 1, z, "minecraft:gravel");
+            for (int y = ty; y <= Math.max(gr, ty + 5); y++) plan.set(x, y, z, CityPlan.AIR);
+            h.put(c, ty - 1); fixed.put(c, ty - 1); taken.add(c); plan.rail.add(c);
+        }
+        // the line's earthworks: not on a street (crossed on its paving, only cleared over it), the station's track bed, other works
+        Map<Long, int[]> top = new HashMap<>();   // column -> {highest block written, lowest air written}
+        for (int[] op : fb.ops) {
+            int x = op[0], y = op[1], z = op[2], kind = op[3];
+            long c = CityPlan.cell(x, z);
+            Integer sl = plan.street.get(c);
+            if (sl != null && (kind == RailBuild.CLEAR ? y <= sl : y < sl + RailPlanner.OVER)) continue;   // its paving kept, a bridge's deck over it
+            if (openWater(x, z) || (stationZone.contains(c) && local(station, x, z)[1] >= -2)) continue;
+            if (lots.contains(c) || plan.naval.contains(c) || airportZone.contains(c) || fortZone.contains(c) || monumentZone.contains(c) || plan.harbour.contains(c) || plan.bridge.contains(c)) continue;
+            if (sl == null && taken.contains(c) && !plan.rail.contains(c) && !stationZone.contains(c)) continue;
+            plan.set(x, y, z, kind == RailBuild.CLEAR ? CityPlan.AIR : RailBuild.OFFLINE[kind]);
+            if (sl != null) continue;
+            int[] tp = top.computeIfAbsent(c, k -> new int[]{Integer.MIN_VALUE, Integer.MAX_VALUE});
+            if (kind == RailBuild.CLEAR) tp[1] = Math.min(tp[1], y); else if (kind != RailBuild.FENCE && kind != RailBuild.MAST) tp[0] = Math.max(tp[0], y);   // a fence or a mast stands on the ground
+        }
+        for (Map.Entry<Long, int[]> e : top.entrySet()) {
+            long c = e.getKey();
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lv = e.getValue()[0] != Integer.MIN_VALUE ? e.getValue()[0] : Math.min(g(x, z), e.getValue()[1] == Integer.MAX_VALUE ? g(x, z) : e.getValue()[1] - 1);
+            h.put(c, lv); fixed.put(c, lv); taken.add(c);
+        }
+        // the line's own columns (its formation 5 wide), kept from the houses
+        for (double[] c : fb.line)
+            for (int i = -3; i <= 3; i++)
+                for (int k = -3; k <= 3; k++) {
+                    int x = (int) Math.floor(c[0]) + i, z = (int) Math.floor(c[2]) + k;
+                    if (Math.hypot(x + 0.5 - c[0], z + 0.5 - c[2]) <= 2.6) { plan.rail.add(CityPlan.cell(x, z)); taken.add(CityPlan.cell(x, z)); }
+                }
+        // the track: the junction's two ends and its curve first, then the line's
+        String tb = CityStation.TRACK_BLOCK;
+        plan.set(j[0], ty, j[1], RailBuild.trackState(tb, j[2], true));
+        plan.set(jb.bx, ty, jb.bz, RailBuild.trackState(tb, jb.hOut, true));
+        plan.railTrack.add(new int[]{j[0], ty, j[1], j[2], 1});
+        plan.railTrack.add(new int[]{jb.bx, ty, jb.bz, jb.hOut, 1});
+        plan.railCurves.add(new double[]{j[0], ty, j[1], jb.bx, ty, jb.bz, jb.s1x, ty, jb.s1z, jb.s2x, ty, jb.s2z, jb.a1x, jb.a1z, jb.a2x, jb.a2z, 0});
+        for (int[] b : fb.track) {
+            if (b[0] == jb.bx && b[2] == jb.bz && b[1] == ty) continue;   // the junction's far end, laid already
+            plan.set(b[0], b[1], b[2], RailBuild.trackState(tb, b[3], b[4] == 1));
+            plan.railTrack.add(b);
+        }
+        plan.railCurves.addAll(fb.curves);
+        // the siding's end: a buffer stop over its last block facing the trains that come in, the goods station beside its middle
+        int[] end = fb.nodes.get(fb.nodes.size() - 1);
+        int hd = end[2], ey = end[3], dx = RailGeom.DX[hd], dz = RailGeom.DZ[hd];
+        int x0 = end[0] - dx * SIDING, z0 = end[1] - dz * SIDING, sg = goodsSide(x0, z0, hd, ey - 1);
+        int dir = dx + dz < 0 ? 1 : 0;
+        String buffer = CityStation.BUFFER_BLOCK + "[facing=" + CityStation.facing(-dx, -dz) + ",style=standard,waterlogged=false]";
+        plan.set(end[0], ey + 1, end[1], buffer);
+        railKeep.put(CityPlan.pack(end[0], ey + 1, end[1]), buffer);
+        plan.railBinds.add(new int[]{end[0], ey + 1, end[1], 0, -1, 0, dir, 1});
+        if (sg != 0) {
+            int mx = x0 + dx * SIDING / 2, mz = z0 + dz * SIDING / 2, gx = mx - dz * 2 * sg, gz = mz + dx * 2 * sg;
+            plan.set(gx, ey, gz, CityStation.STATION_BLOCK + "[assembling=false,waterlogged=false]");
+            railKeep.put(CityPlan.pack(gx, ey, gz), CityStation.STATION_BLOCK + "[assembling=false,waterlogged=false]");
+            plan.railBinds.add(new int[]{gx, ey, gz, mx - gx, 0, mz - gz, dir, 0});
+            taken.add(CityPlan.cell(gx, gz));
+        }
+        plan.freightName = (plan.name.isEmpty() ? "" : plan.name + " ") + "港站";
+        plan.siding = new int[]{x0, z0, hd, SIDING, ey};
+        plan.railCrossings = fb.crossings;
+        plan.railOverbridges = fb.overbridges;
+        double jl = 0;
+        double[][] js = RailGeom.sample(jb.s1x, 0, jb.s1z, jb.s2x, 0, jb.s2z, jb.a1x, jb.a1z, jb.a2x, jb.a2z, 0.5);
+        for (int i = 1; i < js.length; i++) jl += Math.hypot(js[i][0] - js[i - 1][0], js[i][2] - js[i - 1][2]);
+        plan.railLength = fb.length + jl;
+        freightLine = fb;
+        // the way kept open over the track (3 across, 4 up, round a curve too): cleared now (a batter of a higher part of the line
+        // may have reached over a lower one) and kept so (freightTouchUp)
+        List<double[]> pts = new ArrayList<>(fb.line);
+        for (double[] q : js) pts.add(new double[]{q[0], ty, q[2], 0});
+        for (double[] c : pts) {
+            int y = (int) Math.floor(c[1] + 1e-6);
+            for (int i = -2; i <= 2; i++)
+                for (int k = -2; k <= 2; k++) {
+                    int x = (int) Math.floor(c[0]) + i, z = (int) Math.floor(c[2]) + k;
+                    if (Math.hypot(x + 0.5 - c[0], z + 0.5 - c[2]) > 2.1) continue;
+                    for (int yy = y + 1; yy <= y + 4; yy++) railOpen.add(CityPlan.pack(x, yy, z));
+                }
+        }
+        freightTouchUp();
+    }
+
+    /**
+     * CITY-28: the passes after the line (lamps, step slabs at a crossing, a tram's rails, a roof's eaves) may have put something in
+     * a train's way or on the track: the way taken out again, the track, its buffer stop and its goods station put back. Returns
+     * the blocks put right.
+     */
+    private int freightTouchUp() {
+        int n = 0;
+        for (long k : railOpen) {
+            int x = CityPlan.unpackX(k), y = CityPlan.unpackY(k), z = CityPlan.unpackZ(k);
+            String b = plan.get(x, y, z);
+            if (b != null && !b.equals(CityPlan.AIR) && !b.startsWith(CityStation.TRACK_BLOCK) && !b.startsWith(CityStation.BUFFER_BLOCK) && !b.startsWith(CityStation.STATION_BLOCK)) { plan.set(x, y, z, CityPlan.AIR); n++; }
+        }
+        String tb = CityStation.TRACK_BLOCK;
+        for (int[] b : plan.railTrack) {
+            String want = RailBuild.trackState(tb, b[3], b[4] == 1);
+            if (!want.equals(plan.get(b[0], b[1], b[2]))) { plan.set(b[0], b[1], b[2], want); n++; }
+        }
+        for (Map.Entry<Long, String> e : railKeep.entrySet()) {
+            int x = CityPlan.unpackX(e.getKey()), y = CityPlan.unpackY(e.getKey()), z = CityPlan.unpackZ(e.getKey());
+            if (!e.getValue().equals(plan.get(x, y, z))) { plan.set(x, y, z, e.getValue()); n++; }
+        }
+        return n;
     }
 
     // ------------------------------------------------------------------ airport (CITY-21)
@@ -2966,10 +4361,36 @@ public final class CityPlanner {
         int relief = gs.isEmpty() ? 0 : gs.get(gs.size() * 9 / 10) - gs.get(gs.size() / 10);
         kind = CityIdentity.kind(riverTown, seaTown, relief, province);
         plan.kind = CityIdentity.TYPES[kind];
+        terrainStyle(seed, relief);
         plan.seaPort = seaTown;
         // a town on the sea takes a harbour's name half the time (-haven, -sluis, -zijl, -duin, -hoek)
         plan.name = CityIdentity.name(seed ^ (0x51ED27L * (province + 1)), cx, cz, seaTown && CityFort.hash(seed, cx, 77, cz) < 0.5 ? CityIdentity.PORT : kind);   // the province too: two provinces' towns of one seed and site differ
         plan.log.add("town " + plan.name + ": " + plan.kind + (seaTown ? " with a sea port" : "") + " in " + plan.province + " (ground spread " + relief + ")");
+    }
+
+    /**
+     * CITY-30 (user 11-05 "按地形换城的风格"): the town's style by its ground (CityIdentity.style) over its province's, each of its
+     * colours, gable, road and street trees the style's STYLE_ODDS of the time (by the seed, not the designs' draw). A plain town
+     * keeps its province's.
+     */
+    private void terrainStyle(long seed, int relief) {
+        int st = CityIdentity.style(riverTown, seaTown, relief);
+        plan.style = CityIdentity.STYLES[st];
+        if (st == CityIdentity.PLAIN || p.mut(CityParams.MUT_NO_TERRAIN_STYLE)) return;
+        Random r = new Random(seed * 0x9E3779B97F4A7C15L + 0x7E55A1L);
+        double o = CityIdentity.STYLE_ODDS;
+        if (r.nextDouble() < o) { swapTo(0, CityIdentity.STYLE_PALETTES[st][0]); swapTo(1, CityIdentity.STYLE_PALETTES[st][1]); }
+        if (r.nextDouble() < o) wallTown = CityIdentity.STYLE_WALL[st];
+        if (r.nextDouble() < o) roofTown = CityIdentity.STYLE_ROOF[st];
+        if (r.nextDouble() < o) quartzTown = CityIdentity.STYLE_QUARTZ[st];
+        if (r.nextDouble() < o) roadStyle = CityIdentity.STYLE_ROAD[st];
+        if (r.nextDouble() < o) favRoof = CityIdentity.STYLE_GABLE[st];
+        if (r.nextDouble() < o) { treeMain = CityIdentity.STYLE_TREE[st][0]; treeSecond = CityIdentity.STYLE_TREE[st][1]; }
+        if (wallTown == 1 && roofTown == 2) roofTown = 0;
+        plan.character = CityAngled.PALETTES[palOrder[0]][0] + "/" + CityAngled.PALETTES[palOrder[1]][0] + " " + CityAngled.ROOFS[favRoof]
+                + " | walls " + WALLS[wallTown] + ", roofs " + ROOFS_T[roofTown] + ", trim " + (quartzTown ? "quartz" : "sandstone") + ", road " + ROADS[roadStyle] + ", square " + SQUARES[squareStyle];
+        plan.skyline = plan.skyline.replaceAll(", trees .*$", ", trees " + CityIdentity.TREES[treeMain] + "/" + CityIdentity.TREES[treeSecond]);
+        plan.log.add("style " + plan.style + ": " + plan.character);
     }
 
     private double wd(double x, double z) {
@@ -4275,7 +5696,14 @@ public final class CityPlanner {
                     plan.set(x, lev, z, "minecraft:stone_bricks");
                     plan.set(x, lev + 1, z, Math.floorMod(v - v0, 8) == 4 ? "minecraft:stone_bricks" : "minecraft:stone_brick_wall");
                     if (Math.floorMod(v - v0, 8) == 4) plan.set(x, lev + 2, z, "minecraft:lantern[hanging=false]");
-                    if (!wet) { for (int y = g(x, z) + 1; y < lev; y++) plan.set(x, y, z, "minecraft:stone_bricks"); taken.add(c); h.put(c, lev); fixed.put(c, lev); }
+                    if (!wet) {
+                        // CITY-27: a parapet on the water's edge is the bank's wall too: down into the water, an embankment
+                        int ws = Integer.MIN_VALUE;
+                        for (int[] e : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (water(x + e[0], z + e[1])) ws = Math.max(ws, t.water(x + e[0], z + e[1]));
+                        for (int y = ws == Integer.MIN_VALUE ? g(x, z) + 1 : Math.min(g(x, z) + 1, ws - 2); y < lev; y++) plan.set(x, y, z, ws != Integer.MIN_VALUE && y <= ws + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
+                        if (ws != Integer.MIN_VALUE) plan.embankment.add(c);
+                        taken.add(c); h.put(c, lev); fixed.put(c, lev);
+                    }
                     else plan.harbour.add(c);
                     continue;
                 }
@@ -4946,8 +6374,13 @@ public final class CityPlanner {
                 Integer lev = fixed.get(CityPlan.cell(x + d[0], z + d[1]));
                 if (lev == null) continue;
                 if (wv[1] == 1) {        // fill side: a wall up to the structure's level with a railing on top
-                    for (int y = g(x, z) + 1; y <= lev; y++) plan.set(x, y, z, "minecraft:stone_bricks");
+                    // CITY-27: on the water's edge (beside a great port's quay) the wall goes down into the water as an embankment's
+                    int ws = Integer.MIN_VALUE;
+                    for (int[] e : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (t.wet(x + e[0], z + e[1]) && !plan.ponds.contains(CityPlan.cell(x + e[0], z + e[1]))) ws = Math.max(ws, t.water(x + e[0], z + e[1]));
+                    int from = ws == Integer.MIN_VALUE ? g(x, z) + 1 : Math.min(g(x, z) + 1, ws - 2);
+                    for (int y = from; y <= lev; y++) plan.set(x, y, z, ws != Integer.MIN_VALUE && y <= ws + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
                     plan.set(x, lev + 1, z, "minecraft:stone_brick_wall");
+                    if (ws != Integer.MIN_VALUE) plan.embankment.add(c);
                     h.put(c, lev);
                 } else {                 // cut side: the bank faced with masonry down to the structure's level
                     for (int y = lev + 1; y <= g(x, z); y++) plan.set(x, y, z, "minecraft:stone_bricks");

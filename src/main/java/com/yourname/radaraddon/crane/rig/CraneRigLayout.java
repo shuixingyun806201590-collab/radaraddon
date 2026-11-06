@@ -25,15 +25,26 @@ import java.util.Set;
  *       pin, TK-005); slide part = the cell in front of the tip; hook part = the cell below the head.</li>
  *   <li>Known limit (as the old peelInFront): tower blocks in front of a hinge's cut plane that touch the boom go with
  *       the boom.</li>
+ *   <li>GAN-1 (PL-015 gantry): a trolley block rides the girder cell on its {@code side}; unlike the other joints the
+ *       trolley block goes with its part - the only joint that does (the girder cell is the "joint" of the cut), pivot =
+ *       the trolley block. It travels along its FACING both ways, as far as every cell it rests on stays over its parent
+ *       part and none runs into a parent cell (a leg, a post: {@link #trolleyLimits}). A trolley whose side would take
+ *       the parent's pivot (built against the tower / a leg) is refused (JOINT_TAKEN).</li>
  * </ul>
  * Inner crane bases / ordinance_tel blocks are classified PLAIN by the caller (no second slew level). Top-level class.
  */
 public final class CraneRigLayout {
 	private CraneRigLayout() {}
 
-	public static final int PLAIN = 0, HINGE = 2, TIP = 3, SECTION = 4, HEAD_HOOK = 5;
-	/** Part kinds: the base part turns about the base axis, then luff / slide / hoist. */
-	public static final int ROOT = 0, LUFF = 1, SLIDE = 2, HOIST = 3;
+	public static final int PLAIN = 0, HINGE = 2, TIP = 3, SECTION = 4, HEAD_HOOK = 5, TROLLEY_BLOCK = 6;
+	/** Part kinds: the base part turns about the base axis, then luff / slide / hoist; GAN-1 trolley (appended). */
+	public static final int ROOT = 0, LUFF = 1, SLIDE = 2, HOIST = 3, TROLLEY = 4;
+	/** GAN-2: a gantry base's root - the whole crane moves along the base's (horizontal) facing (appended). */
+	public static final int TRAVEL = 5;
+	/** GAN-1: farthest a trolley travels either way (blocks). */
+	public static final int MAX_TROLLEY = 64;
+	/** GAN-2: farthest a gantry travels from where it was assembled (blocks). */
+	public static final int MAX_TRAVEL = 128;
 	public static final int MAX_PARTS = 8;
 	/** Longest boom (TelescopicBoomMath.MAX_SECTIONS). */
 	public static final int MAX_SECTIONS = 16;
@@ -42,14 +53,23 @@ public final class CraneRigLayout {
 
 	static final int[][] DIR = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
 
-	/** A block of the crane: kind and FACING (meaningful for hinge, tip, section). Mutable only while laying out. */
+	/**
+	 * A block of the crane: kind and FACING (meaningful for hinge, tip, section, trolley); a trolley's {@code side}: the
+	 * face toward the girder it rides (0 down: on top of it, 1 up: under it). Mutable only while laying out.
+	 */
 	public static final class Node {
 		public int kind;
 		public int facing;
+		public int side;
 
 		public Node(int kind, int facing) {
+			this(kind, facing, 0);
+		}
+
+		public Node(int kind, int facing, int side) {
 			this.kind = kind;
 			this.facing = facing;
+			this.side = side;
 		}
 	}
 
@@ -58,15 +78,21 @@ public final class CraneRigLayout {
 		public final int index;
 		/** Parent part index (-1 for the base part). */
 		public final int parent;
-		/** ROOT, LUFF, SLIDE or HOIST. */
+		/** ROOT, LUFF, SLIDE, HOIST or TROLLEY. */
 		public final int kind;
 		/** The joint block (in the parent), its cut face, and this part's pivot (luff: the hinge; else the cell across the cut). */
 		public final long joint;
 		public final int cut;
 		public final long pivot;
-		/** LUFF: turn axis (0 x, 1 y, 2 z); ROOT: the base axis; SLIDE: travel = cut; SLIDE: most slide (sections). */
+		/**
+		 * LUFF: turn axis (0 x, 1 y, 2 z); ROOT: the base axis; SLIDE / TROLLEY: travel = cut; SLIDE: most slide
+		 * (sections); TROLLEY: farthest ahead (along cut) - {@link #back} the farthest back (GAN-1).
+		 */
 		public final int axis;
-		public final int maxSlide;
+		public int maxSlide;
+		public int back;
+		/** TROLLEY: the girder side (Node.side). */
+		public int side;
 		public final List<Long> blocks = new ArrayList<>();
 
 		Part(int index, int parent, int kind, long joint, int cut, long pivot, int axis, int maxSlide) {
@@ -95,6 +121,14 @@ public final class CraneRigLayout {
 	 * by a base at {@code base} facing {@code baseFacing}; the seed is the cell in front of the base.
 	 */
 	public static Result layout(Map<Long, Node> nodes, long base, int baseFacing) {
+		return layout(nodes, base, baseFacing, ROOT);
+	}
+
+	/**
+	 * GAN-2: {@code rootKind} ROOT (a crane base: the root slews) or TRAVEL (a gantry base: the root moves along
+	 * {@code baseFacing}; its row gets maxSlide = MAX_TRAVEL and back = the near foot's length, {@link #footLength}).
+	 */
+	public static Result layout(Map<Long, Node> nodes, long base, int baseFacing, int rootKind) {
 		Result r = new Result();
 		long seed = offset(base, baseFacing, 1);
 		if (nodes == null || nodes.isEmpty() || !nodes.containsKey(seed)) {
@@ -108,12 +142,12 @@ public final class CraneRigLayout {
 		for (Long p : nodes.keySet()) {
 			partOf.put(p, 0);
 		}
-		r.parts.add(new Part(0, -1, ROOT, base, baseFacing, seed, axisOf(baseFacing), 0));
+		r.parts.add(new Part(0, -1, rootKind == TRAVEL ? TRAVEL : ROOT, base, baseFacing, seed, axisOf(baseFacing), 0));
 
 		List<Long> joints = new ArrayList<>();
 		for (Map.Entry<Long, Node> e : nodes.entrySet()) {
 			int k = e.getValue().kind;
-			if (k == HINGE || k == TIP || k == HEAD_HOOK) {
+			if (k == HINGE || k == TIP || k == HEAD_HOOK || k == TROLLEY_BLOCK) {
 				joints.add(e.getKey());
 			}
 		}
@@ -123,8 +157,36 @@ public final class CraneRigLayout {
 		});
 		for (long j : joints) {
 			Node jn = nodes.get(j);
-			int cut = cutFace(jn);
 			int owner = partOf.get(j);
+			if (jn.kind == TROLLEY_BLOCK) {
+				// GAN-1: the girder cell under (over) the trolley is the cut's joint; the trolley block goes with its part
+				long g = offset(j, jn.side, 1);
+				if (!nodes.containsKey(g) || partOf.get(g) != owner) {
+					r.error = nodes.containsKey(g) ? JOINT_TAKEN : EMPTY_JOINT;
+					r.errorAt = j;
+					return r;
+				}
+				List<Long> child = frontComponent(nodes, partOf, owner, g, opposite(jn.side), j);
+				if (child.contains(r.parts.get(owner).pivot)) {
+					// GAN-1 review 7: against the tower / a leg - the whole tower would ride the trolley
+					r.error = JOINT_TAKEN;
+					r.errorAt = j;
+					return r;
+				}
+				if (r.parts.size() >= MAX_PARTS) {
+					r.error = TOO_MANY_PARTS;
+					return r;
+				}
+				int idx = r.parts.size();
+				Part part = new Part(idx, owner, TROLLEY, j, jn.facing, j, axisOf(jn.facing), 0);
+				part.side = jn.side;
+				r.parts.add(part);
+				for (long p : child) {
+					partOf.put(p, idx);
+				}
+				continue;
+			}
+			int cut = cutFace(jn);
 			long start = offset(j, cut, 1);
 			if (!nodes.containsKey(start) || partOf.get(start) != owner) {
 				r.error = nodes.containsKey(start) ? JOINT_TAKEN : EMPTY_JOINT;
@@ -152,7 +214,82 @@ public final class CraneRigLayout {
 		for (Part p : r.parts) {
 			Collections.sort(p.blocks);
 		}
+		if (r.parts.get(0).kind == TRAVEL) {
+			r.parts.get(0).maxSlide = MAX_TRAVEL;
+			r.parts.get(0).back = footLength(partOf, base, baseFacing);
+		}
+		for (Part p : r.parts) {
+			if (p.kind == TROLLEY) {
+				int[] lim = trolleyLimits(partOf, p.index, p.parent, p.side, p.cut, p.blocks);
+				p.maxSlide = lim[0];
+				p.back = lim[1];
+			}
+		}
 		return r;
+	}
+
+	/**
+	 * GAN-1: how far a trolley travels {ahead (along {@code facing}), back}, in blocks moved (the start cell not counted):
+	 * every cell of it resting on its parent (the cell on {@code side} is the parent's) must stay over the parent - the
+	 * least run of parent cells beyond each such cell, each way - and no cell of it may run into a parent cell (a leg, a
+	 * post: review 1; the probe never sees the crane's own parts). At most MAX_TROLLEY; no resting cell: 0 / 0.
+	 */
+	static int[] trolleyLimits(Map<Long, Integer> partOf, int self, int parent, int side, int facing, List<Long> blocks) {
+		int ahead = MAX_TROLLEY, back = MAX_TROLLEY;
+		boolean any = false;
+		for (long c : blocks) {
+			ahead = Math.min(ahead, free(partOf, parent, c, facing));
+			back = Math.min(back, free(partOf, parent, c, opposite(facing)));
+			long under = offset(c, side, 1);
+			Integer o = partOf.get(under);
+			if (o == null || o != parent) {
+				continue;
+			}
+			any = true;
+			ahead = Math.min(ahead, run(partOf, parent, under, facing));
+			back = Math.min(back, run(partOf, parent, under, opposite(facing)));
+		}
+		return any ? new int[] {ahead, back} : new int[] {0, 0};
+	}
+
+	/** GAN-1 review 1: steps {@code c} can move toward {@code facing} before entering a parent cell (at most MAX_TROLLEY). */
+	static int free(Map<Long, Integer> partOf, int parent, long c, int facing) {
+		for (int k = 1; k <= MAX_TROLLEY; k++) {
+			Integer o = partOf.get(offset(c, facing, k));
+			if (o != null && o == parent) {
+				return k - 1;
+			}
+		}
+		return MAX_TROLLEY;
+	}
+
+	/**
+	 * GAN-2: the near foot - root cells in a row from the seed (the cell in front of the base) along the base's facing, at
+	 * least 1 (the seed is the root's). The gantry may travel while the rail reaches under the foot's front cell.
+	 */
+	static int footLength(Map<Long, Integer> partOf, long base, int facing) {
+		int n = 0;
+		while (n < MAX_TRAVEL) {
+			Integer o = partOf.get(offset(base, facing, n + 1));
+			if (o == null || o != 0) {
+				break;
+			}
+			n++;
+		}
+		return Math.max(1, n);
+	}
+
+	/** Parent cells in a row beyond {@code from} toward {@code facing} (at most MAX_TROLLEY). */
+	static int run(Map<Long, Integer> partOf, int parent, long from, int facing) {
+		int n = 0;
+		while (n < MAX_TROLLEY) {
+			Integer o = partOf.get(offset(from, facing, n + 1));
+			if (o == null || o != parent) {
+				break;
+			}
+			n++;
+		}
+		return n;
 	}
 
 	/** Cut face of a joint node. */

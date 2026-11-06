@@ -115,7 +115,10 @@ public final class EcsLiveWorld implements EcsWorld {
     @Override public void guns(EcsGunPolicy policy, List<EcsTrackView> targets) {
         if (policy == EcsGunPolicy.RELEASE) {
             // RAM-1: ECS off / radar lost hands SeaRAM turrets back to their own mode at once (no waiting for the lease).
-            for (EcsShooter s : armory) if (s instanceof EcsSeaRamShooter r) r.release(console);
+            for (EcsShooter s : armory) {
+                if (s instanceof EcsSeaRamShooter r) r.release(console);
+                else if (s instanceof EcsBeamPdShooter z) z.release(console);
+            }
         }
         switch (policy) {
             case RELEASE -> CiwsGunControl.release(level, console);
