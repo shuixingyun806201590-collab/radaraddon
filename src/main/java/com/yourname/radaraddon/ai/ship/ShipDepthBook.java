@@ -104,7 +104,9 @@ public final class ShipDepthBook {
 			r.ready[i] = Float.NaN;
 			if (checks < SELF_CHECK) {
 				checks++;
+				long t0 = System.nanoTime();
 				double s = gen.probe(px, pz);
+				tally.spend(now, System.nanoTime() - t0);
 				syncProbes++;
 				if (Double.compare(s, w) != 0) {
 					mismatches++;
@@ -118,7 +120,9 @@ public final class ShipDepthBook {
 			}
 		}
 		if (Double.isNaN(h)) {
+			long t0 = System.nanoTime();
 			h = gen.probe(px, pz);
+			tally.spend(now, System.nanoTime() - t0);
 			syncProbes++;
 		}
 		r.known[i] = (float) h;

@@ -355,6 +355,16 @@ public class Perf2Harness {
 			out.append(String.format(Locale.ROOT, "\"budget\":{\"known\":%d,\"nan\":%d,\"offers\":%d,\"charges\":%d,\"known2\":%d,\"sync2\":%d},",
 				known, nan, g.offered.size(), g.charges, known2, g.probes - syncBefore));
 		}
+		// 1b. 11-06 time cap: a 1 ns allowance lets the first probe of a tick through and sends the rest to the worker; a new tick resets it
+		{
+			ShipDepthBook b = new ShipDepthBook(64 + 1);
+			ShipDepthTally t = new ShipDepthTally(24, 1L);
+			SyncGen g = new SyncGen(w);
+			int known = 0, known2 = 0;
+			for (int i = 0; i < 100; i++) if (!Double.isNaN(b.floorY(i * 8, 0, 1, t, g))) known++;
+			for (int i = 200; i < 300; i++) if (!Double.isNaN(b.floorY(i * 8, 0, 2, t, g))) known2++;
+			out.append(String.format(Locale.ROOT, "\"timecap\":{\"known\":%d,\"known2\":%d,\"offers\":%d},", known, known2, g.offered.size()));
+		}
 		// 2. self check: a worker that is off by one is caught within SELF_CHECK answers and dropped; no wrong value is ever returned
 		{
 			ShipDepthBook b = new ShipDepthBook(4096);

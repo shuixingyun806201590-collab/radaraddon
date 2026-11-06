@@ -17,7 +17,9 @@ import java.util.Map;
  */
 public final class ShipDepth {
 	static final int CELL = ShipDepthBook.CELL, PROBES_PER_TICK = 24, REGIONS_MAX = 2048;
-	static final ShipDepthTally TALLY = new ShipDepthTally(PROBES_PER_TICK);
+	/** 11-06 spark hbiwYQwol3: at most 3 ms of synchronous generator probes per tick; the rest go to the worker. */
+	static final long PROBE_NANOS_PER_TICK = 3_000_000L;
+	static final ShipDepthTally TALLY = new ShipDepthTally(PROBES_PER_TICK, PROBE_NANOS_PER_TICK);
 	private static final Map<ServerLevel, ShipDepthBook> BOOKS = new IdentityHashMap<>();
 	private static final Map<ServerLevel, ShipDepthLevelGen> GENS = new IdentityHashMap<>();
 	private static final Map<Integer, ShipDepthBook> BY_CAPTURE = new java.util.HashMap<>();

@@ -127,6 +127,9 @@ def unit_checks(u, p):
     b = u["budget"]
     check(b["known"] == 24 and b["nan"] == 76 and b["offers"] == 76 and b["charges"] == 48 and b["known2"] == 48,
           "unit: 24 probes a tick, the other 76 NaN and offered to the worker; next tick 24 more become known (from worker answers): %s" % b)
+    tc = u["timecap"]
+    check(tc["known"] == 1 and tc["known2"] == 1 and tc["offers"] == 198,
+          "unit: 11-06 time cap - once a tick's probe time is spent the rest go to the worker, next tick starts fresh: %s" % tc)
     s = u["selfcheck"]
     check(s["wrong"] == 0 and s["mismatch"] == 1 and s["off"], "unit: self check drops a bad worker: %s" % s)
     l = u["lru"]
@@ -184,6 +187,7 @@ MUTATIONS = [
     ("worker answer taken without the allowance", {"ai/ship/ShipDepthBook.java": [
         ("		int px = cx * CELL + CELL / 2, pz = cz * CELL + CELL / 2;\n",
          "		int px = cx * CELL + CELL / 2, pz = cz * CELL + CELL / 2;\n		if (r != null && r.ready != null && !Float.isNaN(r.ready[i])) { r.known[i] = r.ready[i]; return r.known[i]; }\n")]}, "identity", None),
+    ("time cap off", {"ai/ship/ShipDepthTally.java": [("if (used >= perTick || spent >= nanosPerTick) return false;", "if (used >= perTick) return false;")]}, "unit", "timecap"),
     ("self check off", {"ai/ship/ShipDepthBook.java": [("if (checks < SELF_CHECK) {", "if (false) {")]}, "corrupt", None),
     ("eviction drops everything", {"ai/ship/ShipDepthBook.java": [("if (dropped >= EVICT || r.used > cut) continue;", "if (false) continue;")]}, "unit", "lru"),
     ("memo cleared whole", {"campaign/CampaignHeightMemo.java": [("if (youngSize >= limit) turnover();", "if (youngSize >= limit) clear();")]}, "unit", "memo"),
@@ -204,6 +208,8 @@ def mutation_fails(jv, out, mode, part, ticks):
         x = u[part]
         if part == "budget":
             return not (x["known"] == 24 and x["nan"] == 76)
+        if part == "timecap":
+            return not (x["known"] == 1 and x["known2"] == 1)
         if part == "lru":
             return x["hotReprobed"] != 0
         return not (x["lostRecent"] == 0 and x["hotLost"] == 0)
