@@ -4,6 +4,7 @@ Runs the pure classes (SrgInvoke, CampaignPoolPurge, PhysSuspectRank) with javac
 world-side wiring on the real sources. Game code is not compiled here (no Minecraft classpath): wiring is source-checked only.
 """
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,7 @@ def check(ok, why):
 HARNESS = r'''
 package perftest;
 import com.yourname.radaraddon.ai.SrgInvoke;
+import com.yourname.radaraddon.deadlystrike.DsMissileShipIdentity;
 import com.yourname.radaraddon.campaign.CampaignPoolPurge;
 import com.yourname.radaraddon.vs2.PhysSuspectRow;
 import com.yourname.radaraddon.vs2.PhysSuspectRank;
@@ -71,6 +73,14 @@ public class PerfShipPhysTest {
     String tag = PhysSuspectRank.tag(rows.get(10));
     ok(tag.contains("POOL") && tag.contains("m9165t") && tag.length() <= 48, "tag: pool + mass, <=48 chars: " + tag);
     ok(PhysSuspectRank.line(p).startsWith("#159 s159 "), "line: id + name first");
+    // MS-ID: same ship id, xgetl then another blueprint
+    ok(DsMissileShipIdentity.decide(null, "xgetl", ""), "msid: TAOV AI_INFO xgetl is a missile ship");
+    ok(!DsMissileShipIdentity.decide(null, "swallow_t", "default-xgetl"), "msid: new tenant swallow_t not a missile ship despite old xgetl schematic");
+    ok(DsMissileShipIdentity.decide("default:xgetl", "", ""), "msid: campaign xgetl");
+    ok(!DsMissileShipIdentity.decide("default:noxes-FOX3", "xgetl", ""), "msid: campaign blueprint wins over AI_INFO");
+    ok(DsMissileShipIdentity.decide(null, "", "default-xgetl"), "msid: no AI network falls back to the yard schematic");
+    ok(DsMissileShipIdentity.needsYardScan(null, "") && !DsMissileShipIdentity.needsYardScan(null, "jh17"), "msid: yard scan only without names");
+    ok(DsMissileShipIdentity.named("ai_campaign_x-xgetl") && !DsMissileShipIdentity.named("xgetl2") && !DsMissileShipIdentity.named(null), "msid: named()");
     if (fails > 0) { System.err.println(fails + " failed"); System.exit(1); }
   }
 }
@@ -81,6 +91,7 @@ FILES = {
     "com/yourname/radaraddon/campaign/CampaignPoolPurge.java": J / "campaign/CampaignPoolPurge.java",
     "com/yourname/radaraddon/vs2/PhysSuspectRow.java": J / "vs2/PhysSuspectRow.java",
     "com/yourname/radaraddon/vs2/PhysSuspectRank.java": J / "vs2/PhysSuspectRank.java",
+    "com/yourname/radaraddon/deadlystrike/DsMissileShipIdentity.java": J / "deadlystrike/DsMissileShipIdentity.java",
 }
 
 # (file key, old, new, expected failure text)
@@ -101,6 +112,12 @@ MUTANTS = [
      "rank: most-pushed body listed"),
     ("com/yourname/radaraddon/vs2/PhysSuspectRank.java", "Comparator.comparing(PhysSuspectRow::isStatic).thenComparing(heavy)", "heavy",
      "rank: dynamic before static"),
+    ("com/yourname/radaraddon/deadlystrike/DsMissileShipIdentity.java",
+     "if (aiInfoName != null && !aiInfoName.isBlank()) return named(aiInfoName);", "",
+     "msid: new tenant swallow_t"),
+    ("com/yourname/radaraddon/deadlystrike/DsMissileShipIdentity.java",
+     "if (campaignBlueprint != null && !campaignBlueprint.isBlank()) return named(campaignBlueprint);", "",
+     "msid: campaign blueprint wins"),
 ]
 
 
@@ -151,7 +168,7 @@ check("bumpManagers(ship);" in camp and "noteOurs(sl, id);" in camp, "keepCampai
 
 bodies = (J / "campaign/CampaignBodies.java").read_text(encoding="utf-8")
 runtime = (J / "campaign/CampaignRuntime.java").read_text(encoding="utf-8")
-check("if(d.clock%20==7)CampaignBodies.keepFromTaov(l,u);if(u.shell)" in runtime, "every live unit (shells too) gets the keep heartbeat")
+check("if(u.live()&&d.clock%20==7)CampaignBodies.keepFromTaov(l,u);" in runtime, "every live unit (shells too) gets the keep heartbeat")
 bind = bodies.split("private static boolean bind(")[1].split("private static boolean virtualize(")[0]
 check(bind.find("AiFarKeep.keepCampaign(l,ship,u.shipId)") > bind.find('u.representation="LIVE"') > 0,
       "bind keeps the hull right after it goes LIVE")
@@ -182,6 +199,89 @@ diag = (J / "vs2/PhysicsDiagCommands.java").read_text(encoding="utf-8")
 check("PhysicsHistoryLog.onPipelineSample(pipe, event.getServer());" in diag, "diag tick passes the server to the light sampler")
 sus = (J / "vs2/PhysLowTpsSuspects.java").read_text(encoding="utf-8")
 check("applyForce" not in sus and "setStatic" not in sus, "suspect scan only reads")
+
+# ---- holdsChunksFor wiring for a ShipPilot-flown campaign warship ----
+HOLD = r"""
+package holdtest;
+import java.util.concurrent.ConcurrentHashMap;
+public class HoldProbe {
+  static final long CLAIM_TICKS = 200;
+  static final ConcurrentHashMap<Long, Long> OURS = new ConcurrentHashMap<>();
+  static final ConcurrentHashMap<Long, Integer> DIM = new ConcurrentHashMap<>();
+  static final ConcurrentHashMap<Long, Object> TICKETS = new ConcurrentHashMap<>();
+  static class SL { long t; final Object d = new Object(); long getGameTime(){ return t; } Object dimension(){ return d; } }
+  @@BODY@@
+  static int fails;
+  static void ok(boolean c, String why){ if(!c){ System.err.println("FAIL " + why); fails++; } }
+  public static void main(String[] a){
+    SL sl = new SL(); long id = 182;
+    ok(!holdsChunksFor(sl, id), "hold: never seen as ours (old levelOf bug) -> TAOV fake player loads chunks");
+    boolean all = true;
+    for (long t = 0; t < 2000; t++) {
+      sl.t = t;
+      if (t % 20 == 7) OURS.put(id, t);                                                    // CampaignRuntime -> keepFromTaov -> keepCampaign -> noteOurs
+      if (t % 5 == 0) { TICKETS.put(id, Boolean.TRUE); DIM.put(id, System.identityHashCode(sl.dimension())); } // CampaignBodies.update -> pulse
+      if (t >= 7 && !holdsChunksFor(sl, id)) all = false;
+    }
+    ok(all, "hold: campaign ship flown by ShipPilot holds chunks every tick after the first heartbeat");
+    sl.t = 3000; ok(!holdsChunksFor(sl, id), "hold: stale claim");
+    OURS.put(id, 3000L); TICKETS.remove(id); ok(!holdsChunksFor(sl, id), "hold: no follow ticket");
+    if (fails > 0) System.exit(1);
+  }
+}
+"""
+
+
+def hold_run(far_src):
+    m = re.search(r"public static boolean holdsChunksFor\(ServerLevel sl, long id\) \{.*?\n\t\}", far_src, re.S)
+    if not m:
+        return None
+    body = m.group(0).replace("public static boolean holdsChunksFor(ServerLevel sl", "static boolean holdsChunksFor(SL sl")
+    with tempfile.TemporaryDirectory(prefix="hold-") as tmp:
+        t = pathlib.Path(tmp)
+        f = t / "holdtest/HoldProbe.java"
+        f.parent.mkdir(parents=True)
+        f.write_text(HOLD.replace("@@BODY@@", body), encoding="utf-8")
+        c = subprocess.run([shutil.which("javac"), "-encoding", "UTF-8", "-d", str(t / "out"), str(f)], capture_output=True, text=True)
+        if c.returncode:
+            return c
+        return subprocess.run([shutil.which("java"), "-cp", str(t / "out"), "holdtest.HoldProbe"], capture_output=True, text=True, timeout=60)
+
+
+if shutil.which("javac"):
+    h = hold_run(far)
+    check(h is not None and h.returncode == 0, "real holdsChunksFor: campaign warship (ShipPilot-flown) counts as ours with a follow ticket"
+          + ("" if h is not None and h.returncode == 0 else " " + (h.stderr[-400:] if h is not None else "method not found")))
+    for old, new, why in [("&& TICKETS.containsKey(id)", "", "hold: no follow ticket"),
+                          ("if (at == null || sl.getGameTime() - at > CLAIM_TICKS) return false;", "if (at == null) return false;", "hold: stale claim")]:
+        check(far.count(old) == 1, "hold mutant site present: " + why)
+        mh = hold_run(far.replace(old, new))
+        check(mh is not None and mh.returncode != 0 and why in mh.stderr, "hold mutant caught: " + why)
+upd = bodies.split("public static void update(ServerLevel l,CampaignSavedData d,CampaignUnit u){")[1].split("/** The hull keeps the campaign team")[0]
+check(upd.find("CampaignAiPilots.tick(l,d,u,ship);") < upd.find("if(d.clock%5==0)com.yourname.radaraddon.ai.AiFarKeep.pulse(l,u.shipId,p.x,p.y,p.z);") and upd.count("AiFarKeep.pulse") == 1,
+      "update pulses the follow ticket for every live non-shell unit, whoever flies it (ShipPilot included)")
+check("RadarAddonMod.LOGGER.warn(\"AiFarKeep.keepFromManager failed" in keep or "LOGGER.warn(\"AiFarKeep.keepFromManager failed" in far,
+      "keepFromManager failure logs a rate-limited WARN (not swallowed)")
+pilot = (J / "ai/AiPilotTickets.java").read_text(encoding="utf-8")
+check("AiFarKeep.holdsChunksFor(sl, id)" in pilot, "AiPilotTickets.skip asks holdsChunksFor")
+
+# ---- MS-ID wiring ----
+air = (J / "deadlystrike/DsMissileShipAirframe.java").read_text(encoding="utf-8")
+scan = air.split("private static boolean scan(ServerLevel sl, long shipId) {")[1].split("public static void forget(")[0]
+check("getShipSlug" not in scan and "hostName" not in scan and "hostSlug" not in scan,
+      "missile ship identity ignores the VS slug and per-id remembered names")
+check("DsMissileShipIdentity.decide(campaign, info, fromBe)" in scan and "AiInfoName.of(vs)" in scan and "unit.blueprint" in scan,
+      "identity from campaign blueprint / current AI_INFO / yard schematic")
+reset = (J / "ai/MissileShipReset.java").read_text(encoding="utf-8")
+check(all(x in reset for x in ("DsPolicyStore.forgetHost(shipId);", "DsMissileShipAirframe.forget(shipId);", "AiMissileShip.forget(shipId);")),
+      "pool reset clears remembered names, airframe cache, missile memory")
+ams = (J / "ai/AiMissileShip.java").read_text(encoding="utf-8")
+check("DsLearnPilot.retire(m.learnLease, e.getKey().getGameTime());" in ams.split("public static void forget(long shipId) {")[1].split("public static void clearAll()")[0],
+      "forget retires the learning lease")
+mix = (J / "mixin/taov/MixinAIPoolArenaKeep.java").read_text(encoding="utf-8")
+ret = mix.split('@Inject(method = "discard", at = @At("RETURN")')[1].split('@Inject(method = "discard", at = @At("HEAD")')[0]
+check('"com.yourname.radaraddon.ai.MissileShipReset"' in ret and "radarMissile$pooled.invoke(null, id);" in ret,
+      "every completed TAOV discard (ours or wild) resets missile-ship state")
 
 print(("FAILED: " + "; ".join(FAILS)) if FAILS else "ALL PASS")
 sys.exit(1 if FAILS else 0)
