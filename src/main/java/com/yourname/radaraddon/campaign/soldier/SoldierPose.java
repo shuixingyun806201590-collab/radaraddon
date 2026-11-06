@@ -51,7 +51,7 @@ public final class SoldierPose {
         }
     }
 
-    static float mod(float a, float m) {
+    public static float mod(float a, float m) {
         float r = a % m;
         return r < 0 ? r + m : r;
     }

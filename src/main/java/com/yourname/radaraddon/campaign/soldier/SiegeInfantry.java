@@ -176,10 +176,20 @@ public final class SiegeInfantry {
         for (ServerPlayer p : near) if (Math.hypot(p.getX() - o.x, p.getZ() - o.z) <= IN_TOWN) players++;
         int[] kinds = SoldierRoster.squad(o.count, players, alive(o.town), flying);
         int squad = ++squads, made = 0;
-        BlockPos at = kinds.length == 0 ? null : spawnPoint(l, o.town, sec, o.sector, near);
+        int[] why = new int[WHY.length];
+        BlockPos at = kinds.length == 0 ? null : spawnPoint(l, o.town, sec, o.sector, near, why);
         if (at != null) for (int i = 0; i < kinds.length; i++) if (spawn(l, o, kinds[i], squad, i, kinds.length, at)) made++;
-        RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {}", o.town, squad, made,
-                kinds.length, java.util.Arrays.toString(kinds), o.sector, at);
+        if (kinds.length == 0) {
+            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: none spawned -> sector {} (town full: {} alive)", o.town, squad, o.sector, alive(o.town));
+        } else if (at == null) {
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < WHY.length; i++) if (why[i] > 0) s.append(s.length() == 0 ? "" : ", ").append(WHY[i]).append(' ').append(why[i]);
+            RadarAddonMod.LOGGER.warn("[Siege] town {} infantry squad {}: no spawn place for {} -> sector {} ({} players near; tries turned down: {})",
+                    o.town, squad, java.util.Arrays.toString(kinds), o.sector, near.size(), s);
+        } else {
+            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {} ({} alive in town)", o.town, squad, made,
+                    kinds.length, java.util.Arrays.toString(kinds), o.sector, at.toShortString(), alive(o.town));
+        }
     }
 
     private static boolean spawn(ServerLevel l, CampaignSiegeInfantryOrder o, int kind, int squad, int i, int n, BlockPos at) {
@@ -208,7 +218,10 @@ public final class SiegeInfantry {
      * CampaignCitySiege.holder), on standable ground near the sector's ground level (not a roof), in a loaded chunk, away from
      * every player but within reach, not on a ship.
      */
-    static BlockPos spawnPoint(ServerLevel l, int town, SiegeSectors sec, int target, List<ServerPlayer> near) {
+    /** Why spawn tries were turned down (log line when a squad finds no place). */
+    static final String[] WHY = {"outside sector", "chunk not loaded", "player within " + (int) SPAWN_MIN, "no player within " + (int) REACH, "no floor", "on a ship"};
+
+    static BlockPos spawnPoint(ServerLevel l, int town, SiegeSectors sec, int target, List<ServerPlayer> near, int[] why) {
         int n = sec.zones.size();
         int[] holder = new int[n];
         for (int i = 0; i < n; i++) holder[i] = CampaignCitySiege.holder(town, i);
@@ -220,18 +233,26 @@ public final class SiegeInfantry {
                 for (int t = 0; t < TRIES; t++) {
                     double a = RNG.nextDouble() * Math.PI * 2, r = RNG.nextDouble() * SPAWN_SPREAD;
                     int x = Mth.floor(z.x + .5 + Math.cos(a) * r), zz = Mth.floor(z.z + .5 + Math.sin(a) * r);
-                    if (sec.at(x, zz) != id) continue;
-                    if (l.getChunkSource().getChunkNow(x >> 4, zz >> 4) == null) continue;
+                    if (sec.at(x, zz) != id) { why[0]++; continue; }
+                    if (l.getChunkSource().getChunkNow(x >> 4, zz >> 4) == null) { why[1]++; continue; }
                     double nearest = Double.MAX_VALUE;
                     for (ServerPlayer p : near) nearest = Math.min(nearest, Math.hypot(p.getX() - x, p.getZ() - zz));
-                    if (nearest < far || nearest > REACH) continue;
+                    if (nearest < far) { why[2]++; continue; }
+                    if (nearest > REACH) { why[3]++; continue; }
                     int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, zz);
-                    // the street band round the sector's floor level: a roof well above it is skipped, terraced ground still fits
-                    for (int y = Math.min(top, z.level + 6); y >= z.level - 8; y--) {
+                    int[] band = SoldierRoster.band(z.level, top);
+                    boolean floor = false;
+                    for (int y = band[0]; y >= band[1]; y--) {
                         if (!w.standable(x, y, zz)) continue;
+                        floor = true;
                         BlockPos at = new BlockPos(x, y, zz);
-                        if (VS2ReflectionHelper.getShipManagingPos(l, at) != null) break;
+                        if (VS2ReflectionHelper.getShipManagingPos(l, at) != null) { why[5]++; break; }
                         return at;
+                    }
+                    if (!floor) {
+                        // last resort: the open surface of the column (a street or plaza under open sky)
+                        if (w.standable(x, top, zz) && VS2ReflectionHelper.getShipManagingPos(l, new BlockPos(x, top, zz)) == null) return new BlockPos(x, top, zz);
+                        why[4]++;
                     }
                 }
             }

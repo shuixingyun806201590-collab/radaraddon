@@ -22,6 +22,7 @@ MUTANTS = [
     ("soldier/SoldierShot.java", "bodyAt <= blockAt", "true", "shot"),
     ("soldier/SoldierRoster.java", "if (i != target && holder[i] == FOE && t && touch[target][i]) out.add(i);", "", "queue"),
     ("soldier/SoldierRoster.java", "if (t && holder[target] == FOE) out.add(target);", "", "queue"),
+    ("soldier/SoldierRoster.java", "if (Math.abs(top - level) > LEVEL_TRUST) return new int[]{top, top - 12};", "", "queue"),
     ("soldier/SoldierShot.java", "return walking ? s * 2 : s;", "return s;", "shot"),
     ("soldier/SoldierPathBudget.java", "if (used >= PER_TICK) return false;", "", "budget"),
     ("soldier/SoldierYield.java", "if (along < 0 || along > AHEAD) return false;", "", "yield"),

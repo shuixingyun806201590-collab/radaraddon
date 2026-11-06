@@ -18,7 +18,8 @@ import net.minecraft.util.Mth;
  * kind and pose (soldier_<kind>_<hold|walk|aim|reload>, the weapon baked in on its own track, so no held item is drawn on top),
  * the clip tick from SoldierPose.frame (raise / shouldered / lower, reload once, hold and walk loops; walk follows the feet).
  * The art faces -Z with its origin at the feet in blocks: one yaw turn (180 - body yaw), no flip, scale once (1). The models are
- * parsed off the render thread the first time a kind is seen (a soldier is skipped for those frames). Vanilla death tilt and
+ * parsed off the render thread the first time a kind is seen (skipped only until its hold model is in; a pose still parsing
+ * shows hold). Vanilla death tilt and
  * hurt tint. Client only (entity renderer, no Flywheel). Top-level class.
  */
 public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
@@ -35,12 +36,15 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
     @Override
     public void render(SiegeSoldier soldier, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         int kind = soldier.kind();
-        boolean ready = true;
-        for (int p = SoldierPose.HOLD; p <= SoldierPose.RELOAD; p++) ready &= SamModels.ready(SoldierKind.model(kind, p));
-        if (ready) {
-            float since = soldier.tickCount - soldier.clientChanged() + partial;
-            float[] f = SoldierPose.frame(soldier.clientPose(), soldier.clientBefore(), since, soldier.tickCount + partial,
-                    soldier.walkAnimation.position(partial));
+        // start parsing every pose of this kind off the render thread; draw as soon as the clip for this frame is in (a pose still
+        // parsing falls back to hold, so one slow or broken file never hides the soldier)
+        for (int p = SoldierPose.HOLD; p <= SoldierPose.RELOAD; p++) SamModels.ready(SoldierKind.model(kind, p));
+        float since = soldier.tickCount - soldier.clientChanged() + partial;
+        float[] f = SoldierPose.frame(soldier.clientPose(), soldier.clientBefore(), since, soldier.tickCount + partial,
+                soldier.walkAnimation.position(partial));
+        String id = SoldierKind.model(kind, (int) f[0]);
+        if (!SamModels.ready(id)) { id = SoldierKind.model(kind, SoldierPose.HOLD); f[1] = SoldierPose.mod(soldier.tickCount + partial, SoldierPose.HOLD_LOOP); }
+        if (SamModels.ready(id)) {
             pose.pushPose();
             float body = Mth.rotLerp(partial, soldier.yBodyRotO, soldier.yBodyRot);
             pose.mulPose(Axis.YP.rotationDegrees(180f - body));
@@ -48,7 +52,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
                 float d = Mth.sqrt((soldier.deathTime + partial - 1f) / 20f * 1.6f);
                 pose.mulPose(Axis.ZP.rotationDegrees(Math.min(1f, d) * 90f));
             }
-            SamModels.raw(SoldierKind.model(kind, (int) f[0]), -1, new float[]{f[1]}, pose, buffers, light,
+            SamModels.raw(id, -1, new float[]{f[1]}, pose, buffers, light,
                     LivingEntityRenderer.getOverlayCoords(soldier, 0f));
             pose.popPose();
         }

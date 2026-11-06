@@ -36,6 +36,7 @@ public final class SoldierContent {
     @SubscribeEvent
     public static void setup(FMLCommonSetupEvent e) {
         CampaignCitySiege.infantry = new SoldierSource();
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Siege] soldier runtime plugged in (radaraddon:siege_soldier {})", SOLDIER != null ? "registered" : "NOT registered");
     }
 
     @SubscribeEvent
