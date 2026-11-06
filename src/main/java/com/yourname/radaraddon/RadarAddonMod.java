@@ -820,6 +820,13 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> CRANE_RAIL_ITEM = ITEMS.register(
       "crane_rail", () -> new BlockItem((Block)CRANE_RAIL.get(), new net.minecraft.world.item.Item.Properties())
    );
+   /** GAN-A v3: travel bogie (龙门吊行走台车) - the wheeled foot of a gantry leg on the rail; looks only, no logic. */
+   public static final RegistryObject<Block> CRANE_GANTRY_BOGIE = BLOCKS.register(
+      "crane_gantry_bogie", com.yourname.radaraddon.crane.rig.CraneBogieBlock::new
+   );
+   public static final RegistryObject<Item> CRANE_GANTRY_BOGIE_ITEM = ITEMS.register(
+      "crane_gantry_bogie", () -> new BlockItem((Block)CRANE_GANTRY_BOGIE.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<MenuType<OrdinanceTankMenu>> ORDINANCE_TANK_MENU = MENUS.register(
       "ordinance_tank", () -> IForgeMenuType.create((windowId, inv, data) -> new OrdinanceTankMenu(windowId, inv, data.readBlockPos()))
    );

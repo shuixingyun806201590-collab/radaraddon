@@ -42,5 +42,11 @@
   - 丑：小车改成黄色（RAL 1003）车身 + 黑黄警示端梁，四个轮子用"高盒 + 宽盒"十字拼成近圆形，轮毂贴图；顶上起升卷筒（两侧挡板）+ 驱动电机 + 联轴器；轮子之间留空，从下面能看到边梁和主梁。行走座四角包黑黄警示边，顶上红石灯底座。重轨换成浅色混凝土台身、两块垫板、工字钢轨（轨底 / 轨腰 / 亮色轨头），轨头齐方块顶面。
   - 贴图（`crane_trolley_paint / stripe / wheel / tread / motor`、`crane_gantry_shell / port / flange`、`crane_rail_bed / plate / head / web`），删掉 `crane_trolley_frame.png`；所有面写明 UV、cutout、`ambientocclusion: false`。方块状态、ID、物品模型不变。
   - 测试：`tools/ai/test_gantry_art.py`（34 项：贴图存在、元素在格内、无同向共面、轮子十字同像素、轴口在方块中心透明、正面封死、重轨不遮挡 / 形状 = 模型 / 剔面规则、小车方块状态没动）。
+- 第三版（Claude Opus 5.5，11-06，用户："这轮子都没建模好啊"，附码头门座吊 / 龙门吊参考图）：
+  - 新方块 `crane_gantry_bogie` 龙门吊行走台车（`CraneBogieBlock`，顶层类，`HORIZONTAL_AXIS`，放在重轨上自动顺轨；`noOcclusion`、形状 = 模型；无方块实体、无逻辑，只是门腿的脚，粘进门架跟着走；能走多远仍由行走座那条重轨决定）。模型：两只 7 px 双轮缘车轮（踏面 x 6..10 = 轨头，y 0 = 轨顶，轮缘伸到轨头两侧下方 0.5 px）、小号黄铜轴箱和吊杆、黄色端梁（两端警示条）、一侧行走减速电机、立柱和门腿座板。新 ID 只追加（方块 + 物品），配方 / 掉落 / 中英文名与提示。
+  - 小车轮子改成 6 px 圆轮（三层嵌套盒拼像素圆），上部整体抬 2 px。
+  - 轮子侧面贴图改成"一个模型像素一个贴图像素"的轮面图集（`crane_trolley_wheel.png`：7 px、6 px 轮面和 2 px 轴箱盖），暗轮辋 + 亮轮辐 + 黄铜轮毂，远看能认出是圆轮；嵌套盒每层窄 0.05 px，同一点同一像素。
+  - 演示页：`tools/ai/build_gantry_demo.py`（three.js，可开大车 / 小车 / 起升，速度、限位、碰到方块停、拆开瞬间回原位都照游戏规则；轮子不转，游戏里也是静态模型）。截图 `gantry-demo-overview.png`、`gantry-bogie.png`、`gantry-trolley-wheels.png`。
+  - 测试：`test_gantry_art.py` 55 项（加：轮子一模型像素一贴图像素、台车踏面在轨头上、轮缘在轨头两侧、台车注册 / 方块状态 / 形状 = 模型 / 放在轨上顺轨）。
 - 预览：`tools/ai/build_gantry_preview.py`（three.js 按模组自己的模型和贴图搭一台龙门吊），截图 `docs/ai/previews/gantry/gantry-overview.png`、`gantry-blocks.png`、`gantry-blocks-side.png`、`gantry-trolley.png`（第二版）。
-- 编译待验：`CraneRailBlock` 的 `noOcclusion` / `getShape`。实机待验：贴图在游戏光照下的明暗、物品栏图标、挂梁下小车的翻转、轴口里半轴是否看得见、重轨旁方块不再透视。
+- 编译待验：`CraneRailBlock` 的 `noOcclusion` / `getShape`；第三版 `CraneBogieBlock` 与注册。实机待验：行走台车放在重轨上的朝向、轮缘与轨头的贴合、粘进门架后跟着走；贴图在游戏光照下的明暗、物品栏图标、挂梁下小车的翻转、轴口里半轴是否看得见、重轨旁方块不再透视。

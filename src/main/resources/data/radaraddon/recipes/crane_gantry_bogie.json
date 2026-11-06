@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IAI",
+    "W W"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "A": {
+      "item": "create:andesite_alloy"
+    },
+    "W": {
+      "item": "create:large_cogwheel"
+    }
+  },
+  "result": {
+    "item": "radaraddon:crane_gantry_bogie",
+    "count": 2
+  }
+}
