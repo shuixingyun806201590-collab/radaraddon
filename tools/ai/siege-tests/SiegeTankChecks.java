@@ -5,6 +5,7 @@ import com.yourname.radaraddon.campaign.city.CitySiting;
 import com.yourname.radaraddon.campaign.siege.SiegeCapture;
 import com.yourname.radaraddon.campaign.siege.SiegeDirector;
 import com.yourname.radaraddon.campaign.siege.SiegeSectors;
+import com.yourname.radaraddon.campaign.siege.SiegeSpotCheck;
 import com.yourname.radaraddon.campaign.siege.SiegeTankBoard;
 import com.yourname.radaraddon.campaign.siege.SiegeTankOrder;
 import com.yourname.radaraddon.campaign.siege.SiegeTankPlan;
@@ -51,6 +52,7 @@ public final class SiegeTankChecks {
     public static void main(String[] args) {
         groups();
         board();
+        spots();
         List<SiegeSectors> towns = towns();
         cap(towns);
         sectors(towns);
@@ -79,6 +81,46 @@ public final class SiegeTankChecks {
             }
         check(keys.size() == SiegeTankBoard.ZONES * 64, "defenders' keys are unique per town and sector (" + keys.size() + ")");
         check(SiegeTankPlan.groupKey(5, SiegeTankPlan.group(1), -1) == SiegeTankPlan.groupKey(5, SiegeTankPlan.group(1), 0), "an unsaved sector (-1) groups as sector 0");
+    }
+
+    // ---------------- where a defender's hull may be built (user 11-06: roofs, courtyards, on its end, sunk) ----------------
+    static void spots() {
+        int[] flat = new int[121];
+        boolean[] ground = new boolean[121];
+        java.util.Arrays.fill(flat, 70);
+        java.util.Arrays.fill(ground, true);
+        check(SiegeSpotCheck.verdict(true, 70, 70, flat, ground, true, false) == SiegeSpotCheck.OK, "spot: a level street with solid ground and a clear box is built on");
+        int[] kerb = flat.clone();
+        kerb[3] = 69;
+        check(SiegeSpotCheck.verdict(true, 70, 72, kerb, ground, true, false) == SiegeSpotCheck.OK, "spot: a kerb one lower under the hull's edge and a street 2 up the slope are fine");
+        boolean[] room = ground.clone();
+        room[60] = false;
+        check(SiegeSpotCheck.verdict(true, 70, 70, flat, room, true, false) == SiegeSpotCheck.ROOF, "spot: a column with air under its top (a roof over a room) is no ground");
+        int[] step = flat.clone();
+        step[10] = 71;
+        check(SiegeSpotCheck.verdict(true, 70, 70, step, ground, true, false) == SiegeSpotCheck.UNEVEN, "spot: a column higher than the centre under the hull (stairs, a wall) is refused");
+        int[] drop = flat.clone();
+        drop[120] = 67;
+        check(SiegeSpotCheck.verdict(true, 70, 70, drop, ground, true, false) == SiegeSpotCheck.UNEVEN, "spot: a drop under the hull's edge (it would tip) is refused");
+        check(SiegeSpotCheck.verdict(true, 70, 70, flat, ground, false, false) == SiegeSpotCheck.BLOCKED, "spot: walls in the hull's box (a courtyard between houses) are refused");
+        check(SiegeSpotCheck.verdict(true, 76, 70, flat, ground, true, false) == SiegeSpotCheck.OFF_LEVEL, "spot: 6 over the street (a roof) is refused");
+        check(SiegeSpotCheck.verdict(false, 70, 70, flat, ground, true, false) == SiegeSpotCheck.UNLOADED, "spot: an unloaded chunk waits");
+        int[] gap = flat.clone();
+        gap[5] = Integer.MIN_VALUE;
+        check(SiegeSpotCheck.verdict(true, 70, 70, gap, ground, true, false) == SiegeSpotCheck.UNLOADED, "spot: a hull square reaching an unloaded chunk waits");
+        check(SiegeSpotCheck.verdict(true, 70, 70, flat, ground, true, true) == SiegeSpotCheck.WATER, "spot: water is refused");
+        // 11-06 after a reload: five defenders built on the beach by the player's spawn, far from the besieged town
+        check(SiegeSpotCheck.place(2, 300, 900, 100) == SiegeSpotCheck.OK, "place: a cell in a sector, away from nodes, spawn and players");
+        check(SiegeSpotCheck.place(-1, 300, 900, 100) == SiegeSpotCheck.OUTSIDE, "place: a cell outside the town's sectors (the beach) is refused");
+        check(SiegeSpotCheck.place(0, 20, 900, 100) == SiegeSpotCheck.NODE, "place: a cell on a campaign node is refused");
+        check(SiegeSpotCheck.place(0, 300, 10, 100) == SiegeSpotCheck.SPAWN, "place: a cell at the world spawn is refused");
+        check(SiegeSpotCheck.place(0, 300, 900, 5) == SiegeSpotCheck.PLAYER, "place: a cell on a player is refused");
+        check(SiegeSpotCheck.inTown(3, 9999, 120, false), "in town: a defender in a sector");
+        check(SiegeSpotCheck.inTown(-1, 130, 120, false), "in town: a virtual defender just past the edge");
+        check(!SiegeSpotCheck.inTown(-1, 930, 120, false), "in town: a virtual defender 930 m out (the beach by the spawn) is out of town");
+        check(!SiegeSpotCheck.inTown(-1, 930, 120, true), "in town: a real hull 930 m out is out of town");
+        check(SiegeSpotCheck.inTown(-1, 200, 120, true), "in town: a real hull chasing 80 m past the edge stays");
+        check(SiegeSpotCheck.WHY.length == SiegeSpotCheck.PLAYER + 1, "spot: every verdict has a reason");
     }
 
     // ---------------- the board ----------------
