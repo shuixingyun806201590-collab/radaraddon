@@ -83,6 +83,8 @@
   - `end`：`finish(..., false)`，和攻下时同一套清理（攻城飞机返航、士兵 `end`、待接单、防空 `CampaignCityFlak.forget`），城仍是敌占、可再攻。
   - 测试：`test_siege_rules` 加 `force()` 一条；`test_siege_glue` 加 8 条指令契约；全过。**未编译**。
 
+- 11-06 用户实测反馈后：攻城开始派守军、没占区块时地面单派往玩家所在区块（ef96ecd5）；攻城飞机每秒重新对准城里的玩家、3 分钟无人回家，没人坐载具时不派固定翼（0a404340）。平衡：**用户拍板“保持现在的难度”**，验收门改为实测值（见 PL-016 4.5），`tools/ai/siege-tests/SiegeSim.java` 按运行时规则补了“没占区块→往玩家处”。
+
 ## 7 风险与未知
 - 已核：按 group 找据点的地方（`formationSite`、`CampaignHerald`、`CampaignSiegeView`、`CampaignRaids`）都是等值比较据点自己的号，新号段不会命中；`siegeUnit` 会命中（见第 3 段，按据点增援对待）。
 - ~~攻城进行中时 `CampaignFront.contest` 仍可能开新据点~~ → 11-06 已做成双向互斥（整合会话要求）：`CampaignFront.free(l,d)` = 没有争夺中的据点 **且** `CampaignCitySiege.anyActive` 为假；据点开启的两处（新开、排队顺延）都改用它；攻城一侧仍是 `SiegeGate` 的 BUSY。`city_siege` 关时攻城不挡据点。

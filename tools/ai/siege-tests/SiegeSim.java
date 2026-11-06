@@ -95,6 +95,7 @@ final class SiegeSim {
                 in.enemiesNear = present > 0 ? tanks[target] + helis.size() : 0;
                 in.liveTanks = live;
                 in.frontTarget = lastTaken >= 0 && cap[lastTaken].holder == SiegeCapture.OURS ? lastTaken : held > 0 ? firstHeld(cap) : -1;
+                if (in.frontTarget < 0 && present > 0) in.frontTarget = target;   // as the runtime (a237a6b8): nothing held -> where the players are
                 taken = lost = dDeaths = 0;
                 dDamage = 0;
                 SiegeOrder o = dir.step(in, 5);
