@@ -14,7 +14,8 @@ public final class SiegeDirector {
     static final String[] NAMES = {"tanks", "infantry", "gun-heli", "aa-heli", "attack-jet", "bombers"};
     /** Points per unit / per event (PL-016 4.5). */
     public static final int[] COST = {3, 1, 4, 4, 6, 10};
-    public static final int TANK_CAP = 5;
+    /** User 11-06: at most 3 T-72s at once (frame rate; was 5). Garrison, director buys and S5's cap all read this. */
+    public static final int TANK_CAP = 3;
     /** PL-016 D7: soldiers alive for one town at most, and a squad's size. */
     public static final int INFANTRY_CAP = 24, SQUAD_MIN = 4, SQUAD_MAX = 6;
     public static final double TAU = 60, PEAK_AT = 0.6, CALM_AT = 0.3;

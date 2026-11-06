@@ -166,7 +166,7 @@ public final class SiegeTankChecks {
             if (total > SiegeTankPlan.CAP) break;
         }
         System.out.printf("  cap: %d orders, %d tanks in, %d orders dropped after 30 s (cap full), most alive at once %d%n", orders, filled, waited, worst);
-        check(worst <= SiegeTankPlan.CAP && worst == SiegeTankPlan.CAP, "never more than 5 defenders alive over every town, and the cap is reached (" + worst + ")");
+        check(worst <= SiegeTankPlan.CAP && worst == SiegeTankPlan.CAP, "never more than " + SiegeTankPlan.CAP + " defenders alive over every town, and the cap is reached (" + worst + ")");
         check(waited > 0, "orders that met a full cap waited and were dropped after 30 s (" + waited + ")");
         check(SiegeTankPlan.admit(3, 4, 5) == 1 && SiegeTankPlan.admit(2, 5, 5) == 0 && SiegeTankPlan.admit(2, 0, 5) == 2 && SiegeTankPlan.admit(9, -1, 5) == 5,
                 "admit: what the cap leaves");

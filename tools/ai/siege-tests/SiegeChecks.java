@@ -283,7 +283,7 @@ public final class SiegeChecks {
         check(tanks, "director: never more than " + SiegeDirector.TANK_CAP + " tanks alive or on the way");
         check(bounds, "director: difficulty factor stays in " + SiegeDirector.M_MIN + "-" + SiegeDirector.M_MAX);
         // budget formula and the infantry switch
-        check(SiegeDirector.garrison(1, false) == 2 && SiegeDirector.garrison(4, false) == 5 && SiegeDirector.garrison(1, true) == 3 && SiegeDirector.garrison(4, true) == 5, "director: garrison town 1+n, capital 2+n, at most 5");
+        check(SiegeDirector.garrison(1, false) == 2 && SiegeDirector.garrison(4, false) == SiegeDirector.TANK_CAP && SiegeDirector.garrison(1, true) == 3 && SiegeDirector.garrison(4, true) == SiegeDirector.TANK_CAP, "director: garrison town 1+n, capital 2+n, at most TANK_CAP (" + SiegeDirector.TANK_CAP + ", user 11-06)");
         check(Math.abs(SiegeDirector.budgetFor(1, 1) - 6) < 1e-9 && Math.abs(SiegeDirector.budgetFor(4, 1.5) - 27) < 1e-9, "director: budget (6 + 4(n-1)) x m");
         SiegeDirector d = new SiegeDirector(7);
         SiegeDirectorInput in = new SiegeDirectorInput();
