@@ -153,6 +153,31 @@ public final class LanceCore {
         fireTicks++;
     }
 
+    /**
+     * 11-06 (user: "只需要把光矛的火炮底座取消装载 然后又装载就能跳过冷却"): the cooling this lance owes if it were taken apart now -
+     * what is left while cooling, what stopping would cost while firing or charging-free firing; 0 when idle or charging.
+     */
+    public int pendingCool() {
+        switch (phase) {
+            case COOLING: return Math.max(0, coolLeft);
+            case FIRING: return LanceTuning.coolTicks(fireTicks, stageIndex);
+            default: return 0;
+        }
+    }
+
+    public int pendingCoolTotal() {
+        return phase == LancePhase.FIRING ? LanceTuning.coolTicks(fireTicks, stageIndex) : coolTotal;
+    }
+
+    /** A reassembled lance picks up the cooling its mount still owes (only from idle; never shortens a cooling under way). */
+    public void resumeCooling(int left, int total, double heat) {
+        if (left <= 0 || phase != LancePhase.IDLE) return;
+        phase = LancePhase.COOLING;
+        coolLeft = left;
+        coolTotal = Math.max(total, left);
+        heatAtStop = Math.max(0.0, Math.min(1.0, heat));
+    }
+
     private void stop(LanceStep out) {
         heatAtStop = heat();
         coolTotal = LanceTuning.coolTicks(fireTicks, stageIndex);

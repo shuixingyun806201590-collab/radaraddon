@@ -55,6 +55,8 @@ import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContr
 public final class LanceServer {
     private static final Map<Object, LanceRuntime> RUN = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<UUID, LanceOverloadWatch> OVERLOAD = new HashMap<>();
+    /** 11-06: cooling owed per cannon mount (dimension@pos), so taking the mount apart and back does not skip it. Server thread. */
+    private static final Map<String, LanceCoolMemo> COOL = new HashMap<>();
 
     private LanceServer() {}
 
@@ -67,8 +69,15 @@ public final class LanceServer {
         if (r == null) return;
         long now = sl.getGameTime();
         // 开火面红石保持 = 按住：直接读炮座 FIRE_POWERED（读档后无红石更新也对）。
+        String coolKey = null;
         if (poce.getController() instanceof CannonMountBlockEntity mount) {
             r.held = mount.getBlockState().getOptionalValue(CannonMountBlock.FIRE_POWERED).orElse(r.held);
+            coolKey = sl.dimension().location() + "@" + mount.getBlockPos().asLong();
+            if (!r.coolRestored) { // 11-06: a reassembled lance keeps the cooling its mount owed
+                r.coolRestored = true;
+                LanceCoolMemo memo = COOL.get(coolKey);
+                if (memo != null) r.core.resumeCooling(memo.left(now), memo.total, memo.heat);
+            }
         }
         boolean trigger = r.trigger(now);
         if (!r.layout.valid) {
@@ -80,6 +89,12 @@ public final class LanceServer {
         }
         LanceCore.Energy energy = energyOf(poce);
         LanceStep step = r.core.tick(trigger, r.layout.radiators, energy);
+        if (coolKey != null) {
+            int owed = r.core.pendingCool();
+            if (owed > 0) COOL.put(coolKey, new LanceCoolMemo(now + owed, r.core.pendingCoolTotal(), r.core.heat()));
+            else COOL.remove(coolKey);
+            if (COOL.size() > 4096) COOL.entrySet().removeIf(e -> e.getValue().left(now) <= 0);
+        }
         Pose pose = (step.phase == LancePhase.IDLE && !step.phaseChanged) ? null : pose(sl, c, poce, r);
         if (pose == null && step.phase != LancePhase.IDLE) {
             applyHeat(poce, c, r, 0.0); // LANCE-2：热态改客户端连续叠层；这里只把 v1 留下的 heat=1/2 归零一次
@@ -370,5 +385,6 @@ public final class LanceServer {
     public static void stopped(ServerStoppedEvent event) {
         RUN.clear();
         OVERLOAD.clear();
+        COOL.clear();
     }
 }

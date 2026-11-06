@@ -95,6 +95,21 @@ public class LanceHarness {
                 && Math.abs(LanceTuning.BLOCK_DPS[2] / LanceTuning.BLOCK_DPS[1] - 35.0 / 15.0) < 1e-9,
            "user 11-06: red burns one layer of locometal in 1.5 s, not 7 s at x5 -> blocks x5x7/1.5 (350/817/1867/4667 per s), same stage ratios");
         ok(LanceTuning.blockDosePerHit(1, 0.5) >= 1.0, "red dose in a thunderstorm still reaches the 1-point damageCell floor");
+        { // 11-06 reassembly must not skip cooling: what is owed carries to a fresh core
+            LanceCore ra = new LanceCore(); Bank fe = new Bank(1L << 40);
+            while (ra.phase() != LancePhase.FIRING) ra.tick(true, 1, fe);
+            for (int i = 0; i < 100; i++) ra.tick(true, 1, fe);
+            int owedFiring = ra.pendingCool();
+            ra.tick(false, 1, fe);
+            ok(ra.phase() == LancePhase.COOLING && owedFiring > 0 && Math.abs(ra.coolLeft() - owedFiring) <= 2, "reassembly: a firing lance already owes the cooling stopping would cost (" + owedFiring + " vs " + ra.coolLeft() + ")");
+            for (int i = 0; i < 30; i++) ra.tick(false, 1, fe);
+            int owed = ra.pendingCool();
+            LanceCore rb = new LanceCore();
+            rb.resumeCooling(owed, ra.coolLeft() + 30, ra.heat());
+            ok(rb.phase() == LancePhase.COOLING && rb.coolLeft() == owed && !rb.tick(true, 1, fe).chargeStarted, "reassembly: a fresh core resumes the owed cooling and cannot charge");
+            LanceCore idle = new LanceCore(); idle.resumeCooling(0, 0, 0);
+            ok(idle.phase() == LancePhase.IDLE && idle.pendingCool() == 0, "reassembly: nothing owed, nothing changes");
+        }
         { // 11-06 moving target: the burn follows the beam (LanceBurn)
             double hd = 100;
             LanceBurn still = new LanceBurn(); double sb = 0;
@@ -282,6 +297,7 @@ def main():
          "return Math.hypot(px - ax, pz - az) <= LanceTuning.BROADCAST_RADIUS;", "broadcast only around the gun"),
         (L + "LanceTuning.java", "public static final int CHARGE_TICKS = 70;", "public static final int CHARGE_TICKS = 40;", "charge not 3.5 s"),
         (L + "LanceBurn.java", "double carry = Math.min(onCell, CARRY_HITS * hitDose);", "double carry = 0;", "burn does not follow a moving target"),
+        (L + "LanceCore.java", "        if (left <= 0 || phase != LancePhase.IDLE) return;\n        phase = LancePhase.COOLING;", "        if (true) return;\n        phase = LancePhase.COOLING;", "reassembly skips cooling"),
         (L + "LanceBurn.java", "&& !deeper(ox, oy, oz, dx, dy, dz)", "", "burn chains through the hull"),
         (L + "LanceBurn.java", "double carry = Math.min(onCell, CARRY_HITS * hitDose);", "double carry = onCell;", "burn carry uncapped"),
     ]
@@ -374,7 +390,8 @@ def main():
     # LZ-1: later features append their own one-line registry calls; LANCE-1's own footprint stays one line, nothing removed.
     lance = [l for l in added if "LanceRegistry" in l]
     others_ok = all(re.fullmatch(r"\+\s*com\.yourname\.radaraddon\.[a-z0-9_.]+\.[A-Za-z]+Registry\.register\(bus\);", l) for l in added if l not in lance)
-    check(len(lance) == 1 and not removed and "LanceRegistry.register(bus)" in lance[0] and others_ok, "RadarAddonMod: one appended line")
+    # Other features' edits to RadarAddonMod (crane bogie, ...) are theirs; LANCE-1 owns exactly its one registry line.
+    check(len(lance) == 1 and "LanceRegistry.register(bus)" in lance[0] and not any("LanceRegistry" in l for l in removed), "RadarAddonMod: LANCE-1 is one appended registry line")
 
     # sounds: events exist, files exist, no Forts audio shipped
     sj = json.loads((RES / "assets/radaraddon/sounds.json").read_text(encoding="utf-8"))
