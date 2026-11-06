@@ -130,6 +130,7 @@ public final class CampaignCitySiege {
         java.util.Arrays.fill(LAST_E, null);
         TOWN.clear();
         RECENT_IN.clear();
+        IDLE.clear();
         FORCED.clear();
         ORDERS.clear();
         SHAPES_SENT.clear();
@@ -433,6 +434,7 @@ public final class CampaignCitySiege {
         Map<UUID, Integer> here = new HashMap<>();
         for (ServerPlayer p : inTown) here.put(p.getUUID(), 1);
         if (events(l, d, cd, slot, city, sec, recent, here, town)) { finish(l, d, sd, slot, true); return; }
+        steer(l, d, slot, c, inTown);
         if (d.clock % 100 == 0) director(l, d, cd, slot, city, sec, inTown, liveTanks, contact);
         sd.siege.put(slot, city.pack());
         sd.setDirty();
@@ -489,6 +491,44 @@ public final class CampaignCitySiege {
         for (CampaignUnit u : d.units.values()) if (u.group == group(slot) && u.alive()) { u.task = "RETURN"; u.hostile = null; }
         if (infantry != null) infantry.end(l, slot);
         CampaignCityFlak.forget(slot);
+    }
+
+    /** Per siege aircraft: seconds it has had no player to go for (it goes home after IDLE_HOME). */
+    private static final Map<UUID, Integer> IDLE = new HashMap<>();
+    static final int IDLE_HOME = 180;
+
+    /**
+     * Once a second, the town's siege aircraft are kept on the players in town (user 11-06 test: they struck once, then circled):
+     * a stronghold's aircraft are re-aimed by CampaignFront every second, these had only the target they were spawned with, and as
+     * siege units they never give up on a lost contact. Each keeps its player while that player is in town and one it can hit
+     * (a helicopter anyone, a fixed-wing aircraft only a player in a vehicle, as CampaignRuntime.acquire decides), else takes
+     * another; a stale track is pointed at the player again; with nobody to go for for IDLE_HOME seconds it goes home.
+     */
+    private static void steer(ServerLevel l, CampaignSavedData d, int slot, Vec3 c, List<ServerPlayer> inTown) {
+        for (CampaignUnit u : d.units.values()) {
+            if (u.group != group(slot) || !u.alive() || !u.kind.mobile()) continue;
+            if (!u.task.equals("REINFORCE") && !u.task.equals("ENGAGE") && !u.task.equals("INVESTIGATE")) continue;
+            boolean heli = u.kind == CampaignKind.HELI;
+            ServerPlayer pick = null;
+            for (ServerPlayer p : inTown) {
+                if (!heli && CampaignIntel.playerShip(p) == 0) continue;
+                if (p.getUUID().equals(u.hostile)) { pick = p; break; }
+                if (pick == null) pick = p;
+            }
+            if (pick == null) {
+                int idle = IDLE.merge(u.id, 1, Integer::sum);
+                if (idle >= IDLE_HOME) { u.task = "RETURN"; u.hostile = null; IDLE.remove(u.id); d.setDirty(); }
+                continue;
+            }
+            IDLE.remove(u.id);
+            u.hostile = pick.getUUID();
+            if (d.clock - u.trackSeen > CampaignIntel.TRACK_HOLD) {   // lost track: fly at the player again
+                Vec3 at = CampaignIntel.playerPos(pick);
+                u.lastKnown = new Vec3(at.x, at.y + (heli ? 40 : 150), at.z);
+                u.lastSeen = d.clock;
+                if (u.task.equals("ENGAGE") && u.pos.distanceTo(u.lastKnown) > 250) u.task = "REINFORCE";
+            }
+        }
     }
 
     private static boolean touches(Vec3 at, List<ServerPlayer> players) {
@@ -667,7 +707,7 @@ public final class CampaignCitySiege {
         in.liveTanks = liveTanks;
         in.infantry = infantry != null && infantry.available(l, slot);
         in.liveInfantry = infantry != null ? infantry.alive(l, slot) : 0;
-        for (ServerPlayer p : inTown) if (CampaignIntel.airborne(l, p)) in.playersFlying = true;
+        for (ServerPlayer p : inTown) { if (CampaignIntel.airborne(l, p)) in.playersFlying = true; if (CampaignIntel.playerShip(p) != 0) in.playersInVehicles = true; }
         SiegeOrder o = city.director.step(in, 5);
         if (o == null || inTown.isEmpty()) return;
         RadarAddonMod.LOGGER.info("[Siege] town {} director {}", slot, o);

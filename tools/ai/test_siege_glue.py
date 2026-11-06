@@ -114,5 +114,8 @@ check("putInt(\"" not in sc and "SavedData" not in sc, "commands: no save keys o
 check("garrison(l, d, slot, city, sec," in cs and "city.garrisonSquads()" in cs and "SiegeDirector.garrison(players, city.capital)" in cs, "garrison: a beginning siege queues soldier squads and the garrison's tanks")
 check("if (in.frontTarget < 0) in.frontTarget = SiegeCity.busiest(LAST_P[slot]);" in cs, "garrison: with nothing held, ground orders go where the players are")
 
+check("steer(l, d, slot, c, inTown);" in cs and "IDLE_HOME = 180" in cs and "CampaignIntel.TRACK_HOLD" in cs, "aircraft: siege aircraft re-aimed at players in town every second, home after 3 min with nobody")
+check("if (!heli && CampaignIntel.playerShip(p) == 0) continue;" in cs and "in.playersInVehicles = true" in cs, "aircraft: fixed-wing only go for players in vehicles; the director knows whether any are")
+
 print("ALL PASS" if not FAILS else str(len(FAILS)) + " FAILED")
 sys.exit(1 if FAILS else 0)

@@ -21,6 +21,8 @@ public final class SiegeDirectorInput {
     public int liveTanks;
     /** Any player flying (an anti-aircraft helicopter only makes sense then). */
     public boolean playersFlying;
+    /** Any player in town in a VS vehicle (fixed-wing aircraft only attack vehicles; on foot only helicopters can hit them). */
+    public boolean playersInVehicles;
     /** The capital (bomber formations only there). */
     public boolean capital;
     /** Infantry exists (PL-016 D7/S8); until then infantry is never ordered. */
