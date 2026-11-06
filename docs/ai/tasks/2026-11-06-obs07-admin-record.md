@@ -97,7 +97,7 @@ OP 输入 `/radar_replay record start [名字]` 后，服务端开始录制：�
 - `test_replay_record_glue.py`：17044 项 + 通道/源码 6 项；变异 6/6 被杀：旁观者算乘员；远处无人船不降频；下载不查权限；每 tick 8 片；野箭也登记；指令权限 0。
 - 回归（本卡改动后重跑）：`test_observer_network` 1542（版本断言 3→4、编译清单加新包、FriendlyByteBuf 替身加字节数组）、`test_observer_replay` 271、`test_observer_replay_v3` 1348、`test_observer_recorder` 171、`test_observer_tactical_replay` 60、`test_observer_trail_fade` 108、`test_observer_weapon_chase` 622、`test_observer_map_layer` 21、`test_observer_rig` 83535、`test_observer_camera_math` 7214、`test_observer_camera_path` 9003、`test_observer_collision` 5962、`test_observer_terrain` 639、`test_observer_lifecycle` 32、`test_observer_appearance` 23、`test_replay_tactical_view` 774、`test_replay_screen_input` 39、`test_replay_free_camera` 29、`test_gps_engine` 206、`test_munition_final_runtime` 71、`test_console_stick`/`test_eo_weapons`/`test_observer_camera_order`/`test_observer_mouse_follow`/`test_weapon_cam_jitter`/`test_vs_destruction_ship_index` 通过。
 - 未跑：`test_observer_replay_pose`（本容器 Gradle 缓存无 JOML 1.10.5，环境原因）。
-- 提交：见交接与推送通知。
+- 提交：`ab1c61ba`（主体，基于 origin/integrate-20261014@6f71343c）+ 本卡结果提交。
 
 ## 7 风险与未知
 - 【未编译】：Forge 签名（`getAllLevels`、`sendSystemMessage`、`FriendlyByteBuf.readByteArray(int)`、`StringArgumentType.greedyString`）按 1.20.1 习惯写，需整合会话 `compileJava` 确认。
