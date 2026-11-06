@@ -14,4 +14,20 @@ public final class SamTrack {
   }
   return keys[keys.length-1][axis+1];
  }
+ /** Soldier path (PL-016 S8): no keys at all on this track. */
+ public boolean empty(){return keys.length==0;}
+ /**
+  * Soldier path (PL-016 S8 render cost): the three axes at once with one binary search - the same values sample() gives axis by
+  * axis with its linear scan (keys are in time order). out[0..2].
+  */
+ public void sample3(float time,float fallback,float[] out){
+  if(keys.length==0){out[0]=out[1]=out[2]=fallback;return;}
+  int n=keys.length;
+  if(time<=keys[0][0]){out[0]=keys[0][1];out[1]=keys[0][2];out[2]=keys[0][3];return;}
+  if(time>keys[n-1][0]){out[0]=keys[n-1][1];out[1]=keys[n-1][2];out[2]=keys[n-1][3];return;}
+  int lo=1,hi=n-1;
+  while(lo<hi){int m=(lo+hi)>>>1;if(time<=keys[m][0])hi=m;else lo=m+1;}
+  float[] a=keys[lo-1],b=keys[lo];float f=(time-a[0])/Math.max(.00001f,b[0]-a[0]);
+  out[0]=a[1]+(b[1]-a[1])*f;out[1]=a[2]+(b[2]-a[2])*f;out[2]=a[3]+(b[3]-a[3])*f;
+ }
 }

@@ -592,7 +592,7 @@ public final class SoldierChecks {
         check(fire.contains("RcwsGuns.chipSoft") && fire.contains("VEHICLE_CHIP"), "contract: VS hulls only get soft chips");
         check(!fire.contains("new ResourceLocation(\"radaraddon\", \"soldier"), "contract: no new sound ids");
         String rend = src("campaign/soldier/client/SiegeSoldierRenderer.java");
-        check(rend.contains("if (!SamModels.ready(id))") && rend.contains("SoldierPose.HOLD"), "contract: renderer draws as soon as this frame's clip (or hold) is parsed");
+        check(rend.contains("if (!SamModels.rawSoldier(") && rend.contains("SoldierPose.HOLD") && rend.contains("SoldierLod.level("), "contract: renderer draws as soon as this frame's clip (or hold) is parsed");
         String cl = src("campaign/soldier/client/SoldierClient.java");
         check(cl.contains("value = Dist.CLIENT") && cl.contains("EntityRenderersEvent.RegisterRenderers") && cl.contains("registerEntityRenderer(SoldierContent.SOLDIER"), "contract: renderer registered on the client mod bus");
         check(!src("campaign/soldier/SoldierContent.java").contains("Dist.CLIENT"), "contract: the entity type itself registers on both sides");
