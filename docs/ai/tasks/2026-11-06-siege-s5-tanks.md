@@ -70,6 +70,8 @@
 - 与基线同样失败（不是本卡造成，基线 aea416fa 上重跑结果相同）：`test_campaign_air_defence`（IndexError）、`cbc_damage` 1 项、`component_repair` 1 项、`road_runtime`（桩缺 `getDestroySpeed`，GV 分支 `05baf8358` 已修）、`shell` 1 项、`threat_hud` 1 项、`village_scars`（异常）、`fixed_array_core`（javac）、`ship_ai_player` 2 项。
 - 没做：胶水层编译与游戏内验证；S3 侧调用（等 S3 胶水按第 3 段接口接入）；圈边 HOLD 朝向、只走主街的专门约束（第 3 段"明确不做"）。未部署。
 
+- **11-06 返修（用户：攻城时看不到守城坦克）**：根因是两边没接上——S3 落地时把坦克单写进自己的 `CampaignCitySiege.tankOrders`（`CampaignSiegeTankOrder`，按城位 slot），从不调用 `SiegeTankBoard`；S5 只读看板 → 单子 30 s 后被 S3 丢掉，坦克一辆也不会出。另外看板只开 16 个编号，城位到 24（S3 `MAX_SLOTS` 64）。修：`CampaignSiegeTanks.bridge` 每秒把攻城中的城位（区块 `CampaignCitySiege.sectorsOf`、归属 `holder`、城心 / 半径）贴到看板，把 `tankOrders` 搬上看板，过期由看板丢；看板编号 64；撤守城坦克只在 `!besieged` 且过期时。日志：`[Siege] town N tanks: order xC -> spawned k / why`（等待原因每单一次：区块未切好 / 没在攻城 / 满 5 / 无节点；30 s 丢单同样带原因）。生成路径不变：先虚拟（不需要区块），玩家 800 m 内时按 GV-5 在出生点附近找能放下车体的平地建车（区块已加载、足迹为空气 / 植物、不在水里、离别的坦克 ≥ 12 m，一次最多 2 辆在建），`ground_ai=0` 不挡守城坦克。离线：`test_siege_tanks.py` 4428 项过（编号 64）；胶水层本机 `compileJava` 待验。
+
 ## 7 风险与未知
 - 胶水层没在本环境编译（缺 MC 依赖）；`javac -sourcepath` 只剩 MC / Forge 符号缺失，项目内符号都能解析。
 - 守城坦克挂在最近的未失守节点上（存档要求）：别的按 `u.node` 遍历、但不看 `group` 的节点逻辑（如节点被打时 `CampaignBases:61` 让节点单位都敌视该玩家）会把它们算进去；已查的会造成错误的三处已排除。

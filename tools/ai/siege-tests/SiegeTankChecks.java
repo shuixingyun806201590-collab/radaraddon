@@ -65,19 +65,19 @@ public final class SiegeTankChecks {
             check(g == -(2000 + z), "defenders' group of zone " + z + " is the S3 aircraft block -(2000 + zone)");
             check(SiegeTankPlan.siegeGroup(g) && SiegeTankPlan.zoneOf(g) == z, "group " + g + " reads back as zone " + z);
         }
-        int[] notSiege = {0, 3, -1, -999, -1000, -1005, -1999, -2016, -3000};
+        int[] notSiege = {0, 3, -1, -999, -1000, -1005, -1999, -2000 - SiegeTankBoard.ZONES, -3000, -900003};
         for (int g : notSiege) {
             check(!SiegeTankPlan.siegeGroup(g) && SiegeTankPlan.zoneOf(g) == -1, "group " + g + " (node / stronghold) is not a town's defenders");
             for (int node = 0; node < 16; node++) check(SiegeTankPlan.groupKey(node, g, 2) == node, "node tank (group " + g + ") groups by its node " + node);
         }
         java.util.Set<Integer> keys = new java.util.HashSet<>();
-        for (int z = 0; z < 16; z++)
+        for (int z = 0; z < SiegeTankBoard.ZONES; z++)
             for (int s = 0; s < 64; s++) {
                 int k = SiegeTankPlan.groupKey(5, SiegeTankPlan.group(z), s);
                 check(k < 0, "defenders' key is never a node id (zone " + z + " sector " + s + ")");
                 keys.add(k);
             }
-        check(keys.size() == 16 * 64, "defenders' keys are unique per town and sector (" + keys.size() + ")");
+        check(keys.size() == SiegeTankBoard.ZONES * 64, "defenders' keys are unique per town and sector (" + keys.size() + ")");
         check(SiegeTankPlan.groupKey(5, SiegeTankPlan.group(1), -1) == SiegeTankPlan.groupKey(5, SiegeTankPlan.group(1), 0), "an unsaved sector (-1) groups as sector 0");
     }
 

@@ -63,14 +63,59 @@ public final class CampaignSiegeTanks {
 		return new double[] {t.seedX[u.siegeSector], t.seedZ[u.siegeSector]};
 	}
 
+	/** Orders already reported as waiting (one "why not" line each). */
+	private static final java.util.Set<SiegeTankOrder> REPORTED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+	/**
+	 * PL-016 S3 → S5 as S3 landed (11-06: S3 queues {@link CampaignCitySiege#tankOrders} by town slot and never posts the board — the
+	 * defenders' orders aged out unread, no tank ever came): post every town under siege (sectors, holders, centre, radius) and move
+	 * S3's queue onto the board.
+	 */
+	private static void bridge(ServerLevel l, CampaignSavedData d) {
+		CampaignCityData cd = CampaignCityData.get(l);
+		int slots = Math.min(SiegeTankBoard.ZONES, cd.state.length);
+		for (int s = 0; s < slots; s++) {
+			com.yourname.radaraddon.campaign.siege.SiegeSectors sec = CampaignCitySiege.sectorsOf(s);
+			if (sec == null) {
+				if (!CampaignCitySiege.besieged(s) && BOARD.town(s) != null) BOARD.end(s);   // won / cleared: the defenders go
+				continue;
+			}
+			int n = sec.zones.size();
+			int[] h = new int[n];
+			for (int i = 0; i < n; i++) {
+				int v = CampaignCitySiege.holder(s, i);
+				h[i] = v == CampaignCitySiege.NO_SIEGE ? com.yourname.radaraddon.campaign.siege.SiegeCapture.FOE : v;
+			}
+			BOARD.town(s, sec, h, cd.x[s] + 0.5, cd.z[s] + 0.5, cd.radius[s], d.clock);
+		}
+		while (!CampaignCitySiege.tankOrders.isEmpty()) {
+			CampaignSiegeTankOrder o = CampaignCitySiege.tankOrders.pollFirst();
+			BOARD.order(new SiegeTankOrder(o.town, o.count, o.sector, o.at));
+		}
+		for (SiegeTankOrder o : BOARD.expire(d.clock)) {
+			REPORTED.remove(o);
+			RadarAddonMod.LOGGER.info("[Siege] town {} tanks: order x{} -> spawned 0 / dropped after 30 s: {}", o.zone, o.count, whyNot(d, o));
+		}
+	}
+
+	/** Why an order is not filled now. */
+	private static String whyNot(CampaignSavedData d, SiegeTankOrder o) {
+		SiegeTankTown t = BOARD.town(o.zone);
+		if (t == null || t.count() == 0) return CampaignCitySiege.besieged(o.zone) ? "the town's sectors are not cut yet" : "the town is not under siege";
+		if (BOARD.liveTotal() >= SiegeTankPlan.CAP) return "cap full (" + BOARD.liveTotal() + "/" + SiegeTankPlan.CAP + " defenders alive)";
+		if (owner(d, t.cx, t.cz) == null) return "no campaign node to anchor the tanks on";
+		return "no sector to hold";
+	}
+
 	/** Once a second, before the ground AI plans (CampaignGroundTanks.tick). */
 	static void tick(ServerLevel l, CampaignSavedData d) {
 		if (l.dimension() != Level.OVERWORLD) return;
+		bridge(l, d);
 		int[] live = new int[SiegeTankBoard.ZONES];
 		for (CampaignUnit u : new ArrayList<>(d.units.values())) {
 			if (!siege(u) || !u.alive()) continue;
 			int zone = SiegeTankPlan.zoneOf(u.group);
-			if (BOARD.stale(zone, d.clock)) {
+			if (!CampaignCitySiege.besieged(zone) && BOARD.stale(zone, d.clock)) {
 				CampaignGroundTanks.retire(l, d, u);   // a hull with a player aboard waits for the player to get off
 				if (u.retired) RadarAddonMod.LOGGER.info("[Siege] S5 zone {} defender T-72 {} sent home: the siege is over", zone, u.contact);
 				continue;
@@ -100,12 +145,22 @@ public final class CampaignSiegeTanks {
 			pz[i] = players.get(i)[1];
 		}
 		List<SiegeTankOrder> before = new ArrayList<>(BOARD.pending());
+		int[] liveBefore = new int[SiegeTankBoard.ZONES];
+		for (int z = 0; z < SiegeTankBoard.ZONES; z++) liveBefore[z] = BOARD.liveTanks(z);
 		SPAWNER.d = d;
-		int made = SiegeTankPlan.consume(BOARD, already, px, pz, px.length, SPAWNER);
+		SiegeTankPlan.consume(BOARD, already, px, pz, px.length, SPAWNER);
 		SPAWNER.d = null;
 		for (SiegeTankOrder o : before) {
-			if (BOARD.pending().contains(o)) continue;
-			RadarAddonMod.LOGGER.info("[Siege] S5 order {} taken (defenders alive {}/{}, {} in this second)", o, BOARD.liveTotal(), SiegeTankPlan.CAP, made);
+			if (BOARD.pending().contains(o)) {
+				if (REPORTED.add(o)) RadarAddonMod.LOGGER.info("[Siege] town {} tanks: order x{} -> spawned 0 / waiting: {}", o.zone, o.count, whyNot(d, o));
+				continue;
+			}
+			REPORTED.remove(o);
+			int k = BOARD.liveTanks(o.zone) - liveBefore[o.zone];
+			liveBefore[o.zone] = BOARD.liveTanks(o.zone);
+			RadarAddonMod.LOGGER.info("[Siege] town {} tanks: order x{} -> spawned {}{} (alive {}/{}; virtual until a player is within 800 m, then built on the spot)",
+					o.zone, o.count, k, k < o.count ? " / " + (BOARD.liveTotal() >= SiegeTankPlan.CAP ? "cap " + SiegeTankPlan.CAP : "no clear way in") : "",
+					BOARD.liveTotal(), SiegeTankPlan.CAP);
 		}
 	}
 
@@ -130,11 +185,15 @@ public final class CampaignSiegeTanks {
 
 	@SubscribeEvent
 	public static void onUnload(LevelEvent.Unload e) {
-		if (e.getLevel() instanceof ServerLevel l && l.dimension() == Level.OVERWORLD) BOARD.clear();
+		if (e.getLevel() instanceof ServerLevel l && l.dimension() == Level.OVERWORLD) {
+			BOARD.clear();
+			REPORTED.clear();
+		}
 	}
 
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent e) {
 		BOARD.clear();
+		REPORTED.clear();
 	}
 }
