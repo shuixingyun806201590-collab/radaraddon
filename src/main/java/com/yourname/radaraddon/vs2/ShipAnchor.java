@@ -1,0 +1,49 @@
+package com.yourname.radaraddon.vs2;
+
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * TK-015 规则 1 的两端入口。
+ * <ul>
+ * <li>服务端 {@link #at}：船坞点 → 锚点（船上带 shipId + 船坞坐标 + 仿真变换世界点；不在船上只有世界点）。</li>
+ * <li>客户端 {@link #renderTransform}/{@link #resolve}：该船<b>渲染</b>变换（VS ClientShip renderTransform，
+ *     {@link VS2ReflectionHelper#resolveShipTransform} 优先取它，本帧 partialTick 已插值）→ 本帧世界位置；
+ *     船不认识就用世界兜底点。</li>
+ * </ul>
+ * 只走 VsPhysics，FakeLevel 由 VsPhysics.isLiveLevel 挡掉。
+ */
+public final class ShipAnchor {
+    private ShipAnchor() {}
+
+    /** 服务端：storage（可能是船坞）坐标点 → 锚点；船无变换时返回 null。 */
+    @Nullable
+    public static ShipAnchorPoint at(Level level, Vec3 storagePoint) {
+        if (storagePoint == null) return null;
+        Object ship = VsPhysics.shipAt(level, BlockPos.containing(storagePoint));
+        if (ship == null) return ShipAnchorPoint.world(storagePoint.x, storagePoint.y, storagePoint.z);
+        Vec3 w = VsPhysics.pointToWorld(ship, storagePoint, false);
+        if (w == null) return null;
+        return new ShipAnchorPoint(VsPhysics.shipId(ship), storagePoint.x, storagePoint.y, storagePoint.z, w.x, w.y, w.z);
+    }
+
+    /** 客户端：该船本帧渲染变换；船不在本机返回 null（调用方用世界兜底）。 */
+    @Nullable
+    public static ShipPointTransform renderTransform(Level level, long shipId) {
+        if (shipId == 0L || level == null) return null;
+        Object ship = VsPhysics.loadedShipById(level, shipId);
+        if (ship == null) return null;
+        return (x, y, z) -> {
+            Vec3 w = VsPhysics.pointToWorld(ship, new Vec3(x, y, z), true);
+            return w == null ? null : new double[]{w.x, w.y, w.z};
+        };
+    }
+
+    /** 客户端：锚点本帧世界位置。 */
+    public static Vec3 resolve(Level level, ShipAnchorPoint p) {
+        double[] r = p.resolve(p.onShip() ? renderTransform(level, p.shipId) : null);
+        return new Vec3(r[0], r[1], r[2]);
+    }
+}

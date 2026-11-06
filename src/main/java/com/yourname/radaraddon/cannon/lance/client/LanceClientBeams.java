@@ -90,10 +90,10 @@ public final class LanceClientBeams {
         l.radiators = Math.max(1, m.radiators);
         l.guides = m.guides;
         l.updateTick = clientTick;
-        l.shipId = m.onShip() ? m.shipId : 0L;
+        l.shipId = m.onShip() ? m.muzzle.shipId : 0L;
         if (l.shipId != 0) {
-            l.yardMuzzle = new double[]{m.ymx, m.ymy, m.ymz};
-            l.yardDir = new double[]{m.ydx, m.ydy, m.ydz};
+            l.muzzleAnchor = m.muzzle;
+            l.boreAnchor = m.bore;
             l.freeLen = m.freeLen;
             if (followShip(mc.level, l)) { // 船上：起点不插值服务器的晚到世界点，直接用本机渲染变换
                 l.prevFrom = l.from;
@@ -114,14 +114,11 @@ public final class LanceClientBeams {
 
     /** 船上光矛：用这艘船当前的渲染变换算 {from,to,dir}；不在船上/船没加载返回 null。 */
     static double[] shipEndpoints(ClientLevel level, LanceClientLance l) {
-        if (l.shipId == 0 || l.yardMuzzle == null || level == null) return null;
-        Object ship = com.yourname.radaraddon.vs2.VsPhysics.loadedShipById(level, l.shipId);
-        if (ship == null) return null;
-        com.yourname.radaraddon.cannon.lance.LanceShipBeam.ShipTransform tf = (x, y, z) -> {
-            Vec3 w = com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, new Vec3(x, y, z), true);
-            return w == null ? null : new double[]{w.x, w.y, w.z};
-        };
-        return com.yourname.radaraddon.cannon.lance.LanceShipBeam.endpoints(tf, l.yardMuzzle, l.yardDir,
+        if (l.shipId == 0 || l.muzzleAnchor == null || level == null) return null;
+        // TK-015：船锚点按该船本帧渲染变换解析；船不在本机就返回 null，走世界坐标插值。
+        com.yourname.radaraddon.vs2.ShipPointTransform tf = com.yourname.radaraddon.vs2.ShipAnchor.renderTransform(level, l.shipId);
+        if (tf == null) return null;
+        return com.yourname.radaraddon.cannon.lance.LanceShipBeam.endpoints(tf, l.muzzleAnchor, l.boreAnchor,
                 l.hit && l.phase.beam(), new double[]{l.packetTo.x, l.packetTo.y, l.packetTo.z}, l.freeLen);
     }
 
