@@ -102,6 +102,13 @@
 - 没做：物品版武器渲染（BEWLR）、头部追踪、开局守备步兵、击杀步兵的券奖励（PL-016 未定）。
 - 运行未验：全部游戏侧（见第 4 段游戏内检查项）。
 
+## 6b 11-06 "看不到士兵"排查（整合会话转用户反馈）
+- 美术：integrate 7152821b 里 15 份 soldier_* 模型/贴图与 art/soldier-20261106 头 f4eb1f54（R4 持枪比例 + 维尔巴）逐字节一致（blob 哈希比对）；不是旧版美术。维尔巴发射筒在 soldier_verba_* 模型里（weapon 节点）。
+- 飞行中导弹外观未换成 verba_missile：导弹是与玩家单兵防空共用的 AntiairmissiletansheEntity，用 Forge 通用生成包，客户端分不出是不是士兵打的；要换就得给共用实体加生成数据（协议变动），本卡不做，留待单独卡。
+- 加固：生成高度带由 `SoldierRoster.band` 定——区块种子高度离该列地表 >24 格（如 levelAt 缺街格回 0）就改在地表下 12 格内找，再不行接受露天地表；找不到地方时 WARN 日志列出各原因次数（区块外/未加载/离玩家过近/过远/无地面/在船上）；成功时日志带坐标和城内存活数；FMLCommonSetup 打一行"soldier runtime plugged in"。
+- 渲染：不再等四个姿态全部解析完才画；本帧片段未就绪时退回 hold，hold 就绪即可见。
+- 注册：实体类型在通用注册（两端），渲染器只在客户端 MOD 总线 `EntityRenderersEvent.RegisterRenderers`；均有契约检查。
+
 ## 7 风险与未知
 - 未编译：MC API 按 1.20.1 Mojang 名手写（`onAddedToWorld/onRemovedFromWorld`、`DoorBlock.isWoodenDoor(BlockState)`、`WalkAnimationState.position(pt)` 等），编译报错回本会话修。
 - 美术朝向：按交付说明 -Z 朝前、`180 − bodyYaw`；若实机倒着走，改渲染器一处符号。

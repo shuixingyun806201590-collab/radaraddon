@@ -147,7 +147,10 @@ public final class SiegeSoldier extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
-        if (level() instanceof ServerLevel l && tickCount % 20 == 7 && !SiegeInfantry.wanted(l, this)) discard();
+        if (level() instanceof ServerLevel l && tickCount % 20 == 7 && !SiegeInfantry.wanted(l, this)) {
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("[Siege] soldier {} of town {} leaves: its town is no longer besieged", getId(), town);
+            discard();
+        }
     }
 
     @Override

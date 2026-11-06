@@ -68,4 +68,17 @@ public final class SoldierRoster {
         if (out.isEmpty()) for (int i = 0; i < n; i++) out.add(i);
         return out;
     }
+
+    /** Ground band to search for a spawn floor: farther than this from the real surface, a sector's level is not trusted. */
+    public static final int LEVEL_TRUST = 24;
+
+    /**
+     * Floors to try at a column, top down {hi, lo}: the street band round the sector's floor level (a roof well above it skipped,
+     * terraced ground still in), or - when that level is far off the column's surface (a seed level of 0, a town re-sited) -
+     * the 12 blocks under the surface.
+     */
+    public static int[] band(int level, int top) {
+        if (Math.abs(top - level) > LEVEL_TRUST) return new int[]{top, top - 12};
+        return new int[]{Math.min(top, level + 6), level - 8};
+    }
 }
