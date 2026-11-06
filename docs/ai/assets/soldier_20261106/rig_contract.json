@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "units_per_block": 16,
+  "coordinates": {
+    "up": "+Y",
+    "forward": "-Z",
+    "origin": "feet center"
+  },
+  "vanilla_parts": {
+    "head": [
+      0,
+      24,
+      0
+    ],
+    "body": [
+      0,
+      24,
+      0
+    ],
+    "right_arm": [
+      -5,
+      22,
+      0
+    ],
+    "left_arm": [
+      5,
+      22,
+      0
+    ],
+    "right_leg": [
+      -2,
+      12,
+      0
+    ],
+    "left_leg": [
+      2,
+      12,
+      0
+    ],
+    "nose": [
+      0,
+      26,
+      0
+    ],
+    "hat": [
+      0,
+      24,
+      0
+    ]
+  },
+  "java_modelpart_conversion": {
+    "point": "(x, 24-y, z) for root pivots; (dx,-dy,dz) for child offsets",
+    "rotation": "R_java = S * R_art * S; S=diag(1,-1,1); use matrices or quaternions, not guessed Euler signs",
+    "cube": "from=(x0,24-y1,z0), size=(x1-x0,y1-y0,z1-z0) before subtracting part pivot",
+    "texture": "per-face UV in BB; cannot replace with texOffs without repacking atlas",
+    "weapon": "preview weapon track is a root child; when attaching to hand compute inverse(handWorld)*weaponWorld; do not apply both transforms"
+  },
+  "hands_local": {
+    "right": [
+      -1.0,
+      -9.0,
+      0.0
+    ],
+    "left": [
+      1.0,
+      -9.0,
+      0.0
+    ]
+  },
+  "weapon_anchors": {
+    "trigger_grip": [
+      0,
+      0,
+      0
+    ],
+    "support_grip": [
+      0,
+      0.5,
+      -3.5
+    ],
+    "rifle_muzzle": [
+      0,
+      1.55,
+      -12
+    ],
+    "lmg_muzzle": [
+      0,
+      1.55,
+      -15.7
+    ],
+    "magazine_grab": [
+      0,
+      -1.7,
+      -1.9
+    ]
+  },
+  "animation_seconds": {
+    "hold": 2.4,
+    "aim": 3.0,
+    "reload": 3.2,
+    "walk": 1.2
+  },
+  "reload_markers": {
+    "reach_magazine": 0.55,
+    "start_removal": 0.6,
+    "magazine_out": 1.15,
+    "start_insertion": 1.85,
+    "magazine_seated": 2.5,
+    "ready": 3.2
+  },
+  "boundaries": [
+    "art only; not registered entities",
+    "No projectile, ammunition, AI, damage, sound or inventory logic",
+    "Item display transforms require Minecraft validation"
+  ]
+}

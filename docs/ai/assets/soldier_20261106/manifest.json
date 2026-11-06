@@ -1,0 +1,152 @@
+{
+  "models": [
+    {
+      "id": "soldier_rifle",
+      "cuboids": 32,
+      "triangles": 384,
+      "bones": [
+        "root",
+        "body",
+        "head",
+        "right_arm",
+        "left_arm",
+        "right_leg",
+        "left_leg",
+        "nose",
+        "hat",
+        "weapon",
+        "magazine"
+      ],
+      "clips": [
+        "hold",
+        "aim",
+        "reload",
+        "walk"
+      ],
+      "bbmodel": "soldier_rifle.bbmodel",
+      "glb": "soldier_rifle.glb",
+      "texture": "soldier_rifle.png",
+      "sam_model_ids": [
+        "soldier_rifle_hold",
+        "soldier_rifle_aim",
+        "soldier_rifle_reload",
+        "soldier_rifle_walk"
+      ]
+    },
+    {
+      "id": "soldier_lmg",
+      "cuboids": 38,
+      "triangles": 456,
+      "bones": [
+        "root",
+        "body",
+        "head",
+        "right_arm",
+        "left_arm",
+        "right_leg",
+        "left_leg",
+        "nose",
+        "hat",
+        "weapon",
+        "magazine"
+      ],
+      "clips": [
+        "hold",
+        "aim",
+        "reload",
+        "walk"
+      ],
+      "bbmodel": "soldier_lmg.bbmodel",
+      "glb": "soldier_lmg.glb",
+      "texture": "soldier_lmg.png",
+      "sam_model_ids": [
+        "soldier_lmg_hold",
+        "soldier_lmg_aim",
+        "soldier_lmg_reload",
+        "soldier_lmg_walk"
+      ]
+    },
+    {
+      "id": "soldier_unarmed",
+      "cuboids": 22,
+      "triangles": 264,
+      "bones": [
+        "root",
+        "body",
+        "head",
+        "right_arm",
+        "left_arm",
+        "right_leg",
+        "left_leg",
+        "nose",
+        "hat"
+      ],
+      "clips": [],
+      "bbmodel": "soldier_unarmed.bbmodel",
+      "glb": "soldier_unarmed.glb",
+      "texture": "soldier_unarmed.png",
+      "sam_model_ids": [
+        "soldier_unarmed"
+      ]
+    },
+    {
+      "id": "field_rifle",
+      "cuboids": 10,
+      "triangles": 120,
+      "bones": [
+        "root",
+        "weapon",
+        "magazine"
+      ],
+      "clips": [],
+      "bbmodel": "field_rifle.bbmodel",
+      "glb": "field_rifle.glb",
+      "texture": "field_rifle.png",
+      "sam_model_ids": [
+        "field_rifle"
+      ]
+    },
+    {
+      "id": "squad_lmg",
+      "cuboids": 16,
+      "triangles": 192,
+      "bones": [
+        "root",
+        "weapon",
+        "magazine"
+      ],
+      "clips": [],
+      "bbmodel": "squad_lmg.bbmodel",
+      "glb": "squad_lmg.glb",
+      "texture": "squad_lmg.png",
+      "sam_model_ids": [
+        "squad_lmg"
+      ]
+    },
+    {
+      "id": "pillager_reference",
+      "cuboids": 8,
+      "triangles": 96,
+      "bones": [
+        "root",
+        "body",
+        "head",
+        "right_arm",
+        "left_arm",
+        "right_leg",
+        "left_leg",
+        "nose",
+        "hat"
+      ],
+      "clips": [],
+      "bbmodel": "pillager_reference.bbmodel",
+      "glb": "pillager_reference.glb",
+      "texture": "pillager_reference.png",
+      "sam_model_ids": []
+    }
+  ],
+  "geometry_basis": "Vanilla Illager proportions, original equipment and weapons",
+  "texture_provenance": "Vanilla 1.20.1 pillager face/nose pixels preserved; original uniform, helmet, backpack and weapons. pillager_reference uses vanilla texture for comparison.",
+  "game_integrated": false,
+  "baseline": "integrate-20261014@0ed15eb6"
+}

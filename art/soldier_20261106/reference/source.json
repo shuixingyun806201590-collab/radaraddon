@@ -1,0 +1,8 @@
+{
+  "url": "https://github.com/InventivetalentDev/minecraft-assets/blob/1.20.1/assets/minecraft/textures/entity/illager/pillager.png",
+  "version": "1.20.1",
+  "github_blob": "669acc3bfa5d1752b7d57f218e29a5ace58b5770",
+  "sha256": "be6730c832abfd7709e93735d81e449c57d104c907d19ea91859120540683a6d",
+  "attribution": "Minecraft vanilla pillager texture; Mojang Studios / Microsoft",
+  "use": "Preserve original face and nose pixels in the requested soldier derivative; uniform and equipment remain original art."
+}

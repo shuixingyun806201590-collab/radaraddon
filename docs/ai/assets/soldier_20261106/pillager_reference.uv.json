@@ -1,0 +1,530 @@
+[
+  {
+    "name": "face",
+    "face": "north",
+    "rect": [
+      1,
+      1,
+      9,
+      11
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "face",
+    "face": "south",
+    "rect": [
+      11,
+      1,
+      19,
+      11
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "face",
+    "face": "west",
+    "rect": [
+      21,
+      1,
+      29,
+      11
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "face",
+    "face": "east",
+    "rect": [
+      31,
+      1,
+      39,
+      11
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "face",
+    "face": "up",
+    "rect": [
+      41,
+      1,
+      49,
+      9
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "face",
+    "face": "down",
+    "rect": [
+      51,
+      1,
+      59,
+      9
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "north",
+    "rect": [
+      61,
+      1,
+      63,
+      5
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "south",
+    "rect": [
+      65,
+      1,
+      67,
+      5
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "west",
+    "rect": [
+      69,
+      1,
+      71,
+      5
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "east",
+    "rect": [
+      73,
+      1,
+      75,
+      5
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "up",
+    "rect": [
+      77,
+      1,
+      79,
+      3
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "down",
+    "rect": [
+      81,
+      1,
+      83,
+      3
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "uniform_body",
+    "face": "north",
+    "rect": [
+      85,
+      1,
+      93,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_body",
+    "face": "south",
+    "rect": [
+      95,
+      1,
+      103,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_body",
+    "face": "west",
+    "rect": [
+      105,
+      1,
+      111,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_body",
+    "face": "east",
+    "rect": [
+      113,
+      1,
+      119,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_body",
+    "face": "up",
+    "rect": [
+      121,
+      1,
+      129,
+      7
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_body",
+    "face": "down",
+    "rect": [
+      131,
+      1,
+      139,
+      7
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "north",
+    "rect": [
+      141,
+      1,
+      145,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "south",
+    "rect": [
+      147,
+      1,
+      151,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "west",
+    "rect": [
+      153,
+      1,
+      157,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "east",
+    "rect": [
+      159,
+      1,
+      163,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "up",
+    "rect": [
+      165,
+      1,
+      169,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "down",
+    "rect": [
+      171,
+      1,
+      175,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "north",
+    "rect": [
+      177,
+      1,
+      181,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "south",
+    "rect": [
+      183,
+      1,
+      187,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "west",
+    "rect": [
+      189,
+      1,
+      193,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "east",
+    "rect": [
+      195,
+      1,
+      199,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "up",
+    "rect": [
+      201,
+      1,
+      205,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "down",
+    "rect": [
+      207,
+      1,
+      211,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "north",
+    "rect": [
+      213,
+      1,
+      217,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "south",
+    "rect": [
+      219,
+      1,
+      223,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "west",
+    "rect": [
+      225,
+      1,
+      229,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "east",
+    "rect": [
+      231,
+      1,
+      235,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "up",
+    "rect": [
+      237,
+      1,
+      241,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "down",
+    "rect": [
+      243,
+      1,
+      247,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "north",
+    "rect": [
+      249,
+      1,
+      253,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "south",
+    "rect": [
+      1,
+      15,
+      5,
+      27
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "west",
+    "rect": [
+      7,
+      15,
+      11,
+      27
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "east",
+    "rect": [
+      13,
+      15,
+      17,
+      27
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "up",
+    "rect": [
+      19,
+      15,
+      23,
+      19
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "down",
+    "rect": [
+      25,
+      15,
+      29,
+      19
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "robe",
+    "face": "north",
+    "rect": [
+      31,
+      15,
+      39,
+      35
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "robe",
+    "face": "south",
+    "rect": [
+      41,
+      15,
+      49,
+      35
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "robe",
+    "face": "west",
+    "rect": [
+      51,
+      15,
+      57,
+      35
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "robe",
+    "face": "east",
+    "rect": [
+      59,
+      15,
+      65,
+      35
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "robe",
+    "face": "up",
+    "rect": [
+      67,
+      15,
+      75,
+      21
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "robe",
+    "face": "down",
+    "rect": [
+      77,
+      15,
+      85,
+      21
+    ],
+    "material": "cloth"
+  }
+]

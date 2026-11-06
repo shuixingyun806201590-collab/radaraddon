@@ -1,0 +1,95 @@
+{
+  "models": [
+    {
+      "name": "soldier_rifle",
+      "meshes": 10,
+      "nose": true,
+      "hat": true
+    },
+    {
+      "name": "soldier_lmg",
+      "meshes": 10,
+      "nose": true,
+      "hat": true
+    },
+    {
+      "name": "soldier_unarmed",
+      "meshes": 8,
+      "nose": true,
+      "hat": true
+    },
+    {
+      "name": "field_rifle",
+      "meshes": 2,
+      "nose": false,
+      "hat": false
+    },
+    {
+      "name": "squad_lmg",
+      "meshes": 2,
+      "nose": false,
+      "hat": false
+    },
+    {
+      "name": "pillager_reference",
+      "meshes": 7,
+      "nose": true,
+      "hat": true
+    }
+  ],
+  "clips": [
+    {
+      "model": "soldier_rifle",
+      "clip": "hold",
+      "time": "1.20"
+    },
+    {
+      "model": "soldier_rifle",
+      "clip": "aim",
+      "time": "1.50"
+    },
+    {
+      "model": "soldier_rifle",
+      "clip": "reload",
+      "time": "1.60"
+    },
+    {
+      "model": "soldier_rifle",
+      "clip": "walk",
+      "time": "0.60"
+    },
+    {
+      "model": "soldier_lmg",
+      "clip": "hold",
+      "time": "1.20"
+    },
+    {
+      "model": "soldier_lmg",
+      "clip": "aim",
+      "time": "1.50"
+    },
+    {
+      "model": "soldier_lmg",
+      "clip": "reload",
+      "time": "1.60"
+    },
+    {
+      "model": "soldier_lmg",
+      "clip": "walk",
+      "time": "0.60"
+    }
+  ],
+  "material_modes": [
+    "lit",
+    "unlit",
+    "grey"
+  ],
+  "play_pause_reset": true,
+  "orthogonal_views": [
+    "front",
+    "back",
+    "side"
+  ],
+  "captured_frames": 151,
+  "errors": []
+}

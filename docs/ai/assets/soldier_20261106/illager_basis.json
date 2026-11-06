@@ -1,0 +1,140 @@
+{
+  "source": "https://github.com/mahtomedi/minecraft/blob/main/src/main/java/net/minecraft/client/model/IllagerModel.java",
+  "read_date": "2026-11-06",
+  "source_scope": "public decompiled IllagerModel geometry, not a pinned 1.20.1 jar runtime verification",
+  "game_target": "Minecraft 1.20.1 Forge",
+  "parts_pixels": {
+    "head": {
+      "from": [
+        -4,
+        24,
+        -4
+      ],
+      "to": [
+        4,
+        34,
+        4
+      ],
+      "pivot": [
+        0,
+        24,
+        0
+      ]
+    },
+    "nose": {
+      "from": [
+        -1,
+        23,
+        -6
+      ],
+      "to": [
+        1,
+        27,
+        -4
+      ],
+      "pivot": [
+        0,
+        26,
+        0
+      ]
+    },
+    "body": {
+      "from": [
+        -4,
+        12,
+        -3
+      ],
+      "to": [
+        4,
+        24,
+        3
+      ],
+      "pivot": [
+        0,
+        24,
+        0
+      ]
+    },
+    "right_arm": {
+      "from": [
+        -8,
+        12,
+        -2
+      ],
+      "to": [
+        -4,
+        24,
+        2
+      ],
+      "pivot": [
+        -5,
+        22,
+        0
+      ]
+    },
+    "left_arm": {
+      "from": [
+        4,
+        12,
+        -2
+      ],
+      "to": [
+        8,
+        24,
+        2
+      ],
+      "pivot": [
+        5,
+        22,
+        0
+      ]
+    },
+    "right_leg": {
+      "from": [
+        -4,
+        0,
+        -2
+      ],
+      "to": [
+        0,
+        12,
+        2
+      ],
+      "pivot": [
+        -2,
+        12,
+        0
+      ]
+    },
+    "left_leg": {
+      "from": [
+        0,
+        0,
+        -2
+      ],
+      "to": [
+        4,
+        12,
+        2
+      ],
+      "pivot": [
+        2,
+        12,
+        0
+      ]
+    }
+  },
+  "changes": [
+    "Original olive uniform replaces long robe",
+    "Original helmet replaces hat geometry",
+    "R2: original vanilla 1.20.1 head and nose pixels preserved exactly, replacing rejected hand-drawn face; original uniform/equipment textures retained",
+    "Original vest, pouches, belt, backpack and two weapons",
+    "Separate arm hold/aim/reload/walk; folded arms rendering is not supplied"
+  ],
+  "renderer_notes": [
+    "Vanilla IllagerModel constructor hides hat; helmet must remain visible in custom renderer",
+    "Vanilla CROSSED uses a separate arms mesh and hides individual arms; this supplied kit uses individual arm tracks",
+    "Do not instantiate unchanged IllagerModel on this custom mesh hierarchy: use the supplied SamModels export or a custom ModelPart adapter"
+  ],
+  "texture_source": "https://github.com/InventivetalentDev/minecraft-assets/blob/1.20.1/assets/minecraft/textures/entity/illager/pillager.png"
+}

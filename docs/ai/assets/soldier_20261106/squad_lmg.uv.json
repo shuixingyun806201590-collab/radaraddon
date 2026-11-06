@@ -1,0 +1,1058 @@
+[
+  {
+    "name": "lmg_receiver",
+    "face": "north",
+    "rect": [
+      1,
+      1,
+      5,
+      5
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_receiver",
+    "face": "south",
+    "rect": [
+      7,
+      1,
+      11,
+      5
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_receiver",
+    "face": "west",
+    "rect": [
+      13,
+      1,
+      26,
+      5
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_receiver",
+    "face": "east",
+    "rect": [
+      28,
+      1,
+      41,
+      5
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_receiver",
+    "face": "up",
+    "rect": [
+      43,
+      1,
+      47,
+      14
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_receiver",
+    "face": "down",
+    "rect": [
+      49,
+      1,
+      53,
+      14
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_stock",
+    "face": "north",
+    "rect": [
+      55,
+      1,
+      58,
+      5
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_stock",
+    "face": "south",
+    "rect": [
+      60,
+      1,
+      63,
+      5
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_stock",
+    "face": "west",
+    "rect": [
+      65,
+      1,
+      73,
+      5
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_stock",
+    "face": "east",
+    "rect": [
+      75,
+      1,
+      83,
+      5
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_stock",
+    "face": "up",
+    "rect": [
+      85,
+      1,
+      88,
+      9
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_stock",
+    "face": "down",
+    "rect": [
+      90,
+      1,
+      93,
+      9
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_buttplate",
+    "face": "north",
+    "rect": [
+      95,
+      1,
+      99,
+      6
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "lmg_buttplate",
+    "face": "south",
+    "rect": [
+      101,
+      1,
+      105,
+      6
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "lmg_buttplate",
+    "face": "west",
+    "rect": [
+      107,
+      1,
+      109,
+      6
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "lmg_buttplate",
+    "face": "east",
+    "rect": [
+      111,
+      1,
+      113,
+      6
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "lmg_buttplate",
+    "face": "up",
+    "rect": [
+      115,
+      1,
+      119,
+      3
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "lmg_buttplate",
+    "face": "down",
+    "rect": [
+      121,
+      1,
+      125,
+      3
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "lmg_grip",
+    "face": "north",
+    "rect": [
+      127,
+      1,
+      130,
+      6
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_grip",
+    "face": "south",
+    "rect": [
+      132,
+      1,
+      135,
+      6
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_grip",
+    "face": "west",
+    "rect": [
+      137,
+      1,
+      140,
+      6
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_grip",
+    "face": "east",
+    "rect": [
+      142,
+      1,
+      145,
+      6
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_grip",
+    "face": "up",
+    "rect": [
+      147,
+      1,
+      150,
+      4
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_grip",
+    "face": "down",
+    "rect": [
+      152,
+      1,
+      155,
+      4
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_handguard",
+    "face": "north",
+    "rect": [
+      157,
+      1,
+      161,
+      4
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_handguard",
+    "face": "south",
+    "rect": [
+      163,
+      1,
+      167,
+      4
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_handguard",
+    "face": "west",
+    "rect": [
+      169,
+      1,
+      178,
+      4
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_handguard",
+    "face": "east",
+    "rect": [
+      180,
+      1,
+      189,
+      4
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_handguard",
+    "face": "up",
+    "rect": [
+      191,
+      1,
+      195,
+      10
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_handguard",
+    "face": "down",
+    "rect": [
+      197,
+      1,
+      201,
+      10
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_barrel",
+    "face": "north",
+    "rect": [
+      203,
+      1,
+      205,
+      3
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_barrel",
+    "face": "south",
+    "rect": [
+      207,
+      1,
+      209,
+      3
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_barrel",
+    "face": "west",
+    "rect": [
+      211,
+      1,
+      221,
+      3
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_barrel",
+    "face": "east",
+    "rect": [
+      223,
+      1,
+      233,
+      3
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_barrel",
+    "face": "up",
+    "rect": [
+      235,
+      1,
+      237,
+      11
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_barrel",
+    "face": "down",
+    "rect": [
+      239,
+      1,
+      241,
+      11
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_muzzle",
+    "face": "north",
+    "rect": [
+      243,
+      1,
+      245,
+      3
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_muzzle",
+    "face": "south",
+    "rect": [
+      247,
+      1,
+      249,
+      3
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_muzzle",
+    "face": "west",
+    "rect": [
+      251,
+      1,
+      253,
+      3
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_muzzle",
+    "face": "east",
+    "rect": [
+      1,
+      16,
+      3,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_muzzle",
+    "face": "up",
+    "rect": [
+      5,
+      16,
+      7,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_muzzle",
+    "face": "down",
+    "rect": [
+      9,
+      16,
+      11,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_front_sight",
+    "face": "north",
+    "rect": [
+      13,
+      16,
+      15,
+      19
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_front_sight",
+    "face": "south",
+    "rect": [
+      17,
+      16,
+      19,
+      19
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_front_sight",
+    "face": "west",
+    "rect": [
+      21,
+      16,
+      22,
+      19
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_front_sight",
+    "face": "east",
+    "rect": [
+      24,
+      16,
+      25,
+      19
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_front_sight",
+    "face": "up",
+    "rect": [
+      27,
+      16,
+      29,
+      17
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_front_sight",
+    "face": "down",
+    "rect": [
+      31,
+      16,
+      33,
+      17
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_rear_sight",
+    "face": "north",
+    "rect": [
+      35,
+      16,
+      37,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_rear_sight",
+    "face": "south",
+    "rect": [
+      39,
+      16,
+      41,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_rear_sight",
+    "face": "west",
+    "rect": [
+      43,
+      16,
+      45,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_rear_sight",
+    "face": "east",
+    "rect": [
+      47,
+      16,
+      49,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_rear_sight",
+    "face": "up",
+    "rect": [
+      51,
+      16,
+      53,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_rear_sight",
+    "face": "down",
+    "rect": [
+      55,
+      16,
+      57,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_barrel_extension",
+    "face": "north",
+    "rect": [
+      59,
+      16,
+      61,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_barrel_extension",
+    "face": "south",
+    "rect": [
+      63,
+      16,
+      65,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_barrel_extension",
+    "face": "west",
+    "rect": [
+      67,
+      16,
+      74,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_barrel_extension",
+    "face": "east",
+    "rect": [
+      76,
+      16,
+      83,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_barrel_extension",
+    "face": "up",
+    "rect": [
+      85,
+      16,
+      87,
+      23
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_barrel_extension",
+    "face": "down",
+    "rect": [
+      89,
+      16,
+      91,
+      23
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_heavy_muzzle",
+    "face": "north",
+    "rect": [
+      93,
+      16,
+      96,
+      19
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_heavy_muzzle",
+    "face": "south",
+    "rect": [
+      98,
+      16,
+      101,
+      19
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_heavy_muzzle",
+    "face": "west",
+    "rect": [
+      103,
+      16,
+      106,
+      19
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_heavy_muzzle",
+    "face": "east",
+    "rect": [
+      108,
+      16,
+      111,
+      19
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_heavy_muzzle",
+    "face": "up",
+    "rect": [
+      113,
+      16,
+      116,
+      19
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_heavy_muzzle",
+    "face": "down",
+    "rect": [
+      118,
+      16,
+      121,
+      19
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_receiver_top",
+    "face": "north",
+    "rect": [
+      123,
+      16,
+      127,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_receiver_top",
+    "face": "south",
+    "rect": [
+      129,
+      16,
+      133,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_receiver_top",
+    "face": "west",
+    "rect": [
+      135,
+      16,
+      147,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_receiver_top",
+    "face": "east",
+    "rect": [
+      149,
+      16,
+      161,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_receiver_top",
+    "face": "up",
+    "rect": [
+      163,
+      16,
+      167,
+      28
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_receiver_top",
+    "face": "down",
+    "rect": [
+      169,
+      16,
+      173,
+      28
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_carry_handle",
+    "face": "north",
+    "rect": [
+      175,
+      16,
+      177,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_carry_handle",
+    "face": "south",
+    "rect": [
+      179,
+      16,
+      181,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_carry_handle",
+    "face": "west",
+    "rect": [
+      183,
+      16,
+      187,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_carry_handle",
+    "face": "east",
+    "rect": [
+      189,
+      16,
+      193,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_carry_handle",
+    "face": "up",
+    "rect": [
+      195,
+      16,
+      197,
+      20
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_carry_handle",
+    "face": "down",
+    "rect": [
+      199,
+      16,
+      201,
+      20
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_-1.1",
+    "face": "north",
+    "rect": [
+      203,
+      16,
+      204,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_-1.1",
+    "face": "south",
+    "rect": [
+      206,
+      16,
+      207,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_-1.1",
+    "face": "west",
+    "rect": [
+      209,
+      16,
+      220,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_-1.1",
+    "face": "east",
+    "rect": [
+      222,
+      16,
+      233,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_-1.1",
+    "face": "up",
+    "rect": [
+      235,
+      16,
+      236,
+      27
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_-1.1",
+    "face": "down",
+    "rect": [
+      238,
+      16,
+      239,
+      27
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_0.7",
+    "face": "north",
+    "rect": [
+      241,
+      16,
+      242,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_0.7",
+    "face": "south",
+    "rect": [
+      244,
+      16,
+      245,
+      18
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_0.7",
+    "face": "west",
+    "rect": [
+      1,
+      30,
+      12,
+      32
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_0.7",
+    "face": "east",
+    "rect": [
+      14,
+      30,
+      25,
+      32
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_0.7",
+    "face": "up",
+    "rect": [
+      27,
+      30,
+      28,
+      41
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_folded_bipod_0.7",
+    "face": "down",
+    "rect": [
+      30,
+      30,
+      31,
+      41
+    ],
+    "material": "steel"
+  },
+  {
+    "name": "lmg_box_magazine",
+    "face": "north",
+    "rect": [
+      33,
+      30,
+      39,
+      39
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_box_magazine",
+    "face": "south",
+    "rect": [
+      41,
+      30,
+      47,
+      39
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_box_magazine",
+    "face": "west",
+    "rect": [
+      49,
+      30,
+      54,
+      39
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_box_magazine",
+    "face": "east",
+    "rect": [
+      56,
+      30,
+      61,
+      39
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_box_magazine",
+    "face": "up",
+    "rect": [
+      63,
+      30,
+      69,
+      35
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "lmg_box_magazine",
+    "face": "down",
+    "rect": [
+      71,
+      30,
+      77,
+      35
+    ],
+    "material": "stock"
+  }
+]

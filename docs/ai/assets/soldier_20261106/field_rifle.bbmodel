@@ -1,0 +1,930 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "free",
+    "box_uv": false
+  },
+  "name": "field_rifle",
+  "model_identifier": "field_rifle",
+  "resolution": {
+    "width": 256,
+    "height": 256
+  },
+  "elements": [
+    {
+      "name": "rifle_receiver",
+      "uuid": "c5ef68ef-318a-5860-b867-5f50ce79c5c2",
+      "type": "cube",
+      "from": [
+        -0.8,
+        0.7,
+        -4.5
+      ],
+      "to": [
+        0.8,
+        2.3,
+        2
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "rescale": false,
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            1,
+            5,
+            5
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            7,
+            1,
+            11,
+            5
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            13,
+            1,
+            26,
+            5
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            28,
+            1,
+            41,
+            5
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            43,
+            1,
+            47,
+            14
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            49,
+            1,
+            53,
+            14
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "rifle_stock",
+      "uuid": "33ec9198-6751-5041-8dee-cd6dd1417e7f",
+      "type": "cube",
+      "from": [
+        -0.65,
+        0.7,
+        2
+      ],
+      "to": [
+        0.65,
+        2.2,
+        6
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "rescale": false,
+      "faces": {
+        "north": {
+          "uv": [
+            55,
+            1,
+            58,
+            5
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            60,
+            1,
+            63,
+            5
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            65,
+            1,
+            73,
+            5
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            75,
+            1,
+            83,
+            5
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            85,
+            1,
+            88,
+            9
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            90,
+            1,
+            93,
+            9
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "rifle_buttplate",
+      "uuid": "6aebb0d1-f8cd-52ef-b478-c51f78effcd9",
+      "type": "cube",
+      "from": [
+        -0.8,
+        0.4,
+        5.8
+      ],
+      "to": [
+        0.8,
+        2.5,
+        6.4
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "rescale": false,
+      "faces": {
+        "north": {
+          "uv": [
+            95,
+            1,
+            99,
+            6
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            101,
+            1,
+            105,
+            6
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            107,
+            1,
+            109,
+            6
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            111,
+            1,
+            113,
+            6
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            115,
+            1,
+            119,
+            3
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            121,
+            1,
+            125,
+            3
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "rifle_grip",
+      "uuid": "85f6111e-b50e-5c54-aaed-2f28c5789552",
+      "type": "cube",
+      "from": [
+        -0.65,
+        -1.1,
+        -0.65
+      ],
+      "to": [
+        0.65,
+        1.1,
+        0.65
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "rescale": false,
+      "faces": {
+        "north": {
+          "uv": [
+            127,
+            1,
+            130,
+            6
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            132,
+            1,
+            135,
+            6
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            137,
+            1,
+            140,
+            6
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            142,
+            1,
+            145,
+            6
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            147,
+            1,
+            150,
+            4
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            152,
+            1,
+            155,
+            4
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "rifle_handguard",
+      "uuid": "fc0f8090-f0ac-5c80-9126-cdcdb5805edb",
+      "type": "cube",
+      "from": [
+        -0.9,
+        0.4,
+        -7
+      ],
+      "to": [
+        0.9,
+        1.8,
+        -2.9
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "rescale": false,
+      "faces": {
+        "north": {
+          "uv": [
+            157,
+            1,
+            161,
+            4
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            163,
+            1,
+            167,
+            4
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            169,
+            1,
+            178,
+            4
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            180,
+            1,
+            189,
+            4
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            191,
+            1,
+            195,
+            10
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            197,
+            1,
+            201,
+            10
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "rifle_barrel",
+      "uuid": "f0ec87f8-c6eb-5a0a-b65f-c99a0b4ba291",
+      "type": "cube",
+      "from": [
+        -0.4,
+        1.15,
+        -11.4
+      ],
+      "to": [
+        0.4,
+        1.95,
+        -6.8
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "rescale": false,
+      "faces": {
+        "north": {
+          "uv": [
+            203,
+            1,
+            205,
+            3
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            207,
+            1,
+            209,
+            3
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            211,
+            1,
+            221,
+            3
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            223,
+            1,
+            233,
+            3
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            235,
+            1,
+            237,
+            11
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            239,
+            1,
+            241,
+            11
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "rifle_muzzle",
+      "uuid": "8b5864a3-93fd-50ae-9ab9-2d6bbd54478e",
+      "type": "cube",
+      "from": [
+        -0.5,
+        1.05,
+        -12
+      ],
+      "to": [
+        0.5,
+        2.05,
+        -11
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "rescale": false,
+      "faces": {
+        "north": {
+          "uv": [
+            243,
+            1,
+            245,
+            3
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            247,
+            1,
+            249,
+            3
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            251,
+            1,
+            253,
+            3
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            1,
+            16,
+            3,
+            18
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            5,
+            16,
+            7,
+            18
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            9,
+            16,
+            11,
+            18
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "rifle_front_sight",
+      "uuid": "a85c6067-77ae-52e1-95ca-a9b91681aa0f",
+      "type": "cube",
+      "from": [
+        -0.4,
+        1.8,
+        -10.4
+      ],
+      "to": [
+        0.4,
+        3,
+        -9.9
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "rescale": false,
+      "faces": {
+        "north": {
+          "uv": [
+            13,
+            16,
+            15,
+            19
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            17,
+            16,
+            19,
+            19
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            21,
+            16,
+            22,
+            19
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            24,
+            16,
+            25,
+            19
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            27,
+            16,
+            29,
+            17
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            31,
+            16,
+            33,
+            17
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "rifle_rear_sight",
+      "uuid": "5bbfec28-657b-5425-8f1f-9a45e4ee4b07",
+      "type": "cube",
+      "from": [
+        -0.45,
+        2.2,
+        0.4
+      ],
+      "to": [
+        0.45,
+        3.1,
+        1
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "rescale": false,
+      "faces": {
+        "north": {
+          "uv": [
+            35,
+            16,
+            37,
+            18
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            39,
+            16,
+            41,
+            18
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            43,
+            16,
+            45,
+            18
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            47,
+            16,
+            49,
+            18
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            51,
+            16,
+            53,
+            18
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            55,
+            16,
+            57,
+            18
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "rifle_magazine",
+      "uuid": "41062e47-1bfb-506e-a03e-6d8aa4a5c09e",
+      "type": "cube",
+      "from": [
+        -0.65,
+        -3.5,
+        -2.8
+      ],
+      "to": [
+        0.65,
+        0.8,
+        -1
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "rescale": false,
+      "faces": {
+        "north": {
+          "uv": [
+            59,
+            16,
+            62,
+            25
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            64,
+            16,
+            67,
+            25
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            69,
+            16,
+            73,
+            25
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            75,
+            16,
+            79,
+            25
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            81,
+            16,
+            84,
+            20
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            86,
+            16,
+            89,
+            20
+          ],
+          "texture": 0
+        }
+      }
+    }
+  ],
+  "outliner": [
+    {
+      "name": "root",
+      "uuid": "653ad1ff-4118-5d8c-90b4-f808897acfd5",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "children": [
+        {
+          "name": "weapon",
+          "uuid": "b194c1ed-ce7c-563f-8a21-d35f59545a35",
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "children": [
+            "c5ef68ef-318a-5860-b867-5f50ce79c5c2",
+            "33ec9198-6751-5041-8dee-cd6dd1417e7f",
+            "6aebb0d1-f8cd-52ef-b478-c51f78effcd9",
+            "85f6111e-b50e-5c54-aaed-2f28c5789552",
+            "fc0f8090-f0ac-5c80-9126-cdcdb5805edb",
+            "f0ec87f8-c6eb-5a0a-b65f-c99a0b4ba291",
+            "8b5864a3-93fd-50ae-9ab9-2d6bbd54478e",
+            "a85c6067-77ae-52e1-95ca-a9b91681aa0f",
+            "5bbfec28-657b-5425-8f1f-9a45e4ee4b07",
+            {
+              "name": "magazine",
+              "uuid": "0e2b48f4-fb87-561d-9836-3d808f96eb8f",
+              "origin": [
+                0,
+                0,
+                -1.6
+              ],
+              "rotation": [
+                0,
+                0,
+                0
+              ],
+              "children": [
+                "41062e47-1bfb-506e-a03e-6d8aa4a5c09e"
+              ],
+              "export": true,
+              "isOpen": true,
+              "visibility": true
+            }
+          ],
+          "export": true,
+          "isOpen": true,
+          "visibility": true
+        }
+      ],
+      "export": true,
+      "isOpen": true,
+      "visibility": true
+    }
+  ],
+  "textures": [
+    {
+      "name": "field_rifle.png",
+      "id": "0",
+      "uuid": "cf60b32e-e186-589a-8a08-ef5cb5bd6ece",
+      "mode": "bitmap",
+      "internal": true,
+      "saved": true,
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAFAklEQVR4nO3cv48UVRwA8O+QM3b+AAIclY2JJ6JGMYZEGwnaGbWwo7f0T6Gkv44CCB1cjgaSC/EwcIex2EJicSzkBPQfWAucdfYxs/v21+3t7edTsd998+bt7Pt+mTc7c0VExNlz5zsnTp6IiIj2Tjs21teK3HiOSW37/YULnep7V1dXi4iId09/2Png448iIuLh/QfR2t4qIiK+/fGrbvvrl2/1jZ08+Vbt/nd2Xgzd7qeff+ju49LFK0VExGdffNKN/XLn1yIi4syXn3cOH3nZ37O/XsTm7bsD4xHR+Prr777pOT43r914eXxOrfTEW7/9PvTxyYnlfu7qtk199ovXGaVtdbzpmD89805ERNzbfNQd99lz5zsR0TOX614PMmr7cv5X531EdOf728snOhERzx+3s8YbEVGUwWqiVw2K55jEtk3bPLz/ICIiqgUgImJl5Wj2PiIi+iX2MO3q3r+3+eiVWKd4LSIiqole1RRvUrZP/dH6sza+cmo5q99cuZ97ueH47bWm77Ecc7UAREQsvX5k+oPqI53/5Twv7e4+7Xn93vun+/ZXFoGlMpAmaU68Oqg0EfttP862TdIDMq408cdt16QpwXMTf1GkCVstLmlRGaZtk7ridRAtDW7SrCm5p73tNDR94emEyW23125eu1EMswRYObWcdfq5X6SFtt/xHqZtro31tWKWS4B0+Zt6/rhdVJcAG4/bWUuAbgHYffokIiKOHjve0/GgeKouPsltaVYmfKpc80/TpYtXinm6BpCu/3NUEyfn9bD9jatc+zf1X7e/pWplSxvmxnOMu+2gCpi6fvlWMcoFraa+ctsNO7H+fvZPRES8efiNrPh+ViZ9VZn0VeXxHDc+blv+OwOoVoZW5c2ceI5JbTususmQG8vtb1Sbt+8W5VX8aizi/6v7TfGm18MYtUD2izF/xroGwHiaEjc3PkriV41TICX9wXBo1gMAZkcBmLB0HXzp4pUiXQfXrYuZjXubjxbmJ786lgBTkHsxjNlJf7UoYxG9v1xEHOzvbm4+WNOvAE03AJW3R8JBMehW4FE4A4A5USZ+aRL/yc3dNYCH9x9M/LZfWFRzUwDS6lfG6qqg03/IsxTx6j3Cg9YaOfdE1/173H7bO+04eux4bKyvFa3trcZxt7a3ol//dftIY8M8Hl29PpF+tur+Yb955TbgQY8djnpv/rT6nVb/uY9H1z2mXLdEUQTYj/ZsCVA9hU9P3fdjcrR32o1PLM7yqUWYpEPVe/M31teKaSbq1dXVnv5b21vd/tNxDPt63goM7AcjJcao1wBmaZSnEHNYAjDPFmZSTqsApI8quwjIPFmYiTnNAjCNfmEvzM19AMDkKQCwwBSABrtPn9T+jcKmOMyjhSkAdX8gMSc2KD75kQIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM41/mIml2ZCysYQAAAABJRU5ErkJggg==",
+      "width": 256,
+      "height": 256,
+      "uv_width": 256,
+      "uv_height": 256
+    }
+  ],
+  "animations": []
+}
