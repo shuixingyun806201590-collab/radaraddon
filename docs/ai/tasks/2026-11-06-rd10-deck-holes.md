@@ -36,7 +36,7 @@
 5. 游戏内检查项（交整合卡清单）：新世界里海峡桁架桥东端弯道桥面无洞；旧世界已建的桥不变。
 
 ## 5 自检（交付前逐条勾）
-- [x] 已推送，提交号：见第 6 段
+- [x] 已推送，提交号：`dc285316d`（feat/gv8-turret-assemble）
 - [x] 编译通过（纯 Java 道路核心 javac：`road_checks.py` 编译 campaign/road + road-tests；`RoadChecks` 跑完）
 - [x] 相关测试全跑，各自通过数；失败照实写（第 6 段）
 - [x] 回归测试在旧代码上失败（`--mutation 43`：`FAIL strait: RD-10 no hole in a bridge deck (2, first at 726,516)`，checks=636 failed=1）
