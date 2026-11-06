@@ -61,6 +61,8 @@ public final class CampaignConfig {
         // 控制区路网（RD-1，用户 10-29）：roads=1 规划并施工节点间道路/桥；road_blocks_tick = 施工每 tick 最多放置/清除的方块数（只在已加载区块）。
         // 10-31 用户（spark 0.1.5.3 卡服）：默认关，/campaign config roads 1 打开。
         Map.entry("roads",0d),Map.entry("road_blocks_tick",160d),
+        // PL-016 S3（用户 11-06 攻城战）：city_siege=1 每区主城可按区块占点攻占（CampaignCitySiege）；默认关，验证后再开。只许 0/1。
+        Map.entry("city_siege",0d),
         // 地面 AI 坦克（GV-5，PL-007）：1 = 节点 T-72 换成真会开的 VS 坦克（CampaignGroundTanks），0 = 回退旧的静态方块 T-72（同一批战役单位，平滑切换）。
         // 10-31 用户：默认关（避免卡服），/campaign config ground_ai 1 打开。
         Map.entry("ground_ai",0d),
@@ -99,6 +101,7 @@ public final class CampaignConfig {
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
+        if(key.equals("city_siege"))return value==0||value==1; // PL-016 S3: a 0/1 switch (0 must be settable)
         if(key.equals("pm_decoy")||key.equals("pm_flare")||key.equals("pm_chaff"))return value<=1;
         if(key.equals("pm_fuze"))return value>=1&&value<=16;
         if(key.equals("pm_evade"))return value>=.1&&value<=2;

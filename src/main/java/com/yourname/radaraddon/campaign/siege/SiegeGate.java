@@ -31,8 +31,8 @@ public final class SiegeGate {
     /** What the players are told when they come to a town they may not attack yet ("" when they may). */
     public static String words(int why) {
         switch (why) {
-            case NEED_NODE: return "先拿下离这座城最近的节点，才能攻城";
-            case NEED_TOWNS: return "先拿下其他所有城市，才能攻打首都";
+            case NEED_NODE: return "先拿下离这座主城最近的节点，才能攻城";
+            case NEED_TOWNS: return "先拿下其他控制区的主城，才能攻打首都（还没有主城的控制区，要先去那里让城建起来）";
             case BUSY: return "另一场争夺正在进行，结束后才能攻城";
             default: return "";
         }
@@ -45,6 +45,28 @@ public final class SiegeGate {
         for (int i = 0; i < xs.length; i++) {
             double d = (xs[i] - x) * (xs[i] - x) + (zs[i] - z) * (zs[i] - z);
             if (d < bd) { bd = d; best = i; }
+        }
+        return best;
+    }
+
+    /**
+     * PL-016 4.1 (user 11-06 "每区一座主城可攻"; CITY-31 sites up to six towns a zone where the players go, the rest stay scenery):
+     * the zone's main town among its built towns - the capital if it stands there, else the largest (radius), the lowest slot on a
+     * tie. The runtime calls this only while the zone has no main town yet and saves the answer, so a main town once chosen never
+     * changes (save-stable); in practice it is the zone's first town to be built. -1 when none of the zone's towns is built.
+     *
+     * @param slots   the zone's town slots
+     * @param built   built[slot]
+     * @param capital capital[slot]
+     * @param radius  radius[slot]
+     */
+    public static int pickMain(int[] slots, boolean[] built, boolean[] capital, int[] radius) {
+        int best = -1;
+        for (int s : slots) {
+            if (!built[s]) continue;
+            if (best < 0) { best = s; continue; }
+            if (capital[s] != capital[best]) { if (capital[s]) best = s; continue; }
+            if (radius[s] > radius[best] || radius[s] == radius[best] && s < best) best = s;
         }
         return best;
     }

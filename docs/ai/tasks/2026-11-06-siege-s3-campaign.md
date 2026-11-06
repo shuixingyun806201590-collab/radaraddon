@@ -7,7 +7,7 @@
 - 执行：本会话 session_01AcTM7Q6ZtjE8ux86JwEXEM（B 档）；允许替代：本机 C 档（Grok 4.7）接胶水层
 - 准入：推送 GitHub；**胶水层须本机 `compileJava`**（云容器无 `libs/` 与 Gradle 缓存，只能 javac 验纯规则层）
 - 审查：A 档（存档 + 经济 + 协议）；不是执行会话
-- 基线：`origin/integrate-20261014@aea416fa` ｜ 分支：`feat/siege-s3`
+- 基线：`origin/integrate-20261014@aea416fa` ｜ 分支：`feat/siege-s3` ｜ **合并顺序：须在 feat/city7（CITY-31 城位 + `CampaignCityBuild.planOf`，随 S4a）合入整合线之后再合**，否则编译不过
 - 部署：本卡不部署；合整合线后由 Grok 4.6 部署
 - 相关技术卡：TK-014（战役空中 AI）、TK-004（玩家位置）、TK-012（城市）、TK-010（地面坦克）
 - 不许碰：`live_limit`/`OVER_LIMIT`/`fighter_cap`/`bomber_cap` 数值；`CampaignSite` 已有键；机种下标 0–13（只追加）；`CampaignGroundTanks` 目标逻辑（GV 会话的 S5）；Registry ID
@@ -33,9 +33,10 @@
 **胶水层（待写，放 `com.yourname.radaraddon.campaign` 包内以用包私有 API）**：`CampaignCitySiege`（顶层，服务端）
 - 调用：`CampaignRuntime` 在 `CampaignFront.tick` 之后加一行 `CampaignCitySiege.tick(l,d)`；1 Hz 主逻辑，导演每 5 s。
 - 开关：`CampaignConfig` 加 `city_siege`（默认 0，只许 0/1，进 `:97` 正则与 `:102` 校验）。关时 `tick` 直接返回。
-- 区块：每城第一次需要时，若内存有 `CityPlan` 就用，否则按 `CampaignCityBuild:212-218` 异步重规划一次，取 `SiegeSeeds.of(plan)`，**把种子写进存档**（下条），之后只用存档种子 + 城半径圆盘切区块（`SiegeSectors.cut(seeds, disk)`），不再依赖规划器版本。
-- 存档（`CampaignCityData` 每区可选键，旧档读空）：`siegeSeeds`（int[]，每个种子 `{kind, letterIndex, x, z, level}`）、`siege`（`SiegeCity.pack()`）、`taken`（boolean，攻下即 true，永久）。不改已有键。
-- 前置：`SiegeGate.check(city_siege, zone==CAPITAL_ZONE, taken[], zone, 最近节点已占, CampaignFront.current(d)!=null || 另一城在攻)`；最近节点按 `CampaignNode.pos` 与城心水平距离；"已占"按 `CampaignRoads.java:219` 写法。不满足时，玩家进城半径给一次 `SiegeGate.words` 提示（每人每 5 分钟最多一次）。
+- 区块：每座主城第一次需要时用 `CampaignCityBuild.planOf(slot)`（city7：建成或重启后重规划的计划在内存里；为 null 就下一秒再试）取 `SiegeSeeds.of(plan)`，在规划线程池上切区块，**把种子写进存档**，之后只用存档种子 + 城半径圆盘切，不再依赖规划器版本。
+- 存档：**自己的存档文件** `radaraddon_campaign_sieges`（`CampaignSiegeData`，不改城市存档）：每城位 `s<城位>` 下 `seeds`（SiegeSeeds.pack）、`siege`（SiegeCity.pack，无攻城时不写）、`taken`；每区 `main<区>`（主城城位）。城位被拆除/重新选址时清掉。
+- 主城（用户 11-06 每区一座）：`SiegeGate.pickMain`（有首都选首都，否则半径最大、同半径城位小），选定存 `main<区>` 不再变；首都后建成时接手（原主城未在攻、未被攻下）。只有主城会开打。
+- 前置：`SiegeGate.check(city_siege, 是首都, 各区主城已攻下[], 区, 最近节点已占, CampaignFront.current(d)!=null || 另一城在攻)`；最近节点按 `CampaignNode.pos` 与城心水平距离；"已占"按 `CampaignRoads.java:219` 写法。不满足时，玩家进城半径给一次 `SiegeGate.words` 提示（每人每 5 分钟最多一次）。
 - 开打：满足且有非豁免玩家进入城半径 +50 → 建 `SiegeCity`（`seed = cd.seed[zone]`）→ 播报。
 - 计数：玩家用 `CampaignIntel.playerPos(p)`、跳过 `CampaignIntel.exempt`；地面高度 `l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)`（玩家所在区块必已加载）；`aboardAircraft` = `CampaignIntel.airborne(l,p)`。敌方 = 存活 `CampaignKind.T72` 单位（`u.pos`）+ 以后的步兵实体；未加载区块的高度按单位自身 y 处理（只读已加载区块）。
 - 推进：`SiegeCity.step(players, enemies, inTown(r+200), near(r+300), 1)`；事件：EV_TAKE → 给最近 60 s 在该区块的玩家按在场秒数分券（奖励 id `siege:zone:sector:takeCount:player`）+ 播报；EV_HOLD → 城里玩家平分；EV_WIN → 按整场在城秒数分 + 播报 + `taken[zone]=true` + 存档 + 清攻城状态；EV_LOST → 播报。
@@ -68,13 +69,13 @@
 - 11-06：纯规则层 `SiegeGate`/`SiegeTally`/`SiegeCity`（+ `SiegeSeeds.disc/pack/unpack`）已推，离线全过。
 - 11-06：胶水层已写（整合会话定：云会话写薄层、推送标“未编译”，Grok 本机打包时编译、报错回来修）：
   - 新增 `CampaignCitySiege`（顶层，campaign 包）、`CampaignSiegeTankOrder`（S5 用的坦克单）。
-  - 改：`CampaignRuntime`（1 Hz 调 tick、unload 调 clear）、`CampaignCityData`（`siegeSeeds`/`siege`/`taken` 可选键，reject/unsite/resite 清掉）、`CampaignConfig`（`city_siege` 默认 0；**顺手修旧 bug**：`cities`、`ground_ai` 原来不在 `:97` 正则里，`/campaign config cities 0` / `ground_ai 0` 设不进去，现在能设，且只许 0/1）、`CampaignCityBuild`（加包私有 `plannedOrNull`/`replan`，城市会话的文件，只追加）、`CampaignIntel`（快照 `siege` 键）、`CampaignNetwork`（战役通道 10→11）。
+  - 11-06 按 CITY-31（24 城位）与“每区一座主城”改写：存档移到自己的 `CampaignSiegeData`；**不再改 `CampaignCityData`/`CampaignCityBuild`**（城市会话的文件）；`CampaignConfig` 只加两行（`city_siege` 默认 0、0/1 开关；`cities`/`ground_ai` 设不了 0 的旧 bug 已由 city7 的 `SWITCHES` 修掉，本卡不再改）；`CampaignRuntime`（1 Hz tick、unload clear）、`CampaignIntel`（快照 `siege`）、`CampaignNetwork`（战役通道 10→11）。新增 `CampaignSiegeData`。
   - 测试：`test_siege_rules.py` ALL PASS；新增 `test_siege_glue.py`（源码契约）ALL PASS；改了 4 个测试里的通道版本钉（10→11：capture、kill_hud、threat_hud、nuke_mission）和 `test_campaign_shell` 的过时正则检查（整合线上本来就挂，因 `roads` 早已追加在 `shell` 后）。`test_campaign_threat_hud` 的 “launchers face the open side” 在整合线基线上就挂，与本卡无关。
   - **编译：未编译**（云容器无 `libs/`）。javac 只做了语法检查：`CampaignCitySiege` 无语法错，其余 100 条都是缺依赖的符号错。
   - 运行未验：全部游戏内项。
 
 ## 7 风险与未知
 - 已核：按 group 找据点的地方（`formationSite`、`CampaignHerald`、`CampaignSiegeView`、`CampaignRaids`）都是等值比较据点自己的号，新号段不会命中；`siegeUnit` 会命中（见第 3 段，按据点增援对待）。
-- 攻城进行中时 `CampaignFront.contest` 仍可能开新据点（它不知道攻城）；SiegeGate 只挡“据点进行中不开攻城”这一边。实测若两头同时打，再加反向互斥。
+- ~~攻城进行中时 `CampaignFront.contest` 仍可能开新据点~~ → 11-06 已做成双向互斥（整合会话要求）：`CampaignFront.free(l,d)` = 没有争夺中的据点 **且** `CampaignCitySiege.anyActive` 为假；据点开启的两处（新开、排队顺延）都改用它；攻城一侧仍是 `SiegeGate` 的 BUSY。`city_siege` 关时攻城不挡据点。
 - 守城坦克（S5）没到之前，区块里的敌方只有附近节点的 T72，攻城会偏容易；导演仍会派空中。
 - `aboardAircraft` 用 `CampaignIntel.airborne` 是否把直升机悬停算进去未核。
