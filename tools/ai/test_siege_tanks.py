@@ -24,7 +24,7 @@ MUTANTS = [
 def run(override=None, quiet=False):
     out = pathlib.Path(tempfile.mkdtemp(prefix="siege-tanks-"))
     try:
-        files = list((SRC / "city").glob("*.java")) + list((SRC / "siege").glob("*.java")) \
+        files = list((SRC / "city").glob("*.java")) + list((SRC / "rail").glob("*.java")) + list((SRC / "siege").glob("*.java")) \
             + list((ROOT / "tools/ai/city-tests").glob("*.java")) + list((ROOT / "tools/ai/siege-tests").glob("*.java"))
         if override:
             files = [override if f.resolve() == PLAN.resolve() else f for f in files]
