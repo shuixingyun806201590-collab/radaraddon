@@ -123,6 +123,8 @@ public final class CampaignIntel {
         // 据点（CampaignFront）：公开信息，所有人都看得到（控制区收缩动画、坚守进度、夺回状态）。
         ListTag front=new ListTag();int queue=0;for(CampaignSite s:d.sites){if(front.size()>=64)break;front.add(CampaignSiegeView.site(l,d,s,p,s.state==CampaignSite.QUEUED?++queue:0));}
         data.put("sites",front);data.putDouble("captureRadius",d.config.get("capture_radius"));
+        // PL-016 S3: the town under siege (sectors, holders, progress; outlines once per player) for the S2 HUD and the Xaero overlay.
+        CompoundTag siege=CampaignCitySiege.view(l,d,p);if(siege!=null)data.put("siege",siege);
         // 核污染区（CampaignNuke）：公开信息，地图上画灰色虚线圈。
         ListTag fallout=new ListTag();for(var r:d.ruins){CompoundTag a=new CompoundTag();a.putDouble("x",r.x);a.putDouble("z",r.z);a.putDouble("r",r.y);fallout.add(a);}data.put("ruins",fallout);
         data.putDouble("pacRange",d.config.get("threat_pac"));data.putDouble("asmRange",d.config.get("asm_range"));

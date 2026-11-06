@@ -308,6 +308,9 @@ public final class SiegeChecks {
         for (int t = 0; t < 70; t++) { c.step(p0, e0, true, true, 1); for (int[] ev : c.events) if (ev[0] == SiegeCity.EV_TAKE) { takes++; pay += ev[2]; } }
         check(takes == 1 && pay == 800 && c.cap[0].holder == SiegeCapture.OURS, "city: one player takes residential A in ~60 s and is paid 800");
         check(c.frontTarget() == 0, "city: the counterattack goes for the sector just taken (it borders enemy ground)");
+        int[] seedsSaved = SiegeSeeds.pack(zs);
+        check(SiegeSeeds.unpack(seedsSaved).toString().equals(zs.toString()) && SiegeSeeds.unpack(new int[]{9, 0, 0, 0, 0}).isEmpty() && SiegeSeeds.unpack(new int[]{1, 2}).isEmpty(), "seeds: saved seeds read back; a bad save reads empty");
+        check(SiegeSeeds.disc(0, 0, 10).size() == 317, "seeds: the town disc of radius 10 has 317 cells");
         int[] packed = c.pack();
         SiegeCity d = SiegeCity.of(1, false, sec, 50, 10, 42);
         check(d.unpack(packed) && Arrays.equals(d.pack(), packed), "city: save round trip is exact");

@@ -180,7 +180,7 @@ view = rd(C / "CampaignSiegeView.java")
 check("NUKE=103" in view and "if(u.id.equals(s.nukeUnit))code=NUKE;" in view and 'a.put("nk",nk);' in view, "snapshot: the bomber's own inbound code and the nk block")
 for key in ('"s"', '"won"', '"t"', '"up"', '"d"', '"agl"', '"eta"', '"impact"'):
     check("nk.put" in view and key in view.split('if(s.nukeState!=NukeMission.NONE)')[1].split('a.put("nk"')[0], "nk carries " + key)
-check('VERSION="10"' in rd(C / "CampaignNetwork.java"), "campaign channel 10")
+check('VERSION="11"' in rd(C / "CampaignNetwork.java"), "campaign channel 11 (10 + PL-016 siege snapshot)")
 
 # ---- client ----
 hud_events = rd(CL / "CampaignThreatHudEvents.java")

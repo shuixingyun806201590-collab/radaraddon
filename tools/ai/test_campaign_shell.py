@@ -43,7 +43,7 @@ def body(src, head, end="\n    }\n"):
 
 # 1. config: off by default, user's band, validated
 check('Map.entry("shell",0d),Map.entry("shell_far",3500d),Map.entry("shell_near",1500d)' in CFG, "default off, 1500..3500")
-check("|engage_creative|shell\")" in CFG and 'key.equals("shell")&&value>1' in CFG, "shell is a 0/1 switch")
+check("|engage_creative|shell|" in CFG and 'key.equals("shell")&&value>1' in CFG, "shell is a 0/1 switch")
 check('key.equals("shell_near")&&value>=get("shell_far")' in CFG and 'key.equals("shell_far")&&value<=get("shell_near")' in CFG, "near < far")
 check('if(get("shell_near")>=get("shell_far")){values.put("shell_near",1500d);values.put("shell_far",3500d);}' in CFG, "bad saves reset")
 check('t.putBoolean("shell",shell)' in UNIT and 'u.shell=t.getBoolean("shell")' in UNIT, "saved: a restarted shell is still static")

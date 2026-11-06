@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：进行中（纯规则层已推；胶水层待写，见第 6 段）
+- 状态：待审（胶水层已写、**未编译**，等本机打包编译回报；见第 6 段）
 - 来源：策划卡 [PL-016](../plans/PL-016-city-siege-20261106.md)（用户 11-06 拍板）；整合会话 11-06 分派
 - 执行：本会话 session_01AcTM7Q6ZtjE8ux86JwEXEM（B 档）；允许替代：本机 C 档（Grok 4.7）接胶水层
 - 准入：推送 GitHub；**胶水层须本机 `compileJava`**（云容器无 `libs/` 与 Gradle 缓存，只能 javac 验纯规则层）
@@ -40,7 +40,7 @@
 - 计数：玩家用 `CampaignIntel.playerPos(p)`、跳过 `CampaignIntel.exempt`；地面高度 `l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)`（玩家所在区块必已加载）；`aboardAircraft` = `CampaignIntel.airborne(l,p)`。敌方 = 存活 `CampaignKind.T72` 单位（`u.pos`）+ 以后的步兵实体；未加载区块的高度按单位自身 y 处理（只读已加载区块）。
 - 推进：`SiegeCity.step(players, enemies, inTown(r+200), near(r+300), 1)`；事件：EV_TAKE → 给最近 60 s 在该区块的玩家按在场秒数分券（奖励 id `siege:zone:sector:takeCount:player`）+ 播报；EV_HOLD → 城里玩家平分；EV_WIN → 按整场在城秒数分 + 播报 + `taken[zone]=true` + 存档 + 清攻城状态；EV_LOST → 播报。
 - 导演：每 5 s 用 `SiegeCity.fill(in)` + 运行时补 `players/newDeaths/newDamage/enemiesNear/liveTanks/playersFlying/infantry=false` 调 `director.step`；订单：
-  - GUN_HELI → 机种 2；AA_HELI → 11；JET → 8；BOMBERS（只首都）→ 4。都用最近的完好节点作 `newUnit` 的归属节点（没有就不派），入场点城心 1500 m 外随机方位，`task="REINFORCE"`，`lastKnown` = 城心（直升机 +70、固定翼 +180），`group = -(2000+zone)`（新号段，与据点 `-(1000+id)` 不重叠）。照常受 `live_limit` 管，不加豁免。
+  - GUN_HELI → 机种 2；AA_HELI → 11；JET → 8；BOMBERS（只首都）→ 4。都用最近的完好节点作 `newUnit` 的归属节点（没有就不派），入场点城心 1500 m 外随机方位，`task="REINFORCE"`，`lastKnown` = 城心（直升机 +70、固定翼 +180），`group = -(900000+zone)`（新号段，远离据点 `-(1000+id)`）。因 `CampaignFront.siegeUnit` 是 `group<=-1000`，这些飞机按据点单位对待：免 `fighter_cap`/`bomber_cap`、可挤掉一个未交战的非据点实体、不因失联返航，与据点增援一致；**仍受 `live_limit`**。
   - TANKS → 不在本卡刷车：写入 `CampaignCitySiege.tankOrders`（`{zone, count, targetSector}` 队列，顶层数据类），由 S5（GV 会话）消费；队列 30 s 未被消费就丢弃并记日志。
 - 快照：`CampaignIntel.send` 加 `siege` 键（攻城中的城：zone、名字、各区块 `{kind, letter, holder, v×1000, status}`、玩家所在区块号、已占/总数、持续收益已发/上限、敌方动向），通道版本 `"10"`→`"11"`，双端同 jar。区块多边形（Xaero 用）只在玩家进城时发一次。
 - 明确不做：游戏内 HUD 与 Xaero 叠加层（S2）；守城坦克生成与开往区块（S5）；步兵（S8）；防空开火（S4b）。
@@ -65,9 +65,16 @@
 - [ ] 不违反 TK-014 不变量
 
 ## 6 结果
-- 11-06：纯规则层 `SiegeGate`/`SiegeTally`/`SiegeCity` 已推 `feat/siege-s3@dbb945e6`，离线全过（javac，非 Gradle）。胶水层未写；本容器不能编译 MC 代码，待整合会话定由本会话写后请本机编译，或交本机执行者。
+- 11-06：纯规则层 `SiegeGate`/`SiegeTally`/`SiegeCity`（+ `SiegeSeeds.disc/pack/unpack`）已推，离线全过。
+- 11-06：胶水层已写（整合会话定：云会话写薄层、推送标“未编译”，Grok 本机打包时编译、报错回来修）：
+  - 新增 `CampaignCitySiege`（顶层，campaign 包）、`CampaignSiegeTankOrder`（S5 用的坦克单）。
+  - 改：`CampaignRuntime`（1 Hz 调 tick、unload 调 clear）、`CampaignCityData`（`siegeSeeds`/`siege`/`taken` 可选键，reject/unsite/resite 清掉）、`CampaignConfig`（`city_siege` 默认 0；**顺手修旧 bug**：`cities`、`ground_ai` 原来不在 `:97` 正则里，`/campaign config cities 0` / `ground_ai 0` 设不进去，现在能设，且只许 0/1）、`CampaignCityBuild`（加包私有 `plannedOrNull`/`replan`，城市会话的文件，只追加）、`CampaignIntel`（快照 `siege` 键）、`CampaignNetwork`（战役通道 10→11）。
+  - 测试：`test_siege_rules.py` ALL PASS；新增 `test_siege_glue.py`（源码契约）ALL PASS；改了 4 个测试里的通道版本钉（10→11：capture、kill_hud、threat_hud、nuke_mission）和 `test_campaign_shell` 的过时正则检查（整合线上本来就挂，因 `roads` 早已追加在 `shell` 后）。`test_campaign_threat_hud` 的 “launchers face the open side” 在整合线基线上就挂，与本卡无关。
+  - **编译：未编译**（云容器无 `libs/`）。javac 只做了语法检查：`CampaignCitySiege` 无语法错，其余 100 条都是缺依赖的符号错。
+  - 运行未验：全部游戏内项。
 
 ## 7 风险与未知
-- 新号段 `group=-(2000+zone)` 的单位走 `CampaignFront.siegeUnit/formationSite` 等判断时的行为未核（这些函数按 group 找据点，找不到时应当当普通增援处理）——胶水层写时逐个核。
+- 已核：按 group 找据点的地方（`formationSite`、`CampaignHerald`、`CampaignSiegeView`、`CampaignRaids`）都是等值比较据点自己的号，新号段不会命中；`siegeUnit` 会命中（见第 3 段，按据点增援对待）。
+- 攻城进行中时 `CampaignFront.contest` 仍可能开新据点（它不知道攻城）；SiegeGate 只挡“据点进行中不开攻城”这一边。实测若两头同时打，再加反向互斥。
 - 守城坦克（S5）没到之前，区块里的敌方只有附近节点的 T72，攻城会偏容易；导演仍会派空中。
 - `aboardAircraft` 用 `CampaignIntel.airborne` 是否把直升机悬停算进去未核。
