@@ -121,6 +121,13 @@ public final class BlueprintImportScan {
             return;
         }
         if (e.beTag() != null) {
+            // 11-06: a copycat's consumed block now stays in the copy (else Create resets its look); breaking it gives that block
+            // back, so every copycat pays for its material like a hull block (before scanTag, whose considerId adds a new id once)
+            for (String face : BlueprintInventoryStrip.copycatFaces(e.beTag())) {
+                ResourceLocation fid = ResourceLocation.tryParse(face);
+                if (fid != null && !skipBill(fid) && BuiltInRegistries.BLOCK.containsKey(fid)
+                        && BuiltInRegistries.BLOCK.get(fid) != Blocks.AIR) voxels.merge(fid, 1, Integer::sum);
+            }
             scanTag(e.beTag(), false, id, voxels, reasons, new LinkedHashSet<>());
         }
         if (skipBill(id)) return;

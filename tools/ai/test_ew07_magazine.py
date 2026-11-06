@@ -586,6 +586,34 @@ public final class Ew07MagazineChecks {
         CompoundTag real=new CompoundTag();
         real.put("Filter", stack("create:attribute_filter", 1));
         req(!BlueprintInventoryStrip.strippedCopy(real).contains("Filter"), "a real (consumed) filter item in the slot is stripped");
+        // 11-06 player report: paid copies of copycats came out bare - Create's CopycatBlockEntity.read checks Material against the
+        // consumed Item and resets the look when Item is gone. The consumed block stays when it is the Material's own block: one, no NBT.
+        CompoundTag cc=new CompoundTag();
+        CompoundTag mat=new CompoundTag();
+        mat.putString("Name", "minecraft:oak_planks");
+        cc.put("Material", mat);
+        CompoundTag face=stack("minecraft:oak_planks", 64);
+        face.put("tag", new CompoundTag());
+        cc.put("Item", face);
+        CompoundTag ccOut=BlueprintInventoryStrip.strippedCopy(cc);
+        req(ccOut.contains("Item") && "minecraft:oak_planks".equals(ccOut.getCompound("Item").getString("id")), "copycat consumed block kept (its look survives the copy)");
+        req(ccOut.getCompound("Item").getByte("Count")==1 && !ccOut.getCompound("Item").contains("tag"), "copycat consumed block cut to one, no item NBT");
+        req("minecraft:oak_planks".equals(ccOut.getCompound("Material").getString("Name")), "copycat material kept");
+        req(BlueprintInventoryStrip.copycatFaces(ccOut).size()==1 && "minecraft:oak_planks".equals(BlueprintInventoryStrip.copycatFaces(ccOut).get(0)), "copycat face reported for the bill");
+        CompoundTag lie=new CompoundTag();
+        lie.put("Material", mat);
+        lie.put("Item", stack("minecraft:diamond_block", 64));
+        req(!BlueprintInventoryStrip.strippedCopy(lie).contains("Item"), "a stack that is not the material's block is stripped");
+        CompoundTag multi=new CompoundTag();
+        CompoundTag parts=new CompoundTag();
+        CompoundTag top=new CompoundTag();
+        top.put("material", mat);
+        top.put("consumedItem", stack("minecraft:oak_planks", 1));
+        top.put("Extra", stack("minecraft:emerald", 3));
+        parts.put("top", top);
+        multi.put("material_data", parts);
+        CompoundTag topOut=BlueprintInventoryStrip.strippedCopy(multi).getCompound("material_data").getCompound("top");
+        req(topOut.contains("consumedItem") && !topOut.contains("Extra"), "multi-part copycat: each part's consumed block kept, other stacks stripped");
     }
 
     static CompoundTag stack(String id, int count){

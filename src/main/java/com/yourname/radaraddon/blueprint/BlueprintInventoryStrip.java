@@ -13,8 +13,13 @@ import java.util.Locale;
  * 付费复制（保险理赔、设计局下单、蓝图导入）都经这里。除了按键名剥，任何形如 ItemStack 的复合标签（{@code id} 字符串 +
  * {@code Count} 数字，单个或在列表里，任意深度）一律剥掉（MS-1，玩家 10-27 反馈：机械臂 {@code HeldItem} 不在键名单里，
  * 入库存下手持物品，再花钱放出的副本里机械臂还拿着它，可无限刷）。同类：置物台/机械手 {@code HeldItem}、{@code OutputBuffer}、
- * 溜槽 {@code Item}、讲台 {@code Book}、唱片机 {@code RecordItem}、Copycat 消耗的方块 {@code Item}（外观由 {@code Material}
- * 方块状态决定，照旧）。只保留不消耗物品的幽灵配置：Create 过滤槽 {@code Filter}（槽里是真过滤器物品时也剥）与无线红石频率。
+ * 溜槽 {@code Item}、讲台 {@code Book}、唱片机 {@code RecordItem}。只保留不消耗物品的幽灵配置：Create 过滤槽 {@code Filter}（槽里是真过滤器物品
+ * 时也剥）与无线红石频率。
+ * <p>
+ * 例外（11-06 玩家反馈：付费副本里的伪装方块全变成没伪装的空壳）：伪装方块消耗的方块 {@code Item} 与旁边 {@code Material} 是同一方块时
+ * 保留（改成 1 个、去掉物品 NBT）。Create {@code CopycatBlockEntity.read} 拿空 Item 校验材质，{@code getAcceptedBlockState} 返回 null，
+ * 外观就被重置成空壳，所以只留 {@code Material} 不够。这块是船体结构的一部分（拆掉掉出 1 个材质，与拆普通船体方块同理），
+ * 设计局/导入按每块伪装材质计费（{@code BlueprintImportScan.addBlock}）。
  */
 public final class BlueprintInventoryStrip {
 
@@ -89,7 +94,8 @@ public final class BlueprintInventoryStrip {
                     continue;
                 }
                 if (isItemStack(sub)) {
-                    if (!isGhostConfig(key, sub)) tag.remove(key);
+                    if (!entity && isCopycatFace(tag, key, sub)) tag.put(key, oneBlock(sub));
+                    else if (!isGhostConfig(key, sub)) tag.remove(key);
                     continue;
                 }
                 stripTag(sub, entity);
@@ -130,6 +136,61 @@ public final class BlueprintInventoryStrip {
         if (!k.equals("filter")) return false;
         String id = stack.getString("id").toLowerCase(Locale.ROOT);
         return !(id.startsWith("create:") && id.endsWith("filter"));
+    }
+
+    /**
+     * A copycat's consumed block (Create {@code Item} beside {@code Material}; Copycats+ parts the same under their own compound): the
+     * stack's item is the very block its sibling {@code Material} / {@code material} block state names. Any other stack is stripped.
+     */
+    static boolean isCopycatFace(CompoundTag holder, String key, CompoundTag stack) {
+        String k = key == null ? "" : key.toLowerCase(Locale.ROOT);
+        if (!k.equals("item") && !k.equals("consumeditem") && !k.equals("consumed_item")) return false;
+        String id = stack.getString("id");
+        if (id.isEmpty()) return false;
+        return id.equals(materialName(holder));
+    }
+
+    /** The block id of the copycat material beside the consumed stack ({@code Material}: a block state; or a plain id string), "" if none. */
+    static String materialName(CompoundTag holder) {
+        if (holder == null) return "";
+        for (String mk : new String[]{"Material", "material"}) {
+            if (holder.contains(mk, Tag.TAG_COMPOUND)) {
+                String n = holder.getCompound(mk).getString("Name");
+                if (!n.isEmpty()) return n;
+            }
+            if (holder.contains(mk, Tag.TAG_STRING) && !holder.getString(mk).isEmpty()) return holder.getString(mk);
+        }
+        return "";
+    }
+
+    /** One of the block, no item NBT (what Create's own writeSafe keeps). */
+    private static CompoundTag oneBlock(CompoundTag stack) {
+        CompoundTag one = new CompoundTag();
+        one.putString("id", stack.getString("id"));
+        one.putByte("Count", (byte) 1);
+        return one;
+    }
+
+    /**
+     * Copycat faces left in a stripped BE tag, any depth (a multi-part copycat has one per part): their block ids, for the bill.
+     */
+    public static java.util.List<String> copycatFaces(CompoundTag tag) {
+        java.util.List<String> out = new ArrayList<>();
+        collectFaces(tag, out, 0);
+        return out;
+    }
+
+    private static void collectFaces(CompoundTag tag, java.util.List<String> out, int depth) {
+        if (tag == null || depth > 8) return;
+        for (String key : tag.getAllKeys()) {
+            if (tag.getTagType(key) != Tag.TAG_COMPOUND) continue;
+            CompoundTag sub = tag.getCompound(key);
+            if (isItemStack(sub)) {
+                if (isCopycatFace(tag, key, sub)) out.add(sub.getString("id"));
+            } else {
+                collectFaces(sub, out, depth + 1);
+            }
+        }
     }
 
     /**
