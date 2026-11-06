@@ -85,6 +85,24 @@ public final class SiegeChecks {
                 if (Math.abs(a2) != 2L * sec.size[i]) { areas = false; if (bad.isEmpty()) bad = z.get(i) + " outline area " + Math.abs(a2) / 2.0 + " vs " + sec.size[i]; }
             }
             check(areas, n + ": the outlines enclose exactly each sector's cells " + bad);
+            boolean spans = true;
+            for (int i = 0; i < z.size(); i++) {
+                List<int[]> flat = new ArrayList<>();
+                for (List<int[]> loop : sec.outlines.get(i)) { int[] f = new int[loop.size() * 2]; for (int k = 0; k < loop.size(); k++) { f[2 * k] = loop.get(k)[0]; f[2 * k + 1] = loop.get(k)[1]; } flat.add(f); }
+                SiegeSpans fill = SiegeSpans.of(flat);
+                if (fill.cells() != sec.size[i]) { spans = false; if (bad.isEmpty()) bad = z.get(i) + " spans " + fill.cells() + " vs " + sec.size[i]; }
+                // spot check: every sector cell lies in a span of its row
+                int seen = 0;
+                for (Map.Entry<Long, Integer> e : sec.owner.entrySet()) {
+                    if (e.getValue() != i || seen++ > 400) continue;
+                    int cx = CityPlan.cellX(e.getKey()), cz = CityPlan.cellZ(e.getKey());
+                    int[] r = fill.row(cz);
+                    boolean in = false;
+                    for (int k = 0; k + 1 < r.length; k += 2) in |= cx >= r[k] && cx < r[k + 1];
+                    if (!in) { spans = false; if (bad.isEmpty()) bad = z.get(i) + " cell " + cx + "," + cz + " not in its spans"; }
+                }
+            }
+            check(spans, n + ": the snapshot outlines fill back to exactly each sector (S2 Xaero fill) " + bad);
             boolean sym = true, joined = true;
             for (int i = 0; i < z.size(); i++) {
                 boolean any = false;

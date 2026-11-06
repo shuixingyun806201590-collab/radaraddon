@@ -80,6 +80,8 @@ public final class CampaignCitySiege {
     private static final Set<UUID> DEAD = new HashSet<>();
     private static int deaths;
     private static double damage;
+    /** Per slot: the last second's head counts per sector (the snapshot shows the player's own sector's). */
+    private static final int[][] LAST_P = new int[MAX_SLOTS][], LAST_E = new int[MAX_SLOTS][];
     /** Per slot: players who already got the town's sector outlines (the snapshot sends them once). */
     private static final Map<Integer, Set<UUID>> SHAPES_SENT = new HashMap<>();
 
@@ -106,6 +108,8 @@ public final class CampaignCitySiege {
         java.util.Arrays.fill(SECTORS, null);
         java.util.Arrays.fill(PREP, null);
         java.util.Arrays.fill(CITY, null);
+        java.util.Arrays.fill(LAST_P, null);
+        java.util.Arrays.fill(LAST_E, null);
         TOWN.clear();
         RECENT_IN.clear();
         SHAPES_SENT.clear();
@@ -130,6 +134,10 @@ public final class CampaignCitySiege {
         forgetGone(cd, sd, slots);
         chooseMains(cd, sd, slots);
         watchHealth(l, d);
+        // a player who left gets the outlines again when back (the client forgets them on logout)
+        Set<UUID> online = new HashSet<>();
+        for (ServerPlayer p : l.players()) online.add(p.getUUID());
+        for (Set<UUID> sent : SHAPES_SENT.values()) sent.retainAll(online);
         for (int zone = 0; zone < ZONES; zone++) {
             int slot = sd.main[zone];
             if (slot < 0 || slot >= slots || cd.state[slot] != CampaignCityData.BUILT || sd.taken.contains(slot)) continue;
@@ -337,6 +345,8 @@ public final class CampaignCitySiege {
             if ((u.kind == CampaignKind.T72 || u.group == group(slot)) && touches(u.pos, near)) contact++;
         }
 
+        LAST_P[slot] = tally.players;
+        LAST_E[slot] = tally.enemies;
         city.step(tally.players, tally.enemies, !inTown.isEmpty(), !near.isEmpty(), 1);
         boolean won = false;
         for (int[] ev : city.events) {
@@ -542,7 +552,7 @@ public final class CampaignCitySiege {
 
     /**
      * The running siege for the snapshot key {@code siege} (null when none): town slot, zone, capital, name, the player's sector,
-     * held, holding paid / cap, the director's phase, paused, and per sector {kind, letter, x, z, holder, v x 1000, status}; the sector
+     * the head counts in it (hp players, he enemies, last second), held, holding paid / cap, the director's phase, paused, and per sector {kind, letter, x, z, holder, v x 1000, status}; the sector
      * outlines ({@code shapes}: per sector a list of loops, each an int array x0,z0,x1,z1,...) only the first time this player is
      * sent this town.
      */
@@ -559,7 +569,9 @@ public final class CampaignCitySiege {
             t.putBoolean("capital", city.capital);
             t.putString("name", townName(cd, slot));
             Vec3 at = CampaignIntel.playerPos(p);
-            t.putInt("here", SiegeTally.sectorOf(sec, at.x, at.y, at.z, ground(l, at), CampaignIntel.airborne(l, p)));
+            int here = SiegeTally.sectorOf(sec, at.x, at.y, at.z, ground(l, at), CampaignIntel.airborne(l, p));
+            t.putInt("here", here);
+            if (here >= 0 && LAST_P[slot] != null && here < LAST_P[slot].length) { t.putInt("hp", LAST_P[slot][here]); t.putInt("he", LAST_E[slot][here]); }
             t.putInt("held", city.held());
             t.putInt("paid", city.income.holdPaid);
             t.putInt("cap", city.income.holdCap());
