@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- HA-3/发布 / GPT：[OBS-08](docs/ai/tasks/2026-11-07-replay-quality.md) 地图/外观/双机关注820a002，构建离线过；独立分支，不部署。
+- HA-3/发布 / GPT：[OBS-08](docs/ai/tasks/2026-11-07-replay-quality.md) 地图/模型/关注/天空；代码审过，独立分支，不部署。
 - GPT：[吊舱](docs/ai/tasks/2026-11-05-heli-ircm-int.md)/[六发舱](docs/ai/tasks/2026-11-05-model-fit.md)/[特殊弹+FOX2](docs/ai/tasks/2026-11-05-special-bombs-ir.md)/[航弹](docs/ai/tasks/2026-11-05-bomb-fx.md)已合
 - 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。

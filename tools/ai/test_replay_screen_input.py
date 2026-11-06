@@ -33,10 +33,13 @@ package com.yourname.radaraddon.client.observer;
 import java.util.*;
 import com.yourname.radaraddon.observer.*;
 import com.yourname.radaraddon.client.observer.replay.ReplayFocus;
+import com.yourname.radaraddon.client.observer.replay.ReplaySkyStyle;
 public class ReplayScreenInputProbe extends ScreenBoundary {
     final ReplayFocus interest=new ReplayFocus();
     final Map<Long,BodyBoundary> bodies=Map.of(1L,new BodyBoundary(1),2L,new BodyBoundary(2));
     ButtonBoundary focusButton=new ButtonBoundary();
+    ButtonBoundary skyButton=new ButtonBoundary();
+    ReplaySkyStyle skyStyle=ReplaySkyStyle.DAY;
     final ReplayFreeCamera freeCamera=new ReplayFreeCamera();
     final Set<Integer> heldKeys=new HashSet<>();
     final ReplayChase chase=new ReplayChase();
@@ -54,7 +57,7 @@ public class ReplayScreenInputProbe extends ScreenBoundary {
     void togglePlay(){toggles++;}
     void seek(double t){time=t;seeks++;}
     void cycleMeasure(){measureCycles++;}
-    int height=720;
+    int height=720,width=1280;
     static boolean hasAltDown(){return GLFW.alt;}
 '''
 SUFFIX = r'''
@@ -146,6 +149,20 @@ SUFFIX = r'''
         check(s.measure==0,"focus clears measurement to an invisible object");
         s.pinBody(2);s.measure=2;s.pinBody(2);
         check(s.measure==0,"unpin clears stale measurement line");
+        s=fresh();s.press(GLFW.GLFW_KEY_K);s.keyPressed(GLFW.GLFW_KEY_K,0,0);
+        check(s.skyStyle==ReplaySkyStyle.DUSK,"K changes presentation sky once per press");
+        check(s.renderNotice.contains("非战时天气"),"sky change does not claim recorded weather");
+        s.release(GLFW.GLFW_KEY_K);s.press(GLFW.GLFW_KEY_K);
+        check(s.skyStyle==ReplaySkyStyle.NIGHT,"second press chooses night");
+        s.press(GLFW.GLFW_KEY_Z);s.release(GLFW.GLFW_KEY_K);s.press(GLFW.GLFW_KEY_K);
+        check(s.fullscreen&&s.skyStyle==ReplaySkyStyle.OFF,"K works while fullscreen");
+        s.release(GLFW.GLFW_KEY_K);s.press(GLFW.GLFW_KEY_K);
+        check(s.skyStyle==ReplaySkyStyle.DAY,"four styles cycle back to day");
+        for(int w=320;w<=1920;w+=16){
+            s.width=w;int button=s.toolbarWidth();
+            check(button>=30,"toolbar targets retain usable width at "+w);
+            check(10+6*(button+4)+button<=w-2,"seventh sky button fits logical width "+w);
+        }
         for(int h=240;h<=1200;h+=6){
             s.height=h;
             check(s.focusY()>=57+s.slots()*18+4,"focus button is below list hit area at GUI height "+h);
@@ -177,7 +194,7 @@ class ReplayChase {
 class GLFW {
     static boolean focus=true,alt;static final Set<Integer> down=new HashSet<>();
     static final int GLFW_PRESS=1,GLFW_FALSE=0,GLFW_FOCUSED=0x20001;
-    static final int GLFW_KEY_W=87,GLFW_KEY_S=83,GLFW_KEY_A=65,GLFW_KEY_D=68,GLFW_KEY_F=70,GLFW_KEY_H=72,GLFW_KEY_V=86,GLFW_KEY_M=77,GLFW_KEY_L=76,GLFW_KEY_P=80;
+    static final int GLFW_KEY_W=87,GLFW_KEY_S=83,GLFW_KEY_A=65,GLFW_KEY_D=68,GLFW_KEY_F=70,GLFW_KEY_H=72,GLFW_KEY_V=86,GLFW_KEY_M=77,GLFW_KEY_L=76,GLFW_KEY_P=80,GLFW_KEY_K=75;
     static final int GLFW_KEY_0=48,GLFW_KEY_1=49,GLFW_KEY_3=51,GLFW_KEY_9=57;
     static final int GLFW_KEY_LEFT_SHIFT=340,GLFW_KEY_RIGHT_SHIFT=344,GLFW_KEY_LEFT_CONTROL=341,GLFW_KEY_RIGHT_CONTROL=345;
     static final int GLFW_KEY_ESCAPE=256,GLFW_KEY_Z=90;
@@ -192,8 +209,9 @@ def main():
     javac, java = java_tools()
     source = (JAVA / "client/observer/ReplayScreen.java").read_text(encoding="utf-8")
     names = ["choosePreset", "startChase", "endChase", "enterFree", "leaveFree", "toggleFree", "clearInput", "toggleFullscreen", "select", "cycleTarget",
-             "held", "moveKey", "heightKey", "moveCamera", "keyPressed", "keyReleased", "focusLabel", "toggleFocus", "pinBody", "clearHiddenMeasure", "focusY", "freeY", "infoY", "slots", "sceneBottom"]
+             "held", "moveKey", "heightKey", "moveCamera", "keyPressed", "keyReleased", "focusLabel", "toggleFocus", "pinBody", "clearHiddenMeasure", "focusY", "freeY", "infoY", "slots", "sceneBottom", "cycleSky", "toolbarWidth"]
     production = [JAVA / "client/observer/ReplayFreeCamera.java",JAVA / "client/observer/replay/ReplayFocus.java",
+                  JAVA / "client/observer/replay/ReplaySkyStyle.java",
                   *[JAVA / f"observer/{name}.java" for name in ["ObserverPose", "ObserverView", "ObserverRig"]]]
     with tempfile.TemporaryDirectory(prefix="replay-input-") as tmp:
         work = Path(tmp)

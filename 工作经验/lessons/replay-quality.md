@@ -1,6 +1,6 @@
 # 回放模糊、缺模型和自由镜头
 
-来源：[OBS-03](../../docs/ai/tasks/2026-10-27-replay-polish.md)，2026-10-27。生产接缝/几何/文件IO回归与真实缓存只读预览已验；实际GL/模组三角面/光影待验。前置边界见[观战录像](observer-replay-boundaries.md)。
+来源：[OBS-03](../../docs/ai/tasks/2026-10-27-replay-polish.md)。离线已验，GL/光影待验；[边界](observer-replay-boundaries.md)。
 
 短片自动终止、无同源地图见[录制计时与后台地图](replay-recording-map.md)。远处载具/导弹/干扰物缺失、视角预设、全屏见[服务器补录](replay-server-feed.md)。
 
@@ -15,4 +15,4 @@
 
 新一轮见[OBS-08](../../docs/ai/tasks/2026-11-07-replay-quality.md)：仅当前帧取对象会让1Hz远船在5Hz录像闪烁；有界双端补间，不外推。关注过滤统一作用于模型、标签、航迹与取景，P固定两机、L切全部。
 
-回归入口：`test_observer_appearance/recorder/replay/replay_v3/tactical_replay/map_layer/trail_fade.py`、`test_replay_free_camera/screen_input.py`；数量、旧码失败反例与实际缓存预览见任务卡。
+- 天空去view平移、保留roll，独立投影防大缩放近裁剪；不写深度且恢复后再画地形。静态native builder复用，GPU网格关闭即释放；不借liveLevel。未录天气须明示展示背景。回归入口和结果见OBS-08。

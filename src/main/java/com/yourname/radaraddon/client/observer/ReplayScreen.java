@@ -43,6 +43,9 @@ public final class ReplayScreen extends Screen {
     private final ReplayClip clip;
     private final ReplayMeshes meshes=new ReplayMeshes();
     private final ReplayTrailWindow trails=new ReplayTrailWindow();
+    private final ReplaySky sky=new ReplaySky();
+    private ReplaySkyStyle skyStyle=ReplaySkyStyle.DAY;
+    private Button skyButton;
     private ReplayMapLayer mapLayer;
     private final Map<Long,ReplayBody> bodies=new LinkedHashMap<>();
     private final List<ReplayScreenMarker> markers=new ArrayList<>();
@@ -89,7 +92,7 @@ public final class ReplayScreen extends Screen {
             addRenderableWidget(Button.builder(Component.literal("退出全屏 Z"),b->toggleFullscreen()).bounds(width-84,4,80,16).build());
             return;
         }
-        int toolWidth=Math.min(84,Math.max(44,(width-28)/6)),toolStep=toolWidth+4;
+        int toolWidth=toolbarWidth(),toolStep=toolWidth+4;
         addRenderableWidget(Button.builder(Component.literal("返回录像库"),b->onClose()).bounds(10,10,86,20).build());
         addRenderableWidget(Button.builder(Component.literal(tactical?"战术视图":"模型视图"),b->{tactical=!tactical;if(tactical)meshes.close();b.setMessage(Component.literal(tactical?"战术视图":"模型视图"));})
                 .bounds(10,36,toolWidth,18).build());
@@ -102,6 +105,9 @@ public final class ReplayScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal(showDecoys?"干扰 开":"干扰 关"),b->{showDecoys=!showDecoys;b.setMessage(Component.literal(showDecoys?"干扰 开":"干扰 关"));})
                 .bounds(10+toolStep*4,36,toolWidth,18).build());
         addRenderableWidget(Button.builder(Component.literal("全屏 Z"),b->toggleFullscreen()).bounds(10+toolStep*5,36,toolWidth,18).build());
+        skyButton=addRenderableWidget(Button.builder(Component.literal(skyStyle.label()),b->cycleSky())
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("K 切换晴天 / 黄昏 / 夜景 / 关闭。展示天空，非战时天气。")))
+                .bounds(10+toolStep*6,36,toolWidth,18).build());
         playButton=addRenderableWidget(Button.builder(Component.literal(playing?"暂停":"播放"),b->togglePlay()).bounds(12,height-29,48,20).build());
         addRenderableWidget(Button.builder(Component.literal("−5秒"),b->seek(time-5000)).bounds(66,height-29,45,20).build());
         addRenderableWidget(Button.builder(Component.literal("+5秒"),b->seek(time+5000)).bounds(116,height-29,45,20).build());
@@ -127,11 +133,17 @@ public final class ReplayScreen extends Screen {
     }
     /** Scene rectangle: left edge, right edge (sceneWidth), top, bottom; the whole window in fullscreen bar a timeline strip. */
     private int sceneLeft() { return fullscreen?0:8; }
+    private int toolbarWidth() { return Math.min(84,Math.max(30,(width-36)/7)); }
     private int sceneWidth() { return fullscreen?width:Math.max(180,width-Math.min(196,Math.max(146,width/4))); }
     private int sceneTop() { return fullscreen?0:60; }
     private int sceneBottom() { return fullscreen?height-12:Math.max(100,height-86); }
     private int timelineY() { return fullscreen?height-7:height-49; }
     private void toggleFullscreen() { fullscreen=!fullscreen; clearInput(); rebuildWidgets(); }
+    private void cycleSky() {
+        skyStyle=skyStyle.next();
+        if(skyButton!=null)skyButton.setMessage(Component.literal(skyStyle.label()));
+        renderNotice=skyStyle.label()+" · 展示背景，非战时天气";
+    }
     private int focusY() { return Math.max(82,sceneBottom()-170); }
     private int freeY() { return focusY()+22; }
     private int infoY() { return freeY()+24; }
@@ -285,7 +297,7 @@ public final class ReplayScreen extends Screen {
         String terrain=mapLayer==null?"参考网格 · 可选择GPS底图":mapLayer.status();
         g.drawString(font,font.plainSubstrByWidth(terrain,tw),tx,sceneBottom()-14,0xff9dafbf,false);
         g.drawString(font,font.plainSubstrByWidth(freeCamera.active()?"自由镜头 · WASD移动 · Shift升 / Ctrl降 · 中键看方向"
-                :"WASD / F 自由移动 · 中键环绕 · 0 重置 · L 关注/全部 · P固定 · H 标签 · Z "+(fullscreen?"退出全屏":"全屏"),tw),tx,top+4,0xff8fa6b8,false);
+                :"WASD / F 自由移动 · 中键环绕 · 0 重置 · L 关注/全部 · P固定 · H 标签 · K天空 · Z "+(fullscreen?"退出全屏":"全屏"),tw),tx,top+4,0xff8fa6b8,false);
         if(!fullscreen)sidebar(g,current);
         timeline(g);
         super.render(g,mouseX,mouseY,partial);
@@ -294,7 +306,7 @@ public final class ReplayScreen extends Screen {
         if(mouseX>=width-108&&mouseY>=10&&mouseY<=32)
             g.renderTooltip(font,Component.literal("录制终止："+clip.stopReason()+"\n"+clip.scopeNote()),mouseX,mouseY);
         else if(mouseX>sceneWidth()&&mouseY>=infoY()&&mouseY<sceneBottom())
-            g.renderTooltip(font,font.split(Component.literal("F / WASD：自由移动；Shift 上升，Ctrl 下降；中键拖动转向。自由镜头滚轮调速度，Alt+滚轮变焦；跟随时滚轮调距离，Ctrl+滚轮变焦。数字1–9回到机位（战术视图也跟随所选载具朝向）；左右键换载具；0复位；H隐藏标签；L关注/全部；P或右键载具列表固定关注，可固定第一架后选第二架看双机；Z全屏；空格暂停。"),Math.min(250,width-24)),mouseX,mouseY);
+            g.renderTooltip(font,font.split(Component.literal("F / WASD：自由移动；Shift 上升，Ctrl 下降；中键拖动转向。自由镜头滚轮调速度，Alt+滚轮变焦；跟随时滚轮调距离，Ctrl+滚轮变焦。数字1–9回到机位（战术视图也跟随所选载具朝向）；左右键换载具；0复位；H隐藏标签；L关注/全部；P或右键载具列表固定关注，可固定第一架后选第二架看双机；Z全屏；空格暂停；K切天空（展示背景，非战时天气）。"),Math.min(250,width-24)),mouseX,mouseY);
     }
     private void sidebar(GuiGraphics g,Map<Long,ReplayScreenPose> current) {
         int x=sceneWidth()+10,w=width-x-8;
@@ -457,6 +469,7 @@ public final class ReplayScreen extends Screen {
             RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT,false);
             RenderSystem.setProjectionMatrix(projection,VertexSorting.DISTANCE_TO_ORIGIN);
             RenderSystem.setShaderColor(1,1,1,1);RenderSystem.setShaderFogStart(far*.9f);RenderSystem.setShaderFogEnd(far);
+            sky.draw(skyStyle,viewing,fov,(float)sw/sh);
             if(mapLayer!=null)mapLayer.draw(viewing,projection,origin);
             for(ReplayScreenPose p:current.values()) {
                 if(!interest.visible(p.id(),selected))continue;
@@ -632,6 +645,7 @@ public final class ReplayScreen extends Screen {
         if(key==GLFW.GLFW_KEY_L) { toggleFocus();return true; }
         if(key==GLFW.GLFW_KEY_P) { pinBody(selected);return true; }
         if(key==GLFW.GLFW_KEY_H) { showLabels=!showLabels;return true; }
+        if(key==GLFW.GLFW_KEY_K) { cycleSky();return true; }
         if(key>=GLFW.GLFW_KEY_1&&key<=GLFW.GLFW_KEY_9) {
             choosePreset(key-GLFW.GLFW_KEY_1);
             return true;
@@ -650,7 +664,7 @@ public final class ReplayScreen extends Screen {
     }
     @Override public boolean keyReleased(int key,int scan,int modifiers) { heldKeys.remove(key);return moveKey(key)||heightKey(key)||super.keyReleased(key,scan,modifiers); }
     private static String clock(double ms) { long seconds=(long)(ms/1000);return String.format(java.util.Locale.ROOT,"%02d:%02d.%01d",seconds/60,seconds%60,(long)ms%1000/100); }
-    @Override public void removed() { clearInput();freeCamera.leave();meshes.close();if(mapLayer!=null){mapLayer.close();mapLayer=null;}super.removed(); }
+    @Override public void removed() { clearInput();freeCamera.leave();meshes.close();sky.close();if(mapLayer!=null){mapLayer.close();mapLayer=null;}super.removed(); }
     @Override public void onClose() { minecraft.setScreen(parent); }
     @Override public boolean isPauseScreen() { return true; }
 }
