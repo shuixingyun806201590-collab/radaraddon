@@ -17,7 +17,7 @@ public final class CampaignClient {
     private CampaignClient(){}
     public static void accept(CampaignSnapshotPacket p){
         var mc=Minecraft.getInstance();if(mc.level==null)return;CompoundTag n=p.data().copy();
-        if(n.getBoolean("cleared")){state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();return;} // the contest HUD goes with the campaignif(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>16||n.getList("sites",10).size()>64||n.getList("ruins",10).size()>32||n.getList("admin",10).size()>256)return;
+        if(n.getBoolean("cleared")){state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();return;} // the contest HUD goes with the campaignif(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>16||n.getList("sites",10).size()>64||n.getList("ruins",10).size()>32||n.getList("admin",10).size()>256)return;
         if(!n.getString("dimension").equals(mc.level.dimension().location().toString())){ContestHud.clear();return;} // another dimension: no contest clock or cut-ins here
         if(state.getString("dimension").equals(n.getString("dimension"))&&n.getLong("clock")<state.getLong("clock"))return;
         // A delta only applies on top of the full snapshot it was diffed against; after a dropped packet wait for the next full one (server resets on dimension change/respawn).
@@ -28,9 +28,9 @@ public final class CampaignClient {
             for(Tag a:n.getList("contacts",10)){CompoundTag c=(CompoundTag)a;merged.put(c.getLong("id"),c);}
             ListTag contacts=new ListTag();merged.values().stream().limit(256).forEach(c->contacts.add(c.copy()));n.put("contacts",contacts);
         }
-        if(!n.contains("regions"))n.put("regions",state.getList("regions",10).copy());CampaignFrontHud.onSnapshot(state,n);state=n;received=mc.level.getGameTime();if(p.open())mc.setScreen(new CampaignMapScreen());
+        if(!n.contains("regions"))n.put("regions",state.getList("regions",10).copy());CampaignFrontHud.onSnapshot(state,n);SiegeClient.onSnapshot(n);state=n;received=mc.level.getGameTime();if(p.open())mc.setScreen(new CampaignMapScreen());
     }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();}
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();}
     public static boolean available(){return !state.getList("regions",10).isEmpty();}
     /**
      * World map overlay (Xaero GuiMap and /campaign map). Draws only enemy control zones (outside them is neutral),

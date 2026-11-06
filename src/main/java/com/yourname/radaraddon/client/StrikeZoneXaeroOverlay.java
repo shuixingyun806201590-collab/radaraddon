@@ -334,6 +334,7 @@ public final class StrikeZoneXaeroOverlay {
 		if (w < 8 || h < 8) return;
 		double dimDiv = readDimDiv();
         com.yourname.radaraddon.campaign.client.CampaignClient.paint(g,w,h,camX,camZ,px,dimDiv);
+        com.yourname.radaraddon.campaign.client.SiegeXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // PL-016 S2: siege sectors, Xaero map only
 		Font font = mc.font;
 		g.enableScissor(0, 0, w, h);
 		try {

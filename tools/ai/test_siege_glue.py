@@ -61,5 +61,22 @@ check("static boolean free(ServerLevel l,CampaignSavedData d){return current(d)=
 check(fr.count("if(free(l,d))") == 2 and "if(current(d)==null)open(" not in fr and "if(current(d)==null)for(" not in fr, "one fight at a time: both places that open a queued stronghold check free()")
 check("busy = CampaignFront.current(d) != null || anotherSiege(" in cs, "one fight at a time: a siege does not start while a stronghold is contested")
 
+# ---- S2: HUD and Xaero overlay ----
+CL = C / "client"
+cc = (CL / "CampaignClient.java").read_text(encoding="utf-8")
+check("SiegeClient.onSnapshot(n);state=n;" in cc and cc.count("SiegeClient.clear();") == 2, "S2: snapshots feed SiegeClient; cleared on logout and on a cleared campaign")
+xo = (C.parent / "client/StrikeZoneXaeroOverlay.java").read_text(encoding="utf-8")
+check("SiegeXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv);" in xo, "S2: sectors drawn on the Xaero world map")
+check("SiegeXaeroLayer" not in (CL / "CampaignMapScreen.java").read_text(encoding="utf-8") and "SiegeXaeroLayer" not in (CL / "SiegeHud.java").read_text(encoding="utf-8"), "S2: sectors only on Xaero (not the mod's own map, not the HUD)")
+check('registerAboveAll("campaign_siege"' in (CL / "CampaignThreatHudEvents.java").read_text(encoding="utf-8"), "S2: the siege HUD is a registered overlay")
+for name in ("SiegeClient.java", "SiegeHud.java", "SiegeXaeroLayer.java"):
+    src = (CL / name).read_text(encoding="utf-8")
+    body2 = src[src.find("public final class"):]
+    check(not re.search(r"\n\s+(static\s+|private\s+|public\s+|final\s+)*(class|record|enum|interface)\s+\w+", body2), "S2: " + name + " declares no nested types")
+hud = (CL / "SiegeHud.java").read_text(encoding="utf-8")
+cols = set(re.findall(r"0x[0-9A-Fa-f]{8}", hud))
+check(cols <= {"0xFF62B6FF", "0xFFFF5A4A", "0xFFE9E4DC", "0xFF98A0AA", "0x9E0A0C0F", "0x80E9E4DC"}, "S2: the HUD uses only blue / red as state colours (user 11-06), plus text greys")
+check("hp" in cs and '"he"' in cs and "SHAPES_SENT.values()" in cs, "S2: snapshot carries the player's sector heads; outlines resent after a relog")
+
 print("ALL PASS" if not FAILS else str(len(FAILS)) + " FAILED")
 sys.exit(1 if FAILS else 0)
