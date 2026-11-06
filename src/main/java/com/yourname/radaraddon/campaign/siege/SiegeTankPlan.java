@@ -48,7 +48,7 @@ public final class SiegeTankPlan {
      */
     public static int groupKey(int node, int group, int sector) {
         if (!siegeGroup(group)) return node;
-        return -(100 + zoneOf(group) * 64 + Math.max(0, Math.min(63, sector)));
+        return -(100 + zoneOf(group) * 64 + Math.max(0, Math.min(63, sector)));   // ≤ -(100 + 63 x 64 + 63): far from node ids
     }
 
     /** How many of {@code requested} may come in with {@code live} already alive. */

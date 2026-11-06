@@ -20,7 +20,8 @@ public final class SiegeTankBoard {
     public static final long ORDER_TTL = 600;
     /** A town not posted for this long is over for its tanks (a restart gives the glue this long to post it again). */
     public static final long TOWN_STALE = 1200;
-    public static final int ZONES = 16;
+    /** Town slots (CampaignCitySiege.MAX_SLOTS: the 24 town sites and room to spare). */
+    public static final int ZONES = 64;
 
     private final List<SiegeTankOrder> orders = new ArrayList<>();
     private final SiegeTankTown[] towns = new SiegeTankTown[ZONES];

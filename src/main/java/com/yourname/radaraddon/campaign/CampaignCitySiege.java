@@ -563,6 +563,11 @@ public final class CampaignCitySiege {
 
     public static final int NO_SIEGE = -2;
 
+    /** PL-016 S5: the sectors of the town under siege (null when not under siege or not cut yet). Read-only. */
+    public static SiegeSectors sectorsOf(int slot) {
+        return besieged(slot) ? SECTORS[slot] : null;
+    }
+
     /** The town is under siege right now. */
     public static boolean besieged(int slot) {
         return slot >= 0 && slot < MAX_SLOTS && CITY[slot] != null && !CITY[slot].won();
