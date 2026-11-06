@@ -194,7 +194,7 @@ public final class CampaignCities {
         return w[Math.floorMod((int) Math.round(a / (Math.PI / 4)), 8)];
     }
 
-    /** CITY-3: preparation and construction every tick (blocks per tick from config city_blocks_tick, shared by the zones). */
+    /** CITY-3: preparation and construction every tick (blocks per tick from config city_blocks_tick, shared by the places). */
     @SubscribeEvent
     public static void build(TickEvent.LevelTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD) return;
@@ -203,10 +203,10 @@ public final class CampaignCities {
         if (!d.initialized || d.regions.size() != ZONES) return;
         CampaignCityData cd = CampaignCityData.get(l);
         int budget = (int) Math.max(1, d.config.get("city_blocks_tick"));
-        for (int k = 0; k < ZONES && budget > 0; k++) {
-            int zone = (int) ((l.getGameTime() + k) % ZONES);
-            if (!enabled(d) && !CampaignCityBuild.undoing(zone)) continue;   // cities off: nothing is prepared or built (undo still runs)
-            budget -= CampaignCityBuild.tick(l, d, cd, zone, budget);
+        for (int k = 0; k < CampaignCityData.SLOTS && budget > 0; k++) {   // CITY-31: every place, not the four zones' first ones
+            int slot = CampaignCityData.turn(l.getGameTime(), k);
+            if (!enabled(d) && !CampaignCityBuild.undoing(slot)) continue;   // cities off: nothing is prepared or built (undo still runs)
+            budget -= CampaignCityBuild.tick(l, d, cd, slot, budget);
         }
         if (enabled(d) && l.getGameTime() % 20 == 0) CampaignCityAnnounce.tick(l, cd);   // CITY-11: the town's name on entering it
     }

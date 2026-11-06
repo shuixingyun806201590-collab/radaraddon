@@ -170,6 +170,8 @@ public final class CampaignRoads {
         if (on && !l.players().isEmpty()) CampaignRoadVerify.tick(l, d, rd, now);
         // RD-3 round 9: craters in the roads get a road crew, then a repair
         if (on && now % 20 == 0) CampaignRoadCraters.tick(l, rd, now);
+        // RD-11: earth the roads laid on bamboo, sugar cane and cactus (the ground probe took their tops for the ground) taken away
+        if (now % 2 == 0) CampaignRoadPlantFix.tick(l, now);
         // undo, then construction
         int budget = (int) Math.max(1, d.config.get("road_blocks_tick"));
         for (int z = 0; z < ZONES; z++) {
@@ -523,6 +525,7 @@ public final class CampaignRoads {
     private static void clear() {
         CampaignRoadCraters.clear();
         CampaignRoadSeamPass.clear();
+        CampaignRoadPlantFix.clear();
         CampaignRoadVerify.clear();
         if (job != null) job.cancel();
         job = null;

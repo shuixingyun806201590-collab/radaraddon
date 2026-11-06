@@ -158,6 +158,14 @@ public final class CampaignCityData extends SavedData {
         return slot % ZONES;
     }
 
+    /**
+     * CITY-31 fix (user log 11-06: towns 4..23 sited, the player at their centre, never prepared): the k-th place the build tick
+     * serves at game time {@code now} - every place once over k = 0..SLOTS-1, the first one turning with the time.
+     */
+    static int turn(long now, int k) {
+        return (int) Math.floorMod(now + k, (long) SLOTS);
+    }
+
     /** CITY-31: a free place in the zone (none sited, building or built there; an undone city's place is not taken again), or -1. */
     int freeSlot(int zone, int perZone) {
         int used = 0, free = -1;

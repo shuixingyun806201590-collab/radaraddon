@@ -3,7 +3,9 @@
 the NBT / SavedData doubles of test_campaign_city_fixtures.py (not a Forge runtime test):
  1. an older file (zone0..zone3 only, no own key) reads into places 0..3 as it was, places 4..23 empty;
  2. all 24 places, the own key among them, survive save and load;
- 3. zoneOf, freeSlot (a zone's quota; an undone place is never taken again), reject (the site remembered in its zone's list).
+ 3. zoneOf, freeSlot (a zone's quota; an undone place is never taken again), reject (the site remembered in its zone's list);
+ 4. (user log 11-06: towns 4..23 sited, the player at their centre, never prepared) the build tick serves every place: turn(now, k)
+    over k = 0..23 is each place once, and CampaignCities.build loops over SLOTS through turn (a check of its source).
 Mutants must fail. Needs VILLAGE_TEST_CLASSPATH (fastutil)."""
 import importlib.util, os, subprocess, sys, tempfile
 from pathlib import Path
@@ -47,6 +49,12 @@ public class CitySlotsCheck {
     q.x[5]=321;q.z[5]=-654;q.own[5]=true;boolean rej;
     try{q.reject(5);rej=q.state[5]==CampaignCityData.NONE&&!q.own[5]&&q.rejected[1].length==2&&q.rejected[1][0]==321&&q.rejected[1][1]==-654;}catch(RuntimeException e){rej=false;}
     check(rej,"a rejected place is freed, its site remembered in its zone's list");
+    // 4. the build tick's order: every place once a tick, whatever the time
+    boolean every=true;
+    for(long now:new long[]{0,1,5,23,24,1234567,-7}){boolean[] seen=new boolean[CampaignCityData.SLOTS];int n=0;
+      for(int k=0;k<CampaignCityData.SLOTS;k++){int s=CampaignCityData.turn(now,k);if(s>=0&&s<seen.length&&!seen[s]){seen[s]=true;n++;}}
+      every&=n==CampaignCityData.SLOTS;}
+    check(every&&CampaignCityData.turn(5,0)!=CampaignCityData.turn(6,0),"the build tick serves every place once, the first turning with the time");
     System.out.println("CampaignCityData places checks="+checks+" PASS");
   }
 }
@@ -56,8 +64,26 @@ MUTANTS = {
     'load-four': ('for (int i = 0; i < SLOTS; i++) {\n            if (!t.contains("zone" + i)) continue;', 'for (int i = 0; i < ZONES; i++) {\n            if (!t.contains("zone" + i)) continue;', 'survive save and load'),
     'own-save': ('if (own[i]) c.putInt("own", 1);', '', 'survive save and load'),
     'undone-reuse': ('if (state[s] == NONE) { if (free < 0) free = s; } else if (state[s] != UNDONE) used++;', 'if (state[s] == NONE || state[s] == UNDONE) { if (free < 0) free = s; } else used++;', 'not taken again'),
+    'turn-zones': ('return (int) Math.floorMod(now + k, (long) SLOTS);', 'return (int) Math.floorMod(now + k, (long) ZONES);', 'serves every place'),
     'reject-place': ('        int zone = zoneOf(slot);\n        int[] r = java.util.Arrays.copyOf(rejected[zone]', '        int zone = slot;\n        int[] r = java.util.Arrays.copyOf(rejected[zone]', 'remembered in its zone'),
 }
+
+# CampaignCities.build needs Forge: its loop is checked in its source (the real file, and these mutants of it)
+SOURCE_MUTANTS = {
+    'build-four': ('k < CampaignCityData.SLOTS && budget > 0', 'k < ZONES && budget > 0'),
+    'build-modulo': ('int slot = CampaignCityData.turn(l.getGameTime(), k);', 'int slot = (int) ((l.getGameTime() + k) % ZONES);'),
+}
+
+
+def build_loop_ok(src):
+    """The body of CampaignCities.build loops k over CampaignCityData.SLOTS and ticks CampaignCityData.turn(time, k)."""
+    at = src.find('public static void build(TickEvent.LevelTickEvent e)')
+    if at < 0: return 'build() not found'
+    body = src[at:src.find('\n    }\n', at)]
+    if 'for (int k = 0; k < CampaignCityData.SLOTS && budget > 0; k++)' not in body: return 'the build loop does not run over every place'
+    if 'CampaignCityData.turn(l.getGameTime(), k)' not in body or '% ZONES' in body: return 'the build loop does not tick the place turn() gives'
+    if 'CampaignCityBuild.tick(l, d, cd, slot, budget)' not in body: return 'the build loop does not tick that place'
+    return None
 
 
 def run(mutant=None):
@@ -88,14 +114,26 @@ def main():
     if r is None: return 0
     sys.stdout.write(r.stdout); sys.stderr.write(r.stderr)
     if r.returncode != 0: return 1
+    cities = (ROOT / 'src/main/java/com/yourname/radaraddon/campaign/CampaignCities.java').read_text(encoding='utf-8')
+    why = build_loop_ok(cities)
+    if why:
+        print('FAIL CampaignCities.build: ' + why)
+        return 1
+    print('PASS CampaignCities.build ticks every place')
     caught = 0
+    for m, (a, b) in SOURCE_MUTANTS.items():
+        assert a in cities, 'source mutant ' + m + ': its pattern is stale'
+        ok = build_loop_ok(cities.replace(a, b)) is not None
+        print(('PASS' if ok else 'FAIL') + ' mutant caught: ' + m)
+        caught += ok
     for m, spec_ in MUTANTS.items():
         x = run(m)
         ok = x.returncode != 0 and spec_[2] in x.stderr
         print(('PASS' if ok else 'FAIL') + ' mutant caught: ' + m)
         caught += ok
-    print('mutants caught %d/%d' % (caught, len(MUTANTS)))
-    return 0 if caught == len(MUTANTS) else 1
+    total = len(MUTANTS) + len(SOURCE_MUTANTS)
+    print('mutants caught %d/%d' % (caught, total))
+    return 0 if caught == total else 1
 
 
 if __name__ == '__main__':

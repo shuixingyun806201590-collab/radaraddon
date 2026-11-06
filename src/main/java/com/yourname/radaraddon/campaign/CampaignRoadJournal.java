@@ -134,6 +134,25 @@ final class CampaignRoadJournal {
         return n;
     }
 
+    /**
+     * RD-11: one block put back as it was before the road wrote it (as {@link #undo} does it), and forgotten. False when the journal
+     * does not hold it, its chunk is not loaded (nothing changes), or someone changed it since (then it is theirs: only forgotten).
+     */
+    boolean restore(ServerLevel l, long k) {
+        if (!placed.containsKey(k)) return false;
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        p.set(k);
+        if (l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) return false;
+        BlockState mine = Block.stateById(placed.get(k)), want = Block.stateById(prior.get(k)), cur = l.getBlockState(p);
+        placed.remove(k);
+        prior.remove(k);
+        dirty = true;
+        if (CampaignVillages.owns(l, p) || mine == null || want == null || cur.getBlock() != mine.getBlock()) return false;
+        l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+        wake(l, p, want);
+        return true;
+    }
+
     /** Blocks still to restore that sit in unloaded chunks (undo waits on those). */
     int pendingUnloaded(ServerLevel l) {
         int n = 0;

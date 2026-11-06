@@ -151,6 +151,7 @@
 - 没有构建游戏 jar；游戏端只做了类型检查和替身测试，实机待验。
 - 11-06（用户"加入到控制区里面自然刷新 默认开启"）：`cities` 和 `rails` 默认 1，控制区里自然刷城、城之间自然修铁路，不用指令；`/campaign config cities 0`、`rails 0` 关。老档（`cfg_ver` < 3）迁成开一次：以前 `cities 0` 设不进去，存档里的 0 只可能是旧默认，不会盖掉管理员的选择；新档里管理员设的 0 保留。路网（`roads`）、地面坦克 AI 照 10-31 默认关。开关只认整数 0/1。`test_campaign_config_defaults.py` 10 项 + 变异 5/5。
 - 11-06（用户"/campaign roads 的这个路是默认关闭吗 如果是的话默认开启"）：`roads` 也改成默认 1，老档（`cfg_ver` < 4）迁成开一次（10-31 的 cfg 2 把所有老档的路都关了）；新档里管理员设的 `roads 0` 保留。城镇本身不等路（CITY-31 起有自己的进城口），路开了以后城会接进路网。`test_campaign_config_defaults.py` 10 项 + 变异 8/8。
+- 11-06 实机 log（用户）：城 4/5/9/13/17/21 选址后玩家走到中心也不开工——`CampaignCities.build` 每 tick 只跑城位 0..3（`k < ZONES`），改成 `CampaignCityData.turn` 轮转全部 24 个城位；`test_campaign_city_slots.py` 加轮转检查和 build 循环源码检查（8 项，变异 7/7）。见 [lesson](../../../工作经验/lessons/campaign-1106-towns.md)。运行待验。
 
 ## 7 风险
 - 游戏端没有在真服务器上跑过：替身测试只覆盖存读、施工循环和路的规划；聊天、借区块的节奏要实机看。

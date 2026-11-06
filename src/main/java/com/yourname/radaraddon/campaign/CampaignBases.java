@@ -282,7 +282,7 @@ public final class CampaignBases {
     static int ground(ServerLevel l,int x,int z){
         int y=l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
         while(y>l.getMinBuildHeight()+1){BlockState b=l.getBlockState(new BlockPos(x,y-1,z));
-            if(b.is(net.minecraft.tags.BlockTags.LOGS)||b.is(net.minecraft.tags.BlockTags.LEAVES)||(b.canBeReplaced()&&b.getFluidState().isEmpty()))y--;else break;}
+            if(b.is(net.minecraft.tags.BlockTags.LOGS)||b.is(net.minecraft.tags.BlockTags.LEAVES)||(b.canBeReplaced()&&b.getFluidState().isEmpty())||CampaignRoadGround.tallPlant(b))y--;else break;} // RD-11: bamboo, cane, cactus are no ground
         return y;
     }
     /** 部件落位搜索：步长 4 格、最多 5 圈（±20 格）；整轮失败后 SEAT_RETRY tick 再试（扫描不便宜）。 */
