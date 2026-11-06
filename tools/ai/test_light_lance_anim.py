@@ -28,7 +28,7 @@ J = ROOT / "src/main/java/com/yourname/radaraddon"
 RES = ROOT / "src/main/resources/assets/radaraddon"
 L = "cannon/lance/"
 PURE = [L + n + ".java" for n in ("LanceAnimMath", "LanceAnimPose", "LanceSmokeMath", "LancePhase", "LanceStage", "LanceTuning",
-                                   "LanceSoundPlan", "LanceSoundCue", "LanceSoundEmitter")]
+                                   "LanceSoundPlan", "LanceSoundCue", "LanceSoundEmitter", "LanceBeamColor")]
 ART_REF = "origin/art/cbc-light-lance-20261106"
 ART = "docs/ai/assets/cbc_light_lance_20261106"
 LANCE1 = "c30aedd6"
@@ -127,6 +127,31 @@ public class AnimHarness {
         ok(LanceSoundPlan.impactLoop(LancePhase.FIRING, true) && !LanceSoundPlan.impactLoop(LancePhase.FIRING, false) && !LanceSoundPlan.impactLoop(LancePhase.COOLING, true), "impact only while hitting");
         ok(LanceSoundPlan.overloadBeep(LancePhase.OVERLOAD, 0) && LanceSoundPlan.overloadBeep(LancePhase.OVERLOAD, 40) && !LanceSoundPlan.overloadBeep(LancePhase.OVERLOAD, 10)
                 && !LanceSoundPlan.overloadBeep(LancePhase.FIRING, 0), "overload alarm once per second");
+        // 7 beam colour gradient (user 11-06): continuous colour, damage stage still steps
+        int[] c0r = LanceBeamColor.colors(0, 1, 1), c40 = LanceBeamColor.colors(40, 1, 1), c80 = LanceBeamColor.colors(80, 2, 1),
+              c160 = LanceBeamColor.colors(160, 3, 1), c240 = LanceBeamColor.colors(240, 4, 1), c300 = LanceBeamColor.colors(300, 4, 1);
+        ok(c0r[0] == LanceStage.RED.shell && c40[0] == LanceStage.RED.shell, "red held in the first part of the red stage");
+        ok(c80[0] == LanceStage.YELLOW.shell && c160[0] == LanceStage.WHITE.shell && c240[0] == LanceStage.BLUE.shell, "stage start = that stage's colour");
+        ok(c300[0] == LanceStage.BLUE.shell && c300[1] == LanceStage.BLUE.core, "pale blue stays (overload)");
+        int[] mid = LanceBeamColor.colors(72, 1, 1);
+        ok(mid[0] != LanceStage.RED.shell && mid[0] != LanceStage.YELLOW.shell, "colour is between red and yellow late in the red stage");
+        int maxJump = 0;
+        int[] prevC = LanceBeamColor.colors(0, 1, 1);
+        for (int i = 1; i <= 4 * 300; i++) {
+            double ft = i / 4.0;
+            int st = LanceTuning.stageAt((int) Math.floor(ft), 1);
+            int[] c = LanceBeamColor.colors(ft, st, 1);
+            for (int k = 0; k < 2; k++) for (int sh = 0; sh <= 16; sh += 8)
+                maxJump = Math.max(maxJump, Math.abs(((c[k] >> sh) & 255) - ((prevC[k] >> sh) & 255)));
+            prevC = c;
+        }
+        ok(maxJump <= 6, "no colour jumps over a quarter tick, incl. stage boundaries: " + maxJump);
+        ok(LanceBeamColor.colors(200, 2, 1)[0] == LanceStage.WHITE.shell && LanceBeamColor.colors(10, 3, 1)[0] == LanceStage.WHITE.shell,
+                "client estimate clamped to the server stage window");
+        int r4 = 4; double end4 = LanceTuning.stageStart(2, r4);
+        ok(LanceBeamColor.colors(end4 * 0.55, 1, r4)[0] == LanceStage.RED.shell && LanceBeamColor.colors(end4 * 0.9, 1, r4)[0] != LanceStage.RED.shell,
+                "blend window stretches with radiators");
+        ok(LanceBeamColor.mix(0x000000, 0xFFFFFF, 0.5) == 0x808080, "mix");
         // 5 facing
         String[] fs = {"north", "east", "south", "west", "up", "down"};
         StringBuilder sb = new StringBuilder();
@@ -211,6 +236,9 @@ def main():
         (L + "LanceSoundPlan.java", " && after != LancePhase.DESTROYED", "", "stop sound on self-destruct"),
         (L + "LanceSoundCue.java", "FIRE_LOOP(LanceSoundEmitter.MUZZLE, true, 86)", "FIRE_LOOP(LanceSoundEmitter.MUZZLE, true, 0)", "loop overlaps start"),
         (L + "LanceSoundCue.java", "IMPACT_LOOP(LanceSoundEmitter.HIT, true, 0)", "IMPACT_LOOP(LanceSoundEmitter.MUZZLE, true, 0)", "impact at the gun"),
+        (L + "LanceBeamColor.java", "public static final double BLEND_FRACTION = 0.4;", "public static final double BLEND_FRACTION = 0.0;", "colour jumps"),
+        (L + "LanceBeamColor.java", "double t = Math.max(start, Math.min(end, Double.isFinite(fireTicks) ? fireTicks : start));", "double t = fireTicks;", "estimate not clamped"),
+        (L + "LanceBeamColor.java", "f = f * f * (3 - 2 * f);", "f = f > 0.5 ? 1 : 0;", "stepped blend"),
     ]
     for rel, old, new, why in MUT:
         if src[rel].count(old) != 1:
@@ -360,6 +388,8 @@ def main():
         check((RES / f"models/block/light_lance/{rl}.json").is_file(), f"model json for {rl}")
     beams = code(L + "client/LanceClientBeams.java")
     check("presentBlockEntities" in beams and "clientLanceId = id" in beams and "static LanceAnimPose poseFor(" in beams, "contraption BEs bound to the lance state")
+    check("LanceBeamColor.colors(" in beams and "beamColors(l, partial)" in beams and "l.stage.core, l.stage.shell" not in beams,
+          "client beam/lens colour from the gradient")
     check("LanceSmokeMath.emits(" in beams and "LanceSmokeMath.burst(" in beams and "setParticleSpeed" in beams and "WHITETRAILSMOKE_1" in beams,
           "smoke rhythm from LanceSmokeMath, bread frames, controlled rise")
     srv = code(L + "LanceServer.java")
