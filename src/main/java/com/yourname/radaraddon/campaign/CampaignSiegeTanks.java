@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.siege.SiegeSpotCheck;
 import com.yourname.radaraddon.campaign.siege.SiegeTankBoard;
 import com.yourname.radaraddon.campaign.siege.SiegeTankOrder;
 import com.yourname.radaraddon.campaign.siege.SiegeTankPlan;
@@ -63,6 +64,48 @@ public final class CampaignSiegeTanks {
 		return new double[] {t.seedX[u.siegeSector], t.seedZ[u.siegeSector]};
 	}
 
+	/** The posted town of a defender, or null (not posted yet: sectors still being cut after a reload, or the siege is over). */
+	@Nullable
+	static SiegeTankTown town(CampaignUnit u) {
+		return BOARD.town(SiegeTankPlan.zoneOf(u.group));
+	}
+
+	/** The campaign zone whose road net a defender marches on: its town's zone (town slot i is in zone i % ZONES), not the slot. */
+	static int roadZone(CampaignUnit u) {
+		return CampaignCitySiege.zoneOf(SiegeTankPlan.zoneOf(u.group));
+	}
+
+	/**
+	 * PL-016 S5 (11-06, after a world reload: five defenders built in a row on the beach by the player's spawn, one on the water, far
+	 * from the besieged town): every defender of a posted town that stands out of it ({@link SiegeSpotCheck#inTown}) goes back on its
+	 * sector's seed, virtual ({@link CampaignGroundTanks#reanchor}); a home out of town is moved there too. Logged once per move.
+	 */
+	private static void anchor(ServerLevel l, CampaignSavedData d) {
+		for (CampaignUnit u : new ArrayList<>(d.units.values())) {
+			if (!siege(u) || !u.alive() || u.retired) continue;
+			SiegeTankTown t = town(u);
+			if (t == null || t.count() == 0) continue;
+			int s = u.siegeSector >= 0 && u.siegeSector < t.count() ? u.siegeSector : 0;
+			Vec3 seed = new Vec3(t.seedX[s], t.sectors.zones.get(s).level + 1.0, t.seedZ[s]);
+			boolean real = u.live() || u.shipId != 0;
+			int here = t.sectors.at((int) Math.floor(u.pos.x), (int) Math.floor(u.pos.z));
+			double off = Math.hypot(u.pos.x - t.cx, u.pos.z - t.cz);
+			if (!SiegeSpotCheck.inTown(here, off, t.radius, real)) {
+				long wasX = Math.round(u.pos.x), wasZ = Math.round(u.pos.z);
+				if (CampaignGroundTanks.reanchor(l, d, u, seed))
+					RadarAddonMod.LOGGER.info("[Siege] S5 town {} defender T-72 {} was out of town at {},{} ({} m from the centre, {}): back on sector {} seed {},{}",
+							t.zone, u.contact, wasX, wasZ, Math.round(off), real ? "real hull deleted" : "virtual", s,
+							Math.round(seed.x), Math.round(seed.z));
+				continue;
+			}
+			int home = t.sectors.at((int) Math.floor(u.home.x), (int) Math.floor(u.home.z));
+			if (!SiegeSpotCheck.inTown(home, Math.hypot(u.home.x - t.cx, u.home.z - t.cz), t.radius, false)) {
+				u.home = seed;
+				d.setDirty();
+			}
+		}
+	}
+
 	/** Orders already reported as waiting (one "why not" line each). */
 	private static final java.util.Set<SiegeTankOrder> REPORTED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
@@ -111,6 +154,7 @@ public final class CampaignSiegeTanks {
 	static void tick(ServerLevel l, CampaignSavedData d) {
 		if (l.dimension() != Level.OVERWORLD) return;
 		bridge(l, d);
+		anchor(l, d);
 		int[] live = new int[SiegeTankBoard.ZONES];
 		for (CampaignUnit u : new ArrayList<>(d.units.values())) {
 			if (!siege(u) || !u.alive()) continue;

@@ -19,6 +19,8 @@ MUTANTS = [
     ("ways in ignore the players", "if (holder[i] != SiegeCapture.FOE || nearest(sx[i], sz[i], px, pz, np) < gap) continue;",
      "if (holder[i] != SiegeCapture.FOE) continue;"),
     ("roofs pass as ground (user 11-06: hulls on roofs and in houses)", "if (!solidBelow[i]) return ROOF;", "", None),
+    ("cells outside the town pass (user 11-06: hulls on the beach by the spawn)", "if (sector < 0) return OUTSIDE;", "", None),
+    ("a defender anywhere counts as in town (no re-anchor after a reload)", "return sector >= 0 || fromCentre <= radius + (real ? REAL_SLACK : VIRTUAL_SLACK);", "return true;", None),
     ("the garrison piles into one sector", "if (best < 0 || better(i, best, have, kinds, reach)) best = i;", "if (best < 0) best = i;"),
 ]
 

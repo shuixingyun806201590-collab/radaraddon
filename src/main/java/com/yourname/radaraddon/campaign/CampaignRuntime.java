@@ -149,7 +149,7 @@ public final class CampaignRuntime {
         if(site!=null&&nearFailed(n,site.x,site.z))site=null;
         if(site==null){n.seatRetryAt=d.clock+1200;n.seatFails=0;n.diagnostic="换址失败("+why+")，1 分钟后再试";d.setDirty();return;}
         Vec3 delta=new Vec3(site.x-n.pos.x,0,site.z-n.pos.z);
-        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired){
+        for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired&&!CampaignSiegeTanks.siege(u)){ // PL-016 S5: a town defender only anchors on the node
             if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));
             Vec3 p=u.pos.add(delta);u.pos=new Vec3(p.x,surfaceY(l,p.x,p.z),p.z);u.pending=new net.minecraft.nbt.CompoundTag();}
         RadarAddonMod.LOGGER.info("Campaign node {} relocated ({}: {}) from {} to {}",n.id,why,cause,n.pos,site);
