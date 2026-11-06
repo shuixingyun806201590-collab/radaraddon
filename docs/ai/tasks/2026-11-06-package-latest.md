@@ -46,3 +46,13 @@
 - 产物build/release-candidates/0.1.5.4-5928a60f0/early-warning-0.1.5.4.jar，86,044,610 bytes；SHA256 27105ED3B459CA916F2D0A354F041BE9FAE8E34B18685EC31543DCE57CA9EB53；manifest/SHA256SUMS/deployment.json同目录。
 - 原包AC76C58097343E4E7DA21CEE6511489D1EBD78158C59BE8BA91307A135F5FA41已核验备份海猴radaraddon-backups/20261106-193629/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。旧包无并发变动、暂存hash核对后2026-11-06 19:36:30+08:00原子替换海猴；安装hash一致、mods仅一份本模组，当时无游戏进程。
 - 配置/存档/训练/录像未动，未杀/启动游戏。主376/radionet4/track6/ext13不变；所有端同包重启，专服未同步；真实游戏效果/性能待验。需回退时全退后恢复上述AC76备份。
+
+
+## 同日第五轮：当前源码重编、明确授权运行中直接替换（20:07）
+
+- 用户明确要求“再编一次吧，直接覆盖就行，不管关没关”。使用当前release/0.1.5.4-20261105@668eefd292a0498dcf0cf0278e290663980a3ece重建，无拉新/源码改动。git diff核实src/main及build.gradle相对5928a60f0完全相同，版本0.1.5.4；不动其他会话。
+- reobfJar --offline/sealCores完整通过3m41s、32蓝图，D:/5-package-20261106-rebuild-build.log。109警告、无编译错误；包commit668eefd292a0、dirty=false；ZIP全CRC、三封存/无原文Work、mods.toml/Manifest版本一致通过。
+- 仅重做发行构建和包校验，不重复跑未变的行为测试；上一轮寻路性能FAIL、3项TIMEOUT150与其他既有待验项保留，不声称被这次重编解决。游戏效果未实测、专服未同步。
+- 产物build/release-candidates/0.1.5.4-668eefd29/early-warning-0.1.5.4.jar，86,044,611 bytes；SHA256 BE21974CD1916CF5179C642B1D8599CF76C508BE3133A30C6CD2A08A17D55483。同目录manifest/SHA256SUMS/deployment.json。
+- 旧27105ED3B459CA916F2D0A354F041BE9FAE8E34B18685EC31543DCE57CA9EB53已核验备份海猴radaraddon-backups/20261106-200702/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。核对旧包无并发改动与暂存hash后2026-11-06 20:07:02+08:00File.Replace原子替换，安装hash一致、mods仅一份本模组。
+- 替换时游戏PID47300仍运行；这是用户本轮明确授权的直接替换。未结束/重启任何游戏进程，运行中的游戏不作为新包实测，新包需重启加载。配置/存档/训练/录像未动，协议与上轮不变；联机双方同包重启。回退完全退出后恢复上述27105备份。
