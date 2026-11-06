@@ -37,7 +37,7 @@ public final class CampaignNuke {
         for(CampaignNode n:d.nodes.values()){
             if(n.disabled||n.strike()||flat(n.pos,at)>nodeR)continue;
             n.heavyLockUntil=Math.max(n.heavyLockUntil,d.clock+LOCK_TICKS);nodes++; // stays put; light parts come back, heavy ones after the lock
-            for(CampaignUnit u:new ArrayList<>(d.units.values()))if(u.node==n.id&&!u.kind.mobile()&&u.alive()){CampaignCollision.commit(l,receipt(event,u),u,u.hp,owner);units++;}
+            for(CampaignUnit u:new ArrayList<>(d.units.values()))if(u.node==n.id&&!CampaignSiegeTanks.siege(u)&&!u.kind.mobile()&&u.alive()){CampaignCollision.commit(l,receipt(event,u),u,u.hp,owner);units++;}
         }
         // 2. Everything else in reach: destroyed inside KILL_RADIUS, linear fall-off to DAMAGE_RADIUS.
         for(CampaignUnit u:new ArrayList<>(d.units.values())){

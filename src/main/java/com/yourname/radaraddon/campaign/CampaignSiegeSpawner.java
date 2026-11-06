@@ -1,0 +1,29 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.campaign.siege.SiegeTankPlan;
+import com.yourname.radaraddon.campaign.siege.SiegeTankSpawner;
+import com.yourname.radaraddon.campaign.siege.SiegeTankTown;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * PL-016 S5: one town defender into the campaign — a T-72 unit (virtual until a player is near; {@link CampaignGroundTanks} builds it
+ * on its spot) of the town's defenders' group, holding its sector, owned by the nearest standing node (an anchor for the save).
+ * Set {@link #d} before {@link SiegeTankPlan#consume}. Top-level (project rule: types used on the tick path).
+ */
+final class CampaignSiegeSpawner implements SiegeTankSpawner {
+	CampaignSavedData d;
+
+	@Override
+	public boolean spawn(SiegeTankTown town, int hold, int in) {
+		CampaignNode owner = CampaignSiegeTanks.owner(d, town.cx, town.cz);
+		if (owner == null) return false;
+		Vec3 at = new Vec3(town.seedX[in], town.sectors.zones.get(in).level + 1.0, town.seedZ[in]);
+		CampaignUnit u = CampaignRuntime.newUnit(d, owner, CampaignKind.T72, at);
+		u.group = SiegeTankPlan.group(town.zone);
+		u.siegeSector = hold;
+		u.home = at;
+		u.task = "PATROL";
+		d.setDirty();
+		return true;
+	}
+}

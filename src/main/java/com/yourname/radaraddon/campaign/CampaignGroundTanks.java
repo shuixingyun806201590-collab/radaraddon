@@ -159,9 +159,12 @@ public final class CampaignGroundTanks {
 		return String.format(Locale.ROOT, "炮塔装配连续失败，地面 AI 暂停 %d s（静态 T-72）：%s", (pauseUntil - d.clock) / 20, pauseWhy);
 	}
 
-	/** This unit is a ground AI tank (not a static block) under the current config. */
+	/**
+	 * This unit is a ground AI tank (not a static block) under the current config. PL-016 S5: a town's defending tank always is (it
+	 * exists only during a siege and is never laid as a static block, whatever ground_ai says).
+	 */
 	public static boolean owns(CampaignSavedData d, CampaignUnit u) {
-		return u != null && u.kind == CampaignKind.T72 && enabled(d);
+		return u != null && u.kind == CampaignKind.T72 && (enabled(d) || CampaignSiegeTanks.siege(u));
 	}
 
 	// ------------------------------------------------------------------ tick
@@ -169,16 +172,21 @@ public final class CampaignGroundTanks {
 	/** One campaign tick (CampaignRuntime.run, overworld, campaign enabled and not held). */
 	static void tick(ServerLevel l, CampaignSavedData d) {
 		if (l.dimension() != Level.OVERWORLD || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
-		if (!enabled(d)) {
-			if (!TANKS.isEmpty() && d.clock % 20 == 0) revertAll(l, d);
+		if (d.clock % 20 == 0) CampaignSiegeTanks.tick(l, d);   // PL-016 S5: town defenders in / home, before the plan groups them
+		boolean all = enabled(d);
+		// PL-016 S5: a town's defenders run as ground AI under ground_ai 0 too (only the node tanks go back to static blocks); the
+		// turret breaker pauses them as well
+		boolean siege = d.clock >= pauseUntil && CampaignSiegeTanks.any(d);
+		if (!all) {
+			if (d.clock % 20 == 0 && nodeTanksRunning(d, siege)) revertAll(l, d, siege);
 			sweepAbandoned(l, d);   // builds cut by the switch still end later: their hulls go then
-			return;
+			if (!siege) return;
 		}
 		if (!ensureWorld(l)) return;
 		long t0 = System.nanoTime();
 		navBudget.beginTick();
 		sightBudget.beginTick();
-		if (d.clock % 20 == 0) plan(l, d);
+		if (d.clock % 20 == 0) plan(l, d, all);
 		stepBuilds(l, d);
 		boolean any = false;
 		// rotating start (platoons, then tanks in tickPlatoon): the shared GV-2 local / 1 ms budget is not always spent before the same tank
@@ -220,17 +228,21 @@ public final class CampaignGroundTanks {
 
 	// ------------------------------------------------------------------ once a second: structure, migration, attach, decisions, march
 
-	private static void plan(ServerLevel l, CampaignSavedData d) {
-		// node groups → platoons (sorted by contact, even split)
+	/** all: every campaign T-72 (ground_ai 1); false: only the towns' defenders (PL-016 S5 under ground_ai 0). */
+	private static void plan(ServerLevel l, CampaignSavedData d, boolean all) {
+		// node groups → platoons (sorted by contact, even split). PL-016 S5: a town's defenders group by town and sector instead
+		// (SiegeTankPlan.groupKey, negative: no node), so the node rule below never sends them to a node
 		Map<Integer, List<CampaignUnit>> groups = new HashMap<>();
 		Set<UUID> alive = new HashSet<>();
 		for (CampaignUnit u : d.units.values()) {
 			if (u.kind != CampaignKind.T72 || !u.alive()) continue;
+			if (!all && !CampaignSiegeTanks.siege(u)) continue;
 			alive.add(u.id);
-			List<CampaignUnit> g = groups.get(u.node);
+			int key = com.yourname.radaraddon.campaign.siege.SiegeTankPlan.groupKey(u.node, u.group, u.siegeSector);
+			List<CampaignUnit> g = groups.get(key);
 			if (g == null) {
 				g = new ArrayList<>();
-				groups.put(u.node, g);
+				groups.put(key, g);
 			}
 			g.add(u);
 		}
@@ -266,7 +278,7 @@ public final class CampaignGroundTanks {
 				rt.platoon = key;
 				rt.rank = a[2 * i + 1];
 				p.members.add(rt);
-				p.zone = CampaignRuntime.zoneOf(d, u.node);
+				p.zone = CampaignSiegeTanks.siege(u) ? com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group) : CampaignRuntime.zoneOf(d, u.node);
 				if (rt.rank == 0) {
 					p.homeX = u.home.x;
 					p.homeZ = u.home.z;
@@ -279,8 +291,15 @@ public final class CampaignGroundTanks {
 					if (u.live()) p.real = true;   // a reloaded real platoon stays real
 				}
 			}
+			// PL-016 S5: a defenders' platoon (negative key) goes to its sector's seed and holds there; node platoons as before
+			double[] siegeGoal = g.getKey() < 0 && !list.isEmpty() ? CampaignSiegeTanks.goal(list.get(0)) : null;
 			for (CampaignGroundPlatoon p : PLATOONS.values()) {
 				if (p.node != g.getKey() || !keys.contains(p.key)) continue;
+				if (g.getKey() < 0) {
+					p.goalX = siegeGoal != null ? siegeGoal[0] : Double.NaN;
+					p.goalZ = siegeGoal != null ? siegeGoal[1] : Double.NaN;
+					continue;
+				}
 				p.goalX = n != null && n.battleStart >= 0 && !n.disabled ? n.pos.x : Double.NaN;
 				p.goalZ = n != null && n.battleStart >= 0 && !n.disabled ? n.pos.z : Double.NaN;
 			}
@@ -656,7 +675,8 @@ public final class CampaignGroundTanks {
 		GroundNavPilot pilot = new GroundNavPilot(id, GroundModel.T72, map, reservations);
 		rt.tac = new GroundTacUnit(sid, id, pilot, tacRules, gun, navBudget);
 		rt.tac.home(u.home.x, u.home.z);
-		rt.tac.zone = CampaignRuntime.zoneOf(CampaignSavedData.get(l), u.node);
+		rt.tac.zone = CampaignSiegeTanks.siege(u) ? com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group)
+				: CampaignRuntime.zoneOf(CampaignSavedData.get(l), u.node);
 		rt.immobile = HOLD_TASK.equals(u.task);
 		rt.why = "";
 	}
@@ -977,10 +997,20 @@ public final class CampaignGroundTanks {
 		}
 	}
 
-	/** ground_ai 0: every real tank goes virtual at home; CampaignBases lays the static blocks again when a player comes near. */
-	private static void revertAll(ServerLevel l, CampaignSavedData d) {
+	/** ground_ai 0 with node tanks still run as ground AI (keepSiege: the towns' defenders are not counted). */
+	private static boolean nodeTanksRunning(CampaignSavedData d, boolean keepSiege) {
+		for (CampaignGroundTank rt : TANKS.values()) if (!keepSiege || !CampaignSiegeTanks.siege(d.units.get(rt.unit))) return true;
+		return false;
+	}
+
+	/**
+	 * ground_ai 0: every real tank goes virtual at home; CampaignBases lays the static blocks again when a player comes near.
+	 * keepSiege (PL-016 S5): the towns' defenders stay as they are.
+	 */
+	private static void revertAll(ServerLevel l, CampaignSavedData d, boolean keepSiege) {
 		for (CampaignGroundTank rt : new ArrayList<>(TANKS.values())) {
 			CampaignUnit u = d.units.get(rt.unit);
+			if (keepSiege && CampaignSiegeTanks.siege(u)) continue;
 			if (u != null) {
 				Object ship = u.shipId == 0 ? null : VsPhysics.shipById(l, u.shipId);
 				if (ship != null && com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l, ship)) continue;
@@ -989,9 +1019,36 @@ public final class CampaignGroundTanks {
 			} else drop(l, d, null, rt, false);
 			TANKS.remove(rt.unit);
 		}
-		PLATOONS.clear();
+		// keepSiege: the defenders' platoons (negative keys) stay real; the node platoons go
+		for (Iterator<CampaignGroundPlatoon> it = PLATOONS.values().iterator(); it.hasNext(); ) {
+			CampaignGroundPlatoon p = it.next();
+			if (!keepSiege || p.node >= 0) it.remove();
+		}
 		ORDER.clear();
-		RadarAddonMod.LOGGER.info("[GV-5] ground_ai off: campaign T-72s back to static blocks");
+		ORDER.addAll(PLATOONS.values());
+		RadarAddonMod.LOGGER.info("[GV-5] ground_ai off: campaign T-72s back to static blocks{}", keepSiege ? " (town defenders stay)" : "");
+	}
+
+	/**
+	 * PL-016 S5: a town's defender whose siege is over leaves the field: its hull (or build) goes, no wreck, no reward, the unit is
+	 * retired (pruned with the others). A hull with a player aboard stays until the player is off.
+	 */
+	static void retire(ServerLevel l, CampaignSavedData d, CampaignUnit u) {
+		CampaignGroundTank rt = TANKS.get(u.id);
+		Object ship = u.shipId == 0 ? null : VsPhysics.shipById(l, u.shipId);
+		if (ship != null && com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l, ship)) return;
+		if (rt != null) {
+			toVirtual(l, d, u, rt);
+			TANKS.remove(u.id);
+		} else if (ship != null && !VsPhysics.knownElsewhere(l, ship)) {
+			deleteHull(l, u.shipId, u.gvTel);
+			u.shipId = 0;
+			u.representation = "VIRTUAL";
+			u.gvTel = 0;
+			d.shipsChanged();
+		}
+		u.retired = true;
+		d.setDirty();
 	}
 
 	// ------------------------------------------------------------------ hooks used by other campaign classes
