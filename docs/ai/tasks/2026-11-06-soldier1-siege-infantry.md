@@ -57,7 +57,7 @@
 ### 3.3 数据流
 - 攻城每秒（SIEGE 侧）：`infantry.count(l, town, sectors, tally)` → 每个活士兵 `tally.enemy`（地面只读已加载区块高度图，否则用士兵 y），同时缓存该城区块；`infantry.contact(l, town, 60)` → 离非豁免玩家 60 格内的士兵数；导演 `in.infantry = available`（还能放下 4 人）、`in.liveInfantry = alive`；城攻下 / 城被拆或重选址 → `infantry.end(l, town)` → 清场。
 - 本侧每秒（`SiegeInfantry` ServerTickEvent，主世界，gameTime%20==3）：`city_siege` 关 → `clearAll()`；否则记坦克车道，`SoldierRoster.take` 从队头取走全部未过期订单（取走=接单），城不在攻城则丢弃并记日志，区块尚未缓存的单最多等 20 s；`SoldierRoster.squad(count, 在城人数, 已活, 有人在飞)` 拆兵种（≤3+人数、≤24 剩余空位；"在飞"= `CampaignIntel.airborne(l,p)`，已是 public，无需包装）。
-- 生成点：`SoldierRoster.spawnOrder`（读 SIEGE 加的只读 `CampaignCitySiege.holder(slot, sector)`，c90635eb）：与目标相邻的敌占区块 → 其它敌占 → 其它相邻 → 目标本身；种子 18 格内随机、该格属该区块、区块已加载、离所有玩家 ≥48（再试 ≥32）且 ≤160、在区块地面高 +6…−8 内可站（跳过屋顶）、不在船上。
+- 生成点：`SoldierRoster.spawnOrder`（读 SIEGE 加的只读 `CampaignCitySiege.holder(slot, sector)`，c90635eb）：目标本身若敌占（开局守军 fix/siege-garrison ef96ecd5、增援）排第一 → 与目标相邻的敌占区块 → 其它敌占 → 其它相邻 → 目标本身；同一秒最多处理 3 张单（开局一次进 6–7 张，其余顺延，30 s TTL 内）；班员落在出生格周围可站格，否则落在出生格；种子 18 格内随机、该格属该区块、区块已加载、离所有玩家 ≥48（再试 ≥32）且 ≤160、在区块地面高 +6…−8 内可站（跳过屋顶）、不在船上。
 - 士兵每 20 tick 自查 `wanted` = city_siege 开且 `CampaignCitySiege.besieged(town)`，否则 `discard()`；`shouldBeSaved()=false`，卸区块即消失；主世界卸载清注册表。
 - 客户端：姿态 byte 走原版实体同步数据；`onSyncedDataUpdated` 记切换时刻；渲染器 `SoldierPose.frame` → `SamModels.raw(soldier_<kind>_<pose>, tick)`；首次见到某兵种时 `SamModels.ready()` 后台解析（新增方法，只追加），解析完前不画。
 
