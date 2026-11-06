@@ -102,7 +102,7 @@ public final class LanceServer {
             hit = !h.miss();
             long phaseTick = now + poce.getId();
             if (hit && phaseTick % LanceTuning.BLOCK_PERIOD == 0) {
-                damageBlocks(sl, h, pose.dir, step.stage, r.weather);
+                damageBlocks(sl, h, pose.dir, step.stage, r.weather, r.burn, now);
             }
             if (phaseTick % LanceTuning.ENTITY_PERIOD == 0) {
                 damageEntities(sl, poce, pose.muzzle, end, step.stage, r.weather);
@@ -231,19 +231,23 @@ public final class LanceServer {
 
     // ---------------------------------------------------------------- damage
 
-    static void damageBlocks(ServerLevel sl, WorldShipRayHit h, Vec3 worldDir, LanceStage stage, double weather) {
+    static void damageBlocks(ServerLevel sl, WorldShipRayHit h, Vec3 worldDir, LanceStage stage, double weather, LanceBurn burn, long now) {
         BlockPos cell = h.blockPos();
         if (cell == null) return;
         double dose = LanceTuning.blockDosePerHit(stage.index, weather);
-        if (dose >= 1) WeaponDestructionService.damageCell(sl, cell, dose, false);
-        double splash = LanceTuning.SPLASH_FACTOR[stage.index];
-        if (splash <= 0) return;
         Vec3 dir = worldDir;
+        long grid = 0L;
         if (h.kind() == WorldShipRayKind.SHIP) {
             Object ship = VsPhysics.shipAt(sl, cell);
             Vec3 local = ship == null ? null : VsPhysics.directionToLocal(ship, worldDir, false);
             if (local != null) dir = local;
+            grid = ship == null ? h.shipId() : VsPhysics.shipId(ship);
         }
+        // 11-06: on a moving target the burn follows the beam to the next cell instead of starting over (LanceBurn).
+        double main = burn == null ? dose : burn.dose(grid, cell.getX(), cell.getY(), cell.getZ(), dir.x, dir.y, dir.z, now, dose);
+        if (main >= 1) WeaponDestructionService.damageCell(sl, cell, main, false);
+        double splash = LanceTuning.SPLASH_FACTOR[stage.index];
+        if (splash <= 0) return;
         double sd = dose * splash;
         if (sd < 1) return;
         for (BlockPos n : splashCells(cell, dir, stage == LanceStage.BLUE)) {

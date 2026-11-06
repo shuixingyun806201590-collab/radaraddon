@@ -15,6 +15,8 @@ public final class LanceRuntime {
     public final List<BlockPos> positions;
     public final Direction orientation;
     public final LanceCore core = new LanceCore();
+    /** 11-06: the burn spot follows the beam across a moving target (LanceBurn). */
+    public final LanceBurn burn = new LanceBurn();
 
     boolean held;
     long pulseUntil;

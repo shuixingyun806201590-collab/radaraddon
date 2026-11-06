@@ -32,7 +32,7 @@ L = "cannon/lance/"
 PURE = {
     L + "LanceTuning.java", L + "LanceCore.java", L + "LanceStep.java", L + "LanceLayout.java",
     L + "LanceRayMath.java", L + "LanceStage.java", L + "LancePhase.java", L + "LanceModuleKind.java",
-    "beam/BeamWeatherMath.java",
+    "beam/BeamWeatherMath.java", L + "LanceBurn.java",
 }
 BASE = "34db07f1"   # integrate-20261014 head this branch started from
 PASS = FAIL = 0
@@ -95,6 +95,23 @@ public class LanceHarness {
                 && Math.abs(LanceTuning.BLOCK_DPS[2] / LanceTuning.BLOCK_DPS[1] - 35.0 / 15.0) < 1e-9,
            "user 11-06: red burns one layer of locometal in 1.5 s, not 7 s at x5 -> blocks x5x7/1.5 (350/817/1867/4667 per s), same stage ratios");
         ok(LanceTuning.blockDosePerHit(1, 0.5) >= 1.0, "red dose in a thunderstorm still reaches the 1-point damageCell floor");
+        { // 11-06 moving target: the burn follows the beam (LanceBurn)
+            double hd = 100;
+            LanceBurn still = new LanceBurn(); double sb = 0;
+            for (int i = 0; i < 6; i++) sb += still.dose(7, 5, 5, 5, 0, 0, 1, 100 + 5 * i, hd);
+            ok(sb == 600, "burn: a still target gets exactly one hit's dose per hit (1.5 s calibration kept): " + sb);
+            LanceBurn slide = new LanceBurn(); double last = 0, top = 0;
+            for (int i = 0; i < 10; i++) { last = slide.dose(7, 5 + i, 5, 5, 0, 0, 1, 100 + 5 * i, hd); top = Math.max(top, last); }
+            ok(top == hd * (1 + LanceBurn.CARRY_HITS) && last == top, "burn: a beam sliding across a moving hull carries its burn, capped at 1+CARRY_HITS hits: " + top);
+            LanceBurn deep = new LanceBurn(); deep.dose(7, 5, 5, 5, 0, 0, 1, 100, hd); deep.dose(7, 5, 5, 5, 0, 0, 1, 105, hd);
+            ok(deep.dose(7, 5, 5, 6, 0, 0, 1, 110, hd) == hd, "burn: the next layer behind (deeper along the beam) starts fresh, no chain through the hull");
+            LanceBurn gap = new LanceBurn(); gap.dose(7, 5, 5, 5, 0, 0, 1, 100, hd);
+            ok(gap.dose(7, 6, 5, 5, 0, 0, 1, 100 + LanceBurn.GAP + 1, hd) == hd, "burn: lost after a gap without hits");
+            LanceBurn other = new LanceBurn(); other.dose(7, 5, 5, 5, 0, 0, 1, 100, hd);
+            ok(other.dose(8, 6, 5, 5, 0, 0, 1, 105, hd) == hd, "burn: another ship starts fresh");
+            LanceBurn jump = new LanceBurn(); jump.dose(7, 5, 5, 5, 0, 0, 1, 100, hd);
+            ok(jump.dose(7, 5 + LanceBurn.SLIDE + 1, 5, 5, 0, 0, 1, 105, hd) == hd, "burn: a jump past SLIDE starts fresh");
+        }
 
         // ---------- 4 overload: cannot stop, 5 s, ignores power
         ok(t == 240 + LanceTuning.OVERLOAD_TICKS + 1 || t == 240 + LanceTuning.OVERLOAD_TICKS, "explodes 5 s after blue, t=" + t);
@@ -262,6 +279,9 @@ def main():
         (L + "LanceRayMath.java", "return horizontalDistanceToSegment(px, pz, ax, az, bx, bz) <= LanceTuning.BROADCAST_RADIUS;",
          "return Math.hypot(px - ax, pz - az) <= LanceTuning.BROADCAST_RADIUS;", "broadcast only around the gun"),
         (L + "LanceTuning.java", "public static final int CHARGE_TICKS = 70;", "public static final int CHARGE_TICKS = 40;", "charge not 3.5 s"),
+        (L + "LanceBurn.java", "double carry = Math.min(onCell, CARRY_HITS * hitDose);", "double carry = 0;", "burn does not follow a moving target"),
+        (L + "LanceBurn.java", "&& !deeper(ox, oy, oz, dx, dy, dz)", "", "burn chains through the hull"),
+        (L + "LanceBurn.java", "double carry = Math.min(onCell, CARRY_HITS * hitDose);", "double carry = onCell;", "burn carry uncapped"),
     ]
     for rel, old, new, why in MUT:
         text = src[rel]
