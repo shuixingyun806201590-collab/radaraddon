@@ -99,5 +99,17 @@ for name, src in (("CampaignCityFlak.java", fl), ("CampaignCityFlakShot.java", f
     body3 = src[src.find("public final class"):]
     check(not re.search(r"\n\s+(static\s+|private\s+|public\s+|final\s+)*(class|record|enum|interface)\s+\w+", body3), "S4b: " + name + " declares no nested types")
 
+# ---- OP test commands (/campaign siege) ----
+sc = rd("CampaignSiegeCommands.java")
+check("CampaignSiegeCommands.node()" in rd("CampaignCommands.java"), "commands: /campaign siege registered")
+check('literal("siege").requires(s -> s.hasPermission(2))' in sc and all('literal("' + k + '")' in sc for k in ("test", "status", "take", "end")), "commands: test / status / take / end, OP only")
+check("if (FORCED.contains(slot)) { if (begin(l, d, cd, sd, slot)) FORCED.remove(slot); }" in cs and "begin(l, d, cd, sd, slot);\n    }" in cs, "commands: test starts through the normal begin() path (gate skipped only)")
+check("CampaignFront.current(d)" in cs[cs.find("static String test("):] and "activeSlot()" in cs[cs.find("static String test("):], "commands: test refuses while a stronghold contest or another siege runs")
+check("city.force(i)" in cs and "events(l, d, cd, slot, city, sec, recent, me, town)" in cs, "commands: take raises the same events as a real take (rewards, banner, win)")
+fin = cs[cs.find("private static void finish("):]
+check(all(k in fin[:1500] for k in ("infantry.end(l, slot)", "CampaignCityFlak.forget(slot)", "tankOrders.removeIf", "infantryOrders.removeIf", "\"RETURN\"")), "commands: end clears what a normal end clears (aircraft home, soldiers, pending orders, gun wear)")
+check("finish(l, d, sd, slot, true)" in cs and "finish(l, d, sd, slot, false)" in cs, "commands: a win and an operator's end share finish()")
+check("putInt(\"" not in sc and "SavedData" not in sc, "commands: no save keys of their own")
+
 print("ALL PASS" if not FAILS else str(len(FAILS)) + " FAILED")
 sys.exit(1 if FAILS else 0)

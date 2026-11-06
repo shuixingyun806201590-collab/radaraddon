@@ -207,6 +207,15 @@ public final class CampaignCityFlak {
         }
     }
 
+    /** A town's siege ended (won or stopped): its gun sites' wear, silence and provocation are forgotten. */
+    public static void forget(int slot) {
+        SITE_HITS.keySet().removeIf(k -> (int) (k >> 32) == slot);
+        SILENT_UNTIL.keySet().removeIf(k -> (int) (k >> 32) == slot);
+        GUN.keySet().removeIf(k -> (int) (k >> 32) == slot);
+        PROVOKED.remove(slot);
+        ACTIVE.remove(slot);
+    }
+
     @SubscribeEvent
     public static void unload(LevelEvent.Unload e) {
         if (!(e.getLevel() instanceof ServerLevel)) return;
