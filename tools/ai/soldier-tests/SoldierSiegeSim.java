@@ -1,9 +1,10 @@
 import com.yourname.radaraddon.campaign.siege.*;
+import com.yourname.radaraddon.campaign.soldier.SoldierRoster;
 import com.yourname.radaraddon.campaign.soldier.SoldierSquads;
 
 /**
- * PL-016 S8: SiegeSim (tools/ai/siege-tests, S1's offline director model) with infantry switched on, to check the director's
- * guarantees still hold once it can buy squads. Same model numbers as SiegeSim for tanks, helicopters, jets and bombers; added
+ * PL-016 S8: SiegeSim (tools/ai/siege-tests, S1's offline director model) with infantry switched on and the siege's rules as
+ * they run in the game (opening garrison of a squad per sector; ground orders to the players' sector while nothing is held). Same model numbers as SiegeSim for tanks, helicopters, jets and bombers; added
  * (SOLDIER-1's own simplification, not a prediction of play): a squad ordered arrives at the target sector 45 s later; soldiers
  * count as enemies in their sector's capture (E, so five block a capture as in the game); a soldier in the players' sector dies
  * with 1-exp(-0.02 x present x skill) a second and each soldier there costs each present player 0.0012 / skill of a health bar a
@@ -15,6 +16,7 @@ final class SoldierSiegeSim {
     final boolean capital;
     final java.util.Random r;
     double time = -1, maxGap;
+    int opening;
     int maxFoot, footOrders;
 
     SoldierSiegeSim(int players, double skill, boolean capital, long seed) {
@@ -32,6 +34,16 @@ final class SoldierSiegeSim {
         int[] tanks = new int[sectors], foot = new int[sectors];
         int garrison = SiegeDirector.garrison(players, capital);
         for (int i = 0; i < garrison; i++) tanks[i % sectors]++;
+        // the siege's opening infantry garrison as in the game (SiegeCity.garrisonSquads, fix/siege-garrison ef96ecd5; user 11-06
+        // kept it): a squad of 4 in each sector, the square first (the capital's square is this model's last sector), until 24 are
+        // placed; each squad through the same consumer rule as the director's (SoldierRoster.squad)
+        opening = 0;
+        for (int i = sectors - 1; i >= 0; i--) {
+            int n = SoldierRoster.squad(SiegeDirector.SQUAD_MIN, players, opening, false).length;
+            if (n < SiegeDirector.SQUAD_MIN) break;
+            foot[i] += n;
+            opening += n;
+        }
         java.util.List<double[]> enRoute = new java.util.ArrayList<>(), footRoute = new java.util.ArrayList<>();
         java.util.List<Double> helis = new java.util.ArrayList<>();
         double jetUntil = -1, bombUntil = -1;
@@ -101,6 +113,9 @@ final class SoldierSiegeSim {
                 in.infantry = SoldierSquads.canOrder(aliveFoot);
                 in.liveInfantry = aliveFoot;
                 in.frontTarget = lastTaken >= 0 && cap[lastTaken].holder == SiegeCapture.OURS ? lastTaken : held > 0 ? firstHeld(cap) : -1;
+                // CampaignCitySiege (fix/siege-garrison): with nothing held yet, ground orders (tanks and infantry) go to the sector
+                // the players are in (SiegeCity.busiest)
+                if (in.frontTarget < 0 && present > 0) in.frontTarget = target;
                 taken = lost = dDeaths = 0;
                 dDamage = 0;
                 SiegeOrder o = dir.step(in, 5);
