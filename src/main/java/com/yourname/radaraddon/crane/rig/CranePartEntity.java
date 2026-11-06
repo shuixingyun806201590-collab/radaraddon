@@ -64,6 +64,10 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	private BlockPos owner;
 	/** RIG-P: this part's first claim this session was logged (a field, not a static set). */
 	private boolean claimLogged;
+	/** RIG-S1: this entity ticked since the owner last posed it (false: not ticking here - see {@link #setPose}). */
+	private boolean tickedSincePose = true;
+	/** RIG-S1: "posed while not ticking" logged once for this entity. */
+	private boolean notTickingLogged;
 
 	public CranePartEntity(EntityType<?> type, Level level) {
 		super(type, level);
@@ -110,6 +114,31 @@ public class CranePartEntity extends AbstractContraptionEntity {
 			owned = true;
 		}
 		setPos(anchor.x, anchor.y, anchor.z);
+	}
+
+	/**
+	 * RIG-S1 (user 11-06, crane on a VS ship: boom head adrift and twitching once the boom ran out past the hull): the
+	 * owner calls this right before {@link #setPose}. A part in a chunk this side has not loaded (VS sends a client only
+	 * the ship's chunks with blocks) does not tick, so the snapshot its tick takes (previous rotation and position) froze
+	 * where it left the loaded chunks and every frame was drawn between that and the current pose. For a part that did
+	 * not tick since the last pose the owner takes that snapshot here - the one exception to "the previous pose is the
+	 * entity tick's snapshot" (RIG-2); a part that ticked is left alone.
+	 */
+	public void beforePose() {
+		if (!tickedSincePose) {
+			System.arraycopy(rot, 0, prevRot, 0, prevRot.length);
+			xo = xOld = getX();
+			yo = yOld = getY();
+			zo = zOld = getZ();
+			if (!notTickingLogged && owner != null && CraneRigProbeLog.on()) {
+				notTickingLogged = true;
+				Level lv = level();
+				CraneRigProbeLog.line("chunk", owner, "part entity " + getId() + " posed while not ticking ("
+						+ (lv != null && lv.isClientSide() ? "client" : "server")
+						+ "): its chunk is not loaded on this side - the base keeps its previous pose");
+			}
+		}
+		tickedSincePose = false;
 	}
 
 	/**
@@ -162,6 +191,7 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	@Override
 	protected void tickContraption() {
 		prevRot = rot.clone();
+		tickedSincePose = true;
 		if (level().isClientSide() && !owned) {
 			// no owner on this client (yet): the server's pose from entity data
 			rot = syncedRotation();
