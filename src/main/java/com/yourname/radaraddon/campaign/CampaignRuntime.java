@@ -43,7 +43,7 @@ public final class CampaignRuntime {
         CampaignCombat.tick(l,d);t=CampaignBudget.mark(CampaignBudget.COMBAT,t);CampaignThreats.tick(l,d);t=CampaignBudget.mark(CampaignBudget.THREATS,t);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(!u.alive()||!u.kind.mobile())continue;
-            if(u.live()){if(u.shell)CampaignShell.tick(l,d,u);else CampaignBodies.update(l,d,u);moved=true;continue;}
+            if(u.live()){if(d.clock%20==7)CampaignBodies.keepFromTaov(l,u);if(u.shell)CampaignShell.tick(l,d,u);else CampaignBodies.update(l,d,u);moved=true;continue;}
             if(!u.representation.equals("VIRTUAL"))continue; // an interrupted transfer must reconcile before movement
             move(l,d,u);moved=true;
         }

@@ -90,11 +90,13 @@ public final class CampaignBodies {
             return true;}
         POOLED.add(id);
         release(l,id);
+        queuePurge(d,u,id);
         if(u.kind!=CampaignKind.SHIP)u.pos=new Vec3(u.pos.x,Math.max(u.pos.y,l.getSeaLevel()+180),u.pos.z); // a pooled hull sits underground
         else u.pos=new Vec3(u.pos.x,l.getSeaLevel(),u.pos.z);
         String why=TAOV_DESTROY.remove(id);
-        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} ({} {}): TAOV pooled hull {} ({}; via {}); unit back to virtual",
-                u.id,u.blueprint,u.task,id,why==null?"no TAOV destruction message":why,caller);
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} ({} {}): TAOV pooled hull {} ({}; via {}; farKeep {}; {} blocks{}); unit back to virtual",
+                u.id,u.blueprint,u.task,id,why==null?"no TAOV destruction message":why,caller,com.yourname.radaraddon.ai.AiFarKeep.lastKeep(id),u.hullBlocks,
+                PURGE.containsKey(id)?", hull purged from the pool shortly":"");
         revert(l,d,u);u.diagnostic="taov_pooled";u.spawnFails++;u.spawnRetryAt=d.clock+Math.min(2400,100L<<Math.min(5,u.spawnFails));
         // A formation bomber or the stronghold transport pooled in flight vanished in front of the player and, inside SPAWN_MIN_AIR, could not
         // come back: the formation flew on with an invisible member (user 10-24 "轰炸机编队有时候会被TAOV刷掉"). It is rebuilt where it was
@@ -102,6 +104,25 @@ public final class CampaignBodies {
         if(mustBeReal(d,u)){if(REPOOL.size()>256)REPOOL.clear();int n=REPOOL.merge(u.id,1,Integer::sum);
             if(n<=REPOOL_FAST){u.spawnRetryAt=d.clock+REPOOL_DELAY;com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {}: formation/transport rebuilt in {} ticks ({}/{})",u.id,REPOOL_DELAY,n,REPOOL_FAST);}}
         return false;
+    }
+    /** PERF-PHYS: pooled big campaign hulls (ship id -> clock queued), see CampaignPoolPurge. */
+    static final java.util.Map<Long,Long> PURGE=new java.util.concurrent.ConcurrentHashMap<>();
+    static void queuePurge(CampaignSavedData d,CampaignUnit u,long id){
+        if(id<=0||!CampaignPoolPurge.worth(u.hullBlocks))return;if(PURGE.size()>64)PURGE.clear();PURGE.put(id,d.clock);
+    }
+    /** A big hull TAOV parked after taking it from a campaign unit is taken out of the pool and deleted (CampaignPoolPurge.judge). */
+    static void purgePooled(ServerLevel l,CampaignSavedData d){
+        if(PURGE.isEmpty())return;
+        Set<Long> parked=com.yourname.radaraddon.arena.TaovAiBridge.availableNow();Set<Long> held=new HashSet<>();
+        for(CampaignUnit x:d.units.values())if(x.shipId>0)held.add(x.shipId);
+        for(var it=PURGE.entrySet().iterator();it.hasNext();){var e=it.next();long id=e.getKey();Object ship=VsPhysics.shipById(l,id);
+            boolean aboard=ship!=null&&com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship);
+            int v=CampaignPoolPurge.judge(d.clock,e.getValue(),ship!=null,parked.contains(id),held.contains(id),aboard);
+            if(v==CampaignPoolPurge.WAIT)continue;it.remove();if(v!=CampaignPoolPurge.PURGE)continue;
+            TEARDOWN.add(id);boolean gone;try{gone=com.yourname.radaraddon.arena.TaovAiBridge.purge(l,id);}finally{TEARDOWN.remove(id);}
+            POOLED.remove(id);
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign: pooled hull {} ({}) taken out of TAOV's pool and deleted: {}",id,
+                    ship==null?"?":com.yourname.radaraddon.ai.AiInfoName.of(ship),gone?"done":"still there");}
     }
     /** TAOV callers (simple class.method, as taovCaller writes them) that sweep AI hulls and must leave live campaign hulls alone. */
     static final List<String> TAOV_SWEEPS=List.of("TaovBattleUtils.","AIServerCommands.","AIPool.resetEnemy","AIPool.resetAlive","InstrumentOfSurrenderItem.","ShipReturnTipItem.");
@@ -229,6 +250,7 @@ public final class CampaignBodies {
     public static void schedule(ServerLevel l,CampaignSavedData d){
         exiles(l,d);
         reclaimHulls(l,d);
+        purgePooled(l,d); // PERF-PHYS: big campaign hulls TAOV parked in its pool
         // Physics budget (live_limit): shells are static and do not count (CampaignShell, shell_limit of their own).
         int live=CampaignShell.physics(d);
         // Live slots go to bombers attacking a player ship (or raiding) first (user 10-19), then everything else in saved order.
@@ -457,6 +479,7 @@ public final class CampaignBodies {
         long id=u.shipId;
         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {} ({} {}) no longer holds ship {} ({}); back to virtual",u.contact,u.blueprint,u.task,id,why);
         if(pooled){POOLED.add(id);CampaignAiPilots.release(l,id,null,"TAOV池");release(l,id);}
+        if(pooled)queuePurge(d,u,id); // PERF-PHYS: a big parked hull is purged (CampaignPoolPurge)
         revert(l,d,u,pooled);u.diagnostic="hull_lost";u.spawnRetryAt=d.clock+REPOOL_DELAY;
     }
     /** Admin recovery: removes any bound or orphaned campaign hull and forces the unit virtual. Returns "" on success, else a reason. */
@@ -501,6 +524,15 @@ public final class CampaignBodies {
         CampaignRaids.overTarget(l,d,u);
         if(u.ace)CampaignAce.tick(l,d,u,ship);
         CampaignFront.egressArrived(l,d,u);
+    }
+    /**
+     * PERF-PHYS 11-06 (CampaignRuntime, every live unit, shells included, once a second): TAOV's managers on our hull keep the long
+     * expire range even if the hasPlayersAround hook misses. It did: AiFarKeep.levelOf was null in the shipped jar and warships were
+     * pooled OUT_OF_RANGE every couple of minutes, each cycle a fresh 7753-block hull.
+     */
+    static void keepFromTaov(ServerLevel l,CampaignUnit u){
+        if(u.shipId<=0)return;Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null||VsPhysics.knownElsewhere(l,ship))return;
+        com.yourname.radaraddon.ai.AiFarKeep.keepCampaign(l,ship,u.shipId);
     }
     /** The hull keeps the campaign team (TAOV may rewrite its blackboard). */
     static void keepInfo(org.valkyrienskies.core.api.ships.ServerShip vs,CampaignUnit u){var network=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);var info=network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);if(info==null||!("campaign_"+u.faction+"_"+u.id).equals(info.team))network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));}
@@ -568,6 +600,7 @@ public final class CampaignBodies {
             network.getAttachedData().set(TaovAISpawningUtils.AI_INFO,info(u));vs.setSlug(slug(u));
         }
         u.representation="LIVE";u.generation++;u.farSince=-1;u.missingSince=-1;u.diagnostic="";d.setDirty();
+        com.yourname.radaraddon.ai.AiFarKeep.keepCampaign(l,ship,u.shipId); // PERF-PHYS: long TAOV expire range before TAOV's first range check
         int blocks=countHull(l,ship);if(blocks>100)u.hullBlocks=blocks; // the block-damage channel's hull size (it stayed at its default 100)
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} {} {} task {} is real: ship {} at ({}, {}, {})",u.contact,u.kind,u.blueprint,u.task,u.shipId,Math.round(u.pos.x),Math.round(u.pos.y),Math.round(u.pos.z));
         // TAOV already spawned the hull at u.pos: a failed pose restore only loses the heading. It used to abort the bind here, leaving a LIVE

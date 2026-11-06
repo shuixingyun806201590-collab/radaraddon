@@ -56,7 +56,7 @@ public final class PhysicsDiagCommands {
                 PhysicsHistoryLog.ensureLoaded();
                 var pipe = VS2ReflectionHelper.samplePipeline(event.getServer());
                 if (!heavyDiagEnabled && !scoreBusy) {
-                    PhysicsHistoryLog.onPipelineSample(pipe);
+                    PhysicsHistoryLog.onPipelineSample(pipe, event.getServer());
                 }
                 PhysTpsHudPush.tick(event.getServer(), pipe);
                 com.yourname.radaraddon.debug.AgentDebugLog.vsphysSample(

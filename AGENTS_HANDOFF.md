@@ -7,7 +7,6 @@
 - HA-3/发布 / GPT：EW0.1.5.4@647e346c/F993B753已覆盖海猴，旧包备份；构建/封存/CRC及模型/SeaRAM专项过；[记录](docs/ai/deploy-log.md)，游戏待验、专服未同步。
 - GPT：[吊舱](docs/ai/tasks/2026-11-05-heli-ircm-int.md)/[六发舱](docs/ai/tasks/2026-11-05-model-fit.md)/[特殊弹+FOX2](docs/ai/tasks/2026-11-05-special-bombs-ir.md)/[航弹](docs/ai/tasks/2026-11-05-bomb-fx.md)已合
 - 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
-- 扫射FX / GPT：[自有网格](docs/ai/tasks/2026-10-29-strafe-impact-fx.md)已合78748922，实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。
 - ACM / GPT：[红方不开火/配对选拔](docs/ai/tasks/2026-10-19-acm-training-fairness.md)，aba1e49e已推；31/83/159项等回归通过；只推GitHub，未部署，实机待验。
 - ACM 训练 / 本会话：[mix/coop/hall](docs/ai/tasks/2026-10-18-acm-train-mix-coop-hall.md) 海猴 `CA6D00D0…`。须新开 start。
@@ -27,6 +26,7 @@
 - 已合待验：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机BOOM-1–3/KD-1/[LIFT](docs/ai/tasks/2026-11-03-crane-lift.md)、CITY-6–15+RD-7（ext13、event1）；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md) RIG-0–9+P、[PL-015](docs/ai/plans/PL-015-gantry-crane-20261105.md)龙门吊GAN-1/2/4
 - RADIO/Claude：R6/RW/BP-1已合(radionet4)；[CBU-AT](docs/ai/tasks/2026-11-06-cbu-at-cluster-anti-armor.md)已合
 - [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2-4b/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)已合,默认关
+- Claude：[PERF-PHYS](docs/ai/tasks/2026-11-06-perf-ship-phys.md) feat/perf-ship-phys 待审,未编译
 
 ## 发布
 - 三包/协议：[记录](docs/ai/deploy-log.md)，核对[G5](docs/ai/tasks/2026-10-14-cr-g5-deployed-jar.md)。
