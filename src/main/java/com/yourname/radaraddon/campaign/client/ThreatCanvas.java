@@ -32,6 +32,35 @@ public final class ThreatCanvas {
 
     public ThreatCanvas(Matrix4f pose, float minPx) { this.pose = pose; this.minPx = minPx; }
 
+    /*
+     * ---- recording (user 11-06 spark: the siege HUD rebuilt the same token rings every frame, ear clipping included) ----
+     * A recorder takes the same calls but keeps the triangles' vertices (GUI coordinates before the pose, colour) instead of drawing
+     * them; replay() draws a recording under the frame's pose. No GL work while recording: begin()/end() are not called on it.
+     */
+    private ThreatRecording rec;
+
+    /** A canvas that records what it would draw (see {@link #recording()} and {@link #replay}). */
+    public static ThreatCanvas recorder(float minPx) {
+        ThreatCanvas c = new ThreatCanvas(null, minPx);
+        c.rec = new ThreatRecording();
+        return c;
+    }
+
+    /** What a recorder recorded (empty for a drawing canvas). */
+    public ThreatRecording recording() { return rec == null ? new ThreatRecording() : rec; }
+
+    /** Draws a recording under the given pose (one batch, as begin()/end() would). */
+    public static void replay(Matrix4f pose, ThreatRecording r) {
+        if (r == null || r.n < 3) return;
+        ThreatCanvas c = new ThreatCanvas(pose, 1);
+        c.begin();
+        for (int i = 0; i < r.n; i++) {
+            int argb = r.argb[i];
+            c.buf.vertex(pose, r.xy[2 * i], r.xy[2 * i + 1], 0).color((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, (argb >>> 24) & 255).endVertex();
+        }
+        c.end();
+    }
+
     public void begin() {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -108,6 +137,7 @@ public final class ThreatCanvas {
     /* ---- raw output ---- */
     private void vtx(double x, double y, int rgb, float al) {
         int A = (int) (Math.max(0, Math.min(1, al)) * 255);
+        if (rec != null) { rec.add((float) x, (float) y, (A << 24) | (rgb & 0xFFFFFF)); return; }
         buf.vertex(pose, (float) x, (float) y, 0).color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, A).endVertex();
     }
     private void quad(double x1, double y1, double x2, double y2, double w, int rgb, float al) {

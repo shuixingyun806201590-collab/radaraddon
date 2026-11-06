@@ -59,7 +59,7 @@ def main():
             f.write_text(text, encoding="utf-8")
         dst = src / "com/yourname/radaraddon/campaign/client"
         dst.mkdir(parents=True, exist_ok=True)
-        for name in ("ThreatPath.java", "ThreatCanvas.java", "ThreatIcons.java"):
+        for name in ("ThreatPath.java", "ThreatCanvas.java", "ThreatRecording.java", "ThreatIcons.java"):
             shutil.copy2(SRC / "client" / name, dst / name)
         r = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(out), *map(str, src.rglob("*.java"))], capture_output=True, text=True)
         check(r.returncode == 0, "real ThreatPath/ThreatCanvas/ThreatIcons compile against render stubs" + ("" if r.returncode == 0 else ": " + r.stderr[-600:]))
