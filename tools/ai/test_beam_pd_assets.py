@@ -115,9 +115,10 @@ def run(src):
     for reg in ('BLOCKS.register("beam_pd"', 'ITEMS.register("beam_pd"', 'BES.register("beam_pd"', 'MENUS.register("beam_pd"'):
         check(reg in r, reg)
     check('com.yourname.radaraddon.beampd.BeamPdRegistry.register(bus);' in src['mod'], 'registered on the mod bus')
-    base = subprocess.run(['git', '-C', str(ROOT), 'grep', '-l', '"beam_pd"', 'origin/integrate-20261014', '--', 'src/main/java'],
-                          capture_output=True, text=True)
-    check(base.stdout.strip() == '', 'beam_pd is a new id (absent on the integration line)')
+    # The id is new and owned by beampd alone (was: absent on origin/integrate, which fails once LZ-1 is merged).
+    owners = subprocess.run(['git', '-C', str(ROOT), 'grep', '-l', 'register("beam_pd"', 'HEAD', '--', 'src/main/java'],
+                            capture_output=True, text=True).stdout.split()
+    check(owners and all('/beampd/' in o for o in owners), 'beam_pd is registered only by the beampd package ' + str(owners))
     a = RES / 'assets/radaraddon'
     for f in [a / 'blockstates/beam_pd.json', a / 'models/block/beam_pd.json', a / 'models/item/beam_pd.json',
               RES / 'data/radaraddon/loot_tables/blocks/beam_pd.json', RES / 'data/radaraddon/recipes/beam_pd.json']:
