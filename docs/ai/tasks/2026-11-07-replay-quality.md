@@ -38,9 +38,10 @@
 - 客户端 `test_observer_recorder` 174，6/6变异；`test_observer_appearance` 23；`test_observer_replay` 271；`test_observer_replay_v3` 1348（包含旧v1/v2写出后读取）。
 - 命令统一 `JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8 -Duser.language=en`，Python `-X utf8`。缺少编码环境时变异的中文异常曾触发测试输出解码失败，设UTF8后重跑通过；不是生产逻辑失败。
 - `workspace.py check` 退出0；旧入口文档CRLF造成字节预算误报，恢复LF即可，无内容改动。
-- reobfJar/sealCores首轮通过（2m8s）；后续原生缓冲修正正在重建。实机GL/VS/光影待验。
+- 最终 `reobfJar --offline` 与 `sealCores` 通过（1m46s）。干净源码 `820a002f04c9`，0.1.6.1；ZIP CRC、三份seal数据存在且Work.class移除、新模型/地图/采样类入包均过。SHA256 `2a2b38663d514ab0ff93846a8dc59055fdff0d9dd5f4fafaa71a3d56a1ccb764`；仅构建验证，未覆盖游戏。实机GL/VS/光影待验。
 
 ## 6 结果
+代码提交：`c865235fe` + `820a002f04c9`，分支 `fix/replay-quality-20261107`；仅推送此分支，未合整合线、未部署。
 - 远景：8–32km覆盖窗/2048²纹理，只扩不因拉近裁小；近景：512–2048格/1024²纹理，拉近恢复0.5格显示像素（不会提高原图实际精度）。宽图参考面Y64，不写深度；近景有效单元保留真实高程，缺图透明。32km每轮地址最多22363，256个查询一批；LRU64瓦片。无世界扫描或区块生成。
 - 模型：服务端/客户端新录初始外观，Copycats/Copyfox材质共用白名单；v4读写格式和网络协议未改。客户端未加载块保留位图重试。服务端独立推进已登记且仍加载的船，空姿态帧不造pose；2万格包围盒（空体积替身）的1Hz输入测试6秒完成扫描；不代表真实2万实心块模型六秒完成。
 - 预算：全局65536块、每船16384块、最多扫描200万格；模型每采样拍2048格/1ms扫描软预算、16MiB估算缓存（不是含临时对象的严格进程总内存）。外观头计入IO积压。
