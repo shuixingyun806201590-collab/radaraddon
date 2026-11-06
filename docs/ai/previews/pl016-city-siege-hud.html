@@ -14,7 +14,6 @@
   --line: #2a3038;
   --fg: #e9e4dc;
   --muted: #98a0aa;
-  --gold: #ffc94a;
   --ours: #62b6ff;
   --ours-deep: #17324a;
   --foe: #ff5a4a;
@@ -33,7 +32,7 @@ header { display: grid; gap: 6px; }
 h1 { font-size: 21px; margin: 0; font-weight: 700; text-wrap: balance; }
 h2 { font-size: 15px; margin: 0; font-weight: 700; letter-spacing: .02em; }
 header p, .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; max-width: 72ch; }
-.tag { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; color: var(--gold); text-transform: uppercase; }
+.tag { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
 
 /* ---------- stage ---------- */
 .stage { position: relative; width: 100%; aspect-ratio: 16 / 9; max-width: 100%; border: 1px solid var(--line); overflow: hidden; container-type: inline-size; background: #11161c; }
@@ -44,7 +43,7 @@ header p, .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 
 .top { position: absolute; top: 1.6cqw; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: .55cqw; }
 .cityline { display: flex; align-items: baseline; gap: .8cqw; font-size: 1.05cqw; color: var(--neutral); letter-spacing: .06em; white-space: nowrap; }
 .cityline b { font-weight: 900; color: var(--fg); font-size: 1.25cqw; letter-spacing: .12em; }
-.cityline .cap { color: var(--gold); font-family: var(--font-mono); font-size: .8cqw; border: 1px solid var(--gold); padding: .05cqw .4cqw; letter-spacing: .14em; }
+.cityline .cap { color: var(--fg); font-family: var(--font-mono); font-size: .8cqw; border: 1px solid var(--fg); padding: .05cqw .4cqw; letter-spacing: .14em; }
 .tokens { display: flex; gap: .7cqw; }
 .tok { position: relative; width: 3.4cqw; height: 3.4cqw; }
 .tok svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -72,11 +71,11 @@ header p, .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 
 .pips { display: flex; gap: .18cqw; }
 .pip { width: .42cqw; height: .9cqw; }
 .counts .vs { color: var(--muted); font-size: .75cqw; }
-.warn { font-size: .85cqw; color: var(--gold); letter-spacing: .08em; white-space: nowrap; min-height: 1.2cqw; }
+.warn { font-size: .85cqw; color: var(--fg); letter-spacing: .08em; white-space: nowrap; min-height: 1.2cqw; }
 
 /* toasts, right of centre */
 .toasts { position: absolute; right: 2cqw; top: 9cqw; width: 19cqw; display: grid; gap: .5cqw; }
-.toast { background: var(--hud-ink); border-left: .22cqw solid var(--gold); padding: .5cqw .8cqw; font-size: .82cqw; line-height: 1.45; animation: tin .35s ease-out both; }
+.toast { background: var(--hud-ink); border-left: .22cqw solid var(--muted); padding: .5cqw .8cqw; font-size: .82cqw; line-height: 1.45; animation: tin .35s ease-out both; }
 .toast b { font-family: var(--font-mono); font-weight: 700; }
 .toast.ours { border-left-color: var(--ours); }
 .toast.foe { border-left-color: var(--foe); }
@@ -101,8 +100,8 @@ header p, .note { margin: 0; color: var(--muted); font-size: 13px; line-height: 
 .row .k { font-size: 12px; color: var(--muted); min-width: 4.5em; }
 button { font: 500 13px var(--font-body); color: var(--fg); background: var(--panel); border: 1px solid var(--line); padding: 7px 12px; cursor: pointer; }
 button:hover { border-color: var(--muted); }
-button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+button[aria-pressed="true"] { border-color: var(--ours); color: var(--ours); }
+button:focus-visible { outline: 2px solid var(--ours); outline-offset: 2px; }
 
 /* ---------- map ---------- */
 .mapcard { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -126,7 +125,7 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
 
 <div class="wrap">
   <header>
-    <span class="tag">PL-016 · S2 占点界面 · 离线预览</span>
+    <span class="tag">PL-016 · S2 占点界面 · 定稿（用户 11-06）</span>
     <h1>城区占点 HUD</h1>
     <p>攻城时屏幕上看到的东西：顶部是全城各区块的状态，站进区块圈里时下方出现拉点进度和双方人数，右侧滚动收益和失守提示，右下小地图画出区块边界。下面的按钮切换示例情形。城名、人数、券数都是示例。</p>
   </header>
@@ -176,8 +175,7 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
       <p class="note">区块不是圆，是把整座城切成互相拼接的多边形，城里每一格都属于某个区块；站在多边形里就算在这个区块里。边界按方块格走（台阶状），画在 Xaero 世界地图的叠加层上，HUD 不再带小地图；没装 Xaero 时只少地图层，HUD 照常。正在被拉的区块，图标外多一道按进度走的弧。防空阵地是小三角。</p>
       <div class="li"><span class="sw" style="border-color: var(--ours)"></span><span>我占：蓝。拿下后每分钟给在城里的玩家发持续收益。</span></div>
       <div class="li"><span class="sw" style="border-color: var(--foe)"></span><span>敌占：红。攻城开始时整座城都是红色。</span></div>
-      <div class="li"><span class="sw" style="border-color: var(--neutral)"></span><span>中立：白。进度过了中线、还没拉满。</span></div>
-      <div class="li"><span class="sw" style="border-color: var(--gold)"></span><span>争夺中：琥珀并闪烁。圈里双方人数相同，进度不动。</span></div>
+      <div class="li"><span class="sw" style="border-color: var(--ours); border-style: dashed"></span><span>没拉满的区块：颜色跟进度偏向的一方，填色变淡，外圈只画到进度的那一段弧；争夺中（双方人数相同）这段弧闪烁。界面上只用红蓝两色。</span></div>
       <div class="li"><svg width="16" height="16" viewBox="-8 -8 16 16" style="margin-top:3px" aria-hidden="true"><path d="M0,-6 L6,5 L-6,5 Z" fill="none" stroke="var(--foe)" stroke-width="1.6"/></svg><span>防空阵地（首都 20 门、普通城 8 门）。城被攻占后永久停火，图标变灰。</span></div>
     </div>
   </section>
@@ -189,10 +187,10 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
         <thead><tr><th>部件</th><th>位置 / 尺寸</th><th>内容</th><th>状态与颜色</th></tr></thead>
         <tbody>
           <tr><td>城名行</td><td class="mono">顶部居中，y=30；字号 24 / 20</td><td>首都标签（仅首都）、城名、攻城状态</td><td>攻城中 / 暂停（全员离城 10 分钟）/ 已攻占</td></tr>
-          <tr><td>区块徽标</td><td class="mono">城名行下，65×65，间距 13；标签字号 14</td><td>类型图标（广场·机场·车站·港口·居民区+字母）+ 外圈进度环</td><td><span class="chip" style="background:var(--ours)"></span>我占 <span class="chip" style="background:var(--foe)"></span>敌占 <span class="chip" style="background:var(--neutral)"></span>中立 <span class="chip" style="background:var(--gold)"></span>争夺中闪烁；玩家所在区块头上有白色小三角</td></tr>
+          <tr><td>区块徽标</td><td class="mono">城名行下，65×65，间距 13；标签字号 14</td><td>类型图标（广场·机场·车站·港口·居民区+字母）+ 外圈进度环</td><td><span class="chip" style="background:var(--ours)"></span>玩家蓝 <span class="chip" style="background:var(--foe)"></span>敌方红，只这两色；没拉满时颜色跟进度偏向的一方、环只画一段；争夺中闪烁；玩家所在区块头上有白色小三角</td></tr>
           <tr><td>汇总行</td><td class="mono">徽标下，字号 16</td><td>已占 n/总数、本场持续收益 已发/上限、敌方动向</td><td>动向：平静 / 集结 / 反冲击中 / 空袭中</td></tr>
           <tr><td>拉点面板</td><td class="mono">准星下方，宽 576，底边距屏幕底 260</td><td>状态大字、区块名与半径、双向进度条、双方人数（每人一格）</td><td>只在玩家站进某个区块的多边形里时出现；离开城市后 1 秒淡出</td></tr>
-          <tr><td>状态大字</td><td class="mono">字号 30，字距 0.18em</td><td>正在占领 / 争夺中 / 敌军过多 / 正在失守 / 已占领</td><td>蓝 / 琥珀 / 琥珀 / 红 / 蓝</td></tr>
+          <tr><td>状态大字</td><td class="mono">字号 30，字距 0.18em</td><td>正在占领 / 争夺中 / 敌军过多 / 正在失守 / 已占领</td><td>蓝 / 闪烁（颜色随进度偏向）/ 红 / 红 / 蓝</td></tr>
           <tr><td>提示栏</td><td class="mono">右侧，x=1536 起，宽 365，最多 4 条</td><td>拿下奖励、持续收益、失守、敌方反冲击/空袭</td><td>左边条色同归属；每条停 6 秒</td></tr>
           <tr><td>横幅</td><td class="mono">屏幕 34% 高处，字号 60</td><td>区块拿下 / 区块失守 / 攻城胜利</td><td>停 3 秒；攻城胜利停 5 秒</td></tr>
           <tr><td>Xaero 叠加层</td><td class="mono">Xaero 世界地图（GuiMap），随地图缩放平移</td><td>区块多边形（半透明填色 + 边线）、区块图标与名字、拉点进度弧、防空阵地</td><td>只在 Xaero 世界地图上画；不在 HUD、不在本模组自己的地图界面</td></tr>
@@ -208,7 +206,7 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
   "use strict";
   var css = getComputedStyle(document.documentElement);
   function tok(n) { return css.getPropertyValue(n).trim(); }
-  var C = { ours: tok("--ours"), foe: tok("--foe"), neu: tok("--neutral"), gold: tok("--gold"), fg: tok("--fg"), muted: tok("--muted"), line: tok("--line") };
+  var C = { ours: tok("--ours"), foe: tok("--foe"), neu: tok("--neutral"), fg: tok("--fg"), muted: tok("--muted"), line: tok("--line") };
 
   // ---- cities (example layouts in metres from the city centre, north up) ----
   var CITIES = {
@@ -243,7 +241,7 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
     if (type === "airport") return '<path ' + s + ' d="M32 15 V49 M16 33 L32 27 L48 33 M25 46 L32 43 L39 46"/>';
     return '<path ' + s + ' d="M19 31 L32 20 L45 31 V45 H19 Z"/><text x="32" y="42.5" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12" fill="' + color + '">' + letter + '</text>';
   }
-  function ownerColor(v, contested) { return contested ? C.gold : v >= 1 ? C.ours : v <= -1 ? C.foe : C.neu; }
+  function ownerColor(v) { return v < 0 ? C.foe : C.ours; }   // only two colours (user 11-06): enemy red, players blue
 
   // ---- state ----
   var cityKey = "cap", scen = "capture", zones = {}, here = "st", t0 = performance.now(), last = t0, toastSeq = 0;
@@ -272,7 +270,7 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
   // ---- render ----
   function ring(v, contested) {
     var R = 29, L = 2 * Math.PI * R, frac = Math.min(1, Math.abs(v)), col = ownerColor(v, contested);
-    var pull = v >= 0 ? C.ours : C.foe; if (contested) pull = C.gold;
+    var pull = v >= 0 ? C.ours : C.foe;
     return '<circle cx="32" cy="32" r="' + R + '" stroke="rgba(233,228,220,.18)" stroke-width="3.5" fill="rgba(10,12,15,.55)"/>' +
       '<circle class="ring-fg" cx="32" cy="32" r="' + R + '" stroke="' + pull + '" stroke-width="3.5" fill="none" stroke-dasharray="' + (L * frac).toFixed(1) + ' ' + L.toFixed(1) + '" transform="rotate(-90 32 32)' + (v < 0 ? ' scale(-1 1) translate(-64 0)' : '') + '"/>' +
       (Math.abs(v) >= 1 && !contested ? '<circle cx="32" cy="32" r="24" fill="' + col + '" opacity=".16"/>' : '');
@@ -298,8 +296,8 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
     panel.hidden = false;
     var z = city().zones.filter(function (q) { return q.id === here; })[0], Z = zones[here], n = counts();
     var st, col;
-    if (scen === "blocked") { st = "敌军过多"; col = C.gold; }
-    else if (Z.contested) { st = "争夺中"; col = C.gold; }
+    if (scen === "blocked") { st = "敌军过多"; col = C.foe; }
+    else if (Z.contested) { st = "争夺中"; col = ownerColor(Z.v); }
     else if (n[1] > n[0]) { st = "正在失守"; col = C.foe; }
     else if (Z.v >= 1) { st = "已占领"; col = C.ours; }
     else if (n[0] > n[1]) { st = Z.v < 0 ? "正在压制" : "正在占领"; col = C.ours; }
@@ -307,7 +305,7 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
     var e1 = document.getElementById("capState"); e1.textContent = st; e1.style.color = col;
     document.getElementById("capZone").textContent = z.name + " 区块";
     var f = document.getElementById("fill"), v = Math.max(-1, Math.min(1, Z.v));
-    if (v >= 0) { f.style.left = "50%"; f.style.width = (v * 50) + "%"; f.style.background = Z.contested ? C.gold : C.ours; }
+    if (v >= 0) { f.style.left = "50%"; f.style.width = (v * 50) + "%"; f.style.background = C.ours; }
     else { f.style.left = (50 + v * 50) + "%"; f.style.width = (-v * 50) + "%"; f.style.background = C.foe; }
     function pips(k, color) { var h = ""; for (var i = 0; i < Math.min(k, 8); i++) h += '<span class="pip" style="background:' + color + '"></span>'; return h; }
     document.getElementById("counts").innerHTML = '<span class="side" style="color:' + C.ours + '">我方 ' + n[0] + ' <span class="pips">' + pips(n[0], C.ours) + '</span></span><span class="vs">VS</span><span class="side" style="color:' + C.foe + '"><span class="pips">' + pips(n[1], C.foe) + '</span> ' + n[1] + ' 敌方</span>';
@@ -340,7 +338,7 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
       var id = S.ids[j * S.n + i]; if (id < 0) continue;
       var X = 300 + (-S.half + i * S.cell) * k, Y = 300 + (-S.half + j * S.cell) * k;
       g.fillStyle = (i * 7 + j * 3) % 5 === 0 ? "#6b6e70" : "#585b5e"; g.fillRect(X, Y, px + .5, px + .5);
-      g.fillStyle = hexA(cols[id], .30); g.fillRect(X, Y, px + .5, px + .5);
+      g.fillStyle = hexA(cols[id], Math.abs(zones[c.zones[id].id].v) >= 1 ? .32 : .14); g.fillRect(X, Y, px + .5, px + .5);
     }
     g.lineWidth = 2;
     for (var j2 = 0; j2 < S.n; j2++) for (var i2 = 0; i2 < S.n; i2++) {
@@ -359,7 +357,7 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
     c.zones.forEach(function (z, idx) {
       var Z = zones[z.id], col = cols[idx], x = z.x * k, y = z.y * k, R = 19;
       h += '<circle cx="' + x + '" cy="' + y + '" r="16" fill="rgba(10,12,15,.78)" stroke="' + col + '" stroke-width="2"/>';
-      if (Math.abs(Z.v) < 1) { var L = 2 * Math.PI * R; h += '<circle cx="' + x + '" cy="' + y + '" r="' + R + '" fill="none" stroke="' + (Z.contested ? C.gold : Z.v >= 0 ? C.ours : C.foe) + '" stroke-width="2.4" stroke-dasharray="' + (L * Math.abs(Z.v)).toFixed(1) + ' ' + L.toFixed(1) + '" transform="rotate(-90 ' + x + ' ' + y + ')"/>'; }
+      if (Math.abs(Z.v) < 1) { var L = 2 * Math.PI * R; h += '<circle cx="' + x + '" cy="' + y + '" r="' + R + '" fill="none" stroke="' + (Z.v >= 0 ? C.ours : C.foe) + '" stroke-width="2.4" stroke-dasharray="' + (L * Math.abs(Z.v)).toFixed(1) + ' ' + L.toFixed(1) + '" transform="rotate(-90 ' + x + ' ' + y + ')"/>'; }
       h += '<g transform="translate(' + (x - 13) + ' ' + (y - 13) + ') scale(' + (26 / 64) + ')">' + icon(z.type, z.letter, col) + '</g>';
       h += '<text x="' + x + '" y="' + (y + 32) + '" text-anchor="middle" font-size="12" fill="' + C.fg + '" stroke="rgba(10,12,15,.85)" stroke-width="3" paint-order="stroke" font-family="Noto Sans SC, sans-serif">' + z.name + '</text>';
     });
@@ -411,7 +409,7 @@ td code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-nu
       while (x < W) { var w = 30 + rnd() * 70, h = (40 + rnd() * 140) * (1 - layer * 0.15); g.fillRect(x, base - h, w, H); if (rnd() < .25) g.fillRect(x + w * .3, base - h - 30 - rnd() * 40, w * .25, 40); x += w + rnd() * 6; }
       if (layer === 0 && cityKey === "cap") { g.fillRect(W * .46, base - 230, 30, 230); g.fillRect(W * .54 - 30, base - 230, 30, 230); g.fillRect(W * .46, base - 250, W * .08, 34); }
     }
-    g.strokeStyle = "rgba(255,201,74,.55)"; g.lineWidth = 2;
+    g.strokeStyle = "rgba(233,228,220,.22)"; g.lineWidth = 2;
     for (var i = 0; i < 9; i++) { var sx = W * (0.2 + rnd() * 0.6), sy = H * .7; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + (rnd() - .5) * 240, H * (0.12 + rnd() * .25)); g.stroke(); }
     g.fillStyle = "rgba(233,228,220,.28)";
     for (var j = 0; j < 14; j++) { var px = W * (0.15 + rnd() * 0.7), py = H * (0.08 + rnd() * 0.3); g.beginPath(); g.arc(px, py, 3 + rnd() * 6, 0, Math.PI * 2); g.fill(); }
