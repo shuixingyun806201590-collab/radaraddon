@@ -372,7 +372,7 @@ def main():
     diff = subprocess.run(["git", "-C", str(ROOT), "diff", "--stat", BASE, "--", str(net)], capture_output=True, text=True).stdout
     check(diff.strip() == "", "main channel RadarAddonNetwork untouched")
     nw = read(L + "LanceNetwork.java")
-    check('"light_lance"' in nw and 'VERSION = "1"' in nw, "own channel radaraddon:light_lance v1")
+    check('"light_lance"' in nw and 'VERSION = "2"' in nw, "own channel radaraddon:light_lance (v2 since the ship-beam fix)")
 
     # registry: only new ids
     reg = read(L + "LanceRegistry.java")

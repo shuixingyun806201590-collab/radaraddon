@@ -413,9 +413,10 @@ def main():
           "smoke rhythm from LanceSmokeMath, bread frames, controlled rise")
     srv = code(L + "LanceServer.java")
     check("applyHeat(poce, c, r, step.heat)" not in srv and "applyHeat(poce, c, r, 0.0)" in srv, "server no longer swaps heat block states")
-    for f in ("LanceNetwork.java", "LanceBeamPacket.java"):
-        d = subprocess.run(["git", "-C", str(ROOT), "diff", LANCE1, "--", str(J / L / f)], capture_output=True, text=True).stdout
-        check(d.strip() == "", f"{f} unchanged since LANCE-1 (channel light_lance v1, no new fields)")
+    # LANCE-2 itself added no packet fields; the later ship-beam fix bumped the channel to v2 (test_light_lance_ship.py)
+    pk = (J / L / "LanceBeamPacket.java").read_text(encoding="utf-8")
+    v1_tail = "b.writeDouble(m.tx);\n        b.writeDouble(m.ty);\n        b.writeDouble(m.tz);"
+    check(v1_tail in pk and "b.writeByte(m.charge);" in pk, "v1 field order kept in the beam packet")
     for f in sorted((J / L).rglob("*.java")):
         t = f.read_text(encoding="utf-8")
         nested = [n for n in re.findall(r"\n\s+(?:public |private |protected )?(?:static )?(?:final )?(?:class|enum|record)\s+(\w+)", t) if n != "Pose"]

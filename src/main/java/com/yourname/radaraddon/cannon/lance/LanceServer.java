@@ -202,6 +202,9 @@ public final class LanceServer {
         Vec3 dir;
         Vec3 receiver;
         long shipId;
+        /** 船上时：船坞坐标的炮口点与炮轴（单位向量），客户端按船渲染变换每帧重算（v2 包）。 */
+        Vec3 yardMuzzle;
+        Vec3 yardDir;
     }
 
     static Pose pose(ServerLevel sl, MountedBigCannonContraption c, PitchOrientedContraptionEntity poce, LanceRuntime r) {
@@ -215,6 +218,12 @@ public final class LanceServer {
         Pose p = new Pose();
         Object ship = VsPhysics.shipAt(sl, poce.blockPosition());
         if (ship != null) {
+            Vec3 yd = b.subtract(a);
+            double yl = yd.length();
+            if (yl > 1.0e-6 && Double.isFinite(yl)) {
+                p.yardMuzzle = a;
+                p.yardDir = yd.scale(1.0 / yl);
+            }
             a = VsPhysics.pointToWorld(ship, a, false);
             b = VsPhysics.pointToWorld(ship, b, false);
             rc = VsPhysics.pointToWorld(ship, rc, false);
@@ -352,8 +361,15 @@ public final class LanceServer {
         Vec3 to = end != null && ph.beam() ? end : pose.muzzle;
         int flags = (hit && ph.beam() ? LanceBeamPacket.FLAG_HIT : 0) | (pose.shipId != 0 ? LanceBeamPacket.FLAG_SHIP : 0);
         double charge = ph == LancePhase.CHARGING ? r.core.chargeTicks() / (double) LanceTuning.CHARGE_TICKS : 0.0;
+        if (pose.shipId != 0 && pose.yardMuzzle == null) flags &= ~LanceBeamPacket.FLAG_SHIP; // 无船坞数据就走世界坐标
         LanceBeamPacket pkt = new LanceBeamPacket(poce.getId(), ph, step.stage, step.heat, flags, r.layout.radiators,
                 r.layout.guides, charge, pose.muzzle.x, pose.muzzle.y, pose.muzzle.z, to.x, to.y, to.z);
+        if ((flags & LanceBeamPacket.FLAG_SHIP) != 0) {
+            // v2：船上光束跟手——船坞炮口/炮轴 + 空射射程，客户端每帧用这艘船的渲染变换重算起点和方向。
+            double freeLen = ph.beam() && !hit ? to.distanceTo(pose.muzzle) : 0.0;
+            pkt.ship(pose.shipId, pose.yardMuzzle.x, pose.yardMuzzle.y, pose.yardMuzzle.z,
+                    pose.yardDir.x, pose.yardDir.y, pose.yardDir.z, freeLen);
+        }
         for (ServerPlayer p : sl.players()) {
             if (LanceRayMath.inBroadcast(p.getX(), p.getZ(), pose.muzzle.x, pose.muzzle.z, to.x, to.z)) {
                 LanceNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), pkt);
