@@ -346,6 +346,12 @@ public final class SoldierChecks {
         int[] k2 = SoldierRoster.squad(6, 3, 22, true);
         check(k2.length == 2 && k2[0] == SoldierKind.LMG && k2[1] == SoldierKind.VERBA, "squad: two places left keep the MG and the shoulder SAM (" + Arrays.toString(k2) + ")");
         check(SoldierRoster.squad(6, 3, 24, true).length == 0, "squad: a full town spawns nothing");
+        // spawn sectors: enemy-held next to the target first
+        boolean[][] touch = new boolean[5][5];
+        touch[0][1] = touch[1][0] = touch[0][2] = touch[2][0] = true;
+        int[] holder = {1, 1, -1, -1, 0};   // target 0 ours; 1 ours (touching); 2 foe (touching); 3 foe; 4 neutral
+        check(SoldierRoster.spawnOrder(0, touch, holder).equals(List.of(2, 3, 1, 0)), "spawn: foe touching, other foe, touching, target (" + SoldierRoster.spawnOrder(0, touch, holder) + ")");
+        check(SoldierRoster.spawnOrder(0, touch, new int[]{-2, -2, -2, -2, -2}).equals(List.of(1, 2, 0)), "spawn: unknown holders fall back to touching sectors, then the target");
         // take: every fresh order off the head, stale dropped
         ArrayDeque<CampaignSiegeInfantryOrder> q = new ArrayDeque<>();
         q.add(new CampaignSiegeInfantryOrder(1, 0, 5, 0, 0, 0, 100));

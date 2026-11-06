@@ -173,7 +173,7 @@ public final class SiegeInfantry {
         for (ServerPlayer p : near) if (Math.hypot(p.getX() - o.x, p.getZ() - o.z) <= IN_TOWN) players++;
         int[] kinds = SoldierRoster.squad(o.count, players, alive(o.town), flying);
         int squad = ++squads, made = 0;
-        BlockPos at = kinds.length == 0 ? null : spawnPoint(l, sec, o.sector, near);
+        BlockPos at = kinds.length == 0 ? null : spawnPoint(l, o.town, sec, o.sector, near);
         if (at != null) for (int i = 0; i < kinds.length; i++) if (spawn(l, o, kinds[i], squad, i, kinds.length, at)) made++;
         RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {}", o.town, squad, made,
                 kinds.length, java.util.Arrays.toString(kinds), o.sector, at);
@@ -198,16 +198,15 @@ public final class SiegeInfantry {
     }
 
     /**
-     * A spawn cell in town: in a sector touching the target (else the target itself), on standable ground near the sector's
-     * ground level (not a roof), in a loaded chunk, away from every player but within reach, not on a ship. Sectors players
-     * stand in are skipped by the distance rule.
+     * A spawn cell in town: sectors in SoldierRoster.spawnOrder (enemy-held next to the target first, from
+     * CampaignCitySiege.holder), on standable ground near the sector's ground level (not a roof), in a loaded chunk, away from
+     * every player but within reach, not on a ship.
      */
-    static BlockPos spawnPoint(ServerLevel l, SiegeSectors sec, int target, List<ServerPlayer> near) {
+    static BlockPos spawnPoint(ServerLevel l, int town, SiegeSectors sec, int target, List<ServerPlayer> near) {
         int n = sec.zones.size();
-        List<Integer> order = new ArrayList<>();
-        if (target >= 0 && target < n) for (int i = 0; i < n; i++) if (i != target && sec.touch[target][i]) order.add(i);
-        if (target >= 0 && target < n) order.add(target);
-        if (order.isEmpty()) for (int i = 0; i < n; i++) order.add(i);
+        int[] holder = new int[n];
+        for (int i = 0; i < n; i++) holder[i] = CampaignCitySiege.holder(town, i);
+        List<Integer> order = SoldierRoster.spawnOrder(target, sec.touch, holder);
         SoldierWorld w = new SoldierWorld(l);
         for (double far : new double[]{SPAWN_FAR, SPAWN_MIN}) {
             for (int id : order) {

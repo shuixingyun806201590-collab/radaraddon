@@ -20,6 +20,7 @@ MUTANTS = [
     ("soldier/SoldierBrain.java", "lockT >= SoldierKind.VERBA_LOCK", "true", "brain"),
     ("soldier/SoldierBrain.java", "!s.friendlyInLine && ", "", "brain"),
     ("soldier/SoldierShot.java", "bodyAt <= blockAt", "true", "shot"),
+    ("soldier/SoldierRoster.java", "if (i != target && holder[i] == FOE && t && touch[target][i]) out.add(i);", "", "queue"),
     ("soldier/SoldierShot.java", "return walking ? s * 2 : s;", "return s;", "shot"),
     ("soldier/SoldierPathBudget.java", "if (used >= PER_TICK) return false;", "", "budget"),
     ("soldier/SoldierYield.java", "if (along < 0 || along > AHEAD) return false;", "", "yield"),

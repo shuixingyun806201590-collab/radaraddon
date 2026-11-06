@@ -57,7 +57,7 @@
 ### 3.3 数据流
 - 攻城每秒（SIEGE 侧）：`infantry.count(l, town, sectors, tally)` → 每个活士兵 `tally.enemy`（地面只读已加载区块高度图，否则用士兵 y），同时缓存该城区块；`infantry.contact(l, town, 60)` → 离非豁免玩家 60 格内的士兵数；导演 `in.infantry = available`（还能放下 4 人）、`in.liveInfantry = alive`；城攻下 / 城被拆或重选址 → `infantry.end(l, town)` → 清场。
 - 本侧每秒（`SiegeInfantry` ServerTickEvent，主世界，gameTime%20==3）：`city_siege` 关 → `clearAll()`；否则记坦克车道，`SoldierRoster.take` 从队头取走全部未过期订单（取走=接单），城不在攻城则丢弃并记日志，区块尚未缓存的单最多等 20 s；`SoldierRoster.squad(count, 在城人数, 已活, 有人在飞)` 拆兵种（≤3+人数、≤24 剩余空位；"在飞"= `CampaignIntel.airborne(l,p)`，已是 public，无需包装）。
-- 生成点：目标区块的相邻区块 → 目标本身；种子 18 格内随机、该格属该区块、区块已加载、离所有玩家 ≥48（再试 ≥32）且 ≤160、在区块地面高 +6…−8 内可站（跳过屋顶）、不在船上。（接口不含区块归属，故不按敌占挑；离玩家距离规则避开玩家所在区块。）
+- 生成点：`SoldierRoster.spawnOrder`（读 SIEGE 加的只读 `CampaignCitySiege.holder(slot, sector)`，c90635eb）：与目标相邻的敌占区块 → 其它敌占 → 其它相邻 → 目标本身；种子 18 格内随机、该格属该区块、区块已加载、离所有玩家 ≥48（再试 ≥32）且 ≤160、在区块地面高 +6…−8 内可站（跳过屋顶）、不在船上。
 - 士兵每 20 tick 自查 `wanted` = city_siege 开且 `CampaignCitySiege.besieged(town)`，否则 `discard()`；`shouldBeSaved()=false`，卸区块即消失；主世界卸载清注册表。
 - 客户端：姿态 byte 走原版实体同步数据；`onSyncedDataUpdated` 记切换时刻；渲染器 `SoldierPose.frame` → `SamModels.raw(soldier_<kind>_<pose>, tick)`；首次见到某兵种时 `SamModels.ready()` 后台解析（新增方法，只追加），解析完前不画。
 
@@ -69,7 +69,7 @@
 - 明确不做：头部单独转向（姿态已烘焙进骨架）、物品版武器、跪卧姿、开局步兵守备（导演只在酝酿期买班）、新音频。
 
 ## 4 验收
-- 离线：`python tools/ai/test_soldier_rules.py` → `soldier checks: 14840 passed, 0 failed`；18 个变异体全被杀；基线无士兵运行时（只留纯规则文件）契约 17 项失败。
+- 离线：`python tools/ai/test_soldier_rules.py` → `soldier checks: 14842 passed, 0 failed`；19 个变异体全被杀；基线无士兵运行时（只留纯规则文件）契约 17 项失败。
   - 状态机：走到点/驻守；举枪 24 t 后才首发；友军在线不开火；空匣换弹 64 t 不开火、换完再举枪；让坦克优先；露天受伤找掩体、休息期内不再跑；防空兵受伤不跑；机枪失去视线压制 ≤30 t、步枪不盲射；防空兵无锁定不发、锁定 30 t 发 1 枚、冷却内不发；无目标低弹补弹。
   - 射击：射速不超、连发区间、散布 rms≈σ√2、走动加倍、盒求交、墙挡/船挡/身前判定。
   - 目标：防空兵只打飞机，枪兵永不打飞机，人先于车，车限 80% 射程，保护方/无视线/超射程不打，粘滞与换人。
@@ -89,7 +89,7 @@
 ## 5 自检
 - [x] 已推送 feat/siege-s8-soldier（提交号见整合会话消息）
 - [ ] 编译通过 —— **未编译**（容器无 Gradle）；纯类 javac 通过
-- [x] 测试：soldier 14840/0、变异 18/18、无运行时基线契约失败 17 项；siege ALL PASS
+- [x] 测试：soldier 14842/0、变异 19/19、无运行时基线契约失败 17 项；siege ALL PASS
 - [x] 回归测试在旧代码上失败（见第 4 段）
 - [x] 无吞异常；静态状态：主世界 `LevelEvent.Unload` 清注册表/区块缓存/车道/寻路预算
 - [x] 注册 ID：新增 `radaraddon:siege_soldier`（只追加）；协议/存档键：未改

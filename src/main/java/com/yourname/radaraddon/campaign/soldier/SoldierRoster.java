@@ -45,4 +45,23 @@ public final class SoldierRoster {
         if (flying && n > 1) out[n - 1] = SoldierKind.VERBA;
         return out;
     }
+
+    /** SiegeCapture.FOE (kept here so the rule stays free of the siege runtime): enemy-held sector. */
+    static final int FOE = -1;
+
+    /**
+     * Sectors to try for a squad's spawn, best first: enemy-held sectors touching the target, other enemy-held sectors, other
+     * sectors touching the target, then the target itself (holder[i]: SiegeCapture holder, or anything else when unknown).
+     */
+    public static java.util.List<Integer> spawnOrder(int target, boolean[][] touch, int[] holder) {
+        int n = holder.length;
+        java.util.List<Integer> out = new ArrayList<>();
+        boolean t = target >= 0 && target < n;
+        for (int i = 0; i < n; i++) if (i != target && holder[i] == FOE && t && touch[target][i]) out.add(i);
+        for (int i = 0; i < n; i++) if (i != target && holder[i] == FOE && !out.contains(i)) out.add(i);
+        for (int i = 0; i < n; i++) if (i != target && t && touch[target][i] && !out.contains(i)) out.add(i);
+        if (t) out.add(target);
+        if (out.isEmpty()) for (int i = 0; i < n; i++) out.add(i);
+        return out;
+    }
 }
