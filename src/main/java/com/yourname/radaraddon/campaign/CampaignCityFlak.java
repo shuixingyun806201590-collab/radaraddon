@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.aps.CiwsVsTargeting;
+import com.yourname.radaraddon.campaign.city.CityFlakVerdict;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,6 +31,11 @@ import java.util.Map;
  * at a gun site wear it down (heavy 4, light 3 hits); a silenced site in the capital comes back after 20 minutes, in a main town
  * when its siege ends; the blocks do not change (fixtures). Damage and silence are not saved (a restart repairs). Gated by
  * city_siege. Server only; top-level; state cleared on level unload.
+ * <p>Integration 11-06 ("城市防空不开火", no line in the log said why): a target is the nearest players' aircraft - TAOV's class or a
+ * hull flying above the ground or sea (CampaignCiws.pickAir, as the S8 shoulder SAM) - no longer the nearest hull of any kind that
+ * then had to be of TAOV's aircraft class (a player-built aircraft TAOV does not know never was one, and a nearer ship hid an
+ * aircraft); and every town with a player near says at most every five minutes why it fires or not and what its guns met
+ * (CityFlakVerdict: "town N flak: guns X built Y, firing=否（原因）").
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class CampaignCityFlak {
@@ -57,6 +63,10 @@ public final class CampaignCityFlak {
     private static final Map<Integer, Long> PROVOKED = new HashMap<>();    // town slot -> tick
     private static final ArrayDeque<Long> FLYING = new ArrayDeque<>();     // tick each live round expires
     private static final Map<Integer, List<CityGun>> ACTIVE = new HashMap<>();
+    /** Per town: the window's counters (CityFlakVerdict) and when its last line was logged; when city_siege 0 was last logged. */
+    private static final Map<Integer, int[]> WINDOW = new HashMap<>();
+    private static final Map<Integer, Long> LOGGED = new HashMap<>();
+    private static long LOGGED_OFF = Long.MIN_VALUE;
     /** Every built, enabled gun, refreshed once a second (explosions are checked against this, not a fresh list each time). */
     private static List<CityGun> ALL = new ArrayList<>();
     /** The guns work every STEP ticks (four times a second); the fire gaps are multiples of it. */
@@ -70,24 +80,35 @@ public final class CampaignCityFlak {
 
     /** Every tick from CampaignRuntime; works four times a second (cheap when no town is active). */
     public static void tick(ServerLevel l, CampaignSavedData d) {
-        if (!CampaignCitySiege.enabled(d)) { if (!ACTIVE.isEmpty()) ACTIVE.clear(); return; }
+        if (!CampaignCitySiege.enabled(d)) {
+            if (!ACTIVE.isEmpty()) ACTIVE.clear();
+            long now = l.getGameTime();
+            if (d.clock % 20 == 0 && CityFlakVerdict.due(now, LOGGED_OFF)) {
+                int n = CampaignCityGuns.all(l).size();
+                if (n > 0) { LOGGED_OFF = now; RadarAddonMod.LOGGER.info("Campaign town flak: city_siege=0, no town fires ({} guns stand)", n); }
+            }
+            return;
+        }
         long now = l.getGameTime();
-        if (d.clock % 20 == 0) refresh(l, now);
+        if (d.clock % 20 == 0) refresh(l, d, now);
         if (ACTIVE.isEmpty() || d.clock % STEP != 0) return;
         while (!FLYING.isEmpty() && FLYING.peekFirst() <= now) FLYING.pollFirst();
         List<double[]> ready = new ArrayList<>();   // {distance to target, index into guns/aims}
         List<CiwsVsTargeting.Aim> aims = new ArrayList<>();
         List<CityGun> guns = new ArrayList<>();
-        for (List<CityGun> town : ACTIVE.values()) {
-            for (CityGun g : town) {
+        for (Map.Entry<Integer, List<CityGun>> town : ACTIVE.entrySet()) {
+            int[] c = WINDOW.computeIfAbsent(town.getKey(), k -> new int[CityFlakVerdict.N]);
+            c[CityFlakVerdict.STEPS]++;
+            for (CityGun g : town.getValue()) {
                 if (silenced(g, now)) continue;
                 long[] st = GUN.computeIfAbsent(key(g.town(), g.id()), x -> new long[]{0, 0, 0});   // {target ship, cooldown, burst clock}
                 st[1] = Math.max(0, st[1] - STEP);
                 boolean heavy = g.kind() == CityGun.HEAVY;
                 if (!heavy) { st[2] += STEP; if (st[2] >= BURST + REST) st[2] = 0; }   // BURST ticks on, REST ticks off
                 Vec3 m = muzzle(g);
-                CiwsVsTargeting.Aim aim = target(l, m, st[0], heavy ? HEAVY_RANGE : LIGHT_RANGE);
+                CiwsVsTargeting.Aim aim = target(l, m, st[0], heavy ? HEAVY_RANGE : LIGHT_RANGE, c);
                 st[0] = aim != null ? aim.shipId() : 0;
+                if (aim != null) c[CityFlakVerdict.AIMED]++;
                 if (aim == null || st[1] > 0 || !heavy && st[2] >= BURST) continue;
                 ready.add(new double[]{aim.dist(), guns.size()});
                 aims.add(aim);
@@ -104,41 +125,57 @@ public final class CampaignCityFlak {
             Vec3 m = muzzle(g);
             double speed = heavy ? CampaignCityFlakShot.HEAVY_SPEED : CampaignGepardGun.SPEED;
             Vec3 at = CampaignCityFlakShot.lead(m, aim.pos(), aim.velTick(), speed, heavy ? CampaignCityFlakShot.HEAVY_G : CampaignCityFlakShot.LIGHT_G);
-            if (CampaignGepardGun.friendlyInLine(l, m, at, aim.shipId())) continue;
+            int[] c = WINDOW.computeIfAbsent(g.town(), k -> new int[CityFlakVerdict.N]);
+            if (CampaignGepardGun.friendlyInLine(l, m, at, aim.shipId())) { c[CityFlakVerdict.FRIENDLY]++; continue; }
             long source = -(900000L + g.town());
             boolean shot = heavy ? CampaignCityFlakShot.heavy(l, m, at, HEAVY_RANGE, source) : CampaignCityFlakShot.light(l, m, at, LIGHT_RANGE, source);
-            if (!shot) continue;
+            if (!shot) { c[CityFlakVerdict.FAILED]++; continue; }
+            c[CityFlakVerdict.SHOT]++;
             CampaignGepardGun.effects(l, m, at.subtract(m).normalize());
             FLYING.addLast(now + (heavy ? HEAVY_LIFE : LIGHT_LIFE));
             GUN.get(key(g.town(), g.id()))[1] = heavy ? HEAVY_GAP : LIGHT_GAP;
         }
     }
 
-    /** Once a second: which towns fire, and their guns. */
-    private static void refresh(ServerLevel l, long now) {
+    /** Once a second: which towns fire, and their guns; a town with a player near says why, at most every five minutes. */
+    private static void refresh(ServerLevel l, CampaignSavedData d, long now) {
         ACTIVE.clear();
         CampaignCityData cd = CampaignCityData.get(l);
         Map<Integer, List<CityGun>> byTown = new HashMap<>();
+        Map<Integer, Integer> listed = new HashMap<>();                       // guns that fire, built or not
         List<CityGun> all = new ArrayList<>();
-        for (CityGun g : CampaignCityGuns.all(l)) if (g.built()) { all.add(g); byTown.computeIfAbsent(g.town(), k -> new ArrayList<>()).add(g); }
+        for (CityGun g : CampaignCityGuns.all(l)) {
+            listed.merge(g.town(), 1, Integer::sum);
+            if (g.built()) { all.add(g); byTown.computeIfAbsent(g.town(), k -> new ArrayList<>()).add(g); }
+        }
         ALL = all;
-        for (Map.Entry<Integer, List<CityGun>> e : byTown.entrySet()) {
-            int slot = e.getKey();
-            if (slot < 0 || slot >= cd.state.length || CampaignCitySiege.taken(l, slot)) continue;
+        for (int slot = 0; slot < cd.state.length; slot++) {
+            if (cd.state[slot] != CampaignCityData.BUILDING && cd.state[slot] != CampaignCityData.BUILT || CampaignCityBuild.undoing(slot)) continue;
+            List<CityGun> guns = byTown.getOrDefault(slot, List.of());
+            boolean taken = CampaignCitySiege.taken(l, slot);
             boolean capital = CampaignCitySiege.capital(cd, slot);
-            boolean main = CampaignCitySiege.mainOf(l, CampaignCitySiege.zoneOf(slot)) == slot;
-            if (!capital && !main) continue;   // scenery towns' guns never fire
+            boolean main = CampaignCitySiege.mainOf(l, CampaignCitySiege.zoneOf(slot)) == slot;   // scenery towns' guns never fire
             boolean besieged = CampaignCitySiege.besieged(slot);
-            if (!capital && !besieged) {
-                Long p = PROVOKED.get(slot);
-                if (p == null || now - p > PROVOKED_FOR) continue;
-            }
-            if (!besieged) for (Map.Entry<Long, Long> s : SILENT_UNTIL.entrySet())   // a main town's silenced sites come back when its siege ends
-                if ((int) (s.getKey() >> 32) == slot && s.getValue() == Long.MAX_VALUE) s.setValue(now);
+            Long p = PROVOKED.get(slot);
+            boolean provoked = p != null && now - p <= PROVOKED_FOR;
+            if (!taken && (capital || main) && (capital || besieged || provoked) && !besieged)
+                for (Map.Entry<Long, Long> s : SILENT_UNTIL.entrySet())       // a main town's silenced sites come back when its siege ends
+                    if ((int) (s.getKey() >> 32) == slot && s.getValue() == Long.MAX_VALUE) s.setValue(now);
             Vec3 c = new Vec3(cd.x[slot] + .5, cd.ey[slot], cd.z[slot] + .5);
-            boolean someone = false;
-            for (ServerPlayer p : l.players()) if (CampaignFront.flat(CampaignIntel.playerPos(p), c) <= cd.radius[slot] + WAKE) someone = true;
-            if (someone) ACTIVE.put(slot, e.getValue());
+            int near = 0, onFoot = 0, exempt = 0;
+            for (ServerPlayer pl : l.players()) {
+                if (CampaignFront.flat(CampaignIntel.playerPos(pl), c) > cd.radius[slot] + WAKE) continue;
+                near++;
+                if (CampaignIntel.exempt(d, pl)) exempt++;
+                else if (CampaignIntel.playerShip(pl) == 0) onFoot++;
+            }
+            String why = CityFlakVerdict.why(cd.gunState[slot] != CampaignCityData.GUNS_UNKNOWN, listed.getOrDefault(slot, 0), guns.size(),
+                    taken, capital, main, besieged, provoked, near > 0);
+            if (why == null) ACTIVE.put(slot, guns);
+            if (near > 0 && CityFlakVerdict.due(now, LOGGED.getOrDefault(slot, Long.MIN_VALUE))) {
+                LOGGED.put(slot, now);
+                RadarAddonMod.LOGGER.info("Campaign {}", CityFlakVerdict.line(slot, listed.getOrDefault(slot, 0), guns.size(), why, WINDOW.remove(slot), near, onFoot, exempt));
+            }
         }
     }
 
@@ -146,10 +183,15 @@ public final class CampaignCityFlak {
         return new Vec3(g.x() + .5, g.y() + .5, g.z() + .5);
     }
 
-    /** A players' aircraft in range, in sight from the muzzle and above its ground; keeps the current one when still good. */
-    private static CiwsVsTargeting.Aim target(ServerLevel l, Vec3 m, long keep, double range) {
-        CiwsVsTargeting.Aim a = CampaignCiws.pickShip(l, m, keep, range);
-        if (a == null || !a.aircraft() || !aloft(l, a.pos()) || !inSight(l, m, a.pos())) return null;
+    /**
+     * A players' aircraft in range (the nearest: TAOV's class or a hull flying above the ground or sea), in sight from the muzzle and
+     * above its ground; keeps the current one when still good. Counts in c why there was none.
+     */
+    private static CiwsVsTargeting.Aim target(ServerLevel l, Vec3 m, long keep, double range, int[] c) {
+        CiwsVsTargeting.Aim a = CampaignCiws.pickAir(l, m, keep, range);
+        if (a == null) { c[CityFlakVerdict.NO_AIR]++; return null; }
+        if (!aloft(l, a.pos())) { c[CityFlakVerdict.LOW]++; return null; }
+        if (!inSight(l, m, a.pos())) { c[CityFlakVerdict.BLOCKED]++; return null; }
         return a;
     }
 
@@ -214,6 +256,7 @@ public final class CampaignCityFlak {
         GUN.keySet().removeIf(k -> (int) (k >> 32) == slot);
         PROVOKED.remove(slot);
         ACTIVE.remove(slot);
+        WINDOW.remove(slot);
     }
 
     @SubscribeEvent
@@ -225,6 +268,9 @@ public final class CampaignCityFlak {
         PROVOKED.clear();
         FLYING.clear();
         ACTIVE.clear();
+        WINDOW.clear();
+        LOGGED.clear();
+        LOGGED_OFF = Long.MIN_VALUE;
         ALL = new ArrayList<>();
     }
 }

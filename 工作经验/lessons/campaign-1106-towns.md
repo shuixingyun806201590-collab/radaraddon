@@ -19,3 +19,9 @@
 - 改城位数后，凡按 `ZONES` 迭代的都要查（`grep "< ZONES\|% ZONES"`）：路网按区对，城按城位。
 - 已建城镇在竹林上的平整不回改；新城的地形快照走新 floor。
 - undo 会把该区路网"施工"关掉并存档；`roads=1` 不会再打开它，要 `/campaign roads build <区> on`（该存档 4 区都是关的）。
+
+## 城市防空不开火（S4b，11-06 晚，整合转来）
+- 证据：首都炮位下午已是"防空20门"（GUNS_FOUND 已存档，FIND 早跑完，所以晚上没有 guns 行）；整晚没有一行说为什么不开火。
+- 根因（读码，实机未证：当时乘什么飞机、是否创造模式不知道，新日志行会说明）：`CampaignCityFlak.target` 用 `pickShip` 取最近的任意船，再要求 `a.aircraft()`（TAOV 黑板类型）→ 玩家自拼 VS 飞机永远不算；更近的非飞机船也会把飞机挡掉。创造/旁观玩家本就豁免（`engage_creative`）。
+- 修复：改 `CampaignCiws.pickAir`（TAOV 类或离地飞行船体，同 S8 肩扛防空）；`CityFlakVerdict` 每城有人在近处时 5 分钟最多一行 `town N flak: guns X built Y, firing=否（原因）`，带开火/没目标原因计数和近处玩家（步行、创造/旁观）。
+- 验证：`test_city_flak_verdict.py` 14 项 + 11/11 变异；`test_siege_glue.py` 全过。运行待验。
