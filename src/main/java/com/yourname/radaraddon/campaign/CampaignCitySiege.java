@@ -650,8 +650,8 @@ public final class CampaignCitySiege {
         if (o == null || inTown.isEmpty()) return;
         RadarAddonMod.LOGGER.info("[Siege] town {} director {}", slot, o);
         ArrayDeque<String> log = ORDERS.computeIfAbsent(slot, k -> new ArrayDeque<>());
-        long t = Math.round(city.clock);
-        log.addLast(String.format("%02d:%02d %s", t / 60, t % 60, o));
+        long elapsedSeconds = Math.round(city.clock);
+        log.addLast(String.format("%02d:%02d %s", elapsedSeconds / 60, elapsedSeconds % 60, o));
         while (log.size() > 8) log.pollFirst();
         ServerPlayer target = inTown.get((int) Math.floorMod(d.clock / 100, (long) inTown.size()));
         switch (o.kind) {
