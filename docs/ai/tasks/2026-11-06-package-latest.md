@@ -10,3 +10,15 @@
 - 产物build/release-candidates/0.1.5.4-b3a5c3e28/early-warning-0.1.5.4.jar，85,985,110 bytes；SHA256 093399F8F6BA1D0491D17C4CB440BCEC8E8C9D42A7999842E2C6395EEB982EA6。同目录manifest.json/SHA256SUMS.txt/deployment.json。
 - 原包B1F679B17D47F3C153683F8BC95C2B9148FFCACCA64834B1B5992AC2446A94B5已核验备份海猴radaraddon-backups/20261106-155421/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。核对旧包无并发变化及暂存hash后，2026-11-06 15:54:22+08:00原子替换海猴mods包；安装hash一致、mods仅一份本模组；当时无游戏进程，未杀/启动进程。
 - 配置/存档/训练/录像未动。主376/radionet4/track6/ext13等见manifest。专服未同步；所有端同jar重启，真实游戏玩法/渲染/性能/网络同步运行待验。回退全退后恢复上述B1F备份。
+
+
+## 同日第二轮：d16fda598 光矛供能/闪面/伤害与S4b（16:18）
+
+- 用户再次授权拉最新、打包并覆盖海猴；Owner/工作树/分支不变。clean树合入origin/integrate-20261014@d16fda598，生成源码4b42ceba988582e0ee43bd227f91c6ae3625a33d，无冲突、无本轮源码另改，版本0.1.5.4。保留此前全部交付，不动其他会话工作。
+- 增量：光矛撤掉CBC炮座FE能力改为自身运行态缓存并从邻块拉电，模型共面修正，按上游用户要求伤害×5；城市S4b防空开火接线。未称实机已验。
+- 完整reobfJar --offline/sealCores通过3m1s、32蓝图；D:/5-package-20261106-r2-build.log。108警告，无编译错误；版本/commit4b42ceba9885/dirty=false、全ZIP CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 本轮3项专项中test_siege_glue通过；test_light_lance为153过/1失败、test_light_lance_anim为169过/1失败，失败均为生成资源逐字节复现。51文件中47字节有差异，补充逐项规范化CRLF文本、精确PNG模式/尺寸/解码像素比较后内容差异0；D:/5-package-20261106-r2-lance-portability.log。原两组仍记FAIL，未重新生成/覆盖美术源文件；其余通过不能替代运行/完整美术审计。汇总r2-tests.json、r2-test_*.py.log。
+- 产物build/release-candidates/0.1.5.4-4b42ceba9/early-warning-0.1.5.4.jar，85,994,745 bytes；SHA256 ED5B0A6388D460B1F1416ACD0B8A2896F7A6BA3C5DC39247C01506B262EF2EEB；同目录manifest/SHA256SUMS/deployment.json。
+- 原包093399F8F6BA1D0491D17C4CB440BCEC8E8C9D42A7999842E2C6395EEB982EA6已核验备份海猴radaraddon-backups/20261106-161834/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。核对旧包未被并发改动及暂存hash后，2026-11-06 16:18:35+08:00原子替换；安装hash一致，mods仅一份本模组。
+- 最初检测游戏PID9720，按用户此前明确直接覆盖授权准备原子替换，不强杀进程；实际替换时再次检测已无游戏进程。配置/存档/训练/录像未动。
+- 主376/radionet4/track6/ext13不变；联机所有端同包重启，专服未同步。游戏玩法/光矛供能/闪面/防空实际行为运行待验；旧测试缺口未全量重审。回退全退后恢复上述093399备份。
