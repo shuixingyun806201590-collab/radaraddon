@@ -16,6 +16,9 @@ public interface SiegeInfantrySource {
     /** Adds each live soldier of the town to the tally (tally.enemy(sectors, x, y, z, ground)). */
     void count(Object level, int town, SiegeSectors sectors, SiegeTally tally);
 
+    /** Soldiers of the town within {@code range} blocks of a (non-exempt) player now: "in contact" for the director's idle rule. */
+    int contact(Object level, int town, double range);
+
     /** The siege of this town ended (taken, or the town gone): clear its soldiers. */
     void end(Object level, int town);
 }

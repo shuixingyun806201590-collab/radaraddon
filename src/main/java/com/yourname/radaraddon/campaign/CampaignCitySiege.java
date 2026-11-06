@@ -354,7 +354,7 @@ public final class CampaignCitySiege {
             }
             if ((u.kind == CampaignKind.T72 || u.group == group(slot)) && touches(u.pos, near)) contact++;
         }
-        if (infantry != null) infantry.count(l, slot, sec, tally);   // S8 soldiers count as enemies in their sectors
+        if (infantry != null) { infantry.count(l, slot, sec, tally); contact += infantry.contact(l, slot, CONTACT); }   // S8 soldiers count as enemies in their sectors and as contact
 
         LAST_P[slot] = tally.players;
         LAST_E[slot] = tally.enemies;
