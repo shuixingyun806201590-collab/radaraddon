@@ -274,7 +274,7 @@ public final class CampaignCitySiege {
         int players = Math.max(1, inTown);
         int soldiers = 0;
         if (infantry != null && infantry.available(l, slot)) {
-            for (int[] sq : city.garrisonSquads()) {
+            for (int[] sq : city.garrisonSquads(players)) {
                 SiegeZone t = sec.zones.get(sq[0]);
                 infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot, 0, sq[1], sq[0], t.x + .5, t.z + .5, d.clock));
                 soldiers += sq[1];
@@ -697,7 +697,7 @@ public final class CampaignCitySiege {
                                  List<ServerPlayer> inTown, int liveTanks, int contact) {
         SiegeDirectorInput in = new SiegeDirectorInput();
         city.fill(in);
-        if (in.frontTarget < 0) in.frontTarget = SiegeCity.busiest(LAST_P[slot]);   // nothing held yet: send them where the players are
+        in.playerTarget = SiegeCity.busiest(LAST_P[slot]);   // nothing held yet: tanks (not infantry) may go where the players are
         in.players = inTown.size();
         in.newDeaths = deaths;
         in.newDamage = damage;

@@ -31,4 +31,8 @@ public final class SiegeDirectorInput {
     public int liveInfantry;
     /** The sector a ground counterattack should go for (player-held, touching enemy ground, most recently taken), -1 none. */
     public int frontTarget = -1;
+    /** While the players hold nothing: the sector with the most players in it (-1 none). Tank counterattacks may go there;
+     *  infantry only ever counterattacks a held sector (SOLDIER-1 balance run 11-06: infantry sent at the players' sector sank the
+     *  weak lone player's town far below its bar). */
+    public int playerTarget = -1;
 }

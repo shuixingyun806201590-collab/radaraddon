@@ -102,7 +102,7 @@ public final class SiegeDirector {
     private SiegeOrder buy(SiegeDirectorInput in, boolean forced) {
         double money = forced ? COST[GUN_HELI] : budget;
         boolean late = clock >= (in.capital ? SOFT_CAPITAL : SOFT_TOWN);
-        boolean tanks = !late && in.liveTanks < TANK_CAP && money >= COST[TANKS] && in.frontTarget >= 0;
+        boolean tanks = !late && in.liveTanks < TANK_CAP && money >= COST[TANKS] && (in.frontTarget >= 0 || in.playerTarget >= 0);
         boolean foot = !late && in.infantry && in.liveInfantry + SQUAD_MIN <= INFANTRY_CAP && money >= COST[INFANTRY] * SQUAD_MIN && in.frontTarget >= 0;
         int kind;
         if ((tanks || foot) && rand() < 0.55) kind = tanks && (!foot || rand() < 0.6) ? TANKS : INFANTRY;
@@ -122,7 +122,7 @@ public final class SiegeDirector {
         int count = 1, target = -1;
         if (kind == TANKS) {
             count = Math.max(1, Math.min(Math.min(2, TANK_CAP - in.liveTanks), (int) (money / COST[TANKS])));
-            target = target(in);
+            target = in.frontTarget >= 0 ? target(in) : in.playerTarget;
         } else if (kind == INFANTRY) {
             count = Math.max(SQUAD_MIN, Math.min(Math.min(SQUAD_MAX, INFANTRY_CAP - in.liveInfantry), (int) (money / COST[INFANTRY])));
             target = target(in);

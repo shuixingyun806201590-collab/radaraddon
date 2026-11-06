@@ -163,11 +163,13 @@ public final class SiegeCity {
 
     /** Fills the town's part of the director's input and clears the taken / lost counts. */
     /**
-     * The town's defenders when its siege begins (user 11-06 test: "我没看到什么敌人"): squads of SQUAD_MIN soldiers, the square
-     * first, then the other sectors from the centre out, until INFANTRY_CAP; each {sector, soldiers}. Tanks for the garrison come
+     * The town's defenders when its siege begins (user 11-06 test: "我没看到什么敌人"): one squad of SQUAD_MIN soldiers per player
+     * in town (at least one), the square first, then the other sectors from the centre out, within INFANTRY_CAP; each {sector,
+     * soldiers}. A squad in every sector was too much for a lone player (SOLDIER-1 balance run 11-06). Tanks for the garrison come
      * from SiegeDirector.garrison and go to the square.
      */
-    public int[][] garrisonSquads() {
+    public int[][] garrisonSquads(int players) {
+        int squads = Math.max(1, players);
         Integer[] order = new Integer[sectors];
         for (int i = 0; i < sectors; i++) order[i] = i;
         java.util.Arrays.sort(order, (a, b) -> {
@@ -179,7 +181,7 @@ public final class SiegeCity {
         java.util.List<int[]> out = new java.util.ArrayList<>();
         int left = SiegeDirector.INFANTRY_CAP;
         for (int i : order) {
-            if (left < SiegeDirector.SQUAD_MIN) break;
+            if (left < SiegeDirector.SQUAD_MIN || out.size() >= squads) break;
             out.add(new int[]{i, SiegeDirector.SQUAD_MIN});
             left -= SiegeDirector.SQUAD_MIN;
         }

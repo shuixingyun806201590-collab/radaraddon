@@ -313,6 +313,13 @@ public final class SiegeChecks {
         SiegeDirector dv = new SiegeDirector(14);
         for (int t = 0; t < 3000; t++) { SiegeOrder o = dv.step(ji, 5); if (o != null && (o.kind == SiegeDirector.JET || o.kind == SiegeDirector.BOMBERS)) fixedInCars = true; }
         check(!fixedOnFoot && fixedInCars, "director: jets and bombers only when a player in town is in a vehicle");
+        // nothing held yet: tanks may go for the players' sector, infantry never (SOLDIER-1 balance run 11-06)
+        SiegeDirector dp = new SiegeDirector(15);
+        SiegeDirectorInput pi = new SiegeDirectorInput();
+        pi.players = 1; pi.sectors = 6; pi.held = 0; pi.frontTarget = -1; pi.playerTarget = 2; pi.infantry = true;
+        boolean tankAtPlayers = false, footAtPlayers = false;
+        for (int t = 0; t < 3000; t++) { SiegeOrder o = dp.step(pi, 5); if (o == null) continue; if (o.kind == SiegeDirector.TANKS && o.target == 2) tankAtPlayers = true; if (o.kind == SiegeDirector.INFANTRY) footAtPlayers = true; }
+        check(tankAtPlayers && !footAtPlayers, "director: with nothing held, tanks go for the players' sector, infantry does not");
         SiegeDirectorInput none = new SiegeDirectorInput();
         none.players = 0; none.sectors = 6;
         SiegeDirector d2 = new SiegeDirector(8);
@@ -395,10 +402,9 @@ public final class SiegeChecks {
         boolean last = fz.events.size() == 2 && fz.events.get(1)[0] == SiegeCity.EV_WIN && fz.events.get(1)[2] == 10000 && fz.won();
         check(oneTake && again && last, "city: force() takes a sector with its reward, ignores a held one, and the last one wins the town");
         // the garrison when a siege begins (user 11-06 test: no enemies were seen)
-        int[][] gs = SiegeCity.of(1, false, sec, 50, 10, 46).garrisonSquads();
-        int men = 0; boolean squareFirst = gs.length > 0 && gs[0][0] == 1;
-        for (int[] g : gs) men += g[1];
-        check(squareFirst && gs.length == 3 && men == 12 && men <= SiegeDirector.INFANTRY_CAP, "city: a siege begins with a squad of 4 in every sector, the square first (" + men + " soldiers)");
+        SiegeCity gc = SiegeCity.of(1, false, sec, 50, 10, 46);
+        int[][] g1 = gc.garrisonSquads(1), g3 = gc.garrisonSquads(3), g9 = gc.garrisonSquads(9);
+        check(g1.length == 1 && g1[0][0] == 1 && g1[0][1] == SiegeDirector.SQUAD_MIN && g3.length == 3 && g9.length == 3, "city: the garrison is one squad of 4 per player in town, the square first, at most one per sector");
         check(SiegeCity.busiest(new int[]{0, 2, 1}) == 1 && SiegeCity.busiest(new int[]{0, 0, 0}) == -1, "city: with nothing held, counterattacks go to the sector with the most players");
         // drift order: square last
         SiegeCity q = SiegeCity.of(1, false, sec, 50, 10, 44);
