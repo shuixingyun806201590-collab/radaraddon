@@ -56,3 +56,15 @@
 - 产物build/release-candidates/0.1.5.4-668eefd29/early-warning-0.1.5.4.jar，86,044,611 bytes；SHA256 BE21974CD1916CF5179C642B1D8599CF76C508BE3133A30C6CD2A08A17D55483。同目录manifest/SHA256SUMS/deployment.json。
 - 旧27105ED3B459CA916F2D0A354F041BE9FAE8E34B18685EC31543DCE57CA9EB53已核验备份海猴radaraddon-backups/20261106-200702/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。核对旧包无并发改动与暂存hash后2026-11-06 20:07:02+08:00File.Replace原子替换，安装hash一致、mods仅一份本模组。
 - 替换时游戏PID47300仍运行；这是用户本轮明确授权的直接替换。未结束/重启任何游戏进程，运行中的游戏不作为新包实测，新包需重启加载。配置/存档/训练/录像未动，协议与上轮不变；联机双方同包重启。回退完全退出后恢复上述27105备份。
+
+
+## 同日第六轮：最新整合1d5b4f48c、OBS-07与守军/集束/龙门吊（20:56）
+
+- 用户授权拉最新、打包并直接覆盖，不等游戏退出。clean树从6e33007e4快进到origin/integrate-20261014@1d5b4f48c80aec294752439dfbab26ebe48264a3，无冲突、无本轮另改生产源码，版本仍0.1.5.4；保留其他会话工作。
+- 增量含OBS-07管理员服务端战场录像start/stop/status、observer_v1协议4，守军规模/城市防空判定、集束自身载具处理及龙门吊美术v2；既有编译/启动修复保留，不重复实现。
+- reobfJar --offline含sealCores完整通过3m2s、32蓝图、109警告，无编译错误；D:/5-package-20261106-r6-build.log。包commit1d5b4f48c80a、dirty=false；全ZIP CRC、三内核封存/无原文Work、mods.toml/Manifest版本一致通过。
+- 七组专项全部PASS：test_cbu_anti_armor、test_cluster_sub_ops、test_city_flak_verdict、test_observer_network、test_replay_record、test_replay_record_glue、test_siege_glue。证据D:/5-package-20261106-r6-tests.json及r6-test_*.py.log；显式JDK_JAVA_OPTIONS UTF8避免Java子进程GBK解码问题。含实际内核IO/编解码及世界替身，不等于真实游戏验证。
+- 上轮寻路性能FAIL、三组TIMEOUT150及旧资源字节复现缺口保留，本轮未重新审计，不因七组通过宣称全部问题解决。新龙门吊未做完整游戏视觉审计；录像/玩法/性能/联机运行待验，专服未同步。
+- 产物build/release-candidates/0.1.5.4-1d5b4f48c/early-warning-0.1.5.4.jar，86,138,317 bytes；SHA256 0A3552CE18A47075A7D3E3CC817D9D81248D7A8A08E14293C47ED3D782589F23；同目录manifest.json/SHA256SUMS.txt/deployment.json。
+- 旧BE21974CD1916CF5179C642B1D8599CF76C508BE3133A30C6CD2A08A17D55483核验备份至海猴radaraddon-backups/20261106-205649/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。旧包并发变化与暂存hash检查后，2026-11-06 20:56:49+08:00 File.Replace原子替换，安装hash一致、mods仅一份本模组；实际替换时未检出游戏进程。
+- 按明确授权直接替换，未结束/启动游戏，配置/存档/训练/录像未动。主376等见manifest，observer升级4；所有联机端须同包重启，新包运行待验。回退完全退出后恢复上述BE21974C备份。
