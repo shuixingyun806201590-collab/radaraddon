@@ -43,7 +43,7 @@ STUBS = {
  public ChunkPos(int x,int z){this.x=x;this.z=z;} public ChunkPos(long p){this((int)p,(int)(p>>>32));}
  public long toLong(){return (long)x&0xFFFFFFFFL|((long)z&0xFFFFFFFFL)<<32;} public static long asLong(int x,int z){return new ChunkPos(x,z).toLong();}
  public boolean equals(Object o){return o instanceof ChunkPos c&&c.x==x&&c.z==z;} public int hashCode(){return x*31+z;} public String toString(){return "["+x+", "+z+"]";} }""",
-    "net/minecraft/world/level/Level.java": "package net.minecraft.world.level; public class Level {}",
+    "net/minecraft/world/level/Level.java": "package net.minecraft.world.level; public class Level { public static final Object OVERWORLD=new Object(); }",
     "net/minecraft/server/level/TicketType.java": """package net.minecraft.server.level; import java.util.Comparator;
 public class TicketType<T> { public final String name; public final long timeout; TicketType(String n,long t){name=n;timeout=t;}
  public static <T> TicketType<T> create(String n,Comparator<T> c,int t){return new TicketType<>(n,t);} }""",
@@ -63,7 +63,9 @@ public class ServerLevel extends Level { public long time; public final ServerCh
     "net/minecraftforge/fml/common/Mod.java": """package net.minecraftforge.fml.common; public @interface Mod { String value() default "";
  @interface EventBusSubscriber { String modid() default ""; Bus bus() default Bus.FORGE; enum Bus { FORGE, MOD } } }""",
     "com/yourname/radaraddon/RadarAddonMod.java": """package com.yourname.radaraddon; public class RadarAddonMod { public static final String MOD_ID="radaraddon";
- public static final Log LOGGER=new Log(); public static class Log { public final java.util.List<String> lines=new java.util.ArrayList<>(); public void info(String s){lines.add(s);System.out.println("LOG "+s);} } }""",
+ public static final Log LOGGER=new Log(); public static class Log { public final java.util.List<String> lines=new java.util.ArrayList<>(); public void info(String s){lines.add(s);System.out.println("LOG "+s);} public void warn(String s,Object... a){lines.add(s);System.out.println("WARN "+s);} } }""",
+    "net/minecraft/world/level/block/entity/BlockEntity.java": "package net.minecraft.world.level.block.entity; public class BlockEntity { public net.minecraft.world.level.Level getLevel(){return null;} }",
+    "com/yourname/radaraddon/ai/SrgInvoke.java": (SRC / "ai/SrgInvoke.java").read_text(encoding="utf-8"),
     "com/yourname/radaraddon/strike/BomberRaidOps.java": "package com.yourname.radaraddon.strike; public class BomberRaidOps { public static final String TEAM=\"radaraddon_raid\"; }",
     "com/yourname/radaraddon/strike/StrikeInterceptOps.java": "package com.yourname.radaraddon.strike; public class StrikeInterceptOps { public static final String TEAM=\"radaraddon_strike\"; }",
     "com/yourname/radaraddon/arena/ArenaSide.java": "package com.yourname.radaraddon.arena; public enum ArenaSide { NONE, BLUE, RED }",

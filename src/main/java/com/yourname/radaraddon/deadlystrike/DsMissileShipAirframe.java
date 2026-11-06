@@ -27,19 +27,7 @@ public final class DsMissileShipAirframe {
 	}
 
 	public static boolean named(String raw) {
-		if (raw == null || raw.isBlank()) {
-			return false;
-		}
-		String s = raw.toLowerCase(Locale.ROOT).trim();
-		int cut = Math.max(s.lastIndexOf('/'), s.lastIndexOf(':'));
-		if (cut >= 0 && cut < s.length() - 1) {
-			s = s.substring(cut + 1);
-		}
-		if (s.equals("xgetl") || s.equals("default-xgetl")) {
-			return true;
-		}
-		int dash = s.lastIndexOf('-');
-		return dash > 0 && s.substring(dash + 1).equals("xgetl");
+		return DsMissileShipIdentity.named(raw);
 	}
 
 	public static boolean around(ServerLevel sl, VsShipCache.CachedShip ship) {
@@ -57,29 +45,33 @@ public final class DsMissileShipAirframe {
 		boolean found = scan(sl, id);
 		HIT.put(id, found);
 		AT.put(id, now);
-		if (sl.getGameTime() % 80L == 0L) {
-		}
 		return found;
 	}
 
+	/**
+	 * MS-ID 11-06: current state only (DsMissileShipIdentity). The VS slug and DsPolicyStore's per-id names used to win here and
+	 * outlived the blueprint: after an xgetl died, the next TAOV AI built on that pooled id was flown as a missile ship (VLS attacks).
+	 */
 	private static boolean scan(ServerLevel sl, long shipId) {
-		if (named(DsPolicyStore.hostName(shipId)) || named(DsPolicyStore.hostSlug(shipId))) {
-			return true;
-		}
 		Object vs = VS2ReflectionHelper.getLoadedShipById(sl, shipId);
 		if (vs == null) {
 			vs = VS2ReflectionHelper.getShipById(sl, shipId);
 		}
-		if (named(VS2ReflectionHelper.getShipSlug(vs))) {
-			DsPolicyStore.rememberSchematic(shipId, "default", "xgetl");
-			return true;
+		var unit = com.yourname.radaraddon.campaign.CampaignRuntime.unit(sl.getServer().overworld(), shipId);
+		String campaign = unit == null ? null : unit.blueprint;
+		String info = com.yourname.radaraddon.ai.AiInfoName.of(vs);
+		String fromBe = DsMissileShipIdentity.needsYardScan(campaign, info) ? schematicName(sl, vs) : "";
+		boolean hit = DsMissileShipIdentity.decide(campaign, info, fromBe);
+		if (hit) {
+			DsPolicyStore.rememberSchematic(shipId, "default", "xgetl"); // what the hull is now (cleared again when TAOV pools it)
 		}
-		String fromBe = schematicName(sl, vs);
-		if (named(fromBe)) {
-			DsPolicyStore.rememberSchematic(shipId, "default", "xgetl");
-			return true;
-		}
-		return false;
+		return hit;
+	}
+
+	/** TAOV took the hull back (MissileShipReset): the next tenant of this id is judged afresh. */
+	public static void forget(long shipId) {
+		HIT.remove(shipId);
+		AT.remove(shipId);
 	}
 
 	private static String schematicName(ServerLevel sl, Object ship) {

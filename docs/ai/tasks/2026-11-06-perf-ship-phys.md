@@ -80,3 +80,24 @@ xgetl 不再每隔几分钟被 TAOV 以 OUT_OF_RANGE 收回再重刷；池子里
 - `ArenaAiTargeting:123`、`AiGasBlind:66`、`TurtleLaunchGuard` 也用裸 `getMethod("getLevel")`，同类问题，本卡未改（不同模块，留给 owner）。
 - purge 删除的是 TAOV 池槽：池空时 `ensurePoolSlot` 会 join 空白船，代价是一次小船创建。
 - `AcePilot.note` / `AiContraptions.ensure` 现在真正拿到 level 并执行，FV-80 王牌/舵面逻辑开始在生产包生效，需实机看一眼。
+
+## 10 第二轮（11-06，整合会话转来全线程 spark 1qpTvjkqvd 与用户新 bug）
+### 10.1 修正结论：物理线程在等主线程
+- spark：物理线程约 90% 在 park（runBlocking 等服务端 tick），Krunch 体素增删拷贝约 1.5%，ControlCraft/TAOV 施力 <2%。主线程 9 TPS：41% 在新区块升 FULL 的 `postProcessGeneration → FlowingFluid`（新海洋区块），getChunkBlocking 6.4%，DistanceManager 13%；已加载约 2.36 万区块、1 名玩家。**第 7 段的碰撞/轮子/copycat 降为次要**，原排序保留作参考。
+- 与第 2 段根因同一处：`AiPilotTickets.skip` 只有在 `AiFarKeep.holdsChunksFor(id)` 为真时才让 TAOV 的 `AiBoundFakePlayer` 不按视距加载区块；它要求 `OURS` 新鲜（CLAIM_TICKS 200）且持有跟随票。基线里 OURS 只由 `keepFromManager`（levelOf 为 null → 从不登记战役舰）和 `touch`（舰船无人调用）写入；`CampaignBodies.update` 只 `pulse`（只写 TICKETS）。所以 xgetl 的假玩家一直按视距加载、沿海面一路生成新区块。【源码可证；spark 吻合】
+- keepFromManager 返回 false 不是被吞的异常，是 `levelOf` 内部 catch 后返回 null（见第 2 段）。
+- **确认：修复后战役舰（含被 ShipPilot 接管的）`holdsChunksFor` 为真**：`CampaignRuntime` 每 20 tick `keepFromTaov → keepCampaign → noteOurs` 刷新 OURS（与谁驾驶无关），`update` 每 5 tick 无条件 `pulse` 维持 TICKETS（ShipPilot 在 `CampaignAiPilots.tick` 内，不影响 pulse）。静态壳不挂票，仍不满足——壳是静态传送体，按设计不需要区块。离线契约测试把真实 `holdsChunksFor` 方法体移植进 javac 探针，按 20 tick 心跳 / 5 tick pulse 时序逐 tick 验证，2 个变异。【未编译，运行待验：看 /radar_chunks 或 spark 中 AiBoundFakePlayer 的票是否消失】
+- `holdsChunksFor` 未改（test_perf3_pilot_tickets 逐字守着它）。`keepFromManager` 的 catch 现在每 60 s 至多一行 WARN（带异常）。
+- 测试维护：`test_ai_terrain_tickets` 把真实 AiFarKeep 编进桩，补了桩 `BlockEntity`、`Level.OVERWORLD`、`Log.warn` 与真实 `SrgInvoke`，断言未改；`CampaignRuntime` 的心跳改成单独一行，保住 test_campaign_shell 的逐字断言。
+- 主线程 `ShipDepthBook` 海床探测已由整合 9fd7c7d9 限 3 ms/tick，本卡不重复改。
+
+### 10.2 MS-ID：导弹舰死后下一个 AI 被当成导弹船
+- 根因【源码可证】：`DsMissileShipAirframe.scan` 依次信 `DsPolicyStore.hostName/hostSlug`（按船号记、可存档）、VS slug、船坞 schematic BE，命中还回写 `rememberSchematic(id,"default","xgetl")`；TAOV 池复用船号造别的蓝图（184 xgetl→swallow_t，214 战斗机→xgetl），slug 与按号记忆都描述的是前任。非战役回池分支不清 DsPolicyStore；`AiMissileShipMem`/学习租约 200 tick 后才清；Airframe HIT/AT 缓存 40 tick。
+- 修复：纯规则 `deadlystrike/DsMissileShipIdentity.decide(战役 u.blueprint, 当前 AI_INFO name, 船坞 schematic)`——前两者有其一就只看它，都没有才扫船坞 BE；不再看 slug 与 DsPolicyStore 旧名；命中仍记当前名供其他模块用。`ai/MissileShipReset.pooled`：`DsPolicyStore.forgetHost`、`DsMissileShipAirframe.forget`（HIT/AT）、`AiMissileShip.forget`（移除记忆并 `DsLearnPilot.retire`），由 `MixinAIPoolArenaKeep` 的 discard RETURN 钩子对**每个**真正回池的船号调用（被 HEAD 拦下的不会到这里），失败抛 IllegalStateException（与 GV-12 同例）。
+- 未改：`DsPolicyStore.rememberHost` 仍会从 slug 推名（只是不再用于导弹船判定）；DsRtbRefresh/DsNoxesSpar 对 hostName 的其他用途未动。
+- 验收（不许删改）：`test_perf_ship_phys.py` 中 msid/hold 各项与 4 个新变异；游戏内：xgetl 被击毁或回池后，下一个造在同船号上的非 xgetl AI 不发垂发导弹。
+
+### 10.3 第二轮结果
+- 编译：**未编译**；运行：**未验**；未部署。
+- `test_perf_ship_phys.py` 55 项 PASS（含 msid 7 项、真实 holdsChunksFor 探针、共 14 个变异全抓）。
+- 回归：perf3_pilot_tickets 13/0、campaign_shell 62/0、hull_claims、ship_ai 155/0、campaign_ace 42/0、ai_friendly_fire 10/0 通过；`test_ai_terrain_tickets` 21/1（唯一失败需历史提交 d80e5dcd，浅克隆缺失）；`test_taov_campaign_separation` 16/1 与基线相同（touch 写法早于本卡）；ds_learning/acm_r2_fire_gate 写死 Windows JDK 路径，未运行。

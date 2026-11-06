@@ -128,6 +128,14 @@ public final class AiMissileShip {
 		}
 	}
 
+	/** MS-ID 11-06: TAOV took this hull back into its pool; its missile-ship memory and learning lease go with it (MissileShipReset). */
+	public static void forget(long shipId) {
+		for (var e : new java.util.ArrayList<>(WORLDS.entrySet())) { // server thread (TAOV's discard), like tickLevel
+			AiMissileShipMem m = e.getValue().remove(shipId);
+			if (m != null) DsLearnPilot.retire(m.learnLease, e.getKey().getGameTime());
+		}
+	}
+
 	public static void clearAll() {
 		for (var world : WORLDS.keySet().toArray(ServerLevel[]::new)) clearWorld(world);
     }

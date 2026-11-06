@@ -33,6 +33,7 @@ public abstract class MixinAIPoolArenaKeep {
     @Unique private static Method radarHeli$retired;
     @Unique private static Method radarGa$retired;
     @Unique private static Method radarGround$pooled;
+    @Unique private static Method radarMissile$pooled;
 
     @Inject(method = "discard", at = @At("RETURN"), remap = false)
     private void radar$retireHeli(long id, CallbackInfo ci) {
@@ -54,6 +55,14 @@ public abstract class MixinAIPoolArenaKeep {
             radarGround$pooled.invoke(null, id);
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("radaraddon ground AI pool lifecycle bridge failed", failure);
+        }
+        // MS-ID 11-06: the same for the missile-ship state (user 11-06: after an xgetl died the next AI on its id fired VLS missiles)
+        try {
+            if (radarMissile$pooled == null) radarMissile$pooled = Class.forName(
+                    "com.yourname.radaraddon.ai.MissileShipReset", true, radarArena$cl()).getMethod("pooled", long.class);
+            radarMissile$pooled.invoke(null, id);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("radaraddon missile ship pool lifecycle bridge failed", failure);
         }
     }
 

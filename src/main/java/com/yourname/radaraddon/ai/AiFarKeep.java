@@ -158,14 +158,25 @@ public final class AiFarKeep {
 			}
 			return true;
 		} catch (Throwable failure) {
+			long id = 0L;
 			try {
 				Object idObj = be.getClass().getMethod("getShipOrGroundID").invoke(be);
-				if (idObj instanceof Number n) note(n.longValue(), "error:" + failure.getClass().getSimpleName());
+				if (idObj instanceof Number n) id = n.longValue();
 			} catch (Throwable ignored) {
+				// the id is only for the note
+			}
+			note(id, "error:" + failure.getClass().getSimpleName());
+			// Not swallowed silently (PERF-PHYS): a failure here leaves the hull on TAOV's 550 expire range and its fake player loading chunks.
+			long nowMs = System.currentTimeMillis();
+			if (nowMs - lastWarnMs > 60_000L) {
+				lastWarnMs = nowMs;
+				RadarAddonMod.LOGGER.warn("AiFarKeep.keepFromManager failed for ship {} (kept on TAOV's own range this time)", id, failure);
 			}
 			return false;
 		}
 	}
+
+	private static volatile long lastWarnMs;
 
 	/** Drop this ship's follow ticket (campaign shell: no world chunks needed). */
 	public static void release(ServerLevel sl, long shipId) {
