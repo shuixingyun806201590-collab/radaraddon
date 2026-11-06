@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.yourname.radaraddon.campaign.soldier.SiegeSoldier;
 import com.yourname.radaraddon.campaign.soldier.SoldierKind;
+import com.yourname.radaraddon.campaign.soldier.SoldierLod;
 import com.yourname.radaraddon.campaign.soldier.SoldierPose;
 import com.yourname.radaraddon.fleet.client.SamModels;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -46,29 +47,32 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
         return SamModels.texture(SoldierKind.model(soldier.kind(), SoldierPose.HOLD));
     }
 
+    /** Not drawn past SoldierLod.MAX (vanilla's own cut for a body this size is about 67 blocks). */
+    @Override
+    public boolean shouldRender(SiegeSoldier soldier, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
+        return SoldierLod.drawn(soldier.distanceToSqr(x, y, z)) && super.shouldRender(soldier, frustum, x, y, z);
+    }
+
     @Override
     public void render(SiegeSoldier soldier, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         int kind = soldier.kind();
-        // start parsing every pose of this kind off the render thread; draw as soon as the clip for this frame is in (a pose still
-        // parsing falls back to hold, so one slow or broken file never hides the soldier)
-        for (int p = SoldierPose.HOLD; p <= SoldierPose.RELOAD; p++) SamModels.ready(SoldierKind.model(kind, p));
         float since = soldier.tickCount - soldier.clientChanged() + partial;
         float[] f = SoldierPose.frame(soldier.clientPose(), soldier.clientBefore(), since, soldier.tickCount + partial,
                 soldier.walkAnimation.position(partial));
-        String id = SoldierKind.model(kind, (int) f[0]);
-        if (!SamModels.ready(id)) { id = SoldierKind.model(kind, SoldierPose.HOLD); f[1] = SoldierPose.mod(soldier.tickCount + partial, SoldierPose.HOLD_LOOP); }
-        if (SamModels.ready(id)) {
-            pose.pushPose();
-            float body = Mth.rotLerp(partial, soldier.yBodyRotO, soldier.yBodyRot);
-            pose.mulPose(Axis.YP.rotationDegrees(180f - body));
-            if (soldier.deathTime > 0) {
-                float d = Mth.sqrt((soldier.deathTime + partial - 1f) / 20f * 1.6f);
-                pose.mulPose(Axis.ZP.rotationDegrees(Math.min(1f, d) * 90f));
-            }
-            SamModels.raw(id, -1, new float[]{f[1]}, pose, buffers, light,
-                    LivingEntityRenderer.getOverlayCoords(soldier, 0f));
-            pose.popPose();
+        int level = SoldierLod.level(entityRenderDispatcher.distanceToSqr(soldier));
+        pose.pushPose();
+        float body = Mth.rotLerp(partial, soldier.yBodyRotO, soldier.yBodyRot);
+        pose.mulPose(Axis.YP.rotationDegrees(180f - body));
+        if (soldier.deathTime > 0) {
+            float d = Mth.sqrt((soldier.deathTime + partial - 1f) / 20f * 1.6f);
+            pose.mulPose(Axis.ZP.rotationDegrees(Math.min(1f, d) * 90f));
         }
+        int overlay = LivingEntityRenderer.getOverlayCoords(soldier, 0f);
+        // the soldier-only SamModels path (one binary search per track, LOD); a pose still parsing shows hold meanwhile
+        if (!SamModels.rawSoldier(SoldierKind.model(kind, (int) f[0]), f[1], level, SoldierLod.EDGE, pose, buffers, light, overlay))
+            SamModels.rawSoldier(SoldierKind.model(kind, SoldierPose.HOLD), SoldierPose.mod(soldier.tickCount + partial, SoldierPose.HOLD_LOOP),
+                    level, SoldierLod.EDGE, pose, buffers, light, overlay);
+        pose.popPose();
         super.render(soldier, yaw, partial, pose, buffers, light);
     }
 }

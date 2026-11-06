@@ -58,4 +58,47 @@ public final class SamNode {
   for(SamNode child:children)child.draw(p,out,light,overlay,mask,ages,icon);
   p.popPose();
  }
+ /** Soldier LOD lists (PL-016 S8): level i keeps quads whose longest edge is at least edges[i]; built once per model load. */
+ private List<float[]>[] soldierQuads;
+ @SuppressWarnings("unchecked")
+ void soldierLod(float[] edges){
+  soldierQuads=new List[edges.length];
+  for(int l=0;l<edges.length;l++){
+   if(edges[l]<=0){soldierQuads[l]=quads;continue;}
+   List<float[]> keep=new ArrayList<>();float m2=edges[l]*edges[l];
+   for(float[] q:quads){float e=0;for(int a=0;a<4;a++){int b=(a+1)%4;float dx=q[a*8]-q[b*8],dy=q[a*8+1]-q[b*8+1],dz=q[a*8+2]-q[b*8+2];e=Math.max(e,dx*dx+dy*dy+dz*dz);}if(e>=m2)keep.add(q);}
+   soldierQuads[l]=keep;
+  }
+  for(SamNode child:children)child.soldierLod(edges);
+ }
+ /**
+  * Soldier draw (PL-016 S8 render cost; the fleet draw() above is unchanged): the launch clip at t seconds, each track sampled
+  * once with a binary search, no matrix work for a node with no rotation and no animation, and the LOD level's quads. Same pose
+  * as draw() with mask -1 and ages {t*20} for soldier models (no missile / seal nodes). s: scratch float[3].
+  */
+ void drawSoldier(PoseStack p,VertexConsumer out,int light,int overlay,float t,int level,float[] s){
+  boolean anim=!launch[0].empty()||!launch[1].empty()||!launch[2].empty();
+  boolean still=!anim&&rotation[0]==0&&rotation[1]==0&&rotation[2]==0;
+  if(!still){
+   float px=0,py=0,pz=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1;
+   if(anim){
+    launch[0].sample3(t,0,s);px=s[0];py=s[1];pz=s[2];
+    launch[1].sample3(t,0,s);rx=s[0];ry=s[1];rz=s[2];
+    launch[2].sample3(t,1,s);sx=s[0];sy=s[1];sz=s[2];
+    if(Math.min(sx,Math.min(sy,sz))<.001)return;
+   }
+   p.pushPose();p.translate(pivot[0]+px,pivot[1]+py,pivot[2]+pz);
+   float az=rotation[2]+rz,ay=rotation[1]+ry,ax=rotation[0]+rx;
+   if(az!=0)p.mulPose(Axis.ZP.rotationDegrees(az));
+   if(ay!=0)p.mulPose(Axis.YP.rotationDegrees(ay));
+   if(ax!=0)p.mulPose(Axis.XP.rotationDegrees(ax));
+   if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
+   p.translate(-pivot[0],-pivot[1],-pivot[2]);
+  }
+  var pose=p.last();
+  List<float[]> list=soldierQuads!=null&&level>=0&&level<soldierQuads.length?soldierQuads[level]:quads;
+  for(float[] q:list)for(int i=0;i<32;i+=8)out.vertex(pose.pose(),q[i],q[i+1],q[i+2]).color(1f,1f,1f,1f).uv(q[i+3],q[i+4]).overlayCoords(overlay).uv2(light).normal(pose.normal(),q[i+5],q[i+6],q[i+7]).endVertex();
+  for(SamNode child:children)child.drawSoldier(p,out,light,overlay,t,level,s);
+  if(!still)p.popPose();
+ }
 }

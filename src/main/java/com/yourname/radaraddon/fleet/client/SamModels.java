@@ -26,7 +26,23 @@ public final class SamModels {
  static boolean far(PoseStack p,double dist){return p.last().pose().transformPosition(new org.joml.Vector3f()).lengthSquared()>dist*dist;}
  /** Draw with the icon mesh while set (render thread only); FleetLauncherRenderer / FleetMissileRenderer set it by distance. */
  static void lod(boolean on){icon=on;}
- public static void reset(){MODELS.clear();LOADING.clear();}
+ public static void reset(){MODELS.clear();LOADING.clear();SOLDIER_LOD.clear();}
+ /** Soldier models whose LOD lists are built (render thread). */
+ private static final java.util.Set<String> SOLDIER_LOD=new java.util.HashSet<>();
+ /**
+  * PL-016 S8 soldiers only (the fleet raw() path is unchanged): draws a parsed model at clip tick `tick` with LOD level `level`
+  * (quads whose longest edge is under edges[level] dropped; edges fixed per caller, level 0 = every quad). False when the model
+  * is still parsing (its parse is started).
+  */
+ public static boolean rawSoldier(String id,float tick,int level,float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay){
+  List<SamNode> model=MODELS.get(id);
+  if(model==null){ready(id);return false;}
+  if(SOLDIER_LOD.add(id))for(SamNode n:model)n.soldierLod(edges);
+  var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
+  float t=Math.max(0,tick)/20;float[] s=new float[3];
+  for(SamNode n:model)n.drawSoldier(p,out,light,overlay,t,level,s);
+  return true;
+ }
  public static ResourceLocation texture(String id){return new ResourceLocation("radaraddon","textures/sam/"+id+".png");}
  private static List<SamNode> load(String id){
   var location=new ResourceLocation("radaraddon","sam_models/"+id+".json");
