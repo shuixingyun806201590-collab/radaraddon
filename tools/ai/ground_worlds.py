@@ -25,7 +25,7 @@ WHEEL = ["TrackCrush", "TrackCrushBlock", "TrackCrushCandidate", "TrackCrushVerd
 
 def sources():
     files = sorted((SRC / "campaign/road").glob("*.java")) + sorted((REPO / "tools/ai/road-tests").glob("*.java"))
-    files += sorted((SRC / "campaign/city").glob("*.java")) + sorted((REPO / "tools/ai/city-tests").glob("*.java"))
+    files += sorted((SRC / "campaign/city").glob("*.java")) + sorted((SRC / "campaign/rail").glob("*.java")) + sorted((REPO / "tools/ai/city-tests").glob("*.java"))
     files += sorted(WORLD.glob("*.java")) + [SRC / "ai/ground/nav/GroundColumnFloor.java", SRC / "ai/ground/nav/GroundCell.java"]
     files += [SRC / "vehicle/wheel" / f"{n}.java" for n in WHEEL]
     return files
