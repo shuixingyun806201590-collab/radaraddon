@@ -56,6 +56,15 @@ public final class SiegeInfantry {
     private static final Map<Integer, Set<SiegeSoldier>> BY_TOWN = new HashMap<>();
     /** Each besieged town's sectors as the siege last passed them to count() (the spawner needs them). */
     private static final Map<Integer, SiegeSectors> SECTORS = new HashMap<>();
+    /**
+     * User 11-06 ("还是看不到啊", status: every sector 敌方 0): a squad that found no place (no player within REACH of its sector - a
+     * capital is ~500 m across, the players stand in one sector while the garrison is ordered into all of them) was dropped for good,
+     * so the outer sectors never had defenders. Such squads wait here, per town, and are tried again every RETRY ticks until a
+     * player comes near; gone when the town's siege ends. Not saved (like the soldiers).
+     */
+    private static final Map<Integer, java.util.ArrayDeque<CampaignSiegeInfantryOrder>> WAITING = new HashMap<>();
+    static final int WAITING_MAX = 8;
+    static final int RETRY = 5 * 20;
     private static volatile List<double[]> tanks = List.of();
     private static boolean enabled;
     private static final Random RNG = new Random();
@@ -155,14 +164,39 @@ public final class SiegeInfantry {
                 if (d.clock - o.at < WAIT_SECTORS) CampaignCitySiege.infantryOrders.addLast(o); else dropped.add(o);
                 continue;
             }
-            spawnSquad(l, o, sec);
+            if (!spawnSquad(l, o, sec, false)) park(o);
             spawned++;
         }
+        if (l.getGameTime() % RETRY == 3) retryWaiting(l, spawned);
         for (CampaignSiegeInfantryOrder o : dropped)
             RadarAddonMod.LOGGER.info("[Siege] town {} infantry order x{} -> sector {} not spawned (stale / town not besieged)", o.town, o.count, o.sector);
     }
 
-    private static void spawnSquad(ServerLevel l, CampaignSiegeInfantryOrder o, SiegeSectors sec) {
+    /** Keeps a squad that found no place for a later try (at most WAITING_MAX a town; the oldest goes first when full). */
+    private static void park(CampaignSiegeInfantryOrder o) {
+        java.util.ArrayDeque<CampaignSiegeInfantryOrder> q = WAITING.computeIfAbsent(o.town, t -> new java.util.ArrayDeque<>());
+        if (q.size() >= WAITING_MAX) q.pollFirst();
+        q.addLast(o);
+        RadarAddonMod.LOGGER.info("[Siege] town {} infantry x{} -> sector {} waits for a player within {} m ({} waiting)", o.town, o.count, o.sector, (int) REACH, q.size());
+    }
+
+    /** The waiting squads, under the same per-second cap as new orders; a town no longer besieged forgets its own. */
+    private static void retryWaiting(ServerLevel l, int spawned) {
+        for (Integer town : new ArrayList<>(WAITING.keySet())) {
+            java.util.ArrayDeque<CampaignSiegeInfantryOrder> q = WAITING.get(town);
+            SiegeSectors sec = SECTORS.get(town);
+            if (q == null || q.isEmpty() || !CampaignCitySiege.besieged(town)) { WAITING.remove(town); continue; }
+            if (sec == null) continue;
+            for (int n = q.size(); n > 0 && spawned < SoldierRoster.PER_SECOND; n--) {
+                CampaignSiegeInfantryOrder o = q.pollFirst();
+                if (!spawnSquad(l, o, sec, true)) q.addLast(o);
+                spawned++;
+            }
+        }
+    }
+
+    /** True when the squad is done (spawned, or the town is full); false when it found no place (the caller keeps it). */
+    private static boolean spawnSquad(ServerLevel l, CampaignSiegeInfantryOrder o, SiegeSectors sec, boolean retry) {
         List<ServerPlayer> near = new ArrayList<>();
         boolean flying = false;
         CampaignSavedData d = CampaignSavedData.get(l);
@@ -181,15 +215,19 @@ public final class SiegeInfantry {
         if (at != null) for (int i = 0; i < kinds.length; i++) if (spawn(l, o, kinds[i], squad, i, kinds.length, at)) made++;
         if (kinds.length == 0) {
             RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: none spawned -> sector {} (town full: {} alive)", o.town, squad, o.sector, alive(o.town));
+            return true;
         } else if (at == null) {
+            if (retry) return false;   // still no place: quiet, it keeps waiting
             StringBuilder s = new StringBuilder();
             for (int i = 0; i < WHY.length; i++) if (why[i] > 0) s.append(s.length() == 0 ? "" : ", ").append(WHY[i]).append(' ').append(why[i]);
             RadarAddonMod.LOGGER.warn("[Siege] town {} infantry squad {}: no spawn place for {} -> sector {} ({} players near; tries turned down: {})",
                     o.town, squad, java.util.Arrays.toString(kinds), o.sector, near.size(), s);
         } else {
-            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {} ({} alive in town)", o.town, squad, made,
-                    kinds.length, java.util.Arrays.toString(kinds), o.sector, at.toShortString(), alive(o.town));
+            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {} ({} alive in town){}", o.town, squad, made,
+                    kinds.length, java.util.Arrays.toString(kinds), o.sector, at.toShortString(), alive(o.town), retry ? " (had waited)" : "");
+            return true;
         }
+        return false;
     }
 
     private static boolean spawn(ServerLevel l, CampaignSiegeInfantryOrder o, int kind, int squad, int i, int n, BlockPos at) {
@@ -289,6 +327,7 @@ public final class SiegeInfantry {
     public static void clear(int town) {
         Set<SiegeSoldier> set = BY_TOWN.remove(town);
         SECTORS.remove(town);
+        WAITING.remove(town);
         if (set == null || set.isEmpty()) return;
         int n = 0;
         for (SiegeSoldier s : new ArrayList<>(set)) if (!s.isRemoved()) { s.discard(); n++; }
@@ -299,6 +338,7 @@ public final class SiegeInfantry {
     public static void clearAll() {
         for (Integer town : new ArrayList<>(BY_TOWN.keySet())) clear(town);
         SECTORS.clear();
+        WAITING.clear();
     }
 
     /** Overworld unload: forget everything (the soldiers are not saved). */
@@ -307,6 +347,7 @@ public final class SiegeInfantry {
         if (!(e.getLevel() instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD) return;
         BY_TOWN.clear();
         SECTORS.clear();
+        WAITING.clear();
         tanks = List.of();
         enabled = false;
         SoldierPathBudget.clear();
