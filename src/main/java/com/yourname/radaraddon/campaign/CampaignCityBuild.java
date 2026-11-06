@@ -78,7 +78,7 @@ final class CampaignCityBuild {
         if (UNDO[zone]) {
             CampaignRoadJournal j = journal(l, zone);
             int n = j.undo(l, budget);
-            if (j.size() == 0) { UNDO[zone] = false; cd.state[zone] = CampaignCityData.UNDONE; cd.setDirty(); RadarAddonMod.LOGGER.info("Campaign city of zone {} removed", zone); }
+            if (j.size() == 0) { UNDO[zone] = false; cd.state[zone] = CampaignCityData.UNDONE; cd.clearGuns(zone); cd.setDirty(); RadarAddonMod.LOGGER.info("Campaign city of zone {} removed", zone); }
             return n;
         }
         int st = cd.state[zone];
@@ -207,6 +207,7 @@ final class CampaignCityBuild {
                 }
                 cd.heights[zone] = w.heights;
                 cd.fixtures(zone, w.fixtures);                       // locked from the first block on (CITY-4 economy review M1)
+                cd.guns(zone, CampaignCityData.GUNS_PLANNED, w.plan.guns, null);   // PL-016 S4a: its guns' muzzles for the campaign's shells
                 cd.planner[zone] = CityPlanner.VERSION;              // the version it is built with (a restart re-plans with it only)
                 cd.doneChunks[zone].clear();
                 cd.state[zone] = CampaignCityData.BUILDING;
@@ -240,6 +241,12 @@ final class CampaignCityBuild {
     }
 
     /** RAIL-2: a town's plan while it is in memory (being built, or re-planned after a restart), else null. */
+    /** PL-016 S4a: the town's journal if it is in memory already (else null: read from its file off the server thread). */
+    static CampaignRoadJournal journalIfLoaded(int slot) {
+        CampaignRoadJournal j = JOURNALS[slot];
+        return j != null && j.loaded ? j : null;
+    }
+
     static CityPlan planOf(int slot) {
         CampaignCityWork w = WORK[slot];
         return w == null || w.phase < 5 ? null : w.plan;
@@ -311,6 +318,7 @@ final class CampaignCityBuild {
                 if (!w.future.isDone()) return 0;
                 try { w.unpack(w.future.get()); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} re-plan failed: {}", zone, ex.toString()); return 0; }
                 cd.fixtures(zone, w.fixtures);                       // a city begun before the fixtures key existed gets them now
+                cd.guns(zone, CampaignCityData.GUNS_PLANNED, w.plan.guns, null);
                 w.phase = 5;
             } else {
                 if (!cd.replanAllowed(zone)) {                    // begun by another planner version: do not go on building a different plan
@@ -522,6 +530,7 @@ final class CampaignCityBuild {
                 sb.append(" 第").append(Math.min(w.band + 1, bands(cd.x[z] - size / 2, size))).append('/').append(bands(cd.x[z] - size / 2, size)).append("片");
             }
             if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
+            sb.append(CampaignCityGuns.words(cd, z));                // PL-016 S4a: its air defence
             if (UNDO[z]) sb.append(" 拆除中");
             if (!cd.replanAllowed(z)) sb.append(" 规划器版本不符（建城 v").append(cd.planner[z]).append("，当前 v").append(CityPlanner.VERSION).append("）：暂停续建，可 undo");
             sb.append('\n');
@@ -538,6 +547,8 @@ final class CampaignCityBuild {
         if (zone < 0 || zone >= SLOTS || !cd.sited(zone)) return "城 " + zone + " 没有城镇（/campaign cities status 看编号）";
         UNDO[zone] = true;
         cd.fixtures[zone].clear();                                  // undo frees them (the undo itself puts the ground back)
+        cd.clearGuns(zone);                                         // PL-016 S4a: its guns fall silent
+        CampaignCityGuns.dropped(zone);
         cd.setDirty();
         if (WORK[zone] != null) reset(l, zone, WORK[zone]);
         return "城 " + zone + " 拆除中：恢复 " + journal(l, zone).size() + " 格（玩家后来改过的不动）";

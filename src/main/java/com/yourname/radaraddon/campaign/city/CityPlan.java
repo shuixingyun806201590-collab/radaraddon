@@ -77,8 +77,13 @@ public final class CityPlan {
     public int squareRadius, squareX, squareZ, squareLevel, avenues;
     public String landmark = "";
     public final java.util.Set<Long> monument = new java.util.HashSet<>();
-    /** CITY-25: the capital's anti-aircraft positions {kind (CityFlak: 0 heavy, 1 light), x, z, level, the top of the gun}. */
+    /** CITY-25: the anti-aircraft positions {kind (CityFlak: 0 heavy, 1 light), x, z, level, the top of the gun} (PL-016 S4a: every town). */
     public final List<int[]> flak = new ArrayList<>();
+    /**
+     * PL-016 S4a: the guns' muzzles {x, y, z, kind (0 a heavy gun, 1 an autocannon), site (its position's index in {@link #flak})}: the
+     * air block over each barrel's top, where the campaign's shells are made (the guns are never assembled). A gun's id is its index.
+     */
+    public final List<int[]> guns = new ArrayList<>();
     /** CITY-26: the ground the town was planned on (graded first; null: as it lies), for the checks. */
     public CityGrading.Surface graded;
     /** CITY-26: the shore columns walled with a parapet (CityShores), for the checks. */

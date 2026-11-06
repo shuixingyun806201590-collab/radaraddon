@@ -37,6 +37,16 @@ public final class CampaignCityData extends SavedData {
     final int[] planner = new int[SLOTS];
     /** RD-5 (key {@code rejected<zone>}, added; an older file reads none): sites whose plan came out empty, x,z pairs; siting avoids them. */
     final int[][] rejected = new int[ZONES][0];
+    /**
+     * PL-016 S4a (keys {@code guns}, {@code gunState}, {@code gunSites}, added; an older file reads none): the town's air-defence guns,
+     * {@link #GUN_INTS} a gun - muzzle x, y, z, kind (0 a heavy gun, 1 an autocannon), id, site, on (1 fires, 0 an ornament) - and how
+     * they are known: {@link #GUNS_UNKNOWN} not yet (a town built before S4a), {@link #GUNS_PLANNED} from its plan (built as its
+     * chunks are), {@link #GUNS_FOUND} found in what its builder wrote, {@link #GUNS_RETRO} put round it afterwards and being built
+     * (their sites in gunSites, 6 a site: kind, x, z, level, toward x ×1000, toward z ×1000), {@link #GUNS_RETRO_BUILT} built.
+     */
+    final int[][] guns = new int[SLOTS][0], gunSites = new int[SLOTS][0];
+    final int[] gunState = new int[SLOTS];
+    static final int GUN_INTS = 7, GUNS_UNKNOWN = 0, GUNS_PLANNED = 1, GUNS_FOUND = 2, GUNS_RETRO = 3, GUNS_RETRO_BUILT = 4;
 
     public CampaignCityData() {
         for (int i = 0; i < SLOTS; i++) { doneChunks[i] = new java.util.HashSet<>(); fixtures[i] = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); planner[i] = CityPlanner.VERSION; }
@@ -67,6 +77,8 @@ public final class CampaignCityData extends SavedData {
             for (long d : doneChunks[i]) done[k++] = d;
             c.putLongArray("done", done);
             if (!fixtures[i].isEmpty()) c.putLongArray("fixtures", fixtures[i].toLongArray());
+            if (gunState[i] != GUNS_UNKNOWN) { c.putInt("gunState", gunState[i]); c.putIntArray("guns", guns[i]); }
+            if (gunSites[i].length > 0) c.putIntArray("gunSites", gunSites[i]);
             t.put("zone" + i, c);
         }
         return t;
@@ -93,6 +105,8 @@ public final class CampaignCityData extends SavedData {
             }
             for (long done : c.getLongArray("done")) d.doneChunks[i].add(done);
             for (long f : c.getLongArray("fixtures")) d.fixtures[i].add(f);
+            int[] g = c.getIntArray("guns"), gs = c.getIntArray("gunSites");
+            if (g.length % GUN_INTS == 0 && gs.length % 6 == 0) { d.gunState[i] = c.getInt("gunState"); d.guns[i] = g; d.gunSites[i] = gs; }
             if (d.state[i] == BUILDING && d.heights[i] == null) d.state[i] = SITED;   // a building city without its snapshot plans again
         }
         return d;
@@ -120,6 +134,7 @@ public final class CampaignCityData extends SavedData {
         heights[slot] = null;
         doneChunks[slot].clear();
         fixtures[slot].clear();
+        clearGuns(slot);
         ex[slot] = ey[slot] = ez[slot] = 0;
         own[slot] = false;
         planner[slot] = CityPlanner.VERSION;
@@ -151,6 +166,32 @@ public final class CampaignCityData extends SavedData {
             if (state[s] == NONE) { if (free < 0) free = s; } else if (state[s] != UNDONE) used++;
         }
         return used >= perZone ? -1 : free;
+    }
+
+    /** PL-016 S4a: the town's guns forgotten (its site given up, the town undone). */
+    void clearGuns(int slot) {
+        if (gunState[slot] == GUNS_UNKNOWN && guns[slot].length == 0 && gunSites[slot].length == 0) return;
+        gunState[slot] = GUNS_UNKNOWN;
+        guns[slot] = new int[0];
+        gunSites[slot] = new int[0];
+        setDirty();
+    }
+
+    /**
+     * PL-016 S4a: the town's guns {x, y, z, kind, site} each (a gun's id its index), on[i] whether it fires, and how they are known;
+     * the same again (a restart re-planning the same plan) leaves the data clean.
+     */
+    void guns(int slot, int how, java.util.List<int[]> list, boolean[] on) {
+        int[] flat = new int[list.size() * GUN_INTS];
+        for (int i = 0; i < list.size(); i++) {
+            int[] g = list.get(i);
+            int b = i * GUN_INTS;
+            flat[b] = g[0]; flat[b + 1] = g[1]; flat[b + 2] = g[2]; flat[b + 3] = g[3]; flat[b + 4] = i; flat[b + 5] = g[4]; flat[b + 6] = on == null || on[i] ? 1 : 0;
+        }
+        if (gunState[slot] == how && java.util.Arrays.equals(guns[slot], flat)) return;
+        gunState[slot] = how;
+        guns[slot] = flat;
+        setDirty();
     }
 
     /** Records a plan's fixtures for a zone (the same plan again after a restart: no change, nothing dirty). */

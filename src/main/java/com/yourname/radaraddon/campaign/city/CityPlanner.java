@@ -297,7 +297,7 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 37;  // CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)
+    public static final int VERSION = 38;  // PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))
 
     private void run(double entry) {
         ponds();
@@ -357,10 +357,11 @@ public final class CityPlanner {
         station();                                               // CITY-17: before the landmarks and houses take the frontage
         freight();                                               // CITY-28: the great port's freight line off the station's track
         airport();                                               // CITY-21
-        flak(hw);                                                // CITY-25: the capital's anti-aircraft positions, before the lots
+        if (p.capital) flak(hw);                                 // CITY-25: the capital's anti-aircraft positions, before the lots
         placeSpecial(1, hw);                                     // CITY-9: a tower mill and a water tower, before the houses take the frontage
         placeSpecial(2, hw);
         if (!p.mut(CityParams.MUT_NO_IDENTITY)) identityWorks(hw);   // CITY-11: what this kind of town has and shows from afar
+        if (!p.capital) flak(hw);                                // PL-016 S4a: a town's, after its mills, tower, lighthouse and fort, before the lots
         if (riverTown && !p.mut(CityParams.MUT_NO_LANDMARKS)) {
             // CITY-8 river towns: the landmarks first (compass lots, where a straight enough stretch has room), before the turned
             // houses fill the street walls
@@ -1419,8 +1420,13 @@ public final class CityPlanner {
         return out;
     }
 
-    /** CITY-25: the capital's anti-aircraft positions: how many of each kind, how far apart at least, how far from the square. */
-    static final int FLAK_HEAVY = 6, FLAK_LIGHT = 10, FLAK_APART_HEAVY = 45, FLAK_APART = 28, FLAK_SQUARE = 25;
+    /**
+     * CITY-25: the anti-aircraft positions: how many of each kind, how far apart at least, how far from the square. PL-016 S4a (user
+     * 11-06): the capital 20 guns (6 heavy + 7 light pairs; it had 10 pairs), every other town 8 (2 heavy + 3 light pairs).
+     */
+    static final int FLAK_HEAVY = 6, FLAK_LIGHT = 7, TOWN_FLAK_HEAVY = 2, TOWN_FLAK_LIGHT = 3, FLAK_APART_HEAVY = 45, FLAK_APART = 28, FLAK_SQUARE = 25;
+    /** PL-016 S4a: the guns a town and the capital have (a light position is a pair). */
+    public static final int TOWN_GUNS = TOWN_FLAK_HEAVY + 2 * TOWN_FLAK_LIGHT, CAPITAL_GUNS = FLAK_HEAVY + 2 * FLAK_LIGHT;
     /** CITY-25: the ground kept clear round a position (a street tree's crown spreads 2-3 over its trunk). */
     static final double FLAK_APRON = 4.5;
 
@@ -1429,10 +1435,12 @@ public final class CityPlanner {
      * positions (CityFlak) beside the capital's streets, once every street is laid and before the lots take the frontage: a round pit
      * just beyond a pavement, its opening toward it, on the street's level (earth cut or filled up to three under it), its ground
      * free; spread over the town - each kind picked farthest from those already placed - FLAK_HEAVY heavy guns FLAK_APART_HEAVY
-     * apart, then FLAK_LIGHT light ones FLAK_APART from any; none within FLAK_SQUARE of the square.
+     * apart, then FLAK_LIGHT light ones FLAK_APART from any; none within FLAK_SQUARE of the square. PL-016 S4a (user 11-06 "城镇防空圈"):
+     * every town has them (TOWN_FLAK_HEAVY, TOWN_FLAK_LIGHT), their muzzles in {@link CityPlan#guns}; where the town is too tight
+     * for them so far apart, they come closer (half, then any distance) rather than go missing.
      */
     private void flak(int hw) {
-        if (!p.capital || p.mut(CityParams.MUT_NO_FLAK)) return;
+        if (p.mut(CityParams.MUT_NO_FLAK) || !p.capital && p.mut(CityParams.MUT_FLAK_CAPITAL_ONLY)) return;
         int placed = 0;
         for (int kind = CityFlak.HEAVY; kind <= CityFlak.LIGHT; kind++) {
             double r = CityFlak.RADIUS[kind], off = hw + p.pavement + 0.5 + r;
@@ -1449,16 +1457,20 @@ public final class CityPlanner {
                         if (sqR > 0 && Math.hypot(x0 - sqX, z0 - sqZ) < sqR + FLAK_SQUARE) continue;
                         if (flakGround(x0, z0, r, lev)) cand.add(new double[]{x0, z0, lev, -nx, -nz});
                     }
-            int want = kind == CityFlak.HEAVY ? FLAK_HEAVY : FLAK_LIGHT, apart = kind == CityFlak.HEAVY ? FLAK_APART_HEAVY : FLAK_APART;
+            int want = kind == CityFlak.HEAVY ? (p.capital ? FLAK_HEAVY : TOWN_FLAK_HEAVY) : (p.capital ? FLAK_LIGHT : TOWN_FLAK_LIGHT);
+            int spread = kind == CityFlak.HEAVY ? FLAK_APART_HEAVY : FLAK_APART;
             for (int k = 0; k < want; k++) {
                 double[] best = null;
                 double bestD = -1;
-                for (double[] c : cand) {
-                    double d = Double.MAX_VALUE;
-                    for (int[] f : plan.flak) d = Math.min(d, Math.hypot(c[0] - f[1], c[1] - f[2]));
-                    if (plan.flak.isEmpty()) d = -Math.hypot(c[0] - cx, c[1] - cz);   // the first: nearest the centre
-                    if (d < apart && !plan.flak.isEmpty() || !flakGround((int) c[0], (int) c[1], r, (int) c[2])) continue;
-                    if (d > bestD || best == null) { bestD = d; best = c; }
+                for (int tight = 0; tight < 3 && best == null; tight++) {   // S4a: closer together before one goes missing
+                    double apart = tight == 0 ? spread : tight == 1 ? spread / 2.0 : 2 * r + 2;
+                    for (double[] c : cand) {
+                        double d = Double.MAX_VALUE;
+                        for (int[] f : plan.flak) d = Math.min(d, Math.hypot(c[0] - f[1], c[1] - f[2]));
+                        if (plan.flak.isEmpty()) d = (p.capital ? -1 : 1) * Math.hypot(c[0] - cx, c[1] - cz);   // the first: the capital's nearest the centre, a town's farthest (its dense middle kept for houses)
+                        if (d < apart && !plan.flak.isEmpty() || !flakGround((int) c[0], (int) c[1], r, (int) c[2])) continue;
+                        if (best == null || d > bestD) { bestD = d; best = c; }
+                    }
                 }
                 if (best == null) break;
                 int x0 = (int) best[0], z0 = (int) best[1], lev = (int) best[2];
@@ -1480,10 +1492,11 @@ public final class CityPlanner {
                     }
                 int[] top = CityFlak.build(kind, plan, x0, z0, lev, best[3], best[4]);
                 plan.flak.add(new int[]{kind, x0, z0, lev, top[1]});
+                for (int[] m : CityFlak.muzzles(kind, x0, z0, lev, best[3], best[4])) plan.guns.add(new int[]{m[0], m[1] - (p.mut(CityParams.MUT_MUZZLE_ON_BARREL) ? 1 : 0), m[2], kind, plan.flak.size() - 1});
                 placed++;
             }
         }
-        plan.log.add("flak: " + plan.flak.stream().filter(f -> f[0] == CityFlak.HEAVY).count() + " heavy, " + plan.flak.stream().filter(f -> f[0] == CityFlak.LIGHT).count() + " light");
+        plan.log.add("flak: " + plan.flak.stream().filter(f -> f[0] == CityFlak.HEAVY).count() + " heavy, " + plan.flak.stream().filter(f -> f[0] == CityFlak.LIGHT).count() + " light, " + plan.guns.size() + " guns");
     }
 
     /** CITY-25: a pit of radius r at x0, z0 fits on level lev: dry, inside, free of streets, lots and set-aside ground, three of the level. */
