@@ -130,7 +130,7 @@ public final class SiegeInfantry {
         int n = 0;
         for (SiegeSoldier s : of(town)) {
             if (!s.isAlive()) continue;
-            for (ServerPlayer p : l.players()) {
+            for (ServerPlayer p : SoldierPlayers.of(l)) {
                 if (CampaignIntel.exempt(d, p)) continue;
                 if (CampaignIntel.playerPos(p).distanceToSqr(s.position()) <= range * range) { n++; break; }
             }
@@ -207,7 +207,7 @@ public final class SiegeInfantry {
         List<ServerPlayer> near = new ArrayList<>();
         boolean flying = false;
         CampaignSavedData d = CampaignSavedData.get(l);
-        for (ServerPlayer p : l.players()) {
+        for (ServerPlayer p : SoldierPlayers.of(l)) {
             if (CampaignIntel.exempt(d, p)) continue;
             if (Math.hypot(p.getX() - o.x, p.getZ() - o.z) > IN_TOWN + REACH) continue;
             near.add(p);

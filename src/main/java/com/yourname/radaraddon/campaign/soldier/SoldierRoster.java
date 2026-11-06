@@ -53,14 +53,16 @@ public final class SoldierRoster {
 
     /**
      * Sectors to try for a squad's spawn, best first. A target the enemy holds (the siege's opening garrison, a reinforcement)
-     * comes first: the squad starts where it defends. Then enemy-held sectors touching the target, other enemy-held sectors,
+     * is the only place: the squad starts where it defends, or waits. A counterattack on a sector the players hold tries enemy-held sectors touching the target, other enemy-held sectors,
      * other sectors touching the target, then the target itself (holder[i]: SiegeCapture holder, or anything else when unknown).
      */
     public static java.util.List<Integer> spawnOrder(int target, boolean[][] touch, int[] holder) {
         int n = holder.length;
         java.util.List<Integer> out = new ArrayList<>();
         boolean t = target >= 0 && target < n;
-        if (t && holder[target] == FOE) out.add(target);
+        // user 11-06 log: three garrison squads for the square, A and B all spawned in B beside the player - the squad for a sector
+        // the enemy holds stands in that sector or waits (parked, retried) until it can; it never falls back next to the player
+        if (t && holder[target] == FOE) { out.add(target); return out; }
         for (int i = 0; i < n; i++) if (i != target && holder[i] == FOE && t && touch[target][i]) out.add(i);
         for (int i = 0; i < n; i++) if (i != target && holder[i] == FOE && !out.contains(i)) out.add(i);
         for (int i = 0; i < n; i++) if (i != target && t && touch[target][i] && !out.contains(i)) out.add(i);

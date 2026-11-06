@@ -67,7 +67,7 @@ public final class SoldierFire {
         ServerPlayer body = null;
         double bodyAt = -1;
         double[] o = {from.x, from.y, from.z};
-        for (ServerPlayer p : l.players()) {
+        for (ServerPlayer p : SoldierPlayers.of(l)) {
             if (!p.isAlive() || p.isSpectator()) continue;
             var b = p.getBoundingBox().inflate(0.1);
             double t = SoldierShot.enter(o, d, new double[]{b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ}, range);
@@ -105,7 +105,7 @@ public final class SoldierFire {
     private static void flyby(ServerLevel l, Vec3 from, Vec3 dir, Vec3 at) {
         SoundEvent crack = MianbaosModernwarfareModSounds.MUSKET_FLY_BY.get();   // user 11-06: Musket Mod's fly-by, shipped with us
         double len = from.distanceTo(at);
-        for (ServerPlayer p : l.players()) {
+        for (ServerPlayer p : SoldierPlayers.of(l)) {
             Vec3 r = p.getEyePosition().subtract(from);
             double along = r.dot(dir);
             if (along < 4 || along > len + 2) continue;
