@@ -303,6 +303,16 @@ public final class SiegeChecks {
         boolean capped = true;
         for (int t = 0; t < 2000; t++) { SiegeOrder o = dc.step(fi, 5); if (o != null && o.kind == SiegeDirector.INFANTRY) capped = false; }
         check(capped, "director: no squad that would take a town past 24 soldiers");
+        // jets and bombers only attack vehicles: none while every player is on foot (user 11-06 test)
+        SiegeDirector dj = new SiegeDirector(13);
+        SiegeDirectorInput ji = new SiegeDirectorInput();
+        ji.players = 2; ji.sectors = 6; ji.held = 1; ji.frontTarget = 0; ji.capital = true; ji.liveTanks = SiegeDirector.TANK_CAP;
+        boolean fixedOnFoot = false, fixedInCars = false;
+        for (int t = 0; t < 3000; t++) { SiegeOrder o = dj.step(ji, 5); if (o != null && (o.kind == SiegeDirector.JET || o.kind == SiegeDirector.BOMBERS)) fixedOnFoot = true; }
+        ji.playersInVehicles = true;
+        SiegeDirector dv = new SiegeDirector(14);
+        for (int t = 0; t < 3000; t++) { SiegeOrder o = dv.step(ji, 5); if (o != null && (o.kind == SiegeDirector.JET || o.kind == SiegeDirector.BOMBERS)) fixedInCars = true; }
+        check(!fixedOnFoot && fixedInCars, "director: jets and bombers only when a player in town is in a vehicle");
         SiegeDirectorInput none = new SiegeDirectorInput();
         none.players = 0; none.sectors = 6;
         SiegeDirector d2 = new SiegeDirector(8);

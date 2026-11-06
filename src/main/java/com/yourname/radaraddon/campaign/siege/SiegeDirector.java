@@ -108,7 +108,8 @@ public final class SiegeDirector {
         if ((tanks || foot) && rand() < 0.55) kind = tanks && (!foot || rand() < 0.6) ? TANKS : INFANTRY;
         else {
             // air: gun helicopters 45, anti-aircraft helicopters 35 (only with someone flying), the rest 20 (capital: jets 12, bombers 8)
-            double gun = 45, aa = in.playersFlying ? 35 : 0, jet = in.capital ? 12 : 20, bomb = in.capital ? 8 : 0;
+            // jets and bombers only attack vehicles (CampaignRuntime.acquire): none while every player is on foot
+            double gun = 45, aa = in.playersFlying ? 35 : 0, jet = !in.playersInVehicles ? 0 : in.capital ? 12 : 20, bomb = in.capital && in.playersInVehicles ? 8 : 0;
             if (money < COST[JET]) jet = 0;
             if (money < COST[BOMBERS]) bomb = 0;
             if (money < COST[GUN_HELI]) { gun = 0; aa = 0; }
