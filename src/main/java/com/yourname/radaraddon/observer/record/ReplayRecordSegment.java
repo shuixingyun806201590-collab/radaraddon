@@ -42,6 +42,7 @@ public final class ReplayRecordSegment {
     private int frames;
     private long lastMillis = -1;
     private long encodedBytes;
+    private int visualBlocks;
 
     public ReplayRecordSegment(String dimension, int index, long startTick, long startedAtEpochMs) {
         this.dimension = dimension;
@@ -197,11 +198,25 @@ public final class ReplayRecordSegment {
             throw new UncheckedIOException(e);   // ByteArrayOutputStream never throws
         }
         budget += cost;
+        // Enrich the v4 body table, not the per-frame stream. Optional appearance never evicts a pose/frame.
+        for (ReplayRecordHull h : posed) appearance(h.id(), h.appearance());
         frames++;
         lastMillis = millis;
         byte[] out = bytes.toByteArray();
         encodedBytes += out.length;
         return out;
+    }
+
+    void appearance(long id, ReplayRecordAppearance appearance) {
+        ReplayRecordBody before = bodies.get(id);
+        if (before == null || appearance == null) return;
+        ReplayRecordBody after = before.withAppearance(appearance);
+        long delta = after.visualCost() - before.visualCost();
+        int nextBlocks = visualBlocks + after.blocks() - before.blocks();
+        if (nextBlocks > ReplayRecordLimits.MODEL_MAX_BLOCKS || budget + delta > ReplayRecordLimits.SEGMENT_DECODED_BUDGET) return;
+        bodies.put(id, after);
+        visualBlocks = nextBlocks;
+        budget += delta;
     }
 
     /** Immutable tables for the file header; the IO thread writes it before the frames. */

@@ -46,7 +46,11 @@ public final class ReplayScreen extends Screen {
     private ReplayMapLayer mapLayer;
     private final Map<Long,ReplayBody> bodies=new LinkedHashMap<>();
     private final List<ReplayScreenMarker> markers=new ArrayList<>();
-    private final Map<Long,int[]> labels=new HashMap<>();
+    private final Map<Long,int[]> labels=new LinkedHashMap<>();
+    private final ReplayFocus interest=new ReplayFocus();
+    private final ReplayPoseSampler sampler=new ReplayPoseSampler();
+    private Map<Long,ReplayPoseSample> samples=Map.of();
+    private Button focusButton;
     private long selected, lastNanos;
     private double time, distanceScale=1, orbit, elevation=35, fov=ObserverRig.DEFAULT_FOV_DEGREES;
     private int speedIndex=2, page, frameIndex=-1;
@@ -116,8 +120,10 @@ public final class ReplayScreen extends Screen {
         int pageWidth=Math.min(62,(width-sceneWidth()-24)/2);
         addRenderableWidget(Button.builder(Component.literal("上一组"),b->{page=Math.max(0,page-1);}).bounds(sceneWidth()+10,height-79,pageWidth,18).build());
         addRenderableWidget(Button.builder(Component.literal("下一组"),b->{if((page+1)*slots()<clip.bodies().size())page++;}).bounds(sceneWidth()+14+pageWidth,height-79,pageWidth,18).build());
+        focusButton=addRenderableWidget(Button.builder(Component.literal(focusLabel()),b->toggleFocus())
+                .bounds(sceneWidth()+10,focusY(),Math.min(140,width-sceneWidth()-20),18).build());
         freeButton=addRenderableWidget(Button.builder(Component.literal(freeCamera.active()?"F 返回跟随":"F 自由镜头"),b->toggleFree())
-                .bounds(sceneWidth()+10,Math.max(82,sceneBottom()-148),Math.min(140,width-sceneWidth()-20),18).build());
+                .bounds(sceneWidth()+10,freeY(),Math.min(140,width-sceneWidth()-20),18).build());
     }
     /** Scene rectangle: left edge, right edge (sceneWidth), top, bottom; the whole window in fullscreen bar a timeline strip. */
     private int sceneLeft() { return fullscreen?0:8; }
@@ -126,7 +132,10 @@ public final class ReplayScreen extends Screen {
     private int sceneBottom() { return fullscreen?height-12:Math.max(100,height-86); }
     private int timelineY() { return fullscreen?height-7:height-49; }
     private void toggleFullscreen() { fullscreen=!fullscreen; clearInput(); rebuildWidgets(); }
-    private int slots() { return Math.max(1,Math.min(9,(sceneBottom()-220)/18)); }
+    private int focusY() { return Math.max(82,sceneBottom()-170); }
+    private int freeY() { return focusY()+22; }
+    private int infoY() { return freeY()+24; }
+    private int slots() { return Math.max(1,Math.min(9,(sceneBottom()-240)/18)); }
     private boolean insideScene(double x,double y) { return x>=sceneLeft()&&x<sceneWidth()&&y>=sceneTop()&&y<sceneBottom(); }
     private void togglePlay() {
         if(!playing && time>=clip.durationMillis()) seek(0);
@@ -158,6 +167,17 @@ public final class ReplayScreen extends Screen {
         freeCamera.leave();
         if(freeButton!=null)freeButton.setMessage(Component.literal("F 自由镜头"));
     }
+    private String focusLabel() { return interest.focused()?"L 仅看关注 · P固定":"L 全部载具 · P固定"; }
+    private void toggleFocus() {
+        interest.toggleMode();tacticalRadius=Double.NaN;clearHiddenMeasure();
+        if(focusButton!=null)focusButton.setMessage(Component.literal(focusLabel()));
+    }
+    private void clearHiddenMeasure() { if(!interest.visible(measure,selected))measure=0; }
+    private void pinBody(long id) {
+        if(!bodies.containsKey(id))return;
+        interest.togglePin(id);tacticalRadius=Double.NaN;clearHiddenMeasure();
+        renderNotice=(interest.pinned(id)?"已固定关注：":"已取消固定：")+bodies.get(id).name();
+    }
     private void toggleFree() { if(freeCamera.active())leaveFree();else enterFree(); }
     private void clearInput() { heldKeys.clear();freeCamera.stopMotion();orbitDrag=false;timelineDrag=false; }
     private boolean held(int key) { return heldKeys.contains(key); }
@@ -177,7 +197,7 @@ public final class ReplayScreen extends Screen {
     private void selectBody(long id) { for(int i=0;i<clip.bodies().size();i++)if(clip.bodies().get(i).id()==id){select(i);return;} }
     private void seek(double value) { time=Math.max(0,Math.min(clip.durationMillis(),value)); lastNanos=System.nanoTime(); lastSelected=null; }
     private void select(int index) {
-        if(index>=0&&index<clip.bodies().size()) { endChase();selected=clip.bodies().get(index).id(); page=index/slots(); lastSelected=null;if(measure==selected)measure=0; }
+        if(index>=0&&index<clip.bodies().size()) { endChase();selected=clip.bodies().get(index).id(); page=index/slots(); lastSelected=null;tacticalRadius=Double.NaN;if(measure==selected)measure=0;clearHiddenMeasure(); }
     }
     private void cycleTarget(int direction) {
         int count=clip.bodies().size();
@@ -188,24 +208,15 @@ public final class ReplayScreen extends Screen {
     }
     private void cycleMeasure() {
         List<Long> ids=new ArrayList<>();ids.add(0L);
-        for(ReplayBody body:clip.bodies())if(body.id()!=selected)ids.add(body.id());
+        for(ReplayBody body:clip.bodies())if(body.id()!=selected&&interest.visible(body.id(),selected))ids.add(body.id());
         measure=ids.get((ids.indexOf(measure)+1)%ids.size());
     }
     private Map<Long,ReplayScreenPose> poses() {
         Map<Long,ReplayScreenPose> result=new LinkedHashMap<>();
         frameIndex=clip.floorFrame((long)time);
-        if(frameIndex<0) return result;
-        ReplayFrame a=clip.frames().get(frameIndex);
-        if(a.timeMillis()>time) return result;
-        ReplayFrame b=clip.frames().get(Math.min(frameIndex+1,clip.frames().size()-1));
-        float fraction=b.timeMillis()==a.timeMillis()?0:(float)((time-a.timeMillis())/(b.timeMillis()-a.timeMillis()));
-        Map<Long,ReplayPose> next=new HashMap<>();
-        for(ReplayPose p:b.poses()) next.put(p.id(),p);
-        for(ReplayPose p:a.poses()) {
-            ReplayPose n=next.get(p.id());
-            if(n!=null&&(b.timeMillis()-a.timeMillis()>250||!ReplayTrailWindow.continuous(p.position(),n.position())))n=null;
-            result.put(p.id(),ReplayScreenPose.interpolate(p,n,fraction));
-        }
+        samples=sampler.sample(clip,time);
+        for(ReplayPoseSample sample:samples.values())
+            result.put(sample.id(),ReplayScreenPose.interpolate(sample.previous(),sample.next(),sample.fraction()));
         return result;
     }
     /** The vehicle's nearest recorded pose to the current frame (within RECORDED_SEARCH frames either way), for framing it where it has no sample. */
@@ -274,7 +285,7 @@ public final class ReplayScreen extends Screen {
         String terrain=mapLayer==null?"参考网格 · 可选择GPS底图":mapLayer.status();
         g.drawString(font,font.plainSubstrByWidth(terrain,tw),tx,sceneBottom()-14,0xff9dafbf,false);
         g.drawString(font,font.plainSubstrByWidth(freeCamera.active()?"自由镜头 · WASD移动 · Shift升 / Ctrl降 · 中键看方向"
-                :"WASD / F 自由移动 · 中键环绕 · 0 重置 · H 标签 · Z "+(fullscreen?"退出全屏":"全屏"),tw),tx,top+4,0xff8fa6b8,false);
+                :"WASD / F 自由移动 · 中键环绕 · 0 重置 · L 关注/全部 · P固定 · H 标签 · Z "+(fullscreen?"退出全屏":"全屏"),tw),tx,top+4,0xff8fa6b8,false);
         if(!fullscreen)sidebar(g,current);
         timeline(g);
         super.render(g,mouseX,mouseY,partial);
@@ -282,8 +293,8 @@ public final class ReplayScreen extends Screen {
         g.drawString(font,"录制范围 [?]",width-100,16,0xffc3a879,false);
         if(mouseX>=width-108&&mouseY>=10&&mouseY<=32)
             g.renderTooltip(font,Component.literal("录制终止："+clip.stopReason()+"\n"+clip.scopeNote()),mouseX,mouseY);
-        else if(mouseX>sceneWidth()&&mouseY>=Math.max(104,sceneBottom()-124)&&mouseY<sceneBottom())
-            g.renderTooltip(font,font.split(Component.literal("F / WASD：自由移动；Shift 上升，Ctrl 下降；中键拖动转向。自由镜头滚轮调速度，Alt+滚轮变焦；跟随时滚轮调距离，Ctrl+滚轮变焦。数字1–9回到机位（战术视图也跟随所选载具朝向）；左右键换载具；0复位；H隐藏标签；Z全屏；空格暂停。"),Math.min(250,width-24)),mouseX,mouseY);
+        else if(mouseX>sceneWidth()&&mouseY>=infoY()&&mouseY<sceneBottom())
+            g.renderTooltip(font,font.split(Component.literal("F / WASD：自由移动；Shift 上升，Ctrl 下降；中键拖动转向。自由镜头滚轮调速度，Alt+滚轮变焦；跟随时滚轮调距离，Ctrl+滚轮变焦。数字1–9回到机位（战术视图也跟随所选载具朝向）；左右键换载具；0复位；H隐藏标签；L关注/全部；P或右键载具列表固定关注，可固定第一架后选第二架看双机；Z全屏；空格暂停。"),Math.min(250,width-24)),mouseX,mouseY);
     }
     private void sidebar(GuiGraphics g,Map<Long,ReplayScreenPose> current) {
         int x=sceneWidth()+10,w=width-x-8;
@@ -292,13 +303,13 @@ public final class ReplayScreen extends Screen {
             int index=page*slots()+row;if(index>=clip.bodies().size())break;
             ReplayBody body=clip.bodies().get(index);int y=60+row*18;
             if(body.id()==selected)g.fill(x-3,y-3,width-8,y+15,0xff244d63);
-            g.drawString(font,font.plainSubstrByWidth(body.name(),w),x,y,
+            g.drawString(font,font.plainSubstrByWidth((interest.pinned(body.id())?"★ ":"")+body.name(),w),x,y,
                     current.containsKey(body.id())?0xffd1e5ef:0xff657888,false);
         }
         ReplayBody body=bodies.get(selected);
-        int y=Math.max(104,sceneBottom()-124);
+        int y=infoY();
         side(g,x,y,w,freeCamera.active()?String.format(java.util.Locale.ROOT,"自由移动 · %.0fm/s",freeCamera.speed()):"机位 "+(view.ordinal()+1)+"："+VIEW_NAMES[view.ordinal()],0xff80d5ed);
-        side(g,x,y+12,w,freeCamera.active()?"WASD 平移 · 中键转向":"左右键换载具 · 中键环绕",0xff9aafc2);
+        side(g,x,y+12,w,freeCamera.active()?"WASD 平移 · 中键转向":"右键列表固定 · 左键选择",0xff9aafc2);
         side(g,x,y+24,w,freeCamera.active()?"Shift 上升 · Ctrl 下降":"WASD 或 F 开始自由移动",0xff9aafc2);
         side(g,x,y+36,w,freeCamera.active()?"滚轮速度 · Alt滚轮变焦":"滚轮距离 · Ctrl滚轮变焦",0xff9aafc2);
         side(g,x,y+48,w,"1–9 机位 · 0复位 · H标签",0xff9aafc2);
@@ -319,14 +330,14 @@ public final class ReplayScreen extends Screen {
     }
 
     private void drawLabels(GuiGraphics g,Map<Long,ReplayScreenPose> current) {
-        List<Long> order=new ArrayList<>();if(labels.containsKey(selected))order.add(selected);
-        for(long id:labels.keySet())if(id!=selected)order.add(id);
+        List<Long> order=interest.order(labels.keySet(),selected);
         List<int[]> occupied=new ArrayList<>();
         for(long id:order) {
             if(occupied.size()>=24)break;
             ReplayBody body=bodies.get(id);ReplayScreenPose pose=current.get(id);if(body==null||pose==null)continue;
             int[] p=labels.get(id);String title=font.plainSubstrByWidth(body.name(),120);
-            double speed=ReplayTrailWindow.speed(clip,frameIndex,id);
+            ReplayPoseSample sample=samples.get(id);
+            double speed=sample==null?Double.NaN:sample.speed();
             String info=String.format(java.util.Locale.ROOT,"v %s · Y %.0f",Double.isFinite(speed)?String.format(java.util.Locale.ROOT,"%.0fm/s",speed):"未知",pose.position().y);
             int w=Math.max(font.width(title),font.width(info))+8,h=tactical?25:13;
             for(int attempt=0;attempt<3;attempt++) {
@@ -358,14 +369,14 @@ public final class ReplayScreen extends Screen {
             cameraFocus=new ReplayScreenPose(selected,new Vector3d(fp.x(),fp.y(),fp.z()),new Matrix3f());
         }
         List<ReplayBody> wanted=new ArrayList<>();
-        if(freeCamera.active()) {
+        if(freeCamera.active()&&!interest.focused()) {
             ObserverPose fp=freeCamera.pose();Vector3d eye=new Vector3d(fp.x(),fp.y(),fp.z());
             List<ReplayScreenPose> nearby=new ArrayList<>(current.values());
             nearby.sort(java.util.Comparator.comparingDouble((ReplayScreenPose p)->p.position().distanceSquared(eye)).thenComparingLong(ReplayScreenPose::id));
             for(ReplayScreenPose p:nearby)if(wanted.size()<ReplayMeshes.BODY_BUDGET&&bodies.containsKey(p.id()))wanted.add(bodies.get(p.id()));
         } else {
             wanted.add(focus);
-            for(ReplayScreenPose p:current.values()) if(p.id()!=focus.id()&&wanted.size()<ReplayMeshes.BODY_BUDGET) wanted.add(bodies.get(p.id()));
+            for(long id:interest.order(current.keySet(),selected)) if(id!=focus.id()&&wanted.size()<ReplayMeshes.BODY_BUDGET) wanted.add(bodies.get(id));
         }
         if(!tactical){meshes.retainWanted(wanted);
             for(ReplayBody body:wanted) if(body!=null&&!meshes.ready(body.id())) { meshes.advance(body); break; }}
@@ -400,7 +411,7 @@ public final class ReplayScreen extends Screen {
         if(tactical&&!chase.active()&&!freeCamera.active()) {
             if(!Double.isFinite(tacticalRadius)) {
                 tacticalRadius=mapLayer!=null&&mapLayer.enabled()?Math.max(180,Math.abs(origin.y-64)*1.8):180;
-                for(ReplayScreenPose p:current.values())tacticalRadius=Math.max(tacticalRadius,origin.distance(p.position())*1.4);
+                for(ReplayScreenPose p:current.values())if(interest.visible(p.id(),selected))tacticalRadius=Math.max(tacticalRadius,origin.distance(p.position())*1.4);
                 tacticalRadius=Math.min(32768,tacticalRadius);
             }
             // OBS-05: presets 1–7 sit relative to the selected vehicle's heading (ReplayTacticalView); 8 keeps its free world orbit
@@ -448,6 +459,7 @@ public final class ReplayScreen extends Screen {
             RenderSystem.setShaderColor(1,1,1,1);RenderSystem.setShaderFogStart(far*.9f);RenderSystem.setShaderFogEnd(far);
             if(mapLayer!=null)mapLayer.draw(viewing,projection,origin);
             for(ReplayScreenPose p:current.values()) {
+                if(!interest.visible(p.id(),selected))continue;
                 Vector3d relative=new Vector3d(p.position()).sub(origin);
                 if(relative.length()>far*.8)continue;
                 Matrix4f model=new Matrix4f().translation((float)relative.x,(float)relative.y,(float)relative.z()).mul(new Matrix4f(p.axes()));
@@ -467,10 +479,12 @@ public final class ReplayScreen extends Screen {
                     line(viewing,gx-10*step,gy,gz+i*step,gx+10*step,gy,gz+i*step,.25f,.36f,.43f,.45f);
                 }
                 for(ReplayScreenPose p:current.values()) {
+                    if(!interest.visible(p.id(),selected))continue;
                     if(tactical){ReplayBody body=bodies.get(p.id());if(body!=null)glyph(viewing,p,body,origin,Math.max(4,cameraRange*.012));}
                     else if(!meshes.hasGeometry(p.id())){ReplayBody body=bodies.get(p.id());if(body!=null)box(viewing,p,body,origin);}
                 }
                 for(ReplayTrailSegment s:trails.update(clip,(long)time,trailSeconds)) {
+                    if(!s.projectile()&&!interest.visible(s.bodyId(),selected))continue;
                     boolean decoy=s.bodyId()==ReplayTrailWindow.DECOY;
                     if(s.projectile()&&(decoy?!showDecoys:!showShots))continue;
                     float opacity=ReplayTrailFade.alpha(s,time,trailSeconds);if(opacity<=0)continue;
@@ -568,8 +582,11 @@ public final class ReplayScreen extends Screen {
     private void timelineSeek(double x) { seek((x-12)/Math.max(1,width-24)*clip.durationMillis()); }
     @Override public boolean mouseClicked(double x,double y,int button) {
         if(button==0&&y>=timelineY()-8&&y<=timelineY()+10&&!(fullscreen&&y<sceneBottom()-2)) { timelineDrag=true;timelineSeek(x);return true; }
-        if(!fullscreen&&button==0&&x>=sceneWidth()+8&&y>=57&&y<57+slots()*18) {
-            select(page*slots()+(int)((y-57)/18));return true;
+        if(!fullscreen&&(button==0||button==1)&&x>=sceneWidth()+8&&y>=57&&y<57+slots()*18) {
+            int index=page*slots()+(int)((y-57)/18);
+            if(button==0)select(index);
+            else if(index<clip.bodies().size())pinBody(clip.bodies().get(index).id());
+            return true;
         }
         if(insideScene(x,y)) {
             if(button==0) for(ReplayScreenMarker marker:markers) if(!ReplayDecoys.is(marker.kind())&&Math.hypot(x-marker.x(),y-marker.y())<8) { startChase(marker.id());return true; }
@@ -612,6 +629,8 @@ public final class ReplayScreen extends Screen {
         if(moveKey(key)) { enterFree();return true; }
         if(heightKey(key)&&freeCamera.active())return true;
         if(key==GLFW.GLFW_KEY_F) { toggleFree();return true; }
+        if(key==GLFW.GLFW_KEY_L) { toggleFocus();return true; }
+        if(key==GLFW.GLFW_KEY_P) { pinBody(selected);return true; }
         if(key==GLFW.GLFW_KEY_H) { showLabels=!showLabels;return true; }
         if(key>=GLFW.GLFW_KEY_1&&key<=GLFW.GLFW_KEY_9) {
             choosePreset(key-GLFW.GLFW_KEY_1);

@@ -39,6 +39,10 @@ public final class ReplayRecordLimits {
     /** Server recordings listed to a client, segments per listed recording. */
     public static final int MAX_LISTED = 32, MAX_LISTED_SEGMENTS = 48;
     public static final int MAX_NAME = 48;
+    /** Independent of frame sampling: bounded initial appearance, never chunk generation. */
+    public static final int MODEL_CELLS_PER_TICK = 2048, MODEL_MAX_SCAN_CELLS = 2_000_000;
+    public static final int MODEL_MAX_BLOCKS = 65_536, MODEL_MAX_BLOCKS_PER_BODY = 16_384;
+    public static final long MODEL_MEMORY_BYTES = 16L * 1024 * 1024, MODEL_TICK_NANOS = 1_000_000;
     /** Must equal ReplayClip.SCOPE_NOTE: the client decoder rejects any other scope string. */
     public static final String SCOPE_NOTE = "客户端已同步载具姿态、初始方块外观及 Projectile 实体轨迹；不含服务端逻辑弹药、地形、烟雾、爆炸、破坏过程和方块实体动画";
     public static final String BODY_NOTE = "服务端录制：仅包围盒与姿态，无方块外观";

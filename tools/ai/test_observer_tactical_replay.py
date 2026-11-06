@@ -126,10 +126,27 @@ public class TacticalProbe {
         int expected=0;
         for(int z=0;z<sparsePatch.side();z++)for(int x=0;x<sparsePatch.side();x++) {
             int wx=(int)(sparsePatch.x()+x*sparsePatch.step()),wz=(int)(sparsePatch.z()+z*sparsePatch.step());
-            if((Math.floorDiv(wx,256)+Math.floorDiv(wz,256))%2==0)expected++;
+            boolean covered=false;
+            for(int dz=0;dz<3;dz++)for(int dx=0;dx<3;dx++)if((Math.floorDiv(wx+dx,256)+Math.floorDiv(wz+dz,256))%2==0)covered=true;
+            if(covered)expected++;
         }
-        ok(sparsePatch.known()==expected,"missing fallback files do not exhaust decoded tile budget or erase south/east coverage");
+        ok(sparsePatch.known()==expected,"fine tile area coverage includes crossed boundaries; missing fallbacks never erase south/east");
         ok(sparsePatch.note().contains("灰网格")&&sparsePatch.note().contains("覆盖"),"unknown coverage explicitly described");
+        Path wide=dir(game,"wide","minecraft:overworld");
+        for(int z=0;z<17;z++)for(int x=0;x<18;x++)tile(wide,0,x,z,0xff376a94,88,false);
+        var wideCache=new ReplayMapCache();
+        var widePatch=ReplayMapArchive.load(game,"wide","minecraft:overworld",2048,2048,8192,wideCache);
+        ok(widePatch.known()==18*17*16*16,"all 306 existing fine tiles survive far zoom without coarse parents or 64/256-tile coverage cutoff");
+        int farX=(int)((17*256+128-widePatch.x())/widePatch.step()),farZ=(int)((16*256+128-widePatch.z())/widePatch.step());
+        ok(widePatch.colors()[farZ*widePatch.side()+farX]==0xff376a94,"late distant cache batches are consumed instead of permanent holes");
+        var entries=ReplayMapCache.class.getDeclaredField("entries");entries.setAccessible(true);
+        ok(((Map<?,?>)entries.get(wideCache)).size()<=64,"wide coverage still bounds decoded residency to 64 tiles");
+        wideCache.clear();
+        var detailPatch=ReplayMapArchive.load(game,"wide","minecraft:overworld",128,128,512,new ReplayMapCache(),1024,true);
+        ok(!detailPatch.relief()&&detailPatch.heights()[512*detailPatch.side()+512]==88&&detailPatch.heights()[0]==Short.MIN_VALUE,"local surveyed height remains real despite missing distant cells; unknown height remains sentinel");
+        var sharpPatch=ReplayMapArchive.load(game,"wide","minecraft:overworld",2048,2048,8192,new ReplayMapCache(),2048);
+        ok(sharpPatch.side()==2049&&sharpPatch.step()==4&&sharpPatch.known()==18*17*64*64,"wide screen texture increases coverage resolution fourfold with a fixed 2048-square budget");
+        ok(sharpPatch.note().contains("显示4.0格/像素，原图1格/点")&&sharpPatch.note().contains("灰网格"),"status distinguishes rendering resolution from source data and unknown coverage");
         Path pixels=dir(game,"pixels","minecraft:overworld");
         int[] c=new int[65536];short[] h=new short[65536];byte[] q=new byte[65536];
         Arrays.fill(h,Short.MIN_VALUE);c[17+31*256]=0xffc03060;h[17+31*256]=73;q[17+31*256]=GpsTileData.OBSERVED;
@@ -139,6 +156,9 @@ public class TacticalProbe {
         ok(pixelsPatch.displayColor(17,31)==0xffc03060,"isolated known pixel survives unknown neighbours without blending");
         ok(pixelsPatch.colors()[18+31*pixelsPatch.side()]==0&&(pixelsPatch.displayColor(18,31)>>>24)==255,"unknown grid is display-only, raw map stays unknown");
         ok(pixelsPatch.displayColor(16,32)!=pixelsPatch.displayColor(18,31),"unknown area grid has visible pattern rather than black void");
+        var areaPatch=ReplayMapArchive.load(game,"pixels","minecraft:overworld",4096,4096,8192,new ReplayMapCache(),2048);
+        ok(areaPatch.colors()[4+7*areaPatch.side()]==0xffc03060&&areaPatch.known()==1,"4-block area sampling retains an isolated known pixel missed by point sampling");
+        ok(areaPatch.colors()[5+7*areaPatch.side()]==0&&!areaPatch.relief(),"area sampling does not fill adjacent unknown cells or invent complete terrain height");
         ReplayMapCache reusable=new ReplayMapCache();var first=reusable.read(pixels,0,0,0);
         ok(first==reusable.read(pixels,0,0,0),"unchanged tile reused without another decoder allocation");
         var pixelFile=pixels.resolve("l0_0_0.bin");var stamp=Files.getLastModifiedTime(pixelFile);

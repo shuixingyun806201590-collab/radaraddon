@@ -123,7 +123,7 @@ public final class ReplayRecorder {
                     AABB bounds = local ? VsPhysics.localBounds(ship) : new AABB(fed.minX(), fed.minY(), fed.minZ(), fed.maxX(), fed.maxY(), fed.maxZ());
                     if (!validBounds(bounds)) continue;
                     body = new ReplayBodyCapture(target, bounds);
-                    BODIES.put(id, body); estimatedBytes += 2048;
+                    BODIES.put(id, body); estimatedBytes += 2048 + (Math.min(body.totalCells, ReplayLimits.MAX_SCAN_CELLS) + 7) / 8;
                 }
                 Vec3 p, ax, ay, az;
                 if (local) {
@@ -287,7 +287,7 @@ public final class ReplayRecorder {
                 if (capturedBlocks >= ReplayLimits.MAX_BLOCKS || estimatedBytes > ReplayLimits.MAX_MEMORY_BYTES - 4096) {
                     body.capped = true; body.error = "全局外观/内存预算已满"; break;
                 }
-                long cell = body.cursor;
+                long cell = body.nextCell();
                 int y = (int) (cell % body.ny);
                 int x = (int) (cell / body.ny % body.nx);
                 int z = (int) (cell / body.ny / body.nx);
@@ -299,10 +299,11 @@ public final class ReplayRecorder {
                         // Streaming the remote ship often trails its pose. Do not permanently skip that hull yet.
                         body.waitingForChunks = true; waiting = true; break;
                     }
-                    body.waitingForChunks = false; body.missingCells++; body.cursor++; continue;
+                    // Keep a bounded bitset of gaps; leaving tracking range for five seconds is not permanent model loss.
+                    body.waitingForChunks = true; body.advance(cell, false); continue;
                 }
                 body.waitingForChunks = false;
-                body.cursor++;
+                body.advance(cell, true);
                 if (world.isOutsideBuildHeight(pos)) { body.missingCells++; continue; }
                 BlockState state = chunk.getBlockState(pos);
                 if (state.isAir()) continue;

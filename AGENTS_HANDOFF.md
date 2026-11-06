@@ -4,7 +4,7 @@
 仅改自己条目。
 
 ## 当前任务与范围
-- HA-3/发布 / GPT：EW0.1.5.4@647e346c/F993B753已覆盖海猴，旧包备份；构建/封存/CRC及模型/SeaRAM专项过；[记录](docs/ai/deploy-log.md)，游戏待验、专服未同步。
+- HA-3/发布 / GPT：[OBS-08](docs/ai/tasks/2026-11-07-replay-quality.md) 地图/外观/双机关注，编译离线过；只推GitHub，不部署。
 - GPT：[吊舱](docs/ai/tasks/2026-11-05-heli-ircm-int.md)/[六发舱](docs/ai/tasks/2026-11-05-model-fit.md)/[特殊弹+FOX2](docs/ai/tasks/2026-11-05-special-bombs-ir.md)/[航弹](docs/ai/tasks/2026-11-05-bomb-fx.md)已合
 - 本会话：[滑翔重弹](docs/ai/tasks/2026-10-30-fab-umpk-glide.md)已合374/7ce03856；[节点建筑](docs/ai/tasks/2026-10-31-campaign-node-villages.md)R4@f85fc67f已推；实机待验。
 - ACM-R2/3：D:/5-acm-r2-mounted。

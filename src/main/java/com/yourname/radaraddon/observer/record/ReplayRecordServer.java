@@ -61,6 +61,7 @@ public final class ReplayRecordServer {
     static final double LAUNCH_INFLATE = 8, DECOY_RANGE = 3.0E7;
     private static ReplayRecordWriter writer;
     private static ReplayRecordSession session;
+    private static ReplayHullCapture models;
     /** Rounds seen appearing while recording: entity id -> dimension. */
     private static final Map<Integer, ResourceKey<Level>> LAUNCHES = new LinkedHashMap<>();
     /** World boxes of the hulls sampled in the last frame, per dimension (launch attribution of plain projectiles). */
@@ -94,6 +95,7 @@ public final class ReplayRecordServer {
         LAUNCHES.clear();
         BOXES.clear();
         LABELS.clear();
+        models = new ReplayHullCapture();
         session = new ReplayRecordSession(writer(), root(server), id, n, by == null ? "" : by, now, server.getTickCount());
         RadarAddonMod.LOGGER.info("[ReplayRecord] start {} '{}' by {}", id, n, by);
         return "开始服务器录制「" + n + "」（编号 " + id + "）：全服玩家载具 5 Hz，无人载具 1 Hz，最长 2 小时。";
@@ -104,6 +106,7 @@ public final class ReplayRecordServer {
         ReplayRecordSession s = session;
         s.stop(server.getTickCount(), reason);
         session = null;
+        models = null;
         LAUNCHES.clear();
         BOXES.clear();
         LABELS.clear();
@@ -145,13 +148,15 @@ public final class ReplayRecordServer {
         }
         long t0 = System.nanoTime();
         session.beginFrame(tick);
+        models.beginTick();
         boolean far = session.uncrewedDue(), near = !session.degraded();
         try {
             for (ServerLevel level : server.getAllLevels()) sample(level, tick, near, far);
         } catch (RuntimeException e) {
             RadarAddonMod.LOGGER.warn("[ReplayRecord] frame skipped", e);
         }
-        session.sampled(System.nanoTime() - t0);
+        // Appearance has its own 1 ms/cell budget; it must not degrade the already sampled flight poses.
+        session.sampled(Math.max(0, System.nanoTime() - t0 - models.spentNanos()));
     }
 
     private static void dispatch(MinecraftServer server, ReplayRecordEvent e) {
@@ -219,7 +224,7 @@ public final class ReplayRecordServer {
             }
         }
         BOXES.put(level.dimension(), boxes);
-        session.frame(tick, dim, hulls, shots(level, crew));
+        session.frame(tick, dim, models.sample(level, hulls), shots(level, crew));
     }
 
     private static ReplayRecordHull hull(ServerLevel level, String dim, Object ship, boolean crewed, double distance) {
