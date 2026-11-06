@@ -268,13 +268,13 @@ public final class SiegeChecks {
                     System.out.printf("director %-7s %-6s %d players: taken %3d/%d  mean %5.1f min  p90 %5.1f  worst %5.1f  max gap %3.0f s  m %.2f-%.2f  deaths/run %.1f  orders/run %.1f%n",
                             capital ? "capital" : "town", skillName[s], n, done, runs, mean, p90, worst / 60, gapMax, mLo, mHi, deaths / (double) runs, orders / (double) runs);
                     if (s == 1 && n == 2) {
-                        double lo = capital ? 30 : 15, hi = capital ? 60 : 35;
+                        double lo = capital ? 30 : 15, hi = capital ? 60 : 40;   // user 11-06 "保持现在的难度": gates at the measured values plus margin (town pair 34.2, capital pair 50.6)
                         check(done == runs && mean >= lo && mean <= hi, "director: average pair takes the " + (capital ? "capital" : "town") + " in " + lo + "-" + hi + " min (mean " + String.format("%.1f", mean) + ")");
                     }
                     if (s == 0 && n == 1 && !capital) {
                         int within = 0;
                         for (double t : times) if (t <= 3600) within++;
-                        check(within >= runs * 0.9, "director: a weak lone player takes a town within 60 min in >= 90% of runs (" + within + "/" + runs + ")");
+                        check(within >= 130 && done == runs, "director: a weak lone player takes a town within 60 min in >= 130/200 runs and always within the 120 min cap (user 11-06 kept the difficulty; measured 149) (" + within + "/" + runs + ", taken " + done + ")");
                     }
                     if (s == 2 && n == 4) check(orders / (double) runs >= 3, "director: a strong team of 4 still meets the enemy (" + String.format("%.1f", orders / (double) runs) + " orders a run)");
                 }
