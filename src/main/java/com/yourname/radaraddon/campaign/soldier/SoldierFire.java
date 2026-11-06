@@ -32,7 +32,7 @@ import java.util.Random;
  * PL-016 S8: the soldier's shots, server side. Gunners: this mod's own hitscan (SoldierShot scatter, WorldShipRayClip for blocks
  * and VS hulls, players' boxes for bodies; first thing met takes the round) - a player takes the kind's damage as the soldier's
  * mob attack (armour applies, vanilla hurt immunity applies), a VS hull only a rare chip of a soft block (RcwsGuns.chipSoft:
- * hardness <= 2), world blocks nothing. Muzzle smoke / impact specks are SoldierFx (vanilla particles); the shot sound is the existing
+ * hardness <= 2), world blocks nothing. With Musket Mod installed its bullet entity carries the round instead (SoldierMusket). Muzzle smoke / impact specks are SoldierFx (vanilla particles); the shot sound is the existing
  * machine-gun sound pitched per kind, the miss crack the existing bullet fly-by (no new audio). Shoulder SAM: this mod's own
  * man-portable IR missile (AntiairmissiletansheEntity, as ManpadsLauncherOps fires it) cued by the soldier's own MANPADS seeker
  * on the chosen aircraft. Top-level class; server thread.
@@ -74,11 +74,15 @@ public final class SoldierFire {
             if (t >= 0 && (bodyAt < 0 || t < bodyAt)) { bodyAt = t; body = p; }
         }
         int met = SoldierShot.judge(bodyAt, blockAt, struck && hit.kind() == WorldShipRayKind.SHIP);
+        float volume = VOLUME[kind], pitch = PITCH[kind] * (0.95f + rng.nextFloat() * 0.1f);
+        // user 11-06: Musket Mod installed -> its bullet carries the round (bodies, blocks, fly-by and hit sounds); a VS hull's chip
+        // stays ours (its bullet does not touch ship blocks the way RcwsGuns.chipSoft does)
+        boolean musket = SoldierMusket.fire(l, s, from, dir, SoldierKind.DAMAGE[kind], volume, pitch);
         Vec3 at;
         switch (met) {
             case SoldierShot.BODY:
                 at = from.add(dir.scale(bodyAt));
-                body.hurt(l.damageSources().mobAttack(s), SoldierKind.DAMAGE[kind]);
+                if (!musket) body.hurt(l.damageSources().mobAttack(s), SoldierKind.DAMAGE[kind]);
                 break;
             case SoldierShot.HULL:
                 at = hit.location();
@@ -90,9 +94,9 @@ public final class SoldierFire {
             default:
                 at = end;
         }
+        if (musket) return met;   // its smoke, shot sound, fly-by and hit effects
         SoldierFx.shot(l, from, dir, at, met != SoldierShot.MISS);
-        l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.NEW_MACHINEGUN_FIRE.get(), SoundSource.HOSTILE,
-                VOLUME[kind], PITCH[kind] * (0.95f + rng.nextFloat() * 0.1f));
+        l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.NEW_MACHINEGUN_FIRE.get(), SoundSource.HOSTILE, volume, pitch);
         if (met != SoldierShot.BODY) flyby(l, from, dir, at);
         return met;
     }
