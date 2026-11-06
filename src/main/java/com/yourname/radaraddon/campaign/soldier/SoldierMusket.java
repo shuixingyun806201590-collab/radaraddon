@@ -1,10 +1,7 @@
 package com.yourname.radaraddon.campaign.soldier;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -17,8 +14,8 @@ import java.lang.reflect.Method;
 
 /**
  * User 11-06 ("用这个mod的音效和子弹逻辑"): with Musket Mod (ewewukek, MIT, modid {@code musketmod}) installed, a soldier's rifle round
- * is that mod's own bullet entity - flight time, drop, distance falloff, headshots, its fly-by and hit sounds - fired with its musket
- * sound and muzzle smoke. Soft dependency: nothing of it is shipped or compiled against; looked up by name once, and any miss turns
+ * is that mod's own bullet entity - flight time, drop, distance falloff, headshots, its fly-by and hit sounds - with its muzzle smoke;
+ * the musket shot sound itself is shipped with this mod (radaraddon:musket_fire), mod or not. Soft dependency: nothing of it is shipped or compiled against; looked up by name once, and any miss turns
  * it off for the session (SoldierFire then keeps its own hitscan, SoldierFx, the existing sounds).
  * <p>
  * Only names Musket Mod itself defines are reflected (its constructor, setVelocity, damage, setDropReduction, setPelletCount, Config,
@@ -32,7 +29,6 @@ public final class SoldierMusket {
     private static Constructor<?> ctor;
     private static Method setVelocity, setDropReduction, setPelletCount, smoke;
     private static Field damage, speedCfg, mobMulCfg;
-    private static SoundEvent fire;
 
     private SoldierMusket() {}
 
@@ -53,8 +49,7 @@ public final class SoldierMusket {
             speedCfg = cfg.getField("musketBulletSpeed");
             mobMulCfg = cfg.getField("mobDamageMultiplier");
             smoke = mod.getMethod("sendSmokeEffect", ServerLevel.class, Vec3.class, Vec3.class);
-            fire = BuiltInRegistries.SOUND_EVENT.get(new ResourceLocation("musketmod", "musket_fire"));
-            ok = fire != null;
+            ok = true;
         } catch (Throwable t) {
             ok = false;
             RadarAddonMod.LOGGER.warn("[Siege] Musket Mod found but not usable for soldiers ({}); soldiers keep their own rounds", t.toString());
@@ -80,7 +75,7 @@ public final class SoldierMusket {
             setPelletCount.invoke(b, 1);
             b.getPersistentData().putLong("CampaignSource", SoldierFire.SOURCE - Math.max(0, s.town()));
             if (!l.addFreshEntity(b)) return false;
-            l.playSound(null, from.x, from.y, from.z, fire, SoundSource.HOSTILE, volume, pitch);
+            l.playSound(null, from.x, from.y, from.z, com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds.MUSKET_FIRE.get(), SoundSource.HOSTILE, volume, pitch);
             smoke.invoke(null, l, from, dir);
             return true;
         } catch (Throwable t) {

@@ -1174,5 +1174,7 @@
   "light_lance_impact": {"sounds": [{"name": "radaraddon:light_lance/impact", "stream": false, "attenuation_distance": 64}], "subtitle": "subtitles.radaraddon.light_lance_impact"},
   "light_lance_overload": {"sounds": [{"name": "radaraddon:light_lance/overload", "stream": false, "attenuation_distance": 64}], "subtitle": "subtitles.radaraddon.light_lance_overload"},
   "light_lance_ready": {"sounds": [{"name": "radaraddon:light_lance/ready", "stream": false, "attenuation_distance": 48}], "subtitle": "subtitles.radaraddon.light_lance_ready"},
-  "light_lance_vent": {"sounds": [{"name": "radaraddon:light_lance/vent", "stream": false, "attenuation_distance": 48}], "subtitle": "subtitles.radaraddon.light_lance_vent"}
+  "light_lance_vent": {"sounds": [{"name": "radaraddon:light_lance/vent", "stream": false, "attenuation_distance": 48}], "subtitle": "subtitles.radaraddon.light_lance_vent"},
+  "musket_fire": {"sounds": [{"name": "radaraddon:musket/musket_fire", "stream": false, "attenuation_distance": 96}], "subtitle": "subtitles.radaraddon.musket_fire"},
+  "musket_fly_by": {"sounds": [{"name": "radaraddon:musket/bullet_fly_by1", "stream": false}, {"name": "radaraddon:musket/bullet_fly_by2", "stream": false}, {"name": "radaraddon:musket/bullet_fly_by3", "stream": false}], "subtitle": "subtitles.radaraddon.musket_fly_by"}
 }

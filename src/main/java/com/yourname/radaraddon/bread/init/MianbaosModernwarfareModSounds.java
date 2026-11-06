@@ -16,6 +16,9 @@ import com.yourname.radaraddon.init.ModSounds;
 
 public class MianbaosModernwarfareModSounds {
 	public static final DeferredRegister<SoundEvent> REGISTRY = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, MianbaosModernwarfareMod.MODID);
+	/** Siege soldiers' shot and the fly-by of their rounds (Musket Mod sounds, MIT; see sounds/ATTRIBUTION.txt). Additive IDs. */
+	public static final RegistryObject<SoundEvent> MUSKET_FIRE = REGISTRY.register("musket_fire", () -> SoundEvent.createVariableRangeEvent(new ResourceLocation("radaraddon", "musket_fire")));
+	public static final RegistryObject<SoundEvent> MUSKET_FLY_BY = REGISTRY.register("musket_fly_by", () -> SoundEvent.createVariableRangeEvent(new ResourceLocation("radaraddon", "musket_fly_by")));
 	public static final RegistryObject<SoundEvent> ANTIMANGRENADELAUNHER = REGISTRY.register("antimangrenadelaunher", () -> SoundEvent.createVariableRangeEvent(new ResourceLocation("radaraddon", "antimangrenadelaunher")));
 	public static final RegistryObject<SoundEvent> MEDICAL_KITS = REGISTRY.register("medical_kits", () -> SoundEvent.createVariableRangeEvent(new ResourceLocation("radaraddon", "medical_kits")));
 	public static final RegistryObject<SoundEvent> MEDICAL_PACK = REGISTRY.register("medical_pack", () -> SoundEvent.createVariableRangeEvent(new ResourceLocation("radaraddon", "medical_pack")));

@@ -78,3 +78,10 @@ track_hit_small_1-4 / track_ricochet_1-4 / track_hit_big_1-4 / track_snap_1-7 / 
 - Processing (radaraddon): down-mixed to mono, limiter at -1 dBFS; Vorbis q4, 48 kHz, not streamed
 - Use: TR-5 R1 track hits — autocannon hit (35% with a ricochet whizz), big-calibre / HEAT hit, belt / wheel broken,
   block of a broken row destroyed by a shell (TrackShellScope lets it go)
+
+## musket/musket_fire.ogg, musket/bullet_fly_by1..3.ogg
+- Source: Musket Mod 1.5.4 by ewewukek (https://github.com/ewewukek/mc-musketmod), MIT License; used for the siege soldiers' shots
+  at the user's request (11-06).
+- Musket Mod's own credits: musket_fire.ogg based on (CC0) https://freesound.org/people/straget/sounds/410552/ with a crack bit
+  from https://www.youtube.com/watch?v=yS1NDMN9Gnw; bullet_fly_by[1,2,3].ogg based on (CC0)
+  https://freesound.org/people/haydensayshi123/sounds/138680/

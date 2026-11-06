@@ -32,8 +32,8 @@ import java.util.Random;
  * PL-016 S8: the soldier's shots, server side. Gunners: this mod's own hitscan (SoldierShot scatter, WorldShipRayClip for blocks
  * and VS hulls, players' boxes for bodies; first thing met takes the round) - a player takes the kind's damage as the soldier's
  * mob attack (armour applies, vanilla hurt immunity applies), a VS hull only a rare chip of a soft block (RcwsGuns.chipSoft:
- * hardness <= 2), world blocks nothing. With Musket Mod installed its bullet entity carries the round instead (SoldierMusket). Muzzle smoke / impact specks are SoldierFx (vanilla particles); the shot sound is the existing
- * machine-gun sound pitched per kind, the miss crack the existing bullet fly-by (no new audio). Shoulder SAM: this mod's own
+ * hardness <= 2), world blocks nothing. With Musket Mod installed its bullet entity carries the round instead (SoldierMusket). Muzzle smoke / impact specks are SoldierFx (vanilla particles); the shot sound is Musket Mod's musket shot (shipped
+ * with this mod, user 11-06) pitched per kind, the miss crack its bullet fly-by. Shoulder SAM: this mod's own
  * man-portable IR missile (AntiairmissiletansheEntity, as ManpadsLauncherOps fires it) cued by the soldier's own MANPADS seeker
  * on the chosen aircraft. Top-level class; server thread.
  */
@@ -96,14 +96,14 @@ public final class SoldierFire {
         }
         if (musket) return met;   // its smoke, shot sound, fly-by and hit effects
         SoldierFx.shot(l, from, dir, at, met != SoldierShot.MISS);
-        l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.NEW_MACHINEGUN_FIRE.get(), SoundSource.HOSTILE, volume, pitch);
+        l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.MUSKET_FIRE.get(), SoundSource.HOSTILE, volume, pitch);
         if (met != SoldierShot.BODY) flyby(l, from, dir, at);
         return met;
     }
 
     /** The existing fly-by crack where a missed round passes within 3 blocks of a player. */
     private static void flyby(ServerLevel l, Vec3 from, Vec3 dir, Vec3 at) {
-        SoundEvent crack = MianbaosModernwarfareModSounds.BULLET_FLYBY.get();
+        SoundEvent crack = MianbaosModernwarfareModSounds.MUSKET_FLY_BY.get();   // user 11-06: Musket Mod's fly-by, shipped with us
         double len = from.distanceTo(at);
         for (ServerPlayer p : l.players()) {
             Vec3 r = p.getEyePosition().subtract(from);
