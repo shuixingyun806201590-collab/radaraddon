@@ -32,7 +32,7 @@ import java.util.Random;
  * PL-016 S8: the soldier's shots, server side. Gunners: this mod's own hitscan (SoldierShot scatter, WorldShipRayClip for blocks
  * and VS hulls, players' boxes for bodies; first thing met takes the round) - a player takes the kind's damage as the soldier's
  * mob attack (armour applies, vanilla hurt immunity applies), a VS hull only a rare chip of a soft block (RcwsGuns.chipSoft:
- * hardness <= 2), world blocks nothing. Tracer, muzzle flash and impact sparks are RcwsFireFx's; the shot sound is the existing
+ * hardness <= 2), world blocks nothing. Muzzle smoke / impact specks are SoldierFx (vanilla particles); the shot sound is the existing
  * machine-gun sound pitched per kind, the miss crack the existing bullet fly-by (no new audio). Shoulder SAM: this mod's own
  * man-portable IR missile (AntiairmissiletansheEntity, as ManpadsLauncherOps fires it) cued by the soldier's own MANPADS seeker
  * on the chosen aircraft. Top-level class; server thread.
@@ -90,7 +90,7 @@ public final class SoldierFire {
             default:
                 at = end;
         }
-        RcwsFireFx.machineGun(l, from, dir, at, met != SoldierShot.MISS);
+        SoldierFx.shot(l, from, dir, at, met != SoldierShot.MISS);
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.NEW_MACHINEGUN_FIRE.get(), SoundSource.HOSTILE,
                 VOLUME[kind], PITCH[kind] * (0.95f + rng.nextFloat() * 0.1f));
         if (met != SoldierShot.BODY) flyby(l, from, dir, at);
