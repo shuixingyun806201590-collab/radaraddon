@@ -1,0 +1,287 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.CampaignCitySiege;
+import com.yourname.radaraddon.campaign.CampaignIntel;
+import com.yourname.radaraddon.campaign.CampaignKind;
+import com.yourname.radaraddon.campaign.CampaignSavedData;
+import com.yourname.radaraddon.campaign.CampaignSiegeInfantryOrder;
+import com.yourname.radaraddon.campaign.CampaignUnit;
+import com.yourname.radaraddon.campaign.siege.SiegeSectors;
+import com.yourname.radaraddon.campaign.siege.SiegeTally;
+import com.yourname.radaraddon.campaign.siege.SiegeZone;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsShipCache;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+/**
+ * PL-016 S8: the siege's infantry, server side, plugged into the siege through {@link SoldierSource}
+ * (CampaignCitySiege.infantry, a SiegeInfantrySource; CampaignCitySiege itself is the siege session's and is not edited here).
+ * Keeps its own register of live soldiers per town slot (filled as soldiers join / leave the level: no level-wide entity scans);
+ * once a second takes the director's squads off CampaignCitySiege.infantryOrders and spawns them in the town under the cap
+ * (SoldierRoster / SoldierSquads); tells soldiers where the campaign's tanks drive (SoldierYield). A soldier lives only while its
+ * town is besieged (CampaignCitySiege.besieged) and city_siege is on; the siege's end(town) clears a town, city_siege off
+ * clears every town here (the siege's tick returns early then). Server thread; static state cleared on level unload. Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon")
+public final class SiegeInfantry {
+    /** Spawn at least this far from every player (blocks, horizontal), first try farther; never where no player is within REACH. */
+    static final double SPAWN_FAR = 48, SPAWN_MIN = 32, REACH = 160;
+    /** Players this close to the squad's target count as "in town" for the squad size. */
+    static final double IN_TOWN = 250;
+    static final int TRIES = 18;
+    static final double SPAWN_SPREAD = 18;
+    /** A town whose sectors the siege has not handed over yet keeps its order this long before it is dropped (ticks). */
+    static final int WAIT_SECTORS = 20 * 20;
+
+    private static final Map<Integer, Set<SiegeSoldier>> BY_TOWN = new HashMap<>();
+    /** Each besieged town's sectors as the siege last passed them to count() (the spawner needs them). */
+    private static final Map<Integer, SiegeSectors> SECTORS = new HashMap<>();
+    private static volatile List<double[]> tanks = List.of();
+    private static boolean enabled;
+    private static final Random RNG = new Random();
+    private static int squads;
+
+    private SiegeInfantry() {}
+
+    // ---------------- register ----------------
+
+    static void joined(SiegeSoldier s) {
+        if (s.town() < 0) return;
+        BY_TOWN.computeIfAbsent(s.town(), z -> new LinkedHashSet<>()).add(s);
+    }
+
+    static void left(SiegeSoldier s) {
+        Set<SiegeSoldier> set = BY_TOWN.get(s.town());
+        if (set != null) set.remove(s);
+    }
+
+    /** Live soldiers of a town (read-only view). */
+    public static Collection<SiegeSoldier> of(int town) {
+        Set<SiegeSoldier> set = BY_TOWN.get(town);
+        return set == null ? Collections.emptySet() : Collections.unmodifiableSet(set);
+    }
+
+    public static int alive(int town) {
+        int n = 0;
+        for (SiegeSoldier s : of(town)) if (s.isAlive()) n++;
+        return n;
+    }
+
+    /** The soldier's town is still under siege with city_siege on. */
+    static boolean wanted(ServerLevel l, SiegeSoldier s) {
+        return enabled && s.town() >= 0 && CampaignCitySiege.besieged(s.town());
+    }
+
+    // ---------------- SiegeInfantrySource (through SoldierSource) ----------------
+
+    static boolean available(ServerLevel l, int town) {
+        return VS2ReflectionHelper.isLiveMinecraftLevel(l) && SoldierContent.SOLDIER != null && SoldierSquads.canOrder(alive(town));
+    }
+
+    /** Each live soldier into the tally, in the sector polygon it stands in (ground from loaded chunks only). */
+    static void count(ServerLevel l, int town, SiegeSectors sec, SiegeTally tally) {
+        if (sec == null) return;
+        SECTORS.put(town, sec);
+        for (SiegeSoldier s : of(town)) {
+            if (!s.isAlive()) continue;
+            tally.enemy(sec, s.getX(), s.getY(), s.getZ(), ground(l, s));
+        }
+    }
+
+    /** Soldiers of the town within range of a non-exempt player. */
+    static int contact(ServerLevel l, int town, double range) {
+        CampaignSavedData d = CampaignSavedData.get(l);
+        int n = 0;
+        for (SiegeSoldier s : of(town)) {
+            if (!s.isAlive()) continue;
+            for (ServerPlayer p : l.players()) {
+                if (CampaignIntel.exempt(d, p)) continue;
+                if (CampaignIntel.playerPos(p).distanceToSqr(s.position()) <= range * range) { n++; break; }
+            }
+        }
+        return n;
+    }
+
+    private static int ground(ServerLevel l, SiegeSoldier s) {
+        int x = Mth.floor(s.getX()), z = Mth.floor(s.getZ());
+        if (l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return Mth.floor(s.getY());
+        return l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+    }
+
+    // ---------------- once a second ----------------
+
+    @SubscribeEvent
+    public static void tick(TickEvent.ServerTickEvent e) {
+        if (e.phase != TickEvent.Phase.END) return;
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        ServerLevel l = server == null ? null : server.getLevel(Level.OVERWORLD);
+        if (l == null || l.getGameTime() % 20 != 3 || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
+        CampaignSavedData d = CampaignSavedData.get(l);
+        enabled = CampaignCitySiege.enabled(d);
+        if (!enabled) {
+            // the siege's tick returns early with city_siege off and never calls end(): clear here
+            if (!BY_TOWN.isEmpty()) clearAll();
+            return;
+        }
+        tanks = lanes(l, d);
+        List<CampaignSiegeInfantryOrder> dropped = new ArrayList<>();
+        for (CampaignSiegeInfantryOrder o : SoldierRoster.take(CampaignCitySiege.infantryOrders, d.clock, SoldierRoster.ORDER_TTL, dropped)) {
+            if (!CampaignCitySiege.besieged(o.town)) { dropped.add(o); continue; }
+            SiegeSectors sec = SECTORS.get(o.town);
+            if (sec == null) {
+                // the siege counts before it orders, so this is rare: wait a little for the sectors, then drop
+                if (d.clock - o.at < WAIT_SECTORS) CampaignCitySiege.infantryOrders.addLast(o); else dropped.add(o);
+                continue;
+            }
+            spawnSquad(l, o, sec);
+        }
+        for (CampaignSiegeInfantryOrder o : dropped)
+            RadarAddonMod.LOGGER.info("[Siege] town {} infantry order x{} -> sector {} not spawned (stale / town not besieged)", o.town, o.count, o.sector);
+    }
+
+    private static void spawnSquad(ServerLevel l, CampaignSiegeInfantryOrder o, SiegeSectors sec) {
+        List<ServerPlayer> near = new ArrayList<>();
+        boolean flying = false;
+        CampaignSavedData d = CampaignSavedData.get(l);
+        for (ServerPlayer p : l.players()) {
+            if (CampaignIntel.exempt(d, p)) continue;
+            if (Math.hypot(p.getX() - o.x, p.getZ() - o.z) > IN_TOWN + REACH) continue;
+            near.add(p);
+            if (CampaignIntel.airborne(l, p)) flying = true;
+        }
+        int players = 0;
+        for (ServerPlayer p : near) if (Math.hypot(p.getX() - o.x, p.getZ() - o.z) <= IN_TOWN) players++;
+        int[] kinds = SoldierRoster.squad(o.count, players, alive(o.town), flying);
+        int squad = ++squads, made = 0;
+        BlockPos at = kinds.length == 0 ? null : spawnPoint(l, o.town, sec, o.sector, near);
+        if (at != null) for (int i = 0; i < kinds.length; i++) if (spawn(l, o, kinds[i], squad, i, kinds.length, at)) made++;
+        RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {}", o.town, squad, made,
+                kinds.length, java.util.Arrays.toString(kinds), o.sector, at);
+    }
+
+    private static boolean spawn(ServerLevel l, CampaignSiegeInfantryOrder o, int kind, int squad, int i, int n, BlockPos at) {
+        SiegeSoldier s = SoldierContent.SOLDIER == null ? null : SoldierContent.SOLDIER.create(l);
+        if (s == null) return false;
+        double[] off = SoldierSquads.offset(i, n);
+        double x = at.getX() + .5 + (i % 3 - 1) * 1.2, z = at.getZ() + .5 + (i / 3 - 0.5) * 1.2;
+        float yaw = (float) (Mth.atan2(o.z - z, o.x - x) * Mth.RAD_TO_DEG) - 90f;
+        s.moveTo(x, at.getY(), z, yaw, 0f);
+        s.yBodyRot = yaw;
+        s.yHeadRot = yaw;
+        s.setKind(kind);
+        s.town = o.town;
+        s.squad = squad;
+        s.goalX = o.x + off[0];
+        s.goalZ = o.z + off[1];
+        s.hasGoal = true;
+        return l.addFreshEntity(s);
+    }
+
+    /**
+     * A spawn cell in town: sectors in SoldierRoster.spawnOrder (enemy-held next to the target first, from
+     * CampaignCitySiege.holder), on standable ground near the sector's ground level (not a roof), in a loaded chunk, away from
+     * every player but within reach, not on a ship.
+     */
+    static BlockPos spawnPoint(ServerLevel l, int town, SiegeSectors sec, int target, List<ServerPlayer> near) {
+        int n = sec.zones.size();
+        int[] holder = new int[n];
+        for (int i = 0; i < n; i++) holder[i] = CampaignCitySiege.holder(town, i);
+        List<Integer> order = SoldierRoster.spawnOrder(target, sec.touch, holder);
+        SoldierWorld w = new SoldierWorld(l);
+        for (double far : new double[]{SPAWN_FAR, SPAWN_MIN}) {
+            for (int id : order) {
+                SiegeZone z = sec.zones.get(id);
+                for (int t = 0; t < TRIES; t++) {
+                    double a = RNG.nextDouble() * Math.PI * 2, r = RNG.nextDouble() * SPAWN_SPREAD;
+                    int x = Mth.floor(z.x + .5 + Math.cos(a) * r), zz = Mth.floor(z.z + .5 + Math.sin(a) * r);
+                    if (sec.at(x, zz) != id) continue;
+                    if (l.getChunkSource().getChunkNow(x >> 4, zz >> 4) == null) continue;
+                    double nearest = Double.MAX_VALUE;
+                    for (ServerPlayer p : near) nearest = Math.min(nearest, Math.hypot(p.getX() - x, p.getZ() - zz));
+                    if (nearest < far || nearest > REACH) continue;
+                    int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, zz);
+                    // the street band round the sector's floor level: a roof well above it is skipped, terraced ground still fits
+                    for (int y = Math.min(top, z.level + 6); y >= z.level - 8; y--) {
+                        if (!w.standable(x, y, zz)) continue;
+                        BlockPos at = new BlockPos(x, y, zz);
+                        if (VS2ReflectionHelper.getShipManagingPos(l, at) != null) break;
+                        return at;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Campaign tanks' lanes for SoldierYield: {x, z, vx, vz} from the live hull (blocks, blocks a tick), else the unit. */
+    private static List<double[]> lanes(ServerLevel l, CampaignSavedData d) {
+        List<double[]> out = new ArrayList<>();
+        if (BY_TOWN.isEmpty()) return out;
+        for (CampaignUnit u : d.units.values()) {
+            if (!u.alive() || u.kind != CampaignKind.T72) continue;
+            var ship = u.shipId > 0 ? VsShipCache.get(l, u.shipId) : java.util.Optional.<VsShipCache.CachedShip>empty();
+            if (ship.isPresent() && ship.get().pos() != null) {
+                var p = ship.get().pos();
+                var v = ship.get().vel() == null ? net.minecraft.world.phys.Vec3.ZERO : ship.get().vel().scale(1.0 / 20.0);
+                out.add(new double[]{p.x, p.z, v.x, v.z});
+            } else if (u.pos != null) out.add(new double[]{u.pos.x, u.pos.z, 0, 0});
+        }
+        return out;
+    }
+
+    /** Where a soldier should step to clear a campaign tank's way, or null. */
+    static double[] aside(SiegeSoldier s) {
+        for (double[] t : tanks)
+            if (SoldierYield.inWay(s.getX(), s.getZ(), t[0], t[1], t[2], t[3])) return SoldierYield.aside(s.getX(), s.getZ(), t[0], t[1], t[2], t[3]);
+        return null;
+    }
+
+    // ---------------- clearing ----------------
+
+    /** Discards every soldier of the town (taken, siege over, town gone) and forgets it. */
+    public static void clear(int town) {
+        Set<SiegeSoldier> set = BY_TOWN.remove(town);
+        SECTORS.remove(town);
+        if (set == null || set.isEmpty()) return;
+        int n = 0;
+        for (SiegeSoldier s : new ArrayList<>(set)) if (!s.isRemoved()) { s.discard(); n++; }
+        RadarAddonMod.LOGGER.info("[Siege] town {} infantry cleared ({} soldiers)", town, n);
+    }
+
+    /** Every town (city_siege switched off). */
+    public static void clearAll() {
+        for (Integer town : new ArrayList<>(BY_TOWN.keySet())) clear(town);
+        SECTORS.clear();
+    }
+
+    /** Overworld unload: forget everything (the soldiers are not saved). */
+    @SubscribeEvent
+    public static void unload(LevelEvent.Unload e) {
+        if (!(e.getLevel() instanceof ServerLevel l) || l.dimension() != Level.OVERWORLD) return;
+        BY_TOWN.clear();
+        SECTORS.clear();
+        tanks = List.of();
+        enabled = false;
+        SoldierPathBudget.clear();
+    }
+}

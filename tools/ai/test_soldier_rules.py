@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""PL-016 S8 (SOLDIER-1) offline checks: compiles the pure soldier rules (campaign/soldier, the Minecraft-free classes), the order
+class, the siege rules and city core they lean on, with tools/ai/soldier-tests, runs SoldierChecks, then re-runs it against
+mutants (each must fail) and the source contract against the base without the soldier runtime (must fail). Standard library only.
+Usage: python tools/ai/test_soldier_rules.py [--no-mutants]"""
+import pathlib, shutil, subprocess, sys, tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+PKG = "src/main/java/com/yourname/radaraddon/campaign"
+PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierContact", "SoldierTargets", "SoldierSense", "SoldierBrain",
+        "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster"]
+
+# (file under campaign/, old text, new text, section that must fail)
+MUTANTS = [
+    ("soldier/SoldierTargets.java", "if (c.type == SoldierContact.AIR) return false;", "", "targets"),
+    ("soldier/SoldierGun.java", "rounds > 0 && shouldered();", "rounds > 0;", "brain"),
+    ("soldier/SoldierSquads.java", "CAP = 24", "CAP = 25", "squads"),
+    ("soldier/SoldierRoster.java", "int n = Math.min(SoldierSquads.size(count, players), SoldierSquads.room(alive));", "int n = SoldierSquads.size(count, players);", "queue"),
+    ("soldier/SoldierBrain.java", "if (s.yieldTank) return YIELD;", "", "brain"),
+    ("soldier/SoldierBrain.java", "lockT >= SoldierKind.VERBA_LOCK", "true", "brain"),
+    ("soldier/SoldierBrain.java", "!s.friendlyInLine && ", "", "brain"),
+    ("soldier/SoldierShot.java", "bodyAt <= blockAt", "true", "shot"),
+    ("soldier/SoldierRoster.java", "if (i != target && holder[i] == FOE && t && touch[target][i]) out.add(i);", "", "queue"),
+    ("soldier/SoldierShot.java", "return walking ? s * 2 : s;", "return s;", "shot"),
+    ("soldier/SoldierPathBudget.java", "if (used >= PER_TICK) return false;", "", "budget"),
+    ("soldier/SoldierYield.java", "if (along < 0 || along > AHEAD) return false;", "", "yield"),
+    ("soldier/SoldierCover.java", "if (sx != 0 && g.solid(x + sx, y + 1, z)) return true;", "if (sx != 0 && g.solid(x - sx, y + 1, z)) return true;", "cover"),
+    ("soldier/SoldierPose.java", "if (pose == AIM) return new float[]{AIM, since < RAISE_END ? since : SHOULDERED};", "if (pose == AIM) return new float[]{AIM, since};", "pose"),
+    ("soldier/SoldierKind.java", "DAMAGE = {3.0f, 2.5f, 9.0f, 0f}", "DAMAGE = {4.5f, 2.5f, 9.0f, 0f}", "gun"),
+    ("soldier/SoldierContent.java", "CampaignCitySiege.infantry = new SoldierSource();", "", "contract"),
+    ("soldier/SiegeInfantry.java", "if (!BY_TOWN.isEmpty()) clearAll();", "", "contract"),
+    ("soldier/SiegeSoldier.java", "extends PathfinderMob", "extends net.minecraft.world.entity.monster.Pillager", "contract"),
+    ("soldier/SiegeSoldier.java", "public boolean shouldBeSaved() {\n        return false;", "public boolean shouldBeSaved() {\n        return true;", "contract"),
+]
+
+
+def compile_and_run(root: pathlib.Path, sections, quiet=False) -> int:
+    out = pathlib.Path(tempfile.mkdtemp(prefix="soldier-"))
+    try:
+        src = root / PKG
+        sources = [str(src / "soldier" / (n + ".java")) for n in PURE] + [str(src / "CampaignSiegeInfantryOrder.java")]
+        sources += [str(p) for p in sorted((src / "siege").glob("*.java")) + sorted((src / "city").glob("*.java"))]
+        sources += [str(p) for p in sorted((ROOT / "tools/ai/soldier-tests").glob("*.java"))]
+        javac = subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(out), *sources], capture_output=True, text=True)
+        if javac.returncode != 0:
+            if not quiet: sys.stdout.write(javac.stdout + javac.stderr)
+            return 2
+        r = subprocess.run(["java", "-cp", str(out), "SoldierChecks", str(root), *sections], capture_output=quiet, text=True)
+        return r.returncode
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
+
+def tree_copy(dst: pathlib.Path):
+    for rel in (PKG, "src/main/resources/assets/radaraddon/sam_models", "src/main/resources/assets/radaraddon/textures/sam"):
+        if rel.endswith("campaign"):
+            shutil.copytree(ROOT / rel, dst / rel, ignore=shutil.ignore_patterns("*.class"))
+        else:
+            (dst / rel).mkdir(parents=True, exist_ok=True)
+            for p in (ROOT / rel).glob("soldier_*"):
+                shutil.copy2(p, dst / rel / p.name)
+
+
+def main() -> int:
+    rc = compile_and_run(ROOT, [])
+    if rc != 0:
+        print("SoldierChecks FAILED on the working tree")
+        return 1
+    if "--no-mutants" in sys.argv:
+        return 0
+    bad = 0
+    for i, (rel, old, new, section) in enumerate(MUTANTS):
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="soldier-mut-"))
+        try:
+            tree_copy(tmp)
+            f = tmp / PKG / rel
+            text = f.read_text(encoding="utf-8")
+            if text.count(old) != 1:
+                print(f"mutant {i} ({rel}): anchor not found once -> harness out of date")
+                bad += 1
+                continue
+            f.write_text(text.replace(old, new), encoding="utf-8")
+            r = compile_and_run(tmp, [section], quiet=True)
+            killed = r != 0
+            print(f"mutant {i:2d} {rel:32s} [{section}]: {'killed' if killed else 'SURVIVED'}")
+            if not killed: bad += 1
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    # regression: the source contract on the base before S8 (no soldier runtime: only the pure rule files kept) must fail
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="soldier-old-"))
+    try:
+        tree_copy(tmp)
+        shutil.rmtree(tmp / PKG / "soldier" / "client", ignore_errors=True)
+        for p in (tmp / PKG / "soldier").glob("*.java"):
+            if p.stem not in PURE: p.unlink()
+        out = pathlib.Path(tempfile.mkdtemp(prefix="soldier-oldc-"))
+        try:
+            src = ROOT / PKG
+            sources = [str(src / "soldier" / (n + ".java")) for n in PURE] + [str(src / "CampaignSiegeInfantryOrder.java")]
+            sources += [str(p) for p in sorted((src / "siege").glob("*.java")) + sorted((src / "city").glob("*.java"))]
+            sources += [str(p) for p in sorted((ROOT / "tools/ai/soldier-tests").glob("*.java"))]
+            subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(out), *sources], check=True, capture_output=True)
+            rr = subprocess.run(["java", "-cp", str(out), "SoldierChecks", str(tmp), "contract"], capture_output=True, text=True)
+            fails = [l for l in rr.stdout.splitlines() if l.startswith("FAIL")]
+            print(f"pre-S8 base (no soldier runtime) contract: {'fails as expected' if rr.returncode != 0 else 'PASSES (regression test does not bite)'} - {len(fails)} failures, e.g. {fails[:3]}")
+            if rr.returncode == 0: bad += 1
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("mutants/regression:", "all killed" if bad == 0 else f"{bad} problems")
+    return 0 if bad == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

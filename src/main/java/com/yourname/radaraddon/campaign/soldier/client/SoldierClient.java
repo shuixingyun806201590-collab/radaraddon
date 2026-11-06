@@ -1,0 +1,18 @@
+package com.yourname.radaraddon.campaign.soldier.client;
+
+import com.yourname.radaraddon.campaign.soldier.SoldierContent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** PL-016 S8: client registration of the soldier's renderer. Top-level, client only. */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class SoldierClient {
+    private SoldierClient() {}
+
+    @SubscribeEvent
+    public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
+        e.registerEntityRenderer(SoldierContent.SOLDIER, SiegeSoldierRenderer::new);
+    }
+}

@@ -1,0 +1,150 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import com.yourname.radaraddon.bread.cannon.AaLauncherAmmo;
+import com.yourname.radaraddon.bread.cannon.ManpadsLauncherOps;
+import com.yourname.radaraddon.bread.entity.AntiairmissiletansheEntity;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
+import com.yourname.radaraddon.guidance.aam.IrCaptureKey;
+import com.yourname.radaraddon.guidance.aam.IrCaptureSession;
+import com.yourname.radaraddon.guidance.ir.IrCue;
+import com.yourname.radaraddon.guidance.ir.IrHeatSource;
+import com.yourname.radaraddon.guidance.ir.IrRackSeeker;
+import com.yourname.radaraddon.guidance.ir.IrRackView;
+import com.yourname.radaraddon.guidance.ir.IrSeekerFlight;
+import com.yourname.radaraddon.guidance.ir.IrSeekerSpec;
+import com.yourname.radaraddon.rcws.RcwsFireFx;
+import com.yourname.radaraddon.rcws.RcwsGuns;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.vs2.WorldShipRayHit;
+import com.yourname.radaraddon.vs2.WorldShipRayKind;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Random;
+
+/**
+ * PL-016 S8: the soldier's shots, server side. Gunners: this mod's own hitscan (SoldierShot scatter, WorldShipRayClip for blocks
+ * and VS hulls, players' boxes for bodies; first thing met takes the round) - a player takes the kind's damage as the soldier's
+ * mob attack (armour applies, vanilla hurt immunity applies), a VS hull only a rare chip of a soft block (RcwsGuns.chipSoft:
+ * hardness <= 2), world blocks nothing. Tracer, muzzle flash and impact sparks are RcwsFireFx's; the shot sound is the existing
+ * machine-gun sound pitched per kind, the miss crack the existing bullet fly-by (no new audio). Shoulder SAM: this mod's own
+ * man-portable IR missile (AntiairmissiletansheEntity, as ManpadsLauncherOps fires it) cued by the soldier's own MANPADS seeker
+ * on the chosen aircraft. Top-level class; server thread.
+ */
+public final class SoldierFire {
+    /** Campaign-side stamp on the soldier's missile (CampaignCombat / CampaignBases never intercept a stamped round; resolves to no unit). */
+    static final long SOURCE = -870000L;
+    private static final long SEEKER_RACK = 0x534f4c4449455200L;   // "SOLDIER"
+    static final float[] PITCH = {1.25f, 1.0f, 0.7f, 1.0f}, VOLUME = {1.6f, 2.0f, 2.6f, 2.0f};
+
+    private SoldierFire() {}
+
+    /** Muzzle point: eye height less a little, a little ahead along the aim. */
+    static Vec3 muzzle(SiegeSoldier s, Vec3 aim) {
+        Vec3 eye = s.getEyePosition().subtract(0, 0.25, 0);
+        Vec3 d = aim.subtract(eye);
+        return d.lengthSqr() < 1e-6 ? eye : eye.add(d.normalize().scale(0.7));
+    }
+
+    /** One round from a gunner at the aim point. Returns what it met (SoldierShot.MISS/BODY/BLOCK/HULL). */
+    static int shoot(ServerLevel l, SiegeSoldier s, Vec3 aim, boolean walking, Random rng) {
+        int kind = s.kind();
+        if (SoldierKind.antiAir(kind) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return SoldierShot.MISS;
+        Vec3 from = muzzle(s, aim);
+        double range = SoldierKind.RANGE[kind];
+        double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking), rng);
+        Vec3 dir = new Vec3(d[0], d[1], d[2]);
+        Vec3 end = from.add(dir.scale(range));
+        WorldShipRayHit hit = WorldShipRayClip.clip(l, from, end, 0L);
+        boolean struck = hit != null && hit.kind() != WorldShipRayKind.MISS && hit.location() != null;
+        double blockAt = struck ? from.distanceTo(hit.location()) : -1;
+        ServerPlayer body = null;
+        double bodyAt = -1;
+        double[] o = {from.x, from.y, from.z};
+        for (ServerPlayer p : l.players()) {
+            if (!p.isAlive() || p.isSpectator()) continue;
+            var b = p.getBoundingBox().inflate(0.1);
+            double t = SoldierShot.enter(o, d, new double[]{b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ}, range);
+            if (t >= 0 && (bodyAt < 0 || t < bodyAt)) { bodyAt = t; body = p; }
+        }
+        int met = SoldierShot.judge(bodyAt, blockAt, struck && hit.kind() == WorldShipRayKind.SHIP);
+        Vec3 at;
+        switch (met) {
+            case SoldierShot.BODY:
+                at = from.add(dir.scale(bodyAt));
+                body.hurt(l.damageSources().mobAttack(s), SoldierKind.DAMAGE[kind]);
+                break;
+            case SoldierShot.HULL:
+                at = hit.location();
+                if (rng.nextDouble() < SoldierKind.VEHICLE_CHIP[kind]) RcwsGuns.chipSoft(l, from, hit);
+                break;
+            case SoldierShot.BLOCK:
+                at = hit.location();
+                break;
+            default:
+                at = end;
+        }
+        RcwsFireFx.machineGun(l, from, dir, at, met != SoldierShot.MISS);
+        l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.NEW_MACHINEGUN_FIRE.get(), SoundSource.HOSTILE,
+                VOLUME[kind], PITCH[kind] * (0.95f + rng.nextFloat() * 0.1f));
+        if (met != SoldierShot.BODY) flyby(l, from, dir, at);
+        return met;
+    }
+
+    /** The existing fly-by crack where a missed round passes within 3 blocks of a player. */
+    private static void flyby(ServerLevel l, Vec3 from, Vec3 dir, Vec3 at) {
+        SoundEvent crack = MianbaosModernwarfareModSounds.BULLET_FLYBY.get();
+        double len = from.distanceTo(at);
+        for (ServerPlayer p : l.players()) {
+            Vec3 r = p.getEyePosition().subtract(from);
+            double along = r.dot(dir);
+            if (along < 4 || along > len + 2) continue;
+            if (r.subtract(dir.scale(along)).lengthSqr() > 9) continue;
+            Vec3 c = from.add(dir.scale(along));
+            l.playSound(null, c.x, c.y, c.z, crack, SoundSource.HOSTILE, 1.0f, 0.9f + l.random.nextFloat() * 0.2f);
+        }
+    }
+
+    /** The shoulder SAM's seeker looking at the aircraft: true when it holds that hull (IR capture of the same ship, fresh). */
+    static IrCue seek(ServerLevel l, SiegeSoldier s, Vec3 aim, long ship) {
+        Vec3 eye = s.getEyePosition();
+        Vec3 bore = aim.subtract(eye);
+        if (bore.lengthSqr() < 1e-6 || ship <= 0) return null;
+        IrRackView view = IrRackSeeker.observe(l, new IrCaptureKey(IrCaptureSession.playerKey(s.getUUID()), SEEKER_RACK), eye, bore, bore,
+                IrSeekerSpec.MANPADS, 0L, s.getUUID(), true);
+        if (view == null || !view.captured() || view.cue.kind != IrHeatSource.SHIP || view.cue.shipId != ship) return null;
+        long age = l.getGameTime() - view.tick;
+        return age >= 0 && age <= IrRackSeeker.FRESH_TICKS ? view.cue : null;
+    }
+
+    /** Launches one man-portable IR missile at the cued aircraft (as ManpadsLauncherOps.tryFire does for a player). */
+    static boolean launch(ServerLevel l, SiegeSoldier s, Vec3 aim, IrCue cue) {
+        if (cue == null || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return false;
+        Vec3 eye = s.getEyePosition();
+        Vec3 look = aim.subtract(eye);
+        if (look.lengthSqr() < 1e-6) return false;
+        look = look.normalize();
+        Vec3 from = eye.add(look.scale(2.0));
+        AbstractArrow arrow = new AntiairmissiletansheEntity(MianbaosModernwarfareModEntities.ANTIAIRMISSILETANSHE.get(), s, l);
+        arrow.setOwner(s);
+        arrow.setBaseDamage(20.0);
+        arrow.setKnockback(5);
+        arrow.setSilent(true);
+        arrow.setPos(from.x, from.y, from.z);
+        arrow.shoot(look.x, look.y, look.z, 2.0F, 0.0F);
+        AaLauncherAmmo.tagMissile(arrow, 1);
+        arrow.getPersistentData().putBoolean(ManpadsLauncherOps.NBT_MANPADS, true);
+        arrow.getPersistentData().putLong("CampaignSource", SOURCE - Math.max(0, s.town()));
+        IrSeekerFlight.cue(arrow, cue);
+        if (!l.addFreshEntity(arrow)) return false;
+        l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.ROCKET_LAUNCHER.get(), SoundSource.HOSTILE, 2.0F, 0.6F);
+        RcwsFireFx.cannonMuzzle(l, eye.add(look.scale(-0.8)), look.scale(-1));
+        return true;
+    }
+}

@@ -2653,5 +2653,6 @@
   "subtitles.radaraddon.light_lance_ready": "光矛就绪",
   "subtitles.radaraddon.light_lance_vent": "光矛散热排气",
   "block.radaraddon.beam_pd": "小型光束近防塔",
-  "block.radaraddon.beam_pd.tooltip": "只耗 FE 电（任意面输入，照射 6000 FE/秒），不用弹药。射程约 600 格，持续照射累积毁伤拦截来袭导弹/炸弹/炮弹，伤害略低于近防炮；天气效能：晴 100% / 雨 50% / 雷暴 25%。过 IFF，不打本方弹药。空手右键开面板：自主+ECS / 仅交战站 / 仅红石 / 停火，可开“也打生物”（只打敌对生物，点燃）。"
+  "block.radaraddon.beam_pd.tooltip": "只耗 FE 电（任意面输入，照射 6000 FE/秒），不用弹药。射程约 600 格，持续照射累积毁伤拦截来袭导弹/炸弹/炮弹，伤害略低于近防炮；天气效能：晴 100% / 雨 50% / 雷暴 25%。过 IFF，不打本方弹药。空手右键开面板：自主+ECS / 仅交战站 / 仅红石 / 停火，可开“也打生物”（只打敌对生物，点燃）。",
+  "entity.radaraddon.siege_soldier": "战役士兵"
 }
