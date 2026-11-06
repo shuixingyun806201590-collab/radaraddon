@@ -38,7 +38,10 @@ public final class ReflectCache {
             Method found;
             try {
                 found = owner.getMethod(name, params);
-            } catch (NoSuchMethodException | SecurityException | LinkageError e) {
+            } catch (NoSuchMethodException | LinkageError | RuntimeException e) {
+                // RuntimeException: on a dedicated server, resolving a class's public methods can hit a mod's mixin method whose
+                // signature names a client class (RuntimeDistCleaner "invalid dist DEDICATED_SERVER"); user 11-06 server log: it
+                // escaped here from VsEntityShip on ServerPlayer and kicked a player every tick ("Internal server error")
                 found = null;
             }
             cached = Optional.ofNullable(found);
@@ -64,7 +67,7 @@ public final class ReflectCache {
                         break;
                     }
                 }
-            } catch (SecurityException | LinkageError ignored) {
+            } catch (LinkageError | RuntimeException ignored) {   // see publicMethod
                 found = null;
             }
             cached = Optional.ofNullable(found);
@@ -84,7 +87,7 @@ public final class ReflectCache {
             Class<?> found;
             try {
                 found = Class.forName(name, true, context.getClassLoader());
-            } catch (ClassNotFoundException | LinkageError | SecurityException e) {
+            } catch (ClassNotFoundException | LinkageError | RuntimeException e) {   // see publicMethod
                 found = null;
             }
             cached = Optional.ofNullable(found);

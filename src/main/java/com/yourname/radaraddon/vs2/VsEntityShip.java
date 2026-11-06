@@ -19,7 +19,12 @@ final class VsEntityShip {
         if (valid(entity, mounted)) return mounted;
         // Deck contact is current only. Never use VS's lingering drag memory after the player jumps off.
         if (!entity.onGround()) return null;
-        Object drag = invoke(ReflectCache.publicMethod(entity.getClass(), "getDraggingInformation"), entity);
+        // look the getter up on VS's own interface, never on entity.getClass(): resolving every public method of ServerPlayer on a
+        // dedicated server loads the signatures of other mods' mixin methods, one of which names ClientLevel (user 11-06 kick loop)
+        Class<?> provider = ReflectCache.classVia(VsEntityShip.class, "org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider");
+        if (provider != null && !provider.isInstance(entity)) return null;
+        // fallback only if VS renamed the interface; publicMethod now swallows the dist error (cached as absent)
+        Object drag = invoke(ReflectCache.publicMethod(provider != null ? provider : entity.getClass(), "getDraggingInformation"), entity);
         if (drag == null) return null;
         Object age = invoke(ReflectCache.publicMethod(drag.getClass(), "getTicksSinceStoodOnShip"), drag);
         if (!(age instanceof Number n) || n.intValue() != 0) return null;
