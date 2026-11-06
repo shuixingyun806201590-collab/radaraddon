@@ -261,9 +261,30 @@ public final class CampaignCitySiege {
         CITY[slot] = city;
         sd.siege.put(slot, city.pack());
         sd.setDirty();
+        garrison(l, d, slot, city, sec, players(l, d, centre(cd, slot), cd.radius[slot] + IN_TOWN).size());
         all(l, "§c[攻城] " + townName(cd, slot) + "攻城开始！共 " + sec.zones.size() + " 个区块，全部拿下即攻占（区块边界在 Xaero 世界地图上）");
         RadarAddonMod.LOGGER.info("[Siege] town {} (zone {}) siege begins: {} sectors {}", slot, zoneOf(slot), sec.zones.size(), sec.zones);
         return true;
+    }
+
+    /** The defenders queued when a siege begins: soldier squads into the sectors (SiegeCity.garrisonSquads) and the garrison's
+     *  tanks to the square (SiegeDirector.garrison, for S5). The ground side takes them off the queues like the director's orders. */
+    private static void garrison(ServerLevel l, CampaignSavedData d, int slot, SiegeCity city, SiegeSectors sec, int inTown) {
+        int players = Math.max(1, inTown);
+        int soldiers = 0;
+        if (infantry != null && infantry.available(l, slot)) {
+            for (int[] sq : city.garrisonSquads()) {
+                SiegeZone t = sec.zones.get(sq[0]);
+                infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot, 0, sq[1], sq[0], t.x + .5, t.z + .5, d.clock));
+                soldiers += sq[1];
+            }
+        }
+        int sq = city.squareSector(), tanks = SiegeDirector.garrison(players, city.capital);
+        if (sq >= 0) {
+            SiegeZone t = sec.zones.get(sq);
+            tankOrders.addLast(new CampaignSiegeTankOrder(slot, tanks, sq, t.x + .5, t.z + .5, d.clock));
+        }
+        RadarAddonMod.LOGGER.info("[Siege] town {} garrison: {} soldiers in squads{}, {} tanks ordered to the square", slot, soldiers, infantry == null ? " (no soldier runtime)" : "", tanks);
     }
 
     /** The siege state of a town: in memory, or loaded from the save (null when there is no siege or its sectors are not ready). */
@@ -636,6 +657,7 @@ public final class CampaignCitySiege {
                                  List<ServerPlayer> inTown, int liveTanks, int contact) {
         SiegeDirectorInput in = new SiegeDirectorInput();
         city.fill(in);
+        if (in.frontTarget < 0) in.frontTarget = SiegeCity.busiest(LAST_P[slot]);   // nothing held yet: send them where the players are
         in.players = inTown.size();
         in.newDeaths = deaths;
         in.newDamage = damage;

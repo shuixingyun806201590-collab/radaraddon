@@ -384,6 +384,12 @@ public final class SiegeChecks {
         fz.force(2);
         boolean last = fz.events.size() == 2 && fz.events.get(1)[0] == SiegeCity.EV_WIN && fz.events.get(1)[2] == 10000 && fz.won();
         check(oneTake && again && last, "city: force() takes a sector with its reward, ignores a held one, and the last one wins the town");
+        // the garrison when a siege begins (user 11-06 test: no enemies were seen)
+        int[][] gs = SiegeCity.of(1, false, sec, 50, 10, 46).garrisonSquads();
+        int men = 0; boolean squareFirst = gs.length > 0 && gs[0][0] == 1;
+        for (int[] g : gs) men += g[1];
+        check(squareFirst && gs.length == 3 && men == 12 && men <= SiegeDirector.INFANTRY_CAP, "city: a siege begins with a squad of 4 in every sector, the square first (" + men + " soldiers)");
+        check(SiegeCity.busiest(new int[]{0, 2, 1}) == 1 && SiegeCity.busiest(new int[]{0, 0, 0}) == -1, "city: with nothing held, counterattacks go to the sector with the most players");
         // drift order: square last
         SiegeCity q = SiegeCity.of(1, false, sec, 50, 10, 44);
         for (SiegeCapture k : q.cap) { k.v = 1; k.holder = SiegeCapture.OURS; }

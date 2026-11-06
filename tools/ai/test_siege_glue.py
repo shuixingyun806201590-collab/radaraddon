@@ -111,5 +111,8 @@ check(all(k in fin[:1500] for k in ("infantry.end(l, slot)", "CampaignCityFlak.f
 check("finish(l, d, sd, slot, true)" in cs and "finish(l, d, sd, slot, false)" in cs, "commands: a win and an operator's end share finish()")
 check("putInt(\"" not in sc and "SavedData" not in sc, "commands: no save keys of their own")
 
+check("garrison(l, d, slot, city, sec," in cs and "city.garrisonSquads()" in cs and "SiegeDirector.garrison(players, city.capital)" in cs, "garrison: a beginning siege queues soldier squads and the garrison's tanks")
+check("if (in.frontTarget < 0) in.frontTarget = SiegeCity.busiest(LAST_P[slot]);" in cs, "garrison: with nothing held, ground orders go where the players are")
+
 print("ALL PASS" if not FAILS else str(len(FAILS)) + " FAILED")
 sys.exit(1 if FAILS else 0)
