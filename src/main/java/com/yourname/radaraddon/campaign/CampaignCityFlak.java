@@ -7,9 +7,7 @@ import com.yourname.radaraddon.campaign.city.CityFlakVerdict;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.event.level.LevelEvent;
@@ -234,8 +232,9 @@ public final class CampaignCityFlak {
         for (double[] p : pts) {
             Vec3 next = m.add(p[0], p[1], p[2]);
             if (!l.isPositionEntityTicking(BlockPos.containing(next))) return CityFlakVerdict.PATH_IDLE;
-            HitResult hit = l.clip(new ClipContext(prev, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
-            if (hit.getType() != HitResult.Type.MISS) return CityFlakVerdict.PATH;
+            // loaded chunks only (spark qShWKCxNww: Level.clip loaded/generated chunks on the way, 1.5-3 s ticks)
+            com.yourname.radaraddon.vs2.WorldShipRayHit hit = com.yourname.radaraddon.vs2.WorldShipRayClip.clipWorld(l, prev, next);
+            if (!hit.miss()) return CityFlakVerdict.PATH;
             prev = next;
         }
         return 0;
@@ -251,8 +250,11 @@ public final class CampaignCityFlak {
     private static boolean inSight(ServerLevel l, Vec3 m, Vec3 p) {
         Vec3 from = m.add(p.subtract(m).normalize().scale(1.5));
         if (!l.isLoaded(BlockPos.containing(p))) return true;
-        HitResult hit = l.clip(new ClipContext(from, p, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
-        return hit.getType() == HitResult.Type.MISS || hit.getLocation().distanceToSqr(p) < 16;
+        // spark qShWKCxNww (11-06): Level.clip (VS clipIncludeShips) over a 500-900 block line read every block through
+        // Level.getBlockState and loaded, even generated, chunks on the way: 10.6 % of the server thread, 1.5-3 s ticks. Loaded
+        // chunks only (an unloaded stretch counts as clear; the path check before firing only accepts ticking chunks anyway).
+        com.yourname.radaraddon.vs2.WorldShipRayHit hit = com.yourname.radaraddon.vs2.WorldShipRayClip.clipWorld(l, from, p);
+        return hit.miss() || hit.location().distanceToSqr(p) < 16;
     }
 
     private static boolean silenced(CityGun g, long now) {

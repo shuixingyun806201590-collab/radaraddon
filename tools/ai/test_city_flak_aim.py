@@ -158,6 +158,14 @@ public class CampaignCiws { public static java.util.List<CiwsVsTargeting.Aim> AI
     for (CiwsVsTargeting.Aim a0 : AIR) { double d = m.distanceTo(a0.pos()); if (d > range) continue; CiwsVsTargeting.Aim a = new CiwsVsTargeting.Aim(a0.shipId(), a0.pos(), a0.velTick(), a0.aircraft(), d);
       if (!ok.test(a)) continue; if (a.shipId() == keep) return a; if (best == null || a.dist() < best.dist()) best = a; }
     return best; } }''',
+    # vs2 loaded-only world ray (spark qShWKCxNww): the stub walks the stub level's solid set like clip() above
+    'com/yourname/radaraddon/vs2/WorldShipRayHit.java': '''package com.yourname.radaraddon.vs2;
+public record WorldShipRayHit(net.minecraft.world.phys.Vec3 location, boolean hitBlock) { public boolean miss() { return !hitBlock; } }''',
+    'com/yourname/radaraddon/vs2/WorldShipRayClip.java': '''package com.yourname.radaraddon.vs2;
+import net.minecraft.world.phys.*;
+public final class WorldShipRayClip { public static WorldShipRayHit clipWorld(net.minecraft.server.level.ServerLevel l, Vec3 a, Vec3 b) {
+  HitResult h = l.clip(new net.minecraft.world.level.ClipContext(a, b, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, null));
+  return new WorldShipRayHit(h.getLocation(), h.getType() != HitResult.Type.MISS); } }''',
     'com/yourname/radaraddon/campaign/CampaignGepardGun.java': '''package com.yourname.radaraddon.campaign;
 import net.minecraft.world.phys.Vec3;
 public class CampaignGepardGun { static final double SPEED = 7.0;
