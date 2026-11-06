@@ -112,7 +112,7 @@ check("finish(l, d, sd, slot, true)" in cs and "finish(l, d, sd, slot, false)" i
 check("putInt(\"" not in sc and "SavedData" not in sc, "commands: no save keys of their own")
 
 check("garrison(l, d, slot, city, sec," in cs and "city.garrisonSquads(players)" in cs and "SiegeDirector.garrison(players, city.capital)" in cs, "garrison: a beginning siege queues soldier squads and the garrison's tanks")
-check("in.playerTarget = SiegeCity.busiest(LAST_P[slot]);" in cs, "garrison: with nothing held, tank orders (not infantry) may go where the players are")
+check("playerTarget" not in cs and "busiest(LAST_P" not in cs, "garrison: with nothing held there is no ground counterattack (the garrison is the opening threat)")
 
 check("steer(l, d, slot, c, inTown);" in cs and "IDLE_HOME = 180" in cs and "CampaignIntel.TRACK_HOLD" in cs, "aircraft: siege aircraft re-aimed at players in town every second, home after 3 min with nobody")
 check("if (!heli && CampaignIntel.playerShip(p) == 0) continue;" in cs and "in.playersInVehicles = true" in cs, "aircraft: fixed-wing only go for players in vehicles; the director knows whether any are")

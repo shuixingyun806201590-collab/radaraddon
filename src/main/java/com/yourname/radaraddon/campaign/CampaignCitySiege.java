@@ -697,7 +697,6 @@ public final class CampaignCitySiege {
                                  List<ServerPlayer> inTown, int liveTanks, int contact) {
         SiegeDirectorInput in = new SiegeDirectorInput();
         city.fill(in);
-        in.playerTarget = SiegeCity.busiest(LAST_P[slot]);   // nothing held yet: tanks (not infantry) may go where the players are
         in.players = inTown.size();
         in.newDeaths = deaths;
         in.newDamage = damage;

@@ -313,13 +313,13 @@ public final class SiegeChecks {
         SiegeDirector dv = new SiegeDirector(14);
         for (int t = 0; t < 3000; t++) { SiegeOrder o = dv.step(ji, 5); if (o != null && (o.kind == SiegeDirector.JET || o.kind == SiegeDirector.BOMBERS)) fixedInCars = true; }
         check(!fixedOnFoot && fixedInCars, "director: jets and bombers only when a player in town is in a vehicle");
-        // nothing held yet: tanks may go for the players' sector, infantry never (SOLDIER-1 balance run 11-06)
+        // nothing held yet: no ground counterattack at all - the garrison is the opening threat (SOLDIER-1 balance run 11-06)
         SiegeDirector dp = new SiegeDirector(15);
         SiegeDirectorInput pi = new SiegeDirectorInput();
-        pi.players = 1; pi.sectors = 6; pi.held = 0; pi.frontTarget = -1; pi.playerTarget = 2; pi.infantry = true;
-        boolean tankAtPlayers = false, footAtPlayers = false;
-        for (int t = 0; t < 3000; t++) { SiegeOrder o = dp.step(pi, 5); if (o == null) continue; if (o.kind == SiegeDirector.TANKS && o.target == 2) tankAtPlayers = true; if (o.kind == SiegeDirector.INFANTRY) footAtPlayers = true; }
-        check(tankAtPlayers && !footAtPlayers, "director: with nothing held, tanks go for the players' sector, infantry does not");
+        pi.players = 1; pi.sectors = 6; pi.held = 0; pi.frontTarget = -1; pi.infantry = true;
+        boolean ground = false;
+        for (int t = 0; t < 3000; t++) { SiegeOrder o = dp.step(pi, 5); if (o != null && (o.kind == SiegeDirector.TANKS || o.kind == SiegeDirector.INFANTRY)) ground = true; }
+        check(!ground, "director: with nothing held, no tank or infantry counterattack (aircraft only)");
         SiegeDirectorInput none = new SiegeDirectorInput();
         none.players = 0; none.sectors = 6;
         SiegeDirector d2 = new SiegeDirector(8);
