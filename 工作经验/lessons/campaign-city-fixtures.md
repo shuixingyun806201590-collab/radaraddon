@@ -29,3 +29,4 @@
 - 症状（读码）：M1 锁全部非 `minecraft:` 方块，车站、轨道、车挡也在内；右键被取消 → 不能在站里组装火车。
 - 修复：`CampaignCityLock.fixture` 对 `CityStation.railway(id)` 放行（旧档按方块判）；钢炮等照锁。
 - 验证：`test_campaign_city_fixtures.py` 17 项 + rail-lock 变异；实机待验。
+- 相关：游戏端类型检查的办法见 [campaign-game-typecheck](campaign-game-typecheck.md)。

@@ -58,6 +58,30 @@ final class CityFlak {
         return Math.abs(dx) >= Math.abs(dz) ? (dx >= 0 ? "east" : "west") : (dz >= 0 ? "south" : "north");
     }
 
+    /** The way in on the compass {ax, az} and across it {px, pz} (a light pair stands side by side across it). */
+    static int[] axes(double fx, double fz) {
+        int px = (int) Math.round(-fz), pz = (int) Math.round(fx);
+        int ax = (int) Math.round(fx), az = (int) Math.round(fz);
+        if (Math.abs(ax) + Math.abs(az) != 1) { if (Math.abs(fx) >= Math.abs(fz)) az = 0; else ax = 0; }
+        if (Math.abs(px) + Math.abs(pz) != 1) { px = -az; pz = ax; }
+        return new int[]{ax, az, px, pz};
+    }
+
+    /** The barrels' top block of a heavy gun / a light pair, by kind (above the mount on lev). */
+    static final int[] TOP = {7, 5};
+
+    /**
+     * PL-016 S4a (user 11-06: the town's air defence fires shells made at the guns' muzzles, the guns never assembled): the muzzles of
+     * a position built by {@link #build} on level lev - {x, y, z} the air block over each barrel's top, its sky open (the barrels
+     * point straight up): one for a heavy gun, two for a light pair.
+     */
+    static int[][] muzzles(int kind, int cx, int cz, int lev, double fx, double fz) {
+        int y = lev + TOP[kind] + 1;
+        if (kind == HEAVY) return new int[][]{{cx, y, cz}};
+        int[] a = axes(fx, fz);
+        return new int[][]{{cx, y, cz}, {cx + a[2], y, cz + a[3]}};
+    }
+
     /** Builds the position; returns {x, top of the gun, z} (the block the checks find standing). */
     static int[] build(int kind, CityPlan plan, int cx, int cz, int lev, double fx, double fz) {
         double r = RADIUS[kind];
@@ -92,10 +116,8 @@ final class CityFlak {
                     } else plan.set(x, lev, z, BANK);
                 }
             }
-        int px = (int) Math.round(-fz), pz = (int) Math.round(fx);                   // across the way in
-        int ax = (int) Math.round(fx), az = (int) Math.round(fz);                    // toward it, on the compass
-        if (Math.abs(ax) + Math.abs(az) != 1) { if (Math.abs(fx) >= Math.abs(fz)) az = 0; else ax = 0; }
-        if (Math.abs(px) + Math.abs(pz) != 1) { px = -az; pz = ax; }
+        int[] axes = axes(fx, fz);
+        int ax = axes[0], az = axes[1], px = axes[2], pz = axes[3];                  // toward the way in on the compass, across it
         int top;
         if (heavy) {
             // the cruciform carriage: four outriggers on their feet
@@ -107,7 +129,7 @@ final class CityFlak {
             plan.set(cx, lev + 2, cz, QF_BREECH);
             plan.set(cx, lev + 3, cz, CHAMBER);
             for (int k = 4; k <= 7; k++) plan.set(cx, lev + k, cz, BARREL);
-            top = lev + 7;
+            top = lev + TOP[HEAVY];
             // the shield before the breech, the layer's and trainer's seats behind it
             for (int s = -1; s <= 1; s++) for (int k = 2; k <= 3; k++) plan.set(cx + ax + px * s, lev + k, cz + az + pz * s, String.format(SHIELD, toward));
             for (int s = -1; s <= 1; s += 2) plan.set(cx - ax + px * s, lev + 1, cz - az + pz * s, String.format(SEAT, away));
@@ -133,7 +155,7 @@ final class CityFlak {
                 plan.set(c[0], lev + 5, c[1], AC_MUZZLE);
                 plan.set(c[0] + ax, lev + 2, c[1] + az, String.format(SHIELD, toward));
             }
-            top = lev + 5;
+            top = lev + TOP[LIGHT];
             plan.set(cx - ax, lev + 1, cz - az, String.format(SEAT, away));
             plan.set(cx - ax * 2 - px, lev + 1, cz - az * 2 - pz, BOX);
             plan.set(cx - ax * 2, lev + 1, cz - az * 2, BOX);

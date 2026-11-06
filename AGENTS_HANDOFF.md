@@ -39,7 +39,7 @@
 
 ## 最近结果（最多 3 条）
 - 11-05 [AGGR-1](docs/ai/tasks/2026-11-05-aggr1-campaign-fighter.md)已合
-- 11-06 CITY-16~31(v37)自动刷城、RD-10、[RAIL-2](docs/ai/tasks/2026-11-05-rail2-intertown-lines.md)已合，城镇/铁路默认开
+- 11-06 CITY-16~31、RD-10、[RAIL-2](docs/ai/tasks/2026-11-05-rail2-intertown-lines.md)、[S4a](docs/ai/tasks/2026-11-06-s4a-city-flak.md)城防空(v38)已合，城镇/铁路默认开
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。

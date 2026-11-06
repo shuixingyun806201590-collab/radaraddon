@@ -78,7 +78,7 @@ final class CampaignCityBuild {
         if (UNDO[zone]) {
             CampaignRoadJournal j = journal(l, zone);
             int n = j.undo(l, budget);
-            if (j.size() == 0) { UNDO[zone] = false; cd.state[zone] = CampaignCityData.UNDONE; cd.setDirty(); RadarAddonMod.LOGGER.info("Campaign city of zone {} removed", zone); }
+            if (j.size() == 0) { UNDO[zone] = false; cd.state[zone] = CampaignCityData.UNDONE; cd.clearGuns(zone); cd.setDirty(); RadarAddonMod.LOGGER.info("Campaign city of zone {} removed", zone); }
             return n;
         }
         int st = cd.state[zone];
@@ -207,6 +207,7 @@ final class CampaignCityBuild {
                 }
                 cd.heights[zone] = w.heights;
                 cd.fixtures(zone, w.fixtures);                       // locked from the first block on (CITY-4 economy review M1)
+                cd.guns(zone, CampaignCityData.GUNS_PLANNED, w.plan.guns, null);   // PL-016 S4a: its guns' muzzles for the campaign's shells
                 cd.planner[zone] = CityPlanner.VERSION;              // the version it is built with (a restart re-plans with it only)
                 cd.doneChunks[zone].clear();
                 cd.state[zone] = CampaignCityData.BUILDING;
@@ -216,7 +217,7 @@ final class CampaignCityBuild {
                 RadarAddonMod.LOGGER.info("Campaign city zone {} planned for good: {} houses, {} blocks, {} kept columns left out", zone, w.plan.houses.size(), w.ox.length, w.heights.blocked.size());
                 if (FORCED[zone] || w.plan.airport != null) {
                     long fill = 0, cut = 0;                      // CITY-21 §11: the banks round the field
-                    for (int[] bk : w.plan.airportBanks.values()) { if (bk[1] == com.yourname.radaraddon.campaign.city.CityEarthworks.CUT) cut += bk[2] - bk[0]; else fill += Math.max(0, bk[0] - bk[2]); }
+                    for (int[] bank : w.plan.airportBanks.values()) { if (bank[1] == com.yourname.radaraddon.campaign.city.CityEarthworks.CUT) cut += bank[2] - bank[0]; else fill += Math.max(0, bank[0] - bank[2]); }
                     boolean made = w.plan.log.stream().anyMatch(s0 -> s0.contains("ground made for it")), drained = w.plan.log.stream().anyMatch(s0 -> s0.contains("ground drained"));
                     CampaignCities.tell(l, zone, "规划完成：" + w.plan.name + w.plan.styleWords() + "，" + w.plan.houses.size() + " 栋房子" + w.plan.squareWords() + w.plan.portWords() + (w.plan.airport != null ? "，机场在中心以外 " + (int) Math.hypot(w.plan.airport.x((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.x[zone], w.plan.airport.z((int) com.yourname.radaraddon.campaign.city.CityAirport.AC, 60) - cd.z[zone]) + " 格" : "")
                             + (made ? "，机场场地是改地形造出来的" : "") + (drained ? "，城里的浅水塘填平了" : "") + (fill + cut > 0 ? "，场地四周修坡（填 " + fill + "、挖 " + cut + " 方块）" : "")
@@ -239,7 +240,31 @@ final class CampaignCityBuild {
         w.phase = 3;
     }
 
-    /** RAIL-2: a town's plan while it is in memory (being built, or re-planned after a restart), else null. */
+    /** PL-016 S4a: the town's journal if it is in memory already (else null: read from its file off the server thread). */
+    static CampaignRoadJournal journalIfLoaded(int slot) {
+        CampaignRoadJournal j = JOURNALS[slot];
+        return j != null && j.loaded ? j : null;
+    }
+
+    /**
+     * PL-016 S3 (asked by the siege session): a built town planned again from its saved snapshot, on the planner pool; null without a
+     * snapshot or when it was built by another planner version (the plan would not be the town that stands). Not kept here: the
+     * caller holds it as long as it needs it (a capital's plan is large).
+     */
+    static CompletableFuture<CityPlan> replan(CampaignCityData cd, int slot) {
+        CityHeights h = cd.heights[slot];
+        if (h == null || cd.planner[slot] != CityPlanner.VERSION) return null;
+        int x = cd.x[slot], z = cd.z[slot], ex = cd.ex[slot], ez = cd.ez[slot], ey = cd.ey[slot];
+        long seed = cd.seed[slot];
+        CityParams params = params(cd, slot);
+        return CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, params, x, z, ex, ez, ey, seed), pool());
+    }
+
+    /**
+     * RAIL-2: a town's plan while it is in memory, else null: a building town's from the first tick after a restart once re-planned
+     * from its snapshot (seconds; never when it was begun by another planner version: paused), a built town's only in the session it
+     * was finished in (a built town is not planned again: {@link #replan}).
+     */
     static CityPlan planOf(int slot) {
         CampaignCityWork w = WORK[slot];
         return w == null || w.phase < 5 ? null : w.plan;
@@ -311,6 +336,7 @@ final class CampaignCityBuild {
                 if (!w.future.isDone()) return 0;
                 try { w.unpack(w.future.get()); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign city zone {} re-plan failed: {}", zone, ex.toString()); return 0; }
                 cd.fixtures(zone, w.fixtures);                       // a city begun before the fixtures key existed gets them now
+                cd.guns(zone, CampaignCityData.GUNS_PLANNED, w.plan.guns, null);
                 w.phase = 5;
             } else {
                 if (!cd.replanAllowed(zone)) {                    // begun by another planner version: do not go on building a different plan
@@ -522,6 +548,7 @@ final class CampaignCityBuild {
                 sb.append(" 第").append(Math.min(w.band + 1, bands(cd.x[z] - size / 2, size))).append('/').append(bands(cd.x[z] - size / 2, size)).append("片");
             }
             if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
+            sb.append(CampaignCityGuns.words(cd, z));                // PL-016 S4a: its air defence
             if (UNDO[z]) sb.append(" 拆除中");
             if (!cd.replanAllowed(z)) sb.append(" 规划器版本不符（建城 v").append(cd.planner[z]).append("，当前 v").append(CityPlanner.VERSION).append("）：暂停续建，可 undo");
             sb.append('\n');
@@ -538,6 +565,8 @@ final class CampaignCityBuild {
         if (zone < 0 || zone >= SLOTS || !cd.sited(zone)) return "城 " + zone + " 没有城镇（/campaign cities status 看编号）";
         UNDO[zone] = true;
         cd.fixtures[zone].clear();                                  // undo frees them (the undo itself puts the ground back)
+        cd.clearGuns(zone);                                         // PL-016 S4a: its guns fall silent
+        CampaignCityGuns.dropped(zone);
         cd.setDirty();
         if (WORK[zone] != null) reset(l, zone, WORK[zone]);
         return "城 " + zone + " 拆除中：恢复 " + journal(l, zone).size() + " 格（玩家后来改过的不动）";

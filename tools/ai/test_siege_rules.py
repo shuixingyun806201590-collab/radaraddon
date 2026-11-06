@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PL-016 S0/S1 offline checks: compiles the pure city core (campaign/city), the siege rules (campaign/siege) and the offline city
+"""PL-016 S0/S1 offline checks: compiles the pure city core (campaign/city, with campaign/rail), the siege rules (campaign/siege) and the offline city
 scenes (tools/ai/city-tests) with the siege checks (tools/ai/siege-tests), then runs SiegeChecks: capture sectors tile every
 offline town and the capital, capture/income rules, and the director over simulated sieges. Standard library only.
 Usage: python tools/ai/test_siege_rules.py [--no-preview]"""
@@ -12,6 +12,7 @@ SRC = ROOT / "src/main/java/com/yourname/radaraddon/campaign"
 def main() -> int:
     out = pathlib.Path(tempfile.mkdtemp(prefix="siege-"))
     try:
+        # the city core uses the pure railway core (CITY-28 freight line, RAIL-2 lines); both standard Java only
         sources = sorted(str(p) for p in list((SRC / "city").glob("*.java")) + list((SRC / "rail").glob("*.java")) + list((SRC / "siege").glob("*.java"))
                          + list((ROOT / "tools/ai/city-tests").glob("*.java")) + list((ROOT / "tools/ai/siege-tests").glob("*.java")))
         javac = subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(out), *sources], capture_output=True, text=True)
