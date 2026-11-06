@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "units_per_block": 16,
   "coordinates": {
     "up": "+Y",
@@ -80,13 +80,18 @@
     ],
     "rifle_muzzle": [
       0,
-      1.55,
-      -12
+      1.5,
+      -14.28
     ],
     "lmg_muzzle": [
       0,
-      1.55,
-      -15.7
+      1.6,
+      -21.025
+    ],
+    "svd_muzzle": [
+      0,
+      1.48,
+      -23.08
     ],
     "magazine_grab": [
       0,
@@ -112,5 +117,18 @@
     "art only; not registered entities",
     "No projectile, ammunition, AI, damage, sound or inventory logic",
     "Item display transforms require Minecraft validation"
-  ]
+  ],
+  "weapon_identity": {
+    "field_rifle": "AK-47",
+    "squad_lmg": "PKM",
+    "marksman_svd": "SVD"
+  },
+  "item_renderer": {
+    "type": "custom BEWLR using SamModels",
+    "implemented": false,
+    "warning": "builtin/entity item JSON is only an integration declaration; register a custom item renderer before use or it will be invisible",
+    "geometry": "mixed BB cube + mesh; SamNode triangle faces repeat their last vertex to form a zero-area fourth corner"
+  },
+  "reload_presentation": "Stylized reusable magazine/PKM ammunition-box motion only. No cover/belt/loading procedure or gameplay event simulation.",
+  "sniper_pose": "Independent lower hold/aim stance clears long Illager face and PSO-style eyecup; not a tested first-person sight alignment."
 }

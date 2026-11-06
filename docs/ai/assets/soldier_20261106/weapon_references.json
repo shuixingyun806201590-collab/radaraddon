@@ -1,0 +1,26 @@
+{
+  "revision": "R3",
+  "purpose": "Exterior silhouette references for stylized Minecraft art; not manufacturing plans or operating instructions.",
+  "references": [
+    {
+      "model": "AK-47",
+      "page": "https://www.safar-publishing.com/post/very-brief-history-of-ak-evolution-from-the-creation-till-today",
+      "photo": "https://static.wixstatic.com/media/573e80_5340736f88e04aeb9a9aa4be9591948f~mv2.jpg",
+      "checked": "Downloaded and visually inspected exterior photograph: wood buttstock, upper/lower handguard, curved magazine, elevated front sight. Broad AK family reference; not a verified serial-number variant replica."
+    },
+    {
+      "model": "PKM",
+      "page": "https://www.awm.gov.au/collection/C1018175",
+      "photo": "https://s3-ap-southeast-2.amazonaws.com/awm-media/collection/REL31391/screen/3828550.JPG",
+      "checked": "Australian War Memorial REL31391 exterior photo downloaded and visually inspected: open wooden stock, carrying handle, long barrel and folded bipod. Ammunition box is a stylized game accessory."
+    },
+    {
+      "model": "SVD",
+      "page": "https://commons.wikimedia.org/wiki/File:SVD_rifle_detail.jpg",
+      "checked": "PSO-1 reference page read; original image download returned HTTP 403. SVD thumbnail search supplied wood thumbhole stock / long foreend / scope cues. No claim of measured or exact replica."
+    }
+  ],
+  "photographs_included_in_package": false,
+  "textures": "New wood and metal pixel atlases authored for these meshes; no reference photograph used as a texture.",
+  "gameplay": "No ballistics, ammunition behavior, combat AI or real mechanical internals."
+}

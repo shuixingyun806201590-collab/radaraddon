@@ -1,0 +1,91 @@
+{
+  "native_exports": [
+    "soldier_rifle_hold",
+    "soldier_rifle_aim",
+    "soldier_rifle_reload",
+    "soldier_rifle_walk",
+    "soldier_lmg_hold",
+    "soldier_lmg_aim",
+    "soldier_lmg_reload",
+    "soldier_lmg_walk",
+    "soldier_sniper_hold",
+    "soldier_sniper_aim",
+    "soldier_sniper_reload",
+    "soldier_sniper_walk",
+    "soldier_unarmed",
+    "field_rifle",
+    "squad_lmg",
+    "marksman_svd"
+  ],
+  "stock_holes": [
+    {
+      "model": "squad_lmg",
+      "hole_art_point": [
+        0,
+        0.25,
+        4.7
+      ],
+      "through_x_clear": true,
+      "upper_rail_present": true
+    },
+    {
+      "model": "marksman_svd",
+      "hole_art_point": [
+        0,
+        0,
+        4.2
+      ],
+      "through_x_clear": true,
+      "upper_rail_present": true
+    }
+  ],
+  "contact_points": [
+    {
+      "model": "squad_lmg",
+      "parts": [
+        "pkm_carry_handle_stem",
+        "pkm_carry_handle_grip"
+      ],
+      "shared_interior_point": [
+        0,
+        3.7,
+        -8.6
+      ]
+    },
+    {
+      "model": "marksman_svd",
+      "parts": [
+        "svd_stock",
+        "svd_cheek_pad"
+      ],
+      "shared_interior_point": [
+        0,
+        1.59,
+        3.5
+      ]
+    },
+    {
+      "model": "marksman_svd",
+      "parts": [
+        "svd_optic_bridge",
+        "svd_optic_tube"
+      ],
+      "shared_interior_point": [
+        -0.36,
+        3.41,
+        -1
+      ]
+    }
+  ],
+  "unchanged_uniform_faces": 396,
+  "mutations": [
+    "duplicated_coplanar_stock",
+    "squad_lmg_filled_stock_hole",
+    "marksman_svd_filled_stock_hole"
+  ],
+  "coplanar_exterior_checks": [
+    "field_rifle",
+    "squad_lmg",
+    "marksman_svd"
+  ]
+}

@@ -15,7 +15,7 @@ def add(name,offset,angle=0,clip='hold',t=0):
   if o.animation_data:o.animation_data_clear()
  if name.startswith('soldier_') and name!='soldier_unarmed':
   sys.path.insert(0,str(Path(__file__).parent));from build import pose,quat
-  poses,_=pose(clip,t)
+  poses,_=pose(clip,t,{'soldier_lmg':'lmg','soldier_sniper':'svd'}.get(name,'rifle'))
   for o in obs:
    bone=o.name.split('.')[0]
    if bone not in poses:continue
@@ -43,11 +43,21 @@ if mode=='face_compare':
 elif mode=='lineup':
  add('soldier_rifle',(-1.3,0,0),-10,'hold',0)
  add('soldier_lmg',(0,0,0),22,'aim',1.5)
- add('soldier_unarmed',(1.3,0,0),165)
+ add('soldier_sniper',(1.3,0,0),-15,'hold',0)
  target=Vector((0,0,1.08));scale=5.1;loc=Vector((-4,9,4.6));res=(1800,1120)
-elif mode=='weapons':
- add('field_rifle',(-.65,0,1),0);add('squad_lmg',(.65,0,1),0)
- target=Vector((0,.1,1));scale=2.7;loc=Vector((-6,8,5));res=(1600,1000)
+elif mode in ['weapons','weapons_grey','weapons_side','weapons_before']:
+ # Same scale and camera on all three rows; muzzle towards screen right.
+ for name,z in [('field_rifle',2.05),('squad_lmg',1.22),('marksman_svd',.39)]:
+  if mode=='weapons_before':
+   if name=='marksman_svd':continue
+   name='before_weapon_revision/'+name
+  add(name,(0,0,z),0)
+ if mode=='weapons_grey':
+  for o in bpy.context.scene.objects:
+   if o.type=='MESH':
+    mat=bpy.data.materials.new('clay');mat.diffuse_color=(.38,.43,.4,1);o.data.materials.clear();o.data.materials.append(mat)
+ target=Vector((0,.32,1.24));scale=3.05;loc=Vector((-9,2.5,2.4)) if mode not in ['weapons_side'] else Vector((-10,0,0));res=(1800,1500)
+
 else:
  add('soldier_rifle',(0,0,0),0,mode,1.5 if mode=='aim' else 1.4 if mode=='reload' else 0)
  target=Vector((0,0,1.05));scale=2.7;loc=Vector((-5,9,3.5));res=(1200,1200)
@@ -57,5 +67,5 @@ bpy.ops.object.camera_add(location=target+loc);cam=bpy.context.object;cam.rotati
 sc=bpy.context.scene;sc.camera=cam;sc.world=bpy.data.worlds.new('world');sc.world.use_nodes=True;sc.world.node_tree.nodes['Background'].inputs[0].default_value=(.73,.78,.68,1);sc.world.node_tree.nodes['Background'].inputs[1].default_value=.65
 for name,loc,power,size in [('soft_key',(-3,5,7),650,5),('fill',(4,2,5),300,4)]:
  data=bpy.data.lights.new(name,'AREA');data.energy=power;data.shape='DISK';data.size=size;o=bpy.data.objects.new(name,data);bpy.context.collection.objects.link(o);o.location=loc;o.rotation_euler=(target-o.location).to_track_quat('-Z','Y').to_euler()
-sc.render.engine='CYCLES';sc.cycles.samples=32;sc.cycles.use_denoising=False;sc.render.resolution_x,sc.render.resolution_y=res;sc.render.resolution_percentage=100;sc.view_settings.view_transform='Standard';sc.view_settings.look='None';sc.render.image_settings.file_format='PNG';sc.render.filepath=str(OUT/(mode+'.png'))
+sc.render.engine='CYCLES';sc.cycles.samples=32;sc.cycles.use_denoising=False;sc.render.resolution_x,sc.render.resolution_y=res;sc.render.resolution_percentage=int(args[1]) if len(args)>1 else 100;sc.view_settings.view_transform='Standard';sc.view_settings.look='None';sc.render.image_settings.file_format='PNG';sc.render.filepath=str(OUT/(mode+'.png'))
 bpy.ops.render.render(write_still=True)

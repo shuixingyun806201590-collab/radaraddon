@@ -1,6 +1,6 @@
 [
   {
-    "name": "lmg_receiver",
+    "name": "pkm_receiver",
     "face": "north",
     "rect": [
       1,
@@ -8,10 +8,10 @@
       5,
       5
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_receiver",
+    "name": "pkm_receiver",
     "face": "south",
     "rect": [
       7,
@@ -19,1040 +19,2569 @@
       11,
       5
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_receiver",
+    "name": "pkm_receiver",
     "face": "west",
     "rect": [
       13,
       1,
-      26,
+      30,
       5
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_receiver",
+    "name": "pkm_receiver",
     "face": "east",
     "rect": [
-      28,
+      32,
       1,
-      41,
-      5
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_receiver",
-    "face": "up",
-    "rect": [
-      43,
-      1,
-      47,
-      14
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_receiver",
-    "face": "down",
-    "rect": [
       49,
-      1,
-      53,
-      14
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_stock",
-    "face": "north",
-    "rect": [
-      55,
-      1,
-      58,
       5
     ],
-    "material": "stock"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_stock",
-    "face": "south",
-    "rect": [
-      60,
-      1,
-      63,
-      5
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_stock",
-    "face": "west",
-    "rect": [
-      65,
-      1,
-      73,
-      5
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_stock",
-    "face": "east",
-    "rect": [
-      75,
-      1,
-      83,
-      5
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_stock",
-    "face": "up",
-    "rect": [
-      85,
-      1,
-      88,
-      9
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_stock",
-    "face": "down",
-    "rect": [
-      90,
-      1,
-      93,
-      9
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_buttplate",
-    "face": "north",
-    "rect": [
-      95,
-      1,
-      99,
-      6
-    ],
-    "material": "boot"
-  },
-  {
-    "name": "lmg_buttplate",
-    "face": "south",
-    "rect": [
-      101,
-      1,
-      105,
-      6
-    ],
-    "material": "boot"
-  },
-  {
-    "name": "lmg_buttplate",
-    "face": "west",
-    "rect": [
-      107,
-      1,
-      109,
-      6
-    ],
-    "material": "boot"
-  },
-  {
-    "name": "lmg_buttplate",
-    "face": "east",
-    "rect": [
-      111,
-      1,
-      113,
-      6
-    ],
-    "material": "boot"
-  },
-  {
-    "name": "lmg_buttplate",
-    "face": "up",
-    "rect": [
-      115,
-      1,
-      119,
-      3
-    ],
-    "material": "boot"
-  },
-  {
-    "name": "lmg_buttplate",
-    "face": "down",
-    "rect": [
-      121,
-      1,
-      125,
-      3
-    ],
-    "material": "boot"
-  },
-  {
-    "name": "lmg_grip",
-    "face": "north",
-    "rect": [
-      127,
-      1,
-      130,
-      6
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_grip",
-    "face": "south",
-    "rect": [
-      132,
-      1,
-      135,
-      6
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_grip",
-    "face": "west",
-    "rect": [
-      137,
-      1,
-      140,
-      6
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_grip",
-    "face": "east",
-    "rect": [
-      142,
-      1,
-      145,
-      6
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_grip",
-    "face": "up",
-    "rect": [
-      147,
-      1,
-      150,
-      4
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_grip",
-    "face": "down",
-    "rect": [
-      152,
-      1,
-      155,
-      4
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_handguard",
-    "face": "north",
-    "rect": [
-      157,
-      1,
-      161,
-      4
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_handguard",
-    "face": "south",
-    "rect": [
-      163,
-      1,
-      167,
-      4
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_handguard",
-    "face": "west",
-    "rect": [
-      169,
-      1,
-      178,
-      4
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_handguard",
-    "face": "east",
-    "rect": [
-      180,
-      1,
-      189,
-      4
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_handguard",
-    "face": "up",
-    "rect": [
-      191,
-      1,
-      195,
-      10
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_handguard",
-    "face": "down",
-    "rect": [
-      197,
-      1,
-      201,
-      10
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_barrel",
-    "face": "north",
-    "rect": [
-      203,
-      1,
-      205,
-      3
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_barrel",
-    "face": "south",
-    "rect": [
-      207,
-      1,
-      209,
-      3
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_barrel",
-    "face": "west",
-    "rect": [
-      211,
-      1,
-      221,
-      3
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_barrel",
-    "face": "east",
-    "rect": [
-      223,
-      1,
-      233,
-      3
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_barrel",
-    "face": "up",
-    "rect": [
-      235,
-      1,
-      237,
-      11
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_barrel",
-    "face": "down",
-    "rect": [
-      239,
-      1,
-      241,
-      11
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_muzzle",
-    "face": "north",
-    "rect": [
-      243,
-      1,
-      245,
-      3
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_muzzle",
-    "face": "south",
-    "rect": [
-      247,
-      1,
-      249,
-      3
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_muzzle",
-    "face": "west",
-    "rect": [
-      251,
-      1,
-      253,
-      3
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_muzzle",
-    "face": "east",
-    "rect": [
-      1,
-      16,
-      3,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_muzzle",
-    "face": "up",
-    "rect": [
-      5,
-      16,
-      7,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_muzzle",
-    "face": "down",
-    "rect": [
-      9,
-      16,
-      11,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_front_sight",
-    "face": "north",
-    "rect": [
-      13,
-      16,
-      15,
-      19
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_front_sight",
-    "face": "south",
-    "rect": [
-      17,
-      16,
-      19,
-      19
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_front_sight",
-    "face": "west",
-    "rect": [
-      21,
-      16,
-      22,
-      19
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_front_sight",
-    "face": "east",
-    "rect": [
-      24,
-      16,
-      25,
-      19
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_front_sight",
-    "face": "up",
-    "rect": [
-      27,
-      16,
-      29,
-      17
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_front_sight",
-    "face": "down",
-    "rect": [
-      31,
-      16,
-      33,
-      17
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_rear_sight",
-    "face": "north",
-    "rect": [
-      35,
-      16,
-      37,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_rear_sight",
-    "face": "south",
-    "rect": [
-      39,
-      16,
-      41,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_rear_sight",
-    "face": "west",
-    "rect": [
-      43,
-      16,
-      45,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_rear_sight",
-    "face": "east",
-    "rect": [
-      47,
-      16,
-      49,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_rear_sight",
+    "name": "pkm_receiver",
     "face": "up",
     "rect": [
       51,
-      16,
-      53,
+      1,
+      55,
       18
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_rear_sight",
+    "name": "pkm_receiver",
     "face": "down",
     "rect": [
-      55,
-      16,
       57,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_barrel_extension",
-    "face": "north",
-    "rect": [
-      59,
-      16,
+      1,
       61,
       18
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_barrel_extension",
-    "face": "south",
+    "name": "pkm_top_cover",
+    "face": "down",
     "rect": [
       63,
-      16,
-      65,
-      18
+      1,
+      80,
+      5
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_barrel_extension",
-    "face": "west",
+    "name": "pkm_top_cover",
+    "face": "north",
     "rect": [
-      67,
-      16,
-      74,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_barrel_extension",
-    "face": "east",
-    "rect": [
-      76,
-      16,
+      82,
+      1,
       83,
-      18
+      5
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_barrel_extension",
+    "name": "pkm_top_cover",
     "face": "up",
     "rect": [
       85,
-      16,
-      87,
-      23
+      1,
+      100,
+      5
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_barrel_extension",
-    "face": "down",
-    "rect": [
-      89,
-      16,
-      91,
-      23
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_heavy_muzzle",
-    "face": "north",
-    "rect": [
-      93,
-      16,
-      96,
-      19
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_heavy_muzzle",
-    "face": "south",
-    "rect": [
-      98,
-      16,
-      101,
-      19
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_heavy_muzzle",
-    "face": "west",
-    "rect": [
-      103,
-      16,
-      106,
-      19
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_heavy_muzzle",
-    "face": "east",
-    "rect": [
-      108,
-      16,
-      111,
-      19
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_heavy_muzzle",
+    "name": "pkm_top_cover",
     "face": "up",
     "rect": [
-      113,
-      16,
-      116,
-      19
+      102,
+      1,
+      104,
+      5
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_heavy_muzzle",
+    "name": "pkm_top_cover",
+    "face": "west",
+    "rect": [
+      106,
+      1,
+      123,
+      2
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_top_cover",
+    "face": "east",
+    "rect": [
+      125,
+      1,
+      142,
+      2
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_stock_neck",
+    "face": "up",
+    "rect": [
+      144,
+      1,
+      147,
+      4
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock_neck",
+    "face": "south",
+    "rect": [
+      149,
+      1,
+      154,
+      4
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock_neck",
+    "face": "down",
+    "rect": [
+      156,
+      1,
+      157,
+      4
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock_neck",
+    "face": "down",
+    "rect": [
+      159,
+      1,
+      162,
+      4
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock_neck",
+    "face": "north",
+    "rect": [
+      164,
+      1,
+      167,
+      4
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock_neck",
+    "face": "west",
+    "rect": [
+      169,
+      1,
+      173,
+      7
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock_neck",
+    "face": "east",
+    "rect": [
+      175,
+      1,
+      179,
+      7
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock",
+    "face": "west",
+    "rect": [
+      181,
+      1,
+      190,
+      7
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock",
+    "face": "east",
+    "rect": [
+      192,
+      1,
+      201,
+      7
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock",
+    "face": "up",
+    "rect": [
+      203,
+      1,
+      212,
+      4
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock",
+    "face": "down",
+    "rect": [
+      214,
+      1,
+      220,
+      4
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock",
+    "face": "south",
+    "rect": [
+      222,
+      1,
+      227,
+      4
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock",
+    "face": "north",
+    "rect": [
+      229,
+      1,
+      231,
+      4
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock",
+    "face": "down",
+    "rect": [
+      233,
+      1,
+      242,
+      4
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock",
+    "face": "up",
+    "rect": [
+      244,
+      1,
+      250,
+      4
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock",
+    "face": "north",
+    "rect": [
+      1,
+      20,
+      6,
+      23
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_stock",
+    "face": "south",
+    "rect": [
+      8,
+      20,
+      10,
+      23
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_buttplate",
+    "face": "up",
+    "rect": [
+      12,
+      20,
+      13,
+      23
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_buttplate",
+    "face": "south",
+    "rect": [
+      15,
+      20,
+      20,
+      23
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_buttplate",
+    "face": "down",
+    "rect": [
+      22,
+      20,
+      23,
+      23
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_buttplate",
+    "face": "north",
+    "rect": [
+      25,
+      20,
+      30,
+      23
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_buttplate",
+    "face": "west",
+    "rect": [
+      32,
+      20,
+      33,
+      25
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_buttplate",
+    "face": "east",
+    "rect": [
+      35,
+      20,
+      36,
+      25
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_grip",
+    "face": "up",
+    "rect": [
+      38,
+      20,
+      41,
+      23
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_grip",
+    "face": "south",
+    "rect": [
+      43,
+      20,
+      48,
+      23
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_grip",
+    "face": "down",
+    "rect": [
+      50,
+      20,
+      53,
+      23
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_grip",
+    "face": "north",
+    "rect": [
+      55,
+      20,
+      60,
+      23
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_grip",
+    "face": "west",
+    "rect": [
+      62,
+      20,
+      65,
+      25
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_grip",
+    "face": "east",
+    "rect": [
+      67,
+      20,
+      70,
+      25
+    ],
+    "material": "wood_dark"
+  },
+  {
+    "name": "pkm_guard_front",
+    "face": "north",
+    "rect": [
+      72,
+      20,
+      73,
+      23
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_guard_front",
+    "face": "south",
+    "rect": [
+      75,
+      20,
+      76,
+      23
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_guard_front",
+    "face": "west",
+    "rect": [
+      78,
+      20,
+      79,
+      23
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_guard_front",
+    "face": "east",
+    "rect": [
+      81,
+      20,
+      82,
+      23
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_guard_front",
+    "face": "up",
+    "rect": [
+      84,
+      20,
+      85,
+      21
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_guard_front",
+    "face": "down",
+    "rect": [
+      87,
+      20,
+      88,
+      21
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_guard_bottom",
+    "face": "north",
+    "rect": [
+      90,
+      20,
+      91,
+      21
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_guard_bottom",
+    "face": "south",
+    "rect": [
+      93,
+      20,
+      94,
+      21
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_guard_bottom",
+    "face": "west",
+    "rect": [
+      96,
+      20,
+      100,
+      21
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_guard_bottom",
+    "face": "east",
+    "rect": [
+      102,
+      20,
+      106,
+      21
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_guard_bottom",
+    "face": "up",
+    "rect": [
+      108,
+      20,
+      109,
+      24
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_guard_bottom",
+    "face": "down",
+    "rect": [
+      111,
+      20,
+      112,
+      24
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_trigger",
+    "face": "north",
+    "rect": [
+      114,
+      20,
+      116,
+      21
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_trigger",
     "face": "down",
     "rect": [
       118,
-      16,
+      20,
+      119,
+      21
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_trigger",
+    "face": "south",
+    "rect": [
       121,
-      19
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_receiver_top",
-    "face": "north",
-    "rect": [
+      20,
       123,
-      16,
-      127,
-      18
+      21
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_receiver_top",
-    "face": "south",
+    "name": "pkm_trigger",
+    "face": "up",
     "rect": [
+      125,
+      20,
+      126,
+      21
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_trigger",
+    "face": "west",
+    "rect": [
+      128,
+      20,
       129,
-      16,
-      133,
-      18
+      22
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_receiver_top",
-    "face": "west",
-    "rect": [
-      135,
-      16,
-      147,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_receiver_top",
+    "name": "pkm_trigger",
     "face": "east",
     "rect": [
-      149,
-      16,
-      161,
-      18
+      131,
+      20,
+      132,
+      22
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_receiver_top",
+    "name": "pkm_barrel",
     "face": "up",
     "rect": [
-      163,
-      16,
-      167,
-      28
+      134,
+      20,
+      162,
+      21
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_receiver_top",
-    "face": "down",
-    "rect": [
-      169,
-      16,
-      173,
-      28
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_carry_handle",
-    "face": "north",
-    "rect": [
-      175,
-      16,
-      177,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_carry_handle",
-    "face": "south",
-    "rect": [
-      179,
-      16,
-      181,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_carry_handle",
-    "face": "west",
-    "rect": [
-      183,
-      16,
-      187,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_carry_handle",
-    "face": "east",
-    "rect": [
-      189,
-      16,
-      193,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_carry_handle",
+    "name": "pkm_barrel",
     "face": "up",
     "rect": [
-      195,
-      16,
-      197,
-      20
+      164,
+      20,
+      192,
+      21
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_carry_handle",
-    "face": "down",
+    "name": "pkm_barrel",
+    "face": "up",
     "rect": [
-      199,
-      16,
-      201,
-      20
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_folded_bipod_-1.1",
-    "face": "north",
-    "rect": [
-      203,
-      16,
-      204,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_folded_bipod_-1.1",
-    "face": "south",
-    "rect": [
-      206,
-      16,
-      207,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_folded_bipod_-1.1",
-    "face": "west",
-    "rect": [
-      209,
-      16,
-      220,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_folded_bipod_-1.1",
-    "face": "east",
-    "rect": [
+      194,
+      20,
       222,
-      16,
-      233,
-      18
+      21
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_folded_bipod_-1.1",
-    "face": "up",
+    "name": "pkm_barrel",
+    "face": "west",
     "rect": [
-      235,
-      16,
-      236,
-      27
+      224,
+      20,
+      252,
+      21
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_folded_bipod_-1.1",
-    "face": "down",
-    "rect": [
-      238,
-      16,
-      239,
-      27
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_folded_bipod_0.7",
-    "face": "north",
-    "rect": [
-      241,
-      16,
-      242,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_folded_bipod_0.7",
-    "face": "south",
-    "rect": [
-      244,
-      16,
-      245,
-      18
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_folded_bipod_0.7",
+    "name": "pkm_barrel",
     "face": "west",
     "rect": [
       1,
-      30,
-      12,
-      32
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_folded_bipod_0.7",
-    "face": "east",
-    "rect": [
-      14,
-      30,
-      25,
-      32
-    ],
-    "material": "steel"
-  },
-  {
-    "name": "lmg_folded_bipod_0.7",
-    "face": "up",
-    "rect": [
       27,
-      30,
-      28,
-      41
+      29,
+      28
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_folded_bipod_0.7",
+    "name": "pkm_barrel",
     "face": "down",
     "rect": [
-      30,
-      30,
       31,
-      41
+      27,
+      59,
+      28
     ],
-    "material": "steel"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_box_magazine",
-    "face": "north",
+    "name": "pkm_barrel",
+    "face": "down",
     "rect": [
-      33,
-      30,
-      39,
-      39
+      61,
+      27,
+      89,
+      28
     ],
-    "material": "stock"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_box_magazine",
-    "face": "south",
-    "rect": [
-      41,
-      30,
-      47,
-      39
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_box_magazine",
-    "face": "west",
-    "rect": [
-      49,
-      30,
-      54,
-      39
-    ],
-    "material": "stock"
-  },
-  {
-    "name": "lmg_box_magazine",
+    "name": "pkm_barrel",
     "face": "east",
     "rect": [
-      56,
-      30,
-      61,
-      39
+      91,
+      27,
+      119,
+      28
     ],
-    "material": "stock"
+    "material": "gunmetal"
   },
   {
-    "name": "lmg_box_magazine",
+    "name": "pkm_barrel",
+    "face": "north",
+    "rect": [
+      121,
+      27,
+      123,
+      29
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_barrel",
+    "face": "south",
+    "rect": [
+      125,
+      27,
+      127,
+      29
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_barrel_root",
     "face": "up",
     "rect": [
-      63,
-      30,
-      69,
+      129,
+      27,
+      136,
+      28
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_barrel_root",
+    "face": "up",
+    "rect": [
+      138,
+      27,
+      145,
+      28
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_barrel_root",
+    "face": "up",
+    "rect": [
+      147,
+      27,
+      154,
+      28
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_barrel_root",
+    "face": "west",
+    "rect": [
+      156,
+      27,
+      163,
+      28
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_barrel_root",
+    "face": "west",
+    "rect": [
+      165,
+      27,
+      172,
+      28
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_barrel_root",
+    "face": "down",
+    "rect": [
+      174,
+      27,
+      181,
+      28
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_barrel_root",
+    "face": "down",
+    "rect": [
+      183,
+      27,
+      190,
+      28
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_barrel_root",
+    "face": "east",
+    "rect": [
+      192,
+      27,
+      199,
+      28
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_barrel_root",
+    "face": "north",
+    "rect": [
+      201,
+      27,
+      203,
+      29
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_barrel_root",
+    "face": "south",
+    "rect": [
+      205,
+      27,
+      207,
+      29
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_tube",
+    "face": "east",
+    "rect": [
+      209,
+      27,
+      229,
+      28
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_tube",
+    "face": "up",
+    "rect": [
+      231,
+      27,
+      251,
+      28
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_tube",
+    "face": "up",
+    "rect": [
+      1,
+      31,
+      21,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_tube",
+    "face": "west",
+    "rect": [
+      23,
+      31,
+      43,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_tube",
+    "face": "west",
+    "rect": [
+      45,
+      31,
+      65,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_tube",
+    "face": "down",
+    "rect": [
+      67,
+      31,
+      87,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_tube",
+    "face": "down",
+    "rect": [
+      89,
+      31,
+      109,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_tube",
+    "face": "east",
+    "rect": [
+      111,
+      31,
+      131,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_tube",
+    "face": "north",
+    "rect": [
+      133,
+      31,
+      135,
+      33
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_tube",
+    "face": "south",
+    "rect": [
+      137,
+      31,
+      139,
+      33
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_block",
+    "face": "north",
+    "rect": [
+      141,
+      31,
+      145,
+      33
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_block",
+    "face": "up",
+    "rect": [
+      147,
+      31,
+      149,
+      33
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_block",
+    "face": "south",
+    "rect": [
+      151,
+      31,
+      155,
+      33
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_block",
+    "face": "down",
+    "rect": [
+      157,
+      31,
+      159,
+      33
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_block",
+    "face": "west",
+    "rect": [
+      161,
+      31,
+      163,
       35
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_gas_block",
+    "face": "east",
+    "rect": [
+      165,
+      31,
+      167,
+      35
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_muzzle",
+    "face": "up",
+    "rect": [
+      169,
+      31,
+      172,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_muzzle",
+    "face": "up",
+    "rect": [
+      174,
+      31,
+      177,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_muzzle",
+    "face": "up",
+    "rect": [
+      179,
+      31,
+      182,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_muzzle",
+    "face": "west",
+    "rect": [
+      184,
+      31,
+      187,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_muzzle",
+    "face": "west",
+    "rect": [
+      189,
+      31,
+      192,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_muzzle",
+    "face": "down",
+    "rect": [
+      194,
+      31,
+      197,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_muzzle",
+    "face": "down",
+    "rect": [
+      199,
+      31,
+      202,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_muzzle",
+    "face": "east",
+    "rect": [
+      204,
+      31,
+      207,
+      32
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_muzzle",
+    "face": "north",
+    "rect": [
+      209,
+      31,
+      211,
+      33
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_muzzle",
+    "face": "south",
+    "rect": [
+      213,
+      31,
+      215,
+      33
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bore",
+    "face": "up",
+    "rect": [
+      217,
+      31,
+      218,
+      32
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_bore",
+    "face": "up",
+    "rect": [
+      220,
+      31,
+      221,
+      32
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_bore",
+    "face": "up",
+    "rect": [
+      223,
+      31,
+      224,
+      32
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_bore",
+    "face": "west",
+    "rect": [
+      226,
+      31,
+      227,
+      32
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_bore",
+    "face": "west",
+    "rect": [
+      229,
+      31,
+      230,
+      32
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_bore",
+    "face": "down",
+    "rect": [
+      232,
+      31,
+      233,
+      32
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_bore",
+    "face": "down",
+    "rect": [
+      235,
+      31,
+      236,
+      32
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_bore",
+    "face": "east",
+    "rect": [
+      238,
+      31,
+      239,
+      32
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_bore",
+    "face": "north",
+    "rect": [
+      241,
+      31,
+      242,
+      32
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_bore",
+    "face": "south",
+    "rect": [
+      244,
+      31,
+      245,
+      32
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_front_sight",
+    "face": "north",
+    "rect": [
+      247,
+      31,
+      248,
+      34
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_front_sight",
+    "face": "south",
+    "rect": [
+      250,
+      31,
+      251,
+      34
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_front_sight",
+    "face": "west",
+    "rect": [
+      253,
+      31,
+      254,
+      34
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_front_sight",
+    "face": "east",
+    "rect": [
+      1,
+      37,
+      2,
+      40
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_front_sight",
+    "face": "up",
+    "rect": [
+      4,
+      37,
+      5,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_front_sight",
+    "face": "down",
+    "rect": [
+      7,
+      37,
+      8,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_-0.46",
+    "face": "north",
+    "rect": [
+      10,
+      37,
+      11,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_-0.46",
+    "face": "south",
+    "rect": [
+      13,
+      37,
+      14,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_-0.46",
+    "face": "west",
+    "rect": [
+      16,
+      37,
+      18,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_-0.46",
+    "face": "east",
+    "rect": [
+      20,
+      37,
+      22,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_-0.46",
+    "face": "up",
+    "rect": [
+      24,
+      37,
+      25,
+      39
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_-0.46",
+    "face": "down",
+    "rect": [
+      27,
+      37,
+      28,
+      39
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_0.28",
+    "face": "north",
+    "rect": [
+      30,
+      37,
+      31,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_0.28",
+    "face": "south",
+    "rect": [
+      33,
+      37,
+      34,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_0.28",
+    "face": "west",
+    "rect": [
+      36,
+      37,
+      38,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_0.28",
+    "face": "east",
+    "rect": [
+      40,
+      37,
+      42,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_0.28",
+    "face": "up",
+    "rect": [
+      44,
+      37,
+      45,
+      39
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_sight_ear_0.28",
+    "face": "down",
+    "rect": [
+      47,
+      37,
+      48,
+      39
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_rear_sight",
+    "face": "north",
+    "rect": [
+      50,
+      37,
+      52,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_rear_sight",
+    "face": "south",
+    "rect": [
+      54,
+      37,
+      56,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_rear_sight",
+    "face": "west",
+    "rect": [
+      58,
+      37,
+      60,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_rear_sight",
+    "face": "east",
+    "rect": [
+      62,
+      37,
+      64,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_rear_sight",
+    "face": "up",
+    "rect": [
+      66,
+      37,
+      68,
+      39
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_rear_sight",
+    "face": "down",
+    "rect": [
+      70,
+      37,
+      72,
+      39
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_carry_handle_stem",
+    "face": "south",
+    "rect": [
+      74,
+      37,
+      78,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_carry_handle_stem",
+    "face": "up",
+    "rect": [
+      80,
+      37,
+      81,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_carry_handle_stem",
+    "face": "north",
+    "rect": [
+      83,
+      37,
+      87,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_carry_handle_stem",
+    "face": "down",
+    "rect": [
+      89,
+      37,
+      90,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_carry_handle_stem",
+    "face": "west",
+    "rect": [
+      92,
+      37,
+      96,
+      42
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_carry_handle_stem",
+    "face": "east",
+    "rect": [
+      98,
+      37,
+      102,
+      42
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_carry_handle_grip",
+    "face": "down",
+    "rect": [
+      104,
+      37,
+      109,
+      39
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_carry_handle_grip",
+    "face": "north",
+    "rect": [
+      111,
+      37,
+      113,
+      39
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_carry_handle_grip",
+    "face": "up",
+    "rect": [
+      115,
+      37,
+      120,
+      39
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_carry_handle_grip",
+    "face": "south",
+    "rect": [
+      122,
+      37,
+      124,
+      39
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_carry_handle_grip",
+    "face": "west",
+    "rect": [
+      126,
+      37,
+      131,
+      39
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_carry_handle_grip",
+    "face": "east",
+    "rect": [
+      133,
+      37,
+      138,
+      39
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "pkm_bipod_leg_-0.9",
+    "face": "down",
+    "rect": [
+      140,
+      37,
+      152,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_leg_-0.9",
+    "face": "south",
+    "rect": [
+      154,
+      37,
+      155,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_leg_-0.9",
+    "face": "up",
+    "rect": [
+      157,
+      37,
+      169,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_leg_-0.9",
+    "face": "north",
+    "rect": [
+      171,
+      37,
+      172,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_leg_-0.9",
+    "face": "west",
+    "rect": [
+      174,
+      37,
+      186,
+      40
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_leg_-0.9",
+    "face": "east",
+    "rect": [
+      188,
+      37,
+      200,
+      40
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_-0.9",
+    "face": "north",
+    "rect": [
+      202,
+      37,
+      203,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_-0.9",
+    "face": "south",
+    "rect": [
+      205,
+      37,
+      206,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_-0.9",
+    "face": "west",
+    "rect": [
+      208,
+      37,
+      210,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_-0.9",
+    "face": "east",
+    "rect": [
+      212,
+      37,
+      214,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_-0.9",
+    "face": "up",
+    "rect": [
+      216,
+      37,
+      217,
+      39
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_-0.9",
+    "face": "down",
+    "rect": [
+      219,
+      37,
+      220,
+      39
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_leg_0.9",
+    "face": "down",
+    "rect": [
+      222,
+      37,
+      234,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_leg_0.9",
+    "face": "south",
+    "rect": [
+      236,
+      37,
+      237,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_leg_0.9",
+    "face": "up",
+    "rect": [
+      239,
+      37,
+      251,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_leg_0.9",
+    "face": "north",
+    "rect": [
+      253,
+      37,
+      254,
+      38
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_leg_0.9",
+    "face": "west",
+    "rect": [
+      1,
+      44,
+      13,
+      47
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_leg_0.9",
+    "face": "east",
+    "rect": [
+      15,
+      44,
+      27,
+      47
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_0.9",
+    "face": "north",
+    "rect": [
+      29,
+      44,
+      30,
+      45
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_0.9",
+    "face": "south",
+    "rect": [
+      32,
+      44,
+      33,
+      45
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_0.9",
+    "face": "west",
+    "rect": [
+      35,
+      44,
+      37,
+      45
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_0.9",
+    "face": "east",
+    "rect": [
+      39,
+      44,
+      41,
+      45
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_0.9",
+    "face": "up",
+    "rect": [
+      43,
+      44,
+      44,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_foot_0.9",
+    "face": "down",
+    "rect": [
+      46,
+      44,
+      47,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_collar",
+    "face": "north",
+    "rect": [
+      49,
+      44,
+      54,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_collar",
+    "face": "south",
+    "rect": [
+      56,
+      44,
+      61,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_collar",
+    "face": "west",
+    "rect": [
+      63,
+      44,
+      65,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_collar",
+    "face": "east",
+    "rect": [
+      67,
+      44,
+      69,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_collar",
+    "face": "up",
+    "rect": [
+      71,
+      44,
+      76,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_bipod_collar",
+    "face": "down",
+    "rect": [
+      78,
+      44,
+      83,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_feed_port",
+    "face": "north",
+    "rect": [
+      85,
+      44,
+      86,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_feed_port",
+    "face": "south",
+    "rect": [
+      88,
+      44,
+      89,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_feed_port",
+    "face": "west",
+    "rect": [
+      91,
+      44,
+      96,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_feed_port",
+    "face": "east",
+    "rect": [
+      98,
+      44,
+      103,
+      46
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_feed_port",
+    "face": "up",
+    "rect": [
+      105,
+      44,
+      106,
+      49
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_feed_port",
+    "face": "down",
+    "rect": [
+      108,
+      44,
+      109,
+      49
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_box_magazine",
+    "face": "north",
+    "rect": [
+      111,
+      44,
+      117,
+      53
     ],
     "material": "stock"
   },
   {
-    "name": "lmg_box_magazine",
+    "name": "pkm_box_magazine",
+    "face": "south",
+    "rect": [
+      119,
+      44,
+      125,
+      53
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_magazine",
+    "face": "west",
+    "rect": [
+      127,
+      44,
+      135,
+      53
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_magazine",
+    "face": "east",
+    "rect": [
+      137,
+      44,
+      145,
+      53
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_magazine",
+    "face": "up",
+    "rect": [
+      147,
+      44,
+      153,
+      52
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_magazine",
+    "face": "down",
+    "rect": [
+      155,
+      44,
+      161,
+      52
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_lid",
+    "face": "north",
+    "rect": [
+      163,
+      44,
+      169,
+      45
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_lid",
+    "face": "south",
+    "rect": [
+      171,
+      44,
+      177,
+      45
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_lid",
+    "face": "west",
+    "rect": [
+      179,
+      44,
+      187,
+      45
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_lid",
+    "face": "east",
+    "rect": [
+      189,
+      44,
+      197,
+      45
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_lid",
+    "face": "up",
+    "rect": [
+      199,
+      44,
+      205,
+      52
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_lid",
+    "face": "down",
+    "rect": [
+      207,
+      44,
+      213,
+      52
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-4",
+    "face": "north",
+    "rect": [
+      215,
+      44,
+      216,
+      51
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-4",
+    "face": "south",
+    "rect": [
+      218,
+      44,
+      219,
+      51
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-4",
+    "face": "west",
+    "rect": [
+      221,
+      44,
+      222,
+      51
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-4",
+    "face": "east",
+    "rect": [
+      224,
+      44,
+      225,
+      51
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-4",
+    "face": "up",
+    "rect": [
+      227,
+      44,
+      228,
+      45
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-4",
+    "face": "down",
+    "rect": [
+      230,
+      44,
+      231,
+      45
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-2.1",
+    "face": "north",
+    "rect": [
+      233,
+      44,
+      234,
+      51
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-2.1",
+    "face": "south",
+    "rect": [
+      236,
+      44,
+      237,
+      51
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-2.1",
+    "face": "west",
+    "rect": [
+      239,
+      44,
+      240,
+      51
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-2.1",
+    "face": "east",
+    "rect": [
+      242,
+      44,
+      243,
+      51
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-2.1",
+    "face": "up",
+    "rect": [
+      245,
+      44,
+      246,
+      45
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_-1.4_-2.1",
+    "face": "down",
+    "rect": [
+      248,
+      44,
+      249,
+      45
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-4",
+    "face": "north",
+    "rect": [
+      251,
+      44,
+      252,
+      51
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-4",
+    "face": "south",
+    "rect": [
+      254,
+      44,
+      255,
+      51
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-4",
+    "face": "west",
+    "rect": [
+      1,
+      55,
+      2,
+      62
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-4",
+    "face": "east",
+    "rect": [
+      4,
+      55,
+      5,
+      62
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-4",
+    "face": "up",
+    "rect": [
+      7,
+      55,
+      8,
+      56
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-4",
+    "face": "down",
+    "rect": [
+      10,
+      55,
+      11,
+      56
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-2.1",
+    "face": "north",
+    "rect": [
+      13,
+      55,
+      14,
+      62
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-2.1",
+    "face": "south",
+    "rect": [
+      16,
+      55,
+      17,
+      62
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-2.1",
+    "face": "west",
+    "rect": [
+      19,
+      55,
+      20,
+      62
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-2.1",
+    "face": "east",
+    "rect": [
+      22,
+      55,
+      23,
+      62
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-2.1",
+    "face": "up",
+    "rect": [
+      25,
+      55,
+      26,
+      56
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_rib_1.35_-2.1",
+    "face": "down",
+    "rect": [
+      28,
+      55,
+      29,
+      56
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "pkm_box_latch",
+    "face": "north",
+    "rect": [
+      31,
+      55,
+      33,
+      57
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_box_latch",
+    "face": "south",
+    "rect": [
+      35,
+      55,
+      37,
+      57
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_box_latch",
+    "face": "west",
+    "rect": [
+      39,
+      55,
+      40,
+      57
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_box_latch",
+    "face": "east",
+    "rect": [
+      42,
+      55,
+      43,
+      57
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_box_latch",
+    "face": "up",
+    "rect": [
+      45,
+      55,
+      47,
+      56
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_box_latch",
+    "face": "down",
+    "rect": [
+      49,
+      55,
+      51,
+      56
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_side_handle",
+    "face": "north",
+    "rect": [
+      53,
+      55,
+      55,
+      56
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_side_handle",
+    "face": "south",
+    "rect": [
+      57,
+      55,
+      59,
+      56
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_side_handle",
+    "face": "west",
+    "rect": [
+      61,
+      55,
+      62,
+      56
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_side_handle",
+    "face": "east",
+    "rect": [
+      64,
+      55,
+      65,
+      56
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_side_handle",
+    "face": "up",
+    "rect": [
+      67,
+      55,
+      69,
+      56
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "pkm_side_handle",
     "face": "down",
     "rect": [
       71,
-      30,
-      77,
-      35
+      55,
+      73,
+      56
     ],
-    "material": "stock"
+    "material": "gunmetal"
   }
 ]

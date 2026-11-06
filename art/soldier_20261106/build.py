@@ -2,7 +2,7 @@
 
 Vanilla 1.20.1 pillager facial pixels are retained by user request; equipment
 textures are original. No weapon mechanics, AI or combat values are supplied.
-Builds editable cuboids, pixel atlas, articulated GLB and vanilla item JSON.
+Builds editable cuboids/meshes, pixel atlas, articulated GLB and SamModels.
 """
 from pathlib import Path
 import base64, copy, io, json, math, struct, uuid
@@ -37,6 +37,10 @@ PALETTES = {
  'stock':['#353c32','#4e5642','#687052','#858a69'],
  'skin':['#616968','#8b9492','#99a4a2','#b4c0be'],
  'boot':['#252b29','#343d37','#465047','#5b6457'],
+ 'wood':['#50341f','#795034','#9b6a41','#bd8b53'],
+ 'wood_dark':['#382b23','#5d4231','#7a593e','#96744e'],
+ 'gunmetal':['#1c2428','#303b40','#48545a','#626d71'],
+ 'lens':['#152c32','#24434b','#3e6267','#789494'],
 }
 
 VANILLA=Image.open(Path(__file__).parent/'reference/pillager.png').convert('RGBA')
@@ -111,14 +115,25 @@ class Atlas:
   elif kind=='helmet':
    if w>=5 and h>=3:
     d.line((2,0,min(w-2,5),0),fill=pal[2])
-  elif kind=='steel':
+  elif kind in ['steel','gunmetal']:
    if face in ['west','east'] and w>=6 and h>=3:
-    d.line((2,1,w-3,1),fill=pal[2]);d.rectangle((max(1,w//2-1),1,w//2,2),fill=pal[0])
+    d.line((2,1,w-3,1),fill=pal[2])
+    if kind=='steel':d.rectangle((max(1,w//2-1),1,w//2,2),fill=pal[0])
     if 'handguard' in name:
      for xx in range(2,w-2,3):d.line((xx,1,xx,min(h-2,3)),fill=pal[0])
    if 'muzzle' in name and face=='north' and w>=2:d.rectangle((w//3,h//3,w-1-w//3,h-1-h//3),fill='#111918')
+   if 'magazine_' in name and face in ['west','east']:
+    d.rectangle((0,0,w-1,h-1),fill=pal[1])
+    for xx in [w//3,2*w//3]:d.line((xx,0,xx,h-1),fill=pal[0])
   elif kind=='stock' and w>4 and h>2:
    d.line((1,h-2,w-2,h-2),fill=pal[0]);d.line((1,1,max(1,w//2),1),fill=pal[2])
+  elif kind in ['wood','wood_dark'] and w>=4 and h>=3:
+   # Long deliberate grain clusters, without random mottling.
+   d.line((1,h//2,max(1,w-3),h//2),fill=pal[0])
+   if h>=6:d.line((max(1,w//3),h//2+2,w-2,h//2+2),fill=pal[2])
+  elif kind=='lens':
+   d.rectangle((0,0,w-1,h-1),fill=pal[1])
+   if w>=3 and h>=3:d.line((1,1,w-2,1),fill=pal[3])
   return a
 
 class Model:
@@ -131,6 +146,23 @@ class Model:
    p=pts[ix];w=np.linalg.norm(p[1]-p[0])*density;h=np.linalg.norm(p[3]-p[0])*density
    faces[face]={'uv':self.atlas.alloc(w,h,material,face,name),'texture':0}
   e={'name':name,'uuid':uid(self.name+':cube:'+name),'type':'cube','from':list(lo),'to':list(hi),'origin':[0,0,0],'rotation':[0,0,0],'box_uv':False,'rescale':False,'faces':faces,'parent':parent}
+  self.elements.append(e);return e
+ def mesh(self,name,vertices,faces,material,parent,density=2):
+  vs={str(i):list(map(float,p)) for i,p in enumerate(vertices)};fs={};tiles={}
+  for i,ids in enumerate(faces):
+   ps=np.array([vertices[j] for j in ids]);n=np.cross(ps[1]-ps[0],ps[2]-ps[0]);n/=np.linalg.norm(n)
+   axis=int(np.argmax(np.abs(n)));axes=[a for a in [2,1,0] if a!=axis]
+   uv=ps[:,axes].copy();uv[:,1]*=-1;lo=uv.min(0);hi=uv.max(0)
+   face=['east' if n[0]>0 else 'west','up' if n[1]>0 else 'down','south' if n[2]>0 else 'north'][axis]
+   # Coplanar triangles share one planar UV tile: no grain/seam reset.
+   key=tuple(np.round(n,5))+tuple(np.round([np.dot(n,ps[0])],5))
+   if key not in tiles:
+    pp=np.array(vertices);on=pp[np.abs(pp@n-np.dot(n,ps[0]))<1e-5][:,axes].copy();on[:,1]*=-1
+    lo=on.min(0);hi=on.max(0);tiles[key]=(lo,hi,self.atlas.alloc(*(hi-lo)*density,material,face,name))
+   lo,hi,(u,v,U,V)=tiles[key]
+   uv=(uv-lo)/(hi-lo)*[U-u,V-v]+[u,v]
+   fs[str(i)]={'vertices':[str(j) for j in ids],'uv':{str(j):q.tolist() for j,q in zip(ids,uv)},'texture':0}
+  e={'name':name,'uuid':uid(self.name+':mesh:'+name),'type':'mesh','vertices':vs,'faces':fs,'origin':[0,0,0],'rotation':[0,0,0],'parent':parent}
   self.elements.append(e);return e
  def data(self):
   def tree(name):
@@ -167,23 +199,16 @@ def soldier(m,reference=False):
  m.box('pack_side_left',(3.4,16,4),(4.7,21,6.2),'webbing','body')
  m.box('pack_side_right',(-4.7,16,4),(-3.4,21,6.2),'webbing','body')
 
-def weapon(m,kind,parent='root'):
- m.group('weapon',(0,0,0),parent);m.group('magazine',(0,0,-1.6),'weapon')
- b=lambda n,lo,hi,mat='steel':m.box(kind+'_'+n,lo,hi,mat,'weapon',2)
- b('receiver',(-.8,.7,-4.5),(.8,2.3,2))
- b('stock',(-.65,.7,2),(.65,2.2,6),'stock');b('buttplate',(-.8,.4,5.8),(.8,2.5,6.4),'boot')
- b('grip',(-.65,-1.1,-.65),(.65,1.1,.65),'stock')
- b('handguard',(-.9,.4,-7),(.9,1.8,-2.9),'stock')
- b('barrel',(-.4,1.15,-11.4),(.4,1.95,-6.8))
- b('muzzle',(-.5,1.05,-12),(.5,2.05,-11))
- b('front_sight',(-.4,1.8,-10.4),(.4,3,-9.9));b('rear_sight',(-.45,2.2,.4),(.45,3.1,1))
- if kind=='rifle':
-  m.box('rifle_magazine',(-.65,-3.5,-2.8),(.65,.8,-1),'steel','magazine',2)
+def element_faces(el):
+ if el['type']=='mesh':
+  for f in el['faces'].values():
+   yield np.array([el['vertices'][i] for i in f['vertices']]),np.array([f['uv'][i] for i in f['vertices']])
  else:
-  b('barrel_extension',(-.45,1.1,-15),(.45,2,-11.5));b('heavy_muzzle',(-.6,.95,-15.7),(.6,2.15,-14.6))
-  b('receiver_top',(-1,2.1,-5),(1,3,1));b('carry_handle',(-.35,3,-4.5),(.35,3.7,-2.5))
-  for x in [-1.1,.7]:b('folded_bipod_'+str(x),(x,-.1,-11),(x+.4,.45,-5.5))
-  m.box('lmg_box_magazine',(-1.5,-3.5,-3),(1.5,.8,-.5),'stock','magazine',2)
+  pts=corners(el['from'],el['to'])
+  for face,ix in FACES.items():
+   u,v,U,V=el['faces'][face]['uv'];yield pts[ix],np.array([[u,v],[U,v],[U,V],[u,V]])
+
+from weapons import weapon
 
 SHOULDERS=[np.array([-5,22,0.]),np.array([5,22,0.])]
 HANDS=[np.array([-1,-9,0.]),np.array([1,-9,0.])]
@@ -193,7 +218,7 @@ def align(a,b):
  q=np.r_[cross,1+np.dot(a,b)];return Rot.from_quat(q/np.linalg.norm(q))
 def smooth(t,a,b):
  t=np.clip((t-a)/(b-a),0,1);return t*t*(3-2*t)
-def pose(clip,t):
+def pose(clip,t,kind='rifle'):
  # Equal-radius sphere intersection keeps both rigid vanilla arms connected.
  yaw=12.;pitch=-19.;mag=0.;hand=np.array([0,.5,-3.5]);leg=0.;down=.55;chin=-5.
  if clip=='aim':
@@ -203,6 +228,7 @@ def pose(clip,t):
   hand=hand*(1-reach)+np.array([0,-1.7+mag,-1.9])*reach;pitch=-19+19*reach;yaw=12+13*reach;down=.55+.55*reach
   chin=-5+15*reach
  elif clip=='walk':leg=20*math.sin(2*math.pi*t/1.2)
+ if kind=='svd':down+=.3;chin+=3
  breath=.25*math.sin(2*math.pi*t/(1.2 if clip=='walk' else 2.4)) if clip in ['hold','walk'] else 0
  q=Rot.from_euler('ZYX',[0,yaw,pitch+breath],degrees=True)
  d=q.apply(hand);a=SHOULDERS[0];b=SHOULDERS[1]-d
@@ -222,12 +248,14 @@ def pose(clip,t):
 LENGTHS={'hold':2.4,'aim':3.,'reload':3.2,'walk':1.2}
 def rest_pose(m):
  # Editable project and ordinary GLB viewers open with the gun in the hands.
- p,_=pose('hold',0);grip=np.array(p['weapon']['position'])
+ p,_=pose('hold',0,m.kind);grip=np.array(p['weapon']['position'])
  for bone,state in p.items():m.groups[bone]['rotation']=state['rotation']
  for bone in ['weapon','magazine']:m.groups[bone]['origin']=(np.array(m.groups[bone]['origin'])+grip).tolist()
  for el in m.elements:
   if el['parent'] in ['weapon','magazine']:
-   for field in ['from','to']:el[field]=(np.array(el[field])+grip).tolist()
+   if el['type']=='mesh':el['vertices']={k:(np.array(v)+grip).tolist() for k,v in el['vertices'].items()}
+   else:
+    for field in ['from','to']:el[field]=(np.array(el[field])+grip).tolist()
 
 def animate(m):
  for name,duration in LENGTHS.items():
@@ -236,7 +264,7 @@ def animate(m):
   for bone in ['head','right_arm','left_arm','right_leg','left_leg','weapon','magazine']:
    keys=[]
    for t in times:
-    p,_=pose(name,t)
+    p,_=pose(name,t,m.kind)
     for ch in ['rotation','position']:
      value=np.array(p[bone][ch])
      if ch=='rotation':value-=m.groups[bone]['rotation']
@@ -266,10 +294,10 @@ def export_glb(m):
   vp=[];vn=[];vt=[];idx=[]
   for el in m.elements:
    if el['parent']!=name:continue
-   pts=(corners(el['from'],el['to'])-org)/16
-   for face,ix in FACES.items():
-    ps=pts[ix];normal=np.cross(ps[1]-ps[0],ps[2]-ps[0]);normal/=np.linalg.norm(normal);j=len(vp)
-    vp.extend(ps);vn.extend([normal]*4);u,v,U,V=el['faces'][face]['uv'];vt.extend(np.array([[u,v],[U,v],[U,V],[u,V]])/256);idx.extend([j,j+1,j+2,j,j+2,j+3])
+   for ps,uv in element_faces(el):
+    ps=(ps-org)/16;normal=np.cross(ps[1]-ps[0],ps[2]-ps[0]);normal/=np.linalg.norm(normal);j=len(vp)
+    vp.extend(ps);vn.extend([normal]*len(ps));vt.extend(uv/256)
+    for k in range(1,len(ps)-1):idx.extend([j,j+k,j+k+1])
   if vp:
    node['mesh']=len(g['meshes']);g['meshes'].append({'name':name,'primitives':[{'attributes':{'POSITION':acc(vp,'VEC3'),'NORMAL':acc(vn,'VEC3'),'TEXCOORD_0':acc(vt,'VEC2')},'indices':acc(idx,'SCALAR',True),'material':0}]})
   g['nodes'].append(node)
@@ -287,6 +315,9 @@ def export_glb(m):
  g['buffers']=[{'byteLength':len(binary)}];js=json.dumps(g,separators=(',',':')).encode();js+=b' '*(-len(js)%4);binary.extend(b'\0'*(-len(binary)%4));raw=struct.pack('<III',0x46546c67,2,28+len(js)+len(binary))+struct.pack('<II',len(js),0x4e4f534a)+js+struct.pack('<II',len(binary),0x004e4942)+binary;(OUT/(m.name+'.glb')).write_bytes(raw)
 
 def export_item(m):
+ if any(e['type']=='mesh' for e in m.elements):
+  write(OUT/(m.name+'.item.json'),{'parent':'builtin/entity','textures':{'particle':'radaraddon:item/'+m.name},'gui_light':'side','display':{'gui':{'rotation':[0,90,0],'scale':[.65,.65,.65]},'thirdperson_righthand':{'rotation':[0,0,0],'translation':[0,1,-2],'scale':[1,1,1]}}})
+  return
  # Weapon muzzle -Z; display transforms are candidates, not an in-game test.
  es=[]
  for el in m.elements:
@@ -322,31 +353,35 @@ def export_sam(m):
    qs=[]
    for el in m.elements:
     if el['parent']!=name:continue
-    pts=corners(el['from'],el['to'])/16
-    for face,ix in FACES.items():
-     ps=pts[ix];n=np.cross(ps[1]-ps[0],ps[2]-ps[0]);n/=np.linalg.norm(n);u,v,U,V=np.array(el['faces'][face]['uv'])/256;uv=[[u,v],[U,v],[U,V],[u,V]]
+    for ps,uv in element_faces(el):
+     ps=ps/16;uv=uv/256;n=np.cross(ps[1]-ps[0],ps[2]-ps[0]);n/=np.linalg.norm(n)
+     if len(ps)==3:ps=np.vstack([ps,ps[-1]]);uv=np.vstack([uv,uv[-1]])
      qs.append([float(a) for i in range(4) for a in [*ps[i],*uv[i],*n]])
    return {'name':name,'cell':0,'p':(np.array(b['origin'])/16).tolist(),'r':b['rotation'],'ready':{'p':[],'r':[],'s':[]},'launch':track,'q':qs,'children':[node(n) for n,c in m.groups.items() if c['parent']==name]}
   write(dest/'sam_models'/f'{ident}.json',{'nodes':[node(n) for n,b in m.groups.items() if b['parent'] is None]});m.atlas.im.save(dest/'textures/sam'/f'{ident}.png');result.append(ident)
- if m.name in ['field_rifle','squad_lmg']:
+ if m.name in ['field_rifle','squad_lmg','marksman_svd']:
   (dest/'models/item').mkdir(parents=True,exist_ok=True);(dest/'textures/item').mkdir(parents=True,exist_ok=True)
   (dest/'models/item'/f'{m.name}.json').write_bytes((OUT/f'{m.name}.item.json').read_bytes());m.atlas.im.save(dest/'textures/item'/f'{m.name}.png')
  return result
 
 def main():
  models=[]
- for name,kind in [('soldier_rifle','rifle'),('soldier_lmg','lmg'),('soldier_unarmed',None),('field_rifle','rifle'),('squad_lmg','lmg'),('pillager_reference',None)]:
-  m=Model(name)
+ for name,kind in [('soldier_rifle','rifle'),('soldier_lmg','lmg'),('soldier_sniper','svd'),('soldier_unarmed',None),('field_rifle','rifle'),('squad_lmg','lmg'),('marksman_svd','svd'),('pillager_reference',None)]:
+  m=Model(name);m.kind=kind
   if name.startswith('soldier') or name=='pillager_reference':soldier(m,name=='pillager_reference')
   else:m.group('root')
   if kind:weapon(m,kind)
   if name.startswith('soldier_') and kind:rest_pose(m);animate(m)
   d=m.data();write(OUT/(name+'.bbmodel'),d);m.atlas.im.save(OUT/(name+'.png'));export_glb(m)
-  if name in ['field_rifle','squad_lmg']:export_item(m)
+  if name in ['field_rifle','squad_lmg','marksman_svd']:export_item(m)
   runtime_ids=export_sam(m) if name!='pillager_reference' else []
   write(OUT/(name+'.uv.json'),m.atlas.tiles)
-  models.append({'id':name,'cuboids':len(m.elements),'triangles':len(m.elements)*12,'bones':list(m.groups),'clips':list(LENGTHS) if m.clips else [],'bbmodel':name+'.bbmodel','glb':name+'.glb','texture':name+'.png','sam_model_ids':runtime_ids})
- contract={'version':1,'units_per_block':16,'coordinates':{'up':'+Y','forward':'-Z','origin':'feet center'},'vanilla_parts':{'head':[0,24,0],'body':[0,24,0],'right_arm':[-5,22,0],'left_arm':[5,22,0],'right_leg':[-2,12,0],'left_leg':[2,12,0],'nose':[0,26,0],'hat':[0,24,0]},'java_modelpart_conversion':{'point':'(x, 24-y, z) for root pivots; (dx,-dy,dz) for child offsets','rotation':'R_java = S * R_art * S; S=diag(1,-1,1); use matrices or quaternions, not guessed Euler signs','cube':'from=(x0,24-y1,z0), size=(x1-x0,y1-y0,z1-z0) before subtracting part pivot','texture':'per-face UV in BB; cannot replace with texOffs without repacking atlas','weapon':'preview weapon track is a root child; when attaching to hand compute inverse(handWorld)*weaponWorld; do not apply both transforms'},'hands_local':{'right':HANDS[0].tolist(),'left':HANDS[1].tolist()},'weapon_anchors':{'trigger_grip':[0,0,0],'support_grip':[0,.5,-3.5],'rifle_muzzle':[0,1.55,-12],'lmg_muzzle':[0,1.55,-15.7],'magazine_grab':[0,-1.7,-1.9]},'animation_seconds':LENGTHS,'reload_markers':{'reach_magazine':.55,'start_removal':.6,'magazine_out':1.15,'start_insertion':1.85,'magazine_seated':2.5,'ready':3.2},'boundaries':['art only; not registered entities','No projectile, ammunition, AI, damage, sound or inventory logic','Item display transforms require Minecraft validation']}
+  models.append({'id':name,'weapon_kind':kind,'cuboids':sum(e['type']=='cube' for e in m.elements),'mesh_parts':sum(e['type']=='mesh' for e in m.elements),'triangles':sum(len(ps)-2 for e in m.elements for ps,uv in element_faces(e)),'bones':list(m.groups),'clips':list(LENGTHS) if m.clips else [],'bbmodel':name+'.bbmodel','glb':name+'.glb','texture':name+'.png','sam_model_ids':runtime_ids})
+ contract={'version':2,'units_per_block':16,'coordinates':{'up':'+Y','forward':'-Z','origin':'feet center'},'vanilla_parts':{'head':[0,24,0],'body':[0,24,0],'right_arm':[-5,22,0],'left_arm':[5,22,0],'right_leg':[-2,12,0],'left_leg':[2,12,0],'nose':[0,26,0],'hat':[0,24,0]},'java_modelpart_conversion':{'point':'(x, 24-y, z) for root pivots; (dx,-dy,dz) for child offsets','rotation':'R_java = S * R_art * S; S=diag(1,-1,1); use matrices or quaternions, not guessed Euler signs','cube':'from=(x0,24-y1,z0), size=(x1-x0,y1-y0,z1-z0) before subtracting part pivot','texture':'per-face UV in BB; cannot replace with texOffs without repacking atlas','weapon':'preview weapon track is a root child; when attaching to hand compute inverse(handWorld)*weaponWorld; do not apply both transforms'},'hands_local':{'right':HANDS[0].tolist(),'left':HANDS[1].tolist()},'weapon_anchors':{'trigger_grip':[0,0,0],'support_grip':[0,.5,-3.5],'rifle_muzzle':[0,1.5,-14.28],'lmg_muzzle':[0,1.6,-21.025],'svd_muzzle':[0,1.48,-23.08],'magazine_grab':[0,-1.7,-1.9]},'animation_seconds':LENGTHS,'reload_markers':{'reach_magazine':.55,'start_removal':.6,'magazine_out':1.15,'start_insertion':1.85,'magazine_seated':2.5,'ready':3.2},'boundaries':['art only; not registered entities','No projectile, ammunition, AI, damage, sound or inventory logic','Item display transforms require Minecraft validation']}
+ contract['weapon_identity']={'field_rifle':'AK-47','squad_lmg':'PKM','marksman_svd':'SVD'}
+ contract['item_renderer']={'type':'custom BEWLR using SamModels','implemented':False,'warning':'builtin/entity item JSON is only an integration declaration; register a custom item renderer before use or it will be invisible','geometry':'mixed BB cube + mesh; SamNode triangle faces repeat their last vertex to form a zero-area fourth corner'}
+ contract['reload_presentation']='Stylized reusable magazine/PKM ammunition-box motion only. No cover/belt/loading procedure or gameplay event simulation.'
+ contract['sniper_pose']='Independent lower hold/aim stance clears long Illager face and PSO-style eyecup; not a tested first-person sight alignment.'
  write(OUT/'rig_contract.json',contract);write(OUT/'manifest.json',{'models':models,'geometry_basis':'Vanilla Illager proportions, original equipment and weapons','texture_provenance':'Vanilla 1.20.1 pillager face/nose pixels preserved; original uniform, helmet, backpack and weapons. pillager_reference uses vanilla texture for comparison.','game_integrated':False,'baseline':'integrate-20261014@0ed15eb6'})
  print('Built',', '.join(x['id'] for x in models))
 if __name__=='__main__':main()

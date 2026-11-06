@@ -13,6 +13,12 @@
       "hat": true
     },
     {
+      "name": "soldier_sniper",
+      "meshes": 10,
+      "nose": true,
+      "hat": true
+    },
+    {
       "name": "soldier_unarmed",
       "meshes": 8,
       "nose": true,
@@ -26,6 +32,12 @@
     },
     {
       "name": "squad_lmg",
+      "meshes": 2,
+      "nose": false,
+      "hat": false
+    },
+    {
+      "name": "marksman_svd",
       "meshes": 2,
       "nose": false,
       "hat": false
@@ -77,6 +89,26 @@
       "model": "soldier_lmg",
       "clip": "walk",
       "time": "0.60"
+    },
+    {
+      "model": "soldier_sniper",
+      "clip": "hold",
+      "time": "1.20"
+    },
+    {
+      "model": "soldier_sniper",
+      "clip": "aim",
+      "time": "1.50"
+    },
+    {
+      "model": "soldier_sniper",
+      "clip": "reload",
+      "time": "1.60"
+    },
+    {
+      "model": "soldier_sniper",
+      "clip": "walk",
+      "time": "0.60"
     }
   ],
   "material_modes": [
@@ -90,6 +122,6 @@
     "back",
     "side"
   ],
-  "captured_frames": 151,
+  "captured_frames": 453,
   "errors": []
 }
