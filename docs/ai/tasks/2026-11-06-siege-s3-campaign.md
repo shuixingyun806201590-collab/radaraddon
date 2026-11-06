@@ -74,6 +74,8 @@
   - **编译：未编译**（云容器无 `libs/`）。javac 只做了语法检查：`CampaignCitySiege` 无语法错，其余 100 条都是缺依赖的符号错。
   - 运行未验：全部游戏内项。
 
+- 11-06（城市会话读码确认）：已建成的城重启后 `planOf` 永远为 null；S4a 的 `CampaignCityBuild.replan(cd, slot)` 只给“当前规划器版本建的城”重规划，而 S4a 把规划器升到 v38，**现有的城全是 v38 以前建的**。因此区块种子取法改为：存档种子 → `planOf` → `replan` → 等 15 s 仍无计划就**简单切法**（城心广场 + 东南西北四个居民区，`SiegeSeeds.fallback`，没有车站/港口/机场区块），用了哪种都存档。离线检查：简单切法 5 块铺满城盘、各自连通。**本分支因此依赖 S4a 的 `replan`，合并顺序 city7 + S4a → siege-s2。**
+
 ## 7 风险与未知
 - 已核：按 group 找据点的地方（`formationSite`、`CampaignHerald`、`CampaignSiegeView`、`CampaignRaids`）都是等值比较据点自己的号，新号段不会命中；`siegeUnit` 会命中（见第 3 段，按据点增援对待）。
 - ~~攻城进行中时 `CampaignFront.contest` 仍可能开新据点~~ → 11-06 已做成双向互斥（整合会话要求）：`CampaignFront.free(l,d)` = 没有争夺中的据点 **且** `CampaignCitySiege.anyActive` 为假；据点开启的两处（新开、排队顺延）都改用它；攻城一侧仍是 `SiegeGate` 的 BUSY。`city_siege` 关时攻城不挡据点。

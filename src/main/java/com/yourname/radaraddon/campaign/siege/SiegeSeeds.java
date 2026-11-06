@@ -124,6 +124,21 @@ public final class SiegeSeeds {
         return out;
     }
 
+    /**
+     * PL-016 S3 fallback when the town's plan cannot be had (a town built before the current planner version: after a restart
+     * CampaignCityBuild neither keeps nor re-plans it): the square at the centre and four quarters A-D (north, east, south,
+     * west) half way out. No station, harbour or airport sector, since without the plan their places are unknown.
+     */
+    public static List<SiegeZone> fallback(int cx, int cz, int r, int level) {
+        List<SiegeZone> out = new ArrayList<>();
+        out.add(new SiegeZone(SiegeZone.SQUARE, "", cx, cz, level));
+        int h = Math.max(SiegeZone.RADIUS[SiegeZone.HOME] + SiegeZone.RADIUS[SiegeZone.SQUARE], r / 2);
+        int[][] at = {{0, -h}, {h, 0}, {0, h}, {-h, 0}};
+        String[] letters = {"A", "B", "C", "D"};
+        for (int q = 0; q < 4; q++) out.add(new SiegeZone(SiegeZone.HOME, letters[q], cx + at[q][0], cz + at[q][1], level));
+        return out;
+    }
+
     /** PL-016 S3: the town as the running siege cuts it - the disc of its radius (independent of later planner versions). */
     public static Set<Long> disc(int cx, int cz, int r) {
         Set<Long> out = new HashSet<>();
