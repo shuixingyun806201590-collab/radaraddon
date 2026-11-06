@@ -43,7 +43,8 @@ import java.util.Map;
  * layers), powder snow, slime, honey: SOFT; everything else: OPEN. The height is the top of the block's collision shape (slabs,
  * stairs, carpets, paths read correctly).</li>
  * <li>GV-16: on a built road column whose top stands more than the hull over the road's pavement ({@link CampaignRoadQuery#deckY}) and
- * the bore is open: the pavement (RD-3 tunnels under a hill);</li>
+ * the bore is open: the pavement (RD-3 tunnels under a hill); GV-20: anywhere within the road's hard width
+ * ({@link CampaignRoadQuery#hardRadius}: the tunnel's whole bore, a truss bridge's deck under its cross beams);</li>
  * <li>GV-INT: a column the campaign road builder has finished ({@link CampaignRoadQuery#builtClass} ROAD or BRIDGE, O(1) bit masks, no
  * chunk access) is ROAD whatever its block (sandstone roads, worn edges, coarse-dirt shoulders); bridge rails are stone brick walls and
  * read SOLID through the wall tag, which is what keeps the planner from leaving a bridge sideways (PL-007 §6 RD-1 convention).</li>
@@ -135,19 +136,23 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			lastHeight = Double.NaN;
 			return;
 		}
+		// [rule heightmap] (GV-20: tools/ai/ground_world/WorldClassify ports these rules in this order; test_ground_nav compares the tags)
 		int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
 		int minY = level.getMinBuildHeight();
-		// GV-16: a chain / bars / lantern hanging over the street with the hull's headroom under it is not the ground (town tram wires)
+		// [rule overhang] GV-16: a chain / bars / lantern hanging over the street with the hull's headroom under it is not the ground (town tram wires)
 		top = column.surface(chunk, x, z, top, hullHeight);
-		// GV-16: a built road column whose heightmap top stands over the road by more than the hull (an RD-3 tunnel: the hill over the
-		// bore) is driven on the road's pavement when the bore is open there (bridge columns keep their deck)
+		// [rule tunnel] GV-16: a built road column whose heightmap top stands over the road by more than the hull (an RD-3 tunnel: the hill over the
+		// bore) is driven on the road's pavement when the bore is open there. GV-20 (台架：真实道路生成器的隧道 / 钢桁架桥): across the road's
+		// whole hard width (shoulders too: the bore is 9 wide, the built mask only 5 — the T-72 read a 5-wide strip, under its 3.75 m
+		// clearance, and found no way through) and on bridge decks too (the truss bridge's full-width cross beams 12 over the deck read as
+		// walls across it every 8 m)
 		int road = top < minY ? CampaignRoadQuery.NONE : CampaignRoadQuery.builtClass(level, x, z);
-		if (road == CampaignRoadQuery.ROAD) {
-			int deck = CampaignRoadQuery.deckY(level, x, z);
-			if (deck != com.yourname.radaraddon.campaign.road.RoadDeck.NONE && top > deck - 1 + hullHeight) {
-				top = GroundColumnFloor.roadSurface(top, deck, hullHeight, boreOpen(chunk, x, deck - 1, z));
-			}
+		int deck = top < minY ? com.yourname.radaraddon.campaign.road.RoadDeck.NONE : CampaignRoadQuery.deckY(level, x, z, CampaignRoadQuery.hardRadius());
+		if (deck != com.yourname.radaraddon.campaign.road.RoadDeck.NONE && top > deck - 1 + hullHeight) {
+			int floor = boreFloor(chunk, x, deck, z);
+			if (floor != Integer.MIN_VALUE) top = GroundColumnFloor.roadSurface(top, floor + 1, hullHeight, true);
 		}
+		// [rule empty]
 		if (top < minY) {
 			lastClass = GroundCell.UNKNOWN;
 			lastHeight = Double.NaN;
@@ -155,6 +160,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		}
 		BlockState state = chunk.getBlockState(pos.set(x, top, z));
 		FluidState fluid = state.getFluidState();
+		// [rule fluid]
 		if (!fluid.isEmpty()) {
 			if (fluid.is(FluidTags.LAVA)) {
 				lastClass = GroundCell.LAVA;
@@ -169,11 +175,13 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			lastDepth = top - y;
 			return;
 		}
+		// [rule fire]
 		if (state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE) || state.is(Blocks.MAGMA_BLOCK)) {
 			lastClass = GroundCell.LAVA;
 			lastHeight = top + 1.0;
 			return;
 		}
+		// [rule trunk]
 		if (state.is(BlockTags.LOGS)) {
 			// trunk: the ground is under it
 			int y = top;
@@ -182,9 +190,9 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			lastHeight = y + 1.0;
 			return;
 		}
-		// GV-13: a fence / garden wall / glass the tracks crush (before the overhang and tag rules that would call it SOLID)
+		// [rule crush] GV-13: a fence / garden wall / glass the tracks crush (before the overhang and tag rules that would call it SOLID)
 		if (crushColumn(x, z, top)) return;
-		// what stands above the surface within the hull height
+		// [rule above] what stands above the surface within the hull height
 		for (int dy = 1; dy <= hullHeight; dy++) {
 			BlockState above = chunk.getBlockState(pos.set(x, top + dy, z));
 			if (above.isAir()) continue;
@@ -199,6 +207,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 				return;
 			}
 		}
+		// [rule tags]
 		if (state.is(BlockTags.FENCES) || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.WALLS) || state.is(BlockTags.DOORS)
 				|| state.is(BlockTags.TRAPDOORS) || state.getBlock() instanceof AbstractGlassBlock || state.getBlock() instanceof IronBarsBlock
 				|| state.is(Blocks.POWDER_SNOW) || state.is(Blocks.CACTUS) || state.is(Blocks.BAMBOO)) {
@@ -208,6 +217,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		}
 		VoxelShape shape = state.getCollisionShape(level, pos.set(x, top, z));
 		double surface = shape.isEmpty() ? top + 1.0 : top + shape.max(Direction.Axis.Y);
+		// [rule tall]
 		if (!shape.isEmpty() && shape.max(Direction.Axis.Y) > 1.0) {
 			// anything taller than a block that is not a fence / wall by tag (mod blocks): treat as hard
 			lastClass = GroundCell.SOLID;
@@ -215,19 +225,33 @@ public final class GroundTerrainLevel implements GroundTerrain {
 			return;
 		}
 		lastHeight = surface;
+		// [rule built-road]
 		if (road != CampaignRoadQuery.NONE) {
 			lastClass = GroundCell.ROAD;
-		} else if (state.is(Blocks.DIRT_PATH) || state.is(Blocks.GRAVEL) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE)
+		} else if (/* [rule road-blocks] */ state.is(Blocks.DIRT_PATH) || state.is(Blocks.GRAVEL) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE)
 				|| state.is(BlockTags.STONE_BRICKS) || state.is(Blocks.BRICKS) || state.is(Blocks.SMOOTH_STONE) || state.is(BlockTags.PLANKS)
 				|| state.is(Blocks.STONE_BRICK_SLAB) || state.is(Blocks.COBBLESTONE_SLAB)) {
 			lastClass = GroundCell.ROAD;
-		} else if (state.is(BlockTags.SAND) || state.is(Blocks.SOUL_SAND) || state.is(Blocks.SOUL_SOIL) || state.is(Blocks.MUD)
+		} else if (/* [rule soft-blocks] */ state.is(BlockTags.SAND) || state.is(Blocks.SOUL_SAND) || state.is(Blocks.SOUL_SOIL) || state.is(Blocks.MUD)
 				|| state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.SLIME_BLOCK) || state.is(Blocks.HONEY_BLOCK)
 				|| (state.is(Blocks.SNOW) && shape.max(Direction.Axis.Y) >= 0.5)) {
 			lastClass = GroundCell.SOFT;
 		} else {
+			// [rule open]
 			lastClass = GroundCell.OPEN;
 		}
+	}
+
+	/**
+	 * GV-20: block y of the road surface under an overhead structure, given the nearest centreline sample's {@code deck} ("first free block
+	 * above the pavement"): its pavement (deck − 1), else one step up (the step slab on a grade: the truss bridge's deck under its cross
+	 * beams), else one step down — the first whose bore is open; {@link Integer#MIN_VALUE} when none is.
+	 */
+	private int boreFloor(LevelChunk chunk, int x, int deck, int z) {
+		if (boreOpen(chunk, x, deck - 1, z)) return deck - 1;
+		if (boreOpen(chunk, x, deck, z)) return deck;
+		if (boreOpen(chunk, x, deck - 2, z)) return deck - 2;
+		return Integer.MIN_VALUE;
 	}
 
 	/** GV-16: the pavement at y has collision and the hull's height over it has none (no fluid): a tunnel bore is open there. */

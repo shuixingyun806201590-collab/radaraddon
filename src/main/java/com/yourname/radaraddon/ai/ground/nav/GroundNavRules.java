@@ -27,6 +27,13 @@ public final class GroundNavRules {
 	/** Required chamfer clearance (m) of the hull centre, and the same in eighths of a cell as the chunks store it. */
 	public double clearNeed;
 	public int clearNeed8;
+	/**
+	 * GV-20: the clearance (eighths) the cell-level layers ask of a route (search, follower, rejoin): {@link #clearNeed8} for a tracked hull;
+	 * half a cell less for a car, whose centre may stand anywhere in its cell — on a 9-wide deck the wheeled IFV's cells of full clearance
+	 * were a broken one-row band the search could not connect; the local layer still holds its centre to the full clearance between cell
+	 * centres (interpolated).
+	 */
+	public int routeNeed8;
 	/** Clearance (m) beyond which no proximity cost applies. */
 	public double prefClear;
 	public double tanClimb, tanSide, maxStep, fordDepth;
@@ -43,6 +50,13 @@ public final class GroundNavRules {
 	/** Speed loss on grades: uphill {@code 1 - gradeSlowUp x along/tanClimb}, downhill {@code 1 - gradeSlowDown x |along|/tanClimb}. */
 	public double gradeSlowUp = 0.6, gradeSlowDown = 0.3;
 	/**
+	 * GV-20 (strait: the truss comes down its east viaduct at the road's 0.25 grade and bends 30° on the ramp): on a pitch over
+	 * {@code GroundDriver.STEEP} (10°) the driver caps the yaw rate at {@code GroundDriver.STEEP_YAW} (0.12 rad/s, "straight up and down"),
+	 * so a tracked vehicle's bend on a grade steeper than {@code steepTan} is planned at ≤ {@code steepYaw} / curvature (0 = off). The nav does not see
+	 * the driver (nav compiles alone): the chain bench checks these stay inside the driver's numbers.
+	 */
+	public double steepTan = 0.9 * Math.tan(Math.toRadians(10.0)), steepYaw = 0.1;
+	/**
 	 * GV-13 (user 11-03: "得让它知道自己的履带是在一定速度上能碾压一点方块清除障碍的"): a {@link GroundCell#CRUSH} column is planned
 	 * through when the approach speed it needs is at most {@code crushNeedMax} m/s (a run-up the route gives in a street: single-layer
 	 * walls / fences need 0.5, a two-layer brick wall about 3.6 for a 14 t T-72 — not planned), at {@code crushCost} per metre (a detour of
@@ -56,6 +70,14 @@ public final class GroundNavRules {
 	private double invClimb, invSide, invProx, climbLim, sideLim;
 	/** Minimum clearance (eighths of a cell) of the four hull corners in the local layer (0.5 m from a blocked face). */
 	public int cornerClear8 = 8;
+	/**
+	 * GV-20: the clearance margin of a car's rules ({@link #forModel} for a car model): the wheeled IFV is 7 m wide, the campaign's road
+	 * bridges and tunnels 9 and its town streets 11 wall to wall; with the T-72's 0.75 m its centre had to keep within ±0.25 m of a 9-wide
+	 * deck's middle and the local layer found no arc onto it (台架：过桥 / 隧道前停住). Bench sweep 0.0 / 0.1 / 0.15 / 0.2 / 0.3 / 0.5 over the
+	 * world marches: 0.1 crosses the river bridge and the tunnel without touching, 0.2+ stops where the bank drops beside a bridge head.
+	 * Its hull corners keep the local layer's corner margin.
+	 */
+	public double carMargin = 0.1;
 
 	public GroundNavRules(GroundModel model) {
 		this.model = model;
@@ -85,7 +107,8 @@ public final class GroundNavRules {
 	public GroundNavRules forModel(GroundModel m) {
 		if (m == null || m == model) return this;
 		GroundNavRules r = new GroundNavRules(m);
-		r.margin = margin;
+		r.carMargin = carMargin;
+		r.margin = m.car() ? carMargin : margin;
 		r.slopeMargin = slopeMargin;
 		r.gradSpan = gradSpan;
 		r.uphillCost = uphillCost;
@@ -95,6 +118,8 @@ public final class GroundNavRules {
 		r.roadEdgeCost = roadEdgeCost;
 		r.gradeSlowUp = gradeSlowUp;
 		r.gradeSlowDown = gradeSlowDown;
+		r.steepTan = steepTan;
+		r.steepYaw = steepYaw;
 		r.crushNeedMax = crushNeedMax;
 		r.crushCost = crushCost;
 		r.unknownBlocked = unknownBlocked;
@@ -108,6 +133,7 @@ public final class GroundNavRules {
 		classCost[GroundCell.CRUSH] = crushCost;
 		clearNeed = halfWidth + margin + 0.5;
 		clearNeed8 = (int) Math.ceil(clearNeed * 8.0 - 1.0e-9);
+		routeNeed8 = model.car() ? Math.max(0, clearNeed8 - 4) : clearNeed8;
 		prefClear = clearNeed + 2.5;
 		double m = Double.POSITIVE_INFINITY;
 		for (int i = 0; i < classCost.length; i++) if (classCost[i] < m) m = classCost[i];

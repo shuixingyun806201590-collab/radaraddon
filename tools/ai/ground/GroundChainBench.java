@@ -114,6 +114,10 @@ public final class GroundChainBench {
 		p.platoon = 1;
 		p.maxRatio = -1;
 		l.add(p);
+		// GV-20: marches on worlds the real road / town generators built (野外道路 / 城镇 / 首都), T-72 and the wheeled IFV ("car_"); only when the
+		// test exported them (-Dgw.dir)
+		l.addAll(WorldScenes.marches());
+		l.addAll(WorldScenes.carMarches());
 		return l;
 	}
 
@@ -126,9 +130,13 @@ public final class GroundChainBench {
 		boolean car = sc.name.startsWith("car_");
 		GroundModel model = car ? GroundModel.IFV_W : GroundModel.T72;
 		GroundNavRules rules = new GroundNavRules(GroundModel.T72);
+		if (System.getProperty("nav.carMargin") != null) rules.carMargin = Double.parseDouble(System.getProperty("nav.carMargin"));   // GV-20 sweeps
+		if (System.getProperty("nav.steepYaw") != null) rules.steepYaw = Double.parseDouble(System.getProperty("nav.steepYaw"));
 		GroundNavRules hull = rules.forModel(model);
 		GroundNavBudget budget = new GroundNavBudget();
-		budget.nanosPerTick = 1_000_000L;
+		// GV-20: the generator-built world marches count budgets only (reproducible under load, as the tac bench); the GV-INT scenarios keep
+		// the in-game 1 ms wall-clock cap
+		if (!sc.name.startsWith("w_") && !sc.name.startsWith("car_w_")) budget.nanosPerTick = 1_000_000L;
 		GroundNavMap map = new GroundNavMap(t, rules);
 		int n = sc.vehicles.size();
 		GroundReservations res = new GroundReservations(Math.max(8, n));
@@ -163,6 +171,8 @@ public final class GroundChainBench {
 		int tickCount = 0;
 		double minClear = Double.POSITIVE_INFINITY, travelled0 = 0, minGap = Double.POSITIVE_INFINITY, maxV0 = 0;
 		int deepWater = 0, hardHits = 0, driverStuck = 0, maxAttempts = 0, escapeTicks = 0, pivots = 0;
+		double hardX = Double.NaN, hardZ = Double.NaN, hardT = -1;   // GV-20: where the hull first touched a hard column
+		int solidHits = 0;   // GV-20: ticks a leader's hull corner stood in a hard column that is no crushable obstacle (wall, rail, tree, deep water)
 		boolean flip = false, done = false;
 		int tick;
 		for (tick = 0; tick < maxTicks && !done; tick++) {
@@ -200,6 +210,11 @@ public final class GroundChainBench {
 				platoon.update(g0.x(), g0.z(), GroundNavBridge.yawToNavHeading(g0.yaw()), g0.speed(), followerX, followerZ, budget);
 				leaderCap = platoon.suggestedCap;
 			}
+			if (sc.name.equals(System.getProperty("chain.trace")) && System.getProperty("chain.ltrace") != null) {   // GV-20: local candidates in [t0, t1]
+				String[] lt = System.getProperty("chain.ltrace").split(",");
+				double tt = tick * 0.05;
+				pilots[0].local.trace = tt >= Double.parseDouble(lt[0]) && tt <= Double.parseDouble(lt[1]);
+			}
 			for (int i = 0; i < n; i++) {
 				GroundBench.Tank k = tanks[i];
 				GroundNavBridge.toNav(k.gs(), k.lastOut, states[i]);
@@ -212,6 +227,15 @@ public final class GroundChainBench {
 				k.intent = GroundNavBridge.toDrive(in, states[i], pilots[i].arrived());
 				k.intentAge = 0.0;
 				GroundRoute r = pilots[i].route();
+				if (r != lastRoute[i] && i == 0 && r != null && sc.name.equals(System.getProperty("chain.trace")) && System.getProperty("chain.route") != null) {
+					StringBuilder rs = new StringBuilder("R " + sc.name + String.format(Locale.ROOT, " %.1f len %.1f:", tick * 0.05, r.length()));
+					double[] rp = new double[2];
+					for (double sv = 0; sv <= r.length(); sv += 4.0) {
+						r.pointAt(sv, rp);
+						rs.append(String.format(Locale.ROOT, " %.1f,%.1f", rp[0], rp[1]));
+					}
+					System.err.println(rs);
+				}
 				if (r != lastRoute[i]) {
 					lastRoute[i] = r;
 					k.driver.reset();   // GroundNavLink.replanned：换路后清驾驶员的卡住 / 到点状态
@@ -231,7 +255,16 @@ public final class GroundChainBench {
 				if (k.maxRoll > 60 || k.maxPitch > 60) flip = true;
 				double c = cornerClearance(t, g, hull.halfLength, hull.halfWidth);
 				if (c < minClear) minClear = c;
-				if (c <= 0.0) hardHits++;
+				if (c <= 0.0 && hardHits++ == 0) {
+					hardX = g.x();
+					hardZ = g.z();
+					hardT = tick * 0.05;
+				}
+				if (i == 0 && c <= 0.0 && solidCorner(t, g, hull.halfLength, hull.halfWidth)) {
+					solidHits++;
+					if (sc.name.equals(System.getProperty("chain.trace")))
+						System.out.println(String.format(java.util.Locale.ROOT, "SOLID %s %.2f x %.2f z %.2f yaw %.0f v %.2f", sc.name, tick * 0.05, g.x(), g.z(), Math.toDegrees(g.yaw()), g.speed()));
+				}
 				if (t.trueClass(g.x(), g.z()) == GroundCell.WATER && t.trueDepth(g.x(), g.z()) > model.fordDepth + 1e-6) deepWater++;
 				GroundDriveOutput o = k.lastOut;
 				if (o != null) {
@@ -244,6 +277,32 @@ public final class GroundChainBench {
 				GroundState a = tanks[i].gs(), b = tanks[j].gs();
 				double d = Math.hypot(a.x() - b.x(), a.z() - b.z());
 				if (d < minGap) minGap = d;
+			}
+			// GV-20 debugging: -Dchain.clear=x0,z0,x1,z1,t prints the map's clearance (eighths, -1 unbuilt) over the box at time t
+			if (sc.name.equals(System.getProperty("chain.trace")) && System.getProperty("chain.clear") != null) {
+				String[] cb = System.getProperty("chain.clear").split(",");
+				if (tick == Math.round(Double.parseDouble(cb[4]) * 20.0)) {
+					int bx0 = Integer.parseInt(cb[0]), bz0 = Integer.parseInt(cb[1]), bx1 = Integer.parseInt(cb[2]), bz1 = Integer.parseInt(cb[3]);
+					StringBuilder sbc = new StringBuilder("C      ");
+					for (int x = bx0; x <= bx1; x++) sbc.append(String.format(Locale.ROOT, "%4d", x % 1000));
+					System.out.println(sbc);
+					for (int z = bz0; z <= bz1; z++) {
+						sbc = new StringBuilder(String.format(Locale.ROOT, "C %5d", z));
+						for (int x = bx0; x <= bx1; x++) sbc.append(String.format(Locale.ROOT, "%4d", map.clear8At(x + 0.5, z + 0.5)));
+						System.out.println(sbc);
+						sbc = new StringBuilder(String.format(Locale.ROOT, "G %5d", z));
+						for (int x = bx0; x <= bx1; x++) sbc.append(String.format(Locale.ROOT, "%4d", (int) Math.round(100 * Math.hypot(map.gradXAt(x + 0.5, z + 0.5), map.gradZAt(x + 0.5, z + 0.5)))));
+						System.out.println(sbc);
+					}
+				}
+			}
+			// GV-20 debugging: -Dchain.trace=scenario prints the leader once a second
+			if (sc.name.equals(System.getProperty("chain.trace")) && tick % Integer.getInteger("chain.every", 20) == 0) {
+				GroundState g = tanks[0].gs();
+				GroundDriveOutput o = tanks[0].lastOut;
+				System.err.println(String.format(Locale.ROOT, "T %s %.2f x %.2f z %.2f y %.2f v %.2f yaw %.0f drv %s want %.2f k %.3f nav %s %s", sc.name, tick * 0.05, g.x(), g.z(), g.y(),
+						g.speed(), Math.toDegrees(GroundNavBridge.yawToNavHeading(g.yaw())), o == null ? "-" : String.valueOf(o.status()), pilots[0].intent.speed,
+						pilots[0].intent.curvature, pilots[0].lastEvent, pilots[0].intent.mode));
 			}
 			boolean allDone = true;
 			for (int i = 0; i < n; i++) {
@@ -280,6 +339,7 @@ public final class GroundChainBench {
 		String name = sc.name;
 		out(sb, name, "arrived", pilots[0].arrived() ? 1 : 0);
 		out(sb, name, "failed", pilots[0].failed() ? 1 : 0);
+		out(sb, name, "partial", pilots[0].partial ? 1 : 0);   // GV-20: "arrived" at the end of a partial route (the goal unreachable)
 		out(sb, name, "time", tick * 0.05);
 		out(sb, name, "timeLimit", sc.timeLimit * TIME_FACTOR);
 		out(sb, name, "goalDist", goalDist);
@@ -291,6 +351,10 @@ public final class GroundChainBench {
 		out(sb, name, "maxV", maxV0);
 		out(sb, name, "minClear", minClear);
 		out(sb, name, "hardHits", hardHits);
+		out(sb, name, "solidHits", solidHits);
+		out(sb, name, "hardX", hardX);
+		out(sb, name, "hardZ", hardZ);
+		out(sb, name, "hardT", hardT);
 		out(sb, name, "wallPush", tanks[0].wallPush);
 		out(sb, name, "flip", flip ? 1 : 0);
 		out(sb, name, "deepWater", deepWater);
@@ -341,6 +405,18 @@ public final class GroundChainBench {
 		out(sb, name, "hardHits", hardHits);
 		out(sb, name, "flip", flip ? 1 : 0);
 		return sb.toString();
+	}
+
+	/** GV-20：某个车体角落在不能碾的硬格里（墙 / 护栏 / 树 / 深水；能碾的栅栏、长椅不算）。 */
+	static boolean solidCorner(SynthTerrain t, GroundState g, double halfLength, double halfWidth) {
+		double fx = Math.sin(g.yaw()) * halfLength, fz = -Math.cos(g.yaw()) * halfLength;
+		double rx = Math.cos(g.yaw()) * halfWidth, rz = Math.sin(g.yaw()) * halfWidth;
+		for (int k = 0; k < 4; k++) {
+			double px = g.x() + (k < 2 ? fx : -fx) + ((k & 1) == 0 ? rx : -rx), pz = g.z() + (k < 2 ? fz : -fz) + ((k & 1) == 0 ? rz : -rz);
+			int bx = (int) Math.floor(px), bz = (int) Math.floor(pz);
+			if (t.inside(bx, bz) && t.hard(bx, bz) && Float.isNaN(t.crushNeed[t.idx(bx, bz)])) return true;
+		}
+		return false;
 	}
 
 	/** 四个车体角到最近硬格面的最小距离 m（GV-1 航向：前 = (sin yaw, −cos yaw)，右 = (cos yaw, sin yaw)）。 */
@@ -420,6 +496,9 @@ public final class GroundChainBench {
 		c(sb, "nav_state", ns.x == 10 && ns.z == 20 && ns.y == 64 && Math.abs(ns.heading - Math.PI / 2) < eps && ns.speed == 3.0 && ns.yawRate == -0.2 && !ns.driverStuck);
 		GroundNavBridge.toNav(s, new GroundDriveOutput(0, 0, 1, GroundDriver.STUCK, 4, 5, 10, 20), ns);
 		c(sb, "nav_stuck", ns.driverStuck);
+		// GV-20: the nav plans bends on steep grades inside the driver's steep-slope yaw cap (GroundNavRules.steepTan / steepYaw)
+		com.yourname.radaraddon.ai.ground.nav.GroundNavRules sr = new com.yourname.radaraddon.ai.ground.nav.GroundNavRules(GroundModel.T72);
+		c(sb, "steep_bend_rules", sr.steepYaw > 0.0 && sr.steepYaw <= GroundDriver.STEEP_YAW && sr.steepTan < Math.tan(GroundDriver.STEEP));
 		c(sb, "driver_busy", GroundNavBridge.driverBusy(new GroundDriveOutput(0, 0, 0, GroundDriver.ESCAPE, 1, 5, Double.NaN, Double.NaN))
 				&& !GroundNavBridge.driverBusy(new GroundDriveOutput(0, 0, 0, GroundDriver.DRIVE, 0, 5, Double.NaN, Double.NaN)));
 		return sb.toString();

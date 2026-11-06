@@ -23,6 +23,8 @@ public final class GroundFirePos {
 	public int tried, kept;
 	/** GV-11: only hull-down candidates count (a badly hurt hull); set by the planner before each search. */
 	public boolean requireHullDown;
+	/** GV-20: the preferred range is capped at this (m) for one search (a scoot keeps its range: set by the planner, else +inf). */
+	public double preferRangeMax = Double.POSITIVE_INFINITY;
 	/** GV-12: spots the nav could not reach (the vehicle's memory; null = none) and the tick they are tested against. */
 	public GroundMemory unreach;
 	public long now;
@@ -59,7 +61,7 @@ public final class GroundFirePos {
 		tried = 0;
 		kept = 0;
 		boolean found = false;
-		double pr = Double.isNaN(preferBearing) ? rules.rangePrefer : preferRange;
+		double pr = Math.min(preferRangeMax, Double.isNaN(preferBearing) ? rules.rangePrefer : preferRange);
 		for (int ri = 0; ri < rules.searchRadii.length; ri++) {
 			double rad = rules.searchRadii[ri];
 			int nb = rad < 1.0 ? 1 : rules.searchBearings;

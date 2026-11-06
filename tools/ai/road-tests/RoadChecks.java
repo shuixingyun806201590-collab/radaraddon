@@ -51,9 +51,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SECTION_OVERLAP, RoadParams.MUT_SAMPLE_STEPS, RoadParams.MUT_NO_JUNCTION_MERGE, RoadParams.MUT_NO_SEAM_REPAIR, RoadParams.MUT_NO_TOWN_GATE, RoadParams.MUT_FILL_WALLS, RoadParams.MUT_BARE_RETAIN};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SECTION_OVERLAP, RoadParams.MUT_SAMPLE_STEPS, RoadParams.MUT_NO_JUNCTION_MERGE, RoadParams.MUT_NO_SEAM_REPAIR, RoadParams.MUT_NO_TOWN_GATE, RoadParams.MUT_FILL_WALLS, RoadParams.MUT_BARE_RETAIN, RoadParams.MUT_DECK_ONE_PASS};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "section-overlap", "sample-steps", "no-junction-merge", "no-seam-repair", "no-town-gate", "fill-walls", "bare-retain"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "section-overlap", "sample-steps", "no-junction-merge", "no-seam-repair", "no-town-gate", "fill-walls", "bare-retain", "deck-one-pass"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -166,6 +166,11 @@ public final class RoadChecks {
         String pillarAt = "", wallAt = "";
         final List<int[]> blockedAt = new ArrayList<>();
         final RoadMask pavement = new RoadMask();
+        /** RD-10: deck columns laid; holes in them (a column no road laid, deck on all four sides) and notches (deck on three sides:
+         *  the outer row of a truss side or a rail line steps one column in; reported, not gated) */
+        final java.util.Set<Long> deckCols = new java.util.HashSet<>();
+        int deckHoles, deckNotches;
+        String deckHoleAt = "";
         /** RD-7: the sections laid one after the other as the builder does (a later op wins), step slabs audited on the result */
         final RoadReplay replay = new RoadReplay();
     }
@@ -214,7 +219,7 @@ public final class RoadChecks {
                         case RoadKind.OP_CLEAR -> b.clear++;
                         case RoadKind.OP_FILL -> b.fill++;
                         case RoadKind.OP_SURFACE, RoadKind.OP_SURFACE_EDGE -> { b.surface++; b.pavement.set(o[0], o[2]); }
-                        case RoadKind.OP_DECK -> { b.deck++; b.pavement.set(o[0], o[2]); }
+                        case RoadKind.OP_DECK -> { b.deck++; b.pavement.set(o[0], o[2]); b.deckCols.add(RoadScene.key(o[0], o[2])); }
                         case RoadKind.OP_PIER -> b.pier++;
                         case RoadKind.OP_RAIL -> b.rail++;
                         case RoadKind.OP_WALL -> b.wall++;
@@ -286,6 +291,24 @@ public final class RoadChecks {
         }
         for (Map.Entry<RoadEdge, long[]> en : progress.entrySet()) en.getKey().done = en.getValue();
         b.replay.finish(g, p, blocked);
+        // RD-10: holes in a deck — a column no road laid, all four 4-neighbours deck (the outer side of a tight bend, inside the
+        // drivable deck); three of four is a notch in the outer row (truss side / rail line), counted apart
+        {
+            java.util.Set<Long> seen = new java.util.HashSet<>();
+            int[][] nb = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (long k : b.deckCols) {
+                int dx0 = (int) (k >> 32), dz0 = (int) k;
+                for (int[] d : nb) {
+                    int hx = dx0 + d[0], hz = dz0 + d[1];
+                    long hk = RoadScene.key(hx, hz);
+                    if (b.pavement.test(hx, hz) || !seen.add(hk)) continue;
+                    int around = 0;
+                    for (int[] e2 : nb) if (b.deckCols.contains(RoadScene.key(hx + e2[0], hz + e2[1]))) around++;
+                    if (around == 4 && b.deckHoles++ == 0) b.deckHoleAt = hx + "," + hz;
+                    else if (around == 3) b.deckNotches++;
+                }
+            }
+        }
         // round 10: no dressing block on the surface or in the two blocks over the body of any road (another edge's lane included)
         for (int[] o : dressing) {
             java.util.Set<Integer> ys = bodyY.get(RoadScene.key(o[0], o[2]));
@@ -859,6 +882,8 @@ public final class RoadChecks {
             check(b.aboveMax == 0, s.name + ": ops outside world height");
             check(b.orderViolations == 0, s.name + ": fill after pavement in a column");
             check(b.uncovered == 0, s.name + ": centerline samples without pavement " + b.uncovered);
+            check(b.deckHoles == 0, s.name + ": RD-10 no hole in a bridge deck (" + b.deckHoles + (b.deckHoles > 0 ? ", first at " + b.deckHoleAt : "") + ")");
+            if (b.deckCols.size() > 0) System.out.println("  deck " + s.name + " columns " + b.deckCols.size() + " holes " + b.deckHoles + " outer-row notches " + b.deckNotches);
             // RD-3 round 6: shoulders opened to the sky and the batter run to 16 columns dig deep hill sections (hills ~3.7k ops)
             check(b.maxSectionOps <= 4200, s.name + ": section ops " + b.maxSectionOps);
             check(headingKinks(g, p) <= 0.02, s.name + ": heading kinks " + headingKinks(g, p));

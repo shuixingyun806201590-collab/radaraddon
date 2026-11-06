@@ -21,12 +21,18 @@ REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src/main/java/com/yourname/radaraddon"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_ground_ai as gv1  # noqa: E402  (PURE_WHEEL / PURE_GROUND 文件表、HULL、BENCH)
+import ground_worlds  # noqa: E402  (GV-20：真实道路 / 城镇生成器造的世界，按游戏地类规则分类)
 
 NAV = SRC / "ai/ground/nav"
 BRIDGE = SRC / "ai/ground/GroundNavBridge.java"
 HARNESS = REPO / "tools/ai/ground_nav"
 CHAIN = REPO / "tools/ai/ground/GroundChainBench.java"
 
+# GV-20：真实生成器造的世界上的行军（WorldScenes）；汽车在城镇主街、钢桁架桥、隧道还到不了（卡片第 5 段，只门不翻、不下水）
+W_T72 = ["w_bridge", "w_tunnel", "w_truss", "w_fill", "w_cut", "w_town", "w_capital", "w_ring"]
+W_CAR = ["car_w_bridge", "car_w_fill", "car_w_cut", "car_w_capital", "car_w_ring", "car_w_town", "car_w_tunnel"]
+W_CAR_OPEN = ["car_w_truss"]
+GW_DIR = None
 # 真车闭环场景与门（时限 = GV-2 场景时限 × 1.5，GroundChainBench.TIME_FACTOR）
 CAR_SCEN = ["car_flat", "car_hills_gentle", "car_craters", "car_village", "car_uturn", "car_side_goal"]
 SCEN = ["flat", "hills_gentle", "ridge_climb", "river_bridge", "narrow_gate", "craters", "forest", "village", "crossing", "chain_uturn", "chain_platoon2",
@@ -66,6 +72,14 @@ GATES = [
     ("car_uturn", "maxV", ">=", 8.0, "汽车掉头：打满舵掉过来往前开（不是一路倒车，倒车限 2.5 m/s）"),
     ("car_uturn", "ratio", "<=", 1.4, "汽车掉头路程 / 参考 ≤ 1.4（掉头圈约 2 × 9.5 m）"),
     ("car_village", "minClear", ">=", 0.25, "汽车过村庄：车体角离硬格 ≥ 0.25 m"),
+    # ---- GV-20 真实生成器造的世界（野外道路：过河桥、山脊隧道、钢桁架海桥、路堤、长路堑；城镇主街进城；首都进城到圆广场、绕广场）----
+    *[(s, "arrived", ">=", 1, "GV-20 到达") for s in W_T72 + W_CAR],
+    *[(s, "partial", "<=", 0, "GV-20 不是走到一半的替代终点（目标可达）") for s in W_T72 + W_CAR],
+    *[(s, "failed", "<=", 0, "GV-20 导航未放弃") for s in W_T72 + W_CAR],
+    *[(s, "flip", "<=", 0, "GV-20 不翻") for s in W_T72 + W_CAR + W_CAR_OPEN],
+    *[(s, "deepWater", "<=", 0, "GV-20 不下深水（不从桥 / 路堤掉下去）") for s in W_T72 + W_CAR + W_CAR_OPEN],
+    *[(s, "solidHits", "<=", 0, "GV-20 车体角不进墙 / 护栏 / 树（能碾的长椅、栅栏不算）") for s in W_T72 + W_CAR],
+    ("car_w_cut", "time", "<=", 80.0, "GV-20 汽车按自家净距规划：长路堑 63 s（按 T-72 净距的路线要 98 s）"),
 ]
 # 变异：(名字, 原文, 改成, 跑哪些场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -82,12 +96,42 @@ MUTANTS = [
     ("导航到达时不写停车点（汽车一开始就在交接距离内：桥按 (0,0) 判太远、原地刹死）", "					intent.stopX = r.goalX;\n", "",
      "car_side_goal", [("car_side_goal", "driverArrived"), ("car_side_goal", "goalDist")], NAV / "GroundNavPilot.java"),
     ("汽车局部层也出原地转向", "if (!model.car() && !reverseOnly && Math.abs(v0) < 1.0", "if (!reverseOnly && Math.abs(v0) < 1.0",
-     "car_uturn", [("car_uturn", "pivots"), ("car_uturn", "arrived"), ("car_uturn", "goalDist")], NAV / "GroundLocal.java"),
+     "car_uturn,car_w_tunnel", [("car_uturn", "pivots"), ("car_uturn", "arrived"), ("car_uturn", "goalDist"), ("car_w_tunnel", "arrived"), ("car_w_tunnel", "failed")],
+     NAV / "GroundLocal.java"),
     ("汽车横向加速度取低速几何半径（转不动）", "if (wheelbase > 0.0 && this.radius[i] < 1.2 * Math.max(rGeom, rFloor)) continue;", "",
-     "car_uturn", [("car_uturn", "arrived"), ("car_uturn", "goalDist"), ("car_uturn", "maxV")], gv1.GROUND / "GroundModel.java"),
+     "car_uturn,car_w_bridge,car_w_cut,car_w_town", [("car_uturn", "arrived"), ("car_uturn", "goalDist"), ("car_uturn", "maxV")]
+     + [(s, k) for s in ("car_w_bridge", "car_w_cut", "car_w_town") for k in ("arrived", "failed")], gv1.GROUND / "GroundModel.java"),
     ("局部层用地图（T-72）规则当本车（汽车逻辑不生效）", "this.rules = map.rules.forModel(model);", "this.rules = map.rules;",
      "car_uturn,car_village", [("car_uturn", "pivots"), ("car_uturn", "arrived"), ("car_village", "pivots"), ("car_village", "hardHits"),
                               ("car_uturn", "goalDist"), ("car_village", "minClear")], NAV / "GroundNavPilot.java"),
+    # ---- GV-20（真实生成器造的世界）----
+    ("悬崖两边都堵（墙脚那格也堵：隧道只剩一格宽、城镇街道窄 2 格）", "if (wvalid[ni] && h0 - wh[ni] > maxStep) cliff = true;",
+     "if (wvalid[ni] && Math.abs(wh[ni] - h0) > maxStep) cliff = true;", "w_tunnel,w_town",
+     [("w_tunnel", "arrived"), ("w_tunnel", "partial"), ("w_tunnel", "failed"), ("w_town", "arrived"), ("w_town", "failed"), ("w_town", "partial"),
+      ("w_tunnel", "solidHits"), ("w_town", "solidHits")], NAV / "GroundNavMap.java"),
+    ("汽车净距余量照 T-72（0.75 m：9 宽桥面中心只剩一格）", "r.margin = m.car() ? carMargin : margin;", "r.margin = margin;", "car_w_bridge,car_w_capital",
+     [(s, k) for s in ("car_w_bridge", "car_w_capital") for k in ("arrived", "failed", "partial", "solidHits")], NAV / "GroundNavRules.java"),
+    ("汽车按地图（T-72）净距寻路（路线贴着 T-72 的净距走，汽车局部层一路修正）", "this.search = new GroundNavSearch(map, rules);", "this.search = new GroundNavSearch(map);",
+     "car_w_cut", [("car_w_cut", "time")], NAV / "GroundNavPilot.java"),
+    ("汽车跟线按自家满净距判路堵（T-72 净距的路线一直重规划）", "routeNeed8 = model.car() ? Math.max(0, clearNeed8 - 4) : clearNeed8;", "routeNeed8 = clearNeed8;",
+     "car_w_bridge,car_w_cut,car_w_capital", [(s, k) for s in ("car_w_bridge", "car_w_cut", "car_w_capital") for k in ("arrived", "failed", "partial", "solidHits", "time")],
+     NAV / "GroundNavRules.java"),
+    # GV-20 步战车城镇 / 隧道（11-05 "把步战车城镇和隧道也修好"）
+    ("汽车不倒车调头（城镇主街急弯：路灯柱在内、花坛在外，12 m 车一次转不过）", "public double kTurnDist = 3.0", "public double kTurnDist = 0.0", "car_w_town",
+     [("car_w_town", "arrived"), ("car_w_town", "failed")], NAV / "GroundLocal.java"),
+    ("汽车只剩原地等时不放宽（静墙不会让开：转弯处一直等）", "boolean staticWait = model.car() && bestIndex >= 0", "boolean staticWait = false && bestIndex >= 0",
+     "car_w_town", [("car_w_town", "arrived"), ("car_w_town", "failed")], NAV / "GroundLocal.java"),
+    ("汽车路线不往窄处中间挪（9 宽桥 / 洞、街上路灯处贴边 1 m）", "public double centreShift = 1.5;", "public double centreShift = 0.0;", "car_w_bridge,car_w_tunnel",
+     [(s, k) for s in ("car_w_bridge", "car_w_tunnel") for k in ("arrived", "failed", "solidHits")], NAV / "GroundNavSmoother.java"),
+    ("汽车只按放宽净距拉直（弯内侧贴 29/8，局部层要 33/8 跟不上）", "public boolean twoLevel = true;", "public boolean twoLevel = false;", "car_w_tunnel",
+     [("car_w_tunnel", "arrived"), ("car_w_tunnel", "failed"), ("car_w_tunnel", "time")], NAV / "GroundNavSmoother.java"),
+    ("汽车圆角半径小于转弯半径也收（车跟不上，冲到广场外沿）", "public boolean carFillets = true;", "public boolean carFillets = false;", "car_w_town",
+     [("car_w_town", "arrived"), ("car_w_town", "failed"), ("car_w_town", "solidHits")], NAV / "GroundNavSmoother.java"),
+    ("汽车车角按坦克的跳过阈值（车心净距 ≥ 6 m 就不查 7 m 外的角）",
+     "skip8 = Math.max(cornerSkipClear8, (int) Math.ceil((rules.halfDiag + 0.5 + cornerMargin) * 8.0));", "skip8 = cornerSkipClear8;", "car_w_tunnel",
+     [("car_w_tunnel", "arrived"), ("car_w_tunnel", "failed")], NAV / "GroundLocal.java"),
+    ("陡坡上的弯不按驾驶员陡坡偏航上限限速（桁架东引桥 0.25 坡上的 S 弯冲到外侧、净距挡死）", "steepYaw = 0.1;", "steepYaw = 0.0;", "w_truss",
+     [("w_truss", "arrived"), ("w_truss", "failed")], NAV / "GroundNavRules.java"),
 ]
 
 
@@ -130,7 +174,7 @@ def compile_and_run(javac, java, folder, mode, only=None, bridge_src=None, overr
     out_dir.mkdir(parents=True, exist_ok=True)
     subprocess.run([javac, "--release", "17", "-encoding", "UTF-8", "-nowarn", "-proc:none", "-d", str(out_dir), *map(str, files)], check=True,
                    capture_output=True, text=True)
-    cmd = [java, "-cp", str(out_dir), "GroundChainBench", mode] + ([only] if only else [])
+    cmd = [java] + (["-Dgw.dir=" + str(GW_DIR)] if GW_DIR else []) + ["-cp", str(out_dir), "GroundChainBench", mode] + ([only] if only else [])
     r = subprocess.run(cmd, check=True, capture_output=True, text=True)
     return r.stdout
 
@@ -162,6 +206,8 @@ def check(metrics, gates, limit_time=True):
             fails.append(f"{scen}.{key}: {shown} ({label})")
     if limit_time:
         for scen, m in metrics.items():
+            if scen in W_CAR_OPEN:
+                continue   # GV-20: open items (card section 5), gated on no flip / no deep water only
             if "time" in m and "timeLimit" in m:
                 ok = m["time"] < m["timeLimit"] - 0.1
                 rows.append((ok, scen, "time", f"{m['time']:.1f} < {m['timeLimit']:.0f}", "时限内结束"))
@@ -204,6 +250,8 @@ def main():
     if not javac:
         ap.error("No javac found; supply --jdk pointing to JDK 17 or newer")
     java = str(Path(javac).with_name("java" + suffix))
+    global GW_DIR
+    GW_DIR = ground_worlds.ensure(javac=javac, java=java)   # GV-20: export (or reuse) the generator-built worlds
     with tempfile.TemporaryDirectory(prefix="radar-chain-") as folder:
         out = compile_and_run(javac, java, folder, "all", args.only)
     if "DONE" not in out:

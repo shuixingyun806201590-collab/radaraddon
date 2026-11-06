@@ -39,16 +39,26 @@ URBAN = ["tac_urban", "tac_urban_j3", "tac_urban_duel", "tac_urban_foot", "tac_u
 # GV-13 duels against a hull that dies after 4 hits (normal: 4 s reload / 4 hits kill us; hard: 3 s / 3 hits), three gunner seeds each
 DUEL = [f"tac_duel_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
 HARD = [f"tac_hard_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
+# GV-20: the hard urban duel in 10 m streets (the GV-12 town's effective width before the one-sided cliff rule): where a hit tank's scoot
+# finds no nearby spot and falls back to the approach search (GV-18 mutant)
+HARD10 = [f"tac_hard_urban10_s{s}" for s in (1, 2, 3)]
 # GV-14 (user 11-03 "给他做视觉系统，难度只做最高"): no intel, only what the crew sees and hears
 VISION = ["vis_front", "vis_behind", "vis_behind_fire", "vis_bush", "vis_open30", "vis_engine"]
 # GV-15 (user 11-03 "步战车 … 重型机炮武器站 … 导弹和机炮"): the IFV with the heavy RCWS
 IFV = ["ifv_foot", "ifv_runner", "ifv_vehicle"] + [f"ifv_duel_s{s}" for s in (1, 2, 3)]
 # GV-18 AI vs AI (open, ridge, town; seeds 1..3)
 MIRROR = [f"mir_{d}_s{s}" for d in ("open", "ridge", "urban") for s in (1, 2, 3)]
+MIRROR += ["mir_urban_s5"]   # GV-20: both hulls at 25 % in the town (hurtHideMax)
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
-SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
+SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + HARD10 + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
 ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY
+# GV-20 (user 11-05 "野外道路遭遇 / 城镇遭遇 / 首都遭遇"): the GV-13 enemy tank on worlds the real generators built (-Dgw.dir); the IFV on the
+# truss bridge (stuck at its west viaduct: the generator's unlaid deck at the east joint) is an open item (card section 5)
+W_ENC = [f"wenc_{b}{v}" for b in ("bridge", "tunnel", "truss", "town", "capital") for v in ("", "_ifv")
+         if not (b == "truss" and v)]
+W_ENC_OPEN = ["wenc_truss_ifv"]
+GW_DIR = None
 GATES = [
     *[(s, "blockedShots", "<=", 0, "被视线遮挡时不开火（开火瞬间真实地形视线必须通）") for s in ALL],
     *[(s, "friendlyHits", "<=", 0, "无误伤友军（炮弹不穿过友车盒）") for s in ALL],
@@ -169,8 +179,12 @@ GATES = [
     # GV-14 (user 11-03 "它老躲，打不着"): a healthy tank stays on its spot while reloading; only once hurt it backs round the corner (GV-13: ≤ 1)
     *[(s, "hitsTaken", "<=", 2, "巷战对强敌：满血不躲、受伤后装填才退到拐角：挨打 ≤ 2 且先打掉对方") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3"]],
     # GV-12 / GV-14: a scoot after a hit is driven to its spot, not stopped at first sight 25 m deeper into the enemy's street each time
-    *[(s, "minShotRange", ">=", 70.0, "挨打换位开到位，不往敌人那条街里越钻越深") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3", "tac_duel_urban_s1"]],
-    ("tac_urban_duel", "peeks", ">=", 1, "受伤后装填时退到拐角后（GV-13 装填掩蔽，GV-14 起只在血量 < 70 % 时）"),
+    *[(s, "minShotRange", ">=", 70.0, "挨打换位开到位，不往敌人那条街里越钻越深") for s in ["tac_hard_urban_s1", "tac_hard_urban_s2", "tac_hard_urban_s3", "tac_duel_urban_s1"] + HARD10],
+    # GV-20: since the nav map stopped blocking a wall's foot cell the 12 m town's duel scoots to new spots instead (10 scoots, no peek);
+    # the hard enemy's seed 3 still shows the reload cover
+    ("tac_hard_urban_s3", "peeks", ">=", 1, "受伤后装填时退到拐角后（GV-13 装填掩蔽，GV-14 起只在血量 < 70 % 时）"),
+    ("tac_urban_crush", "crushes", "<=", 30, "GV-20 只碾挡路的篱笆（14 格），不往厚墙里撞（不管碾压速度时 50 格）"),
+    *[(s, "hurtWeaves", "<=", 0, "GV-17 受伤（< weaveHp 70 %）不再绕圈机动（GV-20 起按事件计）") for s in DUEL + HARD + HARD10],
     # GV-18 (user 11-04 "对峙时间太久了 两边就纯蹲坑 … ai要学会主动出击"): two T-72s, both under the real tactics (tools/ai/tac_train.py --mirror)
     *[(s, "endT", ">=", 0, "GV-18 AI 对 AI：180 s 内分出胜负（不再两边都躲着）") for s in MIRROR],
     *[(s, "stillFrac", "<=", 0.7, "GV-18 交战中两边都站着 ≤ 70 %（红蓝威胁圈压在对方脚下时 94 %）") for s in MIRROR[:6]],
@@ -206,6 +220,12 @@ GATES = [
     ("ifv_vehicle", "outcome", ">=", 1, "导弹 + 机炮打掉 200 m 横穿的车"),
     *[(s, "outcome", ">=", 1, "步战车对正常敌坦克（4 s 装填、4 发打死）：先打掉") for s in ["ifv_duel_s1", "ifv_duel_s2", "ifv_duel_s3"]],
     *[(s, "missileHits", ">=", 1, "对坦克用导弹（机炮打坦克 10 发才顶 1 发）") for s in ["ifv_duel_s1", "ifv_duel_s2", "ifv_duel_s3"]],
+    # GV-20 真实生成器造的世界上的遭遇（野外道路：过河桥、山脊隧道、钢桁架桥；城镇；首都圆广场），T-72 与轮式步战车：开到交战位置并开火、
+    # 不是半路的替代终点、不翻；胜负靠一颗种子说明不了（多种子见卡片第 5 段）
+    *[(s, "firstShotT", ">=", 0.0, "GV-20 开到能打的位置并开火") for s in W_ENC],
+    *[(s, "partial", "<=", 0, "GV-20 去交战位置的路不是半截（目标可达）") for s in W_ENC + W_ENC_OPEN],
+    *[(s, "wallTanks", "<=", 0, "GV-20 不顶墙") for s in W_ENC],
+    *[(s, "flip", "<=", 0, "GV-20 不翻") for s in W_ENC + W_ENC_OPEN],
 ]
 # 变异：(名字, 文件, 原文, 改成, 场景, 期望失败的 (场景, 指标))
 MUTANTS = [
@@ -219,11 +239,11 @@ MUTANTS = [
     ("开往射击位不限速（路上不开炮）", "GroundPlanner.java", "o.speedCap = (m.weaveTick == m.firePosTick || rules.moveFireToSpot) && m.mode",
      "o.speedCap = (m.weaveTick == m.firePosTick) && m.mode", "tac_hard_ridge_s1,tac_hard_ridge_s2",
      [("tac_hard_ridge_s1", "outcome"), ("tac_hard_ridge_s2", "outcome")]),
-    ("受伤也绕圈（不退拐角）", "GroundPlanner.java", "if (p.hp < rules.weaveHp || !moveFireNow(", "if (!moveFireNow(", "tac_urban_duel",
-     [("tac_urban_duel", "peeks")]),
+    ("受伤也绕圈（不退拐角）", "GroundPlanner.java", "if (p.hp < rules.weaveHp || !moveFireNow(", "if (!moveFireNow(", "tac_hard_open_s3,tac_hard_ridge_s3",
+     [("tac_hard_open_s3", "hurtWeaves"), ("tac_hard_ridge_s3", "hurtWeaves")]),
     ("友车旁也绕圈", "GroundPlanner.java",
      "for (int k = 0; k < p.mates; k++) if (Math.hypot(p.mateX[k] - p.x, p.mateZ[k] - p.z) < rules.moveMateClear) return false;", "",
-     "tac_platoon4_march_j1", [("tac_platoon4_march_j1", "vehOverlap")]),
+     "tac_platoon4_march_j1", [("unit", "weave_not_beside_mate")]),   # GV-20: no overlap in 12 jitter seeds with or without it now
     ("抢修烟幕散了才补", "GroundPlanner.java", "boolean repairRenew = p.immobile && p.canRepair && screenDying",
      "boolean repairRenew = false && p.immobile && p.canRepair && screenDying", "tac_smoke_repair",
      [("tac_smoke_repair", "repairDur"), ("tac_smoke_repair", "hitsInRepair")]),
@@ -270,20 +290,21 @@ MUTANTS = [
     ("本车位置的“友车”也挡射界（重复 AI）", "GroundPlanner.java", "if (mx * mx + mz * mz < MATE_SELF * MATE_SELF) continue;", "", "tac_still_1",
      [("unit", "lane_own_spot_clear")]),
     ("挨打换位落到接敌搜索也“一看见就停”（换不了位）", "GroundPlanner.java", "				m.firePosApproach = !scoot;", "				m.firePosApproach = true;",
-     "tac_hard_urban_s1,tac_duel_urban_s1", [("tac_hard_urban_s1", "minShotRange"), ("tac_duel_urban_s1", "minShotRange")]),
+     "tac_hard_urban10_s1,tac_hard_urban10_s3", [("tac_hard_urban10_s1", "minShotRange"), ("tac_hard_urban10_s3", "minShotRange")]),
     # GV-13
     ("寻路把可碾障碍当墙", "../nav/GroundNavRules.java", "if (cls == GroundCell.CRUSH) return !(waterDepth <= crushNeedMax + 1.0e-6);",
      "if (cls == GroundCell.CRUSH) return true;", "tac_urban_crush", [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "crushes"),
                                                                        ("tac_urban_crush", "shots")]),
     ("寻路不管碾压要的速度（往厚墙里开）", "../nav/GroundNavRules.java", "if (cls == GroundCell.CRUSH) return !(waterDepth <= crushNeedMax + 1.0e-6);",
-     "if (cls == GroundCell.CRUSH) return false;", "tac_urban_crush", [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "shots")]),
+     "if (cls == GroundCell.CRUSH) return false;", "tac_urban_crush", [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "shots"),
+                                                                       ("tac_urban_crush", "crushes")]),
     ("局部层慢速也往篱笆里挤", "../nav/GroundLocal.java", "if (!already && speed < map.waterDepthAt(px, pz)) return true;", "", "tac_still_1",
      [("unit", "crush_slow_refused")]),
     ("接敌点按直线时间判过期（街里掉头）", "GroundPlanner.java", "stale = !atPos && now - m.approachBestTick > rules.approachStall;",
-     "stale = !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * fpDist / rules.engageSpeed;", "tac_urban_crush",
-     [("tac_urban_crush", "firstShotT"), ("tac_urban_crush", "shots")]),
+     "stale = !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * fpDist / rules.engageSpeed;", "tac_urban_narrow,tac_urban_foot",
+     [("tac_urban_narrow", "shots"), ("tac_urban_narrow", "hits"), ("tac_urban_foot", "firstShotT")]),
     ("装填时不退到掩蔽", "GroundPlanner.java", "if (armedThreat && !p.immobile && m.mode != GroundMode.SCOOT && left - rules.peekReturn >= rules.peekMin && p.hp < rules.peekHp) {",
-     "if (false) {", "tac_urban_duel", [("tac_urban_duel", "peeks")]),
+     "if (false) {", "tac_hard_urban_s3", [("tac_hard_urban_s3", "peeks")]),
     # (GV-17: open s1 / s2 kill the target on the move and never search either way; open s3 and the ridge duels still show it)
     ("在眼前消失的目标也去搜", "GroundSense.java", "if (t.age(now) > rules.vanishTicks && !t.shared && gone && stoodStill) {",
      "if (false) {", "tac_duel_open_s3,tac_duel_ridge_s1", [("tac_duel_open_s3", "searchT"), ("tac_duel_ridge_s1", "searchT")]),
@@ -308,6 +329,15 @@ MUTANTS = [
      [("ifv_foot", "missileOrderFoot")]),
     ("机炮不算提前量", "../../../rcws/GunPodBallistics.java", "RcwsBallistics.Vec3d tv = targetVelPerTick == null ? RcwsBallistics.Vec3d.ZERO : targetVelPerTick;",
      "RcwsBallistics.Vec3d tv = RcwsBallistics.Vec3d.ZERO;", "ifv_runner", [("ifv_runner", "hitRate")]),
+    ("汽车在窄处也把终点交给驾驶员盲开（城镇脱离接触：倒车挪进路灯柱）", "../nav/GroundNavPilot.java", "&& (carRoomAt(own.x, own.z)",
+     "&& (true || carRoomAt(own.x, own.z)", "wenc_town_ifv", [("wenc_town_ifv", "wallTanks")]),
+    # GV-20 mir_urban_s3 / s5 (AI vs AI in the town: the longest lull)
+    ("换位往后退（按 300 m 偏好距离：城镇里一退就互相看不见）", "GroundTacRules.java", "public boolean scootKeepRange = true;",
+     "public boolean scootKeepRange = false;", "mir_urban_s3", [("mir_urban_s3", "quietMax")]),
+    ("受伤找不到车体掩蔽位就一直躲（城镇没有）", "GroundTacRules.java", "public int hurtHideMax = 140;", "public int hurtHideMax = 0;", "mir_urban_s5",
+     [("mir_urban_s5", "quietMax")]),
+    ("跟线限速按投影进度读（冲过短路线的弯、停在终点旁 8 m：限速 0 僵住）", "../nav/GroundRouteFollower.java",
+     "double s0 = Math.max(0.0, route.length() - Math.max(remaining, toGoal));", "double s0 = progress;", "mir_urban_s3", [("mir_urban_s3", "quietMax")]),
     ("危险区不交给寻路", "GroundTactician.java", "nav.avoid(order.avoidX, order.avoidZ, order.avoidR, order.avoidCost, order.avoidTtl);", "", "tac_break",
      [("tac_break", "avoids")]),
 ]
@@ -335,7 +365,7 @@ def compile_and_run(javac, java, folder, mode, only=None, overrides=None, extra=
     files = sources(overrides) + [stub / "Vec3.java"]
     subprocess.run([javac, "--release", "17", "-encoding", "UTF-8", "-nowarn", "-proc:none", "-d", str(out_dir), *map(str, files)], check=True,
                    capture_output=True, text=True)
-    cmd = [java, "-cp", str(out_dir), "GroundTacBench", mode] + ([only] if only else []) + list(extra)
+    cmd = [java] + (["-Dgw.dir=" + str(GW_DIR)] if GW_DIR else []) + ["-cp", str(out_dir), "GroundTacBench", mode] + ([only] if only else []) + list(extra)
     r = subprocess.run(cmd, check=True, capture_output=True, text=True)
     return r.stdout
 
@@ -380,6 +410,8 @@ def main():
     if not javac:
         ap.error("No javac found; supply --jdk pointing to JDK 17 or newer")
     java = str(Path(javac).with_name("java" + suffix))
+    global GW_DIR
+    GW_DIR = chain.ground_worlds.ensure(javac=javac, java=java)   # GV-20: the generator-built worlds
     extra = []
     if args.replay:
         Path(args.replay).mkdir(parents=True, exist_ok=True)

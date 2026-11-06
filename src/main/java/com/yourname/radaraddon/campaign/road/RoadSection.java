@@ -400,15 +400,18 @@ public final class RoadSection {
             }
         }
         // close gaps on curves: a pavement column's 4-neighbours become at least shoulder; RD-3: on a bridge the whole deck (holes in
-        // the outer deck on curves, screenshot 10-30)
-        for (int[] c : cols.values().toArray(new int[0][])) {
-            if (c[0] > (RoadKind.elevated((byte) c[2]) ? hw + 2 : hw)) continue;
-            int x = c[4], z = c[5];
-            put(cols, x + 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
-            put(cols, x - 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
-            put(cols, x, z + 1, c[0] + 1, c[1], (byte) c[2], c[3]);
-            put(cols, x, z - 1, c[0] + 1, c[1], (byte) c[2], c[3]);
-        }
+        // the outer deck on curves, screenshot 10-30). RD-10: on a bridge twice — a 45° bend over five samples (the strait truss into its
+        // east viaduct) left holes two columns from any cross-section's deck column on the outer side: the deck columns the first pass
+        // added fill on in the second
+        for (int pass = 0; pass < (p.mut(RoadParams.MUT_DECK_ONE_PASS) ? 1 : 2); pass++)
+            for (int[] c : cols.values().toArray(new int[0][])) {
+                if (c[0] > (RoadKind.elevated((byte) c[2]) ? hw + 2 : hw) || pass > 0 && !RoadKind.elevated((byte) c[2])) continue;
+                int x = c[4], z = c[5];
+                put(cols, x + 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
+                put(cols, x - 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
+                put(cols, x, z + 1, c[0] + 1, c[1], (byte) c[2], c[3]);
+                put(cols, x, z - 1, c[0] + 1, c[1], (byte) c[2], c[3]);
+            }
         // RD-3 round 6 (screenshot: pillars left in a cut): rounded cross-sections of a diagonal road miss columns beyond the
         // pavement too, and at a section end a far sample of the curve may hold a column with a big lateral: every column is at most
         // its neighbour's lateral + 1 (two passes: steep diagonals miss two columns side by side)
@@ -443,7 +446,8 @@ public final class RoadSection {
     /** The parameters {@link #columns} depends on (RD-8: also the key of {@link RoadGraph#levels}). */
     static long columnSig(RoadParams p) {
         return p.halfWidth | (long) p.shoulders() << 8 | (long) p.treeReach << 16 | (long) p.cutWiden << 24 | (long) p.batterCols() << 32
-                | (p.mut(RoadParams.MUT_NO_TREE) ? 1L << 48 : 0) | (p.mut(RoadParams.MUT_NARROW) ? 1L << 49 : 0) | (p.mut(RoadParams.MUT_SHORT_BATTER) ? 1L << 50 : 0);
+                | (p.mut(RoadParams.MUT_NO_TREE) ? 1L << 48 : 0) | (p.mut(RoadParams.MUT_NARROW) ? 1L << 49 : 0) | (p.mut(RoadParams.MUT_SHORT_BATTER) ? 1L << 50 : 0)
+                | (p.mut(RoadParams.MUT_DECK_ONE_PASS) ? 1L << 51 : 0);
     }
 
     /** Top-level holder (project rule: data the tick path uses is a top-level class). */

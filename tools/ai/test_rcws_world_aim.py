@@ -900,6 +900,12 @@ def source_checks():
         body = be[be.index(name):]
         body = body[:body.index('\n    }\n')]
         ok('stationMuzzle(level)' in body and 'stationLook(level)' in body, name + ' uses the station frame')
+    # GV-19 (user 11-05 "IFV的炮塔好像不会动"): a ship station turned by the ground AI (no operator) reaches the players near the ship
+    flush = be[be.index('private void flushSync() {'):]
+    flush = flush[:flush.index('\n    }\n')]
+    ok('boolean watcher = seen != null' in flush and 'WATCH_RANGE * WATCH_RANGE' in flush and '!operator && !watcher' in flush,
+       'ship station turns go to nearby players, not only the operator')
+    ok('if (!yard && broadcast) {' in flush, 'a yard cell is still never broadcast to the whole server')
     menu = read('rcws/RcwsStationMenu.java')
     ok('station.serviceAim();' in menu, 'menu services the server aim every tick')
     pkt = read('network/RcwsActionPacket.java')

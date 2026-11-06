@@ -235,7 +235,11 @@ public final class RoadParams {
              *  before, no bank. */
             MUT_FILL_WALLS = 44,
             /** RD-10: the retaining wall at the foot of a deep cut one short of the step behind it, no railing on it. */
-            MUT_BARE_RETAIN = 45;
+            MUT_BARE_RETAIN = 45,
+            /** RD-10 (GV-20 bench: the strait truss joins its east viaduct on a 45° bend, two deck columns on the outer side never laid,
+             *  the hull of either AI vehicle cannot cross): the deck's curve-gap pass once, as before (one column out from a laid one). */
+            MUT_DECK_ONE_PASS = 46;
+
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
     public int batterCols() {

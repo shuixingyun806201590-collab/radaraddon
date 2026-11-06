@@ -39,9 +39,22 @@ public final class CampaignRoadQuery {
      * heightmap does not show the road (RD-3 tunnels: the top is the hill over the bore). O(samples in the nearby chunks).
      */
     public static int deckY(ServerLevel l, int x, int z) {
+        return deckY(l, x, z, CampaignRoads.PARAMS.halfWidth + 0.5);
+    }
+
+    /**
+     * GV-20: the road's hard width — pavement and shoulders, the whole bore of a tunnel, the whole deck of a bridge (lateral ≤ half width
+     * + shoulders, + 0.5 for the column) — the radius {@link #deckY(ServerLevel, int, int, double)} looks within for the ground AI.
+     */
+    public static double hardRadius() {
+        return CampaignRoads.PARAMS.halfWidth + CampaignRoads.PARAMS.shoulders() + 0.5;
+    }
+
+    /** {@link #deckY(ServerLevel, int, int)} within {@code radius} blocks of the column (GV-20: {@link #hardRadius}). */
+    public static int deckY(ServerLevel l, int x, int z, double radius) {
         if (!live(l)) return com.yourname.radaraddon.campaign.road.RoadDeck.NONE;
         for (int zone = 0; zone < CampaignRoads.ZONES; zone++) {
-            int y = CampaignRoads.builder(zone).deck.y(x, z, CampaignRoads.PARAMS.halfWidth + 0.5);
+            int y = CampaignRoads.builder(zone).deck.y(x, z, radius);
             if (y != com.yourname.radaraddon.campaign.road.RoadDeck.NONE) return y;
         }
         return com.yourname.radaraddon.campaign.road.RoadDeck.NONE;
