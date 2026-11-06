@@ -43,6 +43,11 @@ public final class GaPicture {
 	public int stick;
 	public double stickStep;
 	public int burst;
+	/**
+	 * GA-8b: real seconds since this pilot's previous tick (VS flies on in real time while a server tick stalls); 0 = one 1/20 s tick.
+	 * GaPlanner's bomb release window is the flight of one such tick.
+	 */
+	public double dt;
 	/** Nuke loadout (jh17-nuke, GA-7), and its nukes left (one; 0 = let go: fly out and never come back). */
 	public boolean nuke;
 	public int nukes;

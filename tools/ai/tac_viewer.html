@@ -843,11 +843,14 @@ const GA = (() => {
           const along = (imp[0] - aim[0]) * vh[0] + (imp[1] - aim[2]) * vh[2];
           const slot = (n - p.bombs - (n - 1) / 2) * step;
           const cross = Math.abs((imp[0] - aim[0]) * vh[2] - (imp[1] - aim[2]) * vh[0]);
-          const window = Math.max(2, len(flat(p.vel)) / 20 + 1);
-          if (along >= slot && along <= slot + window && cross <= 5) {
+          // GA-8b: one real tick of flight (p.dt, 0 = 1/20 s); after the first bomb, slots a stalled tick jumped over are caught up
+          const tick = p.dt > 0 ? p.dt : 1 / 20;
+          const window = Math.max(2, len(flat(p.vel)) * tick + 1);
+          const behind = p.bombs < n && along > slot + window && along <= (n - 1) / 2 * step + window;
+          if (along >= slot && (along <= slot + window || behind) && cross <= 5) {
             c.fireBomb = true; c.bombAim = aim;
           }
-          else if (along > slot + window) { endPass(p,m,nose,false); c.why = "错过投放窗口，重新进入"; }
+          else if (along > slot + window && !behind) { endPass(p,m,nose,false); c.why = "错过投放窗口，重新进入"; }
         }
         return c;
       }
