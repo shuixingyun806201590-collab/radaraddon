@@ -355,6 +355,18 @@ public final class SoldierChecks {
         int[] opening = {-1, -1, -1, -1, -1};   // siege start: the enemy holds everything; the garrison squad for sector 0
         check(SoldierRoster.spawnOrder(0, touch, opening).get(0) == 0, "spawn: a garrison squad starts in its own enemy-held sector (" + SoldierRoster.spawnOrder(0, touch, opening) + ")");
         check(SoldierRoster.spawnOrder(0, touch, opening).size() == 5 && new HashSet<>(SoldierRoster.spawnOrder(0, touch, opening)).size() == 5, "spawn: every sector tried once");
+        // a resumed siege (soldiers are not saved) re-garrisons the enemy-held sectors, square first, within 24
+        int[] rk = {4, 4, 0, 2, 4, 4, 4, 4};          // sector kinds: the square is sector 2
+        int[] rh = {-1, 1, -1, -1, 0, -1, -1, -1};    // sector 1 ours, sector 4 neutral
+        List<int[]> rg = SoldierRoster.resumeGarrison(rk, rh, 0);
+        check(rg.size() == 6 && rg.get(0)[0] == 2, "resume: square first, one squad per enemy-held sector (" + rg.size() + ")");
+        boolean onlyFoe = true;
+        for (int[] q : rg) onlyFoe &= rh[q[0]] == -1 && q[1] == 4;
+        check(onlyFoe, "resume: no squad in a sector the players hold or contest");
+        int[] all = new int[8]; Arrays.fill(all, -1);
+        int[] k8 = new int[8];
+        check(SoldierRoster.resumeGarrison(k8, all, 0).size() == 6, "resume: never more than 24 (6 squads of 4)");
+        check(SoldierRoster.resumeGarrison(rk, new int[]{1, 1, 1, 1, 1, 1, 1, 1}, 0).isEmpty(), "resume: a town the players hold everywhere gets none");
         // spawn floor band: trust the sector's level near the real surface, else search under the surface (a level of 0)
         int[] bd = SoldierRoster.band(70, 72);
         check(bd[0] == 72 && bd[1] == 62, "band: street band round a trusted level (" + Arrays.toString(bd) + ")");
@@ -363,7 +375,7 @@ public final class SoldierChecks {
         bd = SoldierRoster.band(0, 68);
         check(bd[0] == 68 && bd[1] == 56, "band: a seed level of 0 falls back to the surface (" + Arrays.toString(bd) + ")");
         check(bd[1] > 6, "band: never searches the deep underground for a bogus level");
-        check(SoldierRoster.PER_SECOND >= 1 && SoldierRoster.PER_SECOND <= 4, "spawn: a burst of orders is spread over seconds");
+        check(SoldierRoster.PER_SECOND >= 6 && SoldierRoster.PER_SECOND <= 8, "spawn: a whole opening garrison (6 squads) is taken in one second, more waits");
         // an opening garrison of 6 squads of 4 for one player: all fit under 24 and none is trimmed below 4
         int open = 0;
         for (int i = 0; i < 6; i++) { int[] k = SoldierRoster.squad(4, 1, open, false); check(k.length == 4, "garrison: squad " + i + " of 4 kept whole"); open += k.length; }
@@ -585,6 +597,9 @@ public final class SoldierChecks {
         check(cl.contains("value = Dist.CLIENT") && cl.contains("EntityRenderersEvent.RegisterRenderers") && cl.contains("registerEntityRenderer(SoldierContent.SOLDIER"), "contract: renderer registered on the client mod bus");
         check(!src("campaign/soldier/SoldierContent.java").contains("Dist.CLIENT"), "contract: the entity type itself registers on both sides");
         check(inf.contains("no spawn place for") && inf.contains("tries turned down"), "contract: a squad with no place logs why");
+        check(inf.contains("if (SEEN.add(town)) resume(l, town, sec);"), "contract: a siege resumed after a restart re-queues its garrison");
+        check(src("campaign/soldier/SoldierCommands.java").contains("literal(\"soldiers\")") && inf.contains("static String testSquad("), "contract: /campaign siege soldiers [n] test command");
+        check(rend.contains("soldier renderer ready") && rend.contains("MISSING"), "contract: client logs whether the soldier models are there");
         String goal = src("campaign/soldier/SoldierBrainGoal.java");
         check(goal.contains("SoldierPathBudget.take(") && goal.contains("SoldierPathBudget.asleep("), "contract: path budget and sleep used");
         check(goal.contains("CampaignGepardGun.friendlyInLine") && goal.contains("soldierInLine"), "contract: holds fire over friendlies (soldiers and campaign hulls)");

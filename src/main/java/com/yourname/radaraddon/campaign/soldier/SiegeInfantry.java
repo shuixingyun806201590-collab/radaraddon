@@ -44,8 +44,14 @@ import java.util.Set;
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class SiegeInfantry {
-    /** Spawn at least this far from every player (blocks, horizontal), first try farther; never where no player is within REACH. */
-    static final double SPAWN_FAR = 48, SPAWN_MIN = 32, REACH = 160;
+    /**
+     * Spawn at least this far from every player (blocks, horizontal), first try farther; never where no player is within REACH.
+     * REACH was 160 (user 11-06: soldiers came "巨晚" - at a siege's start the player stands at the town's edge and the garrison
+     * of every sector farther than 160 found no place); loaded chunks are the real bound, a soldier far from players sleeps.
+     */
+    static final double SPAWN_FAR = 48, SPAWN_MIN = 32, REACH = 256;
+    /** Towns whose first soldiers this run are already logged (siege order to first spawn, seconds). */
+    private static final Set<Integer> FIRST = new java.util.HashSet<>();
     /** Players this close to the squad's target count as "in town" for the squad size. */
     static final double IN_TOWN = 250;
     static final int TRIES = 18;
@@ -111,6 +117,7 @@ public final class SiegeInfantry {
     static void count(ServerLevel l, int town, SiegeSectors sec, SiegeTally tally) {
         if (sec == null) return;
         SECTORS.put(town, sec);
+        if (SEEN.add(town)) resume(l, town, sec);
         for (SiegeSoldier s : of(town)) {
             if (!s.isAlive()) continue;
             tally.enemy(sec, s.getX(), s.getY(), s.getZ(), ground(l, s));
@@ -223,11 +230,42 @@ public final class SiegeInfantry {
             RadarAddonMod.LOGGER.warn("[Siege] town {} infantry squad {}: no spawn place for {} -> sector {} ({} players near; tries turned down: {})",
                     o.town, squad, java.util.Arrays.toString(kinds), o.sector, near.size(), s);
         } else {
-            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {} ({} alive in town){}", o.town, squad, made,
-                    kinds.length, java.util.Arrays.toString(kinds), o.sector, at.toShortString(), alive(o.town), retry ? " (had waited)" : "");
+            long waited = Math.max(0, CampaignSavedData.get(l).clock - o.at) / 20;
+            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {} ({} alive in town) {} s after its order{}", o.town, squad, made,
+                    kinds.length, java.util.Arrays.toString(kinds), o.sector, at.toShortString(), alive(o.town), waited, retry ? " (had waited for a player)" : "");
+            if (made > 0 && FIRST.add(o.town))
+                RadarAddonMod.LOGGER.info("[Siege] town {} first soldiers on the ground {} s after they were ordered (the garrison is ordered when the siege begins)", o.town, waited);
             return true;
         }
         return false;
+    }
+
+    /** Towns the siege has counted since this server run began (or since their siege last ended). */
+    private static final Set<Integer> SEEN = new java.util.HashSet<>();
+
+    /**
+     * User 11-06 ("还是看不到", a capital 58 min into its siege, every sector 0 enemies): soldiers are not saved and the siege
+     * queues its garrison only when it begins, so a siege resumed after a restart (or begun on a build without the garrison) had
+     * no soldiers at all - and past the soft time the director orders no more ground units. The first time the siege counts a
+     * town this run, with no soldier alive and nothing queued for it, its garrison is queued again: a squad of four in each
+     * sector the enemy still holds, the square first, within 24 (SoldierRoster.resumeGarrison), through the normal intake.
+     */
+    private static void resume(ServerLevel l, int town, SiegeSectors sec) {
+        if (alive(town) > 0) return;
+        for (CampaignSiegeInfantryOrder o : CampaignCitySiege.infantryOrders) if (o.town == town) return;
+        java.util.ArrayDeque<CampaignSiegeInfantryOrder> waiting = WAITING.get(town);
+        if (waiting != null && !waiting.isEmpty()) return;
+        int n = sec.zones.size();
+        int[] kinds = new int[n], holder = new int[n];
+        for (int i = 0; i < n; i++) { kinds[i] = sec.zones.get(i).kind; holder[i] = CampaignCitySiege.holder(town, i); }
+        long clock = CampaignSavedData.get(l).clock;
+        int soldiers = 0;
+        for (int[] sq : SoldierRoster.resumeGarrison(kinds, holder, SiegeZone.SQUARE)) {
+            SiegeZone z = sec.zones.get(sq[0]);
+            CampaignCitySiege.infantryOrders.addLast(new CampaignSiegeInfantryOrder(town, 0, sq[1], sq[0], z.x + .5, z.z + .5, clock));
+            soldiers += sq[1];
+        }
+        RadarAddonMod.LOGGER.info("[Siege] town {} resumed with no soldiers (not saved / siege older than its garrison): garrison of {} queued again", town, soldiers);
     }
 
     private static boolean spawn(ServerLevel l, CampaignSiegeInfantryOrder o, int kind, int squad, int i, int n, BlockPos at) {
@@ -321,10 +359,58 @@ public final class SiegeInfantry {
         return null;
     }
 
+    // ---------------- test command ----------------
+
+    /**
+     * /campaign siege soldiers [n]: a squad of n right by the player, for the besieged town the player stands in (else any
+     * besieged town the siege has counted). Kinds as a squad (MG first, a shoulder SAM when the player flies). Returns the
+     * words for the chat.
+     */
+    static String testSquad(ServerPlayer p, int n) {
+        ServerLevel l = p.serverLevel();
+        if (!enabled) return "§c[攻城] city_siege 未开（/campaign config city_siege 1）";
+        if (SoldierContent.SOLDIER == null) return "§c[攻城] 士兵实体未注册";
+        int town = -1;
+        SiegeSectors sec = null;
+        for (Map.Entry<Integer, SiegeSectors> e : SECTORS.entrySet()) {
+            if (!CampaignCitySiege.besieged(e.getKey())) continue;
+            if (town < 0 || e.getValue().at(Mth.floor(p.getX()), Mth.floor(p.getZ())) >= 0) { town = e.getKey(); sec = e.getValue(); }
+        }
+        if (town < 0) return "§c[攻城] 没有进行中的攻城（先 /campaign siege test，等 1–2 秒区块切好）";
+        int room = SoldierSquads.room(alive(town));
+        if (room <= 0) return "§e[攻城] 第 " + town + " 城已有 " + alive(town) + " 名士兵（上限 24）";
+        n = Math.min(n, room);
+        int[] full = SoldierSquads.compose(Math.max(SoldierSquads.MIN, n), CampaignIntel.airborne(l, p));
+        int[] kinds = java.util.Arrays.copyOf(full, n);
+        if (n < full.length && full[full.length - 1] == SoldierKind.VERBA && n > 1) kinds[n - 1] = SoldierKind.VERBA;
+        // a floor 6-10 blocks ahead of the player, near the player's height; else the player's own cell
+        net.minecraft.world.phys.Vec3 look = p.getLookAngle().multiply(1, 0, 1);
+        if (look.lengthSqr() < 1e-6) look = new net.minecraft.world.phys.Vec3(0, 0, 1);
+        look = look.normalize();
+        SoldierWorld w = new SoldierWorld(l);
+        BlockPos at = null;
+        for (int d = 8; d >= 2 && at == null; d -= 2)
+            for (int dy = 3; dy >= -4 && at == null; dy--) {
+                int x = Mth.floor(p.getX() + look.x * d), y = Mth.floor(p.getY()) + dy, z = Mth.floor(p.getZ() + look.z * d);
+                if (w.standable(x, y, z)) at = new BlockPos(x, y, z);
+            }
+        if (at == null) at = p.blockPosition();
+        int sector = sec.at(at.getX(), at.getZ());
+        CampaignSiegeInfantryOrder o = new CampaignSiegeInfantryOrder(town, 0, n, Math.max(0, sector), p.getX(), p.getZ(), CampaignSavedData.get(l).clock);
+        int squad = ++squads, made = 0;
+        for (int i = 0; i < kinds.length; i++) if (spawn(l, o, kinds[i], squad, i, kinds.length, at)) made++;
+        RadarAddonMod.LOGGER.info("[Siege] town {} test squad {} by {}: {} of {} spawned {} at {} ({} alive in town)", town, squad, p.getGameProfile().getName(),
+                made, n, java.util.Arrays.toString(kinds), at.toShortString(), alive(town));
+        return "§a[攻城] 第 " + town + " 城：在 " + at.toShortString() + " 生成 " + made + "/" + n + " 名士兵 " + java.util.Arrays.toString(kinds)
+                + "（0 步枪 1 机枪 2 精确射手 3 肩扛防空；城内现有 " + alive(town) + "）";
+    }
+
     // ---------------- clearing ----------------
 
     /** Discards every soldier of the town (taken, siege over, town gone) and forgets it. */
     public static void clear(int town) {
+        SEEN.remove(town);
+        FIRST.remove(town);
         Set<SiegeSoldier> set = BY_TOWN.remove(town);
         SECTORS.remove(town);
         WAITING.remove(town);
@@ -348,6 +434,8 @@ public final class SiegeInfantry {
         BY_TOWN.clear();
         SECTORS.clear();
         WAITING.clear();
+        SEEN.clear();
+        FIRST.clear();
         tanks = List.of();
         enabled = false;
         SoldierPathBudget.clear();

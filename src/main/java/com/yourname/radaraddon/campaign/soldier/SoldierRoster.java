@@ -14,8 +14,8 @@ import java.util.List;
 public final class SoldierRoster {
     /** Order TTL (ticks of campaign clock), as the siege's own (CampaignCitySiege.ORDER_TTL). */
     public static final long ORDER_TTL = 30 * 20;
-    /** Orders spawned a second at most (the siege's opening garrison queues one per sector at once); the rest wait their turn. */
-    public static final int PER_SECOND = 3;
+    /** Orders spawned a second at most: a whole opening garrison (one squad a sector, up to 6) in one go; the rest wait their turn. */
+    public static final int PER_SECOND = 6;
 
     private SoldierRoster() {}
 
@@ -80,5 +80,22 @@ public final class SoldierRoster {
     public static int[] band(int level, int top) {
         if (Math.abs(top - level) > LEVEL_TRUST) return new int[]{top, top - 12};
         return new int[]{Math.min(top, level + 6), level - 8};
+    }
+
+    /**
+     * A resumed siege's garrison (soldiers are not saved): {sector, soldiers} - a squad of SoldierSquads.MIN in each sector the
+     * enemy holds (holder FOE), the square kind first, then by sector number, within SoldierSquads.CAP. Sectors the players
+     * hold or contest get none.
+     */
+    public static java.util.List<int[]> resumeGarrison(int[] kinds, int[] holder, int squareKind) {
+        java.util.List<int[]> out = new ArrayList<>();
+        int left = SoldierSquads.CAP;
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < holder.length && left >= SoldierSquads.MIN; i++) {
+                if (holder[i] != FOE || (kinds[i] == squareKind) != (pass == 0)) continue;
+                out.add(new int[]{i, SoldierSquads.MIN});
+                left -= SoldierSquads.MIN;
+            }
+        return out;
     }
 }
