@@ -338,7 +338,7 @@ def main():
     check("VsPhysics.pointToWorld" in scode and "VsPhysics.shipAt" in scode and "VSGameUtils" not in scode, "ship pose via VsPhysics")
     check("getChunkNow(" in scode and "getChunk(" not in scode.replace("getChunkNow(", "") and "getChunkAt(" not in scode,
           "ray reads loaded chunks only")
-    check("WorldShipRayClip.clip(" in scode, "ships via WorldShipRayClip")
+    check("WorldShipRayClip.clipWorld(" in scode and "WorldShipRayClip.clipShips(" in scode, "terrain + ships via WorldShipRayClip (TK-015 rule 2)")
     check("LanceRayMath.inBroadcast(" in scode and "PacketDistributor.PLAYER" in scode and "TRACKING_ENTITY" not in scode
           and "TRACKING_CHUNK" not in scode, "broadcast by distance to the beam, not by tracking")
     check("BeamWeather.factor(" in scode, "weather applied")
@@ -372,7 +372,7 @@ def main():
     diff = subprocess.run(["git", "-C", str(ROOT), "diff", "--stat", BASE, "--", str(net)], capture_output=True, text=True).stdout
     check(diff.strip() == "", "main channel RadarAddonNetwork untouched")
     nw = read(L + "LanceNetwork.java")
-    check('"light_lance"' in nw and 'VERSION = "2"' in nw, "own channel radaraddon:light_lance (v2 since the ship-beam fix)")
+    check('"light_lance"' in nw and 'VERSION = "3"' in nw, "own channel radaraddon:light_lance (v3 since the ship-anchor fix)")
 
     # registry: only new ids
     reg = read(L + "LanceRegistry.java")

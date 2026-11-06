@@ -26,6 +26,10 @@ public final class LanceRuntime {
     long lastInvalidNote = Long.MIN_VALUE / 4;
     int appliedHeat = -1;
     boolean hitLast;
+    /** TK-015 规则 2：本炮租着的区块列（ChunkPos long）、租约保留到的 tick、本次开火是否已记日志。 */
+    final java.util.Set<Long> leased = new java.util.HashSet<>();
+    long leaseUntil;
+    boolean leaseLogged;
     double weather = 1.0;
 
     LanceRuntime(boolean isLance, LanceLayout layout, List<LanceModuleKind> chain, List<BlockPos> positions, Direction orientation) {

@@ -141,6 +141,17 @@ public final class WorldShipRayClip {
     }
 
     /**
+     * 只测船（LANCE 远射，TK-015 规则 2）：沿 from→to 测所有已加载的船（跳过 skipShipId），不看世界地形、不加载区块。
+     * 船已加载即其船坞数据已加载，与中间的世界区块是否加载无关。未命中返回 null。
+     */
+    @Nullable
+    public static WorldShipRayHit clipShips(Level level, Vec3 from, Vec3 to, long skipShipId) {
+        if (level == null || from == null || to == null || from.distanceToSqr(to) < 1.0e-12) return null;
+        WorldShipRayHit hit = clipShipsVoxels(level, from, to, new AABB(from, to).inflate(0.25), skipShipId);
+        return hit == null || hit.miss() ? null : hit;
+    }
+
+    /**
      * 只对指定且已加载的船做船坞体素 DDA；不会遍历其它船，也不会加载区块。
      */
     @Nullable

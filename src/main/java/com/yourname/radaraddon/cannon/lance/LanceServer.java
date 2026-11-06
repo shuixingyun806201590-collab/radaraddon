@@ -58,6 +58,8 @@ public final class LanceServer {
     /** 11-06: cooling owed per cannon mount (dimension@pos), so taking the mount apart and back does not skip it. Server thread. */
     private static final Map<String, LanceCoolMemo> COOL = new HashMap<>();
 
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+
     private LanceServer() {}
 
     // ---------------------------------------------------------------- bridge entries
@@ -124,6 +126,7 @@ public final class LanceServer {
             }
         }
         r.hitLast = hit;
+        leases(sl, poce, r, pose, step, now);
         applyHeat(poce, c, r, 0.0); // LANCE-2：热态改客户端连续叠层；这里只把 v1 留下的 heat=1/2 归零一次
         if (step.overloadStarted && pose != null) {
             OVERLOAD.put(poce.getUUID(), new LanceOverloadWatch(poce, sl.dimension(), pose.receiver, r.layout.radiators));
@@ -202,9 +205,9 @@ public final class LanceServer {
         Vec3 dir;
         Vec3 receiver;
         long shipId;
-        /** 船上时：船坞坐标的炮口点与炮轴（单位向量），客户端按船渲染变换每帧重算（v2 包）。 */
-        Vec3 yardMuzzle;
-        Vec3 yardDir;
+        /** 船上时：炮口与“炮口 + 1 格炮轴”的船锚点（TK-015），客户端按船渲染变换每帧解析。 */
+        com.yourname.radaraddon.vs2.ShipAnchorPoint muzzleAnchor;
+        com.yourname.radaraddon.vs2.ShipAnchorPoint boreAnchor;
     }
 
     static Pose pose(ServerLevel sl, MountedBigCannonContraption c, PitchOrientedContraptionEntity poce, LanceRuntime r) {
@@ -218,17 +221,14 @@ public final class LanceServer {
         Pose p = new Pose();
         Object ship = VsPhysics.shipAt(sl, poce.blockPosition());
         if (ship != null) {
-            Vec3 yd = b.subtract(a);
-            double yl = yd.length();
-            if (yl > 1.0e-6 && Double.isFinite(yl)) {
-                p.yardMuzzle = a;
-                p.yardDir = yd.scale(1.0 / yl);
-            }
+            Vec3 yardA = a, yardB = b;
             a = VsPhysics.pointToWorld(ship, a, false);
             b = VsPhysics.pointToWorld(ship, b, false);
             rc = VsPhysics.pointToWorld(ship, rc, false);
             if (a == null || b == null || rc == null) return null;
             p.shipId = VsPhysics.shipId(ship);
+            p.muzzleAnchor = new com.yourname.radaraddon.vs2.ShipAnchorPoint(p.shipId, yardA.x, yardA.y, yardA.z, a.x, a.y, a.z);
+            p.boreAnchor = new com.yourname.radaraddon.vs2.ShipAnchorPoint(p.shipId, yardB.x, yardB.y, yardB.z, b.x, b.y, b.z);
         }
         Vec3 d = b.subtract(a);
         double l = d.length();
@@ -239,18 +239,70 @@ public final class LanceServer {
         return p;
     }
 
+    /**
+     * TK-015 规则 2：地形只读已加载区块（第一个未加载区块处停住，不当通透）；VS 船沿整条光束测（到已加载地形命中或满射程）。
+     * 绝不同步取未加载区块。
+     */
     static WorldShipRayHit ray(ServerLevel sl, Pose pose) {
         Vec3 a = pose.muzzle;
         Vec3 d = pose.dir;
-        double len = LanceRayMath.loadedLength(a.x, a.z, d.x, d.z, LanceTuning.MAX_RANGE,
-                (cx, cz) -> sl.getChunkSource().getChunkNow(cx, cz) != null);
+        double maxLen = LanceTuning.MAX_RANGE;
         // 竖直方向不出世界高度
         double top = sl.getMaxBuildHeight() + 64, bottom = sl.getMinBuildHeight() - 16;
-        if (d.y > 1.0e-6) len = Math.min(len, Math.max(0, (top - a.y) / d.y));
-        if (d.y < -1.0e-6) len = Math.min(len, Math.max(0, (bottom - a.y) / d.y));
-        Vec3 end = a.add(d.scale(len));
-        if (len < 0.05) return new WorldShipRayHit(end, WorldShipRayKind.MISS, 0L, BlockPos.containing(end));
-        return WorldShipRayClip.clip(sl, a, end, pose.shipId);
+        if (d.y > 1.0e-6) maxLen = Math.min(maxLen, Math.max(0, (top - a.y) / d.y));
+        if (d.y < -1.0e-6) maxLen = Math.min(maxLen, Math.max(0, (bottom - a.y) / d.y));
+        double loaded = Math.min(maxLen, LanceRayMath.loadedLength(a.x, a.z, d.x, d.z, maxLen,
+                (cx, cz) -> sl.getChunkSource().getChunkNow(cx, cz) != null));
+        WorldShipRayHit terrain = loaded < 0.05 ? null : WorldShipRayClip.clipWorld(sl, a, a.add(d.scale(loaded)));
+        double terrainHit = terrain == null || terrain.miss() ? Double.NaN : terrain.location().distanceTo(a);
+        double shipLimit = LanceReach.shipSearchLimit(maxLen, terrainHit);
+        WorldShipRayHit ship = shipLimit < 0.05 ? null : WorldShipRayClip.clipShips(sl, a, a.add(d.scale(shipLimit)), pose.shipId);
+        double shipHit = ship == null ? Double.NaN : ship.location().distanceTo(a);
+        LanceReachKind kind = LanceReach.decide(maxLen, loaded, terrainHit, shipHit);
+        if (kind == LanceReachKind.SHIP) return ship;
+        if (kind == LanceReachKind.TERRAIN) return terrain;
+        Vec3 end = a.add(d.scale(LanceReach.endDistance(kind, maxLen, loaded, terrainHit, shipHit)));
+        return new WorldShipRayHit(end, WorldShipRayKind.MISS, 0L, BlockPos.containing(end));
+    }
+
+    /**
+     * TK-015 规则 2(b)：充能/出束时每 {@link LanceReach#LEASE_REFRESH_TICKS} tick 沿光束租“未加载或已是本炮租的”区块列（≤24，
+     * AmmoChunkLeases 异步票，不同步加载），停火 {@link LanceReach#LEASE_HOLD_TICKS} tick 后全放。每次开火记一次租约数。
+     */
+    static void leases(ServerLevel sl, PitchOrientedContraptionEntity poce, LanceRuntime r, Pose pose, LanceStep step, long now) {
+        java.util.UUID owner = poce.getUUID();
+        boolean active = step.phase == LancePhase.CHARGING || step.phase.beam();
+        if (active) r.leaseUntil = now + LanceReach.LEASE_HOLD_TICKS;
+        if (step.fired) r.leaseLogged = false;
+        if (!active && now >= r.leaseUntil) {
+            if (!r.leased.isEmpty()) {
+                com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.release(sl, owner,
+                        com.yourname.radaraddon.munition.terrain.LeasePurpose.COLLISION);
+                r.leased.clear();
+            }
+            return;
+        }
+        if (pose == null || (now + poce.getId()) % LanceReach.LEASE_REFRESH_TICKS != 0) return;
+        Vec3 a = pose.muzzle, d = pose.dir;
+        java.util.Set<Long> mine = r.leased;
+        java.util.List<int[]> cols = LanceReach.leaseColumns(a.x, a.z, d.x, d.z, LanceTuning.MAX_RANGE,
+                (cx, cz) -> mine.contains(net.minecraft.world.level.ChunkPos.asLong(cx, cz))
+                        || sl.getChunkSource().getChunkNow(cx, cz) == null, LanceReach.LEASE_CAP);
+        java.util.Set<Long> want = new java.util.HashSet<>();
+        for (int[] c : cols) {
+            net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(c[0], c[1]);
+            if (com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(sl, owner, cp,
+                    com.yourname.radaraddon.munition.terrain.LeasePurpose.COLLISION, 1)) want.add(cp.toLong());
+        }
+        com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.retain(sl, owner,
+                com.yourname.radaraddon.munition.terrain.LeasePurpose.COLLISION, want);
+        r.leased.clear();
+        r.leased.addAll(want);
+        if (step.phase.beam() && !r.leaseLogged) {
+            r.leaseLogged = true;
+            LOGGER.info("[light-lance] {} firing: {} chunk column lease(s) along the beam (cap {})",
+                    poce.getUUID().toString().substring(0, 8), want.size(), LanceReach.LEASE_CAP);
+        }
     }
 
     // ---------------------------------------------------------------- damage
@@ -361,14 +413,13 @@ public final class LanceServer {
         Vec3 to = end != null && ph.beam() ? end : pose.muzzle;
         int flags = (hit && ph.beam() ? LanceBeamPacket.FLAG_HIT : 0) | (pose.shipId != 0 ? LanceBeamPacket.FLAG_SHIP : 0);
         double charge = ph == LancePhase.CHARGING ? r.core.chargeTicks() / (double) LanceTuning.CHARGE_TICKS : 0.0;
-        if (pose.shipId != 0 && pose.yardMuzzle == null) flags &= ~LanceBeamPacket.FLAG_SHIP; // 无船坞数据就走世界坐标
+        if (pose.shipId != 0 && pose.muzzleAnchor == null) flags &= ~LanceBeamPacket.FLAG_SHIP; // 无锚点就走世界坐标
         LanceBeamPacket pkt = new LanceBeamPacket(poce.getId(), ph, step.stage, step.heat, flags, r.layout.radiators,
                 r.layout.guides, charge, pose.muzzle.x, pose.muzzle.y, pose.muzzle.z, to.x, to.y, to.z);
         if ((flags & LanceBeamPacket.FLAG_SHIP) != 0) {
-            // v2：船上光束跟手——船坞炮口/炮轴 + 空射射程，客户端每帧用这艘船的渲染变换重算起点和方向。
+            // v3（TK-015）：船上光束跟手——炮口/炮轴两个船锚点 + 空射射程，客户端每帧用这艘船的渲染变换解析。
             double freeLen = ph.beam() && !hit ? to.distanceTo(pose.muzzle) : 0.0;
-            pkt.ship(pose.shipId, pose.yardMuzzle.x, pose.yardMuzzle.y, pose.yardMuzzle.z,
-                    pose.yardDir.x, pose.yardDir.y, pose.yardDir.z, freeLen);
+            pkt.ship(pose.muzzleAnchor, pose.boreAnchor, freeLen);
         }
         for (ServerPlayer p : sl.players()) {
             if (LanceRayMath.inBroadcast(p.getX(), p.getZ(), pose.muzzle.x, pose.muzzle.z, to.x, to.z)) {
