@@ -119,3 +119,12 @@
 - 产物build/release-candidates/0.1.6-d04b229f1/early-warning-0.1.6.jar，86,259,325 bytes，SHA256 DDC54E726B2A8E6D41AB88BC2A83E05FBACA60257974FF8EACC91120A1E94938；manifest/SHA256SUMS/deployment.json同目录。
 - 旧FA0427E1AA5A89CD53AFC64A516005BDA7CE26E0B56A8DB10A23DF1728587730核验备份海猴radaraddon-backups/20261107-015044/early-warning-0.1.6.jar与atomic-old.jar；暂存hash及旧包无并发变化检查后2026-11-07T01:50:45.3493090+08:00原子File.Replace覆盖，安装hash一致、mods仅一份本模组。当时未检出游戏进程，未结束/启动进程，配置/存档/训练/录像未动。
 - light_lance协议升v3，observer4/主376等见manifest；联机所有端必须同jar重启，版本号相同不能代替包一致。回退完全退出后恢复上述FA0427E1备份。
+
+
+## 11-07 版本升级0.1.6.1（01:55）
+
+- 用户指定0.1.6.1；clean树由c36c18791新建release/0.1.6.1-20261107，仅build.gradle一行版本修改，源码提交10d5eff86427474a2a85edfcc2c1927c405abf76；无拉新或玩法修改，不动其他会话。
+- reobfJar --offline含sealCores完整通过2m6s、32蓝图，D:/5-package-20261107-v0161-build.log。version0.1.6.1/commit10d5eff86427/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。未重复未变行为专项，全部既有FAIL/TIMEOUT与运行待验保留，专服未同步。
+- 产物build/release-candidates/0.1.6.1-10d5eff86/early-warning-0.1.6.1.jar，86,259,331 bytes，SHA256 2E46BF218609574BFCC4BDF5B7C6B46A72AD5CE44FA37C1162F5D975A7E8AFA1；manifest/SHA256SUMS/deployment.json同目录。
+- 旧0.1.6/DDC54E72核验备份海猴radaraddon-backups/20261107-015528/early-warning-0.1.6.jar与atomic-old.jar；核对暂存与旧包无并发变化后2026-11-07T01:55:29.5147105+08:00 File.Replace旧精确路径再重命名新版本。安装hash一致、mods仅0.1.6.1一份；未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主376/observer4/light_lance3不变；各端同包重启。回退全退后移出新包、恢复上述DDC54E72备份，避免双版本。
