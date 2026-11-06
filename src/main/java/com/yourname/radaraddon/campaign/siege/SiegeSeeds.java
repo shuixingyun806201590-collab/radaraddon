@@ -82,16 +82,20 @@ public final class SiegeSeeds {
             double mx = 0, mz = 0;
             for (int[] h : hs) { mx += h[0]; mz += h[1]; }
             mx /= hs.size(); mz /= hs.size();
+            // the house nearest the quarter's mean that keeps apart from the seeds already placed (the works win); in a compact
+            // harbour town (city7 bay / estuary) the very nearest often sits by the harbour or station seed, so walk outward
+            final double fx = mx, fz = mz;
+            hs.sort((h1, h2) -> {
+                int c = Double.compare(Math.hypot(h1[0] - fx, h1[1] - fz), Math.hypot(h2[0] - fx, h2[1] - fz));
+                return c != 0 ? c : h1[0] != h2[0] ? Integer.compare(h1[0], h2[0]) : Integer.compare(h1[1], h2[1]);
+            });
             int[] pick = null;
-            double bd = Double.MAX_VALUE;
             for (int[] h : hs) {
-                double d = Math.hypot(h[0] - mx, h[1] - mz);
-                if (d < bd) { bd = d; pick = h; }
+                boolean clear = true;
+                for (SiegeZone z : out) if (Math.hypot(z.x - h[0], z.z - h[1]) < SiegeZone.RADIUS[SiegeZone.HOME] + SiegeZone.RADIUS[z.kind]) { clear = false; break; }
+                if (clear) { pick = h; break; }
             }
-            // keep apart from the seeds already placed (the works win)
-            boolean clear = true;
-            for (SiegeZone z : out) if (Math.hypot(z.x - pick[0], z.z - pick[1]) < SiegeZone.RADIUS[SiegeZone.HOME] + SiegeZone.RADIUS[z.kind]) clear = false;
-            if (!clear) continue;
+            if (pick == null) continue;
             long snap = nearest(plan, pick[0], pick[1], null);
             out.add(new SiegeZone(SiegeZone.HOME, letters[next++], CityPlan.cellX(snap), CityPlan.cellZ(snap), levelAt(plan, snap)));
         }
