@@ -39,7 +39,7 @@ def compile_and_run(root: pathlib.Path, sections, quiet=False) -> int:
     try:
         src = root / PKG
         sources = [str(src / "soldier" / (n + ".java")) for n in PURE] + [str(src / "CampaignSiegeInfantryOrder.java")]
-        sources += [str(p) for p in sorted((src / "siege").glob("*.java")) + sorted((src / "city").glob("*.java"))]
+        sources += [str(p) for p in sorted((src / "siege").glob("*.java")) + sorted((src / "city").glob("*.java")) + sorted((src / "rail").glob("*.java"))]
         sources += [str(p) for p in sorted((ROOT / "tools/ai/soldier-tests").glob("*.java"))]
         javac = subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(out), *sources], capture_output=True, text=True)
         if javac.returncode != 0:
@@ -97,7 +97,7 @@ def main() -> int:
         try:
             src = ROOT / PKG
             sources = [str(src / "soldier" / (n + ".java")) for n in PURE] + [str(src / "CampaignSiegeInfantryOrder.java")]
-            sources += [str(p) for p in sorted((src / "siege").glob("*.java")) + sorted((src / "city").glob("*.java"))]
+            sources += [str(p) for p in sorted((src / "siege").glob("*.java")) + sorted((src / "city").glob("*.java")) + sorted((src / "rail").glob("*.java"))]
             sources += [str(p) for p in sorted((ROOT / "tools/ai/soldier-tests").glob("*.java"))]
             subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(out), *sources], check=True, capture_output=True)
             rr = subprocess.run(["java", "-cp", str(out), "SoldierChecks", str(tmp), "contract"], capture_output=True, text=True)

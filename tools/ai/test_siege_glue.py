@@ -37,7 +37,9 @@ check('"radaraddon_campaign_sieges"' in sd, "save: the sieges have their own sav
 for key in ("seeds", "siege", "taken"):
     check(('"' + key + '"') in sd, "save: per town slot key " + key)
 check('"main" + z' in sd and "Arrays.fill(main, -1)" in sd, "save: per zone main town, -1 when not chosen")
-check("siege" not in rd("CampaignCityData.java").lower() and "siege" not in rd("CampaignCityBuild.java").lower(), "save: CampaignCityData / CampaignCityBuild untouched by S3 (city files stay the city session's)")
+def code(f):  # comments may name the siege (S4a's replan doc); only code must not
+    return re.sub(r"/\*.*?\*/|//[^\n]*", "", rd(f), flags=re.S).lower()
+check("siege" not in code("CampaignCityData.java") and "siege" not in code("CampaignCityBuild.java"), "save: CampaignCityData / CampaignCityBuild code untouched by S3 (city files stay the city session's)")
 
 check('VERSION="11"' in rd("CampaignNetwork.java"), "network: campaign channel 11")
 check('data.put("siege",siege)' in rd("CampaignIntel.java"), "snapshot: carries the siege view")
