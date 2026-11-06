@@ -29,7 +29,7 @@ public final class SoldierFx {
 
     private static void send(ServerLevel l, ParticleOptions type, double x, double y, double z, int count,
                              double dx, double dy, double dz, double speed) {
-        for (ServerPlayer p : l.players()) {
+        for (ServerPlayer p : SoldierPlayers.of(l)) {
             if (p.distanceToSqr(x, y, z) > REACH2) continue;
             l.sendParticles(p, type, false, x, y, z, count, dx, dy, dz, speed);
         }

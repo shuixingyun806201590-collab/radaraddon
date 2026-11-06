@@ -354,7 +354,7 @@ public final class SoldierChecks {
         check(SoldierRoster.spawnOrder(0, touch, new int[]{-2, -2, -2, -2, -2}).equals(List.of(1, 2, 0)), "spawn: unknown holders fall back to touching sectors, then the target");
         int[] opening = {-1, -1, -1, -1, -1};   // siege start: the enemy holds everything; the garrison squad for sector 0
         check(SoldierRoster.spawnOrder(0, touch, opening).get(0) == 0, "spawn: a garrison squad starts in its own enemy-held sector (" + SoldierRoster.spawnOrder(0, touch, opening) + ")");
-        check(SoldierRoster.spawnOrder(0, touch, opening).size() == 5 && new HashSet<>(SoldierRoster.spawnOrder(0, touch, opening)).size() == 5, "spawn: every sector tried once");
+        check(SoldierRoster.spawnOrder(0, touch, opening).equals(List.of(0)), "spawn: a garrison squad only ever spawns in its own sector (else it waits), never beside the player");
         // a resumed siege (soldiers are not saved) re-garrisons the enemy-held sectors, square first, within 24
         int[] rk = {4, 4, 0, 2, 4, 4, 4, 4};          // sector kinds: the square is sector 2
         int[] rh = {-1, 1, -1, -1, 0, -1, -1, -1};    // sector 1 ours, sector 4 neutral
@@ -600,6 +600,11 @@ public final class SoldierChecks {
         check(inf.contains("if (SEEN.add(town)) resume(l, town, sec);"), "contract: a siege resumed after a restart re-queues its garrison");
         check(src("campaign/soldier/SoldierCommands.java").contains("literal(\"soldiers\")") && inf.contains("static String testSquad("), "contract: /campaign siege soldiers [n] test command");
         check(rend.contains("soldier renderer ready") && rend.contains("MISSING"), "contract: client logs whether the soldier models are there");
+        try (var files = Files.walk(root.resolve("src/main/java/com/yourname/radaraddon/campaign/soldier"))) {
+            for (Path p : (Iterable<Path>) files.filter(x -> x.toString().endsWith(".java") && !x.getFileName().toString().equals("SoldierPlayers.java"))::iterator)
+                check(!Files.readString(p, StandardCharsets.UTF_8).contains(".players()"), "contract: fake players filtered (SoldierPlayers) in " + p.getFileName());
+        } catch (Exception e) { check(false, "contract: walk for players() " + e); }
+        check(src("campaign/soldier/SoldierPlayers.java").contains("isForgeFakePlayer"), "contract: SoldierPlayers drops fake players (TAOV AiBoundFakePlayer)");
         String goal = src("campaign/soldier/SoldierBrainGoal.java");
         check(goal.contains("SoldierPathBudget.take(") && goal.contains("SoldierPathBudget.asleep("), "contract: path budget and sleep used");
         check(goal.contains("CampaignGepardGun.friendlyInLine") && goal.contains("soldierInLine"), "contract: holds fire over friendlies (soldiers and campaign hulls)");

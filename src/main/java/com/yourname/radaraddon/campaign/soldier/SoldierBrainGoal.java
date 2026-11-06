@@ -148,7 +148,7 @@ public final class SoldierBrainGoal extends Goal {
             CiwsVsTargeting.Aim a = CampaignCiws.pickAir(l, eye, ship, range);
             if (a != null) add(contacts, refs, points, new SoldierContact(SoldierContact.AIR, a.shipId(), a.dist(), clear(l, eye, a.pos(), a.shipId()), false), a.shipId(), a.pos());
         } else {
-            for (ServerPlayer p : l.players()) {
+            for (ServerPlayer p : SoldierPlayers.of(l)) {
                 if (!p.isAlive() || p.isSpectator() || CampaignIntel.playerShip(p) != 0) continue;
                 Vec3 chest = chest(p);
                 double dist = eye.distanceTo(chest);
@@ -238,7 +238,7 @@ public final class SoldierBrainGoal extends Goal {
 
     private double nearestPlayer(ServerLevel l) {
         double best = Double.MAX_VALUE;
-        for (ServerPlayer p : l.players()) {
+        for (ServerPlayer p : SoldierPlayers.of(l)) {
             if (p.isSpectator()) continue;
             best = Math.min(best, Math.hypot(p.getX() - s.getX(), p.getZ() - s.getZ()));
         }
