@@ -286,7 +286,7 @@ public final class ClusterSubOps {
 		float he = TaovHeBlast.LITTLE_BOMB_POWER;
 		if (!com.yourname.radaraddon.destruction.WeaponDestruction.withEntityDamage(sl, null, x, y, z, he, blocksAllowed)) return;
 		WeaponSpectacle.broadcast(sl, x, y, z, WeaponSpectacle.SMALL, he);
-		AiCombatMass.onBurst(sl, x, y, z, he, null);
+		AiCombatMass.onBomblet(sl, x, y, z, he); // CBU-AT: a bomblet on / by a ground AI vehicle is a penetrating hit
 		TaovHeBlast.craterForHe(sl, x, y, z, he);
 	}
 

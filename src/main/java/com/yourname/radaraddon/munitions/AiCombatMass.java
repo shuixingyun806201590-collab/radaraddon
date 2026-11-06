@@ -32,6 +32,15 @@ public final class AiCombatMass {
 	/** 巨炮高爆：相对 TAOV AI 最大等效质量 15%。其它巨炮弹仍 20%。 */
 	public static final double NAVAL_HE_FRACTION = 0.15;
 	private static final double HIT_NEAR_M = 40.0;
+	/**
+	 * CBU-AT（用户 11-06："这个炸弹对 AI 坦克有伤害加成"；问答定：所有集束弹、直接命中每颗 50%）：集束子弹炸在本模组地面 AI 车
+	 * （GV 坦克 / 步战车）车体上或离车体包围盒 {@link #BOMBLET_DIRECT_M} 米内 = 破甲，每颗扣血条 {@link #BOMBLET_DIRECT_FRACTION}
+	 * （约一半：两颗 = 105% = {@link #SPAN_CAP}，正好越过 TAOV 严格小于的沉没线；正 50% 两颗只到线上，死不死看碎块）；
+	 * 更远的近失、以及其它 AI 船照旧按威力（子弹 4 → 8%）。
+	 */
+	public static final double BOMBLET_DIRECT_M = 4.0, BOMBLET_DIRECT_FRACTION = 0.525;
+	/** 地面 AI 车判定，由地面包开服时注册（{@code ai.ground.GroundArmorProbe}），本包不依赖地面包；没注册 = 不加成。 */
+	private static volatile java.util.function.LongPredicate groundAi;
 	private static final ConcurrentHashMap<Long, AiCombatDebit> BY_SHIP = new ConcurrentHashMap<>();
 	/**
 	 * TAOV 血条总量（等效质量单位）：initialMass − 沉没线，由 MixinAIManagerCombatMass 每 4 tick 报上来。
@@ -203,6 +212,36 @@ public final class AiCombatMass {
 		}
 
 		applyFraction(shipId, VsPhysics.mass(ship), burstFraction(sl, ship, shipId, p, source), sl, source, at, false);
+	}
+
+	/** 注册地面 AI 车判定（null = 清除）。 */
+	public static void groundAi(@Nullable java.util.function.LongPredicate test) {
+		groundAi = test;
+	}
+
+	/** 一颗集束子弹对这条 AI 船扣血条的比例：地面 AI 车且离车体 ≤ {@link #BOMBLET_DIRECT_M} 米 → 破甲；否则 {@code base}。 */
+	public static double bombletFraction(boolean groundVehicle, double hullDist, double base) {
+		return groundVehicle && hullDist <= BOMBLET_DIRECT_M ? Math.max(base, BOMBLET_DIRECT_FRACTION) : base;
+	}
+
+	/**
+	 * 集束子弹（没有来源实体，每颗独立）：与 {@link #onBurst} 同一套认船 / 扣血 / 事件，只是打中地面 AI 车时按 {@link #bombletFraction} 破甲。
+	 * {@code ClusterSubOps.detonate} 调。
+	 */
+	public static void onBomblet(LevelAccessor world, double x, double y, double z, float power) {
+		if (!(world instanceof ServerLevel sl) || sl.isClientSide()) return;
+		if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
+		float p = Math.max(0.0F, power);
+		if (p < 1.0F) return;
+		Vec3 at = new Vec3(x, y, z);
+		Object ship = resolveAiShip(sl, at, 0L);
+		long shipId = VsPhysics.shipId(ship);
+		if (ship == null || shipId <= 0L || !isTaovAi(shipId)) return;
+		double base = burstFraction(sl, ship, shipId, p, null);
+		java.util.function.LongPredicate g = groundAi;
+		boolean ground = g != null && (g.test(shipId) || g.test(canonical(sl, shipId)));
+		double f = bombletFraction(ground, ground ? hullDist(ship, null, at) : Double.POSITIVE_INFINITY, base);
+		applyFraction(shipId, VsPhysics.mass(ship), f, sl, null, at, false);
 	}
 
 	/**
