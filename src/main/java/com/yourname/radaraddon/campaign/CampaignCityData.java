@@ -30,6 +30,12 @@ public final class CampaignCityData extends SavedData {
     final int[] planner = new int[ZONES];
     /** RD-5 (key {@code rejected<zone>}, added; an older file reads none): sites whose plan came out empty, x,z pairs; siting avoids them. */
     final int[][] rejected = new int[ZONES][0];
+    /** PL-016 S3 (keys {@code siegeSeeds}, {@code siege}, {@code taken}, added; an older file reads none): the town's capture-sector
+     *  seeds (SiegeSeeds.pack; cut over its disc, so later planner versions do not move them), its running siege (SiegeCity.pack,
+     *  null when none) and whether the players have taken it (for good). */
+    final int[][] siegeSeeds = new int[ZONES][0];
+    final int[][] siege = new int[ZONES][];
+    final boolean[] taken = new boolean[ZONES];
 
     public CampaignCityData() {
         for (int i = 0; i < ZONES; i++) { doneChunks[i] = new java.util.HashSet<>(); fixtures[i] = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); planner[i] = CityPlanner.VERSION; }
@@ -59,6 +65,9 @@ public final class CampaignCityData extends SavedData {
             for (long d : doneChunks[i]) done[k++] = d;
             c.putLongArray("done", done);
             if (!fixtures[i].isEmpty()) c.putLongArray("fixtures", fixtures[i].toLongArray());
+            if (siegeSeeds[i].length > 0) c.putIntArray("siegeSeeds", siegeSeeds[i]);
+            if (siege[i] != null) c.putIntArray("siege", siege[i]);
+            if (taken[i]) c.putBoolean("taken", true);
             t.put("zone" + i, c);
         }
         return t;
@@ -84,6 +93,9 @@ public final class CampaignCityData extends SavedData {
             }
             for (long done : c.getLongArray("done")) d.doneChunks[i].add(done);
             for (long f : c.getLongArray("fixtures")) d.fixtures[i].add(f);
+            d.siegeSeeds[i] = c.getIntArray("siegeSeeds");
+            d.siege[i] = c.contains("siege") ? c.getIntArray("siege") : null;
+            d.taken[i] = c.getBoolean("taken");
             if (d.state[i] == BUILDING && d.heights[i] == null) d.state[i] = SITED;   // a building city without its snapshot plans again
         }
         return d;
@@ -93,7 +105,15 @@ public final class CampaignCityData extends SavedData {
      * RD-5 (log 11-02: zone 1 "planned for good: 0 houses, 0 blocks", then "complete (0 blocks journaled)"): the site gave an empty
      * plan; it is remembered as rejected and the zone goes back to choosing a site. Nothing was built, so nothing is torn down.
      */
+    /** PL-016 S3: a town given up or sited anew loses its siege (seeds, state, taken). */
+    void clearSiege(int zone) {
+        siegeSeeds[zone] = new int[0];
+        siege[zone] = null;
+        taken[zone] = false;
+    }
+
     void reject(int zone) {
+        clearSiege(zone);
         int[] r = java.util.Arrays.copyOf(rejected[zone], rejected[zone].length + 2);
         r[r.length - 2] = x[zone];
         r[r.length - 1] = z[zone];
@@ -112,6 +132,7 @@ public final class CampaignCityData extends SavedData {
      * the zone chooses a site again. Only a site not yet built on.
      */
     void unsite(int zone) {
+        clearSiege(zone);
         state[zone] = NONE;
         heights[zone] = null;
         doneChunks[zone].clear();
@@ -126,6 +147,7 @@ public final class CampaignCityData extends SavedData {
      * an earlier site of the zone had done (its snapshot, chunks, fixtures) is forgotten. Only where no town stands or is being built.
      */
     void resite(int zone, int x0, int z0, int r, long s, int ex0, int ey0, int ez0) {
+        clearSiege(zone);
         x[zone] = x0; z[zone] = z0; radius[zone] = r; seed[zone] = s;
         state[zone] = SITED;
         heights[zone] = null;

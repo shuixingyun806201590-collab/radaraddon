@@ -279,7 +279,7 @@ check('state.replaceAll("[0-9]+","#")' in rd("CampaignHeliSteer.java"), "gun-run
 check('return miss(String.format(java.util.Locale.ROOT, "target %.0f deg off the gun line' in guns_src and 'return miss("magazine empty");' in guns_src
       and "line blocked by %s" in guns_src and "DsMountedGuns.lastMiss = why;" in guns_src and "FIRE_CONE=.87," in heli3,
       "a gun that does not fire says why (reach, cone, own hull, magazine); strafe cone 30 degrees (user 10-25: runs flown, no gun fire)")
-check('VERSION="10"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 10: CZ-1 types and nuke mission)")
+check('VERSION="11"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 10: CZ-1 types and nuke mission)")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_capture {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

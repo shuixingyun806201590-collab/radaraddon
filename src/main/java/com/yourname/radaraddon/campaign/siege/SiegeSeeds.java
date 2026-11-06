@@ -120,6 +120,40 @@ public final class SiegeSeeds {
         return out;
     }
 
+    /** PL-016 S3: the town as the running siege cuts it - the disc of its radius (independent of later planner versions). */
+    public static Set<Long> disc(int cx, int cz, int r) {
+        Set<Long> out = new HashSet<>();
+        for (int x = cx - r; x <= cx + r; x++)
+            for (int z = cz - r; z <= cz + r; z++)
+                if (Math.hypot(x - cx, z - cz) <= r) out.add(CityPlan.cell(x, z));
+        return out;
+    }
+
+    /** Seeds as saved ({@code siegeSeeds}): kind, letter index (-1 none), x, z, level per seed. */
+    public static int[] pack(List<SiegeZone> seeds) {
+        int[] o = new int[seeds.size() * 5];
+        for (int i = 0; i < seeds.size(); i++) {
+            SiegeZone s = seeds.get(i);
+            o[5 * i] = s.kind;
+            o[5 * i + 1] = s.letter.isEmpty() ? -1 : s.letter.charAt(0) - 'A';
+            o[5 * i + 2] = s.x;
+            o[5 * i + 3] = s.z;
+            o[5 * i + 4] = s.level;
+        }
+        return o;
+    }
+
+    /** The saved seeds back; empty when the array does not fit (wrong length, unknown kind). */
+    public static List<SiegeZone> unpack(int[] o) {
+        List<SiegeZone> out = new ArrayList<>();
+        if (o == null || o.length == 0 || o.length % 5 != 0) return out;
+        for (int i = 0; i < o.length; i += 5) {
+            if (o[i] < 0 || o[i] >= SiegeZone.RADIUS.length || o[i + 1] > 3) return new ArrayList<>();
+            out.add(new SiegeZone(o[i], o[i + 1] < 0 ? "" : String.valueOf((char) ('A' + o[i + 1])), o[i + 2], o[i + 3], o[i + 4]));
+        }
+        return out;
+    }
+
     private static long nearest(CityPlan plan, int x, int z, Set<Long> also) {
         long best = CityPlan.cell(x, z);
         double bd = Double.MAX_VALUE;

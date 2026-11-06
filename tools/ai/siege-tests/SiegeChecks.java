@@ -28,6 +28,7 @@ public final class SiegeChecks {
         capture();
         income();
         director();
+        s3();
         System.out.println(FAILS.isEmpty() ? "ALL PASS" : FAILS.size() + " FAILED");
         System.exit(FAILS.isEmpty() ? 0 : 1);
     }
@@ -278,5 +279,66 @@ public final class SiegeChecks {
         boolean quiet = true;
         for (int t = 0; t < 500; t++) quiet &= d2.step(none, 5) == null;
         check(quiet, "director: nothing ordered while no player is in town");
+    }
+
+    // ---------------- S3 rules: gate, tally, the town's siege state ----------------
+    static void s3() {
+        boolean[] none = new boolean[4], three = {false, true, true, true}, two = {false, true, false, true};
+        check(SiegeGate.check(true, false, none, 2, false, false) == SiegeGate.NEED_NODE, "gate: a town before its nearest node is taken -> NEED_NODE");
+        check(SiegeGate.check(true, false, none, 2, true, false) == SiegeGate.OK, "gate: a town after its nearest node -> OK");
+        check(SiegeGate.check(true, false, none, 2, true, true) == SiegeGate.BUSY, "gate: another fight running -> BUSY");
+        check(SiegeGate.check(true, true, two, 0, true, false) == SiegeGate.NEED_TOWNS, "gate: the capital with a town still enemy-held -> NEED_TOWNS");
+        check(SiegeGate.check(true, true, three, 0, false, false) == SiegeGate.OK, "gate: the capital once every other town is held -> OK (node not needed)");
+        check(SiegeGate.check(true, false, three, 1, true, false) == SiegeGate.TAKEN, "gate: a held town is never attacked again -> TAKEN");
+        check(SiegeGate.check(false, false, none, 2, true, false) == SiegeGate.OFF, "gate: city_siege off -> OFF");
+        check(SiegeGate.nearest(0, 0, new double[]{500, -100, 300}, new double[]{0, 50, 400}) == 1, "gate: nearest node by distance");
+
+        // a 3x1 strip town: sectors 0 | 1 | 2 along x, square in the middle
+        List<SiegeZone> zs = List.of(new SiegeZone(SiegeZone.HOME, "A", 10, 10, 64), new SiegeZone(SiegeZone.SQUARE, "", 50, 10, 64), new SiegeZone(SiegeZone.HOME, "B", 90, 10, 64));
+        Set<Long> cells = new HashSet<>();
+        for (int x = 0; x < 100; x++) for (int z = 0; z < 20; z++) cells.add(CityPlan.cell(x, z));
+        SiegeSectors sec = SiegeSectors.cut(zs, cells);
+        check(SiegeTally.sectorOf(sec, 12.5, 70, 5, 64, false) == 0 && SiegeTally.sectorOf(sec, 12.5, 90, 5, 64, false) == -1, "tally: within 20 of the ground counts, higher does not");
+        check(SiegeTally.sectorOf(sec, 12.5, 75, 5, 64, true) == -1 && SiegeTally.sectorOf(sec, 12.5, 70, 5, 64, true) == 0, "tally: a player in an aircraft counts only within 8 of the ground");
+        check(SiegeTally.sectorOf(sec, 150, 64, 5, 64, false) == -1, "tally: outside the town counts nowhere");
+
+        SiegeCity c = SiegeCity.of(1, false, sec, 50, 10, 42);
+        int[] p0 = {1, 0, 0}, e0 = {0, 0, 0};
+        int takes = 0, pay = 0;
+        for (int t = 0; t < 70; t++) { c.step(p0, e0, true, true, 1); for (int[] ev : c.events) if (ev[0] == SiegeCity.EV_TAKE) { takes++; pay += ev[2]; } }
+        check(takes == 1 && pay == 800 && c.cap[0].holder == SiegeCapture.OURS, "city: one player takes residential A in ~60 s and is paid 800");
+        check(c.frontTarget() == 0, "city: the counterattack goes for the sector just taken (it borders enemy ground)");
+        int[] seedsSaved = SiegeSeeds.pack(zs);
+        check(SiegeSeeds.unpack(seedsSaved).toString().equals(zs.toString()) && SiegeSeeds.unpack(new int[]{9, 0, 0, 0, 0}).isEmpty() && SiegeSeeds.unpack(new int[]{1, 2}).isEmpty(), "seeds: saved seeds read back; a bad save reads empty");
+        check(SiegeSeeds.disc(0, 0, 10).size() == 317, "seeds: the town disc of radius 10 has 317 cells");
+        int[] packed = c.pack();
+        SiegeCity d = SiegeCity.of(1, false, sec, 50, 10, 42);
+        check(d.unpack(packed) && Arrays.equals(d.pack(), packed), "city: save round trip is exact");
+        check(!d.unpack(new int[]{1, 2, 3}) && !SiegeCity.of(1, false, sec, 50, 10, 42).unpack(Arrays.copyOf(packed, packed.length - 3)), "city: a save that does not fit is refused");
+        // everyone leaves: 10 min pause, then one held sector back every 10 min
+        int lost = 0;
+        for (int t = 0; t < 1199; t++) { c.step(new int[3], e0, false, false, 1); for (int[] ev : c.events) if (ev[0] == SiegeCity.EV_LOST) lost++; }
+        check(c.paused() && lost == 0, "city: paused after 10 min away, nothing lost before 20 min");
+        c.step(new int[3], e0, false, false, 1);
+        check(c.cap[0].holder == SiegeCapture.FOE, "city: after 20 min away the enemy has taken back the held sector");
+        // win: hold all three
+        SiegeCity w = SiegeCity.of(1, false, sec, 50, 10, 43);
+        int win = 0, wins = 0;
+        for (int t = 0; t < 400; t++) {
+            int[] at = new int[3];
+            at[Math.min(2, t / 100)] = 1;
+            w.step(at, e0, true, true, 1);
+            for (int[] ev : w.events) if (ev[0] == SiegeCity.EV_WIN) { wins++; win += ev[2]; }
+        }
+        check(wins == 1 && win == 10000 && w.won(), "city: holding every sector wins the town once (10000)");
+        w.step(new int[]{0, 0, 0}, new int[]{9, 9, 9}, true, true, 60);
+        check(w.events.isEmpty() && w.held() == 3, "city: a won town is the players' for good (no step changes it)");
+        // drift order: square last
+        SiegeCity q = SiegeCity.of(1, false, sec, 50, 10, 44);
+        for (SiegeCapture k : q.cap) { k.v = 1; k.holder = SiegeCapture.OURS; }
+        q.cap[2].v = -1; q.cap[2].holder = SiegeCapture.FOE;
+        check(q.farthestHeld() == 0, "city: drift takes back a residential sector before the square");
+        q.cap[0].v = -1; q.cap[0].holder = SiegeCapture.FOE;
+        check(q.farthestHeld() == 1, "city: the square is taken back last");
     }
 }
