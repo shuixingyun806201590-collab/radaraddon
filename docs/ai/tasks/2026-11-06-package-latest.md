@@ -68,3 +68,12 @@
 - 产物build/release-candidates/0.1.5.4-1d5b4f48c/early-warning-0.1.5.4.jar，86,138,317 bytes；SHA256 0A3552CE18A47075A7D3E3CC817D9D81248D7A8A08E14293C47ED3D782589F23；同目录manifest.json/SHA256SUMS.txt/deployment.json。
 - 旧BE21974CD1916CF5179C642B1D8599CF76C508BE3133A30C6CD2A08A17D55483核验备份至海猴radaraddon-backups/20261106-205649/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。旧包并发变化与暂存hash检查后，2026-11-06 20:56:49+08:00 File.Replace原子替换，安装hash一致、mods仅一份本模组；实际替换时未检出游戏进程。
 - 按明确授权直接替换，未结束/启动游戏，配置/存档/训练/录像未动。主376等见manifest，observer升级4；所有联机端须同包重启，新包运行待验。回退完全退出后恢复上述BE21974C备份。
+
+
+## 同日第七轮：7152821bb 龙门吊轮座与小车轮v3（21:21）
+
+- 用户再授权拉最新并直接覆盖。clean树快进合入origin/integrate-20261014@7152821bbd28d265a763c797b73f867c1e8a66ca，无冲突/另改源码，版本0.1.5.4。新增crane_gantry_bogie行走轮座、注册/物品/配方/掉落与小车圆轮v3，保留其他会话修改。
+- reobfJar --offline含sealCores通过2m17s、32蓝图、109警告、无编译错误；D:/5-package-20261106-r7-build.log。test_gantry_art 55过0失败（资源解析/模型几何与源码接线检查），D:/5-package-20261106-r7-test_gantry_art.log；不是游戏放置/碰撞/渲染行为验证。前轮未变专项不重复跑，旧寻路性能FAIL、三组TIMEOUT150及资源逐字节复现缺口保留。
+- 包内0.1.5.4/commit7152821bbd28/dirty=false、全ZIP CRC、三封存/无原文Work、mods.toml/Manifest版本一致通过。产物build/release-candidates/0.1.5.4-7152821bb/early-warning-0.1.5.4.jar，86,145,569 bytes；SHA256 B519D00A8513B4AC1BAF34E36A20BE773CE073259C104C429595348AD887D278；manifest.json/SHA256SUMS.txt/deployment.json同目录。
+- 旧0A3552CE18A47075A7D3E3CC817D9D81248D7A8A08E14293C47ED3D782589F23核验备份海猴radaraddon-backups/20261106-212146/early-warning-0.1.5.4.jar，atomic-old.jar亦一致。检查暂存及旧包无并发变化后2026-11-06 21:21:47+08:00 File.Replace原子覆盖；安装hash一致、mods仅一份本模组，当时无游戏进程。未结束/启动游戏，存档/配置/训练/录像未动。
+- 主376、observer4等协议不变；联机所有端同包重启，专服未同步。轮座朝向/随门架移动/碰撞/视觉及新包实际游戏运行待验。回退完全退出后恢复上述0A3552CE备份。
