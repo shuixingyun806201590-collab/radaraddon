@@ -40,7 +40,7 @@ public final class LanceTuning {
     public static final long CHARGE_FE = FIRE_FE_PER_TICK_USER * 70;
     /** 开火每 tick 耗电，下标 = 阶段。 */
     public static final long[] FIRE_FE_PER_TICK = {0L, FIRE_FE_PER_TICK_USER, FIRE_FE_PER_TICK_USER, FIRE_FE_PER_TICK_USER, FIRE_FE_PER_TICK_USER};
-    /** 炮座附加 FE 缓存与单 tick 最大输入：50 万 = 一次前摇 + 约 46 s 出束；单 tick 收 5 万 ≫ 500。 */
+    /** 光矛按炮座记的 FE 缓存（不存档、不对外暴露）与单 tick 最大拉电：50 万 = 一次前摇 + 约 46 s 出束；单 tick 收 5 万 ≫ 500。 */
     public static final int BUFFER_FE = 500_000;
     public static final int MAX_RECEIVE_FE = 50_000;
 

@@ -2,50 +2,36 @@ package com.yourname.radaraddon.cannon.lance;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.event.AttachCapabilitiesEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
 import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 /**
- * LANCE-1：给 CBC 炮座加 FE 输入口（电缆/电池推进来即可），光矛开火只耗这里的电。
- * 被动电池（不会主动推电的创造电池等）也能用：光矛工作时每 tick 从炮座六面相邻可放电方块拉电补到半满以上。
+ * LANCE-1：光矛的电从 CBC 炮座六面相邻的供电方块取（创造电池、电池、蓄电器等可放电方块）。
+ * 用户 11-06：不能把炮座变成 FE 容器（不再给炮座挂 ForgeCapabilities.ENERGY），否则别的模组认不出炮座是功能方块。
+ * 所以炮座本身不收电；光矛在服务端为每个炮座记一个不存档的缓存，低于半满时从相邻方块拉电。
+ * 旧存档炮座 ForgeCaps 里的 radaraddon:light_lance_energy 键没人认领，Forge 读档时忽略、下次存档自然消失。
  */
 public final class LanceEnergyAttach {
-    public static final ResourceLocation KEY = new ResourceLocation("radaraddon", "light_lance_energy");
+    /** 炮座 BE → 光矛缓存（弱引用：炮座卸载/拆掉即随 BE 回收；不存档）。只在服务端线程访问。 */
+    private static final Map<BlockEntity, LanceEnergyStorage> BUFFERS = new WeakHashMap<>();
 
     private LanceEnergyAttach() {}
 
-    @SubscribeEvent
-    public static void attach(AttachCapabilitiesEvent<BlockEntity> event) {
-        if (!(event.getObject() instanceof CannonMountBlockEntity)) return;
-        LanceEnergyProvider provider = new LanceEnergyProvider();
-        event.addCapability(KEY, provider);
-        event.addListener(provider.lazy::invalidate);
-    }
-
-    /** 炮座上本模组的电池；别的模组若也给炮座挂了 FE 能力，用它（只能按 IEnergyStorage 取）。 */
+    /** 光矛取电：炮座相邻的供电方块 → 本模组缓存 → 光矛。 */
     public static LanceCore.Energy energyOf(BlockEntity mount) {
-        if (mount == null) return amount -> false;
-        IEnergyStorage es = mount.getCapability(ForgeCapabilities.ENERGY).resolve().orElse(null);
-        if (es == null) return amount -> false;
-        if (es instanceof LanceEnergyStorage own) {
-            pull(mount, own);
-            return own::takeExact;
-        }
-        return amount -> {
-            if (amount <= 0) return true;
-            if (amount > Integer.MAX_VALUE || es.extractEnergy((int) amount, true) < amount) return false;
-            es.extractEnergy((int) amount, false);
-            return true;
-        };
+        if (mount == null || mount.getLevel() == null || mount.getLevel().isClientSide) return amount -> false;
+        LanceEnergyStorage own = BUFFERS.computeIfAbsent(mount, m -> new LanceEnergyStorage());
+        pull(mount, own);
+        return own::takeExact;
     }
 
-    /** 低于半满时从六面相邻方块拉电（只读已加载区块里的 BE）。 */
+    /** 低于半满时从六面相邻方块拉电（只读已加载区块里的 BE；不从别的炮座拉）。 */
     static void pull(BlockEntity mount, LanceEnergyStorage own) {
         if (own.getEnergyStored() >= own.getMaxEnergyStored() / 2) return;
         Level level = mount.getLevel();
