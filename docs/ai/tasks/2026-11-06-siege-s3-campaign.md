@@ -90,3 +90,20 @@
 - ~~攻城进行中时 `CampaignFront.contest` 仍可能开新据点~~ → 11-06 已做成双向互斥（整合会话要求）：`CampaignFront.free(l,d)` = 没有争夺中的据点 **且** `CampaignCitySiege.anyActive` 为假；据点开启的两处（新开、排队顺延）都改用它；攻城一侧仍是 `SiegeGate` 的 BUSY。`city_siege` 关时攻城不挡据点。
 - 守城坦克（S5）没到之前，区块里的敌方只有附近节点的 T72，攻城会偏容易；导演仍会派空中。
 - `aboardAircraft` 用 `CampaignIntel.airborne` 是否把直升机悬停算进去未核。
+
+## 攻城固定翼落在城里（11-06 用户实测，基于 integrate b4cd193a）
+- 现象：首都攻城时一架伊尔-28 在城里街道上、卡在砖房之间生成；日志有 `director bombers x1 (10)`、`director attack-jet x1 (6)`。
+- 来源：
+  - `fly()` 下单时飞机在 1.5 km 外、200 格高，这本身没问题；
+  - 但虚拟单位进入交战后，`CampaignRuntime.move` 的目标高度是"玩家位置 + 45"，虚拟飞机一路降到城里屋顶高度（地形门槛只有地表 + 24）；
+  - 实体名额一空，`CampaignBodies.materialize` 就在当前虚拟位置生成实体。
+  - 推断：TAOV 的 AI 随后低空撞进街道，这一步未在游戏里验证。
+- 修法：纯规则在 `siege/SiegeAirEntry`，只对攻城的喷气机和轰炸机生效，直升机和普通战役单位不变。
+  - 下单位置：离城中心 1.5–3 km 随机、城地面 + 220。
+  - 虚拟期间：目标高度不低于"城地面 + 220"，也不低于脚下已加载地面 + 200（`CampaignCitySiege.cruiseFloor`，接在 move 里）。
+  - 生成实体前（`beforeSpawn`，materialize 第一步）：离城中心不到 1.5 km 就沿原方位推到 1.5–3 km，同时抬到上述高度，并把速度朝向城。
+  - 日志：每架首次生成时记一行 `[Siege] town N BOMBER … hull at x y z: … m from the centre, AGL a`；被挪过的另记一行"moved out and up"。
+- 验证：
+  - `tools/ai/test_siege_air_entry.py`：纯规则测试；另抽取真实的 CampaignCitySiege 方法原文，带桩编译运行（街道里的轰炸机被挪出、抬高并写日志，直升机和非攻城单位不动）；三处挂钩的源码契约；变异 11/11 被杀；
+  - `test_siege_glue`、`test_siege_rules`、`test_city_flak_aim` 全过。
+- 状态：**未编译游戏 jar、未进游戏**。

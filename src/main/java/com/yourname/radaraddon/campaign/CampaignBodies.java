@@ -542,6 +542,7 @@ public final class CampaignBodies {
     }
     /** Spawning always goes through TAOV's own API (same path as /cai spawn); strategic damage stays on the unit. */
     private static boolean materialize(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        CampaignCitySiege.beforeSpawn(l,u); // a town's siege jet/bomber: out of town and at cruise height first, and its spawn point logged (user 11-06)
         lease(l,u);
         // Missing chunks queue; a lease never grants invulnerability.
         // The whole leased square, not just the centre: TAOV/VS touch the chunks around the new hull at once, and one still loading
