@@ -33,12 +33,12 @@
 - 最终 Forge `compileJava --offline`：BUILD SUCCESSFUL（50s），109项既有警告。
 - 输入接缝697、相对机位774、自由镜头29、相机几何7214、模型姿态326、尾迹淡出108项均过；鼠标跟随回归及旧代码反例过。
 - 姿态生产测试228项，5/5变异被检出；40个时刻旧规则显示8次，新规则40次。
-- 地图 `test_observer_map_layer` 27；地图/轨迹 `test_observer_tactical_replay` 67；真实基线 `1a4e41e1e` 在临时目录验证：仅LOD0的8km窗口 `known=0`、近镜头 `span=512` 均触发新断言失败。恢复256总截断、恢复近镜头裁图两项变异被抓。
+- 地图 `test_observer_map_layer` 28；地图/轨迹 `test_observer_tactical_replay` 67；真实基线 `1a4e41e1e` 在临时目录验证：仅LOD0的8km窗口 `known=0`、近镜头 `span=512` 均触发新断言失败。恢复256总截断、恢复近镜头裁图两项变异被抓。
 - 服务端 `test_replay_record` 80700+55（逐字节截断项数随gzip长度变化），11/11变异；`test_replay_record_glue` 17047+6，8/8变异；`test_replay_models` 42，4/4变异。
 - 客户端 `test_observer_recorder` 174，6/6变异；`test_observer_appearance` 23；`test_observer_replay` 271；`test_observer_replay_v3` 1348（包含旧v1/v2写出后读取）。
 - 命令统一 `JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8 -Duser.language=en`，Python `-X utf8`。缺少编码环境时变异的中文异常曾触发测试输出解码失败，设UTF8后重跑通过；不是生产逻辑失败。
 - `workspace.py check` 退出0；旧入口文档CRLF造成字节预算误报，恢复LF即可，无内容改动。
-- reobf/seal：待提交后验证。实机GL/VS/光影待验。
+- reobfJar/sealCores首轮通过（2m8s）；后续原生缓冲修正正在重建。实机GL/VS/光影待验。
 
 ## 6 结果
 - 远景：8–32km覆盖窗/2048²纹理，只扩不因拉近裁小；近景：512–2048格/1024²纹理，拉近恢复0.5格显示像素（不会提高原图实际精度）。宽图参考面Y64，不写深度；近景有效单元保留真实高程，缺图透明。32km每轮地址最多22363，256个查询一批；LRU64瓦片。无世界扫描或区块生成。
@@ -64,3 +64,5 @@
 - 仅扩大地图窗口会压平已有地形、拉近后无法恢复细节：已改双层，独立27项地图测试确认局部75高度保留、宽16km缩回近512、未知透明、取消/异常关闭资源回零。
 
 最终独立结论：**修后合（代码层面通过）**；复跑入口17047+6/8变异、模型42/4变异、地图27均通过，无剩余代码阻塞。真实GL/光影/FPS及复杂飞机外观仍待游戏验证；软预算不承诺整帧耗时。
+
+收尾原生内存修复：本机Forge1.20.1源码MemoryTracker.create使用malloc，BufferBuilder无close/finalize；近景builder改为跨Screen复用且与宽层隔离。地图测试增至28项；临时恢复每Screen分配时，重复打开断言失败。

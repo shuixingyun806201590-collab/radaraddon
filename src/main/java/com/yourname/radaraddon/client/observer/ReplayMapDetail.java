@@ -15,7 +15,9 @@ import java.util.concurrent.*;
 /** Independent near-detail raster/mesh. Disk work shares the parent's single worker and tile LRU. */
 final class ReplayMapDetail implements AutoCloseable {
     private static final int GRID=256, PIXELS=1024;
-    private final BufferBuilder builder=new BufferBuilder(2*1024*1024);
+    // MC 1.20.1 BufferBuilder owns native memory without close. Reuse this render-thread
+    // pool across screens; it is separate from the overview builder, so both layers can bake.
+    private static final BufferBuilder builder=new BufferBuilder(2*1024*1024);
     private final Path game;private final String dimension;
     private final ExecutorService io;private final ReplayMapCache decoded;
     private Future<ReplayMapPatch> pending;

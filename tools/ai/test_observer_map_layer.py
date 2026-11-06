@@ -48,6 +48,7 @@ public class MapLayerProbe{
  public static void main(String[] a)throws Exception{
   var clip=new ReplayClip(2,"minecraft:overworld",1,"",List.of(),List.of(),"one");
   var layer=new ReplayMapLayer(Path.of(a[0]),clip);
+  Object nativePool=field(field(layer,"detail"),"builder");
   ((Future<?>)field(layer,"catalog")).get(5,TimeUnit.SECONDS);
   layer.update(0,0,180);ok(!layer.enabled()&&field(layer,"pending")==null,"map opt-in, no tile reads while disabled");
   ExecutorService io=(ExecutorService)field(layer,"io");CountDownLatch blocked=new CountDownLatch(1),release=new CountDownLatch(1);
@@ -93,7 +94,7 @@ public class MapLayerProbe{
   while(!failed&&System.nanoTime()<deadline){try{failureLayer.update(0,0,180);}catch(IllegalStateException expected){failed=true;}Thread.sleep(2);}
   com.yourname.radaraddon.client.ShaderPipelineCompat.failAfterUpload=false;
   failureLayer.close();ok(failed&&NativeImage.live==0&&DynamicTexture.live==0&&BufferBuilder.live==0&&VertexBuffer.live==0,"failure after texture ownership transfer releases resources exactly once");
-  var closing=new ReplayMapLayer(Path.of(a[0]),clip);((Future<?>)field(closing,"catalog")).get(5,TimeUnit.SECONDS);
+  var closing=new ReplayMapLayer(Path.of(a[0]),clip);ok(field(field(closing,"detail"),"builder")==nativePool,"reopening reuses native BufferBuilder storage instead of leaking an uncloseable allocation");((Future<?>)field(closing,"catalog")).get(5,TimeUnit.SECONDS);
   var closingIo=(ExecutorService)field(closing,"io");CountDownLatch started=new CountDownLatch(1);
   closingIo.submit(()->{started.countDown();try{new CountDownLatch(1).await();}catch(InterruptedException done){}});started.await();
   closing.cycle();closing.update(0,0,180);closing.close();
