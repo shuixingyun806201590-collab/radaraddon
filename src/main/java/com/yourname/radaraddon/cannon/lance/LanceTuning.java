@@ -47,10 +47,15 @@ public final class LanceTuning {
     // ---- 伤害（晴天值，再乘天气系数） ----
     /** 用户 11-06："光矛的伤害过于低"，拍板全部 ×5（原 6/12/24/48、15/35/80/200）。 */
     public static final double DAMAGE_SCALE_USER = 5.0;
+    /**
+     * 方块另加：用户 11-06 用 ×5 的包实测红光要 7 s 才烧穿一层 railways:white_flat_riveted_locometal（游戏里的主装甲），
+     * 要求红光 1.5 s 烧穿一层；按实测线性再 ×7/1.5，各阶段同比例（红 350 / 黄 817 / 白 1867 / 淡蓝 4667 每秒）。
+     */
+    public static final double BLOCK_SCALE_USER = DAMAGE_SCALE_USER * 7.0 / 1.5;
     /** 实体 HP/s，下标 = 阶段。每 10 tick 结一次（半秒的量）。 */
     public static final double[] ENTITY_DPS = {0.0, 6.0 * DAMAGE_SCALE_USER, 12.0 * DAMAGE_SCALE_USER, 24.0 * DAMAGE_SCALE_USER, 48.0 * DAMAGE_SCALE_USER};
     /** 落点方块 CBC 破坏剂量/秒（=CBC 损伤点，满 10×韧性 碎块），每 5 tick 结一次。 */
-    public static final double[] BLOCK_DPS = {0.0, 15.0 * DAMAGE_SCALE_USER, 35.0 * DAMAGE_SCALE_USER, 80.0 * DAMAGE_SCALE_USER, 200.0 * DAMAGE_SCALE_USER};
+    public static final double[] BLOCK_DPS = {0.0, 15.0 * BLOCK_SCALE_USER, 35.0 * BLOCK_SCALE_USER, 80.0 * BLOCK_SCALE_USER, 200.0 * BLOCK_SCALE_USER};
     /** 白：落点四邻（垂直光束的十字）按此比例；淡蓝：3×3 一圈八邻。 */
     public static final double[] SPLASH_FACTOR = {0.0, 0.0, 0.0, 0.4, 0.6};
     /** 白/淡蓝点燃实体秒数。 */

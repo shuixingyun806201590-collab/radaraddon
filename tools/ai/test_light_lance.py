@@ -89,8 +89,11 @@ public class LanceHarness {
             ok(LanceTuning.BLOCK_DPS[st] < LanceTuning.BLOCK_DPS[st + 1], "block dose rises with stage " + st);
         }
         ok(LanceTuning.BLOCK_DPS[4] == Arrays.stream(LanceTuning.BLOCK_DPS).max().getAsDouble(), "blue has the highest block damage");
-        ok(LanceTuning.ENTITY_DPS[1] == 30.0 && LanceTuning.ENTITY_DPS[4] == 240.0 && LanceTuning.BLOCK_DPS[1] == 75.0 && LanceTuning.BLOCK_DPS[4] == 1000.0,
-           "user 11-06: lance damage x5 (entity 30/60/120/240, blocks 75/175/400/1000 per second in clear weather)");
+        ok(LanceTuning.ENTITY_DPS[1] == 30.0 && LanceTuning.ENTITY_DPS[4] == 240.0,
+           "user 11-06: lance entity damage x5 (30/60/120/240 HP/s in clear weather)");
+        ok(Math.abs(LanceTuning.BLOCK_DPS[1] - 350.0) < 1e-6 && Math.abs(LanceTuning.BLOCK_DPS[4] - 200.0 * 5 * 7 / 1.5) < 1e-6
+                && Math.abs(LanceTuning.BLOCK_DPS[2] / LanceTuning.BLOCK_DPS[1] - 35.0 / 15.0) < 1e-9,
+           "user 11-06: red burns one layer of locometal in 1.5 s, not 7 s at x5 -> blocks x5x7/1.5 (350/817/1867/4667 per s), same stage ratios");
         ok(LanceTuning.blockDosePerHit(1, 0.5) >= 1.0, "red dose in a thunderstorm still reaches the 1-point damageCell floor");
 
         // ---------- 4 overload: cannot stop, 5 s, ignores power
