@@ -33,3 +33,26 @@
 - 产物build/release-candidates/0.1.5.4-41429845d/early-warning-0.1.5.4.jar，85,994,756 bytes；SHA256 AC76C58097343E4E7DA21CEE6511489D1EBD78158C59BE8BA91307A135F5FA41。manifest/SHA256SUMS/deployment.json同目录。
 - 原包ED5B0A6388D460B1F1416ACD0B8A2896F7A6BA3C5DC39247C01506B262EF2EEB已核验备份海猴radaraddon-backups/20261106-163403/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。检查旧包无并发改动、暂存hash后2026-11-06 16:34:04+08:00原子替换；安装hash一致、mods仅一份本模组，当时无游戏进程。
 - 配置/存档/训练/录像未动，未杀/启动进程。协议不变；联机各端同包重启，专服未同步，游戏真实效果待验。回退全退后恢复上述ED5B备份。
+
+
+## 同日第四轮：2c3f3c58f 舰船物理/地面行军/攻城坦克（19:36）
+
+- 用户再次授权拉最新构建覆盖；Owner/工作树/分支不变。clean树快进合入origin/integrate-20261014@2c3f3c58f；含PERF-PHYS区块票据/舰船身份清理、GV-20 C5行军、GA-8b实际tick投放窗口、S5攻城坦克等已合内容，版本0.1.5.4。
+- 首轮完整构建53s失败：CampaignCitySiege.java:660、670两处SiegeZone t与director外层long t重名，D:/5-package-20261106-r4-build.log。只将外层日志计时变量改为elapsedSeconds（两行），不改逻辑；修复源码5928a60f0e917ae6545caaced8d5186fbe99d9ad。
+- 修正后reobfJar --offline/sealCores完整通过2m37s、32蓝图；D:/5-package-20261106-r4-fixed-build.log，108警告、无编译错误；这是旧编译失败/新编译通过证据，不冒充攻城行为回归。0.1.5.4/commit5928a60f0e91/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 八项本轮专项最终4通过：test_perf_ship_phys、test_ga_cbu、test_siege_glue、test_ground_chain（357 gates）。D:/5-package-20261106-r4-tests.json和r4-test_*.py.log。源码接线/纯规则与离线行为不等同真实游戏性能。
+- 一项FAIL：test_ground_nav行为/变异/确定性通过，114过/1失败；全场景墙钟p99最差4.111ms，超过3.5ms×1.00门槛，包含GC/JIT。该轮与构建有时间重叠，原因未确定，不把负载假设当已证结论，未降低门槛、未反复跑到通过。原报告核hash另存build/test-generated-results/20261106-r4-ground-nav/metrics.md，仅恢复测试生成的已跟踪metrics文档；初始树clean、生产源码未被测试改写，包的dirty=false在此文档生成前已写入。
+- 三项TIMEOUT150：test_siege_tanks（主场景1339通过，完整变异阶段未完成）、test_ground_tac、test_ground_campaign。主场景通过不替代整套，均不记PASS，结束后未发现SiegeTankChecks/GroundTacBench/GroundCampBench残留进程。旧资源字节检查等未重跑，原缺口仍保留。
+- 产物build/release-candidates/0.1.5.4-5928a60f0/early-warning-0.1.5.4.jar，86,044,610 bytes；SHA256 27105ED3B459CA916F2D0A354F041BE9FAE8E34B18685EC31543DCE57CA9EB53；manifest/SHA256SUMS/deployment.json同目录。
+- 原包AC76C58097343E4E7DA21CEE6511489D1EBD78158C59BE8BA91307A135F5FA41已核验备份海猴radaraddon-backups/20261106-193629/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。旧包无并发变动、暂存hash核对后2026-11-06 19:36:30+08:00原子替换海猴；安装hash一致、mods仅一份本模组，当时无游戏进程。
+- 配置/存档/训练/录像未动，未杀/启动游戏。主376/radionet4/track6/ext13不变；所有端同包重启，专服未同步；真实游戏效果/性能待验。需回退时全退后恢复上述AC76备份。
+
+
+## 同日第五轮：当前源码重编、明确授权运行中直接替换（20:07）
+
+- 用户明确要求“再编一次吧，直接覆盖就行，不管关没关”。使用当前release/0.1.5.4-20261105@668eefd292a0498dcf0cf0278e290663980a3ece重建，无拉新/源码改动。git diff核实src/main及build.gradle相对5928a60f0完全相同，版本0.1.5.4；不动其他会话。
+- reobfJar --offline/sealCores完整通过3m41s、32蓝图，D:/5-package-20261106-rebuild-build.log。109警告、无编译错误；包commit668eefd292a0、dirty=false；ZIP全CRC、三封存/无原文Work、mods.toml/Manifest版本一致通过。
+- 仅重做发行构建和包校验，不重复跑未变的行为测试；上一轮寻路性能FAIL、3项TIMEOUT150与其他既有待验项保留，不声称被这次重编解决。游戏效果未实测、专服未同步。
+- 产物build/release-candidates/0.1.5.4-668eefd29/early-warning-0.1.5.4.jar，86,044,611 bytes；SHA256 BE21974CD1916CF5179C642B1D8599CF76C508BE3133A30C6CD2A08A17D55483。同目录manifest/SHA256SUMS/deployment.json。
+- 旧27105ED3B459CA916F2D0A354F041BE9FAE8E34B18685EC31543DCE57CA9EB53已核验备份海猴radaraddon-backups/20261106-200702/early-warning-0.1.5.4.jar，同目录atomic-old.jar亦一致。核对旧包无并发改动与暂存hash后2026-11-06 20:07:02+08:00File.Replace原子替换，安装hash一致、mods仅一份本模组。
+- 替换时游戏PID47300仍运行；这是用户本轮明确授权的直接替换。未结束/重启任何游戏进程，运行中的游戏不作为新包实测，新包需重启加载。配置/存档/训练/录像未动，协议与上轮不变；联机双方同包重启。回退完全退出后恢复上述27105备份。
