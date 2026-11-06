@@ -49,7 +49,9 @@
 - [x] 相关测试全跑（第 6 段）
 
 ## 6 结果
-- 见交付消息（回归脚本与基线 worktree 对比）。
+- `test_cbu_anti_armor` 18/18 + 8/8 变异体；`test_cluster_sub_ops` 77 项。
+- 回归 22 个脚本（引用 `ClusterSubOps` / `BreadMissileVsSafety` 的 17 个 + `test_napalm_fx`、`test_r6_wingman`、`test_radio_r1`、`test_ai_ship_damage`、`test_ship_damage`）：20 过；`test_campaign_shell`（"shell is a 0/1 switch"）与 `test_fleet_catalog`（fleet 替身 javac 失败）在未改的 `ccd663d8d` worktree 上输出逐行相同 —— 零新增失败。
+- 实机待验（第 4 段 ①~④）。
 
 ## 7 风险与未知
 - 包围盒按 VS 世界 AABB：斜着的飞机盒更大，30 m 外扩之外才算"离远"。
