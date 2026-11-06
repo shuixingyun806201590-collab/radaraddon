@@ -11,23 +11,25 @@ SRC = ROOT / "src/main/java/com/yourname/radaraddon/campaign"
 
 
 PLAN = SRC / "siege/SiegeTankPlan.java"
+SPOT = SRC / "siege/SiegeSpotCheck.java"
 # each must break the checks (the anchor appears exactly once in SiegeTankPlan)
 MUTANTS = [
     ("no cap (every order filled in full)", "return Math.max(0, Math.min(requested, cap - Math.max(0, live)));", "return Math.max(0, requested);"),
     ("defenders grouped by their owner node (the node rule would send them to the node)", "if (!siegeGroup(group)) return node;", "if (true) return node;"),
     ("ways in ignore the players", "if (holder[i] != SiegeCapture.FOE || nearest(sx[i], sz[i], px, pz, np) < gap) continue;",
      "if (holder[i] != SiegeCapture.FOE) continue;"),
+    ("roofs pass as ground (user 11-06: hulls on roofs and in houses)", "if (!solidBelow[i]) return ROOF;", "", None),
     ("the garrison piles into one sector", "if (best < 0 || better(i, best, have, kinds, reach)) best = i;", "if (best < 0) best = i;"),
 ]
 
 
-def run(override=None, quiet=False):
+def run(override=None, quiet=False, target=None):
     out = pathlib.Path(tempfile.mkdtemp(prefix="siege-tanks-"))
     try:
         files = list((SRC / "city").glob("*.java")) + list((SRC / "rail").glob("*.java")) + list((SRC / "siege").glob("*.java")) \
             + list((ROOT / "tools/ai/city-tests").glob("*.java")) + list((ROOT / "tools/ai/siege-tests").glob("*.java"))
         if override:
-            files = [override if f.resolve() == PLAN.resolve() else f for f in files]
+            files = [override if f.resolve() == (target or PLAN).resolve() else f for f in files]
         sources = sorted(str(p) for p in files)
         javac = subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(out), *sources], capture_output=True, text=True)
         if javac.returncode != 0:
@@ -44,16 +46,18 @@ def main() -> int:
     rc = run()
     if rc != 0 or "--no-mutants" in sys.argv:
         return rc
-    text = PLAN.read_text(encoding="utf-8")
     caught = 0
-    for name, old, new in MUTANTS:
+    for mut in MUTANTS:
+        name, old, new = mut[:3]
+        target = SPOT if len(mut) > 3 else PLAN
+        text = target.read_text(encoding="utf-8")
         if text.count(old) != 1:
             print(f"MUTANT {name}: anchor found {text.count(old)} times")
             continue
         with tempfile.TemporaryDirectory(prefix="siege-tanks-mut-") as d:
-            f = pathlib.Path(d) / PLAN.name
+            f = pathlib.Path(d) / target.name
             f.write_text(text.replace(old, new), encoding="utf-8")
-            bad = run(f, quiet=True) != 0
+            bad = run(f, quiet=True, target=target) != 0
         caught += bad
         print(f"MUTANT {name}: {'caught' if bad else 'NOT CAUGHT'}")
     print(f"mutants caught {caught}/{len(MUTANTS)}")

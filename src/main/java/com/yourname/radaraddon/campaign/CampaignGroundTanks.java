@@ -19,6 +19,7 @@ import com.yourname.radaraddon.ai.ground.camp.GroundCampRules;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunEntry;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry;
 import com.yourname.radaraddon.ai.ground.nav.GroundContact;
+import com.yourname.radaraddon.campaign.siege.SiegeSpotCheck;
 import com.yourname.radaraddon.ai.ground.nav.GroundNavBudget;
 import com.yourname.radaraddon.ai.ground.nav.GroundNavMap;
 import com.yourname.radaraddon.ai.ground.nav.GroundNavPilot;
@@ -556,9 +557,10 @@ public final class CampaignGroundTanks {
 		}
 		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(BlockPos.containing(u.pos));
 		com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l, u.id, cp, com.yourname.radaraddon.munition.terrain.LeasePurpose.REPRESENTATION, 3);
-		Vec3 ground = spot(l, bp, u.pos.x, u.pos.z);
+		boolean defender = CampaignSiegeTanks.siege(u);
+		Vec3 ground = defender ? siegeSpot(l, bp, u, rt) : spot(l, bp, u.pos.x, u.pos.z);
 		if (ground == null) {
-			rt.why = "附近没有能放车的平地（或区块未加载）";
+			if (!defender) rt.why = "附近没有能放车的平地（或区块未加载）";
 			return false;
 		}
 		for (BlockPos c : GroundTankSpawner.footprint(bp, ground)) {
@@ -615,6 +617,99 @@ public final class CampaignGroundTanks {
 			if (fits) return g;
 		}
 		return null;
+	}
+
+	/** PL-016 S5: town defenders look this far round their spot for an open street cell (rings of {@link #SIEGE_SPOT_STEP} m). */
+	static final int SIEGE_SPOT_RINGS = 12;
+	static final double SIEGE_SPOT_STEP = 4.0;
+
+	/**
+	 * PL-016 S5 (user 11-06 in game: defenders built on roofs and in courtyards wedged between house walls, one on its end, some sunk):
+	 * an open street / plaza cell near the defender's spot for its hull, else null (it waits; never built into walls). Over the hull's
+	 * square (largest half extent of the blueprint, rotation-proof, + 1 block) every column must be at the centre's level or one lower
+	 * with solid ground three blocks under it (a roof has a room under it), the centre within {@link SiegeSpotCheck#LEVEL_SLACK} of the
+	 * sector's street level, and the hull's box over the floor clear (air, plants, old wrecks). Logs the cell, ground y and reason.
+	 */
+	@Nullable
+	static Vec3 siegeSpot(ServerLevel l, GroundBlueprint bp, CampaignUnit u, CampaignGroundTank rt) {
+		int half = 0, low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+		for (BlockPos rel : bp.positions) {
+			half = Math.max(half, Math.max(Math.abs(rel.getX() - bp.tel.getX()), Math.abs(rel.getZ() - bp.tel.getZ())));
+			low = Math.min(low, rel.getY());
+			high = Math.max(high, rel.getY());
+		}
+		half += 1;
+		int height = high - low + 2;
+		int street = (int) Math.floor(u.pos.y) - 1;
+		com.yourname.radaraddon.ai.ground.GroundColumnRead column = new com.yourname.radaraddon.ai.ground.GroundColumnRead(l);
+		int side = 2 * half + 1;
+		int[] tops = new int[side * side];
+		boolean[] solid = new boolean[side * side];
+		int[] count = new int[SiegeSpotCheck.WHY.length];
+		BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
+		int n = 1 + SIEGE_SPOT_RINGS * 8;
+		for (int i = 0; i < n; i++) {
+			double ox = 0, oz = 0;
+			if (i > 0) {
+				int ring = (i - 1) / 8 + 1, k = (i - 1) % 8;
+				double a = k * Math.PI / 4.0 + (ring % 2 == 0 ? Math.PI / 8.0 : 0.0), r = ring * SIEGE_SPOT_STEP;
+				ox = Math.sin(a) * r;
+				oz = Math.cos(a) * r;
+			}
+			int cx = (int) Math.floor(u.pos.x + ox), cz = (int) Math.floor(u.pos.z + oz);
+			if (crowded(cx + 0.5, cz + 0.5)) continue;
+			int floor = topBlock(l, column, cx, cz);
+			boolean loaded = floor != Integer.MIN_VALUE;
+			boolean wet = loaded && (!l.getFluidState(q.set(cx, floor, cz)).isEmpty() || !l.getFluidState(q.set(cx, floor + 1, cz)).isEmpty());
+			int v;
+			if (!loaded || wet || Math.abs(floor - street) > SiegeSpotCheck.LEVEL_SLACK) {
+				v = SiegeSpotCheck.verdict(loaded, floor, street, new int[0], new boolean[0], true, wet);
+			} else {
+				for (int dz = -half, k = 0; dz <= half; dz++) {
+					for (int dx = -half; dx <= half; dx++, k++) {
+						int t = topBlock(l, column, cx + dx, cz + dz);
+						tops[k] = t;
+						boolean s = t != Integer.MIN_VALUE;
+						for (int y = t - 1; s && y >= t - SiegeSpotCheck.SOLID_BELOW; y--) {
+							BlockState b = l.getBlockState(q.set(cx + dx, y, cz + dz));
+							if (b.isAir() || !b.getFluidState().isEmpty()) s = false;
+						}
+						solid[k] = s;
+					}
+				}
+				boolean clear = true;
+				for (int dz = -half; dz <= half && clear; dz++) {
+					for (int dx = -half; dx <= half && clear; dx++) {
+						for (int y = floor + 1; y <= floor + height && clear; y++) {
+							BlockState b = l.getBlockState(q.set(cx + dx, y, cz + dz));
+							boolean wreck = b.getBlock() instanceof CampaignVehicleBlock && b.getValue(CampaignVehicleBlock.WRECK);
+							if (!b.isAir() && !b.canBeReplaced() && !wreck || !b.getFluidState().isEmpty()) clear = false;
+						}
+					}
+				}
+				v = SiegeSpotCheck.verdict(true, floor, street, tops, solid, clear, false);
+			}
+			count[v]++;
+			if (v != SiegeSpotCheck.OK) continue;
+			RadarAddonMod.LOGGER.info("[Siege] S5 T-72 {} hull at {},{} ground y {} (street {}, {} m from its spot, {} cells checked): {}", u.contact, cx, cz, floor,
+					street, Math.round(Math.hypot(ox, oz)), i + 1, SiegeSpotCheck.WHY[v]);
+			return new Vec3(cx + 0.5, floor, cz + 0.5);
+		}
+		StringBuilder sb = new StringBuilder();
+		for (int k = 1; k < count.length; k++) if (count[k] > 0) sb.append(sb.length() == 0 ? "" : ", ").append(SiegeSpotCheck.WHY[k]).append(' ').append(count[k]);
+		rt.why = "守城坦克：48 m 内没有能放车体的开阔街面（" + sb + "），等待重试";
+		RadarAddonMod.LOGGER.info("[Siege] S5 T-72 {}: no open street cell for the hull within {} m of {},{} (street y {}; {}) - waits", u.contact,
+				Math.round(SIEGE_SPOT_RINGS * SIEGE_SPOT_STEP), Math.round(u.pos.x), Math.round(u.pos.z), street, sb);
+		return null;
+	}
+
+	/** The top block y of a column the way {@link #spot} reads it (under a tram wire: the street), MIN_VALUE when unloaded. */
+	private static int topBlock(ServerLevel l, com.yourname.radaraddon.ai.ground.GroundColumnRead column, int x, int z) {
+		if (!CampaignChunks.loaded(l, BlockPos.containing(x, 0, z))) return Integer.MIN_VALUE;
+		int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+		net.minecraft.world.level.chunk.LevelChunk ch = l.getChunkSource().getChunkNow(x >> 4, z >> 4);
+		if (ch == null) return Integer.MIN_VALUE;
+		return column.surface(ch, x, z, top - 1, 3);
 	}
 
 	private static boolean crowded(double x, double z) {
