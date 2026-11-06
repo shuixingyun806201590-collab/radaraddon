@@ -44,8 +44,14 @@ import java.util.Set;
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class SiegeInfantry {
-    /** Spawn at least this far from every player (blocks, horizontal), first try farther; never where no player is within REACH. */
-    static final double SPAWN_FAR = 48, SPAWN_MIN = 32, REACH = 160;
+    /**
+     * Spawn at least this far from every player (blocks, horizontal), first try farther; never where no player is within REACH.
+     * REACH was 160 (user 11-06: soldiers came "巨晚" - at a siege's start the player stands at the town's edge and the garrison
+     * of every sector farther than 160 found no place); loaded chunks are the real bound, a soldier far from players sleeps.
+     */
+    static final double SPAWN_FAR = 48, SPAWN_MIN = 32, REACH = 256;
+    /** Towns whose first soldiers this run are already logged (siege order to first spawn, seconds). */
+    private static final Set<Integer> FIRST = new java.util.HashSet<>();
     /** Players this close to the squad's target count as "in town" for the squad size. */
     static final double IN_TOWN = 250;
     static final int TRIES = 18;
@@ -224,8 +230,11 @@ public final class SiegeInfantry {
             RadarAddonMod.LOGGER.warn("[Siege] town {} infantry squad {}: no spawn place for {} -> sector {} ({} players near; tries turned down: {})",
                     o.town, squad, java.util.Arrays.toString(kinds), o.sector, near.size(), s);
         } else {
-            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {} ({} alive in town){}", o.town, squad, made,
-                    kinds.length, java.util.Arrays.toString(kinds), o.sector, at.toShortString(), alive(o.town), retry ? " (had waited)" : "");
+            long waited = Math.max(0, CampaignSavedData.get(l).clock - o.at) / 20;
+            RadarAddonMod.LOGGER.info("[Siege] town {} infantry squad {}: {} of {} spawned {} -> sector {} at {} ({} alive in town) {} s after its order{}", o.town, squad, made,
+                    kinds.length, java.util.Arrays.toString(kinds), o.sector, at.toShortString(), alive(o.town), waited, retry ? " (had waited for a player)" : "");
+            if (made > 0 && FIRST.add(o.town))
+                RadarAddonMod.LOGGER.info("[Siege] town {} first soldiers on the ground {} s after they were ordered (the garrison is ordered when the siege begins)", o.town, waited);
             return true;
         }
         return false;
@@ -401,6 +410,7 @@ public final class SiegeInfantry {
     /** Discards every soldier of the town (taken, siege over, town gone) and forgets it. */
     public static void clear(int town) {
         SEEN.remove(town);
+        FIRST.remove(town);
         Set<SiegeSoldier> set = BY_TOWN.remove(town);
         SECTORS.remove(town);
         WAITING.remove(town);
@@ -425,6 +435,7 @@ public final class SiegeInfantry {
         SECTORS.clear();
         WAITING.clear();
         SEEN.clear();
+        FIRST.clear();
         tanks = List.of();
         enabled = false;
         SoldierPathBudget.clear();

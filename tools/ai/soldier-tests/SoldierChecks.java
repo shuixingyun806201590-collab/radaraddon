@@ -375,7 +375,7 @@ public final class SoldierChecks {
         bd = SoldierRoster.band(0, 68);
         check(bd[0] == 68 && bd[1] == 56, "band: a seed level of 0 falls back to the surface (" + Arrays.toString(bd) + ")");
         check(bd[1] > 6, "band: never searches the deep underground for a bogus level");
-        check(SoldierRoster.PER_SECOND >= 1 && SoldierRoster.PER_SECOND <= 4, "spawn: a burst of orders is spread over seconds");
+        check(SoldierRoster.PER_SECOND >= 6 && SoldierRoster.PER_SECOND <= 8, "spawn: a whole opening garrison (6 squads) is taken in one second, more waits");
         // an opening garrison of 6 squads of 4 for one player: all fit under 24 and none is trimmed below 4
         int open = 0;
         for (int i = 0; i < 6; i++) { int[] k = SoldierRoster.squad(4, 1, open, false); check(k.length == 4, "garrison: squad " + i + " of 4 kept whole"); open += k.length; }

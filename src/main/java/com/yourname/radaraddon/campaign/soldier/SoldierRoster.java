@@ -14,8 +14,8 @@ import java.util.List;
 public final class SoldierRoster {
     /** Order TTL (ticks of campaign clock), as the siege's own (CampaignCitySiege.ORDER_TTL). */
     public static final long ORDER_TTL = 30 * 20;
-    /** Orders spawned a second at most (the siege's opening garrison queues one per sector at once); the rest wait their turn. */
-    public static final int PER_SECOND = 3;
+    /** Orders spawned a second at most: a whole opening garrison (one squad a sector, up to 6) in one go; the rest wait their turn. */
+    public static final int PER_SECOND = 6;
 
     private SoldierRoster() {}
 
