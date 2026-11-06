@@ -37,7 +37,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * RAIL-2 part B (user 11-05 "还要包括对路和铁路的升级 其我们做首都的技术和思想得运用在路和铁路上 比如说主动修改地形等等"): railway lines
- * between the campaign's towns, with {@code /campaign config rails 1} (cities on too). Each town that stands (BUILT) with a station
+ * between the campaign's towns, with {@code rails 1} (on by default since 11-06; cities on too). Each town that stands (BUILT) with a station
  * gets a line to the nearest other such town within LINE_MAX it has none to. A line is planned on the planner's thread from the
  * generator's heights (RailPlanner.link: from one station's outer end into the other's, the RAIL-1 earthworks), run virtually against
  * the real blocks a batch of chunks at a time (someone's block: its column kept out and planned again, up to MAX_ATTEMPTS), then

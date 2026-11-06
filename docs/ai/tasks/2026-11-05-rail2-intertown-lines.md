@@ -87,7 +87,7 @@
 - 纯算法，编译通过、离线已验。
 
 ## 6b 结果（B 段）
-- 文件：`CampaignRailLines`（调度、规划、虚跑、施工、指令）、`CampaignRailData`（新存档文件 `radaraddon_campaign_rails`）、`city/CityRailLine`（线的方块计划）；`CampaignCityBuild.planOf/params`、`CampaignConfig`（`rails` 默认 0、`rail_blocks_tick` 默认 96）、`CampaignCommands`（`/campaign rails status|undo <id>`）、`CampaignCityLock`/`CityStation.railway`。城、路的存档格式，`PLAN_VERSION`、`CityPlanner.VERSION` 都没动。
+- 文件：`CampaignRailLines`（调度、规划、虚跑、施工、指令）、`CampaignRailData`（新存档文件 `radaraddon_campaign_rails`）、`city/CityRailLine`（线的方块计划）；`CampaignCityBuild.planOf/params`、`CampaignConfig`（`rails` 原默认 0，11-06 用户要求改默认 1，老档迁一次，见 CITY-31 卡第 6 段末；`rail_blocks_tick` 默认 96）、`CampaignCommands`（`/campaign rails status|undo <id>`）、`CampaignCityLock`/`CityStation.railway`。城、路的存档格式，`PLAN_VERSION`、`CityPlanner.VERSION` 都没动。
 - 游戏里的流程：
   - 车站：建造中的城从内存里的计划取；重启后已建成的城用存下的快照、同版本规划器重算一次（版本不同就不连）；
   - 连线：每座建成、有车站的城连到离它最近、3500 格内、建成且有车站的城（一次看一条，最多 48 条）；两站之间有过线（拆了、放弃了也算）就不再连；没开工的线两头的城变了就删掉；

@@ -18,7 +18,8 @@ import java.util.List;
 /**
  * CITY-2 (PL-009 option B): the campaign's towns, sited from generator heights (no chunk is loaded or generated), then saved for
  * good. A sited city is a road vertex ({@link CampaignRoads#vertices}) whose disc the other roads go round.
- * <p>CITY-31 (user 11-05 "这波做完 然后就是开始做自动刷出了"): with {@code /campaign config cities 1} the towns come by themselves where
+ * <p>CITY-31 (user 11-05 "这波做完 然后就是开始做自动刷出了"; on by default since 11-06 "加入到控制区里面自然刷新 默认开启",
+ * {@code /campaign config cities 0} turns it off): with {@code cities 1} the towns come by themselves where
  * the players go. First the capital: the search the test command runs (CitySiting.capitalSite, the ground made when nothing fits),
  * round the first player, told to everyone. Then whenever a player is farther than CitySiting.TOWN_REACH from every town, one is
  * sited for him TOWN_NEAR..TOWN_FAR away in a zone (CitySiting.townFor, on its own thread), up to {@code towns_per_zone} a zone
