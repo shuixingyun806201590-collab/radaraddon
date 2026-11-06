@@ -16,39 +16,38 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * CITY-2 (PL-009 option B): with {@code /campaign config cities 1} each control zone gets one city site, scored a candidate at a
- * time from generator heights (no chunk is loaded or generated), then saved for good. A sited city is a road vertex
- * ({@link CampaignRoads#vertices}) whose apron is the city's disc, so the road stops at the city edge and other roads go round it.
- * Nothing is built yet (CITY-3).
+ * CITY-2 (PL-009 option B): the campaign's towns, sited from generator heights (no chunk is loaded or generated), then saved for
+ * good. A sited city is a road vertex ({@link CampaignRoads#vertices}) whose disc the other roads go round.
+ * <p>CITY-31 (user 11-05 "这波做完 然后就是开始做自动刷出了"; on by default since 11-06 "加入到控制区里面自然刷新 默认开启",
+ * {@code /campaign config cities 0} turns it off): with {@code cities 1} the towns come by themselves where
+ * the players go. First the capital: the search the test command runs (CitySiting.capitalSite, the ground made when nothing fits),
+ * round the first player, told to everyone. Then whenever a player is farther than CitySiting.TOWN_REACH from every town, one is
+ * sited for him TOWN_NEAR..TOWN_FAR away in a zone (CitySiting.townFor, on its own thread), up to {@code towns_per_zone} a zone
+ * (a town only sited far from every player gives its place up); the players near it are told where. A town is begun when a
+ * player comes near it, with no road to wait for (CampaignCityBuild).
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class CampaignCities {
     static final int ZONES = CampaignRoadData.ZONES;
-    /** One candidate scored every this many ticks (33 generator columns each, memoised). */
-    static final int SCORE_EVERY = 10, GRID = 192;
+    /** Every this many ticks the towns are looked at (a search runs on its own thread meanwhile). */
+    static final int SCORE_EVERY = 10;
     static final CityParams PARAMS = new CityParams();
-    private static final List<int[]>[] CANDIDATES = newLists();
-    private static final int[] NEXT = new int[ZONES];
-    private static final double[] BEST = new double[ZONES];
-    private static final int[][] BEST_AT = new int[ZONES][];
-    /**
-     * CITY-21 (user 11-04 "太小了 可能跑道就要300格 40宽", one capital per world): zone 0's town is the capital, radius
-     * {@link CityParams#CAPITAL_RADIUS}, with the airport; when no site in the zone has room for it, a town like the others.
-     */
-    static final int CAPITAL_ZONE = 0;
     /** CITY-21: the test command's way in for a capital lies this far past its rim (inside the snapshot; CampaignCityBuild knows it by that). */
     static final int CAPITAL_WAY_IN = CitySiting.CAPITAL_WAY_IN;
-    private static final boolean[] NO_CAPITAL = new boolean[ZONES];
+    /** CITY-31: players this near a town hear about it (sited, begun, planned, built). */
+    static final int TELL_NEAR = 2000;
+    /** CITY-31: after a search for a player's town found nothing, the next one waits this many ticks. */
+    static final int TOWN_RETRY = 600;
 
     private CampaignCities() {}
 
-    @SuppressWarnings("unchecked")
-    private static List<int[]>[] newLists() {
-        return new List[ZONES];
-    }
-
     static boolean enabled(CampaignSavedData d) {
         return d.initialized && d.config.get("cities") > 0;
+    }
+
+    /** CITY-31: how many towns a zone holds (config towns_per_zone, 1..PER_ZONE). */
+    static int perZone(CampaignSavedData d) {
+        return (int) Math.max(1, Math.min(CampaignCityData.PER_ZONE, d.config.get("towns_per_zone")));
     }
 
     @SubscribeEvent
@@ -58,13 +57,141 @@ public final class CampaignCities {
         CampaignSavedData d = CampaignSavedData.get(l);
         if (!enabled(d) || d.regions.size() != ZONES) return;
         CampaignCityData cd = CampaignCityData.get(l);
-        if (JOB != null) { searchStep(l, cd); return; }       // CITY-21: the test command's search; no automatic site meanwhile
+        if (JOB != null) { searchStep(l, cd); return; }       // CITY-21: the capital's search; no town sited meanwhile
+        if (TOWN_JOB != null) { townStep(l, d, cd); return; }  // CITY-31: a player's town being looked for
         if (l.getGameTime() % SCORE_EVERY != 0) return;
-        for (int zone = 0; zone < ZONES; zone++) {
-            if (cd.sited(zone) || HOLD[zone]) continue;                                // CITY-21: not where the command's capital failed for good
-            site(l, d, cd, zone);
-            break;    // one zone, one candidate per call
+        List<net.minecraft.server.level.ServerPlayer> players = new ArrayList<>();
+        for (net.minecraft.server.level.ServerPlayer pl : l.players()) if (!pl.isSpectator()) players.add(pl);
+        if (players.isEmpty()) return;
+        if (!CAPITAL_HELD && !capitalStands(l, cd)) { autoCapital(l, d, cd, players.get(0)); return; }
+        if (l.getGameTime() < TOWN_NEXT) return;
+        autoTown(l, d, cd, players);
+    }
+
+    // ------------------------------------------------------------------ CITY-31: towns where the players go
+
+    /**
+     * CITY-31: the world has its capital, or one is on its way: sited by a search (its own way in), begun or standing - or sited the old
+     * way (anywhere in zone 0) but near a player, begun or with a road fixed to it. A capital sited the old way far from every player
+     * and the roads is looked for again round the players (searchStep gives the old site up).
+     */
+    private static boolean capitalStands(ServerLevel l, CampaignCityData cd) {
+        for (int k = 0; k < CampaignCityData.SLOTS; k++) {
+            if (cd.radius[k] < CityParams.CAPITAL_SAVED) continue;
+            int st = cd.state[k];
+            if (st == CampaignCityData.BUILDING || st == CampaignCityData.BUILT) return true;
+            if (st != CampaignCityData.SITED) continue;
+            if (cd.own[k] || CampaignCityBuild.begun(k) || CampaignCityBuild.roadEnd(l, k, cd) != null) return true;
+            if (nearestPlayer(l, cd.x[k], cd.z[k]) <= CitySiting.TOWN_DROP) return true;
         }
+        return false;
+    }
+
+    private static double nearestPlayer(ServerLevel l, double x, double z) {
+        double best = Double.MAX_VALUE;
+        for (net.minecraft.server.level.ServerPlayer pl : l.players()) { var q = CampaignIntel.playerPos(pl); best = Math.min(best, Math.hypot(q.x - x, q.z - z)); }
+        return best;
+    }
+
+    /** CITY-31: the capital looked for by itself round a player (the test command's search; everyone told). */
+    private static void autoCapital(ServerLevel l, CampaignSavedData d, CampaignCityData cd, net.minecraft.server.level.ServerPlayer pl) {
+        var q = CampaignIntel.playerPos(pl);
+        CAPITAL_BY = null;
+        AUTO = true;
+        CAPITAL_TRIED = 0;
+        CAPITAL_ONLY = -1;
+        startSearch(l, d, cd, (int) Math.floor(q.x), (int) Math.floor(q.z), pl.getYRot());
+        RadarAddonMod.LOGGER.info("Campaign cities: the capital looked for by itself round {} at {},{}", pl.getGameProfile().getName(), (int) q.x, (int) q.z);
+        tell(l, -1, "战役城镇已开启：先给这个世界找首都的位置（后台算，一般一分钟内），找到后告诉大家；之后玩家走进控制区，附近会自动出现城镇");
+    }
+
+    /** CITY-31: the player whose town is being looked for, the places of the towns given to the search (by index), the next try. */
+    private static java.util.concurrent.CompletableFuture<int[]> TOWN_JOB;
+    private static java.util.UUID TOWN_FOR;
+    private static int[] TOWN_PLACES = new int[0];
+    private static long TOWN_NEXT;
+    private static int TOWN_TURN;
+    private static java.util.concurrent.ExecutorService townPool;
+
+    /** CITY-31: the town search's own thread (a search reads tens of thousands of generator heights; the plans are not held up). */
+    private static synchronized java.util.concurrent.ExecutorService townPool() {
+        if (townPool == null) townPool = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "radaraddon-town-search"); t.setDaemon(true); return t; });
+        return townPool;
+    }
+
+    /**
+     * CITY-31: the players in turn, one a look: a player farther than TOWN_REACH from every town (any state) gets a search for his town
+     * on its own thread: CitySiting.townFor over the zones (their polygons and no-go discs), the towns there are and the players.
+     */
+    private static void autoTown(ServerLevel l, CampaignSavedData d, CampaignCityData cd, List<net.minecraft.server.level.ServerPlayer> players) {
+        net.minecraft.server.level.ServerPlayer pl = players.get(Math.floorMod(TOWN_TURN++, players.size()));
+        var q = CampaignIntel.playerPos(pl);
+        int px = (int) Math.floor(q.x), pz = (int) Math.floor(q.z);
+        List<int[]> towns = new ArrayList<>();
+        List<Integer> places = new ArrayList<>();
+        for (int k = 0; k < CampaignCityData.SLOTS; k++) {
+            if (!cd.vertex(k)) continue;
+            boolean onlySited = cd.state[k] == CampaignCityData.SITED && !CampaignCityBuild.begun(k);
+            towns.add(new int[]{cd.x[k], cd.z[k], cd.radius[k], onlySited ? 1 : 2, 0, CampaignCityData.zoneOf(k)});
+            places.add(k);
+        }
+        if (!CitySiting.wantsTown(px, pz, towns)) return;
+        for (int i = 0; i < towns.size(); i++) if (towns.get(i)[3] == 1 && CampaignCityBuild.roadEnd(l, places.get(i), cd) != null) towns.get(i)[4] = 1;   // a road fixed to it: kept
+        double[][] zx = new double[ZONES][], zz = new double[ZONES][];
+        List<List<double[]>> avoid = new ArrayList<>();
+        for (int k = 0; k < ZONES; k++) { CampaignRegion r = d.regions.get(k); zx[k] = r.x.clone(); zz[k] = r.z.clone(); avoid.add(avoid(l, d, k)); }
+        List<int[]> at = new ArrayList<>();
+        for (net.minecraft.server.level.ServerPlayer o : players) { var oq = CampaignIntel.playerPos(o); at.add(new int[]{(int) oq.x, (int) oq.z}); }
+        int per = perZone(d);
+        CityTerrain t = genTerrain(l);
+        long world = l.getSeed();
+        TOWN_FOR = pl.getUUID();
+        TOWN_PLACES = places.stream().mapToInt(Integer::intValue).toArray();
+        TOWN_JOB = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            int[] s = CitySiting.townFor(t, PARAMS, px, pz, zx, zz, avoid, towns, at, per, PARAMS.radius);
+            if (s == null) return null;
+            int[] w = CampaignCityBuild.ownWayIn(t, s[0], s[1], s[3], Math.atan2(pz - s[1], px - s[0]));
+            long seed = world ^ (0xC17L * (s[2] + 1)) ^ (s[0] * 341873128712L + s[1] * 132897987541L);
+            return new int[]{s[0], s[1], s[2], s[3], s[4], w[0], w[1], w[2], (int) (seed >>> 32), (int) seed, px, pz};
+        }, townPool());
+    }
+
+    /** CITY-31: the player's town found: a place given up if it must be, the town sited there with its own way in, the players near told. */
+    private static void townStep(ServerLevel l, CampaignSavedData d, CampaignCityData cd) {
+        if (!TOWN_JOB.isDone()) return;
+        int[] s;
+        try { s = TOWN_JOB.get(); } catch (Exception ex) { RadarAddonMod.LOGGER.warn("Campaign cities: the town search failed", ex); s = null; }
+        TOWN_JOB = null;
+        if (s == null) { TOWN_NEXT = l.getGameTime() + TOWN_RETRY; RadarAddonMod.LOGGER.info("Campaign cities: no place for a town round the player (next try in {} s)", TOWN_RETRY / 20); return; }
+        int x = s[0], z = s[1], zone = s[2], r = s[3];
+        if (s[4] >= 0 && s[4] < TOWN_PLACES.length) {               // the zone was full: a town only sited far from everyone gives its place up
+            int k = TOWN_PLACES[s[4]];
+            if (cd.state[k] == CampaignCityData.SITED && !CampaignCityBuild.begun(k) && CampaignCityBuild.roadEnd(l, k, cd) == null && cd.radius[k] < CityParams.CAPITAL_SAVED) {
+                RadarAddonMod.LOGGER.info("Campaign cities: town {} at {},{} (only sited, far from every player) gives its place up for one at {},{}", k, cd.x[k], cd.z[k], x, z);
+                CampaignCityBuild.drop(l, k);
+                cd.unsite(k);
+            }
+        }
+        int slot = cd.freeSlot(zone, perZone(d));
+        if (slot < 0) { TOWN_NEXT = l.getGameTime() + TOWN_RETRY; return; }
+        CampaignCityBuild.drop(l, slot);
+        cd.resite(slot, x, z, r, ((long) s[8] << 32) | (s[9] & 0xFFFFFFFFL), s[5], s[7], s[6]);
+        cd.own[slot] = true;
+        cd.setDirty();
+        RadarAddonMod.LOGGER.info("Campaign cities: town {} (zone {}) sited at {},{} radius {}, its own way in at {},{}, for a player at {},{}", slot, zone, x, z, r, s[5], s[6], s[10], s[11]);
+        for (net.minecraft.server.level.ServerPlayer pl : l.players()) {
+            var q = CampaignIntel.playerPos(pl);
+            double dist = Math.hypot(x - q.x, z - q.z);
+            if (dist > TELL_NEAR && !pl.getUUID().equals(TOWN_FOR)) continue;
+            pl.sendSystemMessage(net.minecraft.network.chat.Component.literal("[城镇] " + compass(Math.atan2(z - q.z, x - q.x)) + " " + (int) dist + " 格（" + x + ", " + z
+                    + "）要建一座城镇，半径 " + r + "。人走到中心 " + (r + CampaignCityBuild.NEAR) + " 格内就开始建，不用等路；名字和样子规划好时告诉你"));
+        }
+    }
+
+    /** CITY-31: the compass word for an angle atan2(dz, dx) (Minecraft: +x east, +z south). */
+    static String compass(double a) {
+        String[] w = {"东", "东南", "南", "西南", "西", "西北", "北", "东北"};
+        return w[Math.floorMod((int) Math.round(a / (Math.PI / 4)), 8)];
     }
 
     /** CITY-3: preparation and construction every tick (blocks per tick from config city_blocks_tick, shared by the zones). */
@@ -89,12 +216,12 @@ public final class CampaignCities {
         if (e.getLevel() instanceof ServerLevel l && l.dimension() == Level.OVERWORLD) CampaignCityBuild.save(l);
     }
 
-    /** /campaign cities status | undo <zone> | capital [zone] (OP). */
+    /** /campaign cities status | undo <city> (CITY-31: its place, as status lists it) | capital [zone] (OP). */
     static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> node() {
         return net.minecraft.commands.Commands.literal("cities").requires(s -> s.hasPermission(2))
             .then(net.minecraft.commands.Commands.literal("status").executes(c -> { for (String line : CampaignCityBuild.status(c.getSource().getServer().overworld(), c.getSource().getPosition()).split("\n")) c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(line), false); return 1; }))
-            .then(net.minecraft.commands.Commands.literal("undo").then(net.minecraft.commands.Commands.argument("zone", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3))
-                .executes(c -> { String r = CampaignCityBuild.undo(c.getSource().getServer().overworld(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "zone")); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; })))
+            .then(net.minecraft.commands.Commands.literal("undo").then(net.minecraft.commands.Commands.argument("city", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, CampaignCityData.SLOTS - 1))
+                .executes(c -> { String r = CampaignCityBuild.undo(c.getSource().getServer().overworld(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "city")); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; })))
             .then(net.minecraft.commands.Commands.literal("capital")
                 .executes(c -> { String r = capital(c.getSource(), -1); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; })
                 .then(net.minecraft.commands.Commands.argument("zone", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3))
@@ -118,20 +245,19 @@ public final class CampaignCities {
         CampaignSavedData d = CampaignSavedData.get(l);
         if (!enabled(d) || d.regions.size() != ZONES) return "战役城镇未开启（先 /campaign config cities 1）";
         CampaignCityData cd = CampaignCityData.get(l);
-        for (int z = 0; z < ZONES; z++)
+        for (int z = 0; z < CampaignCityData.SLOTS; z++)
             if ((cd.state[z] == CampaignCityData.BUILDING || cd.state[z] == CampaignCityData.BUILT) && cd.radius[z] >= CityParams.CAPITAL_SAVED)
-                return "区 " + z + " 已有首都（" + CampaignCityData.STATES[cd.state[z]] + "），先 /campaign cities undo " + z + "，拆完再试";
+                return "城 " + z + " 已是首都（" + CampaignCityData.STATES[cd.state[z]] + "），先 /campaign cities undo " + z + "，拆完再试";
+        int per = perZone(d);
         if (only >= 0) {
-            if (CampaignCityBuild.undoing(only)) return "区 " + only + " 的城镇正在拆除，拆完再试";
-            int st = cd.state[only];
-            if (st == CampaignCityData.BUILDING || st == CampaignCityData.BUILT)
-                return "区 " + only + " 已有城镇（" + CampaignCityData.STATES[st] + "），先 /campaign cities undo " + only + "，拆完再试";
-        } else if (usable(cd).length == 0) return "四个区都有城镇在建或已建成，先 undo 一个区再试";
+            if (place(l, cd, only, per, false) < 0) return "区 " + only + " 的城位都有城镇在建或已建成，先 undo 一座再试";
+        } else if (usable(l, cd, per).length == 0) return "四个区的城位都有城镇在建或已建成，先 undo 一座再试";
         int x = (int) Math.floor(src.getPosition().x), z = (int) Math.floor(src.getPosition().z);
         CAPITAL_BY = src.getEntity() != null ? src.getEntity().getUUID() : null;
+        AUTO = false;
         CAPITAL_TRIED = 0;
         CAPITAL_ONLY = only;
-        java.util.Arrays.fill(HOLD, false);
+        CAPITAL_HELD = false;
         startSearch(l, d, cd, x, z, src.getRotation().y);
         RadarAddonMod.LOGGER.info("Campaign cities: capital looked for by command round {},{} (zone {})", x, z, only < 0 ? "any" : only);
         return "正在找放得下首都和机场的地方：先找你周围 " + CitySiting.CAPITAL_SEARCH + " 格，没有就找" + (only < 0 ? "四个区" : "区 " + only + " 全区")
@@ -166,13 +292,38 @@ public final class CampaignCities {
     private static int CAPITAL_TRIED, CAPITAL_ONLY = -1;
     private static int[] CAPITAL_FROM;
     private static float CAPITAL_YAW;
-    /** Zones whose automatic siting waits for the test command (until the server stops): where its capital failed for good. */
-    private static final boolean[] HOLD = new boolean[ZONES];
+    /** CITY-31: the capital's search runs by itself (no player asked: everyone is told). */
+    private static boolean AUTO;
+    /** CITY-31: the capital failed for good (CAPITAL_TRIES places): no automatic search again until the server stops (the command still runs). */
+    private static boolean CAPITAL_HELD;
 
-    /** Zones where a capital may go: no town standing, being built or being removed. */
-    private static int[] usable(CampaignCityData cd) {
-        return java.util.stream.IntStream.range(0, ZONES).filter(z -> cd.state[z] != CampaignCityData.BUILDING && cd.state[z] != CampaignCityData.BUILT
-                && !CampaignCityBuild.undoing(z)).toArray();
+    static boolean capitalHeld() {
+        return CAPITAL_HELD;
+    }
+
+    /** Zones where a capital may go: a place free there, or one a town only sited may give up (CITY-31). */
+    private static int[] usable(ServerLevel l, CampaignCityData cd, int per) {
+        return java.util.stream.IntStream.range(0, ZONES).filter(z -> place(l, cd, z, per, false) >= 0).toArray();
+    }
+
+    /**
+     * CITY-31: the place a capital takes in a zone: a free one, else that of a town only sited there (no work begun, no road fixed to
+     * it; not the capital) - given up at once when {@code take}. -1 when the zone has neither.
+     */
+    private static int place(ServerLevel l, CampaignCityData cd, int zone, int per, boolean take) {
+        int free = cd.freeSlot(zone, per);
+        if (free >= 0) return free;
+        for (int k = zone; k < CampaignCityData.SLOTS; k += ZONES)
+            if (cd.state[k] == CampaignCityData.SITED && !CampaignCityBuild.begun(k) && !CampaignCityBuild.undoing(k) && cd.radius[k] < CityParams.CAPITAL_SAVED
+                    && CampaignCityBuild.roadEnd(l, k, cd) == null) {
+                if (take) {
+                    RadarAddonMod.LOGGER.info("Campaign cities: town {} at {},{} (only sited) gives its place up to the capital", k, cd.x[k], cd.z[k]);
+                    CampaignCityBuild.drop(l, k);
+                    cd.unsite(k);
+                }
+                return k;
+            }
+        return -1;
     }
 
     private static void startSearch(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int x, int z, float yaw) {
@@ -204,7 +355,7 @@ public final class CampaignCities {
             System.arraycopy(rej, 0, f, failed.length, rej.length);
             failed = f;
         }
-        for (int k : usable(cd)) ok[k] = true;
+        for (int k : usable(l, cd, perZone(d))) ok[k] = true;
         int[] fails = failed, only = {CAPITAL_ONLY};
         double prefer = Math.toRadians(yaw) + Math.PI / 2;    // the facing as atan2(dz, dx): (-sin yaw, cos yaw)
         j.future = java.util.concurrent.CompletableFuture.supplyAsync(() -> CitySiting.capitalSite(t, p, x, z, prefer, zx, zz, ok, avoid, only[0], fails, j.progress), CampaignCityBuild.pool());
@@ -219,10 +370,6 @@ public final class CampaignCities {
         String[] what = {"", "看你周围的地面", "在你周围试机场位置", "看各区的地面", "在各区试机场位置",
                 "没有现成的地方，准备在你周围改地形", "准备在各区改地形", "在你周围算改地形的土方", "在各区算改地形的土方"};
         return "正在找首都选址：" + what[Math.max(1, Math.min(8, s.stage))] + " " + s.done.get() + "/" + s.total;
-    }
-
-    static boolean held(int zone) {
-        return HOLD[zone];
     }
 
     /** CITY-21: the test command's search done: the capital sited where it found room, or the player told there is none. */
@@ -243,26 +390,36 @@ public final class CampaignCities {
             return;
         }
         if (pick == null) {
-            tell(l, -1, "你周围和" + (CAPITAL_ONLY < 0 ? "四个区" : "区 " + CAPITAL_ONLY) + "里连改地形的地方都没有（城中心和进城的路至少要在干地上），把 latest.log 发给开发者");
+            if (AUTO) CAPITAL_HELD = true;                        // CITY-31: not looked for by itself again this run
+            tell(l, -1, (AUTO ? "首都：" : "你") + "周围和" + (CAPITAL_ONLY < 0 ? "四个区" : "区 " + CAPITAL_ONLY) + "里连改地形的地方都没有（城中心和进城的路至少要在干地上），把 latest.log 发给开发者");
             return;
         }
         int x = pick[0], z = pick[1], zone = pick[3], ex = x + pick[4], ez = z + pick[5];
-        if (cd.state[zone] == CampaignCityData.BUILDING || cd.state[zone] == CampaignCityData.BUILT || CampaignCityBuild.undoing(zone)) {
-            tell(l, zone, "选好的区 " + zone + " 这期间有了城镇，重新执行 /campaign cities capital");
+        int slot = place(l, cd, zone, perZone(CampaignSavedData.get(l)), true);   // CITY-31: a place in the zone (a town only sited may give its up)
+        if (slot < 0) {
+            tell(l, -1, "选好的区 " + zone + " 这期间城位都有城镇在建了" + (AUTO ? "，稍后再找" : "，重新执行 /campaign cities capital"));
             return;
         }
-        for (int k = 0; k < ZONES; k++)                      // one capital: another zone's that is only sited chooses a town's site again
-            if (k != zone && cd.state[k] == CampaignCityData.SITED && cd.radius[k] >= CityParams.CAPITAL_SAVED) {
-                RadarAddonMod.LOGGER.info("Campaign cities: zone {} capital site at {},{} given up for the command's in zone {}", k, cd.x[k], cd.z[k], zone);
+        for (int k = 0; k < CampaignCityData.SLOTS; k++)      // one capital: another that is only sited gives its place up
+            if (k != slot && cd.state[k] == CampaignCityData.SITED && cd.radius[k] >= CityParams.CAPITAL_SAVED) {
+                RadarAddonMod.LOGGER.info("Campaign cities: capital site {} at {},{} given up for the new one in zone {}", k, cd.x[k], cd.z[k], zone);
                 CampaignCityBuild.drop(l, k);
                 cd.unsite(k);
             }
         CityTerrain t = terrain(l);
-        cd.resite(zone, x, z, CityParams.CAPITAL_RADIUS, l.getSeed() ^ (0xC17L * (zone + 1)), ex, t.ground(ex, ez), ez);
-        for (int k = 0; k < ZONES; k++) { CANDIDATES[k] = null; NEXT[k] = 0; BEST[k] = 0; BEST_AT[k] = null; NO_CAPITAL[k] = false; }
-        CampaignCityBuild.forced(l, zone);
+        cd.resite(slot, x, z, CityParams.CAPITAL_RADIUS, l.getSeed() ^ (0xC17L * (slot + 1)), ex, t.ground(ex, ez), ez);
+        cd.own[slot] = true;                                  // CITY-31: its way in is its own (the roads come to it)
+        CampaignCityBuild.forced(l, slot);
         int dist = (int) Math.hypot(x - j.px, z - j.pz), y = t.ground(x, z) + 1;
-        RadarAddonMod.LOGGER.info("Campaign cities: zone {} capital sited by command at {},{} radius {} (fit {}), way in at {},{}, {} from the player", zone, x, z, CityParams.CAPITAL_RADIUS, pick[2] / 10.0, ex, ez, dist);
+        RadarAddonMod.LOGGER.info("Campaign cities: capital {} (zone {}) sited {} at {},{} radius {} (fit {}), way in at {},{}, {} from the player", slot, zone, AUTO ? "by itself" : "by command", x, z, CityParams.CAPITAL_RADIUS, pick[2] / 10.0, ex, ez, dist);
+        if (AUTO) {                                          // CITY-31: everyone told, each where it lies from him (no teleport: not an operator's test)
+            for (net.minecraft.server.level.ServerPlayer pl : l.players()) {
+                var q = CampaignIntel.playerPos(pl);
+                pl.sendSystemMessage(net.minecraft.network.chat.Component.literal("[首都] 首都选在 " + compass(Math.atan2(z - q.z, x - q.x)) + " " + (int) Math.hypot(x - q.x, z - q.z) + " 格（" + x + ", " + z + "）"
+                        + (pick[7] == 1 ? "，那里会改地形给机场平出一块场地" : "") + "，半径 " + CityParams.CAPITAL_RADIUS + "。人走到中心 " + (CityParams.CAPITAL_RADIUS + CampaignCityBuild.NEAR) + " 格内就开始建"));
+            }
+            return;
+        }
         String msg = "首都选在区 " + zone + " 的 " + x + "," + z + "（离你 " + dist + " 格" + (pick[6] == 1 ? "" : "，你周围放不下")
                 + (pick[7] == 1 ? "；附近没有现成的平地，会改地形给机场平出一块场地，土方约 " + (pick[8] >= 10000 ? pick[8] / 10000 + " 万" : pick[8] + " ") + "方块，四周修成能走的坡" : "，机场放得下") + "），半径 " + CityParams.CAPITAL_RADIUS
                 + "。人到中心 " + (CityParams.CAPITAL_RADIUS + CampaignCityBuild.NEAR) + " 格内就开始准备，/campaign cities status 看进度 ";
@@ -285,64 +442,28 @@ public final class CampaignCities {
             tell(l, zone, "首都在 " + x + "," + z + " 没建成：" + why + "。换个地方再试（第 " + (tried + 1) + "/" + CAPITAL_TRIES + " 次）");
             startSearch(l, CampaignSavedData.get(l), CampaignCityData.get(l), from[0], from[1], CAPITAL_YAW);
         } else {
-            HOLD[zone] = true;
-            tell(l, zone, "首都在 " + x + "," + z + " 没建成：" + why + "。已经试了 " + tried + " 处都不行，区 " + zone + " 暂不自动选址；把规划日志发给开发者");
+            CAPITAL_HELD = true;
+            tell(l, zone, "首都在 " + x + "," + z + " 没建成：" + why + "。已经试了 " + tried + " 处都不行，本次开服不再自动找首都；把规划日志发给开发者");
         }
     }
 
-    /** CITY-21: tells the player who ran the test command (if online), and the log. */
-    static void tell(ServerLevel l, int zone, String msg) {
-        RadarAddonMod.LOGGER.info("Campaign cities: zone {}: {}", zone, msg);
+    /**
+     * CITY-21: tells the player who ran the test command (if online), and the log. CITY-31: also the players within TELL_NEAR of the
+     * town ({@code slot} a city's place), or everyone for the capital's search running by itself ({@code slot} -1).
+     */
+    static void tell(ServerLevel l, int slot, String msg) {
+        RadarAddonMod.LOGGER.info("Campaign cities: city {}: {}", slot, msg);
+        CampaignCityData cd = CampaignCityData.get(l);
+        boolean capital = slot < 0 || cd.radius[slot] >= CityParams.CAPITAL_SAVED;
+        net.minecraft.network.chat.Component line = net.minecraft.network.chat.Component.literal((capital ? "[首都] " : "[城镇] ") + msg);
         java.util.UUID by = CAPITAL_BY;
         net.minecraft.server.level.ServerPlayer p = by == null ? null : l.getServer().getPlayerList().getPlayer(by);
-        if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("[首都] " + msg));
-    }
-
-    private static void site(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int zone) {
-        long seed = l.getSeed() ^ (0xC17L * (zone + 1));
-        boolean capital = zone == CAPITAL_ZONE && !NO_CAPITAL[zone] && !capitalElsewhere(cd, zone);
-        int radius = capital ? CityParams.CAPITAL_RADIUS : PARAMS.radius;
-        if (CANDIDATES[zone] == null) {
-            CampaignRegion r = d.regions.get(zone);
-            int room = capital ? CityParams.CAPITAL_RADIUS : (int) Math.ceil(PARAMS.radius * CitySiting.MAX_GROWTH);   // CITY-8: room for a larger town
-            CANDIDATES[zone] = CitySiting.candidates(r.x, r.z, avoid(l, d, zone), room, GRID, seed, false);
-            NEXT[zone] = 0;
-            BEST[zone] = Double.MAX_VALUE;
-            BEST_AT[zone] = null;
+        if (p != null) p.sendSystemMessage(line);
+        for (net.minecraft.server.level.ServerPlayer pl : l.players()) {
+            if (pl == p) continue;
+            var q = CampaignIntel.playerPos(pl);
+            if (slot < 0 ? AUTO : cd.sited(slot) && Math.hypot(q.x - cd.x[slot], q.z - cd.z[slot]) <= TELL_NEAR) pl.sendSystemMessage(line);
         }
-        List<int[]> c = CANDIDATES[zone];
-        if (NEXT[zone] < c.size()) {
-            int[] q = c.get(NEXT[zone]++);
-            double s = CitySiting.score(terrain(l), q[0], q[1], radius);
-            if (!Double.isNaN(s) && s < BEST[zone] && CampaignTerrain.protectedArea(l, q[0], q[1]) == false) { BEST[zone] = s; BEST_AT[zone] = q; }
-            return;
-        }
-        if (BEST_AT[zone] == null) {
-            if (capital) {
-                RadarAddonMod.LOGGER.info("Campaign cities: zone {} has no room for the capital among {} candidates; a town like the others", zone, c.size());
-                NO_CAPITAL[zone] = true;
-                CANDIDATES[zone] = null;
-                return;
-            }
-            if (NEXT[zone] == c.size()) { RadarAddonMod.LOGGER.info("Campaign cities: zone {} has no usable city site among {} candidates", zone, c.size()); NEXT[zone]++; }
-            return;
-        }
-        cd.x[zone] = BEST_AT[zone][0];
-        cd.z[zone] = BEST_AT[zone][1];
-        cd.radius[zone] = capital ? CityParams.CAPITAL_RADIUS : CitySiting.radius(terrain(l), cd.x[zone], cd.z[zone], PARAMS.radius);   // CITY-8: larger on water and hills
-        cd.seed[zone] = seed;
-        cd.state[zone] = CampaignCityData.SITED;
-        cd.setDirty();
-        CANDIDATES[zone] = null;
-        RadarAddonMod.LOGGER.info("Campaign cities: zone {} {} sited at {},{} radius {} (score {}, {} candidates)", zone, capital ? "capital" : "city", cd.x[zone], cd.z[zone], cd.radius[zone], String.format("%.1f", BEST[zone]), c.size());
-    }
-
-    /** CITY-21 §10: another zone has the capital (the test command put it there): sited, being built or standing. */
-    private static boolean capitalElsewhere(CampaignCityData cd, int zone) {
-        for (int k = 0; k < ZONES; k++)
-            if (k != zone && cd.radius[k] >= CityParams.CAPITAL_SAVED && (cd.state[k] == CampaignCityData.SITED || cd.state[k] == CampaignCityData.BUILDING
-                    || cd.state[k] == CampaignCityData.BUILT)) return true;
-        return false;
     }
 
     /** No-go discs for a city: campaign nodes with their spacing, the zone's exclusions and ruins. */
@@ -411,9 +532,10 @@ public final class CampaignCities {
 
     @SubscribeEvent
     public static void stopped(ServerStoppedEvent e) {
-        for (int z = 0; z < ZONES; z++) { CANDIDATES[z] = null; NEXT[z] = 0; BEST[z] = 0; BEST_AT[z] = null; NO_CAPITAL[z] = false; HOLD[z] = false; }
         if (JOB != null) JOB.progress.cancel = true;
-        JOB = null; CAPITAL_BY = null; CAPITAL_FROM = null; CAPITAL_ONLY = -1;
+        JOB = null; CAPITAL_BY = null; CAPITAL_FROM = null; CAPITAL_ONLY = -1; AUTO = false; CAPITAL_HELD = false;
+        if (TOWN_JOB != null) TOWN_JOB.cancel(true);
+        TOWN_JOB = null; TOWN_FOR = null; TOWN_PLACES = new int[0]; TOWN_NEXT = 0; TOWN_TURN = 0;
         CampaignCityBuild.clear();
     }
 }

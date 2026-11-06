@@ -40,7 +40,7 @@ public class CityRerunCheck {
  static final Map<String,BlockState> STATES=new HashMap<>();
  static BlockState state(String id){return STATES.computeIfAbsent(id,k->k.equals(CityPlan.AIR)?Blocks.AIR.defaultBlockState():new Block(k).defaultBlockState());}
  static BlockState initial(BlockPos p){return p.getY()<65?Blocks.DIRT.defaultBlockState():Blocks.AIR.defaultBlockState();}
- static void buildAll(CampaignCityWork w,ServerLevel l,CampaignRoadJournal j,CampaignRoadGround g,CityPlan plan){boolean[] done={false};for(long c:w.byChunk.keySet()){do{w.write(l,j,g,c,500,i->state(plan.palette.get(i)),done);}while(!done[0]);}}
+ static void buildAll(CampaignCityWork w,ServerLevel l,CampaignRoadJournal j,CampaignRoadGround g,CityPlan plan){boolean[] done={false};for(long c:w.byChunk.keySet()){do{w.write(l,j,g,c,500,i->state(plan.palette.get(i)),done,new java.util.HashSet<>());}while(!done[0]);}}
  public static void main(String[] a) throws Exception {
   CityParams p=new CityParams();p.radius=36;p.branchSteps=8;
   CityTerrain flat=new CityTerrain(){public int ground(int x,int z){return 64;}public int water(int x,int z){return Integer.MIN_VALUE;}public int seaLevel(){return 63;}};
@@ -56,12 +56,12 @@ public class CityRerunCheck {
   long chunk=net.minecraft.world.level.ChunkPos.asLong(at[0]>>4,at[2]>>4);
   // 1. same session: the chunk is written with a small budget; once the block is down the player mines it; the chunk goes on
   CampaignCityWork w=new CampaignCityWork();w.unpack(plan);boolean[] done={false};
-  int guard=0;while(l.getBlockState(mined)!=want&&guard++<100000)w.write(l,j,ground,chunk,8,i->state(plan.palette.get(i)),done);
+  int guard=0;while(l.getBlockState(mined)!=want&&guard++<100000)w.write(l,j,ground,chunk,8,i->state(plan.palette.get(i)),done,new java.util.HashSet<>());
   check(l.getBlockState(mined)==want&&j.placed.containsKey(mined.asLong()),"the block was placed and journaled");
   l.world.put(mined,Blocks.AIR.defaultBlockState());   // mined: air (a player's pickaxe leaves no block entity, nothing owned)
-  int before=l.writes;while(!done[0])w.write(l,j,ground,chunk,8,i->state(plan.palette.get(i)),done);
+  int before=l.writes;while(!done[0])w.write(l,j,ground,chunk,8,i->state(plan.palette.get(i)),done,new java.util.HashSet<>());
   check(l.getBlockState(mined).isAir(),"same session: the chunk's cursor has passed the mined block, it is not placed again");
-  for(long c:w.byChunk.keySet())if(c!=chunk){do{w.write(l,j,ground,c,500,i->state(plan.palette.get(i)),done);}while(!done[0]);}
+  for(long c:w.byChunk.keySet())if(c!=chunk){do{w.write(l,j,ground,c,500,i->state(plan.palette.get(i)),done,new java.util.HashSet<>());}while(!done[0]);}
   // 2. undo after mining: the mined cell is left as it is
   CampaignRoadJournal j2=new CampaignRoadJournal(100);
   java.nio.file.Path dir=java.nio.file.Files.createTempDirectory("city-journal");net.minecraft.server.MinecraftServer.root=dir;j.dirty=true;j.save(l.getServer());j2.load(l);
@@ -70,7 +70,7 @@ public class CityRerunCheck {
   check(copy.getBlockState(mined).isAir()&&!j2.placed.containsKey(mined.asLong()),"undo leaves the mined cell as it is (air), restores nothing there");
   // 3. restart with the chunk not yet in doneChunks (crash or the save unit not written yet): cursors lost, the chunk re-run
   CampaignCityWork again=new CampaignCityWork();again.unpack(plan);
-  int writes=l.writes;do{again.write(l,j,ground,chunk,500,i->state(plan.palette.get(i)),done);}while(!done[0]);
+  int writes=l.writes;do{again.write(l,j,ground,chunk,500,i->state(plan.palette.get(i)),done,new java.util.HashSet<>());}while(!done[0]);
   int rewrote=l.writes-writes;
   System.out.println("restart re-run of the chunk: "+rewrote+" block(s) written; mined cell now "+(l.getBlockState(mined).isAir()?"air":l.getBlockState(mined).getBlock().id));
   check(rewrote==0&&l.getBlockState(mined).isAir(),"HOLE: a restart re-run places the mined block again ("+rewrote+" written)");
@@ -90,16 +90,17 @@ def run(mutant=None):
         for name, body in STUB.items():
             p = tmp / Path(name.replace('.', '/') + '.java'); p.parent.mkdir(parents=True, exist_ok=True); p.write_text('package ' + name.rsplit('.', 1)[0] + ';' + body); files.append(p)
         base = ROOT / 'src/main/java/com/yourname/radaraddon/campaign'
-        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignCityWork'):
+        for n in ('CampaignRoadGround', 'CampaignNatural', 'CampaignRoadJournal', 'CampaignCityWork', 'CampaignCityFelling', 'CampaignCityFellLevel', 'CampaignCityFellWorld'):
             src = (base / (n + '.java')).read_text()
             if mutant == 'once' and n == 'CampaignCityWork':   # M2 taken out: the restart re-run must fail again
                 line = 'if (journal.placed.containsKey(pos.asLong())) continue;'
                 assert line in src; src = src.replace(line, '')
             p = tmp / (n + '.java'); p.write_text(src); files.append(p)
         p = tmp / 'CityRerunCheck.java'; p.write_text(HARNESS); files.append(p)
-        files += sorted((base / 'road').glob('*.java')) + sorted((base / 'city').glob('*.java'))
+        files += sorted((base / 'road').glob('*.java')) + sorted((base / 'city').glob('*.java')) + sorted((base / 'rail').glob('*.java'))
         subprocess.run(['javac', '-nowarn', '-encoding', 'UTF-8', '-cp', cp, '-d', str(tmp / 'classes'), *map(str, files)], check=True)
-        return subprocess.run(['java', '-cp', str(tmp / 'classes') + os.pathsep + cp, PACKAGE + '.CityRerunCheck'], capture_output=True, text=True)
+        res = str(ROOT / 'src/main/resources')                   # CITY-6 on: the house templates the planner reads
+        return subprocess.run(['java', '-cp', str(tmp / 'classes') + os.pathsep + res + os.pathsep + cp, PACKAGE + '.CityRerunCheck'], capture_output=True, text=True)
 
 
 def main():

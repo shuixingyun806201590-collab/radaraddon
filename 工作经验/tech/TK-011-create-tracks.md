@@ -3,7 +3,7 @@
 - 状态：已读源码，离线已用；游戏内未验｜首次：2026-11-03｜耗时：1 轮
 - 关键词：`create:track` `railways:track_spruce` `TrackShape` `turn=true` `BezierConnection` `TrackBlockEntity` `TrackPropagator` `track_station` `TargetTrack` `TargetDirection` `railways:buffer` 曲线 坡道 车站绑定
 - 牵涉模块：`campaign/rail`、`city/CityStation`、`CampaignRailBlocks`、`tools/ai/mc-render`
-- 相关：卡 [RAIL-1](../../docs/ai/tasks/2026-11-03-rail1-station-seams.md)
+- 相关：卡 [RAIL-1](../../docs/ai/tasks/2026-11-03-rail1-station-seams.md)、[CITY-28 港口货运支线](../../docs/ai/tasks/2026-11-05-city28-port-rail.md)
 - 依据：反编译整合包同版本的 jar（Create 0.5.1.j、Steam 'n' Rails 1.6.3）。全部是读代码得出的，没进游戏验证。
 
 ## 方块状态（`TrackBlock`、`TrackShape`）
@@ -28,6 +28,16 @@
   - 坡道两端必须是平的，同在一条线上，水平距离 ≥ `max(h<4 ? 4h : 3h, 6)`；
   - 斜向的坡只能用曲线做。
 - 弯道的手柄长度：转角 a 时为 `r·4/3·tan(a/4)`。直线坡道是两端距离的 1/3（`determineHandles`）。
+- S 弯（CITY-28，`TrackPlacement` 平行两端那一支）：
+  - 两端轴向平行、横向错开 u；必须是平的（带坡是 `ascending_s_curve`）；
+  - 两端曲线起点沿行进方向的距离 t ≥ 2u（u ≤ 1 时 ≥ 3），否则 `too_sharp`；
+  - 手柄同直线坡道，两端距离的 1/3。
+
+## 不加编译依赖写曲线（CITY-28，`CampaignRailBlocks.curve`）
+- 曲线存在两端 `TrackBlockEntity` 的 `Connections` 列表里，每条：`Girder`、`Primary`、`Positions`（[本块 0,0,0；对端 − 本块]）、`Starts`（两端起点减本块）、`Axes`、`Normals`（各两个 `{V:[x,y,z]}`）、`Material`（可选 `Smoothing`）。键是对端位置。
+- 一端写 primary，另一端写交换过的 secondary。存档 NBT 里有 `Connections` 才是 Create 的轨道方块实体。
+- `validateConnections`（玩家放置、`accept` 时）会删掉对端不是轨道方块实体的连接：两端都放好了再写。
+- `load` 只读进来，不进路网：写完两端各 `scheduleTick` 一次，`TrackBlock.tick` 调 `TrackPropagator.onRailAdded`。`fake_track` 由方块实体的 `lazyTick`（100 tick）补。
 
 ## 让火车能用
 - 任何 flags 的 `setBlock` 都会走 `onPlace`，它排一个 tick，再由那个 tick 调 `TrackPropagator.onRailAdded`。
@@ -64,3 +74,4 @@
 ## 回归保护
 - `python tools/ai/rail_checks.py`：连通、45° 弯道、坡道合规、坡度 1/8、净空、托底、贴公路。
 - `python tools/ai/city_checks.py`（`CityStationChecks`）：车站轨道完整、车挡、站台、出口在城边。
+- `python tools/ai/city_checks.py`（`CityFreightChecks`）：港口支线从岔口走到车挡、每条曲线合 Create 规则、净空、绑定。

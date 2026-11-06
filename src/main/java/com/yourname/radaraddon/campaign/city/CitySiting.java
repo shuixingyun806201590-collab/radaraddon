@@ -102,6 +102,136 @@ public final class CitySiting {
         return best;
     }
 
+    // ------------------------------------------------------------------ CITY-31: towns where the players go
+
+    /**
+     * CITY-31 (user 11-05 "开始做自动刷出了"): a player farther than TOWN_REACH from every town (any state) gets one, TOWN_NEAR to
+     * TOWN_FAR from him, the candidates TOWN_STEP apart on a golden-angle spiral over that ring (about 490; a generator height costs
+     * about a millisecond in the game).
+     */
+    public static final int TOWN_REACH = 1400, TOWN_NEAR = 500, TOWN_FAR = 1300, TOWN_STEP = 96;
+    /** CITY-31: clear ground between two towns' rims. */
+    public static final int TOWN_GAP = 600;
+    /** CITY-31: a block of spread for every this many blocks from the player (the nearer of two equal sites wins). */
+    public static final double TOWN_DIST = 200;
+    /** CITY-31: a town only sited (no work begun, no road fixed to it) gives its place up to a new one when every player is this far. */
+    public static final int TOWN_DROP = 3000;
+    /** CITY-31: the best sites by their score, of which the first with a dry way in wins. */
+    static final int TOWN_SHORTLIST = 8;
+
+    /**
+     * CITY-31: the places a town may go round a player {x, z, zone}: on the spiral over the ring, the centre inside a zone's polygon
+     * ({@code zx[k] == null}: no such zone) at least the largest town's radius from its border, clear of that zone's no-go discs
+     * {x, z, r} by the largest radius too, and of every town {x, z, r} by the two radii and TOWN_GAP.
+     */
+    public static List<int[]> townCandidates(int px, int pz, double[][] zx, double[][] zz, List<List<double[]>> avoid, List<int[]> towns, int base) {
+        int big = (int) Math.floor(base * MAX_GROWTH);
+        double in2 = (double) TOWN_NEAR * TOWN_NEAR, out2 = (double) TOWN_FAR * TOWN_FAR;
+        int n = (int) Math.ceil(Math.PI * (out2 - in2) / ((double) TOWN_STEP * TOWN_STEP));
+        double golden = Math.PI * (3 - Math.sqrt(5));
+        List<int[]> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            double r = Math.sqrt(in2 + (i + 0.5) / n * (out2 - in2)), a = i * golden;
+            int x = (int) Math.round(px + r * Math.cos(a)), z = (int) Math.round(pz + r * Math.sin(a)), zone = -1;
+            for (int k = 0; k < zx.length && zone < 0; k++) if (zx[k] != null && inside(zx[k], zz[k], x, z) && border(zx[k], zz[k], x, z) >= big) zone = k;
+            if (zone < 0) continue;
+            boolean clear = true;
+            for (double[] q : avoid.get(zone)) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + big) { clear = false; break; }
+            for (int j = 0; clear && j < towns.size(); j++) { int[] t = towns.get(j); if (Math.hypot(t[0] - x, t[1] - z) < t[2] + big + TOWN_GAP) clear = false; }
+            if (clear) out.add(new int[]{x, z, zone});
+        }
+        return out;
+    }
+
+    /**
+     * CITY-31: where a town goes for a player at (px, pz): every candidate scored as a zone's town ({@link #score}) and a block for every
+     * TOWN_DIST from the player; of the TOWN_SHORTLIST best the first with a dry way in ({@link #gentlestWay}) wins. {x, z, zone,
+     * radius} or null. Generator heights only: the game runs it on the planner's thread.
+     */
+    public static int[] townSite(CityTerrain t, CityParams p, int px, int pz, double[][] zx, double[][] zz, List<List<double[]>> avoid, List<int[]> towns, int base) {
+        List<double[]> best = new ArrayList<>();                  // {score, x, z, zone}, best first
+        boolean anywhere = p.mut(CityParams.MUT_TOWN_ANYWHERE);
+        for (int[] c : anywhere ? zoneWide(px, pz, zx, zz, avoid, towns, base) : townCandidates(px, pz, zx, zz, avoid, towns, base)) {
+            double s = score(t, c[0], c[1], base);
+            if (Double.isNaN(s)) continue;
+            if (!anywhere) s += Math.hypot(c[0] - px, c[1] - pz) / TOWN_DIST;
+            int at = best.size();
+            while (at > 0 && best.get(at - 1)[0] > s) at--;
+            if (at < TOWN_SHORTLIST) { best.add(at, new double[]{s, c[0], c[1], c[2]}); if (best.size() > TOWN_SHORTLIST) best.remove(TOWN_SHORTLIST); }
+        }
+        for (double[] b : best) {
+            int x = (int) b[1], z = (int) b[2], r = radius(t, x, z, base);
+            if (gentlestWay(t, x, z, r) < Double.POSITIVE_INFINITY) return new int[]{x, z, (int) b[3], r};
+        }
+        return null;
+    }
+
+    /** The mutation's sites: the player's zone (else the nearest) as the zone-wide siting saw it, how far from him no matter. */
+    private static List<int[]> zoneWide(int px, int pz, double[][] zx, double[][] zz, List<List<double[]>> avoid, List<int[]> towns, int base) {
+        int zone = -1;
+        double near = Double.POSITIVE_INFINITY;
+        for (int k = 0; k < zx.length; k++) {
+            if (zx[k] == null) continue;
+            double d = inside(zx[k], zz[k], px, pz) ? -1 : border(zx[k], zz[k], px, pz);
+            if (d < near) { near = d; zone = k; }
+        }
+        List<int[]> out = new ArrayList<>();
+        if (zone < 0) return out;
+        int big = (int) Math.floor(base * MAX_GROWTH);
+        for (int[] c : candidates(zx[zone], zz[zone], avoid.get(zone), big, 192, 0x7041L, false)) {
+            boolean clear = true;
+            for (int[] t : towns) if (Math.hypot(t[0] - c[0], t[1] - c[1]) < t[2] + big + TOWN_GAP) { clear = false; break; }
+            if (clear) out.add(new int[]{c[0], c[1], zone});
+        }
+        return out;
+    }
+
+    /**
+     * CITY-31: the town a player at (px, pz) is owed, the zones' quota kept: towns {x, z, r, state (1 sited, 2 begun or standing),
+     * road (1 fixed to it), zone}; a zone with {@code perZone} towns takes a new one only in the place of one that gives it up
+     * ({@link #giveUp}, the players {x, z}), else it is left out. {x, z, zone, radius, index of the town given up or -1}, or null.
+     */
+    public static int[] townFor(CityTerrain t, CityParams p, int px, int pz, double[][] zx, double[][] zz, List<List<double[]>> avoid, List<int[]> towns,
+                                List<int[]> players, int perZone, int base) {
+        double[][] ox = zx.clone(), oz = zz.clone();
+        int[] drop = new int[zx.length];
+        for (int k = 0; k < zx.length; k++) {
+            List<int[]> mine = new ArrayList<>();
+            List<Integer> at = new ArrayList<>();
+            for (int i = 0; i < towns.size(); i++) if (towns.get(i)[5] == k) { mine.add(towns.get(i)); at.add(i); }
+            drop[k] = -1;
+            if (mine.size() < perZone) continue;
+            int g = giveUp(mine, players);
+            if (g < 0) { ox[k] = null; oz[k] = null; } else drop[k] = at.get(g);
+        }
+        int[] site = townSite(t, p, px, pz, ox, oz, avoid, towns, base);
+        return site == null ? null : new int[]{site[0], site[1], site[2], site[3], drop[site[2]]};
+    }
+
+    /** CITY-31: whether a player at (px, pz) is owed a town: none (any state) within TOWN_REACH of him. Towns {x, z, ...}. */
+    public static boolean wantsTown(int px, int pz, List<int[]> towns) {
+        for (int[] t : towns) if (Math.hypot(t[0] - px, t[1] - pz) <= TOWN_REACH) return false;
+        return true;
+    }
+
+    /**
+     * CITY-31: of a full zone's towns {x, z, r, state (1 sited, else begun or standing), road (1: a road fixed to it)}, the one that
+     * gives its place up to a new town: only sited, no road fixed to it, not the capital, every player {x, z} farther than TOWN_DROP;
+     * of those the farthest from the players. Its index, or -1.
+     */
+    public static int giveUp(List<int[]> towns, List<int[]> players) {
+        int pick = -1;
+        double far = TOWN_DROP;
+        for (int i = 0; i < towns.size(); i++) {
+            int[] t = towns.get(i);
+            if (t[3] != 1 || t[4] != 0 || t[2] >= CityParams.CAPITAL_SAVED) continue;
+            double near = Double.POSITIVE_INFINITY;
+            for (int[] p : players) near = Math.min(near, Math.hypot(t[0] - p[0], t[1] - p[1]));
+            if (near > far) { far = near; pick = i; }
+        }
+        return pick;
+    }
+
     /** CITY-21: the test command's search: how far round the player, its grid, how far from a place that failed. */
     public static final int CAPITAL_SEARCH = 240, CAPITAL_STEP = 40, CAPITAL_AVOID = 96;
     /** CITY-21: every how many cells of the airport's ground the search looks at (the plan looks at every one). */
@@ -150,22 +280,49 @@ public final class CitySiting {
      * way from there to the centre crosses water or climbs much more than the gentlest of the eight compass ways, then that one.
      */
     public static double capitalEntry(CityTerrain t, int x, int z, double prefer) {
-        double want = ray(t, x, z, prefer), best = Double.POSITIVE_INFINITY, pick = prefer;
-        for (int k = 0; k < 8; k++) {
-            double a = k * Math.PI / 4, c = ray(t, x, z, a);
-            if (c < best) { best = c; pick = a; }
-        }
-        return want <= best + 8 ? prefer : pick;
+        return entry(t, x, z, CityParams.CAPITAL_RADIUS + CAPITAL_WAY_IN, prefer);
     }
 
     /**
-     * The climb along a way in from the rim to the centre, every 4 blocks; infinite when water lies on it or within 6 either side (the
-     * main street winds a little: a pond beside the line stops it too).
+     * CITY-31: a town's own way in (no road to it yet), as the capital's: towards {@code prefer} (the nearest player) unless that way
+     * crosses water or climbs more than ENTRY_SLACK over the gentlest of the eight compass ways, then that one.
      */
-    private static double ray(CityTerrain t, int x, int z, double a) {
+    public static double townEntry(CityTerrain t, int x, int z, int radius, double prefer) {
+        return entry(t, x, z, radius + TOWN_WAY_IN, prefer);
+    }
+
+    private static double entry(CityTerrain t, int x, int z, int out, double prefer) {
+        double want = ray(t, x, z, prefer, out), best = Double.POSITIVE_INFINITY, pick = prefer;
+        for (int k = 0; k < 8; k++) {
+            double a = k * Math.PI / 4, c = ray(t, x, z, a, out);
+            if (c < best) { best = c; pick = a; }
+        }
+        return want <= best + ENTRY_SLACK ? prefer : pick;
+    }
+
+    /** CITY-21 §10, CITY-31: how much more a way in towards the player may climb than the gentlest compass way. */
+    public static final double ENTRY_SLACK = 8;
+
+    /** CITY-31: the climb of the gentlest dry way in of the eight compass ways (infinite when every one crosses water). */
+    public static double gentlestWay(CityTerrain t, int x, int z, int radius) {
+        double best = Double.POSITIVE_INFINITY;
+        for (int k = 0; k < 8; k++) best = Math.min(best, ray(t, x, z, k * Math.PI / 4, radius + TOWN_WAY_IN));
+        return best;
+    }
+
+    /** CITY-31: the climb along the way in at angle a (infinite over water), for the checks. */
+    public static double wayClimb(CityTerrain t, int x, int z, double a, int radius) {
+        return ray(t, x, z, a, radius + TOWN_WAY_IN);
+    }
+
+    /**
+     * The climb along a way in from {@code out} (its way in past the rim) to the centre, every 4 blocks; infinite when water lies on it
+     * or within 6 either side (the main street winds a little: a pond beside the line stops it too).
+     */
+    private static double ray(CityTerrain t, int x, int z, double a, int out) {
         int prev = t.ground(x, z);
         double cost = 0, ca = Math.cos(a), sa = Math.sin(a);
-        for (int d = 4; d <= CityParams.CAPITAL_RADIUS + CAPITAL_WAY_IN; d += 4) {
+        for (int d = 4; d <= out; d += 4) {
             for (int side = -6; side <= 6; side += 3) {
                 int sx = (int) Math.round(x + ca * d - sa * side), sz = (int) Math.round(z + sa * d + ca * side);
                 if (t.wet(sx, sz)) return Double.POSITIVE_INFINITY;
@@ -180,6 +337,18 @@ public final class CitySiting {
     /** The way in's offset from the centre {dx, dz} for an entry angle: CAPITAL_WAY_IN past the rim. */
     public static int[] wayIn(double entry) {
         int out = CityParams.CAPITAL_RADIUS + CAPITAL_WAY_IN;
+        return new int[]{(int) Math.round(Math.cos(entry) * out), (int) Math.round(Math.sin(entry) * out)};
+    }
+
+    /**
+     * CITY-31: a town's own way in lies this far past its rim (the town's main street reaches ENTRY_SLACK 14 past it): the roads come
+     * to it from outside the town's disc (radius + 4), and the road router's 32-block cell holding it must not lie wholly inside that.
+     */
+    public static final int TOWN_WAY_IN = 12;
+
+    /** CITY-31: a town's own way in {dx, dz} from its centre: TOWN_WAY_IN past its rim. */
+    public static int[] townWayIn(double entry, int radius) {
+        int out = radius + TOWN_WAY_IN;
         return new int[]{(int) Math.round(Math.cos(entry) * out), (int) Math.round(Math.sin(entry) * out)};
     }
 
@@ -281,7 +450,7 @@ public final class CitySiting {
                 double fit = looseFit(t, q[0], q[1]);
                 if (Double.isNaN(fit)) return null;
                 double entry = capitalEntry(t, q[0], q[1], prefer);
-                if (ray(t, q[0], q[1], entry) == Double.POSITIVE_INFINITY) return null;   // the main street would start in the water
+                if (ray(t, q[0], q[1], entry, CityParams.CAPITAL_RADIUS + CAPITAL_WAY_IN) == Double.POSITIVE_INFINITY) return null;   // the main street would start in the water
                 return new double[]{q[0], q[1], fit, fit + Math.hypot(q[0] - px, q[1] - pz) / 128, q[2], entry};
             });
         List<double[]> ok = new ArrayList<>();
