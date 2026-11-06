@@ -240,13 +240,31 @@ final class CampaignCityBuild {
         w.phase = 3;
     }
 
-    /** RAIL-2: a town's plan while it is in memory (being built, or re-planned after a restart), else null. */
     /** PL-016 S4a: the town's journal if it is in memory already (else null: read from its file off the server thread). */
     static CampaignRoadJournal journalIfLoaded(int slot) {
         CampaignRoadJournal j = JOURNALS[slot];
         return j != null && j.loaded ? j : null;
     }
 
+    /**
+     * PL-016 S3 (asked by the siege session): a built town planned again from its saved snapshot, on the planner pool; null without a
+     * snapshot or when it was built by another planner version (the plan would not be the town that stands). Not kept here: the
+     * caller holds it as long as it needs it (a capital's plan is large).
+     */
+    static CompletableFuture<CityPlan> replan(CampaignCityData cd, int slot) {
+        CityHeights h = cd.heights[slot];
+        if (h == null || cd.planner[slot] != CityPlanner.VERSION) return null;
+        int x = cd.x[slot], z = cd.z[slot], ex = cd.ex[slot], ez = cd.ez[slot], ey = cd.ey[slot];
+        long seed = cd.seed[slot];
+        CityParams params = params(cd, slot);
+        return CompletableFuture.supplyAsync(() -> CityPlanner.plan(h, params, x, z, ex, ez, ey, seed), pool());
+    }
+
+    /**
+     * RAIL-2: a town's plan while it is in memory, else null: a building town's from the first tick after a restart once re-planned
+     * from its snapshot (seconds; never when it was begun by another planner version: paused), a built town's only in the session it
+     * was finished in (a built town is not planned again: {@link #replan}).
+     */
     static CityPlan planOf(int slot) {
         CampaignCityWork w = WORK[slot];
         return w == null || w.phase < 5 ? null : w.plan;
