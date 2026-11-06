@@ -92,9 +92,10 @@ check("if (!capital && !besieged && !provoked) return" in fv and "now - p <= PRO
 check("IN_FLIGHT = 64" in fl and "FLYING.size() >= IN_FLIGHT" in fl and "ready.sort(" in fl, "S4b: at most 64 rounds in flight, nearest-target guns first")
 check("LIGHT_GAP = 10, HEAVY_GAP = 60, BURST = 40, REST = 40" in fl, "S4b: light 120/min in 2 s bursts with 2 s rests, heavy 20/min")
 check("LIGHT_RANGE = 500, HEAVY_RANGE = 900" in fl and "MIN_AGL = 8" in fl, "S4b: ranges 500 / 900, targets above 8 blocks over their ground")
-check("CampaignCiws.pickAir(l, m, keep, range)" in fl and "inSight(" in fl and "friendlyInLine(" in fl, "S4b: aircraft only (TAOV's class or a hull in the air: pickAir), in sight from the muzzle, no friendly in the line")
-check('"antiair_he_shell"' in fs and 'ModList.get().isLoaded(CBCMS)' in fs and "CampaignGepardGun.PROXIMITY" in fs and '"shrapnel_shell"' in fs, "S4b: heavy = CBCMS antiair_he_shell with CBC's proximity fuze, CBC shrapnel without CBCMS (D9)")
+check("CampaignCiws.pickAir(l, m, keep, range, x -> {" in fl and "inSight(" in fl and "friendlyInLine(" in fl, "S4b: aircraft only (TAOV's class or a hull in the air: pickAir), in sight from the muzzle, no friendly in the line")
+check('"antiair_he_shell"' in fs and 'ModList.get().isLoaded(CBCMS)' in fs and "CampaignGepardGun.PROXIMITY" in fs and '"shrapnel_shell"' in fs and '"timed_fuze"' in fs and 'putInt("FuzeTimer", timer)' in fs, "S4b: heavy = CBCMS antiair_he_shell, CBC shrapnel without CBCMS (D9); timed fuze (user 11-06), proximity only without one")
 check("CampaignGepardGun.fire(l, muzzle, aim, true, range, source)" in fs, "S4b: light = the Gepard's proximity-fused flak_autocannon")
+check("l.isPositionEntityTicking(BlockPos.containing(m))" in fl and "pathClear(" in fl and "CityFlakAim.elevOk(" in fl, "S4b user 11-06: no fire from a chunk that does not tick, path clear of blocks, 35..90 degrees (tools/ai/test_city_flak_aim.py fires the real code)")
 check("HEAVY_HP = 4, LIGHT_HP = 3" in fl and "CAPITAL_REPAIR = 20 * 60 * 20" in fl and "Long.MAX_VALUE" in fl, "S4b: D8 - sites silenced by hits; the capital's back in 20 min, a main town's when the siege ends")
 check("l.isLoaded(" in fl and fl.find("l.isLoaded(b)") < fl.find("l.getHeight("), "S4b: terrain read only in loaded chunks")
 for name, src in (("CampaignCityFlak.java", fl), ("CampaignCityFlakShot.java", fs)):

@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.aps.CiwsVsTargeting;
+import com.yourname.radaraddon.campaign.city.CityFlakAim;
 import com.yourname.radaraddon.campaign.city.CityFlakVerdict;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -36,6 +37,13 @@ import java.util.Map;
  * then had to be of TAOV's aircraft class (a player-built aircraft TAOV does not know never was one, and a nearer ship hid an
  * aircraft); and every town with a player near says at most every five minutes why it fires or not and what its guns met
  * (CityFlakVerdict: "town N flak: guns X built Y, firing=否（原因）").
+ * <p>User 11-06 after testing (four fixes): (1) rounds hit the houses by the guns - the old check was a straight line from the
+ * muzzle to the target, while the round flew to a lead point and dropped, and was made inside the muzzle block: now the round is
+ * made {@link CityFlakAim#OUT} out along the aim and its real path (CityFlakAim.path, gravity and drag) is tested for blocks from
+ * the muzzle on; (2) heavy rounds carry a timed fuze set to the solved meeting tick (CampaignCityFlakShot); (3) only targets and
+ * aims 35..90 degrees up (under 35 the next aircraft, or none); (4) a gun whose chunk is not entity-ticking neither fires nor counts,
+ * and a round is not fired along a path through a chunk that is not ticking (it would stand still there). The 1000-block player
+ * gate on a town stays.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class CampaignCityFlak {
@@ -71,6 +79,8 @@ public final class CampaignCityFlak {
     private static List<CityGun> ALL = new ArrayList<>();
     /** The guns work every STEP ticks (four times a second); the fire gaps are multiples of it. */
     static final int STEP = 5;
+    /** A gun whose round's path met blocks or a chunk not ticking waits this long before it tries again (ticks). */
+    static final int HOLD = 20;
 
     private CampaignCityFlak() {}
 
@@ -101,11 +111,14 @@ public final class CampaignCityFlak {
             c[CityFlakVerdict.STEPS]++;
             for (CityGun g : town.getValue()) {
                 if (silenced(g, now)) continue;
+                Vec3 m = muzzle(g);
+                // user 11-06: a gun whose chunk is not entity-ticking neither fires nor counts (its rounds stood still there and all
+                // flew at once when a player came back)
+                if (!l.isPositionEntityTicking(BlockPos.containing(m))) { c[CityFlakVerdict.IDLE]++; continue; }
                 long[] st = GUN.computeIfAbsent(key(g.town(), g.id()), x -> new long[]{0, 0, 0});   // {target ship, cooldown, burst clock}
                 st[1] = Math.max(0, st[1] - STEP);
                 boolean heavy = g.kind() == CityGun.HEAVY;
                 if (!heavy) { st[2] += STEP; if (st[2] >= BURST + REST) st[2] = 0; }   // BURST ticks on, REST ticks off
-                Vec3 m = muzzle(g);
                 CiwsVsTargeting.Aim aim = target(l, m, st[0], heavy ? HEAVY_RANGE : LIGHT_RANGE, c);
                 st[0] = aim != null ? aim.shipId() : 0;
                 if (aim != null) c[CityFlakVerdict.AIMED]++;
@@ -123,12 +136,18 @@ public final class CampaignCityFlak {
             CiwsVsTargeting.Aim aim = aims.get(i);
             boolean heavy = g.kind() == CityGun.HEAVY;
             Vec3 m = muzzle(g);
-            double speed = heavy ? CampaignCityFlakShot.HEAVY_SPEED : CampaignGepardGun.SPEED;
-            Vec3 at = CampaignCityFlakShot.lead(m, aim.pos(), aim.velTick(), speed, heavy ? CampaignCityFlakShot.HEAVY_G : CampaignCityFlakShot.LIGHT_G);
             int[] c = WINDOW.computeIfAbsent(g.town(), k -> new int[CityFlakVerdict.N]);
+            // user 11-06: lead and drop solved as CBC flies the round (drag too); the barrel's aim 35..90 degrees up; the path clear
+            double[] sol = CampaignCityFlakShot.solve(m, aim.pos(), aim.velTick(), heavy);
+            if (sol == null) { c[CityFlakVerdict.NO_AIR]++; continue; }
+            if (!CityFlakAim.elevOk(sol[0], sol[1], sol[2])) { c[CityFlakVerdict.ANGLE]++; continue; }
+            Vec3 at = m.add(sol[0], sol[1], sol[2]);
             if (CampaignGepardGun.friendlyInLine(l, m, at, aim.shipId())) { c[CityFlakVerdict.FRIENDLY]++; continue; }
+            int path = pathClear(l, m, sol, heavy);
+            if (path != 0) { c[path]++; GUN.get(key(g.town(), g.id()))[1] = HOLD; continue; }   // not another path test for a second
+            Vec3 from = m.add(at.subtract(m).normalize().scale(CityFlakAim.OUT));   // made out of the muzzle block, not in it
             long source = -(900000L + g.town());
-            boolean shot = heavy ? CampaignCityFlakShot.heavy(l, m, at, HEAVY_RANGE, source) : CampaignCityFlakShot.light(l, m, at, LIGHT_RANGE, source);
+            boolean shot = heavy ? CampaignCityFlakShot.heavy(l, from, at, sol[3], HEAVY_RANGE, source) : CampaignCityFlakShot.light(l, from, at, LIGHT_RANGE, source);
             if (!shot) { c[CityFlakVerdict.FAILED]++; continue; }
             c[CityFlakVerdict.SHOT]++;
             CampaignGepardGun.effects(l, m, at.subtract(m).normalize());
@@ -188,11 +207,38 @@ public final class CampaignCityFlak {
      * above its ground; keeps the current one when still good. Counts in c why there was none.
      */
     private static CiwsVsTargeting.Aim target(ServerLevel l, Vec3 m, long keep, double range, int[] c) {
-        CiwsVsTargeting.Aim a = CampaignCiws.pickAir(l, m, keep, range);
-        if (a == null) { c[CityFlakVerdict.NO_AIR]++; return null; }
-        if (!aloft(l, a.pos())) { c[CityFlakVerdict.LOW]++; return null; }
-        if (!inSight(l, m, a.pos())) { c[CityFlakVerdict.BLOCKED]++; return null; }
+        int[] why = {CityFlakVerdict.NO_AIR};   // the first reason an aircraft in reach was passed over
+        // user 11-06: under 35 degrees up is no target (the rounds came down on the players' tanks and cars): the next one, or none
+        CiwsVsTargeting.Aim a = CampaignCiws.pickAir(l, m, keep, range, x -> {
+            Vec3 d = x.pos().subtract(m);
+            int no = !CityFlakAim.elevOk(d.x, d.y, d.z) ? CityFlakVerdict.ANGLE : !aloft(l, x.pos()) ? CityFlakVerdict.LOW
+                    : !inSight(l, m, x.pos()) ? CityFlakVerdict.BLOCKED : -1;
+            if (no >= 0 && why[0] == CityFlakVerdict.NO_AIR) why[0] = no;
+            return no < 0;
+        });
+        if (a == null) c[why[0]]++;
         return a;
+    }
+
+    /**
+     * user 11-06 ("炮弹经常打到旁边的房子上"): the round's path, as CityFlakAim flies it, from the muzzle out to {@link CityFlakAim#CLEAR}
+     * short of the meeting point: every point in an entity-ticking chunk (a round never flies into a chunk where it would stand
+     * still) and no block on the way (the muzzle-to-shell-start leg included: a wall by the pit holds that gun). 0 when clear, else
+     * the CityFlakVerdict counter to bump. Only ticking (so loaded) chunks are read.
+     */
+    private static int pathClear(ServerLevel l, Vec3 m, double[] sol, boolean heavy) {
+        double[][] pts = CampaignCityFlakShot.path(sol, heavy);
+        Vec3 meet = m.add(sol[0], sol[1], sol[2]);
+        if (pts.length == 0 || !l.isPositionEntityTicking(BlockPos.containing(meet))) return CityFlakVerdict.PATH_IDLE;
+        Vec3 prev = m;
+        for (double[] p : pts) {
+            Vec3 next = m.add(p[0], p[1], p[2]);
+            if (!l.isPositionEntityTicking(BlockPos.containing(next))) return CityFlakVerdict.PATH_IDLE;
+            HitResult hit = l.clip(new ClipContext(prev, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+            if (hit.getType() != HitResult.Type.MISS) return CityFlakVerdict.PATH;
+            prev = next;
+        }
+        return 0;
     }
 
     private static boolean aloft(ServerLevel l, Vec3 p) {

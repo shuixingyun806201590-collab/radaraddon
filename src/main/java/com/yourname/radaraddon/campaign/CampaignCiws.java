@@ -60,10 +60,14 @@ public final class CampaignCiws {
      * exclusions as pickShip (campaign units, TAOV AI, system hulls, exempt players' vehicles).
      */
     @Nullable public static CiwsVsTargeting.Aim pickAir(ServerLevel l,Vec3 muzzle,long keep,double range){
+        return pickAir(l,muzzle,keep,range,a->true);
+    }
+    /** As pickAir, only aircraft the caller can shoot at (ok: e.g. the town guns' 35-degree elevation and line of sight). */
+    @Nullable public static CiwsVsTargeting.Aim pickAir(ServerLevel l,Vec3 muzzle,long keep,double range,java.util.function.Predicate<CiwsVsTargeting.Aim> ok){
         CampaignSavedData d=CampaignSavedData.get(l);
         CiwsVsTargeting.Aim best=null;
         for(VsShipCache.CachedShip s:VsShipCache.queryAround(l,muzzle,range+64,Double.NEGATIVE_INFINITY)){
-            CiwsVsTargeting.Aim a=aim(l,d,muzzle,s,range);if(a==null||!a.aircraft()&&!airborne(l,a.shipId()))continue;
+            CiwsVsTargeting.Aim a=aim(l,d,muzzle,s,range);if(a==null||!a.aircraft()&&!airborne(l,a.shipId())||!ok.test(a))continue;
             if(a.shipId()==keep)return a;
             if(best==null||a.dist()<best.dist())best=a;
         }
