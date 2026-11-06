@@ -1,0 +1,29 @@
+{
+  "purpose": "Exterior visual references for a stylized Minecraft art model; arbitrary model-pixel dimensions, no internal mechanism or performance replication.",
+  "references": [
+    {
+      "source": "User-provided shoulder-held side photograph in the 2026-11-06 conversation",
+      "inspected": true,
+      "cues": ["Whole tube visually close to the person's height", "Substantial tube extension behind the shoulder", "Front control housing remains legible around the hands", "Use a side view to compare proportions without strong foreshortening"]
+    },
+    {
+      "url": "https://icdn.lenta.ru/images/2026/02/25/16/20260225161855822/original_b53a358aeeb1216724748132e9f6a680.jpg",
+      "inspected": true,
+      "view": "Outdoor shoulder-held photograph",
+      "cues": ["Long olive tube extending behind shoulder", "Forward grip/control housing", "Lower front cylindrical attachment", "Shoulder support and small side sight"]
+    },
+    {
+      "url": "https://i0.wp.com/immortaltoday.com/wp-content/uploads/2014/07/d0b0d180d0bcd0b8d18f-41.jpg",
+      "inspected": true,
+      "view": "Launcher and separate missile product photograph",
+      "cues": ["Launcher front/rear collars", "Grey missile body and narrow nose tip", "Small forward fins and rear fins"]
+    }
+  ],
+  "failed_reference": {
+    "url": "https://cdn-i.doisongphapluat.com.vn/media/tran-thi-bich-thao/2022/03/15/chiem-nguong-5-ten-lua-manpads-loai-vu-khi-huy-diet-nguy-hiem-nhat-the-gioi2.jpg",
+    "http_status": 403,
+    "inspected": false
+  },
+  "original_work": "Model geometry, pixel atlas and character poses are authored for this art package. Reference photographs are not included or used as textures.",
+  "limits": ["Exterior inspired by Verba, not a dimensionally exact replica", "Missile is a separate static exterior with extended fins", "No firing, seeker, guidance, ammunition or combat implementation", "Shoulder motion is third-person game art, not an operating procedure"]
+}

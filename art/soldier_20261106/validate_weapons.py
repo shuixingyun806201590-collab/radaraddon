@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 import build,validate
+from rig_checks import check_uniform
 OUT=build.OUT
 
 def projected_hit(model,z,y):
@@ -80,12 +81,7 @@ def main():
     for n in node['children']:walk(n)
    for n in sam['nodes']:walk(n)
    report['native_exports'].append(sid)
-  if name in ['soldier_rifle','soldier_lmg','soldier_sniper']:
-   baseline=json.loads((OUT/'soldier_unarmed.bbmodel').read_text());old=Image.open(OUT/'soldier_unarmed.png');now=Image.open(OUT/f'{name}.png');actual={e['name']:e for e in bb['elements']}
-   for e in baseline['elements']:
-    for face,q in e['faces'].items():
-     assert np.array_equal(np.array(old.crop(q['uv'])),np.array(now.crop(actual[e['name']]['faces'][face]['uv']))),('uniform pixels changed',name,e['name'],face)
-     report['unchanged_uniform_faces']+=1
+  if name.startswith('soldier_') and name!='soldier_unarmed':report['unchanged_uniform_faces']+=check_uniform(bb,Image.open(OUT/f'{name}.png'),OUT)
  for name in ['field_rifle','squad_lmg','marksman_svd']:
   d=json.loads((OUT/f'{name}.bbmodel').read_text());assert not coplanar_overlap(d),('coplanar exterior overlap',name,coplanar_overlap(d))
   report.setdefault('coplanar_exterior_checks',[]).append(name)
@@ -101,5 +97,5 @@ def main():
   d=json.loads((OUT/f'{name}.bbmodel').read_text());es={e['name']:e for e in d['elements']};assert contains(es[a],p) and contains(es[b],p),(name,'detached',a,b)
   report['contact_points'].append({'model':name,'parts':[a,b],'shared_interior_point':p})
  build.write(OUT/'weapon_validation.json',report)
- print('PASS: 16 native exports match BB positions/UV/normals; 396 uniform faces unchanged; 2 real stock holes; 3 shared connection points; 2 filled-hole + 1 coplanar-stock mutations caught')
+ print('PASS: 21 native exports match BB positions/UV/normals; 528 uniform faces unchanged; 2 real stock holes; 3 shared connection points; 2 filled-hole + 1 coplanar-stock mutations caught')
 if __name__=='__main__':main()

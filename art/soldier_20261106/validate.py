@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import Rotation as R, Slerp
 import build
+from rig_checks import check_uniform
 OUT=build.OUT
 
 def load_glb(path):
@@ -16,7 +17,9 @@ def arr(g,b,i):
  return np.frombuffer(b,dtype=dt,count=a['count']*components,offset=v.get('byteOffset',0)+a.get('byteOffset',0)).reshape(a['count'],components)
 def interp(ts,vs,t,rotation=False):
  ts=np.asarray(ts).reshape(-1);t=np.clip(t,ts[0],ts[-1])
- if rotation:return Slerp(ts,R.from_quat(vs))([t]).as_matrix()[0]
+ if rotation:
+  i=max(0,min(len(ts)-2,np.searchsorted(ts,t,side='right')-1))
+  return Slerp(ts[i:i+2],R.from_quat(vs[i:i+2]))([t]).as_matrix()[0]
  return np.array([np.interp(t,ts,vs[:,i]) for i in range(vs.shape[1])])
 def glb_matrices(g,b,clip,t):
  vals=[{'translation':np.array(n.get('translation',[0,0,0])),'rotation':R.from_quat(n.get('rotation',[0,0,0,1])).as_matrix()} for n in g['nodes']]
@@ -118,7 +121,7 @@ def main():
     assert np.isfinite(ps).all() and np.all((uv>=0)&(uv<=1));assert np.allclose(np.linalg.norm(ns,axis=1),1)
     cs=np.cross(ps[ix[:,1]]-ps[ix[:,0]],ps[ix[:,2]]-ps[ix[:,0]]);assert np.all(np.sum(cs*ns[ix[:,0]],axis=1)>0),'bad winding'
   assert tri==sum(len(ps)-2 for el in d['elements'] for ps,uv in build.element_faces(el))
-  if name in ['field_rifle','squad_lmg','marksman_svd']:
+  if name in ['field_rifle','squad_lmg','marksman_svd','verba_launcher']:
    item=json.loads((OUT/f'{name}.item.json').read_text());assert item['parent']=='builtin/entity' and 'elements' not in item
    rp=OUT/'game_resources/assets/radaraddon';assert (rp/'models/item'/f'{name}.json').read_bytes()==(OUT/f'{name}.item.json').read_bytes();assert (rp/'textures/item'/f'{name}.png').read_bytes()==(OUT/f'{name}.png').read_bytes()
   # Compare actual stored mesh coordinates/UVs, not only node transforms.
@@ -132,8 +135,7 @@ def main():
   if name.startswith('soldier_'):
    baseline=json.loads((Path(__file__).parent/'reference/r2_body_contract.json').read_text())
    actual={el['name']:el for el in d['elements']}
-   for el in baseline['elements']:
-    assert all(actual[el['name']][k]==v for k,v in el.items()),('body altered',name,el['name'])
+   check_uniform(d,im,OUT)
    if name=='soldier_unarmed':
     for ext,sha in baseline['unarmed_sha256'].items():assert hashlib.sha256((OUT/f'{name}.{ext}').read_bytes()).hexdigest()==sha,('unarmed changed',ext)
   report['models'].append({'id':name,'parts':len(d['elements']),'mesh_parts':sum(e['type']=='mesh' for e in d['elements']),'vertices':vert,'triangles':tri,'opaque_colors':len(set(map(tuple,np.array(im)[np.array(im)[:,:,3]>0])))})
@@ -142,15 +144,17 @@ def main():
    first=last=None;maxmag=0;head_checks=0;_,_,parents=bb_groups(d)
    heads=[el for el in d['elements'] if el['name'] in ['face','illager_nose']]
    guns=[el for el in d['elements'] if parents[el['uuid']] in ['weapon','magazine']]
-   for sample_index,t in enumerate(np.linspace(0,duration,round(duration*60)+1)):
+   sample_fps=240
+   for sample_index,t in enumerate(np.linspace(0,duration,round(duration*sample_fps)+1)):
     wm=glb_matrices(g,b,c,t);bm=bb_matrices(d,bc,t)
     for n in wm:maxcross=max(maxcross,float(np.max(np.abs(wm[n]-bm[n]))))
-    grip=point(wm['weapon'],[0,0,0]);hand=point(wm['right_arm'],[-1,-9,0]);maxhand=max(maxhand,float(np.linalg.norm(grip-hand)))
-    _,expected=build.pose(clip,t,{'soldier_lmg':'lmg','soldier_sniper':'svd'}.get(name,'rifle'));left=point(wm['left_arm'],[1,-9,0]);maxhand=max(maxhand,float(np.linalg.norm(left-np.array(expected['left_grip']))))
+    kind={'soldier_lmg':'lmg','soldier_sniper':'svd','soldier_verba':'verba'}.get(name,'rifle')
+    grip=point(wm['weapon'],np.array(build.RIGHT_GRIP[kind])*build.SCALES[kind]);hand=point(wm['right_forearm'],[0,-5,0]);maxhand=max(maxhand,float(np.linalg.norm(grip-hand)))
+    _,expected=build.pose(clip,t,{'soldier_lmg':'lmg','soldier_sniper':'svd','soldier_verba':'verba'}.get(name,'rifle'));left=point(wm['left_forearm'],[0,-5,0]);maxhand=max(maxhand,float(np.linalg.norm(left-np.array(expected['left_grip']))))
     md=wm['magazine'][:3,3]-wm['weapon'][:3,3];maxmag=max(maxmag,np.linalg.norm(md)*16)
     if first is None:first=wm
     last=wm
-    if sample_index%6==0:
+    if sample_index%(sample_fps//10)==0:
      for h in heads:
       ho=obb(h,parents[h['uuid']],wm,gs)
       for gun in guns:
@@ -160,8 +164,8 @@ def main():
    assert maxcross<.0002,(name,clip,'BB/GLB mismatch',maxcross)
    assert max(np.max(np.abs(first[n]-last[n])) for n in first)<1e-5,'clip endpoint discontinuity'
    if clip=='reload':
-    mid=glb_matrices(g,b,c,1.5);local=np.linalg.inv(mid['weapon'])@mid['magazine'];assert local[1,3]*16 < -2.99,'magazine never removed'
-   report['animations'].append({'model':name,'clip':clip,'samples':round(duration*60)+1,'max_grip_error_pixels':maxhand,'max_bb_glb_matrix_difference':maxcross,'magazine_max_distance_pixels':maxmag,'endpoints_match':True,'gun_face_nose_pair_checks_10hz':head_checks})
+    mid=glb_matrices(g,b,c,1.5);local=np.linalg.inv(mid['weapon'])@mid['magazine'];assert local[1,3]*16 < -2.99*build.SCALES[{'soldier_lmg':'lmg','soldier_sniper':'svd'}.get(name,'rifle')],'magazine never removed'
+   report['animations'].append({'model':name,'clip':clip,'sample_fps':sample_fps,'samples':round(duration*sample_fps)+1,'max_grip_error_pixels':maxhand,'max_bb_glb_matrix_difference':maxcross,'magazine_max_distance_pixels':maxmag,'endpoints_match':True,'gun_face_nose_pair_checks_10hz':head_checks})
    sid=name+'_'+clip;sp=OUT/'game_resources/assets/radaraddon';sam=json.loads((sp/'sam_models'/f'{sid}.json').read_text());maxpoint=0
    assert (sp/'textures/sam'/f'{sid}.png').read_bytes()==(OUT/f'{name}.png').read_bytes()
    for t in [0,duration*.19,duration*.5,duration*.73,duration]:
@@ -179,21 +183,24 @@ def main():
   try:check_bb(bad,im)
   except AssertionError:report['mutations'].append(name)
   else:raise AssertionError('mutation survived '+name)
- g,b=load_glb(OUT/'soldier_rifle.glb');wm=glb_matrices(g,b,g['animations'][0],.7);wm['weapon'][0,3]+=.1
- assert np.linalg.norm(point(wm['weapon'],[0,0,0])-point(wm['right_arm'],[-1,-9,0]))>.025
+ g,b=load_glb(OUT/'soldier_rifle.glb');wm=glb_matrices(g,b,g['animations'][0],.7);anchor=np.array(build.RIGHT_GRIP['rifle'])*build.SCALES['rifle']
+ assert np.linalg.norm(point(wm['weapon'],anchor)-point(wm['right_forearm'],[0,-5,0]))<.025
+ wm['weapon'][0,3]+=.1
+ assert np.linalg.norm(point(wm['weapon'],anchor)-point(wm['right_forearm'],[0,-5,0]))>.025
  report['mutations'].append('weapon_detached_1_6px')
- # Regression: undo SVD-specific posture in the exported animation and
- # reproduce the observed scope/face collision at t=.3 (the old PKM nose
- # counterexample stopped applying after the gun geometry was rebuilt).
- d=json.loads((OUT/'soldier_sniper.bbmodel').read_text());gs,_,parents=bb_groups(d);g,b=load_glb(OUT/'soldier_sniper.glb');bad=bytearray(b);c=next(x for x in g['animations'] if x['name']=='aim')
- for ch in c['channels']:
-  bone=g['nodes'][ch['target']['node']]['name'];sampler=c['samplers'][ch['sampler']];target=arr(g,bad,sampler['output']);ts=arr(g,bad,sampler['input']).ravel()
-  if bone not in ['weapon','head','right_arm','left_arm']:continue
-  if ch['target']['path']=='rotation':target[:]=[build.quat(build.pose('aim',float(t),'rifle')[0][bone]['rotation']) for t in ts]
-  elif bone=='weapon':target[:]=[np.array(build.pose('aim',float(t),'rifle')[0][bone]['position'])/16 for t in ts]
- wm=glb_matrices(g,bad,c,.3);heads=[e for e in d['elements'] if e['name'] in ['face','illager_nose']];guns=[e for e in d['elements'] if parents[e['uuid']] in ['weapon','magazine']]
- assert any(overlaps(obb(h,parents[h['uuid']],wm,gs),obb(w,parents[w['uuid']],wm,gs)) for h in heads for w in guns),'pre-fix SVD aim mutation did not reproduce'
- report['mutations'].append('pre_fix_svd_scope_face_collision')
+ # Intentionally push the held gun through the face; preserve collision gate
+ # after replacing the old rigid-arm posture (historical R3 probe is archived).
+ d=json.loads((OUT/'soldier_sniper.bbmodel').read_text());gs,_,parents=bb_groups(d);g,b=load_glb(OUT/'soldier_sniper.glb');c=next(x for x in g['animations'] if x['name']=='aim')
+ wm=glb_matrices(g,b,c,1.5);wm['weapon'][0,3]+=5/16
+ heads=[e for e in d['elements'] if e['name'] in ['face','illager_nose']];guns=[e for e in d['elements'] if parents[e['uuid']]=='weapon']
+ assert any(overlaps(obb(h,parents[h['uuid']],wm,gs),obb(w,parents[w['uuid']],wm,gs)) for h in heads for w in guns),'gun/face mutation survived'
+ report['mutations'].append('gun_translated_into_face')
+ # Detaching an elbow while keeping the upper arm fixed must break hand contact.
+ wm=glb_matrices(g,b,c,1.5);anchor=np.array(build.RIGHT_GRIP['svd'])*build.SCALES['svd']
+ assert np.linalg.norm(point(wm['weapon'],anchor)-point(wm['right_forearm'],[0,-5,0]))<.025
+ wm['right_forearm'][1,3]+=.1
+ assert np.linalg.norm(point(wm['weapon'],anchor)-point(wm['right_forearm'],[0,-5,0]))>.025
+ report['mutations'].append('forearm_detached_1_6px')
  # Mesh-specific bad UV and deleted cap must fail too.
  source=json.loads((OUT/'field_rifle.bbmodel').read_text());im=Image.open(OUT/'field_rifle.png').convert('RGBA')
  for kind in ['mesh_uv_overflow','mesh_missing_face']:
@@ -203,6 +210,6 @@ def main():
   try:check_bb(bad,im)
   except AssertionError:report['mutations'].append(kind)
   else:raise AssertionError('mutation survived '+kind)
- report['vanilla_face_preservation']={'source':'Minecraft 1.20.1 pillager.png','head_and_nose_faces_per_character':12,'character_models':5,'pixel_exact':True}
- build.write(OUT/'validation.json',report);print('PASS: 8 BB/GLB/PNG models incl. vanilla reference; exact original face/nose pixels; 12 clips at 60 Hz, UV/winding/hierarchy, grips, head/nose clearance, BB/GLB/Sam transforms; 6 mutation probes caught')
+ report['vanilla_face_preservation']={'source':'Minecraft 1.20.1 pillager.png','head_and_nose_faces_per_character':12,'character_models':6,'pixel_exact':True}
+ build.write(OUT/'validation.json',report);print('PASS: 11 BB/GLB/PNG models incl. vanilla reference; exact original face/nose pixels; 15 clips at 240 Hz, UV/winding/hierarchy, grips, head/nose clearance, BB/GLB/Sam transforms; 7 mutation probes caught')
 if __name__=='__main__':main()

@@ -1,0 +1,16 @@
+{
+  "animations.mp4": {
+    "width": 960,
+    "height": 900,
+    "r_frame_rate": "15/1",
+    "duration": "39.400000",
+    "nb_frames": "591"
+  },
+  "verba_animations.mp4": {
+    "width": 960,
+    "height": 900,
+    "r_frame_rate": "15/1",
+    "duration": "7.400000",
+    "nb_frames": "111"
+  }
+}

@@ -2,19 +2,25 @@
   "models": [
     {
       "name": "soldier_rifle",
-      "meshes": 10,
+      "meshes": 12,
       "nose": true,
       "hat": true
     },
     {
       "name": "soldier_lmg",
-      "meshes": 10,
+      "meshes": 12,
       "nose": true,
       "hat": true
     },
     {
       "name": "soldier_sniper",
-      "meshes": 10,
+      "meshes": 12,
+      "nose": true,
+      "hat": true
+    },
+    {
+      "name": "soldier_verba",
+      "meshes": 11,
       "nose": true,
       "hat": true
     },
@@ -43,6 +49,18 @@
       "hat": false
     },
     {
+      "name": "verba_launcher",
+      "meshes": 1,
+      "nose": false,
+      "hat": false
+    },
+    {
+      "name": "verba_missile",
+      "meshes": 1,
+      "nose": false,
+      "hat": false
+    },
+    {
       "name": "pillager_reference",
       "meshes": 7,
       "nose": true,
@@ -58,7 +76,7 @@
     {
       "model": "soldier_rifle",
       "clip": "aim",
-      "time": "1.50"
+      "time": "1.80"
     },
     {
       "model": "soldier_rifle",
@@ -78,7 +96,7 @@
     {
       "model": "soldier_lmg",
       "clip": "aim",
-      "time": "1.50"
+      "time": "1.80"
     },
     {
       "model": "soldier_lmg",
@@ -98,7 +116,7 @@
     {
       "model": "soldier_sniper",
       "clip": "aim",
-      "time": "1.50"
+      "time": "1.80"
     },
     {
       "model": "soldier_sniper",
@@ -107,6 +125,21 @@
     },
     {
       "model": "soldier_sniper",
+      "clip": "walk",
+      "time": "0.60"
+    },
+    {
+      "model": "soldier_verba",
+      "clip": "hold",
+      "time": "1.20"
+    },
+    {
+      "model": "soldier_verba",
+      "clip": "aim",
+      "time": "1.80"
+    },
+    {
+      "model": "soldier_verba",
       "clip": "walk",
       "time": "0.60"
     }
@@ -122,6 +155,6 @@
     "back",
     "side"
   ],
-  "captured_frames": 453,
+  "captured_frames": 591,
   "errors": []
 }

@@ -2,27 +2,35 @@
   "models": [
     {
       "id": "soldier_rifle",
-      "parts": 50,
+      "parts": 52,
       "mesh_parts": 18,
-      "vertices": 1478,
-      "triangles": 700,
+      "vertices": 1526,
+      "triangles": 724,
       "opaque_colors": 43
     },
     {
       "id": "soldier_lmg",
-      "parts": 57,
+      "parts": 59,
       "mesh_parts": 16,
-      "vertices": 1642,
-      "triangles": 788,
+      "vertices": 1690,
+      "triangles": 812,
       "opaque_colors": 40
     },
     {
       "id": "soldier_sniper",
-      "parts": 65,
+      "parts": 67,
       "mesh_parts": 16,
-      "vertices": 2012,
-      "triangles": 952,
+      "vertices": 2060,
+      "triangles": 976,
       "opaque_colors": 40
+    },
+    {
+      "id": "soldier_verba",
+      "parts": 54,
+      "mesh_parts": 18,
+      "vertices": 2032,
+      "triangles": 944,
+      "opaque_colors": 44
     },
     {
       "id": "soldier_unarmed",
@@ -57,6 +65,22 @@
       "opaque_colors": 10
     },
     {
+      "id": "verba_launcher",
+      "parts": 30,
+      "mesh_parts": 18,
+      "vertices": 1456,
+      "triangles": 656,
+      "opaque_colors": 17
+    },
+    {
+      "id": "verba_missile",
+      "parts": 18,
+      "mesh_parts": 18,
+      "vertices": 872,
+      "triangles": 376,
+      "opaque_colors": 14
+    },
+    {
       "id": "pillager_reference",
       "parts": 8,
       "mesh_parts": 0,
@@ -69,122 +93,167 @@
     {
       "model": "soldier_rifle",
       "clip": "hold",
-      "samples": 145,
-      "max_grip_error_pixels": 6.049347672371379e-06,
-      "max_bb_glb_matrix_difference": 7.404678065148218e-08,
-      "magazine_max_distance_pixels": 1.6000000238418592,
+      "sample_fps": 240,
+      "samples": 577,
+      "max_grip_error_pixels": 7.591399493597513e-06,
+      "max_bb_glb_matrix_difference": 1.267976371677193e-07,
+      "magazine_max_distance_pixels": 1.519999980926515,
       "endpoints_match": true,
       "gun_face_nose_pair_checks_10hz": 1400
     },
     {
       "model": "soldier_rifle",
       "clip": "aim",
-      "samples": 181,
-      "max_grip_error_pixels": 0.003928372234335848,
-      "max_bb_glb_matrix_difference": 3.849655696064845e-05,
-      "magazine_max_distance_pixels": 1.6000000238418592,
+      "sample_fps": 240,
+      "samples": 865,
+      "max_grip_error_pixels": 0.00038764832607758956,
+      "max_bb_glb_matrix_difference": 6.49770852587106e-06,
+      "magazine_max_distance_pixels": 1.5199999809265152,
       "endpoints_match": true,
-      "gun_face_nose_pair_checks_10hz": 1736
+      "gun_face_nose_pair_checks_10hz": 2072
     },
     {
       "model": "soldier_rifle",
       "clip": "reload",
-      "samples": 193,
-      "max_grip_error_pixels": 0.009625263979287138,
-      "max_bb_glb_matrix_difference": 7.739820587890009e-05,
-      "magazine_max_distance_pixels": 3.400000011219698,
+      "sample_fps": 240,
+      "samples": 769,
+      "max_grip_error_pixels": 0.000709890745185441,
+      "max_bb_glb_matrix_difference": 5.9964521066047105e-05,
+      "magazine_max_distance_pixels": 3.2299999068765097,
       "endpoints_match": true,
       "gun_face_nose_pair_checks_10hz": 1848
     },
     {
       "model": "soldier_rifle",
       "clip": "walk",
-      "samples": 73,
-      "max_grip_error_pixels": 2.4259325463652508e-05,
-      "max_bb_glb_matrix_difference": 8.671003490694668e-08,
-      "magazine_max_distance_pixels": 1.6000000238418592,
+      "sample_fps": 240,
+      "samples": 289,
+      "max_grip_error_pixels": 3.0121195583220425e-05,
+      "max_bb_glb_matrix_difference": 4.5349935501315386e-07,
+      "magazine_max_distance_pixels": 1.5199999809265148,
       "endpoints_match": true,
       "gun_face_nose_pair_checks_10hz": 728
     },
     {
       "model": "soldier_lmg",
       "clip": "hold",
-      "samples": 145,
-      "max_grip_error_pixels": 6.049347672371379e-06,
-      "max_bb_glb_matrix_difference": 7.404678065148218e-08,
-      "magazine_max_distance_pixels": 1.6000000238418592,
+      "sample_fps": 240,
+      "samples": 577,
+      "max_grip_error_pixels": 7.673080350140323e-06,
+      "max_bb_glb_matrix_difference": 9.753255869604516e-08,
+      "magazine_max_distance_pixels": 1.4720000028610245,
       "endpoints_match": true,
       "gun_face_nose_pair_checks_10hz": 1750
     },
     {
       "model": "soldier_lmg",
       "clip": "aim",
-      "samples": 181,
-      "max_grip_error_pixels": 0.003928372234335848,
-      "max_bb_glb_matrix_difference": 3.849655696064845e-05,
-      "magazine_max_distance_pixels": 1.6000000238418592,
+      "sample_fps": 240,
+      "samples": 865,
+      "max_grip_error_pixels": 0.0005585059084558863,
+      "max_bb_glb_matrix_difference": 0.00015026693231073862,
+      "magazine_max_distance_pixels": 1.4720000028610245,
       "endpoints_match": true,
-      "gun_face_nose_pair_checks_10hz": 2170
+      "gun_face_nose_pair_checks_10hz": 2590
     },
     {
       "model": "soldier_lmg",
       "clip": "reload",
-      "samples": 193,
-      "max_grip_error_pixels": 0.009625263979287138,
-      "max_bb_glb_matrix_difference": 7.739820587890009e-05,
-      "magazine_max_distance_pixels": 3.400000011219698,
+      "sample_fps": 240,
+      "samples": 769,
+      "max_grip_error_pixels": 0.0008198577775928584,
+      "max_bb_glb_matrix_difference": 4.778779373815212e-05,
+      "magazine_max_distance_pixels": 3.1279999929315925,
       "endpoints_match": true,
       "gun_face_nose_pair_checks_10hz": 2310
     },
     {
       "model": "soldier_lmg",
       "clip": "walk",
-      "samples": 73,
-      "max_grip_error_pixels": 2.4259325463652508e-05,
-      "max_bb_glb_matrix_difference": 8.671003490694668e-08,
-      "magazine_max_distance_pixels": 1.6000000238418592,
+      "sample_fps": 240,
+      "samples": 289,
+      "max_grip_error_pixels": 3.0424863340253002e-05,
+      "max_bb_glb_matrix_difference": 3.2006143868557047e-07,
+      "magazine_max_distance_pixels": 1.4720000028610243,
       "endpoints_match": true,
       "gun_face_nose_pair_checks_10hz": 910
     },
     {
       "model": "soldier_sniper",
       "clip": "hold",
-      "samples": 145,
-      "max_grip_error_pixels": 7.559434083621427e-06,
-      "max_bb_glb_matrix_difference": 5.7635154426805e-08,
-      "magazine_max_distance_pixels": 1.600000023841859,
+      "sample_fps": 240,
+      "samples": 577,
+      "max_grip_error_pixels": 7.704128226408965e-06,
+      "max_bb_glb_matrix_difference": 1.2922567416140396e-07,
+      "magazine_max_distance_pixels": 1.5039999485015882,
       "endpoints_match": true,
       "gun_face_nose_pair_checks_10hz": 2150
     },
     {
       "model": "soldier_sniper",
       "clip": "aim",
-      "samples": 181,
-      "max_grip_error_pixels": 0.003258736025091511,
-      "max_bb_glb_matrix_difference": 3.849655696064845e-05,
-      "magazine_max_distance_pixels": 1.6000000238418588,
+      "sample_fps": 240,
+      "samples": 865,
+      "max_grip_error_pixels": 0.0005208520436374798,
+      "max_bb_glb_matrix_difference": 1.2292829058180299e-05,
+      "magazine_max_distance_pixels": 1.503999948501588,
       "endpoints_match": true,
-      "gun_face_nose_pair_checks_10hz": 2666
+      "gun_face_nose_pair_checks_10hz": 3182
     },
     {
       "model": "soldier_sniper",
       "clip": "reload",
-      "samples": 193,
-      "max_grip_error_pixels": 0.007772460553341357,
-      "max_bb_glb_matrix_difference": 7.739820587890009e-05,
-      "magazine_max_distance_pixels": 3.400000011219698,
+      "sample_fps": 240,
+      "samples": 769,
+      "max_grip_error_pixels": 0.0009672406230779218,
+      "max_bb_glb_matrix_difference": 4.998851600529486e-05,
+      "magazine_max_distance_pixels": 3.19599991686204,
       "endpoints_match": true,
       "gun_face_nose_pair_checks_10hz": 2838
     },
     {
       "model": "soldier_sniper",
       "clip": "walk",
-      "samples": 73,
-      "max_grip_error_pixels": 3.0901892799683895e-05,
-      "max_bb_glb_matrix_difference": 8.671003490694668e-08,
-      "magazine_max_distance_pixels": 1.6000000238418592,
+      "sample_fps": 240,
+      "samples": 289,
+      "max_grip_error_pixels": 3.0374830014835834e-05,
+      "max_bb_glb_matrix_difference": 4.5313984087247405e-07,
+      "magazine_max_distance_pixels": 1.5039999485015885,
       "endpoints_match": true,
       "gun_face_nose_pair_checks_10hz": 1118
+    },
+    {
+      "model": "soldier_verba",
+      "clip": "hold",
+      "sample_fps": 240,
+      "samples": 577,
+      "max_grip_error_pixels": 7.726404894312804e-06,
+      "max_bb_glb_matrix_difference": 7.085155467878579e-08,
+      "magazine_max_distance_pixels": 1.6000000238418588,
+      "endpoints_match": true,
+      "gun_face_nose_pair_checks_10hz": 1500
+    },
+    {
+      "model": "soldier_verba",
+      "clip": "aim",
+      "sample_fps": 240,
+      "samples": 865,
+      "max_grip_error_pixels": 0.0011929995041502274,
+      "max_bb_glb_matrix_difference": 3.581938370564308e-05,
+      "magazine_max_distance_pixels": 1.6000000238418588,
+      "endpoints_match": true,
+      "gun_face_nose_pair_checks_10hz": 2220
+    },
+    {
+      "model": "soldier_verba",
+      "clip": "walk",
+      "sample_fps": 240,
+      "samples": 289,
+      "max_grip_error_pixels": 2.9998268856322205e-05,
+      "max_bb_glb_matrix_difference": 1.1526667986760941e-07,
+      "magazine_max_distance_pixels": 1.6000000238418588,
+      "endpoints_match": true,
+      "gun_face_nose_pair_checks_10hz": 780
     }
   ],
   "sam_resources": [
@@ -247,13 +316,29 @@
       "id": "soldier_sniper_walk",
       "poses": 5,
       "max_quad_position_error_blocks": 4.440892098500626e-16
+    },
+    {
+      "id": "soldier_verba_hold",
+      "poses": 5,
+      "max_quad_position_error_blocks": 4.440892098500626e-16
+    },
+    {
+      "id": "soldier_verba_aim",
+      "poses": 5,
+      "max_quad_position_error_blocks": 4.440892098500626e-16
+    },
+    {
+      "id": "soldier_verba_walk",
+      "poses": 5,
+      "max_quad_position_error_blocks": 4.440892098500626e-16
     }
   ],
   "mutations": [
     "uv_overflow",
     "zero_thickness",
     "weapon_detached_1_6px",
-    "pre_fix_svd_scope_face_collision",
+    "gun_translated_into_face",
+    "forearm_detached_1_6px",
     "mesh_uv_overflow",
     "mesh_missing_face"
   ],
@@ -265,7 +350,7 @@
   "vanilla_face_preservation": {
     "source": "Minecraft 1.20.1 pillager.png",
     "head_and_nose_faces_per_character": 12,
-    "character_models": 5,
+    "character_models": 6,
     "pixel_exact": true
   }
 }

@@ -12,10 +12,15 @@
     "soldier_sniper_aim",
     "soldier_sniper_reload",
     "soldier_sniper_walk",
+    "soldier_verba_hold",
+    "soldier_verba_aim",
+    "soldier_verba_walk",
     "soldier_unarmed",
     "field_rifle",
     "squad_lmg",
-    "marksman_svd"
+    "marksman_svd",
+    "verba_launcher",
+    "verba_missile"
   ],
   "stock_holes": [
     {
@@ -77,7 +82,7 @@
       ]
     }
   ],
-  "unchanged_uniform_faces": 396,
+  "unchanged_uniform_faces": 528,
   "mutations": [
     "duplicated_coplanar_stock",
     "squad_lmg_filled_stock_hole",

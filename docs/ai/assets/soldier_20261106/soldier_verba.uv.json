@@ -1,0 +1,4270 @@
+[
+  {
+    "name": "face",
+    "face": "north",
+    "rect": [
+      1,
+      1,
+      9,
+      11
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "face",
+    "face": "south",
+    "rect": [
+      11,
+      1,
+      19,
+      11
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "face",
+    "face": "west",
+    "rect": [
+      21,
+      1,
+      29,
+      11
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "face",
+    "face": "east",
+    "rect": [
+      31,
+      1,
+      39,
+      11
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "face",
+    "face": "up",
+    "rect": [
+      41,
+      1,
+      49,
+      9
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "face",
+    "face": "down",
+    "rect": [
+      51,
+      1,
+      59,
+      9
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "north",
+    "rect": [
+      61,
+      1,
+      63,
+      5
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "south",
+    "rect": [
+      65,
+      1,
+      67,
+      5
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "west",
+    "rect": [
+      69,
+      1,
+      71,
+      5
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "east",
+    "rect": [
+      73,
+      1,
+      75,
+      5
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "up",
+    "rect": [
+      77,
+      1,
+      79,
+      3
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "illager_nose",
+    "face": "down",
+    "rect": [
+      81,
+      1,
+      83,
+      3
+    ],
+    "material": "skin"
+  },
+  {
+    "name": "uniform_body",
+    "face": "north",
+    "rect": [
+      85,
+      1,
+      93,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_body",
+    "face": "south",
+    "rect": [
+      95,
+      1,
+      103,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_body",
+    "face": "west",
+    "rect": [
+      105,
+      1,
+      111,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_body",
+    "face": "east",
+    "rect": [
+      113,
+      1,
+      119,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_body",
+    "face": "up",
+    "rect": [
+      121,
+      1,
+      129,
+      7
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_body",
+    "face": "down",
+    "rect": [
+      131,
+      1,
+      139,
+      7
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "north",
+    "rect": [
+      141,
+      1,
+      145,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "south",
+    "rect": [
+      147,
+      1,
+      151,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "west",
+    "rect": [
+      153,
+      1,
+      157,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "east",
+    "rect": [
+      159,
+      1,
+      163,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "up",
+    "rect": [
+      165,
+      1,
+      169,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_arm",
+    "face": "down",
+    "rect": [
+      171,
+      1,
+      175,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "north",
+    "rect": [
+      177,
+      1,
+      181,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "south",
+    "rect": [
+      183,
+      1,
+      187,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "west",
+    "rect": [
+      189,
+      1,
+      193,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "east",
+    "rect": [
+      195,
+      1,
+      199,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "up",
+    "rect": [
+      201,
+      1,
+      205,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_arm",
+    "face": "down",
+    "rect": [
+      207,
+      1,
+      211,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "north",
+    "rect": [
+      213,
+      1,
+      217,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "south",
+    "rect": [
+      219,
+      1,
+      223,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "west",
+    "rect": [
+      225,
+      1,
+      229,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "east",
+    "rect": [
+      231,
+      1,
+      235,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "up",
+    "rect": [
+      237,
+      1,
+      241,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_right_leg",
+    "face": "down",
+    "rect": [
+      243,
+      1,
+      247,
+      5
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "north",
+    "rect": [
+      249,
+      1,
+      253,
+      13
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "south",
+    "rect": [
+      1,
+      15,
+      5,
+      27
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "west",
+    "rect": [
+      7,
+      15,
+      11,
+      27
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "east",
+    "rect": [
+      13,
+      15,
+      17,
+      27
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "up",
+    "rect": [
+      19,
+      15,
+      23,
+      19
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "uniform_left_leg",
+    "face": "down",
+    "rect": [
+      25,
+      15,
+      29,
+      19
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "helmet_shell",
+    "face": "north",
+    "rect": [
+      31,
+      15,
+      40,
+      18
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_shell",
+    "face": "south",
+    "rect": [
+      42,
+      15,
+      51,
+      18
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_shell",
+    "face": "west",
+    "rect": [
+      53,
+      15,
+      62,
+      18
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_shell",
+    "face": "east",
+    "rect": [
+      64,
+      15,
+      73,
+      18
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_shell",
+    "face": "up",
+    "rect": [
+      75,
+      15,
+      84,
+      24
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_shell",
+    "face": "down",
+    "rect": [
+      86,
+      15,
+      95,
+      24
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_crown",
+    "face": "north",
+    "rect": [
+      97,
+      15,
+      105,
+      17
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_crown",
+    "face": "south",
+    "rect": [
+      107,
+      15,
+      115,
+      17
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_crown",
+    "face": "west",
+    "rect": [
+      117,
+      15,
+      125,
+      17
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_crown",
+    "face": "east",
+    "rect": [
+      127,
+      15,
+      135,
+      17
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_crown",
+    "face": "up",
+    "rect": [
+      137,
+      15,
+      145,
+      23
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_crown",
+    "face": "down",
+    "rect": [
+      147,
+      15,
+      155,
+      23
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_brim",
+    "face": "north",
+    "rect": [
+      157,
+      15,
+      167,
+      16
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_brim",
+    "face": "south",
+    "rect": [
+      169,
+      15,
+      179,
+      16
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_brim",
+    "face": "west",
+    "rect": [
+      181,
+      15,
+      182,
+      16
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_brim",
+    "face": "east",
+    "rect": [
+      184,
+      15,
+      185,
+      16
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_brim",
+    "face": "up",
+    "rect": [
+      187,
+      15,
+      197,
+      16
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_brim",
+    "face": "down",
+    "rect": [
+      199,
+      15,
+      209,
+      16
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_nape",
+    "face": "north",
+    "rect": [
+      211,
+      15,
+      220,
+      17
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_nape",
+    "face": "south",
+    "rect": [
+      222,
+      15,
+      231,
+      17
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_nape",
+    "face": "west",
+    "rect": [
+      233,
+      15,
+      234,
+      17
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_nape",
+    "face": "east",
+    "rect": [
+      236,
+      15,
+      237,
+      17
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_nape",
+    "face": "up",
+    "rect": [
+      239,
+      15,
+      248,
+      16
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "helmet_nape",
+    "face": "down",
+    "rect": [
+      1,
+      29,
+      10,
+      30
+    ],
+    "material": "helmet"
+  },
+  {
+    "name": "vest",
+    "face": "north",
+    "rect": [
+      12,
+      29,
+      21,
+      37
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "vest",
+    "face": "south",
+    "rect": [
+      23,
+      29,
+      32,
+      37
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "vest",
+    "face": "west",
+    "rect": [
+      34,
+      29,
+      41,
+      37
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "vest",
+    "face": "east",
+    "rect": [
+      43,
+      29,
+      50,
+      37
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "vest",
+    "face": "up",
+    "rect": [
+      52,
+      29,
+      61,
+      36
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "vest",
+    "face": "down",
+    "rect": [
+      63,
+      29,
+      72,
+      36
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_0",
+    "face": "north",
+    "rect": [
+      74,
+      29,
+      76,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_0",
+    "face": "south",
+    "rect": [
+      78,
+      29,
+      80,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_0",
+    "face": "west",
+    "rect": [
+      82,
+      29,
+      84,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_0",
+    "face": "east",
+    "rect": [
+      86,
+      29,
+      88,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_0",
+    "face": "up",
+    "rect": [
+      90,
+      29,
+      92,
+      31
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_0",
+    "face": "down",
+    "rect": [
+      94,
+      29,
+      96,
+      31
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_1",
+    "face": "north",
+    "rect": [
+      98,
+      29,
+      100,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_1",
+    "face": "south",
+    "rect": [
+      102,
+      29,
+      104,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_1",
+    "face": "west",
+    "rect": [
+      106,
+      29,
+      108,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_1",
+    "face": "east",
+    "rect": [
+      110,
+      29,
+      112,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_1",
+    "face": "up",
+    "rect": [
+      114,
+      29,
+      116,
+      31
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_1",
+    "face": "down",
+    "rect": [
+      118,
+      29,
+      120,
+      31
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_2",
+    "face": "north",
+    "rect": [
+      122,
+      29,
+      124,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_2",
+    "face": "south",
+    "rect": [
+      126,
+      29,
+      128,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_2",
+    "face": "west",
+    "rect": [
+      130,
+      29,
+      132,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_2",
+    "face": "east",
+    "rect": [
+      134,
+      29,
+      136,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_2",
+    "face": "up",
+    "rect": [
+      138,
+      29,
+      140,
+      31
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "chest_pouch_2",
+    "face": "down",
+    "rect": [
+      142,
+      29,
+      144,
+      31
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "belt",
+    "face": "north",
+    "rect": [
+      146,
+      29,
+      155,
+      30
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "belt",
+    "face": "south",
+    "rect": [
+      157,
+      29,
+      166,
+      30
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "belt",
+    "face": "west",
+    "rect": [
+      168,
+      29,
+      176,
+      30
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "belt",
+    "face": "east",
+    "rect": [
+      178,
+      29,
+      186,
+      30
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "belt",
+    "face": "up",
+    "rect": [
+      188,
+      29,
+      197,
+      37
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "belt",
+    "face": "down",
+    "rect": [
+      199,
+      29,
+      208,
+      37
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "canteen",
+    "face": "north",
+    "rect": [
+      210,
+      29,
+      212,
+      32
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "canteen",
+    "face": "south",
+    "rect": [
+      214,
+      29,
+      216,
+      32
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "canteen",
+    "face": "west",
+    "rect": [
+      218,
+      29,
+      221,
+      32
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "canteen",
+    "face": "east",
+    "rect": [
+      223,
+      29,
+      226,
+      32
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "canteen",
+    "face": "up",
+    "rect": [
+      228,
+      29,
+      230,
+      32
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "canteen",
+    "face": "down",
+    "rect": [
+      232,
+      29,
+      234,
+      32
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "utility_pouch",
+    "face": "north",
+    "rect": [
+      236,
+      29,
+      238,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "utility_pouch",
+    "face": "south",
+    "rect": [
+      240,
+      29,
+      242,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "utility_pouch",
+    "face": "west",
+    "rect": [
+      244,
+      29,
+      247,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "utility_pouch",
+    "face": "east",
+    "rect": [
+      249,
+      29,
+      252,
+      32
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "utility_pouch",
+    "face": "up",
+    "rect": [
+      1,
+      39,
+      3,
+      42
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "utility_pouch",
+    "face": "down",
+    "rect": [
+      5,
+      39,
+      7,
+      42
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack",
+    "face": "north",
+    "rect": [
+      9,
+      39,
+      16,
+      47
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack",
+    "face": "south",
+    "rect": [
+      18,
+      39,
+      25,
+      47
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack",
+    "face": "west",
+    "rect": [
+      27,
+      39,
+      30,
+      47
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack",
+    "face": "east",
+    "rect": [
+      32,
+      39,
+      35,
+      47
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack",
+    "face": "up",
+    "rect": [
+      37,
+      39,
+      44,
+      42
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack",
+    "face": "down",
+    "rect": [
+      46,
+      39,
+      53,
+      42
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack_flap",
+    "face": "north",
+    "rect": [
+      55,
+      39,
+      63,
+      41
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack_flap",
+    "face": "south",
+    "rect": [
+      65,
+      39,
+      73,
+      41
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack_flap",
+    "face": "west",
+    "rect": [
+      75,
+      39,
+      76,
+      41
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack_flap",
+    "face": "east",
+    "rect": [
+      78,
+      39,
+      79,
+      41
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack_flap",
+    "face": "up",
+    "rect": [
+      81,
+      39,
+      89,
+      40
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "backpack_flap",
+    "face": "down",
+    "rect": [
+      91,
+      39,
+      99,
+      40
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_left",
+    "face": "north",
+    "rect": [
+      101,
+      39,
+      103,
+      44
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_left",
+    "face": "south",
+    "rect": [
+      105,
+      39,
+      107,
+      44
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_left",
+    "face": "west",
+    "rect": [
+      109,
+      39,
+      112,
+      44
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_left",
+    "face": "east",
+    "rect": [
+      114,
+      39,
+      117,
+      44
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_left",
+    "face": "up",
+    "rect": [
+      119,
+      39,
+      121,
+      42
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_left",
+    "face": "down",
+    "rect": [
+      123,
+      39,
+      125,
+      42
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_right",
+    "face": "north",
+    "rect": [
+      127,
+      39,
+      129,
+      44
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_right",
+    "face": "south",
+    "rect": [
+      131,
+      39,
+      133,
+      44
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_right",
+    "face": "west",
+    "rect": [
+      135,
+      39,
+      138,
+      44
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_right",
+    "face": "east",
+    "rect": [
+      140,
+      39,
+      143,
+      44
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_right",
+    "face": "up",
+    "rect": [
+      145,
+      39,
+      147,
+      42
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "pack_side_right",
+    "face": "down",
+    "rect": [
+      149,
+      39,
+      151,
+      42
+    ],
+    "material": "webbing"
+  },
+  {
+    "name": "elbow_cap_right",
+    "face": "down",
+    "rect": [
+      153,
+      39,
+      157,
+      43
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "elbow_cap_right",
+    "face": "up",
+    "rect": [
+      159,
+      39,
+      163,
+      43
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "elbow_cap_left",
+    "face": "down",
+    "rect": [
+      165,
+      39,
+      169,
+      43
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "elbow_cap_left",
+    "face": "up",
+    "rect": [
+      171,
+      39,
+      175,
+      43
+    ],
+    "material": "cloth"
+  },
+  {
+    "name": "verba_main_tube",
+    "face": "up",
+    "rect": [
+      177,
+      39,
+      238,
+      41
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_main_tube",
+    "face": "up",
+    "rect": [
+      1,
+      49,
+      62,
+      51
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_main_tube",
+    "face": "up",
+    "rect": [
+      64,
+      49,
+      125,
+      51
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_main_tube",
+    "face": "west",
+    "rect": [
+      127,
+      49,
+      188,
+      51
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_main_tube",
+    "face": "west",
+    "rect": [
+      190,
+      49,
+      251,
+      51
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_main_tube",
+    "face": "down",
+    "rect": [
+      1,
+      53,
+      62,
+      55
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_main_tube",
+    "face": "down",
+    "rect": [
+      64,
+      53,
+      125,
+      55
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_main_tube",
+    "face": "east",
+    "rect": [
+      127,
+      53,
+      188,
+      55
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_main_tube",
+    "face": "north",
+    "rect": [
+      190,
+      53,
+      194,
+      57
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_main_tube",
+    "face": "south",
+    "rect": [
+      196,
+      53,
+      200,
+      57
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_housing",
+    "face": "east",
+    "rect": [
+      202,
+      53,
+      209,
+      55
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_housing",
+    "face": "up",
+    "rect": [
+      211,
+      53,
+      218,
+      55
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_housing",
+    "face": "up",
+    "rect": [
+      220,
+      53,
+      227,
+      55
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_housing",
+    "face": "west",
+    "rect": [
+      229,
+      53,
+      236,
+      55
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_housing",
+    "face": "west",
+    "rect": [
+      238,
+      53,
+      245,
+      55
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_housing",
+    "face": "down",
+    "rect": [
+      247,
+      53,
+      254,
+      55
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_housing",
+    "face": "down",
+    "rect": [
+      1,
+      59,
+      8,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_housing",
+    "face": "east",
+    "rect": [
+      10,
+      59,
+      17,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_housing",
+    "face": "north",
+    "rect": [
+      19,
+      59,
+      24,
+      64
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_housing",
+    "face": "south",
+    "rect": [
+      26,
+      59,
+      31,
+      64
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "east",
+    "rect": [
+      33,
+      59,
+      35,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "down",
+    "rect": [
+      37,
+      59,
+      39,
+      60
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "north",
+    "rect": [
+      41,
+      59,
+      46,
+      64
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "south",
+    "rect": [
+      48,
+      59,
+      53,
+      64
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "up",
+    "rect": [
+      55,
+      59,
+      57,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "down",
+    "rect": [
+      59,
+      59,
+      61,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "west",
+    "rect": [
+      63,
+      59,
+      65,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "down",
+    "rect": [
+      67,
+      59,
+      69,
+      60
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "west",
+    "rect": [
+      71,
+      59,
+      73,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "east",
+    "rect": [
+      75,
+      59,
+      77,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "west",
+    "rect": [
+      79,
+      59,
+      81,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "east",
+    "rect": [
+      83,
+      59,
+      85,
+      60
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "down",
+    "rect": [
+      87,
+      59,
+      89,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "up",
+    "rect": [
+      91,
+      59,
+      93,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "down",
+    "rect": [
+      95,
+      59,
+      97,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "up",
+    "rect": [
+      99,
+      59,
+      101,
+      60
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "east",
+    "rect": [
+      103,
+      59,
+      105,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_rim",
+    "face": "west",
+    "rect": [
+      107,
+      59,
+      109,
+      61
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_recess",
+    "face": "up",
+    "rect": [
+      111,
+      59,
+      112,
+      60
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_recess",
+    "face": "up",
+    "rect": [
+      114,
+      59,
+      115,
+      61
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_recess",
+    "face": "up",
+    "rect": [
+      117,
+      59,
+      118,
+      60
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_recess",
+    "face": "west",
+    "rect": [
+      120,
+      59,
+      121,
+      61
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_recess",
+    "face": "west",
+    "rect": [
+      123,
+      59,
+      124,
+      60
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_recess",
+    "face": "down",
+    "rect": [
+      126,
+      59,
+      127,
+      61
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_recess",
+    "face": "down",
+    "rect": [
+      129,
+      59,
+      130,
+      60
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_recess",
+    "face": "east",
+    "rect": [
+      132,
+      59,
+      133,
+      61
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_recess",
+    "face": "north",
+    "rect": [
+      135,
+      59,
+      139,
+      63
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_recess",
+    "face": "south",
+    "rect": [
+      141,
+      59,
+      145,
+      63
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "up",
+    "rect": [
+      147,
+      59,
+      149,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "west",
+    "rect": [
+      151,
+      59,
+      153,
+      60
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "north",
+    "rect": [
+      155,
+      59,
+      160,
+      64
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "south",
+    "rect": [
+      162,
+      59,
+      167,
+      64
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "up",
+    "rect": [
+      169,
+      59,
+      171,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "down",
+    "rect": [
+      173,
+      59,
+      175,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "up",
+    "rect": [
+      177,
+      59,
+      179,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "east",
+    "rect": [
+      181,
+      59,
+      183,
+      60
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "west",
+    "rect": [
+      185,
+      59,
+      187,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "east",
+    "rect": [
+      189,
+      59,
+      191,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "down",
+    "rect": [
+      193,
+      59,
+      195,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "east",
+    "rect": [
+      197,
+      59,
+      199,
+      60
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "down",
+    "rect": [
+      201,
+      59,
+      203,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "up",
+    "rect": [
+      205,
+      59,
+      207,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "east",
+    "rect": [
+      209,
+      59,
+      211,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "west",
+    "rect": [
+      213,
+      59,
+      215,
+      60
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "east",
+    "rect": [
+      217,
+      59,
+      219,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_rim",
+    "face": "west",
+    "rect": [
+      221,
+      59,
+      223,
+      61
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_recess",
+    "face": "east",
+    "rect": [
+      225,
+      59,
+      226,
+      60
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_rear_recess",
+    "face": "up",
+    "rect": [
+      228,
+      59,
+      229,
+      61
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_rear_recess",
+    "face": "west",
+    "rect": [
+      231,
+      59,
+      232,
+      60
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_rear_recess",
+    "face": "west",
+    "rect": [
+      234,
+      59,
+      235,
+      61
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_rear_recess",
+    "face": "west",
+    "rect": [
+      237,
+      59,
+      238,
+      60
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_rear_recess",
+    "face": "down",
+    "rect": [
+      240,
+      59,
+      241,
+      61
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_rear_recess",
+    "face": "east",
+    "rect": [
+      243,
+      59,
+      244,
+      60
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_rear_recess",
+    "face": "east",
+    "rect": [
+      246,
+      59,
+      247,
+      61
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_rear_recess",
+    "face": "north",
+    "rect": [
+      249,
+      59,
+      252,
+      62
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_rear_recess",
+    "face": "south",
+    "rect": [
+      1,
+      66,
+      4,
+      69
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_clamp_0",
+    "face": "east",
+    "rect": [
+      6,
+      66,
+      7,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_0",
+    "face": "up",
+    "rect": [
+      9,
+      66,
+      10,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_0",
+    "face": "west",
+    "rect": [
+      12,
+      66,
+      13,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_0",
+    "face": "west",
+    "rect": [
+      15,
+      66,
+      16,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_0",
+    "face": "west",
+    "rect": [
+      18,
+      66,
+      19,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_0",
+    "face": "down",
+    "rect": [
+      21,
+      66,
+      22,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_0",
+    "face": "down",
+    "rect": [
+      24,
+      66,
+      25,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_0",
+    "face": "east",
+    "rect": [
+      27,
+      66,
+      28,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_0",
+    "face": "north",
+    "rect": [
+      30,
+      66,
+      34,
+      70
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_0",
+    "face": "south",
+    "rect": [
+      36,
+      66,
+      40,
+      70
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_1",
+    "face": "east",
+    "rect": [
+      42,
+      66,
+      43,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_1",
+    "face": "up",
+    "rect": [
+      45,
+      66,
+      46,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_1",
+    "face": "west",
+    "rect": [
+      48,
+      66,
+      49,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_1",
+    "face": "west",
+    "rect": [
+      51,
+      66,
+      52,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_1",
+    "face": "west",
+    "rect": [
+      54,
+      66,
+      55,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_1",
+    "face": "down",
+    "rect": [
+      57,
+      66,
+      58,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_1",
+    "face": "down",
+    "rect": [
+      60,
+      66,
+      61,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_1",
+    "face": "east",
+    "rect": [
+      63,
+      66,
+      64,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_1",
+    "face": "north",
+    "rect": [
+      66,
+      66,
+      70,
+      70
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_1",
+    "face": "south",
+    "rect": [
+      72,
+      66,
+      76,
+      70
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_2",
+    "face": "east",
+    "rect": [
+      78,
+      66,
+      79,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_2",
+    "face": "up",
+    "rect": [
+      81,
+      66,
+      82,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_2",
+    "face": "west",
+    "rect": [
+      84,
+      66,
+      85,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_2",
+    "face": "west",
+    "rect": [
+      87,
+      66,
+      88,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_2",
+    "face": "west",
+    "rect": [
+      90,
+      66,
+      91,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_2",
+    "face": "down",
+    "rect": [
+      93,
+      66,
+      94,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_2",
+    "face": "down",
+    "rect": [
+      96,
+      66,
+      97,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_2",
+    "face": "east",
+    "rect": [
+      99,
+      66,
+      100,
+      68
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_2",
+    "face": "north",
+    "rect": [
+      102,
+      66,
+      106,
+      70
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_clamp_2",
+    "face": "south",
+    "rect": [
+      108,
+      66,
+      112,
+      70
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_control_housing",
+    "face": "up",
+    "rect": [
+      114,
+      66,
+      124,
+      70
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_control_housing",
+    "face": "south",
+    "rect": [
+      126,
+      66,
+      133,
+      70
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_control_housing",
+    "face": "down",
+    "rect": [
+      135,
+      66,
+      142,
+      70
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_control_housing",
+    "face": "north",
+    "rect": [
+      144,
+      66,
+      151,
+      70
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_control_housing",
+    "face": "west",
+    "rect": [
+      153,
+      66,
+      163,
+      73
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_control_housing",
+    "face": "east",
+    "rect": [
+      165,
+      66,
+      175,
+      73
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_trigger_grip",
+    "face": "up",
+    "rect": [
+      177,
+      66,
+      180,
+      68
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_trigger_grip",
+    "face": "south",
+    "rect": [
+      182,
+      66,
+      188,
+      68
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_trigger_grip",
+    "face": "down",
+    "rect": [
+      190,
+      66,
+      193,
+      68
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_trigger_grip",
+    "face": "north",
+    "rect": [
+      195,
+      66,
+      201,
+      68
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_trigger_grip",
+    "face": "west",
+    "rect": [
+      203,
+      66,
+      206,
+      72
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_trigger_grip",
+    "face": "east",
+    "rect": [
+      208,
+      66,
+      211,
+      72
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_trigger_guard_front",
+    "face": "north",
+    "rect": [
+      213,
+      66,
+      214,
+      70
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_trigger_guard_front",
+    "face": "south",
+    "rect": [
+      216,
+      66,
+      217,
+      70
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_trigger_guard_front",
+    "face": "west",
+    "rect": [
+      219,
+      66,
+      220,
+      70
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_trigger_guard_front",
+    "face": "east",
+    "rect": [
+      222,
+      66,
+      223,
+      70
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_trigger_guard_front",
+    "face": "up",
+    "rect": [
+      225,
+      66,
+      226,
+      67
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_trigger_guard_front",
+    "face": "down",
+    "rect": [
+      228,
+      66,
+      229,
+      67
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_trigger_guard_bottom",
+    "face": "north",
+    "rect": [
+      231,
+      66,
+      232,
+      67
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_trigger_guard_bottom",
+    "face": "south",
+    "rect": [
+      234,
+      66,
+      235,
+      67
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_trigger_guard_bottom",
+    "face": "west",
+    "rect": [
+      237,
+      66,
+      240,
+      67
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_trigger_guard_bottom",
+    "face": "east",
+    "rect": [
+      242,
+      66,
+      245,
+      67
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_trigger_guard_bottom",
+    "face": "up",
+    "rect": [
+      247,
+      66,
+      248,
+      69
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_trigger_guard_bottom",
+    "face": "down",
+    "rect": [
+      250,
+      66,
+      251,
+      69
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_front_lower_unit",
+    "face": "east",
+    "rect": [
+      1,
+      75,
+      7,
+      76
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_lower_unit",
+    "face": "up",
+    "rect": [
+      9,
+      75,
+      15,
+      77
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_lower_unit",
+    "face": "west",
+    "rect": [
+      17,
+      75,
+      23,
+      76
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_lower_unit",
+    "face": "west",
+    "rect": [
+      25,
+      75,
+      31,
+      77
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_lower_unit",
+    "face": "west",
+    "rect": [
+      33,
+      75,
+      39,
+      76
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_lower_unit",
+    "face": "down",
+    "rect": [
+      41,
+      75,
+      47,
+      77
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_lower_unit",
+    "face": "down",
+    "rect": [
+      49,
+      75,
+      55,
+      76
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_lower_unit",
+    "face": "east",
+    "rect": [
+      57,
+      75,
+      63,
+      77
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_lower_unit",
+    "face": "north",
+    "rect": [
+      65,
+      75,
+      68,
+      78
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_lower_unit",
+    "face": "south",
+    "rect": [
+      70,
+      75,
+      73,
+      78
+    ],
+    "material": "tube_olive"
+  },
+  {
+    "name": "verba_front_lower_collar",
+    "face": "east",
+    "rect": [
+      75,
+      75,
+      78,
+      76
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_lower_collar",
+    "face": "up",
+    "rect": [
+      80,
+      75,
+      83,
+      77
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_lower_collar",
+    "face": "up",
+    "rect": [
+      85,
+      75,
+      88,
+      76
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_lower_collar",
+    "face": "west",
+    "rect": [
+      90,
+      75,
+      93,
+      77
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_lower_collar",
+    "face": "west",
+    "rect": [
+      95,
+      75,
+      98,
+      76
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_lower_collar",
+    "face": "down",
+    "rect": [
+      100,
+      75,
+      103,
+      77
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_lower_collar",
+    "face": "down",
+    "rect": [
+      105,
+      75,
+      108,
+      76
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_lower_collar",
+    "face": "east",
+    "rect": [
+      110,
+      75,
+      113,
+      77
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_lower_collar",
+    "face": "north",
+    "rect": [
+      115,
+      75,
+      119,
+      79
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_lower_collar",
+    "face": "south",
+    "rect": [
+      121,
+      75,
+      125,
+      79
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_front_unit_mount",
+    "face": "north",
+    "rect": [
+      127,
+      75,
+      130,
+      80
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_front_unit_mount",
+    "face": "south",
+    "rect": [
+      132,
+      75,
+      135,
+      80
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_front_unit_mount",
+    "face": "west",
+    "rect": [
+      137,
+      75,
+      140,
+      80
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_front_unit_mount",
+    "face": "east",
+    "rect": [
+      142,
+      75,
+      145,
+      80
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_front_unit_mount",
+    "face": "up",
+    "rect": [
+      147,
+      75,
+      150,
+      78
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_front_unit_mount",
+    "face": "down",
+    "rect": [
+      152,
+      75,
+      155,
+      78
+    ],
+    "material": "control_olive"
+  },
+  {
+    "name": "verba_shoulder_pad",
+    "face": "down",
+    "rect": [
+      157,
+      75,
+      163,
+      81
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_shoulder_pad",
+    "face": "south",
+    "rect": [
+      165,
+      75,
+      170,
+      81
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_shoulder_pad",
+    "face": "up",
+    "rect": [
+      172,
+      75,
+      178,
+      81
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_shoulder_pad",
+    "face": "north",
+    "rect": [
+      180,
+      75,
+      185,
+      81
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_shoulder_pad",
+    "face": "west",
+    "rect": [
+      187,
+      75,
+      193,
+      80
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_shoulder_pad",
+    "face": "east",
+    "rect": [
+      195,
+      75,
+      201,
+      80
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_sight_side_rail",
+    "face": "north",
+    "rect": [
+      203,
+      75,
+      205,
+      76
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_side_rail",
+    "face": "south",
+    "rect": [
+      207,
+      75,
+      209,
+      76
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_side_rail",
+    "face": "west",
+    "rect": [
+      211,
+      75,
+      219,
+      76
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_side_rail",
+    "face": "east",
+    "rect": [
+      221,
+      75,
+      229,
+      76
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_side_rail",
+    "face": "up",
+    "rect": [
+      231,
+      75,
+      233,
+      83
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_side_rail",
+    "face": "down",
+    "rect": [
+      235,
+      75,
+      237,
+      83
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_mount",
+    "face": "down",
+    "rect": [
+      239,
+      75,
+      241,
+      76
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_mount",
+    "face": "south",
+    "rect": [
+      243,
+      75,
+      246,
+      76
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_mount",
+    "face": "up",
+    "rect": [
+      248,
+      75,
+      250,
+      76
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_mount",
+    "face": "north",
+    "rect": [
+      252,
+      75,
+      255,
+      76
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_mount",
+    "face": "west",
+    "rect": [
+      1,
+      85,
+      5,
+      88
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_mount",
+    "face": "east",
+    "rect": [
+      7,
+      85,
+      11,
+      88
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_body",
+    "face": "east",
+    "rect": [
+      13,
+      85,
+      19,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_body",
+    "face": "up",
+    "rect": [
+      21,
+      85,
+      27,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_body",
+    "face": "west",
+    "rect": [
+      29,
+      85,
+      35,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_body",
+    "face": "west",
+    "rect": [
+      37,
+      85,
+      43,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_body",
+    "face": "west",
+    "rect": [
+      45,
+      85,
+      51,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_body",
+    "face": "down",
+    "rect": [
+      53,
+      85,
+      59,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_body",
+    "face": "east",
+    "rect": [
+      61,
+      85,
+      67,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_body",
+    "face": "east",
+    "rect": [
+      69,
+      85,
+      75,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_body",
+    "face": "north",
+    "rect": [
+      77,
+      85,
+      79,
+      87
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_body",
+    "face": "south",
+    "rect": [
+      81,
+      85,
+      83,
+      87
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_sight_front",
+    "face": "up",
+    "rect": [
+      85,
+      85,
+      86,
+      86
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_sight_front",
+    "face": "up",
+    "rect": [
+      88,
+      85,
+      89,
+      86
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_sight_front",
+    "face": "up",
+    "rect": [
+      91,
+      85,
+      92,
+      86
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_sight_front",
+    "face": "west",
+    "rect": [
+      94,
+      85,
+      95,
+      86
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_sight_front",
+    "face": "down",
+    "rect": [
+      97,
+      85,
+      98,
+      86
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_sight_front",
+    "face": "down",
+    "rect": [
+      100,
+      85,
+      101,
+      86
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_sight_front",
+    "face": "down",
+    "rect": [
+      103,
+      85,
+      104,
+      86
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_sight_front",
+    "face": "east",
+    "rect": [
+      106,
+      85,
+      107,
+      86
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_sight_front",
+    "face": "north",
+    "rect": [
+      109,
+      85,
+      111,
+      87
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_sight_front",
+    "face": "south",
+    "rect": [
+      113,
+      85,
+      115,
+      87
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_sight_eyecup",
+    "face": "east",
+    "rect": [
+      117,
+      85,
+      119,
+      86
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_sight_eyecup",
+    "face": "up",
+    "rect": [
+      121,
+      85,
+      123,
+      86
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_sight_eyecup",
+    "face": "up",
+    "rect": [
+      125,
+      85,
+      127,
+      86
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_sight_eyecup",
+    "face": "west",
+    "rect": [
+      129,
+      85,
+      131,
+      86
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_sight_eyecup",
+    "face": "west",
+    "rect": [
+      133,
+      85,
+      135,
+      86
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_sight_eyecup",
+    "face": "down",
+    "rect": [
+      137,
+      85,
+      139,
+      86
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_sight_eyecup",
+    "face": "east",
+    "rect": [
+      141,
+      85,
+      143,
+      86
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_sight_eyecup",
+    "face": "east",
+    "rect": [
+      145,
+      85,
+      147,
+      86
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_sight_eyecup",
+    "face": "north",
+    "rect": [
+      149,
+      85,
+      151,
+      87
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_sight_eyecup",
+    "face": "south",
+    "rect": [
+      153,
+      85,
+      155,
+      87
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_rear_sight_post",
+    "face": "north",
+    "rect": [
+      157,
+      85,
+      158,
+      87
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_sight_post",
+    "face": "south",
+    "rect": [
+      160,
+      85,
+      161,
+      87
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_sight_post",
+    "face": "west",
+    "rect": [
+      163,
+      85,
+      164,
+      87
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_sight_post",
+    "face": "east",
+    "rect": [
+      166,
+      85,
+      167,
+      87
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_sight_post",
+    "face": "up",
+    "rect": [
+      169,
+      85,
+      170,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_rear_sight_post",
+    "face": "down",
+    "rect": [
+      172,
+      85,
+      173,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_front_sight_post",
+    "face": "north",
+    "rect": [
+      175,
+      85,
+      176,
+      87
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_front_sight_post",
+    "face": "south",
+    "rect": [
+      178,
+      85,
+      179,
+      87
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_front_sight_post",
+    "face": "west",
+    "rect": [
+      181,
+      85,
+      182,
+      87
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_front_sight_post",
+    "face": "east",
+    "rect": [
+      184,
+      85,
+      185,
+      87
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_front_sight_post",
+    "face": "up",
+    "rect": [
+      187,
+      85,
+      188,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_front_sight_post",
+    "face": "down",
+    "rect": [
+      190,
+      85,
+      191,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_control_panel",
+    "face": "north",
+    "rect": [
+      193,
+      85,
+      194,
+      89
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_control_panel",
+    "face": "south",
+    "rect": [
+      196,
+      85,
+      197,
+      89
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_control_panel",
+    "face": "west",
+    "rect": [
+      199,
+      85,
+      203,
+      89
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_control_panel",
+    "face": "east",
+    "rect": [
+      205,
+      85,
+      209,
+      89
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_control_panel",
+    "face": "up",
+    "rect": [
+      211,
+      85,
+      212,
+      89
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_control_panel",
+    "face": "down",
+    "rect": [
+      214,
+      85,
+      215,
+      89
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_control_panel_latch",
+    "face": "north",
+    "rect": [
+      217,
+      85,
+      218,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_control_panel_latch",
+    "face": "south",
+    "rect": [
+      220,
+      85,
+      221,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_control_panel_latch",
+    "face": "west",
+    "rect": [
+      223,
+      85,
+      224,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_control_panel_latch",
+    "face": "east",
+    "rect": [
+      226,
+      85,
+      227,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_control_panel_latch",
+    "face": "up",
+    "rect": [
+      229,
+      85,
+      230,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_control_panel_latch",
+    "face": "down",
+    "rect": [
+      232,
+      85,
+      233,
+      86
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_carry_lug_front",
+    "face": "north",
+    "rect": [
+      235,
+      85,
+      237,
+      86
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_lug_front",
+    "face": "south",
+    "rect": [
+      239,
+      85,
+      241,
+      86
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_lug_front",
+    "face": "west",
+    "rect": [
+      243,
+      85,
+      245,
+      86
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_lug_front",
+    "face": "east",
+    "rect": [
+      247,
+      85,
+      249,
+      86
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_lug_front",
+    "face": "up",
+    "rect": [
+      251,
+      85,
+      253,
+      87
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_lug_front",
+    "face": "down",
+    "rect": [
+      1,
+      91,
+      3,
+      93
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_lug_rear",
+    "face": "north",
+    "rect": [
+      5,
+      91,
+      7,
+      92
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_lug_rear",
+    "face": "south",
+    "rect": [
+      9,
+      91,
+      11,
+      92
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_lug_rear",
+    "face": "west",
+    "rect": [
+      13,
+      91,
+      15,
+      92
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_lug_rear",
+    "face": "east",
+    "rect": [
+      17,
+      91,
+      19,
+      92
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_lug_rear",
+    "face": "up",
+    "rect": [
+      21,
+      91,
+      23,
+      93
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_lug_rear",
+    "face": "down",
+    "rect": [
+      25,
+      91,
+      27,
+      93
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_handle",
+    "face": "north",
+    "rect": [
+      29,
+      91,
+      30,
+      92
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_carry_handle",
+    "face": "south",
+    "rect": [
+      32,
+      91,
+      33,
+      92
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_carry_handle",
+    "face": "west",
+    "rect": [
+      35,
+      91,
+      41,
+      92
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_carry_handle",
+    "face": "east",
+    "rect": [
+      43,
+      91,
+      49,
+      92
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_carry_handle",
+    "face": "up",
+    "rect": [
+      51,
+      91,
+      52,
+      97
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_carry_handle",
+    "face": "down",
+    "rect": [
+      54,
+      91,
+      55,
+      97
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_carry_handle_rear_support",
+    "face": "north",
+    "rect": [
+      57,
+      91,
+      59,
+      92
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_handle_rear_support",
+    "face": "south",
+    "rect": [
+      61,
+      91,
+      63,
+      92
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_handle_rear_support",
+    "face": "west",
+    "rect": [
+      65,
+      91,
+      66,
+      92
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_handle_rear_support",
+    "face": "east",
+    "rect": [
+      68,
+      91,
+      69,
+      92
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_handle_rear_support",
+    "face": "up",
+    "rect": [
+      71,
+      91,
+      73,
+      92
+    ],
+    "material": "stock"
+  },
+  {
+    "name": "verba_carry_handle_rear_support",
+    "face": "down",
+    "rect": [
+      75,
+      91,
+      77,
+      92
+    ],
+    "material": "stock"
+  }
+]

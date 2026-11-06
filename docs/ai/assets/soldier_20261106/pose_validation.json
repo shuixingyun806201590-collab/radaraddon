@@ -1,0 +1,178 @@
+{
+  "clips": [
+    {
+      "model": "soldier_rifle",
+      "clip": "hold",
+      "pair_checks": 7000,
+      "max_bone_length_error_pixels": 2.6645352591003757e-15
+    },
+    {
+      "model": "soldier_rifle",
+      "clip": "aim",
+      "pair_checks": 10360,
+      "max_bone_length_error_pixels": 2.6645352591003757e-15
+    },
+    {
+      "model": "soldier_rifle",
+      "clip": "reload",
+      "pair_checks": 9240,
+      "max_bone_length_error_pixels": 3.552713678800501e-15
+    },
+    {
+      "model": "soldier_rifle",
+      "clip": "walk",
+      "pair_checks": 3640,
+      "max_bone_length_error_pixels": 1.7763568394002505e-15
+    },
+    {
+      "model": "soldier_lmg",
+      "clip": "hold",
+      "pair_checks": 8750,
+      "max_bone_length_error_pixels": 1.7763568394002505e-15
+    },
+    {
+      "model": "soldier_lmg",
+      "clip": "aim",
+      "pair_checks": 12950,
+      "max_bone_length_error_pixels": 3.552713678800501e-15
+    },
+    {
+      "model": "soldier_lmg",
+      "clip": "reload",
+      "pair_checks": 11550,
+      "max_bone_length_error_pixels": 3.552713678800501e-15
+    },
+    {
+      "model": "soldier_lmg",
+      "clip": "walk",
+      "pair_checks": 4550,
+      "max_bone_length_error_pixels": 1.7763568394002505e-15
+    },
+    {
+      "model": "soldier_sniper",
+      "clip": "hold",
+      "pair_checks": 10750,
+      "max_bone_length_error_pixels": 1.7763568394002505e-15
+    },
+    {
+      "model": "soldier_sniper",
+      "clip": "aim",
+      "pair_checks": 15910,
+      "max_bone_length_error_pixels": 2.6645352591003757e-15
+    },
+    {
+      "model": "soldier_sniper",
+      "clip": "reload",
+      "pair_checks": 14190,
+      "max_bone_length_error_pixels": 3.552713678800501e-15
+    },
+    {
+      "model": "soldier_sniper",
+      "clip": "walk",
+      "pair_checks": 5590,
+      "max_bone_length_error_pixels": 1.7763568394002505e-15
+    },
+    {
+      "model": "soldier_verba",
+      "clip": "hold",
+      "pair_checks": 7500,
+      "max_bone_length_error_pixels": 3.552713678800501e-15
+    },
+    {
+      "model": "soldier_verba",
+      "clip": "aim",
+      "pair_checks": 11100,
+      "max_bone_length_error_pixels": 3.552713678800501e-15
+    },
+    {
+      "model": "soldier_verba",
+      "clip": "walk",
+      "pair_checks": 3900,
+      "max_bone_length_error_pixels": 1.7763568394002505e-15
+    }
+  ],
+  "unchanged_r3_files": [
+    {
+      "file": "docs/ai/assets/soldier_20261106/field_rifle.bbmodel",
+      "sha256": "1ac149ff3d0241b3d12c5274790e8dfc59f0d1a96cb6b3b641fa9a52cfd84532"
+    },
+    {
+      "file": "docs/ai/assets/soldier_20261106/field_rifle.glb",
+      "sha256": "6f1750e29c717a91d42f4ae6605ef5fd79551a39a19698be1913df66fff74473"
+    },
+    {
+      "file": "docs/ai/assets/soldier_20261106/field_rifle.png",
+      "sha256": "69161dd4122089d078d1e267fd2bc776d5b6981034eedfbe6643a3983f3e9403"
+    },
+    {
+      "file": "docs/ai/assets/soldier_20261106/squad_lmg.bbmodel",
+      "sha256": "427fe484cee464ce9bc844d3ec17afd66ecf7b576808ee73a5d48f5fd347bd41"
+    },
+    {
+      "file": "docs/ai/assets/soldier_20261106/squad_lmg.glb",
+      "sha256": "b3c792d5a94bf275bdc8df39c9aaed2cded3b98c4e028ecd36617d5240795d9a"
+    },
+    {
+      "file": "docs/ai/assets/soldier_20261106/squad_lmg.png",
+      "sha256": "52d82b605a5165d2eab84400ded0ed77ef00656397fa7b1dce23f79b23e5c032"
+    },
+    {
+      "file": "docs/ai/assets/soldier_20261106/marksman_svd.bbmodel",
+      "sha256": "eaab2340330bf92b9e487813d04fce44c7905307fc084ea4535b160ab5d0cd4a"
+    },
+    {
+      "file": "docs/ai/assets/soldier_20261106/marksman_svd.glb",
+      "sha256": "efd793d49aedcb80db9f87470339d146239ade3337bf25967efb8b7019680cdf"
+    },
+    {
+      "file": "docs/ai/assets/soldier_20261106/marksman_svd.png",
+      "sha256": "73ef7c0c2697d6fc51ad345374efb016fa8239ac23dd07f72868b4809c2dba3f"
+    },
+    {
+      "file": "docs/ai/assets/soldier_20261106/soldier_unarmed.bbmodel",
+      "sha256": "d5c9986122ab35c84f1bb49ec8f361ff53a62e9678035713e23afe2629276535"
+    },
+    {
+      "file": "docs/ai/assets/soldier_20261106/soldier_unarmed.glb",
+      "sha256": "dfe168176fdc44327a44cd1021a3a42b62511b46abe767e572e513607c2ea3c0"
+    },
+    {
+      "file": "docs/ai/assets/soldier_20261106/soldier_unarmed.png",
+      "sha256": "fb5b8b0dcb4a371b926434569517b03463b249e08595026c8e61b3598abd9c37"
+    }
+  ],
+  "mutations": [
+    "launcher_translated_into_helmet",
+    "shoulder_pad_shifted_10px",
+    "rejected_undersized_launcher_085"
+  ],
+  "held_proportions": [
+    {
+      "model": "soldier_rifle",
+      "weapon_length_model_pixels": 20.215999999999998,
+      "weapon_length_over_helmet_height": 0.5694647887323943
+    },
+    {
+      "model": "soldier_lmg",
+      "weapon_length_model_pixels": 26.012999999999998,
+      "weapon_length_over_helmet_height": 0.7327605633802816
+    },
+    {
+      "model": "soldier_sniper",
+      "weapon_length_model_pixels": 28.886199999999995,
+      "weapon_length_over_helmet_height": 0.8136957746478872
+    },
+    {
+      "model": "soldier_verba",
+      "weapon_length_model_pixels": 32.3,
+      "weapon_length_over_helmet_height": 0.9098591549295774
+    }
+  ],
+  "stock_contacts": [
+    "soldier_rifle",
+    "soldier_lmg",
+    "soldier_sniper"
+  ],
+  "scope": "10 Hz exported BB poses; weapons vs face/nose/helmet/backpack OBBs; not all-body swept collision",
+  "shoulder_pad_contacts_upper_arm": true
+}

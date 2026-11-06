@@ -1,0 +1,35 @@
+{
+  "revision": "R4 user proportion correction",
+  "purpose": "Observed exterior proportions and third-person pose references for a Minecraft character, not operational instruction.",
+  "user_reference_set": {
+    "source": "2026-11-06 user-supplied photographs in conversation; inspected directly",
+    "observations": ["AK shoulder-held standing profile and visible receiver ahead of hands", "SVD foreend-supported and magazine-supported shoulder poses, plus diagonal carry", "PKM low diagonal carry with support under the forward gun body, and a prone bipod pose"],
+    "applied": "Increase held AK/PKM/SVD proportions to 0.95/0.92/0.94 of their independent art; lower gun stocks onto shoulders; use under-body PKM carry support, transitioning around the side to the standing upper-handle pose.",
+    "not_added": "Prone/kneeling leg animations and dynamic slings are outside this holding-pose pass. No claim that every photographed stance is replicated."
+  },
+  "references": [
+    {
+      "weapon": "AK family",
+      "page": "https://www.dvidshub.net/image/4803628/ak-range",
+      "photo": "https://d1ldvf68ux039x.cloudfront.net/thumbs/photos/1810/4803628/1000w_q95.jpg",
+      "downloaded_and_viewed": true,
+      "observation": "Stock at shoulder, receiver above the trigger hand, support palm under wooden handguard, elbows below the weapon. Folding-stock reference is used for pose only; the art keeps the existing wooden-stock AK silhouette."
+    },
+    {
+      "weapon": "PKM",
+      "page": "https://www.valka.cz/7-62-mm-modernizovany-kulomet-Kalasnikova-PKM-t251246",
+      "photo": "https://www.valka.cz/attachments/8318/PKM_-_obr_2.jpg",
+      "downloaded_and_viewed": true,
+      "observation": "Long receiver/barrel, large stock at shoulder, left hand placed on the upper carrying handle in this standing photograph. Art uses this distinct hand position; reference belt and deployed bipod are not copied into the animation."
+    },
+    {
+      "weapon": "SVD",
+      "page": "https://laststandonzombieisland.com/tag/ukraine-svd/",
+      "photo": "https://i0.wp.com/laststandonzombieisland.com/wp-content/uploads/2015/05/sdv-svd-draganuov-ukraine.jpg?ssl=1",
+      "downloaded_and_viewed": true,
+      "observation": "Long wooden foreend and barrel, short stock-to-shoulder gap, sight close to face. This photo supports near the magazine; art uses a foreend support point adapted to block hands and is not an exact tracing of that stance."
+    }
+  ],
+  "photos_bundled": false,
+  "not_claimed": ["Exact real dimensions", "First-person sight alignment", "A single universal holding posture", "Minecraft runtime validation"]
+}

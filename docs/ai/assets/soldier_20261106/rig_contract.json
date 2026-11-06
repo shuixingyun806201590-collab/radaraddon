@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "units_per_block": 16,
   "coordinates": {
     "up": "+Y",
@@ -56,15 +56,15 @@
     "weapon": "preview weapon track is a root child; when attaching to hand compute inverse(handWorld)*weaponWorld; do not apply both transforms"
   },
   "hands_local": {
-    "right": [
-      -1.0,
-      -9.0,
-      0.0
+    "right_forearm": [
+      0,
+      -5,
+      0
     ],
-    "left": [
-      1.0,
-      -9.0,
-      0.0
+    "left_forearm": [
+      0,
+      -5,
+      0
     ]
   },
   "weapon_anchors": {
@@ -72,11 +72,6 @@
       0,
       0,
       0
-    ],
-    "support_grip": [
-      0,
-      0.5,
-      -3.5
     ],
     "rifle_muzzle": [
       0,
@@ -97,11 +92,61 @@
       0,
       -1.7,
       -1.9
-    ]
+    ],
+    "right_palm_by_kind_unscaled": {
+      "rifle": [
+        0,
+        -0.8,
+        0
+      ],
+      "lmg": [
+        0,
+        -0.85,
+        0
+      ],
+      "svd": [
+        0,
+        -0.8,
+        0
+      ],
+      "verba": [
+        0,
+        0,
+        0
+      ]
+    },
+    "lmg_carry_support_unscaled": [
+      0,
+      -0.65,
+      -7.0
+    ],
+    "lmg_support_transition": "Carry below front receiver; standing aim uses upper handle; hand takes a lateral arc while raising. See baked tracks.",
+    "support_by_kind_unscaled": {
+      "rifle": [
+        0,
+        -0.65,
+        -6.0
+      ],
+      "lmg": [
+        0,
+        4.0,
+        -9.0
+      ],
+      "svd": [
+        0,
+        -0.65,
+        -6.5
+      ],
+      "verba": [
+        0,
+        0,
+        -4.6
+      ]
+    }
   },
   "animation_seconds": {
     "hold": 2.4,
-    "aim": 3.0,
+    "aim": 3.6,
     "reload": 3.2,
     "walk": 1.2
   },
@@ -121,7 +166,8 @@
   "weapon_identity": {
     "field_rifle": "AK-47",
     "squad_lmg": "PKM",
-    "marksman_svd": "SVD"
+    "marksman_svd": "SVD",
+    "verba_launcher": "Verba-inspired shoulder launcher"
   },
   "item_renderer": {
     "type": "custom BEWLR using SamModels",
@@ -130,5 +176,50 @@
     "geometry": "mixed BB cube + mesh; SamNode triangle faces repeat their last vertex to form a zero-area fourth corner"
   },
   "reload_presentation": "Stylized reusable magazine/PKM ammunition-box motion only. No cover/belt/loading procedure or gameplay event simulation.",
-  "sniper_pose": "Independent lower hold/aim stance clears long Illager face and PSO-style eyecup; not a tested first-person sight alignment."
+  "sniper_pose": "Articulated elbow/torso stance with stock near shoulder. Third-person visual pose; first-person eye alignment is not tested.",
+  "articulated_rig": {
+    "torso_pivot": [
+      0,
+      14,
+      0
+    ],
+    "right_forearm_pivot": [
+      -6,
+      18,
+      0
+    ],
+    "left_forearm_pivot": [
+      6,
+      18,
+      0
+    ],
+    "arm_mesh_split_y": 18,
+    "key_fps": 120,
+    "notes": "Vanilla shoulder pivots and original sleeve pixels retained. Upper/lower arm joints replace the rigid arm track in armed variants only."
+  },
+  "held_scales": {
+    "rifle": 0.95,
+    "lmg": 0.92,
+    "svd": 0.94,
+    "verba": 1.0
+  },
+  "verba": {
+    "models": [
+      "verba_launcher",
+      "verba_missile",
+      "soldier_verba"
+    ],
+    "clips": {
+      "hold": 2.4,
+      "aim": 3.6,
+      "walk": 1.2
+    },
+    "shoulder_pad_anchor_unscaled": [
+      0,
+      0.35,
+      6.5
+    ],
+    "missile_pose": "exterior fins extended; static art only",
+    "firing_or_guidance_implemented": false
+  }
 }

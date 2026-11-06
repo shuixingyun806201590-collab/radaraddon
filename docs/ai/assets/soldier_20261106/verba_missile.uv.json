@@ -1,0 +1,1630 @@
+[
+  {
+    "name": "verba_missile_body",
+    "face": "east",
+    "rect": [
+      1,
+      1,
+      47,
+      2
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_body",
+    "face": "up",
+    "rect": [
+      49,
+      1,
+      95,
+      2
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_body",
+    "face": "up",
+    "rect": [
+      97,
+      1,
+      143,
+      2
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_body",
+    "face": "west",
+    "rect": [
+      145,
+      1,
+      191,
+      2
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_body",
+    "face": "west",
+    "rect": [
+      193,
+      1,
+      239,
+      2
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_body",
+    "face": "down",
+    "rect": [
+      1,
+      4,
+      47,
+      5
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_body",
+    "face": "down",
+    "rect": [
+      49,
+      4,
+      95,
+      5
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_body",
+    "face": "east",
+    "rect": [
+      97,
+      4,
+      143,
+      5
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_body",
+    "face": "north",
+    "rect": [
+      145,
+      4,
+      148,
+      7
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_body",
+    "face": "south",
+    "rect": [
+      150,
+      4,
+      153,
+      7
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_forward_section",
+    "face": "east",
+    "rect": [
+      155,
+      4,
+      162,
+      5
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_forward_section",
+    "face": "up",
+    "rect": [
+      164,
+      4,
+      171,
+      5
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_forward_section",
+    "face": "up",
+    "rect": [
+      173,
+      4,
+      180,
+      5
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_forward_section",
+    "face": "west",
+    "rect": [
+      182,
+      4,
+      189,
+      5
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_forward_section",
+    "face": "west",
+    "rect": [
+      191,
+      4,
+      198,
+      5
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_forward_section",
+    "face": "down",
+    "rect": [
+      200,
+      4,
+      207,
+      5
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_forward_section",
+    "face": "down",
+    "rect": [
+      209,
+      4,
+      216,
+      5
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_forward_section",
+    "face": "east",
+    "rect": [
+      218,
+      4,
+      225,
+      5
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_forward_section",
+    "face": "north",
+    "rect": [
+      227,
+      4,
+      230,
+      7
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_forward_section",
+    "face": "south",
+    "rect": [
+      232,
+      4,
+      235,
+      7
+    ],
+    "material": "missile_grey"
+  },
+  {
+    "name": "verba_missile_nose_window",
+    "face": "east",
+    "rect": [
+      237,
+      4,
+      239,
+      5
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_missile_nose_window",
+    "face": "up",
+    "rect": [
+      241,
+      4,
+      243,
+      5
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_missile_nose_window",
+    "face": "up",
+    "rect": [
+      245,
+      4,
+      247,
+      5
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_missile_nose_window",
+    "face": "west",
+    "rect": [
+      249,
+      4,
+      251,
+      5
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_missile_nose_window",
+    "face": "west",
+    "rect": [
+      253,
+      4,
+      255,
+      5
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_missile_nose_window",
+    "face": "down",
+    "rect": [
+      1,
+      9,
+      3,
+      10
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_missile_nose_window",
+    "face": "down",
+    "rect": [
+      5,
+      9,
+      7,
+      10
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_missile_nose_window",
+    "face": "east",
+    "rect": [
+      9,
+      9,
+      11,
+      10
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_missile_nose_window",
+    "face": "north",
+    "rect": [
+      13,
+      9,
+      15,
+      11
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_missile_nose_window",
+    "face": "south",
+    "rect": [
+      17,
+      9,
+      20,
+      12
+    ],
+    "material": "lens"
+  },
+  {
+    "name": "verba_missile_nose_probe",
+    "face": "east",
+    "rect": [
+      22,
+      9,
+      25,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_nose_probe",
+    "face": "up",
+    "rect": [
+      27,
+      9,
+      30,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_nose_probe",
+    "face": "up",
+    "rect": [
+      32,
+      9,
+      35,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_nose_probe",
+    "face": "west",
+    "rect": [
+      37,
+      9,
+      40,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_nose_probe",
+    "face": "west",
+    "rect": [
+      42,
+      9,
+      45,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_nose_probe",
+    "face": "down",
+    "rect": [
+      47,
+      9,
+      50,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_nose_probe",
+    "face": "down",
+    "rect": [
+      52,
+      9,
+      55,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_nose_probe",
+    "face": "east",
+    "rect": [
+      57,
+      9,
+      60,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_nose_probe",
+    "face": "north",
+    "rect": [
+      62,
+      9,
+      63,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_nose_probe",
+    "face": "south",
+    "rect": [
+      65,
+      9,
+      66,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_band_0",
+    "face": "east",
+    "rect": [
+      68,
+      9,
+      69,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_band_0",
+    "face": "up",
+    "rect": [
+      71,
+      9,
+      72,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_band_0",
+    "face": "up",
+    "rect": [
+      74,
+      9,
+      75,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_band_0",
+    "face": "west",
+    "rect": [
+      77,
+      9,
+      78,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_band_0",
+    "face": "west",
+    "rect": [
+      80,
+      9,
+      81,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_band_0",
+    "face": "down",
+    "rect": [
+      83,
+      9,
+      84,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_band_0",
+    "face": "down",
+    "rect": [
+      86,
+      9,
+      87,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_band_0",
+    "face": "east",
+    "rect": [
+      89,
+      9,
+      90,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_band_0",
+    "face": "north",
+    "rect": [
+      92,
+      9,
+      95,
+      12
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_band_0",
+    "face": "south",
+    "rect": [
+      97,
+      9,
+      100,
+      12
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_band_1",
+    "face": "east",
+    "rect": [
+      102,
+      9,
+      103,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_1",
+    "face": "up",
+    "rect": [
+      105,
+      9,
+      106,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_1",
+    "face": "up",
+    "rect": [
+      108,
+      9,
+      109,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_1",
+    "face": "west",
+    "rect": [
+      111,
+      9,
+      112,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_1",
+    "face": "west",
+    "rect": [
+      114,
+      9,
+      115,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_1",
+    "face": "down",
+    "rect": [
+      117,
+      9,
+      118,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_1",
+    "face": "down",
+    "rect": [
+      120,
+      9,
+      121,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_1",
+    "face": "east",
+    "rect": [
+      123,
+      9,
+      124,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_1",
+    "face": "north",
+    "rect": [
+      126,
+      9,
+      129,
+      12
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_1",
+    "face": "south",
+    "rect": [
+      131,
+      9,
+      134,
+      12
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_2",
+    "face": "east",
+    "rect": [
+      136,
+      9,
+      137,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_2",
+    "face": "up",
+    "rect": [
+      139,
+      9,
+      140,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_2",
+    "face": "up",
+    "rect": [
+      142,
+      9,
+      143,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_2",
+    "face": "west",
+    "rect": [
+      145,
+      9,
+      146,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_2",
+    "face": "west",
+    "rect": [
+      148,
+      9,
+      149,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_2",
+    "face": "down",
+    "rect": [
+      151,
+      9,
+      152,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_2",
+    "face": "down",
+    "rect": [
+      154,
+      9,
+      155,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_2",
+    "face": "east",
+    "rect": [
+      157,
+      9,
+      158,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_2",
+    "face": "north",
+    "rect": [
+      160,
+      9,
+      163,
+      12
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_2",
+    "face": "south",
+    "rect": [
+      165,
+      9,
+      168,
+      12
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_3",
+    "face": "east",
+    "rect": [
+      170,
+      9,
+      171,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_3",
+    "face": "up",
+    "rect": [
+      173,
+      9,
+      174,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_3",
+    "face": "up",
+    "rect": [
+      176,
+      9,
+      177,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_3",
+    "face": "west",
+    "rect": [
+      179,
+      9,
+      180,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_3",
+    "face": "west",
+    "rect": [
+      182,
+      9,
+      183,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_3",
+    "face": "down",
+    "rect": [
+      185,
+      9,
+      186,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_3",
+    "face": "down",
+    "rect": [
+      188,
+      9,
+      189,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_3",
+    "face": "east",
+    "rect": [
+      191,
+      9,
+      192,
+      10
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_3",
+    "face": "north",
+    "rect": [
+      194,
+      9,
+      197,
+      12
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_band_3",
+    "face": "south",
+    "rect": [
+      199,
+      9,
+      202,
+      12
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_collar",
+    "face": "east",
+    "rect": [
+      204,
+      9,
+      206,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_tail_collar",
+    "face": "up",
+    "rect": [
+      208,
+      9,
+      210,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_tail_collar",
+    "face": "up",
+    "rect": [
+      212,
+      9,
+      214,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_tail_collar",
+    "face": "west",
+    "rect": [
+      216,
+      9,
+      218,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_tail_collar",
+    "face": "west",
+    "rect": [
+      220,
+      9,
+      222,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_tail_collar",
+    "face": "down",
+    "rect": [
+      224,
+      9,
+      226,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_tail_collar",
+    "face": "down",
+    "rect": [
+      228,
+      9,
+      230,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_tail_collar",
+    "face": "east",
+    "rect": [
+      232,
+      9,
+      234,
+      10
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_tail_collar",
+    "face": "north",
+    "rect": [
+      236,
+      9,
+      239,
+      12
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_tail_collar",
+    "face": "south",
+    "rect": [
+      241,
+      9,
+      244,
+      12
+    ],
+    "material": "gunmetal"
+  },
+  {
+    "name": "verba_missile_tail_recess",
+    "face": "east",
+    "rect": [
+      246,
+      9,
+      247,
+      10
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_missile_tail_recess",
+    "face": "up",
+    "rect": [
+      249,
+      9,
+      250,
+      10
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_missile_tail_recess",
+    "face": "up",
+    "rect": [
+      252,
+      9,
+      253,
+      10
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_missile_tail_recess",
+    "face": "west",
+    "rect": [
+      1,
+      14,
+      2,
+      15
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_missile_tail_recess",
+    "face": "west",
+    "rect": [
+      4,
+      14,
+      5,
+      15
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_missile_tail_recess",
+    "face": "down",
+    "rect": [
+      7,
+      14,
+      8,
+      15
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_missile_tail_recess",
+    "face": "down",
+    "rect": [
+      10,
+      14,
+      11,
+      15
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_missile_tail_recess",
+    "face": "east",
+    "rect": [
+      13,
+      14,
+      14,
+      15
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_missile_tail_recess",
+    "face": "north",
+    "rect": [
+      16,
+      14,
+      18,
+      16
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_missile_tail_recess",
+    "face": "south",
+    "rect": [
+      20,
+      14,
+      22,
+      16
+    ],
+    "material": "boot"
+  },
+  {
+    "name": "verba_missile_front_fin_0",
+    "face": "down",
+    "rect": [
+      24,
+      14,
+      28,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_0",
+    "face": "up",
+    "rect": [
+      30,
+      14,
+      34,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_0",
+    "face": "north",
+    "rect": [
+      36,
+      14,
+      38,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_0",
+    "face": "east",
+    "rect": [
+      40,
+      14,
+      42,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_0",
+    "face": "south",
+    "rect": [
+      44,
+      14,
+      46,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_0",
+    "face": "west",
+    "rect": [
+      48,
+      14,
+      52,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_1",
+    "face": "east",
+    "rect": [
+      54,
+      14,
+      58,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_1",
+    "face": "west",
+    "rect": [
+      60,
+      14,
+      64,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_1",
+    "face": "north",
+    "rect": [
+      66,
+      14,
+      68,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_1",
+    "face": "west",
+    "rect": [
+      70,
+      14,
+      72,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_1",
+    "face": "south",
+    "rect": [
+      74,
+      14,
+      76,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_1",
+    "face": "east",
+    "rect": [
+      78,
+      14,
+      82,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_2",
+    "face": "up",
+    "rect": [
+      84,
+      14,
+      88,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_2",
+    "face": "down",
+    "rect": [
+      90,
+      14,
+      94,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_2",
+    "face": "north",
+    "rect": [
+      96,
+      14,
+      98,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_2",
+    "face": "west",
+    "rect": [
+      100,
+      14,
+      102,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_2",
+    "face": "south",
+    "rect": [
+      104,
+      14,
+      106,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_2",
+    "face": "east",
+    "rect": [
+      108,
+      14,
+      112,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_3",
+    "face": "west",
+    "rect": [
+      114,
+      14,
+      118,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_3",
+    "face": "east",
+    "rect": [
+      120,
+      14,
+      124,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_3",
+    "face": "north",
+    "rect": [
+      126,
+      14,
+      128,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_3",
+    "face": "east",
+    "rect": [
+      130,
+      14,
+      132,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_3",
+    "face": "south",
+    "rect": [
+      134,
+      14,
+      136,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_front_fin_3",
+    "face": "west",
+    "rect": [
+      138,
+      14,
+      142,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_0",
+    "face": "east",
+    "rect": [
+      144,
+      14,
+      148,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_0",
+    "face": "west",
+    "rect": [
+      150,
+      14,
+      154,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_0",
+    "face": "north",
+    "rect": [
+      156,
+      14,
+      159,
+      17
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_0",
+    "face": "east",
+    "rect": [
+      161,
+      14,
+      164,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_0",
+    "face": "south",
+    "rect": [
+      166,
+      14,
+      169,
+      17
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_0",
+    "face": "west",
+    "rect": [
+      171,
+      14,
+      175,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_1",
+    "face": "east",
+    "rect": [
+      177,
+      14,
+      181,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_1",
+    "face": "west",
+    "rect": [
+      183,
+      14,
+      187,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_1",
+    "face": "north",
+    "rect": [
+      189,
+      14,
+      192,
+      17
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_1",
+    "face": "west",
+    "rect": [
+      194,
+      14,
+      197,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_1",
+    "face": "south",
+    "rect": [
+      199,
+      14,
+      202,
+      17
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_1",
+    "face": "east",
+    "rect": [
+      204,
+      14,
+      208,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_2",
+    "face": "up",
+    "rect": [
+      210,
+      14,
+      214,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_2",
+    "face": "down",
+    "rect": [
+      216,
+      14,
+      220,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_2",
+    "face": "north",
+    "rect": [
+      222,
+      14,
+      225,
+      17
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_2",
+    "face": "west",
+    "rect": [
+      227,
+      14,
+      230,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_2",
+    "face": "south",
+    "rect": [
+      232,
+      14,
+      235,
+      17
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_2",
+    "face": "east",
+    "rect": [
+      237,
+      14,
+      241,
+      15
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_3",
+    "face": "west",
+    "rect": [
+      243,
+      14,
+      247,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_3",
+    "face": "east",
+    "rect": [
+      249,
+      14,
+      253,
+      16
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_3",
+    "face": "north",
+    "rect": [
+      1,
+      19,
+      4,
+      22
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_3",
+    "face": "east",
+    "rect": [
+      6,
+      19,
+      9,
+      20
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_3",
+    "face": "south",
+    "rect": [
+      11,
+      19,
+      14,
+      22
+    ],
+    "material": "missile_light"
+  },
+  {
+    "name": "verba_missile_tail_fin_3",
+    "face": "west",
+    "rect": [
+      16,
+      19,
+      20,
+      20
+    ],
+    "material": "missile_light"
+  }
+]

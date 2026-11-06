@@ -14,15 +14,15 @@ def add(name,offset,angle=0,clip='hold',t=0):
  for o in obs:
   if o.animation_data:o.animation_data_clear()
  if name.startswith('soldier_') and name!='soldier_unarmed':
-  sys.path.insert(0,str(Path(__file__).parent));from build import pose,quat
-  poses,_=pose(clip,t,{'soldier_lmg':'lmg','soldier_sniper':'svd'}.get(name,'rifle'))
+  sys.path.insert(0,str(Path(__file__).parent));from build import pose,quat,SCALES
+  kind={'soldier_lmg':'lmg','soldier_sniper':'svd','soldier_verba':'verba'}.get(name,'rifle');poses,_=pose(clip,t,kind)
   for o in obs:
    bone=o.name.split('.')[0]
    if bone not in poses:continue
    q=quat(poses[bone]['rotation']);conversion=Quaternion((1,0,0),math.pi/2)
    o.rotation_mode='QUATERNION';o.rotation_quaternion=conversion @ Quaternion((q[3],q[0],q[1],q[2])) @ conversion.inverted()
    if bone=='weapon':o.location=conversion @ (Vector(poses[bone]['position'])/16)
-   if bone=='magazine':o.location=conversion @ Vector((0,poses[bone]['position'][1]/16,-1.6/16))
+   if bone=='magazine':o.location=conversion @ Vector((0,poses[bone]['position'][1]/16,-1.6*SCALES[kind]/16))
  # glTF importer applies Y-up -> Z-up to root bones; wrap that transform.
  pivot=bpy.data.objects.new('display_position',None);bpy.context.collection.objects.link(pivot)
  for o in parents:o.parent=pivot
@@ -41,10 +41,25 @@ if mode=='face_compare':
  add('soldier_rifle',(1.3,0,0),0,'hold',0)
  target=Vector((0,0,1.13));scale=4.8;loc=Vector((0,10,2.8));res=(1800,1100)
 elif mode=='lineup':
- add('soldier_rifle',(-1.3,0,0),-10,'hold',0)
- add('soldier_lmg',(0,0,0),22,'aim',1.5)
- add('soldier_sniper',(1.3,0,0),-15,'hold',0)
- target=Vector((0,0,1.08));scale=5.1;loc=Vector((-4,9,4.6));res=(1800,1120)
+ for name,i in [('soldier_rifle',-1),('soldier_lmg',0),('soldier_sniper',1)]:add(name,(i*.99,i*1.32,0),0,'aim',1.5)
+ target=Vector((0,.3,1.08));scale=5.8;loc=Vector((-8,6,3));res=(2000,1120)
+elif mode=='holding_side':
+ for name,y in [('soldier_rifle',-2.4),('soldier_lmg',0),('soldier_sniper',2.4)]:add(name,(0,y,0),0,'aim',1.5)
+ target=Vector((0,.35,1.08));scale=7.6;loc=Vector((-10,0,.4));res=(2400,1000)
+elif mode in ['verba','verba_grey','verba_side']:
+ add('verba_launcher',(0,0,1.35),0);add('verba_missile',(0,0,.5),0)
+ target=Vector((0,-.4,1.08));scale=3.0;loc=Vector((-9,2.5,2.4)) if mode!='verba_side' else Vector((-10,0,0));res=(1600,1100)
+ if mode=='verba_grey':
+  for o in bpy.context.scene.objects:
+   if o.type=='MESH':
+    mat=bpy.data.materials.new('clay');mat.diffuse_color=(.38,.43,.4,1);o.data.materials.clear();o.data.materials.append(mat)
+elif mode in ['verba_shoulder','verba_carry','verba_profile']:
+ add('soldier_verba',(0,0,0),0,'hold' if mode=='verba_carry' else 'aim',0 if mode=='verba_carry' else 1.5)
+ target=Vector((0,-.4,1.1));scale=3.5;loc=Vector((-10,0,.4)) if mode=='verba_profile' else Vector((-7,6,3.0));res=(1400,1200)
+elif mode=='pose_compare':
+ add('before_pose_revision/soldier_rifle',(-.85,0,0),0)
+ add('soldier_rifle',(.85,0,0),0,'aim',1.5)
+ target=Vector((0,0,1.08));scale=3.9;loc=Vector((-5,9,3.6));res=(1500,1100)
 elif mode in ['weapons','weapons_grey','weapons_side','weapons_before']:
  # Same scale and camera on all three rows; muzzle towards screen right.
  for name,z in [('field_rifle',2.05),('squad_lmg',1.22),('marksman_svd',.39)]:

@@ -3,9 +3,10 @@
     {
       "id": "soldier_rifle",
       "weapon_kind": "rifle",
-      "cuboids": 32,
+      "held_scale": 0.95,
+      "cuboids": 34,
       "mesh_parts": 18,
-      "triangles": 700,
+      "triangles": 724,
       "bones": [
         "root",
         "body",
@@ -16,6 +17,9 @@
         "left_leg",
         "nose",
         "hat",
+        "torso",
+        "right_forearm",
+        "left_forearm",
         "weapon",
         "magazine"
       ],
@@ -38,9 +42,10 @@
     {
       "id": "soldier_lmg",
       "weapon_kind": "lmg",
-      "cuboids": 41,
+      "held_scale": 0.92,
+      "cuboids": 43,
       "mesh_parts": 16,
-      "triangles": 788,
+      "triangles": 812,
       "bones": [
         "root",
         "body",
@@ -51,6 +56,9 @@
         "left_leg",
         "nose",
         "hat",
+        "torso",
+        "right_forearm",
+        "left_forearm",
         "weapon",
         "magazine"
       ],
@@ -73,9 +81,10 @@
     {
       "id": "soldier_sniper",
       "weapon_kind": "svd",
-      "cuboids": 49,
+      "held_scale": 0.94,
+      "cuboids": 51,
       "mesh_parts": 16,
-      "triangles": 952,
+      "triangles": 976,
       "bones": [
         "root",
         "body",
@@ -86,6 +95,9 @@
         "left_leg",
         "nose",
         "hat",
+        "torso",
+        "right_forearm",
+        "left_forearm",
         "weapon",
         "magazine"
       ],
@@ -106,8 +118,46 @@
       ]
     },
     {
+      "id": "soldier_verba",
+      "weapon_kind": "verba",
+      "held_scale": 1.0,
+      "cuboids": 36,
+      "mesh_parts": 18,
+      "triangles": 944,
+      "bones": [
+        "root",
+        "body",
+        "head",
+        "right_arm",
+        "left_arm",
+        "right_leg",
+        "left_leg",
+        "nose",
+        "hat",
+        "torso",
+        "right_forearm",
+        "left_forearm",
+        "weapon",
+        "magazine"
+      ],
+      "clips": [
+        "hold",
+        "aim",
+        "walk"
+      ],
+      "bbmodel": "soldier_verba.bbmodel",
+      "glb": "soldier_verba.glb",
+      "texture": "soldier_verba.png",
+      "sam_model_ids": [
+        "soldier_verba_hold",
+        "soldier_verba_aim",
+        "soldier_verba_walk"
+      ]
+    },
+    {
       "id": "soldier_unarmed",
       "weapon_kind": null,
+      "held_scale": 1,
       "cuboids": 22,
       "mesh_parts": 0,
       "triangles": 264,
@@ -133,6 +183,7 @@
     {
       "id": "field_rifle",
       "weapon_kind": "rifle",
+      "held_scale": 1,
       "cuboids": 10,
       "mesh_parts": 18,
       "triangles": 436,
@@ -152,6 +203,7 @@
     {
       "id": "squad_lmg",
       "weapon_kind": "lmg",
+      "held_scale": 1,
       "cuboids": 19,
       "mesh_parts": 16,
       "triangles": 524,
@@ -171,6 +223,7 @@
     {
       "id": "marksman_svd",
       "weapon_kind": "svd",
+      "held_scale": 1,
       "cuboids": 27,
       "mesh_parts": 16,
       "triangles": 688,
@@ -188,8 +241,48 @@
       ]
     },
     {
+      "id": "verba_launcher",
+      "weapon_kind": "verba",
+      "held_scale": 1,
+      "cuboids": 12,
+      "mesh_parts": 18,
+      "triangles": 656,
+      "bones": [
+        "root",
+        "weapon",
+        "magazine"
+      ],
+      "clips": [],
+      "bbmodel": "verba_launcher.bbmodel",
+      "glb": "verba_launcher.glb",
+      "texture": "verba_launcher.png",
+      "sam_model_ids": [
+        "verba_launcher"
+      ]
+    },
+    {
+      "id": "verba_missile",
+      "weapon_kind": null,
+      "held_scale": 1,
+      "cuboids": 0,
+      "mesh_parts": 18,
+      "triangles": 376,
+      "bones": [
+        "root",
+        "weapon"
+      ],
+      "clips": [],
+      "bbmodel": "verba_missile.bbmodel",
+      "glb": "verba_missile.glb",
+      "texture": "verba_missile.png",
+      "sam_model_ids": [
+        "verba_missile"
+      ]
+    },
+    {
       "id": "pillager_reference",
       "weapon_kind": null,
+      "held_scale": 1,
       "cuboids": 8,
       "mesh_parts": 0,
       "triangles": 96,

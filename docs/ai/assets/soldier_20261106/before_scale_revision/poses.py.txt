@@ -1,0 +1,64 @@
+"""Third-person art poses with two-link arms; no combat or weapon operation."""
+import math
+import numpy as np
+from scipy.spatial.transform import Rotation as R
+
+SCALES={'rifle':.72,'lmg':.70,'svd':.70,'verba':.85}
+SUPPORT={'rifle':[0,.5,-6.0],'lmg':[0,.5,-5.8],'svd':[0,.5,-6.1],'verba':[0,0,-4.6]}
+SHOULDERS=[np.array([-5.,22,0]),np.array([5.,22,0])]
+UPPER=[np.array([-1.,-4,0]),np.array([1.,-4,0])]
+LOWER=np.array([0.,-5,0])
+TORSO=np.array([0.,14,0])
+LENGTHS={'hold':2.4,'aim':3.6,'reload':3.2,'walk':1.2}
+def clips_for(kind):return {k:v for k,v in LENGTHS.items() if kind!='verba' or k!='reload'}
+def smooth(t,a,b):
+ v=np.clip((t-a)/(b-a),0,1);return v*v*(3-2*v)
+def euler(r):return r.as_euler('ZYX',degrees=True)[::-1].tolist()
+def rotation(a):return R.from_euler('ZYX',np.asarray(a)[::-1],degrees=True)
+def align(a,b):
+ a=a/np.linalg.norm(a);b=b/np.linalg.norm(b);q=np.r_[np.cross(a,b),1+np.dot(a,b)]
+ if np.linalg.norm(q)<1e-8:return R.from_rotvec(np.array([math.pi,0,0]))
+ return R.from_quat(q/np.linalg.norm(q))
+def solve_arm(index,shoulder,target,body):
+ delta=target-shoulder;distance=np.linalg.norm(delta);l1=np.linalg.norm(UPPER[index]);l2=np.linalg.norm(LOWER)
+ assert abs(l1-l2)+.01<distance<l1+l2-.01,('unreachable hand',index,distance,target)
+ axis=delta/distance;k=(l1*l1-l2*l2+distance*distance)/(2*distance)
+ pole=np.array([-.85 if index==0 else .85,-1.,.2]);pole-=axis*np.dot(axis,pole);pole/=np.linalg.norm(pole)
+ elbow=shoulder+k*axis+math.sqrt(l1*l1-k*k)*pole
+ upper=align(UPPER[index],elbow-shoulder);lower=align(LOWER,target-elbow)
+ return euler(body.inv()*upper),euler(upper.inv()*lower),elbow
+
+def pose(clip,t,kind='rifle'):
+ s=SCALES[kind];verba=kind=='verba'
+ p=smooth(t,0,1.2)*(1-smooth(t,2.4,3.6)) if clip=='aim' else 0.
+ side=smooth(p,0,.65);lift=smooth(p,.35,1)
+ reload=smooth(t,0,.55)*(1-smooth(t,2.65,3.2)) if clip=='reload' else 0.
+ body_yaw=25+(30 if verba else 20)*side
+ yaw=(-35 if verba else -25)+(35*side if verba else 13*p)-5*reload
+ pitch=(5 if verba else -24)*(1-p)+(12 if verba else 0)*p+19*reload
+ low=np.array([-4.2 if verba else -2.,17.5 if verba else 19.8,-2 if verba else -4.]);high=np.array([-5.2 if verba else -5.,24.7 if verba else 25.,-.4 if verba else -1.4])
+ grip=low+(high-low)*np.array([side,lift,side])
+ grip+=np.array([-.2,.1,0])*reload
+ leg=20*math.sin(2*math.pi*t/1.2) if clip=='walk' else 0.
+ breath=.12*math.sin(2*math.pi*t/(1.2 if clip=='walk' else 2.4)) if clip in ['hold','walk'] else 0.
+ grip[1]+=breath;pitch+=breath*.65
+ body=rotation([0,body_yaw,0]);gun=rotation([pitch,yaw,0]);hand=np.array(SUPPORT[kind])*s
+ mag=-3*s*smooth(t,.6,1.15)*(1-smooth(t,1.85,2.5)) if clip=='reload' else 0.
+ hand=hand*(1-reload)+(np.array([0,-1.7,-1.9])*s+[0,mag,0])*reload
+ left=grip+gun.apply(hand)
+ states={n:{'rotation':[0,0,0],'position':[0,0,0]} for n in ['torso','head','right_arm','right_forearm','left_arm','left_forearm','right_leg','left_leg','weapon','magazine']}
+ states['torso']['rotation']=[0,body_yaw,0]
+ states['head']['rotation']=euler(body.inv()*rotation([-5*(1-p)+5*reload,yaw*p,0]))
+ states['weapon']={'rotation':euler(gun),'position':grip.tolist()};states['magazine']['position']=[0,mag,0]
+ elbows=[];shoulders=[]
+ for i,(side,target) in enumerate(zip(['right','left'],[grip,left])):
+  sh=TORSO+body.apply(SHOULDERS[i]-TORSO);a,b,el=solve_arm(i,sh,target,body)
+  states[side+'_arm']['rotation']=a;states[side+'_forearm']['rotation']=b;elbows.append(el.tolist());shoulders.append(sh.tolist())
+ states['right_leg']['rotation']=[leg,0,0];states['left_leg']['rotation']=[-leg,0,0]
+ return states,{'right_grip':grip.tolist(),'left_grip':left.tolist(),'elbows':elbows,'shoulders':shoulders,'magazine_offset':mag,'held_scale':s}
+
+if __name__=='__main__':
+ for kind in SCALES:
+  for clip,duration in clips_for(kind).items():
+   for t in np.linspace(0,duration,181):pose(clip,t,kind)
+ print('All targets reachable without stretching')
