@@ -84,9 +84,9 @@ STUBS = {
  PACKAGE+'munitions/WeaponFxGate.java': '''package com.yourname.radaraddon.munitions;import net.minecraft.world.entity.Entity;
  public class WeaponFxGate {public static boolean skipForeign(Entity e){return e!=null&&e.foreign;}}''',
  PACKAGE+'munitions/TestReceipts.java': '''package com.yourname.radaraddon.munitions;import net.minecraft.world.phys.Vec3;
- public class TestReceipts {public static final java.util.List<Vec3> blasts=new java.util.ArrayList<>(),fx=new java.util.ArrayList<>(),audio=new java.util.ArrayList<>(),ai=new java.util.ArrayList<>();
+ public class TestReceipts {public static final java.util.List<Vec3> blasts=new java.util.ArrayList<>(),fx=new java.util.ArrayList<>(),audio=new java.util.ArrayList<>(),ai=new java.util.ArrayList<>(),bomblets=new java.util.ArrayList<>();
  public static final java.util.List<Boolean> blocks=new java.util.ArrayList<>();
- public static boolean allowed=true;public static void clear(){blasts.clear();fx.clear();audio.clear();ai.clear();blocks.clear();allowed=true;}}''',
+ public static boolean allowed=true;public static void clear(){blasts.clear();fx.clear();audio.clear();ai.clear();bomblets.clear();blocks.clear();allowed=true;}}''',
  PACKAGE+'radionet/MiluStrikeOps.java': '''package com.yourname.radaraddon.radionet;import net.minecraft.world.entity.Entity;
  public class MiluStrikeOps {public static boolean mayBreak(Entity e){return e==null||!e.getPersistentData().getBoolean("noGrief");}}''',
  PACKAGE+'destruction/WeaponDestruction.java': '''package com.yourname.radaraddon.destruction;
@@ -108,7 +108,8 @@ STUBS = {
  public static void broadcast(LevelAccessor l,double x,double y,double z,byte kind,float p){TestReceipts.fx.add(new Vec3(x,y,z));}}''',
  PACKAGE+'munitions/AiCombatMass.java': '''package com.yourname.radaraddon.munitions;import net.minecraft.world.level.LevelAccessor;
  import net.minecraft.world.entity.Entity;import net.minecraft.world.phys.Vec3;public class AiCombatMass {
- public static void onBurst(LevelAccessor l,double x,double y,double z,float p,Entity e){TestReceipts.ai.add(new Vec3(x,y,z));}}''',
+ public static void onBurst(LevelAccessor l,double x,double y,double z,float p,Entity e){TestReceipts.ai.add(new Vec3(x,y,z));}
+ public static void onBomblet(LevelAccessor l,double x,double y,double z,float p){TestReceipts.bomblets.add(new Vec3(x,y,z));}}''',
  PACKAGE+'bread/procedures/BreadBoomSounds.java': '''package com.yourname.radaraddon.bread.procedures;
  import net.minecraft.world.level.LevelAccessor;import net.minecraft.world.phys.Vec3;import com.yourname.radaraddon.munitions.TestReceipts;
  public class BreadBoomSounds {public static void heavyBomb(LevelAccessor l,double x,double y,double z){TestReceipts.audio.add(new Vec3(x,y,z));}}''',
@@ -171,6 +172,7 @@ public class ClusterEntryTest {
   ClusterSubOps.scatter(l,100,1000,-40,6);s.drain();fly(s,l,60);
   check(TestReceipts.blasts.isEmpty(),"no airborne explosions at high altitude after old delay/fuse");
   fly(s,l,400);check(TestReceipts.blasts.size()==6,"all children eventually hit ground");
+  check(TestReceipts.bomblets.size()==6&&TestReceipts.ai.isEmpty(),"CBU-AT: every child contact is a bomblet hit (AiCombatMass.onBomblet), none an ordinary burst");
   for(Vec3 p:TestReceipts.blasts)check(p.y==0,"contact point on terrain");
   check(l.traces>0,"falling children visible");fly(s,l,50);check(TestReceipts.blasts.size()==6,"contact once only");
   for(int kg:new int[]{250,500,1000}){
