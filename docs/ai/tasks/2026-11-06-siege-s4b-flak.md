@@ -27,3 +27,40 @@
 - CBC 的爆炸是否都走 Forge `ExplosionEvent.Detonate` 未核：不走的话 D8 的炸停火、"惹了"会少算（只影响触发，不影响开火本身）。
 - `antiair_he_shell` 的方块是否实现 `getProjectile(Level, ItemStack)`、是否有 `setFuze`：按 CBC 大炮弹惯例写，0.2.23 待本机核对；造弹失败会回退 CBC 榴霰弹。
 - 近炸引信高仰角弱（TK-013）：D9 用户定用自带引信，实测打不下头顶目标再带证据回报。
+
+## 8 用户实测后 4 项修正（11-06，基于 integrate 1d5b4f48）
+- 打到旁边房子，查到的原因：
+  - 弹在炮口那格空气里生成；
+  - 视线只从炮口直连目标，而弹实际飞向提前点并下坠；
+  - 低仰角时弹横着出膛，直接撞上炮坑墙和近处的房子。
+  - 近炸引信主要查实体，不是主因（未在游戏里验证）。
+- 修法 1：弹改在瞄准线上 `CityFlakAim.OUT`=2 格处生成。
+- 修法 2：开火前按真实弹道检查路径，算法见 `CityFlakAim.path`（重力 + CBC 线性阻力，每 tick 一点）。
+  - 检查范围：从炮口起，到交会点前 16 格为止（不把目标机体当障碍）。
+  - 路径上有方块就不打，这门炮歇 1 秒，计入"弹道被挡"。
+- 重炮改定时引信：`createbigcannons:timed_fuze`，`FuzeTimer` = 解出的交会 tick（扣去 OUT 那 0.25 tick，四舍五入，限 3–495）。
+  - 弹寿命不短于引信 + 20。
+  - CBCMS 防空高爆弹和退回用的榴霰弹都装定时引信；CBC 没有定时引信时才退回近炸。
+  - 轻炮不变，仍走 Gepard 的近炸。
+- 提前量改由 `CityFlakAim.solve` 解：提前量、下坠、阻力和爬升减速一起算。
+  - 解出的弹道必须在 2 格内命中目标，否则视为打不到、不开火。
+  - 照实际弹道：重炮直射上限约 360 格高，110 tick 内追不上的目标不打。
+  - 旧的 `lead()` 已删除。
+- 仰角 35°–90°：目标和炮的实际指向都必须 ≥35°。
+  - 选目标时，低于 35° 的直接跳过，换下一架飞机（`CampaignCiws.pickAir` 新增带过滤的重载）。
+  - 目标俯冲导致指向低于 35° 时不开火。
+- 区块未加载：
+  - 炮口所在区块不是 entity-ticking 时，这门炮不开火、冷却不走、也不找目标，计入"炮位区块未加载"。
+  - 弹道上任一点或交会点所在区块不 ticking 时不开火（弹不会飞进会冻住的区块），计入"弹道过未加载区块"。
+  - 城的 1000 格玩家门槛保留。
+- 日志（CityFlakVerdict）新增计数：仰角不足 35°、弹道被挡、弹道过未加载区块、炮位区块未加载。
+- 验证：
+  - `tools/ai/test_city_flak_aim.py`：纯算法测试，另用桩编译真实的 CampaignCityFlak / Shot / Verdict / Aim / CityGun 实际开火，变异 18/18 被杀；
+  - `test_city_flak_verdict`、`test_siege_glue`、`test_siege_rules`、`test_campaign_ciws`、`test_aam_air_only`、`test_campaign_vehicles` 全过；
+  - `CampaignCiws` 两个 pickAir 方法原文带桩用 javac 编过；
+  - 全量 javac 用 `-Xmaxerrs 100000` 扫过。
+- 状态：**未编译游戏 jar、未进游戏**。
+- 运行待验：
+  - CBC 定时引信的计时方式：是否每 tick 减 1、到 0 起爆，可能差 ±1 tick；
+  - CBC 每 tick 先移动还是先加力：会带来约半 tick 的重力差；
+  - 重炮 8 格/tick 加 0.01 阻力，射高有限，高空目标会显示"没有玩家飞机"（打不到）。

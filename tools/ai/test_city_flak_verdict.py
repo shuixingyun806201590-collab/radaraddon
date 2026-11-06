@@ -61,7 +61,7 @@ MUTANTS = {
 }
 # CampaignCityFlak needs Forge: checked in its source (the real file, and these mutants of it)
 SOURCE_MUTANTS = {
-    'pick-any-hull': ('CiwsVsTargeting.Aim a = CampaignCiws.pickAir(l, m, keep, range);', 'CiwsVsTargeting.Aim a = CampaignCiws.pickShip(l, m, keep, range);'),
+    'pick-any-hull': ('CiwsVsTargeting.Aim a = CampaignCiws.pickAir(l, m, keep, range, x -> {', 'CiwsVsTargeting.Aim a = CampaignCiws.pickShip(l, m, keep, range); if (a == null) a = CampaignCiws.pickAir(l, m, keep, range, x -> {'),
     'log-every-town': ('if (near > 0 && CityFlakVerdict.due(now, LOGGED.getOrDefault(slot, Long.MIN_VALUE)))', 'if (CityFlakVerdict.due(now, LOGGED.getOrDefault(slot, Long.MIN_VALUE)))'),
     'never-logged': ('LOGGED.put(slot, now);', ''),
 }
@@ -69,7 +69,7 @@ SOURCE_MUTANTS = {
 
 def flak_ok(src):
     """CampaignCityFlak targets through pickAir and logs a town's line only with a player near, at most every five minutes."""
-    if 'CiwsVsTargeting.Aim a = CampaignCiws.pickAir(l, m, keep, range);' not in src or 'pickShip(' in src or 'a.aircraft()' in src:
+    if 'CiwsVsTargeting.Aim a = CampaignCiws.pickAir(l, m, keep, range, x -> {' not in src or 'pickShip(' in src or 'a.aircraft()' in src:
         return 'the target is not the nearest players\' aircraft (pickAir)'
     if 'if (near > 0 && CityFlakVerdict.due(now, LOGGED.getOrDefault(slot, Long.MIN_VALUE)))' not in src or 'LOGGED.put(slot, now);' not in src:
         return 'a town\'s line is not limited to one every five minutes with a player near'

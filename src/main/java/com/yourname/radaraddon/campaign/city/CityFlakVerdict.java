@@ -10,8 +10,14 @@ public final class CityFlakVerdict {
 
     /** One line a town at most this often (ticks: five minutes). */
     public static final long EVERY = 5 * 60 * 20;
-    /** A window's counters: steps the town was active; gun-steps with a target; rounds out; rounds the mods would not make; a friendly in the line; no target: no players' aircraft in reach, too low, out of sight. */
-    public static final int STEPS = 0, AIMED = 1, SHOT = 2, FAILED = 3, FRIENDLY = 4, NO_AIR = 5, LOW = 6, BLOCKED = 7, N = 8;
+    /**
+     * A window's counters: steps the town was active; gun-steps with a target; rounds out; rounds the mods would not make; a friendly
+     * in the line; no target: no players' aircraft in reach, too low, out of sight, under 35 degrees up (user 11-06); held fire: the
+     * round's path meets blocks near the gun or on the way, or runs through a chunk that is not ticking; gun-steps the gun's own chunk
+     * was not ticking (no fire, no count: user 11-06, rounds piled up there and all flew at once when a player came back).
+     */
+    public static final int STEPS = 0, AIMED = 1, SHOT = 2, FAILED = 3, FRIENDLY = 4, NO_AIR = 5, LOW = 6, BLOCKED = 7, ANGLE = 8, PATH = 9,
+            PATH_IDLE = 10, IDLE = 11, N = 12;
 
     /**
      * Why the town does not fire (null: it fires): its guns not known yet, none, none built; taken by the players; a scenery town
@@ -41,7 +47,8 @@ public final class CityFlakVerdict {
         if (c != null && c[STEPS] > 0)
             sb.append("; 5 分钟内开火 ").append(c[SHOT]).append(" 发（弹没造出来 ").append(c[FAILED]).append("），有目标 ").append(c[AIMED])
               .append(" 次；没目标：射程内没有玩家飞机 ").append(c[NO_AIR]).append(" / 太低 ").append(c[LOW]).append(" / 被挡 ").append(c[BLOCKED])
-              .append("；友方挡线 ").append(c[FRIENDLY]);
+              .append(" / 仰角不足 35° ").append(c[ANGLE]).append("；友方挡线 ").append(c[FRIENDLY]).append("；弹道被挡 ").append(c[PATH])
+              .append(" / 弹道过未加载区块 ").append(c[PATH_IDLE]).append("；炮位区块未加载 ").append(c[IDLE]);
         sb.append("; 近处玩家 ").append(near);
         if (near > 0) sb.append("（不在载具里 ").append(onFoot).append("，创造/旁观不打 ").append(exempt).append("）");
         return sb.toString();
