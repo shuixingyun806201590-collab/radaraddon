@@ -19,10 +19,10 @@ STUB={
 'net.minecraft.world.level.block.FallingBlock':'''public class FallingBlock extends Block{public FallingBlock(){super("gravel");}}''',
 'net.minecraft.world.level.block.LeavesBlock':'''public class LeavesBlock extends Block{public LeavesBlock(){super("leaves");}public static final Property<Boolean> PERSISTENT=new Property<>(false);}''',
 'net.minecraft.world.level.block.RotatedPillarBlock':'''public class RotatedPillarBlock extends Block{public RotatedPillarBlock(){super("log");}public static final Property<net.minecraft.core.Direction.Axis> AXIS=new Property<>(net.minecraft.core.Direction.Axis.Y);}''',
-'net.minecraft.world.level.block.Blocks':'''public class Blocks{public static final Block AIR=new Block("air"),BEE_NEST=new Block("bee_nest"),DIRT=new Block("dirt"),COARSE_DIRT=new Block("coarse_dirt"),OAK_LOG=new RotatedPillarBlock(),GRAVEL=new FallingBlock(),SEAGRASS=new Block("seagrass"),TALL_SEAGRASS=new Block("tall_seagrass"),KELP=new Block("kelp"),KELP_PLANT=new Block("kelp_plant"),SEA_PICKLE=new Block("sea_pickle"),BAMBOO=new Block("bamboo"),VINE=new Block("vine"),COCOA=new Block("cocoa");}''',
+'net.minecraft.world.level.block.Blocks':'''public class Blocks{public static final Block AIR=new Block("air"),BEE_NEST=new Block("bee_nest"),DIRT=new Block("dirt"),COARSE_DIRT=new Block("coarse_dirt"),OAK_LOG=new RotatedPillarBlock(),GRAVEL=new FallingBlock(),SEAGRASS=new Block("seagrass"),TALL_SEAGRASS=new Block("tall_seagrass"),KELP=new Block("kelp"),KELP_PLANT=new Block("kelp_plant"),SEA_PICKLE=new Block("sea_pickle"),BAMBOO=new Block("bamboo"),BAMBOO_SAPLING=new Block("bamboo_sapling"),SUGAR_CANE=new Block("sugar_cane"),CACTUS=new Block("cactus"),VINE=new Block("vine"),COCOA=new Block("cocoa");}''',
 'net.minecraft.world.level.block.state.BlockState':'''import net.minecraft.world.level.block.*;public record BlockState(Block block){public boolean is(Block b){return block==b;}public boolean is(String tag){return block.id.contains(tag);}public boolean isAir(){return block==Blocks.AIR;}public boolean canBeReplaced(){return isAir();}public Fluid getFluidState(){return new Fluid(!(block instanceof LiquidBlock));}public Block getBlock(){return block;}public boolean hasProperty(Object p){return false;}public <T>T getValue(Property<T> p){return p.value();}public record Fluid(boolean empty){public boolean isEmpty(){return empty;}}}''',
-'net.minecraft.world.level.chunk.LevelChunk':'''import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;public class LevelChunk{final ServerLevel level;public LevelChunk(ServerLevel l){level=l;}public net.minecraft.world.level.block.state.BlockState getBlockState(BlockPos p){level.reads++;return level.world.getOrDefault(p,p.getY()<65?net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState():net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());}public int getHeight(Object t,int x,int z){return 64;}}''',
-'net.minecraft.server.level.ServerLevel':'''import java.util.*;import net.minecraft.core.BlockPos;import net.minecraft.world.level.block.state.BlockState;public class ServerLevel{public Map<BlockPos,BlockState> world=new HashMap<>();public Set<Long> owned=new HashSet<>();public int reads;public boolean loaded=true;public int getMinBuildHeight(){return 0;}public int getMaxBuildHeight(){return 320;}public Source getChunkSource(){return new Source(this);}public record Source(ServerLevel level){public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return level.loaded?new net.minecraft.world.level.chunk.LevelChunk(level):null;}}}''',
+'net.minecraft.world.level.chunk.LevelChunk':'''import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;public class LevelChunk{final ServerLevel level;public LevelChunk(ServerLevel l){level=l;}public net.minecraft.world.level.block.state.BlockState getBlockState(BlockPos p){level.reads++;return level.world.getOrDefault(p,p.getY()<65?net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState():net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());}public int getHeight(Object t,int x,int z){int top=64;if(level.heightFromWorld)for(var e:level.world.entrySet())if(e.getKey().getX()==x&&e.getKey().getZ()==z&&!e.getValue().isAir())top=Math.max(top,e.getKey().getY());return top;}}''',
+'net.minecraft.server.level.ServerLevel':'''import java.util.*;import net.minecraft.core.BlockPos;import net.minecraft.world.level.block.state.BlockState;public class ServerLevel{public boolean heightFromWorld;public Map<BlockPos,BlockState> world=new HashMap<>();public Set<Long> owned=new HashSet<>();public int reads;public boolean loaded=true;public int getMinBuildHeight(){return 0;}public int getMaxBuildHeight(){return 320;}public Source getChunkSource(){return new Source(this);}public record Source(ServerLevel level){public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return level.loaded?new net.minecraft.world.level.chunk.LevelChunk(level):null;}}}''',
 'com.yourname.radaraddon.vs2.VS2ReflectionHelper':'''public class VS2ReflectionHelper{public static boolean isShipyardClaimChunk(net.minecraft.server.level.ServerLevel l,int x,int z){return false;}}''',
 PACKAGE+'.CampaignVillages':'''public class CampaignVillages{public static boolean owns(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.owned.contains(p.asLong());}}''',
 PACKAGE+'.CampaignProtection':'''public class CampaignProtection{public static boolean locked(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;}}''',
@@ -56,6 +56,7 @@ STUB.update({
 'net.minecraft.world.level.block.VineBlock':'''public class VineBlock extends Block{public VineBlock(String id){super(id);}}''',
 'net.minecraft.world.level.block.MultifaceBlock':'''public class MultifaceBlock extends Block{public MultifaceBlock(String id){super(id);}}''',
 'net.minecraft.world.level.block.SnowLayerBlock':'''public class SnowLayerBlock extends Block{public SnowLayerBlock(String id){super(id);}}''',
+'net.minecraft.world.level.block.HugeMushroomBlock':'''public class HugeMushroomBlock extends Block{public HugeMushroomBlock(String id){super(id);}}''',   # RD-11: a column the road reads through
 'net.minecraft.resources.ResourceLocation':'''public record ResourceLocation(String path){public String getPath(){return path;}@Override public String toString(){return path;}}''',   # toString as the real one: "namespace:path"
 'net.minecraft.core.registries.BuiltInRegistries':'''public class BuiltInRegistries{public static final Reg BLOCK=new Reg();public static class Reg{public net.minecraft.resources.ResourceLocation getKey(net.minecraft.world.level.block.Block b){return new net.minecraft.resources.ResourceLocation(b.id);}}}''',
 'net.minecraft.network.chat.Component':'''public record Component(String text){public static Component literal(String s){return new Component(s);}}''',
@@ -83,6 +84,17 @@ public final class RoadRuntimeCheck{
   l.world.put(wild,new Block("othermod:machine").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.NATURAL,"CITY-15: another mod's block is cleared like the ground (roads and towns go where nobody built)");
   l.world.put(wild,new Block("bedrock").defaultBlockState());check(g.classify(2,64,0)==RoadGroundProbe.KEEP,"a block nothing can break stays");
   l.world.put(wild,Blocks.AIR.defaultBlockState());
+  // RD-11 (user 11-06 screenshot: a grass or dirt block on top of every bamboo stalk beside a road): bamboo, sugar cane and cactus
+  // stand on the ground; the road's ground is under them, and they are cleared like plants
+  l.heightFromWorld=true;   // the heightmap as the world stands (the other checks keep the flat 64)
+  for(int y=65;y<=70;y++)l.world.put(new BlockPos(5,y,5),Blocks.BAMBOO.defaultBlockState());
+  check(g.floor(5,5)==65,"RD-11 the ground under a bamboo stalk, not its top ("+g.floor(5,5)+")");
+  check(g.classify(5,68,5)==RoadGroundProbe.PLANT,"RD-11 bamboo is a plant, not ground");
+  l.world.put(new BlockPos(6,65,5),Blocks.SUGAR_CANE.defaultBlockState());l.world.put(new BlockPos(6,66,5),Blocks.SUGAR_CANE.defaultBlockState());l.world.put(new BlockPos(7,65,5),Blocks.CACTUS.defaultBlockState());
+  check(g.classify(6,66,5)==RoadGroundProbe.PLANT&&g.classify(7,65,5)==RoadGroundProbe.PLANT,"RD-11 sugar cane and cactus are plants");
+  check(g.floor(6,5)==65&&g.floor(7,5)==65,"RD-11 the ground under sugar cane and cactus ("+g.floor(6,5)+", "+g.floor(7,5)+")");
+  for(int y=65;y<=70;y++)l.world.remove(new BlockPos(5,y,5));
+  l.world.remove(new BlockPos(6,65,5));l.world.remove(new BlockPos(6,66,5));l.world.remove(new BlockPos(7,65,5));l.heightFromWorld=false;
   int reads=l.reads;l.loaded=false;check(g.classify(0,64,0)==RoadGroundProbe.KEEP&&l.reads==reads,"unloaded chunks are never read");l.loaded=true;
   l.world.put(at,Blocks.OAK_LOG.defaultBlockState());check(!g.tree(0,64,0),"owned tree cannot be felled");l.owned.clear();check(g.tree(0,64,0),"natural unowned tree can be felled");
   l.world.put(at,Blocks.GRAVEL.defaultBlockState());l.owned.add(at.asLong());check(!g.falls(0,64,0),"owned falling material cannot be replaced");l.owned.clear();check(g.falls(0,64,0),"natural gravel still supported");
@@ -112,6 +124,10 @@ def run(mutant=None):
         base=ROOT/'src/main/java/com/yourname/radaraddon/campaign'
         ground=(base/'CampaignRoadGround.java').read_text()
         if mutant=='ground':ground=ground.replace('if (CampaignVillages.owns(level, pos)) return keep("kept campaign owned", s);','')
+        if mutant=='floor-plant':
+            assert '|| tallPlant(b)) y--;' in ground;ground=ground.replace('|| tallPlant(b)) y--;',') y--;')
+        if mutant=='classify-plant':
+            assert 'if (CampaignNatural.plant(s) || tallPlant(s)) return PLANT;' in ground;ground=ground.replace('if (CampaignNatural.plant(s) || tallPlant(s)) return PLANT;','if (CampaignNatural.plant(s)) return PLANT;')
         p=tmp/'CampaignRoadGround.java';p.write_text(ground);files.append(p)
         p=tmp/'CampaignNatural.java';p.write_text((base/'CampaignNatural.java').read_text());files.append(p)
         builder=(base/'CampaignRoadBuilder.java').read_text()
@@ -146,11 +162,13 @@ def main():
     builder=(base/'CampaignRoadBuilder.java').read_text();write=builder[builder.index('while (curIndex < curCount'):]
     assert write.index('CampaignVillages.owns(l, pos)')<write.index('journal.note('),'ownership recheck must precede every write'
     assert 'CampaignRoads.obstacle(l, zone, x, z)' in write and 'if (curOps == null) continue;' in write
-    journal=(base/'CampaignRoadJournal.java').read_text();assert journal.count('if (CampaignVillages.owns(l, p) || mine == null')==2,'undo and teardown both preserve owned positions'
+    journal=(base/'CampaignRoadJournal.java').read_text();assert journal.count('if (CampaignVillages.owns(l, p) || mine == null')==3,'undo, teardown and RD-11 restore all preserve owned positions'
     result=run();print(result.stdout,end='');print(result.stderr,end='');assert result.returncode==0
     mutant=run('ground');assert mutant.returncode!=0 and 'owned natural dirt is protected' in mutant.stderr,mutant.stdout+mutant.stderr
     mutant=run('builder');assert mutant.returncode!=0 and 'actual builder protects ownership acquired after section preflight' in mutant.stderr,mutant.stdout+mutant.stderr
+    mutant=run('floor-plant');assert mutant.returncode!=0 and 'the ground under a bamboo stalk' in mutant.stderr,mutant.stdout+mutant.stderr
+    mutant=run('classify-plant');assert mutant.returncode!=0 and 'bamboo is a plant' in mutant.stderr,mutant.stdout+mutant.stderr
     guard_mutation()
-    print('mutations caught: ownership-before-AIR, actual queued-write, async acceptance (3/3); acceptance/write/undo wiring assertions PASS')
+    print('mutations caught: ownership-before-AIR, actual queued-write, RD-11 floor through bamboo, RD-11 bamboo a plant, async acceptance (5/5); acceptance/write/undo wiring assertions PASS')
 
 if __name__=='__main__':main()

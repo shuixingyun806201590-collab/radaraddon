@@ -40,10 +40,22 @@ final class CampaignRoadGround implements RoadGroundProbe {
         int y = c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
         while (y > level.getMinBuildHeight() + 1) {
             BlockState b = c.getBlockState(pos.set(x, y - 1, z));
-            if (b.is(BlockTags.LOGS) || b.is(BlockTags.LEAVES) || (b.canBeReplaced() && b.getFluidState().isEmpty()) || !b.getFluidState().isEmpty() || (treeName(b) && !b.is(BlockTags.PLANKS))) y--; // round 8: modded branches
+            if (b.is(BlockTags.LOGS) || b.is(BlockTags.LEAVES) || (b.canBeReplaced() && b.getFluidState().isEmpty()) || !b.getFluidState().isEmpty() || (treeName(b) && !b.is(BlockTags.PLANKS)) || tallPlant(b)) y--; // round 8: modded branches; RD-11: bamboo, cane, cactus
             else break;
         }
         return y;
+    }
+
+    /**
+     * RD-11 (user 11-06 screenshot: a grass or dirt block on top of every bamboo stalk beside a road): plants that stand as columns and
+     * are no plant to the vanilla classes or tags - bamboo and its shoot, sugar cane, cactus, a huge mushroom - and other plants
+     * (CampaignNatural.plant). The ground lies under them: floor() went down through leaves and trunks but stopped on the bamboo's
+     * top, and the road's banks and topsoil were laid there.
+     */
+    static boolean tallPlant(BlockState b) {
+        return b.is(net.minecraft.world.level.block.Blocks.BAMBOO) || b.is(net.minecraft.world.level.block.Blocks.BAMBOO_SAPLING)
+                || b.is(net.minecraft.world.level.block.Blocks.SUGAR_CANE) || b.is(net.minecraft.world.level.block.Blocks.CACTUS)
+                || b.getBlock() instanceof net.minecraft.world.level.block.HugeMushroomBlock || CampaignNatural.plant(b);
     }
 
     private String lastKeep = "";
@@ -90,7 +102,7 @@ final class CampaignRoadGround implements RoadGroundProbe {
         // went back to terrain): other mods' natural ground and plants, known by the worldgen tags and the vanilla plant classes
         if (!s.hasBlockEntity()) {
             if (CampaignNatural.groundOrDeposit(s)) return NATURAL;
-            if (CampaignNatural.plant(s)) return PLANT;
+            if (CampaignNatural.plant(s) || tallPlant(s)) return PLANT;   // RD-11: bamboo, cane, cactus are no ground
         }
         // CITY-15 (user 11-03: "目前构建的路和城市 ... 玩家原本在这里放置过方块或者建家的概率基本是0 不用考虑原本有没有玩家放置的方块"):
         // roads and towns are built far from where players have been, so a block that looks built (planks, glass, a block entity,
