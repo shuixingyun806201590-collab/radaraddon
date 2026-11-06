@@ -7,10 +7,19 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-import java.nio.file.Path;
-import java.util.List;
+import com.yourname.radaraddon.observer.net.ObserverArchiveEntry;
+import com.yourname.radaraddon.observer.net.ObserverArchiveSegment;
 
-/** Read-only local recording browser. Disk I/O always runs on ReplayIO's bounded worker. */
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Read-only local recording browser. Disk I/O always runs on ReplayIO's bounded worker.
+ * OBS-07: while connected, "服务器战局" lists the server's recordings (operators; ServerReplayClient) one row per segment; a click downloads
+ * that segment into the local library (srv-*.rarpl), which then opens from the title screen like any local recording.
+ */
 public final class ReplayLibraryScreen extends Screen {
     private final Screen parent;
     private List<Path> files = List.of();
@@ -18,12 +27,20 @@ public final class ReplayLibraryScreen extends Screen {
     private boolean busy = true;
     private int page;
     private long request;
+    /** OBS-07 server mode and the listing version it was built from. */
+    private boolean server;
+    private long serverVersion = -1;
+    private List<ObserverArchiveEntry> serverEntries = List.of();
+    private final List<ObserverArchiveSegment> serverRows = new ArrayList<>();
+    private final List<ObserverArchiveEntry> serverOwners = new ArrayList<>();
 
     public ReplayLibraryScreen(Screen parent) { super(Component.literal("战场录像库")); this.parent = parent; }
 
     @Override protected void init() {
         addRenderableWidget(Button.builder(Component.literal("返回"), button -> onClose()).bounds(12,12,54,20).build());
-        addRenderableWidget(Button.builder(Component.literal("刷新"), button -> refresh()).bounds(width-66,12,54,20).build());
+        addRenderableWidget(Button.builder(Component.literal("刷新"), button -> { if(server) ServerReplayClient.requestList(); else refresh(); }).bounds(width-66,12,54,20).build());
+        if(minecraft.getConnection()!=null) addRenderableWidget(Button.builder(Component.literal(server?"本地录像":"服务器战局"), button -> toggleServer()).bounds(width-176,12,104,20).build());
+        if(server) { initServer(); return; }
         addRenderableWidget(Button.builder(Component.literal("上一页"), button -> { page=Math.max(0,page-1); rebuildWidgets(); }).bounds(12,height-32,68,20).build());
         addRenderableWidget(Button.builder(Component.literal("下一页"), button -> { if((page+1)*rows()<files.size()) page++; rebuildWidgets(); }).bounds(86,height-32,68,20).build());
         if(ReplayRecorder.hasFailedSave()) addRenderableWidget(Button.builder(Component.literal("重试未保存录像"),button->{
@@ -44,6 +61,33 @@ public final class ReplayLibraryScreen extends Screen {
         if(request==0) refresh();
     }
     private int rows() { return Math.max(1,(height-135)/24); }
+    private void toggleServer() {
+        server=!server; page=0;
+        if(server) { ServerReplayClient.init(); ServerReplayClient.requestList(); }
+        rebuildWidgets();
+    }
+    private void initServer() {
+        addRenderableWidget(Button.builder(Component.literal("上一页"), button -> { page=Math.max(0,page-1); rebuildWidgets(); }).bounds(12,height-32,68,20).build());
+        addRenderableWidget(Button.builder(Component.literal("下一页"), button -> { if((page+1)*rows()<serverRows.size()) page++; rebuildWidgets(); }).bounds(86,height-32,68,20).build());
+        if(ServerReplayClient.downloading()) addRenderableWidget(Button.builder(Component.literal("取消下载"), button -> { ServerReplayClient.cancel(); rebuildWidgets(); }).bounds(166,height-32,90,20).build());
+        serverVersion=ServerReplayClient.version();
+        if(serverEntries!=ServerReplayClient.entries()) {
+            serverEntries=ServerReplayClient.entries(); serverRows.clear(); serverOwners.clear();
+            for(ObserverArchiveEntry e:serverEntries) for(ObserverArchiveSegment s:e.segments()) { serverRows.add(s); serverOwners.add(e); }
+            if(page*rows()>=serverRows.size()) page=0;
+        }
+        for(int i=0;i<rows();i++) {
+            int index=page*rows()+i;
+            if(index>=serverRows.size()) break;
+            ObserverArchiveEntry e=serverOwners.get(index); ObserverArchiveSegment s=serverRows.get(index);
+            String label=String.format(Locale.ROOT,"%s%s · %s 第%d段 · %s 起 %s · %.1f MiB",e.name(),e.finished()?"":"（录制中）",
+                    s.dimension().replace("minecraft:",""),s.index()+1,clock(s.startMs()),clock(s.durationMs()),s.bytes()/1048576.0);
+            Button button=Button.builder(Component.literal(font.plainSubstrByWidth(label,width-58)), b->ServerReplayClient.fetch(e,s)).bounds(16,72+i*24,width-32,21).build();
+            button.active=!ServerReplayClient.downloading(); addRenderableWidget(button);
+        }
+    }
+    private static String clock(long ms) { long s=ms/1000; return s>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",s/3600,s/60%60,s%60):String.format(Locale.ROOT,"%d:%02d",s/60,s%60); }
+    @Override public void tick() { if(server && serverVersion!=ServerReplayClient.version()) rebuildWidgets(); }
     private void refresh() {
         long token=++request; busy=true; status="正在读取录像目录…";
         ReplayIO.listAsync(minecraft.gameDirectory.toPath()).whenComplete((result,failure)->minecraft.execute(()->{
@@ -76,6 +120,13 @@ public final class ReplayLibraryScreen extends Screen {
     @Override public void render(GuiGraphics g,int mx,int my,float partial) {
         g.fill(0,0,width,height,0xff09121e);
         g.drawCenteredString(font,title,width/2,17,0xffe6f0fa);
+        if(server) {
+            g.drawString(font,font.plainSubstrByWidth(ServerReplayClient.status(),width-24),12,44,ServerReplayClient.downloading()?0xff79d4e6:0xffb3c4d5,false);
+            g.drawString(font,font.plainSubstrByWidth("服务器录像（/radar_replay record）· 仅包围盒与姿态 · 点一段下载到本地，回标题画面打开",width-24),12,height-52,0xff91a8bd,false);
+            g.drawString(font,(page+1)+" / "+Math.max(1,(serverRows.size()+rows()-1)/rows()),width-80,height-25,0xffb3c4d5,false);
+            super.render(g,mx,my,partial);
+            return;
+        }
         g.drawString(font,font.plainSubstrByWidth(status,width-24),12,44,busy?0xff79d4e6:0xffb3c4d5,false);
         String footer=ReplayRecorder.hasFailedSave()?ReplayRecorder.status():"载具战斗场景回放 · 本地文件 · 不恢复存档或实体";
         g.drawString(font,font.plainSubstrByWidth(footer,width-24),12,height-52,ReplayRecorder.hasFailedSave()?0xffffb677:0xff91a8bd,false);

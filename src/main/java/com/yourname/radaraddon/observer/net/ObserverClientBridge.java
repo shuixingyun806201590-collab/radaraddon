@@ -12,4 +12,13 @@ public final class ObserverClientBridge {
     /** OBS-05: the recorder's receiver of the server's replay feed. */
     public static void installFeed(Consumer<ObserverFeedPacket> handler) { feed = handler == null ? p -> {} : handler; }
     public static void acceptFeed(ObserverFeedPacket packet) { feed.accept(packet); }
+    private static Consumer<ObserverArchiveListPacket> archive = p -> {};
+    private static Consumer<ObserverArchiveChunkPacket> chunk = p -> {};
+    /** OBS-07: the library screen's receivers of server recording listings and download pieces. */
+    public static void installArchive(Consumer<ObserverArchiveListPacket> list, Consumer<ObserverArchiveChunkPacket> piece) {
+        archive = list == null ? p -> {} : list;
+        chunk = piece == null ? p -> {} : piece;
+    }
+    public static void acceptArchive(ObserverArchiveListPacket packet) { archive.accept(packet); }
+    public static void acceptChunk(ObserverArchiveChunkPacket packet) { chunk.accept(packet); }
 }

@@ -16,7 +16,10 @@ from test_munition_terrain import java_tools
 ROOT = Path(__file__).resolve().parents[2] / 'src/main/java/com/yourname/radaraddon'
 S = {}
 S['net/minecraft/network/FriendlyByteBuf.java'] = REGISTRY_STUBS['net/minecraft/network/FriendlyByteBuf.java'].replace(
-    'public byte[] bytes()', 'public int readableBytes(){try{return input.available();}catch(IOException e){throw new IllegalArgumentException(e);}} public byte[] bytes()')
+    'public byte[] bytes()', 'public int readableBytes(){try{return input.available();}catch(IOException e){throw new IllegalArgumentException(e);}}'
+    ' public void writeByteArray(byte[] b){writeVarInt(b.length);out.writeBytes(b);}'
+    ' public byte[] readByteArray(int max){int n=readVarInt();if(n<0||n>max)throw new IllegalArgumentException("array");byte[] b=new byte[n];for(int i=0;i<n;i++)b[i]=(byte)readUnsignedByte();return b;}'
+    ' public byte[] bytes()')
 S['io/netty/handler/codec/DecoderException.java'] = 'package io.netty.handler.codec; public class DecoderException extends RuntimeException {public DecoderException(String s){super(s);}public DecoderException(String s,Throwable t){super(s,t);}}'
 S['net/minecraft/resources/ResourceLocation.java'] = 'package net.minecraft.resources; public record ResourceLocation(String value) {public static ResourceLocation tryParse(String s){return s.contains(":")?new ResourceLocation(s):null;} public String toString(){return value;}}'
 S['net/minecraft/resources/ResourceKey.java'] = 'package net.minecraft.resources; public record ResourceKey<T>(ResourceLocation location) {public static <T> ResourceKey<T> create(Object registry,ResourceLocation id){return new ResourceKey<T>(id);}}'
@@ -174,7 +177,7 @@ public class ObserverChecks {
   ObserverServer.request(respawn,new ObserverRequestPacket(0,0));check(!state(respawn).active()&&!state(respawn).stopAck(),"rate-limited new START rejected explicitly");ObserverServer.request(respawn,new ObserverRequestPacket(1,0));check(state(respawn).stopAck(),"cancel rate-limited START cannot strand awaitingStopAck");
 
   // ---- channel v2: munition follow ----
-  check(ObserverNetwork.VERSION_UNDER_TEST.equals("3"),"observer channel version bumped to 3 (OBS-05 feed)");
+  check(ObserverNetwork.VERSION_UNDER_TEST.equals("4"),"observer channel version bumped to 4 (OBS-07 server recordings; 3 was the OBS-05 feed)");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(4,0),new FriendlyByteBuf()),"follow needs an entity id");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(4,1L+Integer.MAX_VALUE),new FriendlyByteBuf()),"follow id must be an int entity id");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(5,3),new FriendlyByteBuf()),"unfollow carries no id");
@@ -267,7 +270,8 @@ def main():
     files += [ROOT / 'munitions/ChaseableMunitions.java']
     version = re.search(r'public static final String VERSION = "(\d+)";', (ROOT / 'observer/net/ObserverNetwork.java').read_text(encoding='utf-8')).group(1)
     S['com/yourname/radaraddon/observer/net/ObserverNetwork.java'] = S['com/yourname/radaraddon/observer/net/ObserverNetwork.java'].replace('REAL_VERSION', '"' + version + '"')
-    files += [ROOT / 'observer/net' / f'{n}.java' for n in ('ObserverRequestPacket', 'ObserverStatePacket', 'ObserverClientBridge', 'ObserverFeedPacket')]
+    files += [ROOT / 'observer/net' / f'{n}.java' for n in ('ObserverRequestPacket', 'ObserverStatePacket', 'ObserverClientBridge', 'ObserverFeedPacket',
+                                                                   'ObserverArchiveListPacket', 'ObserverArchiveChunkPacket', 'ObserverArchiveEntry', 'ObserverArchiveSegment')]
     files += [ROOT / 'observer' / f'{n}.java' for n in ('ObserverFeedShip', 'ObserverFeedShot')]
     javac, java = java_tools()
     with tempfile.TemporaryDirectory(prefix='observer-checks-') as folder:

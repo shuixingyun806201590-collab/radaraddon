@@ -32,3 +32,4 @@
 - `AI弹早爆` → [AI近炸](lessons/ai-missile-fuze-hull.md)；`AI近距不开炮` → [机炮](lessons/ai-close-guns.md)；`红外弹弱` → [红外](lessons/ir-aam-weak.md)（10-27 自索引移入）
 - `远距尾烟 硬色带 余烟`→[尾烟柔边](lessons/missile-far-trail.md)（2026-11-02 自索引移来）
 - `旋翼别人看不转 扬尘不一致`→[旋翼同步](lessons/rotor-sync.md)（11-05 自索引移入，AGGR-1 腾预算）
+- `远距停飞 前探票 船坞缺块`→[远距](lessons/munition-farflight.md)（11-06 自索引移入，OBS-07 腾预算）
