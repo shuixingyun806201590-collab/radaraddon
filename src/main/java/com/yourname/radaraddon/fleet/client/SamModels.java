@@ -37,6 +37,15 @@ public final class SamModels {
    return nodes;
   }catch(IOException ex){throw new IllegalStateException("Cannot load "+location,ex);}
  }
+ /**
+  * PL-016 S8 soldiers: true once the model is parsed; otherwise starts its parse on the background executor (as icons do) and
+  * returns false, so an entity renderer can skip a frame instead of parsing 1-2 MB of JSON on the render thread.
+  */
+ public static boolean ready(String id){
+  if(MODELS.containsKey(id))return true;
+  LOADING.computeIfAbsent(id,k->java.util.concurrent.CompletableFuture.supplyAsync(()->load(k),net.minecraft.Util.backgroundExecutor()).whenComplete((m,ex)->{if(m!=null)MODELS.putIfAbsent(k,m);else com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("SAM model {} failed to load: {}",k,String.valueOf(ex));}));
+  return false;
+ }
  public static void raw(String id,int mask,float[] ages,PoseStack p,MultiBufferSource b,int light,int overlay){
   List<SamNode> model=MODELS.get(id);
   if(model==null){

@@ -1,0 +1,74 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import java.util.Random;
+
+/**
+ * PL-016 S8: this mod's own small-arms shot (no projectile entity): a ray from the muzzle along the aim, scattered by the kind's
+ * sigma (doubled while walking), out to the kind's range. The runtime casts it against blocks and VS hulls (WorldShipRayClip) and
+ * bodies; {@link #judge} decides what the round met first, so a wall in front of the target stops it (line of sight). Pure Java
+ * (vectors as double[3]), top-level.
+ */
+public final class SoldierShot {
+    public static final int MISS = 0, BODY = 1, BLOCK = 2, HULL = 3;
+
+    private SoldierShot() {}
+
+    /** Unit aim direction from muzzle to target point, scattered by sigma degrees (Gaussian, each axis across the line). */
+    public static double[] scatter(double[] muzzle, double[] target, double sigmaDeg, Random rng) {
+        double[] d = unit(sub(target, muzzle));
+        if (sigmaDeg <= 0) return d;
+        // two axes across the line of fire
+        double[] up = Math.abs(d[1]) > 0.95 ? new double[]{1, 0, 0} : new double[]{0, 1, 0};
+        double[] a = unit(cross(d, up)), b = cross(a, d);
+        double s = Math.tan(Math.toRadians(sigmaDeg));
+        double ga = rng.nextGaussian() * s, gb = rng.nextGaussian() * s;
+        return unit(new double[]{d[0] + a[0] * ga + b[0] * gb, d[1] + a[1] * ga + b[1] * gb, d[2] + a[2] * ga + b[2] * gb});
+    }
+
+    /** Sigma for this shot: the kind's, doubled while the shooter walks. */
+    public static double sigma(int kind, boolean walking) {
+        double s = SoldierKind.SIGMA_DEG[SoldierKind.clamp(kind)];
+        return walking ? s * 2 : s;
+    }
+
+    /**
+     * What a round met first along its ray. Distances from the muzzle, negative = nothing of that sort on the ray (within range).
+     * A body behind a block or hull is not hit; a hull block in front of a body takes the round.
+     */
+    public static int judge(double bodyAt, double blockAt, boolean blockIsHull) {
+        boolean body = bodyAt >= 0, block = blockAt >= 0;
+        if (body && (!block || bodyAt <= blockAt)) return BODY;
+        if (block) return blockIsHull ? HULL : BLOCK;
+        return MISS;
+    }
+
+    /** Distance along the ray (origin o, unit dir d) to where it enters the box {minX,minY,minZ,maxX,maxY,maxZ}; -1 if it misses within range. */
+    public static double enter(double[] o, double[] d, double[] box, double range) {
+        double t0 = 0, t1 = range;
+        for (int a = 0; a < 3; a++) {
+            if (Math.abs(d[a]) < 1e-12) {
+                if (o[a] < box[a] || o[a] > box[a + 3]) return -1;
+                continue;
+            }
+            double ta = (box[a] - o[a]) / d[a], tb = (box[a + 3] - o[a]) / d[a];
+            if (ta > tb) { double t = ta; ta = tb; tb = t; }
+            t0 = Math.max(t0, ta);
+            t1 = Math.min(t1, tb);
+            if (t0 > t1) return -1;
+        }
+        return t0;
+    }
+
+    static double[] sub(double[] a, double[] b) {
+        return new double[]{a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    }
+
+    static double[] cross(double[] a, double[] b) {
+        return new double[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    }
+
+    static double[] unit(double[] a) {
+        double l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+        return l < 1e-12 ? new double[]{0, 0, 1} : new double[]{a[0] / l, a[1] / l, a[2] / l};
+    }
+}

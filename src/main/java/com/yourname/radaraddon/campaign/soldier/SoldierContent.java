@@ -1,0 +1,45 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.registries.RegisterEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import com.yourname.radaraddon.campaign.CampaignCitySiege;
+
+/**
+ * PL-016 S8: registers the campaign soldier - one new, additive ID (radaraddon:siege_soldier); no existing ID changes. MISC so
+ * no vanilla spawn rule or mob cap ever counts it; 0.6 x 1.95 like an illager (the art stands 2.2 with its helmet; the box is
+ * gameplay). Tracked to 10 chunks (the marksman reaches 140 blocks). No spawn egg (soldiers only come from a siege). Top-level.
+ */
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class SoldierContent {
+    public static final ResourceLocation ID = new ResourceLocation("radaraddon", "siege_soldier");
+    public static EntityType<SiegeSoldier> SOLDIER;
+
+    private SoldierContent() {}
+
+    @SubscribeEvent
+    public static void register(RegisterEvent e) {
+        e.register(Registries.ENTITY_TYPE, h -> {
+            SOLDIER = EntityType.Builder.<SiegeSoldier>of(SiegeSoldier::new, MobCategory.MISC)
+                    .sized(0.6f, 1.95f).clientTrackingRange(10).updateInterval(3).build(ID.toString());
+            h.register(ID, SOLDIER);
+        });
+    }
+
+    /** Plugs the soldiers into the siege (CampaignCitySiege.infantry, the siege session's seam). */
+    @SubscribeEvent
+    public static void setup(FMLCommonSetupEvent e) {
+        CampaignCitySiege.infantry = new SoldierSource();
+    }
+
+    @SubscribeEvent
+    public static void attributes(EntityAttributeCreationEvent e) {
+        if (SOLDIER != null) e.put(SOLDIER, SiegeSoldier.attributes().build());
+    }
+}
