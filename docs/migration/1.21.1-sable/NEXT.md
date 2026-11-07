@@ -1,6 +1,6 @@
 # 下一步任务
 
-执行owner：本迁移任务 Codex。独立审查owner：待安排，未自行标记通过。构建负责人：本任务（当前JDK阻塞）。范围只限独立port分支。
+执行owner：本迁移任务 Codex。独立审查owner：待安排，未自行标记通过。构建负责人：本任务（当前原执行器离线；历史 API 编译已通过）。范围只限独立port分支。
 
 1. 准备隔离JDK21/Python工具；不修改机器全局JAVA_HOME，不触碰现有游戏。锁定NeoForge/Create/Aeronautics/Sable/Companion artifact、SHA256和许可证；用真实Maven解析验证，不以网页可访问等同可构建。
 2. 对基线差异做最小修复：复核release a7cda180 两处newBlockEntity及ce544479测试夹具；列出main 6独有提交与integration行为等价证据。不要直接merge整个release/main。保留本次固定基线，未来更新逐提交评估。
@@ -10,7 +10,9 @@
 6. 按功能入口建立全量通道/存档schema清单，再迁移主通道与observer；补生产代码契约测试、真实双端场景。
 7. 每日追加DAILY：基线/提交、实际完成、实际命令结果、未运行/原因、风险变更、次日最小任务。更新工程量而不作每日必有代码承诺。push后读回refs和计划文件。每日调度已由父任务配置，不重复建立。
 
-下一次优先交付：可解析依赖锁定文件 + JDK环境证据 + 真实API最小编译结果（若失败保存首个错误），而非批量改包名。
+下一次优先交付：恢复可用源码与构建通道，锁定完整运行依赖，新增注册的隔离 smoke-test mod 并验证专用服启动；历史真实 API 编译已通过，不重复安装 JDK 或把签名编译当作运行通过。
+
+以下 D0 分段保留为历史记录，按时间以末尾成功记录为准；不作为当前阻塞描述。
 
 D0后续状态：JDK21/Gradle已获授权隔离安装，校验与版本检查通过；六份POM已读。当前首要阻塞改为Gradle本地Unix socket初始化失败，见DAILY与evidence/gradle-loopback-failure.txt。probes/sable-api已提供真实签名试验，但未编译通过。先定位这一环境错误，再执行上面的依赖解析与运行切片；不要重复安装JDK或误报“仍缺Java”。
 
@@ -23,3 +25,9 @@ D0第二次后续：见[构建阻塞与受限验证](BUILD-BLOCKER.md)。JDK-onl
 - SableApiProbe compiled unchanged against actual APIs: containing sublevel/UUID, logical pose position transform, sublevel-aware distance, valid RigidBodyHandle and linear impulse call. No stub or production feature removal.
 - This is a compile-only signature check, not a registered/playable mod or full runtime dependency resolution. Create/Aeronautics runtime, native physics, client/server startup, units/thread safety, nested coordinates, saves, radar-lock-missile and full production source remain NOT RUN.
 - Next: resolve and lock the runtime graph, add an isolated registered NeoForge smoke-test mod and dedicated-server load check, then validate UUID/coordinate round trips before gameplay slices. Four months remains a target, not a completion guarantee.
+
+### 2026-11-07 当前执行条件
+
+- 原 MILUKUT 执行器经 environment attach 确认为 offline；既有任务仍为 2026-10-27 completed，没有并行新任务。
+- 当前云工作区有 OpenJDK 21.0.13，但没有仓库 checkout；git ls-remote 无法取得私有仓库凭据。GitHub connector 可读写迁移分支文档，不等于命令行构建通道已可用。
+- 本次仅校正验收/下一步并记录状态，未运行 Gradle、客户端、专用服、物理或存档测试。恢复原执行器，或建立可用的云源码与依赖通道后再推进运行切片。
