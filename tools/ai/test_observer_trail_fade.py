@@ -112,7 +112,7 @@ def main():
         classes = work / "classes"
         classes.mkdir()
         subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes),
-                        *[str(PKG / f"{name}.java") for name in names], str(probe)], check=True)
+                        str(PKG.parents[2]/'observer/ReplayCombatEvent.java'), *[str(PKG / f"{name}.java") for name in names], str(probe)], check=True)
         subprocess.run([str(java), "-cp", str(classes),
                         "com.yourname.radaraddon.client.observer.replay.ReplayTrailFadeChecks"], check=True)
 

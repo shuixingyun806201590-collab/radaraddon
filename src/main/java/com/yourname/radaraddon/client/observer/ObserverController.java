@@ -37,12 +37,16 @@ public final class ObserverController {
     private static final Minecraft MC = Minecraft.getInstance();
     private static final ObserverLifecycle lifecycle = new ObserverLifecycle();
     private static boolean watching, pending, letterbox, cameraBlocked;
+    private static boolean pacedAnchor, streamLimited;
+    private static Vec3 subscriptionPosition;
+    private static final ObserverFrameRecovery stream=new ObserverFrameRecovery();
     private static ClientLevel level;
     private static Entity previousEntity;
     private static CameraType previousType;
     private static PeriscopeCameraEntity lens;
     private static List<ObserverTarget> targets = List.of();
     private static long selected, frameNs, messageUntil;
+    private static long renderFrame, solvedFrame=-1;
     private static int ticks, waiting, page;
     private static ObserverView view = ObserverView.CHASE;
     private static double distance = 1, fov = ObserverRig.DEFAULT_FOV_DEGREES, orbit, elevation, orbitClock, basePitch;
@@ -64,7 +68,24 @@ public final class ObserverController {
     private static boolean feedOn;
     static {
         ObserverClientBridge.install(ObserverController::accept);
+        ObserverClientBridge.installAnchor((connection,anchor)->{
+            var listener=MC.getConnection();
+            if(!watching||MC.level!=level||MC.player==null||listener==null||listener.getConnection()!=connection
+                    ||anchor.selectedId()!=selected||anchor.followId()!=follow)return;
+            pacedAnchor=anchor.paced();
+            streamLimited=pacedAnchor&&anchor.limited();
+            subscriptionPosition=pacedAnchor?new Vec3(anchor.x(),anchor.y(),anchor.z()):null;
+            if(pacedAnchor){
+                MC.player.setPos(anchor.x(),anchor.y(),anchor.z());
+                MC.player.setDeltaMovement(Vec3.ZERO);
+            }
+        });
         ObserverClientBridge.installFeed(ObserverController::acceptFeed);   // OBS-05 replay feed
+        ObserverClientBridge.installCombat((connection,packet)->{
+            var mc=Minecraft.getInstance();var listener=mc.getConnection();
+            if(listener!=null&&listener.getConnection()==connection)
+                com.yourname.radaraddon.client.observer.replay.ReplayRecorder.acceptCombat(packet.dimension(),packet.batch());
+        });
         ServerReplayClient.init();   // OBS-07 server recordings (listing, downloads)
     }
     private ObserverController() {}
@@ -174,7 +195,7 @@ public final class ObserverController {
         previousEntity = null; previousType = null; waiting = ticks = page = 0; resetMotion();
         if (ReplayRecorder.isRecording()) saveRecording();
     }
-    private static void resetMotion() { position = look = lastCenter = null; frameNs = 0; ship = null; cameraBlocked = false; basePitch = 0; }
+    private static void resetMotion() { position = look = lastCenter = null; frameNs = 0; ship = null; cameraBlocked = false; basePitch = 0; stream.accepted();pacedAnchor=false;streamLimited=false;subscriptionPosition=null; }
     private static boolean feed() { return CameraOwnership.feedCapturing(); }
     private static boolean weaponView() { return view == ObserverView.WEAPON && follow != 0; }
     public static boolean captureMouse(double dx, double dy) {
@@ -258,27 +279,33 @@ public final class ObserverController {
             else if (feedOn) { ObserverNetwork.send(new ObserverRequestPacket(ObserverRequestPacket.RECORD_OFF, 0)); feedOn = false; }   // the recorder stopped by itself
         }
         ship = VsPhysics.loadedShipById(level, selected);
+        if(pacedAnchor&&subscriptionPosition!=null){
+            MC.player.setPos(subscriptionPosition.x,subscriptionPosition.y,subscriptionPosition.z);
+            MC.player.setDeltaMovement(Vec3.ZERO);
+        }
         Entity round = follow != 0 ? level.getEntity(follow) : null;
         if (follow != 0) {
             // The server anchor rides the round; the vehicle left behind may unload here, which is not a lost target.
             waiting = 0;
-            if (round != null) { MC.player.setPos(round.getX(), round.getY(), round.getZ()); MC.player.setDeltaMovement(Vec3.ZERO); }
+            if (!pacedAnchor&&round != null) { MC.player.setPos(round.getX(), round.getY(), round.getZ()); MC.player.setDeltaMovement(Vec3.ZERO); }
         } else if (ship == null) {
-            if (++waiting == 80) tell("正在等待目标和周边区块同步…");
-            if (waiting > 200) { stop(); tell("目标未能同步，已返回"); }
+            stream.missingShip();
+            cameraBlocked=true;
+            if(waiting<80&&++waiting==80)tell("正在等待目标和周边区块同步…");
         } else {
             waiting = 0;
             // Mirror only the server-selected subscription anchor. The independent camera prevents LocalPlayer
             // movement packets; this keeps client chunk guards centred on the same world area as the server.
             Vec3 anchor = VsPhysics.worldPos(ship);
-            if (anchor != null) { MC.player.setPos(anchor.x, anchor.y + 16, anchor.z); MC.player.setDeltaMovement(Vec3.ZERO); }
+            if (!pacedAnchor&&anchor != null) { MC.player.setPos(anchor.x, anchor.y + 16, anchor.z); MC.player.setDeltaMovement(Vec3.ZERO); }
         }
         if (ReplayRecorder.isRecording()) ReplayRecorder.captureTick(level, targets);
     }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { lifecycle.disconnected(); restore(); }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { lifecycle.disconnected(); ServerReplayClient.disconnected(); restore(); }
     /** Weapon view only: a round's partial-tick position is final here. The vehicle camera waits for VS (vehicleFrame). */
     @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.START || !watching || feed() || level != MC.level || lens == null) return;
+        renderFrame++;
         if (weaponView()) weaponFrame(event.renderTickTime);
     }
     /**
@@ -307,6 +334,7 @@ public final class ObserverController {
         double halfLength = target.halfLength() * forward.length();
         if (!Double.isFinite(halfWidth + halfHeight + halfLength) || Math.min(halfWidth, Math.min(halfHeight, halfLength)) <= 0) return;
         long now = System.nanoTime();
+        if(!stream.begin(now))return;
         double dt = frameNs == 0 ? 1.0 / 60 : Mth.clamp((now - frameNs) * 1.0e-9, 0, .1); frameNs = now;
         if (MC.isPaused()) dt = 0;
         if (view == ObserverView.ORBIT && MC.screen == null) orbitClock += dt * 10;
@@ -318,7 +346,7 @@ public final class ObserverController {
         basePitch = Math.toDegrees(Math.atan2(-offset.y, Math.hypot(offset.x, offset.z)));
         elevation = ObserverCameraMath.pitchOffset(basePitch, elevation, 0);
         double wantPitch = basePitch + elevation;
-        boolean cut = position == null || lastCenter == null || center.distanceToSqr(lastCenter) > 512 * 512;
+        boolean cut = stream.reacquire() || position == null || lastCenter == null || center.distanceToSqr(lastCenter) > 512 * 512;
         if (cut) {
             sphereYaw = wantYaw; spherePitch = wantPitch; sphereRadius = offset.length();
         } else {
@@ -351,14 +379,21 @@ public final class ObserverController {
         Vec3 requested = desired;
         Vec3 previousOffset = cut ? null : position.subtract(lastCenter);
         desired = ObserverCollision.resolve(center, desired, radius, previousOffset, cut ? null : position, dt,
-                (from, to) -> ObserverTerrain.clip(level, from, to), candidate -> {
+                (from, to) -> ObserverTerrain.clip(level, from, to,stream::missingTerrain), candidate -> {
             Vec3 hull = VsPhysics.pointToLocal(ship, candidate, true);
             return hull == null || clearance.contains(hull);
         }, (from, to) -> {
             Vec3 a = VsPhysics.pointToLocal(ship, from, true), b = VsPhysics.pointToLocal(ship, to, true);
             return a == null || b == null || clearance.contains(a) || clearance.contains(b) || clearance.clip(a, b).isPresent();
         });
-        if (desired == null) { stop(); tell("镜头空间被遮挡，已安全返回；可换到开阔位置观战"); return; }
+        // If the terrain stream stalls, retain the verified lens, its ship-relative radius
+        // and recording session. Never mistake a fallback at the old world position for
+        // a new offset on a hull that has already travelled hundreds of metres.
+        if(desired==null || (stream.missing() && previousOffset!=null && desired.distanceToSqr(position)<.000004
+                && center.distanceToSqr(lastCenter)>.000004)){
+            stream.hold(now);cameraBlocked=true;return;
+        }
+        stream.accepted();
         cameraBlocked = previousOffset != null && dt > 0
                 && (desired.distanceToSqr(center.add(previousOffset)) < .000004 || desired.distanceToSqr(position) < .000004)
                 && desired.distanceToSqr(requested) > .01;
@@ -412,8 +447,11 @@ public final class ObserverController {
         if (MC.getCameraEntity() != lens) MC.setCameraEntity(lens);
     }
     @SubscribeEvent(priority = EventPriority.LOWEST) public static void camera(ViewportEvent.ComputeCameraAngles event) {
-        if (!watching || feed()) return;
-        vehicleFrame();   // OBS-06: after VS set this frame's ship render transforms
+        if (!watching || feed() || event.getCamera()!=MC.gameRenderer.getMainCamera()) return;
+        if(solvedFrame!=renderFrame){
+            solvedFrame=renderFrame;
+            vehicleFrame();   // After VS installs this frame's render transform, once across render passes.
+        }
         if (!watching || position == null) return;
         event.setYaw(yaw); event.setPitch(pitch); event.setRoll(roll);
         try { CameraPositions.set(event.getCamera(), position); }
@@ -496,7 +534,8 @@ public final class ObserverController {
         g.drawString(MC.font, MC.font.plainSubstrByWidth(footer, w - 20), 10, h - 18, 0xDDDDDD, false);
         munitionPanel(g, w);
         if (waiting > 0) g.drawCenteredString(MC.font, "正在同步目标画面…", w / 2, h / 2, 0xFFFFFF);
-        if (cameraBlocked) g.drawCenteredString(MC.font, "镜头受阻或超出已加载区域，可换方向或拉近", w / 2, 84, 0xFFC578);
+        if(streamLimited)g.drawCenteredString(MC.font,"高速观战 · 正在同步目标附近的区块",w/2,84,0x93e8a3);
+        else if(cameraBlocked)g.drawCenteredString(MC.font,"镜头等待地形或载具同步 · 可切机位或拉近",w/2,84,0x93e8a3);
         if (System.nanoTime() < messageUntil) g.drawCenteredString(MC.font, MC.font.plainSubstrByWidth(message, w - 30), w / 2, 68, 0xFFFFFF);
     }
     /** In-flight list from the server (launcher only when the server could tell). Spectators get no seeker/MITL control. */

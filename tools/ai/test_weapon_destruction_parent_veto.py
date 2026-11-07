@@ -13,6 +13,7 @@ from test_cluster_sub_ops import STUBS as BASE, ROOT, JAVA, PACKAGE
 STUBS = dict(BASE)
 STUBS.pop('ClusterEntryTest.java')
 STUBS.pop(PACKAGE+'destruction/WeaponDestruction.java')
+STUBS[PACKAGE+'observer/ReplayCombatHooks.java']='package com.yourname.radaraddon.observer; public class ReplayCombatHooks{public static void blast(Object level,Object request,Object round){}}'
 STUBS.update({
  'net/minecraft/world/phys/Vec3.java': '''package net.minecraft.world.phys;public class Vec3 {
  public final double x,y,z;public static final Vec3 ZERO=new Vec3(0,0,0);public Vec3(double a,double b,double c){x=a;y=b;z=c;}
@@ -92,9 +93,11 @@ STUBS['net/minecraft/world/entity/Entity.java'] = STUBS['net/minecraft/world/ent
     'public boolean alive=true,foreign,fuse;',
     'public boolean alive=true,foreign,fuse;public final java.util.UUID uuid=java.util.UUID.randomUUID();'
     'public java.util.UUID getUUID(){return uuid;}public net.minecraft.world.phys.Vec3 position(){return new net.minecraft.world.phys.Vec3(100,80,-40);}'
-    'public net.minecraft.world.phys.Vec3 getDeltaMovement(){return net.minecraft.world.phys.Vec3.ZERO;}')
+    'public Entity getType(){return this;}public String toShortString(){return "fixture";} public int getId(){return 0;}public int tickCount;')
 STUBS['net/minecraft/nbt/CompoundTag.java'] = STUBS['net/minecraft/nbt/CompoundTag.java'].replace(
-    'public boolean getBoolean', 'public boolean contains(String s){return v.containsKey(s);}public boolean getBoolean')
+    'public boolean getBoolean', 'public long getLong(String key){return 0;}public boolean contains(String s){return v.containsKey(s);}public boolean getBoolean')
+STUBS[PACKAGE+'destruction/TerminalDiag.java']='package com.yourname.radaraddon.destruction; public class TerminalDiag{public static boolean declined(Object e,String reason,Object point){return false;}public static void note(String key,String message){}}'
+STUBS[PACKAGE+'destruction/DiagThrottle.java']='package com.yourname.radaraddon.destruction; public class DiagThrottle{public static long allow(String key){return -1;}}'
 STUBS[PACKAGE+'vs2/VsPhysics.java'] = STUBS[PACKAGE+'vs2/VsPhysics.java'][:-1] + '''
  public static Vec3 pointToLocal(Object ship,Vec3 p,boolean render){return p;}
  public static Vec3 directionToWorld(Object ship,Vec3 p,boolean render){return p;}}'''

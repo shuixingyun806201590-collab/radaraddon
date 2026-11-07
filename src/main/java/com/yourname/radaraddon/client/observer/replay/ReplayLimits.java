@@ -3,7 +3,7 @@ package com.yourname.radaraddon.client.observer.replay;
 /** Shared decoder/recorder bounds. Estimated retained heap is capped well below 256 MiB. */
 public final class ReplayLimits {
     /** 4 adds visual material states per hull cell; still reads recordings 1–3. */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
     public static final int MAX_MATERIALS_PER_BLOCK = 32;
     public static final int MAX_MATERIAL_KEY_BYTES = 64;
     public static final int MAX_MATERIAL_STATE_BYTES = 1024;

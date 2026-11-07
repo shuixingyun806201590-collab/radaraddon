@@ -167,6 +167,9 @@ public final class VsPhysics {
 
    @Nullable
    public static AABB worldBounds(Object ship) { return ship == null ? null : VS2ReflectionHelper.getShipAABB(ship); }
+   public static boolean isShipyardBlock(Level level, BlockPos pos) {
+      return pos != null && VS2ReflectionHelper.isOfficialShipyardChunk(level, pos.getX() >> 4, pos.getZ() >> 4);
+   }
    @Nullable
    public static AABB localBounds(Object ship) { return ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship); }
    public static Level shipLevel(Level fallback, Object ship) {

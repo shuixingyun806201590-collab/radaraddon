@@ -263,6 +263,8 @@ public final class MunitionRuntime {
                 if(entityHit==null && CloseMissileCommand.coldContact(r))return false;
                 r.contact=entityHit==null?new MunitionContact(from,to,terrain.hit()):null;
                 r.impactEntity=entityHit==null?null:entityHit.getUUID(); requestImpact(r,hit);
+                if(entityHit==null && terrain.exact() && r.definition.contactHandler()==MunitionContactHandler.DETONATE)
+                    com.yourname.radaraddon.observer.ReplayCombatHooks.hull(level,r.representation,r.contact.hit());
                 return false;
             }
             boolean usable=terrain.exact() || (!precise && terrain.confidence()==TerrainConfidence.APPROXIMATE
@@ -411,6 +413,8 @@ public final class MunitionRuntime {
                 r.definition.contactHandler().commit(level,r.representation,r.contact,r.contactState));
             if(!r.contactState.valid())throw new IllegalStateException("Invalid contact state");
             if(decision==MunitionContactDecision.WAIT && !eventWaitExpired(r)) return;
+            if(decision==MunitionContactDecision.PENETRATE || decision==MunitionContactDecision.DETONATE)
+                com.yourname.radaraddon.observer.ReplayCombatHooks.hull(level,r.representation,r.contact.hit());
             if(decision==MunitionContactDecision.PENETRATE) {
                 r.state.velocityX*=.92; r.state.velocityY*=.92; r.state.velocityZ*=.92;
             }

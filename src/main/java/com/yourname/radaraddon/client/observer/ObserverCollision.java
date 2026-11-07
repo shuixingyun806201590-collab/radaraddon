@@ -9,7 +9,7 @@ import java.util.function.Predicate;
 /**
  * Resolves terrain and followed-hull clearance together, with a fixed ray budget and no world access of its own.
  * The terrain callback returns the last safe point along a segment, or null for unavailable geometry.
- * Hull queries must treat unavailable transforms as occupied. No safe candidate means the caller exits the camera.
+ * Hull queries must treat unavailable transforms as occupied. With no verified pose the live camera holds its last frame.
  */
 public final class ObserverCollision {
     public static final int MAX_RAYS = 24;

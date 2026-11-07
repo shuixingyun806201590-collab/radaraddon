@@ -4,6 +4,9 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.observer.ObserverFeedShip;
 import com.yourname.radaraddon.observer.ObserverFeedShot;
 import com.yourname.radaraddon.observer.ObserverTarget;
+import com.yourname.radaraddon.observer.ReplayCombatTape;
+import com.yourname.radaraddon.observer.ReplayCombatEvent;
+import com.yourname.radaraddon.observer.ReplayCombatBatch;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
@@ -40,6 +43,7 @@ import java.util.concurrent.CompletableFuture;
 public final class ReplayRecorder {
     private static final Map<Long, ReplayBodyCapture> BODIES = new LinkedHashMap<>();
     private static final List<ReplayFrame> FRAMES = new ArrayList<>();
+    private static final ReplayCombatTape COMBAT=new ReplayCombatTape();
     private static final Map<BlockState, String> STATES = new HashMap<>();
     /** Kind palette: one String per entity type (not a new String per shot per frame). */
     private static final Map<Object, String> KINDS = new HashMap<>();
@@ -73,6 +77,13 @@ public final class ReplayRecorder {
     }
 
     public static boolean isRecording() { return level != null; }
+    public static void acceptCombat(String dim,ReplayCombatBatch batch){
+        if(level==null||Minecraft.getInstance().level!=level||!dimension.equals(dim))return;
+        int before=COMBAT.size();
+        COMBAT.sample(batch,Math.max(0,Math.min(ReplayLimits.MAX_DURATION_MS,recordingTick*50)));
+        estimatedBytes+=(long)(COMBAT.size()-before)*ReplayCombatEvent.COST;
+        if(COMBAT.full()||estimatedBytes>=ReplayLimits.MAX_MEMORY_BYTES)finish("达到战斗事件录制预算");
+    }
     public static String status() { return message; }
     public static CompletableFuture<Path> lastSave() { return save; }
     public static long durationMillis() { return FRAMES.isEmpty() ? 0 : FRAMES.get(FRAMES.size() - 1).timeMillis(); }
@@ -89,6 +100,9 @@ public final class ReplayRecorder {
         if (level == null) return;
         if (world != level || !VsPhysics.isLiveLevel(world)) { finish("世界已切换/离开，自动保存"); return; }
         if (Minecraft.getInstance().isPaused() || recordingTick < 0) return;
+        // Ctrl+R can precede the server's login identity. Fill it only while still
+        // recording this very ClientLevel, never from the next connection.
+        if(mapKey.isEmpty())mapKey=com.yourname.radaraddon.client.worldmap.WorldMapEngine.replayMapKey(Minecraft.getInstance());
         long tick = recordingTick;
         if (tick == lastTick) return;
         // Geometry is incrementally sampled at most once per tick, even if two callers share this API.
@@ -126,6 +140,11 @@ public final class ReplayRecorder {
                     BODIES.put(id, body); estimatedBytes += 2048 + (Math.min(body.totalCells, ReplayLimits.MAX_SCAN_CELLS) + 7) / 8;
                 }
                 Vec3 p, ax, ay, az;
+                // Even a client-loaded hull gets its trusted attachment group from the server.
+                ObserverFeedShip authority=far.get(id);
+                if(!body.airframeKnown && authority!=null){
+                    body.airframeId=authority.airframeId();body.airframeKnown=true;
+                }
                 if (local) {
                     p = VsPhysics.pointToWorld(ship, body.anchor, true);
                     Vec3 x = VsPhysics.pointToWorld(ship, body.anchor.add(1, 0, 0), true);
@@ -222,7 +241,7 @@ public final class ReplayRecorder {
         if (level == null) return save;
         List<ReplayBody> bodies = new ArrayList<>();
         for (ReplayBodyCapture body : BODIES.values()) bodies.add(body.snapshot());
-        ReplayClip clip = new ReplayClip(ReplayLimits.VERSION, dimension, startedAt, reason, bodies, FRAMES, mapKey);
+        ReplayClip clip = new ReplayClip(ReplayLimits.VERSION, dimension, startedAt, reason, bodies, FRAMES, mapKey,COMBAT.events());
         level = null; clearData();
         return submit(clip);
     }
@@ -246,6 +265,7 @@ public final class ReplayRecorder {
     }
 
     private static void clearData() {
+        COMBAT.clear();
         com.yourname.radaraddon.client.worldmap.WorldMapSurveyFocus.set(List.of());
         BODIES.clear(); FRAMES.clear(); STATES.clear(); KINDS.clear(); LAST_SHOTS.clear(); MUNITIONS.clear();
         capturedBlocks = 0; modelCursor = materialCursor = 0; estimatedBytes = 0;

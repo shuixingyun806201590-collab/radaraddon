@@ -21,12 +21,12 @@ public final class ReplayRecordLimits {
     /** The client decoder's retained-object budget is 96 MiB (ReplayLimits.MAX_MEMORY_BYTES); the segment rolls before 88 MiB. */
     public static final long SEGMENT_DECODED_BUDGET = 88L * 1024 * 1024;
     /** Mirrors of ReplayLimits (client codec v4): checked by the test against the client source. */
-    public static final int FILE_VERSION = 4, MAX_BODIES = 128, MAX_SHOTS = 256, MAX_KINDS = 256, MAX_MUNITIONS = 65_536;
+    public static final int FILE_VERSION = 5, MAX_BODIES = 128, MAX_SHOTS = 256, MAX_KINDS = 256, MAX_MUNITIONS = 65_536;
     public static final long MAX_FILE_BYTES = 96L * 1024 * 1024;
     public static final double MAX_WORLD_COORD = 30_000_000, MAX_SPEED = 20_000, MAX_AXIS = 100, MAX_SIZE = 4096;
     public static final int MAX_DECOYS = 64;
     /** Reader cost model (ReplayIO.read): per frame / pose / shot / vanish / munition row / body, plus 48 + 2 per char of each string. */
-    public static final long FRAME_COST = 160, POSE_COST = 256, SHOT_COST = 128, VANISH_COST = 88, MUNITION_COST = 192, BODY_COST = 384;
+    public static final long FRAME_COST = 160, POSE_COST = 256, SHOT_COST = 128, VANISH_COST = 88, MUNITION_COST = 192, BODY_COST = 392;
     /** One recording stops at 768 MiB on disk; all server recordings together are kept under 2 GiB (oldest finished deleted first). */
     public static final long MAX_RECORDING_BYTES = 768L * 1024 * 1024, RETAIN_BYTES = 2L * 1024 * 1024 * 1024;
     /** Frames waiting for the IO thread; past this the tick skips sampling (counted as dropped) instead of blocking. */
@@ -44,7 +44,7 @@ public final class ReplayRecordLimits {
     public static final int MODEL_MAX_BLOCKS = 65_536, MODEL_MAX_BLOCKS_PER_BODY = 16_384;
     public static final long MODEL_MEMORY_BYTES = 16L * 1024 * 1024, MODEL_TICK_NANOS = 1_000_000;
     /** Must equal ReplayClip.SCOPE_NOTE: the client decoder rejects any other scope string. */
-    public static final String SCOPE_NOTE = "客户端已同步载具姿态、初始方块外观及 Projectile 实体轨迹；不含服务端逻辑弹药、地形、烟雾、爆炸、破坏过程和方块实体动画";
+    public static final String SCOPE_NOTE = "客户端已同步载具姿态、初始方块外观及 Projectile 实体轨迹；不含服务端逻辑弹药、地形、烟雾、爆炸、破坏过程和方块实体动画。另存服务器确认的雷达锁定、导弹命中和载具摧毁。";
     public static final String BODY_NOTE = "服务端录制：仅包围盒与姿态，无方块外观";
 
     private ReplayRecordLimits() {

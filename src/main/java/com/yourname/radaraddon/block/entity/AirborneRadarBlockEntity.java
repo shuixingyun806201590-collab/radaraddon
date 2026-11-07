@@ -374,6 +374,10 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
     public long getLockedShipId() { return getPrimaryLockedShipId(); }
     /** 只有雷达锁（会照射目标）。STT 波束、内核聚焦用这个。 */
     public List<Long> getRadarLockedShipIds() { return EoHeadAimRules.radiated(lockedShipIds, eoLockId); }
+    /** Confirmed RF lock only, after its acquisition interval. EO and candidates are separate. */
+    public boolean hasSettledRadarLock(long shipId) {
+        return lockedShipIds.contains(shipId) && lockSettles.getOrDefault(shipId,0)<=0;
+    }
     public long getPrimaryRadarLockId() { return lockedShipIds.isEmpty() ? 0L : lockedShipIds.get(0); }
     public boolean isEoAim() { return eoAim; }
     public long getEoLockId() { return eoLockId; }

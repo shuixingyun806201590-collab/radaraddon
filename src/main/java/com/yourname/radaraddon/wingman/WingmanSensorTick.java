@@ -58,6 +58,7 @@ public final class WingmanSensorTick {
 						radar.forceLockId(wm.lockShipId);
 					}
 					java.util.List<Long> ids = radar.getLockedShipIds();
+					com.yourname.radaraddon.observer.ReplayCombatHooks.wingman(sl,wm.getUUID(),origin,radar,out);
 					if (ids.isEmpty() && wm.lockShipId != 0L) {
 						ids = java.util.List.of(wm.lockShipId);
 					}
@@ -114,6 +115,7 @@ public final class WingmanSensorTick {
 				radar.forceLockId(wm.lockShipId);
 			}
 			java.util.List<Long> ids = radar.getLockedShipIds();
+			com.yourname.radaraddon.observer.ReplayCombatHooks.wingman(sl,wm.getUUID(),origin,radar,out);
 			if (ids.isEmpty() && wm.lockShipId != 0L) {
 				ids = java.util.List.of(wm.lockShipId);
 			}

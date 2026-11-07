@@ -13,7 +13,7 @@ import java.util.Optional;
 /** Optional independent channel; legacy main channel registrations and devices remain unchanged. */
 @Mod.EventBusSubscriber(modid="radaraddon",bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class GpsMapNetwork {
-    public static final String VERSION="2";
+    public static final String VERSION="3";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon","gps_map"),()->VERSION,
             v->VERSION.equals(v)||NetworkRegistry.ABSENT.equals(v)||NetworkRegistry.ACCEPTVANILLA.equals(v),
             v->VERSION.equals(v)||NetworkRegistry.ABSENT.equals(v)||NetworkRegistry.ACCEPTVANILLA.equals(v));
@@ -26,6 +26,7 @@ public final class GpsMapNetwork {
         CHANNEL.registerMessage(1,GpsMapResponsePacket.class,GpsMapResponsePacket::encode,GpsMapResponsePacket::decode,GpsMapResponsePacket::handle,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(2,GpsAtlasRequestPacket.class,GpsAtlasRequestPacket::encode,GpsAtlasRequestPacket::decode,GpsAtlasRequestPacket::handle,Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(3,GpsAtlasResponsePacket.class,GpsAtlasResponsePacket::encode,GpsAtlasResponsePacket::decode,GpsAtlasResponsePacket::handle,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(4,GpsWorldHelloPacket.class,GpsWorldHelloPacket::encode,GpsWorldHelloPacket::decode,GpsWorldHelloPacket::handle,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         registered=true;
     }
     public static boolean present(Connection connection){return registered&&connection!=null&&CHANNEL.isRemotePresent(connection);}
@@ -33,4 +34,5 @@ public final class GpsMapNetwork {
     public static void send(GpsAtlasRequestPacket packet){CHANNEL.sendToServer(packet);}
     static void send(ServerPlayer player,GpsMapResponsePacket packet){CHANNEL.send(PacketDistributor.PLAYER.with(()->player),packet);}
     static void send(ServerPlayer player,GpsAtlasResponsePacket packet){CHANNEL.send(PacketDistributor.PLAYER.with(()->player),packet);}
+    static void send(ServerPlayer player,GpsWorldHelloPacket packet){CHANNEL.send(PacketDistributor.PLAYER.with(()->player),packet);}
 }

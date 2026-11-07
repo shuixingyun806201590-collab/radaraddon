@@ -26,7 +26,7 @@ SRC = REPO / 'src/main/java'
 PKG = SRC / 'com/yourname/radaraddon'
 FILES = sorted((PKG / 'observer/record').glob('ReplayRecord*.java'))
 FILES = [f for f in FILES if f.name not in ('ReplayRecordServer.java', 'ReplayRecordArchive.java', 'ReplayRecordCommands.java')]
-FILES += [PKG / 'observer' / n for n in ('ObserverFeedShip.java', 'ObserverFeedShot.java', 'ObserverTarget.java')]
+FILES += [PKG / 'observer' / n for n in ('ObserverFeedShip.java', 'ObserverFeedShot.java', 'ObserverTarget.java', 'ReplayCombatEvent.java', 'ReplayCombatBatch.java', 'ReplayCombatTape.java')]
 FILES += [PKG / 'client/observer/replay' / n for n in (
     'ReplayIO.java', 'ReplayClip.java', 'ReplayFrame.java', 'ReplayBody.java', 'ReplayProjectile.java', 'ReplayPose.java', 'ReplayLimits.java',
     'ReplayBlock.java', 'ReplayVanish.java', 'ReplayVec3.java', 'ReplayLimitedInput.java', 'ReplayReadBudget.java', 'ReplayDownload.java')]
@@ -62,7 +62,7 @@ public class RecordChecks {
   for(byte[] f:frames)check(f!=null&&f!=ReplayRecordSegment.ROLL,"frames accepted");
   check(seg.frame(1008,List.of(crew(7,1)),List.of())==null,"same tick adds nothing");
   ReplayClip clip=writeRead(seg,frames,"测试停止");
-  check(clip.version()==4&&clip.dimension().equals("minecraft:overworld")&&clip.startedAtEpochMs()==1_700_000_000_000L&&clip.stopReason().equals("测试停止"),"header decodes in the client codec");
+  check(clip.version()==5&&clip.dimension().equals("minecraft:overworld")&&clip.startedAtEpochMs()==1_700_000_000_000L&&clip.stopReason().equals("测试停止"),"header decodes in the client codec");
   check(clip.bodies().size()==2&&clip.bodies().get(0).id()==7&&clip.bodies().get(0).name().equals("玩家机 7")&&clip.bodies().get(1).facing()==5,"bodies: id, name, facing");
   check(clip.bodies().get(0).blocks().isEmpty()&&!clip.bodies().get(0).appearanceComplete()&&clip.bodies().get(0).appearanceNote().equals(ReplayRecordLimits.BODY_NOTE),"no blocks, honest note");
   check(Math.abs(clip.bodies().get(0).sizeX()-10)<1e-9&&Math.abs(clip.bodies().get(0).originOffset().x()+5)<1e-9,"size and origin offset");
@@ -93,7 +93,7 @@ public class RecordChecks {
   try(OutputStream o=ReplayRecordStore.openFrames(dir,"long.rarpl")){for(byte[] f:frames)o.write(f);o.write(frames.get(2));}
   ReplayRecordStore.writeSegment(dir,"long.rarpl",seg.header("x"));check(rejects(dir.resolve("long.rarpl")),"extra frame bytes rejected");
   check(!Files.exists(dir.resolve(file+".frames")),"frames file removed after the segment is written");
-  check(ReplayRecordLimits.SCOPE_NOTE.equals(new ReplayClip(4,"a:b",0,"",List.of(),List.of()).scopeNote()),"scope note equals the client's");
+  check(ReplayRecordLimits.SCOPE_NOTE.equals(new ReplayClip(5,"a:b",0,"",List.of(),List.of()).scopeNote()),"scope note equals the client's");
  }
 
  static void appearance()throws Exception{
@@ -238,11 +238,38 @@ public class RecordChecks {
   check(new ReplayDownload("id","f").accept(5,"id","f",1,count,file.length,new byte[1])==ReplayDownload.State.ABORTED,"start in the middle aborts");
   check(new ReplayDownload("id","f").accept(5,"id","f",0,1,(int)ReplayLimits.MAX_FILE_BYTES+1,new byte[1])==ReplayDownload.State.ABORTED,"oversize aborts");
   // import: a decodable segment is published as srv-*.rarpl, garbage is not
-  Path game=Files.createTempDirectory(temp,"game");ReplayRecordSegment seg=new ReplayRecordSegment("minecraft:overworld",0,0,0);byte[] fr=seg.frame(0,List.of(crew(3,0)),List.of());
+  Path game=Files.createTempDirectory(temp,"game");ReplayRecordSegment seg=new ReplayRecordSegment("minecraft:overworld",0,0,0);
+  var attached=new ObserverFeedShip(3,-2,0,-3,2,2,3,0,64,0,1,0,0,0,1,0,0,0,1,1);
+  byte[] fr=seg.frame(0,List.of(new ReplayRecordHull(attached,true,0,"wing",3)),List.of());
   Path dir=Files.createTempDirectory(temp,"imp");try(OutputStream out=ReplayRecordStore.openFrames(dir,"minecraft_overworld-000.rarpl")){out.write(fr);}
   ReplayRecordStore.writeSegment(dir,"minecraft_overworld-000.rarpl",seg.header(""));byte[] good=Files.readAllBytes(dir.resolve("minecraft_overworld-000.rarpl"));
   ReplayDownload ok=new ReplayDownload(ReplayRecordStore.newId(0,"x"),"minecraft_overworld-000.rarpl");
   Path saved=ReplayIO.importAsync(game,ok.localName(),good).get(30,TimeUnit.SECONDS);check(ReplayIO.list(game).contains(saved)&&ReplayIO.read(saved).bodies().size()==1,"imported segment listed locally and readable");
+  ReplayClip raw=ReplayIO.read(saved);check(raw.mapKey().isEmpty(),"detached archive does not invent a GPS identity");
+  ReplayIO.importAsync(game,ok.localName(),good,raw.dimension(),"同名存档_A").get();
+  ReplayClip mapped=ReplayIO.read(saved);
+  check(raw.bodies().get(0).airframeId()==1&&mapped.bodies().get(0).airframeId()==1,"download rebinding preserves recorded airframe group");
+  check(mapped.mapKey().equals("同名存档_A")&&mapped.dimension().equals(raw.dimension())
+      &&mapped.bodies().equals(raw.bodies())&&mapped.frames().equals(raw.frames()),"redownload repairs a byte-identical unbound copy and preserves its poses, model and dimension");
+  byte[] bound=Files.readAllBytes(saved);
+  ReplayIO.importAsync(game,ok.localName(),good,raw.dimension(),"同名存档_A").get();
+  check(Arrays.equals(bound,Files.readAllBytes(saved)),"same source repeated import is idempotent");
+  try{ReplayIO.importAsync(game,ok.localName(),good,raw.dimension(),"另一个服务器").get();check(false,"name collision");}catch(ExecutionException expected){cases++;}
+  check(Arrays.equals(bound,Files.readAllBytes(saved)),"same file name from a different source cannot silently relabel a bound replay");
+  try{ReplayIO.importAsync(game,"srv-wrong-dim.rarpl",good,"minecraft:the_nether","测试").get();check(false,"wrong dimension");}catch(ExecutionException expected){cases++;}
+  check(!Files.exists(ReplayIO.directory(game).resolve("srv-wrong-dim.rarpl")),"manifest/header dimension mismatch publishes nothing");
+  byte[] authoritative=bound;
+  try{ReplayIO.importAsync(game,"srv-foreign.rarpl",authoritative,raw.dimension(),"replayworld_other").get();check(false,"world mismatch");}catch(ExecutionException expected){cases++;}
+  check(!Files.exists(ReplayIO.directory(game).resolve("srv-foreign.rarpl")),"known map of one world cannot be rebound to a different world");
+  Path stagedGame=Files.createTempDirectory(temp,"direct-copy"),local=ReplayIO.directory(stagedGame).resolve("minecraft_overworld-000.rarpl");
+  Files.createDirectories(local.getParent());Files.write(local,good);
+  ReplayDownload direct=new ReplayDownload(ReplayRecordStore.newId(0,"direct"),local.getFileName().toString(),raw.dimension(),"same_world");
+  direct.accept(23,direct.recordingId(),direct.file(),0,1,good.length,good);
+  check(direct.save(stagedGame).get().equals(local)&&ReplayIO.read(local).mapKey().equals("same_world"),"manual raw copy upgraded in place only when it matches the archive bytes");
+  check(direct.save(stagedGame).get().equals(local)&&ReplayIO.list(stagedGame).size()==1,"already repaired copy is recognized on repeat");
+  byte[] unrelated="different content".getBytes(java.nio.charset.StandardCharsets.UTF_8);Files.write(local,unrelated);
+  Path other=direct.save(stagedGame).get();
+  check(!other.equals(local)&&Arrays.equals(unrelated,Files.readAllBytes(local)),"unrelated file with same raw name preserved; the verified record uses its srv name");
   try{ReplayIO.importAsync(game,"srv-bad-000.rarpl",Arrays.copyOf(good,good.length-4)).get(30,TimeUnit.SECONDS);check(false,"bad import");}catch(ExecutionException e){cases++;}
   check(ReplayIO.list(game).size()==1,"a file the codec rejects is not published");
   try{ReplayIO.importAsync(game,"../srv-x.rarpl",good).get(30,TimeUnit.SECONDS);check(false,"path");}catch(ExecutionException e){cases++;}
@@ -267,11 +294,11 @@ MUTATIONS = [
     ('observer/record/ReplayRecordSegment.java', '(!first && (millis > ReplayRecordLimits.SEGMENT_MAX_MS ||', '(!first && (false ||', '5-minute roll'),
     ('observer/record/ReplayRecordSegment.java', 'double dx = body.anchorX() - (f.minX() + f.maxX()) * .5', 'double dx = 0 * body.anchorX()', 'frozen anchor'),
     ('observer/record/ReplayRecordStore.java', 'if (m.id().equals(activeId)) continue;', '', 'active recording kept'),
-    ('observer/record/ReplayRecordStore.java', 'string(out, "");   // map key (v2+): server recordings have no client map archive', '', 'header layout'),
+    ('observer/record/ReplayRecordStore.java', 'string(out, h.mapKey());', '', 'header layout'),
     ('observer/record/ReplayRecordWriter.java', 'io.execute(t);', 't.run();', 'IO off the tick thread'),
-    ('observer/record/ReplayRecordSession.java', 'closeSegment(seg, "分段已满，下一段继续");\n            seg = openSegment(dimension, tick);\n            bytes = seg.frame(tick, hulls, shots);', 'closeSegment(seg, "x");\n            return;', 'roll keeps the frame'),
+    ('observer/record/ReplayRecordSession.java', 'closeSegment(seg, "分段已满，下一段继续");\n            seg = openSegment(dimension, firstCombatTick(tick,batch));\n            bytes = seg.frame(tick, hulls, shots);', 'closeSegment(seg, "x");\n            return;', 'roll keeps the frame'),
     ('client/observer/replay/ReplayDownload.java', '|| index != next)', ')', 'download order'),
-    ('client/observer/replay/ReplayIO.java', 'read(temp);   // only a file', '// read(temp);   // only a file', 'import validation'),
+    ('client/observer/replay/ReplayIO.java', 'ReplayClip clip = read(temp);', 'ReplayClip clip = new ReplayClip(4, dimension, 0, "", List.of(), List.of());', 'import validation'),
 ]
 
 

@@ -5,6 +5,7 @@ import com.yourname.radaraddon.guidance.aam.DecoyCloudIndex;
 import com.yourname.radaraddon.guidance.aam.DecoySim;
 import com.yourname.radaraddon.munitions.ChaseableMunitions;
 import com.yourname.radaraddon.observer.net.ObserverFeedPacket;
+import com.yourname.radaraddon.observer.net.ObserverCombatPacket;
 import com.yourname.radaraddon.observer.net.ObserverNetwork;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,6 +42,12 @@ import java.util.Locale;
 public final class ObserverFeedServer {
     static final int EVERY = 2, MAX_DECOYS = 128;
     static final double RANGE = 8192;
+    private static final java.util.Map<ServerPlayer,Long> cursors=new java.util.WeakHashMap<>();
+    private static final java.util.Set<ServerPlayer> withLocks=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    static void resetCombat(ServerPlayer p,boolean on){
+        withLocks.remove(p);cursors.remove(p);
+        if(on)cursors.put(p,ReplayCombatEvents.capture(p.serverLevel(),-1,p.position(),RANGE).cursor());
+    }
 
     private ObserverFeedServer() {
     }
@@ -51,6 +58,12 @@ public final class ObserverFeedServer {
         for (ServerPlayer p : ObserverServer.recordingObservers(event.getServer())) {
             try {
                 ObserverNetwork.sendFeed(p, feed(p.serverLevel(), p.position()));
+                var batch=ReplayCombatEvents.capture(p.serverLevel(),cursors.getOrDefault(p,-1L),p.position(),RANGE);
+                cursors.put(p,batch.cursor());
+                boolean previous=withLocks.remove(p);
+                if(!batch.locks().isEmpty())withLocks.add(p);
+                if(previous||!batch.changes().isEmpty()||!batch.locks().isEmpty())
+                    ObserverNetwork.sendCombat(p,new ObserverCombatPacket(p.level().dimension().location().toString(),batch));
             } catch (RuntimeException e) {
                 RadarAddonMod.LOGGER.warn("[Observer] replay feed skipped for {}", p.getUUID(), e);
             }
@@ -75,7 +88,7 @@ public final class ObserverFeedServer {
         order.sort(ObserverFeedOrder.NEAREST);
         for (double[] row : order) {
             if (out.size() >= ObserverFeedPacket.MAX_SHIPS) break;
-            ObserverFeedShip s = ship(found.get((int) row[1]));
+            ObserverFeedShip s = ship(level,found.get((int) row[1]));
             if (s != null) out.add(s);
         }
         return out;
@@ -86,7 +99,8 @@ public final class ObserverFeedServer {
      * has no render transform, so pointToWorld(..., true) is its physics shipToWorld matrix, one transform per point (the false path
      * inverts worldPosToShipyard four times per point).
      */
-    public static ObserverFeedShip ship(Object ship) {
+    public static ObserverFeedShip ship(ServerLevel level,Object ship) {
+        if(!VsPhysics.isLiveLevel(level))return null;
         AABB b = VsPhysics.localBounds(ship);
         if (b == null) return null;
         Vec3 c = b.getCenter();
@@ -98,8 +112,9 @@ public final class ObserverFeedServer {
         x = x.subtract(p);
         y = y.subtract(p);
         z = z.subtract(p);
-        ObserverFeedShip s = new ObserverFeedShip(VsPhysics.shipId(ship), b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ, p.x, p.y, p.z,
-                (float) x.x, (float) x.y, (float) x.z, (float) y.x, (float) y.y, (float) y.z, (float) z.x, (float) z.y, (float) z.z);
+        long id=VsPhysics.shipId(ship),group=com.yourname.radaraddon.radar.OwnAirframe.representative(level,id);
+        ObserverFeedShip s = new ObserverFeedShip(id, b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ, p.x, p.y, p.z,
+                (float) x.x, (float) x.y, (float) x.z, (float) y.x, (float) y.y, (float) y.z, (float) z.x, (float) z.y, (float) z.z,group);
         return s.valid() ? s : null;
     }
 

@@ -81,6 +81,7 @@ def main():
    p=work/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(content,encoding='utf8');files.append(p)
   p=work/'GpsAtlasProbe.java';p.write_text(JAVA,encoding='utf8');files.append(p)
   names=[p for p in GPS.glob('*.java') if p.name.startswith(('GpsAtlas','GpsTile','GpsMap')) or p.name=='GpsTerrainReducer.java']
+  names.extend(GPS/n for n in ['GpsWorldHelloPacket.java','GpsWorldDelivery.java'])
   files.extend(names);classes=work/'classes';classes.mkdir()
   subprocess.run([str(javac),'-encoding','UTF-8','-d',str(classes),*map(str,files)],check=True)
   subprocess.run([str(java),'-Xmx512m','-cp',str(classes),'com.yourname.radaraddon.gps.GpsAtlasProbe',str(work/'data')],check=True)

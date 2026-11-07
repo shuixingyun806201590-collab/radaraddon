@@ -5,6 +5,7 @@ and must fail the full-wall assertion. This is not an in-game test.
 """
 from pathlib import Path
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -32,9 +33,12 @@ PRODUCTION = [
     'destruction/ImpactFace.java',
     'destruction/ImpactPoint.java',
     'destruction/BlastWorldPoint.java',
+    'vs2/ShipyardBand.java',
 ]
 
 STUBS = {
+'com/yourname/radaraddon/destruction/TerminalDiag.java':'package com.yourname.radaraddon.destruction; public class TerminalDiag{public static void note(String key,String text){}}',
+'com/yourname/radaraddon/observer/ReplayCombatHooks.java': 'package com.yourname.radaraddon.observer; public class ReplayCombatHooks{public static void hull(Object level,Object round,Object block,Object localFace){}}',
 'javax/annotation/Nullable.java': 'package javax.annotation; import java.lang.annotation.*; @Retention(RetentionPolicy.RUNTIME) public @interface Nullable {}',
 'com/yourname/radaraddon/RadarAddonMod.java': 'package com.yourname.radaraddon; public class RadarAddonMod {public static final String MOD_ID="radaraddon";}',
 'com/yourname/radaraddon/RadarAddonLog.java': 'package com.yourname.radaraddon; public class RadarAddonLog {public static void warn(String s){}}',
@@ -79,6 +83,7 @@ public class Vec3 {
 public class AABB {
  public final double minX,minY,minZ,maxX,maxY,maxZ;
  public AABB(double a,double b,double c,double d,double e,double f){minX=a;minY=b;minZ=c;maxX=d;maxY=e;maxZ=f;}
+ public AABB inflate(double r){return new AABB(minX-r,minY-r,minZ-r,maxX+r,maxY+r,maxZ+r);} public boolean contains(Vec3 p){return p.x>=minX&&p.x<=maxX&&p.y>=minY&&p.y<=maxY&&p.z>=minZ&&p.z<=maxZ;}
  public AABB(Vec3 a,Vec3 b){this(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.min(a.z,b.z),Math.max(a.x,b.x),Math.max(a.y,b.y),Math.max(a.z,b.z));}
 }''',
 'net/minecraft/world/level/block/state/BlockState.java': '''package net.minecraft.world.level.block.state;
@@ -110,6 +115,7 @@ public class Entity {
 'com/yourname/radaraddon/vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;
 import net.minecraft.world.level.Level; import net.minecraft.core.BlockPos; import net.minecraft.world.phys.Vec3;
 public class VsPhysics {
+ public static net.minecraft.world.phys.AABB localBounds(Object ship){return null;}
  public static boolean isLiveLevel(Level level){return level!=null;}
  public static Object shipAt(Level level, BlockPos pos){return null;}
  public static Vec3 pointToLocal(Object ship, Vec3 p, boolean render){return p;}
@@ -289,8 +295,8 @@ LOOPS = [
 ('bread/procedures/LittleBombexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['bombHurtRadius(he)', 'bombHurt(he)', '_setval = 60']),
 ('bread/procedures/MediumBombexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(hurtR)', 'scale(hurt, s)', '_setval = 100']),
 ('bread/procedures/GlideBombexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(10.5)', 'scale(35, s)', 'camera_shake_time = 100']),
-('bread/procedures/FarMissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(40 / 2d)', 'scale(100, s)', 'scale(100.0, s)', '_setval = 50']),
-('bread/procedures/CloseMissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(36 / 2d)', 'scale(90, s)', 'scale(90.0, s)', '_setval = 60']),
+('bread/procedures/FarMissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(40 / 2d)', 'scale(100, s)', '_setval = 50']),
+('bread/procedures/CloseMissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(36 / 2d)', 'scale(90, s)', '_setval = 60']),
 ('bread/procedures/MissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(27 / 2d)', 'scale(50, s)', '_setval = 60']),
 ('bread/procedures/Missile2explodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(21 / 2d)', 'scale(40, s)', '_setval = 60']),
 ('bread/procedures/Antitankmissile1explodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(17 / 2d)', 'rcws ? 48 : 35', '_setval = 60']),
@@ -304,7 +310,7 @@ LOOPS = [
 ('bread/procedures/AgmexplodeProcedure.java', 'void damageNearbyLiving(', 'center', ['Math.min(AgmVsBlastHelper.MAX_RADIUS, 12.0)', 'dmg * (0.35F + 0.65F * falloff)', 'LivingEntity::isAlive', 'camera_shake_time = 40']),
 ('bread/procedures/GroundMissileexplodeProcedure.java', 'void damageNearbyLiving(', 'center', ['dmg * (0.35F + 0.65F * falloff)', 'LivingEntity::isAlive', 'camera_shake_time = 80']),
 ('bread/procedures/Agm2explodeProcedure.java', 'void damageConeEntities(', 'origin', ['CONE_LENGTH + 1.0', 'EDGE_DAMAGE + (CORE_DAMAGE - EDGE_DAMAGE) * t * (float) align', 'LivingEntity::isAlive', 'camera_shake_time = 45']),
-('munitions/EarthPenetratorOps.java', 'void hurtLiving(', 'center', ['inflate(ENTITY_RADIUS)', 'ENTITY_DAMAGE * (0.35F + 0.65F * falloff)', 'LivingEntity::isAlive']),
+('munitions/EarthPenetratorOps.java', 'public static void hurtLiving(', 'center', ['inflate(radius)', 'damage * (0.35F + 0.65F * falloff)', 'LivingEntity::isAlive']),
 ('torpedo/TorpedoOps.java', 'void hurtLiving(', 'center', ['double r = 10.0', 'dmg * (0.4F + 0.6F * falloff)', 'LivingEntity::isAlive', 'camera_shake_time = 50']),
 ]
 EFFECTS = ('setSecondsOnFire', 'setAirSupply', 'MobEffects.BLINDNESS', 'MobEffects.HUNGER')
@@ -386,21 +392,17 @@ def source_contract():
         if 'LegacyBlastShield.seen' not in body:
             raise AssertionError(rel + ' does not call seen')
         seen_at = text.find('LegacyBlastShield.seen', body_at)
-        hurt_at = body.find('.hurt(')
-        if hurt_at < 0:
+        calls = list(re.finditer(r'\.(?:hurt|hurtWithSource)\s*(?=\()', body))
+        if not calls:
             raise AssertionError(rel + ' has no hurt')
-        # every hurt in the method
-        scan = 0
         scale_line = None
-        while True:
-            h = body.find('.hurt(', scan)
-            if h < 0:
-                break
-            args = call_args(body, h + len('.hurt') )
+        for call in calls:
+            args = call_args(body, call.end())
             if not any('LegacyBlastShield.scale' in a for a in args):
                 raise AssertionError(rel + ' hurt skips scale: ' + ' | '.join(args))
-            scale_line = line_of(text, body_at + h)
-            scan = h + 6
+            scale_line = line_of(text, body_at + call.start())
+        if rel.endswith('EarthPenetratorOps.java') and 'hurtLiving(sl, source, center, ENTITY_DAMAGE, ENTITY_RADIUS)' not in text:
+            raise AssertionError('penetrator wrapper lost its damage/radius')
         wrapped = 'BlastWorldPoint.worldOrNull'
         w = body.find(wrapped)
         if w < 0:

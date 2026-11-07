@@ -62,6 +62,7 @@ public final class KillFeed {
     public static void onAiDestroyed(ServerLevel sl, Object blackboard, Object destroyType, BlockPos pos, long shipId) {
         if (sl == null || blackboard == null || shipId <= 0) return;
         try {
+            com.yourname.radaraddon.observer.ReplayCombatHooks.taov(sl,shipId,pos,destroyType);
             if (!String.valueOf(destroyType).contains("NO_MASS")) return;
             if (Boolean.TRUE.equals(field(blackboard, "isFriendly"))) return;
             if (CampaignRuntime.enabled(sl) && CampaignRuntime.unit(sl, shipId) != null) return; // campaign settles its own kill

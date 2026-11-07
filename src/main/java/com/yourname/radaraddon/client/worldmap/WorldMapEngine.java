@@ -20,7 +20,10 @@ public final class WorldMapEngine {
     private final WorldMapView surveyView=new WorldMapView();
     private final WorldMapViewport survey=new WorldMapViewport();
     /** OBS-05: background survey slots alternate between the player and the recorded hulls (cursor over them). */
-    private int surveySlot,surveyHull;
+    private int surveySlot,surveyHull,downloadCursor,routeTurn;
+    private final LinkedHashMap<Long,WorldMapViewport> recordingWindows=new LinkedHashMap<>(16,.75f,true);
+    private List<Long> downloadedRoute=List.of();
+    private long routeExpires;
     private final LinkedHashMap<Long,WorldMapFoldJob> folds=new LinkedHashMap<>();
     private final Set<Long> loading=new HashSet<>();
     private final LinkedHashMap<Long,Long> unavailable=new LinkedHashMap<>(),sampledChunks=new LinkedHashMap<>();
@@ -42,7 +45,11 @@ public final class WorldMapEngine {
         if(mc.level==null||mc.player==null||!VsPhysics.isLiveLevel(mc.level))return;
         if("valkyrienskies".equals(mc.level.dimension().location().getNamespace()))return;
         String wk=worldId(mc),dk=mc.level.dimension().location().toString();
-        if(activeLevel!=mc.level||!wk.equals(worldKey)||!dk.equals(dimKey)) {
+        if(wk.isEmpty()){
+            if(!suspended){suspended=true;revision++;}
+            return;
+        }
+        if(suspended||activeLevel!=mc.level||!wk.equals(worldKey)||!dk.equals(dimKey)) {
             if(!suspended){suspended=true;revision++;}
             if(!retireCurrent())return;
             activeLevel=mc.level;worldKey=wk;dimKey=dk;dir=WorldMapDisk.dir(wk,dk);
@@ -64,14 +71,11 @@ public final class WorldMapEngine {
         if(ticks%5==0){
             // This cursor advances only on request slots. Reusing the every-tick cursor
             // would serve the same panel forever when exactly five panels are open.
-            WorldMapViewport demand=viewAt(requestCursor++);
+            WorldMapViewport demand=(surveySlot++&1)==0?recordingView():null;
+            if(demand==null)demand=viewAt(requestCursor++);
             if(demand==null){
                 var center=mc.player.chunkPosition();
-                // OBS-05: while a replay records, every other slot surveys round one of the recorded hulls (round robin), so
-                // the battle's map is fetched where the vehicles fly, not only round the observer
-                double[] hull=(surveySlot++&1)==0?WorldMapSurveyFocus.point(surveyHull++):null;
-                if(hull!=null)surveyView.center(hull[0],hull[1]);
-                else surveyView.center(center.x*16.0+8,center.z*16.0+8);
+                surveyView.center(center.x*16.0+8,center.z*16.0+8);
                 survey.update(surveyView,512,512,ticks);demand=survey;
                 prefetch(demand,2);
             }
@@ -79,6 +83,38 @@ public final class WorldMapEngine {
         }
         if(ticks%20==0)flushSome(2);
         trim();hudPanel=false;
+    }
+    /** Called after a verified download, on its original client connection. */
+    public boolean surveyRecording(Minecraft mc,String key,String dimension,List<Long> areas) {
+        if(mc.level==null||!VsPhysics.isLiveLevel(mc.level)||key.isEmpty()||!key.equals(replayMapKey(mc))
+                ||!dimension.equals(mc.level.dimension().location().toString())||areas.isEmpty())return false;
+        if(activeLevel!=mc.level||!dimension.equals(dimKey)||suspended)return false;
+        // Several consecutive segments may overlap. Prefer recent segments and retain at most 128 cells.
+        var unique=new LinkedHashSet<Long>();
+        for(long area:areas){unique.add(area);if(unique.size()>=128)break;}
+        if(ticks<routeExpires)for(long area:downloadedRoute){if(unique.size()>=128)break;unique.add(area);}
+        downloadedRoute=List.copyOf(unique);downloadCursor=0;routeExpires=ticks+3600;
+        return true;
+    }
+    private WorldMapViewport recordingView() {
+        if(!downloadedRoute.isEmpty()&&ticks>=routeExpires)downloadedRoute=List.of();
+        double[] live=WorldMapSurveyFocus.point(surveyHull);
+        if(live==null&&downloadedRoute.isEmpty())return null;
+        long area;
+        if(live!=null&&(downloadedRoute.isEmpty()||(routeTurn++&1)==0)) {
+            area=WorldMapSurveyFocus.area(live[0],live[1]);surveyHull++;
+        } else area=downloadedRoute.get(Math.floorMod(downloadCursor++,downloadedRoute.size()));
+        WorldMapViewport window=recordingWindows.get(area);
+        if(window==null){
+            var view=new WorldMapView();
+            view.center((int)(area>>32)*1024.0+512,(int)area*1024.0+512);
+            view.pxPerBlock=.125;
+            window=new WorldMapViewport();window.recorded=true;window.update(view,512,512,ticks);
+            recordingWindows.put(area,window);limit(recordingWindows,128);
+        }
+        // One 4 km window per visited area. Alternating distant aircraft must not reset one cursor.
+        prefetch(window,2);
+        return window;
     }
     private WorldMapViewport nextView() {
         return viewAt(viewCursor++);
@@ -211,7 +247,8 @@ public final class WorldMapEngine {
     }
     private void sampleDistant(Minecraft mc,WorldMapViewport view) {
         // Coarse first, then refine. A continent preview never manufactures full-resolution L0 tiles.
-        int lod=Mth.clamp(Math.max(3,view.lod)+(view.seedPass==0?2:0),0,7),step=1<<lod,patch=step*8;
+        int lod=view.recorded&&view.seedPass==0?7:Mth.clamp(Math.max(3,view.lod)+(view.seedPass==0?2:0),0,7);
+        int step=1<<lod,patch=step*8;
         int x0=Math.floorDiv(Mth.floor(view.left),patch),z0=Math.floorDiv(Mth.floor(view.top),patch);
         int nx=Math.max(1,Math.floorDiv(Mth.floor(view.right),patch)-x0+1);
         int nz=Math.max(1,Math.floorDiv(Mth.floor(view.bottom),patch)-z0+1);
@@ -223,6 +260,12 @@ public final class WorldMapEngine {
         }
         int at=view.farCursor,wx=(x0+WorldMapViewport.centred(at%nx,nx))*patch,wz=(z0+WorldMapViewport.centred(at/nx,nz))*patch;
         if(Math.abs((long)wx)>30_000_000||Math.abs((long)wz)>30_000_000){view.farCursor++;return;}
+        if(view.recorded){
+            var playerChunk=mc.player.chunkPosition();
+            if(!com.yourname.radaraddon.gps.GpsMapRules.inRange(playerChunk.x*16.0+8,playerChunk.z*16.0+8,wx,wz,step)){
+                view.farCursor++;return;
+            }
+        }
         WorldMapTile tile=peekResident(lod,WorldMapCoords.tile(wx,lod),WorldMapCoords.tile(wz,lod));
         if(tile!=null) {
             boolean complete=true;
@@ -335,6 +378,7 @@ public final class WorldMapEngine {
         }
         tiles.clear();folds.clear();loading.clear();diskChecked.clear();unavailable.clear();sampledChunks.clear();views.clear();
         survey.initialized=false;
+        recordingWindows.clear();downloadedRoute=List.of();downloadCursor=surveyHull=routeTurn=0;
         sampling=null;deferredPreview=null;deferredShared=null;scan=0;scanCenterX=Integer.MIN_VALUE;sampled=0;warning="";revision++;return true;
     }
     public void onLogout() {
@@ -358,17 +402,24 @@ public final class WorldMapEngine {
         return saved&&retired.isEmpty()&&tiles.values().stream().noneMatch(WorldMapTile::isDiskDirty);
     }
     private static void limit(Map<?,?> map,int max){while(map.size()>max){var it=map.keySet().iterator();it.next();it.remove();}}
-    public static String replayMapKey(Minecraft mc){return WorldMapDisk.safe(worldId(mc));}
+    public static String replayMapKey(Minecraft mc) {
+        String identity=mc.getSingleplayerServer()==null?GpsClientWorldKey.get(mc):worldId(mc);
+        if(identity.isBlank()||identity.equals("session"))return "";
+        String key=WorldMapDisk.safe(identity);
+        return key.getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=256 ? key : "";
+    }
     static String worldId(Minecraft mc) {
         if(mc.getSingleplayerServer()!=null) {
-            Path root=mc.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize();
-            String folder=root.getFileName()==null?"world":root.getFileName().toString();
-            if(folder.length()>64)folder=folder.substring(0,64);
-            String identity=UUID.nameUUIDFromBytes(root.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
-            // Display names are not unique. Leave their old cache folders in place: we cannot
-            // safely assign a legacy shared folder to one of several identically named saves.
-            return "singleplayer_"+folder+"_"+identity;
+            return com.yourname.radaraddon.gps.GpsWorldProfile.singleplayer(
+                    mc.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT));
         }
-        if(mc.getCurrentServer()!=null&&mc.getCurrentServer().ip!=null)return mc.getCurrentServer().ip;return "session";
+        String remote=GpsClientWorldKey.get(mc);
+        if(!remote.isEmpty())return remote;
+        // A negotiated peer sends its save ID on login. No writes to the previous
+        // address bucket in the few ticks before that message reaches this client.
+        if(GpsClientWorldKey.waiting(mc))return "";
+        if(mc.getCurrentServer()!=null&&mc.getCurrentServer().ip!=null&&!mc.getCurrentServer().ip.isBlank())
+            return mc.getCurrentServer().ip;
+        return "session";
     }
 }

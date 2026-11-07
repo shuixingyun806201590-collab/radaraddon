@@ -25,6 +25,10 @@ PKG = SRC / 'com/yourname/radaraddon'
 REAL = sorted((PKG / 'observer/record').glob('ReplayRecord*.java'))
 REAL += [PKG / 'observer/record' / n for n in ('ReplayHullCapture.java', 'ReplayHullScan.java')]
 REAL += [PKG / 'observer/ReplayMaterialCapture.java']
+REAL += [PKG / 'observer' / (name+'.java') for name in ('ReplayCombatTape','ReplayCombatBatch','ReplayCombatEvent','ReplayCombatJournal','ReplayCombatEvents')]
+REAL += [PKG / 'client/observer/ServerReplayClient.java']
+REAL += [PKG / 'client/worldmap/WorldMapSurveyFocus.java']
+REAL += [PKG / 'gps/GpsWorldProfile.java']
 REAL += [PKG / 'observer' / n for n in ('ObserverFeedShip.java', 'ObserverFeedShot.java', 'ObserverTarget.java')]
 REAL += [PKG / 'observer/net' / n for n in ('ObserverArchiveRequestPacket.java', 'ObserverArchiveListPacket.java', 'ObserverArchiveChunkPacket.java',
                                              'ObserverArchiveEntry.java', 'ObserverArchiveSegment.java')]
@@ -65,7 +69,7 @@ S['net/minecraft/world/entity/projectile/Projectile.java'] = '''package net.mine
 public class Projectile extends Entity { public Entity owner; public Entity getOwner(){return owner;} }'''
 S['net/minecraft/server/level/ServerLevel.java'] = '''package net.minecraft.server.level; import net.minecraft.resources.*; import net.minecraft.world.entity.Entity; import java.util.*;
 public class ServerLevel extends net.minecraft.world.level.Level { final ResourceKey<net.minecraft.world.level.Level> key; public final List<ServerPlayer> players=new ArrayList<>(); public final Map<Integer,Entity> entities=new HashMap<>();
- public ServerLevel(String dim){key=new ResourceKey<>(new ResourceLocation(dim));}
+ public net.minecraft.server.MinecraftServer host; public net.minecraft.server.MinecraftServer getServer(){return host;} public ServerLevel(String dim){key=new ResourceKey<>(new ResourceLocation(dim));}
  public ResourceKey<net.minecraft.world.level.Level> dimension(){return key;} public List<ServerPlayer> players(){return players;} public Entity getEntity(int id){return entities.get(id);}}'''
 S['net/minecraft/server/level/ServerPlayer.java'] = '''package net.minecraft.server.level; import net.minecraft.network.chat.Component; import java.util.*;
 public class ServerPlayer extends net.minecraft.world.entity.Entity { public net.minecraft.server.MinecraftServer server; public boolean spectator,op; public final List<String> chat=new ArrayList<>();
@@ -73,6 +77,7 @@ public class ServerPlayer extends net.minecraft.world.entity.Entity { public net
  public void sendSystemMessage(Component c){chat.add(c.text());}}'''
 S['net/minecraft/server/MinecraftServer.java'] = '''package net.minecraft.server; import net.minecraft.server.level.*; import java.util.*; import java.nio.file.Path;
 public class MinecraftServer { public int tick; public Path world; public final List<ServerLevel> levels=new ArrayList<>(); public final PlayerList list=new PlayerList();
+ public boolean dedicated; public boolean isDedicatedServer(){return dedicated;}
  public int getTickCount(){return tick;} public Iterable<ServerLevel> getAllLevels(){return levels;} public PlayerList getPlayerList(){return list;}
  public Path getWorldPath(net.minecraft.world.level.storage.LevelResource r){return world;}
  public ServerLevel getLevel(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> k){for(ServerLevel l:levels)if(l.dimension().equals(k))return l;return null;}
@@ -106,11 +111,30 @@ public class VsPhysics { public static class Ship { public final long id; public
  public static long shipId(Object s){return ((Ship)s).id;} public static Vec3 worldPos(Object s){Ship k=(Ship)s;return new Vec3(k.x,k.y,k.z);}
  public static AABB worldBounds(Object s){Ship k=(Ship)s;return k==null?null:new AABB(k.x-5,k.y-2,k.z-10,k.x+5,k.y+2,k.z+10);} public static String shipName(Object s){return "ship"+((Ship)s).id;} }'''
 S['com/yourname/radaraddon/observer/ObserverFeedServer.java'] = '''package com.yourname.radaraddon.observer; import com.yourname.radaraddon.vs2.VsPhysics;
-public class ObserverFeedServer { public static ObserverFeedShip ship(Object o){VsPhysics.Ship s=(VsPhysics.Ship)o;return new ObserverFeedShip(s.id,-5,-2,-10,5,2,10,s.x,s.y,s.z,1,0,0,0,1,0,0,0,1);} }'''
+public class ObserverFeedServer { public static ObserverFeedShip ship(net.minecraft.server.level.ServerLevel level,Object o){VsPhysics.Ship s=(VsPhysics.Ship)o;return new ObserverFeedShip(s.id,-5,-2,-10,5,2,10,s.x,s.y,s.z,1,0,0,0,1,0,0,0,1,Math.min(7,s.id));} }'''
+S['com/yourname/radaraddon/observer/ObserverServer.java'] = 'package com.yourname.radaraddon.observer;public class ObserverServer{static boolean recordingIn(net.minecraft.server.level.ServerLevel l){return true;}}'
+S['net/minecraft/client/Minecraft.java'] = '''package net.minecraft.client;
+ public class Minecraft{private static final Minecraft mc=new Minecraft();public static Minecraft getInstance(){return mc;}
+ public java.io.File gameDirectory;public String profile="";public Object connection=new Object(); public Object getSingleplayerServer(){return null;}
+ public Object getConnection(){return connection;}
+ public final java.util.concurrent.LinkedBlockingQueue<Runnable> tasks=new java.util.concurrent.LinkedBlockingQueue<>();
+ public void execute(Runnable task){tasks.add(task);} }'''
+S['com/yourname/radaraddon/client/worldmap/WorldMapEngine.java'] = '''package com.yourname.radaraddon.client.worldmap;public class WorldMapEngine {
+ public static final WorldMapEngine INSTANCE=new WorldMapEngine();public static int routeCalls;
+ public static java.util.List<Long> requested=java.util.List.of();public static String source,dimension;
+ public boolean surveyRecording(net.minecraft.client.Minecraft mc,String key,String dim,java.util.List<Long> areas){routeCalls++;source=key;dimension=dim;requested=areas;return key.equals(mc.profile)&&!areas.isEmpty();}
+ public static String replayMapKey(net.minecraft.client.Minecraft mc){return mc.profile;} }'''
+S['com/yourname/radaraddon/client/worldmap/GpsClientWorldKey.java'] = '''package com.yourname.radaraddon.client.worldmap;public class GpsClientWorldKey {
+ public static String get(net.minecraft.client.Minecraft mc){return mc.profile;} }'''
+S['com/yourname/radaraddon/gps/ReplayMapWorldKey.java'] = '''package com.yourname.radaraddon.gps;public class ReplayMapWorldKey {
+ public static String forServer(net.minecraft.server.MinecraftServer server){return "world_stub";} }'''
 S['com/yourname/radaraddon/observer/net/ObserverClientBridge.java'] = '''package com.yourname.radaraddon.observer.net; public class ObserverClientBridge { public static int lists,chunks;
- public static void acceptArchive(ObserverArchiveListPacket p){lists++;} public static void acceptChunk(ObserverArchiveChunkPacket p){chunks++;} }'''
+ static java.util.function.Consumer<ObserverArchiveChunkPacket> receiver;
+ public static void installArchive(java.util.function.Consumer<ObserverArchiveListPacket> l,java.util.function.Consumer<ObserverArchiveChunkPacket> c){receiver=c;}
+ public static void acceptArchive(ObserverArchiveListPacket p){lists++;} public static void acceptChunk(ObserverArchiveChunkPacket p){chunks++;if(receiver!=null)receiver.accept(p);} }'''
 S['com/yourname/radaraddon/observer/net/ObserverNetwork.java'] = '''package com.yourname.radaraddon.observer.net; import net.minecraft.server.level.ServerPlayer; import java.util.*;
 public class ObserverNetwork { public static final Map<ServerPlayer,List<ObserverArchiveListPacket>> LISTS=new HashMap<>(); public static final Map<ServerPlayer,List<ObserverArchiveChunkPacket>> CHUNKS=new HashMap<>();
+ public static void send(ObserverArchiveRequestPacket p){}
  public static void sendArchive(ServerPlayer p,ObserverArchiveListPacket l){LISTS.computeIfAbsent(p,k->new ArrayList<>()).add(l);}
  public static void sendChunk(ServerPlayer p,ObserverArchiveChunkPacket c){var b=new net.minecraft.network.FriendlyByteBuf();ObserverArchiveChunkPacket.encode(c,b);
   CHUNKS.computeIfAbsent(p,k->new ArrayList<>()).add(ObserverArchiveChunkPacket.decode(new net.minecraft.network.FriendlyByteBuf(b.bytes())));} }'''
@@ -217,7 +241,7 @@ public class GlueChecks {
  }
  public static void main(String[] a)throws Exception{
   codecs();
-  Path world=Files.createTempDirectory("glue-world");server=new MinecraftServer();server.world=world;over=new ServerLevel("minecraft:overworld");nether=new ServerLevel("minecraft:the_nether");server.levels.add(over);server.levels.add(nether);
+  Path world=Files.createTempDirectory("glue-world");server=new MinecraftServer();server.world=world;over=new ServerLevel("minecraft:overworld");nether=new ServerLevel("minecraft:the_nether");server.levels.add(over);server.levels.add(nether);over.host=server;nether.host=server;
   List<VsPhysics.Ship> os=new ArrayList<>(),ns=new ArrayList<>();VsPhysics.SHIPS.put(over,os);VsPhysics.SHIPS.put(nether,ns);
   ServerPlayer admin=player(over,true),pleb=player(over,false);
   List<Long> crewOver=new ArrayList<>(),crewNether=new ArrayList<>();
@@ -231,10 +255,18 @@ public class GlueChecks {
   over.chunks.chunk.air=false;
   check(!ReplayRecordServer.recording()&&ReplayRecordServer.status(server).contains("没有"),"status when idle");
   check(ReplayRecordServer.stop(server,"x").contains("没有"),"stop when idle");
+  Vec3 radarPoint=new Vec3(10,70,12), impactPoint=new Vec3(200,80,22); UUID taggedRound=new UUID(22,33);
+  ReplayCombatEvents.lock(over,"held-a",3,1,radarPoint,impactPoint,60);
   String started=ReplayRecordServer.start(server,"测试战局","admin");check(started.contains("测试战局")&&ReplayRecordServer.recording(),"start");
   check(ReplayRecordServer.start(server,"again","admin").contains("已有录制"),"second start refused");
   // rounds: a CBC-like shell fired from crewed hull 3, a chaseable missile far away, a stray arrow, an unloaded chaseable
   for(int t=0;t<8;t++)tick();
+  ReplayCombatEvents.lock(over,"held-b",4,1,radarPoint,impactPoint,3);
+  ReplayCombatEvents.unlock(over,"held-a");
+  ReplayCombatEvents.hit(over,4,1,taggedRound,impactPoint);
+  ReplayCombatEvents.hit(over,4,1,taggedRound,impactPoint);
+  ReplayCombatEvents.destroyed(over,0,1,null,impactPoint);
+  ReplayCombatEvents.destroyed(over,0,1,null,impactPoint);
   Projectile shell=new Projectile();shell.pos=new Vec3(15000,80,-15000);shell.vel=new Vec3(10,0,0);shell.type="createbigcannons:he_shell";over.entities.put(shell.id,shell);ReplayRecordServer.onJoin(new EntityJoinLevelEvent(shell,over));
   Projectile arrow=new Projectile();arrow.pos=new Vec3(777,64,777);over.entities.put(arrow.id,arrow);ReplayRecordServer.onJoin(new EntityJoinLevelEvent(arrow,over));
   Entity missile=new Entity();missile.chaseable=true;missile.pos=new Vec3(-70000,300,0);missile.type="radaraddon:missile";over.entities.put(missile.id,missile);ReplayRecordServer.onJoin(new EntityJoinLevelEvent(missile,over));
@@ -247,6 +279,12 @@ public class GlueChecks {
   List<ReplayClip> overClips=clips(root,"minecraft_overworld"),netherClips=clips(root,"minecraft_the_nether");
   check(overClips.size()==1&&netherClips.size()==1,"one segment per dimension");
   ReplayClip oc=overClips.get(0),nc=netherClips.get(0);
+  check(oc.events().get(0).timeMillis()==0&&oc.events().get(0).sensorKey().equals("held-a")&&oc.events().get(0).kind()==ReplayCombatEvent.LOCK,"pre-existing authoritative lock initializes file at time zero");
+  check(oc.events().stream().filter(e->e.kind()==ReplayCombatEvent.UNLOCK).count()==2,"physical release and observed lease expiry are independent");
+  check(oc.events().stream().filter(e->e.kind()==ReplayCombatEvent.HIT&&taggedRound.equals(e.munition())&&e.targetShip()==1&&e.x()==200).count()==1,"same verified munition and hull is booked once at its world point");
+  check(oc.events().stream().filter(e->e.kind()==ReplayCombatEvent.DESTROYED).count()==1&&nc.events().isEmpty(),"destruction is a separate fact, never copied across dimensions");
+  String singleplayer=com.yourname.radaraddon.gps.GpsWorldProfile.singleplayer(world);
+  check(oc.mapKey().equals(singleplayer)&&nc.mapKey().equals(singleplayer)&&!nc.dimension().equals(oc.dimension()),"raw integrated server files bind GPS save and segment dimension without a download");
   check(oc.frames().size()==500&&nc.frames().size()==500,"5 Hz over 2000 ticks ("+oc.frames().size()+")");
   int nearFrames=0,farFrames=0;boolean shellSeen=false,missileSeen=false,arrowSeen=false,decoySeen=false;
   for(ReplayFrame f:oc.frames()){Set<Long> ids=new HashSet<>();for(ReplayPose p:f.poses())ids.add(p.id());
@@ -262,6 +300,7 @@ public class GlueChecks {
   check(shellSeen&&missileSeen&&decoySeen&&!arrowSeen,"shell from a crewed hull, far chaseable missile, decoy recorded; stray arrow not");
   check(oc.bodies().get(0).name().equals("ship1"),"body name from the hull");
   check(oc.bodies().get(0).blocks().size()==800&&oc.bodies().get(0).appearanceComplete(),"real server entry saves 800 initial hull cells, not an empty model");
+  check(oc.bodies().stream().anyMatch(b->b.id()>7&&b.airframeId()==7),"server segment preserves sampled attachment grouping alongside appearance");
   check(nc.bodies().get(0).blocks().isEmpty()&&nc.bodies().get(0).appearanceComplete(),"loaded air remains honest empty geometry");
   check(over.chunks.loads==0&&nether.chunks.loads==0,"server capture never force loads chunks");
   // 2-hour stop announces to operators only
@@ -291,6 +330,18 @@ public class GlueChecks {
   check(st==ReplayDownload.State.DONE,"download complete");
   byte[] disk=Files.readAllBytes(root.resolve(test.id()).resolve(seg.file()));check(Arrays.equals(d.bytes(),disk),"downloaded bytes equal the server file");
   Path game=Files.createTempDirectory("glue-game");Path saved=ReplayIO.importAsync(game,d.localName(),d.bytes()).get();check(ReplayIO.read(saved).frames().size()>0,"downloaded segment decodes on the client");
+  var mc=net.minecraft.client.Minecraft.getInstance();mc.gameDirectory=game.toFile();mc.profile="replayworld_12345678-1234-4234-8234-123456789abc";
+  com.yourname.radaraddon.client.observer.ServerReplayClient.fetch(test,seg);
+  mc.profile="other_world";for(var c:pieces)ObserverClientBridge.acceptChunk(c);
+  var task=mc.tasks.poll(10,java.util.concurrent.TimeUnit.SECONDS);check(task!=null,"server download publication callback");task.run();
+  ReplayClip mapped=ReplayIO.read(saved);
+  check(mapped.mapKey().equals("replayworld_12345678-1234-4234-8234-123456789abc")&&mapped.dimension().equals(seg.dimension()),"actual server fetch binds requested world and recorded dimension before leaving to the title screen");
+  check(com.yourname.radaraddon.client.worldmap.WorldMapEngine.routeCalls==1&&com.yourname.radaraddon.client.worldmap.WorldMapEngine.source.equals(mapped.mapKey())&&com.yourname.radaraddon.client.worldmap.WorldMapEngine.dimension.equals(mapped.dimension()),"verified download reaches GPS with the recorded source and dimension");
+  check(!com.yourname.radaraddon.client.worldmap.WorldMapEngine.requested.isEmpty()&&com.yourname.radaraddon.client.worldmap.WorldMapEngine.requested.size()<=128,"real segment supplies bounded occupied areas");
+  com.yourname.radaraddon.client.observer.ServerReplayClient.fetch(test,seg);
+  com.yourname.radaraddon.client.observer.ServerReplayClient.disconnected();
+  for(var c:pieces)ObserverClientBridge.acceptChunk(c);
+  check(!com.yourname.radaraddon.client.observer.ServerReplayClient.downloading()&&mc.tasks.isEmpty(),"disconnect cancels old transfer and ignores its late chunks");
   System.out.println("replay record glue checks: "+cases);
  }
 }
@@ -299,9 +350,9 @@ public class GlueChecks {
 
 def channel_checks():
     net = (PKG / 'observer/net/ObserverNetwork.java').read_text(encoding='utf-8')
-    assert 'VERSION = "4"' in net, 'observer channel bumped to 4'
+    assert 'VERSION = "6"' in net, 'observer channel bumped to 4'
     ids = [int(x) for x in re.findall(r'CHANNEL\.registerMessage\((\d+),', net)]
-    assert ids == list(range(6)), ids
+    assert ids == list(range(8)), ids
     assert 'ObserverArchiveRequestPacket.class' in net and 'PLAY_TO_SERVER' in net.split('ObserverArchiveRequestPacket.class')[1].split(';')[0]
     for p in ('ObserverArchiveListPacket.class', 'ObserverArchiveChunkPacket.class'):
         assert 'PLAY_TO_CLIENT' in net.split(p)[1].split(';')[0], p

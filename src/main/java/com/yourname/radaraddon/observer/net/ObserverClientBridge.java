@@ -6,6 +6,12 @@ import java.util.function.Consumer;
 public final class ObserverClientBridge {
     private static Consumer<ObserverStatePacket> receiver = p -> {};
     private static Consumer<ObserverFeedPacket> feed = p -> {};
+    private static java.util.function.BiConsumer<net.minecraft.network.Connection,ObserverCombatPacket> combat=(c,p)->{};
+    public static void installCombat(java.util.function.BiConsumer<net.minecraft.network.Connection,ObserverCombatPacket> handler){combat=handler;}
+    public static void acceptCombat(net.minecraft.network.Connection source,ObserverCombatPacket p){combat.accept(source,p);}
+    private static java.util.function.BiConsumer<net.minecraft.network.Connection,ObserverAnchorPacket> anchor=(c,p)->{};
+    public static void installAnchor(java.util.function.BiConsumer<net.minecraft.network.Connection,ObserverAnchorPacket> handler){anchor=handler;}
+    public static void acceptAnchor(net.minecraft.network.Connection source,ObserverAnchorPacket p){anchor.accept(source,p);}
     private ObserverClientBridge() {}
     public static void install(Consumer<ObserverStatePacket> handler) { receiver = handler == null ? p -> {} : handler; }
     public static void accept(ObserverStatePacket packet) { receiver.accept(packet); }

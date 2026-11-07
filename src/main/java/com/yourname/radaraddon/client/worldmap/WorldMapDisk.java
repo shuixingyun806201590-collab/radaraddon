@@ -9,7 +9,7 @@ import java.nio.file.Path;
 final class WorldMapDisk {
     private static final GpsTileStore IO=new GpsTileStore();
     private WorldMapDisk(){}
-    static Path dir(String worldKey,String dimKey){return Minecraft.getInstance().gameDirectory.toPath().resolve("radaraddon/worldmap").resolve(safe(worldKey)).resolve(safe(dimKey)).toAbsolutePath().normalize();}
+    static Path dir(String worldKey,String dimKey){return Minecraft.getInstance().gameDirectory.toPath().resolve("radaraddon/worldmap").resolve(safe(worldKey)).resolve(com.yourname.radaraddon.gps.GpsWorldProfile.dimension(dimKey)).toAbsolutePath().normalize();}
     static Path file(Path dir,int lod,int rx,int rz){return dir.resolve("l"+lod+"_"+rx+"_"+rz+".bin");}
     static long beginSession(Path dir){return IO.beginSession(dir);}
     static boolean requestLoad(Path dir,int lod,int rx,int rz,long epoch){return IO.request(dir,lod,rx,rz,epoch);}
@@ -27,5 +27,5 @@ final class WorldMapDisk {
     static boolean awaitWrites(long millis){return IO.awaitWrites(millis);}
     static String status(){return IO.status();}
     static String failure(){return IO.failure();}
-    static String safe(String value){StringBuilder out=new StringBuilder();for(int i=0;i<value.length();i++){char c=value.charAt(i);out.append(Character.isLetterOrDigit(c)||c=='_'||c=='-'?c:'_');}return out.isEmpty()?"world":out.toString();}
+    static String safe(String value){return com.yourname.radaraddon.gps.GpsWorldProfile.safe(value);}
 }

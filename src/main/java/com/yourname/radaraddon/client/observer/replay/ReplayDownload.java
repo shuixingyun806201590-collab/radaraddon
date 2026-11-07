@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client.observer.replay;
 
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * OBS-07: reassembles one server segment from in-order pieces (ObserverArchiveChunkPacket). Piece 0 opens the ticket; any piece of
@@ -9,18 +11,26 @@ import java.io.ByteArrayOutputStream;
 public final class ReplayDownload {
     public enum State { IGNORED, PROGRESS, DONE, ABORTED }
 
-    private final String recordingId, file;
+    private final String recordingId, file, dimension, mapKey;
     private int ticket, next, count, total;
     private ByteArrayOutputStream buffer;
     private String error = "";
 
     public ReplayDownload(String recordingId, String file) {
+        this(recordingId, file, "", "");
+    }
+
+    public ReplayDownload(String recordingId, String file, String dimension, String mapKey) {
         this.recordingId = recordingId;
         this.file = file;
+        this.dimension = dimension;
+        this.mapKey = mapKey;
     }
 
     public String recordingId() { return recordingId; }
     public String file() { return file; }
+    public String dimension() { return dimension; }
+    public String mapKey() { return mapKey; }
     public String error() { return error; }
     public int received() { return next; }
     public int count() { return count; }
@@ -45,6 +55,14 @@ public final class ReplayDownload {
 
     public byte[] bytes() {
         return buffer == null ? new byte[0] : buffer.toByteArray();
+    }
+
+    public CompletableFuture<Path> save(Path gameDir) {
+        return save(gameDir,null);
+    }
+
+    public CompletableFuture<Path> save(Path gameDir, java.util.function.Consumer<ReplayClip> onSaved) {
+        return ReplayIO.importAsync(gameDir, localName(), bytes(), dimension, mapKey, file,onSaved);
     }
 
     /** Local file name: srv-<recording id>-<segment file>, safe for ReplayIO.importAsync. */

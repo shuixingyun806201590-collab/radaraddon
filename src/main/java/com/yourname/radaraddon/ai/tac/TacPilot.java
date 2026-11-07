@@ -111,6 +111,9 @@ public final class TacPilot {
 			}
 		}
 		if (p.hasTarget && targetId == guideTarget && l.getGameTime() < guideUntil && ticks % 10 == 0) {
+			if(com.yourname.radaraddon.observer.ReplayCombatEvents.observing(l))
+				com.yourname.radaraddon.observer.ReplayCombatEvents.lock(l,"tac"+shipId,shipId,guideTarget,
+						own,new Vec3(p.tpos.x,p.tpos.y,p.tpos.z),14);
 			Vec3 to = new Vec3(p.tpos.x - p.pos.x, 0, p.tpos.z - p.pos.z);
 			com.yourname.radaraddon.radar.SensorIlluminateIndex.publish(l, guideTarget, shipId,
 					com.yourname.radaraddon.sensor.IlluminateKind.TRACK, Math.toDegrees(Math.atan2(to.z, to.x)), 1f);

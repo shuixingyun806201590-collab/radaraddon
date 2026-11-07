@@ -16,7 +16,7 @@ STUBS = {
 "net/minecraftforge/eventbus/api/SubscribeEvent.java": "package net.minecraftforge.eventbus.api;@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) public @interface SubscribeEvent{}",
 "net/minecraftforge/fml/common/Mod.java": "package net.minecraftforge.fml.common;public @interface Mod{@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) public @interface EventBusSubscriber{String modid();net.minecraftforge.api.distmarker.Dist[] value();Bus bus();enum Bus{FORGE,MOD}}}",
 "net/minecraft/world/level/block/entity/BlockEntity.java": "package net.minecraft.world.level.block.entity;public class BlockEntity {}",
-"com/yourname/radaraddon/client/worldmap/WorldMapEngine.java": '''package com.yourname.radaraddon.client.worldmap; public class WorldMapEngine {public static String replayMapKey(net.minecraft.client.Minecraft mc){return "server_测试";}}''',
+"com/yourname/radaraddon/client/worldmap/WorldMapEngine.java": '''package com.yourname.radaraddon.client.worldmap; public class WorldMapEngine {public static String key="server_测试";public static String replayMapKey(net.minecraft.client.Minecraft mc){return key;}}''',
 "com/yourname/radaraddon/RadarAddonMod.java": '''package com.yourname.radaraddon; public class RadarAddonMod { public static final String MOD_ID="radaraddon"; public static final Log LOGGER=new Log(); public static class Log { public void warn(String s,Throwable t) {} } }''',
 "net/minecraft/world/phys/Vec3.java": '''package net.minecraft.world.phys;
 public class Vec3 { public final double x,y,z; public Vec3(double a,double b,double c){x=a;y=b;z=c;}
@@ -47,7 +47,7 @@ public LevelChunk getChunkNow(int x,int z){reads++;return available?chunk:null;}
 }''',
 "net/minecraft/client/Minecraft.java": '''package net.minecraft.client;
 import java.io.File;import java.util.*;import net.minecraft.network.chat.Component;
-public class Minecraft {private static final Minecraft INSTANCE=new Minecraft();public File gameDirectory; public Player player;public boolean paused;public boolean isPaused(){return paused;}public final Queue<Runnable> queued=new java.util.concurrent.ConcurrentLinkedQueue<>();
+public class Minecraft {private static final Minecraft INSTANCE=new Minecraft();public File gameDirectory; public net.minecraft.client.multiplayer.ClientLevel level; public Player player;public boolean paused;public boolean isPaused(){return paused;}public final Queue<Runnable> queued=new java.util.concurrent.ConcurrentLinkedQueue<>();
 public static Minecraft getInstance(){return INSTANCE;}public void execute(Runnable r){queued.add(r);}public void drain(){Runnable r;while((r=queued.poll())!=null)r.run();}
 public static class Player{public void displayClientMessage(Component c,boolean b){}}}''',
 "com/yourname/radaraddon/vs2/VS2ReflectionHelper.java": '''package com.yourname.radaraddon.vs2;import net.minecraft.client.multiplayer.ClientLevel;public class VS2ReflectionHelper {public static boolean isShipInDimension(Object s,ClientLevel l){return true;}}''',
@@ -87,15 +87,34 @@ public class RecorderProbe {
         ReplayRecorder.recordingClock(new net.minecraftforge.event.TickEvent.ClientTickEvent(net.minecraftforge.event.TickEvent.Phase.END));
         ReplayRecorder.captureTick(w,targets);
     }
-    static ReplayClip finish()throws Exception{Path file=ReplayRecorder.stop().get(5,TimeUnit.SECONDS);mc.drain();return ReplayIO.read(file);}
+    static ReplayClip finish()throws Exception{
+        Path file=ReplayRecorder.stop().get(5,TimeUnit.SECONDS);
+        long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+        do{mc.drain();if(!ReplayRecorder.status().startsWith("正在后台保存"))break;Thread.sleep(1);}while(System.nanoTime()<until);
+        return ReplayIO.read(file);
+    }
     public static class Painted extends net.minecraft.world.level.block.entity.BlockEntity { public Storage getMaterialItemStorage(){return new Storage();}public String saveWithFullMetadata(){throw new AssertionError("must not serialize inventory secret");} }
     public static class Storage { public Map<String,net.minecraft.world.level.block.state.BlockState> getMaterialMap(){return Map.of("upper",new net.minecraft.world.level.block.state.BlockState(false),"lower",new net.minecraft.world.level.block.state.BlockState(false));} }
     public static void main(String[] args)throws Exception{
         Path root=Path.of(args[0]);
         ClientLevel w=world(root,"empty");ok(ReplayRecorder.start(w),"start empty");ReplayClip empty=finish();
+        mc.level=w;ok(ReplayRecorder.start(w),"start combat clip");actualTick(w,List.of());
+        var hit=new com.yourname.radaraddon.observer.ReplayCombatEvent(100,3,"",1,2,new UUID(9,5),3,4,5,3,4,5);
+        var batch=new com.yourname.radaraddon.observer.ReplayCombatBatch(1,100,List.of(hit),List.of());
+        ReplayRecorder.acceptCombat("different:world",batch);
+        ReplayRecorder.acceptCombat(w.dimension().location().toString(),batch);
+        ReplayClip combat=finish();
+        ok(combat.events().size()==1&&combat.events().get(0).targetShip()==2&&combat.events().get(0).timeMillis()==0,"client recording persists eligible server fact on local clock, drops wrong dimension");
         ok(empty.frames().isEmpty()&&empty.bodies().isEmpty(),"immediate stop saves honest empty clip");
-        ok(empty.version()==4&&empty.mapKey().equals("server_测试"),"new recorder writes v4 and keeps the GPS group metadata");
+        ok(empty.version()==5&&empty.mapKey().equals("server_测试"),"new recorder writes v5 and keeps the GPS group metadata");
         ok(empty.scopeNote().contains("Projectile")&&empty.scopeNote().contains("不含"),"persisted limited recording scope");
+        w=world(root,"late-hello");
+        com.yourname.radaraddon.client.worldmap.WorldMapEngine.key="";
+        ok(ReplayRecorder.start(w),"can record before login identity arrives");
+        actualTick(w,List.of());
+        com.yourname.radaraddon.client.worldmap.WorldMapEngine.key="server_测试";
+        actualTick(w,List.of());
+        ok(finish().mapKey().equals("server_测试"),"late world identity saved on the same recording");
 
         w=world(root,"switch");ship(new AABB(28000000,10,28000000,28000002,12,28000002));
         ok(ReplayRecorder.start(w),"start switch");sample(w,TARGET);
@@ -188,7 +207,7 @@ public class RecorderProbe {
         ok(ReplayRecorder.isRecording(),"200 rounds on screen for 10 s stay far below the 96 MiB budget (the old 800 B/shot estimate stopped such a clip after about 2 minutes)");
         ok(ReplayRecorder.estimatedBytes()<8L*1024*1024,"estimate for 100 samples x 200 rounds stays under 8 MiB: "+ReplayRecorder.estimatedBytes());
         ReplayClip v3=finish();
-        ok(v3.version()==4&&v3.frames().size()==101,"v4 clip retains the v3 munition fields");
+        ok(v3.version()==5&&v3.frames().size()==101,"v4 clip retains the v3 munition fields");
         ReplayProjectile a=v3.frames().get(0).projectiles().get(0),b=v3.frames().get(1).projectiles().get(0);
         ok(a.kind()==b.kind()&&a.id()==b.id(),"decoded frames share one kind String and one UUID per munition");
         ok(a.velocity().equals(new ReplayVec3(40,0,0))&&b.velocity().equals(new ReplayVec3(60,0,0)),"velocity is the client tick motion in blocks/s");
@@ -252,8 +271,8 @@ public class RecorderProbe {
         // OBS-05: hulls and rounds past this client's tracking come from the server feed (decoys too); the client's own data wins
         w=world(root,"feed");ReplayFeed.clear();ship(new AABB(28000000,10,28000000,28000002,12,28000002));w.chunks.chunk.air=false;
         var feedTargets=List.of(TARGET.get(0),new com.yourname.radaraddon.observer.ObserverTarget(9,"远船",500,70,-300,4,2,6,1));
-        var farHull=new com.yourname.radaraddon.observer.ObserverFeedShip(9,28001000,10,28001000,28001004,12,28001006,500,70,-300,0,0,-1,0,1,0,1,0,0);
-        var ghost7=new com.yourname.radaraddon.observer.ObserverFeedShip(7,28000000,10,28000000,28000002,12,28000002,-900,10,-900,1,0,0,0,1,0,0,0,1);
+        var farHull=new com.yourname.radaraddon.observer.ObserverFeedShip(9,28001000,10,28001000,28001004,12,28001006,500,70,-300,0,0,-1,0,1,0,1,0,0,11);
+        var ghost7=new com.yourname.radaraddon.observer.ObserverFeedShip(7,28000000,10,28000000,28000002,12,28000002,-900,10,-900,1,0,0,0,1,0,0,0,1,11);
         Projectile seen=new Projectile();seen.type="test:missile";seen.pos=new Vec3(1,90,1);seen.xo=1;seen.yo=90;seen.zo=1;w.entities.add(seen);
         var dup=new com.yourname.radaraddon.observer.ObserverFeedShot(seen.getUUID(),"test:missile",999,999,999,0,0,0);
         var cruise=new com.yourname.radaraddon.observer.ObserverFeedShot(UUID.randomUUID(),"radaraddon:cruise",3000,120,-900,250,0,0);
@@ -284,6 +303,7 @@ public class RecorderProbe {
         ok(fed.frames().get(1).vanished().stream().anyMatch(v->v.id().equals(flare.id())),"a decoy that burns out is a vanish event, not a hit");
         ReplayBody farBody=null;for(ReplayBody bd:fed.bodies())if(bd.id()==9)farBody=bd;
         ok(farBody!=null&&farBody.blocks().isEmpty()&&!farBody.appearanceComplete(),"far hull never loaded here: no geometry scanned, appearance honestly incomplete");
+        ok(farBody.airframeId()==11&&fed.bodies().stream().anyMatch(hull->hull.id()==7&&hull.airframeId()==11),"client-loaded and remote hulls preserve newer authoritative parent even if parent is not recorded");
         ok(com.yourname.radaraddon.client.worldmap.WorldMapSurveyFocus.point(0)==null,"stopping clears the survey focus");
 
         // a roster beyond MAX_BODIES is trimmed, not a reason to stop (the old recorder ended the clip)
@@ -318,7 +338,7 @@ def main():
         names = ["ReplayVec3", "ReplayBlock", "ReplayBody", "ReplayPose", "ReplayProjectile", "ReplayVanish", "ReplayFrame", "ReplayClip", "ReplayLimits", "ReplayReadBudget", "ReplayLimitedInput", "ReplayIO", "ReplayBodyCapture", "ReplayAppearanceCapture", "ReplayFeed", "ReplayDecoys", "ReplayRecorder"]
         production = [PKG / (n + ".java") for n in names]
         production.append(JAVA_ROOT / "com/yourname/radaraddon/observer/ObserverTarget.java")
-        production += [JAVA_ROOT / "com/yourname/radaraddon/observer" / n for n in ("ObserverFeedShip.java", "ObserverFeedShot.java", "ReplayMaterialCapture.java")]
+        production += [JAVA_ROOT / "com/yourname/radaraddon/observer" / n for n in ("ObserverFeedShip.java", "ObserverFeedShot.java", "ReplayMaterialCapture.java", "ReplayCombatTape.java", "ReplayCombatBatch.java", "ReplayCombatEvent.java")]
         production.append(JAVA_ROOT / "com/yourname/radaraddon/client/worldmap/WorldMapSurveyFocus.java")
         subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), *map(str, files + production + [probe])], check=True)
         subprocess.run([str(java), "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.RecorderProbe", str(work)], check=True)

@@ -56,7 +56,7 @@ S['com/yourname/radaraddon/compat/ControlCraftCameras.java'] = 'package com.your
 S['com/yourname/radaraddon/compat/taov/TaovAirFlightBridge.java'] = 'package com.yourname.radaraddon.compat.taov;public class TaovAirFlightBridge{public static net.minecraft.world.phys.Vec3 flightFacing(net.minecraft.server.level.ServerLevel l,Object s){return ((com.yourname.radaraddon.vs2.VsPhysics.Ship)s).facing;}}'
 S['com/yourname/radaraddon/vs2/VsPhysics.java'] = '''package com.yourname.radaraddon.vs2;import java.util.*;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.*;public class VsPhysics{public static class Ship{public final long id;public Vec3 at=new Vec3(100,100,100),facing;public AABB bounds=new AABB(0,0,0,10,4,20);public Ship(long id){this.id=id;}}public static final Map<ServerLevel,Map<Long,Ship>> ships=new HashMap<>();public static List<Object> allShips(ServerLevel l){return new ArrayList<>(ships.getOrDefault(l,Map.of()).values());}public static Object loadedShipById(ServerLevel l,long id){return ships.getOrDefault(l,Map.of()).get(id);}public static long shipId(Object s){return ((Ship)s).id;}public static Vec3 worldPos(Object s){return ((Ship)s).at;}public static AABB localBounds(Object s){return ((Ship)s).bounds;}public static String shipName(Object s){return "ship "+((Ship)s).id;}}'''
 S['com/yourname/radaraddon/observer/net/ObserverNetwork.java'] = '''package com.yourname.radaraddon.observer.net;import net.minecraft.server.level.ServerPlayer;import java.util.*;public class ObserverNetwork {public static final String VERSION_UNDER_TEST=REAL_VERSION;public static final Map<UUID,ObserverStatePacket> sent=new HashMap<>();public static void send(ServerPlayer p,ObserverStatePacket state){sent.put(p.id,state);}}'''
-S['net/minecraftforge/network/NetworkEvent.java'] = '''package net.minecraftforge.network;import net.minecraft.server.level.ServerPlayer;public class NetworkEvent{public static class Context{public ServerPlayer sender;public void enqueueWork(Runnable r){r.run();}public void setPacketHandled(boolean b){}public ServerPlayer getSender(){return sender;}}}'''
+S['net/minecraftforge/network/NetworkEvent.java'] = '''package net.minecraftforge.network;import net.minecraft.server.level.ServerPlayer;public class NetworkEvent{public static class Context{public ServerPlayer sender;public void enqueueWork(Runnable r){r.run();}public void setPacketHandled(boolean b){}public net.minecraft.network.Connection getNetworkManager(){return null;}public ServerPlayer getSender(){return sender;}}}'''
 S['net/minecraftforge/eventbus/api/SubscribeEvent.java'] = 'package net.minecraftforge.eventbus.api;public @interface SubscribeEvent{}'
 S['net/minecraftforge/fml/common/Mod.java'] = 'package net.minecraftforge.fml.common;public @interface Mod{public @interface EventBusSubscriber{String modid();Bus bus();public enum Bus{FORGE}}}'
 S['net/minecraftforge/event/TickEvent.java'] = '''package net.minecraftforge.event;import net.minecraft.server.MinecraftServer;public class TickEvent{public enum Phase{START,END}public static class ServerTickEvent{public Phase phase=Phase.END;public MinecraftServer server;public ServerTickEvent(MinecraftServer s){server=s;}public MinecraftServer getServer(){return server;}}}'''
@@ -92,7 +92,8 @@ public class ObserverChecks {
  static ObserverFeedShot shot(String kind,double x){return new ObserverFeedShot(UUID.randomUUID(),kind,x,70,5,300,-2,0);}
  static int count(byte[] hay,byte[] needle){int n=0;outer:for(int i=0;i+needle.length<=hay.length;i++){for(int j=0;j<needle.length;j++)if(hay[i+j]!=needle[j])continue outer;n++;}return n;}
  static void feedCodec(){
-  var feed=new ObserverFeedPacket(List.of(hull(5,100),hull(9,-4000)),List.of(shot("radaraddon:decoy_flare",1),shot("test:missile",2),shot("radaraddon:decoy_chaff",3),shot("test:missile",4)));
+  var wing=new ObserverFeedShip(9,-5,-2,-10,5,2,10,-4000,64,-30,1,0,0,0,1,0,0,0,1,5);
+  var feed=new ObserverFeedPacket(List.of(hull(5,100),wing),List.of(shot("radaraddon:decoy_flare",1),shot("test:missile",2),shot("radaraddon:decoy_chaff",3),shot("test:missile",4)));
   var fb=new FriendlyByteBuf();ObserverFeedPacket.encode(feed,fb);byte[] bytes=fb.bytes();
   check(ObserverFeedPacket.decode(new FriendlyByteBuf(bytes)).equals(feed),"feed roundtrip (hull pose basis, rounds, decoys)");
   check(count(bytes,"test:missile".getBytes(java.nio.charset.StandardCharsets.UTF_8))==1,"kind palette: a repeated type id is written once");
@@ -124,7 +125,93 @@ public class ObserverChecks {
   {FriendlyByteBuf w=new FriendlyByteBuf();w.writeVarInt(1);w.writeLong(5);for(int i=0;i<6;i++)w.writeDouble(i<3?0:-1);for(int i=0;i<3;i++)w.writeDouble(0);for(int i=0;i<9;i++)w.writeFloat(1);w.writeVarInt(0);w.writeVarInt(0);
    rejects(()->ObserverFeedPacket.decode(new FriendlyByteBuf(w.bytes())),"wire inverted hull bounds rejected");}
  }
+ static void rideUntil(ServerPlayer observer,int ticks){
+  for(int i=0;i<ticks;i++){
+   if(observer.server.tick%20==0)ObserverServer.request(observer,new ObserverRequestPacket(ObserverRequestPacket.HEARTBEAT,0));
+   tick(observer.server);
+  }
+ }
+ // Forge 1.20.1 ChunkMap.isChunkInRange, used to compare actual newly visible cells to the conservative bound.
+ static boolean inView(int dx,int dz,int view){
+  int i=Math.max(0,Math.abs(dx)-1),j=Math.max(0,Math.abs(dz)-1),a=Math.max(0,Math.max(i,j)-1),b=Math.min(i,j);
+  return a*a+b*b<view*view;
+ }
+ static void anchorLimits(){
+  for(int view:new int[]{2,10,32})for(int dx:new int[]{-110,-17,-2,0,1,8,55})for(int dz:new int[]{-60,-2,0,4,50}){
+   int count=0;
+   for(int x=dx-view-2;x<=dx+view+2;x++)for(int z=dz-view-2;z<=dz+view+2;z++)if(inView(x-dx,z-dz,view)&&!inView(x,z,view))count++;
+   check(ObserverAnchorBudget.newChunkBound(view,0,0,dx,dz)>=count,"anchor budget covers vanilla rounded views "+view+"/"+dx+"/"+dz);
+  }
+  var policy=new ObserverAnchorBudget();policy.reset(0,0,64,0);
+  long admitted=0;int sx=0,sz=0,moved=0,lastHop=0;
+  for(int t=1;t<=660;t++){
+   double x=t*2000,z=-t*1500;
+   if(policy.move(t,x,64,z,sx,sz,32)){
+    int nx=(int)Math.floor(x/16),nz=(int)Math.floor(z/16);
+    admitted+=ObserverAnchorBudget.newChunkBound(32,sx,sz,nx,nz);sx=nx;sz=nz;moved++;
+    check(t-lastHop>=ObserverAnchorBudget.REACQUIRE_DELAY,"direct full-view recoveries have a hard cooldown");lastHop=t;
+   }
+   check(admitted<=ObserverAnchorBudget.BURST+(long)t*ObserverAnchorBudget.REFILL,"view 32 cumulative admissions respect one bucket");
+  }
+  check(moved>=2&&moved<=3,"highest view distance still reacquires a continually outrunning target");
+  policy.reset(0,0,64,0);check(!policy.move(1,-2000,64,0,0,0,10)&&policy.beyondBurst(),"distant step held");
+  check(policy.move(4,12,64,0,0,0,10)&&!policy.beyondBurst(),"turn back into reach recovers before emergency reacquisition");
+ }
+ static void fastVehicles(){
+  MinecraftServer server=new MinecraftServer();ServerLevel level=new ServerLevel(server,"minecraft:overworld");
+  var vehicle=new VsPhysics.Ship(555);vehicle.at=new Vec3(10,100,10);
+  var ships=VsPhysics.ships.computeIfAbsent(level,k->new HashMap<>());ships.put(555L,vehicle);
+  ServerPlayer watcher=new ServerPlayer(level);request(watcher,0,555);int initialPortals=watcher.teleports;
+  ships.remove(555L);rideUntil(watcher,3);
+  check(watcher.isSpectator()&&state(watcher).active(),"new target survives a first-tick VS handoff before speed samples exist");
+  vehicle.at=new Vec3(26,100,10);ships.put(555L,vehicle);rideUntil(watcher,1);
+  check(watcher.pos.x==26&&state(watcher).active(),"fast aircraft resumes before its initial subscription grace expires");
+  rideUntil(watcher,12);
+  for(int i=0;i<12;i++){
+   vehicle.at=new Vec3(vehicle.at.x+1,100,10);rideUntil(watcher,1);
+   check(watcher.pos.x==vehicle.at.x,"ordinary slow vehicle anchor still tracks each tick");
+  }
+  int beforeMoves=level.source.moves, beforePackets=ObserverNetwork.anchors.size();
+  for(int i=0;i<80;i++){
+   vehicle.at=new Vec3(vehicle.at.x+5.25,100,10);rideUntil(watcher,1);
+   check(Math.abs(watcher.pos.x-vehicle.at.x)<=22,"105 m/s aircraft remains inside nearby subscriptions");
+  }
+  int pacedMoves=level.source.moves-beforeMoves;
+  check(pacedMoves<=21&&pacedMoves>=16,"fast anchor full tracking updates bounded: "+pacedMoves+" / 80");
+  check(ObserverNetwork.anchors.size()-beforePackets<=22,"fast body mirrors are paced rather than full 20 Hz state packets");
+  check(watcher.teleports==initialPortals,"fast continuous tracking creates no teleport handshakes");
+  ships.remove(555L);double lastReal=watcher.pos.x;rideUntil(watcher,12);
+  check(watcher.isSpectator()&&state(watcher).active()&&watcher.pos.x==lastReal,"brief VS gap holds the approved spectator without inventing target motion");
+  ships.put(555L,vehicle);rideUntil(watcher,1);check(state(watcher).active(),"same ship resumes after a transient gap");
+  int reacquisitions=0;double old=watcher.pos.x;
+  for(int i=0;i<180;i++){
+   vehicle.at=new Vec3(vehicle.at.x+1800,100,10);rideUntil(watcher,1);
+   if(watcher.pos.x!=old){reacquisitions++;check(watcher.pos.x==vehicle.at.x,"large transition visits the actual destination, not the corridor");}
+   old=watcher.pos.x;
+  }
+  check(reacquisitions>=1&&reacquisitions<=3&&state(watcher).active(),"continuous outrun automatically reacquires within budget");
+  check(ObserverNetwork.anchors.stream().anyMatch(ObserverAnchorPacket::limited),"downgrade reaches the client");
+  rideUntil(watcher,120);check(watcher.pos.x==vehicle.at.x&&state(watcher).active(),"stopped target is reacquired automatically");
+  for(int i=0;i<12;i++){vehicle.at=new Vec3(vehicle.at.x+6,100,10);rideUntil(watcher,1);}
+  ships.remove(555L);rideUntil(watcher,ObserverAnchorBudget.MISSING_GRACE+2);
+  check(!watcher.isSpectator()&&!state(watcher).active(),"prolonged target loss restores original player");
+  System.out.println("fast aircraft 105 m/s: "+pacedMoves+"/80 subscription moves; extreme 180 ticks: "+reacquisitions+" direct reacquisitions");
+ }
  public static void main(String[] args){
+  anchorLimits();fastVehicles();
+  var pacedAnchor=new ObserverAnchorPacket(9,0,100,200,300,true,true);
+  var anchorWire=new FriendlyByteBuf();ObserverAnchorPacket.encode(pacedAnchor,anchorWire);byte[] encodedAnchor=anchorWire.bytes();
+  check(ObserverAnchorPacket.decode(new FriendlyByteBuf(encodedAnchor)).equals(pacedAnchor),"actual bounded anchor packet roundtrip");
+  for(int n=0;n<encodedAnchor.length;n++){final int end=n;rejects(()->ObserverAnchorPacket.decode(new FriendlyByteBuf(Arrays.copyOf(encodedAnchor,end))),"anchor truncation");}
+  rejects(()->ObserverAnchorPacket.decode(new FriendlyByteBuf(Arrays.copyOf(encodedAnchor,encodedAnchor.length+1))),"anchor trailing byte");
+  rejects(()->new ObserverAnchorPacket(5,0,Double.NaN,1,0,true,false),"non-finite anchor cannot enter client");
+  var hit=new ReplayCombatEvent(500,ReplayCombatEvent.HIT,"",1,42,new UUID(3,7),50,60,70,50,60,70);
+  var lock=new ReplayCombatEvent(500,ReplayCombatEvent.LOCK,"Radar:11",0,42,null,10,20,30,50,60,70);
+  var combat=new ObserverCombatPacket("minecraft:overworld",new ReplayCombatBatch(12,550,List.of(hit),List.of(lock)));
+  var combatWire=new FriendlyByteBuf();ObserverCombatPacket.encode(combat,combatWire);byte[] payload=combatWire.bytes();
+  check(ObserverCombatPacket.decode(new FriendlyByteBuf(payload)).equals(combat),"combat wire round trip preserves real source, munition, target and timestamps");
+  for(int n=0;n<payload.length;n++){final int end=n;rejects(()->ObserverCombatPacket.decode(new FriendlyByteBuf(Arrays.copyOf(payload,end))),"truncated combat feed");}
+  rejects(()->ObserverCombatPacket.decode(new FriendlyByteBuf(Arrays.copyOf(payload,payload.length+1))),"combat wire trailing byte");
   for(int action=0;action<8;action++) {var p=new ObserverRequestPacket(action,action==2?7:action==4?9:0);var b=new FriendlyByteBuf();ObserverRequestPacket.encode(p,b);check(ObserverRequestPacket.decode(new FriendlyByteBuf(b.bytes())).equals(p),"request roundtrip");for(int n=0;n<9;n++){final int k=n;rejects(()->ObserverRequestPacket.decode(new FriendlyByteBuf(Arrays.copyOf(b.bytes(),k))),"short request rejected");}}
   for(int action:new int[]{-1,8,255})rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(action,1),new FriendlyByteBuf()),"bad action");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(2,0),new FriendlyByteBuf()),"select zero");
@@ -157,11 +244,12 @@ public class ObserverChecks {
   ObserverSession saved=ObserverSession.load(p);check(saved.origin.x==origin.x&&saved.mode==GameType.CREATIVE&&saved.yaw==27,"return snapshot exact");
   request(p,2,999);check(state(p).selectedId()==1,"unlisted selection cannot move");request(p,2,2);check(state(p).selectedId()==2&&p.pos.x==200,"listed target switch");
   var east=state(p).targets().stream().filter(t->t.shipId()==2).findFirst().orElseThrow();check(east.facing()==5&&east.halfWidth()==10&&east.halfLength()==5,"TAOV east facing swaps hull dimensions");
-  int teleportsBefore=p.teleports;ships.get(2L).at=new Vec3(300,210,200);tick(server);check(p.pos.x==300,"runtime follows live target each tick");check(p.teleports==teleportsBefore&&p.connection.resets>0&&world.source.moves>0,"steady follow updates tracking without teleport handshakes");
+  int teleportsBefore=p.teleports;Vec3 prior=ships.get(2L).at;ships.get(2L).at=new Vec3(prior.x+1,prior.y,prior.z);tick(server);check(p.pos.x==prior.x+1,"slow target still follows every tick");check(p.teleports==teleportsBefore&&p.connection.resets>0&&world.source.moves>0,"steady follow updates tracking without teleport handshakes");
   request(p,1,0);check(!state(p).active()&&p.pos.x==origin.x&&p.yaw==27&&p.pitch==19&&p.gameMode.mode==GameType.CREATIVE&&!p.data.contains(ObserverSession.RETURN_TAG),"stop restores origin orientation mode and clears marker");
   request(p,0,1);server.tick+=101;tick(server);check(!state(p).active()&&p.gameMode.mode==GameType.CREATIVE,"heartbeat timeout restores");
   request(p,0,1);server.tick+=70;request(p,3,0);server.tick+=70;tick(server);check(p.isSpectator()&&state(p).active(),"heartbeat extends session");request(p,1,0);
-  request(p,0,1);ships.remove(1L);tick(server);check(!state(p).active()&&p.gameMode.mode==GameType.CREATIVE,"target deletion exits");ships.put(1L,new VsPhysics.Ship(1));
+  request(p,0,1);ships.remove(1L);tick(server);check(state(p).active(),"new target may still be establishing its subscription");
+  rideUntil(p,ObserverAnchorBudget.ESTABLISH_GRACE);check(!state(p).active()&&p.gameMode.mode==GameType.CREATIVE,"permanently missing new target exits after bounded setup grace");ships.put(1L,new VsPhysics.Ship(1));
   request(p,0,1);ObserverServer.onLogout(new PlayerEvent.PlayerLoggedOutEvent(p));check(p.gameMode.mode==GameType.CREATIVE&&p.pos.x==origin.x,"logout restores before save");
   request(p,0,1);ObserverServer.onStopped(new ServerStoppedEvent(server));check(p.data.contains(ObserverSession.RETURN_TAG),"abrupt map loss retains recovery marker");ObserverServer.onLogin(new PlayerEvent.PlayerLoggedInEvent(p));check(p.gameMode.mode==GameType.CREATIVE&&!p.data.contains(ObserverSession.RETURN_TAG),"reconnect recovery");
   request(p,0,1);p.level=other;ObserverServer.onDimension(new PlayerEvent.PlayerChangedDimensionEvent(p));check(p.level==world&&p.gameMode.mode==GameType.CREATIVE,"dimension change restores original world");
@@ -177,7 +265,7 @@ public class ObserverChecks {
   ObserverServer.request(respawn,new ObserverRequestPacket(0,0));check(!state(respawn).active()&&!state(respawn).stopAck(),"rate-limited new START rejected explicitly");ObserverServer.request(respawn,new ObserverRequestPacket(1,0));check(state(respawn).stopAck(),"cancel rate-limited START cannot strand awaitingStopAck");
 
   // ---- channel v2: munition follow ----
-  check(ObserverNetwork.VERSION_UNDER_TEST.equals("4"),"observer channel version bumped to 4 (OBS-07 server recordings; 3 was the OBS-05 feed)");
+  check(ObserverNetwork.VERSION_UNDER_TEST.equals("6"),"observer channel version bumped to 6 (OBS-07 server recordings; 3 was the OBS-05 feed)");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(4,0),new FriendlyByteBuf()),"follow needs an entity id");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(4,1L+Integer.MAX_VALUE),new FriendlyByteBuf()),"follow id must be an int entity id");
   rejects(()->ObserverRequestPacket.encode(new ObserverRequestPacket(5,3),new FriendlyByteBuf()),"unfollow carries no id");
@@ -265,8 +353,17 @@ public class ObserverChecks {
 '''
 
 
+S['net/minecraft/network/Connection.java']='package net.minecraft.network;public class Connection{}'
+S['com/yourname/radaraddon/observer/ObserverFeedServer.java']='package com.yourname.radaraddon.observer;public class ObserverFeedServer{static void resetCombat(net.minecraft.server.level.ServerPlayer p,boolean on){}}'
+
+S['net/minecraft/server/players/PlayerList.java']=S['net/minecraft/server/players/PlayerList.java'].replace('class PlayerList{','class PlayerList{ public int view=10;public int getViewDistance(){return view;}')
+S['net/minecraft/server/level/ServerPlayer.java']=S['net/minecraft/server/level/ServerPlayer.java'].replace('public int teleports;', 'public record Section(int x,int z){}public Section section=new Section(0,0);public Section getLastSectionPos(){return section;} public int teleports;')
+S['net/minecraft/server/level/ServerLevel.java']=S['net/minecraft/server/level/ServerLevel.java'].replace('moves++;','moves++;p.section=new ServerPlayer.Section((int)Math.floor(p.pos.x/16),(int)Math.floor(p.pos.z/16));')
+S['com/yourname/radaraddon/observer/net/ObserverNetwork.java']=S['com/yourname/radaraddon/observer/net/ObserverNetwork.java'].replace('public static void send(ServerPlayer','public static final List<ObserverAnchorPacket> anchors=new ArrayList<>(); public static void sendAnchor(ServerPlayer p,ObserverAnchorPacket a){anchors.add(a);} public static void send(ServerPlayer')
+
 def main():
     files = [ROOT / 'observer' / f'{n}.java' for n in ('ObserverTarget', 'ObserverSession', 'ObserverServer', 'ObserverMunition', 'ObserverLaunch')]
+    files += [ROOT / 'observer/ObserverAnchorBudget.java', ROOT / 'observer/net/ObserverAnchorPacket.java', ROOT / 'observer/net/ObserverCombatPacket.java', ROOT / 'observer/ReplayCombatBatch.java', ROOT / 'observer/ReplayCombatEvent.java']
     files += [ROOT / 'munitions/ChaseableMunitions.java']
     version = re.search(r'public static final String VERSION = "(\d+)";', (ROOT / 'observer/net/ObserverNetwork.java').read_text(encoding='utf-8')).group(1)
     S['com/yourname/radaraddon/observer/net/ObserverNetwork.java'] = S['com/yourname/radaraddon/observer/net/ObserverNetwork.java'].replace('REAL_VERSION', '"' + version + '"')

@@ -51,6 +51,7 @@ public final class ImpactSnapshots {
             BlockPos pos=block.getBlockPos();
             Vec3 from=projectile.position();
             ImpactFace face=faceOf(level,pos,from,from.add(velocity));
+            if(face!=null)com.yourname.radaraddon.observer.ReplayCombatHooks.hull(level,projectile,block,face.point());
             // Terrain: vanilla's clip is exact and in the same frame as the block; ships only trust the segment.
             if(face==null&&VsPhysics.shipAt(level,pos)==null)face=new ImpactFace(block.getLocation(),block.getDirection());
             STORE.put(projectile,new ImpactSnapshot(velocity,face==null?null:face.point(),face==null?null:face.face(),pos,now));

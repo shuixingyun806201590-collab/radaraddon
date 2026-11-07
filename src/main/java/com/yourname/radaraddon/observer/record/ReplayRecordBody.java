@@ -8,7 +8,7 @@ import com.yourname.radaraddon.observer.ObserverFeedShip;
  */
 public record ReplayRecordBody(long id, String name, double sizeX, double sizeY, double sizeZ, int facing,
                                double anchorX, double anchorY, double anchorZ, double offsetX, double offsetY, double offsetZ,
-                               ReplayRecordAppearance appearance) {
+                               ReplayRecordAppearance appearance,long airframeId) {
     static ReplayRecordBody of(ReplayRecordHull h) {
         ObserverFeedShip f = h.pose();
         double sx = f.maxX() - f.minX(), sy = f.maxY() - f.minY(), sz = f.maxZ() - f.minZ();
@@ -18,14 +18,14 @@ public record ReplayRecordBody(long id, String name, double sizeX, double sizeY,
         String name = clean(h.name(), h.id());
         int facing = h.facing() >= 0 && h.facing() < 6 ? h.facing() : 3;
         return new ReplayRecordBody(h.id(), name, sx, sy, sz, facing, ax, ay, az,
-                Math.floor(f.minX()) - ax, Math.floor(f.minY()) - ay, Math.floor(f.minZ()) - az, null);
+                Math.floor(f.minX()) - ax, Math.floor(f.minY()) - ay, Math.floor(f.minZ()) - az, null,f.airframeId());
     }
 
     ReplayRecordBody withAppearance(ReplayRecordAppearance a) {
         if (a == null || a == appearance) return this;
         if (Math.abs(a.minX() - anchorX) > 4096 || Math.abs(a.minY() - anchorY) > 4096 || Math.abs(a.minZ() - anchorZ) > 4096) return this;
         return new ReplayRecordBody(id, name, a.sizeX(), a.sizeY(), a.sizeZ(), facing, anchorX, anchorY, anchorZ,
-                a.minX() - anchorX, a.minY() - anchorY, a.minZ() - anchorZ, a);
+                a.minX() - anchorX, a.minY() - anchorY, a.minZ() - anchorZ, a,airframeId);
     }
 
     int blocks() { return appearance == null ? 0 : appearance.cells().size(); }

@@ -92,6 +92,7 @@ public final class V3Probe {
         rejects(()->ReplayIO.validate(v3(manyFrames)),"more than 256 kinds");
         ReplayClip old1=ReplayIO.read(dir.resolve("old-v1.rarpl")),old2=ReplayIO.read(dir.resolve("old-v2.rarpl"));
         ok(old1.version()==1&&old2.version()==2&&old2.mapKey().equals("server_1"),"files written by the v2-era code still read");
+        ok(old1.bodies().get(0).airframeId()==old1.bodies().get(0).id()&&old2.bodies().get(0).airframeId()==old2.bodies().get(0).id(),"old recordings default each hull to its own ID");
         ok(old1.frames().size()==5&&old1.frames().get(3).projectiles().get(0).position().equals(v(40,80,4)),"old projectile positions intact");
         ok(old1.frames().get(0).projectiles().get(0).velocity()==null&&old1.frames().get(4).vanished().isEmpty(),"old files carry no stored velocity/vanish (derived on use)");
         ReplayMunitionTrack track=ReplayMunitionTrack.of(old1,new UUID(1,2));
@@ -129,7 +130,7 @@ def main():
         classes.mkdir()
         sources = [PACKAGE / f"{n}.java" for n in NEW_NAMES] + [PACKAGE / "ReplayMunitionTrack.java", PACKAGE / "ReplayTrailWindow.java",
                                                                  PACKAGE / "ReplayTrailSegment.java", PACKAGE / "ReplayTrailFade.java", PACKAGE / "ReplayDecoys.java"]
-        run([javac, "-encoding", "UTF-8", "-d", str(classes), *map(str, sources), str(probe)])
+        run([javac, "-encoding", "UTF-8", "-d", str(classes), str(PACKAGE.parents[2]/'observer/ReplayCombatEvent.java'), *map(str, sources), str(probe)])
         run([java, "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.V3Probe", str(work)])
 
 

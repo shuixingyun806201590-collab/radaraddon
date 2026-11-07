@@ -408,6 +408,7 @@ public final class AiCombatMass {
 		if (posted > 0.0 && level != null && !Boolean.TRUE.equals(SINKING.get())) {
 			try {
 				ShipDamageEvents.mass(level, shipId, source, posted);
+				com.yourname.radaraddon.observer.ReplayCombatHooks.contact(level,source,shipId,at);
                 if (source != null) com.yourname.radaraddon.deadlystrike.DsLearnHits.ship(
                         level, source.getUUID(), shipId, posted, false);
 			} catch (Throwable t) {
@@ -444,16 +445,25 @@ public final class AiCombatMass {
 	}
 
 	public static boolean isTaovAi(long shipId) {
-		if (shipId <= 0L) return false;
+		return Boolean.TRUE.equals(taovMembership(shipId));
+	}
+
+	/** A failed roster query cannot confirm a kill in a replay. */
+	public static boolean confirmedAbsent(long shipId) {
+		return Boolean.FALSE.equals(taovMembership(shipId));
+	}
+
+	@Nullable private static Boolean taovMembership(long shipId) {
+		if (shipId <= 0L) return null;
 		ensureAi();
 		Method m = isAiMethod;
 		Object mgr = aiManager;
-		if (m == null || mgr == null) return false;
+		if (m == null || mgr == null) return null;
 		try {
 			Object r = m.invoke(mgr, shipId);
-			return r instanceof Boolean b && b;
+			return r instanceof Boolean b ? b : null;
 		} catch (Throwable t) {
-			return false;
+			return null;
 		}
 	}
 

@@ -29,6 +29,7 @@ public final class ObserverSession {
     List<ObserverMunition> munitions = List.of();
     /** OBS-05: the observer's client records; ObserverFeedServer streams the replay feed to it while this is set. */
     boolean recordFeed;
+    final ObserverAnchorBudget anchorBudget = new ObserverAnchorBudget();
 
     ObserverSession(ServerPlayer p, long now) {
         originDimension = p.level().dimension(); watchDimension = originDimension;

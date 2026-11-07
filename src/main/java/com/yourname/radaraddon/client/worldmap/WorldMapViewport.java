@@ -4,6 +4,7 @@ final class WorldMapViewport {
     double left,top,right,bottom,scanLeft,scanTop,scanWidth,scanHeight;
     int lod,cursor,farCursor,seedPass,dhCursor,sharedCursor,sharedPass;long lastTick,finishedAt,sharedFinishedAt;
     boolean initialized;
+    boolean recorded;
     /** Stable centre-out permutation of one axis; no gaps or duplicate cells on either parity. */
     static int centred(int index,int count){return (count-1)/2+((index&1)==1?(index+1)/2:-(index/2));}
     void update(WorldMapView view,int w,int h,long tick) {

@@ -61,6 +61,12 @@ public final class NavalWarhead {
 				eff = AiCombatMass.effectiveMass(aiId, vs);
 				AiCombatMass.sinkNow(level, aiId, vs);
 				discarded = AiCombatMass.discardAi(level, aiId);
+				if(discarded && com.yourname.radaraddon.observer.ReplayCombatEvents.observing(level)
+						&& AiCombatMass.confirmedAbsent(aiId)){
+					com.yourname.radaraddon.observer.ReplayCombatEvents.destroyed(level,
+							com.yourname.radaraddon.combat.ShipDamageEvents.launchShipOf(source),
+							aiId,source.getUUID(),at);
+				}
 			} else {
 				double reach = Math.max(12.0, blast * 2.0);
 				for (Object ship : WeaponDestructionService.shipCandidates(level, new AABB(at, at).inflate(reach))) {

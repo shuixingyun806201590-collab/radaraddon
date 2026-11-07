@@ -3,6 +3,7 @@ package com.yourname.radaraddon.radar;
 import com.yourname.radaraddon.blueprint.BlueprintControlCraft;
 import com.yourname.radaraddon.sensor.AirframeGraph;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -49,6 +50,13 @@ public final class OwnAirframe {
         return AirframeGraph.contains(members(level, ownShipId), otherId);
     }
 
+    /** Stable parent hull ID for the observed mechanical group, or this hull when unlinked. */
+    public static long representative(ServerLevel level,long shipId) {
+        if(shipId<=0||!VsPhysics.isLiveLevel(level)||!VS2ReflectionHelper.isVS2Present())return shipId;
+        try {return graph(level).representative(shipId);}
+        catch(RuntimeException | LinkageError unavailable){return shipId;}
+    }
+
     public static void clearDimension(ResourceKey<Level> dim) {
         if (dim == null) return;
         GRAPHS.remove(dim);
@@ -87,7 +95,8 @@ public final class OwnAirframe {
                     if (ch == null) continue;
                     for (BlockEntity be : ch.getBlockEntities().values()) {
                         long child = companionOf(be);
-                        if (child > 0L && child != sid) g.link(sid, child);
+                        if (child > 0L && child != sid && VsPhysics.shipId(VsPhysics.shipAt(yl,be.getBlockPos()))==sid)
+                            g.link(sid, child);
                     }
                 }
             }

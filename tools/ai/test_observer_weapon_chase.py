@@ -261,7 +261,7 @@ def main():
         replay = JAVA / "client/observer/replay"
         production = [JAVA / "client/WeaponChaseRig.java", JAVA / "client/observer/ReplayChase.java"]
         production += [p for p in replay.glob("*.java") if p.name not in {"ReplayRecorder.java", "ReplayBodyCapture.java", "ReplayAppearanceCapture.java", "ReplayFeed.java"}]
-        production += [JAVA / "gps/GpsTileCodec.java", JAVA / "gps/GpsTileData.java"]
+        production += [JAVA / 'observer/ReplayCombatEvent.java', JAVA / "gps/GpsTileCodec.java", JAVA / "gps/GpsTileData.java"]
         classes = work / "classes"
         classes.mkdir()
         subprocess.run([javac, "-encoding", "UTF-8", "-d", str(classes), *map(str, files + production),

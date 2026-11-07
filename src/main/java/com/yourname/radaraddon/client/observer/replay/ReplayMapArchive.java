@@ -18,26 +18,16 @@ public final class ReplayMapArchive {
     }
     private static Path root(Path game) { return game.resolve("radaraddon/worldmap").toAbsolutePath().normalize(); }
     private static boolean validKey(String key) { return key!=null&&!key.isEmpty()&&key.length()<=256&&key.matches("[\\p{L}\\p{N}_-]+"); }
-    private static Path directory(Path game,String key,String dimension) throws IOException {
-        if(!validKey(key)||dimension==null||!dimension.matches("[a-z0-9_.-]+:[a-z0-9/._-]+")) throw new IOException("地图分组或维度无效");
-        Path root=root(game), world=root.resolve(key), dir=world.resolve(segment(dimension));
+    private static Path findDirectory(Path game,String key,String dimension) throws IOException {
+        if(!validKey(key)||dimension==null||!dimension.matches("[a-z0-9_.-]+:[a-z0-9/._-]+"))return null;
+        Path root=root(game), world=root.resolve(key), dir=world.resolve(com.yourname.radaraddon.gps.GpsWorldProfile.dimension(dimension));
         if(!Files.isDirectory(root,LinkOption.NOFOLLOW_LINKS)||!Files.isDirectory(world,LinkOption.NOFOLLOW_LINKS)
                 ||!Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS)||Files.isSymbolicLink(world)||Files.isSymbolicLink(dir)
-                ||!dir.toRealPath().startsWith(root.toRealPath())) throw new IOException("没有此世界/维度的GPS缓存");
+                ||!dir.toRealPath().startsWith(root.toRealPath()))return null;
         return dir;
     }
-    public static List<String> profiles(Path game,String dimension) throws IOException {
-        Path root=root(game); if(!Files.isDirectory(root,LinkOption.NOFOLLOW_LINKS)) return List.of();
-        List<String> result=new ArrayList<>();int count=0;
-        try(DirectoryStream<Path> dirs=Files.newDirectoryStream(root)) {
-            for(Path entry:dirs) {
-                if(++count>512) throw new IOException("地图分组超过512，请先整理缓存目录");
-                String key=entry.getFileName().toString();
-                if(!validKey(key))continue;
-                try { directory(game,key,dimension);result.add(key); } catch(IOException missing) { /* Not a cache for this dimension. */ }
-            }
-        }
-        result.sort(String::compareTo);return List.copyOf(result);
+    public static boolean hasMap(Path game,String key,String dimension) throws IOException {
+        return findDirectory(game,key,dimension)!=null;
     }
     public static ReplayMapPatch load(Path game,String key,String dimension,double cx,double cz,double span) throws IOException {
         return load(game,key,dimension,cx,cz,span,new ReplayMapCache());
@@ -55,7 +45,8 @@ public final class ReplayMapArchive {
     public static ReplayMapPatch load(Path game,String key,String dimension,double cx,double cz,double span,ReplayMapCache decoded,int pixels,boolean localHeights) throws IOException {
         if(!Double.isFinite(cx)||!Double.isFinite(cz)||!Double.isFinite(span)||Math.abs(cx)>30_000_000||Math.abs(cz)>30_000_000
                 ||span<256||span>32768||(pixels!=512&&pixels!=1024&&pixels!=2048))throw new IOException("地图视野无效");
-        Path dir=directory(game,key,dimension);
+        Path dir=findDirectory(game,key,dimension);
+        if(dir==null)throw new IOException("没有此世界/维度的GPS缓存");
         int side=pixels+1;
         double step=span/pixels,left=Math.floor((cx-span*.5)/step)*step,top=Math.floor((cz-span*.5)/step)*step;
         // Coverage is independent of the 64 decoded-tile LRU. Include fine tiles even when
@@ -104,8 +95,16 @@ public final class ReplayMapArchive {
                         int sourceIndex=sample&65535,source=tile.quality()[sourceIndex];
                         boolean partial=(sample&65536)!=0||wx<tx||wz<tz||wx+step>tx+width||wz+step>tz+width;
                         colors[index]=tile.colors()[sourceIndex]|0xff000000;levels[index]=(byte)level;
-                        sources[index]=(byte)(source|(partial?64:0));
-                        heights[index]=tile.heights()==null?Short.MIN_VALUE:tile.heights()[sourceIndex];
+                        // Colour can have more detail than elevation. Only replace a
+                        // complete coarser height when the finer sample covers this pixel.
+                        // A lone fine point in a big pixel never creates a new relief cell.
+                        short height=tile.heights()==null?Short.MIN_VALUE:tile.heights()[sourceIndex];
+                        int predictedHeight=sources[index]&16;
+                        if(!partial&&height!=Short.MIN_VALUE) {
+                            heights[index]=height;
+                            predictedHeight=source==GpsTileData.SEED?16:0;
+                        }
+                        sources[index]=(byte)(source|predictedHeight);
                     }
                 }
             } catch(InterruptedIOException cancelled){throw cancelled;}
@@ -117,23 +116,23 @@ public final class ReplayMapArchive {
             if((colors[i]>>>24)==0)continue;
             known++;minResolution=Math.min(minResolution,1<<levels[i]);maxResolution=Math.max(maxResolution,1<<levels[i]);
             int source=sources[i]&15;
-            if(source==GpsTileData.SEED)predicted++;else if(source==GpsTileData.LEGACY)legacy++;
-            if(heights[i]==Short.MIN_VALUE||(sources[i]&64)!=0)relief=false;
+            if(source==GpsTileData.SEED||(sources[i]&16)!=0)predicted++;
+            if(source==GpsTileData.LEGACY)legacy++;
+            if(heights[i]==Short.MIN_VALUE)relief=false;
         }
         // A full height mesh must not bridge a surveyed mountain to the unknown sentinel plane.
-        // Partial coverage is intentionally a flat map, with unknown samples shown as a survey grid.
+        // The broad overview remains a reference plane; the local mesh uses valid heights.
         relief=relief&&known==colors.length;
-        if(localHeights) {
-            for(int i=0;i<heights.length;i++)if((sources[i]&64)!=0)heights[i]=Short.MIN_VALUE;
-        } else if(!relief)Arrays.fill(heights,(short)64);
+        if(!localHeights&&!relief)Arrays.fill(heights,(short)64);
         String note=known==0?"此区域没有已绘制的GPS地图":relief?"GPS缓存地形（非战时快照）":"GPS平面底图（高度不全，参考面Y=64；非战时快照）";
         if(localHeights&&known>0)note="GPS近景细节（缺高程处保留底图；非战时快照）";
-        note+=" · 覆盖"+String.format(java.util.Locale.ROOT,"%.1f",known*100.0/colors.length)+"% · 灰网格为未绘制";
+        note+=" · 覆盖"+String.format(java.util.Locale.ROOT,"%.1f",known*100.0/colors.length)+"% · 雾色为未测绘区域";
         if(known>0)note+=" · 显示"+String.format(java.util.Locale.ROOT,"%.1f",step)+"格/像素，原图"+minResolution+(maxResolution==minResolution?"":"–"+maxResolution)+"格/点";
         if(predicted>0)note+=" · 含预测地形（不含玩家建筑）";
         if(legacy>0)note+=" · 含历史地图，来源未核实";
         if(broken>0)note+=" · "+broken+"张缓存损坏已跳过";
-        return new ReplayMapPatch(left,top,step,side,colors,heights,relief,known,note);
+        ReplayMapMatte matte=localHeights?null:ReplayMapMatte.build(colors,side,known);
+        return new ReplayMapPatch(left,top,step,side,colors,heights,relief,known,note,matte);
     }
     /** Nearest known sample of the best observed quality; no color blending with unknown cells.
      * Bit 16 means partial source coverage, which must not be turned into a complete height mesh. */

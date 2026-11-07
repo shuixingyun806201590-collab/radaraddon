@@ -66,7 +66,7 @@ public final class ReplayRecordWriter {
     }
 
     private static long headerBytes(ReplayRecordHeader header) {
-        long bytes = 512 + 192L * header.munitions().size();
+        long bytes = 512 + 192L * header.munitions().size() + (long)header.events().size()*com.yourname.radaraddon.observer.ReplayCombatEvent.COST;
         for (ReplayRecordBody body : header.bodies()) bytes += ReplayRecordLimits.BODY_COST + body.visualCost();
         return bytes;
     }

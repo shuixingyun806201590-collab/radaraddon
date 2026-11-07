@@ -83,6 +83,7 @@ stub(P + 'munitions/AirDefenseHit', '''public class AirDefenseHit { public stati
 stub(P + 'munitions/TaovHitCredit', 'public class TaovHitCredit { public static void note(net.minecraft.server.level.ServerLevel l, long id, net.minecraft.world.entity.Entity s, double a) {} }')
 stub(P + 'munitions/AiGasBlind', 'public class AiGasBlind { public static void mark(long id, long t) {} }')
 stub(P + 'destruction/TerminalDiag', 'public class TerminalDiag { public static void note(String k, String s) {} }')
+stub(P + 'observer/ReplayCombatHooks','public class ReplayCombatHooks { public static int contacts;public static long target;public static void contact(Object level,Object source,long id,Object point){contacts++;target=id;} }')
 stub(P + 'strike/StrikeZoneOps', 'public class StrikeZoneOps { public static void noteWeapon(net.minecraft.server.level.ServerLevel l, net.minecraft.world.phys.Vec3 at, net.minecraft.world.entity.Entity s, float p) {} }')
 stub(P + 'deadlystrike/DsLearnHits', 'public class DsLearnHits { public static void ship(net.minecraft.server.level.ServerLevel l, java.util.UUID u, long id, double a, boolean b) {} }')
 stub(P + 'radar/OwnAirframe', 'public class OwnAirframe { public static long[] members(net.minecraft.server.level.ServerLevel l, long id) { return new long[]{id}; } }')
@@ -135,7 +136,9 @@ public class CbuProbe {
   ck(new GroundArmorProbe().test(7) && !new GroundArmorProbe().test(8) && !new GroundArmorProbe().test(0), "probe = has a GV pilot");
 
   reset();
+  int receipts=com.yourname.radaraddon.observer.ReplayCombatHooks.contacts;
   double on = hit(7, 3, 66, 1.8);
+  ck(com.yourname.radaraddon.observer.ReplayCombatHooks.contacts==receipts+1&&com.yourname.radaraddon.observer.ReplayCombatHooks.target==7,"positive awarded debit records actual struck vehicle");
   ck(Math.abs(on - AiCombatMass.BOMBLET_DIRECT_FRACTION) < 1e-9 && Math.abs(AiCombatMass.BOMBLET_DIRECT_FRACTION - 0.525) < 1e-12,
      "bomblet on the tank hull: penetrating hit, 52.5 % of the bar (" + on + ")");
   reset();
@@ -145,7 +148,9 @@ public class CbuProbe {
   reset();
   ck(Math.abs(hit(7, 17, 64.5, 1.8) - 0.08) < 1e-9, "10 m off: a near miss, the old 8 %");
   reset();
+  receipts=com.yourname.radaraddon.observer.ReplayCombatHooks.contacts;
   ck(Math.abs(hit(7, 60, 64.5, 1.8)) < 1e-12, "50 m off: no hit at all");
+  ck(com.yourname.radaraddon.observer.ReplayCombatHooks.contacts==receipts,"zero damage cannot emit a hit receipt");
   reset();
   ck(Math.abs(hit(8, 503, 66, 1.8) - 0.08) < 1e-9, "the same bomblet on a TAOV AI ship that is not a ground vehicle: unchanged 8 %");
 

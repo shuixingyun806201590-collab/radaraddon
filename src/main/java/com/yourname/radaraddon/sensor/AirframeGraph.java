@@ -17,15 +17,28 @@ public final class AirframeGraph {
     public static final int MAX_MEMBERS = 64;
 
     private final Map<Long, Set<Long>> adj = new HashMap<>();
+    private final Set<Long> companions = new LinkedHashSet<>();
 
     public void link(long a, long b) {
         if (a <= 0L || b <= 0L || a == b) return;
         adj.computeIfAbsent(a, k -> new LinkedHashSet<>()).add(b);
         adj.computeIfAbsent(b, k -> new LinkedHashSet<>()).add(a);
+        companions.add(b);
     }
 
     public boolean isEmpty() {
         return adj.isEmpty();
+    }
+
+    /** Edges are supplied as controller hull → companion hull. In a normal tree
+     * the unique root is the actual parent even if an older flap has a smaller VS ID. */
+    public long representative(long shipId) {
+        long fallback=shipId,root=0;
+        for(long member:members(shipId)){
+            fallback=Math.min(fallback,member);
+            if(!companions.contains(member)&&(root==0||member<root))root=member;
+        }
+        return root==0?fallback:root;
     }
 
     /** own 所在机体的全部 id（首位是 own）；own≤0 返回空。连接方向不论，雷达装在附属船上也能找回主船。 */

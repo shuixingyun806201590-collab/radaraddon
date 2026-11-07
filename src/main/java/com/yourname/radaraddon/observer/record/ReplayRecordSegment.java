@@ -30,6 +30,8 @@ public final class ReplayRecordSegment {
     public static final byte[] ROLL = new byte[0];
 
     final String dimension;
+    private final String mapKey;
+    final com.yourname.radaraddon.observer.ReplayCombatTape combat=new com.yourname.radaraddon.observer.ReplayCombatTape();
     final int index;
     final long startTick, startedAtEpochMs;
     private final LinkedHashMap<Long, ReplayRecordBody> bodies = new LinkedHashMap<>();
@@ -45,12 +47,16 @@ public final class ReplayRecordSegment {
     private int visualBlocks;
 
     public ReplayRecordSegment(String dimension, int index, long startTick, long startedAtEpochMs) {
+        this(dimension, index, startTick, startedAtEpochMs, "");
+    }
+
+    public ReplayRecordSegment(String dimension, int index, long startTick, long startedAtEpochMs, String mapKey) {
+        this.mapKey = mapKey;
         this.dimension = dimension;
         this.index = index;
         this.startTick = startTick;
         this.startedAtEpochMs = startedAtEpochMs;
-        // header strings the reader charges for: dimension, stop reason (worst case reserved), scope note, empty map key
-        budget = text(dimension) + 48 + 2L * 1024 + text(ReplayRecordLimits.SCOPE_NOTE) + 48;
+        budget = text(dimension) + 48 + 2L * 1024 + text(ReplayRecordLimits.SCOPE_NOTE) + text(mapKey);
     }
 
     public int frames() {
@@ -74,7 +80,7 @@ public final class ReplayRecordSegment {
     }
 
     public long durationMs() {
-        return Math.max(0, lastMillis);
+        return Math.max(combat.end(), lastMillis);
     }
 
     public boolean knows(long shipId) {
@@ -90,7 +96,7 @@ public final class ReplayRecordSegment {
         long millis = (tick - startTick) * 50L;
         boolean first = frames == 0;
         if (millis <= lastMillis || millis < 0) return null;   // same or earlier tick: nothing to add
-        if (!first && (millis > ReplayRecordLimits.SEGMENT_MAX_MS || frames >= ReplayRecordLimits.SEGMENT_MAX_FRAMES)) return ROLL;
+        if (!first && (millis > ReplayRecordLimits.SEGMENT_MAX_MS || frames >= ReplayRecordLimits.SEGMENT_MAX_FRAMES || combat.full())) return ROLL;
         long cost = ReplayRecordLimits.FRAME_COST;
         // --- plan bodies ---
         List<ReplayRecordHull> posed = new ArrayList<>();
@@ -224,8 +230,8 @@ public final class ReplayRecordSegment {
         String reason = stopReason == null ? "" : stopReason;
         if (reason.length() > 300) reason = reason.substring(0, 300);
         List<UUID> ids = new ArrayList<>(rows.keySet());
-        return new ReplayRecordHeader(dimension, index, startedAtEpochMs, reason, List.copyOf(kinds.keySet()), ids, List.copyOf(rowKinds),
-                List.copyOf(bodies.values()), frames, durationMs());
+        return new ReplayRecordHeader(dimension, mapKey, index, startedAtEpochMs, reason, List.copyOf(kinds.keySet()), ids, List.copyOf(rowKinds),
+                List.copyOf(bodies.values()), frames, durationMs(),combat.events());
     }
 
     /** {position, axisX, axisY, axisZ} of the body's frozen anchor, or null when the basis is degenerate or out of the file's range. */
