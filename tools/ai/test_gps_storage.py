@@ -40,6 +40,15 @@ public class GpsStorageProbe{
   var seed=data(3,-1,2,0xff669944,230);GpsTileCodec.write(coarse,seed);var round=GpsTileCodec.read(coarse,3,-1,0);
   ok(round.heights()[0]==230&&round.quality()[0]==2,"v8 coarse height and provenance survive");
   ok(round.quality()[255]==1,"partial snapshot does not erase old known map");
+  Path stale=root.resolve("stale.bin");
+  for(int lod:new int[]{0,7}){
+   Files.deleteIfExists(stale);GpsTileData dark=data(lod,0,2,0xff000000,74);
+   dark.colors()[1]=0xff000000;dark.quality()[1]=4;dark.heights()[1]=75;
+   dark.colors()[2]=0xff010101;dark.quality()[2]=2;dark.heights()[2]=76;
+   GpsTileCodec.write(stale,dark);var cleaned=GpsTileCodec.read(stale,lod,0,0);
+   ok(cleaned.quality()[0]==0&&cleaned.heights()[0]==GpsTileData.UNKNOWN_HEIGHT,"legacy black seed at LOD "+lod+" no longer obscures usable terrain");
+   ok(cleaned.colors()[1]==0xff000000&&cleaned.quality()[1]==4&&cleaned.colors()[2]==0xff010101&&cleaned.quality()[2]==2,"observed black and real dark biome survive cache migration");
+  }
   GpsTileCodec.write(file,data(0,-1,2,0xff002200,50));ok(GpsTileCodec.read(file,0,-1,0).quality()[0]==4,"seed cannot overwrite observed cache");
   GpsTileCodec.write(file,data(0,-1,4,0xffaa1122,110));ok(GpsTileCodec.read(file,0,-1,0).heights()[0]==110,"new observed correction wins");
   ok(GpsTileCodec.read(root.resolve("missing"),0,0,0)==null,"missing separate from error");

@@ -1,8 +1,6 @@
 package com.yourname.radaraddon.client.observer;
 
 import com.yourname.radaraddon.client.observer.replay.ReplayDownload;
-import com.yourname.radaraddon.client.observer.replay.ReplayClip;
-import com.yourname.radaraddon.client.worldmap.WorldMapSurveyFocus;
 import com.yourname.radaraddon.client.worldmap.GpsClientWorldKey;
 import com.yourname.radaraddon.client.worldmap.WorldMapEngine;
 import com.yourname.radaraddon.observer.net.ObserverArchiveChunkPacket;
@@ -108,7 +106,7 @@ public final class ServerReplayClient {
                     // Choose occupied areas on the IO worker. Only the bounded route and
                     // source strings cross back to the client, never the decoded clip.
                     if(clip.mapKey().isEmpty()||!clip.mapKey().equals(d.mapKey()))return;
-                    route.set(surveyRoute(clip));
+                    route.set(ReplaySurveyPlan.from(clip).areas());
                 }).whenComplete((path, failure) -> mc.execute(() -> {
                     if (mc.getConnection() != connection) return;
                     boolean surveying=failure==null&&WorldMapEngine.INSTANCE.surveyRecording(mc,d.mapKey(),d.dimension(),route.get());
@@ -119,36 +117,6 @@ public final class ServerReplayClient {
             }
         }
         version++;
-    }
-
-    /** Sample across the whole timeline, prioritising area crossings over parked hulls. */
-    private static List<Long> surveyRoute(ReplayClip clip) {
-        var moving=new java.util.LinkedHashSet<Long>();
-        var shots=new java.util.LinkedHashSet<Long>();
-        var visited=new java.util.LinkedHashSet<Long>();
-        var previous=new java.util.HashMap<Long,Long>();
-        var frames=clip.frames();
-        int slices=Math.min(128,frames.size());
-        for(int i=0;i<slices&&moving.size()<128;i++){
-            var frame=frames.get(i*(frames.size()-1)/Math.max(1,slices-1));
-            for(var pose:frame.poses()){
-                var p=pose.position();
-                if(!WorldMapSurveyFocus.valid(p.x(),p.z()))continue;
-                long area=WorldMapSurveyFocus.area(p.x(),p.z());
-                Long prior=previous.put(pose.id(),area);
-                if(prior!=null&&prior!=area){moving.add(prior);if(moving.size()<128)moving.add(area);}
-                if(visited.size()<128)visited.add(area);
-                if(moving.size()>=128)break;
-            }
-            for(var shot:frame.projectiles()){
-                if(shots.size()>=128)break;
-                var p=shot.position();
-                if(WorldMapSurveyFocus.valid(p.x(),p.z()))shots.add(WorldMapSurveyFocus.area(p.x(),p.z()));
-            }
-        }
-        for(long area:shots){if(moving.size()>=128)break;moving.add(area);}
-        for(long area:visited){if(moving.size()>=128)break;moving.add(area);}
-        return List.copyOf(moving);
     }
 
     private static String message(Throwable t) {

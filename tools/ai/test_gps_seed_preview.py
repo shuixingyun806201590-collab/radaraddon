@@ -90,8 +90,16 @@ public class GpsSeedProbe{
   var queuedAt=saved.getClass().getDeclaredField("queuedAt");queuedAt.setAccessible(true);queuedAt.setLong(saved,System.nanoTime()-2_000_000_000L);
   ok(WorldMapPreview.request(mc,cl,4,6,16)&&SimpleChannel.toServer.size()==sends,"evicted live seed tile replays full cache without network");
   count=0;while(WorldMapPreview.poll()!=null)count++;ok(count==64,"cached seed restores every sample");
+  ok(WorldMapPreview.request(mc,cl,128,0,16),"queue a separate mixed-void real reply");var mixed=sent();
+  var palette=new int[64];Arrays.fill(palette,0xff338855);palette[0]=palette[63]=0;
+  WorldMapPreview.accept(new GpsMapResponsePacket(mixed.session(),"minecraft:overworld",mixed.x(),mixed.z(),mixed.step(),GpsMapRules.OK,palette,new short[64]));
+  var empty=(Map<?,?>)field(WorldMapPreview.class,"EMPTY_COLUMNS");
+  ok(empty.get(new GpsMapTileKey(128,0,16)).equals(1L|Long.MIN_VALUE),"real OK bridge keeps exactly the two empty cells, including the high bit");
+  ((Map<?,?>)field(WorldMapPreview.class,"COMPLETE")).clear();
+  ok(empty.size()==1,"void knowledge survives payload eviction for the same connection");
   mc.connection=new net.minecraft.client.multiplayer.ClientPacketListener();
   ok(WorldMapPreview.poll()==null&&((Map<?,?>)field(WorldMapPreview.class,"COMPLETE")).isEmpty(),"same level with new connection clears seed cache");
+  ok(empty.isEmpty(),"previous connection void metadata cannot leak into a different world");
   WorldMapPreview.onLogout();WorldMapPreview.request(mc,cl,0,0,16);var fresh=sent();WorldMapPreview.accept(response(q,"minecraft:overworld",(byte)0));ok(WorldMapPreview.poll()==null,"late old world response rejected after reconnect");
   WorldMapPreview.accept(response(fresh,"minecraft:overworld",GpsMapRules.BUSY));ok(!WorldMapPreview.request(mc,cl,0,0,16)&&WorldMapPreview.status().contains("忙")&&!WorldMapPreview.unavailable(),"busy request remains retryable with backoff");
   set(WorldMapPreview.class,"cooldownUntil",0L);ok(WorldMapPreview.request(mc,cl,0,0,16),"busy can retry same key");
