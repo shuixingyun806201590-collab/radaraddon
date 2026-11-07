@@ -39,3 +39,12 @@
 - Next: resolve and lock the runtime graph, add an isolated registered NeoForge smoke-test mod and dedicated-server load check, then validate UUID/coordinate round trips before gameplay slices. Four months remains a target, not a completion guarantee.
 
 - Reproducible compile.ps1 runner verification: BUILD SUCCESSFUL in 56s, two tasks UP-TO-DATE; this validates the runner, not a second fresh compilation. See evidence/runner-check-pass.txt.
+
+## 2026-11-07 — 文档纠偏与执行环境复核
+
+- 执行 owner：迁移任务 Codex；本次文件范围仅 ACCEPTANCE.md、NEXT.md、DAILY.md。基线 port/1.21.1-sable@32b72fa64ab4101d4e2dc38c7f36a8b5e6b73677，写入前核对未变化；既有工程任务仍 completed，无新并行执行。
+- 已完成：读回历史真实 NeoForge compileJava 日志，确认 2026-10-27 BUILD SUCCESSFUL in 9m32s；修正验收表“Java缺失”的旧描述。M1 完整运行依赖锁定仍 BLOCKED，所有原验收场景保留。
+- 环境检查：MILUKUT attach 返回 unavailable/offline；当前云工作区 java -version PASS，OpenJDK 21.0.13。没有仓库 checkout；git ls-remote 返回无法读取 GitHub Username，未建立私有仓库命令行访问。没有修改凭据、安全设置或重试绕过限制。
+- 本次通过 GitHub connector 更新独立迁移分支文档；无游戏代码变更，不构建或部署游戏 jar。文档内容检查覆盖验收场景保留、状态区分和本次修改的相对链接；不冒充全仓库 workspace.py 检查。
+- NOT_RUN：Gradle/依赖解析、客户端、专用服、真实物理、UUID/坐标往返、性能和存档测试。历史编译 PASS 不是今日复测。
+- 下一步：恢复原执行器，或建立可用的云源码与依赖通道；锁定完整运行依赖，再注册隔离 smoke-test mod、运行专用服与 UUID/坐标往返。没有合并主线、强推、部署或打开真实存档。
