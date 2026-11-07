@@ -1,11 +1,11 @@
 # 验收清单
 
-状态只允许 PASS / FAIL / BLOCKED / NOT_RUN，附提交、命令、环境和日志。下列功能当前均未迁移，除首日审计外不可勾选完成。
+状态只允许 PASS / FAIL / BLOCKED / NOT_RUN，附提交、命令、环境和日志。生产功能当前均未迁移；历史 API 编译证据与完整运行验收分开记录，不可把局部通过当作整个 M1 完成。
 
 |阶段|必验场景|当前|
 |---|---|---|
 |P0|分支refs、源码规模、耦合候选可重算|PASS（见evidence）|
-|M1|Java21/锁定依赖解析，真实Sable API编译，无VS/stub依赖|BLOCKED（Java缺失；依赖未锁）|
+|M1|Java21/锁定依赖解析，真实Sable API编译，无VS/stub依赖|BLOCKED（2026-10-27 真实 API 编译 PASS，见 [日志](evidence/neoforge-api-compile-pass.txt)；完整运行依赖及 SHA 锁定仍未完成，2026-11-07 未重跑）|
 |M1|客户端菜单/新测试世界；专用服启动/加入/退出/重启|NOT_RUN|
 |M1|真实Sable子世界查询、UUID、逻辑/渲染pose；无Sable时明确依赖失败|NOT_RUN|
 |M2|静止/旋转/移动/乘客/跨维度/卸载重载坐标往返及距离|NOT_RUN|
