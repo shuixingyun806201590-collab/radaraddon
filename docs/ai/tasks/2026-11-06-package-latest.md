@@ -151,3 +151,14 @@
 - 产物build/release-candidates/0.1.6.1-9989d19ae/early-warning-0.1.6.1.jar，86,296,658 bytes，SHA256 DFC936FAB194BC3F720B04AA6D7315DAD5DDE02C344EDB1117A2BBBDB0423E64；manifest/SHA256SUMS/deployment.json同目录。
 - 旧2E3E2ED5D521C6966254F1DCDD247B1D28007FDEB336130E459EA4B68F2F875F核验备份海猴radaraddon-backups/20261107-113626/early-warning-0.1.6.1.jar及atomic-old.jar；暂存与旧包无并发变化检查后2026-11-07T11:36:27.5580582+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。当时未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
 - 主376/observer4/light_lance3等不变；所有端同包重启。回退完全退出后恢复上述2E3E2ED5备份。
+
+
+## 11-07 拉新升级0.1.6.2（13:05）
+
+- 用户指定最新代码、0.1.6.2并直接覆盖。clean树快进origin/integrate-20261014@79cb69219，新建release/0.1.6.2-20261107，只另改build.gradle版本一行，源码d8177a84c88e24041b1ea4b12dcc7112b29a35fb；无冲突、不动其他会话。含战斗回放锁定/命中/击毁证据、高速F8观战恢复与订阅预算、GPS世界UUID/录像来源、ALT-1机载雷达高度增益。
+- reobfJar --offline含sealCores完整通过2m36s、32蓝图、109警告，无编译错误；D:/5-package-20261107-v0162-build.log。version0.1.6.2/commitd8177a84c88e/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致及新增战斗事件/GPS/雷达类入包检查通过。
+- 14组专项全PASS：test_radar_alt_gain、test_replay_combat、test_replay_combat_hooks、test_replay_battle_overlay、test_replay_airframe、test_gps_world_hello、test_observer_network、test_observer_stream_recovery、test_observer_map_layer、test_replay_screen_input、test_replay_record、test_replay_record_glue、test_cbu_anti_armor、test_munition_farflight_runtime。证据D:/5-package-20261107-v0162-tests.json及对应日志；包括真实生产IO/编解码/服务端生命周期的API替身与变异，不等同实服/GL/FPS验证。
+- 旧寻路/HUD/光矛资源FAIL、步兵旧变异夹具FAIL、坦克/ground超时等未重审，继续保留。游戏雷达发现距离、战斗事件真实性、F8高速掉线/区块吞吐、光影和帧时运行待验；专服未同步。旧录像缺战斗事件不能补造历史。
+- 产物build/release-candidates/0.1.6.2-d8177a84c/early-warning-0.1.6.2.jar，86,370,586 bytes，SHA256 112D1123E9974A875ECAAB906CD18B73F5756FAB16A12332B91BC67308E40706；manifest/SHA256SUMS/deployment.json同目录。
+- 旧0.1.6.1/DFC936FAB194BC3F720B04AA6D7315DAD5DDE02C344EDB1117A2BBBDB0423E64核验备份海猴radaraddon-backups/20261107-130534/early-warning-0.1.6.1.jar及atomic-old.jar；暂存/旧包无并发变化检查后2026-11-07T13:05:34.9764701+08:00 File.Replace旧精确路径再重命名0.1.6.2，安装hash一致、mods仅新版本一份。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- observer升级v6、gps_map升级v3，主376/light_lance3等见manifest；各端必须同包重启。回退全退后移出新包、恢复上述DFC936FA的0.1.6.1备份，避免双版本。
