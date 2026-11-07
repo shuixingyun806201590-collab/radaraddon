@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * All disk work of server recordings (OBS-07) on one daemon thread (ReplayRecordThreads.NAME). The server thread only submits
  * ReplayRecordTasks (immutable frame bytes and header snapshots) and polls ReplayRecordEvents; it never waits, except drain(...) while
- * the server stops. pending counts frame bytes not yet written: past MAX_PENDING_IO_BYTES the recorder skips sampling (backlogged()).
+ * the server stops. pending counts frame bytes and visual headers not yet written: past MAX_PENDING_IO_BYTES sampling skips.
  * A failed append marks that segment broken; closing it then discards it (a frame count that does not match its bytes would make the
  * whole file unreadable). Pure Java.
  */
@@ -61,7 +61,14 @@ public final class ReplayRecordWriter {
     }
 
     public void closeSegment(Path root, String id, String file, ReplayRecordHeader header, long startMs) {
+        pending.addAndGet(headerBytes(header));
         submit(new ReplayRecordTask(this, ReplayRecordTask.Op.CLOSE_SEGMENT, root, id, file, null, header, null, startMs, 0, null));
+    }
+
+    private static long headerBytes(ReplayRecordHeader header) {
+        long bytes = 512 + 192L * header.munitions().size();
+        for (ReplayRecordBody body : header.bodies()) bytes += ReplayRecordLimits.BODY_COST + body.visualCost();
+        return bytes;
     }
 
     public void finish(Path root, String id, String reason, long durationMs) {
@@ -162,6 +169,8 @@ public final class ReplayRecordWriter {
         } catch (IOException | RuntimeException e) {
             String why = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             events.add(new ReplayRecordEvent(ReplayRecordEvent.Kind.FAILED, t.id, 0, t.op + ": " + why, List.of(), null, t.ticket));
+        } finally {
+            if (t.op == ReplayRecordTask.Op.CLOSE_SEGMENT) pending.addAndGet(-headerBytes(t.header));
         }
     }
 

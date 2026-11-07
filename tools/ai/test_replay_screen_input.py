@@ -32,7 +32,14 @@ PREFIX = r'''
 package com.yourname.radaraddon.client.observer;
 import java.util.*;
 import com.yourname.radaraddon.observer.*;
+import com.yourname.radaraddon.client.observer.replay.ReplayFocus;
+import com.yourname.radaraddon.client.observer.replay.ReplaySkyStyle;
 public class ReplayScreenInputProbe extends ScreenBoundary {
+    final ReplayFocus interest=new ReplayFocus();
+    final Map<Long,BodyBoundary> bodies=Map.of(1L,new BodyBoundary(1),2L,new BodyBoundary(2));
+    ButtonBoundary focusButton=new ButtonBoundary();
+    ButtonBoundary skyButton=new ButtonBoundary();
+    ReplaySkyStyle skyStyle=ReplaySkyStyle.DAY;
     final ReplayFreeCamera freeCamera=new ReplayFreeCamera();
     final Set<Integer> heldKeys=new HashSet<>();
     final ReplayChase chase=new ReplayChase();
@@ -50,7 +57,7 @@ public class ReplayScreenInputProbe extends ScreenBoundary {
     void togglePlay(){toggles++;}
     void seek(double t){time=t;seeks++;}
     void cycleMeasure(){measureCycles++;}
-    int slots(){return 9;}
+    int height=720,width=1280;
     static boolean hasAltDown(){return GLFW.alt;}
 '''
 SUFFIX = r'''
@@ -123,6 +130,46 @@ SUFFIX = r'''
         s.keyPressed(GLFW.GLFW_KEY_ESCAPE,0,0);check(!s.superClosed,"holding Esc after leaving fullscreen does not close the replay");
         s.release(GLFW.GLFW_KEY_ESCAPE);s.press(GLFW.GLFW_KEY_ESCAPE);check(s.superClosed,"a new Esc press closes the replay as before");
         s=fresh();s.press(GLFW.GLFW_KEY_Z);s.release(GLFW.GLFW_KEY_Z);s.press(GLFW.GLFW_KEY_Z);check(!s.fullscreen&&s.rebuilds==2,"a second Z press leaves fullscreen");
+        s=fresh();check(s.interest.focused(),"default view suppresses unrelated vehicles");
+        check(s.interest.visible(1,1)&&!s.interest.visible(2,1),"only selected visible initially");
+        s.press(GLFW.GLFW_KEY_P);s.keyPressed(GLFW.GLFW_KEY_P,0,0);
+        check(s.interest.pinned(1),"P pins once despite key repeat");
+        s.select(1);check(s.selected==2&&s.interest.visible(1,2)&&s.interest.visible(2,2),"pinned first + selected second form a duel");
+        check(!s.interest.visible(3,2),"parked third vehicle cannot take a label");
+        check(s.interest.order(List.of(3L,1L,2L),2).equals(List.of(2L,1L)),"stable selected/pinned priority independent of frame order");
+        s.press(GLFW.GLFW_KEY_L);s.keyPressed(GLFW.GLFW_KEY_L,0,0);
+        check(!s.interest.focused()&&s.interest.visible(3,2),"L restores all without repeat toggling");
+        check(s.interest.order(List.of(3L,1L,2L),2).equals(List.of(2L,1L,3L)),"all view still prioritizes selected and pinned");
+        s.release(GLFW.GLFW_KEY_L);s.press(GLFW.GLFW_KEY_L);
+        s.pinBody(1);check(!s.interest.pinned(1)&&!s.interest.visible(1,2),"unpin removes former duel partner");
+        s.pinBody(999);check(!s.interest.pinned(999),"unknown body cannot be pinned");
+        s.pinBody(1);check(s.interest.order(List.of(3L,2L),2).equals(List.of(2L)),"missing recorded pose is not fabricated by pinning");
+        check(Double.isNaN(s.tacticalRadius),"select/pin/mode invalidates initial framing");
+        s=fresh();s.interest.toggleMode();s.measure=2;s.toggleFocus();
+        check(s.measure==0,"focus clears measurement to an invisible object");
+        s.pinBody(2);s.measure=2;s.pinBody(2);
+        check(s.measure==0,"unpin clears stale measurement line");
+        s=fresh();s.press(GLFW.GLFW_KEY_K);s.keyPressed(GLFW.GLFW_KEY_K,0,0);
+        check(s.skyStyle==ReplaySkyStyle.DUSK,"K changes presentation sky once per press");
+        check(s.renderNotice.contains("非战时天气"),"sky change does not claim recorded weather");
+        s.release(GLFW.GLFW_KEY_K);s.press(GLFW.GLFW_KEY_K);
+        check(s.skyStyle==ReplaySkyStyle.NIGHT,"second press chooses night");
+        s.press(GLFW.GLFW_KEY_Z);s.release(GLFW.GLFW_KEY_K);s.press(GLFW.GLFW_KEY_K);
+        check(s.fullscreen&&s.skyStyle==ReplaySkyStyle.OFF,"K works while fullscreen");
+        s.release(GLFW.GLFW_KEY_K);s.press(GLFW.GLFW_KEY_K);
+        check(s.skyStyle==ReplaySkyStyle.DAY,"four styles cycle back to day");
+        for(int w=320;w<=1920;w+=16){
+            s.width=w;int button=s.toolbarWidth();
+            check(button>=30,"toolbar targets retain usable width at "+w);
+            check(10+6*(button+4)+button<=w-2,"seventh sky button fits logical width "+w);
+        }
+        for(int h=240;h<=1200;h+=6){
+            s.height=h;
+            check(s.focusY()>=57+s.slots()*18+4,"focus button is below list hit area at GUI height "+h);
+            check(s.freeY()>=s.focusY()+18+4,"free button does not cover focus at "+h);
+            check(s.infoY()>=s.freeY()+18+4,"help does not cover buttons at "+h);
+            check(s.freeY()+18<=s.height-79,"buttons do not cover paging at "+h);
+        }
         System.out.println("PASS "+checks+" production Screen input seam checks; widgets/GLFW boundaries stubbed; game/GL NOT_RUN");
     }
 }
@@ -132,7 +179,7 @@ class WindowBoundary { long getWindow(){return 1;} }
 class ButtonBoundary { void setMessage(Component value){} }
 class Component { static Component literal(String text){return new Component();} }
 class ClipBoundary { int floorFrame(long t){return 0;}List<BodyBoundary> bodies(){return List.of(new BodyBoundary(1),new BodyBoundary(2));} }
-record BodyBoundary(long id){}
+record BodyBoundary(long id){String name(){return "vehicle"+id;}}
 class ReplayChase {
     static final int NONE=0,FOLLOWING=1;
     static int latestCalls;
@@ -147,7 +194,7 @@ class ReplayChase {
 class GLFW {
     static boolean focus=true,alt;static final Set<Integer> down=new HashSet<>();
     static final int GLFW_PRESS=1,GLFW_FALSE=0,GLFW_FOCUSED=0x20001;
-    static final int GLFW_KEY_W=87,GLFW_KEY_S=83,GLFW_KEY_A=65,GLFW_KEY_D=68,GLFW_KEY_F=70,GLFW_KEY_H=72,GLFW_KEY_V=86,GLFW_KEY_M=77;
+    static final int GLFW_KEY_W=87,GLFW_KEY_S=83,GLFW_KEY_A=65,GLFW_KEY_D=68,GLFW_KEY_F=70,GLFW_KEY_H=72,GLFW_KEY_V=86,GLFW_KEY_M=77,GLFW_KEY_L=76,GLFW_KEY_P=80,GLFW_KEY_K=75;
     static final int GLFW_KEY_0=48,GLFW_KEY_1=49,GLFW_KEY_3=51,GLFW_KEY_9=57;
     static final int GLFW_KEY_LEFT_SHIFT=340,GLFW_KEY_RIGHT_SHIFT=344,GLFW_KEY_LEFT_CONTROL=341,GLFW_KEY_RIGHT_CONTROL=345;
     static final int GLFW_KEY_ESCAPE=256,GLFW_KEY_Z=90;
@@ -162,8 +209,9 @@ def main():
     javac, java = java_tools()
     source = (JAVA / "client/observer/ReplayScreen.java").read_text(encoding="utf-8")
     names = ["choosePreset", "startChase", "endChase", "enterFree", "leaveFree", "toggleFree", "clearInput", "toggleFullscreen", "select", "cycleTarget",
-             "held", "moveKey", "heightKey", "moveCamera", "keyPressed", "keyReleased"]
-    production = [JAVA / "client/observer/ReplayFreeCamera.java",
+             "held", "moveKey", "heightKey", "moveCamera", "keyPressed", "keyReleased", "focusLabel", "toggleFocus", "pinBody", "clearHiddenMeasure", "focusY", "freeY", "infoY", "slots", "sceneBottom", "cycleSky", "toolbarWidth"]
+    production = [JAVA / "client/observer/ReplayFreeCamera.java",JAVA / "client/observer/replay/ReplayFocus.java",
+                  JAVA / "client/observer/replay/ReplaySkyStyle.java",
                   *[JAVA / f"observer/{name}.java" for name in ["ObserverPose", "ObserverView", "ObserverRig"]]]
     with tempfile.TemporaryDirectory(prefix="replay-input-") as tmp:
         work = Path(tmp)

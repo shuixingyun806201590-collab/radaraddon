@@ -1,6 +1,6 @@
 # 管理员服务器录制战局：按客户端录像格式在服务端分段写盘
 
-- 状态：离线替身与变异测试已验；【未编译】；实机待验（2026-11-06）
+- 状态：离线替身与变异已验；11-07编译通过；实机待验
 - 适用范围：`observer/record/`、观战通道 v4、客户端录像格式 v4；MC 1.20.1 Forge
 - 检索词：`/radar_replay record` 服务器录像 全服载具 2 小时 保留 2 GiB 分段 下载 srv-*.rarpl ReplayRecordSegment
 - 来源：[OBS-07](../../docs/ai/tasks/2026-11-06-obs07-admin-record.md)；前置 [补录](replay-server-feed.md)
@@ -16,6 +16,8 @@
 - tick 线程不碰磁盘：IO 任务用顶层 `ReplayRecordTask` 投递到单线程；积压 >16 MiB 时丢帧计数，不阻塞。
 - 回放不在运行中的世界里嵌套：服务器段下载后经 `ReplayIO.importAsync` 完整解码校验再入本地库。
 - 测试陷阱：固定 5 Hz 时"5 分钟上限"与"1501 帧上限"等价，变异测不出，需稀疏帧用例；IO 同步执行的变异会让"等积压"循环死循环，循环要设上限；只因编译失败被杀的变异不算。
+
+- [OBS-08](../../docs/ai/tasks/2026-11-07-replay-quality.md)：旧服务器文件写死0方块，不能靠播放器还原。新采集只读已加载船坞块，沿冻结局部原点写v4外观和伪装材质；模型扫描另限时/限量，外观头计入写盘积压。旧无外观录像仍只显示包围盒。
 
 ## 下次如何验证
 1. `python3 tools/ai/test_replay_record.py`（含 11 个变异）与 `test_replay_record_glue.py`（6 个变异）。

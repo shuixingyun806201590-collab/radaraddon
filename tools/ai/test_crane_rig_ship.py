@@ -69,6 +69,24 @@ check("posed while not ticking" in bp and "notTickingLogged = true;" in bp, "1. 
 check("level.isLoaded(BlockPos.containing(have" in rb and "getChunk" not in rb and "addRegionTicket" not in rb,
       "2. reads only: no chunk is loaded (TK-013 / probe rule)")
 
+# 5. extras drawn by the root part (a part past the hull is never rendered by vanilla: its section is never built)
+RR = (J / "client/CraneRigRenderer.java").read_text(encoding="utf-8")
+rd = RR.split("public static void render(CranePartEntity part, float pt, PoseStack ms, MultiBufferSource buffers) {", 1)[1]
+rd = rd.split("\n\t}\n", 1)[0]
+check(re.search(r"if \(base\.rowOf\(part\.getUUID\(\)\) != 0\) \{\s*return;", rd) is not None,
+      "5. render: only the root part draws (the others return)")
+check("CranePartEntity p = base.boundPart(r);" in rd and re.search(r"^\s*extras\(base, p, origin, pt, ms, buffers\);", rd, re.M),
+      "5. render: the root draws every bound part's extras, relative to its own origin")
+ex = RR.split("private static void extras(", 1)[1].split("\n\t}\n", 1)[0]
+check("UnaryOperator<Vec3> map = l -> part.renderPoint(l, pt).subtract(origin);" in ex and "foot(part, row," in ex
+      and "sleeves(part, row, child, (float) base.jointValue(c, pt)," in ex and "rope(part, row, parts.get(row.parent), base.boundPart(row.parent)," in ex
+      and "sheaveCables(base, part, i, level, pt, m, nm, origin, buffers);" in ex and "slingRopes(level, base.getBlockPos(), mine, eye," in ex,
+      "5. extras: the same foot / inner sections / hoist rope / sheave cables / slings, positions relative to the drawer's origin")
+cb = RR.split("public static AABB cullBox(CranePartEntity part) {", 1)[1].split("\n\t}\n", 1)[0]
+check("if (i == 0) {" in cb and "box = box.minmax(b);" in cb and "cullBox(p)" in cb and "for (int r = 1; r < parts.size(); r++)" in cb,
+      "5. cullBox: the root's box holds every part's box (drawn whenever any part is on screen)")
+check(RR.count("CraneRigDraw.panels(") == 2 and RR.count("CraneRigDraw.chords(") == 2, "5. no extra draw calls (RIG-8 counts)")
+
 # 3. nothing else changed
 check(be.count("sendData();") == 4, "3. sendData() still 4 calls (RIG-2 sync)")
 check("public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {" in part
