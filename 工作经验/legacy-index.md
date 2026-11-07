@@ -27,6 +27,7 @@
 - `激光挂架 无BE 离轴 MITL 白屏 镜头位置 热像 大块体素` → [光电实测/热像表面](lessons/eo-field-thermal.md)；画面待验。
 - `排雷索 长索去重` → [UR77](lessons/ur77-line-charge.md)
 - `站在实体上 登机梯 PartEntity 飞行踢出` → [可站立实体](lessons/standable-entity-parts.md)
+- `getPartEntities dragonParts 全局部件表 getEntities 卡顿` → [登机梯部件索引](lessons/ladder-part-index.md)
 - `对地机编队 僚机 集结 SEPARATE抖` → [编队](lessons/ga-formation.md)；`舰船 侧舷 舵机pivot 舰队 寻路` → [舰船AI](lessons/ship-ai.md)/[寻路](lessons/ship-nav.md)（10-27 自索引移入）
 - `工坊 保存重试 CAS 旧草稿覆盖 hullHash 半资产` → [工坊保存事务](lessons/ds-workbench-transactions.md)；故障注入过，游戏未验。（10-28 自索引移入）
 - `AI弹早爆` → [AI近炸](lessons/ai-missile-fuze-hull.md)；`AI近距不开炮` → [机炮](lessons/ai-close-guns.md)；`红外弹弱` → [红外](lessons/ir-aam-weak.md)（10-27 自索引移入）

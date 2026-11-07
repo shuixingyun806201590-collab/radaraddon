@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：已审，待做
+- 状态：已做，待审（待 Grok 编译）
 - 来源：紧急性能 bug。用户 11-07 正式服 spark k4o903l3G9：19–21 人，最后 6 分钟 TPS 掉到 10–13。
 - 执行：Claude 云端子会话（派发人：整合会话）；允许替代：无
 - 准入：能推送 GitHub。本容器不能编译游戏 jar，编译交 Grok。
@@ -74,18 +74,57 @@
    - 放 10 架以上梯子后，远处掉落物和生物的 tick 不再变慢（spark 里 `getEntities` 不再出现大量 `Int2ObjectOpenHashMap` 遍历）。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译：本容器做不了，写“待 Grok 编译”
-- [ ] 相关测试全跑，各自通过数
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；静态表在停服、换存档、换维度时清理
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-20261014 HEAD`）
+- [x] 已推送，提交号：见第 6 段（`fix/ladder-part-index`）
+- [x] 编译：本容器做不了，待 Grok 编译（`reobfJar --offline`）。mixin 用到的名字已在 Forge 1.20.1-47.2.0 userdev 补丁、MCPConfig 1.20.1-20230612.114412 和 Mojang 映射里核对过
+- [x] 相关测试全跑，各自通过数：见第 6 段
+- [x] 回归测试在旧代码上失败（输出见第 6 段）
+- [x] 无吞异常；静态表在停服、换存档、换维度时清理：没有静态表，存储是 Level 上的字段；`LevelEvent.Unload` 和 `ServerStoppedEvent` 会清空
+- [x] 协议 / 存档键 / 注册 ID：未改
+- [x] 与整合线冲突文件：`git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突（整合线仍是 7c335562）
 
 ## 6 结果（执行者填）
+- 分支 `fix/ladder-part-index`，代码提交 `d3c1654f`，基线 integrate-20261014@7c335562（卡上写的 8c2c4a05，加上本卡的提交）。状态：离线测试通过，**待 Grok 编译**，游戏内待验。
+- 新文件（`vehicle/ladder/`，都是顶层类）：
+  - `LadderPartIndex`：`trackStart/trackEnd`（替代回调里的 `isMultipartEntity()`）、`add/remove/clear`、`collect`、`collectTyped`、`part(level,id)`，以及测试用的计数方法。
+  - `LadderPartStore`：梯子数组，变更时整个换掉，查询时不会遍历正在修改的列表；另有 `Int2ObjectOpenHashMap byId`。
+  - `LadderPartLevel`：鸭子接口。
+  - `LadderPartIndexEvents`：`LevelEvent.Unload` 和 `ServerStoppedEvent` 时清空。
+- 新 mixin：
+  - `MixinLevelLadderParts`：给 Level 加存储字段。`getEntities` 两个重载 `m_6249_` RETURN / `m_260826_` TAIL 处调用 index，require=1。
+  - `MixinServerLevelLadderParts`：`getEntityOrPart`（`m_143317_`）在 RETURN 处，结果为 null 时回查 index。
+  - `MixinServerLevelCallbacksLadderParts`：`ServerLevel$EntityCallbacks` 的 `m_141985_` / `m_141981_`，对 `isMultipartEntity()` 用 `@Redirect`。
+  - `client.MixinClientLevelCallbacksLadderParts`：同上，作用于 ClientLevel，放在 client 段。
+  - 都写了 official 名和 SRG 名，`remap = false`，与项目现有写法一致。
+- 修改：
+  - `BoardingLadderEntity`：`placeParts` 更新 `partBounds`（61 格的并集），新增 `partBounds()`。
+  - `BoardingLadderPart`：只改注释。
+  - `mixins.radaraddon.json`：加上述 4 个 mixin。
+  - 新 lesson `工作经验/lessons/ladder-part-index.md`；`standable-entity-parts.md` 加一行指向它；legacy-index 加检索词。
+- 客户端没有按 id 找部件的路径：Forge 只在 `getEntities` 里读 `partEntities`，`ClientLevel.getEntity(int)` 也不查它。本模组 grep 不到 `getPartEntities` 的使用者。
+- 测试：
+  - `python tools/ai/test_ladder_part_index.py`（新）：**28/28 PASS**。设 `MCP_TSRG` 时额外核对 SRG 名，也包含在这 28 项里；不设时这项 SKIP，共 27 项。
+    - 验收 1：远处查询要检查的登机梯部件，旧 854，新 0，只比较了 14 个梯子整体盒；带类型重载同样从 854 降到 0；在单架梯子旁查询只检查该梯子的 61 个部件。
+    - 验收 2：服务端、客户端共 12000 次查询（其中 6000 次带类型），覆盖 except、predicate、EntityTypeTest、limit 和贴边情况，新旧结果作为集合完全相等，部件都在列表末尾。
+    - 验收 3：854/854 个部件按 id 找得到，父实体正确；梯子移除后 61 个 id 都找不到，查询也不再返回它的部件。
+    - 验收 4：两张 Forge 表里登机梯部件都是 0，其他模组的 3 个部件还在；服务端和客户端的存储互相独立；重复跟踪不会重复登记；换世界和卸载维度后都清空。
+  - 旧代码上（`git worktree` 7c335562，`--repo`）：**9 FAIL**，退出码 1：
+    ```
+    far query: Forge table 854 ladder-part box tests; with the index 854 part tests + 0 ladder boxes
+    FAIL new: the far query tests no ladder part (854) and only the 14 ladder boxes (0 <= 14)
+    FAIL typed overload too: 854 -> 854 ladder parts tested far away
+    FAIL no ladder part in dragonParts / partEntities; another mod's 3 parts still there ([854, 854, 857, 857])
+    FAIL server and client each index 14 ladders / 854 parts; ...   (另有 5 项 FAIL：本地实体卸载、换世界、维度卸载、mixin 不存在)
+    ```
+  - `test_boarding_ladder.py`：**38/38 PASS**。“Forge multipart”那一条没有删，改为：部件仍是 PartEntity 并预留 id，同时要求跟踪回调交给 `LadderPartIndex.trackStart`、实体维护 `partBounds`。原因写在测试注释里：BL-4 起部件不再进 Forge 全局表。
+  - 读 mixin 配置的其他测试（共 27 个）：24 个通过；`test_light_lance`（缺 art 分支）、`test_naval_gun_reset` N4、`test_strafe_fx`（Windows 下 javac 路径）在 7c335562 上同样失败，与本卡无关；`test_track_assets` 280 s 超时未跑完。
+- 游戏内待验（第 4 段第 6 条）：站立、走上平台、随梯升降、推行、右键升降、打掉梯子、船上的梯子、10 架以上梯子时 spark 对比。
 
 ## 7 风险与未知
-- 其他模组如果直接调用 `getPartEntities()` 自己遍历，就看不到登机梯部件。登机梯部件只用于碰撞和交互，影响应该很小；执行中如果 grep 到具体使用者，写在这里。
-- `@WrapWithCondition` 需要 MixinExtras（项目已在用 mixinextras 的写法时才用；否则用 `@Redirect`）。
+- 其他模组如果直接调用 `getPartEntities()` 自己遍历，就看不到登机梯部件。登机梯部件只用于碰撞和交互，影响应该很小。本模组 grep 不到使用者；整合包里其他 jar 没有查。
+- `@WrapWithCondition` 需要 MixinExtras。项目没有用 MixinExtras，所以用了 `@Redirect`。如果其他模组也 `@Redirect` 同一个 `isMultipartEntity()` 调用点，会发生 mixin 冲突，启动时报错。
+- 5 个 injector 都设了 `require = 1`：名字或调用点对不上时，启动直接报错，不会悄悄退化成“梯子踩不上去”。这是有意的选择。名字已按 47.2.0 核对；换 Forge 小版本需要重新核对。
+- limit 的特例：Forge 原循环先 add 再判断上限。原版分区查询已经把列表填到 limit 后，Forge 循环仍会再加 1 个部件（结果为 limit+1）；index 在上限处直接停。离线测试里有 72 次查询出现这种情况，只在有限 limit 的带类型调用中出现；`getEntitiesOfClass` 等常用入口的 limit 是 `Integer.MAX_VALUE`，不受影响。
+- 部件顺序：旧表是 `Int2ObjectOpenHashMap` 的哈希顺序，新顺序是梯子登记顺序再按格序号。结果集合相同；只有在 limit 截断时，具体选中哪几个部件可能不同。
+- 首次 `placeParts` 之前 `partBounds` 为 null，这时逐格检查（与旧行为相同）。服务端在 `onAddedToWorld` 里就会放置一次。
 
 ## 8 审查结论（审查者填）
