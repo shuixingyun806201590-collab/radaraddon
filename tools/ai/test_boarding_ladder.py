@@ -8,8 +8,8 @@
    leaving room for a player; each cell sits on the art's tread it stands for.
 3. World boxes: facing maps the model's +X to (-sin yaw, 0, cos yaw); a turned cell's box holds its turned corners.
 4. Clicks: half-block steps wrap 3 -> 1; the dock probe tries 1-3 highest first and only takes a sill near the candidate.
-5. Wiring (source contract): ids, registration, renderer, lang, item model/texture, Forge multipart, no lambdas on the
-   render path, shulker-style carry, save keys.
+5. Wiring (source contract): ids, registration, renderer, lang, item model/texture, multipart parts (in LadderPartIndex
+   since BL-4, not Forge's global part table), no lambdas on the render path, shulker-style carry, save keys.
 Run: python tools/ai/test_boarding_ladder.py
 """
 import base64, json, math, re, subprocess, sys, tempfile
@@ -236,8 +236,16 @@ def main():
     reg = src["BoardingLadderRegistry.java"]
     mod = (REPO / "src/main/java/com/yourname/radaraddon/RadarAddonMod.java").read_text(encoding="utf-8")
     check('register("boarding_ladder"' in reg and reg.count('register("boarding_ladder"') == 2 and "BoardingLadderRegistry.register(bus);" in mod, "entity and item 'boarding_ladder' (new ids only) registered from the mod constructor")
+    # BL-4 (spark k4o903l3G9): still Forge PartEntity parts with reserved ids, but no longer in Forge's global part table
+    # (every Level.getEntities walked it whole): the tracking callbacks hand ladders to LadderPartIndex, which serves the
+    # queries and getEntityOrPart (details: test_ladder_part_index.py).
+    mixin = REPO / "src/main/java/com/yourname/radaraddon/mixin"
+    cbs = [(mixin / "MixinServerLevelCallbacksLadderParts.java"), (mixin / "client/MixinClientLevelCallbacksLadderParts.java")]
     check("extends PartEntity<BoardingLadderEntity>" in part and "canBeCollidedWith() { return true; }" in part and "isMultipartEntity() { return true; }" in ent
-          and "parts[i].setId(id + i + 1)" in ent and "ENTITY_COUNTER.getAndAdd(parts.length + 1)" in ent, "Forge multipart: solid parts with ids reserved after the ladder's on both sides")
+          and "parts[i].setId(id + i + 1)" in ent and "ENTITY_COUNTER.getAndAdd(parts.length + 1)" in ent
+          and all(f.is_file() and "LadderPartIndex.trackStart(entity)" in f.read_text(encoding="utf-8") for f in cbs)
+          and "LadderPartIndex.java" in src and "partBounds = all;" in ent,
+          "multipart: solid PartEntity parts with ids reserved after the ladder's on both sides, kept in LadderPartIndex (not Forge's global table, BL-4)")
     check("MoverType.SHULKER" in ent and "e.move(MoverType.SHULKER, d)" in ent, "whoever stands on a moving cell is carried with it")
     check("WorldShipRayClip.clip(" in ent and "probeHeights()" in ent, "docking looks for a sill in the world or on a VS ship")
     check('findField(ServerGamePacketListenerImpl.class, "f_9737_")' in ent and "if (e instanceof ServerPlayer sp) ground(sp);" in ent,

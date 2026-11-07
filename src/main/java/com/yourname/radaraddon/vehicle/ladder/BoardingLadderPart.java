@@ -12,7 +12,8 @@ import net.minecraftforge.entity.PartEntity;
 /**
  * One collision cell of a boarding ladder (BL-1): a small solid box players stand on and click (Forge multipart, like the
  * ender dragon's parts). Its box is set by the ladder every tick on both sides from BoardingLadderGeometry; clicks and
- * hits go to the ladder. Never saved or sent on its own (the ladder's id + 1 + index on both sides).
+ * hits go to the ladder. Never saved or sent on its own (the ladder's id + 1 + index on both sides). Not in Forge's global
+ * part table: LadderPartIndex hands the parts to Level.getEntities and getEntityOrPart (BL-4).
  */
 public class BoardingLadderPart extends PartEntity<BoardingLadderEntity> {
     final int index, kind;
