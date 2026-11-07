@@ -22,10 +22,19 @@ public final class ObserverTerrain {
 
     /** Null means unavailable, over budget, or no room before the first obstruction. */
     public static Vec3 clip(ClientLevel level, Vec3 from, Vec3 to) {
+        return clip(level,from,to,null);
+    }
+    static Vec3 clip(ClientLevel level,Vec3 from,Vec3 to,Runnable unavailable) {
         if (level == null || !VsPhysics.isLiveLevel(level)
-                || !ready(from, to, (x, z) -> level.getChunkSource().getChunkNow(x, z) != null)) return null;
+                || !ready(from, to, (x, z) -> level.getChunkSource().getChunkNow(x, z) != null)){
+            if(unavailable!=null)unavailable.run();
+            return null;
+        }
         var hit = WorldShipRayClip.clipWorld(level, from, to);
-        if (hit == null) return null;
+        if (hit == null) {
+            if(unavailable!=null)unavailable.run();
+            return null;
+        }
         if (hit.miss()) return to;
         Vec3 at = hit.location();
         if (!finite(at)) return null;

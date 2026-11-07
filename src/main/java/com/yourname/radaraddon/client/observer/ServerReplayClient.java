@@ -1,7 +1,10 @@
 package com.yourname.radaraddon.client.observer;
 
 import com.yourname.radaraddon.client.observer.replay.ReplayDownload;
-import com.yourname.radaraddon.client.observer.replay.ReplayIO;
+import com.yourname.radaraddon.client.observer.replay.ReplayClip;
+import com.yourname.radaraddon.client.worldmap.WorldMapSurveyFocus;
+import com.yourname.radaraddon.client.worldmap.GpsClientWorldKey;
+import com.yourname.radaraddon.client.worldmap.WorldMapEngine;
 import com.yourname.radaraddon.observer.net.ObserverArchiveChunkPacket;
 import com.yourname.radaraddon.observer.net.ObserverArchiveEntry;
 import com.yourname.radaraddon.observer.net.ObserverArchiveListPacket;
@@ -49,7 +52,10 @@ public final class ServerReplayClient {
 
     public static void fetch(ObserverArchiveEntry entry, ObserverArchiveSegment segment) {
         if (download != null) return;
-        download = new ReplayDownload(entry.id(), segment.file());
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() == null) return;
+        String mapKey = mc.getSingleplayerServer() != null ? WorldMapEngine.replayMapKey(mc) : GpsClientWorldKey.get(mc);
+        download = new ReplayDownload(entry.id(), segment.file(), segment.dimension(), mapKey);
         status = String.format(Locale.ROOT, "正在下载「%s」%s（%.1f MiB）…", entry.name(), segment.file(), segment.bytes() / 1048576.0);
         version++;
         ObserverNetwork.send(new ObserverArchiveRequestPacket(ObserverArchiveRequestPacket.FETCH, entry.id(), segment.file()));
@@ -61,6 +67,13 @@ public final class ServerReplayClient {
         status = "已取消下载";
         version++;
         ObserverNetwork.send(new ObserverArchiveRequestPacket(ObserverArchiveRequestPacket.CANCEL, "", ""));
+    }
+
+    public static void disconnected() {
+        download = null;
+        entries = List.of();
+        status = "";
+        version++;
     }
 
     static void acceptList(ObserverArchiveListPacket p) {
@@ -89,14 +102,53 @@ public final class ServerReplayClient {
                 download = null;
                 status = "下载完成，正在校验…";
                 Minecraft mc = Minecraft.getInstance();
-                ReplayIO.importAsync(mc.gameDirectory.toPath(), d.localName(), d.bytes()).whenComplete((path, failure) -> mc.execute(() -> {
+                var connection = mc.getConnection();
+                var route=new java.util.concurrent.atomic.AtomicReference<List<Long>>(List.of());
+                d.save(mc.gameDirectory.toPath(),clip->{
+                    // Choose occupied areas on the IO worker. Only the bounded route and
+                    // source strings cross back to the client, never the decoded clip.
+                    if(clip.mapKey().isEmpty()||!clip.mapKey().equals(d.mapKey()))return;
+                    route.set(surveyRoute(clip));
+                }).whenComplete((path, failure) -> mc.execute(() -> {
+                    if (mc.getConnection() != connection) return;
+                    boolean surveying=failure==null&&WorldMapEngine.INSTANCE.surveyRecording(mc,d.mapKey(),d.dimension(),route.get());
                     status = failure != null ? "保存失败：" + message(failure)
-                            : "已保存为本地录像 " + path.getFileName() + "：返回标题画面后在 战场录像 中打开";
+                            : "已保存为本地录像 " + path.getFileName() + (surveying?" · 正在补绘航迹地图，保持连接可继续取图":"：返回标题画面后在 战场录像 中打开");
                     version++;
                 }));
             }
         }
         version++;
+    }
+
+    /** Sample across the whole timeline, prioritising area crossings over parked hulls. */
+    private static List<Long> surveyRoute(ReplayClip clip) {
+        var moving=new java.util.LinkedHashSet<Long>();
+        var shots=new java.util.LinkedHashSet<Long>();
+        var visited=new java.util.LinkedHashSet<Long>();
+        var previous=new java.util.HashMap<Long,Long>();
+        var frames=clip.frames();
+        int slices=Math.min(128,frames.size());
+        for(int i=0;i<slices&&moving.size()<128;i++){
+            var frame=frames.get(i*(frames.size()-1)/Math.max(1,slices-1));
+            for(var pose:frame.poses()){
+                var p=pose.position();
+                if(!WorldMapSurveyFocus.valid(p.x(),p.z()))continue;
+                long area=WorldMapSurveyFocus.area(p.x(),p.z());
+                Long prior=previous.put(pose.id(),area);
+                if(prior!=null&&prior!=area){moving.add(prior);if(moving.size()<128)moving.add(area);}
+                if(visited.size()<128)visited.add(area);
+                if(moving.size()>=128)break;
+            }
+            for(var shot:frame.projectiles()){
+                if(shots.size()>=128)break;
+                var p=shot.position();
+                if(WorldMapSurveyFocus.valid(p.x(),p.z()))shots.add(WorldMapSurveyFocus.area(p.x(),p.z()));
+            }
+        }
+        for(long area:shots){if(moving.size()>=128)break;moving.add(area);}
+        for(long area:visited){if(moving.size()>=128)break;moving.add(area);}
+        return List.copyOf(moving);
     }
 
     private static String message(Throwable t) {

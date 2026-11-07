@@ -10,7 +10,6 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import java.nio.file.Path;
-import java.util.*;
 import java.util.concurrent.*;
 
 /** Per-screen bounded disk worker and incrementally baked terrain. No live-world/GPS engine mutation. */
@@ -19,60 +18,82 @@ final class ReplayMapLayer implements AutoCloseable {
     private static final int GRID=128, PIXELS_PER_FRAME=65536;
     private volatile Thread ioThread;
     private final ExecutorService io=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"observer-gps-read");ioThread=t;t.setDaemon(true);t.setPriority(Thread.MIN_PRIORITY);return t;});
-    private final Path game;private final String dimension,preferred;
-    private Future<List<String>> catalog;private Future<ReplayMapPatch> pending;
+    private final Path game;
+    private final String dimension, mapKey;
+    private Future<Boolean> sourceLookup;
+    private Future<ReplayMapPatch> pending;
     private final ReplayMapCache decoded=new ReplayMapCache();
     private final ReplayMapDetail detail;
-    private String decodedProfile=""; // Worker-owned, never cleared concurrently with a tile decode.
-    private List<String> profiles=List.of();private int choice=-1,generation,pendingGeneration;
+    private boolean available, visible=true;
+    private int generation,pendingGeneration;
     private double requestedX=Double.NaN,requestedZ,requestedSpan;
     private ReplayMapPatch patch,building;private VertexBuffer mesh;private int cell,vertices,pixel;
     private NativeImage stagingImage;private DynamicTexture texture;
-    private volatile boolean closed;private String status="GPS底图关闭";
+    private volatile boolean closed;
+    private String status;
 
     ReplayMapLayer(Path game,ReplayClip clip) {
-        this.game=game;dimension=clip.dimension();preferred=clip.mapKey();
+        this.game=game;
+        dimension=clip.dimension();
+        mapKey=clip.mapKey();
         detail=new ReplayMapDetail(game,dimension,io,decoded);
-        catalog=io.submit(()->ReplayMapArchive.profiles(game,dimension));
+        if(mapKey.isEmpty()||mapKey.equals("session")) {
+            status="这段录像没有可识别的世界标识，使用参考网格";
+        } else {
+            status="正在查找录像世界的GPS地图";
+            sourceLookup=io.submit(()->ReplayMapArchive.hasMap(game,mapKey,dimension));
+        }
     }
-    String label(){return choice<0?"地图：关闭":"地图："+(choice+1)+"/"+profiles.size();}
+    String label(){
+        if(sourceLookup!=null)return "地图：查找中";
+        if(!available)return "地图：无图";
+        return visible?"地图：开":"地图：关";
+    }
     String status(){return enabled()?status+" · "+detail.status():status;}
-    boolean enabled(){return choice>=0;}
-    void cycle() {
-        pollCatalog();
-        if(catalog!=null){status="正在读取GPS地图目录，请稍候";return;}
-        if(profiles.isEmpty()){status="尚无GPS底图：先进入原世界让后台绘图，退出后再打开录像";return;}
-        choice=choice<0?0:choice+1;if(choice>=profiles.size())choice=-1;
+    boolean canToggle(){return available&&!closed;}
+    boolean enabled(){return canToggle()&&visible;}
+    void toggle() {
+        if(!canToggle())return;
+        visible=!visible;
         generation++;if(pending!=null){pending.cancel(true);pending=null;}
         requestedX=Double.NaN;detail.reset();clearGeometry();
-        status=choice<0?"GPS底图关闭":sourceNote()+" · 正在读取";
+        status=visible?"正在读取录像世界的GPS底图":"GPS底图已隐藏";
     }
-    private void pollCatalog() {
-        if(catalog==null||!catalog.isDone())return;
+    void pollSource() {
+        if(sourceLookup==null||!sourceLookup.isDone())return;
         try {
-            List<String> found=new ArrayList<>(catalog.get());
-            if(found.remove(preferred))found.add(0,preferred);
-            profiles=List.copyOf(found);
-            if(choice<0)status=profiles.contains(preferred)?"GPS底图关闭 · 可选择此录像同源地图"
-                    :"尚无此录像同源底图：先进入原世界让后台绘图，退出后再打开录像";
-        } catch(Exception e){status="GPS目录读取失败："+cause(e);}
-        catalog=null;
+            available=sourceLookup.get();
+            status=available?"正在读取录像世界的GPS底图":"本机没有这段录像在 "+dimension+" 的GPS底图，使用参考网格";
+        } catch(InterruptedException interrupted){
+            Thread.currentThread().interrupt();
+            status="GPS地图读取中断，使用参考网格";
+        } catch(ExecutionException | CancellationException failure){
+            status="GPS地图读取失败："+cause(failure);
+        } finally {sourceLookup=null;}
     }
     void update(double cx,double cz,double radius) {
-        if(closed)return;pollCatalog();
+        update(cx,cz,radius,cx,cz,radius);
+    }
+    void updatePair(double x,double z,double otherX,double otherZ,double nearRadius) {
+        double extent=Math.max(Math.abs(otherX-x),Math.abs(otherZ-z));
+        update((x+otherX)*.5,(z+otherZ)*.5,Math.max(nearRadius,extent*.64),x,z,nearRadius);
+    }
+    private void update(double cx,double cz,double radius,double detailX,double detailZ,double detailRadius) {
+        if(closed)return;
+        pollSource();
         if(pending!=null&&pending.isDone()) {
             try {
                 ReplayMapPatch result=pending.get();
                 if(pendingGeneration==generation&&enabled()) { clearBuild();building=result;cell=vertices=pixel=0;
                     stagingImage=new NativeImage(result.side()-1,result.side()-1,false);
-                    BUILDER.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);status=sourceNote()+" · "+overviewNote(result)+" · 正在准备地图"; }
+                    BUILDER.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);status=overviewNote(result)+" · 正在准备地图"; }
             } catch(Exception e){if(pendingGeneration==generation)status="地图读取失败："+cause(e);}
             pending=null;
         }
         if(!enabled())return;
         if(!Double.isFinite(cx)||!Double.isFinite(cz)||!Double.isFinite(radius))return;
         // Zooming in must not throw away the explored background. Keep at least 8 km,
-        // and retain the widest window visited until the source is changed.
+        // and retain the widest window visited while the map is visible.
         double span=8192;while(span<Math.min(32768,Math.max(8192,radius*2.6)))span*=2;
         if(Double.isFinite(requestedX))span=Math.max(span,requestedSpan);
         // Keep a border beyond the visible radius, and use hysteresis instead of rebaking every
@@ -81,16 +102,15 @@ final class ReplayMapLayer implements AutoCloseable {
         boolean outside=!Double.isFinite(requestedX)||Math.abs(cx-requestedX)>span*.16||Math.abs(cz-requestedZ)>span*.16;
         if(pending==null&&building==null&&(outside||span!=requestedSpan)) {
             requestedX=x;requestedZ=z;requestedSpan=span;pendingGeneration=generation;
-            String key=profiles.get(choice);double size=span;
+            double size=span;
             pending=io.submit(()->{
                 if(closed)return null;
-                if(!key.equals(decodedProfile)){decoded.clear();decodedProfile=key;}
-                try{return ReplayMapArchive.load(game,key,dimension,x,z,size,decoded,2048);}
+                try{return ReplayMapArchive.load(game,mapKey,dimension,x,z,size,decoded,2048);}
                 finally{if(closed)decoded.clear();}
             });
         }
         advance();
-        detail.update(profiles.get(choice),cx,cz,radius);
+        detail.update(mapKey,detailX,detailZ,detailRadius);
     }
     private void advance() {
         if(building==null)return;int side=building.side(),textureSide=side-1,total=GRID*GRID,spent=0;
@@ -127,7 +147,7 @@ final class ReplayMapLayer implements AutoCloseable {
             if(uploaded[0]!=null)uploaded[0].close();else image.close();
             throw failure;
         } finally {if(data!=null)data.release();VertexBuffer.unbind();}
-        patch=building;building=null;status=sourceNote()+" · "+overviewNote(patch);
+        patch=building;building=null;status=overviewNote(patch);
     }
     private void vertex(int x,int z) {
         BUILDER.vertex(x*building.span()/GRID,64,z*building.span()/GRID)
@@ -145,15 +165,11 @@ final class ReplayMapLayer implements AutoCloseable {
     private void clearBuild(){if(building!=null&&BUILDER.building())BUILDER.end().release();building=null;if(stagingImage!=null){stagingImage.close();stagingImage=null;}}
     private void clearGeometry(){clearBuild();patch=null;if(mesh!=null){mesh.close();mesh=null;}if(texture!=null){texture.close();texture=null;}}
     private static String overviewNote(ReplayMapPatch p){return p.note().replace("GPS缓存地形（非战时快照）","GPS宽域平面底图（Y=64；非战时快照）").replace("GPS平面底图（高度不全，参考面Y=64；非战时快照）","GPS宽域平面底图（Y=64；非战时快照）");}
-    private String sourceNote(){
-        if(preferred.isEmpty())return "历史录像来源未知，仅作参考";
-        if(profiles.get(choice).equals(preferred))return "录像同源GPS底图";
-        return profiles.contains(preferred)?"与录像来源不同，仅作参考":"此录像尚无同源底图，当前为其他世界参考图";
-    }
     private static String cause(Exception e){Throwable t=e;while(t.getCause()!=null)t=t.getCause();return t.getMessage()==null?t.getClass().getSimpleName():t.getMessage();}
     @Override public void close(){
         if(closed)return;closed=true;generation++;detail.close();
-        if(pending!=null)pending.cancel(true);if(catalog!=null)catalog.cancel(true);
+        if(pending!=null)pending.cancel(true);
+        if(sourceLookup!=null){sourceLookup.cancel(true);sourceLookup=null;}
         // Cancel reads, then release the LRU on its own worker even when the screen closed idle.
         io.submit(decoded::clear);io.shutdown();Thread worker=ioThread;if(worker!=null)worker.interrupt();
         clearGeometry();

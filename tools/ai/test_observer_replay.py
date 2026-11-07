@@ -142,7 +142,7 @@ def main():
         probe.write_text(JAVA, encoding="utf-8")
         classes = work / "classes"
         classes.mkdir()
-        subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), *[str(PACKAGE / (n + ".java")) for n in names], str(probe)], check=True)
+        subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), str(PACKAGE.parents[2]/'observer/ReplayCombatEvent.java'), *[str(PACKAGE / (n + ".java")) for n in names], str(probe)], check=True)
         subprocess.run([str(java), "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.ReplayProbe", str(work)], check=True)
 
 

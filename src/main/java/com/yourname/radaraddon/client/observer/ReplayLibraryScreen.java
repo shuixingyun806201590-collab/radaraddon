@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import com.yourname.radaraddon.client.screen.EcsUi;
 
 import com.yourname.radaraddon.observer.net.ObserverArchiveEntry;
 import com.yourname.radaraddon.observer.net.ObserverArchiveSegment;
@@ -37,25 +38,25 @@ public final class ReplayLibraryScreen extends Screen {
     public ReplayLibraryScreen(Screen parent) { super(Component.literal("战场录像库")); this.parent = parent; }
 
     @Override protected void init() {
-        addRenderableWidget(Button.builder(Component.literal("返回"), button -> onClose()).bounds(12,12,54,20).build());
-        addRenderableWidget(Button.builder(Component.literal("刷新"), button -> { if(server) ServerReplayClient.requestList(); else refresh(); }).bounds(width-66,12,54,20).build());
-        if(minecraft.getConnection()!=null) addRenderableWidget(Button.builder(Component.literal(server?"本地录像":"服务器战局"), button -> toggleServer()).bounds(width-176,12,104,20).build());
+        addRenderableWidget(Button.builder(Component.literal("返回"), button -> onClose()).bounds(12,12,54,20).build(ReplayKey::new));
+        addRenderableWidget(Button.builder(Component.literal("刷新"), button -> { if(server) ServerReplayClient.requestList(); else refresh(); }).bounds(width-66,12,54,20).build(ReplayKey::new));
+        if(minecraft.getConnection()!=null) addRenderableWidget(Button.builder(Component.literal(server?"本地录像":"服务器战局"), button -> toggleServer()).bounds(width-176,12,104,20).build(ReplayKey::new));
         if(server) { initServer(); return; }
-        addRenderableWidget(Button.builder(Component.literal("上一页"), button -> { page=Math.max(0,page-1); rebuildWidgets(); }).bounds(12,height-32,68,20).build());
-        addRenderableWidget(Button.builder(Component.literal("下一页"), button -> { if((page+1)*rows()<files.size()) page++; rebuildWidgets(); }).bounds(86,height-32,68,20).build());
+        addRenderableWidget(Button.builder(Component.literal("上一页"), button -> { page=Math.max(0,page-1); rebuildWidgets(); }).bounds(12,height-32,68,20).build(ReplayKey::new));
+        addRenderableWidget(Button.builder(Component.literal("下一页"), button -> { if((page+1)*rows()<files.size()) page++; rebuildWidgets(); }).bounds(86,height-32,68,20).build(ReplayKey::new));
         if(ReplayRecorder.hasFailedSave()) addRenderableWidget(Button.builder(Component.literal("重试未保存录像"),button->{
             busy=true;status="正在重新保存…";rebuildWidgets();
             ReplayRecorder.retrySave().whenComplete((path,failure)->minecraft.execute(()->{
                 if(minecraft.screen!=this)return;
                 busy=false;status=ReplayRecorder.status();refresh();
             }));
-        }).bounds(166,height-32,118,20).build());
+        }).bounds(166,height-32,118,20).build(ReplayKey::new));
         for(int i=0;i<rows();i++) {
             int index=page*rows()+i;
             if(index>=files.size()) break;
             Path path=files.get(index);
             Button button=Button.builder(Component.literal(font.plainSubstrByWidth(path.getFileName().toString(),width-58)), b->open(path))
-                    .bounds(16,72+i*24,width-32,21).build();
+                    .bounds(16,72+i*24,width-32,21).build(ReplayKey::new);
             button.active=!busy; addRenderableWidget(button);
         }
         if(request==0) refresh();
@@ -67,9 +68,9 @@ public final class ReplayLibraryScreen extends Screen {
         rebuildWidgets();
     }
     private void initServer() {
-        addRenderableWidget(Button.builder(Component.literal("上一页"), button -> { page=Math.max(0,page-1); rebuildWidgets(); }).bounds(12,height-32,68,20).build());
-        addRenderableWidget(Button.builder(Component.literal("下一页"), button -> { if((page+1)*rows()<serverRows.size()) page++; rebuildWidgets(); }).bounds(86,height-32,68,20).build());
-        if(ServerReplayClient.downloading()) addRenderableWidget(Button.builder(Component.literal("取消下载"), button -> { ServerReplayClient.cancel(); rebuildWidgets(); }).bounds(166,height-32,90,20).build());
+        addRenderableWidget(Button.builder(Component.literal("上一页"), button -> { page=Math.max(0,page-1); rebuildWidgets(); }).bounds(12,height-32,68,20).build(ReplayKey::new));
+        addRenderableWidget(Button.builder(Component.literal("下一页"), button -> { if((page+1)*rows()<serverRows.size()) page++; rebuildWidgets(); }).bounds(86,height-32,68,20).build(ReplayKey::new));
+        if(ServerReplayClient.downloading()) addRenderableWidget(Button.builder(Component.literal("取消下载"), button -> { ServerReplayClient.cancel(); rebuildWidgets(); }).bounds(166,height-32,90,20).build(ReplayKey::new));
         serverVersion=ServerReplayClient.version();
         if(serverEntries!=ServerReplayClient.entries()) {
             serverEntries=ServerReplayClient.entries(); serverRows.clear(); serverOwners.clear();
@@ -82,7 +83,7 @@ public final class ReplayLibraryScreen extends Screen {
             ObserverArchiveEntry e=serverOwners.get(index); ObserverArchiveSegment s=serverRows.get(index);
             String label=String.format(Locale.ROOT,"%s%s · %s 第%d段 · %s 起 %s · %.1f MiB",e.name(),e.finished()?"":"（录制中）",
                     s.dimension().replace("minecraft:",""),s.index()+1,clock(s.startMs()),clock(s.durationMs()),s.bytes()/1048576.0);
-            Button button=Button.builder(Component.literal(font.plainSubstrByWidth(label,width-58)), b->ServerReplayClient.fetch(e,s)).bounds(16,72+i*24,width-32,21).build();
+            Button button=Button.builder(Component.literal(font.plainSubstrByWidth(label,width-58)), b->ServerReplayClient.fetch(e,s)).bounds(16,72+i*24,width-32,21).build(ReplayKey::new);
             button.active=!ServerReplayClient.downloading(); addRenderableWidget(button);
         }
     }
@@ -118,19 +119,20 @@ public final class ReplayLibraryScreen extends Screen {
         return failure.getMessage()==null?failure.getClass().getSimpleName():failure.getMessage();
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial) {
-        g.fill(0,0,width,height,0xff09121e);
-        g.drawCenteredString(font,title,width/2,17,0xffe6f0fa);
+        EcsUi.milFrame(g,0,0,width,height);
+        int titleRight=width-(minecraft.getConnection()==null?70:180);
+        g.drawCenteredString(font,font.plainSubstrByWidth(title.getString(),Math.max(0,titleRight-72)),(72+titleRight)/2,17,EcsUi.PHOS);
         if(server) {
-            g.drawString(font,font.plainSubstrByWidth(ServerReplayClient.status(),width-24),12,44,ServerReplayClient.downloading()?0xff79d4e6:0xffb3c4d5,false);
-            g.drawString(font,font.plainSubstrByWidth("服务器录像（/radar_replay record）· 仅包围盒与姿态 · 点一段下载到本地，回标题画面打开",width-24),12,height-52,0xff91a8bd,false);
-            g.drawString(font,(page+1)+" / "+Math.max(1,(serverRows.size()+rows()-1)/rows()),width-80,height-25,0xffb3c4d5,false);
+            g.drawString(font,font.plainSubstrByWidth(ServerReplayClient.status(),width-24),12,44,ServerReplayClient.downloading()?EcsUi.PHOS:EcsUi.TEXT,false);
+            g.drawString(font,font.plainSubstrByWidth("选择片段下载到本地录像库，回标题画面播放",width-24),12,height-52,EcsUi.MUTED,false);
+            g.drawString(font,(page+1)+" / "+Math.max(1,(serverRows.size()+rows()-1)/rows()),width-80,height-25,EcsUi.TEXT,false);
             super.render(g,mx,my,partial);
             return;
         }
-        g.drawString(font,font.plainSubstrByWidth(status,width-24),12,44,busy?0xff79d4e6:0xffb3c4d5,false);
+        g.drawString(font,font.plainSubstrByWidth(status,width-24),12,44,busy?EcsUi.PHOS:EcsUi.TEXT,false);
         String footer=ReplayRecorder.hasFailedSave()?ReplayRecorder.status():"载具战斗场景回放 · 本地文件 · 不恢复存档或实体";
-        g.drawString(font,font.plainSubstrByWidth(footer,width-24),12,height-52,ReplayRecorder.hasFailedSave()?0xffffb677:0xff91a8bd,false);
-        g.drawString(font,(page+1)+" / "+Math.max(1,(files.size()+rows()-1)/rows()),width-80,height-25,0xffb3c4d5,false);
+        g.drawString(font,font.plainSubstrByWidth(footer,width-24),12,height-52,ReplayRecorder.hasFailedSave()?EcsUi.PHOS:EcsUi.MUTED,false);
+        g.drawString(font,(page+1)+" / "+Math.max(1,(files.size()+rows()-1)/rows()),width-80,height-25,EcsUi.TEXT,false);
         super.render(g,mx,my,partial);
     }
     @Override public void onClose() { request++; minecraft.setScreen(parent); }

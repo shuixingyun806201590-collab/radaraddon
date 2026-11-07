@@ -92,6 +92,8 @@ public final class ReplayRecordStore {
                 if (h.frames() > 0) try (InputStream in = new BufferedInputStream(Files.newInputStream(frames), 1 << 16)) {
                     in.transferTo(out);
                 }
+                out.writeInt(h.events().size());
+                for(var event:h.events())event.write(out);
             }
             long size = Files.size(temp);
             if (size > ReplayRecordLimits.MAX_FILE_BYTES) throw new IOException("segment over the client file limit: " + size);
@@ -110,7 +112,7 @@ public final class ReplayRecordStore {
         out.writeLong(h.startedAtEpochMs());
         string(out, h.stopReason());
         string(out, ReplayRecordLimits.SCOPE_NOTE);
-        string(out, "");   // map key (v2+): server recordings have no client map archive
+        string(out, h.mapKey());
         out.writeInt(h.kinds().size());
         for (String k : h.kinds()) string(out, k);
         out.writeInt(h.munitions().size());
@@ -123,6 +125,7 @@ public final class ReplayRecordStore {
         out.writeInt(h.bodies().size());
         for (ReplayRecordBody b : h.bodies()) {
             out.writeLong(b.id());
+            out.writeLong(b.airframeId());
             string(out, b.name());
             out.writeDouble(b.sizeX()); out.writeDouble(b.sizeY()); out.writeDouble(b.sizeZ());
             out.writeInt(b.facing());

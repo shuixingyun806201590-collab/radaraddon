@@ -5,6 +5,7 @@ import com.yourname.radaraddon.compat.ControlCraftCameras;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.munitions.ChaseableMunitions;
 import com.yourname.radaraddon.observer.net.ObserverNetwork;
+import com.yourname.radaraddon.observer.net.ObserverAnchorPacket;
 import com.yourname.radaraddon.observer.net.ObserverRequestPacket;
 import com.yourname.radaraddon.observer.net.ObserverStatePacket;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -64,7 +65,11 @@ public final class ObserverServer {
             // A flag on an existing session only (never starts one), so it bypasses the request rate limit like STOP:
             // the client resends RECORD_ON with its heartbeat and a dropped one must not stop the feed.
             ObserverSession session = SESSIONS.get(id);
-            if (session != null) session.recordFeed = request.action() == ObserverRequestPacket.RECORD_ON;
+            boolean on=request.action()==ObserverRequestPacket.RECORD_ON;
+            if (session != null && session.recordFeed!=on) {
+                ObserverFeedServer.resetCombat(player,on);
+                session.recordFeed=on;
+            }
             return;
         }
         long now = player.server.getTickCount();
@@ -85,16 +90,17 @@ public final class ObserverServer {
             ObserverTarget listed = session.targets.stream().filter(t -> t.shipId() == request.shipId()).findFirst().orElse(null);
             if (listed == null) { send(player, session, "该载具不在观战清单中"); return; }
             Object ship = VsPhysics.loadedShipById(player.serverLevel(), request.shipId());
-            if (ship == null) { stop(player, "目标已卸载或删除，已退出观战", true); return; }
+            if (ship == null) { send(player,session,"所选载具暂未同步，继续跟随当前目标"); return; }
             session.selectedId = request.shipId(); session.lastSelected = listed; session.lastHeartbeat = now; clearFollow(session);
             send(player, session, "已切换观战载具");
-            if (!follow(player, ship, true)) stop(player, "目标位置不可用，已退出观战", true);
+            if (!follow(player, session,ship, true)) stop(player, "目标位置不可用，已退出观战", true);
         } else if (session != null && request.action() == ObserverRequestPacket.FOLLOW_MUNITION) {
             session.lastHeartbeat = now;
             Entity munition = player.serverLevel().getEntity(request.entityId());
             String rejected = followRejection(player, session, munition);
             if (rejected != null) { send(player, session, rejected); return; }
             session.followEntityId = munition.getId(); session.followLostTick = -1; session.followEnd = munition.position();
+            resetVehicleBudget(player,session,munition.position());
             if (LAUNCHES.size() < MAX_LAUNCHES) LAUNCHES.putIfAbsent(munition.getId(), new ObserverLaunch(player.serverLevel().dimension(), 0));
             anchor(player, munition.position(), true);
             session.munitions = munitions(player.serverLevel(), session);
@@ -151,7 +157,7 @@ public final class ObserverServer {
         player.setCamera(player);
         player.setGameMode(GameType.SPECTATOR);
         send(player, session, "观战已开启");
-        if (!follow(player, ship, true)) stop(player, "目标位置不可用，已退出观战", true);
+        if (!follow(player, session,ship, true)) stop(player, "目标位置不可用，已退出观战", true);
     }
 
     @SubscribeEvent
@@ -174,7 +180,8 @@ public final class ObserverServer {
             Object ship = VsPhysics.loadedShipById(player.serverLevel(), session.selectedId);
             if (session.followEntityId != 0) {
                 if (!followMunition(player, session, now)) { stop(player, "目标已卸载或删除，已退出观战", true); continue; }
-            } else if (ship == null ? now >= session.returnGraceUntil : !follow(player, ship, false)) {
+            } else if ((ship == null || !follow(player, session,ship, false)) && now >= session.returnGraceUntil
+                    && !session.anchorBudget.waiting(now)) {
                 // After a munition follow the vehicle may still be streaming back in around the returned anchor.
                 stop(player, "目标已卸载或删除，已退出观战", true); continue;
             }
@@ -183,7 +190,7 @@ public final class ObserverServer {
                 session.targets = roster(player.serverLevel(), player.position(), session.selectedId);
                 if (session.targets.stream().noneMatch(t -> t.shipId() == session.selectedId)) {
                     // A vehicle left behind while following a munition may unload; keep its last entry until it is back.
-                    boolean away = session.followEntityId != 0 || now < session.returnGraceUntil;
+                    boolean away = session.followEntityId != 0 || now < session.returnGraceUntil || session.anchorBudget.waiting(now);
                     if (!away || session.lastSelected == null) { stop(player, "目标位置不可用，已退出观战", true); continue; }
                     session.targets = withEntry(session.targets, session.lastSelected);
                 }
@@ -219,9 +226,11 @@ public final class ObserverServer {
         session.returnGraceUntil = now + RETURN_GRACE_TICKS;
         Object ship = VsPhysics.loadedShipById(player.serverLevel(), session.selectedId);
         if (ship != null) {
-            if (!follow(player, ship, true)) return false;
+            if (!follow(player, session,ship, true)) return false;
         } else if (session.lastSelected != null && anchorable(new Vec3(session.lastSelected.x(), session.lastSelected.y(), session.lastSelected.z()))) {
-            anchor(player, new Vec3(session.lastSelected.x(), session.lastSelected.y() + 16, session.lastSelected.z()), true);
+            Vec3 previous=new Vec3(session.lastSelected.x(), session.lastSelected.y()+16, session.lastSelected.z());
+            anchor(player,previous,true);
+            resetVehicleBudget(player,session,previous);
         } else return false;
         send(player, session, "已返回观战载具");
         return true;
@@ -240,16 +249,41 @@ public final class ObserverServer {
     }
 
     /** Actual player position is a server-selected subscription anchor; client cinema framing is independent. */
-    private static boolean follow(ServerPlayer player, Object ship, boolean selectionChanged) {
+    private static boolean follow(ServerPlayer player, ObserverSession session,Object ship, boolean selectionChanged) {
         Vec3 at = VsPhysics.worldPos(ship);
         if (!anchorable(at)) return false;
-        anchor(player, new Vec3(at.x, at.y + 16, at.z), selectionChanged);
+        Vec3 desired = new Vec3(at.x, at.y + 16, at.z);
+        if (!anchorable(desired)) return false;
+        if (selectionChanged) {
+            anchor(player,desired,true);
+            resetVehicleBudget(player,session,desired);
+            return true;
+        }
+        ObserverAnchorBudget budget = session.anchorBudget;
+        boolean wasPaced = budget.paced(), wasLimited = budget.beyondBurst();
+        var subscribed = player.getLastSectionPos();
+        boolean move = budget.move(player.server.getTickCount(),desired.x,desired.y,desired.z,
+                subscribed.x(),subscribed.z(),player.server.getPlayerList().getViewDistance());
+        if (move) anchor(player,desired,false);
+        if (wasPaced!=budget.paced() || wasLimited!=budget.beyondBurst() || move&&budget.paced())
+            sendAnchor(player,session);
         return true;
+    }
+
+    private static void resetVehicleBudget(ServerPlayer player,ObserverSession session,Vec3 point) {
+        boolean wasPaced=session.anchorBudget.paced();
+        session.anchorBudget.reset(player.server.getTickCount(),point.x,point.y,point.z);
+        if(wasPaced)sendAnchor(player,session);
+    }
+    private static void sendAnchor(ServerPlayer player,ObserverSession session) {
+        Vec3 actual=player.position();
+        ObserverNetwork.sendAnchor(player,new ObserverAnchorPacket(session.selectedId,session.followEntityId,
+                actual.x,actual.y,actual.z,session.anchorBudget.paced(),session.anchorBudget.beyondBurst()));
     }
 
     private static boolean anchorable(Vec3 at) {
         return at != null && ObserverTarget.finite(at.x, at.y, at.z)
-                && Math.abs(at.x) < 29_999_000 && Math.abs(at.z) < 29_999_000;
+                && Math.abs(at.x) < 29_999_000 && Math.abs(at.z) < 29_999_000 && Math.abs(at.y)<30_000_000;
     }
 
     /** Moves only the approved observer. A jump (new target) is one teleport; tracking never makes teleport handshakes. */
@@ -280,9 +314,13 @@ public final class ObserverServer {
         for (Map.Entry<UUID, ObserverSession> e : SESSIONS.entrySet()) {
             if (!e.getValue().recordFeed) continue;
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
-            if (p != null && p.isAlive() && !p.isRemoved() && p.level().dimension().equals(e.getValue().watchDimension)) out.add(p);
+            if (p != null && p.isSpectator() && p.isAlive() && !p.isRemoved() && p.level().dimension().equals(e.getValue().watchDimension)) out.add(p);
         }
         return out;
+    }
+    static boolean recordingIn(ServerLevel level){
+        for(ObserverSession session:SESSIONS.values())if(session.recordFeed&&session.watchDimension.equals(level.dimension()))return true;
+        return false;
     }
 
     /** OBS-05: entity IDs of the munitions seen launched in this dimension while someone observes (ObserverFeedServer's rounds). */

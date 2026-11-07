@@ -177,6 +177,7 @@ public final class AcmRadar {
 				keep = p != null && inGimbal(own, nose, p) && own.distanceTo(p) <= virtualLockRange
 						&& (tickCounter % (TRACK_EVERY * 4) != 0 || AcmSense.clearLos(sl, own, p, myId, virtualLock));
 				if (keep) {
+					com.yourname.radaraddon.observer.ReplayCombatHooks.virtualTrack(sl,myId,virtualLock,own,p);
 					Vec3 v = s.vel() == null ? Vec3.ZERO : s.vel();
 					report(perception, virtualLock, own, p, v.scale(1.0 / 20.0), now, 0.3);
 				}
@@ -191,6 +192,7 @@ public final class AcmRadar {
 	}
 
 	private void dropVirtual(ServerLevel sl, BlockPos worldPosition, long myId) {
+		if(virtualLock!=0L)com.yourname.radaraddon.observer.ReplayCombatEvents.unlock(sl,"acm"+myId);
 		if (warnOn) {
 			AiLockWarnServer.pulse(sl, worldPosition, myId, virtualLock, null, 0, 1, false);
 			warnOn = false;

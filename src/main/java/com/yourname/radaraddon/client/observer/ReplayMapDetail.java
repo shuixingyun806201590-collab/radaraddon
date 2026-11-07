@@ -63,7 +63,7 @@ final class ReplayMapDetail implements AutoCloseable {
             int x=cell%GRID,z=cell/GRID;cell++;
             // No invented ramps into missing heights. Complete local cells retain real relief
             // even when a distant corner of the wide overview has never been surveyed.
-            if(known(x,z)&&known(x+1,z)&&known(x,z+1)&&known(x+1,z+1)) {
+            if(hasColor(x,z)) {
                 boolean raised=height(x,z)!=Short.MIN_VALUE&&height(x+1,z)!=Short.MIN_VALUE
                         &&height(x,z+1)!=Short.MIN_VALUE&&height(x+1,z+1)!=Short.MIN_VALUE;
                 vertex(x,z,raised);vertex(x,z+1,raised);vertex(x+1,z,raised);
@@ -88,7 +88,15 @@ final class ReplayMapDetail implements AutoCloseable {
         } finally {if(data!=null)data.release();VertexBuffer.unbind();}
     }
     private short height(int x,int z){int stride=PIXELS/GRID;return building.heights()[z*stride*building.side()+x*stride];}
-    private boolean known(int x,int z){int stride=PIXELS/GRID;return building.colors()[z*stride*building.side()+x*stride]!=0;}
+    /** A missing corner must not drop an entire 4x4 patch of real coastline.
+     * Transparent texels are discarded by the position_tex_color shader. */
+    private boolean hasColor(int x,int z){
+        int stride=PIXELS/GRID,side=building.side(),first=z*stride*side+x*stride;
+        int[] colors=building.colors();
+        for(int row=0;row<stride;row++)for(int col=0;col<stride;col++)
+            if(colors[first+row*side+col]!=0)return true;
+        return false;
+    }
     private void vertex(int x,int z,boolean raised) {
         builder.vertex(x*building.span()/GRID,raised?height(x,z):64,z*building.span()/GRID)
                 .uv(x/(float)GRID,z/(float)GRID).color(255,255,255,255).endVertex();

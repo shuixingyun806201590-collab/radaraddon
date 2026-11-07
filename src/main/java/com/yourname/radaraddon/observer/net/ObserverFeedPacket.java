@@ -45,6 +45,7 @@ public record ObserverFeedPacket(List<ObserverFeedShip> ships, List<ObserverFeed
             b.writeFloat(s.xx()); b.writeFloat(s.xy()); b.writeFloat(s.xz());
             b.writeFloat(s.yx()); b.writeFloat(s.yy()); b.writeFloat(s.yz());
             b.writeFloat(s.zx()); b.writeFloat(s.zy()); b.writeFloat(s.zz());
+            b.writeLong(s.airframeId());
         }
         List<String> kinds = new ArrayList<>();
         for (ObserverFeedShot s : p.shots) if (!kinds.contains(s.kind())) kinds.add(s.kind());
@@ -68,7 +69,7 @@ public record ObserverFeedPacket(List<ObserverFeedShip> ships, List<ObserverFeed
                     b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(),
                     b.readDouble(), b.readDouble(), b.readDouble(),
                     b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(),
-                    b.readFloat(), b.readFloat(), b.readFloat()));
+                    b.readFloat(), b.readFloat(), b.readFloat(),b.readLong()));
             int k = b.readVarInt();
             if (k < 0 || k > MAX_KINDS) throw new DecoderException("Observer feed kinds exceed limit");
             List<String> kinds = new ArrayList<>(k);

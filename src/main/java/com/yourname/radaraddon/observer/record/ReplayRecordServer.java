@@ -3,11 +3,14 @@ package com.yourname.radaraddon.observer.record;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignPlayerShip;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
+import com.yourname.radaraddon.gps.GpsWorldProfile;
+import com.yourname.radaraddon.gps.ReplayMapWorldKey;
 import com.yourname.radaraddon.guidance.aam.DecoyCloudIndex;
 import com.yourname.radaraddon.guidance.aam.DecoySim;
 import com.yourname.radaraddon.munitions.ChaseableMunitions;
 import com.yourname.radaraddon.observer.ObserverFeedServer;
 import com.yourname.radaraddon.observer.ObserverFeedShip;
+import com.yourname.radaraddon.observer.ReplayCombatEvents;
 import com.yourname.radaraddon.observer.ObserverFeedShot;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.Direction;
@@ -96,7 +99,10 @@ public final class ReplayRecordServer {
         BOXES.clear();
         LABELS.clear();
         models = new ReplayHullCapture();
-        session = new ReplayRecordSession(writer(), root(server), id, n, by == null ? "" : by, now, server.getTickCount());
+        String mapKey = server.isDedicatedServer() ? ReplayMapWorldKey.forServer(server)
+                : GpsWorldProfile.singleplayer(server.getWorldPath(LevelResource.ROOT));
+        session = new ReplayRecordSession(writer(), root(server), id, n, by == null ? "" : by, now, server.getTickCount(), mapKey);
+        capturePendingCombat(server,session);
         RadarAddonMod.LOGGER.info("[ReplayRecord] start {} '{}' by {}", id, n, by);
         return "开始服务器录制「" + n + "」（编号 " + id + "）：全服玩家载具 5 Hz，无人载具 1 Hz，最长 2 小时。";
     }
@@ -104,6 +110,7 @@ public final class ReplayRecordServer {
     public static String stop(MinecraftServer server, String reason) {
         if (!recording()) return "当前没有服务器录制。";
         ReplayRecordSession s = session;
+        capturePendingCombat(server,s);
         s.stop(server.getTickCount(), reason);
         session = null;
         models = null;
@@ -119,6 +126,12 @@ public final class ReplayRecordServer {
     public static String status(MinecraftServer server) {
         if (!recording()) return "当前没有服务器录制。/radar_replay record start [名字] 开始。";
         return session.status(server.getTickCount()) + " · IO 待写 " + String.format(Locale.ROOT, "%.1f MiB", writer().pendingBytes() / 1048576.0);
+    }
+    private static void capturePendingCombat(MinecraftServer server,ReplayRecordSession recording){
+        for(ServerLevel level:server.getAllLevels()){
+            String dim=level.dimension().location().toString();
+            recording.recordCombat(server.getTickCount(),dim,ReplayCombatEvents.capture(level,recording.combatCursor(dim),null,0));
+        }
     }
 
     /** Chat line to every operator online (and the log). */
@@ -224,12 +237,13 @@ public final class ReplayRecordServer {
             }
         }
         BOXES.put(level.dimension(), boxes);
-        session.frame(tick, dim, models.sample(level, hulls), shots(level, crew));
+        session.frame(tick, dim, models.sample(level, hulls), shots(level, crew),
+                ReplayCombatEvents.capture(level,session.combatCursor(dim),null,0));
     }
 
     private static ReplayRecordHull hull(ServerLevel level, String dim, Object ship, boolean crewed, double distance) {
         if (ship == null) return null;
-        ObserverFeedShip pose = ObserverFeedServer.ship(ship);
+        ObserverFeedShip pose = ObserverFeedServer.ship(level,ship);
         if (pose == null) return null;
         ReplayRecordLabel label = LABELS.get(pose.shipId());
         if (label == null) {
@@ -307,6 +321,7 @@ public final class ReplayRecordServer {
     public static void onStopping(ServerStoppingEvent event) {
         if (recording()) RadarAddonMod.LOGGER.info("[ReplayRecord] {}", stop(event.getServer(), "服务器关闭，录制结束"));
         ReplayRecordArchive.clear();
+        ReplayCombatEvents.clear();
         if (writer != null && !writer.drain(30_000)) RadarAddonMod.LOGGER.warn("[ReplayRecord] IO did not finish within 30 s");
     }
 }

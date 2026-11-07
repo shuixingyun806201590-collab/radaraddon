@@ -21,7 +21,7 @@ public class TacticalProbe {
     static ReplayFrame f(long t,double x){return new ReplayFrame(t,List.of(p(1,x)),List.of(shot(x+5)));}
     static ReplayFrame gap(long t){return new ReplayFrame(t,List.of(),List.of());}
     static ReplayClip clip(List<ReplayFrame> frames){return new ReplayClip(2,"minecraft:overworld",1,"stop",List.of(new ReplayBody(1,"plane",4,2,8,2,v(0),List.of(),false,"unknown")),frames,"海猴_服务器");}
-    static Path dir(Path game,String key,String dim)throws Exception{Path d=game.resolve("radaraddon/worldmap").resolve(key).resolve(ReplayMapArchive.segment(dim));Files.createDirectories(d);return d;}
+    static Path dir(Path game,String key,String dim)throws Exception{Path d=game.resolve("radaraddon/worldmap").resolve(key).resolve(com.yourname.radaraddon.gps.GpsWorldProfile.dimension(dim));Files.createDirectories(d);return d;}
     static Path tile(Path dir,int lod,int rx,int rz,int color,int height,boolean extra)throws Exception{
         Path file=dir.resolve("l"+lod+"_"+rx+"_"+rz+".bin");
         try(var out=new DataOutputStream(new DeflaterOutputStream(Files.newOutputStream(file)))){
@@ -71,8 +71,18 @@ public class TacticalProbe {
         trails=new ReplayTrailWindow();trails.update(clip(dense),30000,30);ok(trails.capped(),"budget truncation visible");
         Path game=work.resolve("game");Path gps=dir(game,"server","minecraft:overworld");
         dir(game,"netherOnly","minecraft:the_nether");dir(game,"other","minecraft:overworld");
-        ok(ReplayMapArchive.profiles(game,"minecraft:overworld").equals(List.of("other","server")),"dimension-filtered sorted profiles");
+        ok(ReplayMapArchive.hasMap(game,"server","minecraft:overworld"),"exact recording world and dimension exist");
+        ok(!ReplayMapArchive.hasMap(game,"netherOnly","minecraft:overworld"),"same world in another dimension cannot match");
+        ok(!ReplayMapArchive.hasMap(game,"missing","minecraft:overworld"),"another world's overworld cannot match");
+        ok(!ReplayMapArchive.hasMap(game,"","minecraft:overworld"),"missing recorded world identity cannot match");
         ok(ReplayMapArchive.segment("地址:25565").equals("地址_25565"),"same GPS directory sanitizer");
+        for(var pair:List.of(List.of("a:b_c","a_b:c"),List.of("mod:foo/bar","mod:foo_bar"))){
+            String one=pair.get(0),two=pair.get(1);
+            Files.createDirectories(game.resolve("radaraddon/worldmap/server").resolve(ReplayMapArchive.segment(one)));
+            ok(!ReplayMapArchive.hasMap(game,"server",one)&&!ReplayMapArchive.hasMap(game,"server",two),"ambiguous old custom directory is never adopted");
+            tile(dir(game,"server",one),0,0,0,0xff7c3219,73,false);
+            ok(ReplayMapArchive.hasMap(game,"server",one)&&!ReplayMapArchive.hasMap(game,"server",two),"custom names that previously collided use distinct sources");
+        }
         tile(gps,0,-1,-1,0xff408020,87,false);
         var patch=load(game,"server",-128,-128);
         int centre=(ReplayMapArchive.SIDE/2)*ReplayMapArchive.SIDE+ReplayMapArchive.SIDE/2;
@@ -106,7 +116,7 @@ public class TacticalProbe {
         reject(()->ReplayMapArchive.load(game,"server","minecraft:overworld",0,0,65536),"oversized map window");
         Path link=game.resolve("radaraddon/worldmap/linked");
         try{Files.createSymbolicLink(link,game.resolve("radaraddon/worldmap/server"));
-            ok(!ReplayMapArchive.profiles(game,"minecraft:overworld").contains("linked"),"symlink profile excluded");
+            ok(!ReplayMapArchive.hasMap(game,"linked","minecraft:overworld"),"symlink profile excluded");
         }catch(FileSystemException|UnsupportedOperationException denied){System.out.println("SKIP symlink creation: OS denied; traversal covered");}
         Path newer=dir(game,"schema8","minecraft:overworld");
         tileV8(newer,1,0xff557733,143,GpsTileData.OBSERVED);
@@ -131,7 +141,7 @@ public class TacticalProbe {
             if(covered)expected++;
         }
         ok(sparsePatch.known()==expected,"fine tile area coverage includes crossed boundaries; missing fallbacks never erase south/east");
-        ok(sparsePatch.note().contains("灰网格")&&sparsePatch.note().contains("覆盖"),"unknown coverage explicitly described");
+        ok(sparsePatch.note().contains("雾色为未测绘区域")&&sparsePatch.note().contains("覆盖"),"unknown matte explicitly described");
         Path wide=dir(game,"wide","minecraft:overworld");
         for(int z=0;z<17;z++)for(int x=0;x<18;x++)tile(wide,0,x,z,0xff376a94,88,false);
         var wideCache=new ReplayMapCache();
@@ -146,7 +156,7 @@ public class TacticalProbe {
         ok(!detailPatch.relief()&&detailPatch.heights()[512*detailPatch.side()+512]==88&&detailPatch.heights()[0]==Short.MIN_VALUE,"local surveyed height remains real despite missing distant cells; unknown height remains sentinel");
         var sharpPatch=ReplayMapArchive.load(game,"wide","minecraft:overworld",2048,2048,8192,new ReplayMapCache(),2048);
         ok(sharpPatch.side()==2049&&sharpPatch.step()==4&&sharpPatch.known()==18*17*64*64,"wide screen texture increases coverage resolution fourfold with a fixed 2048-square budget");
-        ok(sharpPatch.note().contains("显示4.0格/像素，原图1格/点")&&sharpPatch.note().contains("灰网格"),"status distinguishes rendering resolution from source data and unknown coverage");
+        ok(sharpPatch.note().contains("显示4.0格/像素，原图1格/点")&&sharpPatch.note().contains("未测绘"),"status distinguishes rendering resolution from source data and unknown coverage");
         Path pixels=dir(game,"pixels","minecraft:overworld");
         int[] c=new int[65536];short[] h=new short[65536];byte[] q=new byte[65536];
         Arrays.fill(h,Short.MIN_VALUE);c[17+31*256]=0xffc03060;h[17+31*256]=73;q[17+31*256]=GpsTileData.OBSERVED;
@@ -155,10 +165,30 @@ public class TacticalProbe {
         ok(pixelsPatch.step()==1&&pixelsPatch.colors()[17+31*pixelsPatch.side()]==0xffc03060,"one-block detail retained at 512-block view");
         ok(pixelsPatch.displayColor(17,31)==0xffc03060,"isolated known pixel survives unknown neighbours without blending");
         ok(pixelsPatch.colors()[18+31*pixelsPatch.side()]==0&&(pixelsPatch.displayColor(18,31)>>>24)==255,"unknown grid is display-only, raw map stays unknown");
-        ok(pixelsPatch.displayColor(16,32)!=pixelsPatch.displayColor(18,31),"unknown area grid has visible pattern rather than black void");
+        ok(pixelsPatch.displayColor(18,31)!=0xff80919d&&pixelsPatch.displayColor(80,80)==0xff80919d,"isolated survey gets a local fade, remote unknown remains fog");
+        int[] edge=new int[513*513];
+        int sea=0xff254c87;
+        for(int z=0;z<513;z++)Arrays.fill(edge,z*513,z*513+256,sea);
+        var matte=ReplayMapMatte.build(edge,513,256*513);
+        int previous=(sea>>16)&255,biggest=0;
+        for(int x=256;x<300;x++){
+            int r=(matte.color(x,160)>>16)&255;
+            biggest=Math.max(biggest,Math.abs(r-previous));previous=r;
+            ok(edge[160*513+x]==0,"display fade never sets raw coverage");
+        }
+        ok(biggest<=20&&matte.color(300,160)==ReplayMapMatte.FOG,"no abrupt rectangular colour break at the edge of a uniform sea tile");
+        ok(ReplayMapMatte.build(new int[513*513],513,0)==null,"entirely unsurveyed area has no guide allocation");
+        System.out.println("unknown edge max red-channel jump: plain="+(((ReplayMapMatte.FOG>>16)&255)-((sea>>16)&255))+" fog="+biggest);
         var areaPatch=ReplayMapArchive.load(game,"pixels","minecraft:overworld",4096,4096,8192,new ReplayMapCache(),2048);
         ok(areaPatch.colors()[4+7*areaPatch.side()]==0xffc03060&&areaPatch.known()==1,"4-block area sampling retains an isolated known pixel missed by point sampling");
         ok(areaPatch.colors()[5+7*areaPatch.side()]==0&&!areaPatch.relief(),"area sampling does not fill adjacent unknown cells or invent complete terrain height");
+        tileV8(pixels,1,0xff315781,93,GpsTileData.SEED);
+        c[17+31*256]=0xffc03060;h[17+31*256]=Short.MIN_VALUE;
+        GpsTileCodec.write(pixels.resolve("l0_0_0.bin"),new GpsTileData(0,0,0,c,h,q,new long[4]));
+        var merged=ReplayMapArchive.load(game,"pixels","minecraft:overworld",256,256,512,new ReplayMapCache(),1024,true);
+        int mixed=62*merged.side()+34;
+        ok(merged.colors()[mixed]==0xffc03060&&merged.heights()[mixed]==93,"fine known colour without height uses complete coarser same-world seed height");
+        ok(merged.note().contains("含预测地形"),"coarser predicted height identified alongside overlaid fine colour");
         ReplayMapCache reusable=new ReplayMapCache();var first=reusable.read(pixels,0,0,0);
         ok(first==reusable.read(pixels,0,0,0),"unchanged tile reused without another decoder allocation");
         var pixelFile=pixels.resolve("l0_0_0.bin");var stamp=Files.getLastModifiedTime(pixelFile);
@@ -185,8 +215,8 @@ def main():
         probe.write_text(JAVA, encoding="utf-8")
         classes = work / "classes"
         classes.mkdir()
-        production = [p for p in PKG.glob("*.java") if p.name not in excluded]
-        production.extend(ROOT / "src/main/java/com/yourname/radaraddon/gps" / name for name in ["GpsTileCodec.java", "GpsTileData.java"])
+        production = [PKG.parents[2]/'observer/ReplayCombatEvent.java'] + [p for p in PKG.glob("*.java") if p.name not in excluded]
+        production.extend(ROOT / "src/main/java/com/yourname/radaraddon/gps" / name for name in ["GpsTileCodec.java", "GpsTileData.java","GpsWorldProfile.java"])
         subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), *map(str, production), str(probe)], check=True)
         subprocess.run([str(java), "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.TacticalProbe", str(work)], check=True)
 

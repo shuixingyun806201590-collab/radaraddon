@@ -38,6 +38,7 @@ public final class WorldMapClient {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        GpsClientWorldKey.logout(event.getConnection());
         try {
             WorldMapEngine.INSTANCE.onLogout();
             WorldMapShips.clear();

@@ -7,11 +7,12 @@ package com.yourname.radaraddon.observer;
  */
 public record ObserverFeedShip(long shipId, double minX, double minY, double minZ, double maxX, double maxY, double maxZ,
                                double cx, double cy, double cz,
-                               float xx, float xy, float xz, float yx, float yy, float yz, float zx, float zy, float zz) {
+                               float xx, float xy, float xz, float yx, float yy, float yz, float zx, float zy, float zz,
+                               long airframeId) {
     public static final double MAX_COORD = 30_000_000, MAX_SPAN = 4096;
 
     public boolean valid() {
-        return shipId > 0 && ObserverTarget.finite(minX, minY, minZ) && ObserverTarget.finite(maxX, maxY, maxZ)
+        return shipId > 0 && airframeId>0 && ObserverTarget.finite(minX, minY, minZ) && ObserverTarget.finite(maxX, maxY, maxZ)
                 && ObserverTarget.finite(cx, cy, cz) && maxX > minX && maxY > minY && maxZ > minZ
                 && maxX - minX <= MAX_SPAN && maxY - minY <= MAX_SPAN && maxZ - minZ <= MAX_SPAN
                 && Math.abs(minX) < 2_000_000_000 && Math.abs(maxX) < 2_000_000_000 && Math.abs(minZ) < 2_000_000_000 && Math.abs(maxZ) < 2_000_000_000
@@ -23,5 +24,9 @@ public record ObserverFeedShip(long shipId, double minX, double minY, double min
     private static boolean axis(float x, float y, float z) {
         double l = (double) x * x + (double) y * y + (double) z * z;
         return Double.isFinite(l) && l > 1.0e-6 && l < 10000;
+    }
+    public ObserverFeedShip(long shipId,double minX,double minY,double minZ,double maxX,double maxY,double maxZ,
+                            double cx,double cy,double cz,float xx,float xy,float xz,float yx,float yy,float yz,float zx,float zy,float zz){
+        this(shipId,minX,minY,minZ,maxX,maxY,maxZ,cx,cy,cz,xx,xy,xz,yx,yy,yz,zx,zy,zz,shipId);
     }
 }

@@ -8,7 +8,7 @@ import java.util.UUID;
  * (dimension, start time, stop reason, kind palette, munition rows and their kind index, bodies) and the frame count of the frame bytes
  * the IO thread already appended. Top-level record.
  */
-public record ReplayRecordHeader(String dimension, int index, long startedAtEpochMs, String stopReason, List<String> kinds,
+public record ReplayRecordHeader(String dimension, String mapKey, int index, long startedAtEpochMs, String stopReason, List<String> kinds,
                                  List<UUID> munitions, List<Integer> munitionKinds, List<ReplayRecordBody> bodies, int frames,
-                                 long durationMs) {
+                                 long durationMs,List<com.yourname.radaraddon.observer.ReplayCombatEvent> events) {
 }

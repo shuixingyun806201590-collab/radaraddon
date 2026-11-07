@@ -96,7 +96,7 @@ def main():
         harness = p/'PoseSamplerChecks.java'
         harness.write_text(HARNESS, encoding='utf-8')
         subprocess.run([javac, '--release', '17', '-encoding', 'UTF-8', '-d', tmp,
-                        *[str(SRC/(name+'.java')) for name in SOURCES], str(harness)], check=True)
+                        str(SRC.parents[2]/'observer/ReplayCombatEvent.java'), *[str(SRC/(name+'.java')) for name in SOURCES], str(harness)], check=True)
         subprocess.run([java, '-cp', tmp, 'PoseSamplerChecks'], check=True)
         production = (SRC/'ReplayPoseSampler.java').read_text(encoding='utf-8')
         mutations = {

@@ -78,6 +78,10 @@ S['net/minecraft/world/phys/EntityHitResult.java']='package net.minecraft.world.
 for name in ['BombtansheEntity','RocketstanshewuEntity']:
     if 'onHitEntity(' not in S[f'com/yourname/radaraddon/bread/entity/{name}.java']: augment(f'com/yourname/radaraddon/bread/entity/{name}.java',' public void onHitEntity(net.minecraft.world.phys.EntityHitResult hit){}')
 augment('com/yourname/radaraddon/vs2/WorldShipRayHit.java',' public net.minecraft.core.BlockPos blockPos(){return net.minecraft.core.BlockPos.containing(location);} public net.minecraft.world.phys.BlockHitResult toBlockHit(){return new net.minecraft.world.phys.BlockHitResult(location);}')
+S['com/yourname/radaraddon/observer/ReplayCombatHooks.java']='''package com.yourname.radaraddon.observer; import com.yourname.radaraddon.vs2.WorldShipRayHit; public class ReplayCombatHooks{
+ public static int contacts;public static WorldShipRayHit last;
+ public static void hull(Object l,Object round,WorldShipRayHit h){if(h!=null){last=h;contacts++;}}
+}'''
 S['com/yourname/radaraddon/vs2/WorldShipRayTarget.java']='package com.yourname.radaraddon.vs2; public record WorldShipRayTarget(Object ship,long id,net.minecraft.world.phys.AABB bounds){}'
 vs_key='com/yourname/radaraddon/vs2/VS2ReflectionHelper.java'
 if 'chunkRegionTouchesShipyard' not in S.get(vs_key,''):
@@ -218,17 +222,21 @@ public class FarRuntimeHarness {
   ServerLevel hitL=new ServerLevel();hitL.entitiesReady=false;
   for(int cx=-8;cx<=8;cx++)for(int cz=-8;cz<=8;cz++)load(hitL,cx,cz);
   MunitionRecord h=add(hitL,1,1);
+  int observedBefore=com.yourname.radaraddon.observer.ReplayCombatHooks.contacts;
   int freezesBefore=com.yourname.radaraddon.destruction.RuntimeImpactFreeze.freezes,putsBefore=com.yourname.radaraddon.destruction.ImpactSnapshots.puts;
   WorldShipRayClip.forced=new Vec3(6,160,1);
   for(int n=0;n<12&&!h.pendingImpact;n++)tick(hitL);
   long contactTick=hitL.getGameTime();
   check(h.pendingImpact&&h.contact!=null,"fx02 b2: the flight loop confirmed a contact");
+  check(com.yourname.radaraddon.observer.ReplayCombatHooks.contacts==observedBefore+1&&com.yourname.radaraddon.observer.ReplayCombatHooks.last==h.contact.hit(),
+    "recorder receives the swept physical contact on its tick");
   check(com.yourname.radaraddon.destruction.RuntimeImpactFreeze.freezes==freezesBefore+1&&com.yourname.radaraddon.destruction.RuntimeImpactFreeze.lastFreezeTick==contactTick
    &&com.yourname.radaraddon.destruction.RuntimeImpactFreeze.lastHadContact,"fx02 b2: snapshot frozen on the contact tick with its sweep and hit");
   for(int n=0;n<3;n++)tick(hitL);
   check(!h.terminated&&com.yourname.radaraddon.destruction.RuntimeImpactFreeze.freezes==freezesBefore+1,"fx02 b2: waiting for event chunks neither commits nor re-freezes");
   hitL.entitiesReady=true;tick(hitL);tick(hitL);
   check(h.terminated&&com.yourname.radaraddon.destruction.ImpactSnapshots.puts==putsBefore+1,"fx02 b2: the commit hands over exactly one snapshot");
+  check(com.yourname.radaraddon.observer.ReplayCombatHooks.contacts==observedBefore+1,"chunk readiness wait and delayed detonation do not duplicate a physical contact");
   check(com.yourname.radaraddon.destruction.ImpactSnapshots.lastCollidedAt==contactTick&&com.yourname.radaraddon.destruction.ImpactSnapshots.lastTick>contactTick,
    "fx02 b2: handed over at commit, contact tick kept ("+com.yourname.radaraddon.destruction.ImpactSnapshots.lastCollidedAt+" vs "+contactTick+")");
   WorldShipRayClip.forced=null;

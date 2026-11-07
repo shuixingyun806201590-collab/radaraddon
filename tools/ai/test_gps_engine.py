@@ -12,6 +12,9 @@ WM = SRC / 'com/yourname/radaraddon/client/worldmap'
 GPS = SRC / 'com/yourname/radaraddon/gps'
 STUBS = dict(GPU_STUBS)
 STUBS.update({
+'com/yourname/radaraddon/client/worldmap/GpsClientWorldKey.java': '''package com.yourname.radaraddon.client.worldmap;
+import net.minecraft.client.Minecraft;
+class GpsClientWorldKey {static boolean pending;static String key="";static boolean waiting(Minecraft mc){return pending;}static String get(Minecraft mc){return key;}}''',
 'net/minecraft/resources/ResourceLocation.java': '''package net.minecraft.resources;public record ResourceLocation(String namespace,String path){public String getNamespace(){return namespace;}public String toString(){return namespace+":"+path;}}''',
 'net/minecraft/util/Mth.java': '''package net.minecraft.util;public class Mth{public static int floor(double n){return (int)Math.floor(n);}public static int clamp(int n,int a,int b){return Math.max(a,Math.min(b,n));}public static double clamp(double n,double a,double b){return Math.max(a,Math.min(b,n));}}''',
 'net/minecraft/world/phys/Vec3.java': '''package net.minecraft.world.phys;public class Vec3{public final double x,y,z;public Vec3(double a,double b,double c){x=a;y=b;z=c;}}''',
@@ -40,7 +43,7 @@ static void reset(){ready.clear();requested.clear();saved.clear();acceptsLoads=a
 ''',
 'com/yourname/radaraddon/client/worldmap/WorldMapDh.java': '''package com.yourname.radaraddon.client.worldmap;import java.util.*;import net.minecraft.client.multiplayer.ClientLevel;class WorldMapDh{static final Set<String> visited=new HashSet<>();static boolean enabled;static int[] column(ClientLevel level,int wx,int wz){visited.add(wx+":"+wz);return enabled?new int[]{0xff558877,91}:null;}static boolean budgetSkip(){return false;}static void onLogout(){}}''',
 'com/yourname/radaraddon/client/worldmap/WorldMapPreview.java': '''package com.yourname.radaraddon.client.worldmap;import java.util.*;import net.minecraft.client.Minecraft;import net.minecraft.client.multiplayer.ClientLevel;import com.yourname.radaraddon.gps.GpsMapSample;
-class WorldMapPreview{static int requestCalls;static boolean enabled=true;static final Queue<GpsMapSample> points=new ArrayDeque<>();static final Set<String> requests=new HashSet<>();static void tick(Minecraft mc,ClientLevel l){}static void onLogout(){points.clear();}static GpsMapSample poll(){return points.poll();}static boolean request(Minecraft mc,ClientLevel level,int x,int z,int step){requestCalls++;if(enabled)requests.add(x+":"+z+":"+step);return enabled;}static boolean unavailable(){return !enabled;}static String status(){return "stub seed";}}''',
+class WorldMapPreview{static int requestCalls;static boolean enabled=true,emit;static final Queue<GpsMapSample> points=new ArrayDeque<>();static final Set<String> requests=new HashSet<>();static void tick(Minecraft mc,ClientLevel l){}static void onLogout(){points.clear();}static GpsMapSample poll(){return points.poll();}static boolean request(Minecraft mc,ClientLevel level,int x,int z,int step){requestCalls++;if(enabled){requests.add(x+":"+z+":"+step);if(emit)for(int i=0;i<64;i++)points.add(new GpsMapSample(x+(i%8)*step,z+(i/8)*step,step,0xff359063,112));}return enabled;}static boolean unavailable(){return !enabled;}static String status(){return "stub seed";}}''',
 'com/yourname/radaraddon/client/worldmap/WorldMapSharedAtlas.java': '''package com.yourname.radaraddon.client.worldmap;import java.util.*;import net.minecraft.client.Minecraft;import net.minecraft.client.multiplayer.ClientLevel;
 class WorldMapSharedAtlas{static int requestCalls;static boolean unavailable=true;static final Queue<GpsAtlasSample> points=new ArrayDeque<>();static final Set<String> requests=new HashSet<>();static void tick(Minecraft mc,ClientLevel level){}static void onLogout(){points.clear();}static GpsAtlasSample poll(){return points.poll();}static boolean request(Minecraft mc,ClientLevel level,int x,int z,int step){requestCalls++;requests.add(x+":"+z+":"+step);return true;}static boolean unavailable(){return unavailable;}static String status(){return "stub atlas";}}''',
 'com/yourname/radaraddon/client/worldmap/WorldMapSampler.java': '''package com.yourname.radaraddon.client.worldmap;import net.minecraft.client.multiplayer.ClientLevel;import net.minecraft.world.level.chunk.LevelChunk;
@@ -200,6 +203,28 @@ public class GpsEngineProbe{
    ok(WorldMapSharedAtlas.requests.stream().anyMatch(s->Math.abs(Integer.parseInt(s.split(":")[0])-center)<512),"five-tick request pacing fairly serves panel "+i);
   }
   ok(WorldMapSharedAtlas.requestCalls<=10&&WorldMapPreview.requestCalls<=10,"multiple panels share the same bounded network budget");
+  e=engine();WorldMapPreview.emit=true;
+  WorldMapSurveyFocus.set(List.of(new double[]{16000,16000},new double[]{32000,32000}));
+  var panel=view(-10000,-10000);
+  for(int i=0;i<401;i++){e.noteView(panel,256,256);e.tick(mc);}
+  long footprints=WorldMapPreview.requests.stream().filter(s->s.endsWith(":128")).count();
+  System.out.println("recording survey distinct 1km seed patches over 20s with an open panel: "+footprints);
+  ok(footprints==40,"two distant aircraft retain independent seed cursors even with open panel");
+  ok(e.qualityAt(16000,16000)==2&&e.heightAt(16000,16000)==112&&e.qualityAt(32000,32000)==2,"both recording positions reach GPS cache with predicted heights");
+  ok(WorldMapPreview.requestCalls<=81&&WorldMapPreview.requests.stream().anyMatch(s->s.startsWith("-")),"existing four-per-second budget still serves foreground panel");
+  WorldMapSurveyFocus.set(List.of());WorldMapPreview.emit=false;
+  e=engine();GpsClientWorldKey.key="replayworld_test";e.tick(mc);long downloadArea=WorldMapSurveyFocus.area(24000,24000);
+  e.surveyRecording(mc,"different","minecraft:overworld",List.of(downloadArea));
+  e.surveyRecording(mc,WorldMapEngine.replayMapKey(mc),"minecraft:the_nether",List.of(downloadArea));
+  ok(((List<?>)field(e,"downloadedRoute")).isEmpty(),"different world or dimension cannot enqueue download terrain work");
+  e.surveyRecording(mc,WorldMapEngine.replayMapKey(mc),"minecraft:overworld",List.of(downloadArea));
+  for(int i=0;i<50;i++)e.tick(mc);
+  ok(WorldMapPreview.requests.stream().anyMatch(s->s.startsWith("23552:23552:128")),"verified segment footprint reaches seed channel");
+  field(e,"routeExpires",0L);
+  for(int i=0;i<15;i++)e.tick(mc);
+  ok(((List<?>)field(e,"downloadedRoute")).isEmpty(),"expired route releases queued survey areas");
+  e.surveyRecording(mc,WorldMapEngine.replayMapKey(mc),"minecraft:overworld",List.of(downloadArea));
+  e.onLogout();GpsClientWorldKey.key="";ok(((List<?>)field(e,"downloadedRoute")).isEmpty()&&((Map<?,?>)field(e,"recordingWindows")).isEmpty(),"logout clears routes and scan progress");
   e=engine();mc.level.live=false;int reads=mc.level.chunks.reads;e.noteView(view(0,0),64,64);e.tick(mc);
   ok(mc.level.chunks.reads==reads,"fake level never sampled");
   e=engine();Path saveRoot=Path.of(args[0]);mc.localServer=new Minecraft.Server(saveRoot.resolve("save-a"),"Same World");e.tick(mc);String firstMap=WorldMapEngine.replayMapKey(mc);Path firstDirectory=dir(e);
@@ -208,6 +233,19 @@ public class GpsEngineProbe{
   mc.localServer=new Minecraft.Server(saveRoot.resolve("placeholder/../save-a"),"Renamed World");
   ok(firstMap.equals(WorldMapEngine.replayMapKey(mc)),"normalized save identity survives display renaming and equivalent paths");
   mc.localServer=new Minecraft.Server(saveRoot.resolve("x".repeat(240)),"Long name");ok(WorldMapEngine.replayMapKey(mc).length()<256,"long save folder names stay within replay map-key limit");
+  mc.localServer=null;mc.current.ip="test.example:25565";e.tick(mc);
+  ok(WorldMapEngine.replayMapKey(mc).isEmpty()&&dir(e).getParent().endsWith("test.example_25565"),"GPS without handshake retains its address cache but cannot identify a replay world");
+  mc.current.ip="";ok(WorldMapEngine.replayMapKey(mc).isEmpty(),"missing host does not use a shared anonymous profile");
+  mc.current.ip="测".repeat(90);ok(WorldMapEngine.replayMapKey(mc).isEmpty(),"unencodable host leaves recording usable without a map");
+  mc.current.ip="same.example:25565";GpsClientWorldKey.pending=true;e.tick(mc);
+  ok(WorldMapEngine.replayMapKey(mc).isEmpty()&&e.getOrCreate(0,0,0)==null,"pending server ID suspends sampling before writing an address bucket");
+  GpsClientWorldKey.pending=false;GpsClientWorldKey.key="replayworld_00000000-0000-0000-0000-000000000001";e.tick(mc);
+  ok(dir(e).getParent().endsWith(GpsClientWorldKey.key)&&WorldMapEngine.replayMapKey(mc).equals(GpsClientWorldKey.key),"remote replay and surveyed tiles share the save ID");
+  Path verifiedDir=dir(e);mc.current.ip="another.alias:25565";e.tick(mc);
+  ok(dir(e).equals(verifiedDir),"different address of same save retains the map");
+  GpsClientWorldKey.key="replayworld_00000000-0000-0000-0000-000000000002";e.tick(mc);
+  ok(!dir(e).equals(verifiedDir)&&dir(e).getParent().endsWith(GpsClientWorldKey.key),"same address with another save selects a different map");
+  GpsClientWorldKey.key="";
   e=engine();WorldMapDisk.acceptsSaves=false;Path lastWorld=dir(e),priorWorld=lastWorld.resolveSibling("previous_world");
   e.getOrCreate(0,0,0).setSample(0,0xffbb5500,190,4);
   @SuppressWarnings("unchecked") ArrayDeque<WorldMapRetiredTile> backlog=(ArrayDeque<WorldMapRetiredTile>)field(e,"retired");
@@ -241,7 +279,7 @@ def main():
         probe.write_text(PROBE, encoding='utf8')
         files.append(probe)
         files += [WM / (name+'.java') for name in ['WorldMapEngine', 'WorldMapViewport', 'WorldMapFoldJob', 'WorldMapRetiredTile', 'WorldMapCoords', 'WorldMapView', 'WorldMapTile', 'WorldMapLoadResult', 'GpsAtlasSample', 'WorldMapSurveyFocus']]
-        files += [GPS / (name+'.java') for name in ['GpsTileData', 'GpsTerrainReducer', 'GpsMapSample']]
+        files += [GPS / (name+'.java') for name in ['GpsTileData', 'GpsTerrainReducer', 'GpsMapSample', 'GpsWorldProfile','GpsMapRules']]
         classes = work / 'classes'
         classes.mkdir()
         subprocess.run([str(javac), '-encoding', 'UTF-8', '-d', str(classes), *map(str, files)], check=True)

@@ -9,6 +9,8 @@ import java.util.List;
 /** Client-thread-only progressive hull capture; never stores block entities or live ship objects. */
 final class ReplayBodyCapture {
     final long id;
+    long airframeId;
+    boolean airframeKnown;
     final String name;
     final int facing;
     final Vec3 anchor;
@@ -29,7 +31,7 @@ final class ReplayBodyCapture {
     String error = "";
 
     ReplayBodyCapture(ObserverTarget target, AABB bounds) {
-        id = target.shipId(); name = target.name(); facing = target.facing(); anchor = bounds.getCenter();
+        id = target.shipId();airframeId=id; name = target.name(); facing = target.facing(); anchor = bounds.getCenter();
         sizeX = bounds.getXsize(); sizeY = bounds.getYsize(); sizeZ = bounds.getZsize();
         minX = (int) Math.floor(bounds.minX); minY = (int) Math.floor(bounds.minY); minZ = (int) Math.floor(bounds.minZ);
         nx = (int) Math.ceil(bounds.maxX) - minX; ny = (int) Math.ceil(bounds.maxY) - minY; nz = (int) Math.ceil(bounds.maxZ) - minZ;
@@ -64,6 +66,6 @@ final class ReplayBodyCapture {
         if (cursor < Math.min(totalCells, ReplayLimits.MAX_SCAN_CELLS)) note += "；停止时外观尚未采完";
         if (!error.isEmpty()) note += "；" + error;
         return new ReplayBody(id, name, sizeX, sizeY, sizeZ, facing,
-                new ReplayVec3(minX - anchor.x, minY - anchor.y, minZ - anchor.z), blocks, complete, note);
+                new ReplayVec3(minX - anchor.x, minY - anchor.y, minZ - anchor.z), blocks, complete, note,airframeId);
     }
 }

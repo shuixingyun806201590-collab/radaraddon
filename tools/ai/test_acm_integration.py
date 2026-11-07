@@ -217,7 +217,10 @@ def host_ship():
     if 'DsFireGate.fireSlot(sl, slot, targetShipId, policy, true, myId)' not in racks:
         fail('AcmRacks does not launch with hostShipId = myId')
     filt = strip(read(SRC / 'combat/IncomingMunitionFilter.java'))
-    if 'if (host == ownShipId) return true;' not in filt:
+    iff = strip(read(SRC / 'combat/MunitionIffRule.java'))
+    if ('LaunchIdentity.facts(level, ownShipId, ownCode, e)' not in filt
+            or 'if (MunitionIffRule.friendly(facts)) return true;' not in filt
+            or 'f.hostShip == own' not in iff or 'own(f)' not in iff):
         fail('IncomingMunitionFilter no longer ignores own host-stamped munitions')
     sense = strip(read(ACM / 'AcmSense.java'))
     if 'IncomingMunitionFilter.ignoreForWarnAndAps(sl, myId, own, e)' not in sense:

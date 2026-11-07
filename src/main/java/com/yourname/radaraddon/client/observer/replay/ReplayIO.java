@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.client.observer.replay;
 
 import java.io.*;
+import com.yourname.radaraddon.observer.ReplayCombatEvent;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -60,26 +61,78 @@ public final class ReplayIO {
         }, IO);
     }
 
-    /** OBS-07: a downloaded server segment, saved as a local recording (srv-*.rarpl) after it decodes; an existing copy is kept. */
+    /** Import a detached segment without guessing the GPS profile of its source. */
     public static CompletableFuture<Path> importAsync(Path gameDir, String name, byte[] bytes) {
-        return CompletableFuture.supplyAsync(() -> { try { return importFile(gameDir, name, bytes); } catch (IOException e) { throw new java.util.concurrent.CompletionException(e); } }, IO);
+        return importAsync(gameDir, name, bytes, "", "");
     }
 
-    static Path importFile(Path gameDir, String name, byte[] bytes) throws IOException {
+    public static CompletableFuture<Path> importAsync(Path gameDir, String name, byte[] bytes, String dimension, String mapKey) {
+        return importAsync(gameDir, name, bytes, dimension, mapKey, "");
+    }
+
+    /** The server archive is scoped to its save. Only its connected client knows the local GPS profile. */
+    public static CompletableFuture<Path> importAsync(Path gameDir, String name, byte[] bytes, String dimension, String mapKey, String rawName) {
+        return importAsync(gameDir,name,bytes,dimension,mapKey,rawName,null);
+    }
+
+    public static CompletableFuture<Path> importAsync(Path gameDir, String name, byte[] bytes, String dimension, String mapKey, String rawName,
+                                                     java.util.function.Consumer<ReplayClip> onSaved) {
+        return CompletableFuture.supplyAsync(() -> {
+            try { return importFile(gameDir, name, bytes, dimension, mapKey, rawName,onSaved); }
+            catch (IOException e) { throw new java.util.concurrent.CompletionException(e); }
+        }, IO);
+    }
+
+    private static Path importFile(Path gameDir, String name, byte[] bytes, String dimension, String mapKey, String rawName,
+                                   java.util.function.Consumer<ReplayClip> onSaved) throws IOException {
         if (name == null || !name.matches("srv-[A-Za-z0-9_.-]{1,220}\\.rarpl") || name.contains("..")) throw new IOException("下载文件名无效");
         if (bytes == null || bytes.length > ReplayLimits.MAX_FILE_BYTES) throw new IOException("下载文件过大");
         Path dir = directory(gameDir);
         Files.createDirectories(dir);
         Path target = dir.resolve(name);
-        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) return target;
-        if (list(gameDir).size() >= ReplayLimits.MAX_DIRECTORY_FILES) throw new IOException("本地录像已达 128 份，请先移走旧录像");
+        Path copied = null;
+        if (rawName.matches("[a-z0-9_.-]+-[0-9]{3}\\.rarpl") && !rawName.contains("..")) copied = dir.resolve(rawName);
         Path temp = dir.resolve(name + "." + UUID.randomUUID() + ".partial");
         try {
             Files.write(temp, bytes, StandardOpenOption.CREATE_NEW);
-            read(temp);   // only a file the codec accepts is published
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
+            ReplayClip clip = read(temp);
+            if (!dimension.isEmpty() && !dimension.equals(clip.dimension())) throw new IOException("下载录像维度与服务器目录不符");
+            boolean originalMatches = matches(temp, target);
+            boolean copiedMatches = matches(temp, copied);
+            if (!dimension.isEmpty() && !mapKey.isEmpty() && !mapKey.equals(clip.mapKey()) && clip.version() >= 2) {
+                // A LAN guest caches the host's integrated save under its remote world key.
+                if (!clip.mapKey().isEmpty() && !(clip.mapKey().startsWith("singleplayer_") && mapKey.startsWith("replayworld_")))
+                    throw new IOException("录像世界与下载连接不一致");
+                ReplayClip bound = new ReplayClip(clip.version(), clip.dimension(), clip.startedAtEpochMs(),
+                        clip.stopReason(), clip.bodies(), clip.frames(), mapKey,clip.events());
+                Files.delete(temp);
+                writeAtomic(temp, bound);
+                clip=bound;
+            }
+            // The user may already have copied the raw segment into their library. Authenticate
+            // both unbound and repaired forms by their full contents before adopting its name.
+            if (copiedMatches || matches(temp, copied)) {
+                target = copied;
+                originalMatches = copiedMatches;
+            }
+            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+                if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) throw new IOException("同名路径不是录像文件");
+                if (Files.mismatch(temp, target) != -1) {
+                    // A second download can repair a byte-identical old unbound copy.
+                    if (!originalMatches) throw new IOException("本地有不同的同名录像，请先移走已有文件");
+                    Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } else {
+                if (list(gameDir).size() >= ReplayLimits.MAX_DIRECTORY_FILES) throw new IOException("本地录像已达 128 份，请先移走旧录像");
+                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
+            }
+            if(onSaved!=null)onSaved.accept(clip);
             return target;
         } finally { Files.deleteIfExists(temp); }
+    }
+
+    private static boolean matches(Path staged, Path existing) throws IOException {
+        return existing != null && Files.isRegularFile(existing, LinkOption.NOFOLLOW_LINKS) && Files.mismatch(staged, existing) == -1;
     }
 
     public static ReplayClip read(Path file) throws IOException {
@@ -94,7 +147,7 @@ public final class ReplayIO {
             String dimension = string(in, 256, budget);
             long started = in.readLong();
             String reason = string(in, 1024, budget);
-            if (!ReplayClip.SCOPE_NOTE.equals(string(in, 1024, budget))) throw new IOException("录像采样范围标记无效");
+            if (!(version>=5?ReplayClip.COMBAT_SCOPE:ReplayClip.SCOPE_NOTE).equals(string(in, 1024, budget))) throw new IOException("录像采样范围标记无效");
             String mapKey = version >= 2 ? string(in, 256, budget) : "";
             // v3: a shared kind palette and UUID table; frames refer to rows, so decoded frames share these objects.
             List<String> kinds = new ArrayList<>();
@@ -122,9 +175,11 @@ public final class ReplayIO {
             Set<Long> ids = new HashSet<>();
             int totalBlocks = 0;
             for (int i = 0; i < bodyCount; i++) {
-                budget.add(384);
+                budget.add(version>=5?392:384);
                 long id = in.readLong();
                 if (id <= 0 || !ids.add(id)) throw new IOException("载具编号重复或无效");
+                long airframeId=version>=5?in.readLong():id;
+                if(airframeId<=0)throw new IOException("机体组编号无效");
                 String name = string(in, 256, budget);
                 double sx = in.readDouble(), sy = in.readDouble(), sz = in.readDouble();
                 int facing = in.readInt();
@@ -150,7 +205,7 @@ public final class ReplayIO {
                     }
                     model.add(new ReplayBlock(x, y, z, state, materials));
                 }
-                bodies.add(new ReplayBody(id, name, sx, sy, sz, facing, origin, model, complete, note));
+                bodies.add(new ReplayBody(id, name, sx, sy, sz, facing, origin, model, complete, note,airframeId));
             }
             int frameCount = count(in, ReplayLimits.MAX_FRAMES, "帧");
             List<ReplayFrame> frames = new ArrayList<>(frameCount);
@@ -187,8 +242,14 @@ public final class ReplayIO {
                 }
                 frames.add(new ReplayFrame(time, poses, shots, vanished));
             }
+            List<ReplayCombatEvent> events=new ArrayList<>();
+            if(version>=5){
+                int n=count(in,ReplayCombatEvent.MAX_EVENTS,"战斗事件");
+                budget.add((long)n*ReplayCombatEvent.COST);
+                for(int i=0;i<n;i++)events.add(ReplayCombatEvent.read(in));
+            }
             if (in.read() != -1) throw new IOException("录像末尾有多余数据"); // Also forces gzip CRC/trailer validation.
-            ReplayClip clip = new ReplayClip(version, dimension, started, reason, bodies, frames, mapKey);
+            ReplayClip clip = new ReplayClip(version, dimension, started, reason, bodies, frames, mapKey,events);
             validate(clip);
             return clip;
         } catch (IllegalArgumentException | NullPointerException e) { throw new IOException("录像数据损坏", e); }
@@ -196,9 +257,13 @@ public final class ReplayIO {
 
     /** The final path only appears after the complete gzip stream has closed successfully. */
     public static void write(Path file, ReplayClip clip) throws IOException {
-        validate(clip);
         Path target = file.toAbsolutePath().normalize();
         if (!target.getFileName().toString().endsWith(".rarpl")) throw new IOException("录像扩展名必须为 .rarpl");
+        writeAtomic(target, clip);
+    }
+
+    private static void writeAtomic(Path target, ReplayClip clip) throws IOException {
+        validate(clip);
         Files.createDirectories(target.getParent());
         if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) throw new IOException("不覆盖已有录像");
         Path temp = target.resolveSibling(target.getFileName() + "." + UUID.randomUUID() + ".partial");
@@ -225,7 +290,9 @@ public final class ReplayIO {
                 }
                 out.writeInt(clip.bodies().size());
                 for (ReplayBody body : clip.bodies()) {
-                    out.writeLong(body.id()); string(out, body.name());
+                    out.writeLong(body.id());
+                    if(clip.version()>=5)out.writeLong(body.airframeId());
+                    string(out, body.name());
                     out.writeDouble(body.sizeX()); out.writeDouble(body.sizeY()); out.writeDouble(body.sizeZ()); out.writeInt(body.facing());
                     vector(out, body.originOffset()); out.writeBoolean(body.appearanceComplete()); string(out, body.appearanceNote());
                     out.writeInt(body.blocks().size());
@@ -253,6 +320,10 @@ public final class ReplayIO {
                         for (ReplayVanish v : frame.vanished()) { out.writeInt(rows.get(v.id())); vector(out, v.position()); }
                     }
                 }
+                if(clip.version()>=5){
+                    out.writeInt(clip.events().size());
+                    for(ReplayCombatEvent event:clip.events())event.write(out);
+                }
             }
             if (Files.size(temp) > ReplayLimits.MAX_FILE_BYTES) throw new IOException("录像文件超过上限");
             // An unsupported atomic move is a visible failure, never a partially published recording.
@@ -264,6 +335,13 @@ public final class ReplayIO {
         try {
             if (clip.version() < 1 || clip.version() > ReplayLimits.VERSION || clip.startedAtEpochMs() < 0) throw new IOException("录像版本/时间无效");
             ReplayReadBudget budget = new ReplayReadBudget();
+            if(clip.events().size()>ReplayCombatEvent.MAX_EVENTS || clip.version()<5&&!clip.events().isEmpty())throw new IOException("战斗事件表无效");
+            budget.add((long)clip.events().size()*ReplayCombatEvent.COST);
+            long previousEvent=-1;
+            for(ReplayCombatEvent event:clip.events()){
+                if(event.timeMillis()<previousEvent || event.timeMillis()>ReplayLimits.MAX_DURATION_MS)throw new IOException("战斗事件时间无效");
+                previousEvent=event.timeMillis();
+            }
             text(clip.mapKey(), 256, budget);
             if (!clip.mapKey().isEmpty() && (!clip.mapKey().matches("[\\p{L}\\p{N}_-]+") || clip.version() < 2))
                 throw new IOException("地图分组标记无效");
@@ -274,8 +352,10 @@ public final class ReplayIO {
             Set<Long> ids = new HashSet<>();
             int blocks = 0;
             for (ReplayBody body : clip.bodies()) {
-                budget.add(384);
+                budget.add(clip.version()>=5?392:384);
                 if (body.id() <= 0 || !ids.add(body.id())) throw new IOException("载具编号重复或无效");
+                if(body.airframeId()<=0||(clip.version()<5&&body.airframeId()!=body.id()))
+                    throw new IOException("机体组编号无效");
                 text(body.name(), 256, budget); text(body.appearanceNote(), 1024, budget);
                 size(body.sizeX()); size(body.sizeY()); size(body.sizeZ()); vec(body.originOffset(), 4096);
                 if (body.facing() < 0 || body.facing() > 5) throw new IOException("载具朝向无效");
