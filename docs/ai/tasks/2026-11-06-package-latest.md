@@ -139,3 +139,15 @@
 - 产物build/release-candidates/0.1.6.1-3da088c57/early-warning-0.1.6.1.jar，86,261,915 bytes，SHA256 2E3E2ED5D521C6966254F1DCDD247B1D28007FDEB336130E459EA4B68F2F875F；manifest/SHA256SUMS/deployment.json同目录。
 - 旧2E46BF218609574BFCC4BDF5B7C6B46A72AD5CE44FA37C1162F5D975A7E8AFA1核验备份海猴radaraddon-backups/20261107-021712/early-warning-0.1.6.1.jar与atomic-old.jar；暂存hash及旧包无并发变化检查后2026-11-07T02:17:13.5240681+08:00原子File.Replace覆盖，安装hash一致、mods仅一份本模组。当时未检出游戏进程，未结束/启动进程，配置/存档/训练/录像未动。
 - 主376/observer4/light_lance3不变；所有端同包重启。回退完全退出后恢复上述2E46BF21备份。
+
+
+## 11-07 第三轮拉新保持0.1.6.1（11:36）
+
+- 用户要求最新代码、0.1.6.1、直接覆盖。clean树合入origin/integrate-20261014@e9e422cf8，保留本分支此前部署文档，合并源码9989d19ae191e82f62d9b02519868a76f2550804。首次merge因无提交身份未执行，补Codex单次身份后合并成功、无冲突，未更改全局配置/其他会话。版本0.1.6.1不变。
+- 增量含OBS-08回放双层地图/初始飞机外观/双机关注/稀疏姿态采样/晴天黄昏夜景展示背景、原生terrain builder复用，以及船体外吊机钢索由根部件绘制。天空是展示背景，不宣称战时天气还原；旧录像缺失外观不能凭空恢复。
+- 初次构建启动时合并尚未成功，期间源码已变；该轮2m31s产物不发布。源码稳定后重新reobfJar --offline含sealCores，1m53s通过，D:/5-package-20261107-r3-final-build.log；此前日志r3-build.log保留。32蓝图、109既有编译警告（首轮日志）；无编译错误。最终包version0.1.6.1/commit9989d19ae191/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致及新增ReplaySky/Mesh/Style/PoseSampler/HullCapture类入包检查通过。
+- 八组专项全PASS：test_crane_rig_ship、test_replay_sky、test_replay_pose_sampler、test_replay_models、test_observer_map_layer、test_replay_screen_input、test_replay_record、test_replay_record_glue。D:/5-package-20261107-r3-tests.json及r3-test_*.py.log；含IO、生产几何/编解码及边界替身，不能代替真实GL/光影/FPS/复杂飞机外观与服务器运行。
+- 旧寻路/HUD/光矛资源FAIL、步兵变异夹具FAIL、坦克/ground超时等未重审，继续保留；新包游戏运行待验，专服未同步。
+- 产物build/release-candidates/0.1.6.1-9989d19ae/early-warning-0.1.6.1.jar，86,296,658 bytes，SHA256 DFC936FAB194BC3F720B04AA6D7315DAD5DDE02C344EDB1117A2BBBDB0423E64；manifest/SHA256SUMS/deployment.json同目录。
+- 旧2E3E2ED5D521C6966254F1DCDD247B1D28007FDEB336130E459EA4B68F2F875F核验备份海猴radaraddon-backups/20261107-113626/early-warning-0.1.6.1.jar及atomic-old.jar；暂存与旧包无并发变化检查后2026-11-07T11:36:27.5580582+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。当时未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主376/observer4/light_lance3等不变；所有端同包重启。回退完全退出后恢复上述2E3E2ED5备份。
