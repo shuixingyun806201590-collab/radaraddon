@@ -21,6 +21,8 @@ final class ReplayBodyCapture {
     int missingMaterials;
     long cursor;
     long missingCells;
+    final java.util.BitSet deferredCells = new java.util.BitSet();
+    int retryCursor;
     long missingSinceTick = Long.MIN_VALUE;
     boolean waitingForChunks;
     boolean capped;
@@ -35,7 +37,22 @@ final class ReplayBodyCapture {
         capped = totalCells > ReplayLimits.MAX_SCAN_CELLS;
     }
 
-    boolean done() { return !error.isEmpty() || cursor >= Math.min(totalCells, ReplayLimits.MAX_SCAN_CELLS) || blocks.size() >= ReplayLimits.MAX_BLOCKS_PER_BODY; }
+    boolean done() { return !error.isEmpty() || (cursor >= Math.min(totalCells, ReplayLimits.MAX_SCAN_CELLS) && deferredCells.isEmpty()) || blocks.size() >= ReplayLimits.MAX_BLOCKS_PER_BODY; }
+
+    long nextCell() {
+        if (cursor < Math.min(totalCells, ReplayLimits.MAX_SCAN_CELLS)) return cursor;
+        int cell = deferredCells.nextSetBit(retryCursor);
+        if (cell < 0) cell = deferredCells.nextSetBit(0);
+        return cell;
+    }
+
+    void advance(long cell, boolean loaded) {
+        if (cell == cursor) cursor++;
+        if (loaded) {
+            if (deferredCells.get((int) cell)) { deferredCells.clear((int) cell); missingCells--; }
+        } else if (!deferredCells.get((int) cell)) { deferredCells.set((int) cell); missingCells++; }
+        retryCursor = (int) cell + 1;
+    }
 
     ReplayBody snapshot() {
         boolean complete = cursor >= totalCells && missingCells == 0 && missingMaterials == 0 && !capped && error.isEmpty();

@@ -23,6 +23,8 @@ REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / 'src/main/java'
 PKG = SRC / 'com/yourname/radaraddon'
 REAL = sorted((PKG / 'observer/record').glob('ReplayRecord*.java'))
+REAL += [PKG / 'observer/record' / n for n in ('ReplayHullCapture.java', 'ReplayHullScan.java')]
+REAL += [PKG / 'observer/ReplayMaterialCapture.java']
 REAL += [PKG / 'observer' / n for n in ('ObserverFeedShip.java', 'ObserverFeedShot.java', 'ObserverTarget.java')]
 REAL += [PKG / 'observer/net' / n for n in ('ObserverArchiveRequestPacket.java', 'ObserverArchiveListPacket.java', 'ObserverArchiveChunkPacket.java',
                                              'ObserverArchiveEntry.java', 'ObserverArchiveSegment.java')]
@@ -135,6 +137,21 @@ public class Commands { public static LiteralArgumentBuilder<CommandSourceStack>
 S['net/minecraftforge/event/RegisterCommandsEvent.java'] = '''package net.minecraftforge.event; public class RegisterCommandsEvent { public final com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> d=new com.mojang.brigadier.CommandDispatcher<>();
  public com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> getDispatcher(){return d;} }'''
 
+from test_observer_recorder import STUBS as MODEL_STUBS
+for _name in ('net/minecraft/core/BlockPos.java', 'net/minecraft/world/level/block/state/BlockState.java',
+              'net/minecraft/world/level/block/entity/BlockEntity.java', 'net/minecraft/nbt/NbtUtils.java',
+              'net/minecraft/world/level/chunk/LevelChunk.java'):
+    S[_name] = MODEL_STUBS[_name]
+S['net/minecraft/resources/ResourceLocation.java'] = S['net/minecraft/resources/ResourceLocation.java'].replace('public String toString()', 'public String getNamespace(){return value.split(":")[0];}public String getPath(){return value.split(":")[1];}public String toString()')
+S['net/minecraft/core/registries/BuiltInRegistries.java'] = S['net/minecraft/core/registries/BuiltInRegistries.java'].replace('ENTITY_TYPE=new Reg()', 'ENTITY_TYPE=new Reg(), BLOCK=new Reg()')
+S['net/minecraft/server/level/ServerLevel.java'] = S['net/minecraft/server/level/ServerLevel.java'].replace('public ServerLevel(String dim)',
+    'public boolean live=true; public final Chunks chunks=new Chunks(); public Chunks getChunkSource(){return chunks;} '
+    'public boolean isOutsideBuildHeight(net.minecraft.core.BlockPos p){return p.getY() < -64 || p.getY() >= 320;} '
+    'public static class Chunks { public boolean available=true; public long reads,loads; public final net.minecraft.world.level.chunk.LevelChunk chunk=new net.minecraft.world.level.chunk.LevelChunk(); '
+    'public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){reads++;return available?chunk:null;} '
+    'public Object getChunk(int x,int z){loads++;throw new AssertionError("loaded a chunk");}} public ServerLevel(String dim)')
+S['com/yourname/radaraddon/vs2/VsPhysics.java'] = S['com/yourname/radaraddon/vs2/VsPhysics.java'].replace('public class VsPhysics {', 'public class VsPhysics { public static boolean isLiveLevel(net.minecraft.server.level.ServerLevel level){return level!=null&&level.live;}')
+
 HARNESS = r'''
 import com.yourname.radaraddon.observer.record.*;import com.yourname.radaraddon.observer.net.*;import com.yourname.radaraddon.observer.*;
 import com.yourname.radaraddon.campaign.CampaignPlayerShip;import com.yourname.radaraddon.vs2.VsPhysics;import com.yourname.radaraddon.guidance.aam.*;
@@ -211,6 +228,7 @@ public class GlueChecks {
   VsPhysics.Ship unloaded=new VsPhysics.Ship(502,5000,80,-5000);unloaded.loaded=false;os.add(unloaded);
   VsPhysics.Ship watched=new VsPhysics.Ship(503,-50000,80,0);os.add(watched);ServerPlayer spec=player(over,false);spec.spectator=true;CampaignPlayerShip.ON.put(spec,503L);
   commands();
+  over.chunks.chunk.air=false;
   check(!ReplayRecordServer.recording()&&ReplayRecordServer.status(server).contains("没有"),"status when idle");
   check(ReplayRecordServer.stop(server,"x").contains("没有"),"stop when idle");
   String started=ReplayRecordServer.start(server,"测试战局","admin");check(started.contains("测试战局")&&ReplayRecordServer.recording(),"start");
@@ -243,6 +261,9 @@ public class GlueChecks {
   check(specFrames==100,"a spectator does not make a hull crewed: still uncrewed 1 Hz ("+specFrames+")");
   check(shellSeen&&missileSeen&&decoySeen&&!arrowSeen,"shell from a crewed hull, far chaseable missile, decoy recorded; stray arrow not");
   check(oc.bodies().get(0).name().equals("ship1"),"body name from the hull");
+  check(oc.bodies().get(0).blocks().size()==800&&oc.bodies().get(0).appearanceComplete(),"real server entry saves 800 initial hull cells, not an empty model");
+  check(nc.bodies().get(0).blocks().isEmpty()&&nc.bodies().get(0).appearanceComplete(),"loaded air remains honest empty geometry");
+  check(over.chunks.loads==0&&nether.chunks.loads==0,"server capture never force loads chunks");
   // 2-hour stop announces to operators only
   int adminChat=admin.chat.size(),plebChat=pleb.chat.size();
   ReplayRecordServer.start(server,"","admin");int start=server.tick;server.tick=start+(int)ReplayRecordLimits.MAX_TICKS-1;tick();
@@ -294,6 +315,8 @@ def channel_checks():
 
 
 MUTATIONS = [
+    ('observer/record/ReplayRecordServer.java', 'models.sample(level, hulls)', 'hulls', 'server-capture-disconnected'),
+    ('observer/record/ReplayRecordStore.java', 'out.writeInt(b.blocks());', 'out.writeInt(0);', 'model-header-lost'),
     ('observer/record/ReplayRecordServer.java', 'if (p.isSpectator() || !p.isAlive()) continue;', 'if (!p.isAlive()) continue;', 'spectators are not crew'),
     ('observer/record/ReplayRecordServer.java', 'if (!far && d > ReplayRecordLimits.NEAR_CREW) continue;', '', 'far uncrewed hulls at 1 Hz'),
     ('observer/record/ReplayRecordArchive.java', 'if (!p.hasPermissions(2)) {\n            ObserverNetwork', 'if (false) {\n            ObserverNetwork', 'archive permission'),

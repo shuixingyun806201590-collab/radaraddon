@@ -111,6 +111,7 @@ def main():
         base = SRC / 'com/yourname/radaraddon/client'
         production = [base/'CopycatPreviewModelData.java',base/'CreatePreviewModelData.java',base/'observer/ReplayAppearanceRenderer.java']
         production += [base/'observer/replay'/f'{name}.java' for name in ['ReplayAppearanceCapture','ReplayLimits','ReplayBlock']]
+        production.append(SRC / 'com/yourname/radaraddon/observer/ReplayMaterialCapture.java')
         subprocess.run([javac,'-encoding','UTF-8','-d',str(work/'classes'),*map(str,files+production+[probe])],check=True)
         subprocess.run([java,'-Xmx128m','-cp',str(work/'classes'),'com.yourname.radaraddon.client.observer.AppearanceProbe'],check=True)
 

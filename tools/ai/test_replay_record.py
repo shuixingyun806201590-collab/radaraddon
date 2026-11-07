@@ -96,6 +96,25 @@ public class RecordChecks {
   check(ReplayRecordLimits.SCOPE_NOTE.equals(new ReplayClip(4,"a:b",0,"",List.of(),List.of()).scopeNote()),"scope note equals the client's");
  }
 
+ static void appearance()throws Exception{
+  ReplayRecordSegment seg=new ReplayRecordSegment("minecraft:overworld",0,0,0);List<byte[]> frames=new ArrayList<>();
+  ReplayRecordHull h=crew(7,100);frames.add(seg.frame(0,List.of(h),List.of()));
+  ReplayRecordCell cell=new ReplayRecordCell(1,0,2,"{Name:\"copyfoxies:copycat_slope\"}",Map.of("upper","{Name:\"minecraft:red_concrete\"}"));
+  ReplayRecordAppearance paint=new ReplayRecordAppearance(-5,-2,-10,10,4,20,List.of(cell),true,"初始外观",cell.cost());
+  long before=seg.budget();frames.add(seg.frame(4,List.of(new ReplayRecordHull(h.pose(),true,0,h.name(),h.facing(),paint)),List.of()));
+  check(seg.budget()>before+cell.cost(),"appearance charged to segment decoder budget");
+  ReplayClip saved=writeRead(seg,frames,"model");ReplayBody b=saved.bodies().get(0);
+  check(b.blocks().size()==1&&b.appearanceComplete(),"server saved model passes real v4 decoder");
+  check(b.blocks().get(0).materials().equals(cell.materials()),"server Copyfox material survives file codec");
+  check(b.blocks().get(0).x()==1&&b.originOffset().x()==-5,"model local cell and frozen offset survive");
+  check(saved.frames().get(0).poses().get(0).position().equals(saved.frames().get(1).poses().get(0).position()),"late appearance never moves the frozen pose");
+  var grown=new ReplayRecordHull(hull(7,100,64,0,0,4),true,0,"same",3,paint);
+  frames.add(seg.frame(8,List.of(grown),List.of()));ReplayClip growing=writeRead(seg,frames,"grown");
+  check(growing.bodies().get(0).originOffset().x()==-5&&growing.frames().get(2).poses().get(0).position().x()==102,"bounds change does not re-anchor captured geometry");
+  ReplayRecordAppearance tooBig=new ReplayRecordAppearance(-5,-2,-10,10,4,20,List.of(cell),true,"large",ReplayRecordLimits.SEGMENT_DECODED_BUDGET);
+  long budget=seg.budget();seg.appearance(7,tooBig);check(seg.budget()==budget&&seg.header("").bodies().get(0).appearance()==paint,"optional appearance never exceeds decoded budget");
+ }
+
  static void rolls()throws Exception{
   ReplayRecordSegment s=new ReplayRecordSegment("minecraft:overworld",0,0,0);int n=0;byte[] last=null;
   for(long t=0;;t+=4){last=s.frame(t,List.of(crew(1,t)),List.of());if(last==ReplayRecordSegment.ROLL)break;n++;}
@@ -231,7 +250,7 @@ public class RecordChecks {
 
  public static void main(String[] a)throws Exception{
   temp=Files.createTempDirectory("rec-checks");
-  try{codec();rolls();crewAlways();twoHours();retention();ioThread();download();}
+  try{codec();appearance();rolls();crewAlways();twoHours();retention();ioThread();download();}
   finally{try(var walk=Files.walk(temp)){walk.sorted(Comparator.reverseOrder()).forEach(p->p.toFile().delete());}}
   System.out.println("replay record checks: "+cases);
  }

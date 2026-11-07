@@ -127,9 +127,17 @@ public final class ReplayRecordStore {
             out.writeDouble(b.sizeX()); out.writeDouble(b.sizeY()); out.writeDouble(b.sizeZ());
             out.writeInt(b.facing());
             out.writeDouble(b.offsetX()); out.writeDouble(b.offsetY()); out.writeDouble(b.offsetZ());
-            out.writeBoolean(false);
-            string(out, ReplayRecordLimits.BODY_NOTE);
-            out.writeInt(0);   // no blocks
+            out.writeBoolean(b.appearance() != null && b.appearance().complete());
+            string(out, b.note());
+            out.writeInt(b.blocks());
+            if (b.appearance() != null) for (ReplayRecordCell cell : b.appearance().cells()) {
+                out.writeInt(cell.x()); out.writeInt(cell.y()); out.writeInt(cell.z());
+                string(out, cell.state());
+                out.writeInt(cell.materials().size());
+                for (var part : new java.util.TreeMap<>(cell.materials()).entrySet()) {
+                    string(out, part.getKey()); string(out, part.getValue());
+                }
+            }
         }
     }
 

@@ -132,6 +132,12 @@ public class RecorderProbe {
         w.chunks.available=true;w.chunks.chunk.air=false;w.time=2;sample(w,TARGET);ReplayClip late=finish();
         ok(late.bodies().get(0).appearanceComplete()&&late.bodies().get(0).blocks().size()==8,"late synced hull recovered within grace window");
 
+        w=world(root,"very-late-chunks");w.chunks.available=false;ship(new AABB(28000000,10,28000000,28000002,12,28000002));ok(ReplayRecorder.start(w),"start delayed geometry beyond grace");
+        sample(w,TARGET);w.time=1;sample(w,TARGET);w.time=102;sample(w,TARGET);
+        w.chunks.available=true;w.chunks.chunk.air=false;w.time=130;sample(w,TARGET);ReplayClip recovered=finish();
+        ok(recovered.bodies().get(0).appearanceComplete()&&recovered.bodies().get(0).blocks().size()==8,"geometry arriving after 100 ticks repairs saved model instead of being permanently skipped");
+        ok(w.chunks.loads==0,"late repair still never force loads chunks");
+
         w=world(root,"not-loaded");ship(new AABB(0,10,0,2,12,2)).loaded=false;ok(ReplayRecorder.start(w),"start unloaded directory entry");
         sample(w,TARGET);ReplayClip notLoaded=finish();ok(notLoaded.bodies().isEmpty()&&notLoaded.frames().get(0).poses().isEmpty(),"directory entry is not recorded as a visible loaded ship");
 
@@ -312,13 +318,14 @@ def main():
         names = ["ReplayVec3", "ReplayBlock", "ReplayBody", "ReplayPose", "ReplayProjectile", "ReplayVanish", "ReplayFrame", "ReplayClip", "ReplayLimits", "ReplayReadBudget", "ReplayLimitedInput", "ReplayIO", "ReplayBodyCapture", "ReplayAppearanceCapture", "ReplayFeed", "ReplayDecoys", "ReplayRecorder"]
         production = [PKG / (n + ".java") for n in names]
         production.append(JAVA_ROOT / "com/yourname/radaraddon/observer/ObserverTarget.java")
-        production += [JAVA_ROOT / "com/yourname/radaraddon/observer" / n for n in ("ObserverFeedShip.java", "ObserverFeedShot.java")]
+        production += [JAVA_ROOT / "com/yourname/radaraddon/observer" / n for n in ("ObserverFeedShip.java", "ObserverFeedShot.java", "ReplayMaterialCapture.java")]
         production.append(JAVA_ROOT / "com/yourname/radaraddon/client/worldmap/WorldMapSurveyFocus.java")
         subprocess.run([str(javac), "-encoding", "UTF-8", "-d", str(classes), *map(str, files + production + [probe])], check=True)
         subprocess.run([str(java), "-Xmx256m", "-cp", str(classes), "com.yourname.radaraddon.client.observer.replay.RecorderProbe", str(work)], check=True)
         if "--mutations" in sys.argv:
             original = (PKG / "ReplayRecorder.java").read_text(encoding="utf-8")
             mutations = {
+                "discard-delayed-model": original.replace("body.advance(cell, false); continue;", "body.missingCells++; body.cursor++; continue;"),
                 "restore-world-time-stop": original.replace("long tick = recordingTick;", 'long tick = world.getGameTime();\n        if (tick < lastTick) { finish("world clock rollback"); return; }'),
                 "count-paused-starts": original.replace(" && !Minecraft.getInstance().isPaused()) recordingTick++", ") recordingTick++"),
                 "count-both-event-phases": original.replace("event.phase == TickEvent.Phase.START && ", ""),
