@@ -83,7 +83,7 @@
 - [x] 与整合线冲突文件：`git merge-tree --write-tree origin/integrate-20261014 HEAD` 无冲突（整合线仍是 7c335562）
 
 ## 6 结果（执行者填）
-- 分支 `fix/ladder-part-index`，基线 integrate-20261014@7c335562（卡上写的 8c2c4a05，加上本卡的提交）。状态：离线测试通过，**待 Grok 编译**，游戏内待验。
+- 分支 `fix/ladder-part-index`，代码提交 `d3c1654f`，基线 integrate-20261014@7c335562（卡上写的 8c2c4a05，加上本卡的提交）。状态：离线测试通过，**待 Grok 编译**，游戏内待验。
 - 新文件（`vehicle/ladder/`，都是顶层类）：
   - `LadderPartIndex`：`trackStart/trackEnd`（替代回调里的 `isMultipartEntity()`）、`add/remove/clear`、`collect`、`collectTyped`、`part(level,id)`，以及测试用的计数方法。
   - `LadderPartStore`：梯子数组，变更时整个换掉，查询时不会遍历正在修改的列表；另有 `Int2ObjectOpenHashMap byId`。
