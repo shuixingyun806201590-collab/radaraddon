@@ -294,7 +294,9 @@ def guards():
     # 6. radar
     radar = strip(read(ACM / 'AcmRadar.java'))
     model = read(ACM / 'AcmRadarModel.java')
-    if 'AcmRadarModel.detectRange(' not in radar or 'queryAround(sl, own, AcmRadarModel.MAX_RANGE' not in radar:
+    # ALT-1 (11-06): the query radius may be the altitude-bonus radius AcmRadarModel.queryRange(...), still from the model.
+    if 'AcmRadarModel.detectRange(' not in radar or ('queryAround(sl, own, AcmRadarModel.MAX_RANGE' not in radar
+                                                       and 'AcmRadarModel.queryRange(' not in radar):
         fail('virtual radar must use AcmRadarModel range / query radius')
     if 'BvrRadarGate.SCAN_RANGE' in radar:
         fail('virtual radar still capped at BvrRadarGate.SCAN_RANGE')
@@ -308,6 +310,9 @@ def guards():
     mx = float(re.search(r'MAX_RANGE = ([\d.]+);', model).group(1))
     if not search or mx >= float(search.group(1)):
         fail('virtual radar MAX_RANGE must stay inside the airborne radar block search range')
+    alt = re.search(r'ALT_MAX_RANGE = ([\d.]+);', model)
+    if alt and float(alt.group(1)) >= float(search.group(1)):
+        fail('virtual radar ALT_MAX_RANGE (altitude bonus cap) must stay inside the airborne radar block search range')
     ok('virtual nose radar: size/ring model <= %.0f, LOS, gimbal, jamming; real radar first' % mx)
     # 7. tier command / status
     cmds = read(ACM / 'AcmCommands.java')

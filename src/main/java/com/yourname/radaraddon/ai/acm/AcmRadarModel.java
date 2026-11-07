@@ -29,6 +29,12 @@ public final class AcmRadarModel {
 	/** 待 GPT 6 Astra 复核. */
 	public static final double JAM_BURN_RANGE = 600.0;
 	public static final double GIMBAL_DEG = 60.0;
+	/**
+	 * 待 GPT 6 Astra 复核. ALT-1 altitude bonus (sensor.RadarAltitudeGain): boosted range cap. The bonus may lift a
+	 * range past {@link #MAX_RANGE} (a virtual-radar tuning cap, not a physical one) up to this, which stays inside
+	 * the airborne radar block's 8000 search range, so a player with a real radar still out-sees the virtual one.
+	 */
+	public static final double ALT_MAX_RANGE = 7000.0;
 
 	private AcmRadarModel() {
 	}
@@ -60,9 +66,25 @@ public final class AcmRadarModel {
 	 * @param jammed    own radar position is inside an active jamming cover
 	 */
 	public static double detectRange(double sx, double sy, double sz, double ringRange, boolean jammed) {
+		return detectRange(sx, sy, sz, ringRange, jammed, 1.0);
+	}
+
+	/**
+	 * ALT-1: as above, with the pair altitude multiplier (max of observer / target curve) applied to the base
+	 * range, capped at {@link #ALT_MAX_RANGE}. The jamming burn-through cap still applies after the bonus.
+	 * altMul &lt;= 1 is exactly the old model.
+	 */
+	public static double detectRange(double sx, double sy, double sz, double ringRange, boolean jammed, double altMul) {
 		double r = ringRange > 0.0 && Double.isFinite(ringRange) ? Math.min(MAX_RANGE, ringRange) : sizeRange(sx, sy, sz);
+		if (altMul > 1.0) r = Math.min(Math.max(r, ALT_MAX_RANGE), r * altMul);
 		if (jammed) r = Math.min(r, JAM_BURN_RANGE);
 		return r;
+	}
+
+	/** Virtual radar query radius with the altitude bonus: MAX_RANGE x the curve's top multiplier, capped. */
+	public static double queryRange(double maxMul) {
+		double m = maxMul > 1.0 ? maxMul : 1.0;
+		return Math.min(ALT_MAX_RANGE, MAX_RANGE * m);
 	}
 
 	/** Target direction (dx,dy,dz from own radar) inside the +-GIMBAL_DEG cone around the nose. */

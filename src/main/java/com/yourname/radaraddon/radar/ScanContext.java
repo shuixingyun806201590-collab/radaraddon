@@ -59,6 +59,11 @@ public final class ScanContext {
     public double procGain = 1.0;
     /** 机载 AESA 多重 PRF，见 {@link RadarQuery#multiPrf}。 */
     public boolean multiPrf;
+    /**
+     * ALT-1：机载观测者的 HUD 高度（米，{@link RadarAltitude#shipAltM}）。只有 {@link #forAirborne} 写；
+     * 地面 / 舰载 / ECS / 僚机保持 NaN，内核对它们不加高度增益。
+     */
+    public double observerAltM = Double.NaN;
 
     /** CHL / WT 搜索灯半角（度）。孔径更大也不把 RWS 做成全向。 */
     public static final float SEARCH_DWELL_HALF = 8.0f;
@@ -254,8 +259,9 @@ public final class ScanContext {
 
     public static ScanContext forAirborne(AirborneRadarBlockEntity be, ServerLevel level, BlockPos pos) {
         AesaArrayBlockEntity aesa = AntennaIndex.findAesaForConsole(level, pos);
-        if (aesa != null) return forAirborneAesa(be, level, pos, aesa);
-        return forAirborneMechanical(be, level, pos);
+        ScanContext ctx = aesa != null ? forAirborneAesa(be, level, pos, aesa) : forAirborneMechanical(be, level, pos);
+        if (ctx != null) ctx.observerAltM = RadarAltitude.shipAltM(level, pos, ctx.origin);
+        return ctx;
     }
 
     /** Synthetic airborne query from a wingman nose — no world BE tick. */
@@ -420,6 +426,7 @@ public final class ScanContext {
         c.apH = apH;
         c.procGain = procGain;
         c.multiPrf = multiPrf;
+        c.observerAltM = observerAltM;
         c.ownIds = ownIds;
         return c;
     }

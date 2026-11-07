@@ -261,6 +261,7 @@ public final class SensorScanOps {
             q.ownIds = ctx.ownIds();
             q.procGain = ctx.procGain;
             q.multiPrf = ctx.multiPrf;
+            q.altObsM = ctx.observerAltM;
         }
         q.seaLevel = ctx != null ? ctx.seaLevel : 63;
         if (sl != null) {
@@ -338,6 +339,7 @@ public final class SensorScanOps {
         q.ownIds = ctx.ownIds();
         q.procGain = ctx.procGain;
         q.multiPrf = ctx.multiPrf;
+        q.altObsM = ctx.observerAltM;
         q.seaLevel = ctx.seaLevel;
         q.worldTick = sl.getGameTime();
         q.worldSeed = sl.getSeed();
