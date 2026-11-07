@@ -159,6 +159,11 @@ public final class RadarKernelWork {
             snrLin *= PropagationChannel.fogMul(snap, q, R);
             snrLin *= PropagationChannel.ductSnrMul(snap, q, y, R);
             snrLin *= PropagationChannel.skipMul(snap, R);
+            // ALT-1: airborne altitude bonus (R^4) on air targets, before the clutter / look-down / shadow / CFAR
+            // thresholds below, which still apply unchanged. Ridge-masked faces were already dropped above.
+            if (!Double.isNaN(q.altObsM)) {
+                snrLin *= RadarAltitudeGain.kernelSnrMul(q.altObsM, y, b.dy, q.seaLevel, snap.heightAt(x, z));
+            }
             int ab = SensorMath.clampi((int) (az / 360.0 * azBins), 0, azBins - 1);
             int rb = SensorMath.clampi((int) (R / q.maxRange * rngBins), 0, rngBins - 1);
             float cellClut = clut[ab * rngBins + rb];

@@ -849,17 +849,10 @@ public final class AirborneHmdHud {
         return Math.max(ship, player);
     }
 
+    /** ALT-1: the same function the airborne radar's altitude bonus uses (RadarAltitude / RadarAltitudeGain). */
     private static float ownAlt(Minecraft mc, BlockPos radarPos) {
-        double y = mc.player != null ? mc.player.getY() : 0;
-        if (mc.level != null && VS2ReflectionHelper.isVS2Present()) {
-            Object ship = VS2ReflectionHelper.getShipManagingPos(mc.level, radarPos);
-            if (ship != null) {
-                Vec3 p = VS2ReflectionHelper.getShipPos(ship);
-                if (p != null) y = p.y;
-            }
-        }
-        int sea = RadarSeaMask.seaLevel(mc.level, new Vec3(mc.player.getX(), y, mc.player.getZ()));
-        return (float) (y - sea);
+        if (mc.player == null) return 0f;
+        return (float) com.yourname.radaraddon.radar.RadarAltitude.shipAltM(mc.level, radarPos, mc.player.position());
     }
 
     static float heading000(float yRot) {

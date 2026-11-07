@@ -8,6 +8,7 @@ import com.yourname.radaraddon.ew.GroundEwIndex;
 import com.yourname.radaraddon.airborne.AirborneCrewBus;
 import com.yourname.radaraddon.block.entity.AirborneRadarBlockEntity;
 import com.yourname.radaraddon.block.entity.AirborneRadarTarget;
+import com.yourname.radaraddon.sensor.RadarAltitudeGain;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -130,19 +131,25 @@ public final class AcmRadar {
 			detectRange.clear();
 			int checked = 0;
 			boolean jammed = ownRadarJammed(sl, own, myId);
-			for (VsShipCache.CachedShip s : VsShipCache.queryAround(sl, own, AcmRadarModel.MAX_RANGE,
-					Double.NEGATIVE_INFINITY)) {
+			// ALT-1: altitude bonus, same HUD altitude as the player's radar (RadarAltitude), pair max rule.
+			double obsAlt = com.yourname.radaraddon.radar.RadarAltitude.shipAltM(sl, worldPosition, own);
+			int sea = com.yourname.radaraddon.RadarSeaMask.seaLevel(sl, own);
+			for (VsShipCache.CachedShip s : VsShipCache.queryAround(sl, own,
+					AcmRadarModel.queryRange(RadarAltitudeGain.MAX_MUL), Double.NEGATIVE_INFINITY)) {
 				if (checked >= MAX_SCAN) break;
 				long id = s.id();
 				if (id == myId || id <= 0L) continue;
 				Vec3 p = s.predictedPos(now);
 				if (p == null || !inGimbal(own, nose, p)) continue;
+				double altMul = RadarAltitudeGain.pairMul(obsAlt, RadarAltitudeGain.altitudeM(p.y, sea));
+				// Same scan budget as before: a contact past MAX_RANGE x its pair bonus cannot be detected.
+				if (own.distanceTo(p) > Math.min(AcmRadarModel.ALT_MAX_RANGE, AcmRadarModel.MAX_RANGE * altMul)) continue;
 				if (!AcmSense.hostile(sl, myId, id)) continue;
 				checked++;
 				double range = own.distanceTo(p);
 				BvrRadarShot ring = BvrRadarGate.of(sl, own, id);
 				double rMax = AcmRadarModel.detectRange(s.dx(), s.dy(), s.dz(), ring.hasRing ? ring.rMax : Double.NaN,
-						jammed);
+						jammed, altMul);
 				if (range > rMax) continue;
 				if (!AcmSense.airborne(sl, myId, id, p, ownMps)) continue;
 				if (!AcmSense.clearLos(sl, own, p, myId, id)) continue;
