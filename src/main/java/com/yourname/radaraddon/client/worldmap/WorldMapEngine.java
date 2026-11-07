@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.client.worldmap;
 
 import com.yourname.radaraddon.gps.GpsTerrainReducer;
+import com.yourname.radaraddon.gps.GpsMapRules;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -22,8 +23,14 @@ public final class WorldMapEngine {
     /** OBS-05: background survey slots alternate between the player and the recorded hulls (cursor over them). */
     private int surveySlot,surveyHull,downloadCursor,routeTurn;
     private final LinkedHashMap<Long,WorldMapViewport> recordingWindows=new LinkedHashMap<>(16,.75f,true);
+    private final LinkedHashMap<Long,WorldMapOverview> overviews=new LinkedHashMap<>(16,.75f,true);
+    private final LinkedHashSet<Long> pendingOverviews=new LinkedHashSet<>();
+    private int overviewTurns;
     private List<Long> downloadedRoute=List.of();
+    private Set<Long> routeSectors=Set.of();
     private long routeExpires;
+    private long progressTick=-20;
+    private String progress="";
     private final LinkedHashMap<Long,WorldMapFoldJob> folds=new LinkedHashMap<>();
     private final Set<Long> loading=new HashSet<>();
     private final LinkedHashMap<Long,Long> unavailable=new LinkedHashMap<>(),sampledChunks=new LinkedHashMap<>();
@@ -65,13 +72,12 @@ public final class WorldMapEngine {
         // shared atlas does not write this client's replay cache on its own.
         if(ticks%4==0||view!=null&&WorldMapSharedAtlas.unavailable())sampleLoaded(mc,view,until);
         drainShared(512);drainPreview(64);foldIncrementally(1024,System.nanoTime()+600_000);
-        // Seed requests refill at four per second. A foreground panel keeps priority;
-        // otherwise continue fetching a 1km window around the player (also moved by
-        // live observation). This does not load/generate world chunks.
+        // All seed surveys share these four slots per second, including the broad replay map.
         if(ticks%5==0){
             // This cursor advances only on request slots. Reusing the every-tick cursor
             // would serve the same panel forever when exactly five panels are open.
-            WorldMapViewport demand=(surveySlot++&1)==0?recordingView():null;
+            boolean recordingSlot=(surveySlot++&1)==0;
+            WorldMapViewport demand=recordingSlot?recordingView():null;
             if(demand==null)demand=viewAt(requestCursor++);
             if(demand==null){
                 var center=mc.player.chunkPosition();
@@ -79,7 +85,10 @@ public final class WorldMapEngine {
                 survey.update(surveyView,512,512,ticks);demand=survey;
                 prefetch(demand,2);
             }
-            requestShared(mc,demand);sampleDistant(mc,demand);
+            requestShared(mc,demand);
+            boolean broad=demand.recorded?sampleOverview(mc,demand):
+                    (demand==survey||recordingSlot)&&continueOverview(mc);
+            if(!broad)sampleDistant(mc,demand);
         }
         if(ticks%20==0)flushSome(2);
         trim();hudPanel=false;
@@ -93,11 +102,52 @@ public final class WorldMapEngine {
         var unique=new LinkedHashSet<Long>();
         for(long area:areas){unique.add(area);if(unique.size()>=128)break;}
         if(ticks<routeExpires)for(long area:downloadedRoute){if(unique.size()>=128)break;unique.add(area);}
-        downloadedRoute=List.copyOf(unique);downloadCursor=0;routeExpires=ticks+3600;
+        var next=List.copyOf(unique);
+        if(!next.equals(downloadedRoute)){
+            downloadedRoute=next;downloadCursor=0;
+            Set<Long> sectors=new LinkedHashSet<>();
+            for(long area:next){
+                int sx=Math.floorDiv((int)(area>>32),4),sz=Math.floorDiv((int)area,4);
+                sectors.add(((long)sx<<32)|(sz&0xffffffffL));
+            }
+            routeSectors=Set.copyOf(sectors);progressTick=-20;
+        }
+        routeExpires=ticks+3600;
         return true;
     }
+    /** Client-thread status for the replay's verified route. Overlapping sectors each have their own progress. */
+    public String surveyProgress() {
+        if(downloadedRoute.isEmpty())return "";
+        if(ticks-progressTick<20)return progress;
+        Minecraft mc=Minecraft.getInstance();
+        if(mc.player==null||mc.level!=activeLevel||suspended)return "";
+        progressTick=ticks;
+        double px=mc.player.getX(),pz=mc.player.getZ();
+        int planned=0,covered=0;
+        for(long key:routeSectors){
+            WorldMapOverview map=overviews.get(key);
+            if(map==null)map=new WorldMapOverview((int)(key>>32),(int)key);
+            int half=WorldMapOverview.SIDE*WorldMapOverview.PATCH/2;
+            if(GpsMapRules.inRange(px,pz,map.centerX-half,map.centerZ-half,WorldMapOverview.STEP)
+                    &&GpsMapRules.inRange(px,pz,map.centerX+half-WorldMapOverview.PATCH,map.centerZ+half-WorldMapOverview.PATCH,WorldMapOverview.STEP)){
+                planned+=WorldMapOverview.SIDE*WorldMapOverview.SIDE;
+                covered+=map.covered.cardinality();
+                continue;
+            }
+            for(int i=0;i<WorldMapOverview.SIDE*WorldMapOverview.SIDE;i++){
+                long patch=map.patch(i);
+                if(GpsMapRules.inRange(px,pz,(int)(patch>>32),(int)patch,WorldMapOverview.STEP)){
+                    planned++;if(map.covered.get(i))covered++;
+                }
+            }
+        }
+        progress=planned==0?"战区在 64km 预览范围外":"战区预测 "+covered+"/"+planned+" 分区样片";
+        if(planned>0&&planned<routeSectors.size()*WorldMapOverview.SIDE*WorldMapOverview.SIDE)progress+=" · 部分范围外";
+        if(planned>0&&covered<planned)progress+=" · "+WorldMapPreview.status();
+        return progress;
+    }
     private WorldMapViewport recordingView() {
-        if(!downloadedRoute.isEmpty()&&ticks>=routeExpires)downloadedRoute=List.of();
+        if(!downloadedRoute.isEmpty()&&ticks>=routeExpires){downloadedRoute=List.of();routeSectors=Set.of();}
         double[] live=WorldMapSurveyFocus.point(surveyHull);
         if(live==null&&downloadedRoute.isEmpty())return null;
         long area;
@@ -245,6 +295,80 @@ public final class WorldMapEngine {
             if(z<job.z1){job.z0=z;folds.put(job.key,job);}
         }
     }
+    private boolean sampleOverview(Minecraft mc,WorldMapViewport view) {
+        int cx=Mth.floor((view.left+view.right)*.5),cz=Mth.floor((view.top+view.bottom)*.5);
+        int sx=Math.floorDiv(cx,WorldMapOverview.SECTOR),sz=Math.floorDiv(cz,WorldMapOverview.SECTOR);
+        long key=((long)sx<<32)|(sz&0xffffffffL);
+        WorldMapOverview current=overviews.computeIfAbsent(key,ignored->new WorldMapOverview(sx,sz));
+        limit(overviews,256);
+        if(current.complete())return continueOverview(mc);
+        pendingOverviews.add(key);
+        if(pendingOverviews.size()>256){var oldest=pendingOverviews.iterator();oldest.next();oldest.remove();}
+        current.expires=ticks+3600;
+        if(WorldMapPreview.unavailable())return false;
+        double px=mc.player.getX(),pz=mc.player.getZ();
+        int turn=overviewTurns++&3;
+        int x=GpsMapRules.origin(cx,WorldMapOverview.STEP),z=GpsMapRules.origin(cz,WorldMapOverview.STEP);
+        // A short clip first needs its own aircraft's footprint. A fast moving hull can use
+        // this priority slot without continually restarting the surrounding sector's ring.
+        if((turn==0||current.covered.isEmpty())&&GpsMapRules.inRange(px,pz,x,z,WorldMapOverview.STEP)
+                &&!patchKnown(WorldMapOverview.LOD,x,z)){
+            if(!overviewDiskReady(x,z))return true;
+            WorldMapPreview.request(mc,mc.level,x,z,WorldMapOverview.STEP);
+            return !WorldMapPreview.unavailable();
+        }
+        if(turn==3&&pendingOverviews.size()>1&&continueOverview(mc))return true;
+        return surveyOverview(mc,current,px,pz);
+    }
+    /** Only sectors opened by a real recording/download enter this queue. Honor slow replies after a clip ends. */
+    private boolean continueOverview(Minecraft mc) {
+        if(WorldMapPreview.unavailable())return false;
+        for(int i=0,n=Math.min(4,pendingOverviews.size());i<n;i++){
+            Iterator<Long> iterator=pendingOverviews.iterator();
+            long key=iterator.next();iterator.remove();
+            WorldMapOverview map=overviews.get(key);
+            if(map==null||map.complete()||ticks>=map.expires)continue;
+            pendingOverviews.add(key);
+            if(surveyOverview(mc,map,mc.player.getX(),mc.player.getZ()))return true;
+        }
+        return false;
+    }
+    private boolean surveyOverview(Minecraft mc,WorldMapOverview map,double px,double pz) {
+        for(int i=0;i<16;i++){
+            long patch=map.patch(map.cursor);
+            int x=(int)(patch>>32),z=(int)patch;
+            if(!map.covered.get(map.cursor)&&GpsMapRules.inRange(px,pz,x,z,WorldMapOverview.STEP)){
+                if(!patchKnown(WorldMapOverview.LOD,x,z)){
+                    if(!overviewDiskReady(x,z))return true;
+                    // Keep this cell until materialised in the atlas. PENDING or BUSY is not coverage.
+                    WorldMapPreview.request(mc,mc.level,x,z,WorldMapOverview.STEP);
+                    return !WorldMapPreview.unavailable();
+                }
+                map.covered.set(map.cursor);
+                map.expires=ticks+3600;
+                int sx=Math.floorDiv(map.centerX,WorldMapOverview.SECTOR),sz=Math.floorDiv(map.centerZ,WorldMapOverview.SECTOR);
+                if(routeSectors.contains(((long)sx<<32)|(sz&0xffffffffL)))routeExpires=ticks+3600;
+            }
+            map.advance();
+            if(map.complete())return false;
+        }
+        return false;
+    }
+    private boolean patchKnown(int lod,int x,int z) {
+        WorldMapTile tile=peekResident(lod,WorldMapCoords.tile(x,lod),WorldMapCoords.tile(z,lod));
+        long empty=WorldMapPreview.emptySamples(x,z,1<<lod);
+        if(tile==null)return empty==-1L;
+        int px=WorldMapCoords.pixel(x,lod),pz=WorldMapCoords.pixel(z,lod);
+        for(int row=0;row<8;row++)for(int col=0;col<8;col++)
+            if(tile.quality[(pz+row)*256+px+col]<2&&(empty&(1L<<(row*8+col)))==0)return false;
+        return true;
+    }
+    private boolean overviewDiskReady(int x,int z) {
+        int lod=WorldMapOverview.LOD,rx=WorldMapCoords.tile(x,lod),rz=WorldMapCoords.tile(z,lod);
+        long key=WorldMapCoords.key(lod,rx,rz);
+        if(diskChecked.contains(key)||unavailable.getOrDefault(key,0L)>ticks)return true;
+        requestTile(lod,rx,rz);return false;
+    }
     private void sampleDistant(Minecraft mc,WorldMapViewport view) {
         // Coarse first, then refine. A continent preview never manufactures full-resolution L0 tiles.
         int lod=view.recorded&&view.seedPass==0?7:Mth.clamp(Math.max(3,view.lod)+(view.seedPass==0?2:0),0,7);
@@ -266,14 +390,8 @@ public final class WorldMapEngine {
                 view.farCursor++;return;
             }
         }
-        WorldMapTile tile=peekResident(lod,WorldMapCoords.tile(wx,lod),WorldMapCoords.tile(wz,lod));
-        if(tile!=null) {
-            boolean complete=true;
-            int px=WorldMapCoords.pixel(wx,lod),pz=WorldMapCoords.pixel(wz,lod);
-            for(int z=0;z<8&&complete;z++)for(int x=0;x<8;x++)if(tile.quality[(pz+z)*256+px+x]<2){complete=false;break;}
-            if(complete){view.farCursor++;view.dhCursor=0;return;}
-        }
-        if(WorldMapPreview.request(mc,mc.level,wx,wz,step)){view.farCursor++;view.dhCursor=0;return;}
+        if(patchKnown(lod,wx,wz)){view.farCursor++;view.dhCursor=0;return;}
+        if(WorldMapPreview.request(mc,mc.level,wx,wz,step)){view.dhCursor=0;return;}
         if(WorldMapPreview.unavailable()) {
             int dx=wx+(view.dhCursor%8)*step,dz=wz+(view.dhCursor/8)*step;
             int[] dh=WorldMapDh.column(mc.level,dx,dz);
@@ -284,6 +402,7 @@ public final class WorldMapEngine {
     private void drainPreview(int budget) {
         for(int i=0;i<budget;i++) {
             var point=deferredPreview!=null?deferredPreview:WorldMapPreview.poll();if(point==null)return;
+            if(point.argb()==0){deferredPreview=null;continue;}
             if(!applyDistant(point.wx(),point.wz(),point.step(),point.argb(),point.y(),2)){deferredPreview=point;return;}
             deferredPreview=null;
         }
@@ -378,7 +497,9 @@ public final class WorldMapEngine {
         }
         tiles.clear();folds.clear();loading.clear();diskChecked.clear();unavailable.clear();sampledChunks.clear();views.clear();
         survey.initialized=false;
-        recordingWindows.clear();downloadedRoute=List.of();downloadCursor=surveyHull=routeTurn=0;
+        recordingWindows.clear();overviews.clear();pendingOverviews.clear();overviewTurns=0;
+        downloadedRoute=List.of();routeSectors=Set.of();progressTick=-20;
+        downloadCursor=surveyHull=routeTurn=0;
         sampling=null;deferredPreview=null;deferredShared=null;scan=0;scanCenterX=Integer.MIN_VALUE;sampled=0;warning="";revision++;return true;
     }
     public void onLogout() {

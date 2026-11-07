@@ -48,7 +48,14 @@ public final class ReplayIO {
         return CompletableFuture.supplyAsync(() -> { try { return list(gameDir); } catch (IOException e) { throw new java.util.concurrent.CompletionException(e); } }, IO);
     }
     public static CompletableFuture<ReplayClip> readAsync(Path file) {
-        return CompletableFuture.supplyAsync(() -> { try { return read(file); } catch (IOException e) { throw new java.util.concurrent.CompletionException(e); } }, IO);
+        return readAsync(file, java.util.function.Function.identity());
+    }
+    /** Extract a bounded result on the same IO worker that reads the clip. */
+    public static <T> CompletableFuture<T> readAsync(Path file, java.util.function.Function<ReplayClip,T> extract) {
+        return CompletableFuture.supplyAsync(() -> {
+            try { return extract.apply(read(file)); }
+            catch (IOException e) { throw new java.util.concurrent.CompletionException(e); }
+        }, IO);
     }
     public static CompletableFuture<Path> saveAsync(Path gameDir, ReplayClip clip) {
         return CompletableFuture.supplyAsync(() -> {

@@ -26,7 +26,7 @@ REAL = sorted((PKG / 'observer/record').glob('ReplayRecord*.java'))
 REAL += [PKG / 'observer/record' / n for n in ('ReplayHullCapture.java', 'ReplayHullScan.java')]
 REAL += [PKG / 'observer/ReplayMaterialCapture.java']
 REAL += [PKG / 'observer' / (name+'.java') for name in ('ReplayCombatTape','ReplayCombatBatch','ReplayCombatEvent','ReplayCombatJournal','ReplayCombatEvents')]
-REAL += [PKG / 'client/observer/ServerReplayClient.java']
+REAL += [PKG / 'client/observer' / n for n in ('ServerReplayClient.java', 'ReplaySurveyPlan.java')]
 REAL += [PKG / 'client/worldmap/WorldMapSurveyFocus.java']
 REAL += [PKG / 'gps/GpsWorldProfile.java']
 REAL += [PKG / 'observer' / n for n in ('ObserverFeedShip.java', 'ObserverFeedShot.java', 'ObserverTarget.java')]
@@ -338,6 +338,17 @@ public class GlueChecks {
   check(mapped.mapKey().equals("replayworld_12345678-1234-4234-8234-123456789abc")&&mapped.dimension().equals(seg.dimension()),"actual server fetch binds requested world and recorded dimension before leaving to the title screen");
   check(com.yourname.radaraddon.client.worldmap.WorldMapEngine.routeCalls==1&&com.yourname.radaraddon.client.worldmap.WorldMapEngine.source.equals(mapped.mapKey())&&com.yourname.radaraddon.client.worldmap.WorldMapEngine.dimension.equals(mapped.dimension()),"verified download reaches GPS with the recorded source and dimension");
   check(!com.yourname.radaraddon.client.worldmap.WorldMapEngine.requested.isEmpty()&&com.yourname.radaraddon.client.worldmap.WorldMapEngine.requested.size()<=128,"real segment supplies bounded occupied areas");
+  var manual=ReplayIO.readAsync(saved,clip->{
+    check(Thread.currentThread().getName().equals("radaraddon-replay-io"),"survey route extraction runs on replay IO worker");
+    return com.yourname.radaraddon.client.observer.ReplaySurveyPlan.from(clip);
+  }).get();
+  check(manual.areas().equals(com.yourname.radaraddon.client.worldmap.WorldMapEngine.requested),"saved recording and verified download resolve the same route");
+  check(manual.unavailableReason(mapped.mapKey(),mapped.dimension()).isEmpty(),"saved clip eligible only in owning world and dimension");
+  check(!manual.unavailableReason("different_save",mapped.dimension()).isEmpty(),"identical dimension in another world cannot backfill");
+  check(!manual.unavailableReason("",mapped.dimension()).isEmpty(),"wait for verified world key");
+  check(!manual.unavailableReason(mapped.mapKey(),"other:world").isEmpty(),"wrong dimension cannot backfill");
+  check(!new com.yourname.radaraddon.client.observer.ReplaySurveyPlan("",mapped.dimension(),manual.areas()).unavailableReason(mapped.mapKey(),mapped.dimension()).isEmpty(),"unbound legacy recording refuses backfill");
+  check(!new com.yourname.radaraddon.client.observer.ReplaySurveyPlan(mapped.mapKey(),mapped.dimension(),List.of()).unavailableReason(mapped.mapKey(),mapped.dimension()).isEmpty(),"empty recording cannot cause sampling near the player");
   com.yourname.radaraddon.client.observer.ServerReplayClient.fetch(test,seg);
   com.yourname.radaraddon.client.observer.ServerReplayClient.disconnected();
   for(var c:pieces)ObserverClientBridge.acceptChunk(c);

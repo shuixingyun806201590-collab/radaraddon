@@ -44,6 +44,11 @@ public final class GpsTileCodec {
             }
             // Reading EOF verifies the deflate Adler trailer; an expansion beyond the fixed schema is rejected after one byte.
             if(in.read()!=-1)throw new IOException("GPS cache has excess payload");
+            // The old dedicated-server preview used an uninitialised client grass colormap
+            // and stored opaque black as land. Drop only that seed colour at every disk LOD.
+            for(int i=0;i<colors.length;i++)if(quality[i]==GpsTileData.SEED&&colors[i]==0xff000000){
+                colors[i]=GpsTileData.BLANK;quality[i]=GpsTileData.UNKNOWN;heights[i]=GpsTileData.UNKNOWN_HEIGHT;
+            }
             GpsTileData data=new GpsTileData(lod,rx,rz,colors,heights,quality,mask);validate(data);return data;
         } catch(IllegalArgumentException e){throw new IOException("Invalid GPS tile",e);}
     }

@@ -7,6 +7,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import com.yourname.radaraddon.client.screen.EcsUi;
+import com.yourname.radaraddon.client.worldmap.WorldMapEngine;
 
 import com.yourname.radaraddon.observer.net.ObserverArchiveEntry;
 import com.yourname.radaraddon.observer.net.ObserverArchiveSegment;
@@ -55,8 +56,16 @@ public final class ReplayLibraryScreen extends Screen {
             int index=page*rows()+i;
             if(index>=files.size()) break;
             Path path=files.get(index);
-            Button button=Button.builder(Component.literal(font.plainSubstrByWidth(path.getFileName().toString(),width-58)), b->open(path))
-                    .bounds(16,72+i*24,width-32,21).build(ReplayKey::new);
+            boolean online=minecraft.level!=null;
+            int rowWidth=width-32-(online?82:0);
+            int rowY=72+i*24;
+            Button button=Button.builder(Component.literal(font.plainSubstrByWidth(path.getFileName().toString(),rowWidth-12)), b->open(path))
+                    .bounds(16,rowY,rowWidth,21).build(ReplayKey::new);
+            if (online) {
+                Button survey=Button.builder(Component.literal("补绘底图"), b->survey(path))
+                        .bounds(width-94,rowY,78,21).build(ReplayKey::new);
+                survey.active=!busy; addRenderableWidget(survey);
+            }
             button.active=!busy; addRenderableWidget(button);
         }
         if(request==0) refresh();
@@ -99,6 +108,27 @@ public final class ReplayLibraryScreen extends Screen {
             rebuildWidgets();
         }));
     }
+    private void survey(Path path) {
+        var level=minecraft.level;
+        var connection=minecraft.getConnection();
+        if (busy || level==null || connection==null) return;
+        long token=++request;
+        busy=true; status="正在读取录像航迹…"; rebuildWidgets();
+        ReplayIO.readAsync(path, ReplaySurveyPlan::from).whenComplete((plan,failure)->minecraft.execute(()->{
+            if (token!=request || minecraft.screen!=this) return;
+            busy=false;
+            if (minecraft.level!=level || minecraft.getConnection()!=connection) status="世界已切换，请重新选择录像。";
+            else if (failure!=null) status="读取失败："+message(failure);
+            else {
+                status=plan.unavailableReason(WorldMapEngine.replayMapKey(minecraft),level.dimension().location().toString());
+                if (status.isEmpty()) {
+                    boolean queued=WorldMapEngine.INSTANCE.surveyRecording(minecraft,plan.mapKey(),plan.dimension(),plan.areas());
+                    status=queued?"航迹已加入补绘，可关闭界面，保持世界运行。":"GPS 尚未就绪，请稍后重试。";
+                }
+            }
+            rebuildWidgets();
+        }));
+    }
     private void open(Path path) {
         if(busy) return;
         if(minecraft.level!=null) {
@@ -131,10 +161,14 @@ public final class ReplayLibraryScreen extends Screen {
         }
         g.drawString(font,font.plainSubstrByWidth(status,width-24),12,44,busy?EcsUi.PHOS:EcsUi.TEXT,false);
         String footer=ReplayRecorder.hasFailedSave()?ReplayRecorder.status():"载具战斗场景回放 · 本地文件 · 不恢复存档或实体";
+        if (!ReplayRecorder.hasFailedSave() && minecraft.level!=null) {
+            String progress=WorldMapEngine.INSTANCE.surveyProgress();
+            footer=progress.isEmpty()?"留在录像所属世界即可补绘，返回标题画面可播放。":progress;
+        }
         g.drawString(font,font.plainSubstrByWidth(footer,width-24),12,height-52,ReplayRecorder.hasFailedSave()?EcsUi.PHOS:EcsUi.MUTED,false);
         g.drawString(font,(page+1)+" / "+Math.max(1,(files.size()+rows()-1)/rows()),width-80,height-25,EcsUi.TEXT,false);
         super.render(g,mx,my,partial);
     }
     @Override public void onClose() { request++; minecraft.setScreen(parent); }
-    @Override public boolean isPauseScreen() { return true; }
+    @Override public boolean isPauseScreen() { return minecraft==null || minecraft.level==null; }
 }

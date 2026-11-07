@@ -11,6 +11,8 @@ public final class WorldMapPreview {
     private static final ArrayDeque<GpsMapSample> READY=new ArrayDeque<>();
     private static final Map<GpsMapTileKey,Long> PENDING=new HashMap<>();
     private static final LinkedHashMap<GpsMapTileKey,WorldMapPreviewCache> COMPLETE=new LinkedHashMap<>(32,.75f,true);
+    // A mask costs much less than retaining every height/colour. A void patch may survive full-payload eviction.
+    private static final LinkedHashMap<GpsMapTileKey,Long> EMPTY_COLUMNS=new LinkedHashMap<>(32,.75f,true);
     private static ClientLevel owner;
     private static Connection connection;
     private static String dimension="";
@@ -19,9 +21,13 @@ public final class WorldMapPreview {
     private static String status="种子底图：等待服务器";
     private WorldMapPreview(){}
 
-    public static void onLogout(){owner=null;connection=null;dimension="";session++;cooldownUntil=0;unavailable=false;READY.clear();PENDING.clear();COMPLETE.clear();status="种子底图：等待服务器";}
+    public static void onLogout(){owner=null;connection=null;dimension="";session++;cooldownUntil=0;unavailable=false;READY.clear();PENDING.clear();COMPLETE.clear();EMPTY_COLUMNS.clear();status="种子底图：等待服务器";}
     public static String status(){return status;}
     public static boolean unavailable(){return unavailable;}
+    /** Genuine empty columns in an accepted OK reply. They deliberately have no GPS colour. */
+    static long emptySamples(int x,int z,int step){
+        return EMPTY_COLUMNS.getOrDefault(new GpsMapTileKey(x,z,step),0L);
+    }
     public static GpsMapSample poll(){if(!currentOwner()){onLogout();return null;}return READY.pollFirst();}
     private static boolean currentOwner(){Minecraft mc=Minecraft.getInstance();return owner!=null&&mc.level==owner&&mc.getConnection()!=null
             &&mc.getConnection().getConnection()==connection&&dimension.equals(owner.dimension().location().toString());}
@@ -66,9 +72,15 @@ public final class WorldMapPreview {
                 case GpsMapRules.OUTSIDE->"种子底图：超出玩家周边64km预览范围";
                 default->"种子底图：此维度生成失败；使用实际探测地图";
             };
-            cooldownUntil=now+(reply.status()==GpsMapRules.BUSY?2_000_000_000L:60_000_000_000L);return;
+            // A fast observer can cross the range boundary while a request is in transit.
+            // A single OUTSIDE tile must not stall every in-range aircraft for a minute.
+            cooldownUntil=now+(unavailable?60_000_000_000L:2_000_000_000L);return;
         }
         WorldMapPreviewCache cached=new WorldMapPreviewCache(reply);
+        if(cached.emptySamples!=0){
+            EMPTY_COLUMNS.put(key,cached.emptySamples);
+            if(EMPTY_COLUMNS.size()>4096)EMPTY_COLUMNS.remove(EMPTY_COLUMNS.keySet().iterator().next());
+        }else EMPTY_COLUMNS.remove(key);
         COMPLETE.put(key,cached);while(COMPLETE.size()>256)COMPLETE.remove(COMPLETE.keySet().iterator().next());
         unavailable=false;
         replay(cached,now);
