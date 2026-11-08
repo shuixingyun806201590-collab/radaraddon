@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.vehicle.catapult;
 
 import com.yourname.radaraddon.vehicle.wheel.WheelVec;
+import com.yourname.radaraddon.world.LoadedBlocks;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -48,25 +49,34 @@ public record EmalsTrackGeom(BlockPos start, Direction facing, int length) {
 		return d.getY() == 0 && side == 0 && along >= 0 && along < length;
 	}
 
-	/** 从起点段向前数到末端；{@code start} 不是轨道返回 null。 */
+	/**
+	 * 从起点段向前数到末端；{@code start} 不是轨道返回 null。PERF-4：只读已加载区块（{@link LoadedBlocks#state}），
+	 * 未加载的格当作轨道结束，起点未加载返回 null，不为数轨道去加载区块。
+	 */
 	@Nullable
 	public static EmalsTrackGeom fromStart(BlockGetter level, BlockPos start) {
-		BlockState s = level.getBlockState(start);
-		if (!(s.getBlock() instanceof EmalsTrackBlock)) return null;
+		BlockState s = LoadedBlocks.state(level, start);
+		if (s == null || !(s.getBlock() instanceof EmalsTrackBlock)) return null;
 		Direction facing = s.getValue(EmalsTrackBlock.FACING);
 		int n = 1;
-		while (n < SCAN_LIMIT && EmalsTrackBlock.sameTrack(level.getBlockState(start.relative(facing, n)), facing)) n++;
+		while (n < SCAN_LIMIT && isTrack(level, start.relative(facing, n), facing)) n++;
 		return new EmalsTrackGeom(start.immutable(), facing, n);
+	}
+
+	/** 已加载且是同向同轨的一段；未加载 = 不是。 */
+	private static boolean isTrack(BlockGetter level, BlockPos p, Direction facing) {
+		BlockState s = LoadedBlocks.state(level, p);
+		return s != null && EmalsTrackBlock.sameTrack(s, facing);
 	}
 
 	/** 轨道任一段 → 它的起点段（沿 FACING 反方向走到头）；不是轨道返回 null。 */
 	@Nullable
 	public static BlockPos startOf(BlockGetter level, BlockPos any) {
-		BlockState s = level.getBlockState(any);
-		if (!(s.getBlock() instanceof EmalsTrackBlock)) return null;
+		BlockState s = LoadedBlocks.state(level, any);
+		if (s == null || !(s.getBlock() instanceof EmalsTrackBlock)) return null;
 		Direction facing = s.getValue(EmalsTrackBlock.FACING);
 		BlockPos start = any;
-		for (int i = 0; i < SCAN_LIMIT && EmalsTrackBlock.sameTrack(level.getBlockState(start.relative(facing.getOpposite())), facing); i++) {
+		for (int i = 0; i < SCAN_LIMIT && isTrack(level, start.relative(facing.getOpposite()), facing); i++) {
 			start = start.relative(facing.getOpposite());
 		}
 		return start.immutable();

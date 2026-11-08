@@ -151,8 +151,8 @@ public final class MagazineAutoFeed {
 
         for (int cz = cz0 - chunkR; cz <= cz0 + chunkR; cz++) {
             for (int cx = cx0 - chunkR; cx <= cx0 + chunkR; cx++) {
-                if (!level.hasChunk(cx, cz)) continue;
-                LevelChunk chunk = level.getChunk(cx, cz);
+                LevelChunk chunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(level, cx, cz);
+                if (chunk == null) continue;
                 Map<BlockPos, BlockEntity> bes = chunk.getBlockEntities();
                 if (bes == null || bes.isEmpty()) continue;
                 for (BlockEntity be : bes.values()) {

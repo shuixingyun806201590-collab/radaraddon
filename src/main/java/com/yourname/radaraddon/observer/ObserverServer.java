@@ -286,8 +286,13 @@ public final class ObserverServer {
                 && Math.abs(at.x) < 29_999_000 && Math.abs(at.z) < 29_999_000 && Math.abs(at.y)<30_000_000;
     }
 
-    /** Moves only the approved observer. A jump (new target) is one teleport; tracking never makes teleport handshakes. */
+    /**
+     * Moves only the approved observer. A jump (new target) is one teleport; tracking never makes teleport handshakes.
+     * PERF-4: Forge's Entity.setPosRaw loads the destination chunk synchronously (spark k4o903l3G9: anchor in getChunkBlocking).
+     * While that chunk is not loaded the move is skipped this tick; the next tick's follow / munition step asks again.
+     */
     private static void anchor(ServerPlayer player, Vec3 at, boolean jump) {
+        if (player.serverLevel().getChunkSource().getChunkNow((int) Math.floor(at.x) >> 4, (int) Math.floor(at.z) >> 4) == null) return;
         player.setCamera(player);
         player.setDeltaMovement(Vec3.ZERO);
         player.fallDistance = 0;

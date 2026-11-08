@@ -149,9 +149,9 @@ public final class IslandStructureRestore {
 		int cz0 = core.getZ() >> 4;
 		for (int dx = -cr; dx <= cr; dx++) {
 			for (int dz = -cr; dz <= cr; dz++) {
-				if (!sl.hasChunk(cx0 + dx, cz0 + dz)) continue;
+				net.minecraft.world.level.chunk.LevelChunk chunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(sl, cx0 + dx, cz0 + dz);
+				if (chunk == null) continue;
 				try {
-					LevelChunk chunk = sl.getChunk(cx0 + dx, cz0 + dz);
 					StructureStart ss = chunk.getStartForStructure(structure);
 					if (ss == null || !ss.isValid()) continue;
 					BoundingBox box = ss.getBoundingBox();
@@ -414,7 +414,7 @@ public final class IslandStructureRestore {
 						skipped++;
 						continue;
 					}
-					if (!sl.hasChunk(wp.getX() >> 4, wp.getZ() >> 4)) {
+					if (!com.yourname.radaraddon.world.LoadedBlocks.chunkLoaded(sl, wp.getX() >> 4, wp.getZ() >> 4)) {
 						sl.getChunk(wp.getX() >> 4, wp.getZ() >> 4);
 					}
 					try {
@@ -443,7 +443,7 @@ public final class IslandStructureRestore {
 			try {
 				if (VS2ReflectionHelper.getShipManagingPos(sl, p.pos) != null) return false;
 			} catch (Throwable ignored) {}
-			if (!sl.hasChunk(p.pos.getX() >> 4, p.pos.getZ() >> 4)) {
+			if (!com.yourname.radaraddon.world.LoadedBlocks.chunkLoaded(sl, p.pos.getX() >> 4, p.pos.getZ() >> 4)) {
 				sl.getChunk(p.pos.getX() >> 4, p.pos.getZ() >> 4);
 			}
 			boolean ok = sl.setBlock(p.pos, p.state, FLAGS);

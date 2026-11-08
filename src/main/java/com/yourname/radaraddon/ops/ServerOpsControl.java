@@ -502,8 +502,8 @@ public final class ServerOpsControl {
 					for (int dz = -8; dz <= 8; dz++) {
 						int cx = origin.x + dx;
 						int cz = origin.z + dz;
-						if (!level.hasChunk(cx, cz)) continue;
-						LevelChunk chunk = level.getChunk(cx, cz);
+						LevelChunk chunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(level, cx, cz);
+						if (chunk == null) continue;
 						long k = ChunkPos.asLong(cx, cz);
 						int[] a = acc.computeIfAbsent(k, kk -> new int[3]);
 						a[2] = Math.max(a[2], chunk.getBlockEntities().size());

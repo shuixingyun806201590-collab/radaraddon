@@ -332,8 +332,9 @@ public final class EconomyOps {
         int maxCz = ((int) Math.floor(box.maxZ)) >> 4;
         for (int cx = minCx; cx <= maxCx; cx++) {
             for (int cz = minCz; cz <= maxCz; cz++) {
-                if (!level.hasChunk(cx, cz)) continue;
-                for (BlockEntity be : level.getChunk(cx, cz).getBlockEntities().values()) {
+                net.minecraft.world.level.chunk.LevelChunk loadedChunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(level, cx, cz);
+                if (loadedChunk == null) continue;
+                for (BlockEntity be : loadedChunk.getBlockEntities().values()) {
                     if (!TaovTradeBridge.isHarborShop(be)) continue;
                     BlockPos p = be.getBlockPos();
                     if (!box.contains(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5)) continue;

@@ -134,8 +134,8 @@ final class BatteryTelescopeBridgeInner {
         List<BlockPos> found = new ArrayList<>();
         for (int cx = cx0; cx <= cx1; cx++) {
             for (int cz = cz0; cz <= cz1; cz++) {
-                if (!level.hasChunk(cx, cz)) continue;
-                LevelChunk chunk = level.getChunk(cx, cz);
+                LevelChunk chunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(level, cx, cz);
+                if (chunk == null) continue;
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     if (!(be instanceof PlayerCannonControllerBlockEntity ctrl)) continue;
                     if (!ctrl.running()) continue;

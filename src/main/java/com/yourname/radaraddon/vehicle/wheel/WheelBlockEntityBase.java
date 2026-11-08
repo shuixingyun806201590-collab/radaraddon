@@ -427,9 +427,9 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		return "radaraddon.wheel.goggle.faces";
 	}
 
-	/** 本方块 {@code side} 面上收到的红石强度（原版 getSignal 约定）。 */
+	/** 本方块 {@code side} 面上收到的红石强度（原版 getSignal 约定）；邻格区块未加载按 0（PERF-4，不为读红石加载区块）。 */
 	protected int signal(Direction side) {
-		return level == null ? 0 : level.getSignal(worldPosition.relative(side), side);
+		return level == null ? 0 : com.yourname.radaraddon.world.LoadedBlocks.signal(level, worldPosition.relative(side), side);
 	}
 
 	/** 应力 = 该轮分到的质量 × 设定加速度 × 驱动半径（履带 = 主动轮，其他 = 轮半径；折成 SU/RPM），每秒最多更新一次、变化 &gt;5% 才通知网络。 */

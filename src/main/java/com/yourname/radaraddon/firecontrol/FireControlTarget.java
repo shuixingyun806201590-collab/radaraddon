@@ -82,8 +82,8 @@ public final class FireControlTarget {
         int cz1 = (origin.getZ() + r) >> 4;
         for (int cx = cx0; cx <= cx1; cx++) {
             for (int cz = cz0; cz <= cz1; cz++) {
-                if (!level.hasChunk(cx, cz)) continue;
-                LevelChunk chunk = level.getChunk(cx, cz);
+                LevelChunk chunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(level, cx, cz);
+                if (chunk == null) continue;
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     if (!(TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity tr) || !tr.isLocked()) continue;
                     BlockPos rp = tr.getBlockPos();

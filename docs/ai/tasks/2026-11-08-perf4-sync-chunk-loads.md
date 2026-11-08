@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段设计已定，第 4 段验收不许删改。
 
-- 状态：已审，待做
+- 状态：已做，待审（编译待 Grok，游戏待验）
 - 来源：用户 11-08 “需要修复”。正式服在 0 名玩家时仍有 8.4 万个已加载区块（spark FbogwVWBFr）；3 名真人时 `/radar_chunks` 普查结果见第 2 段。
 - 执行：Claude 云端子会话；审查：整合会话（session_01SwoeVDMmcxhb1tnsJRg9fP）
 - 准入：能推送 GitHub；编译交 Grok（本容器可以用 `/root/.gradle/caches` 里的 MC/Forge jar 做 javac 类型检查，如果有）
@@ -60,11 +60,41 @@
    - Norden、EMALS、轮式载具、观察者、跟踪雷达在已加载区域行为不变。
 
 ## 5 自检
-- [ ] 已推送，提交号
-- [ ] javac 类型检查（若可做）/ 待 Grok 编译
-- [ ] 测试通过数；回归测试旧代码失败输出
-- [ ] 无吞异常；协议 / 存档 / 注册 ID 未改
+- [x] 已推送 `perf/sync-chunk-loads`，提交号见回复 / `git log`
+- [x] javac 类型检查：本容器用 ForgeGradle 生成的 `forge-1.20.1-47.2.0_mapped_official` 加 Create 0.5.1.j / VS 2.3.0-beta.10 / CBC jar，把 25 个改动文件和基线同一批文件对比，新错误 0 种（两边都是 526 条依赖缺失的错误，例如 TAOV/geckolib/flywheel）。完整编译交 Grok。
+- [x] 测试：`test_perf4_sync_chunk_loads.py` 99/0/0。`PERF4_ROOT=<基线 a6f12a4c 检出>` 跑同一测试：34 过 52 败，6 个调用点 19 项“未加载时加载区块/没按规则退化”全部失败（输出摘要见第 6 段）。
+- [x] 无吞异常；协议、存档、注册 ID 未改；新增 1 个 mixin（`perf.MixinServerLevelForcedCensus`，require=0、只观察）
 
 ## 6 结果（执行者填）
+**A 调用点（改为只读已加载区块）**
+| 调用点 | 改法 | 未加载时 |
+|---|---|---|
+| `NordenSightBlockEntity.groundY` | `NordenGroundMemo`（4096 格直接映射）+ `LoadedBlocks.height` | 沿用该列上次读到的高度，没有则 NaN（原有逻辑：海平面兜底并标“估算”） |
+| 同文件 `looseBombs` / 挂架 `isLoaded` | `LoadedBlocks.state` / `loaded` | 视为不存在 |
+| `EmalsTrackGeom.fromStart/startOf` | `LoadedBlocks.state` | 轨道到此为止；起点未加载返回 null |
+| `ObserverServer.anchor` | 先 `getChunkNow`，为 null 不移动 | 本 tick 跳过，下一 tick 的跟随会再试 |
+| `WheelLevelProbe.top` | `LoadedBlocks.chunk` 后直接读区块 | NaN（无地面） |
+| `WheelBlockEntityBase.signal` | `LoadedBlocks.signal`（本格和四邻所在区块都要已加载） | 0 |
+| `TrackingRadarBlockEntity.scanNearbyLockedTracking` | `LoadedBlocks.chunk` | 只扫已加载区块 |
+| 另 11 处同型 BE 扫描（原写法 `hasChunk` 后接 `getChunk(x,z)`）：ServerOpsControl、FireControlTarget、PeriscopeMarkPacket、EconomyOps、MagazineAutoFeed、TaovHarborPriceLookup、CcTurretOps、ScopeTaovBridgeInner、TurretRadarBind、BatteryTelescopeBridgeInner、IslandStructureRestore（含 2 处守卫）、AirborneEsmPlots | `LoadedBlocks.chunk` | 跳过该区块 |
+
+`world/LoadedBlocks`：只在服务端主线程上走 `getChunkNow`、直接读 `LevelChunk`。客户端、假世界、非主线程保持原读法（`getChunkNow` 在非主线程总返回 null；CC 的计算机线程走的就是这条）。船坞块和世界在同一个 ServerLevel 里，规则相同。
+
+**A 未改、待后续**：服务端路径上还剩 174 处 `hasChunk/hasChunkAt/isLoaded` 守卫后接读取，分布在约 115 个文件（compat 16、munitions 10、fleet 10、eo 8、crane 8、deadlystrike 7、bread 7、vehicle 6、ordnance 6、campaign 6、ai 6，其余零散）。同类问题：区块还在加载时守卫照样放行。我试过一次性机械替换，类型检查通过，但 `test_ai_fox2_launch`、`test_airborne_ant`、`test_beam_pd_ecs` 等测试各带一套替身，编译真实源文件时找不到 `LoadedBlocks`；`test_bal2_small_ad` 有“函数体不变”的契约。所以已撤回，建议按模块随测试一起改。另外，带 `getHeight` 的远处读取都已经有 `getChunkNow` 守卫（逐个看过）。不带任何守卫的 `getBlockState` 远读没有全量审计。
+
+**B 普查**（`world/ChunkTicketSources` 纯 Java；`ChunkTicketCensus` 只接线；普查关闭时钩子第一行就返回）
+- UNKNOWN：每秒最多抽 20 次栈，用 StackWalker 跳过 MC/Forge/Mixin/JDK/普查帧，取第一个非原版类。分两列排名前 10：全部抽样、未 FULL（真正的同步加载）。只有原版帧时记为 `minecraft:<类>`。
+- forced：按整合会话 11-08 的补充，`MixinDistanceManagerCensus` 对所有名为 "forced" 的票按同样预算抽样调用方；同名但不是原版实例的类型标为 `forced#<hash>`，普查分组同样分开。各维度 forced 区块按 32×32 区块区域聚合前 10，每个区域给一个样例坐标。`setChunkForced(true)`（`m_8602_`）由新 mixin 记调用方。
+- 输出：`/radar_chunks` 和 5 分钟日志都会多出这几行：`unknown ticket sources…`、`…chunk not FULL…`、`forced ticket adds…`、`forced chunk calls…`，以及各维度的 `forced chunks…`。
+
+**测试**
+- `test_perf4_sync_chunk_loads.py` 99/0/0：替身世界区分已 FULL、有票但仍在加载、不存在三种区块，任何会触发同步加载的读都会被计数。11 个未加载场景下新代码 0 次加载，并按上表退化。7 个已加载场景新旧结果一致，例如 Norden 70.0、EMALS 5 段、轮顶 65.0、信号 7、雷达 true、锚点移动。另有非主线程回退、普查排名/预算/forced 区域/同名标签等检查。
+- 基线 a6f12a4c 上的旧代码：除 `norden_absent` 外，每个未加载场景都加载 1 次（原表 2→1、EMALS、轮子、信号、雷达、锚点）。
+- 现有测试新旧对比（33 个引用改动文件的测试，加上 chunk_census 和 ai_terrain_tickets）：chunk_census 46/0，ai_terrain_tickets 22/0，emals_sim 217，vs_wheel_sim 126，wheel_column_cache 24/24。observer_network 2690 过：给它的替身 `Source` 补了 `getChunkNow`，断言没改。其余失败项在基线上同样失败（如 track_sim 47/10001、ds_v2_gap_review、landing_gear_hud 等）。超时两项单独重跑，结果见回复。
 
 ## 7 风险与未知
+- 卡第 2 段写的“目标区块不是 FULL 时才挂 UNKNOWN”不准确：javap 显示主线程 `getChunk(load=true)` 只要没命中 4 格缓存就挂一张，不管区块是否已加载。所以“全部”那列里本模组（以及所有模组）仍会因为普通读出现。第 4.5 条“排名不再出现本模组”应该看 “chunk not FULL” 那列；“全部”那列只能说明谁读得多。
+- 第 6 段里的 174 处守卫还会在区块加载窗口内同步等待；本卡只修了 spark 点名的 6 处和 BE 扫描。
+- Norden 远处弹着点第一次总是“估算”（以前会把区块同步加载出来）；观察者跳到未加载目标时这一 tick 不动，进入观战的提示仍会显示。
+- 普查抽样在 `addTicket` 头部调用 `getChunkNow`（判断是否 FULL，每秒不超过 20 次），会写入原版 4 格缓存，属于只读副作用。
+- 游戏内待验（4.5）：`/radar_chunks` 的外部来源排名、forced 来源与区域；Norden、EMALS、轮式载具、观察者、跟踪雷达在已加载区域行为不变。
