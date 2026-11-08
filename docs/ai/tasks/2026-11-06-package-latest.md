@@ -173,3 +173,15 @@
 - 产物build/release-candidates/0.1.6.2-8c2c4a056/early-warning-0.1.6.2.jar，86,379,662 bytes，SHA256 054589BCDB6EF3CC57398795F9A3561D364F59254EBE85EDA1208E0179F09676；manifest/SHA256SUMS/deployment.json同目录。
 - 旧112D1123E9974A875ECAAB906CD18B73F5756FAB16A12332B91BC67308E40706核验备份海猴radaraddon-backups/20261107-135422/early-warning-0.1.6.2.jar及atomic-old.jar；暂存/旧包无并发变化检查后2026-11-07T13:54:23.1307088+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。当时未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
 - 主376/observer6/gps3/light_lance3等不变；联机各端同包重启。回退完全退出后恢复上述112D1123备份。
+
+
+## 11-08 拉新保持0.1.6.2（13:45）
+
+- 用户要求最新代码、0.1.6.2、直接覆盖。clean树合入origin/integrate-20261014@a6f12a4c3，保留本分支部署文档，合并源码c817f4c0d2b4583f9ddf6bff91c3a1cd1acde2d6；无冲突/本轮另改源码，release/0.1.6.2-20261107继续使用。增量含BL-4登船梯部件局部索引与AI襟翼重复生成/冗余清理；PERF-4本轮只是任务卡，不称已清除全部同步区块加载。
+- reobfJar --offline含sealCores完整通过2m4s、32蓝图、109警告，无编译错误；D:/5-package-20261108-build.log。version0.1.6.2/commitc817f4c0d2b4/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致及索引/Mixin类入包检查通过；入包不等于实际Mixin注入通过。
+- 原专项2 PASS：test_boarding_ladder、test_campaign_ace；test_ladder_part_index原跑FAIL，Java17报Level已实现LadderPartLevel导致instanceof模式类型冗余，发生在测试替身编译，不是发行源码编译。D:/5-package-20261108-tests.json及对应日志完整保留。
+- 补充边界审计：仅在内存STUBS去掉Level声明的接口，改由ServerLevel/ClientLevel替身实现同一接口（字段/方法及生产类不改），模拟编译时基类与运行时注入类型关系，整套查询/ID/卸载和真实MCPConfig SRG名检查ALL PASS；D:/5-package-20261108-ladder-stub-audit.log。远查询旧854部件测试、新0部件+14梯整体盒；12000查询结果集合检查通过。无测试源码写入，也不把原FAIL改成PASS。实际Forge/Mixin启动、其他模组冲突和梯子站立/交互待游戏验证。
+- 旧寻路/HUD/光矛资源FAIL、步兵旧变异夹具FAIL、坦克/ground超时继续保留；AI襟翼清理后数量稳定与性能改善待实服观测，专服未同步。
+- 产物build/release-candidates/0.1.6.2-c817f4c0d/early-warning-0.1.6.2.jar，86,391,145 bytes，SHA256 DD9434EE1C898E3B440E4F2AE118E1D7C3027CF0CEC181862570C55AB7355119；manifest/SHA256SUMS/deployment.json同目录。
+- 旧054589BCDB6EF3CC57398795F9A3561D364F59254EBE85EDA1208E0179F09676核验备份海猴radaraddon-backups/20261108-134553/early-warning-0.1.6.2.jar及atomic-old.jar；暂存/旧包无并发变化检查后2026-11-08T13:45:54.8529358+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。游戏PID35920仍运行，按明确授权直接覆盖，未结束/重启进程；该进程不是新包实测。配置/存档/训练/录像未动。
+- 主376/observer6/gps3/light_lance3等不变；各端同包重启。回退完全退出后恢复上述054589BC备份。
