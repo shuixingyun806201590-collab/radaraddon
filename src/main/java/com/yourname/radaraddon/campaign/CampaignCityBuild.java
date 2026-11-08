@@ -247,6 +247,17 @@ final class CampaignCityBuild {
     }
 
     /**
+     * User 11-08 (CampaignCityRoofFix): a town's journal read off the server thread becomes its own (saved and undone with it), unless
+     * one was loaded meanwhile: that one is kept and returned.
+     */
+    static CampaignRoadJournal adopt(int slot, CampaignRoadJournal read) {
+        CampaignRoadJournal j = JOURNALS[slot];
+        if (j != null && j.loaded) return j;
+        JOURNALS[slot] = read;
+        return read;
+    }
+
+    /**
      * PL-016 S3 (asked by the siege session): a built town planned again from its saved snapshot, on the planner pool; null without a
      * snapshot or when it was built by another planner version (the plan would not be the town that stands). Not kept here: the
      * caller holds it as long as it needs it (a capital's plan is large).
@@ -614,5 +625,6 @@ final class CampaignCityBuild {
         for (int z = 0; z < SLOTS; z++) { WORK[z] = null; JOURNALS[z] = null; UNDO[z] = false; STALE[z] = false; EMPTY_CHECKED[z] = false; WHO[z] = null; WHO_FUTURE[z] = null; WHO_SITE[z] = 0; FORCED[z] = false; }
         STATES.clear();
         CampaignCityAnnounce.clear();
+        CampaignCityRoofFix.clear();
     }
 }
