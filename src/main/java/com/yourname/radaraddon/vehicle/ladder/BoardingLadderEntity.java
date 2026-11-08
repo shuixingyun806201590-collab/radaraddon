@@ -64,6 +64,8 @@ public class BoardingLadderEntity extends Entity {
 
     private final BoardingLadderPart[] parts;
     private final AABB[] boxes;
+    /** The union of the cells (placeParts), null until first placed: LadderPartIndex skips the parts of a ladder this misses (BL-4). */
+    private AABB partBounds;
     private UUID pusher;
     /** The last click on this ladder (server, not saved): a held use key's repeats are ignored. */
     private UUID lastClicker;
@@ -104,6 +106,13 @@ public class BoardingLadderEntity extends Entity {
         if (parts != null) for (int i = 0; i < parts.length; i++) parts[i].setId(id + i + 1);
     }
 
+    /** The union of this ladder's cells as last placed, or null before the first placement (LadderPartIndex, BL-4). */
+    AABB partBounds() { return partBounds; }
+
+    /**
+     * Forge multipart, but the Server/ClientLevel tracking callbacks ask LadderPartIndex.trackStart/trackEnd instead, which keep
+     * the parts out of Forge's global part table (BL-4).
+     */
     @Override
     public boolean isMultipartEntity() { return true; }
 
@@ -191,6 +200,7 @@ public class BoardingLadderEntity extends Entity {
     void placeParts(boolean carry) {
         double[][] cells = BoardingLadderGeometry.cells(height());
         AABB[] before = carry ? boxes.clone() : null;
+        AABB all = null;
         for (int i = 0; i < parts.length; i++) {
             double[] b = BoardingLadderGeometry.worldBox(cells[i], getX(), getY(), getZ(), getYRot());
             AABB box = new AABB(b[0], b[1], b[2], b[3], b[4], b[5]);
@@ -201,7 +211,9 @@ public class BoardingLadderEntity extends Entity {
             part.zo = part.getZ();
             part.setPos((b[0] + b[3]) / 2, b[1], (b[2] + b[5]) / 2);
             part.setBoundingBox(box);
+            all = all == null ? box : all.minmax(box);
         }
+        partBounds = all;
         if (before != null && before[0] != null) carry(before);
     }
 

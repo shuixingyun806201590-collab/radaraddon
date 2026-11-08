@@ -149,7 +149,10 @@
         "MixinFlammableCriticalMine",
         "MixinHorizontalFacingRotate",
         "MixinExplosionWeakFire",
-        "MixinBlockEntityRackVisualShift"
+        "MixinBlockEntityRackVisualShift",
+        "MixinLevelLadderParts",
+        "MixinServerLevelLadderParts",
+        "MixinServerLevelCallbacksLadderParts"
     ],
     "client": [
         "cbc.MixinAutocannonImpactVisual",
@@ -184,7 +187,8 @@
         "taov.MixinIslandStatusScreenMiner",
         "taov.MixinEconomyDailyFigure",
         "vs.MixinVSGameUtilsKtLaserPodCamera",
-        "vs.MixinShipObjectClientWorldRemoveSafe"
+        "vs.MixinShipObjectClientWorldRemoveSafe",
+        "client.MixinClientLevelCallbacksLadderParts"
     ],
     "injectors": {
         "defaultRequire": 1

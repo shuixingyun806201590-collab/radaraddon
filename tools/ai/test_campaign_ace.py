@@ -104,6 +104,11 @@ pilot = (ROOT / "src/main/java/com/yourname/radaraddon/ai/FighterAirPilot.java")
 contr = (ROOT / "src/main/java/com/yourname/radaraddon/ai/AiContraptions.java").read_text(encoding="utf-8")
 check("network.getAttachedData().get(TaovAISpawningUtils.AI_INFO)" in info and "strip(" not in contr and "e.discard();" not in contr,
       "the FV-80 is recognised by TAOV's live AI_INFO name; no flap stripping on reused hulls (reverted 10-25)")
+check("int left = onHull.getOrDefault(type, 0);" in contr and "if (spawned >= BUDGET_SETS * rows.size()) {" in contr
+      and "if (spots.isEmpty() || copies.size() <= spots.size()) continue;" in contr and "has(present" not in contr
+      and contr.index("dropSurplus(present, rows, o)") < contr.index("for (CompoundTag row : rows) {\n\t\t\tVec3 at"),
+      "user 11-08 spark FbogwVWBFr (2442 flaps on one jh17, +36/min): a row counts as present by type count, surplus copies of "
+      "a type the blueprint has rows of are discarded, and a hull gets at most BUDGET_SETS sets per session")
 check("TaovAiBridge.pooled(myId)) return;" not in pilot and "everArmed" not in pilot and "virtualMag" not in pilot,
       "user 10-25: my pool / armed / magazine guards on the shared fighter AI are reverted (noxes fired before them)")
 check("TaovAiBridge.pooled(shipId)" in rtb,
