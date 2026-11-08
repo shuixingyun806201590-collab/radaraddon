@@ -514,7 +514,10 @@ public final class CampaignGroundTanks {
 			}
 			rt.build = null;
 			CampaignGroundPlatoon p = PLATOONS.get(rt.platoon);
-			int verdict = GroundCampLedger.buildDone(GroundTankSpawner.ok(b), u != null && u.alive(), p != null && p.real, enabled(d));
+			// PL-016 11-08 (server log: the same two town defenders built and deleted every 0.5 s, 197 builds, TPS 12): "still wanted" is
+			// owns() - ground_ai on, or a town's defender, which runs under ground_ai 0 too. enabled(d) alone said no to every defender
+			// under ground_ai 0, so each finished hull was deleted as unwanted, with no failure counted and no back-off, and built again.
+			int verdict = GroundCampLedger.buildDone(GroundTankSpawner.ok(b), u != null && u.alive(), p != null && p.real, owns(d, u));
 			if (GroundTankSpawner.turretFailed(b)) turretFailed(d, rt, GroundTankSpawner.turretWhy(b));
 			if (verdict != GroundCampLedger.BIND) {
 				if (sid > 0) deleteHull(l, sid, GroundTankSpawner.telYard(b) == null ? 0L : GroundTankSpawner.telYard(b).asLong());
@@ -527,6 +530,12 @@ public final class CampaignGroundTanks {
 					p.retryAt = d.clock + GroundCampLedger.retryDelay(RULES, p.fails);
 					rt.why = "建造失败：" + (GroundTankSpawner.turretFailed(b) ? "炮塔没装上 " + GroundTankSpawner.turretWhy(b) + "（" + GroundTurretWhy.text(GroundTankSpawner.turretWhy(b)) + "）" : GroundTankSpawner.result(b));
 					RadarAddonMod.LOGGER.warn("[GV-5] T-72 {} build failed: {}", rt.contact, GroundTankSpawner.result(b));
+				} else if (p != null && p.real && u != null && u.alive()) {
+					// deleted as unwanted while its platoon would start it again at once: never a tight build-delete loop, whatever the reason
+					p.fails++;
+					p.retryAt = d.clock + GroundCampLedger.retryDelay(RULES, p.fails);
+					RadarAddonMod.LOGGER.warn("[GV-5] T-72 {} built but not wanted (ground_ai {}, town defender {}): hull {} deleted, next try in {} s",
+							rt.contact, d.config.get("ground_ai"), CampaignSiegeTanks.siege(u), sid, (p.retryAt - d.clock) / 20);
 				}
 				continue;
 			}
