@@ -394,7 +394,7 @@ public final class MissileChaseFeedCapture {
 
             FeedCaptureEyeFix.beginCapture(mc, "msl");
             camEntity.snapTo(camPos, yaw, pitch);
-            mc.setCameraEntity(camEntity);
+            mc.cameraEntity = camEntity;
             mc.options.hideGui = true;
             FeedCaptureEyeFix.forceEyeHeight(mc, PeriscopeCameraEntity.LENS_EYE);
             forcePose(mc, camPos, yaw, pitch);
@@ -432,7 +432,7 @@ public final class MissileChaseFeedCapture {
             System.err.println("[radaraddon] msl feed: " + t.getMessage());
         } finally {
             try {
-                mc.setCameraEntity(prevCam != null ? prevCam : mc.player);
+                mc.cameraEntity = prevCam != null ? prevCam : mc.player;
                 mc.options.hideGui = prevHide;
                 FeedCaptureEyeFix.restoreAfterCapture(mc, prevCam);
             } catch (Throwable ignored) {}
@@ -531,7 +531,7 @@ public final class MissileChaseFeedCapture {
     private static void forcePose(Minecraft mc, Vec3 tip, float yaw, float pitch) {
         try {
             camEntity.snapTo(tip, yaw, pitch);
-            mc.setCameraEntity(camEntity);
+            mc.cameraEntity = camEntity;
             var camera = mc.gameRenderer.getMainCamera();
             var setPos = net.minecraft.client.Camera.class.getDeclaredMethod(
                     "setPosition", double.class, double.class, double.class);

@@ -21,7 +21,7 @@ import java.util.*;
 /** Cosmetic, world-space history: independent of client projectile ticking and chunk availability. */
 @Mod.EventBusSubscriber(modid=RadarAddonMod.MOD_ID,value=Dist.CLIENT)
 public final class MissileFarTrail {
- private static final ImmediateMeshGuard MESH=new ImmediateMeshGuard("missileFarTrail",262144);
+ private static final ImmediateMeshGuard MESH=ImmediateMeshGuard.worldColor("missileFarTrail",262144);
  private static final Map<UUID,MissileFarTrailTrack> TRACKS=new LinkedHashMap<>();
  private static final List<MissileTrailSegment> SEGMENTS=new ArrayList<>();
  private static final int MAX_TRACKS=96,MAX_SEGMENTS=2048;
@@ -120,7 +120,7 @@ public final class MissileFarTrail {
     DETAILS[i]=Math.min(budget,wanted);budget-=DETAILS[i];
    }
    RenderSystem.setShader(GameRenderer::getPositionTexColorShader);RenderSystem.setShaderTexture(0,SMOKE);
-   out=MESH.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_TEX_COLOR);
+   out=MESH.beginWorldTexture(VertexFormat.Mode.TRIANGLES);
    for(int i=0;i<SEGMENTS.size();i++)MissileTrailMesh.billows(out,mat,SEGMENTS.get(i),right,up,DETAILS[i]);
    MESH.drawIfBuilding();
    RenderSystem.setShader(GameRenderer::getPositionColorShader);

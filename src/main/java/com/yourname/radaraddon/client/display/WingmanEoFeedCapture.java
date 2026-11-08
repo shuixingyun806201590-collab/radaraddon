@@ -30,7 +30,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -473,14 +472,12 @@ public final class WingmanEoFeedCapture {
 		beginHijack(mc);
 	}
 
-	@SubscribeEvent(priority = EventPriority.LOWEST)
-	public static void onStage(RenderLevelStageEvent event) {
-		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
-		if (!capturing) return;
-		finishHijack(Minecraft.getInstance(), true);
-	}
+    /** Copy the fully composed main world, including its thermal pass, before the HUD. */
+    public static void finishWorldFrame() {
+        if (capturing) finishHijack(Minecraft.getInstance(), true);
+    }
 
-	private static void beginHijack(Minecraft mc) {
+    private static void beginHijack(Minecraft mc) {
 		try {
 			ensureFeed(mc);
 			ensureCam(mc);
@@ -493,7 +490,7 @@ public final class WingmanEoFeedCapture {
 			lastCaptureMs = System.currentTimeMillis();
 			FeedCaptureEyeFix.beginCapture(mc, "wingman_eo");
 			camEntity.snapTo(wantTip, wantYaw, wantPitch);
-			mc.setCameraEntity(camEntity);
+			mc.cameraEntity = camEntity;
 			mc.options.hideGui = true;
 			FeedCaptureEyeFix.forceEyeHeight(mc, PeriscopeCameraEntity.LENS_EYE);
 			forcePose(mc);
@@ -524,7 +521,7 @@ public final class WingmanEoFeedCapture {
 			pauseUntilMs = System.currentTimeMillis() + ERROR_COOLDOWN_MS;
 		}
 		try {
-			mc.setCameraEntity(savedCam != null ? savedCam : mc.player);
+			mc.cameraEntity = savedCam != null ? savedCam : mc.player;
 			mc.options.hideGui = savedHide;
 			FeedCaptureEyeFix.restoreAfterCapture(mc, savedCam);
 		} catch (Throwable ignored) {}
@@ -618,7 +615,7 @@ public final class WingmanEoFeedCapture {
 		if (wantTip == null || camEntity == null) return;
 		try {
 			camEntity.snapTo(wantTip, wantYaw, wantPitch);
-			mc.setCameraEntity(camEntity);
+			mc.cameraEntity = camEntity;
 			var camera = mc.gameRenderer.getMainCamera();
 			var setPos = net.minecraft.client.Camera.class.getDeclaredMethod(
 					"setPosition", double.class, double.class, double.class);

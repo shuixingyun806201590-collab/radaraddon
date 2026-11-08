@@ -2,13 +2,13 @@ package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -16,6 +16,7 @@ import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 import java.util.HashMap;
@@ -35,6 +36,7 @@ public final class SonicVapourRenderer {
 
     static final ResourceLocation TEXTURE = new ResourceLocation(RadarAddonMod.MOD_ID, "textures/effect/vapour_cone.png");
     static final double APEX = -0.05, SLOPE = 1.0 / Math.tan(Math.toRadians(58)), REACH = 1.6, DEPTH = 0.4;
+    private static final double NORMAL_SCALE = 1.0 / Math.sqrt(1.0 + SLOPE * SLOPE);
     private static final int SHELLS = 12, RINGS = 9, AROUND = 32;
     /** Fade in / out time constants, seconds; a tick without an update counts as target 0. */
     private static final double FADE_IN_S = 0.12, FADE_OUT_S = 0.35;
@@ -84,8 +86,19 @@ public final class SonicVapourRenderer {
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || STATES.isEmpty()) return;
+        if (ShaderPipelineCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(mc.level)) return;
+        if (!MESH.tryEnter()) return;
+        try {
+            draw(event, mc);
+        } finally {
+            MESH.exit();
+        }
+    }
+
+    private static void draw(RenderLevelStageEvent event, Minecraft mc) {
+        boolean pack = ShaderPipelineCompat.packInUse();
         long now = System.nanoTime();
         double dt = lastNanos == 0 ? 0.05 : Math.min(0.25, (now - lastNanos) / 1.0e9);
         lastNanos = now;
@@ -94,6 +107,7 @@ public final class SonicVapourRenderer {
         Vec3 cam = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
         Matrix4f mat = pose.last().pose();
+        Matrix3f normal = pose.last().normal();
         BufferBuilder buf = null;
         try {
             for (Iterator<Map.Entry<Long, SonicVapourState>> it = STATES.entrySet().iterator(); it.hasNext(); ) {
@@ -109,26 +123,28 @@ public final class SonicVapourRenderer {
                 if (c == null) continue;
                 double flick = 0.92 + 0.08 * Math.sin(secs * 31.0) * Math.sin(secs * 17.0 + 1.3);
                 double alpha = Math.min(1, s.shown * 2.0) * flick * (s.ridden ? 0.3 : 1.0);
-                if (buf == null) buf = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
-                bowl(buf, mat, c.subtract(cam), s, (float) (-(secs * 0.15) % 1.0), alpha);
+                if (buf == null) buf = MESH.begin(VertexFormat.Mode.QUADS, SonicVapourMaterial.format(pack));
+                int light = pack ? LevelRenderer.getLightColor(mc.level, BlockPos.containing(c)) : 0;
+                bowl(buf, mat, normal, c.subtract(cam), s, (float) (-(secs * 0.15) % 1.0), alpha, pack, light);
             }
             if (buf == null) return;
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.disableCull();
-            RenderSystem.enableDepthTest();
-            RenderSystem.depthMask(false);
-            RenderSystem.setShader(GameRenderer::getPositionColorTexShader);
-            RenderSystem.setShaderTexture(0, TEXTURE);
-            MESH.drawIfBuilding();
+            try (WorldRenderState ignored = new WorldRenderState(false)) {
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+                RenderSystem.disableCull();
+                RenderSystem.enableDepthTest();
+                RenderSystem.depthMask(false);
+                RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+                if (pack) {
+                    mc.gameRenderer.overlayTexture().setupOverlayColor();
+                    mc.gameRenderer.lightTexture().turnOnLightLayer();
+                }
+                RenderSystem.setShader(() -> SonicVapourMaterial.shader(pack));
+                RenderSystem.setShaderTexture(0, TEXTURE);
+                MESH.drawIfBuilding();
+            }
         } catch (Throwable ignored) {
             MESH.discardQuiet();
-        } finally {
-            if (buf != null) {
-                RenderSystem.depthMask(true);
-                RenderSystem.enableCull();
-                RenderSystem.disableBlend();
-            }
         }
     }
 
@@ -145,7 +161,8 @@ public final class SonicVapourRenderer {
     }
 
     /** All nested cones of one craft, around its flow axis. */
-    private static void bowl(BufferBuilder buf, Matrix4f mat, Vec3 c, SonicVapourState s, float scroll, double alpha) {
+    static void bowl(BufferBuilder buf, Matrix4f mat, Matrix3f normal, Vec3 c, SonicVapourState s,
+                     float scroll, double alpha, boolean pack, int light) {
         double L = s.length, W = Math.max(1, s.span);
         double fx = s.dx, fy = s.dy, fz = s.dz;
         double ax = Math.abs(fy) > 0.94 ? 1 : 0, ay = Math.abs(fy) > 0.94 ? 0 : 1;
@@ -164,22 +181,25 @@ public final class SonicVapourRenderer {
             float uo = k * 0.31f;
             for (int j = 0; j < RINGS; j++) {
                 for (int i = 0; i < AROUND; i++) {
-                    vertex(buf, mat, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j], rr[j], i, j, al[j], uo, scroll);
-                    vertex(buf, mat, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j + 1], rr[j + 1], i, j + 1, al[j + 1], uo, scroll);
-                    vertex(buf, mat, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j + 1], rr[j + 1], i + 1, j + 1, al[j + 1], uo, scroll);
-                    vertex(buf, mat, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j], rr[j], i + 1, j, al[j], uo, scroll);
+                    vertex(buf, mat, normal, pack, light, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j], rr[j], i, j, al[j], uo, scroll);
+                    vertex(buf, mat, normal, pack, light, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j + 1], rr[j + 1], i, j + 1, al[j + 1], uo, scroll);
+                    vertex(buf, mat, normal, pack, light, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j + 1], rr[j + 1], i + 1, j + 1, al[j + 1], uo, scroll);
+                    vertex(buf, mat, normal, pack, light, c, fx, fy, fz, ux, uy, uz, vx, vy, vz, px[j], rr[j], i + 1, j, al[j], uo, scroll);
                 }
             }
         }
     }
 
-    private static void vertex(BufferBuilder buf, Matrix4f mat, Vec3 c, double fx, double fy, double fz,
+    private static void vertex(BufferBuilder buf, Matrix4f mat, Matrix3f normal, boolean pack, int light,
+                               Vec3 c, double fx, double fy, double fz,
                                double ux, double uy, double uz, double vx, double vy, double vz,
                                double along, double r, int i, int j, double alpha, float uOff, float scroll) {
-        double ca = COS[i] * r, sa = SIN[i] * r;
-        buf.vertex(mat, (float) (c.x + fx * along + ux * ca + vx * sa), (float) (c.y + fy * along + uy * ca + vy * sa),
-                        (float) (c.z + fz * along + uz * ca + vz * sa))
-                .color(0.97f, 0.98f, 1.0f, (float) alpha)
-                .uv(i / (float) AROUND * 4f + uOff, j / (float) RINGS * 1.5f + scroll).endVertex();
+        double rx = ux * COS[i] + vx * SIN[i], ry = uy * COS[i] + vy * SIN[i], rz = uz * COS[i] + vz * SIN[i];
+        SonicVapourMaterial.vertex(buf, mat, normal, pack, light,
+                (float) (c.x + fx * along + rx * r), (float) (c.y + fy * along + ry * r),
+                (float) (c.z + fz * along + rz * r), i / (float) AROUND * 4f + uOff,
+                j / (float) RINGS * 1.5f + scroll, (float) alpha,
+                (float) ((fx + SLOPE * rx) * NORMAL_SCALE), (float) ((fy + SLOPE * ry) * NORMAL_SCALE),
+                (float) ((fz + SLOPE * rz) * NORMAL_SCALE));
     }
 }

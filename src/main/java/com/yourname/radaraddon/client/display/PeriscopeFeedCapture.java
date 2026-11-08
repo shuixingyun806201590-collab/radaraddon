@@ -238,7 +238,7 @@ public final class PeriscopeFeedCapture {
             mainBackup = null;
         }
         if (camEntity != null && mc.getCameraEntity() == camEntity && mc.player != null) {
-            mc.setCameraEntity(mc.player);
+            mc.cameraEntity = mc.player;
         }
         capturing = false;
         midWorldRender = false;
@@ -326,12 +326,17 @@ public final class PeriscopeFeedCapture {
     public static void onStage(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
             midWorldRender = true;
-        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            midWorldRender = false;
-            if (pendingLiveMirror && pendingLivePeri != null) {
-                pendingLiveMirror = false;
-                BlockPos peri = pendingLivePeri;
-                pendingLivePeri = null;
+        }
+    }
+
+    public static void finishWorldFrame() {
+        midWorldRender = false;
+        if (pendingLiveMirror && pendingLivePeri != null) {
+            pendingLiveMirror = false;
+            BlockPos peri = pendingLivePeri;
+            pendingLivePeri = null;
+            try (com.yourname.radaraddon.client.WorldRenderState ignored =
+                         new com.yourname.radaraddon.client.WorldRenderState(false)) {
                 tryMirrorLiveFrame(slot(peri));
             }
         }
@@ -579,7 +584,7 @@ public final class PeriscopeFeedCapture {
 
         FeedCaptureEyeFix.beginCapture(mc, "peri");
         camEntity.snapTo(pose.tip, pose.yaw, pose.pitch);
-        mc.setCameraEntity(camEntity);
+        mc.cameraEntity = camEntity;
         mc.options.hideGui = true;
         forceCameraEyeHeight(mc, PeriscopeCameraEntity.LENS_EYE);
         // 坐骑/椅子第一人称常把镜头卡在头模里；抓帧时强制隐藏本地玩家并钉死 Camera 位姿
@@ -714,7 +719,7 @@ public final class PeriscopeFeedCapture {
             if (camEntity != null) {
                 camEntity.snapTo(tip, yaw, pitch);
                 if (mc.getCameraEntity() != camEntity) {
-                    mc.setCameraEntity(camEntity);
+                    mc.cameraEntity = camEntity;
                 }
             }
             net.minecraft.client.Camera camera = mc.gameRenderer.getMainCamera();

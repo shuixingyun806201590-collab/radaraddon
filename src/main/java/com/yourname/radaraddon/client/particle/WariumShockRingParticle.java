@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client.particle;
 
 import com.yourname.radaraddon.client.FarParticleCull;
+import com.yourname.radaraddon.client.ConventionalShockwaveBurst;
+import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -24,6 +26,7 @@ public class WariumShockRingParticle extends TextureSheetParticle {
 	private final double ox;
 	private final double oy;
 	private final double oz;
+	private ConventionalShockwaveBurst front;
 
 	protected WariumShockRingParticle(ClientLevel level, double x, double y, double z,
 									  double sizeHint, SpriteSet sprites) {
@@ -58,23 +61,32 @@ public class WariumShockRingParticle extends TextureSheetParticle {
 		return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
 	}
 
+	/** The packed conventional front uses the same radius and clock as the refractive shell. */
+	public void followFront(ConventionalShockwaveBurst burst, int elapsed) {
+		front = burst;
+		lifetime = (int) Math.ceil(burst.frontLife());
+		age = Math.max(0, Math.min(elapsed, lifetime));
+		setSpriteFromAge(sprites);
+	}
+
 	@Override
 	public float getQuadSize(float partialTicks) {
-		float q = (float) (8.5 * (this.age + partialTicks) * this.grow);
-		if (q > 36.0F) q = 36.0F;
+		if (front != null && (!ShaderPipelineCompat.packInUse() || ShaderPipelineCompat.shadowPass())) return 0.0F;
+		float q = front == null ? Math.min(36.0F, (float) (8.5 * (age + partialTicks) * grow))
+				: (float) front.front(age + partialTicks);
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.gameRenderer == null) {
 			return q;
 		}
 		Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 		double trueDist = cam.distanceTo(new Vec3(this.ox, this.oy, this.oz));
-		if (trueDist > 180.0) {
+		if (front == null && trueDist > 180.0) {
 			q = Math.max(q, (float) Math.min(36.0, trueDist * 0.03));
 		}
 		double drawDist = cam.distanceTo(new Vec3(this.x, this.y, this.z));
 		if (trueDist > 8.0 && drawDist > 8.0 && Math.abs(drawDist - trueDist) > 4.0) {
 			q = (float) (q * (drawDist / trueDist));
-			if (q > 36.0F) q = 36.0F;
+			if (front == null && q > 36.0F) q = 36.0F;
 		}
 		return q;
 	}
@@ -86,7 +98,12 @@ public class WariumShockRingParticle extends TextureSheetParticle {
 		float bb = Math.min(q, 12.0F);
 		this.setSize(bb, bb);
 		if (!this.removed) {
-			this.setSprite(this.sprites.get((this.age / 21) % 4 + 1, 4));
+			if (front != null) {
+				setSpriteFromAge(sprites);
+				setAlpha((float) Math.sqrt(ConventionalShockwaveBurst.clamp(1.0 - age / front.frontLife())));
+			} else {
+				this.setSprite(this.sprites.get((this.age / 21) % 4 + 1, 4));
+			}
 		}
 	}
 

@@ -49,7 +49,7 @@ public final class BackfaceFx {
     private static final int LIFE = 36;
     private static final int GLOW_TICKS = 5, RING_GROW = 10, RING_FADE = 6;
     private static final double CONE = Math.toRadians(35);
-    private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("backface", 16384);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("backface", 16384);
 
     public static void accept(BackfaceFxPayload p) {
         Minecraft mc = Minecraft.getInstance();

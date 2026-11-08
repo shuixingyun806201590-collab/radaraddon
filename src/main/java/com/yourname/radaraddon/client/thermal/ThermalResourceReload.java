@@ -10,6 +10,11 @@ public final class ThermalResourceReload {
     private ThermalResourceReload(){}
     @SubscribeEvent public static void register(RegisterClientReloadListenersEvent event){
         event.registerReloadListener((ResourceManagerReloadListener)resources->RenderSystem.recordRenderCall(
-                com.yourname.radaraddon.client.LaserPodFlirEffects::resetChainFailure));
+                () -> {
+                    com.yourname.radaraddon.client.LaserPodFlirEffects.resetChainFailure();
+                    com.yourname.radaraddon.client.MitlFpvEffects.onSessionChanged(false);
+                    com.yourname.radaraddon.client.ModernCannonScopeNvEffects.onNvChanged(false);
+                    com.yourname.radaraddon.client.bombsight.NordenSightEffects.destroy();
+                }));
     }
 }
