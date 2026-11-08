@@ -37,6 +37,7 @@ public final class ParticleWaterLate {
 
 	public static void draw(RenderLevelStageEvent event) {
 		if (event == null || event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+		if (ShaderPipelineCompat.packInUse()) return;
 		if (!ParticleWaterDepth.needWaterFx()) return;
 		if (!ParticleWaterDepth.untrustedDepth()) return;
 		if (ParticleWaterDepth.skipFrame()) return;
@@ -49,7 +50,7 @@ public final class ParticleWaterLate {
 		Camera camera = event.getCamera();
 		float pt = event.getPartialTick();
 		try {
-			mc.getMainRenderTarget().bindWrite(false);
+			if (!ParticleWaterDepth.applySolidDepthForLate()) return;
 			PoseStack view = new PoseStack();
 			view.mulPose(com.mojang.math.Axis.XP.rotationDegrees(camera.getXRot()));
 			view.mulPose(com.mojang.math.Axis.YP.rotationDegrees(camera.getYRot() + 180.0F));
@@ -66,7 +67,6 @@ public final class ParticleWaterLate {
 			}
 			try {
 				mc.gameRenderer.lightTexture().turnOnLightLayer();
-				ParticleWaterDepth.applySolidDepthForLate();
 				RenderSystem.disableBlend();
 				RenderSystem.depthMask(false);
 				RenderSystem.enableDepthTest();

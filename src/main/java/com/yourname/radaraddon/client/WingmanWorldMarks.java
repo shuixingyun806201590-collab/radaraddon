@@ -31,7 +31,7 @@ import org.joml.Matrix4f;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class WingmanWorldMarks {
 
-	private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("wingmanMarks", 16384);
+	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("wingmanMarks", 16384);
 	/** 标签自有批次：endBatch() 只冲自己的字，不提前冲掉原版全局 bufferSource 里其它待画批次 */
 	private static final MultiBufferSource.BufferSource LABELS = MultiBufferSource.immediate(new BufferBuilder(2048));
 	private static final double VIEW = 220.0;

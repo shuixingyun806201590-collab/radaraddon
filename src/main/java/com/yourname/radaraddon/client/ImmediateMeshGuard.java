@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 
 /**
@@ -17,6 +18,7 @@ public final class ImmediateMeshGuard {
     private BufferBuilder mesh;
     private final int capacity;
     private final String name;
+    private final boolean worldColor;
     private boolean drawing;
 
     ImmediateMeshGuard(int capacity) {
@@ -24,13 +26,26 @@ public final class ImmediateMeshGuard {
     }
 
     public ImmediateMeshGuard(String name, int capacity) {
+        this(name, capacity, false);
+    }
+
+    public static ImmediateMeshGuard worldColor(String name, int capacity) {
+        return new ImmediateMeshGuard(name, capacity, true);
+    }
+
+    private ImmediateMeshGuard(String name, int capacity, boolean worldColor) {
         this.name = name == null ? "mesh" : name;
         this.capacity = Math.max(256, capacity);
-        this.mesh = new BufferBuilder(this.capacity);
+        this.worldColor = worldColor;
+        this.mesh = newBuffer();
+    }
+
+    private BufferBuilder newBuffer() {
+        return worldColor ? new WorldColorBuffer(capacity) : new BufferBuilder(capacity);
     }
 
     public boolean tryEnter() {
-        if (drawing) {
+        if (drawing || (worldColor && ShaderPipelineCompat.shadowPass())) {
             return false;
         }
         drawing = true;
@@ -42,18 +57,32 @@ public final class ImmediateMeshGuard {
     }
 
     public BufferBuilder begin(VertexFormat.Mode mode, VertexFormat format) {
+        return begin(mode, format, false);
+    }
+
+    /** Use the caller's existing color texture on an explicitly opted-in world batch. */
+    public BufferBuilder beginWorldTexture(VertexFormat.Mode mode) {
+        return begin(mode, DefaultVertexFormat.POSITION_TEX_COLOR, true);
+    }
+
+    private void start(VertexFormat.Mode mode, VertexFormat format, boolean texturePass) {
+        if (mesh instanceof WorldColorBuffer world) world.beginMaterial(mode, format, texturePass);
+        else mesh.begin(mode, format);
+    }
+
+    private BufferBuilder begin(VertexFormat.Mode mode, VertexFormat format, boolean texturePass) {
         try {
-            mesh.begin(mode, format);
+            start(mode, format, texturePass);
             return mesh;
         } catch (IllegalStateException ex) {
             // 上一轮没结束（discard 不清 building / 他模打断）：先 end 复位同一实例。
             try {
                 mesh.end().release();
-                mesh.begin(mode, format);
+                start(mode, format, texturePass);
                 return mesh;
             } catch (IllegalStateException ex2) {
-                mesh = new BufferBuilder(capacity);
-                mesh.begin(mode, format);
+                mesh = newBuffer();
+                start(mode, format, texturePass);
                 return mesh;
             }
         }
@@ -63,7 +92,8 @@ public final class ImmediateMeshGuard {
         BufferBuilder.RenderedBuffer rendered = null;
         try {
             rendered = mesh.end();
-            BufferUploader.drawWithShader(rendered);
+            if (mesh instanceof WorldColorBuffer world) world.draw(rendered);
+            else BufferUploader.drawWithShader(rendered);
         } catch (Throwable ignored) {
             if (rendered != null) {
                 // end 已成功、上传/绘制失败：归还批次即可复用，不分配。
@@ -77,7 +107,7 @@ public final class ImmediateMeshGuard {
                 return;
             }
             // end 失败：builder 状态不可信，仅此异常路径换新。
-            mesh = new BufferBuilder(capacity);
+            mesh = newBuffer();
         }
     }
 
@@ -88,7 +118,7 @@ public final class ImmediateMeshGuard {
             }
         } catch (Throwable ignored) {
             // 复位失败：builder 状态不可信，仅此异常路径换新。
-            mesh = new BufferBuilder(capacity);
+            mesh = newBuffer();
         }
     }
 }

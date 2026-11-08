@@ -19,7 +19,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -110,9 +109,9 @@ public final class RcwsFeedCapture {
         ensureCam(mc);
         if (camEntity == null) return;
         camEntity.snapTo(wantTip, wantYaw, wantPitch);
-        mc.setCameraEntity(camEntity);
+        mc.cameraEntity = camEntity;
         if (mc.player != null && mc.player.isPassenger()) {
-            mc.setCameraEntity(camEntity);
+            mc.cameraEntity = camEntity;
         }
     }
 
@@ -214,17 +213,9 @@ public final class RcwsFeedCapture {
         beginHijack(mc);
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
-        if (!capturing) return;
-        if (wantThermal) {
-            // The feed is copied here, before GameRenderer's end-of-level thermal composite would run, and the
-            // FLIR listener at this same stage may come after this one: build the heat mask and composite now.
-            com.yourname.radaraddon.client.LaserPodFlirEffects.onWorldStage(event);
-            com.yourname.radaraddon.client.LaserPodFlirEffects.composite(event.getPartialTick());
-        }
-        finishHijack(Minecraft.getInstance(), true);
+    /** Copy the fully composed main world, including its thermal pass, before the HUD. */
+    public static void finishWorldFrame() {
+        if (capturing) finishHijack(Minecraft.getInstance(), true);
     }
 
     private static void beginHijack(Minecraft mc) {
@@ -239,7 +230,7 @@ public final class RcwsFeedCapture {
             applyFov = true;
             FeedCaptureEyeFix.beginCapture(mc, "rcws_feed");
             camEntity.snapTo(wantTip, wantYaw, wantPitch);
-            mc.setCameraEntity(camEntity);
+            mc.cameraEntity = camEntity;
             mc.options.hideGui = true;
             FeedCaptureEyeFix.forceEyeHeight(mc, PeriscopeCameraEntity.LENS_EYE);
             forcePose(mc);
@@ -269,7 +260,7 @@ public final class RcwsFeedCapture {
             pauseUntilMs = System.currentTimeMillis() + ERROR_COOLDOWN_MS;
         }
         try {
-            mc.setCameraEntity(savedCam != null ? savedCam : mc.player);
+            mc.cameraEntity = savedCam != null ? savedCam : mc.player;
             mc.options.hideGui = savedHide;
             FeedCaptureEyeFix.restoreAfterCapture(mc, savedCam);
         } catch (Throwable ignored) {

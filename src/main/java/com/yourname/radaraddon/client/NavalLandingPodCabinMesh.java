@@ -26,7 +26,7 @@ import org.joml.Matrix4f;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class NavalLandingPodCabinMesh {
 
-	private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("landing_pod_cabin", 32768);
+	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("landing_pod_cabin", 32768);
 	private static final ResourceLocation STEEL =
 			new ResourceLocation(RadarAddonMod.MOD_ID, "textures/block/naval_cannon/ap_shot.png");
 
@@ -224,10 +224,10 @@ public final class NavalLandingPodCabinMesh {
 			float x2, float y2, float z2, float x3, float y3, float z3,
 			float u0, float v0, float u1, float v1,
 			float r, float g, float b, float a) {
-		buf.vertex(mat, x0, y0, z0).color(r, g, b, a).uv(u0, v0).endVertex();
-		buf.vertex(mat, x1, y1, z1).color(r, g, b, a).uv(u1, v0).endVertex();
-		buf.vertex(mat, x2, y2, z2).color(r, g, b, a).uv(u1, v1).endVertex();
-		buf.vertex(mat, x3, y3, z3).color(r, g, b, a).uv(u0, v1).endVertex();
+		buf.vertex(mat, x0, y0, z0).uv(u0, v0).color(r, g, b, a).endVertex();
+		buf.vertex(mat, x1, y1, z1).uv(u1, v0).color(r, g, b, a).endVertex();
+		buf.vertex(mat, x2, y2, z2).uv(u1, v1).color(r, g, b, a).endVertex();
+		buf.vertex(mat, x3, y3, z3).uv(u0, v1).color(r, g, b, a).endVertex();
 	}
 
 	private static void colQuad(BufferBuilder buf, Matrix4f mat,

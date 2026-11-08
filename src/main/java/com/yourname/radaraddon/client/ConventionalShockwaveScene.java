@@ -75,7 +75,19 @@ public final class ConventionalShockwaveScene {
         shader.safeGetUniform("CopyScale").set(copyX,copyY);
     }
     public static void release(){
-        if(copy!=null){copy.destroyBuffers();copy=null;}
+        if(copy!=null){
+            // An old vanilla copy may outlive a pack toggle; destroying it unbinds both targets.
+            int draw=GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+            int read=GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+            int discarded=copy.frameBufferId;
+            try{
+                copy.destroyBuffers();
+            }finally{
+                copy=null;
+                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,draw==discarded?0:draw);
+                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER,read==discarded?0:read);
+            }
+        }
         failed=false;
     }
 }

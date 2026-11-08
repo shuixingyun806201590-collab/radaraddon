@@ -16,7 +16,7 @@ import org.joml.Matrix4f;
  * 设计为可复用顶层类：小型光束近防塔（feat/beam-pd）合入后两边统一用这一份。
  */
 public final class BeamColumnRenderer {
-    private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("beam_column", 196608);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("beam_column", 196608);
 
     /** 像素光晕阶梯：光晕半宽的倍数与透明度（美术 render_lance.py 的 4 px 方框模糊近似）。 */
     public static final double[] PIXEL_HALO_STEPS = {1.35, 1.75};

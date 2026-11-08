@@ -3,8 +3,6 @@ package com.yourname.radaraddon.client;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.RadarAddonMod;
@@ -72,7 +70,7 @@ public final class NukeSpectacleRenderer {
 
 	private static final List<Burst> BURSTS = new ArrayList<>();
 	/** 不用全局 Tesselator：begin 没 end 会把 Xaero/ImmediatelyFast 的 HUD 批次卡死。 */
-	private static final BufferBuilder FAR_MESH = new BufferBuilder(65536);
+	private static final ImmediateMeshGuard FAR_MESH = ImmediateMeshGuard.worldColor("far-burst", 65536);
 
 	private NukeSpectacleRenderer() {}
 
@@ -744,11 +742,12 @@ public final class NukeSpectacleRenderer {
 
 	@SubscribeEvent(priority = EventPriority.LOW)
 	public static void onRender(RenderLevelStageEvent event) {
+		if (ShaderPipelineCompat.shadowPass()) return;
 		if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
 			pruneBursts(Minecraft.getInstance());
 		}
 		boolean deep = FarParticleCull.needDeepFar() || !BURSTS.isEmpty();
-		if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS && deep) {
+		if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS && deep && !ShaderPipelineCompat.packInUse()) {
 			savedFogStart = RenderSystem.getShaderFogStart();
 			savedFogEnd = RenderSystem.getShaderFogEnd();
 			RenderSystem.setShaderFogStart(1.0e6f);
@@ -756,7 +755,13 @@ public final class NukeSpectacleRenderer {
 			return;
 		}
 		if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
-		drawFarBursts(event);
+		if (!BURSTS.isEmpty() && FAR_MESH.tryEnter()) {
+            try (WorldRenderState state = new WorldRenderState(false)) {
+                drawFarBursts(event);
+            } finally {
+                FAR_MESH.exit();
+            }
+        }
 		if (!Float.isNaN(savedFogStart)) {
 			RenderSystem.setShaderFogStart(savedFogStart);
 			RenderSystem.setShaderFogEnd(savedFogEnd);
@@ -799,7 +804,7 @@ public final class NukeSpectacleRenderer {
 		}
 		if (!anyFar) return;
 
-		mc.getMainRenderTarget().bindWrite(false);
+		if (!ShaderPipelineCompat.packInUse()) mc.getMainRenderTarget().bindWrite(false);
 
 		PoseStack view = new PoseStack();
 		view.mulPose(Axis.XP.rotationDegrees(event.getCamera().getXRot()));
@@ -830,7 +835,7 @@ public final class NukeSpectacleRenderer {
 		} catch (Throwable t) {
 			RadarAddonMod.LOGGER.warn("[NukeSpectacle] far draw skipped: {}", t.toString());
 		} finally {
-			if (FAR_MESH.building()) FAR_MESH.discard();
+			FAR_MESH.discardQuiet();
 			RenderSystem.depthMask(true);
 			RenderSystem.enableDepthTest();
 			RenderSystem.enableCull();
@@ -852,7 +857,7 @@ public final class NukeSpectacleRenderer {
 		}
 		if (!any) return;
 		Minecraft mc = Minecraft.getInstance();
-		mc.getMainRenderTarget().bindWrite(false);
+		if (!ShaderPipelineCompat.packInUse()) mc.getMainRenderTarget().bindWrite(false);
 		PoseStack view = new PoseStack();
 		view.mulPose(Axis.XP.rotationDegrees(event.getCamera().getXRot()));
 		view.mulPose(Axis.YP.rotationDegrees(event.getCamera().getYRot() + 180.0F));
@@ -886,7 +891,7 @@ public final class NukeSpectacleRenderer {
 		} catch (Throwable t) {
 			RadarAddonMod.LOGGER.warn("[NukeSpectacle] cloud draw skipped: {}", t.toString());
 		} finally {
-			if (FAR_MESH.building()) FAR_MESH.discard();
+			FAR_MESH.discardQuiet();
 			RenderSystem.depthMask(true);
 			RenderSystem.enableDepthTest();
 			RenderSystem.enableCull();
@@ -898,7 +903,7 @@ public final class NukeSpectacleRenderer {
 
 	private static void drawOneCloud(Burst b, Vec3 cam, int age, float far,
 	                                 Vector3f right, Vector3f up, Vector3f look, float tanH, float tanV) {
-		BufferBuilder buf = FAR_MESH;
+		BufferBuilder buf = null;
 		for (int pass = 0; pass < 2; pass++) {
 			boolean large = pass == 0;
 			ResourceLocation tex = large ? LARGE_ATLAS : SMALL_ATLAS;
@@ -926,8 +931,7 @@ public final class NukeSpectacleRenderer {
 				float u1 = (frame + 1) / (float) frames;
 				if (!began) {
 					RenderSystem.setShaderTexture(0, tex);
-					if (buf.building()) buf.discard();
-					buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+					buf = FAR_MESH.beginWorldTexture(VertexFormat.Mode.QUADS);
 					began = true;
 				}
 				emitBillboard(buf, right, up,
@@ -935,9 +939,9 @@ public final class NukeSpectacleRenderer {
 			}
 			if (!began) continue;
 			try {
-				BufferUploader.drawWithShader(buf.end());
+				FAR_MESH.drawIfBuilding();
 			} catch (Throwable t) {
-				if (buf.building()) buf.discard();
+				FAR_MESH.discardQuiet();
 				throw t;
 			}
 		}
@@ -951,10 +955,10 @@ public final class NukeSpectacleRenderer {
 		float ux = up.x() * half;
 		float uy = up.y() * half;
 		float uz = up.z() * half;
-		buf.vertex(x - rx - ux, y - ry - uy, z - rz - uz).color(255, 255, 255, 255).uv(u1, 1f).endVertex();
-		buf.vertex(x - rx + ux, y - ry + uy, z - rz + uz).color(255, 255, 255, 255).uv(u1, 0f).endVertex();
-		buf.vertex(x + rx + ux, y + ry + uy, z + rz + uz).color(255, 255, 255, 255).uv(u0, 0f).endVertex();
-		buf.vertex(x + rx - ux, y + ry - uy, z + rz - uz).color(255, 255, 255, 255).uv(u0, 1f).endVertex();
+		buf.vertex(x - rx - ux, y - ry - uy, z - rz - uz).uv(u1, 1f).color(255, 255, 255, 255).endVertex();
+		buf.vertex(x - rx + ux, y - ry + uy, z - rz + uz).uv(u1, 0f).color(255, 255, 255, 255).endVertex();
+		buf.vertex(x + rx + ux, y + ry + uy, z + rz + uz).uv(u0, 0f).color(255, 255, 255, 255).endVertex();
+		buf.vertex(x + rx - ux, y + ry - uy, z + rz - uz).uv(u0, 1f).color(255, 255, 255, 255).endVertex();
 	}
 
 	private static void drawBurst(Quaternionf camRot, Vec3 cam, Burst b, long now, float far) {
@@ -987,19 +991,18 @@ public final class NukeSpectacleRenderer {
 					.add(new Billboard(bx + (float) (p.ox * pull), by + (float) (p.oy * pull),
 							bz + (float) (p.oz * pull), half));
 		}
-		BufferBuilder buf = FAR_MESH;
+		BufferBuilder buf;
 		for (Map.Entry<ResourceLocation, List<Billboard>> e : byTex.entrySet()) {
 			if (e.getValue().isEmpty()) continue;
 			RenderSystem.setShaderTexture(0, e.getKey());
-			if (buf.building()) buf.discard();
-			buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+			buf = FAR_MESH.beginWorldTexture(VertexFormat.Mode.QUADS);
 			try {
 				for (Billboard q : e.getValue()) {
 					emitQuad(buf, camRot, q.ox, q.oy, q.oz, q.half);
 				}
-				BufferUploader.drawWithShader(buf.end());
+				FAR_MESH.drawIfBuilding();
 			} catch (Throwable t) {
-				if (buf.building()) buf.discard();
+				FAR_MESH.discardQuiet();
 				throw t;
 			}
 		}
@@ -1018,7 +1021,7 @@ public final class NukeSpectacleRenderer {
 			c[i].rotate(camRot);
 			c[i].mul(half);
 			c[i].add(x, y, z);
-			buf.vertex(c[i].x(), c[i].y(), c[i].z()).color(255, 255, 255, 255).uv(u[i], v[i]).endVertex();
+			buf.vertex(c[i].x(), c[i].y(), c[i].z()).uv(u[i], v[i]).color(255, 255, 255, 255).endVertex();
 		}
 	}
 

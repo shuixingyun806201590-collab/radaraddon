@@ -35,8 +35,6 @@ public final class ParticleWaterDepth {
 	private static RenderTarget depthSave;
 	private static boolean captured;
 	private static boolean blitBroken;
-	private static boolean shaderPipe;
-	private static boolean shaderPipeKnown;
 	private static boolean extraPipe;
 	private static boolean extraPipeKnown;
 	private static boolean quadTouched;
@@ -63,6 +61,12 @@ public final class ParticleWaterDepth {
 	public static void onStage(RenderLevelStageEvent event) {
 		try {
 			if (event == null) return;
+			// Oculus owns both the opaque and translucent depth attachments. Use its
+			// ordinary particle phases and occlusion without touching either buffer.
+			if (ShaderPipelineCompat.packInUse()) {
+				captured = false;
+				return;
+			}
 			RenderLevelStageEvent.Stage stage = event.getStage();
 			if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
 				captured = false;
@@ -95,12 +99,12 @@ public final class ParticleWaterDepth {
 	 * 粒子通道仍按原深度画（山能挡住）；水面问题改到 {@link ParticleWaterLate} 用实心深度补画。
 	 */
 	public static boolean untrustedDepth() {
-		return blitBroken || shaders() || extraParticles();
+		return blitBroken || ShaderPipelineCompat.packInUse() || extraParticles();
 	}
 
 	/** AFTER_LEVEL 把「不含半透明水」的深度写到主 FBO，再开 LEQUAL 画烟。 */
 	public static boolean applySolidDepthForLate() {
-		if (!captured || blitBroken || depthSave == null) return false;
+		if (!captured || blitBroken || depthSave == null || ShaderPipelineCompat.packInUse()) return false;
 		try {
 			Minecraft mc = Minecraft.getInstance();
 			RenderTarget main = mc.getMainRenderTarget();
@@ -116,6 +120,9 @@ public final class ParticleWaterDepth {
 
 	public static ParticleRenderType remap(Particle particle) {
 		ParticleRenderType type = particle == null ? ParticleRenderType.PARTICLE_SHEET_OPAQUE : particle.getRenderType();
+		if (ShaderPipelineCompat.packInUse()) {
+			return type == ParticleWaterSheet.BULKY_OPAQUE ? ParticleRenderType.PARTICLE_SHEET_OPAQUE : type;
+		}
 		if (type == ParticleWaterSheet.BULKY_OPAQUE) {
 			noteBulky();
 			return type;
@@ -128,7 +135,7 @@ public final class ParticleWaterDepth {
 	}
 
 	public static ParticleRenderType sheetOpaque(Particle particle) {
-		if (bulkyOpaque(particle)) {
+		if (!ShaderPipelineCompat.packInUse() && bulkyOpaque(particle)) {
 			noteBulky();
 			return ParticleWaterSheet.BULKY_OPAQUE;
 		}
@@ -137,7 +144,7 @@ public final class ParticleWaterDepth {
 
 	public static void beginQuad(Particle particle) {
 		quadTouched = false;
-		if (particle == null || !FarParticleCull.skip(particle)) return;
+		if (particle == null || !FarParticleCull.skip(particle) || ShaderPipelineCompat.packInUse()) return;
 		quadTouched = true;
 		RenderSystem.depthMask(false);
 	}
@@ -258,17 +265,6 @@ public final class ParticleWaterDepth {
 				|| n.contains("gassmoke") || n.contains("grenadesmoke")
 				|| n.contains("smokeparticle") || n.contains("firesurpportsmoke")
 				|| n.contains("scorchedstone");
-	}
-
-	private static boolean shaders() {
-		if (shaderPipeKnown) return shaderPipe;
-		shaderPipeKnown = true;
-		try {
-			shaderPipe = ModList.get().isLoaded("oculus") || ModList.get().isLoaded("iris");
-		} catch (Throwable t) {
-			shaderPipe = false;
-		}
-		return shaderPipe;
 	}
 
 	private static boolean extraParticles() {

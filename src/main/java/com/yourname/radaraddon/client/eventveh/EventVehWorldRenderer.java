@@ -1,8 +1,9 @@
 package com.yourname.radaraddon.client.eventveh;
 
+import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
+import com.yourname.radaraddon.client.ImmediateMeshGuard;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -25,7 +26,7 @@ import org.joml.Matrix4f;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class EventVehWorldRenderer {
 
-    private static final BufferBuilder BUF = new BufferBuilder(1024);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("event_vehicle", 1024);
     private static final int[][] EDGES = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4},
             {0, 4}, {1, 5}, {2, 6}, {3, 7}};
 
@@ -34,6 +35,7 @@ public final class EventVehWorldRenderer {
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        if (ShaderPipelineCompat.shadowPass()) return;
         Object ship = EventVehTarget.target();
         if (ship == null || Minecraft.getInstance().level == null) return;
         Vec3[] c = corners(ship);
@@ -52,14 +54,14 @@ public final class EventVehWorldRenderer {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.lineWidth(3.0f);
         try {
-            BUF.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+            BufferBuilder buf = MESH.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
             Matrix4f mat = pose.last().pose();
             for (int[] e : EDGES) {
                 Vec3 u = c[e[0]], v = c[e[1]];
-                BUF.vertex(mat, (float) u.x, (float) u.y, (float) u.z).color(r, g, b, a).endVertex();
-                BUF.vertex(mat, (float) v.x, (float) v.y, (float) v.z).color(r, g, b, a).endVertex();
+                buf.vertex(mat, (float) u.x, (float) u.y, (float) u.z).color(r, g, b, a).endVertex();
+                buf.vertex(mat, (float) v.x, (float) v.y, (float) v.z).color(r, g, b, a).endVertex();
             }
-            BufferUploader.drawWithShader(BUF.end());
+            MESH.drawIfBuilding();
         } finally {
             RenderSystem.lineWidth(1.0f);
             RenderSystem.enableDepthTest();

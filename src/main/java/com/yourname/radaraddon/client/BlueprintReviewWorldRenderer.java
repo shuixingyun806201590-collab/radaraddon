@@ -2,7 +2,6 @@ package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -24,13 +23,14 @@ import org.joml.Matrix4f;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class BlueprintReviewWorldRenderer {
 
-    private static final BufferBuilder BUF = new BufferBuilder(512);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("blueprint_review", 512);
 
     private BlueprintReviewWorldRenderer() {}
 
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        if (ShaderPipelineCompat.shadowPass()) return;
         if (!BlueprintReviewHud.isActive()) return;
         Object ship = BlueprintReviewHud.targetShip();
         if (ship == null) return;
@@ -60,21 +60,21 @@ public final class BlueprintReviewWorldRenderer {
         RenderSystem.depthMask(false);
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.lineWidth(2.5f);
-        BUF.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = MESH.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
         Matrix4f mat = pose.last().pose();
-        edge(BUF, mat, corners, 0, 1, r, g, b, a);
-        edge(BUF, mat, corners, 1, 2, r, g, b, a);
-        edge(BUF, mat, corners, 2, 3, r, g, b, a);
-        edge(BUF, mat, corners, 3, 0, r, g, b, a);
-        edge(BUF, mat, corners, 4, 5, r, g, b, a);
-        edge(BUF, mat, corners, 5, 6, r, g, b, a);
-        edge(BUF, mat, corners, 6, 7, r, g, b, a);
-        edge(BUF, mat, corners, 7, 4, r, g, b, a);
-        edge(BUF, mat, corners, 0, 4, r, g, b, a);
-        edge(BUF, mat, corners, 1, 5, r, g, b, a);
-        edge(BUF, mat, corners, 2, 6, r, g, b, a);
-        edge(BUF, mat, corners, 3, 7, r, g, b, a);
-        BufferUploader.drawWithShader(BUF.end());
+        edge(buf, mat, corners, 0, 1, r, g, b, a);
+        edge(buf, mat, corners, 1, 2, r, g, b, a);
+        edge(buf, mat, corners, 2, 3, r, g, b, a);
+        edge(buf, mat, corners, 3, 0, r, g, b, a);
+        edge(buf, mat, corners, 4, 5, r, g, b, a);
+        edge(buf, mat, corners, 5, 6, r, g, b, a);
+        edge(buf, mat, corners, 6, 7, r, g, b, a);
+        edge(buf, mat, corners, 7, 4, r, g, b, a);
+        edge(buf, mat, corners, 0, 4, r, g, b, a);
+        edge(buf, mat, corners, 1, 5, r, g, b, a);
+        edge(buf, mat, corners, 2, 6, r, g, b, a);
+        edge(buf, mat, corners, 3, 7, r, g, b, a);
+        MESH.drawIfBuilding();
         RenderSystem.lineWidth(1.0f);
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();

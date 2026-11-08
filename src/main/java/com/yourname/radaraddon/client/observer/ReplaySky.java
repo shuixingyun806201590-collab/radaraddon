@@ -10,7 +10,7 @@ import com.yourname.radaraddon.client.observer.replay.ReplaySkyStyle;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 
-/** Private replay backdrop. Called inside ReplayMeshesState, before terrain and hulls. */
+/** Private replay backdrop. Called inside WorldRenderState, before terrain and hulls. */
 final class ReplaySky implements AutoCloseable {
     // BufferBuilder's native allocation cannot be closed in 1.20.1; reuse across Screens.
     private static final BufferBuilder BUILDER=new BufferBuilder(65536);

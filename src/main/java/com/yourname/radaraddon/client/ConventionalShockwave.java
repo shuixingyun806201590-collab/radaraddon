@@ -4,6 +4,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.particle.WariumShockRingParticle;
+import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.munitions.WeaponSpectacle;
 import com.yourname.radaraddon.network.NukeSpectaclePacket;
 import net.minecraft.client.Minecraft;
@@ -23,14 +25,17 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Bounded client-only conventional wavefronts. Never spawns a gameplay entity or loads terrain. */
 @Mod.EventBusSubscriber(modid=RadarAddonMod.MOD_ID,value=Dist.CLIENT)
 public final class ConventionalShockwave {
-    private static final ImmediateMeshGuard MESH=new ImmediateMeshGuard("conventionalShockwave",262144);
+    private static final ImmediateMeshGuard MESH=ImmediateMeshGuard.worldColor("conventionalShockwave",262144);
     private static final List<ConventionalShockwaveBurst> BURSTS=new ArrayList<>();
     private static final List<ConventionalShockwaveBurst> VISIBLE=new ArrayList<>();
+    private static final Set<ConventionalShockwaveBurst> PARTICLE_FRONTS=new HashSet<>();
     private static ClientLevel world;
     private static long errorsAt;
     private ConventionalShockwave(){}
@@ -39,7 +44,7 @@ public final class ConventionalShockwave {
         if(next!=world){clear();world=next;}return world!=null;
     }
     public static void clear(){
-        BURSTS.clear();VISIBLE.clear();ConventionalDebris.clear();world=null;
+        BURSTS.clear();VISIBLE.clear();PARTICLE_FRONTS.clear();ConventionalDebris.clear();world=null;
         if(RenderSystem.isOnRenderThread())ConventionalShockwaveScene.release();
         else RenderSystem.recordRenderCall(ConventionalShockwaveScene::release);
     }
@@ -75,21 +80,40 @@ public final class ConventionalShockwave {
         var burst=new ConventionalShockwaveBurst(at,now,Math.max(1,Math.min(36,power)),medium,surface,
                 Double.doubleToLongBits(x)^Long.rotateLeft(Double.doubleToLongBits(z),23)^now);
         BURSTS.add(burst);
+        if(ShaderPipelineCompat.packInUse()) addParticleFront(burst);
         if(at.distanceToSqr(camera)<360*360){
             ConventionalDebris.spawn(burst,Minecraft.getInstance().options.particles().get()==ParticleStatus.MINIMAL);
+        }
+    }
+    private static void addParticleFront(ConventionalShockwaveBurst burst){
+        if(PARTICLE_FRONTS.contains(burst))return;
+        Vec3 pos=burst.origin();
+        double y=burst.medium()==ConventionalShockwaveBurst.GROUND?burst.surfaceY():pos.y;
+        var particle=Minecraft.getInstance().particleEngine.createParticle(ModParticles.WARIUM_SHOCK_RING.get(),
+                pos.x,y,pos.z,1,0,0);
+        if(particle instanceof WariumShockRingParticle ring){
+            ring.followFront(burst,(int)(world.getGameTime()-burst.born()));
+            PARTICLE_FRONTS.add(burst);
         }
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!world()||Minecraft.getInstance().isPaused())return;
         BURSTS.removeIf(b->world.getGameTime()-b.born()>b.frontLife());
+        PARTICLE_FRONTS.retainAll(BURSTS);
+        // A pack may be enabled during the lifetime of an existing front.
+        if(!BURSTS.isEmpty()&&ShaderPipelineCompat.packInUse())BURSTS.forEach(ConventionalShockwave::addParticleFront);
         ConventionalDebris.tick(world);
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){clear();}
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel()==world)clear();}
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
-        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||!world()||(BURSTS.isEmpty()&&ConventionalDebris.isEmpty())||!MESH.tryEnter())return;
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||!world()||(BURSTS.isEmpty()&&ConventionalDebris.isEmpty()))return;
+        boolean pack=ShaderPipelineCompat.packInUse();
+        // With packs the pressure front is already in the managed particle pass.
+        if(pack&&(ShaderPipelineCompat.shadowPass()||ConventionalDebris.isEmpty()))return;
+        if(!MESH.tryEnter())return;
         var pose=e.getPoseStack();pose.pushPose();
-        try{
+        try(WorldRenderState state=pack?new WorldRenderState():null){
             var mc=Minecraft.getInstance();Vec3 camera=e.getCamera().getPosition();
             double now=world.getGameTime()+e.getPartialTick();
             boolean minimal=mc.options.particles().get()==ParticleStatus.MINIMAL;
@@ -100,7 +124,9 @@ public final class ConventionalShockwave {
             VISIBLE.sort(Comparator.comparingDouble(b->b.origin().distanceToSqr(camera)));
             if(VISIBLE.size()>16)VISIBLE.subList(16,VISIBLE.size()).clear();
             VISIBLE.sort(Comparator.comparingDouble((ConventionalShockwaveBurst b)->b.origin().distanceToSqr(camera)).reversed());
-            boolean refract=ConventionalShockwaveShaders.refraction()!=null
+            // Under a pack, the live MRT's first color attachment is not necessarily scene color.
+            // The expanding ring is emitted by the stock translucent particle pass instead.
+            boolean refract=!pack&&ConventionalShockwaveShaders.refraction()!=null
                     &&VISIBLE.stream().anyMatch(b->now-b.born()<b.frontLife())&&ConventionalShockwaveScene.capture();
             RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.enableDepthTest();
             RenderSystem.depthMask(false);RenderSystem.disableCull();RenderSystem.setShaderColor(1,1,1,1);
@@ -123,8 +149,11 @@ public final class ConventionalShockwave {
             MESH.discardQuiet();long now=System.currentTimeMillis();
             if(now-errorsAt>10000){errorsAt=now;RadarAddonMod.LOGGER.error("Conventional shockwave render failed",ex);}
         }finally{
-            RenderSystem.depthMask(true);RenderSystem.enableCull();RenderSystem.defaultBlendFunc();
-            RenderSystem.disableBlend();RenderSystem.setShaderColor(1,1,1,1);pose.popPose();MESH.exit();
+            if(!pack){
+                RenderSystem.depthMask(true);RenderSystem.enableCull();RenderSystem.defaultBlendFunc();
+                RenderSystem.disableBlend();RenderSystem.setShaderColor(1,1,1,1);
+            }
+            pose.popPose();MESH.exit();
         }
     }
 }

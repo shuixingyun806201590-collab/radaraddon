@@ -3,6 +3,8 @@ package com.yourname.radaraddon.client;
 import com.yourname.radaraddon.RadarSeaMask;
 import com.yourname.radaraddon.block.entity.CoordinateDesignatorBlockEntity;
 import com.yourname.radaraddon.block.entity.DesignatorTarget;
+import com.yourname.radaraddon.client.display.DesignatorFeedCapture;
+import com.yourname.radaraddon.client.display.OptClientSettings;
 import com.yourname.radaraddon.client.screen.RadarGuiTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -164,7 +166,7 @@ public final class DesignatorSatMapPainter {
     }
 
     /**
-     * 锁定目标后的右侧小窗：目标上空 Y+200 实时俯视（潜望镜 GPU feed）。
+     * 锁定目标后的右侧小窗：目标上方的实时俯视画面。
      */
     public static void drawTargetPreview(GuiGraphics g, Font font, int x, int y, int w, int h,
                                          Vec3 focus, Vec3 selfOrigin,
@@ -189,12 +191,16 @@ public final class DesignatorSatMapPainter {
         RadarGuiTheme.drawBorder(g, mapX - 2, mapY - 2, mapSize + 4, mapSize + 4, 0x5500E8FF);
         g.fill(mapX, mapY, mapX + mapSize, mapY + mapSize, 0xFF020810);
 
-        // GUI 里禁止 GPU 俯视抓帧（嵌套 renderLevel / setShader 会把光影主画面画黑）。
-        // 墙屏仍走 DesignatorFeedCapture.requestWall。
-        double range = selfOrigin != null ? Math.max(400.0, focus.distanceTo(selfOrigin) * 1.4) : 800.0;
-        range = Math.min(4000.0, range);
-        drawIntegrated(g, font, mapX, mapY, mapSize, focus, targets, designatedShipId, designatedPos, manual,
-                range, false, Integer.MIN_VALUE, Integer.MIN_VALUE, true);
+        boolean livePreview = ShaderPipelineCompat.packInUse()
+                && OptClientSettings.quality() != OptClientSettings.Quality.OFF;
+        if (livePreview) DesignatorFeedCapture.request(focus);
+        if (livePreview && DesignatorFeedCapture.hasFrame()) {
+            DesignatorFeedCapture.draw(g, mapX, mapY, mapSize, mapSize);
+        } else {
+            double range = selfOrigin != null ? Math.max(400.0, focus.distanceTo(selfOrigin) * 1.4) : 800.0;
+            drawIntegrated(g, font, mapX, mapY, mapSize, focus, targets, designatedShipId, designatedPos,
+                    manual, Math.min(4000.0, range), false, Integer.MIN_VALUE, Integer.MIN_VALUE, true);
+        }
 
         // 准星叠层
         int cx = mapX + mapSize / 2;
@@ -204,7 +210,7 @@ public final class DesignatorSatMapPainter {
         RadarGuiTheme.drawCornerBox(g, cx, cy, Math.min(40, mapSize / 3), 8, 2, RadarGuiTheme.C_ACCENT);
 
         g.fill(mapX + 2, mapY + 2, mapX + 78, mapY + 12, 0xCC061018);
-        g.drawString(font, "CAM Y+200", mapX + 4, mapY + 3, RadarGuiTheme.C_MUTED, false);
+        g.drawString(font, "CAM Y+" + DesignatorFeedCapture.cameraAltitude(), mapX + 4, mapY + 3, RadarGuiTheme.C_MUTED, false);
 
         String xyz = String.format("X=%.0f Z=%.0f", focus.x, focus.z);
         g.drawString(font, xyz, x + 6, y + h - 22, RadarGuiTheme.C_GREEN, false);

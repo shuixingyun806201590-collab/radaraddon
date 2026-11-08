@@ -31,7 +31,7 @@ public final class DesignatorMissileWallPainters {
         c.vLine(cx, cy - 8, cy + 8, 0xAAFFFFFF);
 
         PpiText.draw(c, "SAT DATA", 8, cy - 20, 0xFF66CCFF);
-        PpiText.drawTiny(c, "VLS · Y+200", 4, 4, 0xFFFFEE88);
+        PpiText.drawTiny(c, "VLS · Y+" + DesignatorFeedCapture.cameraAltitude(), 4, 4, 0xFFFFEE88);
         if (focus != null) {
             PpiText.drawTiny(c, String.format("X=%.0f", focus.x), 4, 12, 0xFF88CCAA);
             PpiText.drawTiny(c, String.format("Z=%.0f", focus.z), 4, 20, 0xFF88CCAA);

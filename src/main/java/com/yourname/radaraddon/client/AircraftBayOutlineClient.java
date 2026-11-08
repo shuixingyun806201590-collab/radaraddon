@@ -21,7 +21,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class AircraftBayOutlineClient {
 
-    private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("bay_outline", 4096);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("bay_outline", 4096);
 
     private static AABB outline;
     private static boolean clear;

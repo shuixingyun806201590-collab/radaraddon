@@ -28,7 +28,7 @@ import org.joml.Matrix4f;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class SonarEchoWashRenderer {
 
-	private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("sonar", 8192);
+	private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("sonar", 8192);
 
 	private SonarEchoWashRenderer() {}
 

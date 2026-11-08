@@ -7,7 +7,6 @@ import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.client.EoWeapons;
 import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.client.LaserPodFlirEffects;
-import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.yourname.radaraddon.client.eo.EoClientSession;
 import com.yourname.radaraddon.client.eo.EoKeys;
 import com.yourname.radaraddon.eo.OpticalChannel;
@@ -33,7 +32,7 @@ public final class DroneStationTgpKeys {
     private DroneStationTgpKeys() {}
     public static boolean lasing(){var state=EoClientSession.state();return controlledStation!=null&&state!=null&&controlledStation.equals(state.pos)&&state.laser;}
     public static boolean flirWanted(){return flirWanted;}
-    public static boolean flirShown(){return flirWanted&&!ShaderPipelineCompat.packInUse();}
+    public static boolean flirShown(){return flirWanted;}
     public static boolean keyPressed(DroneStationMenu menu,int key,int scan,int pipX,int pipY,int pipW,int pipH,IntConsumer selectStore){
         if(menu==null)return false;
         for(KeyMapping mapping:mappings())if(mapping.matches(key,scan))return mapped(menu,mapping);

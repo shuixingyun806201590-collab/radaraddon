@@ -84,17 +84,15 @@ public final class LaserPodFlirEffects {
     @SubscribeEvent public static void hideMaskName(RenderNameTagEvent event){if(drawing)event.setResult(Event.Result.DENY);}
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void onWorldStage(RenderLevelStageEvent event){
+        if(ShaderPipelineCompat.shadowPass())return;
         if(!isFlirActive()||MC.level==null||MC.player==null){maskReady=false;return;}
         if(event.getStage()==RenderLevelStageEvent.Stage.AFTER_ENTITIES){
             VIEW.set(event.getPoseStack().last().pose());PROJECTION.set(event.getProjectionMatrix());camera=event.getCamera().getPosition();
         }
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL)return;
         maskReady=false;
-        ShaderPipelineCompat.pushPipeline();
-        Matrix4f previousProjection=new Matrix4f(RenderSystem.getProjectionMatrix());
-        var sorting=RenderSystem.getVertexSorting();
-        PoseStack global=RenderSystem.getModelViewStack();global.pushPose();
-        try{
+        try(WorldRenderState state=new WorldRenderState()){
+            PoseStack global=RenderSystem.getModelViewStack();
             if(ThermalShaders.surface()==null||!ensure())return;
             RenderTarget mask=chain.getTempTarget("heat"),scene=chain.getTempTarget("scene");
             // Capture world depth before GameRenderer clears it for the hand. No x-ray outline pass.
@@ -103,7 +101,7 @@ public final class LaserPodFlirEffects {
             // Copying scene depth needed a polygon offset to pass LEQUAL, and that fixed offset outgrew the
             // distance-relative tolerance past a few hundred blocks: far ships lost all heat.
             mask.setClearColor(0,0,0,0);mask.clear(Minecraft.ON_OSX);mask.bindWrite(true);
-            global.setIdentity();RenderSystem.applyModelViewMatrix();RenderSystem.setProjectionMatrix(PROJECTION,sorting);
+            global.setIdentity();RenderSystem.applyModelViewMatrix();RenderSystem.setProjectionMatrix(PROJECTION,RenderSystem.getVertexSorting());
             PoseStack pose=new PoseStack();pose.mulPoseMatrix(VIEW);
             drawing=true;
             SURFACES.prepare(MC,camera);SURFACES.advance(MC);
@@ -129,9 +127,7 @@ public final class LaserPodFlirEffects {
             maskReady=true;maskNanos=System.nanoTime();
         }catch(Exception e){fail("surface pass",e);}
         finally{
-            drawing=false;global.popPose();RenderSystem.applyModelViewMatrix();RenderSystem.setProjectionMatrix(previousProjection,sorting);
-            MC.getMainRenderTarget().bindWrite(true);RenderSystem.setShaderColor(1,1,1,1);RenderSystem.depthMask(true);
-            ShaderPipelineCompat.popPipeline();
+            drawing=false;
         }
     }
     /**
@@ -160,9 +156,8 @@ public final class LaserPodFlirEffects {
     /** Called after shader-pack composition and before HUD. Never grayscale the HUD or UI itself. */
     public static void composite(float partial){
         if(!isFlirActive()||chain==null||!maskReady||System.nanoTime()-maskNanos>500_000_000L)return;
-        maskReady=false;ShaderPipelineCompat.pushPipeline();
-        try{chain.process(partial);}
+        maskReady=false;
+        try(WorldRenderState state=new WorldRenderState()){WorldOpticPass.processColor(chain,MC.getMainRenderTarget(),partial);}
         catch(Exception e){fail("composite",e);}
-        finally{MC.getMainRenderTarget().bindWrite(true);ShaderPipelineCompat.popPipeline();}
     }
 }

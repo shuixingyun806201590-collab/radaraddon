@@ -20,6 +20,7 @@ import org.joml.Matrix4f;
  */
 @OnlyIn(Dist.CLIENT)
 public final class LaserPodLockOutlineRenderer {
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("laser_pod_outline", 8192);
 
     private static final Minecraft mc = Minecraft.getInstance();
 
@@ -28,6 +29,7 @@ public final class LaserPodLockOutlineRenderer {
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        if (ShaderPipelineCompat.shadowPass()) return;
         if (!LaserPodClientController.isActive() && !MissileChaseCamController.isMitlSteer()) return;
         if (mc.level == null) return;
         if (MissileChaseCamController.isNoSignal()) return;
@@ -53,7 +55,7 @@ public final class LaserPodLockOutlineRenderer {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.lineWidth(2.2f);
 
-        BufferBuilder buf = EoRenderMesh.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = MESH.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
         Matrix4f mat = pose.last().pose();
         try {
             for (LaserPodTrackClient.Track t : LaserPodTrackClient.tracks()) {
@@ -76,9 +78,9 @@ public final class LaserPodLockOutlineRenderer {
                 edge(buf, mat, c, 2, 6, 0.22f, g, 0.38f, a);
                 edge(buf, mat, c, 3, 7, 0.22f, g, 0.38f, a);
             }
-            EoRenderMesh.draw();
+            MESH.drawIfBuilding();
         } catch (Throwable ignored) {
-            EoRenderMesh.discardIfBuilding();
+            MESH.discardQuiet();
         }
 
         RenderSystem.lineWidth(1.0f);

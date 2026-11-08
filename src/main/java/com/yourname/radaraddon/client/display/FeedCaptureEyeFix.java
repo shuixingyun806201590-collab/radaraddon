@@ -111,7 +111,8 @@ public final class FeedCaptureEyeFix {
         }
         Entity back = prevCam != null ? prevCam : (mc != null ? mc.player : null);
         if (mc == null || back == null) return;
-        mc.setCameraEntity(back);
+        // This is a temporary lens, not a player entity change. The vanilla setter closes the global camera PostChain.
+        mc.cameraEntity = back;
 
         float beforeEye = readEye(mc);
         float beforeOld = readEyeOld(mc);
