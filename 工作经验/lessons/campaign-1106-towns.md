@@ -25,3 +25,4 @@
 - 根因（读码，实机未证：当时乘什么飞机、是否创造模式不知道，新日志行会说明）：`CampaignCityFlak.target` 用 `pickShip` 取最近的任意船，再要求 `a.aircraft()`（TAOV 黑板类型）→ 玩家自拼 VS 飞机永远不算；更近的非飞机船也会把飞机挡掉。创造/旁观玩家本就豁免（`engage_creative`）。
 - 修复：改 `CampaignCiws.pickAir`（TAOV 类或离地飞行船体，同 S8 肩扛防空）；`CityFlakVerdict` 每城有人在近处时 5 分钟最多一行 `town N flak: guns X built Y, firing=否（原因）`，带开火/没目标原因计数和近处玩家（步行、创造/旁观）。
 - 验证：`test_city_flak_verdict.py` 14 项 + 11/11 变异；`test_siege_glue.py` 全过。运行待验。
+- 11-08 屋顶台阶建反（营房/市政厅/角楼/钟楼）→[city-roof-stairs](city-roof-stairs.md)

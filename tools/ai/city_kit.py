@@ -17,7 +17,7 @@ Block states are written for a lot facing north and turned in game (CityTemplate
   python tools/ai/city_kit.py --check    compare a fresh export with the committed one
   python tools/ai/city_kit.py --dump DIR write one block list per street character for tools/ai/mc-render (previews)
 """
-import gzip, io, math, os, pathlib, random, struct, sys, tempfile
+import gzip, io, math, os, pathlib, random, re, struct, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import city_interior  # noqa: E402
@@ -1411,9 +1411,9 @@ def town_hall(rng, kind):
         for x in range(W):
             d = min(z, D - 1 - z, x, W - 1 - x)
             yy = eave + d
-            fac = S if z == d else N if D - 1 - z == d else E if x == d else WEST
+            fac = S if z == d else N if D - 1 - z == d else E if x == d else WEST    # up the slope: the stair's tall back to the ridge
             if d < rz:
-                L.put(x, yy, z, stairs('deepslate_tiles', opposite(fac)))
+                L.put(x, yy, z, stairs('deepslate_tiles', fac))     # user 11-08 "台阶建反了": it was opposite(fac), a trough between courses
             else:
                 L.put(x, yy, z, full('deepslate_tiles'))
             for k in range(top, yy):
@@ -1453,7 +1453,8 @@ def town_hall(rng, kind):
                 L.put(x, yy, z, ('quartz_pillar[axis=y]' if (x + z) % 2 == 0 else 'glass_pane') if edge else AIR)
     for x in range(tx0 + 1, tx0 + 4):
         for z in range(tz0 + 1, tz0 + 4):
-            L.put(x, ttop + 4, z, stairs('copper', N if z == tz0 + 1 else S if z == tz0 + 3 else E if x == tx0 + 1 else WEST) if (x, z) != (tx0 + 2, tz0 + 2) else full('copper'))
+            # user 11-08: every stair's back to the top (the front and back ones faced out)
+            L.put(x, ttop + 4, z, stairs('copper', S if z == tz0 + 1 else N if z == tz0 + 3 else E if x == tx0 + 1 else WEST) if (x, z) != (tx0 + 2, tz0 + 2) else full('copper'))
     L.put(tx0 + 2, ttop + 5, tz0 + 2, full('copper'))
     L.put(tx0 + 2, ttop + 6, tz0 + 2, 'lightning_rod[facing=up]')
     # flag
@@ -1761,7 +1762,7 @@ def speicher(rng, kind):
         for z in (0, 1, 2):
             if 0 <= x < W and (x, z) != (cx, 1):
                 f = S if z == 0 and x == cx else N if z == 2 and x == cx else E if x < cx else WEST
-                L.put(x, tt, z, stairs('copper', opposite(f) if z != 1 or x == cx else f))
+                L.put(x, tt, z, stairs('copper', f))        # user 11-08: every stair's back to the finial (half of them faced out)
     L.put(cx, tt, 1, full('copper'))
     L.put(cx, tt + 1, 1, full('copper'))
     L.put(cx, tt + 2, 1, 'lightning_rod[facing=up]')
@@ -1837,10 +1838,10 @@ def shipping_office(rng, kind):
             ring = max(abs(x - mid), abs(z - 2))
             if ring == 2:
                 f = S if z == 0 else N if z == 4 else E if x < mid else WEST
-                L.put(x, t1 + 1, z, stairs('copper', opposite(f)))
+                L.put(x, t1 + 1, z, stairs('copper', f))    # user 11-08: the backs to the top (they faced out: a trough under the next ring)
             elif ring == 1:
                 f = S if z == 1 else N if z == 3 else E if x < mid else WEST
-                L.put(x, t1 + 2, z, stairs('copper', opposite(f)))
+                L.put(x, t1 + 2, z, stairs('copper', f))
                 L.put(x, t1 + 1, z, full('copper'))
             else:
                 L.put(x, t1 + 1, z, full('copper'))
@@ -2325,8 +2326,8 @@ def wood_barracks(rng, kind):
         for x in range(W):
             d = min(z, Db - 1 - z, x, W - 1 - x)
             yy = eave + d
-            fac = S if z == d else N if Db - 1 - z == d else E if x == d else WEST
-            L.put(x, yy, z, stairs('deepslate_tiles', opposite(fac)) if d < rz else full('deepslate_tiles'))
+            fac = S if z == d else N if Db - 1 - z == d else E if x == d else WEST   # up the slope: the stair's tall back to the ridge
+            L.put(x, yy, z, stairs('deepslate_tiles', fac) if d < rz else full('deepslate_tiles'))   # user 11-08 "台阶建反了" (was opposite)
             for k in range(eave, yy):
                 L.put(x, k, z, AIR)
     furnish(L, st, W, Db, 0, 3, 'living')
@@ -3002,6 +3003,38 @@ def encode(ts):
 LEAK_MAX = 20          # the open bandstand (13), a portico between columns (8), a tram shelter stay under this
 
 
+ROOF_STAIR = re.compile(r'^(?:minecraft:)?(\w+)_stairs\[facing=(\w+),half=bottom')
+
+
+def reversed_roof_stairs(L):
+    """User 11-08 ("有个房子的屋顶有问题 台阶建反了"): a roof course of stairs laid back to front. A bottom stair under the open sky
+    (nothing over it in its column) whose next course up stands behind its step side, not over its tall back: its tall half is on
+    the eave, a trough runs between the courses and the attic shows through. Returns those stairs (x, y, z, facing)."""
+    c = L.c
+    step = {N: (0, -1), S: (0, 1), E: (1, 0), WEST: (-1, 0)}
+    top = {}
+    for (x, y, z), s in c.items():
+        if s != AIR and y > top.get((x, z), -99):
+            top[(x, z)] = y
+
+    def name(p):
+        s = c.get(p)
+        return None if s is None or s == AIR else s.split('[')[0].replace('minecraft:', '')
+    out = []
+    for (x, y, z), s in c.items():
+        m = ROOF_STAIR.match(s) if isinstance(s, str) else None
+        if not m or m.group(2) not in step or top.get((x, z)) != y:
+            continue
+        fam = m.group(1)
+        dx, dz = step[m.group(2)]
+
+        def course(n):
+            return n is not None and (n.endswith('_stairs') or n.startswith(fam))
+        if course(name((x - dx, y + 1, z - dz))) and not course(name((x + dx, y + 1, z + dz))):
+            out.append((x, y, z, m.group(2)))
+    return out
+
+
 def leaks(L):
     """CITY-18 (user 11-04 "所有房子的屋顶都缺失一层", "屋顶缺一层 有缝"): air the outside reaches inside a building. The outside
     is the air (or nothing) in the template's box that has no block anywhere over it, flooded through air only (glass, doors,
@@ -3076,6 +3109,9 @@ def validate(ts):
         if n > LEAK_MAX:
             bad.append('%s: %d cells inside open to the outside air through a gap at %s (a roof slot, an open gable, a door head)'
                        % (L.name, n, at))
+        rev = reversed_roof_stairs(L)
+        if rev:
+            bad.append('%s: %d roof stairs laid back to front (tall half on the eave side), e.g. %s' % (L.name, len(rev), rev[0]))
         for (x, y, z) in L.c:
             if z < -1:
                 bad.append('%s: z %d < -1' % (L.name, z))

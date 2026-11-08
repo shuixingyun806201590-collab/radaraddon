@@ -209,6 +209,7 @@ public final class CampaignCities {
             budget -= CampaignCityBuild.tick(l, d, cd, slot, budget);
         }
         if (enabled(d) && l.getGameTime() % 20 == 0) CampaignCityAnnounce.tick(l, cd);   // CITY-11: the town's name on entering it
+        if (enabled(d) && l.getGameTime() % 2 == 1) CampaignCityRoofFix.tick(l, cd, l.getGameTime());   // user 11-08: roofs laid back to front
     }
 
     @SubscribeEvent
