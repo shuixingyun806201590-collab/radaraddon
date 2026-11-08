@@ -48,3 +48,13 @@
 - 本次通过 GitHub connector 更新独立迁移分支文档；无游戏代码变更，不构建或部署游戏 jar。文档内容检查覆盖验收场景保留、状态区分和本次修改的相对链接；不冒充全仓库 workspace.py 检查。
 - NOT_RUN：Gradle/依赖解析、客户端、专用服、真实物理、UUID/坐标往返、性能和存档测试。历史编译 PASS 不是今日复测。
 - 下一步：恢复原执行器，或建立可用的云源码与依赖通道；锁定完整运行依赖，再注册隔离 smoke-test mod、运行专用服与 UUID/坐标往返。没有合并主线、强推、部署或打开真实存档。
+
+## 2026-11-08 — 云端源码物化与真实依赖校验
+
+- 执行 owner：迁移任务 Codex；基线 port/1.21.1-sable@28fe90e898394a71f4198d1d928a77f30209680b。既有工程任务仍 completed，无并行新执行。本次远程修改仅 DAILY.md、NEXT.md 和 evidence/cloud-source-check-2026-11-08.json。
+- PASS：通过已授权 GitHub connector 将 probes/sable-api 的全部 9 个文件物化到隔离云目录，逐文件重算 Git blob SHA-1，与固定提交全部一致；未导出或配置凭据。这是有限源码快照，不是全仓库 checkout，不能再把该探针的源码获取称为阻塞。
+- PASS：从官方 Maven 下载 Sable 2.0.6 与 Companion 1.6.0 的 common jar，SHA-256 与已有 compile-identity.ps1 固定值一致。此项证明字节身份和下载可用，不等于完整运行依赖解析或编译。
+- 环境复核：MILUKUT 目录状态 offline；云端 java -version 为 21.0.13，但 javac 不在 PATH，/usr/lib/jvm 也未找到。诊断编译尝试在启动编译器前退出 127，不能把 Java runtime 可用写成完整 JDK 已就绪。
+- BLOCKED：未安装 Gradle；官方 services.gradle.org 和 downloads.gradle.org 的 9.2.1 分发链接均转到 GitHub release 下载，返回 HTTP 503。未使用非官方镜像，未运行未经校验的工具二进制，未改变全局设置。
+- NOT_RUN：NeoForge compileJava、完整运行依赖解析、注册模组、专用服/客户端、UUID/坐标往返、真实物理、玩法与存档测试。历史 2026-10-27 编译 PASS 保留，不代表本轮复测。
+- 下一步：取得完整隔离 JDK 21 和校验后的 Gradle 9.2.1，继续已物化的真实 API 探针，再新增注册 smoke-test mod。原验收场景不变，无游戏代码、主线合并、强推、部署或真实存档操作。

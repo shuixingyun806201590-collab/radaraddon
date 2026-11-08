@@ -1,0 +1,83 @@
+{
+  "checked_at_utc": "2026-11-08T11:17:47Z",
+  "source_commit": "28fe90e898394a71f4198d1d928a77f30209680b",
+  "scope": "Isolated probes/sable-api only; not a full repository checkout or runnable mod.",
+  "source_materialization": {
+    "method": "Authenticated GitHub connector fetch_file; UTF-8 bytes written locally without credential export.",
+    "verified_git_blob_count": 9,
+    "files": [
+      {
+        "path": "probes/sable-api/README.md",
+        "git_blob_sha1": "4ee42e4146116c76419aed2312d20d060cc89a06",
+        "result": "MATCH"
+      },
+      {
+        "path": "probes/sable-api/build.gradle",
+        "git_blob_sha1": "2f413b7479f3c3ade1eeb39c29f1b81a7d9601b7",
+        "result": "MATCH"
+      },
+      {
+        "path": "probes/sable-api/compile.ps1",
+        "git_blob_sha1": "ba93074c81d2e46d60c4114f5bd01389ccac35f9",
+        "result": "MATCH"
+      },
+      {
+        "path": "probes/sable-api/diagnostics/IdentityApiProbe.java",
+        "git_blob_sha1": "85831c0f020c108b2124e09a04c0753c300d85b6",
+        "result": "MATCH"
+      },
+      {
+        "path": "probes/sable-api/diagnostics/SelectorProbe.java",
+        "git_blob_sha1": "474cc778573e0d77ddcba5e17fc9dbaba3e66256",
+        "result": "MATCH"
+      },
+      {
+        "path": "probes/sable-api/diagnostics/UnixSocketProbe.java",
+        "git_blob_sha1": "8fdbc0977da4e069a69fe60c7c1bb506ebfcb9d9",
+        "result": "MATCH"
+      },
+      {
+        "path": "probes/sable-api/diagnostics/compile-identity.ps1",
+        "git_blob_sha1": "cd640537535042c61c0d1fe825f114f602b57baa",
+        "result": "MATCH"
+      },
+      {
+        "path": "probes/sable-api/settings.gradle",
+        "git_blob_sha1": "073bdd261b94b2c1f2d49b6ea908a7cc076a3d56",
+        "result": "MATCH"
+      },
+      {
+        "path": "probes/sable-api/src/main/java/com/yourname/radaraddon/probe/SableApiProbe.java",
+        "git_blob_sha1": "dbbe557d589c7c1420c983401186eb0ee41fd706",
+        "result": "MATCH"
+      }
+    ]
+  },
+  "environment": {
+    "MILUKUT": "offline per environment catalog",
+    "cloud_java": "OpenJDK Runtime Environment 21.0.13+9-1-deb13u2-Debian",
+    "cloud_javac": "Not found in PATH or /usr/lib/jvm; diagnostic compilation command exited 127.",
+    "gradle": "Not installed; official services.gradle.org and downloads.gradle.org distribution URLs redirected to GitHub release download, which returned HTTP 503. No downloaded binary executed."
+  },
+  "artifacts": [
+    {
+      "coordinate": "dev.ryanhcode.sable:sable-common-1.21.1:2.0.6",
+      "sha256": "1f186af8267c162ea5a707a7e50fb6d08f7704cbab5f88c0edcbd20a1d0be568",
+      "result": "Downloaded from official Maven; matches prior pinned SHA-256"
+    },
+    {
+      "coordinate": "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0",
+      "sha256": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+      "result": "Downloaded from official Maven; matches prior pinned SHA-256"
+    }
+  ],
+  "not_run": [
+    "NeoForge compileJava",
+    "Complete runtime dependency resolution",
+    "Registered mod startup",
+    "Client or dedicated server",
+    "UUID and coordinate runtime tests",
+    "Physics, gameplay, save compatibility"
+  ],
+  "next": "Use an authorized complete JDK 21 and verified Gradle 9.2.1 distribution, then compile the restored probe and implement isolated registered runtime smoke test."
+}

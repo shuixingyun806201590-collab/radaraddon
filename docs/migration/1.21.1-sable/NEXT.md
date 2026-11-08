@@ -31,3 +31,10 @@ D0第二次后续：见[构建阻塞与受限验证](BUILD-BLOCKER.md)。JDK-onl
 - 原 MILUKUT 执行器经 environment attach 确认为 offline；既有任务仍为 2026-10-27 completed，没有并行新任务。
 - 当前云工作区有 OpenJDK 21.0.13，但没有仓库 checkout；git ls-remote 无法取得私有仓库凭据。GitHub connector 可读写迁移分支文档，不等于命令行构建通道已可用。
 - 本次仅校正验收/下一步并记录状态，未运行 Gradle、客户端、专用服、物理或存档测试。恢复原执行器，或建立可用的云源码与依赖通道后再推进运行切片。
+
+### 2026-11-08 更新：有限源码通道已验证，工具链仍阻塞
+
+- 已通过 GitHub connector 物化 probes/sable-api 全部 9 个文件，Git blob hash 全部匹配 28fe90e8；不需为这个有限快照配置新的 Git 凭据。全仓库 checkout 未建立。
+- 两个真实 common jar 已从官方 Maven 下载并匹配历史固定 SHA-256，见 [本轮证据](evidence/cloud-source-check-2026-11-08.json)。运行时完整依赖仍待解析。
+- 云端有 Java 21 runtime，但 javac 缺失；Gradle 9.2.1 官方下载返回 HTTP 503。下一步是完整隔离 JDK/Gradle 工具链，不重复把 Java runtime 检查当作 JDK 检查，不运行未校验二进制。
+- 本轮没有 NeoForge 编译或运行通过；所有验收场景保留。
