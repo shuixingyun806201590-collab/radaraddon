@@ -60,7 +60,7 @@
    - Norden、EMALS、轮式载具、观察者、跟踪雷达在已加载区域行为不变。
 
 ## 5 自检
-- [x] 已推送 `perf/sync-chunk-loads`，提交号见回复 / `git log`
+- [x] 已推送 `perf/sync-chunk-loads`：代码 3997eae6（本行所在的文档提交在其后）
 - [x] javac 类型检查：本容器用 ForgeGradle 生成的 `forge-1.20.1-47.2.0_mapped_official` 加 Create 0.5.1.j / VS 2.3.0-beta.10 / CBC jar，把 25 个改动文件和基线同一批文件对比，新错误 0 种（两边都是 526 条依赖缺失的错误，例如 TAOV/geckolib/flywheel）。完整编译交 Grok。
 - [x] 测试：`test_perf4_sync_chunk_loads.py` 99/0/0。`PERF4_ROOT=<基线 a6f12a4c 检出>` 跑同一测试：34 过 52 败，6 个调用点 19 项“未加载时加载区块/没按规则退化”全部失败（输出摘要见第 6 段）。
 - [x] 无吞异常；协议、存档、注册 ID 未改；新增 1 个 mixin（`perf.MixinServerLevelForcedCensus`，require=0、只观察）
@@ -90,7 +90,7 @@
 **测试**
 - `test_perf4_sync_chunk_loads.py` 99/0/0：替身世界区分已 FULL、有票但仍在加载、不存在三种区块，任何会触发同步加载的读都会被计数。11 个未加载场景下新代码 0 次加载，并按上表退化。7 个已加载场景新旧结果一致，例如 Norden 70.0、EMALS 5 段、轮顶 65.0、信号 7、雷达 true、锚点移动。另有非主线程回退、普查排名/预算/forced 区域/同名标签等检查。
 - 基线 a6f12a4c 上的旧代码：除 `norden_absent` 外，每个未加载场景都加载 1 次（原表 2→1、EMALS、轮子、信号、雷达、锚点）。
-- 现有测试新旧对比（33 个引用改动文件的测试，加上 chunk_census 和 ai_terrain_tickets）：chunk_census 46/0，ai_terrain_tickets 22/0，emals_sim 217，vs_wheel_sim 126，wheel_column_cache 24/24。observer_network 2690 过：给它的替身 `Source` 补了 `getChunkNow`，断言没改。其余失败项在基线上同样失败（如 track_sim 47/10001、ds_v2_gap_review、landing_gear_hud 等）。超时两项单独重跑，结果见回复。
+- 现有测试新旧对比（33 个引用改动文件的测试，加上 chunk_census 和 ai_terrain_tickets）：chunk_census 46/0，ai_terrain_tickets 22/0，emals_sim 217，vs_wheel_sim 126，wheel_column_cache 24/24。observer_network 2690 过：给它的替身 `Source` 补了 `getChunkNow`，断言没改。其余失败项在基线上同样失败（如 track_sim 47/10001、ds_v2_gap_review、landing_gear_hud 等）。超时的两项单独重跑都通过：landing_gear_assets 206、track_drop 77/77。
 
 ## 7 风险与未知
 - 卡第 2 段写的“目标区块不是 FULL 时才挂 UNKNOWN”不准确：javap 显示主线程 `getChunk(load=true)` 只要没命中 4 格缓存就挂一张，不管区块是否已加载。所以“全部”那列里本模组（以及所有模组）仍会因为普通读出现。第 4.5 条“排名不再出现本模组”应该看 “chunk not FULL” 那列；“全部”那列只能说明谁读得多。
