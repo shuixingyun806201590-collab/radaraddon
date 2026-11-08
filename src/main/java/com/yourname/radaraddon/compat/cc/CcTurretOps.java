@@ -487,8 +487,9 @@ public final class CcTurretOps {
 		int cz1 = (mount.getZ() + r * 16) >> 4;
 		for (int cx = cx0; cx <= cx1; cx++) {
 			for (int cz = cz0; cz <= cz1; cz++) {
-				if (!sl.hasChunk(cx, cz)) continue;
-				for (BlockEntity be : sl.getChunk(cx, cz).getBlockEntities().values()) {
+				net.minecraft.world.level.chunk.LevelChunk loadedChunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(sl, cx, cz);
+				if (loadedChunk == null) continue;
+				for (BlockEntity be : loadedChunk.getBlockEntities().values()) {
 					if (!(be instanceof PlayerCannonControllerBlockEntity ctrl)) continue;
 					try {
 						for (ICannonAccess c : ctrl.all()) {

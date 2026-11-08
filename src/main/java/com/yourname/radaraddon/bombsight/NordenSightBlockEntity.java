@@ -26,7 +26,6 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -238,11 +237,12 @@ public class NordenSightBlockEntity extends BlockEntity {
         }
     }
 
-    /** Top of the ground at a column (world heightmap, so ships are not ground); NaN when that chunk is not loaded. */
+    /**
+     * Top of the ground at a column (world heightmap, so ships are not ground). Never loads the column (PERF-4): an unloaded one
+     * answers the height last read there, else NaN (unknown ground: sea-level fallback, estimated).
+     */
     static double groundY(ServerLevel sl, double x, double z) {
-        int bx = Mth.floor(x), bz = Mth.floor(z);
-        if (!sl.hasChunk(bx >> 4, bz >> 4)) return Double.NaN;
-        return sl.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+        return NordenGroundMemo.groundY(sl, Mth.floor(x), Mth.floor(z));
     }
 
     private static double[] arr(Vec3 v) { return new double[]{v.x, v.y, v.z}; }
@@ -285,7 +285,11 @@ public class NordenSightBlockEntity extends BlockEntity {
             looseAt = now;
         }
         List<BlockPos> c = looseCache;
-        while (!c.isEmpty() && !(sl.isLoaded(c.get(0)) && NordenLooseBombs.is(sl.getBlockState(c.get(0))))) c.remove(0);
+        while (!c.isEmpty()) {
+            BlockState at = com.yourname.radaraddon.world.LoadedBlocks.state(sl, c.get(0));
+            if (at != null && NordenLooseBombs.is(at)) break;
+            c.remove(0);
+        }
         return c;
     }
 
@@ -295,7 +299,7 @@ public class NordenSightBlockEntity extends BlockEntity {
         List<LaserPodRackScan.Slot> slots = LaserPodRackScan.scan(sl, worldPosition, RACK_SLOTS);
         LaserPodRackScan.Slot waiting = null;
         for (LaserPodRackScan.Slot s : slots) {
-            if (!s.loaded() || !sl.isLoaded(s.pos())) continue;
+            if (!s.loaded() || !com.yourname.radaraddon.world.LoadedBlocks.loaded(sl, s.pos())) continue;
             if (NordenRackGeometry.ccipDrag(sl.getBlockState(s.pos()).getBlock(), s.kind()) == null) continue;
             if (!KgDrop.cycling(sl, s.pos())) return s;
             if (waiting == null) waiting = s;

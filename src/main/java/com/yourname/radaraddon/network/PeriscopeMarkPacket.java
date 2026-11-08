@@ -72,8 +72,8 @@ public class PeriscopeMarkPacket {
 
             for (int cx = cx0 - chunkR; cx <= cx0 + chunkR; cx++) {
                 for (int cz = cz0 - chunkR; cz <= cz0 + chunkR; cz++) {
-                    if (!level.hasChunk(cx, cz)) continue;
-                    LevelChunk chunk = level.getChunk(cx, cz);
+                    LevelChunk chunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(level, cx, cz);
+                    if (chunk == null) continue;
                     for (BlockEntity other : chunk.getBlockEntities().values()) {
                         BlockPos check = other.getBlockPos();
                         double distSq = center.distSqr(check);

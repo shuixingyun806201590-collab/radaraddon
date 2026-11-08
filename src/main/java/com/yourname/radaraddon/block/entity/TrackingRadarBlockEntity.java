@@ -174,15 +174,16 @@ public class TrackingRadarBlockEntity extends BlockEntity implements MenuProvide
         return false;
     }
 
-    /** 客户端 ACTIVE 可能还没登记；按区块扫已锁定的火控，避免搜索抢天线。 */
+    /** 客户端 ACTIVE 可能还没登记；按区块扫已锁定的火控，避免搜索抢天线。PERF-4：只扫已加载区块（getChunkNow）。 */
     private static boolean scanNearbyLockedTracking(Level level, long shipId, BlockPos near) {
         int cx = near.getX() >> 4;
         int cz = near.getZ() >> 4;
         double max = 48.0 * 48.0;
         for (int x = cx - 1; x <= cx + 1; x++) {
             for (int z = cz - 1; z <= cz + 1; z++) {
-                if (!level.hasChunk(x, z)) continue;
-                for (BlockEntity be : level.getChunk(x, z).getBlockEntities().values()) {
+                net.minecraft.world.level.chunk.LevelChunk chunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(level, x, z);
+                if (chunk == null) continue;
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
                     if (!(be instanceof TrackingRadarBlockEntity t) || t.isRemoved()) continue;
                     if (!t.powered || t.lockedShipId == 0L) continue;
                     long sid = ScanContext.ownShipId(level, t.getBlockPos());

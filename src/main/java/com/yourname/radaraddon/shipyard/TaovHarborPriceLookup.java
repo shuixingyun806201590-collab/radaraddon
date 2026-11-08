@@ -155,8 +155,8 @@ public final class TaovHarborPriceLookup {
         int r = 6;
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
-                if (!level.hasChunk(cx + dx, cz + dz)) continue;
-                LevelChunk chunk = level.getChunk(cx + dx, cz + dz);
+                LevelChunk chunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(level, cx + dx, cz + dz);
+                if (chunk == null) continue;
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     if (be == null || !TaovTradeBridge.isHarborShop(be)) continue;
                     List<?> offers = liveOffers(be);

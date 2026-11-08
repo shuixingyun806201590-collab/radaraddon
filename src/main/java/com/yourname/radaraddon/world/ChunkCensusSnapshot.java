@@ -20,6 +20,8 @@ public final class ChunkCensusSnapshot {
 	int holders, ticking, pendingUnload, fullLevel;
 	int realPlayers, otherPlayers, removedPlayers, multiRegistered;
 	final Map<String, Integer> otherKinds = new TreeMap<>();
+	/** PERF-4: positions holding a vanilla FORCED ticket (ChunkTicketSources.describeForced groups them by region). */
+	final LongArrayList forced = new LongArrayList();
 	private final Map<String, Integer> groupIndex = new LinkedHashMap<>();
 	private final LongArrayList pos = new LongArrayList();
 	private final IntArrayList level = new IntArrayList(), group = new IntArrayList();

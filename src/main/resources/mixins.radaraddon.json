@@ -131,6 +131,7 @@
         "perf.MixinChunkMapDistanceDrop",
         "perf.MixinDistanceManagerCensus",
         "perf.MixinChunkMapCensus",
+        "perf.MixinServerLevelForcedCensus",
         "perf.MixinSavedDataAsync",
         "perf.MixinChunkMapSkipAiPilot",
         "cbc.MixinPartialBlockDamageUnloaded",

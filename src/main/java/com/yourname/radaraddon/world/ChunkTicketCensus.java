@@ -59,6 +59,11 @@ public final class ChunkTicketCensus {
 	private static long serverTicks;
 	private static volatile ExecutorService worker;
 	private static Field ticketsField, playersField, distanceField, pendingField;
+	/** DistanceManager -> its level, for the UNKNOWN sampler's "chunk already FULL" check. Weak both ways. */
+	private static final java.util.WeakHashMap<Object, java.lang.ref.WeakReference<ServerLevel>> DM_LEVELS = new java.util.WeakHashMap<>();
+	/** Ticket type -> census label; ticket name -> the type that owns the plain name (vanilla's first). Under LOCK. */
+	private static final IdentityHashMap<Object, String> LABELS = new IdentityHashMap<>();
+	private static final Map<String, Object> NAME_OWNERS = new HashMap<>();
 	private static boolean fieldsResolved, fieldsLogged;
 
 	private ChunkTicketCensus() {}
@@ -85,6 +90,81 @@ public final class ChunkTicketCensus {
 			long[] c = rowFor(type, pos);
 			c[2]++;
 			if (gone) c[3]++;
+		}
+	}
+
+	/**
+	 * PERF-4: DistanceManager.addTicket is adding a vanilla UNKNOWN ticket (a main-thread chunk read that missed the chunk cache).
+	 * Inside the sample budget: the calling class and whether that chunk was FULL already ({@link ChunkTicketSources}).
+	 */
+	public static void noteUnknown(Object distanceManager, long pos) {
+		if (!ENABLED || !ChunkTicketSources.admitUnknown(System.nanoTime())) return;
+		String caller = ChunkTicketSources.callerNow();
+		ServerLevel level = levelOf(distanceManager);
+		boolean ready = level == null || LoadedBlocks.chunkLoaded(level, (int) pos, (int) (pos >>> 32));
+		ChunkTicketSources.noteUnknown(caller, ready);
+	}
+
+	/**
+	 * PERF-4: a ticket of a type named "forced" is being added (vanilla FORCED straight into the DistanceManager, or a mod's own type
+	 * of that name). Inside its own sample budget: the calling class, and the type's census label when it is not vanilla's.
+	 */
+	public static void noteForcedTicket(Object type) {
+		if (!ENABLED || !ChunkTicketSources.admitForcedTicket(System.nanoTime())) return;
+		ChunkTicketSources.noteForcedTicket(ChunkTicketSources.callerNow(), label(type));
+	}
+
+	/** Vanilla FORCED, or another ticket type that took the same name. */
+	public static boolean forcedNamed(Object type) {
+		return type == TicketType.FORCED || "forced".equals(String.valueOf(type));
+	}
+
+	/**
+	 * Census name of a ticket type: its name, except that a second instance under a name already taken (vanilla's own first) gets
+	 * "#" and its identity hash, so a mod's own "forced" type is counted apart from vanilla FORCED.
+	 */
+	static String label(Object type) {
+		synchronized (LOCK) {
+			String l = LABELS.get(type);
+			if (l != null) return l;
+			if (NAME_OWNERS.isEmpty()) {
+				for (Object v : new Object[]{TicketType.START, TicketType.DRAGON, TicketType.PLAYER, TicketType.FORCED, TicketType.LIGHT,
+						TicketType.PORTAL, TicketType.POST_TELEPORT, TicketType.UNKNOWN}) NAME_OWNERS.put(String.valueOf(v), v);
+			}
+			String n = String.valueOf(type);
+			Object owner = NAME_OWNERS.putIfAbsent(n, type);
+			l = owner == null || owner == type ? n : n + "#" + Integer.toHexString(System.identityHashCode(type));
+			LABELS.put(type, l);
+			return l;
+		}
+	}
+
+	/** PERF-4: a forced chunk is being added (ServerLevel, add = true; mixin.perf.MixinServerLevelForcedCensus). */
+	public static void noteForcedCall() {
+		if (!ENABLED || !ChunkTicketSources.admitForced(System.nanoTime())) return;
+		ChunkTicketSources.noteForcedCall(ChunkTicketSources.callerNow());
+	}
+
+	/** The level whose chunk map owns this DistanceManager (identity; rebuilt from the running server on a miss). */
+	private static ServerLevel levelOf(Object distanceManager) {
+		synchronized (LOCK) {
+			java.lang.ref.WeakReference<ServerLevel> ref = DM_LEVELS.get(distanceManager);
+			ServerLevel level = ref == null ? null : ref.get();
+			if (level != null) return level;
+			MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+			resolveFields();
+			if (server == null || distanceField == null) return null;
+			DM_LEVELS.clear();
+			for (ServerLevel l : server.getAllLevels()) {
+				try {
+					Object dm = distanceField.get(l.getChunkSource().chunkMap);
+					if (dm != null) DM_LEVELS.put(dm, new java.lang.ref.WeakReference<>(l));
+					if (dm == distanceManager) level = l;
+				} catch (Throwable t) {
+					return null;
+				}
+			}
+			return level;
 		}
 	}
 
@@ -122,7 +202,7 @@ public final class ChunkTicketCensus {
 
 	/** Group name of one ticket for the coverage table. */
 	static String groupName(Object type, boolean nearReal) {
-		String n = type == TicketType.PLAYER ? "player" : String.valueOf(type);
+		String n = type == TicketType.PLAYER ? "player" : label(type);
 		return playerDriven(type) ? n + (nearReal ? "(real)" : "(other)") : n;
 	}
 
@@ -214,6 +294,9 @@ public final class ChunkTicketCensus {
 			levelChanges = holdersCreated = loads = unloads = 0;
 			since = now;
 		}
+		Map<String, long[]> unknownBy = new HashMap<>(), forcedBy = new HashMap<>(), forcedTicketsBy = new HashMap<>();
+		long[][] sourceTotals = ChunkTicketSources.drain(unknownBy, forcedBy, forcedTicketsBy);
+		double windowSecs = totals[4] / 1000.0;
 		List<ChunkCensusSnapshot> snaps = new ArrayList<>();
 		for (ServerLevel level : server.getAllLevels()) {
 			ChunkCensusSnapshot s = snapshot(server, level);
@@ -222,15 +305,24 @@ public final class ChunkTicketCensus {
 		ExecutorService w = worker();
 		w.execute(() -> {
 			List<String> lines = new ArrayList<>();
+			List<String> sources = new ArrayList<>();
 			try {
 				lines.add(ChunkCensusSnapshot.ratesLine(totals, churn));
 				for (ChunkCensusSnapshot s : snaps) s.describe(lines, replyTo != null);
+				// PERF-4: who adds UNKNOWN tickets, where the forced chunks are and who forces new ones (log and command)
+				ChunkTicketSources.describeUnknown(sources, sourceTotals[0], unknownBy, windowSecs);
+				for (ChunkCensusSnapshot s : snaps)
+					if (!s.forced.isEmpty()) sources.add(ChunkTicketSources.describeForced(s.dimension, s.forced.toLongArray()));
+				sources.add(ChunkTicketSources.describeForcedTickets(sourceTotals[2], forcedTicketsBy));
+				sources.add(ChunkTicketSources.describeForcedCalls(sourceTotals[1], forcedBy));
 			} catch (Throwable t) {
 				RadarAddonMod.LOGGER.warn("[ChunkCensus] report failed", t);
 				lines.add("区块票普查失败：" + t);
 			}
-			for (String line : replyTo != null ? lines : lines.subList(0, Math.min(lines.size(), 1 + snaps.size())))
-				RadarAddonMod.LOGGER.info("[ChunkCensus] {}", line);
+			List<String> logged = new ArrayList<>(replyTo != null ? lines : lines.subList(0, Math.min(lines.size(), 1 + snaps.size())));
+			logged.addAll(sources);
+			lines.addAll(sources);
+			for (String line : logged) RadarAddonMod.LOGGER.info("[ChunkCensus] {}", line);
 			if (replyTo != null) server.execute(() -> {
 				for (String line : lines) replyTo.sendSuccess(() -> Component.literal(line), false);
 			});
@@ -326,6 +418,7 @@ public final class ChunkTicketCensus {
 					names.put(t.getType(), n = new String[]{groupName(t.getType(), true), driven ? groupName(t.getType(), false) : null});
 				}
 				s.add(n[1] == null || near(at, x, z, d) ? n[0] : n[1], pos, t.getTicketLevel());
+				if (n[0].equals("forced") || n[0].startsWith("forced#")) s.forced.add(pos); // vanilla FORCED and same-named types
 			}
 		}
 		return s;

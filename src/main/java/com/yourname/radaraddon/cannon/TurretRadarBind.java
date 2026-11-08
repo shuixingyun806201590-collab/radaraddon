@@ -98,8 +98,9 @@ public final class TurretRadarBind {
         double bestD = Double.POSITIVE_INFINITY;
         for (int cx = cx0; cx <= cx1; cx++) {
             for (int cz = cz0; cz <= cz1; cz++) {
-                if (!sl.hasChunk(cx, cz)) continue;
-                for (BlockEntity be : sl.getChunk(cx, cz).getBlockEntities().values()) {
+                net.minecraft.world.level.chunk.LevelChunk loadedChunk = com.yourname.radaraddon.world.LoadedBlocks.chunk(sl, cx, cz);
+                if (loadedChunk == null) continue;
+                for (BlockEntity be : loadedChunk.getBlockEntities().values()) {
                     if (!(TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity)) continue;
                     BlockPos rp = be.getBlockPos();
                     if (own != 0L && shipId(sl, rp) != own) continue;
