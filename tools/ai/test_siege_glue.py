@@ -85,9 +85,12 @@ fl = rd("CampaignCityFlak.java")
 fs = rd("CampaignCityFlakShot.java")
 fv = rd("city/CityFlakVerdict.java")   # S4b's order of reasons (integration 11-06 diagnostics)
 check("CampaignCityFlak.tick(l,d);" in rt, "S4b: the flak runs from the campaign tick")
-check("if (!CampaignCitySiege.enabled(d))" in fl, "S4b: gated by city_siege")
-check("CampaignCitySiege.taken(l, slot)" in fl and "CityFlakVerdict.why(" in fl and "if (why == null) ACTIVE.put(slot, guns);" in fl
-      and "if (taken) return" in fv and "if (!capital && !main) return" in fv, "S4b: taken towns and scenery towns never fire; the capital and main towns may")
+check("if (!CampaignCitySiege.enabled(d) && !CampaignStrikeFlak.any())" in fl, "S4b: gated by city_siege (STRIKE-2: or a bombing contract's town)")
+sf = rd("CampaignStrikeFlak.java")
+check("CampaignCitySiege.taken(l, slot)" in fl and "CityFlakVerdict.why(" in fl and "CampaignStrikeFlak.mode(sieges, why," in fl
+      and "else if (mode == CampaignStrikeFlak.TRUE_AIM) ACTIVE.put(slot, guns);" in fl
+      and "if (taken) return" in fv and "if (!capital && !main) return" in fv,
+      "S4b: taken towns and scenery towns never fire on their own; the capital and main towns may (STRIKE-2: a bombing contract's town fires scattered)")
 check("if (!capital && !besieged && !provoked) return" in fv and "now - p <= PROVOKED_FOR" in fl and "PROVOKED_FOR = 2 * 60 * 20" in fl, "S4b: a main town fires under siege or for 2 min after being provoked; the capital always")
 check("IN_FLIGHT = 64" in fl and "FLYING.size() >= IN_FLIGHT" in fl and "ready.sort(" in fl, "S4b: at most 64 rounds in flight, nearest-target guns first")
 check("LIGHT_GAP = 10, HEAVY_GAP = 60, BURST = 40, REST = 40" in fl, "S4b: light 120/min in 2 s bursts with 2 s rests, heavy 20/min")

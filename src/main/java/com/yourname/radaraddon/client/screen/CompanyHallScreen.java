@@ -9,7 +9,9 @@ import com.yourname.radaraddon.company.CompanySnapshot;
 import com.yourname.radaraddon.company.strike.StrikeConfig;
 import com.yourname.radaraddon.company.strike.StrikeContractData;
 import com.yourname.radaraddon.company.strike.StrikeOps;
+import com.yourname.radaraddon.company.strike.StrikeGrade;
 import com.yourname.radaraddon.company.strike.StrikeResult;
+import com.yourname.radaraddon.company.strike.StrikeScoring;
 import com.yourname.radaraddon.company.strike.StrikeTarget;
 import com.yourname.radaraddon.company.tech.TechCatalog;
 import com.yourname.radaraddon.company.tech.TechSnapshot;
@@ -34,10 +36,13 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.util.List;
 import java.util.UUID;
 
-/** 公司电台：明日方舟主界面比例——大立绘 + 右侧跳转。 */
+/** 呼叫电台（原公司电台；CALL-1 起合同按个人结算）：明日方舟主界面比例——大立绘 + 右侧跳转。 */
 public class CompanyHallScreen extends Screen {
 
     private enum Tab { HALL, TECH, FACTORY, CONTRACTS }
+
+    /** CALL-1：合同板空时的提示（公司门槛已去掉）。 */
+    static final String EMPTY_OFFERS = "今日暂无合同，明天再来（也可点「刷新合同」）";
 
     private CompanySnapshot snap;
     private TechSnapshot tech = new TechSnapshot();
@@ -74,7 +79,7 @@ public class CompanyHallScreen extends Screen {
     private int contractTick;
 
     public CompanyHallScreen(CompanySnapshot snapshot, BlockPos hallPos) {
-        super(Component.literal("公司电台"));
+        super(Component.literal("呼叫电台"));
         this.snap = snapshot == null ? new CompanySnapshot() : snapshot;
         this.hallPos = hallPos == null ? BlockPos.ZERO : hallPos.immutable();
     }
@@ -358,7 +363,7 @@ public class CompanyHallScreen extends Screen {
             int stripeX = 16;
             stripeX += RadarGuiTheme.drawChip(g, font, "CLASSIFIED", stripeX, topBar + 2, RadarGuiTheme.C_ACCENT) + 6;
             RadarGuiTheme.drawChip(g, font, "PHOSPHOR", stripeX, topBar + 2, RadarGuiTheme.C_ACCENT);
-            RadarGuiTheme.drawHudTitle(g, font, 16, topBar + 16, "BROKER COMMAND  //  CHANNEL 07", "公司电台");
+            RadarGuiTheme.drawHudTitle(g, font, 16, topBar + 16, "CALL RADIO  //  CHANNEL 07", "呼叫电台");
             int chipRight = railX - 24;
             int chipY = topBar + 4;
             chipRight -= RadarGuiTheme.drawResourceChip(g, font, "声望 ", String.valueOf(snap.tradeRep), chipRight, chipY,
@@ -921,66 +926,6 @@ public class CompanyHallScreen extends Screen {
         };
     }
 
-    private void renderContracts(GuiGraphics g, int contentTop, int contentBot) {
-        int mid = (contentBot - contentTop) / 2;
-        RadarGuiTheme.drawSectionLabel(g, font, "可接合同", panelX + 8, contentTop, panelW - 16);
-        if (!snap.hasCompany) {
-            RadarGuiTheme.drawEmptyPlaceholder(g, font, panelX + 16, contentTop + 18, panelW - 32, 50, "先在「公司」登记");
-        } else if (snap.offers.isEmpty()) {
-            RadarGuiTheme.drawEmptyPlaceholder(g, font, panelX + 16, contentTop + 18, panelW - 32, 50, "点刷新合同");
-        } else {
-            for (int i = 0; i < snap.offers.size(); i++) {
-                CompanyOffer o = snap.offers.get(i);
-                int y = contentTop + 16 + i * 20;
-                RadarGuiTheme.drawListRow(g, panelX + 10, y, panelW - 20, 19, i == selectedOffer, false,
-                        o.risk ? RadarGuiTheme.C_WARN : RadarGuiTheme.C_AMBER);
-                g.drawString(font, offerLine(o), panelX + 16, y + 5, RadarGuiTheme.C_TEXT, false);
-            }
-        }
-        int botTop = contentTop + mid;
-        RadarGuiTheme.drawSectionLabel(g, font, "进行中", panelX + 8, botTop, panelW - 16);
-        if (snap.contracts.isEmpty()) {
-            RadarGuiTheme.drawEmptyPlaceholder(g, font, panelX + 16, botTop + 18, panelW - 32, 40, "无进行中合同");
-            return;
-        }
-        for (int i = 0; i < snap.contracts.size(); i++) {
-            CompanyContract c = snap.contracts.get(i);
-            int y = botTop + 16 + i * 18;
-            RadarGuiTheme.drawListRow(g, panelX + 10, y, panelW - 20, 17, i == selectedContract, false, RadarGuiTheme.C_ACCENT);
-            g.drawString(font, contractLine(c), panelX + 16, y + 4, RadarGuiTheme.C_TEXT, false);
-        }
-    }
-
-    private void renderCompany(GuiGraphics g, int contentTop, int contentBot) {
-        RadarGuiTheme.drawSectionLabel(g, font, "公司", panelX + 8, contentTop, panelW - 16);
-        int y = contentTop + 18;
-        int x = panelX + 16;
-        if (!snap.hasCompany) {
-            g.drawString(font, "输入名称后点「成立公司」。一队一家。", x, y, RadarGuiTheme.C_MUTED, false);
-            if (snap.invitePending) {
-                g.drawString(font, "待处理邀请：「" + snap.inviteName + "」", x, y + 16, RadarGuiTheme.C_AMBER, false);
-            }
-            return;
-        }
-        g.drawString(font, "名称  §f" + snap.companyName, x, y, RadarGuiTheme.C_TEXT, false);
-        y += 12;
-        g.drawString(font, "创始  " + snap.founderName + "  成员 " + snap.members + "/" + CompanyOps.MAX_MEMBERS,
-                x, y, RadarGuiTheme.C_MUTED, false);
-        y += 12;
-        g.drawString(font, "声望 " + snap.tradeRep + "  合同槽 " + snap.activeCount + "/" + snap.maxActive
-                + "  日封顶 " + snap.dailyCap + " 券", x, y, RadarGuiTheme.C_TEXT, false);
-        y += 12;
-        g.drawString(font, "金库 " + snap.treasury + "  背包券 " + snap.chequePoints, x, y, RadarGuiTheme.C_MUTED, false);
-        y += 16;
-        g.drawString(font, "成员", x, y, RadarGuiTheme.C_ACCENT, false);
-        y += 12;
-        for (String n : snap.memberNames) {
-            g.drawString(font, "· " + n, x + 8, y, RadarGuiTheme.C_TEXT, false);
-            y += 11;
-            if (y > contentBot - 8) break;
-        }
-    }
-
     private void renderContacts(GuiGraphics g, int contentTop, int contentBot) {
         int listW = Math.min(168, panelW / 3);
         RadarGuiTheme.drawSectionLabel(g, font, "联系人", panelX + 8, contentTop, listW - 4);
@@ -1050,7 +995,7 @@ public class CompanyHallScreen extends Screen {
         String risk = o.risk ? " §c险" : "";
         if (o.kind == CompanyContract.Kind.BOMB) {
             return "§6轰炸§r " + clip(o.strike != null ? o.strike.label() : o.islandName, 14) + " 当量" + o.required
-                    + "  §a" + o.bonusCheque + "券§c 罚" + StrikeConfig.PENALTY_FAIL;
+                    + "  §aA档" + o.bonusCheque + "券§7(S" + StrikeScoring.reward(StrikeGrade.S, 1.0) + ")§c 罚" + StrikeConfig.PENALTY_FAIL;
         }
         if (o.kind == CompanyContract.Kind.CARGO) {
             return "§e货运§r " + CommodityIds.displayName(o.itemId) + "×" + o.count
@@ -1253,10 +1198,8 @@ public class CompanyHallScreen extends Screen {
     private void renderContractTab(GuiGraphics g, int contentTop, int contentBot) {
         int lx = panelX + 8, lw = contractListW();
         RadarGuiTheme.drawSectionLabel(g, font, "可接合同", lx, contentTop, lw);
-        if (!snap.hasCompany) {
-            RadarGuiTheme.drawEmptyPlaceholder(g, font, lx + 4, contentTop + 18, lw - 8, 40, "先在电台成立或加入公司");
-        } else if (snap.offers.isEmpty()) {
-            RadarGuiTheme.drawEmptyPlaceholder(g, font, lx + 4, contentTop + 18, lw - 8, 18, "今日无合同（没有已建成城市 / 附近无 AI 岛）");
+        if (snap.offers.isEmpty()) {
+            RadarGuiTheme.drawEmptyPlaceholder(g, font, lx + 4, contentTop + 18, lw - 8, 18, EMPTY_OFFERS);
         }
         for (int i = 0; i < snap.offers.size(); i++) {
             CompanyOffer o = snap.offers.get(i);
@@ -1314,11 +1257,12 @@ public class CompanyHallScreen extends Screen {
         ty += 12;
         g.drawString(font, "时限 " + StrikeOps.clock(StrikeConfig.DURATION_TICKS) + "（游戏时间）", tx, ty, RadarGuiTheme.C_MUTED, false);
         ty += 12;
-        g.drawString(font, "奖 " + StrikeConfig.BONUS + " 券起  偏离罚 " + StrikeConfig.PENALTY_FAIL + "  不投罚 " + StrikeConfig.PENALTY_TIMEOUT,
-                tx, ty, RadarGuiTheme.C_AMBER, false);
+        g.drawString(font, StrikeScoring.rewardLine(), tx, ty, RadarGuiTheme.C_AMBER, false);
+        ty += 12;
+        g.drawString(font, StrikeScoring.penaltyLine(), tx, ty, RadarGuiTheme.C_WARN, false);
         ty += 18;
         if (d == null) {
-            g.drawString(font, "只算本公司成员投的炸弹", tx, ty, RadarGuiTheme.C_MUTED, false);
+            g.drawString(font, "只算你本人投的炸弹", tx, ty, RadarGuiTheme.C_MUTED, false);
             return;
         }
         StrikeResult r = d.live();

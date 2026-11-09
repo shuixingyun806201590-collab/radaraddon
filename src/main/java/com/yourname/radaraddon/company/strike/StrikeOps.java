@@ -47,7 +47,7 @@ public final class StrikeOps {
             StrikeTarget t = StrikeTargetPicker.pick(site.slot, site.name, site.x, site.z, site.radius,
                     site.zoneX, site.zoneZ, site.zoneNames, site.zoneTags, rng.nextLong());
             CompanyOffer o = new CompanyOffer(UUID.randomUUID(), CompanyContract.Kind.BOMB,
-                    0L, 0L, site.slot, 0L, "", 0, StrikeConfig.BONUS, (int) StrikeConfig.REQUIRED_YIELD,
+                    0L, 0L, site.slot, 0L, "", 0, StrikeScoring.reward(StrikeGrade.A, 1.0), (int) StrikeConfig.REQUIRED_YIELD,
                     (int) (StrikeConfig.DURATION_TICKS / 20L), "", "", t.label(), true);
             o.strike = t;
             p.offers.add(o);
@@ -109,6 +109,7 @@ public final class StrikeOps {
         CompanySavedData data = CompanySavedData.get(ow);
         long now = ow.getGameTime();
         int active = 0;
+        java.util.Set<Integer> towns = new java.util.HashSet<>();   // STRIKE-2: towns being bombed for a contract (their flak fires)
         boolean dirty = false;
         for (CompanyProfile p : data.companies.values()) {
             for (CompanyContract c : p.contracts) {
@@ -120,6 +121,7 @@ public final class StrikeOps {
                         dirty = true;
                     } else {
                         active++;
+                        towns.add(d.target.slot);
                     }
                 }
                 if (!c.claimed && d.photoState == StrikeContractData.PHOTO_PENDING && !StrikePhotoService.busy(c.id)) {
@@ -136,6 +138,7 @@ public final class StrikeOps {
             }
         }
         StrikeHooks.setActive(active);
+        com.yourname.radaraddon.campaign.CampaignStrikeFlak.setTowns(towns);
         if (dirty) data.setDirty();
     }
 
@@ -187,7 +190,7 @@ public final class StrikeOps {
         if (d.result.payout > 0) {
             if (cl.give > 0) {
                 ChequeCurrency.giveChequePoints(player, cl.give);
-                p.dayNetProfit += cl.give;
+                if (StrikeConfig.OBEY_DAILY_CAP) p.dayNetProfit += cl.give;   // 不受封顶时也不占其他合同的封顶额度
             }
             msg = "§a轰炸「" + d.result.grade.zh() + "」+" + cl.give + " 券"
                     + (cl.give < d.result.payout ? "（已触日封顶）" : "") + " 声望 " + p.tradeRep;

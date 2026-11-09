@@ -54,6 +54,7 @@ public final class StrikeChecks {
         Path root = Path.of(args[1]);
         Path previews = args.length > 2 ? Path.of(args[2]) : null;
         picker();
+        flakMood();
         scoring();
         ledger();
         claims();
@@ -141,7 +142,52 @@ public final class StrikeChecks {
 
     // ------------------------------------------------------------------ 2 scoring
 
+    static void flakMood() {
+        double[] sol = {30, 120, -40, 55, 9};
+        double[] same = com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatter(sol, 0.0, 0.5, 0.5, 0.5);
+        check(Arrays.equals(same, sol) && same != sol, "flak_mood_accurate_share_keeps_aim");
+        boolean inBand = true, untouched = true, fuze = true;
+        Random rr = new Random(11);
+        for (int i = 0; i < 2000; i++) {
+            double[] s = com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatter(sol, 0.05 + rr.nextDouble() * 0.95, rr.nextDouble(), rr.nextDouble(), rr.nextDouble());
+            double off = Math.sqrt(Math.pow(s[0] - sol[0], 2) + Math.pow(s[1] - sol[1], 2) + Math.pow(s[2] - sol[2], 2));
+            if (off < com.yourname.radaraddon.campaign.CampaignStrikeFlak.SPREAD_MIN - 1e-6 || off > com.yourname.radaraddon.campaign.CampaignStrikeFlak.SPREAD_MAX + 1e-6) inBand = false;
+            if (s[1] - sol[1] < -0.36 * off) untouched = false;   // never thrown steeply down
+            if (s[3] != sol[3] || s[4] != sol[4]) fuze = false;
+        }
+        check(inBand, "flak_mood_offset_18_to_45");
+        check(untouched, "flak_mood_not_thrown_down");
+        check(fuze && sol[0] == 30 && sol[1] == 120, "flak_mood_keeps_fuze_and_input");
+        int accurate = 0;
+        for (int i = 0; i < 10000; i++) {
+            double[] s = com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatter(sol, rr.nextDouble(), rr.nextDouble(), rr.nextDouble(), rr.nextDouble());
+            if (s[0] == sol[0] && s[1] == sol[1] && s[2] == sol[2]) accurate++;
+        }
+        check(accurate > 250 && accurate < 600, "flak_mood_about_4pct_true (" + accurate + "/10000)");
+        // which towns fire and how (the rule CampaignCityFlak.refresh applies)
+        var F = new Object() { int m(boolean sieges, String why, boolean strike, boolean taken, boolean besieged, boolean guns, boolean near) {
+            return com.yourname.radaraddon.campaign.CampaignStrikeFlak.mode(sieges, why, strike, taken, besieged, guns, near); } };
+        int OFF = com.yourname.radaraddon.campaign.CampaignStrikeFlak.OFF, TRUE = com.yourname.radaraddon.campaign.CampaignStrikeFlak.TRUE_AIM,
+                MOOD = com.yourname.radaraddon.campaign.CampaignStrikeFlak.MOOD;
+        check(F.m(false, "布景城镇", true, false, false, true, true) == MOOD, "flak_mood_scenery_town_fires_when_bombed_even_siege_off");
+        check(F.m(true, null, true, false, false, true, true) == MOOD, "flak_mood_provoked_or_capital_stays_inaccurate_during_contract");
+        check(F.m(true, null, true, false, true, true, true) == TRUE, "flak_mood_siege_keeps_true_aim");
+        check(F.m(true, null, false, false, false, true, true) == TRUE && F.m(false, null, false, false, false, true, true) == OFF, "flak_mood_old_rules_unchanged");
+        check(F.m(true, "布景城镇", true, true, false, true, true) == OFF && F.m(true, "x", true, false, false, false, true) == OFF
+                && F.m(true, "x", true, false, false, true, false) == OFF, "flak_mood_needs_untaken_guns_and_player");
+        com.yourname.radaraddon.campaign.CampaignStrikeFlak.setTowns(Set.of(4, 7));
+        check(com.yourname.radaraddon.campaign.CampaignStrikeFlak.target(7) && !com.yourname.radaraddon.campaign.CampaignStrikeFlak.target(5)
+                && com.yourname.radaraddon.campaign.CampaignStrikeFlak.any(), "flak_mood_town_set");
+        com.yourname.radaraddon.campaign.CampaignStrikeFlak.clear();
+        check(!com.yourname.radaraddon.campaign.CampaignStrikeFlak.any(), "flak_mood_cleared");
+    }
+
     static void scoring() {
+        check(StrikeConfig.BONUS == 3000 && StrikeConfig.PENALTY_FAIL == 1500 && StrikeConfig.PENALTY_TIMEOUT == 2000, "values_user_11_09");
+        check(StrikeScoring.reward(StrikeGrade.S, 1) == 4500 && StrikeScoring.reward(StrikeGrade.A, 1) == 3000 && StrikeScoring.reward(StrikeGrade.B, 1) == 1500
+                && StrikeScoring.reward(StrikeGrade.A, 0.5) == 1500 && StrikeScoring.reward(StrikeGrade.FAIL, 1) == 0, "values_reward_table");
+        check(StrikeScoring.rewardLine().contains("S4500") && StrikeScoring.rewardLine().contains("A3000") && StrikeScoring.rewardLine().contains("B1500")
+                && StrikeScoring.penaltyLine().contains("1500") && StrikeScoring.penaltyLine().contains("2000"), "values_radio_lines_match_reward");
         StrikeTarget t = square(24);
         double[][] inside = {{-10, -10}, {10, -10}, {-10, 10}, {10, 10}, {0, 0}, {5, -5}, {-5, 5}, {0, 8}};
         StrikeResult s = eval(t, hits(inside, 32), false);
@@ -239,7 +285,8 @@ public final class StrikeChecks {
         for (int i = 0; i < 8; i++) good.record(i, 0, 32, 10);
         good.settle(500, false);
         StrikeClaim c1 = good.claim(0, 24);
-        check(c1.finished && c1.give == 24 && c1.take == 0, "claim_positive_obeys_daily_cap");
+        check(c1.finished && c1.take == 0 && c1.give == (StrikeConfig.OBEY_DAILY_CAP ? 24 : good.result.payout), "claim_positive_daily_cap_per_config");
+        check(!StrikeConfig.OBEY_DAILY_CAP && c1.give == 4500, "claim_s_grade_4500_not_capped (user 11-09 ~3000)");
         StrikeClaim c2 = good.claim(0, 999);
         check(c2.give == good.result.payout, "claim_positive_full_with_room");
 
@@ -250,7 +297,7 @@ public final class StrikeChecks {
         StrikeClaim p1 = bad.claim(10, 0);
         check(!p1.finished && p1.take == 10 && p1.debtLeft == StrikeConfig.PENALTY_FAIL - 10, "claim_partial_payment_leaves_debt");
         bad.debt = p1.debtLeft;
-        StrikeClaim p2 = bad.claim(100, 0);
+        StrikeClaim p2 = bad.claim(StrikeConfig.PENALTY_FAIL * 2, 0);
         check(p2.finished && p2.take == StrikeConfig.PENALTY_FAIL - 10 && p2.debtLeft == 0, "claim_debt_cleared");
         StrikeContractData open = StrikeContractData.start(t, 0, null);
         check(!open.claim(100, 100).finished, "claim_unsettled_not_finished");
@@ -272,6 +319,15 @@ public final class StrikeChecks {
         act.add(bombContract(StrikeContractData.start(t, 0, null)));
         check(StrikeRules.acceptCheck(act, bomb) != null, "claim_max_active_strikes");
         check(StrikeRules.acceptCheck(new ArrayList<>(), bomb) == null, "claim_bomb_accept_ok");
+        List<CompanyContract> done = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {   // user 11-09 "不用防刷": any number of finished bombing contracts, no daily limit
+            CompanyContract k = bombContract(StrikeContractData.start(t, 0, null));
+            k.strike.settle(1, false);
+            k.completed = true;
+            k.claimed = true;
+            done.add(k);
+        }
+        check(StrikeRules.acceptCheck(done, bomb) == null, "claim_no_daily_limit");
         CompanyOffer broken = new CompanyOffer(UUID.randomUUID(), CompanyContract.Kind.BOMB, 0, 0, 3, 0, "", 0, 48, 256, 7200, "", "", "T", true);
         check(StrikeRules.acceptCheck(new ArrayList<>(), broken) != null, "claim_bomb_without_target_refused");
     }

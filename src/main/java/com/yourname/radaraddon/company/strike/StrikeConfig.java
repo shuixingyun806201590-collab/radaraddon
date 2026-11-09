@@ -26,8 +26,8 @@ public final class StrikeConfig {
     /** 框必须完全落在城心此比例半径的圆盘内。 */
     public static final double BOX_IN_CITY = 0.85;
 
-    /** 基础奖金（券）与档位倍率。 */
-    public static final int BONUS = 48;
+    /** 基础奖金（券，= A 档满当量；用户 11-09“收益大概是 3000 券左右”）与档位倍率。 */
+    public static final int BONUS = 3000;
     public static final double MULT_S = 1.5;
     public static final double MULT_A = 1.0;
     public static final double MULT_B = 0.5;
@@ -39,8 +39,8 @@ public final class StrikeConfig {
     /** 精度 = W_HIT·命中比 + (1−W_HIT)·CEP 分。 */
     public static final double W_HIT = 0.7;
     /** 罚款（券）。 */
-    public static final int PENALTY_FAIL = 24;
-    public static final int PENALTY_TIMEOUT = 32;
+    public static final int PENALTY_FAIL = 1500;
+    public static final int PENALTY_TIMEOUT = 2000;
     /** 声望增减。 */
     public static final int REP_S = 4;
     public static final int REP_A = 3;
@@ -48,10 +48,16 @@ public final class StrikeConfig {
     public static final int REP_FAIL = -3;
     public static final int REP_TIMEOUT = -2;
 
-    /** 奖金受公司日封顶（经济边界：防增发）。 */
-    public static final boolean OBEY_DAILY_CAP = true;
-    /** 同公司（=同队）成员投的弹都算；false 只算接单人。 */
-    public static final boolean COUNT_COMPANY_MEMBERS = true;
+    /**
+     * 轰炸奖金是否受个人日封顶（MarketConfig.dailyProfitCap 最高 180 券，放不下一单 3000）。默认 false：不受封顶、也不占封顶额度；
+     * 用户 11-09“不用防刷”：不设每日单数上限，只靠 {@link #MAX_ACTIVE}（同时 1 单）+ 2 小时时限 + 真投够当量来自然限速。
+     */
+    public static final boolean OBEY_DAILY_CAP = false;
+    /**
+     * CALL-1（用户 11-09 公司废案，单人接单）：默认只算接单人本人投的弹；true 时同一合同档的其他人也算
+     * （个人档只有本人，所以 true 只对迁移前遗留的旧数据有区别）。
+     */
+    public static final boolean COUNT_COMPANY_MEMBERS = false;
     /** 只算炸弹类（导弹/炮弹不算）。 */
     public static final boolean BOMBS_ONLY = true;
     /** 每日轰炸单数 / 同时进行数。 */

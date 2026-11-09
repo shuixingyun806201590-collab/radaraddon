@@ -88,12 +88,13 @@
 | `RECORD_RADIUS` | 192 | 距框心多远的爆炸算“这次轰炸”（更远不计） |
 | `NEAR_BAND` | 6 | 框外 6 格内算半命中 |
 | `BOX_HALF_MIN/MAX` | 20 / 32 | 框边长 40–64 格，随机旋转、顶点抖动 |
-| `BONUS` | 48 | 基础奖金（券），S×1.5 / A×1.0 / B×0.5，乘 yieldFactor |
-| `PENALTY_FAIL` | 24 | 框内当量 <50% |
-| `PENALTY_TIMEOUT` | 32 | 2 小时内一颗没投 |
+| `BONUS` | 3000（用户 11-09；原 48） | 基础奖金（券）= A 档；S 4500 / A 3000 / B 1500，乘 yieldFactor |
+| `PENALTY_FAIL` | 1500（原 24） | 框内当量 <50% |
+| `PENALTY_TIMEOUT` | 2000（原 32） | 2 小时内一颗没投 |
 | `REP_S/A/B/FAIL/TIMEOUT` | +4/+3/+2/−3/−2 | 声望 |
-| `OBEY_DAILY_CAP` | true | 奖金受公司日封顶（经济边界：防增发） |
-| `COUNT_COMPANY_MEMBERS` | true | 同公司（=同队）成员投的弹都算 |
+| `OBEY_DAILY_CAP` | false（CALL-1 改；原 true） | 日封顶最高 180，放不下一单；轰炸奖金不受封顶、不占封顶，防增发改用 `DAILY_STRIKES` |
+| ~~`DAILY_STRIKES`~~ | 已删（用户 11-09“不用防刷”） | 不限每日单数；只靠同时 1 单 + 2 小时 + 真投当量自然限速 |
+| `COUNT_COMPANY_MEMBERS` | false（CALL-1 改） | 只算接单人本人 |
 | `BOMBS_ONLY` | true | 只算炸弹类（导弹/炮弹不算） |
 | `STRIKE_OFFERS` / `MAX_ACTIVE` | 2 / 1 | 每日轰炸单数 / 同时进行数 |
 | `PHOTO_PX` | 160 | 照片边长（像素=格） |
@@ -142,6 +143,18 @@
 - 游戏：全部运行待验（第 4 段清单）。
 
 **默认值**：第 3.6 段表格全部按默认实现，待用户拍板。
+
+### STRIKE-2 补充（用户 11-09：“不用防刷 然后轰炸的时候城区防空需要开启 但是他们命中率会降低 更多是作为氛围组”）
+- 删掉每日轰炸单数上限（`DAILY_STRIKES`、`dstrk` 键都去掉；旧档里如有该键会被忽略）。
+- 城防氛围火力，新类 `campaign/CampaignStrikeFlak`：
+  - `StrikeOps.tick` 每秒把“有进行中轰炸合同的城位”交给它。
+  - `CampaignCityFlak.refresh` 用 `CampaignStrikeFlak.mode(...)` 定每座城的开火方式：被轰炸的城只要没被攻占、有建成的炮、附近有玩家，就进入 MOOD 开火。
+  - MOOD 不管是不是首都/主城、`city_siege` 开没开、有没有被炸“惹了”都开。被围攻的城保持原精度。
+  - MOOD 下每发会合点随机偏开 18–45 格（`SPREAD_MIN/MAX`），约 4% 按原解算打（`ACCURATE_CHANCE`），定时引信/近炸不变：炸点在飞机周围一片，偶尔近炸。
+  - 炸弹炸到炮位照样会让它停火（`city_siege` 关着时也算）。
+  - 日志行尾带 `[bombing contract: atmosphere fire, scattered aim]`。
+- 限制：城防只在战役运行（`CampaignRuntime`）开着时 tick。战役整体关闭时，轰炸城也没有防空。
+- 测试：`flak_mood_*`（偏移 18–45、不往下压、约 4% 准、引信不变、开火规则 7 种情形、城位集合在接单后开、结算后关）。`CampaignCityFlak` 本身依赖 CBC/VS，离线不能编译；开火规则抽成纯函数测。
 
 ## 7 风险与未知
 - 未编译：Forge 侧 API 按 1.20.1 习惯与仓内现有用法写（`GuiGraphics.blit` 11 参、`TextureManager.release`、`CompoundTag.putLongArray`、`FriendlyByteBuf.readByteArray(int)`）。整合编译时如有签名差异，属机械修正。
