@@ -262,6 +262,7 @@ public final class StrikeChecks {
         check(!StrikeRules.admit(true, false) == StrikeConfig.BOMBS_ONLY, "ledger_non_bomb_rejected");
         UUID other = UUID.randomUUID();
         check(other.equals(StrikeRules.attribute(other, boss, 10)), "ledger_known_owner_kept");
+        check(StrikeConfig.FALLBACK_REACH == 512 && boss.equals(StrikeRules.attribute(null, boss, 500)), "ledger_fallback_reach_512 (user 11-09)");
         check(boss.equals(StrikeRules.attribute(null, boss, StrikeConfig.FALLBACK_REACH)), "ledger_unknown_owner_acceptor_near");
         check(StrikeRules.attribute(null, boss, StrikeConfig.FALLBACK_REACH + 1) == null
                 && StrikeRules.attribute(null, boss, Double.POSITIVE_INFINITY) == null && StrikeRules.attribute(null, null, 0) == null,
