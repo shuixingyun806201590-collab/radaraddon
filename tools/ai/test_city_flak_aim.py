@@ -27,6 +27,7 @@ REAL = {
     'com/yourname/radaraddon/campaign/CampaignCityFlak.java': J / 'campaign/CampaignCityFlak.java',
     'com/yourname/radaraddon/campaign/CampaignCityFlakShot.java': J / 'campaign/CampaignCityFlakShot.java',
     'com/yourname/radaraddon/campaign/CityGun.java': J / 'campaign/CityGun.java',
+    'com/yourname/radaraddon/campaign/CampaignStrikeFlak.java': J / 'campaign/CampaignStrikeFlak.java',   # STRIKE-2 (pure Java)
 }
 
 STUBS = {
