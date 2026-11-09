@@ -216,3 +216,12 @@
 - 产物build/release-candidates/0.1.6.3-b50e6d669/early-warning-0.1.6.3.jar，86,716,472 bytes，SHA256 9CAE9F03FBAD561687DB174A50A43612A53F7C8B5E9F070AF0B9D99B566B4DC2；manifest/SHA256SUMS/deployment.json同目录。既有回归缺口未全量复审，专服未同步，实际游戏运行待验。
 - 旧9BD80E1BB1AAB76AD1A3C52D6EC4CD7C9CE3AAAED7716F00E2D90FCD053A9726核验备份海猴radaraddon-backups/20261109-201159/early-warning-0.1.6.3.jar及atomic-old.jar；暂存与旧包无并发变化检查后2026-11-09T20:12:00.7720152+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
 - 主377等见manifest；联机各端同包重启。回退全退后恢复上述9BD80E1B备份。
+
+
+## 11-09 0.1.6.3第四轮重编（20:34）
+
+- 按用户要求fetch，整合线仍096e7b9b1，无新已集成提交；不擅自合未集成fix/strike-fine-wallet。clean树源码d1dc51ec6e505000ecc2d94557a0ec334729201b，版本0.1.6.3。git diff确认src/main/build.gradle相对上轮b50e6d669完全相同，无另改源码，不动其他会话。
+- reobfJar --offline含sealCores完整通过1m45s、32蓝图、109警告，无编译错误；D:/5-package-20261109-v0163-r4-build.log。version0.1.6.3/commitd1dc51ec6e50/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。未重复未变行为测试，沿用上轮两组通过结果及全部历史未完成缺口；实际游戏运行待验、专服未同步。
+- 产物build/release-candidates/0.1.6.3-d1dc51ec6/early-warning-0.1.6.3.jar，86,716,471 bytes，SHA256 2A9E3274D55975E67BD7ED7F535BDDAD4F61E19A1976E49A71B79267D5179C36；manifest/SHA256SUMS/deployment.json同目录。
+- 旧9CAE9F03FBAD561687DB174A50A43612A53F7C8B5E9F070AF0B9D99B566B4DC2核验备份海猴radaraddon-backups/20261109-203407/early-warning-0.1.6.3.jar及atomic-old.jar；暂存/旧包无并发变化检查后2026-11-09T20:34:08.3012437+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主377等不变；联机各端同包重启。回退全退后恢复上述9CAE9F03备份。
