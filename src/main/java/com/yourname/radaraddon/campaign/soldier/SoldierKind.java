@@ -14,7 +14,13 @@ public final class SoldierKind {
     public static final String[] ART = {"rifle", "lmg", "sniper", "verba"};
     public static final String[] WORDS = {"步枪兵", "机枪手", "精确射手", "肩扛防空兵"};
 
-    /** Damage per round that hits (half-hearts x2: 20 = a bare player). VERBA: the missile's own warhead decides. */
+    /**
+     * SOLDIER-2 (user 11-09 "伤害无视护甲，大约 4~5 发打死玩家，机枪 6 发，狙击枪 3 发"): damage per round to a player, dealt as
+     * radaraddon:soldier_shot (bypasses armour and enchantments; SoldierDamage) by both the hitscan and the Musket Mod bullet:
+     * a full 20-health player falls to 5 rifle, 6 MG or 3 marksman rounds. VERBA: the missile decides.
+     */
+    public static final float[] PLAYER_DAMAGE = {4.5f, 3.4f, 8.0f, 0f};
+    /** Damage per round to anything but a player (other mobs, Musket Mod bullets at non-players): unchanged by SOLDIER-2. */
     public static final float[] DAMAGE = {3.0f, 2.5f, 9.0f, 0f};
     /** Ticks between rounds inside a burst (rifle 600/min, MG 650/min, marksman one aimed shot per 1.6 s). */
     public static final int[] INTERVAL = {2, 2, 32, 0};

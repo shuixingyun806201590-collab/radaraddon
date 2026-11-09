@@ -10,4 +10,9 @@ public interface SoldierGround {
 
     /** A soldier can stand with feet in this cell: firm floor below, feet and head cells free, no water or lava. */
     boolean standable(int x, int y, int z);
+
+    /** SOLDIER-2: sky above this cell (an open street, square or yard). Unknown (unloaded): false. */
+    default boolean open(int x, int y, int z) {
+        return false;
+    }
 }

@@ -38,8 +38,19 @@ public final class SoldierWorld implements SoldierGround {
         for (int dy = 0; dy <= 1; dy++) {
             at.set(x, y + dy, z);
             BlockState s = level.getBlockState(at);
-            if (!s.getFluidState().isEmpty() || !s.getCollisionShape(level, at).isEmpty()) return false;
+            if (!s.getFluidState().isEmpty()) return false;
+            // SOLDIER-2: a wooden door is a way through (the soldier opens it, SoldierBrainGoal.openDoor)
+            if (s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && net.minecraft.world.level.block.DoorBlock.isWoodenDoor(s)) continue;
+            if (!s.getCollisionShape(level, at).isEmpty()) return false;
         }
         return true;
+    }
+
+    /** SOLDIER-2: sky above the cell - the loaded column's motion-blocking top is at or below it (no roof). */
+    @Override
+    public boolean open(int x, int y, int z) {
+        var c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        if (c == null) return false;
+        return c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) + 1 <= y;
     }
 }

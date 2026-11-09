@@ -56,6 +56,20 @@ public final class SoldierRoster {
      * is the only place: the squad starts where it defends, or waits. A counterattack on a sector the players hold tries enemy-held sectors touching the target, other enemy-held sectors,
      * other sectors touching the target, then the target itself (holder[i]: SiegeCapture holder, or anything else when unknown).
      */
+    /**
+     * SOLDIER-2: as {@link #spawnOrder(int, boolean[][], int[])}, and when the target is enemy-held but its seed's chunk is not
+     * loaded, the loaded enemy-held sectors nearest the target's seed instead (the siege session's 11-06 ask); none loaded: empty
+     * (the squad waits). loaded[i]: sector i's seed chunk is loaded; sx/sz: seed coordinates.
+     */
+    public static java.util.List<Integer> spawnOrder(int target, boolean[][] touch, int[] holder, boolean[] loaded, double[] sx, double[] sz) {
+        int n = holder.length;
+        if (target < 0 || target >= n || holder[target] != FOE || loaded[target]) return spawnOrder(target, touch, holder);
+        java.util.List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) if (i != target && holder[i] == FOE && loaded[i]) out.add(i);
+        out.sort(java.util.Comparator.comparingDouble(i -> Math.hypot(sx[i] - sx[target], sz[i] - sz[target])));
+        return out;
+    }
+
     public static java.util.List<Integer> spawnOrder(int target, boolean[][] touch, int[] holder) {
         int n = holder.length;
         java.util.List<Integer> out = new ArrayList<>();
