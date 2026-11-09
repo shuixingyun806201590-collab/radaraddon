@@ -58,6 +58,11 @@ public final class StrikeConfig {
      * （个人档只有本人，所以 true 只对迁移前遗留的旧数据有区别）。
      */
     public static final boolean COUNT_COMPANY_MEMBERS = false;
+    /**
+     * 认不出投弹人（挂架/弹舱弹没有 owner、发射船也对不上人）时，爆点水平距离此值内的接单人算投弹人
+     * （用户 11-09“投掷了炸弹 进度怎么没有涨”）。
+     */
+    public static final double FALLBACK_REACH = 256.0;
     /** 只算炸弹类（导弹/炮弹不算）。 */
     public static final boolean BOMBS_ONLY = true;
     /** 每日轰炸单数 / 同时进行数。 */

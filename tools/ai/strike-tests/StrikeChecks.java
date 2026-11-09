@@ -257,10 +257,15 @@ public final class StrikeChecks {
         StrikeResult ab = empty.settle(50, true);
         check(ab.grade == StrikeGrade.TIMEOUT && empty.debt == StrikeConfig.PENALTY_TIMEOUT, "ledger_abandon_counts_as_timeout_with_debt");
         // world-side filters and attribution
-        check(StrikeRules.admit(true, true, boss), "ledger_overworld_bomb_owner_admitted");
-        check(!StrikeRules.admit(false, true, boss), "ledger_other_dimension_rejected");
-        check(!StrikeRules.admit(true, false, boss) == StrikeConfig.BOMBS_ONLY, "ledger_non_bomb_rejected");
-        check(!StrikeRules.admit(true, true, null), "ledger_no_owner_rejected");
+        check(StrikeRules.admit(true, true), "ledger_overworld_bomb_admitted");
+        check(!StrikeRules.admit(false, true), "ledger_other_dimension_rejected");
+        check(!StrikeRules.admit(true, false) == StrikeConfig.BOMBS_ONLY, "ledger_non_bomb_rejected");
+        UUID other = UUID.randomUUID();
+        check(other.equals(StrikeRules.attribute(other, boss, 10)), "ledger_known_owner_kept");
+        check(boss.equals(StrikeRules.attribute(null, boss, StrikeConfig.FALLBACK_REACH)), "ledger_unknown_owner_acceptor_near");
+        check(StrikeRules.attribute(null, boss, StrikeConfig.FALLBACK_REACH + 1) == null
+                && StrikeRules.attribute(null, boss, Double.POSITIVE_INFINITY) == null && StrikeRules.attribute(null, null, 0) == null,
+                "ledger_unknown_owner_acceptor_far_or_offline");
         check(!StrikeRules.creditable(d, UUID.randomUUID(), false), "ledger_non_member_rejected");
         check(StrikeRules.creditable(d, UUID.randomUUID(), true) == StrikeConfig.COUNT_COMPANY_MEMBERS, "ledger_member_counts_per_config");
         check(StrikeRules.creditable(d, boss, true), "ledger_acceptor_counts");
