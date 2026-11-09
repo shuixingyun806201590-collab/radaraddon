@@ -206,3 +206,13 @@
 - 产物build/release-candidates/0.1.6.3-7a7719358/early-warning-0.1.6.3.jar，86,710,967 bytes，SHA256 9BD80E1BB1AAB76AD1A3C52D6EC4CD7C9CE3AAAED7716F00E2D90FCD053A9726；manifest/SHA256SUMS/deployment.json同目录。历史未完成回归缺口未全量复审；真实游戏/UI/旧公司向个人合同迁移、防空氛围与性能运行待验，专服未同步。
 - 旧BB143A0BE5B7CEC9C797568018BFC0D39C338541731A1CF4ABDA83B46376C72A核验备份海猴radaraddon-backups/20261109-194506/early-warning-0.1.6.3.jar及atomic-old.jar；暂存/旧包无并发变化检查后2026-11-09T19:45:07.0153816+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
 - 主377等见manifest；联机各端同包重启。回退完全退出后恢复上述BB143A0B备份。
+
+
+## 11-09 0.1.6.3第三轮拉新（20:12）
+
+- 用户要求最新代码、保持0.1.6.3直接覆盖。clean树合入origin/integrate-20261014@096e7b9b1，合并源码b50e6d669b410f362bb15fd491b7a0fbd55bab11，无冲突/另改生产源码，保留部署文档及其他会话工作。增量含合同照片卡住/重拍/诊断、仅实建城目标及建造日志照片层、未知投弹人512格归属回退与动作栏计数提示；归属回退是估计规则，不宣称精确识别真实投弹者。
+- 两专项全PASS：test_call_radio_solo、test_strike1_bomb_contract（--no-preview）。D:/5-package-20261109-v0163-r3-tests.json及对应日志；生产服务端逻辑/API替身通过，真实照片渲染、炸弹计数与旧合同作废处理待游戏验证。
+- reobfJar --offline含sealCores完整通过1m39s、32蓝图、109警告，无编译错误；D:/5-package-20261109-v0163-r3-build.log。version0.1.6.3/commitb50e6d669b41/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致及StrikePhotoInput入包通过。
+- 产物build/release-candidates/0.1.6.3-b50e6d669/early-warning-0.1.6.3.jar，86,716,472 bytes，SHA256 9CAE9F03FBAD561687DB174A50A43612A53F7C8B5E9F070AF0B9D99B566B4DC2；manifest/SHA256SUMS/deployment.json同目录。既有回归缺口未全量复审，专服未同步，实际游戏运行待验。
+- 旧9BD80E1BB1AAB76AD1A3C52D6EC4CD7C9CE3AAAED7716F00E2D90FCD053A9726核验备份海猴radaraddon-backups/20261109-201159/early-warning-0.1.6.3.jar及atomic-old.jar；暂存与旧包无并发变化检查后2026-11-09T20:12:00.7720152+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主377等见manifest；联机各端同包重启。回退全退后恢复上述9BD80E1B备份。
