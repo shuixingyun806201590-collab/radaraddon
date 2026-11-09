@@ -245,7 +245,11 @@ public final class StrikeOps {
         }
         p.ensureDay(System.currentTimeMillis());
         int room = Math.max(0, CompanyOps.dailyCap(p.tradeRep) - p.dayNetProfit);
-        int balance = ChequeCurrency.balanceInInventory(player.getInventory());
+        // user 11-09 "我身上有钱为什么不能结清": fines are paid like ship purchases - the shipyard balance (货款余额) first, then
+        // the cheques in the backpack (ChequeCurrency.payable/pay); the old code looked at backpack cheques only
+        com.yourname.radaraddon.shipyard.ShipYardSavedData yard = com.yourname.radaraddon.shipyard.ShipYardSavedData.get(player.server);
+        com.yourname.radaraddon.shipyard.PlayerYardProfile account = yard.profile(player.getUUID());
+        int balance = (int) Math.min(Integer.MAX_VALUE, ChequeCurrency.payable(account, player));
         StrikeClaim cl = d.claim(balance, room);
         String msg;
         if (d.result.payout > 0) {
@@ -256,13 +260,14 @@ public final class StrikeOps {
             msg = "§a轰炸「" + d.result.grade.zh() + "」+" + cl.give + " 券"
                     + (cl.give < d.result.payout ? "（已触日封顶）" : "") + " 声望 " + p.tradeRep;
         } else {
-            if (cl.take > 0 && !ChequeCurrency.tryTake(player, cl.take)) {
-                return "§c扣券失败，请整理背包后再试";
+            if (cl.take > 0) {
+                if (!ChequeCurrency.pay(account, player, cl.take)) return "§c扣券失败，请整理背包后再试";
+                yard.setDirty();
             }
             d.debt = cl.debtLeft;
             msg = cl.finished
-                    ? "§c轰炸「" + d.result.grade.zh() + "」罚款已结清（扣 " + cl.take + " 券） 声望 " + p.tradeRep
-                    : "§c已扣 " + cl.take + " 券，仍欠 " + cl.debtLeft + " 券；结清前不能接新合同";
+                    ? "§a轰炸「" + d.result.grade.zh() + "」罚款已结清（扣 " + cl.take + " 券，先扣货款余额再扣背包支票）"
+                    : "§c已扣 " + cl.take + " 券，仍欠 " + cl.debtLeft + " 券（货款余额和背包支票都用完了）；结清前不能接新合同";
         }
         if (cl.finished) c.claimed = true;
         CompanySavedData.get(player.serverLevel()).setDirty();
@@ -272,7 +277,8 @@ public final class StrikeOps {
     public static String abandon(ServerPlayer player, CompanyProfile p, CompanyContract c) {
         StrikeContractData d = c.strike;
         if (d == null || c.claimed) return "§e已结束";
-        if (d.settled) return d.debt > 0 ? "§c罚款未结清，不能放弃" : "§e已结算，请领取";
+        // user 11-09: 「放弃」 on a fined contract used to answer only "罚款未结清，不能放弃": it now pays the fine (same as 「结算」)
+        if (d.settled) return claim(player, p, c);
         settle(player.server, p, c, player.server.overworld().getGameTime(), true);
         CompanySavedData.get(player.serverLevel()).setDirty();
         return "§e已放弃轰炸合同，按到期结算：" + d.result.grade.zh()

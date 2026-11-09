@@ -85,7 +85,14 @@ public final class ChequeCurrency { public static final Map<UUID,Integer> BAL=ne
  public static final Map<UUID,net.minecraft.world.entity.player.Inventory> OWN=new HashMap<>();
  public static void track(ServerPlayer p){OWN.put(p.getUUID(),p.getInventory());}
  public static void giveChequePoints(ServerPlayer p,int n){BAL.merge(p.getUUID(),n,Integer::sum);LOG.add("give "+p.name+" "+n);}
- public static boolean tryTake(ServerPlayer p,int n){int b=BAL.getOrDefault(p.getUUID(),0);if(b<n)return false;BAL.put(p.getUUID(),b-n);LOG.add("take "+p.name+" "+n);return true;} }'''
+ public static boolean tryTake(ServerPlayer p,int n){int b=BAL.getOrDefault(p.getUUID(),0);if(b<n)return false;BAL.put(p.getUUID(),b-n);LOG.add("take "+p.name+" "+n);return true;}
+ public static long payable(PlayerYardProfile a,ServerPlayer p){return Math.max(0,a.pendingBalance)+BAL.getOrDefault(p.getUUID(),0);}
+ public static boolean pay(PlayerYardProfile a,ServerPlayer p,int n){if(n<=0)return true;if(payable(a,p)<n)return false;long fb=Math.min(Math.max(0,a.pendingBalance),n);int rest=(int)(n-fb);if(rest>0&&!tryTake(p,rest))return false;a.pendingBalance-=fb;if(fb>0)LOG.add("balance "+p.name+" "+fb);return true;} }'''
+S['com/yourname/radaraddon/shipyard/PlayerYardProfile.java'] = 'package com.yourname.radaraddon.shipyard; public class PlayerYardProfile { public long pendingBalance; }'
+S['com/yourname/radaraddon/shipyard/ShipYardSavedData.java'] = '''package com.yourname.radaraddon.shipyard; import java.util.*;
+public class ShipYardSavedData { static final ShipYardSavedData ONE=new ShipYardSavedData(); public final Map<UUID,PlayerYardProfile> profiles=new HashMap<>(); public int dirty;
+ public static ShipYardSavedData get(net.minecraft.server.MinecraftServer s){return ONE;} public PlayerYardProfile profile(UUID id){return profiles.computeIfAbsent(id,k->new PlayerYardProfile());}
+ public void setDirty(){dirty++;} }'''
 S['com/yourname/radaraddon/economy/MarketConfig.java'] = '''package com.yourname.radaraddon.economy; public final class MarketConfig {
  public static int dailyProfitCap(int rep){if(rep>=80)return 180;if(rep>=40)return 100;if(rep>=15)return 50;return 24;} }'''
 S['com/yourname/radaraddon/economy/CommodityIds.java'] = '''package com.yourname.radaraddon.economy; public final class CommodityIds {
