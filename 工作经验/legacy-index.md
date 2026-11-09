@@ -35,3 +35,4 @@
 - `旋翼别人看不转 扬尘不一致`→[旋翼同步](lessons/rotor-sync.md)（11-05 自索引移入，AGGR-1 腾预算）
 - `远距停飞 前探票 船坞缺块`→[远距](lessons/munition-farflight.md)（11-06 自索引移入，OBS-07 腾预算）
 - [AI 舵面补装重复刷出](lessons/ai-flap-contraption-leak.md)：按位置判断存在失效，每 10 秒补一整套；改为按数量判断，并加去重和上限。
+- `攻城坦克 建好就删 ground_ai 0`→[攻城坦克建删循环](lessons/siege-tank-rebuild-loop.md)（11-09 整合挂入；索引已满）
