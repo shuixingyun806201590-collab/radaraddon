@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.company;
 
+import com.yourname.radaraddon.company.strike.StrikeTarget;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -26,6 +27,8 @@ public final class CompanyOffer {
     public final String toName;
     public final String islandName;
     public final boolean risk;
+    /** STRIKE-1：轰炸目标（NBT 键 strike，旧档无此键为 null）。 */
+    public StrikeTarget strike;
 
     public CompanyOffer(UUID id, CompanyContract.Kind kind, long fromIsland, long toIsland, long islandKey, long factionId,
                         String itemId, int count, int bonusCheque, int required, int holdSec,
@@ -68,6 +71,7 @@ public final class CompanyOffer {
         t.putString("tn", toName);
         t.putString("in", islandName);
         t.putBoolean("risk", risk);
+        if (strike != null) t.put("strike", strike.save());
         return t;
     }
 
@@ -79,10 +83,13 @@ public final class CompanyOffer {
         } catch (Exception e) {
             return null;
         }
-        return new CompanyOffer(
+        CompanyOffer o = new CompanyOffer(
                 t.getUUID("id"), kind, t.getLong("from"), t.getLong("to"), t.getLong("island"), t.getLong("fac"),
                 t.getString("item"), t.getInt("count"), t.getInt("bonus"), t.getInt("req"), t.getInt("hold"),
                 t.getString("fn"), t.getString("tn"), t.getString("in"), t.getBoolean("risk"));
+        if (t.contains("strike")) o.strike = StrikeTarget.load(t.getCompound("strike"));
+        if (o.kind == CompanyContract.Kind.BOMB && o.strike == null) return null;   // 坏轰炸单丢弃，换日重刷
+        return o;
     }
 
     public void write(FriendlyByteBuf buf) {
@@ -101,14 +108,18 @@ public final class CompanyOffer {
         buf.writeUtf(toName, 80);
         buf.writeUtf(islandName, 80);
         buf.writeBoolean(risk);
+        buf.writeBoolean(strike != null);
+        if (strike != null) strike.write(buf);
     }
 
     public static CompanyOffer read(FriendlyByteBuf buf) {
-        return new CompanyOffer(
+        CompanyOffer o = new CompanyOffer(
                 buf.readUUID(), buf.readEnum(CompanyContract.Kind.class),
                 buf.readLong(), buf.readLong(), buf.readLong(), buf.readLong(),
                 buf.readUtf(128), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                 buf.readUtf(80), buf.readUtf(80), buf.readUtf(80), buf.readBoolean());
+        if (buf.readBoolean()) o.strike = StrikeTarget.read(buf);
+        return o;
     }
 
     public static ListTag saveList(List<CompanyOffer> list) {

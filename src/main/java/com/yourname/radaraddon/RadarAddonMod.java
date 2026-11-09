@@ -1716,6 +1716,10 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> ADVENTURE_DAILY = ITEMS.register(
       "adventure_daily", NewsPaperItem::new
    );
+   /** STRIKE-1：公司轰炸合同的侦察照片（新增 ID；NBT StrikePhoto 带照片字节）。 */
+   public static final RegistryObject<Item> RECON_PHOTO = ITEMS.register(
+      "recon_photo", com.yourname.radaraddon.item.ReconPhotoItem::new
+   );
    public static final RegistryObject<Block> INDUSTRY_GATE = BLOCKS.register("industry_gate", IndustryGateBlock::new);
    public static final RegistryObject<Item> INDUSTRY_GATE_ITEM = ITEMS.register(
       "industry_gate", () -> new BlockItem((Block)INDUSTRY_GATE.get(), new net.minecraft.world.item.Item.Properties())

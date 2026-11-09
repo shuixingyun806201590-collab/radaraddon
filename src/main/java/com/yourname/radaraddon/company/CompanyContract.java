@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.company;
 
+import com.yourname.radaraddon.company.strike.StrikeContractData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -8,10 +9,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** 公司合同：货运 / 清剿 / 驻守。 */
+/** 公司合同：货运 / 清剿 / 驻守 / 轰炸（STRIKE-1）。 */
 public final class CompanyContract {
 
-    public enum Kind { CARGO, SWEEP, HOLD }
+    /** 只在尾部追加：NBT 存名字，网络按序号。 */
+    public enum Kind { CARGO, SWEEP, HOLD, BOMB }
 
     public final UUID id;
     public final Kind kind;
@@ -35,6 +37,8 @@ public final class CompanyContract {
     public boolean failed;
     public int progress;
     public int presenceTicks;
+    /** STRIKE-1：轰炸合同状态（NBT 键 strike，旧档无此键为 null）。 */
+    public StrikeContractData strike;
 
     public CompanyContract(UUID id, Kind kind, long fromIsland, long toIsland, long islandKey, long factionId,
                            String itemId, int count, int bonusCheque, int required,
@@ -91,6 +95,7 @@ public final class CompanyContract {
         t.putBoolean("fail", failed);
         t.putInt("prog", progress);
         t.putInt("pres", presenceTicks);
+        if (strike != null) t.put("strike", strike.save());
         return t;
     }
 
@@ -102,16 +107,23 @@ public final class CompanyContract {
         } catch (Exception e) {
             return null;
         }
-        return new CompanyContract(
+        CompanyContract c = new CompanyContract(
                 t.getUUID("id"), kind, t.getLong("from"), t.getLong("to"), t.getLong("island"), t.getLong("fac"),
                 t.getString("item"), t.getInt("count"), t.getInt("bonus"), t.getInt("req"),
                 t.getLong("at"), t.getLong("exp"),
                 t.getString("fn"), t.getString("tn"), t.getString("in"), t.getBoolean("risk"),
                 t.getBoolean("done"), t.getBoolean("claimed"), t.getBoolean("fail"),
                 t.getInt("prog"), t.getInt("pres"));
+        if (t.contains("strike")) c.strike = StrikeContractData.load(t.getCompound("strike"));
+        return c;
     }
 
     public void write(FriendlyByteBuf buf) {
+        write(buf, true);
+    }
+
+    /** @param withPhoto 轰炸合同是否带照片字节（轻量同步不带）。 */
+    public void write(FriendlyByteBuf buf, boolean withPhoto) {
         buf.writeUUID(id);
         buf.writeEnum(kind);
         buf.writeLong(fromIsland);
@@ -133,16 +145,20 @@ public final class CompanyContract {
         buf.writeBoolean(failed);
         buf.writeVarInt(progress);
         buf.writeVarInt(presenceTicks);
+        buf.writeBoolean(strike != null);
+        if (strike != null) strike.write(buf, withPhoto);
     }
 
     public static CompanyContract read(FriendlyByteBuf buf) {
-        return new CompanyContract(
+        CompanyContract c = new CompanyContract(
                 buf.readUUID(), buf.readEnum(Kind.class), buf.readLong(), buf.readLong(), buf.readLong(), buf.readLong(),
                 buf.readUtf(128), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                 buf.readLong(), buf.readLong(),
                 buf.readUtf(80), buf.readUtf(80), buf.readUtf(80), buf.readBoolean(),
                 buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
                 buf.readVarInt(), buf.readVarInt());
+        if (buf.readBoolean()) c.strike = StrikeContractData.read(buf);
+        return c;
     }
 
     public static ListTag saveList(List<CompanyContract> list) {

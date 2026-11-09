@@ -1,0 +1,71 @@
+package com.yourname.radaraddon.company.strike;
+
+/**
+ * STRIKE-1 轰炸合同的全部可调数值（默认值待用户拍板，见 docs/ai/tasks/2026-11-09-strike1-bomb-contract.md §3.6）。
+ * 纯常量类：不引 Minecraft 类型，离线测试直接读。
+ */
+public final class StrikeConfig {
+
+    private StrikeConfig() {}
+
+    /** 合同时长：2 小时，按主世界游戏时间（停服不计时）。 */
+    public static final long DURATION_TICKS = 2L * 60L * 60L * 20L;
+    /** 需求当量：8 颗 32 威力。 */
+    public static final double REQUIRED_YIELD = 256.0;
+    /** 当量容差：投到 REQUIRED − TOL 就触发结算。 */
+    public static final double YIELD_TOLERANCE = 32.0;
+    /** 达量后再等多久收齐同一串炸弹（tick）。 */
+    public static final long SETTLE_GRACE_TICKS = 200L;
+    /** 距框心多远的爆炸算“这次轰炸”（格，水平距离）。 */
+    public static final double RECORD_RADIUS = 192.0;
+    /** 框外此距离内算半命中（格）。 */
+    public static final double NEAR_BAND = 6.0;
+    /** 框半边长（格）：边长 40–64。 */
+    public static final int BOX_HALF_MIN = 20;
+    public static final int BOX_HALF_MAX = 32;
+    /** 框必须完全落在城心此比例半径的圆盘内。 */
+    public static final double BOX_IN_CITY = 0.85;
+
+    /** 基础奖金（券）与档位倍率。 */
+    public static final int BONUS = 48;
+    public static final double MULT_S = 1.5;
+    public static final double MULT_A = 1.0;
+    public static final double MULT_B = 0.5;
+    /** 精度档位门槛。 */
+    public static final double GRADE_S = 0.85;
+    public static final double GRADE_A = 0.70;
+    /** 框内当量占比低于此值即判偏离（扣钱）。 */
+    public static final double FAIL_HIT_RATIO = 0.5;
+    /** 精度 = W_HIT·命中比 + (1−W_HIT)·CEP 分。 */
+    public static final double W_HIT = 0.7;
+    /** 罚款（券）。 */
+    public static final int PENALTY_FAIL = 24;
+    public static final int PENALTY_TIMEOUT = 32;
+    /** 声望增减。 */
+    public static final int REP_S = 4;
+    public static final int REP_A = 3;
+    public static final int REP_B = 2;
+    public static final int REP_FAIL = -3;
+    public static final int REP_TIMEOUT = -2;
+
+    /** 奖金受公司日封顶（经济边界：防增发）。 */
+    public static final boolean OBEY_DAILY_CAP = true;
+    /** 同公司（=同队）成员投的弹都算；false 只算接单人。 */
+    public static final boolean COUNT_COMPANY_MEMBERS = true;
+    /** 只算炸弹类（导弹/炮弹不算）。 */
+    public static final boolean BOMBS_ONLY = true;
+    /** 每日轰炸单数 / 同时进行数。 */
+    public static final int STRIKE_OFFERS = 2;
+    public static final int MAX_ACTIVE = 1;
+    /** 命中表最多存几条（之后只累计总量）。 */
+    public static final int MAX_HITS = 256;
+
+    /** 照片边长（像素 = 格）。 */
+    public static final int PHOTO_PX = 160;
+    /** 编码后照片字节上限。 */
+    public static final int PHOTO_MAX_BYTES = 16 * 1024;
+    /** 每 tick 最多采几个已加载区块。 */
+    public static final int PHOTO_CHUNKS_PER_TICK = 8;
+    /** 工作线程最多等城市重规划多久（毫秒），超时则不画房屋。 */
+    public static final long PHOTO_PLAN_WAIT_MS = 90_000L;
+}

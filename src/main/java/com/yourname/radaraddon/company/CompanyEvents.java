@@ -2,7 +2,11 @@ package com.yourname.radaraddon.company;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import net.minecraft.server.level.ServerLevel;
+import com.yourname.radaraddon.company.strike.StrikeHooks;
+import com.yourname.radaraddon.company.strike.StrikeOps;
+import com.yourname.radaraddon.company.strike.StrikePhotoService;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -15,18 +19,36 @@ public final class CompanyEvents {
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         if (event.getServer() == null) return;
+        // STRIKE-1：照片冲洗每 tick 推进（无任务时立即返回）；异常打日志，不吞
+        try {
+            StrikePhotoService.tick(event.getServer());
+        } catch (RuntimeException e) {
+            RadarAddonMod.LOGGER.error("[Strike] photo tick failed", e);
+        }
         if ((event.getServer().getTickCount() % 20) != 0) return;
         try {
             CompanyOps.tickHolds(event.getServer());
         } catch (Throwable ignored) {}
         try {
+            StrikeOps.tick(event.getServer());
+        } catch (RuntimeException e) {
+            RadarAddonMod.LOGGER.error("[Strike] contract tick failed", e);
+        }
+        try {
             com.yourname.radaraddon.company.tech.WorldTechOps.tick(event.getServer());
         } catch (Throwable ignored) {}
         ServerLevel overworld = event.getServer().overworld();
+        if (overworld == null) return;
         if (overworld != null) {
             try {
                 CompanySavedData.get(overworld);
             } catch (Throwable ignored) {}
         }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        StrikePhotoService.clear();
+        StrikeHooks.setActive(0);
     }
 }

@@ -104,7 +104,10 @@ public final class WeaponDestruction {
         boolean submitted=WeaponDestructionService.get(level).submit(level,new DestructionRequest(id,sourceId,owner,seed,center,direction,profile,incident,snapUsed),true,blocksAllowed);
         if(submitted){
             com.yourname.radaraddon.observer.ReplayCombatHooks.blast(level,id,source);
-            com.yourname.radaraddon.campaign.CampaignCollision.blast(level,id,center,profile.power(),com.yourname.radaraddon.campaign.CampaignCombat.owner(source));
+            UUID shooter=com.yourname.radaraddon.campaign.CampaignCombat.owner(source);
+            com.yourname.radaraddon.campaign.CampaignCollision.blast(level,id,center,profile.power(),shooter);
+            // STRIKE-1: company bombing contracts count world-space bomb blasts (no-op without an active one).
+            com.yourname.radaraddon.company.strike.StrikeHooks.blast(level,center,profile.power(),shooter,com.yourname.radaraddon.bread.BombFallAudio.isBombClass(source));
         }
         return submitted;
     }

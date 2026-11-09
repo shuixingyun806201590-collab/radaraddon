@@ -31,6 +31,10 @@ public final class CompanySnapshot {
     public final List<TaovFactionBridge.Contact> contacts = new ArrayList<>();
     public final List<CompanyOffer> offers = new ArrayList<>();
     public final List<CompanyContract> contracts = new ArrayList<>();
+    /** STRIKE-1：主世界游戏时间（轰炸倒计时）；是否带轰炸照片字节。 */
+    public long gameTime;
+    public boolean withPhotos = true;
+    public static final int MAX_PHOTOS = 4;
 
     public static CompanySnapshot build(ServerPlayer player) {
         return CompanyOps.snapshot(player);
@@ -60,7 +64,14 @@ public final class CompanySnapshot {
         buf.writeVarInt(offers.size());
         for (CompanyOffer o : offers) o.write(buf);
         buf.writeVarInt(contracts.size());
-        for (CompanyContract c : contracts) c.write(buf);
+        int photoBudget = MAX_PHOTOS;   // 每个快照最多带几张照片字节（单张 ≤16 KiB），其余靠客户端缓存/补发
+        for (CompanyContract c : contracts) {
+            boolean photo = withPhotos && c.strike != null && c.strike.photo != null && c.strike.photo.length > 0 && photoBudget > 0;
+            if (photo) photoBudget--;
+            c.write(buf, photo);
+        }
+        buf.writeLong(gameTime);
+        buf.writeBoolean(withPhotos);
     }
 
     public static CompanySnapshot read(FriendlyByteBuf buf) {
@@ -89,6 +100,8 @@ public final class CompanySnapshot {
         for (int i = 0; i < on; i++) s.offers.add(CompanyOffer.read(buf));
         int kn = buf.readVarInt();
         for (int i = 0; i < kn; i++) s.contracts.add(CompanyContract.read(buf));
+        s.gameTime = buf.readLong();
+        s.withPhotos = buf.readBoolean();
         return s;
     }
 

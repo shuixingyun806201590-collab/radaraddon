@@ -1,9 +1,16 @@
 package com.yourname.radaraddon.client.screen;
 
+import com.yourname.radaraddon.client.ReconPhotoDraw;
+import com.yourname.radaraddon.client.ReconPhotoTextures;
 import com.yourname.radaraddon.company.CompanyContract;
 import com.yourname.radaraddon.company.CompanyOffer;
 import com.yourname.radaraddon.company.CompanyOps;
 import com.yourname.radaraddon.company.CompanySnapshot;
+import com.yourname.radaraddon.company.strike.StrikeConfig;
+import com.yourname.radaraddon.company.strike.StrikeContractData;
+import com.yourname.radaraddon.company.strike.StrikeOps;
+import com.yourname.radaraddon.company.strike.StrikeResult;
+import com.yourname.radaraddon.company.strike.StrikeTarget;
 import com.yourname.radaraddon.company.tech.TechCatalog;
 import com.yourname.radaraddon.company.tech.TechSnapshot;
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
@@ -30,7 +37,7 @@ import java.util.UUID;
 /** 公司电台：明日方舟主界面比例——大立绘 + 右侧跳转。 */
 public class CompanyHallScreen extends Screen {
 
-    private enum Tab { HALL, TECH, FACTORY }
+    private enum Tab { HALL, TECH, FACTORY, CONTRACTS }
 
     private CompanySnapshot snap;
     private TechSnapshot tech = new TechSnapshot();
@@ -60,9 +67,11 @@ public class CompanyHallScreen extends Screen {
     private int portraitX, portraitY, portraitW, portraitH;
     private int briefingX, briefingY, briefingW, briefingH;
 
-    private RadarGuiTheme.LobbySlantButton railTalk, railTech, railFactory, railNews;
+    private RadarGuiTheme.LobbySlantButton railTalk, railTech, railFactory, railNews, railContracts;
     private Button btnRefresh, btnBack;
     private Button btnFund, btnFundRp, btnFundItems, btnDeliver, btnMake, btnTake, btnFactoryAll;
+    private Button btnAccept, btnClaim, btnAbandon, btnNewOffers, btnPhoto, btnPhotoBig;
+    private int contractTick;
 
     public CompanyHallScreen(CompanySnapshot snapshot, BlockPos hallPos) {
         super(Component.literal("公司电台"));
@@ -72,6 +81,9 @@ public class CompanyHallScreen extends Screen {
 
     public void applySnapshot(CompanySnapshot s) {
         this.snap = s == null ? new CompanySnapshot() : s;
+        for (CompanyContract c : snap.contracts) {
+            if (c.strike != null && c.strike.photo != null && c.strike.photo.length > 0) ReconPhotoTextures.remember(c.id, c.strike.photo);
+        }
         if (selectedContact >= snap.contacts.size()) selectedContact = 0;
         if (selectedOffer >= snap.offers.size()) selectedOffer = -1;
         if (selectedContract >= snap.contracts.size()) selectedContract = -1;
@@ -162,7 +174,11 @@ public class CompanyHallScreen extends Screen {
                 railX, railY + 162, 196, 46, Component.literal("报纸"), "DAILY",
                 false, () -> false, "04",
                 b -> RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.NEWS_OPEN, "", "", "auto"))));
-        int syncY = Math.min(height - RadarGuiTheme.letterboxH(height) - 30, railY + 220);
+        railContracts = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
+                railX, railY + 216, 196, 46, Component.literal("合同"), "CONTRACTS",
+                false, () -> tab == Tab.CONTRACTS, "05",
+                b -> setTab(Tab.CONTRACTS)));
+        int syncY = Math.min(height - RadarGuiTheme.letterboxH(height) - 30, railY + 274);
         btnRefresh = addRenderableWidget(new RadarGuiTheme.LobbySlantButton(
                 railX, syncY, 196, 26, Component.literal("同步"), "SYNC",
                 false, () -> false, "",
@@ -193,11 +209,18 @@ public class CompanyHallScreen extends Screen {
         removeIfPresent(btnMake);
         removeIfPresent(btnTake);
         removeIfPresent(btnFactoryAll);
+        removeIfPresent(btnAccept);
+        removeIfPresent(btnClaim);
+        removeIfPresent(btnAbandon);
+        removeIfPresent(btnNewOffers);
+        removeIfPresent(btnPhoto);
+        removeIfPresent(btnPhotoBig);
 
         boolean home = tab == Tab.HALL;
         if (railTalk != null) railTalk.visible = home;
         if (railTech != null) railTech.visible = home;
         if (railFactory != null) railFactory.visible = home;
+        if (railContracts != null) railContracts.visible = home;
         if (btnRefresh != null) btnRefresh.visible = home;
         if (btnBack != null) btnBack.visible = !home;
 
@@ -217,6 +240,27 @@ public class CompanyHallScreen extends Screen {
             btnDeliver = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 196, y, 44, 16,
                     Component.literal("交货"),
                     b -> RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.DELIVER, ""))));
+        } else if (tab == Tab.CONTRACTS) {
+            btnAccept = addRenderableWidget(new RadarGuiTheme.PrimaryButton(x, y, 56, 16, Component.literal("接单"), b -> {
+                CompanyOffer o = selectedOfferObj();
+                if (o != null) RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.ACCEPT_OFFER, o.id, 0, ""));
+            }));
+            btnClaim = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 60, y, 56, 16, Component.literal("结算"), b -> {
+                CompanyContract c = selectedContractObj();
+                if (c != null) RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.COMPLETE, c.id, 0, ""));
+            }));
+            btnAbandon = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 120, y, 48, 16, Component.literal("放弃"), b -> {
+                CompanyContract c = selectedContractObj();
+                if (c != null) RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.ABANDON, c.id, 0, ""));
+            }));
+            btnNewOffers = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 172, y, 64, 16, Component.literal("刷新合同"),
+                    b -> RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH, null, 1, ""))));
+            btnPhoto = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 240, y, 64, 16, Component.literal("补领照片"), b -> {
+                CompanyContract c = selectedContractObj();
+                if (c != null) RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.STRIKE_PHOTO, c.id, 0, ""));
+            }));
+            btnPhotoBig = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 308, y, 56, 16, Component.literal("看大图"),
+                    b -> openBigPhoto()));
         } else if (tab == Tab.FACTORY) {
             btnMake = addRenderableWidget(new RadarGuiTheme.PrimaryButton(x, y, 72, 16,
                     Component.literal("开工"),
@@ -267,6 +311,15 @@ public class CompanyHallScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if (tab == Tab.CONTRACTS) {
+            // 合同页每 2 秒轻量同步（不带照片字节）：倒计时、已投当量、精度
+            if (++contractTick >= 40) {
+                contractTick = 0;
+                RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH, null, 2, ""));
+            }
+        } else {
+            contractTick = 0;
+        }
         if (tab == Tab.TECH || tab == Tab.FACTORY || tab == Tab.HALL) {
             int interval = tab == Tab.HALL ? 40 : 20;
             if (++techTick >= interval) {
@@ -318,14 +371,15 @@ public class CompanyHallScreen extends Screen {
             int chipY = topBar + 4;
             chipRight -= RadarGuiTheme.drawResourceChip(g, font, "研发点 ", String.valueOf(tech.walletRp), chipRight, chipY);
             RadarGuiTheme.drawResourceChip(g, font, "绿宝石券 ", String.valueOf(tech.walletCheque), chipRight, chipY);
-            String en = tab == Tab.FACTORY ? "FACTORY  //  PRODUCTION" : "WORLD TECH  //  TREE";
-            String zh = tab == Tab.FACTORY ? "制造序列" : "全服科技";
+            String en = tab == Tab.FACTORY ? "FACTORY  //  PRODUCTION" : tab == Tab.CONTRACTS ? "CONTRACTS  //  ORDERS" : "WORLD TECH  //  TREE";
+            String zh = tab == Tab.FACTORY ? "制造序列" : tab == Tab.CONTRACTS ? "合同板" : "全服科技";
             RadarGuiTheme.drawEpicPanel(g, panelX, panelY, panelW, panelH, en, zh, font);
             int contentTop = panelY + 26;
             int contentBot = panelY + panelH - 28;
             switch (tab) {
                 case TECH -> renderTech(g, contentTop, contentBot, mx, my);
                 case FACTORY -> renderFactory(g, contentTop, contentBot, mx, my);
+                case CONTRACTS -> renderContractTab(g, contentTop, contentBot);
                 default -> {
                 }
             }
@@ -994,6 +1048,10 @@ public class CompanyHallScreen extends Screen {
 
     private String offerLine(CompanyOffer o) {
         String risk = o.risk ? " §c险" : "";
+        if (o.kind == CompanyContract.Kind.BOMB) {
+            return "§6轰炸§r " + clip(o.strike != null ? o.strike.label() : o.islandName, 14) + " 当量" + o.required
+                    + "  §a" + o.bonusCheque + "券§c 罚" + StrikeConfig.PENALTY_FAIL;
+        }
         if (o.kind == CompanyContract.Kind.CARGO) {
             return "§e货运§r " + CommodityIds.displayName(o.itemId) + "×" + o.count
                     + "  " + clip(o.fromName, 8) + "→" + clip(o.toName, 8)
@@ -1008,6 +1066,13 @@ public class CompanyHallScreen extends Screen {
 
     private String contractLine(CompanyContract c) {
         String st = c.failed ? "§c失败" : (c.completed ? "§a可领" : "§e进行中");
+        if (c.kind == CompanyContract.Kind.BOMB && c.strike != null) {
+            StrikeContractData d = c.strike;
+            String bst = !d.settled ? "§e" + StrikeOps.clock(d.remaining(snap.gameTime))
+                    : d.result.payout >= 0 ? "§a可领 " + d.result.payout : "§c欠 " + d.debt;
+            return "轰炸 " + clip(d.target.label(), 12) + "  " + Math.round(d.delivered) + "/" + (int) StrikeConfig.REQUIRED_YIELD
+                    + "  " + bst;
+        }
         if (c.kind == CompanyContract.Kind.CARGO) {
             return "货运 " + CommodityIds.displayName(c.itemId) + "  " + clip(c.fromName, 8) + "→" + clip(c.toName, 8)
                     + "  " + st + "  " + c.bonusCheque + "券";
@@ -1063,6 +1128,9 @@ public class CompanyHallScreen extends Screen {
         }
         int contentTop = panelY + 26;
         int contentBot = panelY + panelH - 28;
+        if (tab == Tab.CONTRACTS) {
+            return clickContractTab(mx, my, contentTop, contentBot);
+        }
         if (tab == Tab.TECH) {
             int gridBot = techGridBot(contentBot);
             if (my >= contentTop && my < gridBot && mx >= panelX + 6 && mx <= panelX + panelW - 6) {
@@ -1166,6 +1234,142 @@ public class CompanyHallScreen extends Screen {
             return true;
         }
         return super.mouseScrolled(mx, my, delta);
+    }
+
+    // ------------------------------------------------------------------ STRIKE-1 合同页
+
+    private int contractListW() {
+        return Math.max(180, Math.min(300, (int) (panelW * 0.42)));
+    }
+
+    private int offerRowY(int contentTop, int i) {
+        return contentTop + 16 + i * 20;
+    }
+
+    private int contractTop(int contentTop) {
+        return contentTop + 16 + Math.max(1, snap.offers.size()) * 20 + 14;
+    }
+
+    private void renderContractTab(GuiGraphics g, int contentTop, int contentBot) {
+        int lx = panelX + 8, lw = contractListW();
+        RadarGuiTheme.drawSectionLabel(g, font, "可接合同", lx, contentTop, lw);
+        if (!snap.hasCompany) {
+            RadarGuiTheme.drawEmptyPlaceholder(g, font, lx + 4, contentTop + 18, lw - 8, 40, "先在电台成立或加入公司");
+        } else if (snap.offers.isEmpty()) {
+            RadarGuiTheme.drawEmptyPlaceholder(g, font, lx + 4, contentTop + 18, lw - 8, 18, "今日无合同（没有已建成城市 / 附近无 AI 岛）");
+        }
+        for (int i = 0; i < snap.offers.size(); i++) {
+            CompanyOffer o = snap.offers.get(i);
+            int y = offerRowY(contentTop, i);
+            RadarGuiTheme.drawListRow(g, lx + 2, y, lw - 4, 19, i == selectedOffer, false,
+                    o.kind == CompanyContract.Kind.BOMB ? RadarGuiTheme.C_WARN : o.risk ? RadarGuiTheme.C_WARN : RadarGuiTheme.C_AMBER);
+            g.drawString(font, clip(offerLine(o), 60), lx + 8, y + 5, RadarGuiTheme.C_TEXT, false);
+        }
+        int ct = contractTop(contentTop);
+        RadarGuiTheme.drawSectionLabel(g, font, "进行中 / 待结算", lx, ct - 14, lw);
+        if (snap.contracts.isEmpty()) {
+            RadarGuiTheme.drawEmptyPlaceholder(g, font, lx + 4, ct + 2, lw - 8, 18, "无");
+        }
+        for (int i = 0; i < snap.contracts.size(); i++) {
+            CompanyContract c = snap.contracts.get(i);
+            int y = ct + i * 18;
+            if (y + 17 > contentBot) break;
+            RadarGuiTheme.drawListRow(g, lx + 2, y, lw - 4, 17, i == selectedContract, false, RadarGuiTheme.C_ACCENT);
+            g.drawString(font, clip(contractLine(c), 60), lx + 8, y + 4, RadarGuiTheme.C_TEXT, false);
+        }
+        int dx = lx + lw + 12, dw = panelX + panelW - 10 - dx;
+        CompanyContract c = selectedContractObj();
+        CompanyOffer o = selectedOfferObj();
+        if (c != null && c.strike != null) {
+            renderStrikeDetail(g, c.id, c.strike.target, c.strike, dx, contentTop, dw, contentBot);
+        } else if (o != null && o.strike != null) {
+            renderStrikeDetail(g, null, o.strike, null, dx, contentTop, dw, contentBot);
+        } else {
+            RadarGuiTheme.drawSectionLabel(g, font, "详情", dx, contentTop, dw);
+            g.drawString(font, c != null ? contractLine(c) : o != null ? offerLine(o) : "选一条合同查看", dx + 4, contentTop + 18,
+                    RadarGuiTheme.C_MUTED, false);
+        }
+    }
+
+    private void renderStrikeDetail(GuiGraphics g, UUID cid, StrikeTarget t, StrikeContractData d, int x, int top, int w, int bot) {
+        RadarGuiTheme.drawSectionLabel(g, font, "轰炸合同 · " + t.label() + "  " + t.code, x, top, w);
+        int textW = Math.min(170, w / 3);
+        int side = Math.max(64, Math.min(w - textW - 24, bot - top - 40));
+        int px = x + 6, py = top + 20;
+        byte[] packed = d == null ? null : (d.photo != null && d.photo.length > 0 ? d.photo : ReconPhotoTextures.bytes(cid));
+        if (d == null) {
+            g.fill(px, py, px + side, py + side, 0xFF1A140E);
+            g.drawCenteredString(font, "接单后侦察机拍摄目标区", px + side / 2, py + side / 2 - 4, 0xFFD8CCB0);
+        } else {
+            ReconPhotoDraw.draw(g, font, cid, t, packed, px, py, side, d.hits);
+        }
+        int tx = px + side + 14, ty = py;
+        int col = RadarGuiTheme.C_TEXT;
+        g.drawString(font, String.format("框心 %.0f, %.0f", t.cx, t.cz), tx, ty, col, false);
+        ty += 12;
+        g.drawString(font, String.format("框约 %.0f 平方格", t.area()), tx, ty, RadarGuiTheme.C_MUTED, false);
+        ty += 12;
+        g.drawString(font, "需当量 " + (int) StrikeConfig.REQUIRED_YIELD + "（约 " + Math.round(StrikeConfig.REQUIRED_YIELD / 32) + " 颗 32 威力）",
+                tx, ty, col, false);
+        ty += 12;
+        g.drawString(font, "时限 " + StrikeOps.clock(StrikeConfig.DURATION_TICKS) + "（游戏时间）", tx, ty, RadarGuiTheme.C_MUTED, false);
+        ty += 12;
+        g.drawString(font, "奖 " + StrikeConfig.BONUS + " 券起  偏离罚 " + StrikeConfig.PENALTY_FAIL + "  不投罚 " + StrikeConfig.PENALTY_TIMEOUT,
+                tx, ty, RadarGuiTheme.C_AMBER, false);
+        ty += 18;
+        if (d == null) {
+            g.drawString(font, "只算本公司成员投的炸弹", tx, ty, RadarGuiTheme.C_MUTED, false);
+            return;
+        }
+        StrikeResult r = d.live();
+        g.drawString(font, d.settled ? "§a已结算" : "剩余 " + StrikeOps.clock(d.remaining(snap.gameTime)), tx, ty, col, false);
+        ty += 12;
+        g.drawString(font, String.format("已投 %.0f / %.0f（%d 次）", d.delivered, StrikeConfig.REQUIRED_YIELD, d.hitCount), tx, ty, col, false);
+        ty += 12;
+        g.drawString(font, String.format("框内 %.0f%%   CEP %.0f 格", r.hitRatio * 100, r.cep), tx, ty, col, false);
+        ty += 12;
+        g.drawString(font, String.format("精度 %.0f%%  %s", r.accuracy * 100, d.settled ? r.grade.zh() : "（目前）"), tx, ty,
+                r.hitRatio < StrikeConfig.FAIL_HIT_RATIO && d.delivered > 0 ? RadarGuiTheme.C_WARN : col, false);
+        ty += 12;
+        if (d.settled) {
+            g.drawString(font, r.payout >= 0 ? "§a可领 " + r.payout + " 券" : "§c罚款 " + (-r.payout) + "，欠 " + d.debt, tx, ty, col, false);
+        } else if (d.reachedTick >= 0) {
+            g.drawString(font, "§6当量已达标，即将结算", tx, ty, col, false);
+        }
+        if (d.photoState == StrikeContractData.PHOTO_FAILED) {
+            g.drawString(font, "§c照片失败，点「补领照片」重拍", tx, ty + 14, col, false);
+        }
+    }
+
+    private boolean clickContractTab(double mx, double my, int contentTop, int contentBot) {
+        int lx = panelX + 8, lw = contractListW();
+        if (mx < lx || mx > lx + lw) return false;
+        for (int i = 0; i < snap.offers.size(); i++) {
+            int y = offerRowY(contentTop, i);
+            if (my >= y && my < y + 19) {
+                selectedOffer = i;
+                selectedContract = -1;
+                return true;
+            }
+        }
+        int ct = contractTop(contentTop);
+        for (int i = 0; i < snap.contracts.size(); i++) {
+            int y = ct + i * 18;
+            if (my >= y && my < y + 17) {
+                selectedContract = i;
+                selectedOffer = -1;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void openBigPhoto() {
+        CompanyContract c = selectedContractObj();
+        if (c == null || c.strike == null || minecraft == null) return;
+        StrikeContractData d = c.strike;
+        byte[] packed = d.photo != null && d.photo.length > 0 ? d.photo : ReconPhotoTextures.bytes(c.id);
+        minecraft.setScreen(new ReconPhotoScreen(this, c.id, d.target, packed, d.target.filmCode(), d.dateText(), d.hits));
     }
 
     @Override
