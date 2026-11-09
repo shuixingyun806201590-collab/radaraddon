@@ -108,7 +108,7 @@ public final class CampaignStrikeSites { public static final List<CampaignStrike
 
 PROD = [
     'company/CompanyOps.java', 'company/CompanySavedData.java', 'company/CompanyProfile.java', 'company/CompanyContract.java',
-    'company/CompanyOffer.java', 'company/CompanySnapshot.java', 'campaign/CampaignStrikeSite.java', 'campaign/CampaignStrikeRaster.java', 'gps/GpsMapSample.java',
+    'company/CompanyOffer.java', 'company/CompanySnapshot.java', 'campaign/CampaignStrikeSite.java', 'campaign/CampaignStrikeRaster.java', 'campaign/CampaignStrikeFlak.java', 'gps/GpsMapSample.java',
 ]
 OPTIONAL_DIRS = ['company/strike']
 PURE_DIRS = ['campaign/city', 'campaign/rail']

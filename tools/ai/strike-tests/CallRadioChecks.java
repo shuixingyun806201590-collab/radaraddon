@@ -95,6 +95,7 @@ public final class CallRadioChecks {
 
         developPhotos();
         tickSeconds(1);
+        check(com.yourname.radaraddon.campaign.CampaignStrikeFlak.target(ta.slot), "flak_mood_town_on_while_bombing");
         boolean aliceHasPhoto = false, bobHasPhoto = false;
         for (ItemStack st : alice.inv.items) if (st.getTag() != null && st.getTag().contains(StrikeOps.ITEM_TAG)) aliceHasPhoto = true;
         for (ItemStack st : bob.inv.items) if (st.getTag() != null && st.getTag().contains(StrikeOps.ITEM_TAG)) bobHasPhoto = true;
@@ -104,6 +105,7 @@ public final class CallRadioChecks {
         check(ca.strike.delivered == 256 && ca.strike.reachedTick >= 0, "solo_own_bombs_counted");
         tickSeconds((int) (StrikeConfig.SETTLE_GRACE_TICKS / 20) + 1);
         check(ca.strike.settled && ca.strike.result.grade == StrikeGrade.S, "solo_settles_S");
+        check(!com.yourname.radaraddon.campaign.CampaignStrikeFlak.target(ta.slot), "flak_mood_town_off_after_settle");
         int repBefore = pb.tradeRep;
         ChequeCurrency.LOG.clear();
         String claim = CompanyOps.complete(alice, ca.id);
@@ -112,7 +114,7 @@ public final class CallRadioChecks {
                 "solo_offer_figure_matches_settlement (" + shown + " / " + ca.strike.result.payout + ")");
         check(claim.startsWith("§a") && ChequeCurrency.BAL.getOrDefault(alice.getUUID(), 0) == 4500
                 && ChequeCurrency.LOG.equals(List.of("give Alice 4500")), "solo_reward_to_self_only_uncapped (" + ChequeCurrency.LOG + ")");
-        check(pa.tradeRep == StrikeConfig.REP_S && pb.tradeRep == repBefore && pa.dayNetProfit == 0 && pb.dayNetProfit == 0 && pa.dayStrikes == 1,
+        check(pa.tradeRep == StrikeConfig.REP_S && pb.tradeRep == repBefore && pa.dayNetProfit == 0 && pb.dayNetProfit == 0,
                 "solo_rep_personal_bomb_outside_cap");
 
         // Bob misses badly: the fine comes off Bob only, the rest is his debt and blocks only him
@@ -136,14 +138,22 @@ public final class CallRadioChecks {
         ChequeCurrency.BAL.put(bob.getUUID(), 2000);
         CompanyOps.complete(bob, cb.id);
         check(cb.claimed && cb.strike.debt == 0 && ChequeCurrency.BAL.get(bob.getUUID()) == 2000 - (StrikeConfig.PENALTY_FAIL - 1000), "solo_debt_paid");
-        // daily limit: Bob took 1 today; one more allowed, then refused even after a refresh
+        // user 11-09 "不用防刷": Bob takes bombing contract after bombing contract the same day
         CompanyProfile pbb = CompanySavedData.get(server).byPlayer(bob.getUUID());
-        pbb.dayStrikes = StrikeConfig.DAILY_STRIKES;
-        CompanyOps.refreshOffers(bob);
-        pbb.lastOfferMs = 0;
-        CompanyOffer again = offer(CompanyOps.snapshot(bob), CompanyContract.Kind.BOMB);
-        String lim = again == null ? "" : CompanyOps.acceptOffer(bob, again.id);
-        check(lim.contains("每天最多"), "solo_daily_strike_limit_survives_refresh: " + lim);
+        boolean allTaken = true;
+        for (int round = 0; round < 4; round++) {
+            pbb.lastOfferMs = 0;
+            CompanyOps.refreshOffers(bob);
+            CompanyOffer again = offer(CompanyOps.snapshot(bob), CompanyContract.Kind.BOMB);
+            String m = again == null ? "no offer" : CompanyOps.acceptOffer(bob, again.id);
+            CompanyContract k = contract(bob, CompanyContract.Kind.BOMB);
+            if (!m.startsWith("§a") || k == null) { allTaken = false; System.out.println("  round " + round + ": " + m); break; }
+            for (int i = 0; i < 8; i++) bomb(bob, k.strike.target.cx, k.strike.target.cz);
+            tickSeconds((int) (StrikeConfig.SETTLE_GRACE_TICKS / 20) + 1);
+            CompanyOps.complete(bob, k.id);
+            if (!k.claimed) { allTaken = false; break; }
+        }
+        check(allTaken, "solo_no_daily_limit");
         check(!StrikeConfig.COUNT_COMPANY_MEMBERS, "solo_only_acceptor_counts_default");
     }
 

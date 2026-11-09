@@ -50,5 +50,6 @@ public final class CompanyEvents {
     public static void onServerStopping(ServerStoppingEvent event) {
         StrikePhotoService.clear();
         StrikeHooks.setActive(0);
+        com.yourname.radaraddon.campaign.CampaignStrikeFlak.clear();
     }
 }

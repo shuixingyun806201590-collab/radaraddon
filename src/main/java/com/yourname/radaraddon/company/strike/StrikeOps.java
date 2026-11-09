@@ -65,8 +65,7 @@ public final class StrikeOps {
 
     /** 接任何合同前：有轰炸欠款就拒绝；接轰炸单时再看同时进行数。null = 可以接。 */
     public static String acceptCheck(CompanyProfile p, CompanyOffer offer) {
-        p.ensureDay(System.currentTimeMillis());
-        return StrikeRules.acceptCheck(p.contracts, offer, p.dayStrikes);
+        return StrikeRules.acceptCheck(p.contracts, offer);
     }
 
     /** acceptOffer 建好合同后调用：挂上轰炸数据并开始拍照。 */
@@ -74,7 +73,6 @@ public final class StrikeOps {
         ServerLevel ow = player.server.overworld();
         long now = ow.getGameTime();
         c.strike = StrikeContractData.start(offer.strike, now, player.getUUID());
-        p.dayStrikes++;
         StrikePhotoService.request(ow, p.id, c.id, offer.strike, now);
         recount(player.server);
         player.displayClientMessage(Component.literal("§6侦察机已起飞拍摄「" + offer.strike.label() + "」，照片冲洗好会送到背包"), false);
@@ -111,6 +109,7 @@ public final class StrikeOps {
         CompanySavedData data = CompanySavedData.get(ow);
         long now = ow.getGameTime();
         int active = 0;
+        java.util.Set<Integer> towns = new java.util.HashSet<>();   // STRIKE-2: towns being bombed for a contract (their flak fires)
         boolean dirty = false;
         for (CompanyProfile p : data.companies.values()) {
             for (CompanyContract c : p.contracts) {
@@ -122,6 +121,7 @@ public final class StrikeOps {
                         dirty = true;
                     } else {
                         active++;
+                        towns.add(d.target.slot);
                     }
                 }
                 if (!c.claimed && d.photoState == StrikeContractData.PHOTO_PENDING && !StrikePhotoService.busy(c.id)) {
@@ -138,6 +138,7 @@ public final class StrikeOps {
             }
         }
         StrikeHooks.setActive(active);
+        com.yourname.radaraddon.campaign.CampaignStrikeFlak.setTowns(towns);
         if (dirty) data.setDirty();
     }
 

@@ -69,6 +69,9 @@ public final class CampaignCityFlak {
     private static final Map<Integer, Long> PROVOKED = new HashMap<>();    // town slot -> tick
     private static final ArrayDeque<Long> FLYING = new ArrayDeque<>();     // tick each live round expires
     private static final Map<Integer, List<CityGun>> ACTIVE = new HashMap<>();
+    /** STRIKE-2: active towns that fire only for a bombing contract (scattered aim); refreshed with ACTIVE. */
+    private static final java.util.Set<Integer> MOOD = new java.util.HashSet<>();
+    private static final java.util.Random RNG = new java.util.Random();
     /** Per town: the window's counters (CityFlakVerdict) and when its last line was logged; when city_siege 0 was last logged. */
     private static final Map<Integer, int[]> WINDOW = new HashMap<>();
     private static final Map<Integer, Long> LOGGED = new HashMap<>();
@@ -88,7 +91,7 @@ public final class CampaignCityFlak {
 
     /** Every tick from CampaignRuntime; works four times a second (cheap when no town is active). */
     public static void tick(ServerLevel l, CampaignSavedData d) {
-        if (!CampaignCitySiege.enabled(d)) {
+        if (!CampaignCitySiege.enabled(d) && !CampaignStrikeFlak.any()) {   // STRIKE-2: a bombing contract's town fires even with city_siege 0
             if (!ACTIVE.isEmpty()) ACTIVE.clear();
             long now = l.getGameTime();
             if (d.clock % 20 == 0 && CityFlakVerdict.due(now, LOGGED_OFF)) {
@@ -138,6 +141,8 @@ public final class CampaignCityFlak {
             // user 11-06: lead and drop solved as CBC flies the round (drag too); the barrel's aim 35..90 degrees up; the path clear
             double[] sol = CampaignCityFlakShot.solve(m, aim.pos(), aim.velTick(), heavy);
             if (sol == null) { c[CityFlakVerdict.NO_AIR]++; continue; }
+            // STRIKE-2: a bombing contract's town fires for the atmosphere - the meeting point thrown 18-45 blocks off (a few true)
+            if (MOOD.contains(g.town())) sol = CampaignStrikeFlak.scatter(sol, RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble(), RNG.nextDouble());
             if (!CityFlakAim.elevOk(sol[0], sol[1], sol[2])) { c[CityFlakVerdict.ANGLE]++; continue; }
             Vec3 at = m.add(sol[0], sol[1], sol[2]);
             if (CampaignGepardGun.friendlyInLine(l, m, at, aim.shipId())) { c[CityFlakVerdict.FRIENDLY]++; continue; }
@@ -157,6 +162,8 @@ public final class CampaignCityFlak {
     /** Once a second: which towns fire, and their guns; a town with a player near says why, at most every five minutes. */
     private static void refresh(ServerLevel l, CampaignSavedData d, long now) {
         ACTIVE.clear();
+        MOOD.clear();
+        boolean sieges = CampaignCitySiege.enabled(d);
         CampaignCityData cd = CampaignCityData.get(l);
         Map<Integer, List<CityGun>> byTown = new HashMap<>();
         Map<Integer, Integer> listed = new HashMap<>();                       // guns that fire, built or not
@@ -188,10 +195,19 @@ public final class CampaignCityFlak {
             }
             String why = CityFlakVerdict.why(cd.gunState[slot] != CampaignCityData.GUNS_UNKNOWN, listed.getOrDefault(slot, 0), guns.size(),
                     taken, capital, main, besieged, provoked, near > 0);
-            if (why == null) ACTIVE.put(slot, guns);
+            // STRIKE-2: a town a player is bombing for a contract fires for the atmosphere (any town with built guns, not one being
+            // besieged - a siege keeps its true aim); its provocation by the bombs does not make it accurate
+            int mode = CampaignStrikeFlak.mode(sieges, why, CampaignStrikeFlak.target(slot), taken, besieged, !guns.isEmpty(), near > 0);
+            if (mode == CampaignStrikeFlak.MOOD) {
+                ACTIVE.put(slot, guns);
+                MOOD.add(slot);
+                why = null;
+            } else if (mode == CampaignStrikeFlak.TRUE_AIM) ACTIVE.put(slot, guns);
+            else if (!sieges) why = "city_siege=0";
             if (near > 0 && CityFlakVerdict.due(now, LOGGED.getOrDefault(slot, Long.MIN_VALUE))) {
                 LOGGED.put(slot, now);
-                RadarAddonMod.LOGGER.info("Campaign {}", CityFlakVerdict.line(slot, listed.getOrDefault(slot, 0), guns.size(), why, WINDOW.remove(slot), near, onFoot, exempt));
+                RadarAddonMod.LOGGER.info("Campaign {}{}", CityFlakVerdict.line(slot, listed.getOrDefault(slot, 0), guns.size(), why, WINDOW.remove(slot), near, onFoot, exempt),
+                        MOOD.contains(slot) ? " [bombing contract: atmosphere fire, scattered aim]" : "");
             }
         }
     }
@@ -271,7 +287,7 @@ public final class CampaignCityFlak {
     public static void explosion(ExplosionEvent.Detonate e) {
         if (!(e.getLevel() instanceof ServerLevel l)) return;
         CampaignSavedData d = CampaignSavedData.get(l);
-        if (!d.enabled || !CampaignCitySiege.enabled(d)) return;
+        if (!d.enabled || !CampaignCitySiege.enabled(d) && !CampaignStrikeFlak.any()) return;   // STRIKE-2: bombing can silence sites
         Vec3 at = e.getExplosion().getPosition();
         long now = l.getGameTime();
         CampaignCityData cd = CampaignCityData.get(l);
@@ -304,6 +320,7 @@ public final class CampaignCityFlak {
         GUN.keySet().removeIf(k -> (int) (k >> 32) == slot);
         PROVOKED.remove(slot);
         ACTIVE.remove(slot);
+        MOOD.remove(slot);
         WINDOW.remove(slot);
     }
 
@@ -316,6 +333,7 @@ public final class CampaignCityFlak {
         PROVOKED.clear();
         FLYING.clear();
         ACTIVE.clear();
+        MOOD.clear();
         WINDOW.clear();
         LOGGED.clear();
         LOGGED_OFF = Long.MIN_VALUE;

@@ -50,11 +50,9 @@ public final class StrikeConfig {
 
     /**
      * 轰炸奖金是否受个人日封顶（MarketConfig.dailyProfitCap 最高 180 券，放不下一单 3000）。默认 false：不受封顶、也不占封顶额度；
-     * 防增发改由 {@link #DAILY_STRIKES}（每人每天最多接几单）+ {@link #MAX_ACTIVE} + 2 小时时限 + 真投弹来限：每人每天最多 2 × 4500 券。
+     * 用户 11-09“不用防刷”：不设每日单数上限，只靠 {@link #MAX_ACTIVE}（同时 1 单）+ 2 小时时限 + 真投够当量来自然限速。
      */
     public static final boolean OBEY_DAILY_CAP = false;
-    /** 每人每天（与合同板同一换日）最多接几单轰炸；刷新合同不会重置。 */
-    public static final int DAILY_STRIKES = 2;
     /**
      * CALL-1（用户 11-09 公司废案，单人接单）：默认只算接单人本人投的弹；true 时同一合同档的其他人也算
      * （个人档只有本人，所以 true 只对迁移前遗留的旧数据有区别）。
