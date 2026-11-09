@@ -36,7 +36,7 @@
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
-- 11-09 [S4a](docs/ai/tasks/2026-11-06-s4a-city-flak.md)/城位4+/防空诊断/屋顶已合;待合fix/road-bridges:[RD-12](工作经验/lessons/campaign-roads-rd12.md)城口/漏桥/海桥净空
+- 11-09 [S4a](docs/ai/tasks/2026-11-06-s4a-city-flak.md)/防空诊断/屋顶/[RD-12](工作经验/lessons/campaign-roads-rd12.md)已合;待合feat/wide-main-street:[CITY-32](工作经验/lessons/city-wide-main.md)主街13宽,v39兼容v38
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。

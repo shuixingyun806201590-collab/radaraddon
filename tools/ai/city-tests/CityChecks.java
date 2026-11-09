@@ -361,7 +361,6 @@ public final class CityChecks {
     /** Share of the cells just beyond each street's pavements (dry, inside the town, not another street) that are lots. */
     static double frontage(Scene s, CityParams p, CityPlan plan) {
         int built = 0, all = 0;
-        double off = p.streetHalf + p.pavement + 1;
         java.util.Set<Long> seen = new java.util.HashSet<>();
         // PL-016 S4a: an anti-aircraft position's ground (its pit and the apron kept clear round it, CityFlak) is not the town's to
         // build on, as the fort ruin's is not: left out of the frontage, like the haven and the fort
@@ -373,6 +372,8 @@ public final class CityChecks {
         for (CityPlan.Street st : plan.streets) {
             if (plan.portStreets.contains(st)) continue;           // CITY-27: a port street's one side is its quay
             int b0 = built, a0 = all;
+            // CITY-32: just beyond this street's own pavement (the main street's is wider)
+            double off = (st.kind == 0 && !p.mut(CityParams.MUT_NARROW_MAIN) && !p.mut(CityParams.MUT_NARROW) ? Math.max(p.streetHalf, p.mainHalf) : p.streetHalf) + p.pavement + 1;
             for (int i = 6; i < st.n() - 6; i++)
                 for (int side = -1; side <= 1; side += 2) {
                     int x = (int) Math.round(st.x[i] - st.dz[i] * side * off), z = (int) Math.round(st.z[i] + st.dx[i] * side * off);
@@ -591,6 +592,27 @@ public final class CityChecks {
             }
         }
         check(samples > 0 && narrow == 0, n + ": carriageways " + (2 * p.streetHalf + 1) + " wide everywhere (" + narrow + " narrow of " + samples + " samples)");
+        // CITY-32 (user 11-09 "需要扩宽主街道 目前的主街道太窄了"): the main street's carriageway 2 * mainHalf + 1 wide (13), where
+        // nothing older stood in its way (water, a square, a street laid before it at another level): most of its length
+        int wide = 0, mainSamples = 0;
+        for (CityPlan.Street st : plan.streets) {
+            if (st.kind != 0) continue;
+            for (int i = 3; i < st.n() - 3; i++) {
+                double nx = -st.dz[i], nz = st.dx[i];
+                boolean in = true;
+                for (int l = -p.mainHalf; l <= p.mainHalf; l++) if (Math.hypot(st.x[i] + nx * l - s.cx, st.z[i] + nz * l - s.cz) > p.radius - 1) in = false;
+                if (!in) continue;
+                mainSamples++;
+                boolean full = true;
+                for (int l = -p.mainHalf; l <= p.mainHalf && full; l++) {
+                    int x = (int) Math.round(st.x[i] + nx * l), z = (int) Math.round(st.z[i] + nz * l);
+                    Integer kk = plan.streetKind.get(CityPlan.cell(x, z));
+                    if (plan.streetLevel(x, z) == null || kk == null || kk == 1) full = false;   // carriageway, not pavement
+                }
+                if (full) wide++;
+            }
+        }
+        check(mainSamples > 0 && wide >= 0.8 * mainSamples, n + ": CITY-32 the main street's carriageway " + (2 * p.mainHalf + 1) + " wide (" + wide + " of " + mainSamples + " samples, 80% at least)");
         check(blocked == 0, n + ": nothing built on a carriageway or the square within 5 blocks above it (" + blocked + " cells)");
         // doors on the street
         int badDoor = 0;
@@ -901,8 +923,8 @@ public final class CityChecks {
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
         if (System.getenv("CITY_ONLY") != null) { System.out.println("production (some scenes): checks=" + checks + " failed=" + failed); System.exit(failed == 0 ? 0 : 1); }
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS, CityParams.MUT_NO_STATION, CityParams.MUT_NO_NAVY_YARD, CityParams.MUT_BLEND_HAVEN, CityParams.MUT_SMALL_PORT, CityParams.MUT_NO_AIRPORT, CityParams.MUT_BARE_AIRPORT, CityParams.MUT_NO_BANKS, CityParams.MUT_NO_ETOILE, CityParams.MUT_NO_FLAK, CityParams.MUT_NO_GRADING, CityParams.MUT_OPEN_SHORES, CityParams.MUT_LEAVE_PLANTS, CityParams.MUT_NO_GREAT_PORT, CityParams.MUT_NO_FREIGHT, CityParams.MUT_ONE_LEVEL_QUAY, CityParams.MUT_NO_MARINA, CityParams.MUT_NO_TERRAIN_STYLE, CityParams.MUT_TOWN_ANYWHERE, CityParams.MUT_FLAK_CAPITAL_ONLY, CityParams.MUT_MUZZLE_ON_BARREL};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins", "no-station", "no-navy-yard", "blend-haven", "small-port", "no-airport", "bare-airport", "no-banks", "no-etoile", "no-flak", "no-grading", "open-shores", "leave-plants", "no-great-port", "no-freight", "one-level-quay", "no-marina", "no-terrain-style", "town-anywhere", "flak-capital-only", "muzzle-on-barrel"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS, CityParams.MUT_NO_STATION, CityParams.MUT_NO_NAVY_YARD, CityParams.MUT_BLEND_HAVEN, CityParams.MUT_SMALL_PORT, CityParams.MUT_NO_AIRPORT, CityParams.MUT_BARE_AIRPORT, CityParams.MUT_NO_BANKS, CityParams.MUT_NO_ETOILE, CityParams.MUT_NO_FLAK, CityParams.MUT_NO_GRADING, CityParams.MUT_OPEN_SHORES, CityParams.MUT_LEAVE_PLANTS, CityParams.MUT_NO_GREAT_PORT, CityParams.MUT_NO_FREIGHT, CityParams.MUT_ONE_LEVEL_QUAY, CityParams.MUT_NO_MARINA, CityParams.MUT_NO_TERRAIN_STYLE, CityParams.MUT_TOWN_ANYWHERE, CityParams.MUT_FLAK_CAPITAL_ONLY, CityParams.MUT_MUZZLE_ON_BARREL, CityParams.MUT_NARROW_MAIN};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins", "no-station", "no-navy-yard", "blend-haven", "small-port", "no-airport", "bare-airport", "no-banks", "no-etoile", "no-flak", "no-grading", "open-shores", "leave-plants", "no-great-port", "no-freight", "one-level-quay", "no-marina", "no-terrain-style", "town-anywhere", "flak-capital-only", "muzzle-on-barrel", "narrow-main"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

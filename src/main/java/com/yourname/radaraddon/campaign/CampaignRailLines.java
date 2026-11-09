@@ -171,7 +171,7 @@ public final class CampaignRailLines {
             CityPlan p = CampaignCityBuild.planOf(k);
             if (p != null) { record(rd, cd, k, p.station); continue; }
             if (cd.state[k] != CampaignCityData.BUILT || cd.heights[k] == null || STATION_JOB != null) continue;
-            if (cd.planner[k] != CityPlanner.VERSION) {             // built with another planner: its station is not worked out again
+            if (!CityPlanner.compatible(cd.planner[k])) {          // built with another planner: its station is not worked out again (CITY-32: v38 is)
                 RadarAddonMod.LOGGER.info("Campaign rails: town {} was built with planner v{} (now v{}): no line from it", k, cd.planner[k], CityPlanner.VERSION);
                 record(rd, cd, k, null);
                 continue;

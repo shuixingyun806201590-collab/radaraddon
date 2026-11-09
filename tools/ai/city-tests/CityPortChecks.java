@@ -42,12 +42,12 @@ final class CityPortChecks {
         int badHull = 0;
         for (Set<Long> hull : plan.ships) for (long c : hull) if (!s.wet(CityPlan.cellX(c), CityPlan.cellZ(c)) || !plan.portWater.contains(c)) badHull++;
         // the port streets' buildings: a house whose door is within the street's width (and 2) of one of its samples
-        double reach = p.streetHalf + p.pavement + 2.5;
+        // CITY-32: the main street's own width (wider) when it is one of them
         int fronts = 0;
         for (CityPlan.House h : plan.houses) {
             boolean on = false;
-            for (CityPlan.Street st : plan.portStreets) for (int i = 0; i < st.n() && !on; i++) if (Math.hypot(st.x[i] - h.doorX, st.z[i] - h.doorZ) <= reach) on = true;
-            for (CityPlan.Street st : plan.portFronts) for (int i = 0; i < st.n() && !on; i++) if (Math.hypot(st.x[i] - h.doorX, st.z[i] - h.doorZ) <= reach) on = true;
+            for (CityPlan.Street st : plan.portStreets) for (int i = 0; i < st.n() && !on; i++) if (Math.hypot(st.x[i] - h.doorX, st.z[i] - h.doorZ) <= reach(p, st)) on = true;
+            for (CityPlan.Street st : plan.portFronts) for (int i = 0; i < st.n() && !on; i++) if (Math.hypot(st.x[i] - h.doorX, st.z[i] - h.doorZ) <= reach(p, st)) on = true;
             if (on) fronts++;
         }
         // reached from the streets: from the main street's start, steps of one between street cells
@@ -131,5 +131,11 @@ final class CityPortChecks {
             for (Set<Long> b : plan.boats) for (long c : b) if (!s.wet(CityPlan.cellX(c), CityPlan.cellZ(c)) || !plan.portWater.contains(c)) off++;
             CityChecks.check(plan.marina.size() >= 40 && plan.fingers >= 4 && plan.boats.size() >= 4 && off == 0, n + ": CITY-29 a marina: a pontoon with its fingers (" + plan.marina.size() + " columns, " + plan.fingers + " fingers), boats moored (" + plan.boats.size() + "), all on the port's water (" + off + " columns off it)");
         }
+    }
+
+    /** A door's reach from a street's centre line: its carriageway, pavement and 2 (CITY-32: the main street's wider). */
+    static double reach(CityParams p, CityPlan.Street st) {
+        int half = st.kind == 0 && !p.mut(CityParams.MUT_NARROW_MAIN) && !p.mut(CityParams.MUT_NARROW) ? Math.max(p.streetHalf, p.mainHalf) : p.streetHalf;
+        return half + p.pavement + 2.5;
     }
 }

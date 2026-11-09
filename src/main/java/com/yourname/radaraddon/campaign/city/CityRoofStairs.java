@@ -11,7 +11,8 @@ package com.yourname.radaraddon.campaign.city;
  * the neighbour's wall stands there: left);</li>
  * <li>or, the last course under a ridge or a cap, the full block beside it is on its step side and its tall back looks over the
  * course below;</li>
- * <li>or, at a hip's corner (no course straight up either side), the one course up on a diagonal lies behind it.</li>
+ * <li>or, at a hip's corner (no course straight up either side, its own course's stairs on two sides at its height), the one
+ * course up on a diagonal lies behind it.</li>
  * </ul>
  * Offline over the templates as they were: 747 of their 767 back-to-front stairs (not the 12 against the town hall's tower nor the
  * 8 at the very top of the clock towers), none wrong, nothing found in the fixed templates; over every scene's whole plan (streets,
@@ -43,6 +44,11 @@ public final class CityRoofStairs {
         if (back || over != null) return null;                         // a valley between two houses' roofs, a wall, the next course
         if (full(b.id(x - dx, y, z - dz), fam) && b.id(x + dx, y, z + dz) == null && course(b.id(x + dx, y - 1, z + dz), fam)) return opposite(facing);
         if (course(b.id(x + dz, y + 1, z + dx), fam) || course(b.id(x - dz, y + 1, z - dx), fam)) return null;
+        // a hip's corner has its own course's stairs on two sides at its height (CITY-32 plans: two benches on a slope, one a block
+        // over the other on a diagonal, were taken for one)
+        int beside = 0;
+        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { String o = b.id(x + d[0], y, z + d[1]); if (o != null && o.endsWith("_stairs")) beside++; }
+        if (beside < 2) return null;
         int n = 0, ex = 0, ez = 0;
         for (int sx = -1; sx <= 1; sx += 2)
             for (int sz = -1; sz <= 1; sz += 2)
