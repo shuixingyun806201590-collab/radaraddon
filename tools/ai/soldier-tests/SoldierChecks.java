@@ -842,6 +842,19 @@ public final class SoldierChecks {
             check(Files.exists(root.resolve("src/main/resources/assets/radaraddon/sam_models/soldier_rpg_" + pose + ".json"))
                     && Files.exists(root.resolve("src/main/resources/assets/radaraddon/textures/sam/soldier_rpg_" + pose + ".png")), "RPG art: soldier_rpg_" + pose);
 
+        // user 11-09: the RPG shells a player's last seen spot - only after a sighting, fresh, in range, clear, no friend near, rarely
+        double rng90 = SoldierKind.RANGE[SoldierKind.RPG];
+        check(!SoldierRocket.shell(false, 10, 40, rng90, true, false, 0.0), "RPG shell: never on a sound alone (the player must have been seen)");
+        check(!SoldierRocket.shell(true, SoldierRocket.SHELL_FRESH + 1, 40, rng90, true, false, 0.0), "RPG shell: never on an old sighting");
+        check(!SoldierRocket.shell(true, 10, 6, rng90, true, false, 0.0) && !SoldierRocket.shell(true, 10, 95, rng90, true, false, 0.0), "RPG shell: only 10-90 m");
+        check(!SoldierRocket.shell(true, 10, 40, rng90, false, false, 0.0), "RPG shell: needs a clear line to the spot");
+        check(!SoldierRocket.shell(true, 10, 40, rng90, true, true, 0.0), "RPG shell: never with a soldier near the spot");
+        check(SoldierRocket.shell(true, 10, 40, rng90, true, false, 0.0), "RPG shell: otherwise it may");
+        int shots = 0;
+        for (int i = 0; i < 1000; i++) if (SoldierRocket.shell(true, 10, 40, rng90, true, false, i / 1000.0)) shots++;
+        check(shots > 50 && shots < 200, "RPG shell: a small chance each try (" + shots + "/1000)");
+        check(src("campaign/soldier/SoldierBrainGoal.java").contains("SoldierRocket.shell("), "contract: the RPG soldier tries shelling last seen spots");
+
         // CS2 duels: peek choice, peek spots, reaction, counter-strafe
         check(SoldierDuel.choose(true, false, false, false, 0.1) == SoldierDuel.NONE, "duel: nothing known, no peek");
         check(SoldierDuel.choose(false, true, true, false, 0.9) == SoldierDuel.WIDE, "duel: a trade always swings wide");

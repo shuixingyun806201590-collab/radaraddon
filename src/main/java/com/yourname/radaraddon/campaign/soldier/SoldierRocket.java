@@ -14,6 +14,19 @@ public final class SoldierRocket {
     /** Never fire at a vehicle closer than this (the blast and the backblast). */
     public static final double MIN_RANGE = 10;
     static final int MAX_TICKS = 200;
+    /**
+     * User 11-09 ("RPG也会打人 但前提是玩家暴露过自己 RPG兵会尝试轰击玩家出现过的最后位置 但是概率也比较小"): an RPG soldier with
+     * no vehicle to shoot may put a rocket on the spot a player was last seen - only a sighting (a soldier saw him, not a sound),
+     * no older than {@link #SHELL_FRESH} ticks, {@link #MIN_RANGE}..range away, in clear line, with no soldier within
+     * {@link #SHELL_CLEAR} blocks of it - and then only with chance {@link #SHELL_CHANCE} each {@link #SHELL_EVERY} ticks.
+     */
+    public static final int SHELL_FRESH = 160, SHELL_EVERY = 100, SHELL_HOLD = 60;
+    public static final double SHELL_CHANCE = 0.12, SHELL_CLEAR = 7;
+
+    /** One chance (every SHELL_EVERY ticks) to shell a player's last seen spot. */
+    public static boolean shell(boolean sighting, long age, double dist, double range, boolean clearLine, boolean soldierNear, double roll) {
+        return sighting && age >= 0 && age <= SHELL_FRESH && dist >= MIN_RANGE && dist <= range && clearLine && !soldierNear && roll < SHELL_CHANCE;
+    }
 
     private SoldierRocket() {}
 

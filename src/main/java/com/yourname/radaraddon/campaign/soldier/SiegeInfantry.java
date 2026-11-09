@@ -253,6 +253,11 @@ public final class SiegeInfantry {
     /** Squads search the town's memory when it is this close to them (blocks). */
     static final double SEARCH_REACH = 128;
 
+    /** The town's memory if it has one (no new entry), for readers. */
+    static SoldierSearch searchOf(int town) {
+        return SEARCH.get(town);
+    }
+
     static SoldierSearch search(int town) {
         return SEARCH.computeIfAbsent(town, t -> new SoldierSearch());
     }
