@@ -35,6 +35,12 @@ public final class RoadParams {
      * stands navClearance above the water (approaches climb at maxGrade); arches of grandArch samples between 3-thick piers.
      */
     public int grandSpan = 80, navClearance = 60, grandArch = 32;
+    /**
+     * RD-12 (user 11-09 "跨海桥还是经常生成在海平面上 把路堵住了"): where the ramps for navClearance do not fit (a town's way in near
+     * the shore, a crossing whose ramps would make it longer than builtSpan), the channel is raised as high as they do fit, down to
+     * navMin (each try three quarters of the last), before the water is crossed low.
+     */
+    public int navMin = 16;
     /** RD-3 round 12: a crossing gets the tall deck only when at least this share of it is water (open water, not a coast road). */
     public double openWater = 0.7;
     /** RD-3: dry pits up to pitWindow wide and deeper than pitDepth are bridged at rim level (tall arch viaduct) instead of descended. */
@@ -238,7 +244,13 @@ public final class RoadParams {
             MUT_BARE_RETAIN = 45,
             /** RD-10 (GV-20 bench: the strait truss joins its east viaduct on a 45° bend, two deck columns on the outer side never laid,
              *  the hull of either AI vehicle cannot cross): the deck's curve-gap pass once, as before (one column out from a laid one). */
-            MUT_DECK_ONE_PASS = 46;
+            MUT_DECK_ONE_PASS = 46,
+            /** RD-12: the channel navClearance up or none (a crossing whose ramps do not fit lies on the water, as before). */
+            MUT_NAV_FULL_ONLY = 47,
+            /** RD-12 (user 11-09 "少部分桥没能生成"): on a ferry edge every wide water span is left a gap, as before, not only the crossing too long to build. */
+            MUT_FERRY_GAPS_ALL = 48,
+            /** RD-12 (user 11-09 "和城市衔接的路会上下断开"): a road reaching a town's own way in is not held to the level its main street begins at. */
+            MUT_NO_GATE_PIN = 49;
 
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
@@ -277,7 +289,7 @@ public final class RoadParams {
     public RoadParams copy() {
         RoadParams p = new RoadParams();
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
-        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.openWater = openWater; p.navClearance = navClearance; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelGap = tunnelGap; p.tunnelHalf = tunnelHalf; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.batterReach = batterReach; p.townReach = townReach; p.wildFrom = wildFrom; p.lampReach = lampReach; p.lampSpacing = lampSpacing; p.portalLamps = portalLamps; p.restEvery = restEvery; p.retainDepth = retainDepth; p.retainHeight = retainHeight; p.vergePlants = vergePlants; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.ringOffset = ringOffset; p.dipWindow = dipWindow;
+        p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.openWater = openWater; p.navClearance = navClearance; p.navMin = navMin; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelGap = tunnelGap; p.tunnelHalf = tunnelHalf; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.batterReach = batterReach; p.townReach = townReach; p.wildFrom = wildFrom; p.lampReach = lampReach; p.lampSpacing = lampSpacing; p.portalLamps = portalLamps; p.restEvery = restEvery; p.retainDepth = retainDepth; p.retainHeight = retainHeight; p.vergePlants = vergePlants; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.ringOffset = ringOffset; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;
         p.bridgeWeight = bridgeWeight; p.viaductWeight = viaductWeight; p.redundancyRatio = redundancyRatio; p.redundancyShare = redundancyShare; p.servedShare = servedShare;
         p.maxEdgeLength = maxEdgeLength; p.maxExpansions = maxExpansions; p.rerouteTries = rerouteTries; p.simplifyTolerance = simplifyTolerance;

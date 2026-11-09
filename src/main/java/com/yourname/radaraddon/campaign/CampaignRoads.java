@@ -253,8 +253,9 @@ public final class CampaignRoads {
             for (int s = zone; s < CampaignCityData.SLOTS; s += ZONES) {
                 if (!cities.vertex(s)) continue;
                 a.nodeObstacles.add(new double[]{cities.x[s], cities.z[s], cities.radius[s] + 4});
-                // CITY-31: the gate at a city's own way in: no apron there, the road is built right up to it
-                if (cities.own[s]) a.nodeObstacles.add(new double[]{cities.ex[s], cities.ez[s], 0, com.yourname.radaraddon.campaign.road.RoadNodeAccess.GATE});
+                // CITY-31: the gate at a city's own way in: no apron there, the road is built right up to it; RD-12 (user 11-09 "和城市衔
+                // 接的路会上下断开"): at the level its main street begins at (ey: the street's ground, the road's first free block over it)
+                if (cities.own[s]) a.nodeObstacles.add(new double[]{cities.ex[s], cities.ez[s], 0, com.yourname.radaraddon.campaign.road.RoadNodeAccess.GATE, cities.ey[s] + 1});
             }
         for (var h : r.exclusions) a.circle(h.x, h.z, h.y);
         for (var ruin : d.ruins) a.circle(ruin.x, ruin.z, ruin.y);

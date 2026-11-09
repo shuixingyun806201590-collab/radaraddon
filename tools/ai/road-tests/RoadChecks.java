@@ -51,9 +51,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SECTION_OVERLAP, RoadParams.MUT_SAMPLE_STEPS, RoadParams.MUT_NO_JUNCTION_MERGE, RoadParams.MUT_NO_SEAM_REPAIR, RoadParams.MUT_NO_TOWN_GATE, RoadParams.MUT_FILL_WALLS, RoadParams.MUT_BARE_RETAIN, RoadParams.MUT_DECK_ONE_PASS};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SECTION_OVERLAP, RoadParams.MUT_SAMPLE_STEPS, RoadParams.MUT_NO_JUNCTION_MERGE, RoadParams.MUT_NO_SEAM_REPAIR, RoadParams.MUT_NO_TOWN_GATE, RoadParams.MUT_FILL_WALLS, RoadParams.MUT_BARE_RETAIN, RoadParams.MUT_DECK_ONE_PASS, RoadParams.MUT_NAV_FULL_ONLY, RoadParams.MUT_FERRY_GAPS_ALL, RoadParams.MUT_NO_GATE_PIN};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "section-overlap", "sample-steps", "no-junction-merge", "no-seam-repair", "no-town-gate", "fill-walls", "bare-retain", "deck-one-pass"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "section-overlap", "sample-steps", "no-junction-merge", "no-seam-repair", "no-town-gate", "fill-walls", "bare-retain", "deck-one-pass", "nav-full-only", "ferry-gaps-all", "no-gate-pin"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -680,6 +680,89 @@ public final class RoadChecks {
         check(inside >= r - 2, "CITY-31 no road comes into the town (nearest " + (int) inside + " of " + r + ")");
     }
 
+    /**
+     * RD-12 (user 11-09 "有些和城市衔接的路会上下断开"): a town graded its way in 6 above the ground there (its main street begins at
+     * that level): the road reaches the gate at exactly that level, within the grade.
+     */
+    static void cityGatePin(RoadParams p) {
+        int cx = 520, cz = 300, town = 90, r = town + 4, gx = cx - town - 12, gz = cz;
+        RoadScene s = new RoadScene("city-gate-pin", 1024, 29).terrain(70, 4, 220, 4);
+        s.vertex(0, 150, 500, RoadVertex.NODE).vertex(1, 880, 520, RoadVertex.NODE).vertex(2, 520, 880, RoadVertex.NODE).vertex(9004, gx, gz, RoadVertex.CITY);
+        int pin = s.surface(gx, gz) + 6;
+        s.area.nodeObstacles.add(new double[]{cx, cz, r});
+        s.area.nodeObstacles.add(new double[]{gx, gz, 0, com.yourname.radaraddon.campaign.road.RoadNodeAccess.GATE, pin});
+        RoadGraph g = plan(s, p, null);
+        int at = Integer.MIN_VALUE, n = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable() || (e.a != 9004 && e.b != 9004)) continue;
+            n++;
+            int k = e.px[0] == gx && e.pz[0] == gz ? 0 : e.px.length - 1;
+            at = e.py[k];
+        }
+        check(n > 0 && at == pin && waypointGrade(g) <= p.maxGrade + 1e-9, "RD-12 the road ends at a town's way in at its street's level (" + at + ", the street " + pin + ", the ground " + s.surface(gx, gz) + ")");
+    }
+
+    /**
+     * RD-12 (user 11-09 "少部分桥没能生成", a road ending at both shores of a narrow strait): two nodes beyond a 120-wide strait and a
+     * 900-wide sea (no way round either): the sea stays the ferry, the strait 580 blocks off it is bridged.
+     */
+    static void ferryStrait(RoadParams p) {
+        RoadScene s = new RoadScene("ferry-strait", 2048, 31).terrain(70, 3, 200, 3);
+        for (int x = 0; x < 2048; x++) for (int z = 0; z < 2048; z++) {
+            if (x >= 300 && x < 420 || x >= 1000 && x < 1900) { int i = x * 2048 + z; s.floor[i] = 45; s.water[i] = 63; }
+        }
+        s.vertex(0, 120, 1000, RoadVertex.NODE).vertex(1, 1960, 1010, RoadVertex.NODE);
+        RoadGraph g = plan(s, p, null);
+        int gapStrait = 0, deckStrait = 0, gapSea = 0, ferries = 0;
+        for (RoadEdge e : g.edges) {
+            if (e.state == RoadEdge.FERRY) ferries++;
+            if (!e.usable()) continue;
+            for (int i = 0; i < e.px.length; i++) {
+                boolean strait = e.px[i] >= 305 && e.px[i] < 415, sea = e.px[i] >= 1005 && e.px[i] < 1895;
+                if (strait && e.kind[i] == RoadKind.GAP) gapStrait++;
+                if (strait && RoadKind.elevated(e.kind[i])) deckStrait++;
+                if (sea && e.kind[i] == RoadKind.GAP) gapSea++;
+            }
+        }
+        check(ferries > 0 && gapSea > 0 && gapStrait == 0 && deckStrait > 0, "RD-12 a ferry road still bridges a strait away from its crossing (ferries " + ferries + ", sea gap " + gapSea + ", strait: deck " + deckStrait + ", gap " + gapStrait + ")");
+    }
+
+    /**
+     * RD-12 (user 11-09 "跨海桥还是经常生成在海平面上 把路堵住了"): two nodes 60 blocks back from either shore of a 200-wide strait, too
+     * close for ramps of navClearance: the channel stands as high as its ramps allow (at least navMin), not on the water, and the road
+     * still reaches both nodes on the ground.
+     */
+    static void nearShore(RoadParams p) {
+        RoadScene s = new RoadScene("near-shore", 1024, 32).terrain(70, 2, 200, 3);
+        for (int x = 300; x < 500; x++) for (int z = 0; z < 1024; z++) { int i = x * 1024 + z; s.floor[i] = 45; s.water[i] = 63; }
+        s.vertex(0, 240, 500, RoadVertex.NODE).vertex(1, 560, 505, RoadVertex.NODE);
+        RoadGraph g = plan(s, p, null);
+        int worstEnd = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable() || e.a == e.b) continue;
+            for (int k : new int[]{0, e.px.length - 1}) worstEnd = Math.max(worstEnd, e.py[k] - s.surface(e.px[k], e.pz[k]));
+        }
+        int channel = channelAt(s, g, p, p.navMin), wet = wetLift(s, g, p);
+        check(channel > 0 && wet >= p.navMin && wet < p.navClearance && worstEnd <= 6 && waypointGrade(g) <= p.maxGrade + 1e-9,
+                "RD-12 near the shore: a channel " + wet + " up (" + channel + " blocks at least " + p.navMin + " up), nodes on the ground (worst " + worstEnd + " above)");
+    }
+
+    /** Longest stretch over water with the deck at least {@code min} above the surface. */
+    static int channelAt(RoadScene s, RoadGraph g, RoadParams p, int min) {
+        double best = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable()) continue;
+            double run = -1;
+            for (int i = 0; i < e.px.length; i++) {
+                boolean wet = s.surface(e.px[i], e.pz[i]) > s.floor(e.px[i], e.pz[i]) + p.shallowFill;
+                if (wet && e.py[i] - s.surface(e.px[i], e.pz[i]) >= min) run = run < 0 ? 1 : run + Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]);
+                else run = -1;
+                best = Math.max(best, run);
+            }
+        }
+        return (int) best;
+    }
+
     /** Runs the verifier to the end on fully readable ground: {verified edges, blocked edges}. */
     static int[] runVerifier(RoadVerifier v, RoadGraph g, RoadGroundProbe ground) {
         v.reset(g);
@@ -819,6 +902,9 @@ public final class RoadChecks {
         verifyFreeze(p);
         cityVertex(p);
         cityGate(p);
+        cityGatePin(p);
+        ferryStrait(p);
+        nearShore(p);
         detourReplan(p);
         System.out.printf("%-12s %5s %5s %4s %6s %6s %6s %5s %7s %7s %8s %8s %6s %6s %7s %7s %7s%n", "scene", "v", "edges", "comp", "len", "detour", "grade", "steps", "bridges", "maxSpan", "cut", "fill", "plan", "probes", "ops", "sec", "blkSec");
         Map<String, RoadGraph> graphs = new HashMap<>();
@@ -934,8 +1020,9 @@ public final class RoadChecks {
                     // round 12 (screenshot: a tall bridge ending in the air beside a node on an island) / 13: a ramp drops at most
                     // floor(maxGrade * spacing) whole blocks per waypoint pair; the island's node is too close to the shore for two such
                     // ramps of navClearance, so the sea is crossed low with no half-height stub (a channel that fits is kept tall: narrows)
-                    int channel = channel(s, g, p), wet = wetLift(s, g, p);
-                    check(channel > 0 || wet <= 6, "island: no tall stub: a channel " + p.navClearance + " up (" + channel + " blocks) or a low crossing (deck at most " + wet + " over the water)");
+                    // RD-12: where the 60 does not fit the channel is as high as its ramps allow, at least navMin; never a stub
+                    int channel = channelAt(s, g, p, p.navMin), wet = wetLift(s, g, p);
+                    check(channel > 0 && wet >= p.navMin, "island: no tall stub: a channel at least " + p.navMin + " up (" + channel + " blocks, highest deck " + wet + " over the water)");
                     // a crossing longer than seaBridgeMaxSpan still ends at both shores (ferry), as in RD-2
                     RoadParams shortSea = p.copy();
                     shortSea.seaBridgeMaxSpan = 120;

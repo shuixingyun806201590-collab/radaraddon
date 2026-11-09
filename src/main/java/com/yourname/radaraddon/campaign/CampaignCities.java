@@ -476,7 +476,31 @@ public final class CampaignCities {
         for (var ruin : d.ruins) out.add(new double[]{ruin.x, ruin.z, ruin.y});
         int[] rej = CampaignCityData.get(l).rejected[zone];   // RD-5: sites whose plan came out empty
         for (int i = 0; i + 1 < rej.length; i += 2) out.add(new double[]{rej[i], rej[i + 1], PARAMS.radius * 2.0});
+        roads(CampaignRoadData.get(l).graphs[zone], out);
         return out;
+    }
+
+    /** RD-12: how far a town keeps from a road being built (its pavement, shoulders, banks and a margin). */
+    static final double ROAD_CLEAR = 16;
+
+    /**
+     * RD-12 (user 11-09 "跨海桥下降时生成两个路面 一个成功一个失败"): a road already begun stays where it is (a re-plan keeps it as
+     * built), so no town is sited over it - its houses would stop the rest of it (a bridge left half built over the town) while the
+     * road re-planned to the town's way in is built beside it. Its line, a disc every ROAD_CLEAR blocks; roads not begun are planned
+     * again round a new town.
+     */
+    static void roads(com.yourname.radaraddon.campaign.road.RoadGraph g, List<double[]> out) {
+        if (g == null) return;
+        for (com.yourname.radaraddon.campaign.road.RoadEdge e : g.edges) {
+            if (!e.usable() || !com.yourname.radaraddon.campaign.road.RoadVerifier.started(e)) continue;
+            double since = Double.MAX_VALUE;
+            for (int i = 0; i < e.px.length; i++) {
+                if (i > 0) since += Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]);
+                if (since < ROAD_CLEAR && i < e.px.length - 1) continue;
+                out.add(new double[]{e.px[i], e.pz[i], ROAD_CLEAR});
+                since = 0;
+            }
+        }
     }
 
     /** Generator heights: ground = ocean floor, water where the surface stands above it. */
