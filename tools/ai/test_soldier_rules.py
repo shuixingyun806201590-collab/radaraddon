@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 PKG = "src/main/java/com/yourname/radaraddon/campaign"
 PURE = ["SoldierKind", "SoldierPose", "SoldierGun", "SoldierShot", "SoldierContact", "SoldierTargets", "SoldierSense", "SoldierBrain",
         "SoldierGround", "SoldierCover", "SoldierYield", "SoldierPathBudget", "SoldierSquads", "SoldierRoster",
-        "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck"]
+        "SoldierReach", "SoldierObjective", "SoldierSquad", "SoldierStuck", "SoldierSearch", "SoldierPatrol"]
 
 # (file under campaign/, old text, new text, section that must fail)
 MUTANTS = [

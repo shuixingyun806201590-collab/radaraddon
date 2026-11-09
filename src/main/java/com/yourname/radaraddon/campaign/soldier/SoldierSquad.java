@@ -12,6 +12,28 @@ public final class SoldierSquad {
     public int objective = -1, ordered = -1;
     public double goalX, goalZ;
     public long lastContact = Long.MIN_VALUE / 2, lastPick = Long.MIN_VALUE / 2;
+    /** SOLDIER-2b: patrol loop (SoldierPatrol), the point it is on, when it may leave it / must give up; searching the town's memory. */
+    public java.util.List<double[]> route;
+    public int leg;
+    public long legSince = Long.MIN_VALUE / 2, leaveAt = Long.MAX_VALUE;
+    public boolean searching;
+
+    /** The patrol point now, or null. */
+    public double[] waypoint() {
+        return route == null || route.isEmpty() ? null : route.get(Math.floorMod(leg, route.size()));
+    }
+
+    /**
+     * One second of patrol: once most of the squad (members at xs/zs) has reached the point, wait a pause (pause ticks), then the
+     * next point; give up on a point after SoldierPatrol.GIVE_UP ticks.
+     */
+    public void patrolStep(double[] xs, double[] zs, long now, int pause) {
+        double[] w = waypoint();
+        if (w == null) return;
+        if (legSince == Long.MIN_VALUE / 2) legSince = now;
+        if (leaveAt == Long.MAX_VALUE && SoldierPatrol.arrived(w[0], w[1], xs, zs)) leaveAt = now + pause;
+        if (now >= leaveAt || now - legSince >= SoldierPatrol.GIVE_UP) { leg++; legSince = now; leaveAt = Long.MAX_VALUE; }
+    }
 
     public SoldierSquad(int id, int town, int ordered, double x, double z) {
         this.id = id;
