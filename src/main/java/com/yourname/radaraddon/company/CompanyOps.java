@@ -39,15 +39,8 @@ public final class CompanyOps {
         s.taovOk = TaovFactionBridge.available();
         s.chequePoints = ChequeCurrency.balanceInInventory(player.getInventory());
         CompanySavedData data = CompanySavedData.get(player.serverLevel());
-        CompanyProfile p = data.byPlayer(player.getUUID());
-        UUID invite = data.invites.get(player.getUUID());
-        if (invite != null) {
-            CompanyProfile invCo = data.byId(invite);
-            if (invCo != null) {
-                s.invitePending = true;
-                s.inviteName = invCo.name;
-            }
-        }
+        // CALL-1：一人一档，打开电台就有（不再需要成立/加入公司）
+        CompanyProfile p = data.personal(player.getUUID(), player.getGameProfile().getName());
         if (p != null) {
             p.ensureDay(System.currentTimeMillis());
             ensureOffers(player, p);
@@ -82,86 +75,31 @@ public final class CompanyOps {
         return s;
     }
 
+    /** CALL-1：公司功能停用（包里的 CREATE/RENAME/INVITE/ACCEPT_INVITE/LEAVE 仍解码，只回提示）。 */
+    public static final String COMPANY_RETIRED = "§7公司功能已停用：合同、声望和奖励都按你个人结算";
+
     public static String create(ServerPlayer player, String name) {
-        if (player == null) return "§c无效玩家";
-        CompanySavedData data = CompanySavedData.get(player.serverLevel());
-        if (data.byPlayer(player.getUUID()) != null) return "§e你已经在一家公司里";
-        String team = TaovFactionBridge.teamKey(player);
-        if (team != null && !team.isBlank() && data.byTeam(team) != null) {
-            return "§e本队已有公司（一队一家）";
-        }
-        String n = sanitize(name, player.getGameProfile().getName() + "商会");
-        CompanyProfile p = new CompanyProfile(UUID.randomUUID());
-        p.name = n;
-        p.teamKey = team == null ? player.getUUID().toString() : team;
-        p.founderId = player.getUUID();
-        p.members.add(player.getUUID());
-        p.ensureDay(System.currentTimeMillis());
-        data.index(p);
-        data.invites.remove(player.getUUID());
-        data.setDirty();
-        ensureOffers(player, p);
-        return "§a已成立公司「" + p.name + "」";
+        return COMPANY_RETIRED;
     }
 
     public static String rename(ServerPlayer player, String name) {
-        CompanyProfile p = requireFounder(player);
-        if (p == null) return "§c只有创始人能改名";
-        p.name = sanitize(name, p.name);
-        CompanySavedData.get(player.serverLevel()).setDirty();
-        return "§a已改名：" + p.name;
+        return COMPANY_RETIRED;
     }
 
     public static String invite(ServerPlayer player, String targetName) {
-        CompanyProfile p = requireFounder(player);
-        if (p == null) return "§c只有创始人能邀请";
-        if (p.members.size() >= MAX_MEMBERS) return "§c成员已满（" + MAX_MEMBERS + "）";
-        if (targetName == null || targetName.isBlank()) return "§c输入玩家名";
-        ServerPlayer target = player.server.getPlayerList().getPlayerByName(targetName.trim());
-        if (target == null) return "§c玩家不在线：" + targetName;
-        if (target.getUUID().equals(player.getUUID())) return "§e不能邀请自己";
-        CompanySavedData data = CompanySavedData.get(player.serverLevel());
-        if (data.byPlayer(target.getUUID()) != null) return "§e对方已有公司";
-        data.invites.put(target.getUUID(), p.id);
-        data.setDirty();
-        target.displayClientMessage(net.minecraft.network.chat.Component.literal(
-                "§b「" + p.name + "」邀请你加入经纪公司，到公司电台接受"), false);
-        return "§a已邀请 " + target.getGameProfile().getName();
+        return COMPANY_RETIRED;
     }
 
     public static String acceptInvite(ServerPlayer player) {
-        CompanySavedData data = CompanySavedData.get(player.serverLevel());
-        UUID cid = data.invites.get(player.getUUID());
-        if (cid == null) return "§e没有待处理邀请";
-        if (data.byPlayer(player.getUUID()) != null) return "§e你已经在一家公司里";
-        CompanyProfile p = data.byId(cid);
-        if (p == null) {
-            data.invites.remove(player.getUUID());
-            data.setDirty();
-            return "§c公司已不存在";
-        }
-        if (p.members.size() >= MAX_MEMBERS) return "§c该公司已满员";
-        p.members.add(player.getUUID());
-        data.membership.put(player.getUUID(), p.id);
-        data.invites.remove(player.getUUID());
-        data.setDirty();
-        return "§a已加入「" + p.name + "」";
+        return COMPANY_RETIRED;
     }
 
     public static String leave(ServerPlayer player) {
-        CompanySavedData data = CompanySavedData.get(player.serverLevel());
-        CompanyProfile p = data.byPlayer(player.getUUID());
-        if (p == null) return "§e你不在任何公司";
-        if (p.isFounder(player.getUUID())) return "§c创始人不能退出（一期不解散）";
-        p.members.remove(player.getUUID());
-        data.membership.remove(player.getUUID());
-        data.setDirty();
-        return "§a已退出「" + p.name + "」";
+        return COMPANY_RETIRED;
     }
 
     public static String refreshOffers(ServerPlayer player) {
         CompanyProfile p = requireMember(player);
-        if (p == null) return "§e先成立或加入公司";
         long now = System.currentTimeMillis();
         if (now - p.lastOfferMs < OFFER_COOLDOWN_MS && !p.offers.isEmpty()) {
             return "§e合同板冷却中";
@@ -175,7 +113,6 @@ public final class CompanyOps {
 
     public static String acceptOffer(ServerPlayer player, UUID offerId) {
         CompanyProfile p = requireMember(player);
-        if (p == null) return "§e先成立或加入公司";
         if (p.activeCount() >= p.maxActiveContracts()) {
             return "§e合同槽已满（当前 " + p.maxActiveContracts() + "）";
         }
@@ -206,7 +143,6 @@ public final class CompanyOps {
 
     public static String abandon(ServerPlayer player, UUID contractId) {
         CompanyProfile p = requireMember(player);
-        if (p == null) return "§e没有公司";
         CompanyContract c = find(p, contractId);
         if (c == null) return "§c合同不存在";
         if (c.claimed) return "§e已结束";
@@ -220,7 +156,6 @@ public final class CompanyOps {
 
     public static String complete(ServerPlayer player, UUID contractId) {
         CompanyProfile p = requireMember(player);
-        if (p == null) return "§e没有公司";
         CompanyContract c = find(p, contractId);
         if (c == null) return "§c合同不存在";
         if (c.claimed) return "§e已领过";
@@ -247,7 +182,6 @@ public final class CompanyOps {
 
     public static String strikePhoto(ServerPlayer player, UUID contractId) {
         CompanyProfile p = requireMember(player);
-        if (p == null) return "§e没有公司";
         return StrikeOps.givePhotoAgain(player, p, find(p, contractId));
     }
 
@@ -489,14 +423,9 @@ public final class CompanyOps {
         return MarketConfig.dailyProfitCap(rep);
     }
 
+    /** CALL-1：玩家本人的合同档（没有就建），永不为 null。 */
     private static CompanyProfile requireMember(ServerPlayer player) {
-        return CompanySavedData.get(player.serverLevel()).byPlayer(player.getUUID());
-    }
-
-    private static CompanyProfile requireFounder(ServerPlayer player) {
-        CompanyProfile p = requireMember(player);
-        if (p == null || !p.isFounder(player.getUUID())) return null;
-        return p;
+        return CompanySavedData.get(player.serverLevel()).personal(player.getUUID(), player.getGameProfile().getName());
     }
 
     private static CompanyContract find(CompanyProfile p, UUID id) {

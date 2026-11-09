@@ -48,10 +48,13 @@ public final class StrikeConfig {
     public static final int REP_FAIL = -3;
     public static final int REP_TIMEOUT = -2;
 
-    /** 奖金受公司日封顶（经济边界：防增发）。 */
+    /** 奖金受个人日封顶（经济边界：防增发）。 */
     public static final boolean OBEY_DAILY_CAP = true;
-    /** 同公司（=同队）成员投的弹都算；false 只算接单人。 */
-    public static final boolean COUNT_COMPANY_MEMBERS = true;
+    /**
+     * CALL-1（用户 11-09 公司废案，单人接单）：默认只算接单人本人投的弹；true 时同一合同档的其他人也算
+     * （个人档只有本人，所以 true 只对迁移前遗留的旧数据有区别）。
+     */
+    public static final boolean COUNT_COMPANY_MEMBERS = false;
     /** 只算炸弹类（导弹/炮弹不算）。 */
     public static final boolean BOMBS_ONLY = true;
     /** 每日轰炸单数 / 同时进行数。 */

@@ -10,7 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** 一队一家。成员用 UUID；teamKey 跟 TAOV 队伍对齐。 */
+/**
+ * 合同档案。CALL-1（用户 11-09“公司已经是废案”）起一人一档：{@link #solo} 的档只有本人；
+ * 旧的多人公司在读档时按人拆开（{@link CompanySavedData#migrateToPersonal}），原成员记在 {@link #exMembers}。
+ * teamKey 旧档跟 TAOV 队伍对齐，个人档为 {@code solo:<uuid>}。
+ */
 public final class CompanyProfile {
 
     public final UUID id;
@@ -28,6 +32,10 @@ public final class CompanyProfile {
     /** 二期：对岛援助分 / 持股基点，一期只占位。 */
     public final Map<Long, Integer> aidScore = new LinkedHashMap<>();
     public final Map<Long, Integer> shareBps = new LinkedHashMap<>();
+    /** CALL-1：个人档（键 solo，旧档无此键 = 旧公司档）。 */
+    public boolean solo;
+    /** CALL-1：拆档前的其他成员（键 exmem，只作记录）。 */
+    public final List<UUID> exMembers = new ArrayList<>();
 
     public CompanyProfile(UUID id) {
         this.id = id;
@@ -104,6 +112,16 @@ public final class CompanyProfile {
         CompoundTag sh = new CompoundTag();
         for (Map.Entry<Long, Integer> e : shareBps.entrySet()) sh.putInt(Long.toHexString(e.getKey()), e.getValue());
         t.put("share", sh);
+        if (solo) t.putBoolean("solo", true);
+        if (!exMembers.isEmpty()) {
+            ListTag ex = new ListTag();
+            for (UUID u : exMembers) {
+                CompoundTag m = new CompoundTag();
+                m.putUUID("u", u);
+                ex.add(m);
+            }
+            t.put("exmem", ex);
+        }
         return t;
     }
 
@@ -130,6 +148,12 @@ public final class CompanyProfile {
             try {
                 p.aidScore.put(Long.parseUnsignedLong(k, 16), aid.getInt(k));
             } catch (Exception ignored) {}
+        }
+        p.solo = t.getBoolean("solo");
+        ListTag ex = t.getList("exmem", Tag.TAG_COMPOUND);
+        for (int i = 0; i < ex.size(); i++) {
+            CompoundTag m = ex.getCompound(i);
+            if (m.hasUUID("u")) p.exMembers.add(m.getUUID("u"));
         }
         CompoundTag sh = t.getCompound("share");
         for (String k : sh.getAllKeys()) {
