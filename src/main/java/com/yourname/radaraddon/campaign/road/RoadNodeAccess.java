@@ -23,7 +23,18 @@ public final class RoadNodeAccess {
         return radius;
     }
 
-    /** CITY-31: the mark of a town's own way in among the node obstacles (radius 0, fourth value GATE). */
+    /**
+     * RD-12 (user 11-09 "有些和城市衔接的路会上下断开"): the level a town's main street begins at, at its own way in (its fifth value:
+     * the first free block over the street, the heightmap's convention), NaN where there is none. The road ends there at that level,
+     * whatever the ground's profile and whichever of the two was planned first.
+     */
+    public static double pin(RoadTerrain terrain, RoadParams p, int x, int z) {
+        if (p.mut(RoadParams.MUT_NO_GATE_PIN)) return Double.NaN;
+        for (double[] root : terrain.nodeObstacles()) if (gate(root) && root.length > 4 && Math.hypot(root[0] - x, root[1] - z) <= 1) return root[4];
+        return Double.NaN;
+    }
+
+    /** CITY-31: the mark of a town's own way in among the node obstacles (radius 0, fourth value GATE; RD-12: fifth its street's level). */
     public static final double GATE = 2;
 
     public static boolean gate(double[] root) {

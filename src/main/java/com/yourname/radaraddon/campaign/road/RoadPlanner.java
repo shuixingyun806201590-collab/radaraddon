@@ -305,7 +305,27 @@ public final class RoadPlanner {
                     int limit = overLimit ? p.trussMin : p.builtSpan(); // over the zone's truss allowance: crossings past trussMin stay ferries
                     // every over-long crossing, not just the longest; RD-3: on a ferry edge no wide water is bridged either (a 60-high deck
                     // with 240-block ramps leading to a ferry gap is a 2 km viaduct to nowhere, full-size zone1-seed1)
-                    for (int[] w : waterSpans(e)) if (w[0] > limit || (w[0] >= p.grandSpan && !p.mut(RoadParams.MUT_LOW_DECK))) for (int i = w[1]; i <= w[2]; i++) e.kind[i] = RoadKind.GAP;
+                    // RD-12 (user 11-09 "少部分桥没能生成": a road ending at both shores of a narrow strait): only the crossing too
+                    // long to build is the gap - with the wide water closer to it than two climbs of navClearance (the same crossing:
+                    // a deck climbing toward the gap would be the viaduct to nowhere); wide water farther off is bridged as on any road
+                    List<int[]> spans = waterSpans(e);
+                    double reach = 2 * p.navClearance / p.maxGrade;
+                    double[] at = new double[e.px.length];
+                    for (int i = 1; i < e.px.length; i++) at[i] = at[i - 1] + Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]);
+                    boolean[] gap = new boolean[spans.size()];
+                    for (int k = 0; k < spans.size(); k++) gap[k] = spans.get(k)[0] > limit;
+                    for (boolean grew = true; grew; ) {
+                        grew = false;
+                        for (int k = 0; k < spans.size(); k++) {
+                            int[] w = spans.get(k);
+                            if (gap[k] || w[0] < p.grandSpan || p.mut(RoadParams.MUT_LOW_DECK)) continue;
+                            boolean near = p.mut(RoadParams.MUT_FERRY_GAPS_ALL);
+                            for (int o = 0; o < spans.size() && !near; o++)
+                                if (gap[o]) near = Math.max(at[spans.get(o)[1]] - at[w[2]], at[w[1]] - at[spans.get(o)[2]]) < reach;   // the land between them
+                            if (near) { gap[k] = true; grew = true; }
+                        }
+                    }
+                    for (int k = 0; k < spans.size(); k++) if (gap[k]) for (int i = spans.get(k)[1]; i <= spans.get(k)[2]; i++) e.kind[i] = RoadKind.GAP;
                     e.state = RoadEdge.FERRY;
                     log.append("ferry ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
                 }

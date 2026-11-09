@@ -60,12 +60,21 @@ public final class RoadProfile {
 
     /** {@code shared}: deck height of roads already planned per fine cell (RoadPlanner); where this edge rides one, it takes that height. */
     public static void design(RoadEdge e, RoadHeights hs, RoadParams p, java.util.Map<Long, Integer> shared) {
-        design(e, hs, p, shared, true);
+        design(e, hs, p, shared, p.navClearance);
     }
 
-    private static void design(RoadEdge e, RoadHeights hs, RoadParams p, java.util.Map<Long, Integer> shared, boolean tallOk) {
+    /** RD-12: the next lower clearance to try below {@code c} (three quarters, at least navMin), 0 when there is none. */
+    static int lower(RoadParams p, int c) {
+        if (c <= p.navMin || p.mut(RoadParams.MUT_NAV_FULL_ONLY)) return 0;
+        return Math.max(p.navMin, c * 3 / 4);
+    }
+
+    /** {@code clearMax}: the highest channel clearance to try (navClearance; 0: no tall crossing, the water crossed low). */
+    private static void design(RoadEdge e, RoadHeights hs, RoadParams p, java.util.Map<Long, Integer> shared, int clearMax) {
+        boolean tallOk = clearMax > 0;
         int n = e.px.length;
         boolean anyTall = false;
+        int usedMax = 0;
         double apronA = RoadNodeAccess.apron(hs.terrain(), p, e.px[0], e.pz[0]);
         double apronB = RoadNodeAccess.apron(hs.terrain(), p, e.px[n - 1], e.pz[n - 1]);
         double[] t = new double[n], dist = new double[n];
@@ -110,21 +119,31 @@ public final class RoadProfile {
                 while (q + 1 < runs.size() && dist[runs.get(q + 1)[0]] - dist[runs.get(q)[1]] < 2 * ramp) { q++; water += dist[runs.get(q)[1]] - dist[runs.get(q)[0]] + 1; }
                 int ci = runs.get(r)[0], cj = runs.get(q)[1];
                 double span = dist[cj] - dist[ci] + 1;
+                // RD-12 (user 11-09 "跨海桥还是经常生成在海平面上 把路堵住了"): the highest clearance whose ramps fit, navClearance first,
+                // then three quarters of it each try down to navMin; only where not even navMin fits is the water crossed low
                 double from = dist[ci], to = dist[cj];
-                if (!p.mut(RoadParams.MUT_TALL_ANYWHERE)) {
-                    int rise = (int) Math.ceil(p.navClearance);                      // climb left to do over the water
-                    int ka = a0, kb = b0;
-                    while (ka < n - 1 && cap[ka] - cap[a0] < rise) ka++;
-                    while (kb > 0 && cap[b0] - cap[kb] < rise) kb--;
-                    from = Math.max(from, cap[ka] - cap[a0] >= rise ? dist[ka] : Double.MAX_VALUE);
-                    to = Math.min(to, cap[b0] - cap[kb] >= rise ? dist[kb] : -Double.MAX_VALUE);
+                int used = 0;
+                for (int c = clearMax; c > 0 && tallOk; c = lower(p, c)) {
+                    from = dist[ci];
+                    to = dist[cj];
+                    if (!p.mut(RoadParams.MUT_TALL_ANYWHERE)) {
+                        int rise = c;                                                   // climb left to do over the water
+                        int ka = a0, kb = b0;
+                        while (ka < n - 1 && cap[ka] - cap[a0] < rise) ka++;
+                        while (kb > 0 && cap[b0] - cap[kb] < rise) kb--;
+                        from = Math.max(from, cap[ka] - cap[a0] >= rise ? dist[ka] : Double.MAX_VALUE);
+                        to = Math.min(to, cap[b0] - cap[kb] >= rise ? dist[kb] : -Double.MAX_VALUE);
+                    }
+                    if (to >= from && (!p.mut(RoadParams.MUT_SHORT_CHANNEL_LOW) || to - from + 1 >= p.grandSpan)) { used = c; break; }
                 }
-                boolean tall = p.mut(RoadParams.MUT_TALL_ANYWHERE) || tallOk && water >= p.openWater * span && to >= from && (!p.mut(RoadParams.MUT_SHORT_CHANNEL_LOW) || to - from + 1 >= p.grandSpan);
+                boolean tall = p.mut(RoadParams.MUT_TALL_ANYWHERE) || tallOk && water >= p.openWater * span && used > 0;
+                if (p.mut(RoadParams.MUT_TALL_ANYWHERE) && used == 0) used = p.navClearance;
                 anyTall |= tall;
+                if (tall) usedMax = Math.max(usedMax, used);
                 if (tall)
                     for (int g = r; g <= q; g++)
                         for (int k = runs.get(g)[0]; k <= runs.get(g)[1]; k++)
-                            if (dist[k] >= from && dist[k] <= to && (e.kind.length != n || e.kind[k] != RoadKind.GAP)) t[k] = floor[k] + depth[k] + p.navClearance; // a ferry gap is not built: no climb to it
+                            if (dist[k] >= from && dist[k] <= to && (e.kind.length != n || e.kind[k] != RoadKind.GAP)) t[k] = floor[k] + depth[k] + used; // a ferry gap is not built: no climb to it
                 r = q + 1;
             }
         }
@@ -154,6 +173,10 @@ public final class RoadProfile {
                 else if (depth[i] == 0 && t[i] - opened[i] > 0 && t[i] - opened[i] <= 2 * p.cutLimit) t[i] = opened[i];
             }
         }
+        // RD-12 (user 11-09 "和城市衔接的路会上下断开"): at a town's own way in the road ends at the level its main street begins at
+        double pinA = RoadNodeAccess.pin(hs.terrain(), p, e.px[0], e.pz[0]), pinB = RoadNodeAccess.pin(hs.terrain(), p, e.px[n - 1], e.pz[n - 1]);
+        if (!Double.isNaN(pinA)) t[0] = pinA;
+        if (!Double.isNaN(pinB)) t[n - 1] = pinB;
         // RD-3: on a road already planned (reuse), the deck is that road's: one corridor, one height (no bridge stacked over a tunnel)
         if (shared != null && !shared.isEmpty())
             for (int i = 0; i < n; i++) {
@@ -180,6 +203,16 @@ public final class RoadProfile {
         if (!p.mut(RoadParams.MUT_NO_GRADE)) {
             for (int i = 1; i < n; i++) { int s = stepDown(p, dist[i] - dist[i - 1]); py[i] = Math.max(py[i - 1] - s, Math.min(py[i - 1] + s, py[i])); }
             for (int i = n - 2; i >= 0; i--) { int s = stepDown(p, dist[i + 1] - dist[i]); py[i] = Math.max(py[i + 1] - s, Math.min(py[i + 1] + s, py[i])); }
+        }
+        // RD-12: the ends at a town's way in exactly at its street's level, the grade kept back from them (a town's gate stands on
+        // dry ground: the deck pass below does not lift it)
+        if (!Double.isNaN(pinB)) {
+            py[n - 1] = (int) pinB;
+            for (int i = n - 2; i >= 0; i--) { int s = stepDown(p, dist[i + 1] - dist[i]); py[i] = Math.max(py[i + 1] - s, Math.min(py[i + 1] + s, py[i])); }
+        }
+        if (!Double.isNaN(pinA)) {
+            py[0] = (int) pinA;
+            for (int i = 1; i < n; i++) { int s = stepDown(p, dist[i] - dist[i - 1]); py[i] = Math.max(py[i - 1] - s, Math.min(py[i - 1] + s, py[i])); }
         }
         // bridge decks never dip into the water even after rounding; approaches are lifted (never decks lowered) to keep the grade
         boolean lifted = false;
@@ -225,7 +258,8 @@ public final class RoadProfile {
         e.bridges = bridges;
         // RD-3 round 13b (full-size zones: narrows bridges 60 up whose approach viaducts made 900-1200-block structures): a tall
         // crossing whose whole elevated run, ramps included, is longer than a built bridge (builtSpan) is crossed low instead
+        // RD-12: first a lower channel (shorter ramps), crossed low only when even navMin makes it too long
         if (anyTall && !p.mut(RoadParams.MUT_TALL_ANYWHERE) && !p.mut(RoadParams.MUT_TALL_OVERLONG) && RoadMetrics.span(e, p) > p.builtSpan())
-            design(e, hs, p, shared, false);
+            design(e, hs, p, shared, lower(p, usedMax));
     }
 }
