@@ -6,7 +6,7 @@
 - 来源：用户 11-09 原话"其次城市会缓慢的修复 大概就是玩家离开之后 过了24小时就会修好（路面）被炸烂的房子会有脚手架装饰 48小时后就完全修好 拆除脚手架"
 - 执行：Claude（城市会话）；审查：整合会话 / 高
 - 基线：`integrate-20261014@8875c01cc`｜分支 `feat/city-slow-repair`；不部署、不合线
-- 相关：[RD-3 路面弹坑修复](2026-10-30-rd3-road-trees-bridges-tunnels.md)（`CampaignRoadCraters`，8 分钟修路，同一套思路）、`CampaignScars`（节点地形复原）、[屋顶台阶修复](../../工作经验/lessons/city-roof-stairs.md)（城日志在服务器线程外读、adopt）。技术卡已查，没有相关不变量。
+- 相关：[RD-3 路面弹坑修复](2026-10-30-rd3-road-trees-bridges-tunnels.md)（`CampaignRoadCraters`，8 分钟修路，同一套思路）、`CampaignScars`（节点地形复原）、[屋顶台阶修复](../../../工作经验/lessons/city-roof-stairs.md)（城日志在服务器线程外读、adopt）。技术卡已查，没有相关不变量。
 - 不许碰：Registry ID；主通道；`CityPlanner.VERSION`；路网 `PLAN_VERSION`；CampaignCityData 存档键（损坏记录另存文件）；攻城的 `CampaignCitySiege`（只读 `besieged`）
 
 ## 1 目标与玩家可见结果
