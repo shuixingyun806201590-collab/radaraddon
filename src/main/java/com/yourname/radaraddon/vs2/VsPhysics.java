@@ -266,6 +266,20 @@ public final class VsPhysics {
       return shipId > 0L && STATIC_HOLDS.contains(shipId);
    }
 
+   /**
+    * 11-09 (user: every ground AI, ours and TAOV's own /cai spawn, stood still): the hull went back to TAOV's AI pool (AIPool.discard
+    * returned, MixinAIPoolArenaKeep), and TAOV hands its id to the next AI it spawns. A static hold is keyed by ship id and only its
+    * owner (a campaign shell, an ace, a heli pilot, the arena, an activity) lets go; if the hull was pooled while held, the next AI
+    * on that id inherited the hold, and while held neither the force path nor QoS ever clears static (ShipQosManager.mayClearStatic):
+    * the new vehicle could never move. The hold is let go here; the ship's own static flag is left to TAOV and VS. True when one was
+    * held. Same class of bug as GV-12 / MS-ID (state kept under a pooled id).
+    */
+   public static boolean releaseHoldOnPool(long shipId) {
+      if (shipId <= 0L || !STATIC_HOLDS.remove(shipId)) return false;
+      com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[VsPhysics] ship {} went back to TAOV's pool under a static hold: hold released (the next AI on this id may move)", shipId);
+      return true;
+   }
+
    /** 关服：忘掉内存里的外部静态锁（不动船；船的 static 由 VS 存档保留，锁的主人重启后自己管）。 */
    static void releaseAllStaticHolds() {
       STATIC_HOLDS.clear();
