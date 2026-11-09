@@ -4,6 +4,8 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.city.CityParams;
 import com.yourname.radaraddon.campaign.city.CityPlan;
 import com.yourname.radaraddon.campaign.siege.SiegeAirEntry;
+import com.yourname.radaraddon.campaign.siege.SiegeAirState;
+import com.yourname.radaraddon.campaign.siege.SiegeAirTrace;
 import com.yourname.radaraddon.campaign.siege.SiegeCapture;
 import com.yourname.radaraddon.campaign.siege.SiegeCity;
 import com.yourname.radaraddon.campaign.siege.SiegeDirector;
@@ -132,6 +134,7 @@ public final class CampaignCitySiege {
         TOWN.clear();
         RECENT_IN.clear();
         IDLE.clear();
+        AIR.clear();
         FORCED.clear();
         ORDERS.clear();
         SHAPES_SENT.clear();
@@ -436,6 +439,7 @@ public final class CampaignCitySiege {
         for (ServerPlayer p : inTown) here.put(p.getUUID(), 1);
         if (events(l, d, cd, slot, city, sec, recent, here, town)) { finish(l, d, sd, slot, true); return; }
         steer(l, d, slot, c, inTown);
+        airTrace(l, d, slot);
         if (d.clock % 100 == 0) director(l, d, cd, slot, city, sec, inTown, liveTanks, contact);
         sd.siege.put(slot, city.pack());
         sd.setDirty();
@@ -747,14 +751,23 @@ public final class CampaignCitySiege {
      *  CampaignFront.aim does for a stronghold). */
     private static void fly(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int slot, int type, ServerPlayer target) {
         Vec3 c = centre(cd, slot);
-        CampaignNode from = null;
-        double best = Double.MAX_VALUE;
+        // The unit's home node: the nearest still standing, else (11-09: late in a campaign, at the capital, every node may be down,
+        // and the order then vanished without a word) the nearest of any - only the unit's bookkeeping hangs on it (S5's defenders do
+        // the same, CampaignSiegeTanks.owner).
+        CampaignNode from = null, any = null;
+        double best = Double.MAX_VALUE, anyBest = Double.MAX_VALUE;
         for (CampaignNode n : d.nodes.values()) {
-            if (n.disabled || n.nuked || !Double.isFinite(n.pos.lengthSqr())) continue;
+            if (!Double.isFinite(n.pos.lengthSqr())) continue;
             double dist = CampaignFront.flat(n.pos, c);
+            if (dist < anyBest) { anyBest = dist; any = n; }
+            if (n.disabled || n.nuked) continue;
             if (dist < best) { best = dist; from = n; }
         }
-        if (from == null) return;
+        if (from == null) from = any;
+        if (from == null) {
+            RadarAddonMod.LOGGER.warn("[Siege] town {} air order {} dropped: the campaign has no node at all to fly it from", slot, CampaignSiege.KIND[type]);
+            return;
+        }
         CampaignKind k = CampaignSiege.KIND[type];
         double base = cd.ey[slot], a = l.random.nextDouble() * Math.PI * 2;
         Vec3 at;
@@ -772,6 +785,39 @@ public final class CampaignCitySiege {
         Vec3 dir = new Vec3(c.x - at.x, 0, c.z - at.z);
         u.vel = (dir.lengthSqr() < 1 ? new Vec3(0, 0, 1) : dir.normalize()).scale(u.kind.speed);
         d.setDirty();
+        AIR.put(u.id, new SiegeAirState());
+        RadarAddonMod.LOGGER.info("[Siege] town {} air {} {} ({}) ordered: virtual at {} {} {}, {} m from the centre, home node {}{}, after player {}",
+                slot, k, u.contact, u.blueprint, Math.round(at.x), Math.round(at.y), Math.round(at.z), Math.round(Math.hypot(at.x - c.x, at.z - c.z)),
+                from.id, from.disabled || from.nuked ? " (down: none standing)" : "", target.getGameProfile().getName());
+    }
+
+    /** PL-016 11-09: every siege aircraft's step (SiegeAirTrace), one line each; cleared with the siege state. */
+    private static final Map<UUID, SiegeAirState> AIR = new HashMap<>();
+
+    /**
+     * Once a second: one line per step of each of this town's aircraft (became real / torn down / task / gone), and while one stays
+     * virtual, every 20 s why (11-09: five gun-heli orders on 11-08 and not one line after them).
+     */
+    private static void airTrace(ServerLevel l, CampaignSavedData d, int slot) {
+        java.util.Iterator<Map.Entry<UUID, SiegeAirState>> it = AIR.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, SiegeAirState> e = it.next();
+            CampaignUnit u = d.units.get(e.getKey());
+            if (u == null) {
+                RadarAddonMod.LOGGER.info("[Siege] air unit {} gone (removed from the campaign)", e.getKey());
+                it.remove();
+                continue;
+            }
+            if (siegeSlot(u) != slot) continue;
+            double near = CampaignRuntime.near(l, u.pos);
+            String why = u.diagnostic == null ? "" : u.diagnostic;
+            if (u.representation.equals("VIRTUAL") && d.spawnWhy != null && !d.spawnWhy.isEmpty()) why = (why.isEmpty() ? "" : why + "; ") + "spawns: " + d.spawnWhy;
+            if (!u.alive()) why = u.destroyed ? "shot down" : u.retired ? "retired (" + u.task + ")" : why;
+            String line = SiegeAirTrace.step(e.getValue(), u.representation, u.task, u.alive(), near, CampaignShell.spawnRange(d, u.kind), CampaignRuntime.SPAWN_MIN_AIR, why);
+            if (line != null) RadarAddonMod.LOGGER.info("[Siege] town {} air {} {}{}: {} at {} {} {}", slot, u.kind, u.contact,
+                    u.shipId > 0 ? " ship " + u.shipId : "", line, Math.round(u.pos.x), Math.round(u.pos.y), Math.round(u.pos.z));
+            if (!u.alive()) it.remove();
+        }
     }
 
     /** A town's siege unit: its town slot, else -1. */
