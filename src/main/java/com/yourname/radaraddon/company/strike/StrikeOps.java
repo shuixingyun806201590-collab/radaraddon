@@ -1,0 +1,291 @@
+package com.yourname.radaraddon.company.strike;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.CampaignStrikeSite;
+import com.yourname.radaraddon.campaign.CampaignStrikeSites;
+import com.yourname.radaraddon.company.CompanyContract;
+import com.yourname.radaraddon.company.CompanyOffer;
+import com.yourname.radaraddon.company.CompanyOps;
+import com.yourname.radaraddon.company.CompanyProfile;
+import com.yourname.radaraddon.company.CompanySavedData;
+import com.yourname.radaraddon.shipyard.ChequeCurrency;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
+
+/**
+ * 轰炸合同的服务端流程：offer 生成、接单、爆炸记录、到期/达量结算、电台结算、照片发放。
+ * 全部在服务端线程调用。
+ */
+public final class StrikeOps {
+
+    public static final String ITEM_TAG = "StrikePhoto";
+
+    private StrikeOps() {}
+
+    // ------------------------------------------------------------------ offers / 接单
+
+    /** 每日轰炸单：不依赖 TAOV。返回是否加了 offer。 */
+    public static boolean addOffers(MinecraftServer server, CompanyProfile p) {
+        if (server == null || p == null) return false;
+        ServerLevel ow = server.overworld();
+        List<CampaignStrikeSite> sites = CampaignStrikeSites.builtSites(ow);
+        if (sites.isEmpty()) return false;
+        Random rng = new Random(p.dayId * 0x2545F4914F6CDD1DL ^ p.id.getMostSignificantBits() ^ 0x5717L);
+        List<CampaignStrikeSite> pool = new ArrayList<>(sites);
+        int n = Math.min(StrikeConfig.STRIKE_OFFERS, pool.size());
+        for (int i = 0; i < n; i++) {
+            CampaignStrikeSite site = pool.remove(rng.nextInt(pool.size()));
+            StrikeTarget t = StrikeTargetPicker.pick(site.slot, site.name, site.x, site.z, site.radius,
+                    site.zoneX, site.zoneZ, site.zoneNames, site.zoneTags, rng.nextLong());
+            CompanyOffer o = new CompanyOffer(UUID.randomUUID(), CompanyContract.Kind.BOMB,
+                    0L, 0L, site.slot, 0L, "", 0, StrikeConfig.BONUS, (int) StrikeConfig.REQUIRED_YIELD,
+                    (int) (StrikeConfig.DURATION_TICKS / 20L), "", "", t.label(), true);
+            o.strike = t;
+            p.offers.add(o);
+        }
+        return n > 0;
+    }
+
+    public static int debt(CompanyProfile p) {
+        return StrikeRules.debt(p.contracts);
+    }
+
+    public static int activeStrikes(CompanyProfile p) {
+        return StrikeRules.activeStrikes(p.contracts);
+    }
+
+    /** 接任何合同前：有轰炸欠款就拒绝；接轰炸单时再看同时进行数。null = 可以接。 */
+    public static String acceptCheck(CompanyProfile p, CompanyOffer offer) {
+        return StrikeRules.acceptCheck(p.contracts, offer);
+    }
+
+    /** acceptOffer 建好合同后调用：挂上轰炸数据并开始拍照。 */
+    public static void start(ServerPlayer player, CompanyProfile p, CompanyContract c, CompanyOffer offer) {
+        ServerLevel ow = player.server.overworld();
+        long now = ow.getGameTime();
+        c.strike = StrikeContractData.start(offer.strike, now, player.getUUID());
+        StrikePhotoService.request(ow, p.id, c.id, offer.strike, now);
+        recount(player.server);
+        player.displayClientMessage(Component.literal("§6侦察机已起飞拍摄「" + offer.strike.label() + "」，照片冲洗好会送到背包"), false);
+    }
+
+    // ------------------------------------------------------------------ 爆炸
+
+    static void onBlast(ServerLevel level, double x, double z, double power, UUID owner) {
+        CompanySavedData data = CompanySavedData.get(level);
+        CompanyProfile p = data.byPlayer(owner);
+        if (p == null) return;
+        long now = level.getServer().overworld().getGameTime();
+        boolean dirty = false;
+        for (CompanyContract c : p.contracts) {
+            if (c.kind != CompanyContract.Kind.BOMB || c.strike == null || !c.active()) continue;
+            if (!StrikeRules.creditable(c.strike, owner, p.isMember(owner))) continue;
+            boolean reachedBefore = c.strike.reachedTick >= 0;
+            if (!c.strike.record(x, z, power, now)) continue;
+            c.progress = (int) Math.round(c.strike.delivered);
+            dirty = true;
+            if (!reachedBefore && c.strike.reachedTick >= 0) {
+                notifyMembers(level.getServer(), p, "§6轰炸当量已达标（" + c.progress + "），"
+                        + (StrikeConfig.SETTLE_GRACE_TICKS / 20) + " 秒后结算");
+            }
+        }
+        if (dirty) data.setDirty();
+    }
+
+    // ------------------------------------------------------------------ 每秒
+
+    /** CompanyEvents 每 20 tick。 */
+    public static void tick(MinecraftServer server) {
+        ServerLevel ow = server.overworld();
+        CompanySavedData data = CompanySavedData.get(ow);
+        long now = ow.getGameTime();
+        int active = 0;
+        boolean dirty = false;
+        for (CompanyProfile p : data.companies.values()) {
+            for (CompanyContract c : p.contracts) {
+                if (c.kind != CompanyContract.Kind.BOMB || c.strike == null) continue;
+                StrikeContractData d = c.strike;
+                if (c.active()) {
+                    if (d.due(now)) {
+                        settle(server, p, c, now, false);
+                        dirty = true;
+                    } else {
+                        active++;
+                    }
+                }
+                if (!c.claimed && d.photoState == StrikeContractData.PHOTO_PENDING && !StrikePhotoService.busy(c.id)) {
+                    StrikePhotoService.request(ow, p.id, c.id, d.target, d.startTick);
+                }
+                if (!c.claimed && d.photoState == StrikeContractData.PHOTO_READY && !d.photoGiven && d.acceptedBy != null) {
+                    ServerPlayer sp = server.getPlayerList().getPlayer(d.acceptedBy);
+                    if (sp != null) {
+                        giveItem(sp, c);
+                        d.photoGiven = true;
+                        dirty = true;
+                    }
+                }
+            }
+        }
+        StrikeHooks.setActive(active);
+        if (dirty) data.setDirty();
+    }
+
+    static void recount(MinecraftServer server) {
+        CompanySavedData data = CompanySavedData.get(server.overworld());
+        int n = 0;
+        for (CompanyProfile p : data.companies.values()) n += activeStrikes(p);
+        StrikeHooks.setActive(n);
+    }
+
+    private static void settle(MinecraftServer server, CompanyProfile p, CompanyContract c, long now, boolean abandon) {
+        StrikeResult r = c.strike.settle(now, abandon);
+        c.completed = true;
+        c.failed = r.grade.penalty();
+        c.progress = (int) Math.round(c.strike.delivered);
+        p.tradeRep = clampRep(p.tradeRep + r.rep);   // 声望在结算时就定（罚款拖着不交也照扣）
+        String head = "§6轰炸结算「" + c.strike.target.label() + "」：" + r.grade.zh()
+                + String.format("  框内 %.0f%%  CEP %.0f 格  当量 %.0f/%.0f", r.hitRatio * 100, r.cep, r.delivered,
+                StrikeConfig.REQUIRED_YIELD);
+        String tail = r.payout >= 0 ? "，回电台合同页领 " + r.payout + " 券" : "，罚款 " + (-r.payout) + " 券（回电台结清）";
+        notifyMembers(server, p, head + tail);
+        recount(server);
+    }
+
+    // ------------------------------------------------------------------ 电台操作
+
+    public static String claim(ServerPlayer player, CompanyProfile p, CompanyContract c) {
+        StrikeContractData d = c.strike;
+        if (d == null) {
+            c.failed = true;
+            c.claimed = true;
+            return "§c轰炸合同数据缺失，已作废";
+        }
+        if (c.claimed) return "§e已结清";
+        long now = player.server.overworld().getGameTime();
+        if (!d.settled) {
+            if (!d.due(now)) {
+                StrikeResult live = d.live();
+                return String.format("§e轰炸进行中：当量 %.0f/%.0f  框内 %.0f%%  剩余 %s", live.delivered,
+                        StrikeConfig.REQUIRED_YIELD, live.hitRatio * 100, clock(d.remaining(now)));
+            }
+            settle(player.server, p, c, now, false);
+        }
+        p.ensureDay(System.currentTimeMillis());
+        int room = Math.max(0, CompanyOps.dailyCap(p.tradeRep) - p.dayNetProfit);
+        int balance = ChequeCurrency.balanceInInventory(player.getInventory());
+        StrikeClaim cl = d.claim(balance, room);
+        String msg;
+        if (d.result.payout > 0) {
+            if (cl.give > 0) {
+                ChequeCurrency.giveChequePoints(player, cl.give);
+                p.dayNetProfit += cl.give;
+            }
+            msg = "§a轰炸「" + d.result.grade.zh() + "」+" + cl.give + " 券"
+                    + (cl.give < d.result.payout ? "（已触日封顶）" : "") + " 声望 " + p.tradeRep;
+        } else {
+            if (cl.take > 0 && !ChequeCurrency.tryTake(player, cl.take)) {
+                return "§c扣券失败，请整理背包后再试";
+            }
+            d.debt = cl.debtLeft;
+            msg = cl.finished
+                    ? "§c轰炸「" + d.result.grade.zh() + "」罚款已结清（扣 " + cl.take + " 券） 声望 " + p.tradeRep
+                    : "§c已扣 " + cl.take + " 券，仍欠 " + cl.debtLeft + " 券；结清前不能接新合同";
+        }
+        if (cl.finished) c.claimed = true;
+        CompanySavedData.get(player.serverLevel()).setDirty();
+        return msg;
+    }
+
+    public static String abandon(ServerPlayer player, CompanyProfile p, CompanyContract c) {
+        StrikeContractData d = c.strike;
+        if (d == null || c.claimed) return "§e已结束";
+        if (d.settled) return d.debt > 0 ? "§c罚款未结清，不能放弃" : "§e已结算，请领取";
+        settle(player.server, p, c, player.server.overworld().getGameTime(), true);
+        CompanySavedData.get(player.serverLevel()).setDirty();
+        return "§e已放弃轰炸合同，按到期结算：" + d.result.grade.zh()
+                + (d.result.payout < 0 ? "，罚款 " + (-d.result.payout) + " 券" : "");
+    }
+
+    /** 电台「补领照片」：照片已冲洗好就再发一张（照片不值钱，不限次数但一次一张）。 */
+    public static String givePhotoAgain(ServerPlayer player, CompanyProfile p, CompanyContract c) {
+        if (c == null || c.kind != CompanyContract.Kind.BOMB || c.strike == null) return "§c不是轰炸合同";
+        StrikeContractData d = c.strike;
+        if (d.photoState == StrikeContractData.PHOTO_FAILED) {
+            d.photoState = StrikeContractData.PHOTO_PENDING;
+            CompanySavedData.get(player.serverLevel()).setDirty();
+            return "§e照片重拍中，稍后再领";
+        }
+        if (d.photoState != StrikeContractData.PHOTO_READY) return "§e照片冲洗中，请稍候";
+        giveItem(player, c);
+        d.photoGiven = true;
+        CompanySavedData.get(player.serverLevel()).setDirty();
+        return "§a已补发侦察照片";
+    }
+
+    static void photoReady(MinecraftServer server, StrikePhotoJob job) {
+        CompanySavedData data = CompanySavedData.get(server.overworld());
+        CompanyProfile p = data.byId(job.companyId);
+        if (p == null) return;
+        for (CompanyContract c : p.contracts) {
+            if (!c.id.equals(job.contractId) || c.strike == null) continue;
+            if (job.packed != null) {
+                c.strike.photo = job.packed;
+                c.strike.photoState = StrikeContractData.PHOTO_READY;
+                RadarAddonMod.LOGGER.info("[Strike] recon photo for {} ready: {} bytes, {} loaded chunks, houses {}",
+                        c.strike.target.label(), job.packed.length, job.collector.loadedChunks, job.housesDrawn);
+            } else {
+                c.strike.photoState = StrikeContractData.PHOTO_FAILED;
+                RadarAddonMod.LOGGER.warn("[Strike] recon photo for {} failed: {}", c.strike.target.label(), job.error);
+            }
+            data.setDirty();
+        }
+    }
+
+    // ------------------------------------------------------------------ 物品
+
+    public static ItemStack photoItem(CompanyContract c) {
+        ItemStack st = new ItemStack(RadarAddonMod.RECON_PHOTO.get());
+        CompoundTag tag = new CompoundTag();
+        StrikeContractData d = c.strike;
+        tag.putUUID("cid", c.id);
+        tag.put("t", d.target.save());
+        tag.putByteArray("photo", d.photo);
+        tag.putString("film", d.target.filmCode());
+        tag.putString("date", d.dateText());
+        st.getOrCreateTag().put(ITEM_TAG, tag);
+        return st;
+    }
+
+    private static void giveItem(ServerPlayer sp, CompanyContract c) {
+        ItemStack st = photoItem(c);
+        if (!sp.getInventory().add(st)) sp.drop(st, false);
+        sp.displayClientMessage(Component.literal("§6侦察照片「" + c.strike.target.label() + "」已送到，右键查看"), false);
+    }
+
+    // ------------------------------------------------------------------ 工具
+
+    public static String clock(long ticks) {
+        long s = Math.max(0, ticks / 20L);
+        return String.format("%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60);
+    }
+
+    private static int clampRep(int v) {
+        return Math.max(0, Math.min(100, v));
+    }
+
+    private static void notifyMembers(MinecraftServer server, CompanyProfile p, String msg) {
+        for (UUID u : p.members) {
+            ServerPlayer sp = server.getPlayerList().getPlayer(u);
+            if (sp != null) sp.displayClientMessage(Component.literal(msg), false);
+        }
+    }
+}

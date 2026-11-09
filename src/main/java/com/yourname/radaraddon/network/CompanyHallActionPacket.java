@@ -25,7 +25,9 @@ public class CompanyHallActionPacket {
         LEAVE,
         ACCEPT_OFFER,
         COMPLETE,
-        ABANDON
+        ABANDON,
+        /** STRIKE-1：补领侦察照片（只在尾部追加，按序号编码）。 */
+        STRIKE_PHOTO
     }
 
     public final Action action;
@@ -71,6 +73,7 @@ public class CompanyHallActionPacket {
             }
             String msg = switch (pkt.action) {
                 case REFRESH -> pkt.intArg == 1 ? CompanyOps.refreshOffers(player) : null;
+                case STRIKE_PHOTO -> CompanyOps.strikePhoto(player, pkt.targetId);
                 case CREATE -> CompanyOps.create(player, pkt.strArg);
                 case RENAME -> CompanyOps.rename(player, pkt.strArg);
                 case INVITE -> CompanyOps.invite(player, pkt.strArg);
@@ -83,7 +86,8 @@ public class CompanyHallActionPacket {
             if (msg != null) {
                 player.displayClientMessage(Component.literal(msg), false);
             }
-            sync(player);
+            // REFRESH intArg=2：合同页定时轻量同步，不带照片字节（客户端已缓存）
+            sync(player, !(pkt.action == Action.REFRESH && pkt.intArg == 2));
         });
         ctx.get().setPacketHandled(true);
     }
@@ -96,9 +100,15 @@ public class CompanyHallActionPacket {
     }
 
     public static void sync(ServerPlayer player) {
+        sync(player, true);
+    }
+
+    public static void sync(ServerPlayer player, boolean withPhotos) {
+        CompanySnapshot snap = CompanySnapshot.build(player);
+        snap.withPhotos = withPhotos;
         RadarAddonNetwork.INSTANCE.send(
                 PacketDistributor.PLAYER.with(() -> player),
-                new CompanyHallSyncPacket(CompanySnapshot.build(player)));
+                new CompanyHallSyncPacket(snap));
     }
 
     public static void open(ServerPlayer player, BlockPos hallPos) {

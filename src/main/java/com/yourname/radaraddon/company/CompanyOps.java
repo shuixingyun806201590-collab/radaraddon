@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.company;
 
+import com.yourname.radaraddon.company.strike.StrikeConfig;
+import com.yourname.radaraddon.company.strike.StrikeOps;
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
 import com.yourname.radaraddon.economy.CommodityIds;
 import com.yourname.radaraddon.economy.MarketConfig;
@@ -33,6 +35,7 @@ public final class CompanyOps {
 
     public static CompanySnapshot snapshot(ServerPlayer player) {
         CompanySnapshot s = new CompanySnapshot();
+        s.gameTime = player.server.overworld().getGameTime();
         s.taovOk = TaovFactionBridge.available();
         s.chequePoints = ChequeCurrency.balanceInInventory(player.getInventory());
         CompanySavedData data = CompanySavedData.get(player.serverLevel());
@@ -181,15 +184,20 @@ public final class CompanyOps {
             if (o.id.equals(offerId)) { offer = o; break; }
         }
         if (offer == null) return "§c合同已过期，请刷新";
+        String strikeErr = StrikeOps.acceptCheck(p, offer);
+        if (strikeErr != null) return strikeErr;
         long now = System.currentTimeMillis();
+        boolean bomb = offer.kind == CompanyContract.Kind.BOMB;
         CompanyContract c = new CompanyContract(
                 UUID.randomUUID(), offer.kind, offer.fromIsland, offer.toIsland, offer.islandKey, offer.factionId,
                 offer.itemId, offer.count, offer.bonusCheque, offer.kind == CompanyContract.Kind.HOLD
                         ? offer.holdSec * 20 : offer.required,
-                now, now + CONTRACT_TTL_MS,
+                // 轰炸单按游戏 tick 计时（StrikeContractData），这里的毫秒只作显示参考
+                now, now + (bomb ? StrikeConfig.DURATION_TICKS * 50L : CONTRACT_TTL_MS),
                 offer.fromName, offer.toName, offer.islandName, offer.risk,
                 false, false, false, 0, 0);
         p.contracts.add(c);
+        if (bomb) StrikeOps.start(player, p, c, offer);
         p.offers.remove(offer);
         p.pruneContracts();
         CompanySavedData.get(player.serverLevel()).setDirty();
@@ -202,6 +210,7 @@ public final class CompanyOps {
         CompanyContract c = find(p, contractId);
         if (c == null) return "§c合同不存在";
         if (c.claimed) return "§e已结束";
+        if (c.kind == CompanyContract.Kind.BOMB) return StrikeOps.abandon(player, p, c);
         c.failed = true;
         c.claimed = true;
         p.tradeRep = Math.max(0, p.tradeRep - 1);
@@ -215,6 +224,7 @@ public final class CompanyOps {
         CompanyContract c = find(p, contractId);
         if (c == null) return "§c合同不存在";
         if (c.claimed) return "§e已领过";
+        if (c.kind == CompanyContract.Kind.BOMB) return StrikeOps.claim(player, p, c);
         if (c.failed) {
             c.claimed = true;
             CompanySavedData.get(player.serverLevel()).setDirty();
@@ -233,6 +243,12 @@ public final class CompanyOps {
             if (err != null) return err;
         }
         return pay(player, p, c);
+    }
+
+    public static String strikePhoto(ServerPlayer player, UUID contractId) {
+        CompanyProfile p = requireMember(player);
+        if (p == null) return "§e没有公司";
+        return StrikeOps.givePhotoAgain(player, p, find(p, contractId));
     }
 
     public static void onAiDestroyed(ServerLevel sl, Object blackboard, Object destroyType, BlockPos pos) {
@@ -276,6 +292,7 @@ public final class CompanyOps {
             p.ensureDay(now);
             for (CompanyContract c : p.contracts) {
                 if (!c.active()) continue;
+                if (c.kind == CompanyContract.Kind.BOMB) continue;   // StrikeOps.tick 按游戏 tick 管
                 if (now > c.expiresAtMs) {
                     c.failed = true;
                     dirty = true;
@@ -304,6 +321,12 @@ public final class CompanyOps {
     static void ensureOffers(ServerPlayer player, CompanyProfile p) {
         p.ensureDay(System.currentTimeMillis());
         if (!p.offers.isEmpty()) return;
+        // STRIKE-1：轰炸单不依赖 TAOV（目标是战役城市）
+        boolean strikes = StrikeOps.addOffers(player.server, p);
+        if (strikes) {
+            p.lastOfferMs = System.currentTimeMillis();
+            CompanySavedData.get(player.serverLevel()).setDirty();
+        }
         if (!TaovFactionBridge.available()) return;
         List<TaovFactionBridge.Contact> contacts =
                 TaovFactionBridge.listContacts(player, TaovFactionBridge.CONTACT_RANGE);
@@ -368,6 +391,9 @@ public final class CompanyOps {
             c.completed = true;
             TaovFactionBridge.bumpFriendliness(player.serverLevel(), player, c.islandKey, 0.008);
             return null;
+        }
+        if (c.kind == CompanyContract.Kind.BOMB) {
+            return "§e轰炸合同在合同页结算";
         }
         if (c.kind == CompanyContract.Kind.HOLD) {
             if (c.presenceTicks < Math.max(20, c.required)) {
@@ -492,10 +518,14 @@ public final class CompanyOps {
             case CARGO -> "货运";
             case SWEEP -> "清剿";
             case HOLD -> "驻守";
+            case BOMB -> "轰炸";
         };
     }
 
     private static String label(CompanyOffer o) {
+        if (o.kind == CompanyContract.Kind.BOMB && o.strike != null) {
+            return o.strike.label() + "  当量 " + o.required + "  奖" + o.bonusCheque;
+        }
         if (o.kind == CompanyContract.Kind.CARGO) {
             return CommodityIds.displayName(o.itemId) + " ×" + o.count + "  " + o.fromName + " → " + o.toName
                     + "  奖" + o.bonusCheque;
