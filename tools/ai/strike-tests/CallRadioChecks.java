@@ -34,6 +34,7 @@ public final class CallRadioChecks {
                 new int[]{1000, 940}, new int[]{1000, 960}, new String[]{"广场", "A区"}, new String[]{"", "A"}));
         soloBomb();
         phantomTown();
+        abandonPays();
         taovKindsSolo();
         retired();
         migration();
@@ -204,6 +205,28 @@ public final class CallRadioChecks {
         check(c.claimed && c.failed && !c.strike.settled && c.strike.debt == 0 && pe.tradeRep == rep && ChequeCurrency.LOG.isEmpty()
                 && StrikeRules.acceptCheck(pe.contracts, null) == null, "phantom_town_contract_void_no_fine");
         CampaignStrikeSites.PHANTOM.clear();
+    }
+
+    static void abandonPays() {
+        ServerPlayer fay = new ServerPlayer(server, "Fay");
+        ChequeCurrency.track(fay);
+        CompanyOffer o = offer(CompanyOps.snapshot(fay), CompanyContract.Kind.BOMB);
+        CompanyOps.acceptOffer(fay, o.id);
+        CompanyContract c = contract(fay, CompanyContract.Kind.BOMB);
+        ChequeCurrency.BAL.put(fay.getUUID(), 5000);   // cheques in the backpack
+        ChequeCurrency.LOG.clear();
+        String m = CompanyOps.abandon(fay, c.id);
+        check(c.strike.settled && c.claimed && c.strike.debt == 0 && ChequeCurrency.BAL.get(fay.getUUID()) == 5000 - StrikeConfig.PENALTY_TIMEOUT
+                && ChequeCurrency.LOG.equals(List.of("take Fay " + StrikeConfig.PENALTY_TIMEOUT)) && m.contains("已结清"), "abandon_settles_and_pays_in_one_click: " + m);
+        ServerPlayer gus = new ServerPlayer(server, "Gus");
+        ChequeCurrency.track(gus);
+        CompanyOffer o2 = offer(CompanyOps.snapshot(gus), CompanyContract.Kind.BOMB);
+        CompanyOps.acceptOffer(gus, o2.id);
+        CompanyContract c2 = contract(gus, CompanyContract.Kind.BOMB);
+        ChequeCurrency.BAL.put(gus.getUUID(), 300);
+        String m2 = CompanyOps.abandon(gus, c2.id);
+        check(!c2.claimed && c2.strike.debt == StrikeConfig.PENALTY_TIMEOUT - 300 && ChequeCurrency.BAL.get(gus.getUUID()) == 0 && m2.contains("仍欠"),
+                "abandon_short_of_money_takes_what_there_is: " + m2);
     }
 
     static void taovKindsSolo() {
