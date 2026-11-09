@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign.soldier;
 
+import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.aps.CiwsVsTargeting;
 import com.yourname.radaraddon.campaign.CampaignCiws;
 import com.yourname.radaraddon.campaign.CampaignGepardGun;
@@ -63,6 +64,9 @@ public final class SoldierBrainGoal extends Goal {
     private int lastState = -1;
     /** SOLDIER-3 (CS2 duels): ticks stood still, the chosen peek's spot and where it started, the sighting before the last. */
     private int stopTicks, lastPeek;
+    /** User 11-09: an RPG soldier's chosen spot to shell (a player's last seen spot) and until when it tries. */
+    private Vec3 shellAt;
+    private long shellUntil;
     private Vec3 peekSpot, peekOrigin, seenPrev, shipVel;
     private long seenPrevAt, seenAt;
     private Vec3 lastHunt;
@@ -115,14 +119,16 @@ public final class SoldierBrainGoal extends Goal {
         if (anti && aim != null && brain.state == SoldierBrain.ENGAGE && brain.gun.shouldered() && now % 2 == 0) cue = SoldierFire.seek(l, s, aim, ship);
         if (aim == null) cue = null;
 
-        sense.target = aim != null;
-        sense.targetDist = aim == null ? 0 : s.getEyePosition().distanceTo(aim);
+        if (SoldierKind.antiArmor(brain.kind)) shell(l, now);
+        Vec3 fireAt = aim != null ? aim : shellAt;
+        sense.target = fireAt != null;
+        sense.targetDist = fireAt == null ? 0 : s.getEyePosition().distanceTo(fireAt);
         sense.locked = cue != null;
         sense.goal = s.hasGoal;
         sense.atGoal = s.hasGoal && Math.hypot(s.getX() - s.goalX, s.getZ() - s.goalZ) <= AT_GOAL;
         sense.hurt = s.recentlyHurt();
         sense.coverNear = cover != null;
-        Vec3 threat = aim != null ? aim : lastSeen;
+        Vec3 threat = aim != null ? aim : shellAt != null ? shellAt : lastSeen;
         sense.inCover = threat != null && SoldierCover.covered(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), threat.x, threat.z);
         double[] aside = SiegeInfantry.aside(s);
         sense.yieldTank = aside != null;
@@ -163,13 +169,18 @@ public final class SoldierBrainGoal extends Goal {
         move(l, now, near, aside);
         face(threat);
         if (brain.fire) {
-            Vec3 at = brain.suppress ? lastSeen : aim;
+            Vec3 at = brain.suppress ? lastSeen : fireAt;
             if (at != null) {
                 if (anti) {
                     if (!SoldierFire.launch(l, s, at, cue)) brain.gun.reload();
                     cue = null;
                 } else if (SoldierKind.antiArmor(brain.kind)) {
-                    if (!SoldierFire.rocket(l, s, at, shipVel, rng)) brain.gun.reload();
+                    boolean onSpot = aim == null;   // shelling a last seen spot: no lead
+                    if (!SoldierFire.rocket(l, s, at, onSpot ? Vec3.ZERO : shipVel, rng)) brain.gun.reload();
+                    if (onSpot) {
+                        RadarAddonMod.LOGGER.debug("[Siege] RPG soldier {} shelled a player's last seen spot {}", s.getId(), at);
+                        shellAt = null;
+                    }
                 } else {
                     SoldierFire.shoot(l, s, at, sense.moving, brain.onTarget, rng);
                 }
@@ -211,6 +222,31 @@ public final class SoldierBrainGoal extends Goal {
             peekSpot = new Vec3(p[0], y, p[1]);
             sense.peek = type;
             return;
+        }
+    }
+
+    /**
+     * User 11-09: with no vehicle in sight and a loaded rocket, every SoldierRocket.SHELL_EVERY ticks the RPG soldier may pick the
+     * town's last sighting of a player (SoldierSearch, seen by a soldier) as a spot to shell (SoldierRocket.shell: fresh, in range,
+     * clear line, no soldier near it, small chance); it tries for SHELL_HOLD ticks.
+     */
+    private void shell(ServerLevel l, long now) {
+        if (aim != null) { shellAt = null; return; }
+        if (shellAt != null && now > shellUntil) shellAt = null;
+        if (shellAt != null || brain.gun.reloading() || brain.gun.rounds <= 0) return;
+        if ((now + s.getId()) % SoldierRocket.SHELL_EVERY != 0) return;
+        SoldierSearch m = SiegeInfantry.searchOf(s.town());
+        if (m == null) return;
+        int bx = Mth.floor(m.x), bz = Mth.floor(m.z);
+        Vec3 spot = new Vec3(m.x, groundY(l, m.x, m.z) + 1.0, m.z);
+        Vec3 eye = s.getEyePosition();
+        double dist = eye.distanceTo(spot);
+        boolean near = false;
+        for (SiegeSoldier o : SiegeInfantry.of(s.town())) if (o.isAlive() && o.position().distanceToSqr(spot) <= SoldierRocket.SHELL_CLEAR * SoldierRocket.SHELL_CLEAR) { near = true; break; }
+        boolean fresh = m.seen && l.getChunkSource().getChunkNow(bx >> 4, bz >> 4) != null;
+        if (SoldierRocket.shell(fresh, now - m.at, dist, SoldierKind.RANGE[brain.kind], fresh && clear(l, eye, spot, 0L), near, rng.nextDouble())) {
+            shellAt = spot;
+            shellUntil = now + SoldierRocket.SHELL_HOLD;
         }
     }
 
