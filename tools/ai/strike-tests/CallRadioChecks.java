@@ -100,6 +100,17 @@ public final class CallRadioChecks {
         for (ItemStack st : alice.inv.items) if (st.getTag() != null && st.getTag().contains(StrikeOps.ITEM_TAG)) aliceHasPhoto = true;
         for (ItemStack st : bob.inv.items) if (st.getTag() != null && st.getTag().contains(StrikeOps.ITEM_TAG)) bobHasPhoto = true;
         check(ca.strike.photoState == StrikeContractData.PHOTO_READY && aliceHasPhoto && !bobHasPhoto, "solo_photo_to_acceptor_only");
+        // user 11-09 "照片什么也没有": 补领照片 retakes from the chunks loaded now and hands the new print over when developed
+        boolean logged = false;
+        for (String line : com.yourname.radaraddon.RadarAddonMod.LOGGER.lines) if (line.startsWith("I [Strike] recon photo for")) logged = true;
+        check(logged, "photo_ready_logs_diagnostics");
+        int before = alice.inv.items.size();
+        String retake = CompanyOps.strikePhoto(alice, ca.id);
+        check(retake.contains("重新拍摄") && ca.strike.photoState == StrikeContractData.PHOTO_PENDING && !ca.strike.photoGiven, "photo_retake_requested: " + retake);
+        developPhotos();
+        server.overworld.time += 20;
+        StrikeOps.tick(server);
+        check(ca.strike.photoState == StrikeContractData.PHOTO_READY && alice.inv.items.size() == before + 1, "photo_retake_delivered");
 
         for (int i = 0; i < 8; i++) bomb(alice, ta.cx + (i % 3) - 1, ta.cz + (i / 3) - 1);
         check(ca.strike.delivered == 256 && ca.strike.reachedTick >= 0, "solo_own_bombs_counted");

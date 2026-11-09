@@ -58,6 +58,15 @@ public final class CampaignStrikeSites {
         return CampaignCityData.get(l).state[slot] == CampaignCityData.BUILT;
     }
 
+    /** 诊断：为什么拿不到这座城的规划（状态、快照、规划器版本）。 */
+    public static String planStatus(ServerLevel l, int slot) {
+        if (l == null || slot < 0 || slot >= CampaignCityData.SLOTS) return "bad slot " + slot;
+        CampaignCityData cd = CampaignCityData.get(l);
+        return "slot " + slot + " state " + cd.state[slot] + " centre " + cd.x[slot] + "," + cd.z[slot] + " r " + cd.radius[slot]
+                + " snapshot " + (cd.heights[slot] != null) + " planner v" + cd.planner[slot]
+                + " compatible " + com.yourname.radaraddon.campaign.city.CityPlanner.compatible(cd.planner[slot]);
+    }
+
     /** 城区建城前地面快照（种子地形），没有则 null。只读，可交给工作线程。 */
     public static CityHeights heights(ServerLevel l, int slot) {
         if (l == null || slot < 0 || slot >= CampaignCityData.SLOTS) return null;

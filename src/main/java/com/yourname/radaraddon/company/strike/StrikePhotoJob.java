@@ -23,6 +23,9 @@ public final class StrikePhotoJob {
     public volatile byte[] packed;
     public volatile String error;
     public volatile boolean housesDrawn;
+    /** 诊断：城市规划拿到没有、为什么没有；照片像素统计。 */
+    public volatile String planNote = "";
+    public volatile String stats = "";
 
     public StrikePhotoJob(int generation, UUID companyId, UUID contractId, StrikeTarget target, StrikePhotoInput input,
                           CityHeights heights, CompletableFuture<CityPlan> plan, int fallbackGround) {

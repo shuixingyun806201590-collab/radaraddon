@@ -226,6 +226,7 @@ public class CompanyHallScreen extends Screen {
         if (railTech != null) railTech.visible = home;
         if (railFactory != null) railFactory.visible = home;
         if (railContracts != null) railContracts.visible = home;
+        if (railNews != null) railNews.visible = home;   // STRIKE-1 fix: the 04 button sat over the contract page
         if (btnRefresh != null) btnRefresh.visible = home;
         if (btnBack != null) btnBack.visible = !home;
 
@@ -320,7 +321,9 @@ public class CompanyHallScreen extends Screen {
             // 合同页每 2 秒轻量同步（不带照片字节）：倒计时、已投当量、精度
             if (++contractTick >= 40) {
                 contractTick = 0;
-                RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH, null, 2, ""));
+                // user 11-09 "一直在冲洗中": the light sync carries no photo bytes, so a photo developed after the page was
+                // opened never arrived. A ready photo the client does not hold asks for one full sync instead.
+                RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH, null, missingPhoto() ? 0 : 2, ""));
             }
         } else {
             contractTick = 0;
@@ -1234,19 +1237,35 @@ public class CompanyHallScreen extends Screen {
         }
     }
 
+    /** A strike contract whose photo the server has developed but whose bytes this client does not hold. */
+    private boolean missingPhoto() {
+        for (CompanyContract c : snap.contracts) {
+            if (c.strike == null || c.strike.photoState != StrikeContractData.PHOTO_READY) continue;
+            if ((c.strike.photo == null || c.strike.photo.length == 0) && ReconPhotoTextures.bytes(c.id) == null) return true;
+        }
+        return false;
+    }
+
     private void renderStrikeDetail(GuiGraphics g, UUID cid, StrikeTarget t, StrikeContractData d, int x, int top, int w, int bot) {
         RadarGuiTheme.drawSectionLabel(g, font, "轰炸合同 · " + t.label() + "  " + t.code, x, top, w);
-        int textW = Math.min(170, w / 3);
-        int side = Math.max(64, Math.min(w - textW - 24, bot - top - 40));
-        int px = x + 6, py = top + 20;
+        // user 11-09 screenshot: the print covered the header and the button row and pushed the text off the right edge. The
+        // text column is as wide as its longest line; the print (with its paper border and foot) fits between header and buttons.
+        int textW = Math.max(font.width(StrikeScoring.rewardLine()), font.width(StrikeScoring.penaltyLine())) + 8;
+        int availH = bot - top - 18;
+        int sideByH = (int) Math.floor(availH / (1 + 1.0 / 24 + 1.0 / 8)) - 2;
+        int side = Math.max(64, Math.min(w - textW - 24, sideByH));
+        int pad = Math.max(4, side / 24);
+        int px = x + 6 + pad, py = top + 16 + pad;
         byte[] packed = d == null ? null : (d.photo != null && d.photo.length > 0 ? d.photo : ReconPhotoTextures.bytes(cid));
         if (d == null) {
             g.fill(px, py, px + side, py + side, 0xFF1A140E);
             g.drawCenteredString(font, "接单后侦察机拍摄目标区", px + side / 2, py + side / 2 - 4, 0xFFD8CCB0);
         } else {
-            ReconPhotoDraw.draw(g, font, cid, t, packed, px, py, side, d.hits);
+            String wait = d.photoState == StrikeContractData.PHOTO_FAILED ? "照片失败，点「补领照片」重拍"
+                    : d.photoState == StrikeContractData.PHOTO_READY ? "照片已冲好，取回中…" : "照片冲洗中…";
+            ReconPhotoDraw.draw(g, font, cid, t, packed, px, py, side, d.hits, wait);
         }
-        int tx = px + side + 14, ty = py;
+        int tx = px + side + pad + 12, ty = py;
         int col = RadarGuiTheme.C_TEXT;
         g.drawString(font, String.format("框心 %.0f, %.0f", t.cx, t.cz), tx, ty, col, false);
         ty += 12;
