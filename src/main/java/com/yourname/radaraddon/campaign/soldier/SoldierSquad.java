@@ -17,6 +17,9 @@ public final class SoldierSquad {
     public int leg;
     public long legSince = Long.MIN_VALUE / 2, leaveAt = Long.MAX_VALUE;
     public boolean searching;
+    /** SOLDIER-3: where and when a member last fell (its killer's spot): members close by trade it (SoldierDuel). */
+    public double tradeX, tradeY, tradeZ;
+    public long tradeAt = Long.MIN_VALUE / 2;
 
     /** The patrol point now, or null. */
     public double[] waypoint() {

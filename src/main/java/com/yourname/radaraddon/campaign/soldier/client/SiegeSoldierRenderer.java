@@ -33,7 +33,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SiegeSoldier> {
         for (int k = 0; k < SoldierKind.COUNT; k++)
             for (int p = SoldierPose.HOLD; p <= SoldierPose.RELOAD; p++) {
                 String id = SoldierKind.model(k, p);
-                if (k == SoldierKind.VERBA && p == SoldierPose.RELOAD) continue;   // VERBA reload shows hold
+                if (SoldierKind.launcher(k) && p == SoldierPose.RELOAD) continue;   // launchers show hold for reload
                 boolean json = context.getResourceManager().getResource(new ResourceLocation("radaraddon", "sam_models/" + id + ".json")).isPresent();
                 boolean png = context.getResourceManager().getResource(SamModels.texture(id)).isPresent();
                 if (json && png) { found++; SamModels.ready(id); } else missing.add(id + (json ? "" : " json") + (png ? "" : " png"));

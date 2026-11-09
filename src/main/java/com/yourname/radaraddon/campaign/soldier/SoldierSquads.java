@@ -23,6 +23,23 @@ public final class SoldierSquads {
 
     /** Kinds of a squad of n (clamped to 4..6). */
     public static int[] compose(int n, boolean playersFlying) {
+        return compose(n, playersFlying, false);
+    }
+
+    /**
+     * SOLDIER-3: as above, and when a player in town rides a ground / surface VS vehicle, one rifleman carries an RPG instead
+     * (the last place before the shoulder SAM's).
+     */
+    public static int[] compose(int n, boolean playersFlying, boolean playersInVehicles) {
+        int[] k = composeBase(n, playersFlying);
+        if (playersInVehicles) {
+            int at = playersFlying ? k.length - 2 : k.length - 1;
+            if (at >= 1 && k[at] == SoldierKind.RIFLE) k[at] = SoldierKind.RPG;
+        }
+        return k;
+    }
+
+    private static int[] composeBase(int n, boolean playersFlying) {
         n = Math.max(MIN, Math.min(MAX, n));
         int[] k = new int[n];
         for (int i = 0; i < n; i++) k[i] = SoldierKind.RIFLE;

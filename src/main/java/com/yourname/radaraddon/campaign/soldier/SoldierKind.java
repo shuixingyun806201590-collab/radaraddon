@@ -9,35 +9,35 @@ package com.yourname.radaraddon.campaign.soldier;
  * Pure Java (no Minecraft), top-level.
  */
 public final class SoldierKind {
-    public static final int RIFLE = 0, LMG = 1, SNIPER = 2, VERBA = 3, COUNT = 4;
+    public static final int RIFLE = 0, LMG = 1, SNIPER = 2, VERBA = 3, RPG = 4, COUNT = 5;
     /** Art model prefixes (sam_models/soldier_<name>_<pose>.json, delivered on art/soldier-20261106). */
-    public static final String[] ART = {"rifle", "lmg", "sniper", "verba"};
-    public static final String[] WORDS = {"步枪兵", "机枪手", "精确射手", "肩扛防空兵"};
+    public static final String[] ART = {"rifle", "lmg", "sniper", "verba", "rpg"};
+    public static final String[] WORDS = {"步枪兵", "机枪手", "精确射手", "肩扛防空兵", "火箭筒兵"};
 
     /**
      * SOLDIER-2 (user 11-09 "伤害无视护甲，大约 4~5 发打死玩家，机枪 6 发，狙击枪 3 发"): damage per round to a player, dealt as
      * radaraddon:soldier_shot (bypasses armour and enchantments; SoldierDamage) by both the hitscan and the Musket Mod bullet:
      * a full 20-health player falls to 5 rifle, 6 MG or 3 marksman rounds. VERBA: the missile decides.
      */
-    public static final float[] PLAYER_DAMAGE = {4.5f, 3.4f, 8.0f, 0f};
+    public static final float[] PLAYER_DAMAGE = {4.5f, 3.4f, 8.0f, 0f, 0f};
     /** Damage per round to anything but a player (other mobs, Musket Mod bullets at non-players): unchanged by SOLDIER-2. */
-    public static final float[] DAMAGE = {3.0f, 2.5f, 9.0f, 0f};
+    public static final float[] DAMAGE = {3.0f, 2.5f, 9.0f, 0f, 0f};
     /** Ticks between rounds inside a burst (rifle 600/min, MG 650/min, marksman one aimed shot per 1.6 s). */
-    public static final int[] INTERVAL = {2, 2, 32, 0};
+    public static final int[] INTERVAL = {2, 2, 32, 0, 0};
     /** Rounds per burst: [min, max]. The marksman fires single shots; the MG holds long bursts to pin. */
-    public static final int[][] BURST = {{3, 5}, {8, 15}, {1, 1}, {1, 1}};
+    public static final int[][] BURST = {{3, 5}, {8, 15}, {1, 1}, {1, 1}, {1, 1}};
     /** Ticks between bursts: [min, max]. */
-    public static final int[][] PAUSE = {{20, 40}, {16, 30}, {0, 0}, {0, 0}};
+    public static final int[][] PAUSE = {{20, 40}, {16, 30}, {0, 0}, {0, 0}, {0, 0}};
     /** Magazine (rounds); VERBA: one missile in the tube, the next after the cooldown (RELOAD). */
-    public static final int[] MAGAZINE = {30, 100, 10, 1};
+    public static final int[] MAGAZINE = {30, 100, 10, 1, 1};
     /** Reload ticks: the art's reload clip is 64 ticks (3.2 s); the MG box takes the same clip. VERBA: launcher cooldown. */
-    public static final int[] RELOAD = {64, 64, 64, 600};
+    public static final int[] RELOAD = {64, 64, 64, 600, 160};
     /** Engagement range in blocks. VERBA: the man-portable seeker's lock range. */
-    public static final double[] RANGE = {72, 96, 140, 400};
+    public static final double[] RANGE = {72, 96, 140, 400, 90};
     /** Aim scatter, one standard deviation in degrees, standing still. Walking doubles it. */
-    public static final double[] SIGMA_DEG = {1.6, 2.4, 0.15, 0};
+    public static final double[] SIGMA_DEG = {1.6, 2.4, 0.15, 0, 0};
     /** Chance a round that strikes a VS vehicle's soft block (hardness <= 2) chips it: small damage only (D7). */
-    public static final double[] VEHICLE_CHIP = {0.08, 0.06, 0.20, 0};
+    public static final double[] VEHICLE_CHIP = {0.08, 0.06, 0.20, 0, 0};
     /** Hardest block (destroy speed) a soldier's round can chip; harder armour is never damaged. */
     public static final float CHIP_HARDNESS = 2.0f;
     /** Ticks to shoulder the weapon before the first round (the aim clip's raise: 1.2 s). */
@@ -55,6 +55,16 @@ public final class SoldierKind {
         return valid(kind) ? kind : RIFLE;
     }
 
+    /** SOLDIER-3 (user 11-09): the RPG soldier fights players' ground / surface VS vehicles only, with HE rockets (SoldierRocket). */
+    public static boolean antiArmor(int kind) {
+        return kind == RPG;
+    }
+
+    /** A launcher (shoulder SAM or RPG): one shot, a long reload, no rifle-style moving up. */
+    public static boolean launcher(int kind) {
+        return kind == VERBA || kind == RPG;
+    }
+
     /** True for the shoulder SAM: it engages aircraft only, and only aircraft (D7). */
     public static boolean antiAir(int kind) {
         return kind == VERBA;
@@ -67,7 +77,7 @@ public final class SoldierKind {
         switch (pose) {
             case SoldierPose.WALK: p = "walk"; break;
             case SoldierPose.AIM: p = "aim"; break;
-            case SoldierPose.RELOAD: p = k == VERBA ? "hold" : "reload"; break;
+            case SoldierPose.RELOAD: p = launcher(k) ? "hold" : "reload"; break;
             default: p = "hold";
         }
         return "soldier_" + ART[k] + "_" + p;

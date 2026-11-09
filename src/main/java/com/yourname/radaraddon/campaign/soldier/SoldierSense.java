@@ -30,4 +30,9 @@ public final class SoldierSense {
     public boolean searchPoint, atSearch;
     /** SOLDIER-2: the current patrol spot is reached. */
     public boolean atPatrol;
+    /** SOLDIER-3 (CS2 duels): ticks the soldier has stood still (counter-strafe; default: long still). */
+    public int stoppedTicks = 99;
+    /** SOLDIER-3: the peek the goal picked (SoldierDuel NONE / SHOULDER / WIDE), its spot reached, back at where it started. */
+    public int peek;
+    public boolean atPeek, atOrigin = true;
 }

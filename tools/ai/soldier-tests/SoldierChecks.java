@@ -39,6 +39,7 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("contract")) contract();
         if (only.isEmpty() || only.contains("soldier2")) soldier2();
         if (only.isEmpty() || only.contains("soldier2b")) soldier2b();
+        if (only.isEmpty() || only.contains("soldier3")) soldier3();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -804,6 +805,123 @@ public final class SoldierChecks {
         check(goal.contains("SiegeInfantry.sighted(") && goal.contains("SiegeInfantry.visited(") && goal.contains("SiegeInfantry.searchSpot("), "contract: soldiers report, search and are assigned cells");
         check(inf.contains("SoldierPatrol.route(") && inf.contains("patrolStep(") && inf.contains("q.searching ="), "contract: squads patrol their loop or search");
         check(Files.exists(root.resolve("docs/ai/reference/soldier-ai-research.md")), "contract: the research note is in the repo");
+    }
+
+    static void soldier3() {
+        // RPG: the rocket leads and lifts for a moving vehicle (vanilla arrow flight)
+        Random rng = new Random(11);
+        double[][] cases = {{40, 0, 0, 0}, {60, 0, 0.3, 0}, {80, 0, -0.25, 0.1}, {30, 0, 0.4, 0.2}, {85, 0, 0.2, -0.2}};
+        for (double[] c : cases) {
+            double[] from = {0, 65, 0}, at = {0, 64, c[0]}, vel = {c[2], 0, c[3]};
+            double[] dir = SoldierRocket.aim(from, at, vel);
+            // fly it and find the closest pass to the moving target
+            double best = Double.MAX_VALUE;
+            for (int t = 1; t < 120; t++) {
+                double[] p = SoldierRocket.position(from, dir, t), q = {at[0] + vel[0] * t, at[1] + vel[1] * t, at[2] + vel[2] * t};
+                best = Math.min(best, Math.sqrt(Math.pow(p[0] - q[0], 2) + Math.pow(p[1] - q[1], 2) + Math.pow(p[2] - q[2], 2)));
+            }
+            check(best < 1.5, "rocket: leads a vehicle at " + c[0] + " m moving (" + c[2] + ", " + c[3] + ") - passes within " + String.format("%.2f", best));
+        }
+        double[] straight = SoldierRocket.aim(new double[]{0, 65, 0}, new double[]{0, 65, 80}, new double[]{0, 0, 0});
+        check(straight[1] > 0.02, "rocket: lifts for the drop at 80 m (" + straight[1] + ")");
+        // RPG targets: players' ground vehicles only, not too close, not people, not aircraft
+        List<SoldierContact> l = new ArrayList<>(List.of(c(SoldierContact.PERSON, 3, 30), c(SoldierContact.AIR, 1, 50), c(SoldierContact.GROUND, 2, 60)));
+        check(SoldierTargets.pick(SoldierKind.RPG, l, 0) == 2, "RPG: takes the ground vehicle, not the person or the aircraft");
+        check(SoldierTargets.pick(SoldierKind.RPG, List.of(c(SoldierContact.GROUND, 2, 6)), 0) < 0, "RPG: never a vehicle inside 10 m (blast, backblast)");
+        check(SoldierTargets.pick(SoldierKind.RPG, List.of(c(SoldierContact.GROUND, 2, 85)), 0) == 0, "RPG: full 90 m range on vehicles");
+        check(SoldierTargets.pick(SoldierKind.RIFLE, List.of(c(SoldierContact.GROUND, 2, 70)), 0) < 0, "rifle still only shoots vehicles inside 80% of its range");
+        // squads: one RPG when players ride ground vehicles, alongside the shoulder SAM when someone flies
+        int[] k1 = SoldierSquads.compose(5, false, true), k2 = SoldierSquads.compose(6, true, true), k3 = SoldierSquads.compose(6, false, false);
+        check(count(k1, SoldierKind.RPG) == 1 && count(k1, SoldierKind.LMG) == 1 && count(k1, SoldierKind.SNIPER) == 1, "squad: RPG for players in vehicles (" + Arrays.toString(k1) + ")");
+        check(count(k2, SoldierKind.RPG) == 1 && count(k2, SoldierKind.VERBA) == 1, "squad: RPG and shoulder SAM together (" + Arrays.toString(k2) + ")");
+        check(count(k3, SoldierKind.RPG) == 0, "squad: no RPG with nobody in a vehicle");
+        check(SoldierKind.RELOAD[SoldierKind.RPG] >= 120 && SoldierKind.MAGAZINE[SoldierKind.RPG] == 1, "RPG: one rocket, a long reload");
+        check(SoldierKind.model(SoldierKind.RPG, SoldierPose.RELOAD).equals("soldier_rpg_hold"), "RPG: reload shows hold (no reload clip)");
+        // the RPG's own model: built by tools/ai/build_soldier_rpg.py, files present
+        for (String pose : new String[]{"hold", "walk", "aim"})
+            check(Files.exists(root.resolve("src/main/resources/assets/radaraddon/sam_models/soldier_rpg_" + pose + ".json"))
+                    && Files.exists(root.resolve("src/main/resources/assets/radaraddon/textures/sam/soldier_rpg_" + pose + ".png")), "RPG art: soldier_rpg_" + pose);
+
+        // CS2 duels: peek choice, peek spots, reaction, counter-strafe
+        check(SoldierDuel.choose(true, false, false, false, 0.1) == SoldierDuel.NONE, "duel: nothing known, no peek");
+        check(SoldierDuel.choose(false, true, true, false, 0.9) == SoldierDuel.WIDE, "duel: a trade always swings wide");
+        check(SoldierDuel.choose(false, true, false, false, 0.1) == SoldierDuel.NONE, "duel: no peek from the open");
+        int wideHold = 0, wideMove = 0;
+        for (int i = 0; i < 100; i++) { if (SoldierDuel.choose(true, true, false, true, i / 100.0) == SoldierDuel.WIDE) wideHold++; if (SoldierDuel.choose(true, true, false, false, i / 100.0) == SoldierDuel.WIDE) wideMove++; }
+        check(wideHold > wideMove, "duel: a player holding an angle gets the wide swing more often (" + wideHold + " vs " + wideMove + ")");
+        double[] sh = SoldierDuel.peekPoint(0, 0, 0, 20, SoldierDuel.SHOULDER, 1), wd = SoldierDuel.peekPoint(0, 0, 0, 20, SoldierDuel.WIDE, 1);
+        check(Math.abs(Math.hypot(sh[0], sh[1]) - SoldierDuel.SHOULDER_OFF) < 1e-6 && Math.abs(sh[1]) < 1e-6, "duel: a shoulder peek steps just out to the side");
+        check(Math.abs(Math.abs(wd[0]) - SoldierDuel.WIDE_OFF) < 1e-6 && Math.abs(wd[1] - SoldierDuel.WIDE_FORWARD) < 1e-6, "duel: a wide swing goes far out and a little forward");
+        check(SoldierDuel.peekPoint(0, 0, 0, 20, SoldierDuel.WIDE, -1)[0] == -SoldierDuel.peekPoint(0, 0, 0, 20, SoldierDuel.WIDE, 1)[0], "duel: either side");
+        check(SoldierDuel.react(true) < SoldierDuel.react(false), "duel: pre-aimed answers faster");
+        check(SoldierDuel.choose(true, true, false, false, SoldierDuel.SHOULDER, 0.1) == SoldierDuel.WIDE, "duel: bait with a shoulder peek, then swing wide");
+        int sh0 = 0;
+        for (int i = 0; i < 100; i++) if (SoldierDuel.choose(true, true, false, false, i / 100.0) == SoldierDuel.SHOULDER) sh0++;
+        check(sh0 >= 60, "duel: without knowing where the holder sits, mostly a shoulder (jiggle) peek (" + sh0 + ")");
+        check(!SoldierDuel.mayFire(0) && SoldierDuel.mayFire(SoldierDuel.STOP_TICKS), "duel: counter-strafe before firing");
+
+        // brain: hold the angle, then peek, a shoulder peek comes back; reaction time; no round while moving
+        SoldierBrain b = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense sn = new SoldierSense();
+        sn.target = true;
+        sn.inCover = true;
+        for (int i = 0; i < 40; i++) b.step(sn, rng);
+        sn.target = false;
+        sn.searchPoint = true;
+        int st = -1;
+        for (int i = 0; i < SoldierBrain.AIM_HOLD + 3; i++) st = b.step(sn, rng).state;
+        check(st == SoldierBrain.ANGLE && b.pose == SoldierPose.AIM && b.aiming, "brain: holds the angle from cover, weapon up");
+        sn.peek = SoldierDuel.SHOULDER;
+        for (int i = 0; i < SoldierDuel.ANGLE_MAX + 2 && b.state != SoldierBrain.PEEK; i++) b.step(sn, rng);
+        check(b.state == SoldierBrain.PEEK && b.go == SoldierBrain.GO_PEEK, "brain: then peeks");
+        sn.atPeek = true;
+        sn.atOrigin = false;
+        for (int i = 0; i < SoldierDuel.SHOULDER_LOOK + 2; i++) b.step(sn, rng);
+        check(b.state == SoldierBrain.RETURN && b.go == SoldierBrain.GO_RETURN, "brain: a shoulder peek looks, then goes back");
+        // reaction: a pre-aimed soldier (from ANGLE) fires sooner than a fresh one
+        int pre = firstShot(true), fresh = firstShot(false);
+        check(pre >= 0 && fresh >= 0 && pre < fresh, "brain: pre-aimed fires first (" + pre + " vs " + fresh + " ticks)");
+        // counter-strafe: no round while moving
+        SoldierBrain mv = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense ms = new SoldierSense();
+        ms.target = true;
+        ms.stoppedTicks = 0;
+        int moving = 0;
+        for (int i = 0; i < 80; i++) if (mv.step(ms, rng).fire) moving++;
+        check(moving == 0, "brain: never fires while moving (counter-strafe)");
+        // the RPG never moves up rifle-style and does not peek
+        SoldierBrain rpg = new SoldierBrain(SoldierKind.RPG);
+        SoldierSense rs = new SoldierSense();
+        rs.target = true;
+        rs.tacticPoint = true;
+        boolean adv = false;
+        for (int i = 0; i < 200; i++) adv |= rpg.step(rs, rng).state == SoldierBrain.ADVANCE;
+        check(!adv, "RPG: no rifle-style moving up");
+        check(rpg.gun.fired >= 1 && rpg.gun.fired <= 2, "RPG: fires its rocket, then the long reload (" + rpg.gun.fired + ")");
+
+        // contract
+        String goal = src("campaign/soldier/SoldierBrainGoal.java"), fire = src("campaign/soldier/SoldierFire.java");
+        check(fire.contains("FarrocketexplosiontansheEntity") && fire.contains("SoldierRocket.aim("), "contract: the RPG fires this mod's HE rocket, led and lifted");
+        check(goal.contains("SoldierDuel.choose(") && goal.contains("sense.stoppedTicks"), "contract: the goal feeds peeks and counter-strafe");
+        check(src("campaign/soldier/SiegeSoldier.java").contains("SiegeInfantry.down("), "contract: a fallen soldier calls the trade");
+    }
+
+    /** Ticks from a target appearing to the first round, for a soldier whose weapon is already up (pre-aimed) or not. */
+    static int firstShot(boolean preAimed) {
+        Random rng = new Random(2);
+        SoldierBrain b = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense s = new SoldierSense();
+        if (preAimed) {
+            s.target = true;
+            s.inCover = true;
+            for (int i = 0; i < 40; i++) b.step(s, rng);
+            s.target = false;
+            s.searchPoint = true;
+            for (int i = 0; i < SoldierBrain.AIM_HOLD + 5; i++) b.step(s, rng);   // holding the angle, weapon up
+        }
+        s.target = true;
+        for (int i = 0; i < 80; i++) if (b.step(s, rng).fire) return i;
+        return -1;
     }
 
     static String src2(String rel) {

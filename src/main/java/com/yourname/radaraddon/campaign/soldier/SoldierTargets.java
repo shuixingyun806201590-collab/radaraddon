@@ -39,13 +39,14 @@ public final class SoldierTargets {
     public static boolean allowed(int kind, SoldierContact c, double range) {
         if (c == null || c.protectedSide || !c.visible || c.dist > range) return false;
         if (SoldierKind.antiAir(kind)) return c.type == SoldierContact.AIR;
+        if (SoldierKind.antiArmor(kind)) return c.type == SoldierContact.GROUND && c.dist >= SoldierRocket.MIN_RANGE;
         if (c.type == SoldierContact.AIR) return false;
         return c.type == SoldierContact.PERSON || c.dist <= range * VEHICLE_SHARE;
     }
 
     /** Lower is better: people before vehicles for gunners, then nearest. */
     static double score(int kind, SoldierContact c) {
-        double bias = !SoldierKind.antiAir(kind) && c.type == SoldierContact.GROUND ? 10_000 : 0;
+        double bias = !SoldierKind.launcher(kind) && c.type == SoldierContact.GROUND ? 10_000 : 0;
         return bias + c.dist;
     }
 }

@@ -41,7 +41,7 @@ public final class SoldierFire {
     /** Campaign-side stamp on the soldier's missile (CampaignCombat / CampaignBases never intercept a stamped round; resolves to no unit). */
     static final long SOURCE = -870000L;
     private static final long SEEKER_RACK = 0x534f4c4449455200L;   // "SOLDIER"
-    static final float[] PITCH = {1.25f, 1.0f, 0.7f, 1.0f}, VOLUME = {1.6f, 2.0f, 2.6f, 2.0f};
+    static final float[] PITCH = {1.25f, 1.0f, 0.7f, 1.0f, 1.0f}, VOLUME = {1.6f, 2.0f, 2.6f, 2.0f, 2.0f};
 
     private SoldierFire() {}
 
@@ -60,7 +60,7 @@ public final class SoldierFire {
     /** onTarget: ticks since this target was first seen (SOLDIER-2: the first second is looser, no instant lock). */
     static int shoot(ServerLevel l, SiegeSoldier s, Vec3 aim, boolean walking, int onTarget, Random rng) {
         int kind = s.kind();
-        if (SoldierKind.antiAir(kind) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return SoldierShot.MISS;
+        if (SoldierKind.launcher(kind) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return SoldierShot.MISS;
         Vec3 from = muzzle(s, aim);
         double range = SoldierKind.RANGE[kind];
         double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget), rng);
@@ -155,6 +155,35 @@ public final class SoldierFire {
         if (!l.addFreshEntity(arrow)) return false;
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.ROCKET_LAUNCHER.get(), SoundSource.HOSTILE, 2.0F, 0.6F);
         RcwsFireFx.cannonMuzzle(l, eye.add(look.scale(-0.8)), look.scale(-1));
+        return true;
+    }
+
+    /**
+     * SOLDIER-3: the RPG soldier's HE rocket at a player's vehicle - this mod's FarrocketexplosiontansheEntity (its own blast and
+     * block damage), led and lifted by SoldierRocket, scattered SoldierRocket.SPREAD_DEG, stamped CampaignSource (soldiers and
+     * the campaign's interceptors leave it alone). velTick: the vehicle's velocity, blocks a tick.
+     */
+    static boolean rocket(ServerLevel l, SiegeSoldier s, Vec3 aim, Vec3 velTick, Random rng) {
+        if (!VS2ReflectionHelper.isLiveMinecraftLevel(l)) return false;
+        Vec3 eye = s.getEyePosition();
+        Vec3 look = aim.subtract(eye);
+        if (look.lengthSqr() < 1e-6) return false;
+        Vec3 from = eye.add(look.normalize().scale(1.2));
+        Vec3 v = velTick == null ? Vec3.ZERO : velTick;
+        double[] d = SoldierRocket.aim(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, new double[]{v.x, v.y, v.z});
+        double[] far = {from.x + d[0] * 100, from.y + d[1] * 100, from.z + d[2] * 100};
+        d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, far, SoldierRocket.SPREAD_DEG, rng);
+        net.minecraft.world.entity.projectile.AbstractArrow r = new com.yourname.radaraddon.bread.entity.FarrocketexplosiontansheEntity(
+                MianbaosModernwarfareModEntities.FARROCKETEXPLOSIONTANSHE.get(), s, l);
+        r.setOwner(s);
+        r.setPos(from.x, from.y, from.z);
+        r.shoot(d[0], d[1], d[2], (float) SoldierRocket.SPEED, 0f);
+        r.setSilent(true);
+        r.getPersistentData().putLong("CampaignSource", SOURCE - Math.max(0, s.town()));
+        if (!l.addFreshEntity(r)) return false;
+        l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.ROCKET_LAUNCHER.get(), SoundSource.HOSTILE, 2.5F, 0.8F);
+        Vec3 dir = new Vec3(d[0], d[1], d[2]);
+        RcwsFireFx.cannonMuzzle(l, eye.subtract(dir.scale(0.9)), dir.scale(-1));   // backblast
         return true;
     }
 }

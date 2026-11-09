@@ -221,7 +221,9 @@ public final class SiegeInfantry {
         }
         int players = 0;
         for (ServerPlayer p : near) if (Math.hypot(p.getX() - o.x, p.getZ() - o.z) <= IN_TOWN) players++;
-        int[] kinds = SoldierRoster.squad(o.count, players, alive(o.town), flying);
+        boolean vehicles = false;
+        for (ServerPlayer p : near) if (CampaignIntel.playerShip(p) != 0 && !CampaignIntel.airborne(l, p)) vehicles = true;
+        int[] kinds = SoldierRoster.squad(o.count, players, alive(o.town), flying, vehicles);
         int squad = ++squads, made = 0;
         int[] why = new int[WHY.length];
         BlockPos at = kinds.length == 0 ? null : spawnPoint(l, o.town, sec, o.sector, near, why);
@@ -284,6 +286,18 @@ public final class SiegeInfantry {
             if (near && search(e.getKey()).heard(x, z, now))
                 RadarAddonMod.LOGGER.debug("[Siege] town {} soldiers heard something at {} {}", e.getKey(), (int) x, (int) z);
         }
+    }
+
+    /** SOLDIER-3: a soldier fell; its squad remembers the killer's spot (or the soldier's own, killer unknown) for a trade. */
+    static void down(SiegeSoldier s, net.minecraft.world.entity.Entity killer, long now) {
+        SoldierSquad q = squad(s);
+        if (q == null) return;
+        var at = killer != null ? killer.position() : s.position();
+        q.tradeX = at.x;
+        q.tradeY = at.y;
+        q.tradeZ = at.z;
+        q.tradeAt = now;
+        if (killer instanceof ServerPlayer) sighted(s, at.x, at.z, now);
     }
 
     /** SOLDIER-2: squad state (bounding turns, objective) by squad number. */
@@ -568,9 +582,11 @@ public final class SiegeInfantry {
         int room = SoldierSquads.room(alive(town));
         if (room <= 0) return "§e[攻城] 第 " + town + " 城已有 " + alive(town) + " 名士兵（上限 24）";
         n = Math.min(n, room);
-        int[] full = SoldierSquads.compose(Math.max(SoldierSquads.MIN, n), CampaignIntel.airborne(l, p));
+        boolean air = CampaignIntel.airborne(l, p);
+        int[] full = SoldierSquads.compose(Math.max(SoldierSquads.MIN, n), air, CampaignIntel.playerShip(p) != 0 && !air);
         int[] kinds = java.util.Arrays.copyOf(full, n);
         if (n < full.length && full[full.length - 1] == SoldierKind.VERBA && n > 1) kinds[n - 1] = SoldierKind.VERBA;
+        for (int k : full) if (k == SoldierKind.RPG && n > 1 && kinds[n - 1] != SoldierKind.VERBA) kinds[n - 1] = SoldierKind.RPG;
         // a floor 6-10 blocks ahead of the player, near the player's height; else the player's own cell
         net.minecraft.world.phys.Vec3 look = p.getLookAngle().multiply(1, 0, 1);
         if (look.lengthSqr() < 1e-6) look = new net.minecraft.world.phys.Vec3(0, 0, 1);
@@ -590,7 +606,7 @@ public final class SiegeInfantry {
         RadarAddonMod.LOGGER.info("[Siege] town {} test squad {} by {}: {} of {} spawned {} at {} ({} alive in town)", town, squad, p.getGameProfile().getName(),
                 made, n, java.util.Arrays.toString(kinds), at.toShortString(), alive(town));
         return "§a[攻城] 第 " + town + " 城：在 " + at.toShortString() + " 生成 " + made + "/" + n + " 名士兵 " + java.util.Arrays.toString(kinds)
-                + "（0 步枪 1 机枪 2 精确射手 3 肩扛防空；城内现有 " + alive(town) + "）";
+                + "（0 步枪 1 机枪 2 精确射手 3 肩扛防空 4 火箭筒；城内现有 " + alive(town) + "）";
     }
 
     // ---------------- clearing ----------------

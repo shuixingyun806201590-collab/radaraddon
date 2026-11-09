@@ -130,6 +130,13 @@ public final class SiegeSoldier extends PathfinderMob {
         }
     }
 
+    /** SOLDIER-3: a fallen soldier tells its squad where its killer was (squad mates nearby trade it). */
+    @Override
+    public void die(DamageSource source) {
+        super.die(source);
+        if (level() instanceof ServerLevel l) SiegeInfantry.down(this, source == null ? null : source.getEntity(), l.getGameTime());
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (friendly(source)) return false;
