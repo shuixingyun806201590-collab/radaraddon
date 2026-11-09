@@ -29,6 +29,9 @@ public final class CampaignStrikeSites {
         for (int slot = 0; slot < CampaignCityData.SLOTS; slot++) {
             if (cd.state[slot] != CampaignCityData.BUILT) continue;
             if (sd.taken.contains(slot)) continue;
+            // user 11-09 photo of "城市#2" showed untouched mountains: a town marked built with no snapshot or no chunk written
+            // (RD-5's empty-plan case, an older build) is not a town on the ground - never a target
+            if (cd.heights[slot] == null || cd.doneChunks[slot].isEmpty()) continue;
             int r = cd.radius[slot];
             if (r <= 0) continue;
             String[] who = CampaignCityBuild.who(cd, slot);
@@ -52,10 +55,47 @@ public final class CampaignStrikeSites {
         return out;
     }
 
+    /** 能当轰炸目标：已建成、有快照、确实写过区块、没被攻占。 */
+    public static boolean validTarget(ServerLevel l, int slot) {
+        if (l == null || slot < 0 || slot >= CampaignCityData.SLOTS) return false;
+        CampaignCityData cd = CampaignCityData.get(l);
+        return cd.state[slot] == CampaignCityData.BUILT && cd.heights[slot] != null && !cd.doneChunks[slot].isEmpty()
+                && !CampaignSiegeData.get(l).taken.contains(slot);
+    }
+
     /** 该城仍是已建成、未攻占（结算前复核用）。 */
     public static boolean stillBuilt(ServerLevel l, int slot) {
         if (l == null || slot < 0 || slot >= CampaignCityData.SLOTS) return false;
         return CampaignCityData.get(l).state[slot] == CampaignCityData.BUILT;
+    }
+
+    /**
+     * 服务端线程：城镇建造日志（每个实际写下的方块，与规划器版本无关）在照片取景框里每一列最高的非空气方块 y；
+     * 没写过的列为 Integer.MIN_VALUE。日志首次用时从磁盘读入（只读一次）；只读内存表，不碰区块。
+     */
+    public static int[] journalTops(ServerLevel l, int slot, int x0, int z0, int size) {
+        int[] top = new int[size * size];
+        java.util.Arrays.fill(top, Integer.MIN_VALUE);
+        if (l == null || slot < 0 || slot >= CampaignCityData.SLOTS) return top;
+        CampaignRoadJournal j = CampaignCityBuild.journal(l, slot);
+        it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap air = new it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap();
+        for (var it = j.placed.long2IntEntrySet().fastIterator(); it.hasNext(); ) {
+            var e = it.next();
+            long k = e.getLongKey();
+            int x = net.minecraft.core.BlockPos.getX(k) - x0, z = net.minecraft.core.BlockPos.getZ(k) - z0;
+            if (x < 0 || z < 0 || x >= size || z >= size) continue;
+            int id = e.getIntValue();
+            boolean isAir;
+            if (air.containsKey(id)) isAir = air.get(id);
+            else {
+                isAir = net.minecraft.world.level.block.Block.stateById(id).isAir();
+                air.put(id, isAir);
+            }
+            if (isAir) continue;
+            int y = net.minecraft.core.BlockPos.getY(k), i = z * size + x;
+            if (y > top[i]) top[i] = y;
+        }
+        return top;
     }
 
     /** 诊断：为什么拿不到这座城的规划（状态、快照、规划器版本）。 */
@@ -63,7 +103,7 @@ public final class CampaignStrikeSites {
         if (l == null || slot < 0 || slot >= CampaignCityData.SLOTS) return "bad slot " + slot;
         CampaignCityData cd = CampaignCityData.get(l);
         return "slot " + slot + " state " + cd.state[slot] + " centre " + cd.x[slot] + "," + cd.z[slot] + " r " + cd.radius[slot]
-                + " snapshot " + (cd.heights[slot] != null) + " planner v" + cd.planner[slot]
+                + " snapshot " + (cd.heights[slot] != null) + " chunks done " + cd.doneChunks[slot].size() + " planner v" + cd.planner[slot]
                 + " compatible " + com.yourname.radaraddon.campaign.city.CityPlanner.compatible(cd.planner[slot]);
     }
 

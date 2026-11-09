@@ -65,6 +65,12 @@ public final class StrikePhotoService {
         } catch (RuntimeException e) {
             RadarAddonMod.LOGGER.warn("[Strike] replan of town slot {} for a recon photo failed: {}", t.slot, e.toString());
         }
+        try {
+            int[] top = CampaignStrikeSites.journalTops(overworld, t.slot, t.frameX0, t.frameZ0, t.frameSize);
+            System.arraycopy(top, 0, in.townTop, 0, Math.min(top.length, in.townTop.length));
+        } catch (RuntimeException e) {
+            RadarAddonMod.LOGGER.warn("[Strike] town slot {} build journal not read for a recon photo: {}", t.slot, e.toString());
+        }
         int ground = overworld.getSeaLevel() + 2;
         StrikePhotoJob job = new StrikePhotoJob(generation, companyId, contractId, t, in, heights, plan, ground);
         job.planNote = plan == null ? "no plan (" + CampaignStrikeSites.planStatus(overworld, t.slot) + ")" : "plan requested";
@@ -120,6 +126,7 @@ public final class StrikePhotoService {
                     RadarAddonMod.LOGGER.warn("[Strike] town slot {} replan failed; recon photo without houses", j.target.slot, e);
                 }
             }
+            StrikePhotoRaster.journal(in);   // what the town really wrote (any planner version) over the plan
             j.stats = in.stats();
             byte[] idx = StrikePhotoRenderer.render(in);
             byte[] packed = StrikePhotoCodec.encode(idx, in.size);

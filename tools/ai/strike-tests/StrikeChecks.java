@@ -380,8 +380,19 @@ public final class StrikeChecks {
             }
         }
         check(chalk > 200, "photo_chalk_drawn (" + chalk + ")");
+        // user 11-09 "拍下来也只是有地形": the build journal (blocks the town really wrote) draws roofs and graded ground with no plan
+        StrikePhotoInput jn = new StrikePhotoInput(t.frameSize, t.frameX0, t.frameZ0);
+        StrikePhotoRaster.terrain(jn, (x, z) -> 70 + (x + z) / 20, (x, z) -> z > 60 ? 69 : Integer.MIN_VALUE);
+        for (int x = -30; x < -20; x++) for (int z = -30; z < -22; z++) jn.townTop[jn.index(x, z)] = 70 + (x + z) / 20 + 9;   // a house
+        for (int x = -40; x < 40; x++) jn.townTop[jn.index(x, 0)] = 70 + x / 20;                                              // a graded street
+        for (int x = 0; x < 10; x++) jn.townTop[jn.index(x, 65)] = 70;                                                       // a quay over the water
+        StrikePhotoRaster.journal(jn);
+        check(jn.build[jn.index(-25, -26)] >= 8 && jn.buildId[jn.index(-25, -26)] != 0, "photo_journal_roofs");
+        check(jn.build[jn.index(10, 0)] == 0 && jn.ground[jn.index(10, 0)] == 70, "photo_journal_graded_ground");
+        check(jn.water[jn.index(5, 65)] == StrikePhotoInput.NO_WATER && jn.water[jn.index(5, 70)] != StrikePhotoInput.NO_WATER, "photo_journal_fills_water_only_where_written");
+        check(jn.stats().contains("journal " + (80 + 80 + 10)) && !jn.stats().contains("house 0 "), "photo_journal_stats: " + jn.stats());
         String st = synthetic(t).stats();
-        check(st.startsWith("frame -80,-80 160 | house ") && !st.contains("house 0 ") && st.contains("observed 0 colours 0"), "photo_stats_line: " + st);
+        check(st.startsWith("frame -80,-80 160 | journal 0 house ") && !st.contains("house 0 ") && st.contains("observed 0 colours 0"), "photo_stats_line: " + st);
         check(stray == 0, "photo_chalk_within_4px_of_box (" + stray + " stray)");
         boolean covered = true;
         for (int i = 0; i < 4; i++) {

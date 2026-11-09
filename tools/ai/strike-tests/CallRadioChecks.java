@@ -33,6 +33,7 @@ public final class CallRadioChecks {
         CampaignStrikeSites.SITES.add(new CampaignStrikeSite(2, "Rivertown", 1000, 1000, 120, 70,
                 new int[]{1000, 940}, new int[]{1000, 960}, new String[]{"广场", "A区"}, new String[]{"", "A"}));
         soloBomb();
+        phantomTown();
         taovKindsSolo();
         retired();
         migration();
@@ -166,6 +167,21 @@ public final class CallRadioChecks {
         }
         check(allTaken, "solo_no_daily_limit");
         check(!StrikeConfig.COUNT_COMPANY_MEMBERS, "solo_only_acceptor_counts_default");
+    }
+
+    static void phantomTown() {
+        ServerPlayer eve = new ServerPlayer(server, "Eve");
+        ChequeCurrency.track(eve);
+        CompanyOffer o = offer(CompanyOps.snapshot(eve), CompanyContract.Kind.BOMB);
+        CompanyOps.acceptOffer(eve, o.id);
+        CompanyContract c = contract(eve, CompanyContract.Kind.BOMB);
+        CompanyProfile pe = CampaignStrikeSites.PHANTOM.add(c.strike.target.slot) ? CompanySavedData.get(server).byPlayer(eve.getUUID()) : null;
+        int rep = pe.tradeRep;
+        ChequeCurrency.LOG.clear();
+        tickSeconds(1);
+        check(c.claimed && c.failed && !c.strike.settled && c.strike.debt == 0 && pe.tradeRep == rep && ChequeCurrency.LOG.isEmpty()
+                && StrikeRules.acceptCheck(pe.contracts, null) == null, "phantom_town_contract_void_no_fine");
+        CampaignStrikeSites.PHANTOM.clear();
     }
 
     static void taovKindsSolo() {

@@ -115,6 +115,14 @@ public final class StrikeOps {
             for (CompanyContract c : p.contracts) {
                 if (c.kind != CompanyContract.Kind.BOMB || c.strike == null) continue;
                 StrikeContractData d = c.strike;
+                // user 11-09: a contract on a town that is not really built (marked built, nothing on the ground) is void, no fine
+                if (c.active() && !d.settled && d.delivered <= 0 && !CampaignStrikeSites.validTarget(ow, d.target.slot)) {
+                    c.failed = true;
+                    c.claimed = true;
+                    dirty = true;
+                    notifyMembers(server, p, "§e轰炸合同「" + d.target.label() + "」作废：目标城镇并未实际建成（不罚款、不扣声望）");
+                    continue;
+                }
                 if (c.active()) {
                     if (d.due(now)) {
                         settle(server, p, c, now, false);
