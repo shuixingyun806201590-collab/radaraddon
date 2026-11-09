@@ -155,14 +155,23 @@ public final class CallRadioChecks {
         CompanyOps.complete(bob, cb.id);
         check(ChequeCurrency.LOG.equals(List.of("take Bob 1000")) && ChequeCurrency.BAL.get(alice.getUUID()) == 4500
                 && cb.strike.debt == StrikeConfig.PENALTY_FAIL - 1000 && !cb.claimed, "solo_penalty_from_self_only (" + ChequeCurrency.LOG + ")");
+        // user 11-09 "我身上有钱为什么不能结清": the shipyard balance pays too, and 「放弃」 on a fined contract pays instead of refusing
+        com.yourname.radaraddon.shipyard.PlayerYardProfile acct = com.yourname.radaraddon.shipyard.ShipYardSavedData.get(server).profile(bob.getUUID());
+        acct.pendingBalance = 100;
+        ChequeCurrency.LOG.clear();
+        String ab = CompanyOps.abandon(bob, cb.id);
+        check(!ab.contains("不能放弃") && acct.pendingBalance == 0 && ChequeCurrency.LOG.equals(List.of("balance Bob 100"))
+                && cb.strike.debt == StrikeConfig.PENALTY_FAIL - 1100, "fine_paid_from_shipyard_balance_via_abandon: " + ab + " " + ChequeCurrency.LOG);
         CompanyOps.refreshOffers(bob);
         CompanyOffer any = CompanyOps.snapshot(bob).offers.isEmpty() ? null : CompanyOps.snapshot(bob).offers.get(0);
         String blocked = any == null ? "" : CompanyOps.acceptOffer(bob, any.id);
         check(blocked.contains("你还欠"), "solo_debt_blocks_self: " + blocked);
         check(StrikeRules.acceptCheck(pa.contracts, null) == null, "solo_debt_does_not_block_others");
         ChequeCurrency.BAL.put(bob.getUUID(), 2000);
-        CompanyOps.complete(bob, cb.id);
-        check(cb.claimed && cb.strike.debt == 0 && ChequeCurrency.BAL.get(bob.getUUID()) == 2000 - (StrikeConfig.PENALTY_FAIL - 1000), "solo_debt_paid");
+        acct.pendingBalance = 150;
+        String paid = CompanyOps.complete(bob, cb.id);
+        check(cb.claimed && cb.strike.debt == 0 && acct.pendingBalance == 0
+                && ChequeCurrency.BAL.get(bob.getUUID()) == 2000 - (StrikeConfig.PENALTY_FAIL - 1100 - 150) && paid.contains("已结清"), "solo_debt_paid_balance_then_backpack: " + paid);
         // user 11-09 "不用防刷": Bob takes bombing contract after bombing contract the same day
         CompanyProfile pbb = CompanySavedData.get(server).byPlayer(bob.getUUID());
         boolean allTaken = true;
