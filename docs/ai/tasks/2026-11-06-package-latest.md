@@ -196,3 +196,13 @@
 - 产物build/release-candidates/0.1.6.3-7cf432c49/early-warning-0.1.6.3.jar，86,708,024 bytes，SHA256 BB143A0BE5B7CEC9C797568018BFC0D39C338541731A1CF4ABDA83B46376C72A；manifest/SHA256SUMS/deployment.json同目录。历史未完成测试缺口未全量复审；本轮游戏/光影画面/帧时/实服运行待验，专服未同步。
 - 旧0.1.6.2/DD9434EE1C898E3B440E4F2AE118E1D7C3027CF0CEC181862570C55AB7355119核验备份海猴radaraddon-backups/20261109-140456/early-warning-0.1.6.2.jar及atomic-old.jar。暂存/旧包无并发变化检查后2026-11-09T14:04:57.4150951+08:00 File.Replace旧精确路径再重命名0.1.6.3，安装hash一致、mods仅一份本模组。当时未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
 - 主协议377，其他见manifest；联机各端同包重启。回退全退后移出0.1.6.3，恢复上述DD9434EE的0.1.6.2备份，避免双版本。
+
+
+## 11-09 拉新保持0.1.6.3（19:45）
+
+- 用户本轮改为最新代码，故从clean树合入origin/integrate-20261014@26ab51396，不再锁5cc07f4e；保留版本0.1.6.3与本分支部署文档，合并源码7a771935881afb0dc929a59c948fc89dfe82add7，无冲突/另改生产源码。含CALL-1个人合同/呼叫电台、结算与迁移、STRIKE-2轰炸期间氛围防空/取消轰炸日次数限制；保留其他会话工作。
+- 四专项全PASS：test_call_radio_solo、test_strike1_bomb_contract（--no-preview避免测试改动已跟踪预览）、test_city_flak_aim、test_siege_glue。证据D:/5-package-20261109-v0163-r2-tests.json和对应日志；真实生产逻辑+API/世界替身，不等同游戏UI/存档迁移/联机验证。
+- 首次完整构建编译通过，但reobfJar启动Java子进程失败，1m43s，D:/5-package-20261109-v0163-r2-build.log；未部署失败产物，根因未知。相同源码重新reobfJar --offline --stacktrace含sealCores，1m46s成功，v0163-r2-retry-build.log。32蓝图、109警告；version0.1.6.3/commit7a771935881a/dirty=false，全ZIP CRC、三封存/无原文Work、mods.toml/Manifest一致及CampaignStrikeFlak入包通过。
+- 产物build/release-candidates/0.1.6.3-7a7719358/early-warning-0.1.6.3.jar，86,710,967 bytes，SHA256 9BD80E1BB1AAB76AD1A3C52D6EC4CD7C9CE3AAAED7716F00E2D90FCD053A9726；manifest/SHA256SUMS/deployment.json同目录。历史未完成回归缺口未全量复审；真实游戏/UI/旧公司向个人合同迁移、防空氛围与性能运行待验，专服未同步。
+- 旧BB143A0BE5B7CEC9C797568018BFC0D39C338541731A1CF4ABDA83B46376C72A核验备份海猴radaraddon-backups/20261109-194506/early-warning-0.1.6.3.jar及atomic-old.jar；暂存/旧包无并发变化检查后2026-11-09T19:45:07.0153816+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主377等见manifest；联机各端同包重启。回退完全退出后恢复上述BB143A0B备份。
