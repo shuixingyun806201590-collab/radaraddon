@@ -114,7 +114,7 @@ public final class CallRadioChecks {
         check(ca.strike.photoState == StrikeContractData.PHOTO_READY && alice.inv.items.size() == before + 1, "photo_retake_delivered");
 
         // user 11-09 "投掷了炸弹 进度怎么没有涨": a rack bomb whose dropper is not known counts for the acceptor when she is near
-        alice.x = ta.cx + 300;
+        alice.x = ta.cx + StrikeConfig.FALLBACK_REACH + 50;
         alice.z = ta.cz;
         StrikeHooks.blast(server.overworld, new Vec3(ta.cx, 70, ta.cz), 32, null, true);
         check(ca.strike.delivered == 0, "solo_unknown_dropper_acceptor_far_not_counted");

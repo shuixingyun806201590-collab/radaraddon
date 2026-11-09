@@ -62,7 +62,7 @@ public final class StrikeConfig {
      * 认不出投弹人（挂架/弹舱弹没有 owner、发射船也对不上人）时，爆点水平距离此值内的接单人算投弹人
      * （用户 11-09“投掷了炸弹 进度怎么没有涨”）。
      */
-    public static final double FALLBACK_REACH = 256.0;
+    public static final double FALLBACK_REACH = 512.0;   // 用户 11-09“改成水平512吧”（原 256）
     /** 只算炸弹类（导弹/炮弹不算）。 */
     public static final boolean BOMBS_ONLY = true;
     /** 每日轰炸单数 / 同时进行数。 */
