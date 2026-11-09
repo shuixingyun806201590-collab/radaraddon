@@ -34,6 +34,7 @@ public abstract class MixinAIPoolArenaKeep {
     @Unique private static Method radarGa$retired;
     @Unique private static Method radarGround$pooled;
     @Unique private static Method radarMissile$pooled;
+    @Unique private static Method radarStatic$pooled;
 
     @Inject(method = "discard", at = @At("RETURN"), remap = false)
     private void radar$retireHeli(long id, CallbackInfo ci) {
@@ -63,6 +64,14 @@ public abstract class MixinAIPoolArenaKeep {
             radarMissile$pooled.invoke(null, id);
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("radaraddon missile ship pool lifecycle bridge failed", failure);
+        }
+        // 11-09: a static hold kept under this id would freeze the next AI TAOV spawns on it (user: all ground AI stood still)
+        try {
+            if (radarStatic$pooled == null) radarStatic$pooled = Class.forName(
+                    "com.yourname.radaraddon.vs2.VsPhysics", true, radarArena$cl()).getMethod("releaseHoldOnPool", long.class);
+            radarStatic$pooled.invoke(null, id);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("radaraddon static hold pool lifecycle bridge failed", failure);
         }
     }
 
