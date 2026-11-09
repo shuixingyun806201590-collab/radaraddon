@@ -82,13 +82,34 @@ public final class StrikeScoring {
             pay = -StrikeConfig.PENALTY_FAIL;
             rep = StrikeConfig.REP_FAIL;
         } else {
-            double mult;
-            if (acc >= StrikeConfig.GRADE_S) { g = StrikeGrade.S; mult = StrikeConfig.MULT_S; rep = StrikeConfig.REP_S; }
-            else if (acc >= StrikeConfig.GRADE_A) { g = StrikeGrade.A; mult = StrikeConfig.MULT_A; rep = StrikeConfig.REP_A; }
-            else { g = StrikeGrade.B; mult = StrikeConfig.MULT_B; rep = StrikeConfig.REP_B; }
-            pay = Math.max(1, (int) Math.round(StrikeConfig.BONUS * mult * yf));
+            if (acc >= StrikeConfig.GRADE_S) { g = StrikeGrade.S; rep = StrikeConfig.REP_S; }
+            else if (acc >= StrikeConfig.GRADE_A) { g = StrikeGrade.A; rep = StrikeConfig.REP_A; }
+            else { g = StrikeGrade.B; rep = StrikeConfig.REP_B; }
+            pay = reward(g, yf);
         }
         return new StrikeResult(delivered, credited, hr, cep, cs, acc, yf, g, pay, rep);
+    }
+
+    /** 某档、某投量比例下的奖金（券）；结算与电台显示共用，保证一致。非奖励档返回 0。 */
+    public static int reward(StrikeGrade g, double yieldFactor) {
+        double mult = switch (g) {
+            case S -> StrikeConfig.MULT_S;
+            case A -> StrikeConfig.MULT_A;
+            case B -> StrikeConfig.MULT_B;
+            default -> 0;
+        };
+        if (mult <= 0) return 0;
+        return Math.max(1, (int) Math.round(StrikeConfig.BONUS * mult * clamp(yieldFactor, 0, 1)));
+    }
+
+    /** 电台显示的奖金行（与 {@link #reward} 同源）。 */
+    public static String rewardLine() {
+        return "奖 S" + reward(StrikeGrade.S, 1) + " / A" + reward(StrikeGrade.A, 1) + " / B" + reward(StrikeGrade.B, 1) + " 券（按投量比例）";
+    }
+
+    /** 电台显示的罚款行。 */
+    public static String penaltyLine() {
+        return "偏离罚 " + StrikeConfig.PENALTY_FAIL + "  不投罚 " + StrikeConfig.PENALTY_TIMEOUT + " 券";
     }
 
     /** 达量门槛：REQUIRED − TOL。 */

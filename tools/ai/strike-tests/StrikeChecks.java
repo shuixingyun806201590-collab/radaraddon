@@ -142,6 +142,11 @@ public final class StrikeChecks {
     // ------------------------------------------------------------------ 2 scoring
 
     static void scoring() {
+        check(StrikeConfig.BONUS == 3000 && StrikeConfig.PENALTY_FAIL == 1500 && StrikeConfig.PENALTY_TIMEOUT == 2000, "values_user_11_09");
+        check(StrikeScoring.reward(StrikeGrade.S, 1) == 4500 && StrikeScoring.reward(StrikeGrade.A, 1) == 3000 && StrikeScoring.reward(StrikeGrade.B, 1) == 1500
+                && StrikeScoring.reward(StrikeGrade.A, 0.5) == 1500 && StrikeScoring.reward(StrikeGrade.FAIL, 1) == 0, "values_reward_table");
+        check(StrikeScoring.rewardLine().contains("S4500") && StrikeScoring.rewardLine().contains("A3000") && StrikeScoring.rewardLine().contains("B1500")
+                && StrikeScoring.penaltyLine().contains("1500") && StrikeScoring.penaltyLine().contains("2000"), "values_radio_lines_match_reward");
         StrikeTarget t = square(24);
         double[][] inside = {{-10, -10}, {10, -10}, {-10, 10}, {10, 10}, {0, 0}, {5, -5}, {-5, 5}, {0, 8}};
         StrikeResult s = eval(t, hits(inside, 32), false);
@@ -239,7 +244,8 @@ public final class StrikeChecks {
         for (int i = 0; i < 8; i++) good.record(i, 0, 32, 10);
         good.settle(500, false);
         StrikeClaim c1 = good.claim(0, 24);
-        check(c1.finished && c1.give == 24 && c1.take == 0, "claim_positive_obeys_daily_cap");
+        check(c1.finished && c1.take == 0 && c1.give == (StrikeConfig.OBEY_DAILY_CAP ? 24 : good.result.payout), "claim_positive_daily_cap_per_config");
+        check(!StrikeConfig.OBEY_DAILY_CAP && c1.give == 4500, "claim_s_grade_4500_not_capped (user 11-09 ~3000)");
         StrikeClaim c2 = good.claim(0, 999);
         check(c2.give == good.result.payout, "claim_positive_full_with_room");
 
@@ -250,7 +256,7 @@ public final class StrikeChecks {
         StrikeClaim p1 = bad.claim(10, 0);
         check(!p1.finished && p1.take == 10 && p1.debtLeft == StrikeConfig.PENALTY_FAIL - 10, "claim_partial_payment_leaves_debt");
         bad.debt = p1.debtLeft;
-        StrikeClaim p2 = bad.claim(100, 0);
+        StrikeClaim p2 = bad.claim(StrikeConfig.PENALTY_FAIL * 2, 0);
         check(p2.finished && p2.take == StrikeConfig.PENALTY_FAIL - 10 && p2.debtLeft == 0, "claim_debt_cleared");
         StrikeContractData open = StrikeContractData.start(t, 0, null);
         check(!open.claim(100, 100).finished, "claim_unsettled_not_finished");
@@ -272,6 +278,9 @@ public final class StrikeChecks {
         act.add(bombContract(StrikeContractData.start(t, 0, null)));
         check(StrikeRules.acceptCheck(act, bomb) != null, "claim_max_active_strikes");
         check(StrikeRules.acceptCheck(new ArrayList<>(), bomb) == null, "claim_bomb_accept_ok");
+        check(StrikeRules.acceptCheck(new ArrayList<>(), bomb, StrikeConfig.DAILY_STRIKES - 1) == null
+                && StrikeRules.acceptCheck(new ArrayList<>(), bomb, StrikeConfig.DAILY_STRIKES) != null
+                && StrikeRules.acceptCheck(new ArrayList<>(), cargo, StrikeConfig.DAILY_STRIKES) == null, "claim_daily_strike_limit_bombs_only");
         CompanyOffer broken = new CompanyOffer(UUID.randomUUID(), CompanyContract.Kind.BOMB, 0, 0, 3, 0, "", 0, 48, 256, 7200, "", "", "T", true);
         check(StrikeRules.acceptCheck(new ArrayList<>(), broken) != null, "claim_bomb_without_target_refused");
     }
