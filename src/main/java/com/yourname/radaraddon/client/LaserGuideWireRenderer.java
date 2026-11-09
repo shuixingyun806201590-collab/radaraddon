@@ -22,7 +22,7 @@ import org.joml.Matrix4f;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class LaserGuideWireRenderer {
 
-    private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("lgb_wire", 8192);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("lgb_wire", 8192);
     private static double[][] segs = new double[0][];
 
     private LaserGuideWireRenderer() {}

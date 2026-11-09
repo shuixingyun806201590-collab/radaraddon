@@ -20,12 +20,14 @@ import net.minecraftforge.fml.common.Mod;
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class LaserPodBeamRenderer {
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("laser_pod_beam", 8192);
 
     private LaserPodBeamRenderer() {}
 
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        if (ShaderPipelineCompat.shadowPass()) return;
         if (!LaserPodClientController.isActive() || !LaserPodClientController.isLasing()) return;
         if (MissileChaseCamController.isActive()) return;
 
@@ -66,15 +68,15 @@ public final class LaserPodBeamRenderer {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.lineWidth(2.0f);
 
-        BufferBuilder buf = EoRenderMesh.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
+        BufferBuilder buf = MESH.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
         try {
             line(buf, pose, a.x, a.y, a.z, b.x, b.y, b.z, 1f, 0.2f, 0.15f, pulse);
             double s = 0.35;
             line(buf, pose, b.x - s, b.y, b.z, b.x + s, b.y, b.z, 1f, 0.35f, 0.25f, 0.85f);
             line(buf, pose, b.x, b.y, b.z - s, b.x, b.y, b.z + s, 1f, 0.35f, 0.25f, 0.85f);
-            EoRenderMesh.draw();
+            MESH.drawIfBuilding();
         } finally {
-            EoRenderMesh.discardIfBuilding();
+            MESH.discardQuiet();
         }
 
         RenderSystem.lineWidth(1.0f);

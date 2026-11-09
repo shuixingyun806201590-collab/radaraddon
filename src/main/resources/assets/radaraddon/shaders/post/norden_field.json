@@ -7,11 +7,6 @@
       "name": "radaraddon:norden_field",
       "intarget": "minecraft:main",
       "outtarget": "swap"
-    },
-    {
-      "name": "blit",
-      "intarget": "swap",
-      "outtarget": "minecraft:main"
     }
   ]
 }

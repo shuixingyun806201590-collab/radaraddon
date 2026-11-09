@@ -99,6 +99,8 @@ class MissileSmokeBudgetTest(unittest.TestCase):
             test.write_text(JAVA_TEST, encoding="utf-8")
             compile_result = subprocess.run(
                 [javac, "-encoding", "UTF-8", "-d", work,
+                 str(package.parent / "debug" / "DebugProbe.java"),
+                 str(package.parent / "deadlystrike" / "FoxGuideLog.java"),
                  str(package / "MissileSmokeEmitterState.java"),
                  str(package / "MissileSmokeBudget.java"), str(test)],
                 capture_output=True, text=True, timeout=60)

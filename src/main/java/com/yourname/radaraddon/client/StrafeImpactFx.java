@@ -38,7 +38,7 @@ import java.util.Random;
 /** CBC机炮：按命中材质画短促扬尘/碎屑/金属火星。仅客户端；不生成MC粒子，不改炮弹。 */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class StrafeImpactFx {
-    private static final ImmediateMeshGuard MESH = new ImmediateMeshGuard("strafe_impact", 262144);
+    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldColor("strafe_impact", 262144);
     private static final List<StrafeFxBurst> BURSTS = new ArrayList<>();
     private static final StrafeFxBudget BUDGET = new StrafeFxBudget();
     private static final TagKey<Block> METAL = TagKey.create(Registries.BLOCK,

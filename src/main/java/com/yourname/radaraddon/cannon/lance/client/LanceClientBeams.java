@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.cannon.lance.client;
 
+import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
@@ -386,6 +387,7 @@ public final class LanceClientBeams {
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || LANCES.isEmpty()) return;
+        if (ShaderPipelineCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !VS2ReflectionHelper.isLiveMinecraftLevel(mc.level)) return;
         Vec3 cam = event.getCamera().getPosition();

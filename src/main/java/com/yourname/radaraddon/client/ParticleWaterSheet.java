@@ -24,6 +24,11 @@ public final class ParticleWaterSheet implements ParticleRenderType {
 
 	@Override
 	public void begin(BufferBuilder builder, TextureManager textures) {
+		// Existing particles can still be queued under this type after a pack toggle.
+		if (ShaderPipelineCompat.packInUse()) {
+			ParticleRenderType.PARTICLE_SHEET_OPAQUE.begin(builder, textures);
+			return;
+		}
 		ParticleWaterDepth.restoreForParticles();
 		RenderSystem.disableBlend();
 		RenderSystem.setShader(GameRenderer::getParticleShader);
@@ -36,6 +41,10 @@ public final class ParticleWaterSheet implements ParticleRenderType {
 
 	@Override
 	public void end(Tesselator tesselator) {
+		if (ShaderPipelineCompat.packInUse()) {
+			ParticleRenderType.PARTICLE_SHEET_OPAQUE.end(tesselator);
+			return;
+		}
 		tesselator.end();
 		RenderSystem.depthFunc(GL11.GL_LEQUAL);
 		RenderSystem.enableDepthTest();

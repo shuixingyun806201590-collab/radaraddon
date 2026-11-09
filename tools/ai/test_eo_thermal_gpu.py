@@ -29,6 +29,7 @@ public class ThermalGpuProbe {
   glUseProgram(p);glUniformMatrix4fv(glGetUniformLocation(p,"ProjMat"),false,new float[]{2,0,0,0,0,2,0,0,0,0,1,0,-1,-1,0,1});
   glUniform2f(glGetUniformLocation(p,"OutSize"),1,1);glUniform2f(glGetUniformLocation(p,"InSize"),4,4);
   String[] names={"DiffuseSampler","HeatSampler","HeatDepth","SceneDepth"};for(int i=0;i<4;i++)glUniform1i(glGetUniformLocation(p,names[i]),i);
+  glUniform1i(glGetUniformLocation(p,"DhDepth"),3); // Same depth input as the shipped no-DH fallback.
   texture(0,color[0],color[1],color[2],1);texture(1,heat,heat,heat,alpha);texture(2,hd,hd,hd,1);texture(3,sd,sd,sd,1);
   glDrawArrays(GL_TRIANGLES,0,6);ByteBuffer bytes=BufferUtils.createByteBuffer(4);glReadPixels(1,1,1,1,GL_RGBA,GL_UNSIGNED_BYTE,bytes);
   ok(glGetError()==GL_NO_ERROR,"GL render error");return new int[]{bytes.get(0)&255,bytes.get(1)&255,bytes.get(2)&255};
@@ -41,7 +42,12 @@ public class ThermalGpuProbe {
    int vao=glGenVertexArrays();glBindVertexArray(vao);int vbo=glGenBuffers();glBindBuffer(GL_ARRAY_BUFFER,vbo);
    glBufferData(GL_ARRAY_BUFFER,new float[]{0,0,1,0,1,1,0,0,1,1,0,1},GL_STATIC_DRAW);glVertexAttribPointer(0,2,GL_FLOAT,false,8,0);glEnableVertexAttribArray(0);
    int thermal=program(Path.of(args[0]),"flir"),preview=program(Path.of(args[0]),"seeker_preview");
-   var hot=pixel(thermal,new float[]{0,0,0},.875f,1,.5f,.5f);ok(Math.abs(hot[0]-223)<=2,"actual heat remains visible in darkness");
+   var hot=pixel(thermal,new float[]{0,0,0},.875f,1,.5f,.5f);
+   // Current FLIR applies a 0.78 shadow factor, S curve, grain (+/-0.017) and optical fall-off.
+   // At sample (1.5,1.5) in a 4x4 viewport texCoord is (0.375,0.375).
+   double h=.875*.78, signal=.65*h+.35*h*h*(3-2*h);
+   double vignette=1-.44*2*.125*.125;
+   ok(Math.abs(hot[0]-255*signal*vignette)<=5,"actual heat remains visible in darkness");
    ok(hot[0]==hot[1]&&hot[1]==hot[2],"white-hot grayscale");
    var paint=pixel(thermal,new float[]{1,0,1},0,0,.5f,.5f);ok(paint[0]<100,"magenta paint is not a hot object");
    var hidden=pixel(thermal,new float[]{0,0,0},1,1,.8f,.5f);ok(hidden[0]<30,"occluded geometry cannot shine through wall");

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.client.observer;
 
+import com.yourname.radaraddon.client.WorldRenderState;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -549,7 +550,7 @@ public final class ReplayScreen extends Screen {
         Matrix4f projection=new Matrix4f().perspective((float)Math.toRadians(fov),(float)sw/sh,tactical?(float)Math.max(.1,cameraRange/10000):.08f,far);
         Matrix4f combined=new Matrix4f(projection).mul(viewing);
         markers.clear();labels.clear();
-        try(ReplayMeshesState ignored=new ReplayMeshesState()) {
+        try(WorldRenderState ignored=new WorldRenderState()) {
             double gui=minecraft.getWindow().getGuiScale();
             int px=(int)(sceneLeft()*gui),py=(int)((height-sceneBottom())*gui),pw=(int)(sw*gui),ph=(int)(sh*gui);
             RenderSystem.viewport(px,py,pw,ph);RenderSystem.enableScissor(px,py,pw,ph);

@@ -24,8 +24,9 @@ import org.lwjgl.opengl.GL30;
  */
 public final class ShaderPipelineCompat {
 
-	private static final int STACK_STRIDE = 3;
-	private static final int[] PIPE_STACK = new int[48];
+	private static final int STACK_STRIDE = 7;
+	private static int[] pipeStack = new int[STACK_STRIDE * 8];
+	private static final int[] VIEWPORT = new int[4];
 	private static int pipeSp;
 
 	private static boolean irisKnown;
@@ -33,6 +34,7 @@ public final class ShaderPipelineCompat {
 	private static boolean apiKnown;
 	private static Object irisApi;
 	private static java.lang.reflect.Method isPackInUse;
+	private static java.lang.reflect.Method isShadowPass;
 
 	private ShaderPipelineCompat() {}
 
@@ -57,6 +59,18 @@ public final class ShaderPipelineCompat {
 			return v instanceof Boolean b && b;
 		} catch (Throwable t) {
 			return true;
+		}
+	}
+
+	/** Oculus may render the world again for its shadow map. Camera-space effects do not belong there. */
+	public static boolean shadowPass() {
+		if (!irisLoaded()) return false;
+		Object api = irisApi();
+		if (api == null || isShadowPass == null) return false;
+		try {
+			return Boolean.TRUE.equals(isShadowPass.invoke(api));
+		} catch (ReflectiveOperationException e) {
+			return false;
 		}
 	}
 
@@ -122,30 +136,27 @@ public final class ShaderPipelineCompat {
 
 	/**
 	 * 记下当前 DRAW/READ FBO 和程序。贴图上传、GUI 3D 预览前后成对调用。
-	 * 光影下若当前已是 0 号，弹出时不把 0 写回去（Iris#2529）。
+	 * 恢复进入时的真实绑定和视口，包括窗口本身已绑定时的 FBO 0。
 	 */
 	public static void pushPipeline() {
-		if (pipeSp + STACK_STRIDE > PIPE_STACK.length) return;
-		PIPE_STACK[pipeSp++] = currentDrawFbo();
-		PIPE_STACK[pipeSp++] = currentReadFbo();
-		PIPE_STACK[pipeSp++] = currentProgram();
+		if (pipeSp + STACK_STRIDE > pipeStack.length) {
+			pipeStack = java.util.Arrays.copyOf(pipeStack, pipeStack.length * 2);
+		}
+		pipeStack[pipeSp++] = currentDrawFbo();
+		pipeStack[pipeSp++] = currentReadFbo();
+		pipeStack[pipeSp++] = currentProgram();
+		GL11.glGetIntegerv(GL11.GL_VIEWPORT, VIEWPORT);
+		for (int v : VIEWPORT) pipeStack[pipeSp++] = v;
 	}
 
 	public static void popPipeline() {
-		if (pipeSp < STACK_STRIDE) {
-			restoreGuiDrawState();
-			return;
-		}
-		int prog = PIPE_STACK[--pipeSp];
-		int read = PIPE_STACK[--pipeSp];
-		int draw = PIPE_STACK[--pipeSp];
-		restoreFramebuffer(draw, read);
-		if (packInUse() && prog > 0) {
-			try {
-				GlStateManager._glUseProgram(prog);
-			} catch (Throwable ignored) {}
-		}
+		if (pipeSp < STACK_STRIDE) return;
+		pipeSp -= STACK_STRIDE;
+		int i = pipeSp;
 		restoreGuiDrawState();
+		restoreFramebuffer(pipeStack[i], pipeStack[i + 1]);
+		RenderSystem.viewport(pipeStack[i + 3], pipeStack[i + 4], pipeStack[i + 5], pipeStack[i + 6]);
+		if (packInUse()) GlStateManager._glUseProgram(pipeStack[i + 2]);
 	}
 
 	public static void aroundTextureUpload(Runnable upload) {
@@ -186,7 +197,6 @@ public final class ShaderPipelineCompat {
 
 	private static void restoreFramebuffer(int draw, int read) {
 		try {
-			if (packInUse() && draw == 0) return;
 			GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw);
 			GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read);
 		} catch (Throwable ignored) {}
@@ -209,6 +219,11 @@ public final class ShaderPipelineCompat {
 			Class<?> cls = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
 			irisApi = cls.getMethod("getInstance").invoke(null);
 			isPackInUse = cls.getMethod("isShaderPackInUse");
+			try {
+				isShadowPass = cls.getMethod("isRenderingShadowPass");
+			} catch (NoSuchMethodException ignored) {
+				// Older APIs still provide pack detection.
+			}
 		} catch (Throwable t) {
 			irisApi = null;
 			isPackInUse = null;

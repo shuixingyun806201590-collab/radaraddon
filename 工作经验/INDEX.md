@@ -5,7 +5,7 @@
 ## 定位
 - `CONSTRUCT Flak Shadow level`→[CBC父类字段](lessons/cbc-flak-parent-shadow.md)
 - `Create SRG remap final IBE`→[构建入口](lessons/create-srg-render-build.md)；`多级转台 出盒`→[复审](lessons/tel-nest-review.md)
-- [回放/模型/交战/天空](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[服录](lessons/replay-server-record.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS补绘](lessons/gps-shared-atlas.md)；[帧序](lessons/vs-render-frame-timing.md)/[音爆](lessons/sonic-boom-game-scale.md)；隐形/F3+A→[VSR-1](lessons/vs-ship-render-heal.md)
+- [回放/模型/交战/天空](lessons/replay-quality.md)/[补录](lessons/replay-server-feed.md)/[服录](lessons/replay-server-record.md)/[跟弹](lessons/observer-weapon-cam.md) · [GPS补绘](lessons/gps-shared-atlas.md)；[帧序](lessons/vs-render-frame-timing.md)/[音爆/BSL](lessons/sonic-boom-game-scale.md)；隐形/F3+A→[VSR-1](lessons/vs-ship-render-heal.md)
 - 战役身份/增援/回收→[收据](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点`→[3小时](lessons/campaign-nuke-lock.md)；岸舰RWR→[链路](lessons/campaign-asm-chain.md)；`来袭`→[CZ3](lessons/cz3-herald.md)
 - `阵面朝向 收放卡住 BB动画 倾斜拼接 紫黑缺材质`→[阵面](lessons/fixed-array-modeling.md)
 - `ECS 天线 余迹`→[观测授权](lessons/ecs-observation-authority.md)/[ECS-2](lessons/ecs2-reset.md)；`友弹被拦 电台`→[IFF](lessons/iff1.md)/[台](lessons/radio-net.md)
