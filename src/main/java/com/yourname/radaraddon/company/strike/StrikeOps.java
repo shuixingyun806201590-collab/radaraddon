@@ -281,8 +281,8 @@ public final class StrikeOps {
         if (d.settled) return claim(player, p, c);
         settle(player.server, p, c, player.server.overworld().getGameTime(), true);
         CompanySavedData.get(player.serverLevel()).setDirty();
-        return "§e已放弃轰炸合同，按到期结算：" + d.result.grade.zh()
-                + (d.result.payout < 0 ? "，罚款 " + (-d.result.payout) + " 券" : "");
+        // user 11-09 "那你放弃的时候就结算了啊": abandoning settles AND pays in the same click (fine taken, or pay handed over)
+        return "§e已放弃轰炸合同，按到期结算：" + d.result.grade.zh() + " · " + claim(player, p, c);
     }
 
     /** 电台「补领照片」：照片已冲洗好就再发一张（照片不值钱，不限次数但一次一张）。 */
