@@ -38,9 +38,14 @@ public final class SoldierRoster {
      * SAM come first. Empty when the town is full.
      */
     public static int[] squad(int count, int players, int alive, boolean flying) {
+        return squad(count, players, alive, flying, false);
+    }
+
+    /** SOLDIER-3: with players in ground vehicles in town one rifleman carries an RPG (SoldierSquads.compose). */
+    public static int[] squad(int count, int players, int alive, boolean flying, boolean vehicles) {
         int n = Math.min(SoldierSquads.size(count, players), SoldierSquads.room(alive));
         if (n <= 0) return new int[0];
-        int[] full = SoldierSquads.compose(n, flying);
+        int[] full = SoldierSquads.compose(n, flying, vehicles);
         if (full.length == n) return full;
         int[] out = new int[n];   // RIFLE everywhere
         out[0] = SoldierKind.LMG;

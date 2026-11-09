@@ -61,6 +61,10 @@ public final class SoldierBrainGoal extends Goal {
     private long detourUntil;
     private final SoldierStuck stuck = new SoldierStuck();
     private int lastState = -1;
+    /** SOLDIER-3 (CS2 duels): ticks stood still, the chosen peek's spot and where it started, the sighting before the last. */
+    private int stopTicks, lastPeek;
+    private Vec3 peekSpot, peekOrigin, seenPrev, shipVel;
+    private long seenPrevAt, seenAt;
     private Vec3 lastHunt;
     private int[] cover;
     private IrCue cue;
@@ -139,7 +143,15 @@ public final class SoldierBrainGoal extends Goal {
             if (patrol == null || want != null && patrol.distanceToSqr(want) > 9) patrol = want;
         }
         sense.atPatrol = patrol != null && Math.hypot(s.getX() - patrol.x, s.getZ() - patrol.z) <= 2.5;
+        // SOLDIER-3: counter-strafe (stood still), peeks from cover (shoulder / wide swing), trades when a squad mate fell
+        var dm = s.getDeltaMovement();
+        stopTicks = dm.x * dm.x + dm.z * dm.z < 0.0004 ? stopTicks + 1 : 0;
+        sense.stoppedTicks = stopTicks;
+        duel(l, now, squad);
         brain.step(sense, rng);
+        if (brain.state == SoldierBrain.PEEK && lastState != SoldierBrain.PEEK) { peekOrigin = s.position(); lastPeek = brain.peekType; }
+        if (aim != null) lastPeek = SoldierDuel.NONE;   // a fight resets the bait-then-swing sequence
+        if (brain.state != SoldierBrain.PEEK && brain.state != SoldierBrain.RETURN && lastState == SoldierBrain.RETURN) peekOrigin = null;
         if (lastState == SoldierBrain.HUNT && brain.state != SoldierBrain.HUNT && aim == null) lastSeen = null;   // looked there: done
         if (brain.state == SoldierBrain.PATROL && lastState != SoldierBrain.PATROL && wp == null) patrol = patrolSpot(l);
         if (lastState == SoldierBrain.HUNT && brain.state == SoldierBrain.HUNT && sense.atSearch) SiegeInfantry.visited(s);
@@ -156,12 +168,50 @@ public final class SoldierBrainGoal extends Goal {
                 if (anti) {
                     if (!SoldierFire.launch(l, s, at, cue)) brain.gun.reload();
                     cue = null;
+                } else if (SoldierKind.antiArmor(brain.kind)) {
+                    if (!SoldierFire.rocket(l, s, at, shipVel, rng)) brain.gun.reload();
                 } else {
                     SoldierFire.shoot(l, s, at, sense.moving, brain.onTarget, rng);
                 }
             }
         }
         openDoor(l);
+    }
+
+    /**
+     * SOLDIER-3: what the brain needs for CS2-style duels. A squad mate fell close by within 3 s: his killer's spot becomes the
+     * last seen spot and the peek is a wide swing (trade). Otherwise from cover with a last seen spot: SoldierDuel.choose - a
+     * player last seen standing still is probably holding an angle (swing wide more often). The spot is the first side that has
+     * a standable cell; kept while the peek runs.
+     */
+    private void duel(ServerLevel l, long now, SoldierSquad squad) {
+        boolean trade = false;
+        if (aim == null && squad != null && now - squad.tradeAt <= 60 && Math.hypot(squad.tradeX - s.getX(), squad.tradeZ - s.getZ()) <= 24) {
+            trade = true;
+            if (lastSeen == null || seenAt < squad.tradeAt) { lastSeen = new Vec3(squad.tradeX, squad.tradeY, squad.tradeZ); seenAt = squad.tradeAt; }
+        }
+        if (brain.state == SoldierBrain.PEEK || brain.state == SoldierBrain.RETURN) {
+            sense.atPeek = peekSpot != null && Math.hypot(s.getX() - peekSpot.x, s.getZ() - peekSpot.z) <= 0.8;
+            sense.atOrigin = peekOrigin == null || Math.hypot(s.getX() - peekOrigin.x, s.getZ() - peekOrigin.z) <= 1.0;
+            return;
+        }
+        sense.atPeek = false;
+        sense.atOrigin = true;
+        sense.peek = SoldierDuel.NONE;
+        peekSpot = null;
+        if (aim != null || lastSeen == null || SoldierKind.launcher(brain.kind)) return;
+        boolean holding = seenPrev != null && seenAt - seenPrevAt >= 10 && seenPrev.distanceTo(lastSeen) <= SoldierDuel.STILL;
+        int type = SoldierDuel.choose(sense.inCover, true, trade, holding, lastPeek, rng.nextDouble());
+        if (type == SoldierDuel.NONE) return;
+        int first = rng.nextBoolean() ? 1 : -1;
+        for (int side : new int[]{first, -first}) {
+            double[] p = SoldierDuel.peekPoint(s.getX(), s.getZ(), lastSeen.x, lastSeen.z, type, side);
+            double y = groundY(l, p[0], p[1]);
+            if (Math.abs(y - s.getY()) > 1.5 || !world.standable(Mth.floor(p[0]), Mth.floor(y), Mth.floor(p[1]))) continue;
+            peekSpot = new Vec3(p[0], y, p[1]);
+            sense.peek = type;
+            return;
+        }
     }
 
     // ---------------- looking ----------------
@@ -176,7 +226,11 @@ public final class SoldierBrainGoal extends Goal {
         List<Object> refs = new ArrayList<>();
         List<Vec3> points = new ArrayList<>();
         long keep = person != null ? bits(person) : ship;
-        if (SoldierKind.antiAir(kind)) {
+        if (SoldierKind.antiArmor(kind)) {
+            // SOLDIER-3: the RPG soldier only looks for players' ground / surface VS vehicles, at its full range
+            CiwsVsTargeting.Aim a = CampaignCiws.pickGround(l, eye, ship, range);
+            if (a != null) add(contacts, refs, points, new SoldierContact(SoldierContact.GROUND, a.shipId(), a.dist(), clear(l, eye, a.pos(), a.shipId()), false), a.shipId(), a.pos());
+        } else if (SoldierKind.antiAir(kind)) {
             CiwsVsTargeting.Aim a = CampaignCiws.pickAir(l, eye, ship, range);
             if (a != null) add(contacts, refs, points, new SoldierContact(SoldierContact.AIR, a.shipId(), a.dist(), clear(l, eye, a.pos(), a.shipId()), false), a.shipId(), a.pos());
         } else {
@@ -198,7 +252,9 @@ public final class SoldierBrainGoal extends Goal {
         if (pick >= 0) {
             Object ref = refs.get(pick);
             aim = points.get(pick);
+            if (lastSeen != null) { seenPrev = lastSeen; seenPrevAt = seenAt; }
             lastSeen = aim;
+            seenAt = l.getGameTime();
             if (ref instanceof UUID u) person = u;
             else {
                 ship = (Long) ref;
@@ -216,7 +272,7 @@ public final class SoldierBrainGoal extends Goal {
         // SOLDIER-2: a fire fight from one spot also looks for the next cover (repositioning); searches share a per-tick budget
         needCover |= threat != null && !SoldierKind.antiAir(kind) && brain.state == SoldierBrain.ENGAGE && brain.engageT >= brain.repositionAt - 20;
         cover = needCover && SoldierPathBudget.cover(now) ? SoldierCover.find(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), threat.x, threat.z, s.hasGoal, s.goalX, s.goalZ) : needCover ? cover : null;
-        tactic = aim != null && kind != SoldierKind.LMG && !SoldierKind.antiAir(kind) ? tacticSpot(l, aim) : null;
+        tactic = aim != null && kind != SoldierKind.LMG && !SoldierKind.launcher(kind) ? tacticSpot(l, aim) : null;
     }
 
     /**
@@ -302,6 +358,7 @@ public final class SoldierBrainGoal extends Goal {
             if (c.isEmpty() || c.get().pos() == null) { ship = 0; aim = null; return; }
             // keep the offset from the hull centre the look chose (closest point for a vehicle, centre for an aircraft)
             Vec3 now = c.get().pos();
+            shipVel = c.get().vel() == null ? Vec3.ZERO : c.get().vel().scale(1.0 / 20.0);
             if (shipRef != null && aim != null) aim = aim.add(now.subtract(shipRef));
             shipRef = now;
             lastSeen = aim;
@@ -389,6 +446,14 @@ public final class SoldierBrainGoal extends Goal {
                 tx = hunt.x; tz = hunt.z; ty = groundY(l, tx, tz); speed = WALK;
                 if (hunt != lastHunt) { lastHunt = hunt; lastGo = -1; }
                 break;
+            case SoldierBrain.GO_PEEK:
+                if (peekSpot == null) { lastGo = -1; return; }
+                tx = peekSpot.x; ty = peekSpot.y; tz = peekSpot.z; speed = RUN;
+                break;
+            case SoldierBrain.GO_RETURN:
+                if (peekOrigin == null) { lastGo = -1; return; }
+                tx = peekOrigin.x; ty = peekOrigin.y; tz = peekOrigin.z; speed = RUN;
+                break;
             case SoldierBrain.GO_PATROL:
                 if (patrol == null) { lastGo = -1; return; }
                 tx = patrol.x; ty = patrol.y; tz = patrol.z; speed = WALK;
@@ -416,7 +481,8 @@ public final class SoldierBrainGoal extends Goal {
 
     /** Turn the body to the threat while fighting (the art bakes the aim into the body; there is no separate head turn). */
     private void face(Vec3 threat) {
-        boolean fighting = brain.state == SoldierBrain.ENGAGE || brain.state == SoldierBrain.RELOAD && threat != null && !sense.moving;
+        boolean fighting = brain.state == SoldierBrain.ENGAGE || brain.state == SoldierBrain.ANGLE || brain.state == SoldierBrain.PEEK
+                || brain.state == SoldierBrain.RELOAD && threat != null && !sense.moving;
         if (!fighting || threat == null) return;
         s.getLookControl().setLookAt(threat.x, threat.y, threat.z, 30f, 30f);
         float yaw = (float) (Mth.atan2(threat.z - s.getZ(), threat.x - s.getX()) * Mth.RAD_TO_DEG) - 90f;

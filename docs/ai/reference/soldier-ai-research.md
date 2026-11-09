@@ -12,6 +12,17 @@
 | 战地 2042（EA / 媒体） | 机器人会占点、用载具，可激进推进或留后支援；测试版被批：占完点马上离开、同时两个点处理不好、移动飘忽 | 不要占完就跑、不要乱跳目标 | 目标每 10 s 才重选，且只在出现"玩家正在占的分区"时改；到点后在分区内按路线巡逻，不离开 |
 | 潜行类常见做法（Unreal/Godot 教程、The Dark Mod wiki；非权威） | 状态梯：巡逻 → 可疑 → 调查 → 警报 → 搜索 → 回巡逻；声音刺激累积到阈值才升级；巡逻按路点、每点可设停留时间；听觉按路径长度（隔墙衰减）；不给 AI 全知信息；用 ?/! 或喊话让玩家看懂 | 听到动静先调查再升级；路点巡逻带停留；不全知 | 巡逻（路点 + 停留）→ 听到响声 / 队友看到 → 去调查 → 交火 → 丢失后搜索 → 60 s 无新信息回巡逻；听觉只认音量 ≥0.8 的声音、半径随音量；无 ?/! 提示（不加网络包） |
 
+## CS2 对枪（SOLDIER-3，用户 11-09 "参考CS2的玩家的对枪思路 比如大拉和Peak"）
+社区攻略（非 Valve 官方，侧重各异）里的共识，和本模组的对应：
+| 概念 | 攻略里的说法 | 本模组（`SoldierDuel` / `SoldierBrain`） |
+|---|---|---|
+| 大拉（wide swing） | 高速大幅横移出掩体，逼架点的人大幅甩枪；对长角度、对狙更有效 | 侧移 4 格并前压 1.5 格；已知对方在架点（最后两次看到几乎没动）时 70% 选大拉 |
+| 小拉 / 晃身（jiggle / shoulder peek） | 短暂探出骗枪或拿信息，马上急停回掩体；信息不足时的默认选择 | 侧移 1.3 格，看 6 tick 就退回原位；信息不足时 70% 选小拉 |
+| 先骗后拉 | 先用小拉骗对方开枪，趁对方没拉回来再大拉 | 小拉之后下一次必定大拉 |
+| 急停（counter-strafe） | 先停住再开枪，否则散布大 | 水平速度近 0 持续 2 tick 才开枪；移动中散布 ×2（SOLDIER-2） |
+| 架点 / 预瞄（holding / pre-aim） | 把准星放在对方可能出现的位置；peek 方有先手 | 丢失目标后在掩体里瞄着最后位置等 3 s；已架枪的兵反应 4 tick，没架的 8 tick（再加举枪 1.2 s） |
+| 补枪（trade） | 队友倒下立刻拉出去打同一个位置 | 队友阵亡 3 s 内、24 格内的兵把凶手位置当成最后位置，直接大拉 |
+
 ## 采用的设计思维
 1. **简单行为叠加**（F.E.A.R.）：不做大规划器；状态机 + 小队轮换 + 选点评分。
 2. **不完美信息**（Halo、潜行）：士兵只知道看到的和听到的；城级记忆是"最后已知位置"，会过时、会错。
@@ -20,6 +31,7 @@
 5. **可读性**（潜行）：本轮没有喊话/图标（需音源或网络包），列为后续项。
 
 ## 来源
+- CS2 对枪攻略：https://csdb.gg/guides/advanced-mechanics-guide/ ；https://dignitas.gg/articles/cs2-how-to-improve-your-peeks ；https://metabot.gg/en/cs2/guides/cs2-peeking-guide-wide-jiggle-shoulder ；https://www.steamanalyst.com/guides/cs2-shooting-peeking-movement-guide ；https://blix.gg/?p=20415 ；https://blog.cs2.ad/?p=2666 ；https://xplay.gg/blog/duels-drills-used-by-pros-micro-scenarios-to-sharpen-aim ；https://cs.money/blog/esports/guide-how-to-peek-in-csgo
 - Orkin, "Three States and a Plan: The A.I. of F.E.A.R." GDC 2006：https://pages.cs.wisc.edu/~dyer/cs540/handouts/gdc2006_orkin_jeff_fear.pdf ；GDC Vault：https://gdcvault.com/play/1013282/Three-States-and-a-Plan
 - F.E.A.R. 设计日记（GameSpot）：https://www.gamespot.com/articles/fear-designer-diary-2-a-study-of-smart-ai-part-ii/1100-6134022/ ；技术解读（二手）：https://techenclave.com/threads/f-e-a-r-s-ai-demystified.12465 ；https://www.lancaster.ac.uk/stor-i-student-sites/tamas-papp/?p=617
 - Isla, "Handling Complexity in the Halo 2 AI" GDC 2005：https://gamedeveloper.com/programming/gdc-2005-proceeding-handling-complexity-in-the-i-halo-2-i-ai ；Halo 3 遭遇设计：https://www.gamedeveloper.com/design/combat-evolved-the-encounter-design-of-halo-3 ；Halo 2 行为列表：https://scour.ing/p/https://learn.microsoft.com/en-us/halo-master-chief-collection/h2/ai/aibehaviorlist

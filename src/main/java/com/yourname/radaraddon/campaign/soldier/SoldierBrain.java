@@ -13,10 +13,12 @@ import java.util.Random;
  * for and whether to fire this tick. Pure Java, top-level.
  */
 public final class SoldierBrain {
-    public static final int MOVE = 0, HOLD = 1, ENGAGE = 2, RELOAD = 3, COVER = 4, YIELD = 5, ADVANCE = 6, HUNT = 7, PATROL = 8;
-    static final String[] NAMES = {"move", "hold", "engage", "reload", "cover", "yield", "advance", "hunt", "patrol"};
+    public static final int MOVE = 0, HOLD = 1, ENGAGE = 2, RELOAD = 3, COVER = 4, YIELD = 5, ADVANCE = 6, HUNT = 7, PATROL = 8,
+            ANGLE = 9, PEEK = 10, RETURN = 11;
+    static final String[] NAMES = {"move", "hold", "engage", "reload", "cover", "yield", "advance", "hunt", "patrol", "angle", "peek", "return"};
     /** Moves the brain asks for (the goal turns them into points). */
-    public static final int GO_NONE = 0, GO_GOAL = 1, GO_COVER = 2, GO_ASIDE = 3, GO_TACTIC = 4, GO_SEARCH = 5, GO_PATROL = 6;
+    public static final int GO_NONE = 0, GO_GOAL = 1, GO_COVER = 2, GO_ASIDE = 3, GO_TACTIC = 4, GO_SEARCH = 5, GO_PATROL = 6,
+            GO_PEEK = 7, GO_RETURN = 8;
     /** Ticks a lost target keeps the weapon up before the soldier goes hunting. */
     public static final int AIM_HOLD = 20;
     /** Ticks the MG keeps firing at the last seen point after losing sight. */
@@ -46,6 +48,9 @@ public final class SoldierBrain {
     int lost = Integer.MAX_VALUE / 2, coverT, coverRest, lockT;
     int engageT, advanceT, advanceRest, huntT, holdT, patrolT;
     int repositionAt = REPOSITION[0], patrolAt = PATROL_AFTER[0];
+    /** SOLDIER-3: reaction ticks for the current target, holding-an-angle / peek / back timers, rest between peeks. */
+    int react = SoldierDuel.REACT, angleT, peekT, peekRest, returnT;
+    public int peekType;
 
     public SoldierBrain(int kind) {
         this.kind = SoldierKind.clamp(kind);
@@ -58,6 +63,9 @@ public final class SoldierBrain {
         if (coverRest > 0) coverRest--;
         if (advanceRest > 0) advanceRest--;
         boolean had = lost == 0;
+        // SOLDIER-3: the first round comes after a reaction time - shorter when the weapon was already up on the angle
+        if (s.target && !had) react = SoldierDuel.react(gun.shouldered());
+        if (peekRest > 0) peekRest--;
         lost = s.target ? 0 : Math.min(Integer.MAX_VALUE / 2, lost + 1);
         onTarget = s.target ? (had ? onTarget + 1 : 0) : 0;
         lockT = s.target && s.locked ? lockT + 1 : 0;
@@ -65,7 +73,7 @@ public final class SoldierBrain {
         int before = state;
         state = choose(s);
         if (state != before) entered(before, rng);
-        aiming = state == ENGAGE;
+        aiming = state == ENGAGE || state == ANGLE || state == PEEK;
         gun.tick(aiming);
         switch (state) {
             case YIELD: pose = SoldierPose.WALK; go = GO_ASIDE; break;
@@ -74,13 +82,18 @@ public final class SoldierBrain {
             case ADVANCE: pose = SoldierPose.WALK; go = GO_TACTIC; advanceT++; break;
             case HUNT: pose = SoldierPose.WALK; go = GO_SEARCH; huntT++; break;
             case PATROL: pose = SoldierPose.WALK; go = GO_PATROL; patrolT++; break;
+            case ANGLE: pose = SoldierPose.AIM; go = GO_NONE; angleT++; break;
+            case PEEK: pose = SoldierPose.AIM; go = GO_PEEK; peekT++; break;
+            case RETURN: pose = SoldierPose.WALK; go = GO_RETURN; returnT++; break;
             case ENGAGE: {
                 pose = SoldierPose.AIM;
                 go = GO_NONE;
                 engageT++;
                 boolean seekerOk = !SoldierKind.antiAir(kind) || lockT >= SoldierKind.VERBA_LOCK;
                 boolean sight = s.target || suppressing();
-                if (sight && seekerOk && !s.friendlyInLine && gun.ready()) {
+                // SOLDIER-3: no round before the reaction time on a fresh target, and none while still moving (counter-strafe)
+                boolean reacted = !s.target || onTarget >= react;
+                if (sight && seekerOk && reacted && SoldierDuel.mayFire(s.stoppedTicks) && !s.friendlyInLine && gun.ready()) {
                     suppress = !s.target;
                     gun.fire(rng);
                     fire = true;
@@ -103,24 +116,35 @@ public final class SoldierBrain {
         if (state == HOLD) { holdT = 0; patrolAt = between(rng, PATROL_AFTER); }
         if (state == PATROL) patrolT = 0;
         if (state == HUNT && from != HUNT) huntT = 0;
+        if (state == ANGLE) angleT = 0;
+        if (state == PEEK) peekT = 0;
+        if (from == PEEK) peekRest = SoldierDuel.PEEK_REST;
+        if (state == RETURN) returnT = 0;
     }
 
     private int choose(SoldierSense s) {
         if (s.yieldTank) return YIELD;
         if (gun.reloading()) return RELOAD;
-        boolean anti = SoldierKind.antiAir(kind);
+        boolean anti = SoldierKind.antiAir(kind), launcher = SoldierKind.launcher(kind);
         if (s.target) {
             // hit in the open with cover close by: run there first (once in a while), then fight from it
             if (state == COVER && coverT < COVER_RUN && !s.inCover) return COVER;
             if (s.hurt && !s.inCover && s.coverNear && coverRest == 0 && !anti && state != COVER) return COVER;
             // the squad's turn to move up: to a cover spot ahead or round the target's flank (never the MG, never the SAM)
             if (state == ADVANCE && advanceT < ADVANCE_RUN && s.tacticPoint && s.mayMove) return ADVANCE;
-            if (!anti && kind != SoldierKind.LMG && s.mayMove && s.tacticPoint && state == ENGAGE && engageT >= ENGAGE_MIN && advanceRest == 0) return ADVANCE;
+            if (!launcher && kind != SoldierKind.LMG && s.mayMove && s.tacticPoint && state == ENGAGE && engageT >= ENGAGE_MIN && advanceRest == 0) return ADVANCE;
             // a fire fight from one spot for a while: change cover (a peek from somewhere else)
             if (!anti && state == ENGAGE && engageT >= repositionAt && s.coverNear && coverRest == 0) return COVER;
             return ENGAGE;
         }
         if (suppressing() || (state == ENGAGE || state == ADVANCE) && lost < AIM_HOLD) return ENGAGE;
+        // SOLDIER-3 (CS2): hold the angle from cover for a moment; then peek - a shoulder look or a wide swing - and come back
+        if (state == PEEK && peekT < SoldierDuel.PEEK_RUN && !(s.atPeek && peekType == SoldierDuel.SHOULDER && peekT >= SoldierDuel.SHOULDER_LOOK)) return PEEK;
+        if (state == PEEK && peekType == SoldierDuel.SHOULDER) return RETURN;
+        if (state == RETURN && returnT < COVER_RUN && !s.atOrigin) return RETURN;
+        boolean angleOk = !anti && s.searchPoint && s.inCover && lost < SoldierDuel.ANGLE_MAX + AIM_HOLD;
+        if (angleOk && (state == ENGAGE || state == ANGLE && angleT < SoldierDuel.ANGLE_MAX || state == RETURN)) return ANGLE;
+        if (!launcher && s.peek != SoldierDuel.NONE && peekRest == 0 && lost < SoldierDuel.PEEK_WINDOW) { peekType = s.peek; return PEEK; }
         if (gun.low()) { gun.reload(); return RELOAD; }
         // lost the target: go and look where it was last seen, then get on with the objective
         // lost the target: look where it was last seen, or the town's search cell for this soldier (SOLDIER-2b), then the objective
