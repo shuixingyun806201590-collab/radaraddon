@@ -210,19 +210,23 @@ public final class CampaignCities {
         }
         if (enabled(d) && l.getGameTime() % 20 == 0) CampaignCityAnnounce.tick(l, cd);   // CITY-11: the town's name on entering it
         if (enabled(d) && l.getGameTime() % 2 == 1) CampaignCityRoofFix.tick(l, cd, l.getGameTime());   // user 11-08: roofs laid back to front
+        if (enabled(d)) CampaignCityRepair.tick(l, cd, l.getGameTime());   // CITY-33: towns mend themselves once everyone has left
     }
 
     @SubscribeEvent
     public static void save(net.minecraftforge.event.level.LevelEvent.Save e) {
-        if (e.getLevel() instanceof ServerLevel l && l.dimension() == Level.OVERWORLD) CampaignCityBuild.save(l);
+        if (e.getLevel() instanceof ServerLevel l && l.dimension() == Level.OVERWORLD) { CampaignCityBuild.save(l); CampaignCityRepair.save(l); }
     }
 
-    /** /campaign cities status | undo <city> (CITY-31: its place, as status lists it) | capital [zone] (OP). */
+    /** /campaign cities status | undo <city> (CITY-31: its place, as status lists it) | mend <city> streets|all (CITY-33 test: its damage due now) | capital [zone] (OP). */
     static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> node() {
         return net.minecraft.commands.Commands.literal("cities").requires(s -> s.hasPermission(2))
             .then(net.minecraft.commands.Commands.literal("status").executes(c -> { for (String line : CampaignCityBuild.status(c.getSource().getServer().overworld(), c.getSource().getPosition()).split("\n")) c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(line), false); return 1; }))
             .then(net.minecraft.commands.Commands.literal("undo").then(net.minecraft.commands.Commands.argument("city", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, CampaignCityData.SLOTS - 1))
                 .executes(c -> { String r = CampaignCityBuild.undo(c.getSource().getServer().overworld(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "city")); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; })))
+            .then(net.minecraft.commands.Commands.literal("mend").then(net.minecraft.commands.Commands.argument("city", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, CampaignCityData.SLOTS - 1))   // CITY-33 test: damage due now
+                .then(net.minecraft.commands.Commands.literal("streets").executes(c -> { String r = CampaignCityRepair.mend(c.getSource().getServer().overworld(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "city"), false); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; }))
+                .then(net.minecraft.commands.Commands.literal("all").executes(c -> { String r = CampaignCityRepair.mend(c.getSource().getServer().overworld(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "city"), true); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; }))))
             .then(net.minecraft.commands.Commands.literal("capital")
                 .executes(c -> { String r = capital(c.getSource(), -1); c.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(r), true); return 1; })
                 .then(net.minecraft.commands.Commands.argument("zone", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, 3))

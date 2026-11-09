@@ -562,6 +562,7 @@ final class CampaignCityBuild {
             }
             if (cd.state[z] >= CampaignCityData.BUILDING && w != null && w.byChunk != null) sb.append(" 区块 ").append(cd.doneChunks[z].size()).append('/').append(w.byChunk.size());
             sb.append(CampaignCityGuns.words(cd, z));                // PL-016 S4a: its air defence
+            sb.append(CampaignCityRepair.status(z));                  // CITY-33: damage still to mend
             if (UNDO[z]) sb.append(" 拆除中");
             if (!cd.replanAllowed(z)) sb.append(" 规划器版本不符（建城 v").append(cd.planner[z]).append("，当前 v").append(CityPlanner.VERSION).append("）：暂停续建，可 undo");
             sb.append('\n');
@@ -628,5 +629,6 @@ final class CampaignCityBuild {
         STATES.clear();
         CampaignCityAnnounce.clear();
         CampaignCityRoofFix.clear();
+        CampaignCityRepair.clear();
     }
 }
