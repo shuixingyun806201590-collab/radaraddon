@@ -51,9 +51,9 @@ public final class RoadChecks {
         int[] muts = {RoadParams.MUT_NO_GRADE, RoadParams.MUT_NO_BRIDGE_LIMIT, RoadParams.MUT_NO_REDUNDANCY, RoadParams.MUT_NO_BLOCKED,
                 RoadParams.MUT_NO_SMOOTH, RoadParams.MUT_NO_REUSE, RoadParams.MUT_NO_INCREMENTAL, RoadParams.MUT_NO_APRON,
                 RoadParams.MUT_SPLIT_COLUMN, RoadParams.MUT_COARSE_AS_FINE, RoadParams.MUT_FULL_GRID, RoadParams.MUT_ADMISSIBLE_H,
-                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SECTION_OVERLAP, RoadParams.MUT_SAMPLE_STEPS, RoadParams.MUT_NO_JUNCTION_MERGE, RoadParams.MUT_NO_SEAM_REPAIR, RoadParams.MUT_NO_TOWN_GATE, RoadParams.MUT_FILL_WALLS, RoadParams.MUT_BARE_RETAIN, RoadParams.MUT_DECK_ONE_PASS, RoadParams.MUT_NAV_FULL_ONLY, RoadParams.MUT_FERRY_GAPS_ALL, RoadParams.MUT_NO_GATE_PIN};
+                RoadParams.MUT_NO_SEA_BRIDGE, RoadParams.MUT_NO_TREE, RoadParams.MUT_FLOATING_PLANTS, RoadParams.MUT_NARROW, RoadParams.MUT_LOW_DECK, RoadParams.MUT_NO_TUNNEL, RoadParams.MUT_NO_TRUSS, RoadParams.MUT_OVERHANG, RoadParams.MUT_NO_RING, RoadParams.MUT_SHORT_BATTER, RoadParams.MUT_PLAIN, RoadParams.MUT_DRESS_ON_ROADS, RoadParams.MUT_REGULAR_LINKS, RoadParams.MUT_NO_BATTERY_APRON, RoadParams.MUT_TRUST_UNLOADED, RoadParams.MUT_TALL_ANYWHERE, RoadParams.MUT_TUNNEL_GAPS, RoadParams.MUT_NARROW_TUNNEL, RoadParams.MUT_SHORT_CHANNEL_LOW, RoadParams.MUT_NO_NARROWS, RoadParams.MUT_TALL_OVERLONG, RoadParams.MUT_BUILD_UNVERIFIED, RoadParams.MUT_RETIRE_STARTED, RoadParams.MUT_FERRY_REROUTE, RoadParams.MUT_RAIL_ON_ROAD, RoadParams.MUT_SECTION_OVERLAP, RoadParams.MUT_SAMPLE_STEPS, RoadParams.MUT_NO_JUNCTION_MERGE, RoadParams.MUT_NO_SEAM_REPAIR, RoadParams.MUT_NO_TOWN_GATE, RoadParams.MUT_FILL_WALLS, RoadParams.MUT_BARE_RETAIN, RoadParams.MUT_DECK_ONE_PASS, RoadParams.MUT_NAV_FULL_ONLY, RoadParams.MUT_FERRY_GAPS_ALL, RoadParams.MUT_NO_GATE_PIN, RoadParams.MUT_WINDING_BRIDGES, RoadParams.MUT_SEA_LIMITS, RoadParams.MUT_SPLINE_PROFILE};
         String[] names = {"no-grade", "no-bridge-limit", "no-redundancy", "no-blocked", "no-smooth", "no-reuse", "no-incremental", "no-apron",
-                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "section-overlap", "sample-steps", "no-junction-merge", "no-seam-repair", "no-town-gate", "fill-walls", "bare-retain", "deck-one-pass", "nav-full-only", "ferry-gaps-all", "no-gate-pin"};
+                "split-column", "coarse-as-fine", "full-grid", "admissible-h", "no-sea-bridge", "no-tree", "floating-plants", "narrow", "low-deck", "no-tunnel", "no-truss", "overhang", "no-ring", "short-batter", "plain", "dress-on-roads", "regular-node-links", "no-battery-apron", "trust-unloaded", "tall-anywhere", "tunnel-gaps", "narrow-tunnel", "short-channel-low", "no-narrows", "tall-overlong", "build-unverified", "retire-started", "ferry-reroute", "rail-on-road", "section-overlap", "sample-steps", "no-junction-merge", "no-seam-repair", "no-town-gate", "fill-walls", "bare-retain", "deck-one-pass", "nav-full-only", "ferry-gaps-all", "no-gate-pin", "winding-bridges", "sea-limits", "spline-profile"};
         int caught = 0;
         StringBuilder table = new StringBuilder();
         for (int m = 0; m < muts.length; m++) {
@@ -708,6 +708,8 @@ public final class RoadChecks {
      */
     static void ferryStrait(RoadParams p) {
         RoadScene s = new RoadScene("ferry-strait", 2048, 31).terrain(70, 3, 200, 3);
+        p = p.copy();
+        p.seaBridgeMaxSpan = 800;                                   // RD-13: the ferry edge's rules, with a sea too long to bridge
         for (int x = 0; x < 2048; x++) for (int z = 0; z < 2048; z++) {
             if (x >= 300 && x < 420 || x >= 1000 && x < 1900) { int i = x * 2048 + z; s.floor[i] = 45; s.water[i] = 63; }
         }
@@ -745,6 +747,72 @@ public final class RoadChecks {
         int channel = channelAt(s, g, p, p.navMin), wet = wetLift(s, g, p);
         check(channel > 0 && wet >= p.navMin && wet < p.navClearance && worstEnd <= 6 && waypointGrade(g) <= p.maxGrade + 1e-9,
                 "RD-12 near the shore: a channel " + wet + " up (" + channel + " blocks at least " + p.navMin + " up), nodes on the ground (worst " + worstEnd + " above)");
+    }
+
+    /**
+     * RD-13 (user 11-09 "彻底开放跨海桥"): two nodes across a 900-wide sea with no way round: bridged (it was a ferry over 800), one
+     * component, no ferry.
+     */
+    static void openSea(RoadParams p) {
+        RoadScene s = new RoadScene("open-sea", 2048, 33).terrain(70, 3, 200, 3);
+        for (int x = 500; x < 1400; x++) for (int z = 0; z < 2048; z++) { int i = x * 2048 + z; s.floor[i] = 45; s.water[i] = 63; }
+        s.vertex(0, 300, 1000, RoadVertex.NODE).vertex(1, 1600, 1010, RoadVertex.NODE);
+        RoadGraph g = plan(s, p, null);
+        RoadMetrics m = RoadMetrics.of(g, p);
+        check(m.ferries == 0 && m.components == 1 && m.maxBridgeSpan > 800, "RD-13 a 900-block sea is bridged, no ferry (ferries " + m.ferries + ", components " + m.components + ", longest bridge " + m.maxBridgeSpan + ")");
+    }
+
+    /**
+     * RD-13: the most stretches any bridge over water is laid in, on its waypoints: a stretch keeps one of the eight headings (along
+     * an axis or at 45°); a step at any other angle is a stretch of its own.
+     */
+    static int maxBridgeSegments(RoadScene s, RoadGraph g, RoadParams p) {
+        int worst = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable() || e.kind.length != e.px.length) continue;
+            for (int i = 0; i < e.px.length; ) {
+                if (!RoadKind.elevated(e.kind[i])) { i++; continue; }
+                int j = i;
+                while (j + 1 < e.px.length && RoadKind.elevated(e.kind[j + 1])) j++;
+                boolean wet = false;
+                for (int k = i; k <= j; k++) if (s.surface(e.px[k], e.pz[k]) > s.floor(e.px[k], e.pz[k]) + p.shallowFill) wet = true;
+                if (wet && j - i >= 6) worst = Math.max(worst, stretches(e.px, e.pz, i, j));
+                i = j + 1;
+            }
+        }
+        return worst;
+    }
+
+    /**
+     * RD-13: on edges whose centerline takes its profile by arc length, the most the centerline stands above or below the design
+     * height of the waypoint nearest it (the spline parameter put a straight bridge's ramp 46 blocks early: 12 blocks high).
+     */
+    static int profileLag(RoadGraph g, RoadParams p) {
+        int worst = 0;
+        for (RoadEdge e : g.edges) {
+            if (!e.usable() || !e.arcProfile) continue;
+            RoadLine line = RoadCenterline.build(e, p);
+            for (int i = 0; i < line.n; i++) {
+                int best = 0;
+                double bd = Double.MAX_VALUE;
+                for (int k = 0; k < e.px.length; k++) { double d = Math.hypot(e.px[k] - line.x[i], e.pz[k] - line.z[i]); if (d < bd) { bd = d; best = k; } }
+                worst = Math.max(worst, Math.abs(line.y[i] - e.py[best]));
+            }
+        }
+        return worst;
+    }
+
+    static int stretches(int[] x, int[] z, int s, int t) {
+        int n = 0, last = -1;
+        for (int k = s; k < t; k++) {
+            int dx = x[k + 1] - x[k], dz = z[k + 1] - z[k];
+            if (dx == 0 && dz == 0) continue;
+            boolean oct = dx == 0 || dz == 0 || Math.abs(dx) == Math.abs(dz);
+            int h = oct ? (Integer.signum(dx) + 1) * 3 + Integer.signum(dz) + 1 : -2;
+            if (h != last || h == -2) n++;
+            last = h;
+        }
+        return n;
     }
 
     /** Longest stretch over water with the deck at least {@code min} above the surface. */
@@ -904,6 +972,7 @@ public final class RoadChecks {
         cityGate(p);
         cityGatePin(p);
         ferryStrait(p);
+        openSea(p);
         nearShore(p);
         detourReplan(p);
         System.out.printf("%-12s %5s %5s %4s %6s %6s %6s %5s %7s %7s %8s %8s %6s %6s %7s %7s %7s%n", "scene", "v", "edges", "comp", "len", "detour", "grade", "steps", "bridges", "maxSpan", "cut", "fill", "plan", "probes", "ops", "sec", "blkSec");
@@ -978,7 +1047,9 @@ public final class RoadChecks {
             check(apronDist >= p.apron - p.halfWidth - 3, s.name + ": construction " + apronDist + " blocks from a vertex (apron " + p.apron + ") " + apronWhere);
             // serial round trip
             RoadGraph back = RoadSerial.fromBytes(RoadSerial.toBytes(g));
-            check(back.edges.size() == g.edges.size() && back.signature == g.signature && java.util.Arrays.equals(back.edges.get(0).py, g.edges.get(0).py), s.name + ": serial round trip");
+            RoadSerial.arcEdges(back, RoadSerial.arcEdges(g));   // RD-13: as CampaignRoadData saves and loads it, under its own key
+            check(back.edges.size() == g.edges.size() && back.signature == g.signature && java.util.Arrays.equals(back.edges.get(0).py, g.edges.get(0).py)
+                    && java.util.Arrays.equals(RoadSerial.arcEdges(back), RoadSerial.arcEdges(g)), s.name + ": serial round trip");
             // block mask agrees with construction
             RoadMask mask = g.blockMask(p);
             int missing = 0;
@@ -1017,6 +1088,8 @@ public final class RoadChecks {
                     check(m.components == 1, "island: reached by a sea bridge");
                     check(m.maxBridgeSpan > p.bridgeMaxSpan && m.maxBridgeSpan <= p.builtSpan(), "island: sea bridge span " + m.maxBridgeSpan + " in (" + p.bridgeMaxSpan + ", " + p.builtSpan() + "]");
                     check(b.deck > 0 && b.pier > 0, "island: deck and piers built");
+                    int isl = maxBridgeSegments(s, g, p);
+                    check(isl >= 1 && isl <= 3, "island: RD-13 the sea bridge in straight stretches (" + isl + " at most 3; the route's cells gave 50)");
                     // round 12 (screenshot: a tall bridge ending in the air beside a node on an island) / 13: a ramp drops at most
                     // floor(maxGrade * spacing) whole blocks per waypoint pair; the island's node is too close to the shore for two such
                     // ramps of navClearance, so the sea is crossed low with no half-height stub (a channel that fits is kept tall: narrows)
@@ -1037,6 +1110,10 @@ public final class RoadChecks {
                     check(m.components == 1 && m.maxBridgeSpan > p.trussMin && m.maxBridgeSpan <= p.builtSpan(), "strait: crossed by a sea bridge of " + m.maxBridgeSpan + " (" + p.trussMin + ".." + p.builtSpan() + ")");
                     check(b.chord > 0 && b.web > 0 && b.girder > 0 && b.pier > 0, "strait: RD-3 steel truss (chords " + b.chord + ", web " + b.web + ", girder " + b.girder + ", piers " + b.pier + ")");
                     check(b.stair == 0 && b.post == 0, "strait: truss, not stone arches / lantern posts (stairs " + b.stair + ", posts " + b.post + ")");
+                    int st = maxBridgeSegments(s, g, p);
+                    check(st >= 1 && st <= 3, "strait: RD-13 the sea bridge in straight stretches (" + st + " at most 3; the route's cells gave 19)");
+                    int lag = profileLag(g, p);
+                    check(g.edges.stream().anyMatch(e -> e.arcProfile) && lag <= 2, "strait: RD-13 the ramps where they were designed (centerline at most " + lag + " off the nearest waypoint, 2 allowed; by the spline parameter 12)");
                     check(b.replay.onDeck > 0, "strait: RD-7 step slabs on the ramps of the sea bridge (" + b.replay.onDeck + " on the deck)");
                     int channel = channel(s, g, p);
                     check(channel >= p.grandSpan, "strait: navigable channel " + channel + " >= " + p.grandSpan + " blocks at " + p.navClearance + " above the water (ramps over the water near the shores)");

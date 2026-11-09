@@ -18,6 +18,12 @@ public final class RoadEdge {
     public long[] done = new long[0];
     /** Builder diagnostics: sections stopped because a player block or protected block stood in the footprint. */
     public int blockedSections;
+    /**
+     * RD-13: the centerline takes each sample's profile from where it lies along the waypoints (arc length), not from the spline
+     * parameter. Set on edges the planner laid in straight stretches over water; saved beside the graph under a key of its own
+     * (RoadSerial.arcEdges), so edges planned before keep the centerline they were begun with.
+     */
+    public boolean arcProfile;
 
     public int points() {
         return px.length;
@@ -35,7 +41,7 @@ public final class RoadEdge {
         RoadEdge e = new RoadEdge();
         e.id = id; e.a = a; e.b = b; e.state = state; e.px = px.clone(); e.pz = pz.clone(); e.py = py.clone(); e.kind = kind.clone();
         e.straight = straight; e.length = length; e.bridges = bridges; e.bridgeBlocks = bridgeBlocks; e.cutBlocks = cutBlocks; e.fillBlocks = fillBlocks;
-        e.expansions = expansions; e.done = done.clone(); e.blockedSections = blockedSections;
+        e.expansions = expansions; e.done = done.clone(); e.blockedSections = blockedSections; e.arcProfile = arcProfile;
         return e;
     }
 

@@ -29,7 +29,11 @@ public final class CampaignRoadData extends SavedData {
     @Override public CompoundTag save(CompoundTag t) {
         t.putInt("schema", 1);
         for (int i = 0; i < ZONES; i++) {
-            if (graphs[i] != null) t.putByteArray("zone" + i, RoadSerial.toBytes(graphs[i]));
+            if (graphs[i] != null) {
+                t.putByteArray("zone" + i, RoadSerial.toBytes(graphs[i]));
+                int[] arc = RoadSerial.arcEdges(graphs[i]);   // RD-13: added key; absent = no edge so (saves before 11-09)
+                if (arc.length > 0) t.putIntArray("arc" + i, arc);
+            }
             else if (raw[i] != null) t.putByteArray("raw" + i, raw[i]);
             t.putBoolean("build" + i, build[i]);
         }
@@ -43,7 +47,7 @@ public final class CampaignRoadData extends SavedData {
             if (t.contains("raw" + i)) d.raw[i] = t.getByteArray("raw" + i);
             if (!t.contains("zone" + i)) continue;
             byte[] b = t.getByteArray("zone" + i);
-            try { d.graphs[i] = RoadSerial.fromBytes(b); }
+            try { d.graphs[i] = RoadSerial.fromBytes(b); if (t.contains("arc" + i)) RoadSerial.arcEdges(d.graphs[i], t.getIntArray("arc" + i)); }
             catch (IOException | RuntimeException bad) { d.raw[i] = b; RadarAddonMod.LOGGER.warn("Campaign road graph of zone {} unreadable ({}); kept raw, will re-plan", i, bad.toString()); }
         }
         return d;
