@@ -80,25 +80,78 @@ public final class StrikeOps {
 
     // ------------------------------------------------------------------ 爆炸
 
+    /**
+     * 一次炸弹爆炸（世界坐标）。owner 可为 null（认不出投弹人）：此时看各进行中合同的接单人是否在附近（StrikeRules.attribute）。
+     * 计入的弹给接单人动作栏提示；目标附近没计入的爆炸写一行原因日志（限频），用户 11-09“投掷了炸弹 进度怎么没有涨”。
+     */
     static void onBlast(ServerLevel level, double x, double z, double power, UUID owner) {
+        MinecraftServer server = level.getServer();
         CompanySavedData data = CompanySavedData.get(level);
-        CompanyProfile p = data.byPlayer(owner);
-        if (p == null) return;
-        long now = level.getServer().overworld().getGameTime();
+        long now = server.overworld().getGameTime();
         boolean dirty = false;
-        for (CompanyContract c : p.contracts) {
-            if (c.kind != CompanyContract.Kind.BOMB || c.strike == null || !c.active()) continue;
-            if (!StrikeRules.creditable(c.strike, owner, p.isMember(owner))) continue;
-            boolean reachedBefore = c.strike.reachedTick >= 0;
-            if (!c.strike.record(x, z, power, now)) continue;
-            c.progress = (int) Math.round(c.strike.delivered);
-            dirty = true;
-            if (!reachedBefore && c.strike.reachedTick >= 0) {
-                notifyMembers(level.getServer(), p, "§6轰炸当量已达标（" + c.progress + "），"
-                        + (StrikeConfig.SETTLE_GRACE_TICKS / 20) + " 秒后结算");
+        String why = null;
+        for (CompanyProfile p : data.companies.values()) {
+            for (CompanyContract c : p.contracts) {
+                if (c.kind != CompanyContract.Kind.BOMB || c.strike == null || !c.active()) continue;
+                StrikeContractData d = c.strike;
+                double fromBox = d.target.horizontalDistanceToCenter(x, z);
+                if (fromBox > d.target.recordRadius + 200) continue;   // 不是这张合同附近的爆炸
+                if (!StrikeScoring.inRecordRange(d.target, x, z)) {
+                    why = "离目标框心 " + Math.round(fromBox) + " 格，超出 " + Math.round(d.target.recordRadius) + " 格";
+                    continue;
+                }
+                ServerPlayer acc = d.acceptedBy == null ? null : server.getPlayerList().getPlayer(d.acceptedBy);
+                double accDist = Double.POSITIVE_INFINITY;
+                if (acc != null) {
+                    net.minecraft.world.phys.Vec3 ap = com.yourname.radaraddon.campaign.CampaignIntel.playerPos(acc);
+                    accDist = Math.hypot(ap.x - x, ap.z - z);
+                }
+                UUID who = StrikeRules.attribute(owner, d.acceptedBy, accDist);
+                if (who == null) {
+                    why = "认不出投弹人，接单人也不在爆点 " + (int) StrikeConfig.FALLBACK_REACH + " 格内";
+                    continue;
+                }
+                CompanyProfile wp = data.byPlayer(who);
+                if (!StrikeRules.creditable(d, who, wp == p && p.isMember(who))) {
+                    why = "不是接单人本人投的弹";
+                    continue;
+                }
+                boolean reachedBefore = d.reachedTick >= 0;
+                if (!d.record(x, z, power, now)) {
+                    why = "合同已过期或已结算";
+                    continue;
+                }
+                c.progress = (int) Math.round(d.delivered);
+                dirty = true;
+                if (acc != null) {
+                    double cr = StrikeScoring.credit(d.target, x, z);
+                    acc.displayClientMessage(Component.literal(String.format("§6轰炸计入 +%.0f · %s · 已投 %.0f/%.0f",
+                            power, cr >= 1 ? "§a框内§6" : cr > 0 ? "§e框边§6" : "§c框外§6", d.delivered, StrikeConfig.REQUIRED_YIELD)), true);
+                }
+                if (!reachedBefore && d.reachedTick >= 0) {
+                    notifyMembers(server, p, "§6轰炸当量已达标（" + c.progress + "），"
+                            + (StrikeConfig.SETTLE_GRACE_TICKS / 20) + " 秒后结算");
+                }
             }
         }
         if (dirty) data.setDirty();
+        else if (why != null) diagnose(level, x, z, why);
+    }
+
+    private static long lastDiag;
+
+    /** 目标附近一次爆炸没计入：写一行原因（每秒最多一行）。 */
+    static void diagnose(ServerLevel level, double x, double z, String why) {
+        long now = level.getGameTime();
+        if (now - lastDiag < 20) return;
+        boolean nearTarget = false;   // only blasts near a running bombing contract's box are worth a line
+        for (CompanyProfile p : CompanySavedData.get(level).companies.values())
+            for (CompanyContract c : p.contracts)
+                if (c.kind == CompanyContract.Kind.BOMB && c.strike != null && c.active()
+                        && c.strike.target.horizontalDistanceToCenter(x, z) <= c.strike.target.recordRadius + 200) nearTarget = true;
+        if (!nearTarget) return;
+        lastDiag = now;
+        RadarAddonMod.LOGGER.info("[Strike] blast at {},{} not counted: {}", Math.round(x), Math.round(z), why);
     }
 
     // ------------------------------------------------------------------ 每秒
@@ -115,6 +168,14 @@ public final class StrikeOps {
             for (CompanyContract c : p.contracts) {
                 if (c.kind != CompanyContract.Kind.BOMB || c.strike == null) continue;
                 StrikeContractData d = c.strike;
+                // user 11-09: a contract on a town that is not really built (marked built, nothing on the ground) is void, no fine
+                if (c.active() && !d.settled && d.delivered <= 0 && !CampaignStrikeSites.validTarget(ow, d.target.slot)) {
+                    c.failed = true;
+                    c.claimed = true;
+                    dirty = true;
+                    notifyMembers(server, p, "§e轰炸合同「" + d.target.label() + "」作废：目标城镇并未实际建成（不罚款、不扣声望）");
+                    continue;
+                }
                 if (c.active()) {
                     if (d.due(now)) {
                         settle(server, p, c, now, false);
@@ -227,11 +288,13 @@ public final class StrikeOps {
             CompanySavedData.get(player.serverLevel()).setDirty();
             return "§e照片重拍中，稍后再领";
         }
-        if (d.photoState != StrikeContractData.PHOTO_READY) return "§e照片冲洗中，请稍候";
-        giveItem(player, c);
-        d.photoGiven = true;
+        if (d.photoState != StrikeContractData.PHOTO_READY || StrikePhotoService.busy(c.id)) return "§e照片冲洗中，请稍候";
+        // user 11-09 "照片什么也没有": a retake reads the chunks loaded now (fly over the town, then retake to see its real blocks)
+        d.photoState = StrikeContractData.PHOTO_PENDING;
+        d.photoGiven = false;
+        StrikePhotoService.request(player.server.overworld(), p.id, c.id, d.target, d.startTick);
         CompanySavedData.get(player.serverLevel()).setDirty();
-        return "§a已补发侦察照片";
+        return "§e侦察机重新拍摄（会用你附近已加载的真实地块），冲洗好送到背包";
     }
 
     static void photoReady(MinecraftServer server, StrikePhotoJob job) {
@@ -243,8 +306,9 @@ public final class StrikeOps {
             if (job.packed != null) {
                 c.strike.photo = job.packed;
                 c.strike.photoState = StrikeContractData.PHOTO_READY;
-                RadarAddonMod.LOGGER.info("[Strike] recon photo for {} ready: {} bytes, {} loaded chunks, houses {}",
-                        c.strike.target.label(), job.packed.length, job.collector.loadedChunks, job.housesDrawn);
+                RadarAddonMod.LOGGER.info("[Strike] recon photo for {} (town slot {}, box centre {},{}) ready: {} bytes, {} loaded chunks; {}; {}",
+                        c.strike.target.label(), c.strike.target.slot, Math.round(c.strike.target.cx), Math.round(c.strike.target.cz),
+                        job.packed.length, job.collector.loadedChunks, job.planNote, job.stats);
             } else {
                 c.strike.photoState = StrikeContractData.PHOTO_FAILED;
                 RadarAddonMod.LOGGER.warn("[Strike] recon photo for {} failed: {}", c.strike.target.label(), job.error);

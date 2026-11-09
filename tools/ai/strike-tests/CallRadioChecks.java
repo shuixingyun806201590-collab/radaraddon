@@ -33,6 +33,7 @@ public final class CallRadioChecks {
         CampaignStrikeSites.SITES.add(new CampaignStrikeSite(2, "Rivertown", 1000, 1000, 120, 70,
                 new int[]{1000, 940}, new int[]{1000, 960}, new String[]{"广场", "A区"}, new String[]{"", "A"}));
         soloBomb();
+        phantomTown();
         taovKindsSolo();
         retired();
         migration();
@@ -100,8 +101,32 @@ public final class CallRadioChecks {
         for (ItemStack st : alice.inv.items) if (st.getTag() != null && st.getTag().contains(StrikeOps.ITEM_TAG)) aliceHasPhoto = true;
         for (ItemStack st : bob.inv.items) if (st.getTag() != null && st.getTag().contains(StrikeOps.ITEM_TAG)) bobHasPhoto = true;
         check(ca.strike.photoState == StrikeContractData.PHOTO_READY && aliceHasPhoto && !bobHasPhoto, "solo_photo_to_acceptor_only");
+        // user 11-09 "照片什么也没有": 补领照片 retakes from the chunks loaded now and hands the new print over when developed
+        boolean logged = false;
+        for (String line : com.yourname.radaraddon.RadarAddonMod.LOGGER.lines) if (line.startsWith("I [Strike] recon photo for")) logged = true;
+        check(logged, "photo_ready_logs_diagnostics");
+        int before = alice.inv.items.size();
+        String retake = CompanyOps.strikePhoto(alice, ca.id);
+        check(retake.contains("重新拍摄") && ca.strike.photoState == StrikeContractData.PHOTO_PENDING && !ca.strike.photoGiven, "photo_retake_requested: " + retake);
+        developPhotos();
+        server.overworld.time += 20;
+        StrikeOps.tick(server);
+        check(ca.strike.photoState == StrikeContractData.PHOTO_READY && alice.inv.items.size() == before + 1, "photo_retake_delivered");
 
-        for (int i = 0; i < 8; i++) bomb(alice, ta.cx + (i % 3) - 1, ta.cz + (i / 3) - 1);
+        // user 11-09 "投掷了炸弹 进度怎么没有涨": a rack bomb whose dropper is not known counts for the acceptor when she is near
+        alice.x = ta.cx + StrikeConfig.FALLBACK_REACH + 50;
+        alice.z = ta.cz;
+        StrikeHooks.blast(server.overworld, new Vec3(ta.cx, 70, ta.cz), 32, null, true);
+        check(ca.strike.delivered == 0, "solo_unknown_dropper_acceptor_far_not_counted");
+        boolean diag = false;
+        for (String line : com.yourname.radaraddon.RadarAddonMod.LOGGER.lines) if (line.contains("not counted")) diag = true;
+        check(diag, "solo_uncounted_blast_logged");
+        alice.x = ta.cx + 60;
+        alice.said.clear();
+        StrikeHooks.blast(server.overworld, new Vec3(ta.cx, 70, ta.cz), 32, null, true);
+        check(ca.strike.delivered == 32 && !alice.said.isEmpty() && alice.said.get(alice.said.size() - 1).contains("轰炸计入 +32"),
+                "solo_unknown_dropper_acceptor_near_counted " + alice.said);
+        for (int i = 0; i < 7; i++) bomb(alice, ta.cx + (i % 3) - 1, ta.cz + (i / 3) - 1);
         check(ca.strike.delivered == 256 && ca.strike.reachedTick >= 0, "solo_own_bombs_counted");
         tickSeconds((int) (StrikeConfig.SETTLE_GRACE_TICKS / 20) + 1);
         check(ca.strike.settled && ca.strike.result.grade == StrikeGrade.S, "solo_settles_S");
@@ -155,6 +180,21 @@ public final class CallRadioChecks {
         }
         check(allTaken, "solo_no_daily_limit");
         check(!StrikeConfig.COUNT_COMPANY_MEMBERS, "solo_only_acceptor_counts_default");
+    }
+
+    static void phantomTown() {
+        ServerPlayer eve = new ServerPlayer(server, "Eve");
+        ChequeCurrency.track(eve);
+        CompanyOffer o = offer(CompanyOps.snapshot(eve), CompanyContract.Kind.BOMB);
+        CompanyOps.acceptOffer(eve, o.id);
+        CompanyContract c = contract(eve, CompanyContract.Kind.BOMB);
+        CompanyProfile pe = CampaignStrikeSites.PHANTOM.add(c.strike.target.slot) ? CompanySavedData.get(server).byPlayer(eve.getUUID()) : null;
+        int rep = pe.tradeRep;
+        ChequeCurrency.LOG.clear();
+        tickSeconds(1);
+        check(c.claimed && c.failed && !c.strike.settled && c.strike.debt == 0 && pe.tradeRep == rep && ChequeCurrency.LOG.isEmpty()
+                && StrikeRules.acceptCheck(pe.contracts, null) == null, "phantom_town_contract_void_no_fine");
+        CampaignStrikeSites.PHANTOM.clear();
     }
 
     static void taovKindsSolo() {

@@ -65,8 +65,16 @@ public final class StrikePhotoService {
         } catch (RuntimeException e) {
             RadarAddonMod.LOGGER.warn("[Strike] replan of town slot {} for a recon photo failed: {}", t.slot, e.toString());
         }
+        try {
+            int[] top = CampaignStrikeSites.journalTops(overworld, t.slot, t.frameX0, t.frameZ0, t.frameSize);
+            System.arraycopy(top, 0, in.townTop, 0, Math.min(top.length, in.townTop.length));
+        } catch (RuntimeException e) {
+            RadarAddonMod.LOGGER.warn("[Strike] town slot {} build journal not read for a recon photo: {}", t.slot, e.toString());
+        }
         int ground = overworld.getSeaLevel() + 2;
-        JOBS.add(new StrikePhotoJob(generation, companyId, contractId, t, in, heights, plan, ground));
+        StrikePhotoJob job = new StrikePhotoJob(generation, companyId, contractId, t, in, heights, plan, ground);
+        job.planNote = plan == null ? "no plan (" + CampaignStrikeSites.planStatus(overworld, t.slot) + ")" : "plan requested";
+        JOBS.add(job);
     }
 
     /** 服务端线程，每 tick。 */
@@ -105,14 +113,21 @@ public final class StrikePhotoService {
                     if (plan != null) {
                         com.yourname.radaraddon.campaign.CampaignStrikeRaster.rasterizePlan(plan, in);
                         j.housesDrawn = true;
+                        j.planNote = "plan " + plan.houses.size() + " houses, centre " + plan.cx + "," + plan.cz + " r " + plan.radius;
+                    } else {
+                        j.planNote = "replan gave no plan";
                     }
                 } catch (TimeoutException e) {
+                    j.planNote = "replan timed out";
                     RadarAddonMod.LOGGER.warn("[Strike] town slot {} replan took over {} ms; recon photo without houses", j.target.slot,
                             StrikeConfig.PHOTO_PLAN_WAIT_MS);
                 } catch (Exception e) {
+                    j.planNote = "replan failed: " + e;
                     RadarAddonMod.LOGGER.warn("[Strike] town slot {} replan failed; recon photo without houses", j.target.slot, e);
                 }
             }
+            StrikePhotoRaster.journal(in);   // what the town really wrote (any planner version) over the plan
+            j.stats = in.stats();
             byte[] idx = StrikePhotoRenderer.render(in);
             byte[] packed = StrikePhotoCodec.encode(idx, in.size);
             if (packed.length > StrikeConfig.PHOTO_MAX_BYTES) {

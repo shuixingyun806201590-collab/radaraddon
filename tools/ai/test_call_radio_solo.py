@@ -100,11 +100,17 @@ public final class TaovFactionBridge { public static boolean AVAILABLE; public s
  public static String teamKey(ServerPlayer p){return null;} public static boolean isNearIsland(ServerPlayer p,long k,double r){return NEAR.contains(p.getUUID());}
  public static String pickCargoId(Contact c){return "minecraft:iron_ingot";} public static int chebyshevIslands(long a,long b){return 500;}
  public static void bumpFriendliness(ServerLevel l,ServerPlayer p,long k,double d){} public static boolean islandFactionStill(ServerLevel l,long k,long f){return true;} }'''
+S['com/yourname/radaraddon/campaign/CampaignIntel.java'] = '''package com.yourname.radaraddon.campaign; public final class CampaignIntel {
+ public static net.minecraft.world.phys.Vec3 playerPos(net.minecraft.server.level.ServerPlayer p){return new net.minecraft.world.phys.Vec3(p.x,p.y,p.z);} }'''
 S['com/yourname/radaraddon/campaign/CampaignStrikeSites.java'] = '''package com.yourname.radaraddon.campaign; import java.util.*; import net.minecraft.server.level.ServerLevel;
 public final class CampaignStrikeSites { public static final List<CampaignStrikeSite> SITES=new ArrayList<>();
  public static List<CampaignStrikeSite> builtSites(ServerLevel l){return new ArrayList<>(SITES);}
  public static com.yourname.radaraddon.campaign.city.CityHeights heights(ServerLevel l,int slot){return null;}
- public static java.util.concurrent.CompletableFuture<com.yourname.radaraddon.campaign.city.CityPlan> replan(ServerLevel l,int slot){return null;} }'''
+ public static java.util.concurrent.CompletableFuture<com.yourname.radaraddon.campaign.city.CityPlan> replan(ServerLevel l,int slot){return null;}
+ public static final java.util.Set<Integer> PHANTOM=new java.util.HashSet<>();
+ public static boolean validTarget(ServerLevel l,int slot){return !PHANTOM.contains(slot);}
+ public static String planStatus(ServerLevel l,int slot){return "stub slot "+slot;}
+ public static int[] journalTops(ServerLevel l,int slot,int x0,int z0,int size){int[] t=new int[size*size];java.util.Arrays.fill(t,Integer.MIN_VALUE);return t;} }'''
 
 PROD = [
     'company/CompanyOps.java', 'company/CompanySavedData.java', 'company/CompanyProfile.java', 'company/CompanyContract.java',

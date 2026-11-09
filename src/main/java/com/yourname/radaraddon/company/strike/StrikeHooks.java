@@ -19,7 +19,10 @@ public final class StrikeHooks {
 
     public static void blast(ServerLevel level, Vec3 center, double power, UUID owner, boolean bomb) {
         if (active <= 0 || level == null || center == null) return;
-        if (!StrikeRules.admit(level.dimension() == Level.OVERWORLD, bomb, owner)) return;
+        if (!StrikeRules.admit(level.dimension() == Level.OVERWORLD, bomb)) {
+            StrikeOps.diagnose(level, center.x, center.z, "不是炸弹类（导弹/炮弹不计）或不在主世界");
+            return;
+        }
         StrikeOps.onBlast(level, center.x, center.z, power, owner);
     }
 

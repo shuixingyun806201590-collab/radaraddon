@@ -257,10 +257,16 @@ public final class StrikeChecks {
         StrikeResult ab = empty.settle(50, true);
         check(ab.grade == StrikeGrade.TIMEOUT && empty.debt == StrikeConfig.PENALTY_TIMEOUT, "ledger_abandon_counts_as_timeout_with_debt");
         // world-side filters and attribution
-        check(StrikeRules.admit(true, true, boss), "ledger_overworld_bomb_owner_admitted");
-        check(!StrikeRules.admit(false, true, boss), "ledger_other_dimension_rejected");
-        check(!StrikeRules.admit(true, false, boss) == StrikeConfig.BOMBS_ONLY, "ledger_non_bomb_rejected");
-        check(!StrikeRules.admit(true, true, null), "ledger_no_owner_rejected");
+        check(StrikeRules.admit(true, true), "ledger_overworld_bomb_admitted");
+        check(!StrikeRules.admit(false, true), "ledger_other_dimension_rejected");
+        check(!StrikeRules.admit(true, false) == StrikeConfig.BOMBS_ONLY, "ledger_non_bomb_rejected");
+        UUID other = UUID.randomUUID();
+        check(other.equals(StrikeRules.attribute(other, boss, 10)), "ledger_known_owner_kept");
+        check(StrikeConfig.FALLBACK_REACH == 512 && boss.equals(StrikeRules.attribute(null, boss, 500)), "ledger_fallback_reach_512 (user 11-09)");
+        check(boss.equals(StrikeRules.attribute(null, boss, StrikeConfig.FALLBACK_REACH)), "ledger_unknown_owner_acceptor_near");
+        check(StrikeRules.attribute(null, boss, StrikeConfig.FALLBACK_REACH + 1) == null
+                && StrikeRules.attribute(null, boss, Double.POSITIVE_INFINITY) == null && StrikeRules.attribute(null, null, 0) == null,
+                "ledger_unknown_owner_acceptor_far_or_offline");
         check(!StrikeRules.creditable(d, UUID.randomUUID(), false), "ledger_non_member_rejected");
         check(StrikeRules.creditable(d, UUID.randomUUID(), true) == StrikeConfig.COUNT_COMPANY_MEMBERS, "ledger_member_counts_per_config");
         check(StrikeRules.creditable(d, boss, true), "ledger_acceptor_counts");
@@ -380,6 +386,19 @@ public final class StrikeChecks {
             }
         }
         check(chalk > 200, "photo_chalk_drawn (" + chalk + ")");
+        // user 11-09 "拍下来也只是有地形": the build journal (blocks the town really wrote) draws roofs and graded ground with no plan
+        StrikePhotoInput jn = new StrikePhotoInput(t.frameSize, t.frameX0, t.frameZ0);
+        StrikePhotoRaster.terrain(jn, (x, z) -> 70 + (x + z) / 20, (x, z) -> z > 60 ? 69 : Integer.MIN_VALUE);
+        for (int x = -30; x < -20; x++) for (int z = -30; z < -22; z++) jn.townTop[jn.index(x, z)] = 70 + (x + z) / 20 + 9;   // a house
+        for (int x = -40; x < 40; x++) jn.townTop[jn.index(x, 0)] = 70 + x / 20;                                              // a graded street
+        for (int x = 0; x < 10; x++) jn.townTop[jn.index(x, 65)] = 70;                                                       // a quay over the water
+        StrikePhotoRaster.journal(jn);
+        check(jn.build[jn.index(-25, -26)] >= 8 && jn.buildId[jn.index(-25, -26)] != 0, "photo_journal_roofs");
+        check(jn.build[jn.index(10, 0)] == 0 && jn.ground[jn.index(10, 0)] == 70, "photo_journal_graded_ground");
+        check(jn.water[jn.index(5, 65)] == StrikePhotoInput.NO_WATER && jn.water[jn.index(5, 70)] != StrikePhotoInput.NO_WATER, "photo_journal_fills_water_only_where_written");
+        check(jn.stats().contains("journal " + (80 + 80 + 10)) && !jn.stats().contains("house 0 "), "photo_journal_stats: " + jn.stats());
+        String st = synthetic(t).stats();
+        check(st.startsWith("frame -80,-80 160 | journal 0 house ") && !st.contains("house 0 ") && st.contains("observed 0 colours 0"), "photo_stats_line: " + st);
         check(stray == 0, "photo_chalk_within_4px_of_box (" + stray + " stray)");
         boolean covered = true;
         for (int i = 0; i < 4; i++) {

@@ -55,6 +55,31 @@ public final class StrikePhotoRaster {
         }
     }
 
+    /**
+     * 城镇建造日志（{@link StrikePhotoInput#townTop}）：比地面高 {@link #JOURNAL_ROOF} 格以上的列当屋顶（同高的连成一栋的色调），
+     * 贴近地面的列当整平过的地面（改地面高、去掉水）。在规划之后调用，覆盖规划（日志是实际写下的）。
+     */
+    public static void journal(StrikePhotoInput in) {
+        for (int i = 0; i < in.townTop.length; i++) {
+            int top = in.townTop[i];
+            if (top == Integer.MIN_VALUE) continue;
+            int g = in.ground[i];
+            if (in.water[i] != StrikePhotoInput.NO_WATER && in.water[i] > g) g = in.water[i];
+            int h = top - g;
+            if (h >= JOURNAL_ROOF) {
+                in.build[i] = (short) Math.min(Short.MAX_VALUE, h);
+                in.buildId[i] = 0x7000_0000 | (top & 0xFFFF);
+                in.street[i] = StrikePhotoInput.ST_NONE;
+            } else if (h >= -6) {
+                in.ground[i] = top;
+                in.water[i] = StrikePhotoInput.NO_WATER;
+                if (in.build[i] > 0 && h < 2) { in.build[i] = 0; in.buildId[i] = 0; }
+            }
+        }
+    }
+
+    public static final int JOURNAL_ROOF = 3;
+
     /** 一格铺装；不盖房子。造在水上的铺装（码头、桥）把该格当陆地。 */
     public static void paved(StrikePhotoInput in, long cellKey, byte kind) {
         int i = in.index(cellX(cellKey), cellZ(cellKey));
