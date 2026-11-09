@@ -321,7 +321,7 @@ def deploy_log(args, versions: Path | None = None, packs: list[str] | None = Non
 
 
 def check(_args):
-    limits = {'AGENTS.md': (4096, 45), 'AGENTS_HANDOFF.md': (6144, 70), '工作经验/INDEX.md': (6144, 70)}
+    limits = {'AGENTS.md': (4096, 45), 'AGENTS_HANDOFF.md': (10240, 100), '工作经验/INDEX.md': (10240, 100)}  # user 11-09: raised from 6 KiB / 70
     failures = []
     for name, (byte_limit, line_limit) in limits.items():
         p = ROOT / name
@@ -342,8 +342,8 @@ def check(_args):
             failures.append('missing ' + str(p))
             continue
         rel = p.relative_to(ROOT)
-        if 'lessons' in rel.parts and p.stat().st_size > 3072:
-            failures.append('lesson >3 KiB ' + str(rel) + ' ' + card_owner(p))
+        if 'lessons' in rel.parts and p.stat().st_size > 5120:
+            failures.append('lesson >5 KiB ' + str(rel) + ' ' + card_owner(p))
         for raw in LINK.findall(read(p)):
             target = unquote(raw.strip('<>').split('#')[0])
             if not target or re.match(r'^[a-zA-Z]+://', target) or target.startswith('mailto:'):
