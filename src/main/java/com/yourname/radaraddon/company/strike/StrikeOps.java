@@ -227,11 +227,13 @@ public final class StrikeOps {
             CompanySavedData.get(player.serverLevel()).setDirty();
             return "§e照片重拍中，稍后再领";
         }
-        if (d.photoState != StrikeContractData.PHOTO_READY) return "§e照片冲洗中，请稍候";
-        giveItem(player, c);
-        d.photoGiven = true;
+        if (d.photoState != StrikeContractData.PHOTO_READY || StrikePhotoService.busy(c.id)) return "§e照片冲洗中，请稍候";
+        // user 11-09 "照片什么也没有": a retake reads the chunks loaded now (fly over the town, then retake to see its real blocks)
+        d.photoState = StrikeContractData.PHOTO_PENDING;
+        d.photoGiven = false;
+        StrikePhotoService.request(player.server.overworld(), p.id, c.id, d.target, d.startTick);
         CompanySavedData.get(player.serverLevel()).setDirty();
-        return "§a已补发侦察照片";
+        return "§e侦察机重新拍摄（会用你附近已加载的真实地块），冲洗好送到背包";
     }
 
     static void photoReady(MinecraftServer server, StrikePhotoJob job) {
@@ -243,8 +245,9 @@ public final class StrikeOps {
             if (job.packed != null) {
                 c.strike.photo = job.packed;
                 c.strike.photoState = StrikeContractData.PHOTO_READY;
-                RadarAddonMod.LOGGER.info("[Strike] recon photo for {} ready: {} bytes, {} loaded chunks, houses {}",
-                        c.strike.target.label(), job.packed.length, job.collector.loadedChunks, job.housesDrawn);
+                RadarAddonMod.LOGGER.info("[Strike] recon photo for {} (town slot {}, box centre {},{}) ready: {} bytes, {} loaded chunks; {}; {}",
+                        c.strike.target.label(), c.strike.target.slot, Math.round(c.strike.target.cx), Math.round(c.strike.target.cz),
+                        job.packed.length, job.collector.loadedChunks, job.planNote, job.stats);
             } else {
                 c.strike.photoState = StrikeContractData.PHOTO_FAILED;
                 RadarAddonMod.LOGGER.warn("[Strike] recon photo for {} failed: {}", c.strike.target.label(), job.error);

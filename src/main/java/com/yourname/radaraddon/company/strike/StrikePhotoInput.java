@@ -50,6 +50,31 @@ public final class StrikePhotoInput {
         observedY = new int[n];
     }
 
+    /**
+     * 诊断用（用户 11-09“照片什么也没有”）：照片里各类像素有多少、已加载真实色有几种、高度范围。
+     * 形如 {@code frame -238,57 160 | house 0 street 0 water 812 | observed 9216 colours 1 y 70..70 | ground 63..81}。
+     */
+    public String stats() {
+        int house = 0, st = 0, wet = 0, obs = 0, gMin = Integer.MAX_VALUE, gMax = Integer.MIN_VALUE, oMin = Integer.MAX_VALUE, oMax = Integer.MIN_VALUE;
+        java.util.Set<Integer> colours = new java.util.HashSet<>();
+        for (int i = 0; i < ground.length; i++) {
+            if (build[i] > 0) house++;
+            if (street[i] != ST_NONE) st++;
+            if (water[i] != NO_WATER && water[i] > ground[i]) wet++;
+            gMin = Math.min(gMin, ground[i]);
+            gMax = Math.max(gMax, ground[i]);
+            if (observed[i] != 0) {
+                obs++;
+                if (colours.size() < 64) colours.add(observed[i]);
+                oMin = Math.min(oMin, observedY[i]);
+                oMax = Math.max(oMax, observedY[i]);
+            }
+        }
+        return "frame " + x0 + "," + z0 + " " + size + " | house " + house + " street " + st + " water " + wet
+                + " | observed " + obs + " colours " + colours.size() + (obs > 0 ? " y " + oMin + ".." + oMax : "")
+                + " | ground " + gMin + ".." + gMax;
+    }
+
     public int index(int x, int z) {
         int ix = x - x0, iz = z - z0;
         if (ix < 0 || iz < 0 || ix >= size || iz >= size) return -1;

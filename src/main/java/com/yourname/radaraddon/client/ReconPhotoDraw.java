@@ -22,6 +22,12 @@ public final class ReconPhotoDraw {
      */
     public static boolean draw(GuiGraphics g, Font font, UUID key, StrikeTarget t, byte[] packed, int x, int y, int side,
                                List<StrikeHit> hits) {
+        return draw(g, font, key, t, packed, x, y, side, hits, "照片冲洗中…");
+    }
+
+    /** @param waiting 没有照片时占位上写的字 */
+    public static boolean draw(GuiGraphics g, Font font, UUID key, StrikeTarget t, byte[] packed, int x, int y, int side,
+                               List<StrikeHit> hits, String waiting) {
         int pad = Math.max(4, side / 24), foot = Math.max(pad * 3, 26);
         g.fill(x - pad + 2, y - pad + 2, x + side + pad + 2, y + side + foot + 2, 0x66000000);
         g.fill(x - pad, y - pad, x + side + pad, y + side + foot, PAPER);
@@ -29,7 +35,7 @@ public final class ReconPhotoDraw {
         ResourceLocation tex = t == null ? null : ReconPhotoTextures.texture(key, packed, t.seed);
         if (tex == null) {
             g.fill(x, y, x + side, y + side, 0xFF2A2219);
-            g.drawCenteredString(font, "照片冲洗中…", x + side / 2, y + side / 2 - 4, 0xFFD8CCB0);
+            g.drawCenteredString(font, waiting, x + side / 2, y + side / 2 - 4, 0xFFD8CCB0);
             return false;
         }
         int size = t.frameSize;

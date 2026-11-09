@@ -104,7 +104,8 @@ S['com/yourname/radaraddon/campaign/CampaignStrikeSites.java'] = '''package com.
 public final class CampaignStrikeSites { public static final List<CampaignStrikeSite> SITES=new ArrayList<>();
  public static List<CampaignStrikeSite> builtSites(ServerLevel l){return new ArrayList<>(SITES);}
  public static com.yourname.radaraddon.campaign.city.CityHeights heights(ServerLevel l,int slot){return null;}
- public static java.util.concurrent.CompletableFuture<com.yourname.radaraddon.campaign.city.CityPlan> replan(ServerLevel l,int slot){return null;} }'''
+ public static java.util.concurrent.CompletableFuture<com.yourname.radaraddon.campaign.city.CityPlan> replan(ServerLevel l,int slot){return null;}
+ public static String planStatus(ServerLevel l,int slot){return "stub slot "+slot;} }'''
 
 PROD = [
     'company/CompanyOps.java', 'company/CompanySavedData.java', 'company/CompanyProfile.java', 'company/CompanyContract.java',

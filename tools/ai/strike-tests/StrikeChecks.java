@@ -380,6 +380,8 @@ public final class StrikeChecks {
             }
         }
         check(chalk > 200, "photo_chalk_drawn (" + chalk + ")");
+        String st = synthetic(t).stats();
+        check(st.startsWith("frame -80,-80 160 | house ") && !st.contains("house 0 ") && st.contains("observed 0 colours 0"), "photo_stats_line: " + st);
         check(stray == 0, "photo_chalk_within_4px_of_box (" + stray + " stray)");
         boolean covered = true;
         for (int i = 0; i < 4; i++) {
