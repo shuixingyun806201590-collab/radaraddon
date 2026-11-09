@@ -26,8 +26,8 @@ public final class StrikeConfig {
     /** 框必须完全落在城心此比例半径的圆盘内。 */
     public static final double BOX_IN_CITY = 0.85;
 
-    /** 基础奖金（券）与档位倍率。 */
-    public static final int BONUS = 48;
+    /** 基础奖金（券，= A 档满当量；用户 11-09“收益大概是 3000 券左右”）与档位倍率。 */
+    public static final int BONUS = 3000;
     public static final double MULT_S = 1.5;
     public static final double MULT_A = 1.0;
     public static final double MULT_B = 0.5;
@@ -39,8 +39,8 @@ public final class StrikeConfig {
     /** 精度 = W_HIT·命中比 + (1−W_HIT)·CEP 分。 */
     public static final double W_HIT = 0.7;
     /** 罚款（券）。 */
-    public static final int PENALTY_FAIL = 24;
-    public static final int PENALTY_TIMEOUT = 32;
+    public static final int PENALTY_FAIL = 1500;
+    public static final int PENALTY_TIMEOUT = 2000;
     /** 声望增减。 */
     public static final int REP_S = 4;
     public static final int REP_A = 3;
@@ -48,8 +48,13 @@ public final class StrikeConfig {
     public static final int REP_FAIL = -3;
     public static final int REP_TIMEOUT = -2;
 
-    /** 奖金受个人日封顶（经济边界：防增发）。 */
-    public static final boolean OBEY_DAILY_CAP = true;
+    /**
+     * 轰炸奖金是否受个人日封顶（MarketConfig.dailyProfitCap 最高 180 券，放不下一单 3000）。默认 false：不受封顶、也不占封顶额度；
+     * 防增发改由 {@link #DAILY_STRIKES}（每人每天最多接几单）+ {@link #MAX_ACTIVE} + 2 小时时限 + 真投弹来限：每人每天最多 2 × 4500 券。
+     */
+    public static final boolean OBEY_DAILY_CAP = false;
+    /** 每人每天（与合同板同一换日）最多接几单轰炸；刷新合同不会重置。 */
+    public static final int DAILY_STRIKES = 2;
     /**
      * CALL-1（用户 11-09 公司废案，单人接单）：默认只算接单人本人投的弹；true 时同一合同档的其他人也算
      * （个人档只有本人，所以 true 只对迁移前遗留的旧数据有区别）。

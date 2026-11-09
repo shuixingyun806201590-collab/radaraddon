@@ -30,11 +30,17 @@ public final class StrikeRules {
 
     /** 接任何合同前：有轰炸欠款就拒绝；接轰炸单时再看同时进行数。null = 可以接。 */
     public static String acceptCheck(Collection<CompanyContract> contracts, CompanyOffer offer) {
+        return acceptCheck(contracts, offer, 0);
+    }
+
+    /** @param strikesToday 本人今天已接的轰炸单数（CompanyProfile.dayStrikes） */
+    public static String acceptCheck(Collection<CompanyContract> contracts, CompanyOffer offer, int strikesToday) {
         int d = debt(contracts);
         if (d > 0) return "§c你还欠轰炸罚款 " + d + " 券，先到合同页结算";
         if (offer != null && offer.kind == CompanyContract.Kind.BOMB) {
             if (offer.strike == null) return "§c轰炸合同数据缺失，请刷新";
             if (activeStrikes(contracts) >= StrikeConfig.MAX_ACTIVE) return "§e同时只能进行 " + StrikeConfig.MAX_ACTIVE + " 个轰炸合同";
+            if (strikesToday >= StrikeConfig.DAILY_STRIKES) return "§e今天已接 " + strikesToday + " 单轰炸（每天最多 " + StrikeConfig.DAILY_STRIKES + " 单），明天再来";
         }
         return null;
     }

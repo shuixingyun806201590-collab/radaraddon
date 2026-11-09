@@ -36,6 +36,10 @@
 - **改名**：所有显示文字“公司电台”→“呼叫电台”，en “Call Radio”；电台英文副标题 “CALL RADIO // CHANNEL 07”。注册 ID、类名、存档键不变。
 - **界面**：删死代码 `renderCompany`/`renderContracts`，合同板空提示改为 `EMPTY_OFFERS`，“只算本公司成员投的炸弹”改为“只算你本人投的炸弹”。
 - **网络**：包字段、注册次序都没变（`hasCompany` 照发，恒为 true）→ **主通道保持 377，不升版本**。
+- **轰炸数值（用户 11-09“收益大概是 3000 券左右”）**：`BONUS` 3000（A 档满当量），S 4500 / B 1500，仍乘 yieldFactor；`PENALTY_FAIL` 1500，`PENALTY_TIMEOUT` 2000（按原比例放大）。
+  - 日封顶 `MarketConfig.dailyProfitCap` 最高只有 180，会把 3000 截掉，所以 `OBEY_DAILY_CAP=false`：轰炸奖金不受封顶，也不计入 `dayNetProfit`（不挤占货运等合同的封顶）。
+  - 防增发（BOUNDARIES“避免无限增发”）：原来“刷新合同”会重新生成轰炸单，不受封顶后等于无限。新增 `DAILY_STRIKES=2`，即每人每天（与合同板同一换日）最多接 2 单，计数存可选键 `dstrk`，刷新不重置。再加上同时 1 单、2 小时时限、必须真投 256 当量的炸弹，每人每天轰炸奖金上限 2×4500=9000 券；罚款无上限，欠款挡住一切接单。
+  - 显示与结算同源：offer 上的数字 = `StrikeScoring.reward(A,1)`；详情页两行 `rewardLine()`/`penaltyLine()` 与结算的 `reward(g,yf)` 用同一函数。
 - 明确不做：删除公司相关的类、包枚举或 NBT 键（保持兼容）；货运/清剿/驻守合同补记接单人。
 
 ## 4 验收（不许删改；要改先在卡上申请）
@@ -48,15 +52,16 @@
 6. 公司操作只回提示不改数据 → `retired_*`。
 7. 文字（源文件/资源检查）：zh/en 方块与物品名；注册 ID 未改；界面标题与空提示；`src/main` 的 Java/JSON 字符串里不再有“公司电台” → `text_*`。
 8. STRIKE-1 原测试仍全过。
+9. 数值：S/A/B = 4500/3000/1500、罚 1500/2000；offer 显示数字与 S 档结算一致；奖金不受日封顶（4500 全额到本人、`dayNetProfit` 不变）；每天第 3 单被拒且刷新不重置 → `values_*`、`solo_offer_figure_matches_settlement`、`solo_reward_to_self_only_uncapped`、`solo_daily_strike_limit_survives_refresh`、`claim_daily_strike_limit_bombs_only`。
 - 游戏内检查项：新开档单人打开呼叫电台 → 合同页有单可接；老档（原多人公司）读档后，每个原成员各自能接单，原有欠款仍在原接单人身上；方块名/标题显示“呼叫电台”；用旧 jar 打开新档不报错。
 
 ## 5 自检
 - [x] 已推送，提交号：见第 6 段
 - [ ] 编译通过：**未编译**（云端无 Forge）；改动的服务端类都在离线替身里用真实源码编过，客户端 `CompanyHallScreen` 只改文字和删死代码
-- [x] 测试：`test_call_radio_solo.py` → `CALL-1 solo regression: PASS`、`CALL-1 checks: 40 passed, 0 failed`；`test_strike1_bomb_contract.py` → `107 passed, 0 failed`
+- [x] 测试：`test_call_radio_solo.py` → `CALL-1 solo regression: PASS`、`CALL-1 checks: 42 passed, 0 failed`；`test_strike1_bomb_contract.py` → `112 passed, 0 failed`
 - [x] 回归在旧代码上失败：同一测试对基线源码运行 → `FAIL solo_snapshot_has_contract_board (hasCompany=false)`、`FAIL solo_gets_bomb_offer (0 offers)`、`CALL-1 solo regression: 2 failed`
 - [x] 无吞异常；无新增静态状态
-- [x] 协议 / 存档键 / 注册 ID：协议未改（377）；存档只加可选键 `solo`、`exmem`、根键 `personal`；注册 ID 未改
+- [x] 协议 / 存档键 / 注册 ID：协议未改（377）；存档只加可选键 `solo`、`exmem`、`dstrk`、根键 `personal`；注册 ID 未改
 - [x] 与整合线冲突：见第 6 段
 - [x] 技术卡不变量：无相关
 

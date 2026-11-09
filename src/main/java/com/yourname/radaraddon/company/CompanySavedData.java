@@ -92,6 +92,7 @@ public class CompanySavedData extends SavedData {
                     q.tradeRep = p.tradeRep;
                     q.dayId = p.dayId;
                     q.dayNetProfit = p.dayNetProfit;
+                    q.dayStrikes = p.dayStrikes;
                     made++;
                 }
                 for (Iterator<CompanyContract> it = p.contracts.iterator(); it.hasNext(); ) {

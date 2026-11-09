@@ -88,12 +88,13 @@
 | `RECORD_RADIUS` | 192 | 距框心多远的爆炸算“这次轰炸”（更远不计） |
 | `NEAR_BAND` | 6 | 框外 6 格内算半命中 |
 | `BOX_HALF_MIN/MAX` | 20 / 32 | 框边长 40–64 格，随机旋转、顶点抖动 |
-| `BONUS` | 48 | 基础奖金（券），S×1.5 / A×1.0 / B×0.5，乘 yieldFactor |
-| `PENALTY_FAIL` | 24 | 框内当量 <50% |
-| `PENALTY_TIMEOUT` | 32 | 2 小时内一颗没投 |
+| `BONUS` | 3000（用户 11-09；原 48） | 基础奖金（券）= A 档；S 4500 / A 3000 / B 1500，乘 yieldFactor |
+| `PENALTY_FAIL` | 1500（原 24） | 框内当量 <50% |
+| `PENALTY_TIMEOUT` | 2000（原 32） | 2 小时内一颗没投 |
 | `REP_S/A/B/FAIL/TIMEOUT` | +4/+3/+2/−3/−2 | 声望 |
-| `OBEY_DAILY_CAP` | true | 奖金受公司日封顶（经济边界：防增发） |
-| `COUNT_COMPANY_MEMBERS` | true | 同公司（=同队）成员投的弹都算 |
+| `OBEY_DAILY_CAP` | false（CALL-1 改；原 true） | 日封顶最高 180，放不下一单；轰炸奖金不受封顶、不占封顶，防增发改用 `DAILY_STRIKES` |
+| `DAILY_STRIKES` | 2（CALL-1 新增） | 每人每天最多接几单轰炸，刷新合同不重置；每人每天奖金上限 2×4500 |
+| `COUNT_COMPANY_MEMBERS` | false（CALL-1 改） | 只算接单人本人 |
 | `BOMBS_ONLY` | true | 只算炸弹类（导弹/炮弹不算） |
 | `STRIKE_OFFERS` / `MAX_ACTIVE` | 2 / 1 | 每日轰炸单数 / 同时进行数 |
 | `PHOTO_PX` | 160 | 照片边长（像素=格） |

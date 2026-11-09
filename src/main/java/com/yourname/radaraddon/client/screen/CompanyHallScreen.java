@@ -9,7 +9,9 @@ import com.yourname.radaraddon.company.CompanySnapshot;
 import com.yourname.radaraddon.company.strike.StrikeConfig;
 import com.yourname.radaraddon.company.strike.StrikeContractData;
 import com.yourname.radaraddon.company.strike.StrikeOps;
+import com.yourname.radaraddon.company.strike.StrikeGrade;
 import com.yourname.radaraddon.company.strike.StrikeResult;
+import com.yourname.radaraddon.company.strike.StrikeScoring;
 import com.yourname.radaraddon.company.strike.StrikeTarget;
 import com.yourname.radaraddon.company.tech.TechCatalog;
 import com.yourname.radaraddon.company.tech.TechSnapshot;
@@ -993,7 +995,7 @@ public class CompanyHallScreen extends Screen {
         String risk = o.risk ? " §c险" : "";
         if (o.kind == CompanyContract.Kind.BOMB) {
             return "§6轰炸§r " + clip(o.strike != null ? o.strike.label() : o.islandName, 14) + " 当量" + o.required
-                    + "  §a" + o.bonusCheque + "券§c 罚" + StrikeConfig.PENALTY_FAIL;
+                    + "  §aA档" + o.bonusCheque + "券§7(S" + StrikeScoring.reward(StrikeGrade.S, 1.0) + ")§c 罚" + StrikeConfig.PENALTY_FAIL;
         }
         if (o.kind == CompanyContract.Kind.CARGO) {
             return "§e货运§r " + CommodityIds.displayName(o.itemId) + "×" + o.count
@@ -1255,8 +1257,9 @@ public class CompanyHallScreen extends Screen {
         ty += 12;
         g.drawString(font, "时限 " + StrikeOps.clock(StrikeConfig.DURATION_TICKS) + "（游戏时间）", tx, ty, RadarGuiTheme.C_MUTED, false);
         ty += 12;
-        g.drawString(font, "奖 " + StrikeConfig.BONUS + " 券起  偏离罚 " + StrikeConfig.PENALTY_FAIL + "  不投罚 " + StrikeConfig.PENALTY_TIMEOUT,
-                tx, ty, RadarGuiTheme.C_AMBER, false);
+        g.drawString(font, StrikeScoring.rewardLine(), tx, ty, RadarGuiTheme.C_AMBER, false);
+        ty += 12;
+        g.drawString(font, StrikeScoring.penaltyLine(), tx, ty, RadarGuiTheme.C_WARN, false);
         ty += 18;
         if (d == null) {
             g.drawString(font, "只算你本人投的炸弹", tx, ty, RadarGuiTheme.C_MUTED, false);

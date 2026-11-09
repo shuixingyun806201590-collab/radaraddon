@@ -28,6 +28,8 @@ public final class CompanyProfile {
     public final List<CompanyOffer> offers = new ArrayList<>();
     public long dayId;
     public int dayNetProfit;
+    /** STRIKE-1/CALL-1：今天已接的轰炸单数（键 dstrk，换日清零）。 */
+    public int dayStrikes;
     public long lastOfferMs;
     /** 二期：对岛援助分 / 持股基点，一期只占位。 */
     public final Map<Long, Integer> aidScore = new LinkedHashMap<>();
@@ -70,6 +72,7 @@ public final class CompanyProfile {
         if (did != dayId) {
             dayId = did;
             dayNetProfit = 0;
+            dayStrikes = 0;
             offers.clear();
         }
     }
@@ -105,6 +108,7 @@ public final class CompanyProfile {
         t.put("offers", CompanyOffer.saveList(offers));
         t.putLong("day", dayId);
         t.putInt("dnet", dayNetProfit);
+        if (dayStrikes > 0) t.putInt("dstrk", dayStrikes);
         t.putLong("offerAt", lastOfferMs);
         CompoundTag aid = new CompoundTag();
         for (Map.Entry<Long, Integer> e : aidScore.entrySet()) aid.putInt(Long.toHexString(e.getKey()), e.getValue());
@@ -142,6 +146,7 @@ public final class CompanyProfile {
         p.offers.addAll(CompanyOffer.loadList(t.getList("offers", Tag.TAG_COMPOUND)));
         p.dayId = t.getLong("day");
         p.dayNetProfit = t.getInt("dnet");
+        p.dayStrikes = t.getInt("dstrk");
         p.lastOfferMs = t.getLong("offerAt");
         CompoundTag aid = t.getCompound("aid");
         for (String k : aid.getAllKeys()) {

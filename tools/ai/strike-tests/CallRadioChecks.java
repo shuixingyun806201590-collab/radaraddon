@@ -107,10 +107,13 @@ public final class CallRadioChecks {
         int repBefore = pb.tradeRep;
         ChequeCurrency.LOG.clear();
         String claim = CompanyOps.complete(alice, ca.id);
-        check(claim.startsWith("§a") && ChequeCurrency.BAL.getOrDefault(alice.getUUID(), 0) == 24
-                && ChequeCurrency.LOG.equals(List.of("give Alice 24")), "solo_reward_to_self_only (" + ChequeCurrency.LOG + ")");
-        check(pa.tradeRep == StrikeConfig.REP_S && pb.tradeRep == repBefore && pa.dayNetProfit == 24 && pb.dayNetProfit == 0,
-                "solo_rep_and_daily_cap_personal");
+        int shown = ob.bonusCheque;   // the A-grade figure the radio shows on the offer
+        check(shown == 3000 && ca.strike.result.payout == StrikeScoring.reward(StrikeGrade.S, 1) && ca.strike.result.payout == shown * 3 / 2,
+                "solo_offer_figure_matches_settlement (" + shown + " / " + ca.strike.result.payout + ")");
+        check(claim.startsWith("§a") && ChequeCurrency.BAL.getOrDefault(alice.getUUID(), 0) == 4500
+                && ChequeCurrency.LOG.equals(List.of("give Alice 4500")), "solo_reward_to_self_only_uncapped (" + ChequeCurrency.LOG + ")");
+        check(pa.tradeRep == StrikeConfig.REP_S && pb.tradeRep == repBefore && pa.dayNetProfit == 0 && pb.dayNetProfit == 0 && pa.dayStrikes == 1,
+                "solo_rep_personal_bomb_outside_cap");
 
         // Bob misses badly: the fine comes off Bob only, the rest is his debt and blocks only him
         CompanyOffer bobOffer = offer(CompanyOps.snapshot(bob), CompanyContract.Kind.BOMB);
@@ -120,19 +123,27 @@ public final class CallRadioChecks {
         for (int i = 0; i < 8; i++) bomb(bob, tb.cx + 120, tb.cz + i);
         tickSeconds((int) (StrikeConfig.SETTLE_GRACE_TICKS / 20) + 1);
         check(cb.strike.settled && cb.strike.result.grade == StrikeGrade.FAIL, "solo_bob_fails");
-        ChequeCurrency.BAL.put(bob.getUUID(), 10);
+        ChequeCurrency.BAL.put(bob.getUUID(), 1000);
         ChequeCurrency.LOG.clear();
         CompanyOps.complete(bob, cb.id);
-        check(ChequeCurrency.LOG.equals(List.of("take Bob 10")) && ChequeCurrency.BAL.get(alice.getUUID()) == 24
-                && cb.strike.debt == StrikeConfig.PENALTY_FAIL - 10 && !cb.claimed, "solo_penalty_from_self_only (" + ChequeCurrency.LOG + ")");
+        check(ChequeCurrency.LOG.equals(List.of("take Bob 1000")) && ChequeCurrency.BAL.get(alice.getUUID()) == 4500
+                && cb.strike.debt == StrikeConfig.PENALTY_FAIL - 1000 && !cb.claimed, "solo_penalty_from_self_only (" + ChequeCurrency.LOG + ")");
         CompanyOps.refreshOffers(bob);
         CompanyOffer any = CompanyOps.snapshot(bob).offers.isEmpty() ? null : CompanyOps.snapshot(bob).offers.get(0);
         String blocked = any == null ? "" : CompanyOps.acceptOffer(bob, any.id);
         check(blocked.contains("你还欠"), "solo_debt_blocks_self: " + blocked);
         check(StrikeRules.acceptCheck(pa.contracts, null) == null, "solo_debt_does_not_block_others");
-        ChequeCurrency.BAL.put(bob.getUUID(), 100);
+        ChequeCurrency.BAL.put(bob.getUUID(), 2000);
         CompanyOps.complete(bob, cb.id);
-        check(cb.claimed && cb.strike.debt == 0 && ChequeCurrency.BAL.get(bob.getUUID()) == 100 - (StrikeConfig.PENALTY_FAIL - 10), "solo_debt_paid");
+        check(cb.claimed && cb.strike.debt == 0 && ChequeCurrency.BAL.get(bob.getUUID()) == 2000 - (StrikeConfig.PENALTY_FAIL - 1000), "solo_debt_paid");
+        // daily limit: Bob took 1 today; one more allowed, then refused even after a refresh
+        CompanyProfile pbb = CompanySavedData.get(server).byPlayer(bob.getUUID());
+        pbb.dayStrikes = StrikeConfig.DAILY_STRIKES;
+        CompanyOps.refreshOffers(bob);
+        pbb.lastOfferMs = 0;
+        CompanyOffer again = offer(CompanyOps.snapshot(bob), CompanyContract.Kind.BOMB);
+        String lim = again == null ? "" : CompanyOps.acceptOffer(bob, again.id);
+        check(lim.contains("每天最多"), "solo_daily_strike_limit_survives_refresh: " + lim);
         check(!StrikeConfig.COUNT_COMPANY_MEMBERS, "solo_only_acceptor_counts_default");
     }
 
