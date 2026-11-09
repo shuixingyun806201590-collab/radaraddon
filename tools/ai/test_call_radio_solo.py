@@ -105,7 +105,10 @@ public final class CampaignStrikeSites { public static final List<CampaignStrike
  public static List<CampaignStrikeSite> builtSites(ServerLevel l){return new ArrayList<>(SITES);}
  public static com.yourname.radaraddon.campaign.city.CityHeights heights(ServerLevel l,int slot){return null;}
  public static java.util.concurrent.CompletableFuture<com.yourname.radaraddon.campaign.city.CityPlan> replan(ServerLevel l,int slot){return null;}
- public static String planStatus(ServerLevel l,int slot){return "stub slot "+slot;} }'''
+ public static final java.util.Set<Integer> PHANTOM=new java.util.HashSet<>();
+ public static boolean validTarget(ServerLevel l,int slot){return !PHANTOM.contains(slot);}
+ public static String planStatus(ServerLevel l,int slot){return "stub slot "+slot;}
+ public static int[] journalTops(ServerLevel l,int slot,int x0,int z0,int size){int[] t=new int[size*size];java.util.Arrays.fill(t,Integer.MIN_VALUE);return t;} }'''
 
 PROD = [
     'company/CompanyOps.java', 'company/CompanySavedData.java', 'company/CompanyProfile.java', 'company/CompanyContract.java',

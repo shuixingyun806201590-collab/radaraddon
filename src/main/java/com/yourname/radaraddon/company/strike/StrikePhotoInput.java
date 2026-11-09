@@ -26,6 +26,8 @@ public final class StrikePhotoInput {
     public final int[] observed;
     /** 已加载区块的真实表面高（含房屋、弹坑）。 */
     public final int[] observedY;
+    /** 城镇建造日志：每列最高的已写方块 y，Integer.MIN_VALUE = 没写过（服务端线程填）。 */
+    public final int[] townTop;
 
     public StrikeTarget target;
     public String filmCode = "F-0000";
@@ -48,6 +50,8 @@ public final class StrikePhotoInput {
         street = new byte[n];
         observed = new int[n];
         observedY = new int[n];
+        townTop = new int[n];
+        Arrays.fill(townTop, Integer.MIN_VALUE);
     }
 
     /**
@@ -55,6 +59,8 @@ public final class StrikePhotoInput {
      * 形如 {@code frame -238,57 160 | house 0 street 0 water 812 | observed 9216 colours 1 y 70..70 | ground 63..81}。
      */
     public String stats() {
+        int town = 0;
+        for (int v : townTop) if (v != Integer.MIN_VALUE) town++;
         int house = 0, st = 0, wet = 0, obs = 0, gMin = Integer.MAX_VALUE, gMax = Integer.MIN_VALUE, oMin = Integer.MAX_VALUE, oMax = Integer.MIN_VALUE;
         java.util.Set<Integer> colours = new java.util.HashSet<>();
         for (int i = 0; i < ground.length; i++) {
@@ -70,7 +76,7 @@ public final class StrikePhotoInput {
                 oMax = Math.max(oMax, observedY[i]);
             }
         }
-        return "frame " + x0 + "," + z0 + " " + size + " | house " + house + " street " + st + " water " + wet
+        return "frame " + x0 + "," + z0 + " " + size + " | journal " + town + " house " + house + " street " + st + " water " + wet
                 + " | observed " + obs + " colours " + colours.size() + (obs > 0 ? " y " + oMin + ".." + oMax : "")
                 + " | ground " + gMin + ".." + gMax;
     }
