@@ -100,6 +100,8 @@ public final class TaovFactionBridge { public static boolean AVAILABLE; public s
  public static String teamKey(ServerPlayer p){return null;} public static boolean isNearIsland(ServerPlayer p,long k,double r){return NEAR.contains(p.getUUID());}
  public static String pickCargoId(Contact c){return "minecraft:iron_ingot";} public static int chebyshevIslands(long a,long b){return 500;}
  public static void bumpFriendliness(ServerLevel l,ServerPlayer p,long k,double d){} public static boolean islandFactionStill(ServerLevel l,long k,long f){return true;} }'''
+S['com/yourname/radaraddon/campaign/CampaignIntel.java'] = '''package com.yourname.radaraddon.campaign; public final class CampaignIntel {
+ public static net.minecraft.world.phys.Vec3 playerPos(net.minecraft.server.level.ServerPlayer p){return new net.minecraft.world.phys.Vec3(p.x,p.y,p.z);} }'''
 S['com/yourname/radaraddon/campaign/CampaignStrikeSites.java'] = '''package com.yourname.radaraddon.campaign; import java.util.*; import net.minecraft.server.level.ServerLevel;
 public final class CampaignStrikeSites { public static final List<CampaignStrikeSite> SITES=new ArrayList<>();
  public static List<CampaignStrikeSite> builtSites(ServerLevel l){return new ArrayList<>(SITES);}

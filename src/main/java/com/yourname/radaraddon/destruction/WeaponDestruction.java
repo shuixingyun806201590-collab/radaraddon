@@ -107,7 +107,8 @@ public final class WeaponDestruction {
             UUID shooter=com.yourname.radaraddon.campaign.CampaignCombat.owner(source);
             com.yourname.radaraddon.campaign.CampaignCollision.blast(level,id,center,profile.power(),shooter);
             // STRIKE-1: company bombing contracts count world-space bomb blasts (no-op without an active one).
-            com.yourname.radaraddon.company.strike.StrikeHooks.blast(level,center,profile.power(),shooter,com.yourname.radaraddon.bread.BombFallAudio.isBombClass(source));
+            // a null source here is a bomb's own child blast (cluster bomblets, heavy-bomb ring): counts as a bomb
+            com.yourname.radaraddon.company.strike.StrikeHooks.blast(level,center,profile.power(),shooter,source==null||com.yourname.radaraddon.bread.BombFallAudio.isBombClass(source));
         }
         return submitted;
     }

@@ -113,7 +113,20 @@ public final class CallRadioChecks {
         StrikeOps.tick(server);
         check(ca.strike.photoState == StrikeContractData.PHOTO_READY && alice.inv.items.size() == before + 1, "photo_retake_delivered");
 
-        for (int i = 0; i < 8; i++) bomb(alice, ta.cx + (i % 3) - 1, ta.cz + (i / 3) - 1);
+        // user 11-09 "投掷了炸弹 进度怎么没有涨": a rack bomb whose dropper is not known counts for the acceptor when she is near
+        alice.x = ta.cx + 300;
+        alice.z = ta.cz;
+        StrikeHooks.blast(server.overworld, new Vec3(ta.cx, 70, ta.cz), 32, null, true);
+        check(ca.strike.delivered == 0, "solo_unknown_dropper_acceptor_far_not_counted");
+        boolean diag = false;
+        for (String line : com.yourname.radaraddon.RadarAddonMod.LOGGER.lines) if (line.contains("not counted")) diag = true;
+        check(diag, "solo_uncounted_blast_logged");
+        alice.x = ta.cx + 60;
+        alice.said.clear();
+        StrikeHooks.blast(server.overworld, new Vec3(ta.cx, 70, ta.cz), 32, null, true);
+        check(ca.strike.delivered == 32 && !alice.said.isEmpty() && alice.said.get(alice.said.size() - 1).contains("轰炸计入 +32"),
+                "solo_unknown_dropper_acceptor_near_counted " + alice.said);
+        for (int i = 0; i < 7; i++) bomb(alice, ta.cx + (i % 3) - 1, ta.cz + (i / 3) - 1);
         check(ca.strike.delivered == 256 && ca.strike.reachedTick >= 0, "solo_own_bombs_counted");
         tickSeconds((int) (StrikeConfig.SETTLE_GRACE_TICKS / 20) + 1);
         check(ca.strike.settled && ca.strike.result.grade == StrikeGrade.S, "solo_settles_S");
