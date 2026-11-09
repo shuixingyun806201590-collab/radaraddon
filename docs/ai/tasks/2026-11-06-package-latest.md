@@ -225,3 +225,13 @@
 - 产物build/release-candidates/0.1.6.3-d1dc51ec6/early-warning-0.1.6.3.jar，86,716,471 bytes，SHA256 2A9E3274D55975E67BD7ED7F535BDDAD4F61E19A1976E49A71B79267D5179C36；manifest/SHA256SUMS/deployment.json同目录。
 - 旧9CAE9F03FBAD561687DB174A50A43612A53F7C8B5E9F070AF0B9D99B566B4DC2核验备份海猴radaraddon-backups/20261109-203407/early-warning-0.1.6.3.jar及atomic-old.jar；暂存/旧包无并发变化检查后2026-11-09T20:34:08.3012437+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
 - 主377等不变；联机各端同包重启。回退全退后恢复上述9CAE9F03备份。
+
+
+## 11-09 0.1.6.3第五轮拉新（20:58）
+
+- 用户要求拉最新、保持0.1.6.3并直接覆盖；clean树合入origin/integrate-20261014@2f9f2724c，合并源码a9ab86176c9430496dde396725ed60c975c9567a，无冲突/另改生产源码，保留其他会话。含放弃轰炸合同一键结算并支付罚款，以及船坞余额优先/背包支票补足的罚款扣款修复。
+- test_call_radio_solo原生产逻辑替身：solo regression PASS，54 checks过0失败；D:/5-package-20261109-v0163-r5-test_call_radio_solo.py.log。未变专项不重跑，不代替真实游戏钱包扣款、合同放弃、存档恢复与联机验证。
+- reobfJar --offline含sealCores完整通过1m28s、32蓝图、109警告，无编译错误；D:/5-package-20261109-v0163-r5-build.log。version0.1.6.3/commita9ab86176c94/dirty=false，ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 产物build/release-candidates/0.1.6.3-a9ab86176/early-warning-0.1.6.3.jar，86,716,623 bytes，SHA256 52D602E8010E8B1AAECB68E5220E0160942F2334753AA389E64AA8EEE30B50DF；manifest/SHA256SUMS/deployment.json同目录。历史回归缺口保留，游戏运行待验、专服未同步。
+- 旧2A9E3274D55975E67BD7ED7F535BDDAD4F61E19A1976E49A71B79267D5179C36核验备份海猴radaraddon-backups/20261109-205839/early-warning-0.1.6.3.jar及atomic-old.jar；暂存与旧包无并发变化检查后2026-11-09T20:58:40.2752856+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主377等不变；各端同包重启。回退全退后恢复上述2A9E3274备份。
