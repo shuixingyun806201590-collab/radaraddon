@@ -1,0 +1,29 @@
+sable-common-1.21.1-2.0.6.jar: OK
+sable-companion-common-1.21.1-1.6.0.jar: OK
+Compiled from "IdentityApiProbe.java"
+public final class IdentityApiProbe {
+  public static java.util.UUID persistentIdentity(dev.ryanhcode.sable.companion.SubLevelAccess);
+    Code:
+       0: aload_0
+       1: invokeinterface #7,  1            // InterfaceMethod dev/ryanhcode/sable/companion/SubLevelAccess.getUniqueId:()Ljava/util/UUID;
+       6: areturn
+
+  public static java.lang.String displayName(dev.ryanhcode.sable.companion.SubLevelAccess);
+    Code:
+       0: aload_0
+       1: invokeinterface #13,  1           // InterfaceMethod dev/ryanhcode/sable/companion/SubLevelAccess.getName:()Ljava/lang/String;
+       6: areturn
+
+  public static int runtimeIdentity(dev.ryanhcode.sable.api.physics.PhysicsPipelineBody);
+    Code:
+       0: aload_0
+       1: invokeinterface #17,  1           // InterfaceMethod dev/ryanhcode/sable/api/physics/PhysicsPipelineBody.getRuntimeId:()I
+       6: ireturn
+
+  public static boolean removed(dev.ryanhcode.sable.api.physics.PhysicsPipelineBody);
+    Code:
+       0: aload_0
+       1: invokeinterface #23,  1           // InterfaceMethod dev/ryanhcode/sable/api/physics/PhysicsPipelineBody.isRemoved:()Z
+       6: ireturn
+}
+PASS: restricted identity signatures only; no NeoForge build or runtime verification.

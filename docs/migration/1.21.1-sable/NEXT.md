@@ -38,3 +38,9 @@ D0第二次后续：见[构建阻塞与受限验证](BUILD-BLOCKER.md)。JDK-onl
 - 两个真实 common jar 已从官方 Maven 下载并匹配历史固定 SHA-256，见 [本轮证据](evidence/cloud-source-check-2026-11-08.json)。运行时完整依赖仍待解析。
 - 云端有 Java 21 runtime，但 javac 缺失；Gradle 9.2.1 官方下载返回 HTTP 503。下一步是完整隔离 JDK/Gradle 工具链，不重复把 Java runtime 检查当作 JDK 检查，不运行未校验二进制。
 - 本轮没有 NeoForge 编译或运行通过；所有验收场景保留。
+
+### 2026-11-09 更新：受限身份签名编译 PASS
+
+- jdk.compiler 模块可用，新增 Bash runner 不依赖 javac 启动文件；四项真实身份/生命周期签名编译与 javap 检查通过。不能再以缺少 javac 文件断言编译器完全不存在；完整 JDK/toolchain 能力仍待验证。
+- Gradle 9.2.1 官方下载及 SHA-256 校验通过；当前阻塞是 Gradle JVM 访问配置代理时 Network is unreachable，导致 ModDevGradle 插件解析失败，不是已发现代码编译错误或插件版本不存在。
+- 下一步修通获准依赖访问与工具链后，执行完整 NeoForge 编译，再新增注册 smoke-test mod。所有原有验收场景保留，游戏运行和物理验收均未完成。

@@ -58,3 +58,15 @@
 - BLOCKED：未安装 Gradle；官方 services.gradle.org 和 downloads.gradle.org 的 9.2.1 分发链接均转到 GitHub release 下载，返回 HTTP 503。未使用非官方镜像，未运行未经校验的工具二进制，未改变全局设置。
 - NOT_RUN：NeoForge compileJava、完整运行依赖解析、注册模组、专用服/客户端、UUID/坐标往返、真实物理、玩法与存档测试。历史 2026-10-27 编译 PASS 保留，不代表本轮复测。
 - 下一步：取得完整隔离 JDK 21 和校验后的 Gradle 9.2.1，继续已物化的真实 API 探针，再新增注册 smoke-test mod。原验收场景不变，无游戏代码、主线合并、强推、部署或真实存档操作。
+
+## 2026-11-09 — 云端真实身份探针通过，Gradle 进入依赖解析
+
+- 执行 owner：迁移任务 Codex；基线 port/1.21.1-sable@83b5ac60。既有任务仍 completed，无并行新执行；MILUKUT offline。
+- PASS：重新核验隔离探针原有 9 个文件 Git blob hash，与固定源码全部一致；两个官方 common jar 的 SHA-256 与历史固定值一致。
+- 更正：缺少 javac 启动文件不等于没有编译器。云端 Java 21.0.13 包含 jdk.compiler / jdk.jdeps，可通过模块入口运行 javac / javap。新增 diagnostics/compile-identity.sh；真实 UUID、名称、runtime ID、removed 四项签名编译与字节码检查 PASS，无 stub。见 [实际输出](evidence/cloud-identity-pass-2026-11-09.txt)。此环境 --release 21 不可用，脚本明确使用当前 Java 21 的 source/target，不冒充完整 JDK 验收。
+- PASS：bash 语法检查、正常执行 exit 0、错误参数 exit 2；损坏 jar hash 检查 exit 1，且在创建输出目录前拒绝。独立审查未安排，不自行标记审查通过。
+- PASS：官方 Gradle 9.2.1 下载恢复，按官方 .sha256 校验为 72f44c9f8ebcb1af43838f45ee5c4aa9c5444898b3468ab3f4af7b6076c5bc3f，启动成功。昨日 HTTP 503 不再是当前阻塞。
+- BLOCKED：实际 compileJava 在 ModDevGradle 2.0.148 插件解析阶段退出 1；--info 显示 JVM 到配置代理的 Network is unreachable。获准网络执行重试同样失败；curl 可读取官方插件 marker POM，故不能断言插件版本不存在。未改变网络安全配置。
+- NOT_RUN：NeoForge Java 编译、完整运行依赖、注册模组、客户端/专用服、UUID/坐标运行测试、物理/玩法/存档。受限身份探针 PASS 不能代替完整探针或运行验收。
+- 本次仅辅助脚本、README 与迁移文档/证据，无游戏代码、主线合并、强推、部署或真实存档操作。全仓库 workspace.py 未运行，因为只有有限源码快照。
+- 下一步：解决 Gradle JVM 的获准依赖访问通道并核实完整 JDK 工具链能力，再推进真实 NeoForge compileJava 与隔离注册模组。
