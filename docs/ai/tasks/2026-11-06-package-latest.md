@@ -185,3 +185,14 @@
 - 产物build/release-candidates/0.1.6.2-c817f4c0d/early-warning-0.1.6.2.jar，86,391,145 bytes，SHA256 DD9434EE1C898E3B440E4F2AE118E1D7C3027CF0CEC181862570C55AB7355119；manifest/SHA256SUMS/deployment.json同目录。
 - 旧054589BCDB6EF3CC57398795F9A3561D364F59254EBE85EDA1208E0179F09676核验备份海猴radaraddon-backups/20261108-134553/early-warning-0.1.6.2.jar及atomic-old.jar；暂存/旧包无并发变化检查后2026-11-08T13:45:54.8529358+08:00 File.Replace原子覆盖，安装hash一致、mods仅一份本模组。游戏PID35920仍运行，按明确授权直接覆盖，未结束/重启进程；该进程不是新包实测。配置/存档/训练/录像未动。
 - 主376/observer6/gps3/light_lance3等不变；各端同包重启。回退完全退出后恢复上述054589BC备份。
+
+
+## 11-09 指定5cc07f4e、版本0.1.6.3（14:04）
+
+- 用户指定5cc07f4e，不使用后续整合HEAD。clean树从完整基线5cc07f4e3818b1c2dbedb933b2f95f33485051e7创建release/0.1.6.3-5cc07f4e，仅build.gradle版本0.1.6.2→0.1.6.3，源码提交7cf432c494a0d4608f3a61051962a26aa831c630；git diff确认src/main相对指定基线完全一致。未覆盖其他会话。
+- 该基线相对上次包含BSL/Oculus渲染兼容、城市修复/屋顶/道路、步兵与投弹/出兵、只读已加载区块等增量，本次不声称全部场景已验收。PERF4是本基线已合的具体修复，不代表已清除所有同步加载。
+- 13组选定专项最终均通过：test_bsl_fixed_feeds、test_bsl_optics、test_bsl_vapour_material、test_bsl_world_colors、test_bsl_world_fx、test_perf4_sync_chunk_loads、test_city_repair、test_city_roof_stairs、test_road_rd12_glue、test_siege_air_trace、test_siege_tank_rebuild、test_strike1_bomb_contract、test_pool_static_hold。两项BSL初跑缺必填参数退出2，原日志保留，补入海猴实际oculus-mc1.20.1-1.8.0.jar和shaderpacks/BSL_v8.4.zip后通过。D:/5-package-20261109-v0163-tests.json、v0163-bsl-args.json及对应日志。真实MC BufferBuilder/实际光影程序契约与GPU边界替身不等于本轮游戏视觉验证。
+- 投弹测试生成3张已跟踪预览。初始树clean，逐文件核hash保存build/test-generated-previews/20261109-v0163（含manifest），只恢复这3张自身测试输出。首轮reobf/seal通过2m25s但写入dirty=true，不发布；干净树重新完整reobfJar --offline含sealCores通过1m38s，D:/5-package-20261109-v0163-final-build.log，首轮日志亦保留。32蓝图；version0.1.6.3/commit7cf432c494a0/dirty=false、ZIP全CRC、三封存/无原文Work、mods.toml/Manifest一致通过。
+- 产物build/release-candidates/0.1.6.3-7cf432c49/early-warning-0.1.6.3.jar，86,708,024 bytes，SHA256 BB143A0BE5B7CEC9C797568018BFC0D39C338541731A1CF4ABDA83B46376C72A；manifest/SHA256SUMS/deployment.json同目录。历史未完成测试缺口未全量复审；本轮游戏/光影画面/帧时/实服运行待验，专服未同步。
+- 旧0.1.6.2/DD9434EE1C898E3B440E4F2AE118E1D7C3027CF0CEC181862570C55AB7355119核验备份海猴radaraddon-backups/20261109-140456/early-warning-0.1.6.2.jar及atomic-old.jar。暂存/旧包无并发变化检查后2026-11-09T14:04:57.4150951+08:00 File.Replace旧精确路径再重命名0.1.6.3，安装hash一致、mods仅一份本模组。当时未检出游戏进程，未结束/启动游戏，配置/存档/训练/录像未动。
+- 主协议377，其他见manifest；联机各端同包重启。回退全退后移出0.1.6.3，恢复上述DD9434EE的0.1.6.2备份，避免双版本。
