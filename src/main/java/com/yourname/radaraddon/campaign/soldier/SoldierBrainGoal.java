@@ -56,9 +56,12 @@ public final class SoldierBrainGoal extends Goal {
     private Vec3 aim, lastSeen, shipRef;
     /** SOLDIER-2: a spot to move up to under fire, the current patrol spot, a detour around a jam (until detourUntil). */
     private Vec3 tactic, patrol, detour;
+    /** SOLDIER-2b: where to look for a lost player - its own last sighting, else a cell of the town's search (SoldierSearch). */
+    private Vec3 hunt;
     private long detourUntil;
     private final SoldierStuck stuck = new SoldierStuck();
     private int lastState = -1;
+    private Vec3 lastHunt;
     private int[] cover;
     private IrCue cue;
 
@@ -125,12 +128,21 @@ public final class SoldierBrainGoal extends Goal {
         if (squad != null && aim != null) squad.sawEnemy(now);
         sense.mayMove = squad == null || squad.mayMove(s.member, brain.kind == SoldierKind.LMG, now);
         sense.tacticPoint = tactic != null;
-        sense.searchPoint = lastSeen != null;
-        sense.atSearch = lastSeen != null && Math.hypot(s.getX() - lastSeen.x, s.getZ() - lastSeen.z) <= 3;
+        hunt = aim != null ? null : lastSeen != null ? lastSeen : (now % 20 == s.getId() % 20 || hunt == null) ? SiegeInfantry.searchSpot(s, now) : hunt;
+        sense.searchPoint = hunt != null;
+        sense.atSearch = hunt != null && Math.hypot(s.getX() - hunt.x, s.getZ() - hunt.z) <= 3;
+        // SOLDIER-2b: walking the squad's patrol loop counts as holding the objective (no running back to its seed)
+        double[] wp = squad != null && !squad.inContact(now) && !squad.searching ? squad.waypoint() : null;
+        if (wp != null && Math.hypot(s.getX() - s.goalX, s.getZ() - s.goalZ) < 60) {
+            sense.atGoal = true;
+            Vec3 want = patrolAt(l, wp);
+            if (patrol == null || want != null && patrol.distanceToSqr(want) > 9) patrol = want;
+        }
         sense.atPatrol = patrol != null && Math.hypot(s.getX() - patrol.x, s.getZ() - patrol.z) <= 2.5;
         brain.step(sense, rng);
         if (lastState == SoldierBrain.HUNT && brain.state != SoldierBrain.HUNT && aim == null) lastSeen = null;   // looked there: done
-        if (brain.state == SoldierBrain.PATROL && lastState != SoldierBrain.PATROL) patrol = patrolSpot(l);
+        if (brain.state == SoldierBrain.PATROL && lastState != SoldierBrain.PATROL && wp == null) patrol = patrolSpot(l);
+        if (lastState == SoldierBrain.HUNT && brain.state == SoldierBrain.HUNT && sense.atSearch) SiegeInfantry.visited(s);
         if (brain.state == SoldierBrain.ENGAGE && lastState != SoldierBrain.ENGAGE) tactic = null;
         lastState = brain.state;
         unstick(l, now);
@@ -195,6 +207,9 @@ public final class SoldierBrainGoal extends Goal {
             }
         }
         sense.friendlyInLine = aim != null && (soldierInLine(eye, aim) || CampaignGepardGun.friendlyInLine(l, eye, aim, ship > 0 ? ship : -1L));
+        // SOLDIER-2b: what this soldier sees goes into the town's memory; where it stands is searched
+        if (person != null && aim != null) SiegeInfantry.sighted(s, aim.x, aim.z, l.getGameTime());
+        SiegeInfantry.visited(s);
         Vec3 threat = aim != null ? aim : lastSeen;
         boolean needCover = threat != null && !SoldierKind.antiAir(kind) && (s.recentlyHurt() || brain.gun.reloading());
         long now = l.getGameTime();
@@ -223,6 +238,19 @@ public final class SoldierBrainGoal extends Goal {
         int ax = Mth.floor(s.getX() + ux * AHEAD), az = Mth.floor(s.getZ() + uz * AHEAD);
         int[] c = SoldierCover.find(world, ax, s.getBlockY(), az, target.x, target.z, false, 0, 0);
         return c == null ? null : new Vec3(c[0] + .5, c[1], c[2] + .5);
+    }
+
+    /** SOLDIER-2b: this member's spot at the squad's patrol point (formation offset), on a standable cell; null if none. */
+    private Vec3 patrolAt(ServerLevel l, double[] wp) {
+        double[] off = SoldierSquads.offset(s.member, SoldierSquads.MAX);
+        double x = wp[0] + off[0], z = wp[1] + off[1];
+        for (int t = 0; t < 3; t++) {
+            double y = groundY(l, x, z);
+            if (world.standable(Mth.floor(x), Mth.floor(y), Mth.floor(z))) return new Vec3(Mth.floor(x) + .5, y, Mth.floor(z) + .5);
+            x = wp[0] + (rng.nextDouble() - .5) * 6;
+            z = wp[1] + (rng.nextDouble() - .5) * 6;
+        }
+        return null;
     }
 
     /** SOLDIER-2: a spot within 10 blocks of the squad's point to move to while holding (no standing about). */
@@ -357,8 +385,9 @@ public final class SoldierBrainGoal extends Goal {
                 tx = tactic.x; ty = tactic.y; tz = tactic.z; speed = RUN;
                 break;
             case SoldierBrain.GO_SEARCH:
-                if (lastSeen == null) { lastGo = -1; return; }
-                tx = lastSeen.x; tz = lastSeen.z; ty = groundY(l, tx, tz); speed = WALK;
+                if (hunt == null) { lastGo = -1; return; }
+                tx = hunt.x; tz = hunt.z; ty = groundY(l, tx, tz); speed = WALK;
+                if (hunt != lastHunt) { lastHunt = hunt; lastGo = -1; }
                 break;
             case SoldierBrain.GO_PATROL:
                 if (patrol == null) { lastGo = -1; return; }

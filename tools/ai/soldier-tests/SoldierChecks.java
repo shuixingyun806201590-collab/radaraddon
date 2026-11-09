@@ -38,6 +38,7 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("sim")) sim();
         if (only.isEmpty() || only.contains("contract")) contract();
         if (only.isEmpty() || only.contains("soldier2")) soldier2();
+        if (only.isEmpty() || only.contains("soldier2b")) soldier2b();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -727,6 +728,82 @@ public final class SoldierChecks {
                 && src2("src/main/resources/data/minecraft/tags/damage_type/bypasses_enchantments.json").contains("radaraddon:soldier_shot"), "contract: soldier_shot bypasses armour and enchantments");
         check(inf.contains("SoldierReach.check(") && inf.contains("openOnly"), "contract: the spawn search needs a way out and prefers the open");
         check(src("campaign/soldier/SoldierBrainGoal.java").contains("SiegeInfantry.relocate("), "contract: a shut-in soldier is placed again");
+    }
+
+    static void soldier2b() {
+        // search map (The Last of Us style): spreads from the last known spot, searched cells cleared, members split
+        SoldierSearch m = new SoldierSearch();
+        check(!m.active(0) && m.assign(1, 0, 0, 0) == null, "search: nothing known, nothing to search");
+        m.sighting(100, 100, 1000);
+        check(m.active(1000) && m.ring(1000) == 0, "search: a sighting starts it at its own cell");
+        double[] a1 = m.assign(1, 90, 100, 1000);
+        check(a1 != null && Math.hypot(a1[0] - 100, a1[1] - 100) < SoldierSearch.CELL, "search: first the last known spot (" + Arrays.toString(a1) + ")");
+        check(m.assign(2, 90, 100, 1000) == null, "search: at first only that cell, already claimed");
+        check(m.ring(1000 + 3 * SoldierSearch.SPREAD) == 3 && m.ring(1000 + 99 * SoldierSearch.SPREAD) == SoldierSearch.RINGS, "search: spreads a ring every 4 s, at most 5");
+        long t2 = 1000 + 2 * SoldierSearch.SPREAD;
+        double[] b1 = m.assign(2, 90, 100, t2), c1 = m.assign(3, 110, 100, t2);
+        check(b1 != null && c1 != null && (b1[0] != c1[0] || b1[1] != c1[1]), "search: two soldiers get different cells");
+        check(Arrays.equals(m.assign(2, 90, 100, t2), b1), "search: a soldier keeps its claimed cell until it is searched");
+        m.visit(b1[0], b1[1]);
+        check(m.searched(b1[0], b1[1]), "search: a cell a soldier reaches is searched");
+        double[] b2 = m.assign(2, b1[0], b1[1], t2);
+        check(b2 != null && !Arrays.equals(b2, b1), "search: then the next unsearched cell");
+        check(!m.active(1000 + SoldierSearch.FORGET + 1), "search: over after 60 s without news");
+        check(!m.heard(0, 0, 1000 + 20), "search: a sound does not override a fresh sighting");
+        check(m.heard(0, 0, 1000 + SoldierSearch.SOUND_AFTER + 1) && !m.seen && m.x == 0, "search: a sound moves an older memory");
+        // the whole open area searched: nothing left to assign
+        SoldierSearch small = new SoldierSearch();
+        small.sighting(4, 4, 0);
+        small.visit(4, 4);
+        check(small.assign(1, 4, 4, 0) == null, "search: all open cells searched -> nothing assigned");
+
+        // patrol loop: ring points plus a point toward each enemy-held neighbour, in angle order
+        List<double[]> r = SoldierPatrol.route(0, 0, new double[]{100}, new double[]{0}, new Random(3));
+        check(r.size() == 5, "patrol: 4 ring points + 1 toward the neighbour (" + r.size() + ")");
+        boolean toward = false;
+        for (double[] p : r) toward |= Math.abs(p[0] - 100 * SoldierPatrol.TOWARD) < 1e-6 && Math.abs(p[1]) < 1e-6;
+        check(toward, "patrol: a point part way toward the enemy-held neighbour");
+        double last = -9;
+        boolean ordered = true;
+        for (double[] p : r) { double ang = Math.atan2(p[1], p[0]); ordered &= ang >= last; last = ang; }
+        check(ordered, "patrol: points in angle order (the loop does not cross itself)");
+        // squad patrol: waits a pause once most arrive, then the next point; gives up on an unreachable point
+        SoldierSquad q = new SoldierSquad(1, 0, 0, 0, 0);
+        q.route = r;
+        double[] w0 = q.waypoint();
+        q.patrolStep(new double[]{500}, new double[]{500}, 0, 60);
+        check(q.waypoint() == w0, "patrol: not there yet -> same point");
+        q.patrolStep(new double[]{w0[0], w0[0], 300}, new double[]{w0[1], w0[1], 300}, 20, 60);
+        check(q.waypoint() == w0, "patrol: most arrived -> pause first");
+        q.patrolStep(new double[]{w0[0], w0[0], 300}, new double[]{w0[1], w0[1], 300}, 90, 60);
+        check(q.waypoint() != w0, "patrol: after the pause -> next point");
+        double[] w1 = q.waypoint();
+        q.patrolStep(new double[]{999}, new double[]{999}, 90 + SoldierPatrol.GIVE_UP + 1, 60);
+        check(q.waypoint() != w1, "patrol: an unreachable point is given up");
+
+        // brain: a search cell long after the sighting still sends the soldier hunting, one spot after another
+        Random rng = new Random(9);
+        SoldierBrain b = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense sn = new SoldierSense();
+        sn.goal = true;
+        sn.atGoal = true;
+        for (int k = 0; k < 2000; k++) b.step(sn, rng);   // long calm
+        sn.searchPoint = true;
+        b.step(sn, rng);
+        check(b.state == SoldierBrain.HUNT, "brain: a search cell from the town's memory sends a calm soldier hunting");
+        sn.atSearch = true;
+        b.step(sn, rng);
+        check(b.state != SoldierBrain.HUNT, "brain: at the cell it stops");
+        sn.atSearch = false;
+        b.step(sn, rng);
+        check(b.state == SoldierBrain.HUNT, "brain: the next cell starts a fresh hunt");
+
+        // contract: hearing and sightings feed the town's memory; patrol loop and search drive the squads
+        String inf = src("campaign/soldier/SiegeInfantry.java"), goal = src("campaign/soldier/SoldierBrainGoal.java"), hear = src("campaign/soldier/SoldierHearing.java");
+        check(hear.contains("PlayLevelSoundEvent.AtEntity") && hear.contains("PlayLevelSoundEvent.AtPosition") && hear.contains("SiegeInfantry.heard("), "contract: loud player sounds are heard");
+        check(goal.contains("SiegeInfantry.sighted(") && goal.contains("SiegeInfantry.visited(") && goal.contains("SiegeInfantry.searchSpot("), "contract: soldiers report, search and are assigned cells");
+        check(inf.contains("SoldierPatrol.route(") && inf.contains("patrolStep(") && inf.contains("q.searching ="), "contract: squads patrol their loop or search");
+        check(Files.exists(root.resolve("docs/ai/reference/soldier-ai-research.md")), "contract: the research note is in the repo");
     }
 
     static String src2(String rel) {

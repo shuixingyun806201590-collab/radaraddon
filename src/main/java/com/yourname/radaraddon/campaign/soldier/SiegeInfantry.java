@@ -102,6 +102,11 @@ public final class SiegeInfantry {
         return n;
     }
 
+    /** city_siege is on and the soldier runtime has run (cheap guard for event hooks). */
+    static boolean enabledNow() {
+        return enabled && !BY_TOWN.isEmpty();
+    }
+
     /** The soldier's town is still under siege with city_siege on. */
     static boolean wanted(ServerLevel l, SiegeSoldier s) {
         return enabled && s.town() >= 0 && CampaignCitySiege.besieged(s.town());
@@ -241,6 +246,46 @@ public final class SiegeInfantry {
         return false;
     }
 
+    /** SOLDIER-2b: each besieged town's memory of where a player was last known, and the search spreading from it. */
+    private static final Map<Integer, SoldierSearch> SEARCH = new HashMap<>();
+    /** Squads search the town's memory when it is this close to them (blocks). */
+    static final double SEARCH_REACH = 128;
+
+    static SoldierSearch search(int town) {
+        return SEARCH.computeIfAbsent(town, t -> new SoldierSearch());
+    }
+
+    /** A soldier saw a player at (x, z): the town's memory starts afresh there (squads near it converge or search it later). */
+    static void sighted(SiegeSoldier s, double x, double z, long now) {
+        if (s.town >= 0) search(s.town).sighting(x, z, now);
+    }
+
+    /** A soldier stands here: the search cells round it are searched. */
+    static void visited(SiegeSoldier s) {
+        SoldierSearch m = SEARCH.get(s.town);
+        if (m != null) m.visit(s.getX(), s.getZ());
+    }
+
+    /** The next spot for a soldier of a searching squad, or null. */
+    static net.minecraft.world.phys.Vec3 searchSpot(SiegeSoldier s, long now) {
+        SoldierSquad q = squad(s);
+        SoldierSearch m = SEARCH.get(s.town);
+        if (q == null || !q.searching || m == null) return null;
+        double[] c = m.assign(s.getId(), s.getX(), s.getZ(), now);
+        return c == null ? null : new net.minecraft.world.phys.Vec3(c[0], s.getY(), c[1]);
+    }
+
+    /** A loud sound at (x, z) heard by any soldier of a besieged town within `radius`: that town's memory takes it. */
+    static void heard(ServerLevel l, double x, double z, double radius, long now) {
+        for (Map.Entry<Integer, Set<SiegeSoldier>> e : BY_TOWN.entrySet()) {
+            if (!CampaignCitySiege.besieged(e.getKey())) continue;
+            boolean near = false;
+            for (SiegeSoldier s : e.getValue()) if (s.isAlive() && Math.hypot(s.getX() - x, s.getZ() - z) <= radius) { near = true; break; }
+            if (near && search(e.getKey()).heard(x, z, now))
+                RadarAddonMod.LOGGER.debug("[Siege] town {} soldiers heard something at {} {}", e.getKey(), (int) x, (int) z);
+        }
+    }
+
     /** SOLDIER-2: squad state (bounding turns, objective) by squad number. */
     private static final Map<Integer, SoldierSquad> SQUADS = new HashMap<>();
 
@@ -263,6 +308,7 @@ public final class SiegeInfantry {
         for (SoldierSquad q : SQUADS.values()) {
             List<SiegeSoldier> m = members.get(q.id);
             SiegeSectors sec = SECTORS.get(q.town);
+            if (m != null && !m.isEmpty() && sec != null) patrolAndSearch(q, m, sec, now);
             if (m == null || m.isEmpty() || sec == null || now - q.lastPick < SoldierObjective.REPICK) continue;
             q.lastPick = now;
             int n = sec.zones.size();
@@ -284,6 +330,7 @@ public final class SiegeInfantry {
             int pick = SoldierObjective.pick(holder, inside, dist, q.ordered);
             if (pick < 0 || pick >= n || pick == q.objective && q.lastPick > 0 && m.get(0).hasGoal) continue;
             q.objective = pick;
+            q.route = null;   // a new sector: a new patrol loop
             q.goalX = sec.zones.get(pick).x + .5;
             q.goalZ = sec.zones.get(pick).z + .5;
             for (SiegeSoldier s : m) {
@@ -294,6 +341,39 @@ public final class SiegeInfantry {
             }
             RadarAddonMod.LOGGER.debug("[Siege] town {} squad {} objective -> sector {}", q.town, q.id, pick);
         }
+    }
+
+    /**
+     * SOLDIER-2b: a squad not in contact searches the town's memory when it is fresh and near (TLOU-style spreading search), else
+     * walks its patrol loop through its sector (SoldierPatrol: built on first use or after a new objective, a pause at each point).
+     */
+    private static void patrolAndSearch(SoldierSquad q, List<SiegeSoldier> m, SiegeSectors sec, long now) {
+        double cx = 0, cz = 0;
+        for (SiegeSoldier s : m) { cx += s.getX(); cz += s.getZ(); }
+        cx /= m.size();
+        cz /= m.size();
+        SoldierSearch mem = SEARCH.get(q.town);
+        boolean was = q.searching;
+        q.searching = !q.inContact(now) && mem != null && mem.active(now) && Math.hypot(mem.x - cx, mem.z - cz) <= SEARCH_REACH;
+        if (was && !q.searching && mem != null) for (SiegeSoldier s : m) mem.release(s.getId());
+        if (q.inContact(now) || q.searching) return;
+        int obj = q.objective >= 0 && q.objective < sec.zones.size() ? q.objective : sec.at(Mth.floor(cx), Mth.floor(cz));
+        if (obj < 0) return;
+        if (q.route == null) {
+            SiegeZone z = sec.zones.get(obj);
+            List<double[]> nb = new ArrayList<>();
+            for (int i = 0; i < sec.zones.size(); i++)
+                if (i != obj && sec.touch[obj][i] && CampaignCitySiege.holder(q.town, i) == SoldierObjective.FOE) nb.add(new double[]{sec.zones.get(i).x, sec.zones.get(i).z});
+            double[] nx = new double[nb.size()], nz = new double[nb.size()];
+            for (int i = 0; i < nb.size(); i++) { nx[i] = nb.get(i)[0]; nz[i] = nb.get(i)[1]; }
+            q.route = SoldierPatrol.route(z.x + .5, z.z + .5, nx, nz, RNG);
+            q.leg = 0;
+            q.legSince = now;
+            q.leaveAt = Long.MAX_VALUE;
+        }
+        double[] xs = new double[m.size()], zs = new double[m.size()];
+        for (int i = 0; i < m.size(); i++) { xs[i] = m.get(i).getX(); zs[i] = m.get(i).getZ(); }
+        q.patrolStep(xs, zs, now, SoldierPatrol.PAUSE[0] + RNG.nextInt(SoldierPatrol.PAUSE[1] - SoldierPatrol.PAUSE[0] + 1));
     }
 
     /**
@@ -518,6 +598,7 @@ public final class SiegeInfantry {
     /** Discards every soldier of the town (taken, siege over, town gone) and forgets it. */
     public static void clear(int town) {
         SEEN.remove(town);
+        SEARCH.remove(town);
         SQUADS.values().removeIf(q -> q.town == town);
         FIRST.remove(town);
         Set<SiegeSoldier> set = BY_TOWN.remove(town);
@@ -546,6 +627,7 @@ public final class SiegeInfantry {
         SEEN.clear();
         FIRST.clear();
         SQUADS.clear();
+        SEARCH.clear();
         tanks = List.of();
         enabled = false;
         SoldierPathBudget.clear();

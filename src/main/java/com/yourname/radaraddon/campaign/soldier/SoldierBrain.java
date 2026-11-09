@@ -31,9 +31,9 @@ public final class SoldierBrain {
     public static final int[] REPOSITION = {100, 160};
     /** Hunt the last seen spot at most this long. */
     public static final int HUNT_MAX = 300;
-    /** Hold at the point this long before moving about the sector: [min, max]; one patrol move at most PATROL_RUN. */
-    public static final int[] PATROL_AFTER = {160, 300};
-    public static final int PATROL_RUN = 120;
+    /** Hold at a point this long before moving on (patrol pause): [min, max]; one patrol move at most PATROL_RUN. */
+    public static final int[] PATROL_AFTER = {60, 120};
+    public static final int PATROL_RUN = 300;
 
     public final int kind;
     public final SoldierGun gun;
@@ -102,6 +102,7 @@ public final class SoldierBrain {
         if (from == ADVANCE) advanceRest = ADVANCE_REST;
         if (state == HOLD) { holdT = 0; patrolAt = between(rng, PATROL_AFTER); }
         if (state == PATROL) patrolT = 0;
+        if (state == HUNT && from != HUNT) huntT = 0;
     }
 
     private int choose(SoldierSense s) {
@@ -122,7 +123,8 @@ public final class SoldierBrain {
         if (suppressing() || (state == ENGAGE || state == ADVANCE) && lost < AIM_HOLD) return ENGAGE;
         if (gun.low()) { gun.reload(); return RELOAD; }
         // lost the target: go and look where it was last seen, then get on with the objective
-        if (s.searchPoint && !s.atSearch && huntT < HUNT_MAX && lost < HUNT_MAX + AIM_HOLD) return HUNT;
+        // lost the target: look where it was last seen, or the town's search cell for this soldier (SOLDIER-2b), then the objective
+        if (s.searchPoint && !s.atSearch && huntT < HUNT_MAX) return HUNT;
         if (s.goal && !s.atGoal) return MOVE;
         if (state == PATROL && patrolT < PATROL_RUN && !s.atPatrol) return PATROL;
         if (state == HOLD && holdT >= patrolAt && s.goal) return PATROL;
