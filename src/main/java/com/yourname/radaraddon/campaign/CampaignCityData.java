@@ -220,7 +220,7 @@ public final class CampaignCityData extends SavedData {
 
     /** A building city may be re-planned (after a restart) only by the planner version it began with: another would misalign it. */
     boolean replanAllowed(int zone) {
-        return state[zone] != BUILDING || planner[zone] == CityPlanner.VERSION;
+        return state[zone] != BUILDING || CityPlanner.compatible(planner[zone]);   // CITY-32: a v38 town goes on, planned as it was
     }
 
     boolean sited(int slot) {

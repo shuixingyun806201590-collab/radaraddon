@@ -264,7 +264,7 @@ final class CampaignCityBuild {
      */
     static CompletableFuture<CityPlan> replan(CampaignCityData cd, int slot) {
         CityHeights h = cd.heights[slot];
-        if (h == null || cd.planner[slot] != CityPlanner.VERSION) return null;
+        if (h == null || !CityPlanner.compatible(cd.planner[slot])) return null;   // CITY-32: v38 too, planned as it was (params)
         int x = cd.x[slot], z = cd.z[slot], ex = cd.ex[slot], ez = cd.ez[slot], ey = cd.ey[slot];
         long seed = cd.seed[slot];
         CityParams params = params(cd, slot);
@@ -286,6 +286,8 @@ final class CampaignCityBuild {
         params.radius = cd.radius[zone];                    // CITY-8: the site's own radius (larger on water and hills)
         params.province = CampaignCityData.zoneOf(zone);    // CITY-11: each zone a province with its own style (CITY-31: the place's zone)
         params.capital = cd.radius[zone] >= CityParams.CAPITAL_SAVED;   // CITY-21: the capital (zone 0, sited with room for it) has the airport
+        // CITY-32: a town planned by an older planner this one makes again exactly (v38: its narrower main street) is planned as it was
+        if (cd.state[zone] >= CampaignCityData.BUILDING) CityPlanner.forVersion(params, cd.planner[zone]);
         return params;
     }
 

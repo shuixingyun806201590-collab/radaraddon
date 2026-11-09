@@ -6,6 +6,8 @@ public final class CityParams {
     public int radius = 120;
     /** Carriageway half width (2 * 4 + 1 = 9) and pavement width each side, for main and side streets. */
     public int streetHalf = 4, pavement = 1;
+    /** CITY-32 (user 11-09 "需要扩宽主街道 目前的主街道太窄了"): the main street's carriageway half width (2 * 6 + 1 = 13; with its pavements 15). */
+    public int mainHalf = 6;
     /** Longest climb a street may make: one block in four (tanks, as on the roads). */
     public double maxGrade = 0.25;
     /** A street stops where it would stand more than this above or below the ground. */
@@ -99,7 +101,9 @@ public final class CityParams {
             /** CITY-31 (user 11-05 "开始做自动刷出了"): a town for a player sited anywhere in his zone, not near him. */
             MUT_TOWN_ANYWHERE = 39,
             // PL-016 S4a: anti-aircraft positions in the capital only (as before S4a); a gun's muzzle taken at its barrel's top block
-            MUT_FLAK_CAPITAL_ONLY = 40, MUT_MUZZLE_ON_BARREL = 41;
+            MUT_FLAK_CAPITAL_ONLY = 40, MUT_MUZZLE_ON_BARREL = 41,
+            /** CITY-32: the main street as narrow as the others again. */
+            MUT_NARROW_MAIN = 42;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */
@@ -123,7 +127,7 @@ public final class CityParams {
 
     public CityParams copy() {
         CityParams p = new CityParams();
-        p.radius = radius; p.streetHalf = streetHalf; p.pavement = pavement; p.maxGrade = maxGrade; p.streetCut = streetCut;
+        p.radius = radius; p.streetHalf = streetHalf; p.mainHalf = mainHalf; p.pavement = pavement; p.maxGrade = maxGrade; p.streetCut = streetCut;
         p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
         p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation; p.province = province; p.capital = capital;
         p.gradeSlope = gradeSlope; p.gradeStreet = gradeStreet; p.gradeRim = gradeRim; p.gradeBlend = gradeBlend;

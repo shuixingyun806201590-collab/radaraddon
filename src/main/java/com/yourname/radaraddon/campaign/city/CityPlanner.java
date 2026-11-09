@@ -297,7 +297,28 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 38;  // PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))
+    public static final int VERSION = 39;  // CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors)))
+
+    /** CITY-32: a town planned by this version or by v38, whose plan this planner makes again exactly (forVersion). */
+    public static boolean compatible(int version) {
+        return version == VERSION || version == 38;
+    }
+
+    /** CITY-32: the parameters a town planned by {@code version} was planned with (v38: the main street as wide as the others). */
+    public static void forVersion(CityParams p, int version) {
+        if (version == 38) p.mainHalf = p.streetHalf;
+    }
+
+    /** CITY-32: the main street's carriageway half width (MUT_NARROW: every street's 2). */
+    private int mainHw() {
+        if (p.mut(CityParams.MUT_NARROW)) return 2;
+        return p.mut(CityParams.MUT_NARROW_MAIN) ? p.streetHalf : Math.max(p.streetHalf, p.mainHalf);
+    }
+
+    /** CITY-32: the carriageway half width of this street: the main street's (kind 0: the main street, the capital's axis) or hw. */
+    private int half(CityPlan.Street st, int hw) {
+        return st != null && st.kind == 0 ? mainHw() : hw;
+    }
 
     private void run(double entry) {
         ponds();
@@ -707,7 +728,7 @@ public final class CityPlanner {
         int[] level = profile(x, z, pinStart);
         // a street that would stand far above or below the ground (a cliff, a gorge), or whose width would reach the water, ends
         // before it
-        int w = p.streetHalf + p.pavement;
+        int w = p.streetHalf + p.pavement;                   // CITY-32: the main street's extra width narrows by the water instead
         for (int i = 0; i < n; i++)
             if (Math.abs(level[i] - g((int) Math.round(x[i]), (int) Math.round(z[i]))) > p.streetCut || wetAcross(x[i], z[i], dx[i], dz[i], w)) {
                 if (i < 12) return null;
@@ -788,7 +809,7 @@ public final class CityPlanner {
 
     /** A street off another at sample i on side s, growing on at {@code heading} for up to {@code steps} steps of 3. */
     private CityPlan.Street branch(CityPlan.Street main, int i, int s, int hw, double heading, int steps) {
-        double nx = -main.dz[i] * s, nz = main.dx[i] * s, off = hw + p.pavement;
+        double nx = -main.dz[i] * s, nz = main.dx[i] * s, off = half(main, hw) + p.pavement;
         double x = main.x[i] + nx * off, z = main.z[i] + nz * off;
         if (!inside(x, z) || wet((int) Math.round(x), (int) Math.round(z))) return null;
         List<double[]> raw = new ArrayList<>();
@@ -839,6 +860,7 @@ public final class CityPlanner {
 
     /** Prototype lay_street: carriageway, kerb, pavement; levels the cells, clears above, fills below (masonry faces). */
     private boolean lay(CityPlan.Street street, int hw) {
+        hw = half(street, hw);                                   // CITY-32: the main street wider
         CityPlan.Street st = street;
         // cell -> {2 * least |lateral|, level}; the level is the average of every sample covering the cell, weighted toward the
         // nearest: on a bend the cells inside the curve see samples far apart along the street, and the nearest alone jumped
@@ -857,6 +879,8 @@ public final class CityPlanner {
                 double l = k / 2.0;
                 int x = (int) Math.round(sx + nx * l), z = (int) Math.round(sz + nz * l);
                 if (!inside(x, z) || wet(x, z)) continue;
+                // CITY-32: the main street's extra width keeps off the water's edge (a cell beside the river paved under its surface)
+                if (Math.abs(l) > p.streetHalf + p.pavement && (wet(x + 1, z) || wet(x - 1, z) || wet(x, z + 1) || wet(x, z - 1))) continue;
                 long c = CityPlan.cell(x, z);
                 if (lots.contains(c)) continue;                 // CITY-8: never over a lot already built on
                 int[] old = cells.get(c);
@@ -1443,16 +1467,17 @@ public final class CityPlanner {
         if (p.mut(CityParams.MUT_NO_FLAK) || !p.capital && p.mut(CityParams.MUT_FLAK_CAPITAL_ONLY)) return;
         int placed = 0;
         for (int kind = CityFlak.HEAVY; kind <= CityFlak.LIGHT; kind++) {
-            double r = CityFlak.RADIUS[kind], off = hw + p.pavement + 0.5 + r;
+            double r = CityFlak.RADIUS[kind];
             List<double[]> cand = new ArrayList<>();                 // {x, z, level, toward x, toward z}
             Set<Long> seen = new HashSet<>();
             for (CityPlan.Street st : plan.streets)
                 for (int i = 6; i < st.n() - 6; i += 3)
                     for (int sd = -1; sd <= 1; sd += 2) {
-                        double nx = -st.dz[i] * sd, nz = st.dx[i] * sd;
+                        int ws = half(st, hw) + p.pavement;            // CITY-32: beyond the main street's wider pavement
+                        double nx = -st.dz[i] * sd, nz = st.dx[i] * sd, off = ws + 0.5 + r;
                         int x0 = (int) Math.round(st.x[i] + nx * off), z0 = (int) Math.round(st.z[i] + nz * off);
                         if (!seen.add(CityPlan.cell(x0, z0))) continue;
-                        Integer lev = plan.street.get(CityPlan.cell((int) Math.round(st.x[i] + nx * (hw + p.pavement)), (int) Math.round(st.z[i] + nz * (hw + p.pavement))));
+                        Integer lev = plan.street.get(CityPlan.cell((int) Math.round(st.x[i] + nx * ws), (int) Math.round(st.z[i] + nz * ws)));
                         if (lev == null) continue;
                         if (sqR > 0 && Math.hypot(x0 - sqX, z0 - sqZ) < sqR + FLAK_SQUARE) continue;
                         if (flakGround(x0, z0, r, lev)) cand.add(new double[]{x0, z0, lev, -nx, -nz});
@@ -2845,6 +2870,7 @@ public final class CityPlanner {
      * the street and a contact wire over each track at 7 (above the 5 kept clear for tanks).
      */
     private int tram(CityPlan.Street st, int hw) {
+        hw = half(st, hw);                                       // CITY-32
         int rails = 0;
         for (int i = 2; i < st.n() - 2; i++) {
             boolean alongX = Math.abs(st.dx[i]) > 0.97, alongZ = Math.abs(st.dz[i]) > 0.97;
@@ -2891,11 +2917,11 @@ public final class CityPlanner {
     private int corners(int hw) {
         int placed = 0;
         Set<Long> done = new HashSet<>();
-        double off = hw + p.pavement + 1;
         for (CityPlan.Street st : plan.streets)
             for (int i = 3; i < st.n() - 3; i++)
                 for (int side = -1; side <= 1; side += 2)
                     for (int deep = 0; deep < 3; deep++) {
+                        double off = half(st, hw) + p.pavement + 1;      // CITY-32: beyond the main street's wider pavement
                         int x = (int) Math.round(st.x[i] - st.dz[i] * side * (off + deep)), z = (int) Math.round(st.z[i] + st.dx[i] * side * (off + deep));
                         long c = CityPlan.cell(x, z);
                         if (!done.add(c) || plan.street.containsKey(c) || lots.contains(c) || taken.contains(c) || !inside(x, z) || wet(x, z)) continue;
@@ -5111,6 +5137,7 @@ public final class CityPlanner {
      * (each cell to the next by a side, not a corner), rails shaped straight or curved by the cells before and after them.
      */
     private int tramAlong(CityPlan.Street st, int hw) {
+        hw = half(st, hw);                                       // CITY-32
         int rails = 0;
         for (int side = -1; side <= 1; side += 2) {
             List<List<int[]>> runs = new ArrayList<>();   // {x, z, sample}
@@ -5778,6 +5805,7 @@ public final class CityPlanner {
      * gaps left in the street walls are filled with whatever fits (more picks, lots cut back to the building's own depth).
      */
     private void lots(CityPlan.Street st, int hw, boolean main, int centre, boolean harbour, boolean infill) {
+        hw = half(st, hw);                                       // CITY-32: the main street's lots set back from its wider pavement
         boolean flexible = !p.mut(CityParams.MUT_NO_INFILL);
         navyStreet = st == navalStreet && naval && !p.mut(CityParams.MUT_NO_NAVY_YARD);
         // CITY-8 river towns: on a winding street a block along the compass takes more than one sample (a lot stepped by its
@@ -5887,6 +5915,7 @@ public final class CityPlanner {
      * along the street, 0 when none fits.
      */
     private int angledLot(CityPlan.Street st, int i, int s, int hw, boolean main, boolean harbour, boolean infill) {
+        hw = half(st, hw);                                       // CITY-32
         int w = hw + p.pavement;
         // the second pass fits the gap: the run of open frontage from here (each sample's cell just beyond the pavement neither
         // built nor paved), a house as wide as it (4-10), then narrower
@@ -6097,7 +6126,6 @@ public final class CityPlanner {
 
     private boolean placeSpecial(int kind, int hw) {
         if (p.mut(CityParams.MUT_NO_LANDMARKS)) return false;
-        int w = hw + p.pavement;
         // 1 windmill, 2 water tower, 3 town tower with spire, 4 lighthouse, 5 gasworks (CITY-11): footprint, door radius, where
         double rad = new double[]{0, 5.7, 4.7, 4.8, 4.8, 11.5}[kind], body = new double[]{0, 4.6, 3.1, 4.4, 3.2, 7.3}[kind];
         // CITY-12: its design (the same round site for each; the door's radius its own)
@@ -6117,6 +6145,7 @@ public final class CityPlanner {
         for (CityPlan.Street st : order)
             for (int i = 8; i < st.n() - 8; i += 3)
                 for (int s = -1; s <= 1; s += 2) {
+                    int w = half(st, hw) + p.pavement;                // CITY-32: beyond the main street's wider pavement
                     double r0 = Math.hypot(st.x[i] - cx, st.z[i] - cz) / p.radius;
                     if (r0 < rMin || r0 > rMax) continue;
                     double tl = Math.hypot(st.dx[i], st.dz[i]), nx = -st.dz[i] / tl * s, nz = st.dx[i] / tl * s;
@@ -6575,7 +6604,7 @@ public final class CityPlanner {
         for (CityPlan.Street st : plan.streets)
             for (int i = 4; i < st.n() - 4; i += p.lampEvery) {
                 int s = (i / p.lampEvery) % 2 == 0 ? 1 : -1;
-                double off = hw + p.pavement;
+                double off = half(st, hw) + p.pavement;              // CITY-32
                 int x = (int) Math.round(st.x[i] - st.dz[i] * s * off), z = (int) Math.round(st.z[i] + st.dx[i] * s * off);
                 long c = CityPlan.cell(x, z);
                 Integer lev = plan.street.get(c);

@@ -107,11 +107,13 @@ public class CityFixtureCheck {
   // 4. planner version: kept with the city; a building city is re-planned only by the version it began with
   CampaignCityData pv=new CampaignCityData();pv.state[1]=CampaignCityData.BUILDING;
   check(pv.planner[1]==CityPlanner.VERSION&&pv.replanAllowed(1),"a new city takes the current planner version");
-  pv.planner[1]=CityPlanner.VERSION-1;boolean building2=pv.replanAllowed(1);
+  pv.planner[1]=38;boolean v38=pv.replanAllowed(1);   // CITY-32: a v38 town is planned again as it was (CityPlanner.forVersion)
+  check(CityPlanner.VERSION==39&&v38,"CITY-32: a town begun by planner v38 goes on building ("+v38+")");
+  pv.planner[1]=37;boolean building2=pv.replanAllowed(1);
   pv.state[1]=CampaignCityData.BUILT;boolean built2=pv.replanAllowed(1);pv.state[1]=CampaignCityData.BUILDING;
   check(!building2&&built2,"a city begun by another planner version is not re-planned while building ("+building2+"); a built one needs no plan ("+built2+")");
   CompoundTag t2=pv.save(new CompoundTag());
-  check(CampaignCityData.load(t2).planner[1]==CityPlanner.VERSION-1,"the planner version survives save and load");
+  check(CampaignCityData.load(t2).planner[1]==37,"the planner version survives save and load");
   t2.getCompound("zone1").remove("planner");
   check(CampaignCityData.load(t2).planner[1]==CityPlanner.VERSION,"a file from before the key reads the current version");
   System.out.println("CityWork fixtures + CityData lock / NBT checks="+count+" PASS");
@@ -124,7 +126,7 @@ MUTANTS = {
     'undoing': ('CampaignCityData', '!undoing[z] && ', '', 'no lock before'),
     'save': ('CampaignCityData', 'if (!fixtures[i].isEmpty()) c.putLongArray("fixtures", fixtures[i].toLongArray());', '', 'survive'),
     'self-lock': ('CampaignCityData', 'if (z != skip && (state', 'if ((state', 'written by its own city'),
-    'replan': ('CampaignCityData', 'return state[zone] != BUILDING || planner[zone] == CityPlanner.VERSION;', 'return true;', 'not re-planned'),
+    'replan': ('CampaignCityData', 'return state[zone] != BUILDING || CityPlanner.compatible(planner[zone]);', 'return true;', 'not re-planned'),
     'planner-save': ('CampaignCityData', 'c.putInt("planner", planner[i]);', '', 'planner version survives'),
     'rail-lock': ('CampaignCityLock', ' && !railway(l, pos);', ';', 'the railway is not locked'),
 }
