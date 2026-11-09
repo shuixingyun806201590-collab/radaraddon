@@ -3,7 +3,7 @@
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 > 零返工一次通过 +10 分（[scoreboard](../scoreboard.md)）。报告与事实不符、删验收、没推送说推送，扣分比返工重。
 
-- 状态：待审
+- 状态：待审（已推，未编译）
 - 来源：用户 11-09 需求（原话见第 1 段）；无策划卡（编排会话直接派单，设计在本卡定死）
 - 执行：Claude Opus 5.5 / 高（本云会话）；允许替代：无
 - 准入：能推送 GitHub、能跑 javac 离线替身；**本机无 Minecraft/Forge 依赖，不能 compileJava**（交付标【未编译】，整合时编译）
@@ -115,17 +115,41 @@
 - 游戏内检查项（交整合卡清单）：开电台「05 合同」有轰炸单；接单后收到照片且右键可看；钻地弹 8 颗炸框内 → 10 秒后结算 S/A；故意炸偏 → 罚款扣券/欠款；停服重启后计时不走、照片 PENDING 会重拍；专用服打开电台不崩（客户端类不进服务端路径）。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（命令 + 输出末几行）
-- [ ] 相关测试全跑，各自通过数；失败照实写
-- [ ] 回归测试在旧代码上失败（贴输出）
-- [ ] 无吞异常；新增静态状态在停服/换存档时清理
-- [ ] 协议 / 存档键 / 注册 ID：未改 ｜ 改了（写明）
-- [ ] 与整合线冲突文件（`git merge-tree --write-tree origin/integrate-* HEAD`）
-- [ ] 没有违反相关技术卡的不变量
+- [x] 已推送，提交号：代码 `a264bbed`（分支 `feat/strike-bomb-contract`，基线 065ceba5）；本卡结果在其后的文档提交
+- [ ] 编译通过：**未编译**。云端没有 Minecraft/Forge 依赖，`compileJava` 跑不了。纯 Java 部分（strike 包核心、CompanyContract/Offer/Snapshot、CompanyHallActionPacket、CampaignStrikeRaster、campaign/city/siege/rail）用 javac+替身全部编过；Forge 侧类（StrikeOps/StrikePhotoService/StrikeHooks/CampaignStrikeSites/物品/客户端/电台界面）只做了人工 API 核对，留给整合编译
+- [x] 相关测试：`python tools/ai/test_strike1_bomb_contract.py` → `STRIKE-1 checks: 107 passed, 0 failed`（含真实城市规划：mc-river 地形 114 栋房，规划约 7 s，渲染 4–11 ms，压缩 7.3 KB）
+- [x] 回归在旧代码上失败：`--root <065ceba5 工作树>` → `missing production sources: company/strike/StrikeConfig.java …`，`error: cannot find symbol … CampaignStrikeRaster`，`FAIL: javac (501 lines)`。全新功能，旧代码没有这些类、没有 `Kind.BOMB`
+- [x] 无吞异常：新增 tick 的 catch 只抓 RuntimeException 并 `LOGGER.error`；工作线程异常记日志并把照片标 FAILED（电台可重拍）。静态状态：`StrikePhotoService` 任务表/完成队列与 `StrikeHooks.active` 在 `ServerStoppingEvent` 清空（代数加一，在途结果作废）；客户端贴图/缓存在 `LoggingOut` 释放
+- [x] 协议 / 存档键 / 注册 ID：**改了**。主通道 376→377（只加尾部字段，不加包）；NBT 新可选键 `strike`（合同、offer）；`Kind.BOMB`、`Action.STRIKE_PHOTO` 尾部追加；新物品 ID `radaraddon:recon_photo`。旧 ID/键/SavedData 名不变
+- [x] 与整合线冲突：`git merge-tree --write-tree origin/integrate-20261014(8875c01c) HEAD` 无冲突；该整合线主通道仍是 376
+- [x] 技术卡不变量：TK-001 爆心用 `submitChecked` 已换算的世界坐标；TK-009 不碰破坏队列；只读已加载区块（`LoadedBlocks.chunk`）
 
 ## 6 结果（执行者填）
+**做了**
+- 合同：`Kind.BOMB`；电台每日给最多 2 个轰炸单（不依赖 TAOV），目标是已建成、未被攻占的战役城市里，以攻城区种子为中心的旋转四边形（边长 40–64，框在城心 0.85r 圆盘内）。接单开始游戏时间 2 小时倒计时（停服不计），并开始拍照。
+- 侦察照片：服务端线程每 tick ≤8 个已加载区块采真实地图色；之后交给单个守护工作线程，等城市重规划（≤90 s）、栅格化房屋/街道/码头/跑道/铁路、渲染、4 bit+Deflate 编码。完成后发 `recon_photo` 物品（不在线就上线后补发；电台「补领照片」）。照片由 `CityHeights`（城区种子地形快照）、规划和已加载区块合成，不加载、不生成区块；预览见 `docs/ai/previews/strike1/`。
+- 计分：钩子在 `WeaponDestruction.submitChecked` 提交成功后，复用 `CampaignCombat.owner`（只算一次，同时给 `CampaignCollision`）。只计主世界、炸弹类（`BombFallAudio.isBombClass`）、本公司成员、距框心 192 格内的爆炸。没有进行中的轰炸单时只读一个计数就返回。
+- 结算：投到 224 当量后 10 秒，或到期，自动结算并通知成员；声望在结算时就加减。电台「结算」时，正额按日封顶发券；负额从背包扣，不够就记欠款，欠款结清前不能接任何合同。「放弃」按到期结算（没投就罚）。
+- 界面：电台右侧新增「05 合同」页，显示可接合同和进行中/待结算列表。轰炸单显示照片（叠加弹着点）、框心、剩余时间、已投当量、框内占比、CEP、精度/档位、应领或欠款，并有「看大图」。该页每 2 秒轻量同步一次（不带照片字节，客户端缓存）；每个快照最多带 4 张照片。
+- 第 3 段之外新增的类，用来把逻辑做成离线可测：`StrikeRules`（欠款、接单门槛、计分过滤）、`StrikeClaim`、`CampaignStrikeRaster`（规划栅格化的纯实现）、`CampaignStrikeSite`、`StrikePhotoJob`、`StrikePhotoCollector`、`StrikePhotoRaster`、`ReconPhotoDraw`/`ReconPhotoClient`/`ReconPhotoClientEvents`/`ReconPhotoTextureEntry`（均为顶层类）；图标生成脚本 `tools/ai/build_recon_photo_icon.py`。
+
+**没做**
+- HUD 目标框（可选项）。火焰/毒气/核弹、集束子弹和 FAB 环爆不计：它们无主或不走破坏路径。
+
+**编译 / 测试 / 游戏**
+- 编译：未编译（见第 5 段）。
+- 测试：离线 107/107 通过。
+- 游戏：全部运行待验（第 4 段清单）。
+
+**默认值**：第 3.6 段表格全部按默认实现，待用户拍板。
 
 ## 7 风险与未知
+- 未编译：Forge 侧 API 按 1.20.1 习惯与仓内现有用法写（`GuiGraphics.blit` 11 参、`TextureManager.release`、`CompoundTag.putLongArray`、`FriendlyByteBuf.readByteArray(int)`）。整合编译时如有签名差异，属机械修正。
+- 归属：`CampaignCombat.owner` 认不出的弹（AI 投的、集束子弹、FAB 环爆）不计。FAB/GBU 主爆按封顶 40 计。玩家用钻地弹（32）最贴合“8 颗 32”。
+- 经济：rep<15 时日封顶 24 券，S 档 72 券会被截到 24，而罚款不受封顶。新公司做轰炸单风险偏高，`OBEY_DAILY_CAP`、`BONUS`、`PENALTY_*` 待用户定。
+- 界面：新合同页让原有 TAOV 三类合同（货运/清剿/驻守）第一次在界面上可见、可接；它们原来只有服务端逻辑。若不想开放，下一卡只过滤显示 BOMB。
+- 照片里的房屋来自 `replan`。基线规划器版本不符时会返回 null，只剩地形和已加载区块；整合线 8875c01c 的 `CityPlanner.compatible` 已兼容 v38 城。首都重规划较重（工作线程上限 90 s，超时则不画房屋并记日志）。
+- 同一公司同时只能有 1 个进行中的轰炸单（`MAX_ACTIVE`），爆炸会记给所有符合条件的合同。
+- 交接文件已到 6086/6144 字节，本卡没往交接里加条目（不动他人条目）。共享文件登记：`RadarAddonNetwork`（只改版本号行）、`WeaponDestruction`（提交成功后加一行钩子）。
 
 ## 8 审查结论（审查者填，见 [REVIEW](../REVIEW.md)）
