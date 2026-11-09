@@ -22,4 +22,12 @@ public final class SoldierSense {
     public boolean friendlyInLine;
     /** The navigation is still following a path. */
     public boolean moving;
+    /** SOLDIER-2: the squad lets this member move now (SoldierSquad.mayMove: bounding overwatch). */
+    public boolean mayMove = true;
+    /** SOLDIER-2: a spot to move up to under fire (cover ahead toward the objective, or the target's flank) was found. */
+    public boolean tacticPoint;
+    /** SOLDIER-2: the target's last seen spot is known / reached (hunting). */
+    public boolean searchPoint, atSearch;
+    /** SOLDIER-2: the current patrol spot is reached. */
+    public boolean atPatrol;
 }

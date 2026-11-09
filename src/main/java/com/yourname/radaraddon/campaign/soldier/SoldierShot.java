@@ -25,6 +25,24 @@ public final class SoldierShot {
         return unit(new double[]{d[0] + a[0] * ga + b[0] * gb, d[1] + a[1] * ga + b[1] * gb, d[2] + a[2] * ga + b[2] * gb});
     }
 
+    /** Ticks after first seeing a target during which aim is looser (SOLDIER-2: bots, not aimbots). */
+    public static final int SETTLE = 20;
+    public static final double SETTLE_MUL = 1.6;
+
+    /**
+     * SOLDIER-2 (user 11-09 "精度保持机器人水平：远距离散布大，移动中更散，近距离才准"): the kind's sigma x a distance factor
+     * (gunners clamp(d/30, 0.5, 2.2), the marksman clamp(d/60, 0.6, 1.5)) x 2 while walking x 1.6 in the first second on a target.
+     */
+    public static double sigma(int kind, boolean walking, double dist, int onTarget) {
+        int k = SoldierKind.clamp(kind);
+        double f = k == SoldierKind.SNIPER ? clamp(dist / 60, 0.6, 1.5) : clamp(dist / 30, 0.5, 2.2);
+        return sigma(k, walking) * f * (onTarget < SETTLE ? SETTLE_MUL : 1);
+    }
+
+    static double clamp(double v, double lo, double hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
     /** Sigma for this shot: the kind's, doubled while the shooter walks. */
     public static double sigma(int kind, boolean walking) {
         double s = SoldierKind.SIGMA_DEG[SoldierKind.clamp(kind)];

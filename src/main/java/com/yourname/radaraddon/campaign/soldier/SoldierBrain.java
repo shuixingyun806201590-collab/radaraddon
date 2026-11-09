@@ -3,25 +3,37 @@ package com.yourname.radaraddon.campaign.soldier;
 import java.util.Random;
 
 /**
- * PL-016 S8: a soldier's state machine, one step per server tick. Priorities: get out of a campaign tank's way; reload when empty
- * (in cover if hit and cover is near); fight a target in sight (shoulder, then the kind's bursts; the shoulder SAM waits for its
- * seeker to hold the aircraft); when hit in the open, run to nearby cover first; the MG keeps firing at where the target was for a
- * moment after it ducks (suppression); with nothing in sight, top up a low magazine, walk to the squad's point, then hold there.
- * Outputs the pose (SoldierPose), where to move and whether to fire this tick. Pure Java, top-level.
+ * PL-016 S8 / SOLDIER-2: a soldier's state machine, one step per server tick. Priorities: get out of a campaign tank's way;
+ * reload when empty (in cover if hit and cover is near); with a target in sight: run to cover when hit in the open, take the
+ * squad's turn to move up (ADVANCE: to a cover spot ahead or a flank spot, never the MG, never while the squad's other team is
+ * moving - SoldierSquad), change cover every few seconds of a fire fight (REPOSITION through COVER), otherwise fight (shoulder,
+ * then the kind's bursts; the shoulder SAM waits for its seeker); the MG keeps firing at where the target was for a moment after
+ * it ducks; with nothing in sight: hunt the last seen spot (HUNT), top up a low magazine, walk to the squad's point, hold there
+ * and move about the sector every so often (PATROL) - user 11-09 "也不怎么移动". Outputs the pose (SoldierPose), the move asked
+ * for and whether to fire this tick. Pure Java, top-level.
  */
 public final class SoldierBrain {
-    public static final int MOVE = 0, HOLD = 1, ENGAGE = 2, RELOAD = 3, COVER = 4, YIELD = 5;
-    static final String[] NAMES = {"move", "hold", "engage", "reload", "cover", "yield"};
-    /** Moves the brain asks for. */
-    public static final int GO_NONE = 0, GO_GOAL = 1, GO_COVER = 2, GO_ASIDE = 3;
-    /** Ticks a lost target keeps the weapon up (searching) before the soldier moves on. */
-    public static final int SEARCH = 40;
+    public static final int MOVE = 0, HOLD = 1, ENGAGE = 2, RELOAD = 3, COVER = 4, YIELD = 5, ADVANCE = 6, HUNT = 7, PATROL = 8;
+    static final String[] NAMES = {"move", "hold", "engage", "reload", "cover", "yield", "advance", "hunt", "patrol"};
+    /** Moves the brain asks for (the goal turns them into points). */
+    public static final int GO_NONE = 0, GO_GOAL = 1, GO_COVER = 2, GO_ASIDE = 3, GO_TACTIC = 4, GO_SEARCH = 5, GO_PATROL = 6;
+    /** Ticks a lost target keeps the weapon up before the soldier goes hunting. */
+    public static final int AIM_HOLD = 20;
     /** Ticks the MG keeps firing at the last seen point after losing sight. */
     public static final int SUPPRESS = 30;
     /** Longest run to cover before fighting again from wherever the soldier got to. */
     public static final int COVER_RUN = 60;
     /** After a run to cover, this long before another (no endless dodging). */
     public static final int COVER_REST = 200;
+    /** A fight this long (ticks) before the soldier may move up on its team's turn; the longest single move up; rest after one. */
+    public static final int ENGAGE_MIN = 40, ADVANCE_RUN = 60, ADVANCE_REST = 60;
+    /** Change cover after this many ticks of fighting from one spot: [min, max]. */
+    public static final int[] REPOSITION = {100, 160};
+    /** Hunt the last seen spot at most this long. */
+    public static final int HUNT_MAX = 300;
+    /** Hold at the point this long before moving about the sector: [min, max]; one patrol move at most PATROL_RUN. */
+    public static final int[] PATROL_AFTER = {160, 300};
+    public static final int PATROL_RUN = 120;
 
     public final int kind;
     public final SoldierGun gun;
@@ -29,7 +41,11 @@ public final class SoldierBrain {
     /** Outputs of the last step. */
     public int pose = SoldierPose.HOLD, go = GO_NONE;
     public boolean fire, suppress, aiming;
+    /** Ticks since the current target was first seen (spread settles over SoldierShot.SETTLE). */
+    public int onTarget;
     int lost = Integer.MAX_VALUE / 2, coverT, coverRest, lockT;
+    int engageT, advanceT, advanceRest, huntT, holdT, patrolT;
+    int repositionAt = REPOSITION[0], patrolAt = PATROL_AFTER[0];
 
     public SoldierBrain(int kind) {
         this.kind = SoldierKind.clamp(kind);
@@ -40,18 +56,28 @@ public final class SoldierBrain {
         fire = false;
         suppress = false;
         if (coverRest > 0) coverRest--;
+        if (advanceRest > 0) advanceRest--;
+        boolean had = lost == 0;
         lost = s.target ? 0 : Math.min(Integer.MAX_VALUE / 2, lost + 1);
+        onTarget = s.target ? (had ? onTarget + 1 : 0) : 0;
         lockT = s.target && s.locked ? lockT + 1 : 0;
+        if (s.target) huntT = 0;
+        int before = state;
         state = choose(s);
+        if (state != before) entered(before, rng);
         aiming = state == ENGAGE;
         gun.tick(aiming);
         switch (state) {
             case YIELD: pose = SoldierPose.WALK; go = GO_ASIDE; break;
             case RELOAD: pose = SoldierPose.RELOAD; go = s.hurt && !s.inCover && s.coverNear ? GO_COVER : GO_NONE; break;
             case COVER: pose = SoldierPose.WALK; go = GO_COVER; coverT++; break;
+            case ADVANCE: pose = SoldierPose.WALK; go = GO_TACTIC; advanceT++; break;
+            case HUNT: pose = SoldierPose.WALK; go = GO_SEARCH; huntT++; break;
+            case PATROL: pose = SoldierPose.WALK; go = GO_PATROL; patrolT++; break;
             case ENGAGE: {
                 pose = SoldierPose.AIM;
                 go = GO_NONE;
+                engageT++;
                 boolean seekerOk = !SoldierKind.antiAir(kind) || lockT >= SoldierKind.VERBA_LOCK;
                 boolean sight = s.target || suppressing();
                 if (sight && seekerOk && !s.friendlyInLine && gun.ready()) {
@@ -62,30 +88,54 @@ public final class SoldierBrain {
                 break;
             }
             case MOVE: pose = SoldierPose.WALK; go = GO_GOAL; break;
-            default: pose = SoldierPose.HOLD; go = GO_NONE;
+            default: pose = SoldierPose.HOLD; go = GO_NONE; holdT++;
         }
         if (state != COVER && coverT > 0) { coverT = 0; coverRest = COVER_REST; }
         return this;
     }
 
+    /** Timers that start fresh with a state. */
+    private void entered(int from, Random rng) {
+        if (state == ENGAGE && from != ADVANCE) { engageT = 0; repositionAt = between(rng, REPOSITION); }
+        if (state == ENGAGE && from == ADVANCE) engageT = 0;
+        if (state == ADVANCE) advanceT = 0;
+        if (from == ADVANCE) advanceRest = ADVANCE_REST;
+        if (state == HOLD) { holdT = 0; patrolAt = between(rng, PATROL_AFTER); }
+        if (state == PATROL) patrolT = 0;
+    }
+
     private int choose(SoldierSense s) {
         if (s.yieldTank) return YIELD;
         if (gun.reloading()) return RELOAD;
+        boolean anti = SoldierKind.antiAir(kind);
         if (s.target) {
             // hit in the open with cover close by: run there first (once in a while), then fight from it
             if (state == COVER && coverT < COVER_RUN && !s.inCover) return COVER;
-            if (s.hurt && !s.inCover && s.coverNear && coverRest == 0 && !SoldierKind.antiAir(kind) && state != COVER) return COVER;
+            if (s.hurt && !s.inCover && s.coverNear && coverRest == 0 && !anti && state != COVER) return COVER;
+            // the squad's turn to move up: to a cover spot ahead or round the target's flank (never the MG, never the SAM)
+            if (state == ADVANCE && advanceT < ADVANCE_RUN && s.tacticPoint && s.mayMove) return ADVANCE;
+            if (!anti && kind != SoldierKind.LMG && s.mayMove && s.tacticPoint && state == ENGAGE && engageT >= ENGAGE_MIN && advanceRest == 0) return ADVANCE;
+            // a fire fight from one spot for a while: change cover (a peek from somewhere else)
+            if (!anti && state == ENGAGE && engageT >= repositionAt && s.coverNear && coverRest == 0) return COVER;
             return ENGAGE;
         }
-        if (suppressing() || state == ENGAGE && lost < SEARCH) return ENGAGE;
+        if (suppressing() || (state == ENGAGE || state == ADVANCE) && lost < AIM_HOLD) return ENGAGE;
         if (gun.low()) { gun.reload(); return RELOAD; }
+        // lost the target: go and look where it was last seen, then get on with the objective
+        if (s.searchPoint && !s.atSearch && huntT < HUNT_MAX && lost < HUNT_MAX + AIM_HOLD) return HUNT;
         if (s.goal && !s.atGoal) return MOVE;
+        if (state == PATROL && patrolT < PATROL_RUN && !s.atPatrol) return PATROL;
+        if (state == HOLD && holdT >= patrolAt && s.goal) return PATROL;
         return HOLD;
     }
 
     /** The MG fires on at the last seen point for a moment after the target ducks. */
     private boolean suppressing() {
         return kind == SoldierKind.LMG && lost > 0 && lost <= SUPPRESS && gun.shouldered();
+    }
+
+    static int between(Random rng, int[] range) {
+        return range[0] + (range[1] > range[0] ? rng.nextInt(range[1] - range[0] + 1) : 0);
     }
 
     public String stateName() {

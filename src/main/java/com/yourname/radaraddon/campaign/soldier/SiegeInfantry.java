@@ -175,6 +175,7 @@ public final class SiegeInfantry {
             spawned++;
         }
         if (l.getGameTime() % RETRY == 3) retryWaiting(l, spawned);
+        objectives(l, l.getGameTime());
         for (CampaignSiegeInfantryOrder o : dropped)
             RadarAddonMod.LOGGER.info("[Siege] town {} infantry order x{} -> sector {} not spawned (stale / town not besieged)", o.town, o.count, o.sector);
     }
@@ -240,6 +241,79 @@ public final class SiegeInfantry {
         return false;
     }
 
+    /** SOLDIER-2: squad state (bounding turns, objective) by squad number. */
+    private static final Map<Integer, SoldierSquad> SQUADS = new HashMap<>();
+
+    /** The soldier's squad state, or null (a test squad, a squad already pruned). */
+    static SoldierSquad squad(SiegeSoldier s) {
+        return SQUADS.get(s.squad);
+    }
+
+    /**
+     * SOLDIER-2 (user 11-09 "目标驱动"): every SoldierObjective.REPICK ticks each squad picks its sector - one the players are
+     * taking (players in it, not theirs yet), nearest first, else the sector it was ordered to - and its members' points follow
+     * (seed + formation offset). Squads with nobody left are dropped.
+     */
+    private static void objectives(ServerLevel l, long now) {
+        SQUADS.values().removeIf(q -> !CampaignCitySiege.besieged(q.town));
+        Map<Integer, List<SiegeSoldier>> members = new HashMap<>();
+        for (Set<SiegeSoldier> set : BY_TOWN.values()) for (SiegeSoldier s : set) if (s.isAlive()) members.computeIfAbsent(s.squad, k -> new ArrayList<>()).add(s);
+        SQUADS.keySet().removeIf(id -> !members.containsKey(id) && now - SQUADS.get(id).lastPick > 1200);
+        List<ServerPlayer> players = SoldierPlayers.of(l);
+        for (SoldierSquad q : SQUADS.values()) {
+            List<SiegeSoldier> m = members.get(q.id);
+            SiegeSectors sec = SECTORS.get(q.town);
+            if (m == null || m.isEmpty() || sec == null || now - q.lastPick < SoldierObjective.REPICK) continue;
+            q.lastPick = now;
+            int n = sec.zones.size();
+            int[] holder = new int[n], inside = new int[n];
+            double[] dist = new double[n];
+            double cx = 0, cz = 0;
+            for (SiegeSoldier s : m) { cx += s.getX(); cz += s.getZ(); }
+            cx /= m.size();
+            cz /= m.size();
+            for (int i = 0; i < n; i++) {
+                holder[i] = CampaignCitySiege.holder(q.town, i);
+                dist[i] = Math.hypot(sec.zones.get(i).x - cx, sec.zones.get(i).z - cz);
+            }
+            for (ServerPlayer p : players) {
+                if (CampaignIntel.exempt(CampaignSavedData.get(l), p)) continue;
+                int at = sec.at(Mth.floor(p.getX()), Mth.floor(p.getZ()));
+                if (at >= 0) inside[at]++;
+            }
+            int pick = SoldierObjective.pick(holder, inside, dist, q.ordered);
+            if (pick < 0 || pick >= n || pick == q.objective && q.lastPick > 0 && m.get(0).hasGoal) continue;
+            q.objective = pick;
+            q.goalX = sec.zones.get(pick).x + .5;
+            q.goalZ = sec.zones.get(pick).z + .5;
+            for (SiegeSoldier s : m) {
+                double[] off = SoldierSquads.offset(s.member, Math.max(m.size(), SoldierSquads.MIN));
+                s.goalX = q.goalX + off[0];
+                s.goalZ = q.goalZ + off[1];
+                s.hasGoal = true;
+            }
+            RadarAddonMod.LOGGER.debug("[Siege] town {} squad {} objective -> sector {}", q.town, q.id, pick);
+        }
+    }
+
+    /**
+     * SOLDIER-2 (user 11-09 "被困在屋里的兵会自己找出口，或者重新放置"): places a shut-in soldier again in its sector (the squad's
+     * objective, else where it stands) on a spawn cell with a way out. False when none is found now.
+     */
+    static boolean relocate(ServerLevel l, SiegeSoldier s) {
+        SiegeSectors sec = SECTORS.get(s.town);
+        if (sec == null) return false;
+        SoldierSquad q = squad(s);
+        int target = q != null && q.objective >= 0 ? q.objective : sec.at(Mth.floor(s.getX()), Mth.floor(s.getZ()));
+        if (target < 0) return false;
+        int[] why = new int[WHY.length];
+        BlockPos at = spawnPoint(l, s.town, sec, target, SoldierPlayers.of(l), why);
+        if (at == null) return false;
+        s.teleportTo(at.getX() + .5, at.getY(), at.getZ() + .5);
+        RadarAddonMod.LOGGER.info("[Siege] town {} soldier {} was shut in: placed again at {}", s.town, s.getId(), at.toShortString());
+        return true;
+    }
+
     /** Towns the siege has counted since this server run began (or since their siege last ended). */
     private static final Set<Integer> SEEN = new java.util.HashSet<>();
 
@@ -283,6 +357,8 @@ public final class SiegeInfantry {
         s.setKind(kind);
         s.town = o.town;
         s.squad = squad;
+        s.member = i;
+        SQUADS.computeIfAbsent(squad, id -> new SoldierSquad(id, o.town, o.sector, o.x, o.z));
         s.goalX = o.x + off[0];
         s.goalZ = o.z + off[1];
         s.hasGoal = true;
@@ -295,45 +371,77 @@ public final class SiegeInfantry {
      * every player but within reach, not on a ship.
      */
     /** Why spawn tries were turned down (log line when a squad finds no place). */
-    static final String[] WHY = {"outside sector", "chunk not loaded", "player within " + (int) SPAWN_MIN, "no player within " + (int) REACH, "no floor", "on a ship"};
+    static final String[] WHY = {"outside sector", "chunk not loaded", "player within " + (int) SPAWN_MIN, "no player within " + (int) REACH,
+            "no floor", "on a ship", "no way out", "flood budget"};
+    /** SOLDIER-2: reach floods (SoldierReach) one spawn search may run. */
+    static final int FLOODS = 12;
 
+    /**
+     * A spawn cell in town (SOLDIER-2, user 11-09 "刷在无路可走的房子里面"): sectors in SoldierRoster.spawnOrder - the squad's own
+     * enemy-held sector, or when its chunk is not loaded the nearest loaded enemy-held one; first a cell under open sky, then an
+     * indoor cell with a way out; every candidate must reach the open by walking (SoldierReach, at most FLOODS floods a search,
+     * cells from the shared per-tick budget). Floors near the sector's level (not a roof), loaded chunks only, away from every
+     * player but within reach, not on a ship.
+     */
     static BlockPos spawnPoint(ServerLevel l, int town, SiegeSectors sec, int target, List<ServerPlayer> near, int[] why) {
         int n = sec.zones.size();
         int[] holder = new int[n];
-        for (int i = 0; i < n; i++) holder[i] = CampaignCitySiege.holder(town, i);
-        List<Integer> order = SoldierRoster.spawnOrder(target, sec.touch, holder);
+        boolean[] loaded = new boolean[n];
+        double[] sx = new double[n], sz = new double[n];
+        for (int i = 0; i < n; i++) {
+            SiegeZone z = sec.zones.get(i);
+            holder[i] = CampaignCitySiege.holder(town, i);
+            loaded[i] = l.getChunkSource().getChunkNow(z.x >> 4, z.z >> 4) != null;
+            sx[i] = z.x;
+            sz[i] = z.z;
+        }
+        List<Integer> order = SoldierRoster.spawnOrder(target, sec.touch, holder, loaded, sx, sz);
         SoldierWorld w = new SoldierWorld(l);
-        for (double far : new double[]{SPAWN_FAR, SPAWN_MIN}) {
-            for (int id : order) {
-                SiegeZone z = sec.zones.get(id);
-                for (int t = 0; t < TRIES; t++) {
-                    double a = RNG.nextDouble() * Math.PI * 2, r = RNG.nextDouble() * SPAWN_SPREAD;
-                    int x = Mth.floor(z.x + .5 + Math.cos(a) * r), zz = Mth.floor(z.z + .5 + Math.sin(a) * r);
-                    if (sec.at(x, zz) != id) { why[0]++; continue; }
-                    if (l.getChunkSource().getChunkNow(x >> 4, zz >> 4) == null) { why[1]++; continue; }
-                    double nearest = Double.MAX_VALUE;
-                    for (ServerPlayer p : near) nearest = Math.min(nearest, Math.hypot(p.getX() - x, p.getZ() - zz));
-                    if (nearest < far) { why[2]++; continue; }
-                    if (nearest > REACH) { why[3]++; continue; }
-                    int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, zz);
-                    int[] band = SoldierRoster.band(z.level, top);
-                    boolean floor = false;
-                    for (int y = band[0]; y >= band[1]; y--) {
-                        if (!w.standable(x, y, zz)) continue;
-                        floor = true;
-                        BlockPos at = new BlockPos(x, y, zz);
-                        if (VS2ReflectionHelper.getShipManagingPos(l, at) != null) { why[5]++; break; }
-                        return at;
-                    }
-                    if (!floor) {
-                        // last resort: the open surface of the column (a street or plaza under open sky)
-                        if (w.standable(x, top, zz) && VS2ReflectionHelper.getShipManagingPos(l, new BlockPos(x, top, zz)) == null) return new BlockPos(x, top, zz);
-                        why[4]++;
+        long now = l.getGameTime();
+        int[] floods = {0};
+        for (boolean openOnly : new boolean[]{true, false})
+            for (double far : new double[]{SPAWN_FAR, SPAWN_MIN}) {
+                for (int id : order) {
+                    SiegeZone z = sec.zones.get(id);
+                    for (int t = 0; t < TRIES; t++) {
+                        double a = RNG.nextDouble() * Math.PI * 2, r = RNG.nextDouble() * SPAWN_SPREAD;
+                        int x = Mth.floor(z.x + .5 + Math.cos(a) * r), zz = Mth.floor(z.z + .5 + Math.sin(a) * r);
+                        if (sec.at(x, zz) != id) { why[0]++; continue; }
+                        if (l.getChunkSource().getChunkNow(x >> 4, zz >> 4) == null) { why[1]++; continue; }
+                        double nearest = Double.MAX_VALUE;
+                        for (ServerPlayer p : near) nearest = Math.min(nearest, Math.hypot(p.getX() - x, p.getZ() - zz));
+                        if (nearest < far) { why[2]++; continue; }
+                        if (nearest > REACH) { why[3]++; continue; }
+                        int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, zz);
+                        int[] band = SoldierRoster.band(z.level, top);
+                        int floorY = Integer.MIN_VALUE;
+                        for (int y = band[0]; y >= band[1]; y--) if (w.standable(x, y, zz)) { floorY = y; break; }
+                        if (floorY == Integer.MIN_VALUE && w.standable(x, top, zz)) floorY = top;   // the open surface of the column
+                        if (floorY == Integer.MIN_VALUE) { why[4]++; continue; }
+                        if (openOnly && !w.open(x, floorY, zz)) continue;
+                        BlockPos at = new BlockPos(x, floorY, zz);
+                        if (VS2ReflectionHelper.getShipManagingPos(l, at) != null) { why[5]++; continue; }
+                        int res = reach(w, now, at, floods, why);
+                        if (res < 0) return null;   // out of floods / budget this search: try again later
+                        if (res == 1) return at;
                     }
                 }
             }
-        }
         return null;
+    }
+
+    /** 1: a soldier at `at` can walk out into the open; 0: it cannot; -1: this search is out of floods or the tick's flood budget. */
+    private static int reach(SoldierWorld w, long now, BlockPos at, int[] floods, int[] why) {
+        if (floods[0] >= FLOODS) { why[7]++; return -1; }
+        int budget = SoldierPathBudget.flood(now, SoldierReach.MAX_NODES);
+        if (budget < SoldierReach.MIN_REGION) { why[7]++; return -1; }
+        floods[0]++;
+        int[] used = new int[1];
+        int r = SoldierReach.check(w, at.getX(), at.getY(), at.getZ(), budget, used);
+        SoldierPathBudget.usedFlood(now, used[0]);
+        if (SoldierReach.ok(r)) return 1;
+        why[6]++;
+        return 0;
     }
 
     /** Campaign tanks' lanes for SoldierYield: {x, z, vx, vz} from the live hull (blocks, blocks a tick), else the unit. */
@@ -410,6 +518,7 @@ public final class SiegeInfantry {
     /** Discards every soldier of the town (taken, siege over, town gone) and forgets it. */
     public static void clear(int town) {
         SEEN.remove(town);
+        SQUADS.values().removeIf(q -> q.town == town);
         FIRST.remove(town);
         Set<SiegeSoldier> set = BY_TOWN.remove(town);
         SECTORS.remove(town);
@@ -436,6 +545,7 @@ public final class SiegeInfantry {
         WAITING.clear();
         SEEN.clear();
         FIRST.clear();
+        SQUADS.clear();
         tanks = List.of();
         enabled = false;
         SoldierPathBudget.clear();

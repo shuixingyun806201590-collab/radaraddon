@@ -54,11 +54,16 @@ public final class SoldierFire {
 
     /** One round from a gunner at the aim point. Returns what it met (SoldierShot.MISS/BODY/BLOCK/HULL). */
     static int shoot(ServerLevel l, SiegeSoldier s, Vec3 aim, boolean walking, Random rng) {
+        return shoot(l, s, aim, walking, Integer.MAX_VALUE, rng);
+    }
+
+    /** onTarget: ticks since this target was first seen (SOLDIER-2: the first second is looser, no instant lock). */
+    static int shoot(ServerLevel l, SiegeSoldier s, Vec3 aim, boolean walking, int onTarget, Random rng) {
         int kind = s.kind();
         if (SoldierKind.antiAir(kind) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return SoldierShot.MISS;
         Vec3 from = muzzle(s, aim);
         double range = SoldierKind.RANGE[kind];
-        double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking), rng);
+        double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget), rng);
         Vec3 dir = new Vec3(d[0], d[1], d[2]);
         Vec3 end = from.add(dir.scale(range));
         WorldShipRayHit hit = WorldShipRayClip.clip(l, from, end, 0L);
@@ -82,7 +87,8 @@ public final class SoldierFire {
         switch (met) {
             case SoldierShot.BODY:
                 at = from.add(dir.scale(bodyAt));
-                if (!musket) body.hurt(l.damageSources().mobAttack(s), SoldierKind.DAMAGE[kind]);
+                // SOLDIER-2: players take the armour-ignoring player table (SoldierDamage); a Musket Mod bullet is turned into it there
+                if (!musket) body.hurt(SoldierDamage.source(l, s), SoldierKind.PLAYER_DAMAGE[kind]);
                 break;
             case SoldierShot.HULL:
                 at = hit.location();

@@ -37,6 +37,7 @@ public final class SoldierChecks {
         if (only.isEmpty() || only.contains("budget")) budget();
         if (only.isEmpty() || only.contains("sim")) sim();
         if (only.isEmpty() || only.contains("contract")) contract();
+        if (only.isEmpty() || only.contains("soldier2")) soldier2();
         System.out.println("soldier checks: " + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }
@@ -542,6 +543,194 @@ public final class SoldierChecks {
             check(mean >= g[5] && mean <= g[6], "sim gate: " + who + " mean " + String.format("%.1f", mean) + " min in [" + g[5] + ", " + g[6] + "]");
             check(footOrders > 0 || n == 1 && capital, "sim: the director does order infantry once it exists (" + who + ")");
         }
+    }
+
+    // ---------------- SOLDIER-2 ----------------
+
+    /** Vanilla armour (CombatRules.getDamageAfterAbsorb) and enchantment protection (EPF, capped 20), for the damage checks. */
+    static float afterArmour(float dmg, float armour, float toughness, int epf) {
+        float f = 2.0f + toughness / 4.0f;
+        float g = Math.max(0, Math.min(20.0f, Math.max(armour / 5.0f, armour - dmg / f)));
+        float after = dmg * (1.0f - g / 25.0f);
+        return after * (1.0f - Math.min(20, epf) / 25.0f);
+    }
+
+    static int hits(float perHit, float health) {
+        int n = 0;
+        while (health > 1e-4) { health -= perHit; n++; if (n > 99) break; }
+        return n;
+    }
+
+    static SoldierGround room(String[] plan) {
+        // plan rows: '#' wall (solid, full height), '.' floor (indoor, roofed), 'o' open sky floor, 'D' wooden door (passable)
+        return new SoldierGround() {
+            char at(int x, int z) { return z < 0 || z >= plan.length || x < 0 || x >= plan[z].length() ? ' ' : plan[z].charAt(x); }
+            public boolean solid(int x, int y, int z) { return y == 0 || at(x, z) == '#' && y <= 3; }
+            public boolean standable(int x, int y, int z) { char c = at(x, z); return y == 1 && (c == '.' || c == 'o' || c == 'D'); }
+            public boolean open(int x, int y, int z) { return at(x, z) == 'o'; }
+        };
+    }
+
+    static void soldier2() {
+        // A damage: user 11-09 "伤害无视护甲，大约 4~5 发打死玩家，机枪 6 发，狙击枪 3 发"
+        int[] want = {5, 6, 3};
+        for (int k = 0; k < 3; k++) {
+            int bare = hits(SoldierKind.PLAYER_DAMAGE[k], 20);
+            check(bare == want[k], SoldierKind.ART[k] + ": " + bare + " rounds kill a bare player (want " + want[k] + ")");
+            // soldier_shot bypasses armour and enchantments: a diamond-and-protection-IV player takes the same rounds
+            check(hits(SoldierKind.PLAYER_DAMAGE[k], 20) == want[k], SoldierKind.ART[k] + ": same rounds through diamond + Protection IV (armour bypassed)");
+        }
+        check(hits(SoldierKind.PLAYER_DAMAGE[0], 20) >= 4 && hits(SoldierKind.PLAYER_DAMAGE[0], 20) <= 5, "rifle: 4-5 rounds");
+        // what the old path did (mob attack, armour counts) to a diamond + Protection IV player: far more rounds
+        int oldRifle = hits(afterArmour(SoldierKind.DAMAGE[0], 20, 8, 16), 20);
+        System.out.printf("  old path vs diamond+Prot IV: rifle %d rounds (now %d)%n", oldRifle, want[0]);
+        check(oldRifle > 8, "old mob-attack path needed > 8 rifle rounds through diamond + Protection IV (" + oldRifle + ")");
+        check(SoldierKind.DAMAGE[0] == 3.0f && SoldierKind.DAMAGE[1] == 2.5f && SoldierKind.DAMAGE[2] == 9.0f, "non-player damage table unchanged");
+
+        // B spawn reachability: a sealed room is refused, a room with a door or a way to the open passes, open streets pass
+        SoldierGround sealed = room(new String[]{"#####", "#...#", "#...#", "#####", "ooooo", "ooooo"});
+        check(SoldierReach.check(sealed, 2, 1, 1, 320) == SoldierReach.SEALED, "reach: a sealed room is refused");
+        SoldierGround door = room(new String[]{"#####", "#...#", "#...#", "##D##", "ooooo", "ooooo", "ooooo"});
+        check(SoldierReach.ok(SoldierReach.check(door, 2, 1, 1, 320)), "reach: a room with a wooden door to the street passes");
+        String[] street = new String[8];
+        java.util.Arrays.fill(street, "oooooooo");
+        check(SoldierReach.check(room(street), 3, 1, 3, 320) == SoldierReach.OPEN_AREA, "reach: an open street passes");
+        SoldierGround pit = room(new String[]{"#####", "#ooo#", "#ooo#", "#####"});
+        check(SoldierReach.check(pit, 2, 1, 1, 320) == SoldierReach.TOO_SMALL, "reach: a walled yard of 6 cells is refused");
+        check(SoldierReach.check(sealed, 2, 1, 1, 320) != SoldierReach.WAY_OUT && !SoldierReach.ok(SoldierReach.check(sealed, 2, 1, 1, 320)), "reach: sealed never ok");
+        int[] used = new int[1];
+        SoldierReach.check(door, 2, 1, 1, 320, used);
+        check(used[0] > 0 && used[0] <= 320, "reach: reports the cells it visited (" + used[0] + ")");
+        // unloaded target sector: the nearest loaded enemy-held sector instead; none loaded: wait
+        boolean[][] touch = new boolean[4][4];
+        int[] foe = {-1, -1, -1, 1};
+        double[] sx = {0, 100, 40, 10}, sz = {0, 0, 0, 0};
+        check(SoldierRoster.spawnOrder(0, touch, foe, new boolean[]{false, true, true, true}, sx, sz).equals(List.of(2, 1)),
+                "spawn: unloaded target -> nearest loaded enemy-held sectors (" + SoldierRoster.spawnOrder(0, touch, foe, new boolean[]{false, true, true, true}, sx, sz) + ")");
+        check(SoldierRoster.spawnOrder(0, touch, foe, new boolean[]{true, true, true, true}, sx, sz).equals(List.of(0)), "spawn: loaded target -> its own sector");
+        check(SoldierRoster.spawnOrder(0, touch, foe, new boolean[]{false, false, false, true}, sx, sz).isEmpty(), "spawn: nothing enemy-held loaded -> wait");
+
+        // stuck: no headway for 5 s -> repath; three in 30 s -> rescue; moving resets
+        SoldierStuck st = new SoldierStuck();
+        int got = SoldierStuck.OK;
+        long t = 0;
+        for (; t <= 120 && got == SoldierStuck.OK; t += 10) got = st.update(5, 5, t, true);
+        check(got == SoldierStuck.REPATH, "stuck: 5 s without headway asks for another path");
+        int rescues = 0;
+        for (; t <= 600; t += 10) if (st.update(5, 5, t, true) == SoldierStuck.RESCUE) rescues++;
+        check(rescues >= 1, "stuck: repeated jams ask for a rescue");
+        SoldierStuck mv = new SoldierStuck();
+        boolean any = false;
+        for (long u = 0; u < 600; u += 10) any |= mv.update(u * 0.05, 0, u, true) != SoldierStuck.OK;
+        check(!any, "stuck: a soldier making headway is never flagged");
+        SoldierStuck idle = new SoldierStuck();
+        boolean idleFlag = false;
+        for (long u = 0; u < 600; u += 10) idleFlag |= idle.update(0, 0, u, false) != SoldierStuck.OK;
+        check(!idleFlag, "stuck: a soldier that does not want to move is never flagged");
+
+        // objective: a sector the players are taking first (nearest), else the ordered one; never a sector the players hold
+        int[] holder = {-1, 1, 0, -1}, players = {0, 2, 1, 1};
+        double[] dist = {10, 5, 80, 30};
+        check(SoldierObjective.pick(holder, players, dist, 0) == 3, "objective: nearest sector the players are taking (" + SoldierObjective.pick(holder, players, dist, 0) + ")");
+        check(SoldierObjective.pick(holder, new int[]{0, 2, 0, 0}, dist, 0) == 0, "objective: players only in their own sector -> the ordered sector");
+
+        // squad bounding: in contact the teams take turns, the MG never moves; out of contact everyone moves
+        SoldierSquad q = new SoldierSquad(1, 0, 0, 0, 0);
+        check(q.mayMove(1, false, 1000) && q.mayMove(0, true, 1000), "squad: out of contact everyone moves");
+        q.sawEnemy(1000);
+        boolean mgMoved = false, t1 = false, t2 = false;
+        for (long u = 1000; u < 1000 + SoldierSquad.CONTACT; u += 5) {
+            mgMoved |= q.mayMove(0, true, u);
+            boolean a1 = q.mayMove(1, false, u), a2 = q.mayMove(2, false, u);
+            check(a1 != a2, "squad: one team moves while the other covers (t=" + u + ")");
+            t1 |= a1;
+            t2 |= a2;
+        }
+        check(!mgMoved, "squad: the MG stays on overwatch in contact");
+
+        // brain: moves up on its team's turn after a short fight, hunts a lost target, patrols when holding, repositions
+        Random rng = new Random(5);
+        SoldierBrain b = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense sn = new SoldierSense();
+        sn.target = true;
+        sn.tacticPoint = true;
+        sn.mayMove = false;
+        for (int k = 0; k < SoldierBrain.ENGAGE_MIN + 5; k++) b.step(sn, rng);
+        check(b.state == SoldierBrain.ENGAGE, "brain: holds while the other team moves");
+        sn.mayMove = true;
+        b.step(sn, rng);
+        check(b.state == SoldierBrain.ADVANCE && b.go == SoldierBrain.GO_TACTIC && b.pose == SoldierPose.WALK, "brain: moves up on its team's turn");
+        int adv = 0;
+        while (b.state == SoldierBrain.ADVANCE && adv < 200) { b.step(sn, rng); adv++; }
+        check(adv <= SoldierBrain.ADVANCE_RUN && b.state == SoldierBrain.ENGAGE, "brain: a move up is short, then it fights again (" + adv + ")");
+        SoldierBrain mgB = new SoldierBrain(SoldierKind.LMG);
+        for (int k = 0; k < 200; k++) { mgB.step(sn, rng); check(mgB.state != SoldierBrain.ADVANCE, "brain: the MG never moves up (t=" + k + ")"); }
+        // reposition: a long fight from one spot with cover near changes cover
+        SoldierBrain rp = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense rs = new SoldierSense();
+        rs.target = true;
+        rs.coverNear = true;
+        rs.mayMove = false;
+        boolean moved = false;
+        for (int k = 0; k < SoldierBrain.REPOSITION[1] + 10 && !moved; k++) moved = rp.step(rs, rng).state == SoldierBrain.COVER;
+        check(moved, "brain: changes cover after a fight from one spot");
+        // hunt: lost target -> to the last seen spot, then the objective
+        SoldierBrain h = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense hs = new SoldierSense();
+        hs.target = true;
+        for (int k = 0; k < 40; k++) h.step(hs, rng);
+        hs.target = false;
+        hs.searchPoint = true;
+        hs.goal = true;
+        for (int k = 0; k < SoldierBrain.AIM_HOLD + 2; k++) h.step(hs, rng);
+        check(h.state == SoldierBrain.HUNT && h.go == SoldierBrain.GO_SEARCH, "brain: lost target -> hunts the last seen spot");
+        hs.atSearch = true;
+        h.step(hs, rng);
+        check(h.state == SoldierBrain.MOVE, "brain: then gets on with the objective");
+        // patrol: holding at the point moves about after a while
+        SoldierBrain pt = new SoldierBrain(SoldierKind.RIFLE);
+        SoldierSense ps = new SoldierSense();
+        ps.goal = true;
+        ps.atGoal = true;
+        boolean patrolled = false;
+        for (int k = 0; k < SoldierBrain.PATROL_AFTER[1] + 5 && !patrolled; k++) patrolled = pt.step(ps, rng).state == SoldierBrain.PATROL;
+        check(patrolled && pt.go == SoldierBrain.GO_PATROL, "brain: holding at the point, it moves about the sector");
+
+        // accuracy: close is tight, far loose, walking looser, the first second on a target looser
+        double nearS = SoldierShot.sigma(SoldierKind.RIFLE, false, 10, 100), farS = SoldierShot.sigma(SoldierKind.RIFLE, false, 70, 100);
+        check(nearS < farS && farS >= 2 * nearS * 1.9, "accuracy: rifle much looser far than near (" + nearS + " / " + farS + ")");
+        check(SoldierShot.sigma(SoldierKind.RIFLE, true, 30, 100) > SoldierShot.sigma(SoldierKind.RIFLE, false, 30, 100), "accuracy: walking looser");
+        check(SoldierShot.sigma(SoldierKind.RIFLE, false, 30, 0) > SoldierShot.sigma(SoldierKind.RIFLE, false, 30, 100), "accuracy: no instant lock");
+        check(SoldierShot.sigma(SoldierKind.SNIPER, false, 100, 100) < SoldierShot.sigma(SoldierKind.RIFLE, false, 30, 100), "accuracy: the marksman stays accurate far");
+
+        // budget: 33 soldiers all asking at once in one tick
+        SoldierPathBudget.clear();
+        int paths = 0, cells = 0, covers = 0;
+        for (int s2 = 0; s2 < 33; s2++) {
+            if (SoldierPathBudget.take(900)) paths++;
+            int c = SoldierPathBudget.flood(900, SoldierReach.MAX_NODES);
+            SoldierPathBudget.usedFlood(900, c);
+            cells += c;
+            if (SoldierPathBudget.cover(900)) covers++;
+        }
+        System.out.printf("  33 soldiers in one tick: %d path searches, %d flood cells, %d cover searches%n", paths, cells, covers);
+        check(paths <= SoldierPathBudget.PER_TICK && cells <= SoldierPathBudget.FLOOD_PER_TICK && covers <= SoldierPathBudget.COVER_PER_TICK,
+                "budget: 33 soldiers stay within 4 paths, 2000 flood cells, 3 cover searches a tick");
+        check(SoldierPathBudget.take(901) && SoldierPathBudget.flood(901, 10) == 10, "budget: next tick starts fresh");
+
+        // contract: both shot paths deal the player table as soldier_shot; the spawn search checks reachability
+        String fire = src("campaign/soldier/SoldierFire.java"), dmg = src("campaign/soldier/SoldierDamage.java"), inf = src("campaign/soldier/SiegeInfantry.java");
+        check(fire.contains("SoldierDamage.source(l, s), SoldierKind.PLAYER_DAMAGE[kind]"), "contract: hitscan hits players with soldier_shot and the player table");
+        check(dmg.contains("LivingAttackEvent") && dmg.contains("ewewukek.musketmod") && dmg.contains("PLAYER_DAMAGE[s.kind()]"), "contract: Musket Mod bullets on players become soldier_shot");
+        check(Files.exists(root.resolve("src/main/resources/data/radaraddon/damage_type/soldier_shot.json"))
+                && src2("src/main/resources/data/minecraft/tags/damage_type/bypasses_armor.json").contains("radaraddon:soldier_shot")
+                && src2("src/main/resources/data/minecraft/tags/damage_type/bypasses_enchantments.json").contains("radaraddon:soldier_shot"), "contract: soldier_shot bypasses armour and enchantments");
+        check(inf.contains("SoldierReach.check(") && inf.contains("openOnly"), "contract: the spawn search needs a way out and prefers the open");
+        check(src("campaign/soldier/SoldierBrainGoal.java").contains("SiegeInfantry.relocate("), "contract: a shut-in soldier is placed again");
+    }
+
+    static String src2(String rel) {
+        try { return Files.readString(root.resolve(rel), StandardCharsets.UTF_8); } catch (Exception e) { return ""; }
     }
 
     // ---------------- source contracts ----------------

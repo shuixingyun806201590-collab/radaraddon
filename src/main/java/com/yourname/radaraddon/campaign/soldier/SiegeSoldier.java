@@ -32,6 +32,8 @@ public final class SiegeSoldier extends PathfinderMob {
 
     /** Server: the town slot (CampaignCitySiege slot; zone = slot % 4), squad and the squad member's point (target sector's seed, spread). */
     int town = -1, squad;
+    /** SOLDIER-2: index in the squad (fireteam = member % 2; 0 is the MG). Server only, not saved. */
+    int member;
     double goalX, goalZ;
     boolean hasGoal;
     int lastHurt = -1000;
