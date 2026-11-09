@@ -27,10 +27,13 @@ public final class RoadCenterline {
         // sample the spline
         List<double[]> pts = new ArrayList<>(); // x, z, y, origIndex
         int m = idx.size();
+        double[] arc = new double[n];
+        for (int i = 1; i < n; i++) arc[i] = arc[i - 1] + Math.hypot(e.px[i] - e.px[i - 1], e.pz[i] - e.pz[i - 1]);
         for (int s = 0; s < m - 1; s++) {
             int i0 = idx.get(Math.max(0, s - 1)), i1 = idx.get(s), i2 = idx.get(s + 1), i3 = idx.get(Math.min(m - 1, s + 2));
             double chord = Math.hypot(e.px[i2] - e.px[i1], e.pz[i2] - e.pz[i1]);
             int samples = Math.max(1, (int) Math.ceil(chord));
+            double lastFi = i1;
             for (int k = 0; k < samples; k++) {
                 double t = k / (double) samples;
                 double x, z;
@@ -41,7 +44,12 @@ public final class RoadCenterline {
                 }
                 // RD-3: y follows the designed profile at the original waypoint this sample stands for, not a straight line between
                 // the kept (simplified) points: a straight 400-block crossing kept only its ends and the deck sagged from 123 to 89
-                double fi = i1 + (i2 - i1) * t;
+                // RD-13: the waypoint a sample stands for is found by where it lies along the chord, not by the spline parameter:
+                // with neighbours at very different distances (4 blocks before a 560-block straight bridge, 21 after) the
+                // spline runs slow at one end and fast at the other, and the ramp's profile came 46 blocks early. Only on edges planned
+                // so (arcProfile): on the others it moves 1-2 blocks of profile on a tenth of the samples, a seam in a road begun before
+                double fi = !e.arcProfile || p.mut(RoadParams.MUT_SPLINE_PROFILE) ? i1 + (i2 - i1) * t : Math.max(lastFi, along(e, arc, i1, i2, x, z, chord));
+                lastFi = fi;
                 int f0 = (int) Math.floor(fi), f1 = Math.min(n - 1, f0 + 1);
                 double yv = p.mut(RoadParams.MUT_NO_SMOOTH) ? e.py[i1] + (e.py[i2] - e.py[i1]) * t : e.py[f0] + (e.py[f1] - e.py[f0]) * (fi - f0);
                 pts.add(new double[]{x, z, yv, fi});
@@ -99,6 +107,17 @@ public final class RoadCenterline {
         line.steps = steps;
         for (int i = 0; i < line.n; i++) if (RoadKind.built(line.kind[i])) { if (line.first < 0) line.first = i; line.last = i; }
         return line;
+    }
+
+    /** RD-13: the (fractional) waypoint index of the point a fraction of the way along the chord i1..i2, by arc length. */
+    static double along(RoadEdge e, double[] arc, int i1, int i2, double x, double z, double chord) {
+        if (i2 <= i1 + 1 || chord < 1e-9) return i1 + (i2 - i1) * Math.max(0, Math.min(1, ((x - e.px[i1]) * (e.px[i2] - e.px[i1]) + (z - e.pz[i1]) * (e.pz[i2] - e.pz[i1])) / Math.max(1e-9, chord * chord)));
+        double f = Math.max(0, Math.min(1, ((x - e.px[i1]) * (e.px[i2] - e.px[i1]) + (z - e.pz[i1]) * (e.pz[i2] - e.pz[i1])) / (chord * chord)));
+        double target = arc[i1] + (arc[i2] - arc[i1]) * f;
+        int lo = i1, hi = i2;
+        while (hi - lo > 1) { int mid = (lo + hi) >>> 1; if (arc[mid] <= target) lo = mid; else hi = mid; }
+        double seg = arc[lo + 1] - arc[lo];
+        return seg < 1e-9 ? lo : lo + Math.min(1, (target - arc[lo]) / seg);
     }
 
     /** Transitions that must stay where they were planned: bridge/viaduct ends, ferry gaps, aprons. Cut/fill boundaries are free. */

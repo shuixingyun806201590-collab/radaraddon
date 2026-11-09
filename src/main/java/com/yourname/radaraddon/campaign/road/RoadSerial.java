@@ -24,6 +24,21 @@ public final class RoadSerial {
         }
     }
 
+    /**
+     * RD-13: ids of the edges whose centerline takes its profile by arc length ({@link RoadEdge#arcProfile}), saved beside the graph
+     * under a key of its own: the graph's bytes stay as they were, so an older jar still reads them (and lays those edges as before).
+     */
+    public static int[] arcEdges(RoadGraph g) {
+        return g.edges.stream().filter(e -> e.arcProfile).mapToInt(e -> e.id).toArray();
+    }
+
+    /** RD-13: marks the edges {@link #arcEdges(RoadGraph)} saved; ids not in the graph are ignored. */
+    public static void arcEdges(RoadGraph g, int[] ids) {
+        java.util.Set<Integer> set = new java.util.HashSet<>();
+        for (int id : ids) set.add(id);
+        for (RoadEdge e : g.edges) e.arcProfile = set.contains(e.id);
+    }
+
     public static RoadGraph fromBytes(byte[] b) throws IOException {
         return read(new DataInputStream(new ByteArrayInputStream(b)));
     }

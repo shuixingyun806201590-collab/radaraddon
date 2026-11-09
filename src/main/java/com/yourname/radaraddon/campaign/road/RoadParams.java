@@ -21,13 +21,15 @@ public final class RoadParams {
      * RD-3 (user 10-30 "跨海大桥"): a crossing longer than bridgeMaxSpan that no detour avoids is still bridged up to this length
      * (piers to the sea floor); only longer water stays a ferry gap. 0 = RD-2 behaviour (every crossing over bridgeMaxSpan is a gap).
      */
-    public int seaBridgeMaxSpan = 800;
+    public int seaBridgeMaxSpan = OPEN;
+    /** RD-13 (user 11-09 "彻底开放跨海桥"): no limit - any crossing no detour avoids is bridged, however long (was 800). */
+    public static final int OPEN = 1_000_000;
     /**
      * RD-3 (user 10-30 reference: railway truss bridge): an elevated run at least trussMin long is a steel truss bridge (trussSpan
      * between 3-thick piers, truss panels on both sides, cross beams overhead); at most trussPerZone crossings longer than trussMin
      * per zone ("不能生成太多"), any more stay ferries.
      */
-    public int trussMin = 300, trussSpan = 48, trussPerZone = 2;
+    public int trussMin = 300, trussSpan = 48, trussPerZone = OPEN;   // RD-13 (user 11-09 "彻底开放跨海桥"): as many as there are crossings (was 2)
     /** Half the paved width, in blocks (pavement = 2*halfWidth+1; shoulders add one each side). 2 → 5 paved + 2 shoulders = 7. */
     public int halfWidth = 2;
     /**
@@ -250,7 +252,13 @@ public final class RoadParams {
             /** RD-12 (user 11-09 "少部分桥没能生成"): on a ferry edge every wide water span is left a gap, as before, not only the crossing too long to build. */
             MUT_FERRY_GAPS_ALL = 48,
             /** RD-12 (user 11-09 "和城市衔接的路会上下断开"): a road reaching a town's own way in is not held to the level its main street begins at. */
-            MUT_NO_GATE_PIN = 49;
+            MUT_NO_GATE_PIN = 49,
+            /** RD-13 (user 11-09 "跨海桥是直线和斜线 不要弯弯扭扭的"): a bridge follows the route's cells over the water as before (no straight stretches). */
+            MUT_WINDING_BRIDGES = 50,
+            /** RD-13 (user 11-09 "彻底开放跨海桥"): sea bridges limited again (800 blocks at most, 2 truss crossings a zone; longer water a ferry). */
+            MUT_SEA_LIMITS = 51,
+            /** RD-13: the centerline takes a sample's profile from the spline parameter, as before (a long straight bridge's ramps came early). */
+            MUT_SPLINE_PROFILE = 52;
 
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */
@@ -265,6 +273,7 @@ public final class RoadParams {
 
     /** Longest water crossing that is built as a bridge (sea bridge when beyond bridgeMaxSpan). */
     public int builtSpan() {
+        if (mut(MUT_SEA_LIMITS)) return Math.max(bridgeMaxSpan, Math.min(seaBridgeMaxSpan, 800));
         return mut(MUT_NO_SEA_BRIDGE) ? bridgeMaxSpan : Math.max(bridgeMaxSpan, seaBridgeMaxSpan);
     }
 

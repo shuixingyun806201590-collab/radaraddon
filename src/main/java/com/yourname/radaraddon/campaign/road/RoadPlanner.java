@@ -295,7 +295,7 @@ public final class RoadPlanner {
                     log.append("reroute ").append(a).append('-').append(b).append(" span ").append(span[0]).append('\n');
                     continue;
                 }
-                boolean overLimit = span[0] > p.trussMin && !p.mut(RoadParams.MUT_NO_TRUSS) && trussBridges >= p.trussPerZone;
+                boolean overLimit = span[0] > p.trussMin && !p.mut(RoadParams.MUT_NO_TRUSS) && trussBridges >= (p.mut(RoadParams.MUT_SEA_LIMITS) ? Math.min(2, p.trussPerZone) : p.trussPerZone);
                 if (span[0] <= p.builtSpan() && !overLimit) { // RD-3: no detour avoids it, but it is short enough for a sea bridge (piers to the floor)
                     if (span[0] > p.trussMin) trussBridges++;
                     e.state = RoadEdge.PLANNED;
@@ -331,6 +331,8 @@ public final class RoadPlanner {
                 }
             } else e.state = RoadEdge.PLANNED;
             RoadProfile.design(e, heights, p, reuseY);
+            // RD-13 (user 11-09 "跨海桥是直线和斜线 不要弯弯扭扭的"): its bridges over water in straight stretches, then the profile again
+            if (e.state == RoadEdge.PLANNED && straighten(e, avoid(a, b))) { RoadProfile.design(e, heights, p, reuseY); cells = cellsOf(e); }
             result.edges.add(e);
             noteHeights(e);
             if (e.state == RoadEdge.FERRY) { // the water gap is not road: a later route must not ride it as one
@@ -411,6 +413,125 @@ public final class RoadPlanner {
             if (Math.hypot(root[0] - a.x, root[1] - a.z) > 96 && Math.hypot(root[0] - b.x, root[1] - b.z) > 96)
                 out.add(root);
         return out.toArray(new double[0][]);
+    }
+
+    /**
+     * RD-13 (user 11-09 "跨海桥是直线和斜线 不要弯弯扭扭的"): a bridge over water - an elevated run with water under it, its ramps
+     * included, and the waypoint of ground at each end - is laid in straight stretches instead of the route's cells: its two ends
+     * joined along the compass or the diagonals ({@link #piece}) where that is clear, else split at the waypoint farthest from the
+     * line and each half tried so, down to stretches of a few waypoints. Clear: nothing blocked across the road's width, no node's or town's disc, no other road's cell
+     * (a bridge riding one keeps its course), no ground higher than the stretch's ends by more than 4 (a straight line over an island's
+     * hill). Returns whether the waypoints changed. An edge with such a crossing has its centerline's profile taken by arc length
+     * ({@link RoadEdge#arcProfile}).
+     */
+    private boolean straighten(RoadEdge e, double[][] discs) {
+        if (p.mut(RoadParams.MUT_WINDING_BRIDGES) || e.kind == null || e.kind.length != e.px.length) return false;
+        int n = e.px.length;
+        List<int[]> pts = new ArrayList<>();
+        boolean changed = false;
+        int last = 0;
+        for (int i = 0; i < n; ) {
+            if (!RoadKind.elevated(e.kind[i])) { i++; continue; }
+            int j = i;
+            while (j + 1 < n && RoadKind.elevated(e.kind[j + 1])) j++;
+            boolean wet = false;
+            for (int k = i; k <= j && !wet; k++) { int[] h = heights.fine(e.px[k], e.pz[k]); wet = h[1] - h[0] > p.shallowFill; }
+            int s0 = Math.max(0, i - 1), t0 = Math.min(n - 1, j + 1);
+            if (wet && t0 - s0 >= 6 && s0 >= last) {
+                for (int k = last; k < s0; k++) pts.add(new int[]{e.px[k], e.pz[k]});
+                pts.add(new int[]{e.px[s0], e.pz[s0]});
+                int before = pts.size();
+                piece(e, s0, t0, discs, pts, 0);
+                e.arcProfile = true;                         // its long straight stretches take their profile by arc length
+                if (pts.size() - before != t0 - s0) changed = true;
+                else for (int k = 0; k < t0 - s0 && !changed; k++) { int[] q = pts.get(before + k); if (q[0] != e.px[s0 + 1 + k] || q[1] != e.pz[s0 + 1 + k]) changed = true; }
+                last = t0 + 1;
+            }
+            i = j + 1;
+        }
+        if (!changed) return false;
+        for (int k = last; k < n; k++) pts.add(new int[]{e.px[k], e.pz[k]});
+        e.px = new int[pts.size()]; e.pz = new int[pts.size()];
+        for (int k = 0; k < pts.size(); k++) { e.px[k] = pts.get(k)[0]; e.pz[k] = pts.get(k)[1]; }
+        e.kind = new byte[0];                                // designed again from the new waypoints
+        return true;
+    }
+
+    /**
+     * Waypoints s+1..t in straight stretches along the compass or the diagonals only (user 11-09 "直线和斜线": a line at any other angle
+     * is a staircase of blocks): from s to t straight where that is one of the eight directions, else a straight stretch and a 45°
+     * one - the 45° one at either end, else in the middle - the first that is clear; else the halves at the waypoint farthest from the
+     * straight line, each so; the route's own waypoints where a short one is not clear.
+     */
+    private void piece(RoadEdge e, int s, int t, double[][] discs, List<int[]> out, int depth) {
+        int sx = e.px[s], sz = e.pz[s], tx = e.px[t], tz = e.pz[t];
+        int maxFloor = Math.max(heights.fine(sx, sz)[0], heights.fine(tx, tz)[0]) + 4;
+        for (int[] corners : octilinear(sx, sz, tx, tz)) {
+            boolean ok = true;
+            for (int c = 0; c + 3 < corners.length && ok; c += 2) ok = clearLine(corners[c], corners[c + 1], corners[c + 2], corners[c + 3], discs, maxFloor);
+            if (!ok) continue;
+            for (int c = 0; c + 3 < corners.length; c += 2) {
+                int ax = corners[c], az = corners[c + 1], bx = corners[c + 2], bz = corners[c + 3];
+                int steps = Math.max(1, (int) Math.ceil(Math.hypot(bx - ax, bz - az) / FINE));
+                for (int k = 1; k <= steps; k++) out.add(new int[]{(int) Math.round(ax + (bx - ax) * k / (double) steps), (int) Math.round(az + (bz - az) * k / (double) steps)});
+            }
+            return;
+        }
+        int m = -1;
+        double far = 0, lx = tx - sx, lz = tz - sz, ll = Math.max(1e-9, Math.hypot(lx, lz));
+        for (int k = s + 1; k < t; k++) {
+            double d = Math.abs((e.px[k] - sx) * lz - (e.pz[k] - sz) * lx) / ll;
+            if (d > far) { far = d; m = k; }
+        }
+        if (t - s < 4 || depth > 8 || m < 0 || far < 1) {               // short, or no bend to split at: the route's own waypoints
+            for (int k = s + 1; k <= t; k++) out.add(new int[]{e.px[k], e.pz[k]});
+            return;
+        }
+        piece(e, s, m, discs, out, depth + 1);
+        piece(e, m, t, discs, out, depth + 1);
+    }
+
+    /**
+     * RD-13: ways from (sx, sz) to (tx, tz) in the eight directions, as corner lists {x0, z0, x1, z1, ...}: straight when it already is
+     * one of them, else straight then 45°, 45° then straight, straight - 45° - straight.
+     */
+    static List<int[]> octilinear(int sx, int sz, int tx, int tz) {
+        int dx = tx - sx, dz = tz - sz, ax = Math.abs(dx), az = Math.abs(dz), d = Math.min(ax, az);
+        List<int[]> out = new ArrayList<>();
+        if (ax == 0 || az == 0 || ax == az) { out.add(new int[]{sx, sz, tx, tz}); return out; }
+        int ddx = Integer.signum(dx) * d, ddz = Integer.signum(dz) * d, lx = dx - ddx, lz = dz - ddz;
+        out.add(new int[]{sx, sz, sx + lx, sz + lz, tx, tz});                                   // straight, then 45° at the far end
+        out.add(new int[]{sx, sz, sx + ddx, sz + ddz, tx, tz});                                 // 45° at the near end, then straight
+        out.add(new int[]{sx, sz, sx + lx / 2, sz + lz / 2, sx + lx / 2 + ddx, sz + lz / 2 + ddz, tx, tz});   // the 45° jog in the middle
+        return out;
+    }
+
+    /** A straight stretch from (x0, z0) to (x1, z1) is clear: see {@link #straighten}. */
+    private boolean clearLine(int x0, int z0, int x1, int z1, double[][] discs, int maxFloor) {
+        double len = Math.hypot(x1 - x0, z1 - z0);
+        int steps = Math.max(1, (int) Math.ceil(len / 2));
+        int r = p.halfWidth + 1;
+        for (int k = 0; k <= steps; k++) {
+            double x = x0 + (x1 - x0) * k / (double) steps, z = z0 + (z1 - z0) * k / (double) steps;
+            int ix = (int) Math.round(x), iz = (int) Math.round(z);
+            for (int dx = -r; dx <= r; dx += r) for (int dz = -r; dz <= r; dz += r) if (heights.terrain().blocked(ix + dx, iz + dz)) return false;
+            for (double[] d : discs) if (Math.hypot(d[0] - x, d[1] - z) < d[2]) return false;
+            if (heights.at(heights.cellOf(ix), heights.cellOf(iz))[0] > maxFloor) return false;   // the cell's centre: mostly read by the route already
+            boolean end = Math.hypot(x - x0, z - z0) < 2 * FINE || Math.hypot(x - x1, z - z1) < 2 * FINE;
+            if (!end && !p.mut(RoadParams.MUT_NO_REUSE) && reuse.test(heights.cellOf(ix), heights.cellOf(iz))) return false;
+            if (forbidden.contains(RoadHeights.key(heights.cellOf(ix), heights.cellOf(iz)))) return false;
+        }
+        return true;
+    }
+
+    /** RD-13: the cells an edge's waypoints stand in, in order (for the reuse mask after its bridges were straightened). */
+    private List<int[]> cellsOf(RoadEdge e) {
+        List<int[]> out = new ArrayList<>();
+        for (int k = 0; k < e.px.length; k++) {
+            int cx = heights.cellOf(e.px[k]), cz = heights.cellOf(e.pz[k]);
+            if (out.isEmpty() || out.get(out.size() - 1)[0] != cx || out.get(out.size() - 1)[1] != cz) out.add(new int[]{cx, cz});
+        }
+        return out;
     }
 
     /** Cell path → waypoints at most FINE blocks apart (so the profile sees creeks and ridges narrower than a cell), ends on the vertices. */
