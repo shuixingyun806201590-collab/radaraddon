@@ -34,6 +34,7 @@ public final class CallRadioChecks {
                 new int[]{1000, 940}, new int[]{1000, 960}, new String[]{"广场", "A区"}, new String[]{"", "A"}));
         soloBomb();
         phantomTown();
+        abandonPays();
         taovKindsSolo();
         retired();
         migration();
@@ -155,14 +156,23 @@ public final class CallRadioChecks {
         CompanyOps.complete(bob, cb.id);
         check(ChequeCurrency.LOG.equals(List.of("take Bob 1000")) && ChequeCurrency.BAL.get(alice.getUUID()) == 4500
                 && cb.strike.debt == StrikeConfig.PENALTY_FAIL - 1000 && !cb.claimed, "solo_penalty_from_self_only (" + ChequeCurrency.LOG + ")");
+        // user 11-09 "我身上有钱为什么不能结清": the shipyard balance pays too, and 「放弃」 on a fined contract pays instead of refusing
+        com.yourname.radaraddon.shipyard.PlayerYardProfile acct = com.yourname.radaraddon.shipyard.ShipYardSavedData.get(server).profile(bob.getUUID());
+        acct.pendingBalance = 100;
+        ChequeCurrency.LOG.clear();
+        String ab = CompanyOps.abandon(bob, cb.id);
+        check(!ab.contains("不能放弃") && acct.pendingBalance == 0 && ChequeCurrency.LOG.equals(List.of("balance Bob 100"))
+                && cb.strike.debt == StrikeConfig.PENALTY_FAIL - 1100, "fine_paid_from_shipyard_balance_via_abandon: " + ab + " " + ChequeCurrency.LOG);
         CompanyOps.refreshOffers(bob);
         CompanyOffer any = CompanyOps.snapshot(bob).offers.isEmpty() ? null : CompanyOps.snapshot(bob).offers.get(0);
         String blocked = any == null ? "" : CompanyOps.acceptOffer(bob, any.id);
         check(blocked.contains("你还欠"), "solo_debt_blocks_self: " + blocked);
         check(StrikeRules.acceptCheck(pa.contracts, null) == null, "solo_debt_does_not_block_others");
         ChequeCurrency.BAL.put(bob.getUUID(), 2000);
-        CompanyOps.complete(bob, cb.id);
-        check(cb.claimed && cb.strike.debt == 0 && ChequeCurrency.BAL.get(bob.getUUID()) == 2000 - (StrikeConfig.PENALTY_FAIL - 1000), "solo_debt_paid");
+        acct.pendingBalance = 150;
+        String paid = CompanyOps.complete(bob, cb.id);
+        check(cb.claimed && cb.strike.debt == 0 && acct.pendingBalance == 0
+                && ChequeCurrency.BAL.get(bob.getUUID()) == 2000 - (StrikeConfig.PENALTY_FAIL - 1100 - 150) && paid.contains("已结清"), "solo_debt_paid_balance_then_backpack: " + paid);
         // user 11-09 "不用防刷": Bob takes bombing contract after bombing contract the same day
         CompanyProfile pbb = CompanySavedData.get(server).byPlayer(bob.getUUID());
         boolean allTaken = true;
@@ -195,6 +205,28 @@ public final class CallRadioChecks {
         check(c.claimed && c.failed && !c.strike.settled && c.strike.debt == 0 && pe.tradeRep == rep && ChequeCurrency.LOG.isEmpty()
                 && StrikeRules.acceptCheck(pe.contracts, null) == null, "phantom_town_contract_void_no_fine");
         CampaignStrikeSites.PHANTOM.clear();
+    }
+
+    static void abandonPays() {
+        ServerPlayer fay = new ServerPlayer(server, "Fay");
+        ChequeCurrency.track(fay);
+        CompanyOffer o = offer(CompanyOps.snapshot(fay), CompanyContract.Kind.BOMB);
+        CompanyOps.acceptOffer(fay, o.id);
+        CompanyContract c = contract(fay, CompanyContract.Kind.BOMB);
+        ChequeCurrency.BAL.put(fay.getUUID(), 5000);   // cheques in the backpack
+        ChequeCurrency.LOG.clear();
+        String m = CompanyOps.abandon(fay, c.id);
+        check(c.strike.settled && c.claimed && c.strike.debt == 0 && ChequeCurrency.BAL.get(fay.getUUID()) == 5000 - StrikeConfig.PENALTY_TIMEOUT
+                && ChequeCurrency.LOG.equals(List.of("take Fay " + StrikeConfig.PENALTY_TIMEOUT)) && m.contains("已结清"), "abandon_settles_and_pays_in_one_click: " + m);
+        ServerPlayer gus = new ServerPlayer(server, "Gus");
+        ChequeCurrency.track(gus);
+        CompanyOffer o2 = offer(CompanyOps.snapshot(gus), CompanyContract.Kind.BOMB);
+        CompanyOps.acceptOffer(gus, o2.id);
+        CompanyContract c2 = contract(gus, CompanyContract.Kind.BOMB);
+        ChequeCurrency.BAL.put(gus.getUUID(), 300);
+        String m2 = CompanyOps.abandon(gus, c2.id);
+        check(!c2.claimed && c2.strike.debt == StrikeConfig.PENALTY_TIMEOUT - 300 && ChequeCurrency.BAL.get(gus.getUUID()) == 0 && m2.contains("仍欠"),
+                "abandon_short_of_money_takes_what_there_is: " + m2);
     }
 
     static void taovKindsSolo() {
