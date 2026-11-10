@@ -35,7 +35,7 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
  * {@code sprocket}（主动轮，车尾格 / 单独一格，含扳手偏移）；TR-3 扭杆 {@code road_arm / road_tbar}（拖曳臂 + 端头）、
  * {@code idler_arm / idler_tbar}（诱导轮曲柄）、{@code idler_boom}（诱导轮内侧撑臂），臂转到指向轮心并沿臂拉伸；TR-6 F 平衡肘：成组的两格
  * 不画扭杆臂，组内车头格画 {@code bogie_bracket}（支架）/ {@code bogie_arm_f}、{@code bogie_arm_r}（两臂，转到各自轮心并拉伸）/
- * {@code bogie_spring}（弹簧，随两臂张开伸缩），姿态 {@link TrackPose#bogie}；
+ * {@code bogie_spring}（弹簧，随两臂张开伸缩），姿态 {@link TrackPose#bogie}；VV-1 谢尔曼 VVSS 方块换成 {@code vv_*}（{@link TrackPose#vvss}）；
  * ③ 整圈履带：只有排尾格画，按各格当前减震与两端端轮偏移求 {@link TrackLoop} 环带，把唯一的 {@code link} 骨骼沿环带
  * 重复画 N 次（{@link #renderRecursively}），每块用它所在那一格的光照。其他格把 {@code link} 藏起来。
  * 模型按右侧履带做（外侧 +X）；左侧绕 Y 转 180°（{@link #getFacing}）。骨骼名见 {@code art/track/README.md}。
@@ -95,8 +95,11 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		boolean bogieLead = mate != null && mate.rowIndex() > be.rowIndex();
 		// TU-1 A 平衡肘按本格减震（p.roadPosY 已减了下移；整组下移在 TrackBones）
 		double uF = p.roadDrop == 0.0 ? p.roadPosY : p.roadPosY + p.roadDrop;
-		double[] bg = bogieLead ? TrackPose.bogie(be.kind(), uF, TrackPose.lift(be.kind(), mate.renderCompression(partialTick),
-				mate.renderHydro(partialTick)), be.renderHydro(partialTick), mate.renderHydro(partialTick), be.rightSide()) : null;
+		// VV-1 谢尔曼 VVSS：同一组换成大支架 + 竖弹簧（TrackPose.vvss）
+		boolean vv = vvss(s);
+		double uR = bogieLead ? TrackPose.lift(be.kind(), mate.renderCompression(partialTick), mate.renderHydro(partialTick)) : 0.0;
+		double[] bg = !bogieLead ? null : vv ? TrackPose.vvss(be.kind(), uF, uR, be.renderHydro(partialTick), mate.renderHydro(partialTick), be.rightSide())
+				: TrackPose.bogie(be.kind(), uF, uR, be.renderHydro(partialTick), mate.renderHydro(partialTick), be.rightSide());
 		// TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗。TR-5 打坏的负重轮搭在下段履带上（排尾格算的高）；TR-6 H 端轮掉了只剩断轴。
 		// M1 所有骨骼（含这些覆盖，臂对准画出来的轮轴）由纯 Java 的 TrackBones 算，这里逐个照搬（骨骼是同一模型共用的，每格都重设）
 		boolean roadDead = !(be.roadHp() > 0), endDead = p.type != TrackPose.MID && !(be.endHp() > 0);
@@ -105,7 +108,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		// IL-1 重型交错负重轮履带（方块决定，种类仍是重型）：虎王式两排错开的双片轮，轮位按整排排（ilSlot）
 		boolean il = interleave(s);
 		TrackBones b = TrackBones.of(be.kind(), p, be.rightSide(), mate != null, bg, roadDead, be.lostRestPx(), endDead, be.endGone(),
-				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null, christie(s));
+				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null, christie(s), vv);
 		for (int i = 0; i < TrackBones.NAMES.length; i++) apply(model, b, i);
 		stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];
 		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, partialTick, packedLight) : 0);
@@ -425,6 +428,10 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	}
 
 	/** CH-1 本格是克里斯蒂悬挂履带（画大胶胎负重轮）。 */
+	private static boolean vvss(BlockState s) {
+		return s.getBlock() instanceof TrackBlock t && t.vvss();
+	}
+
 	private static boolean christie(BlockState s) {
 		return s.getBlock() instanceof TrackBlock t && t.christie();
 	}

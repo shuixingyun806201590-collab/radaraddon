@@ -437,6 +437,7 @@ def resources(G):
         # TR-3 加扭杆摆臂 / 端头（负重轮 road_arm / road_tbar，诱导轮 idler_arm / idler_tbar / 内侧撑臂 idler_boom）
         check(used == {"road", "idler", "sprocket", "link", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom",
                        "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "road_strut", "idler_strut", "bogie_strut"} | set(G.IL_BONES) | set(G.CH_BONES)
+                       | set(G.VV_BONES) | set(G.VV_ROAD_BONES)
               and used <= names, f"{name}: 渲染器用到的骨骼 {sorted(used)} 都在 geo 里")
         check(f'"geo/{name}.geo.json"' in geo_model, f"{name}: TrackGeoModel 引用这份 geo")
         cb = G.CH_BLOCKS[kind]
@@ -446,6 +447,20 @@ def resources(G):
               and len(ch_item["elements"]) > 0 and all(f"block.radaraddon.{cb}" in lg and "radaraddon.track.bogie.christie" in lg for lg in ch_langs)
               and f'"{cb}"' in (SRC / "RadarAddonMod.java").read_text(encoding="utf-8"),
               f"{cb}: CH-1 新方块注册 / 方块状态 / 物品模型 / 掉落 / 语言齐全")
+        if kind == G.VV_KIND:
+            # VV-1 谢尔曼 VVSS 重型履带：新方块注册 / 掉落 / 语言；不画安装板（所有方块状态 → 空方块模型）；物品图标画一整组 VVSS
+            vb = G.VV_BLOCK
+            item = json.loads((RES / f"assets/radaraddon/models/item/{vb}.json").read_text(encoding="utf-8"))
+            bm = json.loads((RES / f"assets/radaraddon/models/block/{vb}.json").read_text(encoding="utf-8"))
+            vbs = json.loads((RES / f"assets/radaraddon/blockstates/{vb}.json").read_text(encoding="utf-8"))["variants"]
+            langs = [json.loads((RES / f"assets/radaraddon/lang/{lg}.json").read_text(encoding="utf-8")) for lg in ("zh_cn", "en_us")]
+            mod = (SRC / "RadarAddonMod.java").read_text(encoding="utf-8")
+            check(len(vbs) == 64 and all(v["model"] == f"radaraddon:block/{vb}" for v in vbs.values()) and bm["elements"] == []
+                  and (RES / f"data/radaraddon/loot_tables/blocks/{vb}.json").is_file() and len(item["elements"]) > 0
+                  and all(f"block.radaraddon.{vb}" in lg and "radaraddon.track.bogie.vvss" in lg and "radaraddon.track.skirt_vvss" in lg for lg in langs)
+                  and f'"{vb}"' in mod and "TrackStyle.VVSS" in mod and f'"{vb}".equals(id.getPath())' in
+                  (SRC / "mixin/cbc/MixinPartialBlockDamageManager.java").read_text(encoding="utf-8"),
+                  f"{vb}: VV-1 新方块注册 / 方块状态（空模型，不画安装板）/ 物品模型 / 掉落 / 语言 / CBC 不打坏完好履带齐全")
         if kind == G.IL_KIND:
             # IL-1 重型交错负重轮履带：新方块的方块状态 / 物品模型 / 掉落 / 语言都在，物品图标画交错轮（没有原来那组双负重轮）
             ilb = G.IL_BLOCK
@@ -617,10 +632,12 @@ public class TrackBonesCheck {
       double comp = Double.parseDouble(f[1]), hydro = Double.parseDouble(f[8]), bc = Double.parseDouble(f[10]), bh = Double.parseDouble(f[11]);
       TrackPose p = TrackPose.of(k, comp, 0.37, right, front, back, Integer.parseInt(f[5]), Integer.parseInt(f[6]), skirt, hydro);
       // 同 TrackRenderer.preRender：组内车头格的平衡肘按后一格自己的画面减震 / 液气
-      double[] bg = Double.isNaN(bc) ? null : TrackPose.bogie(k, p.roadPosY, TrackPose.lift(k, bc, bh), hydro, bh, right);
+      boolean vv = f[22].equals("1");
+      double[] bg = Double.isNaN(bc) ? null : vv ? TrackPose.vvss(k, p.roadPosY, TrackPose.lift(k, bc, bh), hydro, bh, right)
+          : TrackPose.bogie(k, p.roadPosY, TrackPose.lift(k, bc, bh), hydro, bh, right);
       TrackBones b = TrackBones.of(k, p, right, paired, bg, f[12].equals("1"), Double.parseDouble(f[13]), f[14].equals("1"), f[15].equals("1"), Double.NaN,
           f[16].equals("1"), new double[]{Double.parseDouble(f[17]), Double.parseDouble(f[18]), Double.parseDouble(f[19]), Double.parseDouble(f[20])},
-          f[21].equals("1"));
+          f[21].equals("1"), vv);
       StringBuilder sb = new StringBuilder("B " + b.stub);
       for (int i = 0; i < TrackBones.NAMES.length; i++)
         sb.append(" ").append(b.posY[i]).append(" ").append(b.posZ[i]).append(" ").append(b.rotX[i]).append(" ").append(b.hidden[i] ? 0 : 1)
@@ -656,6 +673,8 @@ def bones_checks(AC, jdk):
     cells += [(G.IL_KIND, c) for c in AC.il_cases()]
     # CH-1 克里斯蒂悬挂履带：大胶胎负重轮照搬负重轮姿态（只核对逐值一致）
     cells += [(kind, c) for kind in G.KINDS for c in AC.ch_cases(kind)]
+    # VV-1 谢尔曼 VVSS：辐条轮照搬负重轮姿态（VVSS 组本身在 mount_cases 里，臂接点一起查）
+    cells += [(G.VV_KIND, c) for c in AC.vv_cases()]
     b01 = lambda v: "1" if v else "0"
     lines = []
     for kind, c in cells:
@@ -664,7 +683,7 @@ def bones_checks(AC, jdk):
         lines.append(f"{G.KINDS[kind]['id']} {c['comp']!r} {b01(c['right'])} {b01(c['front'])} {b01(c['back'])} {c['off'][0]} {c['off'][1]} "
                      f"{b01(c['skirt'])} {c['hydro']!r} {b01(c['paired'])} {bc!r} {bh!r} {b01(c['road_dead'])} {rest!r} {b01(c['end_dead'])} "
                      f"{b01(c['end_gone'])} {b01(c.get('interleave'))} {c['il_slot'][0]!r} {c['il_slot'][1]!r} "
-                     f"{1.0 if c['il_slot'][2] else 0.0} {1.0 if c['il_slot'][3] else 0.0} {b01(c.get('christie'))}".replace("nan", "NaN"))
+                     f"{1.0 if c['il_slot'][2] else 0.0} {1.0 if c['il_slot'][3] else 0.0} {b01(c.get('christie'))} {b01(c.get('vvss'))}".replace("nan", "NaN"))
     src = [WHEEL / f"{n}.java" for n in PURE + ["TrackBones"]]
     with tempfile.TemporaryDirectory(prefix="radar-track-bones-") as folder:
         h = Path(folder) / "TrackBonesCheck.java"
@@ -807,11 +826,12 @@ def js_bogie(G):
            ";\nconst C = DATA.consts;\n" + js + "\nconst cases = " + json.dumps(cases) +
            ";\nconst mates = []; for (let n = 1; n <= 9; n++) for (let i = 0; i < n; i++) mates.push(bogieMate(i, n));"
            "\nconst comps = " + json.dumps(comps) + ";"
-           "\nconsole.log(JSON.stringify([cases.map(c => bogiePose(c[0], c[1], c[2], c[3])), mates, comps.map(c => susp(c[0], c[1]))]));\n")
+           "\nconsole.log(JSON.stringify([cases.map(c => bogiePose(c[0], c[1], c[2], c[3])), mates, comps.map(c => susp(c[0], c[1])),"
+           " cases.map(c => vvssPose(c[0], c[1], c[2], c[3]))]));\n")
     with tempfile.TemporaryDirectory(prefix="radar-track-js-bogie-") as folder:
         f = Path(folder) / "b.js"
         f.write_text(src, encoding="utf-8")
-        res, mates, susps = json.loads(subprocess.run([node, str(f)], capture_output=True, text=True, check=True).stdout)
+        res, mates, susps, vvs = json.loads(subprocess.run([node, str(f)], capture_output=True, text=True, check=True).stdout)
     worst = 0.0
     for (kind, uf, ur, r), jp in zip(cases, res):
         p = G.bogie_pose(kind, uf, ur, 0.0, 0.0, r)
@@ -819,6 +839,11 @@ def js_bogie(G):
             worst = max(worst, max(abs(x - y) for x, y in zip(jp[b], v) if not isinstance(y, bool)))
     want = [G.bogie_mate(i, n) for n in range(1, 10) for i in range(n)]
     check(worst < 1e-9 and mates == want, f"F 预览 JS 平衡肘姿态 / 配对与 geometry 逐值一致（{len(cases)} 组，最大差 {worst:.1e}）")
+    vw = 0.0
+    for (kind, uf, ur, r), jp in zip(cases, vvs):
+        for b, v in G.vvss_pose(kind, uf, ur, 0.0, 0.0, r).items():
+            vw = max(vw, max(abs(x - y) for x, y in zip(jp[b], v) if not isinstance(y, bool)))
+    check(vw < 1e-9, f"VV-1 预览 JS 谢尔曼 VVSS 姿态（vvssPose）与 geometry.vvss_pose 逐值一致（{len(cases)} 组，最大差 {vw:.1e}）")
     sw = max(abs(js - G.susp_px(kind, c)) for (kind, c), js in zip(comps, susps))
     check(sw < 1e-9, f"F R3 预览 JS 减震（含平衡肘臂下垂到 −静载 − 下垂行程）与 geometry.susp_px 逐值一致（{len(comps)} 个，最大差 {sw:.1e}）")
 

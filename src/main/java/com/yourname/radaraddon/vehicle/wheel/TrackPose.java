@@ -488,6 +488,46 @@ public final class TrackPose {
 		return new double[]{py, pfz, prz, dfz, dfy, lf, drz, dry, lr, pfz + s * dfz / lf, py + s * dfy / lf, prz + s * drz / lr, py + s * dry / lr};
 	}
 
+	// ---- VV-1 谢尔曼 VVSS（art/track/geometry.py vvss_pose 同式；物理同平衡肘，只是画法） ----
+
+	/** 支架两个销比静载轮心高 / 离格界 px；弹簧座中心比销高、半厚；弹簧座升高 = 两轮相对支架平均上移 × GAIN；弹簧至少留 GAP；支架帽厚。 */
+	public static final double VV_PIN_DY = 0.4, VV_PIN_DZ = 3.2, VV_SEAT_DY = 1.0, VV_SEAT_HALF = 0.3, VV_SEAT_GAIN = 0.3, VV_SEAT_GAP = 0.35,
+			VV_CAP = 0.6;
+
+	/** VV-1 支架上沿 px（液气 0）= 平衡肘支架上沿（{@link #bogiePinY} + 1.9，上段履带全车下垂时的余量同 TR-6 F）。 */
+	public static double vvTop(WheelKind kind) {
+		return bogiePinY(kind) + 1.9;
+	}
+
+	/**
+	 * VV-1 谢尔曼 VVSS 一组的骨骼姿态（组内车头格的模型空间；右侧坐标，左侧 z / 角取反）：
+	 * {支架 posY, posZ, 前臂 posY, posZ, rotX, scaleZ, 后臂 posY, posZ, rotX, scaleZ, 弹簧座 posY, posZ, 弹簧 posY, posZ, rotX, scaleZ}。
+	 * 前两位同 {@link #bogie}（液气支柱 bogie_strut 按它画）。支架随两格液气平均升高平移；两臂从支架下部的销转到各自轮心并拉伸；
+	 * 弹簧座随两轮相对支架的平均上移升降，两根竖的弹簧（建模沿 +z、转 −90° 朝上）从弹簧座顶到支架帽、沿 z 伸缩。参数同 {@link #bogie}。
+	 */
+	public static double[] vvss(WheelKind kind, double uF, double uR, double hydroF, double hydroR, boolean right) {
+		double mz = right ? 1.0 : -1.0;
+		double h16 = (clampHydro(kind, hydroF) + clampHydro(kind, hydroR)) / 2.0 * 16.0;
+		double[] g0 = vvGeo(kind, 0.0, 0.0, 0.0, 1.0), g = vvGeo(kind, uF, uR, h16, mz);
+		double zc = mz * 8.0 - 8.0;
+		return new double[]{g[0] - g0[0], zc,
+				g[0] - g0[0], g[1] - g0[1], Math.atan2(g[4], -g[3]), g[5] / g0[5],
+				g[0] - g0[0], g[2] - g0[2], Math.atan2(-g[7], g[6]), g[8] / g0[8],
+				g[9] - g0[9], zc, g[9] - g0[9], zc, -Math.PI / 2.0, g[10] / g0[10]};
+	}
+
+	/** {销高, 前销 z, 后销 z, 前臂 dz, dy, 长, 后臂 dz, dy, 长, 弹簧座中心高, 弹簧长}（组内车头格模型空间，z × mz）。 */
+	private static double[] vvGeo(WheelKind kind, double uF, double uR, double h16, double mz) {
+		double py = HUB_Y + VV_PIN_DY - h16;
+		double pfz = mz * (8.0 - VV_PIN_DZ), prz = mz * (8.0 + VV_PIN_DZ);
+		double dfz = 0.0 - pfz, dfy = HUB_Y + uF - py, drz = mz * 16.0 - prz, dry = HUB_Y + uR - py;
+		double lf = Math.sqrt(dfz * dfz + dfy * dfy), lr = Math.sqrt(drz * drz + dry * dry);
+		double cap = vvTop(kind) - VV_CAP - h16, seat0 = py + VV_SEAT_DY;
+		double rise = Math.min(VV_SEAT_GAIN * ((uF + uR) / 2.0 + h16), cap - VV_SEAT_GAP - (seat0 + VV_SEAT_HALF));
+		double seat = seat0 + rise;
+		return new double[]{py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, cap - (seat + VV_SEAT_HALF)};
+	}
+
 	/** 扳手点外侧面循环的预设 {dy, dz}：默认（R2 艾布拉姆斯）/ 前伸（诱导轮前移、端格也有负重轮）/ 马克（一战菱形，两头高翘）。 */
 	public static int[][] presets(WheelKind kind) {
 		return heavy(kind) ? new int[][]{{0, 0}, {0, 15}, {22, 20}} : new int[][]{{0, 0}, {2, 11}, {24, 22}};

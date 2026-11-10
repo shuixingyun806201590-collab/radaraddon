@@ -106,6 +106,7 @@ canvas.chart { width: 100%; height: 132px; display: block; border: 1px solid var
         <button class="btn" id="bogieBtn" aria-pressed="false">平衡肘</button>
         <button class="btn" id="ilBtn" aria-pressed="false">交错（重型新方块）</button>
         <button class="btn" id="chBtn" aria-pressed="false">克里斯蒂（新方块）</button>
+        <button class="btn" id="vvBtn" aria-pressed="false">谢尔曼 VVSS（重型新方块）</button>
       </div>
       <div class="field"><label for="dyF">诱导轮 ↑</label><input type="range" id="dyF" step="1"><output id="dyFOut"></output></div>
       <div class="field"><label for="dzF">诱导轮 ←</label><input type="range" id="dzF" step="1"><output id="dzFOut"></output></div>
@@ -761,6 +762,24 @@ function bogiePose(kind, uF, uR, right) {
            bogie_spring: [g[10] - g0[10], g[9] - g0[9], Math.atan2(-sy, sz), true, Math.sqrt(sz * sz + sy * sy) / ls0],
            bogie_strut: [0, mz * 8 - 8, Math.PI / 2, false, 1] };   // TR-6 R1 液气支柱（预览不演示液气，升程 0 不画）
 }
+// VV-1 谢尔曼 VVSS（TrackPose.vvss / geometry.vvss_pose 同式；预览不演示液气）：同一组画成大支架 + 两臂 + 弹簧座 + 竖弹簧
+function vvGeo(kind, uF, uR, mz) {
+  const py = C.HUB_Y + C.VV_PIN_DY, pfz = mz * (8 - C.VV_PIN_DZ), prz = mz * (8 + C.VV_PIN_DZ);
+  const dfz = 0 - pfz, dfy = C.HUB_Y + uF - py, drz = mz * 16 - prz, dry = C.HUB_Y + uR - py;
+  const lf = Math.sqrt(dfz * dfz + dfy * dfy), lr = Math.sqrt(drz * drz + dry * dry);
+  const cap = C.HUB_Y + P(kind).bogie_pin_dy + C.BOGIE_HIGH - C.VV_CAP, seat0 = py + C.VV_SEAT_DY;
+  const seat = seat0 + Math.min(C.VV_SEAT_GAIN * ((uF + uR) / 2), cap - C.VV_SEAT_GAP - (seat0 + C.VV_SEAT_HALF));
+  return [py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, cap - (seat + C.VV_SEAT_HALF)];
+}
+function vvssPose(kind, uF, uR, right) {
+  const mz = right ? 1 : -1, g0 = vvGeo(kind, 0, 0, 1), g = vvGeo(kind, uF, uR, mz), zc = mz * 8 - 8;
+  return { vv_bracket: [g[0] - g0[0], zc, 0, true],
+           vv_arm_f: [g[0] - g0[0], g[1] - g0[1], Math.atan2(g[4], -g[3]), true, g[5] / g0[5]],
+           vv_arm_r: [g[0] - g0[0], g[2] - g0[2], Math.atan2(-g[7], g[6]), true, g[8] / g0[8]],
+           vv_seat: [g[9] - g0[9], zc, 0, true],
+           vv_spring: [g[9] - g0[9], zc, -Math.PI / 2, true, g[10] / g0[10]],
+           bogie_strut: [0, zc, Math.PI / 2, false, 1] };
+}
 
 // ---------- 贴图 ----------
 const loader = new THREE.TextureLoader();
@@ -837,7 +856,8 @@ function buildCell(kind, front, back, right, skirt, withShaft) {
     }
   }
   bones.link.visible = false;   // 履带板由排尾格沿环带重复画
-  buildStatics(kind, skirt ? p.block + "_" + VARIANT[cellType(front, back)] + (right ? "" : "_m") : p.block + "_bare", root);
+  // VV-1 VVSS（skirt = "none"）不画安装板 / 侧裙
+  if (skirt !== "none") buildStatics(kind, skirt ? p.block + "_" + VARIANT[cellType(front, back)] + (right ? "" : "_m") : p.block + "_bare", root);
   let shaft = null;
   if (withShaft) {
     const end = p.plate - 1, len = end + 8;
@@ -894,7 +914,8 @@ function poseGone(i, t) {
 function applyPose(cell, q) {
   const B = cell.bones;
   const names = ["road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom", "road_strut", "idler_strut",
-                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f", "il_beam_r", "il_arm", "ch_road"];
+                 "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f", "il_beam_r", "il_arm", "ch_road",
+                 "vv_bracket", "vv_arm_f", "vv_arm_r", "vv_seat", "vv_spring", "vv_road"];
   for (const n of names) { B[n].position.copy(B[n].userData.base); B[n].rotation.set(0, 0, 0, "ZYX"); B[n].scale.set(1, 1, 1); }
   // M1 打坏歪的轮子：[…, rotY, rotZ, posX]（GeckoLib posX 取反：模型里往 −posX 挪）
   const set = (n, v) => { B[n].position.y += v[0]; B[n].position.z += v[1]; B[n].rotation.x = v[2]; B[n].visible = v[3]; if (v.length > 4) B[n].scale.z = v[4];
@@ -911,7 +932,7 @@ function buildRow(kind, n, right, skirt, shaftFirst) {
     holder.position.z = i; holder.rotation.y = right ? 0 : PI;
     g.add(holder); cells.push(c);
   }
-  return { g, cells, right, skirt, links: [], template: cells[n - 1].bones.link, leader: cells[n - 1] };
+  return { g, cells, right, skirt: skirt === "none" ? false : skirt, links: [], template: cells[n - 1].bones.link, leader: cells[n - 1] };
 }
 function offOf(c, fo, ro) { return c.type === FRONT_END ? fo : c.type === REAR_END ? ro : [0, 0]; }
 // override：TR-5 演示回放直接给的画面履带板 [[y, z, rotX], …]（离线仿真同一份 Java 摆的：上段松紧 / 断带挂着的部分），不再按环带算
@@ -923,9 +944,10 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
     if (j >= 0 && !(dmg && !(dmg.road[i] > 0 && dmg.road[j] > 0))) {
       q.road_arm = q.road_arm.slice(); q.road_arm[3] = false; q.road_tbar = q.road_tbar.slice(); q.road_tbar[3] = false;
       if (j > i) {
-        Object.assign(q, bogiePose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
+        Object.assign(q, (row.vvss ? vvssPose : bogiePose)(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
         // TU-1 平衡肘整组跟负重轮下移
-        if (row.drop) for (const n of ["bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut"]) if (q[n]) { q[n] = q[n].slice(); q[n][0] -= row.drop; }
+        if (row.drop) for (const n of ["bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "vv_bracket", "vv_arm_f", "vv_arm_r",
+                                       "vv_seat", "vv_spring"]) if (q[n]) { q[n] = q[n].slice(); q[n][0] -= row.drop; }
       }
     }
     // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackBones / TrackRenderer.shade）；TR-6 H 端轮掉了只剩断轴、不歪
@@ -945,6 +967,8 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
     }
     // CH-1 克里斯蒂悬挂履带（row.christie，TrackBones / geometry.render_pose 同式）：大胶胎负重轮照搬负重轮姿态，负重轮本身不画
     if (row.christie && !row.interleave) { q.ch_road = q.road.slice(); q.road = q.road.slice(); q.road[3] = false; }
+    // VV-1 谢尔曼 VVSS 履带（row.vvss）：谢尔曼式辐条负重轮照搬负重轮姿态，负重轮本身不画
+    if (row.vvss && !row.interleave && !row.christie) { q.vv_road = q.road.slice(); q.road = q.road.slice(); q.road[3] = false; }
     applyPose(c, q);
     paint(c.bones.road, shadeMat(hpShade(roadHp))); paint(c.bones.idler, shadeMat(hpShade(endHp))); paint(c.bones.sprocket, shadeMat(hpShade(endHp)));
   });
@@ -1067,7 +1091,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColor
 const bench = new THREE.Group(); scene.add(bench);
 const B = { kind: "light", n: 5, right: true, demo: true, t: 0, comp: 0, shaftAngle: 0, dist: 0, row: null, ground: null, extShaft: null,
             fo: [0, 0], ro: [0, 0], skirt: true, shape: 0, dmgMode: "ok", dmg: null, cycT: 0, chain: null, sparkAt: 0, thrownDist: 0, bogie: false,
-            drop: 0, interleave: false, christie: false };
+            drop: 0, interleave: false, christie: false, vvss: false };
 function fitsSkirt() { return Math.max(B.n > 1 ? B.fo[0] : 0, B.n > 1 ? B.ro[0] : 0) <= P(B.kind).fender_dy; }
 function syncSliders() {
   for (const [id, v] of [["dyF", B.fo[0]], ["dzF", B.fo[1]], ["dyR", B.ro[0]], ["dzR", B.ro[1]]]) {
@@ -1084,13 +1108,15 @@ function syncSliders() {
   document.getElementById("bogieBtn").setAttribute("aria-pressed", B.bogie);
   document.getElementById("ilBtn").setAttribute("aria-pressed", B.interleave);
   document.getElementById("chBtn").setAttribute("aria-pressed", B.christie);
+  document.getElementById("vvBtn").setAttribute("aria-pressed", B.vvss);
 }
 function showBench() {
   bench.clear();
   const p = P(B.kind);
   if (!fitsSkirt()) B.skirt = false;
-  const row = buildRow(B.kind, B.n, B.right, B.skirt, true);
-  row.bogie = B.bogie;
+  const row = buildRow(B.kind, B.n, B.right, B.vvss && B.kind === "heavy" ? "none" : B.skirt, true);
+  row.vvss = B.vvss && B.kind === "heavy";   // VV-1 只有重型 VVSS 履带这一个方块：整排强制平衡肘
+  row.bogie = B.bogie || row.vvss;
   row.interleave = B.interleave && B.kind === "heavy";   // IL-1 只有重型交错负重轮履带这一个方块
   row.christie = B.christie;   // CH-1 轻 / 重型克里斯蒂悬挂履带
   row.drop = B.drop;
@@ -1118,8 +1144,9 @@ function specs() {
     ["整圈块数", `${linkCount(B.kind, n, [B.fo[0] + B.drop, B.fo[1]], [B.ro[0] + B.drop, B.ro[1]])}`],
     ["越障（前进 / 倒车）", n > 1 ? `${climb(B.kind, true, B.fo[0] + B.drop).toFixed(2)} / ${climb(B.kind, false, B.ro[0] + B.drop).toFixed(2)} 格` : "1.00 格"],
     ["负重轮下移", `${B.drop} px（${(B.drop / 16).toFixed(2)} 格）`],
-    ["侧裙", B.skirt ? "装着" : fitsSkirt() ? "拆了" : `拆了（端轮高过挡泥板 ${p.fender_dy} px）`],
-    ["悬挂", B.bogie ? `平衡肘 ${Math.max(0, Math.floor((n - 2) / 2))} 组（其余扭杆独立）` : B.interleave && B.kind === "heavy" ? "交错负重轮（重型交错负重轮履带方块）"
+    ["侧裙", B.vvss && B.kind === "heavy" ? "没有（VVSS 不画安装板 / 侧裙）" : B.skirt ? "装着" : fitsSkirt() ? "拆了" : `拆了（端轮高过挡泥板 ${p.fender_dy} px）`],
+    ["悬挂", B.vvss && B.kind === "heavy" ? `谢尔曼 VVSS ${Math.max(0, Math.floor((n - 2) / 2))} 组（重型 VVSS 履带方块，整排强制成组；两端格 / 奇数剩下那格扭杆独立）`
+      : B.bogie ? `平衡肘 ${Math.max(0, Math.floor((n - 2) / 2))} 组（其余扭杆独立）` : B.interleave && B.kind === "heavy" ? "交错负重轮（重型交错负重轮履带方块）"
       : B.christie ? "克里斯蒂（断带 / 甩掉后负重轮直接驱动，抓地 × 0.7）" : "扭杆独立"],
     ["256 RPM 地速", `${(256 * p.speed_per_rpm).toFixed(1)} m/s`],
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("");
@@ -1654,10 +1681,19 @@ document.querySelectorAll("[data-side]").forEach(b => b.onclick = () => {
 document.querySelectorAll("[data-shape]").forEach(b => b.onclick = () => {
   B.shape = +b.dataset.shape; const pr = P(B.kind).presets[B.shape]; B.fo = pr.slice(); B.ro = pr.slice();
   B.skirt = B.shape === 0 ? true : fitsSkirt() && B.skirt; rebuild(); });
-document.getElementById("skirtBtn").onclick = () => { if (!B.skirt && !fitsSkirt()) return; B.skirt = !B.skirt; rebuild(); };
-document.getElementById("bogieBtn").onclick = () => { B.bogie = !B.bogie; if (B.bogie) { B.interleave = false; B.christie = false; } rebuild(); };
-document.getElementById("ilBtn").onclick = () => { B.interleave = !B.interleave; if (B.interleave) { B.bogie = false; B.christie = false; } rebuild(); };
-document.getElementById("chBtn").onclick = () => { B.christie = !B.christie; if (B.christie) { B.bogie = false; B.interleave = false; } rebuild(); };
+document.getElementById("skirtBtn").onclick = () => { if (B.vvss && B.kind === "heavy" || !B.skirt && !fitsSkirt()) return; B.skirt = !B.skirt; rebuild(); };
+document.getElementById("bogieBtn").onclick = () => { B.bogie = !B.bogie; if (B.bogie) { B.interleave = false; B.christie = false; B.vvss = false; } rebuild(); };
+document.getElementById("ilBtn").onclick = () => { B.interleave = !B.interleave; if (B.interleave) { B.bogie = false; B.christie = false; B.vvss = false; } rebuild(); };
+document.getElementById("chBtn").onclick = () => { B.christie = !B.christie; if (B.christie) { B.bogie = false; B.interleave = false; B.vvss = false; } rebuild(); };
+document.getElementById("vvBtn").onclick = () => {
+  B.vvss = !B.vvss;
+  if (B.vvss) {
+    B.bogie = false; B.interleave = false; B.christie = false;
+    if (B.kind !== "heavy") { document.querySelector('[data-kind="heavy"]').onclick(); B.vvss = true; }   // 只有重型 VVSS 方块
+    B.skirt = false;   // 谢尔曼默认不装侧裙
+  }
+  rebuild();
+};
 for (const id of ["dyF", "dzF", "dyR", "dzR"]) document.getElementById(id).addEventListener("input", e => {
   const v = +e.target.value, arr = id[2] === "F" ? B.fo : B.ro; arr[id[1] === "y" ? 0 : 1] = v; B.shape = -1;
   const skirtBefore = B.skirt; if (!fitsSkirt()) B.skirt = false;

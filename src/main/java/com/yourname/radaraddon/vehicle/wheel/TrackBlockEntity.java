@@ -954,8 +954,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return bogie;
 	}
 
-	/** 本排悬挂样式（排尾格那份；两端都能读）：true = 平衡肘。 */
+	/** 本排悬挂样式（排尾格那份；两端都能读）：true = 平衡肘。VV-1 谢尔曼 VVSS 方块整排强制平衡肘（不看存的值）。 */
 	public boolean rowBogie() {
+		if (getBlockState().getBlock() instanceof TrackBlock tb && tb.vvss()) return true;
 		return leader().bogie;
 	}
 

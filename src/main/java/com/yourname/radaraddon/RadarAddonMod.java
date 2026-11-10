@@ -1100,6 +1100,13 @@ public class RadarAddonMod {
          com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.CHRISTIE
       )
    );
+   // VV-1 谢尔曼 VVSS 重型履带（新增 ID）：种类同重型履带，整排强制平衡肘、画成大支架 + 竖蜗卷弹簧；见 docs/ai/tasks/2026-11-10-track-vvss.md
+   public static final RegistryObject<Block> TRACK_HEAVY_VVSS_BLOCK = BLOCKS.register(
+      "track_heavy_vvss", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.VVSS
+      )
+   );
    public static final RegistryObject<Item> TRACK_LIGHT_ITEM = ITEMS.register(
       "track_light", () -> new BlockItem((Block)TRACK_LIGHT_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
@@ -1115,12 +1122,15 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> TRACK_HEAVY_CHRISTIE_ITEM = ITEMS.register(
       "track_heavy_christie", () -> new BlockItem((Block)TRACK_HEAVY_CHRISTIE_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
+   public static final RegistryObject<Item> TRACK_HEAVY_VVSS_ITEM = ITEMS.register(
+      "track_heavy_vvss", () -> new BlockItem((Block)TRACK_HEAVY_VVSS_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity>> TRACK_BE = BLOCK_ENTITIES.register(
       "track",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity::new,
                new Block[]{(Block)TRACK_LIGHT_BLOCK.get(), (Block)TRACK_HEAVY_BLOCK.get(), (Block)TRACK_HEAVY_INTERLEAVE_BLOCK.get(),
-                  (Block)TRACK_LIGHT_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_CHRISTIE_BLOCK.get()}
+                  (Block)TRACK_LIGHT_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_VVSS_BLOCK.get()}
             )
             .build(null)
    );

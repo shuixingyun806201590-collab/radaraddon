@@ -106,6 +106,29 @@ CH_FACE = 0.72      # 轮盘外接圆 / 胶胎外接圆（胶胎圈厚 0.28 R）
 CH_DISH = 0.2       # 轮盘凸出胶胎侧面多少 px
 CH_HOLE_R, CH_HOLE = 0.55, 0.45  # 减重孔圈半径（× 轮半径）、孔半边长 px（孔从轮盘面里 0.05 起，不跟轮毂盖底面共面）
 CH_BLOCKS = {"light": "track_light_christie", "heavy": "track_heavy_christie"}   # 新方块（种类同重型、方块模型同重型，只有物品图标和活动件画法不同）
+# VV-1 谢尔曼 VVSS 履带（用户 11-10「做一个谢尔曼 VVSS 那种悬挂」→「另做 VVSS 履带方块」，新方块 track_heavy_vvss，种类 = 重型，物理同重型平衡肘
+# （整排强制成组、扳手切不回扭杆），默认不装侧裙）：组内车头格画整组（vvss_pose，TrackPose.vvss 同式）——
+# 大铸造支架（安装板那层，格界 ±VV_BR_HALF_Z，下沿 = 销 − VV_BR_LOW，上沿 = 平衡肘支架上沿 bogie_pin_y + BOGIE_HIGH：全车下垂时上段履带降到这里
+# 上方 0.1 px）+ 支架帽（扭杆摆臂那层）；两根摆臂（扭杆摆臂那层）从支架下部的销（离格界 ±VV_PIN_DZ、比静载轮心高 VV_PIN_DY）转到各自轮心并拉伸；
+# 中间两根竖的蜗卷弹簧（vv_spring，格界 ±VV_SPRING_DZ）坐在弹簧座（vv_seat）上、顶着支架帽：两轮相对支架平均上移 × VV_SEAT_GAIN = 弹簧座升高
+# （两臂内端的耳轴顶着它），弹簧跟着压短（至少留 VV_SEAT_GAP）。
+# 回带轮没做：全车下垂时上段履带降到支架上沿 0.1 px 以内，回带轮要进环带求解（TrackLoop）才不穿模。
+VV_PIN_DY, VV_PIN_DZ = 0.4, 3.2
+VV_BR_HALF_Z, VV_BR_LOW = 4.2, 1.6
+VV_CAP = 0.6                   # 支架帽厚（弹簧上端顶着它）
+VV_CAP_HALF_Z = 2.0            # 支架帽沿车头半宽（两根弹簧外缘 ± 0.4）
+VV_SEAT_DY = 1.0               # 弹簧座中心比销高（液气 0、减震 0）
+VV_SEAT_HALF = (1.8, 0.3)      # 弹簧座沿车头半宽、半厚
+VV_SEAT_GAIN = 0.3
+VV_SEAT_GAP = 0.35
+VV_SPRING_DZ, VV_SPRING_R, VV_COILS = 1.0, 0.75, 4
+VV_BONES = ("vv_bracket", "vv_arm_f", "vv_arm_r", "vv_seat", "vv_spring")
+# 谢尔曼式负重轮（骨骼 vv_road，同 road 枢轴同姿态，渲染器照搬 road 的值、road 不画；VVSS 整排都换）：每片一圈胶胎 + 外片外侧一圈暗色凹面、
+# 6 根沙色辐条（VV_SPOKES 根过轮心的条 = 6 根）+ 轮毂盖；轮径同本型负重轮（下段接地 / 上段环带 / 物理不变）。
+VV_ROAD_BONES = ("vv_road",)
+VV_FACE, VV_SPOKES, VV_SPOKE_HALF = 0.76, 3, 0.45
+VV_KIND, VV_BLOCK = "heavy", "track_heavy_vvss"
+# 用户 11-10「其实也不需要内侧的那个板子」：VVSS 方块不画静态方块模型（没有安装板 / 侧裙 / 挡泥板，方块状态 skirt 恒 false），只剩悬挂和轮子（GeckoLib）。
 
 KINDS = {
     "light": {"id": "track_l", "block": "track_light", "radius": 7.0 / 16, "travel": 0.30, "sag": 0.35, "lat_grip": 0.6,
@@ -1292,13 +1315,55 @@ def bogie_pose(kind, u_f, u_r, hydro_f=0.0, hydro_r=0.0, right=True):
             "bogie_strut": (0.0, mz * 8.0 - 8.0, STRUT_ROT, h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0)}
 
 
+def vv_pin_y():
+    """VV-1 支架两个销的高 px（液气 0）。"""
+    return HUB_Y + VV_PIN_DY
+
+
+def vv_top(kind):
+    """VV-1 支架上沿 px（液气 0）= 平衡肘支架上沿（上段履带余量同 BOGIE_HIGH）。"""
+    return bogie_pin_y(kind) + BOGIE_HIGH
+
+
+def _vv_geo(kind, u_f, u_r, h16, mz):
+    """VV-1 组内车头格模型空间（右侧坐标 × mz）：(销高, 前 / 后销 z, 前臂 dz, dy, 长, 后臂 dz, dy, 长, 弹簧座中心高, 弹簧长)。
+    弹簧座升高 = 两轮相对支架的平均上移 × VV_SEAT_GAIN（u 含液气，+ h16 = 相对支架），弹簧至少 VV_SEAT_GAP。"""
+    py = vv_pin_y() - h16
+    pfz, prz = mz * (8.0 - VV_PIN_DZ), mz * (8.0 + VV_PIN_DZ)
+    dfz, dfy = 0.0 - pfz, HUB_Y + u_f - py
+    drz, dry = mz * 16.0 - prz, HUB_Y + u_r - py
+    lf, lr = math.sqrt(dfz * dfz + dfy * dfy), math.sqrt(drz * drz + dry * dry)
+    cap = vv_top(kind) - VV_CAP - h16
+    seat0 = py + VV_SEAT_DY
+    rise = min(VV_SEAT_GAIN * ((u_f + u_r) / 2.0 + h16), cap - VV_SEAT_GAP - (seat0 + VV_SEAT_HALF[1]))
+    seat = seat0 + rise
+    return py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, cap - (seat + VV_SEAT_HALF[1])
+
+
+def vvss_pose(kind, u_f, u_r, hydro_f=0.0, hydro_r=0.0, right=True):
+    """VV-1 谢尔曼 VVSS 一组的骨骼（组内车头格画，TrackPose.vvss 同式）：{骨骼: (posY, posZ, rotX, 显示[, scaleZ])}，含共用的液气支柱 bogie_strut。
+    静止建模（右侧、u 0、液气 0）：前臂从销沿 −z、后臂沿 +z（水平），弹簧从弹簧座上面沿 +z（姿态转 −90° 朝上、沿 z 拉伸 = 伸缩）。"""
+    mz = 1.0 if right else -1.0
+    hm = hydro_max(kind)
+    h16 = (max(0.0, min(hm, hydro_f)) + max(0.0, min(hm, hydro_r))) / 2.0 * PX
+    py0, pfz0, prz0, _, _, lf0, _, _, lr0, seat0, sl0 = _vv_geo(kind, 0.0, 0.0, 0.0, 1.0)
+    py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, sl = _vv_geo(kind, u_f, u_r, h16, mz)
+    zc = mz * 8.0 - 8.0
+    return {"vv_bracket": (py - py0, zc, 0.0, True),
+            "vv_arm_f": (py - py0, pfz - pfz0, math.atan2(dfy, -dfz), True, lf / lf0),
+            "vv_arm_r": (py - py0, prz - prz0, math.atan2(-dry, drz), True, lr / lr0),
+            "vv_seat": (seat - seat0, zc, 0.0, True),
+            "vv_spring": (seat - seat0, zc, -math.pi / 2.0, True, sl / sl0),
+            "bogie_strut": (0.0, zc, STRUT_ROT, h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0)}
+
+
 DEAD_TILT = 0.22   # 打坏的轮子歪在轴上多少 rad（≈ 原来外倾 0.2 + 前束 0.1 合起来；TrackBones 同值），歪的方向见 dead_tilt
 # 打坏的轮子顺轴往外滑多少 px：沿臂转的轴两边总有一半轮片往里，臂宽 ±0.75 那一条最多往里 0.16 px（内侧轮片离臂只有 0.1）；
 # 滑 0.2 后轮轴仍插在臂里 ≥ 0.3 px、臂远端离轮轴 ≤ 0.3 px。GeckoLib posX 取反：骨骼 posX = −DEAD_SLIDE。
 DEAD_SLIDE = 0.2
 ARM_MID_X, BOOM_MID_X = (ARM_X[0] + ARM_X[1]) / 2.0, (BOOM_X[0] + BOOM_X[1]) / 2.0   # 臂 / 撑臂与轮轴的接点 x（相对安装板外侧面）
 RENDER_BONES = ("road", "road_arm", "road_tbar", "road_strut", "idler", "idler_arm", "idler_tbar", "idler_boom", "idler_strut", "sprocket",
-                "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut") + IL_BONES + CH_BONES
+                "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut") + IL_BONES + CH_BONES + VV_BONES + VV_ROAD_BONES
 
 
 def dead_tilt(dz, dy):
@@ -1321,13 +1386,15 @@ def tilt_joint(hz, hy, dx, tilt=None):
 
 
 def render_pose(kind, p, right=True, paired=False, bogie=None, road_dead=False, road_rest=None, end_dead=False, end_gone=False,
-                interleave=False, il_slot=(-IL_DZ, IL_DZ, False, False), christie=False):
+                interleave=False, il_slot=(-IL_DZ, IL_DZ, False, False), christie=False, vvss=False):
     """M1 渲染器最终骨骼姿态（vehicle.wheel.TrackBones 同式，test_track_assets 逐值核对）：{骨骼: (posY, posZ, rotX, 显示, scaleZ, rotY, rotZ, posX)}
     （posX 按 GeckoLib：模型里往 −posX 挪）
     + "stub"（端轮掉了只画轮轴的骨骼名 / None）。p = pose()；paired = 平衡肘组里；bogie = 组内车头格的 bogie_pose()（其余 None）；
     road_rest = 打坏的负重轮搭在下段履带上的轮心高 px（loop_rest；None = 照本格减震）。所有臂对准画出来的轮轴上自己那层的接点（歪的轮子按歪后的轴）。
     interleave = IL-1 交错负重轮（不画 road / road_arm，画 IL_BONES；打坏了只搭在履带上、不歪）；il_slot = il_layout() 给本格的 (外排格内 z, 内排格内 z, 外排不画, 内排不画)（右侧坐标）。
-    christie = CH-1 克里斯蒂悬挂履带：ch_road 照搬 road 的姿态（含打坏歪、搭在履带上），road 不画。"""
+    christie = CH-1 克里斯蒂悬挂履带：ch_road 照搬 road 的姿态（含打坏歪、搭在履带上），road 不画。
+    vvss = VV-1 谢尔曼 VVSS 履带：bogie 是 vvss_pose() 的（画 VV_BONES，不画平衡肘那几根；液气支柱共用 bogie_strut）；
+    vv_road（谢尔曼式负重轮）照搬 road 的姿态（含打坏歪、搭在履带上），road 不画。"""
     k = KINDS[kind]
     ctype, cx, pl = p["type"], x_c(kind), k["plate"]
     front, spr = ctype == FRONT_END, ctype in (REAR_END, SINGLE)
@@ -1369,7 +1436,8 @@ def render_pose(kind, p, right=True, paired=False, bogie=None, road_dead=False, 
     arm("il_arm", ra[0], ra[1], pz, py, (0.0, HUB_Y + road_y), k["arm_len"], va or vb)
     rv = out["road"]
     out["ch_road"] = rv[:3] + (rv[3] and christie and not il,) + rv[4:]
-    if christie:
+    out["vv_road"] = rv[:3] + (rv[3] and vvss and not il and not christie,) + rv[4:]
+    if christie or vvss:
         out["road"] = rv[:3] + (False,) + rv[4:]
     idl, ia = p["idler"], p["idler_arm"]
     ihz, ihy = idl[1] - REST_Z, idler_y(kind) + idl[0]
@@ -1385,8 +1453,8 @@ def render_pose(kind, p, right=True, paired=False, bogie=None, road_dead=False, 
     arm("idler_boom", 0.0, bm[1], bm[1] - BOOM_Z, idler_y(kind), jb, BOOM_Z, front)
     sp = p["sprocket"]
     put("sprocket", sp[0], sp[1], sp[2], sp[3], tilt=dead_tilt(-1.0, 0.0) if end_tilt and spr else None)
-    for name in BOGIE_BONES[:4]:
-        v = bogie[name] if bogie else (0.0, 0.0, 0.0, False)
+    for name in BOGIE_BONES[:4] + VV_BONES:
+        v = bogie[name] if bogie and (name in VV_BONES) == vvss else (0.0, 0.0, 0.0, False)
         put(name, v[0], v[1], v[2], v[3], v[4] if len(v) > 4 else 1.0)
     bs = bogie["bogie_strut"] if bogie else (0.0, 0.0, STRUT_ROT, False, 1.0)
     put("bogie_strut", bs[0], bs[1], bs[2], bs[3], bs[4])
@@ -1612,7 +1680,67 @@ def build(kind):
     m.box("il_arm", [pl + IL_ARM_X[0], apy - ARM_HALF, apz], [pl + IL_ARM_X[1], apy + ARM_HALF, apz + k["arm_len"]], mats("arm", z="arm_end"),
           part="ilarm")
     christie_wheel(m, kind)
+    vvss_parts(m, kind)
+    sherman_wheel(m, kind)
     return m
+
+
+def sherman_wheel(m, kind):
+    """VV-1 谢尔曼式负重轮（骨骼 vv_road，枢轴 = road）：两片胶胎（夹着导向齿，同 discs，外接圆 = 负重轮半径）；外片外侧一圈暗色凹面
+    （VV_FACE 倍半径，比胶胎面凸 0.05）+ VV_SPOKES 根过轮心的沙色辐条（= 6 根，再凸 0.15）+ 轮毂盖；里片里侧同样一圈凹面（朝安装板，只有斜看得见）。
+    轮轴同 road（伸到扭杆摆臂里）。物品图标画它（辐条按 0 / ±22.5 / ±45 以外的角，不进物品图标）。"""
+    k = KINDS[kind]
+    cx, rr, pl, (ax0, _) = x_c(kind), road_r(kind), k["plate"], ARM_X
+    (a0, a1), (b0, b1) = discs(kind)
+    m.bone("vv_road", "root", [cx, HUB_Y, 0])
+    for d0, d1 in ((a0, a1), (b0, b1)):
+        polygon(m, "vv_road", HUB_Y, 0.0, rr, d0, d1, "rubber_flat", "rubber", "vvtire", True)
+    polygon(m, "vv_road", HUB_Y, 0.0, VV_FACE * rr, b1 - 0.2, b1 + 0.05, "arm_end", "arm_end", "vvface", True)
+    polygon(m, "vv_road", HUB_Y, 0.0, VV_FACE * rr, a0 - 0.05, a0 + 0.2, "arm_end", "arm_end", "vvface", True)
+    ins = VV_FACE * rr * math.cos(math.pi / 8) - 0.1
+    for kb in range(VV_SPOKES):
+        phi = 180.0 * kb / VV_SPOKES
+        q = int(round(phi / 90.0)) % 2
+        psi = phi - 90.0 * round(phi / 90.0)
+        if q == 0:
+            lo, hi = [b1, HUB_Y - VV_SPOKE_HALF, -ins], [b1 + 0.2, HUB_Y + VV_SPOKE_HALF, ins]
+        else:
+            lo, hi = [b1, HUB_Y - ins, -VV_SPOKE_HALF], [b1 + 0.2, HUB_Y + ins, VV_SPOKE_HALF]
+        m.box("vv_road", lo, hi, mats("rim_road"), rot=(psi, 0, 0) if psi else None, pivot=[cx, HUB_Y, 0.0] if psi else None, part="vvspoke")
+    hub_cap(m, "vv_road", b1 + 0.15, HUB_Y, 0.0, 0.28 * rr, "hub", cx, True)
+    m.box("vv_road", [pl + ax0 + 0.2, HUB_Y - AXLE_R, -AXLE_R], [cx, HUB_Y + AXLE_R, AXLE_R], mats("axle"), part="axle", item=True)
+
+
+def vvss_parts(m, kind):
+    """VV-1 谢尔曼 VVSS 一组（组内车头格画；静止建模 = 右侧、减震 0、液气 0，格界 z +8）：大支架（安装板那层）+ 支架帽（扭杆摆臂那层，弹簧顶着它）；
+    两臂（扭杆摆臂那层，建模水平：前臂朝 −z、后臂朝 +z，销孔端八角）；弹簧座（扭杆摆臂那层）；两根竖的蜗卷弹簧（建模沿 +z、模型 −y = 画面 +z，
+    骨骼转 −90° 朝上：芯杆 + VV_COILS 圈往上渐细的弹簧圈）。"""
+    k = KINDS[kind]
+    pl, (ax0, ax1) = k["plate"], ARM_X
+    py, pfz, prz, _, _, lf, _, _, lr, seat, sl = _vv_geo(kind, 0.0, 0.0, 0.0, 1.0)
+    top = vv_top(kind)
+    st = seat + VV_SEAT_HALF[1]
+    m.bone("vv_bracket", "root", [pl, py, 8.0])
+    m.bone("vv_arm_f", "root", [pl, py, pfz])
+    m.bone("vv_arm_r", "root", [pl, py, prz])
+    m.bone("vv_seat", "root", [pl, seat, 8.0])
+    m.bone("vv_spring", "root", [pl, st, 8.0])
+    m.box("vv_bracket", [pl, py - VV_BR_LOW, 8.0 - VV_BR_HALF_Z], [pl + ax0, top, 8.0 + VV_BR_HALF_Z],
+          mats("arm", z="arm_end", up="arm_end"), part="bracket")   # 钢灰，跟沙色安装板分开
+    m.box("vv_bracket", [pl + ax0, top - VV_CAP, 8.0 - VV_CAP_HALF_Z], [pl + ax1, top, 8.0 + VV_CAP_HALF_Z],
+          mats("tan_edge", up="tan_top", down="tan_dark"), part="vvcap")
+    for bone, pz, z0, z1 in (("vv_arm_f", pfz, pfz - lf, pfz), ("vv_arm_r", prz, prz, prz + lr)):
+        m.box(bone, [pl + ax0, py - ARM_HALF, z0], [pl + ax1, py + ARM_HALF, z1], mats("arm", z="arm_end"), part="barm")
+        polygon(m, bone, py, pz, BOGIE_EYE_R, pl + ax0 + 0.05, pl + ax1 + 0.1, "tbar", "tbar", "barm")
+    m.box("vv_seat", [pl + ax0, seat - VV_SEAT_HALF[1], 8.0 - VV_SEAT_HALF[0]], [pl + ax1, seat + VV_SEAT_HALF[1], 8.0 + VV_SEAT_HALF[0]],
+          mats("arm", up="tan_top"), part="vvseat")
+    for s in (-VV_SPRING_DZ, VV_SPRING_DZ):
+        yc = st - s
+        m.box("vv_spring", [pl + 0.85, yc - 0.25, 8.0], [pl + 1.15, yc + 0.25, 8.0 + sl], mats("axle"), part="vvspring")
+        for c in range(VV_COILS):
+            r = VV_SPRING_R * (1.0 - 0.1 * c)
+            zc = 8.0 + sl * (c + 0.5) / VV_COILS
+            m.box("vv_spring", [pl + SPRING_X[0], yc - r, zc - 0.15], [pl + SPRING_X[1], yc + r, zc + 0.15], mats("tbar"), part="vvspring")
 
 
 def christie_wheel(m, kind):
@@ -1791,4 +1919,6 @@ ALLOWED = {frozenset(("axle", "casing")), frozenset(("axle", "arm")), frozenset(
            # TR-6 R1 液气支柱在安装板里、下端接住扭杆 / 曲柄端头和平衡肘支架
            frozenset(("strut", "casing")), frozenset(("strut", "tbar")), frozenset(("strut", "bracket")),
            # IL-1 交错：两只轮的轮轴插在短梁里；安装板那层的扭杆臂从八角端头里伸出来
-           frozenset(("axle", "beam")), frozenset(("ilarm", "tbar"))}
+           frozenset(("axle", "beam")), frozenset(("ilarm", "tbar")),
+           # VV-1 VVSS：弹簧两头坐在弹簧座上、顶着支架帽
+           frozenset(("vvseat", "vvspring")), frozenset(("vvcap", "vvspring"))}

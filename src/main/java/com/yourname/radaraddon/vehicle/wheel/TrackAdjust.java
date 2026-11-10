@@ -119,9 +119,10 @@ public final class TrackAdjust {
 
 	/** TR-6 F 整排换悬挂样式（每格都记，{@link TrackBlockEntity#setBogie}）：扭杆独立 ↔ 平衡肘；回显能配成几组。交错负重轮履带不切。 */
 	private static void toggleBogie(Level level, BlockPos pos, TrackBlockEntity be, Player player) {
-		// IL-1 交错负重轮履带 / CH-1 克里斯蒂悬挂履带：方块就是那种悬挂，不切平衡肘
+		// IL-1 交错负重轮履带 / CH-1 克里斯蒂悬挂履带 / VV-1 谢尔曼 VVSS（整排就是平衡肘）：方块就是那种悬挂，不切
 		if (level.getBlockState(pos).getBlock() instanceof TrackBlock tb && tb.style() != TrackStyle.STANDARD) {
-			tell(player, Component.translatable(tb.interleave() ? "radaraddon.track.bogie.interleave" : "radaraddon.track.bogie.christie"));
+			tell(player, Component.translatable(tb.interleave() ? "radaraddon.track.bogie.interleave" : tb.vvss() ? "radaraddon.track.bogie.vvss"
+					: "radaraddon.track.bogie.christie"));
 			return;
 		}
 		List<BlockPos> row = row(level, pos);
@@ -135,6 +136,11 @@ public final class TrackAdjust {
 	}
 
 	private static void toggleSkirt(Level level, BlockPos pos, BlockState state, WheelKind kind, Player player) {
+		// VV-1 谢尔曼 VVSS：没有安装板 / 侧裙（用户 11-10「其实也不需要内侧的那个板子」），skirt 恒 false
+		if (state.getBlock() instanceof TrackBlock tb && tb.vvss()) {
+			tell(player, Component.translatable("radaraddon.track.skirt_vvss"));
+			return;
+		}
 		List<BlockPos> row = row(level, pos);
 		boolean on = !state.getValue(TrackBlock.SKIRT);
 		int lim = TrackPose.fenderDyMax(kind);

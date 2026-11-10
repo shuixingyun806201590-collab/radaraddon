@@ -259,27 +259,43 @@ def block_model(kind, variant, mirror):
 
 # ---------------- Java 物品模型（中间格：安装板 + 侧裙 + 挡泥板 + 负重轮 + 下段 4 块履带板；只用合法旋转） ----------------
 
-def to_item_model(mdl, kind, interleave=False, christie=False):
-    """interleave：IL-1 重型交错负重轮履带的物品图标（负重轮换成交错的两只单片轮 + 短梁）；christie：CH-1 克里斯蒂大胶胎负重轮。"""
+def _vv_item_cube(c):
+    """VV-1 物品图标：弹簧骨骼静止时转 −90° 朝上（建模沿 +z）——长方块绕骨骼枢轴转 90° 仍是长方块，直接换算成朝上的那块。"""
+    if c["bone"] != "vv_spring":
+        return c
+    py, pz = G.vv_pin_y() + G.VV_SEAT_DY + G.VV_SEAT_HALF[1], 8.0
+    (x0, y0, z0), (sx, sy, sz) = c["min"], c["size"]
+    lo = [x0, py + (z0 - pz), pz - (y0 + sy - py)]
+    return dict(c, min=lo, size=[sx, sz, sy], pivot=[c["pivot"][0], lo[1] + sz / 2, lo[2] + sy / 2])
+
+
+def to_item_model(mdl, kind, interleave=False, christie=False, vvss=False):
+    """interleave：IL-1 重型交错负重轮履带的物品图标（负重轮换成交错的两只单片轮 + 短梁）；christie：CH-1 克里斯蒂大胶胎负重轮；
+    vvss：VV-1 谢尔曼 VVSS 一整组（两个负重轮在 z ±8，中间支架 / 两臂 / 弹簧座 / 竖弹簧，不装侧裙）。"""
     sc = G.KINDS[kind]["item_scale"]
     cubes = []
     il = set(G.IL_BONES) - {"il_arm"}
     for c in mdl.cubes:
-        if (interleave or christie) and c["bone"] == "road":
+        if (interleave or christie or vvss) and c["bone"] == "road":
             continue
-        if c["bone"] == "ch_road" and not christie:
+        if c["bone"] == "ch_road" and not christie or c["bone"] == "vv_road" and not vvss:
             continue
-        if not (c["item"] or (interleave and c["bone"] in il)):
+        if not (c["item"] or (interleave and c["bone"] in il) or (vvss and c["bone"] in G.VV_BONES)):
             continue
         # 履带板只有一块骨骼（整排由排尾格重复画）；物品图标在下段摆 4 块（z −6, −2, 2, 6）
-        for dz in ((-6.0, -2.0, 2.0, 6.0) if c["bone"] == "link" else (0.0,)):
+        dzs = (-6.0, -2.0, 2.0, 6.0) if c["bone"] == "link" else (0.0,)
+        if vvss and c["bone"] == "vv_road":
+            dzs = (-8.0, 8.0)
+        elif vvss and c["bone"] in G.VV_BONES:
+            dzs, c = (-8.0,), _vv_item_cube(c)
+        for dz in dzs:
             lo = [c["min"][0] + 8, c["min"][1], c["min"][2] + 8 + dz]
             hi = [lo[j] + c["size"][j] for j in range(3)]
             cubes.append((dict(c, pivot=[c["pivot"][0], c["pivot"][1], c["pivot"][2] + dz]), lo, hi))
     ys = [v for _, lo, hi in cubes for v in (lo[1], hi[1])] + [0.0, 16.0]
     mid = (8.0, (min(ys) + max(ys)) / 2, 8.0)
     q = lambda v, j: r4(8.0 + (v - mid[j]) * sc)
-    elements = statics_java(kind, "mid", False, q)
+    elements = [] if vvss else statics_java(kind, "mid", False, q)   # VV-1 不画安装板
     for c, lo, hi in cubes:
         faces = {}
         for f in G.FACES:
@@ -311,7 +327,8 @@ def variant_for(side, front, back, skirt=True):
     return v, side == "left"
 
 
-def blockstate(kind):
+def blockstate(kind, single=None):
+    """single：所有状态都用这一个方块模型（VV-1 VVSS 的空模型）。"""
     rot = {"north": 0, "east": 90, "south": 180, "west": 270}
     out = {}
     for f in ("north", "east", "south", "west"):
@@ -321,7 +338,7 @@ def blockstate(kind):
                     for skirt in (False, True):
                         v, mirror = variant_for(side, front, back, skirt)
                         y = (rot[f] + (180 if side == "left" else 0)) % 360
-                        e = {"model": "radaraddon:block/" + model_name(kind, v, mirror)}
+                        e = {"model": "radaraddon:block/" + (single or model_name(kind, v, mirror))}
                         if y:
                             e["y"] = y
                         out[f"back={str(back).lower()},facing={f},front={str(front).lower()},side={side},skirt={str(skirt).lower()}"] = e
@@ -389,7 +406,9 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
                        "BOGIE_PIN_DZ": G.BOGIE_PIN_DZ, "BOGIE_SPRING_AT": G.BOGIE_SPRING_AT,
                        "TBAR_R": G.TBAR_R, "PLATE_TOP": G.PLATE_TOP, "PLATE_HALF": G.PLATE_HALF, "DEAD_TILT": G.DEAD_TILT,
                        "DEAD_SLIDE": G.DEAD_SLIDE, "ARM_MID_X": G.ARM_MID_X, "BOOM_MID_X": G.BOOM_MID_X,
-                       "IL_DZ": G.IL_DZ, "IL_BEAM_END": G.IL_BEAM_END, "IL_BEAM_OVER": G.IL_BEAM_OVER}}
+                       "IL_DZ": G.IL_DZ, "IL_BEAM_END": G.IL_BEAM_END, "IL_BEAM_OVER": G.IL_BEAM_OVER,
+                       "VV_PIN_DY": G.VV_PIN_DY, "VV_PIN_DZ": G.VV_PIN_DZ, "VV_SEAT_DY": G.VV_SEAT_DY, "VV_SEAT_HALF": G.VV_SEAT_HALF[1],
+                       "VV_SEAT_GAIN": G.VV_SEAT_GAIN, "VV_SEAT_GAP": G.VV_SEAT_GAP, "VV_CAP": G.VV_CAP, "BOGIE_HIGH": G.BOGIE_HIGH}}
     for kind, mdl in models.items():
         cubes = []
         for c in mdl.cubes:
@@ -456,6 +475,18 @@ def outputs():
         put_json(f"assets/radaraddon/models/item/{cb}.json", item)
         put_json(f"assets/radaraddon/blockstates/{cb}.json", blockstate(kind))
         put_json(f"data/radaraddon/loot_tables/blocks/{cb}.json", loot(cb))
+        if kind == G.VV_KIND:
+            # VV-1 谢尔曼 VVSS 重型履带：不画静态方块模型（没有安装板 / 侧裙，空模型只给破坏粒子贴图），物品图标画一整组 VVSS
+            item = to_item_model(mdl, kind, vvss=True)
+            ZF.fix_data(item)
+            items[G.VV_BLOCK] = item
+            put_json(f"assets/radaraddon/models/item/{G.VV_BLOCK}.json", item)
+            bm = {"credit": "radaraddon VVSS track (no static parts), generated by art/track/build.py", "parent": "block/block",
+                  "textures": {"track": TEXTURE, "particle": TEXTURE}, "elements": []}
+            blocks[G.VV_BLOCK] = bm
+            put_json(f"assets/radaraddon/models/block/{G.VV_BLOCK}.json", bm)
+            put_json(f"assets/radaraddon/blockstates/{G.VV_BLOCK}.json", blockstate(kind, G.VV_BLOCK))
+            put_json(f"data/radaraddon/loot_tables/blocks/{G.VV_BLOCK}.json", loot(G.VV_BLOCK))
         if kind == G.IL_KIND:
             # IL-1 重型交错负重轮履带：方块模型 / 方块状态同重型（静态件一样），物品图标画交错轮
             item = to_item_model(mdl, kind, interleave=True)
