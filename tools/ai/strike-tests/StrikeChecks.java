@@ -175,6 +175,10 @@ public final class StrikeChecks {
         check(F.m(true, null, false, false, false, true, true) == TRUE && F.m(false, null, false, false, false, true, true) == OFF, "flak_mood_old_rules_unchanged");
         check(F.m(true, "布景城镇", true, true, false, true, true) == OFF && F.m(true, "x", true, false, false, false, true) == OFF
                 && F.m(true, "x", true, false, false, true, false) == OFF, "flak_mood_needs_untaken_guns_and_player");
+        // user 11-10: true aim below 400 above the town by day, below 300 by night
+        check(!com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatterAt(399, false) && com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatterAt(400, false)
+                && com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatterAt(350, true) && !com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatterAt(299, true)
+                && !com.yourname.radaraddon.campaign.CampaignStrikeFlak.scatterAt(350, false), "flak_mood_true_aim_below_400_day_300_night");
         com.yourname.radaraddon.campaign.CampaignStrikeFlak.setTowns(Set.of(4, 7));
         check(com.yourname.radaraddon.campaign.CampaignStrikeFlak.target(7) && !com.yourname.radaraddon.campaign.CampaignStrikeFlak.target(5)
                 && com.yourname.radaraddon.campaign.CampaignStrikeFlak.any(), "flak_mood_town_set");

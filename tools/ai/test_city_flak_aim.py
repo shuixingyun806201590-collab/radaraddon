@@ -95,6 +95,7 @@ public class ServerLevel { public long time; public final java.util.List<ServerP
   public final java.util.List<net.minecraft.world.entity.Entity> added = new java.util.ArrayList<>();
   public static long key(int x, int y, int z) { return ((long) x & 0x1FFFFF) << 42 | ((long) y & 0x1FFFFF) << 21 | ((long) z & 0x1FFFFF); }
   public long getGameTime() { return time; } public java.util.List<ServerPlayer> players() { return players; }
+  public boolean night; public boolean isNight() { return night; } public int getSeaLevel() { return 63; }   // STRIKE-2 altitude rule (user 11-10)
   public boolean isPositionEntityTicking(net.minecraft.core.BlockPos p) { return ticking.test(p); }
   public boolean isLoaded(net.minecraft.core.BlockPos p) { return true; }
   public int getHeight(net.minecraft.world.level.levelgen.Heightmap.Types t, int x, int z) { return 64; }
