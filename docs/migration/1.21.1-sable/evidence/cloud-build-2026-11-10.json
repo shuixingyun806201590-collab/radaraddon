@@ -1,0 +1,118 @@
+{
+  "checked_at_utc": "2026-11-10T11:34:38.157475+00:00",
+  "branch": "port/1.21.1-sable",
+  "base_commit": "c7b6ebb96ce5eda1891e3d85e7b9c9fd7cd115b2",
+  "scope": "Independent real API compile probe and build runner only. Not a production migration or runtime mod.",
+  "existing_engineering_task": "01a17b04-7650-73e1-ad36-c398185b40c8: latest recorded turn completed; no concurrent work found",
+  "environment": {
+    "MILUKUT": "offline per current environment catalog",
+    "executor": "Authorized cloud task workspace",
+    "global_configuration_changed": false
+  },
+  "source_before_changes": {
+    "method": "GitHub connector, fixed commit, UTF-8 materialization; all 10 Git blob SHA-1 values matched",
+    "files": [
+      {
+        "path": "probes/sable-api/README.md",
+        "git_blob_sha1": "0dec65040115596013269baed67c152f64261ff9"
+      },
+      {
+        "path": "probes/sable-api/build.gradle",
+        "git_blob_sha1": "2f413b7479f3c3ade1eeb39c29f1b81a7d9601b7"
+      },
+      {
+        "path": "probes/sable-api/compile.ps1",
+        "git_blob_sha1": "ba93074c81d2e46d60c4114f5bd01389ccac35f9"
+      },
+      {
+        "path": "probes/sable-api/diagnostics/IdentityApiProbe.java",
+        "git_blob_sha1": "85831c0f020c108b2124e09a04c0753c300d85b6"
+      },
+      {
+        "path": "probes/sable-api/diagnostics/SelectorProbe.java",
+        "git_blob_sha1": "474cc778573e0d77ddcba5e17fc9dbaba3e66256"
+      },
+      {
+        "path": "probes/sable-api/diagnostics/UnixSocketProbe.java",
+        "git_blob_sha1": "8fdbc0977da4e069a69fe60c7c1bb506ebfcb9d9"
+      },
+      {
+        "path": "probes/sable-api/diagnostics/compile-identity.ps1",
+        "git_blob_sha1": "cd640537535042c61c0d1fe825f114f602b57baa"
+      },
+      {
+        "path": "probes/sable-api/diagnostics/compile-identity.sh",
+        "git_blob_sha1": "5cefbd72c442add403e202db12192eb44f1e9777"
+      },
+      {
+        "path": "probes/sable-api/settings.gradle",
+        "git_blob_sha1": "073bdd261b94b2c1f2d49b6ea908a7cc076a3d56"
+      },
+      {
+        "path": "probes/sable-api/src/main/java/com/yourname/radaraddon/probe/SableApiProbe.java",
+        "git_blob_sha1": "dbbe557d589c7c1420c983401186eb0ee41fd706"
+      }
+    ]
+  },
+  "toolchain": {
+    "jdk": {
+      "version": "Eclipse Temurin 21.0.13+9-LTS",
+      "source": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13_9.tar.gz",
+      "checksum_source": "https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse",
+      "sha256": "d7f5d5cf865a2902b70ff549b97586a7d3f234e016f041ab447ea740c7d66d1c",
+      "verified_before_execution": true,
+      "javac_release_21_identity": "PASS",
+      "complete_jdk_files": "java, javac, jar, ct.sym present"
+    },
+    "gradle": {
+      "version": "9.2.1",
+      "sha256": "72f44c9f8ebcb1af43838f45ee5c4aa9c5444898b3468ab3f4af7b6076c5bc3f",
+      "official_checksum_verified": true,
+      "moddev_plugin": "2.0.148"
+    }
+  },
+  "resolved_compile_only_artifacts": [
+    {
+      "coordinate": "dev.ryanhcode.sable:sable-common-1.21.1:2.0.6",
+      "sha256": "1f186af8267c162ea5a707a7e50fb6d08f7704cbab5f88c0edcbd20a1d0be568"
+    },
+    {
+      "coordinate": "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0",
+      "sha256": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed"
+    }
+  ],
+  "results": {
+    "old_proxy_failure": "Resolved with current environment-provided HTTP proxy, process-local properties only",
+    "intermediate_attempt": "Plugin resolved; original trimmed system JDK rejected by Gradle toolchain detection",
+    "fresh_api_compile": "PASS: BUILD SUCCESSFUL in 2m46s; 2 tasks executed, no pre-existing generated Minecraft artifacts",
+    "minecraft": "1.21.1",
+    "neoforge": "21.1.228",
+    "stub_used": false,
+    "initial_runner_check": "PASS: 4s; 2 tasks UP-TO-DATE (not a second fresh build)",
+    "final_runner_check": "PASS: 5s offline after removing only the generated probe .class; compileJava executed, createMinecraftArtifacts UP-TO-DATE",
+    "actual_gradle_proxy_precedence_assertions": "PASS: CLI values override stale GRADLE_OPTS in the Gradle daemon",
+    "runner_unit_tests": "11 PASS, including main environment isolation, rejection and exit-code paths",
+    "negative_incomplete_jdk": "PASS: exit 2 before creating cache directory",
+    "independent_review": "Final runner and its tests reviewed in a separate read-only review; prior JVM-binding and Java 21 GA parser findings fixed; 11 tests rerun successfully. Not whole-migration review.",
+    "full_repository_workspace_check": "NOT RUN: limited probe snapshot, not full repository checkout"
+  },
+  "raw_local_log_sha256": {
+    "gradle-current-proxy.log": "763ef27238a0b14447175f018745c4769de54af50c99f0b714873040a9681341",
+    "gradle-full-jdk.log": "7daf86d9832b5c1b126db0a2fd50a598017c7113ead1c58f0170e94659d52a8f",
+    "runner-compile.log": "e30669b38e69222726c13ba3850b9b2ab8aaab6085d2c0d827f9fbaea81b1881",
+    "runner-final-compile.log": "a8a295d9b34105a21b66add404213edd100a866b0ed08765af01f95b58221674",
+    "runner-tests.log": "5a898e2d4b97fb8cfd455a76e39196e9aba3b8e774ce8a55d93c496622444393",
+    "proxy-precedence.log": "452b59cf62bbd6f8ea4e55fe4e266ccadbac00c0af037cd221422207b68f91ef"
+  },
+  "not_run": [
+    "Complete Sable/Companion/Create/Aeronautics runtime graph",
+    "Registered mod startup",
+    "Dedicated server or client",
+    "UUID lifecycle and coordinate runtime round trips",
+    "Physics and units/thread-safety tests",
+    "Gameplay, performance, save compatibility",
+    "Production source compilation"
+  ],
+  "next": "Resolve and pin runtime graph, then add a separate registered smoke-test project and dedicated-server startup test before UUID/pose runtime checks.",
+  "boundaries": "No main merge, force push, game deployment, real-save change, credential export, TLS bypass or security-setting changes."
+}

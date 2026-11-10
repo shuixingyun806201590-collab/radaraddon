@@ -44,3 +44,12 @@ D0第二次后续：见[构建阻塞与受限验证](BUILD-BLOCKER.md)。JDK-onl
 - jdk.compiler 模块可用，新增 Bash runner 不依赖 javac 启动文件；四项真实身份/生命周期签名编译与 javap 检查通过。不能再以缺少 javac 文件断言编译器完全不存在；完整 JDK/toolchain 能力仍待验证。
 - Gradle 9.2.1 官方下载及 SHA-256 校验通过；当前阻塞是 Gradle JVM 访问配置代理时 Network is unreachable，导致 ModDevGradle 插件解析失败，不是已发现代码编译错误或插件版本不存在。
 - 下一步修通获准依赖访问与工具链后，执行完整 NeoForge 编译，再新增注册 smoke-test mod。所有原有验收场景保留，游戏运行和物理验收均未完成。
+
+### 2026-11-10 更新：云端完整 API 编译 PASS，运行切片尚未开始
+
+- 用当前平台提供的 HTTPS_PROXY 覆盖本次 Gradle 进程里过期的代理值后，ModDevGradle 2.0.148 解析恢复。没有关闭 TLS、修改网络安全设置或使用非官方镜像。
+- 已在独立任务目录安装并校验官方 Temurin JDK 21.0.13+9，包含 javac/jar/ct.sym；真实身份探针 `javac --release 21` 通过。不再缺完整云端 JDK。
+- 固定 c7b6ebb9 的探针 10 文件全部 Git blob hash 匹配。真实 MC1.21.1 / NeoForge21.1.228 / Sable2.0.6 / Companion1.6.0 完整 API 编译成功，2m46s、两项任务实际执行。它不等于生产源码迁移或游戏运行通过。
+- 新增 Linux `probes/sable-api/compile.py`，显式指定 JDK、Gradle、缓存，可使用当前授权代理和已有 trust store，附离线参数/入口回归测试；不依赖写死的临时代理地址。
+- 下一次优先：锁定 Sable/Companion NeoForge 运行包与 Create/Aeronautics 完整依赖图，在另一个隔离 smoke-test 项目注册 mod，再验证专用服启动、UUID 与坐标往返。不要把现有 compileOnly 项目直接称为已可运行。
+- 原 MILUKUT 仍 offline；当前可继续在云端有限源码快照推进。全生产仓库构建、物理/玩法/存档验收均未完成。

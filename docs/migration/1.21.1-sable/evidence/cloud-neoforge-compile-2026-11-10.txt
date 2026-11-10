@@ -1,0 +1,521 @@
+2026-11-10: fresh isolated API compile. Full log, with task root and ephemeral proxy ports redacted.
+
+Initialized native services in: TASK_ROOT/nov9-build/gradle-cache/native
+Initialized jansi services in: TASK_ROOT/nov9-build/gradle-cache/native
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Starting process 'Gradle build daemon'. Working directory: TASK_ROOT/nov9-build/gradle-cache/daemon/9.2.1 Command: TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED -XX:MaxMetaspaceSize=384m -XX:+HeapDumpOnOutOfMemoryError -Xms256m -Xmx512m -Dfile.encoding=UTF-8 -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Duser.country -Duser.language=en -Duser.variant -cp TASK_ROOT/nov9-build/gradle-9.2.1/lib/gradle-daemon-main-9.2.1.jar -javaagent:TASK_ROOT/nov9-build/gradle-9.2.1/lib/agents/gradle-instrumentation-agent-9.2.1.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.2.1
+Successfully started process 'Gradle build daemon'
+An attempt to start the daemon took 0.76 secs.
+The client will now receive all logging from the daemon (pid: 46). The daemon log file: TASK_ROOT/nov9-build/gradle-cache/daemon/9.2.1/daemon-46.out.log
+Daemon will be stopped at the end of the build 
+Using 9 worker leases.
+Operational build model parameters: {requiresToolingModels=false, parallelProjectExecution=false, configureOnDemand=false, configurationCache=false, configurationCacheParallelStore=false, configurationCacheParallelLoad=true, isolatedProjects=false, parallelProjectConfiguration=false, intermediateModelCache=false, parallelToolingApiActions=false, invalidateCoupledProjects=false, modelAsProjectDependency=false, resilientModelBuilding=false}
+Received JVM installation metadata from 'TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9': {JAVA_HOME=TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9, JAVA_VERSION=21.0.13, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13+9-LTS, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13+9-LTS, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+Watching the file system is configured to be enabled if available
+Not watching TASK_ROOT/nov10-source/probes/sable-api since the file system is not supported
+File system watching is active
+Starting Build
+Settings evaluated using settings file 'TASK_ROOT/nov10-source/probes/sable-api/settings.gradle'.
+Projects loaded. Root project using build file 'TASK_ROOT/nov10-source/probes/sable-api/build.gradle'.
+Included projects: [root project 'early-warning-sable-api-probe']
+
+> Configure project :
+Evaluating root project 'early-warning-sable-api-probe' using build file 'TASK_ROOT/nov10-source/probes/sable-api/build.gradle'.
+Resolved plugin [id: 'java-library']
+Resolved plugin [id: 'net.neoforged.moddev', version: '2.0.148']
+All projects evaluated.
+Task name matched 'compileJava'
+Selected primary task 'compileJava' from project :
+Starting process 'command '/usr/lib/jvm/java-21-openjdk-amd64/bin/java''. Working directory: TASK_ROOT/nov9-build/gradle-cache/.tmp/tmp-jvm8685193627325729941probe Command: /usr/lib/jvm/java-21-openjdk-amd64/bin/java -Xmx32m -Xms32m -cp . JavaProbe
+Successfully started process 'command '/usr/lib/jvm/java-21-openjdk-amd64/bin/java''
+Received JVM installation metadata from '/usr/lib/jvm/java-21-openjdk-amd64': {JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64, JAVA_VERSION=21.0.13, JAVA_VENDOR=Debian, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13+9-1-deb13u2-Debian, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13+9-1-deb13u2-Debian, VM_VENDOR=Debian, OS_ARCH=amd64}
+Tasks to be executed: [task ':createMinecraftArtifacts', task ':compileJava']
+Tasks that were excluded: []
+Resolve mutations for :createMinecraftArtifacts (Thread[#81,Execution worker Thread 2,5,main]) started.
+:createMinecraftArtifacts (Thread[#81,Execution worker Thread 2,5,main]) started.
+
+> Task :createMinecraftArtifacts
+Downloading https://maven.neoforged.net/releases/net/neoforged/neoform-runtime/2.0.31/neoform-runtime-2.0.31.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6026428557958455944bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/neoform-runtime/2.0.31/neoform-runtime-2.0.31.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download871498528271255157bin
+Downloading https://maven.neoforged.net/releases/io/codechicken/DiffPatch/2.0.0.36/DiffPatch-2.0.0.36.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5915007168790315841bin
+Downloading https://maven.neoforged.net/releases/io/codechicken/DiffPatch/2.0.0.36/DiffPatch-2.0.0.36.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1107826903558979717bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/AutoRenamingTool/2.0.17/AutoRenamingTool-2.0.17.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3854273088974833886bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/AutoRenamingTool/2.0.17/AutoRenamingTool-2.0.17.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11984895672692936649bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/jst/jst-cli-bundle/2.0.11/jst-cli-bundle-2.0.11.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11254649020816931735bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/jst/jst-cli-bundle/2.0.11/jst-cli-bundle-2.0.11.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3344692425971582724bin
+Downloading https://maven.neoforged.net/releases/net/minecraftforge/mergetool/1.1.7/mergetool-1.1.7.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15178248957250741657bin
+Downloading https://maven.neoforged.net/releases/net/minecraftforge/mergetool/1.1.7/mergetool-1.1.7.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14124522108270798242bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/installertools/4.0.12/installertools-4.0.12.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6042298273033836231bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/installertools/4.0.12/installertools-4.0.12.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1898029950743556807bin
+Downloading https://maven.neoforged.net/releases/net/covers1624/Quack/0.4.10.101/Quack-0.4.10.101.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3829763239779287339bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/it/unimi/dsi/fastutil/8.3.1/fastutil-8.3.1.pom]
+Downloading https://maven.neoforged.net/releases/it/unimi/dsi/fastutil/8.3.1/fastutil-8.3.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7138059119252193739bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/apache/commons/commons-lang3/3.9/commons-lang3-3.9.pom]
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-lang3/3.9/commons-lang3-3.9.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3401772881776858511bin
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-parent/48/commons-parent-48.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5916169379908729816bin
+Downloading https://maven.neoforged.net/releases/org/apache/apache/21/apache-21.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download894415473021054753bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/apache/commons/commons-compress/1.18/commons-compress-1.18.pom]
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-compress/1.18/commons-compress-1.18.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6229812708133332633bin
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-parent/47/commons-parent-47.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17410170808301140366bin
+Downloading https://maven.neoforged.net/releases/org/apache/apache/19/apache-19.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5075342862597885915bin
+Downloading https://maven.neoforged.net/releases/org/tukaani/xz/1.8/xz-1.8.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download673399941719818413bin
+Downloading https://libraries.minecraft.net/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2254283923884104862bin
+Downloading https://maven.neoforged.net/releases/org/sonatype/oss/oss-parent/7/oss-parent-7.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8488082154738683909bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/net/sf/jopt-simple/jopt-simple/6.0-alpha-3/jopt-simple-6.0-alpha-3.pom]
+Downloading https://maven.neoforged.net/releases/net/sf/jopt-simple/jopt-simple/6.0-alpha-3/jopt-simple-6.0-alpha-3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6810661486309093133bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/ow2/asm/asm/9.5/asm-9.5.pom]
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm/9.5/asm-9.5.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6384342303927225355bin
+Downloading https://maven.neoforged.net/releases/org/ow2/ow2/1.5.1/ow2-1.5.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4373084856859090637bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-commons/9.5/asm-commons-9.5.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16603999560461520865bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-tree/9.5/asm-tree-9.5.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7218660633268853910bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/javadoctor/gson-io/2.0.17/gson-io-2.0.17.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12265789040495050088bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/javadoctor/gson-io/2.0.17/gson-io-2.0.17.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11631576831096172196bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/srgutils/1.0.0/srgutils-1.0.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12507696638422847529bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/srgutils/1.0.0/srgutils-1.0.0.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16906194972408360546bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/cli-utils/2.1.4/cli-utils-2.1.4.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4465855833626416042bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/cli-utils/2.1.4/cli-utils-2.1.4.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14264086495538462162bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-util/9.5/asm-util-9.5.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download339104916701904226bin
+Downloading https://maven.neoforged.net/releases/net/minecraftforge/srgutils/0.4.15/srgutils-0.4.15.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9857888380851787243bin
+Downloading https://maven.neoforged.net/releases/net/minecraftforge/srgutils/0.4.15/srgutils-0.4.15.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7368978662574099774bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-commons/9.9.1/asm-commons-9.9.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16107938363050913519bin
+Downloading https://maven.neoforged.net/releases/org/tukaani/xz/1.10/xz-1.10.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2112265636900218875bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/cli-utils/4.0.12/cli-utils-4.0.12.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16572539047155625519bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/cli-utils/4.0.12/cli-utils-4.0.12.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8004412667457546391bin
+Downloading https://libraries.minecraft.net/com/google/code/gson/gson/2.8.9/gson-2.8.9.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6123496527991605225bin
+Downloading https://maven.neoforged.net/releases/com/google/code/gson/gson-parent/2.8.9/gson-parent-2.8.9.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download18366179955121759214bin
+Downloading https://maven.neoforged.net/releases/de/siegmar/fastcsv/2.0.0/fastcsv-2.0.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5715482629053965468bin
+Downloading https://maven.neoforged.net/releases/de/siegmar/fastcsv/2.0.0/fastcsv-2.0.0.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6732191354899192001bin
+Downloading https://maven.neoforged.net/releases/com/nothome/javaxdelta/2.0.1/javaxdelta-2.0.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11279146113241657570bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/13.0.1/accesstransformers-13.0.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13065521358476313989bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/13.0.1/accesstransformers-13.0.1.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8653174991232077605bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/binarypatcher/4.0.12/binarypatcher-4.0.12.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15634148302209131778bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/binarypatcher/4.0.12/binarypatcher-4.0.12.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16106521089620471635bin
+Found locally available resource with matching checksum: [https://libraries.minecraft.net/com/google/code/gson/gson/2.10.1/gson-2.10.1.pom, TASK_ROOT/nov9-build/gradle-cache/caches/modules-2/files-2.1/com.google.code.gson/gson/2.10.1/ce159faf33c1e665e1f3a785a5d678a2b20151bc/gson-2.10.1.pom]
+Found locally available resource with matching checksum: [https://maven.neoforged.net/releases/com/google/code/gson/gson-parent/2.10.1/gson-parent-2.10.1.pom, TASK_ROOT/nov9-build/gradle-cache/caches/modules-2/files-2.1/com.google.code.gson/gson-parent/2.10.1/67ea6db077285dc50a9b0a627763764f0ef4a770/gson-parent-2.10.1.pom]
+Downloading https://maven.neoforged.net/releases/net/neoforged/javadoctor/spec/2.0.17/spec-2.0.17.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3111294321032345358bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/javadoctor/spec/2.0.17/spec-2.0.17.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9579900670080794223bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-analysis/9.5/asm-analysis-9.5.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13954350075233905929bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/ow2/asm/asm/9.9.1/asm-9.9.1.pom]
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm/9.9.1/asm-9.9.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13771126101672699127bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-tree/9.9.1/asm-tree-9.9.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15163469046954526382bin
+Downloading https://maven.neoforged.net/releases/trove/trove/1.0.2/trove-1.0.2.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3355291587943860684bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/at-parser/13.0.1/at-parser-13.0.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11506868194347263036bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/at-parser/13.0.1/at-parser-13.0.1.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7636394106361222439bin
+Downloading https://maven.neoforged.net/releases/net/covers1624/Quack/0.4.10.101/Quack-0.4.10.101.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1786301079997472911bin
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-compress/1.18/commons-compress-1.18.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9996572192758475126bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/binarypatcher/4.0.12/binarypatcher-4.0.12.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8058797178378370457bin
+Downloading https://maven.neoforged.net/releases/org/tukaani/xz/1.10/xz-1.10.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17094389392342912484bin
+Downloading https://maven.neoforged.net/releases/net/sf/jopt-simple/jopt-simple/6.0-alpha-3/jopt-simple-6.0-alpha-3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13554938799121050575bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-util/9.5/asm-util-9.5.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4444075495208621497bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/13.0.1/accesstransformers-13.0.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9973300951547754080bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-commons/9.9.1/asm-commons-9.9.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1001209435458703132bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-analysis/9.5/asm-analysis-9.5.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9480520414911983553bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-tree/9.9.1/asm-tree-9.9.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4237481888029004091bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm/9.9.1/asm-9.9.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13020059439540660850bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/javadoctor/gson-io/2.0.17/gson-io-2.0.17.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5081612689451041807bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/srgutils/1.0.0/srgutils-1.0.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12145838182595789981bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/cli-utils/4.0.12/cli-utils-4.0.12.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4002522869880929108bin
+Downloading https://maven.neoforged.net/releases/net/minecraftforge/srgutils/0.4.15/srgutils-0.4.15.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17428252099636889521bin
+Found locally available resource with matching checksum: [https://libraries.minecraft.net/com/google/code/gson/gson/2.10.1/gson-2.10.1.jar, TASK_ROOT/nov9-build/gradle-cache/caches/modules-2/files-2.1/com.google.code.gson/gson/2.10.1/b3add478d4382b78ea20b1671390a858002feb6c/gson-2.10.1.jar]
+Downloading https://maven.neoforged.net/releases/de/siegmar/fastcsv/2.0.0/fastcsv-2.0.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1252829245350419731bin
+Downloading https://maven.neoforged.net/releases/com/nothome/javaxdelta/2.0.1/javaxdelta-2.0.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17185964256761589046bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/javadoctor/spec/2.0.17/spec-2.0.17.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17398382260174163065bin
+Downloading https://maven.neoforged.net/releases/trove/trove/1.0.2/trove-1.0.2.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12543199620065684125bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/at-parser/13.0.1/at-parser-13.0.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2068818506198843809bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/jst/jst-cli-bundle/2.0.11/jst-cli-bundle-2.0.11.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7365447950386615384bin
+Downloading https://maven.neoforged.net/releases/io/codechicken/DiffPatch/2.0.0.36/DiffPatch-2.0.0.36-all.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16716904767123275679bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/installertools/4.0.12/installertools-4.0.12-fatjar.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download391873527499004728bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/AutoRenamingTool/2.0.17/AutoRenamingTool-2.0.17.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4639341436295863560bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/AutoRenamingTool/2.0.17/AutoRenamingTool-2.0.17-all.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6318651933510086593bin
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-lang3/3.9/commons-lang3-3.9.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13669006479226491005bin
+Downloading https://maven.neoforged.net/releases/net/minecraftforge/mergetool/1.1.7/mergetool-1.1.7-fatjar.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15455409221996483146bin
+Downloading https://maven.neoforged.net/releases/it/unimi/dsi/fastutil/8.3.1/fastutil-8.3.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download421579131415296592bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.228/neoforge-21.1.228.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12752696623817179766bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.228/neoforge-21.1.228.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5865313519930165885bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/neoform/1.21.1-20240808.144430/neoform-1.21.1-20240808.144430.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6119955147761416751bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/neoform/1.21.1-20240808.144430/neoform-1.21.1-20240808.144430.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1948090756909474692bin
+Downloading https://maven.neoforged.net/releases/org/vineflower/vineflower/1.10.1/vineflower-1.10.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1833856821208721278bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/mergetool/2.0.3/mergetool-2.0.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17408677593830224566bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/mergetool/2.0.3/mergetool-2.0.3.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14583870888350384357bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/AutoRenamingTool/2.0.3/AutoRenamingTool-2.0.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9337034988607011615bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/AutoRenamingTool/2.0.3/AutoRenamingTool-2.0.3.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14529245467997038795bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/installertools/2.1.2/installertools-2.1.2.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7163816138482954779bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/installertools/2.1.2/installertools-2.1.2.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13379313051367503616bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/AutoRenamingTool/2.0.3/AutoRenamingTool-2.0.3-all.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1338795396321962197bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/neoform/1.21.1-20240808.144430/neoform-1.21.1-20240808.144430.zip to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13647934936684426013bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/mergetool/2.0.3/mergetool-2.0.3-fatjar.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4154083396706736262bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/installertools/installertools/2.1.2/installertools-2.1.2-fatjar.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4708340477797932421bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.228/neoforge-21.1.228-userdev.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1076144647521398670bin
+Downloading https://maven.neoforged.net/releases/org/vineflower/vineflower/1.10.1/vineflower-1.10.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4589468200811577431bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.228/neoforge-21.1.228-sources.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11309577835018085393bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/fancymodloader/loader/4.0.42/loader-4.0.42.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6477521638987989107bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/fancymodloader/loader/4.0.42/loader-4.0.42.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2460439605448126398bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/fancymodloader/earlydisplay/4.0.42/earlydisplay-4.0.42.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1260744319450053567bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/fancymodloader/earlydisplay/4.0.42/earlydisplay-4.0.42.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3846049106413974810bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/10.0.1/accesstransformers-10.0.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download18382044609831222549bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/10.0.1/accesstransformers-10.0.1.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11533344514201279665bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/bus/8.0.5/bus-8.0.5.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10101245332322337981bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/bus/8.0.5/bus-8.0.5.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13257448166044138835bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/coremods/7.0.3/coremods-7.0.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6063542808591709349bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/coremods/7.0.3/coremods-7.0.3.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14114295808875642134bin
+Downloading https://maven.neoforged.net/releases/cpw/mods/modlauncher/11.0.5/modlauncher-11.0.5.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8889422919216492318bin
+Downloading https://maven.neoforged.net/releases/cpw/mods/modlauncher/11.0.5/modlauncher-11.0.5.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6509185340408902800bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/mergetool/2.0.0/mergetool-2.0.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14551953119212105318bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/mergetool/2.0.0/mergetool-2.0.0.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1111670491333889388bin
+Downloading https://maven.neoforged.net/releases/com/electronwill/night-config/core/3.8.3/core-3.8.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7161144683363995514bin
+Downloading https://maven.neoforged.net/releases/com/electronwill/night-config/core/3.8.3/core-3.8.3.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16693437595470632109bin
+Downloading https://maven.neoforged.net/releases/com/electronwill/night-config/toml/3.8.3/toml-3.8.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16265398142598708976bin
+Downloading https://maven.neoforged.net/releases/com/electronwill/night-config/toml/3.8.3/toml-3.8.3.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download840367239657176458bin
+Downloading https://maven.neoforged.net/releases/org/apache/maven/maven-artifact/3.8.5/maven-artifact-3.8.5.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1015164727605487125bin
+Downloading https://maven.neoforged.net/releases/org/apache/maven/maven/3.8.5/maven-3.8.5.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15281521917575206600bin
+Downloading https://maven.neoforged.net/releases/org/apache/maven/maven-parent/35/maven-parent-35.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17657112273485967237bin
+Downloading https://maven.neoforged.net/releases/org/apache/apache/25/apache-25.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7252999919198921522bin
+Downloading https://maven.neoforged.net/releases/net/jodah/typetools/0.6.3/typetools-0.6.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12277189468090478976bin
+Downloading https://maven.neoforged.net/releases/net/minecrell/terminalconsoleappender/1.3.0/terminalconsoleappender-1.3.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9670592925260549272bin
+Downloading https://maven.neoforged.net/releases/net/minecrell/terminalconsoleappender/1.3.0/terminalconsoleappender-1.3.0.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2805936505489029268bin
+Downloading https://maven.neoforged.net/releases/net/fabricmc/sponge-mixin/0.15.2+mixin.0.8.7/sponge-mixin-0.15.2+mixin.0.8.7.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11362787127444751439bin
+Downloading https://maven.neoforged.net/releases/org/openjdk/nashorn/nashorn-core/15.4/nashorn-core-15.4.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17178520303366617189bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/JarJarSelector/0.4.1/JarJarSelector-0.4.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6255620987564963058bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/JarJarSelector/0.4.1/JarJarSelector-0.4.1.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8474918525022542375bin
+Downloading https://libraries.minecraft.net/org/apache/commons/commons-lang3/3.14.0/commons-lang3-3.14.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8245777658558796732bin
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-parent/64/commons-parent-64.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16446280992516572032bin
+Downloading https://maven.neoforged.net/releases/org/apache/apache/30/apache-30.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1330651015607227653bin
+Downloading https://maven.neoforged.net/releases/org/junit/junit-bom/5.10.0/junit-bom-5.10.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2111003844067276398bin
+Downloading https://maven.neoforged.net/releases/org/junit/junit-bom/5.10.0/junit-bom-5.10.0.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5347518390118827474bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/JarJarMetadata/0.4.1/JarJarMetadata-0.4.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11755743829164789047bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/JarJarMetadata/0.4.1/JarJarMetadata-0.4.1.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1230284477920837238bin
+Downloading https://maven.neoforged.net/releases/cpw/mods/securejarhandler/3.0.8/securejarhandler-3.0.8.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2489007641331003127bin
+Downloading https://maven.neoforged.net/releases/cpw/mods/securejarhandler/3.0.8/securejarhandler-3.0.8.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4340186779332685479bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/ow2/asm/asm/9.8/asm-9.8.pom]
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm/9.8/asm-9.8.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17027234278836139239bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-commons/9.8/asm-commons-9.8.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2462975873397064950bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-tree/9.8/asm-tree-9.8.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15779446263747703510bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-util/9.8/asm-util-9.8.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5460461731403582924bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-analysis/9.8/asm-analysis-9.8.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download18111347195522909354bin
+Downloading https://maven.neoforged.net/releases/cpw/mods/bootstraplauncher/2.0.2/bootstraplauncher-2.0.2.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14086625969734526818bin
+Downloading https://maven.neoforged.net/releases/cpw/mods/bootstraplauncher/2.0.2/bootstraplauncher-2.0.2.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4111767890251791193bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/JarJarFileSystems/0.4.1/JarJarFileSystems-0.4.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6701149252687048511bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/JarJarFileSystems/0.4.1/JarJarFileSystems-0.4.1.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7745924066773067649bin
+Downloading https://maven.neoforged.net/releases/io/github/llamalad7/mixinextras-neoforge/0.5.3/mixinextras-neoforge-0.5.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8548414092500940096bin
+Downloading https://maven.neoforged.net/mojang-meta/net/neoforged/minecraft-dependencies/1.21.1/minecraft-dependencies-1.21.1.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12056753039239692155bin
+Downloading https://maven.neoforged.net/releases/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3051238569912156055bin
+Downloading https://maven.neoforged.net/releases/org/jetbrains/annotations/24.1.0/annotations-24.1.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download18143206019600555607bin
+Downloading https://libraries.minecraft.net/ca/weblite/java-objc-bridge/1.1/java-objc-bridge-1.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4754769473217706179bin
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-api/2.22.1/log4j-api-2.22.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8627698265610232190bin
+Downloading https://maven.neoforged.net/releases/org/apache/logging/log4j/log4j/2.22.1/log4j-2.22.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9423299574161499513bin
+Downloading https://maven.neoforged.net/releases/org/apache/logging/log4j/log4j-bom/2.22.1/log4j-bom-2.22.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12960469426238764838bin
+Downloading https://maven.neoforged.net/releases/org/apache/logging/logging-parent/10.5.0/logging-parent-10.5.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17418774252516037807bin
+Downloading https://maven.neoforged.net/releases/org/apache/apache/31/apache-31.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download938586934025982048bin
+Downloading https://maven.neoforged.net/releases/org/codehaus/groovy/groovy-bom/3.0.19/groovy-bom-3.0.19.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9810598214980850512bin
+Downloading https://maven.neoforged.net/releases/com/fasterxml/jackson/jackson-bom/2.16.0/jackson-bom-2.16.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4948603049343243756bin
+Downloading https://maven.neoforged.net/releases/com/fasterxml/jackson/jackson-parent/2.16/jackson-parent-2.16.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11261882093842209611bin
+Downloading https://maven.neoforged.net/releases/com/fasterxml/oss-parent/56/oss-parent-56.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3103750448871197668bin
+Downloading https://maven.neoforged.net/releases/jakarta/platform/jakarta.jakartaee-bom/9.1.0/jakarta.jakartaee-bom-9.1.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6095960136567891338bin
+Downloading https://maven.neoforged.net/releases/jakarta/platform/jakartaee-api-parent/9.1.0/jakartaee-api-parent-9.1.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4798947486433819701bin
+Downloading https://maven.neoforged.net/releases/org/eclipse/ee4j/project/1.0.7/project-1.0.7.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10976151338129240916bin
+Downloading https://maven.neoforged.net/releases/org/eclipse/jetty/jetty-bom/9.4.53.v20231009/jetty-bom-9.4.53.v20231009.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9612115454738429277bin
+Downloading https://maven.neoforged.net/releases/org/junit/junit-bom/5.10.1/junit-bom-5.10.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4680112337035735631bin
+Downloading https://maven.neoforged.net/releases/org/junit/junit-bom/5.10.1/junit-bom-5.10.1.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10673560313112670447bin
+Downloading https://maven.neoforged.net/releases/io/fabric8/kubernetes-client-bom/5.12.4/kubernetes-client-bom-5.12.4.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3670198510958018376bin
+Downloading https://maven.neoforged.net/releases/org/mockito/mockito-bom/4.11.0/mockito-bom-4.11.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4823097627575413415bin
+Downloading https://maven.neoforged.net/releases/io/netty/netty-bom/4.1.104.Final/netty-bom-4.1.104.Final.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15896207805957432631bin
+Downloading https://libraries.minecraft.net/com/google/guava/guava/31.1-jre/guava-31.1-jre.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download988371927354070977bin
+Downloading https://maven.neoforged.net/releases/com/google/guava/guava-parent/31.1-jre/guava-parent-31.1-jre.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16053276939775721827bin
+Downloading https://libraries.minecraft.net/com/google/code/gson/gson/2.10/gson-2.10.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5693755998134117538bin
+Downloading https://maven.neoforged.net/releases/com/google/code/gson/gson-parent/2.10/gson-parent-2.10.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5977717982189848805bin
+Downloading https://libraries.minecraft.net/com/mojang/logging/1.1.1/logging-1.1.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12430100840333689163bin
+Downloading https://libraries.minecraft.net/com/mojang/logging/1.1.1/logging-1.1.1.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10051994481244840281bin
+Downloading https://libraries.minecraft.net/org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download699479121569892170bin
+Downloading https://maven.neoforged.net/releases/org/slf4j/slf4j-parent/2.0.9/slf4j-parent-2.0.9.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7916479363910542010bin
+Downloading https://maven.neoforged.net/releases/org/slf4j/slf4j-bom/2.0.9/slf4j-bom-2.0.9.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14442561027139028355bin
+Downloading https://maven.neoforged.net/releases/org/antlr/antlr4-runtime/4.13.1/antlr4-runtime-4.13.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2293370731166029680bin
+Downloading https://maven.neoforged.net/releases/org/antlr/antlr4-master/4.13.1/antlr4-master-4.13.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3586071416659902215bin
+Downloading https://maven.neoforged.net/releases/org/sonatype/oss/oss-parent/9/oss-parent-9.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12281556957884064325bin
+Downloading https://maven.neoforged.net/releases/org/codehaus/plexus/plexus-utils/3.3.0/plexus-utils-3.3.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4169180409893335391bin
+Downloading https://maven.neoforged.net/releases/org/codehaus/plexus/plexus/5.1/plexus-5.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7856128657982037129bin
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-core/2.8.1/log4j-core-2.8.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12039985342706599532bin
+Downloading https://maven.neoforged.net/releases/org/apache/logging/log4j/log4j/2.8.1/log4j-2.8.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12691331129585791158bin
+Downloading https://maven.neoforged.net/releases/org/apache/logging/logging-parent/1/logging-parent-1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10334354744907229248bin
+Downloading https://maven.neoforged.net/releases/org/apache/apache/18/apache-18.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8642401950014264766bin
+Downloading https://maven.neoforged.net/releases/org/jline/jline-reader/3.20.0/jline-reader-3.20.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2664764981645308001bin
+Downloading https://maven.neoforged.net/releases/org/jline/jline-parent/3.20.0/jline-parent-3.20.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3727199972649258194bin
+Downloading https://maven.neoforged.net/releases/com/machinezoo/noexception/noexception/1.7.1/noexception-1.7.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9337515170043647536bin
+Downloading https://libraries.minecraft.net/com/google/guava/guava/32.1.2-jre/guava-32.1.2-jre.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4271042071346487510bin
+Downloading https://maven.neoforged.net/releases/com/google/guava/guava-parent/32.1.2-jre/guava-parent-32.1.2-jre.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15763025771317072237bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/com/google/guava/guava/32.1.2-jre/guava-32.1.2-jre.module]
+Downloading https://libraries.minecraft.net/com/mojang/logging/1.2.7/logging-1.2.7.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1721066299379323991bin
+Downloading https://libraries.minecraft.net/com/mojang/logging/1.2.7/logging-1.2.7.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download584174710973867914bin
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-core/2.22.1/log4j-core-2.22.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1283861655693232204bin
+Downloading https://libraries.minecraft.net/com/github/oshi/oshi-core/6.4.10/oshi-core-6.4.10.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3361509438350612882bin
+Downloading https://maven.neoforged.net/releases/com/github/oshi/oshi-parent/6.4.10/oshi-parent-6.4.10.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2542686709265721714bin
+Downloading https://libraries.minecraft.net/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download18108079867315961437bin
+Downloading https://maven.neoforged.net/releases/com/google/guava/guava-parent/26.0-android/guava-parent-26.0-android.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1349777860919930753bin
+Downloading https://libraries.minecraft.net/com/ibm/icu/icu4j/73.2/icu4j-73.2.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13678765672463330773bin
+Cache entries evicted. In-memory cache of TASK_ROOT/nov10-source/probes/sable-api/.gradle/9.2.1/checksums/sha1-checksums.bin: Size{379} MaxSize{400}, CacheStats{hitCount=126, missCount=379, loadSuccessCount=380, loadExceptionCount=0, totalLoadTime=60657058, evictionCount=1} 
+Performance may suffer from in-memory cache misses. Increase max heap size of Gradle build process to reduce cache misses.
+Downloading https://libraries.minecraft.net/com/mojang/authlib/6.0.54/authlib-6.0.54.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1242984496967636107bin
+Downloading https://libraries.minecraft.net/com/mojang/authlib/6.0.54/authlib-6.0.54.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1213395422946232114bin
+Downloading https://libraries.minecraft.net/com/mojang/blocklist/1.0.10/blocklist-1.0.10.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9957690182931054221bin
+Downloading https://libraries.minecraft.net/com/mojang/brigadier/1.3.10/brigadier-1.3.10.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8327991199758138121bin
+Downloading https://libraries.minecraft.net/com/mojang/datafixerupper/8.0.16/datafixerupper-8.0.16.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4729649394179741344bin
+Downloading https://libraries.minecraft.net/com/mojang/datafixerupper/8.0.16/datafixerupper-8.0.16.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5969050444277182840bin
+Downloading https://libraries.minecraft.net/com/mojang/patchy/2.2.10/patchy-2.2.10.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12020897287672691437bin
+Downloading https://libraries.minecraft.net/com/mojang/text2speech/1.17.9/text2speech-1.17.9.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5002163893170119787bin
+Downloading https://libraries.minecraft.net/com/mojang/text2speech/1.17.9/text2speech-1.17.9.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17292995971995270029bin
+Downloading https://libraries.minecraft.net/commons-codec/commons-codec/1.16.0/commons-codec-1.16.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6461811019351871659bin
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-parent/58/commons-parent-58.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16296388660738522255bin
+Downloading https://maven.neoforged.net/releases/org/apache/apache/29/apache-29.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16140406227594267607bin
+Downloading https://maven.neoforged.net/releases/org/junit/junit-bom/5.9.3/junit-bom-5.9.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7984555540948398300bin
+Downloading https://maven.neoforged.net/releases/org/junit/junit-bom/5.9.3/junit-bom-5.9.3.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16519440750929437104bin
+Downloading https://libraries.minecraft.net/commons-io/commons-io/2.15.1/commons-io-2.15.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14669034116673222486bin
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-parent/65/commons-parent-65.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13781938698459542333bin
+Downloading https://libraries.minecraft.net/commons-logging/commons-logging/1.2/commons-logging-1.2.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13600615035271211468bin
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-parent/34/commons-parent-34.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14497106901077157072bin
+Downloading https://maven.neoforged.net/releases/org/apache/apache/13/apache-13.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8868028731172800736bin
+Downloading https://libraries.minecraft.net/io/netty/netty-buffer/4.1.97.Final/netty-buffer-4.1.97.Final.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4652895844961226529bin
+Downloading https://maven.neoforged.net/releases/io/netty/netty-parent/4.1.97.Final/netty-parent-4.1.97.Final.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6715254403662472480bin
+Downloading https://libraries.minecraft.net/io/netty/netty-codec/4.1.97.Final/netty-codec-4.1.97.Final.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17740368999052936471bin
+Downloading https://libraries.minecraft.net/io/netty/netty-common/4.1.97.Final/netty-common-4.1.97.Final.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12710241789585918663bin
+Downloading https://libraries.minecraft.net/io/netty/netty-handler/4.1.97.Final/netty-handler-4.1.97.Final.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16267296733464726383bin
+Downloading https://libraries.minecraft.net/io/netty/netty-resolver/4.1.97.Final/netty-resolver-4.1.97.Final.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15957505416985425506bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-classes-epoll/4.1.97.Final/netty-transport-classes-epoll-4.1.97.Final.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16920415763707616252bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-unix-common/4.1.97.Final/netty-transport-native-unix-common-4.1.97.Final.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2023624681056071272bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport/4.1.97.Final/netty-transport-4.1.97.Final.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16080326579887459774bin
+Downloading https://libraries.minecraft.net/it/unimi/dsi/fastutil/8.5.12/fastutil-8.5.12.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download783979937927869679bin
+Downloading https://libraries.minecraft.net/net/java/dev/jna/jna-platform/5.14.0/jna-platform-5.14.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15273632456639755462bin
+Cache entries evicted. In-memory cache of TASK_ROOT/nov10-source/probes/sable-api/.gradle/9.2.1/checksums/sha1-checksums.bin: Size{400} MaxSize{400}, CacheStats{hitCount=156, missCount=440, loadSuccessCount=441, loadExceptionCount=0, totalLoadTime=66177136, evictionCount=41} 
+Performance may suffer from in-memory cache misses. Increase max heap size of Gradle build process to reduce cache misses.
+Downloading https://libraries.minecraft.net/net/java/dev/jna/jna/5.14.0/jna-5.14.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13547632712888900088bin
+Downloading https://libraries.minecraft.net/org/apache/commons/commons-compress/1.26.0/commons-compress-1.26.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5942531154065120911bin
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-parent/66/commons-parent-66.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16390287875725270549bin
+Downloading https://libraries.minecraft.net/org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7535283546326049659bin
+Downloading https://maven.neoforged.net/releases/org/apache/httpcomponents/httpcomponents-client/4.5.13/httpcomponents-client-4.5.13.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10735176958972018599bin
+Downloading https://maven.neoforged.net/releases/org/apache/httpcomponents/httpcomponents-parent/11/httpcomponents-parent-11.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12977929647417613874bin
+Downloading https://libraries.minecraft.net/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10999174845384692083bin
+Downloading https://maven.neoforged.net/releases/org/apache/httpcomponents/httpcomponents-core/4.4.16/httpcomponents-core-4.4.16.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download339818014819339187bin
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-slf4j2-impl/2.22.1/log4j-slf4j2-impl-2.22.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1600067031155538960bin
+Downloading https://libraries.minecraft.net/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12974042986906063757bin
+Downloading https://libraries.minecraft.net/org/joml/joml/1.10.5/joml-1.10.5.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17408099365811431571bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13740100138198937745bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15509467199401949077bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2795921720323478009bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9716637766132534205bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7120594079294649958bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14434141678759921912bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download76571059822263230bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12539055761917926783bin
+Downloading https://libraries.minecraft.net/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11197606769816625121bin
+Cache entries evicted. In-memory cache of TASK_ROOT/nov10-source/probes/sable-api/.gradle/9.2.1/checksums/sha1-checksums.bin: Size{400} MaxSize{400}, CacheStats{hitCount=189, missCount=480, loadSuccessCount=481, loadExceptionCount=0, totalLoadTime=70593491, evictionCount=81} 
+Performance may suffer from in-memory cache misses. Increase max heap size of Gradle build process to reduce cache misses.
+Downloading https://maven.neoforged.net/releases/org/jline/jline-terminal/3.20.0/jline-terminal-3.20.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11094245530725735110bin
+Downloading https://maven.neoforged.net/releases/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download145431080552929569bin
+Downloading https://maven.neoforged.net/releases/org/checkerframework/checker-qual/3.33.0/checker-qual-3.33.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8813123614614897777bin
+Downloading https://maven.neoforged.net/releases/org/checkerframework/checker-qual/3.33.0/checker-qual-3.33.0.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17824253864555576655bin
+Downloading https://maven.neoforged.net/releases/com/google/errorprone/error_prone_annotations/2.18.0/error_prone_annotations-2.18.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2105902020074969010bin
+Downloading https://maven.neoforged.net/releases/com/google/errorprone/error_prone_parent/2.18.0/error_prone_parent-2.18.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download855746057365647399bin
+Downloading https://maven.neoforged.net/releases/com/google/j2objc/j2objc-annotations/2.8/j2objc-annotations-2.8.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4667070412027352533bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/fancymodloader/earlydisplay/4.0.42/earlydisplay-4.0.42.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15959604528327079053bin
+Downloading https://maven.neoforged.net/releases/com/electronwill/night-config/toml/3.8.3/toml-3.8.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download560793298083116434bin
+Downloading https://maven.neoforged.net/releases/com/electronwill/night-config/core/3.8.3/core-3.8.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8064414941457781497bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/JarJarSelector/0.4.1/JarJarSelector-0.4.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9556760548828838224bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/JarJarMetadata/0.4.1/JarJarMetadata-0.4.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7699272956406012269bin
+Downloading https://maven.neoforged.net/releases/org/apache/maven/maven-artifact/3.8.5/maven-artifact-3.8.5.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8231175536298297137bin
+Downloading https://maven.neoforged.net/releases/net/jodah/typetools/0.6.3/typetools-0.6.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1526389994079311810bin
+Downloading https://maven.neoforged.net/releases/net/minecrell/terminalconsoleappender/1.3.0/terminalconsoleappender-1.3.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14978078592815582155bin
+Downloading https://maven.neoforged.net/releases/net/fabricmc/sponge-mixin/0.15.2+mixin.0.8.7/sponge-mixin-0.15.2+mixin.0.8.7.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4938030589990963074bin
+Downloading https://maven.neoforged.net/releases/org/openjdk/nashorn/nashorn-core/15.4/nashorn-core-15.4.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13413603728315923118bin
+Downloading https://libraries.minecraft.net/org/apache/commons/commons-lang3/3.14.0/commons-lang3-3.14.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16168094610193381741bin
+Downloading https://maven.neoforged.net/releases/cpw/mods/securejarhandler/3.0.8/securejarhandler-3.0.8.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13969512763100078246bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-commons/9.8/asm-commons-9.8.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10750420873119434984bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-util/9.8/asm-util-9.8.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download18372146762877850455bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-analysis/9.8/asm-analysis-9.8.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5462183528541983601bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm-tree/9.8/asm-tree-9.8.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9394635451033148722bin
+Downloading https://maven.neoforged.net/releases/org/ow2/asm/asm/9.8/asm-9.8.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9778392151686239642bin
+Downloading https://maven.neoforged.net/releases/cpw/mods/bootstraplauncher/2.0.2/bootstraplauncher-2.0.2.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15245273607635882269bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/JarJarFileSystems/0.4.1/JarJarFileSystems-0.4.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download745742209366520516bin
+Downloading https://maven.neoforged.net/releases/io/github/llamalad7/mixinextras-neoforge/0.5.3/mixinextras-neoforge-0.5.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14514292413440847553bin
+Downloading https://libraries.minecraft.net/com/google/guava/guava/32.1.2-jre/guava-32.1.2-jre.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10454951701832465243bin
+Downloading https://maven.neoforged.net/releases/com/google/code/findbugs/jsr305/3.0.2/jsr305-3.0.2.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15983212788572401760bin
+Downloading https://maven.neoforged.net/releases/org/jetbrains/annotations/24.1.0/annotations-24.1.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4285609036291804120bin
+Downloading https://libraries.minecraft.net/ca/weblite/java-objc-bridge/1.1/java-objc-bridge-1.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8322664903547825073bin
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-core/2.22.1/log4j-core-2.22.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14666827490921288340bin
+Cache entries evicted. In-memory cache of TASK_ROOT/nov10-source/probes/sable-api/.gradle/9.2.1/checksums/sha1-checksums.bin: Size{400} MaxSize{400}, CacheStats{hitCount=195, missCount=520, loadSuccessCount=521, loadExceptionCount=0, totalLoadTime=75796925, evictionCount=121} 
+Performance may suffer from in-memory cache misses. Increase max heap size of Gradle build process to reduce cache misses.
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-api/2.22.1/log4j-api-2.22.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2108074286794277914bin
+Downloading https://libraries.minecraft.net/com/mojang/logging/1.2.7/logging-1.2.7.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5266155913345031564bin
+Downloading https://libraries.minecraft.net/org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12412436508950285715bin
+Downloading https://maven.neoforged.net/releases/org/antlr/antlr4-runtime/4.13.1/antlr4-runtime-4.13.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1065116928144835378bin
+Downloading https://maven.neoforged.net/releases/org/codehaus/plexus/plexus-utils/3.3.0/plexus-utils-3.3.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3935994922880660599bin
+Downloading https://maven.neoforged.net/releases/org/jline/jline-reader/3.20.0/jline-reader-3.20.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14899329390251564285bin
+Downloading https://maven.neoforged.net/releases/com/machinezoo/noexception/noexception/1.7.1/noexception-1.7.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10259810876953562688bin
+Downloading https://libraries.minecraft.net/com/github/oshi/oshi-core/6.4.10/oshi-core-6.4.10.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17619452309088968373bin
+Downloading https://libraries.minecraft.net/com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17497958161669537624bin
+Downloading https://libraries.minecraft.net/com/ibm/icu/icu4j/73.2/icu4j-73.2.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4456514550053770929bin
+Downloading https://libraries.minecraft.net/com/mojang/authlib/6.0.54/authlib-6.0.54.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9007837137431216000bin
+Downloading https://libraries.minecraft.net/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15352308073443010507bin
+Downloading https://libraries.minecraft.net/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1312505665347550519bin
+Downloading https://maven.neoforged.net/releases/cpw/mods/modlauncher/11.0.5/modlauncher-11.0.5.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14715551580070856447bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/mergetool/2.0.3/mergetool-2.0.3-api.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11952053620956757963bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/fancymodloader/loader/4.0.42/loader-4.0.42.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4842599820348375891bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/10.0.1/accesstransformers-10.0.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6699479650238037156bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/coremods/7.0.3/coremods-7.0.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8848278997637765309bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/bus/8.0.5/bus-8.0.5.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15622717120757203150bin
+Downloading https://libraries.minecraft.net/com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9715119462409232753bin
+Downloading https://libraries.minecraft.net/io/netty/netty-handler/4.1.97.Final/netty-handler-4.1.97.Final.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10501964259591059115bin
+Downloading https://libraries.minecraft.net/io/netty/netty-resolver/4.1.97.Final/netty-resolver-4.1.97.Final.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5090043876367147064bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-classes-epoll/4.1.97.Final/netty-transport-classes-epoll-4.1.97.Final.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1206874522768423793bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-unix-common/4.1.97.Final/netty-transport-native-unix-common-4.1.97.Final.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12748534425939528027bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport/4.1.97.Final/netty-transport-4.1.97.Final.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4407396984585115692bin
+Downloading https://libraries.minecraft.net/it/unimi/dsi/fastutil/8.5.12/fastutil-8.5.12.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16501367275374625253bin
+Downloading https://libraries.minecraft.net/net/java/dev/jna/jna-platform/5.14.0/jna-platform-5.14.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5558607518973706201bin
+Downloading https://libraries.minecraft.net/net/java/dev/jna/jna/5.14.0/jna-5.14.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6584348949228111333bin
+Downloading https://libraries.minecraft.net/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11767958647844467741bin
+Downloading https://libraries.minecraft.net/org/apache/commons/commons-compress/1.26.0/commons-compress-1.26.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12161441383292723323bin
+Downloading https://libraries.minecraft.net/org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2669597703275827635bin
+Downloading https://libraries.minecraft.net/org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17003884600251278635bin
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-slf4j2-impl/2.22.1/log4j-slf4j2-impl-2.22.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6283993551637758318bin
+Downloading https://libraries.minecraft.net/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5444851862013163036bin
+Downloading https://libraries.minecraft.net/org/joml/joml/1.10.5/joml-1.10.5.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12710341240315594733bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12458327709216351783bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6726385290152243146bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1056038701242525101bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11956303123809459151bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3385448823904778356bin
+Cache entries evicted. In-memory cache of TASK_ROOT/nov10-source/probes/sable-api/.gradle/9.2.1/checksums/sha1-checksums.bin: Size{400} MaxSize{400}, CacheStats{hitCount=195, missCount=560, loadSuccessCount=561, loadExceptionCount=0, totalLoadTime=83531687, evictionCount=161} 
+Performance may suffer from in-memory cache misses. Increase max heap size of Gradle build process to reduce cache misses.
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14076406853005074909bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2141358855001755612bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13086790059066203984bin
+Downloading https://libraries.minecraft.net/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9740082452924259253bin
+Downloading https://maven.neoforged.net/releases/org/jline/jline-terminal/3.20.0/jline-terminal-3.20.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10081616852268811264bin
+Downloading https://maven.neoforged.net/releases/com/google/guava/listenablefuture/9999.0-empty-to-avoid-conflict-with-guava/listenablefuture-9999.0-empty-to-avoid-conflict-with-guava.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9100257551694902908bin
+Downloading https://maven.neoforged.net/releases/org/checkerframework/checker-qual/3.33.0/checker-qual-3.33.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10976574407881380304bin
+Downloading https://maven.neoforged.net/releases/com/google/errorprone/error_prone_annotations/2.18.0/error_prone_annotations-2.18.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download9217485019922972557bin
+Downloading https://maven.neoforged.net/releases/com/google/j2objc/j2objc-annotations/2.8/j2objc-annotations-2.8.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download17464906853899317053bin
+Downloading https://libraries.minecraft.net/io/netty/netty-buffer/4.1.97.Final/netty-buffer-4.1.97.Final.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5045994577807820740bin
+Downloading https://libraries.minecraft.net/commons-logging/commons-logging/1.2/commons-logging-1.2.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download611124039645217735bin
+Downloading https://libraries.minecraft.net/io/netty/netty-common/4.1.97.Final/netty-common-4.1.97.Final.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3445724429564288687bin
+Downloading https://libraries.minecraft.net/com/mojang/patchy/2.2.10/patchy-2.2.10.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download14112096368344382346bin
+Downloading https://libraries.minecraft.net/io/netty/netty-codec/4.1.97.Final/netty-codec-4.1.97.Final.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5261295293874732074bin
+Downloading https://libraries.minecraft.net/commons-codec/commons-codec/1.16.0/commons-codec-1.16.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6381852591842393277bin
+Downloading https://libraries.minecraft.net/commons-io/commons-io/2.15.1/commons-io-2.15.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download701278902524573669bin
+Downloading https://libraries.minecraft.net/com/mojang/datafixerupper/8.0.16/datafixerupper-8.0.16.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15863272251719093406bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/at-modlauncher/10.0.1/at-modlauncher-10.0.1.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download15495087732462504758bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/at-modlauncher/10.0.1/at-modlauncher-10.0.1.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2504307262195653246bin
+Downloading https://libraries.minecraft.net/commons-io/commons-io/2.11.0/commons-io-2.11.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1265667685425579212bin
+Downloading https://maven.neoforged.net/releases/org/apache/commons/commons-parent/52/commons-parent-52.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10785387120787489020bin
+Downloading https://maven.neoforged.net/releases/org/apache/apache/23/apache-23.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5478709332314638019bin
+Downloading https://maven.neoforged.net/releases/org/junit/junit-bom/5.7.2/junit-bom-5.7.2.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4157338239863744942bin
+Downloading https://maven.neoforged.net/releases/org/junit/junit-bom/5.7.2/junit-bom-5.7.2.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download6227989698007576138bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-epoll/4.1.97.Final/netty-transport-native-epoll-4.1.97.Final.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download4433929060989094481bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/accesstransformers/at-modlauncher/10.0.1/at-modlauncher-10.0.1.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2678510106404989174bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download5551364390855352599bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3-natives-linux.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download456520850504643849bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download2293164364527778802bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-epoll/4.1.97.Final/netty-transport-native-epoll-4.1.97.Final-linux-aarch_64.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download7693495534680870975bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-epoll/4.1.97.Final/netty-transport-native-epoll-4.1.97.Final-linux-x86_64.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13938215719396624844bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/mergetool/2.0.0/mergetool-2.0.0-api.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download18058564456313285092bin
+Cache entries evicted. In-memory cache of TASK_ROOT/nov10-source/probes/sable-api/.gradle/9.2.1/checksums/sha1-checksums.bin: Size{400} MaxSize{400}, CacheStats{hitCount=201, missCount=600, loadSuccessCount=601, loadExceptionCount=0, totalLoadTime=90809946, evictionCount=201} 
+Performance may suffer from in-memory cache misses. Increase max heap size of Gradle build process to reduce cache misses.
+Downloading https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.228/neoforge-21.1.228-universal.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1613013097671403770bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3-natives-linux.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download1561392451602398450bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3-natives-linux.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download13251546483747578762bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3-natives-linux.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10632237717072702580bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3-natives-linux.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download941923545074649576bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3-natives-linux.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download104035548090170093bin
+Downloading https://maven.neoforged.net/releases/net/neoforged/neoform-runtime/2.0.31/neoform-runtime-2.0.31-all.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download12541759380043456508bin
+Caching disabled for task ':createMinecraftArtifacts' because:
+  Build cache is disabled
+  Implements its own caching
+Task ':createMinecraftArtifacts' is not up-to-date because:
+  No history is available.
+Starting process 'command 'TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9/bin/java''. Working directory: TASK_ROOT/nov10-source/probes/sable-api Command: TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9/bin/java -Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=PLATFORM_PROXY_PORT -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=PLATFORM_PROXY_PORT -Dstderr.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dfile.encoding=UTF-8 -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Duser.country -Duser.language=en -Duser.variant -jar TASK_ROOT/nov9-build/gradle-cache/caches/modules-2/files-2.1/net.neoforged/neoform-runtime/2.0.31/8aa24964ce5b7a55bcec656f1ba7d987dab642b7/neoform-runtime-2.0.31-all.jar --home-dir TASK_ROOT/nov9-build/gradle-cache/caches/neoformruntime --work-dir TASK_ROOT/nov10-source/probes/sable-api/build/tmp/neoformruntime run --java-executable TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9/bin/java --neoforge net.neoforged:neoforge:21.1.228:userdev --dist joined --write-result clientResources:TASK_ROOT/nov10-source/probes/sable-api/build/moddev/artifacts/neoforge-21.1.228-client-extra-aka-minecraft-resources.jar --write-result gameJarWithNeoForge:TASK_ROOT/nov10-source/probes/sable-api/build/moddev/artifacts/neoforge-21.1.228.jar --write-result gameSourcesWithNeoForge:TASK_ROOT/nov10-source/probes/sable-api/build/moddev/artifacts/neoforge-21.1.228-sources.jar --write-result gameJarWithSourcesAndNeoForge:TASK_ROOT/nov10-source/probes/sable-api/build/moddev/artifacts/neoforge-21.1.228-merged.jar --problems-report TASK_ROOT/nov10-source/probes/sable-api/build/tmp/createMinecraftArtifacts/nfrt-problem-report.json --artifact-manifest TASK_ROOT/nov10-source/probes/sable-api/build/tmp/createMinecraftArtifacts/nfrt_artifact_manifest.properties --warn-on-artifact-manifest-miss
+Successfully started process 'command 'TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9/bin/java''
+Loaded 131 artifacts from TASK_ROOT/nov10-source/probes/sable-api/build/tmp/createMinecraftArtifacts/nfrt_artifact_manifest.properties
+*** Started working on downloadJson
+  ↓ https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
+  ↓ https://piston-meta.mojang.com/v1/packages/82ba6501da174a665c1787775f946487422f2432/1.21.1.json
+ ✓ Completed downloadJson in 3.08s
+*** Started working on downloadServer
+*** Started working on downloadClientMappings
+*** Started working on downloadClient
+  ↓ https://piston-data.mojang.com/v1/objects/2244b6f072256667bcd9a73df124d6c58de77992/client.txt
+  ↓ https://piston-data.mojang.com/v1/objects/30c73b1c5da787909b2f73340419fdf13b9def88/client.jar
+  ↓ https://piston-data.mojang.com/v1/objects/59353fb40c36d304f2035d51e7d6e6baa98dc05c/server.jar
+ ✓ Completed downloadClientMappings in 3.40s
+*** Started working on mergeMappings
+ ↳ Running external tool net.neoforged.installertools:installertools:2.1.2:fatjar
+ ✓ Completed downloadClient in 3.93s
+*** Started working on stripClient
+ ✓ Completed downloadServer in 4.50s
+*** Started working on extractServer
+ ↳ Running external tool net.neoforged.installertools:installertools:2.1.2:fatjar
+ ✓ Completed extractServer in 0.30s
+*** Started working on stripServer
+ ✓ Completed mergeMappings in 1.82s
+ ✓ Completed stripClient in 2.14s
+ ✓ Completed stripServer in 1.38s
+*** Started working on merge
+ ↳ Running external tool net.neoforged:mergetool:2.0.3:fatjar
+ ✓ Completed merge in 2.34s
+*** Started working on rename
+ ↳ Running external tool net.neoforged:AutoRenamingTool:2.0.3:all
+ ✓ Completed rename in 3.54s
+*** Started working on decompile
+ ↳ Running external tool org.vineflower:vineflower:1.10.1
+ ✓ Completed decompile in 27.52s
+*** Started working on inject
+ ✓ Completed inject in 1.74s
+*** Started working on patch
+ ↳ Running external tool io.codechicken:DiffPatch:2.0.0.36:all
+ ✓ Completed patch in 1.58s
+*** Started working on applyNeoforgePatches
+ ↳ Running external tool io.codechicken:DiffPatch:2.0.0.36:all
+ ✓ Completed applyNeoforgePatches in 1.63s
+*** Started working on transformSources
+ ↳ Running external tool net.neoforged.jst:jst-cli-bundle:2.0.11
+ ✓ Completed transformSources in 4.04s
+*** Started working on recompile
+ 96 items on the compile classpath
+ 0 items on the sourcepath
+*** Started working on sourcesWithNeoForge
+ Compiling 5364 source files
+ ✓ Completed sourcesWithNeoForge in 2.44s
+Copied 0 resource files
+ ✓ Completed recompile in 26.54s
+*** Started working on compiledWithNeoForge
+ ✓ Completed compiledWithNeoForge in 4.17s
+*** Started working on sourcesAndCompiledWithNeoForge
+ ✓ Completed sourcesAndCompiledWithNeoForge in 2.31s
+Total runtime: 85.89s
+
+Resolve mutations for :compileJava (Thread[#81,Execution worker Thread 2,5,main]) started.
+:compileJava (Thread[#81,Execution worker Thread 2,5,main]) started.
+
+> Task :compileJava
+Resource missing. [HTTP GET: https://maven.neoforged.net/releases/dev/ryanhcode/sable/sable-common-1.21.1/2.0.6/sable-common-1.21.1-2.0.6.pom]
+Resource missing. [HTTP GET: https://repo.maven.apache.org/maven2/dev/ryanhcode/sable/sable-common-1.21.1/2.0.6/sable-common-1.21.1-2.0.6.pom]
+Downloading https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable/sable-common-1.21.1/2.0.6/sable-common-1.21.1-2.0.6.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download11633967319247257762bin
+Downloading https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable/sable-common-1.21.1/2.0.6/sable-common-1.21.1-2.0.6.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download16571642513166800869bin
+Resource missing. [HTTP GET: https://maven.neoforged.net/releases/dev/ryanhcode/sable-companion/sable-companion-common-1.21.1/1.6.0/sable-companion-common-1.21.1-1.6.0.pom]
+Resource missing. [HTTP GET: https://repo.maven.apache.org/maven2/dev/ryanhcode/sable-companion/sable-companion-common-1.21.1/1.6.0/sable-companion-common-1.21.1-1.6.0.pom]
+Downloading https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable-companion/sable-companion-common-1.21.1/1.6.0/sable-companion-common-1.21.1-1.6.0.pom to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download18326262980613951436bin
+Downloading https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable-companion/sable-companion-common-1.21.1/1.6.0/sable-companion-common-1.21.1-1.6.0.module to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download8272075899138399977bin
+Downloading https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable-companion/sable-companion-common-1.21.1/1.6.0/sable-companion-common-1.21.1-1.6.0.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download3496222436773856926bin
+Downloading https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable/sable-common-1.21.1/2.0.6/sable-common-1.21.1-2.0.6.jar to TASK_ROOT/nov9-build/gradle-cache/.tmp/gradle_download10589947488440809663bin
+Caching disabled for task ':compileJava' because:
+  Build cache is disabled
+Task ':compileJava' is not up-to-date because:
+  No history is available.
+The input changes require a full rebuild for incremental task ':compileJava'.
+Compilation mode: in-process compilation
+Full recompilation is required because no incremental change information is available. This is usually caused by clean builds or changing compiler arguments.
+Compiling with toolchain 'TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9'.
+Compiling with JDK Java compiler API.
+Class dependency analysis for incremental compilation took 0.01 secs.
+Created classpath snapshot for incremental compilation in 3.84 secs.
+
+BUILD SUCCESSFUL in 2m 46s
+2 actionable tasks: 2 executed
+Some of the file system contents retained in the virtual file system are on file systems that Gradle doesn't support watching. The relevant state was discarded to ensure changes to these locations are properly detected. You can override this by explicitly enabling file system watching.
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.2.1/userguide/configuration_cache_enabling.html

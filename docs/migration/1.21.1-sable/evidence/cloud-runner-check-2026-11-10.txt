@@ -1,0 +1,176 @@
+=== runner-tests.log ===
+test_launch_failure_is_reported (__main__.CompileRunnerMainTest.test_launch_failure_is_reported) ... ok
+test_missing_compiler_rejected_before_subprocess (__main__.CompileRunnerMainTest.test_missing_compiler_rejected_before_subprocess) ... ok
+test_process_environment_and_exit_code (__main__.CompileRunnerMainTest.test_process_environment_and_exit_code) ... ok
+test_wrong_version_never_starts_gradle (__main__.CompileRunnerMainTest.test_wrong_version_never_starts_gradle) ... ok
+test_current_https_proxy (__main__.CompileRunnerTest.test_current_https_proxy) ... ok
+test_explicit_settings_are_single_arguments_and_fixed_task (__main__.CompileRunnerTest.test_explicit_settings_are_single_arguments_and_fixed_task) ... ok
+test_invalid_and_sensitive_urls_are_not_echoed (__main__.CompileRunnerTest.test_invalid_and_sensitive_urls_are_not_echoed) ... ok
+test_java_21_versions (__main__.CompileRunnerTest.test_java_21_versions) ... ok
+test_lowercase_fallback_and_default_port (__main__.CompileRunnerTest.test_lowercase_fallback_and_default_port) ... ok
+test_missing_proxy (__main__.CompileRunnerTest.test_missing_proxy) ... ok
+test_no_implicit_proxy_or_trust_store_change (__main__.CompileRunnerTest.test_no_implicit_proxy_or_trust_store_change) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.007s
+
+OK
+
+
+=== proxy-precedence.log ===
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :
+PASS: command-line proxy properties override inherited stale GRADLE_OPTS in the actual Gradle daemon.
+
+> Task :help
+
+Welcome to Gradle 9.2.1.
+
+To run a build, run gradle <task> ...
+
+To see a list of available tasks, run gradle tasks
+
+To see more detail about a task, run gradle help --task <task>
+
+To see a list of command-line options, run gradle --help
+
+For more detail on using Gradle, see https://docs.gradle.org/9.2.1/userguide/command_line_interface.html
+
+For troubleshooting, visit https://help.gradle.org
+
+BUILD SUCCESSFUL in 4s
+1 actionable task: 1 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.2.1/userguide/configuration_cache_enabling.html
+
+
+=== runner-negative.log ===
+usage: compile.py [-h] --jdk-home JDK_HOME --gradle-home GRADLE_HOME --cache
+                  CACHE [--proxy-from-env] [--trust-store TRUST_STORE]
+                  [--offline] [--info]
+compile.py: error: Missing executable: /usr/lib/jvm/java-21-openjdk-amd64/bin/javac
+
+
+=== runner-compile.log ===
+Compiling isolated Sable API signatures. This is not a mod startup or gameplay test.
+Initialized native services in: TASK_ROOT/nov9-build/gradle-cache/native
+Initialized jansi services in: TASK_ROOT/nov9-build/gradle-cache/native
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Starting process 'Gradle build daemon'. Working directory: TASK_ROOT/nov9-build/gradle-cache/daemon/9.2.1 Command: TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED -XX:MaxMetaspaceSize=384m -XX:+HeapDumpOnOutOfMemoryError -Xms256m -Xmx512m -Dfile.encoding=UTF-8 -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Duser.country -Duser.language=en -Duser.variant -cp TASK_ROOT/nov9-build/gradle-9.2.1/lib/gradle-daemon-main-9.2.1.jar -javaagent:TASK_ROOT/nov9-build/gradle-9.2.1/lib/agents/gradle-instrumentation-agent-9.2.1.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.2.1
+Successfully started process 'Gradle build daemon'
+An attempt to start the daemon took 0.789 secs.
+The client will now receive all logging from the daemon (pid: 65). The daemon log file: TASK_ROOT/nov9-build/gradle-cache/daemon/9.2.1/daemon-65.out.log
+Daemon will be stopped at the end of the build 
+Using 9 worker leases.
+Operational build model parameters: {requiresToolingModels=false, parallelProjectExecution=false, configureOnDemand=false, configurationCache=false, configurationCacheParallelStore=false, configurationCacheParallelLoad=true, isolatedProjects=false, parallelProjectConfiguration=false, intermediateModelCache=false, parallelToolingApiActions=false, invalidateCoupledProjects=false, modelAsProjectDependency=false, resilientModelBuilding=false}
+Received JVM installation metadata from 'TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9': {JAVA_HOME=TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9, JAVA_VERSION=21.0.13, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13+9-LTS, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13+9-LTS, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+Watching the file system is configured to be enabled if available
+Not watching TASK_ROOT/nov10-source/probes/sable-api since the file system is not supported
+File system watching is active
+Starting Build
+Settings evaluated using settings file 'TASK_ROOT/nov10-source/probes/sable-api/settings.gradle'.
+Projects loaded. Root project using build file 'TASK_ROOT/nov10-source/probes/sable-api/build.gradle'.
+Included projects: [root project 'early-warning-sable-api-probe']
+
+> Configure project :
+Evaluating root project 'early-warning-sable-api-probe' using build file 'TASK_ROOT/nov10-source/probes/sable-api/build.gradle'.
+Resolved plugin [id: 'java-library']
+Resolved plugin [id: 'net.neoforged.moddev', version: '2.0.148']
+All projects evaluated.
+Task name matched 'compileJava'
+Selected primary task 'compileJava' from project :
+Starting process 'command '/usr/lib/jvm/java-21-openjdk-amd64/bin/java''. Working directory: TASK_ROOT/nov9-build/gradle-cache/.tmp/tmp-jvm14561571083656304887probe Command: /usr/lib/jvm/java-21-openjdk-amd64/bin/java -Xmx32m -Xms32m -cp . JavaProbe
+Successfully started process 'command '/usr/lib/jvm/java-21-openjdk-amd64/bin/java''
+Received JVM installation metadata from '/usr/lib/jvm/java-21-openjdk-amd64': {JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64, JAVA_VERSION=21.0.13, JAVA_VENDOR=Debian, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13+9-1-deb13u2-Debian, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13+9-1-deb13u2-Debian, VM_VENDOR=Debian, OS_ARCH=amd64}
+Tasks to be executed: [task ':createMinecraftArtifacts', task ':compileJava']
+Tasks that were excluded: []
+Resolve mutations for :createMinecraftArtifacts (Thread[#80,Execution worker,5,main]) started.
+:createMinecraftArtifacts (Thread[#80,Execution worker,5,main]) started.
+
+> Task :createMinecraftArtifacts UP-TO-DATE
+Caching disabled for task ':createMinecraftArtifacts' because:
+  Build cache is disabled
+  Implements its own caching
+Skipping task ':createMinecraftArtifacts' as it is up-to-date.
+Resolve mutations for :compileJava (Thread[#80,Execution worker,5,main]) started.
+:compileJava (Thread[#80,Execution worker,5,main]) started.
+
+> Task :compileJava UP-TO-DATE
+Caching disabled for task ':compileJava' because:
+  Build cache is disabled
+Skipping task ':compileJava' as it is up-to-date.
+
+BUILD SUCCESSFUL in 4s
+2 actionable tasks: 2 up-to-date
+Some of the file system contents retained in the virtual file system are on file systems that Gradle doesn't support watching. The relevant state was discarded to ensure changes to these locations are properly detected. You can override this by explicitly enabling file system watching.
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.2.1/userguide/configuration_cache_enabling.html
+
+
+=== runner-final-compile.log ===
+Compiling isolated Sable API signatures. This is not a mod startup or gameplay test.
+Initialized native services in: TASK_ROOT/nov9-build/gradle-cache/native
+Initialized jansi services in: TASK_ROOT/nov9-build/gradle-cache/native
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Received JVM installation metadata from 'TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9': {JAVA_HOME=TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9, JAVA_VERSION=21.0.13, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13+9-LTS, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13+9-LTS, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+Starting process 'Gradle build daemon'. Working directory: TASK_ROOT/nov9-build/gradle-cache/daemon/9.2.1 Command: TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED -XX:MaxMetaspaceSize=384m -XX:+HeapDumpOnOutOfMemoryError -Xms256m -Xmx512m -Dfile.encoding=UTF-8 -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Duser.country -Duser.language=en -Duser.variant -cp TASK_ROOT/nov9-build/gradle-9.2.1/lib/gradle-daemon-main-9.2.1.jar -javaagent:TASK_ROOT/nov9-build/gradle-9.2.1/lib/agents/gradle-instrumentation-agent-9.2.1.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.2.1
+Successfully started process 'Gradle build daemon'
+An attempt to start the daemon took 0.797 secs.
+The client will now receive all logging from the daemon (pid: 69). The daemon log file: TASK_ROOT/nov9-build/gradle-cache/daemon/9.2.1/daemon-69.out.log
+Daemon will be stopped at the end of the build 
+Using 9 worker leases.
+Operational build model parameters: {requiresToolingModels=false, parallelProjectExecution=false, configureOnDemand=false, configurationCache=false, configurationCacheParallelStore=false, configurationCacheParallelLoad=true, isolatedProjects=false, parallelProjectConfiguration=false, intermediateModelCache=false, parallelToolingApiActions=false, invalidateCoupledProjects=false, modelAsProjectDependency=false, resilientModelBuilding=false}
+Received JVM installation metadata from 'TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9': {JAVA_HOME=TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9, JAVA_VERSION=21.0.13, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13+9-LTS, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13+9-LTS, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+Watching the file system is configured to be enabled if available
+Not watching TASK_ROOT/nov10-source/probes/sable-api since the file system is not supported
+File system watching is active
+Starting Build
+Settings evaluated using settings file 'TASK_ROOT/nov10-source/probes/sable-api/settings.gradle'.
+Projects loaded. Root project using build file 'TASK_ROOT/nov10-source/probes/sable-api/build.gradle'.
+Included projects: [root project 'early-warning-sable-api-probe']
+
+> Configure project :
+Evaluating root project 'early-warning-sable-api-probe' using build file 'TASK_ROOT/nov10-source/probes/sable-api/build.gradle'.
+Resolved plugin [id: 'java-library']
+Resolved plugin [id: 'net.neoforged.moddev', version: '2.0.148']
+All projects evaluated.
+Task name matched 'compileJava'
+Selected primary task 'compileJava' from project :
+Tasks to be executed: [task ':createMinecraftArtifacts', task ':compileJava']
+Tasks that were excluded: []
+Resolve mutations for :createMinecraftArtifacts (Thread[#72,Execution worker,5,main]) started.
+:createMinecraftArtifacts (Thread[#72,Execution worker,5,main]) started.
+
+> Task :createMinecraftArtifacts UP-TO-DATE
+Caching disabled for task ':createMinecraftArtifacts' because:
+  Build cache is disabled
+  Implements its own caching
+Skipping task ':createMinecraftArtifacts' as it is up-to-date.
+Resolve mutations for :compileJava (Thread[#72,Execution worker,5,main]) started.
+:compileJava (Thread[#72,Execution worker,5,main]) started.
+
+> Task :compileJava
+Caching disabled for task ':compileJava' because:
+  Build cache is disabled
+Task ':compileJava' is not up-to-date because:
+  Output property 'destinationDirectory' file TASK_ROOT/nov10-source/probes/sable-api/build/classes/java/main/com/yourname/radaraddon/probe/SableApiProbe.class has been removed.
+The input changes require a full rebuild for incremental task ':compileJava'.
+Compilation mode: in-process compilation
+Full recompilation is required because no incremental change information is available. This is usually caused by clean builds or changing compiler arguments.
+Compiling with toolchain 'TASK_ROOT/nov10-build/toolchains/jdk-21.0.13+9'.
+Compiling with JDK Java compiler API.
+Class dependency analysis for incremental compilation took 0.007 secs.
+Created classpath snapshot for incremental compilation in 0.241 secs.
+
+[Incubating] Problems report is available at: file://TASK_ROOT/nov10-source/probes/sable-api/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 5s
+2 actionable tasks: 1 executed, 1 up-to-date
+Some of the file system contents retained in the virtual file system are on file systems that Gradle doesn't support watching. The relevant state was discarded to ensure changes to these locations are properly detected. You can override this by explicitly enabling file system watching.
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.2.1/userguide/configuration_cache_enabling.html

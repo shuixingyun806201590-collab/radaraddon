@@ -70,3 +70,16 @@
 - NOT_RUN：NeoForge Java 编译、完整运行依赖、注册模组、客户端/专用服、UUID/坐标运行测试、物理/玩法/存档。受限身份探针 PASS 不能代替完整探针或运行验收。
 - 本次仅辅助脚本、README 与迁移文档/证据，无游戏代码、主线合并、强推、部署或真实存档操作。全仓库 workspace.py 未运行，因为只有有限源码快照。
 - 下一步：解决 Gradle JVM 的获准依赖访问通道并核实完整 JDK 工具链能力，再推进真实 NeoForge compileJava 与隔离注册模组。
+
+## 2026-11-10 — 云端完整 API 编译恢复与 Linux runner
+
+- 执行 owner：迁移任务 Codex；本轮基线 port/1.21.1-sable@c7b6ebb96ce5eda1891e3d85e7b9c9fd7cd115b2。既有工程任务 completed，无并行新执行；MILUKUT offline。范围限 probes/sable-api 辅助 runner/测试/README 及迁移文档证据，不动生产源码。
+- PASS：固定基线探针 10 文件全部 Git blob SHA-1 匹配；Gradle 实际解析的两个 Sable/Companion jar 与历史固定 SHA-256 一致。
+- 已定位并解除昨日网络阻塞：旧 GRADLE_OPTS 代理地址失效；仅向 Gradle 传平台当前 HTTPS_PROXY 后插件解析成功。真实 daemon 属性断言确认 CLI 覆盖旧属性。使用已有授权 trust store，未绕过 TLS 或改变系统网络/权限。
+- PASS：按已有授权在任务目录安装官方 Temurin21.0.13+9，SHA-256 校验后执行；完整 javac/jar/ct.sym 与 javac --release 21 身份编译通过。之前精简系统 JDK 的 toolchain 缺口已补齐，不改系统默认 Java。
+- PASS：真实 MC1.21.1 / NeoForge21.1.228 / ModDevGradle2.0.148 / Sable2.0.6 / Companion1.6.0 compileJava，BUILD SUCCESSFUL in 2m46s，2 tasks executed。包含 Minecraft artifact 生成、映射、补丁、重编译和实际 API 编译，无 stub；这是今日运行，不是历史日志。
+- 新增 compile.py：显式固定 Gradle JVM 和编译 JDK，可选当前环境代理/已有 trust store，独立缓存；只执行 compileJava，不启动游戏。11 项离线单元测试 PASS，缺完整 JDK 时 exit 2 且未创建缓存；独立代码审查的两个问题已修复，最终 11 项由审查者复跑 PASS。审查范围仅 runner/测试，不代表整阶段验收。
+- Runner 初验 4s、两任务 UP-TO-DATE，单独记录不冒充 fresh build；最终版离线验证 5s，主动移除本次生成的 probe class 后 compileJava 实际执行、Minecraft artifacts UP-TO-DATE。最终源码未改变探针 Java 逻辑。
+- 证据：[构建摘要与校验](evidence/cloud-build-2026-11-10.json)、[完整编译日志](evidence/cloud-neoforge-compile-2026-11-10.txt)、[runner/负例测试](evidence/cloud-runner-check-2026-11-10.txt)。仅隐藏工作区路径和临时代理端口；保留原始日志 hash。
+- NOT_RUN：完整运行依赖图、注册模组、专用服/客户端、UUID/坐标往返、物理/玩法/性能/存档和生产源码编译。全仓库 workspace.py 未运行，只有有限源码快照。没有主线合并、强推、部署或真实存档操作。
+- 下一步：锁定运行依赖，再创建独立注册 smoke-test 项目与专用服测试，不能把 compileOnly 项目当作已可玩。原验收场景全部保留；发布后另读回远程 refs 和文件，未预记推送通过。

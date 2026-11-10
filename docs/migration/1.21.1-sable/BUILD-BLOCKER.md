@@ -44,3 +44,12 @@ diagnostics/UnixSocketProbe.java进一步证明：在专属短ASCII路径bind成
 - SableApiProbe compiled unchanged against actual APIs: containing sublevel/UUID, logical pose position transform, sublevel-aware distance, valid RigidBodyHandle and linear impulse call. No stub or production feature removal.
 - This is a compile-only signature check, not a registered/playable mod or full runtime dependency resolution. Create/Aeronautics runtime, native physics, client/server startup, units/thread safety, nested coordinates, saves, radar-lock-missile and full production source remain NOT RUN.
 - Next: resolve and lock the runtime graph, add an isolated registered NeoForge smoke-test mod and dedicated-server load check, then validate UUID/coordinate round trips before gameplay slices. Four months remains a target, not a completion guarantee.
+
+### 2026-11-10 云端代理与完整 JDK 阻塞已解除
+
+- 原因分开验证：继承的 GRADLE_OPTS 指向失效代理，当前平台 HTTPS_PROXY 是另一地址。仅给 Gradle 传当前授权代理属性后插件解析成功，随后明确报找不到完整 Java 21 toolchain。不是插件版本不存在，也不是 Sable 源码编译错误。
+- 按已有安装授权从官方 Adoptium 下载 Temurin21.0.13+9，校验官方 SHA-256 后解压到任务目录；javac/jar/ct.sym 均存在，`javac --release 21` 身份探针 PASS。未改系统默认 Java 或游戏配置。
+- 用平台既有 Java trust store 保持正常证书校验。真实 NeoForge API compileJava：`BUILD SUCCESSFUL in 2m 46s`，两任务执行。完整流程包含 Minecraft 下载、映射、补丁、重编译以及实际 Sable/Companion 签名编译，没有 stub。
+- 已用真实 Gradle daemon 的属性断言验证 CLI 代理设置覆盖陈旧 GRADLE_OPTS。Linux runner 同时绑定 Gradle JVM 与编译工具链，不会只检查一个 javac 却让 Gradle自动挑另一个 JDK。
+- 证据见 [cloud-build-2026-11-10.json](evidence/cloud-build-2026-11-10.json)、[完整编译日志](evidence/cloud-neoforge-compile-2026-11-10.txt)、[runner 验证](evidence/cloud-runner-check-2026-11-10.txt)。日志仅将工作区路径和临时代理端口替换为占位符，原始日志 SHA-256 单独记录。
+- 仍未运行：注册 smoke-test mod、完整 NeoForge Sable/Create/Aeronautics 运行依赖图、客户端/专用服、真实物理、UUID/坐标往返、性能、玩法和存档。Windows AF_UNIX 历史问题没有在本轮修复或复验。
