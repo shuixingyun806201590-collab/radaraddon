@@ -120,13 +120,17 @@ def hinge_plate():
 
 
 def cable():
-    """Steel wire rope along v: dark core with a light strand twisting across it every 4 rows. Four colours."""
-    im = img(D1)
+    """Steel wire rope along v (RIG-S1, user 11-06 "钢索的材质 感觉很脏"). Each face of the rope is 0.09 block wide, so all
+    16 texels across it land in a pixel or two: the old dark diagonal strands (a pattern across x) sampled into grey-black
+    noise. Now the same across x - plain dark (black-grey, user 11-06 "还是很脏 而且需要黑灰色": a light grey try was
+    rejected) greased steel along v, with a faint lay groove every 4 rows (at most ~11/255 apart, so it reads as one
+    colour and does not band). Three colours."""
+    rows = [hx("#46494c"), hx("#46494c"), hx("#414447"), hx("#3b3e41")]
+    im = img(rows[1])
     px = im.load()
     for y in range(16):
         for x in range(16):
-            k = (x + y) % 4
-            px[x, y] = L1 if k == 0 else M2 if k == 1 else D1 if k == 2 else OUT
+            px[x, y] = rows[y % 4]
     return im
 
 

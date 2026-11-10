@@ -17,6 +17,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class CranePartLighter extends NonStationaryLighter<CranePartContraption> {
 
+	/** What Create's growBoundsForEdgeData grows the box by before the volume reads light (Create 0.5.1: grow(2)). */
+	static final int EDGE = 2;
+
 	public CranePartLighter(CranePartContraption contraption) {
 		super(contraption);
 	}
@@ -41,6 +44,13 @@ public final class CranePartLighter extends NonStationaryLighter<CranePartContra
 		Vec3 a = part.getAnchorVec();
 		int[] b = CraneRigLightMath.box(lo, hi, part.rotation(), new double[] {a.x, a.y, a.z},
 				AllConfigs.client().maxContraptionLightVolume.get());
+		// RIG-S1 (user 11-06: black patches on a crane on a VS ship): only where this client has chunks, also after the
+		// grow(2) below - past the hull there is no light at all; a part entirely out there is lit like the base
+		net.minecraft.world.level.Level lv = part.level();
+		BlockPos base = part.owner() != null ? part.owner().above() : BlockPos.containing(a.x + 0.5, a.y + 0.5, a.z + 0.5);
+		if (lv != null) {
+			b = CraneRigLightMath.clampToLoaded(b, EDGE, lv::hasChunk, new int[] {base.getX(), base.getY(), base.getZ()});
+		}
 		return GridAlignedBB.from(new AABB(b[0], b[1], b[2], b[3], b[4], b[5]));
 	}
 

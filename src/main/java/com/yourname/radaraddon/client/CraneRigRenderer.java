@@ -86,11 +86,19 @@ public final class CraneRigRenderer {
 		}
 		Vec3 origin = new Vec3(Mth.lerp(pt, part.xo, part.getX()), Mth.lerp(pt, part.yo, part.getY()),
 				Mth.lerp(pt, part.zo, part.getZ()));
-		for (int r = 0; r < base.parts().size(); r++) {
-			CranePartEntity p = base.boundPart(r);
-			if (p != null) {
-				extras(base, p, origin, pt, ms, buffers);
+		// RIG-S1 (black patches past the hull): where this client has no chunk, ropes and inner sections take the base's light
+		Level lv = part.level();
+		BlockPos above = base.getBlockPos().above();
+		CraneRigDraw.fallbackLight = lv.hasChunkAt(above) ? CraneRigDraw.light(lv, Vec3.atCenterOf(above)) : CraneRigDraw.OPEN_SKY;
+		try {
+			for (int r = 0; r < base.parts().size(); r++) {
+				CranePartEntity p = base.boundPart(r);
+				if (p != null) {
+					extras(base, p, origin, pt, ms, buffers);
+				}
 			}
+		} finally {
+			CraneRigDraw.fallbackLight = CraneRigDraw.OPEN_SKY;
 		}
 	}
 

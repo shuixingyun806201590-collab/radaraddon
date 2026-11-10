@@ -114,5 +114,164 @@ def spans(fixed):
 old, new = max(spans(False)), max(spans(True))
 check(old > 5.0 and new <= 0.4 + 1e-9,
       f"4. model: without the fix one tick sweeps {old:.1f} blocks (frozen previous pose); with it {new:.2f}, the part's own step")
+
+# 6. round 3 (user 11-06 "服务器里面会出现部分会有神秘的黑色阴影"): the client has no chunk past the hull, light there
+#    reads 0. (a) the part's light volume - grown by Create's 2 cells - lies only on loaded columns (Flywheel samples
+#    it mirror-repeated outside, so a volume with dead cells stripes the part); (b) ropes and inner sections drawn by the
+#    root take the base's light where there is no chunk.
+LH = r"""
+package com.yourname.radaraddon.crane.rig;
+
+import java.util.*;
+
+public final class ShipLightHarness {
+	static int fails;
+	static void ok(boolean c, String m) { if (!c) { fails++; System.out.println("FAIL " + m); } }
+
+	static void prop(int[] b, int edge, Set<Long> on, int[] fb, String tag) {
+		java.util.function.BiPredicate<Integer, Integer> ld = (x, z) -> on.contains(((long) x << 32) ^ (z & 0xffffffffL));
+		int[] r = CraneRigLightMath.clampToLoaded(b, edge, ld, fb);
+		ok(r[3] > r[0] && r[4] > r[1] && r[5] > r[2], tag + " non-empty " + Arrays.toString(r));
+		long vb = (long) (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]), vr = (long) (r[3] - r[0]) * (r[4] - r[1]) * (r[5] - r[2]);
+		ok(vr <= vb, tag + " no bigger than the box");
+		boolean all = true, any = false;
+		for (int cx = Math.floorDiv(b[0] - edge, 16); cx <= Math.floorDiv(b[3] + edge - 1, 16); cx++)
+			for (int cz = Math.floorDiv(b[2] - edge, 16); cz <= Math.floorDiv(b[5] + edge - 1, 16); cz++) {
+				boolean l = ld.test(cx, cz);
+				all &= l;
+				any |= l;
+			}
+		if (all) { ok(Arrays.equals(r, b), tag + " all loaded: box unchanged"); return; }
+		if (!any) {
+			ok(r[1] == fb[1] && r[4] == fb[1] + 1 && r[3] - r[0] == 1 && r[5] - r[2] == 1, tag + " none loaded: one cell at the base");
+			ok(Math.floorDiv(r[0] - edge, 16) == Math.floorDiv(fb[0], 16) && Math.floorDiv(r[3] + edge - 1, 16) == Math.floorDiv(fb[0], 16)
+					&& Math.floorDiv(r[2] - edge, 16) == Math.floorDiv(fb[2], 16) && Math.floorDiv(r[5] + edge - 1, 16) == Math.floorDiv(fb[2], 16),
+					tag + " none loaded: the cell grown stays in the base's column " + Arrays.toString(r));
+			return;
+		}
+		ok(r[1] == b[1] && r[4] == b[4], tag + " heights kept");
+		for (int cx = Math.floorDiv(r[0] - edge, 16); cx <= Math.floorDiv(r[3] + edge - 1, 16); cx++)
+			for (int cz = Math.floorDiv(r[2] - edge, 16); cz <= Math.floorDiv(r[5] + edge - 1, 16); cz++)
+				ok(ld.test(cx, cz), tag + " grown volume on an unloaded column " + cx + "," + cz + " " + Arrays.toString(r));
+		ok(r[0] - edge < b[3] + edge && r[3] + edge > b[0] - edge && r[2] - edge < b[5] + edge && r[5] + edge > b[2] - edge,
+				tag + " grown volume still meets the part's grown box");
+	}
+
+	public static void main(String[] a) {
+		// the server case: slide part pivot at chunk-local z 15 of column 768127, boom out along +z past the hull
+		Set<Long> ship = new HashSet<>();
+		for (int cx = -1390978; cx <= -1390975; cx++) for (int cz = 768124; cz <= 768127; cz++) ship.add(((long) cx << 32) ^ (cz & 0xffffffffL));
+		int[] fb = {-22255623, 99, 12290041};
+		int[] boom = {-22255626, 96, 12290040, -22255619, 102, 12290066};
+		int[] r = CraneRigLightMath.clampToLoaded(boom, 2, (x, z) -> ship.contains(((long) x << 32) ^ (z & 0xffffffffL)), fb);
+		ok(r[5] + 2 <= 768128 * 16 && r[5] > r[2], "ship: the boom's volume stops 2 short of the hull's last column " + Arrays.toString(r));
+		ok(r[0] == boom[0] && r[3] == boom[3], "ship: across the boom unchanged");
+		prop(boom, 2, ship, fb, "ship boom");
+		prop(new int[] {-22255626, 96, 12290050, -22255619, 102, 12290066}, 2, ship, fb, "ship head (pivot 2 past the hull)");
+		prop(new int[] {-22255626, 96, 12290060, -22255619, 102, 12290080}, 2, ship, fb, "ship head (all past the hull)");
+		prop(new int[] {-22255626, 96, 12290040, -22255619, 102, 12290047}, 2, ship, fb, "inside the hull, edge out");
+		prop(new int[] {-22255626, 96, 12290040, -22255619, 102, 12290045}, 2, ship, fb, "inside the hull");
+		prop(new int[] {-22255626, 96, 12290060, -22255619, 102, 12290080}, 2, ship, new int[] {-22255632, 99, 12290047}, "fallback at a column corner");
+		// random: boxes and loaded maps around the origin and in negative coordinates
+		Random rnd = new Random(7);
+		for (int t = 0; t < 4000; t++) {
+			Set<Long> on = new HashSet<>();
+			int ox = rnd.nextBoolean() ? 0 : -50, oz = rnd.nextBoolean() ? 0 : -50;
+			for (int cx = ox - 4; cx <= ox + 4; cx++) for (int cz = oz - 4; cz <= oz + 4; cz++)
+				if (rnd.nextInt(10) < 6) on.add(((long) cx << 32) ^ (cz & 0xffffffffL));
+			int x0 = ox * 16 + rnd.nextInt(80) - 40, z0 = oz * 16 + rnd.nextInt(80) - 40, y0 = rnd.nextInt(40);
+			int[] b = {x0, y0, z0, x0 + 1 + rnd.nextInt(40), y0 + 1 + rnd.nextInt(20), z0 + 1 + rnd.nextInt(40)};
+			int[] f = {ox * 16 + rnd.nextInt(64) - 32, 64, oz * 16 + rnd.nextInt(64) - 32};
+			prop(b, 2, on, f, "random " + t);
+			if (fails > 20) break;
+		}
+		System.out.println("HARNESS fails=" + fails);
+	}
+}
+"""
+LIGHT_SRC = {k: (J / k).read_text(encoding="utf-8") for k in ("crane/rig/CraneRigLightMath.java", "crane/rig/CraneRigMath.java")}
+LIGHT_MUTANTS = [
+    ("no room for Create's grow(2)", ("int gx0 = b[0] - edge, gz0 = b[2] - edge, gx1 = b[3] + edge, gz1 = b[5] + edge;",
+                                       "int gx0 = b[0], gz0 = b[2], gx1 = b[3], gz1 = b[5];")),
+    ("not shrunk back by the grow", ("int lo = Math.max(g0, r0) + edge, hi = Math.min(g1, r1) - edge;",
+                                     "int lo = Math.max(g0, r0), hi = Math.min(g1, r1);")),
+    ("strip grown over an unloaded column", ("\t\t\t\tif (!loaded.test(cx, cz)) {\n\t\t\t\t\treturn false;\n\t\t\t\t}\n", "")),
+    ("fallback cell at a column edge", ("return Math.max(c + edge, Math.min(c + 15 - edge, v));", "return v;")),
+    ("narrow cut not slid inside", ("int c = Math.max(r0 + edge, Math.min(r1 - edge - 1, (Math.max(g0, r0) + Math.min(g1, r1)) / 2));",
+                                    "int c = (Math.max(g0, r0) + Math.min(g1, r1)) / 2;")),
+]
+
+
+def run_light(srcs):
+    import shutil
+    import subprocess
+    import tempfile
+    javac, java = shutil.which("javac"), shutil.which("java")
+    if not javac or not java:
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        files = []
+        for rel, text in dict(srcs, **{"crane/rig/ShipLightHarness.java": LH}).items():
+            p = t / "com/yourname/radaraddon" / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text, encoding="utf-8")
+            files.append(str(p))
+        r = subprocess.run([javac, "-d", str(t / "out")] + files, capture_output=True, text=True)
+        if r.returncode != 0:
+            return "compile:" + r.stderr[-800:]
+        return subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.crane.rig.ShipLightHarness"],
+                              capture_output=True, text=True, timeout=120).stdout
+
+
+res = run_light(LIGHT_SRC)
+if res is None:
+    print("SKIP: no javac/java (light harness)")
+else:
+    for line in res.splitlines()[:12]:
+        if line.startswith("FAIL") or line.startswith("compile"):
+            print("  harness", line)
+    check("HARNESS fails=0" in res, "6a. clampToLoaded on the real class: grown volume only on loaded columns, base cell when none")
+    for name, (old_s, new_s) in LIGHT_MUTANTS:
+        src = LIGHT_SRC["crane/rig/CraneRigLightMath.java"]
+        if src.count(old_s) != 1:
+            check(False, f"6a. mutation anchor missing / not unique: {name}")
+            continue
+        out = run_light(dict(LIGHT_SRC, **{"crane/rig/CraneRigLightMath.java": src.replace(old_s, new_s, 1)})) or ""
+        check("HARNESS fails=0" not in out and "compile:" not in out,
+              f"6a. mutation caught: {name}" + (" (compile error)" if "compile:" in out else ""))
+check("import net.minecraft" not in LIGHT_SRC["crane/rig/CraneRigLightMath.java"], "6a. CraneRigLightMath stays pure")
+LT = (J / "crane/rig/CranePartLighter.java").read_text(encoding="utf-8")
+gb = LT.split("public GridAlignedBB getContraptionBounds() {", 1)[1].split("\n\t}\n", 1)[0]
+check("static final int EDGE = 2;" in LT and "CraneRigLightMath.clampToLoaded(b, EDGE, lv::hasChunk," in gb
+      and "part.owner().above()" in gb and gb.index("CraneRigLightMath.box(") < gb.index("clampToLoaded("),
+      "6a. lighter: the pose box cut to this client's chunks (Create's grow 2 allowed for), base top as fallback")
+tl = LT.split("public boolean tickLightListener() {", 1)[1].split("\n\t}\n", 1)[0]
+check("growBoundsForEdgeData(bounds);" in tl and "bounds.sameAs(next, 2)" in tl, "6a. lighter: the tick still grows by Create's edge")
+DR = (J / "client/CraneRigDraw.java").read_text(encoding="utf-8")
+lt = DR.split("static int light(Level level, Vec3 at) {", 1)[1].split("\n\t}\n", 1)[0]
+check(re.search(r"if \(!level\.hasChunkAt\(p\)\) \{\s*return fallbackLight;\s*\}", lt) is not None
+      and lt.index("hasChunkAt") < lt.index("getLightColor"), "6b. CraneRigDraw.light: no chunk here -> the fallback light")
+check("static final int OPEN_SKY = LightTexture.pack(0, 15);" in DR and "static int fallbackLight = OPEN_SKY;" in DR,
+      "6b. fallback defaults to open sky")
+check(re.search(r"CraneRigDraw\.fallbackLight = lv\.hasChunkAt\(above\) \? CraneRigDraw\.light\(lv, Vec3\.atCenterOf\(above\)\) : "
+                r"CraneRigDraw\.OPEN_SKY;\s*try \{\s*for \(int r = 0; r < base\.parts\(\)\.size\(\); r\+\+\) \{", rd) is not None
+      and re.search(r"\} finally \{\s*CraneRigDraw\.fallbackLight = CraneRigDraw\.OPEN_SKY;\s*\}", rd) is not None,
+      "6b. render: the base's light while the root draws the extras, reset after (finally)")
+
+# 7. the rope texture (user 11-06 "钢索的材质 感觉很脏", then "还是很脏 而且需要黑灰色"): a rope face is 0.09 block wide,
+#    so a pattern across x aliases to noise - each row one colour, black-grey, rows close together
+from PIL import Image  # noqa: E402
+
+cab = Image.open(ROOT / "src/main/resources/assets/radaraddon/textures/block/crane_cable.png").convert("RGBA")
+px = [[cab.getpixel((x, y)) for x in range(16)] for y in range(16)]
+check(cab.size == (16, 16) and all(len(set(row)) == 1 for row in px), "7. cable texture: the same across x (no aliasing)")
+cols = {row[0] for row in px}
+check(all(c[3] == 255 and max(c[:3]) <= 0x50 and min(c[:3]) >= 0x30 and max(c[:3]) - min(c[:3]) <= 8 for c in cols),
+      "7. cable texture: black-grey (dark, unsaturated), opaque")
+lum = [sum(c[:3]) / 3 for c in cols]
+check(max(lum) - min(lum) <= 16, "7. cable texture: rows within 16 levels (no banding)")
+gen = (ROOT / "tools/ai/gen_telescopic_boom_art.py").read_text(encoding="utf-8")
+check('rows = [hx("#46494c"), hx("#46494c"), hx("#414447"), hx("#3b3e41")]' in gen, "7. generator holds the same colours")
 print(f"test_crane_rig_ship: {PASS} passed, {FAIL} failed")
 raise SystemExit(1 if FAIL else 0)
