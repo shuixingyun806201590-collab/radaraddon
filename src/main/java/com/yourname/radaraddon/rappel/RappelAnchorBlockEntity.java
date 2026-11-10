@@ -34,6 +34,8 @@ public class RappelAnchorBlockEntity extends BlockEntity {
 	@Nullable
 	private Vec3 top;
 	private double heading;
+	/** RP-1 r2, server: where the rope hung over the last two seconds (CraneRopeClimb checks players against it). */
+	private final RappelTrail trail = new RappelTrail();
 
 	public RappelAnchorBlockEntity(BlockPos pos, BlockState state) {
 		super(RappelRegistry.ANCHOR_BE.get(), pos, state);
@@ -45,16 +47,18 @@ public class RappelAnchorBlockEntity extends BlockEntity {
 
 	private void tick(Level level, BlockState state) {
 		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level) || !state.getValue(RappelAnchorBlock.DEPLOYED)) {
-			length = 0.0;
-			top = null;
+			stow();
 			return;
 		}
 		Object ship = VsPhysics.shipAt(level, worldPosition);
 		Vec3 local = new Vec3(worldPosition.getX() + 0.5, worldPosition.getY() - RappelMath.START_DOWN, worldPosition.getZ() + 0.5);
-		Vec3 t = ship == null ? local : VsPhysics.pointToWorld(ship, local, false);
+		// RP-1 r2: the client follows the rope where it is drawn (VS render transform: the ship and this rope are drawn
+		// with it, a few ticks behind the newest transform) - with the newest one a player on a fast ship hung visibly
+		// ahead of the rope; the server has one transform
+		boolean client = level.isClientSide();
+		Vec3 t = ship == null ? local : VsPhysics.pointToWorld(ship, local, client);
 		if (t == null) {
-			length = 0.0;
-			top = null;
+			stow();
 			return;
 		}
 		if (--recast <= 0 || top == null || t.distanceToSqr(top) > 0.25) {
@@ -62,7 +66,10 @@ public class RappelAnchorBlockEntity extends BlockEntity {
 			length = RappelMath.length(cast(level, t));
 		}
 		top = t;
-		Vec3 x = ship == null ? null : VsPhysics.directionToWorld(ship, new Vec3(1.0, 0.0, 0.0), false);
+		if (!client) {
+			trail.record(t.x, t.y, t.z, length);
+		}
+		Vec3 x = ship == null ? null : VsPhysics.directionToWorld(ship, new Vec3(1.0, 0.0, 0.0), client);
 		heading = x == null ? 0.0 : CraneRopeClimbMath.yawOf(x.x, x.z);
 		if (length > 0.0) {
 			CraneRopeClimb.trackRappel(this);
@@ -76,6 +83,22 @@ public class RappelAnchorBlockEntity extends BlockEntity {
 	private static double cast(Level level, Vec3 from) {
 		WorldShipRayHit hit = WorldShipRayClip.clip(level, from, from.add(0.0, -RappelMath.MAX_LENGTH, 0.0), -1L);
 		return hit == null || hit.miss() ? Double.NaN : from.y - hit.location().y;
+	}
+
+	private void stow() {
+		length = 0.0;
+		top = null;
+		trail.clear();
+	}
+
+	/** RP-1 r2, server: the player axis's distance to this rope as it hung in the last {@code ticks} ticks. */
+	public double trailDistance(double[] feet, int ticks) {
+		return trail.distance(feet, ticks);
+	}
+
+	/** RP-1 r2, server: the rope top's largest one-tick drop in the last {@code ticks} ticks (a helicopter coming down). */
+	public double trailDescent(int ticks) {
+		return trail.descent(ticks);
 	}
 
 	/** This tick's rope as a climbable segment (world), or null (stowed, nothing under it, no level). */

@@ -2570,4 +2570,54 @@ public class VS2ReflectionHelper {
         return c == null ? Double.POSITIVE_INFINITY : worldPoint.distanceTo(c);
     }
 
+
+    // ---- RP-1 r2: VS entity dragging (EntityDragger / EntityDraggingInformation) --------------------------------------
+
+    private static Method dragInfoGet, dragSetLastShip, dragSetAddedMove, dragSetAddedYaw;
+    private static boolean dragReflectTried, dragReflectOk;
+
+    /**
+     * RP-1 r2 (user 11-10: on a moving VS ship the player must not be thrown off the rope): VS 2.3 EntityDragger moves
+     * every entity that stood on a ship within the last 20 ticks by that ship's motion and turn (setPos, no collision),
+     * and after that by the last added motion times 0.9 each tick - on both sides, at the end of the client tick and of
+     * the server tick (MixinMinecraft / MixinMinecraftServer postTick). A player held by a rope is already carried by the
+     * rope, so the drag doubled the motion. This forgets the ship stood on and the carried motion / turn for {@code e}
+     * (getDraggingInformation: setLastShipStoodOn(null), setAddedMovementLastTick(0), setAddedYawRotLastTick(0)), so the
+     * next drag adds nothing. False without VS or when the API is not there (logged once).
+     */
+    public static boolean clearEntityShipDrag(Entity e) {
+        if (e == null) return false;
+        if (!dragReflectTried) {
+            dragReflectTried = true;
+            try {
+                ClassLoader cl = e.getClass().getClassLoader();
+                Class<?> prov = Class.forName("org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider", false, cl);
+                dragInfoGet = prov.getMethod("getDraggingInformation");
+                Class<?> info = dragInfoGet.getReturnType();
+                dragSetLastShip = info.getMethod("setLastShipStoodOn", Long.class);
+                dragSetAddedMove = info.getMethod("setAddedMovementLastTick", Class.forName("org.joml.Vector3dc", false, cl));
+                dragSetAddedYaw = info.getMethod("setAddedYawRotLastTick", double.class);
+                dragReflectOk = true;
+            } catch (ClassNotFoundException ex) {
+                dragReflectOk = false; // no VS: nothing drags
+            } catch (Throwable ex) {
+                dragReflectOk = false;
+                LOGGER.warn("[VS2Reflect] VS entity dragging API not found; players on ropes may be dragged twice on moving ships", ex);
+            }
+        }
+        if (!dragReflectOk || !dragInfoGet.getDeclaringClass().isInstance(e)) return false;
+        try {
+            Object info = dragInfoGet.invoke(e);
+            if (info == null) return false;
+            dragSetLastShip.invoke(info, (Object) null);
+            dragSetAddedMove.invoke(info, new org.joml.Vector3d());
+            dragSetAddedYaw.invoke(info, 0.0);
+            return true;
+        } catch (Throwable ex) {
+            dragReflectOk = false;
+            LOGGER.warn("[VS2Reflect] clearing VS entity dragging failed; players on ropes may be dragged twice on moving ships", ex);
+            return false;
+        }
+    }
+
 }

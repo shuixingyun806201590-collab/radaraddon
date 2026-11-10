@@ -177,6 +177,14 @@ public final class VsPhysics {
       Vec3 w = ship == null ? null : VS2ReflectionHelper.getShipOmega(ship);
       return w == null ? Vec3.ZERO : w;
    }
+   /**
+    * RP-1 r2: VS stops carrying {@code e} with the ship it last stood on (its EntityDragger would move a player held by a
+    * rope a second time). Both sides; call it every tick while the rope holds the player.
+    */
+   public static boolean clearShipDrag(net.minecraft.world.entity.Entity e) {
+      return VS2ReflectionHelper.clearEntityShipDrag(e);
+   }
+
    public static Vec3 pointVelocity(Object ship, Vec3 worldPoint) {
       return ship == null ? Vec3.ZERO : VS2ReflectionHelper.getPointWorldVelocity(ship, worldPoint);
    }

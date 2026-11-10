@@ -21,6 +21,32 @@ public final class RappelMath {
 	public static final double HANG = 1.6;
 	/** The rope's length is re-cast this often (ticks) on each side. */
 	public static final int RECAST_TICKS = 4;
+	/**
+	 * RP-1 r2: a server tick's movement packets can be many client ticks (a lag spike), all applied before the server
+	 * player's tick resets the fall: a player counted on a rope this many server ticks ago or less takes no fall damage.
+	 */
+	public static final int GRACE_TICKS = 10;
+	/**
+	 * RP-1 r2: the client draws a ship a few ticks behind the newest transform it got (VS render interpolation, not
+	 * measured: 2-3 ticks assumed), each one-way trip rounds up on its own, and network jitter: this many ticks on top of
+	 * the round trip.
+	 */
+	public static final int INTERP_TICKS = 7;
+
+	/**
+	 * RP-1 r2: how many server ticks back the server looks for the rope a player is on ({@link RappelTrail}): the
+	 * player's round trip ({@code latencyMs}, ServerPlayer.latency) in ticks, rounded up, plus {@link #INTERP_TICKS};
+	 * at most {@link RappelTrail#TICKS} (a round trip over 1.6 s).
+	 */
+	public static int trailTicks(int latencyMs) {
+		int rtt = (int) Math.ceil(Math.max(0, latencyMs) / 50.0);
+		return Math.min(RappelTrail.TICKS, rtt + INTERP_TICKS);
+	}
+
+	/** RP-1 r2: no fall damage for a player counted on a rope at server tick {@code lastOnRope} (Long.MIN_VALUE: never). */
+	public static boolean forgiveFall(long now, long lastOnRope) {
+		return lastOnRope != Long.MIN_VALUE && now - lastOnRope <= GRACE_TICKS && now >= lastOnRope;
+	}
 
 	/**
 	 * The rope's length from the downward ray: {@code hit} the distance to the first ground / deck under the start

@@ -5,6 +5,7 @@ import com.yourname.radaraddon.crane.CraneRopeGrip;
 import com.yourname.radaraddon.crane.CraneRopeSeg;
 import com.yourname.radaraddon.rappel.RappelAnchorBlockEntity;
 import com.yourname.radaraddon.rappel.RappelMath;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.MoverType;
@@ -23,7 +24,9 @@ import net.minecraftforge.fml.common.Mod;
  * <li>Tick END: the fast slide ({@link RappelMath#extraDrop}: keys off; sneak brakes, forward / jump climbs) and
  * hanging at the rope's end ({@link RappelMath#hangLift}). Landing lets go (CraneRopeClimbClient).</li>
  * </ul>
- * Moves collide with the world (MoverType.SHULKER, as the crane rope). Top-level class.
+ * Moves collide with the world (MoverType.SHULKER, as the crane rope). RP-1 r2: while any rope holds the local player,
+ * VS's ship drag is cleared every tick (VsPhysics.clearShipDrag) - the rope is the only thing carrying them. Top-level
+ * class.
  */
 @Mod.EventBusSubscriber(modid = com.yourname.radaraddon.RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class RappelClient {
@@ -58,6 +61,8 @@ public final class RappelClient {
 			p.yBodyRotO += y;
 		}
 		CraneRopeGrip.remember(s);
+		// the move may have touched the hull (VS then marks the ship as stood on): no drag at the end of this tick either
+		VsPhysics.clearShipDrag(p);
 		if (CraneRopeClimbMath.toPlayer(arr(s.top), arr(s.bottom), new double[] {p.getX(), p.getY(), p.getZ()})[2]
 				> CraneRopeClimbMath.LET_GO) {
 			CraneRopeGrip.letGo(CraneRopeClimbMath.COOLDOWN);
@@ -67,7 +72,13 @@ public final class RappelClient {
 	@SubscribeEvent
 	public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
 		if (event.phase != TickEvent.Phase.END || !event.side.isClient() || !(event.player instanceof LocalPlayer p)
-				|| p != Minecraft.getInstance().player || !CraneRopeGrip.holding(p.getId(), p.level()) || !CraneRopeGrip.rappel()) {
+				|| p != Minecraft.getInstance().player || !CraneRopeGrip.holding(p.getId(), p.level())) {
+			return;
+		}
+		// RP-1 r2: any rope (rappel or crane) carries the player itself; VS's EntityDragger (end of the client tick) would
+		// move and turn a player who stood on the ship within 20 ticks a second time - flung off a moving helicopter
+		VsPhysics.clearShipDrag(p);
+		if (!CraneRopeGrip.rappel()) {
 			return;
 		}
 		Vec3 bottom = CraneRopeGrip.bottom();
