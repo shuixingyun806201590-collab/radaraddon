@@ -15,5 +15,6 @@ public final class ReconPhotoClientEvents {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ReconPhotoTextures.clear();
+        StrikeTargetClient.clear();
     }
 }

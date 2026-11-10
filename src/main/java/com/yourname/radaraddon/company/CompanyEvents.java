@@ -46,6 +46,15 @@ public final class CompanyEvents {
         }
     }
 
+    /** 用户 11-10：有进行中轰炸合同的玩家登录时推一次电台快照，Xaero 地图马上画出目标。 */
+    @SubscribeEvent
+    public static void onLogin(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp)) return;
+        CompanyProfile p = CompanySavedData.get(sp.server).byPlayer(sp.getUUID());
+        if (p == null || com.yourname.radaraddon.company.strike.StrikeRules.activeStrikes(p.contracts) == 0) return;
+        com.yourname.radaraddon.network.CompanyHallActionPacket.sync(sp, false);
+    }
+
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         StrikePhotoService.clear();

@@ -93,6 +93,8 @@ S['com/yourname/radaraddon/shipyard/ShipYardSavedData.java'] = '''package com.yo
 public class ShipYardSavedData { static final ShipYardSavedData ONE=new ShipYardSavedData(); public final Map<UUID,PlayerYardProfile> profiles=new HashMap<>(); public int dirty;
  public static ShipYardSavedData get(net.minecraft.server.MinecraftServer s){return ONE;} public PlayerYardProfile profile(UUID id){return profiles.computeIfAbsent(id,k->new PlayerYardProfile());}
  public void setDirty(){dirty++;} }'''
+S['com/yourname/radaraddon/network/CompanyHallActionPacket.java'] = '''package com.yourname.radaraddon.network; public final class CompanyHallActionPacket {
+ public static final java.util.List<String> SYNCS=new java.util.ArrayList<>(); public static void sync(net.minecraft.server.level.ServerPlayer p,boolean photos){SYNCS.add(p.name+(photos?":full":":lite"));} }'''
 S['com/yourname/radaraddon/economy/MarketConfig.java'] = '''package com.yourname.radaraddon.economy; public final class MarketConfig {
  public static int dailyProfitCap(int rep){if(rep>=80)return 180;if(rep>=40)return 100;if(rep>=15)return 50;return 24;} }'''
 S['com/yourname/radaraddon/economy/CommodityIds.java'] = '''package com.yourname.radaraddon.economy; public final class CommodityIds {

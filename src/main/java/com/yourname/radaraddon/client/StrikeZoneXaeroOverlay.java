@@ -39,6 +39,9 @@ public final class StrikeZoneXaeroOverlay {
 
 	private static final String PREFIX = "§c战区#";
 	private static final String PREFIX_RAID = "§6编队#";
+	/** 用户 11-10：轰炸合同目标的临时航点（id 3000 起）。 */
+	private static final String PREFIX_STRIKE = "§c轰炸目标 ";
+	private static final int STRIKE_ID0 = 3000;
 	private static final int RAID_ID0 = 1001;
 	private static final String GUI_MAP = "xaero.map.gui.GuiMap";
 	private static final Map<Integer, Object> OURS = new HashMap<>();
@@ -99,7 +102,8 @@ public final class StrikeZoneXaeroOverlay {
 		if (event.phase != TickEvent.Phase.END) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) return;
-		if (LIVE.isEmpty() && (RAID == null || !RAID.active || RAID.count <= 0)) return;
+		boolean strike = StrikeTargetClient.any() || OURS.keySet().stream().anyMatch(k -> k >= STRIKE_ID0);
+		if (LIVE.isEmpty() && (RAID == null || !RAID.active || RAID.count <= 0) && !strike) return;
 		if ((mc.level.getGameTime() & 31L) != 0L) return;
 		if (!ensure()) return;
 		try {
@@ -111,7 +115,8 @@ public final class StrikeZoneXaeroOverlay {
 	public static void onXaeroMap(ScreenEvent.Render.Post event) {
 		Screen screen = event.getScreen();
 		if (screen == null || !GUI_MAP.equals(screen.getClass().getName())) return;
-		if ((LIVE == null || LIVE.isEmpty()) && (RAID == null || !RAID.active || RAID.count <= 0) && !com.yourname.radaraddon.campaign.client.CampaignClient.available()) return;
+		if ((LIVE == null || LIVE.isEmpty()) && (RAID == null || !RAID.active || RAID.count <= 0) && !com.yourname.radaraddon.campaign.client.CampaignClient.available()
+				&& !StrikeTargetClient.any()) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) return;
 		try {
@@ -164,6 +169,11 @@ public final class StrikeZoneXaeroOverlay {
 		if (RAID != null && RAID.active && RAID.count > 0) {
 			keep.add(RAID_ID0);
 			upsertRaidCenter(wps);
+		}
+		List<com.yourname.radaraddon.company.strike.StrikeTarget> strikes = StrikeTargetClient.targets();
+		for (int i = 0; i < strikes.size(); i++) {
+			keep.add(STRIKE_ID0 + i);
+			upsertStrike(wps, STRIKE_ID0 + i, strikes.get(i));
 		}
 		List<Integer> drop = new ArrayList<>();
 		for (Integer id : OURS.keySet()) {
@@ -286,6 +296,36 @@ public final class StrikeZoneXaeroOverlay {
 		OURS.put(RAID_ID0, wp);
 	}
 
+	/** 轰炸目标航点：在框心（Y 取 64，Xaero 只用它显示高度差）。 */
+	private static void upsertStrike(List<Object> wps, int id, com.yourname.radaraddon.company.strike.StrikeTarget t) throws Exception {
+		int ix = (int) Math.round(t.cx), iy = 64, iz = (int) Math.round(t.cz);
+		String label = PREFIX_STRIKE + t.code + " " + t.label();
+		Object wp = OURS.get(id);
+		if (wp != null && !wps.contains(wp)) {
+			OURS.remove(id);
+			wp = null;
+		}
+		if (wp != null) {
+			try {
+				if (setNameM != null) setNameM.invoke(wp, label);
+				if (setXM != null) setXM.invoke(wp, ix);
+				if (setYM != null) setYM.invoke(wp, iy);
+				if (setZM != null) setZM.invoke(wp, iz);
+				if (setTmpM != null) setTmpM.invoke(wp, true);
+				return;
+			} catch (Throwable ignored) {
+				wps.remove(wp);
+				OURS.remove(id);
+			}
+		}
+		wp = wpCtor.newInstance(ix, iy, iz, label, "炸", 12, 0, true);
+		if (setTmpM != null) {
+			try { setTmpM.invoke(wp, true); } catch (Throwable ignored) {}
+		}
+		wps.add(0, wp);
+		OURS.put(id, wp);
+	}
+
 	private static void scrubOrphans(List<Object> wps) {
 		if (nameM == null || wps == null) return;
 		try {
@@ -294,7 +334,7 @@ public final class StrikeZoneXaeroOverlay {
 				if (wp == null) continue;
 				Object n = nameM.invoke(wp);
 				String name = n == null ? "" : n.toString();
-				if (!name.startsWith(PREFIX) && !name.startsWith(PREFIX_RAID)
+				if (!name.startsWith(PREFIX) && !name.startsWith(PREFIX_RAID) && !name.startsWith(PREFIX_STRIKE)
 						&& !"轰炸机编队".equals(name)) continue;
 				if (!OURS.containsValue(wp)) kill.add(wp);
 			}
@@ -335,6 +375,7 @@ public final class StrikeZoneXaeroOverlay {
 		double dimDiv = readDimDiv();
         com.yourname.radaraddon.campaign.client.CampaignClient.paint(g,w,h,camX,camZ,px,dimDiv);
         com.yourname.radaraddon.campaign.client.SiegeXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // PL-016 S2: siege sectors, Xaero map only
+        StrikeTargetXaeroLayer.paint(g,mc.font,w,h,camX,camZ,px,dimDiv); // user 11-10: the bombing contract's town and box
 		Font font = mc.font;
 		g.enableScissor(0, 0, w, h);
 		try {

@@ -553,6 +553,20 @@ public final class StrikeChecks {
         s.withPhotos = true;
         CompanySnapshot sf = CompanySnapshot.read(new FriendlyByteBuf(nbtRoundTripBuf(s::write)));
         check(Arrays.equals(sf.contracts.get(0).strike.photo, d.photo), "codec_snapshot_full_photo");
+        // user 11-10: the client keeps only open bombing contracts' targets for the Xaero map
+        CompanySnapshot map = new CompanySnapshot();
+        CompanyContract open = bombContract(StrikeContractData.start(t, 0, null));
+        CompanyContract settledC = bombContract(StrikeContractData.start(square(10), 0, null));
+        settledC.strike.settle(5, true);
+        CompanyContract claimedC = bombContract(StrikeContractData.start(square(12), 0, null));
+        claimedC.claimed = true;
+        map.contracts.addAll(List.of(open, settledC, claimedC, cargo));
+        com.yourname.radaraddon.client.StrikeTargetClient.accept(CompanySnapshot.read(new FriendlyByteBuf(nbtRoundTripBuf(map::write))));
+        check(com.yourname.radaraddon.client.StrikeTargetClient.targets().size() == 1
+                && com.yourname.radaraddon.client.StrikeTargetClient.targets().get(0).code.equals("C-4")
+                && com.yourname.radaraddon.client.StrikeTargetClient.labels().get(0).startsWith("C-4 "), "map_client_keeps_open_targets_only");
+        com.yourname.radaraddon.client.StrikeTargetClient.accept(new CompanySnapshot());
+        check(!com.yourname.radaraddon.client.StrikeTargetClient.any(), "map_client_target_gone_after_settle");
         CompanySnapshot many = new CompanySnapshot();
         for (int i = 0; i < CompanySnapshot.MAX_PHOTOS + 3; i++) many.contracts.add(bombContract(d));
         CompanySnapshot mb = CompanySnapshot.read(new FriendlyByteBuf(nbtRoundTripBuf(many::write)));

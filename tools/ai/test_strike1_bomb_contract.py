@@ -124,7 +124,7 @@ PROD = [
     'company/strike/StrikePhotoCodec.java', 'company/strike/StrikePhotoPalette.java', 'company/strike/StrikePhotoRaster.java',
     'company/strike/StrikePhotoCollector.java', 'company/strike/StrikeRules.java', 'company/CompanyContract.java', 'company/CompanyOffer.java',
     'company/CompanySnapshot.java', 'network/CompanyHallActionPacket.java', 'gps/GpsMapSample.java',
-    'campaign/CampaignStrikeRaster.java', 'campaign/CampaignStrikeFlak.java',
+    'campaign/CampaignStrikeRaster.java', 'campaign/CampaignStrikeFlak.java', 'client/StrikeTargetClient.java',
 ]
 PURE_DIRS = ['campaign/city', 'campaign/rail', 'campaign/siege']
 PURE_SIEGE = ['SiegeSeeds.java', 'SiegeZone.java', 'SiegeSectors.java']
