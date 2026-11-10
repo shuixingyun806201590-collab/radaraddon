@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 J = ROOT / "src/main/java/com/yourname/radaraddon"
 RES = ROOT / "src/main/resources"
-SRC = {k: (J / k).read_text(encoding="utf-8") for k in ("rappel/RappelMath.java", "crane/CraneRopeClimbMath.java")}
+SRC = {k: (J / k).read_text(encoding="utf-8") for k in ("rappel/RappelMath.java", "rappel/RappelTrail.java", "crane/CraneRopeClimbMath.java")}
 PASS = FAIL = 0
 
 
@@ -185,7 +185,7 @@ def body(text, head):
 MATH = SRC["rappel/RappelMath.java"]
 check("import " not in MATH, "6. RappelMath is pure")
 NEW = {n: rd(p) for n, p in (("RappelMath", "rappel/RappelMath.java"), ("RappelAnchorBlock", "rappel/RappelAnchorBlock.java"),
-                             ("RappelAnchorBlockEntity", "rappel/RappelAnchorBlockEntity.java"), ("RappelRegistry", "rappel/RappelRegistry.java"),
+                             ("RappelAnchorBlockEntity", "rappel/RappelAnchorBlockEntity.java"), ("RappelRegistry", "rappel/RappelRegistry.java"), ("RappelTrail", "rappel/RappelTrail.java"),
                              ("RappelClient", "client/RappelClient.java"), ("RappelClientSetup", "client/RappelClientSetup.java"),
                              ("RappelAnchorRenderer", "client/RappelAnchorRenderer.java"))}
 for name, src in NEW.items():
@@ -212,8 +212,8 @@ BE = NEW["RappelAnchorBlockEntity"]
 tk = body(BE, "private void tick(Level level, BlockState state) {")
 check(tk.find("!VS2ReflectionHelper.isLiveMinecraftLevel(level)") >= 0 and tk.find("isLiveMinecraftLevel") < tk.find("VsPhysics.shipAt("),
       "8. FakeLevel guard first")
-check("VsPhysics.pointToWorld(ship, local, false)" in tk and "worldPosition.getY() - RappelMath.START_DOWN" in tk,
-      "8. the rope's top: under the anchor, through its ship (simulation transform, as the crane ropes)")
+check("VsPhysics.pointToWorld(ship, local, client)" in tk and "worldPosition.getY() - RappelMath.START_DOWN" in tk,
+      "8. the rope's top: under the anchor, through its ship (server: its transform; client: the render transform, r2)")
 check("WorldShipRayClip.clip(level, from, from.add(0.0, -RappelMath.MAX_LENGTH, 0.0), -1L)" in BE,
       "8. hangs to terrain or any ship's deck (its own too), 48 at most")
 check("--recast <= 0 || top == null || t.distanceToSqr(top) > 0.25" in tk and "recast = RappelMath.RECAST_TICKS;" in tk, "8. re-cast every 4 ticks or when it moved")
@@ -233,8 +233,8 @@ sg = body(CL, "public static void segments(Level level, List<CraneRopeSeg> out) 
 check(sg.find("rappels(level, out);") >= 0 and sg.find("rappels(level, out);") < sg.find("if (set.isEmpty()) {"),
       "9. rappel ropes are climb segments even with no crane around")
 cm = body(CL, "public static boolean climbing(Player p) {")
-check("if (!eligible(p) || none(0)) {" in cm and "s != null && s.rappel() ? com.yourname.radaraddon.rappel.RappelMath.DROP : CraneRopeClimbMath.SERVER_DROP" in cm
-      and "last = s != null && (y0 == null || p.getY() - y0 >= -drop);" in cm, "9. server: no fall damage while sliding a rappel rope (its own drop allowance)")
+check("if (!eligible(p) || none(0)) {" in cm and "|| rappelNear(p, y0);" in cm
+      and "RappelMath.DROP + a.trailDescent(ticks)" in CL, "9. server: no fall damage while sliding a rappel rope (its own drop allowance; r2: by its trail, test_rappel_mp)")
 check("if (none(0)) {\n\t\t\tLAST_Y.remove(sp);" in CL and "RAPPEL[0].clear();" in CL and "RAPPEL[1].clear();" in CL,
       "9. server tick runs with only rappel ropes; static state cleared (server stop, client logout / unload)")
 # client
