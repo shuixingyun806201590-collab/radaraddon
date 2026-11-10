@@ -2218,6 +2218,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.network.CatapultNetwork.register();
                   com.yourname.radaraddon.bombsight.net.NordenNetwork.register(); // NB-1 / CCIP-1: radaraddon:bombsight (protocol in NordenNetwork)
                   com.yourname.radaraddon.eventveh.net.EventVehNetwork.register(); // PL-010: radaraddon:event protocol 1
+                  com.yourname.radaraddon.roulette.net.RouletteNetwork.register(); // ROULETTE-1: radaraddon:roulette protocol 1
                   com.yourname.radaraddon.network.TrackNetwork.register();
                   com.yourname.radaraddon.network.RotorNetwork.register();
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();
