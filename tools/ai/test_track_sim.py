@@ -2708,6 +2708,20 @@ public class TrackSimProbe {
      out("lostwheel_" + t, "rest", rest); out("lostwheel_" + t, "clear", p.clearance());
      p.common("lostwheel_" + t);
     }
+    // RB-1 反转刹车：6 m/s 前进时两侧传动杆反转（目标 −4 m/s、默认加速度档）→ 按刹车停下（原来按 2 m/s² 档位慢慢反向），停下后往后走
+    {
+     TrackSimProbe p = new TrackSimProbe(kind, m, W, NC, flat(), 0.0);
+     p.run(1.5);
+     p.rpmL = p.rpmR = p.rpmFor(6); p.accel = WheelTuning.DRIVE_ACCEL_MAX;
+     p.run(6.0);
+     double v0 = p.speed(), tStop = Double.NaN, tt = 0;
+     p.rpmL = p.rpmR = p.rpmFor(-4); p.accel = WheelTuning.DRIVE_ACCEL_DEFAULT;
+     while (tt < 6.0) { p.run(0.05); tt += 0.05; if (p.speed() < WheelTuning.REVERSE_BRAKE_SPEED) { tStop = tt; break; } }
+     p.run(3.0);
+     out("revBrake_" + t, "v0", v0);
+     out("revBrake_" + t, "decel", Double.isNaN(tStop) ? 0.0 : (v0 - WheelTuning.REVERSE_BRAKE_SPEED) / tStop);
+     out("revBrake_" + t, "vBack", p.speed());
+    }
     // TR-2 K 跨沟：1.5 格宽、4 格深（车身比沟长，一冲而过不栽头）
     {
      Terrain gap = (x, z) -> (z < -12 && z > -13.5) ? 59.0 : 63.0;
@@ -3764,6 +3778,9 @@ GATES = [
     ("sprocket_", "pivotDrift", ">=", 1.0, "TR-4 右侧主动轮坏：原地转向变成绕右侧打转（中心漂移 ≥ 1 m）"),
     ("thrown_", "v", "<=", 1.8, "TR-5 R1 右侧履带甩掉：4 m/s 指令只剩跛行（≤ 1.8 m/s，用户：断带后还跑得一样快）"),
     ("sprocket_", "v", "<=", 1.8, "TR-5 R1 右侧主动轮坏：4 m/s 指令只剩跛行（≤ 1.8 m/s）"),
+    ("revBrake_", "v0", ">=", 5.0, "RB-1 反转刹车：先开到 ≥ 5 m/s"),
+    ("revBrake_", "decel", ">=", 4.0, "RB-1 反转刹车：前进中传动杆反转 = 刹车，平均减速 ≥ 4 m/s²（原来按 2 m/s² 加速度档位慢慢反向）"),
+    ("revBrake_", "vBack", "<=", -1.0, "RB-1 反转刹车：停下后照常反向驱动，3 s 后往后走 ≥ 1 m/s"),
     ("christie_", "v", ">=", 3.0, "CH-1 克里斯蒂右侧履带甩掉：负重轮直接驱动，4 m/s 指令照样 ≥ 3 m/s（用户：履带断了还能跑）"),
     ("christie_", "midLift", "<=", 0, "CH-1 克里斯蒂右侧履带甩掉：光负重轮驱动行驶不离地乱跳"),
     ("lostwheel_", "rest", "<=", 0.05, "TR-4 一格负重轮没了：静置不晃"),

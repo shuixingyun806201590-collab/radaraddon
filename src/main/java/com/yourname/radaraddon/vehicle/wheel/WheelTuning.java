@@ -126,6 +126,12 @@ public final class WheelTuning {
 	public static final double STOWED_BELOW = 0.02;
 	/** 低于此速度且在刹车（≥0.5）、没有动力 → 驻车锚点。 */
 	public static final double HOLD_SPEED = 0.6;
+	/**
+	 * RB-1 反转刹车（用户 11-10「怎么去刹车？短时间或者瞬间通入相反转速就刹车，速度接近 0 时履带就往后走」）：有驱动的可刹车轮子 / 履带格，
+	 * 传动杆给的目标地速跟这个轮子接地点现在的纵向速度反向、且这速度还 &gt; {@link #REVERSE_BRAKE_SPEED} m/s → 按刹车处理（刹车力 =
+	 * {@link #REVERSE_BRAKE} × TU-1 刹车力，同红石刹车的上限，不抱死滑行），不再按加速度档位慢慢反向加速；慢到这速度以下照常反向驱动（往后走）。
+	 */
+	public static final double REVERSE_BRAKE = 1.0, REVERSE_BRAKE_SPEED = 0.3;
 	public static final double HOLD_BRAKE = 0.5;
 	/** 驻车锚点回拉角频率 rad/s（驻车时把车拉回停车点，消除坡上蠕动）。 */
 	public static final double HOLD_ANCHOR_OMEGA = 4.0;
