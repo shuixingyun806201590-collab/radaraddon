@@ -1107,6 +1107,19 @@ public class RadarAddonMod {
          com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.VVSS
       )
    );
+   // BE-1 大诱导轮 / 大主动轮（新增 ID）：放在重型履带排车头格前面 / 车尾格后面，那一头换成大端轮；见 docs/ai/tasks/2026-11-10-track-big-end.md
+   public static final RegistryObject<Block> TRACK_BIG_IDLER_BLOCK = BLOCKS.register(
+      "track_big_idler", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBigEndBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.TrackBigEnd.IDLER
+      )
+   );
+   public static final RegistryObject<Block> TRACK_BIG_SPROCKET_BLOCK = BLOCKS.register(
+      "track_big_sprocket", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBigEndBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.TrackBigEnd.SPROCKET
+      )
+   );
    public static final RegistryObject<Item> TRACK_LIGHT_ITEM = ITEMS.register(
       "track_light", () -> new BlockItem((Block)TRACK_LIGHT_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
@@ -1124,6 +1137,20 @@ public class RadarAddonMod {
    );
    public static final RegistryObject<Item> TRACK_HEAVY_VVSS_ITEM = ITEMS.register(
       "track_heavy_vvss", () -> new BlockItem((Block)TRACK_HEAVY_VVSS_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_BIG_IDLER_ITEM = ITEMS.register(
+      "track_big_idler", () -> new BlockItem((Block)TRACK_BIG_IDLER_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_BIG_SPROCKET_ITEM = ITEMS.register(
+      "track_big_sprocket", () -> new BlockItem((Block)TRACK_BIG_SPROCKET_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.TrackBigEndBlockEntity>> TRACK_BIG_END_BE = BLOCK_ENTITIES.register(
+      "track_big_end",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.vehicle.wheel.TrackBigEndBlockEntity(RadarAddonMod.TRACK_BIG_END_BE.get(), pos, state),
+               new Block[]{(Block)TRACK_BIG_IDLER_BLOCK.get(), (Block)TRACK_BIG_SPROCKET_BLOCK.get()}
+            )
+            .build(null)
    );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity>> TRACK_BE = BLOCK_ENTITIES.register(
       "track",

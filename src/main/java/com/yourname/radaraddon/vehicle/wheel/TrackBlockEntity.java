@@ -284,10 +284,11 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		boolean fwd = speedAlong >= 0.0;
 		BlockEntity be = level.getBlockEntity(fwd ? frontPos : leaderPos);
 		// TU-1 A 端轮留在方块上、负重轮下移：端轮离地高 = 环带系 dy（loopDy）
-		int dy = be instanceof TrackBlockEntity t ? TrackPose.loopDy(t.endDy, t.dropPx) : 0;
+		int code = be instanceof TrackBlockEntity t ? t.bigCode() : 0;   // BE-1 那头装着大端轮
+		int dy = be instanceof TrackBlockEntity t ? TrackPose.loopDy(t.endDy, t.gearDrop(), code) : 0;
 		// TR-6 H 那头端轮掉了：没有抬高的端轮帮着越障，按原台阶辅助 1 格
-		if (be instanceof TrackBlockEntity t && t.endGone) return WheelTuning.STEP_ASSIST_MAX;
-		return TrackPose.climbBlocks(kind, fwd, dy);
+		if (be instanceof TrackBlockEntity t && t.endGone && code == 0) return WheelTuning.STEP_ASSIST_MAX;
+		return TrackPose.climbBlocks(kind, fwd, dy, code);
 	}
 
 	/** TR-3 本格的物理接地外形：整格下段平段 + 端格的诱导轮 / 主动轮（含扳手偏移）；与画面环带同一组圆。 */
@@ -296,12 +297,13 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (!(s.getBlock() instanceof TrackBlock)) return null;
 		int type = TrackPose.cellType(s.getValue(TrackBlock.FRONT), s.getValue(TrackBlock.BACK));
 		// TU-1 A 外形相对（下移了的）本格轮心：端轮按环带系 dy（留在方块上）
-		int ld = TrackPose.loopDy(endDy, dropPx);
+		int ld = TrackPose.loopDy(endDy, gearDrop());
+		int big = bigCode();   // BE-1 这一头装着大端轮（大轮不挨打、不掉）
 		// TR-4 履带甩掉了 / TR-5 断带正在往地上铺：光负重轮（没有负重轮的端格 = 端轮）接地
 		if (beltOff || rowLaying()) return TrackDamage.bareShoe(kind, type, ld, endDz);
 		// TR-6 H 端轮掉了：端轮圆换成环带那头的松垂折回圆（画面同一个圆）
-		if (endGone) return TrackSlackEnd.shoe(kind, type, ld, endDz);
-		return TrackPose.shoe(kind, type, endDy, endDz, dropPx);
+		if (endGone && big == 0) return TrackSlackEnd.shoe(kind, type, ld, endDz);
+		return TrackPose.shoe(kind, type, endDy, endDz, gearDrop(), big);
 	}
 
 	/** TR-5 本格接地外形每个圆的最大压缩（{@link TrackPose#shoeCaps}：画面减震 / 端轮上限 = 物理上限，环带与接地外形同形）。 */
@@ -310,9 +312,10 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (!(s.getBlock() instanceof TrackBlock)) return null;
 		int type = TrackPose.cellType(s.getValue(TrackBlock.FRONT), s.getValue(TrackBlock.BACK));
 		boolean skirt = s.hasProperty(TrackBlock.SKIRT) && s.getValue(TrackBlock.SKIRT);
-		if (beltOff || rowLaying()) return TrackDamage.bareShoeCaps(kind, type, endDy, endDz, skirt, dropPx);
-		if (endGone) return TrackSlackEnd.shoeCaps(kind, type, TrackPose.loopDy(endDy, dropPx), endDz, skirt);
-		return TrackPose.shoeCaps(kind, type, endDy, endDz, skirt, dropPx);
+		if (beltOff || rowLaying()) return TrackDamage.bareShoeCaps(kind, type, endDy, endDz, skirt, gearDrop());
+		int big = bigCode();
+		if (endGone && big == 0) return TrackSlackEnd.shoeCaps(kind, type, TrackPose.loopDy(endDy, gearDrop()), endDz, skirt);
+		return TrackPose.shoeCaps(kind, type, endDy, endDz, skirt, gearDrop(), big);
 	}
 
 	/** 本格种类（{@link TrackPose#MID} / FRONT_END / REAR_END / SINGLE）。 */
@@ -648,12 +651,14 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		TrackBlockEntity front = n > 1 ? rowCell(0) : this;
 		if (front == null) return false;
 		// TU-1 A 环带系 dy（端轮留在方块上、负重轮下移）可到 32 + 512：键按 16 位放（原来 8 位，端轮 dy 范围内与原来同样一一对应）
-		int dyF = TrackPose.loopDy(front.endDy, front.dropPx), dyR = TrackPose.loopDy(endDy, dropPx);
-		long key = ((long) n << 48) | ((long) (dyF & 0xffff) << 32) | ((long) (front.endDz & 0xff) << 24) | ((long) (dyR & 0xffff) << 8) | (endDz & 0xff);
+		int opts = loopOpts(front);
+		int dyF = TrackPose.loopDy(front.endDy, front.gearDrop(), opts & 3), dyR = TrackPose.loopDy(endDy, gearDrop(), opts >> 2 & 3);
+		long key = ((long) opts << 56) | ((long) n << 48) | ((long) (dyF & 0xffff) << 32) | ((long) (front.endDz & 0xff) << 24)
+				| ((long) (dyR & 0xffff) << 8) | (endDz & 0xff);
 		if (key != restKey) {
 			restKey = key;
-			restCount = TrackLoop.linkCount(kind, n, dyF, front.endDz, dyR, endDz);
-			restStepPx = TrackPlates.restStep(kind, n, dyF, front.endDz, dyR, endDz);
+			restCount = TrackLoop.linkCount(kind, n, dyF, front.endDz, dyR, endDz, opts);
+			restStepPx = TrackPlates.restStep(kind, n, dyF, front.endDz, dyR, endDz, opts);
 		}
 		return true;
 	}
@@ -868,7 +873,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			lost[i] = n > 1 && !(c.roadHp > 0);
 			if (i == 0) {
 				dyF = c.endDy;
-				lyF = TrackPose.loopDy(c.endDy, c.dropPx);
+				lyF = TrackPose.loopDy(c.endDy, c.gearDrop(), c.bigCode());
 				dzF = c.endDz;
 				skirtF = c.skirt();
 				goneF = n > 1 && c.endGone;
@@ -876,10 +881,15 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		// 端轮随本格减震上下（挡泥板在方块上：按扳手 dy 截）；环带在环带系（TU-1 A 端轮 dy 按 loopDy）
 		double liftF = TrackPose.endLift(kind, dyF, us[0], skirtF), liftR = TrackPose.endLift(kind, endDy, us[n - 1], skirt());
-		int lyR = TrackPose.loopDy(endDy, dropPx);
+		int lyR = TrackPose.loopDy(endDy, gearDrop(), bigCode());
 		// TR-6 H：端轮打掉了的那头断带链条不绕它（环带照常给有端轮的那一版做弧长记账）
 		if (u != null) u.row(us, lost, lyF, dzF, lyR, endDz, liftF, liftR, goneF, n > 1 && endGone);
-		return TrackLoop.of(kind, us, lyF, dzF, lyR, endDz, liftF, liftR, lost);
+		return TrackLoop.of(kind, us, lyF, dzF, lyR, endDz, liftF, liftR, lost, loopOpts(n > 1 ? rowCell(0) : this));
+	}
+
+	/** 本排环带选项（{@link TrackLoop#opts}；排尾格调）：两头的大端轮（BE-1）+ VVSS 托带轮（VV-2）。{@code front} = 车头格（null = 没加载）。 */
+	public int loopOpts(@Nullable TrackBlockEntity front) {
+		return TrackLoop.opts(front == null ? 0 : front.bigCode(), rowCells() > 1 ? bigCode() : 0, vvssBlock());
 	}
 
 	private boolean skirt() {
@@ -895,7 +905,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		int n = rowCells();
 		TrackBlockEntity front = n > 1 ? rowCell(0) : this;
 		if (front == null) return -1;
-		return TrackLoop.linkCount(kind, n, TrackPose.loopDy(front.endDy, front.dropPx), front.endDz, TrackPose.loopDy(endDy, dropPx), endDz);
+		int opts = loopOpts(front);
+		return TrackLoop.linkCount(kind, n, TrackPose.loopDy(front.endDy, front.gearDrop(), opts & 3), front.endDz,
+				TrackPose.loopDy(endDy, gearDrop(), opts >> 2 & 3), endDz, opts);
 	}
 
 	/**
@@ -944,7 +956,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** TR-6 H 本格端轮掉了、这格又没剩轮子（单独一格 / 光负重轮时没有端格负重轮，{@link TrackSlackEnd#wheelless}）→ 不接地。 */
 	private int goneLost(TrackBlockEntity l) {
 		boolean bare = beltOff || l.unwind != null && l.unwind.state() >= TrackUnwind.LAYING;
-		return endGone && TrackSlackEnd.wheelless(kind, cellType(), TrackPose.loopDy(endDy, dropPx), endDz, bare) ? WheelCommand.TRACK_LOST : 0;
+		return endGone && TrackSlackEnd.wheelless(kind, cellType(), TrackPose.loopDy(endDy, gearDrop()), endDz, bare) ? WheelCommand.TRACK_LOST : 0;
 	}
 
 	// ---- TR-6 F 平衡肘（整排样式） ----
@@ -993,7 +1005,78 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 
 	/** 实际起作用的负重轮下移 px：单独一格（整圈只绕主动轮、没有负重轮，主动轮留在方块上）不下移。 */
 	public int activeDrop() {
-		return cellType() == TrackPose.SINGLE ? 0 : dropPx;
+		return cellType() == TrackPose.SINGLE ? 0 : gearDrop();
+	}
+
+	/** VV-2 行走机构的总下移 px：扳手下移 + VVSS 自带的 {@link TrackPose#VV_DROP}（负重轮挂在方块下面；支架不随自带这段）。 */
+	public int gearDrop() {
+		return vvssBlock() ? dropPx + TrackPose.VV_DROP : dropPx;
+	}
+
+	/**
+	 * BE-1 本格这一头装着的大端轮（车头格看前面一格、车尾格看后面一格；同朝向同侧的 {@link TrackBigEndBlock}，只有重型排）；没有 →
+	 * {@link TrackBigEnd#NONE}。每次现读世界里的方块（客户端 / 服务端同一套），不存盘。
+	 */
+	public int bigCode() {
+		if (level == null || kind != WheelKind.TRACK_HEAVY) return TrackBigEnd.NONE;
+		int type = cellType();
+		if (type != TrackPose.FRONT_END && type != TrackPose.REAR_END) return TrackBigEnd.NONE;
+		BlockState s = getBlockState();
+		if (!s.hasProperty(TrackBlock.FACING)) return TrackBigEnd.NONE;
+		Direction f = s.getValue(TrackBlock.FACING);
+		BlockState b = level.getBlockState(worldPosition.relative(type == TrackPose.FRONT_END ? f : f.getOpposite()));
+		return b.getBlock() instanceof TrackBigEndBlock big && b.getValue(TrackBigEndBlock.FACING) == f
+				&& b.getValue(CarTireBlock.SIDE) == s.getValue(CarTireBlock.SIDE) ? big.code() : TrackBigEnd.NONE;
+	}
+
+	/**
+	 * 服务端：挂着的大端轮放下 / 拆掉了（{@link TrackBigEndBlock}）：重算静载块数、同步、唤醒车（物理接地外形跟着换）。
+	 * 那头的小端轮早先打掉了（TR-6 H {@code endGone}）：装上大端轮 = 换了新端轮，清掉（地上那只照旧是残骸）。
+	 */
+	void bigEndChanged() {
+		if (endGone && bigCode() != TrackBigEnd.NONE) {
+			endGone = false;
+			endWheelId = null;
+		}
+		restKey = Long.MIN_VALUE;
+		setChanged();
+		sendData();
+		long ship = boundShipId();
+		if (ship > 0) VsPhysics.wakeById(ship);
+	}
+
+	/** VV-1 本格是谢尔曼 VVSS 方块。 */
+	public boolean vvssBlock() {
+		return getBlockState().getBlock() instanceof TrackBlock tb && tb.vvss();
+	}
+
+	/**
+	 * VV-2 VVSS 画面同组格：不看负重轮打坏（支架 / 托带轮装在船体上，打坏的轮子照旧挂在组里画；物理配对另按 {@link #bogieMate}）；
+	 * 不是 VVSS / 不成组 / 同组格没加载 → null。
+	 */
+	@Nullable
+	public TrackBlockEntity vvMate() {
+		if (level == null || !vvssBlock()) return null;
+		int n = rowCells(), i = rowIndex();
+		int[] vr = vvRangeRow(n);
+		int j = TrackBogie.mate(i, n, vr[0], vr[1]);
+		return j < 0 ? null : rowCell(j);
+	}
+
+	/**
+	 * VV-2 / BE-1 本排参加 VVSS 配对的格 lo..hi（{@link TrackPose#vvRange}）：端格装着大端轮、照画负重轮时也参加（6 格 + 两头大端轮 = 三组）；
+	 * 两头的格没加载 → 不参加。geometry.vv_range / TrackLoop 托带轮同式。
+	 */
+	private int[] vvRangeRow(int n) {
+		if (n < 2) return TrackPose.vvRange(n, false, false);
+		return TrackPose.vvRange(n, bigRoad(rowCell(0), true), bigRoad(rowCell(n - 1), false));
+	}
+
+	/** BE-1 这一头的端格装着大端轮、端格照画负重轮。 */
+	private static boolean bigRoad(@Nullable TrackBlockEntity t, boolean front) {
+		if (t == null) return false;
+		int code = t.bigCode();
+		return code != TrackBigEnd.NONE && TrackPose.endRoad(t.kind, front, TrackPose.loopDy(t.endDy, t.gearDrop(), code), t.endDz, code);
 	}
 
 	/** 服务端：设本格负重轮下移（{@link TrackPose#clampDrop}；整排每格都设，{@link TrackAdjust#setRowDrop}），存盘、同步、唤醒车；返回是否变了。 */
@@ -1042,15 +1125,25 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	@Nullable
 	public TrackBlockEntity bogieMate() {
 		if (level == null || !rowBogie()) return null;
-		int n = rowCells(), i = rowIndex(), j = TrackBogie.mate(i, n);
+		int n = rowCells(), i = rowIndex();
+		int[] r = bogieRange(n);
+		int j = TrackBogie.mate(i, n, r[0], r[1]);
 		TrackBlockEntity m = j < 0 ? null : rowCell(j);
-		return m != null && TrackBogie.role(i, n, !(roadHp > 0), !(m.roadHp > 0)) != 0 ? m : null;
+		return m != null && TrackBogie.role(i, n, !(roadHp > 0), !(m.roadHp > 0), r[0], r[1]) != 0 ? m : null;
 	}
 
 	/** 本格交给物理的平衡肘标志（{@link WheelCommand#TRACK_BOGIE_FRONT} / REAR；不成组 = 0）。 */
 	private int bogieRole() {
 		TrackBlockEntity m = bogieMate();
-		return m == null ? 0 : TrackBogie.role(rowIndex(), rowCells(), false, false);
+		if (m == null) return 0;
+		int n = rowCells();
+		int[] r = bogieRange(n);
+		return TrackBogie.role(rowIndex(), n, false, false, r[0], r[1]);
+	}
+
+	/** 参加平衡肘配对的格 lo..hi：VVSS 按 {@link #vvRangeRow}（端格挂大端轮也参加），普通平衡肘只有中间格。 */
+	private int[] bogieRange(int n) {
+		return vvssBlock() ? vvRangeRow(n) : new int[]{1, n - 2};
 	}
 
 	/**
@@ -1266,7 +1359,9 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (dl < 1e-6) { dx = -f.getStepX(); dz = -f.getStepZ(); dl = 1.0; }
 		dx /= dl;
 		dz /= dl;
-		int count = Math.max(4, TrackLoop.linkCount(kind, n, TrackPose.loopDy(front.endDy, front.dropPx), front.endDz, TrackPose.loopDy(endDy, dropPx), endDz));
+		int lo = loopOpts(front);
+		int count = Math.max(4, TrackLoop.linkCount(kind, n, TrackPose.loopDy(front.endDy, front.gearDrop(), lo & 3), front.endDz,
+				TrackPose.loopDy(endDy, gearDrop(), lo >> 2 & 3), endDz, lo));
 		WheelLevelProbe probe = new WheelLevelProbe(level);
 		double[] hs = new double[count];
 		double base = Double.NaN, last = start.y;
@@ -1429,7 +1524,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	 */
 	private void stepHydro() {
 		if (!VsPhysics.isLiveLevel(level)) return;
-		double target = TrackHydro.target(TrackPose.hydroMax(kind), hydroGain, hydroSignal());
+		// VV-2 谢尔曼 VVSS 不做液气升降（支架死装在方块里、托带轮船体固定，升起来上段履带会在托带轮上折死；谢尔曼本来也没有）
+		double target = vvssBlock() ? 0.0 : TrackHydro.target(TrackPose.hydroMax(kind), hydroGain, hydroSignal());
 		if (target != hydroTarget) {
 			hydroTarget = target;
 			setChanged();

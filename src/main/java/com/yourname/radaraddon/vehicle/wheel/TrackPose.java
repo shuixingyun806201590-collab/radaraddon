@@ -74,6 +74,8 @@ public final class TrackPose {
 	public double hydroPx;
 	/** TU-1 A 负重轮整排下移 px（负重轮那一组骨骼已减进 posY；{@link TrackBones} 的液气支柱 / 平衡肘按它平移）。 */
 	public double roadDrop;
+	/** BE-1 本格这一头装着的大端轮（{@link TrackBigEnd#IDLER} / SPROCKET；0 = 小端轮）：小端轮 / 曲柄 / 撑臂不画。 */
+	public int big;
 	/**
 	 * 液气支柱骨骼（建模：静止枢轴上方 {@link #STRUT_UP} 起沿 +z 长 1 px）转到朝下的 rotX、拉到升程 + STRUT_UP（下端正好在降下来的枢轴）；
 	 * 升程不到 {@link #STRUT_MIN} px 不画。geometry.py STRUT_* 同值。
@@ -282,7 +284,50 @@ public final class TrackPose {
 
 	/** 端轮最外缘半径 px（诱导轮轮缘 / 主动轮齿尖）。 */
 	public static double endWheelR(WheelKind kind, boolean front) {
-		return (front ? idlerRho(kind) : sprocketRho(kind)) - beltPx(kind) / 2.0 - 0.05;
+		return endWheelR(kind, front, 0);
+	}
+
+	// ---- BE-1 端轮参数按端（code 0 = 小端轮：车头诱导轮 / 车尾主动轮；BIG_IDLER / BIG_SPROCKET = 大端轮；geometry.end_* 同式） ----
+
+	/** BE-1 大端轮 code（{@link TrackBigEnd} 同值；纯几何留在本类，离线测试只编译 TrackPose 一族）。 */
+	public static final int BIG_IDLER = 1, BIG_SPROCKET = 2;
+	/** BE-1 大端轮齿数 / 轮心高 px / 轮心离端格中心往排外 px（大轮方块中心）。 */
+	public static final int BIG_TEETH = 21;
+	public static final double BIG_Y = 12.5, BIG_DZ = 16.0;
+
+	/** BE-1 大端轮节圆（履带中心线）半径 px。 */
+	public static double bigRho() {
+		return BIG_TEETH * LINK_PITCH / (2.0 * Math.PI);
+	}
+
+	/** 端轮处履带中心线半径 px。 */
+	public static double endRho(WheelKind kind, boolean front, int code) {
+		return code != 0 ? bigRho() : front ? idlerRho(kind) : sprocketRho(kind);
+	}
+
+	/** 端轮心高 px（扳手 dy 0、液气 0）。 */
+	public static double endY(WheelKind kind, boolean front, int code) {
+		return code != 0 ? BIG_Y : front ? idlerY(kind) : sprocketY(kind);
+	}
+
+	/** 端轮心离端格中心往排外多远 px（扳手 dz 0）：大端轮在相邻那格（大轮方块）中心。 */
+	public static double endDz0(int code) {
+		return code != 0 ? BIG_DZ : 0.0;
+	}
+
+	/** 这一头的端轮是诱导轮（否则主动轮）：小端轮按位置，大端轮按方块。 */
+	public static boolean endIsIdler(boolean front, int code) {
+		return code == BIG_IDLER || code == 0 && front;
+	}
+
+	/** 同 {@link #loopDy(int, int)}；大端轮跟负重轮一起下移，不加。 */
+	public static int loopDy(int dy, int dropPx, int code) {
+		return code != 0 ? dy : loopDy(dy, dropPx);
+	}
+
+	/** 端轮最外缘半径 px（按端）。 */
+	public static double endWheelR(WheelKind kind, boolean front, int code) {
+		return endRho(kind, front, code) - beltPx(kind) / 2.0 - 0.05;
 	}
 
 	/**
@@ -304,6 +349,11 @@ public final class TrackPose {
 	 * k 偶数 = 外排。geometry.il_layout 同式。
 	 */
 	public static double[][] ilLayout(WheelKind kind, int n, boolean rf, boolean rb, int dzF, int dzR) {
+		return ilLayout(kind, n, rf, rb, dzF, dzR, 0, 0);
+	}
+
+	/** BE-1 同上，两头的大端轮 code。 */
+	public static double[][] ilLayout(WheelKind kind, int n, boolean rf, boolean rb, int dzF, int dzR, int codeF, int codeR) {
 		double[][] out = new double[Math.max(1, n)][];
 		for (int i = 0; i < out.length; i++) out[i] = new double[]{0.0, 0.0, 1.0, 1.0};
 		int[] cells = new int[Math.max(1, n)];
@@ -312,8 +362,8 @@ public final class TrackPose {
 		if (nc == 0) return out;
 		double zc0 = -16.0 * (n - 1), rr = roadRadius(kind) * 16.0;
 		double ideal0 = zc0 + 16.0 * cells[0] - IL_DZ, idealN = zc0 + 16.0 * cells[nc - 1] + IL_DZ;
-		double first = Math.max(ideal0, zc0 - dzF + rr + endWheelR(kind, true) + 0.3);
-		double last = Math.min(idealN, dzR - rr - endWheelR(kind, false) - 0.3);
+		double first = Math.max(ideal0, zc0 - dzF - endDz0(codeF) + rr + endWheelR(kind, true, codeF) + 0.3);
+		double last = Math.min(idealN, dzR + endDz0(codeR) - rr - endWheelR(kind, false, codeR) - 0.3);
 		int top;
 		boolean exact = first == ideal0 && last == idealN;
 		if (exact) top = 2 * nc;
@@ -335,8 +385,13 @@ public final class TrackPose {
 
 	/** 端格也画负重轮（端格接地外形多一个格中心的圆）：端轮挪开到碰不到本格负重轮（留 0.3 px；TR-3 起端轮与负重轮同挂本格扭杆、一起上下）。 */
 	public static boolean endRoad(WheelKind kind, boolean front, int dy, int dz) {
-		double ey = (front ? idlerY(kind) : sprocketY(kind)) + dy - HUB_Y;
-		return Math.sqrt((double) dz * dz + ey * ey) >= roadRadius(kind) * 16.0 + endWheelR(kind, front) + 0.3;
+		return endRoad(kind, front, dy, dz, 0);
+	}
+
+	/** 同上，按端（BE-1 大端轮在相邻那格中心，端格默认就画负重轮）。 */
+	public static boolean endRoad(WheelKind kind, boolean front, int dy, int dz, int code) {
+		double ey = endY(kind, front, code) + dy - HUB_Y, ez = dz + endDz0(code);
+		return Math.sqrt(ez * ez + ey * ey) >= roadRadius(kind) * 16.0 + endWheelR(kind, front, code) + 0.3;
 	}
 
 	/**
@@ -354,18 +409,28 @@ public final class TrackPose {
 	 */
 	/** TU-1 A 同下，负重轮下移 {@code dropPx}：外形相对（下移了的）本格轮心，端轮按 {@link #loopDy}（留在方块上）。 */
 	public static double[] shoe(WheelKind kind, int type, int dy, int dz, int dropPx) {
-		return shoe(kind, type, loopDy(dy, dropPx), dz);
+		return shoe(kind, type, dy, dz, dropPx, 0);
+	}
+
+	/** BE-1 同上，{@code code} = 本格这一头装着的大端轮。 */
+	public static double[] shoe(WheelKind kind, int type, int dy, int dz, int dropPx, int code) {
+		return shoeAt(kind, type, loopDy(dy, dropPx, code), dz, code);
 	}
 
 	public static double[] shoe(WheelKind kind, int type, int dy, int dz) {
+		return shoeAt(kind, type, dy, dz, 0);
+	}
+
+	private static double[] shoeAt(WheelKind kind, int type, int dy, int dz, int code) {
 		if (type == SINGLE) return null;
 		double r = kind.radius, l = FLAT_HALF / 16.0;
 		if (type == MID) return new double[]{-l, 0.0, r, l, 0.0, r};
 		boolean front = type == FRONT_END;
-		double ey = ((front ? idlerY(kind) : sprocketY(kind)) + dy - HUB_Y) / 16.0;
-		double er = ((front ? idlerRho(kind) : sprocketRho(kind)) + beltPx(kind) / 2.0) / 16.0;
-		double es = (front ? dz : -dz) / 16.0;
-		boolean road = endRoad(kind, front, dy, dz);
+		double ey = (endY(kind, front, code) + dy - HUB_Y) / 16.0;
+		double er = (endRho(kind, front, code) + beltPx(kind) / 2.0) / 16.0;
+		double ez = dz + endDz0(code);
+		double es = (front ? ez : -ez) / 16.0;
+		boolean road = endRoad(kind, front, dy, dz, code);
 		if (front) return road ? new double[]{-l, 0.0, r, 0.0, 0.0, r, es, ey, er} : new double[]{-l, 0.0, r, es, ey, er};
 		return road ? new double[]{es, ey, er, 0.0, 0.0, r, l, 0.0, r} : new double[]{es, ey, er, l, 0.0, r};
 	}
@@ -382,11 +447,16 @@ public final class TrackPose {
 
 	/** TU-1 A 同上，负重轮下移 {@code dropPx}：端格有没有负重轮按 {@link #loopDy}，端轮上限按扳手 dy（挡泥板在方块上）。 */
 	public static double[] shoeCaps(WheelKind kind, int type, int dy, int dz, boolean skirt, int dropPx) {
+		return shoeCaps(kind, type, dy, dz, skirt, dropPx, 0);
+	}
+
+	/** BE-1 同上，{@code code} = 本格这一头装着的大端轮。 */
+	public static double[] shoeCaps(WheelKind kind, int type, int dy, int dz, boolean skirt, int dropPx, int code) {
 		if (type == SINGLE) return null;
 		double sc = kind.sag * kind.travel, road = sc + suspMax(kind) / 16.0, end = sc + endCapPx(kind, dy, skirt) / 16.0;
 		if (type == MID) return new double[]{road, road};
 		boolean front = type == FRONT_END;
-		boolean hasRoad = endRoad(kind, front, loopDy(dy, dropPx), dz);
+		boolean hasRoad = endRoad(kind, front, loopDy(dy, dropPx, code), dz, code);
 		if (front) return hasRoad ? new double[]{road, road, end} : new double[]{road, end};
 		return hasRoad ? new double[]{end, road, road} : new double[]{end, road};
 	}
@@ -413,7 +483,12 @@ public final class TrackPose {
 
 	/** 越障高度（格）：端轮中心离地 × {@link #CLIMB_GAIN}，夹在 1..{@link #CLIMB_MAX} 格（默认 1 格 = 原台阶辅助）。 */
 	public static double climbBlocks(WheelKind kind, boolean front, int dy) {
-		double cy = (front ? idlerY(kind) : sprocketY(kind)) + dy;
+		return climbBlocks(kind, front, dy, 0);
+	}
+
+	/** BE-1 同上，按端。 */
+	public static double climbBlocks(WheelKind kind, boolean front, int dy, int code) {
+		double cy = endY(kind, front, code) + dy;
 		return Math.max(1.0, Math.min(CLIMB_MAX, CLIMB_GAIN * (cy + kind.radius * 16.0 - HUB_Y) / 16.0));
 	}
 
@@ -488,44 +563,61 @@ public final class TrackPose {
 		return new double[]{py, pfz, prz, dfz, dfy, lf, drz, dry, lr, pfz + s * dfz / lf, py + s * dfy / lf, prz + s * drz / lr, py + s * dry / lr};
 	}
 
-	// ---- VV-1 谢尔曼 VVSS（art/track/geometry.py vvss_pose 同式；物理同平衡肘，只是画法） ----
+	// ---- VV-1 / VV-2 谢尔曼 VVSS（art/track/geometry.py vvss_pose 同式；物理同平衡肘 + 自带负重轮下移） ----
 
-	/** 支架两个销比静载轮心高 / 离格界 px；弹簧座中心比销高、半厚；弹簧座升高 = 两轮相对支架平均上移 × GAIN；弹簧至少留 GAP；支架帽厚。 */
-	public static final double VV_PIN_DY = 0.4, VV_PIN_DZ = 3.2, VV_SEAT_DY = 1.0, VV_SEAT_HALF = 0.3, VV_SEAT_GAIN = 0.3, VV_SEAT_GAP = 0.35,
-			VV_CAP = 0.6;
+	/**
+	 * VV-2（用户 11-10「长 2 高 2 宽 1，实际碰撞 2x1x1，轮子模型接到下面和悬挂联动」）：VVSS 排自带负重轮下移 px（加在 TU-1 下移上：物理接地、
+	 * 环带、负重轮都按总下移，支架不随这一段）；支架两个销离格界 / 高；弹簧座中心高、半厚；弹簧座升高 = 两轮平均上移 × GAIN（夹在 −LOW .. 弹簧留 GAP）；
+	 * 支架帽下沿高；托带轮心高（方块系，支架不动时）/ 半径。
+	 */
+	public static final int VV_DROP = 9;
+	public static final double VV_PIN_Y = -0.5, VV_PIN_DZ = 3.5, VV_SEAT_Y = 1.4, VV_SEAT_HALF = 0.35, VV_SEAT_GAIN = 0.4, VV_SEAT_GAP = 0.5,
+			VV_SEAT_LOW = 1.5, VV_CAP_Y = 8.6, VV_ROLLER_Y = 12.8, VV_ROLLER_R = 2.8;
 
-	/** VV-1 支架上沿 px（液气 0）= 平衡肘支架上沿（{@link #bogiePinY} + 1.9，上段履带全车下垂时的余量同 TR-6 F）。 */
-	public static double vvTop(WheelKind kind) {
-		return bogiePinY(kind) + 1.9;
+	/**
+	 * VV-2 VVSS 排参加配对的格 {lo, hi}（geometry.vv_range 同式）：有负重轮的格从车头起两两一组；端格只有装了大端轮（小端轮 / 曲柄不在）
+	 * 且有负重轮才参加（{@code rf} / {@code rb}）。
+	 */
+	/** VV-2 参加配对的格 lo..hi 里第 i 格的同组格（从 lo 起两两一组；不在范围 / 奇数剩下那格 → −1；geometry.bogie_mate 同式，{@link TrackBogie#mate} 同）。 */
+	public static int pairMate(int i, int lo, int hi) {
+		if (i < lo || i > hi) return -1;
+		int j = (i - lo) % 2 == 0 ? i + 1 : i - 1;
+		return j >= lo && j <= hi ? j : -1;
+	}
+
+	public static int[] vvRange(int n, boolean rf, boolean rb) {
+		return new int[]{rf ? 0 : 1, rb ? n - 1 : n - 2};
 	}
 
 	/**
-	 * VV-1 谢尔曼 VVSS 一组的骨骼姿态（组内车头格的模型空间；右侧坐标，左侧 z / 角取反）：
-	 * {支架 posY, posZ, 前臂 posY, posZ, rotX, scaleZ, 后臂 posY, posZ, rotX, scaleZ, 弹簧座 posY, posZ, 弹簧 posY, posZ, rotX, scaleZ}。
-	 * 前两位同 {@link #bogie}（液气支柱 bogie_strut 按它画）。支架随两格液气平均升高平移；两臂从支架下部的销转到各自轮心并拉伸；
-	 * 弹簧座随两轮相对支架的平均上移升降，两根竖的弹簧（建模沿 +z、转 −90° 朝上）从弹簧座顶到支架帽、沿 z 伸缩。参数同 {@link #bogie}。
+	 * VV-2 谢尔曼 VVSS 一组的骨骼姿态（组内车头格的模型空间；右侧坐标，左侧 z / 角取反；轮心在 HUB_Y − {@link #VV_DROP} + u，玩家再加的下移由
+	 * {@link TrackBones} 整组平移）：{支架 posY, posZ, 前臂 posY, posZ, rotX, scaleZ, 后臂 posY, posZ, rotX, scaleZ, 弹簧座 posY, posZ,
+	 * 弹簧 posY, posZ, rotX, scaleZ}。前两位同 {@link #bogie}。支架 / 托带轮在方块里不动；两臂从支架底部的销斜着往下转到各自轮心并拉伸；
+	 * 弹簧座随两轮平均上移升降，两根竖的弹簧（建模沿 +z、转 −90° 朝上）从弹簧座顶到支架帽、沿 z 伸缩。
+	 *
+	 * @param uF 组内车头格轮心画面上移 px（{@link #lift}，含液气）
+	 * @param uR 组内车尾格（后一格，轮心在 +16 px）
 	 */
-	public static double[] vvss(WheelKind kind, double uF, double uR, double hydroF, double hydroR, boolean right) {
+	public static double[] vvss(WheelKind kind, double uF, double uR, boolean right) {
 		double mz = right ? 1.0 : -1.0;
-		double h16 = (clampHydro(kind, hydroF) + clampHydro(kind, hydroR)) / 2.0 * 16.0;
-		double[] g0 = vvGeo(kind, 0.0, 0.0, 0.0, 1.0), g = vvGeo(kind, uF, uR, h16, mz);
+		double[] g0 = vvGeo(0.0, 0.0, 1.0), g = vvGeo(uF, uR, mz);
 		double zc = mz * 8.0 - 8.0;
-		return new double[]{g[0] - g0[0], zc,
-				g[0] - g0[0], g[1] - g0[1], Math.atan2(g[4], -g[3]), g[5] / g0[5],
-				g[0] - g0[0], g[2] - g0[2], Math.atan2(-g[7], g[6]), g[8] / g0[8],
+		return new double[]{0.0, zc,
+				0.0, g[1] - g0[1], Math.atan2(g[4], -g[3]), g[5] / g0[5],
+				0.0, g[2] - g0[2], Math.atan2(-g[7], g[6]), g[8] / g0[8],
 				g[9] - g0[9], zc, g[9] - g0[9], zc, -Math.PI / 2.0, g[10] / g0[10]};
 	}
 
 	/** {销高, 前销 z, 后销 z, 前臂 dz, dy, 长, 后臂 dz, dy, 长, 弹簧座中心高, 弹簧长}（组内车头格模型空间，z × mz）。 */
-	private static double[] vvGeo(WheelKind kind, double uF, double uR, double h16, double mz) {
-		double py = HUB_Y + VV_PIN_DY - h16;
+	private static double[] vvGeo(double uF, double uR, double mz) {
+		double py = VV_PIN_Y, hy = HUB_Y - VV_DROP;
 		double pfz = mz * (8.0 - VV_PIN_DZ), prz = mz * (8.0 + VV_PIN_DZ);
-		double dfz = 0.0 - pfz, dfy = HUB_Y + uF - py, drz = mz * 16.0 - prz, dry = HUB_Y + uR - py;
+		double dfz = 0.0 - pfz, dfy = hy + uF - py, drz = mz * 16.0 - prz, dry = hy + uR - py;
 		double lf = Math.sqrt(dfz * dfz + dfy * dfy), lr = Math.sqrt(drz * drz + dry * dry);
-		double cap = vvTop(kind) - VV_CAP - h16, seat0 = py + VV_SEAT_DY;
-		double rise = Math.min(VV_SEAT_GAIN * ((uF + uR) / 2.0 + h16), cap - VV_SEAT_GAP - (seat0 + VV_SEAT_HALF));
-		double seat = seat0 + rise;
-		return new double[]{py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, cap - (seat + VV_SEAT_HALF)};
+		double l0 = VV_CAP_Y - (VV_SEAT_Y + VV_SEAT_HALF);
+		double rise = Math.max(-VV_SEAT_LOW, Math.min(VV_SEAT_GAIN * (uF + uR) / 2.0, l0 - VV_SEAT_GAP));
+		double seat = VV_SEAT_Y + rise;
+		return new double[]{py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, VV_CAP_Y - (seat + VV_SEAT_HALF)};
 	}
 
 	/** 扳手点外侧面循环的预设 {dy, dz}：默认（R2 艾布拉姆斯）/ 前伸（诱导轮前移、端格也有负重轮）/ 马克（一战菱形，两头高翘）。 */
@@ -569,13 +661,20 @@ public final class TrackPose {
 	 */
 	public static TrackPose of(WheelKind kind, double compression, double distance, boolean right, boolean front, boolean back,
 			int dy, int dz, boolean skirt, double hydro, int dropPx) {
+		return of(kind, compression, distance, right, front, back, dy, dz, skirt, hydro, dropPx, 0);
+	}
+
+	/** BE-1 同上，{@code bigCode} = 本格这一头装着的大端轮（小端轮 / 曲柄 / 撑臂不画，端格负重轮按大端轮让开）。 */
+	public static TrackPose of(WheelKind kind, double compression, double distance, boolean right, boolean front, boolean back,
+			int dy, int dz, boolean skirt, double hydro, int dropPx, int bigCode) {
 		int type = cellType(front, back);
+		int big = type == FRONT_END || type == REAR_END ? bigCode : 0;
 		double u = lift(kind, compression, hydro);
 		double d16 = (Double.isFinite(distance) ? distance : 0.0) * 16.0;
 		double sign = right ? -1.0 : 1.0, mz = right ? 1.0 : -1.0;
 		boolean single = type == SINGLE;
 		int drop = clampDrop(dropPx);
-		boolean road = type == MID || ((type == FRONT_END || type == REAR_END) && endRoad(kind, type == FRONT_END, loopDy(dy, drop), dz));
+		boolean road = type == MID || ((type == FRONT_END || type == REAR_END) && endRoad(kind, type == FRONT_END, loopDy(dy, drop, big), dz, big));
 		double lift = endLift(kind, dy, u, skirt);
 		double sprY = single ? singleCentre(kind, u) - sprocketY(kind) : dy + lift;
 		double sprZ = -REST_Z + (single ? 0.0 : mz * dz);
@@ -590,6 +689,7 @@ public final class TrackPose {
 		double pz = (type == FRONT_END ? -1.0 : 1.0) * mz * apz;
 		p.roadArmPosY = drop == 0 ? -h16 : -h16 - drop;
 		p.roadDrop = drop;
+		p.big = big;
 		p.roadArmPosZ = pz - apz;
 		p.roadArmRotX = aimRot(pz, apy - h16, 0.0, HUB_Y + u);
 		p.roadArmScale = aimScale(pz, apy - h16, 0.0, HUB_Y + u, armLen(kind));

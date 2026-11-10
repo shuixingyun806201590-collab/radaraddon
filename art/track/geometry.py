@@ -107,27 +107,41 @@ CH_DISH = 0.2       # 轮盘凸出胶胎侧面多少 px
 CH_HOLE_R, CH_HOLE = 0.55, 0.45  # 减重孔圈半径（× 轮半径）、孔半边长 px（孔从轮盘面里 0.05 起，不跟轮毂盖底面共面）
 CH_BLOCKS = {"light": "track_light_christie", "heavy": "track_heavy_christie"}   # 新方块（种类同重型、方块模型同重型，只有物品图标和活动件画法不同）
 # VV-1 谢尔曼 VVSS 履带（用户 11-10「做一个谢尔曼 VVSS 那种悬挂」→「另做 VVSS 履带方块」，新方块 track_heavy_vvss，种类 = 重型，物理同重型平衡肘
-# （整排强制成组、扳手切不回扭杆），默认不装侧裙）：组内车头格画整组（vvss_pose，TrackPose.vvss 同式）——
-# 大铸造支架（安装板那层，格界 ±VV_BR_HALF_Z，下沿 = 销 − VV_BR_LOW，上沿 = 平衡肘支架上沿 bogie_pin_y + BOGIE_HIGH：全车下垂时上段履带降到这里
-# 上方 0.1 px）+ 支架帽（扭杆摆臂那层）；两根摆臂（扭杆摆臂那层）从支架下部的销（离格界 ±VV_PIN_DZ、比静载轮心高 VV_PIN_DY）转到各自轮心并拉伸；
-# 中间两根竖的蜗卷弹簧（vv_spring，格界 ±VV_SPRING_DZ）坐在弹簧座（vv_seat）上、顶着支架帽：两轮相对支架平均上移 × VV_SEAT_GAIN = 弹簧座升高
-# （两臂内端的耳轴顶着它），弹簧跟着压短（至少留 VV_SEAT_GAP）。
-# 回带轮没做：全车下垂时上段履带降到支架上沿 0.1 px 以内，回带轮要进环带求解（TrackLoop）才不穿模。
-VV_PIN_DY, VV_PIN_DZ = 0.4, 3.2
-VV_BR_HALF_Z, VV_BR_LOW = 4.2, 1.6
-VV_CAP = 0.6                   # 支架帽厚（弹簧上端顶着它）
-VV_CAP_HALF_Z = 2.0            # 支架帽沿车头半宽（两根弹簧外缘 ± 0.4）
-VV_SEAT_DY = 1.0               # 弹簧座中心比销高（液气 0、减震 0）
-VV_SEAT_HALF = (1.8, 0.3)      # 弹簧座沿车头半宽、半厚
-VV_SEAT_GAIN = 0.3
-VV_SEAT_GAP = 0.35
-VV_SPRING_DZ, VV_SPRING_R, VV_COILS = 1.0, 0.75, 4
-VV_BONES = ("vv_bracket", "vv_arm_f", "vv_arm_r", "vv_seat", "vv_spring")
+# （整排强制成组、扳手切不回扭杆），不画静态方块模型）。
+# VV-2（用户 11-10「VVSS 悬挂太小了，估计要比轮都大，大概 2x2x1」→「长 2 高 2 宽 1，实际碰撞是 2x1x1，轮子模型可以接到下面，和悬挂联动」）：
+# 一组 = 两格长、方块里是大支架（填满方块高），负重轮整排挂到方块下面：VVSS 排自带负重轮下移 VV_DROP（同 TU-1 下移，物理接地跟着往下，车身抬高），
+# 支架不随这段自带下移（玩家再加的下移整组照 TU-1 一起往下）。组内车头格画整组（vvss_pose，TrackPose.vvss 同式）——
+# 大铸造支架（安装板那层往里到方块内侧面，格界 ±VV_BR_HALF_Z，VV_PIN_Y − VV_BR_LOW .. VV_BR_TOP）+ 立柱顶着托带轮（VV_ROLLER_Y，双片小轮，
+# 进环带：上段履带从托带轮上面过，TrackLoop / 预览同式）；两臂从支架底部的销（格界 ±VV_PIN_DZ、高 VV_PIN_Y）斜着往下转到各自轮心并拉伸；
+# 中间两根竖的蜗卷弹簧（扭杆摆臂那层）坐在弹簧座上、顶着支架帽：两轮平均上移 × VV_SEAT_GAIN = 弹簧座升高（夹在 −VV_SEAT_LOW .. 弹簧留 VV_SEAT_GAP）。
+# 配对按有负重轮的格从车头起两两一组（端格装了大端轮、有负重轮时从第 0 格起，vv_range）。VVSS 不做液气升降（液气目标恒 0：支架 / 托带轮
+# 船体固定，升起来上段履带在最外侧托带轮上折得太急，导向齿互碰；谢尔曼本来也没有）。
+VV_DROP = 9
+VV_PIN_Y, VV_PIN_DZ = -0.5, 3.5
+VV_BR_HALF_Z, VV_BR_LOW, VV_BR_TOP, VV_BR_IN = 6.0, 1.5, 11.0, 2.0
+VV_FLANGE_HALF_Z, VV_FLANGE = 7.0, 1.0      # 支架顶上的法兰（铸件上沿，比支架宽）   # VV_BR_IN：支架从安装板外侧面往里伸多少 px（VVSS 没有安装板）
+VV_POST_HALF = 1.0             # 托带轮立柱沿车头半宽
+VV_ROLLER_Y, VV_ROLLER_R = 12.8, 2.8   # 托带轮顶 = 上段履带内表面 15.6；半径够大，导向齿（2 px）从轮轴上面过、相邻履带板在它上面不互碰
+VV_CAP_Y, VV_CAP, VV_CAP_HALF_Z = 8.6, 0.8, 2.4
+VV_SEAT_Y, VV_SEAT_HALF = 1.4, (2.3, 0.35)
+VV_SEAT_GAIN, VV_SEAT_GAP, VV_SEAT_LOW = 0.4, 0.5, 1.5
+VV_SPRING_DZ, VV_SPRING_R, VV_COILS = 1.15, 1.0, 6
+VV_BONES = ("vv_bracket", "vv_arm_f", "vv_arm_r", "vv_seat", "vv_spring", "vv_roller")
 # 谢尔曼式负重轮（骨骼 vv_road，同 road 枢轴同姿态，渲染器照搬 road 的值、road 不画；VVSS 整排都换）：每片一圈胶胎 + 外片外侧一圈暗色凹面、
 # 6 根沙色辐条（VV_SPOKES 根过轮心的条 = 6 根）+ 轮毂盖；轮径同本型负重轮（下段接地 / 上段环带 / 物理不变）。
 VV_ROAD_BONES = ("vv_road",)
 VV_FACE, VV_SPOKES, VV_SPOKE_HALF = 0.76, 3, 0.45
 VV_KIND, VV_BLOCK = "heavy", "track_heavy_vvss"
+# BE-1 大诱导轮 / 大主动轮（用户 11-10「做更大的履带主动轮和诱导轮，半径大概 0.75，不用做侧裙，只要悬挂和轮主体」「也不需要内侧的那个板子」；
+# 「单独的端轮方块」「主动轮玩家自定义想放哪放哪」「物理同重型履带」）：新方块 track_big_idler / track_big_sprocket，放在重型履带排车头格正前方 /
+# 车尾格正后方一格（同朝向同侧）→ 那一头的端轮换成大轮（角色按方块：车头放大主动轮 = 前驱）。端轮参数按端可换（end_rho / end_y / end_dz0 /
+# end_is_idler，code 0 = 原来的小端轮、BIG_IDLER / BIG_SPROCKET = 大轮；TrackPose / TrackLoop / 预览同式）：
+# 节圆 = BIG_TEETH × 节距 / 2π（轮缘 / 齿尖 ≈ 11.8 px ≈ 0.75 格），轮心在大轮方块中心（离端格中心 BIG_DZ = 16 px，再加扳手 dz）、高 BIG_Y（+ 扳手 dy）：
+# 端格负重轮刚好让开、履带底离地 ≈ 5.6 px（谢尔曼式抬高的前轮）。大轮随端格上下（同小端轮 end_lift）。只有重型排能装（轮片 x 按重型）。
+BIG_TEETH, BIG_Y, BIG_DZ = 21, 12.5, 16.0
+BIG_IDLER, BIG_SPROCKET = 1, 2
+BIG_KIND = "heavy"
+BIG_BLOCKS = {BIG_IDLER: "track_big_idler", BIG_SPROCKET: "track_big_sprocket"}
 # 用户 11-10「其实也不需要内侧的那个板子」：VVSS 方块不画静态方块模型（没有安装板 / 侧裙 / 挡泥板，方块状态 skirt 恒 false），只剩悬挂和轮子（GeckoLib）。
 
 KINDS = {
@@ -295,23 +309,53 @@ def fender_dy_max(kind):
     return int(math.floor(FENDER_Y - 0.05 - top))
 
 
-def climb_blocks(kind, front, dy):
+def big_rho():
+    """BE-1 大端轮节圆（履带中心线）半径 px：BIG_TEETH 齿 × 节距 / 2π（大诱导轮同径）。"""
+    return BIG_TEETH * LINK_PITCH / (2.0 * math.pi)
+
+
+def end_rho(kind, front, code=0):
+    """端轮处履带中心线半径 px：code 0 = 原来的小端轮（车头诱导轮 / 车尾主动轮），否则大端轮（TrackPose.endRho 同式）。"""
+    return big_rho() if code else (KINDS[kind]["idler_rho"] if front else sprocket_rho(kind))
+
+
+def end_y(kind, front, code=0):
+    """端轮心高 px（扳手 dy 0、液气 0）。"""
+    return BIG_Y if code else (idler_y(kind) if front else sprocket_y(kind))
+
+
+def end_dz0(code=0):
+    """端轮心离端格中心往排外多远 px（扳手 dz 0）：大端轮在相邻那格（大轮方块）中心。"""
+    return BIG_DZ if code else 0.0
+
+
+def end_is_idler(front, code=0):
+    """这一头的端轮是诱导轮（否则主动轮）：小端轮按位置（车头诱导轮），大端轮按方块。"""
+    return code == BIG_IDLER or (code == 0 and front)
+
+
+def climb_blocks(kind, front, dy, code=0):
     """端轮抬高后的越障高度（格）：端轮中心离地 × 0.9，夹在 1..2 格（默认 = 原台阶辅助 1 格）。前进看诱导轮、倒车看主动轮。"""
-    cy = (idler_y(kind) if front else sprocket_y(kind)) + dy
+    cy = end_y(kind, front, code) + dy
     return max(1.0, min(CLIMB_MAX, CLIMB_GAIN * (cy + r_px(kind) - HUB_Y) / PX))
 
 
-def end_wheel_r(kind, front):
+def end_wheel_r(kind, front, code=0):
     """端轮最外缘半径 px（诱导轮轮缘 / 主动轮齿尖）。"""
-    rho = KINDS[kind]["idler_rho"] if front else sprocket_rho(kind)
-    return rho - belt(kind) / 2.0 - 0.05
+    return end_rho(kind, front, code) - belt(kind) / 2.0 - 0.05
 
 
-def end_road(kind, front, dy, dz):
+def end_road(kind, front, dy, dz, code=0):
     """端格也画负重轮（端格接地外形多一个格中心的圆）：端轮挪开到碰不到本格负重轮（留 0.3 px）。TR-3 起端轮与负重轮同挂本格扭杆、
-    一起上下，只看相对位置。默认位置不画（R2 外形）。"""
-    ey = (idler_y(kind) if front else sprocket_y(kind)) + dy - HUB_Y
-    return math.sqrt(float(dz) * dz + ey * ey) >= road_r(kind) + end_wheel_r(kind, front) + 0.3
+    一起上下，只看相对位置。默认位置不画（R2 外形）；大端轮默认位置画。"""
+    ey = end_y(kind, front, code) + dy - HUB_Y
+    ez = dz + end_dz0(code)
+    return math.sqrt(float(ez) * ez + ey * ey) >= road_r(kind) + end_wheel_r(kind, front, code) + 0.3
+
+
+def loop_dy(dy, drop=0, code=0):
+    """TU-1 A 端轮在环带系里的 dy（TrackPose.loopDy 同式）：扳手 dy + 下移（小端轮留在方块上）；BE-1 大端轮跟负重轮一起下移，不加。"""
+    return dy if code else dy + drop
 
 
 FLAT_HALF = 7.5    # TR-3 每格接地圆在格中心 ±7.5 px：整格下段履带平着压地，与物理接地外形（TrackPose.shoe）同一组圆
@@ -351,31 +395,36 @@ def arm_aim(pz, py, hz, hy, length):
     return math.atan2(-dy, dz), math.sqrt(dz * dz + dy * dy) / length
 
 
-def shoe(kind, ctype, dy, dz):
-    """TR-3 物理接地外形 [(s, y, r)]（m，相对本格轮心，s 正 = 车头，按 s 从后到前）；TrackPose.shoe 同式。单独一格 → None（圆轮）。"""
+def shoe(kind, ctype, dy, dz, code=0):
+    """TR-3 物理接地外形 [(s, y, r)]（m，相对本格轮心，s 正 = 车头，按 s 从后到前）；TrackPose.shoe 同式。单独一格 → None（圆轮）。
+    code：BE-1 这一头的大端轮（0 = 小端轮）。"""
     if ctype == SINGLE:
         return None
     r, l = KINDS[kind]["radius"], FLAT_HALF / PX
     if ctype == MID:
         return [(-l, 0.0, r), (l, 0.0, r)]
     front = ctype == FRONT_END
-    ey = ((idler_y(kind) if front else sprocket_y(kind)) + dy - HUB_Y) / PX
-    er = ((KINDS[kind]["idler_rho"] if front else sprocket_rho(kind)) + belt(kind) / 2.0) / PX
-    es = (dz if front else -dz) / PX
-    road = end_road(kind, front, dy, dz)
+    ey = (end_y(kind, front, code) + dy - HUB_Y) / PX
+    er = (end_rho(kind, front, code) + belt(kind) / 2.0) / PX
+    ez = dz + end_dz0(code)
+    es = (ez if front else -ez) / PX
+    road = end_road(kind, front, dy, dz, code)
     if front:
         return [(-l, 0.0, r)] + ([(0.0, 0.0, r)] if road else []) + [(es, ey, er)]
     return [(es, ey, er)] + ([(0.0, 0.0, r)] if road else []) + [(l, 0.0, r)]
 
 
-def row_circles(kind, us, front_off=(0, 0), rear_off=(0, 0), lifts=None, lost=None):
+def row_circles(kind, us, front_off=(0, 0), rear_off=(0, 0), lifts=None, lost=None, big=(0, 0), vv=False):
     """整排履带的圆 [(z, y, ρ, 角色, 格号)]（右侧坐标：排尾格中心 z 0，车头格 z −16(n−1)，车头 −z；格号 0 = 车头格）。us[i]：第 i 格
     （0 = 车头）减震 px；ρ = 履带中心线半径（接地圆 = 接地半径 − 半个履带厚）。
     一格：主动轮一整圈。多格（从车头到车尾）：诱导轮（+ 可调 dy / dz，随车头格上下）、车头格（[格中心] + 靠里格界）、
     中间格（格界 ±7.5 px 两个接地圆 + 格中心负重轮）、车尾格（靠里格界 + [格中心]）、主动轮（随车尾格上下）。
     角色：idler / sprocket；contact = 物理接地外形（TrackPose.shoe）的圆，那里没有轮子；road = 端格挪开端轮后画的负重轮（也在接地外形里）；
     wheel = 中间格的负重轮（压着履带，不在接地外形里）。lifts = (车头端轮, 车尾端轮) 上下 px（end_lift），默认 = 两端格减震。
-    TR-5 lost[i] = 第 i 格负重轮打坏（TRACK_LOST，不接地）：这格不出接地圆 / 负重轮（端轮照旧）。"""
+    TR-5 lost[i] = 第 i 格负重轮打坏（TRACK_LOST，不接地）：这格不出接地圆 / 负重轮（端轮照旧）。
+    BE-1 big = (车头, 车尾) 大端轮 code（0 = 小端轮）：那一头的端轮圆换成大轮（半径 / 高 / 往排外的距离 / 角色按 end_*）。
+    VV-2 vv = VVSS 排：每组（vv_range 从车头两两一组）组内车头格后面加一个托带轮圆（角色 roller，格界、环带系高 VV_ROLLER_Y + VV_DROP，
+    船体固定、不随减震 / 液气；不压下段、不进接地外形，上段凸包从它上面过）。"""
     n = len(us)
     if n == 1:
         return [(0.0, single_centre(kind, us[0]), sprocket_rho(kind), "sprocket", 0)]
@@ -383,10 +432,17 @@ def row_circles(kind, us, front_off=(0, 0), rear_off=(0, 0), lifts=None, lost=No
     zc = [-16.0 * (n - 1 - i) for i in range(n)]
     (dyf, dzf), (dyr, dzr) = front_off, rear_off
     lf, lr = lifts if lifts is not None else (us[0], us[n - 1])
-    rf, rb = end_road(kind, True, dyf, dzf), end_road(kind, False, dyr, dzr)
-    out = [(zc[0] - dzf, idler_y(kind) + dyf + lf, KINDS[kind]["idler_rho"], "idler", 0)]
+    bf, bb = big
+    rf, rb = end_road(kind, True, dyf, dzf, bf), end_road(kind, False, dyr, dzr, bb)
+    rollers = set()
+    if vv:
+        lo, hi = vv_range(n, rf and bf != 0, rb and bb != 0)
+        rollers = {i for i in range(n) if bogie_mate(i, n, lo, hi) > i}
+    out = [(zc[0] - dzf - end_dz0(bf), end_y(kind, True, bf) + dyf + lf, end_rho(kind, True, bf), "idler" if end_is_idler(True, bf) else "sprocket", 0)]
     for i in range(n):
         if lost is not None and lost[i]:
+            if i in rollers:   # 托带轮船体固定，负重轮打坏照旧
+                out.append((zc[i] + 8.0, VV_ROLLER_Y + VV_DROP, VV_ROLLER_R + belt(kind) / 2.0, "roller", i))
             continue
         y = HUB_Y + us[i]
         if i == 0:
@@ -395,7 +451,10 @@ def row_circles(kind, us, front_off=(0, 0), rear_off=(0, 0), lifts=None, lost=No
             out += [(zc[i] - h, y, rr, "contact", i)] + ([(zc[i], y, rr, "road", i)] if rb else [])
         else:
             out += [(zc[i] - h, y, rr, "contact", i), (zc[i], y, rr, "wheel", i), (zc[i] + h, y, rr, "contact", i)]
-    out.append((zc[n - 1] + dzr, sprocket_y(kind) + dyr + lr, sprocket_rho(kind), "sprocket", n - 1))
+        if i in rollers:
+            out.append((zc[i] + 8.0, VV_ROLLER_Y + VV_DROP, VV_ROLLER_R + belt(kind) / 2.0, "roller", i))
+    out.append((zc[n - 1] + dzr + end_dz0(bb), end_y(kind, False, bb) + dyr + lr, end_rho(kind, False, bb),
+                "idler" if end_is_idler(False, bb) else "sprocket", n - 1))
     return out
 
 
@@ -640,7 +699,7 @@ def _pegs(circles):
             groups.append((cell, [i]))
     shoes = []
     for cell, idx in groups:
-        sh = [i for i in idx if circles[i][3] != "wheel"]
+        sh = [i for i in idx if circles[i][3] not in ("wheel", "roller")]
         ok = any(circles[i][3] in ("contact", "road") for i in sh) and len(sh) >= 2
         shoes.append((cell, _shoe(circles, sh) if ok else None))
     ng = len(shoes)
@@ -1063,9 +1122,9 @@ def loop_ref(lp, zref):
     return 0.0
 
 
-def link_count(kind, n, front_off=(0, 0), rear_off=(0, 0)):
+def link_count(kind, n, front_off=(0, 0), rear_off=(0, 0), big=(0, 0), vv=False):
     """整排履带板块数：静载（各格减震 0）环长 / 节距取整；减震变化时块数不变，节距随环长微伸缩。"""
-    total = loop(row_circles(kind, [0.0] * n, front_off, rear_off))["len"]
+    total = loop(row_circles(kind, [0.0] * n, front_off, rear_off, big=big, vv=vv))["len"]
     return max(LINK_MIN, int(math.floor(total / LINK_PITCH + 0.5)))
 
 
@@ -1074,21 +1133,21 @@ def link_angle(ty, tz):
     return math.atan2(-ty, tz)
 
 
-def loop_links(kind, us, front_off=(0, 0), rear_off=(0, 0), d=0.0, count=None, lifts=None, lost=None, interleave=False):
+def loop_links(kind, us, front_off=(0, 0), rear_off=(0, 0), d=0.0, count=None, lifts=None, lost=None, interleave=False, big=(0, 0), vv=False):
     """整排的履带板 [(y, z, rotX)]（右侧坐标，相对排尾格）。d：行驶距离 m（前进为正，下段相对车身向 +z 走）。lost：负重轮打坏的格。
-    interleave：IL-1 交错负重轮（板让开的画出来的轮子按交错摆）。"""
+    interleave：IL-1 交错负重轮（板让开的画出来的轮子按交错摆）。big：BE-1 两头的大端轮。"""
     n = len(us)
-    circles = row_circles(kind, us, front_off, rear_off, lifts, lost)
+    circles = row_circles(kind, us, front_off, rear_off, lifts, lost, big, vv)
     lp = loop(circles)
     if count is None:
-        count = link_count(kind, n, front_off, rear_off)
+        count = link_count(kind, n, front_off, rear_off, big, vv)
     ref = loop_ref(lp, -8.0 * (n - 1)) if n > 1 else 0.0
     step = lp["len"] / count
-    wheels = drawn_wheels(kind, circles, interleave, front_off[1], rear_off[1])
+    wheels = drawn_wheels(kind, circles, interleave, front_off[1], rear_off[1], big)
     return [link_place(lp, ref + P0 + distance_px(d) + k * step, step, wheels, belt(kind) / 2.0) for k in range(count)]
 
 
-def il_layout(kind, n, rf, rb, dzf, dzr):
+def il_layout(kind, n, rf, rb, dzf, dzr, big=(0, 0)):
     """IL-1 R2 一排的轮位（用户 11-02「这个空隙都能再塞入一个轮了」）：[(外排那个轮位的格内 z, 内排那个的格内 z, 外排不画, 内排不画)]，
     下标 = 格（0 = 车头格），右侧坐标（车头 −z）。TrackPose.ilLayout / 预览 ilLayout 同式。
     有负重轮的格（中间格；端格要端轮挪开 rf / rb）理想轮位 = 格中心 ∓IL_DZ（轮距 8）；两头够不着端轮的那段（离诱导轮 / 主动轮心
@@ -1103,8 +1162,8 @@ def il_layout(kind, n, rf, rb, dzf, dzr):
     zc = [-16.0 * (n - 1 - i) for i in range(n)]
     ideal = [zc[i] + d for i in cells for d in (-IL_DZ, IL_DZ)]
     rr = road_r(kind)
-    first = max(ideal[0], zc[0] - dzf + rr + end_wheel_r(kind, True) + 0.3)
-    last = min(ideal[-1], zc[n - 1] + dzr - rr - end_wheel_r(kind, False) - 0.3)
+    first = max(ideal[0], zc[0] - dzf - end_dz0(big[0]) + rr + end_wheel_r(kind, True, big[0]) + 0.3)
+    last = min(ideal[-1], zc[n - 1] + dzr + end_dz0(big[1]) - rr - end_wheel_r(kind, False, big[1]) - 0.3)
     if first == ideal[0] and last == ideal[-1]:
         cands = [ideal]
     elif last < first:
@@ -1136,7 +1195,7 @@ def il_min_gap(kind):
     return road_r(kind) + IL_AXLE_R * math.sqrt(2.0) + 0.1
 
 
-def drawn_wheels(kind, circles, interleave=False, dzf=0, dzr=0):
+def drawn_wheels(kind, circles, interleave=False, dzf=0, dzr=0, big=(0, 0)):
     """TR-5 画出来的轮子 [(z, y, 画面半径)]：诱导轮轮缘 / 主动轮齿尖（离履带内表面 0.05）、负重轮（16 边形外接圆 = 履带内表面）。
     IL-1 交错：负重轮换成 il_layout 排的轮位（右侧坐标车头 −z），履带板过格界时让开它们。dzf / dzr = 两端端轮前后偏移。"""
     out = []
@@ -1144,10 +1203,12 @@ def drawn_wheels(kind, circles, interleave=False, dzf=0, dzr=0):
     lay = None
     if interleave:
         has = {c[4] for c in circles if c[3] == "road"}
-        lay = il_layout(kind, n, 0 in has, (n - 1) in has, dzf, dzr)
+        lay = il_layout(kind, n, 0 in has, (n - 1) in has, dzf, dzr, big)
     for c in circles:
         if c[3] in ("idler", "sprocket"):
             out.append((c[0], c[1], c[2] - belt(kind) / 2.0 - 0.05))
+        elif c[3] == "roller":   # VV-2 托带轮
+            out.append((c[0], c[1], VV_ROLLER_R))
         elif c[3] in ("road", "wheel"):
             if lay is None:
                 out.append((c[0], c[1], road_r(kind)))
@@ -1218,9 +1279,11 @@ def link_rest(kind):
     return y_b0(kind), 0.0
 
 
-def pose(kind, compression, distance, right=True, front=True, back=True, off=(0, 0), skirt=False, hydro=0.0):
+def pose(kind, compression, distance, right=True, front=True, back=True, off=(0, 0), skirt=False, hydro=0.0, drop=0, big=0):
     """渲染器同式：本格轮子骨骼 (posY, posZ, rotX, 显示)。off = 本格端轮 (dy, dz)（车头格 = 诱导轮、车尾格 = 主动轮）；
-    TR-3 端轮随本格减震上下（end_lift，skirt = 装着挡泥板）。履带板不在这里：整排由排尾格按 loop_links 画（link_pose）。"""
+    TR-3 端轮随本格减震上下（end_lift，skirt = 装着挡泥板）。履带板不在这里：整排由排尾格按 loop_links 画（link_pose）。
+    TU-1 A drop = 负重轮整排下移 px（TrackPose.of 同式：负重轮 / 摆臂 / 端头 / 支柱往下，端轮不动，端格画不画负重轮按 dy + drop）；
+    BE-1 big = 本格这一头装的大端轮 code（小端轮 / 曲柄 / 撑臂不画，端格负重轮按大端轮让开）。"""
     k = KINDS[kind]
     ctype = cell_type(front, back)
     u = lift_px(kind, compression, hydro)
@@ -1229,7 +1292,8 @@ def pose(kind, compression, distance, right=True, front=True, back=True, off=(0,
     d16 = distance * PX
     dy, dz = off
     single = ctype == SINGLE
-    road = ctype == MID or (ctype in (FRONT_END, REAR_END) and end_road(kind, ctype == FRONT_END, dy, dz))
+    big = big if ctype in (FRONT_END, REAR_END) else 0
+    road = ctype == MID or (ctype in (FRONT_END, REAR_END) and end_road(kind, ctype == FRONT_END, loop_dy(dy, drop, big), dz, big))
     lift = end_lift(kind, dy, u, skirt)
     # TR-3 扭杆：负重轮拖曳臂（枢轴在轮前，左侧 z 取反；车头格反过来）、诱导轮曲柄（枢轴在车头格靠后）；臂转到指向轮心并沿臂拉伸
     # 车头格的负重轮（端轮挪开后才有）臂反过来、枢轴在轮后：轮前是斜着包上诱导轮的那段履带
@@ -1246,18 +1310,19 @@ def pose(kind, compression, distance, right=True, front=True, back=True, off=(0,
     # 诱导轮内侧撑臂：枢轴船体固定（在履带内侧，不受环带限制），转到指向诱导轮心并拉伸
     bz = -mz * BOOM_Z
     ba, bs = arm_aim(bz, idler_y(kind), -mz * dz, idler_y(kind) + dy + lift, BOOM_Z)
-    return {"type": ctype, "u": u,
-            "idler_boom": (0.0, bz + BOOM_Z, ba, ctype == FRONT_END, bs),
-            "road_arm": (-h16, pz - apz, ra, road, rs),
-            "road_tbar": (-h16, pz - apz, ra, road),
-            "road_strut": (0.0, pz - apz, STRUT_ROT, road and h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0),
-            "idler_strut": (sy - ipy, iz - ipz, STRUT_ROT, ctype == FRONT_END and h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0),
-            "idler_arm": (iy - ipy, iz - ipz, ia, ctype == FRONT_END, isc),
-            "idler_tbar": (iy - ipy, iz - ipz, ia, ctype == FRONT_END),
-            "road": (u, 0.0, sign * d16 / road_r(kind), road),
-            "idler": (dy + lift, REST_Z - mz * dz, sign * d16 / (k["idler_rho"] - belt(kind) / 2.0), ctype == FRONT_END),
+    fr = ctype == FRONT_END and not big
+    return {"type": ctype, "u": u, "drop": drop, "big": big,
+            "idler_boom": (0.0, bz + BOOM_Z, ba, fr, bs),
+            "road_arm": (-h16 - drop if drop else -h16, pz - apz, ra, road, rs),
+            "road_tbar": (-h16 - drop if drop else -h16, pz - apz, ra, road),
+            "road_strut": (-drop if drop else 0.0, pz - apz, STRUT_ROT, road and h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0),
+            "idler_strut": (sy - ipy, iz - ipz, STRUT_ROT, fr and h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0),
+            "idler_arm": (iy - ipy, iz - ipz, ia, fr, isc),
+            "idler_tbar": (iy - ipy, iz - ipz, ia, fr),
+            "road": (u - drop if drop else u, 0.0, sign * d16 / road_r(kind), road),
+            "idler": (dy + lift, REST_Z - mz * dz, sign * d16 / (k["idler_rho"] - belt(kind) / 2.0), fr),
             "sprocket": ((single_centre(kind, u) - sprocket_y(kind)) if single else dy + lift, -REST_Z + (0.0 if single else mz * dz),
-                         sign * d16 / sprocket_rho(kind), ctype in (REAR_END, SINGLE)),
+                         sign * d16 / sprocket_rho(kind), ctype in (REAR_END, SINGLE) and not big),
             "link": (0.0, 0.0, 0.0, False)}
 
 
@@ -1269,13 +1334,20 @@ def link_pose(kind, link, right=True):
     return y - ry, mz * z - rz, mz * a, True
 
 
-def bogie_mate(i, n):
+def bogie_mate(i, n, lo=1, hi=None):
     """TR-6 F 本排第 i 格（0 = 车头格）平衡肘的同组格（TrackBogie.mate 同式）：中间格从车头起两两一组 (1, 2)(3, 4)…，
-    两端格、奇数剩下的那格 → −1（照旧扭杆独立）。"""
-    if i < 1 or i > n - 2:
+    两端格、奇数剩下的那格 → −1（照旧扭杆独立）。VV-2：lo..hi = 参加配对的格（vv_range），从 lo 起两两一组。"""
+    hi = n - 2 if hi is None else hi
+    if i < lo or i > hi:
         return -1
-    j = i + 1 if (i - 1) % 2 == 0 else i - 1
-    return j if 1 <= j <= n - 2 else -1
+    j = i + 1 if (i - lo) % 2 == 0 else i - 1
+    return j if lo <= j <= hi else -1
+
+
+def vv_range(n, rf, rb):
+    """VV-2 VVSS 排参加配对的格 (lo, hi)：有负重轮的格从车头起两两一组（TrackPose.vvRange 同式）。rf / rb = 端格参加：装了大端轮（BE-1，
+    小端轮 / 曲柄不在）且端格有负重轮；挂着小端轮的端格不参加（诱导轮曲柄座在支架那块地方）。"""
+    return (0 if rf else 1), (n - 1 if rb else n - 2)
 
 
 def bogie_pin_y(kind):
@@ -1315,46 +1387,36 @@ def bogie_pose(kind, u_f, u_r, hydro_f=0.0, hydro_r=0.0, right=True):
             "bogie_strut": (0.0, mz * 8.0 - 8.0, STRUT_ROT, h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0)}
 
 
-def vv_pin_y():
-    """VV-1 支架两个销的高 px（液气 0）。"""
-    return HUB_Y + VV_PIN_DY
-
-
-def vv_top(kind):
-    """VV-1 支架上沿 px（液气 0）= 平衡肘支架上沿（上段履带余量同 BOGIE_HIGH）。"""
-    return bogie_pin_y(kind) + BOGIE_HIGH
-
-
-def _vv_geo(kind, u_f, u_r, h16, mz):
-    """VV-1 组内车头格模型空间（右侧坐标 × mz）：(销高, 前 / 后销 z, 前臂 dz, dy, 长, 后臂 dz, dy, 长, 弹簧座中心高, 弹簧长)。
-    弹簧座升高 = 两轮相对支架的平均上移 × VV_SEAT_GAIN（u 含液气，+ h16 = 相对支架），弹簧至少 VV_SEAT_GAP。"""
-    py = vv_pin_y() - h16
+def _vv_geo(kind, u_f, u_r, mz):
+    """VV-2 组内车头格模型空间（右侧坐标 × mz；支架不随自带下移，轮心在 HUB_Y − VV_DROP + u）：(销高, 前 / 后销 z, 前臂 dz, dy, 长,
+    后臂 dz, dy, 长, 弹簧座中心高, 弹簧长)。u = 两格轮心画面上移 px（lift_px，含液气）。"""
+    py = VV_PIN_Y
     pfz, prz = mz * (8.0 - VV_PIN_DZ), mz * (8.0 + VV_PIN_DZ)
-    dfz, dfy = 0.0 - pfz, HUB_Y + u_f - py
-    drz, dry = mz * 16.0 - prz, HUB_Y + u_r - py
+    hy = HUB_Y - VV_DROP
+    dfz, dfy = 0.0 - pfz, hy + u_f - py
+    drz, dry = mz * 16.0 - prz, hy + u_r - py
     lf, lr = math.sqrt(dfz * dfz + dfy * dfy), math.sqrt(drz * drz + dry * dry)
-    cap = vv_top(kind) - VV_CAP - h16
-    seat0 = py + VV_SEAT_DY
-    rise = min(VV_SEAT_GAIN * ((u_f + u_r) / 2.0 + h16), cap - VV_SEAT_GAP - (seat0 + VV_SEAT_HALF[1]))
-    seat = seat0 + rise
-    return py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, cap - (seat + VV_SEAT_HALF[1])
+    l0 = VV_CAP_Y - (VV_SEAT_Y + VV_SEAT_HALF[1])
+    rise = max(-VV_SEAT_LOW, min(VV_SEAT_GAIN * (u_f + u_r) / 2.0, l0 - VV_SEAT_GAP))
+    seat = VV_SEAT_Y + rise
+    return py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, VV_CAP_Y - (seat + VV_SEAT_HALF[1])
 
 
-def vvss_pose(kind, u_f, u_r, hydro_f=0.0, hydro_r=0.0, right=True):
-    """VV-1 谢尔曼 VVSS 一组的骨骼（组内车头格画，TrackPose.vvss 同式）：{骨骼: (posY, posZ, rotX, 显示[, scaleZ])}，含共用的液气支柱 bogie_strut。
-    静止建模（右侧、u 0、液气 0）：前臂从销沿 −z、后臂沿 +z（水平），弹簧从弹簧座上面沿 +z（姿态转 −90° 朝上、沿 z 拉伸 = 伸缩）。"""
+def vvss_pose(kind, u_f, u_r, right=True):
+    """VV-2 谢尔曼 VVSS 一组的骨骼（组内车头格画，TrackPose.vvss 同式）：{骨骼: (posY, posZ, rotX, 显示[, scaleZ])}（玩家再加的下移由 render_pose 整组平移）。
+    静止建模（右侧、u 0）：前臂从销沿 −z、后臂沿 +z（水平），姿态转到指向轮心并拉伸；弹簧从弹簧座上面沿 +z（转 −90° 朝上、沿 z 伸缩）；
+    支架 / 托带轮在方块里不动（托带轮滚转在 render_pose 按负重轮）。"""
     mz = 1.0 if right else -1.0
-    hm = hydro_max(kind)
-    h16 = (max(0.0, min(hm, hydro_f)) + max(0.0, min(hm, hydro_r))) / 2.0 * PX
-    py0, pfz0, prz0, _, _, lf0, _, _, lr0, seat0, sl0 = _vv_geo(kind, 0.0, 0.0, 0.0, 1.0)
-    py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, sl = _vv_geo(kind, u_f, u_r, h16, mz)
+    _, pfz0, prz0, _, _, lf0, _, _, lr0, seat0, sl0 = _vv_geo(kind, 0.0, 0.0, 1.0)
+    _, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, sl = _vv_geo(kind, u_f, u_r, mz)
     zc = mz * 8.0 - 8.0
-    return {"vv_bracket": (py - py0, zc, 0.0, True),
-            "vv_arm_f": (py - py0, pfz - pfz0, math.atan2(dfy, -dfz), True, lf / lf0),
-            "vv_arm_r": (py - py0, prz - prz0, math.atan2(-dry, drz), True, lr / lr0),
+    return {"vv_bracket": (0.0, zc, 0.0, True),
+            "vv_arm_f": (0.0, pfz - pfz0, math.atan2(dfy, -dfz), True, lf / lf0),
+            "vv_arm_r": (0.0, prz - prz0, math.atan2(-dry, drz), True, lr / lr0),
             "vv_seat": (seat - seat0, zc, 0.0, True),
             "vv_spring": (seat - seat0, zc, -math.pi / 2.0, True, sl / sl0),
-            "bogie_strut": (0.0, zc, STRUT_ROT, h16 > STRUT_MIN, h16 + STRUT_UP if h16 > STRUT_MIN else 1.0)}
+            "vv_roller": (0.0, zc, 0.0, True),
+            "bogie_strut": (0.0, zc, STRUT_ROT, False, 1.0)}
 
 
 DEAD_TILT = 0.22   # 打坏的轮子歪在轴上多少 rad（≈ 原来外倾 0.2 + 前束 0.1 合起来；TrackBones 同值），歪的方向见 dead_tilt
@@ -1397,9 +1459,10 @@ def render_pose(kind, p, right=True, paired=False, bogie=None, road_dead=False, 
     vv_road（谢尔曼式负重轮）照搬 road 的姿态（含打坏歪、搭在履带上），road 不画。"""
     k = KINDS[kind]
     ctype, cx, pl = p["type"], x_c(kind), k["plate"]
-    front, spr = ctype == FRONT_END, ctype in (REAR_END, SINGLE)
-    end_tilt = ctype != MID and end_dead and not end_gone
-    out = {"stub": ("idler" if front else "sprocket") if ctype != MID and end_gone else None}
+    big = p.get("big", 0)   # BE-1 这一头装着大端轮：小端轮 / 曲柄 / 撑臂不画、不歪、不断轴
+    front, spr = ctype == FRONT_END and not big, ctype in (REAR_END, SINGLE) and not big
+    end_tilt = ctype != MID and end_dead and not end_gone and not big
+    out = {"stub": ("idler" if front else "sprocket") if ctype != MID and end_gone and not big else None}
 
     def put(name, y, z, rx, vis, sc=1.0, tilt=None):
         out[name] = (y, z, rx + (tilt[0] if tilt else 0.0), vis, sc, tilt[1] if tilt else 0.0, tilt[2] if tilt else 0.0,
@@ -1453,11 +1516,17 @@ def render_pose(kind, p, right=True, paired=False, bogie=None, road_dead=False, 
     arm("idler_boom", 0.0, bm[1], bm[1] - BOOM_Z, idler_y(kind), jb, BOOM_Z, front)
     sp = p["sprocket"]
     put("sprocket", sp[0], sp[1], sp[2], sp[3], tilt=dead_tilt(-1.0, 0.0) if end_tilt and spr else None)
+    # TU-1 A 负重轮下移：平衡肘整组跟着往下；VV-2 VVSS 支架不随自带的 VV_DROP（只随玩家再加的那段）
+    dr = p.get("drop", 0)
     for name in BOGIE_BONES[:4] + VV_BONES:
         v = bogie[name] if bogie and (name in VV_BONES) == vvss else (0.0, 0.0, 0.0, False)
-        put(name, v[0], v[1], v[2], v[3], v[4] if len(v) > 4 else 1.0)
+        sh = 0.0 if not v[3] else (dr - VV_DROP if name in VV_BONES else dr)
+        put(name, v[0] - sh if sh else v[0], v[1], v[2], v[3], v[4] if len(v) > 4 else 1.0)
+    if out["vv_roller"][3]:   # 托带轮按负重轮的地速滚（同面速）
+        rv0 = out["vv_roller"]
+        out["vv_roller"] = rv0[:2] + (road[2] * road_r(kind) / VV_ROLLER_R,) + rv0[3:]
     bs = bogie["bogie_strut"] if bogie else (0.0, 0.0, STRUT_ROT, False, 1.0)
-    put("bogie_strut", bs[0], bs[1], bs[2], bs[3], bs[4])
+    put("bogie_strut", bs[0] - dr if dr else bs[0], bs[1], bs[2], bs[3], bs[4])
     rs, ist = p["road_strut"], p["idler_strut"]
     put("road_strut", rs[0], rs[1], rs[2], rs[3] and not paired, rs[4])
     put("idler_strut", ist[0], ist[1], ist[2], ist[3], ist[4])
@@ -1712,35 +1781,44 @@ def sherman_wheel(m, kind):
 
 
 def vvss_parts(m, kind):
-    """VV-1 谢尔曼 VVSS 一组（组内车头格画；静止建模 = 右侧、减震 0、液气 0，格界 z +8）：大支架（安装板那层）+ 支架帽（扭杆摆臂那层，弹簧顶着它）；
-    两臂（扭杆摆臂那层，建模水平：前臂朝 −z、后臂朝 +z，销孔端八角）；弹簧座（扭杆摆臂那层）；两根竖的蜗卷弹簧（建模沿 +z、模型 −y = 画面 +z，
-    骨骼转 −90° 朝上：芯杆 + VV_COILS 圈往上渐细的弹簧圈）。"""
+    """VV-2 谢尔曼 VVSS 一组（组内车头格画；静止建模 = 右侧、减震 0，格界 z +8；轮心在 HUB_Y − VV_DROP）：大支架（安装板那层往里到方块内侧面，
+    钢灰）+ 立柱 + 支架帽（扭杆摆臂那层，弹簧顶着它）；两臂（扭杆摆臂那层，建模水平：前臂朝 −z、后臂朝 +z，销孔端八角，姿态转到斜着往下指向轮心）；
+    弹簧座；两根竖的蜗卷弹簧（建模沿 +z、模型 −y = 画面 +z，骨骼转 −90° 朝上：芯杆 + VV_COILS 圈往上渐细的弹簧圈）；托带轮（双片小轮夹着导向齿 +
+    轮轴插进立柱，按负重轮地速滚）。"""
     k = KINDS[kind]
-    pl, (ax0, ax1) = k["plate"], ARM_X
-    py, pfz, prz, _, _, lf, _, _, lr, seat, sl = _vv_geo(kind, 0.0, 0.0, 0.0, 1.0)
-    top = vv_top(kind)
+    pl, (ax0, ax1), cx = k["plate"], ARM_X, x_c(kind)
+    py, pfz, prz, _, _, lf, _, _, lr, seat, sl = _vv_geo(kind, 0.0, 0.0, 1.0)
     st = seat + VV_SEAT_HALF[1]
+    (a0, a1), (b0, b1) = discs(kind)
     m.bone("vv_bracket", "root", [pl, py, 8.0])
     m.bone("vv_arm_f", "root", [pl, py, pfz])
     m.bone("vv_arm_r", "root", [pl, py, prz])
     m.bone("vv_seat", "root", [pl, seat, 8.0])
     m.bone("vv_spring", "root", [pl, st, 8.0])
-    m.box("vv_bracket", [pl, py - VV_BR_LOW, 8.0 - VV_BR_HALF_Z], [pl + ax0, top, 8.0 + VV_BR_HALF_Z],
-          mats("arm", z="arm_end", up="arm_end"), part="bracket")   # 钢灰，跟沙色安装板分开
-    m.box("vv_bracket", [pl + ax0, top - VV_CAP, 8.0 - VV_CAP_HALF_Z], [pl + ax1, top, 8.0 + VV_CAP_HALF_Z],
+    m.bone("vv_roller", "root", [cx, VV_ROLLER_Y, 8.0])
+    steel = mats("arm", z="arm_end", up="arm_end")
+    m.box("vv_bracket", [pl - VV_BR_IN, py - VV_BR_LOW, 8.0 - VV_BR_HALF_Z], [pl + ax0, VV_BR_TOP, 8.0 + VV_BR_HALF_Z], steel, part="bracket")
+    m.box("vv_bracket", [pl - VV_BR_IN + 0.05, VV_BR_TOP - VV_FLANGE, 8.0 - VV_FLANGE_HALF_Z], [pl + ax0 - 0.05, VV_BR_TOP + 0.05, 8.0 + VV_FLANGE_HALF_Z],
+          mats("tan_edge", up="tan_top", down="tan_dark"), part="bracket")
+    m.box("vv_bracket", [pl - VV_BR_IN + 0.6, VV_BR_TOP + 0.05, 8.0 - VV_POST_HALF], [pl + ax0, VV_ROLLER_Y + 0.6, 8.0 + VV_POST_HALF], steel,
+          part="bracket")
+    m.box("vv_bracket", [pl + ax0, VV_CAP_Y, 8.0 - VV_CAP_HALF_Z], [pl + ax1, VV_CAP_Y + VV_CAP, 8.0 + VV_CAP_HALF_Z],
           mats("tan_edge", up="tan_top", down="tan_dark"), part="vvcap")
     for bone, pz, z0, z1 in (("vv_arm_f", pfz, pfz - lf, pfz), ("vv_arm_r", prz, prz, prz + lr)):
         m.box(bone, [pl + ax0, py - ARM_HALF, z0], [pl + ax1, py + ARM_HALF, z1], mats("arm", z="arm_end"), part="barm")
         polygon(m, bone, py, pz, BOGIE_EYE_R, pl + ax0 + 0.05, pl + ax1 + 0.1, "tbar", "tbar", "barm")
     m.box("vv_seat", [pl + ax0, seat - VV_SEAT_HALF[1], 8.0 - VV_SEAT_HALF[0]], [pl + ax1, seat + VV_SEAT_HALF[1], 8.0 + VV_SEAT_HALF[0]],
           mats("arm", up="tan_top"), part="vvseat")
-    for s in (-VV_SPRING_DZ, VV_SPRING_DZ):
-        yc = st - s
+    for sd in (-VV_SPRING_DZ, VV_SPRING_DZ):
+        yc = st - sd
         m.box("vv_spring", [pl + 0.85, yc - 0.25, 8.0], [pl + 1.15, yc + 0.25, 8.0 + sl], mats("axle"), part="vvspring")
         for c in range(VV_COILS):
-            r = VV_SPRING_R * (1.0 - 0.1 * c)
+            r = VV_SPRING_R * (1.0 - 0.06 * c)
             zc = 8.0 + sl * (c + 0.5) / VV_COILS
-            m.box("vv_spring", [pl + SPRING_X[0], yc - r, zc - 0.15], [pl + SPRING_X[1], yc + r, zc + 0.15], mats("tbar"), part="vvspring")
+            m.box("vv_spring", [pl + SPRING_X[0], yc - r, zc - 0.22], [pl + SPRING_X[1], yc + r, zc + 0.22], mats("tbar"), part="vvspring")
+    for d0, d1 in ((a0, a1), (b0, b1)):
+        polygon(m, "vv_roller", VV_ROLLER_Y, 8.0, VV_ROLLER_R, d0, d1, "spr_root", "steel", "vvroller", True)
+    m.box("vv_roller", [pl - VV_BR_IN + 1.0, VV_ROLLER_Y - 0.5, 7.5], [b1 + 0.2, VV_ROLLER_Y + 0.5, 8.5], mats("axle"), part="axle", item=True)
 
 
 def christie_wheel(m, kind):
@@ -1921,4 +1999,8 @@ ALLOWED = {frozenset(("axle", "casing")), frozenset(("axle", "arm")), frozenset(
            # IL-1 交错：两只轮的轮轴插在短梁里；安装板那层的扭杆臂从八角端头里伸出来
            frozenset(("axle", "beam")), frozenset(("ilarm", "tbar")),
            # VV-1 VVSS：弹簧两头坐在弹簧座上、顶着支架帽
-           frozenset(("vvseat", "vvspring")), frozenset(("vvcap", "vvspring"))}
+           frozenset(("vvseat", "vvspring")), frozenset(("vvcap", "vvspring")),
+           # VV-2 托带轮轮轴插进立柱
+           frozenset(("axle", "bracket")),
+           # BE-1 大端轮轮轴插进不转的轮毂座；曲柄根部在端轮座里
+           frozenset(("axle", "bighub")), frozenset(("bigarm", "bigseat"))}

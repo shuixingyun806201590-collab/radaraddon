@@ -461,6 +461,26 @@ def resources(G):
                   and f'"{vb}"' in mod and "TrackStyle.VVSS" in mod and f'"{vb}".equals(id.getPath())' in
                   (SRC / "mixin/cbc/MixinPartialBlockDamageManager.java").read_text(encoding="utf-8"),
                   f"{vb}: VV-1 新方块注册 / 方块状态（空模型，不画安装板）/ 物品模型 / 掉落 / 语言 / CBC 不打坏完好履带齐全")
+        if kind == G.BIG_KIND:
+            # BE-1 大诱导轮 / 大主动轮：新方块注册 / 方块实体 / 渲染器 / 方块状态（空模型）/ 物品模型 / 掉落 / 语言 / CBC 不打坏；geo 骨骼 = bigend
+            BEm = load("tr_bigend", ART / "bigend.py")
+            mod = (SRC / "RadarAddonMod.java").read_text(encoding="utf-8")
+            setup = (SRC / "client/screen/ClientSetup.java").read_text(encoding="utf-8")
+            mix = (SRC / "mixin/cbc/MixinPartialBlockDamageManager.java").read_text(encoding="utf-8")
+            bgeo = json.loads((RES / "assets/radaraddon/geo/track_big_end.geo.json").read_text(encoding="utf-8"))
+            bnames = {b["name"] for b in bgeo["minecraft:geometry"][0]["bones"]}
+            tbe = (WHEEL / "TrackBigEnd.java").read_text(encoding="utf-8")
+            jn = set(re.findall(r'"([a-z_]+)"', re.search(r"NAMES = \{([^}]*)\}", tbe).group(1)))
+            bm = json.loads((RES / "assets/radaraddon/models/block/track_big_end.json").read_text(encoding="utf-8"))
+            ok = jn == set(BEm.BONES) and jn <= bnames and bm["elements"] == [] and "TrackBigEndRenderer::new" in setup and '"track_big_end"' in mod
+            for code, bname in G.BIG_BLOCKS.items():
+                bbs = json.loads((RES / f"assets/radaraddon/blockstates/{bname}.json").read_text(encoding="utf-8"))["variants"]
+                item = json.loads((RES / f"assets/radaraddon/models/item/{bname}.json").read_text(encoding="utf-8"))
+                langs = [json.loads((RES / f"assets/radaraddon/lang/{lg}.json").read_text(encoding="utf-8")) for lg in ("zh_cn", "en_us")]
+                ok = ok and len(bbs) == 8 and all(v["model"] == "radaraddon:block/track_big_end" for v in bbs.values()) and len(item["elements"]) > 0 \
+                    and (RES / f"data/radaraddon/loot_tables/blocks/{bname}.json").is_file() and f'"{bname}"' in mod \
+                    and f'"{bname}".equals(id.getPath())' in mix and all(f"block.radaraddon.{bname}" in lg and "radaraddon.track.skirt_big" in lg for lg in langs)
+            check(ok, "BE-1 大诱导轮 / 大主动轮：注册 / 方块实体 / 渲染器 / 方块状态（空模型）/ 物品模型 / 掉落 / 语言 / CBC 不打坏齐全，骨骼表 Java = bigend = geo")
         if kind == G.IL_KIND:
             # IL-1 重型交错负重轮履带：新方块的方块状态 / 物品模型 / 掉落 / 语言都在，物品图标画交错轮（没有原来那组双负重轮）
             ilb = G.IL_BLOCK
@@ -630,11 +650,13 @@ public class TrackBonesCheck {
       WheelKind k = f[0].equals("track_h") ? WheelKind.TRACK_HEAVY : WheelKind.TRACK_LIGHT;
       boolean right = f[2].equals("1"), front = f[3].equals("1"), back = f[4].equals("1"), skirt = f[7].equals("1"), paired = f[9].equals("1");
       double comp = Double.parseDouble(f[1]), hydro = Double.parseDouble(f[8]), bc = Double.parseDouble(f[10]), bh = Double.parseDouble(f[11]);
-      TrackPose p = TrackPose.of(k, comp, 0.37, right, front, back, Integer.parseInt(f[5]), Integer.parseInt(f[6]), skirt, hydro);
-      // 同 TrackRenderer.preRender：组内车头格的平衡肘按后一格自己的画面减震 / 液气
+      TrackPose p = TrackPose.of(k, comp, 0.37, right, front, back, Integer.parseInt(f[5]), Integer.parseInt(f[6]), skirt, hydro, Integer.parseInt(f[23]),
+          Integer.parseInt(f[24]));
+      // 同 TrackRenderer.preRender：组内车头格的平衡肘按后一格自己的画面减震 / 液气（TU-1 A 按本格减震：p.roadPosY 加回下移）
       boolean vv = f[22].equals("1");
-      double[] bg = Double.isNaN(bc) ? null : vv ? TrackPose.vvss(k, p.roadPosY, TrackPose.lift(k, bc, bh), hydro, bh, right)
-          : TrackPose.bogie(k, p.roadPosY, TrackPose.lift(k, bc, bh), hydro, bh, right);
+      double uf = p.roadDrop == 0.0 ? p.roadPosY : p.roadPosY + p.roadDrop;
+      double[] bg = Double.isNaN(bc) ? null : vv ? TrackPose.vvss(k, uf, TrackPose.lift(k, bc, bh), right)
+          : TrackPose.bogie(k, uf, TrackPose.lift(k, bc, bh), hydro, bh, right);
       TrackBones b = TrackBones.of(k, p, right, paired, bg, f[12].equals("1"), Double.parseDouble(f[13]), f[14].equals("1"), f[15].equals("1"), Double.NaN,
           f[16].equals("1"), new double[]{Double.parseDouble(f[17]), Double.parseDouble(f[18]), Double.parseDouble(f[19]), Double.parseDouble(f[20])},
           f[21].equals("1"), vv);
@@ -683,7 +705,7 @@ def bones_checks(AC, jdk):
         lines.append(f"{G.KINDS[kind]['id']} {c['comp']!r} {b01(c['right'])} {b01(c['front'])} {b01(c['back'])} {c['off'][0]} {c['off'][1]} "
                      f"{b01(c['skirt'])} {c['hydro']!r} {b01(c['paired'])} {bc!r} {bh!r} {b01(c['road_dead'])} {rest!r} {b01(c['end_dead'])} "
                      f"{b01(c['end_gone'])} {b01(c.get('interleave'))} {c['il_slot'][0]!r} {c['il_slot'][1]!r} "
-                     f"{1.0 if c['il_slot'][2] else 0.0} {1.0 if c['il_slot'][3] else 0.0} {b01(c.get('christie'))} {b01(c.get('vvss'))}".replace("nan", "NaN"))
+                     f"{1.0 if c['il_slot'][2] else 0.0} {1.0 if c['il_slot'][3] else 0.0} {b01(c.get('christie'))} {b01(c.get('vvss'))} {c.get('drop', 0)} {c.get('big', 0)}".replace("nan", "NaN"))
     src = [WHEEL / f"{n}.java" for n in PURE + ["TrackBones"]]
     with tempfile.TemporaryDirectory(prefix="radar-track-bones-") as folder:
         h = Path(folder) / "TrackBonesCheck.java"
@@ -841,7 +863,7 @@ def js_bogie(G):
     check(worst < 1e-9 and mates == want, f"F 预览 JS 平衡肘姿态 / 配对与 geometry 逐值一致（{len(cases)} 组，最大差 {worst:.1e}）")
     vw = 0.0
     for (kind, uf, ur, r), jp in zip(cases, vvs):
-        for b, v in G.vvss_pose(kind, uf, ur, 0.0, 0.0, r).items():
+        for b, v in G.vvss_pose(kind, uf, ur, r).items():
             vw = max(vw, max(abs(x - y) for x, y in zip(jp[b], v) if not isinstance(y, bool)))
     check(vw < 1e-9, f"VV-1 预览 JS 谢尔曼 VVSS 姿态（vvssPose）与 geometry.vvss_pose 逐值一致（{len(cases)} 组，最大差 {vw:.1e}）")
     sw = max(abs(js - G.susp_px(kind, c)) for (kind, c), js in zip(comps, susps))
@@ -912,7 +934,7 @@ def bogie_wiring():
           and "boolean on = !be.rowBogie();" in tog and "for (BlockPos p : row) {" in tog and "t.setBogie(on);" in tog
           and "if (!bogieKnown) inheritBogie();" in be and "return leader().bogie;" in be,
           "F2 扳手左键中间格顶面整排切换（每格都设、同步；样式按排尾格读）；新放的格第一 tick 抄同排相邻格")
-    check("| bogieRole();" in method(be, "protected int trackFlags()") and "TrackBogie.role(i, n, !(roadHp > 0), !(m.roadHp > 0))" in be
+    check("| bogieRole();" in method(be, "protected int trackFlags()") and "TrackBogie.role(i, n, !(roadHp > 0), !(m.roadHp > 0), r[0], r[1])" in be
           and "track &= ~(TRACK_BOGIE_FRONT | TRACK_BOGIE_REAR);" in cmd and "TRACK_BOGIE_FRONT = 8, TRACK_BOGIE_REAR = 16" in cmd,
           "F2 本格角色随损伤标志交给物理（WheelCommand.track 同一条路）；负重轮打坏的格不配、同组格回独立")
     check("TrackBogie.mates(specs, bearing, nowNanos)" in solver and "TrackBogie.springs(on[a], on[b]" in solver
@@ -957,7 +979,8 @@ def wiring():
     check("SensorDisplayWrench.held(" in ev and "Action.START" in ev and "level.isClientSide" in ev and "TrackAdjust.apply(" in ev
           and "setNewSpeed(0.0F)" in ev, "扳手左键：只认 Create 扳手、服务端 START 才调、扳手不挖履带")
     check("isLiveMinecraftLevel" in adj and "fenderDyMax" in adj and "TrackPose.presets(" in adj, "调整：真实世界才改、挡泥板上限自动拆侧裙、预设外形")
-    check('BooleanProperty.create("skirt")' in blk and "setValue(SKIRT, true)" in blk, "方块状态 skirt（默认装着）")
+    check('BooleanProperty.create("skirt")' in blk and "setValue(SKIRT, this.style != TrackStyle.VVSS)" in blk,
+          "方块状态 skirt（默认装着；VV-1 谢尔曼 VVSS 没有侧裙，默认不装）")
     base = (WHEEL / "WheelBlockEntityBase.java").read_text(encoding="utf-8")
     ground = (WHEEL / "WheelGround.java").read_text(encoding="utf-8")
     check("stepAssistMax(speedAlong)" in base and "return sample(probe, anchor, heading, speedAlong, radius, travel, stampNanos, WheelTuning.STEP_ASSIST_MAX);" in ground,

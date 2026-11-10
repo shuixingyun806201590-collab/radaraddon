@@ -143,6 +143,11 @@ public final class TrackAdjust {
 		}
 		List<BlockPos> row = row(level, pos);
 		boolean on = !state.getValue(TrackBlock.SKIRT);
+		// BE-1 装着大端轮的排不装侧裙（大轮高过挡泥板）
+		if (on && !row.isEmpty() && (bigAt(level, row.get(0)) || bigAt(level, row.get(row.size() - 1)))) {
+			tell(player, Component.translatable("radaraddon.track.skirt_big"));
+			return;
+		}
 		int lim = TrackPose.fenderDyMax(kind);
 		if (on && maxDy(level, row) > lim) {
 			tell(player, Component.translatable("radaraddon.track.skirt_blocked", lim));
@@ -193,6 +198,15 @@ public final class TrackAdjust {
 	private static boolean skirtOn(Level level, List<BlockPos> row) {
 		BlockState s = level.getBlockState(row.get(0));
 		return s.getBlock() instanceof TrackBlock && s.getValue(TrackBlock.SKIRT);
+	}
+
+	private static boolean bigAt(Level level, BlockPos p) {
+		return level.getBlockEntity(p) instanceof TrackBlockEntity t && t.bigCode() != TrackBigEnd.NONE;
+	}
+
+	/** BE-1 装上大端轮时整排拆侧裙（大轮高过挡泥板）。 */
+	static void setRowSkirt(Level level, List<BlockPos> row, boolean on) {
+		setSkirt(level, row, on);
 	}
 
 	private static void setSkirt(Level level, List<BlockPos> row, boolean on) {

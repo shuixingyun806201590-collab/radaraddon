@@ -84,7 +84,8 @@ public class MixinPartialBlockDamageManager {
         return id != null && "radaraddon".equals(id.getNamespace())
                 && ("track_light".equals(id.getPath()) || "track_heavy".equals(id.getPath()) || "track_heavy_interleave".equals(id.getPath())
                     || "track_light_christie".equals(id.getPath()) || "track_heavy_christie".equals(id.getPath())
-                    || "track_heavy_vvss".equals(id.getPath()));
+                    || "track_heavy_vvss".equals(id.getPath()) || "track_big_idler".equals(id.getPath())
+                    || "track_big_sprocket".equals(id.getPath()));
     }
 
     /** WD-1 车轮 / 汽车轮胎 / 起落架机轮的 13 个注册名（按注册名判，不硬引本模组实现）。 */

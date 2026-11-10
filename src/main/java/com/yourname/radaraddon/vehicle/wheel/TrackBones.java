@@ -19,11 +19,11 @@ import java.util.Arrays;
 public final class TrackBones {
 	public static final String[] NAMES = {"road", "road_arm", "road_tbar", "road_strut", "idler", "idler_arm", "idler_tbar", "idler_boom",
 			"idler_strut", "sprocket", "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f",
-			"il_beam_r", "il_arm", "ch_road", "vv_bracket", "vv_arm_f", "vv_arm_r", "vv_seat", "vv_spring", "vv_road"};
+			"il_beam_r", "il_arm", "ch_road", "vv_bracket", "vv_arm_f", "vv_arm_r", "vv_seat", "vv_spring", "vv_roller", "vv_road"};
 	public static final int ROAD = 0, ROAD_ARM = 1, ROAD_TBAR = 2, ROAD_STRUT = 3, IDLER = 4, IDLER_ARM = 5, IDLER_TBAR = 6, IDLER_BOOM = 7,
 			IDLER_STRUT = 8, SPROCKET = 9, BOGIE_BRACKET = 10, BOGIE_ARM_F = 11, BOGIE_ARM_R = 12, BOGIE_SPRING = 13, BOGIE_STRUT = 14,
 			IL_A = 15, IL_B = 16, IL_BEAM_F = 17, IL_BEAM_R = 18, IL_ARM = 19, CH_ROAD = 20, VV_BRACKET = 21, VV_ARM_F = 22, VV_ARM_R = 23,
-			VV_SEAT = 24, VV_SPRING = 25, VV_ROAD = 26;
+			VV_SEAT = 24, VV_SPRING = 25, VV_ROLLER = 26, VV_ROAD = 27;
 	/** IL-1 交错负重轮（{@link TrackPose#IL_DZ} 等，纯 Java 那边 TrackLoop 也要用，放在 TrackPose）。 */
 	public static final double IL_DZ = TrackPose.IL_DZ, IL_BEAM_END = TrackPose.IL_BEAM_END;
 	/** 不交错时的轮位（{@link TrackPose#ilLayout} 一格那份）：理想位、两只都画。 */
@@ -86,9 +86,10 @@ public final class TrackBones {
 		TrackBones b = new TrackBones();
 		boolean il = interleave && !paired;
 		double cx = kind.anchorSide * 16.0, pl = TrackPose.plateFace(kind), hub = TrackPose.HUB_Y;
-		boolean front = p.type == TrackPose.FRONT_END, spr = p.type == TrackPose.REAR_END || p.type == TrackPose.SINGLE;
-		if (p.type != TrackPose.MID && endGone) b.stub = front ? IDLER : SPROCKET;
-		boolean endTilt = p.type != TrackPose.MID && endDead && !endGone;
+		// BE-1 这一头装着大端轮：小端轮 / 曲柄 / 撑臂 / 支柱都不画（大轮在大轮方块里画）
+		boolean front = p.type == TrackPose.FRONT_END && p.big == 0, spr = (p.type == TrackPose.REAR_END || p.type == TrackPose.SINGLE) && p.big == 0;
+		if (p.type != TrackPose.MID && endGone && p.big == 0) b.stub = front ? IDLER : SPROCKET;
+		boolean endTilt = p.type != TrackPose.MID && endDead && !endGone && p.big == 0;
 		// 负重轮：打坏的不进环带，搭在下段履带上（还没算到就照本格减震），歪在轴上（绕沿扭杆臂的轴，离开臂）
 		double roadY = roadDead && p.road && Double.isFinite(roadRestPx) ? roadRestPx - hub : p.roadPosY;
 		double len = TrackPose.armLen(kind), pz = p.roadArmPosZ - len, py = hub + TrackPose.armDy(kind) + p.roadArmPosY;
@@ -158,15 +159,18 @@ public final class TrackBones {
 		b.scaleZ[BOGIE_ARM_R] = nb ? 1.0 : bogie[9];
 		b.set(BOGIE_SPRING, nb ? 0.0 : down(bogie[10], dr), nb ? 0.0 : bogie[11], nb ? 0.0 : bogie[12], nb);
 		b.scaleZ[BOGIE_SPRING] = nb ? 1.0 : bogie[13];
-		// VV-1 谢尔曼 VVSS（同一组的位置，画法换成大支架 + 两臂 + 弹簧座 + 竖弹簧）
-		b.set(VV_BRACKET, vv ? down(bogie[0], dr) : 0.0, vv ? bogie[1] : 0.0, 0.0, !vv);
-		b.set(VV_ARM_F, vv ? down(bogie[2], dr) : 0.0, vv ? bogie[3] : 0.0, vv ? bogie[4] : 0.0, !vv);
+		// VV-1 / VV-2 谢尔曼 VVSS（同一组的位置，画法换成大支架 + 两臂 + 弹簧座 + 竖弹簧 + 托带轮）：支架在方块里，只随玩家再加的下移
+		// （总下移 − 自带的 VV_DROP）整组往下；托带轮按负重轮的地速滚（同面速）
+		double dv = dr - TrackPose.VV_DROP;
+		b.set(VV_BRACKET, vv ? down(bogie[0], dv) : 0.0, vv ? bogie[1] : 0.0, 0.0, !vv);
+		b.set(VV_ARM_F, vv ? down(bogie[2], dv) : 0.0, vv ? bogie[3] : 0.0, vv ? bogie[4] : 0.0, !vv);
 		b.scaleZ[VV_ARM_F] = vv ? bogie[5] : 1.0;
-		b.set(VV_ARM_R, vv ? down(bogie[6], dr) : 0.0, vv ? bogie[7] : 0.0, vv ? bogie[8] : 0.0, !vv);
+		b.set(VV_ARM_R, vv ? down(bogie[6], dv) : 0.0, vv ? bogie[7] : 0.0, vv ? bogie[8] : 0.0, !vv);
 		b.scaleZ[VV_ARM_R] = vv ? bogie[9] : 1.0;
-		b.set(VV_SEAT, vv ? down(bogie[10], dr) : 0.0, vv ? bogie[11] : 0.0, 0.0, !vv);
-		b.set(VV_SPRING, vv ? down(bogie[12], dr) : 0.0, vv ? bogie[13] : 0.0, vv ? bogie[14] : 0.0, !vv);
+		b.set(VV_SEAT, vv ? down(bogie[10], dv) : 0.0, vv ? bogie[11] : 0.0, 0.0, !vv);
+		b.set(VV_SPRING, vv ? down(bogie[12], dv) : 0.0, vv ? bogie[13] : 0.0, vv ? bogie[14] : 0.0, !vv);
 		b.scaleZ[VV_SPRING] = vv ? bogie[15] : 1.0;
+		b.set(VV_ROLLER, vv ? down(0.0, dv) : 0.0, vv ? bogie[1] : 0.0, vv ? p.roadRotX * TrackPose.roadRadius(kind) * 16.0 / TrackPose.VV_ROLLER_R : 0.0, !vv);
 		// TR-6 R1 液气支柱：扭杆 / 曲柄端头与平衡肘支架随液气往下平移，从安装板里伸一根支柱下去接住（TU-1 A 负重轮那两根跟着负重轮下移，
 		// 方块与下移的负重轮之间不画吊架；曲柄那根在端轮上，不动）
 		boolean strut = p.hydroPx > TrackPose.STRUT_MIN;
