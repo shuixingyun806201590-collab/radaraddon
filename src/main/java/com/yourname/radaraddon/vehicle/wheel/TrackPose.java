@@ -571,7 +571,7 @@ public final class TrackPose {
 	 * 支架帽下沿高；托带轮心高（方块系，支架不动时）/ 半径。
 	 */
 	public static final int VV_DROP = 9;
-	public static final double VV_PIN_Y = -0.5, VV_PIN_DZ = 3.5, VV_SEAT_Y = 1.4, VV_SEAT_HALF = 0.35, VV_SEAT_GAIN = 0.4, VV_SEAT_GAP = 0.5,
+	public static final double VV_PIN_Y = HUB_Y - VV_DROP, VV_PIN_DZ = 1.8, VV_SEAT_Y = 1.4, VV_SEAT_HALF = 0.35, VV_SEAT_GAIN = 0.4, VV_SEAT_GAP = 0.5,
 			VV_SEAT_LOW = 1.5, VV_CAP_Y = 8.6, VV_ROLLER_Y = 12.8, VV_ROLLER_R = 2.8;
 
 	/**

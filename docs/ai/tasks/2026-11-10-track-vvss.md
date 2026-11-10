@@ -20,6 +20,12 @@
 - 配对：有负重轮的格从车头两两一组（`TrackPose.vvRange` / `TrackBogie.mate(i, n, lo, hi)`）；挂着小端轮的端格不参加（诱导轮曲柄座在支架那块地方）——装了大端轮（BE-1）的端格才参加。画面按静态配对（`TrackBlockEntity.vvMate`，打坏的轮子照旧挂在组里；物理配对 `bogieMate` / 平衡肘标志同一个范围、照旧看打坏）；范围每次现读两头端格的大端轮（`vvRangeRow`）。
 - VVSS 不做液气（液气目标恒 0）：支架 / 托带轮船体固定，升起来上段履带在最外侧托带轮上折得太急（导向齿互碰 0.5 px）；谢尔曼本来也没有。
 
+- **VV-3 照实车照片重做外形**（用户「这个悬挂太丑了，去搜索历史照片」；参照 Toadman's Tank Pictures 的 VVSS 实物照片 + theshermantank.com VVSS 页）：
+  早期式 VVSS（托带轮直接坐在支架顶上，环带不变）。支架 = 沙色（同车体漆色）倒梯形铸件，外侧面 3 条宽竖筋、顶上法兰、底下销座块；
+  两臂挪到轮子外侧（实车如此），销在销座块上（格界 ±1.8、与静载轮心同高 → 静止时臂水平），轮轴外端螺母；每只臂上一根 22.5° 斜撑杆伸进支架侧面；
+  蜗卷弹簧藏进支架（实车从侧面看不见，`vv_seat` / `vv_spring` 骨骼保留、不画）。轮子比实车大（轮距只比轮径大 2 px），所以支架在胶胎那几层
+  只从 `VV_HOOD_Y` 往上，往下只有车体那侧和轮子外面的面板；只改了 `VV_PIN_Y` / `VV_PIN_DZ`（Java / Python / 预览同值），物理不变。
+
 ## 2 文件
 `TrackStyle`（加 VVSS）/ `TrackBlock`（`vvss()`、默认不装侧裙）/ `TrackBlockEntity.rowBogie` / `TrackAdjust`（不切平衡肘、不拆装侧裙）/ `TrackPose.vvss` / `TrackBones`（`vv_*` 6 根骨骼，`of(…, vvss)`）/ `client/TrackRenderer` / `RadarAddonMod` / `MixinPartialBlockDamageManager`（CBC 不打坏完好履带按 ID 判，加新 ID）/ 语言；`art/track/{geometry,build,animcheck}.py`、`preview/template.html`；测试 `test_track_assets`（VVSS 组 + 辐条轮 Java = Python 逐值、臂接点、JS vvssPose、新方块资源）。
 

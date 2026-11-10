@@ -137,7 +137,7 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
                 + G.IL_BONES + G.CH_BONES + G.VV_BONES + G.VV_ROAD_BONES:
             if bone not in p or not p[bone][3]:
                 continue
-            cubes = by_bone[bone]
+            cubes = by_bone.get(bone, [])   # VV-3 弹簧座 / 弹簧骨骼不画东西
             if p.get("stub") == bone:
                 cubes = [c for c in cubes if c["part"] == "axle"]   # TR-6 H 端轮掉了只剩断轴
             for o, c in zip(G.obbs(cubes, frames, shift), cubes):
@@ -360,7 +360,10 @@ ARM_TOL = 0.5   # 臂远端离它那个轮子画出来的轮轴 / 支柱下端�
 # 臂骨骼 → (长方块 part, 目标轮子骨骼（mate = 平衡肘组内后一格的负重轮）, 接点 x 相对安装板外侧面)
 ARM_TARGETS = {"road_arm": ("arm", "road", G.ARM_MID_X), "idler_arm": ("arm", "idler", G.ARM_MID_X),
                "idler_boom": ("boom", "idler", G.BOOM_MID_X), "bogie_arm_f": ("barm", "road", G.ARM_MID_X),
-               "bogie_arm_r": ("barm", "mate", G.ARM_MID_X), "vv_arm_f": ("barm", "road", G.ARM_MID_X), "vv_arm_r": ("barm", "mate", G.ARM_MID_X)}
+               "bogie_arm_r": ("barm", "mate", G.ARM_MID_X),
+               # VV-3 VVSS 两臂在轮子外侧（vv_arm_x），接点 x 相对安装板外侧面
+               "vv_arm_f": ("barm", "road", sum(G.vv_arm_x(G.VV_KIND)) / 2.0 - G.KINDS[G.VV_KIND]["plate"]),
+               "vv_arm_r": ("barm", "mate", sum(G.vv_arm_x(G.VV_KIND)) / 2.0 - G.KINDS[G.VV_KIND]["plate"])}
 
 
 class Mount:

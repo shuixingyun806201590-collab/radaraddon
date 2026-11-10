@@ -283,7 +283,8 @@ def to_item_model(mdl, kind, interleave=False, christie=False, vvss=False):
             continue
         if not (c["item"] or (interleave and c["bone"] in il) or (vvss and c["bone"] in G.VV_BONES)):
             continue
-        if vvss and c["bone"] in ("vv_arm_f", "vv_arm_r"):
+        # VV-3 两臂静止时水平，画进图标；支架斜边（转 ±11°）物品模型转不了，只画中间块
+        if vvss and c["bone"] in G.VV_BONES and c["rot"][0] and not any(abs(c["rot"][0] - a) < 1e-6 for a in LEGAL_ROT):
             continue
         # 履带板只有一块骨骼（整排由排尾格重复画）；物品图标在下段摆 4 块（z −6, −2, 2, 6）
         dzs = (-6.0, -2.0, 2.0, 6.0) if c["bone"] == "link" else (0.0,)

@@ -117,10 +117,22 @@ CH_BLOCKS = {"light": "track_light_christie", "heavy": "track_heavy_christie"}  
 # 配对按有负重轮的格从车头起两两一组（端格装了大端轮、有负重轮时从第 0 格起，vv_range）。VVSS 不做液气升降（液气目标恒 0：支架 / 托带轮
 # 船体固定，升起来上段履带在最外侧托带轮上折得太急，导向齿互碰；谢尔曼本来也没有）。
 VV_DROP = 9
-VV_PIN_Y, VV_PIN_DZ = -0.5, 3.5
-VV_BR_HALF_Z, VV_BR_LOW, VV_BR_TOP, VV_BR_IN = 6.0, 1.5, 11.0, 2.0
-VV_FLANGE_HALF_Z, VV_FLANGE = 7.0, 1.0      # 支架顶上的法兰（铸件上沿，比支架宽）   # VV_BR_IN：支架从安装板外侧面往里伸多少 px（VVSS 没有安装板）
-VV_POST_HALF = 1.0             # 托带轮立柱沿车头半宽
+# VV-3（用户 11-10「这个悬挂太丑了，去搜索历史照片」，照实车照片改：早期 VVSS——托带轮直接坐在支架顶上）：
+# 支架 = 倒梯形铸件（上宽下窄，外侧面 3 条竖筋 + 顶上一圈法兰），底下是销座块，两臂的销在销座块上、格界 ±VV_PIN_DZ、和静载轮心一样高
+# （臂水平）；两臂在轮子外侧（实车如此），从销水平伸到轮心、轮轴外端一颗螺母；每只臂上一根 22.5° 斜撑杆往上伸进支架侧面（实车的弹簧座杠杆）。
+# 蜗卷弹簧藏在支架里（实车从侧面看不见，骨骼 vv_seat / vv_spring 仍按原式摆，不画东西）。轮子比实车大（轮距只比轮径大 2 px），所以支架在
+# 轮子那几层（x 在两片胶胎范围里）只从 VV_HOOD_Y 往上（轮子升到顶也碰不到），往下的部分只在里侧（车体那层）和外侧（轮子外面的面板）。
+VV_PIN_Y, VV_PIN_DZ = HUB_Y - VV_DROP, 1.8
+VV_BR_TOP, VV_BR_BOT, VV_BR_TOP_HALF, VV_BR_BOT_HALF = 9.2, -8.6, 6.8, 3.2   # 倒梯形支架：顶 / 底高、顶 / 底半宽（格界 ±）
+VV_HOOD_Y = 3.2                # 支架在轮子那几层从这往上（负重轮压到顶轮心 −4.66、轮顶 2.34）
+VV_BR_IN = 2.0                 # 支架从车体那侧（安装板外侧面往里）伸多少 px（VVSS 没有安装板）
+VV_FLANGE_HALF_Z, VV_FLANGE_Y = 7.2, (9.0, 9.8)                # 顶上法兰
+VV_BOSS_HALF_Z, VV_BOSS_Y = 3.6, (-9.3, -5.8)                   # 销座块
+VV_FACE_X, VV_ARM_OUT = (0.3, 1.3), (1.35, 2.15)               # 外侧面板 / 两臂 x（相对外片胶胎外侧面 b1）
+VV_RIB_Z, VV_RIB_HALF, VV_RIB_Y = (-1.7, 0.0, 1.7), 0.45, (-5.3, 9.0)  # 外侧面 3 条宽竖筋（从销座块上面一直到法兰下）
+VV_LEVER_AT, VV_LEVER_LEN, VV_LEVER_HALF = 3.1, 4.0, 0.55      # 斜撑杆：离销多远起、长、半宽（22.5°，物品图标也画得出）
+VV_ARM_HALF = 1.0              # 两臂半高（实车臂是粗铸件）
+VV_WEDGE = 3.0                 # 梯形斜边那块的厚度（转 ±φ，盖住中间块的边）
 VV_ROLLER_Y, VV_ROLLER_R = 12.8, 2.8   # 托带轮顶 = 上段履带内表面 15.6；半径够大，导向齿（2 px）从轮轴上面过、相邻履带板在它上面不互碰
 VV_CAP_Y, VV_CAP, VV_CAP_HALF_Z = 8.6, 0.8, 2.4
 VV_SEAT_Y, VV_SEAT_HALF = 1.4, (2.3, 0.35)
@@ -1777,48 +1789,91 @@ def sherman_wheel(m, kind):
             lo, hi = [b1, HUB_Y - ins, -VV_SPOKE_HALF], [b1 + 0.2, HUB_Y + ins, VV_SPOKE_HALF]
         m.box("vv_road", lo, hi, mats("rim_road"), rot=(psi, 0, 0) if psi else None, pivot=[cx, HUB_Y, 0.0] if psi else None, part="vvspoke")
     hub_cap(m, "vv_road", b1 + 0.15, HUB_Y, 0.0, 0.28 * rr, "hub", cx, True)
-    m.box("vv_road", [pl + ax0 + 0.2, HUB_Y - AXLE_R, -AXLE_R], [cx, HUB_Y + AXLE_R, AXLE_R], mats("axle"), part="axle", item=True)
+    # VV-3 轮轴从里侧扭杆摆臂那层一直穿到外侧两臂那层，外端一颗螺母（VVSS 两臂在轮子外面）
+    _, vx1 = vv_arm_x(kind)
+    m.box("vv_road", [pl + ax0 + 0.2, HUB_Y - AXLE_R, -AXLE_R], [vx1 + 0.1, HUB_Y + AXLE_R, AXLE_R], mats("axle"), part="axle", item=True)
+    polygon(m, "vv_road", HUB_Y, 0.0, 0.9, vx1 + 0.1, vx1 + 0.45, "hub", "hub", "hub", True)
+
+
+def vv_arm_x(kind):
+    """VV-3 两臂 x 范围（模型坐标，在外片胶胎外面）。"""
+    b1 = discs(kind)[1][1]
+    return b1 + VV_ARM_OUT[0], b1 + VV_ARM_OUT[1]
+
+
+def _vv_trapezoid(m, bone, x0, x1, y0, y1, mat, part="bracket"):
+    """VV-3 倒梯形一段（格界 z 8 对称；外轮廓 = 支架斜边在 y0..y1 那段）：中间一块（底半宽）+ 两侧各一块转 ±φ 的厚板，外表面正好是斜边；
+    斜板在 x 上各缩 0.05（不与中间块共面）。斜板的角从 y0 / y1 往里凸出 ≤ VV_WEDGE·sinφ（被上下段 / 法兰 / 销座块盖住）。"""
+    def half(y):
+        return VV_BR_BOT_HALF + (VV_BR_TOP_HALF - VV_BR_BOT_HALF) * (y - VV_BR_BOT) / (VV_BR_TOP - VV_BR_BOT)
+    phi = math.atan2(VV_BR_TOP_HALF - VV_BR_BOT_HALF, VV_BR_TOP - VV_BR_BOT)
+    m.box(bone, [x0, y0, 8.0 - VV_BR_BOT_HALF], [x1, y1, 8.0 + VV_BR_BOT_HALF], mat, part=part)
+    h0, h1 = half(y0), half(y1)
+    ln = math.hypot(y1 - y0, h1 - h0)
+    for sg in (-1.0, 1.0):
+        a = sg * phi
+        my, mz = (y0 + y1) / 2.0, 8.0 + sg * (h0 + h1) / 2.0
+        cy, cz = my + sg * VV_WEDGE / 2.0 * math.sin(a), mz - sg * VV_WEDGE / 2.0 * math.cos(a)
+        m.box(bone, [x0 + 0.05, cy - ln / 2.0, cz - VV_WEDGE / 2.0], [x1 - 0.05, cy + ln / 2.0, cz + VV_WEDGE / 2.0], mat,
+              rot=(math.degrees(a), 0, 0), pivot=[(x0 + x1) / 2.0, cy, cz], part=part)
 
 
 def vvss_parts(m, kind):
-    """VV-2 谢尔曼 VVSS 一组（组内车头格画；静止建模 = 右侧、减震 0，格界 z +8；轮心在 HUB_Y − VV_DROP）：大支架（安装板那层往里到方块内侧面，
-    钢灰）+ 立柱 + 支架帽（扭杆摆臂那层，弹簧顶着它）；两臂（扭杆摆臂那层，建模水平：前臂朝 −z、后臂朝 +z，销孔端八角，姿态转到斜着往下指向轮心）；
-    弹簧座；两根竖的蜗卷弹簧（建模沿 +z、模型 −y = 画面 +z，骨骼转 −90° 朝上：芯杆 + VV_COILS 圈往上渐细的弹簧圈）；托带轮（双片小轮夹着导向齿 +
-    轮轴插进立柱，按负重轮地速滚）。"""
+    """VV-3 谢尔曼 VVSS 一组（照实车照片，早期式；组内车头格画，静止建模 = 右侧、减震 0，格界 z +8；轮心在 HUB_Y − VV_DROP = VV_PIN_Y）：
+    倒梯形铸造支架（车体那侧 + 轮子上面 + 轮子外面的面板三段，外侧面 3 条竖筋，顶上一圈沙色法兰，底下销座块）；两臂在轮子外侧，从销座块上的销
+    （格界 ±VV_PIN_DZ）水平伸到轮心（姿态转到指向轮心并拉伸），销孔端 / 轮轴端八角，销头一颗螺母；每只臂上一根 22.5° 斜撑杆往上伸进支架侧面；
+    托带轮（双片小轮夹着导向齿）坐在支架顶上：车体那侧一个座、外侧一片夹板，轮轴穿过（按负重轮地速滚）。弹簧藏在支架里（骨骼 vv_seat /
+    vv_spring 不画东西）。"""
     k = KINDS[kind]
-    pl, (ax0, ax1), cx = k["plate"], ARM_X, x_c(kind)
+    pl, cx = k["plate"], x_c(kind)
     py, pfz, prz, _, _, lf, _, _, lr, seat, sl = _vv_geo(kind, 0.0, 0.0, 1.0)
     st = seat + VV_SEAT_HALF[1]
     (a0, a1), (b0, b1) = discs(kind)
+    ax0, ax1 = vv_arm_x(kind)
+    fx0, fx1 = b1 + VV_FACE_X[0], b1 + VV_FACE_X[1]
+    xin0, xin1 = pl - VV_BR_IN, a0 - 0.15
     m.bone("vv_bracket", "root", [pl, py, 8.0])
-    m.bone("vv_arm_f", "root", [pl, py, pfz])
-    m.bone("vv_arm_r", "root", [pl, py, prz])
+    m.bone("vv_arm_f", "root", [ax0, py, pfz])
+    m.bone("vv_arm_r", "root", [ax0, py, prz])
     m.bone("vv_seat", "root", [pl, seat, 8.0])
     m.bone("vv_spring", "root", [pl, st, 8.0])
     m.bone("vv_roller", "root", [cx, VV_ROLLER_Y, 8.0])
-    steel = mats("arm", z="arm_end", up="arm_end")
-    m.box("vv_bracket", [pl - VV_BR_IN, py - VV_BR_LOW, 8.0 - VV_BR_HALF_Z], [pl + ax0, VV_BR_TOP, 8.0 + VV_BR_HALF_Z], steel, part="bracket")
-    m.box("vv_bracket", [pl - VV_BR_IN + 0.05, VV_BR_TOP - VV_FLANGE, 8.0 - VV_FLANGE_HALF_Z], [pl + ax0 - 0.05, VV_BR_TOP + 0.05, 8.0 + VV_FLANGE_HALF_Z],
-          mats("tan_edge", up="tan_top", down="tan_dark"), part="bracket")
-    m.box("vv_bracket", [pl - VV_BR_IN + 0.6, VV_BR_TOP + 0.05, 8.0 - VV_POST_HALF], [pl + ax0, VV_ROLLER_Y + 0.6, 8.0 + VV_POST_HALF], steel,
-          part="bracket")
-    m.box("vv_bracket", [pl + ax0, VV_CAP_Y, 8.0 - VV_CAP_HALF_Z], [pl + ax1, VV_CAP_Y + VV_CAP, 8.0 + VV_CAP_HALF_Z],
-          mats("tan_edge", up="tan_top", down="tan_dark"), part="vvcap")
-    for bone, pz, z0, z1 in (("vv_arm_f", pfz, pfz - lf, pfz), ("vv_arm_r", prz, prz, prz + lr)):
-        m.box(bone, [pl + ax0, py - ARM_HALF, z0], [pl + ax1, py + ARM_HALF, z1], mats("arm", z="arm_end"), part="barm")
-        polygon(m, bone, py, pz, BOGIE_EYE_R, pl + ax0 + 0.05, pl + ax1 + 0.1, "tbar", "tbar", "barm")
-    m.box("vv_seat", [pl + ax0, seat - VV_SEAT_HALF[1], 8.0 - VV_SEAT_HALF[0]], [pl + ax1, seat + VV_SEAT_HALF[1], 8.0 + VV_SEAT_HALF[0]],
-          mats("arm", up="tan_top"), part="vvseat")
-    for sd in (-VV_SPRING_DZ, VV_SPRING_DZ):
-        yc = st - sd
-        m.box("vv_spring", [pl + 0.85, yc - 0.25, 8.0], [pl + 1.15, yc + 0.25, 8.0 + sl], mats("axle"), part="vvspring")
-        for c in range(VV_COILS):
-            r = VV_SPRING_R * (1.0 - 0.06 * c)
-            zc = 8.0 + sl * (c + 0.5) / VV_COILS
-            m.box("vv_spring", [pl + SPRING_X[0], yc - r, zc - 0.22], [pl + SPRING_X[1], yc + r, zc + 0.22], mats("tbar"), part="vvspring")
+    # 实车支架跟车体一个漆色：沙色素面铸件（arm 那张贴图上下亮暗两行，拉到大面上成横条纹）；竖筋亮边、法兰沙色
+    steel = mats("skirt_plain", up="tan_top", down="tan_dark")
+    tan = mats("tan_edge", up="tan_top", down="tan_dark")
+    # 支架三段：轮子上面那段横跨整个宽度；往下只有车体那侧和轮子外面的面板
+    _vv_trapezoid(m, "vv_bracket", xin0, fx1, VV_HOOD_Y, VV_BR_TOP, steel)
+    _vv_trapezoid(m, "vv_bracket", xin0, xin1, VV_BR_BOT, VV_HOOD_Y, steel)
+    _vv_trapezoid(m, "vv_bracket", fx0, fx1, VV_BR_BOT, VV_HOOD_Y, steel)
+    m.box("vv_bracket", [xin0 - 0.05, VV_FLANGE_Y[0], 8.0 - VV_FLANGE_HALF_Z], [fx1 + 0.1, VV_FLANGE_Y[1], 8.0 + VV_FLANGE_HALF_Z], tan, part="bracket")
+    m.box("vv_bracket", [fx0 - 0.05, VV_BOSS_Y[0], 8.0 - VV_BOSS_HALF_Z], [fx1 + 0.05, VV_BOSS_Y[1], 8.0 + VV_BOSS_HALF_Z], steel, part="bracket")
+    m.box("vv_bracket", [xin0 - 0.05, VV_BOSS_Y[0] + 1.0, 8.0 - VV_BOSS_HALF_Z], [xin1 + 0.05, VV_BOSS_Y[1], 8.0 + VV_BOSS_HALF_Z], steel, part="bracket")
+    for rz in VV_RIB_Z:
+        m.box("vv_bracket", [fx1 - 0.05, VV_RIB_Y[0], 8.0 + rz - VV_RIB_HALF], [fx1 + 0.35, VV_RIB_Y[1], 8.0 + rz + VV_RIB_HALF],
+              mats("rail", up="tan_top", down="tan_dark"), part="bracket")
+    # 托带轮座（车体那侧）+ 外侧夹板，轮轴穿过
+    ry = VV_ROLLER_Y
+    m.box("vv_bracket", [xin0 + 0.05, VV_FLANGE_Y[1] - 0.05, 8.0 - 1.4], [a0 - 0.25, ry, 8.0 + 1.4], steel, part="bracket")   # 比八角座薄 0.05，侧面不共面
+    polygon(m, "vv_bracket", ry, 8.0, 1.4, xin0, a0 - 0.2, "skirt_plain", "tan_top", "bracket")
+    m.box("vv_bracket", [b1 + 0.3, VV_FLANGE_Y[1] - 0.05, 8.0 - 1.0], [b1 + 0.8, ry, 8.0 + 1.0], steel, part="bracket")
+    polygon(m, "vv_bracket", ry, 8.0, 1.0, b1 + 0.25, b1 + 0.85, "skirt_plain", "tan_top", "bracket")
+    # 两臂（轮子外侧，建模水平：前臂朝 −z、后臂朝 +z）+ 两端八角 + 销头螺母 + 22.5° 斜撑杆（往格界那边、往上）
+    arm = mats("arm", z="arm_end")
+    for bone, pz, sg, ln in (("vv_arm_f", pfz, -1.0, lf), ("vv_arm_r", prz, 1.0, lr)):
+        z0, z1 = (pz - ln, pz) if sg < 0 else (pz, pz + ln)
+        m.box(bone, [ax0, py - VV_ARM_HALF, z0], [ax1, py + VV_ARM_HALF, z1], arm, part="barm")
+        polygon(m, bone, py, pz, VV_ARM_HALF + 0.35, ax0 + 0.05, ax1 + 0.1, "tbar", "tbar", "barm")
+        polygon(m, bone, py, pz + sg * ln, VV_ARM_HALF + 0.35, ax0 + 0.05, ax1 + 0.1, "tbar", "tbar", "barm")
+        polygon(m, bone, py, pz, 0.6, ax1 + 0.1, ax1 + 0.4, "axle", "axle", "barm")
+        a = -sg * math.radians(22.5)
+        ay, az = py + 0.3, pz + sg * VV_LEVER_AT
+        cy, cz = ay + VV_LEVER_LEN / 2.0 * math.cos(a), az + VV_LEVER_LEN / 2.0 * math.sin(a)
+        # 斜撑杆在竖筋外面那层（压到顶时扫过竖筋前面，不碰）
+        m.box(bone, [b1 + VV_FACE_X[1] + 0.4, cy - VV_LEVER_LEN / 2.0, cz - VV_LEVER_HALF], [ax1 - 0.05, cy + VV_LEVER_LEN / 2.0, cz + VV_LEVER_HALF], arm,
+              rot=(math.degrees(a), 0, 0), pivot=[(ax0 + ax1) / 2.0, cy, cz], part="barm")
     for d0, d1 in ((a0, a1), (b0, b1)):
-        polygon(m, "vv_roller", VV_ROLLER_Y, 8.0, VV_ROLLER_R, d0, d1, "spr_root", "steel", "vvroller", True)
-    m.box("vv_roller", [pl - VV_BR_IN + 1.0, VV_ROLLER_Y - 0.5, 7.5], [b1 + 0.2, VV_ROLLER_Y + 0.5, 8.5], mats("axle"), part="axle", item=True)
+        polygon(m, "vv_roller", ry, 8.0, VV_ROLLER_R, d0, d1, "spr_root", "steel", "vvroller", True)
+    m.box("vv_roller", [xin0 + 1.0, ry - 0.5, 7.5], [b1 + 1.0, ry + 0.5, 8.5], mats("axle"), part="axle", item=True)
 
 
 def christie_wheel(m, kind):
