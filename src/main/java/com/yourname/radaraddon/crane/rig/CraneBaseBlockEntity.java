@@ -62,6 +62,10 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 	private CraneRigServo servo;
 	private CraneRigKinematics.Row[] rows = new CraneRigKinematics.Row[0];
 	private int syncAge;
+	/** RIG-S2, client: this crane's prediction of the server (null on the server). */
+	private CraneRigFollow follow;
+	/** RIG-S2: the server's game time in the client packet (the client measures the server's pace from it). */
+	static final String NBT_SERVER_TIME = "Gt";
 	private boolean wasMoving;
 	/** Client: ticks since the last packet of this base. */
 	private int quietTicks;
@@ -641,7 +645,13 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 				CraneRigProbeLog.heartbeat(worldPosition, hold, quietTicks);
 			}
 		}
-		if (!hold) {
+		CraneRigFollow f = follow;
+		if (client && f != null) {
+			// RIG-S2 (user 11-10): the client follows the server's progress, it does not run ahead of a slow server
+			if (!hold) {
+				f.tick(s);
+			}
+		} else if (!hold) {
 			s.step();
 		}
 		CraneRigKinematics.Pose[] pose = CraneRigKinematics.solve(facing().get3DDataValue(), rows, s.values());
@@ -796,6 +806,9 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		if (clientPacket) {
 			com.simibubi.create.content.contraptions.AssemblyException.write(compound, lastException);
 		}
+		if (clientPacket && level != null) {
+			compound.putLong(NBT_SERVER_TIME, level.getGameTime());
+		}
 		compound.putBoolean(NBT_ASSEMBLED, assembled);
 		compound.put(NBT_PARTS, CraneRigPart.saveAll(parts));
 		CraneRigServo s = servo;
@@ -891,6 +904,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 		}
 		if (!assembled) {
 			servo = null;
+			follow = null;
 			return;
 		}
 		CraneRigServo got = freshServo(parts);
@@ -900,6 +914,7 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 			got.load(i, num(t, "V"), num(t, "T"), num(t, "S"), num(t, "Lo"), num(t, "Hi"));
 			got.loadStall(i, num(t, "Sa"), num(t, "Sd"));
 		}
+		long serverTime = compound.contains(NBT_SERVER_TIME, Tag.TAG_LONG) ? compound.getLong(NBT_SERVER_TIME) : CraneRigFollow.NO_TIME;
 		if (clientPacket) {
 			quietTicks = 0;
 		}
@@ -919,8 +934,17 @@ public class CraneBaseBlockEntity extends KineticBlockEntity implements com.simi
 					resyncSkipped++;
 				}
 			}
+			// RIG-S2: the packet as sent becomes this crane's prediction of the server
+			if (follow == null) {
+				follow = new CraneRigFollow();
+			}
+			follow.onPacket(got, serverTime, System.nanoTime());
 		} else {
 			servo = got;
+			if (clientPacket) {
+				follow = new CraneRigFollow();
+				follow.onPacket(got.copy(), serverTime, System.nanoTime());
+			}
 		}
 	}
 

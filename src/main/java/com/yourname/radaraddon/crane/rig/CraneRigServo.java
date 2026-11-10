@@ -46,6 +46,18 @@ public final class CraneRigServo {
 	 */
 	private final double[] stallAt;
 	private final int[] stallDir;
+	/**
+	 * RIG-S2 (client prediction only, {@link CraneRigFollow}): a joint may not get farther than {@code capTicks} of its
+	 * travel from {@code capBase} (NaN: no cap; the server never sets one).
+	 */
+	private final double[] capBase;
+	private int capTicks;
+	/**
+	 * RIG-S2 (the client's shown servo, {@link CraneRigFollow}): re-snap only past this many ticks of a joint's travel
+	 * more than its threshold - a follower is legitimately up to a packet interval behind (catching up) or ahead (held
+	 * while a lagging server catches up); 0 on the server and in a prediction.
+	 */
+	private int followTicks;
 
 	/** Fresh servos at rest (value 0, target 0, default speed and limits); {@code reach} = a slide's sections. */
 	public CraneRigServo(int[] kinds, int[] reach) {
@@ -66,7 +78,9 @@ public final class CraneRigServo {
 		max = new double[n];
 		stallAt = new double[n];
 		stallDir = new int[n];
+		capBase = new double[n];
 		java.util.Arrays.fill(stallAt, Double.NaN);
+		java.util.Arrays.fill(capBase, Double.NaN);
 		for (int i = 0; i < n; i++) {
 			this.reach[i] = kinds[i] == CraneRigLayout.TROLLEY ? (i < reach.length ? Math.max(0, reach[i]) : 0)
 					: i < reach.length ? Math.max(1, reach[i]) : 1;
@@ -76,6 +90,22 @@ public final class CraneRigServo {
 			min[i] = lim[0];
 			max[i] = lim[1];
 		}
+	}
+
+	/** RIG-S2: an independent copy (values, targets, speeds, limits, stall; no cap). */
+	public CraneRigServo copy() {
+		CraneRigServo c = new CraneRigServo(kind, reach, back);
+		for (int i = 0; i < kind.length; i++) {
+			c.value[i] = value[i];
+			c.prev[i] = prev[i];
+			c.target[i] = target[i];
+			c.speed[i] = speed[i];
+			c.min[i] = min[i];
+			c.max[i] = max[i];
+			c.stallAt[i] = stallAt[i];
+			c.stallDir[i] = stallDir[i];
+		}
+		return c;
 	}
 
 	public int size() {
@@ -99,9 +129,68 @@ public final class CraneRigServo {
 
 	/** One tick (1/20 s) of every joint toward its target, inside its limits; never past it, exactly onto it. */
 	public void step() {
+		step(1.0);
+	}
+
+	/**
+	 * RIG-S2 (client prediction, {@link CraneRigFollow}): {@code scale} of a tick - the server's pace, server ticks per
+	 * client tick - and not past the cap ({@link #capFromHere}). {@code step(1.0)} is {@link #step()}.
+	 */
+	public void step(double scale) {
 		for (int i = 0; i < kind.length; i++) {
 			prev[i] = value[i];
-			value[i] = peek(i);
+			double next = scale == 1.0 ? peek(i) : peek(i, scale);
+			if (!Double.isNaN(capBase[i])) {
+				double span = capTicks * speed[i] / 20.0;
+				next = clamp(next, capBase[i] - span, capBase[i] + span);
+			}
+			value[i] = next;
+			if (wraps(i)) {
+				rewrap(i);
+			}
+		}
+	}
+
+	private double peek(int i, double scale) {
+		double to = dest(i), step = speed[i] / 20.0 * scale, gap = to - value[i];
+		return Math.abs(gap) <= step ? to : value[i] + Math.copySign(step, gap);
+	}
+
+	/**
+	 * RIG-S2: from here on, no joint gets farther than {@code ticks} of its travel from where it is now (the server cannot
+	 * be farther from the value it last sent by the time it sends again).
+	 */
+	public void capFromHere(int ticks) {
+		capTicks = Math.max(0, ticks);
+		System.arraycopy(value, 0, capBase, 0, value.length);
+	}
+
+	/**
+	 * RIG-S2 (user 11-10, "跟着走"): the client's shown servo follows its prediction of the server ({@code shadow}) one
+	 * tick: a joint moves toward the prediction only along its way to its destination, at most {@code catchUp} times its
+	 * speed, and holds while the prediction is behind it - it never steps back; off by more than its re-snap threshold
+	 * ({@link #threshold}, with the follower's slack) it takes the prediction as it is (lost sync). Never past a stall.
+	 */
+	public void follow(CraneRigServo shadow, double catchUp) {
+		int n = Math.min(kind.length, shadow.kind.length);
+		for (int i = 0; i < n; i++) {
+			prev[i] = value[i];
+			double d = wraps(i) ? CraneRigMath.wrap(shadow.value[i] - value[i]) : shadow.value[i] - value[i];
+			if (!Double.isFinite(d)) {
+				continue;
+			}
+			if (Math.abs(d) > threshold(i)) {
+				value[i] += d;
+				prev[i] = value[i];
+			} else {
+				double way = dest(i) - value[i];
+				if (d * way > 0.0) {
+					value[i] += Math.copySign(Math.min(Math.abs(d), catchUp * speed[i] / 20.0), d);
+				}
+			}
+			if (!Double.isNaN(stallAt[i]) && (value[i] - stallAt[i]) * stallDir[i] > 0.0) {
+				value[i] = prev[i] = stallAt[i];
+			}
 			if (wraps(i)) {
 				rewrap(i);
 			}
@@ -174,6 +263,9 @@ public final class CraneRigServo {
 		target[i] -= k;
 		if (!Double.isNaN(stallAt[i])) {
 			stallAt[i] -= k;
+		}
+		if (!Double.isNaN(capBase[i])) {
+			capBase[i] -= k;
 		}
 	}
 
@@ -291,9 +383,21 @@ public final class CraneRigServo {
 		return mask;
 	}
 
-	/** Re-snap threshold of joint i at its (synced) speed: max(floor, speed × RESNAP_SECONDS). */
+	/**
+	 * Re-snap threshold of joint i at its (synced) speed: max(floor, speed × RESNAP_SECONDS); a follower (RIG-S2) adds
+	 * {@code followTicks} of its travel.
+	 */
 	public double threshold(int i) {
+		return resnap(i) + followTicks * speed[i] / 20.0;
+	}
+
+	private double resnap(int i) {
 		return Math.max(angular(kind[i]) ? ANGLE_RESNAP : LINEAR_RESNAP, speed[i] * RESNAP_SECONDS);
+	}
+
+	/** RIG-S2: this servo is a client's shown servo following a prediction ({@link #threshold}). */
+	public void followSlack(int ticks) {
+		followTicks = Math.max(0, ticks);
 	}
 
 	// ---- saved / synced state ----------------------------------------------------------------------------------------
