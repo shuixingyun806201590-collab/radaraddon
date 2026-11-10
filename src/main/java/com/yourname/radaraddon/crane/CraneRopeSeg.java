@@ -9,6 +9,9 @@ import net.minecraft.world.phys.Vec3;
  * crane's slew, with its ship's turn). Top-level class (tick data).
  */
 public final class CraneRopeSeg {
+	/** RP-1: the row of a rappel anchor's rope ({@code base} = the anchor's BlockPos.asLong; crane rows are >= 0). */
+	public static final int RAPPEL_ROW = -1;
+
 	public final long base;
 	public final int row;
 	public final int leg;
@@ -27,6 +30,11 @@ public final class CraneRopeSeg {
 
 	public boolean hoist() {
 		return leg < 0;
+	}
+
+	/** RP-1: a rappel anchor's rope (RappelMath: kept from its top, slid down fast). */
+	public boolean rappel() {
+		return row == RAPPEL_ROW;
 	}
 
 	public boolean same(long base, int row, int leg) {

@@ -53,6 +53,10 @@ public final class CraneRopeClimb {
 	@SuppressWarnings("unchecked")
 	private static final Set<CraneBaseBlockEntity>[] TRACKED = new Set[] {
 			Collections.newSetFromMap(new WeakHashMap<>()), Collections.newSetFromMap(new WeakHashMap<>())};
+	/** RP-1: rappel anchors with a rope hung, per side as TRACKED (weak; from the anchor's tick). */
+	@SuppressWarnings("unchecked")
+	private static final Set<com.yourname.radaraddon.rappel.RappelAnchorBlockEntity>[] RAPPEL = new Set[] {
+			Collections.newSetFromMap(new WeakHashMap<>()), Collections.newSetFromMap(new WeakHashMap<>())};
 
 	/** Server "near a rope" answer, one per tick (onClimbable is asked several times a tick), as ContraptionClimb. */
 	private static int lastId = -1;
@@ -72,6 +76,19 @@ public final class CraneRopeClimb {
 		}
 	}
 
+	/** RP-1, both sides: a rappel anchor with a rope hung this tick (from its tick). */
+	public static void trackRappel(com.yourname.radaraddon.rappel.RappelAnchorBlockEntity anchor) {
+		Level level = anchor.getLevel();
+		if (level != null) {
+			RAPPEL[level.isClientSide() ? 1 : 0].add(anchor);
+		}
+	}
+
+	/** No crane and no rappel rope tracked on this side. */
+	private static boolean none(int side) {
+		return TRACKED[side].isEmpty() && RAPPEL[side].isEmpty();
+	}
+
 	/** Both sides, from the base's tick right after it posed its parts: the client follows a rope of this crane held. */
 	public static void posed(CraneBaseBlockEntity base) {
 		Level level = base.getLevel();
@@ -89,7 +106,7 @@ public final class CraneRopeClimb {
 		if (level.isClientSide()) {
 			return CraneRopeGrip.holding(p.getId(), level);
 		}
-		if (!eligible(p) || TRACKED[0].isEmpty()) {
+		if (!eligible(p) || none(0)) {
 			return false;
 		}
 		long now = level.getGameTime();
@@ -99,7 +116,10 @@ public final class CraneRopeClimb {
 		lastId = p.getId();
 		lastTick = now;
 		Double y0 = LAST_Y.get(p);
-		last = (y0 == null || p.getY() - y0 >= -CraneRopeClimbMath.SERVER_DROP) && near(p) != null;
+		CraneRopeSeg s = near(p);
+		// RP-1: sliding down a rappel rope is faster than a crane rope's ladder slide
+		double drop = s != null && s.rappel() ? com.yourname.radaraddon.rappel.RappelMath.DROP : CraneRopeClimbMath.SERVER_DROP;
+		last = s != null && (y0 == null || p.getY() - y0 >= -drop);
 		return last;
 	}
 
@@ -136,6 +156,7 @@ public final class CraneRopeClimb {
 
 	/** Every climbable rope of this side's assembled cranes in {@code level}, in world coordinates. */
 	public static void segments(Level level, List<CraneRopeSeg> out) {
+		rappels(level, out);
 		Set<CraneBaseBlockEntity> set = TRACKED[level.isClientSide() ? 1 : 0];
 		if (set.isEmpty()) {
 			return;
@@ -148,6 +169,22 @@ public final class CraneRopeClimb {
 				continue;
 			}
 			ropes(level, base, out);
+		}
+	}
+
+	/** RP-1: this side's hung rappel ropes in {@code level} (an anchor stowed or gone drops out). */
+	private static void rappels(Level level, List<CraneRopeSeg> out) {
+		Set<com.yourname.radaraddon.rappel.RappelAnchorBlockEntity> set = RAPPEL[level.isClientSide() ? 1 : 0];
+		if (set.isEmpty()) {
+			return;
+		}
+		for (com.yourname.radaraddon.rappel.RappelAnchorBlockEntity a : List.copyOf(set)) {
+			CraneRopeSeg s = a.getLevel() == level ? a.seg() : null;
+			if (s != null) {
+				out.add(s);
+			} else if (a.isRemoved() || a.length() <= 0.0) {
+				set.remove(a);
+			}
 		}
 	}
 
@@ -246,7 +283,7 @@ public final class CraneRopeClimb {
 		if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer sp)) {
 			return;
 		}
-		if (TRACKED[0].isEmpty()) {
+		if (none(0)) {
 			LAST_Y.remove(sp);
 			return;
 		}
@@ -260,6 +297,7 @@ public final class CraneRopeClimb {
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent event) {
 		TRACKED[0].clear();
+		RAPPEL[0].clear();
 		SERVER_SEGS.clear();
 		SERVER_SEGS_TICK.clear();
 		LAST_Y.clear();
@@ -278,6 +316,7 @@ public final class CraneRopeClimb {
 	/** Client: forget the cranes seen and any hold (logout, level unload). */
 	public static void clearClient() {
 		TRACKED[1].clear();
+		RAPPEL[1].clear();
 		CraneRopeGrip.clear();
 	}
 
