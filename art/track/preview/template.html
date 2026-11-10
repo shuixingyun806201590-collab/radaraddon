@@ -230,14 +230,16 @@ function rowCircles(kind, us, fo, ro, lifts, lost, vv, big) {
   const out = [[zc(0) - fo[1] - endDz0(bf), endY(kind, true, bf) + fo[0] + lf, endRho(kind, true, bf), role(true, bf), 0]];
   // VV-2 VVSS 排：每组组内车头格后面加托带轮（船体固定，环带系高 VV_ROLLER_Y + VV_DROP；geometry.row_circles 同式）
   const rollers = new Set();
-  if (vv) { const [lo, hi] = vvRange(n, rf && bf !== 0, rb && bb !== 0); for (let i = 0; i < n; i++) if (bogieMate(i, n, lo, hi) > i) rollers.add(i); }
-  const roller = i => [zc(i) + 8, C.VV_ROLLER_Y + C.VV_DROP, C.VV_ROLLER_R + p.belt / 2, "roller", i];
+  const ws = new Array(n).fill(0);   // VV-3 成组的两只轮各往外挪 VV_WHEEL_DZ，负重轮圆跟着挪
+  if (vv) { const [lo, hi] = vvRange(n, rf && bf !== 0, rb && bb !== 0);
+    for (let i = 0; i < n; i++) { const m = bogieMate(i, n, lo, hi); if (m > i) rollers.add(i); ws[i] = m < 0 ? 0 : m > i ? -C.VV_WHEEL_DZ : C.VV_WHEEL_DZ; } }
+  const roller = i => [zc(i) + 8 + C.VV_ROLLER_DZ, C.VV_ROLLER_Y + C.VV_DROP, C.VV_ROLLER_R + p.belt / 2, "roller", i];
   for (let i = 0; i < n; i++) {
     if (lost && lost[i]) { if (rollers.has(i)) out.push(roller(i)); continue; }
     const y = C.HUB_Y + us[i];
-    if (i === 0) { if (rf) out.push([zc(i), y, rr, "road", i]); out.push([zc(i) + h, y, rr, "contact", i]); }
-    else if (i === n - 1) { out.push([zc(i) - h, y, rr, "contact", i]); if (rb) out.push([zc(i), y, rr, "road", i]); }
-    else out.push([zc(i) - h, y, rr, "contact", i], [zc(i), y, rr, "wheel", i], [zc(i) + h, y, rr, "contact", i]);
+    if (i === 0) { if (rf) out.push([zc(i) + ws[i], y, rr, "road", i]); out.push([zc(i) + h, y, rr, "contact", i]); }
+    else if (i === n - 1) { out.push([zc(i) - h, y, rr, "contact", i]); if (rb) out.push([zc(i) + ws[i], y, rr, "road", i]); }
+    else out.push([zc(i) - h, y, rr, "contact", i], [zc(i) + ws[i], y, rr, "wheel", i], [zc(i) + h, y, rr, "contact", i]);
     if (rollers.has(i)) out.push(roller(i));
   }
   out.push([zc(n - 1) + ro[1] + endDz0(bb), endY(kind, false, bb) + ro[0] + lr, endRho(kind, false, bb), role(false, bb), n - 1]);
@@ -742,17 +744,18 @@ function deadTilt(dz, dy) {
   const th = uz <= 0 ? C.DEAD_TILT : -C.DEAD_TILT, s = Math.sin(th), c = Math.cos(th);
   return [Math.atan2((1 - c) * uy * uz, c + (1 - c) * uz * uz), Math.asin(s * uy), Math.atan2(s * uz, c), s * uz, -s * uy];
 }
-function deadPose(kind, q, roadDead, endTilt) {
+function deadPose(kind, q, roadDead, endTilt, vvDy) {
   const p = P(kind), dxArm = p.plate + C.ARM_MID_X - p.x_c, dxBoom = p.plate + C.BOOM_MID_X - p.x_c;
   const reaim = (n, pz, py, hz, hy, len) => { const dz = hz - pz, dy = hy - py, v = q[n].slice();
     v[2] = Math.atan2(-dy, dz); if (v.length > 4) v[4] = Math.hypot(dz, dy) / len; q[n] = v; };
   const tilted = (v, t) => [v[0], v[1], v[2] + t[0], v[3], v.length > 4 ? v[4] : 1, t[1], t[2], -C.DEAD_SLIDE];
+  // VV-3 VVSS 画小一号的轮、轮心低 VV_WHEEL_DY：歪的轴、扭杆臂接点都按小轮的轮心
+  const ra = q.road_arm, pz = ra[1] - p.arm_len, py = C.HUB_Y + p.arm_dy + ra[0], hy = C.HUB_Y + q.road[0] - (vvDy || 0);
   if (roadDead) {
-    const ra = q.road_arm, pz = ra[1] - p.arm_len, py = C.HUB_Y + p.arm_dy + ra[0], hy = C.HUB_Y + q.road[0];
     const t = deadTilt(pz, py - hy);
     q.road = tilted(q.road, t);
     for (const n of ["road_arm", "road_tbar"]) reaim(n, pz, py, dxArm * t[4], hy + dxArm * t[3], p.arm_len);
-  }
+  } else if (vvDy) for (const n of ["road_arm", "road_tbar"]) reaim(n, pz, py, 0, hy, p.arm_len);
   if (endTilt && q.type === FRONT_END) {
     const ia = q.idler_arm, iz = p.idler_pivot[0] + ia[1], iy = p.y_i + p.idler_pivot[1] + ia[0];
     const hz = q.idler[1] - C.REST_Z, hy = p.y_i + q.idler[0], t = deadTilt(iz - hz, iy - hy);
@@ -787,8 +790,8 @@ function bogiePose(kind, uF, uR, right) {
 }
 // VV-2 谢尔曼 VVSS（TrackPose.vvss / geometry.vvss_pose 同式；预览不演示液气）：支架在方块里不动，轮心在 HUB_Y − VV_DROP + u，两臂斜着往下指向轮心
 function vvGeo(kind, uF, uR, mz) {
-  const py = C.VV_PIN_Y, pfz = mz * (8 - C.VV_PIN_DZ), prz = mz * (8 + C.VV_PIN_DZ), hy = C.HUB_Y - C.VV_DROP;
-  const dfz = 0 - pfz, dfy = hy + uF - py, drz = mz * 16 - prz, dry = hy + uR - py;
+  const py = C.VV_PIN_Y, pfz = mz * (8 - C.VV_PIN_DZ), prz = mz * (8 + C.VV_PIN_DZ), hy = C.HUB_Y - C.VV_DROP - C.VV_WHEEL_DY;
+  const dfz = -mz * C.VV_WHEEL_DZ - pfz, dfy = hy + uF - py, drz = mz * (16 + C.VV_WHEEL_DZ) - prz, dry = hy + uR - py;   // 组内两轮各往外挪
   const lf = Math.sqrt(dfz * dfz + dfy * dfy), lr = Math.sqrt(drz * drz + dry * dry);
   const l0 = C.VV_CAP_Y - (C.VV_SEAT_Y + C.VV_SEAT_HALF);
   const seat = C.VV_SEAT_Y + Math.max(-C.VV_SEAT_LOW, Math.min(C.VV_SEAT_GAIN * (uF + uR) / 2, l0 - C.VV_SEAT_GAP));
@@ -799,9 +802,9 @@ function vvssPose(kind, uF, uR, right) {
   return { vv_bracket: [0, zc, 0, true],
            vv_arm_f: [0, g[1] - g0[1], Math.atan2(g[4], -g[3]), true, g[5] / g0[5]],
            vv_arm_r: [0, g[2] - g0[2], Math.atan2(-g[7], g[6]), true, g[8] / g0[8]],
-           vv_seat: [g[9] - g0[9], zc, 0, true],
+           vv_seat: [0, zc, 0, true, 1, right ? 0 : Math.PI, 0, 0],   // VV-3 托带轮支臂 + 托板（左侧再转 180°，托带轮仍在后面）
            vv_spring: [g[9] - g0[9], zc, -Math.PI / 2, true, g[10] / g0[10]],
-           vv_roller: [0, zc, 0, true],
+           vv_roller: [0, zc * (8 + C.VV_ROLLER_DZ) / 8, 0, true],
            bogie_strut: [0, zc, Math.PI / 2, false, 1] };
 }
 
@@ -1013,7 +1016,7 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
                    c.type === FRONT_END ? big[0] : c.type === REAR_END ? big[1] : 0);
     // TR-6 F 平衡肘（row.bogie）：成组的两格不画扭杆臂，组内车头格画支架 / 两臂 / 弹簧；负重轮打坏的格和它的同组格照旧独立
     // VV-2 VVSS：有负重轮的格从车头两两一组，不看打坏（支架 / 托带轮在船体上）
-    const j = row.vvss ? bogieMate(i, nn, vr[0], vr[1]) : row.bogie ? bogieMate(i, nn) : -1;
+    const j = row.vvss ? bogieMate(i, nn, vr[0], vr[1]) : row.bogie ? bogieMate(i, nn) : -1, vvPair = row.vvss ? j : -1;
     if (j >= 0 && (row.vvss || !(dmg && !(dmg.road[i] > 0 && dmg.road[j] > 0)))) {
       q.road_arm = q.road_arm.slice(); q.road_arm[3] = false; q.road_tbar = q.road_tbar.slice(); q.road_tbar[3] = false;
       if (j > i) {
@@ -1028,7 +1031,9 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
     }
     // TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗（TrackBones / TrackRenderer.shade）；TR-6 H 端轮掉了只剩断轴、不歪
     const roadHp = dmg ? dmg.road[i] : 100, endHp = dmg ? dmg.end[i] : 100, gone = !!(dmg && dmg.gone && dmg.gone[i]);
-    deadPose(kind, q, !(roadHp > 0) && !row.interleave, c.type !== MID && !(endHp > 0) && !gone && !q.big);
+    const roll = q.road[2];   // VV-3 纯滚转（歪之前）
+    deadPose(kind, q, !(roadHp > 0) && !row.interleave, c.type !== MID && !(endHp > 0) && !gone && !q.big,
+             row.vvss && !row.interleave && !row.christie ? C.VV_WHEEL_DY : 0);
     // IL-1 交错负重轮（row.interleave，geometry.render_pose / TrackBones 同式）：负重轮拆成前后两只单片轮挂在短梁上，扭杆臂（安装板那层）接梁中点
     if (row.interleave) {
       const n = comps.length, dl = dAll;
@@ -1044,7 +1049,11 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
     // CH-1 克里斯蒂悬挂履带（row.christie，TrackBones / geometry.render_pose 同式）：大胶胎负重轮照搬负重轮姿态，负重轮本身不画
     if (row.christie && !row.interleave) { q.ch_road = q.road.slice(); q.road = q.road.slice(); q.road[3] = false; }
     // VV-1 谢尔曼 VVSS 履带（row.vvss）：谢尔曼式辐条负重轮照搬负重轮姿态，负重轮本身不画
-    if (row.vvss && !row.interleave && !row.christie) { q.vv_road = q.road.slice(); q.road = q.road.slice(); q.road[3] = false; }
+    // VV-3 小一号的轮按同一地速滚（只加纯滚那份）
+    if (row.vvss && !row.interleave && !row.christie) {
+      q.vv_road = q.road.slice(); q.vv_road[2] += (P(kind).road_r / C.VV_WHEEL_R - 1) * roll; q.road = q.road.slice(); q.road[3] = false;
+      if (vvPair >= 0) q.vv_road[1] += (vvPair > i ? -1 : 1) * (row.right ? 1 : -1) * C.VV_WHEEL_DZ;   // 成组的两只轮各往外挪
+    }
     applyPose(c, q);
     paint(c.bones.road, shadeMat(hpShade(roadHp))); paint(c.bones.idler, shadeMat(hpShade(endHp))); paint(c.bones.sprocket, shadeMat(hpShade(endHp)));
   });

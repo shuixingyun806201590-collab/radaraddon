@@ -283,13 +283,15 @@ def to_item_model(mdl, kind, interleave=False, christie=False, vvss=False):
             continue
         if not (c["item"] or (interleave and c["bone"] in il) or (vvss and c["bone"] in G.VV_BONES)):
             continue
-        # VV-3 两臂静止时水平，画进图标；支架斜边（转 ±11°）物品模型转不了，只画中间块
+        # VV-3 两臂建模水平、姿态才转到斜着指向轮心，图标里不画；支架斜边 / 托带轮支臂 / 托板斜段（任意角）物品模型转不了，只画正着的块
+        if vvss and c["bone"] in ("vv_arm_f", "vv_arm_r"):
+            continue
         if vvss and c["bone"] in G.VV_BONES and c["rot"][0] and not any(abs(c["rot"][0] - a) < 1e-6 for a in LEGAL_ROT):
             continue
         # 履带板只有一块骨骼（整排由排尾格重复画）；物品图标在下段摆 4 块（z −6, −2, 2, 6）
         dzs = (-6.0, -2.0, 2.0, 6.0) if c["bone"] == "link" else (0.0,)
         if vvss and c["bone"] == "vv_road":
-            dzs = (-8.0, 8.0)
+            dzs = (-8.0 - G.VV_WHEEL_DZ, 8.0 + G.VV_WHEEL_DZ)   # VV-3 组内两轮各往外挪
             c = dict(c, min=[c["min"][0], c["min"][1] - G.VV_DROP, c["min"][2]], pivot=[c["pivot"][0], c["pivot"][1] - G.VV_DROP, c["pivot"][2]])
         elif vvss and c["bone"] in G.VV_BONES:
             dzs, c = (-8.0,), _vv_item_cube(c)
@@ -461,7 +463,8 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
                        "IL_DZ": G.IL_DZ, "IL_BEAM_END": G.IL_BEAM_END, "IL_BEAM_OVER": G.IL_BEAM_OVER,
                        "VV_DROP": G.VV_DROP, "VV_PIN_Y": G.VV_PIN_Y, "VV_PIN_DZ": G.VV_PIN_DZ, "VV_SEAT_Y": G.VV_SEAT_Y,
                        "VV_SEAT_HALF": G.VV_SEAT_HALF[1], "VV_SEAT_GAIN": G.VV_SEAT_GAIN, "VV_SEAT_GAP": G.VV_SEAT_GAP,
-                       "VV_SEAT_LOW": G.VV_SEAT_LOW, "VV_CAP_Y": G.VV_CAP_Y, "VV_ROLLER_Y": G.VV_ROLLER_Y, "VV_ROLLER_R": G.VV_ROLLER_R}}
+                       "VV_SEAT_LOW": G.VV_SEAT_LOW, "VV_CAP_Y": G.VV_CAP_Y, "VV_ROLLER_Y": G.VV_ROLLER_Y, "VV_ROLLER_R": G.VV_ROLLER_R,
+                       "VV_WHEEL_R": G.VV_WHEEL_R, "VV_WHEEL_DY": G.VV_WHEEL_DY, "VV_WHEEL_DZ": G.VV_WHEEL_DZ, "VV_ROLLER_DZ": G.VV_ROLLER_DZ}}
     for kind, mdl in models.items():
         cubes = []
         for c in mdl.cubes:

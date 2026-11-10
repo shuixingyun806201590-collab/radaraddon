@@ -94,9 +94,11 @@ public final class TrackBones {
 		double roadY = roadDead && p.road && Double.isFinite(roadRestPx) ? roadRestPx - hub : p.roadPosY;
 		double len = TrackPose.armLen(kind), pz = p.roadArmPosZ - len, py = hub + TrackPose.armDy(kind) + p.roadArmPosY;
 		b.set(ROAD, roadY, 0.0, p.roadRotX, !p.road || il);
-		double[] rt = roadDead && !il ? b.tilt(ROAD, pz, py - hub - roadY) : null;
+		// VV-3 VVSS 画小一号的轮、轮心低 VV_WHEEL_DY：歪的轴、扭杆臂接点都按小轮的轮心
+		double vdy = vvss && !il && !christie ? TrackPose.VV_WHEEL_DY : 0.0;
+		double[] rt = roadDead && !il ? b.tilt(ROAD, pz, py - hub - roadY + vdy) : null;
 		// TR-3 扭杆摆臂 + 端头：枢轴（骑在液气支柱上）→ 画出来的负重轮轴接点
-		double[] j = joint(0.0, hub + roadY, pl + ARM_MID_X - cx, rt);
+		double[] j = joint(0.0, hub + roadY - vdy, pl + ARM_MID_X - cx, rt);
 		boolean noArm = !p.road || paired;
 		b.arm(ROAD_ARM, p.roadArmPosY, p.roadArmPosZ, pz, py, j, len, noArm || il);
 		b.arm(ROAD_TBAR, p.roadArmPosY, p.roadArmPosZ, pz, py, j, len, noArm);
@@ -128,8 +130,9 @@ public final class TrackBones {
 		// VV-1 谢尔曼式辐条负重轮：同上照搬
 		b.posX[VV_ROAD] = b.posX[ROAD];
 		b.posY[VV_ROAD] = b.posY[ROAD];
-		b.posZ[VV_ROAD] = b.posZ[ROAD];
-		b.rotX[VV_ROAD] = b.rotX[ROAD];
+		// VV-3 成组的两只轮各往外挪 VV_WHEEL_DZ（组内车头那格往车头、后一格往车尾；左侧模型 z 取反）
+		b.posZ[VV_ROAD] = b.posZ[ROAD] + (vvss && paired ? (bogie != null ? -1.0 : 1.0) * mz * TrackPose.VV_WHEEL_DZ : 0.0);
+		b.rotX[VV_ROAD] = b.rotX[ROAD] + (TrackPose.roadRadius(kind) * 16.0 / TrackPose.VV_WHEEL_R - 1.0) * p.roadRotX;   // VV-3 小轮同地速滚
 		b.rotY[VV_ROAD] = b.rotY[ROAD];
 		b.rotZ[VV_ROAD] = b.rotZ[ROAD];
 		b.scaleZ[VV_ROAD] = b.scaleZ[ROAD];
@@ -168,9 +171,10 @@ public final class TrackBones {
 		b.set(VV_ARM_R, vv ? down(bogie[6], dv) : 0.0, vv ? bogie[7] : 0.0, vv ? bogie[8] : 0.0, !vv);
 		b.scaleZ[VV_ARM_R] = vv ? bogie[9] : 1.0;
 		b.set(VV_SEAT, vv ? down(bogie[10], dv) : 0.0, vv ? bogie[11] : 0.0, 0.0, !vv);
+		b.rotY[VV_SEAT] = vv && !right ? Math.PI : 0.0;   // VV-3 托带轮支臂 + 托板：左侧整组转了 180°，再转回来，托带轮仍在后面
 		b.set(VV_SPRING, vv ? down(bogie[12], dv) : 0.0, vv ? bogie[13] : 0.0, vv ? bogie[14] : 0.0, !vv);
 		b.scaleZ[VV_SPRING] = vv ? bogie[15] : 1.0;
-		b.set(VV_ROLLER, vv ? down(0.0, dv) : 0.0, vv ? bogie[1] : 0.0, vv ? p.roadRotX * TrackPose.roadRadius(kind) * 16.0 / TrackPose.VV_ROLLER_R : 0.0, !vv);
+		b.set(VV_ROLLER, vv ? down(0.0, dv) : 0.0, vv ? bogie[1] * (8.0 + TrackPose.VV_ROLLER_DZ) / 8.0 : 0.0, vv ? p.roadRotX * TrackPose.roadRadius(kind) * 16.0 / TrackPose.VV_ROLLER_R : 0.0, !vv);
 		// TR-6 R1 液气支柱：扭杆 / 曲柄端头与平衡肘支架随液气往下平移，从安装板里伸一根支柱下去接住（TU-1 A 负重轮那两根跟着负重轮下移，
 		// 方块与下移的负重轮之间不画吊架；曲柄那根在端轮上，不动）
 		boolean strut = p.hydroPx > TrackPose.STRUT_MIN;

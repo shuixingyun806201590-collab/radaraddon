@@ -570,9 +570,14 @@ public final class TrackPose {
 	 * 环带、负重轮都按总下移，支架不随这一段）；支架两个销离格界 / 高；弹簧座中心高、半厚；弹簧座升高 = 两轮平均上移 × GAIN（夹在 −LOW .. 弹簧留 GAP）；
 	 * 支架帽下沿高；托带轮心高（方块系，支架不动时）/ 半径。
 	 */
-	public static final int VV_DROP = 9;
-	public static final double VV_PIN_Y = HUB_Y - VV_DROP, VV_PIN_DZ = 1.8, VV_SEAT_Y = 1.4, VV_SEAT_HALF = 0.35, VV_SEAT_GAIN = 0.4, VV_SEAT_GAP = 0.5,
-			VV_SEAT_LOW = 1.5, VV_CAP_Y = 8.6, VV_ROLLER_Y = 12.8, VV_ROLLER_R = 2.8;
+	public static final int VV_DROP = 5;   // VV-3 原来 9（整组又高又窄）
+	/**
+	 * VV-3（照 TM 9-731 图 13-6）：VVSS 画小一号的负重轮（胶胎外接圆 px）、轮心比物理轮心低多少 px（底边同高，环带 / 物理的圆不变）；
+	 * 托带轮在格界后面多远（正好在后轮上方，叉形支臂装在支架顶后角）。
+	 */
+	public static final double VV_WHEEL_R = 5.5, VV_WHEEL_DY = 1.5, VV_WHEEL_DZ = 1.2, VV_ROLLER_DZ = 9.0;
+	public static final double VV_PIN_Y = HUB_Y - VV_DROP - VV_WHEEL_DY + 3.6, VV_PIN_DZ = 1.3, VV_SEAT_Y = 1.4, VV_SEAT_HALF = 0.35, VV_SEAT_GAIN = 0.4, VV_SEAT_GAP = 0.5,
+			VV_SEAT_LOW = 1.5, VV_CAP_Y = 8.6, VV_ROLLER_Y = 12.6, VV_ROLLER_R = 3.0;
 
 	/**
 	 * VV-2 VVSS 排参加配对的格 {lo, hi}（geometry.vv_range 同式）：有负重轮的格从车头起两两一组；端格只有装了大端轮（小端轮 / 曲柄不在）
@@ -605,14 +610,14 @@ public final class TrackPose {
 		return new double[]{0.0, zc,
 				0.0, g[1] - g0[1], Math.atan2(g[4], -g[3]), g[5] / g0[5],
 				0.0, g[2] - g0[2], Math.atan2(-g[7], g[6]), g[8] / g0[8],
-				g[9] - g0[9], zc, g[9] - g0[9], zc, -Math.PI / 2.0, g[10] / g0[10]};
+				0.0, zc, g[9] - g0[9], zc, -Math.PI / 2.0, g[10] / g0[10]};   // VV-3 [10..11] = 托带轮支臂 + 托板（不随弹簧座）
 	}
 
 	/** {销高, 前销 z, 后销 z, 前臂 dz, dy, 长, 后臂 dz, dy, 长, 弹簧座中心高, 弹簧长}（组内车头格模型空间，z × mz）。 */
 	private static double[] vvGeo(double uF, double uR, double mz) {
-		double py = VV_PIN_Y, hy = HUB_Y - VV_DROP;
+		double py = VV_PIN_Y, hy = HUB_Y - VV_DROP - VV_WHEEL_DY;   // VV-3 小轮的轮心
 		double pfz = mz * (8.0 - VV_PIN_DZ), prz = mz * (8.0 + VV_PIN_DZ);
-		double dfz = 0.0 - pfz, dfy = hy + uF - py, drz = mz * 16.0 - prz, dry = hy + uR - py;
+		double dfz = -mz * VV_WHEEL_DZ - pfz, dfy = hy + uF - py, drz = mz * (16.0 + VV_WHEEL_DZ) - prz, dry = hy + uR - py;   // 组内两轮各往外挪
 		double lf = Math.sqrt(dfz * dfz + dfy * dfy), lr = Math.sqrt(drz * drz + dry * dry);
 		double l0 = VV_CAP_Y - (VV_SEAT_Y + VV_SEAT_HALF);
 		double rise = Math.max(-VV_SEAT_LOW, Math.min(VV_SEAT_GAIN * (uF + uR) / 2.0, l0 - VV_SEAT_GAP));

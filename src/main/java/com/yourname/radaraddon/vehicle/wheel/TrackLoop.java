@@ -248,22 +248,25 @@ public final class TrackLoop {
 		for (int i = 0; i < n; i++) {
 			boolean roller = vv && TrackPose.pairMate(i, vr[0], vr[1]) > i;
 			if (lost != null && i < lost.length && lost[i]) {
-				if (roller) k = put(c, k, -16.0 * (n - 1 - i) + 8.0, ry, rrho, ROLLER, i);   // 托带轮船体固定，负重轮打坏照旧
+				if (roller) k = put(c, k, -16.0 * (n - 1 - i) + 8.0 + TrackPose.VV_ROLLER_DZ, ry, rrho, ROLLER, i);   // 托带轮船体固定，负重轮打坏照旧
 				continue;
 			}
 			double zc = -16.0 * (n - 1 - i), yc = TrackPose.HUB_Y + us[i];
+			// VV-3 成组的两只轮各往外挪 VV_WHEEL_DZ（组内车头那格往车头）：负重轮圆跟着挪，履带绕着画出来的轮子
+			int mate = vv ? TrackPose.pairMate(i, vr[0], vr[1]) : -1;
+			double ws = mate < 0 ? 0.0 : mate > i ? -TrackPose.VV_WHEEL_DZ : TrackPose.VV_WHEEL_DZ;
 			if (i == 0) {
-				if (rf) k = put(c, k, zc, yc, rr, ROAD, i);
+				if (rf) k = put(c, k, zc + ws, yc, rr, ROAD, i);
 				k = put(c, k, zc + h, yc, rr, CONTACT, i);
 			} else if (i == n - 1) {
 				k = put(c, k, zc - h, yc, rr, CONTACT, i);
-				if (rb) k = put(c, k, zc, yc, rr, ROAD, i);
+				if (rb) k = put(c, k, zc + ws, yc, rr, ROAD, i);
 			} else {
 				k = put(c, k, zc - h, yc, rr, CONTACT, i);
-				k = put(c, k, zc, yc, rr, WHEEL, i);
+				k = put(c, k, zc + ws, yc, rr, WHEEL, i);
 				k = put(c, k, zc + h, yc, rr, CONTACT, i);
 			}
-			if (roller) k = put(c, k, zc + 8.0, ry, rrho, ROLLER, i);
+			if (roller) k = put(c, k, zc + 8.0 + TrackPose.VV_ROLLER_DZ, ry, rrho, ROLLER, i);
 		}
 		k = put(c, k, dzR + TrackPose.endDz0(bb), TrackPose.endY(kind, false, bb) + dyR + liftR, TrackPose.endRho(kind, false, bb),
 				TrackPose.endIsIdler(false, bb) ? IDLER : SPROCKET, n - 1);

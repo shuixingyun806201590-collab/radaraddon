@@ -15,16 +15,22 @@
 - 不画静态方块模型（用户「不需要内侧的那个板子」）：所有方块状态 → 空模型 `models/block/track_heavy_vvss.json`（只给破坏粒子贴图），方块状态 `skirt` 恒 false（默认 false，扳手拆装侧裙回显 `radaraddon.track.skirt_vvss`）。物品图标画一整组 VVSS（两个辐条轮 + 支架 / 弹簧，辐条不进图标：物品模型只许 0 / ±22.5 / ±45°）。
 - 预览：「谢尔曼 VVSS（重型新方块）」按钮。
 
-- **VV-2 改版（2x2x1）**：一组 = 两格长；方块里是大支架（钢灰铸件 12 × 13 px + 沙色法兰 + 立柱），负重轮整排挂到方块下面——VVSS 排自带负重轮下移 `TrackPose.VV_DROP` = 9 px（加在 TU-1 扳手下移上：`TrackBlockEntity.gearDrop()`，物理接地 / 环带 / 端格负重轮全按总下移，车身抬高 9 px），支架不随这段自带下移（玩家再加的下移整组照 TU-1 往下）。两臂从支架底部的销（格界 ±3.5、高 −0.5）斜着往下转到轮轴；两根竖蜗卷弹簧（≈ 7 px 长）露在轮子上方，弹簧座随两轮平均上移 × 0.4 升降。
-- **托带轮**（支架顶上的双片小轮，半径 2.8 px）进环带：`TrackLoop.circles(…, vv)` / `geometry.row_circles(…, vv)` / 预览 `rowCircles(…, vv)` 在每组车头格后加角色 `ROLLER` 的圆（格界、环带系高 VV_ROLLER_Y + VV_DROP，船体固定），不压下段、不进接地外形，上段凸包从它上面过；板数（`linkCount(…, vv)`）、静载节距（`TrackPlates.restStep(…, vv)`）、渲染缓存（`TrackLoopCache.vv`）一起带上。托带轮按负重轮地速滚。整条履带约 2 格高。
+- **VV-2 改版（2x2x1）**：一组 = 两格长；方块里是大支架（钢灰铸件 12 × 13 px + 沙色法兰 + 立柱），负重轮整排挂到方块下面——VVSS 排自带负重轮下移 `TrackPose.VV_DROP`（VV-2 9 px，VV-3 改 5 px）（加在 TU-1 扳手下移上：`TrackBlockEntity.gearDrop()`，物理接地 / 环带 / 端格负重轮全按总下移，车身抬高同值），支架不随这段自带下移（玩家再加的下移整组照 TU-1 往下）。两臂从支架底部的销（格界 ±3.5、高 −0.5）斜着往下转到轮轴；两根竖蜗卷弹簧（≈ 7 px 长）露在轮子上方，弹簧座随两轮平均上移 × 0.4 升降。
+- **托带轮**（支架顶上的双片小轮，半径 2.8 px，VV-3 改 3.0）进环带：`TrackLoop.circles(…, vv)` / `geometry.row_circles(…, vv)` / 预览 `rowCircles(…, vv)` 在每组车头格后加角色 `ROLLER` 的圆（格界、环带系高 VV_ROLLER_Y + VV_DROP，船体固定），不压下段、不进接地外形，上段凸包从它上面过；板数（`linkCount(…, vv)`）、静载节距（`TrackPlates.restStep(…, vv)`）、渲染缓存（`TrackLoopCache.vv`）一起带上。托带轮按负重轮地速滚。整条履带约 2 格高。
 - 配对：有负重轮的格从车头两两一组（`TrackPose.vvRange` / `TrackBogie.mate(i, n, lo, hi)`）；挂着小端轮的端格不参加（诱导轮曲柄座在支架那块地方）——装了大端轮（BE-1）的端格才参加。画面按静态配对（`TrackBlockEntity.vvMate`，打坏的轮子照旧挂在组里；物理配对 `bogieMate` / 平衡肘标志同一个范围、照旧看打坏）；范围每次现读两头端格的大端轮（`vvRangeRow`）。
 - VVSS 不做液气（液气目标恒 0）：支架 / 托带轮船体固定，升起来上段履带在最外侧托带轮上折得太急（导向齿互碰 0.5 px）；谢尔曼本来也没有。
 
-- **VV-3 照实车照片重做外形**（用户「这个悬挂太丑了，去搜索历史照片」；参照 Toadman's Tank Pictures 的 VVSS 实物照片 + theshermantank.com VVSS 页）：
-  早期式 VVSS（托带轮直接坐在支架顶上，环带不变）。支架 = 沙色（同车体漆色）倒梯形铸件，外侧面 3 条宽竖筋、顶上法兰、底下销座块；
-  两臂挪到轮子外侧（实车如此），销在销座块上（格界 ±1.8、与静载轮心同高 → 静止时臂水平），轮轴外端螺母；每只臂上一根 22.5° 斜撑杆伸进支架侧面；
-  蜗卷弹簧藏进支架（实车从侧面看不见，`vv_seat` / `vv_spring` 骨骼保留、不画）。轮子比实车大（轮距只比轮径大 2 px），所以支架在胶胎那几层
-  只从 `VV_HOOD_Y` 往上，往下只有车体那侧和轮子外面的面板；只改了 `VV_PIN_Y` / `VV_PIN_DZ`（Java / Python / 预览同值），物理不变。
+- **VV-3 照 TM 9-731 图 13-6 重做**（用户「太丑了，去搜索历史照片」→「也不对，你都没参考清楚」→「简约一点」；参照 TM 图 13-6 Vertical suspension assembly
+  (7520794)、晚期 VVSS 装配图 / 分解图（theshermantank.com）、Toadman's 实物照片）：
+  - 负重轮原来比实车大太多（轮距只比轮径大 2 px）→ VVSS 画小一号的轮 `VV_WHEEL_R` 5.5（组内两轮再往外挪 `VV_WHEEL_DZ` 1.2，轮距 ≈ 1.73 轮径，同实车），轮心低 `VV_WHEEL_DY` 1.5，
+    底边仍贴同一条履带（物理 / 环带的圆不变，小轮内切在大圆里）；滚转按小轮放大；没成组的端格扭杆臂接小轮轮心；
+  - 支架：上面宽方箱（两肩斜着收）+ 往下收窄、带 3 条竖筋的腿坐在两轮之间，腿底两个臂销（格界 ±1.25、比轮心高 3.5）；
+  - 两臂在轮子外侧，从销斜着往下约 27° 到轮心、轮端大螺母；
+  - 托带轮装在方箱顶后角的叉形支臂上、正好在后轮上方（`VV_ROLLER_DZ` 9，环带同步挪）；这一件（骨骼 `vv_seat`）
+    左右对称、左侧再转 180°（晚期实车也是螺栓装、两边都能装），托带轮两侧都在后面；蜗卷弹簧在支架里看不见（`vv_spring` 不画）。
+  - 「简约一点」：不画履带托板 / 杠杆 / 耐磨板 / 斜撑 / 底盖，只留支架（方箱 + 腿 + 3 条竖筋 + 两个臂销头）、两臂、小轮、托带轮和支臂。
+  - 「长宽比不行：整组太高太窄、支架太瘦高」→ `VV_DROP` 9 → 5（车身少抬 4 px），支架改矮宽：顶比轮心高 1.33 轮径、高宽比 ≈ 0.98（TM 1.41 / 1.10；再高的话端轮压低 2 px 时上段导向齿压到顶板），方箱 / 顶板上角 45° 倒角 `VV_BOX_CH` 1.5；托带轮 `VV_ROLLER_Y / R` 12.6 / 3.0（顶不变，2.8 时相邻导向齿在轮上互碰 0.06）。
+  - 改的常数 `VV_DROP / VV_WHEEL_R / VV_WHEEL_DY / VV_WHEEL_DZ / VV_ROLLER_DZ / VV_ROLLER_Y / VV_ROLLER_R / VV_PIN_Y / VV_PIN_DZ`（Java / Python / 预览同值；轮子外挪、托带轮位置 / 半径进环带圆，物理接地 / 爬高随 VV_DROP）。
 
 ## 2 文件
 `TrackStyle`（加 VVSS）/ `TrackBlock`（`vvss()`、默认不装侧裙）/ `TrackBlockEntity.rowBogie` / `TrackAdjust`（不切平衡肘、不拆装侧裙）/ `TrackPose.vvss` / `TrackBones`（`vv_*` 6 根骨骼，`of(…, vvss)`）/ `client/TrackRenderer` / `RadarAddonMod` / `MixinPartialBlockDamageManager`（CBC 不打坏完好履带按 ID 判，加新 ID）/ 语言；`art/track/{geometry,build,animcheck}.py`、`preview/template.html`；测试 `test_track_assets`（VVSS 组 + 辐条轮 Java = Python 逐值、臂接点、JS vvssPose、新方块资源）。
@@ -36,4 +42,4 @@ VV-2 另改：`TrackBogie`（mate / role 带配对范围）、`TrackLoop`（ROLL
 - VV-2：`animcheck.py --vv`（4 / 6 格 × 端轮偏移 × 减震含满摆 / 下垂 × 相位 × 左右 + 端格打坏）0 穿模 0 闪烁；`mount_sweep` VVSS 两臂远端离轮轴 0.000 px（含玩家再下移 5 px）。
 - 已知：端轮掉了（TR-6 H 松垂折回圆，`TrackSlackEnd`）那版环带不带托带轮；VV-1 版（支架只有轮子一半高、没托带轮）被 VV-2 取代。
 - 已知（原有，非本卡）：每格液气不同（端格升满、中间格不升）且中间格全下垂时上段会压到平衡肘 / VVSS 支架；animcheck 只扫整排同液气。
-- 运行待验：放一排新方块看支架 / 弹簧随减震动、辐条轮 / 托带轮转、车身抬高 9 px；两头装大端轮后三组成组；扳手点顶面 / 侧裙的回显。
+- 运行待验：放一排新方块看支架 / 弹簧随减震动、辐条轮 / 托带轮转、车身抬高 5 px；两头装大端轮后三组成组；扳手点顶面 / 侧裙的回显。
