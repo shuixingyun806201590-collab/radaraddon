@@ -2576,5 +2576,8 @@
   "message.radaraddon.crane_hook.tilted": "吊钩不竖直，不能抓放",
   "message.radaraddon.crane_hook.blocked": "落点被占用",
   "message.radaraddon.crane_hook.protected": "这里受保护",
-  "message.radaraddon.crane_hook.ship": "暂不支持放到船上"
+  "message.radaraddon.crane_hook.ship": "暂不支持放到船上",
+  "block.radaraddon.rappel_anchor": "绳降挂架",
+  "radaraddon.rappel_anchor.tooltip": "装在伸出舱门的横梁下面或机腹下面：绳从底面垂到地面或甲板（最长 48 格）",
+  "radaraddon.rappel_anchor.tooltip2": "右键或红石：放绳 / 收绳。抓住绳后松开按键快速下滑，潜行刹停，前进 / 跳跃往上爬"
 }
