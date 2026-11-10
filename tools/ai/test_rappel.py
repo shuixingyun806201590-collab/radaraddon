@@ -206,7 +206,7 @@ check("set(level, pos, state.cycle(DEPLOYED));" in body(BL, "public InteractionR
       "7. right click toggles (server)")
 check("createTickerHelper(type, RappelRegistry.ANCHOR_BE.get(), RappelAnchorBlockEntity::tick)" in BL and "RenderShape.MODEL" in BL,
       "7. ticks both sides; drawn as a model")
-check("box(6, 0, 6, 10, 6, 10)" in BL, "7. the rope guide reaches the bottom face (the rope starts under it)")
+check("box(5.3, 0, 5.6, 10.7, 4.5, 10.4)" in BL, "7. the fairlead and exit eye reach the bottom face (the rope starts under it)")
 # block entity
 BE = NEW["RappelAnchorBlockEntity"]
 tk = body(BE, "private void tick(Level level, BlockState state) {")
@@ -262,7 +262,7 @@ check("com.yourname.radaraddon.rappel.RappelRegistry.register(bus);" in MOD and 
 bs = json.loads((RES / "assets/radaraddon/blockstates/rappel_anchor.json").read_text(encoding="utf-8"))
 check(set(bs["variants"]) == {"deployed=false", "deployed=true"}, "12. block state: stowed / deployed models")
 for m in ("models/block/rappel_anchor.json", "models/block/rappel_anchor_stowed.json", "models/item/rappel_anchor.json",
-          "textures/block/rappel_anchor.png"):
+          "textures/block/rappel_anchor.png", "textures/block/rappel_anchor_coil.png"):
     check((RES / "assets/radaraddon" / m).exists(), "12. asset " + m)
 check((RES / "data/radaraddon/loot_tables/blocks/rappel_anchor.json").exists() and (RES / "data/radaraddon/recipes/rappel_anchor.json").exists(),
       "12. loot table and recipe")
@@ -272,8 +272,17 @@ for lang in ("en_us", "zh_cn"):
           f"12. {lang}: name and tooltips")
 stowed = json.loads((RES / "assets/radaraddon/models/block/rappel_anchor_stowed.json").read_text(encoding="utf-8"))
 deployed = json.loads((RES / "assets/radaraddon/models/block/rappel_anchor.json").read_text(encoding="utf-8"))
-check(len(stowed["elements"]) == len(deployed["elements"]) + 1 and stowed["textures"]["rope"] == "radaraddon:block/crane_cable",
-      "12. stowed shows the coiled rope")
-check(any(e["from"][1] == 0 and e["from"][0] == 6 and e["to"][0] == 10 for e in deployed["elements"]), "12. the guide's bottom is the rope's start")
+def coil_r(m):
+    return max(e["to"][1] - 10 for e in m["elements"] if e.get("name") == "rope coil")
+
+
+check(coil_r(stowed) > coil_r(deployed) and stowed["textures"]["coil"] == "radaraddon:block/rappel_anchor_coil"
+      and stowed["textures"]["rope"] == "radaraddon:block/crane_cable", "12. v2: a fat rope coil stowed, a few turns deployed")
+rp = [e for e in deployed["elements"] if e.get("name") == "rope"]
+check(len(rp) == 1 and rp[0]["from"][1] == 0 and abs(rp[0]["from"][0] + rp[0]["to"][0] - 16) < 1e-9
+      and abs(rp[0]["to"][0] - rp[0]["from"][0] - 1.44) < 0.01, "12. deployed: the rope leaves the bottom face's centre, as wide as the drawn rope")
+names = {e.get("name") for e in deployed["elements"]}
+check({"mount plate", "cheek", "drum", "motor", "axle cap", "fairlead bar", "roller", "exit eye"} <= names,
+      "12. v2 parts: plate, cheeks, drum, motor, axle cap, fairlead, rollers, exit eye (user 11-10 \"建模有点粗糙\")")
 print(f"test_rappel: {PASS} passed, {FAIL} failed")
 raise SystemExit(1 if FAIL else 0)

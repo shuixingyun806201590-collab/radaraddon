@@ -10,6 +10,7 @@ import build_gantry_preview as g
 S = Path(sys.argv[1])
 models = {n: json.loads((g.RES / f"models/block/{n}.json").read_text()) for n in ("rappel_anchor", "rappel_anchor_stowed", "telescopic_boom")}
 tex = {}
+models["rappel_anchor_stowed"]=json.loads((g.RES / "models/block/rappel_anchor_stowed.json").read_text())
 for m in models.values():
     for ref in m["textures"].values():
         tex.setdefault(ref, g.tex_uri(ref))
@@ -27,8 +28,7 @@ const rope=new THREE.Mesh(rg,new THREE.MeshLambertMaterial({map:rt}));rope.posit
 const fig=new THREE.Mesh(new THREE.BoxGeometry(0.6,1.8,0.3),new THREE.MeshLambertMaterial({color:0x3a5a7a}));fig.position.set(1.5,6.5,0.85);fig.castShadow=true;scene.add(fig);
 // showcase: stowed and deployed on their own
 put('rappel_anchor_stowed',-4,1,5);put('rappel_anchor',-2,1,5);
-const p1=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),hull);p1.position.set(-3.5,2.5,5.5);scene.add(p1);
-const p2=p1.clone();p2.position.set(-1.5,2.5,5.5);scene.add(p2);
+for(let x=-5;x<=-1;x++){const b=put('telescopic_boom',x,2,5);b.children[0].rotation.z=Math.PI/2;}
 function view(px,py,pz,tx,ty,tz){cam.position.set(px,py,pz);orbit.target.set(tx,ty,tz);orbit.update();}
 window.setView=view;view(9,10,14,0,7,1);
 function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();}
@@ -42,4 +42,4 @@ three = S / "three"
 lib = "<script>" + (three / "three.min.js").read_text() + "</script>\n<script>" + (three / "OrbitControls.js").read_text() + "</script>"
 html = page.replace("__LIB__", lib).replace("__MODELJSON__", json.dumps(models)).replace("__TEXJSON__", json.dumps(tex))
 out = S / "rappel_preview.html"; out.write_text(html)
-print("written", out)
+print("ok")

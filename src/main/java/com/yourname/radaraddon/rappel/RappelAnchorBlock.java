@@ -43,8 +43,12 @@ public class RappelAnchorBlock extends BaseEntityBlock {
 
 	public static final BooleanProperty DEPLOYED = BooleanProperty.create("deployed");
 	public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
-	/** Mount plate on top, winch housing, rope guide under it (the rope leaves the bottom face's centre). */
-	private static final VoxelShape SHAPE = Shapes.or(box(1, 13, 1, 15, 16, 15), box(3, 6, 4, 13, 13, 12), box(6, 0, 6, 10, 6, 10));
+	/**
+	 * Mount plate on top; the hoist (cheeks, drum, motor, axle cap); the fairlead and exit eye under it (the rope leaves
+	 * the bottom face's centre). The model: tools/ai/gen_rappel_art.py.
+	 */
+	private static final VoxelShape SHAPE = Shapes.or(box(1, 14, 1, 15, 16, 15), box(1.4, 4.5, 4, 15.6, 14.5, 12),
+			box(5.3, 0, 5.6, 10.7, 4.5, 10.4));
 
 	public RappelAnchorBlock() {
 		super(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.0F, 6.0F).sound(SoundType.METAL).noOcclusion());
