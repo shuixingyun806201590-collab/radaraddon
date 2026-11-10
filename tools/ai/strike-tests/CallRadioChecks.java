@@ -129,8 +129,11 @@ public final class CallRadioChecks {
                 "solo_unknown_dropper_acceptor_near_counted " + alice.said);
         for (int i = 0; i < 7; i++) bomb(alice, ta.cx + (i % 3) - 1, ta.cz + (i / 3) - 1);
         check(ca.strike.delivered == 256 && ca.strike.reachedTick >= 0, "solo_own_bombs_counted");
+        com.yourname.radaraddon.network.CompanyHallActionPacket.SYNCS.clear();
         tickSeconds((int) (StrikeConfig.SETTLE_GRACE_TICKS / 20) + 1);
         check(ca.strike.settled && ca.strike.result.grade == StrikeGrade.S, "solo_settles_S");
+        // user 11-10: the settled contract's target leaves the Xaero map - the acceptor gets a light snapshot
+        check(com.yourname.radaraddon.network.CompanyHallActionPacket.SYNCS.contains("Alice:lite"), "map_target_sync_pushed_on_settle " + com.yourname.radaraddon.network.CompanyHallActionPacket.SYNCS);
         check(!com.yourname.radaraddon.campaign.CampaignStrikeFlak.target(ta.slot), "flak_mood_town_off_after_settle");
         int repBefore = pb.tradeRep;
         ChequeCurrency.LOG.clear();

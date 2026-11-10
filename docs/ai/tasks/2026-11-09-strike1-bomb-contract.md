@@ -174,6 +174,13 @@
   - 反馈：每颗计入的弹在接单人动作栏提示「轰炸计入 +X · 框内/框边/框外 · 已投 N/256」。目标附近没计入的爆炸写日志 `[Strike] blast at x,z not counted: <原因>`（每秒最多一行）。
   - 未确认：用户截图仍是旧 jar；目标还是幻影城「城市#2」，新 jar 会把这张合同作废。实际漏计原因要看新日志。
 
+### 用户 11-10：Xaero 地图上标出目标城
+- 客户端 `StrikeTargetClient` 记住本人进行中（未结算、未结清）轰炸合同的目标：每次收到电台快照都更新，打开电台、电台操作都会触发。
+- 服务端额外推一次轻量快照：登录时（有进行中轰炸单才推）、结算/作废后（`StrikeOps.pushSync`）。不加包、不改协议。
+- `StrikeTargetXaeroLayer` 挂在现有 `StrikeZoneXaeroOverlay` 的 GuiMap 绘制里：目标城虚线红圈、目标框红色半透明填充加描边、框心十字、“轰炸目标 代号 / 城名·区”。
+- 同一 overlay 加一个 Xaero 临时航点「§c轰炸目标 代号 城名·区」，符号「炸」、红色，结算后自动移除（与战区航点同一套增删逻辑）。
+- 测试只覆盖客户端缓存和推送；Xaero 绘制/航点要整合编译后实机看。
+
 ## 7 风险与未知
 - 未编译：Forge 侧 API 按 1.20.1 习惯与仓内现有用法写（`GuiGraphics.blit` 11 参、`TextureManager.release`、`CompoundTag.putLongArray`、`FriendlyByteBuf.readByteArray(int)`）。整合编译时如有签名差异，属机械修正。
 - 归属：`CampaignCombat.owner` 认不出的弹（AI 投的、集束子弹、FAB 环爆）不计。FAB/GBU 主爆按封顶 40 计。玩家用钻地弹（32）最贴合“8 颗 32”。
