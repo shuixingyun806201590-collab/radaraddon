@@ -105,6 +105,11 @@ public final class WheelTuning {
 	 * 同时分摊质量改读真实质量 {@code VsPhysics.inertiaMass}，原来 VS 2.3 下恒按 100 t 摊）。
 	 */
 	public static final double TORQUE_PER_SU = 500.0;
+	/**
+	 * 车轮（标准车轮 / 汽车轮胎 / 起落架机轮，不含履带）应力再 × 这么多（用户 11-10「轮子也需要减半，目前的发动机根本带不动高转速的应力」）：
+	 * 车轮直驱、驱动半径 = 轮半径（汽车大胎 1.5 m），同质量同加速度比履带（主动轮半径 0.4–0.56 m）费得多。
+	 */
+	public static final double WHEEL_STRESS_SCALE = 0.5;
 	public static final double STRESS_MIN = 0.5;
 	public static final double STRESS_MAX = 256.0;
 	/** 支柱加长：最多 3 格（m），液压伸缩速度 0.5 m/s（停在地上调长短会把飞机平稳顶起/放低，不弹）。 */
@@ -176,6 +181,13 @@ public final class WheelTuning {
 	/** 应力 SU/RPM：按该轮分到的质量 × 设定加速度 × 半径折成扭矩。 */
 	public static double stressImpact(double massShareKg, double accel, double radius) {
 		double torque = Math.max(0.0, massShareKg) * Math.max(0.0, accel) * Math.max(0.05, radius);
+		return clamp(torque / TORQUE_PER_SU, STRESS_MIN, STRESS_MAX);
+	}
+
+	/** 某种轮子的应力 SU/RPM（方块实体用这个）：驱动半径按种类（履带 = 主动轮）；车轮（不是履带）再 × {@link #WHEEL_STRESS_SCALE}。 */
+	public static double stressImpact(WheelKind kind, double massShareKg, double accel) {
+		double torque = Math.max(0.0, massShareKg) * Math.max(0.0, accel) * Math.max(0.05, kind.driveRadius);
+		if (!kind.isTrack()) torque *= WHEEL_STRESS_SCALE;
 		return clamp(torque / TORQUE_PER_SU, STRESS_MIN, STRESS_MAX);
 	}
 

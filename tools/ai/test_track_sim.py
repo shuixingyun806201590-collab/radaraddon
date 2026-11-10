@@ -3566,7 +3566,7 @@ public class TrackSimProbe {
    WheelVec a = CarTireMount.anchor(10, 64, 20, new WheelVec(1, 0, 0), kind);
    out("mount_" + kind.id, "sideErr", Math.abs(a.x - 10.5 - kind.anchorSide) + Math.abs(a.z - 20.5));
    // 应力：按主动轮半径
-   out("stress_" + kind.id, "perR", WheelTuning.stressImpact(2500, 2.0, kind.driveRadius) / kind.driveRadius);
+   out("stress_" + kind.id, "perR", WheelTuning.stressImpact(kind, 2500, 2.0) / kind.driveRadius);
    // 种类：不转向、可刹、不收、不按前轴转、不是起落架 / 轮胎；侧向抓地 0.6
    out("kind_" + kind.id, "flags", (!kind.steerable && kind.brakeable && !kind.retractable && !kind.frontSteer() && !kind.isGear()
      && !kind.isTire() && kind.isTrack()) ? 1 : 0);
@@ -4342,7 +4342,9 @@ def static_checks(repo):
         # TR-6 E：顶面让给液气（顶面红石 = 本格升高），刹车只读内侧面
         ("BE redstone: inner face brakes (top face = hydro lift), never steers / retracts",
          "TrackHydro.brake(signal(Direction.UP), signal(CarTireBlock.inboard(getBlockState())))" in be and "bus.post(key, gameTime, 0, brake, 0, 0)" in be),
-        ("stress uses the drive (sprocket) radius", "kind().driveRadius" in base),
+        # 11-10 车轮应力再减半：方块实体改调按种类的 WheelTuning.stressImpact(kind, …)，里面用 kind.driveRadius、只给车轮 × 0.5
+        ("stress uses the drive (sprocket) radius", "WheelTuning.stressImpact(kind(), share, accel)" in base
+            and "kind.driveRadius" in (wheel / "WheelTuning.java").read_text(encoding="utf-8")),
         ("solver: tracks drive by traction, net force capped by accel", "s.kind().isTrack()" in solver and "trackDrive(" in solver
             and "Math.copySign(cap, sum)" in solver),
         ("solver: lateral friction ellipse only when latGrip != 1", "latGrip == 1.0 || !(grip > 0) ? Math.hypot(lon, lat)" in solver),

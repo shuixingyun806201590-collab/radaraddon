@@ -13,6 +13,7 @@
 - 轮位（R2 两头补轮）：`il_layout` = `TrackPose.ilLayout` = 预览 `ilLayout`。理想 = 格中心 ∓4（轮距 8）；两头离端轮心不够「负重轮 + 端轮外缘 + 0.3」的那段之外等距排满（轮距 ≥ `il_min_gap` = 负重轮 + 0.6√2 + 0.1，邻轮位轮轴不碰对面那排轮片），轮位归最近的有轮格（每格最多两个）。5 格一排：默认 5 组（原来 4 组，两头空），前伸 9 组。梁两半沿 z 拉到够着本格轮位。
 - 履带板让开交错轮位（`TrackLoop.drawnWheels(…, interleave, dzF, dzR)` / `links(…, interleave)`）。
 - 应力：`VsPhysics.inertiaMass` 读 VS 2.3 `ServerShip.getInertiaData().getMass()`（原 `VsPhysics.mass` 在 VS 2.3 恒 100 t，所有车按 100 t 摊应力）；`WheelTuning.TORQUE_PER_SU` 250 → 500（同质量应力减半）。比 100 t 轻的车降得更多；比 200 t 重的车会比原来高（原来按 100 t 算）。
+- 11-10 追加（用户「轮子也需要减半，目前的发动机根本带不动高转速的应力」）：车轮（标准车轮 / 汽车轮胎 / 起落架机轮，不含履带）应力再 × `WheelTuning.WHEEL_STRESS_SCALE` 0.5（`stressImpact(kind, 份额, 加速度)`，方块实体改调它）；履带不变。分支 `feat/wheel-stress-half`。
 
 ## 2 文件
 `art/track/{geometry,build,animcheck}.py`、`preview/template.html`；`TrackBlock` / `TrackPose`（`ilLayout`、`IL_*`）/ `TrackBones` / `TrackLoop` / `TrackAdjust` / `client/TrackRenderer` / `RadarAddonMod` / `MixinPartialBlockDamageManager`（CBC 不打坏完好履带按 ID 判，加新 ID）/ 语言；`VsPhysics` / `WheelBlockEntityBase` / `WheelTuning`；测试 `test_vs_wheel_sim` / `test_car_tire_sim` / `test_track_sim`（应力门槛减半 + 渲染器源码串）、`test_track_wheel_debris`（源码串）、`test_track_assets`（交错格 Java = Python 逐值、新方块资源）。

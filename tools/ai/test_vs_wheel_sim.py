@@ -473,8 +473,8 @@ public class WheelSimProbe {
   }
   // 应力：10 t 车 4 驱、2 m/s²、r 0.5 → 每轮 10 SU/RPM；按负载（质量份额 × 加速度）线性
   {
-   out("stress", "std10t", WheelTuning.stressImpact(2500, 2.0, 0.5));
-   out("stress", "ratio", WheelTuning.stressImpact(5000, 4.0, 0.5) / WheelTuning.stressImpact(2500, 2.0, 0.5));
+   out("stress", "std10t", WheelTuning.stressImpact(WheelKind.STANDARD, 2500, 2.0));
+   out("stress", "ratio", WheelTuning.stressImpact(WheelKind.STANDARD, 5000, 4.0) / WheelTuning.stressImpact(WheelKind.STANDARD, 2500, 2.0));
    out("stress", "accelCycle", (WheelTuning.nextAccel(2.0) == 3.0 && WheelTuning.nextAccel(6.0) == 0.5) ? 1 : 0);
   }
   System.out.println("DONE");
@@ -534,7 +534,7 @@ GATES = [
     ("strip", "missHit", "<=", 0, "无地形 = 腾空"),
     ("input", "sane", ">=", 1, "非法输入被清洗；0 RPM = 不驱动；256 RPM = 20 m/s"),
     ("coast", "v2s", "range", (4.4, 4.95), "不接动力不刹车：5 m/s 滑 2 s 只掉滚阻（不自动驻车）"),
-    ("stress", "std10t", "range", (4.99, 5.01), "应力 10 t/4 轮/2 m/s² = 每轮 5 SU/RPM（11-02 减半：每 SU/RPM 500 N·m）"),
+    ("stress", "std10t", "range", (2.49, 2.51), "应力 10 t/4 轮/2 m/s² = 每轮 2.5 SU/RPM（11-02 履带车轮一起减半：每 SU/RPM 500 N·m；11-10 车轮再减半）"),
     ("stress", "ratio", "range", (3.99, 4.01), "应力随负载线性（质量份额×加速度）"),
     ("stress", "accelCycle", ">=", 1, "加速度档位循环 0.5…6"),
     # WD-1 爆胎 / 打飞（台架字面 32 / 4；旧码忽略 32 → 爆胎门红）
