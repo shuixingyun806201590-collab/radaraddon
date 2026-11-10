@@ -3,15 +3,14 @@ package com.yourname.radaraddon.client;
 import com.yourname.radaraddon.campaign.client.ThreatCanvas;
 import com.yourname.radaraddon.company.strike.StrikeTarget;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
 
 /**
- * 用户 11-10：在 Xaero 世界地图上画轰炸合同的目标——目标城的城圈（虚线红圈 + 城名），目标框（红色半透明填充 + 描边），
- * 框心十字和“轰炸目标 代号”。由 StrikeZoneXaeroOverlay 在 GuiMap 上以同一套相机参数调用；只画主世界。客户端顶层类。
+ * 用户 11-10：在 Xaero 世界地图上画轰炸合同的目标——目标城的城圈（虚线红圈），目标框（红色半透明填充 + 描边），
+ * 框心十字，框上方一个朝下的红箭头。只有线条和形状，不写字（用户 11-10“不需要字”）。由 StrikeZoneXaeroOverlay 在 GuiMap 上以同一套相机参数调用；只画主世界。客户端顶层类。
  */
 public final class StrikeTargetXaeroLayer {
 
@@ -19,7 +18,7 @@ public final class StrikeTargetXaeroLayer {
 
     private StrikeTargetXaeroLayer() {}
 
-    public static void paint(GuiGraphics g, Font font, int w, int h, double camX, double camZ, double px, double div) {
+    public static void paint(GuiGraphics g, int w, int h, double camX, double camZ, double px, double div) {
         Minecraft mc = Minecraft.getInstance();
         List<StrikeTarget> ts = StrikeTargetClient.targets();
         if (ts.isEmpty() || mc.level == null || mc.level.dimension() != Level.OVERWORLD) return;
@@ -42,15 +41,14 @@ public final class StrikeTargetXaeroLayer {
             double bx = sx(t.cx, w, camX, px, div), by = sy(t.cz, h, camZ, px, div);
             c.stroke(new double[]{bx - 6, by, bx + 6, by}, false, 1.4, PALE, 1f);
             c.stroke(new double[]{bx, by - 6, bx, by + 6}, false, 1.4, PALE, 1f);
+            // user 11-10 "不需要字 只能有线条和形状和数字或者箭头": a red arrow above the box pointing down at it, no text
+            double top = Double.MAX_VALUE;
+            for (int i = 0; i < n; i++) top = Math.min(top, poly[2 * i + 1]);
+            double tip = top - 4, tail = tip - 22;
+            c.stroke(new double[]{bx, tail, bx, tip - 6}, false, 2.4, RED, 1f);
+            c.fill(new double[]{bx - 7, tip - 9, bx + 7, tip - 9, bx, tip}, RED, 1f);
         }
         c.end();
-        for (StrikeTarget t : ts) {
-            int bx = (int) Math.round(sx(t.cx, w, camX, px, div)), by = (int) Math.round(sy(t.cz, h, camZ, px, div));
-            String l1 = "轰炸目标 " + t.code;
-            String l2 = t.label();
-            g.drawString(font, l1, bx - font.width(l1) / 2, by + 9, 0xFF000000 | RED, true);
-            g.drawString(font, l2, bx - font.width(l2) / 2, by + 19, 0xFFFFFFFF, true);
-        }
     }
 
     private static double sx(double x, int w, double camX, double px, double div) {

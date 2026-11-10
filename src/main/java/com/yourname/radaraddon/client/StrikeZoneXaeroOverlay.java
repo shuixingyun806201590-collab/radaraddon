@@ -40,7 +40,7 @@ public final class StrikeZoneXaeroOverlay {
 	private static final String PREFIX = "§c战区#";
 	private static final String PREFIX_RAID = "§6编队#";
 	/** 用户 11-10：轰炸合同目标的临时航点（id 3000 起）。 */
-	private static final String PREFIX_STRIKE = "§c轰炸目标 ";
+	private static final String PREFIX_STRIKE = "§c▼";   // user 11-10: no words on the map, an arrow only
 	private static final int STRIKE_ID0 = 3000;
 	private static final int RAID_ID0 = 1001;
 	private static final String GUI_MAP = "xaero.map.gui.GuiMap";
@@ -299,7 +299,7 @@ public final class StrikeZoneXaeroOverlay {
 	/** 轰炸目标航点：在框心（Y 取 64，Xaero 只用它显示高度差）。 */
 	private static void upsertStrike(List<Object> wps, int id, com.yourname.radaraddon.company.strike.StrikeTarget t) throws Exception {
 		int ix = (int) Math.round(t.cx), iy = 64, iz = (int) Math.round(t.cz);
-		String label = PREFIX_STRIKE + t.code + " " + t.label();
+		String label = PREFIX_STRIKE;
 		Object wp = OURS.get(id);
 		if (wp != null && !wps.contains(wp)) {
 			OURS.remove(id);
@@ -318,7 +318,7 @@ public final class StrikeZoneXaeroOverlay {
 				OURS.remove(id);
 			}
 		}
-		wp = wpCtor.newInstance(ix, iy, iz, label, "炸", 12, 0, true);
+		wp = wpCtor.newInstance(ix, iy, iz, label, "▼", 12, 0, true);
 		if (setTmpM != null) {
 			try { setTmpM.invoke(wp, true); } catch (Throwable ignored) {}
 		}
@@ -375,7 +375,7 @@ public final class StrikeZoneXaeroOverlay {
 		double dimDiv = readDimDiv();
         com.yourname.radaraddon.campaign.client.CampaignClient.paint(g,w,h,camX,camZ,px,dimDiv);
         com.yourname.radaraddon.campaign.client.SiegeXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // PL-016 S2: siege sectors, Xaero map only
-        StrikeTargetXaeroLayer.paint(g,mc.font,w,h,camX,camZ,px,dimDiv); // user 11-10: the bombing contract's town and box
+        StrikeTargetXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // user 11-10: the bombing contract's town and box
 		Font font = mc.font;
 		g.enableScissor(0, 0, w, h);
 		try {
