@@ -153,6 +153,7 @@
   - MOOD 下每发会合点随机偏开 18–45 格（`SPREAD_MIN/MAX`），约 4% 按原解算打（`ACCURATE_CHANCE`），定时引信/近炸不变：炸点在飞机周围一片，偶尔近炸。
   - 炸弹炸到炮位照样会让它停火（`city_siege` 关着时也算）。
   - 日志行尾带 `[bombing contract: atmosphere fire, scattered aim]`。
+- 用户 11-10：氛围城里，目标离城镇地面（铺装层 `ey`）低于 400 格（夜里 300 格，`Level.isNight`）就按原解算打，不再偏开（`CampaignStrikeFlak.TRUE_BELOW_DAY/NIGHT`、`scatterAt`）。
 - 限制：城防只在战役运行（`CampaignRuntime`）开着时 tick。战役整体关闭时，轰炸城也没有防空。
 - 测试：`flak_mood_*`（偏移 18–45、不往下压、约 4% 准、引信不变、开火规则 7 种情形、城位集合在接单后开、结算后关）。`CampaignCityFlak` 本身依赖 CBC/VS，离线不能编译；开火规则抽成纯函数测。
 
