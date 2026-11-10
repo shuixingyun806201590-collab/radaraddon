@@ -181,7 +181,8 @@
         "taov.MixinIslandStatusScreenMiner",
         "taov.MixinEconomyDailyFigure",
         "vs.MixinVSGameUtilsKtLaserPodCamera",
-        "vs.MixinShipObjectClientWorldRemoveSafe"
+        "vs.MixinShipObjectClientWorldRemoveSafe",
+        "client.MixinHumanoidModelParachute"
     ],
     "injectors": {
         "defaultRequire": 1

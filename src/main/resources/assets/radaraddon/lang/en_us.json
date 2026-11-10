@@ -2517,5 +2517,9 @@
   "message.radaraddon.crane_hook.ship": "Setting cargo down on a ship is not supported yet",
   "block.radaraddon.rappel_anchor": "Rappel Anchor",
   "radaraddon.rappel_anchor.tooltip": "Hang it under a beam sticking out of the cabin door, or under the belly: the rope drops from its bottom to the ground or a deck (48 blocks at most)",
-  "radaraddon.rappel_anchor.tooltip2": "Right click or redstone: rope down / up. On the rope: let go of the keys to slide down fast, sneak to brake, forward / jump to climb"
+  "radaraddon.rappel_anchor.tooltip2": "Right click or redstone: rope down / up. On the rope: let go of the keys to slide down fast, sneak to brake, forward / jump to climb",
+  "item.radaraddon.parachute": "Parachute",
+  "item.radaraddon.parachute.tip1": "Use in the air to pull the canopy (dye it like leather)",
+  "item.radaraddon.parachute.tip2": "Under canopy: W dive, S brake, A / D turn, jump to flare before touchdown, hold sneak 1 s to cut away",
+  "entity.radaraddon.parachute": "Parachute"
 }

@@ -1,0 +1,538 @@
+"""PC-1 parachute demo (user 11-10: "做降落伞 ... 建模动画又要好看流畅"): an animated page drawn from the same numbers as the
+game - SHAPE_JS below is ParachuteMath + ParachuteShape line for line (test_parachute runs both and compares them), the
+canopy built every frame from them (smooth-shaded cells, the dye tinting the mod's canopy fabric, lines to the risers).
+A block-built helicopter crosses, a jumper steps out, falls, pulls: the bag, the inflation from the middle out, then a
+flight with a left and a right turn (the canopy banks), a dive, brakes, a flare just over the ground, touchdown and the
+canopy collapsing forward. Colours, speed, camera; "fly it yourself" hands the keys (W S A D, space) to the viewer.
+Not a game screenshot.
+Run: python tools/ai/build_parachute_demo.py --out <file.html>            (artifact page: three.js from the CDN)
+     python tools/ai/build_parachute_demo.py --out <file.html> --three <dir>  (stand-alone, libraries inlined)
+"""
+from pathlib import Path
+import argparse
+import base64
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_gantry_demo import CDN, RES  # noqa: E402
+
+# ParachuteMath + ParachuteShape, ported line for line (keep in step: test_parachute compares them on sample inputs)
+SHAPE_JS = r'''
+const PM = (() => {
+  const DEPLOY_TICKS = 24, GRAVITY = 0.08, AIR_DRAG = 0.98, GLIDE = 0.30, SINK = 0.20, DIVE_GLIDE = 0.40, DIVE_SINK = 0.27,
+    BRAKE_GLIDE = 0.14, BRAKE_SINK = 0.15, TURN_MAX = 4.0, TURN_FOLLOW = 0.25, TURN_SINK = 0.08, FLARE_SINK = 0.04,
+    FLARE_SPEND = 0.05, FLARE_REGAIN = 0.01, FLARE_IN = 0.25, STALL_SINK = 0.32, FOLLOW = 0.16, MAX_PULL = 0.25, MIN_SINK = 0.05,
+    OPEN_DRAG = 0.6, DRAG_FROM = 0.10, FOLLOW_MAX = 0.7, BAG_TICKS = 2,
+    HARD_LANDING = 0.42, LANDING_DAMAGE = 25.0;
+  const VX = 0, VY = 1, VZ = 2, YAW = 3, YAW_RATE = 4, FLARE = 5, FLARE_IN_NOW = 6;
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v, lerp = (a, b, t) => a + (b - a) * t;
+  const wrap = d => { const x = (d + 180) % 360; return (x < 0 ? x + 360 : x) - 180; };
+  const toRad = d => d * Math.PI / 180;
+  function start(vx, vy, vz, yaw) { return [vx, vy, vz, yaw, 0, 1, 0]; }
+  function open(ticks) { const p = clamp((ticks - BAG_TICKS) / (DEPLOY_TICKS - BAG_TICKS), 0, 1); return 1 - (1 - p) * (1 - p); }
+  function step(s, forward, strafe, jump, ticks) {
+    const o = open(ticks);
+    const rateGoal = -clamp(strafe, -1, 1) * TURN_MAX * o;
+    s[YAW_RATE] += (rateGoal - s[YAW_RATE]) * TURN_FOLLOW;
+    s[YAW] = wrap(s[YAW] + s[YAW_RATE]);
+    const flaring = jump && o > 0.99;
+    s[FLARE_IN_NOW] += ((flaring ? 1 : 0) - s[FLARE_IN_NOW]) * FLARE_IN;
+    if (flaring) s[FLARE] = Math.max(0, s[FLARE] - FLARE_SPEND); else s[FLARE] = Math.min(1, s[FLARE] + FLARE_REGAIN);
+    const f = clamp(forward, -1, 1);
+    let glide = f >= 0 ? lerp(GLIDE, DIVE_GLIDE, f) : lerp(GLIDE, BRAKE_GLIDE, -f);
+    let sink = f >= 0 ? lerp(SINK, DIVE_SINK, f) : lerp(SINK, BRAKE_SINK, -f);
+    sink += TURN_SINK * Math.min(1, Math.abs(s[YAW_RATE]) / TURN_MAX);
+    const flare = s[FLARE_IN_NOW];
+    if (flaring && s[FLARE] <= 0) { sink = lerp(sink, STALL_SINK, flare); glide *= 1 - 0.7 * flare; }
+    else { const k = flare * Math.min(1, s[FLARE] * 4); sink = lerp(sink, FLARE_SINK, k); glide *= 1 - 0.6 * k; }
+    if (flare < 0.05) sink = Math.max(sink, MIN_SINK);
+    const yr = toRad(s[YAW]);
+    const gx = -Math.sin(yr) * glide, gz = Math.cos(yr) * glide, gy = -sink;
+    const fx = s[VX] * AIR_DRAG, fy = (s[VY] - GRAVITY) * AIR_DRAG, fz = s[VZ] * AIR_DRAG;
+    const dx = gx - s[VX], dy = gy - s[VY], dz = gz - s[VZ], miss = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const follow = Math.min(FOLLOW_MAX, FOLLOW + OPEN_DRAG * Math.max(0, miss - DRAG_FROM));
+    const cx = s[VX] + dx * follow, cy = s[VY] + dy * follow, cz = s[VZ] + dz * follow;
+    let ex = (cx - fx) * o, ey = (cy - fy) * o, ez = (cz - fz) * o; const e = Math.sqrt(ex * ex + ey * ey + ez * ez);
+    if (e > MAX_PULL) { const k = MAX_PULL / e; ex *= k; ey *= k; ez *= k; }
+    s[VX] = fx + ex; s[VY] = fy + ey; s[VZ] = fz + ez;
+    return s;
+  }
+  const landingDamage = sink => sink <= HARD_LANDING ? 0 : (sink - HARD_LANDING) * LANDING_DAMAGE;
+  const bank = r => clamp(-r * 7, -32, 32);
+  return { start, open, step, landingDamage, bank, wrap, DEPLOY_TICKS, VX, VY, VZ, YAW, YAW_RATE, FLARE };
+})();
+const PS = (() => {
+  const CELLS = 9, LINE = 4.6, ARC = 38.0, CHORD = 2.6, THICK = 0.44, CAMBER = 0.045, FORWARD = 0.35, SHOULDER = 1.45,
+    BAG_TICKS = 6.0, INFLATE_FROM = 4.0, FULL_TICKS = 22.0, OUTWARD = 0.35, FLAT_HALF = 1.9, FLAT_Z = 2.6;
+  const CX = 0, CY = 1, CZ = 2, ANGLE = 3, WIDTH = 4, CHORD_LEN = 5, THICKNESS = 6, FILL = 7, PHASE = 8, ACROSS = 9;
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v, lerp = (a, b, t) => a + (b - a) * t, toRad = d => d * Math.PI / 180;
+  const rawThickness = x => { x = clamp(x, 0, 1); return Math.sqrt(x) * Math.pow(1 - x, 1.15); };
+  let TP_NORM = 0; for (let i = 1; i < 1000; i++) TP_NORM = Math.max(TP_NORM, rawThickness(i / 1000));
+  const backOut = q => { const c1 = 0.9, c3 = c1 + 1, t = q - 1; return q <= 0 ? 0 : 1 + c3 * t * t * t + c1 * t * t; };
+  const cubicOut = q => { const t = 1 - q; return 1 - t * t * t; };
+  const smooth = q => q * q * (3 - 2 * q);
+  const across = i => (i - (CELLS - 1) / 2) / ((CELLS - 1) / 2);
+  const inflation = d => clamp((d - INFLATE_FROM) / (FULL_TICKS - INFLATE_FROM), 0, 1);
+  const fill = (i, d) => backOut(clamp((inflation(d) - OUTWARD * Math.abs(across(i))) / (1 - OUTWARD), 0, 1));
+  function cell(i, deploy, time, collapse) {
+    const u = across(i), inf = inflation(deploy), e = fill(i, deploy), c = smooth(clamp(collapse, 0, 1));
+    let spread = 0.18 + 0.82 * cubicOut(inf); spread *= 1 + 0.45 * c;
+    const r = lerp(LINE * 0.86, LINE, cubicOut(inf)) * (1 - 0.5 * c);
+    const angle = u * ARC * spread, a = toRad(angle);
+    let width = r * toRad(2 * ARC / (CELLS - 1)) * spread * (0.42 + 0.58 * Math.min(1, e)) * 1.03;
+    const breathe = 1 + 0.012 * Math.sin(time * 0.31 + i * 0.55) * Math.min(1, e);
+    width *= breathe * (1 - 0.3 * c * (0.6 + 0.4 * Math.sin(i * 2.7 + 1)));
+    const chord = CHORD * (0.55 + 0.45 * Math.min(1, e)) * (1 - 0.12 * c);
+    const thick = THICK * Math.max(0.08, e) * (1 - 0.88 * c);
+    return [r * Math.sin(a), r * Math.cos(a), FORWARD, angle, width, chord, thick, e, i * 1.3, u];
+  }
+  function point(cl, span, x, top, time) {
+    const chord = cl[CHORD_LEN], thick = cl[THICKNESS], tp = rawThickness(x) / TP_NORM, pillow = 1 - span * span;
+    let ly = CAMBER * chord * 4 * x * (1 - x);
+    if (top) ly += thick * tp * (0.62 + 0.16 * pillow); else ly -= thick * tp * (0.22 + 0.06 * pillow);
+    ly += 0.035 * Math.sin(time * 0.9 + cl[PHASE]) * x * x * Math.min(1, cl[FILL]);
+    const lz = chord * (0.5 - x), lx = span * cl[WIDTH] * 0.5;
+    const a = toRad(cl[ANGLE]), ca = Math.cos(a), sa = Math.sin(a);
+    return [cl[CX] + lx * ca + ly * sa, cl[CY] - lx * sa + ly * ca, cl[CZ] + lz];
+  }
+  function bag(deploy) {
+    if (deploy >= BAG_TICKS) return null;
+    const k = cubicOut(clamp(deploy / BAG_TICKS, 0, 1));
+    return [0, lerp(-0.15, LINE * 0.86, k), lerp(-0.32, FORWARD, k), 0.42 * (1 - 0.3 * k)];
+  }
+  const riser = side => [0.22 * side, 0, -0.05];
+  function frame(p, pitch, bank) {
+    const a = toRad(pitch), ca = Math.cos(a), sa = Math.sin(a);
+    const y = p[1] * ca - p[2] * sa, z = p[1] * sa + p[2] * ca;
+    const b = toRad(bank), cb = Math.cos(b), sb = Math.sin(b);
+    return [p[0] * cb + y * sb, -p[0] * sb + y * cb, z];
+  }
+  const collapsePitch = c => 75 * smooth(clamp(c / 0.7, 0, 1));
+  const drape = c => smooth(clamp((c - 0.25) / 0.75, 0, 1));
+  function flat(cl, span, x, top) {
+    const u = cl[ACROSS], fold = 0.10 * (0.5 + 0.5 * Math.sin(u * 5.3 + x * 6.1 + cl[PHASE])) * (1 - 0.5 * span * span);
+    return [u * FLAT_HALF + span * cl[WIDTH] * 0.5, -SHOULDER + (top ? 0.07 : 0.03) + fold, FLAT_Z + (x - 0.5) * cl[CHORD_LEN] * 0.9];
+  }
+  function place(cl, span, x, top, time, pitch, bank, collapse, dr) {
+    const p = frame(point(cl, span, x, top, time), pitch + collapsePitch(collapse), bank);
+    if (dr <= 0) return p;
+    const f = flat(cl, span, x, top);
+    return [lerp(p[0], f[0], dr), lerp(p[1], f[1], dr), lerp(p[2], f[2], dr)];
+  }
+  return { cell, point, bag, riser, frame, collapsePitch, drape, flat, place, fill, CELLS, LINE, SHOULDER, INFLATE_FROM, BAG_TICKS };
+})();
+'''
+
+PAGE = r'''<title>降落伞</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+/* Layout: the sky fills the view edge to edge; a control rail on the right (under the view on phones). */
+:root {
+  --bg: #e6ebee; --panel: #f4f6f7; --fg: #1b1f22; --muted: #57606a; --line: #cfd6dc; --chip: #e0e6ea;
+  --accent: #8a6a0b; --accent-fill: #d8a72a; --olive: #4e5539; --olive-ink: #f1f3ec; --now: #4e5539;
+  --sky-top: #6f9fd0; --sky-bottom: #dbe7f0; --label-bg: rgba(27, 31, 34, .84); --label-fg: #f4f6f7;
+  --font-display: "Barlow Condensed", "Noto Sans SC", system-ui, sans-serif;
+  --font-body: "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #101316; --panel: #171b1f; --fg: #e3e7ea; --muted: #99a3ad; --line: #283038; --chip: #20262c;
+  --accent: #e6b84a; --accent-fill: #d8a72a; --olive: #7d8a58; --olive-ink: #101316; --now: #b9c58f;
+  --sky-top: #24364a; --sky-bottom: #5d6d7c; --label-bg: rgba(241, 243, 236, .9); --label-fg: #101316; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #101316; --panel: #171b1f; --fg: #e3e7ea; --muted: #99a3ad; --line: #283038; --chip: #20262c;
+  --accent: #e6b84a; --accent-fill: #d8a72a; --olive: #7d8a58; --olive-ink: #101316; --now: #b9c58f;
+  --sky-top: #24364a; --sky-bottom: #5d6d7c; --label-bg: rgba(241, 243, 236, .9); --label-fg: #101316; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.55; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 352px; height: 100%; }
+.view { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: linear-gradient(var(--sky-top), var(--sky-bottom)); }
+.view canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+.hud { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: max(12px, env(safe-area-inset-top, 0px));
+  display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; max-width: calc(100% - 24px); }
+.hud span { font: 600 14px/1 var(--font-display); letter-spacing: .04em; padding: 6px 9px; border-radius: 3px;
+  background: var(--label-bg); color: var(--label-fg); font-variant-numeric: tabular-nums; }
+.hud .key { background: var(--accent-fill); color: #1b1f22; }
+.toast { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  background: var(--label-bg); color: var(--label-fg); padding: 8px 14px; border-radius: 4px; font-size: 13.5px; max-width: calc(100% - 32px); text-align: center; }
+.panel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding-block: 22px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 18px; }
+.eyebrow { margin: 0; font: 600 12px/1 var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 6px 0 0; font: 700 34px/1 var(--font-display); letter-spacing: .02em; text-wrap: balance; }
+.hazard { height: 6px; margin-top: 12px; background: repeating-linear-gradient(135deg, var(--accent-fill) 0 8px, #1b1f22 8px 16px); }
+.lede { margin: 12px 0 0; color: var(--muted); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+button { font: 500 13.5px/1 var(--font-body); padding: 9px 12px; border-radius: 4px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button[aria-pressed="true"] { background: var(--olive); border-color: var(--olive); color: var(--olive-ink); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #1b1f22; font-weight: 700; }
+.views button { flex: 1 1 auto; }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatches button { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 2px solid var(--line); }
+.swatches button[aria-pressed="true"] { border-color: var(--fg); box-shadow: 0 0 0 2px var(--panel) inset; }
+.lab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lab b { font: 600 18px/1 var(--font-display); letter-spacing: .03em; }
+.check { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+.stats div { display: grid; gap: 4px; min-width: 0; }
+.stats span:first-child { color: var(--muted); font-size: 12.5px; }
+.num { font: 500 18px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.unit { color: var(--muted); font-family: var(--font-mono); font-size: 12.5px; }
+.keys { margin: 0; padding: 14px 0 0; border-top: 1px solid var(--line); list-style: none; display: grid; gap: 6px; }
+.keys li { display: grid; grid-template-columns: 84px 1fr; gap: 8px; align-items: baseline; }
+.keys kbd { font: 500 12px/1 var(--font-mono); padding: 4px 6px; border-radius: 3px; background: var(--chip); border: 1px solid var(--line); text-align: center; }
+.note { margin: 0; color: var(--muted); font-size: 12.5px; }
+@media (max-width: 820px) {
+  html, body { height: auto; }
+  .app { grid-template-columns: 1fr; height: auto; }
+  .view { height: 62vh; min-height: 340px; }
+  .panel { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+}
+</style>
+<div class="app">
+  <div class="view" id="view">
+    <div class="hud" aria-live="polite"><span id="hud-phase">自由落体</span><span class="key" id="hud-key">—</span><span id="hud-alt">0 格</span></div>
+    <div class="toast" id="toast" hidden></div>
+  </div>
+  <aside class="panel">
+    <header>
+      <p class="eyebrow">PC-1 · 降落伞包</p>
+      <h1>降落伞</h1>
+      <div class="hazard" aria-hidden="true"></div>
+      <p class="lede">从直升机跳出，空中使用伞包开伞：伞包拉出，伞衣从中间往两边鼓起，然后滑翔、转弯侧倾、落地前拉平，着地后伞衣向前塌下。伞的形状、动作和速度都和游戏里用同一套公式。</p>
+    </header>
+    <div class="row">
+      <button class="primary" id="play" type="button">暂停</button>
+      <button id="restart" type="button">再跳一次</button>
+      <span class="row" role="group" aria-label="播放速度">
+        <button type="button" data-speed="0.5">0.5×</button><button type="button" data-speed="1" aria-pressed="true">1×</button><button type="button" data-speed="2">2×</button>
+      </span>
+    </div>
+    <div>
+      <div class="lab"><b>伞衣颜色</b><span class="unit" id="v-color">橄榄绿（默认）</span></div>
+      <div class="swatches" role="group" aria-label="伞衣颜色" id="swatches"></div>
+      <p class="note">游戏里像皮革一样用染料染伞包，伞衣就是这个颜色。</p>
+    </div>
+    <label class="check"><input type="checkbox" id="manual"> 自己飞：开伞后用键盘操纵（先点一下画面）</label>
+    <div class="row views" role="group" aria-label="视角">
+      <button type="button" data-view="follow" aria-pressed="true">跟随</button>
+      <button type="button" data-view="side">侧面</button>
+      <button type="button" data-view="below">地面仰视</button>
+      <button type="button" data-view="pov">第一人称</button>
+    </div>
+    <div class="stats">
+      <div><span>离地</span><span><span class="num" id="s-alt">0</span> <span class="unit">格</span></span></div>
+      <div><span>下降</span><span><span class="num" id="s-sink">0.0</span> <span class="unit">格/秒</span></span></div>
+      <div><span>前进</span><span><span class="num" id="s-glide">0.0</span> <span class="unit">格/秒</span></span></div>
+      <div><span>侧倾</span><span><span class="num" id="s-bank">0</span> <span class="unit">度</span></span></div>
+    </div>
+    <ul class="keys">
+      <li><kbd>右键伞包</kbd><span>在空中开伞</span></li>
+      <li><kbd>W / S</kbd><span>俯冲加速 / 刹车减速</span></li>
+      <li><kbd>A / D</kbd><span>左转 / 右转，伞衣跟着侧倾</span></li>
+      <li><kbd>空格</kbd><span>落地前拉平，约一秒几乎不降，按太久会失速</span></li>
+      <li><kbd>按住潜行 1 秒</kbd><span>割伞（伞衣飞走，人自由落体）</span></li>
+    </ul>
+    <p class="note">网页里的示意，不是游戏截图。直升机、人和地面是示意方块；伞衣布料贴图用的是模组里的。</p>
+  </aside>
+</div>
+__LIB__
+<script>
+__SHAPE__
+(function () {
+const FABRIC = '__FABRIC__';
+const view = document.getElementById('view');
+const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.domElement.tabIndex = 0;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xc9dbe8, 90, 260);
+const cam = new THREE.PerspectiveCamera(46, 1, 0.05, 600);
+const orbit = new THREE.OrbitControls(cam, renderer.domElement);
+orbit.enableDamping = true; orbit.dampingFactor = 0.12; orbit.maxPolarAngle = Math.PI * 0.495; orbit.minDistance = 2; orbit.maxDistance = 160;
+scene.add(new THREE.HemisphereLight(0xf2f6fa, 0x8f977c, 0.86));
+const sun = new THREE.DirectionalLight(0xfff1d8, 0.8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 220 });
+scene.add(sun); scene.add(sun.target);
+
+function canvasTex(w, h, draw, rx, ry) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rx) t.repeat.set(rx, ry); return t;
+}
+// ground: fields, a dirt drop zone with a white cross, trees
+const grass = canvasTex(32, 32, g => { for (let i = 0; i < 32; i++) for (let j = 0; j < 32; j++) {
+  const r = ((i * 7 + j * 13 + (i * j) % 5) % 10) / 10; g.fillStyle = r < .3 ? '#5f8a3c' : r < .7 ? '#6a9845' : '#77a34d'; g.fillRect(i, j, 1, 1); } }, 160, 160);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ map: grass }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const dz = canvasTex(64, 64, g => { for (let i = 0; i < 64; i++) for (let j = 0; j < 64; j++) { const r = ((i * 5 + j * 11) % 7) / 7;
+  g.fillStyle = r < .4 ? '#7a5a3a' : r < .8 ? '#866443' : '#6c4f33'; g.fillRect(i, j, 1, 1); }
+  g.fillStyle = '#ece8df'; g.fillRect(28, 4, 8, 56); g.fillRect(4, 28, 56, 8); });
+const zone = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshLambertMaterial({ map: dz }));
+zone.rotation.x = -Math.PI / 2; zone.position.set(40, 0.01, 0); zone.receiveShadow = true; scene.add(zone);
+const leafMat = new THREE.MeshLambertMaterial({ color: 0x3f6d2c }), trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b4d2e });
+const trees = [];
+for (const [x, z, h] of [[18, -22, 5], [62, 19, 6], [10, 26, 4], [78, -14, 5], [-12, -8, 6], [52, -30, 5], [90, 24, 6], [30, 34, 5], [-40, 20, 5], [-30, -26, 6]]) {
+  const t = new THREE.Group(); t.position.set(x, 0, z); scene.add(t); trees.push(t);
+  const tr = new THREE.Mesh(new THREE.BoxGeometry(1, h, 1), trunkMat); tr.position.set(0, h / 2, 0); tr.castShadow = true; t.add(tr);
+  const lf = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 5), leafMat); lf.position.set(0, h + 1, 0); lf.castShadow = lf.receiveShadow = true; t.add(lf); }
+
+// the helicopter: olive blocks (a stand-in for a player's VS ship), rotors turning
+const olive = canvasTex(16, 16, g => { g.fillStyle = '#4e5539'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#5c6444'; g.fillRect(1, 1, 14, 1); g.fillRect(1, 1, 1, 14);
+  g.fillStyle = '#3f4530'; g.fillRect(1, 14, 14, 1); g.fillRect(14, 1, 1, 14); g.fillStyle = '#2b2f22'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16); g.fillRect(0, 15, 16, 1); });
+const hullMat = new THREE.MeshLambertMaterial({ map: olive }), glassMat = new THREE.MeshLambertMaterial({ color: 0x9fc4d8, transparent: true, opacity: 0.55 });
+const darkMat = new THREE.MeshLambertMaterial({ color: 0x2b2e2a });
+const heli = new THREE.Group(); scene.add(heli);
+const unit = new THREE.BoxGeometry(1, 1, 1);
+function block(x, y, z, m) { const b = new THREE.Mesh(unit, m || hullMat); b.position.set(x + .5, y + .5, z + .5); b.castShadow = true; heli.add(b); }
+for (let x = -3; x <= 3; x++) for (let z = -1; z <= 1; z++) { block(x, -1, z); block(x, 2, z); }
+for (let x = -3; x <= 3; x++) for (let y = 0; y <= 1; y++) for (const z of [-1, 1]) { if (z === 1 && (x === 0 || x === 1)) continue; block(x, y, z, x === 3 && y === 1 ? glassMat : hullMat); }
+for (let z = -1; z <= 1; z++) { block(-3, 0, z); block(-3, 1, z); block(4, 0, z); block(4, 1, z, glassMat); }
+for (let x = -2; x <= 0; x++) block(x, 3, 0);
+for (let x = -9; x <= -4; x++) block(x, 1, 0);
+block(-9, 2, 0); block(-9, 3, 0);
+const rotor = new THREE.Group(); rotor.position.set(-0.5, 4.85, 0.5); heli.add(rotor);
+for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.12, 0.45), darkMat); b.position.x = 3.4; const arm = new THREE.Group(); arm.rotation.y = k * Math.PI / 2; arm.add(b); rotor.add(arm); }
+
+// the jumper: a blocky figure; arms up on the toggles under the canopy
+const man = new THREE.Group(); scene.add(man);
+const uni = new THREE.MeshLambertMaterial({ color: 0x5d6447 }), skin = new THREE.MeshLambertMaterial({ color: 0xc89f7c }),
+  helmet = new THREE.MeshLambertMaterial({ color: 0x3c4230 }), boot = new THREE.MeshLambertMaterial({ color: 0x262820 }), packMat = new THREE.MeshLambertMaterial({ color: 0x3d4430 });
+function part(w, h, d, m, x, y, z, parent) { const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); p.position.set(x, y, z); p.castShadow = true; (parent || man).add(p); return p; }
+part(0.5, 0.72, 0.28, uni, 0, 1.08, 0); part(0.42, 0.42, 0.42, skin, 0, 1.66, 0); part(0.48, 0.18, 0.48, helmet, 0, 1.9, 0);
+const pack = part(0.44, 0.5, 0.2, packMat, 0, 1.12, -0.24);
+const legL = new THREE.Group(), legR = new THREE.Group(); legL.position.set(0.12, 0.72, 0); legR.position.set(-0.12, 0.72, 0); man.add(legL); man.add(legR);
+part(0.24, 0.6, 0.26, uni, 0, -0.3, 0, legL); part(0.24, 0.6, 0.26, uni, 0, -0.3, 0, legR); part(0.25, 0.14, 0.32, boot, 0, -0.65, 0.03, legL); part(0.25, 0.14, 0.32, boot, 0, -0.65, 0.03, legR);
+const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(0.36, 1.4, 0); armR.position.set(-0.36, 1.4, 0); man.add(armL); man.add(armR);
+part(0.2, 0.62, 0.22, uni, 0, -0.28, 0, armL); part(0.2, 0.62, 0.22, uni, 0, -0.28, 0, armR);
+
+// the canopy: one geometry, rebuilt from PS every frame (smooth normals), the dye times the mod's fabric
+const fabric = new THREE.TextureLoader().load(FABRIC); fabric.magFilter = THREE.NearestFilter; fabric.minFilter = THREE.LinearMipmapLinearFilter;
+const SPANS = 4, CHORDS = 9, chordAt = k => Math.pow(k / CHORDS, 1.45);
+const PER = (SPANS + 1) * (CHORDS + 1), CELLS = PS.CELLS;
+const nVerts = CELLS * 2 * PER + 2 * 2 * (CHORDS + 1);
+const pos = new Float32Array(nVerts * 3), col = new Float32Array(nVerts * 3), uv = new Float32Array(nVerts * 2), idx = [];
+for (let c = 0; c < CELLS * 2; c++) { const base = c * PER;
+  for (let a = 0; a < SPANS; a++) for (let k = 0; k < CHORDS; k++) { const i0 = base + a * (CHORDS + 1) + k, i1 = i0 + CHORDS + 1; idx.push(i0, i1, i1 + 1, i0, i1 + 1, i0 + 1); }
+  for (let a = 0; a <= SPANS; a++) for (let k = 0; k <= CHORDS; k++) { const i = base + a * (CHORDS + 1) + k; uv[i * 2] = 0.5 * a / SPANS; uv[i * 2 + 1] = 1 - chordAt(k); } }
+const RIB0 = CELLS * 2 * PER;
+for (let r = 0; r < 2; r++) { const base = RIB0 + r * 2 * (CHORDS + 1);
+  for (let k = 0; k < CHORDS; k++) { const t0 = base + k, b0 = base + CHORDS + 1 + k; idx.push(t0, t0 + 1, b0 + 1, t0, b0 + 1, b0); }
+  for (let k = 0; k <= CHORDS; k++) { uv[(base + k) * 2] = 0; uv[(base + CHORDS + 1 + k) * 2] = 0.06; uv[(base + k) * 2 + 1] = uv[(base + CHORDS + 1 + k) * 2 + 1] = 1 - chordAt(k); } }
+const geo = new THREE.BufferGeometry();
+geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
+const canopy = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: fabric, vertexColors: true, side: THREE.DoubleSide }));
+canopy.castShadow = true; canopy.frustumCulled = false;
+const rig = new THREE.Group(); scene.add(rig); rig.add(canopy);
+const lineGeo = new THREE.BufferGeometry(); const LINES = (CELLS + 1) * 3 + 2 + 2;
+const linePos = new Float32Array(LINES * 2 * 3); lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xd2d2c8 })); lines.frustumCulled = false; rig.add(lines);
+const bagMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x3d4430 })); bagMesh.castShadow = true; rig.add(bagMesh);
+
+const COLORS = [['橄榄绿（默认）', 0x5a6640], ['黑色', 0x2d2f33], ['白色', 0xe9e9e4], ['红色', 0xb23a2e], ['蓝色', 0x2f5a9e], ['橙色', 0xd9772b], ['沙色', 0xbfa77a]];
+let dye = COLORS[0][1];
+const sw = document.getElementById('swatches');
+COLORS.forEach(([name, c], i) => { const b = document.createElement('button'); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name);
+  b.style.background = '#' + c.toString(16).padStart(6, '0'); b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+  b.addEventListener('click', () => { dye = c; document.getElementById('v-color').textContent = name; sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); });
+  sw.appendChild(b); });
+const rgb = (c, k) => [((c >> 16) & 255) / 255 * k, ((c >> 8) & 255) / 255 * k, (c & 255) / 255 * k];
+
+function buildCanopy(deploy, time, collapse, pitch, bank, ground, dr) {
+  const showCells = deploy >= PS.INFLATE_FROM;
+  canopy.visible = showCells;
+  const cells = [];
+  if (showCells) for (let i = 0; i < CELLS; i++) {
+    const cl = PS.cell(i, deploy, time, collapse); cells.push(cl);
+    for (let side = 0; side < 2; side++) { const top = side === 0, base = (i * 2 + side) * PER;
+      const tint = rgb(dye, (i % 2 === 0 ? 1 : 0.82) * (top ? 1 : 0.8));
+      for (let a = 0; a <= SPANS; a++) for (let k = 0; k <= CHORDS; k++) {
+        const p = PS.place(cl, -1 + 2 * a / SPANS, chordAt(k), top, time, pitch, bank, collapse, dr); if (p[1] < ground + 0.004 * i) p[1] = ground + 0.004 * i;
+        const v = base + a * (CHORDS + 1) + k; pos[v * 3] = p[0]; pos[v * 3 + 1] = p[1]; pos[v * 3 + 2] = p[2];
+        const dark = !top && k === 0 ? 0.3 : 1; col[v * 3] = tint[0] * dark; col[v * 3 + 1] = tint[1] * dark; col[v * 3 + 2] = tint[2] * dark; } } }
+  if (showCells) for (let r = 0; r < 2; r++) { const ci = r === 0 ? 0 : CELLS - 1, a = r === 0 ? 0 : SPANS, base = RIB0 + r * 2 * (CHORDS + 1), tint = rgb(dye, 0.88 * (ci % 2 === 0 ? 1 : 0.82));
+    for (let k = 0; k <= CHORDS; k++) for (let s = 0; s < 2; s++) { const src = (ci * 2 + s) * PER + a * (CHORDS + 1) + k, dst = base + s * (CHORDS + 1) + k;
+      pos[dst * 3] = pos[src * 3]; pos[dst * 3 + 1] = pos[src * 3 + 1]; pos[dst * 3 + 2] = pos[src * 3 + 2]; col[dst * 3] = tint[0]; col[dst * 3 + 1] = tint[1]; col[dst * 3 + 2] = tint[2]; } }
+  geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true; geo.computeVertexNormals();
+  // lines
+  let n = 0; const L = (a, b) => { linePos.set(a, n * 6); linePos.set(b, n * 6 + 3); n++; };
+  const ris = [-1, 1].map(s => { const r = PS.riser(s); if (ground > -9) r[1] = r[1] + (ground - r[1]) * collapse; return r; });
+  const bag = PS.bag(deploy);
+  bagMesh.visible = !!bag;
+  if (bag) { const c = PS.frame([bag[0], bag[1], bag[2]], pitch + PS.collapsePitch(collapse), bank); bagMesh.position.set(c[0], c[1], c[2]); bagMesh.scale.setScalar(bag[3]); ris.forEach(r => L(r, [c[0], c[1] - bag[3] / 2, c[2]])); }
+  if (showCells) {
+    for (let j = 0; j <= CELLS; j++) { const cl = cells[Math.min(j, CELLS - 1)], s = j < CELLS ? -1 : 1;
+      for (const x of [0.10, 0.38, 0.68]) { const p = PS.place(cl, s, x, false, time, pitch, bank, collapse, dr); if (p[1] < ground) p[1] = ground; L(ris[p[0] >= 0 ? 1 : 0], p); } }
+    if (collapse === 0) for (let side = 0; side < 2; side++) { const cl = cells[side === 0 ? 0 : CELLS - 1]; const p = PS.place(cl, side === 0 ? -1 : 1, 1, false, time, pitch, bank, 0, 0);
+      L([(side === 0 ? -1 : 1) * 0.36, 0.78, 0.10], p); }
+  }
+  lineGeo.setDrawRange(0, n * 2); lineGeo.attributes.position.needsUpdate = true;
+}
+
+// ---- the jump (20 ticks a second, as the game) ----
+const els = id => document.getElementById(id);
+const NAMES = { ride: '直升机上', fall: '自由落体', open: '开伞中', glide: '滑翔', left: '左转', right: '右转', dive: '俯冲', brake: '刹车', flare: '拉平', landed: '着陆', };
+const KEYN = { '': '—', w: 'W', s: 'S', a: 'A', d: 'D', jump: '空格', use: '右键伞包' };
+let speed = 1, playing = true, manual = false, S;
+const keys = {};
+const HELI_Y = 80, EXIT_T = 40, FREE_FALL = 20;
+function say(t) { if (S.silent) return; const e = els('toast'); e.textContent = t; e.hidden = false; S.toastT = 60; }
+function reset() {
+  S = { t: 0, phase: 'ride', heliX: -70, man: new THREE.Vector3(-70, HELI_Y, 1.6), v: [0.45, 0, 0], yaw: -90, flight: null, deployT: -1, collapse: 0, landedT: -1,
+    bank: 0, prevBank: 0, pitch: 0, prevPitch: 0, key: '', toastT: 0, ft: 0, sink: 0, glide: 0, prev: null, silent: false };
+  els('toast').hidden = true;
+}
+function input() {
+  if (manual && S.deployT >= PM.DEPLOY_TICKS) {
+    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), st = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0), j = !!keys.Space;
+    S.key = j ? 'jump' : st > 0 ? 'a' : st < 0 ? 'd' : f > 0 ? 'w' : f < 0 ? 's' : '';
+    return [f, st, j];
+  }
+  // autopilot: straight, a left turn, a dive, a right turn back, brakes, a flare about twelve ticks over the ground
+  const t = S.deployT, alt = S.man.y, sinkNow = S.flight ? -S.flight[PM.VY] : 0;
+  let f = 0, st = 0, j = false;
+  if ((S.flaring || alt < 12 * sinkNow) && alt > 0.05 && t > PM.DEPLOY_TICKS) { j = true; S.flaring = true; }
+  else if (t > 50 && t < 73) st = 1;
+  else if (t > 100 && t < 125) f = 1;
+  else if (t > 150 && t < 173) st = -1;
+  else if (t > 215) f = -1;
+  S.key = t < PM.DEPLOY_TICKS ? 'use' : j ? 'jump' : st > 0 ? 'a' : st < 0 ? 'd' : f > 0 ? 'w' : f < 0 ? 's' : '';
+  return [f, st, j];
+}
+function tick() {
+  S.t++;
+  S.prevBank = S.bank; S.prevPitch = S.pitch; S.prev = S.man.clone();
+  // the helicopter crosses at 9 blocks a second
+  S.heliX += 0.45;
+  if (S.phase === 'ride') {
+    S.man.set(S.heliX + 0.5, HELI_Y, 1.6);
+    if (S.t === EXIT_T) { S.phase = 'fall'; S.v = [0.45, 0.1, 0.12]; say('跳出舱门'); }
+  } else if (S.phase === 'fall') {
+    S.v[1] = (S.v[1] - 0.08) * 0.98; S.v[0] *= 0.98; S.v[2] *= 0.98;
+    S.man.x += S.v[0]; S.man.y += S.v[1]; S.man.z += S.v[2];
+    S.key = '';
+    if (S.t === EXIT_T + FREE_FALL) { S.phase = 'open'; S.deployT = 0; S.flight = PM.start(S.v[0], S.v[1], S.v[2], S.yaw); S.key = 'use'; say('空中右键伞包：开伞'); }
+  } else if (S.phase !== 'landed') {
+    S.deployT++;
+    const [f, st, j] = input();
+    PM.step(S.flight, f, st, j, S.deployT);
+    S.man.x += S.flight[PM.VX]; S.man.y += S.flight[PM.VY]; S.man.z += S.flight[PM.VZ];
+    S.yaw = S.flight[PM.YAW];
+    S.bank += (PM.bank(S.flight[PM.YAW_RATE]) - S.bank) * 0.25;
+    const pitchGoal = (f > 0 ? 6 * f : 9 * f) - (j ? 12 : 0); S.pitch += (pitchGoal - S.pitch) * 0.15;
+    S.sink = -S.flight[PM.VY] * 20; S.glide = Math.hypot(S.flight[PM.VX], S.flight[PM.VZ]) * 20;
+    S.phase = S.deployT < PM.DEPLOY_TICKS ? 'open' : j ? 'flare' : st > 0 ? 'left' : st < 0 ? 'right' : f > 0 ? 'dive' : f < 0 ? 'brake' : 'glide';
+    if (S.man.y <= 0) { const hard = PM.landingDamage(-S.flight[PM.VY]); S.man.y = 0; S.phase = 'landed'; S.landedT = 0; S.sink = S.glide = 0;
+      say(hard > 0 ? '着陆太猛：受伤 ' + hard.toFixed(1) : '着陆：伞衣塌下，人站稳，不掉血'); }
+  } else {
+    S.landedT++; S.collapse = Math.min(1, S.landedT / 32); S.bank *= 0.9; S.key = '';
+    if (S.landedT > 110) reset();
+  }
+  if (S.toastT > 0 && --S.toastT === 0) els('toast').hidden = true;
+}
+
+// ---- drawing ----
+function draw(pt) {
+  heli.position.set(S.heliX - 0.45 * (1 - pt), HELI_Y, 0); heli.rotation.y = 0;
+  rotor.rotation.y += reduce ? 0.02 : 0.55;
+  const p = S.prev ? S.prev.clone().lerp(S.man, pt) : S.man.clone();
+  man.position.copy(p); man.rotation.y = -S.yaw * Math.PI / 180;
+  const under = S.deployT >= 0 && S.phase !== 'landed', open = Math.min(1, Math.max(0, (S.deployT + pt) / 10));
+  const freeFall = S.phase === 'fall';
+  armL.rotation.x = under ? -2.7 * open : freeFall ? -2.2 : 0; armR.rotation.x = armL.rotation.x;
+  armL.rotation.z = under ? -0.18 * open : freeFall ? -0.9 : 0; armR.rotation.z = -armL.rotation.z;
+  legL.rotation.x = freeFall ? 0.5 : under ? -0.04 : 0; legR.rotation.x = freeFall ? 0.5 : under ? 0.1 : 0;
+  man.rotation.x = freeFall ? 1.2 : 0;
+  pack.visible = S.deployT < 0;
+  rig.visible = S.deployT >= 0;
+  if (rig.visible) {
+    const deploy = S.deployT + (S.phase === 'landed' ? 0 : pt), time = S.t + pt;
+    const collapse = S.phase === 'landed' ? Math.min(1, (S.landedT + pt) / 32) : 0;
+    const bank = S.prevBank + (S.bank - S.prevBank) * pt, pitch = S.prevPitch + (S.pitch - S.prevPitch) * pt;
+    rig.position.set(p.x, p.y + PS.SHOULDER, p.z); rig.rotation.y = -S.yaw * Math.PI / 180;
+    buildCanopy(deploy, time, collapse, pitch, bank, S.phase === 'landed' ? -PS.SHOULDER + 0.03 : -99, S.phase === 'landed' ? PS.drape(collapse) : 0);
+  }
+  els('hud-phase').textContent = NAMES[S.phase]; els('hud-key').textContent = KEYN[S.key] || '—'; els('hud-alt').textContent = Math.max(0, p.y).toFixed(0) + ' 格';
+  els('s-alt').textContent = Math.max(0, p.y).toFixed(1); els('s-sink').textContent = S.phase === 'fall' ? (-S.v[1] * 20).toFixed(1) : S.sink.toFixed(1);
+  els('s-glide').textContent = S.glide.toFixed(1); els('s-bank').textContent = S.bank.toFixed(0);
+  sun.position.set(p.x - 30, p.y + 70, p.z + 25); sun.target.position.copy(p);
+}
+
+// ---- camera ----
+let camMode = 'follow', snap = true;
+const goal = new THREE.Vector3(), look = new THREE.Vector3();
+function shot(pt) {
+  const p = S.prev ? S.prev.clone().lerp(S.man, pt) : S.man; const yaw = -S.yaw * Math.PI / 180;
+  const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), side = new THREE.Vector3(fwd.z, 0, -fwd.x);
+  if (camMode === 'follow' && (S.phase === 'ride' || S.phase === 'fall')) { goal.copy(p).add(new THREE.Vector3(-7, -2, 24)); look.copy(p).add(new THREE.Vector3(0, 0.5, 0)); }
+  else if (camMode === 'follow') { goal.copy(p).addScaledVector(fwd, -10).addScaledVector(side, 6).add(new THREE.Vector3(0, 4.5, 0)); look.copy(p).add(new THREE.Vector3(0, 3.2, 0)); }
+  else if (camMode === 'side') { goal.copy(p).add(new THREE.Vector3(4, 3, 22)); look.copy(p).add(new THREE.Vector3(0, 3, 0)); }
+  else if (camMode === 'below') { goal.set(zone.position.x + 12, 1.7, zone.position.z + 14); look.copy(p).add(new THREE.Vector3(0, 3, 0)); }
+  else { goal.copy(p).add(new THREE.Vector3(0, 1.65, 0)).addScaledVector(fwd, 0.05); look.copy(p).add(new THREE.Vector3(0, 5.5, 0)).addScaledVector(fwd, 2.2); }
+}
+orbit.addEventListener('start', () => { if (camMode !== 'pov') { camMode = 'free'; setPressed('[data-view]', null); } });
+function setPressed(sel, el) { document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', b === el ? 'true' : 'false')); }
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { camMode = b.dataset.view; setPressed('[data-view]', b); snap = true; }));
+document.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => { speed = +b.dataset.speed; setPressed('[data-speed]', b); }));
+const playBtn = els('play');
+playBtn.addEventListener('click', () => { playing = !playing; playBtn.textContent = playing ? '暂停' : '播放'; });
+els('restart').addEventListener('click', () => { reset(); snap = true; playing = true; playBtn.textContent = '暂停'; });
+els('manual').addEventListener('change', e => { manual = e.target.checked; if (manual) renderer.domElement.focus(); });
+addEventListener('keydown', e => { if (!manual) return; if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(e.code)) { keys[e.code] = true; e.preventDefault(); } });
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+function size() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); }
+size(); addEventListener('resize', size);
+// the drop zone where the scripted flight lands; no tree in it
+reset(); S.silent = true; while (S.phase !== 'landed' && S.t < 3000) tick();
+zone.position.set(S.man.x, 0.01, S.man.z);
+for (const t of trees) { const dx = t.position.x - zone.position.x, dz = t.position.z - zone.position.z, d = Math.hypot(dx, dz);
+  if (d < 14) t.position.set(zone.position.x + dx / (d || 1) * 18, 0, zone.position.z + dz / (d || 1) * 18); }
+reset(); for (let i = 0; i < 30; i++) tick();
+// for checking a moment of the jump: seek to tick n, paused
+window.parachuteDemo = { seek(n) { reset(); S.silent = true; for (let i = 0; i < n; i++) tick(); S.silent = false; playing = false; playBtn.textContent = '播放'; acc = 0; snap = true; } };
+let acc = 0, last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (playing) { acc += dt * 20 * speed; while (acc >= 1) { acc -= 1; tick(); } }
+  const pt = playing ? acc : 0;
+  draw(pt);
+  if (camMode !== 'free') { shot(pt); const k = snap ? 1 : 1 - Math.pow(0.004, dt); cam.position.lerp(goal, k); orbit.target.lerp(look, k); snap = false; }
+  orbit.update(); renderer.render(scene, cam);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>'''
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--three", help="directory with three.min.js + OrbitControls.js: inline them and write a full document")
+    a = ap.parse_args()
+    fabric = "data:image/png;base64," + base64.b64encode((RES / "textures/entity/parachute_canopy.png").read_bytes()).decode()
+    lib = CDN
+    if a.three:
+        d = Path(a.three)
+        lib = "<script>" + (d / "three.min.js").read_text(encoding="utf-8") + "</script>\n<script>" + \
+              (d / "OrbitControls.js").read_text(encoding="utf-8") + "</script>"
+    html = PAGE.replace("__LIB__", lib).replace("__SHAPE__", SHAPE_JS).replace("__FABRIC__", fabric)
+    if a.three:
+        html = ('<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" '
+                'content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body>'
+                + html + "</body></html>")
+    Path(a.out).write_text(html, encoding="utf-8")
+    print("written", a.out, len(html) // 1024, "KiB")
+
+
+if __name__ == "__main__":
+    main()
