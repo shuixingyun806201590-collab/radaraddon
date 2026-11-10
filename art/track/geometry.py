@@ -135,7 +135,8 @@ VV_BOX_CH = 1.5               # 方箱 / 顶板上角 45° 倒角（实车铸件
 VV_BR_IN = 2.0                 # 支架从车体那侧（安装板外侧面往里）伸多少 px（VVSS 没有安装板）
 VV_ARM_OUT, VV_FACE_OUT = (0.3, 1.1), (1.15, 1.6)              # 两臂 / 支架外侧面板 x（相对外片胶胎外侧面 b1；臂夹在支架芯和外侧面板之间）
 VV_RIB_Z, VV_RIB_HALF, VV_RIB_Y = (-1.45, 0.0, 1.45), 0.4, (0.1, 9.5)    # 外侧面板 3 条竖筋
-VV_ARM_HALF = 0.85             # 两臂半高
+VV_ARM_HALF = 1.2              # 下臂（TM 图 K，销 → 轮心那条线居中）半高；原来 0.85 太细（用户「连接杆太小了」）
+VV_LEVER_Y, VV_LEVER_LEN, VV_ARM_EYE = (1.0, 3.0), 0.7, 1.6   # 上杠杆（TM 图 G）叠在下臂上面（相对那条线的上 / 下沿）、长 = 臂长 × 0.7、圆头；轮心端大圆眼半径
 VV_SHOULDER_Y = 5.0            # 方箱底下两肩斜着收到腿上（实车方箱下沿是斜的；负重轮压到顶轮顶 3.34）
 VV_ROLLER_DZ = 9.0             # 托带轮在格界后面多远（正好在后轮上方；车尾大端轮往里也让得开）
 VV_WEDGE = 3.0                 # 梯形斜边那块的厚度（转 ±φ，盖住中间块的边）
@@ -1907,8 +1908,13 @@ def vvss_parts(m, kind):
     for bone, pz, sg, ln, dz0, dy0 in (("vv_arm_f", pfz, -1.0, lf, dfz0, dfy0), ("vv_arm_r", prz, 1.0, lr, drz0, dry0)):
         z0, z1 = (pz - ln, pz) if sg < 0 else (pz, pz + ln)
         m.box(bone, [ax0, py - VV_ARM_HALF, z0], [ax1, py + VV_ARM_HALF, z1], steel, part="barm")
+        # 上杠杆：从销往前 0.6（藏在支架外侧面板后面；伸到销后面的话一个轮子顶到头、两根杠杆尾巴互碰）到臂长 0.7 处、圆头；x 两边各缩 0.1（不与下臂 / 圆眼共面）
+        lz = pz + sg * VV_LEVER_LEN * ln
+        g0, g1 = (lz, pz - 0.6) if sg < 0 else (pz + 0.6, lz)
+        m.box(bone, [ax0 + 0.1, py + VV_LEVER_Y[0], g0], [ax1 - 0.1, py + VV_LEVER_Y[1], g1], steel, part="barm")
+        polygon(m, bone, py + sum(VV_LEVER_Y) / 2.0, lz, (VV_LEVER_Y[1] - VV_LEVER_Y[0]) / 2.0, ax0 + 0.05, ax1 - 0.05, "arm_end", "arm", "barm")
         polygon(m, bone, py, pz, 1.1, ax0 + 0.05, ax1 - 0.05, "tbar", "tbar", "barm")
-        polygon(m, bone, py, pz + sg * ln, 1.15, ax0 + 0.05, ax1 - 0.05, "tbar", "tbar", "barm")
+        polygon(m, bone, py, pz + sg * ln, VV_ARM_EYE, ax0 + 0.05, ax1 - 0.05, "tbar", "tbar", "barm")
     # 托带轮支臂（叉形，左右对称）+ 轴头
     for xa, xb in ((b1 + 0.3, b1 + 1.0), (-(b1 + 1.0), -(b1 + 0.3))):
         _seg(m, "vv_seat", xa, xb, 8.0 + VV_BOX_HALF - 1.6, by1 - 0.6, rz, ry, 0.85, cast, "vvseat")
