@@ -2665,8 +2665,19 @@
   "block.radaraddon.rappel_anchor": "绳降挂架",
   "radaraddon.rappel_anchor.tooltip": "装在伸出舱门的横梁下面或机腹下面：绳从底面垂到地面或甲板（最长 48 格）",
   "radaraddon.rappel_anchor.tooltip2": "右键或红石：放绳 / 收绳。抓住绳后松开按键快速下滑，潜行刹停，前进 / 跳跃往上爬",
+  "item.radaraddon.paraglider": "滑翔伞",
+  "item.radaraddon.paraglider.tip1": "在空中使用开伞（方形翼伞，可以像皮革一样染色）",
+  "item.radaraddon.paraglider.tip2": "开伞后：W 俯冲，S 刹车，A / D 转向，落地前按跳跃拉平，按住潜行 1 秒割伞",
   "item.radaraddon.parachute": "降落伞包",
-  "item.radaraddon.parachute.tip1": "在空中使用开伞（可以像皮革一样染色）",
-  "item.radaraddon.parachute.tip2": "开伞后：W 俯冲，S 刹车，A / D 转向，落地前按跳跃拉平，按住潜行 1 秒割伞",
-  "entity.radaraddon.parachute": "降落伞"
+  "item.radaraddon.parachute.tip1": "在空中使用开伞（圆形伞兵伞，可以像皮革一样染色）",
+  "item.radaraddon.parachute.tip2": "开伞后：W / S 拉前后背带微调，A / D 慢慢转向，按住潜行 1 秒割伞",
+  "item.radaraddon.cargo_chute": "物资空投伞",
+  "item.radaraddon.cargo_chute.tip1": "潜行右键箱子或木桶：连同里面的东西打包成空投物资箱",
+  "item.radaraddon.cargo_chute.tip2": "可以像皮革一样染色（伞衣的颜色）",
+  "item.radaraddon.airdrop_crate": "空投物资箱",
+  "item.radaraddon.airdrop_crate.holds": "装着：%s",
+  "item.radaraddon.airdrop_crate.tip1": "对着空中右键扔出去：拉绳开伞，落地变回箱子",
+  "item.radaraddon.airdrop_crate.tip2": "对着方块右键：原地放回",
+  "entity.radaraddon.parachute": "降落伞",
+  "entity.radaraddon.airdrop_crate": "空投物资箱"
 }

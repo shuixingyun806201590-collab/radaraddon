@@ -2,6 +2,7 @@ package com.yourname.radaraddon.parachute;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -21,12 +22,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.entity.IEntityAdditionalSpawnData;
 import net.minecraftforge.network.NetworkHooks;
 
 import javax.annotation.Nullable;
 
 /**
- * PC-1 (user 11-10 "做降落伞"): an open parachute, ridden by the jumper - a vehicle like vanilla's boat, so the multiplayer
+ * PC-1 / PC-2: an open canopy ridden by the jumper - the square paraglider (kind {@link #GLIDER}, 滑翔伞) or the round
+ * paratrooper parachute (kind {@link #ROUND}, 降落伞; user 11-11 "这是滑翔伞"). A vehicle like vanilla's boat, so the multiplayer
  * path is vanilla's: the controlling client flies it ({@link ParachuteMath} with the rider's keys) and sends the vehicle
  * moves (ServerboundMoveVehiclePacket, sent by LocalPlayer for a vehicle it controls), the server checks the moves and
  * tracks it to every other client, which interpolates ({@link #lerpTo}). No packets of our own.
@@ -43,13 +46,17 @@ import javax.annotation.Nullable;
  * <li>Cut away: holding sneak for {@link #CUT_HOLD} ticks (ParachuteEvents lets vanilla's sneak-dismount through then);
  * the canopy, rider gone, collapses as it drifts off ({@link #CUT}).</li>
  * </ul>
- * Every client draws the opening from its own count of ticks since it saw the parachute ({@link #deployTicks}), the bank
+ * Every client draws the opening from its own count of ticks since the pull ({@link #deployTicks}; the age rides in the
+ * spawn data, so a client that first sees it mid-air does not see it open again), the bank
  * from the heading's rate (the controlling client: its own; others: from the interpolated heading). Top-level class.
  */
-public class ParachuteEntity extends Entity {
+public class ParachuteEntity extends Entity implements IEntityAdditionalSpawnData {
 
 	public static final byte FLYING = 0, LANDED = 1, CUT = 2;
+	/** Canopy kinds: the square ram-air paraglider, the round paratrooper canopy. */
+	public static final byte GLIDER = 0, ROUND = 1;
 	private static final EntityDataAccessor<Byte> STATE = SynchedEntityData.defineId(ParachuteEntity.class, EntityDataSerializers.BYTE);
+	private static final EntityDataAccessor<Byte> KIND = SynchedEntityData.defineId(ParachuteEntity.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(ParachuteEntity.class, EntityDataSerializers.INT);
 	/** Ticks of held sneak that cut the canopy away. */
 	public static final int CUT_HOLD = 20;
@@ -92,11 +99,12 @@ public class ParachuteEntity extends Entity {
 	 * Server: the jumper pulls the canopy - spawned on them with their heading, and ridden. The rider's client moves it
 	 * from where the jumper really is, at their real speed ({@link #fly}).
 	 */
-	public static ParachuteEntity deploy(Level level, Player player, int color) {
+	public static ParachuteEntity deploy(Level level, Player player, int color, byte kind) {
 		ParachuteEntity e = new ParachuteEntity(ParachuteRegistry.PARACHUTE.get(), level);
 		e.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0.0F);
 		e.setDeltaMovement(player.getDeltaMovement());
 		e.entityData.set(COLOR, color & 0xFFFFFF);
+		e.entityData.set(KIND, kind == ROUND ? ROUND : GLIDER);
 		level.addFreshEntity(e);
 		player.startRiding(e, true);
 		level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.PLAYERS, 1.0F, 0.8F);
@@ -107,6 +115,7 @@ public class ParachuteEntity extends Entity {
 	protected void defineSynchedData() {
 		entityData.define(STATE, FLYING);
 		entityData.define(COLOR, DEFAULT_COLOR);
+		entityData.define(KIND, GLIDER);
 	}
 
 	@Override
@@ -123,6 +132,10 @@ public class ParachuteEntity extends Entity {
 
 	public int color() {
 		return entityData.get(COLOR);
+	}
+
+	public byte kind() {
+		return entityData.get(KIND);
 	}
 
 	private void setState(byte s) {
@@ -192,7 +205,12 @@ public class ParachuteEntity extends Entity {
 		}
 		double fwd = in == null ? 0 : in[0], strafe = in == null ? 0 : in[1];
 		boolean jump = in != null && in[2] > 0;
-		ParachuteMath.step(flight, fwd, strafe, jump, age);
+		boolean round = kind() == ROUND;
+		if (round) {
+			ParachuteMath.stepRound(flight, fwd, strafe, age);              // no glide, no flare: jump does nothing
+		} else {
+			ParachuteMath.step(flight, fwd, strafe, jump, age);
+		}
 		Vec3 v = new Vec3(flight[ParachuteMath.VX], flight[ParachuteMath.VY], flight[ParachuteMath.VZ]);
 		setDeltaMovement(v);
 		move(MoverType.SELF, v);
@@ -203,7 +221,7 @@ public class ParachuteEntity extends Entity {
 		}
 		setYRot((float) flight[ParachuteMath.YAW]);
 		bank += (float) ((ParachuteMath.bank(flight[ParachuteMath.YAW_RATE]) - bank) * 0.25);
-		float pitchGoal = (float) (fwd > 0 ? 6 * fwd : 9 * fwd) - (jump ? 12.0F : 0.0F);
+		float pitchGoal = round ? (float) (4 * fwd) : (float) (fwd > 0 ? 6 * fwd : 9 * fwd) - (jump ? 12.0F : 0.0F);
 		pitch += (pitchGoal - pitch) * 0.15F;
 	}
 
@@ -293,7 +311,7 @@ public class ParachuteEntity extends Entity {
 
 	// ---- for the renderer ------------------------------------------------------------------------------------------------
 
-	/** Ticks since this client saw the parachute pulled (its opening). */
+	/** Ticks since the pull (its opening), as the server counted them when this client first saw it, then counted on. */
 	public double deployTicks(float pt) {
 		return age + pt;
 	}
@@ -391,7 +409,7 @@ public class ParachuteEntity extends Entity {
 	/** The canopy is far above and wide of the jumper's box: not culled by it. */
 	@Override
 	public AABB getBoundingBoxForCulling() {
-		return getBoundingBox().inflate(5.0, 1.0, 5.0).expandTowards(0.0, 7.0, 0.0);
+		return getBoundingBox().inflate(5.0, 1.0, 5.0).expandTowards(0.0, 8.5, 0.0);
 	}
 
 	@Override
@@ -407,12 +425,16 @@ public class ParachuteEntity extends Entity {
 			entityData.set(COLOR, tag.getInt("Color"));
 		}
 		entityData.set(STATE, tag.getByte("State"));
+		entityData.set(KIND, tag.getByte("Kind") == ROUND ? ROUND : GLIDER);
+		age = tag.getInt("Age");
 	}
 
 	@Override
 	protected void addAdditionalSaveData(CompoundTag tag) {
 		tag.putInt("Color", color());
 		tag.putByte("State", state());
+		tag.putByte("Kind", kind());
+		tag.putInt("Age", age);
 	}
 
 	/** Forge's spawn packet (as the mod's other entities): the speed comes along, the opening starts from it. */
@@ -421,8 +443,20 @@ public class ParachuteEntity extends Entity {
 		return NetworkHooks.getEntitySpawningPacket(this);
 	}
 
+	/** Its age rides in the spawn packet: a client that first sees it mid-air draws the canopy as open as it is. */
+	@Override
+	public void writeSpawnData(FriendlyByteBuf buf) {
+		buf.writeVarInt(age);
+	}
+
+	@Override
+	public void readSpawnData(FriendlyByteBuf buf) {
+		age = buf.readVarInt();
+	}
+
 	/** Where the canopy's middle is (world), for its light. */
 	public BlockPos canopyPos() {
-		return BlockPos.containing(getX(), getY() + ParachuteShape.SHOULDER + ParachuteShape.LINE, getZ());
+		double up = kind() == ROUND ? RoundShape.SKIRT_Y + RoundShape.CROWN * 0.5 : ParachuteShape.LINE;
+		return BlockPos.containing(getX(), getY() + ParachuteShape.SHOULDER + up, getZ());
 	}
 }

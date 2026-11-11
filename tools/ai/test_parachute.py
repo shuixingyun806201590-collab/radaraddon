@@ -26,7 +26,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 J = ROOT / "src/main/java/com/yourname/radaraddon"
 RES = ROOT / "src/main/resources"
-SRC = {k: (J / k).read_text(encoding="utf-8") for k in ("parachute/ParachuteMath.java", "parachute/ParachuteShape.java")}
+SRC = {k: (J / k).read_text(encoding="utf-8") for k in ("parachute/ParachuteMath.java", "parachute/ParachuteShape.java", "parachute/RoundShape.java")}
 PASS = FAIL = 0
 
 
@@ -63,6 +63,16 @@ public final class ChuteHarness {
 		}
 		return out.toArray(new double[0][]);
 	}
+	static final double RGROUND = -ParachuteShape.SHOULDER + 0.03;
+	/** Sampled points of the round canopy as drawn (landed: draped onto RGROUND). */
+	static double[][] rpts(double deploy, double time, double collapse, double pitch, double bank) {
+		java.util.List<double[]> out = new java.util.ArrayList<>();
+		if (deploy >= RoundShape.INFLATE_FROM) for (int g : new int[] {0, 3, 7, 12, 18, 23}) for (double u : new double[] {0, 0.5, 1})
+			for (double sv : new double[] {0, 0.25, 0.5, 0.75, 1}) for (boolean outer : new boolean[] {true, false})
+				out.add(RoundShape.place(g, u, sv, outer, deploy, time, pitch, bank, collapse, RoundShape.drape(collapse), RGROUND));
+		return out.toArray(new double[0][]);
+	}
+	static double rr(double[] p) { return Math.hypot(p[0], p[2]); }
 	static double dist(double[] a, double[] b) { double x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2]; return Math.sqrt(x * x + y * y + z * z); }
 
 	public static void main(String[] a) {
@@ -179,6 +189,82 @@ public final class ChuteHarness {
 		boolean finite = true;
 		for (double t = 0; t < 40; t += 0.5) for (double c = 0; c <= 1; c += 0.1) for (double[] p : pts(t, t, c, 8, -25)) for (double v : p) finite &= Double.isFinite(v);
 		ok(finite, "14. finite everywhere");
+		// ---- R. the round paratrooper canopy (PC-2) and the cargo canopy ----
+		double[] rs = fall(20); for (int t = 1; t <= 150; t++) ParachuteMath.stepRound(rs, 0, 0, t);
+		ok(Math.abs(rs[ParachuteMath.VY] + ParachuteMath.ROUND_SINK) < 0.01 && Math.abs(horiz(rs) - ParachuteMath.ROUND_DRIFT) < 0.01 && horiz(rs) < 0.1,
+				"R1. round: sinks about 5 blocks a second, drifts a little: " + rs[ParachuteMath.VY] + " / " + horiz(rs));
+		double[] rw = rs.clone(); for (int t = 0; t < 80; t++) ParachuteMath.stepRound(rw, 1, 0, 200 + t);
+		double[] rb = rs.clone(); for (int t = 0; t < 80; t++) ParachuteMath.stepRound(rb, -1, 0, 200 + t);
+		ok(horiz(rw) > 0.12 && horiz(rb) < 0.02, "R2. round: front risers slip it forward, rear ones hold it: " + horiz(rw) + " / " + horiz(rb));
+		double[] ra = rs.clone(); for (int t = 0; t < 60; t++) ParachuteMath.stepRound(ra, 0, 1, 200 + t);
+		ok(ra[ParachuteMath.YAW_RATE] < -1.4 && ra[ParachuteMath.YAW_RATE] > -1.7 && -ra[ParachuteMath.VY] > ParachuteMath.ROUND_SINK + 0.01
+				&& -ra[ParachuteMath.VY] < ParachuteMath.ROUND_SINK + ParachuteMath.ROUND_TURN_SINK + 0.006, "R3. round: A turns left slowly and sinks a little more " + ra[ParachuteMath.YAW_RATE]);
+		ok(ParachuteMath.landingDamage(ParachuteMath.ROUND_SINK + ParachuteMath.ROUND_TURN_SINK) == 0 && ParachuteMath.landingDamage(ParachuteMath.CARGO_SINK) == 0,
+				"R4. a round canopy lands safely");
+		double[] ro = fall(20); double ry = 0; int rt = 0;
+		for (int t = 1; t <= 200; t++) { ParachuteMath.stepRound(ro, 0, 0, t); ry -= ro[ParachuteMath.VY]; if (-ro[ParachuteMath.VY] < ParachuteMath.HARD_LANDING) { rt = t; break; } }
+		ok(rt > 0 && ry < 13.5, "R5. round opens as quickly as the paraglider: " + ry + " blocks");
+		double[] cg = ParachuteMath.start(0.45, 0.05, 0.0, 0.0), freeC = cg.clone();
+		ParachuteMath.stepCargo(cg, -3);
+		ok(Math.abs(cg[ParachuteMath.VY] - (freeC[ParachuteMath.VY] - 0.08) * 0.98) < 1e-12 && Math.abs(cg[ParachuteMath.VX] - 0.45 * 0.98) < 1e-12,
+				"R6. cargo: free fall until the static line pulls");
+		for (int t = 0; t < 140; t++) ParachuteMath.stepCargo(cg, t);
+		ok(Math.abs(cg[ParachuteMath.VY] + ParachuteMath.CARGO_SINK) < 0.01 && horiz(cg) < 0.01, "R6. cargo: then straight down at CARGO_SINK " + cg[ParachuteMath.VY] + " / " + horiz(cg));
+		// shape: smooth through the pull, streamer, inflation, descent and collapse
+		double rworst = 0, rwAt = -1; double[][] rprev = null;
+		for (double t = 0; t <= 60; t += 0.25) {
+			double[][] q = rpts(t, t, 0, 0, 0);
+			if (rprev != null && rprev.length == q.length) for (int k = 0; k < q.length; k++) { double d = dist(q[k], rprev[k]); if (d > rworst) { rworst = d; rwAt = t; } }
+			rprev = q;
+		}
+		ok(rworst <= JUMP, "R7. round opening smooth: largest step in a quarter tick " + rworst + " at " + rwAt);
+		rprev = null; rworst = 0;
+		for (double c = 0; c <= 1.0; c += 1.0 / (32 * 4)) {
+			double[][] q = rpts(80, 80 + c * 32, c, 0, 0);
+			if (rprev != null) for (int k = 0; k < q.length; k++) rworst = Math.max(rworst, dist(q[k], rprev[k]));
+			rprev = q;
+		}
+		ok(rworst <= JUMP, "R7. round collapse smooth: " + rworst);
+		double[] rbag = RoundShape.bag(RoundShape.INFLATE_FROM), rapex = RoundShape.point(0, 0.5, 0, true, RoundShape.INFLATE_FROM, 0, 0);
+		ok(rbag != null && dist(new double[] {rbag[0], rbag[1], rbag[2]}, rapex) < 0.6, "R7. the canopy comes out of the bag");
+		// open: the dimensions, an open vent, lines about LINE long, the skirt round
+		double[] seam = RoundShape.point(0, 0, 1, true, 60, 0, 0), apex = RoundShape.point(0, 0.5, 0, true, 60, 0, 0);
+		ok(Math.abs(rr(seam) - RoundShape.RADIUS) < 0.15 && Math.abs(apex[1] - RoundShape.SKIRT_Y - RoundShape.CROWN) < 0.2 && rr(apex) > 0.3,
+				"R8. open: skirt radius " + rr(seam) + ", crown " + (apex[1] - RoundShape.SKIRT_Y) + ", vent " + rr(apex));
+		double lmn = 9, lmx = 0, smn = 9, smx = 0;
+		for (int gi = 0; gi < RoundShape.GORES; gi++) {
+			int[] q = RoundShape.riserOf(gi); double[] sp = RoundShape.point(gi, 0, 1, false, 60, 0, 0), mid2 = RoundShape.point(gi, 0.5, 1, true, 60, 0, 0);
+			double d = dist(sp, RoundShape.riser(q[0], q[1])); lmn = Math.min(lmn, d); lmx = Math.max(lmx, d);
+			smn = Math.min(smn, rr(mid2)); smx = Math.max(smx, rr(mid2));
+			ok(sp[0] * q[0] >= -1e-6 && sp[2] * q[1] >= -1e-6, "R8. gore " + gi + " lines run to the riser of its quarter");
+		}
+		ok(lmn > RoundShape.LINE - 0.5 && lmx < RoundShape.LINE + 0.5, "R8. lines " + lmn + ".." + lmx);
+		ok(smx / smn < 1.05, "R8. the skirt is round: " + smx / smn);
+		double gm = rr(RoundShape.point(5, 0.5, 0.7, true, 60, 0, 0)), gs = rr(RoundShape.point(5, 0, 0.7, true, 60, 0, 0));
+		ok(gm > gs + 0.1, "R8. gores bulge between the seams " + gm + " / " + gs);
+		// inflation: a streamer, the apex first (a mushroom), a small overshoot, breathing
+		double[] st = RoundShape.point(0, 0.5, 0, true, RoundShape.FILL_FROM, 0, 0);
+		double stMax = 0; for (double sv = 0; sv <= 1; sv += 0.1) stMax = Math.max(stMax, rr(RoundShape.point(0, 0.5, sv, true, RoundShape.FILL_FROM, 0, 0)));
+		ok(st[1] > RoundShape.SKIRT_Y + RoundShape.CROWN + 1.0 && stMax < 0.6, "R9. out of the bag: a long thin streamer, apex at " + st[1]);
+		double rhalf = RoundShape.FILL_FROM + 0.35 * (RoundShape.FULL_TICKS - RoundShape.FILL_FROM);
+		double ap = RoundShape.fill(0.0, rhalf), sk = RoundShape.fill(1.0, rhalf);
+		ok(ap > sk + 0.3, "R9. the apex fills first: " + ap + " / " + sk);
+		double over = 0; for (double t = 0; t < 60; t += 0.25) over = Math.max(over, rr(RoundShape.point(2, 0.5, 1, true, t, 0, 0)) / rr(RoundShape.point(2, 0.5, 1, true, 60, 0, 0)));
+		ok(over > 1.02 && over < 1.12, "R9. a small overshoot as the mouth snaps open: " + over);
+		double bmn = 9, bmx = 0; for (double t = 0; t < 200; t += 0.5) { double r0 = rr(RoundShape.point(2, 0.5, 1, true, 60, t, 0)); bmn = Math.min(bmn, r0); bmx = Math.max(bmx, r0); }
+		ok(bmx / bmn - 1 > 0.01 && bmx / bmn - 1 < 0.09, "R9. breathing: " + (bmx / bmn - 1));
+		// collapse: tipped downwind on the way, then a sheet flat on the ground ahead
+		double rhi = -9, rlo = 9, rz = 0, rzmin = 9, rxmin = 9, rxmax = -9; double[][] rdown = rpts(80, 120, 1.0, 0, 0);
+		for (double[] q : rdown) { rhi = Math.max(rhi, q[1]); rlo = Math.min(rlo, q[1]); rz += q[2]; rzmin = Math.min(rzmin, q[2]); rxmin = Math.min(rxmin, q[0]); rxmax = Math.max(rxmax, q[0]); }
+		ok(rlo >= RGROUND - 1e-9 && rhi < RGROUND + 0.35, "R10. landed round canopy lies flat: " + rlo + ".." + rhi);
+		ok(rz / rdown.length > 1.5 && rzmin > 1.5 && rxmax - rxmin > 3.5, "R10. ahead of the jumper, spread out: " + rz / rdown.length + ", nearest " + rzmin + ", wide " + (rxmax - rxmin));
+		double[][] rtip = rpts(80, 100, 0.4, 0, 0); double rtz = 0, rtHi = -9; for (double[] q : rtip) { rtz += q[2]; rtHi = Math.max(rtHi, q[1]); }
+		ok(rtz / rtip.length > 1.5 && rtHi > 0.5, "R10. tipping downwind on the way down: forward " + rtz / rtip.length + ", top " + rtHi);
+		double[] sw0 = RoundShape.swing(50, 0), sw1 = RoundShape.swing(50, 60);
+		ok(sw0[0] == 0 && sw0[1] == 0 && Math.abs(sw1[0]) <= 5 && Math.abs(sw1[1]) <= 3.5, "R11. the load swings only once the canopy is open, a few degrees");
+		boolean rfin = true;
+		for (double t = 0; t < 40; t += 0.5) for (double c = 0; c <= 1; c += 0.1) for (double[] q : rpts(t, t, c, 6, -12)) for (double v : q) rfin &= Double.isFinite(v);
+		ok(rfin, "R12. finite everywhere");
 		System.out.println("HARNESS fails=" + fails);
 	}
 }
@@ -200,6 +286,17 @@ MUTATIONS = [
     ("collapse never tips", ("parachute/ParachuteShape.java", "return 75.0 * smooth(clamp(collapse / 0.7, 0.0, 1.0));", "return 0.0;")),
     ("landed canopy never lies down", ("parachute/ParachuteShape.java", "return smooth(clamp((collapse - 0.25) / 0.75, 0.0, 1.0));", "return 0.0;")),
     ("lies on the jumper", ("parachute/ParachuteShape.java", "public static final double FLAT_HALF = 1.9, FLAT_Z = 2.6;", "public static final double FLAT_HALF = 1.9, FLAT_Z = 0.0;")),
+    ("round glides", ("parachute/ParachuteMath.java", "ROUND_SINK = 0.25, ROUND_DRIFT = 0.06,", "ROUND_SINK = 0.25, ROUND_DRIFT = 0.30,")),
+    ("round turns like a wing", ("parachute/ParachuteMath.java", "ROUND_HOLD = 0.0, ROUND_TURN = 1.6,", "ROUND_HOLD = 0.0, ROUND_TURN = 4.0,")),
+    ("cargo drifts", ("parachute/ParachuteMath.java", "return pull(s, 0.0, -CARGO_SINK, 0.0, open(ticks));", "return pull(s, 0.2, -CARGO_SINK, 0.0, open(ticks));")),
+    ("round fills from the skirt", ("parachute/RoundShape.java", "(inflation(deploy) - APEX_FIRST * s)", "(inflation(deploy) - APEX_FIRST * (1.0 - s))")),
+    ("no streamer", ("parachute/RoundShape.java", "yStream = skirtStream + (1.0 - s) * SLANT * 0.9 * q;", "yStream = skirtStream;")),
+    ("round pops open", ("parachute/RoundShape.java", "double c1 = 0.9, c3 = c1 + 1.0, t = q - 1.0;\n\t\treturn q <= 0 ? 0.0 : 1.0 + c3 * t * t * t + c1 * t * t;",
+                         "return q <= 0 ? 0.0 : 1.0;")),
+    ("round lies on the jumper", ("parachute/RoundShape.java", "public static final double FLAT_W = 1.8, FLAT_Z = 1.9, FLAT_LEN = 3.6;", "public static final double FLAT_W = 1.8, FLAT_Z = -1.0, FLAT_LEN = 3.6;")),
+    ("round stays up", ("parachute/RoundShape.java", "return smooth(clamp((collapse - 0.2) / 0.8, 0.0, 1.0));", "return 0.0;")),
+    ("lines to the wrong riser", ("parachute/RoundShape.java", "return new int[] {Math.sin(th) >= -1e-9 ? 1 : -1, Math.cos(th) >= -1e-9 ? 1 : -1};",
+                                 "return new int[] {Math.cos(th) >= -1e-9 ? 1 : -1, Math.sin(th) >= -1e-9 ? 1 : -1};")),
     ("cells apart", ("parachute/ParachuteShape.java", "* spread * (0.42 + 0.58 * Math.min(1.0, e)) * 1.03;", "* spread * (0.42 + 0.58 * Math.min(1.0, e)) * 0.85;")),
 ]
 
@@ -236,6 +333,24 @@ public final class ChuteSample {
 			}
 		}
 		put("riser", ParachuteShape.riser(-1)); put("riser", ParachuteShape.riser(1));
+		double[] r = ParachuteMath.start(0.1, vy, 0.2, -40.0);
+		for (int t = 1; t <= 300; t++) { ParachuteMath.stepRound(r, fw[(t / 41) % 3], sw[(t / 29) % 4], t); put("r" + t, r); }
+		double[] cg = ParachuteMath.start(0.45, 0.05, -0.2, 10.0);
+		for (int t = -6; t <= 120; t++) { ParachuteMath.stepCargo(cg, t); put("c" + t, cg); }
+		double[] rds = {0, 2, 4.5, 5, 6.25, 8, 9.5, 12, 15.75, 20, 26, 60}, rcs = {0, 0.15, 0.45, 0.8, 1}, rus = {0, 0.4, 1}, rss = {0, 0.3, 0.85, 1};
+		for (int di = 0; di < rds.length; di++) for (int ci = 0; ci < rcs.length; ci++) {
+			double d = rds[di], c = rcs[ci], time = d * 1.3 + c * 7;
+			double[] b = RoundShape.bag(d);
+			put("rbag" + di, b == null ? new double[] {-999} : b);
+			put("rsw" + di, RoundShape.swing(time, d));
+			put("rcp" + ci, RoundShape.collapsePitch(c), RoundShape.drape(c));
+			for (int g = 0; g < RoundShape.GORES; g += 5) for (double u : rus) for (double sv : rss) for (int o = 0; o < 2; o++) for (double[] f : pb) {
+				put("rp", RoundShape.place(g, u, sv, o == 1, d, time, f[0], f[1], c, RoundShape.drape(c), -1.42));
+				put("rf", RoundShape.fill(sv, d));
+			}
+		}
+		for (int g = 0; g < RoundShape.GORES; g++) { int[] q = RoundShape.riserOf(g); put("ro" + g, q[0], q[1]); }
+		put("rr", RoundShape.riser(-1, 1)); put("rr", RoundShape.riser(1, -1));
 		System.out.print(out);
 	}
 }
@@ -262,6 +377,23 @@ ds.forEach((d, di) => cs.forEach((c, ci) => {
   }
 }));
 put('riser', PS.riser(-1)); put('riser', PS.riser(1));
+const r = PM.start(0.1, vy, 0.2, -40.0);
+for (let t = 1; t <= 300; t++) { PM.stepRound(r, fw[Math.floor(t / 41) % 3], sw[Math.floor(t / 29) % 4], t); put('r' + t, r); }
+const cg = PM.start(0.45, 0.05, -0.2, 10.0);
+for (let t = -6; t <= 120; t++) { PM.stepCargo(cg, t); put('c' + t, cg); }
+const rds = [0, 2, 4.5, 5, 6.25, 8, 9.5, 12, 15.75, 20, 26, 60], rcs = [0, 0.15, 0.45, 0.8, 1], rus = [0, 0.4, 1], rss = [0, 0.3, 0.85, 1];
+rds.forEach((d, di) => rcs.forEach((c, ci) => {
+  const time = d * 1.3 + c * 7, b = RS.bag(d);
+  put('rbag' + di, b === null ? [-999] : b);
+  put('rsw' + di, RS.swing(time, d));
+  put('rcp' + ci, [RS.collapsePitch(c), RS.drape(c)]);
+  for (let g = 0; g < RS.GORES; g += 5) for (const u of rus) for (const sv of rss) for (let o = 0; o < 2; o++) for (const f of pb) {
+    put('rp', RS.place(g, u, sv, o === 1, d, time, f[0], f[1], c, RS.drape(c), -1.42));
+    put('rf', [RS.fill(sv, d)]);
+  }
+}));
+for (let g = 0; g < RS.GORES; g++) put('ro' + g, RS.riserOf(g));
+put('rr', RS.riser(-1, 1)); put('rr', RS.riser(1, -1));
 process.stdout.write(out.join('\n') + '\n');
 """
 
@@ -345,17 +477,21 @@ def body(text, head):
     return text[i:text.index("\n\t}\n", i)]
 
 
-for rel in ("parachute/ParachuteMath.java", "parachute/ParachuteShape.java"):
+for rel in ("parachute/ParachuteMath.java", "parachute/ParachuteShape.java", "parachute/RoundShape.java"):
     check("import " not in SRC[rel], f"{rel} is pure")
 NEW = {n: rd(p) for n, p in (("ParachuteMath", "parachute/ParachuteMath.java"), ("ParachuteShape", "parachute/ParachuteShape.java"),
                              ("ParachuteEntity", "parachute/ParachuteEntity.java"), ("ParachuteItem", "parachute/ParachuteItem.java"),
                              ("ParachuteRegistry", "parachute/ParachuteRegistry.java"), ("ParachuteEvents", "parachute/ParachuteEvents.java"),
                              ("ParachuteRenderer", "client/ParachuteRenderer.java"), ("ParachuteClientSetup", "client/ParachuteClientSetup.java"),
-                             ("ParachuteClientInput", "client/ParachuteClientInput.java"), ("ParachutePose", "client/ParachutePose.java"))}
+                             ("ParachuteClientInput", "client/ParachuteClientInput.java"), ("ParachutePose", "client/ParachutePose.java"),
+                             ("RoundShape", "parachute/RoundShape.java"), ("CargoChuteItem", "parachute/CargoChuteItem.java"),
+                             ("AirdropCrateItem", "parachute/AirdropCrateItem.java"), ("AirdropCrateEntity", "parachute/AirdropCrateEntity.java"),
+                             ("RoundCanopyDraw", "client/RoundCanopyDraw.java"), ("AirdropCrateRenderer", "client/AirdropCrateRenderer.java"))}
 for name, src in NEW.items():
     decl = re.findall(r"^\s*(?:public |private |protected |static |final |abstract )*(?:class|record|enum|interface) \w+", src, re.M)
     check(len(decl) == 1 and ("class " + name) in decl[0], f"15. {name}: one top-level class")
-common = "".join(NEW[n] for n in ("ParachuteMath", "ParachuteShape", "ParachuteEntity", "ParachuteItem", "ParachuteRegistry", "ParachuteEvents"))
+common = "".join(NEW[n] for n in ("ParachuteMath", "ParachuteShape", "ParachuteEntity", "ParachuteItem", "ParachuteRegistry", "ParachuteEvents",
+                                    "RoundShape", "CargoChuteItem", "AirdropCrateItem", "AirdropCrateEntity"))
 check("net.minecraft.client" not in common, "15. common classes carry no client classes")
 check("SimpleChannel" not in common and "registerMessage" not in common and "PacketDistributor" not in common,
       "15. no packets of our own (vanilla's vehicle moves and entity tracking)")
@@ -386,13 +522,13 @@ check(ld.find("setState(LANDED);") < ld.find("ejectPassengers();") and "rider.re
 check("public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {\n\t\treturn false;" in E and "resetFallDistance();" in body(E, "public void tick() {"),
       "17. the parachute's own fall is never handed to the rider")
 check("public void lerpTo(" in E and "lerp();" in E, "17. others interpolate the tracked moves")
-check("return getBoundingBox().inflate(5.0, 1.0, 5.0).expandTowards(0.0, 7.0, 0.0);" in E, "17. not culled by the jumper's box")
+check("return getBoundingBox().inflate(5.0, 1.0, 5.0).expandTowards(0.0, 8.5, 0.0);" in E, "17. not culled by the jumper's box")
 EV = NEW["ParachuteEvents"]
 check("event.getLevel().isClientSide() || !event.isDismounting()" in EV and "!p.isAlive() || p.isRemoved() || !p.isShiftKeyDown()" in EV
       and "chute.state() != ParachuteEntity.FLYING" in EV and "if (!chute.cutAway(event.getLevel().getGameTime())) {\n\t\t\tevent.setCanceled(true);" in EV,
       "18. sneak cuts away only after CUT_HOLD; landing, death and leaving dismount freely")
 IT = NEW["ParachuteItem"]
-check("return !p.onGround() && !p.isPassenger() && !p.isInWater()" in IT and "ParachuteEntity.deploy(level, player, getColor(stack));" in IT
+check("return !p.onGround() && !p.isPassenger() && !p.isInWater()" in IT and "ParachuteEntity.deploy(level, player, getColor(stack), kind);" in IT
       and "if (!level.isClientSide()) {" in body(IT, "public InteractionResultHolder<ItemStack> use(") and "implements DyeableLeatherItem" in IT,
       "19. used in the air (server spawns, dyeable)")
 RR = NEW["ParachuteRenderer"]
@@ -405,15 +541,65 @@ MX = json.loads((RES / "mixins.radaraddon.json").read_text(encoding="utf-8"))
 check("client.MixinHumanoidModelParachute" in MX["client"] and "ParachutePose.apply(" in rd("mixin/client/MixinHumanoidModelParachute.java")
       and '@At("TAIL")' in rd("mixin/client/MixinHumanoidModelParachute.java"), "21. hanging pose after vanilla's (client mixin)")
 REG = NEW["ParachuteRegistry"]
-check('ITEMS.register("parachute"' in REG and 'ENTITIES.register("parachute"' in REG and "com.yourname.radaraddon.parachute.ParachuteRegistry.register(bus);" in rd("RadarAddonMod.java"),
-      "22. new ids only, registered")
-for m in ("textures/entity/parachute_canopy.png", "textures/item/parachute.png", "textures/item/parachute_straps.png", "models/item/parachute.json"):
-    check((RES / "assets/radaraddon" / m).exists(), "22. asset " + m)
-check((RES / "data/radaraddon/recipes/parachute.json").exists(), "22. recipe")
+check(all(f'ITEMS.register("{n}"' in REG for n in ("paraglider", "parachute", "cargo_chute", "airdrop_crate"))
+      and 'ENTITIES.register("parachute"' in REG and 'ENTITIES.register("airdrop_crate"' in REG
+      and 'register("paraglider", () -> new ParachuteItem(ParachuteEntity.GLIDER))' in REG and 'register("parachute", () -> new ParachuteItem(ParachuteEntity.ROUND))' in REG
+      and "com.yourname.radaraddon.parachute.ParachuteRegistry.register(bus);" in rd("RadarAddonMod.java"),
+      "22. new ids only, registered: the square wing is the paraglider, the round canopy the parachute (user 11-11)")
+ITEMS_ART = {"paraglider": "paraglider_straps", "parachute": "parachute_straps", "cargo_chute": "cargo_chute_rig", "airdrop_crate": "airdrop_crate_wood"}
+for item, layer1 in ITEMS_ART.items():
+    for m in (f"textures/item/{item}.png", f"textures/item/{layer1}.png", f"models/item/{item}.json"):
+        check((RES / "assets/radaraddon" / m).exists(), "22. asset " + m)
+check((RES / "assets/radaraddon/textures/entity/parachute_canopy.png").exists(), "22. canopy fabric")
+for r in ("paraglider", "parachute", "cargo_chute"):
+    rj = json.loads((RES / f"data/radaraddon/recipes/{r}.json").read_text(encoding="utf-8"))
+    check(rj["result"]["item"] == f"radaraddon:{r}", f"22. recipe {r}")
+pats = [tuple(json.loads((RES / f"data/radaraddon/recipes/{r}.json").read_text(encoding="utf-8"))["pattern"]) for r in ("paraglider", "parachute", "cargo_chute")]
+check(len(set(pats)) == 3, "22. three different recipes")
 for lang in ("en_us", "zh_cn"):
     d = json.loads((RES / f"assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))
-    check(all(k in d for k in ("item.radaraddon.parachute", "item.radaraddon.parachute.tip1", "item.radaraddon.parachute.tip2", "entity.radaraddon.parachute")),
-          f"22. {lang}")
+    keys = [f"item.radaraddon.{n}{t}" for n in ("paraglider", "parachute", "cargo_chute", "airdrop_crate") for t in ("", ".tip1", ".tip2")]
+    check(all(k in d for k in keys + ["item.radaraddon.airdrop_crate.holds", "entity.radaraddon.parachute", "entity.radaraddon.airdrop_crate"]), f"22. {lang}")
+check(json.loads((RES / "assets/radaraddon/lang/zh_cn.json").read_text(encoding="utf-8"))["item.radaraddon.paraglider"] == "滑翔伞", "22. the square wing is called 滑翔伞")
+# PC-2: the round canopy and the airdrop
+check("private static final EntityDataAccessor<Byte> KIND" in E and 'tag.putByte("Kind", kind());' in E and "entityData.set(KIND, kind == ROUND ? ROUND : GLIDER);" in E,
+      "25. a jumper's canopy carries its kind (synced, saved)")
+check("ParachuteMath.stepRound(flight, fwd, strafe, age);" in fl and fl.index("if (round) {") < fl.index("ParachuteMath.stepRound("), "25. the round canopy flies ParachuteMath.stepRound")
+for n in ("ParachuteEntity", "AirdropCrateEntity"):
+    src = NEW[n]
+    check("implements IEntityAdditionalSpawnData" in src and "buf.writeVarInt(age);" in src and "age = buf.readVarInt();" in src,
+          f"25. {n}: a client that first sees it mid-air gets its age (the canopy is not drawn opening again)")
+check("if (e.kind() == ParachuteEntity.ROUND) {" in RR and "RoundCanopyDraw.draw(" in RR and "RoundShape.swing(time, deploy)" in RR, "25. renderer: the round canopy for the round kind, swinging")
+RD = NEW["RoundCanopyDraw"]
+check("RoundShape.place(g, u, s, outer, deploy, time, pitch, bank, collapse, drape, ground)" in RD and "RoundShape.riserOf(g)" in RD
+      and "outer ? ParachuteRenderer.cross(ds, du) : ParachuteRenderer.cross(du, ds)" in RD, "25. round canopy drawn from RoundShape, two skins lit their own way, lines by quarter")
+PO = NEW["ParachutePose"]
+check("boolean round = chute.kind() == ParachuteEntity.ROUND;" in PO, "25. a paratrooper's grip on the risers, feet together")
+CC = NEW["CargoChuteItem"]
+pk = body(CC, "public InteractionResult useOn(UseOnContext ctx) {")
+check("state.getValue(ChestBlock.TYPE) == ChestType.SINGLE" in CC and "return state.is(Blocks.BARREL);" in CC, "26. packs only single chests and barrels")
+check(pk.index("CompoundTag data = be != null ? be.saveWithoutMetadata() : null;") < pk.index("c.clearContent();") < pk.index("level.removeBlock(pos, false);"),
+      "26. contents read, then cleared, then the block goes: nothing drops, nothing doubles")
+check("player.mayUseItemAt(pos" in pk and "level.mayInteract(player, pos)" in pk and "if (!level.isClientSide()) {" in pk, "26. respects protection; the server packs")
+AE = NEW["AirdropCrateEntity"]
+af = body(AE, "private void fly() {")
+check("ParachuteMath.stepCargo(flight, openedAt() < 0 ? -1.0 : age - openedAt());" in af and "move(MoverType.SELF, v);" in af
+      and "getY() <= throwY - STATIC_DROP || age >= STATIC_MAX" in af and "entityData.set(OPENED, age);" in af
+      and "onGround() || isInWater() || isInLava() || still >= STILL_LANDED" in af and "if (level().isClientSide()) {\n\t\t\tlerp();\n\t\t\treturn;" in AE,
+      "27. the server flies the crate (free fall, the static line, the cargo canopy); clients interpolate")
+al = body(AE, "private void land() {")
+check("if (!isInLava()) {" in al and "canBeReplaced() && (onWorldGround(p) || isInWater())" in al and "placeChest(level, spot, state, data);" in al
+      and "item.setInvulnerable(true);" in al and "item.setUnlimitedLifetime();" in al and "AirdropCrateItem.of(state, data, color())" in al,
+      "27. lands as the chest on the world's ground or in water; on a ship's deck or in lava a crate item that cannot burn or despawn")
+check("return !level().getBlockState(below).getCollisionShape(level(), below).isEmpty();" in AE, "27. the world's own ground (a ship's deck is air in the world)")
+check("public boolean hurt(DamageSource source, float amount) {\n\t\treturn false;" in AE and "public boolean isPushable() {\n\t\treturn false;" in AE
+      and 'tag.put("Block", NbtUtils.writeBlockState(block()));' in AE and 'tag.put("Data", data);' in AE, "27. the crate cannot be destroyed and saves what it holds")
+AI = NEW["AirdropCrateItem"]
+check("level.noCollision(" in body(AI, "public InteractionResultHolder<ItemStack> use(") and "crate.carry(block(stack), data(stack), color(stack));" in AI
+      and "AirdropCrateEntity.placeChest(level, pos, block(stack), data(stack));" in body(AI, "public InteractionResult useOn(UseOnContext ctx) {")
+      and "stacksTo(1)" in AI, "27. the crate item: thrown into the air, or put back on a block")
+AR = NEW["AirdropCrateRenderer"]
+check("renderSingleBlock(e.block()" in AR and "RoundCanopyDraw.draw(" in AR and "if (!landed) {" in AR, "27. the crate drawn as its own block, the canopy over it")
 cv = Image.open(RES / "assets/radaraddon/textures/entity/parachute_canopy.png").convert("RGB")
 lum = [sum(cv.getpixel((x, y))) / 3 for x in range(32) for y in range(64)]
 check(cv.size == (64, 64) and min(lum) > 180 and max(lum) - min(lum) < 60, "23. canopy fabric: light, low contrast (the dye shows; not noisy)")

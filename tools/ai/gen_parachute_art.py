@@ -1,10 +1,17 @@
-"""PC-1 parachute art (user 11-10: "建模风格符合mc 但是又不能过于像素"): the canopy fabric and the pack icon.
+"""PC-1 / PC-2 canopy art (user 11-10: "建模风格符合mc 但是又不能过于像素"; 11-11: the square one is a paraglider, a
+parachute is round, and an airdrop chute too): the canopy fabric and the item icons.
   - canopy (textures/entity/parachute_canopy.png, 64 x 64): the dye tints it (vertex colour), so it is near white with
     low-contrast detail only - a fine ripstop grid, the rib seams at the tile's sides (u 0..0.5 is one cell, rib to rib),
     reinforced bands at the nose and the tail; a plain white corner for the lines, bag and harness. Over a 2.6 block
     chord that is a finer weave than a block's 16 px, still pixel art, never noisy;
-  - pack (textures/item/parachute.png, tinted; parachute_straps.png, not): a packed square container with its fold
-    lines, black harness straps with steel buckles, a red ripcord handle.
+  - paraglider (textures/item/paraglider.png, tinted; paraglider_straps.png, not): a packed square container with its
+    fold lines, black harness straps with steel buckles, a red ripcord handle;
+  - parachute (round, textures/item/parachute.png, tinted; parachute_straps.png, not): a paratrooper's main pack -
+    wider, softer, a bulging bottom - its straps, and the yellow static line stowed across the top with its hook;
+  - cargo chute (cargo_chute.png, tinted; cargo_chute_rig.png, not): the canopy rolled in a bundle, tie bands, the
+    steel clevis and the dark suspension webbing;
+  - airdrop crate (airdrop_crate.png, tinted: the chute on top; airdrop_crate_wood.png, not: the crate).
+Every pack's tinted layer is light greys so the dye shows.
 Run: python tools/ai/gen_parachute_art.py
 """
 from pathlib import Path
@@ -92,17 +99,144 @@ def straps():
     return im
 
 
+def round_pack():
+    """Tinted: a paratrooper's main pack - wider than tall, rounded, the bottom bulging, two folds."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    light, mid, dark, edge = hx("#e8e8e8"), hx("#cfcfcf"), hx("#a9a9a9"), hx("#6e6e6e")
+    rows = {4: (4, 11), 5: (3, 12), 6: (2, 13), 7: (2, 13), 8: (2, 13), 9: (2, 13), 10: (2, 13), 11: (2, 13), 12: (3, 12), 13: (4, 11)}
+    for y, (a, b) in rows.items():
+        for x in range(a, b + 1):
+            px[x, y] = light
+        px[a, y] = edge
+        px[b, y] = edge
+    for x in range(4, 12):
+        px[x, 4] = edge
+        px[x, 13] = edge
+    for y in range(6, 13):
+        px[3, y] = mid
+        px[12, y] = mid
+    for x in range(3, 13):
+        px[x, 8] = dark       # the closing flap
+        px[x, 11] = mid       # the bulge's fold
+    return im
+
+
+def round_straps():
+    """Untinted: shoulder straps, the yellow static line stowed across the top in loops, its steel snap hook."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    strap, strap_hi, buckle = hx("#26282a"), hx("#3c3f42"), hx("#b9bcc0")
+    line, line_dk, hook = hx("#d8b432"), hx("#9c7f1c"), hx("#d6d9dc")
+    for y in range(3, 16):
+        px[5, y] = strap_hi if y % 3 == 0 else strap
+        px[10, y] = strap_hi if y % 3 == 0 else strap
+    px[5, 10] = buckle
+    px[10, 10] = buckle
+    for x in range(3, 13):
+        px[x, 2] = line if x % 2 else line_dk
+        px[x, 3] = line_dk if x % 2 else line
+    px[13, 2] = line
+    px[14, 1] = hook
+    px[14, 2] = hook
+    px[15, 2] = hook
+    return im
+
+
+def cargo_chute():
+    """Tinted: the cargo canopy rolled up in a fat bundle."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    light, mid, edge = hx("#e8e8e8"), hx("#cfcfcf"), hx("#6e6e6e")
+    rows = {5: (4, 11), 6: (3, 12), 7: (2, 13), 8: (2, 13), 9: (2, 13), 10: (2, 13), 11: (3, 12), 12: (4, 11)}
+    for y, (a, b) in rows.items():
+        for x in range(a, b + 1):
+            px[x, y] = light if (x + y) % 5 else mid
+        px[a, y] = edge
+        px[b, y] = edge
+    for x in range(4, 12):
+        px[x, 5] = edge
+        px[x, 12] = edge
+    return im
+
+
+def cargo_rig():
+    """Untinted: two tie bands round the bundle, the dark webbing up to a steel clevis."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    band, web, steel, steel_dk = hx("#3b3f2c"), hx("#2a2c2e"), hx("#c4c8cc"), hx("#7d8186")
+    for y in range(5, 13):
+        px[5, y] = band
+        px[10, y] = band
+    for (x, y) in ((7, 4), (8, 4), (6, 3), (9, 3), (7, 2), (8, 2)):
+        px[x, y] = web
+    for (x, y) in ((7, 0), (8, 0), (6, 1), (9, 1)):
+        px[x, y] = steel
+    px[7, 1] = steel_dk
+    px[8, 1] = steel_dk
+    return im
+
+
+def crate_chute():
+    """Tinted: the chute bundle on the crate's lid, its lines to the corners."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    light, mid, edge = hx("#e8e8e8"), hx("#cfcfcf"), hx("#6e6e6e")
+    for y in range(1, 6):
+        for x in range(4, 12):
+            px[x, y] = light if (x + y) % 4 else mid
+    for x in range(4, 12):
+        px[x, 1] = edge
+        px[x, 5] = edge
+    for y in range(1, 6):
+        px[4, y] = edge
+        px[11, y] = edge
+    return im
+
+
+def crate_wood():
+    """Untinted: a plank crate with iron corners, the dark lines from the bundle to its top corners."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    plank, plank_dk, plank_hi, iron, line = hx("#9a7448"), hx("#6f5232"), hx("#b48a58"), hx("#8d9196"), hx("#2a2c2e")
+    for y in range(7, 16):
+        for x in range(1, 15):
+            px[x, y] = plank_dk if y in (7, 11, 15) else (plank_hi if y in (8, 12) else plank)
+    for y in range(7, 16):
+        px[1, y] = plank_dk
+        px[14, y] = plank_dk
+        px[7, y] = plank_dk if y % 2 else plank
+    for (x, y) in ((1, 7), (14, 7), (1, 15), (14, 15), (2, 7), (13, 7)):
+        px[x, y] = iron
+    for (x, y) in ((3, 6), (2, 6), (12, 6), (13, 6)):
+        px[x, y] = line
+    return im
+
+
+def model(name, layer1):
+    (RES / f"models/item/{name}.json").write_text(json.dumps(
+        {"parent": "minecraft:item/generated",
+         "textures": {"layer0": f"radaraddon:item/{name}", "layer1": f"radaraddon:item/{layer1}"}}, indent=2) + "\n",
+        encoding="utf-8")
+
+
 def main():
     (RES / "textures/entity").mkdir(parents=True, exist_ok=True)
     (RES / "textures/item").mkdir(parents=True, exist_ok=True)
     canopy().save(RES / "textures/entity/parachute_canopy.png")
-    pack().save(RES / "textures/item/parachute.png")
-    straps().save(RES / "textures/item/parachute_straps.png")
-    (RES / "models/item/parachute.json").write_text(json.dumps(
-        {"parent": "minecraft:item/generated",
-         "textures": {"layer0": "radaraddon:item/parachute", "layer1": "radaraddon:item/parachute_straps"}}, indent=2) + "\n",
-        encoding="utf-8")
-    print("parachute art written")
+    pack().save(RES / "textures/item/paraglider.png")
+    straps().save(RES / "textures/item/paraglider_straps.png")
+    round_pack().save(RES / "textures/item/parachute.png")
+    round_straps().save(RES / "textures/item/parachute_straps.png")
+    cargo_chute().save(RES / "textures/item/cargo_chute.png")
+    cargo_rig().save(RES / "textures/item/cargo_chute_rig.png")
+    crate_chute().save(RES / "textures/item/airdrop_crate.png")
+    crate_wood().save(RES / "textures/item/airdrop_crate_wood.png")
+    model("paraglider", "paraglider_straps")
+    model("parachute", "parachute_straps")
+    model("cargo_chute", "cargo_chute_rig")
+    model("airdrop_crate", "airdrop_crate_wood")
+    print("canopy art written")
 
 
 if __name__ == "__main__":

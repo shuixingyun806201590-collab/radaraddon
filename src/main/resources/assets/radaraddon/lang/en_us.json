@@ -2603,8 +2603,19 @@
   "block.radaraddon.rappel_anchor": "Rappel Anchor",
   "radaraddon.rappel_anchor.tooltip": "Hang it under a beam sticking out of the cabin door, or under the belly: the rope drops from its bottom to the ground or a deck (48 blocks at most)",
   "radaraddon.rappel_anchor.tooltip2": "Right click or redstone: rope down / up. On the rope: let go of the keys to slide down fast, sneak to brake, forward / jump to climb",
+  "item.radaraddon.paraglider": "Paraglider",
+  "item.radaraddon.paraglider.tip1": "Use in the air to pull the square wing (dye it like leather)",
+  "item.radaraddon.paraglider.tip2": "Under canopy: W dive, S brake, A / D turn, jump to flare before touchdown, hold sneak 1 s to cut away",
   "item.radaraddon.parachute": "Parachute",
-  "item.radaraddon.parachute.tip1": "Use in the air to pull the canopy (dye it like leather)",
-  "item.radaraddon.parachute.tip2": "Under canopy: W dive, S brake, A / D turn, jump to flare before touchdown, hold sneak 1 s to cut away",
-  "entity.radaraddon.parachute": "Parachute"
+  "item.radaraddon.parachute.tip1": "Use in the air to pull the round canopy (dye it like leather)",
+  "item.radaraddon.parachute.tip2": "Under canopy: W / S slip forward / hold with the risers, A / D turn slowly, hold sneak 1 s to cut away",
+  "item.radaraddon.cargo_chute": "Cargo Chute",
+  "item.radaraddon.cargo_chute.tip1": "Sneak-use on a chest or barrel: packs it, contents and all, into an airdrop crate",
+  "item.radaraddon.cargo_chute.tip2": "Dye it like leather (the canopy's colour)",
+  "item.radaraddon.airdrop_crate": "Airdrop Crate",
+  "item.radaraddon.airdrop_crate.holds": "Holds: %s",
+  "item.radaraddon.airdrop_crate.tip1": "Use into the air to throw it out: the static line opens the chute, it lands as the chest again",
+  "item.radaraddon.airdrop_crate.tip2": "Use on a block to put it back down there",
+  "entity.radaraddon.parachute": "Parachute",
+  "entity.radaraddon.airdrop_crate": "Airdrop Crate"
 }

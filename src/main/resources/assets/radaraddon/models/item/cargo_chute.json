@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "radaraddon:item/cargo_chute",
+    "layer1": "radaraddon:item/cargo_chute_rig"
+  }
+}
