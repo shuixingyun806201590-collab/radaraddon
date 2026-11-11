@@ -659,7 +659,7 @@ public class TrackBonesCheck {
           : TrackPose.bogie(k, uf, TrackPose.lift(k, bc, bh), hydro, bh, right);
       TrackBones b = TrackBones.of(k, p, right, paired, bg, f[12].equals("1"), Double.parseDouble(f[13]), f[14].equals("1"), f[15].equals("1"), Double.NaN,
           f[16].equals("1"), new double[]{Double.parseDouble(f[17]), Double.parseDouble(f[18]), Double.parseDouble(f[19]), Double.parseDouble(f[20])},
-          f[21].equals("1"), vv);
+          f[21].equals("1"), vv, f.length <= 25 || f[25].equals("1"));
       StringBuilder sb = new StringBuilder("B " + b.stub);
       for (int i = 0; i < TrackBones.NAMES.length; i++)
         sb.append(" ").append(b.posY[i]).append(" ").append(b.posZ[i]).append(" ").append(b.rotX[i]).append(" ").append(b.hidden[i] ? 0 : 1)
@@ -697,6 +697,8 @@ def bones_checks(AC, jdk):
     cells += [(kind, c) for kind in G.KINDS for c in AC.ch_cases(kind)]
     # VV-1 谢尔曼 VVSS：辐条轮照搬负重轮姿态（VVSS 组本身在 mount_cases 里，臂接点一起查）
     cells += [(G.VV_KIND, c) for c in AC.vv_cases()]
+    # VV-3 托带轮不画（上段从上面过）的 VVSS 组头格：托带轮 / 支臂藏起来、不转
+    cells += [(kind, dict(c, vv_roller=False)) for kind, c in list(cells) if c.get("vvss") and c["bogie"] is not None]
     b01 = lambda v: "1" if v else "0"
     lines = []
     for kind, c in cells:
@@ -705,7 +707,7 @@ def bones_checks(AC, jdk):
         lines.append(f"{G.KINDS[kind]['id']} {c['comp']!r} {b01(c['right'])} {b01(c['front'])} {b01(c['back'])} {c['off'][0]} {c['off'][1]} "
                      f"{b01(c['skirt'])} {c['hydro']!r} {b01(c['paired'])} {bc!r} {bh!r} {b01(c['road_dead'])} {rest!r} {b01(c['end_dead'])} "
                      f"{b01(c['end_gone'])} {b01(c.get('interleave'))} {c['il_slot'][0]!r} {c['il_slot'][1]!r} "
-                     f"{1.0 if c['il_slot'][2] else 0.0} {1.0 if c['il_slot'][3] else 0.0} {b01(c.get('christie'))} {b01(c.get('vvss'))} {c.get('drop', 0)} {c.get('big', 0)}".replace("nan", "NaN"))
+                     f"{1.0 if c['il_slot'][2] else 0.0} {1.0 if c['il_slot'][3] else 0.0} {b01(c.get('christie'))} {b01(c.get('vvss'))} {c.get('drop', 0)} {c.get('big', 0)} {b01(c.get('vv_roller', True))}".replace("nan", "NaN"))
     src = [WHEEL / f"{n}.java" for n in PURE + ["TrackBones"]]
     with tempfile.TemporaryDirectory(prefix="radar-track-bones-") as folder:
         h = Path(folder) / "TrackBonesCheck.java"
@@ -825,6 +827,101 @@ def bogie_checks(G, jdk):
     sr = S.get("stopRate", [])
     check(len(sr) == 6 and abs(sr[0] - sr[2]) < 1e-9 and abs(sr[1] - sr[3]) < 1e-9 and sr[4:] == [16.0, 6.0],
           f"F R4 支架摆角限位刚度按车型（TrackBogie.stop：轻 16k、重 6k）：越限 Fa / Fb = k·P ± stop·k·e/2（调生产 springs 带 stop 的重载）：{sr}")
+
+
+ROLLER_HARNESS = r"""
+package com.yourname.radaraddon.vehicle.wheel;
+public class TrackRollerCheck {
+  public static void main(String[] a) throws Exception {
+    for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(a[0]))) {
+      String[] f = line.trim().split(" ");
+      int n = Integer.parseInt(f[0]);
+      double[] us = new double[n];
+      for (int i = 0; i < n; i++) us[i] = Double.parseDouble(f[1 + i]);
+      int dyF = Integer.parseInt(f[1 + n]), dzF = Integer.parseInt(f[2 + n]), dyR = Integer.parseInt(f[3 + n]), dzR = Integer.parseInt(f[4 + n]);
+      double lf = Double.parseDouble(f[5 + n]), lr = Double.parseDouble(f[6 + n]);
+      int bf = Integer.parseInt(f[7 + n]), bb = Integer.parseInt(f[8 + n]);
+      TrackLoop lp = TrackLoop.of(WheelKind.TRACK_HEAVY, us, dyF, dzF, dyR, dzR, lf, lr, null, TrackLoop.opts(bf, bb, true));
+      StringBuilder sb = new StringBuilder("R");
+      for (int i = 0; i < n; i++) sb.append(" ").append(lp.rollerUp(i) ? 1 : 0);
+      System.out.println(sb);
+    }
+  }
+}
+"""
+
+
+def vv_roller_checks(G, jdk):
+    """VV-3 托带轮画不画（上段压在这组的托带轮圆上才画，两端端轮比悬挂高、上段从上面过就不画）：geometry.vv_rollers_up =
+    生产 TrackLoop.rollerUp（渲染器 layoutLoop 用它）= 预览 JS vvRollersUp，逐组一致，且两种都出现（小端轮压、大端轮不压）。"""
+    import json
+    kind = G.VV_KIND
+    sc, top, dr = G.static_comp(kind), G.KINDS[kind]["travel"], -G.bogie_droop(kind) / G.PX
+    cases = []
+    for n in (3, 4, 6):
+        for pat in ([sc] * n, [top if i % 2 else dr for i in range(n)], [dr] * n):
+            us = [G.lift_px(kind, c, 0.0) for c in pat]
+            for big in ((0, 0), (2, 1), (1, 0), (0, 2)):
+                for (dyf, dzf), (dyr, dzr) in (((0, 0), (0, 0)), ((-2, 0), (-2, 0)), ((8, 6), (0, 0)), ((0, 0), (22, 20)), ((-2, 3), (12, 6))):
+                    lyf, lyr = G.loop_dy(dyf, G.VV_DROP, big[0]), G.loop_dy(dyr, G.VV_DROP, big[1])
+                    lifts = (G.end_lift(kind, dyf, us[0], False), G.end_lift(kind, dyr, us[-1], False))
+                    cases.append((n, us, lyf, dzf, lyr, dzr, lifts, big))
+    want = []
+    for n, us, lyf, dzf, lyr, dzr, lifts, big in cases:
+        cs = G.row_circles(kind, us, (lyf, dzf), (lyr, dzr), lifts, None, big=big, vv=True)
+        up = G.vv_rollers_up(cs, G.loop(cs))
+        want.append([1 if i in up else 0 for i in range(n)])
+    rollers = [{c[4] for c in G.row_circles(kind, us, (lyf, dzf), (lyr, dzr), lifts, None, big=big, vv=True) if c[3] == "roller"}
+               for n, us, lyf, dzf, lyr, dzr, lifts, big in cases]
+    n_up = sum(sum(w) for w in want)
+    n_down = sum(len(r) for r in rollers) - n_up
+    suffix = ".exe" if os.name == "nt" else ""
+    javac = str(Path(jdk) / "bin" / ("javac" + suffix)) if jdk else shutil.which("javac")
+    if not javac or not Path(javac).is_file():
+        javac = shutil.which("javac")
+    node = shutil.which("node")
+    if not javac or not node:
+        check(False, "javac / node available for VV-3 roller checks")
+        return
+    java = str(Path(javac).with_name("java" + suffix))
+    with tempfile.TemporaryDirectory(prefix="radar-track-roller-") as folder:
+        h = Path(folder) / "TrackRollerCheck.java"
+        h.write_text(ROLLER_HARNESS, encoding="utf-8")
+        cfg = Path(folder) / "cases.txt"
+        cfg.write_text("\n".join(f"{n} {' '.join(repr(u) for u in us)} {lyf} {dzf} {lyr} {dzr} {lifts[0]!r} {lifts[1]!r} {big[0]} {big[1]}"
+                                  for n, us, lyf, dzf, lyr, dzr, lifts, big in cases) + "\n", encoding="utf-8")
+        src = [WHEEL / f"{x}.java" for x in PURE]
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, src), str(h)], capture_output=True, text=True)
+        if r.returncode != 0:
+            check(False, "VV-3 TrackLoop.rollerUp 编译：" + r.stderr[-600:])
+            return
+        out = subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackRollerCheck", str(cfg)],
+                             check=True, capture_output=True, text=True).stdout.splitlines()
+    jv = [[int(v) for v in line.split()[1:]] for line in out]
+    B = load("tr_build", ART / "build.py")
+    t = (ART / "preview" / "template.html").read_text(encoding="utf-8")
+    js = t[t.index("// ---------- 姿态与环带"):t.index("// ---------- 贴图")]
+    consts = B.preview_payload({}, "", [], "")["consts"]
+    kinds = {k: {"params": dict(v, x_c=G.x_c(k), static=G.static_comp(k), road_r=G.road_r(k), r=G.r_px(k), y_b0=G.y_b0(k),
+                                rho_s=G.sprocket_rho(k), y_i=G.idler_y(k), y_s=G.sprocket_y(k), contact_r=G.contact_r(k),
+                                susp_max=G.susp_max(k), fender_dy=G.fender_dy_max(k), wheel_ri=G.end_wheel_r(k, True),
+                                wheel_rs=G.end_wheel_r(k, False), bogie_droop=G.bogie_droop(k))} for k, v in G.KINDS.items()}
+    jc = [(kind, us, [lyf, dzf], [lyr, dzr], list(lifts), list(big), n) for n, us, lyf, dzf, lyr, dzr, lifts, big in cases]
+    srcj = ("const PI = Math.PI, TWO_PI = 2 * Math.PI, EPS = 1e-9;\nconst DATA = " + json.dumps({"consts": consts, "kinds": kinds}) +
+            ";\nconst C = DATA.consts;\n" + js + "\nconst cases = " + json.dumps(jc) +
+            ";\nconsole.log(JSON.stringify(cases.map(c => { const cs = rowCircles(c[0], c[1], c[2], c[3], c[4], undefined, true, c[5]);"
+            " const up = vvRollersUp(cs, loop(cs)); return [...Array(c[6]).keys()].map(i => up.has(i) ? 1 : 0); })));\n")
+    with tempfile.TemporaryDirectory(prefix="radar-track-js-roller-") as folder:
+        f = Path(folder) / "r.js"
+        f.write_text(srcj, encoding="utf-8")
+        js_out = json.loads(subprocess.run([node, str(f)], capture_output=True, text=True, check=True).stdout)
+    check(jv == want and js_out == want and n_up > 0 and n_down > 0,
+          f"VV-3 托带轮画不画（上段压在托带轮圆上 ≤ {G.VV_ROLLER_TOUCH} px）：geometry.vv_rollers_up = TrackLoop.rollerUp = JS vvRollersUp"
+          f"（{len(cases)} 排：3 / 4 / 6 格 × 减震 × 大小端轮 × 端轮偏移；压 {n_up} 组、不压 {n_down} 组；"
+          f"Java 不符 {sum(a != b for a, b in zip(jv, want))}、JS 不符 {sum(a != b for a, b in zip(js_out, want))}）")
+    rend = (ROOT / "src/main/java/com/yourname/radaraddon/client/TrackRenderer.java").read_text(encoding="utf-8")
+    check("c.setVvRollerUp(loop.rollerUp(i))" in rend and "christie(s), vv, be.vvRollerUp());" in rend,
+          "VV-3 渲染器：排尾格 layoutLoop 按本帧环带给每组写托带轮压不压（TrackLoop.rollerUp），组头格 TrackBones 按它藏托带轮 / 支臂")
 
 
 def js_bogie(G):
@@ -1272,6 +1369,7 @@ def main():
     belt_unit(args.jdk or os.environ.get("JAVA_HOME"))
     bogie_checks(G, args.jdk or os.environ.get("JAVA_HOME"))
     bones_checks(AC, args.jdk or os.environ.get("JAVA_HOME"))
+    vv_roller_checks(G, args.jdk or os.environ.get("JAVA_HOME"))
     js_parity(G)
     js_bogie(G)
     js_bones(G)

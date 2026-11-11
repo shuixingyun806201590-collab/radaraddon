@@ -713,6 +713,19 @@ function loopRest(lp, z, r) {
     if (s >= lp.bottom) return best;
   }
 }
+// VV-3 上段（弧长 bottom → 总长里沿 −z 走的部分）每 0.25 px 取点离圆心 (z, y) 的最近距离 − r（geometry.loop_top_gap 同式）
+function loopTopGap(lp, z, y, r) {
+  let best = Infinity;
+  for (let q = 0; ; q++) {
+    const s = Math.min(lp.len, lp.bottom + 0.25 * q), [py, pz, , tz] = loopPoint(lp, s);
+    if (tz < 0) best = Math.min(best, Math.hypot(pz - z, py - y) - r);
+    if (s >= lp.len) return best;
+  }
+}
+// VV-3 上段压在哪几组的托带轮上（组内车头格号；geometry.vv_rollers_up 同式）：两端端轮比悬挂高、上段从上面过的组不画托带轮 + 支臂
+function vvRollersUp(cs, lp) {
+  return new Set(cs.filter(c => c[3] === "roller" && loopTopGap(lp, c[0], c[1], c[2]) <= C.VV_ROLLER_TOUCH).map(c => c[4]));
+}
 // TU-1 drop = 负重轮整排下移 px（TrackPose.of 同式）：负重轮 / 摆臂 / 端头 / 支柱往下 drop，端轮 / 曲柄 / 撑臂不动，端格画不画负重轮按 dy + drop
 function pose(kind, comp, d, right, front, back, off, skirt, drop, bigCode) {
   const p = P(kind), type = cellType(front, back), u = susp(kind, comp), sign = right ? -1 : 1, mz = right ? 1 : -1, d16 = d * 16, dl = drop || 0;
@@ -797,14 +810,14 @@ function vvGeo(kind, uF, uR, mz) {
   const seat = C.VV_SEAT_Y + Math.max(-C.VV_SEAT_LOW, Math.min(C.VV_SEAT_GAIN * (uF + uR) / 2, l0 - C.VV_SEAT_GAP));
   return [py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, C.VV_CAP_Y - (seat + C.VV_SEAT_HALF)];
 }
-function vvssPose(kind, uF, uR, right) {
+function vvssPose(kind, uF, uR, right, roller = true) {
   const mz = right ? 1 : -1, g0 = vvGeo(kind, 0, 0, 1), g = vvGeo(kind, uF, uR, mz), zc = mz * 8 - 8;
   return { vv_bracket: [0, zc, 0, true],
            vv_arm_f: [0, g[1] - g0[1], Math.atan2(g[4], -g[3]), true, g[5] / g0[5]],
            vv_arm_r: [0, g[2] - g0[2], Math.atan2(-g[7], g[6]), true, g[8] / g0[8]],
-           vv_seat: [0, zc, 0, true, 1, right ? 0 : Math.PI, 0, 0],   // VV-3 托带轮支臂 + 托板（左侧再转 180°，托带轮仍在后面）
+           vv_seat: [0, zc, 0, roller, 1, right || !roller ? 0 : Math.PI, 0, 0],   // VV-3 托带轮支臂（左侧再转 180°，托带轮仍在后面）
            vv_spring: [g[9] - g0[9], zc, -Math.PI / 2, true, g[10] / g0[10]],
-           vv_roller: [0, zc * (8 + C.VV_ROLLER_DZ) / 8, 0, true],
+           vv_roller: [0, zc * (8 + C.VV_ROLLER_DZ) / 8, 0, roller],
            bogie_strut: [0, zc, Math.PI / 2, false, 1] };
 }
 
@@ -1011,6 +1024,13 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
   const lyF = big[0] ? fo[0] : fo[0] + dAll, lyR = big[1] ? ro[0] : ro[0] + dAll;
   // 挂着小端轮的端格不参加 VVSS 成组；装了大端轮、有负重轮的端格参加
   const vr = row.vvss ? vvRange(nn, !!big[0] && endRoad(kind, true, lyF, fo[1], big[0]), !!big[1] && endRoad(kind, false, lyR, ro[1], big[1])) : null;
+  // VV-3 上段压在哪几组的托带轮上（同渲染器 layoutLoop：本帧的环带），其余组不画托带轮 + 支臂
+  let up = null;
+  if (row.vvss && nn > 1) {
+    const u0 = comps.map(c => susp(kind, c)), cs0 = rowCircles(kind, u0, [lyF, fo[1]], [lyR, ro[1]],
+      [endLift(kind, fo[0], u0[0], row.skirt), endLift(kind, ro[0], u0[nn - 1], row.skirt)], undefined, true, big);
+    up = vvRollersUp(cs0, loop(cs0));
+  }
   row.cells.forEach((c, i) => {
     const q = pose(kind, comps[i], dist, row.right, c.front, c.back, offOf(c, fo, ro), row.skirt, dAll,
                    c.type === FRONT_END ? big[0] : c.type === REAR_END ? big[1] : 0);
@@ -1020,7 +1040,7 @@ function poseRow(row, kind, comps, dist, fo, ro, dmg, override) {
     if (j >= 0 && (row.vvss || !(dmg && !(dmg.road[i] > 0 && dmg.road[j] > 0)))) {
       q.road_arm = q.road_arm.slice(); q.road_arm[3] = false; q.road_tbar = q.road_tbar.slice(); q.road_tbar[3] = false;
       if (j > i) {
-        Object.assign(q, row.vvss ? vvssPose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right)
+        Object.assign(q, row.vvss ? vvssPose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right, !up || up.has(i))
           : bogiePose(kind, susp(kind, comps[i]), susp(kind, comps[j]), row.right));
         // TU-1 平衡肘整组跟负重轮下移（VV-2 VVSS 支架不随自带的 VV_DROP）
         const sh = row.vvss ? dAll - C.VV_DROP : dAll;

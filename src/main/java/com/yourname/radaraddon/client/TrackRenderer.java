@@ -109,7 +109,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		// IL-1 重型交错负重轮履带（方块决定，种类仍是重型）：虎王式两排错开的双片轮，轮位按整排排（ilSlot）
 		boolean il = interleave(s);
 		TrackBones b = TrackBones.of(be.kind(), p, be.rightSide(), mate != null, bg, roadDead, be.lostRestPx(), endDead, be.endGone(),
-				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null, christie(s), vv);
+				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null, christie(s), vv, be.vvRollerUp());
 		for (int i = 0; i < TrackBones.NAMES.length; i++) apply(model, b, i);
 		stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];
 		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, partialTick, packedLight) : 0);
@@ -216,6 +216,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			// 打坏的负重轮搭在下段履带上的轮心高：环带系 → 方块系（TU-1 A 往下 D）
 			double rest = !lost[i] ? Double.NaN : exact ? loop.rest(-16.0 * (n - 1 - i), TrackPose.contactR(kind)) : cache.rest(i, partial);
 			if (c != null) c.setLostRestPx(drop == 0 ? rest : rest - drop);
+			// VV-3 上段压在这组的托带轮上才画托带轮 + 支臂（两端端轮比悬挂高、上段从上面过就不画）
+			if (c != null && (opts & TrackLoop.OPT_VV) != 0) c.setVvRollerUp(loop.rollerUp(i));
 		}
 		// TR-5 断带：本地断带链条在铺（挂着的跟环带、铺下的按世界坐标）→ 整条由 TrackUnwindView 摆
 		unwindDrawn = breakCell >= 0 && unwindView.layout(be, n, partial, cellLight);

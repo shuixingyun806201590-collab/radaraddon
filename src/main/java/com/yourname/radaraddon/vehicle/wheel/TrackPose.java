@@ -578,6 +578,8 @@ public final class TrackPose {
 	public static final double VV_WHEEL_R = 5.5, VV_WHEEL_DY = 1.5, VV_WHEEL_DZ = 1.2, VV_ROLLER_DZ = 9.0;
 	public static final double VV_PIN_Y = HUB_Y - VV_DROP - VV_WHEEL_DY + 3.6, VV_PIN_DZ = 1.3, VV_SEAT_Y = 1.4, VV_SEAT_HALF = 0.35, VV_SEAT_GAIN = 0.4, VV_SEAT_GAP = 0.5,
 			VV_SEAT_LOW = 1.5, VV_CAP_Y = 8.6, VV_ROLLER_Y = 12.6, VV_ROLLER_R = 3.0;
+	/** VV-3 上段履带中心线离托带轮圆 ≤ 这么多 px（压在它上面）才画托带轮 + 支臂（{@link TrackLoop#rollerUp}；geometry.VV_ROLLER_TOUCH 同值）。 */
+	public static final double VV_ROLLER_TOUCH = 0.05;
 
 	/**
 	 * VV-2 VVSS 排参加配对的格 {lo, hi}（geometry.vv_range 同式）：有负重轮的格从车头起两两一组；端格只有装了大端轮（小端轮 / 曲柄不在）

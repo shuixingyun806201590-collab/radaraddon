@@ -119,6 +119,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	private double seenHp = -1;
 	private int breakLink = -1;
 	private double lostRestPx = Double.NaN;
+	/** VV-3 客户端画面：这格（VVSS 组内车头格）那组的托带轮上段压不压在上面（排尾格 layoutLoop 按环带写，{@link TrackLoop#rollerUp}）。 */
+	private boolean vvRollerUp = true;
 	/** TR-5 断带链条（排尾格）：服务端 = 物理 / 存档用的权威一份；客户端 = 按本地看到的车身位姿铺的画面一份（client.TrackUnwindView）。 */
 	@Nullable
 	private TrackUnwind unwind;
@@ -830,6 +832,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** TR-5 客户端画面：负重轮打坏（不进环带）时轮心搭在下段履带上的高 px（排尾格每帧算好写进来；NaN = 照本格减震画）。 */
 	public double lostRestPx() { return lostRestPx; }
 	public void setLostRestPx(double y) { lostRestPx = y; }
+	public boolean vvRollerUp() { return vvRollerUp; }
+	public void setVvRollerUp(boolean up) { vvRollerUp = up; }
 
 	/** TR-5 本排断带链条（排尾格；服务端权威 / 客户端画面各一份，见字段说明）。 */
 	@Nullable

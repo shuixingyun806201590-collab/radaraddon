@@ -463,7 +463,7 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
                        "IL_DZ": G.IL_DZ, "IL_BEAM_END": G.IL_BEAM_END, "IL_BEAM_OVER": G.IL_BEAM_OVER,
                        "VV_DROP": G.VV_DROP, "VV_PIN_Y": G.VV_PIN_Y, "VV_PIN_DZ": G.VV_PIN_DZ, "VV_SEAT_Y": G.VV_SEAT_Y,
                        "VV_SEAT_HALF": G.VV_SEAT_HALF[1], "VV_SEAT_GAIN": G.VV_SEAT_GAIN, "VV_SEAT_GAP": G.VV_SEAT_GAP,
-                       "VV_SEAT_LOW": G.VV_SEAT_LOW, "VV_CAP_Y": G.VV_CAP_Y, "VV_ROLLER_Y": G.VV_ROLLER_Y, "VV_ROLLER_R": G.VV_ROLLER_R,
+                       "VV_SEAT_LOW": G.VV_SEAT_LOW, "VV_CAP_Y": G.VV_CAP_Y, "VV_ROLLER_Y": G.VV_ROLLER_Y, "VV_ROLLER_R": G.VV_ROLLER_R, "VV_ROLLER_TOUCH": G.VV_ROLLER_TOUCH,
                        "VV_WHEEL_R": G.VV_WHEEL_R, "VV_WHEEL_DY": G.VV_WHEEL_DY, "VV_WHEEL_DZ": G.VV_WHEEL_DZ, "VV_ROLLER_DZ": G.VV_ROLLER_DZ}}
     for kind, mdl in models.items():
         cubes = []

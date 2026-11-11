@@ -94,6 +94,12 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
     items = []
     vr = G.vv_range(n, bool(bf) and G.end_road(kind, True, lyf, offs_f[1], bf), bool(bb) and G.end_road(kind, False, lyr, offs_r[1], bb)) \
         if vvss else None   # 挂着小端轮的端格不参加；装了大端轮、有负重轮的端格参加
+    up = None
+    if vvss and n > 1:   # VV-3 上段压在哪几组的托带轮上（同渲染器 layoutLoop：本帧的环带）
+        us0 = [G.lift_px(kind, c, hydro) for c in comps]
+        cs0 = G.row_circles(kind, us0, (lyf, offs_f[1]), (lyr, offs_r[1]),
+                            (G.end_lift(kind, offs_f[0], us0[0], skirt), G.end_lift(kind, offs_r[0], us0[-1], skirt)), lost, big=(bf, bb), vv=True)
+        up = G.vv_rollers_up(cs0, G.loop(cs0))
     lay = None
     if interleave and n > 1:
         lay = G.il_layout(kind, n, G.end_road(kind, True, offs_f[0], offs_f[1]), G.end_road(kind, False, offs_r[0], offs_r[1]), offs_f[1], offs_r[1])
@@ -108,8 +114,8 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
         mate = (G.bogie_mate(i, n, *vr) if vvss else G.bogie_mate(i, n)) if bogie else -1
         vb = {}
         if vvss and mate >= 0:   # VV-2 VVSS 组：渲染器最终姿态（成组的格不画扭杆臂，组内车头格画整组，托带轮按负重轮滚）
-            vb = {"paired": True, "bogie": G.vvss_pose(kind, G.lift_px(kind, comps[i], hydro), G.lift_px(kind, comps[mate], hydro), right)
-                  if mate > i else None}
+            vb = {"paired": True, "bogie": G.vvss_pose(kind, G.lift_px(kind, comps[i], hydro), G.lift_px(kind, comps[mate], hydro), right,
+                                                        up is None or i in up) if mate > i else None}
         if dmg and i in dmg:
             kw = dict({k: v for k, v in dmg[i].items() if k != "lost"}, **vb)
             if dmg[i].get("lost"):
@@ -474,12 +480,14 @@ def _rest(kind, us, of, orr, lifts, lost, i, vv=False, big=(0, 0)):
 
 
 def _cell(comp, right, front, back, off=(0, 0), skirt=True, hydro=0.0, paired=False, bogie=None, road_dead=False, road_rest=None,
-          end_dead=False, end_gone=False, interleave=False, il_slot=(-G.IL_DZ, G.IL_DZ, False, False), christie=False, vvss=False, drop=0, big=0):
+          end_dead=False, end_gone=False, interleave=False, il_slot=(-G.IL_DZ, G.IL_DZ, False, False), christie=False, vvss=False, drop=0, big=0,
+          vv_roller=True):
     """M1 一格的渲染器输入（TrackRenderer.preRender 给 TrackBones.of 的那些；bogie = 组内后一格 (压缩, 液气)，只给组内车头格；
     interleave / il_slot = IL-1 重型交错负重轮履带、本格轮位 il_layout）。"""
     return {"comp": comp, "right": right, "front": front, "back": back, "off": tuple(off), "skirt": skirt, "hydro": hydro, "paired": paired,
             "bogie": bogie, "road_dead": road_dead, "road_rest": road_rest, "end_dead": end_dead, "end_gone": end_gone,
-            "interleave": interleave, "il_slot": tuple(il_slot), "christie": christie, "vvss": vvss, "drop": drop, "big": big}
+            "interleave": interleave, "il_slot": tuple(il_slot), "christie": christie, "vvss": vvss, "drop": drop, "big": big,
+            "vv_roller": vv_roller}
 
 
 def cell_pose(kind, c):
@@ -489,7 +497,8 @@ def cell_pose(kind, c):
     if c["bogie"] is not None:
         cj, hj = c["bogie"]
         uf, ur = G.lift_px(kind, c["comp"], c["hydro"]), G.lift_px(kind, cj, hj)
-        bp = G.vvss_pose(kind, uf, ur, c["right"]) if c.get("vvss") else G.bogie_pose(kind, uf, ur, c["hydro"], hj, c["right"])
+        bp = G.vvss_pose(kind, uf, ur, c["right"], c.get("vv_roller", True)) if c.get("vvss") \
+            else G.bogie_pose(kind, uf, ur, c["hydro"], hj, c["right"])
     return G.render_pose(kind, p, c["right"], c["paired"], bp, c["road_dead"], c["road_rest"], c["end_dead"], c["end_gone"],
                          c.get("interleave", False), c.get("il_slot", (-G.IL_DZ, G.IL_DZ, False, False)), c.get("christie", False),
                          c.get("vvss", False))

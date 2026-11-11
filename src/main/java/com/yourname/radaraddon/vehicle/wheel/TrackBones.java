@@ -83,6 +83,16 @@ public final class TrackBones {
 	 */
 	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
 			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot, boolean christie, boolean vvss) {
+		return of(kind, p, right, paired, bogie, roadDead, roadRestPx, endDead, endGone, sprocketTurn, interleave, ilSlot, christie, vvss, true);
+	}
+
+	/**
+	 * 同上，{@code vvRoller} = VV-3 上段履带压在这组的托带轮上（{@link TrackLoop#rollerUp}）：false → 托带轮 + 支臂（vv_roller / vv_seat）不画，
+	 * 履带从上面过（两端端轮比悬挂高）。
+	 */
+	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
+			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot, boolean christie, boolean vvss,
+			boolean vvRoller) {
 		TrackBones b = new TrackBones();
 		boolean il = interleave && !paired;
 		double cx = kind.anchorSide * 16.0, pl = TrackPose.plateFace(kind), hub = TrackPose.HUB_Y;
@@ -170,11 +180,11 @@ public final class TrackBones {
 		b.scaleZ[VV_ARM_F] = vv ? bogie[5] : 1.0;
 		b.set(VV_ARM_R, vv ? down(bogie[6], dv) : 0.0, vv ? bogie[7] : 0.0, vv ? bogie[8] : 0.0, !vv);
 		b.scaleZ[VV_ARM_R] = vv ? bogie[9] : 1.0;
-		b.set(VV_SEAT, vv ? down(bogie[10], dv) : 0.0, vv ? bogie[11] : 0.0, 0.0, !vv);
-		b.rotY[VV_SEAT] = vv && !right ? Math.PI : 0.0;   // VV-3 托带轮支臂 + 托板：左侧整组转了 180°，再转回来，托带轮仍在后面
+		b.set(VV_SEAT, vv && vvRoller ? down(bogie[10], dv) : vv ? bogie[10] : 0.0, vv ? bogie[11] : 0.0, 0.0, !vv || !vvRoller);   // 不画的不下移（同 geometry.render_pose）
+		b.rotY[VV_SEAT] = vv && vvRoller && !right ? Math.PI : 0.0;   // VV-3 托带轮支臂：左侧整组转了 180°，再转回来，托带轮仍在后面（不画时不转，同 geometry.render_pose）
 		b.set(VV_SPRING, vv ? down(bogie[12], dv) : 0.0, vv ? bogie[13] : 0.0, vv ? bogie[14] : 0.0, !vv);
 		b.scaleZ[VV_SPRING] = vv ? bogie[15] : 1.0;
-		b.set(VV_ROLLER, vv ? down(0.0, dv) : 0.0, vv ? bogie[1] * (8.0 + TrackPose.VV_ROLLER_DZ) / 8.0 : 0.0, vv ? p.roadRotX * TrackPose.roadRadius(kind) * 16.0 / TrackPose.VV_ROLLER_R : 0.0, !vv);
+		b.set(VV_ROLLER, vv && vvRoller ? down(0.0, dv) : 0.0, vv ? bogie[1] * (8.0 + TrackPose.VV_ROLLER_DZ) / 8.0 : 0.0, vv && vvRoller ? p.roadRotX * TrackPose.roadRadius(kind) * 16.0 / TrackPose.VV_ROLLER_R : 0.0, !vv || !vvRoller);
 		// TR-6 R1 液气支柱：扭杆 / 曲柄端头与平衡肘支架随液气往下平移，从安装板里伸一根支柱下去接住（TU-1 A 负重轮那两根跟着负重轮下移，
 		// 方块与下移的负重轮之间不画吊架；曲柄那根在端轮上，不动）
 		boolean strut = p.hydroPx > TrackPose.STRUT_MIN;

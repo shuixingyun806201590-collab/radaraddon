@@ -142,6 +142,7 @@ VV_SHOULDER_Y = 5.0            # 方箱底下两肩斜着收到腿上（实车�
 VV_ROLLER_DZ = 9.0             # 托带轮在格界后面多远（正好在后轮上方；车尾大端轮往里也让得开）
 VV_WEDGE = 3.0                 # 梯形斜边那块的厚度（转 ±φ，盖住中间块的边）
 VV_ROLLER_Y, VV_ROLLER_R = 12.6, 3.0   # 托带轮顶 = 上段履带内表面 15.6；半径够大（2.8 时相邻导向齿在轮上互碰 0.06），导向齿（2 px）从轮轴上面过、相邻履带板在它上面不互碰
+VV_ROLLER_TOUCH = 0.05         # 上段履带中心线离托带轮圆 ≤ 这么多 px（压在它上面）才画托带轮 + 支臂（TrackPose 同值）
 VV_CAP_Y, VV_CAP, VV_CAP_HALF_Z = 8.6, 0.8, 2.4
 VV_SEAT_Y, VV_SEAT_HALF = 1.4, (2.3, 0.35)
 VV_SEAT_GAIN, VV_SEAT_GAP, VV_SEAT_LOW = 0.4, 0.5, 1.5
@@ -1292,6 +1293,26 @@ def loop_rest(lp, z, r):
         q += 1
 
 
+def loop_top_gap(lp, z, y, r):
+    """VV-3 上段（弧长 bottom → 总长里沿 −z 走的部分）每 0.25 px 取点离圆心 (z, y) 的最近距离 − r（r = 履带中心线半径）：
+    上段压在这个圆上 → ≈ 0，从上面过 → 正。没有上段点 → inf。TrackLoop.topGap 同式。"""
+    best, q, total, s0 = math.inf, 0, lp["len"], lp["bottom"]
+    while True:
+        s = min(total, s0 + 0.25 * q)
+        py, pz, _, tz = loop_point(lp, s)
+        if tz < 0.0:
+            best = min(best, math.hypot(pz - z, py - y) - r)
+        if s >= total:
+            return best
+        q += 1
+
+
+def vv_rollers_up(circles, lp):
+    """VV-3 用户「上段履带跟着两端的主动轮和诱导轮走；它们低于悬挂时才画托带轮」：环带里每个托带轮圆（角色 roller）上段压在它上面
+    （loop_top_gap ≤ VV_ROLLER_TOUCH）→ 这组（组内车头格号）画托带轮 + 支臂；两端端轮高、上段从上面过 → 不画。TrackLoop.rollerUp 同式。"""
+    return {c[4] for c in circles if c[3] == "roller" and loop_top_gap(lp, c[0], c[1], c[2]) <= VV_ROLLER_TOUCH}
+
+
 def distance_px(d):
     return d * PX
 
@@ -1424,10 +1445,10 @@ def _vv_geo(kind, u_f, u_r, mz):
     return py, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, VV_CAP_Y - (seat + VV_SEAT_HALF[1])
 
 
-def vvss_pose(kind, u_f, u_r, right=True):
+def vvss_pose(kind, u_f, u_r, right=True, roller=True):
     """VV-2 谢尔曼 VVSS 一组的骨骼（组内车头格画，TrackPose.vvss 同式）：{骨骼: (posY, posZ, rotX, 显示[, scaleZ])}（玩家再加的下移由 render_pose 整组平移）。
     静止建模（右侧、u 0）：前臂从销沿 −z、后臂沿 +z（水平），姿态转到指向轮心并拉伸；弹簧从弹簧座上面沿 +z（转 −90° 朝上、沿 z 伸缩）；
-    支架 / 托带轮在方块里不动（托带轮滚转在 render_pose 按负重轮）。"""
+    支架 / 托带轮在方块里不动（托带轮滚转在 render_pose 按负重轮）。roller = 上段压在这组的托带轮上（vv_rollers_up）：不然托带轮 + 支臂不画。"""
     mz = 1.0 if right else -1.0
     _, pfz0, prz0, _, _, lf0, _, _, lr0, seat0, sl0 = _vv_geo(kind, 0.0, 0.0, 1.0)
     _, pfz, prz, dfz, dfy, lf, drz, dry, lr, seat, sl = _vv_geo(kind, u_f, u_r, mz)
@@ -1435,9 +1456,9 @@ def vvss_pose(kind, u_f, u_r, right=True):
     return {"vv_bracket": (0.0, zc, 0.0, True),
             "vv_arm_f": (0.0, pfz - pfz0, math.atan2(dfy, -dfz), True, lf / lf0),
             "vv_arm_r": (0.0, prz - prz0, math.atan2(-dry, drz), True, lr / lr0),
-            "vv_seat": (0.0, zc, 0.0, True),   # VV-3 托带轮支臂 + 履带托板（左侧另转 180°，render_pose）
+            "vv_seat": (0.0, zc, 0.0, roller),   # VV-3 托带轮支臂（左侧另转 180°，render_pose）
             "vv_spring": (seat - seat0, zc, -math.pi / 2.0, True, sl / sl0),
-            "vv_roller": (0.0, zc * (8.0 + VV_ROLLER_DZ) / 8.0, 0.0, True),
+            "vv_roller": (0.0, zc * (8.0 + VV_ROLLER_DZ) / 8.0, 0.0, roller),
             "bogie_strut": (0.0, zc, STRUT_ROT, False, 1.0)}
 
 
@@ -1921,8 +1942,14 @@ def vvss_parts(m, kind):
               rot=(math.degrees(sg * phi), 0, 0), pivot=[(ax0 + ax1) / 2.0, rcy, rcz], part="barm")
         polygon(m, bone, py, pz, 1.1, ax0 + 0.05, ax1 - 0.05, "vv_cast", "vv_cast", "barm")
         polygon(m, bone, py, pz + sg * ln, VV_ARM_EYE, ax0 + 0.05, ax1 - 0.05, "vv_cast", "vv_cast", "barm")
-    # 托带轮 / 支臂不画（用户「头顶上方的那个轮子不需要」，选「高度不变只去轮子」）：骨骼 vv_seat / vv_roller 留着（空，同 vv_spring），
-    # 环带里的托带轮圆照旧（上段履带高度不变）
+    # 托带轮支臂（叉形，左右对称）+ 轴头；托带轮：双片小轮夹着导向齿 + 轮轴穿过两片支臂。用户「上段跟着两端主动轮 / 诱导轮走，它们低于悬挂时
+    # 才画托带轮」：上段压在这组的托带轮圆上才画 vv_seat / vv_roller（vv_rollers_up），不然履带从上面过、这两根骨骼藏起来
+    for xa, xb in ((b1 + 0.3, b1 + 1.0), (-(b1 + 1.0), -(b1 + 0.3))):
+        _seg(m, "vv_seat", xa, xb, 8.0 + VV_BOX_HALF - 1.6, by1 - 0.6, rz, ry, 0.85, cast, "vvseat")
+        polygon(m, "vv_seat", ry, rz, 1.1, xa - 0.05, xb + 0.05, "hub", "hub", "vvseat")
+    for d0, d1 in ((a0, a1), (b0, b1)):
+        polygon(m, "vv_roller", ry, rz, VV_ROLLER_R, d0, d1, "spr_root", "steel", "vvroller", True)
+    m.box("vv_roller", [-(b1 + 1.1), ry - 0.5, rz - 0.5], [b1 + 1.1, ry + 0.5, rz + 0.5], mats("axle"), part="axle", item=True)
 
 
 def christie_wheel(m, kind):

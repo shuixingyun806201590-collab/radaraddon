@@ -55,6 +55,9 @@ public final class TrackLoop {
 	/** IL-1 同上，负重轮按交错摆（{@link #drawnWheels(WheelKind, double[][], boolean)}；交错履带方块的板让开它们）。 */
 	private double[][] wheelsIl = new double[0][];
 	private double half;
+	/** VV-3 环带里的托带轮圆 {z, y, ρ, 格号}（{@link #rollerUp}）；上段压不压在上面按需算一次。 */
+	private double[][] rollers = new double[0][];
+	private int[] rollerUp;
 	/** 弧：a = 圆心 z，b = 圆心 y，c = ρ，d = 入切法角；直段：a = 起点 z，b = 起点 y，c = tz，d = ty。 */
 	private final double[] start, len, pa, pb, pc, pd;
 
@@ -111,6 +114,7 @@ public final class TrackLoop {
 		lp.wheels = drawnWheels(kind, c);
 		lp.wheelsIl = drawnWheels(kind, c, true, dzF, dzR, opts & 3, opts >> 2 & 3);
 		lp.half = TrackPose.beltPx(kind) / 2.0;
+		lp.rollers = rollerCircles(c);
 		return lp;
 	}
 
@@ -162,6 +166,7 @@ public final class TrackLoop {
 		lp.wheels = drawnWheels(kind, cd);
 		lp.wheelsIl = drawnWheels(kind, cd, true, dzF, dzR, opts & 3, opts >> 2 & 3);
 		lp.half = TrackPose.beltPx(kind) / 2.0;
+		lp.rollers = rollerCircles(c);
 		return lp;
 	}
 
@@ -983,6 +988,43 @@ public final class TrackLoop {
 			ys[k] = y;
 			zs[k] = z;
 			rots[k] = linkAngle(cy, cz);
+		}
+	}
+
+	private static double[][] rollerCircles(double[][] c) {
+		int k = 0;
+		double[][] out = new double[c[0].length][];
+		for (int i = 0; i < c[0].length; i++) if ((int) c[3][i] == ROLLER) out[k++] = new double[]{c[0][i], c[1][i], c[2][i], c[4][i]};
+		return Arrays.copyOf(out, k);
+	}
+
+	/**
+	 * VV-3 用户「上段履带跟着两端的主动轮和诱导轮走；它们低于悬挂时才画托带轮」：第 cell 格（组内车头格）那组的托带轮圆上段压在上面
+	 * （{@link #topGap} ≤ {@link TrackPose#VV_ROLLER_TOUCH}）→ 画托带轮 + 支臂；两端端轮高、上段从上面过 / 这格没有托带轮 → false。
+	 * geometry.vv_rollers_up 同式。
+	 */
+	public boolean rollerUp(int cell) {
+		if (rollerUp == null) {
+			rollerUp = new int[rollers.length];
+			for (int i = 0; i < rollers.length; i++)
+				rollerUp[i] = topGap(rollers[i][0], rollers[i][1], rollers[i][2]) <= TrackPose.VV_ROLLER_TOUCH ? 1 : 0;
+		}
+		for (int i = 0; i < rollers.length; i++) if ((int) rollers[i][3] == cell) return rollerUp[i] == 1;
+		return false;
+	}
+
+	/**
+	 * VV-3 上段（弧长 bottom → 总长里沿 −z 走的部分）每 0.25 px 取点离圆心 (z, y) 的最近距离 − r（r = 履带中心线半径）：上段压在这个圆上 → ≈ 0，
+	 * 从上面过 → 正；没有上段点 → +∞。geometry.loop_top_gap 同式。
+	 */
+	public double topGap(double z, double y, double r) {
+		double best = Double.POSITIVE_INFINITY;
+		double[] pt = new double[4];
+		for (int q = 0; ; q++) {
+			double s = Math.min(length, bottom + 0.25 * q);
+			point(s, pt);
+			if (pt[3] < 0.0) best = Math.min(best, Math.hypot(pt[1] - z, pt[0] - y) - r);
+			if (s >= length) return best;
 		}
 	}
 
