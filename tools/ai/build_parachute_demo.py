@@ -1,9 +1,12 @@
-"""PC-1 parachute demo (user 11-10: "做降落伞 ... 建模动画又要好看流畅"): an animated page drawn from the same numbers as the
-game - SHAPE_JS below is ParachuteMath + ParachuteShape line for line (test_parachute runs both and compares them), the
-canopy built every frame from them (smooth-shaded cells, the dye tinting the mod's canopy fabric, lines to the risers).
-A block-built helicopter crosses, a jumper steps out, falls, pulls: the bag, the inflation from the middle out, then a
-flight with a left and a right turn (the canopy banks), a dive, brakes, a flare just over the ground, touchdown and the
-canopy collapsing forward. Colours, speed, camera; "fly it yourself" hands the keys (W S A D, space) to the viewer.
+"""PC-1 / PC-2 canopy demo (user 11-10: "做降落伞 ... 建模动画又要好看流畅"; 11-11: the square one is a paraglider - a
+parachute is round, and an airdrop too): an animated page with three modes - the round paratrooper parachute, the
+cargo airdrop, the paraglider - drawn from the same numbers as the
+game - SHAPE_JS below is ParachuteMath + ParachuteShape + RoundShape line for line (test_parachute runs both and compares
+them), the canopies built every frame from them (smooth shading, the dye tinting the mod's canopy fabric, the lines).
+A block-built helicopter crosses; a jumper steps out and pulls the round canopy (bag, streamer, the apex filling first,
+the swing, the risers turning it, touchdown, the canopy falling over and lying flat), or a crate is thrown out (the
+static line, the cargo canopy, the chest standing on the ground), or a jumper flies the paraglider (turns that bank, a
+dive, brakes, a flare). Colours, speed, camera; "fly it yourself" hands the keys (W S A D, space) to the viewer.
 Not a game screenshot.
 Run: python tools/ai/build_parachute_demo.py --out <file.html>            (artifact page: three.js from the CDN)
      python tools/ai/build_parachute_demo.py --out <file.html> --three <dir>  (stand-alone, libraries inlined)
@@ -22,6 +25,7 @@ const PM = (() => {
   const DEPLOY_TICKS = 24, GRAVITY = 0.08, AIR_DRAG = 0.98, GLIDE = 0.30, SINK = 0.20, DIVE_GLIDE = 0.40, DIVE_SINK = 0.27,
     BRAKE_GLIDE = 0.14, BRAKE_SINK = 0.15, TURN_MAX = 4.0, TURN_FOLLOW = 0.25, TURN_SINK = 0.08, FLARE_SINK = 0.04,
     FLARE_SPEND = 0.05, FLARE_REGAIN = 0.01, FLARE_IN = 0.25, STALL_SINK = 0.32, FOLLOW = 0.16, MAX_PULL = 0.25, MIN_SINK = 0.05,
+    ROUND_SINK = 0.25, ROUND_DRIFT = 0.06, ROUND_SLIP = 0.13, ROUND_HOLD = 0.0, ROUND_TURN = 1.6, ROUND_TURN_SINK = 0.02, CARGO_SINK = 0.30,
     OPEN_DRAG = 0.6, DRAG_FROM = 0.10, FOLLOW_MAX = 0.7, BAG_TICKS = 2,
     HARD_LANDING = 0.42, LANDING_DAMAGE = 25.0;
   const VX = 0, VY = 1, VZ = 2, YAW = 3, YAW_RATE = 4, FLARE = 5, FLARE_IN_NOW = 6;
@@ -47,7 +51,22 @@ const PM = (() => {
     else { const k = flare * Math.min(1, s[FLARE] * 4); sink = lerp(sink, FLARE_SINK, k); glide *= 1 - 0.6 * k; }
     if (flare < 0.05) sink = Math.max(sink, MIN_SINK);
     const yr = toRad(s[YAW]);
-    const gx = -Math.sin(yr) * glide, gz = Math.cos(yr) * glide, gy = -sink;
+    return pull(s, -Math.sin(yr) * glide, -sink, Math.cos(yr) * glide, o);
+  }
+  function stepRound(s, forward, strafe, ticks) {
+    const o = open(ticks);
+    const rateGoal = -clamp(strafe, -1, 1) * ROUND_TURN * o;
+    s[YAW_RATE] += (rateGoal - s[YAW_RATE]) * TURN_FOLLOW;
+    s[YAW] = wrap(s[YAW] + s[YAW_RATE]);
+    s[FLARE_IN_NOW] = 0;
+    const f = clamp(forward, -1, 1);
+    const drift = f >= 0 ? lerp(ROUND_DRIFT, ROUND_SLIP, f) : lerp(ROUND_DRIFT, ROUND_HOLD, -f);
+    const sink = ROUND_SINK + ROUND_TURN_SINK * Math.min(1, Math.abs(s[YAW_RATE]) / ROUND_TURN);
+    const yr = toRad(s[YAW]);
+    return pull(s, -Math.sin(yr) * drift, -sink, Math.cos(yr) * drift, o);
+  }
+  const stepCargo = (s, ticks) => pull(s, 0, -CARGO_SINK, 0, open(ticks));
+  function pull(s, gx, gy, gz, o) {
     const fx = s[VX] * AIR_DRAG, fy = (s[VY] - GRAVITY) * AIR_DRAG, fz = s[VZ] * AIR_DRAG;
     const dx = gx - s[VX], dy = gy - s[VY], dz = gz - s[VZ], miss = Math.sqrt(dx * dx + dy * dy + dz * dz);
     const follow = Math.min(FOLLOW_MAX, FOLLOW + OPEN_DRAG * Math.max(0, miss - DRAG_FROM));
@@ -59,7 +78,7 @@ const PM = (() => {
   }
   const landingDamage = sink => sink <= HARD_LANDING ? 0 : (sink - HARD_LANDING) * LANDING_DAMAGE;
   const bank = r => clamp(-r * 7, -32, 32);
-  return { start, open, step, landingDamage, bank, wrap, DEPLOY_TICKS, VX, VY, VZ, YAW, YAW_RATE, FLARE };
+  return { start, open, step, stepRound, stepCargo, landingDamage, bank, wrap, DEPLOY_TICKS, VX, VY, VZ, YAW, YAW_RATE, FLARE };
 })();
 const PS = (() => {
   const CELLS = 9, LINE = 4.6, ARC = 38.0, CHORD = 2.6, THICK = 0.44, CAMBER = 0.045, FORWARD = 0.35, SHOULDER = 1.45,
@@ -121,6 +140,61 @@ const PS = (() => {
   }
   return { cell, point, bag, riser, frame, collapsePitch, drape, flat, place, fill, CELLS, LINE, SHOULDER, INFLATE_FROM, BAG_TICKS };
 })();
+const RS = (() => {
+  const GORES = 24, RADIUS = 3.5, LINE = 5.8, CROWN = 2.4, VENT = 0.17, SKIRT = 1.40, BAG_TICKS = 6.0, INFLATE_FROM = 5.0, STREAM_TICKS = 4.0,
+    FILL_FROM = 8.0, FULL_TICKS = 26.0, APEX_FIRST = 0.45, BULGE = 0.07, SCALLOP = 0.12, SKIN = 0.02, FLAT_W = 1.8, FLAT_Z = 1.9, FLAT_LEN = 3.6;
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v, lerp = (a, b, t) => a + (b - a) * t;
+  const backOut = q => { const c1 = 0.9, c3 = c1 + 1, t = q - 1; return q <= 0 ? 0 : 1 + c3 * t * t * t + c1 * t * t; };
+  const cubicOut = q => { const t = 1 - q; return 1 - t * t * t; };
+  const smooth = q => q * q * (3 - 2 * q);
+  const RSPH = RADIUS / Math.sin(SKIRT), SQUASH = CROWN / (RSPH * (Math.cos(VENT) - Math.cos(SKIRT))), SKIRT_Y = Math.sqrt(LINE * LINE - RADIUS * RADIUS);
+  let SLANT = 0; { let px = 0, py = 0; for (let k = 0; k <= 64; k++) { const phi = VENT + (SKIRT - VENT) * k / 64.0, x = RSPH * Math.sin(phi), y = RSPH * Math.cos(phi) * SQUASH;
+    if (k > 0) SLANT += Math.hypot(x - px, y - py); px = x; py = y; } }
+  const inflation = d => clamp((d - FILL_FROM) / (FULL_TICKS - FILL_FROM), 0, 1);
+  const fill = (s, d) => backOut(clamp((inflation(d) - APEX_FIRST * s) / (1 - APEX_FIRST), 0, 1));
+  function point(gore, u, s, outer, deploy, time, collapse) {
+    const th = 2 * Math.PI * (gore + u) / GORES;
+    const e = fill(s, deploy), fe = Math.min(1, e), c = smooth(clamp(collapse, 0, 1));
+    const phi = VENT + (SKIRT - VENT) * s, across = Math.sin(Math.PI * u);
+    let rOpen = RSPH * Math.sin(phi) * (1 + BULGE * across * Math.sqrt(s));
+    let yOpen = SKIRT_Y + RSPH * (Math.cos(phi) - Math.cos(SKIRT)) * SQUASH + SCALLOP * across * smooth(clamp((s - 0.8) / 0.2, 0, 1));
+    const breathe = Math.sin(time * 0.21);
+    rOpen *= 1 + 0.025 * breathe * fe;
+    rOpen += 0.04 * s * s * Math.sin(3 * th + time * 0.37) * fe;
+    yOpen -= 0.06 * breathe * fe;
+    const q = smooth(clamp((deploy - INFLATE_FROM) / STREAM_TICKS, 0, 1));
+    const skirtStream = lerp(LINE * 0.95, LINE * 0.98, q);
+    const rStream = 0.12 + 0.08 * (1 - s), yStream = skirtStream + (1 - s) * SLANT * 0.9 * q;
+    let r = lerp(rStream, rOpen, e), y = lerp(yStream, yOpen, fe);
+    r *= (1 - 0.45 * c) * (1 - 0.25 * c * (0.5 + 0.5 * Math.sin(gore * 2.3 + s * 3)));
+    y = SKIRT_Y + (y - SKIRT_Y) * (1 - 0.6 * c) - 1.2 * c;
+    if (!outer) { r -= SKIN; y -= SKIN * 0.5; }
+    return [r * Math.sin(th), y, r * Math.cos(th)];
+  }
+  function flat(gore, u, s, outer, ground) {
+    const th = 2 * Math.PI * (gore + u) / GORES, w = FLAT_W * (0.35 + 0.65 * s);
+    const fold = 0.10 * (0.5 + 0.5 * Math.sin(th * 4 + s * 6)) * (0.3 + 0.7 * s);
+    const layer = 0.10 * (0.5 + 0.5 * Math.cos(th));
+    return [w * Math.sin(th), ground + (outer ? 0.04 : 0.02) + layer + fold, FLAT_Z + (1 - s) * FLAT_LEN + 0.25 * Math.cos(th) * s];
+  }
+  const collapsePitch = c => 80 * smooth(clamp(c / 0.6, 0, 1));
+  const drape = c => smooth(clamp((c - 0.2) / 0.8, 0, 1));
+  function place(gore, u, s, outer, deploy, time, pitch, bank, collapse, dr, ground) {
+    const p = PS.frame(point(gore, u, s, outer, deploy, time, collapse), pitch + collapsePitch(collapse), bank);
+    if (dr <= 0) return p;
+    const f = flat(gore, u, s, outer, ground);
+    return [lerp(p[0], f[0], dr), lerp(p[1], f[1], dr), lerp(p[2], f[2], dr)];
+  }
+  function swing(time, deploy) { const k = Math.min(1, inflation(deploy)); return [5 * Math.sin(time * 0.16) * k, 3.5 * Math.sin(time * 0.11 + 1) * k]; }
+  function bag(deploy) {
+    if (deploy >= BAG_TICKS) return null;
+    const k = cubicOut(clamp(deploy / BAG_TICKS, 0, 1));
+    return [0, lerp(-0.15, LINE * 0.95, k), lerp(-0.32, 0, k), 0.42 * (1 - 0.3 * k)];
+  }
+  const riser = (sx, sz) => [0.2 * sx, 0.3, 0.08 * sz];
+  function riserOf(gore) { const th = 2 * Math.PI * gore / GORES; return [Math.sin(th) >= -1e-9 ? 1 : -1, Math.cos(th) >= -1e-9 ? 1 : -1]; }
+  return { point, flat, collapsePitch, drape, place, swing, bag, riser, riserOf, fill, GORES, INFLATE_FROM, SKIRT_Y, CROWN };
+})();
 '''
 
 PAGE = r'''<title>降落伞</title>
@@ -170,7 +244,8 @@ button:hover { border-color: var(--muted); }
 button[aria-pressed="true"] { background: var(--olive); border-color: var(--olive); color: var(--olive-ink); }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #1b1f22; font-weight: 700; }
-.views button { flex: 1 1 auto; }
+.views button, .modes button { flex: 1 1 auto; }
+.modes button { font-weight: 700; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
 .swatches button { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 2px solid var(--line); }
 .swatches button[aria-pressed="true"] { border-color: var(--fg); box-shadow: 0 0 0 2px var(--panel) inset; }
@@ -183,7 +258,7 @@ button.primary { background: var(--accent-fill); border-color: var(--accent-fill
 .num { font: 500 18px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 .unit { color: var(--muted); font-family: var(--font-mono); font-size: 12.5px; }
 .keys { margin: 0; padding: 14px 0 0; border-top: 1px solid var(--line); list-style: none; display: grid; gap: 6px; }
-.keys li { display: grid; grid-template-columns: 84px 1fr; gap: 8px; align-items: baseline; }
+.keys li { display: grid; grid-template-columns: 96px 1fr; gap: 8px; align-items: baseline; }
 .keys kbd { font: 500 12px/1 var(--font-mono); padding: 4px 6px; border-radius: 3px; background: var(--chip); border: 1px solid var(--line); text-align: center; }
 .note { margin: 0; color: var(--muted); font-size: 12.5px; }
 @media (max-width: 820px) {
@@ -200,11 +275,15 @@ button.primary { background: var(--accent-fill); border-color: var(--accent-fill
   </div>
   <aside class="panel">
     <header>
-      <p class="eyebrow">PC-1 · 降落伞包</p>
+      <p class="eyebrow">PC-2 · 伞兵伞 · 空投 · 滑翔伞</p>
       <h1>降落伞</h1>
       <div class="hazard" aria-hidden="true"></div>
-      <p class="lede">从直升机跳出，空中使用伞包开伞：伞包拉出，伞衣从中间往两边鼓起，然后滑翔、转弯侧倾、落地前拉平，着地后伞衣向前塌下。伞的形状、动作和速度都和游戏里用同一套公式。</p>
+      <p class="lede" id="lede"></p>
+      <p class="note">伞的形状、动作和速度都和游戏里用同一套公式。</p>
     </header>
+    <div class="row modes" role="group" aria-label="伞型">
+      <button type="button" data-mode="round" aria-pressed="true">降落伞</button><button type="button" data-mode="cargo">物资空投</button><button type="button" data-mode="glider">滑翔伞</button>
+    </div>
     <div class="row">
       <button class="primary" id="play" type="button">暂停</button>
       <button id="restart" type="button">再跳一次</button>
@@ -213,9 +292,9 @@ button.primary { background: var(--accent-fill); border-color: var(--accent-fill
       </span>
     </div>
     <div>
-      <div class="lab"><b>伞衣颜色</b><span class="unit" id="v-color">橄榄绿（默认）</span></div>
+      <div class="lab"><b>伞衣颜色</b><span class="unit" id="v-color"></span></div>
       <div class="swatches" role="group" aria-label="伞衣颜色" id="swatches"></div>
-      <p class="note">游戏里像皮革一样用染料染伞包，伞衣就是这个颜色。</p>
+      <p class="note">游戏里像皮革一样用染料染伞包或空投伞，伞衣就是这个颜色。</p>
     </div>
     <label class="check"><input type="checkbox" id="manual"> 自己飞：开伞后用键盘操纵（先点一下画面）</label>
     <div class="row views" role="group" aria-label="视角">
@@ -230,14 +309,8 @@ button.primary { background: var(--accent-fill); border-color: var(--accent-fill
       <div><span>前进</span><span><span class="num" id="s-glide">0.0</span> <span class="unit">格/秒</span></span></div>
       <div><span>侧倾</span><span><span class="num" id="s-bank">0</span> <span class="unit">度</span></span></div>
     </div>
-    <ul class="keys">
-      <li><kbd>右键伞包</kbd><span>在空中开伞</span></li>
-      <li><kbd>W / S</kbd><span>俯冲加速 / 刹车减速</span></li>
-      <li><kbd>A / D</kbd><span>左转 / 右转，伞衣跟着侧倾</span></li>
-      <li><kbd>空格</kbd><span>落地前拉平，约一秒几乎不降，按太久会失速</span></li>
-      <li><kbd>按住潜行 1 秒</kbd><span>割伞（伞衣飞走，人自由落体）</span></li>
-    </ul>
-    <p class="note">网页里的示意，不是游戏截图。直升机、人和地面是示意方块；伞衣布料贴图用的是模组里的。</p>
+    <ul class="keys" id="keys"></ul>
+    <p class="note">网页里的示意，不是游戏截图。直升机、人、箱子和地面是示意方块；伞衣布料贴图用的是模组里的。</p>
   </aside>
 </div>
 __LIB__
@@ -301,7 +374,7 @@ block(-9, 2, 0); block(-9, 3, 0);
 const rotor = new THREE.Group(); rotor.position.set(-0.5, 4.85, 0.5); heli.add(rotor);
 for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.12, 0.45), darkMat); b.position.x = 3.4; const arm = new THREE.Group(); arm.rotation.y = k * Math.PI / 2; arm.add(b); rotor.add(arm); }
 
-// the jumper: a blocky figure; arms up on the toggles under the canopy
+// the jumper: a blocky figure; arms up on the toggles (paraglider) or the risers (round canopy)
 const man = new THREE.Group(); scene.add(man);
 const uni = new THREE.MeshLambertMaterial({ color: 0x5d6447 }), skin = new THREE.MeshLambertMaterial({ color: 0xc89f7c }),
   helmet = new THREE.MeshLambertMaterial({ color: 0x3c4230 }), boot = new THREE.MeshLambertMaterial({ color: 0x262820 }), packMat = new THREE.MeshLambertMaterial({ color: 0x3d4430 });
@@ -313,8 +386,22 @@ part(0.24, 0.6, 0.26, uni, 0, -0.3, 0, legL); part(0.24, 0.6, 0.26, uni, 0, -0.3
 const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(0.36, 1.4, 0); armR.position.set(-0.36, 1.4, 0); man.add(armL); man.add(armR);
 part(0.2, 0.62, 0.22, uni, 0, -0.28, 0, armL); part(0.2, 0.62, 0.22, uni, 0, -0.28, 0, armR);
 
-// the canopy: one geometry, rebuilt from PS every frame (smooth normals), the dye times the mod's fabric
+// the airdrop: a chest-like crate (the packed chest itself in the game), iron-bound
+const crate = new THREE.Group(); scene.add(crate); crate.visible = false;
+const wood = canvasTex(16, 16, g => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const r = ((x * 3 + y * 7) % 5) / 5;
+  g.fillStyle = y % 5 === 0 ? '#6f5232' : r < .5 ? '#9a7448' : '#a77f50'; g.fillRect(x, y, 1, 1); }
+  g.fillStyle = '#5b4228'; g.fillRect(0, 0, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(0, 0, 1, 16); g.fillRect(15, 0, 1, 16);
+  g.fillStyle = '#8d9196'; g.fillRect(7, 6, 2, 3); });
+const crateBox = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.98, 0.98), new THREE.MeshLambertMaterial({ map: wood }));
+crateBox.position.y = 0.49; crateBox.castShadow = true; crateBox.receiveShadow = true; crate.add(crateBox);
+const ironMat = new THREE.MeshLambertMaterial({ color: 0x6d7176 });
+for (const y of [0.12, 0.86]) { const band = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.07, 1.0), ironMat); band.position.y = y; crate.add(band); }
+
+// the fabric: the mod's canopy texture, tinted by the dye
 const fabric = new THREE.TextureLoader().load(FABRIC); fabric.magFilter = THREE.NearestFilter; fabric.minFilter = THREE.LinearMipmapLinearFilter;
+const lineMat = new THREE.LineBasicMaterial({ color: 0xd2d2c8 });
+
+// the paraglider: one geometry, rebuilt from PS every frame (smooth normals)
 const SPANS = 4, CHORDS = 9, chordAt = k => Math.pow(k / CHORDS, 1.45);
 const PER = (SPANS + 1) * (CHORDS + 1), CELLS = PS.CELLS;
 const nVerts = CELLS * 2 * PER + 2 * 2 * (CHORDS + 1);
@@ -334,16 +421,34 @@ canopy.castShadow = true; canopy.frustumCulled = false;
 const rig = new THREE.Group(); scene.add(rig); rig.add(canopy);
 const lineGeo = new THREE.BufferGeometry(); const LINES = (CELLS + 1) * 3 + 2 + 2;
 const linePos = new Float32Array(LINES * 2 * 3); lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
-const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color: 0xd2d2c8 })); lines.frustumCulled = false; rig.add(lines);
+const lines = new THREE.LineSegments(lineGeo, lineMat); lines.frustumCulled = false; rig.add(lines);
 const bagMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x3d4430 })); bagMesh.castShadow = true; rig.add(bagMesh);
 
-const COLORS = [['橄榄绿（默认）', 0x5a6640], ['黑色', 0x2d2f33], ['白色', 0xe9e9e4], ['红色', 0xb23a2e], ['蓝色', 0x2f5a9e], ['橙色', 0xd9772b], ['沙色', 0xbfa77a]];
+// the round canopy (a paratrooper's or an airdrop's): GORES gores, two skins, rebuilt from RS every frame
+const RU = 3, RSN = 8, RG = RS.GORES, RPER = (RU + 1) * (RSN + 1);
+const rVerts = RG * 2 * RPER;
+const rpos = new Float32Array(rVerts * 3), rcol = new Float32Array(rVerts * 3), ruv = new Float32Array(rVerts * 2), ridx = [];
+for (let c = 0; c < RG * 2; c++) { const base = c * RPER;
+  for (let a = 0; a < RU; a++) for (let k = 0; k < RSN; k++) { const i0 = base + a * (RSN + 1) + k, i1 = i0 + RSN + 1; ridx.push(i0, i1, i1 + 1, i0, i1 + 1, i0 + 1); }
+  for (let a = 0; a <= RU; a++) for (let k = 0; k <= RSN; k++) { const i = base + a * (RSN + 1) + k; ruv[i * 2] = 0.5 * a / RU; ruv[i * 2 + 1] = 1 - k / RSN; } }
+const rgeo = new THREE.BufferGeometry();
+rgeo.setAttribute('position', new THREE.BufferAttribute(rpos, 3)); rgeo.setAttribute('color', new THREE.BufferAttribute(rcol, 3));
+rgeo.setAttribute('uv', new THREE.BufferAttribute(ruv, 2)); rgeo.setIndex(ridx);
+const rcanopy = new THREE.Mesh(rgeo, new THREE.MeshLambertMaterial({ map: fabric, vertexColors: true, side: THREE.DoubleSide }));
+rcanopy.castShadow = true; rcanopy.frustumCulled = false;
+const rrig = new THREE.Group(); scene.add(rrig); rrig.add(rcanopy);
+const rLineGeo = new THREE.BufferGeometry(); const rLinePos = new Float32Array((RG + 4) * 2 * 3); rLineGeo.setAttribute('position', new THREE.BufferAttribute(rLinePos, 3));
+const rLines = new THREE.LineSegments(rLineGeo, lineMat); rLines.frustumCulled = false; rrig.add(rLines);
+const rBag = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x3d4430 })); rBag.castShadow = true; rrig.add(rBag);
+
+const COLORS = [['橄榄绿', 0x5a6640], ['黑色', 0x2d2f33], ['白色', 0xe9e9e4], ['红色', 0xb23a2e], ['蓝色', 0x2f5a9e], ['橙色', 0xd9772b], ['沙色', 0xbfa77a]];
 let dye = COLORS[0][1];
 const sw = document.getElementById('swatches');
+function pickColor(i) { dye = COLORS[i][1]; document.getElementById('v-color').textContent = COLORS[i][0] + (i === MODES[mode].dye ? '（默认）' : '');
+  sw.querySelectorAll('button').forEach((x, j) => x.setAttribute('aria-pressed', j === i ? 'true' : 'false')); }
 COLORS.forEach(([name, c], i) => { const b = document.createElement('button'); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name);
   b.style.background = '#' + c.toString(16).padStart(6, '0'); b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
-  b.addEventListener('click', () => { dye = c; document.getElementById('v-color').textContent = name; sw.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); });
-  sw.appendChild(b); });
+  b.addEventListener('click', () => pickColor(i)); sw.appendChild(b); });
 const rgb = (c, k) => [((c >> 16) & 255) / 255 * k, ((c >> 8) & 255) / 255 * k, (c & 255) / 255 * k];
 
 function buildCanopy(deploy, time, collapse, pitch, bank, ground, dr) {
@@ -362,7 +467,6 @@ function buildCanopy(deploy, time, collapse, pitch, bank, ground, dr) {
     for (let k = 0; k <= CHORDS; k++) for (let s = 0; s < 2; s++) { const src = (ci * 2 + s) * PER + a * (CHORDS + 1) + k, dst = base + s * (CHORDS + 1) + k;
       pos[dst * 3] = pos[src * 3]; pos[dst * 3 + 1] = pos[src * 3 + 1]; pos[dst * 3 + 2] = pos[src * 3 + 2]; col[dst * 3] = tint[0]; col[dst * 3 + 1] = tint[1]; col[dst * 3 + 2] = tint[2]; } }
   geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true; geo.computeVertexNormals();
-  // lines
   let n = 0; const L = (a, b) => { linePos.set(a, n * 6); linePos.set(b, n * 6 + 3); n++; };
   const ris = [-1, 1].map(s => { const r = PS.riser(s); if (ground > -9) r[1] = r[1] + (ground - r[1]) * collapse; return r; });
   const bag = PS.bag(deploy);
@@ -377,33 +481,66 @@ function buildCanopy(deploy, time, collapse, pitch, bank, ground, dr) {
   lineGeo.setDrawRange(0, n * 2); lineGeo.attributes.position.needsUpdate = true;
 }
 
+// risers[sx][sz] (sx, sz 0: -1, 1: +1): where each quarter's lines end
+function buildRound(deploy, time, collapse, pitch, bank, ground, dr, risers) {
+  const show = deploy >= RS.INFLATE_FROM;
+  rcanopy.visible = show;
+  if (show) for (let g = 0; g < RG; g++) for (let side = 0; side < 2; side++) {
+    const outer = side === 0, base = (g * 2 + side) * RPER, tint = rgb(dye, (g % 2 === 0 ? 1 : 0.88) * (outer ? 1 : 0.72));
+    for (let a = 0; a <= RU; a++) for (let k = 0; k <= RSN; k++) {
+      const p = RS.place(g, a / RU, k / RSN, outer, deploy, time, pitch, bank, collapse, dr, ground); if (p[1] < ground) p[1] = ground;
+      const v = base + a * (RSN + 1) + k; rpos[v * 3] = p[0]; rpos[v * 3 + 1] = p[1]; rpos[v * 3 + 2] = p[2];
+      const hem = k === 0 || k === RSN ? 0.85 : 1; rcol[v * 3] = tint[0] * hem; rcol[v * 3 + 1] = tint[1] * hem; rcol[v * 3 + 2] = tint[2] * hem; } }
+  rgeo.attributes.position.needsUpdate = true; rgeo.attributes.color.needsUpdate = true; rgeo.computeVertexNormals();
+  let n = 0; const L = (a, b) => { rLinePos.set(a, n * 6); rLinePos.set(b, n * 6 + 3); n++; };
+  const bag = RS.bag(deploy);
+  rBag.visible = !!bag;
+  if (bag) { const c = PS.frame([bag[0], bag[1], bag[2]], pitch, bank); rBag.position.set(c[0], c[1], c[2]); rBag.scale.setScalar(bag[3]);
+    for (const sx of risers) for (const r of sx) L(r, [c[0], c[1] - bag[3] / 2, c[2]]); }
+  if (show) for (let g = 0; g < RG; g++) { const p = RS.place(g, 0, 1, false, deploy, time, pitch, bank, collapse, dr, ground); if (p[1] < ground) p[1] = ground;
+    const q = RS.riserOf(g); L(risers[q[0] > 0 ? 1 : 0][q[1] > 0 ? 1 : 0], p); }
+  rLineGeo.setDrawRange(0, n * 2); rLineGeo.attributes.position.needsUpdate = true;
+}
+
 // ---- the jump (20 ticks a second, as the game) ----
 const els = id => document.getElementById(id);
-const NAMES = { ride: '直升机上', fall: '自由落体', open: '开伞中', glide: '滑翔', left: '左转', right: '右转', dive: '俯冲', brake: '刹车', flare: '拉平', landed: '着陆', };
-const KEYN = { '': '—', w: 'W', s: 'S', a: 'A', d: 'D', jump: '空格', use: '右键伞包' };
-let speed = 1, playing = true, manual = false, S;
+const MODES = {
+  round: { dye: 0, freeFall: 20, lede: '圆形伞兵伞：从直升机跳出，空中右键伞包开伞。伞包拉出，伞衣先拉成一长条，顶部先鼓起成蘑菇形，再整个撑圆。下降约 5 格/秒，只能拉背带慢慢转向、前后微调，人在伞下轻轻摆动；着地后伞衣倒向前方，平铺在地上。',
+    keys: [['右键伞包', '在空中开伞'], ['W / S', '拉前背带往前滑 / 拉后背带停住'], ['A / D', '拉左 / 右背带，慢慢转向'], ['按住潜行 1 秒', '割伞（伞衣飞走，人自由落体）']] },
+  cargo: { dye: 6, freeFall: 0, lede: '物资空投：用物资空投伞把装好东西的箱子或木桶打包成空投物资箱，从舱门扔出去。掉下 10 格拉绳拉直、开伞（不会缠到直升机），垂直落下（约 6 格/秒），落地变回箱子，东西都在，伞衣塌在一旁。',
+    keys: [['潜行右键箱子', '用物资空投伞打包：箱子连同里面的东西变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 10 格拉绳自动开伞'], ['对方块右键', '原地放回，不扔'], ['落地', '变回箱子；落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
+  glider: { dye: 0, freeFall: 20, lede: '滑翔伞：方形翼伞，空中右键开伞。伞衣从中间往两边鼓起，然后滑翔、俯冲、刹车、转弯侧倾，落地前拉平；着地后伞衣向前倾倒，平铺在地上。',
+    keys: [['右键伞包', '在空中开伞'], ['W / S', '俯冲加速 / 刹车减速'], ['A / D', '左转 / 右转，伞衣跟着侧倾'], ['空格', '落地前拉平，约一秒几乎不降，按太久会失速'], ['按住潜行 1 秒', '割伞（伞衣飞走，人自由落体）']] },
+};
+const NAMES = { ride: '直升机上', fall: '自由落体', thrown: '扔出舱门', open: '开伞中', glide: '滑翔', descent: '下降', left: '左转', right: '右转', dive: '俯冲', brake: '刹车',
+  slip: '前滑', hold: '后拉停住', flare: '拉平', landed: '着陆', down: '落地' };
+const KEYN = { '': '—', w: 'W', s: 'S', a: 'A', d: 'D', jump: '空格', use: '右键伞包', drop: '右键扔出' };
+let mode = 'round', speed = 1, playing = true, manual = false, S;
 const keys = {};
-const HELI_Y = 80, EXIT_T = 40, FREE_FALL = 20;
+const HELI_Y = 80, EXIT_T = 40, STATIC_DROP = 10, STATIC_MAX = 40, DOOR = [0.5, 0, 1.6];
 function say(t) { if (S.silent) return; const e = els('toast'); e.textContent = t; e.hidden = false; S.toastT = 60; }
 function reset() {
-  S = { t: 0, phase: 'ride', heliX: -70, man: new THREE.Vector3(-70, HELI_Y, 1.6), v: [0.45, 0, 0], yaw: -90, flight: null, deployT: -1, collapse: 0, landedT: -1,
-    bank: 0, prevBank: 0, pitch: 0, prevPitch: 0, key: '', toastT: 0, ft: 0, sink: 0, glide: 0, prev: null, silent: false };
+  S = { t: 0, phase: 'ride', heliX: -70, man: new THREE.Vector3(-70, HELI_Y, 1.6), v: [0.45, 0, 0], yaw: -90, flight: null, deployT: -1, landedT: -1,
+    bank: 0, prevBank: 0, pitch: 0, prevPitch: 0, key: '', toastT: 0, sink: 0, glide: 0, prev: null, silent: false, flaring: false, age: 0 };
   els('toast').hidden = true;
 }
 function input() {
-  if (manual && S.deployT >= PM.DEPLOY_TICKS) {
-    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), st = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0), j = !!keys.Space;
+  const t = S.deployT, round = mode === 'round';
+  if (manual && t >= PM.DEPLOY_TICKS) {
+    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), st = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0), j = !round && !!keys.Space;
     S.key = j ? 'jump' : st > 0 ? 'a' : st < 0 ? 'd' : f > 0 ? 'w' : f < 0 ? 's' : '';
     return [f, st, j];
   }
-  // autopilot: straight, a left turn, a dive, a right turn back, brakes, a flare about twelve ticks over the ground
-  const t = S.deployT, alt = S.man.y, sinkNow = S.flight ? -S.flight[PM.VY] : 0;
   let f = 0, st = 0, j = false;
-  if ((S.flaring || alt < 12 * sinkNow) && alt > 0.05 && t > PM.DEPLOY_TICKS) { j = true; S.flaring = true; }
-  else if (t > 50 && t < 73) st = 1;
-  else if (t > 100 && t < 125) f = 1;
-  else if (t > 150 && t < 173) st = -1;
-  else if (t > 215) f = -1;
+  if (round) {
+    // autopilot: drift, pull the left riser, slip forward, the right riser, hold over the drop zone
+    if (t > 40 && t < 80) st = 1; else if (t > 100 && t < 130) f = 1; else if (t > 150 && t < 190) st = -1; else if (t > 215) f = -1;
+  } else {
+    // autopilot: straight, a left turn, a dive, a right turn back, brakes, a flare about twelve ticks over the ground
+    const alt = S.man.y, sinkNow = S.flight ? -S.flight[PM.VY] : 0;
+    if ((S.flaring || alt < 12 * sinkNow) && alt > 0.05 && t > PM.DEPLOY_TICKS) { j = true; S.flaring = true; }
+    else if (t > 50 && t < 73) st = 1; else if (t > 100 && t < 125) f = 1; else if (t > 150 && t < 173) st = -1; else if (t > 215) f = -1;
+  }
   S.key = t < PM.DEPLOY_TICKS ? 'use' : j ? 'jump' : st > 0 ? 'a' : st < 0 ? 'd' : f > 0 ? 'w' : f < 0 ? 's' : '';
   return [f, st, j];
 }
@@ -412,28 +549,45 @@ function tick() {
   S.prevBank = S.bank; S.prevPitch = S.pitch; S.prev = S.man.clone();
   // the helicopter crosses at 9 blocks a second
   S.heliX += 0.45;
+  const M = MODES[mode];
   if (S.phase === 'ride') {
-    S.man.set(S.heliX + 0.5, HELI_Y, 1.6);
-    if (S.t === EXIT_T) { S.phase = 'fall'; S.v = [0.45, 0.1, 0.12]; say('跳出舱门'); }
+    S.man.set(S.heliX + DOOR[0], HELI_Y, DOOR[2]);
+    if (S.t === EXIT_T) {
+      if (mode === 'cargo') { S.phase = 'thrown'; S.yaw = 0; S.flight = PM.start(0, 0.05, 0.45, 0); S.age = 0; S.openedAt = -1; S.throwY = S.man.y; S.key = 'drop'; say('对空中右键：空投物资箱扔出舱门'); }
+      else { S.phase = 'fall'; S.v = [0.45, 0.1, 0.12]; say('跳出舱门'); }
+    }
   } else if (S.phase === 'fall') {
     S.v[1] = (S.v[1] - 0.08) * 0.98; S.v[0] *= 0.98; S.v[2] *= 0.98;
     S.man.x += S.v[0]; S.man.y += S.v[1]; S.man.z += S.v[2];
     S.key = '';
-    if (S.t === EXIT_T + FREE_FALL) { S.phase = 'open'; S.deployT = 0; S.flight = PM.start(S.v[0], S.v[1], S.v[2], S.yaw); S.key = 'use'; say('空中右键伞包：开伞'); }
+    if (S.t === EXIT_T + M.freeFall) { S.phase = 'open'; S.deployT = 0; S.flight = PM.start(S.v[0], S.v[1], S.v[2], S.yaw); S.key = 'use'; say('空中右键伞包：开伞'); }
+  } else if (S.phase !== 'landed' && mode === 'cargo') {
+    // the server's crate: free fall, the static line, then the cargo canopy straight down
+    S.age++;
+    if (S.openedAt < 0 && (S.man.y <= S.throwY - STATIC_DROP || S.age >= STATIC_MAX)) S.openedAt = S.age;
+    S.deployT = S.openedAt < 0 ? -1 : S.age - S.openedAt;
+    PM.stepCargo(S.flight, S.deployT);
+    S.man.x += S.flight[PM.VX]; S.man.y += S.flight[PM.VY]; S.man.z += S.flight[PM.VZ];
+    if (S.deployT === 0) say('拉绳拉直：开伞');
+    S.key = S.deployT < 0 ? 'drop' : '';
+    S.phase = S.deployT < 0 ? 'thrown' : S.deployT < PM.DEPLOY_TICKS ? 'open' : 'descent';
+    S.sink = -S.flight[PM.VY] * 20; S.glide = Math.hypot(S.flight[PM.VX], S.flight[PM.VZ]) * 20;
+    if (S.man.y <= 0) { S.man.y = 0; S.phase = 'landed'; S.landedT = 0; S.sink = S.glide = 0; say('落地：变回箱子，东西都在，伞衣塌在一旁'); }
   } else if (S.phase !== 'landed') {
     S.deployT++;
     const [f, st, j] = input();
-    PM.step(S.flight, f, st, j, S.deployT);
+    if (mode === 'round') PM.stepRound(S.flight, f, st, S.deployT); else PM.step(S.flight, f, st, j, S.deployT);
     S.man.x += S.flight[PM.VX]; S.man.y += S.flight[PM.VY]; S.man.z += S.flight[PM.VZ];
     S.yaw = S.flight[PM.YAW];
     S.bank += (PM.bank(S.flight[PM.YAW_RATE]) - S.bank) * 0.25;
-    const pitchGoal = (f > 0 ? 6 * f : 9 * f) - (j ? 12 : 0); S.pitch += (pitchGoal - S.pitch) * 0.15;
+    const pitchGoal = mode === 'round' ? 4 * f : (f > 0 ? 6 * f : 9 * f) - (j ? 12 : 0); S.pitch += (pitchGoal - S.pitch) * 0.15;
     S.sink = -S.flight[PM.VY] * 20; S.glide = Math.hypot(S.flight[PM.VX], S.flight[PM.VZ]) * 20;
-    S.phase = S.deployT < PM.DEPLOY_TICKS ? 'open' : j ? 'flare' : st > 0 ? 'left' : st < 0 ? 'right' : f > 0 ? 'dive' : f < 0 ? 'brake' : 'glide';
+    S.phase = S.deployT < PM.DEPLOY_TICKS ? 'open' : j ? 'flare' : st > 0 ? 'left' : st < 0 ? 'right'
+      : f > 0 ? (mode === 'round' ? 'slip' : 'dive') : f < 0 ? (mode === 'round' ? 'hold' : 'brake') : mode === 'round' ? 'descent' : 'glide';
     if (S.man.y <= 0) { const hard = PM.landingDamage(-S.flight[PM.VY]); S.man.y = 0; S.phase = 'landed'; S.landedT = 0; S.sink = S.glide = 0;
-      say(hard > 0 ? '着陆太猛：受伤 ' + hard.toFixed(1) : '着陆：伞衣塌下，人站稳，不掉血'); }
+      say(hard > 0 ? '着陆太猛：受伤 ' + hard.toFixed(1) : mode === 'round' ? '着陆：伞衣倒向前方平铺在地上，不掉血' : '着陆：伞衣塌下，人站稳，不掉血'); }
   } else {
-    S.landedT++; S.collapse = Math.min(1, S.landedT / 32); S.bank *= 0.9; S.key = '';
+    S.landedT++; S.bank *= 0.9; S.key = '';
     if (S.landedT > 110) reset();
   }
   if (S.toastT > 0 && --S.toastT === 0) els('toast').hidden = true;
@@ -441,26 +595,46 @@ function tick() {
 
 // ---- drawing ----
 function draw(pt) {
-  heli.position.set(S.heliX - 0.45 * (1 - pt), HELI_Y, 0); heli.rotation.y = 0;
+  const hx = S.heliX - 0.45 * (1 - pt);
+  heli.position.set(hx, HELI_Y, 0); heli.rotation.y = 0;
   rotor.rotation.y += reduce ? 0.02 : 0.55;
   const p = S.prev ? S.prev.clone().lerp(S.man, pt) : S.man.clone();
-  man.position.copy(p); man.rotation.y = -S.yaw * Math.PI / 180;
-  const under = S.deployT >= 0 && S.phase !== 'landed', open = Math.min(1, Math.max(0, (S.deployT + pt) / 10));
-  const freeFall = S.phase === 'fall';
-  armL.rotation.x = under ? -2.7 * open : freeFall ? -2.2 : 0; armR.rotation.x = armL.rotation.x;
-  armL.rotation.z = under ? -0.18 * open : freeFall ? -0.9 : 0; armR.rotation.z = -armL.rotation.z;
-  legL.rotation.x = freeFall ? 0.5 : under ? -0.04 : 0; legR.rotation.x = freeFall ? 0.5 : under ? 0.1 : 0;
+  const cargo = mode === 'cargo', round = mode === 'round';
+  const landed = S.phase === 'landed', collapse = landed ? Math.min(1, (S.landedT + pt) / 32) : 0;
+  const deploy = S.deployT + (landed ? 0 : pt), time = S.t + pt;
+  // the jumper: in the door (airdrop), falling, or hanging under the canopy
+  if (cargo) { man.position.set(hx + DOOR[0], HELI_Y, DOOR[2] - 0.6); man.rotation.set(0, 0, 0); }
+  else { man.position.copy(p); man.rotation.y = -S.yaw * Math.PI / 180; }
+  const under = !cargo && S.deployT >= 0 && !landed, open = Math.min(1, Math.max(0, (S.deployT + pt) / 10));
+  const freeFall = !cargo && S.phase === 'fall';
+  const lean = PM.bank(S.flight ? S.flight[PM.YAW_RATE] : 0) / 32;
+  armL.rotation.x = under ? (round ? -2.95 : -2.7) * open + Math.max(0, lean) * 0.55 : freeFall ? -2.2 : 0;
+  armR.rotation.x = under ? (round ? -2.95 : -2.7) * open + Math.max(0, -lean) * 0.55 : freeFall ? -2.2 : 0;
+  armL.rotation.z = under ? -(round ? 0.10 : 0.18) * open : freeFall ? -0.9 : 0; armR.rotation.z = under ? (round ? 0.10 : 0.18) * open : freeFall ? 0.9 : 0;
+  legL.rotation.x = freeFall ? 0.5 : under ? (round ? 0.04 : -0.04) : 0; legR.rotation.x = freeFall ? 0.5 : under ? (round ? 0.04 : 0.1) : 0;
   man.rotation.x = freeFall ? 1.2 : 0;
-  pack.visible = S.deployT < 0;
-  rig.visible = S.deployT >= 0;
+  pack.visible = cargo || S.deployT < 0;
+  // the crate (the chest it carries stands there once landed)
+  crate.visible = cargo && S.phase !== 'ride';
+  if (crate.visible) { crate.position.set(p.x, p.y, p.z); crate.rotation.y = 0; }
+  // the canopies
+  rig.visible = mode === 'glider' && S.deployT >= 0;
+  rrig.visible = !rig.visible && S.deployT >= 0 && (round || cargo);
+  const bank = S.prevBank + (S.bank - S.prevBank) * pt, pitch = S.prevPitch + (S.pitch - S.prevPitch) * pt;
   if (rig.visible) {
-    const deploy = S.deployT + (S.phase === 'landed' ? 0 : pt), time = S.t + pt;
-    const collapse = S.phase === 'landed' ? Math.min(1, (S.landedT + pt) / 32) : 0;
-    const bank = S.prevBank + (S.bank - S.prevBank) * pt, pitch = S.prevPitch + (S.pitch - S.prevPitch) * pt;
     rig.position.set(p.x, p.y + PS.SHOULDER, p.z); rig.rotation.y = -S.yaw * Math.PI / 180;
-    buildCanopy(deploy, time, collapse, pitch, bank, S.phase === 'landed' ? -PS.SHOULDER + 0.03 : -99, S.phase === 'landed' ? PS.drape(collapse) : 0);
+    buildCanopy(deploy, time, collapse, pitch, bank, landed ? -PS.SHOULDER + 0.03 : -99, landed ? PS.drape(collapse) : 0);
   }
-  els('hud-phase').textContent = NAMES[S.phase]; els('hud-key').textContent = KEYN[S.key] || '—'; els('hud-alt').textContent = Math.max(0, p.y).toFixed(0) + ' 格';
+  if (rrig.visible) {
+    const swing = RS.swing(time, deploy), calm = (cargo ? 0.6 : 1) * (1 - collapse);
+    const risers = [-1, 1].map(sx => [-1, 1].map(sz => cargo ? [0.45 * sx, 0, 0.45 * sz] : RS.riser(sx, sz)));
+    const up = cargo ? 1.0 : PS.SHOULDER, ground = landed ? -up + 0.03 : -99;
+    if (landed) for (const a of risers) for (const r of a) r[1] = r[1] + (ground - r[1]) * collapse;
+    rrig.position.set(p.x, p.y + up, p.z); rrig.rotation.y = -S.yaw * Math.PI / 180;
+    buildRound(deploy, time, collapse, cargo ? swing[0] * calm : pitch + swing[0] * calm, cargo ? swing[1] * calm : bank + swing[1] * calm,
+      ground, landed ? RS.drape(collapse) : 0, risers);
+  }
+  els('hud-phase').textContent = NAMES[landed && cargo ? 'down' : S.phase]; els('hud-key').textContent = KEYN[S.key] || '—'; els('hud-alt').textContent = Math.max(0, p.y).toFixed(0) + ' 格';
   els('s-alt').textContent = Math.max(0, p.y).toFixed(1); els('s-sink').textContent = S.phase === 'fall' ? (-S.v[1] * 20).toFixed(1) : S.sink.toFixed(1);
   els('s-glide').textContent = S.glide.toFixed(1); els('s-bank').textContent = S.bank.toFixed(0);
   sun.position.set(p.x - 30, p.y + 70, p.z + 25); sun.target.position.copy(p);
@@ -472,11 +646,16 @@ const goal = new THREE.Vector3(), look = new THREE.Vector3();
 function shot(pt) {
   const p = S.prev ? S.prev.clone().lerp(S.man, pt) : S.man; const yaw = -S.yaw * Math.PI / 180;
   const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), side = new THREE.Vector3(fwd.z, 0, -fwd.x);
-  if (camMode === 'follow' && (S.phase === 'ride' || S.phase === 'fall')) { goal.copy(p).add(new THREE.Vector3(-7, -2, 24)); look.copy(p).add(new THREE.Vector3(0, 0.5, 0)); }
-  else if (camMode === 'follow') { goal.copy(p).addScaledVector(fwd, -10).addScaledVector(side, 6).add(new THREE.Vector3(0, 4.5, 0)); look.copy(p).add(new THREE.Vector3(0, 3.2, 0)); }
-  else if (camMode === 'side') { goal.copy(p).add(new THREE.Vector3(4, 3, 22)); look.copy(p).add(new THREE.Vector3(0, 3, 0)); }
+  const big = mode !== 'glider', early = S.phase === 'ride' || S.phase === 'fall' || (big && S.deployT < 22);
+  // the door and the opening from the side (the streamer and the helicopter both in view), then behind
+  if (camMode === 'follow' && early) { const k = big ? Math.min(1, Math.max(0, S.deployT + pt) / 8) : 0;
+    goal.copy(p).add(new THREE.Vector3(-7, -2 + 2 * k, 24 + 4 * k)); look.copy(p).add(new THREE.Vector3(0, 0.5 + 4 * k, 0)); }
+  else if (camMode === 'follow') { goal.copy(p).addScaledVector(fwd, big ? -13 : -10).addScaledVector(side, big ? 7 : 6).add(new THREE.Vector3(0, big ? 5.5 : 4.5, 0));
+    look.copy(p).add(new THREE.Vector3(0, big ? 4 : 3.2, 0)); }
+  else if (camMode === 'side') { goal.copy(p).add(new THREE.Vector3(4, 3.5, big ? 27 : 22)); look.copy(p).add(new THREE.Vector3(0, big ? 3.8 : 3, 0)); }
   else if (camMode === 'below') { goal.set(zone.position.x + 12, 1.7, zone.position.z + 14); look.copy(p).add(new THREE.Vector3(0, 3, 0)); }
-  else { goal.copy(p).add(new THREE.Vector3(0, 1.65, 0)).addScaledVector(fwd, 0.05); look.copy(p).add(new THREE.Vector3(0, 5.5, 0)).addScaledVector(fwd, 2.2); }
+  else if (mode === 'cargo') { goal.set(S.heliX + DOOR[0], HELI_Y + 1.6, DOOR[2] + 0.6); look.copy(p).add(new THREE.Vector3(0, 0.5, 0)); }
+  else { goal.copy(p).add(new THREE.Vector3(0, 1.65, 0)).addScaledVector(fwd, 0.05); look.copy(p).add(new THREE.Vector3(0, big ? 7 : 5.5, 0)).addScaledVector(fwd, big ? 1.2 : 2.2); }
 }
 orbit.addEventListener('start', () => { if (camMode !== 'pov') { camMode = 'free'; setPressed('[data-view]', null); } });
 function setPressed(sel, el) { document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', b === el ? 'true' : 'false')); }
@@ -491,14 +670,26 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function size() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); }
 size(); addEventListener('resize', size);
-// the drop zone where the scripted flight lands; no tree in it
-reset(); S.silent = true; while (S.phase !== 'landed' && S.t < 3000) tick();
-zone.position.set(S.man.x, 0.01, S.man.z);
-for (const t of trees) { const dx = t.position.x - zone.position.x, dz = t.position.z - zone.position.z, d = Math.hypot(dx, dz);
-  if (d < 14) t.position.set(zone.position.x + dx / (d || 1) * 18, 0, zone.position.z + dz / (d || 1) * 18); }
-reset(); for (let i = 0; i < 30; i++) tick();
-// for checking a moment of the jump: seek to tick n, paused
-window.parachuteDemo = { seek(n) { reset(); S.silent = true; for (let i = 0; i < n; i++) tick(); S.silent = false; playing = false; playBtn.textContent = '播放'; acc = 0; snap = true; } };
+// a mode: its words, its keys, its colour; the drop zone where its scripted flight lands, no tree in it
+const TREE_AT = trees.map(t => t.position.clone());
+function setMode(m) {
+  mode = m; setPressed('[data-mode]', document.querySelector(`[data-mode="${m}"]`));
+  const M = MODES[m]; els('lede').textContent = M.lede;
+  const ul = els('keys'); ul.textContent = '';
+  for (const [k, t] of M.keys) { const li = document.createElement('li'), kb = document.createElement('kbd'), sp = document.createElement('span'); kb.textContent = k; sp.textContent = t; li.append(kb, sp); ul.append(li); }
+  const man = els('manual'); man.disabled = m === 'cargo'; if (m === 'cargo') { man.checked = false; manual = false; }
+  els('restart').textContent = m === 'cargo' ? '再投一次' : '再跳一次';
+  pickColor(M.dye);
+  reset(); S.silent = true; while (S.phase !== 'landed' && S.t < 3000) tick();
+  zone.position.set(S.man.x, 0.01, S.man.z);
+  trees.forEach((t, i) => { t.position.copy(TREE_AT[i]); const dx = t.position.x - zone.position.x, dz = t.position.z - zone.position.z, d = Math.hypot(dx, dz);
+    if (d < 14) t.position.set(zone.position.x + dx / (d || 1) * 18, 0, zone.position.z + dz / (d || 1) * 18); });
+  reset(); for (let i = 0; i < 30; i++) tick(); snap = true;
+}
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { setMode(b.dataset.mode); playing = true; playBtn.textContent = '暂停'; }));
+setMode('round');
+// for checking a moment: seek to tick n of a mode, paused
+window.parachuteDemo = { phase: () => S.phase, seek(n, m) { if (m && m !== mode) setMode(m); reset(); S.silent = true; for (let i = 0; i < n; i++) tick(); S.silent = false; playing = false; playBtn.textContent = '播放'; acc = 0; snap = true; } };
 let acc = 0, last = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;

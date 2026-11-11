@@ -16,16 +16,23 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * PC-1 parachute pack (降落伞包): used in the air it pulls the canopy (ParachuteEntity.deploy) - on the ground, in water,
- * riding, flying or gliding it does nothing. Dyeable like leather (the canopy takes the colour); worn by uses.
- * Top-level class.
+ * PC-1 / PC-2 canopy packs: the paraglider (滑翔伞, kind GLIDER) and the round parachute (降落伞包, kind ROUND). Used in
+ * the air it pulls the canopy (ParachuteEntity.deploy) - on the ground, in water, riding, flying or gliding it does
+ * nothing. Dyeable like leather (the canopy takes the colour); worn by uses. Top-level class.
  */
 public class ParachuteItem extends Item implements DyeableLeatherItem {
 
 	public static final int USES = 32, COOLDOWN = 30;
 
-	public ParachuteItem() {
+	private final byte kind;
+
+	public ParachuteItem(byte kind) {
 		super(new Item.Properties().durability(USES));
+		this.kind = kind;
+	}
+
+	public byte kind() {
+		return kind;
 	}
 
 	/** Can this player pull a canopy now. */
@@ -41,7 +48,7 @@ public class ParachuteItem extends Item implements DyeableLeatherItem {
 			return InteractionResultHolder.fail(stack);
 		}
 		if (!level.isClientSide()) {
-			ParachuteEntity.deploy(level, player, getColor(stack));
+			ParachuteEntity.deploy(level, player, getColor(stack), kind);
 			stack.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(hand));
 			player.getCooldowns().addCooldown(this, COOLDOWN);
 		}
@@ -57,7 +64,7 @@ public class ParachuteItem extends Item implements DyeableLeatherItem {
 
 	@Override
 	public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
-		tip.add(Component.translatable("item.radaraddon.parachute.tip1").withStyle(ChatFormatting.GRAY));
-		tip.add(Component.translatable("item.radaraddon.parachute.tip2").withStyle(ChatFormatting.GRAY));
+		tip.add(Component.translatable(getDescriptionId() + ".tip1").withStyle(ChatFormatting.GRAY));
+		tip.add(Component.translatable(getDescriptionId() + ".tip2").withStyle(ChatFormatting.GRAY));
 	}
 }

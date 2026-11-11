@@ -3,8 +3,8 @@
   "category": "equipment",
   "pattern": [
     "WWW",
-    "S S",
-    "LSL"
+    "SWS",
+    "SLS"
   ],
   "key": {
     "W": {
@@ -18,6 +18,7 @@
     }
   },
   "result": {
-    "item": "radaraddon:parachute"
+    "item": "radaraddon:parachute",
+    "count": 1
   }
 }

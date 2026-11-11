@@ -1,9 +1,11 @@
 package com.yourname.radaraddon.parachute;
 
 /**
- * PC-1 (user 11-10 "做降落伞"): the flight of a square ram-air parachute, one tick (1/20 s) at a time, in blocks a tick
- * and MC degrees. Pure (offline tests through javac); the controlling client runs it (ParachuteEntity), the server only
- * checks the landing.
+ * PC-1 / PC-2: the flight of a canopy, one tick (1/20 s) at a time, in blocks a tick and MC degrees - the square ram-air
+ * paraglider ({@link #step}, 滑翔伞), the round paratrooper canopy ({@link #stepRound}, 降落伞: user 11-11 "这是滑翔伞")
+ * and the cargo canopy of an airdrop ({@link #stepCargo}); the opening is the same for all three ({@link #pull}). Pure
+ * (offline tests through javac); the controlling client runs a jumper's (ParachuteEntity), the server a crate's
+ * (AirdropCrateEntity) and checks every landing.
  * <ul>
  * <li>Opening ({@link #DEPLOY_TICKS}): free fall (vanilla gravity and drag) blends into the canopy's pull as it
  * leaves the bag and inflates; the faster the jumper falls past the canopy's own speed the harder it brakes
@@ -14,7 +16,7 @@ package com.yourname.radaraddon.parachute;
  * held longer the canopy stalls.</li>
  * <li>Landing: a sink faster than {@link #HARD_LANDING} hurts ({@link #landingDamage}).</li>
  * </ul>
- * State: {vx, vy, vz, yaw, yawRate, flare}. Top-level class.
+ * State: {vx, vy, vz, yaw, yawRate, flare, flareIn}. Top-level class.
  */
 public final class ParachuteMath {
 	private ParachuteMath() {}
@@ -42,6 +44,15 @@ public final class ParachuteMath {
 	public static final double OPEN_DRAG = 0.6, DRAG_FROM = 0.10, FOLLOW_MAX = 0.7;
 	/** Ticks of the pull spent on the pilot chute and bag before the canopy starts to bite. */
 	public static final int BAG_TICKS = 2;
+	/**
+	 * Round canopy: it mostly sinks (about 5 blocks a second, a paratrooper's), drifting a little along its heading;
+	 * the front risers (W) slip it forward, the rear ones (S) hold it; a pulled side riser (A / D) turns it slowly
+	 * and sinks it a little more. No glide, no flare.
+	 */
+	public static final double ROUND_SINK = 0.25, ROUND_DRIFT = 0.06, ROUND_SLIP = 0.13, ROUND_HOLD = 0.0, ROUND_TURN = 1.6,
+			ROUND_TURN_SINK = 0.02;
+	/** Cargo canopy: a heavier load under it, sinking straight down. */
+	public static final double CARGO_SINK = 0.30;
 	/** Never slower than this sink while not flaring (no hovering). */
 	public static final double MIN_SINK = 0.05;
 	/** Touchdown sink above this hurts; damage per block a tick over it. */
@@ -106,13 +117,40 @@ public final class ParachuteMath {
 			sink = Math.max(sink, MIN_SINK);
 		}
 		double yr = Math.toRadians(s[YAW]);
-		double gx = -Math.sin(yr) * glide, gz = Math.cos(yr) * glide, gy = -sink;
-		// free fall, and the canopy pulling toward its speed, blended by how open it is
+		return pull(s, -Math.sin(yr) * glide, -sink, Math.cos(yr) * glide, open);
+	}
+
+	/**
+	 * One tick under a round canopy. {@code forward} -1..1 (the front / rear risers), {@code strafe} -1..1 (> 0 = left);
+	 * {@code ticks}: since the pull. Returns the state (changed in place).
+	 */
+	public static double[] stepRound(double[] s, double forward, double strafe, double ticks) {
+		double open = open(ticks);
+		double rateGoal = -clamp(strafe, -1.0, 1.0) * ROUND_TURN * open;
+		s[YAW_RATE] += (rateGoal - s[YAW_RATE]) * TURN_FOLLOW;
+		s[YAW] = wrap(s[YAW] + s[YAW_RATE]);
+		s[FLARE_IN_NOW] = 0.0;
+		double f = clamp(forward, -1.0, 1.0);
+		double drift = f >= 0 ? lerp(ROUND_DRIFT, ROUND_SLIP, f) : lerp(ROUND_DRIFT, ROUND_HOLD, -f);
+		double sink = ROUND_SINK + ROUND_TURN_SINK * Math.min(1.0, Math.abs(s[YAW_RATE]) / ROUND_TURN);
+		double yr = Math.toRadians(s[YAW]);
+		return pull(s, -Math.sin(yr) * drift, -sink, Math.cos(yr) * drift, open);
+	}
+
+	/** One tick of a cargo canopy ({@code ticks} since the static line pulled it): straight down, no steering. */
+	public static double[] stepCargo(double[] s, double ticks) {
+		return pull(s, 0.0, -CARGO_SINK, 0.0, open(ticks));
+	}
+
+	/**
+	 * Free fall, and the canopy pulling toward its own speed {@code g}, blended by how {@code open} it is: the drag grows
+	 * with the miss, the pull against free fall is capped (the opening shock spread out).
+	 */
+	static double[] pull(double[] s, double gx, double gy, double gz, double open) {
 		double fx = s[VX] * AIR_DRAG, fy = (s[VY] - GRAVITY) * AIR_DRAG, fz = s[VZ] * AIR_DRAG;
 		double dx = gx - s[VX], dy = gy - s[VY], dz = gz - s[VZ], miss = Math.sqrt(dx * dx + dy * dy + dz * dz);
 		double follow = Math.min(FOLLOW_MAX, FOLLOW + OPEN_DRAG * Math.max(0.0, miss - DRAG_FROM));
 		double cx = s[VX] + dx * follow, cy = s[VY] + dy * follow, cz = s[VZ] + dz * follow;
-		// the canopy's pull against free fall, as open as it is, at most MAX_PULL (the opening shock spread out)
 		double ex = (cx - fx) * open, ey = (cy - fy) * open, ez = (cz - fz) * open, e = Math.sqrt(ex * ex + ey * ey + ez * ez);
 		if (e > MAX_PULL) {
 			double k = MAX_PULL / e;

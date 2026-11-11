@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.yourname.radaraddon.parachute.ParachuteEntity;
 import com.yourname.radaraddon.parachute.ParachuteShape;
+import com.yourname.radaraddon.parachute.RoundShape;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -18,8 +19,9 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 /**
- * PC-1: the canopy, its lines and the bag, built every frame from ParachuteShape (the same numbers the web demo
- * draws). Each cell is a smooth-shaded pillow - top and bottom skins sampled over {@link #SPANS} x {@link #CHORDS}
+ * PC-1 / PC-2: a jumper's canopy - the round parachute (kind ROUND: RoundCanopyDraw from RoundShape, swinging gently,
+ * the lines to four risers over the shoulders) or the square paraglider. The paraglider is built every frame from
+ * ParachuteShape (the same numbers the web demo draws). Each cell is a smooth-shaded pillow - top and bottom skins sampled over {@link #SPANS} x {@link #CHORDS}
  * points, normals from the surface itself, so light rolls over the airfoil instead of stepping; the intakes at the
  * nose are dark; the outer ribs close the ends. The dye colour tints a fine ripstop texture (64 px over a 2.6 block
  * chord: a finer weave than a block, still pixel art), neighbouring cells a shade apart, the underside darker. Lines
@@ -65,6 +67,28 @@ public final class ParachuteRenderer extends EntityRenderer<ParachuteEntity> {
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX));
 		double ground = landed ? -ParachuteShape.SHOULDER + 0.03 : Double.NEGATIVE_INFINITY;
 		int rgb = e.color();
+		if (e.kind() == ParachuteEntity.ROUND) {
+			// the jumper swings under it (less as it collapses); lines to the four risers, lowered with the canopy
+			double[] sw = RoundShape.swing(time, deploy);
+			double calm = 1.0 - collapse;
+			double[][][] risers = new double[2][2][];
+			for (int sx = 0; sx < 2; sx++) {
+				for (int sz = 0; sz < 2; sz++) {
+					double[] r = RoundShape.riser(sx == 1 ? 1 : -1, sz == 1 ? 1 : -1);
+					if (landed) {
+						r[1] = Mth.lerp(collapse, r[1], ground);
+					} else if (cut) {
+						r[1] -= collapse * 1.4;
+					}
+					risers[sx][sz] = r;
+				}
+			}
+			RoundCanopyDraw.draw(vc, m, nm, deploy, time, pitch + sw[0] * calm, bank + sw[1] * calm, collapse,
+					landed ? RoundShape.drape(collapse) : 0.0, ground, rgb, canopyLight, light, risers);
+			ms.popPose();
+			super.render(e, entityYaw, pt, ms, buffers, light);
+			return;
+		}
 		double[][] riser = new double[2][];
 		for (int side = 0; side < 2; side++) {
 			double[] r = ParachuteShape.riser(side == 0 ? -1 : 1);

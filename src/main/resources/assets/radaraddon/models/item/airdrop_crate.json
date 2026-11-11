@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "radaraddon:item/airdrop_crate",
+    "layer1": "radaraddon:item/airdrop_crate_wood"
+  }
+}
