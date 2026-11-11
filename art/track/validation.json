@@ -2,14 +2,14 @@
  "errors": [],
  "models": {
   "light": {
-   "cubes": 258,
+   "cubes": 239,
    "bones": 30,
-   "item_cubes": 76
+   "item_cubes": 67
   },
   "heavy": {
-   "cubes": 266,
+   "cubes": 247,
    "bones": 30,
-   "item_cubes": 76
+   "item_cubes": 67
   }
  },
  "texture": {

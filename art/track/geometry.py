@@ -1921,14 +1921,8 @@ def vvss_parts(m, kind):
               rot=(math.degrees(sg * phi), 0, 0), pivot=[(ax0 + ax1) / 2.0, rcy, rcz], part="barm")
         polygon(m, bone, py, pz, 1.1, ax0 + 0.05, ax1 - 0.05, "vv_cast", "vv_cast", "barm")
         polygon(m, bone, py, pz + sg * ln, VV_ARM_EYE, ax0 + 0.05, ax1 - 0.05, "vv_cast", "vv_cast", "barm")
-    # 托带轮支臂（叉形，左右对称）+ 轴头
-    for xa, xb in ((b1 + 0.3, b1 + 1.0), (-(b1 + 1.0), -(b1 + 0.3))):
-        _seg(m, "vv_seat", xa, xb, 8.0 + VV_BOX_HALF - 1.6, by1 - 0.6, rz, ry, 0.85, cast, "vvseat")
-        polygon(m, "vv_seat", ry, rz, 1.1, xa - 0.05, xb + 0.05, "hub", "hub", "vvseat")
-    # 托带轮：双片小轮夹着导向齿 + 轮轴穿过两片支臂
-    for d0, d1 in ((a0, a1), (b0, b1)):
-        polygon(m, "vv_roller", ry, rz, VV_ROLLER_R, d0, d1, "spr_root", "steel", "vvroller", True)
-    m.box("vv_roller", [-(b1 + 1.1), ry - 0.5, rz - 0.5], [b1 + 1.1, ry + 0.5, rz + 0.5], mats("axle"), part="axle", item=True)
+    # 托带轮 / 支臂不画（用户「头顶上方的那个轮子不需要」，选「高度不变只去轮子」）：骨骼 vv_seat / vv_roller 留着（空，同 vv_spring），
+    # 环带里的托带轮圆照旧（上段履带高度不变）
 
 
 def christie_wheel(m, kind):
