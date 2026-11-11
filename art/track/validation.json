@@ -2,12 +2,12 @@
  "errors": [],
  "models": {
   "light": {
-   "cubes": 266,
+   "cubes": 258,
    "bones": 30,
    "item_cubes": 76
   },
   "heavy": {
-   "cubes": 274,
+   "cubes": 266,
    "bones": 30,
    "item_cubes": 76
   }
@@ -17,7 +17,7 @@
    64,
    64
   ],
-  "sha256": "90dc4124a628a00973ccb819f3c203f7ef8b76d1453bdca07908343c0a87324f",
+  "sha256": "01aae62ad74f9951351fd9eb581a844df8cb3c4085f897f34f225f3f085abdb5",
   "transparent_regions": []
  },
  "checks": [

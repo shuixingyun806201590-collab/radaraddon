@@ -28,7 +28,8 @@ def regions():
             ("pad", 12, 4), ("shoe_in", 12, 4), ("shoe_side", 12, 4), ("axle", 12, 4),
             ("rubber", 4, 4), ("rubber_flat", 4, 4), ("rim_road", 4, 4), ("rim_idler", 4, 4), ("spr_root", 4, 4),
             ("steel", 4, 4), ("tooth", 4, 4), ("conn", 4, 4), ("horn", 4, 4), ("hub", 8, 8), ("hub_dark", 8, 8),
-            ("arm", 12, 4), ("arm_end", 4, 4), ("tbar", 4, 4)]
+            ("arm", 12, 4), ("arm_end", 4, 4), ("tbar", 4, 4),
+            ("vv_cast", 4, 4)]   # VV-3 名字排最后：图集里接在最后一格后面，别的区域位置不变
 
 
 def layout():
@@ -127,6 +128,8 @@ def paint():
     rect("arm", lambda i, j, w, h: "steel_lt" if j == 0 else "steel_dd" if j == h - 1 else "steel" if i in (2, w - 3) and j == 1 else "steel_dk")
     rect("arm_end", lambda i, j, w, h: "steel_dd")
     rect("tbar", lambda i, j, w, h: "steel_lt" if (i + j) % 2 == 0 else "steel_dk")
+    # VV-3 谢尔曼 VVSS 两臂：素色暗钢铸件（用户「太脏了」：不用花键 / 端面花纹）
+    rect("vv_cast", lambda i, j, w, h: "steel_dk")
     # 八角轮毂盖：沙色，外圈亮、中心一颗暗螺母
     rect("hub", lambda i, j, w, h: "dd" if 3 <= i <= 4 and 3 <= j <= 4 else "hi" if i == 0 or j == 0 else "md" if i == w - 1 or j == h - 1 else "lt")
     rect("hub_dark", lambda i, j, w, h: "black" if 3 <= i <= 4 and 3 <= j <= 4 else "lt" if i == 0 or j == 0 else "dd" if i == w - 1 or j == h - 1 else "dk")

@@ -136,7 +136,8 @@ VV_BR_IN = 2.0                 # 支架从车体那侧（安装板外侧面往�
 VV_ARM_OUT, VV_FACE_OUT = (0.3, 1.1), (1.15, 1.6)              # 两臂 / 支架外侧面板 x（相对外片胶胎外侧面 b1；臂夹在支架芯和外侧面板之间）
 VV_RIB_Z, VV_RIB_HALF, VV_RIB_Y = (-1.45, 0.0, 1.45), 0.4, (0.1, 9.5)    # 外侧面板 3 条竖筋
 VV_ARM_HALF = 1.2              # 下臂（TM 图 K，销 → 轮心那条线居中）半高；原来 0.85 太细（用户「连接杆太小了」）
-VV_LEVER_Y, VV_LEVER_LEN, VV_ARM_EYE = (1.0, 3.0), 0.7, 1.6   # 上杠杆（TM 图 G）叠在下臂上面（相对那条线的上 / 下沿）、长 = 臂长 × 0.7、圆头；轮心端大圆眼半径
+VV_RIB_TOP, VV_RIB_END, VV_RIB_T, VV_ARM_EYE = 3.0, 0.85, 2.2, 1.5   # 补强筋（TM 图 G，用户「不是分开的而是补强、不要圆形」）：销前 0.6 处比那条线高 3、
+#   斜着收到臂长 0.85 处并进下臂上沿；斜块厚 2.2（下沿埋在下臂里）；轮心端圆眼半径
 VV_SHOULDER_Y = 5.0            # 方箱底下两肩斜着收到腿上（实车方箱下沿是斜的；负重轮压到顶轮顶 3.34）
 VV_ROLLER_DZ = 9.0             # 托带轮在格界后面多远（正好在后轮上方；车尾大端轮往里也让得开）
 VV_WEDGE = 3.0                 # 梯形斜边那块的厚度（转 ±φ，盖住中间块的边）
@@ -1889,7 +1890,6 @@ def vvss_parts(m, kind):
     m.bone("vv_roller", "root", [cx, ry, rz])
     cast = mats("skirt_plain", up="tan_top", down="tan_dark")
     tan = mats("tan_edge", up="tan_top", down="tan_dark")
-    steel = mats("arm", z="arm_end")
     # 支架芯：腿（两轮之间）+ 方箱；外侧面板（同一条轮廓从腿底到方箱顶）+ 3 条竖筋 + 两个臂销头；顶板
     _vv_trapezoid(m, "vv_bracket", xin0, core1, ly0, ly1, cast)
     m.box("vv_bracket", [xin0, by0, 8.0 - VV_BOX_HALF], [fx0, by1 - VV_BOX_CH, 8.0 + VV_BOX_HALF], cast, part="bracket")
@@ -1904,17 +1904,23 @@ def vvss_parts(m, kind):
               mats("rail", up="tan_top", down="tan_dark"), part="bracket")
     for pz in (pfz, prz):
         polygon(m, "vv_bracket", py, pz, 0.75, fx1 - 0.05, fx1 + 0.3, "hub", "hub", "bracket")
-    # 两臂 + 两端八角
+    # 两臂（素色铸件）+ 补强筋 + 两端八角
+    armc = mats("vv_cast")
     for bone, pz, sg, ln, dz0, dy0 in (("vv_arm_f", pfz, -1.0, lf, dfz0, dfy0), ("vv_arm_r", prz, 1.0, lr, drz0, dry0)):
         z0, z1 = (pz - ln, pz) if sg < 0 else (pz, pz + ln)
-        m.box(bone, [ax0, py - VV_ARM_HALF, z0], [ax1, py + VV_ARM_HALF, z1], steel, part="barm")
-        # 上杠杆：从销往前 0.6（藏在支架外侧面板后面；伸到销后面的话一个轮子顶到头、两根杠杆尾巴互碰）到臂长 0.7 处、圆头；x 两边各缩 0.1（不与下臂 / 圆眼共面）
-        lz = pz + sg * VV_LEVER_LEN * ln
-        g0, g1 = (lz, pz - 0.6) if sg < 0 else (pz + 0.6, lz)
-        m.box(bone, [ax0 + 0.1, py + VV_LEVER_Y[0], g0], [ax1 - 0.1, py + VV_LEVER_Y[1], g1], steel, part="barm")
-        polygon(m, bone, py + sum(VV_LEVER_Y) / 2.0, lz, (VV_LEVER_Y[1] - VV_LEVER_Y[0]) / 2.0, ax0 + 0.05, ax1 - 0.05, "arm_end", "arm", "barm")
-        polygon(m, bone, py, pz, 1.1, ax0 + 0.05, ax1 - 0.05, "tbar", "tbar", "barm")
-        polygon(m, bone, py, pz + sg * ln, VV_ARM_EYE, ax0 + 0.05, ax1 - 0.05, "tbar", "tbar", "barm")
+        m.box(bone, [ax0, py - VV_ARM_HALF, z0], [ax1, py + VV_ARM_HALF, z1], armc, part="barm")
+        # 补强筋：一块转 sg·φ 的斜块，上沿从（销前 0.6，线上 VV_RIB_TOP）斜着到（臂长 VV_RIB_END，下臂上沿），下沿埋在下臂里 → 和下臂连成一体、
+        # 往轮子那头收没；销那头藏在支架外侧面板后面（伸到销后面的话一个轮子顶到头、两边尾巴互碰）。x 两边各缩 0.08（不与下臂 / 圆眼共面）
+        z0r, y0r = pz + sg * 0.6, py + VV_RIB_TOP
+        z1r, y1r = pz + sg * VV_RIB_END * ln, py + VV_ARM_HALF
+        phi = math.atan2(y0r - y1r, abs(z1r - z0r))
+        rl = math.hypot(z1r - z0r, y1r - y0r)
+        rcz = (z0r + z1r) / 2.0 - sg * math.sin(phi) * VV_RIB_T / 2.0
+        rcy = (y0r + y1r) / 2.0 - math.cos(phi) * VV_RIB_T / 2.0
+        m.box(bone, [ax0 + 0.08, rcy - VV_RIB_T / 2.0, rcz - rl / 2.0], [ax1 - 0.08, rcy + VV_RIB_T / 2.0, rcz + rl / 2.0], armc,
+              rot=(math.degrees(sg * phi), 0, 0), pivot=[(ax0 + ax1) / 2.0, rcy, rcz], part="barm")
+        polygon(m, bone, py, pz, 1.1, ax0 + 0.05, ax1 - 0.05, "vv_cast", "vv_cast", "barm")
+        polygon(m, bone, py, pz + sg * ln, VV_ARM_EYE, ax0 + 0.05, ax1 - 0.05, "vv_cast", "vv_cast", "barm")
     # 托带轮支臂（叉形，左右对称）+ 轴头
     for xa, xb in ((b1 + 0.3, b1 + 1.0), (-(b1 + 1.0), -(b1 + 0.3))):
         _seg(m, "vv_seat", xa, xb, 8.0 + VV_BOX_HALF - 1.6, by1 - 0.6, rz, ry, 0.85, cast, "vvseat")
