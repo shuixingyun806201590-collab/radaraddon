@@ -1,0 +1,37 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "sable_smoke"
+version = "0.0.1-smoke"
+displayName = "Early Warning Sable Smoke Probe"
+description = '''Isolated read-only migration diagnostics. Not the Early Warning production mod.'''
+
+[[dependencies.sable_smoke]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.228]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.sable_smoke]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.sable_smoke]]
+modId = "sable"
+type = "required"
+versionRange = "[2.0.6]"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.sable_smoke]]
+modId = "sablecompanion"
+type = "required"
+versionRange = "[1.6.0]"
+ordering = "AFTER"
+side = "BOTH"

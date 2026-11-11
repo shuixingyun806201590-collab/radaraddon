@@ -83,3 +83,16 @@
 - 证据：[构建摘要与校验](evidence/cloud-build-2026-11-10.json)、[完整编译日志](evidence/cloud-neoforge-compile-2026-11-10.txt)、[runner/负例测试](evidence/cloud-runner-check-2026-11-10.txt)。仅隐藏工作区路径和临时代理端口；保留原始日志 hash。
 - NOT_RUN：完整运行依赖图、注册模组、专用服/客户端、UUID/坐标往返、物理/玩法/性能/存档和生产源码编译。全仓库 workspace.py 未运行，只有有限源码快照。没有主线合并、强推、部署或真实存档操作。
 - 下一步：锁定运行依赖，再创建独立注册 smoke-test 项目与专用服测试，不能把 compileOnly 项目当作已可玩。原验收场景全部保留；发布后另读回远程 refs 和文件，未预记推送通过。
+
+## 2026-11-11 — 独立 smoke 骨架与运行包清点工具
+
+- 执行 owner：本迁移任务 Codex；基线 port/1.21.1-sable@c78fee38a9a1915a597977932370e34340ad9adc。既有工程任务 01a17b04-7650-73e1-ad36-c398185b40c8 为 completed，无本地并行 Gradle。14 个基线文本文件通过 Git blob SHA-1 比对。范围限 probes/sable-smoke、迁移文档/证据与既有任务卡。
+- 已实现：独立 mod 注册源码、精确版本元数据、权限等级 2 的只读 plot 查询命令；固定一次 UUID 和 detached Pose3d 做数值正逆变换。没找到加载的 sublevel 时输出 NOT_RUN。UUID lookup/lifecycle、坐标语义正确性和线程契约均不据此认定通过。无 launch 配置，不启动/部署或打开已有存档。
+- 依赖审计：官方固定源码把 Companion/Veil/Rapier 标为 JarJar；Create/Flywheel 在 Sable 元数据中为 optional CLIENT。新增 runtime-candidates.json，状态 UNRESOLVED，正式平台包/嵌套 hash 保留未知。没有从完整迁移范围删去 Create/Aeronautics。官方 refs/commits API 补证并纠正历史 commit/tree 对象类型混淆。
+- PASS：运行 jar/JarJar 清点工具 12 项离线 ZIP 夹具测试；真实 Companion 1.6.0 根 mod 元数据及 SHA-256 清点；实际 Sable common 2.0.6 拒作 sable runtime 的负例 exit 2。检查不执行 jar，结果为 INSPECTED_NOT_RESOLVED，不是依赖锁定或真实性证明。
+- PASS：真实 JDK JavacTask.parse 语法检查、TOML 解析、已有 compile.py 11 项测试。语法检查没有 Java 符号分析。真实 Companion javap 核实查询、UUID、Pose3d 复制构造与正逆变换签名。有限独立静态审查已做，报告措辞问题已修正；不标整阶段审查或编译通过。
+- FAILED：Gradle 9.2.1 的实际 --offline compileJava 尝试，4s/exit 1，ModDevGradle 2.0.148 不在当前缓存，未进入 Java 编译。当前任务工作区只有 11/9 Gradle/common jar，11/10 完整 JDK/依赖缓存不存在；不能凭旧任务路径当作现有环境。
+- BLOCKED：本次官方 Maven/Adoptium 请求均 HTTP 403；获准网络执行仍相同，Maven 返回 Cloudflare 1010。没有换身份、关闭 TLS、改安全设置或走镜像绕过。既有 GitHub connector 可读回源码与提交，不等于 artifact 下载通道正常。
+- 证据：[摘要](evidence/cloud-smoke-2026-11-11.json)、[工具/语法/负例](evidence/cloud-smoke-checks-2026-11-11.txt)、[Gradle 失败](evidence/cloud-smoke-gradle-2026-11-11.txt)。日志仅隐去任务工作区路径，原始 hash 单列。
+- NOT_RUN：smoke Java API 编译、完整运行图、实际命令、专用服/客户端、真实 UUID 生命周期/坐标 oracle、native 物理、性能/玩法/存档和生产构建。完整仓库 workspace.py 未运行，当前仅有限快照；新文件/相对链接另做局部检查，不冒称全仓库检查。
+- 下一步：恢复获准工具链和官方 artifact 访问，锁定真实运行闭包，再编译并在全新隔离测试世界启动。禁止主线合并、强推、部署和真实存档操作；远程提交后单独读回核对，不预记发布成功。

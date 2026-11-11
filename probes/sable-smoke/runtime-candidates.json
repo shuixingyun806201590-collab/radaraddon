@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "status": "UNRESOLVED",
+  "checked_at": "2026-11-11",
+  "purpose": "Candidate runtime boundaries for an isolated Sable smoke test; not a dependency lock or launch approval",
+  "minecraft": "1.21.1",
+  "neoforge": "21.1.228",
+  "moddevgradle": "2.0.148",
+  "java": 21,
+  "source_snapshots": [
+    {
+      "repository": "ryanhcode/sable",
+      "commit": "227077f7f528c9beab1336a9fad2e27b754e4e70",
+      "tree": "33fd6242c6700f8d2cf6bee6e890ee07850954fb",
+      "release_artifact_equivalence": "NOT_VERIFIED"
+    },
+    {
+      "repository": "ryanhcode/sable-companion",
+      "commit": "652ecf0e051846f3a433dd20126dd4d64ec3793a",
+      "tree": "eece51ff76ed9301d891550006c80a1fc3ab1f27",
+      "release_artifact_equivalence": "NOT_VERIFIED"
+    }
+  ],
+  "minimal_runtime": [
+    {
+      "coordinate": "dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.6",
+      "repository": "https://maven.ryanhcode.dev/releases",
+      "sha256": null,
+      "license": "PolyForm Shield License 1.0.0 per source",
+      "status": "DOWNLOAD_BLOCKED_HTTP_403",
+      "transitive": false
+    },
+    {
+      "coordinate": "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0",
+      "placement": "Expected embedded in Sable; compileOnly for this probe",
+      "cached_standalone_sha256": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+      "embedded_sha256": null,
+      "license": "MIT per actual jar metadata",
+      "status": "STANDALONE_INSPECTED_EMBEDDED_NOT_VERIFIED"
+    },
+    {
+      "coordinate": "foundry.veil:veil-neoforge-1.21.1:4.3.2",
+      "placement": "Expected JarJar per Sable source",
+      "sha256": null,
+      "license": "NOT_RECHECKED",
+      "status": "NOT_DOWNLOADED"
+    },
+    {
+      "coordinate": "dev.ryanhcode.sable:sable-sable_rapier-1.21.1:2.0.6",
+      "placement": "Expected JarJar GAMELIBRARY per Sable source",
+      "sha256": null,
+      "license": "NOT_RECHECKED",
+      "native_targets": [
+        "linux x86_64",
+        "linux aarch64",
+        "macos x86_64",
+        "macos aarch64",
+        "windows x86_64",
+        "windows aarch64"
+      ],
+      "status": "NATIVE_BYTES_NOT_INSPECTED"
+    }
+  ],
+  "create_aeronautics_integration": {
+    "status": "REQUIRED_FOR_FULL_MIGRATION_NOT_RESOLVED_BY_THIS_PROBE",
+    "sable_metadata": "create optional CLIENT; flywheel optional CLIENT; not proof of dedicated-server compatibility",
+    "source_candidates": [
+      "com.simibubi.create:create-1.21.1:6.0.10-280",
+      "net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1",
+      "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:1.0.6",
+      "com.tterrag.registrate:Registrate:MC1.21-1.3.0+67"
+    ],
+    "aeronautics": "Prior 1.3.2 / NeoForge 21.1.247 source candidate remains unverified as a release artifact; no new pin inferred"
+  },
+  "sources": [
+    {
+      "repository": "ryanhcode/sable",
+      "commit": "227077f7f528c9beab1336a9fad2e27b754e4e70",
+      "path": "gradle.properties",
+      "git_blob_sha1": "d3a73055894a2ecfa5f268fe5038d0271cd7c4f7",
+      "url": "https://github.com/ryanhcode/sable/blob/227077f7f528c9beab1336a9fad2e27b754e4e70/gradle.properties"
+    },
+    {
+      "repository": "ryanhcode/sable",
+      "commit": "227077f7f528c9beab1336a9fad2e27b754e4e70",
+      "path": "neoforge/build.gradle",
+      "git_blob_sha1": "b10862e533bf9ffc4cc6ae46e09b75dfa3bb3207",
+      "url": "https://github.com/ryanhcode/sable/blob/227077f7f528c9beab1336a9fad2e27b754e4e70/neoforge/build.gradle"
+    },
+    {
+      "repository": "ryanhcode/sable",
+      "commit": "227077f7f528c9beab1336a9fad2e27b754e4e70",
+      "path": "neoforge/src/main/resources/META-INF/neoforge.mods.toml",
+      "git_blob_sha1": "8e7ba5246b8a962591ceb1c31a9840006959eeb2",
+      "url": "https://github.com/ryanhcode/sable/blob/227077f7f528c9beab1336a9fad2e27b754e4e70/neoforge/src/main/resources/META-INF/neoforge.mods.toml"
+    },
+    {
+      "repository": "ryanhcode/sable",
+      "commit": "227077f7f528c9beab1336a9fad2e27b754e4e70",
+      "path": "buildSrc/src/main/groovy/multiloader-common.gradle",
+      "git_blob_sha1": "35a2c5a2ac1469805c470a8f8053bf111bdc3c8a",
+      "url": "https://github.com/ryanhcode/sable/blob/227077f7f528c9beab1336a9fad2e27b754e4e70/buildSrc/src/main/groovy/multiloader-common.gradle"
+    },
+    {
+      "repository": "ryanhcode/sable",
+      "commit": "227077f7f528c9beab1336a9fad2e27b754e4e70",
+      "path": "buildSrc/src/main/groovy/multiloader-loader.gradle",
+      "git_blob_sha1": "6ba31d2469e7ecb374bb65954a7969bf0abb17bf",
+      "url": "https://github.com/ryanhcode/sable/blob/227077f7f528c9beab1336a9fad2e27b754e4e70/buildSrc/src/main/groovy/multiloader-loader.gradle"
+    },
+    {
+      "repository": "ryanhcode/sable",
+      "commit": "227077f7f528c9beab1336a9fad2e27b754e4e70",
+      "path": "common/build.gradle",
+      "git_blob_sha1": "0016d1ac28a90de5fcf13ff26fbe8d12d271dc90",
+      "url": "https://github.com/ryanhcode/sable/blob/227077f7f528c9beab1336a9fad2e27b754e4e70/common/build.gradle"
+    },
+    {
+      "repository": "ryanhcode/sable",
+      "commit": "227077f7f528c9beab1336a9fad2e27b754e4e70",
+      "path": "sable_rapier/build.gradle",
+      "git_blob_sha1": "da279f2fe6e850f29b4dca13167e45ff87b1fb8c",
+      "url": "https://github.com/ryanhcode/sable/blob/227077f7f528c9beab1336a9fad2e27b754e4e70/sable_rapier/build.gradle"
+    }
+  ],
+  "remaining": [
+    "Actual NeoForge/JarJar artifact hashes and licenses",
+    "External runtime graph and Gradle verification metadata",
+    "Fresh dedicated-server startup",
+    "Client startup",
+    "UUID lifecycle and independent coordinate oracle",
+    "Native physics and gameplay",
+    "Create/Aeronautics integration"
+  ]
+}

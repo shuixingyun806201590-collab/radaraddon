@@ -1,0 +1,49 @@
+2026-11-11 actual local checks. ZIP fixture tests are not Minecraft runtime tests.
+
+=== inspector-tests-final.txt ===
+test_api_only_jar_is_rejected (__main__.RuntimeInventoryTests.test_api_only_jar_is_rejected) ... ok
+test_bad_jar_and_unexpanded_version_are_rejected (__main__.RuntimeInventoryTests.test_bad_jar_and_unexpanded_version_are_rejected) ... ok
+test_cli_failure_emits_no_success_json (__main__.RuntimeInventoryTests.test_cli_failure_emits_no_success_json) ... ok
+test_duplicate_mod_ids_are_rejected (__main__.RuntimeInventoryTests.test_duplicate_mod_ids_are_rejected) ... ok
+test_explicit_not_resolved_status_and_hash (__main__.RuntimeInventoryTests.test_explicit_not_resolved_status_and_hash) ... ok
+test_invalid_metadata_shape (__main__.RuntimeInventoryTests.test_invalid_metadata_shape) ... ok
+test_metadata_and_total_size_limits (__main__.RuntimeInventoryTests.test_metadata_and_total_size_limits) ... ok
+test_missing_embedded_jar_is_rejected (__main__.RuntimeInventoryTests.test_missing_embedded_jar_is_rejected) ... ok
+test_nested_depth_limit (__main__.RuntimeInventoryTests.test_nested_depth_limit) ... ok
+test_real_embedded_bytes_are_hashed (__main__.RuntimeInventoryTests.test_real_embedded_bytes_are_hashed) ... ok
+test_unsafe_and_duplicate_paths_are_rejected (__main__.RuntimeInventoryTests.test_unsafe_and_duplicate_paths_are_rejected) ... ok
+test_wrong_mod_or_version_is_rejected (__main__.RuntimeInventoryTests.test_wrong_mod_or_version_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.010s
+
+OK
+
+=== java-parse-final.txt ===
+Parsed: nov11-source/probes/sable-smoke/src/main/java/com/yourname/radaraddon/smoke/SableSmoke.java
+JAVA SYNTAX PARSE PASS; no symbol attribution, API compile or game launch performed.
+
+=== real-companion-inventory.json ===
+{
+  "schema": 1,
+  "status": "INSPECTED_NOT_RESOLVED",
+  "artifact": {
+    "path": "sable-companion-common-1.21.1-1.6.0.jar",
+    "sha256": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+    "size": 35444,
+    "mods": [
+      {
+        "id": "sablecompanion",
+        "version": "1.6.0"
+      }
+    ],
+    "embedded": []
+  },
+  "limits": "Byte identity and declared JarJar closure only; external dependencies, licenses, native loading and startup are not verified."
+}
+
+=== common-rejection.stderr ===
+Inspection failed: Expected exactly one root mod sable@2.0.6; root mod metadata identity mismatch
+
+Actual Sable common runtime-identity negative case exit code: 2.
+Smoke TOML standard-library parse and four required mod IDs: PASS.

@@ -1,0 +1,117 @@
+{
+  "checked_at_utc": "2026-11-11T12:09:22.820117+00:00",
+  "branch": "port/1.21.1-sable",
+  "base_commit": "c78fee38a9a1915a597977932370e34340ad9adc",
+  "existing_task": "01a17b04-7650-73e1-ad36-c398185b40c8 latest recorded turn completed; no local Gradle process before work",
+  "scope": "Isolated smoke-test source, offline jar inventory tool and migration documentation only",
+  "source_before_changes": [
+    {
+      "path": "docs/migration/1.21.1-sable/DEPENDENCIES.md",
+      "git_blob_sha1": "ca89cee22254a9a57416f6c335b08049eb5a6ab1"
+    },
+    {
+      "path": "docs/migration/1.21.1-sable/NEXT.md",
+      "git_blob_sha1": "7109017d9229bb592c863fa1a6556bb11b4deaf1"
+    },
+    {
+      "path": "docs/migration/1.21.1-sable/DAILY.md",
+      "git_blob_sha1": "e8c8e43449fa7eb01f48f6fa3a949b529a7f18f1"
+    },
+    {
+      "path": "docs/ai/tasks/2026-10-27-sable-port.md",
+      "git_blob_sha1": "f11ea10638a6c06f710c0fdd77802f515e0fe405"
+    },
+    {
+      "path": "AGENTS.md",
+      "git_blob_sha1": "bceb8e7379e2215b499989634e651ba3b3061179"
+    },
+    {
+      "path": "AGENTS_HANDOFF.md",
+      "git_blob_sha1": "3d10a8acf62bac8559f4f6327bf1952bc5c2dbd9"
+    },
+    {
+      "path": "AGENTS_DEV_ENV.md",
+      "git_blob_sha1": "3c5baa57595eaa78fe157fc5ef954a6037810d90"
+    },
+    {
+      "path": ".gitignore",
+      "git_blob_sha1": "8cfc79928ffb922f71db47de2ee8f475caf3f90d"
+    },
+    {
+      "path": "probes/sable-api/compile.py",
+      "git_blob_sha1": "8af93d487dd44674dd618e2259db1414689b8426"
+    },
+    {
+      "path": "probes/sable-api/build.gradle",
+      "git_blob_sha1": "2f413b7479f3c3ade1eeb39c29f1b81a7d9601b7"
+    },
+    {
+      "path": "probes/sable-api/settings.gradle",
+      "git_blob_sha1": "073bdd261b94b2c1f2d49b6ea908a7cc076a3d56"
+    },
+    {
+      "path": "probes/sable-api/README.md",
+      "git_blob_sha1": "c26d5e05867b2dc9a29af4d2bde6163dac3a55da"
+    },
+    {
+      "path": "probes/sable-api/src/main/java/com/yourname/radaraddon/probe/SableApiProbe.java",
+      "git_blob_sha1": "dbbe557d589c7c1420c983401186eb0ee41fd706"
+    },
+    {
+      "path": "probes/sable-api/diagnostics/test_compile_runner.py",
+      "git_blob_sha1": "1701ba8f86f8197410a5434c74057819638cc6cb"
+    }
+  ],
+  "actual_results": {
+    "new_inspector_tests": "PASS 12/12, synthetic ZIP fixtures only; independently rerun",
+    "existing_compile_runner_tests": "PASS 11/11, no runner changes",
+    "real_companion_inventory": "PASS root sablecompanion 1.6.0 and SHA-256; no nested jars present in this standalone common artifact",
+    "real_sable_common_negative": "PASS rejected root sable identity with exit 2; not a blanket common-classifier test",
+    "smoke_toml": "PASS parsed mod identity and four required dependencies",
+    "java_syntax": "PASS JavacTask.parse only; no symbol attribution, no stub compilation",
+    "actual_api_signatures": "PASS javap against real Companion jar including Pose3d copy constructor and Vec3 transforms; no method execution",
+    "gradle_attempt": "FAILED/BLOCKED 4s exit 1: --offline ModDevGradle 2.0.148 not cached; Java compile NOT_RUN",
+    "independent_review": "Completed limited static pre-commit review; no clear blocker after wording/snapshot fixes; not formal full-card approval"
+  },
+  "runtime_candidates": "UNRESOLVED; null runtime hashes intentional; no launch task configured",
+  "artifact_hashes": {
+    "sable-common-1.21.1-2.0.6.jar": "1f186af8267c162ea5a707a7e50fb6d08f7704cbab5f88c0edcbd20a1d0be568",
+    "sable-companion-common-1.21.1-1.6.0.jar": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed"
+  },
+  "blockers": [
+    {
+      "action": "Fetch official Sable NeoForge 2.0.6 POM/runtime metadata",
+      "target": "https://maven.ryanhcode.dev/releases/dev/ryanhcode/sable/sable-neoforge-1.21.1/2.0.6/sable-neoforge-1.21.1-2.0.6.pom",
+      "result": "HTTP 403, response body error code: 1010; same after authorized network execution. Stopped; no bypass."
+    },
+    {
+      "action": "Read official JDK 21 download metadata",
+      "target": "https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse",
+      "result": "HTTP 403. No JDK downloaded or executed this run."
+    },
+    {
+      "action": "Recover previous build toolchain",
+      "result": "November 10 JDK/source/dependency cache absent from this selected workspace. November 9 Gradle distribution/common jars present. System Java 21 compiler modules exist but no javac launcher/complete JDK."
+    }
+  ],
+  "raw_local_log_sha256": {
+    "inspector-tests-final.txt": "a63abc9b5a7754fcdf37b6e12f1142a416971151be536ec2a0c412b0d24d4f3b",
+    "java-parse-final.txt": "fabd15afbd8e32c4789959d0c2e2caedf44acb2c2393dc7d8393647819ee4422",
+    "smoke-gradle-offline.txt": "7babbad4b820b01860fec74fcf95d2a32c41674cb8eaf527d9d483cf8023069f",
+    "real-companion-inventory.json": "4687810a68a3f7d469e123ad9e7c2502ebcff082938803ce4d3e955f4f4db66e",
+    "common-rejection.stderr": "bf73e7129ef82f4f85582fd111148a6c8afcf4159924316a0ea7ace80fa8ea75"
+  },
+  "not_run": [
+    "Smoke Java API compilation",
+    "Resolved full runtime dependency graph",
+    "Mod startup or diagnostic command",
+    "Dedicated server/client",
+    "Independent coordinate oracle and UUID lifecycle",
+    "Native physics/units/thread contract",
+    "Gameplay/performance/save compatibility",
+    "Production source build",
+    "Full-repository workspace.py check"
+  ],
+  "boundaries": "No main merge, force push, deployment, real-save access, new credential configuration, TLS bypass, security changes, or acceptance changes",
+  "next": "Restore approved toolchain/artifact access, verify actual runtime/JarJar bytes and licenses, lock the dependency graph, compile smoke mod, then configure a fresh disposable server world."
+}

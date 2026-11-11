@@ -45,9 +45,7 @@ Create POM包含多项第三方依赖与版本区间，下一步须检查Gradle 
 
 ## 真实 API 证据及适配策略
 
-Sable源码快照（Git tree）227077f7f528c9beab1336a9fad2e27b754e4e70；
-Companion源码快照（Git tree）652ecf0e051846f3a433dd20126dd4d64ec3793a。
-注意这两个值是tree SHA，不冒称commit SHA；完整锁版还要记录commit及发布artifact。
+2026-11-11 按官方 Git refs/commits API 纠正对象类型：Sable commit 为 227077f7f528c9beab1336a9fad2e27b754e4e70，对应 tree 为 33fd6242c6700f8d2cf6bee6e890ee07850954fb；Companion commit 为 652ecf0e051846f3a433dd20126dd4d64ec3793a，对应 tree 为 eece51ff76ed9301d891550006c80a1fc3ab1f27。此前把两个 commit 标成 tree 是记录错误。源码快照与正式发布 jar 的对应关系仍未证明。
 
 |旧能力|已核实目标|边界/待证|
 |---|---|---|
@@ -87,3 +85,10 @@ ServerSubLevel源码279–300显示队列应用和物理tick调用，385显示�
 - SableApiProbe compiled unchanged against actual APIs: containing sublevel/UUID, logical pose position transform, sublevel-aware distance, valid RigidBodyHandle and linear impulse call. No stub or production feature removal.
 - This is a compile-only signature check, not a registered/playable mod or full runtime dependency resolution. Create/Aeronautics runtime, native physics, client/server startup, units/thread safety, nested coordinates, saves, radar-lock-missile and full production source remain NOT RUN.
 - Next: resolve and lock the runtime graph, add an isolated registered NeoForge smoke-test mod and dedicated-server load check, then validate UUID/coordinate round trips before gameplay slices. Four months remains a target, not a completion guarantee.
+
+## 2026-11-11：运行依赖边界已细化，锁定未完成
+
+- 固定源码显示 Sable NeoForge 将 Companion、Veil 与 Rapier 通过 JarJar 打包；Create/Flywheel 在 Sable TOML 中是 optional / CLIENT，不能把 POM 的所有项目直接作为必装运行 mod。最小 Sable 验证与完整 Create/Aeronautics 集成分层验证，后者仍是全量迁移的必要范围，没有删减。
+- 候选清单：[runtime-candidates.json](../../../probes/sable-smoke/runtime-candidates.json)。明确 UNRESOLVED，未知运行 jar hash 不填假值；禁止称作完整锁文件。单独的 Companion common jar 含 NeoForge TOML，本轮实际清点匹配 1.6.0 及既定 SHA-256，但嵌入版本和完整平台包仍待检查。
+- 新增离线 jar/JarJar 清点工具，记录实际字节 SHA-256、根 mod 身份与嵌套依赖声明。不执行或解压 jar；工具只检查元数据/字节，不证明上游真实性、许可证或可运行性。12 项 ZIP 夹具测试通过，真实 Companion 清点通过，真实 Sable common 包因缺少 sable mod 声明被拒绝。
+- 当前官方 Maven/Adoptium 下载 HTTP 403，Maven 为 Cloudflare 1010；未改 User-Agent 或使用镜像绕过。当前执行器没有昨日完整 JDK/Gradle 依赖缓存，只有 November 9 分发及 common jar。完整运行依赖/双端/native 测试未运行。

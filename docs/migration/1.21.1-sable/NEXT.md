@@ -53,3 +53,10 @@ D0第二次后续：见[构建阻塞与受限验证](BUILD-BLOCKER.md)。JDK-onl
 - 新增 Linux `probes/sable-api/compile.py`，显式指定 JDK、Gradle、缓存，可使用当前授权代理和已有 trust store，附离线参数/入口回归测试；不依赖写死的临时代理地址。
 - 下一次优先：锁定 Sable/Companion NeoForge 运行包与 Create/Aeronautics 完整依赖图，在另一个隔离 smoke-test 项目注册 mod，再验证专用服启动、UUID 与坐标往返。不要把现有 compileOnly 项目直接称为已可运行。
 - 原 MILUKUT 仍 offline；当前可继续在云端有限源码快照推进。全生产仓库构建、物理/玩法/存档验收均未完成。
+
+### 2026-11-11 更新：独立 smoke 骨架已写，运行仍阻塞
+
+- 新项目 [probes/sable-smoke](../../../probes/sable-smoke/README.md) 提供 @Mod、独立 mod ID、管理员只读 UUID/plot 坐标数值往返命令及 jar/JarJar 字节清点工具。未改生产源码；未配置 launch，不能称作已可启动。
+- PASS：12 项清点工具测试、真实 Companion 1.6.0 清点、真实 Sable common 拒绝负例、Java 语法解析与 TOML 解析。语法检查不做符号分析，不是 API 编译。有限静态审查未发现当前骨架提交阻断，不是整阶段验收。
+- FAILED/BLOCKED：真实 Gradle --offline compileJava 在 ModDevGradle 未缓存处失败，尚未进入 Java 编译。当前执行器缺失昨日完整 JDK/缓存，官方 Maven/Adoptium 又返回 HTTP 403。11/10 的 API 编译 PASS 保留为历史，不冒称今日或本项目通过。
+- 下一步：恢复可用的已核验工具链/官方依赖通道；对 actual NeoForge/JarJar bytes 清点 SHA 与许可证并完成 Gradle 锁定，再编译 smoke 项目、增加全新隔离服务器运行目录。然后用已知 sublevel 做独立坐标 oracle 与 UUID 加载生命周期测试；Create/Aeronautics、客户端、物理与全部原验收项目仍保留。
