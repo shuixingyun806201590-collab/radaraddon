@@ -99,8 +99,11 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		// TU-1 A 平衡肘按本格减震（p.roadPosY 已减了下移；整组下移在 TrackBones）
 		double uF = p.roadDrop == 0.0 ? p.roadPosY : p.roadPosY + p.roadDrop;
 		double uR = bogieLead ? TrackPose.lift(be.kind(), mate.renderCompression(partialTick), mate.renderHydro(partialTick)) : 0.0;
-		double[] bg = !bogieLead ? null : vv ? TrackPose.vvss(be.kind(), uF, uR, be.rightSide())
+		// VB-1 大号 VVSS：相邻两对 = 一大组（组头格画大支架 + 两臂 + 两只大轮 + 托带轮，两只大轮 = 各对两格画面减震的平均）；凑不成的照小号
+		int bigLead = vv ? be.vvbLead() : -1;
+		double[] bg = !bogieLead || bigLead >= 0 ? null : vv ? TrackPose.vvss(be.kind(), uF, uR, be.rightSide())
 				: TrackPose.bogie(be.kind(), uF, uR, be.renderHydro(partialTick), mate.renderHydro(partialTick), be.rightSide());
+		double[] vvb = bigLead >= 0 && bigLead == be.rowIndex() ? vvbPose(be, partialTick, uF) : null;
 		// TR-4 打坏的负重轮 / 端轮：歪在轴上、焦黑；其余按耐久变暗。TR-5 打坏的负重轮搭在下段履带上（排尾格算的高）；TR-6 H 端轮掉了只剩断轴。
 		// M1 所有骨骼（含这些覆盖，臂对准画出来的轮轴）由纯 Java 的 TrackBones 算，这里逐个照搬（骨骼是同一模型共用的，每格都重设）
 		boolean roadDead = !(be.roadHp() > 0), endDead = p.type != TrackPose.MID && !(be.endHp() > 0);
@@ -109,7 +112,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		// IL-1 重型交错负重轮履带（方块决定，种类仍是重型）：虎王式两排错开的双片轮，轮位按整排排（ilSlot）
 		boolean il = interleave(s);
 		TrackBones b = TrackBones.of(be.kind(), p, be.rightSide(), mate != null, bg, roadDead, be.lostRestPx(), endDead, be.endGone(),
-				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null, christie(s), vv, be.vvRollerUp());
+				be.sprocketTurn(partialTick), il, il ? ilSlot(be) : null, christie(s), vv, be.vvRollerUp(), vvb, bigLead >= 0);
 		for (int i = 0; i < TrackBones.NAMES.length; i++) apply(model, b, i);
 		stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];
 		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, partialTick, packedLight) : 0);
@@ -436,6 +439,20 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	}
 
 	/** CH-1 本格是克里斯蒂悬挂履带（画大胶胎负重轮）。 */
+	/**
+	 * VB-1 大组组头格的 {@link TrackPose#vvb}：组里 4 格的画面减震（本格 = uF，同上按 TU-1 本格减震；后 3 格同 bogie 后一格按 TrackPose.lift）；
+	 * 后面哪格没加载 → 照本格的。
+	 */
+	private static double[] vvbPose(TrackBlockEntity be, float partialTick, double uF) {
+		double[] u = {uF, uF, uF, uF};
+		int i0 = be.rowIndex();
+		for (int k = 1; k < 4; k++) {
+			TrackBlockEntity c = be.rowCell(i0 + k);
+			if (c != null) u[k] = TrackPose.lift(be.kind(), c.renderCompression(partialTick), c.renderHydro(partialTick));
+		}
+		return TrackPose.vvb(u[0], u[1], u[2], u[3], be.rightSide());
+	}
+
 	private static boolean vvss(BlockState s) {
 		return s.getBlock() instanceof TrackBlock t && t.vvss();
 	}

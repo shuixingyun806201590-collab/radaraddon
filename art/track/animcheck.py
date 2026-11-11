@@ -77,14 +77,15 @@ def offsets(kind):
 
 
 def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bogie=False, dmg=None, interleave=False, christie=False, vvss=False,
-              big=(0, 0)):
+              big=(0, 0), vvb=False):
     """[(obb, cube, 标签)]：各格静态 + 轮子 + 整排履带板（模型坐标，相对排尾格）。
     bogie：TR-6 F 平衡肘（成组的两格不画扭杆臂，组内车头格画支架 / 两臂 / 弹簧，渲染器同式）。
     dmg：M1 {格: render_pose 参数}（"lost" = 负重轮打坏：不进环带、搭在下段履带上）：那格按渲染器最终姿态（臂对准画出来的轮轴）。
     vvss：VV-1 谢尔曼 VVSS 履带（整排强制平衡肘，组内车头格画 vvss_pose，负重轮换谢尔曼式辐条轮）；VV-2 自带负重轮下移 VV_DROP、
     有负重轮的格从车头两两一组（vv_range）、托带轮进环带。"""
+    vvss = vvss or vvb   # VB-1 大号 VVSS 也是 VVSS（自带下移 VVB_DROP，相邻两对画成一大组）
     bogie = bogie or vvss
-    drop = G.VV_DROP if vvss else 0
+    drop = G.VVB_DROP if vvb else G.VV_DROP if vvss else 0
     bf, bb = big if len(comps) > 1 else (0, 0)   # BE-1 两头的大端轮
     lyf, lyr = G.loop_dy(offs_f[0], drop, bf), G.loop_dy(offs_r[0], drop, bb)
     lost = [bool(dmg and dmg.get(i, {}).get("lost")) for i in range(len(comps))] if dmg else None
@@ -98,7 +99,7 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
     if vvss and n > 1:   # VV-3 上段压在哪几组的托带轮上（同渲染器 layoutLoop：本帧的环带）
         us0 = [G.lift_px(kind, c, hydro) for c in comps]
         cs0 = G.row_circles(kind, us0, (lyf, offs_f[1]), (lyr, offs_r[1]),
-                            (G.end_lift(kind, offs_f[0], us0[0], skirt), G.end_lift(kind, offs_r[0], us0[-1], skirt)), lost, big=(bf, bb), vv=True)
+                            (G.end_lift(kind, offs_f[0], us0[0], skirt), G.end_lift(kind, offs_r[0], us0[-1], skirt)), lost, big=(bf, bb), vv=True, vvb=vvb)
         up = G.vv_rollers_up(cs0, G.loop(cs0))
     lay = None
     if interleave and n > 1:
@@ -113,7 +114,11 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
                    big=bf if ctype == G.FRONT_END else bb if ctype == G.REAR_END else 0)
         mate = (G.bogie_mate(i, n, *vr) if vvss else G.bogie_mate(i, n)) if bogie else -1
         vb = {}
-        if vvss and mate >= 0:   # VV-2 VVSS 组：渲染器最终姿态（成组的格不画扭杆臂，组内车头格画整组，托带轮按负重轮滚）
+        g = G.vvb_lead(i, *vr) if vvb else -1   # VB-1 大组组头格（−1 = 照小号）
+        if vvss and g >= 0:   # VB-1 大组：组头格画整组（两只大轮 = 各对两格平均），组里其余格不画自己的轮
+            vb = {"paired": True, "vv_big": True,
+                  "bogie": G.vvb_pose(kind, [G.lift_px(kind, comps[i + k], hydro) for k in range(4)], right, up is None or i in up) if g == i else None}
+        elif vvss and mate >= 0:   # VV-2 VVSS 组：渲染器最终姿态（成组的格不画扭杆臂，组内车头格画整组，托带轮按负重轮滚）
             vb = {"paired": True, "bogie": G.vvss_pose(kind, G.lift_px(kind, comps[i], hydro), G.lift_px(kind, comps[mate], hydro), right,
                                                         up is None or i in up) if mate > i else None}
         if dmg and i in dmg:
@@ -121,7 +126,7 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
             if dmg[i].get("lost"):
                 us0 = [G.lift_px(kind, c, hydro) for c in comps]
                 lf = (G.end_lift(kind, offs_f[0], us0[0], skirt), G.end_lift(kind, offs_r[0], us0[-1], skirt))
-                rest = _rest(kind, us0, (lyf, offs_f[1]), (lyr, offs_r[1]), lf, lost, i, vvss, big)
+                rest = _rest(kind, us0, (lyf, offs_f[1]), (lyr, offs_r[1]), lf, lost, i, vvss, big, vvb)
                 kw.update(road_dead=True, road_rest=None if rest is None else rest - drop)
             p = G.render_pose(kind, p, right, **kw, interleave=interleave, il_slot=lay[i] if lay else (-G.IL_DZ, G.IL_DZ, False, False),
                               christie=christie, vvss=vvss)
@@ -140,7 +145,7 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
         for o, c in zip(G.obbs(statics, frames, shift), statics):
             items.append((o, c, tag))
         for bone in ("road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom") + G.STRUT_BONES + G.BOGIE_BONES \
-                + G.IL_BONES + G.CH_BONES + G.VV_BONES + G.VV_ROAD_BONES:
+                + G.IL_BONES + G.CH_BONES + G.VV_BONES + G.VV_ROAD_BONES + G.VVB_BONES:
             if bone not in p or not p[bone][3]:
                 continue
             cubes = by_bone.get(bone, [])   # VV-3 弹簧座 / 弹簧骨骼不画东西
@@ -151,7 +156,7 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
     us = [G.lift_px(kind, c, hydro) for c in comps]
     # TR-3 端轮随本格上下（装着挡泥板时顶到挡泥板为止），与渲染器 / 轮子骨骼同一个 end_lift
     lifts = (G.end_lift(kind, offs_f[0], us[0], skirt), G.end_lift(kind, offs_r[0], us[-1], skirt)) if n > 1 else None
-    links = G.loop_links(kind, us, (lyf, offs_f[1]), (lyr, offs_r[1]), d, lifts=lifts, lost=lost, interleave=interleave, vv=vvss, big=(bf, bb))
+    links = G.loop_links(kind, us, (lyf, offs_f[1]), (lyr, offs_r[1]), d, lifts=lifts, lost=lost, interleave=interleave, vv=vvss, big=(bf, bb), vvb=vvb)
     if drop:   # TU-1 环带在下移了的环带系里求，画回方块系
         links = [(y - drop, z, a) for y, z, a in links]
     # BE-1 大端轮方块（车头格前一格 / 车尾格后一格）：轮子 / 轮毂座 / 曲柄 / 端轮座按端格姿态
@@ -369,7 +374,10 @@ ARM_TARGETS = {"road_arm": ("arm", "road", G.ARM_MID_X), "idler_arm": ("arm", "i
                "bogie_arm_r": ("barm", "mate", G.ARM_MID_X),
                # VV-3 VVSS 两臂在轮子外侧（vv_arm_x），接点 x 相对安装板外侧面
                "vv_arm_f": ("barm", "road", sum(G.vv_arm_x(G.VV_KIND)) / 2.0 - G.KINDS[G.VV_KIND]["plate"]),
-               "vv_arm_r": ("barm", "mate", sum(G.vv_arm_x(G.VV_KIND)) / 2.0 - G.KINDS[G.VV_KIND]["plate"])}
+               "vv_arm_r": ("barm", "mate", sum(G.vv_arm_x(G.VV_KIND)) / 2.0 - G.KINDS[G.VV_KIND]["plate"]),
+               # VB-1 大号 VVSS 两臂（组头格画两只大轮，同一格的骨骼）
+               "vvb_arm_f": ("barm", "vvb_road_f", sum(G.vv_arm_x(G.VV_KIND)) / 2.0 - G.KINDS[G.VV_KIND]["plate"]),
+               "vvb_arm_r": ("barm", "vvb_road_r", sum(G.vv_arm_x(G.VV_KIND)) / 2.0 - G.KINDS[G.VV_KIND]["plate"])}
 
 
 class Mount:
@@ -388,7 +396,7 @@ class Mount:
             z0, z1, pz = c["min"][2], c["min"][2] + c["size"][2], self.piv[name][2]
             self.ends[name] = (c["min"][0] + c["size"][0] / 2, c["min"][1] + c["size"][1] / 2, z1 if abs(z1 - pz) > abs(z0 - pz) else z0)
         self.axle = {}
-        for bone in ("road", "idler", "sprocket", "vv_road"):
+        for bone in ("road", "idler", "sprocket", "vv_road", "vvb_road_f", "vvb_road_r"):
             c = [c for c in self.mdl.cubes if c["bone"] == bone and c["part"] == "axle"]
             assert len(c) == 1, (kind, bone)
             c = c[0]
@@ -473,35 +481,37 @@ class Mount:
         return gaps, bad
 
 
-def _rest(kind, us, of, orr, lifts, lost, i, vv=False, big=(0, 0)):
+def _rest(kind, us, of, orr, lifts, lost, i, vv=False, big=(0, 0), vvb=False):
     """TrackRenderer.layoutLoop：打坏的负重轮（不进环带）搭在下段履带上的轮心高 px（loop_rest）；None = 够不着。"""
-    lp = G.loop(G.row_circles(kind, us, of, orr, lifts, lost, big=big, vv=vv))
+    lp = G.loop(G.row_circles(kind, us, of, orr, lifts, lost, big=big, vv=vv, vvb=vvb))
     return G.loop_rest(lp, -16.0 * (len(us) - 1 - i), G.contact_r(kind))
 
 
 def _cell(comp, right, front, back, off=(0, 0), skirt=True, hydro=0.0, paired=False, bogie=None, road_dead=False, road_rest=None,
           end_dead=False, end_gone=False, interleave=False, il_slot=(-G.IL_DZ, G.IL_DZ, False, False), christie=False, vvss=False, drop=0, big=0,
-          vv_roller=True):
+          vv_roller=True, vv_big=False, vvb4=None):
     """M1 一格的渲染器输入（TrackRenderer.preRender 给 TrackBones.of 的那些；bogie = 组内后一格 (压缩, 液气)，只给组内车头格；
     interleave / il_slot = IL-1 重型交错负重轮履带、本格轮位 il_layout）。"""
     return {"comp": comp, "right": right, "front": front, "back": back, "off": tuple(off), "skirt": skirt, "hydro": hydro, "paired": paired,
             "bogie": bogie, "road_dead": road_dead, "road_rest": road_rest, "end_dead": end_dead, "end_gone": end_gone,
             "interleave": interleave, "il_slot": tuple(il_slot), "christie": christie, "vvss": vvss, "drop": drop, "big": big,
-            "vv_roller": vv_roller}
+            "vv_roller": vv_roller, "vv_big": vv_big, "vvb4": tuple(vvb4) if vvb4 else None}
 
 
 def cell_pose(kind, c):
     """M1 一格的渲染器最终姿态（geometry.render_pose；行驶距离固定 0.37 m）。"""
     p = G.pose(kind, c["comp"], 0.37, c["right"], c["front"], c["back"], c["off"], c["skirt"], c["hydro"], drop=c.get("drop", 0), big=c.get("big", 0))
     bp = None
-    if c["bogie"] is not None:
+    if c.get("vvb4"):   # VB-1 大组组头格：组里 4 格的压缩
+        bp = G.vvb_pose(kind, [G.lift_px(kind, x, c["hydro"]) for x in c["vvb4"]], c["right"], c.get("vv_roller", True))
+    elif c["bogie"] is not None:
         cj, hj = c["bogie"]
         uf, ur = G.lift_px(kind, c["comp"], c["hydro"]), G.lift_px(kind, cj, hj)
         bp = G.vvss_pose(kind, uf, ur, c["right"], c.get("vv_roller", True)) if c.get("vvss") \
             else G.bogie_pose(kind, uf, ur, c["hydro"], hj, c["right"])
     return G.render_pose(kind, p, c["right"], c["paired"], bp, c["road_dead"], c["road_rest"], c["end_dead"], c["end_gone"],
                          c.get("interleave", False), c.get("il_slot", (-G.IL_DZ, G.IL_DZ, False, False)), c.get("christie", False),
-                         c.get("vvss", False))
+                         c.get("vvss", False), c.get("vv_big", False))
 
 
 def ch_cases(kind):
@@ -625,6 +635,69 @@ def check_vvss(kind=G.VV_KIND, verbose=False):
     if verbose:
         for w, (dep, name) in sorted(worst.items()):
             print(f"  {kind}: VV {w} {dep:.3f} @ {name}")
+    return problems
+
+
+def check_vvb(kind=G.VV_KIND, verbose=False):
+    """VB-1 大号 VVSS：6 / 10 格 × 两头大 / 小端轮 × 端轮偏移 × 减震（含组内满摆 / 下垂）× 行驶相位 × 左右 + 端格负重轮打坏：大组（支架 / 两臂 /
+    大轮 / 托带轮）不穿履带板、端轮、剩下照小号画的组；不闪烁；两臂远端在两只大轮轴上（Mount）。"""
+    mdl = G.build(kind)
+    by_bone = {}
+    for c in mdl.cubes:
+        by_bone.setdefault(c["bone"], []).append(c)
+    problems, worst = [], {}
+    top, sc, dr = G.KINDS[kind]["travel"], G.static_comp(kind), -G.bogie_droop(kind) / G.PX
+    mount, gaps = Mount(kind, mdl), {}
+    for n in (6, 10):
+        for big in ((G.BIG_SPROCKET, G.BIG_IDLER), (0, 0), (G.BIG_SPROCKET, 0)):
+            for off in ((0, 0), (-2, 0)):
+                lyf, lyr = G.loop_dy(off[0], G.VVB_DROP, big[0]), G.loop_dy(off[0], G.VVB_DROP, big[1])
+                lo, hi = G.vv_range(n, bool(big[0]) and G.end_road(kind, True, lyf, off[1], big[0]), bool(big[1]) and G.end_road(kind, False, lyr, off[1], big[1]))
+                inpair = [G.bogie_mate(i, n, lo, hi) >= 0 for i in range(n)]
+                pats = comp_patterns(kind, n, hash((kind, n, big, off, "vvb")) & 0xffff)[:4]
+                pats += [("pairDroop", [dr if inpair[i] else 0.0 for i in range(n)]),
+                         ("swingDroop", [(top if G.bogie_mate(i, n, lo, hi) > i else dr) if inpair[i] else sc for i in range(n)]),
+                         ("droopSwing", [(dr if G.bogie_mate(i, n, lo, hi) > i else top) if inpair[i] else sc for i in range(n)])]
+                for pname, comps in pats:
+                    for d in (0.0, 1.3 / 16):
+                        for right in ((True, False) if pname in ("static", "swingDroop") else (True,)):
+                            items, links, _ = row_items(mdl, kind, comps, off, off, d, right, by_bone, 0.0, big=big, vvb=True)
+                            rots = [lk[2] * (1.0 if right else -1.0) for lk in links]
+                            scan(items, len(links), worst, f"VVB {'R' if right else 'L'} n={n} big={big} {off} {pname} d={d * 16:.1f}px", rots)
+                            # 大组组头格两臂远端在两只大轮轴上
+                            for i in range(n):
+                                if G.vvb_lead(i, lo, hi) != i:
+                                    continue
+                                c = _cell(comps[i], right, i > 0, i < n - 1, off if i == 0 or i == n - 1 else (0, 0), False, paired=True, vvss=True,
+                                          drop=G.VVB_DROP, big=(big[0] if i == 0 else big[1] if i == n - 1 else 0), vv_big=True, vvb4=comps[i:i + 4])
+                                g, bad = mount.check(cell_pose(kind, c), None, 1.0 if right else -1.0, G.VVB_DROP)
+                                problems += [f"{kind} VVB n={n} {pname}: {b}" for b in bad if b.startswith("vvb")]
+                                for a in ("vvb_arm_f", "vvb_arm_r"):
+                                    gaps[a] = max(gaps.get(a, 0.0), g.get(a, 0.0))
+    for w, (dep, name) in sorted(worst.items()):
+        problems.append(f"{kind}: VVB {w} 穿入 {dep:.2f} px（最深在 {name}）")
+    for a, g in sorted(gaps.items()):
+        if g > ARM_TOL:
+            problems.append(f"{kind}: VVB {a} 远端离大轮轴 {g:.2f} px（> {ARM_TOL}）")
+    face_ids = ("east", "west", "up", "down", "south", "north")
+    for big in ((G.BIG_SPROCKET, G.BIG_IDLER), (0, 0)):
+        for right in (True, False):
+            items, _, _ = row_items(mdl, kind, [sc] * 10, (0, 0), (0, 0), 0.019, right, by_bone, big=big, vvb=True)
+            ob = [(k,) + tuple(o[1:]) for k, (o, c, t) in enumerate(items)]
+
+            def rendered(k, fi, items=items):
+                c = items[k][1]
+                if c["bone"] == "root":
+                    return face_ids[fi] in c["faces"]
+                return c["mats"][face_ids[fi]] != "clear"
+
+            for area, a, fa, b, fb, ctr in find(ob, rendered=rendered):
+                problems.append(f"{kind} VVB [big={big} {'R' if right else 'L'}]: ZFIGHT {items[a][1]['part']} {FACE_NAME[fa]} × "
+                                f"{items[b][1]['part']} {FACE_NAME[fb]} {area:.2f} px² @ {ctr}")
+    if verbose:
+        for w, (dep, name) in sorted(worst.items()):
+            print(f"  {kind}: VVB {w} {dep:.3f} @ {name}")
+        print("  VVB arm gaps", gaps)
     return problems
 
 
@@ -861,6 +934,7 @@ def run(verbose=False, kinds=None):
         problems += check_christie(kind, verbose)
         if kind == G.VV_KIND:
             problems += check_vvss(kind, verbose)
+            problems += check_vvb(kind, verbose)
         if kind == G.BIG_KIND:
             problems += check_bigend(verbose)
     for m in problems if verbose else problems[:40]:
@@ -878,6 +952,12 @@ if __name__ == "__main__":
         sys.exit(1 if ps else 0)
     if "--be" in sys.argv:   # 只扫 BE-1 大端轮（快）
         ps = check_bigend(verbose="--verbose" in sys.argv)
+        for m in ps[:40]:
+            print(m)
+        print("OK" if not ps else f"FAILED {len(ps)}")
+        sys.exit(1 if ps else 0)
+    if "--vvb" in sys.argv:   # 只扫 VB-1 大号 VVSS
+        ps = check_vvb(verbose="--verbose" in sys.argv)
         for m in ps[:40]:
             print(m)
         print("OK" if not ps else f"FAILED {len(ps)}")

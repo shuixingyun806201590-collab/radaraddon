@@ -893,7 +893,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 
 	/** 本排环带选项（{@link TrackLoop#opts}；排尾格调）：两头的大端轮（BE-1）+ VVSS 托带轮（VV-2）。{@code front} = 车头格（null = 没加载）。 */
 	public int loopOpts(@Nullable TrackBlockEntity front) {
-		return TrackLoop.opts(front == null ? 0 : front.bigCode(), rowCells() > 1 ? bigCode() : 0, vvssBlock());
+		return TrackLoop.opts(front == null ? 0 : front.bigCode(), rowCells() > 1 ? bigCode() : 0, vvssBlock(), vvssBigBlock());
 	}
 
 	private boolean skirt() {
@@ -1012,9 +1012,12 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		return cellType() == TrackPose.SINGLE ? 0 : gearDrop();
 	}
 
-	/** VV-2 行走机构的总下移 px：扳手下移 + VVSS 自带的 {@link TrackPose#VV_DROP}（负重轮挂在方块下面；支架不随自带这段）。 */
+	/**
+	 * VV-2 行走机构的总下移 px：扳手下移 + VVSS 自带的 {@link TrackPose#VV_DROP}（负重轮挂在方块下面；支架不随自带这段）；
+	 * VB-1 大号 VVSS 自带 {@link TrackPose#VVB_DROP}。
+	 */
 	public int gearDrop() {
-		return vvssBlock() ? dropPx + TrackPose.VV_DROP : dropPx;
+		return vvssBigBlock() ? dropPx + TrackPose.VVB_DROP : vvssBlock() ? dropPx + TrackPose.VV_DROP : dropPx;
 	}
 
 	/**
@@ -1049,9 +1052,25 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (ship > 0) VsPhysics.wakeById(ship);
 	}
 
-	/** VV-1 本格是谢尔曼 VVSS 方块。 */
+	/** VV-1 本格是谢尔曼 VVSS 方块（含 VB-1 大号）。 */
 	public boolean vvssBlock() {
 		return getBlockState().getBlock() instanceof TrackBlock tb && tb.vvss();
+	}
+
+	/** VB-1 本格是大号谢尔曼 VVSS 方块。 */
+	public boolean vvssBigBlock() {
+		return getBlockState().getBlock() instanceof TrackBlock tb && tb.vvssBig();
+	}
+
+	/**
+	 * VB-1 大号 VVSS 画面：本格所在大组（参加配对的格从 lo 起每 4 格）的组头格行号；不是大号 / 凑不成整 4 格（照小号画）→ −1。
+	 * 同 {@link #vvMate} 不看负重轮打坏。geometry.vvb_lead 同式。
+	 */
+	public int vvbLead() {
+		if (level == null || !vvssBigBlock()) return -1;
+		int n = rowCells();
+		int[] vr = vvRangeRow(n);
+		return TrackPose.vvbLead(rowIndex(), vr[0], vr[1]);
 	}
 
 	/**

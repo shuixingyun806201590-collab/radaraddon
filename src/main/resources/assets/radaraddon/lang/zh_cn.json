@@ -1853,6 +1853,7 @@
   "block.radaraddon.track_light_christie": "轻型克里斯蒂悬挂履带（模块式）",
   "block.radaraddon.track_heavy_christie": "重型克里斯蒂悬挂履带（模块式）",
   "block.radaraddon.track_heavy_vvss": "重型 VVSS 履带（模块式，谢尔曼式蜗卷弹簧平衡肘）",
+  "block.radaraddon.track_heavy_vvss_big": "大号重型 VVSS 履带（模块式，4 格一组，配大端轮）",
   "radaraddon.track.goggle.faces": "沿车身侧面同朝向、同侧排成一排连成一条履带；任意一格内侧面接 Create 传动杆带整排。转弯靠两侧转速差。红石接内侧面：刹车；接顶面：本格液气升高（越强越高）。空手右键：看本格悬挂。潜行空手右 / 左键顶面：本格液气行程 ±25%（负 = 反向：没信号升着、有信号落下）。潜行空手右键其他面：加速度。扳手右键：点侧面换边、点顶面转 90°。扳手左键：端格点顶面 / 朝外的端面微调诱导轮 / 主动轮（潜行反向），中间格点顶面整排换悬挂（扭杆独立 / 平衡肘），点外侧面换履带外形，潜行点外侧面拆装侧裙",
   "radaraddon.track.idler": "诱导轮",
   "radaraddon.track.sprocket": "主动轮",

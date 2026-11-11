@@ -580,6 +580,47 @@ public final class TrackPose {
 			VV_SEAT_LOW = 1.5, VV_CAP_Y = 8.6, VV_ROLLER_Y = 12.6, VV_ROLLER_R = 3.0;
 	/** VV-3 上段履带中心线离托带轮圆 ≤ 这么多 px（压在它上面）才画托带轮 + 支臂（{@link TrackLoop#rollerUp}；geometry.VV_ROLLER_TOUCH 同值）。 */
 	public static final double VV_ROLLER_TOUCH = 0.05;
+	/**
+	 * VB-1 大号谢尔曼 VVSS（用户 11-11「配 0.75 半径大端轮的大号悬挂，一组跨 4 格」；geometry.VVB_* 同式）：小号整组在侧视平面（y、z）放大
+	 * {@code VVB_S}（x 不放大），两只大轮正好在格界（组头格 z +8 / +40）、支架在 +24；大轮胶胎外接圆、轮心比物理轮心低多少（负 = 高，底边贴物理轮底）；
+	 * 自带负重轮下移 px；放大参考点（小号：静止小轮轮心高、组中心 z 8；大号：静止大轮轮心高、组中心 z 24）；大号销高 / 离组中心；托带轮心高 / 半径 /
+	 * 离组头格中心 z。
+	 */
+	public static final double VVB_S = 16.0 / (8.0 + VV_WHEEL_DZ), VVB_WHEEL_R = VV_WHEEL_R * VVB_S, VVB_WHEEL_DY = VV_WHEEL_R + VV_WHEEL_DY - VVB_WHEEL_R;
+	public static final int VVB_DROP = 24;
+	public static final double VV_HUB = HUB_Y - VV_DROP - VV_WHEEL_DY, VVB_HUB = HUB_Y - VVB_DROP - VVB_WHEEL_DY;
+	public static final double VVB_PIN_Y = VVB_HUB + VVB_S * (VV_PIN_Y - VV_HUB), VVB_PIN_DZ = VVB_S * VV_PIN_DZ;
+	public static final double VVB_ROLLER_Y = VVB_HUB + VVB_S * (VV_ROLLER_Y - VV_HUB), VVB_ROLLER_R = VVB_S * VV_ROLLER_R,
+			VVB_ROLLER_Z = 24.0 + VVB_S * VV_ROLLER_DZ;
+
+	/** VB-1 第 i 格所在大组（lo 起每 4 格 = 相邻两对）的组头格；凑不成整 4 格 → −1（照小号画）。geometry.vvb_lead 同式。 */
+	public static int vvbLead(int i, int lo, int hi) {
+		if (i < lo || i > hi) return -1;
+		int g = lo + 4 * ((i - lo) / 4);
+		return g + 3 <= hi ? g : -1;
+	}
+
+	/**
+	 * VB-1 大号 VVSS 一大组的骨骼姿态（组头格模型空间；geometry.vvb_pose 同式）：{支架 posY, posZ, 前臂 posY, posZ, rotX, scaleZ, 后臂 posY, posZ,
+	 * rotX, scaleZ, 托带轮支臂 posY, posZ, 托带轮 posY, posZ, 前大轮 posY, posZ, 后大轮 posY, posZ}。前 / 后大轮 = 前 / 后那对两格画面上移的平均；
+	 * 支架 / 托带轮在方块里不动（玩家再加的下移、滚转在 {@link TrackBones}）；左侧模型绕竖轴转 180°：枢轴在 z 处的骨骼 posZ = (mz − 1)·z。
+	 */
+	public static double[] vvb(double u0, double u1, double u2, double u3, boolean right) {
+		double mz = right ? 1.0 : -1.0, uf = (u0 + u1) / 2.0, ur = (u2 + u3) / 2.0;
+		double[] g0 = vvbGeo(0.0, 0.0, 1.0), g = vvbGeo(uf, ur, mz);
+		return new double[]{0.0, (mz - 1.0) * 24.0,
+				0.0, g[0] - g0[0], Math.atan2(g[3], -g[2]), g[4] / g0[4],
+				0.0, g[1] - g0[1], Math.atan2(-g[6], g[5]), g[7] / g0[7],
+				0.0, (mz - 1.0) * 24.0, 0.0, (mz - 1.0) * VVB_ROLLER_Z,
+				uf, (mz - 1.0) * 8.0, ur, (mz - 1.0) * 40.0};
+	}
+
+	/** {前销 z, 后销 z, 前臂 dz, dy, 长, 后臂 dz, dy, 长}（组头格模型空间，z × mz；geometry._vvb_geo 同式）。 */
+	private static double[] vvbGeo(double uF, double uR, double mz) {
+		double pfz = mz * (24.0 - VVB_PIN_DZ), prz = mz * (24.0 + VVB_PIN_DZ);
+		double dfz = mz * 8.0 - pfz, dfy = VVB_HUB + uF - VVB_PIN_Y, drz = mz * 40.0 - prz, dry = VVB_HUB + uR - VVB_PIN_Y;
+		return new double[]{pfz, prz, dfz, dfy, Math.hypot(dfz, dfy), drz, dry, Math.hypot(drz, dry)};
+	}
 
 	/**
 	 * VV-2 VVSS 排参加配对的格 {lo, hi}（geometry.vv_range 同式）：有负重轮的格从车头起两两一组；端格只有装了大端轮（小端轮 / 曲柄不在）

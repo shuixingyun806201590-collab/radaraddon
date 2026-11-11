@@ -463,7 +463,7 @@ def preview_payload(models, png_b64, replays, mark_b64=""):
                        "IL_DZ": G.IL_DZ, "IL_BEAM_END": G.IL_BEAM_END, "IL_BEAM_OVER": G.IL_BEAM_OVER,
                        "VV_DROP": G.VV_DROP, "VV_PIN_Y": G.VV_PIN_Y, "VV_PIN_DZ": G.VV_PIN_DZ, "VV_SEAT_Y": G.VV_SEAT_Y,
                        "VV_SEAT_HALF": G.VV_SEAT_HALF[1], "VV_SEAT_GAIN": G.VV_SEAT_GAIN, "VV_SEAT_GAP": G.VV_SEAT_GAP,
-                       "VV_SEAT_LOW": G.VV_SEAT_LOW, "VV_CAP_Y": G.VV_CAP_Y, "VV_ROLLER_Y": G.VV_ROLLER_Y, "VV_ROLLER_R": G.VV_ROLLER_R, "VV_ROLLER_TOUCH": G.VV_ROLLER_TOUCH,
+                       "VV_SEAT_LOW": G.VV_SEAT_LOW, "VV_CAP_Y": G.VV_CAP_Y, "VV_ROLLER_Y": G.VV_ROLLER_Y, "VV_ROLLER_R": G.VV_ROLLER_R, "VV_ROLLER_TOUCH": G.VV_ROLLER_TOUCH, "VVB_DROP": G.VVB_DROP, "VVB_WHEEL_R": G.VVB_WHEEL_R, "VVB_WHEEL_DY": G.VVB_WHEEL_DY, "VVB_HUB": G.VVB_HUB, "VVB_PIN_Y": G.VVB_PIN_Y, "VVB_PIN_DZ": G.VVB_PIN_DZ, "VVB_ROLLER_Y": G.VVB_ROLLER_Y, "VVB_ROLLER_R": G.VVB_ROLLER_R, "VVB_ROLLER_Z": G.VVB_ROLLER_Z,
                        "VV_WHEEL_R": G.VV_WHEEL_R, "VV_WHEEL_DY": G.VV_WHEEL_DY, "VV_WHEEL_DZ": G.VV_WHEEL_DZ, "VV_ROLLER_DZ": G.VV_ROLLER_DZ}}
     for kind, mdl in models.items():
         cubes = []
@@ -549,6 +549,13 @@ def outputs():
             put_json(f"assets/radaraddon/models/block/{G.VV_BLOCK}.json", bm)
             put_json(f"assets/radaraddon/blockstates/{G.VV_BLOCK}.json", blockstate(kind, G.VV_BLOCK))
             put_json(f"data/radaraddon/loot_tables/blocks/{G.VV_BLOCK}.json", loot(G.VV_BLOCK))
+            # VB-1 大号谢尔曼 VVSS：同上（物品图标同小号那一整组：大号就是小号放大，图标看不出大小）
+            items[G.VVB_BLOCK] = item
+            put_json(f"assets/radaraddon/models/item/{G.VVB_BLOCK}.json", item)
+            blocks[G.VVB_BLOCK] = bm
+            put_json(f"assets/radaraddon/models/block/{G.VVB_BLOCK}.json", bm)
+            put_json(f"assets/radaraddon/blockstates/{G.VVB_BLOCK}.json", blockstate(kind, G.VVB_BLOCK))
+            put_json(f"data/radaraddon/loot_tables/blocks/{G.VVB_BLOCK}.json", loot(G.VVB_BLOCK))
         if kind == G.IL_KIND:
             # IL-1 重型交错负重轮履带：方块模型 / 方块状态同重型（静态件一样），物品图标画交错轮
             item = to_item_model(mdl, kind, interleave=True)

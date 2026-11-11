@@ -9,8 +9,10 @@ package com.yourname.radaraddon.vehicle.wheel;
  *       （{@link TrackDamage#flags(int, boolean, double, boolean, boolean)}），主动轮被打坏才停。</li>
  *   <li>{@link #VVSS}：VV-1 谢尔曼 VVSS 重型履带：整排强制平衡肘（{@link TrackBlockEntity#rowBogie}，扳手切不回扭杆），画成大支架 + 竖蜗卷弹簧
  *       （{@link TrackPose#vvss}）；默认不装侧裙。</li>
+ *   <li>{@link #VVSS_BIG}：VB-1 大号谢尔曼 VVSS（配 0.75 半径大端轮）：物理同 {@link #VVSS}；画面上相邻两对 = 一大组（一组跨 4 格，
+ *       {@link TrackPose#vvb}），自带下移 {@link TrackPose#VVB_DROP}。</li>
  * </ul>
  */
 public enum TrackStyle {
-	STANDARD, INTERLEAVE, CHRISTIE, VVSS
+	STANDARD, INTERLEAVE, CHRISTIE, VVSS, VVSS_BIG
 }

@@ -37,6 +37,7 @@ import net.minecraft.world.phys.Vec3;
  * 损伤、调校全同重型），只是负重轮画成交错的两只单片轮（{@link #interleave}，{@link TrackBones}）；只跟同种方块连成一排（{@link #rowNeighbours}）。
  * CH-1（新 ID {@code track_light_christie} / {@code track_heavy_christie}，用户 11-02「做一下克里斯蒂悬挂，特点是履带断了还能跑」）：种类同轻 / 重型，
  * 履带断了 / 甩掉后负重轮直接驱动（{@link #christie}）；样式见 {@link TrackStyle}。
+ * VB-1（新 ID {@code track_heavy_vvss_big}，{@link TrackStyle#VVSS_BIG}）：大号谢尔曼 VVSS，物理同 VVSS。
  * VV-1（新 ID {@code track_heavy_vvss}，用户 11-10「做一个谢尔曼 VVSS 那种悬挂」）：种类 = 重型，整排强制平衡肘、画成谢尔曼大支架 + 竖弹簧（{@link #vvss}），默认不装侧裙。
  */
 public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
@@ -56,7 +57,7 @@ public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 		this.kind = kind;
 		this.style = style == null ? TrackStyle.STANDARD : style;
 		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(CarTireBlock.SIDE, TireSide.RIGHT)
-				.setValue(FRONT, false).setValue(BACK, false).setValue(SKIRT, this.style != TrackStyle.VVSS));  // VV-1 谢尔曼默认不装侧裙
+				.setValue(FRONT, false).setValue(BACK, false).setValue(SKIRT, !vvss()));  // VV-1 谢尔曼（含 VB-1 大号）默认不装侧裙
 	}
 
 	public WheelKind kind() {
@@ -79,7 +80,12 @@ public class TrackBlock extends KineticBlock implements IBE<TrackBlockEntity> {
 
 	/** VV-1 谢尔曼 VVSS：整排强制平衡肘（{@link TrackBlockEntity#rowBogie}）+ 大支架 / 竖弹簧画法（{@link TrackPose#vvss}）。 */
 	public boolean vvss() {
-		return style == TrackStyle.VVSS;
+		return style == TrackStyle.VVSS || style == TrackStyle.VVSS_BIG;
+	}
+
+	/** VB-1 大号谢尔曼 VVSS（物理同 {@link #vvss}，画面一组跨 4 格、自带下移 {@link TrackPose#VVB_DROP}）。 */
+	public boolean vvssBig() {
+		return style == TrackStyle.VVSS_BIG;
 	}
 
 	@Override

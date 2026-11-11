@@ -1107,6 +1107,13 @@ public class RadarAddonMod {
          com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.VVSS
       )
    );
+   // VB-1 大号谢尔曼 VVSS（新增 ID）：物理同 VVSS，画面一组跨 4 格、负重轮半径 0.6 格，配 0.75 半径大端轮；见 docs/ai/tasks/2026-11-11-track-vvss-big.md
+   public static final RegistryObject<Block> TRACK_HEAVY_VVSS_BIG_BLOCK = BLOCKS.register(
+      "track_heavy_vvss_big", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.VVSS_BIG
+      )
+   );
    // BE-1 大诱导轮 / 大主动轮（新增 ID）：放在重型履带排车头格前面 / 车尾格后面，那一头换成大端轮；见 docs/ai/tasks/2026-11-10-track-big-end.md
    public static final RegistryObject<Block> TRACK_BIG_IDLER_BLOCK = BLOCKS.register(
       "track_big_idler", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBigEndBlock(
@@ -1138,6 +1145,9 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> TRACK_HEAVY_VVSS_ITEM = ITEMS.register(
       "track_heavy_vvss", () -> new BlockItem((Block)TRACK_HEAVY_VVSS_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
+   public static final RegistryObject<Item> TRACK_HEAVY_VVSS_BIG_ITEM = ITEMS.register(
+      "track_heavy_vvss_big", () -> new BlockItem((Block)TRACK_HEAVY_VVSS_BIG_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<Item> TRACK_BIG_IDLER_ITEM = ITEMS.register(
       "track_big_idler", () -> new BlockItem((Block)TRACK_BIG_IDLER_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
@@ -1157,7 +1167,8 @@ public class RadarAddonMod {
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
                com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity::new,
                new Block[]{(Block)TRACK_LIGHT_BLOCK.get(), (Block)TRACK_HEAVY_BLOCK.get(), (Block)TRACK_HEAVY_INTERLEAVE_BLOCK.get(),
-                  (Block)TRACK_LIGHT_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_VVSS_BLOCK.get()}
+                  (Block)TRACK_LIGHT_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_VVSS_BLOCK.get(),
+                  (Block)TRACK_HEAVY_VVSS_BIG_BLOCK.get()}
             )
             .build(null)
    );

@@ -19,11 +19,13 @@ import java.util.Arrays;
 public final class TrackBones {
 	public static final String[] NAMES = {"road", "road_arm", "road_tbar", "road_strut", "idler", "idler_arm", "idler_tbar", "idler_boom",
 			"idler_strut", "sprocket", "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f",
-			"il_beam_r", "il_arm", "ch_road", "vv_bracket", "vv_arm_f", "vv_arm_r", "vv_seat", "vv_spring", "vv_roller", "vv_road"};
+			"il_beam_r", "il_arm", "ch_road", "vv_bracket", "vv_arm_f", "vv_arm_r", "vv_seat", "vv_spring", "vv_roller", "vv_road",
+			"vvb_bracket", "vvb_arm_f", "vvb_arm_r", "vvb_seat", "vvb_roller", "vvb_road_f", "vvb_road_r"};
 	public static final int ROAD = 0, ROAD_ARM = 1, ROAD_TBAR = 2, ROAD_STRUT = 3, IDLER = 4, IDLER_ARM = 5, IDLER_TBAR = 6, IDLER_BOOM = 7,
 			IDLER_STRUT = 8, SPROCKET = 9, BOGIE_BRACKET = 10, BOGIE_ARM_F = 11, BOGIE_ARM_R = 12, BOGIE_SPRING = 13, BOGIE_STRUT = 14,
 			IL_A = 15, IL_B = 16, IL_BEAM_F = 17, IL_BEAM_R = 18, IL_ARM = 19, CH_ROAD = 20, VV_BRACKET = 21, VV_ARM_F = 22, VV_ARM_R = 23,
-			VV_SEAT = 24, VV_SPRING = 25, VV_ROLLER = 26, VV_ROAD = 27;
+			VV_SEAT = 24, VV_SPRING = 25, VV_ROLLER = 26, VV_ROAD = 27, VVB_BRACKET = 28, VVB_ARM_F = 29, VVB_ARM_R = 30, VVB_SEAT = 31,
+			VVB_ROLLER = 32, VVB_ROAD_F = 33, VVB_ROAD_R = 34;
 	/** IL-1 交错负重轮（{@link TrackPose#IL_DZ} 等，纯 Java 那边 TrackLoop 也要用，放在 TrackPose）。 */
 	public static final double IL_DZ = TrackPose.IL_DZ, IL_BEAM_END = TrackPose.IL_BEAM_END;
 	/** 不交错时的轮位（{@link TrackPose#ilLayout} 一格那份）：理想位、两只都画。 */
@@ -93,6 +95,17 @@ public final class TrackBones {
 	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
 			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot, boolean christie, boolean vvss,
 			boolean vvRoller) {
+		return of(kind, p, right, paired, bogie, roadDead, roadRestPx, endDead, endGone, sprocketTurn, interleave, ilSlot, christie, vvss, vvRoller,
+				null, false);
+	}
+
+	/**
+	 * 同上，VB-1 大号 VVSS：{@code vvBig} = 本格在大组里（vv_road 不画，两只大轮组头画）；{@code vvb} = 组头格的 {@link TrackPose#vvb}（其余 null）：
+	 * 大支架 / 两臂 / 两只大轮 / 托带轮支臂 + 托带轮（vvb_*），只随玩家再加的下移（总下移 − {@link TrackPose#VVB_DROP}），大轮 / 托带轮按负重轮的地速滚。
+	 */
+	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
+			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot, boolean christie, boolean vvss,
+			boolean vvRoller, double[] vvb, boolean vvBig) {
 		TrackBones b = new TrackBones();
 		boolean il = interleave && !paired;
 		double cx = kind.anchorSide * 16.0, pl = TrackPose.plateFace(kind), hub = TrackPose.HUB_Y;
@@ -141,12 +154,12 @@ public final class TrackBones {
 		b.posX[VV_ROAD] = b.posX[ROAD];
 		b.posY[VV_ROAD] = b.posY[ROAD];
 		// VV-3 成组的两只轮各往外挪 VV_WHEEL_DZ（组内车头那格往车头、后一格往车尾；左侧模型 z 取反）
-		b.posZ[VV_ROAD] = b.posZ[ROAD] + (vvss && paired ? (bogie != null ? -1.0 : 1.0) * mz * TrackPose.VV_WHEEL_DZ : 0.0);
+		b.posZ[VV_ROAD] = b.posZ[ROAD] + (vvss && paired && !vvBig ? (bogie != null ? -1.0 : 1.0) * mz * TrackPose.VV_WHEEL_DZ : 0.0);
 		b.rotX[VV_ROAD] = b.rotX[ROAD] + (TrackPose.roadRadius(kind) * 16.0 / TrackPose.VV_WHEEL_R - 1.0) * p.roadRotX;   // VV-3 小轮同地速滚
 		b.rotY[VV_ROAD] = b.rotY[ROAD];
 		b.rotZ[VV_ROAD] = b.rotZ[ROAD];
 		b.scaleZ[VV_ROAD] = b.scaleZ[ROAD];
-		b.hidden[VV_ROAD] = b.hidden[ROAD] || !vvss || il || christie;
+		b.hidden[VV_ROAD] = b.hidden[ROAD] || !vvss || il || christie || vvBig;   // VB-1 大组：两只大轮组头画
 		if (christie || vvss) b.hidden[ROAD] = true;
 		// 诱导轮（车头格）：曲柄（座夹在安装板上，骑液气支柱）+ 内侧撑臂（船体固定枢轴）各对准轮轴上自己那层的接点
 		double iy0 = TrackPose.idlerY(kind), ihz = p.idlerPosZ - TrackPose.REST_Z, ihy = iy0 + p.idlerPosY;
@@ -184,6 +197,20 @@ public final class TrackBones {
 		b.rotY[VV_SEAT] = vv && vvRoller && !right ? Math.PI : 0.0;   // VV-3 托带轮支臂：左侧整组转了 180°，再转回来，托带轮仍在后面（不画时不转，同 geometry.render_pose）
 		b.set(VV_SPRING, vv ? down(bogie[12], dv) : 0.0, vv ? bogie[13] : 0.0, vv ? bogie[14] : 0.0, !vv);
 		b.scaleZ[VV_SPRING] = vv ? bogie[15] : 1.0;
+		// VB-1 大号 VVSS 大组（组头格画）：同上，只随玩家再加的下移（总下移 − 自带的 VVB_DROP）；不画的不下移 / 不转（同 geometry.render_pose）
+		boolean vb = vvss && vvBig && vvb != null;
+		double dvb = dr - TrackPose.VVB_DROP, roll = p.roadRotX * TrackPose.roadRadius(kind) * 16.0;
+		b.set(VVB_BRACKET, vb ? down(vvb[0], dvb) : 0.0, vb ? vvb[1] : 0.0, 0.0, !vb);
+		b.set(VVB_ARM_F, vb ? down(vvb[2], dvb) : 0.0, vb ? vvb[3] : 0.0, vb ? vvb[4] : 0.0, !vb);
+		b.scaleZ[VVB_ARM_F] = vb ? vvb[5] : 1.0;
+		b.set(VVB_ARM_R, vb ? down(vvb[6], dvb) : 0.0, vb ? vvb[7] : 0.0, vb ? vvb[8] : 0.0, !vb);
+		b.scaleZ[VVB_ARM_R] = vb ? vvb[9] : 1.0;
+		b.set(VVB_SEAT, vb && vvRoller ? down(vvb[10], dvb) : vb ? vvb[10] : 0.0, vb ? vvb[11] : 0.0, 0.0, !vb || !vvRoller);
+		b.rotY[VVB_SEAT] = vb && vvRoller && !right ? Math.PI : 0.0;
+		b.set(VVB_ROLLER, vb && vvRoller ? down(vvb[12], dvb) : vb ? vvb[12] : 0.0, vb ? vvb[13] : 0.0, vb && vvRoller ? roll / TrackPose.VVB_ROLLER_R : 0.0,
+				!vb || !vvRoller);
+		b.set(VVB_ROAD_F, vb ? down(vvb[14], dvb) : 0.0, vb ? vvb[15] : 0.0, vb ? roll / TrackPose.VVB_WHEEL_R : 0.0, !vb);
+		b.set(VVB_ROAD_R, vb ? down(vvb[16], dvb) : 0.0, vb ? vvb[17] : 0.0, vb ? roll / TrackPose.VVB_WHEEL_R : 0.0, !vb);
 		b.set(VV_ROLLER, vv && vvRoller ? down(0.0, dv) : 0.0, vv ? bogie[1] * (8.0 + TrackPose.VV_ROLLER_DZ) / 8.0 : 0.0, vv && vvRoller ? p.roadRotX * TrackPose.roadRadius(kind) * 16.0 / TrackPose.VV_ROLLER_R : 0.0, !vv || !vvRoller);
 		// TR-6 R1 液气支柱：扭杆 / 曲柄端头与平衡肘支架随液气往下平移，从安装板里伸一根支柱下去接住（TU-1 A 负重轮那两根跟着负重轮下移，
 		// 方块与下移的负重轮之间不画吊架；曲柄那根在端轮上，不动）

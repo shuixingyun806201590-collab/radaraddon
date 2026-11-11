@@ -2,13 +2,13 @@
  "errors": [],
  "models": {
   "light": {
-   "cubes": 258,
-   "bones": 30,
+   "cubes": 369,
+   "bones": 37,
    "item_cubes": 76
   },
   "heavy": {
-   "cubes": 266,
-   "bones": 30,
+   "cubes": 377,
+   "bones": 37,
    "item_cubes": 76
   }
  },
