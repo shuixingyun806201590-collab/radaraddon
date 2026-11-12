@@ -11,8 +11,11 @@ package com.yourname.radaraddon.vehicle.wheel;
  *       （{@link TrackPose#vvss}）；默认不装侧裙。</li>
  *   <li>{@link #VVSS_BIG}：VB-1 大号谢尔曼 VVSS（配 0.75 半径大端轮）：物理同 {@link #VVSS}；画面上相邻两对 = 一大组（一组跨 4 格，
  *       {@link TrackPose#vvb}），自带下移 {@link TrackPose#VVB_DROP}。</li>
+ *   <li>{@link #INTERLEAVE_BIG}：IB-1 大号交错负重轮（虎式，半径 12 px）：方块状态 {@code layers} 1–4（拿同一个方块点一下加一层），
+ *       越多层阻尼越大（{@link TrackPose#ibDamp}）、方块越重（{@link TrackPose#ibMass}）；轮轴按 {@link TrackPose#ibLayout} 排满，
+ *       自带下移 {@link TrackPose#IB_DROP}；不装侧裙 / 安装板、不做液气。</li>
  * </ul>
  */
 public enum TrackStyle {
-	STANDARD, INTERLEAVE, CHRISTIE, VVSS, VVSS_BIG
+	STANDARD, INTERLEAVE, CHRISTIE, VVSS, VVSS_BIG, INTERLEAVE_BIG
 }

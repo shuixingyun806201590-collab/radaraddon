@@ -23,7 +23,7 @@
 - 本会话 / Grok 4.6：R6 已推 `origin/r6-rcws-naming` `28dc557`，已合 integrate `25854d8`，**未部署三包**。隔离 `r6-rcws-test` 用基线 jar 建档再换 R6 jar 读入，无 `laser_targeting_pod` 缺块；6a/b/d/e/f 与 VS 组装仍运行待验。EW-12 复核仍无新类加载崩溃（仅 EW-02 F3+C）。
 - G4 / 他会话：[进行中](docs/ai/tasks/2026-10-14-cr-g4-pr1-regression.md)。勿抢。
 - C8 / C9 / 破坏 EO / 工坊 V2 / 导弹红外返修：勿抢。
-- 已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)（应力减半+反转刹车+[VVSS](docs/ai/tasks/2026-11-10-track-vvss.md)+[大端轮](docs/ai/tasks/2026-11-10-track-big-end.md)+[大号VVSS](docs/ai/tasks/2026-11-11-track-vvss-big.md)`feat/track-bigend`待合）；GV-8–[20](docs/ai/tasks/2026-11-05-gv20-road-city-driving.md)。
+- 已合待验：履带[IL-1](docs/ai/tasks/2026-11-02-track-interleave.md)+[CH-1](docs/ai/tasks/2026-11-02-track-christie.md)（应力减半+反转刹车+[VVSS](docs/ai/tasks/2026-11-10-track-vvss.md)+[大端轮](docs/ai/tasks/2026-11-10-track-big-end.md)+[大号VVSS](docs/ai/tasks/2026-11-11-track-vvss-big.md)+[大号交错](docs/ai/tasks/2026-11-12-track-interleave-big.md)`feat/track-bigend`待合）；GV-8–[20](docs/ai/tasks/2026-11-05-gv20-road-city-driving.md)。
 - 已合待验：[EV-1](docs/ai/tasks/2026-11-03-event-vehicles.md)、吊机BOOM-1–3/KD-1/[LIFT](docs/ai/tasks/2026-11-03-crane-lift.md)、CITY-6–15+RD-7（ext13、event1）；[PL-013](docs/ai/plans/PL-013-crane-flat-rig-20261104.md) RIG-0–9+P、[PL-015](docs/ai/plans/PL-015-gantry-crane-20261105.md)龙门吊GAN-1/2/4
 - RADIO/Claude：R6/RW/BP-1已合(radionet4)；CBU-AT/[GA-8b](docs/ai/tasks/2026-11-06-ga8b-cbu-release-lag.md)/[CL-OWN](docs/ai/tasks/2026-11-06-cl-own-cluster-carrier.md)已合
 - [PL-016](docs/ai/plans/PL-016-city-siege-20261106.md)S2-5(S5坦克接线)/[S8](docs/ai/tasks/2026-11-06-soldier1-siege-infantry.md)、[PERF-PHYS](docs/ai/tasks/2026-11-06-perf-ship-phys.md)已合;城防视线射线只读已加载区块(spark qShWKCxNww)

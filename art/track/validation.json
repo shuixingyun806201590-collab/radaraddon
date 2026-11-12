@@ -3,12 +3,12 @@
  "models": {
   "light": {
    "cubes": 369,
-   "bones": 37,
+   "bones": 48,
    "item_cubes": 76
   },
   "heavy": {
-   "cubes": 377,
-   "bones": 37,
+   "cubes": 930,
+   "bones": 48,
    "item_cubes": 76
   }
  },

@@ -121,6 +121,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	private double lostRestPx = Double.NaN;
 	/** VV-3 客户端画面：这格（VVSS 组内车头格）那组的托带轮上段压不压在上面（排尾格 layoutLoop 按环带写，{@link TrackLoop#rollerUp}）。 */
 	private boolean vvRollerUp = true;
+	private final double[] ibLift = new double[2];
 	/** TR-5 断带链条（排尾格）：服务端 = 物理 / 存档用的权威一份；客户端 = 按本地看到的车身位姿铺的画面一份（client.TrackUnwindView）。 */
 	@Nullable
 	private TrackUnwind unwind;
@@ -893,7 +894,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 
 	/** 本排环带选项（{@link TrackLoop#opts}；排尾格调）：两头的大端轮（BE-1）+ VVSS 托带轮（VV-2）。{@code front} = 车头格（null = 没加载）。 */
 	public int loopOpts(@Nullable TrackBlockEntity front) {
-		return TrackLoop.opts(front == null ? 0 : front.bigCode(), rowCells() > 1 ? bigCode() : 0, vvssBlock(), vvssBigBlock());
+		return TrackLoop.opts(front == null ? 0 : front.bigCode(), rowCells() > 1 ? bigCode() : 0, vvssBlock(), vvssBigBlock(), ibLayers());
 	}
 
 	private boolean skirt() {
@@ -1017,7 +1018,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	 * VB-1 大号 VVSS 自带 {@link TrackPose#VVB_DROP}。
 	 */
 	public int gearDrop() {
-		return vvssBigBlock() ? dropPx + TrackPose.VVB_DROP : vvssBlock() ? dropPx + TrackPose.VV_DROP : dropPx;
+		return vvssBigBlock() ? dropPx + TrackPose.VVB_DROP : vvssBlock() ? dropPx + TrackPose.VV_DROP : ibBlock() ? dropPx + TrackPose.IB_DROP : dropPx;
 	}
 
 	/**
@@ -1060,6 +1061,39 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** VB-1 本格是大号谢尔曼 VVSS 方块。 */
 	public boolean vvssBigBlock() {
 		return getBlockState().getBlock() instanceof TrackBlock tb && tb.vvssBig();
+	}
+
+	/** IB-1 本格是大号交错负重轮方块。 */
+	public boolean ibBlock() {
+		return getBlockState().getBlock() instanceof TrackBlock tb && tb.ibig();
+	}
+
+	/**
+	 * IB-1 画面 / 环带用的层数：整排最少的那格（不是大号交错 → 0；没加载的格不算）。物理阻尼 / 质量按各格自己的（{@link #physicsTune}、
+	 * VS 方块质量）。每次现读方块状态，不存盘。
+	 */
+	public int ibLayers() {
+		if (level == null || !ibBlock()) return 0;
+		int n = rowCells(), min = TrackIbBlock.layers(getBlockState());
+		for (int i = 0; i < n; i++) {
+			TrackBlockEntity c = rowCell(i);
+			if (c != null) min = Math.min(min, TrackIbBlock.layers(c.getBlockState()));
+		}
+		return TrackPose.clampLayers(min);
+	}
+
+	/** IB-1 本格两根大轮轴比本格高多抬了多少 px {外排, 内排}（排尾格按本帧环带写，{@link TrackLoop#ibLift}；客户端画面用，不存盘）。 */
+	public double[] ibLift() { return ibLift; }
+	public void setIbLift(double a, double b) {
+		ibLift[0] = a;
+		ibLift[1] = b;
+	}
+
+	/** IB-1 交给物理的调校：本格叠的层数越多阻尼越大（{@link TrackPose#ibDamp}，1 层 ×1 逐位同）。 */
+	@Override
+	protected WheelTune physicsTune() {
+		WheelTune t = tune();
+		return ibBlock() ? t.withDamp(TrackPose.ibDamp(TrackIbBlock.layers(getBlockState()))) : t;
 	}
 
 	/**
@@ -1548,7 +1582,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	private void stepHydro() {
 		if (!VsPhysics.isLiveLevel(level)) return;
 		// VV-2 谢尔曼 VVSS 不做液气升降（支架死装在方块里、托带轮船体固定，升起来上段履带会在托带轮上折死；谢尔曼本来也没有）
-		double target = vvssBlock() ? 0.0 : TrackHydro.target(TrackPose.hydroMax(kind), hydroGain, hydroSignal());
+		// IB-1 大号交错同样不做液气（摇臂轴在车体侧壁上，同虎式）
+		double target = vvssBlock() || ibBlock() ? 0.0 : TrackHydro.target(TrackPose.hydroMax(kind), hydroGain, hydroSignal());
 		if (target != hydroTarget) {
 			hydroTarget = target;
 			setChanged();

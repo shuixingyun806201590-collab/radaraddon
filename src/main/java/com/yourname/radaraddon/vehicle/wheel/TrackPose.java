@@ -593,6 +593,71 @@ public final class TrackPose {
 	public static final double VVB_ROLLER_Y = VVB_HUB + VVB_S * (VV_ROLLER_Y - VV_HUB), VVB_ROLLER_R = VVB_S * VV_ROLLER_R,
 			VVB_ROLLER_Z = 24.0 + VVB_S * VV_ROLLER_DZ;
 
+	/**
+	 * IB-1 大号交错负重轮（方块 {@code track_heavy_interleave_big}，{@link TrackStyle#INTERLEAVE_BIG}；geometry.IB_* 同值）：胶胎外接圆 {@code IB_R}、
+	 * 轮心比物理轮心高 {@code IB_DY}（底边贴物理轮底）、自带负重轮下移 {@code IB_DROP}；最多 {@code IB_MAX} 层；大轮抬到接地外形的峰上方
+	 * {@code IB_PEG_GAP}（峰按半径 {@code IB_PEG_R} 的小圆让开）；摇臂枢轴在轴前 {@code IB_ARM_DZ}、高 {@code IB_PIV_Y}（只随玩家再加的下移）。
+	 */
+	public static final double IB_R = 12.0, IB_DY = 5.0, IB_PEG_GAP = 0.01, IB_PEG_R = 4.0, IB_ARM_DZ = 8.0, IB_PIV_Y = 2.0;
+	public static final int IB_DROP = 10, IB_MAX = 4;
+	/** IB-1 阻尼 × (1 + IB_DAMP × (层 − 1))；VS 方块质量 kg = IB_MASS + IB_MASS_LAYER × (层 − 1)（geometry 同值）。 */
+	public static final double IB_DAMP = 0.35, IB_MASS = 1000.0, IB_MASS_LAYER = 400.0;
+
+	/** IB-1 最小轮距 px：邻轴（半宽 IL_AXLE_R，转起来方角离轴 √2 倍）穿过对面那排的层，让开那排轮缘 + 0.1。geometry.ib_min_gap 同式。 */
+	public static double ibMinGap() {
+		return IB_R + IL_AXLE_R * Math.sqrt(2.0) + 0.1;
+	}
+
+	/** IB-1 摇臂建模长度：静载（减震 0、玩家没下移）时枢轴到大轮轮心的距离。geometry.ib_arm_len 同式。 */
+	public static double ibArmLen() {
+		return Math.hypot(IB_ARM_DZ, HUB_Y + IB_DY - IB_DROP - IB_PIV_Y);
+	}
+
+	/** IB-1 层数夹在 1..IB_MAX。 */
+	public static int clampLayers(int layers) {
+		return Math.max(1, Math.min(IB_MAX, layers));
+	}
+
+	/** IB-1 本格阻尼倍数（叠得越多颠簸越小）。 */
+	public static double ibDamp(int layers) {
+		return 1.0 + IB_DAMP * (clampLayers(layers) - 1);
+	}
+
+	/** IB-1 本格 VS 质量 kg（叠得越多越重）。 */
+	public static double ibMass(int layers) {
+		return IB_MASS + IB_MASS_LAYER * (clampLayers(layers) - 1);
+	}
+
+	/**
+	 * IB-1 一排的大轮轮轴 {外排那根的格内 z, 内排那根的格内 z, 外排没有 (1/0), 内排没有 (1/0)}（下标 = 格，0 = 车头，右侧坐标车头 −z）：
+	 * 两头离端轮心 ≥ IB_R + 端轮外缘 + 0.3（只看前后距离）之间等距排满，轮距 ≥ {@link #ibMinGap}；第 k 根归最近的有轮格（单调、每格最多两根），
+	 * k 偶数 = 外排。geometry.ib_layout 同式。
+	 */
+	public static double[][] ibLayout(WheelKind kind, int n, boolean rf, boolean rb, int dzF, int dzR, int codeF, int codeR) {
+		double[][] out = new double[Math.max(1, n)][];
+		for (int i = 0; i < out.length; i++) out[i] = new double[]{0.0, 0.0, 1.0, 1.0};
+		int[] cells = new int[Math.max(1, n)];
+		int nc = 0;
+		for (int i = 0; i < n; i++) if (n > 1 && (i > 0 && i < n - 1 || i == 0 && rf || i == n - 1 && rb)) cells[nc++] = i;
+		if (nc == 0) return out;
+		double zc0 = -16.0 * (n - 1);
+		double first = zc0 - dzF - endDz0(codeF) + IB_R + endWheelR(kind, true, codeF) + 0.3;
+		double last = dzR + endDz0(codeR) - IB_R - endWheelR(kind, false, codeR) - 0.3;
+		if (last < first) return out;
+		int m = Math.min(2 * nc, (int) Math.floor((last - first) / ibMinGap() + 1e-9) + 1);
+		int[] used = new int[n];
+		int j = 0;
+		for (int k = 0; k < m; k++) {
+			double z = m == 1 ? (first + last) / 2.0 : first + k * (last - first) / (m - 1);
+			while (j + 1 < nc && (Math.abs(z - (zc0 + 16.0 * cells[j + 1])) < Math.abs(z - (zc0 + 16.0 * cells[j])) || used[cells[j]] >= 2)) j++;
+			int i = cells[j], r = k % 2;
+			used[i]++;
+			out[i][r] = z - (zc0 + 16.0 * i);
+			out[i][2 + r] = 0.0;
+		}
+		return out;
+	}
+
 	/** VB-1 第 i 格所在大组（lo 起每 4 格 = 相邻两对）的组头格；凑不成整 4 格 → −1（照小号画）。geometry.vvb_lead 同式。 */
 	public static int vvbLead(int i, int lo, int hi) {
 		if (i < lo || i > hi) return -1;

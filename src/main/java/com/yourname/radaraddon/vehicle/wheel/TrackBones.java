@@ -20,12 +20,18 @@ public final class TrackBones {
 	public static final String[] NAMES = {"road", "road_arm", "road_tbar", "road_strut", "idler", "idler_arm", "idler_tbar", "idler_boom",
 			"idler_strut", "sprocket", "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "bogie_strut", "il_a", "il_b", "il_beam_f",
 			"il_beam_r", "il_arm", "ch_road", "vv_bracket", "vv_arm_f", "vv_arm_r", "vv_seat", "vv_spring", "vv_roller", "vv_road",
-			"vvb_bracket", "vvb_arm_f", "vvb_arm_r", "vvb_seat", "vvb_roller", "vvb_road_f", "vvb_road_r"};
+			"vvb_bracket", "vvb_arm_f", "vvb_arm_r", "vvb_seat", "vvb_roller", "vvb_road_f", "vvb_road_r",
+			"ib1a", "ib2a", "ib2b", "ib3a", "ib3b", "ib4a", "ib4b", "ib_arm_a", "ib_arm_b", "ib_piv_a", "ib_piv_b"};
 	public static final int ROAD = 0, ROAD_ARM = 1, ROAD_TBAR = 2, ROAD_STRUT = 3, IDLER = 4, IDLER_ARM = 5, IDLER_TBAR = 6, IDLER_BOOM = 7,
 			IDLER_STRUT = 8, SPROCKET = 9, BOGIE_BRACKET = 10, BOGIE_ARM_F = 11, BOGIE_ARM_R = 12, BOGIE_SPRING = 13, BOGIE_STRUT = 14,
 			IL_A = 15, IL_B = 16, IL_BEAM_F = 17, IL_BEAM_R = 18, IL_ARM = 19, CH_ROAD = 20, VV_BRACKET = 21, VV_ARM_F = 22, VV_ARM_R = 23,
 			VV_SEAT = 24, VV_SPRING = 25, VV_ROLLER = 26, VV_ROAD = 27, VVB_BRACKET = 28, VVB_ARM_F = 29, VVB_ARM_R = 30, VVB_SEAT = 31,
-			VVB_ROLLER = 32, VVB_ROAD_F = 33, VVB_ROAD_R = 34;
+			VVB_ROLLER = 32, VVB_ROAD_F = 33, VVB_ROAD_R = 34, IB_FIRST = 35, IB_LAST = 41, IB_ARM_A = 42, IB_ARM_B = 43, IB_PIV_A = 44, IB_PIV_B = 45;
+	/** IB-1 L 层时外排（p = 0）/ 内排（p = 1）那只大轮的骨骼下标（geometry.ib_bone 同序：ib1a, ib2a, ib2b, …）；1 层没有内排 → −1。 */
+	public static int ibBone(int layers, int p) {
+		if (layers < 1 || layers > TrackPose.IB_MAX || p >= layers || p > 1) return -1;
+		return layers == 1 ? IB_FIRST : IB_FIRST + 2 * layers - 3 + p;
+	}
 	/** IL-1 交错负重轮（{@link TrackPose#IL_DZ} 等，纯 Java 那边 TrackLoop 也要用，放在 TrackPose）。 */
 	public static final double IL_DZ = TrackPose.IL_DZ, IL_BEAM_END = TrackPose.IL_BEAM_END;
 	/** 不交错时的轮位（{@link TrackPose#ilLayout} 一格那份）：理想位、两只都画。 */
@@ -106,6 +112,19 @@ public final class TrackBones {
 	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
 			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot, boolean christie, boolean vvss,
 			boolean vvRoller, double[] vvb, boolean vvBig) {
+		return of(kind, p, right, paired, bogie, roadDead, roadRestPx, endDead, endGone, sprocketTurn, interleave, ilSlot, christie, vvss, vvRoller,
+				vvb, vvBig, 0, null, null);
+	}
+
+	/**
+	 * 同上，IB-1 大号交错负重轮：{@code ibLayers} = 整排层数（0 = 不是），{@code ibSlot} = {@link TrackPose#ibLayout} 给本格的那份
+	 * {外排格内 z, 内排格内 z, 外排没有, 内排没有}，{@code ibLift} = {@link TrackLoop#ibLift} 本格两根轴的抬高（null = 0）。road / road_arm /
+	 * road_tbar / road_strut 不画；ib{L}a / ib{L}b 照搬负重轮的高（+ 抬高）和滚转（按大轮放大，不歪：打坏了只搭在履带上），挪到各自的格内 z；
+	 * 每根轴一根摇臂 + 摇臂轴（枢轴在轴前 IB_ARM_DZ、高 IB_PIV_Y − 玩家再加的下移），臂对准大轮轮心并沿臂拉伸。geometry.render_pose 同式。
+	 */
+	public static TrackBones of(WheelKind kind, TrackPose p, boolean right, boolean paired, double[] bogie, boolean roadDead, double roadRestPx,
+			boolean endDead, boolean endGone, double sprocketTurn, boolean interleave, double[] ilSlot, boolean christie, boolean vvss,
+			boolean vvRoller, double[] vvb, boolean vvBig, int ibLayers, double[] ibSlot, double[] ibLift) {
 		TrackBones b = new TrackBones();
 		boolean il = interleave && !paired;
 		double cx = kind.anchorSide * 16.0, pl = TrackPose.plateFace(kind), hub = TrackPose.HUB_Y;
@@ -115,16 +134,19 @@ public final class TrackBones {
 		boolean endTilt = p.type != TrackPose.MID && endDead && !endGone && p.big == 0;
 		// 负重轮：打坏的不进环带，搭在下段履带上（还没算到就照本格减震），歪在轴上（绕沿扭杆臂的轴，离开臂）
 		double roadY = roadDead && p.road && Double.isFinite(roadRestPx) ? roadRestPx - hub : p.roadPosY;
-		double len = TrackPose.armLen(kind), pz = p.roadArmPosZ - len, py = hub + TrackPose.armDy(kind) + p.roadArmPosY;
+		// IB-1 大号交错：扭杆枢轴不随自带的 IB_DROP（road_arm / road_tbar 不画，照算）
+		boolean ibs = ibLayers > 0 && !il && !christie && !vvss && !paired;
+		double ay = ibs ? p.roadArmPosY + TrackPose.IB_DROP : p.roadArmPosY;
+		double len = TrackPose.armLen(kind), pz = p.roadArmPosZ - len, py = hub + TrackPose.armDy(kind) + ay;
 		b.set(ROAD, roadY, 0.0, p.roadRotX, !p.road || il);
-		// VV-3 VVSS 画小一号的轮、轮心低 VV_WHEEL_DY：歪的轴、扭杆臂接点都按小轮的轮心
-		double vdy = vvss && !il && !christie ? TrackPose.VV_WHEEL_DY : 0.0;
-		double[] rt = roadDead && !il ? b.tilt(ROAD, pz, py - hub - roadY + vdy) : null;
+		// VV-3 VVSS 画小一号的轮、轮心低 VV_WHEEL_DY：歪的轴、扭杆臂接点都按小轮的轮心（IB-1 大轮轮心高 IB_DY）
+		double vdy = vvss && !il && !christie ? TrackPose.VV_WHEEL_DY : ibs ? -TrackPose.IB_DY : 0.0;
+		double[] rt = roadDead && !il && !ibs ? b.tilt(ROAD, pz, py - hub - roadY + vdy) : null;
 		// TR-3 扭杆摆臂 + 端头：枢轴（骑在液气支柱上）→ 画出来的负重轮轴接点
 		double[] j = joint(0.0, hub + roadY - vdy, pl + ARM_MID_X - cx, rt);
 		boolean noArm = !p.road || paired;
-		b.arm(ROAD_ARM, p.roadArmPosY, p.roadArmPosZ, pz, py, j, len, noArm || il);
-		b.arm(ROAD_TBAR, p.roadArmPosY, p.roadArmPosZ, pz, py, j, len, noArm);
+		b.arm(ROAD_ARM, ay, p.roadArmPosZ, pz, py, j, len, noArm || il || ibs);
+		b.arm(ROAD_TBAR, ay, p.roadArmPosZ, pz, py, j, len, noArm || ibs);
 		b.scaleZ[ROAD_TBAR] = 1.0;
 		// IL-1 交错：外排 / 内排两个轮位挪到 ilLayout 排的格内 z（右侧模型车头 −z；左侧模型 z 取反）；梁前后两半沿 z 拉到够着本格最前 /
 		// 最后那个轮位（+IL_BEAM_OVER，至少 1 px）；一个轮位都没有的格不画梁和扭杆臂
@@ -160,7 +182,25 @@ public final class TrackBones {
 		b.rotZ[VV_ROAD] = b.rotZ[ROAD];
 		b.scaleZ[VV_ROAD] = b.scaleZ[ROAD];
 		b.hidden[VV_ROAD] = b.hidden[ROAD] || !vvss || il || christie || vvBig;   // VB-1 大组：两只大轮组头画
-		if (christie || vvss) b.hidden[ROAD] = true;
+		// IB-1 大号交错：大轮照搬负重轮的高（+ 抬高）、滚转按大轮放大（不歪），挪到 ibLayout 的格内 z；每根轴一根摇臂 + 摇臂轴
+		double[] isl = ibs && ibSlot != null ? ibSlot : new double[]{0.0, 0.0, 1.0, 1.0};
+		double la = ibs && ibLift != null ? ibLift[0] : 0.0, lb = ibs && ibLift != null ? ibLift[1] : 0.0;
+		boolean iva = ibs && p.road && isl[2] == 0.0, ivb = ibs && p.road && isl[3] == 0.0 && ibLayers >= 2;
+		int bA = ibs ? ibBone(ibLayers, 0) : -1, bB = ibs ? ibBone(ibLayers, 1) : -1;
+		double ibRoll = p.roadRotX * TrackPose.roadRadius(kind) * 16.0 / TrackPose.IB_R;
+		for (int i = IB_FIRST; i <= IB_LAST; i++) {
+			boolean a = i == bA, bb = i == bB;
+			b.set(i, b.posY[ROAD] + (a ? la : bb ? lb : 0.0), mz * (a ? isl[0] : bb ? isl[1] : 0.0), ibRoll, !(a && iva || bb && ivb));
+		}
+		double pvy = TrackPose.IB_PIV_Y - (p.roadDrop - TrackPose.IB_DROP), ibLen = TrackPose.ibArmLen();
+		for (int q = 0; q < 2; q++) {
+			double o = isl[q], lift = q == 0 ? la : lb, pzm = mz * (o - TrackPose.IB_ARM_DZ);
+			boolean vis = q == 0 ? iva : ivb;
+			b.arm(q == 0 ? IB_ARM_A : IB_ARM_B, pvy - TrackPose.IB_PIV_Y, pzm + TrackPose.IB_ARM_DZ, pzm, pvy,
+					new double[]{mz * o, hub + roadY + TrackPose.IB_DY + lift}, ibLen, !vis);
+			b.set(q == 0 ? IB_PIV_A : IB_PIV_B, pvy - TrackPose.IB_PIV_Y, pzm + TrackPose.IB_ARM_DZ, 0.0, !vis);
+		}
+		if (christie || vvss || ibs) b.hidden[ROAD] = true;
 		// 诱导轮（车头格）：曲柄（座夹在安装板上，骑液气支柱）+ 内侧撑臂（船体固定枢轴）各对准轮轴上自己那层的接点
 		double iy0 = TrackPose.idlerY(kind), ihz = p.idlerPosZ - TrackPose.REST_Z, ihy = iy0 + p.idlerPosY;
 		double ipz = TrackPose.idlerPivotZ(kind), iz = ipz + p.idlerArmPosZ, iy = iy0 + TrackPose.idlerPivotDy(kind) + p.idlerArmPosY;
@@ -216,7 +256,7 @@ public final class TrackBones {
 		// 方块与下移的负重轮之间不画吊架；曲柄那根在端轮上，不动）
 		boolean strut = p.hydroPx > TrackPose.STRUT_MIN;
 		double sl = strut ? p.hydroPx + TrackPose.STRUT_UP : 1.0, bh = bogie == null ? 0.0 : -bogie[0];
-		b.set(ROAD_STRUT, down(0.0, dr), p.roadArmPosZ, TrackPose.STRUT_ROT, !strut || noArm);
+		b.set(ROAD_STRUT, down(0.0, dr), p.roadArmPosZ, TrackPose.STRUT_ROT, !strut || noArm || ibs);
 		b.scaleZ[ROAD_STRUT] = sl;
 		b.set(IDLER_STRUT, p.idlerArmPosY + p.hydroPx, p.idlerArmPosZ, TrackPose.STRUT_ROT, !strut || !front);
 		b.scaleZ[IDLER_STRUT] = sl;

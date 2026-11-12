@@ -27,6 +27,14 @@ import bigend as BIG  # noqa: E402
 sys.path.insert(0, str(HERE.parents[1] / "tools/ai"))
 from zfight_lib import find, FACE_NAME  # noqa: E402
 
+
+def _same_flat(items):
+    """闪烁检查跳过同一个 flat 多边形的块对（geometry.polygon flat：纯色同法线，共面看不出闪）。"""
+    def skip(a, b):
+        g = items[a][1].get("grp")
+        return g is not None and g == items[b][1].get("grp")
+    return skip
+
 TOL = 0.05
 TOUCH = 0.05
 IL_LINK_TOL = 0.4   # IL-1 交错履带：格界过渡段的轮位顶出的履带板折角，相邻两块板互碰上限（check_interleave）
@@ -77,7 +85,7 @@ def offsets(kind):
 
 
 def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bogie=False, dmg=None, interleave=False, christie=False, vvss=False,
-              big=(0, 0), vvb=False):
+              big=(0, 0), vvb=False, ib=0):
     """[(obb, cube, 标签)]：各格静态 + 轮子 + 整排履带板（模型坐标，相对排尾格）。
     bogie：TR-6 F 平衡肘（成组的两格不画扭杆臂，组内车头格画支架 / 两臂 / 弹簧，渲染器同式）。
     dmg：M1 {格: render_pose 参数}（"lost" = 负重轮打坏：不进环带、搭在下段履带上）：那格按渲染器最终姿态（臂对准画出来的轮轴）。
@@ -85,13 +93,13 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
     有负重轮的格从车头两两一组（vv_range）、托带轮进环带。"""
     vvss = vvss or vvb   # VB-1 大号 VVSS 也是 VVSS（自带下移 VVB_DROP，相邻两对画成一大组）
     bogie = bogie or vvss
-    drop = G.VVB_DROP if vvb else G.VV_DROP if vvss else 0
+    drop = G.VVB_DROP if vvb else G.VV_DROP if vvss else G.IB_DROP if ib else 0   # IB-1 ib = 大号交错整排层数
     bf, bb = big if len(comps) > 1 else (0, 0)   # BE-1 两头的大端轮
     lyf, lyr = G.loop_dy(offs_f[0], drop, bf), G.loop_dy(offs_r[0], drop, bb)
     lost = [bool(dmg and dmg.get(i, {}).get("lost")) for i in range(len(comps))] if dmg else None
     n = len(comps)
     mz = 1.0 if right else -1.0
-    skirt = max(offs_f[0] if n > 1 else 0, offs_r[0] if n > 1 else 0) <= G.fender_dy_max(kind) and not (bf or bb)   # 装着大端轮不装侧裙
+    skirt = max(offs_f[0] if n > 1 else 0, offs_r[0] if n > 1 else 0) <= G.fender_dy_max(kind) and not (bf or bb) and not ib   # 装着大端轮不装侧裙
     items = []
     vr = G.vv_range(n, bool(bf) and G.end_road(kind, True, lyf, offs_f[1], bf), bool(bb) and G.end_road(kind, False, lyr, offs_r[1], bb)) \
         if vvss else None   # 挂着小端轮的端格不参加；装了大端轮、有负重轮的端格参加
@@ -106,6 +114,14 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
         lay = G.il_layout(kind, n, G.end_road(kind, True, offs_f[0], offs_f[1]), G.end_road(kind, False, offs_r[0], offs_r[1]), offs_f[1], offs_r[1])
     elif interleave:
         lay = G.il_layout(kind, 1, False, False, 0, 0)
+    ibl = G.ib_layout(kind, n, G.end_road(kind, True, lyf, offs_f[1], bf), G.end_road(kind, False, lyr, offs_r[1], bb), offs_f[1], offs_r[1], (bf, bb)) \
+        if ib else None
+    ibh = None
+    if ib and n > 1:   # IB-1 大轮抬高（同渲染器 layoutLoop：本帧的环带圆）
+        us0 = [G.lift_px(kind, c, hydro) for c in comps]
+        cs0 = G.row_circles(kind, us0, (lyf, offs_f[1]), (lyr, offs_r[1]),
+                            (G.end_lift(kind, offs_f[0], us0[0], skirt), G.end_lift(kind, offs_r[0], us0[-1], skirt)), lost, big=(bf, bb), ib=ib)
+        ibh = G.ib_lifts(kind, cs0, us0, ibl)
     for i in range(n):
         front, back = i > 0, i < n - 1
         ctype = G.cell_type(front, back)
@@ -126,13 +142,13 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
             if dmg[i].get("lost"):
                 us0 = [G.lift_px(kind, c, hydro) for c in comps]
                 lf = (G.end_lift(kind, offs_f[0], us0[0], skirt), G.end_lift(kind, offs_r[0], us0[-1], skirt))
-                rest = _rest(kind, us0, (lyf, offs_f[1]), (lyr, offs_r[1]), lf, lost, i, vvss, big, vvb)
+                rest = _rest(kind, us0, (lyf, offs_f[1]), (lyr, offs_r[1]), lf, lost, i, vvss, big, vvb, ib)
                 kw.update(road_dead=True, road_rest=None if rest is None else rest - drop)
             p = G.render_pose(kind, p, right, **kw, interleave=interleave, il_slot=lay[i] if lay else (-G.IL_DZ, G.IL_DZ, False, False),
-                              christie=christie, vvss=vvss)
-        elif interleave or christie or vvss:   # IL-1 交错负重轮 / CH-1 克里斯蒂履带 / VV-1 谢尔曼辐条轮（渲染器最终姿态）
+                              christie=christie, vvss=vvss, ib=(ib, ibl[i], ibh[i] if ibh else (0.0, 0.0)) if ib else None)
+        elif interleave or christie or vvss or ib:   # IL-1 交错负重轮 / CH-1 克里斯蒂履带 / VV-1 谢尔曼辐条轮 / IB-1 大号交错（渲染器最终姿态）
             p = G.render_pose(kind, p, right, interleave=interleave, il_slot=lay[i] if lay else (-G.IL_DZ, G.IL_DZ, False, False),
-                              christie=christie, vvss=vvss, **vb)
+                              christie=christie, vvss=vvss, ib=(ib, ibl[i], ibh[i] if ibh else (0.0, 0.0)) if ib else None, **vb)
         if mate >= 0 and not vvss:
             p = dict(p, road_arm=p["road_arm"][:3] + (False,) + p["road_arm"][4:], road_tbar=p["road_tbar"][:3] + (False,),
                      road_strut=p["road_strut"][:3] + (False,) + p["road_strut"][4:])
@@ -140,12 +156,12 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
                 p.update(G.bogie_pose(kind, G.lift_px(kind, comps[i], hydro), G.lift_px(kind, comps[mate], hydro), hydro, hydro, right))
         shift = (0.0, 0.0, mz * -16.0 * (n - 1 - i))
         tag = f"c{i}"
-        statics = [] if vvss else G.static_boxes(kind, G.variant_of(ctype, skirt), not right)   # VV-1 不画安装板 / 侧裙
+        statics = [] if vvss or ib else G.static_boxes(kind, G.variant_of(ctype, skirt), not right)   # VV-1 / IB-1 不画安装板 / 侧裙
         frames = G.bone_frames(mdl, p)
         for o, c in zip(G.obbs(statics, frames, shift), statics):
             items.append((o, c, tag))
         for bone in ("road", "idler", "sprocket", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom") + G.STRUT_BONES + G.BOGIE_BONES \
-                + G.IL_BONES + G.CH_BONES + G.VV_BONES + G.VV_ROAD_BONES + G.VVB_BONES:
+                + G.IL_BONES + G.CH_BONES + G.VV_BONES + G.VV_ROAD_BONES + G.VVB_BONES + G.IB_BONES:
             if bone not in p or not p[bone][3]:
                 continue
             cubes = by_bone.get(bone, [])   # VV-3 弹簧座 / 弹簧骨骼不画东西
@@ -156,7 +172,7 @@ def row_items(mdl, kind, comps, offs_f, offs_r, d, right, by_bone, hydro=0.0, bo
     us = [G.lift_px(kind, c, hydro) for c in comps]
     # TR-3 端轮随本格上下（装着挡泥板时顶到挡泥板为止），与渲染器 / 轮子骨骼同一个 end_lift
     lifts = (G.end_lift(kind, offs_f[0], us[0], skirt), G.end_lift(kind, offs_r[0], us[-1], skirt)) if n > 1 else None
-    links = G.loop_links(kind, us, (lyf, offs_f[1]), (lyr, offs_r[1]), d, lifts=lifts, lost=lost, interleave=interleave, vv=vvss, big=(bf, bb), vvb=vvb)
+    links = G.loop_links(kind, us, (lyf, offs_f[1]), (lyr, offs_r[1]), d, lifts=lifts, lost=lost, interleave=interleave, vv=vvss, big=(bf, bb), vvb=vvb, ib=ib)
     if drop:   # TU-1 环带在下移了的环带系里求，画回方块系
         links = [(y - drop, z, a) for y, z, a in links]
     # BE-1 大端轮方块（车头格前一格 / 车尾格后一格）：轮子 / 轮毂座 / 曲柄 / 端轮座按端格姿态
@@ -356,7 +372,7 @@ def check(kind, verbose=False):
                         return face_ids[fi] in c["faces"]
                     return c["mats"][face_ids[fi]] != "clear"
 
-                for area, a, fa, b, fb, ctr in find(ob, rendered=rendered):
+                for area, a, fa, b, fb, ctr in find(ob, rendered=rendered, skip=_same_flat(items)):
                     problems.append(f"{kind} [n={n} {off} {'R' if right else 'L'}]: ZFIGHT {items[a][1]['part']} {FACE_NAME[fa]} × "
                                     f"{items[b][1]['part']} {FACE_NAME[fb]} {area:.2f} px² @ {ctr}")
     if verbose:
@@ -481,21 +497,26 @@ class Mount:
         return gaps, bad
 
 
-def _rest(kind, us, of, orr, lifts, lost, i, vv=False, big=(0, 0), vvb=False):
-    """TrackRenderer.layoutLoop：打坏的负重轮（不进环带）搭在下段履带上的轮心高 px（loop_rest）；None = 够不着。"""
-    lp = G.loop(G.row_circles(kind, us, of, orr, lifts, lost, big=big, vv=vv, vvb=vvb))
+def _rest(kind, us, of, orr, lifts, lost, i, vv=False, big=(0, 0), vvb=False, ib=0):
+    """TrackRenderer.layoutLoop：打坏的负重轮（不进环带）搭在下段履带上的轮心高 px（loop_rest）；None = 够不着。
+    IB-1 按大轮（格中心、半径 IB_R + 半个履带厚）搭，返回物理轮心高（减 IB_DY）。"""
+    lp = G.loop(G.row_circles(kind, us, of, orr, lifts, lost, big=big, vv=vv, vvb=vvb, ib=ib))
+    if ib:
+        r = G.loop_rest(lp, -16.0 * (len(us) - 1 - i), G.IB_R + G.belt(kind) / 2.0)
+        return None if r is None else r - G.IB_DY
     return G.loop_rest(lp, -16.0 * (len(us) - 1 - i), G.contact_r(kind))
 
 
 def _cell(comp, right, front, back, off=(0, 0), skirt=True, hydro=0.0, paired=False, bogie=None, road_dead=False, road_rest=None,
           end_dead=False, end_gone=False, interleave=False, il_slot=(-G.IL_DZ, G.IL_DZ, False, False), christie=False, vvss=False, drop=0, big=0,
-          vv_roller=True, vv_big=False, vvb4=None):
+          vv_roller=True, vv_big=False, vvb4=None, ib=0, ib_slot=(0.0, 0.0, True, True), ib_lift=(0.0, 0.0)):
     """M1 一格的渲染器输入（TrackRenderer.preRender 给 TrackBones.of 的那些；bogie = 组内后一格 (压缩, 液气)，只给组内车头格；
     interleave / il_slot = IL-1 重型交错负重轮履带、本格轮位 il_layout）。"""
     return {"comp": comp, "right": right, "front": front, "back": back, "off": tuple(off), "skirt": skirt, "hydro": hydro, "paired": paired,
             "bogie": bogie, "road_dead": road_dead, "road_rest": road_rest, "end_dead": end_dead, "end_gone": end_gone,
             "interleave": interleave, "il_slot": tuple(il_slot), "christie": christie, "vvss": vvss, "drop": drop, "big": big,
-            "vv_roller": vv_roller, "vv_big": vv_big, "vvb4": tuple(vvb4) if vvb4 else None}
+            "vv_roller": vv_roller, "vv_big": vv_big, "vvb4": tuple(vvb4) if vvb4 else None,
+            "ib": ib, "ib_slot": tuple(ib_slot), "ib_lift": tuple(ib_lift)}
 
 
 def cell_pose(kind, c):
@@ -511,7 +532,8 @@ def cell_pose(kind, c):
             else G.bogie_pose(kind, uf, ur, c["hydro"], hj, c["right"])
     return G.render_pose(kind, p, c["right"], c["paired"], bp, c["road_dead"], c["road_rest"], c["end_dead"], c["end_gone"],
                          c.get("interleave", False), c.get("il_slot", (-G.IL_DZ, G.IL_DZ, False, False)), c.get("christie", False),
-                         c.get("vvss", False), c.get("vv_big", False))
+                         c.get("vvss", False), c.get("vv_big", False),
+                         (c["ib"], c["ib_slot"], c["ib_lift"]) if c.get("ib") else None)
 
 
 def ch_cases(kind):
@@ -565,7 +587,7 @@ def check_bigend(verbose=False):
                     return face_ids[fi] in c["faces"]
                 return c["mats"][face_ids[fi]] != "clear"
 
-            for area, a, fa, b, fb, ctr in find(ob, rendered=rendered):
+            for area, a, fa, b, fb, ctr in find(ob, rendered=rendered, skip=_same_flat(items)):
                 problems.append(f"{kind} BE [vv={vv} {'R' if right else 'L'}]: ZFIGHT {items[a][1]['part']} {FACE_NAME[fa]} × "
                                 f"{items[b][1]['part']} {FACE_NAME[fb]} {area:.2f} px² @ {ctr}")
     if verbose:
@@ -629,7 +651,7 @@ def check_vvss(kind=G.VV_KIND, verbose=False):
                         return face_ids[fi] in c["faces"]
                     return c["mats"][face_ids[fi]] != "clear"
 
-                for area, a, fa, b, fb, ctr in find(ob, rendered=rendered):
+                for area, a, fa, b, fb, ctr in find(ob, rendered=rendered, skip=_same_flat(items)):
                     problems.append(f"{kind} VV [n={n} {off} {'R' if right else 'L'}]: ZFIGHT {items[a][1]['part']} {FACE_NAME[fa]} × "
                                     f"{items[b][1]['part']} {FACE_NAME[fb]} {area:.2f} px² @ {ctr}")
     if verbose:
@@ -691,13 +713,66 @@ def check_vvb(kind=G.VV_KIND, verbose=False):
                     return face_ids[fi] in c["faces"]
                 return c["mats"][face_ids[fi]] != "clear"
 
-            for area, a, fa, b, fb, ctr in find(ob, rendered=rendered):
+            for area, a, fa, b, fb, ctr in find(ob, rendered=rendered, skip=_same_flat(items)):
                 problems.append(f"{kind} VVB [big={big} {'R' if right else 'L'}]: ZFIGHT {items[a][1]['part']} {FACE_NAME[fa]} × "
                                 f"{items[b][1]['part']} {FACE_NAME[fb]} {area:.2f} px² @ {ctr}")
     if verbose:
         for w, (dep, name) in sorted(worst.items()):
             print(f"  {kind}: VVB {w} {dep:.3f} @ {name}")
         print("  VVB arm gaps", gaps)
+    return problems
+
+
+def check_ib(kind=G.IB_KIND, verbose=False, quick=False):
+    """IB-1 大号交错负重轮：3 / 4 / 6 / 9 格 × 1–4 层 × 两头小 / 大端轮（含一头大）× 端轮偏移 × 减震 × 行驶相位 × 左右 + 负重轮打坏：
+    大轮 / 轮轴 / 短梁 / 扭杆臂不穿履带板、邻轴的轮、端轮、大端轮方块；不闪烁。"""
+    mdl = G.build(kind)
+    by_bone = {}
+    for c in mdl.cubes:
+        by_bone.setdefault(c["bone"], []).append(c)
+    problems, worst = [], {}
+    bigs = ((0, 0), (G.BIG_SPROCKET, G.BIG_IDLER), (G.BIG_SPROCKET, 0))
+    offs = ((0, 0), (-2, 0), (0, 6), (8, 3)) if not quick else ((0, 0),)
+    for n in ((3, 4, 6, 9) if not quick else (6,)):
+        for big in bigs:
+            for off in offs:
+                for layers in (1, 2, 3, 4):
+                    pats = comp_patterns(kind, n, hash((kind, n, big, off, layers, "ib")) & 0xffff)
+                    for pname, comps in pats:
+                        for d in ((0.0, 1.3 / 16) if pname in ("static", "zigzag") else (0.7 / 16,)):
+                            for right in ((True, False) if pname == "static" else (True,)):
+                                items, links, _ = row_items(mdl, kind, comps, off, off, d, right, by_bone, big=big, ib=layers)
+                                rots = [lk[2] * (1.0 if right else -1.0) for lk in links]
+                                scan(items, len(links), worst, f"IB{layers} {'R' if right else 'L'} n={n} big={big} {off} {pname} d={d * 16:.1f}px", rots)
+    for n in ((4, 6) if not quick else ()):
+        for big in bigs[:2]:
+            for dname, dmg in (("lostMid", {1: {"lost": True}}), ("lostFront", {0: {"lost": True}}), ("lostRear", {n - 1: {"lost": True}})):
+                for right in (True, False):
+                    cs = [0.0 if dmg.get(i, {}).get("lost") else G.static_comp(kind) for i in range(n)]
+                    items, links, _ = row_items(mdl, kind, cs, (0, 0), (0, 0), 0.0, right, by_bone, dmg=dmg, big=big, ib=4)
+                    rots = [lk[2] * (1.0 if right else -1.0) for lk in links]
+                    scan(items, len(links), worst, f"IB4 {'R' if right else 'L'} n={n} big={big} {dname}", rots)
+    for w, (dep, name) in sorted(worst.items()):
+        problems.append(f"{kind}: IB {w} 穿入 {dep:.2f} px（最深在 {name}）")
+    face_ids = ("east", "west", "up", "down", "south", "north")
+    for big in bigs[:2]:
+        for layers in (1, 2, 3, 4):
+            for right in (True, False):
+                items, _, _ = row_items(mdl, kind, [G.static_comp(kind)] * 6, (0, 0), (0, 0), 0.019, right, by_bone, big=big, ib=layers)
+                ob = [(k,) + tuple(o[1:]) for k, (o, c, t) in enumerate(items)]
+
+                def rendered(k, fi, items=items):
+                    c = items[k][1]
+                    if c["bone"] == "root":
+                        return face_ids[fi] in c["faces"]
+                    return c["mats"][face_ids[fi]] != "clear"
+
+                for area, a, fa, b, fb, ctr in find(ob, rendered=rendered, skip=_same_flat(items)):
+                    problems.append(f"{kind} IB{layers} [big={big} {'R' if right else 'L'}]: ZFIGHT {items[a][1]['part']} {FACE_NAME[fa]} × "
+                                    f"{items[b][1]['part']} {FACE_NAME[fb]} {area:.2f} px² @ {ctr}")
+    if verbose:
+        for w, (dep, name) in sorted(worst.items()):
+            print(f"  {kind}: IB {w} {dep:.3f} @ {name}")
     return problems
 
 
@@ -732,7 +807,7 @@ def check_christie(kind, verbose=False):
                         return face_ids[fi] in c["faces"]
                     return c["mats"][face_ids[fi]] != "clear"
 
-                for area, a, fa, b, fb, ctr in find(ob, rendered=rendered):
+                for area, a, fa, b, fb, ctr in find(ob, rendered=rendered, skip=_same_flat(items)):
                     problems.append(f"{kind} CH [n={n} {off} {'R' if right else 'L'}]: ZFIGHT {items[a][1]['part']} {FACE_NAME[fa]} × "
                                     f"{items[b][1]['part']} {FACE_NAME[fb]} {area:.2f} px² @ {ctr}")
     if verbose:
@@ -915,7 +990,7 @@ def check_interleave(kind=G.IL_KIND, verbose=False):
                         return face_ids[fi] in c["faces"]
                     return c["mats"][face_ids[fi]] != "clear"
 
-                for area, a, fa, b, fb, ctr in find(ob, rendered=rendered):
+                for area, a, fa, b, fb, ctr in find(ob, rendered=rendered, skip=_same_flat(items)):
                     problems.append(f"{kind} IL [n={n} {off} {'R' if right else 'L'}]: ZFIGHT {items[a][1]['part']} {FACE_NAME[fa]} × "
                                     f"{items[b][1]['part']} {FACE_NAME[fb]} {area:.2f} px² @ {ctr}")
     if verbose:
@@ -935,6 +1010,8 @@ def run(verbose=False, kinds=None):
         if kind == G.VV_KIND:
             problems += check_vvss(kind, verbose)
             problems += check_vvb(kind, verbose)
+        if kind == G.IB_KIND:
+            problems += check_ib(kind, verbose)
         if kind == G.BIG_KIND:
             problems += check_bigend(verbose)
     for m in problems if verbose else problems[:40]:
@@ -952,6 +1029,12 @@ if __name__ == "__main__":
         sys.exit(1 if ps else 0)
     if "--be" in sys.argv:   # 只扫 BE-1 大端轮（快）
         ps = check_bigend(verbose="--verbose" in sys.argv)
+        for m in ps[:40]:
+            print(m)
+        print("OK" if not ps else f"FAILED {len(ps)}")
+        sys.exit(1 if ps else 0)
+    if "--ib" in sys.argv:   # 只扫 IB-1 大号交错（--quick：6 格默认端轮）
+        ps = check_ib(verbose="--verbose" in sys.argv, quick="--quick" in sys.argv)
         for m in ps[:40]:
             print(m)
         print("OK" if not ps else f"FAILED {len(ps)}")

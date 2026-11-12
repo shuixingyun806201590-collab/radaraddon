@@ -227,7 +227,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			}
 			if (deckId > 0) VsPhysics.wake(ship);  // 甲板在动：飞机不能睡
 		}
-		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground == null ? null : withShoe(ground), cmd, System.nanoTime(), deckId, tune()));
+		ind.putWheel(new WheelSpec(key, anchorShip, forward, kind, ground == null ? null : withShoe(ground), cmd, System.nanoTime(), deckId, physicsTune()));
 		if (kind.hasLaunchBar()) offerCatapult(ind, id, key, anchorShip, forward, cmd, gameTime);
 		refreshStress(ind);
 		syncVisuals(ind, key);
@@ -337,6 +337,11 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	public WheelTune tune() {
 		WheelTuneBehaviour t = tuneBehaviour();
 		return t == null ? WheelTune.DEFAULT : t.tune();
+	}
+
+	/** 交给物理的调校（默认 = {@link #tune}；IB-1 大号交错负重轮另乘按层数的阻尼倍数）。 */
+	protected WheelTune physicsTune() {
+		return tune();
 	}
 
 	/** 设本格调校（不往外传）。 */

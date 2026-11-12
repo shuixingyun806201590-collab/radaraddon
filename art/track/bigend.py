@@ -44,18 +44,20 @@ def build():
     tip = math.sqrt((rho - b / 2 - 0.05) ** 2 - (tw / 2) ** 2)
     root = tip - k["tooth"]
     for d0, d1 in ((a0, a1), (b0, b1)):
-        G.polygon(m, "big_sprocket", y0, 0.0, root, d0, d1, "spr_root", "steel", "bigwheel", True, sides=16)
+        G.polygon(m, "big_sprocket", y0, 0.0, root, d0, d1, "spr_root", "steel", "bigwheel", True, sides=16, flat=True)
         for t in range(G.BIG_TEETH):
             m.box("big_sprocket", [d0 + 0.3, y0 + root - 0.3, -tw / 2], [d1 - 0.3, y0 + tip, tw / 2], G.mats("tooth"),
                   rot=(360.0 * t / G.BIG_TEETH, 0, 0), pivot=[cx, y0, 0.0], part="tooth")
-    G.hub_cap(m, "big_sprocket", b1 - 0.1, y0, 0.0, 0.3 * root, "hub_dark", cx, True)
+    # 轮毂法兰 + 轮毂盖：纯色 16 边形、整面平（IB-1：不用 hub_dark 那格带亮边 / 暗方块的贴图，不逐块错开）
+    G.polygon(m, "big_sprocket", y0, 0.0, 0.36 * root, b1 - 0.1, b1 + 0.35, "spr_root", "spr_root", "hub", True, sides=16, flat=True)
+    G.polygon(m, "big_sprocket", y0, 0.0, 0.22 * root, b1 - 0.1, b1 + 0.65, "arm_end", "arm_end", "hub", True, sides=16, flat=True)
     m.box("big_sprocket", [pl + ax0 + 0.2, y0 - G.AXLE_R, -G.AXLE_R], [cx, y0 + G.AXLE_R, G.AXLE_R], G.mats("axle"), part="axle", item=True)
     # 大诱导轮：双片钢缘轮（16 边形）+ 外片一圈暗色凹面 + 6 根沙色辐条 + 轮毂盖；里片里侧同样一圈凹面
     rr = rim_r()
     for d0, d1 in ((a0, a1), (b0, b1)):
-        G.polygon(m, "big_idler", y0, 0.0, rr, d0, d1, "spr_root", "steel", "bigwheel", True, sides=16)
-    G.polygon(m, "big_idler", y0, 0.0, FACE * rr, b1 - 0.4, b1 + 0.05, "arm_end", "arm_end", "bigface", True)
-    G.polygon(m, "big_idler", y0, 0.0, FACE * rr, a0 - 0.05, a0 + 0.4, "arm_end", "arm_end", "bigface", True)
+        G.polygon(m, "big_idler", y0, 0.0, rr, d0, d1, "spr_root", "steel", "bigwheel", True, sides=16, flat=True)
+    G.polygon(m, "big_idler", y0, 0.0, FACE * rr, b1 - 0.4, b1 + 0.05, "arm_end", "arm_end", "bigface", True, flat=True)
+    G.polygon(m, "big_idler", y0, 0.0, FACE * rr, a0 - 0.05, a0 + 0.4, "arm_end", "arm_end", "bigface", True, flat=True)
     ins = FACE * rr * math.cos(math.pi / 8) - 0.15
     for kb in range(SPOKES):
         phi = 180.0 * kb / SPOKES
@@ -66,7 +68,8 @@ def build():
         else:
             lo, hi = [b1, y0 - ins, -SPOKE_HALF], [b1 + 0.2, y0 + ins, SPOKE_HALF]
         m.box("big_idler", lo, hi, G.mats("rim_road"), rot=(psi, 0, 0) if psi else None, pivot=[cx, y0, 0.0] if psi else None, part="bigspoke")
-    G.hub_cap(m, "big_idler", b1 + 0.15, y0, 0.0, 0.25 * rr, "hub", cx, True)
+    G.polygon(m, "big_idler", y0, 0.0, 0.3 * rr, b1 + 0.1, b1 + 0.5, "rim_idler", "rim_idler", "hub", True, sides=16, flat=True)
+    G.polygon(m, "big_idler", y0, 0.0, 0.18 * rr, b1 + 0.1, b1 + 0.9, "rim_road", "rim_road", "hub", True, sides=16, flat=True)
     m.box("big_idler", [pl + ax0 + 0.2, y0 - G.AXLE_R, -G.AXLE_R], [cx, y0 + G.AXLE_R, G.AXLE_R], G.mats("axle"), part="axle", item=True)
     # 不转的轮毂座（扭杆摆臂那层到里片前 0.1）：曲柄远端接在这里
     G.polygon(m, "big_hub", y0, 0.0, HUB_R, pl + ax0, a0 - 0.1, "tbar", "tbar", "bighub", True)

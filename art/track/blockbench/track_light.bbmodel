@@ -32683,6 +32683,237 @@
       "ff2ca282-3641-5d13-90ae-d82e18d200bf",
       "0342d5f6-7770-5f74-a290-70368ed7ec61"
      ]
+    },
+    {
+     "name": "ib1a",
+     "origin": [
+      1.0,
+      7.0,
+      0.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "uuid": "8543ea0d-c3bf-5f54-8a9b-e8b6763c57ca",
+     "export": true,
+     "isOpen": true,
+     "locked": false,
+     "visibility": true,
+     "autouv": 0,
+     "children": []
+    },
+    {
+     "name": "ib2a",
+     "origin": [
+      1.0,
+      7.0,
+      0.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "uuid": "e7039703-c8e3-58e4-9d29-a3ac6cdc14c8",
+     "export": true,
+     "isOpen": true,
+     "locked": false,
+     "visibility": true,
+     "autouv": 0,
+     "children": []
+    },
+    {
+     "name": "ib2b",
+     "origin": [
+      1.0,
+      7.0,
+      0.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "uuid": "976b33ee-96cd-500d-ac9d-43113825b2fd",
+     "export": true,
+     "isOpen": true,
+     "locked": false,
+     "visibility": true,
+     "autouv": 0,
+     "children": []
+    },
+    {
+     "name": "ib3a",
+     "origin": [
+      1.0,
+      7.0,
+      0.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "uuid": "72a1b969-8759-51f7-a3e9-696104e81653",
+     "export": true,
+     "isOpen": true,
+     "locked": false,
+     "visibility": true,
+     "autouv": 0,
+     "children": []
+    },
+    {
+     "name": "ib3b",
+     "origin": [
+      1.0,
+      7.0,
+      0.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "uuid": "d39d9833-a0f1-54b5-b505-8c8653d30fc1",
+     "export": true,
+     "isOpen": true,
+     "locked": false,
+     "visibility": true,
+     "autouv": 0,
+     "children": []
+    },
+    {
+     "name": "ib4a",
+     "origin": [
+      1.0,
+      7.0,
+      0.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "uuid": "2f9bdca6-7563-5d83-98f3-0b60ddef5344",
+     "export": true,
+     "isOpen": true,
+     "locked": false,
+     "visibility": true,
+     "autouv": 0,
+     "children": []
+    },
+    {
+     "name": "ib4b",
+     "origin": [
+      1.0,
+      7.0,
+      0.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "uuid": "c717a4a5-fc8d-5449-86e6-668e10978d40",
+     "export": true,
+     "isOpen": true,
+     "locked": false,
+     "visibility": true,
+     "autouv": 0,
+     "children": []
+    },
+    {
+     "name": "ib_arm_a",
+     "origin": [
+      1.0,
+      7.0,
+      0.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "uuid": "28f8369a-4523-52a3-9979-dccfd21326e3",
+     "export": true,
+     "isOpen": true,
+     "locked": false,
+     "visibility": true,
+     "autouv": 0,
+     "children": []
+    },
+    {
+     "name": "ib_arm_b",
+     "origin": [
+      1.0,
+      7.0,
+      0.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "uuid": "c1fa42eb-d3de-5f77-9070-ae74f224ef15",
+     "export": true,
+     "isOpen": true,
+     "locked": false,
+     "visibility": true,
+     "autouv": 0,
+     "children": []
+    },
+    {
+     "name": "ib_piv_a",
+     "origin": [
+      1.0,
+      7.0,
+      0.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "uuid": "34b0ae54-2cb2-5b54-8150-6693ca09101e",
+     "export": true,
+     "isOpen": true,
+     "locked": false,
+     "visibility": true,
+     "autouv": 0,
+     "children": []
+    },
+    {
+     "name": "ib_piv_b",
+     "origin": [
+      1.0,
+      7.0,
+      0.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0
+     ],
+     "color": 0,
+     "uuid": "2be5c87c-e209-53d7-8dd3-a9f097ef37ec",
+     "export": true,
+     "isOpen": true,
+     "locked": false,
+     "visibility": true,
+     "autouv": 0,
+     "children": []
     }
    ]
   }

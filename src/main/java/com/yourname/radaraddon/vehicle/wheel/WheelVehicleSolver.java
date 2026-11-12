@@ -202,7 +202,7 @@ public final class WheelVehicleSolver {
 			WheelKind k = s.kind();
 			double w = staticLoads[i];
 			double kk = WheelTuning.springRate(w, k.sag * s.travel()) * s.tune().stiff();  // TU-1 硬度（默认 ×1 逐位同）
-			double c = WheelTuning.damping(kk, w, xdot[i] > 0 ? k.zetaCompress : k.zetaRebound);
+			double c = WheelTuning.damping(kk, w, xdot[i] > 0 ? k.zetaCompress : k.zetaRebound) * s.tune().damp();  // IB-1 层数阻尼（默认 ×1）
 			double mEff = 1.0 / colInv[3 * i];
 			double kMax = WheelTuning.SPRING_DT_CAP * mEff / (dt * dt);
 			kk = Math.min(kk, kMax);
@@ -466,8 +466,8 @@ public final class WheelVehicleSolver {
 				double w = staticLoads[i], k0 = WheelTuning.springRate(w, kind.sag * specs[i].travel()) * specs[i].tune().stiff();
 				double mEff = 1.0 / colInv[3 * i], cMax = WheelTuning.DAMP_DT_CAP * mEff / dt, kMax = WheelTuning.SPRING_DT_CAP * mEff / (dt * dt);
 				double kk = Math.min(k0, kMax);
-				cc += Math.min(WheelTuning.damping(k0, w, kind.zetaCompress), cMax);
-				cr += Math.min(WheelTuning.damping(k0, w, kind.zetaRebound), cMax);
+				cc += Math.min(WheelTuning.damping(k0, w, kind.zetaCompress) * specs[i].tune().damp(), cMax);
+				cr += Math.min(WheelTuning.damping(k0, w, kind.zetaRebound) * specs[i].tune().damp(), cMax);
 				k += kk;
 				bumpAt += WheelTuning.BUMP_START * Math.min(travelEff[i], contact[i].cap());
 				gain += Math.min(WheelTuning.BUMP_GAIN, Math.max(0.0, WheelTuning.BUMP_DT_CAP * kMax / kk - 1.0));

@@ -428,7 +428,7 @@ def resources(G):
     geo_model = (SRC / "client/TrackGeoModel.java").read_text(encoding="utf-8")
     # M1 活动件骨骼由 TrackBones 算、渲染器按 TrackBones.NAMES 逐个照搬
     tb = re.search(r"NAMES = \{([^}]*)\}", (WHEEL / "TrackBones.java").read_text(encoding="utf-8"))
-    tb_names = set(re.findall(r'"([a-z_]+)"', tb.group(1))) if tb and "TrackBones.NAMES.length; i++) apply(model, b, i);" in rend else set()
+    tb_names = set(re.findall(r'"([a-z0-9_]+)"', tb.group(1))) if tb and "TrackBones.NAMES.length; i++) apply(model, b, i);" in rend else set()
     for kind, k in G.KINDS.items():
         name = k["block"]
         geo = json.loads((RES / f"assets/radaraddon/geo/{name}.geo.json").read_text(encoding="utf-8"))
@@ -437,7 +437,7 @@ def resources(G):
         # TR-3 加扭杆摆臂 / 端头（负重轮 road_arm / road_tbar，诱导轮 idler_arm / idler_tbar / 内侧撑臂 idler_boom）
         check(used == {"road", "idler", "sprocket", "link", "road_arm", "road_tbar", "idler_arm", "idler_tbar", "idler_boom",
                        "bogie_bracket", "bogie_arm_f", "bogie_arm_r", "bogie_spring", "road_strut", "idler_strut", "bogie_strut"} | set(G.IL_BONES) | set(G.CH_BONES)
-                       | set(G.VV_BONES) | set(G.VV_ROAD_BONES) | set(G.VVB_BONES)
+                       | set(G.VV_BONES) | set(G.VV_ROAD_BONES) | set(G.VVB_BONES) | set(G.IB_BONES) | set(G.IB_ARM_BONES)
               and used <= names, f"{name}: 渲染器用到的骨骼 {sorted(used)} 都在 geo 里")
         check(f'"geo/{name}.geo.json"' in geo_model, f"{name}: TrackGeoModel 引用这份 geo")
         cb = G.CH_BLOCKS[kind]
@@ -460,6 +460,23 @@ def resources(G):
                   and f'"{vb}"' in mod and sty in mod and f'"{vb}".equals(id.getPath())' in
                   (SRC / "mixin/cbc/MixinPartialBlockDamageManager.java").read_text(encoding="utf-8"),
                   f"{vb}: VV-1 / VB-1 新方块注册 / 方块状态（空模型，不画安装板）/ 物品模型 / 掉落 / 语言 / CBC 不打坏完好履带齐全")
+        if kind == G.IB_KIND:
+            # IB-1 大号交错负重轮：新方块注册（TrackIbBlock）/ 方块状态（空模型、不写 layers = 每层同一份）/ 物品模型 / 按层数掉落 / 语言 / CBC 不打坏
+            ib = G.IB_BLOCK
+            item = json.loads((RES / f"assets/radaraddon/models/item/{ib}.json").read_text(encoding="utf-8"))
+            bm = json.loads((RES / f"assets/radaraddon/models/block/{ib}.json").read_text(encoding="utf-8"))
+            ibs = json.loads((RES / f"assets/radaraddon/blockstates/{ib}.json").read_text(encoding="utf-8"))["variants"]
+            loot = json.loads((RES / f"data/radaraddon/loot_tables/blocks/{ib}.json").read_text(encoding="utf-8"))
+            fns = loot["pools"][0]["entries"][0].get("functions", [])
+            langs = [json.loads((RES / f"assets/radaraddon/lang/{lg}.json").read_text(encoding="utf-8")) for lg in ("zh_cn", "en_us")]
+            mod = (SRC / "RadarAddonMod.java").read_text(encoding="utf-8")
+            check(len(ibs) == 64 and all(v["model"] == f"radaraddon:block/{ib}" for v in ibs.values()) and bm["elements"] == []
+                  and all("layers" not in key for key in ibs) and len(item["elements"]) > 0
+                  and [(int(f["count"]), f["conditions"][0]["properties"]["layers"]) for f in fns] == [(k, str(k)) for k in range(2, G.IB_MAX + 1)]
+                  and all(f"block.radaraddon.{ib}" in lg and "radaraddon.track.layers_full" in lg and "radaraddon.track.skirt_ib" in lg for lg in langs)
+                  and f'"{ib}"' in mod and "TrackIbBlock(" in mod and f'"{ib}".equals(id.getPath())' in
+                  (SRC / "mixin/cbc/MixinPartialBlockDamageManager.java").read_text(encoding="utf-8"),
+                  f"{ib}: IB-1 新方块注册 / 方块状态（空模型，不画安装板）/ 物品模型 / 按层数掉落（2–{G.IB_MAX}）/ 语言 / CBC 不打坏完好履带齐全")
         if kind == G.BIG_KIND:
             # BE-1 大诱导轮 / 大主动轮：新方块注册 / 方块实体 / 渲染器 / 方块状态（空模型）/ 物品模型 / 掉落 / 语言 / CBC 不打坏；geo 骨骼 = bigend
             BEm = load("tr_bigend", ART / "bigend.py")
@@ -660,9 +677,13 @@ public class TrackBonesCheck {
       boolean vvBig = f.length > 26 && f[26].equals("1");
       double[] vvb = f.length > 27 && !f[27].equals("NaN") ? TrackPose.vvb(uf, TrackPose.lift(k, Double.parseDouble(f[28]), hydro),
           TrackPose.lift(k, Double.parseDouble(f[29]), hydro), TrackPose.lift(k, Double.parseDouble(f[30]), hydro), right) : null;
+      // IB-1 大号交错：整排层数、本格大轮轴（ibLayout 那份）、两根轴的抬高
+      int ib = f.length > 31 ? Integer.parseInt(f[31]) : 0;
+      double[] ibSlot = ib > 0 ? new double[]{Double.parseDouble(f[32]), Double.parseDouble(f[33]), Double.parseDouble(f[34]), Double.parseDouble(f[35])} : null;
+      double[] ibLift = ib > 0 ? new double[]{Double.parseDouble(f[36]), Double.parseDouble(f[37])} : null;
       TrackBones b = TrackBones.of(k, p, right, paired, bg, f[12].equals("1"), Double.parseDouble(f[13]), f[14].equals("1"), f[15].equals("1"), Double.NaN,
           f[16].equals("1"), new double[]{Double.parseDouble(f[17]), Double.parseDouble(f[18]), Double.parseDouble(f[19]), Double.parseDouble(f[20])},
-          f[21].equals("1"), vv, f.length <= 25 || f[25].equals("1"), vvb, vvBig);
+          f[21].equals("1"), vv, f.length <= 25 || f[25].equals("1"), vvb, vvBig, ib, ibSlot, ibLift);
       StringBuilder sb = new StringBuilder("B " + b.stub);
       for (int i = 0; i < TrackBones.NAMES.length; i++)
         sb.append(" ").append(b.posY[i]).append(" ").append(b.posZ[i]).append(" ").append(b.rotX[i]).append(" ").append(b.hidden[i] ? 0 : 1)
@@ -711,6 +732,19 @@ def bones_checks(AC, jdk):
                     cells.append((G.VV_KIND, AC._cell(c4[0], right, True, True, (0, 0), False, paired=True, vvss=True, drop=drop, vv_big=True,
                                                       vvb4=c4, vv_roller=roller)))
                 cells.append((G.VV_KIND, AC._cell(c4[1], right, True, True, (0, 0), False, paired=True, vvss=True, drop=drop, vv_big=True)))
+    # IB-1 大号交错：1–4 层 × 左右 × 自带 / 再加下移 × 减震 × 两根轴的格内 z / 有没有 × 抬高 × 中间格 / 端格（含大端轮）+ 负重轮打坏搭在履带上
+    top_h = G.KINDS[G.IB_KIND]["travel"]
+    for layers in (1, 2, 3, 4):
+        for right in (True, False):
+            for drop in (G.IB_DROP, G.IB_DROP + 5):
+                for comp in (G.static_comp(G.IB_KIND), top_h, 0.0):
+                    for slot in ((-3.0, 5.5, False, False), (2.0, 0.0, False, True), (0.0, -6.0, True, False), (0.0, 0.0, True, True)):
+                        for lift in ((0.0, 0.0), (0.7, 1.3)):
+                            cells.append((G.IB_KIND, AC._cell(comp, right, True, True, (0, 0), False, drop=drop, ib=layers, ib_slot=slot, ib_lift=lift)))
+                    cells.append((G.IB_KIND, AC._cell(comp, right, False, True, (0, 6), False, drop=drop, big=1, ib=layers,
+                                                      ib_slot=(4.0, 0.0, False, True), ib_lift=(0.2, 0.0))))
+                cells.append((G.IB_KIND, AC._cell(0.0, right, True, True, (0, 0), False, drop=drop, road_dead=True, road_rest=-9.0, ib=layers,
+                                                  ib_slot=(-3.0, 5.5, False, False))))
     b01 = lambda v: "1" if v else "0"
     lines = []
     for kind, c in cells:
@@ -720,7 +754,9 @@ def bones_checks(AC, jdk):
                      f"{b01(c['skirt'])} {c['hydro']!r} {b01(c['paired'])} {bc!r} {bh!r} {b01(c['road_dead'])} {rest!r} {b01(c['end_dead'])} "
                      f"{b01(c['end_gone'])} {b01(c.get('interleave'))} {c['il_slot'][0]!r} {c['il_slot'][1]!r} "
                      f"{1.0 if c['il_slot'][2] else 0.0} {1.0 if c['il_slot'][3] else 0.0} {b01(c.get('christie'))} {b01(c.get('vvss'))} {c.get('drop', 0)} {c.get('big', 0)} {b01(c.get('vv_roller', True))} {b01(c.get('vv_big'))} "
-                     f"{' '.join(repr(x) for x in c['vvb4']) if c.get('vvb4') else 'NaN NaN NaN NaN'}".replace("nan", "NaN"))
+                     f"{' '.join(repr(x) for x in c['vvb4']) if c.get('vvb4') else 'NaN NaN NaN NaN'} "
+                     f"{c.get('ib', 0)} {c['ib_slot'][0]!r} {c['ib_slot'][1]!r} {1.0 if c['ib_slot'][2] else 0.0} {1.0 if c['ib_slot'][3] else 0.0} "
+                     f"{c['ib_lift'][0]!r} {c['ib_lift'][1]!r}".replace("nan", "NaN"))
     src = [WHEEL / f"{n}.java" for n in PURE + ["TrackBones"]]
     with tempfile.TemporaryDirectory(prefix="radar-track-bones-") as folder:
         h = Path(folder) / "TrackBonesCheck.java"
@@ -958,10 +994,161 @@ def vv_roller_checks(G, jdk):
           f"VV-2 / VB-1 VVSS 排（含大号 {nvb} 排：大托带轮、一对按平均高、画出来的大轮）环长 + 整排履带板 Java = Python = JS"
           f"（{len(cases)} 排，块数不符 {cnt_bad}，Java 最大差 {lw:.1e}，JS 最大差 {jlw:.1e}）")
     rend = (ROOT / "src/main/java/com/yourname/radaraddon/client/TrackRenderer.java").read_text(encoding="utf-8")
-    check("c.setVvRollerUp(loop.rollerUp(i))" in rend and "christie(s), vv, be.vvRollerUp(), vvb, bigLead >= 0);" in rend
+    check("c.setVvRollerUp(loop.rollerUp(i))" in rend and "christie(s), vv, be.vvRollerUp(), vvb, bigLead >= 0," in rend
           and "int bigLead = vv ? be.vvbLead() : -1;" in rend and "TrackPose.vvb(u[0], u[1], u[2], u[3], be.rightSide())" in rend,
           "VV-3 / VB-1 渲染器：排尾格 layoutLoop 按本帧环带给每组写托带轮压不压（TrackLoop.rollerUp），组头格 TrackBones 按它藏托带轮 / 支臂；"
           "大号 VVSS 大组组头格按 4 格画面减震画整组（TrackPose.vvb），组里格不画自己的轮")
+
+
+IB_HARNESS = r"""
+package com.yourname.radaraddon.vehicle.wheel;
+public class TrackIbCheck {
+  public static void main(String[] a) throws Exception {
+    for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(a[0]))) {
+      String[] f = line.trim().split(" ");
+      int n = Integer.parseInt(f[0]);
+      double[] us = new double[n];
+      for (int i = 0; i < n; i++) us[i] = Double.parseDouble(f[1 + i]);
+      int dyF = Integer.parseInt(f[1 + n]), dzF = Integer.parseInt(f[2 + n]), dyR = Integer.parseInt(f[3 + n]), dzR = Integer.parseInt(f[4 + n]);
+      double lf = Double.parseDouble(f[5 + n]), lr = Double.parseDouble(f[6 + n]);
+      int bf = Integer.parseInt(f[7 + n]), bb = Integer.parseInt(f[8 + n]), ib = Integer.parseInt(f[9 + n]);
+      int opts = TrackLoop.opts(bf, bb, false, false, ib);
+      WheelKind k = WheelKind.TRACK_HEAVY;
+      double[][] c = TrackLoop.circles(k, us, dyF, dzF, dyR, dzR, lf, lr, null, opts);
+      StringBuilder cb = new StringBuilder("C");
+      for (int i = 0; i < c[0].length; i++) cb.append(" ").append(c[0][i]).append(" ").append(c[1][i]).append(" ").append(c[2][i]).append(" ").append((int) c[3][i]).append(" ").append((int) c[4][i]);
+      System.out.println(cb);
+      double[][] lay = TrackPose.ibLayout(k, n, TrackPose.endRoad(k, true, dyF, dzF, bf), TrackPose.endRoad(k, false, dyR, dzR, bb), dzF, dzR, bf, bb);
+      TrackLoop lp = TrackLoop.of(k, us, dyF, dzF, dyR, dzR, lf, lr, null, opts);
+      StringBuilder yb = new StringBuilder("Y");
+      for (int i = 0; i < n; i++) yb.append(" ").append(lay[i][0]).append(" ").append(lay[i][1]).append(" ").append(lay[i][2]).append(" ").append(lay[i][3])
+          .append(" ").append(lp.ibLift(i)[0]).append(" ").append(lp.ibLift(i)[1]);
+      System.out.println(yb);
+      int count = TrackLoop.linkCount(k, n, dyF, dzF, dyR, dzR, opts);
+      double[] ys = new double[count], zs = new double[count], rs = new double[count];
+      lp.links(0.37, count, ys, zs, rs);
+      StringBuilder lb = new StringBuilder("L " + lp.length + " " + count);
+      for (int i = 0; i < count; i++) lb.append(" ").append(ys[i]).append(" ").append(zs[i]).append(" ").append(rs[i]);
+      System.out.println(lb);
+    }
+  }
+}
+"""
+
+
+def ib_checks(G, jdk):
+    """IB-1 大号交错负重轮：环带圆（大轮圆 + 抬到峰上方）、轮轴排法（ib_layout）、每格两根轴的抬高、整排履带板（块数 / 环长 / 每块）
+    geometry = 生产 TrackLoop / TrackPose = 预览 JS，3 / 4 / 6 / 9 格 × 1–4 层 × 减震（含交替高低、台阶）× 大小端轮 × 端轮偏移。"""
+    import json
+    kind = G.IB_KIND
+    sc, top = G.static_comp(kind), G.KINDS[kind]["travel"]
+    rnd = __import__("random").Random(1112)
+    cases = []
+    for n in (3, 4, 6, 9):
+        pats = ([sc] * n, [top if i % 2 else 0.0 for i in range(n)], [top if i < n // 2 else 0.0 for i in range(n)],
+                [rnd.uniform(0.0, top) for _ in range(n)])
+        for pat in pats:
+            us = [G.lift_px(kind, c, 0.0) for c in pat]
+            for big in ((0, 0), (2, 1), (1, 0)):
+                for (dyf, dzf), (dyr, dzr) in (((0, 0), (0, 0)), ((-2, 0), (-2, 0)), ((8, 6), (0, 0)), ((0, 0), (12, 20))):
+                    for layers in (1, 2, 3, 4):
+                        lyf, lyr = G.loop_dy(dyf, G.IB_DROP, big[0]), G.loop_dy(dyr, G.IB_DROP, big[1])
+                        lifts = (us[0], us[-1])
+                        cases.append((n, us, lyf, dzf, lyr, dzr, lifts, big, layers))
+    want = []
+    for n, us, lyf, dzf, lyr, dzr, lifts, big, layers in cases:
+        cs = G.row_circles(kind, us, (lyf, dzf), (lyr, dzr), lifts, None, big=big, ib=layers)
+        lp = G.loop(cs)
+        lay = G.ib_layout(kind, n, G.end_road(kind, True, lyf, dzf, big[0]), G.end_road(kind, False, lyr, dzr, big[1]), dzf, dzr, big)
+        want.append((cs, lay, G.ib_lifts(kind, cs, us, lay), lp["len"],
+                     G.loop_links(kind, us, (lyf, dzf), (lyr, dzr), 0.37, lifts=lifts, big=big, ib=layers)))
+    lifted = sum(1 for w in want for v in w[2] for x in v if x > G.IB_PEG_GAP + 1e-9)   # 底边本来就比本格高 IB_PEG_GAP；这里数骑在台阶上抬的
+    suffix = ".exe" if os.name == "nt" else ""
+    javac = str(Path(jdk) / "bin" / ("javac" + suffix)) if jdk else shutil.which("javac")
+    if not javac or not Path(javac).is_file():
+        javac = shutil.which("javac")
+    node = shutil.which("node")
+    if not javac or not node:
+        check(False, "javac / node available for IB-1 checks")
+        return
+    java = str(Path(javac).with_name("java" + suffix))
+    with tempfile.TemporaryDirectory(prefix="radar-track-ib-") as folder:
+        h = Path(folder) / "TrackIbCheck.java"
+        h.write_text(IB_HARNESS, encoding="utf-8")
+        cfg = Path(folder) / "cases.txt"
+        cfg.write_text("\n".join(f"{n} {' '.join(repr(u) for u in us)} {lyf} {dzf} {lyr} {dzr} {lifts[0]!r} {lifts[1]!r} {big[0]} {big[1]} {layers}"
+                                  for n, us, lyf, dzf, lyr, dzr, lifts, big, layers in cases) + "\n", encoding="utf-8")
+        src = [WHEEL / f"{x}.java" for x in PURE]
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-d", folder, *map(str, src), str(h)], capture_output=True, text=True)
+        if r.returncode != 0:
+            check(False, "IB-1 TrackLoop 编译：" + r.stderr[-600:])
+            return
+        out = subprocess.run([java, "-cp", folder, "com.yourname.radaraddon.vehicle.wheel.TrackIbCheck", str(cfg)],
+                             check=True, capture_output=True, text=True).stdout.splitlines()
+    jc = [line.split()[1:] for line in out if line.startswith("C")]
+    jy = [[float(v) for v in line.split()[1:]] for line in out if line.startswith("Y")]
+    jl = [[float(v) for v in line.split()[1:]] for line in out if line.startswith("L")]
+    roles = {"idler": 0, "sprocket": 1, "contact": 2, "road": 3, "wheel": 4, "roller": 5}
+    cw, yw, lw, bad = 0.0, 0.0, 0.0, 0
+    for (cs, lay, lf, plen, pl), jcr, jyr, jlr in zip(want, jc, jy, jl):
+        if len(jcr) != 5 * len(cs) or int(jlr[1]) != len(pl):
+            bad += 1
+            continue
+        for q, c in enumerate(cs):
+            cw = max(cw, *(abs(float(jcr[5 * q + j]) - c[j]) for j in range(3)))
+            bad += int(jcr[5 * q + 3]) != roles[c[3]] or int(jcr[5 * q + 4]) != c[4]
+        for i, (sl, li) in enumerate(zip(lay, lf)):
+            exp = [sl[0], sl[1], 1.0 if sl[2] else 0.0, 1.0 if sl[3] else 0.0, li[0], li[1]]
+            yw = max(yw, *(abs(jyr[6 * i + j] - exp[j]) for j in range(6)))
+        lw = max(lw, abs(jlr[0] - plen), *(abs(jlr[2 + 3 * k + q] - pl[k][q]) for k in range(len(pl)) for q in range(3)))
+    B = load("tr_build", ART / "build.py")
+    t = (ART / "preview" / "template.html").read_text(encoding="utf-8")
+    js = t[t.index("// ---------- 姿态与环带"):t.index("// ---------- 贴图")]
+    consts = B.preview_payload({}, "", [], "")["consts"]
+    kinds = {k: {"params": dict(v, x_c=G.x_c(k), static=G.static_comp(k), road_r=G.road_r(k), r=G.r_px(k), y_b0=G.y_b0(k),
+                                rho_s=G.sprocket_rho(k), y_i=G.idler_y(k), y_s=G.sprocket_y(k), contact_r=G.contact_r(k),
+                                susp_max=G.susp_max(k), fender_dy=G.fender_dy_max(k), wheel_ri=G.end_wheel_r(k, True),
+                                wheel_rs=G.end_wheel_r(k, False), bogie_droop=G.bogie_droop(k))} for k, v in G.KINDS.items()}
+    jsc = [(kind, us, [lyf, dzf], [lyr, dzr], list(lifts), list(big), n, layers) for n, us, lyf, dzf, lyr, dzr, lifts, big, layers in cases]
+    srcj = ("const PI = Math.PI, TWO_PI = 2 * Math.PI, EPS = 1e-9;\nconst DATA = " + json.dumps({"consts": consts, "kinds": kinds}) +
+            ";\nconst C = DATA.consts;\n" + js + "\nconst cases = " + json.dumps(jsc) +
+            ";\nconsole.log(JSON.stringify(cases.map(c => { const cs = rowCircles(c[0], c[1], c[2], c[3], c[4], undefined, false, c[5], false, c[7]);"
+            " const lay = ibLayout(c[0], c[6], endRoad(c[0], true, c[2][0], c[2][1], c[5][0]), endRoad(c[0], false, c[3][0], c[3][1], c[5][1]), c[2][1], c[3][1], c[5]);"
+            " return [cs, lay, ibLifts(c[0], cs, c[1], lay), loop(cs).len, loopLinks(c[0], c[1], c[2], c[3], 0.37, c[4], undefined, false, false, c[5], false, c[7])]; })));\n")
+    with tempfile.TemporaryDirectory(prefix="radar-track-js-ib-") as folder:
+        f = Path(folder) / "r.js"
+        f.write_text(srcj, encoding="utf-8")
+        js_all = json.loads(subprocess.run([node, str(f)], capture_output=True, text=True, check=True).stdout)
+    jsw, jsbad = 0.0, 0
+    for (cs, lay, lf, plen, pl), (jcs, jlay, jlf, jlen, jlk) in zip(want, js_all):
+        if len(jcs) != len(cs) or len(jlk) != len(pl):
+            jsbad += 1
+            continue
+        jsbad += sum(a[3] != b[3] or a[4] != b[4] for a, b in zip(jcs, cs))
+        jsw = max(jsw, abs(jlen - plen), *(abs(a[j] - b[j]) for a, b in zip(jcs, cs) for j in range(3)),
+                  *(abs(a[q] - b[q]) for a, b in zip(jlk, pl) for q in range(3)),
+                  *(abs((1.0 if a[j] is True else 0.0 if a[j] is False else a[j]) - (1.0 if b[j] is True else 0.0 if b[j] is False else b[j]))
+                    for a, b in zip(jlay, lay) for j in range(4)),
+                  *(abs(a[j] - b[j]) for a, b in zip(jlf, lf) for j in range(2)))
+    check(len(jc) == len(cases) and bad == 0 and cw < 1e-9 and yw < 1e-9 and lw < 1e-9 and jsbad == 0 and jsw < 1e-9 and lifted > 0,
+          f"IB-1 大号交错：环带圆（含大轮抬到峰上方，抬了 {lifted} 根）/ 轮轴排法 / 抬高 / 环长 / 整排履带板 geometry = TrackLoop / TrackPose = JS"
+          f"（{len(cases)} 排，不符 Java {bad} / JS {jsbad}，Java 最大差 圆 {cw:.1e} / 排法+抬高 {yw:.1e} / 板 {lw:.1e}，JS {jsw:.1e}）")
+    # 生产接线：方块叠层 / 物理阻尼 / VS 质量 / 环带选项 / 渲染器
+    ibb = (WHEEL / "TrackIbBlock.java").read_text(encoding="utf-8")
+    be = (WHEEL / "TrackBlockEntity.java").read_text(encoding="utf-8")
+    sol = (WHEEL / "WheelVehicleSolver.java").read_text(encoding="utf-8")
+    rend = (ROOT / "src/main/java/com/yourname/radaraddon/client/TrackRenderer.java").read_text(encoding="utf-8")
+    mod = (ROOT / "src/main/java/com/yourname/radaraddon/RadarAddonMod.java").read_text(encoding="utf-8")
+    vsp = (ROOT / "src/main/java/com/yourname/radaraddon/vs2/VsPhysics.java").read_text(encoding="utf-8")
+    check('IntegerProperty.create("layers", 1, TrackPose.IB_MAX)' in ibb and "canBeReplaced" in ibb and "here.setValue(LAYERS, Math.min(TrackPose.IB_MAX, here.getValue(LAYERS) + 1))" in ibb
+          and "t.withDamp(TrackPose.ibDamp(TrackIbBlock.layers(getBlockState())))" in be and "dropPx + TrackPose.IB_DROP" in be
+          and "vvssBlock() || ibBlock() ? 0.0" in be and "vvssBigBlock(), ibLayers());" in be
+          and "* s.tune().damp()" in sol and "deckId, physicsTune()));" in (WHEEL / "WheelBlockEntityBase.java").read_text(encoding="utf-8")
+          and "c.setIbLift(lf[0], lf[1]);" in rend and "ibL, ibL > 0 ? ibSlot(be) : null, be.ibLift());" in rend
+          and 'VsPhysics.registerBlockMass("track_heavy_interleave_big"' in mod and "TrackPose.ibMass(" in mod and "VsBlockMass.register(id, mass)" in vsp
+          and G.IB_DAMP == 0.35 and G.IB_MASS == 1000.0 and G.IB_MASS_LAYER == 400.0,
+          "IB-1 接线：点一下加一层（canBeReplaced + layers+1，满了提示）/ 本格阻尼 × ibDamp（physicsTune → WheelVehicleSolver）/ VS 质量按层数"
+          "（VsPhysics.registerBlockMass）/ 自带下移、不做液气 / 环带选项带整排层数 / 渲染器按本帧环带写大轮抬高、本格大轮轴")
 
 
 def js_bogie(G):
@@ -1122,7 +1309,7 @@ def wiring():
     check("SensorDisplayWrench.held(" in ev and "Action.START" in ev and "level.isClientSide" in ev and "TrackAdjust.apply(" in ev
           and "setNewSpeed(0.0F)" in ev, "扳手左键：只认 Create 扳手、服务端 START 才调、扳手不挖履带")
     check("isLiveMinecraftLevel" in adj and "fenderDyMax" in adj and "TrackPose.presets(" in adj, "调整：真实世界才改、挡泥板上限自动拆侧裙、预设外形")
-    check('BooleanProperty.create("skirt")' in blk and "setValue(SKIRT, !vvss())" in blk
+    check('BooleanProperty.create("skirt")' in blk and "setValue(SKIRT, !noSkirt())" in blk
           and "style == TrackStyle.VVSS || style == TrackStyle.VVSS_BIG" in blk,
           "方块状态 skirt（默认装着；VV-1 谢尔曼 VVSS / VB-1 大号没有侧裙，默认不装）")
     base = (WHEEL / "WheelBlockEntityBase.java").read_text(encoding="utf-8")
@@ -1417,6 +1604,7 @@ def main():
     bogie_checks(G, args.jdk or os.environ.get("JAVA_HOME"))
     bones_checks(AC, args.jdk or os.environ.get("JAVA_HOME"))
     vv_roller_checks(G, args.jdk or os.environ.get("JAVA_HOME"))
+    ib_checks(G, args.jdk or os.environ.get("JAVA_HOME"))
     js_parity(G)
     js_bogie(G)
     js_bones(G)

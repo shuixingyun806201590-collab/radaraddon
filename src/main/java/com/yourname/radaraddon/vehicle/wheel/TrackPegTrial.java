@@ -23,7 +23,7 @@ final class TrackPegTrial {
 	}
 
 	static TrackPegTrial run(double lam, List<double[]> ch, List<Boolean> soft, List<double[]> softs, List<double[]> hard, double[][] lows, int k,
-			double z, double y, double uz, double uy, double rHi, double rho) {
+			double z, double y, double uz, double uy, double rHi, double rho, boolean ibRow) {
 		double r = lam * rHi;
 		double[] peg = {z - r * uz, y - r * uy, -r};
 		double[] virt = {z - lam * rho * uz, y - lam * rho * uy, -lam * rho};
@@ -55,11 +55,13 @@ final class TrackPegTrial {
 			moved = false;
 			for (int i = j - 1; i <= j + 1; i++) {
 				boolean isPeg = has && i == j;
-				if (!(0 < i && i < c2.size() - 1) || !(s2.get(i) || isPeg)) continue;
+				// IB-1 前一个峰已做好的反弯圆被这个反弯圆顶成左转：履带从它上面过、不再贴，同样拿掉（geometry._round_pegs 同式）
+				boolean prevRev = ibRow && i == j - 1 && i > 0 && i < c2.size() && c2.get(i)[2] < 0.0;
+				if (!(0 < i && i < c2.size() - 1) || !(s2.get(i) || isPeg || prevRev)) continue;
 				double ta = TrackLoop.gtanFor(c2.get(i - 1), c2.get(i)), tb = TrackLoop.gtanFor(c2.get(i), c2.get(i + 1));
 				if (Double.isNaN(ta) || Double.isNaN(tb)) continue;
 				double tu = TrackLoop.turn(tb - ta);
-				if ((s2.get(i) && tu < -1e-9) || (isPeg && tu > 1e-9)) {
+				if ((s2.get(i) && tu < -1e-9) || ((isPeg || prevRev) && tu > 1e-9)) {
 					c2.remove(i);
 					s2.remove(i);
 					if (isPeg) has = false;

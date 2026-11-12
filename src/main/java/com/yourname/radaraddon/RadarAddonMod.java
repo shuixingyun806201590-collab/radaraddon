@@ -1114,6 +1114,13 @@ public class RadarAddonMod {
          com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY, com.yourname.radaraddon.vehicle.wheel.TrackStyle.VVSS_BIG
       )
    );
+   // IB-1 大号交错负重轮（新增 ID）：虎式大胶胎负重轮，方块状态 layers 1–4（拿同一个方块点一下加一层，越多阻尼越大、越重）；见 docs/ai/tasks/2026-11-12-track-interleave-big.md
+   public static final RegistryObject<Block> TRACK_HEAVY_INTERLEAVE_BIG_BLOCK = BLOCKS.register(
+      "track_heavy_interleave_big", () -> new com.yourname.radaraddon.vehicle.wheel.TrackIbBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(3.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.WheelKind.TRACK_HEAVY
+      )
+   );
    // BE-1 大诱导轮 / 大主动轮（新增 ID）：放在重型履带排车头格前面 / 车尾格后面，那一头换成大端轮；见 docs/ai/tasks/2026-11-10-track-big-end.md
    public static final RegistryObject<Block> TRACK_BIG_IDLER_BLOCK = BLOCKS.register(
       "track_big_idler", () -> new com.yourname.radaraddon.vehicle.wheel.TrackBigEndBlock(
@@ -1148,6 +1155,9 @@ public class RadarAddonMod {
    public static final RegistryObject<Item> TRACK_HEAVY_VVSS_BIG_ITEM = ITEMS.register(
       "track_heavy_vvss_big", () -> new BlockItem((Block)TRACK_HEAVY_VVSS_BIG_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
+   public static final RegistryObject<Item> TRACK_HEAVY_INTERLEAVE_BIG_ITEM = ITEMS.register(
+      "track_heavy_interleave_big", () -> new BlockItem((Block)TRACK_HEAVY_INTERLEAVE_BIG_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
    public static final RegistryObject<Item> TRACK_BIG_IDLER_ITEM = ITEMS.register(
       "track_big_idler", () -> new BlockItem((Block)TRACK_BIG_IDLER_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
    );
@@ -1168,7 +1178,7 @@ public class RadarAddonMod {
                com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity::new,
                new Block[]{(Block)TRACK_LIGHT_BLOCK.get(), (Block)TRACK_HEAVY_BLOCK.get(), (Block)TRACK_HEAVY_INTERLEAVE_BLOCK.get(),
                   (Block)TRACK_LIGHT_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_CHRISTIE_BLOCK.get(), (Block)TRACK_HEAVY_VVSS_BLOCK.get(),
-                  (Block)TRACK_HEAVY_VVSS_BIG_BLOCK.get()}
+                  (Block)TRACK_HEAVY_VVSS_BIG_BLOCK.get(), (Block)TRACK_HEAVY_INTERLEAVE_BIG_BLOCK.get()}
             )
             .build(null)
    );
@@ -2219,6 +2229,10 @@ public class RadarAddonMod {
       ModSounds.SOUND_EVENTS.register(bus);
       BLOCKS.register(bus);
       ITEMS.register(bus);
+      // IB-1 大号交错负重轮：VS 方块质量按叠的层数（只管这个方块，其余照 VS 数据包 / 默认）
+      com.yourname.radaraddon.vs2.VsPhysics.registerBlockMass("track_heavy_interleave_big", state ->
+            state.getBlock() instanceof com.yourname.radaraddon.vehicle.wheel.TrackIbBlock
+                  ? com.yourname.radaraddon.vehicle.wheel.TrackPose.ibMass(com.yourname.radaraddon.vehicle.wheel.TrackIbBlock.layers(state)) : null);
       com.yourname.radaraddon.bread.deco.BreadDecoBlocks.BLOCKS.register(bus);
       com.yourname.radaraddon.bread.deco.BreadDecoBlocks.ITEMS.register(bus);
       com.yourname.radaraddon.industry.IndustryDim.register(bus);

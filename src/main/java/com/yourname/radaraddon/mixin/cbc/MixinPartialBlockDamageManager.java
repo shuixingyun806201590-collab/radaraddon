@@ -84,7 +84,7 @@ public class MixinPartialBlockDamageManager {
         return id != null && "radaraddon".equals(id.getNamespace())
                 && ("track_light".equals(id.getPath()) || "track_heavy".equals(id.getPath()) || "track_heavy_interleave".equals(id.getPath())
                     || "track_light_christie".equals(id.getPath()) || "track_heavy_christie".equals(id.getPath())
-                    || "track_heavy_vvss".equals(id.getPath()) || "track_heavy_vvss_big".equals(id.getPath()) || "track_big_idler".equals(id.getPath())
+                    || "track_heavy_vvss".equals(id.getPath()) || "track_heavy_vvss_big".equals(id.getPath()) || "track_heavy_interleave_big".equals(id.getPath()) || "track_big_idler".equals(id.getPath())
                     || "track_big_sprocket".equals(id.getPath()));
     }
 

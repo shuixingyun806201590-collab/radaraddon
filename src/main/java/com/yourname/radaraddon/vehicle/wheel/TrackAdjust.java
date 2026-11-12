@@ -121,7 +121,7 @@ public final class TrackAdjust {
 	private static void toggleBogie(Level level, BlockPos pos, TrackBlockEntity be, Player player) {
 		// IL-1 交错负重轮履带 / CH-1 克里斯蒂悬挂履带 / VV-1 谢尔曼 VVSS（整排就是平衡肘）：方块就是那种悬挂，不切
 		if (level.getBlockState(pos).getBlock() instanceof TrackBlock tb && tb.style() != TrackStyle.STANDARD) {
-			tell(player, Component.translatable(tb.interleave() ? "radaraddon.track.bogie.interleave" : tb.vvss() ? "radaraddon.track.bogie.vvss"
+			tell(player, Component.translatable(tb.interleave() || tb.ibig() ? "radaraddon.track.bogie.interleave" : tb.vvss() ? "radaraddon.track.bogie.vvss"
 					: "radaraddon.track.bogie.christie"));
 			return;
 		}
@@ -136,9 +136,9 @@ public final class TrackAdjust {
 	}
 
 	private static void toggleSkirt(Level level, BlockPos pos, BlockState state, WheelKind kind, Player player) {
-		// VV-1 谢尔曼 VVSS：没有安装板 / 侧裙（用户 11-10「其实也不需要内侧的那个板子」），skirt 恒 false
-		if (state.getBlock() instanceof TrackBlock tb && tb.vvss()) {
-			tell(player, Component.translatable("radaraddon.track.skirt_vvss"));
+		// VV-1 谢尔曼 VVSS / IB-1 大号交错：没有安装板 / 侧裙（用户「其实也不需要内侧的那个板子」「大号的轮都不要内侧的板子」），skirt 恒 false
+		if (state.getBlock() instanceof TrackBlock tb && tb.noSkirt()) {
+			tell(player, Component.translatable(tb.ibig() ? "radaraddon.track.skirt_ib" : "radaraddon.track.skirt_vvss"));
 			return;
 		}
 		List<BlockPos> row = row(level, pos);

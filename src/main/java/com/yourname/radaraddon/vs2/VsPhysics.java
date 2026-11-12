@@ -37,6 +37,18 @@ public final class VsPhysics {
    private VsPhysics() {
    }
 
+   /**
+    * IB-1 按方块状态给 VS 方块质量 kg（{@code mass} 返回 null = 不管，交给 VS 数据包 / 默认）：模组构造时调（VS 在注册表齐了以后才排序）。
+    * 注册失败（VS 版本不对等）只记日志，方块照默认质量。
+    */
+   public static void registerBlockMass(String id, java.util.function.Function<net.minecraft.world.level.block.state.BlockState, Double> mass) {
+      try {
+         VsBlockMass.register(id, mass);
+      } catch (Throwable t) {
+         org.slf4j.LoggerFactory.getLogger("radaraddon").warn("VS block mass provider '{}' not registered: {}", id, t.toString());
+      }
+   }
+
    /** Current VS seat or deck contact; unlike shipAt, this accepts entities in world coordinates. */
    @Nullable
    public static Object entityShip(net.minecraft.world.entity.Entity entity) {
