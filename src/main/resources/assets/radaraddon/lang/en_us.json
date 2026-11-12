@@ -2537,5 +2537,13 @@
   "item.radaraddon.heavy_cargo_chute.tip1": "A cluster of three: sneak-use on a chest, a double chest or a barrel to pack it, contents and all, into an airdrop crate",
   "item.radaraddon.heavy_cargo_chute.tip2": "A double chest goes in whole and comes down as it stood; dye it like leather",
   "item.radaraddon.airdrop_crate.holds_pair": "Holds: a double chest (%s x2)",
-  "item.radaraddon.airdrop_crate.cluster": "Under a cluster of three canopies"
+  "item.radaraddon.airdrop_crate.cluster": "Under a cluster of three canopies",
+  "block.radaraddon.retro_chute": "Retro-Rocket Parachute Pack",
+  "block.radaraddon.retro_chute.tip": "Set on a VS tank's deck: falling faster than 12 m/s with 20 m of air below, its canopies come out; a redstone pulse pulls them at once",
+  "block.radaraddon.retro_chute.tip2": "Ground probes hang under the hull; just before touchdown the retro rockets brake it to walking pace. Spent: repack with a heavy cargo chute",
+  "block.radaraddon.retro_chute.state.armed": "Armed: deploys in a fast fall (or on a redstone pulse)",
+  "block.radaraddon.retro_chute.state.no_ship": "Not on a ship: set it on a VS vehicle's deck",
+  "block.radaraddon.retro_chute.state.deployed": "Canopies out",
+  "block.radaraddon.retro_chute.state.spent": "Spent: use a heavy cargo chute on it to repack",
+  "entity.radaraddon.retro_canopy": "Retro-Rocket Parachute"
 }

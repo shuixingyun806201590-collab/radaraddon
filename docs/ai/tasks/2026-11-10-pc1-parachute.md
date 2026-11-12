@@ -6,6 +6,7 @@
   - PC-2：用户 11-11 "这是滑翔伞"。选择："圆形伞兵伞 + 物资空投伞"，方形伞"保留，改名滑翔伞"。
   - PC-3：用户 11-12 "那就多做一个物资的伞 大概就是三个伞的"。
   - PC-3b：用户 11-12 "感觉不太行 你看看有没有其他历史图片"。
+  - PC-4 火箭反推伞包（VS 坦克伞降）另有卡：[2026-11-12-pc4-retro-chute.md](2026-11-12-pc4-retro-chute.md)。
 - 执行：Claude Opus 5.5（代码 + 离线）；编译 / 实机 Grok 4.7｜审查：按 REVIEW.md（不碰经济 / 存档 / 协议 / VS 物理）
 - 基线：`feat/heli-rappel`@b71f931c1（合并顺序 feat/crane-rig → feat/heli-rappel → feat/parachute）｜分支：`feat/parachute`
 - 不许碰：VS 物理、绳降 / 吊机爬绳的既有行为与测试、主通道（不加包）

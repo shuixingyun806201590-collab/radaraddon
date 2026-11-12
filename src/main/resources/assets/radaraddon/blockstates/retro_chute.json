@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "packed=true": {
+      "model": "radaraddon:block/retro_chute"
+    },
+    "packed=false": {
+      "model": "radaraddon:block/retro_chute_spent"
+    }
+  }
+}
