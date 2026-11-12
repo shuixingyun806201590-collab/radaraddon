@@ -2684,5 +2684,13 @@
   "item.radaraddon.heavy_cargo_chute.tip1": "三顶伞集束：潜行右键箱子、大箱子或木桶，连同里面的东西打包成空投物资箱",
   "item.radaraddon.heavy_cargo_chute.tip2": "大箱子两半一起打包，落地原样放回；可以像皮革一样染色",
   "item.radaraddon.airdrop_crate.holds_pair": "装着：大箱子（%s ×2）",
-  "item.radaraddon.airdrop_crate.cluster": "三顶伞集束"
+  "item.radaraddon.airdrop_crate.cluster": "三顶伞集束",
+  "block.radaraddon.retro_chute": "火箭反推伞包",
+  "block.radaraddon.retro_chute.tip": "放在 VS 坦克的甲板上：下落超过 12 m/s 且离地 20 m 以上时自动开伞；红石脉冲立即开伞",
+  "block.radaraddon.retro_chute.tip2": "车底垂下触地探杆，着地前火箭反推把速度降到步行快慢。用过之后拿重型空投伞右键重新装伞",
+  "block.radaraddon.retro_chute.state.armed": "待命：快速下落时自动开伞（或红石脉冲）",
+  "block.radaraddon.retro_chute.state.no_ship": "不在船上：请放在 VS 载具的甲板上",
+  "block.radaraddon.retro_chute.state.deployed": "伞已打开",
+  "block.radaraddon.retro_chute.state.spent": "已用过：拿重型空投伞右键重新装伞",
+  "entity.radaraddon.retro_canopy": "火箭反推降落伞"
 }

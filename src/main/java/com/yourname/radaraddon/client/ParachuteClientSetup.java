@@ -10,7 +10,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * PC-1 / PC-2: the canopies' renderers, and the dye tint of the packs (layer 0: the pack / the chute on the crate;
+ * PC-1 / PC-2 / PC-4: the canopies' renderers (a tank's too), and the dye tint of the packs (layer 0: the pack / the chute on the crate;
  * layer 1, straps and wood, untinted). Top-level class.
  */
 @Mod.EventBusSubscriber(modid = com.yourname.radaraddon.RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
@@ -21,6 +21,7 @@ public final class ParachuteClientSetup {
 	public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
 		e.registerEntityRenderer(ParachuteRegistry.PARACHUTE.get(), ParachuteRenderer::new);
 		e.registerEntityRenderer(ParachuteRegistry.AIRDROP.get(), AirdropCrateRenderer::new);
+		e.registerEntityRenderer(ParachuteRegistry.RETRO_CANOPY.get(), RetroCanopyRenderer::new);
 	}
 
 	@SubscribeEvent

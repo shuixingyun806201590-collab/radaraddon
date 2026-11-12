@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "RHR",
+    " I "
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:firework_rocket"
+    },
+    "H": {
+      "item": "radaraddon:heavy_cargo_chute"
+    },
+    "I": {
+      "item": "minecraft:iron_block"
+    }
+  },
+  "result": {
+    "item": "radaraddon:retro_chute",
+    "count": 1
+  }
+}
