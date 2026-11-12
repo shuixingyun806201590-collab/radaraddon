@@ -169,6 +169,28 @@ public final class DragHarness {
 		double[] crownEarly = CrossShape.point(0, 0.5, CrossShape.CROWN_S, true, 13, 0), skirtEarly = CrossShape.point(0, 0.5, 1.0, true, 13, 0);
 		ok(Math.hypot(crownEarly[0], crownEarly[2]) > Math.hypot(skirtEarly[0], skirtEarly[2]), "X2 the crown fills first");
 		ok(CrossShape.rowS(0, 3, 9) == 0 && Math.abs(CrossShape.rowS(3, 3, 9) - CrossShape.CROWN_S) < 1e-12 && Math.abs(CrossShape.rowS(12, 3, 9) - 1) < 1e-12, "X2 rows");
+		// M1 (r4 "主要是感觉帧数低") the drawn motion: smooth in time, small, with the airspeed, gone at a standstill
+		double maxSway = 0, maxJump = 0, maxPulse = 0;
+		for (double tt = 0; tt < 400; tt += 0.05) {
+			double[] a1 = DragChuteMath.sway(tt, 60, 1.3), a2 = DragChuteMath.sway(tt + 0.05, 60, 1.3);
+			maxSway = Math.max(maxSway, Math.hypot(a1[0], a1[1]));
+			maxJump = Math.max(maxJump, Math.hypot(a2[0] - a1[0], a2[1] - a1[1]));
+			maxPulse = Math.max(maxPulse, Math.abs(DragChuteMath.pulse(tt, 60, 0.4)));
+		}
+		ok(maxSway > Math.toRadians(1.5) && maxSway < Math.toRadians(5.0), "M1 it sways a few degrees at speed: " + Math.toDegrees(maxSway));
+		ok(maxJump < Math.toRadians(0.15), "M1 smooth: a twentieth of a tick moves it under 0.15 deg: " + Math.toDegrees(maxJump));
+		ok(maxPulse > 0.02 && maxPulse < 0.05, "M1 it breathes a few percent: " + maxPulse);
+		double[] still = DragChuteMath.sway(123, 0, 2);
+		ok(still[0] == 0 && still[1] == 0 && DragChuteMath.pulse(77, 0, 1) == 0, "M1 still at a standstill");
+		double[] s1 = DragChuteMath.sway(50, 60, 0.7), s2 = DragChuteMath.sway(50, 60, 0.7 + 3.8);
+		ok(Math.hypot(s1[0] - s2[0], s1[1] - s2[1]) > 1e-3, "M1 a pair sways out of step");
+		ok(DragChuteMath.ease(0, 3) == 0 && DragChuteMath.ease(-1, 3) == 0 && Math.abs(DragChuteMath.ease(3, 3) - (1 - Math.exp(-1))) < 1e-12
+				&& Math.abs((1 - DragChuteMath.ease(1, 3)) * (1 - DragChuteMath.ease(2, 3)) - (1 - DragChuteMath.ease(3, 3))) < 1e-12,
+				"M1 easing: none for no time, the same whatever the frame rate (1 + 2 ticks = 3 ticks)");
+		// M2 the cruciform canopy's fabric moves in the wake: the walls ripple, the edges flap
+		double[] w0 = CrossShape.point(1, 0.5, 0.7, true, 40, 10), w1 = CrossShape.point(1, 0.5, 0.7, true, 40, 12);
+		double[] e0 = CrossShape.point(1, 1.0, 0.7, true, 40, 10), e1 = CrossShape.point(1, 1.0, 0.7, true, 40, 11);
+		ok(dist(w0, w1) > 0.01 && dist(w0, w1) < 0.25 && dist(e0, e1) > 0.02 && dist(e0, e1) < 0.3, "M2 the walls ripple, the edges flap: " + dist(w0, w1) + " / " + dist(e0, e1));
 		System.out.println("ROLL " + one[2] + " " + two[2] + " " + light[2]);
 		System.out.println("HARNESS fails=" + fails);
 	}
@@ -190,6 +212,11 @@ MUTATIONS = [
     ("slots shut", ("parachute/CrossShape.java", "SPREAD = 0.55,", "SPREAD = 1.6,")),
     ("streamer wide", ("parachute/CrossShape.java", "double rStream = 0.1 + 0.06 * (1.0 - s);", "double rStream = 0.6 + 0.06 * (1.0 - s);")),
     ("skin outside", ("parachute/CrossShape.java", "				radial -= SKIN;", "				radial += SKIN;")),
+    ("sways wildly", ("parachute/DragChuteMath.java", "SWAY_CONE = 0.05,", "SWAY_CONE = 0.5,")),
+    ("sways at rest", ("parachute/DragChuteMath.java", "shake = clamp(speed / 40.0, 0.0, 1.0);", "shake = 1.0;")),
+    ("pulses hard", ("parachute/DragChuteMath.java", "PULSE = 0.025;", "PULSE = 0.25;")),
+    ("eases by frames", ("parachute/DragChuteMath.java", "1.0 - Math.exp(-dtTicks / tau);", "Math.min(1.0, dtTicks / tau);")),
+    ("still fabric", ("parachute/CrossShape.java", "RIPPLE = 0.05, FLAP = 0.08;", "RIPPLE = 0.0, FLAP = 0.0;")),
 ]
 
 
@@ -252,6 +279,9 @@ public final class DragSample {
 		put("apex", CrossShape.apex(20, 7));
 		put("pilot", CrossShape.pilot(new double[] {0.1, 8.5, -0.2}, 33));
 		for (int j = 0; j <= 12; j++) put("row", CrossShape.rowS(j, 3, 9));
+		for (double tt : new double[] {0, 3.3, 47.1, 200}) for (double sp : new double[] {0, 12, 45, 80}) {
+			put("sway", DragChuteMath.sway(tt, sp, 0.7)); put("pulse", DragChuteMath.pulse(tt, sp, 2.6)); }
+		for (double dt : new double[] {-1, 0, 0.4, 1, 5}) put("ease", DragChuteMath.ease(dt, 2.5));
 		put("const", CrossShape.CROWN_S, CrossShape.SKIRT_R, CrossShape.SKIRT_Y, DragChuteMath.K);
 		System.out.print(out);
 	}
@@ -278,6 +308,8 @@ for (const dep of [0, 2, 5.9, 6, 30]) { const b = XS.bag(dep); putA('bag', b ===
 putA('apex', XS.apex(20, 7));
 putA('pilot', XS.pilot([0.1, 8.5, -0.2], 33));
 for (let j = 0; j <= 12; j++) put('row', XS.rowS(j, 3, 9));
+for (const tt of [0, 3.3, 47.1, 200]) for (const sp of [0, 12, 45, 80]) { putA('sway', DM.sway(tt, sp, 0.7)); put('pulse', DM.pulse(tt, sp, 2.6)); }
+for (const dt of [-1, 0, 0.4, 1, 5]) put('ease', DM.ease(dt, 2.5));
 put('const', XS.CROWN_S, XS.SKIRT_R, XS.SKIRT_Y, DM.K);
 process.stdout.write(out.join('\n') + '\n');
 """
@@ -320,13 +352,15 @@ else:
     java_s = run(SRC, "DragSample", SAMPLE, "DragSample")
     diff = compare(java_s, js)
     check(diff is None, f"D1 the demo's JS DragChuteMath / CrossShape run as the Java: {diff}")
-    for old, new in (("DESIGN_DECEL = 12.0;", "DESIGN_DECEL = 12.1;"), ("KNEE = 60.0;", "KNEE = 61.0;"), ("FLARE = 1.2,", "FLARE = 1.21,"), ("- 0.8 * (1.0 - s) + ride", "- 0.81 * (1.0 - s) + ride")):
+    for old, new in (("DESIGN_DECEL = 12.0;", "DESIGN_DECEL = 12.1;"), ("KNEE = 60.0;", "KNEE = 61.0;"), ("SWAY_CONE = 0.05,", "SWAY_CONE = 0.051,"),
+                     ("RIPPLE = 0.05, FLAP = 0.08;", "RIPPLE = 0.051, FLAP = 0.08;"), ("FLARE = 1.2,", "FLARE = 1.21,"), ("- 0.8 * (1.0 - s) + ride", "- 0.81 * (1.0 - s) + ride")):
         drifted = run_js(SHAPE_JS + DRAG_JS.replace(old, new, 1))
         check(DRAG_JS.count(old) == 1 and compare(java_s, drifted or "") is not None, f"D1 the comparison catches a drifted port ({old})")
 check('data-mode="single"' in PAGE and 'data-mode="twin"' in PAGE and "DM.autoDeploy(S.groundTicks, S.v)" in PAGE
       and "DM.drag(v, MASS, DM.open(c.age))" in PAGE and "DM.release(c.slowTicks)" in PAGE and "DM.tears(speed, c.age)" in PAGE
       and "function stream(kind, dir, speed, atY, floor)" in PAGE and "XS.point(arm" in PAGE and "RS.place(g" in PAGE
-      and "RISER_ROUND = 5.5, RISER_CROSS = 0.4, SPLAY = 0.29" in PAGE and "ROUND_XZ = 0.64, ROUND_Y = 1.1" in PAGE,
+      and "RISER_ROUND = 5.5, RISER_CROSS = 0.4, SPLAY = 0.29" in PAGE and "ROUND_XZ = 0.64, ROUND_Y = 1.1" in PAGE
+      and "easeDrawn(c, time);" in PAGE and "DM.sway(time, Math.min(speed, time * 3.0), seed)" in PAGE and "DM.pulse(time, speed, seed)" in PAGE,
       "D2 the demo runs the housing, the canopies and the drawing as the game does")
 
 
@@ -368,6 +402,10 @@ check("new int[] {-1, 1} : new int[] {0}" in BE and "twin ? DragCanopyEntity.CRO
       and "open.forEach(DragCanopyEntity::jettison);" in BE, "S7 the twin housing deploys a cruciform pair, the single one round canopy; all tracked and jettisoned")
 check("held.is(twin ? ParachuteRegistry.HEAVY_CARGO_CHUTE.get() : ParachuteRegistry.CARGO_CHUTE.get())" in BLK
       and 'Component.translatable(getDescriptionId() + ".state." + key)' in BLK, "S7 repacked by its own chute; messages under its own id")
+check("e.easeDrawn(time);" in REN and "double speed = e.drawSpeed(), seed = e.getId() * 0.618;" in REN and "Vec3 d = e.drawDir(), at, conf;" in REN
+      and "e.drawFloor()" in REN and "DragChuteMath.sway(time, Math.min(speed, time * 3.0), seed)" in REN and "DragChuteMath.pulse(time, speed, seed)" in REN
+      and not re.search(r"e\.(speed|dir|floor)\(\)", REN) and "public void easeDrawn(double now) {" in ENT,
+      "S8 r4: the renderer draws only eased values (no 20 Hz steps), swaying and breathing smoothly in time")
 check("DragCanopyEntity.exitWorld(ship, e.attach(), e.face(), true)" in REN and "CrossCanopyDraw.draw(" in REN and "RoundCanopyDraw.draw(" in REN
       and "ms.translate(0.0, REST_LIFT, 0.0);" in REN and "CrossCanopyDraw.pilotChute(" in REN, "S8 the renderer: the ship's render transform, both kinds, the pilot chute, lying flat")
 check('BLOCKS.register("drag_chute", () -> new DragChuteBlock(false))' in REG and 'BLOCKS.register("twin_drag_chute", () -> new DragChuteBlock(true))' in REG

@@ -6,8 +6,8 @@ package com.yourname.radaraddon.parachute;
  * way from the middle) and four arms ({@link #ARM} long) off its edges, the lines from the arms' ends. Open, the crown is
  * the far end, domed a little; each arm a wall bellied out ({@link #FLARE}) and bowed across ({@link #BOW}) back to the
  * skirt, its free edges curling in, so the corners between the walls stand open (the slots the photos show); the lines
- * converge from the skirt to the confluence. Filling, the same timeline as RoundShape: out of the bag a streamer, then
- * the crown first.
+ * converge from the skirt to the confluence; in the wake a ripple rolls aft down the walls and the edges flap. Filling,
+ * the same timeline as RoundShape: out of the bag a streamer, then the crown first.
  * <p>Frame (RoundShape's): origin at the confluence, +y down the stream to the crown. A point: {@code arm} 0..3,
  * {@code u} across it (0..1), {@code s} from the crown's middle (0) to the skirt (1) - the first {@link #CROWN_S} of it
  * the crown (a triangle per arm, meeting its neighbours' on the diagonals), the rest the wall. Pure; the web demo runs the
@@ -21,6 +21,8 @@ public final class CrossShape {
 	public static final double HALF = 1.05, ARM = 2.3, LINE = 6.4;
 	/** Open (m): the crown over the skirt, its dome; the walls' belly out, their bow across, the edges spreading and curling. */
 	public static final double DEPTH = 2.1, DOME = 0.35, FLARE = 1.2, BOW = 0.3, SPREAD = 0.55, CURL = 0.25, SKIN = 0.02;
+	/** In the wake (r4): a ripple rolling aft down each wall, the free edges flapping (m, once full). */
+	public static final double RIPPLE = 0.05, FLAP = 0.08;
 	/** The crown's share of {@code s}: the flat cross's half side over the crown's middle to an arm's end. */
 	public static final double CROWN_S = HALF / (HALF + ARM);
 	/** The skirt's middle (its distance off the axis), and its height over the confluence with the lines taut. */
@@ -49,7 +51,8 @@ public final class CrossShape {
 			double g = (s - CROWN_S) / (1.0 - CROWN_S), belly = Math.sin(Math.PI * g), a4 = a * a * a * a;
 			radial = HALF + FLARE * Math.sin(Math.PI * 0.8 * g) + BOW * (1.0 - a * a) * belly - CURL * a4 * belly;
 			radial *= 1.0 + 0.02 * Math.sin(time * 0.45 + arm * 1.3) * fe;
-			radial += 0.06 * a4 * Math.sin(time * 1.1 + arm * 2.1 + s * 4.0) * fe;   // the free edges flutter
+			radial += RIPPLE * belly * Math.sin(2.0 * Math.PI * g - time * 0.9 + arm * 1.7) * fe;   // a ripple rolling aft
+			radial += FLAP * a4 * Math.sin(time * 1.6 + arm * 2.1 + s * 4.0) * fe;               // the free edges flap
 			across = a * HALF * (1.0 + SPREAD * g);
 			y = SKIRT_Y + DEPTH * Math.cos(0.5 * Math.PI * g);
 		}

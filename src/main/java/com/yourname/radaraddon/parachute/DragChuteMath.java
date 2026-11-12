@@ -38,6 +38,8 @@ public final class DragChuteMath {
 	public static final double V_TEAR = 90.0, V_AUTO = 15.0, V_RELEASE = 6.0, V_SAG = 12.0;
 	/** Ticks on the ground before it deploys itself; ticks slow before it is released. */
 	public static final int GROUND_TICKS = 10, SLOW_TICKS = 10;
+	/** Drawn motion (r4): the coning and the shake (rad), the breathing (fraction). */
+	public static final double SWAY_CONE = 0.05, SWAY_SHAKE = 0.012, PULSE = 0.025;
 	/** The main gear is on the ground: this little air under the hull (m). */
 	public static final double ON_GROUND = 1.5;
 
@@ -107,6 +109,35 @@ public final class DragChuteMath {
 		}
 		double k = Math.sqrt(1.0 - min * min) / h;
 		return new double[] {u[0] * k, min, u[2] * k};
+	}
+
+	/**
+	 * How far a drawn value goes toward its target in {@code dtTicks} (the time since the last frame, in ticks) with time
+	 * constant {@code tau} (ticks): the client eases what the server syncs once a tick (the trailing direction, the speed,
+	 * the ground) every frame, so nothing steps at 20 Hz (r4, user 11-12 "主要是感觉帧数低").
+	 */
+	public static double ease(double dtTicks, double tau) {
+		return dtTicks <= 0.0 ? 0.0 : 1.0 - Math.exp(-dtTicks / tau);
+	}
+
+	/**
+	 * The canopy's sway off its stream (rad: across, up), {@code time} ticks, at {@code speed} (m/s), {@code seed} putting a
+	 * pair out of step: a slow coning (about 0.5 Hz, a few degrees) and a quicker shake in the turbulent wake (2-3 Hz),
+	 * both growing with the airspeed and gone at a standstill. Smooth in the time: drawn at any frame rate.
+	 */
+	public static double[] sway(double time, double speed, double seed) {
+		double cone = fill(speed) * (0.4 + 0.6 * clamp(speed / DESIGN_SPEED, 0.0, 1.0)), shake = clamp(speed / 40.0, 0.0, 1.0);
+		double across = SWAY_CONE * cone * Math.sin(0.157 * time + seed)
+				+ SWAY_SHAKE * shake * (Math.sin(0.69 * time + 1.7 * seed) + 0.6 * Math.sin(0.97 * time + 2.9 * seed));
+		double up = 0.7 * SWAY_CONE * cone * Math.cos(0.168 * time + seed)
+				+ SWAY_SHAKE * shake * (0.9 * Math.sin(0.83 * time + 2.3 * seed) + 0.5 * Math.sin(1.21 * time + 0.4 * seed));
+		return new double[] {across, up};
+	}
+
+	/** The canopy breathing in the wake: its width's fractional pulse (the length's goes the other way, half as much); fast, small, with the airspeed. */
+	public static double pulse(double time, double speed, double seed) {
+		double k = clamp(speed / 30.0, 0.0, 1.0);
+		return PULSE * k * (Math.sin(1.1 * time + seed) + 0.5 * Math.sin(1.73 * time + 2.1 * seed));
 	}
 
 	/** The torque (N m) a pull {@code f} (N) at {@code r} (m, from the centre of mass) gives: r x f - behind the centre, it straightens the aircraft into its track. */

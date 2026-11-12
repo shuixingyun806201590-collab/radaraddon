@@ -28,7 +28,11 @@ import org.joml.Quaternionf;
  * orange pilot chute off the crown. Attached, it is drawn on this client's render of the ship (VsPhysics render
  * transform) along DragCanopyEntity.stream: the synced trailing direction (a pair's already splayed apart), riding up the
  * wake; slowing below DragChuteMath.V_SAG it sags and empties, kept over the ground the server sees under it. Free, at
- * the entity: emptying from as full as it was, sinking, lying spread flat on the ground. Top-level class.
+ * the entity: emptying from as full as it was, sinking, lying spread flat on the ground. Motion (r4, user 11-12 "感觉伞的
+ * 物理动画还需要精进 主要是感觉帧数低"): the synced direction, speed and ground eased every frame (DragCanopyEntity.easeDrawn,
+ * no 20 Hz steps: a turn swings the chute across, slowing sags it smoothly), the whole chute swinging about the tail
+ * (DragChuteMath.sway: a slow coning, a quicker shake) and breathing (DragChuteMath.pulse), smooth in time at any frame
+ * rate. Top-level class.
  */
 public final class DragCanopyRenderer extends EntityRenderer<DragCanopyEntity> {
 
@@ -58,22 +62,26 @@ public final class DragCanopyRenderer extends EntityRenderer<DragCanopyEntity> {
 		double riser = DragCanopyEntity.riser(e.kind());
 		boolean attached = e.state() == DragCanopyEntity.OPEN;
 		boolean resting = !attached && !Float.isNaN(e.restY());
-		Vec3 d = e.dir(), at, conf;
+		e.easeDrawn(time);                                                   // the synced values eased every frame: no 20 Hz steps
+		double speed = e.drawSpeed(), seed = e.getId() * 0.618;
+		Vec3 d = e.drawDir(), at, conf;
 		double deploy;
 		if (attached) {
 			Object ship = VsPhysics.isLiveLevel(e.level()) ? VsPhysics.shipAt(e.level(), e.attach()) : null;
 			Vec3 exit = ship != null && VsPhysics.shipId(ship) == e.shipId() ? DragCanopyEntity.exitWorld(ship, e.attach(), e.face(), true) : null;
 			at = exit != null ? exit : base;
 			// it fills at speed, riding up the wake; slowing, it sags behind and below and empties - never into the ground
-			double s = DragChuteMath.fill(e.speed());
-			d = DragCanopyEntity.stream(e.kind(), d, e.age() > full ? e.speed() : DragChuteMath.V_SAG, at.y, e.floor());
+			double s = DragChuteMath.fill(speed);
+			d = DragCanopyEntity.stream(e.kind(), d, e.age() > full ? speed : DragChuteMath.V_SAG, at.y, e.drawFloor());
+			// it swings about the tail: a slow coning, a quicker shake in the wake (smooth in time)
+			d = swayed(d, DragChuteMath.sway(time, Math.min(speed, time * 3.0), seed));
 			deploy = time < full || s >= 1.0 ? Math.min(time, full) : from + (full - from) * s;
 			conf = at.add(d.scale(riser));
 		} else {
 			conf = base;
 			// let go, it empties from as full as it was to a heap of fabric (still spread a little: it lies flat on the ground)
 			double empty = 1.0 - Math.min(1.0, (e.stateAge() + pt) / DragCanopyEntity.EMPTY_TICKS);
-			double start = RoundShape.FILL_FROM + (full - RoundShape.FILL_FROM) * Math.min(0.6, DragChuteMath.fill(e.speed()));
+			double start = RoundShape.FILL_FROM + (full - RoundShape.FILL_FROM) * Math.min(0.6, DragChuteMath.fill(speed));
 			deploy = RoundShape.FILL_FROM + (start - RoundShape.FILL_FROM) * (0.75 + 0.25 * empty);
 			at = conf.subtract(safe(d).scale(riser));                      // the riser's loose end trails ahead of it
 			if (resting) {
@@ -91,8 +99,10 @@ public final class DragCanopyRenderer extends EntityRenderer<DragCanopyEntity> {
 			ms.translate(0.0, REST_LIFT, 0.0);
 			ms.scale(1.0F, 0.18F, 1.0F);                                    // lying flat on the ground
 		}
-		// the lines and the canopy, their axis down the stream (the shapes' +y)
+		// the lines and the canopy, their axis down the stream (the shapes' +y), breathing in the wake
 		ms.mulPose(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, (float) d.x, (float) d.y, (float) d.z));
+		float b = attached ? (float) DragChuteMath.pulse(time, speed, seed) : 0.0F;
+		ms.scale(1.0F + b, 1.0F - 0.5F * b, 1.0F + b);
 		if (cross) {
 			CrossCanopyDraw.draw(vc, ms.last().pose(), ms.last().normal(), deploy, time, e.color(), canopyLight, light);
 		} else {
@@ -122,6 +132,17 @@ public final class DragCanopyRenderer extends EntityRenderer<DragCanopyEntity> {
 		}
 		CrossCanopyDraw.pilotChute(vc, ms.last().pose(), ms.last().normal(), new double[] {0.0, tip, 0.0}, bag != null ? Math.min(1.0, deploy / 2.0) : 1.0,
 				time, canopyLight, light);
+	}
+
+	/** {@code d} (unit) turned by the sway (rad: across, up), about the tail. */
+	static Vec3 swayed(Vec3 d, double[] sway) {
+		Vec3 across = d.cross(new Vec3(0.0, 1.0, 0.0));
+		if (across.lengthSqr() < 1.0E-6) {
+			across = new Vec3(1.0, 0.0, 0.0);
+		}
+		across = across.normalize();
+		Vec3 up = across.cross(d).normalize();
+		return d.add(across.scale(sway[0])).add(up.scale(sway[1])).normalize();
 	}
 
 	private static Vec3 safe(Vec3 d) {
