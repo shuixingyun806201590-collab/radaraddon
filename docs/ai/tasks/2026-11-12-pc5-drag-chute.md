@@ -8,7 +8,7 @@
 - 执行：Claude Opus 5.5（代码 + 离线测试 + 演示页）；编译 / 实机：Grok 4.7｜审查：按 REVIEW.md（VS 施力只走 `VsPhysics`，不碰物理线程 5 类）
 - 基线：`feat/parachute`@b1e54d2b0（PC-4 r5 之上）｜分支：`feat/parachute`
 - 不许碰：VS 物理线程类、`CraneLiftOps`、`ordinance_tel/*`、`wingman/*`、主通道（不加包）、PC-1~4 的伞的行为与测试
-- 演示页（私有 artifact，独立一页"战斗机减速伞"）：见交付回复；本地生成 `python tools/ai/build_drag_chute_demo.py --out <file>`
+- 演示页（私有 artifact，独立一页"战斗机减速伞"）：https://claude.ai/artifact/QcHFzagHbJ1EYJrBZW1HBa ；本地生成 `python tools/ai/build_drag_chute_demo.py --out <file>`
 
 ## 0 参考资料与结论
 - **照片**（Wikimedia Commons 各分类，只在本地看，没有进仓库）：
