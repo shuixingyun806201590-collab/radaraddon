@@ -24,7 +24,7 @@ public final class RetroExhaust {
 	static final double[] JET = {0.0, 0.8, 1.6};
 	static final double CANT = 0.5;
 	/** The jets blow the ground's dust up once the nozzles are this near it (m); how far round the tank it starts (m). */
-	static final double DUST_FROM = 16.0, DUST_RING = 2.5;
+	static final double DUST_FROM = 24.0, DUST_RING = 2.5;
 
 	private RetroExhaust() {}
 
@@ -49,7 +49,7 @@ public final class RetroExhaust {
 		double out = Math.sin(CANT) / Math.sqrt(2.0), down = Math.cos(CANT);
 		// the jets as long as the rockets push: a flicker while the canopies still hold most of the weight, full at the end
 		int jet = jetLength(e.throttle());
-		int smokeEvery = e.throttle() < 0.3F ? 4 : 2;
+		// smoke: one nozzle a tick in turn (every other tick while it barely pushes) - a burn lasts many seconds
 		for (int n = 0; n < 4; n++) {
 			double sx = n % 2 == 0 ? -1.0 : 1.0, sz = n < 2 ? -1.0 : 1.0;
 			double nx = cx + sx * NOZZLE, nz = cz + sz * NOZZLE;
@@ -57,9 +57,10 @@ public final class RetroExhaust {
 				double d = JET[j];
 				level.addParticle(flame, true, nx + sx * out * d, cy - down * d, nz + sz * out * d, 0.0, 0.0, 0.0);
 			}
-			double d = JET[JET.length - 1] + 0.8, speed = 14.0 + r.nextDouble() * 6.0;
+			double d = JET[JET.length - 1] + 0.8, speed = 8.0 + r.nextDouble() * 4.0;
 			double x = nx + sx * out * d, y = cy - down * d, z = nz + sz * out * d;
-			if ((e.tickCount + n) % smokeEvery == 0 && MissileSmokeBudget.tryReserve(level, now, e.getId(), x, y, z, 1, MissileSmokeBudget.NEWSMOKE2_LIFETIME)) {
+			boolean puff = e.tickCount % 4 == n && (e.throttle() >= 0.3F || e.tickCount % 8 < 4);
+			if (puff && MissileSmokeBudget.tryReserve(level, now, e.getId(), x, y, z, 1, MissileSmokeBudget.NEWSMOKE2_LIFETIME)) {
 				// NEWSMOKE_2 takes its velocity x 0.035: blown on down the jet, spreading a little
 				level.addParticle(smoke, true, x, y, z, sx * out * speed + (r.nextDouble() - 0.5) * 3.0, -down * speed,
 						sz * out * speed + (r.nextDouble() - 0.5) * 3.0);
