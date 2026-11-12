@@ -52,6 +52,29 @@ def canopy():
     return im
 
 
+def round_canopy():
+    """The round canopies' fabric (textures/entity/round_canopy.png, 64 x 64, dye-tinted): one tile (u 0..0.5) is one
+    drawn gore, vent (v 0) to skirt (v 1). The reference photos of G-11 / G-12 canopies show many fine radial seams -
+    so four narrow panels a drawn gore, their seams darker, a ripstop grid, the vent band and a reinforced hem; a plain
+    corner for the lines and packs."""
+    base, grid, seam, seam_hi, band = hx("#f3f3f1"), hx("#e8e8e5"), hx("#c4c4bf"), hx("#fbfbfa"), hx("#d6d6d1")
+    im = Image.new("RGBA", (64, 64), base)
+    px = im.load()
+    for y in range(64):
+        for x in range(32):
+            c = base
+            if y % 8 == 4:
+                c = grid
+            if y < 3 or y >= 60:
+                c = band
+            if x % 8 == 0:
+                c = seam
+            elif x % 8 == 1:
+                c = seam_hi
+            px[x, y] = c
+    return im
+
+
 def pack():
     """Tinted layer: the packed container (light greys so the dye shows), fold lines, a closing flap."""
     im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
@@ -259,6 +282,7 @@ def main():
     (RES / "textures/entity").mkdir(parents=True, exist_ok=True)
     (RES / "textures/item").mkdir(parents=True, exist_ok=True)
     canopy().save(RES / "textures/entity/parachute_canopy.png")
+    round_canopy().save(RES / "textures/entity/round_canopy.png")
     pack().save(RES / "textures/item/paraglider.png")
     straps().save(RES / "textures/item/paraglider_straps.png")
     round_pack().save(RES / "textures/item/parachute.png")

@@ -51,7 +51,7 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 	public static final byte FLYING = 0, LANDED = 1;
 	public static final int DEFAULT_COLOR = 0xBFA77A;
 	/** The static line: it pulls once the crate is this far under where it was thrown (the cluster's taller streamers: further), or after STATIC_MAX ticks. */
-	public static final double STATIC_DROP = 10.0, CLUSTER_DROP = 14.0;
+	public static final double STATIC_DROP = 10.0, CLUSTER_DROP = 18.0;
 	public static final int STATIC_MAX = 40;
 	/** Ticks the collapse takes, and when the entity goes once landed. */
 	public static final int COLLAPSE_TICKS = 32, LANDED_LIFE = 44;
@@ -291,7 +291,7 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 	/** The canopies are far above and wide of the crate's box: not culled by it (a cluster spreads wider and taller). */
 	@Override
 	public AABB getBoundingBoxForCulling() {
-		return getBoundingBox().inflate(7.0, 1.0, 7.0).expandTowards(0.0, 12.0, 0.0);
+		return getBoundingBox().inflate(8.0, 1.0, 8.0).expandTowards(0.0, 16.0, 0.0);
 	}
 
 	// ---- save ------------------------------------------------------------------------------------------------------------
