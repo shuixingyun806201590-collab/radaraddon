@@ -2,8 +2,8 @@
 """PC-5 fighter drag chute (user 11-12 "那就正好做一下飞机用的减速伞", "主要是看战斗机的", "贴图不要做的太脏").
 
 The real DragChuteMath and CrossShape (with RoundShape) through javac:
-  the design numbers (one canopy 0.8 g on a 30 t jet at 60 m/s, falling off only linearly below KNEE - r2 "感觉减速的时间
-  太长了"), landing rolls the way DragCanopyEntity pulls (one
+  the design numbers (one canopy 1.2 g on a 30 t jet at 60 m/s, falling off only linearly below KNEE - r2 / r3 "感觉减速的
+  时间太长了", "可能还要快一点"), landing rolls the way DragCanopyEntity pulls (one
   canopy and a pair, 30 t and 12 t, from 72 m/s): auto-deploy after the gear has been down GROUND_TICKS, never reverses,
   never more than MAX_G a canopy nor half the speed in a tick, let go at taxi speed, a pair rolls shorter; opened too
   fast it tears; the pull behind the centre turns the tail back into the track; the trail sags when slow and is kept over
@@ -85,10 +85,10 @@ public final class DragHarness {
 	static double dist(double[] a, double[] b) { return len(new double[] {a[0] - b[0], a[1] - b[1], a[2] - b[2]}); }
 
 	public static void main(String[] a) {
-		// R1 the design: one canopy, 30 t at 60 m/s: 8 m/s^2; below KNEE linear in the speed
+		// R1 the design: one canopy, 30 t at 60 m/s: 12 m/s^2; below KNEE linear in the speed
 		double[] d = DragChuteMath.drag(new double[] {60, 0, 0}, 30000, 1.0);
-		ok(Math.abs(-d[0] / 30000 - 8.0) < 1e-9, "R1 one canopy 0.8 g at 60 m/s for 30 t: " + (-d[0] / 30000));
-		ok(Math.abs(DragChuteMath.K - 200.0 / 3.0) < 1e-9, "R1 K");
+		ok(Math.abs(-d[0] / 30000 - 12.0) < 1e-9, "R1 one canopy 1.2 g at 60 m/s for 30 t: " + (-d[0] / 30000));
+		ok(Math.abs(DragChuteMath.K - 100.0) < 1e-9, "R1 K");
 		double[] d20 = DragChuteMath.drag(new double[] {20, 0, 0}, 30000, 1.0), d10 = DragChuteMath.drag(new double[] {10, 0, 0}, 30000, 1.0);
 		ok(Math.abs(d20[0] - DragChuteMath.K * DragChuteMath.KNEE * -20) < 1e-6 && Math.abs(d20[0] / d10[0] - 2.0) < 1e-9,
 				"R1 below KNEE the pull falls off linearly (the chute stands in for the brakes)");
@@ -103,8 +103,8 @@ public final class DragHarness {
 			ok(r[5] <= 0.5 + 1e-9, "R2 never more than half the speed in a tick: " + r[5]);
 			ok(r[3] <= DragChuteMath.MAX_G * 2 + 1e-9, "R2 a pair never past 2 MAX_G");
 		}
-		ok(one[2] > 520 && one[2] < 740, "R2 one canopy, 30 t from 72 m/s: about 630 m to taxi speed (a Su-27 rolls 620 m with brakes): " + one[2]);
-		ok(one[1] * DT < 26 && two[1] * DT < 16, "R2 to taxi speed in about 22 s (one), 13 s (a pair): " + one[1] * DT + " / " + two[1] * DT);
+		ok(one[2] > 330 && one[2] < 450, "R2 one canopy, 30 t from 72 m/s: about 380 m to taxi speed (no brakes): " + one[2]);
+		ok(one[1] * DT < 15 && two[1] * DT < 9, "R2 to taxi speed in about 13 s (one), 7.5 s (a pair): " + one[1] * DT + " / " + two[1] * DT);
 		ok(two[2] < one[2] * 0.75, "R2 a pair rolls much shorter: " + two[2] + " vs " + one[2]);
 		ok(light[2] < one[2], "R2 a lighter jet stops shorter on the same canopy");
 		ok(two[3] > one[3] * 1.6, "R2 a pair pulls about twice: " + two[3] + " vs " + one[3]);
@@ -169,6 +169,34 @@ public final class DragHarness {
 		double[] crownEarly = CrossShape.point(0, 0.5, CrossShape.CROWN_S, true, 13, 0), skirtEarly = CrossShape.point(0, 0.5, 1.0, true, 13, 0);
 		ok(Math.hypot(crownEarly[0], crownEarly[2]) > Math.hypot(skirtEarly[0], skirtEarly[2]), "X2 the crown fills first");
 		ok(CrossShape.rowS(0, 3, 9) == 0 && Math.abs(CrossShape.rowS(3, 3, 9) - CrossShape.CROWN_S) < 1e-12 && Math.abs(CrossShape.rowS(12, 3, 9) - 1) < 1e-12, "X2 rows");
+		// M1 (r4 "主要是感觉帧数低") the drawn motion: smooth in time, small, with the airspeed, gone at a standstill
+		double maxSway = 0, maxJump = 0, maxPulse = 0;
+		for (double tt = 0; tt < 400; tt += 0.05) {
+			double[] a1 = DragChuteMath.sway(tt, 60, 1.3), a2 = DragChuteMath.sway(tt + 0.05, 60, 1.3);
+			maxSway = Math.max(maxSway, Math.hypot(a1[0], a1[1]));
+			maxJump = Math.max(maxJump, Math.hypot(a2[0] - a1[0], a2[1] - a1[1]));
+			maxPulse = Math.max(maxPulse, Math.abs(DragChuteMath.pulse(tt, 60, 0.4)));
+		}
+		ok(maxSway > Math.toRadians(1.5) && maxSway < Math.toRadians(5.0), "M1 it sways a few degrees at speed: " + Math.toDegrees(maxSway));
+		ok(maxJump < Math.toRadians(0.15), "M1 smooth: a twentieth of a tick moves it under 0.15 deg: " + Math.toDegrees(maxJump));
+		ok(maxPulse > 0.02 && maxPulse < 0.05, "M1 it breathes a few percent: " + maxPulse);
+		double[] still = DragChuteMath.sway(123, 0, 2);
+		ok(still[0] == 0 && still[1] == 0 && DragChuteMath.pulse(77, 0, 1) == 0, "M1 still at a standstill");
+		double[] s1 = DragChuteMath.sway(50, 60, 0.7), s2 = DragChuteMath.sway(50, 60, 0.7 + 3.8);
+		ok(Math.hypot(s1[0] - s2[0], s1[1] - s2[1]) > 1e-3, "M1 a pair sways out of step");
+		ok(DragChuteMath.ease(0, 3) == 0 && DragChuteMath.ease(-1, 3) == 0 && Math.abs(DragChuteMath.ease(3, 3) - (1 - Math.exp(-1))) < 1e-12
+				&& Math.abs((1 - DragChuteMath.ease(1, 3)) * (1 - DragChuteMath.ease(2, 3)) - (1 - DragChuteMath.ease(3, 3))) < 1e-12,
+				"M1 easing: none for no time, the same whatever the frame rate (1 + 2 ticks = 3 ticks)");
+		// M2 the cruciform canopy's fabric moves in the wake: the walls ripple, the edges flap
+		double[] w0 = CrossShape.point(1, 0.5, 0.7, true, 40, 10), w1 = CrossShape.point(1, 0.5, 0.7, true, 40, 12);
+		double[] e0 = CrossShape.point(1, 1.0, 0.7, true, 40, 10), e1 = CrossShape.point(1, 1.0, 0.7, true, 40, 11);
+		ok(dist(w0, w1) > 0.01 && dist(w0, w1) < 0.25 && dist(e0, e1) > 0.02 && dist(e0, e1) < 0.3, "M2 the walls ripple, the edges flap: " + dist(w0, w1) + " / " + dist(e0, e1));
+		// H1 (r5) the HUD drag chute handle: out - jettison; else packed - deploy; else spent; no housing - nothing
+		ok(DragChuteMath.hudAction(0, 0, 0) == DragChuteMath.HUD_NONE, "H1 no housing: nothing");
+		ok(DragChuteMath.hudAction(1, 0, 1) == DragChuteMath.HUD_DEPLOY && DragChuteMath.hudAction(2, 0, 2) == DragChuteMath.HUD_DEPLOY, "H1 packed: deploy");
+		ok(DragChuteMath.hudAction(1, 1, 0) == DragChuteMath.HUD_JETTISON && DragChuteMath.hudAction(2, 1, 1) == DragChuteMath.HUD_JETTISON,
+				"H1 a chute out: the handle again jettisons (before deploying the other)");
+		ok(DragChuteMath.hudAction(2, 0, 0) == DragChuteMath.HUD_SPENT, "H1 all spent");
 		System.out.println("ROLL " + one[2] + " " + two[2] + " " + light[2]);
 		System.out.println("HARNESS fails=" + fails);
 	}
@@ -178,7 +206,7 @@ public final class DragHarness {
 MUTATIONS = [
     ("drag pushes", ("parachute/DragChuteMath.java", "return new double[] {-v[0] / speed * f,", "return new double[] {v[0] / speed * f,")),
     ("no tick cap", ("parachute/DragChuteMath.java", "mass * speed * 0.5 / DT", "mass * speed * 5.0 / DT")),
-    ("design decel", ("parachute/DragChuteMath.java", "DESIGN_DECEL = 8.0;", "DESIGN_DECEL = 6.0;")),
+    ("design decel", ("parachute/DragChuteMath.java", "DESIGN_DECEL = 12.0;", "DESIGN_DECEL = 8.0;")),
     ("pure v^2 again", ("parachute/DragChuteMath.java", "K * Math.max(speed, KNEE) * speed * open", "K * speed * speed * open")),
     ("tears late", ("parachute/DragChuteMath.java", "return ticks <= FULL_TICKS && speed > V_TEAR;", "return speed > V_TEAR;")),
     ("deploys too fast", ("parachute/DragChuteMath.java", " && speed <= V_TEAR;", ";")),
@@ -190,6 +218,14 @@ MUTATIONS = [
     ("slots shut", ("parachute/CrossShape.java", "SPREAD = 0.55,", "SPREAD = 1.6,")),
     ("streamer wide", ("parachute/CrossShape.java", "double rStream = 0.1 + 0.06 * (1.0 - s);", "double rStream = 0.6 + 0.06 * (1.0 - s);")),
     ("skin outside", ("parachute/CrossShape.java", "				radial -= SKIN;", "				radial += SKIN;")),
+    ("sways wildly", ("parachute/DragChuteMath.java", "SWAY_CONE = 0.05,", "SWAY_CONE = 0.5,")),
+    ("sways at rest", ("parachute/DragChuteMath.java", "shake = clamp(speed / 40.0, 0.0, 1.0);", "shake = 1.0;")),
+    ("pulses hard", ("parachute/DragChuteMath.java", "PULSE = 0.025;", "PULSE = 0.25;")),
+    ("eases by frames", ("parachute/DragChuteMath.java", "1.0 - Math.exp(-dtTicks / tau);", "Math.min(1.0, dtTicks / tau);")),
+    ("still fabric", ("parachute/CrossShape.java", "RIPPLE = 0.05, FLAP = 0.08;", "RIPPLE = 0.0, FLAP = 0.0;")),
+    ("handle deploys over a chute out", ("parachute/DragChuteMath.java", "		if (out > 0) {\n			return HUD_JETTISON;", "		if (out > 0 && packed == 0) {\n			return HUD_JETTISON;")),
+    ("handle with no housing", ("parachute/DragChuteMath.java", "		if (housings <= 0) {\n			return HUD_NONE;", "		if (housings < 0) {\n			return HUD_NONE;")),
+    ("spent deploys", ("parachute/DragChuteMath.java", "return packed > 0 ? HUD_DEPLOY : HUD_SPENT;", "return HUD_DEPLOY;")),
 ]
 
 
@@ -252,6 +288,9 @@ public final class DragSample {
 		put("apex", CrossShape.apex(20, 7));
 		put("pilot", CrossShape.pilot(new double[] {0.1, 8.5, -0.2}, 33));
 		for (int j = 0; j <= 12; j++) put("row", CrossShape.rowS(j, 3, 9));
+		for (double tt : new double[] {0, 3.3, 47.1, 200}) for (double sp : new double[] {0, 12, 45, 80}) {
+			put("sway", DragChuteMath.sway(tt, sp, 0.7)); put("pulse", DragChuteMath.pulse(tt, sp, 2.6)); }
+		for (double dt : new double[] {-1, 0, 0.4, 1, 5}) put("ease", DragChuteMath.ease(dt, 2.5));
 		put("const", CrossShape.CROWN_S, CrossShape.SKIRT_R, CrossShape.SKIRT_Y, DragChuteMath.K);
 		System.out.print(out);
 	}
@@ -278,6 +317,8 @@ for (const dep of [0, 2, 5.9, 6, 30]) { const b = XS.bag(dep); putA('bag', b ===
 putA('apex', XS.apex(20, 7));
 putA('pilot', XS.pilot([0.1, 8.5, -0.2], 33));
 for (let j = 0; j <= 12; j++) put('row', XS.rowS(j, 3, 9));
+for (const tt of [0, 3.3, 47.1, 200]) for (const sp of [0, 12, 45, 80]) { putA('sway', DM.sway(tt, sp, 0.7)); put('pulse', DM.pulse(tt, sp, 2.6)); }
+for (const dt of [-1, 0, 0.4, 1, 5]) put('ease', DM.ease(dt, 2.5));
 put('const', XS.CROWN_S, XS.SKIRT_R, XS.SKIRT_Y, DM.K);
 process.stdout.write(out.join('\n') + '\n');
 """
@@ -320,13 +361,15 @@ else:
     java_s = run(SRC, "DragSample", SAMPLE, "DragSample")
     diff = compare(java_s, js)
     check(diff is None, f"D1 the demo's JS DragChuteMath / CrossShape run as the Java: {diff}")
-    for old, new in (("DESIGN_DECEL = 8.0;", "DESIGN_DECEL = 8.1;"), ("KNEE = 40.0;", "KNEE = 41.0;"), ("FLARE = 1.2,", "FLARE = 1.21,"), ("- 0.8 * (1.0 - s) + ride", "- 0.81 * (1.0 - s) + ride")):
+    for old, new in (("DESIGN_DECEL = 12.0;", "DESIGN_DECEL = 12.1;"), ("KNEE = 60.0;", "KNEE = 61.0;"), ("SWAY_CONE = 0.05,", "SWAY_CONE = 0.051,"),
+                     ("RIPPLE = 0.05, FLAP = 0.08;", "RIPPLE = 0.051, FLAP = 0.08;"), ("FLARE = 1.2,", "FLARE = 1.21,"), ("- 0.8 * (1.0 - s) + ride", "- 0.81 * (1.0 - s) + ride")):
         drifted = run_js(SHAPE_JS + DRAG_JS.replace(old, new, 1))
         check(DRAG_JS.count(old) == 1 and compare(java_s, drifted or "") is not None, f"D1 the comparison catches a drifted port ({old})")
 check('data-mode="single"' in PAGE and 'data-mode="twin"' in PAGE and "DM.autoDeploy(S.groundTicks, S.v)" in PAGE
       and "DM.drag(v, MASS, DM.open(c.age))" in PAGE and "DM.release(c.slowTicks)" in PAGE and "DM.tears(speed, c.age)" in PAGE
       and "function stream(kind, dir, speed, atY, floor)" in PAGE and "XS.point(arm" in PAGE and "RS.place(g" in PAGE
-      and "RISER_ROUND = 5.5, RISER_CROSS = 0.4, SPLAY = 0.29" in PAGE and "ROUND_XZ = 0.64, ROUND_Y = 1.1" in PAGE,
+      and "RISER_ROUND = 5.5, RISER_CROSS = 0.4, SPLAY = 0.29" in PAGE and "ROUND_XZ = 0.64, ROUND_Y = 1.1" in PAGE
+      and "easeDrawn(c, time);" in PAGE and "DM.sway(time, Math.min(speed, time * 3.0), seed)" in PAGE and "DM.pulse(time, speed, seed)" in PAGE,
       "D2 the demo runs the housing, the canopies and the drawing as the game does")
 
 
@@ -368,6 +411,10 @@ check("new int[] {-1, 1} : new int[] {0}" in BE and "twin ? DragCanopyEntity.CRO
       and "open.forEach(DragCanopyEntity::jettison);" in BE, "S7 the twin housing deploys a cruciform pair, the single one round canopy; all tracked and jettisoned")
 check("held.is(twin ? ParachuteRegistry.HEAVY_CARGO_CHUTE.get() : ParachuteRegistry.CARGO_CHUTE.get())" in BLK
       and 'Component.translatable(getDescriptionId() + ".state." + key)' in BLK, "S7 repacked by its own chute; messages under its own id")
+check("e.easeDrawn(time);" in REN and "double speed = e.drawSpeed(), seed = e.getId() * 0.618;" in REN and "Vec3 d = e.drawDir(), at, conf;" in REN
+      and "e.drawFloor()" in REN and "DragChuteMath.sway(time, Math.min(speed, time * 3.0), seed)" in REN and "DragChuteMath.pulse(time, speed, seed)" in REN
+      and not re.search(r"e\.(speed|dir|floor)\(\)", REN) and "public void easeDrawn(double now) {" in ENT,
+      "S8 r4: the renderer draws only eased values (no 20 Hz steps), swaying and breathing smoothly in time")
 check("DragCanopyEntity.exitWorld(ship, e.attach(), e.face(), true)" in REN and "CrossCanopyDraw.draw(" in REN and "RoundCanopyDraw.draw(" in REN
       and "ms.translate(0.0, REST_LIFT, 0.0);" in REN and "CrossCanopyDraw.pilotChute(" in REN, "S8 the renderer: the ship's render transform, both kinds, the pilot chute, lying flat")
 check('BLOCKS.register("drag_chute", () -> new DragChuteBlock(false))' in REG and 'BLOCKS.register("twin_drag_chute", () -> new DragChuteBlock(true))' in REG
@@ -401,5 +448,34 @@ for name in ("drag_chute", "drag_chute_spent", "twin_drag_chute", "twin_drag_chu
     m = (A / f"models/block/{name}.json").read_text(encoding="utf-8")
     check("retro_chute_soot" not in m and "telescopic_boom_steel" not in m, f"A5 {name}: its own clean textures")
 
+# r5: the airborne radar HUD's drag chute key (user 11-12 "给它开个快捷键给机载雷达hud使用")
+KB, HTR, HGC = rd("client/KeyBindings.java"), rd("client/screen/HeadTrackRenderer.java"), rd("client/hmd/HudGearClient.java")
+NET, PKT, HUD, MOD = rd("parachute/DragChuteNetwork.java"), rd("parachute/DragChuteHudPacket.java"), rd("parachute/DragChuteHud.java"), rd("RadarAddonMod.java")
+check('"key.radaraddon.hud_chute",\n            InputConstants.Type.KEYSYM,\n            GLFW.GLFW_KEY_BACKSPACE,' in KB and "event.register(HUD_CHUTE);" in KB,
+      "K1 the HUD chute key: Backspace by default, registered")
+binds = re.findall(r"GLFW\.GLFW_KEY_BACKSPACE", "".join((J / f).read_text(encoding="utf-8") for f in (
+    "client/KeyBindings.java", "client/ecs2/Ecs2Keys.java", "client/eventveh/EventVehKeys.java", "client/eo/EoKeys.java", "client/observer/ObserverKeys.java", "client/rcws/RcwsKeys.java")))
+check(len(binds) == 1, f"K1 no other key of the mod defaults to Backspace ({len(binds)})")
+check(HTR.count("KeyBindings.HUD_CHUTE.consumeClick()") == 2 and "com.yourname.radaraddon.client.hmd.HudGearClient.chute(activeRadarPos);" in HTR,
+      "K2 the HUD reads the key (and drains it when another view has the keys)")
+check("DragChuteNetwork.sendToServer(new com.yourname.radaraddon.parachute.DragChuteHudPacket(radarPos))" in HGC, "K2 the client sends the handle on the drag chute channel")
+check('new ResourceLocation("radaraddon", "drag_chute")' in NET and 'PROTOCOL = "1";' in NET and "NetworkDirection.PLAY_TO_SERVER" in NET
+      and "DragChuteNetwork.register();" in MOD, "K3 its own channel radaraddon:drag_chute, protocol 1, C2S, registered at setup")
+cat_net = (J / "network/CatapultNetwork.java").read_text(encoding="utf-8")
+check('PROTOCOL = "2";' in cat_net and "HUD_CHUTE" not in (J / "vehicle/catapult/CatapultHud.java").read_text(encoding="utf-8")
+      and "drag" not in (J / "network/RadarAddonNetwork.java").read_text(encoding="utf-8").lower(), "K3 the main and the catapult channels untouched")
+check("ExistingBlockEntities.radarAction(sender, pkt.pos)" in PKT and "AirborneRadarBlockEntity.heldFor(sender.getUUID())" in PKT
+      and "ExistingBlockEntities.radarActionNear(sender, pkt.pos, be)" in PKT and "DragChuteHud.pull(sender, be);" in PKT,
+      "K4 the server finds the radar and checks the player is at it, as the catapult HUD actions do")
+pull_body = body(HUD, "	public static void pull(ServerPlayer player, BlockEntity radar) {")
+check("VsPhysics.isLiveLevel(level)" in pull_body and "DragChuteMath.hudAction(packs.size(), out, packed)" in pull_body
+      and pull_body.count(".forEach(DragChuteBlockEntity::pulse)") == 2, "K4 live level first; the handle decided by DragChuteMath.hudAction; each housing pulsed as redstone does")
+scan = body(HUD, "	static List<DragChuteBlockEntity> housings(ServerLevel level, Object ship) {")
+check("VsPhysics.localBounds(ship)" in scan and scan.index("level.hasChunk(cx, cz)") < scan.index("level.getChunk(cx, cz)") and "MAX_CHUNKS" in scan,
+      "K4 only the loaded chunks in the aircraft's shipyard box are read (never loads a chunk)")
+for lang in ("en_us", "zh_cn"):
+    L = json.loads((A / f"lang/{lang}.json").read_text(encoding="utf-8"))
+    check(all(k in L for k in ["key.radaraddon.hud_chute"] + [f"radaraddon.drag_chute.hud_{k}" for k in ("deploy", "jettison", "spent", "none")])
+          and "Backspace" in L["block.radaraddon.drag_chute.tip2"] and "Backspace" in L["block.radaraddon.twin_drag_chute.tip2"], f"K5 {lang}: key name, messages, tooltips")
 print(f"{PASS}/{PASS + FAIL} passed")
 sys.exit(1 if FAIL else 0)

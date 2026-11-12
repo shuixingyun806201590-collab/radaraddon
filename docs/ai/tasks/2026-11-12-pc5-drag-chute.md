@@ -6,8 +6,19 @@
   - 用户 11-12 "主要是看战斗机的"：参考从航天飞机换成战斗机，伞型改为两种（单圆伞 / 双十字伞）。
   - 用户 11-12 "贴图不要做的太脏"：伞衣、伞舱贴图全部改成纯色，只画结构线（带条缝、加强带、面板线）。
   - r2：用户 11-12 "感觉减速的时间太长了？ 或者说减速的效果不太明显"：拉力加倍，40 m/s 以下改为线性衰减（见 §0 力）。
+  - r3：用户 11-12 "可能还要快一点"：每顶伞 1.2 g，60 m/s 以下线性衰减。
+  - r4：用户 11-12 "感觉伞的物理动画还需要精进 主要是感觉帧数低"：
+    - 原因：渲染直接用服务端每 tick 同步一次的方向、速度、地面高度，转弯、下垂、贴地时伞按 20 Hz 一档一档跳；伞在尾流里几乎不动，显得僵；
+    - 修法：客户端每帧把这三样平滑过渡（`DragCanopyEntity.easeDrawn`，指数平滑，和帧率无关）；整顶伞绕挂点慢慢画圈摆动、在尾流里抖（`DragChuteMath.sway`，几度，随速度增减，静止时为零）、伞衣快速鼓动（`pulse`）；十字伞伞片上有往后传的波纹、自由边拍动（`CrossShape.RIPPLE/FLAP`）；
+    - 演示页：同上，另加刹车时机头下点、按帧耗时自动降分辨率、跑道标线合成一个网格；
+    - 验证：演示页逐帧取样，tick 内部与跨 tick 的每帧移动量相同（没有 20 Hz 跳变）。
+  - r5：用户 11-12 "然后是给它开个快捷键给机载雷达hud使用"（分支 `feat/drag-chute-hud`，从 integrate-20261014@21f8c8df5 拉出：integrate 上主通道 SetAirborneMode 码 13 已是 WPN、协议 377，弹射器通道协议 2 被旧测试锁定）：
+    - 按键 `HUD_CHUTE`（默认 Backspace，与 `=` `\` `'` `` ` `` `-` 同一排着陆键；全模组无其他默认 Backspace），机载雷达 HUD 里按：本机有伞开着 → 全部抛掉；否则拉出全部装好的伞（含双伞舱；不管是否待命，同红石脉冲）；都用过 → 提示；没有伞舱 → 提示（动作栏）。
+    - 新独立通道 `radaraddon:drag_chute` 协议 1，唯一的包 `DragChuteHudPacket`（C2S，雷达坐标）；雷达查找与"人在旁边"判定同弹射器 HUD 动作；不动主通道、不动弹射器通道。
+    - 服务端 `DragChuteHud`：只读飞机 shipyard 包围盒内**已加载**区块的方块实体（先 `hasChunk`，最多 64 区块），按 `DragChuteMath.hudAction` 决定，再对每个伞舱发一次"脉冲"（同红石）。
+    - 改到的共享文件：`RadarAddonMod`（注册通道一行）、`KeyBindings`、`HeadTrackRenderer`（读键 / 其他视角时清键）、`HudGearClient`、`LessonUiKit`、lang。
 - 执行：Claude Opus 5.5（代码 + 离线测试 + 演示页）；编译 / 实机：Grok 4.7｜审查：按 REVIEW.md（VS 施力只走 `VsPhysics`，不碰物理线程 5 类）
-- 基线：`feat/parachute`@b1e54d2b0（PC-4 r5 之上）｜分支：`feat/parachute`
+- 基线：`feat/parachute`@b1e54d2b0（PC-4 r5 之上）｜分支：`feat/parachute`（r1–r4）；r5 在 `feat/drag-chute-hud`（integrate-20261014@21f8c8df5 之上）
 - 不许碰：VS 物理线程类、`CraneLiftOps`、`ordinance_tel/*`、`wingman/*`、主通道（不加包）、PC-1~4 的伞的行为与测试
 - 演示页（私有 artifact，独立一页"战斗机减速伞"）：https://claude.ai/artifact/QcHFzagHbJ1EYJrBZW1HBa ；本地生成 `python tools/ai/build_drag_chute_demo.py --out <file>`
 
@@ -25,9 +36,10 @@
 - **力**：真实战斗机单伞约 0.2 g、苏-27 双伞约 0.45 g，其余靠轮刹，带伞滑跑约 600 m。VS 飞机没有轮刹：
   - r1 每顶伞 0.4 g（30 t、60 m/s），纯速度平方，单伞要 1260 m、49 s，双伞 790 m、33 s，后半段只靠轮子摩擦慢慢蹭，用户嫌太慢；
   - r2 每顶伞 0.8 g，且 40 m/s 以下拉力只随速度一次方下降（伞代替轮刹把飞机收住）：单伞约 630 m、22 s，双伞约 370 m、13 s。
+  - r3 每顶伞 1.2 g（30 t、60 m/s），60 m/s 以下线性：单伞约 380 m、13 s，双伞约 230 m、7.5 s；单伞峰值约 1.4 g，双伞约 2.3 g（每顶仍在 2 g 上限内）。
 
 ## 1 实现
-- `DragChuteMath`（纯）：每顶伞 `K·max(v, 40)·v`，K 让 30 t 的飞机在 60 m/s 得到 8 m/s²；单顶上限 2 g，每 tick 最多减掉一半速度；开伞进度同 RoundShape（8→26 tick）；
+- `DragChuteMath`（纯）：每顶伞 `K·max(v, 60)·v`，K 让 30 t 的飞机在 60 m/s 得到 12 m/s²；单顶上限 2 g，每 tick 最多减掉一半速度；开伞进度同 RoundShape（8→26 tick）；
   - 超过 90 m/s 开伞会被撕断；
   - 自动开伞：主轮着地 10 tick，速度 15–90 m/s；
   - 低于 6 m/s 持续 10 tick 抛伞；
@@ -59,8 +71,9 @@
 - 新注册 ID：方块 / 物品 `drag_chute`、`twin_drag_chute`，方块实体 `drag_chute`，实体 `drag_canopy`。不加网络包。
 
 ## 2 验证
-- `python tools/ai/test_drag_chute.py`：69/69，13 个变异全部抓到。
-  - 着陆滑跑（r2）：30 t、72 m/s，单伞约 630 m / 22 s，双伞约 370 m / 13 s，不刹车。
+- `python tools/ai/test_drag_chute.py`：93/93，22 个变异全部抓到（r4 加摆动、鼓动、平滑过渡和伞衣波纹；r5 加 HUD 键、通道、扫描范围、手柄判定）。
+- r5 同时跑：test_arrest_assets 95/95、test_gal_tutorials 变异 24/24；test_emals_assets 主通道 376 断言与 test_replay_screen_input（缺本地 joml 缓存）在 integrate 基线上本来就失败，与本改动无关。
+  - 着陆滑跑（r3）：30 t、72 m/s，单伞约 380 m / 13 s，双伞约 230 m / 7.5 s，不刹车。
   - 开伞、撕断、抛伞的门槛；尾流下垂和防钻地；十字伞形状。
   - JS 演示移植与 Java 逐数对比。
   - 源码检查：只走 VsPhysics、先查活世界、顶层类、生成数据、注册。

@@ -135,6 +135,7 @@ public final class LessonUiKit {
             case "hud_park_brake" -> com.yourname.radaraddon.client.KeyBindings.HUD_PARK_BRAKE;
             case "hud_catapult" -> com.yourname.radaraddon.client.KeyBindings.HUD_CATAPULT;
             case "hud_tailhook" -> com.yourname.radaraddon.client.KeyBindings.HUD_TAILHOOK;
+            case "hud_chute" -> com.yourname.radaraddon.client.KeyBindings.HUD_CHUTE;
             case "hud_head_aim" -> com.yourname.radaraddon.client.KeyBindings.HUD_HEAD_AIM;
             case "hud_cue_lock" -> com.yourname.radaraddon.client.KeyBindings.HUD_CUE_LOCK;
             case "hud_radar_mode" -> com.yourname.radaraddon.client.KeyBindings.HUD_RADAR_MODE;

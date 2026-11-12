@@ -44,6 +44,12 @@ public final class HudGearClient {
 		sendCatapult(radarPos, CatapultHud.HUD_HOOK);
 	}
 
+	/** PC-5 r5：减速伞键（默认 Backspace）：本机减速伞拉出 / 抛掉（独立通道 radaraddon:drag_chute，服务端 DragChuteHud）。 */
+	public static void chute(BlockPos radarPos) {
+		if (radarPos == null) return;
+		com.yourname.radaraddon.parachute.DragChuteNetwork.sendToServer(new com.yourname.radaraddon.parachute.DragChuteHudPacket(radarPos));
+	}
+
 	/** 本机尾钩（没有返回 null）。 */
 	public static com.yourname.radaraddon.vehicle.arrest.TailhookBlockEntity tailhookOf(BlockPos radarPos) {
 		return com.yourname.radaraddon.vehicle.arrest.TailhookClientIndex.forRadar(Minecraft.getInstance().level, radarPos);

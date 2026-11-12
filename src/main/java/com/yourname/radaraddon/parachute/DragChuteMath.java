@@ -9,10 +9,10 @@ package com.yourname.radaraddon.parachute;
  * <ul>
  * <li>Drag against the whole velocity, {@code K v^2} a canopy once open ({@link #open}: as RoundShape draws it filling),
  * {@link #K} giving the design aircraft {@link #DESIGN_DECEL} at {@link #DESIGN_SPEED}; below {@link #KNEE} it falls off
- * only as {@code K KNEE v} (r2, user 11-12 "感觉减速的时间太长了"): a real fighter's chute gives about 0.2 g (a Su-27's
- * pair 0.45 g) and the wheel brakes stop it, rolling some 600 m; a VS aircraft has no brakes, so the chute pulls harder
- * and holds on at low speed - one canopy rolls a 30 t jet from 72 m/s to taxi speed in about 630 m / 22 s, a pair in
- * about 370 m / 13 s. Never more than {@link #MAX_G} (the opening shock spread), never enough in a tick to reverse it.</li>
+ * only as {@code K KNEE v} (r2 / r3, user 11-12 "感觉减速的时间太长了", "可能还要快一点"): a real fighter's chute gives
+ * about 0.2 g (a Su-27's pair 0.45 g) and the wheel brakes stop it, rolling some 600 m; a VS aircraft has no brakes, so
+ * the chute pulls much harder and holds on at low speed - one canopy rolls a 30 t jet from 72 m/s to taxi speed in about
+ * 380 m / 13 s, a pair in about 230 m / 7.5 s. Never more than {@link #MAX_G} (the opening shock spread), never enough in a tick to reverse it.</li>
  * <li>Deploy: armed, the main gear on the ground {@link #GROUND_TICKS} and rolling at least {@link #V_AUTO}
  * ({@link #autoDeploy}); or a redstone pulse. Above {@link #V_TEAR} while it opens, the shock tears it away
  * ({@link #tears}).</li>
@@ -25,9 +25,9 @@ public final class DragChuteMath {
 
 	public static final double G = 10.0, DT = 0.05;
 	/** The design aircraft (a block-built fighter, kg), its touchdown speed (m/s) and the braking one canopy gives it there (m/s^2). */
-	public static final double DESIGN_MASS = 30000.0, DESIGN_SPEED = 60.0, DESIGN_DECEL = 8.0;
+	public static final double DESIGN_MASS = 30000.0, DESIGN_SPEED = 60.0, DESIGN_DECEL = 12.0;
 	/** Below this (m/s) the pull falls off only linearly: the chute stands in for the wheel brakes a VS aircraft lacks. */
-	public static final double KNEE = 40.0;
+	public static final double KNEE = 60.0;
 	/** One open canopy's drag per (m/s)^2 (N s^2 / m^2). */
 	public static final double K = DESIGN_MASS * DESIGN_DECEL / (DESIGN_SPEED * DESIGN_SPEED);
 	/** Filling: from FILL_FROM to FULL_TICKS after the pull, as RoundShape draws the canopy. */
@@ -38,6 +38,8 @@ public final class DragChuteMath {
 	public static final double V_TEAR = 90.0, V_AUTO = 15.0, V_RELEASE = 6.0, V_SAG = 12.0;
 	/** Ticks on the ground before it deploys itself; ticks slow before it is released. */
 	public static final int GROUND_TICKS = 10, SLOW_TICKS = 10;
+	/** Drawn motion (r4): the coning and the shake (rad), the breathing (fraction). */
+	public static final double SWAY_CONE = 0.05, SWAY_SHAKE = 0.012, PULSE = 0.025;
 	/** The main gear is on the ground: this little air under the hull (m). */
 	public static final double ON_GROUND = 1.5;
 
@@ -107,6 +109,53 @@ public final class DragChuteMath {
 		}
 		double k = Math.sqrt(1.0 - min * min) / h;
 		return new double[] {u[0] * k, min, u[2] * k};
+	}
+
+	/**
+	 * How far a drawn value goes toward its target in {@code dtTicks} (the time since the last frame, in ticks) with time
+	 * constant {@code tau} (ticks): the client eases what the server syncs once a tick (the trailing direction, the speed,
+	 * the ground) every frame, so nothing steps at 20 Hz (r4, user 11-12 "主要是感觉帧数低").
+	 */
+	public static double ease(double dtTicks, double tau) {
+		return dtTicks <= 0.0 ? 0.0 : 1.0 - Math.exp(-dtTicks / tau);
+	}
+
+	/**
+	 * The canopy's sway off its stream (rad: across, up), {@code time} ticks, at {@code speed} (m/s), {@code seed} putting a
+	 * pair out of step: a slow coning (about 0.5 Hz, a few degrees) and a quicker shake in the turbulent wake (2-3 Hz),
+	 * both growing with the airspeed and gone at a standstill. Smooth in the time: drawn at any frame rate.
+	 */
+	public static double[] sway(double time, double speed, double seed) {
+		double cone = fill(speed) * (0.4 + 0.6 * clamp(speed / DESIGN_SPEED, 0.0, 1.0)), shake = clamp(speed / 40.0, 0.0, 1.0);
+		double across = SWAY_CONE * cone * Math.sin(0.157 * time + seed)
+				+ SWAY_SHAKE * shake * (Math.sin(0.69 * time + 1.7 * seed) + 0.6 * Math.sin(0.97 * time + 2.9 * seed));
+		double up = 0.7 * SWAY_CONE * cone * Math.cos(0.168 * time + seed)
+				+ SWAY_SHAKE * shake * (0.9 * Math.sin(0.83 * time + 2.3 * seed) + 0.5 * Math.sin(1.21 * time + 0.4 * seed));
+		return new double[] {across, up};
+	}
+
+	/** The canopy breathing in the wake: its width's fractional pulse (the length's goes the other way, half as much); fast, small, with the airspeed. */
+	public static double pulse(double time, double speed, double seed) {
+		double k = clamp(speed / 30.0, 0.0, 1.0);
+		return PULSE * k * (Math.sin(1.1 * time + seed) + 0.5 * Math.sin(1.73 * time + 2.1 * seed));
+	}
+
+	/** The HUD drag chute handle's outcomes (r5). */
+	public static final int HUD_NONE = 0, HUD_JETTISON = 1, HUD_DEPLOY = 2, HUD_SPENT = 3;
+
+	/**
+	 * The HUD drag chute handle (r5, user 11-12 "给它开个快捷键给机载雷达hud使用") on an aircraft with {@code housings}
+	 * housings, {@code out} of them with a chute out and {@code packed} packed: any out - jettison them (the handle a
+	 * second time); else any packed - deploy them; else all spent; none - nothing to pull.
+	 */
+	public static int hudAction(int housings, int out, int packed) {
+		if (housings <= 0) {
+			return HUD_NONE;
+		}
+		if (out > 0) {
+			return HUD_JETTISON;
+		}
+		return packed > 0 ? HUD_DEPLOY : HUD_SPENT;
 	}
 
 	/** The torque (N m) a pull {@code f} (N) at {@code r} (m, from the centre of mass) gives: r x f - behind the centre, it straightens the aircraft into its track. */

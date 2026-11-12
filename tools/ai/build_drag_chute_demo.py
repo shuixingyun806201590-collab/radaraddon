@@ -23,8 +23,8 @@ from build_parachute_demo import PAGE as CHUTE_PAGE, SHAPE_JS  # noqa: E402
 DRAG_JS = r'''
 const DM = (() => {
   const G = 10.0, DT = 0.05;
-  const DESIGN_MASS = 30000.0, DESIGN_SPEED = 60.0, DESIGN_DECEL = 8.0;
-  const KNEE = 40.0;
+  const DESIGN_MASS = 30000.0, DESIGN_SPEED = 60.0, DESIGN_DECEL = 12.0;
+  const KNEE = 60.0;
   const K = DESIGN_MASS * DESIGN_DECEL / (DESIGN_SPEED * DESIGN_SPEED);
   const FILL_FROM = 8.0, FULL_TICKS = 26.0;
   const MAX_G = 2.0;
@@ -59,8 +59,22 @@ const DM = (() => {
     const k = Math.sqrt(1.0 - min * min) / h;
     return [u[0] * k, min, u[2] * k];
   }
+  const SWAY_CONE = 0.05, SWAY_SHAKE = 0.012, PULSE = 0.025;
+  const ease = (dtTicks, tau) => dtTicks <= 0.0 ? 0.0 : 1.0 - Math.exp(-dtTicks / tau);
+  function sway(time, speed, seed) {
+    const cone = fill(speed) * (0.4 + 0.6 * clamp(speed / DESIGN_SPEED, 0.0, 1.0)), shake = clamp(speed / 40.0, 0.0, 1.0);
+    const across = SWAY_CONE * cone * Math.sin(0.157 * time + seed)
+      + SWAY_SHAKE * shake * (Math.sin(0.69 * time + 1.7 * seed) + 0.6 * Math.sin(0.97 * time + 2.9 * seed));
+    const up = 0.7 * SWAY_CONE * cone * Math.cos(0.168 * time + seed)
+      + SWAY_SHAKE * shake * (0.9 * Math.sin(0.83 * time + 2.3 * seed) + 0.5 * Math.sin(1.21 * time + 0.4 * seed));
+    return [across, up];
+  }
+  function pulse(time, speed, seed) {
+    const k = clamp(speed / 30.0, 0.0, 1.0);
+    return PULSE * k * (Math.sin(1.1 * time + seed) + 0.5 * Math.sin(1.73 * time + 2.1 * seed));
+  }
   const torque = (r, f) => [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-  return { G, DT, K, KNEE, FILL_FROM, FULL_TICKS, MAX_G, V_TEAR, V_AUTO, V_RELEASE, V_SAG, GROUND_TICKS, SLOW_TICKS, ON_GROUND,
+  return { G, DT, K, KNEE, ease, sway, pulse, FILL_FROM, FULL_TICKS, MAX_G, V_TEAR, V_AUTO, V_RELEASE, V_SAG, GROUND_TICKS, SLOW_TICKS, ON_GROUND,
     open, drag, tears, autoDeploy, release, fill, trail, overFloor, torque };
 })();
 
@@ -68,6 +82,7 @@ const XS = (() => {
   const ARMS = 4;
   const HALF = 1.05, ARM = 2.3, LINE = 6.4;
   const DEPTH = 2.1, DOME = 0.35, FLARE = 1.2, BOW = 0.3, SPREAD = 0.55, CURL = 0.25, SKIN = 0.02;
+  const RIPPLE = 0.05, FLAP = 0.08;
   const CROWN_S = HALF / (HALF + ARM);
   const SKIRT_R = HALF + FLARE * Math.sin(Math.PI * 0.8);
   const SKIRT_Y = Math.sqrt(LINE * LINE - SKIRT_R * SKIRT_R);
@@ -90,7 +105,8 @@ const XS = (() => {
       const g = (s - CROWN_S) / (1.0 - CROWN_S), belly = Math.sin(Math.PI * g), a4 = a * a * a * a;
       radial = HALF + FLARE * Math.sin(Math.PI * 0.8 * g) + BOW * (1.0 - a * a) * belly - CURL * a4 * belly;
       radial *= 1.0 + 0.02 * Math.sin(time * 0.45 + arm * 1.3) * fe;
-      radial += 0.06 * a4 * Math.sin(time * 1.1 + arm * 2.1 + s * 4.0) * fe;
+      radial += RIPPLE * belly * Math.sin(2.0 * Math.PI * g - time * 0.9 + arm * 1.7) * fe;
+      radial += FLAP * a4 * Math.sin(time * 1.6 + arm * 2.1 + s * 4.0) * fe;
       across = a * HALF * (1.0 + SPREAD * g);
       y = SKIRT_Y + DEPTH * Math.cos(0.5 * Math.PI * g);
     }
@@ -167,9 +183,9 @@ __STYLE__
     </div>
     <ul class="keys" id="keys">
       <li><kbd>着陆</kbd><span>主轮着地 0.5 秒、速度 15–90 m/s：自动开伞（红石脉冲也能开）</span></li>
-      <li><kbd>拉力</kbd><span>30 吨的飞机 60 m/s 时一顶伞约 0.8 g，两顶加倍；40 m/s 以下拉力降得慢，代替轮刹把飞机收住</span></li>
+      <li><kbd>拉力</kbd><span>30 吨的飞机 60 m/s 时一顶伞约 1.2 g，两顶加倍；60 m/s 以下拉力降得慢，代替轮刹把飞机收住</span></li>
       <li><kbd>抛伞</kbd><span>慢到 6 m/s 以下：伞瘪下、自动抛掉，落在跑道上（红石脉冲随时抛伞）</span></li>
-      <li><kbd>滑跑</kbd><span>从 72 m/s 到抛伞：单伞约 630 格、22 秒；双伞约 370 格、13 秒</span></li>
+      <li><kbd>滑跑</kbd><span>从 72 m/s 到抛伞：单伞约 380 格、13 秒；双伞约 230 格、7.5 秒</span></li>
       <li><kbd>撕裂</kbd><span>超过 90 m/s 开伞会被扯断</span></li>
     </ul>
     <p class="note">网页里的示意，不是游戏截图。飞机和跑道是示意方块；伞衣布料贴图和伞舱贴图用的是模组里的。飞机放伞后只有轮子摩擦，没有刹车。</p>
@@ -194,7 +210,8 @@ function stream(kind, dir, speed, atY, floor) {
 const MASS = 30000, MU = 0.04;                                              // the demo jet; the wheels' rolling drag (g)
 const view = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+let dpr = Math.min(window.devicePixelRatio || 1, 1.75);                    // lowered on its own if frames come slow
+renderer.setPixelRatio(dpr);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 view.prepend(renderer.domElement);
 const scene = new THREE.Scene();
@@ -203,7 +220,7 @@ const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 1200);
 const orbit = new THREE.OrbitControls(cam, renderer.domElement);
 orbit.enableDamping = true; orbit.dampingFactor = 0.12; orbit.maxPolarAngle = Math.PI * 0.495; orbit.minDistance = 3; orbit.maxDistance = 200;
 scene.add(new THREE.HemisphereLight(0xf2f6fa, 0x8f977c, 0.86));
-const sun = new THREE.DirectionalLight(0xfff1d8, 0.8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
+const sun = new THREE.DirectionalLight(0xfff1d8, 0.8); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0006;
 Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 260 });
 scene.add(sun); scene.add(sun.target);
 
@@ -224,11 +241,15 @@ const asphalt = canvasTex(64, 64, g => { for (let i = 0; i < 64; i++) for (let j
 const runway = new THREE.Mesh(new THREE.PlaneGeometry(RW_LEN, RW_W), new THREE.MeshLambertMaterial({ map: asphalt }));
 runway.rotation.x = -Math.PI / 2; runway.position.set(RW_X0 + RW_LEN / 2, 0.02, 0); runway.receiveShadow = true; scene.add(runway);
 const paint = new THREE.MeshLambertMaterial({ color: 0xe9e9e2 });
-function mark(x, z, w, d) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), paint); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.04, z); m.receiveShadow = true; scene.add(m); }
+const markPos = [];                                                      // every marking in one mesh: one draw call
+function mark(x, z, w, d) { const a = x - w / 2, b = x + w / 2, c = z - d / 2, e = z + d / 2, y = 0.04;
+  markPos.push(a, y, c, a, y, e, b, y, e, a, y, c, b, y, e, b, y, c); }
 for (let x = RW_X0 + 80; x < RW_X0 + RW_LEN - 40; x += 50) mark(x, 0, 30, 0.9);
 for (const z of [-RW_W / 2 + 1, RW_W / 2 - 1]) mark(RW_X0 + RW_LEN / 2, z, RW_LEN - 10, 0.9);
 for (let k = -7; k <= 7; k++) if (k !== 0) mark(RW_X0 + 22, k * 2.6, 30, 1.6);
 for (const x of [RW_X0 + 300, RW_X0 + 450]) for (const z of [-9, 9]) mark(x, z, 22, 4);
+{ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(markPos, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, paint); m.receiveShadow = true; scene.add(m); }
 
 // the fighter: blocks (a stand-in for a player's VS aircraft), local x forward, y up, the origin under the main gear
 const greyTex = col => canvasTex(16, 16, g => { g.fillStyle = col[1]; g.fillRect(0, 0, 16, 16); g.fillStyle = col[2]; g.fillRect(1, 1, 14, 1); g.fillRect(1, 1, 1, 14);
@@ -384,7 +405,7 @@ const V0 = 72, SINK = 3.0, FLARE_PITCH = 8;
 function reset() {
   if (S) for (const c of S.canopies) dropCanopy(c);
   JET = mode === 'twin' ? su27() : j10(); buildJet();
-  S = { t: 0, x: -170, h: 9, v: V0, pitch: FLARE_PITCH, phase: 'approach', touchT: -1, groundTicks: 0, packed: true, canopies: [], roll: 0, decel: 0, rolledFrom: 0, stopped: -1, prevExit: null };
+  S = { t: 0, x: -170, h: 9, v: V0, pitch: FLARE_PITCH, dive: 0, phase: 'approach', touchT: -1, groundTicks: 0, packed: true, canopies: [], roll: 0, decel: 0, rolledFrom: 0, stopped: -1, prevExit: null };
   say(mode === 'twin' ? '苏-27 式：两顶十字伞从尾锥拉出，左右分开' : '歼-10 式：一顶带条圆伞，长吊带从垂尾根部拉出');
 }
 const local2world = (p, x, h, pitch) => { const a = pitch * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [x + p[0] * c - p[1] * s, h + p[0] * s + p[1] * c, p[2]]; };
@@ -393,7 +414,8 @@ function deployCanopies() {
   const twin = mode === 'twin';
   for (const side of twin ? [-1, 1] : [0]) {
     const c = makeCanopy(twin ? 'cross' : 'round', side);
-    Object.assign(c, { state: 'open', age: 0, stateAge: 0, slowTicks: 0, speed: 0, dir: splayed([-1, 0, 0], side), pos: exitAt(S.x, S.h, S.pitch), free: [0, 0, 0], restY: NaN, prev: null });
+    Object.assign(c, { state: 'open', age: 0, stateAge: 0, slowTicks: 0, speed: S.v, dir: splayed([-1, 0, 0], side), pos: exitAt(S.x, S.h, S.pitch), free: [0, 0, 0], restY: NaN, prev: null,
+      seed: 0.7 + side * 1.9, drawDir: null, drawSpeed: S.v, drawTime: -1 });
     S.canopies.push(c);
   }
   S.packed = false; say('主轮着地 0.5 秒：减速伞拉出（先引导伞，再伞包、伞绳，伞顶先鼓起）');
@@ -415,7 +437,9 @@ function tick() {
     if (S.h <= 0) { S.phase = 'roll'; S.touchT = S.t; S.rolledFrom = S.x; say('主轮着地：机头还抬着'); }
   } else if (S.phase === 'roll') {
     // the nose comes down a second after touchdown (aerodynamic braking first, as the photos show)
-    const since = (S.t - S.touchT) * dt; S.pitch = since < 1.0 ? FLARE_PITCH : Math.max(0, FLARE_PITCH * (1 - (since - 1.0) / 1.6));
+    const since = (S.t - S.touchT) * dt, base = since < 1.0 ? FLARE_PITCH : Math.max(0, FLARE_PITCH * (1 - (since - 1.0) / 1.6));
+    // the nose dips under the chute's pull (the nose gear's strut squats), easing back as it slows
+    S.dive += (-0.12 * S.decel * DM.G - S.dive) * 0.2; S.pitch = base + S.dive;
     // the housing's watch: armed, the gear down, rolling fast enough
     if (S.packed) {
       if (S.v < DM.V_AUTO) S.groundTicks = 0; else if (S.t % 2 === 0) S.groundTicks = S.h <= DM.ON_GROUND ? S.groundTicks + 2 : 0;
@@ -462,6 +486,19 @@ function tick() {
 const lerp = (a, b, t) => a + (b - a) * t, lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const unit = d => { const l = Math.hypot(d[0], d[1], d[2]); return l < 1e-6 ? [-1, 0, 0] : [d[0] / l, d[1] / l, d[2] / l]; };
 const Y = new THREE.Vector3(0, 1, 0);
+// DragCanopyEntity.easeDrawn: the per-tick direction, speed eased every frame
+function easeDrawn(c, now) {
+  const dt = c.drawTime < 0 ? 0 : Math.max(0, Math.min(5, now - c.drawTime)); c.drawTime = now;
+  if (!c.drawDir) { c.drawDir = c.dir.slice(); c.drawSpeed = c.speed; return; }
+  c.drawDir = unit(lerp3(c.drawDir, c.dir, DM.ease(dt, 2.5)));
+  c.drawSpeed += (c.speed - c.drawSpeed) * DM.ease(dt, 3.0);
+}
+// DragCanopyRenderer.swayed
+function swayed(d, sw) {
+  let ax = [d[2], 0, -d[0]]; const l = Math.hypot(ax[0], ax[2]); ax = l < 1e-3 ? [1, 0, 0] : [ax[0] / l, 0, ax[2] / l];
+  const up = unit([ax[1] * d[2] - ax[2] * d[1], ax[2] * d[0] - ax[0] * d[2], ax[0] * d[1] - ax[1] * d[0]]);
+  return unit([d[0] + ax[0] * sw[0] + up[0] * sw[1], d[1] + ax[1] * sw[0] + up[1] * sw[1], d[2] + ax[2] * sw[0] + up[2] * sw[1]]);
+}
 function draw(pt) {
   const pj = S.prevJet || { x: S.x, h: S.h, pitch: S.pitch };
   const jx = lerp(pj.x, S.x, pt), jh = lerp(pj.h, S.h, pt), jp = lerp(pj.pitch, S.pitch, pt);
@@ -469,23 +506,27 @@ function draw(pt) {
   const full = RS.FULL_TICKS, from = RS.INFLATE_FROM;
   for (const c of S.canopies) {
     const time = c.age + pt, attached = c.state === 'open', resting = !attached && !Number.isNaN(c.restY), r = riser(c);
-    let d = c.prev ? lerp3(c.prev.dir, c.dir, pt) : c.dir, at, conf, deploy;
+    easeDrawn(c, time);                                                    // DragCanopyEntity.easeDrawn: no 20 Hz steps
+    const speed = c.drawSpeed, seed = c.seed;
+    let d = c.drawDir, at, conf, deploy;
     if (attached) {
       at = exitAt(jx, jh, jp);
-      const s = DM.fill(c.speed);
-      d = stream(c.kind, d, c.age > full ? c.speed : DM.V_SAG, at[1], FLOOR);
+      const s = DM.fill(speed);
+      d = stream(c.kind, d, c.age > full ? speed : DM.V_SAG, at[1], FLOOR);
+      d = swayed(d, DM.sway(time, Math.min(speed, time * 3.0), seed));     // swinging about the tail
       deploy = time < full || s >= 1 ? Math.min(time, full) : from + (full - from) * s;
       conf = [at[0] + d[0] * r, at[1] + d[1] * r, at[2] + d[2] * r];
     } else {
       conf = c.prev ? lerp3(c.prev.pos, c.pos, pt) : c.pos;
       const empty = 1 - Math.min(1, (c.stateAge + pt) / EMPTY_TICKS);
-      const start = DM.FILL_FROM + (full - DM.FILL_FROM) * Math.min(0.6, DM.fill(c.speed));
+      const start = DM.FILL_FROM + (full - DM.FILL_FROM) * Math.min(0.6, DM.fill(speed));
       deploy = DM.FILL_FROM + (start - DM.FILL_FROM) * (0.75 + 0.25 * empty);
       const u = unit(d); at = [conf[0] - u[0] * r, resting ? conf[1] : conf[1] - u[1] * r, conf[2] - u[2] * r];
     }
     const u = unit(d);
     c.outer.position.set(conf[0], conf[1] + (resting ? 0.4 : 0), conf[2]); c.outer.scale.set(1, resting ? 0.18 : 1, 1);   // REST_LIFT
     c.axis.quaternion.setFromUnitVectors(Y, new THREE.Vector3(u[0], u[1], u[2]));
+    const b = attached ? DM.pulse(time, speed, seed) : 0; c.axis.scale.set(1 + b, 1 - 0.5 * b, 1 + b);   // breathing in the wake
     shapeCanopy(c, deploy, time, attached ? 0.25 : 0.6);
     // the riser strap, tail to confluence
     const sx = conf[0] - at[0], sy = conf[1] - at[1], sz = conf[2] - at[2], sl = Math.hypot(sx, sy, sz);
@@ -536,10 +577,18 @@ setMode('single');
 window.dragChuteDemo = { seek(n, m, v) { if (m && m !== mode) setMode(m); if (v) { camMode = v; setPressed('[data-view]', document.querySelector(`[data-view="${v}"]`)); }
   reset(); S.silent = true; for (let i = 0; i < n; i++) tick(); S.silent = false; playing = false; playBtn.textContent = '播放'; acc = 0; snap = true; },
   state: () => ({ phase: S.phase, v: S.v, roll: S.roll, t: S.t, canopies: S.canopies.map(c => ({ state: c.state, age: c.age, rest: c.restY, pos: c.pos, speed: c.speed, dir: c.dir, box: (() => { c.outer.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(c.mesh); return [bb.min.toArray(), bb.max.toArray()]; })() })) }),
+  // a check of smoothness: tick on, drawing frames at partial ticks; the canopies' confluence and axis at each
+  frames(ticks, steps) { const out = []; for (let k = 0; k < ticks; k++) { for (let j = 0; j < steps; j++) { draw(j / steps);
+      out.push(S.canopies.map(c => [c.outer.position.x - jet.position.x, c.outer.position.y, c.outer.position.z, c.axis.quaternion.x, c.axis.quaternion.y, c.axis.quaternion.z])); } tick(); }
+    return out; },
   look(p, q) { camMode = 'free'; setPressed('[data-view]', document.querySelector('[data-view="free"]')); cam.position.set(p[0], p[1], p[2]); orbit.target.set(q[0], q[1], q[2]); orbit.update(); } };
 let acc = 0, last = performance.now();
+let slowFrames = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  // a slow device: fewer pixels (down to 1x) until frames come at ~40 fps or better
+  slowFrames = dt > 0.026 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+  if (slowFrames > 40 && dpr > 1) { dpr = Math.max(1, dpr - 0.25); renderer.setPixelRatio(dpr); resize(); slowFrames = 0; }
   if (playing) { acc += dt * 20 * speed; while (acc >= 1) { acc -= 1; tick(); }
     if (S.phase === 'stopped' && S.t - S.stopped > 100) { reset(); snap = true; } }
   const pt = playing ? acc : 0;
