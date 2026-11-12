@@ -2482,6 +2482,8 @@
   "message.radaraddon.crane_base.empty_joint": "Nothing in front of the joint at %s (a luff hinge, boom tip or boom head needs something attached)",
   "message.radaraddon.crane_base.joint_taken": "The block in front of the joint at %s already belongs to another joint (two joints on one boom)",
   "message.radaraddon.crane_base.too_many_parts": "Too many joints: at most %s parts",
+  "message.radaraddon.crane_base.boom": "Telescopic boom: %s sections, slides out up to %s blocks.",
+  "message.radaraddon.crane_base.boom_too_long": "The telescopic boom ending at %s is too long: at most %s sections",
   "message.radaraddon.crane_base.parts_missing": "Some crane parts are in unloaded chunks, come closer first: %s",
   "message.radaraddon.crane_base.assembled_root_only": "Only %s blocks taken and no luff hinge, boom tip or hook found: glue the whole crane with super glue (unglued blocks stay behind). Empty-hand right click again to put it back",
   "message.radaraddon.crane_base.internal_error": "Crane assembly / putting back failed with an error: it is in the log ([crane-rig] ... threw), please send the log",

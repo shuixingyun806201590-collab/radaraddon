@@ -50,6 +50,8 @@ public final class CraneRigLayout {
 	public static final int MAX_SECTIONS = 16;
 
 	public static final int OK = 0, NO_STRUCTURE = 1, EMPTY_JOINT = 2, TOO_MANY_PARTS = 3, JOINT_TAKEN = 4;
+	/** BOOM-LEN (user 11-12 "接不到 4 节以上"): a boom longer than MAX_SECTIONS - said so, never cut short silently. */
+	public static final int BOOM_TOO_LONG = 5;
 
 	static final int[][] DIR = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
 
@@ -133,6 +135,12 @@ public final class CraneRigLayout {
 		long seed = offset(base, baseFacing, 1);
 		if (nodes == null || nodes.isEmpty() || !nodes.containsKey(seed)) {
 			r.error = NO_STRUCTURE;
+			return r;
+		}
+		long tooLong = tooLongBoom(nodes);
+		if (tooLong != Long.MIN_VALUE) {
+			r.error = BOOM_TOO_LONG;
+			r.errorAt = tooLong;
 			return r;
 		}
 		turnReversed(nodes, base, r);
@@ -354,6 +362,31 @@ public final class CraneRigLayout {
 				r.turned.put(at, new int[] {g, at == newTip ? 1 : 0});
 			}
 		}
+	}
+
+	/**
+	 * BOOM-LEN: the tip of a boom with more than MAX_SECTIONS sections in a row (either way round), else Long.MIN_VALUE.
+	 * Checked before a reversed boom is turned round (which would otherwise leave its far sections in the wrong part).
+	 */
+	static long tooLongBoom(Map<Long, Node> nodes) {
+		for (Map.Entry<Long, Node> e : nodes.entrySet()) {
+			Node tip = e.getValue();
+			if (tip.kind != TIP) {
+				continue;
+			}
+			int n = 1;
+			while (n <= MAX_SECTIONS) {
+				Node b = nodes.get(offset(e.getKey(), tip.facing, -n));
+				if (b == null || (b.kind != SECTION && b.kind != TIP) || b.facing != tip.facing) {
+					break;
+				}
+				n++;
+			}
+			if (n > MAX_SECTIONS) {
+				return e.getKey();
+			}
+		}
+		return Long.MIN_VALUE;
 	}
 
 	/** Sections of the boom ending at {@code tip}: the tip plus same-facing sections behind it (TelescopicBoomMath.chainLength). */
