@@ -23,7 +23,8 @@ from build_parachute_demo import PAGE as CHUTE_PAGE, SHAPE_JS  # noqa: E402
 DRAG_JS = r'''
 const DM = (() => {
   const G = 10.0, DT = 0.05;
-  const DESIGN_MASS = 30000.0, DESIGN_SPEED = 60.0, DESIGN_DECEL = 4.0;
+  const DESIGN_MASS = 30000.0, DESIGN_SPEED = 60.0, DESIGN_DECEL = 8.0;
+  const KNEE = 40.0;
   const K = DESIGN_MASS * DESIGN_DECEL / (DESIGN_SPEED * DESIGN_SPEED);
   const FILL_FROM = 8.0, FULL_TICKS = 26.0;
   const MAX_G = 2.0;
@@ -38,7 +39,7 @@ const DM = (() => {
   function drag(v, mass, open) {
     const speed = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     if (speed < 1.0E-6 || open <= 0.0) return [0.0, 0.0, 0.0];
-    const f = Math.min(K * speed * speed * open, Math.min(MAX_G * G * mass, mass * speed * 0.5 / DT));
+    const f = Math.min(K * Math.max(speed, KNEE) * speed * open, Math.min(MAX_G * G * mass, mass * speed * 0.5 / DT));
     return [-v[0] / speed * f, -v[1] / speed * f, -v[2] / speed * f];
   }
   const tears = (speed, ticks) => ticks <= FULL_TICKS && speed > V_TEAR;
@@ -59,7 +60,7 @@ const DM = (() => {
     return [u[0] * k, min, u[2] * k];
   }
   const torque = (r, f) => [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-  return { G, DT, K, FILL_FROM, FULL_TICKS, MAX_G, V_TEAR, V_AUTO, V_RELEASE, V_SAG, GROUND_TICKS, SLOW_TICKS, ON_GROUND,
+  return { G, DT, K, KNEE, FILL_FROM, FULL_TICKS, MAX_G, V_TEAR, V_AUTO, V_RELEASE, V_SAG, GROUND_TICKS, SLOW_TICKS, ON_GROUND,
     open, drag, tears, autoDeploy, release, fill, trail, overFloor, torque };
 })();
 
@@ -166,8 +167,9 @@ __STYLE__
     </div>
     <ul class="keys" id="keys">
       <li><kbd>着陆</kbd><span>主轮着地 0.5 秒、速度 15–90 m/s：自动开伞（红石脉冲也能开）</span></li>
-      <li><kbd>拉力</kbd><span>每顶伞按速度平方拉，30 吨的飞机 60 m/s 时一顶约 0.4 g，两顶加倍</span></li>
+      <li><kbd>拉力</kbd><span>30 吨的飞机 60 m/s 时一顶伞约 0.8 g，两顶加倍；40 m/s 以下拉力降得慢，代替轮刹把飞机收住</span></li>
       <li><kbd>抛伞</kbd><span>慢到 6 m/s 以下：伞瘪下、自动抛掉，落在跑道上（红石脉冲随时抛伞）</span></li>
+      <li><kbd>滑跑</kbd><span>从 72 m/s 到抛伞：单伞约 630 格、22 秒；双伞约 370 格、13 秒</span></li>
       <li><kbd>撕裂</kbd><span>超过 90 m/s 开伞会被扯断</span></li>
     </ul>
     <p class="note">网页里的示意，不是游戏截图。飞机和跑道是示意方块；伞衣布料贴图和伞舱贴图用的是模组里的。飞机放伞后只有轮子摩擦，没有刹车。</p>
