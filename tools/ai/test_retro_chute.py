@@ -358,8 +358,11 @@ else:
 check('data-mode="tank"' in PAGE and "function tankTick()" in PAGE and "RM.rocket(m, T.v[1], h, d[1])" in PAGE
       and "T.burn > 0 && T.v[1] >= -RM.STOP_SPEED ? 'braked' : 'open'" in PAGE
       and "RM.upright(" in PAGE and "T.touch >= RM.TOUCH_TICKS" in PAGE, "D2 the demo's tank mode flies by RM as RetroCanopyEntity does")
-check("rocketmissiletrail_3_" in (ROOT / "tools/ai/build_parachute_demo.py").read_text(encoding="utf-8") and "newsmoke_2_" in (ROOT / "tools/ai/build_parachute_demo.py").read_text(encoding="utf-8")
-      and "fxSpawn('flame'" in PAGE and "fxSpawn('smoke'" in PAGE, "D2 the demo's exhaust is the bread arsenal's flame and smoke frames")
+DEMO = (ROOT / "tools/ai/build_parachute_demo.py").read_text(encoding="utf-8")
+check('[uri(f"rocketmissiletrail_3_{i}") for i in range(1, 9)]' in DEMO and '[uri(f"newsmoke_2_{i}") for i in range(4, 28)]' in DEMO
+      and "fxSpawn('flame'" in PAGE and "fxSpawn('smoke'" in PAGE and "fxSpawn('dust'" in PAGE and "if (T.flash) {" in PAGE
+      and "smoke: t => Math.min(1, Math.max(0.15, 0.1 + 1.2 * t))" in PAGE and "flameSpeed: t => 0.6 + 0.6 * Math.min(1, Math.max(0, t))" in PAGE
+      and "keep = p.kind === 'smoke' ? 0.96 : 0.9" in PAGE, "D2 r5 the demo's exhaust as RetroExhaust / RetroPlumeParticle, on the same bread frames")
 
 
 def rd(rel):
@@ -374,8 +377,9 @@ def body(text, head):
 check("import " not in SRC["parachute/RetroMath.java"], "RetroMath is pure")
 CE, CB, CBE = rd("parachute/RetroCanopyEntity.java"), rd("parachute/RetroChuteBlock.java"), rd("parachute/RetroChuteBlockEntity.java")
 CR, REG, CS = rd("client/RetroCanopyRenderer.java"), rd("parachute/ParachuteRegistry.java"), rd("client/ParachuteClientSetup.java")
-EX = rd("parachute/RetroExhaust.java")
-for name, src in (("RetroCanopyEntity", CE), ("RetroChuteBlock", CB), ("RetroChuteBlockEntity", CBE), ("RetroCanopyRenderer", CR), ("RetroExhaust", EX)):
+EX, PP = rd("parachute/RetroExhaust.java"), rd("client/RetroPlumeParticle.java")
+for name, src in (("RetroCanopyEntity", CE), ("RetroChuteBlock", CB), ("RetroChuteBlockEntity", CBE), ("RetroCanopyRenderer", CR), ("RetroExhaust", EX),
+                  ("RetroPlumeParticle", PP)):
     check(src.count(" class ") == 1 and "record " not in src and "enum " not in src, f"S1 {name}: one top-level class, nothing nested")
     check("VS2ReflectionHelper" not in src and "VSCompat" not in src and "org.valkyrienskies" not in src, f"S1 {name}: VS only through VsPhysics")
     check("catch (" not in src, f"S1 {name}: no swallowed exceptions")
@@ -421,11 +425,30 @@ check("RoundCanopyDraw.drawCluster(" in rr and "ms.scale((float) k, (float) k, (
       and "probes(" in rr and "if (!cut && ship != null && lb != null) {" in rr, "S8 the cluster a size up, the rocket pack, the probes until cut")
 check("FLAME" not in CR and "LightTexture" not in CR and "ParticleTypes" not in CE and "sendParticles" not in CE,
       "S8 no flames of our own: the exhaust is the bread arsenal's particles")
-check("MianbaosModernwarfareModParticleTypes.ROCKETMISSILETRAIL_3.get()" in EX and "MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()" in EX
-      and EX.count("MissileSmokeBudget.tryReserve(level, now, e.getId(),") == 2 and "VsPhysics.isLiveLevel(level) ? VsPhysics.shipAt(level, e.attach()) : null" in EX
-      and "RetroCanopyEntity.attachWorld(ship, e.attach(), true)" in EX, "S8 exhaust: the arsenal's rocket flame and smoke, budgeted, at the pack as this client draws the ship")
+check("ParachuteRegistry.RETRO_FLAME.get()" in EX and "ParachuteRegistry.RETRO_SMOKE.get()" in EX and "ParachuteRegistry.RETRO_DUST.get()" in EX
+      and "MissileSmokeBudget.tryReserve(level, now, e.getId(), x, y, z, 1, SMOKE_LIFE)" in EX and "VsPhysics.isLiveLevel(level) ? VsPhysics.shipAt(level, e.attach()) : null" in EX
+      and "RetroCanopyEntity.attachWorld(ship, e.attach(), true)" in EX, "S8 exhaust: flame, smoke and dust, budgeted, at the pack as this client draws the ship")
+ex = body(EX, "static void tick(RetroCanopyEntity e) {")
+check("for (int k = flamesPerNozzle(thr); k > 0; k--) {" in ex and "double speed = flameSpeed(thr);" in ex and "r.nextDouble() < smoke" in ex
+      and "double drop = exit.y - e.groundY(), reach = reach(thr);" in ex and "Math.atan2(sz, sx)" in ex,
+      "S8 r5 exhaust: a flame cone down each canted jet (more, faster with thrust), smoke as the propellant burnt, dust in a lobe a nozzle once the jets reach the ground")
+check("RetroExhaust.flash(this);" in CE and "if (level().isClientSide() && state() == FIRING) {\n\t\t\t\tflash = true;" in CE, "S8 r5 the ignition burst on the rockets lighting")
+check("return kind == FLAME ? 15728880 : super.getLightColor(partialTick);" in PP and "ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT" in PP
+      and "kind != FLAME && yd < 0.0 && level.getBlockState(BlockPos.containing(x, y + yd - 0.3, z)).blocksMotion()" in PP
+      and "setSprite(sprites.get(age, lifetime));" in PP and "keep = kind == SMOKE ? 0.96 : 0.9" in PP,
+      "S8 r5 the plume particle: flame full bright; smoke and dust slow to the wind, spread along the ground, fade; frames over its life")
+check("e.registerSpriteSet(ParachuteRegistry.RETRO_FLAME.get(), s -> RetroPlumeParticle.provider(s, RetroPlumeParticle.FLAME));" in CS
+      and "RetroPlumeParticle.SMOKE" in CS and "RetroPlumeParticle.DUST" in CS, "S8 r5 the providers registered")
+PJ = RES / "assets/radaraddon/particles"
+for name, frames in (("retro_flame", [f"rocketmissiletrail_3_{i}" for i in range(1, 9)]), ("retro_smoke", [f"newsmoke_2_{i}" for i in range(4, 28)]),
+                     ("retro_dust", [f"newsmoke_2_{i}" for i in range(4, 28)])):
+    tex = json.loads((PJ / f"{name}.json").read_text())["textures"]
+    check(tex == ["radaraddon:" + f for f in frames] and all((RES / "assets/radaraddon/textures/particle" / f"{f}.png").exists() for f in frames),
+          f"S8 r5 {name}: the bread arsenal's own frames, no new texture")
+check(all(f'PARTICLES.register("{n}", () -> new SimpleParticleType(true))' in REG for n in ("retro_flame", "retro_smoke", "retro_dust"))
+      and "PARTICLES.register(bus);" in REG, "S9 r5 new particle ids, registered")
 tk2 = body(CE, "public void tick() {")
-check("if (state() == FIRING) {\n\t\t\t\tRetroExhaust.tick(this);" in tk2 and tk2.index("if (level().isClientSide()) {") < tk2.index("RetroExhaust.tick(this);")
+check("if (state() == FIRING) {" in tk2 and tk2.index("if (state() == FIRING) {") < tk2.index("RetroExhaust.tick(this);") and tk2.index("if (level().isClientSide()) {") < tk2.index("RetroExhaust.tick(this);")
       < tk2.index("if (!VsPhysics.isLiveLevel(level())) {"),
       "S8 the exhaust from the entity's client tick while pushing (not the render loop)")
 check("MianbaosModernwarfareModSounds.MISSILELAUNCH.get()" in pl, "S8 the arsenal's launch sound when the rockets light")
@@ -438,7 +461,7 @@ check("getBlockState" not in CR and "tankCorners(e.liftPoints(), ship, at, raise
       "S8 the corner blocks are looked for in the client tick now and then, never in the render loop")
 check("public static final double SCALE = 1.6, LIFT = 10.0, RAISE = LIFT - RoundShape.CONFLUENCE * SCALE;" in CE
       and "ms.translate(0.0, raise, 0.0);" in rr and "(w.y - at.y - raise) / k" in CR and "(e.groundY() - at.y - raise) / k" in rr
-      and "new double[] {0.0, raise, 0.0}" in rr and "cy = at.y + RetroCanopyEntity.LIFT - EXIT" in EX,
+      and "new double[] {0.0, raise, 0.0}" in rr and "return new Vec3(at.x, at.y + RetroCanopyEntity.LIFT - EXIT, at.z);" in EX,
       "S8 the rocket pack 10 m over the tank on long slings (cluster, slings, ground, pack and exhaust all raised alike)")
 check("TANK.LIFT - RS.CONFLUENCE * TANK.SCALE" in PAGE and "cy = at[1] + TANK.LIFT - 1.0" in PAGE, "D2 the demo hangs the rocket pack as high")
 check("static final double PROBE_LEN = 1.5;" in CR, "S8 the probes: short altimeter heads (the firing height comes from the sink)")

@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.parachute;
 
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
@@ -15,7 +17,8 @@ import net.minecraftforge.registries.RegistryObject;
  * PC-1 / PC-2 / PC-3 canopies: new ids only - items "paraglider" (滑翔伞), "parachute" (降落伞包, round), "cargo_chute"
  * (物资空投伞), "heavy_cargo_chute" (重型空投伞, three canopies), "airdrop_crate" (空投物资箱); entity types "parachute"
  * (a jumper's canopy, either kind) and "airdrop_crate"; PC-4 block / item / block entity "retro_chute" (火箭反推伞包) and
- * entity type "retro_canopy" (its canopies over a VS tank, not saved).
+ * entity type "retro_canopy" (its canopies over a VS tank, not saved); PC-4 r5 particle types "retro_flame",
+ * "retro_smoke", "retro_dust" (its exhaust, on the bread arsenal's frames).
  * No channel, packet or saved data (the entities' and the block entity's own tags). The items are listed in the main tab
  * by its leftovers.
  * Top-level class.
@@ -25,6 +28,7 @@ public final class ParachuteRegistry {
 	public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, "radaraddon");
 	public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");
 	public static final DeferredRegister<BlockEntityType<?>> BES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, "radaraddon");
+	public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, "radaraddon");
 	public static final RegistryObject<Item> PARAGLIDER = ITEMS.register("paraglider", () -> new ParachuteItem(ParachuteEntity.GLIDER));
 	public static final RegistryObject<Item> PACK = ITEMS.register("parachute", () -> new ParachuteItem(ParachuteEntity.ROUND));
 	public static final RegistryObject<Item> CARGO_CHUTE = ITEMS.register("cargo_chute", () -> new CargoChuteItem(false));
@@ -49,9 +53,18 @@ public final class ParachuteRegistry {
 			() -> EntityType.Builder.<RetroCanopyEntity>of(RetroCanopyEntity::new, MobCategory.MISC).sized(0.5F, 0.5F).fireImmune()
 					.clientTrackingRange(12).updateInterval(2).build("radaraddon:retro_canopy"));
 
+	/**
+	 * PC-4 r5: the retro rockets' flame, smoke and dust (client only, spawned by RetroExhaust; RetroPlumeParticle), on the
+	 * bread arsenal's own frames (particles/retro_*.json name them; no new texture).
+	 */
+	public static final RegistryObject<SimpleParticleType> RETRO_FLAME = PARTICLES.register("retro_flame", () -> new SimpleParticleType(true));
+	public static final RegistryObject<SimpleParticleType> RETRO_SMOKE = PARTICLES.register("retro_smoke", () -> new SimpleParticleType(true));
+	public static final RegistryObject<SimpleParticleType> RETRO_DUST = PARTICLES.register("retro_dust", () -> new SimpleParticleType(true));
+
 	private ParachuteRegistry() {}
 
 	public static void register(IEventBus bus) {
+		PARTICLES.register(bus);
 		BLOCKS.register(bus);
 		ITEMS.register(bus);
 		BES.register(bus);

@@ -79,6 +79,8 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 	/** Client: the slings' ends on the hull (shipyard, one a corner), refreshed every LIFT_REFRESH ticks; null until found. */
 	@Nullable
 	private Vec3[] lift;
+	/** Client: the rockets have just lit (the state synced to FIRING): the ignition burst on the next tick. */
+	private boolean flash;
 	@Nullable
 	private Object applier;
 
@@ -140,6 +142,9 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 		super.onSyncedDataUpdated(key);
 		if (STATE.equals(key)) {
 			stateAge = 0;
+			if (level().isClientSide() && state() == FIRING) {
+				flash = true;
+			}
 		}
 	}
 
@@ -187,7 +192,11 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 				lift = findLift();
 			}
 			if (state() == FIRING) {
-				RetroExhaust.tick(this);                                    // the arsenal's own rocket flame and smoke
+				if (flash) {
+					flash = false;
+					RetroExhaust.flash(this);                               // ignition: a burst, smoke pushed out all round
+				}
+				RetroExhaust.tick(this);                                    // flame cones, smoke column, ground dust (bread frames)
 			}
 			return;
 		}

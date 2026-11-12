@@ -532,31 +532,45 @@ for (let n = 0; n < 4; n++) { const nx = n % 2 === 0 ? -0.2 : 0.2, nz = n < 2 ? 
 // the ground probes under the hull's ends, the slings to the helicopter
 const probes = [-3.4, 3.4].map(x => { const g = new THREE.Group(); g.position.set(x, 0, 0); tank.add(g);
   tbox(new THREE.MeshLambertMaterial({ color: 0x6b6e70 }), -0.035, -RETRO_PROBE, -0.035, 0.035, 0, 0.035, g); tbox(metalMat, -0.12, -RETRO_PROBE - 0.05, -0.12, 0.12, -RETRO_PROBE + 0.03, 0.12, g); return g; });
-// the exhaust: the bread arsenal's own particles, as RetroExhaust spawns them - ROCKETMISSILETRAIL_3 (rocket flame, full
-// bright, 5 ticks, a frame a tick) down each jet, NEWSMOKE_2 (smoke: velocity x 0.035, friction 0.98, 134 ticks, a frame
-// every 5) blown down the jets and out along the ground; quad sizes as their particle classes (x7, x8 of vanilla's)
+// PC-4 r5: the exhaust as RetroPlumeParticle draws it, on the bread arsenal's frames (rocketmissiletrail_3 1..8, newsmoke_2
+// 4..27): flame sprites small and fast down each canted jet (3-5 ticks, growing, white-yellow to orange, full bright);
+// smoke out of the flame tip that stops, swells, rises a little and drifts with the wind; tan dust blown out along the
+// ground in a lobe a nozzle; translucent, fading over the last of their life
 const fxTex = k => BREAD_FX[k].map(u => { const t = new THREE.TextureLoader().load(u); t.magFilter = t.minFilter = THREE.NearestFilter; return t; });
 const FX = { flame: fxTex('flame'), smoke: fxTex('smoke') };
-const fxMats = { flame: FX.flame.map(t => new THREE.SpriteMaterial({ map: t, alphaTest: 0.1, fog: true })),
-  smoke: FX.smoke.map(t => new THREE.SpriteMaterial({ map: t, alphaTest: 0.1, fog: true })) };
+FX.dust = FX.smoke;
 const fxPool = [];
-for (let i = 0; i < 700; i++) { const sp = new THREE.Sprite(fxMats.smoke[0]); sp.visible = false; scene.add(sp); fxPool.push({ sp, live: false }); }
+for (let i = 0; i < 900; i++) { const mat = new THREE.SpriteMaterial({ map: FX.smoke[0], transparent: true, depthWrite: false, alphaTest: 0.02, fog: true });
+  const sp = new THREE.Sprite(mat); sp.visible = false; scene.add(sp); fxPool.push({ sp, live: false }); }
+const FX_WIND = [Math.cos(0.6) * 0.03, Math.sin(0.6) * 0.03];            // RetroPlumeParticle.WIND, one way in the demo
 function fxSpawn(kind, x, y, z, vx, vy, vz) {
   const p = fxPool.find(q => !q.live); if (!p) return;
-  const quad = 0.1 * (Math.random() * 0.5 + 0.5) * 2 * (kind === 'flame' ? 7 : 8);
-  Object.assign(p, { live: true, kind, age: 0, life: kind === 'flame' ? 5 : 134, pos: [x, y, z], prev: [x, y, z], v: [vx * 0.035, vy * 0.035, vz * 0.035] });
-  p.sp.scale.set(quad * 2, quad * 2, 1); p.sp.visible = true;
+  const speed = Math.hypot(vx, vy, vz), j = 0.85 + Math.random() * 0.3;
+  let life, s0, s1, a0, col;
+  if (kind === 'flame') { const k = Math.max(0.6, Math.min(1.3, speed / 1.1)); life = 3 + Math.floor(Math.random() * 3); s0 = 0.24 * k * j; s1 = 0.85 * k * j; a0 = 0.95; col = [1, 1, 1]; }
+  else if (kind === 'smoke') { life = 60 + Math.floor(Math.random() * 30); s0 = 0.9 * j; s1 = 3.4 * j; a0 = 0.92; const g = 0.86 + Math.random() * 0.1; col = [g, g * 0.98, g * 0.95]; }
+  else { life = 90 + Math.floor(Math.random() * 50); s0 = 0.7 * j; s1 = 4.0 * j; a0 = 0.85; const g = 0.9 + Math.random() * 0.1; col = [0.8 * g, 0.71 * g, 0.58 * g]; }
+  Object.assign(p, { live: true, kind, age: 0, life, s0, s1, a0, q: s0, a: a0, pos: [x, y, z], prev: [x, y, z], v: [vx, vy, vz] });
+  p.sp.material.color.setRGB(col[0], col[1], col[2]); p.sp.visible = true;
 }
 function fxTick() {
   for (const p of fxPool) { if (!p.live) continue;
-    if (++p.age >= p.life) { p.live = false; p.sp.visible = false; continue; }
     p.prev = p.pos.slice();
-    if (p.kind === 'smoke') { p.v[1] -= 0.04 * 0.005; for (let i = 0; i < 3; i++) { p.pos[i] += p.v[i]; p.v[i] *= 0.98; } } }
+    if (p.age++ >= p.life) { p.live = false; p.sp.visible = false; continue; }
+    const t = p.age / p.life;
+    if (p.kind === 'flame') for (let i = 0; i < 3; i++) p.v[i] *= 0.82;
+    else { const keep = p.kind === 'smoke' ? 0.96 : 0.9, rise = p.kind === 'smoke' ? 0.02 : 0.006;
+      p.v[0] = p.v[0] * keep + FX_WIND[0] * (1 - keep); p.v[1] = p.v[1] * keep + rise * (1 - keep); p.v[2] = p.v[2] * keep + FX_WIND[1] * (1 - keep);
+      if (p.v[1] < 0 && p.pos[1] + p.v[1] < 0.3) p.v[1] = 0; }              // the ground: spread along it, never into it
+    for (let i = 0; i < 3; i++) p.pos[i] += p.v[i];
+    p.q = p.s0 + (p.s1 - p.s0) * (1 - (1 - t) * (1 - t));
+    p.a = t < 0.55 ? p.a0 : p.a0 * Math.max(0, 1 - (t - 0.55) / 0.45); }
 }
 function fxDraw(pt) {
   for (const p of fxPool) { if (!p.live) continue;
-    const f = p.kind === 'flame' ? Math.min(FX.flame.length - 1, p.age) : Math.min(FX.smoke.length - 1, Math.floor(p.age / 5));
-    p.sp.material = fxMats[p.kind][f];
+    const frames = FX[p.kind], f = Math.min(frames.length - 1, Math.floor(p.age * (frames.length - 1) / p.life));
+    if (p.sp.material.map !== frames[f]) { p.sp.material.map = frames[f]; p.sp.material.needsUpdate = true; }
+    p.sp.material.opacity = p.a; p.sp.scale.set(p.q * 2, p.q * 2, 1);
     p.sp.position.set(p.prev[0] + (p.pos[0] - p.prev[0]) * pt, p.prev[1] + (p.pos[1] - p.prev[1]) * pt, p.prev[2] + (p.pos[2] - p.prev[2]) * pt); }
 }
 function fxClear() { for (const p of fxPool) { p.live = false; p.sp.visible = false; } }
@@ -837,7 +851,7 @@ function tankTick() {
     // the rockets (RetroMath.rocket): lit when the time left to the ground at its own sink comes down to the lead
     const thrust = T.st !== 'braked' && T.age > RM.BAG_TICKS ? RM.rocket(m, T.v[1], h, d[1]) : 0;
     if (thrust > 0) {
-      if (T.st !== 'firing') { T.st = 'firing'; if (T.fireT < 0) { T.fireT = S.t;
+      if (T.st !== 'firing') { T.st = 'firing'; T.flash = true; if (T.fireT < 0) { T.fireT = S.t;
         say('下降 ' + (-T.v[1]).toFixed(1) + ' m/s，按这个速度还剩 ' + (h / -T.v[1]).toFixed(1) + ' 秒着地：离地 ' + h.toFixed(1) + ' m 反推点火'); } }
       if (++T.burn > RM.BURN_TICKS) { T.st = 'braked'; T.stT = 0; }
     } else if (T.st === 'firing') { T.st = T.burn > 0 && T.v[1] >= -RM.STOP_SPEED ? 'braked' : 'open'; T.stT = 0; }
@@ -858,21 +872,28 @@ function tankTick() {
   S.phase = T.age < 0 ? 'fall' : T.st === 'firing' ? 'firing' : T.st === 'braked' ? 'braked' : T.age < RM.DEPLOY_TICKS ? 'open' : 'descent';
   S.sink = -T.v[1]; S.glide = Math.hypot(T.v[0], T.v[2]); S.bank = T.th * 180 / Math.PI; S.prevBank = T.prevTh * 180 / Math.PI;
 }
-// RetroExhaust, one tick: flame down each jet, smoke blown down, and once the jets reach the ground, smoke blown out along it
+// RetroExhaust, one tick (PC-4 r5): a cone of flame down each canted jet (more and faster the harder it pushes), smoke out
+// of the flame tips (nozzle pairs taking turns), and once the jets reach the ground, dust blown out along it a lobe a nozzle
+const RX = { CANT: 0.5, flameSpeed: t => 0.6 + 0.6 * Math.min(1, Math.max(0, t)), reach: t => 6 + 12 * Math.min(1, Math.max(0, t)),
+  smoke: t => Math.min(1, Math.max(0.15, 0.1 + 1.2 * t)),
+  flames: t => 1 + Math.round(2 * Math.min(1, Math.max(0, t))) };
 function tankExhaust(T, h) {
   const at = tankAt(TANK.attach, T.th, S.man), cx = at[0], cy = at[1] + TANK.LIFT - 1.0, cz = at[2];
-  const out = Math.sin(0.5) / Math.SQRT2, down = Math.cos(0.5);                // the jets canted out (RetroExhaust.CANT)
-  // the jets as long as the rockets push (RetroExhaust.jetLength): a flicker while the canopies hold most of the weight
-  const jet = T.throttle < 0.25 ? 1 : T.throttle < 0.6 ? 2 : 3;
-  for (let n = 0; n < 4; n++) { const sx = n % 2 === 0 ? -1 : 1, sz = n < 2 ? -1 : 1, nx = cx + sx * 0.2, nz = cz + sz * 0.2;
-    for (const dd of [0, 0.8, 1.6].slice(0, jet)) fxSpawn('flame', nx + sx * out * dd, cy - down * dd, nz + sz * out * dd, 0, 0, 0);
-    const dd = 2.4, sp = 8 + Math.random() * 4;
-    if (S.t % 4 === n && (T.throttle >= 0.3 || S.t % 8 < 4)) fxSpawn('smoke', nx + sx * out * dd, cy - down * dd, nz + sz * out * dd,
-      sx * out * sp + (Math.random() - 0.5) * 3, -down * sp, sz * out * sp + (Math.random() - 0.5) * 3); }
-  const above = cy - 0;
-  if (above < 24 && S.t % 2 === 0) for (let k = 0, n = above < 9.6 ? 2 : 1; k < n; k++) {
-    const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 1.5, out = 9 + Math.random() * 6;
-    fxSpawn('smoke', cx + Math.cos(a) * r, 0.4, cz + Math.sin(a) * r, Math.cos(a) * out, 1 + Math.random(), Math.sin(a) * out); }
+  const out = Math.sin(RX.CANT) / Math.SQRT2, down = Math.cos(RX.CANT), thr = T.throttle, speed = RX.flameSpeed(thr), R = Math.random;
+  if (T.flash) { T.flash = false;                                         // ignition: a burst, a ring of smoke pushed out all round
+    for (let k = 0; k < 14; k++) { const a = R() * Math.PI * 2, s = 1.4 + R() * 0.4; fxSpawn('flame', cx, cy, cz, Math.cos(a) * 0.6 * s, -0.7 * s, Math.sin(a) * 0.6 * s); }
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + R() * 0.5, s = 0.8 + R() * 0.4; fxSpawn('smoke', cx + Math.cos(a) * 0.5, cy - 0.6, cz + Math.sin(a) * 0.5, Math.cos(a) * s, -0.3 * s, Math.sin(a) * s); } }
+  const smoke = RX.smoke(thr);
+  for (let n = 0; n < 4; n++) { const sx = n % 2 === 0 ? -1 : 1, sz = n < 2 ? -1 : 1, dx = sx * out, dy = -down, dz = sz * out, nx = cx + sx * 0.2, nz = cz + sz * 0.2;
+    for (let k = RX.flames(thr); k > 0; k--) { const s = speed * (0.9 + R() * 0.2), j = 0.06;
+      fxSpawn('flame', nx + (R() - 0.5) * 0.1, cy, nz + (R() - 0.5) * 0.1, (dx + (R() - 0.5) * j) * s, (dy + (R() - 0.5) * j) * s, (dz + (R() - 0.5) * j) * s); }
+    if (R() < smoke) { const s = 0.9 + 0.7 * speed, tip = 0.6 + 1.6 * speed + R() * s;
+      fxSpawn('smoke', nx + dx * tip, cy + dy * tip, nz + dz * tip, (dx + (R() - 0.5) * 0.35) * s, dy * s, (dz + (R() - 0.5) * 0.35) * s); } }
+  const drop = cy - 0, reach = RX.reach(thr);
+  if (drop > 0 && drop < reach) { const near = 1 - drop / reach;
+    for (let n = 0; n < 4; n++) { if (R() > 0.35 + 0.65 * near) continue;
+      const sx = n % 2 === 0 ? -1 : 1, sz = n < 2 ? -1 : 1, lobe = Math.atan2(sz, sx) + (R() - 0.5) * 0.7, hit = drop * Math.tan(RX.CANT) + 0.6 + R() * 1.2, s = 0.3 + 0.55 * near;
+      fxSpawn('dust', cx + Math.cos(lobe) * hit, 0.3, cz + Math.sin(lobe) * hit, Math.cos(lobe) * s, 0.03 + R() * 0.04, Math.sin(lobe) * s); } }
 }
 // a tank-local point, turned by its pitch th (about z) and put at p
 const tankAt = (q, th, p) => [p.x + q[0] * Math.cos(th) - q[1] * Math.sin(th), p.y + q[0] * Math.sin(th) + q[1] * Math.cos(th), p.z + q[2]];
@@ -1038,11 +1059,11 @@ requestAnimationFrame(frame);
 
 
 def bread_fx():
-    """PC-4: the bread arsenal's particle frames the retro rockets use (RetroExhaust), as data URIs: the rocket flame's first
-    five (ROCKETMISSILETRAIL_3 lives 5 ticks, a frame a tick) and NEWSMOKE_2's first 27 (134 ticks, a frame every 5)."""
+    """PC-4 r5: the bread arsenal's particle frames the retro exhaust uses, as data URIs - as particles/retro_*.json name
+    them: rocketmissiletrail_3 1..8 (the flame), newsmoke_2 4..27 (smoke and dust)."""
     tex = RES / "textures/particle"
     uri = lambda n: "data:image/png;base64," + base64.b64encode((tex / f"{n}.png").read_bytes()).decode()
-    return {"flame": [uri(f"rocketmissiletrail_3_{i}") for i in range(1, 6)], "smoke": [uri(f"newsmoke_2_{i}") for i in range(1, 28)]}
+    return {"flame": [uri(f"rocketmissiletrail_3_{i}") for i in range(1, 9)], "smoke": [uri(f"newsmoke_2_{i}") for i in range(4, 28)]}
 
 
 def main():
