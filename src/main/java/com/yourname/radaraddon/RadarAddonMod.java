@@ -2223,6 +2223,7 @@ public class RadarAddonMod {
                   com.yourname.radaraddon.roulette.net.RouletteNetwork.register(); // ROULETTE-1: radaraddon:roulette protocol 1
                   com.yourname.radaraddon.network.TrackNetwork.register();
                   com.yourname.radaraddon.network.RotorNetwork.register();
+                  com.yourname.radaraddon.parachute.DragChuteNetwork.register(); // PC-5 r5: radaraddon:drag_chute protocol 1 (HUD drag chute key)
                   com.yourname.radaraddon.ecs2.Ecs2Network.register();
                   com.yourname.radaraddon.munition.runtime.net.MunitionNetwork.register();
                   com.yourname.radaraddon.observer.net.ObserverNetwork.register();
