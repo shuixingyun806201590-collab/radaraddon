@@ -28,7 +28,9 @@ import com.yourname.radaraddon.bread.deco.BreadDecoFaceBlock;
 import com.yourname.radaraddon.fleet.FleetLauncherBlock;
 import com.yourname.radaraddon.fleet.FleetPartBlock;
 import com.yourname.radaraddon.fleet.FleetPartBlockEntity;
+import com.yourname.radaraddon.crane.TelescopicBoomBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -40,7 +42,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * ghost decoration here is noCollission(), and launcher collision cells can be empty too. They are declared necessary,
  * the official way (the create:movable_empty_collider tag does the same for data-only mods). Launcher collision cells
  * and their root are declared attached to each other, as Create does for its tanks and vaults, so a launcher moves
- * whole whether or not the glue box covers every cell. Top-level class, no inner types.
+ * whole whether or not the glue box covers every cell; so are a telescopic boom's sections in a row (BOOM-LEN).
+ * Top-level class, no inner types.
  */
 public final class RadarCreateMovement {
     private static boolean checks;
@@ -52,6 +55,9 @@ public final class RadarCreateMovement {
         checks = true;
         BlockMovementChecks.registerMovementNecessaryCheck((state, world, pos) ->
                 emptyColliderPart(state.getBlock()) ? BlockMovementChecks.CheckResult.SUCCESS : BlockMovementChecks.CheckResult.PASS);
+        // BOOM-LEN (user 11-12 "接不到 4 节以上"): a telescopic boom's sections in a row move together, glued or not
+        BlockMovementChecks.registerAttachedCheck((state, world, pos, direction) ->
+                boomChain(state, world, pos, direction) ? BlockMovementChecks.CheckResult.SUCCESS : BlockMovementChecks.CheckResult.PASS);
         BlockMovementChecks.registerAttachedCheck((state, world, pos, direction) -> {
             if (!fleet(state)) return BlockMovementChecks.CheckResult.PASS;
             BlockPos other = pos.relative(direction);
@@ -74,6 +80,20 @@ public final class RadarCreateMovement {
                 || b instanceof AGMmissilemixedRACKBlock || b instanceof LittleBombRackBlock || b instanceof FarRocketPylonBlock
                 || b instanceof CountermeasurelauncherBlock || b instanceof FlamelauncherbarrelBlock || b instanceof SeatblockBlock
                 || b instanceof BreadDecoBlock || b instanceof BreadDecoFaceBlock;
+    }
+
+    /**
+     * BOOM-LEN: a telescopic boom section is attached to the next same-facing section along its own axis (either way), as
+     * Create attaches its tanks and vaults: the whole boom goes with the crane whether or not the glue box covers every
+     * section - sections added after the crane was glued (the old tip then a plain section, the new ones left behind)
+     * stopped the boom where the glue ended. Nothing past the boom's ends (the tip's front is the next level / part).
+     */
+    public static boolean boomChain(BlockState state, Level world, BlockPos pos, Direction direction) {
+        if (!TelescopicBoomBlock.isBoom(state)) return false;
+        Direction f = TelescopicBoomBlock.facingOf(state);
+        if (f == null || direction.getAxis() != f.getAxis()) return false;
+        BlockState next = world.getBlockState(pos.relative(direction));
+        return TelescopicBoomBlock.isBoom(next) && TelescopicBoomBlock.facingOf(next) == f;
     }
 
     private static boolean fleet(BlockState s) {
