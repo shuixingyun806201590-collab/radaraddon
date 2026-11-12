@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（待 Fable 审卡）
+- 状态：**驳回，返修中**（Fable 5.2 审卡，见 §8.1）；待用户裁定 H1/H2/B4 后拆卡重写
 - 来源：策划卡 [PL-017](../plans/PL-017-cvbg-transition-carrier-group-20261112.md) P3（§6 P3、§6.0 "P3-1" 条、§7.2 用户 11-12 同意"P3-1 先做虚拟弹射/回收，与 P1 并行"）
 - 执行：Claude Opus 5.5 / 高（CVBG 会话 session_01AcTM7N5CF8tNpLYrLo5bzp）；允许替代：Grok 4.7（本机）
 - 准入：能推送 GitHub；能跑 javac 离线测试；能用 mapped Forge/Create/VS 类路径做本卡文件的类型检查（TAOV 类不在该类路径里——涉及 TAOV 的文件只能替身编译，须在第 6 段写明）
@@ -124,6 +124,10 @@ PL-017 P3 最小切片（用户 11-12 同意先做虚拟弹射/回收）：
 
 ## 8 审查结论
 ### 8.1 Fable 审卡
-（待填）
+- 会话 `session_01AcTM7S1YKsvJ42oTXvuAzd`；配置/实际服务模型均为 `claude-fable-5-2`；审的是 `fac3b471`。**结论：驳回，返修后复审一次。**
+- 阻断：B1 用户拍板引用在本分支不可见（本分支基线早于 PL-017 §7.2 记录提交 → 已 cherry-pick `3dbed273`）；B2 回收圈（≤250 m、≤180 m）用现有 `GaPlanner` 绕锚 700–800 m、250–500 m AGL 的盘旋到不了，"GaSupport 判 rtb"在源码里不存在（`rtb()` 只由电台按油量调），打击点也从未下发（`supportStrike` 未提）；B3 确认超时/接管被拒不计失败不退避 → 建好就删循环；B4 阵营/IFF/目标策略未定义：非战役船 `legal*` 恒假 → 护航永不交战，`AirSupportSpawn.spawn` 默认 friendly/hired，`AirSupportHulls` 会被玩家近防当自己的飞机。
+- 高：H1 机库来源偏离 PL-017 §6.0（须用户明示）、"弹药按蓝图不补"不实（GA 虚拟弹：火箭/机炮不限、AGM 每 20 s 补 1）；H2"复用 AirSupportOps 全服上限"不存在，组数无上限；H3 航母/护航自身消失、TAOV 默认回收规则未取证；H4 崩溃后遗留 TAOV 船会被 `GaDriver.enrol` 接走；H5 `ShipDriver` 改动夹带回池清理且清不全、遍历顺序改动波及战役舰队；H6 初速被 `GaSupport.kick` 覆盖、刷出当 tick 船对象可能未就绪、40 m 高度易坠海。
+- 中/低：M1 账本重入重复计数；M2 Mixin 须反射且单独 try、`release` 降级不触发 RETURN；M3 改动表缺包内可见性、`VsShipCache` 无按船回调、`GaSupport` 四处构造点；M4 `GaSupport` 共用类回归；M5 受损判定须用 `inertiaMass`、`purge` 开销；M6 锁直航与导航护栏冲突、超时后重入；M7 物理预算写成定论；M8 切片过大（建议拆 P3-1a 编队+旗舰、P3-1b 出动/回收、回池清理小卡）；L1–L6（退避公式、`isLiveMinecraftLevel`、命令类重名、可证伪验收、替身说明、偏离声明）。
+- 处理：B1 已补；其余待用户裁定 H1（机库来源/弹药口径）、H2（预算与 `live_limit` 关系）、B4（编队阵营）后，按 M8 拆卡重写并送同一会话复审。
 ### 8.2 Fable 审代码
 （待填）
