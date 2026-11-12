@@ -433,9 +433,14 @@ lp = body(CE, "static Vec3 liftPoint(")
 check("!level.getBlockState(p.set(x, y, z)).isAir()" in lp and "for (int y = top; y >= bottom; y--) {" in lp and "in <= LIFT_INSET" in lp
       and "VsPhysics.pointToWorld(ship, lift[i], true)" in CR, "S8 slings to the hull's corner blocks (not the box's empty corners)")
 check(lp.index("if (!level.hasChunk(x >> 4, z >> 4)) {") < lp.index("level.getBlockState("), "S8 PERF-4: a column not loaded is air (no read loads a chunk)")
-check("getBlockState" not in CR and "tankCorners(e.liftPoints(), ship, at, k)" in CR
+check("getBlockState" not in CR and "tankCorners(e.liftPoints(), ship, at, raise, k)" in CR
       and "if (lift == null || tickCount % LIFT_REFRESH == 0) {\n\t\t\t\tlift = findLift();" in body(CE, "public void tick() {"),
       "S8 the corner blocks are looked for in the client tick now and then, never in the render loop")
+check("public static final double SCALE = 1.6, LIFT = 10.0, RAISE = LIFT - RoundShape.CONFLUENCE * SCALE;" in CE
+      and "ms.translate(0.0, raise, 0.0);" in rr and "(w.y - at.y - raise) / k" in CR and "(e.groundY() - at.y - raise) / k" in rr
+      and "new double[] {0.0, raise, 0.0}" in rr and "cy = at.y + RetroCanopyEntity.LIFT - EXIT" in EX,
+      "S8 the rocket pack 10 m over the tank on long slings (cluster, slings, ground, pack and exhaust all raised alike)")
+check("TANK.LIFT - RS.CONFLUENCE * TANK.SCALE" in PAGE and "cy = at[1] + TANK.LIFT - 1.0" in PAGE, "D2 the demo hangs the rocket pack as high")
 check("static final double PROBE_LEN = 1.5;" in CR, "S8 the probes: short altimeter heads (the firing height comes from the sink)")
 check('BLOCKS.register("retro_chute", RetroChuteBlock::new)' in REG and 'ITEMS.register("retro_chute"' in REG and 'BES.register("retro_chute"' in REG
       and 'ENTITIES.register("retro_canopy"' in REG and "BLOCKS.register(bus);" in REG and "BES.register(bus);" in REG, "S9 new ids only, registered")

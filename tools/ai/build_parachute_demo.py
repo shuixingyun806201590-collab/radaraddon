@@ -722,7 +722,7 @@ const MODES = {
     keys: [['潜行右键箱子', '用物资空投伞打包：箱子连同里面的东西变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 10 格拉绳自动开伞'], ['对方块右键', '原地放回，不扔'], ['落地', '变回箱子；落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
   heavy: { dye: 6, freeFall: 0, lede: '重型空投：三顶伞集束，吊一个大箱子（两半一起打包，落地原样放回）。三顶伞挨得很近、互相挤着（挤到的一面压平，照实拍照片），一顶比一顶晚一点打开，各自起伏；掉下 18 格才拉绳开伞，约 5.4 格/秒落下；落地后三顶伞各自倒向外侧，铺在大箱子周围。',
     keys: [['潜行右键大箱子', '用重型空投伞打包：大箱子两半连同东西一起变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 18 格拉绳，三顶伞先后打开'], ['对方块右键', '原地放回（两半都有地方才行）'], ['落地', '大箱子原样放回；放不下、落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
-  tank: { dye: 0, freeFall: 0, lede: '坦克伞降（火箭反推）：火箭反推伞包放在 VS 坦克的后甲板上。直升机吊着坦克，脱钩后坦克自由落体；下落超过 12 m/s、离地 20 m 以上时自动开伞，三顶大伞（比重型空投大一号）拉出，同时把歪着的车身慢慢扶正；约 8 m/s 稳定下降，车底垂下两根测高探头。伞包按自己的下降速度算出该提前几秒点火：至少离地 80 m 就开始反推减速（8 m/s 时提前 10 秒），越重下降越快、提前越多；伞绳上的反推火箭从此一路匀减速推到地面，越接近地面伞拉得越少、火箭推得越多，尾焰越来越大，最后约 0.5 m/s 轻轻落地；停稳后伞绳脱开，三顶伞倒在坦克周围。尾焰和烟用的是模组面包军火库现成的火箭粒子。',
+  tank: { dye: 0, freeFall: 0, lede: '坦克伞降（火箭反推）：火箭反推伞包放在 VS 坦克的后甲板上。直升机吊着坦克，脱钩后坦克自由落体；下落超过 12 m/s、离地 20 m 以上时自动开伞，三顶大伞（比重型空投大一号）拉出，同时把歪着的车身慢慢扶正；约 8 m/s 稳定下降，车底垂下两根测高探头。反推火箭包挂在伞绳汇合点，离坦克顶部约 10 m，四根长吊索从那里拉到车体四角，火焰喷不到车上。伞包按自己的下降速度算出该提前几秒点火：至少离地 80 m 就开始反推减速（8 m/s 时提前 10 秒），越重下降越快、提前越多；伞绳上的反推火箭从此一路匀减速推到地面，越接近地面伞拉得越少、火箭推得越多，尾焰越来越大，最后约 0.5 m/s 轻轻落地；停稳后伞绳脱开，三顶伞倒在坦克周围。尾焰和烟用的是模组面包军火库现成的火箭粒子。',
     keys: [['放在坦克甲板上', '火箭反推伞包放在 VS 坦克（任何 VS 船）上'], ['自动开伞', '下落超过 12 m/s 持续 5 tick，且离地 20 m 以上'], ['红石脉冲', '立即开伞'], ['右键伞包', '显示状态'], ['重型空投伞右键', '用过的伞包重新装伞（伞衣颜色跟着染色）']] },
   glider: { dye: 0, freeFall: 20, lede: '滑翔伞：方形翼伞，空中右键开伞。伞衣从中间往两边鼓起，然后滑翔、俯冲、刹车、转弯侧倾，落地前拉平；着地后伞衣向前倾倒，平铺在地上。',
     keys: [['右键伞包', '在空中开伞'], ['W / S', '俯冲加速 / 刹车减速'], ['A / D', '左转 / 右转，伞衣跟着侧倾'], ['空格', '落地前拉平，约一秒几乎不降，按太久会失速'], ['按住潜行 1 秒', '割伞（伞衣飞走，人自由落体）']] },
@@ -737,7 +737,8 @@ const EXIT_T = 40, STATIC_DROP = 10, CLUSTER_DROP = 18, STATIC_MAX = 40, DOOR = 
 // PC-4: the tank (RetroCanopyEntity / RetroCanopyRenderer): 60 t, the pack's top, the slings' ends (the hull's corner
 // blocks), its box; hung SLING under the helicopter until let go
 const TANK = { mass: 60000, attach: [-2.5, 3.0, 0], corners: [[-3.9, 2, -2.4], [-3.9, 2, 2.4], [3.9, 2, -2.4], [3.9, 2, 2.4]], box: [8, 3, 5],
-  iReal: 60000 * (64 + 9) / 12, SLING: 10, SCALE: 1.6 };
+  iReal: 60000 * (64 + 9) / 12, SLING: 10, SCALE: 1.6, LIFT: 10.0 };
+TANK.RAISE = TANK.LIFT - RS.CONFLUENCE * TANK.SCALE;                     // RetroCanopyEntity.LIFT / RAISE: the rocket pack 10 m over the pack
 const isCargo = () => mode === 'cargo' || mode === 'heavy';
 function say(t) { if (S.silent) return; const e = els('toast'); e.textContent = t; e.hidden = false; S.toastT = 60; }
 function reset() {
@@ -859,17 +860,17 @@ function tankTick() {
 }
 // RetroExhaust, one tick: flame down each jet, smoke blown down, and once the jets reach the ground, smoke blown out along it
 function tankExhaust(T, h) {
-  const at = tankAt(TANK.attach, T.th, S.man), cx = at[0], cy = at[1] + RS.CONFLUENCE * TANK.SCALE - 1.0, cz = at[2];
+  const at = tankAt(TANK.attach, T.th, S.man), cx = at[0], cy = at[1] + TANK.LIFT - 1.0, cz = at[2];
   const out = Math.sin(0.5) / Math.SQRT2, down = Math.cos(0.5);                // the jets canted out (RetroExhaust.CANT)
   // the jets as long as the rockets push (RetroExhaust.jetLength): a flicker while the canopies hold most of the weight
-  const jet = T.throttle < 0.25 ? 1 : T.throttle < 0.6 ? 2 : 3, every = T.throttle < 0.3 ? 4 : 2;
+  const jet = T.throttle < 0.25 ? 1 : T.throttle < 0.6 ? 2 : 3;
   for (let n = 0; n < 4; n++) { const sx = n % 2 === 0 ? -1 : 1, sz = n < 2 ? -1 : 1, nx = cx + sx * 0.2, nz = cz + sz * 0.2;
     for (const dd of [0, 0.8, 1.6].slice(0, jet)) fxSpawn('flame', nx + sx * out * dd, cy - down * dd, nz + sz * out * dd, 0, 0, 0);
-    const dd = 2.4, sp = 14 + Math.random() * 6;
-    if ((S.t + n) % every === 0) fxSpawn('smoke', nx + sx * out * dd, cy - down * dd, nz + sz * out * dd,
+    const dd = 2.4, sp = 8 + Math.random() * 4;
+    if (S.t % 4 === n && (T.throttle >= 0.3 || S.t % 8 < 4)) fxSpawn('smoke', nx + sx * out * dd, cy - down * dd, nz + sz * out * dd,
       sx * out * sp + (Math.random() - 0.5) * 3, -down * sp, sz * out * sp + (Math.random() - 0.5) * 3); }
   const above = cy - 0;
-  if (above < 16 && S.t % 2 === 0) for (let k = 0, n = above < 6.4 ? 2 : 1; k < n; k++) {
+  if (above < 24 && S.t % 2 === 0) for (let k = 0, n = above < 9.6 ? 2 : 1; k < n; k++) {
     const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 1.5, out = 9 + Math.random() * 6;
     fxSpawn('smoke', cx + Math.cos(a) * r, 0.4, cz + Math.sin(a) * r, Math.cos(a) * out, 1 + Math.random(), Math.sin(a) * out); }
 }
@@ -950,13 +951,13 @@ function drawTank(tk, p, pt, landed, collapse, deploy, time) {
   rocket.visible = S.deployT >= 0;
   if (S.deployT >= 0) {
     const k = TANK.SCALE, at = tankAt(TANK.attach, th, p), swing = RS.swing(time, deploy), calm = 0.3 * (1 - collapse);
-    const pitch = swing[0] * calm, bank = swing[1] * calm, ground = landed ? (0 - at[1]) / k + 0.03 : -99;
-    krig.position.set(at[0], at[1], at[2]); krig.rotation.y = 0;
-    const corners = TANK.corners.map(c => { const w = tankAt(c, th, p); return [(w[0] - at[0]) / k, (w[1] - at[1]) / k, (w[2] - at[2]) / k]; });
+    const R = TANK.RAISE, pitch = swing[0] * calm, bank = swing[1] * calm, ground = landed ? (0 - at[1] - R) / k + 0.03 : -99;
+    krig.position.set(at[0], at[1] + R, at[2]); krig.rotation.y = 0;           // the cluster RAISE over the pack: long slings
+    const corners = TANK.corners.map(c => { const w = tankAt(c, th, p); return [(w[0] - at[0]) / k, (w[1] - at[1] - R) / k, (w[2] - at[2]) / k]; });
     buildCluster(deploy, time, collapse, pitch, bank, ground, landed ? RS.drape(collapse) : 0, corners);
     const c = collapse * collapse * (3 - 2 * collapse);
     const conf = PS.frame([0, ground > -9 ? RS.CONFLUENCE + (ground - RS.CONFLUENCE) * c : RS.CONFLUENCE, 0], pitch, bank);
-    rocket.position.set(at[0] + conf[0] * k, at[1] + conf[1] * k, at[2] + conf[2] * k);
+    rocket.position.set(at[0] + conf[0] * k, at[1] + R + conf[1] * k, at[2] + conf[2] * k);
   }
 }
 
@@ -969,9 +970,9 @@ function shot(pt) {
   const big = mode !== 'glider', huge = mode === 'heavy', tk = mode === 'tank', early = S.phase === 'ride' || S.phase === 'fall' || (big && S.deployT < 22);
   if (tk && camMode !== 'free') {
     const k = Math.min(1, Math.max(0, S.deployT + pt) / 20);
-    if (camMode === 'follow') { goal.copy(p).add(new THREE.Vector3(-26 - 6 * k, 3 + 5 * k, 30 + 14 * k)); look.copy(p).add(new THREE.Vector3(0, 3 + 9 * k, 0)); }
-    else if (camMode === 'side') { goal.copy(p).add(new THREE.Vector3(4, 9, 52)); look.copy(p).add(new THREE.Vector3(0, 10, 0)); }
-    else if (camMode === 'below') { goal.set(zone.position.x + 16, 1.7, zone.position.z + 20); look.copy(p).add(new THREE.Vector3(0, 6, 0)); }
+    if (camMode === 'follow') { goal.copy(p).add(new THREE.Vector3(-30 - 8 * k, 4 + 8 * k, 34 + 20 * k)); look.copy(p).add(new THREE.Vector3(0, 3 + 14 * k, 0)); }
+    else if (camMode === 'side') { goal.copy(p).add(new THREE.Vector3(4, 14, 66)); look.copy(p).add(new THREE.Vector3(0, 16, 0)); }
+    else if (camMode === 'below') { goal.set(zone.position.x + 18, 1.7, zone.position.z + 24); look.copy(p).add(new THREE.Vector3(0, 10, 0)); }
     else { goal.copy(p).add(new THREE.Vector3(0.2, 3.6, 0.6)); look.copy(p).add(new THREE.Vector3(-1, 20, 1)); }
     return;
   }

@@ -51,8 +51,12 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 
 	public static final byte OPEN = 0, FIRING = 1, BRAKED = 2, CUT = 3;
 	public static final int DEFAULT_COLOR = 0x5A6640;
-	/** The canopies' size against a single round one, and the rocket pack (the risers' confluence) over the pack's block. */
-	public static final double SCALE = 1.6, LIFT = RoundShape.CONFLUENCE * SCALE;
+	/**
+	 * The canopies' size against a single round one; how high over the pack's block the rocket pack hangs at the risers'
+	 * confluence (m) - well clear of the tank, its jets spent before they reach it (user 11-12 "反推装置离坦克太近了"); the
+	 * long slings from there to the hull's corners; RAISE: how much higher the whole cluster is drawn than over a crate.
+	 */
+	public static final double SCALE = 1.6, LIFT = 10.0, RAISE = LIFT - RoundShape.CONFLUENCE * SCALE;
 	/** Ticks the collapse takes once cut, and when the entity goes. */
 	public static final int COLLAPSE_TICKS = 40, CUT_LIFE = 70;
 	/** Burnt out and this low (m): at most BRAKED_MAX ticks before the canopies are let go anyway. */
@@ -364,7 +368,7 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 	/** The cluster towers over the tank: never culled by the entity's own small box. */
 	@Override
 	public AABB getBoundingBoxForCulling() {
-		return getBoundingBox().inflate(14.0, 4.0, 14.0).expandTowards(0.0, 30.0, 0.0);
+		return getBoundingBox().inflate(14.0, 4.0, 14.0).expandTowards(0.0, 40.0, 0.0);
 	}
 
 	@Override
