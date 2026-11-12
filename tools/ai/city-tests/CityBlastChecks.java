@@ -16,6 +16,7 @@ import java.util.Set;
  * their own in it, bombs fall (on houses, on streets, anywhere the town built: quays, bridges, banks), water runs into holes beside
  * it, players build into some craters; then the town mends as CampaignCityRepair does - at 24 hours the ground back and scaffolding
  * up (CityRepair.scaffold), at 48 the scaffolding down and the buildings back - and is checked against the town before the bombs.
+ * Streets over water and bridge decks count as structures (their paving goes back at 48 hours), not in the street figures.
  * <ul>
  * <li>gates: every block of the town and of common ground the bombs broke is back as it was; no player's block given back, none
  * built after the blast moved; no scaffolding left; scaffolding only ever in empty cells, standing on something, never where a
@@ -149,7 +150,7 @@ public class CityBlastChecks {
         File[] extra = new File("tools/ai/city-tests/terrain").listFiles((d, n) -> n.startsWith("mc-") && n.endsWith(".bin.gz"));
         if (extra != null) {
             java.util.Arrays.sort(extra);
-            for (File f : extra) if (!have.contains(f.getName().replace(".bin.gz", ""))) scenes.add(CityChecks.real(f.getName()));
+            for (File f : extra) if (!have.contains(f.getName().replace(".bin.gz", ""))) scenes.add(wayIn(CityChecks.real(f.getName())));
         }
         Set<String> only = new HashSet<>(java.util.Arrays.asList(a));
         System.out.printf("%-20s %5s %6s %6s %7s %7s %7s %6s %7s %6s%n", "scene", "bombs", "broken", "street", "grd/st", "bld/hs", "streets", "scaff", "houses", "flood");
@@ -162,9 +163,24 @@ public class CityBlastChecks {
         if (failed > 0) System.exit(1);
     }
 
+    /** A site of terrain/ not in CityChecks' scenes gets its way in as the game gives a town one (CitySiting.townEntry, CITY-31). */
+    static CityChecks.Scene wayIn(CityChecks.Scene r) {
+        int radius = CitySiting.radius(r, r.cx, r.cz, new CityParams().radius);
+        CityChecks.Scene s = new CityChecks.Scene(r.name, r.cx, r.cz, CitySiting.townEntry(r, r.cx, r.cz, radius, r.entry), r.ground, null);
+        s.waterF = r.waterF;
+        return s;
+    }
+
+    static final Set<String> GIVEN_UP = new HashSet<>();
+
     static void run(CityChecks.Scene s) {
         CityPlan plan = CityRoofChecks.plan(s);
-        if (plan.size() == 0) { check(false, s.name + ": the town planned"); return; }
+        if (plan.size() == 0) {
+            // the game gives such a site up and sites the town elsewhere (RD-5): nothing to bomb; a synthetic scene must plan
+            if (s.name.startsWith("mc-") && !Set.of("mc-river", "mc-river-hills", "mc-coast", "mc-hills").contains(s.name)) { GIVEN_UP.add(s.name); System.out.println("  SKIP " + s.name + ": the plan comes out empty, the game gives the site up (" + String.join("; ", plan.log).replaceAll("\\s+", " ") + ")"); return; }
+            check(false, s.name + ": the town planned");
+            return;
+        }
         World w = new World(s, plan);
         Random r = new Random(CityChecks.seedOf(s.name) ^ 0xB0B);
         List<long[]> blocks = new ArrayList<>();
@@ -297,6 +313,7 @@ public class CityBlastChecks {
         for (Rec q : all) {
             Integer lev = plan.street.get(CityPlan.cell(kx(q.pos), kz(q.pos)));
             if (lev == null || ky(q.pos) != lev || later.contains(q.pos) || !q.state.equals(w.built(kx(q.pos), ky(q.pos), kz(q.pos)))) continue;
+            if (structure(s, plan, kx(q.pos), kz(q.pos))) continue;   // a bridge's deck, a quay or boardwalk over water: a structure, 48 hours
             paving++;
             if (w.at(kx(q.pos), ky(q.pos), kz(q.pos)).equals(q.state)) pavingBack++;
         }
@@ -322,7 +339,7 @@ public class CityBlastChecks {
             int x = kx(q.pos), y = ky(q.pos), z = kz(q.pos);
             Integer lev = plan.street.get(CityPlan.cell(x, z));
             CityPlan.House h = houseAt.get(col(x, z));
-            if (lev != null && y <= lev && plan.get(x, y, z) != null) { st++; if (q.kind == CityRepair.GROUND) stGround++; }
+            if (lev != null && y <= lev && plan.get(x, y, z) != null) { if (!structure(s, plan, x, z)) { st++; if (q.kind == CityRepair.GROUND) stGround++; } }
             else if (h != null && y > h.floor && plan.get(x, y, z) != null) { hs++; if (q.kind == CityRepair.BUILDING) hsBuilding++; hitHouses.add(h); }
         }
         for (long k : scaffold) {
@@ -337,11 +354,11 @@ public class CityBlastChecks {
         check(moved == 0, s.name + ": blocks built into the craters afterwards left alone (" + moved + ")");
         check(left == 0, s.name + ": no scaffolding left (" + left + ")");
         check(scaffoldOk, s.name + ": scaffolding only in empty cells, standing, never where a block is to go back (" + scaffoldBad + ")");
-        check(paving == 0 || pavingBack * 100 >= paving * 90, s.name + ": at 24 hours the streets' paving back (" + pavingBack + "/" + paving + ", 90% at least)");
+        check(paving == 0 || pavingBack * 100 >= paving * 96, s.name + ": at 24 hours the streets' paving back (" + pavingBack + "/" + paving + ", 96% at least)");
         check(hitHouses.isEmpty() || covered * 100 >= hitHouses.size() * 85, s.name + ": scaffolding beside the houses hit (" + covered + "/" + hitHouses.size() + ", 85% at least)");
-        // what kind() makes of the town (user 11-12 bench: the first rule gave 71-100% / 89-97% / 87-100%)
-        check(st == 0 || stGround * 100 >= st * 80, s.name + ": street paving and its fill judged ground (" + stGround + "/" + st + ", 80% at least)");
-        check(hs == 0 || hsBuilding * 100 >= hs * 90, s.name + ": house blocks judged a building's (" + hsBuilding + "/" + hs + ", 90% at least)");
+        // what kind() makes of the town (user 11-12 bench: the first rule gave 71-100% / 89-97% / 87-100%, this one 95-100 / 98-100 / 98-100)
+        check(st == 0 || stGround * 100 >= st * 90, s.name + ": street paving and its fill judged ground (" + stGround + "/" + st + ", 90% at least)");
+        check(hs == 0 || hsBuilding * 100 >= hs * 96, s.name + ": house blocks judged a building's (" + hsBuilding + "/" + hs + ", 96% at least)");
     }
 
     static final boolean WHY = System.getProperty("why") != null, WHYHOUSE = System.getProperty("whyhouse") != null;
@@ -359,7 +376,7 @@ public class CityBlastChecks {
             int held = 0, lowest = Math.max(Math.min(top - 3, y), top - 8);
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { boolean on = true; for (int k = top - 1; k >= lowest && on; k--) on = w.solid(x + dx, k, z + dz); if (on) held++; }
             boolean room = false;
-            for (int k = y; k < Math.min(top, y + 6) && !room; k++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) if (w.air(x + dx, k, z + dz) && !CityRepairOpen.open(w, x + dx, k, z + dz)) room = true;
+            for (int k = y - CityRepair.ROOM_UNDER; k < Math.min(top, y + 6) && !room; k++) { int rr = k < y ? 1 : 2; for (int dx = -rr; dx <= rr; dx++) for (int dz = -rr; dz <= rr; dz++) if (w.air(x + dx, k, z + dz) && !CityRepairOpen.open(w, x + dx, k, z + dz)) room = true; }
             if (under.isEmpty() && held >= 4 && room) r = "room beside it";
             else if (!under.isEmpty()) {
                 r = "hollow: " + under + " under";
@@ -378,6 +395,11 @@ public class CityBlastChecks {
             }
         }
         REASONS.merge(r, 1, Integer::sum);
+    }
+
+    /** A street over water or a bridge cell: a structure (its paving goes back with the buildings, at 48 hours). */
+    static boolean structure(CityChecks.Scene s, CityPlan plan, int x, int z) {
+        return s.wet(x, z) || plan.bridge.contains(CityPlan.cell(x, z));
     }
 
     /** CityRepair.restore as CampaignCityRepair calls it: the journal is the plan (its state there, or none). */

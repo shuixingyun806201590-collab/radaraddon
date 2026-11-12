@@ -61,6 +61,9 @@ public final class CityRepair {
         }
     }
 
+    /** How far under a block a room makes it a building's (a flat roof 3 and 4 layers thick, its frieze, over the rooms). */
+    public static final int ROOM_UNDER = 4;
+
     /** How high over a walking surface a roof still makes it indoors (a hall's ceiling; a cornice higher up does not). */
     public static final int COVER = 10;
 
@@ -72,8 +75,9 @@ public final class CityRepair {
      * <li>the walking surface over it (the top of its solid run, however deep the fill: within 32) with 4 of the 9 cells of its 3×3
      * solid from under the surface down to the block (3 at least, 8 at most): not a post, a wall's top, standing up from the
      * ground;</li>
-     * <li>buried under its surface: no covered air (a room) in the 5×5 round it from its height up (6 rows): not a party wall
-     * between two houses, however thick;</li>
+     * <li>no covered air (a room) in the 5×5 round it from its height up to its surface (6 rows at most), nor in the 3×3 under it
+     * ({@link #ROOM_UNDER} rows): not a party wall between two houses however thick, nor a flat roof of slabs, tiles and a glazed
+     * band over its rooms (a street over a lower terrace's houses beside it still ground);</li>
      * <li>out of doors: nothing covering the surface within {@link #COVER} (leaves do not), or 3 of its 8 neighbours so (the
      * pavement under an awning or a balcony beside the street) - a floor under a roof is a building's.</li>
      * </ol>
@@ -94,10 +98,12 @@ public final class CityRepair {
                 if (on) held++;
             }
         if (held < 4) return BUILDING;
-        for (int k = y; k < Math.min(top, y + 6); k++)                // buried: a room beside it at its height is a building's
-            for (int dx = -2; dx <= 2; dx++)
-                for (int dz = -2; dz <= 2; dz++)
+        for (int k = y - ROOM_UNDER; k < Math.min(top, y + 6); k++) { // a room beside it, or right under it (a flat roof): a building's
+            int r = k < y ? 1 : 2;
+            for (int dx = -r; dx <= r; dx++)
+                for (int dz = -r; dz <= r; dz++)
                     if (w.air(x + dx, k, z + dz) && !open(w, x + dx, k, z + dz)) return BUILDING;
+        }
         if (open(w, x, top, z)) return GROUND;
         int open = 0;
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if ((dx != 0 || dz != 0) && open(w, x + dx, top, z + dz)) open++;
