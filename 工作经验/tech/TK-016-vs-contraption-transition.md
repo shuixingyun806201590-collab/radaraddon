@@ -1,6 +1,6 @@
 # TK-016 VS 船 ↔ Create 结构切换与多级结构互动（吊机 / 起落架 / AI 坦克 / AI 船经验汇总）
 
-- 状态：未解决（新系统，先验知识卡；无实机证据的条目标"未核实"）｜首次：2026-11-12｜最近复发：—｜耗时：汇总 20+ 张卡
+- 状态：未解决（新系统，先验知识卡；无实机证据的条目标"未核实"）｜11-12 Fable 5.2 审卡后修订（不变量 8a–8f、坑 13–14、行号）｜首次：2026-11-12｜最近复发：—｜耗时：汇总 20+ 张卡
 - 关键词：装配体转船 船转装配体 contraption ship 互转 瞬时切换 平滑切换 交接 幽灵 闪烁 父子运动 船上的船 舰载机 停放 升降机 挂接 脱离 航母 编队 船号复用 静态锁 物理线程 EntityDragger 二次拖拽 createNewShipWithBlocks addBlocksToWorld disassemble 刷物品 丢块 CVBG
 - 牵涉模块：`vs2/`（VsPhysics、VS2ShipOps、VS2ReflectionHelper）、`crane/rig/`、`wingman/`、`shipyard/FullShipIO`、`blueprint/BlueprintContraptionPrep`、`vehicle/wheel|catapult|arrest`、`ai/ship|ground|tac`、`world/LoadedBlocks`
 - 相关：[TK-005](TK-005-nested-contraption.md)、[TK-013](TK-013-crane-flat-rig.md)、[TK-010](TK-010-taov-tank-turret.md)、[TK-015](TK-015-ship-anchored-effects.md)、[TK-006](TK-006-taov-ai-flight-control.md)；策划 [PL-017](../../docs/ai/plans/PL-017-cvbg-transition-carrier-group-20261112.md)
@@ -18,7 +18,7 @@
 2. **"船块 → 结构 → 回船块"在仓库里已有一条先例：忠诚僚机。** `LoyalWingmanLaunch.tryLaunch` 从船坞格捕获胶粘簇进 `LoyalWingmanContraption.fillFromWorld`，世界坐标生成实体，清块用 `UPDATE_SUPPRESS_DROPS|UPDATE_MOVE_BY_PISTON` ✓`R/wingman/LoyalWingmanLaunch.java:44,131-141`；回收 `placeBackOnShip` 用 `addBlocksToWorld(船坞 level, 捕获时变换)` 写回原船坞格 ✓:216-256。它的坑见"坑 1"。
 3. **任意方块集 → 自有结构实体**：`CranePartContraption.fillFromWorld` 可直接用船坞坐标，先设 `bounds=AABB(ZERO)` ✓`R/crane/rig/CranePartContraption.java:92-98`；`CraneRigAssembler.assemble` 全部捕获后统一移除 ✓`R/crane/rig/CraneRigAssembler.java:82-178`。自有结构实体用四元数存任意姿态，但 **拆回只允许单轴整 90°** ✓`R/crane/rig/CranePartEntity.java:325-342`。
 4. **整船存取先例** `FullShipIO.deployKeepItems`：静默铺块（`chunk.setBlockState`，不触发 onPlace）→ 建船 → 按船坞坐标重灌 BE → 延迟再灌 saveloads/compact BE、重接动能；建船失败把已铺块置 AIR（= 丢块路径）`R/shipyard/FullShipIO.java:265-490,313-315`。
-5. **物理线程**：VS 2.3 物理线程不能读世界、不能射线；只能主线程采样、物理线程吃快照 ✓`R/vehicle/.../DeckGroundSampler.java:27-45`。`VsPhysics.mass` 恒 100 t，真实质量用 `inertiaMass` ✓`R/vs2/VsPhysics.java:72-98`。
+5. **物理线程**：VS 2.3 物理线程不能读世界、不能射线；只能主线程采样、物理线程吃快照（出处 [vs-wheels](../lessons/vs-wheels.md)、PL-012 §2；主线程采样实现 ✓`R/vs2/DeckGroundSampler.java:27-45`）。`VsPhysics.mass` 恒 100 t，真实质量用 `inertiaMass` ✓`R/vs2/VsPhysics.java:72-98`。
 6. **两船之间的力**：`DeckRegistry.addReaction` 成对累加，甲板船 `VsDeckInducer` 下一步施加；反力最迟晚一步（VS 调各船 `applyForces` 顺序未知）`R/vs2/DeckRegistry.java:37-57`；快照 250 ms 过期即本步不接地 `:17,31`。
 7. **船号会被复用**：TAOV 回池后同一船号发给下一个 AI，池船还在世界里；`STATIC_HOLDS` 按船号 ✓`R/vs2/VsPhysics.java:35`，回池 `releaseHoldOnPool` 放锁；`ShipDriver.DOWN/OFF` 按船号、只在停服清 ✓`R/ai/ship/ShipDriver.java:51-52,90,210,349`（回池不清，同类隐患，未核实是否触发）。
 
@@ -31,13 +31,19 @@
 5. BE 按 NBT 的 `id` 建，校验与方块匹配（`ContraptionBlockEntitySwap.fit`）；动能 BE 先剥 Network/Source/Speed 再延迟重接（`CreateKineticRedeploy`），拆装包在 `ShipYardCaptureGuard`/`MixinRotationPropagatorCaptureGuard` 里，防传播 destroyBlock 掉落。[contraption-be-mismatch；create-kinetics-guard]
 6. 移除源方块用不掉落、不触发 onPlace 的标志（参照僚机 `CLEAR_FLAGS`、`placeWithBe`）。
 7. 战役基地内、工业维拒绝切换（与 `createShipWithBlocks` 同规则）。不新增任何玩家船尺寸上限；转换只按 Create 结构上限"拒绝转换"，不改船。
-8. 切换产生新船号：凡按船号存的状态（TAOV 注册表、ai_manager `initialMass`、保险、IFF、静态锁、ShipDriver、战役身份）要么迁移、要么**拒绝转换带这些状态的船**；绝不把状态挂在会被复用的船号上。删船用"转换"理由，不触发保险 `onModDeleted` / `ShipDamageEvents.lost`。✓`R/vs2/VS2ShipOps.java:66-96`
+8. 切换产生新船号：凡按船号存的状态要么迁移、要么**拒绝转换带这些状态的船**；绝不把状态挂在会被复用的船号上。已知清单（不完整，全仓按船号的表上百处）：TAOV 注册表、ai_manager `initialMass`、保险 `insuredLive`、**世界认领 `worldClaims`、未认领计时 `unclaimedSeenSince`（满 24 h 自动进公共回收站）、飞机库回收豁免 `bayProtectUntil`** ✓`R/shipyard/ShipYardSavedData.java:22-39`、IFF、静态锁、ShipDriver、战役身份。认领迁移先例 `PhysAutoRemediation:286-328`。长期做法：集中登记点 + 守卫脚本检查新增的按船号表（PL-017 身份迁移卡）。
+8a. 删船经 `deleteShipConfirmed`；`deleteShip` 对任何理由都**照常**调用 `ShipDamageEvents.lost` 与 `InsuranceHooks.onModDeleted` ✓`R/vs2/VS2ShipOps.java:92-107`，损失账本按序号与 `rank` 记录 ✓`R/combat/ShipDamageLedger.java:55-75`——用测试证明所用理由不记击沉/不发击杀；新增枚举值须写明 rank。
+8b. 触发切换要做所有权校验（BOUNDARIES 船操作检查所有权）；带认领的船只有认领人/伙伴/OP 能动。
+8c. 船上实体：除胶与乘客外，船（船坞坐标）上有任何实体（Create 结构实体、展示框、矿车、掉落物、生物）→ 整体拒绝（P1），删船后它们会留在 2.8e7 船坞坐标被远距守卫清掉 ✓`R/blueprint/BlueprintContraptionPrep.java:910-920`。
+8d. **物品/流体真相源**：结构态时以 Create 挂载存储的当前值为准，不以结构方块表里组装时的 NBT 为准；守恒指纹两侧都从各自真相源取。
+8e. **写入器**：不用 `addBlocksToWorld` 做无损写入（会按目标格改 WATERLOGGED、传动轴按邻居改型、占用格掉落、无支撑掉落——凭记忆，P1-0 核实），用自有静默写入（参照 `FullShipIO` 的 `chunk.setBlockState` + BE 重灌）从**不可变快照复制**；提交成功后才清空源，失败时源未被改动。指纹规范化规则写死（去 `x/y/z`；动能 `Speed/Network/Source` 等键不计入，见任务卡）。
+8f. 跨 tick 持有的锁/状态（静态锁、接力）必须有持久化的恢复或解锁路径，并测停服、崩溃、船被删、区块卸载。
 9. 给 TAOV 看的质量只用 `inertiaMass`；方块离开船体同一调用里重设 `initialMass`。[TK-010]
 
 **运动与渲染**
 10. 位姿只有一个来源：服务端权威；客户端跟服务端进度走，不按 20 Hz 自跑、不后退、最多 2 倍速追（RIG-S2 `CraneRigFollow`）。切换前后的位姿、线速度、角速度由同一份快照导出。
 11. 父子运动同一 tick 内父先子后解一次运动学，不靠骑乘跟座、不把各轴欧拉角相加；子局部→世界只有"父∘子"一个定义，渲染/碰撞/拆装都用它。[TK-005 根因 2；TK-013 不变量]
-12. 实体先 tick、方块实体后 tick；主人摆位在实体 tick 之后，并补记上一刻姿态（beforePose）。[BE:637-674；RIG-S1]
+12. 实体先 tick、方块实体后 tick；主人摆位在实体 tick 之后，并补记上一刻姿态（beforePose）。[`R/crane/rig/CraneBaseBlockEntity.java:637-674`；RIG-S1]
 13. 画面锁画面：客户端画挂点/绳/幽灵都锁到 VS **渲染变换**；物理与载荷只用物理步数据。VS 在 `GameRenderer.render` 开头才更新渲染姿态，两边交接须同帧、同源。[arresting-gear；vs-render-frame-timing]
 14. 世界渲染用自有 buffer；客户端类不进专用服路径；FakeLevel 先 `isLiveMinecraftLevel()`。[AGENTS.md]
 
@@ -68,7 +74,7 @@
 - 用客户端冻结 AABB 圈船区块；服务端更勤发世界坐标/客户端外推画船上效果。[vs-ship-render-heal；TK-015]
 
 ## 坑
-1. **僚机先例自身的风险（源码风险，未实测）**：`placeBackOnShip` 里 `addBlocksToWorld` 被 `catch Throwable ignored` 吞掉后照样 `entity.discard()` → 失败即丢整机 ✓`R/wingman/LoyalWingmanLaunch.java:247-250,257`；`dest.getChunk(origin)` 可能同步加载 ✓:229。新代码不能照抄。
+1. **僚机先例自身的风险（源码风险，未实测）**：`placeBackOnShip` 里 `addBlocksToWorld` 被 `catch Throwable ignored` 吞掉后照样 `entity.discard()` → 失败即丢整机 ✓`R/wingman/LoyalWingmanLaunch.java:247-250,262`；`dest.getChunk(origin)` 可能同步加载 ✓:231。新代码不能照抄。
 2. **`addBlocksToWorld` 落点已有方块会 destroyBlock 并掉落**（rig2 卡记 offset 363，未 javap 复核）→ 写回船坞前目标格必须全空，否则拒绝。
 3. **客户端空窗**：客户端只有带方块的船坞区块；新船的区块包/网格到达时机与实体删除包无序；没找到"客户端船已就绪"信号（未核实）。船上 Create 部件伸出船体所在区块客户端可能未加载 → 不 tick、不渲染、光照 0。[RIG-S1]
 4. **Create 结构与 VS 船之间没有碰撞**，实体也不参加 VS 船碰撞。[PL-012 §2-1]
@@ -80,6 +86,8 @@
 10. 舵机：pivot 绕 +Y，`min(1,v/20)` 耦合，转弯半径 = 25/pivot（83–208 m），与航速无关；舰队 `ShipFleet` ≤6 艘，旗舰 = 最小船号（航母需钉旗舰）。
 11. 物理预算：战役 `live_limit` 默认 6；航母 + 护航 + 机群必然超，需配额或幽灵化。
 12. 规则文本 `.cursor/rules/vs-physics.mdc` 写"线性力以 Δv 冲量为主"，现码主路径是 `RadarShipForceInducer` 保持 100 ms（`facade/ForceBus.java:68-101`），GTF 只是后备——规则文本已过时，以源码为准。
+13. `teleportKinematic` 把角速度写死为 0、失败吞异常不打日志 ✓`R/vs2/VS2ShipOps.java:431-436`；要角速度或失败堆栈须新增入口（只新增，不改旧方法）。
+14. **崩溃一致性**：实体、区块、VS 船数据分开落盘，"一 tick 原子"只保证正常停服无半态；崩溃可能两边都在（刷）或都不在（丢）。可选：两种形态打同一事务号，读档对账。
 
 ## 回归保护
 - 现有：`tools/ai/test_crane_rig_lift.py`（5 类哈希钉）、`tools/ai/check_ai_sense_guard.py`。
