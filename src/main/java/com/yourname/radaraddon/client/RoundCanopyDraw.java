@@ -59,9 +59,7 @@ public final class RoundCanopyDraw {
 	 */
 	static void drawCluster(VertexConsumer vc, Matrix4f m, Matrix3f nm, double deploy, double time, double pitch, double bank, double collapse,
 			double drape, double ground, int rgb, int light, int lineLight, double[][] corners) {
-		double c = collapse * collapse * (3.0 - 2.0 * collapse);
-		double[] conf = {0.0, ground > -1.0E9 ? RoundShape.CONFLUENCE + (ground - RoundShape.CONFLUENCE) * c : RoundShape.CONFLUENCE, 0.0};
-		conf = com.yourname.radaraddon.parachute.ParachuteShape.frame(conf, pitch, bank);
+		double[] conf = confluence(pitch, bank, collapse, ground);
 		for (double[] corner : corners) {
 			ParachuteRenderer.line(vc, m, nm, corner, conf, lineLight, LINE_RGB);
 		}
@@ -87,6 +85,13 @@ public final class RoundCanopyDraw {
 				ParachuteRenderer.line(vc, m, nm, link, p, lineLight, LINE_RGB);
 			}
 		}
+	}
+
+	/** The cluster's confluence (where the riser extensions meet the slings), coming down to {@code ground} with the collapse. */
+	static double[] confluence(double pitch, double bank, double collapse, double ground) {
+		double c = collapse * collapse * (3.0 - 2.0 * collapse);
+		double[] conf = {0.0, ground > -1.0E9 ? RoundShape.CONFLUENCE + (ground - RoundShape.CONFLUENCE) * c : RoundShape.CONFLUENCE, 0.0};
+		return com.yourname.radaraddon.parachute.ParachuteShape.frame(conf, pitch, bank);
 	}
 
 	static double[][][] clusterGrid(int k, int g, boolean outer, double deploy, double time, double pitch, double bank, double collapse,

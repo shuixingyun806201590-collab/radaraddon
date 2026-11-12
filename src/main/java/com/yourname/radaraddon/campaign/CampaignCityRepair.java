@@ -13,7 +13,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.ScaffoldingBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 
@@ -138,14 +137,15 @@ final class CampaignCityRepair {
     private static CityRepair.World whole(ServerLevel l, Set<Long> keep) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         return new CityRepair.World() {
-            @Override public int top(int x, int z) {
-                if (l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return Integer.MIN_VALUE;
-                return l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
-            }
-
             @Override public boolean solid(int x, int y, int z) {
                 if (l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return false;
                 return l.getBlockState(m.set(x, y, z)).blocksMotion();
+            }
+
+            @Override public boolean cover(int x, int y, int z) {
+                if (l.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) return false;
+                BlockState s = l.getBlockState(m.set(x, y, z));
+                return s.blocksMotion() && !s.is(net.minecraft.tags.BlockTags.LEAVES);
             }
 
             @Override public boolean air(int x, int y, int z) {

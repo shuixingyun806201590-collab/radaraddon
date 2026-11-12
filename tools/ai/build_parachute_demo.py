@@ -6,13 +6,18 @@ them), the canopies built every frame from them (smooth shading, the dye tinting
 A block-built helicopter crosses; a jumper steps out and pulls the round canopy (bag, streamer, the apex filling first,
 the swing, the risers turning it, touchdown, the canopy falling over and lying flat), or a crate is thrown out (the
 static line, the cargo canopy, the chest standing on the ground), or a jumper flies the paraglider (turns that bank, a
-dive, brakes, a flare). Colours, speed, camera; "fly it yourself" hands the keys (W S A D, space) to the viewer.
-Not a game screenshot.
+dive, brakes, a flare). PC-4 (user 11-12 "火箭反推的降落伞 主要应用在vs坦克实体 降落"): a block-built tank hung under the
+helicopter is let go and lands under the retro chute pack - RM below is RetroMath line for line (test_retro_chute compares
+them): the fast fall deploys the cluster a size up, it rights the tank, the probes hang; from its own sink it works out
+when to light the retro rockets (no lower than 80 m: 8 m/s, 10 s ahead, one even burn to the ground), their flame and
+smoke the bread arsenal's own particle frames; it rests, the canopies are let go. Colours, speed, camera; "fly it yourself" hands the keys (W S A D, space) to the
+viewer. Not a game screenshot.
 Run: python tools/ai/build_parachute_demo.py --out <file.html>            (artifact page: three.js from the CDN)
      python tools/ai/build_parachute_demo.py --out <file.html> --three <dir>  (stand-alone, libraries inlined)
 """
 from pathlib import Path
 import argparse
+import json
 import base64
 import sys
 
@@ -240,6 +245,45 @@ const RS = (() => {
   return { point, flat, collapsePitch, drape, place, swing, bag, riser, riserOf, fill, GORES, INFLATE_FROM, SKIRT_Y, CROWN,
     CLUSTER, CONFLUENCE, clusterDeploy, clusterPlace, clusterFlat, clusterLink, clusterBag };
 })();
+// PC-4 RetroMath, line for line (test_retro_chute compares them on sample inputs): SI units, m = blocks, s, kg, N
+const RM = (() => {
+  const G = 10.0, DESIGN_SINK = 8.0, DESIGN_MASS = 60000.0, DEPLOY_TICKS = 30, BAG_TICKS = 4, MAX_PULL_G = 4.0,
+    A_FIRE = 4.0, A_MAX = 40.0, FIRE_MARGIN = 0.4, STOP_SPEED = 0.3, BURN_TICKS = 600, MIN_FIRE_HEIGHT = 80.0, FALL_TRIGGER = -12.0, MIN_HEIGHT = 20.0,
+    FALL_TICKS = 5, TOUCH = 0.15, TOUCH_SPEED = 0.2, LAND_SPEED = 0.5, TOUCH_TICKS = 5, UPRIGHT_KP = 2.0, UPRIGHT_KD = 2.8;
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+  function sink(mass) { return DESIGN_SINK * Math.sqrt(Math.max(1.0, mass / DESIGN_MASS)); }
+  function open(ticks) { const p = clamp((ticks - BAG_TICKS) / (DEPLOY_TICKS - BAG_TICKS), 0.0, 1.0); return 1.0 - (1.0 - p) * (1.0 - p); }
+  function drag(v, mass, o) {
+    const speed = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (speed < 1.0E-6 || o <= 0.0) return [0.0, 0.0, 0.0];
+    const vt = sink(mass);
+    const f = Math.min(mass * G * (speed / vt) * (speed / vt) * o, mass * G * (1.0 + MAX_PULL_G));
+    return [-v[0] / speed * f, -v[1] / speed * f, -v[2] / speed * f];
+  }
+  function shouldDeploy(fastTicks, height) { return fastTicks >= FALL_TICKS && height >= MIN_HEIGHT; }
+  function fireLead(vy) { const v = Math.abs(vy); return Math.max(v / (2.0 * A_FIRE), MIN_FIRE_HEIGHT / Math.max(v, STOP_SPEED)); }
+  function shouldFire(vy, height) { return vy < -STOP_SPEED && height / -vy <= fireLead(vy) + FIRE_MARGIN / -vy; }
+  function thrust(mass, vy, height, dragUp) {
+    if (vy >= -STOP_SPEED) return 0.0;
+    const need = (vy * vy - LAND_SPEED * LAND_SPEED) / (2.0 * Math.max(height, 0.05));
+    return clamp(mass * (G + need) - dragUp, 0.0, mass * (G + A_MAX));
+  }
+  function rocket(mass, vy, height, dragUp) { return shouldFire(vy, height) ? thrust(mass, vy, height, dragUp) : 0.0; }
+  function touched(height, vy) { return height <= TOUCH && vy > -TOUCH_SPEED; }
+  function inertia(mass, sx, sy, sz) { const h = Math.max(sy, 1.0), w = Math.max(Math.min(sx, sz), 1.0); return mass * (h * h + w * w) / 12.0; }
+  function upright(up, omega, inert) {
+    const cos = clamp(up[1], -1.0, 1.0), angle = Math.acos(cos);
+    let ax = 0.0, ay = 0.0, az = 0.0;
+    if (angle > 0.01) {
+      const cx = -up[2], cz = up[0], len = Math.sqrt(cx * cx + cz * cz);
+      if (len > 1.0E-9) { ax = cx / len * angle; az = cz / len * angle; }
+    }
+    const k = Math.max(inert, 1.0);
+    return [(UPRIGHT_KP * ax - UPRIGHT_KD * omega[0]) * k, (UPRIGHT_KP * ay - UPRIGHT_KD * omega[1]) * k, (UPRIGHT_KP * az - UPRIGHT_KD * omega[2]) * k];
+  }
+  return { G, DESIGN_SINK, DESIGN_MASS, DEPLOY_TICKS, BAG_TICKS, A_FIRE, FIRE_MARGIN, STOP_SPEED, BURN_TICKS, MIN_FIRE_HEIGHT, FALL_TRIGGER, TOUCH_TICKS,
+    sink, open, drag, shouldDeploy, fireLead, shouldFire, thrust, rocket, touched, inertia, upright };
+})();
 '''
 
 PAGE = r'''<title>降落伞</title>
@@ -320,14 +364,14 @@ button.primary { background: var(--accent-fill); border-color: var(--accent-fill
   </div>
   <aside class="panel">
     <header>
-      <p class="eyebrow">PC-3 · 伞兵伞 · 空投 · 重型空投 · 滑翔伞</p>
+      <p class="eyebrow">PC-4 · 伞兵伞 · 空投 · 重型空投 · 坦克伞降 · 滑翔伞</p>
       <h1>降落伞</h1>
       <div class="hazard" aria-hidden="true"></div>
       <p class="lede" id="lede"></p>
       <p class="note">伞的形状、动作和速度都和游戏里用同一套公式。</p>
     </header>
     <div class="row modes" role="group" aria-label="伞型">
-      <button type="button" data-mode="round" aria-pressed="true">降落伞</button><button type="button" data-mode="cargo">物资空投</button><button type="button" data-mode="heavy">重型空投</button><button type="button" data-mode="glider">滑翔伞</button>
+      <button type="button" data-mode="round" aria-pressed="true">降落伞</button><button type="button" data-mode="cargo">物资空投</button><button type="button" data-mode="heavy">重型空投</button><button type="button" data-mode="tank">坦克伞降</button><button type="button" data-mode="glider">滑翔伞</button>
     </div>
     <div class="row">
       <button class="primary" id="play" type="button">暂停</button>
@@ -355,7 +399,7 @@ button.primary { background: var(--accent-fill); border-color: var(--accent-fill
       <div><span>侧倾</span><span><span class="num" id="s-bank">0</span> <span class="unit">度</span></span></div>
     </div>
     <ul class="keys" id="keys"></ul>
-    <p class="note">网页里的示意，不是游戏截图。直升机、人、箱子和地面是示意方块；伞衣布料贴图用的是模组里的。</p>
+    <p class="note">网页里的示意，不是游戏截图。直升机、人、箱子、坦克和地面是示意方块；伞衣布料贴图用的是模组里的。</p>
   </aside>
 </div>
 __LIB__
@@ -363,6 +407,8 @@ __LIB__
 __SHAPE__
 (function () {
 const FABRIC = '__FABRIC__', FABRIC_ROUND = '__FABRIC_ROUND__';
+const RETRO_PROBE = 1.5;                                                  // the probes: short altimeter heads (RetroCanopyRenderer.PROBE_LEN)
+const BREAD_FX = __BREAD_FX__;                                            // the bread arsenal's rocket flame / smoke frames (RetroExhaust)
 const view = document.getElementById('view');
 const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -458,6 +504,78 @@ function riggingFor(pair) {
 }
 let packs = riggingFor(false);
 { const b2 = crateBox.clone(); crate2.add(b2); for (const y of [0.12, 0.86]) { const band = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.07, 1.0), ironMat); band.position.y = y; crate2.add(band); } }
+
+// PC-4: a tank (olive blocks, a stand-in for a player's VS tank: 8 long, 5 wide, 3 high, 60 t), the retro chute pack on
+// its rear deck; origin under the middle of its hull
+const tank = new THREE.Group(); scene.add(tank); tank.visible = false;
+const trackMat = new THREE.MeshLambertMaterial({ color: 0x2a2c28 }), metalMat = new THREE.MeshLambertMaterial({ color: 0x3b3e42 });
+function tb(x, y, z, m) { const b = new THREE.Mesh(unit, m || hullMat); b.position.set(x + .5, y + .5, z); b.castShadow = b.receiveShadow = true; tank.add(b); return b; }
+function tbox(m, x0, y0, z0, x1, y1, z1, parent) { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m);
+  b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = true; (parent || tank).add(b); return b; }
+for (let x = -4; x <= 3; x++) { tb(x, 0, -2, trackMat); tb(x, 0, 2, trackMat); for (let z = -1; z <= 1; z++) tb(x, 0, z); for (let z = -2; z <= 2; z++) if (!(x === -3 && z === 0)) tb(x, 1, z); }
+for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) tb(x, 2, z);
+tbox(metalMat, 2, 2.35, -0.15, 6.2, 2.65, 0.15);                        // the gun
+tb(-3, 1, 0);                                                             // the deck under the pack
+const tankPack = new THREE.Group(); tank.add(tankPack);                  // the pack block on the rear deck: tray, bundle, rocket
+const canvasMat = new THREE.MeshLambertMaterial({ color: 0x4d5535 }), webMat = new THREE.MeshLambertMaterial({ color: 0x857c58 });
+tbox(hullMat, -3 + 1 / 16, 2, -0.5 + 1 / 16, -2 - 1 / 16, 2 + 3 / 16, 0.5 - 1 / 16);
+const tankBundle = new THREE.Group(); tank.add(tankBundle);
+tbox(canvasMat, -3 + 2 / 16, 2 + 3 / 16, -0.5 + 2 / 16, -2 - 2 / 16, 2 + 11 / 16, 0.5 - 2 / 16, tankBundle);
+tbox(webMat, -2.5 - 1 / 16, 2 + 3 / 16, -0.5 + 1.7 / 16, -2.5 + 1 / 16, 2 + 11.25 / 16, 0.5 - 1.7 / 16, tankBundle);
+tbox(metalMat, -2.5 - 3 / 16, 2 + 11.3 / 16, -3 / 16, -2.5 + 3 / 16, 2 + 14.5 / 16, 3 / 16, tankBundle);
+// the canopies' rocket pack (hangs under the confluence once out): a drum, a warning band, four nozzles
+const rocket = new THREE.Group(); scene.add(rocket); rocket.visible = false;
+tbox(canvasMat, -0.36, -0.85, -0.36, 0.36, -0.15, 0.36, rocket);
+tbox(new THREE.MeshLambertMaterial({ color: 0xd8a72a }), -0.38, -0.62, -0.38, 0.38, -0.52, 0.38, rocket);
+tbox(metalMat, -0.12, -0.15, -0.12, 0.12, 0, 0.12, rocket);
+for (let n = 0; n < 4; n++) { const nx = n % 2 === 0 ? -0.2 : 0.2, nz = n < 2 ? -0.2 : 0.2; tbox(trackMat, nx - 0.09, -1.0, nz - 0.09, nx + 0.09, -0.85, nz + 0.09, rocket); }
+// the ground probes under the hull's ends, the slings to the helicopter
+const probes = [-3.4, 3.4].map(x => { const g = new THREE.Group(); g.position.set(x, 0, 0); tank.add(g);
+  tbox(new THREE.MeshLambertMaterial({ color: 0x6b6e70 }), -0.035, -RETRO_PROBE, -0.035, 0.035, 0, 0.035, g); tbox(metalMat, -0.12, -RETRO_PROBE - 0.05, -0.12, 0.12, -RETRO_PROBE + 0.03, 0.12, g); return g; });
+// PC-4 r5: the exhaust as RetroPlumeParticle draws it, on the bread arsenal's frames (rocketmissiletrail_3 1..8, newsmoke_2
+// 4..27): flame sprites small and fast down each canted jet (3-5 ticks, growing, white-yellow to orange, full bright);
+// smoke out of the flame tip that stops, swells, rises a little and drifts with the wind; tan dust blown out along the
+// ground in a lobe a nozzle; translucent, fading over the last of their life
+const fxTex = k => BREAD_FX[k].map(u => { const t = new THREE.TextureLoader().load(u); t.magFilter = t.minFilter = THREE.NearestFilter; return t; });
+const FX = { flame: fxTex('flame'), smoke: fxTex('smoke') };
+FX.dust = FX.smoke;
+const fxPool = [];
+for (let i = 0; i < 900; i++) { const mat = new THREE.SpriteMaterial({ map: FX.smoke[0], transparent: true, depthWrite: false, alphaTest: 0.02, fog: true });
+  const sp = new THREE.Sprite(mat); sp.visible = false; scene.add(sp); fxPool.push({ sp, live: false }); }
+const FX_WIND = [Math.cos(0.6) * 0.03, Math.sin(0.6) * 0.03];            // RetroPlumeParticle.WIND, one way in the demo
+function fxSpawn(kind, x, y, z, vx, vy, vz) {
+  const p = fxPool.find(q => !q.live); if (!p) return;
+  const speed = Math.hypot(vx, vy, vz), j = 0.85 + Math.random() * 0.3;
+  let life, s0, s1, a0, col;
+  if (kind === 'flame') { const k = Math.max(0.6, Math.min(1.3, speed / 1.1)); life = 3 + Math.floor(Math.random() * 3); s0 = 0.24 * k * j; s1 = 0.85 * k * j; a0 = 0.95; col = [1, 1, 1]; }
+  else if (kind === 'smoke') { life = 60 + Math.floor(Math.random() * 30); s0 = 0.9 * j; s1 = 3.4 * j; a0 = 0.92; const g = 0.86 + Math.random() * 0.1; col = [g, g * 0.98, g * 0.95]; }
+  else { life = 90 + Math.floor(Math.random() * 50); s0 = 0.7 * j; s1 = 4.0 * j; a0 = 0.85; const g = 0.9 + Math.random() * 0.1; col = [0.8 * g, 0.71 * g, 0.58 * g]; }
+  Object.assign(p, { live: true, kind, age: 0, life, s0, s1, a0, q: s0, a: a0, pos: [x, y, z], prev: [x, y, z], v: [vx, vy, vz] });
+  p.sp.material.color.setRGB(col[0], col[1], col[2]); p.sp.visible = true;
+}
+function fxTick() {
+  for (const p of fxPool) { if (!p.live) continue;
+    p.prev = p.pos.slice();
+    if (p.age++ >= p.life) { p.live = false; p.sp.visible = false; continue; }
+    const t = p.age / p.life;
+    if (p.kind === 'flame') for (let i = 0; i < 3; i++) p.v[i] *= 0.82;
+    else { const keep = p.kind === 'smoke' ? 0.96 : 0.9, rise = p.kind === 'smoke' ? 0.02 : 0.006;
+      p.v[0] = p.v[0] * keep + FX_WIND[0] * (1 - keep); p.v[1] = p.v[1] * keep + rise * (1 - keep); p.v[2] = p.v[2] * keep + FX_WIND[1] * (1 - keep);
+      if (p.v[1] < 0 && p.pos[1] + p.v[1] < 0.3) p.v[1] = 0; }              // the ground: spread along it, never into it
+    for (let i = 0; i < 3; i++) p.pos[i] += p.v[i];
+    p.q = p.s0 + (p.s1 - p.s0) * (1 - (1 - t) * (1 - t));
+    p.a = t < 0.55 ? p.a0 : p.a0 * Math.max(0, 1 - (t - 0.55) / 0.45); }
+}
+function fxDraw(pt) {
+  for (const p of fxPool) { if (!p.live) continue;
+    const frames = FX[p.kind], f = Math.min(frames.length - 1, Math.floor(p.age * (frames.length - 1) / p.life));
+    if (p.sp.material.map !== frames[f]) { p.sp.material.map = frames[f]; p.sp.material.needsUpdate = true; }
+    p.sp.material.opacity = p.a; p.sp.scale.set(p.q * 2, p.q * 2, 1);
+    p.sp.position.set(p.prev[0] + (p.pos[0] - p.prev[0]) * pt, p.prev[1] + (p.pos[1] - p.prev[1]) * pt, p.prev[2] + (p.pos[2] - p.prev[2]) * pt); }
+}
+function fxClear() { for (const p of fxPool) { p.live = false; p.sp.visible = false; } }
+const slingGeo = new THREE.BufferGeometry(), slingPos = new Float32Array(8 * 3); slingGeo.setAttribute('position', new THREE.BufferAttribute(slingPos, 3));
+const slings = new THREE.LineSegments(slingGeo, new THREE.LineBasicMaterial({ color: 0x3a3a36 })); slings.frustumCulled = false; scene.add(slings);
 
 // the fabric: the mod's canopy texture, tinted by the dye
 const fabric = new THREE.TextureLoader().load(FABRIC); fabric.magFilter = THREE.NearestFilter; fabric.minFilter = THREE.LinearMipmapLinearFilter;
@@ -618,20 +736,30 @@ const MODES = {
     keys: [['潜行右键箱子', '用物资空投伞打包：箱子连同里面的东西变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 10 格拉绳自动开伞'], ['对方块右键', '原地放回，不扔'], ['落地', '变回箱子；落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
   heavy: { dye: 6, freeFall: 0, lede: '重型空投：三顶伞集束，吊一个大箱子（两半一起打包，落地原样放回）。三顶伞挨得很近、互相挤着（挤到的一面压平，照实拍照片），一顶比一顶晚一点打开，各自起伏；掉下 18 格才拉绳开伞，约 5.4 格/秒落下；落地后三顶伞各自倒向外侧，铺在大箱子周围。',
     keys: [['潜行右键大箱子', '用重型空投伞打包：大箱子两半连同东西一起变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 18 格拉绳，三顶伞先后打开'], ['对方块右键', '原地放回（两半都有地方才行）'], ['落地', '大箱子原样放回；放不下、落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
+  tank: { dye: 0, freeFall: 0, lede: '坦克伞降（火箭反推）：火箭反推伞包放在 VS 坦克的后甲板上。直升机吊着坦克，脱钩后坦克自由落体；下落超过 12 m/s、离地 20 m 以上时自动开伞，三顶大伞（比重型空投大一号）拉出，同时把歪着的车身慢慢扶正；约 8 m/s 稳定下降，车底垂下两根测高探头。反推火箭包挂在伞绳汇合点，离坦克顶部约 10 m，四根长吊索从那里拉到车体四角，火焰喷不到车上。伞包按自己的下降速度算出该提前几秒点火：至少离地 80 m 就开始反推减速（8 m/s 时提前 10 秒），越重下降越快、提前越多；伞绳上的反推火箭从此一路匀减速推到地面，越接近地面伞拉得越少、火箭推得越多，尾焰越来越大，最后约 0.5 m/s 轻轻落地；停稳后伞绳脱开，三顶伞倒在坦克周围。尾焰和烟用的是模组面包军火库现成的火箭粒子。',
+    keys: [['放在坦克甲板上', '火箭反推伞包放在 VS 坦克（任何 VS 船）上'], ['自动开伞', '下落超过 12 m/s 持续 5 tick，且离地 20 m 以上'], ['红石脉冲', '立即开伞'], ['右键伞包', '显示状态'], ['重型空投伞右键', '用过的伞包重新装伞（伞衣颜色跟着染色）']] },
   glider: { dye: 0, freeFall: 20, lede: '滑翔伞：方形翼伞，空中右键开伞。伞衣从中间往两边鼓起，然后滑翔、俯冲、刹车、转弯侧倾，落地前拉平；着地后伞衣向前倾倒，平铺在地上。',
     keys: [['右键伞包', '在空中开伞'], ['W / S', '俯冲加速 / 刹车减速'], ['A / D', '左转 / 右转，伞衣跟着侧倾'], ['空格', '落地前拉平，约一秒几乎不降，按太久会失速'], ['按住潜行 1 秒', '割伞（伞衣飞走，人自由落体）']] },
 };
 const NAMES = { ride: '直升机上', fall: '自由落体', thrown: '扔出舱门', open: '开伞中', glide: '滑翔', descent: '下降', left: '左转', right: '右转', dive: '俯冲', brake: '刹车',
-  slip: '前滑', hold: '后拉停住', flare: '拉平', landed: '着陆', down: '落地' };
+  slip: '前滑', hold: '后拉停住', flare: '拉平', landed: '着陆', down: '落地', firing: '反推点火', braked: '反推熄火' };
 const KEYN = { '': '—', w: 'W', s: 'S', a: 'A', d: 'D', jump: '空格', use: '右键伞包', drop: '右键扔出' };
 let mode = 'round', speed = 1, playing = true, manual = false, S;
 const keys = {};
-const HELI_Y = 80, EXIT_T = 40, STATIC_DROP = 10, CLUSTER_DROP = 18, STATIC_MAX = 40, DOOR = [0.5, 0, 1.6];
+let HELI_Y = 80;                                                          // the tank is carried higher (setMode): it brakes from 80 m up
+const EXIT_T = 40, STATIC_DROP = 10, CLUSTER_DROP = 18, STATIC_MAX = 40, DOOR = [0.5, 0, 1.6];
+// PC-4: the tank (RetroCanopyEntity / RetroCanopyRenderer): 60 t, the pack's top, the slings' ends (the hull's corner
+// blocks), its box; hung SLING under the helicopter until let go
+const TANK = { mass: 60000, attach: [-2.5, 3.0, 0], corners: [[-3.9, 2, -2.4], [-3.9, 2, 2.4], [3.9, 2, -2.4], [3.9, 2, 2.4]], box: [8, 3, 5],
+  iReal: 60000 * (64 + 9) / 12, SLING: 10, SCALE: 1.6, LIFT: 10.0 };
+TANK.RAISE = TANK.LIFT - RS.CONFLUENCE * TANK.SCALE;                     // RetroCanopyEntity.LIFT / RAISE: the rocket pack 10 m over the pack
 const isCargo = () => mode === 'cargo' || mode === 'heavy';
 function say(t) { if (S.silent) return; const e = els('toast'); e.textContent = t; e.hidden = false; S.toastT = 60; }
 function reset() {
   S = { t: 0, phase: 'ride', heliX: -70, man: new THREE.Vector3(-70, HELI_Y, 1.6), v: [0.45, 0, 0], yaw: -90, flight: null, deployT: -1, landedT: -1,
-    bank: 0, prevBank: 0, pitch: 0, prevPitch: 0, key: '', toastT: 0, sink: 0, glide: 0, prev: null, silent: false, flaring: false, age: 0 };
+    bank: 0, prevBank: 0, pitch: 0, prevPitch: 0, key: '', toastT: 0, sink: 0, glide: 0, prev: null, silent: false, flaring: false, age: 0,
+    tk: { v: [9, 0, 0], th: 0, prevTh: 0, w: 0, fast: 0, age: -1, st: 'fall', burn: 0, touch: 0, stT: 0, fireT: -1 } };
+  fxClear();
   els('toast').hidden = true;
 }
 function input() {
@@ -656,11 +784,17 @@ function input() {
 }
 function tick() {
   S.t++;
+  fxTick();
   S.prevBank = S.bank; S.prevPitch = S.pitch; S.prev = S.man.clone();
   // the helicopter crosses at 9 blocks a second
   S.heliX += 0.45;
   const M = MODES[mode];
-  if (S.phase === 'ride') {
+  if (S.phase === 'ride' && mode === 'tank') {
+    S.man.set(S.heliX - 0.5, HELI_Y - 1 - TANK.SLING - 3, 0.5);
+    if (S.t === EXIT_T) { S.phase = 'fall'; S.tk.w = -0.22; say('脱钩：坦克自由落体，车头往下栽'); }
+  } else if (mode === 'tank' && S.phase !== 'landed' && S.phase !== 'ride') {
+    tankTick();
+  } else if (S.phase === 'ride') {
     S.man.set(S.heliX + DOOR[0], HELI_Y, DOOR[2]);
     if (S.t === EXIT_T) {
       if (isCargo()) { S.phase = 'thrown'; S.yaw = 0; S.flight = PM.start(0, 0.05, 0.45, 0); S.age = 0; S.openedAt = -1; S.throwY = S.man.y; S.key = 'drop'; say('对空中右键：空投物资箱扔出舱门'); }
@@ -703,13 +837,74 @@ function tick() {
   if (S.toastT > 0 && --S.toastT === 0) els('toast').hidden = true;
 }
 
+// PC-4: one tick of the tank, as RetroCanopyEntity flies its ship (one force a tick, the physics in six substeps)
+function tankTick() {
+  const T = S.tk, m = TANK.mass, h = S.man.y;
+  T.prevTh = T.th; T.stT++;
+  if (T.age < 0) { T.fast = T.v[1] < RM.FALL_TRIGGER ? T.fast + 1 : 0;
+    if (RM.shouldDeploy(T.fast, h)) { T.age = 0; T.st = 'open'; say('下落超过 12 m/s、离地 20 m 以上：伞包自动开伞'); } }
+  else T.age++;
+  S.deployT = T.age;
+  let F = [0, -m * RM.G, 0], tau = 0;
+  if (T.age >= 0) {
+    const o = RM.open(T.age), d = RM.drag(T.v, m, o);
+    // the rockets (RetroMath.rocket): lit when the time left to the ground at its own sink comes down to the lead
+    const thrust = T.st !== 'braked' && T.age > RM.BAG_TICKS ? RM.rocket(m, T.v[1], h, d[1]) : 0;
+    if (thrust > 0) {
+      if (T.st !== 'firing') { T.st = 'firing'; T.flash = true; if (T.fireT < 0) { T.fireT = S.t;
+        say('下降 ' + (-T.v[1]).toFixed(1) + ' m/s，按这个速度还剩 ' + (h / -T.v[1]).toFixed(1) + ' 秒着地：离地 ' + h.toFixed(1) + ' m 反推点火'); } }
+      if (++T.burn > RM.BURN_TICKS) { T.st = 'braked'; T.stT = 0; }
+    } else if (T.st === 'firing') { T.st = T.burn > 0 && T.v[1] >= -RM.STOP_SPEED ? 'braked' : 'open'; T.stT = 0; }
+    T.throttle = thrust / (m * RM.G);
+    if (T.st === 'firing') tankExhaust(T, h);
+    F = [d[0], d[1] + thrust - m * RM.G, d[2]];
+    tau = RM.upright([-Math.sin(T.th), Math.cos(T.th), 0], [0, 0, T.w], RM.inertia(m, TANK.box[0], TANK.box[1], TANK.box[2]))[2] * o;
+    T.touch = RM.touched(h, T.v[1]) ? T.touch + 1 : 0;
+    if (T.touch >= RM.TOUCH_TICKS && T.age > RM.DEPLOY_TICKS || T.st === 'braked' && T.stT > 40 && h < 2) {
+      S.phase = 'landed'; S.landedT = 0; S.sink = S.glide = 0; say('停稳：伞绳脱开，三顶伞倒在坦克周围'); return; }
+  }
+  for (let s = 0; s < 6; s++) {
+    const dt = 0.05 / 6;
+    if (S.man.y > 0) { for (let i = 0; i < 3; i++) T.v[i] += F[i] / m * dt; S.man.x += T.v[0] * dt; S.man.y += T.v[1] * dt; S.man.z += T.v[2] * dt;
+      T.w += tau / TANK.iReal * dt; T.th += T.w * dt; }
+    if (S.man.y <= 0) { if (T.v[1] < -0.01) { T.touchV = -T.v[1]; say('着地 ' + T.touchV.toFixed(1) + ' m/s'); } S.man.y = 0; T.v = [0, 0, 0]; T.w = 0; T.th *= 0.8; }
+  }
+  S.phase = T.age < 0 ? 'fall' : T.st === 'firing' ? 'firing' : T.st === 'braked' ? 'braked' : T.age < RM.DEPLOY_TICKS ? 'open' : 'descent';
+  S.sink = -T.v[1]; S.glide = Math.hypot(T.v[0], T.v[2]); S.bank = T.th * 180 / Math.PI; S.prevBank = T.prevTh * 180 / Math.PI;
+}
+// RetroExhaust, one tick (PC-4 r5): a cone of flame down each canted jet (more and faster the harder it pushes), smoke out
+// of the flame tips (nozzle pairs taking turns), and once the jets reach the ground, dust blown out along it a lobe a nozzle
+const RX = { CANT: 0.5, flameSpeed: t => 0.6 + 0.6 * Math.min(1, Math.max(0, t)), reach: t => 6 + 12 * Math.min(1, Math.max(0, t)),
+  smoke: t => Math.min(1, Math.max(0.15, 0.1 + 1.2 * t)),
+  flames: t => 1 + Math.round(2 * Math.min(1, Math.max(0, t))) };
+function tankExhaust(T, h) {
+  const at = tankAt(TANK.attach, T.th, S.man), cx = at[0], cy = at[1] + TANK.LIFT - 1.0, cz = at[2];
+  const out = Math.sin(RX.CANT) / Math.SQRT2, down = Math.cos(RX.CANT), thr = T.throttle, speed = RX.flameSpeed(thr), R = Math.random;
+  if (T.flash) { T.flash = false;                                         // ignition: a burst, a ring of smoke pushed out all round
+    for (let k = 0; k < 14; k++) { const a = R() * Math.PI * 2, s = 1.4 + R() * 0.4; fxSpawn('flame', cx, cy, cz, Math.cos(a) * 0.6 * s, -0.7 * s, Math.sin(a) * 0.6 * s); }
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + R() * 0.5, s = 0.8 + R() * 0.4; fxSpawn('smoke', cx + Math.cos(a) * 0.5, cy - 0.6, cz + Math.sin(a) * 0.5, Math.cos(a) * s, -0.3 * s, Math.sin(a) * s); } }
+  const smoke = RX.smoke(thr);
+  for (let n = 0; n < 4; n++) { const sx = n % 2 === 0 ? -1 : 1, sz = n < 2 ? -1 : 1, dx = sx * out, dy = -down, dz = sz * out, nx = cx + sx * 0.2, nz = cz + sz * 0.2;
+    for (let k = RX.flames(thr); k > 0; k--) { const s = speed * (0.9 + R() * 0.2), j = 0.06;
+      fxSpawn('flame', nx + (R() - 0.5) * 0.1, cy, nz + (R() - 0.5) * 0.1, (dx + (R() - 0.5) * j) * s, (dy + (R() - 0.5) * j) * s, (dz + (R() - 0.5) * j) * s); }
+    if (R() < smoke) { const s = 0.9 + 0.7 * speed, tip = 0.6 + 1.6 * speed + R() * s;
+      fxSpawn('smoke', nx + dx * tip, cy + dy * tip, nz + dz * tip, (dx + (R() - 0.5) * 0.35) * s, dy * s, (dz + (R() - 0.5) * 0.35) * s); } }
+  const drop = cy - 0, reach = RX.reach(thr);
+  if (drop > 0 && drop < reach) { const near = 1 - drop / reach;
+    for (let n = 0; n < 4; n++) { if (R() > 0.35 + 0.65 * near) continue;
+      const sx = n % 2 === 0 ? -1 : 1, sz = n < 2 ? -1 : 1, lobe = Math.atan2(sz, sx) + (R() - 0.5) * 0.7, hit = drop * Math.tan(RX.CANT) + 0.6 + R() * 1.2, s = 0.3 + 0.55 * near;
+      fxSpawn('dust', cx + Math.cos(lobe) * hit, 0.3, cz + Math.sin(lobe) * hit, Math.cos(lobe) * s, 0.03 + R() * 0.04, Math.sin(lobe) * s); } }
+}
+// a tank-local point, turned by its pitch th (about z) and put at p
+const tankAt = (q, th, p) => [p.x + q[0] * Math.cos(th) - q[1] * Math.sin(th), p.y + q[0] * Math.sin(th) + q[1] * Math.cos(th), p.z + q[2]];
+
 // ---- drawing ----
 function draw(pt) {
   const hx = S.heliX - 0.45 * (1 - pt);
   heli.position.set(hx, HELI_Y, 0); heli.rotation.y = 0;
   rotor.rotation.y += reduce ? 0.02 : 0.55;
   const p = S.prev ? S.prev.clone().lerp(S.man, pt) : S.man.clone();
-  const cargo = isCargo(), heavy = mode === 'heavy', round = mode === 'round';
+  const cargo = isCargo(), heavy = mode === 'heavy', round = mode === 'round', tk = mode === 'tank';
   const landed = S.phase === 'landed', collapse = landed ? Math.min(1, (S.landedT + pt) / 32) : 0;
   const deploy = S.deployT + (landed ? 0 : pt), time = S.t + pt;
   // the jumper: in the door (airdrop), falling, or hanging under the canopy
@@ -724,6 +919,7 @@ function draw(pt) {
   legL.rotation.x = freeFall ? 0.5 : under ? (round ? 0.04 : -0.04) : 0; legR.rotation.x = freeFall ? 0.5 : under ? (round ? 0.04 : 0.1) : 0;
   man.rotation.x = freeFall ? 1.2 : 0;
   pack.visible = cargo || S.deployT < 0;
+  man.visible = !tk;
   // the crate (the chest it carries stands there once landed)
   crate.visible = cargo && S.phase !== 'ride'; crate2.visible = heavy; rigging.visible = !landed;
   for (const pk of packs) pk.visible = S.deployT < 0;
@@ -731,7 +927,8 @@ function draw(pt) {
   // the canopies
   rig.visible = mode === 'glider' && S.deployT >= 0;
   rrig.visible = !rig.visible && S.deployT >= 0 && (round || cargo) && !heavy;
-  krig.visible = heavy && S.deployT >= 0;
+  krig.visible = (heavy || tk) && S.deployT >= 0; krig.scale.setScalar(tk ? TANK.SCALE : 1);
+  drawTank(tk, p, pt, landed, collapse, deploy, time);
   const bank = S.prevBank + (S.bank - S.prevBank) * pt, pitch = S.prevPitch + (S.pitch - S.prevPitch) * pt;
   if (rig.visible) {
     rig.position.set(p.x, p.y + PS.SHOULDER, p.z); rig.rotation.y = -S.yaw * Math.PI / 180;
@@ -746,17 +943,43 @@ function draw(pt) {
     buildRound(deploy, time, collapse, cargo ? swing[0] * calm : pitch + swing[0] * calm, cargo ? swing[1] * calm : bank + swing[1] * calm,
       ground, landed ? RS.drape(collapse) : 0, risers);
   }
-  if (krig.visible) {
+  if (krig.visible && heavy) {
     // over the middle of the double chest's top, unturned (it stands as it will be put down)
     const swing = RS.swing(time, deploy), calm = 0.36 * (1 - collapse), ground = landed ? -1 + 0.03 : -99;
     krig.position.set(p.x + 0.5, p.y + 1, p.z); krig.rotation.y = 0;
     const corners = [[-0.95, 0, -0.45], [-0.95, 0, 0.45], [0.95, 0, -0.45], [0.95, 0, 0.45]];
     buildCluster(deploy, time, collapse, swing[0] * calm, swing[1] * calm, ground, landed ? RS.drape(collapse) : 0, corners);
   }
-  els('hud-phase').textContent = NAMES[landed && cargo ? 'down' : S.phase]; els('hud-key').textContent = KEYN[S.key] || '—'; els('hud-alt').textContent = Math.max(0, p.y).toFixed(0) + ' 格';
-  els('s-alt').textContent = Math.max(0, p.y).toFixed(1); els('s-sink').textContent = S.phase === 'fall' ? (-S.v[1] * 20).toFixed(1) : S.sink.toFixed(1);
+  els('hud-phase').textContent = tk && S.phase === 'ride' ? '吊运中' : NAMES[landed && cargo ? 'down' : S.phase]; els('hud-key').textContent = KEYN[S.key] || '—'; els('hud-alt').textContent = Math.max(0, p.y).toFixed(0) + ' 格';
+  els('s-alt').textContent = Math.max(0, p.y).toFixed(1); els('s-sink').textContent = S.phase === 'fall' && !tk ? (-S.v[1] * 20).toFixed(1) : S.sink.toFixed(1);
   els('s-glide').textContent = S.glide.toFixed(1); els('s-bank').textContent = S.bank.toFixed(0);
   sun.position.set(p.x - 30, p.y + 70, p.z + 25); sun.target.position.copy(p);
+}
+
+// PC-4: the tank, its pack, the cluster a size up on the slings to its corner blocks, the rocket pack, probes, the exhaust
+function drawTank(tk, p, pt, landed, collapse, deploy, time) {
+  tank.visible = tk; slings.visible = tk && S.phase === 'ride';
+  fxDraw(pt);
+  if (!tk) { rocket.visible = false; return; }
+  const T = S.tk, th = T.prevTh + (T.th - T.prevTh) * pt;
+  tank.position.copy(p); tank.rotation.set(0, 0, th);
+  tankBundle.visible = S.deployT < 0;
+  probes.forEach(g => g.visible = S.deployT >= 0 && !landed);
+  probes.forEach(g => g.rotation.z = -th);                                // they hang straight down
+  if (slings.visible) { let n = 0; for (const c of TANK.corners) { const w = tankAt(c, th, p);
+    slingPos.set([S.heliX - 0.45 * (1 - pt) - 0.5 + c[0] * 0.3, HELI_Y - 1, 0.5 + c[2] * 0.3], n * 6); slingPos.set(w, n * 6 + 3); n++; }
+    slingGeo.attributes.position.needsUpdate = true; }
+  rocket.visible = S.deployT >= 0;
+  if (S.deployT >= 0) {
+    const k = TANK.SCALE, at = tankAt(TANK.attach, th, p), swing = RS.swing(time, deploy), calm = 0.3 * (1 - collapse);
+    const R = TANK.RAISE, pitch = swing[0] * calm, bank = swing[1] * calm, ground = landed ? (0 - at[1] - R) / k + 0.03 : -99;
+    krig.position.set(at[0], at[1] + R, at[2]); krig.rotation.y = 0;           // the cluster RAISE over the pack: long slings
+    const corners = TANK.corners.map(c => { const w = tankAt(c, th, p); return [(w[0] - at[0]) / k, (w[1] - at[1] - R) / k, (w[2] - at[2]) / k]; });
+    buildCluster(deploy, time, collapse, pitch, bank, ground, landed ? RS.drape(collapse) : 0, corners);
+    const c = collapse * collapse * (3 - 2 * collapse);
+    const conf = PS.frame([0, ground > -9 ? RS.CONFLUENCE + (ground - RS.CONFLUENCE) * c : RS.CONFLUENCE, 0], pitch, bank);
+    rocket.position.set(at[0] + conf[0] * k, at[1] + R + conf[1] * k, at[2] + conf[2] * k);
+  }
 }
 
 // ---- camera ----
@@ -765,7 +988,15 @@ const goal = new THREE.Vector3(), look = new THREE.Vector3();
 function shot(pt) {
   const p = S.prev ? S.prev.clone().lerp(S.man, pt) : S.man; const yaw = -S.yaw * Math.PI / 180;
   const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), side = new THREE.Vector3(fwd.z, 0, -fwd.x);
-  const big = mode !== 'glider', huge = mode === 'heavy', early = S.phase === 'ride' || S.phase === 'fall' || (big && S.deployT < 22);
+  const big = mode !== 'glider', huge = mode === 'heavy', tk = mode === 'tank', early = S.phase === 'ride' || S.phase === 'fall' || (big && S.deployT < 22);
+  if (tk && camMode !== 'free') {
+    const k = Math.min(1, Math.max(0, S.deployT + pt) / 20);
+    if (camMode === 'follow') { goal.copy(p).add(new THREE.Vector3(-30 - 8 * k, 4 + 8 * k, 34 + 20 * k)); look.copy(p).add(new THREE.Vector3(0, 3 + 14 * k, 0)); }
+    else if (camMode === 'side') { goal.copy(p).add(new THREE.Vector3(4, 14, 66)); look.copy(p).add(new THREE.Vector3(0, 16, 0)); }
+    else if (camMode === 'below') { goal.set(zone.position.x + 18, 1.7, zone.position.z + 24); look.copy(p).add(new THREE.Vector3(0, 10, 0)); }
+    else { goal.copy(p).add(new THREE.Vector3(0.2, 3.6, 0.6)); look.copy(p).add(new THREE.Vector3(-1, 20, 1)); }
+    return;
+  }
   // the door and the opening from the side (the streamer and the helicopter both in view), then behind
   if (camMode === 'follow' && early) { const k = big ? Math.min(1, Math.max(0, S.deployT + pt) / 8) : 0;
     goal.copy(p).add(new THREE.Vector3(-7, -2 + 2 * k, 24 + 4 * k)); look.copy(p).add(new THREE.Vector3(0, 0.5 + 4 * k, 0)); }
@@ -793,18 +1024,19 @@ size(); addEventListener('resize', size);
 // a mode: its words, its keys, its colour; the drop zone where its scripted flight lands, no tree in it
 const TREE_AT = trees.map(t => t.position.clone());
 function setMode(m) {
-  mode = m; setPressed('[data-mode]', document.querySelector(`[data-mode="${m}"]`));
+  mode = m; HELI_Y = m === 'tank' ? 200 : 80; setPressed('[data-mode]', document.querySelector(`[data-mode="${m}"]`));
   const M = MODES[m]; els('lede').textContent = M.lede;
   const ul = els('keys'); ul.textContent = '';
   for (const [k, t] of M.keys) { const li = document.createElement('li'), kb = document.createElement('kbd'), sp = document.createElement('span'); kb.textContent = k; sp.textContent = t; li.append(kb, sp); ul.append(li); }
-  const cg = m === 'cargo' || m === 'heavy', man = els('manual'); man.disabled = cg; if (cg) { man.checked = false; manual = false; }
+  const cg = m === 'cargo' || m === 'heavy' || m === 'tank', man = els('manual'); man.disabled = cg; if (cg) { man.checked = false; manual = false; }
   els('restart').textContent = cg ? '再投一次' : '再跳一次';
   packs = riggingFor(m === 'heavy');
   pickColor(M.dye);
   reset(); S.silent = true; while (S.phase !== 'landed' && S.t < 3000) tick();
   zone.position.set(S.man.x, 0.01, S.man.z);
+  const clear = m === 'tank' ? 64 : 18;                                   // the tank's camera stands far back: keep its line clear
   trees.forEach((t, i) => { t.position.copy(TREE_AT[i]); const dx = t.position.x - zone.position.x, dz = t.position.z - zone.position.z, d = Math.hypot(dx, dz);
-    if (d < 14) t.position.set(zone.position.x + dx / (d || 1) * 18, 0, zone.position.z + dz / (d || 1) * 18); });
+    if (d < clear - 4) t.position.set(zone.position.x + dx / (d || 1) * clear, 0, zone.position.z + dz / (d || 1) * clear); });
   reset(); for (let i = 0; i < 30; i++) tick(); snap = true;
 }
 document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { setMode(b.dataset.mode); playing = true; playBtn.textContent = '暂停'; }));
@@ -826,6 +1058,14 @@ requestAnimationFrame(frame);
 </script>'''
 
 
+def bread_fx():
+    """PC-4 r5: the bread arsenal's particle frames the retro exhaust uses, as data URIs - as particles/retro_*.json name
+    them: rocketmissiletrail_3 1..8 (the flame), newsmoke_2 4..27 (smoke and dust)."""
+    tex = RES / "textures/particle"
+    uri = lambda n: "data:image/png;base64," + base64.b64encode((tex / f"{n}.png").read_bytes()).decode()
+    return {"flame": [uri(f"rocketmissiletrail_3_{i}") for i in range(1, 9)], "smoke": [uri(f"newsmoke_2_{i}") for i in range(4, 28)]}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
@@ -839,6 +1079,7 @@ def main():
         lib = "<script>" + (d / "three.min.js").read_text(encoding="utf-8") + "</script>\n<script>" + \
               (d / "OrbitControls.js").read_text(encoding="utf-8") + "</script>"
     html = PAGE.replace("__LIB__", lib).replace("__SHAPE__", SHAPE_JS).replace("__FABRIC__", fabric).replace("__FABRIC_ROUND__", fabric_round)
+    html = html.replace("__BREAD_FX__", json.dumps(bread_fx()))
     if a.three:
         html = ('<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" '
                 'content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body>'
