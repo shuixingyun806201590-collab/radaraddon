@@ -26,7 +26,7 @@ public final class ParachuteClientSetup {
 	@SubscribeEvent
 	public static void colors(RegisterColorHandlersEvent.Item e) {
 		e.register((stack, layer) -> layer == 0 && stack.getItem() instanceof DyeableLeatherItem d ? d.getColor(stack) : -1,
-				ParachuteRegistry.PARAGLIDER.get(), ParachuteRegistry.PACK.get(), ParachuteRegistry.CARGO_CHUTE.get());
+				ParachuteRegistry.PARAGLIDER.get(), ParachuteRegistry.PACK.get(), ParachuteRegistry.CARGO_CHUTE.get(), ParachuteRegistry.HEAVY_CARGO_CHUTE.get());
 		e.register((stack, layer) -> layer == 0 ? AirdropCrateItem.color(stack) : -1, ParachuteRegistry.AIRDROP_CRATE.get());
 	}
 }

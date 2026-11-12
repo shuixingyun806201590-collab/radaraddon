@@ -2610,12 +2610,17 @@
   "item.radaraddon.parachute.tip1": "Use in the air to pull the round canopy (dye it like leather)",
   "item.radaraddon.parachute.tip2": "Under canopy: W / S slip forward / hold with the risers, A / D turn slowly, hold sneak 1 s to cut away",
   "item.radaraddon.cargo_chute": "Cargo Chute",
-  "item.radaraddon.cargo_chute.tip1": "Sneak-use on a chest or barrel: packs it, contents and all, into an airdrop crate",
+  "item.radaraddon.cargo_chute.tip1": "Sneak-use on a chest or barrel: packs it, contents and all, into an airdrop crate (a double chest needs the heavy chute)",
   "item.radaraddon.cargo_chute.tip2": "Dye it like leather (the canopy's colour)",
   "item.radaraddon.airdrop_crate": "Airdrop Crate",
   "item.radaraddon.airdrop_crate.holds": "Holds: %s",
   "item.radaraddon.airdrop_crate.tip1": "Use into the air to throw it out: the static line opens the chute, it lands as the chest again",
   "item.radaraddon.airdrop_crate.tip2": "Use on a block to put it back down there",
   "entity.radaraddon.parachute": "Parachute",
-  "entity.radaraddon.airdrop_crate": "Airdrop Crate"
+  "entity.radaraddon.airdrop_crate": "Airdrop Crate",
+  "item.radaraddon.heavy_cargo_chute": "Heavy Cargo Chute",
+  "item.radaraddon.heavy_cargo_chute.tip1": "A cluster of three: sneak-use on a chest, a double chest or a barrel to pack it, contents and all, into an airdrop crate",
+  "item.radaraddon.heavy_cargo_chute.tip2": "A double chest goes in whole and comes down as it stood; dye it like leather",
+  "item.radaraddon.airdrop_crate.holds_pair": "Holds: a double chest (%s x2)",
+  "item.radaraddon.airdrop_crate.cluster": "Under a cluster of three canopies"
 }

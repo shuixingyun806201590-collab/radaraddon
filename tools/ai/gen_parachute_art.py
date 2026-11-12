@@ -10,6 +10,8 @@ parachute is round, and an airdrop chute too): the canopy fabric and the item ic
     wider, softer, a bulging bottom - its straps, and the yellow static line stowed across the top with its hook;
   - cargo chute (cargo_chute.png, tinted; cargo_chute_rig.png, not): the canopy rolled in a bundle, tie bands, the
     steel clevis and the dark suspension webbing;
+  - heavy cargo chute (heavy_cargo_chute.png, tinted: three bundles, one over two; heavy_cargo_chute_rig.png, not: their
+    bands and the one clevis they gather to - user 11-12 "三个伞的");
   - airdrop crate (airdrop_crate.png, tinted: the chute on top; airdrop_crate_wood.png, not: the crate).
 Every pack's tinted layer is light greys so the dye shows.
 Run: python tools/ai/gen_parachute_art.py
@@ -177,6 +179,39 @@ def cargo_rig():
     return im
 
 
+def heavy_chute():
+    """Tinted: three canopy bundles, one over two (a cluster's packs)."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    light, mid, edge = hx("#e8e8e8"), hx("#cfcfcf"), hx("#6e6e6e")
+    for (ox, oy) in ((4, 2), (0, 8), (8, 8)):
+        rows = {0: (1, 6), 1: (0, 7), 2: (0, 7), 3: (0, 7), 4: (0, 7), 5: (1, 6)}
+        for y, (a, b) in rows.items():
+            for x in range(a, b + 1):
+                px[ox + x, oy + y] = light if (x + y) % 4 else mid
+            px[ox + a, oy + y] = edge
+            px[ox + b, oy + y] = edge
+        for x in range(1, 7):
+            px[ox + x, oy] = edge
+            px[ox + x, oy + 5] = edge
+    return im
+
+
+def heavy_rig():
+    """Untinted: a band round each bundle, the webbing gathered to one steel clevis."""
+    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    px = im.load()
+    band, steel, steel_dk = hx("#3b3f2c"), hx("#c4c8cc"), hx("#7d8186")
+    for (ox, oy) in ((4, 2), (0, 8), (8, 8)):
+        for y in range(oy, oy + 6):
+            px[ox + 3, y] = band
+            px[ox + 4, y] = band
+    for (x, y) in ((7, 0), (8, 0), (7, 1), (8, 1)):
+        px[x, y] = steel
+    px[7, 1] = steel_dk
+    return im
+
+
 def crate_chute():
     """Tinted: the chute bundle on the crate's lid, its lines to the corners."""
     im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
@@ -230,11 +265,14 @@ def main():
     round_straps().save(RES / "textures/item/parachute_straps.png")
     cargo_chute().save(RES / "textures/item/cargo_chute.png")
     cargo_rig().save(RES / "textures/item/cargo_chute_rig.png")
+    heavy_chute().save(RES / "textures/item/heavy_cargo_chute.png")
+    heavy_rig().save(RES / "textures/item/heavy_cargo_chute_rig.png")
     crate_chute().save(RES / "textures/item/airdrop_crate.png")
     crate_wood().save(RES / "textures/item/airdrop_crate_wood.png")
     model("paraglider", "paraglider_straps")
     model("parachute", "parachute_straps")
     model("cargo_chute", "cargo_chute_rig")
+    model("heavy_cargo_chute", "heavy_cargo_chute_rig")
     model("airdrop_crate", "airdrop_crate_wood")
     print("canopy art written")
 

@@ -265,7 +265,75 @@ public final class ChuteHarness {
 		boolean rfin = true;
 		for (double t = 0; t < 40; t += 0.5) for (double c = 0; c <= 1; c += 0.1) for (double[] q : rpts(t, t, c, 6, -12)) for (double v : q) rfin &= Double.isFinite(v);
 		ok(rfin, "R12. finite everywhere");
+		clusterChecks();
 		System.out.println("HARNESS fails=" + fails);
+	}
+
+	/** K. a heavy airdrop: a cluster of three canopies (PC-3). */
+	static void clusterChecks() {
+		// ---- K. a heavy airdrop: a cluster of three canopies (PC-3) ----
+		double[] kc = ParachuteMath.start(0.3, 0.05, 0.0, 0.0); for (int t = -10; t < 140; t++) ParachuteMath.stepCluster(kc, t);
+		ok(Math.abs(kc[ParachuteMath.VY] + ParachuteMath.CLUSTER_SINK) < 0.01 && horiz(kc) < 0.01 && ParachuteMath.landingDamage(ParachuteMath.CLUSTER_SINK) == 0,
+				"K1. cluster: straight down at CLUSTER_SINK " + kc[ParachuteMath.VY]);
+		// open: each canopy keeps to its own third round the axis (they never cut into each other), over time
+		boolean apart = true; String apartAt = "";
+		for (double t = 0; t < 200; t += 3) for (int k = 0; k < RoundShape.CLUSTER; k++) for (int g = 0; g < RoundShape.GORES; g += 2)
+			for (double u : new double[] {0, 0.5}) for (double sv : new double[] {0, 0.5, 0.8, 1}) {
+				double[] q = RoundShape.clusterPlace(k, g, u, sv, true, 80, t, 0, 0, 0, 0, -1);
+				double home = 2 * Math.PI * k / RoundShape.CLUSTER, ang = Math.atan2(q[0], q[2]), dAng = Math.abs(Math.atan2(Math.sin(ang - home), Math.cos(ang - home)));
+				if (Math.hypot(q[0], q[2]) > 0.3 && dAng > Math.PI / 3 - 0.02) { apart = false; apartAt = k + "/" + g + "/" + sv + " @" + t; }
+			}
+		ok(apart, "K2. the three canopies keep apart (each in its own third): " + apartAt);
+		double[] crown0 = RoundShape.clusterPlace(0, 0, 0.5, 0, true, 80, 0, 0, 0, 0, 0, -1);
+		ok(crown0[1] > 8 && crown0[1] < 12 && crown0[2] > 3, "K2. splayed outward and up: crown at " + crown0[1] + " / " + crown0[2]);
+		// they open a little apart: the third behind the first half way through
+		double kh = 20; double f0 = RoundShape.fill(1.0, RoundShape.clusterDeploy(0, kh)), f2 = RoundShape.fill(1.0, RoundShape.clusterDeploy(2, kh));
+		ok(f0 > f2 + 0.15, "K3. they open a little apart: " + f0 + " / " + f2);
+		// smooth through the pulls, the inflations and the collapse
+		double kw = 0; double[][] kprev = null;
+		for (double t = 0; t <= 60; t += 0.25) {
+			java.util.List<double[]> q = new java.util.ArrayList<>();
+			for (int k = 0; k < 3; k++) { if (RoundShape.clusterDeploy(k, t) < RoundShape.INFLATE_FROM) { for (int i = 0; i < 18; i++) q.add(new double[] {0, 0, 0}); continue; }
+				for (int g : new int[] {0, 8, 16}) for (double sv : new double[] {0, 0.5, 1}) for (boolean o : new boolean[] {true, false}) q.add(RoundShape.clusterPlace(k, g, 0.5, sv, o, t, t, 0, 0, 0, 0, -1)); }
+			double[][] qa = q.toArray(new double[0][]);
+			if (kprev != null) for (int i = 0; i < qa.length; i++) if (!(kprev[i][0] == 0 && kprev[i][1] == 0 && kprev[i][2] == 0)) kw = Math.max(kw, dist(qa[i], kprev[i]));
+			kprev = qa;
+		}
+		ok(kw <= JUMP, "K4. cluster opening smooth: " + kw);
+		kw = 0; kprev = null;
+		for (double c = 0; c <= 1.0; c += 1.0 / 128) {
+			java.util.List<double[]> q = new java.util.ArrayList<>();
+			for (int k = 0; k < 3; k++) for (int g : new int[] {0, 8, 16}) for (double sv : new double[] {0, 0.5, 1}) q.add(RoundShape.clusterPlace(k, g, 0.5, sv, true, 80, 80 + c * 32, 0, 0, c, RoundShape.drape(c), -0.97));
+			double[][] qa = q.toArray(new double[0][]);
+			if (kprev != null) for (int i = 0; i < qa.length; i++) kw = Math.max(kw, dist(qa[i], kprev[i]));
+			kprev = qa;
+		}
+		ok(kw <= JUMP, "K4. cluster collapse smooth: " + kw);
+		for (int k = 0; k < 3; k++) {
+			double[] kb = RoundShape.clusterBag(k, RoundShape.clusterDeploy(-k, RoundShape.INFLATE_FROM), 0, 0, 0), kp = RoundShape.clusterPlace(k, 0, 0.5, 0, true, RoundShape.INFLATE_FROM + k * RoundShape.CLUSTER_STAGGER, 0, 0, 0, 0, 0, -1);
+			ok(kb != null && dist(new double[] {kb[0], kb[1], kb[2]}, kp) < 0.8, "K4. canopy " + k + " comes out of its bag");
+			double[] b0 = RoundShape.clusterBag(k, k * RoundShape.CLUSTER_STAGGER, 0, 0, 0);
+			ok(b0 != null && Math.abs(b0[1] - 0.4) < 1e-9 && Math.abs(b0[0]) < 1e-9, "K4. bag " + k + " starts on the load");
+		}
+		// lines: each canopy's to its link about its line length, the riser extension to the confluence
+		double kl = RoundShape.LINE * RoundShape.CLUSTER_SCALE, kmn = 99, kmx = 0;
+		for (int k = 0; k < 3; k++) { double[] lk = RoundShape.clusterLink(k, 0, 0, 0, 0, -1.0E10);
+			ok(Math.abs(dist(lk, new double[] {0, RoundShape.CONFLUENCE, 0}) - RoundShape.CLUSTER_EXT) < 1e-6, "K5. riser extension " + k);
+			for (int g = 0; g < RoundShape.GORES; g += 3) { double d = dist(lk, RoundShape.clusterPlace(k, g, 0, 1, false, 80, 0, 0, 0, 0, 0, -1)); kmn = Math.min(kmn, d); kmx = Math.max(kmx, d); } }
+		ok(kmn > kl - 0.5 && kmx < kl + 0.5, "K5. cluster lines " + kmn + ".." + kmx);
+		// landed: three heaps, flat, each outward its own way, clear of the load
+		boolean kflat = true, kclear = true; double[] mx = new double[3], mz = new double[3];
+		for (int k = 0; k < 3; k++) { int n = 0;
+			for (int g = 0; g < RoundShape.GORES; g += 2) for (double sv : new double[] {0, 0.5, 1}) for (boolean o : new boolean[] {true, false}) {
+				double[] q = RoundShape.clusterPlace(k, g, 0.5, sv, o, 80, 120, 0, 0, 1.0, RoundShape.drape(1.0), -0.97);
+				kflat &= q[1] >= -0.97 - 1e-9 && q[1] < -0.97 + 0.35; kclear &= Math.hypot(q[0], q[2]) > 1.3; mx[k] += q[0]; mz[k] += q[2]; n++; }
+			mx[k] /= n; mz[k] /= n; }
+		ok(kflat && kclear, "K6. landed: three heaps lying flat, clear of the load");
+		boolean kdir = true; for (int k = 0; k < 3; k++) { double home = 2 * Math.PI * k / 3, ang = Math.atan2(mx[k], mz[k]); kdir &= Math.abs(Math.atan2(Math.sin(ang - home), Math.cos(ang - home))) < 0.3; }
+		ok(kdir, "K6. each heap lies outward its own way");
+		boolean kfin = true;
+		for (double t = 0; t < 40; t += 0.5) for (double c = 0; c <= 1; c += 0.1) for (int k = 0; k < 3; k++) for (double v : RoundShape.clusterPlace(k, 5, 0.3, 0.6, true, t, t, 3, -4, c, RoundShape.drape(c), -0.97)) kfin &= Double.isFinite(v);
+		ok(kfin, "K7. finite everywhere");
 	}
 }
 """
@@ -297,6 +365,12 @@ MUTATIONS = [
     ("round stays up", ("parachute/RoundShape.java", "return smooth(clamp((collapse - 0.2) / 0.8, 0.0, 1.0));", "return 0.0;")),
     ("lines to the wrong riser", ("parachute/RoundShape.java", "return new int[] {Math.sin(th) >= -1e-9 ? 1 : -1, Math.cos(th) >= -1e-9 ? 1 : -1};",
                                  "return new int[] {Math.cos(th) >= -1e-9 ? 1 : -1, Math.sin(th) >= -1e-9 ? 1 : -1};")),
+    ("cluster not splayed", ("parachute/RoundShape.java", "CLUSTER_SCALE = 0.85, CLUSTER_TILT = 29.0,", "CLUSTER_SCALE = 0.85, CLUSTER_TILT = 12.0,")),
+    ("cluster opens at once", ("parachute/RoundShape.java", "return deploy - k * CLUSTER_STAGGER;", "return deploy;")),
+    ("heaps all one way", ("parachute/RoundShape.java", "double a = 2.0 * Math.PI * k / CLUSTER, ca = Math.cos(a), sa = Math.sin(a);\n\t\treturn new double[] {x * ca + z * sa, ground + f[1], -x * sa + z * ca};",
+                           "double a = 0.0, ca = Math.cos(a), sa = Math.sin(a);\n\t\treturn new double[] {x * ca + z * sa, ground + f[1], -x * sa + z * ca};")),
+    ("cluster drifts", ("parachute/ParachuteMath.java", "return pull(s, 0.0, -CLUSTER_SINK, 0.0, open(ticks));", "return pull(s, 0.15, -CLUSTER_SINK, 0.0, open(ticks));")),
+    ("cluster bags off the load", ("parachute/RoundShape.java", "lerp(0.4, end[1], q)", "lerp(3.0, end[1], q)")),
     ("cells apart", ("parachute/ParachuteShape.java", "* spread * (0.42 + 0.58 * Math.min(1.0, e)) * 1.03;", "* spread * (0.42 + 0.58 * Math.min(1.0, e)) * 0.85;")),
 ]
 
@@ -350,6 +424,20 @@ public final class ChuteSample {
 			}
 		}
 		for (int g = 0; g < RoundShape.GORES; g++) { int[] q = RoundShape.riserOf(g); put("ro" + g, q[0], q[1]); }
+		double[] cl = ParachuteMath.start(0.3, 0.05, 0.1, 0.0);
+		for (int t = -4; t <= 120; t++) { ParachuteMath.stepCluster(cl, t); put("k" + t, cl); }
+		for (int di = 0; di < rds.length; di++) for (int ci = 0; ci < rcs.length; ci++) {
+			double d = rds[di] + 4, c = rcs[ci], time = d * 1.1 + c * 5;
+			for (int k = 0; k < RoundShape.CLUSTER; k++) {
+				double[] b = RoundShape.clusterBag(k, d, time, 3, -2);
+				put("kb" + k, b == null ? new double[] {-999} : b);
+				put("kl" + k, RoundShape.clusterLink(k, time, 3, -2, c, c > 0 ? -0.97 : -1.0E10));
+				for (int g = 0; g < RoundShape.GORES; g += 7) for (double u : rus) for (double sv : rss) for (int o = 0; o < 2; o++) {
+					put("kp", RoundShape.clusterPlace(k, g, u, sv, o == 1, d, time, 3, -2, c, RoundShape.drape(c), -0.97));
+					put("kf", RoundShape.clusterFlat(k, g, u, sv, o == 1, -0.97));
+				}
+			}
+		}
 		put("rr", RoundShape.riser(-1, 1)); put("rr", RoundShape.riser(1, -1));
 		System.out.print(out);
 	}
@@ -393,6 +481,20 @@ rds.forEach((d, di) => rcs.forEach((c, ci) => {
   }
 }));
 for (let g = 0; g < RS.GORES; g++) put('ro' + g, RS.riserOf(g));
+const cl = PM.start(0.3, 0.05, 0.1, 0.0);
+for (let t = -4; t <= 120; t++) { PM.stepCluster(cl, t); put('k' + t, cl); }
+rds.forEach((d0, di) => rcs.forEach((c, ci) => {
+  const d = d0 + 4, time = d * 1.1 + c * 5;
+  for (let k = 0; k < RS.CLUSTER; k++) {
+    const b = RS.clusterBag(k, d, time, 3, -2);
+    put('kb' + k, b === null ? [-999] : b);
+    put('kl' + k, RS.clusterLink(k, time, 3, -2, c, c > 0 ? -0.97 : -1.0E10));
+    for (let g = 0; g < RS.GORES; g += 7) for (const u of rus) for (const sv of rss) for (let o = 0; o < 2; o++) {
+      put('kp', RS.clusterPlace(k, g, u, sv, o === 1, d, time, 3, -2, c, RS.drape(c), -0.97));
+      put('kf', RS.clusterFlat(k, g, u, sv, o === 1, -0.97));
+    }
+  }
+}));
 put('rr', RS.riser(-1, 1)); put('rr', RS.riser(1, -1));
 process.stdout.write(out.join('\n') + '\n');
 """
@@ -486,12 +588,13 @@ NEW = {n: rd(p) for n, p in (("ParachuteMath", "parachute/ParachuteMath.java"), 
                              ("ParachuteClientInput", "client/ParachuteClientInput.java"), ("ParachutePose", "client/ParachutePose.java"),
                              ("RoundShape", "parachute/RoundShape.java"), ("CargoChuteItem", "parachute/CargoChuteItem.java"),
                              ("AirdropCrateItem", "parachute/AirdropCrateItem.java"), ("AirdropCrateEntity", "parachute/AirdropCrateEntity.java"),
-                             ("RoundCanopyDraw", "client/RoundCanopyDraw.java"), ("AirdropCrateRenderer", "client/AirdropCrateRenderer.java"))}
+                             ("RoundCanopyDraw", "client/RoundCanopyDraw.java"), ("AirdropCrateRenderer", "client/AirdropCrateRenderer.java"),
+                             ("AirdropPayload", "parachute/AirdropPayload.java"))}
 for name, src in NEW.items():
     decl = re.findall(r"^\s*(?:public |private |protected |static |final |abstract )*(?:class|record|enum|interface) \w+", src, re.M)
     check(len(decl) == 1 and ("class " + name) in decl[0], f"15. {name}: one top-level class")
 common = "".join(NEW[n] for n in ("ParachuteMath", "ParachuteShape", "ParachuteEntity", "ParachuteItem", "ParachuteRegistry", "ParachuteEvents",
-                                    "RoundShape", "CargoChuteItem", "AirdropCrateItem", "AirdropCrateEntity"))
+                                    "RoundShape", "CargoChuteItem", "AirdropCrateItem", "AirdropCrateEntity", "AirdropPayload"))
 check("net.minecraft.client" not in common, "15. common classes carry no client classes")
 check("SimpleChannel" not in common and "registerMessage" not in common and "PacketDistributor" not in common,
       "15. no packets of our own (vanilla's vehicle moves and entity tracking)")
@@ -541,24 +644,27 @@ MX = json.loads((RES / "mixins.radaraddon.json").read_text(encoding="utf-8"))
 check("client.MixinHumanoidModelParachute" in MX["client"] and "ParachutePose.apply(" in rd("mixin/client/MixinHumanoidModelParachute.java")
       and '@At("TAIL")' in rd("mixin/client/MixinHumanoidModelParachute.java"), "21. hanging pose after vanilla's (client mixin)")
 REG = NEW["ParachuteRegistry"]
-check(all(f'ITEMS.register("{n}"' in REG for n in ("paraglider", "parachute", "cargo_chute", "airdrop_crate"))
+check(all(f'ITEMS.register("{n}"' in REG for n in ("paraglider", "parachute", "cargo_chute", "heavy_cargo_chute", "airdrop_crate"))
       and 'ENTITIES.register("parachute"' in REG and 'ENTITIES.register("airdrop_crate"' in REG
       and 'register("paraglider", () -> new ParachuteItem(ParachuteEntity.GLIDER))' in REG and 'register("parachute", () -> new ParachuteItem(ParachuteEntity.ROUND))' in REG
       and "com.yourname.radaraddon.parachute.ParachuteRegistry.register(bus);" in rd("RadarAddonMod.java"),
       "22. new ids only, registered: the square wing is the paraglider, the round canopy the parachute (user 11-11)")
-ITEMS_ART = {"paraglider": "paraglider_straps", "parachute": "parachute_straps", "cargo_chute": "cargo_chute_rig", "airdrop_crate": "airdrop_crate_wood"}
+ITEMS_ART = {"paraglider": "paraglider_straps", "parachute": "parachute_straps", "cargo_chute": "cargo_chute_rig", "heavy_cargo_chute": "heavy_cargo_chute_rig",
+             "airdrop_crate": "airdrop_crate_wood"}
 for item, layer1 in ITEMS_ART.items():
     for m in (f"textures/item/{item}.png", f"textures/item/{layer1}.png", f"models/item/{item}.json"):
         check((RES / "assets/radaraddon" / m).exists(), "22. asset " + m)
 check((RES / "assets/radaraddon/textures/entity/parachute_canopy.png").exists(), "22. canopy fabric")
-for r in ("paraglider", "parachute", "cargo_chute"):
+for r in ("paraglider", "parachute", "cargo_chute", "heavy_cargo_chute"):
     rj = json.loads((RES / f"data/radaraddon/recipes/{r}.json").read_text(encoding="utf-8"))
     check(rj["result"]["item"] == f"radaraddon:{r}", f"22. recipe {r}")
-pats = [tuple(json.loads((RES / f"data/radaraddon/recipes/{r}.json").read_text(encoding="utf-8"))["pattern"]) for r in ("paraglider", "parachute", "cargo_chute")]
-check(len(set(pats)) == 3, "22. three different recipes")
+pats = [tuple(json.loads((RES / f"data/radaraddon/recipes/{r}.json").read_text(encoding="utf-8"))["pattern"]) for r in ("paraglider", "parachute", "cargo_chute", "heavy_cargo_chute")]
+check(len(set(pats)) == 4, "22. four different recipes")
+check("radaraddon:cargo_chute" in (RES / "data/radaraddon/recipes/heavy_cargo_chute.json").read_text(encoding="utf-8"), "22. the heavy chute is made from three cargo chutes")
 for lang in ("en_us", "zh_cn"):
     d = json.loads((RES / f"assets/radaraddon/lang/{lang}.json").read_text(encoding="utf-8"))
-    keys = [f"item.radaraddon.{n}{t}" for n in ("paraglider", "parachute", "cargo_chute", "airdrop_crate") for t in ("", ".tip1", ".tip2")]
+    keys = [f"item.radaraddon.{n}{t}" for n in ("paraglider", "parachute", "cargo_chute", "heavy_cargo_chute", "airdrop_crate") for t in ("", ".tip1", ".tip2")]
+    keys += ["item.radaraddon.airdrop_crate.holds_pair", "item.radaraddon.airdrop_crate.cluster"]
     check(all(k in d for k in keys + ["item.radaraddon.airdrop_crate.holds", "entity.radaraddon.parachute", "entity.radaraddon.airdrop_crate"]), f"22. {lang}")
 check(json.loads((RES / "assets/radaraddon/lang/zh_cn.json").read_text(encoding="utf-8"))["item.radaraddon.paraglider"] == "滑翔伞", "22. the square wing is called 滑翔伞")
 # PC-2: the round canopy and the airdrop
@@ -577,29 +683,42 @@ PO = NEW["ParachutePose"]
 check("boolean round = chute.kind() == ParachuteEntity.ROUND;" in PO, "25. a paratrooper's grip on the risers, feet together")
 CC = NEW["CargoChuteItem"]
 pk = body(CC, "public InteractionResult useOn(UseOnContext ctx) {")
-check("state.getValue(ChestBlock.TYPE) == ChestType.SINGLE" in CC and "return state.is(Blocks.BARREL);" in CC, "26. packs only single chests and barrels")
-check(pk.index("CompoundTag data = be != null ? be.saveWithoutMetadata() : null;") < pk.index("c.clearContent();") < pk.index("level.removeBlock(pos, false);"),
-      "26. contents read, then cleared, then the block goes: nothing drops, nothing doubles")
-check("player.mayUseItemAt(pos" in pk and "level.mayInteract(player, pos)" in pk and "if (!level.isClientSide()) {" in pk, "26. respects protection; the server packs")
+tk = body(CC, "static CompoundTag take(Level level, BlockPos pos) {")
+check("return heavy || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE;" in CC and "return state.is(Blocks.BARREL);" in CC,
+      "26. the cargo chute packs a single chest or barrel; the heavy one a double chest too")
+check(tk.index("be.saveWithoutMetadata()") < tk.index("c.clearContent();"), "26. contents read, then cleared (nothing drops, nothing doubles)")
+check(pk.index("CompoundTag data = take(level, pos), data2 = pos2 != null ? take(level, pos2) : null;") < pk.index("level.removeBlock(pos2, false);")
+      < pk.index("level.removeBlock(pos, false);"), "26. both halves taken before either block goes")
+check("pos2 = pos.relative(ChestBlock.getConnectedDirection(state));" in pk and "!state2.is(state.getBlock())" in pk
+      and "!mayTake(player, level, pos2, ctx)" in pk and "heavy ? RoundShape.CLUSTER : 1" in pk, "26. a double chest: its joined other half, protection checked there too; three canopies for the heavy chute")
+check("player.mayUseItemAt(pos" in CC and "level.mayInteract(player, pos)" in CC and "if (!level.isClientSide()) {" in pk, "26. respects protection; the server packs")
+PL = NEW["AirdropPayload"]
+check("return !pair() || level.getBlockState(p2).canBeReplaced() && ground.test(p2);" in PL and "placeOne(level, pos.offset(dx, 0, dz), state2, data2);" in PL
+      and 'tag.putInt("Dx", dx);' in PL and 'tag.put("Data2", data2);' in PL, "26. a double chest goes down whole or not at all, as it stood")
 AE = NEW["AirdropCrateEntity"]
 af = body(AE, "private void fly() {")
-check("ParachuteMath.stepCargo(flight, openedAt() < 0 ? -1.0 : age - openedAt());" in af and "move(MoverType.SELF, v);" in af
-      and "getY() <= throwY - STATIC_DROP || age >= STATIC_MAX" in af and "entityData.set(OPENED, age);" in af
+check("ParachuteMath.stepCluster(flight, ticks);" in af and "ParachuteMath.stepCargo(flight, ticks);" in af and "move(MoverType.SELF, v);" in af
+      and "getY() <= throwY - (cluster ? CLUSTER_DROP : STATIC_DROP) || age >= STATIC_MAX" in af and "entityData.set(OPENED, age);" in af
       and "onGround() || isInWater() || isInLava() || still >= STILL_LANDED" in af and "if (level().isClientSide()) {\n\t\t\tlerp();\n\t\t\treturn;" in AE,
-      "27. the server flies the crate (free fall, the static line, the cargo canopy); clients interpolate")
+      "27. the server flies the crate (free fall, the static line by the drop, one canopy or the cluster); clients interpolate")
 al = body(AE, "private void land() {")
-check("if (!isInLava()) {" in al and "canBeReplaced() && (onWorldGround(p) || isInWater())" in al and "placeChest(level, spot, state, data);" in al
-      and "item.setInvulnerable(true);" in al and "item.setUnlimitedLifetime();" in al and "AirdropCrateItem.of(state, data, color())" in al,
-      "27. lands as the chest on the world's ground or in water; on a ship's deck or in lava a crate item that cannot burn or despawn")
+check("if (!isInLava()) {" in al and "p.fits(level, q, b -> water || onWorldGround(b))" in al and "p.place(level, spot);" in al
+      and "item.setInvulnerable(true);" in al and "item.setUnlimitedLifetime();" in al and "AirdropCrateItem.of(p)" in al,
+      "27. lands as the chest (both halves) on the world's ground or in water; else a crate item that cannot burn or despawn")
 check("return !level().getBlockState(below).getCollisionShape(level(), below).isEmpty();" in AE, "27. the world's own ground (a ship's deck is air in the world)")
 check("public boolean hurt(DamageSource source, float amount) {\n\t\treturn false;" in AE and "public boolean isPushable() {\n\t\treturn false;" in AE
-      and 'tag.put("Block", NbtUtils.writeBlockState(block()));' in AE and 'tag.put("Data", data);' in AE, "27. the crate cannot be destroyed and saves what it holds")
+      and "payload.write(p);" in AE and 'tag.put("Payload", p);' in AE and "private static final EntityDataAccessor<Byte> CANOPIES" in AE,
+      "27. the crate cannot be destroyed and saves what it holds; its canopy count synced")
 AI = NEW["AirdropCrateItem"]
-check("level.noCollision(" in body(AI, "public InteractionResultHolder<ItemStack> use(") and "crate.carry(block(stack), data(stack), color(stack));" in AI
-      and "AirdropCrateEntity.placeChest(level, pos, block(stack), data(stack));" in body(AI, "public InteractionResult useOn(UseOnContext ctx) {")
-      and "stacksTo(1)" in AI, "27. the crate item: thrown into the air, or put back on a block")
+check("level.noCollision(" in body(AI, "public InteractionResultHolder<ItemStack> use(") and "crate.carry(payload(stack));" in AI
+      and "payload.place(level, pos);" in body(AI, "public InteractionResult useOn(UseOnContext ctx) {") and "payload.fits(level, pos," in AI
+      and "stacksTo(1)" in AI, "27. the crate item: thrown into the air, or put back on a block (a double chest only where both halves fit)")
 AR = NEW["AirdropCrateRenderer"]
-check("renderSingleBlock(e.block()" in AR and "RoundCanopyDraw.draw(" in AR and "if (!landed) {" in AR, "27. the crate drawn as its own block, the canopy over it")
+check("renderSingleBlock(e.block()" in AR and "renderSingleBlock(second" in AR and "RoundCanopyDraw.draw(" in AR and "RoundCanopyDraw.drawCluster(" in AR
+      and "if (!landed) {" in AR and "Axis" not in AR, "27. the crate drawn as its own blocks (unturned, as it will stand), one canopy or the cluster over it")
+RD2 = NEW["RoundCanopyDraw"]
+check("RoundShape.clusterPlace(k, g, u, s, outer, deploy, time, pitch, bank, collapse, drape, ground)" in RD2 and "RoundShape.clusterLink(" in RD2
+      and "RoundShape.clusterBag(" in RD2 and "for (double[] corner : corners) {" in RD2, "27. the cluster drawn from RoundShape: canopies, lines to the links, riser extensions, slings")
 cv = Image.open(RES / "assets/radaraddon/textures/entity/parachute_canopy.png").convert("RGB")
 lum = [sum(cv.getpixel((x, y))) / 3 for x in range(32) for y in range(64)]
 check(cv.size == (64, 64) and min(lum) > 180 and max(lum) - min(lum) < 60, "23. canopy fabric: light, low contrast (the dye shows; not noisy)")

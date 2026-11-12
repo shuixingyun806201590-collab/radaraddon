@@ -51,8 +51,8 @@ public final class ParachuteMath {
 	 */
 	public static final double ROUND_SINK = 0.25, ROUND_DRIFT = 0.06, ROUND_SLIP = 0.13, ROUND_HOLD = 0.0, ROUND_TURN = 1.6,
 			ROUND_TURN_SINK = 0.02;
-	/** Cargo canopy: a heavier load under it, sinking straight down. */
-	public static final double CARGO_SINK = 0.30;
+	/** Cargo canopy: a heavier load under it, sinking straight down; under a cluster of three, a double load a little slower. */
+	public static final double CARGO_SINK = 0.30, CLUSTER_SINK = 0.27;
 	/** Never slower than this sink while not flaring (no hovering). */
 	public static final double MIN_SINK = 0.05;
 	/** Touchdown sink above this hurts; damage per block a tick over it. */
@@ -140,6 +140,11 @@ public final class ParachuteMath {
 	/** One tick of a cargo canopy ({@code ticks} since the static line pulled it): straight down, no steering. */
 	public static double[] stepCargo(double[] s, double ticks) {
 		return pull(s, 0.0, -CARGO_SINK, 0.0, open(ticks));
+	}
+
+	/** One tick of a cluster of three cargo canopies (a heavy airdrop): straight down at CLUSTER_SINK. */
+	public static double[] stepCluster(double[] s, double ticks) {
+		return pull(s, 0.0, -CLUSTER_SINK, 0.0, open(ticks));
 	}
 
 	/**

@@ -3,7 +3,6 @@ package com.yourname.radaraddon.parachute;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -19,10 +18,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.entity.IEntityAdditionalSpawnData;
@@ -31,20 +27,22 @@ import net.minecraftforge.network.NetworkHooks;
 import javax.annotation.Nullable;
 
 /**
- * PC-2 airdrop (空投物资箱): a packed chest or barrel thrown out (AirdropCrateItem) - it falls, the static line pulls its
- * round cargo canopy once it has dropped the line's length ({@link #STATIC_DROP}) below where it was thrown (so the
- * canopy opens clear of a hovering helicopter; at most {@link #STATIC_MAX} ticks), it comes down straight
- * (ParachuteMath.stepCargo, the same opening as a jumper's) and, landed, stands there as the chest again with everything
- * in it; the canopy collapses beside it and goes. When the line pulled is synced ({@code OPENED}): every client draws
- * the same opening.
+ * PC-2 / PC-3 airdrop (空投物资箱): a packed chest or barrel - or, under the heavy cluster of three canopies (user 11-12
+ * "多做一个物资的伞 大概就是三个伞的"), both halves of a double chest - thrown out (AirdropCrateItem). It falls, the static
+ * line pulls the canopy (or the three) once it has dropped the line's length below where it was thrown
+ * ({@link #STATIC_DROP}, {@link #CLUSTER_DROP}: the canopies open clear of a hovering helicopter; at most
+ * {@link #STATIC_MAX} ticks), it comes down straight (ParachuteMath.stepCargo / stepCluster, the same opening as a
+ * jumper's) and, landed, stands there as the chest again with everything in it; the canopies collapse beside it and go.
+ * When the line pulled is synced ({@code OPENED}): every client draws the same opening.
  * <ul>
  * <li>The server flies it (no rider); everyone else interpolates the tracked moves. No packets of our own.</li>
- * <li>Where it lands: the chest goes into the first replaceable space (here, then one up) that has the world's own
- * ground under it, or water. On anything else - a VS ship's deck (the world under it is air), into lava - it stays a
- * crate item, dropped where it stopped, that cannot burn or despawn: nothing it holds is ever lost.</li>
- * <li>It cannot be hurt or pushed while it falls (it flies its own state, a blast's push does not reach it); it saves with its block and contents (a chunk unloading
- * under it keeps them). A client that first sees it mid-air gets its age in the spawn data, so the canopy is drawn as
- * open as it is, not opening again.</li>
+ * <li>Where it lands: the payload goes into the first place (here, then one up) where every block of it is free to fill
+ * and has the world's own ground under it, or water - a double chest both halves as they stood. Anywhere else - a VS
+ * ship's deck (the world under it is air), into lava, a double chest with no room - it stays a crate item, dropped where
+ * it stopped, that cannot burn or despawn: nothing it holds is ever lost.</li>
+ * <li>It cannot be hurt or pushed while it falls (it flies its own state, a blast's push does not reach it); it saves
+ * with its payload (a chunk unloading under it keeps it). A client that first sees it mid-air gets its age in the spawn
+ * data, so the canopies are drawn as open as they are, not opening again.</li>
  * </ul>
  * Top-level class.
  */
@@ -52,8 +50,8 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 
 	public static final byte FLYING = 0, LANDED = 1;
 	public static final int DEFAULT_COLOR = 0xBFA77A;
-	/** The static line: it pulls the canopy once the crate is this far under where it was thrown, or after STATIC_MAX ticks. */
-	public static final double STATIC_DROP = 10.0;
+	/** The static line: it pulls once the crate is this far under where it was thrown (the cluster's taller streamers: further), or after STATIC_MAX ticks. */
+	public static final double STATIC_DROP = 10.0, CLUSTER_DROP = 14.0;
 	public static final int STATIC_MAX = 40;
 	/** Ticks the collapse takes, and when the entity goes once landed. */
 	public static final int COLLAPSE_TICKS = 32, LANDED_LIFE = 44;
@@ -62,13 +60,19 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 	private static final EntityDataAccessor<Byte> STATE = SynchedEntityData.defineId(AirdropCrateEntity.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(AirdropCrateEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<BlockState> BLOCK = SynchedEntityData.defineId(AirdropCrateEntity.class, EntityDataSerializers.BLOCK_STATE);
+	/** A double chest's second half (air: none) and where it stands from the first ((dx + 1) + 3 (dz + 1)). */
+	private static final EntityDataAccessor<BlockState> BLOCK2 = SynchedEntityData.defineId(AirdropCrateEntity.class, EntityDataSerializers.BLOCK_STATE);
+	private static final EntityDataAccessor<Integer> OFFSET = SynchedEntityData.defineId(AirdropCrateEntity.class, EntityDataSerializers.INT);
+	/** How many canopies: 1, or a cluster of 3. */
+	private static final EntityDataAccessor<Byte> CANOPIES = SynchedEntityData.defineId(AirdropCrateEntity.class, EntityDataSerializers.BYTE);
 	/** The age when the static line pulled (-1: not yet). */
 	private static final EntityDataAccessor<Integer> OPENED = SynchedEntityData.defineId(AirdropCrateEntity.class, EntityDataSerializers.INT);
 
 	private int age, stateAge, still;
 	private double throwY = Double.NaN;
+	/** The server's copy of what it carries (contents included); null once put down. */
 	@Nullable
-	private CompoundTag data;
+	private AirdropPayload payload;
 	@Nullable
 	private double[] flight;
 	private int lerpSteps;
@@ -80,11 +84,14 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 		blocksBuilding = true;
 	}
 
-	/** What it carries: the block, its block entity's tag, the canopy's colour. */
-	public void carry(BlockState state, @Nullable CompoundTag blockData, int color) {
-		entityData.set(BLOCK, state);
-		entityData.set(COLOR, color & 0xFFFFFF);
-		data = blockData;
+	/** What it carries. */
+	public void carry(AirdropPayload p) {
+		payload = p;
+		entityData.set(BLOCK, p.state);
+		entityData.set(BLOCK2, p.state2 != null ? p.state2 : Blocks.AIR.defaultBlockState());
+		entityData.set(OFFSET, (p.dx + 1) + 3 * (p.dz + 1));
+		entityData.set(COLOR, p.color);
+		entityData.set(CANOPIES, (byte) p.canopies);
 	}
 
 	@Override
@@ -92,6 +99,9 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 		entityData.define(STATE, FLYING);
 		entityData.define(COLOR, DEFAULT_COLOR);
 		entityData.define(BLOCK, Blocks.CHEST.defaultBlockState());
+		entityData.define(BLOCK2, Blocks.AIR.defaultBlockState());
+		entityData.define(OFFSET, 4);
+		entityData.define(CANOPIES, (byte) 1);
 		entityData.define(OPENED, -1);
 	}
 
@@ -113,6 +123,23 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 
 	public BlockState block() {
 		return entityData.get(BLOCK);
+	}
+
+	/** A double chest's second half, or null. */
+	@Nullable
+	public BlockState block2() {
+		BlockState s = entityData.get(BLOCK2);
+		return s.isAir() ? null : s;
+	}
+
+	/** Where the second half stands from the first: {dx, dz}. */
+	public int[] offset() {
+		int o = entityData.get(OFFSET);
+		return new int[] {o % 3 - 1, o / 3 - 1};
+	}
+
+	public int canopies() {
+		return entityData.get(CANOPIES);
 	}
 
 	public int openedAt() {
@@ -137,7 +164,7 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 		}
 	}
 
-	/** Server: one tick of the fall - free until the static line pulls, then the cargo canopy. */
+	/** Server: one tick of the fall - free until the static line pulls, then the canopy (or the cluster). */
 	private void fly() {
 		if (flight == null) {
 			Vec3 v = getDeltaMovement();
@@ -146,10 +173,16 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 		if (Double.isNaN(throwY)) {
 			throwY = getY();
 		}
-		if (openedAt() < 0 && (getY() <= throwY - STATIC_DROP || age >= STATIC_MAX)) {
+		boolean cluster = canopies() >= RoundShape.CLUSTER;
+		if (openedAt() < 0 && (getY() <= throwY - (cluster ? CLUSTER_DROP : STATIC_DROP) || age >= STATIC_MAX)) {
 			entityData.set(OPENED, age);
 		}
-		ParachuteMath.stepCargo(flight, openedAt() < 0 ? -1.0 : age - openedAt());
+		double ticks = openedAt() < 0 ? -1.0 : age - openedAt();
+		if (cluster) {
+			ParachuteMath.stepCluster(flight, ticks);
+		} else {
+			ParachuteMath.stepCargo(flight, ticks);
+		}
 		Vec3 v = new Vec3(flight[ParachuteMath.VX], flight[ParachuteMath.VY], flight[ParachuteMath.VZ]);
 		Vec3 from = position();
 		setDeltaMovement(v);
@@ -164,29 +197,31 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 		}
 	}
 
-	/** Server: the chest stands where it came down - or, where it cannot, the crate item is left there safe. */
+	/** Server: the chest (both halves) stands where it came down - or, where it cannot, the crate item is left there safe. */
 	private void land() {
 		Level level = level();
-		BlockState state = block();
+		AirdropPayload p = payload != null ? payload
+				: new AirdropPayload(block(), null, block2(), null, offset()[0], offset()[1], color(), canopies());
 		BlockPos at = BlockPos.containing(getX(), getY() + 0.2, getZ());
 		BlockPos spot = null;
 		if (!isInLava()) {
-			for (BlockPos p : new BlockPos[] {at, at.above()}) {
-				if (level.getBlockState(p).canBeReplaced() && (onWorldGround(p) || isInWater())) {
-					spot = p;
+			boolean water = isInWater();
+			for (BlockPos q : new BlockPos[] {at, at.above()}) {
+				if (p.fits(level, q, b -> water || onWorldGround(b))) {
+					spot = q;
 					break;
 				}
 			}
 		}
 		if (spot != null) {
-			placeChest(level, spot, state, data);
+			p.place(level, spot);
 		} else {
-			ItemEntity item = new ItemEntity(level, getX(), getY() + 0.3, getZ(), AirdropCrateItem.of(state, data, color()));
+			ItemEntity item = new ItemEntity(level, getX(), getY() + 0.3, getZ(), AirdropCrateItem.of(p));
 			item.setInvulnerable(true);
 			item.setUnlimitedLifetime();
 			level.addFreshEntity(item);
 		}
-		data = null;
+		payload = null;
 		setDeltaMovement(Vec3.ZERO);
 		entityData.set(STATE, LANDED);
 		stateAge = 0;
@@ -198,20 +233,6 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 	private boolean onWorldGround(BlockPos p) {
 		BlockPos below = p.below();
 		return !level().getBlockState(below).getCollisionShape(level(), below).isEmpty();
-	}
-
-	/** Puts the packed block down at {@code pos} with its contents (waterlogged if it lands in water). */
-	public static void placeChest(Level level, BlockPos pos, BlockState state, @Nullable CompoundTag blockData) {
-		BlockState put = state;
-		if (put.hasProperty(BlockStateProperties.WATERLOGGED)) {
-			put = put.setValue(BlockStateProperties.WATERLOGGED, level.getFluidState(pos).getType() == Fluids.WATER);
-		}
-		level.setBlock(pos, put, 3);
-		BlockEntity be = level.getBlockEntity(pos);
-		if (be != null && blockData != null) {
-			be.load(blockData);
-			be.setChanged();
-		}
 	}
 
 	private void lerp() {
@@ -267,22 +288,18 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 		return false;
 	}
 
-	/** The canopy is far above and wide of the crate's box: not culled by it. */
+	/** The canopies are far above and wide of the crate's box: not culled by it (a cluster spreads wider and taller). */
 	@Override
 	public AABB getBoundingBoxForCulling() {
-		return getBoundingBox().inflate(5.0, 1.0, 5.0).expandTowards(0.0, 8.5, 0.0);
+		return getBoundingBox().inflate(7.0, 1.0, 7.0).expandTowards(0.0, 12.0, 0.0);
 	}
 
 	// ---- save ------------------------------------------------------------------------------------------------------------
 
 	@Override
 	protected void readAdditionalSaveData(CompoundTag tag) {
-		if (tag.contains("Block")) {
-			entityData.set(BLOCK, NbtUtils.readBlockState(level().holderLookup(Registries.BLOCK), tag.getCompound("Block")));
-		}
-		data = tag.contains("Data") ? tag.getCompound("Data") : null;
-		if (tag.contains("Color")) {
-			entityData.set(COLOR, tag.getInt("Color"));
+		if (tag.contains("Payload")) {
+			carry(AirdropPayload.read(tag.getCompound("Payload"), level().holderLookup(Registries.BLOCK)));
 		}
 		entityData.set(STATE, tag.getByte("State"));
 		age = tag.getInt("Age");
@@ -292,11 +309,11 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 
 	@Override
 	protected void addAdditionalSaveData(CompoundTag tag) {
-		tag.put("Block", NbtUtils.writeBlockState(block()));
-		if (data != null) {
-			tag.put("Data", data);
+		if (payload != null) {
+			CompoundTag p = new CompoundTag();
+			payload.write(p);
+			tag.put("Payload", p);
 		}
-		tag.putInt("Color", color());
 		tag.putByte("State", state());
 		tag.putInt("Age", age);
 		tag.putInt("OpenedAt", openedAt());
@@ -321,8 +338,10 @@ public class AirdropCrateEntity extends Entity implements IEntityAdditionalSpawn
 		age = buf.readVarInt();
 	}
 
-	/** Where the canopy's middle is (world), for its light. */
+	/** Where the canopies' middle is (world), for their light. */
 	public BlockPos canopyPos() {
-		return BlockPos.containing(getX(), getY() + 1.0 + RoundShape.SKIRT_Y + RoundShape.CROWN * 0.5, getZ());
+		double up = canopies() >= RoundShape.CLUSTER ? RoundShape.CONFLUENCE + RoundShape.CLUSTER_EXT + RoundShape.SKIRT_Y * RoundShape.CLUSTER_SCALE
+				: RoundShape.SKIRT_Y + RoundShape.CROWN * 0.5;
+		return BlockPos.containing(getX(), getY() + 1.0 + up, getZ());
 	}
 }
