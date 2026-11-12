@@ -205,10 +205,24 @@ public class CityBlastChecks {
         Map<Long, String> before = new HashMap<>();
         int bombs = 60;
         Set<Long> flooded = new HashSet<>();
-        for (int b = 0; b < bombs; b++) {
+        // previews (-Dblast.dump): 14 more bombs on the 48x48 already hit hardest, its houses and streets, for the pictures
+        int[] focus = null;
+        List<CityPlan.House> focusHouses = new ArrayList<>();
+        List<Long> focusStreets = new ArrayList<>();
+        for (int b = 0; b < bombs + (DUMP != null ? 14 : 0); b++) {
             int x, y, z;
             double pick = r.nextDouble();
-            if (pick < 0.45 && !plan.houses.isEmpty()) {
+            if (b >= bombs && focus == null) {
+                focus = window(recs.keySet(), 48);
+                for (CityPlan.House h : plan.houses) if (h.rect[0] >= focus[0] && h.rect[2] < focus[0] + 48 && h.rect[1] >= focus[1] && h.rect[3] < focus[1] + 48) focusHouses.add(h);
+                for (long c : streets) if (CityPlan.cellX(c) >= focus[0] + 4 && CityPlan.cellX(c) < focus[0] + 44 && CityPlan.cellZ(c) >= focus[1] + 4 && CityPlan.cellZ(c) < focus[1] + 44) focusStreets.add(c);
+            }
+            if (b >= bombs && pick < 0.6 && !focusHouses.isEmpty()) {
+                CityPlan.House h = focusHouses.get(r.nextInt(focusHouses.size()));
+                x = h.rect[0] + r.nextInt(h.rect[2] - h.rect[0] + 1); z = h.rect[1] + r.nextInt(h.rect[3] - h.rect[1] + 1); y = h.floor + 2 + r.nextInt(Math.max(1, h.height));
+            } else if (b >= bombs && !focusStreets.isEmpty()) {
+                long c = focusStreets.get(r.nextInt(focusStreets.size())); x = CityPlan.cellX(c); z = CityPlan.cellZ(c); y = plan.street.get(c);
+            } else if (pick < 0.45 && !plan.houses.isEmpty()) {
                 CityPlan.House h = plan.houses.get(r.nextInt(plan.houses.size()));
                 x = h.rect[0] + r.nextInt(h.rect[2] - h.rect[0] + 1); z = h.rect[1] + r.nextInt(h.rect[3] - h.rect[1] + 1); y = h.floor + 1 + r.nextInt(Math.max(1, h.height + 2));
             } else if (pick < 0.8 && !streets.isEmpty()) {
@@ -270,6 +284,14 @@ public class CityBlastChecks {
                 }
             }
         }
+        // previews (-Dblast.dump=<dir>): the 48x48 bombed hardest, before the bombs and after them
+        int[] win = DUMP == null ? null : focus;
+        if (win != null) {
+            Map<Long, String> was = new HashMap<>(before);
+            for (long k : flooded) was.putIfAbsent(k, AIR);
+            dump(w, s.name + "-0-before", win, k -> was.get(k));
+            dump(w, s.name + "-1-bombed", win, k -> null);
+        }
         // 3. players build into some craters afterwards
         Set<Long> later = new HashSet<>();
         List<Long> holes = new ArrayList<>(recs.keySet());
@@ -317,9 +339,11 @@ public class CityBlastChecks {
             paving++;
             if (w.at(kx(q.pos), ky(q.pos), kz(q.pos)).equals(q.state)) pavingBack++;
         }
+        if (win != null) dump(w, s.name + "-2-day1", win, k -> null);
         // 5. 48 hours: the scaffolding down, then the buildings back
         for (long k : scaffold) if (w.at(kx(k), ky(k), kz(k)).equals(SCAFFOLD)) w.set(kx(k), ky(k), kz(k), AIR);
         for (Rec q : all) if (!q.done) { putBack(w, q); q.done = true; }
+        if (win != null) dump(w, s.name + "-3-day2", win, k -> null);
         // 6. the town against itself before the bombs
         int wrong = 0, given = 0, moved = 0, left = 0, flood = 0;
         String wrongAt = "";
@@ -400,6 +424,53 @@ public class CityBlastChecks {
     /** A street over water or a bridge cell: a structure (its paving goes back with the buildings, at 48 hours). */
     static boolean structure(CityChecks.Scene s, CityPlan plan, int x, int z) {
         return s.wet(x, z) || plan.bridge.contains(CityPlan.cell(x, z));
+    }
+
+    static final String DUMP = System.getProperty("blast.dump");
+
+    /** {x0, z0, size}: the size x size window (8-block steps) holding the most of these positions. */
+    static int[] window(java.util.Collection<Long> at, int size) {
+        Map<Long, Integer> cells = new HashMap<>();
+        for (long k : at) cells.merge(col(Math.floorDiv(kx(k), 8), Math.floorDiv(kz(k), 8)), 1, Integer::sum);
+        int best = -1, bx = 0, bz = 0, n = size / 8;
+        for (long c : cells.keySet()) {
+            int cx = (int) (c >> 32), cz = (int) c;
+            for (int ox = cx - n + 1; ox <= cx; ox++)
+                for (int oz = cz - n + 1; oz <= cz; oz++) {
+                    int sum = 0;
+                    for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) sum += cells.getOrDefault(col(ox + i, oz + j), 0);
+                    if (sum > best) { best = sum; bx = ox * 8; bz = oz * 8; }
+                }
+        }
+        return new int[]{bx, bz, size};
+    }
+
+    /** The window as "x y z state" lines for tools/ai/mc-render (gzip): the town, the ground's top layers (grass on top), water. */
+    static void dump(World w, String name, int[] win, java.util.function.LongFunction<String> over) {
+        int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+        for (int x = win[0]; x < win[0] + win[2]; x++)
+            for (int z = win[1]; z < win[1] + win[2]; z++) {
+                lo = Math.min(lo, w.s.ground(x, z) - 3);
+                hi = Math.max(hi, Math.max(w.s.ground(x, z), w.s.water(x, z)) + 40);
+            }
+        try (java.io.PrintWriter out = new java.io.PrintWriter(new java.io.OutputStreamWriter(new java.util.zip.GZIPOutputStream(new java.io.FileOutputStream(new File(DUMP, name + ".txt.gz"))), "UTF-8"))) {
+            for (int x = win[0]; x < win[0] + win[2]; x++)
+                for (int z = win[1]; z < win[1] + win[2]; z++)
+                    for (int y = lo; y <= hi; y++) {
+                        long k = key(x, y, z);
+                        String st = over.apply(k);
+                        if (st == null) st = w.at(x, y, z);
+                        String p = path(st);
+                        if (p.equals("air")) continue;
+                        if (p.equals("water")) st = "minecraft:water[level=0]";
+                        else if (p.equals("scaffolding")) st = "minecraft:scaffolding[bottom=false,distance=0,waterlogged=false]";
+                        else if (p.equals("dirt") && w.plan.get(x, y, z) == null && y == w.s.ground(x, z) && path(w.at(x, y + 1, z)).equals("air") && !w.changed.containsKey(k)) st = "minecraft:grass_block[snowy=false]";
+                        out.println(x + " " + y + " " + z + " " + st);
+                    }
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+        System.out.println("  dump " + name + " window " + win[0] + "," + win[1] + " size " + win[2]);
     }
 
     /** CityRepair.restore as CampaignCityRepair calls it: the journal is the plan (its state there, or none). */

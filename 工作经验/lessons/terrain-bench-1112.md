@@ -32,3 +32,7 @@
   - 只放开深度：联排厚隔墙成了地面，房屋只剩 65~79%；
   - 房间检查往下用 5×5：梯田、两层码头边的街被误伤，街道 81~87%。
 - 未决：投弹模拟没有火烧，也没有 CBC 穿甲洞。
+
+## 出图（用户"需要照片或者3d给我看"）
+- 城修四阶段：`-Dblast.dump=<目录> CityBlastChecks <城>`，再 `mc_render.py --exterior`；路段：`RoadRealRender <rd-*.bin.gz> x z 半径 out.txt.gz [--mutation N]`（`--list` 列各段桥/高架）。
+- 俯视地图：`CityMapView <目录> <城>` + `mc-render/map_view.py`，并打印各环被改动的比例。图在 `docs/ai/previews/terrain-bench/`。
