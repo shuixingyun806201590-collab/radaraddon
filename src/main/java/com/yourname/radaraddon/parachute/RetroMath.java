@@ -16,8 +16,9 @@ package com.yourname.radaraddon.parachute;
  * <li>Retro rockets (user 11-12 "根据自身下降速率来推出多久开始反推 而且不可能像动画那样离地面这么近才反推"): from its own
  * sink rate the load works out how long the burn takes at a gentle {@link #A_FIRE} braking, and so how many seconds
  * before the ground it must light ({@link #fireLead}: half the burn - a steady braking covers half the distance the
- * steady sink would); it lights when the time left to the ground at that sink comes down to it ({@link #shouldFire}) -
- * metres up, not at the last moment (60 t: about 8 m, a 2 s burn). Then each tick the thrust asks for just the
+ * steady sink would) - but never later than {@link #MIN_FIRE_HEIGHT} up (user 11-12 "至少落地80格高就要开始减速了"): the
+ * lead is the longer of the two; it lights when the time left to the ground at that sink comes down to it
+ * ({@link #shouldFire}) - 60 t at 8 m/s: 80 m up, 10 s ahead, an even 0.04 g braking for 20 s. Then each tick the thrust asks for just the
  * deceleration that ends at zero speed on the ground ({@link #thrust}), never more than {@link #A_MAX}; idle while the
  * canopies alone brake enough ({@link #rocket}); at most {@link #BURN_TICKS} ticks of thrust in all.</li>
  * <li>Down: within {@link #TOUCH} of the ground and slower than {@link #TOUCH_SPEED} for {@link #TOUCH_TICKS} ticks - the
@@ -40,12 +41,16 @@ public final class RetroMath {
 	 * light the earlier by, the sink they stop at (m/s), how long they can burn (ticks).
 	 */
 	public static final double A_FIRE = 4.0, A_MAX = 40.0, FIRE_MARGIN = 0.4, STOP_SPEED = 0.3;
-	public static final int BURN_TICKS = 120;
+	public static final int BURN_TICKS = 600;
+	/** The rockets light at least this high (m): the braking starts no lower, however slow the sink. */
+	public static final double MIN_FIRE_HEIGHT = 80.0;
 	/** Deploy: falling faster than this (m/s, down is negative) for FALL_TICKS ticks, with this much air below (m). */
 	public static final double FALL_TRIGGER = -12.0, MIN_HEIGHT = 20.0;
 	public static final int FALL_TICKS = 5;
-	/** Down: this near the ground (m) and slower than TOUCH_SPEED (m/s), TOUCH_TICKS ticks running (resting on it, not passing). */
-	public static final double TOUCH = 0.4, TOUCH_SPEED = 1.0;
+	/** Down: this near the ground (m) and slower than TOUCH_SPEED (m/s), TOUCH_TICKS ticks running (resting on it, not still settling onto it). */
+	public static final double TOUCH = 0.15, TOUCH_SPEED = 0.2;
+	/** The sink the rockets bring it onto the ground at (m/s), pushing all the way down. */
+	public static final double LAND_SPEED = 0.5;
 	public static final int TOUCH_TICKS = 5;
 	/**
 	 * Righting: the angular acceleration asked per radian of tilt (1/s^2) and per rad/s of spin (1/s) - critically damped,
@@ -85,10 +90,12 @@ public final class RetroMath {
 
 	/**
 	 * How long before the ground (s), at the sink {@code vy} (m/s), the rockets must light: the burn from that sink at
-	 * A_FIRE takes {@code |vy| / A_FIRE}, and covers the distance the sink would in half that.
+	 * A_FIRE takes {@code |vy| / A_FIRE}, and covers the distance the sink would in half that; but at least the time the
+	 * sink takes to fall MIN_FIRE_HEIGHT (the braking starts no lower than that).
 	 */
 	public static double fireLead(double vy) {
-		return Math.abs(vy) / (2.0 * A_FIRE);
+		double v = Math.abs(vy);
+		return Math.max(v / (2.0 * A_FIRE), MIN_FIRE_HEIGHT / Math.max(v, STOP_SPEED));
 	}
 
 	/**
@@ -101,14 +108,15 @@ public final class RetroMath {
 
 	/**
 	 * The rockets' thrust (N, up) for a load of {@code mass} sinking at {@code vy} with the ground {@code height} below
-	 * and the canopies pulling {@code dragUp} (N, up): the deceleration that ends at zero speed on the ground, on top of
-	 * the weight the canopies do not hold, clamped to 0..{@code m (G + A_MAX)}; none once it has stopped sinking.
+	 * and the canopies pulling {@code dragUp} (N, up): the even deceleration that brings it onto the ground at
+	 * {@link #LAND_SPEED} (slower than that, less than the weight: it settles back to it), on top of the weight the
+	 * canopies do not hold, clamped to 0..{@code m (G + A_MAX)}; none once it has stopped sinking.
 	 */
 	public static double thrust(double mass, double vy, double height, double dragUp) {
 		if (vy >= -STOP_SPEED) {
 			return 0.0;
 		}
-		double need = vy * vy / (2.0 * Math.max(height, 0.05));
+		double need = (vy * vy - LAND_SPEED * LAND_SPEED) / (2.0 * Math.max(height, 0.05));
 		return clamp(mass * (G + need) - dragUp, 0.0, mass * (G + A_MAX));
 	}
 
