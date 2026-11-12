@@ -26,10 +26,14 @@ public final class RoundShape {
 	private RoundShape() {}
 
 	public static final int GORES = 24;
-	/** Open: the skirt's radius, the lines (pivot to the skirt), the crown's rise over the skirt. */
-	public static final double RADIUS = 3.5, LINE = 5.8, CROWN = 2.4;
-	/** The dome on its sphere (rad): from the vent's edge to the skirt, a little under the equator. */
-	public static final double VENT = 0.17, SKIRT = 1.40;
+	/**
+	 * Open (user 11-12 "感觉不太行", after the reference photos of G-11 / G-12 / T-10 canopies): a flat, lens-like dome -
+	 * widest above the mouth, the skirt drawn back in under it by the lines; RADIUS is the widest, CROWN the rise from
+	 * the skirt to the apex (about 0.38 of the width), LINE from the pivot to the skirt.
+	 */
+	public static final double RADIUS = 3.6, LINE = 6.0, CROWN = 2.75;
+	/** The dome on its (squashed) sphere (rad): from the vent's edge, past the widest (pi / 2), to the skirt tucked under it. */
+	public static final double VENT = 0.17, SKIRT = 2.0;
 	/** Deploy timeline (ticks): the bag out by BAG_TICKS, the streamer from INFLATE_FROM, filling from FILL_FROM to FULL_TICKS. */
 	public static final double BAG_TICKS = 6.0, INFLATE_FROM = 5.0, STREAM_TICKS = 4.0, FILL_FROM = 8.0, FULL_TICKS = 26.0;
 	/** The skirt starts filling this much (of the inflation) after the apex. */
@@ -40,10 +44,12 @@ public final class RoundShape {
 	public static final double FLAT_W = 1.8, FLAT_Z = 1.9, FLAT_LEN = 3.6;
 
 	/** The sphere the dome is cut from, and how much it is squashed to rise CROWN over the skirt. */
-	static final double RS = RADIUS / Math.sin(SKIRT);
+	static final double RS = SKIRT > Math.PI / 2 ? RADIUS : RADIUS / Math.sin(SKIRT);
 	static final double SQUASH = CROWN / (RS * (Math.cos(VENT) - Math.cos(SKIRT)));
+	/** The mouth's radius (narrower than the widest). */
+	public static final double SKIRT_R = RS * Math.sin(SKIRT);
 	/** The skirt over the pivot, lines taut. */
-	public static final double SKIRT_Y = Math.sqrt(LINE * LINE - RADIUS * RADIUS);
+	public static final double SKIRT_Y = Math.sqrt(LINE * LINE - SKIRT_R * SKIRT_R);
 	/** The canopy's length along the fabric, vent to skirt (the streamer's length). */
 	public static final double SLANT;
 	static {
@@ -165,14 +171,15 @@ public final class RoundShape {
 	// ---- a cluster (a heavy airdrop: user 11-12 "多做一个物资的伞 大概就是三个伞的") ----------------------------------------
 
 	/**
-	 * A cluster: {@link #CLUSTER} canopies, each {@link #CLUSTER_SCALE} of a single, on its own riser extension
-	 * ({@link #CLUSTER_EXT}) from the confluence ({@link #CONFLUENCE} over the load's top), splayed outward by
-	 * {@link #CLUSTER_TILT} deg and turned 120 deg apart - far enough that neighbours never cut into each other (each
-	 * stays in its own third round the axis). They open {@link #CLUSTER_STAGGER} ticks apart and breathe and sway out of
-	 * step; collapsing, each falls outward its own way and lies in a heap there.
+	 * A cluster, as in the reference photos of G-11 clusters: {@link #CLUSTER} full-size canopies, each on its own riser
+	 * ({@link #CLUSTER_EXT}) from the clevis ({@link #CONFLUENCE} over the load's top), splayed only a little
+	 * ({@link #CLUSTER_TILT} deg) and turned 120 deg apart - so close they press on each other: where a canopy would cross
+	 * into a neighbour's third round the axis it is flattened against it ({@link #keepToThird}, a {@link #CONTACT_GAP}
+	 * apart), the pressed faces the photos show, and they never cut into each other. They open {@link #CLUSTER_STAGGER}
+	 * ticks apart and breathe and sway out of step; collapsing, each falls outward its own way and lies in a heap there.
 	 */
 	public static final int CLUSTER = 3;
-	public static final double CLUSTER_SCALE = 0.85, CLUSTER_TILT = 29.0, CLUSTER_EXT = 4.0, CONFLUENCE = 1.6, CLUSTER_STAGGER = 3.0;
+	public static final double CLUSTER_SCALE = 1.0, CLUSTER_TILT = 18.0, CLUSTER_EXT = 4.5, CONFLUENCE = 1.6, CLUSTER_STAGGER = 3.0, CONTACT_GAP = 0.08;
 
 	/** Canopy k's own deploy ticks (they open a little apart). */
 	public static double clusterDeploy(int k, double deploy) {
@@ -206,12 +213,27 @@ public final class RoundShape {
 	public static double[] clusterPlace(int k, int gore, double u, double s, boolean outer, double deploy, double time, double pitch,
 			double bank, double collapse, double drape, double ground) {
 		double[] p = point(gore, u, s, outer, clusterDeploy(k, deploy), clusterTime(k, time), collapse);
-		double[] q = ParachuteShape.frame(clusterFrame(k, p, clusterTilt(k, time, collapse)), pitch, bank);
+		double[] q = ParachuteShape.frame(keepToThird(k, clusterFrame(k, p, clusterTilt(k, time, collapse))), pitch, bank);
 		if (drape <= 0.0) {
 			return q;
 		}
 		double[] f = clusterFlat(k, gore, u, s, outer, ground);
 		return new double[] {lerp(q[0], f[0], drape), lerp(q[1], f[1], drape), lerp(q[2], f[2], drape)};
+	}
+
+	/**
+	 * Canopy k pressed against its neighbours: a point that would cross out of its third round the axis (60 deg either
+	 * side of its own direction) lies on that boundary instead, CONTACT_GAP short of it - continuous, so the pressed face
+	 * moves smoothly as the canopies breathe into each other.
+	 */
+	static double[] keepToThird(int k, double[] p) {
+		double h = 2.0 * Math.PI * k / CLUSTER, sh = Math.sin(h), ch = Math.cos(h);
+		double q = Math.max(CONTACT_GAP, p[0] * sh + p[2] * ch), w = p[0] * ch - p[2] * sh;   // along / across its own direction
+		double lim = Math.max(0.0, Math.sqrt(3.0) * q - 2.0 * CONTACT_GAP);
+		if (Math.abs(w) > lim) {
+			w = Math.signum(w) * lim;
+		}
+		return new double[] {q * sh + w * ch, p[1], q * ch - w * sh};
 	}
 
 	/** Canopy k's heap on the ground: a single's heap, scaled, lying outward in canopy k's own direction. */

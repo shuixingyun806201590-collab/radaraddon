@@ -15,6 +15,8 @@ import org.joml.Matrix4f;
 public final class RoundCanopyDraw {
 	private RoundCanopyDraw() {}
 
+	/** The round canopies' fabric: four narrow panels a drawn gore (the reference photos' fine radial seams); a plain corner. */
+	static final net.minecraft.resources.ResourceLocation TEX = new net.minecraft.resources.ResourceLocation("radaraddon", "textures/entity/round_canopy.png");
 	/** Samples across a gore (seam to seam) and down it (vent to skirt). */
 	static final int U = 3, S = 8;
 	static final int LINE_RGB = 0xC9C9BE;

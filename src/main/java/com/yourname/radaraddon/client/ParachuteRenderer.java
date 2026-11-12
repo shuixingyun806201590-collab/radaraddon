@@ -83,7 +83,7 @@ public final class ParachuteRenderer extends EntityRenderer<ParachuteEntity> {
 					risers[sx][sz] = r;
 				}
 			}
-			RoundCanopyDraw.draw(vc, m, nm, deploy, time, pitch + sw[0] * calm, bank + sw[1] * calm, collapse,
+			RoundCanopyDraw.draw(buffers.getBuffer(RenderType.entityCutoutNoCull(RoundCanopyDraw.TEX)), m, nm, deploy, time, pitch + sw[0] * calm, bank + sw[1] * calm, collapse,
 					landed ? RoundShape.drape(collapse) : 0.0, ground, rgb, canopyLight, light, risers);
 			ms.popPose();
 			super.render(e, entityYaw, pt, ms, buffers, light);

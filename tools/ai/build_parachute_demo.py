@@ -142,13 +142,14 @@ const PS = (() => {
   return { cell, point, bag, riser, frame, collapsePitch, drape, flat, place, fill, CELLS, LINE, SHOULDER, INFLATE_FROM, BAG_TICKS };
 })();
 const RS = (() => {
-  const GORES = 24, RADIUS = 3.5, LINE = 5.8, CROWN = 2.4, VENT = 0.17, SKIRT = 1.40, BAG_TICKS = 6.0, INFLATE_FROM = 5.0, STREAM_TICKS = 4.0,
+  const GORES = 24, RADIUS = 3.6, LINE = 6.0, CROWN = 2.75, VENT = 0.17, SKIRT = 2.0, BAG_TICKS = 6.0, INFLATE_FROM = 5.0, STREAM_TICKS = 4.0,
     FILL_FROM = 8.0, FULL_TICKS = 26.0, APEX_FIRST = 0.45, BULGE = 0.07, SCALLOP = 0.12, SKIN = 0.02, FLAT_W = 1.8, FLAT_Z = 1.9, FLAT_LEN = 3.6;
   const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v, lerp = (a, b, t) => a + (b - a) * t;
   const backOut = q => { const c1 = 0.9, c3 = c1 + 1, t = q - 1; return q <= 0 ? 0 : 1 + c3 * t * t * t + c1 * t * t; };
   const cubicOut = q => { const t = 1 - q; return 1 - t * t * t; };
   const smooth = q => q * q * (3 - 2 * q);
-  const RSPH = RADIUS / Math.sin(SKIRT), SQUASH = CROWN / (RSPH * (Math.cos(VENT) - Math.cos(SKIRT))), SKIRT_Y = Math.sqrt(LINE * LINE - RADIUS * RADIUS);
+  const RSPH = SKIRT > Math.PI / 2 ? RADIUS : RADIUS / Math.sin(SKIRT), SQUASH = CROWN / (RSPH * (Math.cos(VENT) - Math.cos(SKIRT)));
+  const SKIRT_R = RSPH * Math.sin(SKIRT), SKIRT_Y = Math.sqrt(LINE * LINE - SKIRT_R * SKIRT_R);
   let SLANT = 0; { let px = 0, py = 0; for (let k = 0; k <= 64; k++) { const phi = VENT + (SKIRT - VENT) * k / 64.0, x = RSPH * Math.sin(phi), y = RSPH * Math.cos(phi) * SQUASH;
     if (k > 0) SLANT += Math.hypot(x - px, y - py); px = x; py = y; } }
   const inflation = d => clamp((d - FILL_FROM) / (FULL_TICKS - FILL_FROM), 0, 1);
@@ -195,7 +196,14 @@ const RS = (() => {
   const riser = (sx, sz) => [0.2 * sx, 0.3, 0.08 * sz];
   function riserOf(gore) { const th = 2 * Math.PI * gore / GORES; return [Math.sin(th) >= -1e-9 ? 1 : -1, Math.cos(th) >= -1e-9 ? 1 : -1]; }
   // a cluster of three (a heavy airdrop)
-  const CLUSTER = 3, CLUSTER_SCALE = 0.85, CLUSTER_TILT = 29.0, CLUSTER_EXT = 4.0, CONFLUENCE = 1.6, CLUSTER_STAGGER = 3.0;
+  const CLUSTER = 3, CLUSTER_SCALE = 1.0, CLUSTER_TILT = 18.0, CLUSTER_EXT = 4.5, CONFLUENCE = 1.6, CLUSTER_STAGGER = 3.0, CONTACT_GAP = 0.08;
+  function keepToThird(k, p) {
+    const h = 2 * Math.PI * k / CLUSTER, sh = Math.sin(h), ch = Math.cos(h);
+    const q = Math.max(CONTACT_GAP, p[0] * sh + p[2] * ch); let w = p[0] * ch - p[2] * sh;
+    const lim = Math.max(0, Math.sqrt(3) * q - 2 * CONTACT_GAP);
+    if (Math.abs(w) > lim) w = Math.sign(w) * lim;
+    return [q * sh + w * ch, p[1], q * ch - w * sh];
+  }
   const clusterDeploy = (k, d) => d - k * CLUSTER_STAGGER, clusterTime = (k, t) => t + k * 7.3;
   const clusterTilt = (k, t, c) => CLUSTER_TILT + 2 * Math.sin(clusterTime(k, t) * 0.13 + k * 2.1) + collapsePitch(c);
   function clusterFrame(k, p, tiltDeg) {
@@ -212,7 +220,7 @@ const RS = (() => {
   }
   function clusterPlace(k, gore, u, s, outer, deploy, time, pitch, bank, collapse, dr, ground) {
     const p = point(gore, u, s, outer, clusterDeploy(k, deploy), clusterTime(k, time), collapse);
-    const q = PS.frame(clusterFrame(k, p, clusterTilt(k, time, collapse)), pitch, bank);
+    const q = PS.frame(keepToThird(k, clusterFrame(k, p, clusterTilt(k, time, collapse))), pitch, bank);
     if (dr <= 0) return q;
     const f = clusterFlat(k, gore, u, s, outer, ground);
     return [lerp(q[0], f[0], dr), lerp(q[1], f[1], dr), lerp(q[2], f[2], dr)];
@@ -354,7 +362,7 @@ __LIB__
 <script>
 __SHAPE__
 (function () {
-const FABRIC = '__FABRIC__';
+const FABRIC = '__FABRIC__', FABRIC_ROUND = '__FABRIC_ROUND__';
 const view = document.getElementById('view');
 const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -434,10 +442,27 @@ crateBox.position.y = 0.49; crateBox.castShadow = true; crateBox.receiveShadow =
 const ironMat = new THREE.MeshLambertMaterial({ color: 0x6d7176 });
 for (const y of [0.12, 0.86]) { const band = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.07, 1.0), ironMat); band.position.y = y; crate.add(band); }
 const crate2 = new THREE.Group(); crate.add(crate2); crate2.position.x = 1;          // a double chest's other half (the heavy airdrop)
+// rigged as the reference photos' bundles: a skid board under it, white webbing straps over it, the packed chutes on top
+const skidMat = new THREE.MeshLambertMaterial({ color: 0x7a5a36 }), strapMat = new THREE.MeshLambertMaterial({ color: 0xe8e6dc }), packMat2 = new THREE.MeshLambertMaterial({ color: 0x3a3d40 });
+const rigging = new THREE.Group(); crate.add(rigging);
+function riggingFor(pair) {
+  rigging.clear();
+  const x0 = -0.5, x1 = pair ? 1.5 : 0.5, z0 = -0.5, z1 = 0.5, cx = (x0 + x1) / 2, t = 0.025, w = 0.14;
+  const box = (m, x, y, z, sx, sy, sz) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); b.position.set(x + sx / 2, y + sy / 2, z + sz / 2); b.castShadow = true; rigging.add(b); return b; };
+  box(skidMat, x0 - 0.06, -0.13, z0 - 0.06, x1 - x0 + 0.12, 0.13, z1 - z0 + 0.12);
+  box(strapMat, x0 - t, 0.98, -w / 2, x1 - x0 + 2 * t, t, w); box(strapMat, cx - w / 2, 0.98, z0 - t, w, t, z1 - z0 + 2 * t);
+  box(strapMat, x0 - t, 0, -w / 2, t, 1, w); box(strapMat, x1, 0, -w / 2, t, 1, w); box(strapMat, cx - w / 2, 0, z0 - t, w, 1, t); box(strapMat, cx - w / 2, 0, z1, w, 1, t);
+  const n = pair ? 3 : 1, packs = [];
+  for (let k = 0; k < n; k++) packs.push(box(packMat2, (n === 1 ? cx : cx + (k - 1) * 0.6) - 0.2, 1.0, -0.24, 0.4, 0.22, 0.48));
+  return packs;
+}
+let packs = riggingFor(false);
 { const b2 = crateBox.clone(); crate2.add(b2); for (const y of [0.12, 0.86]) { const band = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.07, 1.0), ironMat); band.position.y = y; crate2.add(band); } }
 
 // the fabric: the mod's canopy texture, tinted by the dye
 const fabric = new THREE.TextureLoader().load(FABRIC); fabric.magFilter = THREE.NearestFilter; fabric.minFilter = THREE.LinearMipmapLinearFilter;
+// the round canopies' fabric: four narrow panels a drawn gore (the reference photos' fine radial seams)
+const fabricRound = new THREE.TextureLoader().load(FABRIC_ROUND); fabricRound.magFilter = THREE.NearestFilter; fabricRound.minFilter = THREE.LinearMipmapLinearFilter;
 const lineMat = new THREE.LineBasicMaterial({ color: 0xd2d2c8 });
 
 // the paraglider: one geometry, rebuilt from PS every frame (smooth normals)
@@ -473,7 +498,7 @@ for (let c = 0; c < RG * 2; c++) { const base = c * RPER;
 const rgeo = new THREE.BufferGeometry();
 rgeo.setAttribute('position', new THREE.BufferAttribute(rpos, 3)); rgeo.setAttribute('color', new THREE.BufferAttribute(rcol, 3));
 rgeo.setAttribute('uv', new THREE.BufferAttribute(ruv, 2)); rgeo.setIndex(ridx);
-const rcanopy = new THREE.Mesh(rgeo, new THREE.MeshLambertMaterial({ map: fabric, vertexColors: true, side: THREE.DoubleSide }));
+const rcanopy = new THREE.Mesh(rgeo, new THREE.MeshLambertMaterial({ map: fabricRound, vertexColors: true, side: THREE.DoubleSide }));
 rcanopy.castShadow = true; rcanopy.frustumCulled = false;
 const rrig = new THREE.Group(); scene.add(rrig); rrig.add(rcanopy);
 const rLineGeo = new THREE.BufferGeometry(); const rLinePos = new Float32Array((RG + 4) * 2 * 3); rLineGeo.setAttribute('position', new THREE.BufferAttribute(rLinePos, 3));
@@ -489,7 +514,7 @@ for (let c = 0; c < RS.CLUSTER * RG * 2; c++) { const base = c * RPER;
 const kgeo = new THREE.BufferGeometry();
 kgeo.setAttribute('position', new THREE.BufferAttribute(kpos, 3)); kgeo.setAttribute('color', new THREE.BufferAttribute(kcol, 3));
 kgeo.setAttribute('uv', new THREE.BufferAttribute(kuv, 2)); kgeo.setIndex(kidx);
-const kcanopy = new THREE.Mesh(kgeo, new THREE.MeshLambertMaterial({ map: fabric, vertexColors: true, side: THREE.DoubleSide }));
+const kcanopy = new THREE.Mesh(kgeo, new THREE.MeshLambertMaterial({ map: fabricRound, vertexColors: true, side: THREE.DoubleSide }));
 kcanopy.castShadow = true; kcanopy.frustumCulled = false;
 const krig = new THREE.Group(); scene.add(krig); krig.add(kcanopy);
 const kLineGeo = new THREE.BufferGeometry(); const kLinePos = new Float32Array((RS.CLUSTER * (RG / 2 + 2) + 4) * 2 * 3); kLineGeo.setAttribute('position', new THREE.BufferAttribute(kLinePos, 3));
@@ -591,8 +616,8 @@ const MODES = {
     keys: [['右键伞包', '在空中开伞'], ['W / S', '拉前背带往前滑 / 拉后背带停住'], ['A / D', '拉左 / 右背带，慢慢转向'], ['按住潜行 1 秒', '割伞（伞衣飞走，人自由落体）']] },
   cargo: { dye: 6, freeFall: 0, lede: '物资空投：用物资空投伞把装好东西的箱子或木桶打包成空投物资箱，从舱门扔出去。掉下 10 格拉绳拉直、开伞（不会缠到直升机），垂直落下（约 6 格/秒），落地变回箱子，东西都在，伞衣塌在一旁。',
     keys: [['潜行右键箱子', '用物资空投伞打包：箱子连同里面的东西变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 10 格拉绳自动开伞'], ['对方块右键', '原地放回，不扔'], ['落地', '变回箱子；落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
-  heavy: { dye: 6, freeFall: 0, lede: '重型空投：三顶伞集束，吊一个大箱子（两半一起打包，落地原样放回）。三顶伞向外张开、互不相碰，一顶比一顶晚一点打开，各自起伏；掉下 14 格才拉绳开伞，约 5.4 格/秒落下；落地后三顶伞各自倒向外侧，铺在大箱子周围。',
-    keys: [['潜行右键大箱子', '用重型空投伞打包：大箱子两半连同东西一起变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 14 格拉绳，三顶伞先后打开'], ['对方块右键', '原地放回（两半都有地方才行）'], ['落地', '大箱子原样放回；放不下、落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
+  heavy: { dye: 6, freeFall: 0, lede: '重型空投：三顶伞集束，吊一个大箱子（两半一起打包，落地原样放回）。三顶伞挨得很近、互相挤着（挤到的一面压平，照实拍照片），一顶比一顶晚一点打开，各自起伏；掉下 18 格才拉绳开伞，约 5.4 格/秒落下；落地后三顶伞各自倒向外侧，铺在大箱子周围。',
+    keys: [['潜行右键大箱子', '用重型空投伞打包：大箱子两半连同东西一起变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 18 格拉绳，三顶伞先后打开'], ['对方块右键', '原地放回（两半都有地方才行）'], ['落地', '大箱子原样放回；放不下、落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
   glider: { dye: 0, freeFall: 20, lede: '滑翔伞：方形翼伞，空中右键开伞。伞衣从中间往两边鼓起，然后滑翔、俯冲、刹车、转弯侧倾，落地前拉平；着地后伞衣向前倾倒，平铺在地上。',
     keys: [['右键伞包', '在空中开伞'], ['W / S', '俯冲加速 / 刹车减速'], ['A / D', '左转 / 右转，伞衣跟着侧倾'], ['空格', '落地前拉平，约一秒几乎不降，按太久会失速'], ['按住潜行 1 秒', '割伞（伞衣飞走，人自由落体）']] },
 };
@@ -601,7 +626,7 @@ const NAMES = { ride: '直升机上', fall: '自由落体', thrown: '扔出舱�
 const KEYN = { '': '—', w: 'W', s: 'S', a: 'A', d: 'D', jump: '空格', use: '右键伞包', drop: '右键扔出' };
 let mode = 'round', speed = 1, playing = true, manual = false, S;
 const keys = {};
-const HELI_Y = 80, EXIT_T = 40, STATIC_DROP = 10, CLUSTER_DROP = 14, STATIC_MAX = 40, DOOR = [0.5, 0, 1.6];
+const HELI_Y = 80, EXIT_T = 40, STATIC_DROP = 10, CLUSTER_DROP = 18, STATIC_MAX = 40, DOOR = [0.5, 0, 1.6];
 const isCargo = () => mode === 'cargo' || mode === 'heavy';
 function say(t) { if (S.silent) return; const e = els('toast'); e.textContent = t; e.hidden = false; S.toastT = 60; }
 function reset() {
@@ -700,7 +725,8 @@ function draw(pt) {
   man.rotation.x = freeFall ? 1.2 : 0;
   pack.visible = cargo || S.deployT < 0;
   // the crate (the chest it carries stands there once landed)
-  crate.visible = cargo && S.phase !== 'ride'; crate2.visible = heavy;
+  crate.visible = cargo && S.phase !== 'ride'; crate2.visible = heavy; rigging.visible = !landed;
+  for (const pk of packs) pk.visible = S.deployT < 0;
   if (crate.visible) { crate.position.set(p.x, p.y, p.z); crate.rotation.y = 0; }
   // the canopies
   rig.visible = mode === 'glider' && S.deployT >= 0;
@@ -743,7 +769,7 @@ function shot(pt) {
   // the door and the opening from the side (the streamer and the helicopter both in view), then behind
   if (camMode === 'follow' && early) { const k = big ? Math.min(1, Math.max(0, S.deployT + pt) / 8) : 0;
     goal.copy(p).add(new THREE.Vector3(-7, -2 + 2 * k, 24 + 4 * k)); look.copy(p).add(new THREE.Vector3(0, 0.5 + 4 * k, 0)); }
-  else if (camMode === 'follow' && huge) { goal.copy(p).add(new THREE.Vector3(-17, 3, 21)); look.copy(p).add(new THREE.Vector3(0.5, 5.5, 0)); }
+  else if (camMode === 'follow' && huge) { goal.copy(p).add(new THREE.Vector3(-21, 4, 26)); look.copy(p).add(new THREE.Vector3(0.5, 7, 0)); }
   else if (camMode === 'follow') { goal.copy(p).addScaledVector(fwd, big ? -13 : -10).addScaledVector(side, big ? 7 : 6).add(new THREE.Vector3(0, big ? 5.5 : 4.5, 0));
     look.copy(p).add(new THREE.Vector3(0, big ? 4 : 3.2, 0)); }
   else if (camMode === 'side') { goal.copy(p).add(new THREE.Vector3(4, huge ? 5 : 3.5, huge ? 32 : big ? 27 : 22)); look.copy(p).add(new THREE.Vector3(0, huge ? 5 : big ? 3.8 : 3, 0)); }
@@ -773,6 +799,7 @@ function setMode(m) {
   for (const [k, t] of M.keys) { const li = document.createElement('li'), kb = document.createElement('kbd'), sp = document.createElement('span'); kb.textContent = k; sp.textContent = t; li.append(kb, sp); ul.append(li); }
   const cg = m === 'cargo' || m === 'heavy', man = els('manual'); man.disabled = cg; if (cg) { man.checked = false; manual = false; }
   els('restart').textContent = cg ? '再投一次' : '再跳一次';
+  packs = riggingFor(m === 'heavy');
   pickColor(M.dye);
   reset(); S.silent = true; while (S.phase !== 'landed' && S.t < 3000) tick();
   zone.position.set(S.man.x, 0.01, S.man.z);
@@ -805,12 +832,13 @@ def main():
     ap.add_argument("--three", help="directory with three.min.js + OrbitControls.js: inline them and write a full document")
     a = ap.parse_args()
     fabric = "data:image/png;base64," + base64.b64encode((RES / "textures/entity/parachute_canopy.png").read_bytes()).decode()
+    fabric_round = "data:image/png;base64," + base64.b64encode((RES / "textures/entity/round_canopy.png").read_bytes()).decode()
     lib = CDN
     if a.three:
         d = Path(a.three)
         lib = "<script>" + (d / "three.min.js").read_text(encoding="utf-8") + "</script>\n<script>" + \
               (d / "OrbitControls.js").read_text(encoding="utf-8") + "</script>"
-    html = PAGE.replace("__LIB__", lib).replace("__SHAPE__", SHAPE_JS).replace("__FABRIC__", fabric)
+    html = PAGE.replace("__LIB__", lib).replace("__SHAPE__", SHAPE_JS).replace("__FABRIC__", fabric).replace("__FABRIC_ROUND__", fabric_round)
     if a.three:
         html = ('<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" '
                 'content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body>'

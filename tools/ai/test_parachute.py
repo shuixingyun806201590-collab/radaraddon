@@ -229,8 +229,11 @@ public final class ChuteHarness {
 		ok(rbag != null && dist(new double[] {rbag[0], rbag[1], rbag[2]}, rapex) < 0.6, "R7. the canopy comes out of the bag");
 		// open: the dimensions, an open vent, lines about LINE long, the skirt round
 		double[] seam = RoundShape.point(0, 0, 1, true, 60, 0, 0), apex = RoundShape.point(0, 0.5, 0, true, 60, 0, 0);
-		ok(Math.abs(rr(seam) - RoundShape.RADIUS) < 0.15 && Math.abs(apex[1] - RoundShape.SKIRT_Y - RoundShape.CROWN) < 0.2 && rr(apex) > 0.3,
+		ok(Math.abs(rr(seam) - RoundShape.SKIRT_R) < 0.15 && Math.abs(apex[1] - RoundShape.SKIRT_Y - RoundShape.CROWN) < 0.2 && rr(apex) > 0.3,
 				"R8. open: skirt radius " + rr(seam) + ", crown " + (apex[1] - RoundShape.SKIRT_Y) + ", vent " + rr(apex));
+		double wide = 0, wideY = 0; for (double sv = 0; sv <= 1; sv += 0.05) { double[] q = RoundShape.point(0, 0, sv, true, 60, 0, 0); if (rr(q) > wide) { wide = rr(q); wideY = q[1]; } }
+		ok(wide > rr(seam) + 0.2 && wideY > seam[1] + 0.4 && (apex[1] - seam[1]) / (2 * wide) > 0.32 && (apex[1] - seam[1]) / (2 * wide) < 0.45,
+				"R8. a flat lens, widest above the mouth, the skirt drawn in under it (the reference photos): widest " + wide + " at " + wideY + ", height / width " + (apex[1] - seam[1]) / (2 * wide));
 		double lmn = 9, lmx = 0, smn = 9, smx = 0;
 		for (int gi = 0; gi < RoundShape.GORES; gi++) {
 			int[] q = RoundShape.riserOf(gi); double[] sp = RoundShape.point(gi, 0, 1, false, 60, 0, 0), mid2 = RoundShape.point(gi, 0.5, 1, true, 60, 0, 0);
@@ -276,16 +279,20 @@ public final class ChuteHarness {
 		ok(Math.abs(kc[ParachuteMath.VY] + ParachuteMath.CLUSTER_SINK) < 0.01 && horiz(kc) < 0.01 && ParachuteMath.landingDamage(ParachuteMath.CLUSTER_SINK) == 0,
 				"K1. cluster: straight down at CLUSTER_SINK " + kc[ParachuteMath.VY]);
 		// open: each canopy keeps to its own third round the axis (they never cut into each other), over time
-		boolean apart = true; String apartAt = "";
+		// open: each canopy keeps to its own third round the axis - pressed flat against a neighbour, never into it - over time
+		boolean apart = true; String apartAt = ""; int pressed = 0;
 		for (double t = 0; t < 200; t += 3) for (int k = 0; k < RoundShape.CLUSTER; k++) for (int g = 0; g < RoundShape.GORES; g += 2)
-			for (double u : new double[] {0, 0.5}) for (double sv : new double[] {0, 0.5, 0.8, 1}) {
-				double[] q = RoundShape.clusterPlace(k, g, u, sv, true, 80, t, 0, 0, 0, 0, -1);
-				double home = 2 * Math.PI * k / RoundShape.CLUSTER, ang = Math.atan2(q[0], q[2]), dAng = Math.abs(Math.atan2(Math.sin(ang - home), Math.cos(ang - home)));
-				if (Math.hypot(q[0], q[2]) > 0.3 && dAng > Math.PI / 3 - 0.02) { apart = false; apartAt = k + "/" + g + "/" + sv + " @" + t; }
+			for (double u : new double[] {0, 0.5}) for (double sv : new double[] {0, 0.5, 0.8, 1}) for (boolean o : new boolean[] {true, false}) {
+				double[] q = RoundShape.clusterPlace(k, g, u, sv, o, 80, t, 0, 0, 0, 0, -1);
+				double h = 2 * Math.PI * k / RoundShape.CLUSTER, along = q[0] * Math.sin(h) + q[2] * Math.cos(h), across = q[0] * Math.cos(h) - q[2] * Math.sin(h);
+				double toBoundary = (Math.sqrt(3) * along - Math.abs(across)) / 2;
+				if (toBoundary < 0.05) { apart = false; apartAt = k + "/" + g + "/" + sv + " @" + t + ": " + toBoundary; }
+				if (toBoundary < 0.1) pressed++;
 			}
-		ok(apart, "K2. the three canopies keep apart (each in its own third): " + apartAt);
+		ok(apart, "K2. the three canopies never cut into each other (each in its own third): " + apartAt);
+		ok(pressed > 20, "K2. ... yet close enough to press on each other (the pressed faces of the reference photos): " + pressed);
 		double[] crown0 = RoundShape.clusterPlace(0, 0, 0.5, 0, true, 80, 0, 0, 0, 0, 0, -1);
-		ok(crown0[1] > 8 && crown0[1] < 12 && crown0[2] > 3, "K2. splayed outward and up: crown at " + crown0[1] + " / " + crown0[2]);
+		ok(crown0[1] > 11 && crown0[1] < 15 && crown0[2] > 2.5 && crown0[2] < 6, "K2. splayed a little outward, high on long lines: crown at " + crown0[1] + " / " + crown0[2]);
 		// they open a little apart: the third behind the first half way through
 		double kh = 20; double f0 = RoundShape.fill(1.0, RoundShape.clusterDeploy(0, kh)), f2 = RoundShape.fill(1.0, RoundShape.clusterDeploy(2, kh));
 		ok(f0 > f2 + 0.15, "K3. they open a little apart: " + f0 + " / " + f2);
@@ -365,7 +372,11 @@ MUTATIONS = [
     ("round stays up", ("parachute/RoundShape.java", "return smooth(clamp((collapse - 0.2) / 0.8, 0.0, 1.0));", "return 0.0;")),
     ("lines to the wrong riser", ("parachute/RoundShape.java", "return new int[] {Math.sin(th) >= -1e-9 ? 1 : -1, Math.cos(th) >= -1e-9 ? 1 : -1};",
                                  "return new int[] {Math.cos(th) >= -1e-9 ? 1 : -1, Math.sin(th) >= -1e-9 ? 1 : -1};")),
-    ("cluster not splayed", ("parachute/RoundShape.java", "CLUSTER_SCALE = 0.85, CLUSTER_TILT = 29.0,", "CLUSTER_SCALE = 0.85, CLUSTER_TILT = 12.0,")),
+    ("cluster not splayed", ("parachute/RoundShape.java", "CLUSTER_SCALE = 1.0, CLUSTER_TILT = 18.0,", "CLUSTER_SCALE = 1.0, CLUSTER_TILT = 0.0,")),
+    ("cluster splayed apart (never touching)", ("parachute/RoundShape.java", "CLUSTER_SCALE = 1.0, CLUSTER_TILT = 18.0,", "CLUSTER_SCALE = 1.0, CLUSTER_TILT = 45.0,")),
+    ("canopies cut into each other", ("parachute/RoundShape.java", "ParachuteShape.frame(keepToThird(k, clusterFrame(k, p, clusterTilt(k, time, collapse))), pitch, bank);",
+                                      "ParachuteShape.frame(clusterFrame(k, p, clusterTilt(k, time, collapse)), pitch, bank);")),
+    ("deep bowl canopy", ("parachute/RoundShape.java", "public static final double VENT = 0.17, SKIRT = 2.0;", "public static final double VENT = 0.17, SKIRT = 1.4;")),
     ("cluster opens at once", ("parachute/RoundShape.java", "return deploy - k * CLUSTER_STAGGER;", "return deploy;")),
     ("heaps all one way", ("parachute/RoundShape.java", "double a = 2.0 * Math.PI * k / CLUSTER, ca = Math.cos(a), sa = Math.sin(a);\n\t\treturn new double[] {x * ca + z * sa, ground + f[1], -x * sa + z * ca};",
                            "double a = 0.0, ca = Math.cos(a), sa = Math.sin(a);\n\t\treturn new double[] {x * ca + z * sa, ground + f[1], -x * sa + z * ca};")),
@@ -716,6 +727,16 @@ check("level.noCollision(" in body(AI, "public InteractionResultHolder<ItemStack
 AR = NEW["AirdropCrateRenderer"]
 check("renderSingleBlock(e.block()" in AR and "renderSingleBlock(second" in AR and "RoundCanopyDraw.draw(" in AR and "RoundCanopyDraw.drawCluster(" in AR
       and "if (!landed) {" in AR and "Axis" not in AR, "27. the crate drawn as its own blocks (unturned, as it will stand), one canopy or the cluster over it")
+rg = body(AR, "static void rigging(")
+check("Blocks.SPRUCE_SLAB" in rg and "Blocks.WHITE_WOOL" in rg and "if (deploy < 0.0) {" in rg and "rigging(e, ms, buffers, light, off, second != null, deploy);" in AR,
+      "28. rigged as the reference photos' bundles: a skid board, webbing straps, the packed chutes on top until the line pulls")
+check("RenderType.entityCutoutNoCull(RoundCanopyDraw.TEX)" in AR and "RenderType.entityCutoutNoCull(RoundCanopyDraw.TEX)" in RR
+      and 'textures/entity/round_canopy.png' in NEW["RoundCanopyDraw"], "28. round canopies wear their own fabric (fine radial seams)")
+rc = Image.open(RES / "assets/radaraddon/textures/entity/round_canopy.png").convert("RGB")
+rl = [sum(rc.getpixel((x, y))) / 3 for x in range(32) for y in range(64)]
+seams = sum(1 for x in range(32) if sum(rc.getpixel((x, 30))) / 3 < 205)
+check(rc.size == (64, 64) and min(rl) > 180 and max(rl) - min(rl) < 60 and seams == 4 and rc.getpixel((61, 61)) == rc.getpixel((62, 62)),
+      "28. round fabric: light, low contrast, four seams a drawn gore (the photos' many narrow gores), a plain corner")
 RD2 = NEW["RoundCanopyDraw"]
 check("RoundShape.clusterPlace(k, g, u, s, outer, deploy, time, pitch, bank, collapse, drape, ground)" in RD2 and "RoundShape.clusterLink(" in RD2
       and "RoundShape.clusterBag(" in RD2 and "for (double[] corner : corners) {" in RD2, "27. the cluster drawn from RoundShape: canopies, lines to the links, riser extensions, slings")

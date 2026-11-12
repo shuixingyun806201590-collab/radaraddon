@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.util.Mth;
 import org.joml.Matrix3f;
@@ -45,7 +46,9 @@ public final class AirdropCrateRenderer extends EntityRenderer<AirdropCrateEntit
 		double deploy = e.deployTicks(pt), time = e.age() + pt, collapse = e.collapse(pt);
 		int[] off = e.offset();
 		BlockState second = e.block2();
-		// the payload as it will stand (not turned: it is put down exactly so), the second half of a double chest beside it
+		// the payload as it will stand (not turned: it is put down exactly so), the second half of a double chest beside it;
+		// rigged as the reference photos' bundles: on a skid board, webbing straps over it, the packed chutes on top until
+		// the static line pulls them
 		if (!landed) {
 			ms.pushPose();
 			ms.translate(-0.5, 0.0, -0.5);
@@ -55,6 +58,7 @@ public final class AirdropCrateRenderer extends EntityRenderer<AirdropCrateEntit
 				Minecraft.getInstance().getBlockRenderer().renderSingleBlock(second, ms, buffers, light, OverlayTexture.NO_OVERLAY);
 			}
 			ms.popPose();
+			rigging(e, ms, buffers, light, off, second != null, deploy);
 		}
 		if (deploy >= 0.0) {
 			ms.pushPose();
@@ -62,7 +66,7 @@ public final class AirdropCrateRenderer extends EntityRenderer<AirdropCrateEntit
 			ms.translate(cx, 1.0, cz);                                      // over the middle of the load's top
 			Matrix4f m = ms.last().pose();
 			Matrix3f nm = ms.last().normal();
-			VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(ParachuteRenderer.TEX));
+			VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(RoundCanopyDraw.TEX));
 			double ground = landed ? -1.0 + 0.03 : Double.NEGATIVE_INFINITY;
 			double hx = CORNER + Math.abs(cx), hz = CORNER + Math.abs(cz);    // the load's top corners
 			double[][] corners = new double[4][];
@@ -90,5 +94,37 @@ public final class AirdropCrateRenderer extends EntityRenderer<AirdropCrateEntit
 			ms.popPose();
 		}
 		super.render(e, entityYaw, pt, ms, buffers, light);
+	}
+
+	/** The skid board, the webbing straps (one each way over the top and down the sides), the packs before the line pulls. */
+	static void rigging(AirdropCrateEntity e, PoseStack ms, MultiBufferSource buffers, int light, int[] off, boolean pair, double deploy) {
+		double x0 = -0.5 + Math.min(0, pair ? off[0] : 0), x1 = 0.5 + Math.max(0, pair ? off[0] : 0);
+		double z0 = -0.5 + Math.min(0, pair ? off[1] : 0), z1 = 0.5 + Math.max(0, pair ? off[1] : 0);
+		double cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+		BlockState skid = Blocks.SPRUCE_SLAB.defaultBlockState(), strap = Blocks.WHITE_WOOL.defaultBlockState(), pack = Blocks.GRAY_WOOL.defaultBlockState();
+		block(ms, buffers, light, skid, x0 - 0.06, -0.13, z0 - 0.06, x1 - x0 + 0.12, 0.26, z1 - z0 + 0.12);   // a bottom slab: half its height shows
+		double t = 0.025, w = 0.14;
+		block(ms, buffers, light, strap, x0 - t, 1.0, cz - w / 2, x1 - x0 + 2 * t, t, w);
+		block(ms, buffers, light, strap, cx - w / 2, 1.0, z0 - t, w, t, z1 - z0 + 2 * t);
+		block(ms, buffers, light, strap, x0 - t, 0.0, cz - w / 2, t, 1.0, w);
+		block(ms, buffers, light, strap, x1, 0.0, cz - w / 2, t, 1.0, w);
+		block(ms, buffers, light, strap, cx - w / 2, 0.0, z0 - t, w, 1.0, t);
+		block(ms, buffers, light, strap, cx - w / 2, 0.0, z1, w, 1.0, t);
+		if (deploy < 0.0) {
+			int n = e.canopies() >= RoundShape.CLUSTER ? RoundShape.CLUSTER : 1;
+			for (int k = 0; k < n; k++) {
+				double px = n == 1 ? cx : cx + (k - 1) * 0.42 * Math.max(1.0, (x1 - x0) / 1.4);
+				block(ms, buffers, light, pack, px - 0.2, 1.0 + t, cz - 0.24, 0.4, 0.22, 0.48);
+			}
+		}
+	}
+
+	/** A block's model stretched into a box (x, y, z the corner; w, h, d the size), unturned. */
+	static void block(PoseStack ms, MultiBufferSource buffers, int light, BlockState state, double x, double y, double z, double w, double h, double d) {
+		ms.pushPose();
+		ms.translate(x, y, z);
+		ms.scale((float) w, (float) h, (float) d);
+		Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state, ms, buffers, light, OverlayTexture.NO_OVERLAY);
+		ms.popPose();
 	}
 }
