@@ -8,9 +8,11 @@ package com.yourname.radaraddon.parachute;
  * server applies the force through VsPhysics (DragCanopyEntity); the tests and the web demo run the same numbers.
  * <ul>
  * <li>Drag against the whole velocity, {@code K v^2} a canopy once open ({@link #open}: as RoundShape draws it filling),
- * {@link #K} giving the design aircraft {@link #DESIGN_DECEL} at {@link #DESIGN_SPEED} (real fighters: about 0.2 g one
- * canopy, 0.45 g a Su-27's pair, wheel brakes doing the rest - a VS aircraft has none, so twice that); never more than
- * {@link #MAX_G} (the opening shock spread), never enough in a tick to reverse it.</li>
+ * {@link #K} giving the design aircraft {@link #DESIGN_DECEL} at {@link #DESIGN_SPEED}; below {@link #KNEE} it falls off
+ * only as {@code K KNEE v} (r2, user 11-12 "感觉减速的时间太长了"): a real fighter's chute gives about 0.2 g (a Su-27's
+ * pair 0.45 g) and the wheel brakes stop it, rolling some 600 m; a VS aircraft has no brakes, so the chute pulls harder
+ * and holds on at low speed - one canopy rolls a 30 t jet from 72 m/s to taxi speed in about 630 m / 22 s, a pair in
+ * about 370 m / 13 s. Never more than {@link #MAX_G} (the opening shock spread), never enough in a tick to reverse it.</li>
  * <li>Deploy: armed, the main gear on the ground {@link #GROUND_TICKS} and rolling at least {@link #V_AUTO}
  * ({@link #autoDeploy}); or a redstone pulse. Above {@link #V_TEAR} while it opens, the shock tears it away
  * ({@link #tears}).</li>
@@ -23,7 +25,9 @@ public final class DragChuteMath {
 
 	public static final double G = 10.0, DT = 0.05;
 	/** The design aircraft (a block-built fighter, kg), its touchdown speed (m/s) and the braking one canopy gives it there (m/s^2). */
-	public static final double DESIGN_MASS = 30000.0, DESIGN_SPEED = 60.0, DESIGN_DECEL = 4.0;
+	public static final double DESIGN_MASS = 30000.0, DESIGN_SPEED = 60.0, DESIGN_DECEL = 8.0;
+	/** Below this (m/s) the pull falls off only linearly: the chute stands in for the wheel brakes a VS aircraft lacks. */
+	public static final double KNEE = 40.0;
 	/** One open canopy's drag per (m/s)^2 (N s^2 / m^2). */
 	public static final double K = DESIGN_MASS * DESIGN_DECEL / (DESIGN_SPEED * DESIGN_SPEED);
 	/** Filling: from FILL_FROM to FULL_TICKS after the pull, as RoundShape draws the canopy. */
@@ -45,14 +49,14 @@ public final class DragChuteMath {
 
 	/**
 	 * One canopy's drag (N) on an aircraft of {@code mass} moving at {@code v} (m/s), {@code open} 0..1: against the velocity,
-	 * {@code K |v|^2 open}, at most {@code MAX_G m g}, and at most what would take half its speed off in a tick.
+	 * {@code K max(|v|, KNEE) |v| open}, at most {@code MAX_G m g}, and at most what would take half its speed off in a tick.
 	 */
 	public static double[] drag(double[] v, double mass, double open) {
 		double speed = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 		if (speed < 1.0E-6 || open <= 0.0) {
 			return new double[] {0.0, 0.0, 0.0};
 		}
-		double f = Math.min(K * speed * speed * open, Math.min(MAX_G * G * mass, mass * speed * 0.5 / DT));
+		double f = Math.min(K * Math.max(speed, KNEE) * speed * open, Math.min(MAX_G * G * mass, mass * speed * 0.5 / DT));
 		return new double[] {-v[0] / speed * f, -v[1] / speed * f, -v[2] / speed * f};
 	}
 
