@@ -2478,6 +2478,25 @@ public final class GroundTacBench {
 		boolean mono = true;
 		for (int dh = -79; dh <= 80; dh++) mono &= GroundBallistics.maxRange(dh) <= GroundBallistics.maxRange(dh - 1) + 1e-9;
 		c(sb, "reach_monotone", mono);
+		// GV-21: firing spots the gun cannot depress onto the target from (bench 11-12 wenc_town: a hills street raised the nose, the target
+		// lay under the gun's floor): a 1:4 rise under the hull toward the target refuses a line 1.3° down (-15° to the hull, the T-72's
+		// floor 13°); the same spot toward the downhill side, flat ground, and the rule off are fine
+		{
+			GroundTacRules dr = new GroundTacRules();
+			dr.depressCheck = true;
+			com.yourname.radaraddon.ai.ground.tac.GroundFirePos dp = new com.yourname.radaraddon.ai.ground.tac.GroundFirePos(dr);
+			GroundTacRules off = new GroundTacRules();
+			off.depressCheck = false;
+			SynthTerrain ft = new SynthTerrain(-100, -100, 300, 300, ScenarioLib.FORD).setHeight(-100, -100, 200, 200, 64.0);
+			SynthTerrain rt = new SynthTerrain(-100, -100, 300, 300, ScenarioLib.FORD).setHeight(-100, -100, -10, 200, 61.5).setHeight(10, -100, 200, 200, 66.5);
+			for (int x = -10; x < 10; x++) rt.setHeight(x, -100, x + 1, 200, 64.0 + 0.25 * x);
+			Sight flatS = new Sight(ft), riseS = new Sight(rt);
+			double gy = 64.0 + dr.gunHeight;
+			c(sb, "depress_flat_ok", dp.depressible(flatS, 0.5, gy, 0.5, 67.5, gy - 2.0, 0.5));
+			c(sb, "depress_rise_refused", !dp.depressible(riseS, 0.5, gy, 0.5, 67.5, gy - 2.0, 0.5));
+			c(sb, "depress_downhill_ok", dp.depressible(riseS, 0.5, gy, 0.5, -66.5, gy - 2.0, 0.5));
+			c(sb, "depress_rule_off", new com.yourname.radaraddon.ai.ground.tac.GroundFirePos(off).depressible(riseS, 0.5, gy, 0.5, 67.5, gy - 2.0, 0.5));
+		}
 		// GV-13 crush-aware nav: a fence line (one layer, needs 1 m/s) reads CRUSH at the ground height, not a cliff — the hull may plan
 		// through it and the clearance ignores it — but the local layer only lets an outline into it at 1 m/s or more; a 15 m/s wall is
 		// blocked outright (over crushNeedMax)

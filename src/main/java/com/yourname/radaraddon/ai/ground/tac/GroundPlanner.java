@@ -249,7 +249,9 @@ public final class GroundPlanner {
 			stale = m.hasFirePos() && !atPos && now - m.firePosTick > rules.firePosRefresh * 3 + 20.0 * Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) / legSpeed;
 		}
 		boolean noLosHere = atPos && !visible && t.losState == GroundTrack.LOS_BLOCKED && now - m.firePosTick > rules.firePosRefresh;
-		boolean limitHere = atPos && m.limitSince != Long.MIN_VALUE && now - m.limitSince >= rules.limitTicks && !p.immobile;
+		// (rules.limitMove, default off: moving off a spot mid-fight crossed a mate's lane - camp_eight_8 friendly hit - and no bench scenario needs
+		// it once the spot search refuses such spots)
+		boolean limitHere = rules.limitMove && atPos && m.limitSince != Long.MIN_VALUE && now - m.limitSince >= rules.limitTicks && !p.immobile;
 		// GV-11: the target's smoke stands between us: move out of its shadow now, not after firePosRefresh
 		// (only standing on the spot — moving on mid-way churned between two spots, the hull pivoting on the stairs; and not behind a screen
 		// we threw ourselves to scoot: that one is cover, bench 11-02 tac_enemy_smoke)
@@ -287,6 +289,24 @@ public final class GroundPlanner {
 			}
 		}
 		boolean needPos = !m.hasFirePos() || scoot || targetMoved || stale || noLosHere || limitHere || smokeHere || flankStart || tooClose;
+		// GV-21 (user 11-12 "战术小队里面的载具有压迫感 / 致命性"): a person in sight, in reach, the gun line clear from where the hull stands -
+		// fire from here first, then look for a spot (bench tac_cover_1: found at 32 m out of a search, it turned to drive to a spot 64 m out and
+		// fired 6 s later on the way). Persons only (against an armed hull it cost hits: world encounters 2.31 -> 2.50 taken) and only inside
+		// rangeMin, where the spot search would turn the hull away (further out it kept hull-down spots and the search's give-up from working)
+		if (rules.fightWhereSeen && t.kind == GroundTrack.FOOT && r < rules.rangeMin + rules.atPosRadius && needPos && !scoot && !smokeHere && !limitHere && !p.immobile && visible && inReach && lane && gunLine
+				&& !limitedNow && (!m.hasFirePos() || m.firePosApproach || targetMoved || stale) && (m.mode == GroundMode.SEARCH || m.mode == GroundMode.CLOSE || !m.hasFirePos())) {
+			m.firePosX = p.x;
+			m.firePosZ = p.z;
+			m.firePosApproach = false;
+			m.firePosHullDown = false;
+			m.firePosFlank = false;
+			m.firePosTick = now;
+			m.shotsAtPos = 0;
+			fpTargetX = tp[0];
+			fpTargetZ = tp[2];
+			needPos = false;
+			event("seen: fighting from here " + Math.round(r) + " m", now);
+		}
 		// a search that found nothing is retried after searchRetry ticks or 20 m of travel, not every planning tick (budget)
 		if (needPos && !m.hasFirePos() && lastSearchTick != Long.MIN_VALUE && now - lastSearchTick < rules.searchRetry && Math.hypot(p.x - lastSearchX, p.z - lastSearchZ) < 20.0) {
 			needPos = false;

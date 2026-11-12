@@ -62,6 +62,8 @@ W_ENC = [f"wenc_{b}{v}" for b in ("bridge", "tunnel", "truss", "town", "capital"
 W_ENC_OPEN = ["wenc_truss_ifv"]
 GW_DIR = None
 GATES = [
+    ("wenc_town", "lostIdleMax", "<=", 1.0, "GV-21 城镇遭遇不在看不见处干等（已装填、3 s 内看见过、站着不动 ≤ 1 s；山城俯角：换到炮够得着的位置）"),
+    ("tac_cover_1", "hits", ">=", 3, "GV-21 压迫：搜到墙后的人在射程内看得见就先打（不掉头去 60 m 外的射击位；之前 1 发）"),
     ("tac_shared_cross", "reactFirst", "<=", 1.0, "GV-21 共享视野：步兵报告过的玩家一露面 1 s 内开炮（炮塔已转向报告位置）"),
     ("tac_shared_cross", "hits", ">=", 3, "GV-21 共享视野：横穿路口的 8 s 里至少打中 3 发（无报告时 2 发）"),
     ("tac_shared_cross", "firstEngageT", "<=", 5.0, "GV-21 共享视野：收到报告就进入交战（无报告时巡逻撞上才打）"),
@@ -265,7 +267,7 @@ MUTANTS = [
     ("不包抄", "GroundPlanner.java", "&& net.engagedBy(t.id, member) >= 1) {", "&& false) {", "tac_platoon2_flank", [("tac_platoon2_flank", "flankSpread")]),
     ("不管直升机高度", "GroundSense.java", "return !(o.kind == GroundTrack.HELI && o.agl > rules.heliMaxAgl);", "return true;", "tac_heli_high",
      [("tac_heli_high", "heliTracked")]),
-    ("丢失目标不搜索", "GroundPlanner.java", "if (age > lostAfter || empty) {", "if (false) {", "tac_lost_search", [("tac_lost_search", "searchT"), ("tac_lost_search", "searchReached")]),
+    ("丢失目标不搜索", "GroundPlanner.java", "if (age > lostAfter + (coverCycle ? rules.reloadTicks : 0) || empty) {", "if (false) {", "tac_lost_search", [("tac_lost_search", "searchT"), ("tac_lost_search", "searchReached")]),
     # GV-11
     ("不打烟", "GroundPlanner.java", "			o.smoke = true;", "			o.smoke = false;", "tac_smoke_repair",
      [("tac_smoke_repair", "smokes"), ("tac_smoke_repair", "repairT")]),
@@ -336,6 +338,11 @@ MUTANTS = [
      "RcwsBallistics.Vec3d tv = RcwsBallistics.Vec3d.ZERO;", "ifv_runner", [("ifv_runner", "hitRate")]),
     # 11-06: "汽车在窄处也把终点交给驾驶员盲开" (carRoomAt) dropped — the v37/38 town no longer backs the IFV into a lamp post (wallTanks 0
     # either way; it now only costs the capital's outcome, which is not gated); to come back on a synthetic scene (GV-20 card)
+    # GV-21 (user 11-12 "WOT那种ai")
+    ("看见步兵也先掉头去找射击位（不先打）", "GroundPlanner.java", "if (rules.fightWhereSeen && t.kind == GroundTrack.FOOT && r < rules.rangeMin + rules.atPosRadius && needPos", "if (false && needPos", "tac_cover_1",
+     [("tac_cover_1", "hits")]),
+    ("射击位不管炮俯仰角（山城陡街看得见打不着）", "GroundFirePos.java", "\treturn pitch >= -rules.gunDepression && pitch <= rules.gunElevation;", "\treturn true;", "tac_still_1",
+     [("unit", "depress_rise_refused")]),
     # GV-20 mir_urban_s3 / s5 (AI vs AI in the town: the longest lull)
     ("换位往后退（按 300 m 偏好距离：城镇里一退就互相看不见）", "GroundTacRules.java", "public boolean scootKeepRange = true;",
      "public boolean scootKeepRange = false;", "mir_urban_s3", [("mir_urban_s3", "quietMax")]),

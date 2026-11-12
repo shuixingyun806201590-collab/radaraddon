@@ -1,6 +1,6 @@
 # 坦克对射像 WoT：看得见打不着、退掩体被当击毁、炮线跨过路缘（GV-21）
 
-- 状态：离线已验（`test_ground_tac` / `wot_scorecard.py`）；P2 规则默认关，游戏内待验
+- 状态：离线已验（`test_ground_tac` / `wot_scorecard.py`）；默认开：俯角检查（T-72）、对人先打、退掩体不算击毁、共享视野；其余规则默认关；游戏内待验
 - 适用范围：`ai/ground/tac/GroundPlanner / GroundSense / GroundFirePos / GroundLos`、`ai/ground/gun/GroundGunnery`；2026-11-12
 - 检索词：俯角 below depression limit 看得见打不着 装填掩蔽 回看 rePeek 当成击毁 shotKillTicks 路缘 炮线采样 共享视野 步兵报告
 - 现象：城镇遭遇战 T-72 0 胜 4 负；首见 17 s 才开第一炮；挨 4 发只打 1 发。
@@ -18,8 +18,10 @@
   - 视线保持（`losHold`）只是为了防闪烁，不代表炮线还通。
   - 用"目标消失"推断击毁时，必须排除"是我自己挡住了视线"。
 - 无效试法：
+  - 炮够不着就离开射击位（`limitMove`）：多车时交战中换位横穿友车射线，营地 8 车台架误伤；射击位搜索已先筛，默认关。
   - 开炮前 8 拍内必须确认过视线（`fireLosAge`）：受射线配额限制，对战从 54-0 掉到 39-15。
   - 空地中弹且已装填就先还击（`returnFire`）：单独开时变差。
+- 对步兵的压迫（`fightWhereSeen`，只对人）：看得见、够得着就先在原地打，不要为了最小射程掉头去 60 m 外的位置。对装甲目标不开（挨打变多）。
 - 共享视野：`campaign/siege/SiegeSightings`，按城镇维护目击板。
   - 步兵目击的玩家在 2 s 内给同城坦克当报告，坦克转炮塔、接敌，亲眼看见才开炮。
   - 坦克看见的玩家写入步兵的搜索记忆。

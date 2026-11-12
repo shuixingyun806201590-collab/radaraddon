@@ -283,10 +283,12 @@ public final class GroundTacRules {
 	 * table floor is 13-24° down, 13 over the rear deck: the shallowest; +14 up) are refused, and a spot where the gun reports its limit
 	 * is left. {@code hullHalfLength}: the slope under the hull is read over this far each side along the target bearing.
 	 */
-	public boolean depressCheck = false;
+	public boolean depressCheck = true;
 	public double gunDepression = 13.0, gunElevation = 14.0, hullHalfLength = 4.0;
 	/** Ticks the gun may report its limit on a spot with the target in sight before the spot is given up. */
 	public int limitTicks = 20;
+	/** GV-21: leave a spot where the gun reports its limit for limitTicks (off: the spot search's depressCheck is enough; the move crossed a mate's lane). */
+	public boolean limitMove = false;
 	/** GV-21: a hit taken while backing into reload cover does not turn it into a scoot (the cover is the move). */
 	public boolean peekKeep = false;
 	/** GV-21: a round only when a clear line was confirmed within this many ticks (0 = the held sight is enough, as before). */
@@ -298,6 +300,8 @@ public final class GroundTacRules {
 	public double peekStillSpeed = 0.3;
 	/** GV-21: the fire gate's gun line checked like the firing-spot search's (from the trunnion with gunClearance). */
 	public boolean fireLineStrict = false;
+	/** GV-21 pressure: a person in sight and in reach from where the hull stands is fought from here before a spot is searched. */
+	public boolean fightWhereSeen = true;
 	// ---- GV-15 missiles (IFV heavy RCWS) ----
 	/** Missiles in use, and the range band they are fired in (m; the RCWS lock reaches 256 blocks along the barrel). */
 	public boolean missiles;
@@ -329,6 +333,9 @@ public final class GroundTacRules {
 		r.emptyLook = Integer.MAX_VALUE;
 		r.breakHold = 200;
 		r.scootApproachMax = 1000.0;
+		// GV-21 was trained on the T-72 (its gun table, its reload): the IFV keeps the values before it
+		r.rePeek = false;
+		r.depressCheck = false;
 		return r;
 	}
 
