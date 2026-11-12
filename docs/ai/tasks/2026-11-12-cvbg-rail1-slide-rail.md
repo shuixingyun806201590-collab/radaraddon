@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：草稿（已按 PL-017 Fable 审卡结论预修；待 §2.1 取证后交 Fable 审卡）
+- 状态：待审（§2.1 已取证；交 Fable 审卡）
 - 来源：策划卡 [PL-017](../plans/PL-017-cvbg-transition-carrier-group-20261112.md) P1 的第一个切片；用户 11-12 直接指定"目前先做一个东西：滑轨方块"（原话见第 1 段）
 - 执行：Claude Opus 5.5 / 高（CVBG 会话 session_01AcTM7N5CF8tNpLYrLo5bzp）；允许替代：无
 - 准入：能推送 GitHub；能跑 javac 离线测试；能用 mapped Forge/Create/VS jar 做本卡文件的类型检查（`scratchpad/mcenv/check.sh`，做不到须在第 6 段写明并降级为"仅替身编译"）
@@ -34,10 +34,22 @@
 - 身份/占用判定入口：`ShipYardSavedData.worldClaims / insuredLive`（按船号）✓`R/shipyard/ShipYardSavedData.java:24,41`；`ShipYardOps.isAiOrSystemShip` ✓`:297`；`AiCombatMass.isTaovAi(shipId)` ✓`R/munitions/AiCombatMass.java:447`；`VsPhysics.isStaticHeld` ✓`R/vs2/VsPhysics.java:273`；`CampaignShell.isShell`、`CampaignGroundTanks.byShip` ✓；`BlueprintControlCraft.discoverCompanionShipIds` ✓`R/blueprint/BlueprintControlCraft.java:293`；`BlueprintShipEntities.belongsToShip` ✓`R/blueprint/BlueprintShipEntities.java:873`。
 - 读世界：`LoadedBlocks.chunkLoaded/state`、`ExistingBlockEntities.get` ✓`R/world/LoadedBlocks.java:48-104`。
 - 反例（不得照抄）：僚机 `placeBackOnShip` 吞 `addBlocksToWorld` 异常后照样 `discard`、`dest.getChunk` 同步加载 ✓`R/wingman/LoyalWingmanLaunch.java:229,247-257`。
-- 外部 API（P1-0 取证，结果填 §2.1）：VS 建空船/指定船坞建船、`ShipTeleportData` 字段与"位置=质心"语义、Create `Contraption.addBlocksToWorld/removeBlocksFromWorld/capture` 对 BE/存储/动能的处理、`AbstractContraptionEntity.remove/discard` 服务端是否落块、`addSittingPassenger`、`handlePlayerInteraction` 签名。
+- 外部 API：见 §2.1（已取证）。
 
-### 2.1 外部 API 取证（执行者填，附 jar 版本 + javap/反编译片段）
-（待填）
+### 2.1 外部 API 取证（11-12，CFR 0.152 反编译 + javap；jar：Create `create-1.20.1:0.5.1.j-55`（modmaven.dev，fg.deobf 官方映射）、VS `valkyrienskies-120-forge:2.3.0-beta.10`（含 core 1.1.0+cf6990a85d）；行号 = CFR 输出行号，存于会话 scratchpad `decomp/`）
+**VS**
+- V1 `ShipAssemblyKt.createNewShipWithBlocks(BlockPos, DenseBlockPosSet, ServerLevel)` 是唯一公开方法：内部 `getShipObjectWorld(level).createNewShipAtBlock(toJOML(center), false, 1.0, dimId)`（:111）→ 逐块 `RelocationUtilKt.relocateBlock`（:249,:304，同区块内偏移、Y 不变）→ 读 `ship.getInertiaData().getCenterOfMassInShip()`，把 `positionInWorld` 改成 `COM − centerInShip + 旧 positionInWorld` 后 `ShipData.setTransform`（:425-433）→ 区块全 ticking 后发 `PacketRestartChunkUpdates`（:436-490）。
+- V2 `ShipObjectServerWorld.createNewShipAtBlock(Vector3ic, boolean createShipObjectImmediately, double scaling, String dim)`（core impl :589+）：分配新区块认领与船号，`positionInWorld = 方块+0.5`、`positionInShip = 认领中心方块+0.5`，返回 **未加载的 `ShipData`**；`createShipObjectImmediately=true` 直接抛 `NotImplementedError` → **只能传 false，新船同 tick 不是已加载船**（`VS2ShipOps.deleteReady/deleteLoaded` 需要已加载 ✓`R/vs2/VS2ShipOps.java:116-119,183`）。
+- V3 `ShipTeleportDataImpl(Vector3dc newPos, Quaterniondc newRot, Vector3dc newVel, Vector3dc newOmega, String dim, Double scale)`；`createNewShipTransform(old)` 用 `newPos` 作 `positionInWorld`、沿用 `old.getPositionInShip()`（:100-114）——即"位置"是 `positionInShip` 那一点的世界坐标。
+- V4 `ShipDataCommon.getPhysicsData()` → `ShipPhysicsData.setLinearVelocity/setAngularVelocity(Vector3dc)`；`ShipDataCommon.setTransform(ShipTransform)`；`ShipTransformImpl(Vector3dc posInWorld, Vector3dc posInShip, Quaterniondc rot, Vector3dc scaling)`（javap）——未加载新船可直接写位姿与速度（VS 自己的组装即如此写位姿）。
+- 未核实：VS 是否自动删除无方块的船；船对象在第几 tick 创建。
+**Create**
+- C1 `Contraption.capture`（:561-589）会改状态：`REDSTONE_CONTACT` POWERED=true、`POWERED_SHAFT`→`SHAFT`、按钮/压力板 POWERED=false 并排程刻、滑门 VISIBLE=false；BE NBT 来自 `getBlockEntityNBT`。
+- C2 `Contraption.addBlock`（:591-610）：`storage.addBlock(localPos, be)` 只登记 `MountedStorage`，此时 handler 仍是 dummy。
+- C3 `removeBlocksFromWorld`（:880-941）：先 `storage.removeStorageFromWorld()`——箱子：从 NBT 复制；`ItemStackHandler` 型：**共享同一 handler 对象**；其他 `IItemHandlerModifiable`：复制后**清空源 BE**（`MountedStorage.java:94-137`）；随后删 BE、置空气（含水方块留水），flags 122（含 SUPPRESS_DROPS、MOVE_BY_PISTON）；胶实体 `glueToRemove` 丢弃并记入 `superglue`。
+- C4 `addBlocksToWorld`（:943-1027）**有损**：`disassembled=true` 后才写；非脆方块按邻居 `updateShape`；目标格不可破坏或"自己无碰撞而目标有碰撞" → `Block.dropResources` 掉成物品并跳过；WATERLOGGED 按目标格流体重设；`world.destroyBlock(target, true)`（目标有方块即掉落）；传动轴按邻居改型；BE NBT 经 `NBTProcessors.process(state, be, tag, false)` 过滤；再 `storage.addStorageToWorld`（复制，不清 handler，`MountedStorage.java:139+`）；重生胶；最后 `storage.clear()`。→ 证实 TK-016 8e：**不用它做写入**。
+- C5 `AbstractContraptionEntity.remove(reason)`（:647-655）只 `contraption.stop` + `onEntityRemoved`，**不落块**；`disassemble()`（:608-640）才调 `addBlocksToWorld`。`kill()` 只弹出乘客后移除（方块随之消失）。
+- C6 签名（javap）：`addSittingPassenger(Entity,int)`、`handlePlayerInteraction(Player,BlockPos,Direction,InteractionHand)`、`SeatBlock.sitDown(Level,BlockPos,Entity)`；`Contraption.storage` 为 protected 字段（子类可用），`MountedStorageManager.addStorageToWorld(StructureBlockInfo, BlockEntity)` public。
 
 ### TK-016 不变量（抄录，逐条适用）
 1 一 tick 原子、全捕获→校验→提交；2 删不掉旧的不生成新的，失败写回源；3 不用 discard 代替提交，丢弃前清空方块表；4 区块未全加载整体拒绝、只读已加载；5 BE 按 id 校验、动能剥离再重接、包在捕获守卫里；6 不掉落不触发 onPlace；7 战役基地/工业维拒绝，不加船尺寸上限；8 船号状态迁移或拒绝；9 质量用 inertiaMass；10 服务端权威、客户端跟进度；12 实体先 tick；13 客户端锁渲染变换；14 自有 buffer、客户端类不进服务端路径、`isLiveMinecraftLevel`；15 施力只走 VsPhysics；16 不碰钉哈希 5 类。无效试法：客户端 20 Hz 自跑、"挡住就改目标"、欧拉角相加、discard 代替 disassemble。
@@ -49,8 +61,9 @@
 |---|---|---|
 | `transition.ShipEligibility` | 纯 | 输入 `ShipFacts`（record，顶层）→ 拒绝理由列表；离线可测 |
 | `transition.ShipFacts` | 纯 | 船号、名字、是否 TAOV AI、认领/绑定/保险、静态锁持有、战役壳/坦克、伴随船数、船上结构实体数、方块数、未加载区块数、线/角速度、维度/战役基地标志、禁入方块计数 |
-| `transition.TransitionLedger` | 纯 | 守恒指纹，三部分：① 方块：完整方块状态字符串（含 WATERLOGGED 等全部属性）多重集；② BE：去 `x,y,z` 及动能键 `Speed`、`Network`、`Source`、`Overstressed`、`OverStressed`、`Stress`、`Capacity` 后的 NBT（键排序、物品列表另算）多重集；③ 物品/流体：(物品 id + 去 Count 的 tag, 数量) 求和，**取各自真相源**（船坞侧 = BE 的 `Items` 等；结构侧 = Create 挂载存储当前值）；胶框数。`diff(a,b)` 列差异 |
+| `transition.TransitionLedger` | 纯 | 守恒指纹，三部分：① 方块：安装比较"方块 id"多重集（Create `capture` 会改按钮/传动轴等状态，§2.1 C1），变回与回滚比较完整方块状态字符串（含 WATERLOGGED，写入器逐字写）；② BE：去 `x,y,z` 及动能键 `Speed`、`Network`、`Source`、`Overstressed`、`OverStressed`、`Stress`、`Capacity` 后的 NBT（键排序、物品列表另算）多重集；③ 物品/流体：(物品 id + 去 Count 的 tag, 数量) 求和，**取各自真相源**（船坞侧 = BE 的 `Items` 等；结构侧 = Create 挂载存储当前值）；胶框数。`diff(a,b)` 列差异 |
 | `transition.CarriageSnapshot` | 纯/服务端 | 不可变快照：局部格 → (方块状态, 合并了挂载存储当前内容的 BE NBT)、胶框；写入器只读它 |
+| `transition.PendingShipDeletes` | 服务端 | 变回失败留下的空新船：下 1–40 tick 内删除；停服清 |
 | `transition.ShipyardBlockWriter` | 服务端 | 自有静默写入：`LevelChunk.setBlockState` + `BlockEntity.loadStatic` 重灌（参照 `BlueprintBlockNbt.placeWithBe`），不触发 onPlace/邻居更新/掉落；静默清除同理；**只复制，不改快照来源** |
 | `transition.ShipToCarriage` | 服务端 | 安装事务（3.3） |
 | `transition.CarriageToShip` | 服务端 | 变回事务（3.4） |
@@ -86,8 +99,8 @@
 2. 扫描：船坞 AABB（`VsPhysics.localBounds`）内所有非空气格，**区块必须全部已加载**（`LoadedBlocks.chunkLoaded`），否则拒；只读，不改世界。
 3. `ShipFacts` → `ShipEligibility`：任一理由即拒（理由原文给玩家）：AI/系统名、TAOV AI、`worldClaims`/绑定（首版不迁移认领）、`insuredLive`、他人静态锁、战役壳/战役坦克、ControlCraft 伴随船、**船坞 AABB（外扩 1）内有胶以外的任何实体**（Create 结构实体、展示框、矿车、掉落物、生物、TAOV 已装配炮；TK-016 8c）、禁入方块（`ship_ai_core`、`ai_helm`、TAOV ai_manager）、方块数 > 4096、未加载区块、速度超限、战役基地/工业维、`inertiaMass` 读不到。
 4. 落轨位姿：`RailPathScan` 得路径；船上滑轨的局部轴 → 选 k·90° 偏航使之与地面轨轴平行且相对船当前偏航转角最小；目标姿态 q1 = q_slope(s0)·q_yaw，锚点 = 轨面点(s0) + 上方 1 格；**目标位姿下结构的所有格（按 `CarriageSweep` 全格）除船自身原占格外须无实心方块**，否则拒；距离 ≤ 8 格。
-5. 捕获：`snapshotItemEntities`；`ShipYardCaptureGuard.begin()`；建 `CarriageSnapshot`（只读）与 `TransitionLedger before`；`RailCarriageContraption.fillFromShipyard(level, anchor=船上滑轨, positions)`（Create `capture` 若会掏空源 BE 存储，以 §2.1 结论为准，回滚一律用快照写回）；胶框记入结构。
-6. 静默移除源：`ShipyardBlockWriter.clear(positions)`；丢弃船上胶实体。
+5. 捕获：`snapshotItemEntities`；`ShipYardCaptureGuard.begin()`；`TransitionLedger before`（船坞 BE 当前物品）；`RailCarriageContraption.fillFromShipyard(level, anchor=船上滑轨, positions)`（Create `capture/addBlock`，§2.1 C1/C2）；胶实体登记进 `glueToRemove`。
+6. 移除源：Create `removeBlocksFromWorld(level, BlockPos.ZERO)`（§2.1 C3：物品转入挂载存储、置空气、不掉落、胶入结构）。从此刻起物品真相源 = 挂载存储；回滚用 `ShipyardBlockWriter` + `MountedStorageManager.addStorageToWorld` 写回原船坞格（§2.1 C4 说明为何不用 `addBlocksToWorld`）。
 7. 生成：`RailCarriageEntity` 位姿 = 船当前精确位姿（q0、锚点世界坐标），`settleFrom(q0,p0)→(q1,p1)` 20 tick；`addFreshEntity` 为假 → `ShipyardBlockWriter.write(快照)` 写回 + 重生胶 + 中止（ERROR+堆栈）。
 8. 删船：`deleteShipConfirmed(level, ship, DELETED_BY_SHIPYARD)`；为假 → 写回船坞格、清空结构方块表与存储后丢弃实体、中止。
 9. 迁移：`unclaimedSeenSince`、`bayProtectUntil` 旧船号的值存进实体（`RailUnclaimedSince`、`RailBayProtect`）并从表中删去；附近实体 `clearShipDrag`。坐着的乘客：首版 `stopRiding` 后原地站立（重新入座留给 P1-1c）。
@@ -96,10 +109,11 @@
 
 ### 3.4 变回事务 `CarriageToShip.release(RailCarriageEntity, cause)`（服务端主线程；cause = CLICK / RAIL_END / DERAIL）
 1. SETTLING 期间拒绝点击（尽头事件不会在 SETTLING 发生）。
-2. 建快照 `CarriageSnapshot`（合并挂载存储当前内容）与 ledger；按 §2.1 结论建船：首选"建空船 + `ShipyardBlockWriter.write` 从快照写新船船坞格（结构局部坐标 = 船坞相对坐标，**不做 90° 吸附**）"并重生胶；若 VS 无建空船 API → **停下申请用户拍板**（降级：只在落点全为空气时落世界再 `createShipWithBlocks`，坡上会拒绝）。
-3. 船位姿 = 结构当前精确位姿（锚点世界坐标 + q），线速度 = v·切向、角速度 = 0（`teleportKinematic`，检查返回值；为假 → 回滚）；之后施力只走 `VsPhysics`。
+2. 建快照 `CarriageSnapshot`（合并挂载存储当前内容）与 ledger；建船（§2.1 V2）：新增 `VS2ShipOps.createEmptyShipAt(level, BlockPos)`（只新增；反射 `createNewShipAtBlock(pos, false, 1.0, dim)`，异常打堆栈）；锚点船坞格 S0 = 新船 `positionInShip` 向下取整（认领中心）；`ShipyardBlockWriter.write` 把局部格 L 写到 S0+L（**不做 90° 吸附**）并重生胶。
+3. 位姿与速度（§2.1 V1/V4，照 VS 自己的组装写法）：读 COM；`positionInWorld = E + 0.5 + q·(COM − S0 − 0.5)`（E = 结构实体位置），`positionInShip = COM`、旋转 q → 新增 `VS2ShipOps.setUnloadedShipPose(ship, posWorld, posShip, q, vLin, vAng)`（只新增；写 transform 与 prevTickTransform、`getPhysicsData().setLinearVelocity(v·切向)`、角速度 0）。新船同 tick 未加载，**不调用** `teleportKinematic`。之后施力只走 `VsPhysics`。
 4. 迁移：把实体里存的 `RailUnclaimedSince`、`RailBayProtect` 写到新船号；乘客：坐着的先 `stopRiding` 原地站立（P1-1c 再做入座），站着的 `clearShipDrag` 后交 VS。
-5. 提交：ledger（船坞侧）与快照相等 → 清空结构方块表与挂载存储 → 丢弃实体。任一步失败 → 静默清掉新船船坞格并 `deleteShipConfirmed` 新船，**结构实体原样保留**（快照只复制，从未改动结构）。
+5. 提交：ledger（船坞侧）与快照相等 → 清空结构方块表与挂载存储 → 丢弃实体。
+6. 失败：写格或设位姿抛异常 → 静默清掉已写的新船船坞格，**结构实体原样保留**（快照只复制，从未改动结构）；空船因同 tick 未加载删不掉 → 交给 `PendingShipDeletes`（新增顶层类，服务端 tick，下 1–40 tick 内对"已加载"的该船号 `deleteShipConfirmed(DELETED_BY_SHIPYARD)`，停服清队列，残留空船只记 WARN）。
 
 ### 3.5 运动（服务端，`RailCarriageEntity.tickContraption`；实体 tick 内即为唯一源）
 - 顺序：记上一刻姿态 → 读驱动（每 tick 读驱动座两侧/下方转速，驱动座节点在 `RailPath` 里登记）→ 收集推力 → `CarriageDynamics.step(dt=0.05)` 得候选 s' → `CarriageSweep` 检查 [s, s'] 前沿格（只读已加载区块）→ 截到接触点并按碰撞处理 → 写 s、v → 由 `RailPath` 求锚点与 q → `setPos` + 四元数 → 写同步数据。
@@ -124,6 +138,7 @@
 4. `ShipEligibility`：§3.3 第 3 步每一条理由各一个正例（被拒、理由文本正确）+ 全通过的反例。
 5. `TransitionLedger`：同一清单平移坐标指纹不变；少一块 / 箱内少一个物品 / BE NBT 改一位 / 胶框少一个 → `diff` 指出；动能键 `Speed` 等不同 → 仍相等；WATERLOGGED 不同 → 不等；**结构侧以挂载存储为准**：方块表 NBT 是旧库存、挂载存储是新库存时，指纹取新库存。
 6. 位姿：船任意 q0 → 选出的 k 使偏航转角最小（含 ±45° 边界判定确定）；落轨后船上滑轨中心 = 地面滑轨中心 + (0,1,0)（平轨）±1e-9；结构局部 → 世界 → 船坞 往返 ≤1e-6。
+6a. 变回位姿公式（§3.4 第 3 步）：任意 q、任意 COM、任意 S0，按 `positionInWorld = E + 0.5 + q·(COM − S0 − 0.5)` 设船后，每个局部格中心经船变换得到的世界点 = 结构实体渲染同一格的世界点 ±1e-9；安装公式（船 → E）与之互逆 ±1e-9。
 7. `RailCarriageFollow`：服务端 TPS 12、20、抖动包序列 → 显示 s 单调不减、追赶速度 ≤2 倍、领先时等待。
 8. **变异**（脚本自动改生产类副本后重跑）：去掉静摩擦判定、重力取反号、去掉前沿格扫描、去掉 8 格距离判定、去掉"区块未加载即拒"、去掉"丢弃前清空方块表"——每一个都必须让上面至少一项失败（贴输出）。
 9. **替身注入测试**（审卡要求改名，原称"旧码失败演示"）：同一 ledger/失败注入套到"吞异常后照样 discard"的流程替身上必须失败；事务失败注入覆盖：删船失败、实体生成失败、写回时置 AIR（变异）、建船成功但设位姿失败——每种失败后方块/物品/胶总数等于失败前。
@@ -150,8 +165,9 @@
 ## 6 结果（执行者填）
 
 ## 7 风险与未知
-- VS 有无"建空船"API、船位置是否为质心、COM 随加块变化时世界位姿是否保持——P1-0 前均未核实；无 API 时变回只能降级（须用户拍板）。
-- Create `addBlocksToWorld` 遇占用格 destroyBlock 掉落（rig2 卡记载，未 javap）；本卡变回时写新船船坞格（应全空），安装失败写回原船坞格（刚清空）——仍需反编译确认存储/动能 BE 写回后不会再触发一次物品转移。
+- VS 建空船 API 已证（§2.1 V2），但新船同 tick 未加载：设位姿/速度走未加载 `ShipData` 直写（与 VS 自己组装同法，运行待验）；VS 是否自动删空船、船对象第几 tick 创建未核实（`PendingShipDeletes` 兜底）。
+- Create `addBlocksToWorld` 有损（§2.1 C4）→ 本卡不用；自有写入器 + `addStorageToWorld` 复制物品，运行待验各类 BE（箱子、保险库、流体罐、动能 BE）。
+- `kill`/`/kill` 结构实体会连方块一起消失（Create 通病，§2.1 C5）；本卡覆盖 `kill()` → 改为变回 VS 船（失败则记 ERROR 并保持存活）。
 - 客户端空窗：没有交接幽灵，安装/变回瞬间预计有 1 帧以上空窗；本卡只记录，不承诺 0。
 - 结构与 VS 船无碰撞：船上停着的其他 VS 船在安装后会掉下去（提示玩家，本卡不处理）。
 - 崩溃一致性：实体、区块、VS 船数据分开落盘，只保证正常停服无半态；崩溃可能两份/零份（读档对账只记 ERROR）。
