@@ -57,6 +57,10 @@ public final class GroundTactician {
 		long now = p.t;
 		ticks++;
 		p.gunReady = gun.ready();
+		p.gunLimited = gun.limited();
+		double[] mz = gun.muzzleWorld();
+		if (mz != null) System.arraycopy(mz, 0, p.muzzle, 0, 3);
+		else p.muzzle[1] = Double.NaN;
 		p.ammo = gun.ammo();
 		p.aimError = gun.aimError();
 		p.navArrived = nav.arrived();
@@ -113,7 +117,10 @@ public final class GroundTactician {
 				}
 			} else {
 				gun.aimAt(aim, order.aimVel, t.radius);
-				if (order.fire && gun.ready()) {
+				// GV-21: the round only on a line confirmed in the last fireLosAge ticks - the held sight (losHold) outlived it while the hull
+				// backed into reload cover (bench 11-12 wenc_capital: two rounds into the corner)
+				boolean lineNow = rules.fireLosAge <= 0 || t.losState == GroundTrack.LOS_CLEAR && t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.fireLosAge;
+				if (order.fire && lineNow && gun.ready()) {
 					if (planner.laneClear(p, aim[0], aim[2])) {
 						if (gun.fire()) {
 							shots++;

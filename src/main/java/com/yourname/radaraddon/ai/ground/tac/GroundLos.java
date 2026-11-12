@@ -39,10 +39,18 @@ public final class GroundLos {
 	 * coarse pass; the firing-position search asks for the gun line to clear the ground by a positive margin).
 	 */
 	public static boolean clearAbove(GroundSight sight, double ax, double ay, double az, double bx, double by, double bz, double margin) {
+		return clearAbove(sight, ax, ay, az, bx, by, bz, margin, STEP);
+	}
+	
+	/**
+	 * GV-21: the same walk at {@code step} m: the 2 m step skips a one-block kerb between two samples (bench 11-12 wenc_capital: rounds into
+	 * the kerb 7 m ahead of the muzzle on lines that passed); the fire gate walks its one line at 0.5 m.
+	 */
+	public static boolean clearAbove(GroundSight sight, double ax, double ay, double az, double bx, double by, double bz, double margin, double step) {
 		double dx = bx - ax, dy = by - ay, dz = bz - az;
 		double len = Math.sqrt(dx * dx + dz * dz);
 		if (len <= 2 * END_SKIP) return true;
-		int n = (int) Math.ceil((len - 2 * END_SKIP) / STEP);
+		int n = (int) Math.ceil((len - 2 * END_SKIP) / step);
 		for (int i = 0; i <= n; i++) {
 			double s = END_SKIP + (len - 2 * END_SKIP) * i / n;
 			double f = s / len;

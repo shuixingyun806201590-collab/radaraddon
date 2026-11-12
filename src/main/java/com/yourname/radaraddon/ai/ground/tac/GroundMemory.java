@@ -170,6 +170,12 @@ public final class GroundMemory {
 	public double peekX = Double.NaN, peekZ = Double.NaN;
 	public long peekShot = Long.MIN_VALUE;
 	public int peeks, peekTicks;
+	/** GV-21: where we last saw the target from (its id, the tick), the answer owed to a hit taken loaded, and counters. */
+	public double seenX = Double.NaN, seenZ = Double.NaN;
+	public long seenTarget, seenTick = Long.MIN_VALUE, answerHit = Long.MIN_VALUE, rePeekTick = Long.MIN_VALUE, seenLos = Long.MIN_VALUE;
+	public int rePeeks, answers, limitMoves;
+	/** GV-21: since when the gun reports its limit with the target in sight. */
+	public long limitSince = Long.MIN_VALUE;
 	public boolean firePosApproach;
 	/** GV-14: range of the approach spot from the target, and when the approach was last looked at again. */
 	public double firePosRange;

@@ -69,6 +69,9 @@ public final class GroundGunnery {
 	private double hullRate;
 	private int stable;
 	private final double[] want = new double[3];
+	/** GV-21: where the round leaves the barrel (CBC spawn point), world, as of the last tick; muzzleOk false until known. */
+	private final double[] muzzle = new double[3];
+	private boolean muzzleOk;
 
 	private int ammo;
 	private long lastShot = Long.MIN_VALUE;
@@ -202,6 +205,16 @@ public final class GroundGunnery {
 		return Math.max(ERR_MIN_DEG, Math.min(ERR_MAX_DEG, ang));
 	}
 
+	/** GV-21: the last solution lay past the elevation / depression limit (the hull should move or angle). */
+	/** GV-21: the round's spawn point (world) as of the last tick, or null before the gun frame is known. */
+	public double[] muzzle() {
+		return muzzleOk && !badFrame ? muzzle : null;
+	}
+
+	public boolean limited() {
+		return limit != null;
+	}
+
 	public String blockReason() {
 		String no = why();
 		return no == null ? "ready" : no;
@@ -240,6 +253,8 @@ public final class GroundGunnery {
 		}
 		double[] cur = GroundGunFrame.rotate(q, GroundGunFrame.dir(port.gunYawLocal(), port.gunPitchLocal()));
 		double[] spawn = GroundGunFrame.add(trunnion, cur, spec.spawnOffset);
+		System.arraycopy(spawn, 0, muzzle, 0, 3);
+		muzzleOk = true;
 		double[] wantDir;
 		if (hasTarget) {
 			double dt = (now - tSet) / 20.0;

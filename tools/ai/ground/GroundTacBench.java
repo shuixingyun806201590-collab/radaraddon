@@ -192,6 +192,8 @@ public final class GroundTacBench {
 		 */
 		boolean intel = true;
 		double intelErr = 0.0;
+		/** GV-21 shared vision: a town soldier sees target 0 from shareFrom to shareTo s and reports it every tick (SiegeSightings.REPORT_ERR 4 m). */
+		double shareFrom = Double.NaN, shareTo = Double.NaN;
 		/** GV-15: the tanks are IFVs (heavy RCWS: autocannon + missiles, {@code GroundTacRules.ifv()}). */
 		boolean ifv;
 		/** GV-20: the IFVs are the wheeled IFV ({@code GroundModel.IFV_W}, car hull; the nav map stays T-72 as in the game). */
@@ -424,6 +426,8 @@ public final class GroundTacBench {
 		l.add(urban("tac_urban_duel", hull, 0));
 		// a person on foot in a side street (N-S street x 150..160): only a short corridor sees them
 		l.add(urban("tac_urban_foot", foot(1, still(155, 135)), 0));
+		l.add(shared("tac_shared_cross", true));   // GV-21
+		l.add(shared("tac_shared_cross_off", false));
 		// round a corner: the person stands 25 m down the side street from the crossing the tank drives into — the shot is at 25–35 m,
 		// under the 60 m firing-position range (before GV-12 the fire permission needed 60 m: it drove away to a spot 64 m out first)
 		// 10 m streets: the 5 m wide T-72 has a 2.5 m drivable band (GV-2 clearance 3.75 m) and crawls at 1–3 m/s — the way to a street
@@ -657,6 +661,25 @@ public final class GroundTacBench {
 	}
 
 	/** GV-14: a vision scenario — one tank at (-30, 60) facing east on open ground, no intel; {@code hold}: tracks off from the start. */
+	/**
+	 * GV-21 shared vision (user 11-12 "步兵和坦克ai共享视野"): a player walks west along the GV-12 town's street z 25 at 1.5 m/s and crosses
+	 * the tank's street (x 55) between about 33 and 41 s; the tank stands 75 m south of that junction, nose north, no intel. "_shared":
+	 * a town soldier sees the player all along and reports it (the tank turns to the reports and closes; it fires once it sees him).
+	 */
+	static Scen shared(String name, boolean share) {
+		Scen s = new Scen(name);
+		s.terrain = town();
+		s.tank(55, -50, ScenarioLib.NORTH).target(foot(1, new Mover("player", 0.5, 1.5, 0.0, 110, 25, 0, 25)));
+		s.intel = false;
+		if (share) {
+			s.shareFrom = 0.0;
+			s.shareTo = 60.0;
+		}
+		s.timeLimit = 70.0;
+		s.replay = true;
+		return s;
+	}
+	
 	static Scen vis(String name, Tgt g, double limit, boolean hold) {
 		Scen s = new Scen(name);
 		s.terrain = ScenarioLib.std();
@@ -1031,6 +1054,16 @@ public final class GroundTacBench {
 		@Override
 		public String blockReason() {
 			return g.blockReason();
+		}
+
+		@Override
+		public double[] muzzleWorld() {
+			return g.muzzle();
+		}
+
+		@Override
+		public boolean limited() {
+			return g.limited();
 		}
 
 		@Override
@@ -1501,11 +1534,17 @@ public final class GroundTacBench {
 		int angleTicks = 0, rearTicks = 0, reverseTicks = 0, settledTicks = 0, standTicks = 0;
 		// GV-17 (user 11-04 "T72就是感觉不喜欢移动"): ticks tank 0 fights a target (ENGAGE / SCOOT / FLANK / CLOSE) and of them moving > 1 m/s
 		int fightTicks = 0, fightMovingTicks = 0;
+		// GV-21 WoT scorecard (tank 0 against the armed target 0): exposed = the target's eye sees our hull or turret (true terrain, smoke
+		// screens), as its gunner fires; the longest stretch exposed with our gun loaded and no round away; reload ticks (a round away, gun
+		// not loaded) and of them exposed; the longest stretch loaded, standing, the target seen within 3 s and out of sight now
+		double loadedExposedRun = 0, loadedExposedMax = 0, lostIdleRun = 0, lostIdleMax = 0;
+		int reloadTicks0 = 0, reloadExposed0 = 0, exposedTicks0 = 0;
+		boolean shot0 = false;
 		double[] tickTac = new double[maxTicks];
 		int tickCount = 0;
 		PrintWriter rp = null;
 		StringBuilder events = new StringBuilder();
-		String[] lastEvent = new String[n], lastTacEvent = new String[n], lastGate = new String[n];
+		String[] lastEvent = new String[n], lastTacEvent = new String[n], lastGate = new String[n], lastGun = new String[n];
 		java.util.Arrays.fill(lastGate, "");
 		GroundMode[] lastMode = new GroundMode[n];
 		GroundRoute[] routeWritten = new GroundRoute[n];
@@ -1517,6 +1556,7 @@ public final class GroundTacBench {
 		int tick;
 		for (tick = 0; tick < maxTicks; tick++) {
 			double time = tick * DT;
+			shot0 = false;
 			budget.beginTick();
 			sightBudget.beginTick();
 			smoke.setTick(tick);
@@ -1531,6 +1571,7 @@ public final class GroundTacBench {
 				ob.set(g.id, g.kind, g.x, g.y, g.z, g.vx, 0.0, g.vz, g.radius, g.height, g.agl);
 				ob.conceal = g.conceal;
 				ob.firedTick = g.lastFireTick;
+				if (g == sc.targets.get(0) && time >= sc.shareFrom && time <= sc.shareTo) ob.reportErr = 4.0;   // GV-21 shared vision
 				if (sc.intel) {
 					if (g.reportTick < 0) g.reportTick = tick;
 					if (tick - g.reportTick < 4) ob.reportErr = Math.max(0.01, sc.intelErr);   // one sense period: every tank senses once in it
@@ -1721,6 +1762,7 @@ public final class GroundTacBench {
 				if (!sh.losAtFire) blockedShots++;
 				if (target != null && sh.losAtFire && smoke.blocks(gunW[0], gunW[1] + 0.5, gunW[2], target.x, target.y, target.z)) shotsScreened++;
 				if (sh.moving) movingShots++;
+				if (sh.shooter == 0) shot0 = true;
 				shots++;
 				if (teamMode) {
 					proxies[sh.shooter].lastFireTick = tick;   // its gun heard, its flash seen
@@ -1737,7 +1779,7 @@ public final class GroundTacBench {
 				}
 				if (holdT >= 0) shotsAfterHold++;
 				if (repairT >= 0) shotsAfterRepair++;
-				events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"shot %d m%s\"},", time, sh.shooter, Math.round(sh.range), sh.losAtFire ? "" : " NO-LOS"));
+				events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"shot %d m%s (trunnion y %.2f, hull y %.2f, pitch %.1f deg)\"},", time, sh.shooter, Math.round(sh.range), sh.losAtFire ? "" : " NO-LOS", gunW[1], tanks[sh.shooter].gs().y(), Math.toDegrees(Math.atan2(sh.vy, Math.hypot(sh.vx, sh.vz)))));
 			}
 			// shells in flight
 			for (Shell sh : shells) {
@@ -1812,6 +1854,7 @@ public final class GroundTacBench {
 					if (qy < groundTrue(t, qx, qz)) {
 						sh.outcome = 2;
 						groundHits++;
+						if (replayAll || sc.replay) events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"round into the ground at %.1f %.1f %.1f (%.0f m short)\"},", time, sh.shooter, qx, qy, qz, find(sc, sh.targetId) == null ? -1.0 : Math.hypot(qx - find(sc, sh.targetId).x, qz - find(sc, sh.targetId).z)));
 					}
 				}
 				sh.x = nx;
@@ -1980,6 +2023,25 @@ public final class GroundTacBench {
 						if (gs.speed() < -0.3) reverseTicks++;
 					}
 				}
+				if (i == 0 && !sc.targets.isEmpty() && sc.targets.get(0).fireEvery > 0 && sc.targets.get(0).present(time) && sc.targets.get(0).killedT < 0 && !crews[0].dead) {
+					GroundState gs = tanks[0].gs();
+					Tgt th = sc.targets.get(0);
+					double ey = th.y + th.height * 0.5, hy = gs.y() + 0.2, ty = gs.y() + 1.2;
+					boolean exposed = trueLos(t, th.x, ey, th.z, gs.x(), hy, gs.z()) && !smoke.blocks(th.x, ey, th.z, gs.x(), hy, gs.z())
+							|| trueLos(t, th.x, ey, th.z, gs.x(), ty, gs.z()) && !smoke.blocks(th.x, ey, th.z, gs.x(), ty, gs.z());
+					boolean loaded = guns[0].loaded();
+					if (exposed) exposedTicks0++;
+					if (!loaded && guns[0].shots() > 0) {
+						reloadTicks0++;
+						if (exposed) reloadExposed0++;
+					}
+					loadedExposedRun = exposed && loaded && !shot0 ? loadedExposedRun + DT : 0.0;
+					loadedExposedMax = Math.max(loadedExposedMax, loadedExposedRun);
+					GroundTrack tt = tc.memory.target();
+					boolean lostRecently = tt != null && tt.everSeen() && tt.losState != GroundTrack.LOS_CLEAR && tt.losTick != Long.MIN_VALUE && tick - tt.losTick <= 60;
+					lostIdleRun = lostRecently && loaded && Math.abs(gs.speed()) < 0.5 ? lostIdleRun + DT : 0.0;
+					lostIdleMax = Math.max(lostIdleMax, lostIdleRun);
+				}
 				if (i == 0 && losRegainT < 0 && !sc.targets.isEmpty() && sc.targets.get(0).firstSmokeT >= 0 && time > sc.targets.get(0).firstSmokeT + 1.5) {
 					GroundTrack tt = tc.memory.target();
 					if (tt != null && tt.visible(tick, tr.losHold)) losRegainT = time - sc.targets.get(0).firstSmokeT;
@@ -1995,6 +2057,14 @@ public final class GroundTacBench {
 				if (mode == GroundMode.SEARCH) {
 					GroundState g = tanks[i].gs();
 					if (Math.hypot(g.x() - tc.memory.searchX, g.z() - tc.memory.searchZ) < 25.0) searchReached = true;
+				}
+				// GV-21: why the gun itself holds while the gate is open (laying, hull rolling, reloading...), replay diagnosis of slow first rounds
+				if ((replayAll || sc.replay) && guns[i] != null) {
+					String gb = tc.memory.targetId == 0 || !tc.memory.fireGate.isEmpty() ? "" : String.valueOf(guns[i].blockReason());
+					if (!gb.equals(lastGun[i] == null ? "" : lastGun[i])) {
+						lastGun[i] = gb;
+						events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"gun %s\"},", time, i, gb.isEmpty() ? "-" : gb));
+					}
 				}
 				// GV-18: why the gun holds (the fire gate), when it changes while a target is held (replay diagnosis of quiet stretches)
 				String gate = tc.memory.targetId == 0 ? "" : tc.memory.fireGate;
@@ -2064,6 +2134,7 @@ public final class GroundTacBench {
 		out(sb, name, "detectT", detectT);
 		out(sb, name, "firstLosT", firstLosT);
 		out(sb, name, "firstShotT", firstShotT);
+		out(sb, name, "reactFirst", firstShotT >= 0 && firstLosT >= 0 ? firstShotT - firstLosT : -1);   // GV-21: first clear sight to first round
 		out(sb, name, "firstEngageT", firstEngageT);
 		out(sb, name, "shots", shots);
 		out(sb, name, "hits", hits);
@@ -2075,6 +2146,11 @@ public final class GroundTacBench {
 		out(sb, name, "outOfReach", outOfReach);
 		out(sb, name, "movingShots", movingShots);
 		out(sb, name, "fightMoveFrac", fightTicks > 0 ? (double) fightMovingTicks / fightTicks : -1);
+		// GV-21 WoT scorecard (tank 0 vs the armed target 0; -1 when the scenario has none)
+		out(sb, name, "loadedExposedMax", loadedExposedMax);
+		out(sb, name, "reloadExposedFrac", reloadTicks0 > 0 ? (double) reloadExposed0 / reloadTicks0 : -1);
+		out(sb, name, "exposedT", exposedTicks0 * DT);
+		out(sb, name, "lostIdleMax", lostIdleMax);
 		out(sb, name, "maxShotRange", maxShotRange);
 		out(sb, name, "minShotRange", shots > 0 ? minShotRange : -1);
 		out(sb, name, "yAtFirstShot", yAtFirstShot);

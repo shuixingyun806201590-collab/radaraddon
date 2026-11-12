@@ -263,6 +263,41 @@ public final class GroundTacRules {
 	// ---- GV-14 aggression (user 11-03: "它老躲，打不着 / 太闷 / 不够凶") ----
 	/** Reload cover only once hurt below this health (a healthy tank stays on its spot between rounds). */
 	public double peekHp = 0.7;
+	// ---- GV-21 WoT-style duel (user 11-12: "要做到WOT坦克世界那种ai") ----
+	/**
+	 * Hit in the open with a round in the breech and the shooter in sight: answer first - its gun is reloading now (bench 11-12
+	 * wenc_town: hit at 65 m, loaded, it drove 63 m to a scoot spot at 1-2 m/s under the gun and screened its own shot with smoke; first
+	 * round 10 s later). The move (and its smoke) comes once our round is away, or after {@code answerTicks} without one.
+	 */
+	public boolean returnFire = false;
+	public int answerTicks = 40;
+	/**
+	 * The target slipped out of sight within {@code rePeekTicks} of our last clear sight of it, the gun loaded: back onto where we saw it
+	 * from (at most {@code rePeekMax} m; bench 11-12 wenc_town: braking past a corner 1.5 m it stood 3 s blind, then searched).
+	 */
+	public boolean rePeek = false;
+	public int rePeekTicks = 60;
+	public double rePeekMax = 8.0, rePeekMin = 1.5;
+	/**
+	 * Firing spots whose gun line the gun cannot reach from the hull standing on the slope there (degrees relative to the hull; the T-72's
+	 * table floor is 13-24° down, 13 over the rear deck: the shallowest; +14 up) are refused, and a spot where the gun reports its limit
+	 * is left. {@code hullHalfLength}: the slope under the hull is read over this far each side along the target bearing.
+	 */
+	public boolean depressCheck = false;
+	public double gunDepression = 13.0, gunElevation = 14.0, hullHalfLength = 4.0;
+	/** Ticks the gun may report its limit on a spot with the target in sight before the spot is given up. */
+	public int limitTicks = 20;
+	/** GV-21: a hit taken while backing into reload cover does not turn it into a scoot (the cover is the move). */
+	public boolean peekKeep = false;
+	/** GV-21: a round only when a clear line was confirmed within this many ticks (0 = the held sight is enough, as before). */
+	public int fireLosAge = 0;
+	/** GV-21: on a spot where the eye sees the target over a wall the gun line cannot clear: leave it after limitTicks too (with depressCheck). */
+	public boolean gunBlockMove = false;
+	/** GV-21: after a round taken into reload cover, the next one only from a standing hull (stillSpeed). */
+	public boolean peekStill = false;
+	public double peekStillSpeed = 0.3;
+	/** GV-21: the fire gate's gun line checked like the firing-spot search's (from the trunnion with gunClearance). */
+	public boolean fireLineStrict = false;
 	// ---- GV-15 missiles (IFV heavy RCWS) ----
 	/** Missiles in use, and the range band they are fired in (m; the RCWS lock reaches 256 blocks along the barrel). */
 	public boolean missiles;

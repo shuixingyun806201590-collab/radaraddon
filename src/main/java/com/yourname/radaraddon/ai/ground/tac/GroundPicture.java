@@ -13,6 +13,10 @@ public final class GroundPicture {
 	public boolean navArrived, navFailed, navDriving;
 	/** Gun: loaded + solved + laid ({@code GroundGunnery.ready()}), rounds left, aim error (deg), block reason. */
 	public boolean gunReady;
+	/** GV-21: the gun's solution is past its elevation / depression limit from here. */
+	public boolean gunLimited;
+	/** GV-21: the round's spawn point (world), NaN y when unknown. */
+	public final double[] muzzle = {Double.NaN, Double.NaN, Double.NaN};
 	public int ammo;
 	public double aimError;
 	public String gunBlock = "";

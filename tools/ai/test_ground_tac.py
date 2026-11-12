@@ -36,6 +36,8 @@ CREW = ["tac_repair", "tac_smoke_repair", "tac_repair_underfire", "tac_break", "
 BLOCKY = ["tac_hulldown_blocky", "tac_highground_blocky"]
 # GV-12 (user 11-03 "巷战里主动性很低，不肯主动出击，喜欢爬窝"): a town of 12 m streets between 10 m blocks
 URBAN = ["tac_urban", "tac_urban_j3", "tac_urban_duel", "tac_urban_foot", "tac_urban_corner", "tac_urban_narrow", "tac_urban_crush"]
+# GV-21 shared vision (user 11-12 "步兵和坦克ai共享视野"): a soldier reports a player crossing the tank's street; the same without the reports
+SHARED = ["tac_shared_cross", "tac_shared_cross_off"]
 # GV-13 duels against a hull that dies after 4 hits (normal: 4 s reload / 4 hits kill us; hard: 3 s / 3 hits), three gunner seeds each
 DUEL = [f"tac_duel_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
 HARD = [f"tac_hard_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
@@ -52,7 +54,7 @@ MIRROR += ["mir_urban_s5"]   # GV-20: both hulls at 25 % in the town (hurtHideMa
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
 SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + HARD10 + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
-ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY
+ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY + SHARED
 # GV-20 (user 11-05 "野外道路遭遇 / 城镇遭遇 / 首都遭遇"): the GV-13 enemy tank on worlds the real generators built (-Dgw.dir); the IFV on the
 # truss bridge (stuck at its west viaduct: the generator's unlaid deck at the east joint) is an open item (card section 5)
 W_ENC = [f"wenc_{b}{v}" for b in ("bridge", "tunnel", "truss", "town", "capital") for v in ("", "_ifv")
@@ -60,6 +62,9 @@ W_ENC = [f"wenc_{b}{v}" for b in ("bridge", "tunnel", "truss", "town", "capital"
 W_ENC_OPEN = ["wenc_truss_ifv"]
 GW_DIR = None
 GATES = [
+    ("tac_shared_cross", "reactFirst", "<=", 1.0, "GV-21 共享视野：步兵报告过的玩家一露面 1 s 内开炮（炮塔已转向报告位置）"),
+    ("tac_shared_cross", "hits", ">=", 3, "GV-21 共享视野：横穿路口的 8 s 里至少打中 3 发（无报告时 2 发）"),
+    ("tac_shared_cross", "firstEngageT", "<=", 5.0, "GV-21 共享视野：收到报告就进入交战（无报告时巡逻撞上才打）"),
     *[(s, "blockedShots", "<=", 0, "被视线遮挡时不开火（开火瞬间真实地形视线必须通）") for s in ALL],
     *[(s, "friendlyHits", "<=", 0, "无误伤友军（炮弹不穿过友车盒）") for s in ALL],
     *[(s, "outOfReach", "<=", 0, "不向射程外（+14° 弹道表 + 10 m）开火") for s in ALL],

@@ -23,6 +23,7 @@
 | 城镇里全部 no path / 隔街看不见（电车锁链当成地面，GV-16c） | [ground-overhead](ground-overhead.md) |
 | T-72 不爱动：行进间射击、对战台架训练参数、抢修烟幕补放（GV-17） | [ground-move-fire](ground-move-fire.md) |
 | 红蓝对峙蹲坑：威胁圈、重伤隐蔽、AI 对 AI 训练（GV-18） | [ground-standoff](ground-standoff.md)、[城镇空档GV-20](ground-town-lull.md) |
+| 对射像 WoT：看得见打不着（俯角）、退掩体被当击毁、炮线跨路缘、步兵坦克共享视野（GV-21） | [ground-wot-duel](ground-wot-duel.md) |
 | 开轮式车（汽车：不原地转、电子差速、转弯圆、倒车，GV-10） | [ground-wheeled](ground-wheeled.md) |
 | 战役接入（`/campaign config ground_ai 0` 回退静态 T-72） | [ground-campaign](ground-campaign.md) |
 | TR-6 履带重调后的再标定 | [ground-tr6-retune](ground-tr6-retune.md) |

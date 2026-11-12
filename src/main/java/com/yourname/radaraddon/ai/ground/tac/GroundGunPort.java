@@ -20,6 +20,16 @@ public interface GroundGunPort {
 
 	String blockReason();
 
+	/** GV-21: the solution lies past the gun's elevation / depression limit from where the hull stands (it should move). */
+	/** GV-21: where the round leaves the barrel (world), null when unknown (the planner then estimates it from the ground). */
+	default double[] muzzleWorld() {
+		return null;
+	}
+
+	default boolean limited() {
+		return false;
+	}
+
 	/** GV-14: where the barrel points now (nav heading, 0 = +Z, π/2 = +X); NaN = unknown (the gunner's sight looks along it). */
 	default double heading() {
 		return Double.NaN;

@@ -8,6 +8,7 @@ import com.yourname.radaraddon.campaign.siege.SiegeSectors;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotCheck;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotPatch;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotSearch;
+import com.yourname.radaraddon.campaign.siege.SiegeSightings;
 import com.yourname.radaraddon.campaign.siege.SiegeTankGoal;
 import com.yourname.radaraddon.campaign.siege.SiegeTankBoard;
 import com.yourname.radaraddon.campaign.siege.SiegeTankOrder;
@@ -157,6 +158,28 @@ public final class SiegeTankChecks {
         check(!SiegeSpotSearch.fits(stair, HALF, HEIGHT, 0, 0), "search: a 3-block step under the square is refused (a hull on its end, 11-06)");
         check(!SiegeSpotSearch.fits(pit, HALF, HEIGHT, 0, 0), "search: a 4-deep pit inside the square is refused (the corners alone do not see it)");
         check(!SiegeSpotSearch.fits(roof, HALF, HEIGHT, 0, 0), "search: a flat roof over a hall is refused (11-06: hulls on roofs)");
+        // GV-21 shared vision: a town's board of sightings (soldiers cue tanks, tanks cue soldiers)
+        SiegeSightings.clear();
+        SiegeSightings.report(3, SiegeSightings.PERSON, 77, 10, 64, 20, 1000, SiegeSightings.SOLDIER);
+        int got = SiegeSightings.fresh(3, SiegeSightings.PERSON, 77, 1020, SiegeSightings.FRESH, SiegeSightings.TANK);
+        check(got >= 0 && SiegeSightings.x(got) == 10 && SiegeSightings.z(got) == 20 && SiegeSightings.source(got) == SiegeSightings.SOLDIER,
+                "sightings: a soldier's sighting cues the town's tanks");
+        check(SiegeSightings.fresh(3, SiegeSightings.PERSON, 77, 1000 + SiegeSightings.FRESH + 1, SiegeSightings.FRESH, SiegeSightings.TANK) < 0,
+                "sightings: an old sighting is no report");
+        check(SiegeSightings.fresh(4, SiegeSightings.PERSON, 77, 1020, SiegeSightings.FRESH, SiegeSightings.TANK) < 0, "sightings: another town's soldiers do not cue");
+        check(SiegeSightings.fresh(3, SiegeSightings.HULL, 77, 1020, SiegeSightings.FRESH, SiegeSightings.TANK) < 0, "sightings: a person's id is not a ship id");
+        check(SiegeSightings.fresh(3, SiegeSightings.PERSON, 77, 1020, SiegeSightings.FRESH, SiegeSightings.SOLDIER) < 0, "sightings: an arm's own sightings do not cue it");
+        SiegeSightings.report(3, SiegeSightings.PERSON, 77, 12, 64, 22, 1030, SiegeSightings.SOLDIER);
+        got = SiegeSightings.fresh(3, SiegeSightings.PERSON, 77, 1031, SiegeSightings.FRESH, SiegeSightings.TANK);
+        check(got >= 0 && SiegeSightings.x(got) == 12 && SiegeSightings.at(got) == 1030, "sightings: the latest place wins");
+        for (int k = 0; k < SiegeSightings.SLOTS + 4; k++) SiegeSightings.report(3, SiegeSightings.PERSON, 500 + k, k, 64, k, 1100 + k, SiegeSightings.TANK);
+        check(SiegeSightings.fresh(3, SiegeSightings.PERSON, 500 + SiegeSightings.SLOTS + 3, 1100 + SiegeSightings.SLOTS + 3, SiegeSightings.FRESH, SiegeSightings.SOLDIER) >= 0
+                && SiegeSightings.fresh(3, SiegeSightings.PERSON, 500, 1100 + SiegeSightings.SLOTS + 3, SiegeSightings.FRESH, SiegeSightings.SOLDIER) < 0,
+                "sightings: a full board replaces its oldest entry");
+        check(SiegeSightings.cls(0) == SiegeSightings.PERSON && SiegeSightings.cls(1) == SiegeSightings.HULL && SiegeSightings.cls(3) == SiegeSightings.HULL,
+                "sightings: on foot = person, vehicle / helicopter = hull");
+        SiegeSightings.clear();
+        check(SiegeSightings.fresh(3, SiegeSightings.PERSON, 77, 1031, SiegeSightings.FRESH, SiegeSightings.TANK) < 0, "sightings: cleared on unload");
         check(SiegeSpotCheck.column(70, false, 70) == SiegeSpotCheck.ROOF, "column: air under its top is a roof");
         check(SiegeSpotCheck.column(Integer.MIN_VALUE, false, 70) == SiegeSpotCheck.UNLOADED, "column: unloaded");
         // where the search goes: where it stands (in town), its own seed, then enemy-held seeds nearest first, then the rest

@@ -22,6 +22,8 @@ import com.yourname.radaraddon.ai.ground.nav.GroundContact;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotCheck;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotPatch;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotSearch;
+import com.yourname.radaraddon.campaign.siege.SiegeSightings;
+import com.yourname.radaraddon.campaign.siege.SiegeTankPlan;
 import com.yourname.radaraddon.ai.ground.nav.GroundNavBudget;
 import com.yourname.radaraddon.ai.ground.nav.GroundNavMap;
 import com.yourname.radaraddon.ai.ground.nav.GroundNavPilot;
@@ -945,6 +947,8 @@ public final class CampaignGroundTanks {
 		// PL-016 S5 (11-12 audit): a town's defenders whose siege is over hold their fire until they leave out of the players' sight
 		CampaignUnit first = d.units.get(p.members.get(0).unit);
 		p.nObs = p.node < 0 && CampaignSiegeTanks.standDown(first) ? 0 : GroundTacSense.gather(l, p.homeX, p.homeZ, RULES.senseReach, p.obs);
+		int sightZone = p.node < 0 && first != null ? SiegeTankPlan.zoneOf(first.group) : -1;
+		if (sightZone >= 0) cueFromSoldiers(p, sightZone, gameTime);
 		if (p.formation != null) {
 			GroundTacUnit lead = null;
 			int k = 0;
@@ -1022,7 +1026,37 @@ public final class CampaignGroundTanks {
 			MATES[i] = null;
 			READY[i] = null;
 		}
+		if (sightZone >= 0) shareSightings(p, sightZone, gameTime);
 		return true;
+	}
+
+	/**
+	 * GV-21 shared vision (user 11-12 "步兵和坦克ai共享视野"): a player the town's soldiers saw within {@link SiegeSightings#FRESH} ticks is a
+	 * report for its defender tanks this tick (GroundSense: a fix within {@link SiegeSightings#REPORT_ERR} m - the turret and the commander
+	 * turn to it, the platoon closes; a round only once the crew sees it, GV-14 blindShots).
+	 */
+	private static void cueFromSoldiers(CampaignGroundPlatoon p, int zone, long now) {
+		for (int i = 0; i < p.nObs; i++) {
+			com.yourname.radaraddon.ai.ground.tac.GroundObs o = p.obs[i];
+			if (SiegeSightings.fresh(zone, SiegeSightings.cls(o.kind), o.id, now, SiegeSightings.FRESH, SiegeSightings.TANK) >= 0) {
+				o.reportErr = SiegeSightings.REPORT_ERR;
+				p.cued++;
+			}
+		}
+	}
+	
+	/** GV-21 shared vision: players the defender tanks see now go on the town's board and into its soldiers' search memory. */
+	private static void shareSightings(CampaignGroundPlatoon p, int zone, long now) {
+		for (CampaignGroundTank rt : p.members) {
+			if (rt.tac == null) continue;
+			for (com.yourname.radaraddon.ai.ground.tac.GroundTrack t : rt.tac.tac.memory.tracks) {
+				if (!t.used || t.shared || t.heard || !t.fixVisible || !t.visible(now, rt.tac.tac.rules.losHold)) continue;
+				if (t.kind != com.yourname.radaraddon.ai.ground.tac.GroundTrack.FOOT && t.kind != com.yourname.radaraddon.ai.ground.tac.GroundTrack.VEHICLE) continue;
+				SiegeSightings.report(zone, SiegeSightings.cls(t.kind), t.id, t.x, t.y, t.z, now, SiegeSightings.TANK);
+				com.yourname.radaraddon.campaign.soldier.SiegeInfantry.reported(zone, t.x, t.z, now);
+				p.shared++;
+			}
+		}
 	}
 
 	@Nullable
@@ -1228,6 +1262,7 @@ public final class CampaignGroundTanks {
 			if (Double.isNaN(p.goalX)) b.append(", no goal (").append(p.siegeWhy).append(')');
 			else b.append(String.format(Locale.ROOT, ", goal %.0f,%.0f %.0f m away (%s)", p.goalX, p.goalZ, Math.hypot(p.goalX - u.pos.x, p.goalZ - u.pos.z), p.siegeWhy));
 			b.append(", platoon ").append(p.real ? "real" : "virtual").append(" rank ").append(rt.rank).append(" (").append(p.why).append(')');
+			b.append(", shared vision: cued ").append(p.cued).append(" / told soldiers ").append(p.shared);   // GV-21
 		}
 		if (rt != null && rt.tac != null) {
 			Object ship = VsPhysics.shipById(l, rt.shipId);

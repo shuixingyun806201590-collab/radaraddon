@@ -50,6 +50,16 @@ public final class GroundTacGun implements GroundGunPort {
 	}
 
 	@Override
+	public double[] muzzleWorld() {
+		return gunnery.muzzle();
+	}
+
+	@Override
+	public boolean limited() {
+		return gunnery.limited();
+	}
+
+	@Override
 	public double heading() {
 		return gunnery.gunHeading();
 	}

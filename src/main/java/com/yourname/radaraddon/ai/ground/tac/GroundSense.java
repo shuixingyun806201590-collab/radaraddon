@@ -93,7 +93,9 @@ public final class GroundSense {
 			// backing out behind its own screen (bench tac_duel_open: destroyed while we broke contact, tracked through the smoke, the line
 			// gone 1 s later; it came back from cover to search the wreck)
 			boolean afterOurShot = m.lastShotTick != Long.MIN_VALUE && t.lastSeen >= m.lastShotTick && t.lastSeen - m.lastShotTick <= rules.shotKillTicks;
-			boolean gone = t.fixVisible && t.losState == GroundTrack.LOS_CLEAR || afterOurShot && !t.heard;
+			// GV-21: not when the terrain now stands between us and its last spot - we backed into reload cover after the round (bench 11-12
+			// tac_duel_urban: 4 m behind the corner the target counted as destroyed, the tank went on patrol after one round)
+			boolean gone = t.fixVisible && t.losState == GroundTrack.LOS_CLEAR || afterOurShot && !t.heard && t.losState != GroundTrack.LOS_BLOCKED;
 			if (t.age(now) > rules.vanishTicks && !t.shared && gone && stoodStill) {
 				t.clear();
 				m.vanished++;

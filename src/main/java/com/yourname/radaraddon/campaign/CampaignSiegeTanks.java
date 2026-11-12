@@ -370,6 +370,7 @@ public final class CampaignSiegeTanks {
 	private static void clearAll() {
 		BOARD.clear();
 		REPORTED.clear();
+		com.yourname.radaraddon.campaign.siege.SiegeSightings.clear();   // GV-21 shared vision
 		java.util.Arrays.fill(OVER_SINCE, -1L);
 		java.util.Arrays.fill(STAND_DOWN, false);
 		HN = 0;

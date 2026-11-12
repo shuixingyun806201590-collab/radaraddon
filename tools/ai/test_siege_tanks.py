@@ -16,6 +16,7 @@ STAY = SRC / "siege/SiegeTankStay.java"
 SEARCH = SRC / "siege/SiegeSpotSearch.java"
 GOAL = SRC / "siege/SiegeTankGoal.java"
 TOWN = SRC / "siege/SiegeTankTown.java"
+SIGHT = SRC / "siege/SiegeSightings.java"
 # each must break the checks (the anchor appears exactly once in SiegeTankPlan)
 MUTANTS = [
     ("no cap (every order filled in full)", "return Math.max(0, Math.min(requested, cap - Math.max(0, live)));", "return Math.max(0, requested);"),
@@ -36,6 +37,9 @@ MUTANTS = [
     ("the hunted goal follows its player every metre", "> RETARGET;", "> 0.0;", GOAL),
     ("a real hull out of town vanishes in a player's sight (11-12 audit)", "return playerGap < UNSEEN ? WAIT : BACK;", "return BACK;", STAY),
     ("the siege ends and every hull vanishes in sight (11-12 audit)", "return !real || playerGap >= UNSEEN || overFor >= STAND_DOWN_MAX;", "return true;", STAY),
+    ("shared vision: an arm is cued by its own sightings (GV-21)", "SOURCE[i] == notSource || ", "", SIGHT),
+    ("shared vision: a stale sighting still cues (GV-21)", "now - AT[i] > maxAge || ", "", SIGHT),
+    ("shared vision: the board never replaces an entry (GV-21)", "if (AT[i] < oldest) {", "if (false) {", SIGHT),
     ("the garrison piles into one sector", "if (best < 0 || better(i, best, have, kinds, reach)) best = i;", "if (best < 0) best = i;"),
 ]
 
