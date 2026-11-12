@@ -3,11 +3,9 @@ package com.yourname.radaraddon.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yourname.radaraddon.parachute.RetroCanopyEntity;
-import com.yourname.radaraddon.parachute.RetroMath;
 import com.yourname.radaraddon.parachute.RoundShape;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -25,15 +23,15 @@ import org.joml.Matrix4f;
  * PC-4: a tank's canopies, drawn on this client's render of its ship (VsPhysics render transform), not at the entity's
  * own interpolated box - so they never trail the tank: the cluster of three (RoundCanopyDraw.drawCluster) at
  * RetroCanopyEntity.SCALE, the slings from the confluence to the tank's four top corners, the rocket pack hanging under
- * the confluence (its nozzles burning while it fires), and the two ground probes hanging under the hull. Cut, the
+ * the confluence (its flame and smoke are the bread arsenal's particles, RetroExhaust), and the two ground probes
+ * hanging under the hull. Cut, the
  * canopies come down round the tank and the probes are gone. Top-level class.
  */
 public final class RetroCanopyRenderer extends EntityRenderer<RetroCanopyEntity> {
 
-	/** The probes' length: the rockets light as they touch, for a design load at its steady sink. */
-	static final double PROBE_LEN = RetroMath.DESIGN_SINK * RetroMath.DESIGN_SINK / (2.0 * RetroMath.A_FIRE) + RetroMath.FIRE_MARGIN;
+	/** The ground probes' length (m): the altimeter heads hanging under the hull (the firing height is worked out from the sink). */
+	static final double PROBE_LEN = 1.5;
 	static final int PACK_RGB = 0x50573F, METAL_RGB = 0x3B3E42, NOZZLE_RGB = 0x24262A, BAND_RGB = 0xD8A72A, PROBE_RGB = 0x6B6E70;
-	static final int[] FLAME_RGB = {0xFFF4C0, 0xFFC04A, 0xFF7A20};
 	/** How far in along the diagonal a sling looks for a corner block (columns). */
 	static final int LIFT_INSET = 2;
 
@@ -81,7 +79,7 @@ public final class RetroCanopyRenderer extends EntityRenderer<RetroCanopyEntity>
 		Matrix4f m = ms.last().pose();
 		Matrix3f nm = ms.last().normal();
 		double[] conf = ParachuteRenderer.scale(RoundCanopyDraw.confluence(pitch, bank, collapse, ground), k);
-		rocketPack(vc, m, nm, conf, e.state() == RetroCanopyEntity.FIRING, e.tickCount + pt, light);
+		rocketPack(vc, m, nm, conf, light);
 		if (!cut && ship != null && lb != null) {
 			probes(vc, m, nm, ship, lb, at, light);
 		}
@@ -122,10 +120,10 @@ public final class RetroCanopyRenderer extends EntityRenderer<RetroCanopyEntity>
 	}
 
 	/**
-	 * The rocket pack under the confluence: an olive drum with a warning band, four nozzles under it; firing, a flame out
-	 * of each (full bright, flickering).
+	 * The rocket pack under the confluence: an olive drum with a warning band, four nozzles under it. Their flame and smoke
+	 * are the bread arsenal's particles (RetroExhaust), not drawn here.
 	 */
-	static void rocketPack(VertexConsumer vc, Matrix4f m, Matrix3f nm, double[] conf, boolean firing, double t, int light) {
+	static void rocketPack(VertexConsumer vc, Matrix4f m, Matrix3f nm, double[] conf, int light) {
 		double x = conf[0], y = conf[1], z = conf[2];
 		cuboid(vc, m, nm, x - 0.36, y - 0.85, z - 0.36, x + 0.36, y - 0.15, z + 0.36, PACK_RGB, light);
 		cuboid(vc, m, nm, x - 0.38, y - 0.62, z - 0.38, x + 0.38, y - 0.52, z + 0.38, BAND_RGB, light);
@@ -133,15 +131,6 @@ public final class RetroCanopyRenderer extends EntityRenderer<RetroCanopyEntity>
 		for (int n = 0; n < 4; n++) {
 			double nx = x + (n % 2 == 0 ? -0.2 : 0.2), nz = z + (n < 2 ? -0.2 : 0.2);
 			cuboid(vc, m, nm, nx - 0.09, y - 1.0, nz - 0.09, nx + 0.09, y - 0.85, nz + 0.09, NOZZLE_RGB, light);
-			if (firing) {
-				double flick = 0.75 + 0.25 * Math.sin(t * 2.7 + n * 1.9) * Math.sin(t * 4.1 + n);
-				double len = 0.7 * flick, w = 0.08;
-				for (int s = 0; s < 3; s++) {
-					double y0 = y - 1.0 - len * s, y1 = y - 1.0 - len * (s + 1);
-					cuboid(vc, m, nm, nx - w, y1, nz - w, nx + w, y0, nz + w, FLAME_RGB[s], LightTexture.FULL_BRIGHT);
-					w *= 0.72;
-				}
-			}
 		}
 	}
 
@@ -169,7 +158,7 @@ public final class RetroCanopyRenderer extends EntityRenderer<RetroCanopyEntity>
 		float[][] normals = {{0, 1, 0}, {0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
 		double[] shade = {1.0, 0.55, 0.8, 0.8, 0.9, 0.9};
 		for (int f = 0; f < 6; f++) {
-			int col = ParachuteRenderer.shade(rgb, light == LightTexture.FULL_BRIGHT ? 1.0 : shade[f]);
+			int col = ParachuteRenderer.shade(rgb, shade[f]);
 			for (int v : faces[f]) {
 				ParachuteRenderer.vertex(vc, m, nm, c[v], ParachuteRenderer.PLAIN_U, ParachuteRenderer.PLAIN_V, col, light, normals[f]);
 			}

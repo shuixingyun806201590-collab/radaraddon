@@ -2687,7 +2687,7 @@
   "item.radaraddon.airdrop_crate.cluster": "三顶伞集束",
   "block.radaraddon.retro_chute": "火箭反推伞包",
   "block.radaraddon.retro_chute.tip": "放在 VS 坦克的甲板上：下落超过 12 m/s 且离地 20 m 以上时自动开伞；红石脉冲立即开伞",
-  "block.radaraddon.retro_chute.tip2": "车底垂下触地探杆，着地前火箭反推把速度降到步行快慢。用过之后拿重型空投伞右键重新装伞",
+  "block.radaraddon.retro_chute.tip2": "按自身下降速度算出何时点火反推（8 m/s 时提前约 1 秒、离地约 8 m），平缓减速到步行快慢。用过之后拿重型空投伞右键重新装伞",
   "block.radaraddon.retro_chute.state.armed": "待命：快速下落时自动开伞（或红石脉冲）",
   "block.radaraddon.retro_chute.state.no_ship": "不在船上：请放在 VS 载具的甲板上",
   "block.radaraddon.retro_chute.state.deployed": "伞已打开",

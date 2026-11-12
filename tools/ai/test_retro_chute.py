@@ -67,16 +67,19 @@ public final class RetroHarness {
 			if (age >= 0 && cutAt < 0) {
 				double[] d = RetroMath.drag(new double[] {0, vy, 0}, share, RetroMath.open(age));
 				double thrust = 0;
-				if (!firing && !braked && age > RetroMath.BAG_TICKS && RetroMath.shouldFire(vy, h)) { firing = true; firedAt = t; fireH = h; sinkBefore = -vy; }
-				if (firing) {
-					thrust = RetroMath.thrust(share, vy, h, d[1]);
-					burn++;
-					if (thrust <= 0 || burn > RetroMath.BURN_TICKS) { firing = false; braked = true; }
+				thrust = !braked && age > RetroMath.BAG_TICKS ? RetroMath.rocket(share, vy, h, d[1]) : 0;
+				if (thrust > 0) {
+					if (firedAt < 0) { firedAt = t; fireH = h; sinkBefore = -vy; }
+					firing = true;
+					if (++burn > RetroMath.BURN_TICKS) { braked = true; firing = false; }
+				} else if (firing) {
+					firing = false;
+					braked = vy >= -RetroMath.STOP_SPEED;
 				}
 				fy += packs * (d[1] + thrust);
-				double net = fy / mass + G;   // what the canopies and rockets give (m/s^2, up)
 				double a = fy / mass;
-				if (firing || thrust > 0) maxBurn = Math.max(maxBurn, a); else if (firedAt < 0) maxOpen = Math.max(maxOpen, a);
+				maxOpen = Math.max(maxOpen, packs * d[1] / mass - G);           // what the canopies alone give, net
+				if (firing || thrust > 0) maxBurn = Math.max(maxBurn, a);
 				touch = RetroMath.touched(h, vy) ? touch + 1 : 0;
 				if (touch >= RetroMath.TOUCH_TICKS && age > RetroMath.DEPLOY_TICKS) { cutAt = t; cutH = h; }
 			}
@@ -118,12 +121,14 @@ public final class RetroHarness {
 			ok(r[0] > 0 && r[0] < 40, "R1 deploys on the fast fall" + n + " at " + r[0]);
 			ok(Math.abs(r[1] - RetroMath.sink(m)) < 0.03 * RetroMath.sink(m), "R1 steady sink before the burn" + n + ": " + r[1] + " vs " + RetroMath.sink(m));
 			ok(r[5] <= RetroMath.MAX_PULL_G * G + 1e-6, "R1 the opening never past MAX_PULL_G net" + n + ": " + r[5]);
-			ok(r[2] > 1.0 && r[2] < 6.5, "R1 the rockets light only metres up" + n + ": " + r[2]);
-			ok(r[3] >= 5 && r[3] <= RetroMath.BURN_TICKS, "R1 a short burn" + n + ": " + r[3]);
-			ok(r[6] <= 3.0 * G, "R1 at most 3 g in the burn" + n + ": " + r[6]);
+			double v = RetroMath.sink(m), want = v * v / (2 * RetroMath.A_FIRE);
+			ok(r[2] > 6.0 && r[2] > 0.95 * want && r[2] < want + RetroMath.FIRE_MARGIN + 0.5,
+					"R1 lights metres up, as its own sink asks (" + want + " m)" + n + ": " + r[2]);
+			ok(r[3] >= 0.8 * v / RetroMath.A_FIRE * 20 && r[3] <= RetroMath.BURN_TICKS, "R1 an even burn of about sink / A_FIRE" + n + ": " + r[3]);
+			ok(r[6] <= 0.6 * G, "R1 a gentle burn (under 0.6 g)" + n + ": " + r[6]);
 			ok(r[4] < RetroMath.TOUCH_SPEED, "R1 touches down at walking pace" + n + ": " + r[4]);
 			ok(r[7] <= 0.05, "R1 never climbs" + n + ": " + r[7]);
-			ok(r[8] > 0 && r[9] == 0.0, "R1 the canopies cut away once it rests on the ground, not before" + n + ": " + r[9]);
+			ok(r[8] > 0 && r[9] < 0.02, "R1 the canopies cut away once it rests on the ground, not before" + n + ": " + r[9]);
 		}
 		ok(RetroMath.sink(8000) == RetroMath.DESIGN_SINK && RetroMath.sink(60000) == RetroMath.DESIGN_SINK, "R1 the design sink up to the design mass");
 		ok(Math.abs(RetroMath.sink(240000) - 16.0) < 1e-9 && RetroMath.sink(250000) > RetroMath.sink(120000), "R1 heavier sinks faster, as sqrt of the mass over");
@@ -152,7 +157,11 @@ public final class RetroHarness {
 		ok(RetroMath.thrust(60000, -8, 1.8, 600000) > 0 && RetroMath.thrust(60000, -30, 0.05, 0) == 60000 * (G + RetroMath.A_MAX), "R6 thrust on, capped at A_MAX");
 		ok(RetroMath.thrust(60000, -8, 100, 2e6) == 0, "R6 never negative");
 		ok(Math.abs(RetroMath.thrust(60000, -8, 2.0, 600000) - (60000 * (G + 16) - 600000)) < 1e-6, "R6 asks the braking that stops on the ground, on top of the weight the canopies leave");
-		ok(!RetroMath.shouldFire(-8, 10) && RetroMath.shouldFire(-8, 1.8) && !RetroMath.shouldFire(-0.1, 0.2), "R6 lights only near the ground and still sinking");
+		ok(!RetroMath.shouldFire(-8, 9) && RetroMath.shouldFire(-8, 8.3) && !RetroMath.shouldFire(-0.1, 0.2), "R6 lights at its own lead, still sinking");
+		ok(RetroMath.fireLead(-8) == 1.0 && RetroMath.fireLead(-16) == 2.0, "R6 the lead: half the burn, from its own sink (8 m/s: 1 s before the ground)");
+		ok(RetroMath.shouldFire(-16, 2.0 * 16) && !RetroMath.shouldFire(-16, 2.2 * 16) && RetroMath.shouldFire(-8, 1.0 * 8), "R6 lights when the time left at its sink comes down to the lead");
+		ok(RetroMath.rocket(60000, -8, 9, 600000) == 0 && RetroMath.rocket(60000, -8, 8, 600000) > 0 && RetroMath.rocket(60000, -8, 8, 3e6) == 0,
+				"R6 the rockets push only within the lead, idle when the canopies brake enough");
 		// R7: righting on the box inertia, a heavier hull, never unstable
 		for (double k : new double[] {1, 2}) {
 			double[] r = right(Math.toRadians(30), 0.5, 1e6, 1e6 * k, 10);
@@ -187,8 +196,10 @@ MUTATIONS = [
     ("sink linear in the mass", ("parachute/RetroMath.java", "DESIGN_SINK * Math.sqrt(Math.max(1.0, mass / DESIGN_MASS))", "DESIGN_SINK * Math.max(1.0, mass / DESIGN_MASS)")),
     ("opening pull uncapped", ("parachute/RetroMath.java", "mass * G * (1.0 + MAX_PULL_G))", "mass * G * (1.0 + 40.0))")),
     ("drag not opened gradually", ("parachute/RetroMath.java", "(speed / vt) * (speed / vt) * open,", "(speed / vt) * (speed / vt),")),
-    ("rockets light early", ("parachute/RetroMath.java", "A_FIRE = 22.0", "A_FIRE = 5.0")),
-    ("rockets light late", ("parachute/RetroMath.java", "A_FIRE = 22.0", "A_FIRE = 60.0")),
+    ("rockets light early", ("parachute/RetroMath.java", "A_FIRE = 4.0", "A_FIRE = 1.0")),
+    ("rockets light late", ("parachute/RetroMath.java", "A_FIRE = 4.0", "A_FIRE = 22.0")),
+    ("lead from a fixed sink", ("parachute/RetroMath.java", "return Math.abs(vy) / (2.0 * A_FIRE);", "return 8.0 / (2.0 * A_FIRE);")),
+    ("rockets never idle", ("parachute/RetroMath.java", "return shouldFire(vy, height) ? thrust(mass, vy, height, dragUp) : 0.0;", "return thrust(mass, vy, height, dragUp);")),
     ("braking doubled", ("parachute/RetroMath.java", "vy * vy / (2.0 * Math.max(height, 0.05))", "vy * vy / (1.0 * Math.max(height, 0.05))")),
     ("canopy drag left out of the thrust", ("parachute/RetroMath.java", "mass * (G + need) - dragUp", "mass * (G + need)")),
     ("thrust on while rising", ("parachute/RetroMath.java", "if (vy >= -STOP_SPEED) {\n\t\t\treturn 0.0;", "if (vy >= STOP_SPEED) {\n\t\t\treturn 0.0;")),
@@ -252,9 +263,9 @@ public final class RetroSample {
 		for (double[] v : new double[][] {{0, -20, 0}, {3, -8, 1}, {9, -12, 0}, {0, -45, 0}, {0, 0, 0}})
 			for (double o : new double[] {0, 0.3, 1}) for (double m : new double[] {8000, 60000, 250000}) put("drag", RetroMath.drag(v, m, o));
 		for (int f = 3; f <= 6; f++) for (double h : new double[] {5, 19.9, 20, 64}) put("dep", RetroMath.shouldDeploy(f, h));
-		for (double vy : new double[] {-16.3, -8, -2, -0.31, -0.2, 1}) for (double h : new double[] {0.03, 0.4, 1.8, 1.84, 6, 30}) {
-			put("fire", RetroMath.shouldFire(vy, h)); put("touch", RetroMath.touched(h, vy));
-			for (double d : new double[] {0, 6e5, 3e6}) put("thrust", RetroMath.thrust(60000, vy, h, d)); }
+		for (double vy : new double[] {-16.3, -8, -2, -0.31, -0.2, 1}) for (double h : new double[] {0.03, 0.4, 1.8, 1.84, 6, 8.2, 8.5, 30}) {
+			put("fire", RetroMath.shouldFire(vy, h)); put("touch", RetroMath.touched(h, vy)); put("lead", RetroMath.fireLead(vy));
+			for (double d : new double[] {0, 6e5, 3e6}) { put("thrust", RetroMath.thrust(60000, vy, h, d)); put("rocket", RetroMath.rocket(60000, vy, h, d)); } }
 		for (double[] b : new double[][] {{8, 3, 5}, {3, 2, 8}, {0.2, 0.2, 0.2}, {20, 9, 12}}) put("inertia", RetroMath.inertia(60000, b[0], b[1], b[2]));
 		for (double th = -2.5; th <= 2.5; th += 0.37) for (double w : new double[] {-0.4, 0, 0.9}) {
 			put("up", RetroMath.upright(new double[] {-Math.sin(th) * 0.6, Math.cos(th), Math.sin(th) * 0.8}, new double[] {w, -w * 0.5, w * 0.2}, 2.5e5)); }
@@ -274,9 +285,9 @@ for (let t = -1; t <= 34; t += 0.75) put('open', RM.open(t));
 for (const v of [[0, -20, 0], [3, -8, 1], [9, -12, 0], [0, -45, 0], [0, 0, 0]])
   for (const o of [0, 0.3, 1]) for (const m of [8000, 60000, 250000]) putA('drag', RM.drag(v, m, o));
 for (let f = 3; f <= 6; f++) for (const h of [5, 19.9, 20, 64]) put('dep', RM.shouldDeploy(f, h));
-for (const vy of [-16.3, -8, -2, -0.31, -0.2, 1]) for (const h of [0.03, 0.4, 1.8, 1.84, 6, 30]) {
-  put('fire', RM.shouldFire(vy, h)); put('touch', RM.touched(h, vy));
-  for (const d of [0, 6e5, 3e6]) put('thrust', RM.thrust(60000, vy, h, d)); }
+for (const vy of [-16.3, -8, -2, -0.31, -0.2, 1]) for (const h of [0.03, 0.4, 1.8, 1.84, 6, 8.2, 8.5, 30]) {
+  put('fire', RM.shouldFire(vy, h)); put('touch', RM.touched(h, vy)); put('lead', RM.fireLead(vy));
+  for (const d of [0, 6e5, 3e6]) { put('thrust', RM.thrust(60000, vy, h, d)); put('rocket', RM.rocket(60000, vy, h, d)); } }
 for (const b of [[8, 3, 5], [3, 2, 8], [0.2, 0.2, 0.2], [20, 9, 12]]) put('inertia', RM.inertia(60000, b[0], b[1], b[2]));
 for (let th = -2.5; th <= 2.5; th += 0.37) for (const w of [-0.4, 0, 0.9])
   putA('up', RM.upright([-Math.sin(th) * 0.6, Math.cos(th), Math.sin(th) * 0.8], [w, -w * 0.5, w * 0.2], 2.5e5));
@@ -334,12 +345,15 @@ else:
     java_s = run_sample(SRC)
     diff = compare(java_s, js)
     check(diff is None, f"D1 the demo's JS RetroMath flies as the Java: {diff}")
-    drifted = run_js(SHAPE_JS.replace("A_FIRE = 22.0,", "A_FIRE = 22.5,", 1))
+    drifted = run_js(SHAPE_JS.replace("A_FIRE = 4.0,", "A_FIRE = 4.1,", 1))
     check(compare(java_s, drifted or "") is not None, "D1 the comparison catches a drifted port (firing height)")
     drifted2 = run_js(SHAPE_JS.replace("UPRIGHT_KD = 2.8;", "UPRIGHT_KD = 2.81;", 1))
     check(compare(java_s, drifted2 or "") is not None, "D1 the comparison catches a drifted port (righting)")
-check('data-mode="tank"' in PAGE and "function tankTick()" in PAGE and "RM.thrust(m, T.v[1], h, d[1])" in PAGE
+check('data-mode="tank"' in PAGE and "function tankTick()" in PAGE and "RM.rocket(m, T.v[1], h, d[1])" in PAGE
+      and "T.burn > 0 && T.v[1] >= -RM.STOP_SPEED ? 'braked' : 'open'" in PAGE
       and "RM.upright(" in PAGE and "T.touch >= RM.TOUCH_TICKS" in PAGE, "D2 the demo's tank mode flies by RM as RetroCanopyEntity does")
+check("rocketmissiletrail_3_" in (ROOT / "tools/ai/build_parachute_demo.py").read_text(encoding="utf-8") and "newsmoke_2_" in (ROOT / "tools/ai/build_parachute_demo.py").read_text(encoding="utf-8")
+      and "fxSpawn('flame'" in PAGE and "fxSpawn('smoke'" in PAGE, "D2 the demo's exhaust is the bread arsenal's flame and smoke frames")
 
 
 def rd(rel):
@@ -354,7 +368,8 @@ def body(text, head):
 check("import " not in SRC["parachute/RetroMath.java"], "RetroMath is pure")
 CE, CB, CBE = rd("parachute/RetroCanopyEntity.java"), rd("parachute/RetroChuteBlock.java"), rd("parachute/RetroChuteBlockEntity.java")
 CR, REG, CS = rd("client/RetroCanopyRenderer.java"), rd("parachute/ParachuteRegistry.java"), rd("client/ParachuteClientSetup.java")
-for name, src in (("RetroCanopyEntity", CE), ("RetroChuteBlock", CB), ("RetroChuteBlockEntity", CBE), ("RetroCanopyRenderer", CR)):
+EX = rd("parachute/RetroExhaust.java")
+for name, src in (("RetroCanopyEntity", CE), ("RetroChuteBlock", CB), ("RetroChuteBlockEntity", CBE), ("RetroCanopyRenderer", CR), ("RetroExhaust", EX)):
     check(src.count(" class ") == 1 and "record " not in src and "enum " not in src, f"S1 {name}: one top-level class, nothing nested")
     check("VS2ReflectionHelper" not in src and "VSCompat" not in src and "org.valkyrienskies" not in src, f"S1 {name}: VS only through VsPhysics")
     check("catch (" not in src, f"S1 {name}: no swallowed exceptions")
@@ -362,9 +377,9 @@ pl = body(CE, "private void pull(Object ship) {")
 check(pl.index("VsPhysics.wake(ship);") < pl.index("VsPhysics.applyForce(") and "VsPhysics.applyForce(ship, applier, new Vec3(drag[0], drag[1] + thrust, drag[2]));" in pl and "VsPhysics.applyTorque(ship, applier," in pl
       and "VsPhysics.inertiaMass(ship) / packs" in pl and "VsPhysics.linearVelocity(ship)" in pl and "VsPhysics.angularVelocity(ship)" in pl,
       "S2 the canopies and rockets push the ship through VsPhysics (real mass, shared between packs)")
-check("RetroMath.drag(" in pl and "RetroMath.open(age)" in pl and "RetroMath.thrust(mass, v.y, height, drag[1])" in pl
-      and "RetroMath.shouldFire(v.y, height)" in pl and "RetroMath.upright(" in pl and "RetroMath.inertia(mass," in pl
-      and "burn > RetroMath.BURN_TICKS" in pl, "S2 flown by RetroMath as the tests fly it")
+check("RetroMath.drag(" in pl and "RetroMath.open(age)" in pl and "st != BRAKED && age > RetroMath.BAG_TICKS ? RetroMath.rocket(mass, v.y, height, drag[1]) : 0.0" in pl
+      and "RetroMath.upright(" in pl and "RetroMath.inertia(mass," in pl and "++burn > RetroMath.BURN_TICKS" in pl
+      and "burn > 0 && v.y >= -RetroMath.STOP_SPEED ? BRAKED : OPEN" in pl, "S2 flown by RetroMath as the tests fly it (lead from its own sink, idle, fuel)")
 check("touchTicks = RetroMath.touched(height, v.y) ? touchTicks + 1 : 0;" in pl and "touchTicks >= RetroMath.TOUCH_TICKS && age > RetroMath.DEPLOY_TICKS" in pl
       and "height < BRAKED_LOW" in pl,
       "S2 cut away only when down (never in the air)")
@@ -398,11 +413,19 @@ check("RetroCanopyEntity.attachWorld(ship, e.attach(), true)" in rr and "ms.tran
       "S8 drawn on this client's render of the ship (never trailing the tank)")
 check("RoundCanopyDraw.drawCluster(" in rr and "ms.scale((float) k, (float) k, (float) k);" in rr and "rocketPack(" in rr
       and "probes(" in rr and "if (!cut && ship != null && lb != null) {" in rr, "S8 the cluster a size up, the rocket pack, the probes until cut")
-check("LightTexture.FULL_BRIGHT" in body(CR, "static void rocketPack(") and "if (firing) {" in CR, "S8 the flames full bright, only firing")
+check("FLAME" not in CR and "LightTexture" not in CR and "ParticleTypes" not in CE and "sendParticles" not in CE,
+      "S8 no flames of our own: the exhaust is the bread arsenal's particles")
+check("MianbaosModernwarfareModParticleTypes.ROCKETMISSILETRAIL_3.get()" in EX and "MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get()" in EX
+      and EX.count("MissileSmokeBudget.tryReserve(level, now, e.getId(),") == 2 and "VsPhysics.isLiveLevel(level) ? VsPhysics.shipAt(level, e.attach()) : null" in EX
+      and "RetroCanopyEntity.attachWorld(ship, e.attach(), true)" in EX, "S8 exhaust: the arsenal's rocket flame and smoke, budgeted, at the pack as this client draws the ship")
+tk2 = body(CE, "public void tick() {")
+check("if (level().isClientSide()) {\n\t\t\tif (state() == FIRING) {\n\t\t\t\tRetroExhaust.tick(this);" in tk2,
+      "S8 the exhaust from the entity's client tick while pushing (not the render loop)")
+check("MianbaosModernwarfareModSounds.MISSILELAUNCH.get()" in pl, "S8 the arsenal's launch sound when the rockets light")
 lp = body(CR, "static Vec3 liftPoint(")
 check("!level.getBlockState(p.set(x, y, z)).isAir()" in lp and "for (int y = top; y >= bottom; y--) {" in lp and "in <= LIFT_INSET" in lp
       and "VsPhysics.pointToWorld(ship, local, true)" in CR, "S8 slings to the hull's corner blocks (not the box's empty corners)")
-check("RetroMath.DESIGN_SINK * RetroMath.DESIGN_SINK / (2.0 * RetroMath.A_FIRE) + RetroMath.FIRE_MARGIN" in CR, "S8 the probes as long as the firing height (design load)")
+check("static final double PROBE_LEN = 1.5;" in CR, "S8 the probes: short altimeter heads (the firing height comes from the sink)")
 check('BLOCKS.register("retro_chute", RetroChuteBlock::new)' in REG and 'ITEMS.register("retro_chute"' in REG and 'BES.register("retro_chute"' in REG
       and 'ENTITIES.register("retro_canopy"' in REG and "BLOCKS.register(bus);" in REG and "BES.register(bus);" in REG, "S9 new ids only, registered")
 check("ParachuteRegistry.RETRO_CANOPY.get(), RetroCanopyRenderer::new" in CS, "S9 renderer registered")

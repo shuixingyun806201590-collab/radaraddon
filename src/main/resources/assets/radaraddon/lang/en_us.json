@@ -2625,7 +2625,7 @@
   "item.radaraddon.airdrop_crate.cluster": "Under a cluster of three canopies",
   "block.radaraddon.retro_chute": "Retro-Rocket Parachute Pack",
   "block.radaraddon.retro_chute.tip": "Set on a VS tank's deck: falling faster than 12 m/s with 20 m of air below, its canopies come out; a redstone pulse pulls them at once",
-  "block.radaraddon.retro_chute.tip2": "Ground probes hang under the hull; just before touchdown the retro rockets brake it to walking pace. Spent: repack with a heavy cargo chute",
+  "block.radaraddon.retro_chute.tip2": "From its own sink rate it works out when to light the retro rockets (at 8 m/s: a second before the ground, about 8 m up) and brakes gently to walking pace. Spent: repack with a heavy cargo chute",
   "block.radaraddon.retro_chute.state.armed": "Armed: deploys in a fast fall (or on a redstone pulse)",
   "block.radaraddon.retro_chute.state.no_ship": "Not on a ship: set it on a VS vehicle's deck",
   "block.radaraddon.retro_chute.state.deployed": "Canopies out",
