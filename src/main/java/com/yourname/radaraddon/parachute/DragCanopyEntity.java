@@ -79,6 +79,12 @@ public class DragCanopyEntity extends Entity implements IEntityAdditionalSpawnDa
 	private Vec3 free = Vec3.ZERO;
 	@Nullable
 	private Object applier;
+	/** Client (r4): what is drawn, eased every frame toward the synced direction, speed and ground (no 20 Hz steps). */
+	@Nullable
+	private Vec3 drawDir;
+	private double drawSpeed = -1.0, drawFloor = Double.NaN, drawTime = -1.0;
+	/** Client: time constants (ticks) - the chute swinging after a turn, emptying, the ground under it. */
+	static final double EASE_DIR = 2.5, EASE_SPEED = 3.0, EASE_FLOOR = 4.0;
 
 	public DragCanopyEntity(EntityType<? extends DragCanopyEntity> type, Level level) {
 		super(type, level);
@@ -214,6 +220,40 @@ public class DragCanopyEntity extends Entity implements IEntityAdditionalSpawnDa
 
 	public int stateAge() {
 		return stateAge;
+	}
+
+	/**
+	 * Client, once a frame at {@code now} (age + partial tick): eases the drawn direction, speed and ground toward the
+	 * synced ones (DragChuteMath.ease), so a turn swings the chute across smoothly and a slowing one sags smoothly.
+	 */
+	public void easeDrawn(double now) {
+		double dt = drawTime < 0.0 ? 0.0 : Math.max(0.0, Math.min(5.0, now - drawTime));
+		drawTime = now;
+		Vec3 dir = dir();
+		if (drawDir == null || dt <= 0.0 && drawSpeed < 0.0) {
+			drawDir = dir;
+			drawSpeed = speed();
+			drawFloor = floor();
+			return;
+		}
+		Vec3 d = drawDir.lerp(dir, DragChuteMath.ease(dt, EASE_DIR));
+		drawDir = d.lengthSqr() > 1.0E-8 ? d.normalize() : dir;
+		drawSpeed += (speed() - drawSpeed) * DragChuteMath.ease(dt, EASE_SPEED);
+		double f = floor();
+		drawFloor = Double.isNaN(f) || Double.isNaN(drawFloor) ? f : drawFloor + (f - drawFloor) * DragChuteMath.ease(dt, EASE_FLOOR);
+	}
+
+	/** Client: the eased direction (unit), speed and ground ({@link #easeDrawn} first). */
+	public Vec3 drawDir() {
+		return drawDir != null ? drawDir : dir();
+	}
+
+	public double drawSpeed() {
+		return drawSpeed >= 0.0 ? drawSpeed : speed();
+	}
+
+	public double drawFloor() {
+		return drawTime >= 0.0 ? drawFloor : floor();
 	}
 
 	private void setDir(Vec3 d) {
