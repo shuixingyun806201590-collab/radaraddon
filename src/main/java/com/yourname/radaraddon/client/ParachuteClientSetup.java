@@ -5,6 +5,7 @@ import com.yourname.radaraddon.parachute.ParachuteRegistry;
 import net.minecraft.world.item.DyeableLeatherItem;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -22,6 +23,14 @@ public final class ParachuteClientSetup {
 		e.registerEntityRenderer(ParachuteRegistry.PARACHUTE.get(), ParachuteRenderer::new);
 		e.registerEntityRenderer(ParachuteRegistry.AIRDROP.get(), AirdropCrateRenderer::new);
 		e.registerEntityRenderer(ParachuteRegistry.RETRO_CANOPY.get(), RetroCanopyRenderer::new);
+	}
+
+	/** PC-4 r5: the retro rockets' flame, smoke and dust, each on its bread frames. */
+	@SubscribeEvent
+	public static void particles(RegisterParticleProvidersEvent e) {
+		e.registerSpriteSet(ParachuteRegistry.RETRO_FLAME.get(), s -> RetroPlumeParticle.provider(s, RetroPlumeParticle.FLAME));
+		e.registerSpriteSet(ParachuteRegistry.RETRO_SMOKE.get(), s -> RetroPlumeParticle.provider(s, RetroPlumeParticle.SMOKE));
+		e.registerSpriteSet(ParachuteRegistry.RETRO_DUST.get(), s -> RetroPlumeParticle.provider(s, RetroPlumeParticle.DUST));
 	}
 
 	@SubscribeEvent
