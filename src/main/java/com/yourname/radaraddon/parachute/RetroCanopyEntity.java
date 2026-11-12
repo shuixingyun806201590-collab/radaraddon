@@ -61,11 +61,13 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 	/** Client: how often the slings' ends are looked for again (ticks), how far in along the diagonal (columns). */
 	static final int LIFT_REFRESH = 20, LIFT_INSET = 2;
 	/** How far down the probes look (m); how far apart two packs on one ship may be and still share it. */
-	static final double PROBE_RANGE = 64.0, SHARE_RANGE = 48.0;
+	static final double PROBE_RANGE = 128.0, SHARE_RANGE = 48.0;
 	private static final EntityDataAccessor<Byte> STATE = SynchedEntityData.defineId(RetroCanopyEntity.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Integer> COLOR = SynchedEntityData.defineId(RetroCanopyEntity.class, EntityDataSerializers.INT);
 	/** Where the ground was under the confluence when cut (world y): the canopies lie down there. */
 	private static final EntityDataAccessor<Float> GROUND_Y = SynchedEntityData.defineId(RetroCanopyEntity.class, EntityDataSerializers.FLOAT);
+	/** While the rockets push: their thrust over the weight (0..), so the clients' exhaust grows as they take the weight over. */
+	private static final EntityDataAccessor<Float> THROTTLE = SynchedEntityData.defineId(RetroCanopyEntity.class, EntityDataSerializers.FLOAT);
 
 	private long shipId;
 	private BlockPos attach = BlockPos.ZERO;
@@ -126,6 +128,7 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 		entityData.define(STATE, OPEN);
 		entityData.define(COLOR, DEFAULT_COLOR);
 		entityData.define(GROUND_Y, 0.0F);
+		entityData.define(THROTTLE, 0.0F);
 	}
 
 	@Override
@@ -146,6 +149,11 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 
 	public float groundY() {
 		return entityData.get(GROUND_Y);
+	}
+
+	/** The rockets' thrust over the weight while they push (synced, rounded to a twentieth). */
+	public float throttle() {
+		return entityData.get(THROTTLE);
 	}
 
 	public long shipId() {
@@ -225,6 +233,7 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 				level().playSound(null, getX(), getY() + LIFT, getZ(), MianbaosModernwarfareModSounds.MISSILELAUNCH.get(), SoundSource.BLOCKS, 4.0F, 0.6F);
 			}
 			entityData.set(GROUND_Y, (float) groundY);                     // the clients' dust (RetroExhaust)
+			entityData.set(THROTTLE, Math.round(thrust / (mass * RetroMath.G) * 20.0) / 20.0F);
 			if (++burn > RetroMath.BURN_TICKS) {
 				setState(BRAKED);
 				st = BRAKED;

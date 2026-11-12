@@ -121,26 +121,26 @@ public final class RetroHarness {
 			ok(r[0] > 0 && r[0] < 40, "R1 deploys on the fast fall" + n + " at " + r[0]);
 			ok(Math.abs(r[1] - RetroMath.sink(m)) < 0.03 * RetroMath.sink(m), "R1 steady sink before the burn" + n + ": " + r[1] + " vs " + RetroMath.sink(m));
 			ok(r[5] <= RetroMath.MAX_PULL_G * G + 1e-6, "R1 the opening never past MAX_PULL_G net" + n + ": " + r[5]);
-			double v = RetroMath.sink(m), want = v * v / (2 * RetroMath.A_FIRE);
-			ok(r[2] > 6.0 && r[2] > 0.95 * want && r[2] < want + RetroMath.FIRE_MARGIN + 0.5,
-					"R1 lights metres up, as its own sink asks (" + want + " m)" + n + ": " + r[2]);
-			ok(r[3] >= 0.8 * v / RetroMath.A_FIRE * 20 && r[3] <= RetroMath.BURN_TICKS, "R1 an even burn of about sink / A_FIRE" + n + ": " + r[3]);
+			double v = RetroMath.sink(m), want = Math.max(RetroMath.MIN_FIRE_HEIGHT, v * v / (2 * RetroMath.A_FIRE));
+			ok(r[2] >= RetroMath.MIN_FIRE_HEIGHT && r[2] > 0.99 * want && r[2] < want + RetroMath.FIRE_MARGIN + 1.0,
+					"R1 the braking starts at least 80 m up, as its own sink asks (" + want + " m)" + n + ": " + r[2]);
+			ok(r[3] >= 0.8 * 2 * want / v * 20 && r[3] <= RetroMath.BURN_TICKS, "R1 one even burn all the way down (2 h / sink)" + n + ": " + r[3]);
 			ok(r[6] <= 0.6 * G, "R1 a gentle burn (under 0.6 g)" + n + ": " + r[6]);
-			ok(r[4] < RetroMath.TOUCH_SPEED, "R1 touches down at walking pace" + n + ": " + r[4]);
+			ok(r[4] < 1.0 && r[4] > 0.2, "R1 the rockets bring it onto the ground at walking pace" + n + ": " + r[4]);
 			ok(r[7] <= 0.05, "R1 never climbs" + n + ": " + r[7]);
-			ok(r[8] > 0 && r[9] < 0.02, "R1 the canopies cut away once it rests on the ground, not before" + n + ": " + r[9]);
+			ok(r[8] > 0 && r[9] == 0.0, "R1 the canopies cut away once it rests on the ground, not before" + n + ": " + r[9]);
 		}
 		ok(RetroMath.sink(8000) == RetroMath.DESIGN_SINK && RetroMath.sink(60000) == RetroMath.DESIGN_SINK, "R1 the design sink up to the design mass");
 		ok(Math.abs(RetroMath.sink(240000) - 16.0) < 1e-9 && RetroMath.sink(250000) > RetroMath.sink(120000), "R1 heavier sinks faster, as sqrt of the mass over");
 		// R2: two packs share a 120 t tank: it sinks as 60 t under one
 		double[] two = drop(120000, 2, 200, 0, -1);
-		ok(Math.abs(two[1] - RetroMath.DESIGN_SINK) < 0.03 * RetroMath.DESIGN_SINK && two[4] < RetroMath.TOUCH_SPEED && two[7] <= 0.05,
+		ok(Math.abs(two[1] - RetroMath.DESIGN_SINK) < 0.03 * RetroMath.DESIGN_SINK && two[4] < 1.0 && two[7] <= 0.05,
 				"R2 two packs: the design sink, braked once, no climb: " + two[1] + " / " + two[4]);
 		// R3: a late redstone pull, 40 m up at 25 m/s: still down survivably, no climb
 		double[] late = drop(60000, 1, 40, -25, 0);
 		ok(late[4] < 2.0 && late[7] <= 0.05, "R3 late pull lands under 2 m/s: " + late[4]);
 		double[] hard = drop(60000, 1, 150, -45, 0);
-		ok(hard[5] <= RetroMath.MAX_PULL_G * G + 1e-6 && hard[5] > 3.0 * G && hard[4] < RetroMath.TOUCH_SPEED,
+		ok(hard[5] <= RetroMath.MAX_PULL_G * G + 1e-6 && hard[5] > 3.0 * G && hard[4] < 1.0,
 				"R3 a 45 m/s opening is held at MAX_PULL_G net, then lands as usual: " + hard[5] + " / " + hard[4]);
 		// R4 / R5: never on a short drop or a slow descent
 		ok(drop(60000, 1, 15, 0, -1)[0] < 0, "R4 a 15 m drop never deploys");
@@ -156,11 +156,15 @@ public final class RetroHarness {
 		ok(RetroMath.thrust(60000, -0.2, 1.0, 0) == 0 && RetroMath.thrust(60000, 1.0, 1.0, 0) == 0, "R6 no thrust once it stopped sinking (never lifts)");
 		ok(RetroMath.thrust(60000, -8, 1.8, 600000) > 0 && RetroMath.thrust(60000, -30, 0.05, 0) == 60000 * (G + RetroMath.A_MAX), "R6 thrust on, capped at A_MAX");
 		ok(RetroMath.thrust(60000, -8, 100, 2e6) == 0, "R6 never negative");
-		ok(Math.abs(RetroMath.thrust(60000, -8, 2.0, 600000) - (60000 * (G + 16) - 600000)) < 1e-6, "R6 asks the braking that stops on the ground, on top of the weight the canopies leave");
-		ok(!RetroMath.shouldFire(-8, 9) && RetroMath.shouldFire(-8, 8.3) && !RetroMath.shouldFire(-0.1, 0.2), "R6 lights at its own lead, still sinking");
-		ok(RetroMath.fireLead(-8) == 1.0 && RetroMath.fireLead(-16) == 2.0, "R6 the lead: half the burn, from its own sink (8 m/s: 1 s before the ground)");
-		ok(RetroMath.shouldFire(-16, 2.0 * 16) && !RetroMath.shouldFire(-16, 2.2 * 16) && RetroMath.shouldFire(-8, 1.0 * 8), "R6 lights when the time left at its sink comes down to the lead");
-		ok(RetroMath.rocket(60000, -8, 9, 600000) == 0 && RetroMath.rocket(60000, -8, 8, 600000) > 0 && RetroMath.rocket(60000, -8, 8, 3e6) == 0,
+		ok(Math.abs(RetroMath.thrust(60000, -8, 2.0, 600000) - (60000 * (G + (64 - 0.25) / 4.0) - 600000)) < 1e-6,
+				"R6 asks the braking that lands it at LAND_SPEED, on top of the weight the canopies leave");
+		ok(RetroMath.thrust(60000, -0.4, 0.5, 0) < 60000 * G, "R6 slower than LAND_SPEED near the ground: less than the weight (settles, never hovers)");
+		ok(!RetroMath.shouldFire(-8, 81) && RetroMath.shouldFire(-8, 80.3) && !RetroMath.shouldFire(-0.1, 0.2), "R6 lights 80 m up at a slow sink, still sinking");
+		ok(RetroMath.fireLead(-8) == 10.0 && RetroMath.fireLead(-16) == 5.0 && RetroMath.fireLead(-40) == 5.0,
+				"R6 the lead from its own sink: the time to fall 80 m, or half the A_FIRE burn when that is longer");
+		ok(RetroMath.shouldFire(-40, 200) && !RetroMath.shouldFire(-40, 201) && RetroMath.shouldFire(-16, 80) && !RetroMath.shouldFire(-16, 81),
+				"R6 lights when the time left at its sink comes down to the lead");
+		ok(RetroMath.rocket(60000, -8, 81, 600000) == 0 && RetroMath.rocket(60000, -8, 80, 600000) > 0 && RetroMath.rocket(60000, -8, 80, 3e6) == 0,
 				"R6 the rockets push only within the lead, idle when the canopies brake enough");
 		// R7: righting on the box inertia, a heavier hull, never unstable
 		for (double k : new double[] {1, 2}) {
@@ -185,7 +189,7 @@ public final class RetroHarness {
 		ok(Math.abs(dh[1] - 0.5 * d1[1]) < 1e-6 && Math.abs(dh[0] - 0.5 * d1[0]) < 1e-6, "R8 half open, half the drag");
 		ok(d0[1] == 0 && d1[1] > 0 && d1[0] < 0 && Math.abs(Math.hypot(d1[0], d1[1]) - 60000 * G * (73.0 / 64.0)) < 1e-6, "R8 drag against the whole velocity, the weight at the steady sink");
 		// R9: down
-		ok(RetroMath.touched(0.3, -0.5) && !RetroMath.touched(0.3, -2.0) && !RetroMath.touched(1.0, -0.2), "R9 down: near the ground and slow");
+		ok(RetroMath.touched(0.1, -0.1) && !RetroMath.touched(0.1, -0.5) && !RetroMath.touched(0.3, -0.05), "R9 down: resting on the ground, not settling onto it");
 		System.out.println("HARNESS fails=" + fails);
 		System.out.println("SAMPLE " + java.util.Arrays.toString(drop(60000, 1, 200, 0, -1)) + " " + java.util.Arrays.toString(drop(250000, 1, 200, 0, -1)));
 	}
@@ -198,9 +202,10 @@ MUTATIONS = [
     ("drag not opened gradually", ("parachute/RetroMath.java", "(speed / vt) * (speed / vt) * open,", "(speed / vt) * (speed / vt),")),
     ("rockets light early", ("parachute/RetroMath.java", "A_FIRE = 4.0", "A_FIRE = 1.0")),
     ("rockets light late", ("parachute/RetroMath.java", "A_FIRE = 4.0", "A_FIRE = 22.0")),
-    ("lead from a fixed sink", ("parachute/RetroMath.java", "return Math.abs(vy) / (2.0 * A_FIRE);", "return 8.0 / (2.0 * A_FIRE);")),
+    ("lead from a fixed sink", ("parachute/RetroMath.java", "return Math.max(v / (2.0 * A_FIRE), MIN_FIRE_HEIGHT / Math.max(v, STOP_SPEED));", "return Math.max(8.0 / (2.0 * A_FIRE), MIN_FIRE_HEIGHT / 8.0);")),
+    ("braking starts low", ("parachute/RetroMath.java", "MIN_FIRE_HEIGHT = 80.0;", "MIN_FIRE_HEIGHT = 20.0;")),
     ("rockets never idle", ("parachute/RetroMath.java", "return shouldFire(vy, height) ? thrust(mass, vy, height, dragUp) : 0.0;", "return thrust(mass, vy, height, dragUp);")),
-    ("braking doubled", ("parachute/RetroMath.java", "vy * vy / (2.0 * Math.max(height, 0.05))", "vy * vy / (1.0 * Math.max(height, 0.05))")),
+    ("braking doubled", ("parachute/RetroMath.java", "/ (2.0 * Math.max(height, 0.05));", "/ (1.0 * Math.max(height, 0.05));")),
     ("canopy drag left out of the thrust", ("parachute/RetroMath.java", "mass * (G + need) - dragUp", "mass * (G + need)")),
     ("thrust on while rising", ("parachute/RetroMath.java", "if (vy >= -STOP_SPEED) {\n\t\t\treturn 0.0;", "if (vy >= STOP_SPEED) {\n\t\t\treturn 0.0;")),
     ("thrust uncapped", ("parachute/RetroMath.java", "0.0, mass * (G + A_MAX));", "0.0, mass * (G + 400.0));")),
@@ -212,6 +217,7 @@ MUTATIONS = [
     ("inertia on the longer side", ("parachute/RetroMath.java", "Math.min(sx, sz)", "Math.max(sx, sz)")),
     ("opening linear", ("parachute/RetroMath.java", "return 1.0 - (1.0 - p) * (1.0 - p);", "return p;")),
     ("cut on the first touch", ("parachute/RetroMath.java", "TOUCH_TICKS = 5;", "TOUCH_TICKS = 1;")),
+    ("lands at a stop, high", ("parachute/RetroMath.java", "LAND_SPEED = 0.5;", "LAND_SPEED = 0.0;")),
 ]
 
 
@@ -263,7 +269,7 @@ public final class RetroSample {
 		for (double[] v : new double[][] {{0, -20, 0}, {3, -8, 1}, {9, -12, 0}, {0, -45, 0}, {0, 0, 0}})
 			for (double o : new double[] {0, 0.3, 1}) for (double m : new double[] {8000, 60000, 250000}) put("drag", RetroMath.drag(v, m, o));
 		for (int f = 3; f <= 6; f++) for (double h : new double[] {5, 19.9, 20, 64}) put("dep", RetroMath.shouldDeploy(f, h));
-		for (double vy : new double[] {-16.3, -8, -2, -0.31, -0.2, 1}) for (double h : new double[] {0.03, 0.4, 1.8, 1.84, 6, 8.2, 8.5, 30}) {
+		for (double vy : new double[] {-40, -16.3, -8, -2, -0.31, -0.2, 1}) for (double h : new double[] {0.03, 0.4, 1.8, 1.84, 6, 8.2, 8.5, 30, 79.9, 80.3, 80.6, 120, 200}) {
 			put("fire", RetroMath.shouldFire(vy, h)); put("touch", RetroMath.touched(h, vy)); put("lead", RetroMath.fireLead(vy));
 			for (double d : new double[] {0, 6e5, 3e6}) { put("thrust", RetroMath.thrust(60000, vy, h, d)); put("rocket", RetroMath.rocket(60000, vy, h, d)); } }
 		for (double[] b : new double[][] {{8, 3, 5}, {3, 2, 8}, {0.2, 0.2, 0.2}, {20, 9, 12}}) put("inertia", RetroMath.inertia(60000, b[0], b[1], b[2]));
@@ -285,7 +291,7 @@ for (let t = -1; t <= 34; t += 0.75) put('open', RM.open(t));
 for (const v of [[0, -20, 0], [3, -8, 1], [9, -12, 0], [0, -45, 0], [0, 0, 0]])
   for (const o of [0, 0.3, 1]) for (const m of [8000, 60000, 250000]) putA('drag', RM.drag(v, m, o));
 for (let f = 3; f <= 6; f++) for (const h of [5, 19.9, 20, 64]) put('dep', RM.shouldDeploy(f, h));
-for (const vy of [-16.3, -8, -2, -0.31, -0.2, 1]) for (const h of [0.03, 0.4, 1.8, 1.84, 6, 8.2, 8.5, 30]) {
+for (const vy of [-40, -16.3, -8, -2, -0.31, -0.2, 1]) for (const h of [0.03, 0.4, 1.8, 1.84, 6, 8.2, 8.5, 30, 79.9, 80.3, 80.6, 120, 200]) {
   put('fire', RM.shouldFire(vy, h)); put('touch', RM.touched(h, vy)); put('lead', RM.fireLead(vy));
   for (const d of [0, 6e5, 3e6]) { put('thrust', RM.thrust(60000, vy, h, d)); put('rocket', RM.rocket(60000, vy, h, d)); } }
 for (const b of [[8, 3, 5], [3, 2, 8], [0.2, 0.2, 0.2], [20, 9, 12]]) put('inertia', RM.inertia(60000, b[0], b[1], b[2]));

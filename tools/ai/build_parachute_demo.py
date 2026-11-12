@@ -9,7 +9,7 @@ static line, the cargo canopy, the chest standing on the ground), or a jumper fl
 dive, brakes, a flare). PC-4 (user 11-12 "火箭反推的降落伞 主要应用在vs坦克实体 降落"): a block-built tank hung under the
 helicopter is let go and lands under the retro chute pack - RM below is RetroMath line for line (test_retro_chute compares
 them): the fast fall deploys the cluster a size up, it rights the tank, the probes hang; from its own sink it works out
-when to light the retro rockets (8 m/s: a second before the ground, about 8 m up, a 2 s burn at 0.4 g), their flame and
+when to light the retro rockets (no lower than 80 m: 8 m/s, 10 s ahead, one even burn to the ground), their flame and
 smoke the bread arsenal's own particle frames; it rests, the canopies are let go. Colours, speed, camera; "fly it yourself" hands the keys (W S A D, space) to the
 viewer. Not a game screenshot.
 Run: python tools/ai/build_parachute_demo.py --out <file.html>            (artifact page: three.js from the CDN)
@@ -248,8 +248,8 @@ const RS = (() => {
 // PC-4 RetroMath, line for line (test_retro_chute compares them on sample inputs): SI units, m = blocks, s, kg, N
 const RM = (() => {
   const G = 10.0, DESIGN_SINK = 8.0, DESIGN_MASS = 60000.0, DEPLOY_TICKS = 30, BAG_TICKS = 4, MAX_PULL_G = 4.0,
-    A_FIRE = 4.0, A_MAX = 40.0, FIRE_MARGIN = 0.4, STOP_SPEED = 0.3, BURN_TICKS = 120, FALL_TRIGGER = -12.0, MIN_HEIGHT = 20.0,
-    FALL_TICKS = 5, TOUCH = 0.4, TOUCH_SPEED = 1.0, TOUCH_TICKS = 5, UPRIGHT_KP = 2.0, UPRIGHT_KD = 2.8;
+    A_FIRE = 4.0, A_MAX = 40.0, FIRE_MARGIN = 0.4, STOP_SPEED = 0.3, BURN_TICKS = 600, MIN_FIRE_HEIGHT = 80.0, FALL_TRIGGER = -12.0, MIN_HEIGHT = 20.0,
+    FALL_TICKS = 5, TOUCH = 0.15, TOUCH_SPEED = 0.2, LAND_SPEED = 0.5, TOUCH_TICKS = 5, UPRIGHT_KP = 2.0, UPRIGHT_KD = 2.8;
   const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
   function sink(mass) { return DESIGN_SINK * Math.sqrt(Math.max(1.0, mass / DESIGN_MASS)); }
   function open(ticks) { const p = clamp((ticks - BAG_TICKS) / (DEPLOY_TICKS - BAG_TICKS), 0.0, 1.0); return 1.0 - (1.0 - p) * (1.0 - p); }
@@ -261,11 +261,11 @@ const RM = (() => {
     return [-v[0] / speed * f, -v[1] / speed * f, -v[2] / speed * f];
   }
   function shouldDeploy(fastTicks, height) { return fastTicks >= FALL_TICKS && height >= MIN_HEIGHT; }
-  function fireLead(vy) { return Math.abs(vy) / (2.0 * A_FIRE); }
+  function fireLead(vy) { const v = Math.abs(vy); return Math.max(v / (2.0 * A_FIRE), MIN_FIRE_HEIGHT / Math.max(v, STOP_SPEED)); }
   function shouldFire(vy, height) { return vy < -STOP_SPEED && height / -vy <= fireLead(vy) + FIRE_MARGIN / -vy; }
   function thrust(mass, vy, height, dragUp) {
     if (vy >= -STOP_SPEED) return 0.0;
-    const need = vy * vy / (2.0 * Math.max(height, 0.05));
+    const need = (vy * vy - LAND_SPEED * LAND_SPEED) / (2.0 * Math.max(height, 0.05));
     return clamp(mass * (G + need) - dragUp, 0.0, mass * (G + A_MAX));
   }
   function rocket(mass, vy, height, dragUp) { return shouldFire(vy, height) ? thrust(mass, vy, height, dragUp) : 0.0; }
@@ -281,7 +281,7 @@ const RM = (() => {
     const k = Math.max(inert, 1.0);
     return [(UPRIGHT_KP * ax - UPRIGHT_KD * omega[0]) * k, (UPRIGHT_KP * ay - UPRIGHT_KD * omega[1]) * k, (UPRIGHT_KP * az - UPRIGHT_KD * omega[2]) * k];
   }
-  return { G, DESIGN_SINK, DESIGN_MASS, DEPLOY_TICKS, BAG_TICKS, A_FIRE, FIRE_MARGIN, STOP_SPEED, BURN_TICKS, FALL_TRIGGER, TOUCH_TICKS,
+  return { G, DESIGN_SINK, DESIGN_MASS, DEPLOY_TICKS, BAG_TICKS, A_FIRE, FIRE_MARGIN, STOP_SPEED, BURN_TICKS, MIN_FIRE_HEIGHT, FALL_TRIGGER, TOUCH_TICKS,
     sink, open, drag, shouldDeploy, fireLead, shouldFire, thrust, rocket, touched, inertia, upright };
 })();
 '''
@@ -722,7 +722,7 @@ const MODES = {
     keys: [['潜行右键箱子', '用物资空投伞打包：箱子连同里面的东西变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 10 格拉绳自动开伞'], ['对方块右键', '原地放回，不扔'], ['落地', '变回箱子；落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
   heavy: { dye: 6, freeFall: 0, lede: '重型空投：三顶伞集束，吊一个大箱子（两半一起打包，落地原样放回）。三顶伞挨得很近、互相挤着（挤到的一面压平，照实拍照片），一顶比一顶晚一点打开，各自起伏；掉下 18 格才拉绳开伞，约 5.4 格/秒落下；落地后三顶伞各自倒向外侧，铺在大箱子周围。',
     keys: [['潜行右键大箱子', '用重型空投伞打包：大箱子两半连同东西一起变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 18 格拉绳，三顶伞先后打开'], ['对方块右键', '原地放回（两半都有地方才行）'], ['落地', '大箱子原样放回；放不下、落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
-  tank: { dye: 0, freeFall: 0, lede: '坦克伞降（火箭反推）：火箭反推伞包放在 VS 坦克的后甲板上。直升机吊着坦克，脱钩后坦克自由落体；下落超过 12 m/s、离地 20 m 以上时自动开伞，三顶大伞（比重型空投大一号）拉出，同时把歪着的车身慢慢扶正；约 8 m/s 稳定下降，车底垂下两根测高探头。伞包按自己的下降速度算出反推要烧多久、该提前几秒点火（0.4 g 平缓减速，8 m/s 时提前约 1 秒、离地约 8 m），到点伞绳上的反推火箭点火，烧约 2 秒把速度降到步行快慢，轻轻落地；停稳后伞绳脱开，三顶伞倒在坦克周围。尾焰和烟用的是模组面包军火库现成的火箭粒子。',
+  tank: { dye: 0, freeFall: 0, lede: '坦克伞降（火箭反推）：火箭反推伞包放在 VS 坦克的后甲板上。直升机吊着坦克，脱钩后坦克自由落体；下落超过 12 m/s、离地 20 m 以上时自动开伞，三顶大伞（比重型空投大一号）拉出，同时把歪着的车身慢慢扶正；约 8 m/s 稳定下降，车底垂下两根测高探头。伞包按自己的下降速度算出该提前几秒点火：至少离地 80 m 就开始反推减速（8 m/s 时提前 10 秒），越重下降越快、提前越多；伞绳上的反推火箭从此一路匀减速推到地面，越接近地面伞拉得越少、火箭推得越多，尾焰越来越大，最后约 0.5 m/s 轻轻落地；停稳后伞绳脱开，三顶伞倒在坦克周围。尾焰和烟用的是模组面包军火库现成的火箭粒子。',
     keys: [['放在坦克甲板上', '火箭反推伞包放在 VS 坦克（任何 VS 船）上'], ['自动开伞', '下落超过 12 m/s 持续 5 tick，且离地 20 m 以上'], ['红石脉冲', '立即开伞'], ['右键伞包', '显示状态'], ['重型空投伞右键', '用过的伞包重新装伞（伞衣颜色跟着染色）']] },
   glider: { dye: 0, freeFall: 20, lede: '滑翔伞：方形翼伞，空中右键开伞。伞衣从中间往两边鼓起，然后滑翔、俯冲、刹车、转弯侧倾，落地前拉平；着地后伞衣向前倾倒，平铺在地上。',
     keys: [['右键伞包', '在空中开伞'], ['W / S', '俯冲加速 / 刹车减速'], ['A / D', '左转 / 右转，伞衣跟着侧倾'], ['空格', '落地前拉平，约一秒几乎不降，按太久会失速'], ['按住潜行 1 秒', '割伞（伞衣飞走，人自由落体）']] },
@@ -732,7 +732,8 @@ const NAMES = { ride: '直升机上', fall: '自由落体', thrown: '扔出舱�
 const KEYN = { '': '—', w: 'W', s: 'S', a: 'A', d: 'D', jump: '空格', use: '右键伞包', drop: '右键扔出' };
 let mode = 'round', speed = 1, playing = true, manual = false, S;
 const keys = {};
-const HELI_Y = 80, EXIT_T = 40, STATIC_DROP = 10, CLUSTER_DROP = 18, STATIC_MAX = 40, DOOR = [0.5, 0, 1.6];
+let HELI_Y = 80;                                                          // the tank is carried higher (setMode): it brakes from 80 m up
+const EXIT_T = 40, STATIC_DROP = 10, CLUSTER_DROP = 18, STATIC_MAX = 40, DOOR = [0.5, 0, 1.6];
 // PC-4: the tank (RetroCanopyEntity / RetroCanopyRenderer): 60 t, the pack's top, the slings' ends (the hull's corner
 // blocks), its box; hung SLING under the helicopter until let go
 const TANK = { mass: 60000, attach: [-2.5, 3.0, 0], corners: [[-3.9, 2, -2.4], [-3.9, 2, 2.4], [3.9, 2, -2.4], [3.9, 2, 2.4]], box: [8, 3, 5],
@@ -839,6 +840,7 @@ function tankTick() {
         say('下降 ' + (-T.v[1]).toFixed(1) + ' m/s，按这个速度还剩 ' + (h / -T.v[1]).toFixed(1) + ' 秒着地：离地 ' + h.toFixed(1) + ' m 反推点火'); } }
       if (++T.burn > RM.BURN_TICKS) { T.st = 'braked'; T.stT = 0; }
     } else if (T.st === 'firing') { T.st = T.burn > 0 && T.v[1] >= -RM.STOP_SPEED ? 'braked' : 'open'; T.stT = 0; }
+    T.throttle = thrust / (m * RM.G);
     if (T.st === 'firing') tankExhaust(T, h);
     F = [d[0], d[1] + thrust - m * RM.G, d[2]];
     tau = RM.upright([-Math.sin(T.th), Math.cos(T.th), 0], [0, 0, T.w], RM.inertia(m, TANK.box[0], TANK.box[1], TANK.box[2]))[2] * o;
@@ -859,13 +861,15 @@ function tankTick() {
 function tankExhaust(T, h) {
   const at = tankAt(TANK.attach, T.th, S.man), cx = at[0], cy = at[1] + RS.CONFLUENCE * TANK.SCALE - 1.0, cz = at[2];
   const out = Math.sin(0.5) / Math.SQRT2, down = Math.cos(0.5);                // the jets canted out (RetroExhaust.CANT)
+  // the jets as long as the rockets push (RetroExhaust.jetLength): a flicker while the canopies hold most of the weight
+  const jet = T.throttle < 0.25 ? 1 : T.throttle < 0.6 ? 2 : 3, every = T.throttle < 0.3 ? 4 : 2;
   for (let n = 0; n < 4; n++) { const sx = n % 2 === 0 ? -1 : 1, sz = n < 2 ? -1 : 1, nx = cx + sx * 0.2, nz = cz + sz * 0.2;
-    for (const dd of [0, 0.8, 1.6]) fxSpawn('flame', nx + sx * out * dd, cy - down * dd, nz + sz * out * dd, 0, 0, 0);
+    for (const dd of [0, 0.8, 1.6].slice(0, jet)) fxSpawn('flame', nx + sx * out * dd, cy - down * dd, nz + sz * out * dd, 0, 0, 0);
     const dd = 2.4, sp = 14 + Math.random() * 6;
-    if ((S.t + n) % 2 === 0) fxSpawn('smoke', nx + sx * out * dd, cy - down * dd, nz + sz * out * dd,
+    if ((S.t + n) % every === 0) fxSpawn('smoke', nx + sx * out * dd, cy - down * dd, nz + sz * out * dd,
       sx * out * sp + (Math.random() - 0.5) * 3, -down * sp, sz * out * sp + (Math.random() - 0.5) * 3); }
   const above = cy - 0;
-  if (above < 16) for (let k = 0, n = above < 6.4 ? 3 : above < 11.2 ? 2 : 1; k < n; k++) {
+  if (above < 16 && S.t % 2 === 0) for (let k = 0, n = above < 6.4 ? 2 : 1; k < n; k++) {
     const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 1.5, out = 9 + Math.random() * 6;
     fxSpawn('smoke', cx + Math.cos(a) * r, 0.4, cz + Math.sin(a) * r, Math.cos(a) * out, 1 + Math.random(), Math.sin(a) * out); }
 }
@@ -998,7 +1002,7 @@ size(); addEventListener('resize', size);
 // a mode: its words, its keys, its colour; the drop zone where its scripted flight lands, no tree in it
 const TREE_AT = trees.map(t => t.position.clone());
 function setMode(m) {
-  mode = m; setPressed('[data-mode]', document.querySelector(`[data-mode="${m}"]`));
+  mode = m; HELI_Y = m === 'tank' ? 200 : 80; setPressed('[data-mode]', document.querySelector(`[data-mode="${m}"]`));
   const M = MODES[m]; els('lede').textContent = M.lede;
   const ul = els('keys'); ul.textContent = '';
   for (const [k, t] of M.keys) { const li = document.createElement('li'), kb = document.createElement('kbd'), sp = document.createElement('span'); kb.textContent = k; sp.textContent = t; li.append(kb, sp); ul.append(li); }
