@@ -12,15 +12,30 @@ SRC = ROOT / "src/main/java/com/yourname/radaraddon/campaign"
 
 PLAN = SRC / "siege/SiegeTankPlan.java"
 SPOT = SRC / "siege/SiegeSpotCheck.java"
+STAY = SRC / "siege/SiegeTankStay.java"
+SEARCH = SRC / "siege/SiegeSpotSearch.java"
+GOAL = SRC / "siege/SiegeTankGoal.java"
+TOWN = SRC / "siege/SiegeTankTown.java"
 # each must break the checks (the anchor appears exactly once in SiegeTankPlan)
 MUTANTS = [
     ("no cap (every order filled in full)", "return Math.max(0, Math.min(requested, cap - Math.max(0, live)));", "return Math.max(0, requested);"),
     ("defenders grouped by their owner node (the node rule would send them to the node)", "if (!siegeGroup(group)) return node;", "if (true) return node;"),
     ("ways in ignore the players", "if (holder[i] != SiegeCapture.FOE || nearest(sx[i], sz[i], px, pz, np) < gap) continue;",
      "if (holder[i] != SiegeCapture.FOE) continue;"),
-    ("roofs pass as ground (user 11-06: hulls on roofs and in houses)", "if (!solidBelow[i]) return ROOF;", "", None),
-    ("cells outside the town pass (user 11-06: hulls on the beach by the spawn)", "if (sector < 0) return OUTSIDE;", "", None),
-    ("a defender anywhere counts as in town (no re-anchor after a reload)", "return sector >= 0 || fromCentre <= radius + (real ? REAL_SLACK : VIRTUAL_SLACK);", "return true;", None),
+    ("roofs pass as ground (user 11-06: hulls on roofs and in houses)", "if (!solidBelow) return ROOF;", "", SPOT),
+    ("cells outside the town pass (user 11-06: hulls on the beach by the spawn)", "if (sector < 0) return OUTSIDE;", "", SPOT),
+    ("a defender anywhere counts as in town (no re-anchor after a reload)", "return sector >= 0 || fromCentre <= radius + (real ? REAL_SLACK : VIRTUAL_SLACK);", "return true;", SPOT),
+    ("the hull search starts at its own sector, under a counterattack's players (11-12 audit)", "        if (inTown) {", "        if (false) {", SPOT),
+    ("a hull may be built 12 m from a player again (11-12 audit)", "PLAYER_KEEP = 40.0", "PLAYER_KEEP = 12.0", SPOT),
+    ("the seed order ignores who holds a sector", "holder[i] == SiegeCapture.FOE ? 1 : 2", "holder[i] == SiegeCapture.FOE ? 2 : 2", SPOT),
+    ("the patch search takes a square over a wall (11-12 audit)", "if (SiegeSpotCheck.column(p.top[i], p.solid[i], floor) != SiegeSpotCheck.OK) return false;", "", SEARCH),
+    ("the floor is the centre, not the highest column (a hull standing in the slope)", "floor = Math.max(floor, t);", "floor = p.topAt(x, z);", SEARCH),
+    ("the patch search ignores the hull's height (built under a balcony)", "if (p.ceil[i] < floor + height) return false;", "", SEARCH),
+    ("a quarter's street level read as 0 (hulls never built in a quarter, defenders at y 1)", "return l > 0 ? l : Integer.MIN_VALUE;", "return l;", TOWN),
+    ("the defenders never go for a player (user 11-12: they never moved)", "        if (d <= bd) {", "        if (false) {", GOAL),
+    ("the hunted goal follows its player every metre", "> RETARGET;", "> 0.0;", GOAL),
+    ("a real hull out of town vanishes in a player's sight (11-12 audit)", "return playerGap < UNSEEN ? WAIT : BACK;", "return BACK;", STAY),
+    ("the siege ends and every hull vanishes in sight (11-12 audit)", "return !real || playerGap >= UNSEEN || overFor >= STAND_DOWN_MAX;", "return true;", STAY),
     ("the garrison piles into one sector", "if (best < 0 || better(i, best, have, kinds, reach)) best = i;", "if (best < 0) best = i;"),
 ]
 
@@ -51,7 +66,7 @@ def main() -> int:
     caught = 0
     for mut in MUTANTS:
         name, old, new = mut[:3]
-        target = SPOT if len(mut) > 3 else PLAN
+        target = mut[3] if len(mut) > 3 else PLAN
         text = target.read_text(encoding="utf-8")
         if text.count(old) != 1:
             print(f"MUTANT {name}: anchor found {text.count(old)} times")

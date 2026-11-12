@@ -118,7 +118,81 @@ public final class GroundChainBench {
 		// test exported them (-Dgw.dir)
 		l.addAll(WorldScenes.marches());
 		l.addAll(WorldScenes.carMarches());
+		l.addAll(sectorMarches());   // PL-016 S5: a town's defenders between its siege sectors
 		return l;
+	}
+
+	/**
+	 * PL-016 S5 (user 11-12: "the tanks in town do not move"): a town's defenders drive between its siege sectors - from the street
+	 * nearest each sector's seed to the street nearest the square's seed, the way a defender goes from where it came in to where the
+	 * players are. One scenario per sector of the hills town ("w_sector_" + its index).
+	 */
+	static List<Scenario> sectorMarches() {
+		List<Scenario> l = new ArrayList<>();
+		if (!WorldScenes.available()) return l;
+		sectors(l, "city-capital", "w_sector_c", 32);
+		sectors(l, "city-mc-river-hills", "w_sector_h", 0);
+		return l;
+	}
+
+	/**
+	 * One march per sector of {@code world} to its square: from the street nearest the sector's seed to the street nearest the square's
+	 * seed, or (squareOff &gt; 0: the capital's square seed is its monument) to the ring road squareOff m east of it.
+	 */
+	private static void sectors(List<Scenario> l, String world, String prefix, double squareOff) {
+		List<double[]> seeds = WorldGrid.seeds(world);
+		if (seeds.isEmpty()) return;
+		double[] goal = squareOff > 0 ? WorldScenes.nearestStreet(world, seeds.get(0)[1] + squareOff, seeds.get(0)[2]) : WorldScenes.nearestStreet(world, seeds.get(0)[1], seeds.get(0)[2]);
+		for (int i = 1; i < seeds.size(); i++) {
+			SynthTerrain t = WorldGrid.load(world, ScenarioLib.FORD);
+			double[] from = hullCell(t, (int) seeds.get(i)[1], (int) seeds.get(i)[2]);
+			if (from == null) continue;   // no room for a hull round this seed: no defender is built there (the siege checks count these)
+			Scenario s = new Scenario(prefix + i);
+			s.terrain = t;
+			s.vehicle(from[0], from[1], 0.0, goal[0], goal[1]);   // built as the game builds it: GroundTankSpawner.request(.., 0.0), nose south
+			s.timeLimit = 300;
+			s.maxRatio = -1;
+			s.minClear = -1;
+			s.note = world + " sector " + i + " (kind " + (int) seeds.get(i)[0] + ") to the square";
+			l.add(s);
+		}
+	}
+
+	/**
+	 * Where the game would build a defender round a seed: the nearest centre whose 13 x 13 square (CampaignGroundTanks.siegeSpot, T-72:
+	 * half 6, height 4) stands on level ground, by the same pure search (SiegeSpotSearch) over the exported heights - a wall, a tree or
+	 * water is a column that does not fit. Null when none within its reach.
+	 */
+	static double[] hullCell(SynthTerrain t, int ox, int oz) {
+		int half = 6, height = 4;
+		com.yourname.radaraddon.campaign.siege.SiegeSpotPatch p = com.yourname.radaraddon.campaign.siege.SiegeSpotPatch.around(ox, oz,
+				com.yourname.radaraddon.campaign.siege.SiegeSpotSearch.REACH, half);
+		for (int z = p.z0; z < p.z0 + p.side; z++) {
+			for (int x = p.x0; x < p.x0 + p.side; x++) {
+				double h = t.trueHeight(x + 0.5, z + 0.5);
+				int c = t.trueClass(x + 0.5, z + 0.5);
+				if (Double.isNaN(h) || c == com.yourname.radaraddon.ai.ground.nav.GroundCell.UNKNOWN) continue;
+				// the export keeps no block columns: stricter than the game's check, so a start never sits on what the grid smooths over
+				// (a wall's foot, a kerb run): open or road ground only, every column within a block of the seed's patch centre
+				boolean ground = c == com.yourname.radaraddon.ai.ground.nav.GroundCell.OPEN || c == com.yourname.radaraddon.ai.ground.nav.GroundCell.ROAD;
+				int top = (int) Math.floor(h + 1.0e-6);
+				p.set(x, z, ground ? top : top + 20, ground, top + 20);
+			}
+		}
+		int k = com.yourname.radaraddon.campaign.siege.SiegeSpotSearch.next(p, half, height, ox, oz, 0);
+		for (; k >= 0; k = com.yourname.radaraddon.campaign.siege.SiegeSpotSearch.next(p, half, height, ox, oz, k + 1)) {
+			int cx = ox + com.yourname.radaraddon.campaign.siege.SiegeSpotSearch.dx(k), cz = oz + com.yourname.radaraddon.campaign.siege.SiegeSpotSearch.dz(k);
+			double hc = t.trueHeight(cx + 0.5, cz + 0.5), lo = hc, hi = hc;
+			for (int dz = -half; dz <= half; dz++)
+				for (int dx = -half; dx <= half; dx++) {
+					double h = t.trueHeight(cx + dx + 0.5, cz + dz + 0.5);
+					lo = Math.min(lo, h);
+					hi = Math.max(hi, h);
+				}
+			if (hi - lo <= 1.0) break;
+		}
+		if (k < 0) return null;
+		return new double[] {ox + com.yourname.radaraddon.campaign.siege.SiegeSpotSearch.dx(k) + 0.5, oz + com.yourname.radaraddon.campaign.siege.SiegeSpotSearch.dz(k) + 0.5};
 	}
 
 	static String run(Scenario sc) {
@@ -252,6 +326,8 @@ public final class GroundChainBench {
 					travelled0 += 0.5 * (vBefore + Math.abs(g.speed())) * 0.05;
 					maxV0 = Math.max(maxV0, Math.abs(g.speed()));
 				}
+				if ((k.maxRoll > 60 || k.maxPitch > 60) && !flip && sc.name.equals(System.getProperty("chain.trace")))
+					System.err.println(String.format(Locale.ROOT, "FLIP %s %.2f x %.2f z %.2f y %.2f roll %.0f pitch %.0f", sc.name, tick * 0.05, k.gs().x(), k.gs().z(), k.gs().y(), k.maxRoll, k.maxPitch));
 				if (k.maxRoll > 60 || k.maxPitch > 60) flip = true;
 				double c = cornerClearance(t, g, hull.halfLength, hull.halfWidth);
 				if (c < minClear) minClear = c;

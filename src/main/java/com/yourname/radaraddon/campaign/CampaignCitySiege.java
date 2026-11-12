@@ -172,6 +172,9 @@ public final class CampaignCitySiege {
             int slot = sd.main[zone];
             if (slot < 0 || slot >= slots || cd.state[slot] != CampaignCityData.BUILT || sd.taken.contains(slot)) continue;
             SiegeCity city = city(cd, sd, slot);
+            // PL-016 S5 (11-12 audit): a saved siege whose sectors are being cut again after a reload waits for them - it no longer falls
+            // through to the start gate (prerequisite hints mid-siege; a cut finishing between the two calls restarted the siege)
+            if (city == null && sd.siege.containsKey(slot)) continue;
             if (city == null) {
                 if (FORCED.contains(slot)) { if (begin(l, d, cd, sd, slot)) FORCED.remove(slot); }
                 else maybeStart(l, d, cd, sd, slot);
@@ -426,9 +429,11 @@ public final class CampaignCitySiege {
             if (!u.alive()) continue;
             if (u.kind == CampaignKind.T72 && CampaignFront.flat(u.pos, c) <= r + NEAR) {
                 liveTanks++;
-                tally.enemy(sec, u.pos.x, u.pos.y, u.pos.z, ground(l, u.pos));
+                // PL-016 S5 (11-12 audit): only a hull on the ground holds a sector. A virtual T-72 (not built yet: no open street
+                // round it, the real-tank budget full) is nowhere a player can see or shoot, yet it kept its sector from ever being taken
+                if (u.live()) tally.enemy(sec, u.pos.x, u.pos.y, u.pos.z, ground(l, u.pos));
             }
-            if ((u.kind == CampaignKind.T72 || u.group == group(slot)) && touches(u.pos, near)) contact++;
+            if ((u.kind == CampaignKind.T72 && u.live() || u.group == group(slot)) && touches(u.pos, near)) contact++;
         }
         if (infantry != null) { infantry.count(l, slot, sec, tally); contact += infantry.contact(l, slot, CONTACT); }   // S8 soldiers count as enemies in their sectors and as contact
 
@@ -573,6 +578,17 @@ public final class CampaignCitySiege {
         return besieged(slot) ? SECTORS[slot] : null;
     }
 
+    /**
+     * PL-016 S5: the town's siege is running by the save - city_siege on, a siege saved for the town and the town not taken. Unlike
+     * {@link #besieged} it holds across a reload while the town's sectors are cut again on the planner pool (11-12 audit: a busy pool
+     * could keep besieged() false past the board's 60 s and send every defender home).
+     */
+    public static boolean running(ServerLevel l, CampaignSavedData d, int slot) {
+        if (!enabled(d) || slot < 0 || slot >= MAX_SLOTS) return false;
+        CampaignSiegeData sd = CampaignSiegeData.get(l);
+        return sd.siege.containsKey(slot) && !sd.taken.contains(slot);
+    }
+
     /** The town is under siege right now. */
     public static boolean besieged(int slot) {
         return slot >= 0 && slot < MAX_SLOTS && CITY[slot] != null && !CITY[slot].won();
@@ -714,7 +730,9 @@ public final class CampaignCitySiege {
         deaths = 0;
         damage = 0;
         in.enemiesNear = contact;
-        in.liveTanks = liveTanks;
+        // PL-016 S5 (11-12 audit): the town's own defenders (as the S5 cap counts them); every T-72 near the town counted node tanks too,
+        // and a town beside a node's tank group never got a counterattack
+        in.liveTanks = CampaignSiegeTanks.BOARD.liveTanks(slot);
         in.infantry = infantry != null && infantry.available(l, slot);
         in.liveInfantry = infantry != null ? infantry.alive(l, slot) : 0;
         for (ServerPlayer p : inTown) { if (CampaignIntel.airborne(l, p)) in.playersFlying = true; if (CampaignIntel.playerShip(p) != 0) in.playersInVehicles = true; }

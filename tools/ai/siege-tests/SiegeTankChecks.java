@@ -6,10 +6,14 @@ import com.yourname.radaraddon.campaign.siege.SiegeCapture;
 import com.yourname.radaraddon.campaign.siege.SiegeDirector;
 import com.yourname.radaraddon.campaign.siege.SiegeSectors;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotCheck;
+import com.yourname.radaraddon.campaign.siege.SiegeSpotPatch;
+import com.yourname.radaraddon.campaign.siege.SiegeSpotSearch;
+import com.yourname.radaraddon.campaign.siege.SiegeTankGoal;
 import com.yourname.radaraddon.campaign.siege.SiegeTankBoard;
 import com.yourname.radaraddon.campaign.siege.SiegeTankOrder;
 import com.yourname.radaraddon.campaign.siege.SiegeTankPlan;
 import com.yourname.radaraddon.campaign.siege.SiegeTankSpawner;
+import com.yourname.radaraddon.campaign.siege.SiegeTankStay;
 import com.yourname.radaraddon.campaign.siege.SiegeTankTown;
 import com.yourname.radaraddon.campaign.siege.SiegeZone;
 
@@ -56,6 +60,8 @@ public final class SiegeTankChecks {
         List<SiegeSectors> towns = towns();
         cap(towns);
         sectors(towns);
+        builtTowns(towns);
+        hunting();
         System.out.println((failed == 0 ? "ALL PASS" : "FAIL") + " checks=" + checks + " failed=" + failed);
         System.exit(failed == 0 ? 0 : 1);
     }
@@ -120,7 +126,60 @@ public final class SiegeTankChecks {
         check(!SiegeSpotCheck.inTown(-1, 930, 120, false), "in town: a virtual defender 930 m out (the beach by the spawn) is out of town");
         check(!SiegeSpotCheck.inTown(-1, 930, 120, true), "in town: a real hull 930 m out is out of town");
         check(SiegeSpotCheck.inTown(-1, 200, 120, true), "in town: a real hull chasing 80 m past the edge stays");
-        check(SiegeSpotCheck.WHY.length == SiegeSpotCheck.PLAYER + 1, "spot: every verdict has a reason");
+        check(SiegeSpotCheck.WHY.length == SiegeSpotCheck.SEEN + 1, "spot: every verdict has a reason");
+        // 11-12 audit: a tank is not built within 40 m of a player (12 m let it appear in front of him)
+        check(SiegeSpotCheck.place(0, 300, 900, 30) == SiegeSpotCheck.PLAYER, "place: a cell 30 m from a player is refused");
+        check(SiegeSpotCheck.place(0, 300, 900, 45) == SiegeSpotCheck.OK, "place: a cell 45 m from a player is fine");
+        // the square read column by column, given up at the first failing one
+        check(SiegeSpotCheck.ground(true, 70, 70, false) == SiegeSpotCheck.OK && SiegeSpotCheck.ground(false, 70, 70, false) == SiegeSpotCheck.UNLOADED
+                && SiegeSpotCheck.ground(true, 70, 70, true) == SiegeSpotCheck.WATER && SiegeSpotCheck.ground(true, 76, 70, false) == SiegeSpotCheck.OFF_LEVEL, "spot: the centre cell alone");
+        check(SiegeSpotCheck.column(70, true, 70) == SiegeSpotCheck.OK && SiegeSpotCheck.column(69, true, 70) == SiegeSpotCheck.OK, "column: level or one lower with ground under it");
+        check(SiegeSpotCheck.column(68, true, 70) == SiegeSpotCheck.OK, "column: two under the floor is fine (a hills town's street; the hull settles)");
+        check(SiegeSpotCheck.column(71, true, 70) == SiegeSpotCheck.UNEVEN && SiegeSpotCheck.column(67, true, 70) == SiegeSpotCheck.UNEVEN, "column: over the floor, or three under it, is uneven");
+        // a 1:5 slope across the square: the floor is its high side, the low side 2 under; a step of 3 is refused
+        SiegeSpotPatch slope = SiegeSpotPatch.around(0, 0, 0, HALF);
+        SiegeSpotPatch stair = SiegeSpotPatch.around(0, 0, 0, HALF);
+        // a pit inside the square (a cellar hatch, a dug hole: no corner or edge middle sees it) and a flat roof over a hall
+        SiegeSpotPatch pit = SiegeSpotPatch.around(0, 0, 0, HALF);
+        SiegeSpotPatch roof = SiegeSpotPatch.around(0, 0, 0, HALF);
+        for (int z = -HALF; z <= HALF; z++)
+            for (int x = -HALF; x <= HALF; x++) {
+                // ceilings as the game reads them under open sky: DROP + the hull's height over each column's top
+                int t = 70 - (int) Math.floor((x + HALF) / 5.0);
+                slope.set(x, z, t, true, t + SiegeSpotCheck.DROP + HEIGHT);
+                stair.set(x, z, x < 0 ? 73 : 70, true, 80);
+                int deep = x == -3 && z == -2 ? 66 : 70;
+                pit.set(x, z, deep, true, 80);
+                roof.set(x, z, 70, false, 80);
+            }
+        check(SiegeSpotSearch.fits(slope, HALF, HEIGHT, 0, 0) && SiegeSpotSearch.floor(slope, HALF, 0, 0) == 70,
+                "search: a gentle slope takes the hull on its high side (its low side 2 under, the ceiling read DROP + height over it)");
+        check(!SiegeSpotSearch.fits(stair, HALF, HEIGHT, 0, 0), "search: a 3-block step under the square is refused (a hull on its end, 11-06)");
+        check(!SiegeSpotSearch.fits(pit, HALF, HEIGHT, 0, 0), "search: a 4-deep pit inside the square is refused (the corners alone do not see it)");
+        check(!SiegeSpotSearch.fits(roof, HALF, HEIGHT, 0, 0), "search: a flat roof over a hall is refused (11-06: hulls on roofs)");
+        check(SiegeSpotCheck.column(70, false, 70) == SiegeSpotCheck.ROOF, "column: air under its top is a roof");
+        check(SiegeSpotCheck.column(Integer.MIN_VALUE, false, 70) == SiegeSpotCheck.UNLOADED, "column: unloaded");
+        // where the search goes: where it stands (in town), its own seed, then enemy-held seeds nearest first, then the rest
+        int[] hold = {SiegeCapture.OURS, SiegeCapture.FOE, SiegeCapture.FOE, SiegeCapture.NEUTRAL};
+        double[] sx = {0, 100, 300, 50}, sz = {0, 0, 0, 0};
+        int[] ord = SiegeSpotCheck.seedOrder(0, hold, sx, sz, 290, 0);
+        check(java.util.Arrays.equals(ord, new int[] {0, 2, 1, 3}), "seed order: own, enemy-held nearest first, then the rest (" + java.util.Arrays.toString(ord) + ")");
+        int[] ord2 = SiegeSpotCheck.seedOrder(0, hold, sx, sz, 40, 0);   // the neutral seed 3 is nearest, the enemy's come first all the same
+        check(java.util.Arrays.equals(ord2, new int[] {0, 1, 2, 3}), "seed order: enemy-held before a nearer neutral one (" + java.util.Arrays.toString(ord2) + ")");
+        double[] org = SiegeSpotCheck.origins(true, 290, 5, 0, hold, sx, sz);
+        check(org.length == 10 && org[0] == 290 && org[1] == 5 && org[2] == 0, "origins: where it stands first, then its own seed");
+        double[] out = SiegeSpotCheck.origins(false, 9000, 9000, 0, hold, sx, sz);
+        check(out.length == 8 && out[0] == 0, "origins: out of town, its own seed first");
+        // stay / back / wait out of town; leave after the siege
+        check(SiegeTankStay.outOfTown(2, 50, 120, true, 5) == SiegeTankStay.STAY, "stay: in a sector");
+        check(SiegeTankStay.outOfTown(-1, 900, 120, false, 5) == SiegeTankStay.BACK, "stay: a virtual defender out of town goes back at once");
+        check(SiegeTankStay.outOfTown(-1, 930, 120, true, 10) == SiegeTankStay.BACK, "stay: a real hull 930 m out was not driven there: back even in sight (the 11-06 beach)");
+        check(SiegeTankStay.outOfTown(-1, 300, 120, true, 50) == SiegeTankStay.WAIT, "stay: a real hull that chased 180 m past the edge waits while a player sees it");
+        check(SiegeTankStay.outOfTown(-1, 300, 120, true, 300) == SiegeTankStay.BACK, "stay: ... and goes back once nobody is near");
+        check(SiegeTankStay.leave(false, 5, 0), "leave: a virtual defender leaves at once when the siege is over");
+        check(!SiegeTankStay.leave(true, 50, 100), "leave: a real hull in a player's sight stands down instead of vanishing");
+        check(SiegeTankStay.leave(true, 200, 100), "leave: ... and leaves once no player is within 160 m");
+        check(SiegeTankStay.leave(true, 50, SiegeTankStay.STAND_DOWN_MAX), "leave: ... or after 10 min whoever is near");
     }
 
     // ---------------- the board ----------------
@@ -229,6 +288,8 @@ public final class SiegeTankChecks {
             }
             CityPlan plan = CityPlanner.plan(s, sp, s.cx, s.cz, s.entry, CityChecks.seedOf(s.name));
             out.add(SiegeSectors.of(plan));
+            plans.add(plan);
+            scenes.add(s);
             names.add(s.name);
             centres.add(new int[] {s.cx, s.cz, sp.radius});
         }
@@ -236,11 +297,13 @@ public final class SiegeTankChecks {
     }
 
     static final List<String> names = new ArrayList<>();
+    static final List<CityPlan> plans = new ArrayList<>();
+    static final List<CityChecks.Scene> scenes = new ArrayList<>();
     static final List<int[]> centres = new ArrayList<>();
 
     static void sectors(List<SiegeSectors> towns) {
         Random r = new Random(5);
-        int goalsIn = 0, goals = 0, spawnsFoe = 0, spawns = 0, near = 0, touching = 0, touchable = 0;
+        int goalsIn = 0, goals = 0, spawnsFoe = 0, spawns = 0, near = 0, touching = 0, touchable = 0, builds = 0, buildsAway = 0;
         for (int ti = 0; ti < towns.size(); ti++) {
             SiegeSectors sec = towns.get(ti);
             int n = sec.zones.size();
@@ -282,6 +345,13 @@ public final class SiegeTankChecks {
                 }
                 int in = SiegeTankPlan.spawnSector(target, t.holder, sec.touch, t.seedX, t.seedZ, px, pz, np, SiegeTankPlan.SPAWN_GAP);
                 spawns++;
+                // 11-12 audit: the players stand on the target (a counterattack retakes their sector): the hull's search starts where
+                // the tank came in, never at the target under the players' feet
+                double[] tx = {t.seedX[target]}, tz = {t.seedZ[target]};
+                int in2 = SiegeTankPlan.spawnSector(target, t.holder, sec.touch, t.seedX, t.seedZ, tx, tz, 1, SiegeTankPlan.SPAWN_GAP);
+                double[] org = SiegeSpotCheck.origins(true, t.seedX[in2], t.seedZ[in2], target, t.holder, t.seedX, t.seedZ);
+                builds++;
+                if (nearestPlayer(org[0], org[1], tx, tz) >= SiegeSpotCheck.PLAYER_KEEP) buildsAway++;
                 boolean clearFoe = false, clearTouch = false;
                 for (int i = 0; i < n; i++) {
                     if (t.holder[i] != SiegeCapture.FOE || nearestPlayer(t.seedX[i], t.seedZ[i], px, pz) < SiegeTankPlan.SPAWN_GAP) continue;
@@ -309,6 +379,156 @@ public final class SiegeTankChecks {
         check(spawns > 0 && spawnsFoe == spawns, "every way in is enemy ground when there is any clear of players");
         check(near == 0, "no tank comes in within 60 m of a player when another way exists");
         check(touchable > 0 && touching == touchable, "the way in touches the target sector when such a sector is clear");
+        System.out.printf("  counterattack builds start %d/%d at least %.0f m from the players on the target%n", buildsAway, builds, SiegeSpotCheck.PLAYER_KEEP);
+        check(builds > 0 && buildsAway == builds, "a counterattack's hull is searched for where it came in, away from the players on the target");
+    }
+
+    // ---------------- 11-12 audit: where a defender's hull fits in a real planned town ----------------
+    /** The T-72 blueprint as CampaignGroundTanks.siegeSpot reads it: turret cell (2,0,4), blocks x 0..4, y 0..2, z 0..9. */
+    static final int HALF = 6, HEIGHT = 4;
+
+    /** The block at (x, y, z) of the built town: the plan's block, else the scene's terrain (stone to its ground, water to its level). */
+    static String world(CityPlan plan, CityChecks.Scene s, int x, int y, int z) {
+        String b = plan.get(x, y, z);
+        if (b != null) return b;
+        if (y <= s.ground(x, z)) return "minecraft:stone";
+        int w = s.water(x, z);
+        return w != Integer.MIN_VALUE && y <= w ? "minecraft:water" : CityPlan.AIR;
+    }
+
+    /** Clear for a hull and for the heightmap's top: air, plants, and the thin things a street has over it (tram wire chains, lanterns). */
+    static boolean clear(String b) {
+        if (b == null || b.equals(CityPlan.AIR) || b.contains("_air")) return true;
+        String n = b.contains("[") ? b.substring(0, b.indexOf('[')) : b;
+        // no collision to speak of (the game's hullClear): rails, torches, signs, plates, carpets, buttons, banners
+        if (n.endsWith("rail") || n.contains("torch") || n.endsWith("_sign") || n.contains("pressure_plate") || n.endsWith("carpet") || n.endsWith("_button")
+                || n.endsWith("banner") || n.endsWith("tripwire") || n.endsWith("redstone_wire") || n.endsWith(":lever")) return true;
+        return n.endsWith("grass") && !n.endsWith("grass_block") || n.contains("fern") || n.contains("flower") || n.contains("tulip") || n.contains("poppy")
+                || n.contains("dandelion") || n.contains("orchid") || n.contains("allium") || n.contains("bluet") || n.contains("daisy") || n.contains("sapling")
+                || n.endsWith(":snow") || n.contains("vine");
+    }
+
+    static boolean thin(String b) {
+        String n = b.contains("[") ? b.substring(0, b.indexOf('[')) : b;
+        return n.endsWith(":chain") || n.contains("lantern") || n.endsWith("iron_bars") || n.contains("leaves") || n.endsWith("tripwire");
+    }
+
+    /** Fills a patch the way readPatch does in the game: top block (thin things skipped, as GroundColumnRead does for wires), solid under it, ceiling. */
+    static void fill(SiegeSpotPatch p, CityPlan plan, CityChecks.Scene s) {
+        for (int z = p.z0; z < p.z0 + p.side; z++) {
+            for (int x = p.x0; x < p.x0 + p.side; x++) {
+                int g = s.ground(x, z), top = Integer.MIN_VALUE;
+                for (int y = g + 40; y >= g - 30; y--) {
+                    String b = world(plan, s, x, y, z);
+                    if (clear(b) || thin(b)) continue;
+                    top = y;
+                    break;
+                }
+                if (top == Integer.MIN_VALUE) continue;
+                boolean solid = !world(plan, s, x, top, z).contains("water");
+                for (int y = top - 1; solid && y >= top - SiegeSpotCheck.SOLID_BELOW; y--) {
+                    String b = world(plan, s, x, y, z);
+                    if (clear(b) || b.contains("water")) solid = false;
+                }
+                int ceil = top;
+                for (int y = top + 1; y <= top + SiegeSpotCheck.DROP + HEIGHT; y++) {
+                    if (!clear(world(plan, s, x, y, z))) break;
+                    ceil = y;
+                }
+                p.set(x, z, top, solid, ceil);
+            }
+        }
+    }
+
+    /** The old 11-06 search: the origin and 12 rings of 8 points 4 m apart (the 11-12 audit's reason for the patch search). */
+    static boolean oldRing(int dx, int dz) {
+        if (dx == 0 && dz == 0) return true;
+        for (int i = 1; i <= 12 * 8; i++) {
+            int ring = (i - 1) / 8 + 1, k = (i - 1) % 8;
+            double a = k * Math.PI / 4.0 + (ring % 2 == 0 ? Math.PI / 8.0 : 0.0), r = ring * 4.0;
+            if ((int) Math.floor(Math.sin(a) * r) == dx && (int) Math.floor(Math.cos(a) * r) == dz) return true;
+        }
+        return false;
+    }
+
+    static void builtTowns(List<SiegeSectors> towns) {
+        // a quarter's seed has no street level (it sits on a house lot): unknown, not 0 - and a defender there stands over the town
+        SiegeSectors q4 = towns.get(0);
+        SiegeTankTown tq = new SiegeTankBoard().town(0, q4, new int[q4.zones.size()], 0, 0, 100, 0);
+        tq.level = 70;
+        for (int i = 0; i < q4.zones.size(); i++) {
+            if (q4.zones.get(i).level > 0) check(tq.streetLevel(i) == q4.zones.get(i).level && tq.seedY(i) == q4.zones.get(i).level + 1.0, "town: a sector's street level as cut");
+            else check(tq.streetLevel(i) == Integer.MIN_VALUE && tq.seedY(i) == 71.0, "town: a quarter's unknown street level - the defender stands over the town's level, not at y 1");
+        }
+        int seeds = 0, seedsFit = 0, seedsOld = 0, townsCap = 0, squaresOk = 0, onStreet = 0, onLot = 0, accepted = 0, wet = 0;
+        for (int ti = 0; ti < towns.size(); ti++) {
+            SiegeSectors sec = towns.get(ti);
+            CityPlan plan = plans.get(ti);
+            CityChecks.Scene s = scenes.get(ti);
+            List<int[]> placed = new ArrayList<>();
+            int fit = 0, old = 0;
+            boolean square = false;
+            for (int i = 0; i < sec.zones.size(); i++) {
+                SiegeZone z = sec.zones.get(i);
+                seeds++;
+                SiegeSpotPatch p = SiegeSpotPatch.around(z.x, z.z, SiegeSpotSearch.REACH, HALF);
+                fill(p, plan, s);
+                boolean any = false, anyOld = false;
+                for (int k = SiegeSpotSearch.next(p, HALF, HEIGHT, z.x, z.z, 0); k >= 0; k = SiegeSpotSearch.next(p, HALF, HEIGHT, z.x, z.z, k + 1)) {
+                    int cx = z.x + SiegeSpotSearch.dx(k), cz = z.z + SiegeSpotSearch.dz(k);
+                    int at = sec.at(cx, cz), floor = SiegeSpotSearch.floor(p, HALF, cx, cz);
+                    int street = at < 0 || sec.zones.get(at).level <= 0 ? floor : sec.zones.get(at).level;   // as SiegeTankTown.streetLevel: a quarter's is unknown
+                    if (at < 0 || SiegeSpotCheck.ground(true, floor, street, world(plan, s, cx, floor, cz).contains("water")) != SiegeSpotCheck.OK) continue;
+                    any = true;
+                    anyOld |= oldRing(SiegeSpotSearch.dx(k), SiegeSpotSearch.dz(k));
+                    accepted++;
+                    if (plan.street.containsKey(CityPlan.cell(cx, cz))) onStreet++;
+                    if (plan.lots.contains(CityPlan.cell(cx, cz))) onLot++;
+                    if (world(plan, s, cx, floor, cz).contains("water")) wet++;
+                    boolean crowded = false;
+                    for (int[] o : placed) crowded |= Math.hypot(o[0] - cx, o[1] - cz) < 12.0;
+                    if (!crowded) placed.add(new int[] {cx, cz});
+                }
+                if (any) fit++;
+                if (anyOld) old++;
+                if (any && z.kind == SiegeZone.SQUARE) square = true;
+            }
+            seedsFit += fit;
+            seedsOld += old;
+            if (placed.size() >= SiegeTankPlan.CAP) townsCap++;
+            if (square) squaresOk++;
+            System.out.printf("  built town %-18s sectors %d, a hull fits within %d m of %d seeds (old 4 m rings: %d), room for %d tanks 12 m apart, square %s%n",
+                    names.get(ti), sec.zones.size(), SiegeSpotSearch.REACH, fit, old, placed.size(), square ? "yes" : "NO");
+        }
+        System.out.printf("  built towns: seeds with room %d/%d (old rings %d), towns with room for %d tanks %d/%d, squares %d/%d, accepted cells on paving %d/%d%n",
+                seedsFit, seeds, seedsOld, SiegeTankPlan.CAP, townsCap, towns.size(), squaresOk, towns.size(), onStreet, accepted);
+        check(townsCap == towns.size(), "every planned town has room for the cap's " + SiegeTankPlan.CAP + " defenders 12 m apart (" + townsCap + "/" + towns.size() + ")");
+        check(squaresOk == towns.size(), "every planned town's square takes a hull (" + squaresOk + "/" + towns.size() + ")");
+        check(seedsFit > seedsOld, "the patch search finds room round more seeds than the old 4 m rings (" + seedsFit + " > " + seedsOld + ")");
+        check(wet == 0, "no hull cell on water");
+        check(accepted > 0 && onLot == 0, "no accepted hull cell on a house lot (" + onLot + " of " + accepted + "; on paving " + onStreet + ")");
+        // a narrow side street (11 wide: 9 carriageway + pavements) between two walls refuses the 13-wide square; a 15-wide one takes it
+        for (int w : new int[] {11, 15}) {
+            SiegeSpotPatch p = SiegeSpotPatch.around(0, 0, SiegeSpotSearch.REACH, HALF);
+            for (int z = p.z0; z < p.z0 + p.side; z++)
+                for (int x = p.x0; x < p.x0 + p.side; x++) {
+                    boolean street = Math.abs(x) <= w / 2;
+                    p.set(x, z, street ? 70 : 76, true, street ? 76 : 76);
+                }
+            boolean any = SiegeSpotSearch.next(p, HALF, HEIGHT, 0, 0, 0) >= 0;
+            check(any == (w == 15), "spot search: a " + w + "-wide street between walls " + (w == 15 ? "takes" : "refuses") + " the hull");
+        }
+    }
+
+    // ---------------- 11-12 user: the defenders never moved in town ----------------
+    static void hunting() {
+        double[] px = {100, 30, 400}, pz = {0, 0, 0};
+        check(SiegeTankGoal.hunt(0, 0, px, pz, null, 3) == 1, "hunt: the nearest player within reach");
+        check(SiegeTankGoal.hunt(0, 0, px, pz, new boolean[] {true, false, true}, 3) == 0, "hunt: a player it may not go for (in the air, out of town) is skipped");
+        check(SiegeTankGoal.hunt(0, 0, new double[] {170}, new double[] {0}, null, 1) == -1, "hunt: none beyond 160 m - the platoon holds its sector");
+        check(SiegeTankGoal.retarget(Double.NaN, Double.NaN, 5, 5), "retarget: no goal yet");
+        check(!SiegeTankGoal.retarget(0, 0, 8, 0), "retarget: a player 8 m from the goal keeps it (no new route every second)");
+        check(SiegeTankGoal.retarget(0, 0, 13, 0), "retarget: 13 m moves it");
     }
 
     static double nearestPlayer(double x, double z, double[] px, double[] pz) {

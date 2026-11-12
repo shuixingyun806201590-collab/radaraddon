@@ -159,6 +159,16 @@ final class WorldGrid {
 	}
 
 	/** The "city" line: cx, cz, radius, entry, capital, squareX, squareZ, squareRadius, squareLevel, avenues. */
+	/** PL-016 S5: the town's siege sector seeds as exported: {kind, x, z, level} each (the square first). */
+	static List<double[]> seeds(String name) {
+		List<double[]> out = new ArrayList<>();
+		for (String[] p : meta(name)) {
+			if (!p[0].equals("seed")) continue;
+			out.add(new double[] {Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]), Double.parseDouble(p[4])});
+		}
+		return out;
+	}
+
 	static double[] city(String name) {
 		for (String[] p : meta(name)) {
 			if (!p[0].equals("city")) continue;

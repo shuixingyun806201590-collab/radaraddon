@@ -346,7 +346,7 @@ MUTANTS = [
 def sources(overrides=None):
     overrides = overrides or {}
     files = [gv1.WHEEL / f"{n}.java" for n in gv1.PURE_WHEEL] + [gv1.GROUND / f"{n}.java" for n in gv1.PURE_GROUND]
-    files += [overrides.get(p.name, p) for p in sorted(chain.NAV.glob("*.java"))] + [chain.BRIDGE, gv1.HULL, gv1.CAR_HULL, gv1.BENCH] + sorted(chain.HARNESS.glob("*.java")) + [chain.CHAIN]
+    files += [overrides.get(p.name, p) for p in sorted(chain.NAV.glob("*.java"))] + [chain.BRIDGE, gv1.HULL, gv1.CAR_HULL, gv1.BENCH] + sorted(chain.HARNESS.glob("*.java")) + [chain.CHAIN] + chain.SIEGE
     files += [GUN / f"{n}.java" for n in gv3.PURE] + [FC / f"{n}.java" for n in gv3.FC_FILES]
     files += [overrides.get(p.name, p) for p in sorted(TAC.glob("*.java"))]
     # GV-15: the RCWS autocannon ballistics (pure) the IFV bench lays its rounds with, as the game does

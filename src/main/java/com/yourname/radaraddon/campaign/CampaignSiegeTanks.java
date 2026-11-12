@@ -3,8 +3,10 @@ package com.yourname.radaraddon.campaign;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotCheck;
 import com.yourname.radaraddon.campaign.siege.SiegeTankBoard;
+import com.yourname.radaraddon.campaign.siege.SiegeTankGoal;
 import com.yourname.radaraddon.campaign.siege.SiegeTankOrder;
 import com.yourname.radaraddon.campaign.siege.SiegeTankPlan;
+import com.yourname.radaraddon.campaign.siege.SiegeTankStay;
 import com.yourname.radaraddon.campaign.siege.SiegeTankTown;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +25,8 @@ import java.util.List;
  * PL-016 S5 (4.6): the town's defending tanks during a siege. The siege glue (S3) posts the towns under siege and the director's
  * tank orders on {@link #BOARD}; once a second ({@link CampaignGroundTanks#tick}) this class
  * <ul>
- * <li>sends home (retires, hull deleted) the defenders of a town no longer under siege ({@link SiegeTankBoard#stale});</li>
+ * <li>sends home (retires, hull deleted) the defenders of a town whose siege is over by the save ({@link CampaignCitySiege#running}):
+ * a virtual one at once, a real hull after standing down (no targets) until no player is within {@link SiegeTankStay#UNSEEN};</li>
  * <li>posts how many are alive per town ({@link SiegeTankBoard#live}: the director's {@code liveTanks});</li>
  * <li>fills the orders it can under {@link SiegeTankPlan#CAP} (5 over every town): each new tank is a campaign T-72 of group
  * {@link SiegeTankPlan#group}(zone) holding the sector {@link SiegeTankPlan#assign} gives it, coming in at the seed of the sector
@@ -41,6 +44,51 @@ public final class CampaignSiegeTanks {
 	/** S3 ↔ S5 (see {@link SiegeTankBoard}). */
 	public static final SiegeTankBoard BOARD = new SiegeTankBoard();
 	private static final CampaignSiegeSpawner SPAWNER = new CampaignSiegeSpawner();
+	/** Per town: campaign clock its siege was first seen over (-1: running). */
+	private static final long[] OVER_SINCE = new long[SiegeTankBoard.ZONES];
+	/** Per town: its defenders hold their fire this second (siege over, some still in a player's sight). */
+	private static final boolean[] STAND_DOWN = new boolean[SiegeTankBoard.ZONES];
+
+	/** This second's players a defender may go for (alive, on the ground, not exempt): x, z, name; HN of them. */
+	private static double[] HX = new double[0], HZ = new double[0];
+	private static String[] HNAME = new String[0];
+	private static int HN;
+
+	static {
+		java.util.Arrays.fill(OVER_SINCE, -1L);
+	}
+
+	/**
+	 * PL-016 S5 (user 11-12: the defenders never moved in town): a defenders' platoon's goal - the nearest player on the ground in its
+	 * town within {@link SiegeTankGoal#REACT} of its lead (kept until he moves {@link SiegeTankGoal#RETARGET} from it), else its
+	 * sector's seed; null when its town is not posted. why[0] gets a short reason for the log.
+	 */
+	@Nullable
+	static double[] platoonGoal(CampaignUnit lead, double oldX, double oldZ, String[] why) {
+		double[] seed = goal(lead);
+		if (seed == null) {
+			why[0] = "town not posted";
+			return null;
+		}
+		SiegeTankTown t = town(lead);
+		if (standDown(lead) || t == null || HN == 0) {
+			why[0] = standDown(lead) ? "standing down" : "holds sector " + lead.siegeSector;
+			return seed;
+		}
+		boolean[] may = new boolean[HN];
+		for (int i = 0; i < HN; i++) {
+			int s = t.sectors.at((int) Math.floor(HX[i]), (int) Math.floor(HZ[i]));
+			may[i] = s >= 0 || Math.hypot(HX[i] - t.cx, HZ[i] - t.cz) <= t.radius + 32.0;
+		}
+		int k = SiegeTankGoal.hunt(lead.pos.x, lead.pos.z, HX, HZ, may, HN);
+		if (k < 0) {
+			why[0] = "holds sector " + lead.siegeSector;
+			return seed;
+		}
+		why[0] = "goes for " + HNAME[k];
+		if (!SiegeTankGoal.retarget(oldX, oldZ, HX[k], HZ[k]) && Math.hypot(oldX - seed[0], oldZ - seed[1]) > 1.0) return new double[] {oldX, oldZ};
+		return new double[] {HX[k], HZ[k]};
+	}
 
 	private CampaignSiegeTanks() {
 	}
@@ -64,6 +112,13 @@ public final class CampaignSiegeTanks {
 		return new double[] {t.seedX[u.siegeSector], t.seedZ[u.siegeSector]};
 	}
 
+	/** PL-016 S5 (11-12 audit): the defender's siege is over and it is waiting, out of the fight, for the players to look away. */
+	static boolean standDown(@Nullable CampaignUnit u) {
+		if (!siege(u)) return false;
+		int z = SiegeTankPlan.zoneOf(u.group);
+		return z >= 0 && z < STAND_DOWN.length && STAND_DOWN[z];
+	}
+
 	/** The posted town of a defender, or null (not posted yet: sectors still being cut after a reload, or the siege is over). */
 	@Nullable
 	static SiegeTankTown town(CampaignUnit u) {
@@ -77,20 +132,23 @@ public final class CampaignSiegeTanks {
 
 	/**
 	 * PL-016 S5 (11-06, after a world reload: five defenders built in a row on the beach by the player's spawn, one on the water, far
-	 * from the besieged town): every defender of a posted town that stands out of it ({@link SiegeSpotCheck#inTown}) goes back on its
-	 * sector's seed, virtual ({@link CampaignGroundTanks#reanchor}); a home out of town is moved there too. Logged once per move.
+	 * from the besieged town): every defender of a posted, running town that stands out of it goes back on its sector's seed, virtual
+	 * ({@link CampaignGroundTanks#reanchor}), as {@link SiegeTankStay#outOfTown} says: a virtual one at once; a real hull at once only
+	 * when it is too far out to have driven there, else once no player is within {@link SiegeTankStay#UNSEEN} (11-12 audit: a tank
+	 * that chased a player past the edge no longer vanishes in front of him). A home out of town is moved to the seed too.
 	 */
-	private static void anchor(ServerLevel l, CampaignSavedData d) {
+	private static void anchor(ServerLevel l, CampaignSavedData d, List<double[]> watchers) {
 		for (CampaignUnit u : new ArrayList<>(d.units.values())) {
 			if (!siege(u) || !u.alive() || u.retired) continue;
 			SiegeTankTown t = town(u);
-			if (t == null || t.count() == 0) continue;
+			if (t == null || t.count() == 0 || !CampaignCitySiege.running(l, d, t.zone)) continue;
 			int s = u.siegeSector >= 0 && u.siegeSector < t.count() ? u.siegeSector : 0;
-			Vec3 seed = new Vec3(t.seedX[s], t.sectors.zones.get(s).level + 1.0, t.seedZ[s]);
-			boolean real = u.live() || u.shipId != 0;
+			Vec3 seed = new Vec3(t.seedX[s], t.seedY(s), t.seedZ[s]);
+			boolean real = u.live() || u.shipId != 0 || CampaignGroundTanks.building(u);
 			int here = t.sectors.at((int) Math.floor(u.pos.x), (int) Math.floor(u.pos.z));
 			double off = Math.hypot(u.pos.x - t.cx, u.pos.z - t.cz);
-			if (!SiegeSpotCheck.inTown(here, off, t.radius, real)) {
+			int what = SiegeTankStay.outOfTown(here, off, t.radius, real, nearest(watchers, u.pos.x, u.pos.z));
+			if (what == SiegeTankStay.BACK) {
 				long wasX = Math.round(u.pos.x), wasZ = Math.round(u.pos.z);
 				if (CampaignGroundTanks.reanchor(l, d, u, seed))
 					RadarAddonMod.LOGGER.info("[Siege] S5 town {} defender T-72 {} was out of town at {},{} ({} m from the centre, {}): back on sector {} seed {},{}",
@@ -98,12 +156,50 @@ public final class CampaignSiegeTanks {
 							Math.round(seed.x), Math.round(seed.z));
 				continue;
 			}
+			if (what == SiegeTankStay.WAIT) continue;   // out of town in a player's sight: put back once nobody is near
 			int home = t.sectors.at((int) Math.floor(u.home.x), (int) Math.floor(u.home.z));
 			if (!SiegeSpotCheck.inTown(home, Math.hypot(u.home.x - t.cx, u.home.z - t.cz), t.radius, false)) {
 				u.home = seed;
 				d.setDirty();
 			}
 		}
+	}
+
+	/** This second's players a defender may go for: alive, on the ground (not airborne), not exempt (creative / spectator). */
+	private static void hunted(ServerLevel l, CampaignSavedData d) {
+		List<ServerPlayer> ps = l.players();
+		if (HX.length < ps.size()) {
+			HX = new double[ps.size()];
+			HZ = new double[ps.size()];
+			HNAME = new String[ps.size()];
+		}
+		HN = 0;
+		for (ServerPlayer p : ps) {
+			if (p == null || !p.isAlive() || p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer || CampaignIntel.exempt(d, p)) continue;
+			if (CampaignIntel.airborne(l, p)) continue;
+			Vec3 at = CampaignIntel.playerPos(p);
+			if (at == null) continue;
+			HX[HN] = at.x;
+			HZ[HN] = at.z;
+			HNAME[HN++] = p.getGameProfile().getName();
+		}
+	}
+
+	/** Every living, non-spectator player (creative too: a watcher sees a tank vanish), as (x, z). */
+	private static List<double[]> watchers(ServerLevel l) {
+		List<double[]> out = new ArrayList<>();
+		for (ServerPlayer p : l.players()) {
+			if (p == null || !p.isAlive() || p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer) continue;
+			Vec3 at = CampaignIntel.playerPos(p);
+			if (at != null) out.add(new double[] {at.x, at.z});
+		}
+		return out;
+	}
+
+	private static double nearest(List<double[]> pts, double x, double z) {
+		double m = Double.POSITIVE_INFINITY;
+		for (double[] p : pts) m = Math.min(m, Math.hypot(p[0] - x, p[1] - z));
+		return m;
 	}
 
 	/** Orders already reported as waiting (one "why not" line each). */
@@ -129,7 +225,8 @@ public final class CampaignSiegeTanks {
 				int v = CampaignCitySiege.holder(s, i);
 				h[i] = v == CampaignCitySiege.NO_SIEGE ? com.yourname.radaraddon.campaign.siege.SiegeCapture.FOE : v;
 			}
-			BOARD.town(s, sec, h, cd.x[s] + 0.5, cd.z[s] + 0.5, cd.radius[s], d.clock);
+			SiegeTankTown posted = BOARD.town(s, sec, h, cd.x[s] + 0.5, cd.z[s] + 0.5, cd.radius[s], d.clock);
+			if (posted != null) posted.level = cd.ey[s];
 		}
 		while (!CampaignCitySiege.tankOrders.isEmpty()) {
 			CampaignSiegeTankOrder o = CampaignCitySiege.tankOrders.pollFirst();
@@ -154,19 +251,52 @@ public final class CampaignSiegeTanks {
 	static void tick(ServerLevel l, CampaignSavedData d) {
 		if (l.dimension() != Level.OVERWORLD) return;
 		bridge(l, d);
-		anchor(l, d);
+		hunted(l, d);
+		List<double[]> watchers = watchers(l);
+		anchor(l, d, watchers);
+		boolean[] running = new boolean[SiegeTankBoard.ZONES];
+		for (int z = 0; z < running.length; z++) {
+			running[z] = CampaignCitySiege.running(l, d, z);
+			if (running[z]) OVER_SINCE[z] = -1;
+		}
+		java.util.Arrays.fill(STAND_DOWN, false);
 		int[] live = new int[SiegeTankBoard.ZONES];
 		for (CampaignUnit u : new ArrayList<>(d.units.values())) {
 			if (!siege(u) || !u.alive()) continue;
 			int zone = SiegeTankPlan.zoneOf(u.group);
-			if (!CampaignCitySiege.besieged(zone) && BOARD.stale(zone, d.clock)) {
-				CampaignGroundTanks.retire(l, d, u);   // a hull with a player aboard waits for the player to get off
-				if (u.retired) RadarAddonMod.LOGGER.info("[Siege] S5 zone {} defender T-72 {} sent home: the siege is over", zone, u.contact);
+			// PL-016 S5 (11-12 audit): over by the save (won, stopped, city_siege off, the town gone), not by the board going stale - a
+			// reload's slow sector cut no longer sends a running siege's tanks home; and no hull vanishes in a player's sight
+			if (!running[zone]) {
+				if (OVER_SINCE[zone] < 0) {
+					OVER_SINCE[zone] = d.clock;
+					RadarAddonMod.LOGGER.info("[Siege] S5 town {} siege over: its defender T-72s hold fire and leave once no player is within {} m (at most {} s)",
+							zone, Math.round(SiegeTankStay.UNSEEN), SiegeTankStay.STAND_DOWN_MAX / 20);
+				}
+				boolean real = u.shipId != 0 || CampaignGroundTanks.building(u);
+				double gap = nearest(watchers, u.pos.x, u.pos.z);
+				if (SiegeTankStay.leave(real, gap, d.clock - OVER_SINCE[zone])) {
+					CampaignGroundTanks.retire(l, d, u);   // a hull with a player aboard waits for the player to get off
+					if (u.retired) RadarAddonMod.LOGGER.info("[Siege] S5 town {} defender T-72 {} sent home: the siege is over ({}, nearest player {} m)", zone,
+							u.contact, real ? "hull deleted" : "virtual", Double.isFinite(gap) ? Math.round(gap) : -1);
+					else STAND_DOWN[zone] = true;
+				} else STAND_DOWN[zone] = true;
 				continue;
 			}
 			live[zone]++;
 		}
 		BOARD.live(live);
+		if (d.clock % 200 == 0) {   // user 11-12 ("they do not move in town"): every 10 s, what each defender is doing and what holds it
+			for (CampaignUnit u : d.units.values()) {
+				if (!siege(u) || !u.alive()) continue;
+				RadarAddonMod.LOGGER.info("[Siege] S5 town {} T-72 {}: {}", SiegeTankPlan.zoneOf(u.group), u.contact, CampaignGroundTanks.siegeStatus(l, u));
+			}
+		}
+		for (SiegeTankOrder o : new ArrayList<>(BOARD.pending())) {
+			if (running[o.zone]) continue;   // a town whose siege is over gets no new tanks (they would only be sent home)
+			BOARD.take(o);
+			REPORTED.remove(o);
+			RadarAddonMod.LOGGER.info("[Siege] town {} tanks: order x{} -> spawned 0 / dropped: the siege is over", o.zone, o.count);
+		}
 		if (BOARD.pending().isEmpty()) return;
 		int[][] already = new int[SiegeTankBoard.ZONES][];
 		for (CampaignUnit u : d.units.values()) {
@@ -229,15 +359,19 @@ public final class CampaignSiegeTanks {
 
 	@SubscribeEvent
 	public static void onUnload(LevelEvent.Unload e) {
-		if (e.getLevel() instanceof ServerLevel l && l.dimension() == Level.OVERWORLD) {
-			BOARD.clear();
-			REPORTED.clear();
-		}
+		if (e.getLevel() instanceof ServerLevel l && l.dimension() == Level.OVERWORLD) clearAll();
 	}
 
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent e) {
+		clearAll();
+	}
+
+	private static void clearAll() {
 		BOARD.clear();
 		REPORTED.clear();
+		java.util.Arrays.fill(OVER_SINCE, -1L);
+		java.util.Arrays.fill(STAND_DOWN, false);
+		HN = 0;
 	}
 }

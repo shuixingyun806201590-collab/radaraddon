@@ -477,6 +477,7 @@ public final class CampaignBodies {
     /** The unit loses a hull that is not its (TAOV's pool, or another unit's): no teardown, back to virtual, rebuilt soon on its own hull. */
     private static void lose(ServerLevel l,CampaignSavedData d,CampaignUnit u,String why,boolean pooled){
         long id=u.shipId;
+        if(u.kind==CampaignKind.T72)CampaignGroundTanks.hullTaken(l,d,u,why); // 11-12 audit: the ground AI lets go of the hull too (else it drove it on while a second was built)
         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {} ({} {}) no longer holds ship {} ({}); back to virtual",u.contact,u.blueprint,u.task,id,why);
         if(pooled){POOLED.add(id);CampaignAiPilots.release(l,id,null,"TAOV池");release(l,id);}
         if(pooled)queuePurge(d,u,id); // PERF-PHYS: a big parked hull is purged (CampaignPoolPurge)
