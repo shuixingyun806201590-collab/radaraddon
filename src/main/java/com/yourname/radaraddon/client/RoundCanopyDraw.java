@@ -50,6 +50,63 @@ public final class RoundCanopyDraw {
 		}
 	}
 
+	/**
+	 * PC-3: a cluster of three canopies over a heavy load (origin at the middle of the load's top): each canopy's lines to
+	 * its link, the riser extensions to the confluence, the slings down to the load's top {@code corners}; landed, the
+	 * links and confluence come down with the collapse and each canopy lies in its heap.
+	 */
+	static void drawCluster(VertexConsumer vc, Matrix4f m, Matrix3f nm, double deploy, double time, double pitch, double bank, double collapse,
+			double drape, double ground, int rgb, int light, int lineLight, double[][] corners) {
+		double c = collapse * collapse * (3.0 - 2.0 * collapse);
+		double[] conf = {0.0, ground > -1.0E9 ? RoundShape.CONFLUENCE + (ground - RoundShape.CONFLUENCE) * c : RoundShape.CONFLUENCE, 0.0};
+		conf = com.yourname.radaraddon.parachute.ParachuteShape.frame(conf, pitch, bank);
+		for (double[] corner : corners) {
+			ParachuteRenderer.line(vc, m, nm, corner, conf, lineLight, LINE_RGB);
+		}
+		for (int k = 0; k < RoundShape.CLUSTER; k++) {
+			double[] bag = RoundShape.clusterBag(k, deploy, time, pitch, bank);
+			if (bag != null) {
+				ParachuteRenderer.box(vc, m, nm, new double[] {bag[0], bag[1], bag[2]}, bag[3], ParachuteRenderer.shade(rgb, 0.55), light);
+				ParachuteRenderer.line(vc, m, nm, conf, new double[] {bag[0], bag[1] - bag[3] * 0.5, bag[2]}, lineLight, LINE_RGB);
+			}
+			double kd = RoundShape.clusterDeploy(k, deploy);
+			if (kd < RoundShape.INFLATE_FROM) {
+				continue;
+			}
+			double[] link = RoundShape.clusterLink(k, time, pitch, bank, collapse, ground);
+			ParachuteRenderer.line(vc, m, nm, conf, link, lineLight, LINE_RGB);
+			for (int g = 0; g < RoundShape.GORES; g++) {
+				int col = g % 2 == 0 ? rgb : ParachuteRenderer.shade(rgb, 0.88);
+				skin(vc, m, nm, clusterGrid(k, g, true, deploy, time, pitch, bank, collapse, drape, ground), true, col, light);
+				skin(vc, m, nm, clusterGrid(k, g, false, deploy, time, pitch, bank, collapse, drape, ground), false, ParachuteRenderer.shade(col, 0.72), light);
+			}
+			for (int g = 0; g < RoundShape.GORES; g += 2) {
+				double[] p = clusterAt(k, g, 0.0, 1.0, false, deploy, time, pitch, bank, collapse, drape, ground);
+				ParachuteRenderer.line(vc, m, nm, link, p, lineLight, LINE_RGB);
+			}
+		}
+	}
+
+	static double[][][] clusterGrid(int k, int g, boolean outer, double deploy, double time, double pitch, double bank, double collapse,
+			double drape, double ground) {
+		double[][][] p = new double[U + 1][S + 1][];
+		for (int a = 0; a <= U; a++) {
+			for (int j = 0; j <= S; j++) {
+				p[a][j] = clusterAt(k, g, (double) a / U, (double) j / S, outer, deploy, time, pitch, bank, collapse, drape, ground);
+			}
+		}
+		return p;
+	}
+
+	static double[] clusterAt(int k, int g, double u, double s, boolean outer, double deploy, double time, double pitch, double bank,
+			double collapse, double drape, double ground) {
+		double[] p = RoundShape.clusterPlace(k, g, u, s, outer, deploy, time, pitch, bank, collapse, drape, ground);
+		if (p[1] < ground) {
+			p[1] = ground;
+		}
+		return p;
+	}
+
 	static double[][][] grid(int g, boolean outer, double deploy, double time, double pitch, double bank, double collapse, double drape, double ground) {
 		double[][][] p = new double[U + 1][S + 1][];
 		for (int a = 0; a <= U; a++) {

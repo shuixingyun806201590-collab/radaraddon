@@ -25,7 +25,7 @@ const PM = (() => {
   const DEPLOY_TICKS = 24, GRAVITY = 0.08, AIR_DRAG = 0.98, GLIDE = 0.30, SINK = 0.20, DIVE_GLIDE = 0.40, DIVE_SINK = 0.27,
     BRAKE_GLIDE = 0.14, BRAKE_SINK = 0.15, TURN_MAX = 4.0, TURN_FOLLOW = 0.25, TURN_SINK = 0.08, FLARE_SINK = 0.04,
     FLARE_SPEND = 0.05, FLARE_REGAIN = 0.01, FLARE_IN = 0.25, STALL_SINK = 0.32, FOLLOW = 0.16, MAX_PULL = 0.25, MIN_SINK = 0.05,
-    ROUND_SINK = 0.25, ROUND_DRIFT = 0.06, ROUND_SLIP = 0.13, ROUND_HOLD = 0.0, ROUND_TURN = 1.6, ROUND_TURN_SINK = 0.02, CARGO_SINK = 0.30,
+    ROUND_SINK = 0.25, ROUND_DRIFT = 0.06, ROUND_SLIP = 0.13, ROUND_HOLD = 0.0, ROUND_TURN = 1.6, ROUND_TURN_SINK = 0.02, CARGO_SINK = 0.30, CLUSTER_SINK = 0.27,
     OPEN_DRAG = 0.6, DRAG_FROM = 0.10, FOLLOW_MAX = 0.7, BAG_TICKS = 2,
     HARD_LANDING = 0.42, LANDING_DAMAGE = 25.0;
   const VX = 0, VY = 1, VZ = 2, YAW = 3, YAW_RATE = 4, FLARE = 5, FLARE_IN_NOW = 6;
@@ -66,6 +66,7 @@ const PM = (() => {
     return pull(s, -Math.sin(yr) * drift, -sink, Math.cos(yr) * drift, o);
   }
   const stepCargo = (s, ticks) => pull(s, 0, -CARGO_SINK, 0, open(ticks));
+  const stepCluster = (s, ticks) => pull(s, 0, -CLUSTER_SINK, 0, open(ticks));
   function pull(s, gx, gy, gz, o) {
     const fx = s[VX] * AIR_DRAG, fy = (s[VY] - GRAVITY) * AIR_DRAG, fz = s[VZ] * AIR_DRAG;
     const dx = gx - s[VX], dy = gy - s[VY], dz = gz - s[VZ], miss = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -78,7 +79,7 @@ const PM = (() => {
   }
   const landingDamage = sink => sink <= HARD_LANDING ? 0 : (sink - HARD_LANDING) * LANDING_DAMAGE;
   const bank = r => clamp(-r * 7, -32, 32);
-  return { start, open, step, stepRound, stepCargo, landingDamage, bank, wrap, DEPLOY_TICKS, VX, VY, VZ, YAW, YAW_RATE, FLARE };
+  return { start, open, step, stepRound, stepCargo, stepCluster, landingDamage, bank, wrap, DEPLOY_TICKS, VX, VY, VZ, YAW, YAW_RATE, FLARE };
 })();
 const PS = (() => {
   const CELLS = 9, LINE = 4.6, ARC = 38.0, CHORD = 2.6, THICK = 0.44, CAMBER = 0.045, FORWARD = 0.35, SHOULDER = 1.45,
@@ -193,7 +194,43 @@ const RS = (() => {
   }
   const riser = (sx, sz) => [0.2 * sx, 0.3, 0.08 * sz];
   function riserOf(gore) { const th = 2 * Math.PI * gore / GORES; return [Math.sin(th) >= -1e-9 ? 1 : -1, Math.cos(th) >= -1e-9 ? 1 : -1]; }
-  return { point, flat, collapsePitch, drape, place, swing, bag, riser, riserOf, fill, GORES, INFLATE_FROM, SKIRT_Y, CROWN };
+  // a cluster of three (a heavy airdrop)
+  const CLUSTER = 3, CLUSTER_SCALE = 0.85, CLUSTER_TILT = 29.0, CLUSTER_EXT = 4.0, CONFLUENCE = 1.6, CLUSTER_STAGGER = 3.0;
+  const clusterDeploy = (k, d) => d - k * CLUSTER_STAGGER, clusterTime = (k, t) => t + k * 7.3;
+  const clusterTilt = (k, t, c) => CLUSTER_TILT + 2 * Math.sin(clusterTime(k, t) * 0.13 + k * 2.1) + collapsePitch(c);
+  function clusterFrame(k, p, tiltDeg) {
+    const x = p[0] * CLUSTER_SCALE, y = p[1] * CLUSTER_SCALE + CLUSTER_EXT, z = p[2] * CLUSTER_SCALE;
+    const a = tiltDeg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const y1 = y * ca - z * sa, z1 = y * sa + z * ca;
+    const f = 2 * Math.PI * k / CLUSTER, cf = Math.cos(f), sf = Math.sin(f);
+    return [x * cf + z1 * sf, y1 + CONFLUENCE, -x * sf + z1 * cf];
+  }
+  function clusterFlat(k, gore, u, s, outer, ground) {
+    const f = flat(gore, u, s, outer, 0), x = f[0] * CLUSTER_SCALE, z = f[2] * CLUSTER_SCALE + 0.6;
+    const a = 2 * Math.PI * k / CLUSTER, ca = Math.cos(a), sa = Math.sin(a);
+    return [x * ca + z * sa, ground + f[1], -x * sa + z * ca];
+  }
+  function clusterPlace(k, gore, u, s, outer, deploy, time, pitch, bank, collapse, dr, ground) {
+    const p = point(gore, u, s, outer, clusterDeploy(k, deploy), clusterTime(k, time), collapse);
+    const q = PS.frame(clusterFrame(k, p, clusterTilt(k, time, collapse)), pitch, bank);
+    if (dr <= 0) return q;
+    const f = clusterFlat(k, gore, u, s, outer, ground);
+    return [lerp(q[0], f[0], dr), lerp(q[1], f[1], dr), lerp(q[2], f[2], dr)];
+  }
+  function clusterLink(k, time, pitch, bank, collapse, ground) {
+    const p = PS.frame(clusterFrame(k, [0, 0, 0], clusterTilt(k, time, collapse)), pitch, bank);
+    if (ground > -1e9) p[1] = lerp(p[1], ground, smooth(clamp(collapse, 0, 1)));
+    return p;
+  }
+  function clusterBag(k, deploy, time, pitch, bank) {
+    const d = clusterDeploy(k, deploy);
+    if (d >= BAG_TICKS) return null;
+    const q = cubicOut(clamp(d / BAG_TICKS, 0, 1));
+    const end = PS.frame(clusterFrame(k, [0, LINE * 0.95, 0], clusterTilt(k, time, 0)), pitch, bank);
+    return [lerp(0, end[0], q), lerp(0.4, end[1], q), lerp(0, end[2], q), 0.42 * CLUSTER_SCALE * (1 - 0.3 * q)];
+  }
+  return { point, flat, collapsePitch, drape, place, swing, bag, riser, riserOf, fill, GORES, INFLATE_FROM, SKIRT_Y, CROWN,
+    CLUSTER, CONFLUENCE, clusterDeploy, clusterPlace, clusterFlat, clusterLink, clusterBag };
 })();
 '''
 
@@ -275,14 +312,14 @@ button.primary { background: var(--accent-fill); border-color: var(--accent-fill
   </div>
   <aside class="panel">
     <header>
-      <p class="eyebrow">PC-2 · 伞兵伞 · 空投 · 滑翔伞</p>
+      <p class="eyebrow">PC-3 · 伞兵伞 · 空投 · 重型空投 · 滑翔伞</p>
       <h1>降落伞</h1>
       <div class="hazard" aria-hidden="true"></div>
       <p class="lede" id="lede"></p>
       <p class="note">伞的形状、动作和速度都和游戏里用同一套公式。</p>
     </header>
     <div class="row modes" role="group" aria-label="伞型">
-      <button type="button" data-mode="round" aria-pressed="true">降落伞</button><button type="button" data-mode="cargo">物资空投</button><button type="button" data-mode="glider">滑翔伞</button>
+      <button type="button" data-mode="round" aria-pressed="true">降落伞</button><button type="button" data-mode="cargo">物资空投</button><button type="button" data-mode="heavy">重型空投</button><button type="button" data-mode="glider">滑翔伞</button>
     </div>
     <div class="row">
       <button class="primary" id="play" type="button">暂停</button>
@@ -396,6 +433,8 @@ const crateBox = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.98, 0.98), new THR
 crateBox.position.y = 0.49; crateBox.castShadow = true; crateBox.receiveShadow = true; crate.add(crateBox);
 const ironMat = new THREE.MeshLambertMaterial({ color: 0x6d7176 });
 for (const y of [0.12, 0.86]) { const band = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.07, 1.0), ironMat); band.position.y = y; crate.add(band); }
+const crate2 = new THREE.Group(); crate.add(crate2); crate2.position.x = 1;          // a double chest's other half (the heavy airdrop)
+{ const b2 = crateBox.clone(); crate2.add(b2); for (const y of [0.12, 0.86]) { const band = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.07, 1.0), ironMat); band.position.y = y; crate2.add(band); } }
 
 // the fabric: the mod's canopy texture, tinted by the dye
 const fabric = new THREE.TextureLoader().load(FABRIC); fabric.magFilter = THREE.NearestFilter; fabric.minFilter = THREE.LinearMipmapLinearFilter;
@@ -440,6 +479,22 @@ const rrig = new THREE.Group(); scene.add(rrig); rrig.add(rcanopy);
 const rLineGeo = new THREE.BufferGeometry(); const rLinePos = new Float32Array((RG + 4) * 2 * 3); rLineGeo.setAttribute('position', new THREE.BufferAttribute(rLinePos, 3));
 const rLines = new THREE.LineSegments(rLineGeo, lineMat); rLines.frustumCulled = false; rrig.add(rLines);
 const rBag = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x3d4430 })); rBag.castShadow = true; rrig.add(rBag);
+
+// the heavy airdrop's cluster: three round canopies in one geometry, their lines, riser extensions and slings
+const KV = RS.CLUSTER * RG * 2 * RPER;
+const kpos = new Float32Array(KV * 3), kcol = new Float32Array(KV * 3), kuv = new Float32Array(KV * 2), kidx = [];
+for (let c = 0; c < RS.CLUSTER * RG * 2; c++) { const base = c * RPER;
+  for (let a = 0; a < RU; a++) for (let k = 0; k < RSN; k++) { const i0 = base + a * (RSN + 1) + k, i1 = i0 + RSN + 1; kidx.push(i0, i1, i1 + 1, i0, i1 + 1, i0 + 1); }
+  for (let a = 0; a <= RU; a++) for (let k = 0; k <= RSN; k++) { const i = base + a * (RSN + 1) + k; kuv[i * 2] = 0.5 * a / RU; kuv[i * 2 + 1] = 1 - k / RSN; } }
+const kgeo = new THREE.BufferGeometry();
+kgeo.setAttribute('position', new THREE.BufferAttribute(kpos, 3)); kgeo.setAttribute('color', new THREE.BufferAttribute(kcol, 3));
+kgeo.setAttribute('uv', new THREE.BufferAttribute(kuv, 2)); kgeo.setIndex(kidx);
+const kcanopy = new THREE.Mesh(kgeo, new THREE.MeshLambertMaterial({ map: fabric, vertexColors: true, side: THREE.DoubleSide }));
+kcanopy.castShadow = true; kcanopy.frustumCulled = false;
+const krig = new THREE.Group(); scene.add(krig); krig.add(kcanopy);
+const kLineGeo = new THREE.BufferGeometry(); const kLinePos = new Float32Array((RS.CLUSTER * (RG / 2 + 2) + 4) * 2 * 3); kLineGeo.setAttribute('position', new THREE.BufferAttribute(kLinePos, 3));
+const kLines = new THREE.LineSegments(kLineGeo, lineMat); kLines.frustumCulled = false; krig.add(kLines);
+const kBags = [0, 1, 2].map(() => { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x3d4430 })); b.castShadow = true; krig.add(b); return b; });
 
 const COLORS = [['橄榄绿', 0x5a6640], ['黑色', 0x2d2f33], ['白色', 0xe9e9e4], ['红色', 0xb23a2e], ['蓝色', 0x2f5a9e], ['橙色', 0xd9772b], ['沙色', 0xbfa77a]];
 let dye = COLORS[0][1];
@@ -502,6 +557,33 @@ function buildRound(deploy, time, collapse, pitch, bank, ground, dr, risers) {
   rLineGeo.setDrawRange(0, n * 2); rLineGeo.attributes.position.needsUpdate = true;
 }
 
+// the cluster over a heavy load: canopies, each one's lines to its link, the riser extensions, the slings to the load's corners
+function buildCluster(deploy, time, collapse, pitch, bank, ground, dr, corners) {
+  let n = 0; const L = (a, b) => { kLinePos.set(a, n * 6); kLinePos.set(b, n * 6 + 3); n++; };
+  const c = collapse * collapse * (3 - 2 * collapse);
+  const conf = PS.frame([0, ground > -9 ? RS.CONFLUENCE + (ground - RS.CONFLUENCE) * c : RS.CONFLUENCE, 0], pitch, bank);
+  for (const k of corners) L(k, conf);
+  for (let k = 0; k < RS.CLUSTER; k++) {
+    const bag = RS.clusterBag(k, deploy, time, pitch, bank);
+    kBags[k].visible = !!bag;
+    if (bag) { kBags[k].position.set(bag[0], bag[1], bag[2]); kBags[k].scale.setScalar(bag[3]); L(conf, [bag[0], bag[1] - bag[3] / 2, bag[2]]); }
+    const show = RS.clusterDeploy(k, deploy) >= RS.INFLATE_FROM;
+    const link = RS.clusterLink(k, time, pitch, bank, collapse, ground > -9 ? ground : -1e10);
+    if (show) L(conf, link);
+    for (let g = 0; g < RG; g++) for (let side = 0; side < 2; side++) {
+      const outer = side === 0, base = ((k * RG + g) * 2 + side) * RPER, tint = rgb(dye, (g % 2 === 0 ? 1 : 0.88) * (outer ? 1 : 0.72));
+      for (let a = 0; a <= RU; a++) for (let j = 0; j <= RSN; j++) {
+        const v = base + a * (RSN + 1) + j;
+        const p = show ? RS.clusterPlace(k, g, a / RU, j / RSN, outer, deploy, time, pitch, bank, collapse, dr, ground) : [0, -50, 0];
+        if (show && p[1] < ground) p[1] = ground;
+        kpos[v * 3] = p[0]; kpos[v * 3 + 1] = p[1]; kpos[v * 3 + 2] = p[2];
+        const hem = j === 0 || j === RSN ? 0.85 : 1; kcol[v * 3] = tint[0] * hem; kcol[v * 3 + 1] = tint[1] * hem; kcol[v * 3 + 2] = tint[2] * hem; } }
+    if (show) for (let g = 0; g < RG; g += 2) { const p = RS.clusterPlace(k, g, 0, 1, false, deploy, time, pitch, bank, collapse, dr, ground); if (p[1] < ground) p[1] = ground; L(link, p); }
+  }
+  kgeo.attributes.position.needsUpdate = true; kgeo.attributes.color.needsUpdate = true; kgeo.computeVertexNormals();
+  kLineGeo.setDrawRange(0, n * 2); kLineGeo.attributes.position.needsUpdate = true;
+}
+
 // ---- the jump (20 ticks a second, as the game) ----
 const els = id => document.getElementById(id);
 const MODES = {
@@ -509,6 +591,8 @@ const MODES = {
     keys: [['右键伞包', '在空中开伞'], ['W / S', '拉前背带往前滑 / 拉后背带停住'], ['A / D', '拉左 / 右背带，慢慢转向'], ['按住潜行 1 秒', '割伞（伞衣飞走，人自由落体）']] },
   cargo: { dye: 6, freeFall: 0, lede: '物资空投：用物资空投伞把装好东西的箱子或木桶打包成空投物资箱，从舱门扔出去。掉下 10 格拉绳拉直、开伞（不会缠到直升机），垂直落下（约 6 格/秒），落地变回箱子，东西都在，伞衣塌在一旁。',
     keys: [['潜行右键箱子', '用物资空投伞打包：箱子连同里面的东西变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 10 格拉绳自动开伞'], ['对方块右键', '原地放回，不扔'], ['落地', '变回箱子；落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
+  heavy: { dye: 6, freeFall: 0, lede: '重型空投：三顶伞集束，吊一个大箱子（两半一起打包，落地原样放回）。三顶伞向外张开、互不相碰，一顶比一顶晚一点打开，各自起伏；掉下 14 格才拉绳开伞，约 5.4 格/秒落下；落地后三顶伞各自倒向外侧，铺在大箱子周围。',
+    keys: [['潜行右键大箱子', '用重型空投伞打包：大箱子两半连同东西一起变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 14 格拉绳，三顶伞先后打开'], ['对方块右键', '原地放回（两半都有地方才行）'], ['落地', '大箱子原样放回；放不下、落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
   glider: { dye: 0, freeFall: 20, lede: '滑翔伞：方形翼伞，空中右键开伞。伞衣从中间往两边鼓起，然后滑翔、俯冲、刹车、转弯侧倾，落地前拉平；着地后伞衣向前倾倒，平铺在地上。',
     keys: [['右键伞包', '在空中开伞'], ['W / S', '俯冲加速 / 刹车减速'], ['A / D', '左转 / 右转，伞衣跟着侧倾'], ['空格', '落地前拉平，约一秒几乎不降，按太久会失速'], ['按住潜行 1 秒', '割伞（伞衣飞走，人自由落体）']] },
 };
@@ -517,7 +601,8 @@ const NAMES = { ride: '直升机上', fall: '自由落体', thrown: '扔出舱�
 const KEYN = { '': '—', w: 'W', s: 'S', a: 'A', d: 'D', jump: '空格', use: '右键伞包', drop: '右键扔出' };
 let mode = 'round', speed = 1, playing = true, manual = false, S;
 const keys = {};
-const HELI_Y = 80, EXIT_T = 40, STATIC_DROP = 10, STATIC_MAX = 40, DOOR = [0.5, 0, 1.6];
+const HELI_Y = 80, EXIT_T = 40, STATIC_DROP = 10, CLUSTER_DROP = 14, STATIC_MAX = 40, DOOR = [0.5, 0, 1.6];
+const isCargo = () => mode === 'cargo' || mode === 'heavy';
 function say(t) { if (S.silent) return; const e = els('toast'); e.textContent = t; e.hidden = false; S.toastT = 60; }
 function reset() {
   S = { t: 0, phase: 'ride', heliX: -70, man: new THREE.Vector3(-70, HELI_Y, 1.6), v: [0.45, 0, 0], yaw: -90, flight: null, deployT: -1, landedT: -1,
@@ -553,7 +638,7 @@ function tick() {
   if (S.phase === 'ride') {
     S.man.set(S.heliX + DOOR[0], HELI_Y, DOOR[2]);
     if (S.t === EXIT_T) {
-      if (mode === 'cargo') { S.phase = 'thrown'; S.yaw = 0; S.flight = PM.start(0, 0.05, 0.45, 0); S.age = 0; S.openedAt = -1; S.throwY = S.man.y; S.key = 'drop'; say('对空中右键：空投物资箱扔出舱门'); }
+      if (isCargo()) { S.phase = 'thrown'; S.yaw = 0; S.flight = PM.start(0, 0.05, 0.45, 0); S.age = 0; S.openedAt = -1; S.throwY = S.man.y; S.key = 'drop'; say('对空中右键：空投物资箱扔出舱门'); }
       else { S.phase = 'fall'; S.v = [0.45, 0.1, 0.12]; say('跳出舱门'); }
     }
   } else if (S.phase === 'fall') {
@@ -561,14 +646,14 @@ function tick() {
     S.man.x += S.v[0]; S.man.y += S.v[1]; S.man.z += S.v[2];
     S.key = '';
     if (S.t === EXIT_T + M.freeFall) { S.phase = 'open'; S.deployT = 0; S.flight = PM.start(S.v[0], S.v[1], S.v[2], S.yaw); S.key = 'use'; say('空中右键伞包：开伞'); }
-  } else if (S.phase !== 'landed' && mode === 'cargo') {
+  } else if (S.phase !== 'landed' && isCargo()) {
     // the server's crate: free fall, the static line, then the cargo canopy straight down
     S.age++;
-    if (S.openedAt < 0 && (S.man.y <= S.throwY - STATIC_DROP || S.age >= STATIC_MAX)) S.openedAt = S.age;
+    if (S.openedAt < 0 && (S.man.y <= S.throwY - (mode === 'heavy' ? CLUSTER_DROP : STATIC_DROP) || S.age >= STATIC_MAX)) S.openedAt = S.age;
     S.deployT = S.openedAt < 0 ? -1 : S.age - S.openedAt;
-    PM.stepCargo(S.flight, S.deployT);
+    if (mode === 'heavy') PM.stepCluster(S.flight, S.deployT); else PM.stepCargo(S.flight, S.deployT);
     S.man.x += S.flight[PM.VX]; S.man.y += S.flight[PM.VY]; S.man.z += S.flight[PM.VZ];
-    if (S.deployT === 0) say('拉绳拉直：开伞');
+    if (S.deployT === 0) say(mode === 'heavy' ? '拉绳拉直：三顶伞先后打开' : '拉绳拉直：开伞');
     S.key = S.deployT < 0 ? 'drop' : '';
     S.phase = S.deployT < 0 ? 'thrown' : S.deployT < PM.DEPLOY_TICKS ? 'open' : 'descent';
     S.sink = -S.flight[PM.VY] * 20; S.glide = Math.hypot(S.flight[PM.VX], S.flight[PM.VZ]) * 20;
@@ -599,7 +684,7 @@ function draw(pt) {
   heli.position.set(hx, HELI_Y, 0); heli.rotation.y = 0;
   rotor.rotation.y += reduce ? 0.02 : 0.55;
   const p = S.prev ? S.prev.clone().lerp(S.man, pt) : S.man.clone();
-  const cargo = mode === 'cargo', round = mode === 'round';
+  const cargo = isCargo(), heavy = mode === 'heavy', round = mode === 'round';
   const landed = S.phase === 'landed', collapse = landed ? Math.min(1, (S.landedT + pt) / 32) : 0;
   const deploy = S.deployT + (landed ? 0 : pt), time = S.t + pt;
   // the jumper: in the door (airdrop), falling, or hanging under the canopy
@@ -615,11 +700,12 @@ function draw(pt) {
   man.rotation.x = freeFall ? 1.2 : 0;
   pack.visible = cargo || S.deployT < 0;
   // the crate (the chest it carries stands there once landed)
-  crate.visible = cargo && S.phase !== 'ride';
+  crate.visible = cargo && S.phase !== 'ride'; crate2.visible = heavy;
   if (crate.visible) { crate.position.set(p.x, p.y, p.z); crate.rotation.y = 0; }
   // the canopies
   rig.visible = mode === 'glider' && S.deployT >= 0;
-  rrig.visible = !rig.visible && S.deployT >= 0 && (round || cargo);
+  rrig.visible = !rig.visible && S.deployT >= 0 && (round || cargo) && !heavy;
+  krig.visible = heavy && S.deployT >= 0;
   const bank = S.prevBank + (S.bank - S.prevBank) * pt, pitch = S.prevPitch + (S.pitch - S.prevPitch) * pt;
   if (rig.visible) {
     rig.position.set(p.x, p.y + PS.SHOULDER, p.z); rig.rotation.y = -S.yaw * Math.PI / 180;
@@ -634,6 +720,13 @@ function draw(pt) {
     buildRound(deploy, time, collapse, cargo ? swing[0] * calm : pitch + swing[0] * calm, cargo ? swing[1] * calm : bank + swing[1] * calm,
       ground, landed ? RS.drape(collapse) : 0, risers);
   }
+  if (krig.visible) {
+    // over the middle of the double chest's top, unturned (it stands as it will be put down)
+    const swing = RS.swing(time, deploy), calm = 0.36 * (1 - collapse), ground = landed ? -1 + 0.03 : -99;
+    krig.position.set(p.x + 0.5, p.y + 1, p.z); krig.rotation.y = 0;
+    const corners = [[-0.95, 0, -0.45], [-0.95, 0, 0.45], [0.95, 0, -0.45], [0.95, 0, 0.45]];
+    buildCluster(deploy, time, collapse, swing[0] * calm, swing[1] * calm, ground, landed ? RS.drape(collapse) : 0, corners);
+  }
   els('hud-phase').textContent = NAMES[landed && cargo ? 'down' : S.phase]; els('hud-key').textContent = KEYN[S.key] || '—'; els('hud-alt').textContent = Math.max(0, p.y).toFixed(0) + ' 格';
   els('s-alt').textContent = Math.max(0, p.y).toFixed(1); els('s-sink').textContent = S.phase === 'fall' ? (-S.v[1] * 20).toFixed(1) : S.sink.toFixed(1);
   els('s-glide').textContent = S.glide.toFixed(1); els('s-bank').textContent = S.bank.toFixed(0);
@@ -646,15 +739,16 @@ const goal = new THREE.Vector3(), look = new THREE.Vector3();
 function shot(pt) {
   const p = S.prev ? S.prev.clone().lerp(S.man, pt) : S.man; const yaw = -S.yaw * Math.PI / 180;
   const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), side = new THREE.Vector3(fwd.z, 0, -fwd.x);
-  const big = mode !== 'glider', early = S.phase === 'ride' || S.phase === 'fall' || (big && S.deployT < 22);
+  const big = mode !== 'glider', huge = mode === 'heavy', early = S.phase === 'ride' || S.phase === 'fall' || (big && S.deployT < 22);
   // the door and the opening from the side (the streamer and the helicopter both in view), then behind
   if (camMode === 'follow' && early) { const k = big ? Math.min(1, Math.max(0, S.deployT + pt) / 8) : 0;
     goal.copy(p).add(new THREE.Vector3(-7, -2 + 2 * k, 24 + 4 * k)); look.copy(p).add(new THREE.Vector3(0, 0.5 + 4 * k, 0)); }
+  else if (camMode === 'follow' && huge) { goal.copy(p).add(new THREE.Vector3(-17, 3, 21)); look.copy(p).add(new THREE.Vector3(0.5, 5.5, 0)); }
   else if (camMode === 'follow') { goal.copy(p).addScaledVector(fwd, big ? -13 : -10).addScaledVector(side, big ? 7 : 6).add(new THREE.Vector3(0, big ? 5.5 : 4.5, 0));
     look.copy(p).add(new THREE.Vector3(0, big ? 4 : 3.2, 0)); }
-  else if (camMode === 'side') { goal.copy(p).add(new THREE.Vector3(4, 3.5, big ? 27 : 22)); look.copy(p).add(new THREE.Vector3(0, big ? 3.8 : 3, 0)); }
+  else if (camMode === 'side') { goal.copy(p).add(new THREE.Vector3(4, huge ? 5 : 3.5, huge ? 32 : big ? 27 : 22)); look.copy(p).add(new THREE.Vector3(0, huge ? 5 : big ? 3.8 : 3, 0)); }
   else if (camMode === 'below') { goal.set(zone.position.x + 12, 1.7, zone.position.z + 14); look.copy(p).add(new THREE.Vector3(0, 3, 0)); }
-  else if (mode === 'cargo') { goal.set(S.heliX + DOOR[0], HELI_Y + 1.6, DOOR[2] + 0.6); look.copy(p).add(new THREE.Vector3(0, 0.5, 0)); }
+  else if (isCargo()) { goal.set(S.heliX + DOOR[0], HELI_Y + 1.6, DOOR[2] + 0.6); look.copy(p).add(new THREE.Vector3(0, 0.5, 0)); }
   else { goal.copy(p).add(new THREE.Vector3(0, 1.65, 0)).addScaledVector(fwd, 0.05); look.copy(p).add(new THREE.Vector3(0, big ? 7 : 5.5, 0)).addScaledVector(fwd, big ? 1.2 : 2.2); }
 }
 orbit.addEventListener('start', () => { if (camMode !== 'pov') { camMode = 'free'; setPressed('[data-view]', null); } });
@@ -677,8 +771,8 @@ function setMode(m) {
   const M = MODES[m]; els('lede').textContent = M.lede;
   const ul = els('keys'); ul.textContent = '';
   for (const [k, t] of M.keys) { const li = document.createElement('li'), kb = document.createElement('kbd'), sp = document.createElement('span'); kb.textContent = k; sp.textContent = t; li.append(kb, sp); ul.append(li); }
-  const man = els('manual'); man.disabled = m === 'cargo'; if (m === 'cargo') { man.checked = false; manual = false; }
-  els('restart').textContent = m === 'cargo' ? '再投一次' : '再跳一次';
+  const cg = m === 'cargo' || m === 'heavy', man = els('manual'); man.disabled = cg; if (cg) { man.checked = false; manual = false; }
+  els('restart').textContent = cg ? '再投一次' : '再跳一次';
   pickColor(M.dye);
   reset(); S.silent = true; while (S.phase !== 'landed' && S.t < 3000) tick();
   zone.position.set(S.man.x, 0.01, S.man.z);

@@ -162,6 +162,86 @@ public final class RoundShape {
 		return new int[] {Math.sin(th) >= -1e-9 ? 1 : -1, Math.cos(th) >= -1e-9 ? 1 : -1};
 	}
 
+	// ---- a cluster (a heavy airdrop: user 11-12 "多做一个物资的伞 大概就是三个伞的") ----------------------------------------
+
+	/**
+	 * A cluster: {@link #CLUSTER} canopies, each {@link #CLUSTER_SCALE} of a single, on its own riser extension
+	 * ({@link #CLUSTER_EXT}) from the confluence ({@link #CONFLUENCE} over the load's top), splayed outward by
+	 * {@link #CLUSTER_TILT} deg and turned 120 deg apart - far enough that neighbours never cut into each other (each
+	 * stays in its own third round the axis). They open {@link #CLUSTER_STAGGER} ticks apart and breathe and sway out of
+	 * step; collapsing, each falls outward its own way and lies in a heap there.
+	 */
+	public static final int CLUSTER = 3;
+	public static final double CLUSTER_SCALE = 0.85, CLUSTER_TILT = 29.0, CLUSTER_EXT = 4.0, CONFLUENCE = 1.6, CLUSTER_STAGGER = 3.0;
+
+	/** Canopy k's own deploy ticks (they open a little apart). */
+	public static double clusterDeploy(int k, double deploy) {
+		return deploy - k * CLUSTER_STAGGER;
+	}
+
+	/** Canopy k's own time (out of step with the others). */
+	static double clusterTime(int k, double time) {
+		return time + k * 7.3;
+	}
+
+	/** Canopy k's splay (deg): CLUSTER_TILT with a slight sway, and, as it collapses, falling outward. */
+	static double clusterTilt(int k, double time, double collapse) {
+		return CLUSTER_TILT + 2.0 * Math.sin(clusterTime(k, time) * 0.13 + k * 2.1) + collapsePitch(collapse);
+	}
+
+	/** From canopy k's own frame (scaled, its pivot at its link) to the load's frame: lifted EXT, splayed, turned, up to the confluence. */
+	static double[] clusterFrame(int k, double[] p, double tiltDeg) {
+		double x = p[0] * CLUSTER_SCALE, y = p[1] * CLUSTER_SCALE + CLUSTER_EXT, z = p[2] * CLUSTER_SCALE;
+		double a = Math.toRadians(tiltDeg), ca = Math.cos(a), sa = Math.sin(a);
+		double y1 = y * ca - z * sa, z1 = y * sa + z * ca;                  // splayed: its top leans out (+z)
+		double f = 2.0 * Math.PI * k / CLUSTER, cf = Math.cos(f), sf = Math.sin(f);
+		return new double[] {x * cf + z1 * sf, y1 + CONFLUENCE, -x * sf + z1 * cf};
+	}
+
+	/**
+	 * A point of canopy {@code k} of a cluster where it is drawn, in the load's frame (origin at the middle of the load's
+	 * top): the canopy splayed into its place, then the whole cluster's sway ({@code pitch}, {@code bank}), then, landed,
+	 * settled by {@code drape} toward its heap ({@link #clusterFlat}).
+	 */
+	public static double[] clusterPlace(int k, int gore, double u, double s, boolean outer, double deploy, double time, double pitch,
+			double bank, double collapse, double drape, double ground) {
+		double[] p = point(gore, u, s, outer, clusterDeploy(k, deploy), clusterTime(k, time), collapse);
+		double[] q = ParachuteShape.frame(clusterFrame(k, p, clusterTilt(k, time, collapse)), pitch, bank);
+		if (drape <= 0.0) {
+			return q;
+		}
+		double[] f = clusterFlat(k, gore, u, s, outer, ground);
+		return new double[] {lerp(q[0], f[0], drape), lerp(q[1], f[1], drape), lerp(q[2], f[2], drape)};
+	}
+
+	/** Canopy k's heap on the ground: a single's heap, scaled, lying outward in canopy k's own direction. */
+	public static double[] clusterFlat(int k, int gore, double u, double s, boolean outer, double ground) {
+		double[] f = flat(gore, u, s, outer, 0.0);
+		double x = f[0] * CLUSTER_SCALE, z = f[2] * CLUSTER_SCALE + 0.6;
+		double a = 2.0 * Math.PI * k / CLUSTER, ca = Math.cos(a), sa = Math.sin(a);
+		return new double[] {x * ca + z * sa, ground + f[1], -x * sa + z * ca};
+	}
+
+	/** Where canopy k's lines meet (its link), in the load's frame: on the way down it is lowered toward {@code ground}. */
+	public static double[] clusterLink(int k, double time, double pitch, double bank, double collapse, double ground) {
+		double[] p = ParachuteShape.frame(clusterFrame(k, new double[] {0.0, 0.0, 0.0}, clusterTilt(k, time, collapse)), pitch, bank);
+		if (ground > -1.0E9) {
+			p[1] = lerp(p[1], ground, smooth(clamp(collapse, 0.0, 1.0)));
+		}
+		return p;
+	}
+
+	/** Canopy k's bag while it is pulled: rising from the load's top to where its streamer starts; null once out. */
+	public static double[] clusterBag(int k, double deploy, double time, double pitch, double bank) {
+		double d = clusterDeploy(k, deploy);
+		if (d >= BAG_TICKS) {
+			return null;
+		}
+		double q = cubicOut(clamp(d / BAG_TICKS, 0.0, 1.0));
+		double[] end = ParachuteShape.frame(clusterFrame(k, new double[] {0.0, LINE * 0.95, 0.0}, clusterTilt(k, time, 0.0)), pitch, bank);
+		return new double[] {lerp(0.0, end[0], q), lerp(0.4, end[1], q), lerp(0.0, end[2], q), 0.42 * CLUSTER_SCALE * (1.0 - 0.3 * q)};
+	}
+
 	// ---- curves ---------------------------------------------------------------------------------------------------------
 
 	static double backOut(double q) {
