@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=south,packed=true": {
+      "model": "radaraddon:block/drag_chute"
+    },
+    "facing=south,packed=false": {
+      "model": "radaraddon:block/drag_chute_spent"
+    },
+    "facing=west,packed=true": {
+      "model": "radaraddon:block/drag_chute",
+      "y": 90
+    },
+    "facing=west,packed=false": {
+      "model": "radaraddon:block/drag_chute_spent",
+      "y": 90
+    },
+    "facing=north,packed=true": {
+      "model": "radaraddon:block/drag_chute",
+      "y": 180
+    },
+    "facing=north,packed=false": {
+      "model": "radaraddon:block/drag_chute_spent",
+      "y": 180
+    },
+    "facing=east,packed=true": {
+      "model": "radaraddon:block/drag_chute",
+      "y": 270
+    },
+    "facing=east,packed=false": {
+      "model": "radaraddon:block/drag_chute_spent",
+      "y": 270
+    }
+  }
+}
