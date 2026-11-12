@@ -419,12 +419,17 @@ check("MianbaosModernwarfareModParticleTypes.ROCKETMISSILETRAIL_3.get()" in EX a
       and EX.count("MissileSmokeBudget.tryReserve(level, now, e.getId(),") == 2 and "VsPhysics.isLiveLevel(level) ? VsPhysics.shipAt(level, e.attach()) : null" in EX
       and "RetroCanopyEntity.attachWorld(ship, e.attach(), true)" in EX, "S8 exhaust: the arsenal's rocket flame and smoke, budgeted, at the pack as this client draws the ship")
 tk2 = body(CE, "public void tick() {")
-check("if (level().isClientSide()) {\n\t\t\tif (state() == FIRING) {\n\t\t\t\tRetroExhaust.tick(this);" in tk2,
+check("if (state() == FIRING) {\n\t\t\t\tRetroExhaust.tick(this);" in tk2 and tk2.index("if (level().isClientSide()) {") < tk2.index("RetroExhaust.tick(this);")
+      < tk2.index("if (!VsPhysics.isLiveLevel(level())) {"),
       "S8 the exhaust from the entity's client tick while pushing (not the render loop)")
 check("MianbaosModernwarfareModSounds.MISSILELAUNCH.get()" in pl, "S8 the arsenal's launch sound when the rockets light")
-lp = body(CR, "static Vec3 liftPoint(")
+lp = body(CE, "static Vec3 liftPoint(")
 check("!level.getBlockState(p.set(x, y, z)).isAir()" in lp and "for (int y = top; y >= bottom; y--) {" in lp and "in <= LIFT_INSET" in lp
-      and "VsPhysics.pointToWorld(ship, local, true)" in CR, "S8 slings to the hull's corner blocks (not the box's empty corners)")
+      and "VsPhysics.pointToWorld(ship, lift[i], true)" in CR, "S8 slings to the hull's corner blocks (not the box's empty corners)")
+check(lp.index("if (!level.hasChunk(x >> 4, z >> 4)) {") < lp.index("level.getBlockState("), "S8 PERF-4: a column not loaded is air (no read loads a chunk)")
+check("getBlockState" not in CR and "tankCorners(e.liftPoints(), ship, at, k)" in CR
+      and "if (lift == null || tickCount % LIFT_REFRESH == 0) {\n\t\t\t\tlift = findLift();" in body(CE, "public void tick() {"),
+      "S8 the corner blocks are looked for in the client tick now and then, never in the render loop")
 check("static final double PROBE_LEN = 1.5;" in CR, "S8 the probes: short altimeter heads (the firing height comes from the sink)")
 check('BLOCKS.register("retro_chute", RetroChuteBlock::new)' in REG and 'ITEMS.register("retro_chute"' in REG and 'BES.register("retro_chute"' in REG
       and 'ENTITIES.register("retro_canopy"' in REG and "BLOCKS.register(bus);" in REG and "BES.register(bus);" in REG, "S9 new ids only, registered")

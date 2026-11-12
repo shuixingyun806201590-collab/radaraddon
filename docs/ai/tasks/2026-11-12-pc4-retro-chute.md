@@ -32,6 +32,14 @@
   - D1：JS 与 Java 逐数比对一致，新增 `fireLead`、`rocket`、8.2 / 8.5 m 两个采样点。
 - 下面第 1 段之后的内容是 r1 的记录；其中点火高度、探杆、火焰的说法以本段为准。
 
+## 0a 集成审查跟进（PERF-4）
+- 集成会话审查时指出：吊索挂点扫描逐列调用 `level.getBlockState`。实际位置在 `RetroCanopyRenderer.liftPoint`（不在方块实体里），而且每帧都调用。
+- 改法：
+  - 扫描挪到 `RetroCanopyEntity` 的客户端 tick，每 20 tick 刷新一次，结果缓存为 `liftPoints()`；渲染器只读缓存，渲染循环里不再读方块。
+  - 列所在区块没加载就当空气（`level.hasChunk` 守卫），和 `world/LoadedBlocks` 一致（本分支还没有 `LoadedBlocks`，它只在 integrate 上）。
+  - 服务端从不扫描。
+- 测试：`test_retro_chute` 109/109。
+
 ## 玩家可见结果
 - **新方块"火箭反推伞包"**（`retro_chute`）：
   - 配方：烟花火箭 ×2 + 重型空投伞 + 铁块（`RHR / _I_`）。

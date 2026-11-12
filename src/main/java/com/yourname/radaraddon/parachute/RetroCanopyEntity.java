@@ -15,6 +15,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -57,6 +58,8 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 	/** Burnt out and this low (m): at most BRAKED_MAX ticks before the canopies are let go anyway. */
 	static final int BRAKED_MAX = 40;
 	static final double BRAKED_LOW = 2.0;
+	/** Client: how often the slings' ends are looked for again (ticks), how far in along the diagonal (columns). */
+	static final int LIFT_REFRESH = 20, LIFT_INSET = 2;
 	/** How far down the probes look (m); how far apart two packs on one ship may be and still share it. */
 	static final double PROBE_RANGE = 64.0, SHARE_RANGE = 48.0;
 	private static final EntityDataAccessor<Byte> STATE = SynchedEntityData.defineId(RetroCanopyEntity.class, EntityDataSerializers.BYTE);
@@ -67,6 +70,9 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 	private long shipId;
 	private BlockPos attach = BlockPos.ZERO;
 	private int age, stateAge, burn, touchTicks;
+	/** Client: the slings' ends on the hull (shipyard, one a corner), refreshed every LIFT_REFRESH ticks; null until found. */
+	@Nullable
+	private Vec3[] lift;
 	@Nullable
 	private Object applier;
 
@@ -165,6 +171,9 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 		age++;
 		stateAge++;
 		if (level().isClientSide()) {
+			if (lift == null || tickCount % LIFT_REFRESH == 0) {
+				lift = findLift();
+			}
 			if (state() == FIRING) {
 				RetroExhaust.tick(this);                                    // the arsenal's own rocket flame and smoke
 			}
@@ -260,6 +269,50 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 	}
 
 	// ---- for the renderer ------------------------------------------------------------------------------------------------
+
+	/** Client: the slings' ends on the hull (shipyard; [i]: corner sx = i & 2 ? max : min, sz = i & 1 ? max : min), or null. */
+	@Nullable
+	public Vec3[] liftPoints() {
+		return lift;
+	}
+
+	/** Client tick, now and then: the hull's lifting points at its four corners. */
+	@Nullable
+	private Vec3[] findLift() {
+		Object ship = VsPhysics.isLiveLevel(level()) ? VsPhysics.shipAt(level(), attach) : null;
+		AABB box = ship == null || VsPhysics.shipId(ship) != shipId ? null : VsPhysics.localBounds(ship);
+		if (box == null) {
+			return null;
+		}
+		Vec3[] out = new Vec3[4];
+		for (int i = 0; i < 4; i++) {
+			out[i] = liftPoint(level(), box, (i & 2) == 0 ? 1 : -1, (i & 1) == 0 ? 1 : -1);
+		}
+		return out;
+	}
+
+	/**
+	 * Shipyard: the top outer corner of the highest block near one corner of the hull's box ({@code sx, sz}: inward) - the
+	 * corner column, or, the corner cut away, a column or two in along the diagonal; the box's corner if none. A column
+	 * whose chunk is not loaded counts as air (PERF-4: reads never load a chunk).
+	 */
+	static Vec3 liftPoint(Level level, AABB box, int sx, int sz) {
+		int x0 = sx > 0 ? Mth.floor(box.minX) : Mth.floor(box.maxX) - 1, z0 = sz > 0 ? Mth.floor(box.minZ) : Mth.floor(box.maxZ) - 1;
+		int top = Mth.floor(box.maxY) - 1, bottom = Mth.floor(box.minY);
+		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+		for (int in = 0; in <= LIFT_INSET; in++) {
+			int x = x0 + sx * in, z = z0 + sz * in;
+			if (!level.hasChunk(x >> 4, z >> 4)) {
+				continue;
+			}
+			for (int y = top; y >= bottom; y--) {
+				if (!level.getBlockState(p.set(x, y, z)).isAir()) {
+					return new Vec3(x + 0.5 - sx * 0.4, y + 1.0, z + 0.5 - sz * 0.4);
+				}
+			}
+		}
+		return new Vec3(sx > 0 ? box.minX : box.maxX, box.maxY, sz > 0 ? box.minZ : box.maxZ);
+	}
 
 	/** Ticks since the pull. */
 	public double deployTicks(float pt) {

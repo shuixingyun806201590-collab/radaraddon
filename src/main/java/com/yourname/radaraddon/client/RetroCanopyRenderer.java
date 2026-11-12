@@ -13,7 +13,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
@@ -32,9 +31,6 @@ public final class RetroCanopyRenderer extends EntityRenderer<RetroCanopyEntity>
 	/** The ground probes' length (m): the altimeter heads hanging under the hull (the firing height is worked out from the sink). */
 	static final double PROBE_LEN = 1.5;
 	static final int PACK_RGB = 0x50573F, METAL_RGB = 0x3B3E42, NOZZLE_RGB = 0x24262A, BAND_RGB = 0xD8A72A, PROBE_RGB = 0x6B6E70;
-	/** How far in along the diagonal a sling looks for a corner block (columns). */
-	static final int LIFT_INSET = 2;
-
 	public RetroCanopyRenderer(EntityRendererProvider.Context ctx) {
 		super(ctx);
 		shadowRadius = 0.0F;
@@ -63,7 +59,7 @@ public final class RetroCanopyRenderer extends EntityRenderer<RetroCanopyEntity>
 		ms.translate(at.x - base.x, at.y - base.y, at.z - base.z);         // the pack's top, as this client draws the ship
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(RoundCanopyDraw.TEX));
 		AABB lb = ship == null ? null : VsPhysics.localBounds(ship);
-		double[][] corners = tankCorners(e.level(), ship, lb, at, k);
+		double[][] corners = tankCorners(e.liftPoints(), ship, at, k);
 		double ground = cut ? (e.groundY() - at.y) / k + 0.03 : Double.NEGATIVE_INFINITY;
 		double[] sw = RoundShape.swing(time, deploy);
 		double calm = 0.3 * (1.0 - collapse);                               // tens of tonnes swing little
@@ -88,35 +84,18 @@ public final class RetroCanopyRenderer extends EntityRenderer<RetroCanopyEntity>
 	}
 
 	/**
-	 * The slings' ends (render transform), in the cluster's frame (from the pack's top, a size down): at each of the hull's
-	 * four corners, the top of the highest block in the corner column (or, the corner cut away, a column or two in along
-	 * the diagonal) - the hull's lifting points, not the bounding box's empty corners.
+	 * The slings' ends (render transform), in the cluster's frame (from the pack's top, a size down): the hull's lifting
+	 * points the entity's client tick found ({@link RetroCanopyEntity#liftPoints}, shipyard; no block reads here, in the
+	 * render loop), or, none yet, round the pack.
 	 */
-	static double[][] tankCorners(Level level, Object ship, AABB lb, Vec3 at, double k) {
+	static double[][] tankCorners(Vec3[] lift, Object ship, Vec3 at, double k) {
 		double[][] out = new double[4][];
 		for (int i = 0; i < 4; i++) {
 			int sx = (i & 2) == 0 ? 1 : -1, sz = (i & 1) == 0 ? 1 : -1;      // inward
-			Vec3 local = lb == null ? null : liftPoint(level, lb, sx, sz);
-			Vec3 w = local == null ? null : VsPhysics.pointToWorld(ship, local, true);
+			Vec3 w = lift == null || ship == null ? null : VsPhysics.pointToWorld(ship, lift[i], true);
 			out[i] = w == null ? new double[] {-sx * 0.45 / k, 0.0, -sz * 0.45 / k} : new double[] {(w.x - at.x) / k, (w.y - at.y) / k, (w.z - at.z) / k};
 		}
 		return out;
-	}
-
-	/** Shipyard: the top outer corner of the highest block near one corner of the hull's box ({@code sx, sz}: inward). */
-	static Vec3 liftPoint(Level level, AABB lb, int sx, int sz) {
-		int x0 = sx > 0 ? Mth.floor(lb.minX) : Mth.floor(lb.maxX) - 1, z0 = sz > 0 ? Mth.floor(lb.minZ) : Mth.floor(lb.maxZ) - 1;
-		int top = Mth.floor(lb.maxY) - 1, bottom = Mth.floor(lb.minY);
-		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-		for (int in = 0; in <= LIFT_INSET; in++) {
-			int x = x0 + sx * in, z = z0 + sz * in;
-			for (int y = top; y >= bottom; y--) {
-				if (!level.getBlockState(p.set(x, y, z)).isAir()) {
-					return new Vec3(x + 0.5 - sx * 0.4, y + 1.0, z + 0.5 - sz * 0.4);
-				}
-			}
-		}
-		return new Vec3(sx > 0 ? lb.minX : lb.maxX, lb.maxY, sz > 0 ? lb.minZ : lb.maxZ);
 	}
 
 	/**
