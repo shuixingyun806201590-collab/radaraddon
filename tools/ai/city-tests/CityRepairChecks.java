@@ -19,7 +19,7 @@ public class CityRepairChecks {
         if (!ok) { failed++; System.out.println("FAIL " + what); }
     }
 
-    /** A small world: 'S' solid, 'W' water (holds a fluid: counts for the column's top, neither solid nor air), else air. */
+    /** A small world: 'S' solid, 'L' leaves (solid, covering nothing), 'W' water (neither solid nor air), else air. */
     static final class Box implements CityRepair.World {
         final Map<Long, Character> m = new HashMap<>();
         final Set<Long> keep = new HashSet<>();
@@ -35,12 +35,12 @@ public class CityRepairChecks {
             return this;
         }
 
-        public int top(int x, int z) {
-            for (int y = 120; y >= 0; y--) if (m.containsKey(key(x, y, z))) return y;
-            return Integer.MIN_VALUE;
+        public boolean solid(int x, int y, int z) {
+            Character c = m.get(key(x, y, z));
+            return c != null && (c == 'S' || c == 'L');
         }
 
-        public boolean solid(int x, int y, int z) {
+        public boolean cover(int x, int y, int z) {
             Character c = m.get(key(x, y, z));
             return c != null && c == 'S';
         }
@@ -88,6 +88,21 @@ public class CityRepairChecks {
         Box hill = new Box();
         for (int x = 0; x <= 20; x++) hill.fill(x, x, 40, 60 + x / 2, 0, 20, 'S');
         check(CityRepair.kind(hill, 10, 65, 10) == CityRepair.GROUND, "kind: a street up a hill (1 in 2) is ground");
+        Box more = town();
+        more.fill(9, 9, 78, 78, 10, 16, 'S');                                   // a cornice 14 over the pavement beside the house
+        check(CityRepair.kind(more, 9, 64, 12) == CityRepair.GROUND, "kind: the pavement under a cornice is ground");
+        more.fill(3, 7, 68, 71, 3, 7, 'L');                                     // a street tree's crown
+        check(CityRepair.kind(more, 5, 64, 5) == CityRepair.GROUND, "kind: the street under a tree's crown is ground (leaves cover nothing)");
+        more.fill(30, 40, 60, 64, 0, 10, ' ');                                  // a terrace 4 lower beside the street at x 29
+        check(CityRepair.kind(more, 29, 64, 5) == CityRepair.GROUND, "kind: a street at the top of a terrace's drop is ground");
+        more.fill(0, 6, 65, 67, 20, 20, 'S');                                   // a garden wall, one thick, 3 high
+        check(CityRepair.kind(more, 3, 67, 20) == CityRepair.BUILDING, "kind: a garden wall's top is a building's (it stands up from the ground)");
+        check(CityRepair.kind(more, 10, 69, 12) == CityRepair.BUILDING, "kind: a wall's top course under a flat roof is a building's");
+        Box row = new Box().fill(0, 40, 50, 64, 0, 40, 'S');                   // two houses sharing a party wall 3 thick
+        row.fill(10, 26, 65, 72, 10, 16, 'S').fill(11, 16, 65, 71, 11, 15, ' ').fill(20, 25, 65, 71, 11, 15, ' ');
+        check(CityRepair.kind(row, 18, 67, 13) == CityRepair.BUILDING, "kind: a party wall 3 thick between two houses is a building's (rooms beside it)");
+        more.fill(18, 18, 67, 67, 4, 8, 'S');                                   // a balcony 3 over the pavement, one deep
+        check(CityRepair.kind(more, 18, 64, 6) == CityRepair.GROUND, "kind: the pavement under a balcony is ground");
         Box bridge = new Box().fill(0, 40, 40, 50, 0, 40, 'S').fill(0, 40, 51, 62, 0, 40, 'W').fill(0, 40, 66, 66, 18, 20, 'S');
         check(CityRepair.kind(bridge, 20, 66, 19) == CityRepair.BUILDING, "kind: a narrow bridge deck over water is a building's");
         bridge.fill(0, 40, 66, 66, 10, 28, 'S');

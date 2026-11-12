@@ -20,7 +20,8 @@ import java.util.zip.GZIPOutputStream;
  * water surface = WORLD_SURFACE_WG height - 1 where it is above the ground. Writes one gzip file per site:
  * "CTD1", int x0, z0, size, sea, then size*size shorts ground, size*size shorts water (-32768 = none), row x-major (as CityHeights).
  * Usage: java CityTerrainDump <seed> <outDir> <size> [ranks] [kinds]: ranks (default 1) the best sites per kind to dump (the
- * second and on as mc-kind-1, mc-kind-2: the next sites the game would try after rejecting one), kinds a comma list to keep.
+ * second and on as mc-kind-1, mc-kind-2: the next sites the game would try after rejecting one), kinds a comma list to keep
+ * (user 11-12: also badlands, desert, snowy, savanna, swamp, windswept, jungle, cherry: by the biome at the centre).
  */
 public class CityTerrainDump {
     static NoiseBasedChunkGenerator gen;
@@ -31,6 +32,19 @@ public class CityTerrainDump {
     static String biome(int x, int z) {
         Holder<Biome> b = biomes.getNoiseBiome(x >> 2, 64 >> 2, z >> 2, rs.sampler());
         return b.unwrapKey().map(k -> k.location().getPath()).orElse("?");
+    }
+
+    /** User 11-12: a site kind by the biome at the centre (asked for by name in the kinds list), or null. */
+    static String biomeKind(String b) {
+        if (b.contains("badlands")) return "badlands";
+        if (b.equals("desert")) return "desert";
+        if (b.equals("snowy_plains") || b.equals("snowy_taiga") || b.equals("ice_spikes")) return "snowy";
+        if (b.equals("savanna_plateau") || b.equals("windswept_savanna")) return "savanna";
+        if (b.contains("swamp")) return "swamp";
+        if (b.startsWith("windswept")) return "windswept";
+        if (b.contains("jungle")) return "jungle";
+        if (b.equals("cherry_grove")) return "cherry";
+        return null;
     }
 
     static int ground(int x, int z) { return gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, h, rs) - 1; }
@@ -56,7 +70,10 @@ public class CityTerrainDump {
         for (int x = -6144; x <= 6144; x += 192)
             for (int z = -6144; z <= 6144; z += 192) {
                 String c = biome(x, z);
-                if (c.contains("ocean") || c.contains("river") || c.equals("beach") || c.contains("swamp") || c.contains("peaks") || c.contains("slopes")) continue;
+                if (c.contains("ocean") || c.contains("river") || c.equals("beach") || c.contains("peaks") || c.contains("slopes")) continue;
+                String byBiome = biomeKind(c);                // user 11-12: towns on every kind of ground, by the biome at the centre
+                if (byBiome != null && keep != null && keep.contains(byBiome)) { found.computeIfAbsent(byBiome, k -> new ArrayList<>()).add(new int[]{x, z}); continue; }
+                if (c.contains("swamp")) continue;
                 int river = 0, river48 = 0, ocean = 0, beach = 0, hills = 0, ringN = 0;
                 for (int r : new int[]{24, 48, 72})
                     for (int k = 0; k < 16; k++) {
@@ -95,7 +112,8 @@ public class CityTerrainDump {
                 if (n < 12) continue;
                 double mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
                 // hills: the most relief a town is still sited on; the others: the flattest
-                double cost = e.getKey().startsWith("hills") || e.getKey().endsWith("hills") ? Math.abs(sd - 9) : sd + wet * 0.3;
+                String kd = e.getKey();
+                double cost = kd.startsWith("hills") || kd.endsWith("hills") || kd.equals("windswept") || kd.equals("badlands") || kd.equals("cherry") ? Math.abs(sd - 9) : sd + wet * 0.3;
                 ranked.add(new double[]{cost, c[0], c[1]});
             }
             ranked.sort(Comparator.comparingDouble(r -> r[0]));

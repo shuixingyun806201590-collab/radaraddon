@@ -38,7 +38,7 @@
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
-- 11-09 S4a/屋顶/RD-12/CITY-32已合;待合feat/city-slow-repair(含RD-13):[RD-13](工作经验/lessons/campaign-roads-rd13.md)跨海桥直线不限长,[CITY-33](docs/ai/tasks/2026-11-09-city33-slow-repair.md)城被炸后自修
+- 11-12 RD-13/CITY-33已合;待合feat/terrain-bench:[真实地形台](工作经验/lessons/terrain-bench-1112.md)路网8地形+城投弹21城,路基3处与城修判断升级
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。
