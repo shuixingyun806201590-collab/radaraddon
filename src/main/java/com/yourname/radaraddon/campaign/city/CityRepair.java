@@ -43,14 +43,17 @@ public final class CityRepair {
         return d >= HOUSES_AFTER ? MENDED : d >= STREETS_AFTER ? CREW : WAITING;
     }
 
-    /** The world as it stands (or stood), read-only. */
+    /** The world as it stands (or stood), read-only; a cell in a chunk not loaded reads as neither solid nor air. */
     public interface World {
-        /** y of the highest block that stops movement (or holds a fluid) in the column, Integer.MIN_VALUE when unknown. */
-        int top(int x, int z);
-
+        /** Stops movement (blocksMotion). */
         boolean solid(int x, int y, int z);
 
         boolean air(int x, int y, int z);
+
+        /** Covers what is under it: solid, and not leaves (a street under a tree's crown is still out of doors). */
+        default boolean cover(int x, int y, int z) {
+            return solid(x, y, z);
+        }
 
         /** A cell to leave empty: other damage still to go back there (a crater in the street beside the house). */
         default boolean keep(int x, int y, int z) {
@@ -58,24 +61,53 @@ public final class CityRepair {
         }
     }
 
+    /** How high over a walking surface a roof still makes it indoors (a hall's ceiling; a cornice higher up does not). */
+    public static final int COVER = 10;
+
     /**
-     * GROUND or BUILDING for a block about to be broken (the world still whole). Ground: only solid blocks stand over it up to its
-     * column's top, that top is within 2 of the lowest top in the 5×5 round it, and 3 solid blocks lie under it - a street, a square,
-     * a quay, the fill under them. A wall, a floor under a ceiling, a roof, a lamp post, a bridge deck: a building's.
+     * GROUND or BUILDING for a block about to be broken (the world still whole). Ground - a street, a square, a quay, the fill under
+     * them - when all of:
+     * <ol>
+     * <li>3 solid blocks under it: not a floor over a room, a roof, a deck over water;</li>
+     * <li>the walking surface over it (the top of its solid run, however deep the fill: within 32) with 4 of the 9 cells of its 3×3
+     * solid from under the surface down to the block (3 at least, 8 at most): not a post, a wall's top, standing up from the
+     * ground;</li>
+     * <li>buried under its surface: no covered air (a room) in the 5×5 round it from its height up (6 rows): not a party wall
+     * between two houses, however thick;</li>
+     * <li>out of doors: nothing covering the surface within {@link #COVER} (leaves do not), or 3 of its 8 neighbours so (the
+     * pavement under an awning or a balcony beside the street) - a floor under a roof is a building's.</li>
+     * </ol>
+     * User 11-12 bench (CityBlastChecks, 13 towns on synthetic and real ground): the first rule (the column's top within 2 of the
+     * lowest round it, solid up to it) made 11-29% of the street paving and its fill a building's - under cornices and balconies,
+     * beside a terrace's drop, fill deeper than 4 on hills and quays.
      */
     public static int kind(World w, int x, int y, int z) {
-        int top = w.top(x, z);
-        if (top == Integer.MIN_VALUE || top < y) return BUILDING;
-        int low = top;
-        for (int dx = -2; dx <= 2; dx++)
-            for (int dz = -2; dz <= 2; dz++) {
-                int t = w.top(x + dx, z + dz);
-                if (t != Integer.MIN_VALUE) low = Math.min(low, t);
+        int top = y;
+        while (top < y + 32 && w.solid(x, top + 1, z)) top++;
+        if (w.solid(x, top + 1, z)) return BUILDING;
+        for (int k = y - 1; k >= y - 3; k--) if (!w.solid(x, k, z)) return BUILDING;
+        int held = 0, lowest = Math.max(Math.min(top - 3, y), top - 8);
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++) {
+                boolean on = true;
+                for (int k = top - 1; k >= lowest && on; k--) on = w.solid(x + dx, k, z + dz);
+                if (on) held++;
             }
-        if (top - low > 2) return BUILDING;
-        for (int k = y + 1; k <= top; k++) if (!w.solid(x, k, z)) return BUILDING;
-        for (int k = y - 1; k >= y - 3; k--) if (!w.solid(x, k, z)) return BUILDING;   // a flat roof, a deck over water: hollow under
-        return GROUND;
+        if (held < 4) return BUILDING;
+        for (int k = y; k < Math.min(top, y + 6); k++)                // buried: a room beside it at its height is a building's
+            for (int dx = -2; dx <= 2; dx++)
+                for (int dz = -2; dz <= 2; dz++)
+                    if (w.air(x + dx, k, z + dz) && !open(w, x + dx, k, z + dz)) return BUILDING;
+        if (open(w, x, top, z)) return GROUND;
+        int open = 0;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if ((dx != 0 || dz != 0) && open(w, x + dx, top, z + dz)) open++;
+        return open >= 3 ? GROUND : BUILDING;
+    }
+
+    /** Nothing covers (x, z) within COVER over y. */
+    static boolean open(World w, int x, int y, int z) {
+        for (int k = y + 1; k <= y + COVER; k++) if (w.cover(x, k, z)) return false;
+        return true;
     }
 
     /**

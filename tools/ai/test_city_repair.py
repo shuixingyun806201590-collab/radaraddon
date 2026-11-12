@@ -27,9 +27,11 @@ def check(ok, what):
 # ---------------------------------------------------------------- 1. the rules
 RULE_MUTANTS = {
     'no-quiet': ('long d = now - Math.max(quiet, t);', 'long d = now - t;', 'starts it again'),
-    'ground-anywhere': ('if (top - low > 2) return BUILDING;', '', "a house's wall"),
-    'no-gap': ('for (int k = y + 1; k <= top; k++) if (!w.solid(x, k, z)) return BUILDING;', '', 'under a canopy'),
-    'no-hollow': ('for (int k = y - 1; k >= y - 3; k--) if (!w.solid(x, k, z)) return BUILDING;', '', 'flat roof'),
+    'no-held': ('        if (held < 4) return BUILDING;\n', '', 'lamp post'),
+    'no-room': ('if (w.air(x + dx, k, z + dz) && !open(w, x + dx, k, z + dz)) return BUILDING;', '{}', 'party wall'),
+    'never-outdoors': ('return open >= 3 ? GROUND : BUILDING;', 'return BUILDING;', 'balcony'),
+    'leaves-cover': ('for (int k = y + 1; k <= y + COVER; k++) if (w.cover(x, k, z)) return false;', 'for (int k = y + 1; k <= y + COVER; k++) if (w.solid(x, k, z)) return false;', "tree's crown"),
+    'cover-low': ('public static final int COVER = 10;', 'public static final int COVER = 3;', 'floor under the roof'),
     'players-given-back': ('        return ground;\n    }', '        return true;\n    }', "a player's own block"),
     'into-anything': ('        if (!empty) return false;\n', '', 'something stands there'),
     'through-holes': ('if (!w.air(x, k, z) || holes.contains(key(x, k, z)) || w.keep(x, k, z)) break;', 'if (!w.air(x, k, z) || w.keep(x, k, z)) break;', 'through a broken block'),

@@ -258,7 +258,13 @@ public final class RoadParams {
             /** RD-13 (user 11-09 "彻底开放跨海桥"): sea bridges limited again (800 blocks at most, 2 truss crossings a zone; longer water a ferry). */
             MUT_SEA_LIMITS = 51,
             /** RD-13: the centerline takes a sample's profile from the spline parameter, as before (a long straight bridge's ramps came early). */
-            MUT_SPLINE_PROFILE = 52;
+            MUT_SPLINE_PROFILE = 52,
+            /** User 11-12 real-ground bench: a road over a drop of 2 that no bank reaches (water first) is not walled, as before (only 3). */
+            MUT_SHORE_FACE = 53,
+            /** User 11-12 real-ground bench: a bank's edge as before: no railing where it stops over ground falling away, no wall where it fills nothing. */
+            MUT_SHORT_BANK = 54,
+            /** User 11-12 real-ground bench: a column tied between two samples keeps the first even where it is soft ground for it (a hole in a viaduct's deck at a bend). */
+            MUT_SOFT_TIE = 55;
 
 
     /** Batter columns beyond the flat cutWiden shelf (RD-3 round 6). */

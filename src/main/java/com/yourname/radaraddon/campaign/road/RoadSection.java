@@ -137,7 +137,13 @@ public final class RoadSection {
                 // where no bank reaches this column (a road along a cliff, a dip closed at its rim, water beside the road) the column
                 // outside the shoulder is a wall up to the road with a railing on it: the road on fill stands like a bridge, 9 wide
                 // between its railings (the shoulder inside is walled by the same test: CampaignRoads' column owners may differ)
-                if (!keep && !elevated && banks && !other && k2 == 1 && y - 1 - fr >= 3 && face == Integer.MIN_VALUE) {
+                // (a face of 2 blocks too, the road's top one over the ground's first free cell: user 11-12 real-ground bench, a road
+                // along a shore whose bank met the water first stood with a bare face 2 high over the strip of dry shore; it took 4)
+                // (and where the bank's face here, the first column out, lies more than one under the road's top or under this column's
+                // ground: a bank from a farther sample, the near ones' met the ground at once - user 11-12 river bench, a shoulder 3 over
+                // the bank or the ground beside it, bare)
+                if (!keep && !elevated && banks && !other && k2 == 1 && y - 1 - fr >= (p.mut(RoadParams.MUT_SHORE_FACE) ? 3 : 1)
+                        && (face == Integer.MIN_VALUE || !p.mut(RoadParams.MUT_SHORT_BANK) && (face < fr || face < y - 2))) {
                     for (int yy = Math.max(ground.minY(), fr); yy <= y - 1 && !keep; yy++) {
                         int cls = ground.classify(x, yy, z);
                         if (cls == RoadGroundProbe.KEEP) keep = true;
@@ -156,6 +162,12 @@ public final class RoadSection {
                         int cls = ground.classify(x, yy, z);
                         if (cls == RoadGroundProbe.KEEP) keep = true;
                         else buf = add(buf, n++, x, yy, z, yy == face && !wet ? RoadKind.OP_TOPSOIL : RoadKind.OP_FILL, lateral);
+                    }
+                    // user 11-12 real-ground bench: the bank's edge over ground falling away faster than it (an island's 1:3 slope
+                    // across a bend: no bank there) is railed, as a wall the bank cannot meet the ground from is
+                    if (!keep && !p.mut(RoadParams.MUT_SHORT_BANK) && bankEdge(line, i, x, z, hw + sh, ground, face)) {
+                        int cls = ground.classify(x, face + 1, z);
+                        if (cls == RoadGroundProbe.AIR || cls == RoadGroundProbe.PLANT) buf = add(buf, n++, x, face + 1, z, RoadKind.OP_RAIL, lateral);
                     }
                 }
                 if (!keep && lift && cleared != Integer.MIN_VALUE) { cnt[0] = n; int[] b = plants(ground, x, cleared + 1, z, buf, cnt, lateral); if (b == null) keep = true; else { buf = b; n = cnt[0]; } }
@@ -325,9 +337,30 @@ public final class RoadSection {
         for (int j = Math.max(0, i - w); j < Math.min(line.n, i + w + 1); j++) {
             if (RoadKind.elevated(line.kind[j]) || !RoadKind.built(line.kind[j])) continue;
             int k = (int) Math.round(Math.hypot(x - line.x[j], z - line.z[j])) - hard;
-            if (k >= 1 && line.y[j] - 1 - k > face && k <= bankMeets(line, j, side(line, j, x, z), ground, hard)) face = line.y[j] - 1 - k;
+            if (k < 1 || line.y[j] - 1 - k <= face) continue;
+            int meet = bankMeets(line, j, side(line, j, x, z), ground, hard);
+            if (meet >= 0 && k <= meet) face = line.y[j] - 1 - k;
         }
         return face;
+    }
+
+    /**
+     * User 11-12: a bank column at (x, z), its face at {@code face}, stands at the bank's edge over a drop: a neighbour farther from
+     * sample i's centreline lies 2 or more lower (3 by water: a quay's edge) - no bank there, one filling nothing (its ground, its
+     * water's surface counting), or one whose face is 2 lower (a farther sample's: the near one's bank met the ground).
+     */
+    static boolean bankEdge(RoadLine line, int i, int x, int z, int hard, RoadGroundProbe ground, int face) {
+        double d0 = Math.hypot(x - line.x[i], z - line.z[i]);
+        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int nx = x + d[0], nz = z + d[1];
+            if (Math.hypot(nx - line.x[i], nz - line.z[i]) <= d0 || !ground.loaded(nx, nz) || ground.road(nx, nz)) continue;   // inward, unknown, a road
+            int f = ground.floor(nx, nz), top = f;
+            while (top < f + 64 && ground.classify(nx, top, nz) == RoadGroundProbe.FLUID) top++;
+            int fn = bankFace(line, i, nx, nz, hard, ground);
+            int laid = fn != Integer.MIN_VALUE && fn >= f ? fn : top - 1;          // its bank's face, or its ground (the water's surface)
+            if (face - laid >= (top > f ? 3 : 2)) return true;                     // no bank there, one that fills nothing, or one 2 lower
+        }
+        return false;
     }
 
     /** RD-10: which side of sample i's centreline (x, z) lies on: 0 along its left normal (-dz, dx), 1 the other. */
@@ -386,6 +419,10 @@ public final class RoadSection {
         int from = section * SECTION, to = Math.min(line.n, from + SECTION);
         int hw = p.halfWidth, sh = p.shoulders();
         boolean trees = !p.mut(RoadParams.MUT_NO_TREE), bat = !p.mut(RoadParams.MUT_NARROW);
+        // user 11-12 real-ground bench: at a tie the sample that lays the column as road body (a deck to its rails, pavement and
+        // shoulders) takes it from one for which it is soft ground: where a viaduct began at a bend a ground sample took its deck's
+        // outer row (5 from both) and laid nothing there, a hole in the deck
+        int[] tie = p.mut(RoadParams.MUT_SOFT_TIE) ? null : new int[]{hw + 3, hw + sh};
         for (int i = Math.max(0, from); i < to; i++) {
             byte k = line.kind[i];
             if (!RoadKind.built(k)) continue;
@@ -396,7 +433,7 @@ public final class RoadSection {
             int soft = hard + (RoadKind.elevated(k) ? (trees ? p.treeReach : 0) : Math.max(bat ? p.cutWiden + p.batterCols() : 0, trees ? p.treeReach : 0));
             for (int l = -soft; l <= soft; l++) {
                 int x = (int) Math.round(line.x[i] + nx * l), z = (int) Math.round(line.z[i] + nz * l);
-                put(cols, x, z, Math.abs(l), line.y[i], k, i);
+                put(cols, x, z, Math.abs(l), line.y[i], k, i, tie);
             }
         }
         // close gaps on curves: a pavement column's 4-neighbours become at least shoulder; RD-3: on a bridge the whole deck (holes in
@@ -407,10 +444,10 @@ public final class RoadSection {
             for (int[] c : cols.values().toArray(new int[0][])) {
                 if (c[0] > (RoadKind.elevated((byte) c[2]) ? hw + 2 : hw) || pass > 0 && !RoadKind.elevated((byte) c[2])) continue;
                 int x = c[4], z = c[5];
-                put(cols, x + 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
-                put(cols, x - 1, z, c[0] + 1, c[1], (byte) c[2], c[3]);
-                put(cols, x, z + 1, c[0] + 1, c[1], (byte) c[2], c[3]);
-                put(cols, x, z - 1, c[0] + 1, c[1], (byte) c[2], c[3]);
+                put(cols, x + 1, z, c[0] + 1, c[1], (byte) c[2], c[3], tie);
+                put(cols, x - 1, z, c[0] + 1, c[1], (byte) c[2], c[3], tie);
+                put(cols, x, z + 1, c[0] + 1, c[1], (byte) c[2], c[3], tie);
+                put(cols, x, z - 1, c[0] + 1, c[1], (byte) c[2], c[3], tie);
             }
         // RD-3 round 6 (screenshot: pillars left in a cut): rounded cross-sections of a diagonal road miss columns beyond the
         // pavement too, and at a section end a far sample of the curve may hold a column with a big lateral: every column is at most
@@ -420,10 +457,10 @@ public final class RoadSection {
                 if (c[0] <= hw || RoadKind.elevated((byte) c[2])) continue;
                 int x = c[4], z = c[5], l = c[0] + 1, y = c[1], i = c[3];
                 byte k = (byte) c[2];
-                put(cols, x + 1, z, l, y, k, i);
-                put(cols, x - 1, z, l, y, k, i);
-                put(cols, x, z + 1, l, y, k, i);
-                put(cols, x, z - 1, l, y, k, i);
+                put(cols, x + 1, z, l, y, k, i, tie);
+                put(cols, x - 1, z, l, y, k, i, tie);
+                put(cols, x, z + 1, l, y, k, i, tie);
+                put(cols, x, z - 1, l, y, k, i, tie);
             }
         return cols;
     }
@@ -447,7 +484,7 @@ public final class RoadSection {
     static long columnSig(RoadParams p) {
         return p.halfWidth | (long) p.shoulders() << 8 | (long) p.treeReach << 16 | (long) p.cutWiden << 24 | (long) p.batterCols() << 32
                 | (p.mut(RoadParams.MUT_NO_TREE) ? 1L << 48 : 0) | (p.mut(RoadParams.MUT_NARROW) ? 1L << 49 : 0) | (p.mut(RoadParams.MUT_SHORT_BATTER) ? 1L << 50 : 0)
-                | (p.mut(RoadParams.MUT_DECK_ONE_PASS) ? 1L << 51 : 0);
+                | (p.mut(RoadParams.MUT_DECK_ONE_PASS) ? 1L << 51 : 0) | (p.mut(RoadParams.MUT_SOFT_TIE) ? 1L << 52 : 0);
     }
 
     /** Top-level holder (project rule: data the tick path uses is a top-level class). */
@@ -780,11 +817,16 @@ public final class RoadSection {
         return buf;
     }
 
-    private static void put(Map<Long, int[]> cols, int x, int z, int lateral, int y, byte kind, int i) {
+    private static void put(Map<Long, int[]> cols, int x, int z, int lateral, int y, byte kind, int i, int[] tie) {
         long key = key(x, z);
         int[] c = cols.get(key);
         if (c == null) cols.put(key, new int[]{lateral, y, kind, i, x, z});
-        else if (lateral < c[0]) { c[0] = lateral; c[1] = y; c[2] = kind; c[3] = i; }
+        else if (lateral < c[0] || tie != null && lateral == c[0] && lateral <= body(kind, tie) && c[0] > body((byte) c[2], tie)) { c[0] = lateral; c[1] = y; c[2] = kind; c[3] = i; }
+    }
+
+    /** The farthest lateral a sample of this kind lays as road body: {deck to its rails, pavement and shoulders}. */
+    private static int body(byte kind, int[] tie) {
+        return RoadKind.elevated(kind) ? tie[0] : tie[1];
     }
 
     private static int[] add(int[] buf, int n, int x, int y, int z, int kind, int lateral) {
