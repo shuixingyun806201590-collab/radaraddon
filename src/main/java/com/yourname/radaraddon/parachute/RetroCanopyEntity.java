@@ -1,10 +1,10 @@
 package com.yourname.radaraddon.parachute;
 
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
@@ -39,8 +39,9 @@ import javax.annotation.Nullable;
  * No packets of our own. Transient (not saved): the block entity respawns it, open, if a reload loses it mid-air.
  * <ul>
  * <li>{@link #OPEN}: opening, then the steady sink; the probes hang out.</li>
- * <li>{@link #FIRING}: the rockets burn (flame and smoke at the pack, dust at the ground).</li>
- * <li>{@link #BRAKED}: burnt out, settling the last bit.</li>
+ * <li>{@link #FIRING}: the rockets push (RetroExhaust: the bread arsenal's rocket flame and smoke at the pack, its smoke
+ * blown off the ground); back to OPEN while they idle.</li>
+ * <li>{@link #BRAKED}: stopped sinking (or out of fuel), settling the last bit.</li>
  * <li>{@link #CUT}: down - the canopies are let go and collapse round the tank; the pack's block is spent.</li>
  * </ul>
  * Top-level class.
@@ -163,7 +164,13 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 		super.tick();
 		age++;
 		stateAge++;
-		if (level().isClientSide() || !VsPhysics.isLiveLevel(level())) {
+		if (level().isClientSide()) {
+			if (state() == FIRING) {
+				RetroExhaust.tick(this);                                    // the arsenal's own rocket flame and smoke
+			}
+			return;
+		}
+		if (!VsPhysics.isLiveLevel(level())) {
 			return;
 		}
 		if (state() == CUT) {
@@ -198,22 +205,24 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 		double groundY = (hull != null ? hull.minY : getY()) - height;     // the ground under the hull
 		double open = RetroMath.open(age);
 		double[] drag = RetroMath.drag(new double[] {v.x, v.y, v.z}, mass, open);
-		double thrust = 0.0;
+		// the rockets: lit by the time left to the ground at its own sink (RetroMath.rocket), idle while the canopies brake
+		// enough, out for good once it stops sinking or the fuel (BURN_TICKS of thrust) is gone
 		byte st = state();
-		if (st == OPEN && age > RetroMath.BAG_TICKS && RetroMath.shouldFire(v.y, height)) {
-			setState(FIRING);
-			st = FIRING;
-			burn = 0;
-			level().playSound(null, getX(), getY() + LIFT, getZ(), SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.BLOCKS, 4.0F, 0.5F);
-			level().playSound(null, getX(), getY() + LIFT, getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 1.5F, 1.4F);
-		}
-		if (st == FIRING) {
-			thrust = RetroMath.thrust(mass, v.y, height, drag[1]);
-			burn++;
-			exhaust(groundY);
-			if (thrust <= 0.0 || burn > RetroMath.BURN_TICKS) {
-				setState(BRAKED);
+		double thrust = st != BRAKED && age > RetroMath.BAG_TICKS ? RetroMath.rocket(mass, v.y, height, drag[1]) : 0.0;
+		if (thrust > 0.0) {
+			if (st != FIRING) {
+				setState(FIRING);
+				st = FIRING;
+				level().playSound(null, getX(), getY() + LIFT, getZ(), MianbaosModernwarfareModSounds.MISSILELAUNCH.get(), SoundSource.BLOCKS, 4.0F, 0.6F);
 			}
+			entityData.set(GROUND_Y, (float) groundY);                     // the clients' dust (RetroExhaust)
+			if (++burn > RetroMath.BURN_TICKS) {
+				setState(BRAKED);
+				st = BRAKED;
+			}
+		} else if (st == FIRING) {
+			st = burn > 0 && v.y >= -RetroMath.STOP_SPEED ? BRAKED : OPEN;  // stopped: out; else idle until the lead again
+			setState(st);
 		}
 		if (applier == null) {
 			applier = VsPhysics.attachApplier(ship);
@@ -235,21 +244,6 @@ public class RetroCanopyEntity extends Entity implements IEntityAdditionalSpawnD
 		if (touchTicks >= RetroMath.TOUCH_TICKS && age > RetroMath.DEPLOY_TICKS || st == BRAKED && stateAge > BRAKED_MAX && height < BRAKED_LOW) {
 			cut(groundY);
 		}
-	}
-
-	/** Server: the rockets' flame and smoke under the pack's nozzles (RetroCanopyRenderer), the dust they raise round the tank. */
-	private void exhaust(double groundY) {
-		if (!(level() instanceof ServerLevel sl)) {
-			return;
-		}
-		double y = getY() + LIFT - 1.0;
-		for (int k = 0; k < 4; k++) {
-			double nx = getX() + (k % 2 == 0 ? -0.2 : 0.2), nz = getZ() + (k < 2 ? -0.2 : 0.2);
-			sl.sendParticles(ParticleTypes.FLAME, nx, y - 0.3, nz, 3, 0.05, 0.15, 0.05, 0.02);
-			sl.sendParticles(ParticleTypes.LARGE_SMOKE, nx, y - 1.2, nz, 2, 0.2, 0.4, 0.2, 0.02);
-		}
-		sl.sendParticles(ParticleTypes.CLOUD, getX(), groundY + 0.3, getZ(), 10, 2.5, 0.1, 2.5, 0.08);
-		sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, getX(), groundY + 0.5, getZ(), 2, 2.0, 0.2, 2.0, 0.01);
 	}
 
 	/** Down (or lost): let the canopies go where they are, their ground at {@code groundY}; the pack is spent. */

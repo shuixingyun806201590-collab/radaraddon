@@ -13,9 +13,13 @@ package com.yourname.radaraddon.parachute;
  * {@link #DESIGN_SINK} up to {@link #DESIGN_MASS}, faster for a heavier one; opening over {@link #DEPLOY_TICKS}, the
  * pull never over {@link #MAX_PULL_G} g net (the opening shock spread out). They also right the load
  * ({@link #upright}, on {@link #inertia}).</li>
- * <li>Retro rockets: they light when the probes say the ground is as near as a {@link #A_FIRE} braking needs
- * ({@link #shouldFire}); then each tick the thrust asks for just the deceleration that ends at zero speed on the ground
- * ({@link #thrust}), never more than {@link #A_MAX}, for at most {@link #BURN_TICKS}.</li>
+ * <li>Retro rockets (user 11-12 "根据自身下降速率来推出多久开始反推 而且不可能像动画那样离地面这么近才反推"): from its own
+ * sink rate the load works out how long the burn takes at a gentle {@link #A_FIRE} braking, and so how many seconds
+ * before the ground it must light ({@link #fireLead}: half the burn - a steady braking covers half the distance the
+ * steady sink would); it lights when the time left to the ground at that sink comes down to it ({@link #shouldFire}) -
+ * metres up, not at the last moment (60 t: about 8 m, a 2 s burn). Then each tick the thrust asks for just the
+ * deceleration that ends at zero speed on the ground ({@link #thrust}), never more than {@link #A_MAX}; idle while the
+ * canopies alone brake enough ({@link #rocket}); at most {@link #BURN_TICKS} ticks of thrust in all.</li>
  * <li>Down: within {@link #TOUCH} of the ground and slower than {@link #TOUCH_SPEED} for {@link #TOUCH_TICKS} ticks - the
  * canopies are released.</li>
  * </ul>
@@ -31,9 +35,12 @@ public final class RetroMath {
 	/** Opening: ticks to full drag (after BAG_TICKS of line stretch); the most net deceleration the canopies give (g). */
 	public static final int DEPLOY_TICKS = 30, BAG_TICKS = 4;
 	public static final double MAX_PULL_G = 4.0;
-	/** Retro rockets: the braking they light for, the most they give (m/s^2), how long they can burn (ticks). */
-	public static final double A_FIRE = 22.0, A_MAX = 40.0, FIRE_MARGIN = 0.4, STOP_SPEED = 0.3;
-	public static final int BURN_TICKS = 30;
+	/**
+	 * Retro rockets: the braking they light for (m/s^2, 0.4 g - a long, even burn), the most they give, the height (m) they
+	 * light the earlier by, the sink they stop at (m/s), how long they can burn (ticks).
+	 */
+	public static final double A_FIRE = 4.0, A_MAX = 40.0, FIRE_MARGIN = 0.4, STOP_SPEED = 0.3;
+	public static final int BURN_TICKS = 120;
 	/** Deploy: falling faster than this (m/s, down is negative) for FALL_TICKS ticks, with this much air below (m). */
 	public static final double FALL_TRIGGER = -12.0, MIN_HEIGHT = 20.0;
 	public static final int FALL_TICKS = 5;
@@ -76,9 +83,20 @@ public final class RetroMath {
 		return fastTicks >= FALL_TICKS && height >= MIN_HEIGHT;
 	}
 
-	/** Light the rockets: sinking at {@code vy} (m/s, negative), the ground {@code height} (m) below - the braking it needs has reached A_FIRE. */
+	/**
+	 * How long before the ground (s), at the sink {@code vy} (m/s), the rockets must light: the burn from that sink at
+	 * A_FIRE takes {@code |vy| / A_FIRE}, and covers the distance the sink would in half that.
+	 */
+	public static double fireLead(double vy) {
+		return Math.abs(vy) / (2.0 * A_FIRE);
+	}
+
+	/**
+	 * Light the rockets: sinking at {@code vy} (m/s, negative) with the ground {@code height} (m) below, the time left to
+	 * the ground at that sink has come down to {@link #fireLead} (FIRE_MARGIN metres early).
+	 */
 	public static boolean shouldFire(double vy, double height) {
-		return vy < -STOP_SPEED && height <= vy * vy / (2.0 * A_FIRE) + FIRE_MARGIN;
+		return vy < -STOP_SPEED && height / -vy <= fireLead(vy) + FIRE_MARGIN / -vy;
 	}
 
 	/**
@@ -92,6 +110,15 @@ public final class RetroMath {
 		}
 		double need = vy * vy / (2.0 * Math.max(height, 0.05));
 		return clamp(mass * (G + need) - dragUp, 0.0, mass * (G + A_MAX));
+	}
+
+	/**
+	 * The rockets this tick (N, up): pushing only while the time left to the ground at its sink is within the lead
+	 * ({@link #shouldFire}), as {@link #thrust} asks; otherwise idle (0) - before the lead, or when the canopies alone brake
+	 * enough (a late, fast opening slows it below the plan: the rockets wait for the lead again and burn nothing meanwhile).
+	 */
+	public static double rocket(double mass, double vy, double height, double dragUp) {
+		return shouldFire(vy, height) ? thrust(mass, vy, height, dragUp) : 0.0;
 	}
 
 	/** Down: near the ground and slow. */

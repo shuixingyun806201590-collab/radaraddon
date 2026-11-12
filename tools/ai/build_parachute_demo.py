@@ -8,14 +8,16 @@ the swing, the risers turning it, touchdown, the canopy falling over and lying f
 static line, the cargo canopy, the chest standing on the ground), or a jumper flies the paraglider (turns that bank, a
 dive, brakes, a flare). PC-4 (user 11-12 "火箭反推的降落伞 主要应用在vs坦克实体 降落"): a block-built tank hung under the
 helicopter is let go and lands under the retro chute pack - RM below is RetroMath line for line (test_retro_chute compares
-them): the fast fall deploys the cluster a size up, it rights the tank, the probes hang, the rockets fire a metre or two
-up, it rests, the canopies are let go. Colours, speed, camera; "fly it yourself" hands the keys (W S A D, space) to the
+them): the fast fall deploys the cluster a size up, it rights the tank, the probes hang; from its own sink it works out
+when to light the retro rockets (8 m/s: a second before the ground, about 8 m up, a 2 s burn at 0.4 g), their flame and
+smoke the bread arsenal's own particle frames; it rests, the canopies are let go. Colours, speed, camera; "fly it yourself" hands the keys (W S A D, space) to the
 viewer. Not a game screenshot.
 Run: python tools/ai/build_parachute_demo.py --out <file.html>            (artifact page: three.js from the CDN)
      python tools/ai/build_parachute_demo.py --out <file.html> --three <dir>  (stand-alone, libraries inlined)
 """
 from pathlib import Path
 import argparse
+import json
 import base64
 import sys
 
@@ -246,7 +248,7 @@ const RS = (() => {
 // PC-4 RetroMath, line for line (test_retro_chute compares them on sample inputs): SI units, m = blocks, s, kg, N
 const RM = (() => {
   const G = 10.0, DESIGN_SINK = 8.0, DESIGN_MASS = 60000.0, DEPLOY_TICKS = 30, BAG_TICKS = 4, MAX_PULL_G = 4.0,
-    A_FIRE = 22.0, A_MAX = 40.0, FIRE_MARGIN = 0.4, STOP_SPEED = 0.3, BURN_TICKS = 30, FALL_TRIGGER = -12.0, MIN_HEIGHT = 20.0,
+    A_FIRE = 4.0, A_MAX = 40.0, FIRE_MARGIN = 0.4, STOP_SPEED = 0.3, BURN_TICKS = 120, FALL_TRIGGER = -12.0, MIN_HEIGHT = 20.0,
     FALL_TICKS = 5, TOUCH = 0.4, TOUCH_SPEED = 1.0, TOUCH_TICKS = 5, UPRIGHT_KP = 2.0, UPRIGHT_KD = 2.8;
   const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
   function sink(mass) { return DESIGN_SINK * Math.sqrt(Math.max(1.0, mass / DESIGN_MASS)); }
@@ -259,12 +261,14 @@ const RM = (() => {
     return [-v[0] / speed * f, -v[1] / speed * f, -v[2] / speed * f];
   }
   function shouldDeploy(fastTicks, height) { return fastTicks >= FALL_TICKS && height >= MIN_HEIGHT; }
-  function shouldFire(vy, height) { return vy < -STOP_SPEED && height <= vy * vy / (2.0 * A_FIRE) + FIRE_MARGIN; }
+  function fireLead(vy) { return Math.abs(vy) / (2.0 * A_FIRE); }
+  function shouldFire(vy, height) { return vy < -STOP_SPEED && height / -vy <= fireLead(vy) + FIRE_MARGIN / -vy; }
   function thrust(mass, vy, height, dragUp) {
     if (vy >= -STOP_SPEED) return 0.0;
     const need = vy * vy / (2.0 * Math.max(height, 0.05));
     return clamp(mass * (G + need) - dragUp, 0.0, mass * (G + A_MAX));
   }
+  function rocket(mass, vy, height, dragUp) { return shouldFire(vy, height) ? thrust(mass, vy, height, dragUp) : 0.0; }
   function touched(height, vy) { return height <= TOUCH && vy > -TOUCH_SPEED; }
   function inertia(mass, sx, sy, sz) { const h = Math.max(sy, 1.0), w = Math.max(Math.min(sx, sz), 1.0); return mass * (h * h + w * w) / 12.0; }
   function upright(up, omega, inert) {
@@ -277,8 +281,8 @@ const RM = (() => {
     const k = Math.max(inert, 1.0);
     return [(UPRIGHT_KP * ax - UPRIGHT_KD * omega[0]) * k, (UPRIGHT_KP * ay - UPRIGHT_KD * omega[1]) * k, (UPRIGHT_KP * az - UPRIGHT_KD * omega[2]) * k];
   }
-  return { G, DESIGN_SINK, DESIGN_MASS, DEPLOY_TICKS, BAG_TICKS, A_FIRE, FIRE_MARGIN, BURN_TICKS, FALL_TRIGGER, TOUCH_TICKS,
-    sink, open, drag, shouldDeploy, shouldFire, thrust, touched, inertia, upright };
+  return { G, DESIGN_SINK, DESIGN_MASS, DEPLOY_TICKS, BAG_TICKS, A_FIRE, FIRE_MARGIN, STOP_SPEED, BURN_TICKS, FALL_TRIGGER, TOUCH_TICKS,
+    sink, open, drag, shouldDeploy, fireLead, shouldFire, thrust, rocket, touched, inertia, upright };
 })();
 '''
 
@@ -403,7 +407,8 @@ __LIB__
 __SHAPE__
 (function () {
 const FABRIC = '__FABRIC__', FABRIC_ROUND = '__FABRIC_ROUND__';
-const RETRO_PROBE = RM.DESIGN_SINK * RM.DESIGN_SINK / (2 * RM.A_FIRE) + RM.FIRE_MARGIN;   // the probes: as long as the firing height
+const RETRO_PROBE = 1.5;                                                  // the probes: short altimeter heads (RetroCanopyRenderer.PROBE_LEN)
+const BREAD_FX = __BREAD_FX__;                                            // the bread arsenal's rocket flame / smoke frames (RetroExhaust)
 const view = document.getElementById('view');
 const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -518,22 +523,43 @@ const tankBundle = new THREE.Group(); tank.add(tankBundle);
 tbox(canvasMat, -3 + 2 / 16, 2 + 3 / 16, -0.5 + 2 / 16, -2 - 2 / 16, 2 + 11 / 16, 0.5 - 2 / 16, tankBundle);
 tbox(webMat, -2.5 - 1 / 16, 2 + 3 / 16, -0.5 + 1.7 / 16, -2.5 + 1 / 16, 2 + 11.25 / 16, 0.5 - 1.7 / 16, tankBundle);
 tbox(metalMat, -2.5 - 3 / 16, 2 + 11.3 / 16, -3 / 16, -2.5 + 3 / 16, 2 + 14.5 / 16, 3 / 16, tankBundle);
-// the canopies' rocket pack (hangs under the confluence once out): a drum, a warning band, four nozzles and their flames
+// the canopies' rocket pack (hangs under the confluence once out): a drum, a warning band, four nozzles
 const rocket = new THREE.Group(); scene.add(rocket); rocket.visible = false;
 tbox(canvasMat, -0.36, -0.85, -0.36, 0.36, -0.15, 0.36, rocket);
 tbox(new THREE.MeshLambertMaterial({ color: 0xd8a72a }), -0.38, -0.62, -0.38, 0.38, -0.52, 0.38, rocket);
 tbox(metalMat, -0.12, -0.15, -0.12, 0.12, 0, 0.12, rocket);
-const flames = [];
-for (let n = 0; n < 4; n++) { const nx = n % 2 === 0 ? -0.2 : 0.2, nz = n < 2 ? -0.2 : 0.2;
-  tbox(trackMat, nx - 0.09, -1.0, nz - 0.09, nx + 0.09, -0.85, nz + 0.09, rocket);
-  const f = new THREE.Group(); f.position.set(nx, -1.0, nz); rocket.add(f); flames.push(f);
-  [[0xfff4c0, 0.16], [0xffc04a, 0.115], [0xff7a20, 0.08]].forEach(([c, w], i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.7, w), new THREE.MeshBasicMaterial({ color: c }));
-    m.position.y = -0.35 - 0.7 * i; f.add(m); }); }
-// the ground probes under the hull's ends, the dust the rockets raise, the slings to the helicopter
+for (let n = 0; n < 4; n++) { const nx = n % 2 === 0 ? -0.2 : 0.2, nz = n < 2 ? -0.2 : 0.2; tbox(trackMat, nx - 0.09, -1.0, nz - 0.09, nx + 0.09, -0.85, nz + 0.09, rocket); }
+// the ground probes under the hull's ends, the slings to the helicopter
 const probes = [-3.4, 3.4].map(x => { const g = new THREE.Group(); g.position.set(x, 0, 0); tank.add(g);
   tbox(new THREE.MeshLambertMaterial({ color: 0x6b6e70 }), -0.035, -RETRO_PROBE, -0.035, 0.035, 0, 0.035, g); tbox(metalMat, -0.12, -RETRO_PROBE - 0.05, -0.12, 0.12, -RETRO_PROBE + 0.03, 0.12, g); return g; });
-const dustMat = new THREE.MeshLambertMaterial({ color: 0xb9ae98, transparent: true, opacity: 0.6, depthWrite: false });
-const dust = []; for (let i = 0; i < 28; i++) { const d = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), dustMat); d.visible = false; scene.add(d); dust.push(d); }
+// the exhaust: the bread arsenal's own particles, as RetroExhaust spawns them - ROCKETMISSILETRAIL_3 (rocket flame, full
+// bright, 5 ticks, a frame a tick) down each jet, NEWSMOKE_2 (smoke: velocity x 0.035, friction 0.98, 134 ticks, a frame
+// every 5) blown down the jets and out along the ground; quad sizes as their particle classes (x7, x8 of vanilla's)
+const fxTex = k => BREAD_FX[k].map(u => { const t = new THREE.TextureLoader().load(u); t.magFilter = t.minFilter = THREE.NearestFilter; return t; });
+const FX = { flame: fxTex('flame'), smoke: fxTex('smoke') };
+const fxMats = { flame: FX.flame.map(t => new THREE.SpriteMaterial({ map: t, alphaTest: 0.1, fog: true })),
+  smoke: FX.smoke.map(t => new THREE.SpriteMaterial({ map: t, alphaTest: 0.1, fog: true })) };
+const fxPool = [];
+for (let i = 0; i < 700; i++) { const sp = new THREE.Sprite(fxMats.smoke[0]); sp.visible = false; scene.add(sp); fxPool.push({ sp, live: false }); }
+function fxSpawn(kind, x, y, z, vx, vy, vz) {
+  const p = fxPool.find(q => !q.live); if (!p) return;
+  const quad = 0.1 * (Math.random() * 0.5 + 0.5) * 2 * (kind === 'flame' ? 7 : 8);
+  Object.assign(p, { live: true, kind, age: 0, life: kind === 'flame' ? 5 : 134, pos: [x, y, z], prev: [x, y, z], v: [vx * 0.035, vy * 0.035, vz * 0.035] });
+  p.sp.scale.set(quad * 2, quad * 2, 1); p.sp.visible = true;
+}
+function fxTick() {
+  for (const p of fxPool) { if (!p.live) continue;
+    if (++p.age >= p.life) { p.live = false; p.sp.visible = false; continue; }
+    p.prev = p.pos.slice();
+    if (p.kind === 'smoke') { p.v[1] -= 0.04 * 0.005; for (let i = 0; i < 3; i++) { p.pos[i] += p.v[i]; p.v[i] *= 0.98; } } }
+}
+function fxDraw(pt) {
+  for (const p of fxPool) { if (!p.live) continue;
+    const f = p.kind === 'flame' ? Math.min(FX.flame.length - 1, p.age) : Math.min(FX.smoke.length - 1, Math.floor(p.age / 5));
+    p.sp.material = fxMats[p.kind][f];
+    p.sp.position.set(p.prev[0] + (p.pos[0] - p.prev[0]) * pt, p.prev[1] + (p.pos[1] - p.prev[1]) * pt, p.prev[2] + (p.pos[2] - p.prev[2]) * pt); }
+}
+function fxClear() { for (const p of fxPool) { p.live = false; p.sp.visible = false; } }
 const slingGeo = new THREE.BufferGeometry(), slingPos = new Float32Array(8 * 3); slingGeo.setAttribute('position', new THREE.BufferAttribute(slingPos, 3));
 const slings = new THREE.LineSegments(slingGeo, new THREE.LineBasicMaterial({ color: 0x3a3a36 })); slings.frustumCulled = false; scene.add(slings);
 
@@ -696,7 +722,7 @@ const MODES = {
     keys: [['潜行右键箱子', '用物资空投伞打包：箱子连同里面的东西变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 10 格拉绳自动开伞'], ['对方块右键', '原地放回，不扔'], ['落地', '变回箱子；落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
   heavy: { dye: 6, freeFall: 0, lede: '重型空投：三顶伞集束，吊一个大箱子（两半一起打包，落地原样放回）。三顶伞挨得很近、互相挤着（挤到的一面压平，照实拍照片），一顶比一顶晚一点打开，各自起伏；掉下 18 格才拉绳开伞，约 5.4 格/秒落下；落地后三顶伞各自倒向外侧，铺在大箱子周围。',
     keys: [['潜行右键大箱子', '用重型空投伞打包：大箱子两半连同东西一起变成空投物资箱'], ['对空中右键', '从舱门扔出，掉下 18 格拉绳，三顶伞先后打开'], ['对方块右键', '原地放回（两半都有地方才行）'], ['落地', '大箱子原样放回；放不下、落在船甲板上或岩浆里则变成掉落的空投箱，不会烧毁也不会消失']] },
-  tank: { dye: 0, freeFall: 0, lede: '坦克伞降（火箭反推）：火箭反推伞包放在 VS 坦克的后甲板上。直升机吊着坦克，脱钩后坦克自由落体；下落超过 12 m/s、离地 20 m 以上时自动开伞，三顶大伞（比重型空投大一号）拉出，同时把歪着的车身慢慢扶正；约 8 m/s 稳定下降，车底垂下两根触地探杆。离地不到 2 m 时伞绳上的反推火箭点火，半秒多把速度降到步行快慢，轻轻落地；停稳后伞绳脱开，三顶伞倒在坦克周围。',
+  tank: { dye: 0, freeFall: 0, lede: '坦克伞降（火箭反推）：火箭反推伞包放在 VS 坦克的后甲板上。直升机吊着坦克，脱钩后坦克自由落体；下落超过 12 m/s、离地 20 m 以上时自动开伞，三顶大伞（比重型空投大一号）拉出，同时把歪着的车身慢慢扶正；约 8 m/s 稳定下降，车底垂下两根测高探头。伞包按自己的下降速度算出反推要烧多久、该提前几秒点火（0.4 g 平缓减速，8 m/s 时提前约 1 秒、离地约 8 m），到点伞绳上的反推火箭点火，烧约 2 秒把速度降到步行快慢，轻轻落地；停稳后伞绳脱开，三顶伞倒在坦克周围。尾焰和烟用的是模组面包军火库现成的火箭粒子。',
     keys: [['放在坦克甲板上', '火箭反推伞包放在 VS 坦克（任何 VS 船）上'], ['自动开伞', '下落超过 12 m/s 持续 5 tick，且离地 20 m 以上'], ['红石脉冲', '立即开伞'], ['右键伞包', '显示状态'], ['重型空投伞右键', '用过的伞包重新装伞（伞衣颜色跟着染色）']] },
   glider: { dye: 0, freeFall: 20, lede: '滑翔伞：方形翼伞，空中右键开伞。伞衣从中间往两边鼓起，然后滑翔、俯冲、刹车、转弯侧倾，落地前拉平；着地后伞衣向前倾倒，平铺在地上。',
     keys: [['右键伞包', '在空中开伞'], ['W / S', '俯冲加速 / 刹车减速'], ['A / D', '左转 / 右转，伞衣跟着侧倾'], ['空格', '落地前拉平，约一秒几乎不降，按太久会失速'], ['按住潜行 1 秒', '割伞（伞衣飞走，人自由落体）']] },
@@ -716,7 +742,8 @@ function say(t) { if (S.silent) return; const e = els('toast'); e.textContent = 
 function reset() {
   S = { t: 0, phase: 'ride', heliX: -70, man: new THREE.Vector3(-70, HELI_Y, 1.6), v: [0.45, 0, 0], yaw: -90, flight: null, deployT: -1, landedT: -1,
     bank: 0, prevBank: 0, pitch: 0, prevPitch: 0, key: '', toastT: 0, sink: 0, glide: 0, prev: null, silent: false, flaring: false, age: 0,
-    tk: { v: [9, 0, 0], th: 0, prevTh: 0, w: 0, fast: 0, age: -1, st: 'fall', burn: 0, touch: 0, stT: 0, fireT: -999 } };
+    tk: { v: [9, 0, 0], th: 0, prevTh: 0, w: 0, fast: 0, age: -1, st: 'fall', burn: 0, touch: 0, stT: 0, fireT: -1 } };
+  fxClear();
   els('toast').hidden = true;
 }
 function input() {
@@ -741,6 +768,7 @@ function input() {
 }
 function tick() {
   S.t++;
+  fxTick();
   S.prevBank = S.bank; S.prevPitch = S.pitch; S.prev = S.man.clone();
   // the helicopter crosses at 9 blocks a second
   S.heliX += 0.45;
@@ -804,9 +832,14 @@ function tankTick() {
   let F = [0, -m * RM.G, 0], tau = 0;
   if (T.age >= 0) {
     const o = RM.open(T.age), d = RM.drag(T.v, m, o);
-    let thrust = 0;
-    if (T.st === 'open' && T.age > RM.BAG_TICKS && RM.shouldFire(T.v[1], h)) { T.st = 'firing'; T.burn = 0; T.fireT = S.t; say('探杆碰地：反推火箭点火'); }
-    if (T.st === 'firing') { thrust = RM.thrust(m, T.v[1], h, d[1]); T.burn++; if (thrust <= 0 || T.burn > RM.BURN_TICKS) { T.st = 'braked'; T.stT = 0; } }
+    // the rockets (RetroMath.rocket): lit when the time left to the ground at its own sink comes down to the lead
+    const thrust = T.st !== 'braked' && T.age > RM.BAG_TICKS ? RM.rocket(m, T.v[1], h, d[1]) : 0;
+    if (thrust > 0) {
+      if (T.st !== 'firing') { T.st = 'firing'; if (T.fireT < 0) { T.fireT = S.t;
+        say('下降 ' + (-T.v[1]).toFixed(1) + ' m/s，按这个速度还剩 ' + (h / -T.v[1]).toFixed(1) + ' 秒着地：离地 ' + h.toFixed(1) + ' m 反推点火'); } }
+      if (++T.burn > RM.BURN_TICKS) { T.st = 'braked'; T.stT = 0; }
+    } else if (T.st === 'firing') { T.st = T.burn > 0 && T.v[1] >= -RM.STOP_SPEED ? 'braked' : 'open'; T.stT = 0; }
+    if (T.st === 'firing') tankExhaust(T, h);
     F = [d[0], d[1] + thrust - m * RM.G, d[2]];
     tau = RM.upright([-Math.sin(T.th), Math.cos(T.th), 0], [0, 0, T.w], RM.inertia(m, TANK.box[0], TANK.box[1], TANK.box[2]))[2] * o;
     T.touch = RM.touched(h, T.v[1]) ? T.touch + 1 : 0;
@@ -821,6 +854,20 @@ function tankTick() {
   }
   S.phase = T.age < 0 ? 'fall' : T.st === 'firing' ? 'firing' : T.st === 'braked' ? 'braked' : T.age < RM.DEPLOY_TICKS ? 'open' : 'descent';
   S.sink = -T.v[1]; S.glide = Math.hypot(T.v[0], T.v[2]); S.bank = T.th * 180 / Math.PI; S.prevBank = T.prevTh * 180 / Math.PI;
+}
+// RetroExhaust, one tick: flame down each jet, smoke blown down, and once the jets reach the ground, smoke blown out along it
+function tankExhaust(T, h) {
+  const at = tankAt(TANK.attach, T.th, S.man), cx = at[0], cy = at[1] + RS.CONFLUENCE * TANK.SCALE - 1.0, cz = at[2];
+  const out = Math.sin(0.5) / Math.SQRT2, down = Math.cos(0.5);                // the jets canted out (RetroExhaust.CANT)
+  for (let n = 0; n < 4; n++) { const sx = n % 2 === 0 ? -1 : 1, sz = n < 2 ? -1 : 1, nx = cx + sx * 0.2, nz = cz + sz * 0.2;
+    for (const dd of [0, 0.8, 1.6]) fxSpawn('flame', nx + sx * out * dd, cy - down * dd, nz + sz * out * dd, 0, 0, 0);
+    const dd = 2.4, sp = 14 + Math.random() * 6;
+    if ((S.t + n) % 2 === 0) fxSpawn('smoke', nx + sx * out * dd, cy - down * dd, nz + sz * out * dd,
+      sx * out * sp + (Math.random() - 0.5) * 3, -down * sp, sz * out * sp + (Math.random() - 0.5) * 3); }
+  const above = cy - 0;
+  if (above < 16) for (let k = 0, n = above < 6.4 ? 3 : above < 11.2 ? 2 : 1; k < n; k++) {
+    const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 1.5, out = 9 + Math.random() * 6;
+    fxSpawn('smoke', cx + Math.cos(a) * r, 0.4, cz + Math.sin(a) * r, Math.cos(a) * out, 1 + Math.random(), Math.sin(a) * out); }
 }
 // a tank-local point, turned by its pitch th (about z) and put at p
 const tankAt = (q, th, p) => [p.x + q[0] * Math.cos(th) - q[1] * Math.sin(th), p.y + q[0] * Math.sin(th) + q[1] * Math.cos(th), p.z + q[2]];
@@ -883,10 +930,11 @@ function draw(pt) {
   sun.position.set(p.x - 30, p.y + 70, p.z + 25); sun.target.position.copy(p);
 }
 
-// PC-4: the tank, its pack, the cluster a size up on the slings to its corner blocks, the rocket pack, flames, probes, dust
+// PC-4: the tank, its pack, the cluster a size up on the slings to its corner blocks, the rocket pack, probes, the exhaust
 function drawTank(tk, p, pt, landed, collapse, deploy, time) {
   tank.visible = tk; slings.visible = tk && S.phase === 'ride';
-  if (!tk) { rocket.visible = false; dust.forEach(d => d.visible = false); return; }
+  fxDraw(pt);
+  if (!tk) { rocket.visible = false; return; }
   const T = S.tk, th = T.prevTh + (T.th - T.prevTh) * pt;
   tank.position.copy(p); tank.rotation.set(0, 0, th);
   tankBundle.visible = S.deployT < 0;
@@ -905,15 +953,7 @@ function drawTank(tk, p, pt, landed, collapse, deploy, time) {
     const c = collapse * collapse * (3 - 2 * collapse);
     const conf = PS.frame([0, ground > -9 ? RS.CONFLUENCE + (ground - RS.CONFLUENCE) * c : RS.CONFLUENCE, 0], pitch, bank);
     rocket.position.set(at[0] + conf[0] * k, at[1] + conf[1] * k, at[2] + conf[2] * k);
-    const firing = T.st === 'firing' && !landed;
-    flames.forEach((f, n) => { f.visible = firing; const fl = 0.75 + 0.25 * Math.sin(time * 2.7 + n * 1.9) * Math.sin(time * 4.1 + n); f.scale.set(1, fl, 1); });
   }
-  // dust: a ring blown out along the ground from the burn on
-  const since = S.t + pt - T.fireT;
-  dust.forEach((d, i) => { const on = since >= 0 && since < 70; d.visible = on; if (!on) return;
-    const a = i / dust.length * Math.PI * 2 + (i % 3) * 0.4, r = 2.5 + since * 0.22 + (i % 4) * 0.5, s = 0.9 + since * 0.03 + (i % 3) * 0.3;
-    d.position.set(p.x + Math.cos(a) * r, s * 0.4, p.z + Math.sin(a) * r); d.scale.set(s, s * 0.7, s); });
-  dustMat.opacity = Math.max(0, 0.65 * (1 - since / 70));
 }
 
 // ---- camera ----
@@ -968,7 +1008,7 @@ function setMode(m) {
   pickColor(M.dye);
   reset(); S.silent = true; while (S.phase !== 'landed' && S.t < 3000) tick();
   zone.position.set(S.man.x, 0.01, S.man.z);
-  const clear = m === 'tank' ? 40 : 18;                                   // the tank's camera stands far back: keep its line clear
+  const clear = m === 'tank' ? 64 : 18;                                   // the tank's camera stands far back: keep its line clear
   trees.forEach((t, i) => { t.position.copy(TREE_AT[i]); const dx = t.position.x - zone.position.x, dz = t.position.z - zone.position.z, d = Math.hypot(dx, dz);
     if (d < clear - 4) t.position.set(zone.position.x + dx / (d || 1) * clear, 0, zone.position.z + dz / (d || 1) * clear); });
   reset(); for (let i = 0; i < 30; i++) tick(); snap = true;
@@ -992,6 +1032,14 @@ requestAnimationFrame(frame);
 </script>'''
 
 
+def bread_fx():
+    """PC-4: the bread arsenal's particle frames the retro rockets use (RetroExhaust), as data URIs: the rocket flame's first
+    five (ROCKETMISSILETRAIL_3 lives 5 ticks, a frame a tick) and NEWSMOKE_2's first 27 (134 ticks, a frame every 5)."""
+    tex = RES / "textures/particle"
+    uri = lambda n: "data:image/png;base64," + base64.b64encode((tex / f"{n}.png").read_bytes()).decode()
+    return {"flame": [uri(f"rocketmissiletrail_3_{i}") for i in range(1, 6)], "smoke": [uri(f"newsmoke_2_{i}") for i in range(1, 28)]}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
@@ -1005,6 +1053,7 @@ def main():
         lib = "<script>" + (d / "three.min.js").read_text(encoding="utf-8") + "</script>\n<script>" + \
               (d / "OrbitControls.js").read_text(encoding="utf-8") + "</script>"
     html = PAGE.replace("__LIB__", lib).replace("__SHAPE__", SHAPE_JS).replace("__FABRIC__", fabric).replace("__FABRIC_ROUND__", fabric_round)
+    html = html.replace("__BREAD_FX__", json.dumps(bread_fx()))
     if a.three:
         html = ('<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" '
                 'content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body>'
