@@ -23,6 +23,7 @@ public final class ParachuteClientSetup {
 		e.registerEntityRenderer(ParachuteRegistry.PARACHUTE.get(), ParachuteRenderer::new);
 		e.registerEntityRenderer(ParachuteRegistry.AIRDROP.get(), AirdropCrateRenderer::new);
 		e.registerEntityRenderer(ParachuteRegistry.RETRO_CANOPY.get(), RetroCanopyRenderer::new);
+		e.registerEntityRenderer(ParachuteRegistry.DRAG_CANOPY.get(), DragCanopyRenderer::new);
 	}
 
 	/** PC-4 r5: the retro rockets' flame, smoke and dust, each on its bread frames. */

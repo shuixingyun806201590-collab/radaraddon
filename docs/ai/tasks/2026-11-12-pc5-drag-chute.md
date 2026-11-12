@@ -1,0 +1,69 @@
+# PC-5 战斗机减速伞：VS 飞机着陆减速
+
+- 状态：代码已推 `feat/parachute`；编译待验、实机待验；未部署
+- 来源：
+  - 用户 11-12 "那就正好做一下飞机用的减速伞"（直接需求，无策划卡）。
+  - 用户 11-12 "主要是看战斗机的"：参考从航天飞机换成战斗机，伞型改为两种（单圆伞 / 双十字伞）。
+  - 用户 11-12 "贴图不要做的太脏"：伞衣、伞舱贴图全部改成纯色，只画结构线（带条缝、加强带、面板线）。
+- 执行：Claude Opus 5.5（代码 + 离线测试 + 演示页）；编译 / 实机：Grok 4.7｜审查：按 REVIEW.md（VS 施力只走 `VsPhysics`，不碰物理线程 5 类）
+- 基线：`feat/parachute`@b1e54d2b0（PC-4 r5 之上）｜分支：`feat/parachute`
+- 不许碰：VS 物理线程类、`CraneLiftOps`、`ordinance_tel/*`、`wingman/*`、主通道（不加包）、PC-1~4 的伞的行为与测试
+- 演示页（私有 artifact，独立一页"战斗机减速伞"）：https://claude.ai/artifact/QcHFzagHbJ1EYJrBZW1HBa ；本地生成 `python tools/ai/build_drag_chute_demo.py --out <file>`
+
+## 0 参考资料与结论
+- **照片**（Wikimedia Commons 各分类，只在本地看，没有进仓库）：
+  - 苏-27：`2019 RIAT 1P4A6693 / 20190718181132`、`Sukhoi Su-27UB of the Ukrainian Air Force`、乌克兰空军苏-27 训练（29531870888）；
+  - 苏-30：`Su-30MKI (4)`；米格-29：孟加拉 36506 开伞 / 已开伞、波兰 105；
+  - 歼-10：`China - Air Force Chengdu J-10A`（珠海）；
+  - F-16：`ROCAF F-16A 6640 Landing Down Opened Drogue parachute`、`F-16 packed drogue parachute`；
+  - 台风：`A Typhoon F2 ... deploys a brake parachute MOD 45147965`；F-2：`JASDF F-2A Drogue parachute left rear view`。
+- **两大类**：
+  1. **单圆伞（歼-10 / F-16 / 台风 / F-2）**：带条（ringslot）圆伞；伞舱在垂尾根部、尾喷口上方；一根长吊带（约 5.4 m）先到汇合点，再散成伞绳（约 5.5 m）；伞径约 4.6 m，伞深约 3 m；歼-10 白底、伞顶和伞边是黑色宽带；伞顶后面拖一个橙红色小引导伞。
+  2. **双十字伞（苏-27 / 苏-30 / 歼-11）**：两顶十字形伞，伞绳直接从尾锥拉出（约 6.5 m），没有长吊带；每顶约 5 m；橙色伞顶、米白带条网格伞片、橙色伞边；四个角之间有开缝；两顶并排、左右各张开约 16°，比尾锥高，伞绳往后上方斜。米格-29 是单顶十字伞（本作未单做）。
+- **过程**：主轮着地后马上开伞（机头还抬着）；先引导伞、再伞包、伞绳拉直、伞顶先鼓；伞稳定地跟在后面；慢到滑行速度后抛伞，伞落在跑道上。
+- **力**：真实战斗机单伞约 0.2 g、苏-27 双伞约 0.45 g，其余靠刹车；VS 飞机没有轮刹，所以本作每顶伞取 0.4 g（30 t、60 m/s），双伞加倍。
+
+## 1 实现
+- `DragChuteMath`（纯）：每顶伞 `K v²`，K 让 30 t 的飞机在 60 m/s 得到 4 m/s²；单顶上限 2 g，每 tick 最多减掉一半速度；开伞进度同 RoundShape（8→26 tick）；
+  - 超过 90 m/s 开伞会被撕断；
+  - 自动开伞：主轮着地 10 tick，速度 15–90 m/s；
+  - 低于 6 m/s 持续 10 tick 抛伞；
+  - `trail`：低于 12 m/s 下垂、变瘪；
+  - `overFloor`：不让伞钻地，保留横向方向；
+  - `torque = r × f`：拉力在重心后方，会把机尾拉回航迹。
+- `CrossShape`（纯）：十字伞几何。
+  - 尺寸：伞顶方块半边 1.05 m，臂长 2.3 m，伞绳 6.4 m。
+  - 张开形状：伞顶微拱；四片伞片外鼓、横向弧形，自由边内卷，角上留开缝。
+  - 开伞过程：先出伞包，再拉成细长条，然后伞顶先鼓。
+  - 引导伞挂在 1.8 m 的连绳上。
+- `DragCanopyEntity`：一顶伞一个实体，`ROUND` / `CROSS`，`side` -1/0/+1。
+  - 服务端每 tick 先 `VsPhysics.wake`，再 `applyForce` / `applyTorque`。
+  - 每 4 tick 向下探一次伞下方的地面（跳过本机），结果同步为 `FLOOR`。
+  - `stream()` 由服务端和客户端共用：抛伞时从画面上的位置出发，不会跳。
+  - 自由飞行时保持左右张开的方向，双伞并排落地；不存盘。
+- `DragChuteBlock(twin)` + `DragChuteBlockEntity`（新 NBT 键：`Deployed` / `Canopies` / `Color`）：
+  - 单伞舱用物资空投伞重新装伞，双伞舱用重型空投伞；
+  - 红石上升沿：未开伞时开伞，已开伞时抛伞；
+  - 状态提示和物品说明用方块自己的 description id。
+- 客户端：
+  - `DragCanopyRenderer`：按 VsPhysics 渲染变换跟着船画。圆伞是 RoundShape 横向 ×0.64、纵向 ×1.1，配长吊带；十字伞用 `CrossCanopyDraw`。两种都拖引导伞。落地后压扁，抬高 0.4 m。
+  - `CrossCanopyDraw`：画十字伞和引导伞。
+- 资源：`gen_drag_chute_art.py` 生成：
+  - 伞衣贴图 `drag_canopy` / `drag_canopy_cross`，镂空带条缝；
+  - 伞舱模型（单 / 双 × 收起 / 用过）和 8 变体的 blockstate；
+  - 外壳、舱门、边框、空舱贴图，都是纯色。
+  - 语言、配方、掉落表另外写入。
+- 新注册 ID：方块 / 物品 `drag_chute`、`twin_drag_chute`，方块实体 `drag_chute`，实体 `drag_canopy`。不加网络包。
+
+## 2 验证
+- `python tools/ai/test_drag_chute.py`：69/69，13 个变异全部抓到。
+  - 着陆滑跑：30 t、72 m/s，单伞约 1300 m，双伞约 840 m，不刹车。
+  - 开伞、撕断、抛伞的门槛；尾流下垂和防钻地；十字伞形状。
+  - JS 演示移植与 Java 逐数对比。
+  - 源码检查：只走 VsPhysics、先查活世界、顶层类、生成数据、注册。
+  - 资源检查：贴图颜色数上限（不脏）。
+- `test_parachute.py` 123/123、`test_retro_chute.py` 124/124（演示页导出了 RS 的时间常数）。
+- 演示页截图看过：单伞、双伞、开伞过程、低速下垂（不钻地）、抛伞、落地并排。
+- **待验**：
+  - `compileJava`（本环境无离线 Gradle；只对改动类做过 javac 语法检查）；
+  - 实机：VS 飞机自动开伞、拉力和转矩方向、低速下垂、抛伞落地、重进存档后伞舱显示"用过"。

@@ -243,7 +243,7 @@ const RS = (() => {
     return [lerp(0, end[0], q), lerp(0.4, end[1], q), lerp(0, end[2], q), 0.42 * CLUSTER_SCALE * (1 - 0.3 * q)];
   }
   return { point, flat, collapsePitch, drape, place, swing, bag, riser, riserOf, fill, GORES, INFLATE_FROM, SKIRT_Y, CROWN,
-    CLUSTER, CONFLUENCE, clusterDeploy, clusterPlace, clusterFlat, clusterLink, clusterBag };
+    CLUSTER, CONFLUENCE, clusterDeploy, clusterPlace, clusterFlat, clusterLink, clusterBag, LINE, BAG_TICKS, STREAM_TICKS, FULL_TICKS };
 })();
 // PC-4 RetroMath, line for line (test_retro_chute compares them on sample inputs): SI units, m = blocks, s, kg, N
 const RM = (() => {

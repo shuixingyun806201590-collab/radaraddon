@@ -1,0 +1,450 @@
+{
+  "credit": "radaraddon PC-5 drag chute housing (tools/ai/gen_drag_chute_art.py)",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:block/drag_chute_shell",
+    "shell": "radaraddon:block/drag_chute_shell",
+    "door": "radaraddon:block/drag_chute_door",
+    "steel": "radaraddon:block/drag_chute_rim",
+    "soot": "radaraddon:block/drag_chute_bay"
+  },
+  "elements": [
+    {
+      "name": "body",
+      "from": [
+        2,
+        2,
+        3
+      ],
+      "to": [
+        14,
+        14,
+        14.5
+      ],
+      "faces": {
+        "east": {
+          "texture": "#shell",
+          "uv": [
+            2,
+            2,
+            14,
+            13.5
+          ]
+        },
+        "west": {
+          "texture": "#shell",
+          "uv": [
+            2,
+            2,
+            14,
+            13.5
+          ]
+        },
+        "up": {
+          "texture": "#shell",
+          "uv": [
+            2,
+            2,
+            14,
+            13.5
+          ]
+        },
+        "down": {
+          "texture": "#shell",
+          "uv": [
+            2,
+            2,
+            14,
+            13.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "fore cap",
+      "from": [
+        3,
+        3,
+        1
+      ],
+      "to": [
+        13,
+        13,
+        3
+      ],
+      "faces": {
+        "north": {
+          "texture": "#shell",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        },
+        "east": {
+          "texture": "#shell",
+          "uv": [
+            3,
+            1,
+            13,
+            3
+          ]
+        },
+        "west": {
+          "texture": "#shell",
+          "uv": [
+            3,
+            1,
+            13,
+            3
+          ]
+        },
+        "up": {
+          "texture": "#shell",
+          "uv": [
+            3,
+            1,
+            13,
+            3
+          ]
+        },
+        "down": {
+          "texture": "#shell",
+          "uv": [
+            3,
+            1,
+            13,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "name": "aft rim",
+      "from": [
+        2,
+        2,
+        14.5
+      ],
+      "to": [
+        14,
+        3.2,
+        15.5
+      ],
+      "faces": {
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            12.8,
+            14,
+            14
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            0.5,
+            12.8,
+            1.5,
+            14
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            14.5,
+            12.8,
+            15.5,
+            14
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            14.5,
+            14,
+            15.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            0.5,
+            14,
+            1.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "aft rim",
+      "from": [
+        2,
+        12.8,
+        14.5
+      ],
+      "to": [
+        14,
+        14,
+        15.5
+      ],
+      "faces": {
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            2,
+            14,
+            3.1999999999999993
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            0.5,
+            2,
+            1.5,
+            3.1999999999999993
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            14.5,
+            2,
+            15.5,
+            3.1999999999999993
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            14.5,
+            14,
+            15.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            0.5,
+            14,
+            1.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "aft rim",
+      "from": [
+        2,
+        3.2,
+        14.5
+      ],
+      "to": [
+        3.2,
+        12.8,
+        15.5
+      ],
+      "faces": {
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            3.1999999999999993,
+            3.2,
+            12.8
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            0.5,
+            3.1999999999999993,
+            1.5,
+            12.8
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            14.5,
+            3.1999999999999993,
+            15.5,
+            12.8
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            14.5,
+            3.2,
+            15.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            2,
+            0.5,
+            3.2,
+            1.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "aft rim",
+      "from": [
+        12.8,
+        3.2,
+        14.5
+      ],
+      "to": [
+        14,
+        12.8,
+        15.5
+      ],
+      "faces": {
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            12.8,
+            3.1999999999999993,
+            14,
+            12.8
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            0.5,
+            3.1999999999999993,
+            1.5,
+            12.8
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            14.5,
+            3.1999999999999993,
+            15.5,
+            12.8
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            12.8,
+            14.5,
+            14,
+            15.5
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            12.8,
+            0.5,
+            14,
+            1.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "empty bay",
+      "from": [
+        3.2,
+        3.2,
+        13.6
+      ],
+      "to": [
+        12.8,
+        12.8,
+        14.5
+      ],
+      "faces": {
+        "south": {
+          "texture": "#soot",
+          "uv": [
+            3,
+            3,
+            13,
+            13
+          ]
+        }
+      }
+    },
+    {
+      "name": "door leaf",
+      "from": [
+        1.0,
+        3.2,
+        14.6
+      ],
+      "to": [
+        1.8,
+        12.8,
+        24.200000000000003
+      ],
+      "faces": {
+        "east": {
+          "texture": "#door",
+          "uv": [
+            0,
+            0.8,
+            9.600000000000001,
+            15.2
+          ]
+        },
+        "west": {
+          "texture": "#door",
+          "uv": [
+            6.399999999999999,
+            0.8,
+            16,
+            15.2
+          ]
+        },
+        "south": {
+          "texture": "#door",
+          "uv": [
+            1.0,
+            3.1999999999999993,
+            1.8,
+            12.8
+          ]
+        },
+        "up": {
+          "texture": "#door",
+          "uv": [
+            1.0,
+            14.6,
+            1.8,
+            24.200000000000003
+          ]
+        },
+        "down": {
+          "texture": "#door",
+          "uv": [
+            1.0,
+            -8.200000000000003,
+            1.8,
+            1.4000000000000004
+          ]
+        }
+      }
+    }
+  ],
+  "ambientocclusion": false
+}

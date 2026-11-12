@@ -18,7 +18,9 @@ import net.minecraftforge.registries.RegistryObject;
  * (物资空投伞), "heavy_cargo_chute" (重型空投伞, three canopies), "airdrop_crate" (空投物资箱); entity types "parachute"
  * (a jumper's canopy, either kind) and "airdrop_crate"; PC-4 block / item / block entity "retro_chute" (火箭反推伞包) and
  * entity type "retro_canopy" (its canopies over a VS tank, not saved); PC-4 r5 particle types "retro_flame",
- * "retro_smoke", "retro_dust" (its exhaust, on the bread arsenal's frames).
+ * "retro_smoke", "retro_dust" (its exhaust, on the bread arsenal's frames); PC-5 blocks / items "drag_chute" (减速伞舱, one
+ * ribbon canopy) and "twin_drag_chute" (双减速伞舱, a cruciform pair), their block entity "drag_chute", and entity type
+ * "drag_canopy" (one canopy of a fighter's drag chute, not saved).
  * No channel, packet or saved data (the entities' and the block entity's own tags). The items are listed in the main tab
  * by its leftovers.
  * Top-level class.
@@ -60,6 +62,17 @@ public final class ParachuteRegistry {
 	public static final RegistryObject<SimpleParticleType> RETRO_FLAME = PARTICLES.register("retro_flame", () -> new SimpleParticleType(true));
 	public static final RegistryObject<SimpleParticleType> RETRO_SMOKE = PARTICLES.register("retro_smoke", () -> new SimpleParticleType(true));
 	public static final RegistryObject<SimpleParticleType> RETRO_DUST = PARTICLES.register("retro_dust", () -> new SimpleParticleType(true));
+
+	/** PC-5: a fighter's drag chute housings (one ribbon canopy; a cruciform pair), their items, their watch; a canopy (not saved). */
+	public static final RegistryObject<Block> DRAG_CHUTE = BLOCKS.register("drag_chute", () -> new DragChuteBlock(false));
+	public static final RegistryObject<Item> DRAG_CHUTE_ITEM = ITEMS.register("drag_chute", () -> new BlockItem(DRAG_CHUTE.get(), new Item.Properties()));
+	public static final RegistryObject<Block> TWIN_DRAG_CHUTE = BLOCKS.register("twin_drag_chute", () -> new DragChuteBlock(true));
+	public static final RegistryObject<Item> TWIN_DRAG_CHUTE_ITEM = ITEMS.register("twin_drag_chute", () -> new BlockItem(TWIN_DRAG_CHUTE.get(), new Item.Properties()));
+	public static final RegistryObject<BlockEntityType<DragChuteBlockEntity>> DRAG_CHUTE_BE = BES.register("drag_chute",
+			() -> BlockEntityType.Builder.of(DragChuteBlockEntity::new, DRAG_CHUTE.get(), TWIN_DRAG_CHUTE.get()).build(null));
+	public static final RegistryObject<EntityType<DragCanopyEntity>> DRAG_CANOPY = ENTITIES.register("drag_canopy",
+			() -> EntityType.Builder.<DragCanopyEntity>of(DragCanopyEntity::new, MobCategory.MISC).sized(0.5F, 0.5F).fireImmune()
+					.clientTrackingRange(12).updateInterval(1).build("radaraddon:drag_canopy"));
 
 	private ParachuteRegistry() {}
 
