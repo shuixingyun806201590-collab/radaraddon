@@ -27,7 +27,7 @@
       "speaker": "米露",
       "portrait": "talk_pout",
       "cmd": "flag set tutorial_tel_done",
-      "text": "多级：一级结构上再放二级转台，或者直接放 CBC 炮座。只连它自己朝向那一面，别用强力胶跟一级粘在一起。最多 5 级。",
+      "text": "多级：一级结构上再放二级转台，或者直接放 CBC 炮座。只连它自己朝向那一面，别用强力胶跟一级粘在一起。最多 7 级。",
       "next": "n3",
       "media": "lesson:tel",
       "choices": []

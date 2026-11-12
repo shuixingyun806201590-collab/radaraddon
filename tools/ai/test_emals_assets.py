@@ -160,7 +160,7 @@ def main():
 
     pkt = src("network/SetAirborneModePacket.java")
     check('case "CAT" -> 12;' in pkt and 'case 12 -> "CAT";' in pkt and "CatapultHud.fire(sender, radar)" in pkt, "HUD 弹射键：码 12 双向 + 服务端处理")
-    check('PROTOCOL_VERSION = "376"' in src("network/RadarAddonNetwork.java"), "主通道协议 376（ART-INT-1 种类 79；AIR-GND-1 码 13 WPN；码 12 仍在）")
+    check('PROTOCOL_VERSION = "377"' in src("network/RadarAddonNetwork.java"), "主通道协议 377（STRIKE-1；ART-INT-1 种类 79；AIR-GND-1 码 13 WPN；码 12 仍在）")
     check("HUD_CATAPULT" in src("client/KeyBindings.java") and "event.register(HUD_CATAPULT);" in src("client/KeyBindings.java"),
           "按键 HUD_CATAPULT 注册")
 
