@@ -12,8 +12,13 @@
     - 修法：客户端每帧把这三样平滑过渡（`DragCanopyEntity.easeDrawn`，指数平滑，和帧率无关）；整顶伞绕挂点慢慢画圈摆动、在尾流里抖（`DragChuteMath.sway`，几度，随速度增减，静止时为零）、伞衣快速鼓动（`pulse`）；十字伞伞片上有往后传的波纹、自由边拍动（`CrossShape.RIPPLE/FLAP`）；
     - 演示页：同上，另加刹车时机头下点、按帧耗时自动降分辨率、跑道标线合成一个网格；
     - 验证：演示页逐帧取样，tick 内部与跨 tick 的每帧移动量相同（没有 20 Hz 跳变）。
+  - r5：用户 11-12 "然后是给它开个快捷键给机载雷达hud使用"（分支 `feat/drag-chute-hud`，从 integrate-20261014@21f8c8df5 拉出：integrate 上主通道 SetAirborneMode 码 13 已是 WPN、协议 377，弹射器通道协议 2 被旧测试锁定）：
+    - 按键 `HUD_CHUTE`（默认 Backspace，与 `=` `\` `'` `` ` `` `-` 同一排着陆键；全模组无其他默认 Backspace），机载雷达 HUD 里按：本机有伞开着 → 全部抛掉；否则拉出全部装好的伞（含双伞舱；不管是否待命，同红石脉冲）；都用过 → 提示；没有伞舱 → 提示（动作栏）。
+    - 新独立通道 `radaraddon:drag_chute` 协议 1，唯一的包 `DragChuteHudPacket`（C2S，雷达坐标）；雷达查找与"人在旁边"判定同弹射器 HUD 动作；不动主通道、不动弹射器通道。
+    - 服务端 `DragChuteHud`：只读飞机 shipyard 包围盒内**已加载**区块的方块实体（先 `hasChunk`，最多 64 区块），按 `DragChuteMath.hudAction` 决定，再对每个伞舱发一次"脉冲"（同红石）。
+    - 改到的共享文件：`RadarAddonMod`（注册通道一行）、`KeyBindings`、`HeadTrackRenderer`（读键 / 其他视角时清键）、`HudGearClient`、`LessonUiKit`、lang。
 - 执行：Claude Opus 5.5（代码 + 离线测试 + 演示页）；编译 / 实机：Grok 4.7｜审查：按 REVIEW.md（VS 施力只走 `VsPhysics`，不碰物理线程 5 类）
-- 基线：`feat/parachute`@b1e54d2b0（PC-4 r5 之上）｜分支：`feat/parachute`
+- 基线：`feat/parachute`@b1e54d2b0（PC-4 r5 之上）｜分支：`feat/parachute`（r1–r4）；r5 在 `feat/drag-chute-hud`（integrate-20261014@21f8c8df5 之上）
 - 不许碰：VS 物理线程类、`CraneLiftOps`、`ordinance_tel/*`、`wingman/*`、主通道（不加包）、PC-1~4 的伞的行为与测试
 - 演示页（私有 artifact，独立一页"战斗机减速伞"）：https://claude.ai/artifact/QcHFzagHbJ1EYJrBZW1HBa ；本地生成 `python tools/ai/build_drag_chute_demo.py --out <file>`
 
@@ -66,7 +71,8 @@
 - 新注册 ID：方块 / 物品 `drag_chute`、`twin_drag_chute`，方块实体 `drag_chute`，实体 `drag_canopy`。不加网络包。
 
 ## 2 验证
-- `python tools/ai/test_drag_chute.py`：79/79，19 个变异全部抓到（r4 加摆动、鼓动、平滑过渡和伞衣波纹的检查）。
+- `python tools/ai/test_drag_chute.py`：93/93，22 个变异全部抓到（r4 加摆动、鼓动、平滑过渡和伞衣波纹；r5 加 HUD 键、通道、扫描范围、手柄判定）。
+- r5 同时跑：test_arrest_assets 95/95、test_gal_tutorials 变异 24/24；test_emals_assets 主通道 376 断言与 test_replay_screen_input（缺本地 joml 缓存）在 integrate 基线上本来就失败，与本改动无关。
   - 着陆滑跑（r3）：30 t、72 m/s，单伞约 380 m / 13 s，双伞约 230 m / 7.5 s，不刹车。
   - 开伞、撕断、抛伞的门槛；尾流下垂和防钻地；十字伞形状。
   - JS 演示移植与 Java 逐数对比。

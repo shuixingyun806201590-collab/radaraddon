@@ -140,6 +140,24 @@ public final class DragChuteMath {
 		return PULSE * k * (Math.sin(1.1 * time + seed) + 0.5 * Math.sin(1.73 * time + 2.1 * seed));
 	}
 
+	/** The HUD drag chute handle's outcomes (r5). */
+	public static final int HUD_NONE = 0, HUD_JETTISON = 1, HUD_DEPLOY = 2, HUD_SPENT = 3;
+
+	/**
+	 * The HUD drag chute handle (r5, user 11-12 "给它开个快捷键给机载雷达hud使用") on an aircraft with {@code housings}
+	 * housings, {@code out} of them with a chute out and {@code packed} packed: any out - jettison them (the handle a
+	 * second time); else any packed - deploy them; else all spent; none - nothing to pull.
+	 */
+	public static int hudAction(int housings, int out, int packed) {
+		if (housings <= 0) {
+			return HUD_NONE;
+		}
+		if (out > 0) {
+			return HUD_JETTISON;
+		}
+		return packed > 0 ? HUD_DEPLOY : HUD_SPENT;
+	}
+
 	/** The torque (N m) a pull {@code f} (N) at {@code r} (m, from the centre of mass) gives: r x f - behind the centre, it straightens the aircraft into its track. */
 	public static double[] torque(double[] r, double[] f) {
 		return new double[] {r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]};

@@ -191,6 +191,12 @@ public final class DragHarness {
 		double[] w0 = CrossShape.point(1, 0.5, 0.7, true, 40, 10), w1 = CrossShape.point(1, 0.5, 0.7, true, 40, 12);
 		double[] e0 = CrossShape.point(1, 1.0, 0.7, true, 40, 10), e1 = CrossShape.point(1, 1.0, 0.7, true, 40, 11);
 		ok(dist(w0, w1) > 0.01 && dist(w0, w1) < 0.25 && dist(e0, e1) > 0.02 && dist(e0, e1) < 0.3, "M2 the walls ripple, the edges flap: " + dist(w0, w1) + " / " + dist(e0, e1));
+		// H1 (r5) the HUD drag chute handle: out - jettison; else packed - deploy; else spent; no housing - nothing
+		ok(DragChuteMath.hudAction(0, 0, 0) == DragChuteMath.HUD_NONE, "H1 no housing: nothing");
+		ok(DragChuteMath.hudAction(1, 0, 1) == DragChuteMath.HUD_DEPLOY && DragChuteMath.hudAction(2, 0, 2) == DragChuteMath.HUD_DEPLOY, "H1 packed: deploy");
+		ok(DragChuteMath.hudAction(1, 1, 0) == DragChuteMath.HUD_JETTISON && DragChuteMath.hudAction(2, 1, 1) == DragChuteMath.HUD_JETTISON,
+				"H1 a chute out: the handle again jettisons (before deploying the other)");
+		ok(DragChuteMath.hudAction(2, 0, 0) == DragChuteMath.HUD_SPENT, "H1 all spent");
 		System.out.println("ROLL " + one[2] + " " + two[2] + " " + light[2]);
 		System.out.println("HARNESS fails=" + fails);
 	}
@@ -217,6 +223,9 @@ MUTATIONS = [
     ("pulses hard", ("parachute/DragChuteMath.java", "PULSE = 0.025;", "PULSE = 0.25;")),
     ("eases by frames", ("parachute/DragChuteMath.java", "1.0 - Math.exp(-dtTicks / tau);", "Math.min(1.0, dtTicks / tau);")),
     ("still fabric", ("parachute/CrossShape.java", "RIPPLE = 0.05, FLAP = 0.08;", "RIPPLE = 0.0, FLAP = 0.0;")),
+    ("handle deploys over a chute out", ("parachute/DragChuteMath.java", "		if (out > 0) {\n			return HUD_JETTISON;", "		if (out > 0 && packed == 0) {\n			return HUD_JETTISON;")),
+    ("handle with no housing", ("parachute/DragChuteMath.java", "		if (housings <= 0) {\n			return HUD_NONE;", "		if (housings < 0) {\n			return HUD_NONE;")),
+    ("spent deploys", ("parachute/DragChuteMath.java", "return packed > 0 ? HUD_DEPLOY : HUD_SPENT;", "return HUD_DEPLOY;")),
 ]
 
 
@@ -439,5 +448,34 @@ for name in ("drag_chute", "drag_chute_spent", "twin_drag_chute", "twin_drag_chu
     m = (A / f"models/block/{name}.json").read_text(encoding="utf-8")
     check("retro_chute_soot" not in m and "telescopic_boom_steel" not in m, f"A5 {name}: its own clean textures")
 
+# r5: the airborne radar HUD's drag chute key (user 11-12 "给它开个快捷键给机载雷达hud使用")
+KB, HTR, HGC = rd("client/KeyBindings.java"), rd("client/screen/HeadTrackRenderer.java"), rd("client/hmd/HudGearClient.java")
+NET, PKT, HUD, MOD = rd("parachute/DragChuteNetwork.java"), rd("parachute/DragChuteHudPacket.java"), rd("parachute/DragChuteHud.java"), rd("RadarAddonMod.java")
+check('"key.radaraddon.hud_chute",\n            InputConstants.Type.KEYSYM,\n            GLFW.GLFW_KEY_BACKSPACE,' in KB and "event.register(HUD_CHUTE);" in KB,
+      "K1 the HUD chute key: Backspace by default, registered")
+binds = re.findall(r"GLFW\.GLFW_KEY_BACKSPACE", "".join((J / f).read_text(encoding="utf-8") for f in (
+    "client/KeyBindings.java", "client/ecs2/Ecs2Keys.java", "client/eventveh/EventVehKeys.java", "client/eo/EoKeys.java", "client/observer/ObserverKeys.java", "client/rcws/RcwsKeys.java")))
+check(len(binds) == 1, f"K1 no other key of the mod defaults to Backspace ({len(binds)})")
+check(HTR.count("KeyBindings.HUD_CHUTE.consumeClick()") == 2 and "com.yourname.radaraddon.client.hmd.HudGearClient.chute(activeRadarPos);" in HTR,
+      "K2 the HUD reads the key (and drains it when another view has the keys)")
+check("DragChuteNetwork.sendToServer(new com.yourname.radaraddon.parachute.DragChuteHudPacket(radarPos))" in HGC, "K2 the client sends the handle on the drag chute channel")
+check('new ResourceLocation("radaraddon", "drag_chute")' in NET and 'PROTOCOL = "1";' in NET and "NetworkDirection.PLAY_TO_SERVER" in NET
+      and "DragChuteNetwork.register();" in MOD, "K3 its own channel radaraddon:drag_chute, protocol 1, C2S, registered at setup")
+cat_net = (J / "network/CatapultNetwork.java").read_text(encoding="utf-8")
+check('PROTOCOL = "2";' in cat_net and "HUD_CHUTE" not in (J / "vehicle/catapult/CatapultHud.java").read_text(encoding="utf-8")
+      and "drag" not in (J / "network/RadarAddonNetwork.java").read_text(encoding="utf-8").lower(), "K3 the main and the catapult channels untouched")
+check("ExistingBlockEntities.radarAction(sender, pkt.pos)" in PKT and "AirborneRadarBlockEntity.heldFor(sender.getUUID())" in PKT
+      and "ExistingBlockEntities.radarActionNear(sender, pkt.pos, be)" in PKT and "DragChuteHud.pull(sender, be);" in PKT,
+      "K4 the server finds the radar and checks the player is at it, as the catapult HUD actions do")
+pull_body = body(HUD, "	public static void pull(ServerPlayer player, BlockEntity radar) {")
+check("VsPhysics.isLiveLevel(level)" in pull_body and "DragChuteMath.hudAction(packs.size(), out, packed)" in pull_body
+      and pull_body.count(".forEach(DragChuteBlockEntity::pulse)") == 2, "K4 live level first; the handle decided by DragChuteMath.hudAction; each housing pulsed as redstone does")
+scan = body(HUD, "	static List<DragChuteBlockEntity> housings(ServerLevel level, Object ship) {")
+check("VsPhysics.localBounds(ship)" in scan and scan.index("level.hasChunk(cx, cz)") < scan.index("level.getChunk(cx, cz)") and "MAX_CHUNKS" in scan,
+      "K4 only the loaded chunks in the aircraft's shipyard box are read (never loads a chunk)")
+for lang in ("en_us", "zh_cn"):
+    L = json.loads((A / f"lang/{lang}.json").read_text(encoding="utf-8"))
+    check(all(k in L for k in ["key.radaraddon.hud_chute"] + [f"radaraddon.drag_chute.hud_{k}" for k in ("deploy", "jettison", "spent", "none")])
+          and "Backspace" in L["block.radaraddon.drag_chute.tip2"] and "Backspace" in L["block.radaraddon.twin_drag_chute.tip2"], f"K5 {lang}: key name, messages, tooltips")
 print(f"{PASS}/{PASS + FAIL} passed")
 sys.exit(1 if FAIL else 0)
