@@ -629,6 +629,7 @@ final class CampaignCityBuild {
         STATES.clear();
         CampaignCityAnnounce.clear();
         CampaignCityRoofFix.clear();
+        CampaignCityWireFix.clear();
         CampaignCityRepair.clear();
     }
 }

@@ -466,6 +466,7 @@ public final class CityChecks {
         CitySquareChecks.gates(s, p, plan);         // CITY-24: the capital's round square, its landmark, avenues
         CityFlakChecks.gates(s, p, plan);           // CITY-25: the capital's anti-aircraft positions
         CityTerrainChecks.gates(s, s0, p, plan);    // CITY-26: no cliffs in the town, the water's shore walled and railed, no plants left in the air
+        CityEdgeChecks.gates(s0, p, plan);          // CITY-34: the grade round what is built, the capital's outline no circle, tram spans held
         CityPortChecks.gates(s, p, plan);            // CITY-27: a bay's or an estuary's great port
         CityFreightChecks.gates(s, p, plan);         // CITY-28: the great port's freight line off the station
         CityStyleChecks.gates(s, p, plan);           // CITY-30: the town's style by its ground
@@ -569,7 +570,10 @@ public final class CityChecks {
             for (int i = 3; i < st.n() - 3; i++) {
                 double nx = -st.dz[i], nz = st.dx[i];
                 boolean inside = true;
-                for (int l = -p.streetHalf; l <= p.streetHalf; l++) if (Math.hypot(st.x[i] + nx * l - s.cx, st.z[i] + nz * l - s.cz) > p.radius - 1) inside = false;
+                for (int l = -p.streetHalf; l <= p.streetHalf; l++) {
+                    double x = st.x[i] + nx * l, z = st.z[i] + nz * l;   // CITY-34: within the capital's own edge (its bays inside the radius)
+                    if (Math.hypot(x - s.cx, z - s.cz) > Math.min(p.radius, CityPlanner.edge(p, seedOf(s0.name), s.cx, s.cz, x, z)) - 1) inside = false;
+                }
                 if (!inside) continue;
                 samples++;
                 for (int l = -p.streetHalf; l <= p.streetHalf; l++) {
@@ -638,7 +642,8 @@ public final class CityChecks {
         double limit = p.radius + p.blendRadius + 2;
         plan.forEach((x, y, z, id) -> {
             if (s.wet(x, z) && !plan.harbour.contains(CityPlan.cell(x, z)) && !plan.ponds.contains(CityPlan.cell(x, z))) { if (wet[0] < 6 && System.getenv("CITY_DEBUG") != null) System.out.println("    in water: " + x + "," + y + "," + z + " " + id + " water " + s.water(x, z) + " ground " + s.ground(x, z)); wet[0]++; }   // harbour works stand in the water; puddles are filled
-            if (Math.hypot(x + 0.5 - s.cx, z + 0.5 - s.cz) > limit + 1.5) out[0]++;
+            // CITY-34: the fringe's fields go on beyond the town, within CityFarms.OUT of its radius (the ground the town reads)
+            if (Math.hypot(x + 0.5 - s.cx, z + 0.5 - s.cz) > (plan.farm.contains(CityPlan.cell(x, z)) ? p.radius + CityFarms.OUT : limit) + 1.5) out[0]++;
         });
         check(wet[0] == 0, n + ": nothing written in the sea or a river but the harbour works (" + wet[0] + " blocks)");
         // CITY-8 (user 11-03 "房子生成在河面上 ... 建筑物在河两边 不阻塞河面"): no lot stands on open water (filled puddles aside)
@@ -689,7 +694,7 @@ public final class CityChecks {
         int noFallback = 0;
         for (String id : plan.palette) if (!id.startsWith("minecraft:") && !CityBlocks.fallback(id).startsWith("minecraft:")) noFallback++;
         check(noFallback == 0, n + ": every Create / CBC block has a vanilla stand-in (" + noFallback + " without)");
-        check(out[0] == 0, n + ": everything inside the city (" + out[0] + " blocks beyond " + (int) limit + ")");
+        check(out[0] == 0, n + ": everything inside the city (" + out[0] + " blocks beyond " + (int) limit + ", the fields beyond " + (p.radius + CityFarms.OUT) + ")");
         int deep = 0;
         for (CityPlan.House h : plan.houses)
             for (int x = h.rect[0]; x <= h.rect[2]; x++) for (int z = h.rect[1]; z <= h.rect[3]; z++)
@@ -923,8 +928,8 @@ public final class CityChecks {
         run(new CityParams(), preview ? previews : null);
         int prodChecks = checks, prodFailed = failed;
         if (System.getenv("CITY_ONLY") != null) { System.out.println("production (some scenes): checks=" + checks + " failed=" + failed); System.exit(failed == 0 ? 0 : 1); }
-        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS, CityParams.MUT_NO_STATION, CityParams.MUT_NO_NAVY_YARD, CityParams.MUT_BLEND_HAVEN, CityParams.MUT_SMALL_PORT, CityParams.MUT_NO_AIRPORT, CityParams.MUT_BARE_AIRPORT, CityParams.MUT_NO_BANKS, CityParams.MUT_NO_ETOILE, CityParams.MUT_NO_FLAK, CityParams.MUT_NO_GRADING, CityParams.MUT_OPEN_SHORES, CityParams.MUT_LEAVE_PLANTS, CityParams.MUT_NO_GREAT_PORT, CityParams.MUT_NO_FREIGHT, CityParams.MUT_ONE_LEVEL_QUAY, CityParams.MUT_NO_MARINA, CityParams.MUT_NO_TERRAIN_STYLE, CityParams.MUT_TOWN_ANYWHERE, CityParams.MUT_FLAK_CAPITAL_ONLY, CityParams.MUT_MUZZLE_ON_BARREL, CityParams.MUT_NARROW_MAIN};
-        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins", "no-station", "no-navy-yard", "blend-haven", "small-port", "no-airport", "bare-airport", "no-banks", "no-etoile", "no-flak", "no-grading", "open-shores", "leave-plants", "no-great-port", "no-freight", "one-level-quay", "no-marina", "no-terrain-style", "town-anywhere", "flak-capital-only", "muzzle-on-barrel", "narrow-main"};
+        int[] muts = {CityParams.MUT_NO_GRADE, CityParams.MUT_NARROW, CityParams.MUT_DOOR_BACK, CityParams.MUT_OVERLAP, MUT_SITE_IGNORE_AVOID, CityParams.MUT_IGNORE_BLOCKED, CityParams.MUT_SPARSE, CityParams.MUT_NO_HARBOUR, CityParams.MUT_NO_NAVAL, CityParams.MUT_DOCK_OPEN, CityParams.MUT_NO_TURN, CityParams.MUT_NO_INFILL, CityParams.MUT_ORGANIC, CityParams.MUT_NO_LANDMARKS, CityParams.MUT_NO_WATERFRONT, CityParams.MUT_MONOTONE, CityParams.MUT_PLAIN_GROUNDS, CityParams.MUT_NO_IDENTITY, CityParams.MUT_ONE_SKYLINE, CityParams.MUT_CORNER_DOOR, CityParams.MUT_EMPTY_HOUSES, CityParams.MUT_ROUGH_JOINS, CityParams.MUT_NO_STATION, CityParams.MUT_NO_NAVY_YARD, CityParams.MUT_BLEND_HAVEN, CityParams.MUT_SMALL_PORT, CityParams.MUT_NO_AIRPORT, CityParams.MUT_BARE_AIRPORT, CityParams.MUT_NO_BANKS, CityParams.MUT_NO_ETOILE, CityParams.MUT_NO_FLAK, CityParams.MUT_NO_GRADING, CityParams.MUT_OPEN_SHORES, CityParams.MUT_LEAVE_PLANTS, CityParams.MUT_NO_GREAT_PORT, CityParams.MUT_NO_FREIGHT, CityParams.MUT_ONE_LEVEL_QUAY, CityParams.MUT_NO_MARINA, CityParams.MUT_NO_TERRAIN_STYLE, CityParams.MUT_TOWN_ANYWHERE, CityParams.MUT_FLAK_CAPITAL_ONLY, CityParams.MUT_MUZZLE_ON_BARREL, CityParams.MUT_NARROW_MAIN, CityParams.MUT_ROUND_EDGE, CityParams.MUT_ROUND_GRADE, CityParams.MUT_LOOSE_SPAN, CityParams.MUT_NO_FARMS};
+        String[] names = {"no-grade", "narrow", "door-back", "overlap", "site-ignore-avoid", "ignore-blocked", "sparse", "no-harbour", "no-naval", "dock-open", "no-turn", "no-infill", "organic", "no-landmarks", "no-waterfront", "monotone", "plain-grounds", "no-identity", "one-skyline", "corner-door", "empty-houses", "rough-joins", "no-station", "no-navy-yard", "blend-haven", "small-port", "no-airport", "bare-airport", "no-banks", "no-etoile", "no-flak", "no-grading", "open-shores", "leave-plants", "no-great-port", "no-freight", "one-level-quay", "no-marina", "no-terrain-style", "town-anywhere", "flak-capital-only", "muzzle-on-barrel", "narrow-main", "round-edge", "round-grade", "loose-span", "no-farms"};
         int caught = 0;
         System.out.println("| mutation | result | first failure |");
         for (int m = 0; m < muts.length; m++) {

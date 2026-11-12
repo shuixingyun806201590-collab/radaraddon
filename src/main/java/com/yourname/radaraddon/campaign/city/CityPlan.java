@@ -77,6 +77,10 @@ public final class CityPlan {
     public int squareRadius, squareX, squareZ, squareLevel, avenues;
     public String landmark = "";
     public final java.util.Set<Long> monument = new java.util.HashSet<>();
+    /** CITY-34: the columns the town builds on (every column its plan writes before the grade's and the fields'; v40). */
+    public final java.util.Set<Long> footprint = new java.util.HashSet<>();
+    /** CITY-34: the fringe's fields, pastures, orchards, allotments, glasshouses and farmsteads (CityFarms). */
+    public final java.util.Set<Long> farm = new java.util.HashSet<>();
     /** CITY-25: the anti-aircraft positions {kind (CityFlak: 0 heavy, 1 light), x, z, level, the top of the gun} (PL-016 S4a: every town). */
     public final List<int[]> flak = new ArrayList<>();
     /**

@@ -37,10 +37,20 @@ public class CityMapView {
         if (extra != null) for (File f : extra) if (!have.contains(f.getName().replace(".bin.gz", ""))) scenes.add(CityBlastChecks.wayIn(CityChecks.real(f.getName())));
         for (CityChecks.Scene s : scenes) {
             if (!only.isEmpty() && !only.contains(s.name)) continue;
-            CityPlan plan = CityRoofChecks.plan(s);
+            CityPlan plan = plan(s);
             if (plan.size() == 0) { System.out.println(s.name + ": empty plan"); continue; }
             map(s, plan, new File(dir, s.name + "-map.txt.gz"));
         }
+    }
+
+    /** As CityRoofChecks plans it; a scene named for a capital as the capital (CITY-21: its radius, the airport). */
+    static CityPlan plan(CityChecks.Scene s) {
+        if (!s.name.contains("capital")) return CityRoofChecks.plan(s);
+        CityParams p = new CityParams();
+        p.radius = CityParams.CAPITAL_RADIUS;
+        p.capital = true;
+        p.province = CityChecks.PROVINCE.getOrDefault(s.name, 0);
+        return CityPlanner.plan(s, p, s.cx, s.cz, s.entry, CityChecks.seedOf(s.name));
     }
 
     static void map(CityChecks.Scene s, CityPlan plan, File out) throws Exception {

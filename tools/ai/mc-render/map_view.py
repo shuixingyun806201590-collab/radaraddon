@@ -40,7 +40,8 @@ class Colours:
             for suf in ('_stairs', '_slab', '_wall', '_fence_gate', '_fence', '_pressure_plate', '_button', '_trapdoor'):
                 if base.endswith(suf):
                     base = base[:-len(suf)]
-            cands = [name + '_top', name, base + '_top', base, base + 's', base + '_planks', base.replace('brick', 'bricks'), base + '_block', base.replace('_log', '_log_top')]
+            cands = [name + '_top', name, base + '_top', base, base + 's', base + '_planks', base.replace('brick', 'bricks'), base + '_block', base.replace('_log', '_log_top'),
+                     name + '_stage7', name + '_stage3', name + '_stage_3', 'farmland_moist' if name == 'farmland' else name]
             if base.startswith('waxed_'):
                 cands += [base[6:]]
             for cand in cands:
