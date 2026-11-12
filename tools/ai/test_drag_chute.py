@@ -2,8 +2,8 @@
 """PC-5 fighter drag chute (user 11-12 "那就正好做一下飞机用的减速伞", "主要是看战斗机的", "贴图不要做的太脏").
 
 The real DragChuteMath and CrossShape (with RoundShape) through javac:
-  the design numbers (one canopy 0.8 g on a 30 t jet at 60 m/s, falling off only linearly below KNEE - r2 "感觉减速的时间
-  太长了"), landing rolls the way DragCanopyEntity pulls (one
+  the design numbers (one canopy 1.2 g on a 30 t jet at 60 m/s, falling off only linearly below KNEE - r2 / r3 "感觉减速的
+  时间太长了", "可能还要快一点"), landing rolls the way DragCanopyEntity pulls (one
   canopy and a pair, 30 t and 12 t, from 72 m/s): auto-deploy after the gear has been down GROUND_TICKS, never reverses,
   never more than MAX_G a canopy nor half the speed in a tick, let go at taxi speed, a pair rolls shorter; opened too
   fast it tears; the pull behind the centre turns the tail back into the track; the trail sags when slow and is kept over
@@ -85,10 +85,10 @@ public final class DragHarness {
 	static double dist(double[] a, double[] b) { return len(new double[] {a[0] - b[0], a[1] - b[1], a[2] - b[2]}); }
 
 	public static void main(String[] a) {
-		// R1 the design: one canopy, 30 t at 60 m/s: 8 m/s^2; below KNEE linear in the speed
+		// R1 the design: one canopy, 30 t at 60 m/s: 12 m/s^2; below KNEE linear in the speed
 		double[] d = DragChuteMath.drag(new double[] {60, 0, 0}, 30000, 1.0);
-		ok(Math.abs(-d[0] / 30000 - 8.0) < 1e-9, "R1 one canopy 0.8 g at 60 m/s for 30 t: " + (-d[0] / 30000));
-		ok(Math.abs(DragChuteMath.K - 200.0 / 3.0) < 1e-9, "R1 K");
+		ok(Math.abs(-d[0] / 30000 - 12.0) < 1e-9, "R1 one canopy 1.2 g at 60 m/s for 30 t: " + (-d[0] / 30000));
+		ok(Math.abs(DragChuteMath.K - 100.0) < 1e-9, "R1 K");
 		double[] d20 = DragChuteMath.drag(new double[] {20, 0, 0}, 30000, 1.0), d10 = DragChuteMath.drag(new double[] {10, 0, 0}, 30000, 1.0);
 		ok(Math.abs(d20[0] - DragChuteMath.K * DragChuteMath.KNEE * -20) < 1e-6 && Math.abs(d20[0] / d10[0] - 2.0) < 1e-9,
 				"R1 below KNEE the pull falls off linearly (the chute stands in for the brakes)");
@@ -103,8 +103,8 @@ public final class DragHarness {
 			ok(r[5] <= 0.5 + 1e-9, "R2 never more than half the speed in a tick: " + r[5]);
 			ok(r[3] <= DragChuteMath.MAX_G * 2 + 1e-9, "R2 a pair never past 2 MAX_G");
 		}
-		ok(one[2] > 520 && one[2] < 740, "R2 one canopy, 30 t from 72 m/s: about 630 m to taxi speed (a Su-27 rolls 620 m with brakes): " + one[2]);
-		ok(one[1] * DT < 26 && two[1] * DT < 16, "R2 to taxi speed in about 22 s (one), 13 s (a pair): " + one[1] * DT + " / " + two[1] * DT);
+		ok(one[2] > 330 && one[2] < 450, "R2 one canopy, 30 t from 72 m/s: about 380 m to taxi speed (no brakes): " + one[2]);
+		ok(one[1] * DT < 15 && two[1] * DT < 9, "R2 to taxi speed in about 13 s (one), 7.5 s (a pair): " + one[1] * DT + " / " + two[1] * DT);
 		ok(two[2] < one[2] * 0.75, "R2 a pair rolls much shorter: " + two[2] + " vs " + one[2]);
 		ok(light[2] < one[2], "R2 a lighter jet stops shorter on the same canopy");
 		ok(two[3] > one[3] * 1.6, "R2 a pair pulls about twice: " + two[3] + " vs " + one[3]);
@@ -178,7 +178,7 @@ public final class DragHarness {
 MUTATIONS = [
     ("drag pushes", ("parachute/DragChuteMath.java", "return new double[] {-v[0] / speed * f,", "return new double[] {v[0] / speed * f,")),
     ("no tick cap", ("parachute/DragChuteMath.java", "mass * speed * 0.5 / DT", "mass * speed * 5.0 / DT")),
-    ("design decel", ("parachute/DragChuteMath.java", "DESIGN_DECEL = 8.0;", "DESIGN_DECEL = 6.0;")),
+    ("design decel", ("parachute/DragChuteMath.java", "DESIGN_DECEL = 12.0;", "DESIGN_DECEL = 8.0;")),
     ("pure v^2 again", ("parachute/DragChuteMath.java", "K * Math.max(speed, KNEE) * speed * open", "K * speed * speed * open")),
     ("tears late", ("parachute/DragChuteMath.java", "return ticks <= FULL_TICKS && speed > V_TEAR;", "return speed > V_TEAR;")),
     ("deploys too fast", ("parachute/DragChuteMath.java", " && speed <= V_TEAR;", ";")),
@@ -320,7 +320,7 @@ else:
     java_s = run(SRC, "DragSample", SAMPLE, "DragSample")
     diff = compare(java_s, js)
     check(diff is None, f"D1 the demo's JS DragChuteMath / CrossShape run as the Java: {diff}")
-    for old, new in (("DESIGN_DECEL = 8.0;", "DESIGN_DECEL = 8.1;"), ("KNEE = 40.0;", "KNEE = 41.0;"), ("FLARE = 1.2,", "FLARE = 1.21,"), ("- 0.8 * (1.0 - s) + ride", "- 0.81 * (1.0 - s) + ride")):
+    for old, new in (("DESIGN_DECEL = 12.0;", "DESIGN_DECEL = 12.1;"), ("KNEE = 60.0;", "KNEE = 61.0;"), ("FLARE = 1.2,", "FLARE = 1.21,"), ("- 0.8 * (1.0 - s) + ride", "- 0.81 * (1.0 - s) + ride")):
         drifted = run_js(SHAPE_JS + DRAG_JS.replace(old, new, 1))
         check(DRAG_JS.count(old) == 1 and compare(java_s, drifted or "") is not None, f"D1 the comparison catches a drifted port ({old})")
 check('data-mode="single"' in PAGE and 'data-mode="twin"' in PAGE and "DM.autoDeploy(S.groundTicks, S.v)" in PAGE
