@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：已审（r3：Fable 两轮审卡均"修后通过"，r2 复审 6 条已改入，审查者明确不需第三轮）
+- 状态：待审（代码已推 `feat/aerial-refuel`；r3 卡经 Fable 两轮审卡通过）
 - 来源：策划卡 [PL-017](../plans/PL-017-aerial-refuel-20261112.md)（第 4 段方案 A、第 6 段 AR-1、第 7 段 11-13 拍板）
 - 执行：Claude Opus 5.5 / 高；允许替代：无
 - 准入：执行者必须能推送 GitHub、本机有 `javac`（离线测试）；不需要 Gradle / 进游戏
@@ -126,16 +126,22 @@
 - 游戏内检查项：无（本卡不进游戏；AR-3～AR-6 再验）。
 
 ## 5 自检（交付前逐条勾）
-- [ ] 已推送，提交号：
-- [ ] 编译通过（`javac` 只编 `refuel/` 七个类型 + 测试 harness；本卡没有 Gradle 改动）
-- [ ] `python tools/ai/test_aerial_refuel.py` 全过（通过数），变异全部抓到
-- [ ] 回归测试在旧做法上失败（贴变异输出）
-- [ ] 无吞异常；无静态可变状态
-- [ ] 协议 / 存档键 / 注册 ID：未改
-- [ ] 与整合线冲突文件：无（只新增文件）
-- [ ] `python tools/ai/workspace.py check` 通过
+- [x] 已推送，提交号：见第 6 段（`feat/aerial-refuel`）
+- [x] 编译通过：`javac --release 17 -Xlint:all` 编 `refuel/` 七个类型，无错误无警告（测试脚本另带 harness 一起编）
+- [x] `python tools/ai/test_aerial_refuel.py`：48/48，16 个变异全部抓到
+- [x] 回归测试在旧做法上失败（变异输出见第 6 段）
+- [x] 无吞异常（源码检查：无 `catch (`）；无静态可变状态（源码检查）
+- [x] 协议 / 存档键 / 注册 ID：未改（本卡不注册任何东西）
+- [x] 与整合线冲突文件：无（只新增 `refuel/` 七个文件和测试脚本）
+- [x] `python tools/ai/workspace.py check` 通过
 
 ## 6 结果（执行者填）
+- **做了**：`com.yourname.radaraddon.refuel` 七个顶层类型——`HoseShape`（管形、俯冲限幅、对接后剪切、锥套口朝向、触地平铺 + 触地点、`grounded`）、`HoseSwing`（速度与重力方向的阻尼弹簧、`gDir` 归一化 + `G_MIN` + 每拍 5° 转角限速、正反向时绕固定轴）、`RefuelReel`（整数 units、100 / 80 拍、冷却、`restore`）、`DockWindow`（相对轨迹穿口平面、侧向弹开、写死顺序的 `hold` + 滞回）、`RefuelTank`（接口）、`RefuelTransfer`（`amount`、`settle` 返回 `{filled, returned, stranded}`）、`RefuelLamp`。另：`tools/ai/test_aerial_refuel.py`。
+- **编译通过**：`javac --release 17 -Xlint:all`，无错误无警告。**没有** Gradle `compileJava`（本环境无离线 Gradle；本卡类不引用任何游戏类，风险低）。
+- **测试通过**：`python tools/ai/test_aerial_refuel.py` 48/48；标定表实测 0:20.00 / 10:19.89 / 25:16.71 / 40:10.25 / 60:5.14 / 105:1.73 格。
+- **变异全部抓到（16 个）**：阻力符号取反（W2 前甩 19.3 格）、去掉俯冲限幅（S5 对折）、`g` 不归一化（W3 非单位）、去掉转角限速（W3 一拍 40 格）、浮点放管（R1 第 100 拍 19.95）、只看当前点（D2）、只用这一拍锥套（D3）、位置差当速度（D2）、去掉冷却（D5）、去掉入口侧（D5 背面穿过）、去掉同船检查（D5）、去掉侧向弹开（D5）、去掉滞回（D7）、`GONE` 不先判（D7）、`amount` 不看能力（T1）、差额不退回（T3）。
+- **执行中改的一处**：`floor` 在管子恰好于分段点触地时，触地点和第一个平铺点重合（S7 抓到）；改为两者重合时不另加触地点。
+- **游戏已验**：无（本卡不进游戏）。AR-3 起才有游戏内行为。
 
 ## 7 风险与未知
 - 常数（`V45D`、`V45H`（管形起步值见 3.1 标定表）、`R_CAPTURE`、`ANGLE_*`、`V_*`、`CHORD_MIN`、`FAR_MARGIN`）是起步值：AR-0 测出同拍噪声后回填；管形要用户在演示页 / 实机看过再调。
