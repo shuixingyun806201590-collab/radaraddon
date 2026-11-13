@@ -126,12 +126,14 @@ final class CityTerrainChecks {
                     }
                     if (open) { m[4]++; if (where != null && m[4] <= 4) where.add("open face " + dd + " at " + hx + "," + hz + " under " + (hx == x && hz == z ? qx + "," + qz : x + "," + z)); }
                 }
-                // the shore: a dry column beside open water
+                // the shore: a dry column beside open water (CITY-35: the town's - a shore left as it lay beyond its uneven edge is not)
+                if (asItLay(s0, plan, x, z) && !plan.footprint.isEmpty() && !plan.footprint.contains(c) && Math.hypot(x - cx, z - cz) > CityPlanner.edge(p, CityChecks.seedOf(s.name), cx, cz, s.entry, x, z)) continue;
                 int w = Integer.MIN_VALUE;
                 for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (water(s, plan, x + d[0], z + d[1]) && !plan.bridge.contains(CityPlan.cell(x + d[0], z + d[1]))) w = Math.max(w, s.water(x + d[0], z + d[1]));
                 if (w == Integer.MIN_VALUE) continue;
                 m[5]++;
-                boolean done = plan.embankment.contains(c) || plan.street.containsKey(c) || plan.airportBanks.containsKey(c);   // the airport's banks: its own lips and dams (TK-012)
+                boolean done = plan.embankment.contains(c) || plan.street.containsKey(c) || plan.airportBanks.containsKey(c)   // the airport's banks: its own lips and dams (TK-012)
+                        || plan.rail.contains(c) || plan.railWorks.contains(c);   // CITY-35: the freight line on its bank along the water (a bay of the uneven edge)
                 if (!done) { m[6]++; if (where != null && m[6] <= 3) where.add("open shore at " + x + "," + z + (System.getProperty("city.why") != null ? " (port water " + plan.portWater.contains(c) + ", ground " + s.ground(x, z) + ", top " + t + ", water " + w + ", block " + plan.get(x, t, z) + "/" + plan.get(x, t + 1, z) + ", emb " + plan.embankment.contains(c) + ", quay " + plan.quay.contains(c) + ", breakwater " + plan.breakwater.contains(c) + ", moles " + plan.moles.contains(c) + ", water beside " + w + ")" : "")); }
                 if (t < w) { m[7]++; if (where != null && m[7] <= 3) where.add("shore under the water at " + x + "," + z + " (" + t + " < " + w + ")"); }
             }

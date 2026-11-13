@@ -118,6 +118,8 @@ public final class CityPlan {
     public final List<double[]> railCurves = new ArrayList<>();
     public final List<int[]> railTrack = new ArrayList<>();
     public final java.util.Set<Long> rail = new java.util.HashSet<>();
+    /** CITY-35: the freight line's own earthworks beside its formation (its cuts and banks; a bank along the water is its own shore). */
+    public final java.util.Set<Long> railWorks = new java.util.HashSet<>();
     /** CITY-28: the blocks the game binds to a track: {x, y, z, track dx, dy, dz (from the block), TargetDirection 0/1, kind 0 a
      *  train station, 1 a buffer stop}; the goods station's name ("" none); its siding {x, z, heading, length, track y}, its level
      *  crossings, its length. */
