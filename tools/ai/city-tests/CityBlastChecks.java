@@ -13,7 +13,7 @@ import java.util.Set;
 /**
  * User 11-12 ("你看还能怎么跑吧 怎么升级 用各种各样地形去测试"): CITY-33's mending run over whole towns on every kind of ground. Each
  * scene's town (synthetic and the real 1.20.1 sites in terrain/) is built on its ground as the plan says, players leave blocks of
- * their own in it, bombs fall (on houses, on streets, anywhere the town built: quays, bridges, banks), water runs into holes beside
+ * their own in it, bombs fall (on houses, on streets, anywhere the town built with a face in the open: quays, bridges, banks), water runs into holes beside
  * it, players build into some craters; then the town mends as CampaignCityRepair does - at 24 hours the ground back and scaffolding
  * up (CityRepair.scaffold), at 48 the scaffolding down and the buildings back - and is checked against the town before the bombs.
  * Streets over water and bridge decks count as structures (their paving goes back at 48 hours), not in the street figures.
@@ -184,7 +184,9 @@ public class CityBlastChecks {
         World w = new World(s, plan);
         Random r = new Random(CityChecks.seedOf(s.name) ^ 0xB0B);
         List<long[]> blocks = new ArrayList<>();
-        plan.forEach((x, y, z, st) -> { if (!st.equals(CityPlan.AIR) && !fixture(st)) blocks.add(new long[]{x, y, z}); });
+        // anywhere the town built with a face in the open - above, or beside it (a shell into a bank's side): a bomb goes off on what it
+        // hits, not inside solid fill (CITY-34's fields changed the draw, and one went off 34 down in the fill under a street in mc-jungle)
+        plan.forEach((x, y, z, st) -> { if (!st.equals(CityPlan.AIR) && !fixture(st) && (w.air(x, y + 1, z) || w.air(x + 1, y, z) || w.air(x - 1, y, z) || w.air(x, y, z + 1) || w.air(x, y, z - 1))) blocks.add(new long[]{x, y, z}); });
         Map<Long, CityPlan.House> houseAt = new HashMap<>();
         for (CityPlan.House h : plan.houses)
             for (int x = h.rect[0]; x <= h.rect[2]; x++) for (int z = h.rect[1]; z <= h.rect[3]; z++) if (h.cells == null || h.cells.contains(CityPlan.cell(x, z))) houseAt.put(col(x, z), h);
@@ -200,6 +202,22 @@ public class CityBlastChecks {
             w.set(x, y, z, PLAYER);
             player.add(key(x, y, z));
         }
+        // what kind() makes of the fill 5 to 12 under a street - a crater into a high bank reaches it, the bombs here seldom do: ground
+        int fill = 0, fillGround = 0;
+        for (Map.Entry<Long, Integer> e : plan.street.entrySet()) {
+            int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey()), lev = e.getValue();
+            if (structure(s, plan, x, z)) continue;
+            for (int y = lev - 12; y <= lev - 5; y++) {
+                String st = plan.get(x, y, z);
+                if (st == null || !solid(st)) continue;               // the town's fill only, not the ground it stands on
+                fill++;
+                if (CityRepair.kind(w, x, y, z) == CityRepair.GROUND) fillGround++;
+            }
+        }
+        // gated where the fill runs deep (1000 blocks or more: the hill and real sites 96-99%); by the water a share of it is called a
+        // building's (it comes back at 48 hours, not 24: coast 77%, riverside 75%, mc-desert 62% on 11-13) - reported
+        System.out.printf("  %s fill 5-12 under the streets: %d of %d judged ground%n", s.name, fillGround, fill);
+        check(fill < 1000 || fillGround * 100 >= fill * 90, s.name + ": the fill 5-12 under a street judged ground (" + fillGround + "/" + fill + ", 90% at least where it runs deep)");
         // 2. bombs; each blast's blocks recorded as CampaignCityRepair does (the world still whole), then broken; water runs in
         Map<Long, Rec> recs = new HashMap<>();
         Map<Long, String> before = new HashMap<>();
