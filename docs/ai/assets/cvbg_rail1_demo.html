@@ -1,0 +1,466 @@
+<title>滑轨船台演示</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a slipway yard - the 3D scene fills the left, a brass-trimmed control rack on the right (stacks under on phones). */
+:root {
+  --bg: #eef0ee; --panel: #ffffff; --ink: #1f2624; --muted: #5d6865; --line: #d4dad7;
+  --brass: #b8862b; --brass-ink: #6f4f12; --steel: #4d5d66; --ok: #2f7d4f; --warn: #b5551f;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141917; --panel: #1c2321; --ink: #e6ebe8; --muted: #9aa6a2; --line: #2e3835;
+  --brass: #d8a33a; --brass-ink: #f1cc7c; --steel: #8fa3ad; --ok: #5fc18a; --warn: #f08a4b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141917; --panel: #1c2321; --ink: #e6ebe8; --muted: #9aa6a2; --line: #2e3835;
+  --brass: #d8a33a; --brass-ink: #f1cc7c; --steel: #8fa3ad; --ok: #5fc18a; --warn: #f08a4b; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 14px; }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; height: 100%; box-sizing: border-box;
+  padding-block: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.stage { position: relative; min-width: 0; min-height: 360px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #9cc3d6; }
+#view { width: 100%; height: 100%; display: block; }
+.badge { position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none; }
+.chip { font: 600 12px/1 var(--mono); padding: 7px 10px; border-radius: 999px; background: rgba(20,25,23,.78); color: #f3f5f4; letter-spacing: .02em; }
+.chip.state-vs { background: #2c6f9e; } .chip.state-settle { background: #8a5a12; } .chip.state-rail { background: #2f7d4f; }
+.hint { position: absolute; left: 12px; bottom: 12px; font: 12px/1.4 var(--body); color: #f3f5f4; background: rgba(20,25,23,.6); padding: 6px 10px; border-radius: 8px; pointer-events: none; }
+aside { display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-y: auto; }
+h1 { font: 700 20px/1.2 var(--display); margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 4px 0 0; line-height: 1.5; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+section h2 { font: 600 11px/1 var(--body); text-transform: uppercase; letter-spacing: .09em; color: var(--brass-ink); margin: 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+button { font: 600 13px/1 var(--body); padding: 9px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+button.primary { background: var(--brass); border-color: var(--brass); color: #1b1404; }
+button:hover:not(:disabled) { border-color: var(--brass); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+label span.val { font: 600 13px var(--mono); color: var(--ink); }
+.lab { display: flex; justify-content: space-between; }
+input[type=range] { width: 100%; accent-color: var(--brass); }
+.check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-variant-numeric: tabular-nums; }
+dt { color: var(--muted); } dd { margin: 0; font: 13px var(--mono); text-align: right; }
+.ledger { display: flex; justify-content: space-between; align-items: center; font: 13px var(--mono); }
+.pill { font: 600 11px/1 var(--body); padding: 5px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.pill.bad { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+#log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; font-size: 12.5px; line-height: 1.45; }
+#log li { border-left: 3px solid var(--line); padding-left: 8px; }
+#log li.ok { border-color: var(--ok); } #log li.warn { border-color: var(--warn); }
+.note { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0; }
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .stage { height: 62vh; }
+  aside { overflow: visible; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+
+<div class="wrap">
+  <div class="stage">
+    <canvas id="view" aria-label="滑轨船台三维视图"></canvas>
+    <div class="badge"><span id="stateChip" class="chip state-vs">VS 物理船</span><span id="speedChip" class="chip">0.00 m/s</span></div>
+    <div class="hint">拖动旋转 · 滚轮缩放 · 右键平移</div>
+  </div>
+  <aside>
+    <div>
+      <h1>滑轨船台演示</h1>
+      <p class="sub">VS 船装上地面滑轨后变成机械动力结构，在轨上受重力、摩擦、驱动、推和撞；滑出尽头或点一下就变回 VS 船。数值与 RAIL-1 代码一致。</p>
+    </div>
+
+    <section aria-labelledby="h-ship">
+      <h2 id="h-ship">1 · 安装</h2>
+      <div class="row">
+        <button id="btnNear">把船开到轨道旁</button>
+        <button id="btnSelect">选中船上的滑轨</button>
+      </div>
+      <div class="row">
+        <button id="btnInstall" class="primary">装到地面滑轨上</button>
+        <button id="btnRelease">点船上滑轨：变回 VS 船</button>
+      </div>
+      <p class="note">安装条件：船上滑轨离落点 ≤ 8 格、船速 ≤ 3 m/s、倾斜 ≤ 30°、选中 30 秒内有效；落轨用 1 秒（20 tick）平滑摆正。</p>
+    </section>
+
+    <section aria-labelledby="h-rail">
+      <h2 id="h-rail">2 · 轨上物理</h2>
+      <label class="check"><input type="checkbox" id="hasDrive" checked> 轨道里有滑轨驱动座（无驱动座 = 自由滑行）</label>
+      <label><div class="lab">驱动转速 <span class="val" id="rpmVal">0 RPM</span></div>
+        <input type="range" id="rpm" min="-256" max="256" step="8" value="0"></label>
+      <label><div class="lab">结构质量 <span class="val" id="massVal">40 t</span></div>
+        <input type="range" id="mass" min="2" max="120" step="1" value="40"></label>
+      <label><div class="lab">推的人数 <span class="val" id="pushersVal">2 人 · 2000 N</span></div>
+        <input type="range" id="pushers" min="1" max="6" step="1" value="2"></label>
+      <div class="row">
+        <button id="btnPushUp">按住：往岸上推</button>
+        <button id="btnPushDown">按住：往海里推</button>
+      </div>
+      <label class="check"><input type="checkbox" id="wall"> 在岸上轨道放一堵石墙（看撞停）</label>
+      <p class="note">驱动座：目标速度 = 转速 × 20/512 m/s（上限 8），带前馈；0 转速刹车，单座 2.0×10⁵ N 在 1:4 坡上约能刹住 88 t 以内。岸上尽头是车挡（撞停），海里那头敞开（滑出即变回）。</p>
+    </section>
+
+    <section aria-labelledby="h-read">
+      <h2 id="h-read">3 · 读数</h2>
+      <dl>
+        <dt>轨上位置 u</dt><dd id="rU">—</dd>
+        <dt>速度</dt><dd id="rV">—</dd>
+        <dt>坡度</dt><dd id="rSlope">—</dd>
+        <dt>重力分量</dt><dd id="rG">—</dd>
+        <dt>驱动力</dt><dd id="rD">—</dd>
+        <dt>推力</dt><dd id="rP">—</dd>
+      </dl>
+      <div class="ledger"><span id="ledgerText">方块 0 · 箱内物品 0</span><span id="ledgerPill" class="pill">守恒</span></div>
+    </section>
+
+    <section aria-labelledby="h-log">
+      <h2 id="h-log">事件</h2>
+      <ul id="log"></ul>
+    </section>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+"use strict";
+// ---------------------------------------------------------------------------------------------------------------
+// Physics and geometry: line-for-line ports of transition/rail/CarriageDynamics, RailPath, RailPose (RAIL-1 step 1).
+const G = 9.81, MU_R = 0.01, MU_S = 0.012, DRAG = 0.006, F_MAX = 2.0e5, TAU = 0.5, DT = 0.05;
+const V_EPS = 0.01, BRAKE_LOCK_V = 0.05, V_DRIVE_MAX = 8.0, HARD_IMPACT = 1.0, RESTITUTION = 0.2, PUSH_N = 1000;
+const driveSpeed = rpm => Math.max(-V_DRIVE_MAX, Math.min(V_DRIVE_MAX, rpm * 20 / 512));
+function step(s, v, m, sin, cos, drives, vT, push) {
+  const gravity = -m * G * sin, hold = Math.abs(gravity + push);
+  const rolling = Math.abs(v) > V_EPS ? -Math.sign(v) * MU_R * m * G * cos : 0;
+  const drag = -DRAG * m * v * Math.abs(v);
+  let nv, fd = 0;
+  if (drives > 0) {
+    const fmax = F_MAX * drives;
+    if (vT === 0 && Math.abs(v) < BRAKE_LOCK_V && hold <= fmax + MU_S * m * G * cos) return { s, v: 0, fd: -(gravity + push), gravity };
+    fd = Math.max(-fmax, Math.min(fmax, m * (vT - v) / TAU - (gravity + rolling + drag + push)));
+    nv = v + (gravity + rolling + drag + push + fd) / m * DT;
+  } else {
+    if (Math.abs(v) < V_EPS && hold <= MU_S * m * G * cos) return { s, v: 0, fd: 0, gravity };
+    nv = v + (gravity + rolling + drag + push) / m * DT;
+    if (v !== 0 && nv * v < 0 && hold <= MU_S * m * G * cos) nv = 0;
+  }
+  return { s: s + nv * DT, v: nv, fd, gravity };
+}
+const impact = v => Math.abs(v) > HARD_IMPACT ? -RESTITUTION * v : 0;
+
+// The slipway: node i at x = i (rail along +X, z lateral 0); 1:4 staircase out of the sea, then flat on land.
+const HEIGHTS = [0,0,0,0, 1,1,1,1, 2,2,2,2, 3,3,3,3, 4,4,4,4,4,4,4,4,4,4];
+const DRIVE_NODE = 18, A0 = 0, U_MIN = 0, U_MAX = HEIGHTS.length, END_MARGIN = 0.5, BLEND = 0.5;
+const runU = [], runH = [];
+(function runs() { let start = 0; for (let i = 1; i <= HEIGHTS.length; i++) if (i === HEIGHTS.length || HEIGHTS[i] !== HEIGHTS[start]) { runU.push(A0 + (start + i) / 2); runH.push(HEIGHTS[start] + 1); start = i; } })();
+function top(u) {
+  if (u <= runU[0]) return runH[0];
+  const L = runU.length - 1; if (u >= runU[L]) return runH[L];
+  for (let r = 0; r < L; r++) if (u <= runU[r + 1]) return runH[r] + (u - runU[r]) / (runU[r + 1] - runU[r]) * (runH[r + 1] - runH[r]);
+  return runH[L];
+}
+function rawSlope(u) {
+  const L = runU.length - 1; if (L === 0 || u <= runU[0] || u >= runU[L]) return 0;
+  for (let r = 0; r < L; r++) if (u <= runU[r + 1]) return (runH[r + 1] - runH[r]) / (runU[r + 1] - runU[r]);
+  return 0;
+}
+function slope(u) {
+  for (const m of runU) if (Math.abs(u - m) < BLEND) { const a = rawSlope(m - BLEND), b = rawSlope(m + BLEND); return a + (u - (m - BLEND)) / (2 * BLEND) * (b - a); }
+  return rawSlope(u);
+}
+const sinCos = k => { const n = Math.sqrt(1 + k * k); return [k / n, 1 / n]; };
+
+// RailPose: q = pitch · yaw(k); anchor block centre = rail top + q·(0, 0.5, 0)
+const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+const yawQ = k => new THREE.Quaternion().setFromAxisAngle(Y, Math.PI / 2 * ((k % 4 + 4) % 4));
+const pitchQ = k => new THREE.Quaternion().setFromAxisAngle(Z, Math.atan(k));
+const onRail = (k, sl) => pitchQ(sl).multiply(yawQ(k));
+function anchorOnRail(u, q) { return new THREE.Vector3(u, top(u), 0.5).add(new THREE.Vector3(0, 0.5, 0).applyQuaternion(q)); }
+function chooseK(q0) {
+  let best = -1, bestA = 1e9;
+  for (let k = 0; k < 4; k++) {
+    const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(yawQ(k));
+    if (Math.abs(Math.abs(ax.x) - 1) > 1e-9) continue;
+    const a = 2 * Math.acos(Math.min(1, Math.abs(q0.dot(yawQ(k)))));
+    if (a < bestA - 1e-9) { bestA = a; best = k; }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Scene
+const canvas = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9cc3d6);
+scene.fog = new THREE.Fog(0x9cc3d6, 60, 140);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+camera.position.set(-10, 24, 36);
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.target.set(11, 3, 0); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49;
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x5d6b4a, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+sun.position.set(-20, 40, 25); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40 });
+scene.add(sun);
+
+const box = new THREE.BoxGeometry(1, 1, 1);
+const mats = {};
+const mat = (hex, extra) => mats[hex] || (mats[hex] = new THREE.MeshLambertMaterial(Object.assign({ color: hex }, extra || {})));
+function cube(parent, x, y, z, color, sx = 1, sy = 1, sz = 1) {
+  const m = new THREE.Mesh(box, mat(color)); m.scale.set(sx, sy, sz); m.position.set(x, y, z);
+  m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+}
+// terrain: sea floor, shore, the staircase under the rails, land
+const WATER_Y = 1.6;
+const world = new THREE.Group(); scene.add(world);
+// terrain as instanced columns (one draw call per colour)
+const columns = new Map();
+const column = (x, z, y0, y1, color) => { if (!columns.has(color)) columns.set(color, []); columns.get(color).push([x + 0.5, (y0 + y1) / 2, z + 0.5, 1, y1 - y0, 1]); };
+for (let x = -24; x < 40; x++) for (let z = -10; z <= 10; z++) {
+  if (z === 0 && x >= 0 && x < HEIGHTS.length) continue; // the rail line draws its own column
+  if (x < 0) column(x, z, -2, 0, 0xb9a877);
+  else if (x < 16) column(x, z, -2, Math.min(3, Math.floor(x / 4)) + 1, 0xc9b98a);
+  else { column(x, z, -2, 4.8, 0x7c6a52); column(x, z, 4.8, 5, 0x6f9b4a); }
+}
+{
+  const dummy = new THREE.Object3D();
+  for (const [color, list] of columns) {
+    const im = new THREE.InstancedMesh(box, mat(color), list.length);
+    list.forEach((b, i) => { dummy.position.set(b[0], b[1], b[2]); dummy.scale.set(b[3], b[4], b[5]); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
+    im.castShadow = true; im.receiveShadow = true; world.add(im);
+  }
+}
+const water = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.MeshLambertMaterial({ color: 0x2f7fb0, transparent: true, opacity: 0.62 }));
+water.rotation.x = -Math.PI / 2; water.position.set(-6, WATER_Y, 0); scene.add(water);
+// the slide rails: a 12 px bed + a steel rail on top (like the mod's block), staircase supports under them
+function railBlock(parent, x, y, z, isDrive) {
+  cube(parent, x + 0.5, y + 0.375, z + 0.5, isDrive ? 0x8d6b2f : 0x8a8f8c, 1, 0.75, 1);
+  cube(parent, x + 0.5, y + 0.875, z + 0.5, 0x3e4a51, 1, 0.25, 0.32);
+  if (isDrive) { cube(parent, x + 0.5, y + 0.4, z - 0.1, 0xb8862b, 0.25, 0.25, 0.6); cube(parent, x + 0.5, y + 0.4, z + 1.1, 0xb8862b, 0.25, 0.25, 0.6); }
+}
+const railGroup = new THREE.Group(); scene.add(railGroup);
+HEIGHTS.forEach((h, i) => { railBlock(railGroup, i, h, 0, i === DRIVE_NODE); for (let y = -1; y < h; y++) cube(railGroup, i + 0.5, y + 0.5, 0.5, 0x7c6a52); });
+// buffer (车挡) on the land end
+cube(railGroup, U_MAX + 0.5, 6.0, 0.5, 0xc0392b, 0.6, 2.0, 1.2);
+cube(railGroup, U_MAX + 0.5, 6.3, 0.5, 0xf1c40f, 0.62, 0.3, 1.22);
+// drive shaft spinner
+const shaft = cube(railGroup, DRIVE_NODE + 0.5, 4.4, 2.2, 0xd8a33a, 0.25, 0.25, 2.4);
+// the optional stone wall across the rail on land
+const wallGroup = new THREE.Group(); scene.add(wallGroup);
+const WALL_X = 23;
+for (let y = 5; y <= 7; y++) for (let z = -2; z <= 2; z++) cube(wallGroup, WALL_X + 0.5, y + 0.5, z + 0.5, 0x8c8c86);
+wallGroup.visible = false;
+const wallSolid = (x, y, z) => (wallGroup.visible && x === WALL_X && y >= 5 && y <= 7 && z >= -2 && z <= 2)
+  || (x === U_MAX && (y === 5 || y === 6) && z === 0);   // the buffer (two blocks high) on the land end
+
+// the ship: local frame = shipyard frame, the slide rail block (anchor) at local (0,0,0)
+const SHIP_CELLS = [];
+for (let x = -3; x <= 3; x++) for (let z = -1; z <= 1; z++) SHIP_CELLS.push([x, 1, z, Math.abs(x) === 3 || Math.abs(z) === 1 ? 0x8a5a2b : 0xa87443]);
+for (let x = -3; x <= 3; x++) { SHIP_CELLS.push([x, 2, -1, 0xa87443]); SHIP_CELLS.push([x, 2, 1, 0xa87443]); }
+SHIP_CELLS.push([-3, 2, 0, 0xa87443], [3, 2, 0, 0xa87443], [4, 1, 0, 0x8a5a2b]);
+for (let y = 2; y <= 5; y++) SHIP_CELLS.push([0, y, 0, 0x6b4a2a]);
+SHIP_CELLS.push([1, 5, 0, 0xeeeeee], [1, 4, 0, 0xeeeeee], [1, 3, 0, 0xeeeeee]);
+SHIP_CELLS.push([-2, 2, 0, 0x9c6b2f], [2, 2, 0, 0x9c6b2f]); // two chests
+const CHEST_ITEMS = 27 + 27;
+const ship = new THREE.Group(); scene.add(ship);
+railBlock(ship, -0.5, -0.5, -0.5, false);
+for (const [x, y, z, c] of SHIP_CELLS) {
+  const m = cube(ship, x, y, z, c);
+  if (c === 0x9c6b2f) cube(ship, x, y + 0.05, z + 0.51, 0x3b2a14, 0.2, 0.25, 0.02);
+}
+const BLOCKS = SHIP_CELLS.length + 1;
+const outline = new THREE.BoxHelper(ship, 0x2c6f9e); scene.add(outline);
+const LEAD = (() => { const set = new Set(SHIP_CELLS.map(c => c.slice(0, 3).join())); set.add("0,0,0");
+  const cells = [[0,0,0], ...SHIP_CELLS.map(c => c.slice(0, 3))];
+  return { plus: cells.filter(c => !set.has([c[0] + 1, c[1], c[2]].join())), minus: cells.filter(c => !set.has([c[0] - 1, c[1], c[2]].join())) }; })();
+
+// ---------------------------------------------------------------------------------------------------------------
+// State
+const S = {
+  mode: "vs",                 // vs | settle | rail
+  pos: new THREE.Vector3(-12, 1.15, 0.5), q: new THREE.Quaternion().setFromAxisAngle(Y, 0.55), vel: new THREE.Vector3(),
+  selectedUntil: -1, tick: 0,
+  u: 0, v: 0, k: 0, settle: null, last: { gravity: 0, fd: 0, push: 0 },
+  pushDir: 0, lastHitLog: -1000,
+};
+const prev = { pos: S.pos.clone(), q: S.q.clone() };
+const LANDING_U = 2.5;
+
+const $ = id => document.getElementById(id);
+function log(msg, kind) {
+  const li = document.createElement("li"); li.textContent = msg; if (kind) li.className = kind;
+  $("log").prepend(li); while ($("log").children.length > 30) $("log").lastChild.remove();
+}
+const fmtN = f => (Math.abs(f) >= 1000 ? (f / 1000).toFixed(1) + " kN" : f.toFixed(0) + " N");
+
+function shipRailCentre() { return S.pos.clone(); }
+function landingPoint() { const q = onRail(chooseK(S.q), slope(LANDING_U)); return anchorOnRail(LANDING_U, q); }
+function tiltDeg(q) { const up = Y.clone().applyQuaternion(q); return THREE.MathUtils.radToDeg(Math.acos(Math.max(-1, Math.min(1, up.y)))); }
+
+// ---- install / release (ShipEligibility checks + TransitionSteps outcome, condensed) ----
+function install() {
+  if (S.mode !== "vs") { log("已经在轨上了", "warn"); return; }
+  const reasons = [];
+  if (S.tick > S.selectedUntil) reasons.push("选中已失效（请先选中船上的滑轨，30 秒内有效）");
+  const dist = shipRailCentre().distanceTo(landingPoint());
+  if (!(dist <= 8)) reasons.push("离目标滑轨太远（" + dist.toFixed(1) + " 格，需在 8 格内）");
+  if (!(S.vel.length() <= 3)) reasons.push("船还在动，先停稳");
+  if (!(tiltDeg(S.q) <= 30)) reasons.push("船倾斜超过 30°，先摆正");
+  if (reasons.length) { log("拒绝：" + reasons.join("；"), "warn"); return; }
+  // committed: the ship is gone, the carriage holds everything (blocks + items in its mounted storage)
+  S.k = chooseK(S.q);
+  const q1 = onRail(S.k, slope(LANDING_U));
+  S.settle = { t0: S.tick, p0: S.pos.clone(), q0: S.q.clone(), p1: anchorOnRail(LANDING_U, q1), q1 };
+  S.mode = "settle"; S.u = LANDING_U; S.v = 0; S.vel.set(0, 0, 0);
+  log("已装上滑轨：VS 船 → 机械动力结构（方块 " + BLOCKS + "、箱内物品 " + CHEST_ITEMS + " 搬进结构），1 秒落轨", "ok");
+}
+function release(cause) {
+  if (S.mode === "settle") { log("还在落轨，稍等", "warn"); return; }
+  if (S.mode !== "rail") { log("现在是 VS 船，不在轨上", "warn"); return; }
+  const sl = slope(S.u), [sn, cs] = sinCos(sl);
+  S.vel.set(S.v * cs, S.v * sn, 0);
+  S.mode = "vs";
+  log((cause === "end" ? "滑出敞开的尽头" : "点了船上的滑轨") + "：结构 → 新 VS 船，继承速度 " + Math.abs(S.v).toFixed(2) + " m/s（方块、物品原样写进新船）", "ok");
+}
+
+// ---- per-tick simulation (20 Hz, like the server) ----
+function blockedAt(u, dir) {
+  const q = onRail(S.k, slope(u)), a = anchorOnRail(u, q), cells = dir > 0 ? LEAD.plus : LEAD.minus;
+  for (const c of cells) for (const [oy, oz] of [[0,0],[-0.45,-0.45],[0.45,-0.45],[-0.45,0.45],[0.45,0.45]]) {
+    const p = new THREE.Vector3(c[0] + 0.5 * dir, c[1] + oy, c[2] + oz).applyQuaternion(q).add(a);
+    if (wallSolid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) return true;
+  }
+  return false;
+}
+function contact(u0, u1) {
+  const dir = Math.sign(u1 - u0); if (!dir || blockedAt(u0, dir)) return u0;
+  const n = Math.max(1, Math.ceil(Math.abs(u1 - u0) / 0.25)); let free = u0;
+  for (let i = 1; i <= n; i++) {
+    const u = u0 + (u1 - u0) * i / n;
+    if (blockedAt(u, dir)) { let lo = free, hi = u; while (Math.abs(hi - lo) > 1e-6) { const m = (lo + hi) / 2; if (blockedAt(m, dir)) hi = m; else lo = m; } return lo; }
+    free = u;
+  }
+  return u1;
+}
+function tickRail() {
+  const sl = slope(S.u), [sn, cs] = sinCos(sl);
+  const drives = $("hasDrive").checked ? 1 : 0;
+  const vT = driveSpeed(+$("rpm").value);
+  const m = +$("mass").value * 1000;
+  const push = S.pushDir * PUSH_N * +$("pushers").value;
+  const r = step(S.u, S.v, m, sn, cs, drives, vT, push);
+  let u = r.s, v = r.v;
+  const hit = contact(S.u, u);
+  if (hit !== u) {
+    const before = v; u = hit; v = impact(v);
+    // log a real impact once; a drive leaning on the stop (a soft touch every tick) is not news
+    if (Math.abs(before) > 0.5 || S.tick - S.lastHitLog > 60) { log("咣！撞停（撞前 " + Math.abs(before).toFixed(2) + " m/s" + (v ? "，弹回 " + Math.abs(v).toFixed(2) + " m/s" : "") + "）", "warn"); }
+    S.lastHitLog = S.tick;
+  }
+  if (u > U_MAX + END_MARGIN) { u = U_MAX + END_MARGIN; if (Math.abs(v) > 0.05) log("撞上车挡停下（" + Math.abs(v).toFixed(2) + " m/s）", "warn"); v = impact(v); }
+  S.u = u; S.v = v; S.last = { gravity: r.gravity, fd: r.fd, push };
+  if (u < U_MIN - END_MARGIN) { release("end"); return; }
+  const q = onRail(S.k, slope(S.u)); S.q.copy(q); S.pos.copy(anchorOnRail(S.u, q));
+}
+function tickVs() {
+  // a stand-in for VS physics: gravity, buoyancy and water drag, ground on land
+  const bottom = S.pos.y - 0.5;
+  const inWater = S.pos.x < 16 && bottom < WATER_Y;
+  S.vel.y -= G * DT;
+  if (inWater) {
+    const depth = Math.min(1.6, WATER_Y - bottom);
+    S.vel.y += depth * 14 * DT;
+    S.vel.multiplyScalar(1 - 1.4 * DT);
+    // level out
+    const up = Y.clone().applyQuaternion(S.q), fix = new THREE.Quaternion().setFromUnitVectors(up, Y);
+    S.q.premultiply(new THREE.Quaternion().slerp(fix, 0.06));
+  }
+  S.pos.addScaledVector(S.vel, DT);
+  const groundTop = S.pos.x >= 16 ? 5 : (S.pos.x >= 0 ? Math.min(3, Math.floor(S.pos.x / 4)) + 1 : 0);
+  if (S.pos.y - 0.5 < groundTop) { S.pos.y = groundTop + 0.5; S.vel.y = Math.max(0, S.vel.y); S.vel.x *= 0.8; S.vel.z *= 0.8; }
+}
+function tick() {
+  prev.pos.copy(S.pos); prev.q.copy(S.q);
+  S.tick++;
+  if (S.mode === "vs") tickVs();
+  else if (S.mode === "settle") {
+    const t = Math.min(1, (S.tick - S.settle.t0) / 20), s = t * t * (3 - 2 * t);
+    S.pos.lerpVectors(S.settle.p0, S.settle.p1, s); S.q.copy(S.settle.q0).slerp(S.settle.q1, s);
+    if (t >= 1) { S.mode = "rail"; S.settle = null; log("落轨完成：现在是轨上结构", "ok"); }
+  } else tickRail();
+}
+
+// ---- UI wiring ----
+$("btnNear").onclick = () => {
+  if (S.mode !== "vs") { log("先变回 VS 船才能开船", "warn"); return; }
+  const near = S.pos.x < -8;
+  S.pos.set(near ? -3 : -12, 1.15, 0.5); S.vel.set(0, 0, 0);
+  prev.pos.copy(S.pos);
+  $("btnNear").textContent = near ? "把船开远一点" : "把船开到轨道旁";
+  log(near ? "船开到轨道旁（离落点约 " + shipRailCentre().distanceTo(landingPoint()).toFixed(1) + " 格）" : "船开远了");
+};
+$("btnSelect").onclick = () => {
+  if (S.mode !== "vs") { log("已在轨上，不用选中", "warn"); return; }
+  S.selectedUntil = S.tick + 600; log("已选中船上的滑轨（30 秒内点地面滑轨安装）", "ok");
+};
+$("btnInstall").onclick = install;
+$("btnRelease").onclick = () => release("click");
+$("rpm").oninput = e => { $("rpmVal").textContent = e.target.value + " RPM · " + driveSpeed(+e.target.value).toFixed(2) + " m/s"; };
+$("mass").oninput = e => { $("massVal").textContent = e.target.value + " t"; };
+$("pushers").oninput = e => { $("pushersVal").textContent = e.target.value + " 人 · " + (e.target.value * PUSH_N) + " N"; };
+$("wall").onchange = e => { wallGroup.visible = e.target.checked; };
+$("hasDrive").onchange = e => log(e.target.checked ? "轨道里放了驱动座：伺服控制，0 转速刹车" : "拆掉驱动座：自由滑行，只有静摩擦");
+for (const [id, dir] of [["btnPushUp", 1], ["btnPushDown", -1]]) {
+  const b = $(id);
+  const on = e => { e.preventDefault(); S.pushDir = dir; }, off = () => { S.pushDir = 0; };
+  b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
+}
+$("rpm").dispatchEvent(new Event("input"));
+log("演示开始：船在海上，离滑轨约 15 格。先开近、选中，再安装。");
+
+// ---- render loop: fixed 20 Hz ticks, render interpolated between the last two ticks ----
+let acc = 0, lastT = performance.now();
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
+    renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
+  }
+}
+function frame(now) {
+  acc += Math.min(0.25, (now - lastT) / 1000); lastT = now;
+  while (acc >= DT) { tick(); acc -= DT; }
+  const a = acc / DT;
+  ship.position.lerpVectors(prev.pos, S.pos, a);
+  ship.quaternion.copy(prev.q).slerp(S.q, a);
+  if (S.mode === "vs") ship.position.y += Math.sin(now / 700) * 0.04 * (ship.position.x < 16 ? 1 : 0);
+  outline.material.color.setHex(S.mode === "vs" ? 0x2c6f9e : S.mode === "settle" ? 0xd8a33a : 0x2f7d4f);
+  outline.update();
+  shaft.rotation.z += ($("hasDrive").checked ? +$("rpm").value : 0) * 0.0017;
+  water.position.y = WATER_Y + Math.sin(now / 1300) * 0.03;
+  // readouts
+  const chip = $("stateChip");
+  chip.textContent = S.mode === "vs" ? "VS 物理船" : S.mode === "settle" ? "落轨中" : "轨上结构（机械动力）";
+  chip.className = "chip " + (S.mode === "vs" ? "state-vs" : S.mode === "settle" ? "state-settle" : "state-rail");
+  const speed = S.mode === "rail" ? Math.abs(S.v) : S.vel.length();
+  $("speedChip").textContent = speed.toFixed(2) + " m/s";
+  const onR = S.mode !== "vs";
+  $("rU").textContent = onR ? S.u.toFixed(2) + " 格" : "—";
+  $("rV").textContent = onR ? S.v.toFixed(2) + " m/s" : S.vel.length().toFixed(2) + " m/s";
+  $("rSlope").textContent = onR ? (slope(S.u) === 0 ? "平" : (Math.abs(slope(S.u)) >= 0.249 ? "1:4" : slope(S.u).toFixed(3))) : "—";
+  $("rG").textContent = S.mode === "rail" ? fmtN(S.last.gravity) : "—";
+  $("rD").textContent = S.mode === "rail" ? ($("hasDrive").checked ? fmtN(S.last.fd) : "无驱动座") : "—";
+  $("rP").textContent = S.mode === "rail" ? fmtN(S.last.push) : "—";
+  $("ledgerText").textContent = "方块 " + BLOCKS + " · 箱内物品 " + CHEST_ITEMS + (onR ? "（在结构里）" : "（在 VS 船上）");
+  $("btnInstall").disabled = S.mode !== "vs"; $("btnRelease").disabled = S.mode !== "rail";
+  resize(); controls.update(); renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
