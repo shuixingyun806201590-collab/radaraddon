@@ -40,7 +40,7 @@ LAMP_DARK = "#26282b"
 
 # four tones per material: deep seam, dark face, base, bright edge
 STYLES = {
-    "A": {"name": "A · 胖短卵头", "ref": "KC-130 Mk.32B",
+    "A": {"name": "A · 胖短卵头", "ref": "KC-130 Mk.32B", "chosen": True,
           "shell": ("#62686d", "#8e9499", "#b5bbbf", "#d5d9dc"), "cap": ("#2f3235", "#3d4044", "#4a4e52", "#5d6266"),
           "accent": None, "rim": STEEL[3], "drogue": ("#4e5233", "#62673f", "#767c4c", "#8d935d"),
           "drogue_rim": None, "hose_bands": ["#d9782b", "#e4e4df", "#e4e4df"],
@@ -74,7 +74,8 @@ def zpattern(st, part):
     """Colour per texel along the pod (u = z, 0..15): base with seams and rings for this part."""
     seam, dark, base, bright = st["shell"]
     col = [base] * 16
-    marks = {"A": {"nose": [(7, 8, seam)], "body": [(0, 1, seam)], "tail": [(0, 1, seam), (10, 11, seam)]},
+    marks = {"A": {"nose": [(7, 8, seam)], "body": [(0, 1, seam)], "tail": [(0, 1, seam), (10, 11, seam)],
+                   "compact": [(4, 5, seam), (11, 12, seam)]},
              "B": {"nose": [(6, 8, st["accent"])], "body": [(0, 1, seam), (11, 13, st["accent"])],
                    "tail": [(0, 1, seam), (4, 5, st["accent"])]},
              "C": {"nose": [(5, 7, st["accent"]), (9, 10, st["accent"])], "body": [(0, 1, seam)],
@@ -264,7 +265,8 @@ def pylon(z0, z1):
 
 SLICES = {
     "A": {"nose": [(-2, 0, 4, "cap"), (0, 2, 6, "nose"), (2, 4, 8, "nose"), (4, 7, 10, "nose"), (7, 16, 12, "nose")],
-          "tail": [(0, 10, 12, "tail"), (10, 16, 10, "tailend")]},
+          "tail": [(0, 10, 12, "tail"), (10, 16, 10, "tailend")],
+          "compact": [(-2, 0, 4, "cap"), (0, 2, 8, "nose"), (2, 4, 10, "nose"), (4, 12, 12, "compact"), (12, 16, 10, "compactend")]},
     "B": {"nose": [(-4, -2, 2, "cap"), (-2, 0, 4, "cap"), (0, 2, 10, "nose"), (2, 16, 12, "nose")],
           "tail": [(0, 12, 12, "tail"), (12, 16, 10, "tailend")]},
     "C": {"nose": [(-8, -6, 2, "cap"), (-6, -4, 4, "cone"), (-4, -2, 6, "cone"), (-2, 0, 8, "cone"), (0, 3, 10, "nose"),
@@ -284,7 +286,9 @@ def pod_models(key):
             "nose": {"side": "#side_nose", "top": "#top_nose", "end": "#shell"},
             "body": {"side": "#side_body", "top": "#top_body", "end": "#shell"},
             "tail": {"side": "#side_tail", "top": "#top_tail", "end": "#shell"},
-            "tailend": {"side": "#side_tail", "top": "#top_tail", "end": "#shell", "back": "#tail_end"}}
+            "tailend": {"side": "#side_tail", "top": "#top_tail", "end": "#shell", "back": "#tail_end"},
+            "compact": {"side": "#side_compact", "top": "#top_compact", "end": "#shell"},
+            "compactend": {"side": "#side_compact", "top": "#top_compact", "end": "#shell", "back": "#tail_end"}}
     out = {}
     nose = round_run("nose", SLICES[key]["nose"], 8, CY, keys) + [pylon(8, 16)]
     if key == "B":                                   # the ram-air turbine: two blades on the spinner
@@ -298,6 +302,9 @@ def pod_models(key):
     out[f"refuel_pod_{key.lower()}_nose"] = {"textures": dict(common), "elements": nose}
     out[f"refuel_pod_{key.lower()}_body"] = {"textures": dict(common),
                                              "elements": round_run("body", [(0, 16, 12, "body")], 8, CY, keys) + [pylon(0, 16)]}
+    if "compact" in SLICES[key]:
+        common["side_compact"] = p + "_compact_side"
+        common["top_compact"] = p + "_compact_top"
     for stowed in (True, False):
         for lamp in ("off", "r", "a", "g"):
             t = dict(common)
@@ -308,6 +315,11 @@ def pod_models(key):
             els.append(box("lamps", (4, 0, 15), (12, 2, 16.5), {"south": "#lamp", "down": "#lamp_dark", "east": "#lamp_dark",
                                                                  "west": "#lamp_dark", "north": None, "up": None}))
             out[f"refuel_pod_{key.lower()}_tail_{'stowed' if stowed else 'out'}_{lamp}"] = {"textures": t, "elements": els}
+            if "compact" in SLICES[key]:     # the single-block pod: nose, body, tail and lamps in one block, the same exit
+                els = round_run("compact", SLICES[key]["compact"], 8, CY, keys) + [pylon(5, 13)]
+                els.append(box("lamps", (4, 0, 15), (12, 2, 16.5), {"south": "#lamp", "down": "#lamp_dark", "east": "#lamp_dark",
+                                                                     "west": "#lamp_dark", "north": None, "up": None}))
+                out[f"refuel_pod_{key.lower()}_compact_{'stowed' if stowed else 'out'}_{lamp}"] = {"textures": t, "elements": els}
     return out
 
 
@@ -334,7 +346,7 @@ def textures():
     out = {}
     for key, st in STYLES.items():
         p = f"radaraddon:block/refuel_pod_{key.lower()}"
-        for part in ("nose", "body", "tail"):
+        for part in ("nose", "body", "tail") + (("compact",) if "compact" in SLICES[key] else ()):
             out[f"{p}_{part}_side"] = tex_side(st, part)
             out[f"{p}_{part}_top"] = tex_top(st, part)
         out[p + "_shell"] = tex_flat(st["shell"][2])
@@ -456,6 +468,13 @@ input[type=range] { width: 100%; accent-color: var(--accent-fill); margin: 0; }
 .ask ol { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; }
 .ask li span { color: var(--muted); font-size: 12.5px; display: block; }
 .note { margin: 0; color: var(--muted); font-size: 12.5px; }
+.axis-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.num { font: 500 20px/1 var(--font-mono); font-variant-numeric: tabular-nums; margin-left: auto; }
+.unit { color: var(--muted); font-family: var(--font-mono); font-size: 12.5px; }
+.speeds button, .kinds button { flex: 1 1 auto; }
+button.b:disabled { opacity: .45; cursor: not-allowed; }
+.chosen { grid-column: 2; justify-self: start; font: 600 11px/1 var(--font-display); letter-spacing: .08em; padding: 3px 6px;
+  border-radius: 2px; background: var(--accent-fill); color: #1c1e21; }
 @media (max-width: 860px) {
   html, body { height: auto; }
   .app { grid-template-columns: 1fr; height: auto; }
@@ -470,10 +489,10 @@ input[type=range] { width: 100%; accent-color: var(--accent-fill); margin: 0; }
   </div>
   <aside class="panel">
     <header>
-      <p class="eyebrow">PL-017 · AR-ART 美术送审</p>
+      <p class="eyebrow">PL-017 · AR-ART 美术定稿</p>
       <h1>软管加油外观</h1>
       <div class="stripe" aria-hidden="true"></div>
-      <p class="lede">吊舱、软管、锥套各出三套（受油管一套通用），按游戏比例（16 px 一格）搭在一段加油机机翼下面，自动演示一次完整的放管、对接、输油、脱开、收管。挑一套，或者混搭（比如 B 的吊舱配 A 的锥套）。</p>
+      <p class="lede">11-13 定了外观 A。吊舱按游戏比例（16 px 一格）挂在一段加油机机翼下面，自动演示放管、对接、输油、脱开、收管；拖下面的速度滑块，看软管怎样随速度变形。B、C 留作对照。</p>
     </header>
     <div class="styles" id="styles" role="group" aria-label="外观方案"></div>
     <div class="row views" role="group" aria-label="视角">
@@ -484,6 +503,19 @@ input[type=range] { width: 100%; accent-color: var(--accent-fill); margin: 0; }
       <button class="b" type="button" data-view="probe">受油管</button>
       <button class="b" type="button" data-view="hangar">三款并排</button>
     </div>
+    <div class="row kinds" role="group" aria-label="吊舱形式">
+      <button class="b" type="button" data-kind="seg">分段吊舱（4 格）</button>
+      <button class="b" type="button" data-kind="compact">单方块吊舱</button>
+    </div>
+    <section class="timeline">
+      <div class="axis-head"><h2>加油机速度</h2><span class="num" id="v-speed">60</span><span class="unit">m/s</span></div>
+      <input type="range" id="speed" min="0" max="105" step="1" value="60" aria-label="加油机速度">
+      <div class="row speeds" role="group" aria-label="常用速度">
+        <button class="b" type="button" data-speed="0">0 悬停</button><button class="b" type="button" data-speed="25">25</button>
+        <button class="b" type="button" data-speed="60">60 螺旋桨</button><button class="b" type="button" data-speed="105">105 喷气</button>
+      </div>
+      <p class="note">管子的形状 = 重力和气流阻力的平衡：速度 0 时整根垂直挂下，越快越往后拖。改速度时管子慢半拍跟上、摆一两下再停。锥套口朝向跟着管子走，口偏得太多（低速时口朝下）时，朝前的受油管对不上，演示里的受油机就不去接。</p>
+    </section>
     <section class="timeline">
       <div class="row"><button class="b primary" id="play" type="button">暂停演示</button></div>
       <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="演示进度">
@@ -492,16 +524,18 @@ input[type=range] { width: 100%; accent-color: var(--accent-fill); margin: 0; }
     <ul class="parts">
       <li><b>吊舱尾段（功能方块）</b><span>卷盘、出管口、三色灯条（红 / 琥珀 / 绿，灯在出管口下面，受油机从后面正好看见）</span></li>
       <li><b>吊舱机头、机身（装饰方块，可接长）</b><span>直径 12 px，带 4 px 挂架；机身可以接任意节，演示里是 机头 + 2 节机身 + 尾段 = 4 格</span></li>
+      <li><b>单方块吊舱（功能方块）</b><span>机头、机身、出管口、灯条压进一格，逻辑和尾段完全一样；小飞机挂一个就够</span></li>
       <li><b>软管</b><span>20 格，粗约 2.5 px，黑色带色环；靠锥套一段是钢弹簧护套</span></li>
       <li><b>锥套</b><span>直径 1 格：钢接头、24 根肋条、外圈伞衣；收起时缩在出管口里</span></li>
       <li><b>受油管（功能方块，三套通用）</b><span>装在机身上；管子 2 px，往前伸出 1 格（共 2 格长），钢喷嘴</span></li>
     </ul>
     <section class="ask">
-      <h2>需要你定的</h2>
+      <h2>已定（11-13）</h2>
       <ol>
-        <li>挑哪一套（或怎么混搭）<span>吊舱、锥套、软管色环可以分开挑</span></li>
-        <li>吊舱做成"功能尾段 + 装饰机头 / 机身"，还是只做一个方块<span>推荐前者：长度玩家自己接；只有尾段带逻辑</span></li>
-        <li>B 的风车要不要转<span>要转得另加一个渲染器（实现卡里做），不转就是静止方块模型</span></li>
+        <li>外观 A<span>B、C 留在页面里只作对照</span></li>
+        <li>分段吊舱和单方块吊舱都做<span>"只有方块的"按单方块版本理解；如果不是这个意思，告诉我</span></li>
+        <li>什么液体都能运<span>一次一种，不做燃油过滤</span></li>
+        <li>软管随速度变形<span>只算管子自己，不对任何一架飞机施力</span></li>
       </ol>
     </section>
     <p class="note">网页示意，不是游戏截图：光照、灯的亮度以游戏为准；软管和锥套在游戏里由渲染器画（AR-4），这里是同样尺寸的示意几何。</p>
@@ -588,17 +622,19 @@ for (let x = -9; x < -6; x++) for (let y = WING_Y - 2; y < WING_Y + 3; y++) for 
   if (x === -9 || y === WING_Y - 2 || y === WING_Y + 2 || z === -6 || z === 13) cube(scene, wingMat, x, y, z);
 const podGroup = new THREE.Group(); scene.add(podGroup);
 const EXIT = new THREE.Vector3(POD.x + .5, POD.y + 6 / 16, POD.z + 4);   // the tail block's back face, on the pod axis
-let style = 'A', tailKey = '', tailObj = null;
-function buildPod(parent, key, x, y, z, tail) {
+let style = 'A', podKind = 'seg', tailKey = '';
+const hasCompact = k => !!MODELS[`refuel_pod_${k.toLowerCase()}_compact_out_a`];
+function buildPod(parent, key, x, y, z, tail, kind) {
   const k = key.toLowerCase();
+  if (kind === 'compact' && hasCompact(key)) return put(parent, `refuel_pod_${k}_compact_${tail}`, x, y, z + 3);   // same exit
   put(parent, `refuel_pod_${k}_nose`, x, y, z); put(parent, `refuel_pod_${k}_body`, x, y, z + 1);
   put(parent, `refuel_pod_${k}_body`, x, y, z + 2); return put(parent, `refuel_pod_${k}_tail_${tail}`, x, y, z + 3);
 }
 function setPod(stowed, lamp) {
-  const key = `${style}_${stowed ? 'stowed' : 'out'}_${lamp}`;
+  const key = `${style}_${podKind}_${stowed ? 'stowed' : 'out'}_${lamp}`;
   if (key === tailKey) return; tailKey = key;
   while (podGroup.children.length) podGroup.remove(podGroup.children[0]);
-  buildPod(podGroup, style, POD.x, POD.y, POD.z, `${stowed ? 'stowed' : 'out'}_${lamp}`);
+  buildPod(podGroup, style, POD.x, POD.y, POD.z, `${stowed ? 'stowed' : 'out'}_${lamp}`, podKind);
 }
 
 // ---- hose and drogue (the game's hose renderer draws these; same sizes here) ----
@@ -608,17 +644,50 @@ function hoseTex(bands) { return canvasTex(96, 4, g => { g.fillStyle = '#232427'
   bands.forEach((c, i) => { g.fillStyle = c; g.fillRect(i * 32 + 2, 0, 4, 4); }); }); }
 const hoseMat = new THREE.MeshLambertMaterial({ map: hoseTex(STYLES.A.hose_bands) });
 let hose = null;
-function drawHose(a, b, tb, len) {
-  const span = a.distanceTo(b), slack = Math.max(0, len - span);
-  const ta = new THREE.Vector3(0, -0.25, 1).normalize();
-  const c1 = a.clone().addScaledVector(ta, span * .3).add(new THREE.Vector3(0, -slack * .35 - span * .04, 0));
-  const c2 = b.clone().addScaledVector(tb, -span * .3).add(new THREE.Vector3(0, -slack * .35, 0));
-  const curve = new THREE.CubicBezierCurve3(a, c1, c2, b);
+// The hose's shape (card AR-1 r2 3.1): the load below a point = the drogue's (weight + drag) plus the hose's own per
+// block; the hose there runs along that load. d = -v|v| (drag, backwards), its upward part capped (a dive never folds the
+// hose); g = down; no speed -> straight down.
+const HS = { WD: 1, WH: .06, V45D: 28, V45H: 40, N: 24, OMEGA: 2.5, ZETA: .55, DT: .05, G_MIN: .2 };
+HS.UP_MAX = .8 * HS.V45D * HS.V45D;
+function dragOf(v, g) {
+  const sp = Math.hypot(...v), d = v.map(x => -x * sp), up = -(d[0] * g[0] + d[1] * g[1] + d[2] * g[2]);
+  return up > HS.UP_MAX ? d.map((x, k) => x + (up - HS.UP_MAX) * g[k]) : d;
+}
+function shapeFree(E, v, g, len) {
+  const d = dragOf(v, g), A = [0, 1, 2].map(k => HS.WD * g[k] + HS.WD / (HS.V45D * HS.V45D) * d[k]);
+  const B = [0, 1, 2].map(k => HS.WH * g[k] + HS.WH / (HS.V45H * HS.V45H) * d[k]);
+  const pts = [E.clone()], step = len / HS.N;
+  for (let i = 0; i < HS.N; i++) {
+    const s = len - (i + .5) * step; let c = [A[0] + B[0] * s, A[1] + B[1] * s, A[2] + B[2] * s], m = Math.hypot(...c);
+    if (m < 1e-9) { c = g; m = Math.hypot(...g) || 1; }
+    pts.push(pts[i].clone().add(new THREE.Vector3(c[0] / m * step, c[1] / m * step, c[2] / m * step)));
+  }
+  return pts;
+}
+function shapeAttached(E, tip, v, g, len) {
+  const p = shapeFree(E, v, g, len), off = tip.clone().sub(p[HS.N]);
+  return p.map((q, i) => q.clone().addScaledVector(off, i / HS.N));
+}
+// The lag and swing (card AR-1 r2 3.2): a damped spring on the speed v and on g (used normalised) at the server's fixed
+// 0.05 s tick, drawn interpolated between the last two ticks.
+const SW = { v: [0, 0, -60], vv: [0, 0, 0], g: [0, -1, 0], gv: [0, 0, 0], gDir: [0, -1, 0], pv: [0, 0, -60], pg: [0, -1, 0], acc: 0 };
+function springStep(x, v, target) { const w = HS.OMEGA, z = HS.ZETA;
+  for (let k = 0; k < 3; k++) { v[k] += (-w * w * (x[k] - target[k]) - 2 * z * w * v[k]) * HS.DT; x[k] += v[k] * HS.DT; } }
+function swingAdvance(dt, vT, gT) {
+  SW.acc += dt;
+  while (SW.acc >= HS.DT) { SW.acc -= HS.DT; SW.pv = SW.v.slice(); SW.pg = SW.gDir.slice();
+    springStep(SW.v, SW.vv, vT); springStep(SW.g, SW.gv, gT);
+    const m = Math.hypot(...SW.g); if (m >= HS.G_MIN) SW.gDir = SW.g.map(x => x / m); }
+}
+function swingNow() { const a = SW.acc / HS.DT, g = SW.gDir.map((x, k) => SW.pg[k] + (x - SW.pg[k]) * a), m = Math.hypot(...g) || 1;
+  return { v: SW.v.map((x, k) => SW.pv[k] + (x - SW.pv[k]) * a), g: g.map(x => x / m) }; }
+function drawHose(pts, len) {
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
   if (hose) { scene.remove(hose); hose.geometry.dispose(); }
   hose = new THREE.Mesh(new THREE.TubeGeometry(curve, 72, HOSE_R, 6, false), hoseMat);
   hose.castShadow = true; scene.add(hose);
   hoseMat.map.repeat.set(Math.max(.05, len / 6), 1); hoseMat.map.offset.x = -len / 6;
-  return curve.getTangent(1).normalize();
+  return pts[pts.length - 1].clone().sub(pts[pts.length - 2]).normalize();
 }
 function buildDrogue(st) {
   const g = new THREE.Group(), steel = lam(0xa5aaae), steelD = lam(0x6b7074), dark = lam(0x2b2d30);
@@ -688,16 +757,15 @@ const floorTex = canvasTex(32, 32, g => { g.fillStyle = '#8f9091'; g.fillRect(0,
 const floor = new THREE.Mesh(new THREE.BoxGeometry(36, 1, 28), new THREE.MeshLambertMaterial({ map: floorTex }));
 floor.position.set(4, HY - .5, 6); floor.receiveShadow = true; hangar.add(floor);
 const yellow = lam(0xd9b425), HANGAR = [];
-['A', 'B', 'C'].forEach((k, i) => {
-  const x = -4 + i * 6;
-  for (const dz of [.6, 3.4]) { cube(hangar, yellow, x + .15, HY, dz, .12, 1.0, .12); cube(hangar, yellow, x + .73, HY, dz, .12, 1.0, .12);
-    cube(hangar, yellow, x + .15, HY + 1, dz, .7, .1, .12); }
-  buildPod(hangar, k, x, HY + 1, 0, 'out_a');
+[['A', 'seg', -4], ['B', 'seg', 2], ['C', 'seg', 8], ['A', 'compact', 13]].forEach(([k, kind, x]) => {
+  for (const dz of kind === 'compact' ? [3.4] : [.6, 3.4]) { cube(hangar, yellow, x + .15, HY, dz, .12, 1.0, .12);
+    cube(hangar, yellow, x + .73, HY, dz, .12, 1.0, .12); cube(hangar, yellow, x + .15, HY + 1, dz, .7, .1, .12); }
+  buildPod(hangar, k, x, HY + 1, 0, 'out_a', kind);
   const d = buildDrogue(STYLES[k]); d.position.set(x + .5, HY + 1 + 6 / 16 - .25, 5.6); d.rotation.x = .25; hangar.add(d);
   const hm = new THREE.MeshLambertMaterial({ map: hoseTex(STYLES[k].hose_bands) }); hm.map.repeat.set(1.6 / 6, 1);
   const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(x + .5, HY + 1 + 6 / 16, 4),
     new THREE.Vector3(x + .5, HY + 1 + 6 / 16 - .25, 5.6)), 4, HOSE_R, 6, false), hm); hangar.add(tube);
-  HANGAR.push({ k, at: new THREE.Vector3(600 + x + .5, HY + 2.4, 1.5) });
+  HANGAR.push({ k, kind, at: new THREE.Vector3(600 + x + .5, HY + 2.4, kind === 'compact' ? 3.5 : 1.5) });
 });
 cube(hangar, blockMat('#7d7d7d', '#6a6a6a'), -2, HY, -1); cube(hangar, blockMat('#a8834f', '#8c6a3c'), -2, HY + 1, -1);
 figure(hangar, -1.1, HY, 1.2);
@@ -712,15 +780,19 @@ const PH = [
   { d: 5, l: 'g', t: '输油（绿灯：每秒约 2 桶）' }, { d: 1.5, l: 'a', t: '退出：管子拉回拖曳位置' },
   { d: 1.2, l: 'r', t: '脱开（红灯）' }, { d: 1.5, l: 'a', t: '琥珀灯：可以再接' }, { d: 4, l: 'r', t: '收管（红灯）' }];
 const TOTAL = PH.reduce((s, p) => s + p.d, 0);
-const TRAIL_DIR = new THREE.Vector3(0, -0.22, 1).normalize();
-const trailAt = (len, time) => EXIT.clone().addScaledVector(TRAIL_DIR, len).add(new THREE.Vector3(Math.sin(time * 1.3) * .08 * len / 20, Math.sin(time * 1.7) * .05 * len / 20, 0));
-const WAIT = new THREE.Vector3(-1.6, -1.1, 6), PRE = new THREE.Vector3(0, 0, 1.6);
+const WAIT = EXIT.clone().add(new THREE.Vector3(-1.6, -6.2, 25)), PROBE_FWD = new THREE.Vector3(0, 0, -1);
 const ease = u => u * u * (3 - 2 * u), lerpV = (a, b, u) => a.clone().lerp(b, u);
-function stateAt(t, wall) {
+let speed = 60;
+// full: the drogue at full length on the live (swinging) hose; axis: its mouth's direction. A forward-pointing probe can
+// only meet a mouth within 30 degrees of facing it (card AR-1 3.4) - below that the demo receiver holds back.
+function stateAt(t, wall, full, axis) {
   let i = 0, s = 0; while (i < PH.length - 1 && t >= s + PH[i].d) { s += PH[i].d; i++; }
-  const u = Math.min(1, (t - s) / PH[i].d), e = ease(u), full = trailAt(HOSE_LEN, wall);
+  const u = Math.min(1, (t - s) / PH[i].d), e = ease(u);
   const st = { i, phase: PH[i], lamp: PH[i].l, len: HOSE_LEN, stowed: false, connected: false, fuel: 0, end: full };
-  const wait = full.clone().add(WAIT), pre = full.clone().add(PRE), push = full.clone().addScaledVector(TRAIL_DIR, -1.2);
+  const canDock = PROBE_FWD.angleTo(axis.clone().negate()) <= Math.PI / 6;
+  if (!canDock && i >= 3 && i <= 9) {
+    st.tip = WAIT; st.lamp = 'a'; st.phase = { t: '琥珀灯：可以对接，但锥套口偏得太多，朝前的受油管对不上' }; return st; }
+  const wait = WAIT, pre = full.clone().addScaledVector(axis, 1.6), push = full.clone().addScaledVector(axis, -1.2);
   const wob = new THREE.Vector3(Math.sin(wall * 1.1) * .14, Math.sin(wall * .8) * .1, Math.sin(wall * .6) * .12);
   if (i === 0) { st.len = 0; st.stowed = true; st.tip = wait; }
   else if (i === 1) { st.len = HOSE_LEN * u; st.tip = wait; }
@@ -733,8 +805,7 @@ function stateAt(t, wall) {
   else if (i === 8) { st.tip = lerpV(full, pre, e); st.fuel = 10; }
   else if (i === 9) { st.tip = lerpV(pre, wait, e); st.fuel = 10; }
   else { st.len = HOSE_LEN * (1 - u); st.stowed = u >= 1; st.tip = wait; st.fuel = 10; }
-  if (st.connected) { st.end = st.tip.clone(); st.len = Math.max(EXIT.distanceTo(st.end) + .4, 12); }
-  else st.end = trailAt(st.len, wall);
+  if (st.connected) st.end = st.tip.clone();
   return st;
 }
 
@@ -745,7 +816,7 @@ for (const k in STYLES) {
   b.type = 'button'; b.className = 'style'; b.dataset.k = k;
   const sw = [s.shell[2], s.accent || s.shell[0], s.drogue[2], s.hose_bands[0]];
   b.innerHTML = `<span class="sw">${sw.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${s.name}</b>` +
-    `<span class="ref">参考：${s.ref}</span><ul>${s.notes.map(n => `<li>${n}</li>`).join('')}</ul>`;
+    `<span class="ref">参考：${s.ref}</span>${s.chosen ? '<span class="chosen">已选定</span>' : ''}<ul>${s.notes.map(n => `<li>${n}</li>`).join('')}</ul>`;
   b.addEventListener('click', () => setStyle(k)); box.appendChild(b);
 }
 function setStyle(k) {
@@ -753,19 +824,30 @@ function setStyle(k) {
   document.querySelectorAll('.style').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k ? 'true' : 'false'));
   scene.remove(drogue); drogue = buildDrogue(STYLES[k]); scene.add(drogue);
   hoseMat.map.dispose(); hoseMat.map = hoseTex(STYLES[k].hose_bands); hoseMat.needsUpdate = true;
-  setProbe();
+  setProbe(); setKind(hasCompact(k) ? podKind : 'seg');
 }
+function setKind(kind) {
+  podKind = kind; tailKey = '';
+  document.querySelectorAll('[data-kind]').forEach(b => { b.classList.toggle('primary', b.dataset.kind === kind);
+    b.disabled = b.dataset.kind === 'compact' && !hasCompact(style); });
+}
+document.querySelectorAll('[data-kind]').forEach(b => b.addEventListener('click', () => setKind(b.dataset.kind)));
+const speedEl = document.getElementById('speed'), speedOut = document.getElementById('v-speed');
+function setSpeed(v) { speed = v; speedEl.value = v; speedOut.textContent = v; }
+speedEl.addEventListener('input', () => setSpeed(+speedEl.value));
+document.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
 
 // ---- camera ----
-let last = { tip: EXIT.clone(), end: EXIT.clone() };
+let last = { tip: EXIT.clone(), end: EXIT.clone(), full: null };
 const VIEWS = {
-  all: () => cam.aspect < 1 ? [[-9, 25, 50], [5.5, 16.5, 15]] : [[-24, 25, 34], [5, 16.5, 15]],   // portrait: from further behind
+  all: () => { const c = EXIT.clone().lerp(last.full || last.end, .5), o = cam.aspect < 1 ? [-14.5, 8.5, 35] : [-29, 8.5, 19];   // portrait: from behind
+    return [[c.x + o[0], c.y + o[1], c.z + o[2]], c.toArray()]; },
   pilot: () => { const c = last.tip.clone().sub(TIP_LOCAL).add(new THREE.Vector3(1.5, 4.1, 4.5));
     return [c.toArray(), last.end.clone().lerp(EXIT, .3).toArray()]; },
   pod: () => [[1.2, 18.9, 7.6], [6.5, 19.3, 1.8]],
   drogue: () => [last.end.clone().add(new THREE.Vector3(-2.2, .9, 2.6)).toArray(), last.end.toArray()],
   probe: () => { const c = last.tip.clone().sub(TIP_LOCAL); return [c.clone().add(new THREE.Vector3(6, 4.6, -3.4)).toArray(), c.clone().add(new THREE.Vector3(2.3, 3.1, -.2)).toArray()]; },
-  hangar: () => [[600 - 12, HY + 8, 17], [600 + 2.5, HY + 1, 3]],
+  hangar: () => [[600 - 14, HY + 10, 21], [600 + 4, HY + 1, 3]],
 };
 let viewName = 'all';
 function setView(name) { viewName = name; const [p, t] = VIEWS[name](); cam.position.set(...p); orbit.target.set(...t); orbit.update();
@@ -779,7 +861,7 @@ function tag(text, at, views, shown) { const d = document.createElement('div'); 
 tag('吊舱', () => new THREE.Vector3(POD.x + .5, POD.y - .3, POD.z + 1.5), ['all']);
 tag('锥套', () => last.end.clone().add(new THREE.Vector3(0, .7, .5)), ['all'], () => drogue.visible);
 tag('受油管', () => last.tip.clone().add(new THREE.Vector3(0, .5, .6)), ['all']);
-for (const h of HANGAR) tag(STYLES[h.k].name, () => h.at, ['hangar']);
+for (const h of HANGAR) tag(STYLES[h.k].name + (h.kind === 'compact' ? ' · 单方块' : '') + (STYLES[h.k].chosen ? '（已选）' : ''), () => h.at, ['hangar']);
 tag('受油管（通用）', () => PROBE_TAG, ['hangar']);
 
 // ---- play / scrub ----
@@ -790,11 +872,12 @@ function setPlay(on) { playing = on; playBtn.textContent = on ? '暂停演示' :
 setPlay(playing);
 playBtn.addEventListener('click', () => setPlay(!playing));
 scrub.addEventListener('input', () => { setPlay(false); t = scrub.value / 1000 * TOTAL; });
-window.demo = { seek: s => { setPlay(false); t = s; }, setStyle, setView, TOTAL, look: (p, q) => { cam.position.set(...p); orbit.target.set(...q); orbit.update(); } };
+window.demo = { seek: s => { setPlay(false); t = s; }, setStyle, setView, setKind, setSpeed, TOTAL, swing: SW,
+  look: (p, q) => { cam.position.set(...p); orbit.target.set(...q); orbit.update(); } };
 
 const phaseEl = document.getElementById('phase'), dot = document.getElementById('dot');
 const lenEl = document.getElementById('r-len'), fuelEl = document.getElementById('r-fuel');
-setStyle('A');
+setStyle('A'); setKind('seg');
 function size() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false);
   renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px'; cam.aspect = w / h; cam.updateProjectionMatrix(); }
 size(); setView('all'); window.addEventListener('resize', size);
@@ -804,17 +887,22 @@ let prev = performance.now(), wall = 0;
 function frame(now) {
   const dt = Math.min(.1, (now - prev) / 1000); prev = now; wall += dt;
   if (playing) { t = (t + dt) % TOTAL; scrub.value = Math.round(t / TOTAL * 1000); }
-  const s = stateAt(t, wall);
+  swingAdvance(dt, [0, 0, -speed], [0, -1, 0]);     // flying -z, level: v = (0, 0, -speed), g = down
+  const sw = swingNow(), fullPts = shapeFree(EXIT, sw.v, sw.g, HOSE_LEN);
+  const full = fullPts[HS.N], axis = full.clone().sub(fullPts[HS.N - 1]).normalize();
+  const s = stateAt(t, wall, full, axis);
   setPod(s.stowed, s.lamp);
   const show = !s.stowed && s.len > .02;
   hose && (hose.visible = show); drogue.visible = show;
   if (show) {
-    const tb = s.connected ? new THREE.Vector3(0, -.08, 1).normalize() : TRAIL_DIR;
-    const tan = drawHose(EXIT, s.end, tb, s.len);
+    const pts = s.connected ? shapeAttached(EXIT, s.tip, sw.v, sw.g, HOSE_LEN) : shapeFree(EXIT, sw.v, sw.g, s.len);
+    if (!s.connected) s.end = pts[HS.N];
+    else s.len = EXIT.distanceTo(s.tip) + .4;
+    const tan = drawHose(pts, s.len);
     drogue.position.copy(s.end); drogue.lookAt(s.end.clone().add(tan));
   }
   receiver.position.copy(s.tip).sub(TIP_LOCAL);
-  last = { tip: s.tip, end: s.end };
+  last = { tip: s.tip, end: s.end, full };
   if (viewName === 'pilot' || viewName === 'drogue' || viewName === 'probe') { const [p, q] = VIEWS[viewName]();
     const dp = new THREE.Vector3(...q).sub(orbit.target); cam.position.add(dp); orbit.target.add(dp); }
   if (phaseEl.textContent !== s.phase.t) phaseEl.textContent = s.phase.t;
