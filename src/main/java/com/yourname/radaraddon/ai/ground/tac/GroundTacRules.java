@@ -306,6 +306,25 @@ public final class GroundTacRules {
 	/** Missiles in use, and the range band they are fired in (m; the RCWS lock reaches 256 blocks along the barrel). */
 	public boolean missiles;
 	public double missileMin = 50.0, missileMax = 240.0;
+	// ---- GV-21 (user 11-13 "打墙压制和并列机枪都加上") ----
+	/**
+	 * Coaxial MG ({@link GroundCoax}): on a person in sight within {@code coaxRange} m, the main gun laid within {@code coaxCone}°; bursts
+	 * of coaxBurst rounds coaxGap ticks apart, coaxPause between bursts, a coaxBelt-round belt changed in coaxReload ticks, coaxAmmo in all;
+	 * each round scattered coaxSigma° and doing coaxDamage to what it hits (a player has 20; armour applies).
+	 */
+	public boolean coax = true;
+	public double coaxRange = 350.0, coaxCone = 3.0, coaxSigma = 0.35;
+	public int coaxBurst = 8, coaxGap = 2, coaxPause = 16, coaxBelt = 250, coaxReload = 160, coaxAmmo = 2000;
+	public float coaxDamage = 5.0f;
+	/**
+	 * HE suppression: a person seen in the last {@code suppressAge} ticks who went out of sight behind cover - the gun line to its last
+	 * spot cut by the ground within {@code suppressNear} m of it (its cover, not a crest in front of us, at least suppressMinDist m out) -
+	 * gets up to {@code suppressRounds} HE rounds into that cover while the tank closes or flanks. Never at a heard or reported spot.
+	 * {@code heVsPersons}: the gun loads HE while its target is a person (AP against hulls).
+	 */
+	public boolean suppress = true, heVsPersons = true;
+	public int suppressAge = 160, suppressRounds = 2;
+	public double suppressNear = 8.0, suppressMinDist = 20.0, suppressLead = 2.0, suppressLeadMax = 6.0;
 
 	/**
 	 * GV-15: the infantry fighting vehicle with the heavy autocannon RCWS (user 11-03): autocannon to 220 m (CBC 200 m/s round, 2 rounds
@@ -336,6 +355,10 @@ public final class GroundTacRules {
 		// GV-21 was trained on the T-72 (its gun table, its reload): the IFV keeps the values before it
 		r.rePeek = false;
 		r.depressCheck = false;
+		// GV-21: the IFV's autocannon is its own anti-personnel gun (no coax, no HE swap); suppression rounds stay the T-72's
+		r.coax = false;
+		r.suppress = false;
+		r.heVsPersons = false;
 		return r;
 	}
 

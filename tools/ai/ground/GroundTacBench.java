@@ -427,6 +427,15 @@ public final class GroundTacBench {
 		// a person on foot in a side street (N-S street x 150..160): only a short corridor sees them
 		l.add(urban("tac_urban_foot", foot(1, still(155, 135)), 0));
 		l.add(shared("tac_shared_cross", true));   // GV-21
+		// GV-21 (user 11-13 "打墙压制"): a man in the open 280 m out walks behind the 3 m wall at 23 s and stays there - HE into the wall
+		{
+			Scen sp = cover("tac_suppress", 0);
+			sp.targets.clear();
+			sp.target(foot(1, new Mover("player", 0.5, 2.0, 6.0, 252, 25, 255, 60)));
+			sp.timeLimit = 90.0;
+			sp.replay = true;
+			l.add(sp);
+		}
 		l.add(shared("tac_shared_cross_off", false));
 		// round a corner: the person stands 25 m down the side street from the crossing the tank drives into — the shot is at 25–35 m,
 		// under the 60 m firing-position range (before GV-12 the fire permission needed 60 m: it drove away to a spot 64 m out first)
@@ -806,6 +815,8 @@ public final class GroundTacBench {
 		double range;
 		int outcome;   // 0 flying, 1 target, 2 ground, 3 friend, 4 lost
 		long targetId;
+		/** GV-21: a deliberate HE round into a just-hidden person's cover (not a blocked / stale shot). */
+		boolean suppress;
 	}
 
 	/** The simulated turret of one bench tank: TEL azimuth servo (slew/20 per tick, next tick), CBC pitch at once, quick-firing breech. */
@@ -1059,6 +1070,22 @@ public final class GroundTacBench {
 		@Override
 		public double[] muzzleWorld() {
 			return g.muzzle();
+		}
+
+		/** GV-21 coax rounds asked for this tick ({aim x, y, z, sigma°, range}), rolled by the run loop; the kind of shot loaded next. */
+		final List<double[]> coaxQ = new ArrayList<>();
+		boolean he;
+
+		@Override
+		public boolean coax(double[] worldPos, double[] velMps, double radius, double sigmaDeg, float damage, double range) {
+			if (g.muzzle() == null) return false;
+			coaxQ.add(new double[] {worldPos[0], worldPos[1], worldPos[2], sigmaDeg, range});
+			return true;
+		}
+
+		@Override
+		public void loadHe(boolean he) {
+			this.he = he;
 		}
 
 		@Override
@@ -1525,6 +1552,10 @@ public final class GroundTacBench {
 		double repairT = -1, breakT = -1, coverT = -1, deadT = -1, firstSmokeT = -1, repairX = Double.NaN, repairZ = Double.NaN, movedAfterRepair = 0;
 		int hitsInRepair = 0, hitsAfterCover = 0, shotsAfterRepair = 0, enemyShots = 0, smokeBlocked = 0, hitsAfterSmoke = 0, shotsScreened = 0;
 		int crushes = 0, enemyMisses = 0, shotsAfterKill = 0, blindShots = 0, staleShots = 0;
+		// GV-21: HE rounds into cover, the first one's time, HE bursts within 3 m of a person; coax rounds rolled, hits, blocked, first
+		int suppressShots = 0, splashNear = 0, coaxHits = 0, coaxBlocked = 0;
+		double suppressT = -1, coaxFirstT = -1;
+		java.util.Random coaxRng = new java.util.Random(7919L + 31L * sc.seed);
 		double travelled0 = 0.0;
 		int weaves0 = 0, hurtWeaves = 0;
 		int missileHits = 0, missileOrderFoot = 0;   // GV-15
@@ -1746,8 +1777,13 @@ public final class GroundTacBench {
 				Tgt target = find(sc, sh.targetId);
 				double[] gunW = turrets[sh.shooter].trunnionWorld();
 				if (!sc.targets.isEmpty() && sc.targets.get(0).killedT >= 0) shotsAfterKill++;   // GV-13: rounds at a hull already destroyed
+				sh.suppress = tc.memory.lastSuppressTick == tick;   // GV-21: a round into a just-hidden person's cover
+				if (sh.suppress) {
+					suppressShots++;
+					if (suppressT < 0) suppressT = time;
+				}
 				if (tg != null && (tg.heard || !tg.everSeen())) blindShots++;   // GV-14: a round laid on a heard / reported spot
-				if (tg != null && tg.age(tick) > tr.vanishTicks + 10) staleShots++;   // GV-18: a round at a track with no fix for over a second
+				if (tg != null && tg.age(tick) > tr.vanishTicks + 10 && !sh.suppress) staleShots++;   // GV-18: a round at a track with no fix for over a second
 				if (target != null) {
 					sh.range = Math.hypot(target.x - gunW[0], target.z - gunW[2]);
 					sh.losAtFire = trueLos(t, gunW[0], gunW[1] + 0.5, gunW[2], target.x, target.y, target.z);
@@ -1759,7 +1795,7 @@ public final class GroundTacBench {
 					sh.range = 1;
 					sh.losAtFire = true;
 				}
-				if (!sh.losAtFire) blockedShots++;
+				if (!sh.losAtFire && !sh.suppress) blockedShots++;
 				if (target != null && sh.losAtFire && smoke.blocks(gunW[0], gunW[1] + 0.5, gunW[2], target.x, target.y, target.z)) shotsScreened++;
 				if (sh.moving) movingShots++;
 				if (sh.shooter == 0) shot0 = true;
@@ -1780,6 +1816,41 @@ public final class GroundTacBench {
 				if (holdT >= 0) shotsAfterHold++;
 				if (repairT >= 0) shotsAfterRepair++;
 				events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"shot %d m%s (trunnion y %.2f, hull y %.2f, pitch %.1f deg)\"},", time, sh.shooter, Math.round(sh.range), sh.losAtFire ? "" : " NO-LOS", gunW[1], tanks[sh.shooter].gs().y(), Math.toDegrees(Math.atan2(sh.vy, Math.hypot(sh.vx, sh.vz)))));
+			}
+			// GV-21 coax rounds asked this tick: the person nearest the aim point, true line from beside the muzzle, then a dispersion roll
+			for (int i = 0; i < n; i++) {
+				if (!(gunPorts[i] instanceof Gun gp) || gp.coaxQ.isEmpty()) continue;
+				double[] mz = guns[i].muzzle();
+				for (double[] q : gp.coaxQ) {
+					if (coaxFirstT < 0 && i == 0) coaxFirstT = time;
+					Tgt best = null;
+					double bd = 3.0;
+					for (Tgt g : sc.targets) {
+						if (!g.present(time) || g.tankIdx >= 0) continue;
+						double dd = Math.hypot(g.x - q[0], g.z - q[2]);
+						if (dd < bd) {
+							bd = dd;
+							best = g;
+						}
+					}
+					if (best == null || mz == null) continue;
+					if (!trueLos(t, mz[0], mz[1], mz[2], best.x, best.y, best.z)) {
+						coaxBlocked++;
+						continue;
+					}
+					double rr = Math.hypot(best.x - mz[0], best.z - mz[2]), sd = Math.tan(Math.toRadians(q[3])) * rr;
+					if (rr > q[4]) continue;
+					if (Math.abs(coaxRng.nextGaussian() * sd) <= best.radius + 0.1 && Math.abs(coaxRng.nextGaussian() * sd) <= best.height * 0.5) {
+						if (i == 0) coaxHits++;
+						if (best.kind == GroundTrack.FOOT) best.dmg += 0.25;   // a player: 20 health, 5 a round
+						if (best.killHits > 0 && best.dmg >= best.killHits - 1.0e-9 && best.killedT < 0) {
+							best.killedT = time;
+							best.vanishAt = time;
+							events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"target %d killed by the coax\"},", time, i, best.id));
+						}
+					}
+				}
+				gp.coaxQ.clear();
 			}
 			// shells in flight
 			for (Shell sh : shells) {
@@ -1854,6 +1925,16 @@ public final class GroundTacBench {
 					if (qy < groundTrue(t, qx, qz)) {
 						sh.outcome = 2;
 						groundHits++;
+						// GV-21: an HE round bursting within 3 m of a person (in the open or behind the wall it hit) - splash
+						Tgt near = find(sc, sh.targetId);
+						if (near != null && near.kind == GroundTrack.FOOT && near.present(time) && Math.hypot(qx - near.x, qz - near.z) <= 3.0) {
+							splashNear++;
+							near.dmg += 0.5;
+							if (near.killHits > 0 && near.dmg >= near.killHits - 1.0e-9 && near.killedT < 0) {
+								near.killedT = time;
+								near.vanishAt = time;
+							}
+						}
 						if (replayAll || sc.replay) events.append(String.format(Locale.ROOT, "{\"t\":%.2f,\"veh\":%d,\"what\":\"round into the ground at %.1f %.1f %.1f (%.0f m short)\"},", time, sh.shooter, qx, qy, qz, find(sc, sh.targetId) == null ? -1.0 : Math.hypot(qx - find(sc, sh.targetId).x, qz - find(sc, sh.targetId).z)));
 					}
 				}
@@ -2151,6 +2232,14 @@ public final class GroundTacBench {
 		out(sb, name, "reloadExposedFrac", reloadTicks0 > 0 ? (double) reloadExposed0 / reloadTicks0 : -1);
 		out(sb, name, "exposedT", exposedTicks0 * DT);
 		out(sb, name, "lostIdleMax", lostIdleMax);
+		// GV-21 pressure: HE into cover, coax
+		out(sb, name, "suppressShots", suppressShots);
+		out(sb, name, "suppressT", suppressT);
+		out(sb, name, "splashNear", splashNear);
+		out(sb, name, "coaxRounds", tacs[0].memory.coaxRounds);
+		out(sb, name, "coaxHits", coaxHits);
+		out(sb, name, "coaxBlocked", coaxBlocked);
+		out(sb, name, "coaxFirstT", coaxFirstT);
 		out(sb, name, "maxShotRange", maxShotRange);
 		out(sb, name, "minShotRange", shots > 0 ? minShotRange : -1);
 		out(sb, name, "yAtFirstShot", yAtFirstShot);
@@ -2478,6 +2567,25 @@ public final class GroundTacBench {
 		boolean mono = true;
 		for (int dh = -79; dh <= 80; dh++) mono &= GroundBallistics.maxRange(dh) <= GroundBallistics.maxRange(dh - 1) + 1e-9;
 		c(sb, "reach_monotone", mono);
+		// GV-21 coax: bursts of coaxBurst rounds coaxGap ticks apart, coaxPause between, a belt change after coaxBelt; nothing off target
+		{
+			GroundTacRules cr = new GroundTacRules();
+			com.yourname.radaraddon.ai.ground.tac.GroundCoax cx = new com.yourname.radaraddon.ai.ground.tac.GroundCoax(cr);
+			int first = 0;
+			for (long tt = 0; tt < (cr.coaxBurst - 1) * cr.coaxGap + cr.coaxPause; tt++) if (cx.trigger(tt, true, 0.5)) first++;   // up to the next burst
+			c(sb, "coax_burst", first == cr.coaxBurst);
+			com.yourname.radaraddon.ai.ground.tac.GroundCoax off = new com.yourname.radaraddon.ai.ground.tac.GroundCoax(cr);
+			int offAim = 0;
+			for (long tt = 0; tt < 200; tt++) if (off.trigger(tt, true, cr.coaxCone + 2.0)) offAim++;
+			c(sb, "coax_needs_lay", offAim == 0);
+			com.yourname.radaraddon.ai.ground.tac.GroundCoax belt = new com.yourname.radaraddon.ai.ground.tac.GroundCoax(cr);
+			int n1 = 0;
+			long tt = 0;
+			for (; n1 < cr.coaxBelt && tt < 100000; tt++) if (belt.trigger(tt, true, 0.0)) n1++;
+			boolean gap = true;
+			for (long k = tt; k < tt + cr.coaxReload - 2; k++) if (belt.trigger(k, true, 0.0)) gap = false;
+			c(sb, "coax_belt_change", n1 == cr.coaxBelt && gap);
+		}
 		// GV-21: firing spots the gun cannot depress onto the target from (bench 11-12 wenc_town: a hills street raised the nose, the target
 		// lay under the gun's floor): a 1:4 rise under the hull toward the target refuses a line 1.3° down (-15° to the hull, the T-72's
 		// floor 13°); the same spot toward the downhill side, flat ground, and the rule off are fine

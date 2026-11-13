@@ -13,6 +13,8 @@ package com.yourname.radaraddon.ai.ground.tac;
 public final class GroundTactician {
 	public final int id;
 	public final GroundTacRules rules;
+	/** GV-21: the coaxial MG's bursts and belt. */
+	public final GroundCoax coax;
 	public final GroundMemory memory;
 	public final GroundSense sense;
 	public final GroundPlanner planner;
@@ -32,6 +34,7 @@ public final class GroundTactician {
 		this.memory = new GroundMemory(rules.maxTracks);
 		this.sense = new GroundSense(rules);
 		this.planner = new GroundPlanner(rules);
+		this.coax = new GroundCoax(rules);
 	}
 
 	/**
@@ -106,6 +109,11 @@ public final class GroundTactician {
 		GroundTrack t = memory.target();
 		if (t != null && order.aimId == t.id && t.age(now) <= t.ttl(rules)) {
 			t.predict(now, rules.maxLead, aim);
+			if (order.suppress) {   // GV-21: HE at the cover of its last fix (not where it would have walked on to)
+				aim[0] = memory.suppressX;
+				aim[1] = memory.suppressY;
+				aim[2] = memory.suppressZ;
+			}
 			order.aimVel[0] = t.vx;
 			order.aimVel[1] = t.vy;
 			order.aimVel[2] = t.vz;
@@ -117,6 +125,7 @@ public final class GroundTactician {
 				}
 			} else {
 				gun.aimAt(aim, order.aimVel, t.radius);
+				if (rules.heVsPersons) gun.loadHe(t.kind == GroundTrack.FOOT);   // GV-21: HE for persons and their cover, AP for hulls
 				// GV-21: the round only on a line confirmed in the last fireLosAge ticks - the held sight (losHold) outlived it while the hull
 				// backed into reload cover (bench 11-12 wenc_capital: two rounds into the corner)
 				boolean lineNow = rules.fireLosAge <= 0 || t.losState == GroundTrack.LOS_CLEAR && t.losTick != Long.MIN_VALUE && now - t.losTick <= rules.fireLosAge;
@@ -128,11 +137,19 @@ public final class GroundTactician {
 							memory.shotsAtPos++;
 							memory.lastShotTick = now;
 							t.shots++;
+							if (order.suppress) {   // GV-21: a round into a just-hidden person's cover
+								memory.suppressCount++;
+								memory.suppressShots++;
+								memory.lastSuppressTick = now;
+							}
 						}
 					} else {
 						laneRefusals++;
 					}
 				}
+				// GV-21 coax: on the target while the main gun is laid on it (it points the MG); a burst at a time
+				boolean coaxWant = order.coax && t.visible(now, rules.losHold) && !t.shared && planner.laneClear(p, aim[0], aim[2]);
+				if (coax.trigger(now, coaxWant, gun.aimError()) && gun.coax(aim, order.aimVel, t.radius, rules.coaxSigma, rules.coaxDamage, rules.coaxRange)) memory.coaxRounds++;
 			}
 		} else if (gun.missileBusy()) {
 			gun.missile(null, 0.0, 0L);   // GV-15: a missile in flight is guided to its end whatever the planner does now

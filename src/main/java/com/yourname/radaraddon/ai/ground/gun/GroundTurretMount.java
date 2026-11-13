@@ -287,9 +287,14 @@ public final class GroundTurretMount implements GroundTurretPort {
 
 	@Override
 	public boolean insert(boolean cartridge) {
+		return insert(cartridge, false);
+	}
+
+	@Override
+	public boolean insert(boolean cartridge, boolean he) {
 		resolve();
 		try {
-			return GroundGunLoader.insert(cannon, poce, cartridge);
+			return GroundGunLoader.insert(cannon, poce, cartridge, he);
 		} catch (RuntimeException e) {
 			warnOnce("insert", e);
 			return false;

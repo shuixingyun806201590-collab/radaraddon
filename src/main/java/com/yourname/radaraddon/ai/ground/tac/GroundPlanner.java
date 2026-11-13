@@ -161,6 +161,32 @@ public final class GroundPlanner {
 			m.smokeFire++;
 			m.fireGate = "";
 		}
+		// GV-21 (user 11-13 "并列机枪"): the coax on a person in sight within its range (the tactician fires it while the main gun is laid)
+		o.coax = rules.coax && visible && t.kind == GroundTrack.FOOT && r <= rules.coaxRange && lane && gunLine;
+		// GV-21 (user 11-13 "打墙压制"): a person seen moments ago who went behind cover - HE into that cover while we close or flank. The
+		// gun line to its last spot must be cut by the ground near the spot (its wall, not a crest near us); never a heard or reported spot
+		if (rules.suppress && !visible && t.kind == GroundTrack.FOOT && !t.heard && !t.shared && t.everSeen() && t.losTick != Long.MIN_VALUE
+				&& now - t.losTick <= rules.suppressAge && loaded(m, now) && inReach && lane && r >= rules.suppressMinDist && !p.immobile) {
+			if (m.suppressEpisode != t.losTick) {
+				m.suppressEpisode = t.losTick;
+				m.suppressCount = 0;
+			}
+			// where it went to ground: its last fix a step further along its way (suppressLead s, at most suppressLeadMax m) - the last fix is
+			// the corner it slipped round (bench 11-13 tac_suppress: lost at the wall's end, the line there grazed the wall); not the full
+			// prediction, which runs on past the wall
+			double lead = Math.min(rules.suppressLeadMax, Math.hypot(t.vx, t.vz) * rules.suppressLead), sp = Math.hypot(t.vx, t.vz);
+			double sx = t.x + (sp > 0.1 ? t.vx / sp * lead : 0.0), sz = t.z + (sp > 0.1 ? t.vz / sp * lead : 0.0), sy = t.y;
+			double sr = Math.hypot(sx - p.x, sz - p.z);
+			double cut = m.suppressCount < rules.suppressRounds && sr >= rules.suppressMinDist ? GroundLos.blockedAt(sight, p.x, gunY + 0.5, p.z, sx, sy, sz, 0.5) : -1.0;
+			if (cut >= 0.0 && sr - cut <= rules.suppressNear) {
+				m.suppressX = sx;
+				m.suppressY = sy;
+				m.suppressZ = sz;
+				o.fire = true;
+				o.suppress = true;
+				m.fireGate = "";
+			}
+		}
 		if (crew(p, m, o, sight, drv, t, visible, prevPlan, now)) return;
 		if (p.hp < reengageHpNow(m, t, now)) {
 			// GV-11: too hurt to fight again: stay in cover, gun on the threat
@@ -970,7 +996,7 @@ public final class GroundPlanner {
 		}
 		m.setMode(GroundMode.SEARCH, now);
 		o.mode = GroundMode.SEARCH;
-		o.fire = false;
+		o.fire = o.suppress;   // GV-21: an HE round into the cover it went behind still goes while we search
 		double d = Math.hypot(m.searchX - p.x, m.searchZ - p.z);
 		boolean there = m.searchArrived >= 0 || d < 15.0
 				|| (p.navArrived || p.navFailed) && !Double.isNaN(m.goalX) && Math.hypot(m.goalX - m.searchX, m.goalZ - m.searchZ) < 1.0;

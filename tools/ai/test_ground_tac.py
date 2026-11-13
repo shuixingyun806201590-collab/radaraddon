@@ -38,6 +38,8 @@ BLOCKY = ["tac_hulldown_blocky", "tac_highground_blocky"]
 URBAN = ["tac_urban", "tac_urban_j3", "tac_urban_duel", "tac_urban_foot", "tac_urban_corner", "tac_urban_narrow", "tac_urban_crush"]
 # GV-21 shared vision (user 11-12 "步兵和坦克ai共享视野"): a soldier reports a player crossing the tank's street; the same without the reports
 SHARED = ["tac_shared_cross", "tac_shared_cross_off"]
+# GV-21 (user 11-13 "打墙压制和并列机枪"): a man walks behind a wall - HE into the wall
+SUPPRESS = ["tac_suppress"]
 # GV-13 duels against a hull that dies after 4 hits (normal: 4 s reload / 4 hits kill us; hard: 3 s / 3 hits), three gunner seeds each
 DUEL = [f"tac_duel_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
 HARD = [f"tac_hard_{k}_s{s}" for k in ("open", "ridge", "urban") for s in (1, 2, 3)]
@@ -54,7 +56,7 @@ MIRROR += ["mir_urban_s5"]   # GV-20: both hulls at 25 % in the town (hurtHideMa
 # GV-7: the same fights from deterministic ±0.3 m start jitters (the bench is chaotic; before GV-7 these seeds collided / parked blind)
 MARCH_J = ["tac_platoon4_march_j1", "tac_platoon4_march_j5", "tac_platoon4_march_j10"]
 SHOOTING = SINGLE + ["tac_platoon2_flank", "tac_platoon4_march", "tac_platoon2_lane"] + MARCH_J + ["tac_cover_1_j4"] + URBAN + DUEL + HARD + HARD10 + ["vis_front", "vis_behind_fire", "vis_open30", "vis_engine"] + IFV
-ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY + SHARED
+ALL = SHOOTING + ["tac_exempt", "tac_heli_high", "vis_behind", "vis_bush"] + CREW + BLOCKY + SHARED + SUPPRESS
 # GV-20 (user 11-05 "野外道路遭遇 / 城镇遭遇 / 首都遭遇"): the GV-13 enemy tank on worlds the real generators built (-Dgw.dir); the IFV on the
 # truss bridge (stuck at its west viaduct: the generator's unlaid deck at the east joint) is an open item (card section 5)
 W_ENC = [f"wenc_{b}{v}" for b in ("bridge", "tunnel", "truss", "town", "capital") for v in ("", "_ifv")
@@ -63,6 +65,11 @@ W_ENC_OPEN = ["wenc_truss_ifv"]
 GW_DIR = None
 GATES = [
     ("wenc_town", "lostIdleMax", "<=", 1.0, "GV-21 城镇遭遇不在看不见处干等（已装填、3 s 内看见过、站着不动 ≤ 1 s；山城俯角：换到炮够得着的位置）"),
+    ("tac_suppress", "suppressShots", ">=", 1, "GV-21 打墙压制：刚躲到墙后的人，向他藏身的墙打高爆弹（只打亲眼看见、刚消失的）"),
+    ("tac_still_1", "coaxHits", ">=", 5, "GV-21 并列机枪：300 m 外的人身上至少中 5 发"),
+    ("tac_still_1", "coaxFirstT", "<=", 1.5, "GV-21 并列机枪：发现后 1.5 s 内开火（比主炮早）"),
+    ("tac_vehicle_1", "coaxRounds", "<=", 0, "GV-21 并列机枪不打车"),
+    ("tac_duel_open_s1", "coaxRounds", "<=", 0, "GV-21 并列机枪不打坦克"),
     ("tac_cover_1", "hits", ">=", 3, "GV-21 压迫：搜到墙后的人在射程内看得见就先打（不掉头去 60 m 外的射击位；之前 1 发）"),
     ("tac_shared_cross", "reactFirst", "<=", 1.0, "GV-21 共享视野：步兵报告过的玩家一露面 1 s 内开炮（炮塔已转向报告位置）"),
     ("tac_shared_cross", "hits", ">=", 3, "GV-21 共享视野：横穿路口的 8 s 里至少打中 3 发（无报告时 2 发）"),
@@ -343,6 +350,13 @@ MUTANTS = [
      [("tac_cover_1", "hits")]),
     ("射击位不管炮俯仰角（山城陡街看得见打不着）", "GroundFirePos.java", "\treturn pitch >= -rules.gunDepression && pitch <= rules.gunElevation;", "\treturn true;", "tac_still_1",
      [("unit", "depress_rise_refused")]),
+    ("不打墙压制", "GroundTacRules.java", "public boolean suppress = true, heVsPersons = true;", "public boolean suppress = false, heVsPersons = true;", "tac_suppress",
+     [("tac_suppress", "suppressShots")]),
+    ("搜索时吞掉压制弹", "GroundPlanner.java", "o.fire = o.suppress;   // GV-21", "o.fire = false;   // GV-21", "tac_suppress", [("tac_suppress", "suppressShots")]),
+    ("没有并列机枪", "GroundTacRules.java", "public boolean coax = true;", "public boolean coax = false;", "tac_still_1", [("tac_still_1", "coaxHits"), ("tac_still_1", "coaxFirstT")]),
+    ("并列机枪也打车", "GroundPlanner.java", "o.coax = rules.coax && visible && t.kind == GroundTrack.FOOT", "o.coax = rules.coax && visible", "tac_vehicle_1",
+     [("tac_vehicle_1", "coaxRounds")]),
+    ("并列机枪不等主炮瞄准就打", "GroundCoax.java", "if (!want || !(aimErrDeg <= rules.coaxCone)) {", "if (!want) {", "tac_still_1", [("unit", "coax_needs_lay")]),
     # GV-20 mir_urban_s3 / s5 (AI vs AI in the town: the longest lull)
     ("换位往后退（按 300 m 偏好距离：城镇里一退就互相看不见）", "GroundTacRules.java", "public boolean scootKeepRange = true;",
      "public boolean scootKeepRange = false;", "mir_urban_s3", [("mir_urban_s3", "quietMax")]),

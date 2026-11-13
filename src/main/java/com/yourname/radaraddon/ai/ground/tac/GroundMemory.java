@@ -170,6 +170,11 @@ public final class GroundMemory {
 	public double peekX = Double.NaN, peekZ = Double.NaN;
 	public long peekShot = Long.MIN_VALUE;
 	public int peeks, peekTicks;
+	/** GV-21: HE rounds into a just-hidden person's cover - this hide (its last line-of-sight tick), how many so far, all, the last tick. */
+	public long suppressEpisode = Long.MIN_VALUE, lastSuppressTick = Long.MIN_VALUE;
+	public int suppressCount, suppressShots, coaxRounds;
+	/** GV-21: where the HE goes (the hidden person's likely spot). */
+	public double suppressX, suppressY, suppressZ;
 	/** GV-21: where we last saw the target from (its id, the tick), the answer owed to a hit taken loaded, and counters. */
 	public double seenX = Double.NaN, seenZ = Double.NaN;
 	public long seenTarget, seenTick = Long.MIN_VALUE, answerHit = Long.MIN_VALUE, rePeekTick = Long.MIN_VALUE, seenLos = Long.MIN_VALUE;
