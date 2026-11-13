@@ -39,7 +39,7 @@
 `RadarAddonNetwork`、`SearchRadarBlockEntity`/`AntennaBindOps`/`AntennaIndex`(PL-008)、`ShipYardOps`、`ShipYardSnapshot`、`RecycleBinScreen`、`LaserPodRackScan`、`NukeSpectacleRenderer`。
 
 ## 最近结果（最多 3 条）
-- 11-12 RD-13/CITY-33已合;待合feat/terrain-bench:[真实地形台](工作经验/lessons/terrain-bench-1112.md)路网8地形+城投弹21城,路基3处与城修判断升级
+- 11-12 RD-13/CITY-33已合;待合feat/terrain-bench:[真实地形台](工作经验/lessons/terrain-bench-1112.md)+[CITY-34城边](docs/ai/tasks/2026-11-12-city34-town-edge.md)规划v40(平整收回/首都半径300内圈环外圈方格/城外农田/悬空吊线就地修),实机待验
 
 ## 索引
 - [经验](工作经验/INDEX.md) · [旧交接](docs/ai/ARCHIVE.md)。

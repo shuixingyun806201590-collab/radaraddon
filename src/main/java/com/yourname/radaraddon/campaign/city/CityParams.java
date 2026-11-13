@@ -103,7 +103,19 @@ public final class CityParams {
             // PL-016 S4a: anti-aircraft positions in the capital only (as before S4a); a gun's muzzle taken at its barrel's top block
             MUT_FLAK_CAPITAL_ONLY = 40, MUT_MUZZLE_ON_BARREL = 41,
             /** CITY-32: the main street as narrow as the others again. */
-            MUT_NARROW_MAIN = 42;
+            MUT_NARROW_MAIN = 42,
+            /** CITY-34: the capital's edge a circle again (every avenue to the radius); the grade over the whole disc again. */
+            MUT_ROUND_EDGE = 43, MUT_ROUND_GRADE = 44,
+            /** CITY-34: a tram's span wire wherever the street goes, masts or none (over the capital's square). */
+            MUT_LOOSE_SPAN = 45,
+            /** CITY-34: no fields round the town (the fringe as it lay). */
+            MUT_NO_FARMS = 46;
+    /**
+     * The planner version the town is planned as (CityPlanner.forVersion sets an older town's): CITY-34 (v40, user 11-12 "城市边缘的
+     * 过渡问题 ... 首都最明显"): the ground nothing is built on given back as it lay (the grade follows the town, not its radius), the
+     * capital's edge in lobes, a tram's span wire only where both its masts stand ("电车的铁轨上放的电线莫名其妙在地标上悬空").
+     */
+    public int version = CityPlanner.VERSION;
     /** CITY-8: longest river a bridge crosses (water width), and how far beyond the far bank the city goes on. */
     public int bridgeSpan = 40;
     /** CITY-11: the province (the campaign zone) whose style the town takes; -1: by the map region it lies in. */
@@ -113,8 +125,12 @@ public final class CityParams {
      * airport (its runway 300 x 40) in its outer ring. The campaign makes zone 0's town the capital when a site there has room.
      */
     public boolean capital;
-    /** CITY-24 (user 11-05 "房子数可以更大一点"): 260, was 230 - the airport sits further out, the town round the square has the room. */
-    public static final int CAPITAL_RADIUS = 260;
+    /**
+     * CITY-24 (user 11-05 "房子数可以更大一点"): 260, was 230 - the airport sits further out, the town round the square has the room.
+     * CITY-34 (user 11-12 "那其实可以把范围再扩大"): 300 - the round rings only round the old town, a grid of blocks beyond them out
+     * to an uneven edge. A capital keeps the radius it was saved with (CampaignCityData), so one sited before is planned as it was.
+     */
+    public static final int CAPITAL_RADIUS = 300;
     /**
      * CITY-24: a saved town of this radius or more is the capital (230 before CITY-24, 260 since; a market town grows to
      * 120 x CitySiting.MAX_GROWTH = 174 at most): a capital sited before keeps its airport.
@@ -131,6 +147,7 @@ public final class CityParams {
         p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
         p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation; p.province = province; p.capital = capital;
         p.gradeSlope = gradeSlope; p.gradeStreet = gradeStreet; p.gradeRim = gradeRim; p.gradeBlend = gradeBlend;
+        p.version = version;
         return p;
     }
 }

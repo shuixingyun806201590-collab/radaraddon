@@ -168,6 +168,82 @@ public final class CityGrading {
     }
 
     /**
+     * CITY-34 (user 11-12 "城市边缘的过渡问题 现在看地图城市是很明显的规整圆形 ... 首都最明显"): once the town is planned on the graded
+     * ground, the ground nothing was built on goes back as it lay wherever it can - the grade kept only where the town needs it. The
+     * whole disc graded to the radius read on the map as a circle (its slopes eased, its turf, its trees felled) however the town
+     * itself lay in it; now the ground the town changes follows what it built.
+     * <ul>
+     * <li>{@code foot} (the columns the plan writes: streets, lots, gardens, works, the slopes round them) and the ground within
+     * {@code near} of them (8-neighbour steps) keep the grade they were planned on - the faces, walls and slopes round what is built
+     * were made against it; a pond the grade filled stays land (the planner counted on it);</li>
+     * <li>from there the grade is kept on, column by column, as long as it lies {@link #KEEP} blocks or more off the ground as it lay
+     * (the cut or fill the town needs runs on until it meets the land);</li>
+     * <li>every other dry column inside the radius - where the grade meets the land within a block - keeps its ground as it lay: a hill
+     * or a mesa away from the town stays as steep as it is.</li>
+     * </ul>
+     * Where the two meet the grade (at most a block between neighbours, k at most 1/2) is within a block of the land beside it: a step
+     * of 2 at most, never a face. Changes {@code s} in place (its levels and counts); returns the columns given back as they lay.
+     */
+    public static int release(Surface s, CityTerrain t, java.util.function.LongPredicate foot, int cx, int cz, int r, int near) {
+        int n = s.n, x0 = s.x0, z0 = s.z0;
+        boolean[] wet = new boolean[n * n], kept = new boolean[n * n], inside = new boolean[n * n];
+        int[] ground = new int[n * n];
+        int[] dist = new int[n * n];
+        java.util.Arrays.fill(dist, Integer.MAX_VALUE);
+        java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<>();
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++) {
+                int x = x0 + i, z = z0 + j, c = i * n + j;
+                long cell = CityPlan.cell(x, z);
+                ground[c] = t.ground(x, z);
+                boolean pond = s.ponds.contains(cell);
+                wet[c] = t.water(x, z) > ground[c] && !pond;
+                inside[c] = Math.hypot(x - cx, z - cz) <= r;
+                if (!wet[c] && (foot.test(cell) || pond)) { kept[c] = true; dist[c] = 0; q.add(c); }
+            }
+        if (q.isEmpty()) return 0;
+        int[][] eight = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+        while (!q.isEmpty()) {                                   // the ground near what is built: as graded
+            int c = q.poll(), i = c / n, j = c % n;
+            if (dist[c] >= near) continue;
+            for (int[] d : eight) {
+                int a = i + d[0], b = j + d[1];
+                if (a < 0 || b < 0 || a >= n || b >= n) continue;
+                int m = a * n + b;
+                if (wet[m] || dist[m] != Integer.MAX_VALUE) continue;
+                dist[m] = dist[c] + 1;
+                kept[m] = true;
+                q.add(m);
+            }
+        }
+        for (int c = 0; c < n * n; c++) if (kept[c]) q.add(c);
+        while (!q.isEmpty()) {                                   // and on while the grade is KEEP or more off the land
+            int c = q.poll(), i = c / n, j = c % n;
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int a = i + d[0], b = j + d[1];
+                if (a < 0 || b < 0 || a >= n || b >= n) continue;
+                int m = a * n + b;
+                if (wet[m] || kept[m] || !inside[m] || Math.abs(s.level[m] - ground[m]) < KEEP) continue;
+                kept[m] = true;
+                q.add(m);
+            }
+        }
+        int given = 0;
+        s.cutCols = s.fillCols = s.cut = s.fill = 0;
+        s.maxCut = s.maxFill = 0;
+        for (int c = 0; c < n * n; c++) {
+            if (!wet[c] && !kept[c] && s.level[c] != ground[c]) { s.level[c] = ground[c]; given++; }
+            int d = s.level[c] - ground[c];
+            if (d > 0) { s.fillCols++; s.fill += d; s.maxFill = Math.max(s.maxFill, d); }
+            else if (d < 0) { s.cutCols++; s.cut -= d; s.maxCut = Math.max(s.maxCut, -d); }
+        }
+        return given;
+    }
+
+    /** CITY-34: the grade is kept on from the town while it lies this far or more off the ground as it lay. */
+    public static final int KEEP = 2;
+
+    /**
      * The k-Lipschitz envelope (4-neighbour, over dry columns only): {@code min} with {@code +k} per block when {@code down} (the
      * highest surface at or under the values), else {@code max} with {@code -k}. Raster passes both ways until nothing changes
      * (water between makes one pair of passes inexact).
