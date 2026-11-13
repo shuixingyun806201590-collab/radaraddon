@@ -224,6 +224,14 @@
 - [ ] 逐条对照 TK-016 不变量
 
 ## 6 结果（执行者填）
+### 步骤①（纯类 + 离线测试 + 变异）
+- 新增（全部纯 Java，无 MC 依赖）：`transition/TransitionLedger`、`MultiblockNbt`、`ShipFacts`、`ShipEligibility`、`TransitionOutcome`、`InstallPort`、`ReleasePort`（卡上原称 `TransitionPort`，按安装/变回拆成两个顶层接口）、`TransitionSteps`；`transition/rail/RailPath`、`CarriageDynamics`、`CarriageSweep`、`RailPose`、`RailCarriageFollow`、`RailCarriageState`。测试 `tools/ai/test_cvbg_rail1.py`。
+- **离线测试**：`python tools/ai/test_cvbg_rail1.py` → `RESULT pass=149 fail=0`（验收 1、2a–2h、3、4、5、5a、6、6a、7、7a、9、9a 各项；9 为真实 `TransitionSteps` + 替身端口 + 玩具世界，安装 12 种失败注入、变回 8 种）。
+- **变异**（验收 8）：`MUTATIONS 10/10 caught`——无静摩擦、无驱动前馈、重力反号、无前沿格扫描、无 8 格距离、无倾角、无未加载拒绝、去掉安装第 7 步指纹校验、丢弃前不清空、删船失败回滚改成置空气。
+- **替身注入**（验收 9 后半）："吞异常后照样 discard"流程被同一守恒断言判失败（`9. 'swallow and discard' flow is caught`）。
+- **类型检查**（验收 10，步骤①范围）：`check.sh` 对 `transition/**` 14 个文件 → `errors in given files: 0`（mapped Forge 1.20.1-47.2.0 + Create 0.5.1.j-55 + VS 2.3.0-beta.10）。
+- 测试发现并修正的设计点：`InstallPort.writeBack` 契约写死"缺失格全写；仍在的格只回写已被接管的存储"——Create `removeBlocksFromWorld` 先整体接管存储再逐格移除，若中途失败，旧写法会把未移除格的物品覆盖成空（玩具世界 REMOVE/REMOVE_STORAGE 用例）。`TransitionOutcome` 的实例判定改名 `isOk()`。
+- 未做：步骤②③（游戏侧类、注册、资源）；编译游戏 jar、运行验证均未做。
 
 ## 7 风险与未知
 - 未加载 `ShipData` 直写位姿/速度（与 VS 自己组装同法）：速度是否被物理体采用未核实（验收 12a）；VS 是否自动删空船、船对象第几 tick 创建未核实（`PendingShipDeletes` 兜底；停服时队列丢失 → 可能残留无方块空船，记 WARN）。

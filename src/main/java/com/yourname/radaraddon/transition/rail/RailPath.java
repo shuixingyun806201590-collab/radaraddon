@@ -1,0 +1,245 @@
+package com.yourname.radaraddon.transition.rail;
+
+import java.util.Arrays;
+
+/**
+ * CVBG-RAIL-1 §3.2: one straight line of slide rails as a path. The rails run along a world axis (X or Z) at one fixed
+ * lateral block coordinate; node i sits at along-coordinate {@code a0 + i}, block height {@code y[i]}; neighbours differ
+ * by at most one block in height. The path parameter {@code u} is the world along-coordinate (blocks), from the first
+ * node's outer edge {@code a0} to the last node's outer edge {@code a0 + n}.
+ * <p>Height of the rail top: a "run" is a maximal sequence of nodes at one height; its midpoint (along) carries that
+ * height + 1; the top is linear between consecutive run midpoints and flat beyond the first / last (a 1:4 staircase
+ * gives a constant 0.25 slope). Pitch blends linearly within ±0.5 block of each midpoint where the slope changes.
+ * Pure; top-level class.
+ */
+public final class RailPath {
+
+	/** Longest line followed. */
+	public static final int MAX_NODES = 256;
+	/** The anchor may pass an outer edge by this much before the end acts (§3.3). */
+	public static final double END_MARGIN = 0.5;
+	/** Pitch blend half-width around a slope change. */
+	public static final double BLEND = 0.5;
+
+	public enum End {
+		NONE, RELEASE, STOP
+	}
+
+	/** 0 = X, 2 = Z. */
+	public final int axis;
+	/** The fixed block coordinate across the line (Z for an X line, X for a Z line). */
+	public final int lateral;
+	public final int a0;
+	private final int[] y;
+	private final boolean[] drive;
+	public final boolean stopAtStart, stopAtEnd;
+	/** Run midpoints (along) and their top heights. */
+	private final double[] runU, runH;
+
+	public RailPath(int axis, int lateral, int a0, int[] heights, boolean[] drives, boolean stopAtStart, boolean stopAtEnd) {
+		if (axis != 0 && axis != 2) {
+			throw new IllegalArgumentException("axis " + axis);
+		}
+		if (heights.length == 0 || heights.length > MAX_NODES || drives.length != heights.length) {
+			throw new IllegalArgumentException("nodes " + heights.length);
+		}
+		for (int i = 1; i < heights.length; i++) {
+			if (Math.abs(heights[i] - heights[i - 1]) > 1) {
+				throw new IllegalArgumentException("step " + i);
+			}
+		}
+		this.axis = axis;
+		this.lateral = lateral;
+		this.a0 = a0;
+		this.y = heights.clone();
+		this.drive = drives.clone();
+		this.stopAtStart = stopAtStart;
+		this.stopAtEnd = stopAtEnd;
+		int runs = 1;
+		for (int i = 1; i < y.length; i++) {
+			if (y[i] != y[i - 1]) {
+				runs++;
+			}
+		}
+		runU = new double[runs];
+		runH = new double[runs];
+		int r = 0, start = 0;
+		for (int i = 1; i <= y.length; i++) {
+			if (i == y.length || y[i] != y[start]) {
+				runU[r] = a0 + (start + i) * 0.5;
+				runH[r] = y[start] + 1.0;
+				r++;
+				start = i;
+			}
+		}
+	}
+
+	/**
+	 * The longest valid prefix of a scanned line (heights step at most one block, at most {@link #MAX_NODES}): how many
+	 * of {@code heights} a path keeps.
+	 */
+	public static int validPrefix(int[] heights) {
+		int n = Math.min(heights.length, MAX_NODES);
+		for (int i = 1; i < n; i++) {
+			if (Math.abs(heights[i] - heights[i - 1]) > 1) {
+				return i;
+			}
+		}
+		return n;
+	}
+
+	public int nodes() {
+		return y.length;
+	}
+
+	public int height(int i) {
+		return y[i];
+	}
+
+	public boolean isDrive(int i) {
+		return drive[i];
+	}
+
+	public int driveCount() {
+		int n = 0;
+		for (boolean d : drive) {
+			if (d) {
+				n++;
+			}
+		}
+		return n;
+	}
+
+	/** Outer edges of the line. */
+	public double uMin() {
+		return a0;
+	}
+
+	public double uMax() {
+		return a0 + y.length;
+	}
+
+	/** Node index under along-coordinate u (clamped). */
+	public int nodeAt(double u) {
+		int i = (int) Math.floor(u - a0);
+		return Math.max(0, Math.min(y.length - 1, i));
+	}
+
+	/** Rail top height at u. */
+	public double top(double u) {
+		if (u <= runU[0]) {
+			return runH[0];
+		}
+		int last = runU.length - 1;
+		if (u >= runU[last]) {
+			return runH[last];
+		}
+		for (int r = 0; r < last; r++) {
+			if (u <= runU[r + 1]) {
+				double t = (u - runU[r]) / (runU[r + 1] - runU[r]);
+				return runH[r] + t * (runH[r + 1] - runH[r]);
+			}
+		}
+		return runH[last];
+	}
+
+	/** Slope (rise per block along +u) of the segment containing u, no blending. */
+	public double rawSlope(double u) {
+		int last = runU.length - 1;
+		if (last == 0 || u <= runU[0] || u >= runU[last]) {
+			return 0.0;
+		}
+		for (int r = 0; r < last; r++) {
+			if (u <= runU[r + 1]) {
+				return (runH[r + 1] - runH[r]) / (runU[r + 1] - runU[r]);
+			}
+		}
+		return 0.0;
+	}
+
+	/** Slope used for the pose: blended linearly within ±{@link #BLEND} of every run midpoint. */
+	public double slope(double u) {
+		for (double m : runU) {
+			if (Math.abs(u - m) < BLEND) {
+				double before = rawSlope(m - BLEND), after = rawSlope(m + BLEND);
+				double t = (u - (m - BLEND)) / (2.0 * BLEND);
+				return before + t * (after - before);
+			}
+		}
+		return rawSlope(u);
+	}
+
+	/** World point of the rail top centre at u: {x, y, z}. */
+	public double[] point(double u) {
+		double h = top(u);
+		return axis == 0 ? new double[] {u, h, lateral + 0.5} : new double[] {lateral + 0.5, h, u};
+	}
+
+	/** Unit world vector of +u. */
+	public double[] tangent() {
+		return axis == 0 ? new double[] {1, 0, 0} : new double[] {0, 0, 1};
+	}
+
+	/** What the end does to an anchor at u: past an outer edge by more than {@link #END_MARGIN}. */
+	public End endAt(double u) {
+		if (u < uMin() - END_MARGIN) {
+			return stopAtStart ? End.STOP : End.RELEASE;
+		}
+		if (u > uMax() + END_MARGIN) {
+			return stopAtEnd ? End.STOP : End.RELEASE;
+		}
+		return End.NONE;
+	}
+
+	/** Allowed anchor range when an end is a stop (the anchor may not pass the margin). */
+	public double clampToStops(double u) {
+		if (stopAtStart && u < uMin() - END_MARGIN) {
+			return uMin() - END_MARGIN;
+		}
+		if (stopAtEnd && u > uMax() + END_MARGIN) {
+			return uMax() + END_MARGIN;
+		}
+		return u;
+	}
+
+	// ---- encoding (entity NBT, synced data) -------------------------------------------------------------------------------
+
+	/** {axis, lateral, a0, flags, n, y0.., drives as bit words..}. */
+	public long[] encode() {
+		int words = (y.length + 63) / 64;
+		long[] out = new long[5 + y.length + words];
+		out[0] = axis;
+		out[1] = lateral;
+		out[2] = a0;
+		out[3] = (stopAtStart ? 1L : 0L) | (stopAtEnd ? 2L : 0L);
+		out[4] = y.length;
+		for (int i = 0; i < y.length; i++) {
+			out[5 + i] = y[i];
+			if (drive[i]) {
+				out[5 + y.length + i / 64] |= 1L << (i % 64);
+			}
+		}
+		return out;
+	}
+
+	public static RailPath decode(long[] d) {
+		int n = (int) d[4];
+		int[] h = new int[n];
+		boolean[] dr = new boolean[n];
+		for (int i = 0; i < n; i++) {
+			h[i] = (int) d[5 + i];
+			dr[i] = (d[5 + n + i / 64] & (1L << (i % 64))) != 0L;
+		}
+		return new RailPath((int) d[0], (int) d[1], (int) d[2], h, dr, (d[3] & 1L) != 0L, (d[3] & 2L) != 0L);
+	}
+
+	@Override
+	public boolean equals(Object o) {
+		return o instanceof RailPath p && Arrays.equals(encode(), p.encode());
+	}
+
+	@Override
+	public int hashCode() {
+		return Arrays.hashCode(encode());
+	}
+}
