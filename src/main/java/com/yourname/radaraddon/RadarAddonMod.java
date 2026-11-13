@@ -887,6 +887,34 @@ public class RadarAddonMod {
             .updateInterval(20)
             .build("crane_part")
    );
+   /** CVBG-RAIL-1: slide rail (滑轨) - a VS ship's slide rail installs onto a ground line of them as a Create structure. */
+   public static final RegistryObject<Block> SLIDE_RAIL = BLOCKS.register(
+      "slide_rail", com.yourname.radaraddon.transition.rail.SlideRailBlock::new
+   );
+   public static final RegistryObject<Item> SLIDE_RAIL_ITEM = ITEMS.register(
+      "slide_rail", () -> new BlockItem((Block)SLIDE_RAIL.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   /** CVBG-RAIL-1: drive slide rail (驱动滑轨) - a slide rail whose touching shaft sets the carriage's speed. */
+   public static final RegistryObject<Block> SLIDE_RAIL_DRIVE = BLOCKS.register(
+      "slide_rail_drive", com.yourname.radaraddon.transition.rail.SlideRailDriveBlock::new
+   );
+   public static final RegistryObject<Item> SLIDE_RAIL_DRIVE_ITEM = ITEMS.register(
+      "slide_rail_drive", () -> new BlockItem((Block)SLIDE_RAIL_DRIVE.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   /** CVBG-RAIL-1: a ship riding a slide rail as a Create structure; poses itself every tick from its synced state. */
+   public static final RegistryObject<EntityType<com.yourname.radaraddon.transition.rail.RailCarriageEntity>> RAIL_CARRIAGE = ENTITIES.register(
+      "rail_carriage",
+      () -> Builder.<com.yourname.radaraddon.transition.rail.RailCarriageEntity>of(com.yourname.radaraddon.transition.rail.RailCarriageEntity::new, MobCategory.MISC)
+            .sized(1.0F, 1.0F)
+            .fireImmune()
+            .setShouldReceiveVelocityUpdates(false)
+            .setTrackingRange(160)
+            .setUpdateInterval(1)
+            .setCustomClientFactory((pkt, level) -> new com.yourname.radaraddon.transition.rail.RailCarriageEntity(pkt, level))
+            .clientTrackingRange(160)
+            .updateInterval(1)
+            .build("rail_carriage")
+   );
    public static final RegistryObject<Block> AIRBORNE_RADAR_BLOCK = BLOCKS.register(
       "airborne_radar", () -> new AirborneRadarBlock(Properties.of().mapColor(MapColor.COLOR_BLUE).strength(2.0F).sound(SoundType.METAL)
               .noOcclusion().isRedstoneConductor((s, g, p) -> false).isSuffocating((s, g, p) -> false)

@@ -1,0 +1,7 @@
+{
+  "parent": "radaraddon:block/crane_rail",
+  "textures": {
+    "particle": "create:block/andesite_casing",
+    "bed": "create:block/andesite_casing"
+  }
+}

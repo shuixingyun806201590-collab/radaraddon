@@ -2,7 +2,7 @@
 
 > 给执行者：这张卡就是你的提示词。第 3 段的架构已定，照着做；第 4 段验收由卡头审查者逐条核对，不许删改。
 
-- 状态：已审，可开工步骤①（Fable 5.2 两轮审卡，N1–N4 已修，见 §8.1）
+- 状态：步骤①闸门 1 已过（§8.2）；步骤②已写完、类型检查 0 错，待 Fable 闸门 2 审代码；步骤③未开工
 - 来源：策划卡 [PL-017](../plans/PL-017-cvbg-transition-carrier-group-20261112.md) P1 的第一个切片；用户 11-12 直接指定"目前先做一个东西：滑轨方块"（原话见第 1 段）
 - 执行：Claude Opus 5.5 / 高（CVBG 会话 session_01AcTM7N5CF8tNpLYrLo5bzp）；允许替代：无
 - 准入：能推送 GitHub；能跑 javac 离线测试；能用 mapped Forge/Create/VS jar 做本卡文件的类型检查（`scratchpad/mcenv/check.sh`，做不到须在第 6 段写明并降级为"仅替身编译"）
@@ -224,6 +224,14 @@
 - [ ] 逐条对照 TK-016 不变量
 
 ## 6 结果（执行者填）
+### 步骤②（游戏侧：方块、结构实体、安装/变回事务、写入器、注册与资源）——编译通过（类型检查），运行待验
+- 新增 `transition/`：`ShipToCarriage`（只读收集选中/轨线/船事实/落轨位姿与体积 → `TransitionSteps.install`）、`InstallPortImpl`、`CarriageToShip`（`Cause` = CLICK/DISASSEMBLE/KILL/RAIL_END/DERAIL）、`ReleasePortImpl`、`LedgerReader`、`NbtTree`、`ShipyardBlockWriter`、`ItemEntityGuard`、`PendingShipDeletes`；`transition/rail/`：`SlideRailBlock`、`SlideRailDriveBlock`、`RailSelection`、`RailPathScan`、`RailStorageManager`、`RailCarriageContraption`、`RailCarriageLighter`、`RailCarriageEntity`；`client/RailCarriageRenderer`。只新增：`VsPhysics.inertiaMassOrNaN`，`VS2ShipOps.createEmptyShipAt/positionInShip/centerOfMassInShip/setUnloadedShipPose/setShipSlug`；`RadarAddonContraptionTypes.RAIL_CARRIAGE`。
+- 注册（只新增）：方块/物品 `slide_rail`、`slide_rail_drive`（创造栏挨着龙门吊重轨）；实体 `rail_carriage`（`clientTrackingRange` 160 区块、`updateInterval` 1，同 `crane_part` 的范围）；结构类型 `radaraddon:rail_carriage`；渲染器在 `ClientSetup`。资源：方块状态（multipart：轨 + `end_stop` 时挡车器）、模型（沿用 `crane_rail` 外形，驱动轨换安山机壳底座）、物品模型、战利品表、配方（滑轨 8 个；驱动轨 = 滑轨 + 安山机壳 + 传动轴）、中英文语言 10 条。
+- 闸门 1 低项处理：`discardCarriage`/`log` 不抛（捕 RuntimeException，Error 照抛）；`relativeForLedger` 已接入两侧取数（`LedgerReader.relative`）；空壳船由 `PendingShipDeletes` 排队删；`RailPath.decode` 坏数据 → 实体记 `broken`（冻结，仍可变回，以当前位置与姿态建船，记 WARN）。
+- 补的保护：安装扫描船坞格**含 AABB 上沿**（VS `shipAABB` 上沿是否闭区间未证实，漏一排会随旧船删掉；与 `CampaignGroundTanks.findTel` 同法）；`deleteShip` 前再查船坞 AABB 外扩 1 格全空，否则拒删 → 回滚写回。`SETTLING` 中 KILL/DISASSEMBLE 延到落轨后执行（§3.9-1，不存档，重启丢失记日志）。变回速度 = v·沿坡切向，限 8 m/s；步骤②内 v 恒 0。
+- 验证：`check.sh` 对上述 22 个新/改 Java 文件 `errors in given files: 0`（`RadarAddonMod`/`ClientSetup` 的既有错误为缺 CBC/geckolib 等 jar，改前改后错误集逐条相同 123=123）；`python tools/ai/test_cvbg_rail1.py` → `RESULT pass=144 fail=0`、`MUTATIONS 27/27 caught`（纯类未改）；`workspace.py check` PASS。
+- 未做：编译游戏 jar、进游戏验证（全部运行待验，含验收 4 座椅豁免、验收 5 三条取数规则、验收 12a 速度是否被物理体采用）；步骤③运动接线。
+
 ### 步骤① 闸门 1 返修（Fable 审代码"修后合"，见 §8.2）
 - `TransitionSteps` 重写错误处理：世界改动后**任何 Throwable**（校验/复核抛异常、`Error`）都走回滚，`Error` 回滚后再抛（H1–H3、M1）；写回成功后**先清空/丢弃结构再复核指纹**，复核抛异常记 `ROLLBACK_MISMATCH`（H2）；写回失败兜底：清已全写格 → `reconcileRemainder`（源剩余格：结构已接管存储的清世界格，否则从结构剔除）→ 保管结构并 `forgetSourceShip`（M2、M6）；`deleteShip` 抛异常后查 `shipStillExists`，船已不在按已提交（M5）；`guardEnd` 抛异常不盖结果；`createShip` 抛异常也排队删半成品船；变回的 `ledgerTarget` 等包进回滚（H3）。新端口方法：`InstallPort.shipStillExists/reconcileRemainder/forgetSourceShip`；新理由 `CHECK_FAILED`。
 - `RailCarriageFollow` 改为**不外推**：目标 = 最新样本，只朝运动方向、≤2 倍速追、停止时 ≤0.2 格/tick 收敛；急停不倒退、任何时刻不超前服务端（H4）。
@@ -243,6 +251,7 @@
 - 未做：步骤②③（游戏侧类、注册、资源）；编译游戏 jar、运行验证均未做。
 
 ## 7 风险与未知
+- 步骤②新增未证项（运行待验）：VS 写入新船坞后 `centerOfMassInShip` 是否当 tick 更新——位姿公式对任意 posInShip 自洽，只要传入的 posInShip 与 COM 同一点，故不影响落位；捕获 NBT 里仍带存储方块的旧 `Items`，写回时由 `addStorageToWorld` 覆盖（槽数不同则 Create 跳过 → 指纹比对会拦下并回滚）；坐乘客由 Create `removePassenger` 放到座位处站起。
 - 未加载 `ShipData` 直写位姿/速度（与 VS 自己组装同法）：速度是否被物理体采用未核实（验收 12a）；VS 是否自动删空船、船对象第几 tick 创建未核实（`PendingShipDeletes` 兜底；停服时队列丢失 → 可能残留无方块空船，记 WARN）。
 - 自有捕获不做 Create `capture` 的状态改写：传动轴的 `POWERED_SHAFT` 等原样进结构，其结构内渲染/行为未测；按钮/压力板通电态原样保存，写回后排一次方块刻复位。
 - 客户端空窗：没有交接幽灵，安装/变回瞬间预计有 1 帧以上空窗；本卡只记录，不承诺 0。

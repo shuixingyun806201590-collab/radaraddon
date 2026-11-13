@@ -1,0 +1,43 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "minecraft:block/red_terracotta",
+    "buffer": "minecraft:block/red_terracotta"
+  },
+  "elements": [
+    {
+      "name": "buffer",
+      "from": [
+        3,
+        16,
+        3
+      ],
+      "to": [
+        13,
+        22,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#buffer"
+        },
+        "south": {
+          "texture": "#buffer"
+        },
+        "east": {
+          "texture": "#buffer"
+        },
+        "west": {
+          "texture": "#buffer"
+        },
+        "up": {
+          "texture": "#buffer"
+        },
+        "down": {
+          "texture": "#buffer"
+        }
+      }
+    }
+  ]
+}
