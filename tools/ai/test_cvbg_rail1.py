@@ -81,6 +81,10 @@ public class Rail1Harness {
         ok(near(st.rawSlope(104.0), 0.25, 1e-9) && near(st.slope(104.0), 0.25, 1e-9) && near(st.slope(107.9), 0.25, 1e-9),
            "1. 1:4 staircase: middle slope 0.25 (" + st.slope(104.0) + ")");
         ok(near(st.top(106.0), 2.0, 1e-9) && near(st.top(104.0), 1.5, 1e-9), "1. staircase top through run midpoints");
+        ok(near(st.slope(102.0), 0.125, 1e-9) && near(st.slope(101.75), 0.0625, 1e-9) && st.slope(101.4) == 0.0,
+           "1. pitch blends linearly within 0.5 of a slope change (" + st.slope(102.0) + ")");
+        ok(st.isRailBlock(104, 1, 5) && !st.isRailBlock(104, 0, 5) && !st.isRailBlock(104, 1, 6) && !st.isRailBlock(112, 2, 5),
+           "1. isRailBlock: own rails only");
         boolean threw = false;
         try { line(0, 2); } catch (IllegalArgumentException e) { threw = true; }
         ok(threw && RailPath.validPrefix(new int[] {0,0,1,3,3}) == 3, "1. a 2-block step breaks the line");
@@ -131,6 +135,18 @@ public class Rail1Harness {
         ok(e[0] == 3.0 && e[1] == 0.0, "2e. 0 RPM brake on 1:4, 80 t: locked (" + e[0] + ")");
         double[] e2 = run(3, 0, 90000, 0.25, 1, 0, 0, 200);
         ok(e2[0] < 3.0 - 0.1 && e2[1] < 0, "2e. 0 RPM brake on 1:4, 90 t: slides back (" + e2[0] + ")");
+        double[] e3 = run(3, 0, 86000, 0.25, 1, 0, 0, 600);
+        ok(e3[0] == 3.0 && e3[1] == 0.0, "2e. 86 t: gravity over one drive's force, locked by drive + static friction");
+        double[] z = {0, 1.0};
+        boolean neverNeg = true;
+        for (int i = 0; i < 2000; i++) { z = CarriageDynamics.step(z[0], z[1], 20000, 0, 1, 0, 0, 0); neverNeg &= z[1] >= 0.0; }
+        ok(neverNeg && z[1] == 0.0, "2. flat, free from 1 m/s: rolls to exactly 0, never negative");
+        // uphill on a slope static friction can hold (tan < mu_s) and slow enough that one tick of gravity + rolling
+        // passes zero: the step ends at exactly 0, never a backward speed
+        double[] scz = CarriageDynamics.sinCos(0.0115);
+        double[] up = CarriageDynamics.step(0, 0.0105, 20000, scz[0], scz[1], 0, 0, 0);
+        ok(up[1] == 0.0, "2. stopping uphill on a holdable slope ends at exactly 0, not backwards (" + up[1] + ")");
+        ok(CarriageDynamics.driveSpeed(300) == 8.0 && CarriageDynamics.driveSpeed(-300) == -8.0, "2. drive speed capped at 8 m/s");
         double push = CarriageDynamics.pushForce(0.6);
         double[] f = run(0, 0, 1000, 0, 0, 0, push, 20);
         double[] f2 = run(0, 0, 100000, 0, 0, 0, push, 20);
@@ -169,6 +185,17 @@ public class Rail1Harness {
         boolean upper = false;
         for (List<Integer> b : t) upper |= b.get(1) == 11;
         ok(upper, "3. on a ramp the checked blocks include the layer above: " + t);
+        // M3: a one-cell carriage climbs a real 1:4 staircase of slide rails (own rails excluded from the obstacles)
+        RailPath stair = new RailPath(0, 0, 100, new int[] {0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3}, new boolean[16], false, false);
+        CarriageSweep.Pose real = (uu, lx, ly, lz) -> {
+            double[] q = RailPose.onRail(0, 0, stair.slope(uu));
+            double[] e = RailPose.entityOnRail(stair.point(uu), q);
+            return RailPose.carriageWorld(e, q, lx, ly, lz);
+        };
+        CarriageSweep.Solid terrain = (x, y, z) -> z == 0 && x >= 100 && x < 116 && y <= (x - 100) / 4 && !stair.isRailBlock(x, y, z);
+        int[][] one = CarriageSweep.leading(new int[][] {{0,0,0}}, new int[] {1,0,0});
+        double climbed = CarriageSweep.contact(101.0, 114.0, one, new int[] {1,0,0}, real, terrain);
+        ok(climbed == 114.0, "3. real 1:4 staircase: the carriage climbs past every step (" + climbed + ")");
         ok(CarriageSweep.carriageContact(0, 10, -1, 3, 8, 12) == 5.0 && CarriageSweep.carriageContact(0, 3, -1, 3, 8, 12) == 3.0
            && CarriageSweep.carriageContact(20, 10, -1, 3, 8, 12) == 13.0, "3. carriage intervals");
     }
@@ -296,6 +323,14 @@ public class Rail1Harness {
         deep.put("Link", MultiblockNbt.pos(101, 51, 101));
         mb.put("Data", List.of(deep));
         ok(MultiblockNbt.coordinateRefs(mb, true, min, max).equals(List.of("/Data[0]/Link")), "5a. multiblock Controller skipped, nested ref found");
+        Map<String, Object> shipTank = new TreeMap<>();
+        shipTank.put("Controller", MultiblockNbt.pos(1000, 64, -500));
+        shipTank.put("LastKnownPos", MultiblockNbt.pos(1000, 64, -500));
+        Map<String, Object> carTank = new TreeMap<>();
+        carTank.put("Controller", MultiblockNbt.pos(3, 0, 1));   // contraption-local, anchor at (997, 64, -501)
+        ok(new TransitionLedger().blockEntity(MultiblockNbt.relativeForLedger(shipTank, 1000, 65, -500))
+             .equals(new TransitionLedger().blockEntity(MultiblockNbt.relativeForLedger(carTank, 3, 1, 1))),
+           "5a. non-controller tank cell: ship (absolute) and carriage (local) ledger entries equal");
         Map<String, Object> far = new TreeMap<>();
         far.put("Home", MultiblockNbt.pos(0, 64, 0));
         ok(MultiblockNbt.coordinateRefs(far, false, min, max).isEmpty(), "5a. a position outside the box is not a reference");
@@ -319,8 +354,9 @@ public class Rail1Harness {
             kOk &= k >= 0 && near(RailPose.angle(q0, RailPose.yaw(k)), best, 1e-9);
         }
         ok(kOk, "6. chosen k turns least of the aligning quarters");
-        int tie = RailPose.chooseK(CraneRigMath.axisAngle(0, 1, 0, 45), 0, 0);
-        ok(tie == 0, "6. +-45 tie takes the smaller k (" + tie + ")");
+        int tie = RailPose.chooseK(CraneRigMath.axisAngle(0, 1, 0, 90), 0, 0);
+        int tie2 = RailPose.chooseK(CraneRigMath.axisAngle(0, 1, 0, -90), 0, 0);
+        ok(tie == 0 && tie2 == 0, "6. +-90 tie (k=0 vs k=2 both 90 deg) takes the smaller k (" + tie + "," + tie2 + ")");
         RailPath flat = new RailPath(0, 5, 100, new int[] {64,64,64}, new boolean[3], false, false);
         double u = 101.5;
         double[] q1 = RailPose.onRail(1, 0, flat.slope(u));
@@ -344,14 +380,14 @@ public class Rail1Harness {
                 int lx = r.nextInt(21) - 10, ly = r.nextInt(9) - 4, lz = r.nextInt(21) - 10;
                 double[] a = RailPose.shipWorld(pw, q, com, new double[] {s0[0] + lx + 0.5, s0[1] + ly + 0.5, s0[2] + lz + 0.5});
                 double[] b = RailPose.carriageWorld(E, q, lx, ly, lz);
-                rel &= near(a[0], b[0], 1e-6) && near(a[1], b[1], 1e-6) && near(a[2], b[2], 1e-6);
+                rel &= near(a[0], b[0], 1e-9) && near(a[1], b[1], 1e-9) && near(a[2], b[2], 1e-9);
             }
             // install: E from the ship's rail block centre, then every cell matches the ship again
             double[] railCentre = RailPose.shipWorld(pw, q, com, new double[] {s0[0] + 0.5, s0[1] + 0.5, s0[2] + 0.5});
             double[] E2 = RailPose.entityFromRailCentre(railCentre);
-            inv &= near(E2[0], E[0], 1e-6) && near(E2[1], E[1], 1e-6) && near(E2[2], E[2], 1e-6);
+            inv &= near(E2[0], E[0], 1e-9) && near(E2[1], E[1], 1e-9) && near(E2[2], E[2], 1e-9);
         }
-        ok(rel, "6a. release formula: every cell lands where the carriage drew it (1e-6 at shipyard 2.8e7)");
+        ok(rel, "6a. release formula: every cell lands where the carriage drew it (1e-9)");
         ok(inv, "6a. install formula is its inverse");
         double[] s = RailPose.settle(new double[] {0,0,0}, CraneRigMath.IDENTITY, new double[] {10,0,0}, RailPose.yaw(1), 0.5);
         ok(near(s[0], 5.0, 1e-12) && near(RailPose.tilt(CraneRigMath.axisAngle(1, 0, 0, 25)), 25.0, 1e-9), "6. settle midpoint, tilt");
@@ -361,37 +397,43 @@ public class Rail1Harness {
     static void follow() {
         Random r = new Random(5);
         for (double tps : new double[] {20.0, 12.0}) {
-            RailCarriageFollow f = new RailCarriageFollow();
-            double u = 0, v = 4.0, serverAcc = 0;
-            long serverTick = 0;
-            f.sample(u, v, serverTick);
-            double last = f.shown(), maxStep = 0;
-            boolean mono = true;
-            for (int c = 0; c < 400; c++) {
-                serverAcc += tps / 20.0;
-                while (serverAcc >= 1.0) {
-                    serverAcc -= 1.0;
-                    serverTick++;
-                    u += v * 0.05;
-                    if (r.nextDouble() < 0.8) f.sample(u, v, serverTick); // some packets late / merged
+            for (double v0 : new double[] {4.0, 8.0, 20.0}) {
+                RailCarriageFollow f = new RailCarriageFollow();
+                double u = 0, v = v0, serverAcc = 0, maxAhead = 0, maxStep = 0;
+                long serverTick = 0;
+                f.sample(u, v, serverTick);
+                double last = f.shown();
+                boolean mono = true;
+                for (int c = 0; c < 600; c++) {
+                    serverAcc += tps / 20.0;
+                    while (serverAcc >= 1.0) {
+                        serverAcc -= 1.0;
+                        serverTick++;
+                        if (serverTick == 200) v = 0.0;                 // sudden stop (hit a wall)
+                        u += v * 0.05;
+                        if (r.nextDouble() < 0.8) f.sample(u, v, serverTick);
+                    }
+                    double sh = f.tick();
+                    mono &= sh >= last - 1e-12;
+                    if (v != 0.0) maxStep = Math.max(maxStep, sh - last);
+                    maxAhead = Math.max(maxAhead, sh - u);
+                    last = sh;
                 }
-                double s = f.tick();
-                mono &= s >= last - 1e-12;
-                maxStep = Math.max(maxStep, s - last);
-                last = s;
+                ok(mono, "7. TPS " + tps + " v " + v0 + ": shown position never goes back (sudden stop included)");
+                ok(maxStep <= 2.0 * v0 * 0.05 + 1e-9, "7. TPS " + tps + " v " + v0 + ": catch-up at most 2x (" + maxStep + ")");
+                ok(maxAhead <= 1e-9, "7. TPS " + tps + " v " + v0 + ": never ahead of the server (" + maxAhead + ")");
+                ok(Math.abs(last - u) < 1e-9, "7. TPS " + tps + " v " + v0 + ": settles on the stop position");
             }
-            ok(mono, "7. TPS " + tps + ": shown position never goes back");
-            ok(maxStep <= 2.0 * v * 0.05 + 1e-9, "7. TPS " + tps + ": catch-up at most 2x (" + maxStep + ")");
-            ok(last <= u + v * 0.05 * RailCarriageFollow.AHEAD_TICKS + 1e-9, "7. TPS " + tps + ": never far ahead of the server");
         }
-        RailCarriageFollow w = new RailCarriageFollow();
-        w.sample(10, 2, 100);
-        for (int i = 0; i < 10; i++) w.tick();
-        double ahead = w.shown();
-        w.sample(10.05, 2, 101); // server slower than our guess
-        double after = w.tick();
-        ok(after >= ahead - 1e-12, "7. ahead of the server: waits, does not go back");
-        ok(new RailCarriageFollow().tick() != new RailCarriageFollow().tick(), "7. no sample: NaN");
+        RailCarriageFollow o = new RailCarriageFollow();
+        o.sample(10, 2, 100);
+        ok(!o.sample(9, 2, 99) && o.tick() == 10.0, "7. an older sample is dropped");
+        RailCarriageFollow back = new RailCarriageFollow();
+        back.sample(10, -2, 1);
+        back.sample(9.9, -2, 2);
+        double b1 = back.tick();
+        ok(b1 < 10.0 && b1 >= 9.9, "7. travel toward -u follows backwards");
+        ok(Double.isNaN(new RailCarriageFollow().tick()), "7. no sample: NaN");
     }
 
     // ---- 7a RailCarriageState ---------------------------------------------------------------------------------------
@@ -423,7 +465,7 @@ public class Rail1Harness {
 
     static final class World {
         Map<Integer, Cell> oldShip = new TreeMap<>();
-        boolean oldShipExists = true;
+        boolean oldShipExists = true, forgotSource = false;
         Map<Integer, Cell> capture = null;          // in-memory carriage contents (blocks + storage)
         boolean carriageSpawned = false, carriageDiscarded = false, discardedWhileFull = false;
         Map<Integer, Cell> newShip = null;
@@ -446,6 +488,16 @@ public class Rail1Harness {
             return new long[] {blocks, items};
         }
 
+        /** No cell index held twice among the persistent holders. */
+        boolean single() {
+            Set<Integer> seen = new HashSet<>();
+            boolean ok = true;
+            for (Integer k : oldShip.keySet()) ok &= seen.add(k);
+            if (capture != null && carriageSpawned && !carriageDiscarded) for (Integer k : capture.keySet()) ok &= seen.add(k);
+            if (newShip != null && !newShipQueuedForDelete) for (Integer k : newShip.keySet()) ok &= seen.add(k);
+            return ok;
+        }
+
         static TransitionLedger ledger(Map<Integer, Cell> m) {
             TransitionLedger l = new TransitionLedger();
             if (m != null) for (Cell c : m.values()) { l.block(c.state); l.item("minecraft:dirt", c.items); }
@@ -453,33 +505,53 @@ public class Rail1Harness {
         }
     }
 
-    enum F { NONE, CAPTURE, REMOVE, REMOVE_STORAGE, LOSE_ONE, SPAWN_FALSE, SPAWN_THROW, PASSENGERS, DELETE_FALSE, DELETE_THROW, WRITEBACK_THROW, WB_UNSPAWNED }
+    /** Injects a throwable at the n-th call of one port method. */
+    static final class Fault {
+        final String method; final int nth; final boolean error;
+        final Map<String, Integer> calls = new HashMap<>();
+        Fault(String m, int n, boolean e) { method = m; nth = n; error = e; }
+        void hit(String m) {
+            int c = calls.merge(m, 1, Integer::sum);
+            if (m.equals(method) && c == nth) {
+                if (error) throw new AssertionError("injected Error in " + m);
+                throw new RuntimeException("injected in " + m);
+            }
+        }
+        public String toString() { return method + "#" + nth + (error ? "/Error" : "/RT"); }
+    }
+    static final Fault NO_FAULT = new Fault("", 0, false);
+
+    enum F { NONE, REMOVE, REMOVE_STORAGE, LOSE_ONE, SPAWN_FALSE, DELETE_FALSE, DELETE_THEN_THROW }
 
     static final class FakeInstall implements InstallPort {
-        final World w; final F fail; final ShipFacts facts = good();
-        FakeInstall(World w, F f) { this.w = w; this.fail = f; }
-        public ShipFacts facts() { return facts; }
-        public boolean targetVolumeClear() { return true; }
-        public void guardBegin() { w.guards++; }
-        public void guardEnd() { w.guards--; }
-        public TransitionLedger ledgerSource() { return World.ledger(w.oldShip); }
+        final World w; final F base; final Fault fault; final ShipFacts facts = good();
+        boolean clear = true; long bytes = 1000;
+        final Set<Integer> written = new HashSet<>();
+        int spawnCalls;
+        FakeInstall(World w, F base, Fault fault) { this.w = w; this.base = base; this.fault = fault; }
+        public ShipFacts facts() { fault.hit("facts"); return facts; }
+        public boolean targetVolumeClear() { fault.hit("targetVolumeClear"); return clear; }
+        public void guardBegin() { fault.hit("guardBegin"); w.guards++; }
+        public void guardEnd() { w.guards--; fault.hit("guardEnd"); }
+        public TransitionLedger ledgerSource() { fault.hit("ledgerSource"); return World.ledger(w.oldShip); }
         public boolean captureIntoCarriage() {
-            if (fail == F.CAPTURE) throw new RuntimeException("capture");
+            fault.hit("captureIntoCarriage");
             w.capture = new TreeMap<>();
             for (Map.Entry<Integer, Cell> e : w.oldShip.entrySet()) w.capture.put(e.getKey(), new Cell(e.getValue().state, 0));
             return true;
         }
-        public long packetBytes() { return 1000; }
-        public void dropCapture() { if (!w.carriageSpawned) w.capture = null; }
+        public long packetBytes() { fault.hit("packetBytes"); return bytes; }
+        public void dropCapture() { fault.hit("dropCapture"); if (!w.carriageSpawned) w.capture = null; }
         /** As Create's removeBlocksFromWorld: every storage taken over first (items move), then the cells removed. */
         public void removeSource() {
+            fault.hit("removeSource");
             int n = 0, lost = 0;
             for (Map.Entry<Integer, Cell> e : w.oldShip.entrySet()) {
-                if (fail == F.REMOVE_STORAGE && n++ == w.oldShip.size() / 2) throw new RuntimeException("storage half");
+                if (base == F.REMOVE_STORAGE && n++ == w.oldShip.size() / 2) throw new RuntimeException("storage half");
                 Cell world = e.getValue(), car = w.capture.get(e.getKey());
                 if (world.items > 0) {
                     car.items = world.items;
-                    if (fail == F.LOSE_ONE && lost++ == 1) car.items--;   // a storage that drops one item
+                    if (base == F.LOSE_ONE && lost++ == 1) car.items--;   // a storage that drops one item
                     world.items = 0;
                     car.taken = true;
                 }
@@ -487,33 +559,33 @@ public class Rail1Harness {
             int m = 0;
             for (Iterator<Map.Entry<Integer, Cell>> it = w.oldShip.entrySet().iterator(); it.hasNext(); ) {
                 it.next();
-                if (fail == F.REMOVE && m++ == w.capture.size() / 2) throw new RuntimeException("remove half");
+                if (base == F.REMOVE && m++ == w.capture.size() / 2) throw new RuntimeException("remove half");
                 it.remove();
             }
         }
-        public TransitionLedger ledgerCarriage() { return World.ledger(w.capture); }
-        int spawnCalls;
+        public TransitionLedger ledgerCarriage() { fault.hit("ledgerCarriage"); return World.ledger(w.capture); }
         public boolean spawnCarriage() {
+            fault.hit("spawnCarriage");
             spawnCalls++;
-            if (fail == F.SPAWN_THROW && spawnCalls == 1) throw new RuntimeException("spawn");
-            if (fail == F.SPAWN_FALSE) return false;
-            if (fail == F.WB_UNSPAWNED && spawnCalls == 1) return false;   // refused; the keeper spawn later succeeds
+            if (base == F.SPAWN_FALSE && spawnCalls == 1) return false;
             w.carriageSpawned = true; return true;
         }
-        public void movePassengersToWorld() { if (fail == F.PASSENGERS) throw new RuntimeException("passengers"); }
+        public void movePassengersToWorld() { fault.hit("movePassengersToWorld"); }
         public boolean deleteShip() {
-            if (fail == F.DELETE_THROW) throw new RuntimeException("delete");
-            if (fail == F.DELETE_FALSE || fail == F.WRITEBACK_THROW) return false;
+            fault.hit("deleteShip");
+            if (base == F.DELETE_FALSE) return false;
             if (!w.oldShip.isEmpty()) throw new IllegalStateException("deleting a ship that still has blocks");
-            w.oldShipExists = false; return true;
+            w.oldShipExists = false;
+            if (base == F.DELETE_THEN_THROW) throw new RuntimeException("deleted, then a hook threw");
+            return true;
         }
-        public void migrateShipKeyedState() {}
+        public boolean shipStillExists() { fault.hit("shipStillExists"); return w.oldShipExists; }
+        public void migrateShipKeyedState() { fault.hit("migrateShipKeyedState"); }
         /** InstallPort.writeBack contract: an absent cell is written in full; a present one only gets taken-over storage. */
-        final Set<Integer> written = new HashSet<>();
         public void writeBack() {
             int n = 0;
             for (Map.Entry<Integer, Cell> e : w.capture.entrySet()) {
-                if ((fail == F.WRITEBACK_THROW || fail == F.WB_UNSPAWNED) && n++ == 2) throw new RuntimeException("write-back");
+                if (n++ == 2) fault.hit("writeBack");   // fails part way, after two cells
                 Cell present = w.oldShip.get(e.getKey());
                 if (present == null) {
                     Cell c = e.getValue().copy(); c.taken = false;
@@ -525,9 +597,21 @@ public class Rail1Harness {
             }
         }
         public void clearWrittenBack() {
+            fault.hit("clearWrittenBack");
             for (Integer k : written) w.oldShip.remove(k);
         }
-        public void clearCarriage() { if (w.capture != null) w.capture.clear(); }
+        public void reconcileRemainder() {
+            fault.hit("reconcileRemainder");
+            for (Iterator<Map.Entry<Integer, Cell>> it = w.oldShip.entrySet().iterator(); it.hasNext(); ) {
+                Map.Entry<Integer, Cell> e = it.next();
+                Cell car = w.capture.get(e.getKey());
+                if (car == null) continue;
+                if (car.taken || car.items == 0 && e.getValue().items == 0) it.remove();   // the carriage holds it
+                else w.capture.remove(e.getKey());                                       // the world holds it
+            }
+        }
+        public void forgetSourceShip() { fault.hit("forgetSourceShip"); w.forgotSource = true; }
+        public void clearCarriage() { fault.hit("clearCarriage"); if (w.capture != null) w.capture.clear(); }
         public void discardCarriage() {
             if (w.capture != null && !w.capture.isEmpty()) w.discardedWhileFull = true;
             w.carriageDiscarded = true;
@@ -535,82 +619,125 @@ public class Rail1Harness {
         public void log(String m, Throwable c) { w.log.add(m); }
     }
 
+    static final String[] INSTALL_METHODS = {"facts", "targetVolumeClear", "guardBegin", "guardEnd", "ledgerSource",
+        "captureIntoCarriage", "packetBytes", "dropCapture", "removeSource", "ledgerCarriage", "spawnCarriage",
+        "movePassengersToWorld", "deleteShip", "shipStillExists", "migrateShipKeyedState", "writeBack", "clearWrittenBack",
+        "reconcileRemainder", "forgetSourceShip", "clearCarriage"};
+
+    static TransitionOutcome runInstall(FakeInstall p) {
+        try { return TransitionSteps.install(p); } catch (Throwable t) { return null; }
+    }
+
     static void install() {
+        // scenario table: base cases
         for (F f : F.values()) {
             World w = World.of(12);
             long[] before = w.totals();
-            TransitionOutcome o = TransitionSteps.install(new FakeInstall(w, f));
-            long[] after = w.totals();
-            boolean balanced = Arrays.equals(before, after);
-            boolean single = !(w.carriageSpawned && !w.carriageDiscarded && !w.oldShip.isEmpty() && w.capture != null && !w.capture.isEmpty());
-            ok(w.guards == 0, "9. install " + f + ": guards balanced");
-            ok(!w.discardedWhileFull, "9. install " + f + ": carriage emptied before discard");
-            if (f == F.NONE) {
-                ok(o.isOk() && balanced && !w.oldShipExists && w.carriageSpawned && !w.carriageDiscarded && w.oldShip.isEmpty(),
-                   "9. install ok: ship gone, carriage holds all " + o);
+            TransitionOutcome o = runInstall(new FakeInstall(w, f, NO_FAULT));
+            boolean balanced = Arrays.equals(before, w.totals());
+            ok(w.guards == 0 && !w.discardedWhileFull, "9. install " + f + ": guards balanced, emptied before discard");
+            if (f == F.NONE || f == F.DELETE_THEN_THROW) {
+                ok(o != null && o.isOk() && balanced && !w.oldShipExists && w.carriageSpawned && !w.carriageDiscarded && w.oldShip.isEmpty(),
+                   "9. install " + f + ": committed, carriage holds all " + o);
             } else if (f == F.LOSE_ONE) {
-                ok(o.status == TransitionOutcome.Status.ROLLBACK_MISMATCH && w.oldShipExists && !w.carriageSpawned,
+                ok(o != null && o.status == TransitionOutcome.Status.ROLLBACK_MISMATCH && w.oldShipExists && !w.carriageSpawned,
                    "9. install ledger mismatch: not committed, ship kept, flagged " + o);
-            } else if (f == F.CAPTURE) {
-                ok(o.status == TransitionOutcome.Status.REFUSED && balanced && w.oldShipExists, "9. install capture fails: refused, untouched " + o);
-            } else if (f == F.WRITEBACK_THROW || f == F.WB_UNSPAWNED) {
-                ok(o.status == TransitionOutcome.Status.ROLLBACK_FAILED && balanced && single, "9. install write-back fails: kept once " + o + " " + Arrays.toString(before) + "->" + Arrays.toString(after));
             } else {
-                ok((o.status == TransitionOutcome.Status.ROLLED_BACK) && balanced && w.oldShipExists && single
+                ok(o != null && o.status == TransitionOutcome.Status.ROLLED_BACK && balanced && w.oldShipExists && w.single()
                    && (w.carriageDiscarded || !w.carriageSpawned),
-                   "9. install " + f + ": rolled back, nothing lost or doubled " + o + " " + Arrays.toString(before) + "->" + Arrays.toString(after));
+                   "9. install " + f + ": rolled back, nothing lost or doubled " + o + " " + Arrays.toString(before) + "->" + Arrays.toString(w.totals()));
             }
         }
+        // full fault table: every port method x RuntimeException / Error x 1st / 2nd call, on four bases
+        int combos = 0, bad = 0;
+        StringBuilder why = new StringBuilder();
+        for (F base : new F[] {F.NONE, F.REMOVE, F.REMOVE_STORAGE, F.DELETE_FALSE, F.SPAWN_FALSE}) {
+            for (String m : INSTALL_METHODS) {
+                for (int nth = 1; nth <= 2; nth++) {
+                    for (boolean err : new boolean[] {false, true}) {
+                        World w = World.of(12);
+                        long[] before = w.totals();
+                        Fault fault = new Fault(m, nth, err);
+                        TransitionOutcome o = runInstall(new FakeInstall(w, base, fault));
+                        combos++;
+                        // emptying threw after a successful write-back: discarding the full carriage is right (Create's
+                        // remove places nothing) - allowed only for that fault, and only after the contents are back
+                        boolean fullDiscardOk = m.equals("clearCarriage") && Arrays.equals(before, w.totals());
+                        boolean good = Arrays.equals(before, w.totals()) && w.single() && w.guards == 0
+                            && (!w.discardedWhileFull || fullDiscardOk)
+                            // a kept carriage beside its old (shell) ship must be releasable
+                            && !(w.carriageSpawned && !w.carriageDiscarded && w.oldShipExists && !w.forgotSource && o != null && !o.isOk());
+                        if (!good) {
+                            bad++;
+                            if (why.length() < 900) why.append(" ").append(base).append(":").append(fault).append("=").append(o)
+                                .append(Arrays.toString(before)).append("->").append(Arrays.toString(w.totals()))
+                                .append(w.single() ? "" : " DOUBLE").append(w.guards != 0 ? " GUARDS" : "").append(";");
+                        }
+                    }
+                }
+            }
+        }
+        ok(bad == 0, "9. install fault table: " + (combos - bad) + "/" + combos + " conserve, single, guards, releasable" + why);
         World busy = World.of(4);
-        FakeInstall refuse = new FakeInstall(busy, F.NONE);
+        FakeInstall refuse = new FakeInstall(busy, F.NONE, NO_FAULT);
         refuse.facts.installDistance = 9;
         TransitionOutcome ro = TransitionSteps.install(refuse);
         ok(ro.status == TransitionOutcome.Status.REFUSED && busy.capture == null && busy.guards == 0, "9. refused facts: nothing touched");
+        World blocked = World.of(4);
+        FakeInstall tb = new FakeInstall(blocked, F.NONE, NO_FAULT);
+        tb.clear = false;
+        TransitionOutcome bo = TransitionSteps.install(tb);
+        ok(bo.status == TransitionOutcome.Status.REFUSED && bo.refusals.get(0).reason() == ShipEligibility.Reason.TARGET_BLOCKED
+           && blocked.capture == null, "9. landing volume blocked: refused, untouched");
+        World huge = World.of(4);
+        FakeInstall pb = new FakeInstall(huge, F.NONE, NO_FAULT);
+        pb.bytes = TransitionSteps.MAX_PACKET_BYTES + 1;
+        TransitionOutcome po = TransitionSteps.install(pb);
+        ok(po.status == TransitionOutcome.Status.REFUSED && po.refusals.get(0).reason() == ShipEligibility.Reason.PACKET_TOO_BIG
+           && huge.capture == null && huge.oldShip.size() == 4, "9. spawn packet too big: refused, capture dropped, untouched");
     }
 
-    enum R { NONE, CREATE_FALSE, CREATE_THROW, WRITE_THROW, LEDGER, POSE_FALSE, POSE_THROW, CLEAR_THROW }
+    enum R { NONE, CREATE_FALSE, LEDGER, POSE_FALSE }
 
     static final class FakeRelease implements ReleasePort {
-        final World w; final R fail;
-        FakeRelease(World w, R f) { this.w = w; this.fail = f; }
-        public boolean settling() { return false; }
-        public boolean fromShipStillExists() { return false; }
-        public void guardBegin() { w.guards++; }
-        public void guardEnd() { w.guards--; }
-        public TransitionLedger ledgerCarriage() { return World.ledger(w.capture); }
+        final World w; final R base; final Fault fault;
+        boolean settling, duplicate;
+        FakeRelease(World w, R base, Fault fault) { this.w = w; this.base = base; this.fault = fault; }
+        public boolean settling() { fault.hit("settling"); return settling; }
+        public boolean fromShipStillExists() { fault.hit("fromShipStillExists"); return duplicate; }
+        public void guardBegin() { fault.hit("guardBegin"); w.guards++; }
+        public void guardEnd() { w.guards--; fault.hit("guardEnd"); }
+        public TransitionLedger ledgerCarriage() { fault.hit("ledgerCarriage"); return World.ledger(w.capture); }
         public boolean createShip() {
-            if (fail == R.CREATE_THROW) throw new RuntimeException("create");
-            if (fail == R.CREATE_FALSE) return false;
-            w.newShip = new TreeMap<>(); return true;
+            if (base == R.CREATE_FALSE) return false;
+            w.newShip = new TreeMap<>();
+            fault.hit("createShip");     // may throw after the empty ship exists
+            return true;
         }
         public void writeShip() {
             int n = 0;
             for (Map.Entry<Integer, Cell> e : w.capture.entrySet()) {
-                if (fail == R.WRITE_THROW && n++ == 3) throw new RuntimeException("write");
+                if (n == 3) fault.hit("writeShip");
                 Cell c = e.getValue().copy();
-                if (fail == R.LEDGER && n++ == 1) c.items++;      // a writer that invents an item
+                if (base == R.LEDGER && n == 1) c.items++;      // a writer that invents an item
+                n++;
                 w.newShip.put(e.getKey(), c);
             }
         }
-        public TransitionLedger ledgerTarget() { return World.ledger(w.newShip); }
-        public boolean setShipPose() {
-            if (fail == R.POSE_THROW) throw new RuntimeException("pose");
-            return fail != R.POSE_FALSE;
-        }
-        public void clearShipCells() { w.newShip.clear(); }
-        public void queueDeleteShip() { w.newShipQueuedForDelete = true; }
-        public void migrateToNewShip() {}
-        public void dismountPassengers() {}
-        public void clearCarriage() {
-            if (fail == R.CLEAR_THROW) throw new RuntimeException("clear");
-            w.capture.clear();
-        }
-        public void discardCarriage() {
-            if (!w.capture.isEmpty() && fail != R.CLEAR_THROW) w.discardedWhileFull = true;
-            w.carriageDiscarded = true;
-        }
+        public TransitionLedger ledgerTarget() { fault.hit("ledgerTarget"); return World.ledger(w.newShip); }
+        public boolean setShipPose() { fault.hit("setShipPose"); return base != R.POSE_FALSE; }
+        public void clearShipCells() { fault.hit("clearShipCells"); if (w.newShip != null) w.newShip.clear(); }
+        public void queueDeleteShip() { fault.hit("queueDeleteShip"); if (w.newShip != null) w.newShipQueuedForDelete = true; }
+        public void migrateToNewShip() { fault.hit("migrateToNewShip"); }
+        public void dismountPassengers() { fault.hit("dismountPassengers"); }
+        public void clearCarriage() { fault.hit("clearCarriage"); w.capture.clear(); }
+        public void discardCarriage() { w.carriageDiscarded = true; }
         public void log(String m, Throwable c) { w.log.add(m); }
     }
+
+    static final String[] RELEASE_METHODS = {"settling", "fromShipStillExists", "guardBegin", "guardEnd", "ledgerCarriage",
+        "createShip", "writeShip", "ledgerTarget", "setShipPose", "clearShipCells", "queueDeleteShip", "migrateToNewShip",
+        "dismountPassengers", "clearCarriage"};
 
     static World onRail(int n) {
         World w = World.of(n);
@@ -622,31 +749,72 @@ public class Rail1Harness {
         return w;
     }
 
+    static TransitionOutcome runRelease(FakeRelease p) {
+        try { return TransitionSteps.release(p); } catch (Throwable t) { return null; }
+    }
+
     static void release() {
         for (R f : R.values()) {
             World w = onRail(12);
             long[] before = w.totals();
-            TransitionOutcome o = TransitionSteps.release(new FakeRelease(w, f));
-            long[] after = w.totals();
-            boolean balanced = Arrays.equals(before, after);
+            TransitionOutcome o = runRelease(new FakeRelease(w, f, NO_FAULT));
+            boolean balanced = Arrays.equals(before, w.totals());
             ok(w.guards == 0, "9. release " + f + ": guards balanced");
-            ok(!w.discardedWhileFull, "9. release " + f + ": carriage emptied before discard");
-            if (f == R.NONE || f == R.CLEAR_THROW) {
-                ok(o.isOk() && balanced && w.carriageDiscarded, "9. release " + f + ": new ship holds all, carriage gone " + o);
-            } else if (f == R.CREATE_FALSE || f == R.CREATE_THROW) {
-                ok(o.status == TransitionOutcome.Status.REFUSED && balanced && !w.carriageDiscarded, "9. release " + f + ": refused, carriage intact");
+            if (f == R.NONE) {
+                ok(o.isOk() && balanced && w.carriageDiscarded && w.capture.isEmpty(), "9. release ok: new ship holds all, carriage emptied and gone " + o);
+            } else if (f == R.CREATE_FALSE) {
+                ok(o.status == TransitionOutcome.Status.REFUSED && balanced && !w.carriageDiscarded, "9. release create refused: carriage intact");
             } else {
                 ok(o.status == TransitionOutcome.Status.ROLLED_BACK && balanced && !w.carriageDiscarded && w.newShipQueuedForDelete
                    && w.newShip.isEmpty(), "9. release " + f + ": rolled back, carriage intact, empty ship queued " + o);
             }
         }
+        int combos = 0, bad = 0;
+        StringBuilder why = new StringBuilder();
+        for (R base : new R[] {R.NONE, R.LEDGER, R.POSE_FALSE}) {
+            for (String m : RELEASE_METHODS) {
+                for (int nth = 1; nth <= 2; nth++) {
+                    for (boolean err : new boolean[] {false, true}) {
+                        World w = onRail(12);
+                        long[] before = w.totals();
+                        Fault fault = new Fault(m, nth, err);
+                        TransitionOutcome o = runRelease(new FakeRelease(w, base, fault));
+                        combos++;
+                        boolean orphan = w.newShip != null && !w.newShipQueuedForDelete && (o == null || !o.isOk()) && w.newShip.isEmpty()
+                            && !w.carriageDiscarded;
+                        // queueing the empty ship's deletion itself threw: an empty orphan (no items) is left - must be
+                        // reported as ROLLBACK_FAILED (or the Error surfaced), never as a clean rollback
+                        boolean orphanReported = m.equals("queueDeleteShip") && (o == null || o.status == TransitionOutcome.Status.ROLLBACK_FAILED);
+                        boolean good = Arrays.equals(before, w.totals()) && w.single() && w.guards == 0 && (!orphan || orphanReported);
+                        if (!good) {
+                            bad++;
+                            if (why.length() < 900) why.append(" ").append(base).append(":").append(fault).append("=").append(o)
+                                .append(Arrays.toString(before)).append("->").append(Arrays.toString(w.totals())).append(";");
+                        }
+                    }
+                }
+            }
+        }
+        ok(bad == 0, "9. release fault table: " + (combos - bad) + "/" + combos + " conserve, single, guards, no orphan ship" + why);
+        World s = onRail(4);
+        FakeRelease sp = new FakeRelease(s, R.NONE, NO_FAULT);
+        sp.settling = true;
+        TransitionOutcome so = TransitionSteps.release(sp);
+        ok(so.status == TransitionOutcome.Status.REFUSED && so.refusals.get(0).reason() == ShipEligibility.Reason.SETTLING
+           && s.newShip == null, "9. settling: refused, untouched");
+        World d = onRail(4);
+        FakeRelease dp = new FakeRelease(d, R.NONE, NO_FAULT);
+        dp.duplicate = true;
+        TransitionOutcome dpo = TransitionSteps.release(dp);
+        ok(dpo.status == TransitionOutcome.Status.REFUSED && dpo.refusals.get(0).reason() == ShipEligibility.Reason.DUPLICATE_SUSPECTED
+           && d.newShip == null, "9. old ship still exists: refused, untouched");
     }
 
     /** The wingman-style flow (catch the write failure, discard anyway) must fail the same conservation check. */
     static void badFlow() {
         World w = onRail(12);
         long[] before = w.totals();
-        FakeRelease p = new FakeRelease(w, R.WRITE_THROW);
+        FakeRelease p = new FakeRelease(w, R.NONE, new Fault("writeShip", 1, false));
         p.createShip();
         try { p.writeShip(); } catch (RuntimeException ignored) { }
         p.discardCarriage();
@@ -689,9 +857,47 @@ MUTATIONS = [
      "static void discardCarriage(InstallPort p) {\n\t\ttry {\n\t\t\tp.clearCarriage();",
      "static void discardCarriage(InstallPort p) {\n\t\ttry {\n\t\t\tif (false) p.clearCarriage();", "carriage not emptied before discard (install)"),
     ("transition/TransitionSteps.java",
-     "\t\ttry {\n\t\t\tp.writeBack();\n\t\t} catch (RuntimeException e) {\n\t\t\tp.log(\"install: write-back failed",
-     "\t\ttry {\n\t\t\tp.clearWrittenBack();\n\t\t} catch (RuntimeException e) {\n\t\t\tp.log(\"install: write-back failed",
+     "\t\ttry {\n\t\t\tp.writeBack();\n\t\t} catch (Throwable e) {\n\t\t\tp.log(\"install: write-back failed",
+     "\t\ttry {\n\t\t\tp.clearWrittenBack();\n\t\t} catch (Throwable e) {\n\t\t\tp.log(\"install: write-back failed",
      "delete-failure rollback sets AIR instead of writing back"),
+ ("transition/rail/RailPose.java",
+     "if (a < bestAngle - 1.0e-9) {", "if (a <= bestAngle + 1.0e-9) {", "tie takes the larger k"),
+    ("transition/rail/RailCarriageFollow.java",
+     "shown += Math.max(0.0, Math.min(max, gap));", "shown += gap;", "follow: no speed limit / no waiting"),
+    ("transition/rail/RailCarriageFollow.java",
+     "if (sampleTick != Long.MIN_VALUE && serverTick < sampleTick) {\n\t\t\treturn false;",
+     "if (false) {\n\t\t\treturn false;", "follow: older samples not dropped"),
+    ("transition/rail/CarriageDynamics.java",
+     "if (vTarget == 0.0 && Math.abs(v) < BRAKE_LOCK_V && hold <= fmax + MU_S * m * G * cos) {",
+     "if (false) {", "no brake lock"),
+    ("transition/rail/CarriageDynamics.java",
+     "if (v != 0.0 && nv * v < 0.0 && hold <= MU_S * m * G * cos) {", "if (false) {", "rolling may reverse the motion"),
+    ("transition/rail/CarriageDynamics.java",
+     "return Math.max(-V_DRIVE_MAX, Math.min(V_DRIVE_MAX, v));", "return v;", "no 8 m/s drive cap"),
+    ("transition/rail/RailPath.java",
+     "if (Math.abs(u - m) < BLEND) {", "if (false) {", "no pitch blend"),
+    ("transition/rail/RailPath.java",
+     "return i >= 0 && i < this.y.length && this.y[i] == y;", "return false;", "own rails count as obstacles"),
+    ("transition/TransitionSteps.java",
+     "if (p.packetBytes() > MAX_PACKET_BYTES) {", "if (false) {", "no packet-size refusal"),
+    ("transition/TransitionSteps.java",
+     "if (!p.targetVolumeClear()) {", "if (false) {", "no landing-volume refusal"),
+    ("transition/TransitionSteps.java",
+     "if (p.settling()) {", "if (false) {", "release while settling"),
+    ("transition/TransitionSteps.java",
+     "if (p.fromShipStillExists()) {", "if (false) {", "release despite a duplicate"),
+    ("transition/TransitionSteps.java",
+     "		} catch (Throwable t) {\n			TransitionOutcome o = rollbackInstall(p, before, spawned, \"install step failed: \" + t, t);",
+     "		} catch (Throwable t) {\n			if (t instanceof Error) throw (Error) t;\n			TransitionOutcome o = rollbackInstall(p, before, spawned, \"install step failed: \" + t, t);",
+     "install skips rollback on an Error (review M1)"),
+    ("transition/TransitionSteps.java",
+     "			p.reconcileRemainder();", "			if (false) p.reconcileRemainder();", "no reconcile after a failed write-back (review M2)"),
+    ("transition/TransitionSteps.java",
+     "					p.forgetSourceShip();", "					if (false) p.forgetSourceShip();", "kept carriage still tied to its shell ship (review M6)"),
+    ("transition/TransitionSteps.java",
+     "			if (still) {\n				throw t;\n			}", "			if (true) {\n				throw t;\n			}", "delete threw = not deleted (review M5)"),
+    ("transition/MultiblockNbt.java",
+     "out.put(CONTROLLER, pos(c[0] - cellX, c[1] - cellY, c[2] - cellZ));", "", "ledger keeps absolute Controller (review M4)"),
 ]
 
 
@@ -741,12 +947,12 @@ def main() -> int:
             mcode, mtext = run(tmp, name)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-        fails = [l for l in mtext.splitlines() if l.startswith("FAIL") or l.startswith("COMPILE")]
+        fails = [l for l in mtext.splitlines() if l.startswith("FAIL")]
         if mcode != 0 and fails:
             caught += 1
             print(f"MUTATION caught: {name} -> {fails[0][:150]}")
         else:
-            print(f"MUTATION NOT CAUGHT: {name}")
+            print(f"MUTATION NOT CAUGHT: {name}" + (" (did not compile)" if "COMPILE" in mtext else ""))
     print(f"MUTATIONS {caught}/{len(MUTATIONS)} caught")
     return 0 if caught == len(MUTATIONS) else 1
 

@@ -111,12 +111,12 @@
   0 RPM = 刹车：v_t = 0；当 |v| < **0.05** 且 |G + P| ≤ F_max·n + μs·m·g·cosθ → **锁死 v = 0**。
 - 无驱动（自由）：当 |v| < 0.01 且 |G + P| ≤ μs·m·g·cosθ → v = 0；μs = **0.012**（一人约推得动 ≤ 8.5 t）。
 - 积分：半隐式欧拉；滚阻/空阻使 v 过零时取 0，不反向。
-- 碰撞（障碍：实心方块、未加载区块、**其他 `RailCarriageEntity`**；审卡 M1）：撞方块/未加载 → |v| > 1 m/s 时 v ← −0.2·v，否则 v ← 0；音量 ∝ |v|；不破坏方块。同一路径上两结构相撞 → 一维非弹性碰撞（恢复系数 0.2，按质量），**只由实体 id 较小的一方结算、双方同 tick 生效**；不同路径 → 对方视为静止障碍。
+- 碰撞（障碍：实心方块、未加载区块、**其他 `RailCarriageEntity`**；审卡 M1）。**本路径自己的滑轨/驱动座不算障碍**（`RailPath.isRailBlock`；轨面按段中点连线，台阶处比上层轨块顶低至多 0.5 格——闸门 1 M3）；比轨宽的船，轨道两侧地形须比轨面低，否则按障碍撞停（写在 §7）。撞方块/未加载 → |v| > 1 m/s 时 v ← −0.2·v，否则 v ← 0；音量 ∝ |v|；不破坏方块。同一路径上两结构相撞 → 一维非弹性碰撞（恢复系数 0.2，按质量），**只由实体 id 较小的一方结算、双方同 tick 生效**；不同路径 → 对方视为静止障碍。
 - 尽头：锚点越过末节外缘 0.5 格 → `END_STOP` 为真按碰撞处理，否则自动变回。
 
 ### 3.4 落轨与位姿
 - 安装距离：船上滑轨世界中心 → 目标落点（地面滑轨上方一格中心）≤ **8** 格；船线速度 ≤ **3 m/s**、角速度 ≤ **30°/s**；**倾角（船上方向与竖直夹角）≤ 30°**（审卡 M10）。选中有效 **30 s**；安装时复核"选中格仍是滑轨、船号未变、目标轨不在任何 VS 船上"。
-- 落轨姿态：船上滑轨局部轴 → 选 k·90° 偏航使之与地面轨轴平行且相对当前偏航转角最小（±45° 平局取 k 较小者）；q1 = q_slope(s0)·q_yaw；锚点 = 轨面点(s0) + 上方 1 格。
+- 落轨姿态：船上滑轨局部轴 → 选 k·90° 偏航使之与地面轨轴平行且相对当前姿态转角最小（平局——如当前偏航 ±90° 时 k=0 与 k=2 都转 90°——取 k 较小者；闸门 1 审查更正原"±45°"措辞）；q1 = q_slope(s0)·q_yaw；锚点 = 轨面点(s0) + 上方 1 格。
 - 平滑落轨 **20 tick**：位置 smoothstep、姿态 slerp；期间不积分、不扫碰撞（倾角 ≤30° 与 8 格限制兜底）。
 - 安装公式：E = `pointToWorld(ship, S_rail + 0.5, false)` − 0.5，q0 = 船旋转。变回公式：`positionInWorld = E + 0.5 + q·(COM − S0 − 0.5)`、`positionInShip = COM`。
 
@@ -194,7 +194,7 @@
 4. `ShipEligibility`：§3.5-3 每一条理由各一个正例（被拒、提示文本正确，含座椅实体豁免与白名单列 id）+ 全通过反例。
 5. `TransitionLedger`：同一清单平移坐标不变；少一块 / 箱内少一个物品 / 无存储 BE 的 NBT 改一位 / 胶框少一个 → 不等并指出；动能键不同 → 相等；WATERLOGGED 不同 → 不等；有存储 BE 的 NBT 里是旧库存而 handler 是新库存 → 按 handler 计；**大箱子两半 handler 是不同对象但内容相同（合并 54 格）→ 船坞侧按各半自身 27 格计，不重复**；保险库多格共享同一 `ItemStackHandler` → 只计一次。
 5a. `MultiblockNbt`：2×2 保险库、3 格高流体罐的 `Controller` 局部 → S0+局部 往返正确；1×1 控制器写哨兵并删 `Controller`；含源 AABB 内 `X/Y/Z` 的其他 NBT 被识别为坐标引用。
-6. `RailPose`：任意 q0 选出的 k 使偏航转角最小（含 ±45° 平局规则）；平轨落轨后船上滑轨中心 = 地面滑轨中心 + (0,1,0) ±1e-9。
+6. `RailPose`：任意 q0 选出的 k 使转角最小（含平局取小 k 规则，用例在 ±90°）；平轨落轨后船上滑轨中心 = 地面滑轨中心 + (0,1,0) ±1e-9。
 6a. 变回公式：任意 q、COM、S0 下，每个局部格中心经船变换的世界点 = 结构实体渲染同一格的世界点 ±1e-9；安装公式与之互逆 ±1e-9。
 7. `RailCarriageFollow`：服务端 TPS 12、20、抖动包序列 → 显示 s 单调不减、追赶 ≤2 倍速、领先等待。
 7a. `RailCarriageState` 编解码往返逐字段相等（含 SETTLING 中途与 ON_RAIL）。
@@ -224,6 +224,15 @@
 - [ ] 逐条对照 TK-016 不变量
 
 ## 6 结果（执行者填）
+### 步骤① 闸门 1 返修（Fable 审代码"修后合"，见 §8.2）
+- `TransitionSteps` 重写错误处理：世界改动后**任何 Throwable**（校验/复核抛异常、`Error`）都走回滚，`Error` 回滚后再抛（H1–H3、M1）；写回成功后**先清空/丢弃结构再复核指纹**，复核抛异常记 `ROLLBACK_MISMATCH`（H2）；写回失败兜底：清已全写格 → `reconcileRemainder`（源剩余格：结构已接管存储的清世界格，否则从结构剔除）→ 保管结构并 `forgetSourceShip`（M2、M6）；`deleteShip` 抛异常后查 `shipStillExists`，船已不在按已提交（M5）；`guardEnd` 抛异常不盖结果；`createShip` 抛异常也排队删半成品船；变回的 `ledgerTarget` 等包进回滚（H3）。新端口方法：`InstallPort.shipStillExists/reconcileRemainder/forgetSourceShip`；新理由 `CHECK_FAILED`。
+- `RailCarriageFollow` 改为**不外推**：目标 = 最新样本，只朝运动方向、≤2 倍速追、停止时 ≤0.2 格/tick 收敛；急停不倒退、任何时刻不超前服务端（H4）。
+- `MultiblockNbt.relativeForLedger`：指纹里多方块 `Controller` 改为相对本格偏移、去 `LastKnownPos`（M4，已反编译证实 `MountedFluidStorage.canUseAsStorage` = 仅控制器，非控制器罐格 NBT 进指纹②）。
+- `RailPath.isRailBlock`：本路径滑轨不算障碍（M3），真实 `RailPath+RailPose` 1:4 台阶爬坡用例。
+- 测试：**全表失败注入**——安装 20 个端口方法 × {RuntimeException, Error} × {第 1、2 次调用} × 5 种底景 = 400 组，变回 14 × 2 × 2 × 3 = 168 组，全部守恒、无两份、守卫配平、保管结构可变回；两处"做不到更好"的组合（清空结构抛异常后丢弃已写回的结构；排队删空船抛异常留下无物品空船）按卡写死为允许并须报 `ROLLBACK_FAILED`。补：俯仰过渡、86 t 刹车靠静摩擦锁死、过零取 0（缓坡上行窗口）、8 m/s 上限、乱序包丢弃、四个前置拒绝、6a 容差收紧到 1e-9、平局改 ±90°。变异只认 FAIL 行。
+- 结果：`RESULT pass=144 fail=0`；`MUTATIONS 27/27 caught`（原 10 条 + 审查列出的 9 条未捕获 + M1/M2/M4/M5/M6/M3 等 8 条）；`check.sh` 14 文件 `errors in given files: 0`。
+- **移交闸门 2 实测**（不按步骤①完成计）：验收 4 的座椅豁免（游戏侧计数器）、验收 5 的三条取数规则（按各半格子计、`ItemStackHandler` 身份去重、保险库）。
+
 ### 步骤①（纯类 + 离线测试 + 变异）
 - 新增（全部纯 Java，无 MC 依赖）：`transition/TransitionLedger`、`MultiblockNbt`、`ShipFacts`、`ShipEligibility`、`TransitionOutcome`、`InstallPort`、`ReleasePort`（卡上原称 `TransitionPort`，按安装/变回拆成两个顶层接口）、`TransitionSteps`；`transition/rail/RailPath`、`CarriageDynamics`、`CarriageSweep`、`RailPose`、`RailCarriageFollow`、`RailCarriageState`。测试 `tools/ai/test_cvbg_rail1.py`。
 - **离线测试**：`python tools/ai/test_cvbg_rail1.py` → `RESULT pass=149 fail=0`（验收 1、2a–2h、3、4、5、5a、6、6a、7、7a、9、9a 各项；9 为真实 `TransitionSteps` + 替身端口 + 玩具世界，安装 12 种失败注入、变回 8 种）。
@@ -266,4 +275,5 @@
 - 审查要求"改完后只需复审 §3.2–3.4 与 §4 的差异"：已送同一会话复审。
 - **复审（`0fe3427f`）结论：修后可开工**；上轮全部阻断/高项确认已修；新增 N1（高，多方块/绝对坐标 NBT）、N2（高，大箱子 handler 去重）、N3（中，守卫范围）、N4（中，基线过期）+ 3 条低项 → 本版已修（§2.1 C7、§3.5、§3.6、§3.7、§3.9、验收 5/5a/11、§7）。审查明示"改进卡后即可开工步骤①，不需第三轮审卡，闸门 1、2 核对"。
 ### 8.2 Fable 审代码
-（闸门 1/2/3，待填）
+**闸门 1（`6b63ede8`）**：会话 `session_01AcTM7NY2HPvit2tvUtCiLt`，配置/实际服务模型均为 `claude-fable-5-2`。结论 **修后合**（复审一次）。交付物核对通过（推送、基线 `0509ec8e`、范围、试合并无冲突、实跑 149/10）。逐条：1/2a–d/2f/2g/5a/7a/8/9a 完成；2e/2h/3/4/5/6/6a/7/9 部分。问题：H1 安装校验抛异常 → 整船丢；H2 回滚复核抛异常 → 两份；H3 变回 `ledgerTarget` 抛异常 → 两份；H4 客户端跟随冲过头再倒退；M1 只接 RuntimeException；M2 移除一半 + 写回失败 → 方块两份；M3 真实台阶被自家轨挡死；M4 非控制器流体罐指纹必不等；M5 删船抛异常一律当没删；M6 保管结构永远变不回；低若干；另列 9 条未捕获变异。→ 已全部修（§6"闸门 1 返修"），待复审。
+**闸门 2/3**：（待填）

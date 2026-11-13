@@ -169,6 +169,20 @@ public final class RailPath {
 		return rawSlope(u);
 	}
 
+	/**
+	 * Is block (x, y, z) one of this path's own rails? The carriage rides on them, so the sweep never counts them as
+	 * obstacles - the rail top line runs through run midpoints, up to half a block below the upper rail at a step
+	 * (gate-1 review M3).
+	 */
+	public boolean isRailBlock(int x, int y, int z) {
+		int along = axis == 0 ? x : z, across = axis == 0 ? z : x;
+		if (across != lateral) {
+			return false;
+		}
+		int i = along - a0;
+		return i >= 0 && i < this.y.length && this.y[i] == y;
+	}
+
 	/** World point of the rail top centre at u: {x, y, z}. */
 	public double[] point(double u) {
 		double h = top(u);

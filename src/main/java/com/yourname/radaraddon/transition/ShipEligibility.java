@@ -50,7 +50,8 @@ public final class ShipEligibility {
 		// release
 		SETTLING("还在落轨，稍等"),
 		DUPLICATE_SUSPECTED("这个结构对应的旧船仍然存在（可能是崩溃留下的两份），已拒绝变回，请管理员处理"),
-		CREATE_FAILED("建船失败（结构未改动）");
+		CREATE_FAILED("建船失败（结构未改动）"),
+		CHECK_FAILED("结构自检失败（未改动）");
 
 		public final String text;
 

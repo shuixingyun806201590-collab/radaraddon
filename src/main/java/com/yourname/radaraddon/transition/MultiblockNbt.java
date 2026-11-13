@@ -78,6 +78,22 @@ public final class MultiblockNbt {
 		}
 	}
 
+	/**
+	 * Gate-1 review M4: for the ledger, a multiblock cell's {@code Controller} as an offset from the cell itself (the
+	 * ship side stores it absolute, the carriage side contraption-local - both give the same offset) and no
+	 * {@code LastKnownPos} (Create rewrites it on capture). A non-controller fluid tank cell has no mounted storage
+	 * (Create 0.5.1.j {@code MountedFluidStorage.canUseAsStorage} = controller only), so its NBT is compared.
+	 */
+	public static Map<String, Object> relativeForLedger(Map<String, Object> nbt, int cellX, int cellY, int cellZ) {
+		TreeMap<String, Object> out = new TreeMap<>(nbt);
+		out.remove(LAST_KNOWN);
+		int[] c = readPos(out.get(CONTROLLER));
+		if (c != null) {
+			out.put(CONTROLLER, pos(c[0] - cellX, c[1] - cellY, c[2] - cellZ));
+		}
+		return out;
+	}
+
 	/** {X, Y, Z} ints of a compound written by NbtUtils.writeBlockPos; null if {@code v} is not one. */
 	public static int[] readPos(Object v) {
 		if (!(v instanceof Map<?, ?> m)) {

@@ -36,7 +36,7 @@ public interface InstallPort {
 	/** Ledger of the carriage (mounted storage as truth). */
 	TransitionLedger ledgerCarriage();
 
-	/** Add the carriage entity to the level. False: refused. */
+	/** Add the carriage entity to the level. False or a throwable: the entity is not in the level. */
 	boolean spawnCarriage();
 
 	/** Seated passengers off their seats, put at their world position (pre-install transform); seats discarded. */
@@ -44,6 +44,9 @@ public interface InstallPort {
 
 	/** deleteShipConfirmed. False: the ship is still there. */
 	boolean deleteShip();
+
+	/** Is the ship still in VS's ship list (after {@link #deleteShip} threw)? */
+	boolean shipStillExists();
 
 	/** Name, unclaimed timer, bay protection of the old ship id into the carriage; the old id's entries removed. */
 	void migrateShipKeyedState();
@@ -58,6 +61,16 @@ public interface InstallPort {
 
 	/** Clear only the cells {@link #writeBack} wrote in full (after a failed write-back). */
 	void clearWrittenBack();
+
+	/**
+	 * After a failed write-back, for every source cell the removal never reached: if the carriage took over that
+	 * cell's storage, clear the world cell (silently, no drops); otherwise drop the cell from the carriage - each block
+	 * and its items end up in exactly one place (review M2).
+	 */
+	void reconcileRemainder();
+
+	/** The kept carriage no longer refuses release because its old ship still exists (review M6). */
+	void forgetSourceShip();
 
 	/** Empty the carriage's block map and mounted storage (so nothing can be placed twice). */
 	void clearCarriage();
