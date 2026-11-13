@@ -155,7 +155,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		if (gameTime % 20 == 0 || ind.lastState() == null) ind.setMassHint(VsPhysics.inertiaMass(ship));
 
 		BlockState state = getBlockState();
-		Direction facing = state.getValue(HorizontalDirectionalBlock.FACING);
+		Direction facing = wheelFacing(state);
 		long key = worldPosition.asLong();
 		postControls(ind.bus(), key, gameTime, facing);
 		WheelControls controls = ind.controls(gameTime);
@@ -181,7 +181,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 			heading = new WheelVec(h.x, h.y, h.z);
 		}
 
-		double rpm = isOverStressed() ? 0.0 : getSpeed() * driveSign();
+		double rpm = driveRpm();
 		// EM-1 R2/R4：前轮挂上弹射器后断开转向（真机放下弹射杆即断开前轮转向）、自由随动：轮子和弹射杆顺着轨道（转角 = −机头偏航），
 		// 没有侧向力，横向只由导向把弹射杆挂头拉到中线；机身歪着也能坐进梭车，行程中飞机自己摆正
 		double steerCmd = controls.steer(), caster = Double.NaN;
@@ -414,6 +414,21 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	/** 台阶辅助高度（格）：默认 {@link WheelTuning#STEP_ASSIST_MAX}；TR-2 履带按端轮抬高覆盖（{@code speedAlong} 正 = 前进）。 */
 	protected double stepAssistMax(double speedAlong) {
 		return WheelTuning.STEP_ASSIST_MAX;
+	}
+
+	/** 驱动转速（RPM，正 = 往车头）：默认本格 Create 转速 × {@link #driveSign}（过载 0）；GT-1 巨型负重轮取它那条履带的主动轮。 */
+	protected double driveRpm() {
+		return isOverStressed() ? 0.0 : getSpeed() * driveSign();
+	}
+
+	/** 车头方向（物理前向 / 红石面）：默认方块 FACING；GT-1 巨型负重轮成形后 = 朝诱导轮那头。 */
+	protected Direction wheelFacing(BlockState state) {
+		return state.getValue(HorizontalDirectionalBlock.FACING);
+	}
+
+	/** 本格此刻报给 Create 网络的应力（SU/RPM）：GT-1 主动轮汇总它那条履带各负重轮的。 */
+	public float stressNow() {
+		return stressImpact;
 	}
 
 	/** Create 正转速对应车头方向的符号：竖轴驱动的车轮 / 起落架 = +1；CT-1 汽车轮胎按真实滚动方向（{@link CarTireMount#driveSign}）。 */

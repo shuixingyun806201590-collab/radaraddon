@@ -1067,6 +1067,20 @@ public final class TrackLoop {
 		return 0;
 	}
 
+	/**
+	 * GT-1 巨型履带（模块化）：任意一组圆绕环带（px；z 沿履带从诱导轮到主动轮、y 向上；按 z 排好：第一只 = 诱导轮、最后一只 = 主动轮、
+	 * 中间 = 负重轮；art/track/giant.py → geometry.loop 同式）。
+	 */
+	public static TrackLoop ofCircles(double[] z, double[] y, double[] r) {
+		int n = z.length;
+		double[] role = new double[n], cell = new double[n];
+		for (int i = 0; i < n; i++) {
+			role[i] = i == 0 ? IDLER : i == n - 1 ? SPROCKET : ROAD;
+			cell[i] = i;
+		}
+		return wrap(n, z, y, r, role, cell);
+	}
+
 	private static TrackLoop fullCircle(int cells, double z, double y, double r) {
 		List<double[]> els = new ArrayList<>();
 		els.add(new double[]{ARC, 0.0, TWO_PI * r, z, y, r, -Math.PI / 2});

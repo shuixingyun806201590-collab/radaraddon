@@ -185,6 +185,12 @@ public class ClientSetup {
                 com.yourname.radaraddon.client.TrackRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.TRACK_BIG_END_BE.get(),
                 com.yourname.radaraddon.client.TrackBigEndRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.TRACK_GIANT_SPROCKET_BE.get(),
+                com.yourname.radaraddon.client.GiantTrackRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.TRACK_GIANT_ROAD_BE.get(),
+                com.yourname.radaraddon.client.GiantTrackRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.TRACK_GIANT_PART_BE.get(),
+                com.yourname.radaraddon.client.GiantTrackRenderer::new);
         event.registerEntityRenderer(RadarAddonMod.THROWN_TRACK.get(),
                 com.yourname.radaraddon.client.ThrownTrackRenderer::new);
         event.registerEntityRenderer(RadarAddonMod.THROWN_WHEEL.get(),

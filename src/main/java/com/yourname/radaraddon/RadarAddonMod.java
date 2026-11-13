@@ -1172,6 +1172,68 @@ public class RadarAddonMod {
             )
             .build(null)
    );
+   // GT-1 巨型履带（模块化，新增 ID）：主动轮 / 诱导轮 3×3×4、负重轮 2×2×4、悬挂 2×1×4，一个物品放下占满；摆在同一竖直面里自动识别连履带。
+   // 见 docs/ai/tasks/2026-11-12-track-giant.md
+   public static final RegistryObject<Block> TRACK_GIANT_SPROCKET_BLOCK = BLOCKS.register(
+      "track_giant_sprocket", () -> new com.yourname.radaraddon.vehicle.wheel.GiantKineticPartBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(5.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.GiantKind.SPROCKET
+      )
+   );
+   public static final RegistryObject<Block> TRACK_GIANT_IDLER_BLOCK = BLOCKS.register(
+      "track_giant_idler", () -> new com.yourname.radaraddon.vehicle.wheel.GiantPartBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(5.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.GiantKind.IDLER
+      )
+   );
+   public static final RegistryObject<Block> TRACK_GIANT_ROAD_BLOCK = BLOCKS.register(
+      "track_giant_road", () -> new com.yourname.radaraddon.vehicle.wheel.GiantKineticPartBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(5.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.GiantKind.ROAD
+      )
+   );
+   public static final RegistryObject<Block> TRACK_GIANT_SUSPENSION_BLOCK = BLOCKS.register(
+      "track_giant_suspension", () -> new com.yourname.radaraddon.vehicle.wheel.GiantPartBlock(
+         Properties.of().mapColor(MapColor.COLOR_GRAY).strength(5.0F).sound(SoundType.METAL).noOcclusion(),
+         com.yourname.radaraddon.vehicle.wheel.GiantKind.SUSP
+      )
+   );
+   public static final RegistryObject<Item> TRACK_GIANT_SPROCKET_ITEM = ITEMS.register(
+      "track_giant_sprocket", () -> new BlockItem((Block)TRACK_GIANT_SPROCKET_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_GIANT_IDLER_ITEM = ITEMS.register(
+      "track_giant_idler", () -> new BlockItem((Block)TRACK_GIANT_IDLER_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_GIANT_ROAD_ITEM = ITEMS.register(
+      "track_giant_road", () -> new BlockItem((Block)TRACK_GIANT_ROAD_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<Item> TRACK_GIANT_SUSPENSION_ITEM = ITEMS.register(
+      "track_giant_suspension", () -> new BlockItem((Block)TRACK_GIANT_SUSPENSION_BLOCK.get(), new net.minecraft.world.item.Item.Properties())
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.GiantSprocketBlockEntity>> TRACK_GIANT_SPROCKET_BE = BLOCK_ENTITIES.register(
+      "track_giant_sprocket",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.vehicle.wheel.GiantSprocketBlockEntity(RadarAddonMod.TRACK_GIANT_SPROCKET_BE.get(), pos, state),
+               new Block[]{(Block)TRACK_GIANT_SPROCKET_BLOCK.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.GiantRoadBlockEntity>> TRACK_GIANT_ROAD_BE = BLOCK_ENTITIES.register(
+      "track_giant_road",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               (pos, state) -> new com.yourname.radaraddon.vehicle.wheel.GiantRoadBlockEntity(RadarAddonMod.TRACK_GIANT_ROAD_BE.get(), pos, state),
+               new Block[]{(Block)TRACK_GIANT_ROAD_BLOCK.get()}
+            )
+            .build(null)
+   );
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.GiantPartBlockEntity>> TRACK_GIANT_PART_BE = BLOCK_ENTITIES.register(
+      "track_giant_part",
+      () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
+               com.yourname.radaraddon.vehicle.wheel.GiantPartBlockEntity::new,
+               new Block[]{(Block)TRACK_GIANT_IDLER_BLOCK.get(), (Block)TRACK_GIANT_SUSPENSION_BLOCK.get()}
+            )
+            .build(null)
+   );
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity>> TRACK_BE = BLOCK_ENTITIES.register(
       "track",
       () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(
@@ -2233,6 +2295,11 @@ public class RadarAddonMod {
       com.yourname.radaraddon.vs2.VsPhysics.registerBlockMass("track_heavy_interleave_big", state ->
             state.getBlock() instanceof com.yourname.radaraddon.vehicle.wheel.TrackIbBlock
                   ? com.yourname.radaraddon.vehicle.wheel.TrackPose.ibMass(com.yourname.radaraddon.vehicle.wheel.TrackIbBlock.layers(state)) : null);
+      // GT-1 巨型履带部件：VS 方块质量（每格，极重）
+      for (com.yourname.radaraddon.vehicle.wheel.GiantKind gk : com.yourname.radaraddon.vehicle.wheel.GiantKind.values()) {
+         com.yourname.radaraddon.vs2.VsPhysics.registerBlockMass("track_giant_" + gk.id, state ->
+               com.yourname.radaraddon.vehicle.wheel.GiantParts.kindOf(state) == gk ? gk.massPerBlock : null);
+      }
       com.yourname.radaraddon.bread.deco.BreadDecoBlocks.BLOCKS.register(bus);
       com.yourname.radaraddon.bread.deco.BreadDecoBlocks.ITEMS.register(bus);
       com.yourname.radaraddon.industry.IndustryDim.register(bus);

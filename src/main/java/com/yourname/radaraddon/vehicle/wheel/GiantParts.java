@@ -1,0 +1,130 @@
+package com.yourname.radaraddon.vehicle.wheel;
+
+import java.util.concurrent.atomic.AtomicLong;
+import javax.annotation.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+
+/**
+ * GT-1 巨型履带部件的多方块放置 / 拆除（同 {@code LandingLensBlock}）：拿物品点一下，空间够就整个部件一次放下（点的那格 = 根格 part 0，
+ * 沿玩家朝向往前、往上、往右铺开），不够就提示放不下；拆任意一格整个部件跟着拆，只有根格掉一个物品（战利品表按 part = 0）。
+ * 部件放下 / 拆掉时 {@link #EPOCH} +1，主动轮据此重新识别整条履带（{@link GiantScan}）。
+ */
+public final class GiantParts {
+	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+	public static final IntegerProperty PART = IntegerProperty.create("part", 0, GiantKind.MAX_PARTS - 1);
+	/** 任意巨型部件放下 / 拆掉的计数（全服共用；主动轮发现变了就重扫）。 */
+	public static final AtomicLong EPOCH = new AtomicLong();
+
+	private GiantParts() {
+	}
+
+	/** 部件横向（格号 c 增加的方向）= 朝向的顺时针那侧。 */
+	public static Direction lateral(Direction f) {
+		return f.getClockWise();
+	}
+
+	public static BlockPos partPos(BlockPos root, Direction f, GiantKind k, int part) {
+		return root.relative(f, k.a(part)).above(k.b(part)).relative(lateral(f), k.c(part));
+	}
+
+	public static BlockPos rootOf(BlockPos pos, BlockState state, GiantKind k) {
+		Direction f = state.getValue(FACING);
+		int part = state.getValue(PART);
+		return pos.relative(f, -k.a(part)).below(k.b(part)).relative(lateral(f), -k.c(part));
+	}
+
+	@Nullable
+	public static GiantKind kindOf(BlockState s) {
+		Block b = s.getBlock();
+		if (b instanceof GiantPartBlock g) return g.kind;
+		if (b instanceof GiantKineticPartBlock g) return g.kind;
+		return null;
+	}
+
+	static boolean isPart(BlockGetter level, BlockPos p, Block block, Direction f, int part) {
+		BlockState s = level.getBlockState(p);
+		return s.getBlock() == block && s.getValue(FACING) == f && s.getValue(PART) == part;
+	}
+
+	@Nullable
+	static BlockState placement(BlockPlaceContext ctx, Block block, GiantKind k) {
+		Direction f = ctx.getHorizontalDirection();
+		Level level = ctx.getLevel();
+		BlockPos root = ctx.getClickedPos();
+		for (int i = 1; i < k.parts(); i++) {
+			BlockPos p = partPos(root, f, k, i);
+			if (!level.isInWorldBounds(p) || !level.getWorldBorder().isWithinBounds(p) || !level.getBlockState(p).canBeReplaced(ctx)) {
+				Player player = ctx.getPlayer();
+				if (player != null && !level.isClientSide) {
+					player.displayClientMessage(Component.translatable("radaraddon.track.giant.no_room", k.along, k.up, GiantKind.WIDTH), true);
+				}
+				return null;
+			}
+		}
+		return block.defaultBlockState().setValue(FACING, f).setValue(PART, 0);
+	}
+
+	static void fill(Level level, BlockPos pos, BlockState state, GiantKind k) {
+		if (level.isClientSide || state.getValue(PART) != 0) return;
+		Direction f = state.getValue(FACING);
+		for (int i = 1; i < k.parts(); i++) level.setBlock(partPos(pos, f, k, i), state.setValue(PART, i), Block.UPDATE_ALL);
+		EPOCH.incrementAndGet();
+	}
+
+	static void onRemove(Block block, GiantKind k, BlockState state, Level level, BlockPos pos, BlockState newState) {
+		if (state.is(newState.getBlock()) || level.isClientSide) return;
+		EPOCH.incrementAndGet();
+		// 其余部件下一 tick 自检（装配搬方块时整组同一 tick 搬完，不会被拆散）
+		Direction f = state.getValue(FACING);
+		BlockPos root = rootOf(pos, state, k);
+		for (int i = 0; i < k.parts(); i++) {
+			BlockPos p = partPos(root, f, k, i);
+			if (!p.equals(pos) && level.isLoaded(p) && isPart(level, p, block, f, i)) level.scheduleTick(p, block, 2);
+		}
+	}
+
+	static void tick(Block block, GiantKind k, BlockState state, ServerLevel level, BlockPos pos) {
+		Direction f = state.getValue(FACING);
+		BlockPos root = rootOf(pos, state, k);
+		for (int i = 0; i < k.parts(); i++) {
+			BlockPos p = partPos(root, f, k, i);
+			if (!level.isLoaded(p)) {
+				level.scheduleTick(pos, block, 20);
+				return;
+			}
+			if (!isPart(level, p, block, f, i)) {
+				level.destroyBlock(pos, state.getValue(PART) == 0);   // 部件缺格（被拆）：剩下的跟着拆，只有根格掉落
+				return;
+			}
+		}
+	}
+
+	static void playerWillDestroy(Block block, GiantKind k, Level level, BlockPos pos, BlockState state, Player player) {
+		// 创造模式拆非根格：根格直接拆、不掉落（不然根格下一 tick 自检拆除时会掉一个）
+		if (!level.isClientSide && player.isCreative() && state.getValue(PART) != 0) {
+			BlockPos root = rootOf(pos, state, k);
+			if (isPart(level, root, block, state.getValue(FACING), 0)) level.removeBlock(root, false);
+		}
+	}
+
+	/** 镜像：横向翻转（c → WIDTH − 1 − c）。 */
+	static BlockState mirror(BlockState state, Mirror mirror, GiantKind k) {
+		BlockState s = state.rotate(mirror.getRotation(state.getValue(FACING)));
+		if (mirror == Mirror.NONE) return s;
+		int part = s.getValue(PART);
+		return s.setValue(PART, k.part(k.a(part), k.b(part), GiantKind.WIDTH - 1 - k.c(part)));
+	}
+}

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>巨型履带模块</title>
+<style>
+:root { --bg: #e9eaec; --panel: #f7f7f5; --ink: #222; --muted: #666; --line: #c9c9c4; --accent: #2f6db0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #1d1f22; --panel: #2a2c30; --ink: #eee; --muted: #aaa; --line: #44464b; --accent: #7fb0e6; } }
+:root[data-theme="dark"] { --bg: #1d1f22; --panel: #2a2c30; --ink: #eee; --muted: #aaa; --line: #44464b; --accent: #7fb0e6; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+#view { position: fixed; inset: 0; }
+#ui { position: fixed; left: 12px; top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; max-width: calc(100vw - 48px); }
+#ui button { margin: 2px; padding: 4px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; cursor: pointer; }
+#ui button.on { border-color: var(--accent); color: var(--accent); }
+#ui .muted { color: var(--muted); font-size: 12px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="ui">
+  <div><b>巨型履带（模块化）</b> · 部件都 4 格宽</div>
+  <div id="cells"></div>
+  <div><button id="play" class="on">行驶</button><button id="grid" class="on">部件占格</button></div>
+  <div class="muted">红 = 主动轮 3×3 · 蓝 = 诱导轮 3×3 · 绿 = 负重轮 2×2 · 黄 = 悬挂 2×1（每只负重轮上方必须有）<br>履带由程序按部件位置自动连上 · 拖动旋转 · 滚轮缩放</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const DATA = /*DATA*/null;
+const S = 1 / 16;
+const view = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setPixelRatio(2);
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd9dde2);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 500);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a80, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(-6, 10, 4); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: 0x6f6a5f }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.001; scene.add(ground);
+const mats = {};
+const mat = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
+function mesh(b) {
+  const sx = (b.hi[0] - b.lo[0]) * S, sy = (b.hi[1] - b.lo[1]) * S, sz = (b.hi[2] - b.lo[2]) * S;
+  const g = new THREE.BoxGeometry(sx, sy, sz);
+  const cx = (b.lo[0] + b.hi[0]) / 2, cy = (b.lo[1] + b.hi[1]) / 2, cz = (b.lo[2] + b.hi[2]) / 2;
+  g.translate((cx - b.pv[0]) * S, (cy - b.pv[1]) * S, (cz - b.pv[2]) * S);
+  const m = new THREE.Mesh(g, mat(b.c));
+  m.position.set(b.pv[0] * S, b.pv[1] * S, b.pv[2] * S);
+  if (b.rx) m.rotation.x = b.rx * Math.PI / 180;
+  if (b.rz) m.rotation.z = b.rz * Math.PI / 180;
+  if (b.ry) m.rotation.y = b.ry * Math.PI / 180;
+  return m;
+}
+function group(list) { const g = new THREE.Group(); for (const b of list) g.add(mesh(b)); return g; }
+let root = null, pads = [], wheels = [], gridObj = null, cur = Object.keys(DATA.layouts)[0], s0 = 0, playing = true, showGrid = true;
+function at(els, total, s) {   // 环带上弧长 s 处：中线点 (z, y) + 切向 (tz, ty)
+  s = ((s % total) + total) % total;
+  let e = els[els.length - 1];
+  for (const x of els) if (s >= x[1] && s < x[1] + x[2]) { e = x; break; }
+  const u = Math.min(Math.max(s - e[1], 0), e[2]);
+  if (e[0] === "seg") return [e[3] + e[5] * u, e[4] + e[6] * u, e[5], e[6]];
+  const a = e[6] + u / e[5];
+  return [e[3] + e[5] * Math.cos(a), e[4] + e[5] * Math.sin(a), -Math.sin(a), Math.cos(a)];
+}
+function build(key) {
+  if (root) scene.remove(root);
+  const d = DATA.layouts[key], T = DATA.tpl;
+  root = new THREE.Group(); scene.add(root);
+  wheels = [];
+  gridObj = new THREE.Group();
+  for (const c of d.comps) {
+    if (c.kind === "susp") { const g = group(T.susp); g.position.set(0, c.y * S, c.z * S); root.add(g); }
+    else {
+      const g = group(T[c.kind]); g.position.set(0, (c.y + c.fy / 2) * S, (c.z + c.fz / 2) * S); root.add(g);
+      wheels.push([g, c.kind === "road" ? 12 : 20]);
+    }
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(4, c.fy * S, c.fz * S)),
+      new THREE.LineBasicMaterial({ color: DATA.foot_col[c.kind] }));
+    e.position.set(2, (c.y + c.fy / 2) * S, (c.z + c.fz / 2) * S); gridObj.add(e);
+  }
+  pads = [];
+  const np = Math.round(d.loop.len / DATA.pitch);
+  for (let k = 0; k < np; k++) { const g = group(T.pad); root.add(g); pads.push(g); }
+  gridObj.visible = showGrid; root.add(gridObj);
+  root.position.set(-2, 0, -d.len * S / 2);
+  controls.target.set(0, 1.6, 0);
+  if (!build.done) { camera.position.set(-11, 5, -9); build.done = true; }
+  pose(d);
+  document.querySelectorAll("#cells button").forEach(b => b.classList.toggle("on", b.dataset.n === key));
+}
+function pose(d) {
+  const els = d.loop.els, total = d.loop.len, pitch = total / pads.length, T = 4;
+  for (let k = 0; k < pads.length; k++) {
+    const s = s0 + k * pitch, m = at(els, total, s + pitch / 2), a = at(els, total, s);
+    const nz = -m[3], ny = m[2];            // 往里（逆时针环带的左手边）
+    const g = pads[k];
+    g.position.set(0, (a[1] + ny * T / 2) * S, (a[0] + nz * T / 2) * S);
+    g.rotation.x = Math.atan2(-m[3], m[2]);
+  }
+  for (const [g, r] of wheels) g.rotation.x = -s0 / r;
+}
+const cellsDiv = document.getElementById("cells");
+for (const k of Object.keys(DATA.layouts)) {
+  const b = document.createElement("button"); b.textContent = k; b.dataset.n = k;
+  b.onclick = () => { cur = k; build(k); }; cellsDiv.appendChild(b);
+}
+document.getElementById("play").onclick = e => { playing = !playing; e.target.classList.toggle("on", playing); };
+document.getElementById("grid").onclick = e => { showGrid = !showGrid; gridObj.visible = showGrid; e.target.classList.toggle("on", showGrid); };
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+window.addEventListener("resize", resize); resize();
+build(cur);
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  if (playing) { s0 += dt * 8; pose(DATA.layouts[cur]); }
+  controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.setView = (c, tg, s) => { camera.position.set(...c); controls.target.set(...tg); controls.update(); if (s !== undefined) { s0 = s; pose(DATA.layouts[cur]); } };
+window.setCells = k => { cur = String(k); build(cur); };
+window.setPlaying = v => { playing = v; };
+</script>
+</body>
+</html>
