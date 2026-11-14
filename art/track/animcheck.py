@@ -13,11 +13,14 @@
   × 挡泥板 × 完好 / 端轮打坏歪 / 端轮掉了只剩断轴 / 负重轮打坏（照减震 = 甩带光轮；搭在下段履带上 = 履带在 / 断带铺开）+ 平衡肘组：
   每根画出来的臂远端离它那个轮子画出来的轮轴 ≤ 0.5 px、液气支柱下端接住端头；液气 0 时八角端头整个在安装板面里，降下来时支柱上端在板里；
   损伤格的扭杆件也做穿模扫描。
-用法：python art/track/animcheck.py [--verbose]；tools/ai/test_track_assets.py 会调用。
+用法：python art/track/animcheck.py [--verbose] [--serial]；tools/ai/test_track_assets.py 会调用。各项检查互相独立，非 verbose 时按 CPU 数（最多 4）
+分进程并行（fork；Windows 没有 fork 自动串行），结果按原顺序拼、输出逐字同串行。
 """
 import math
+import os
 import random
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -723,18 +726,32 @@ def check_vvb(kind=G.VV_KIND, verbose=False):
     return problems
 
 
-def check_ib(kind=G.IB_KIND, verbose=False, quick=False):
-    """IB-1 大号交错负重轮：3 / 4 / 6 / 9 格 × 1–4 层 × 两头小 / 大端轮（含一头大）× 端轮偏移 × 减震 × 行驶相位 × 左右 + 负重轮打坏：
-    大轮 / 轮轴 / 短梁 / 扭杆臂不穿履带板、邻轴的轮、端轮、大端轮方块；不闪烁。"""
+IB_BIGS = ((0, 0), (G.BIG_SPROCKET, G.BIG_IDLER), (G.BIG_SPROCKET, 0))
+
+
+def _ib_model(kind):
     mdl = G.build(kind)
     by_bone = {}
     for c in mdl.cubes:
         by_bone.setdefault(c["bone"], []).append(c)
-    problems, worst = [], {}
-    bigs = ((0, 0), (G.BIG_SPROCKET, G.BIG_IDLER), (G.BIG_SPROCKET, 0))
-    offs = ((0, 0), (-2, 0), (0, 6), (8, 3)) if not quick else ((0, 0),)
-    for n in ((3, 4, 6, 9) if not quick else (6,)):
-        for big in bigs:
+    return mdl, by_bone
+
+
+def ib_parts(quick=False):
+    """check_ib 拆成按原遍历顺序连续的几段（并行用）：主扫描每个格数一段、负重轮打坏一段、闪烁一段。"""
+    return [("n", n) for n in ((3, 4, 6, 9) if not quick else (6,))] + ([("lost", 0)] if not quick else []) + [("z", 0)]
+
+
+def ib_part(kind, part, quick=False):
+    """一段：("n", n) / ("lost", 0) → 这一段的 worst（同 scan）；("z", 0) → 闪烁问题列表。"""
+    mdl, by_bone = _ib_model(kind)
+    what, n = part
+    if what == "z":
+        return _ib_zfight(kind, mdl, by_bone)
+    worst = {}
+    if what == "n":
+        offs = ((0, 0), (-2, 0), (0, 6), (8, 3)) if not quick else ((0, 0),)
+        for big in IB_BIGS:
             for off in offs:
                 for layers in (1, 2, 3, 4):
                     pats = comp_patterns(kind, n, hash((kind, n, big, off, layers, "ib")) & 0xffff)
@@ -744,18 +761,22 @@ def check_ib(kind=G.IB_KIND, verbose=False, quick=False):
                                 items, links, _ = row_items(mdl, kind, comps, off, off, d, right, by_bone, big=big, ib=layers)
                                 rots = [lk[2] * (1.0 if right else -1.0) for lk in links]
                                 scan(items, len(links), worst, f"IB{layers} {'R' if right else 'L'} n={n} big={big} {off} {pname} d={d * 16:.1f}px", rots)
-    for n in ((4, 6) if not quick else ()):
-        for big in bigs[:2]:
+        return worst
+    for n in (4, 6):
+        for big in IB_BIGS[:2]:
             for dname, dmg in (("lostMid", {1: {"lost": True}}), ("lostFront", {0: {"lost": True}}), ("lostRear", {n - 1: {"lost": True}})):
                 for right in (True, False):
                     cs = [0.0 if dmg.get(i, {}).get("lost") else G.static_comp(kind) for i in range(n)]
                     items, links, _ = row_items(mdl, kind, cs, (0, 0), (0, 0), 0.0, right, by_bone, dmg=dmg, big=big, ib=4)
                     rots = [lk[2] * (1.0 if right else -1.0) for lk in links]
                     scan(items, len(links), worst, f"IB4 {'R' if right else 'L'} n={n} big={big} {dname}", rots)
-    for w, (dep, name) in sorted(worst.items()):
-        problems.append(f"{kind}: IB {w} 穿入 {dep:.2f} px（最深在 {name}）")
+    return worst
+
+
+def _ib_zfight(kind, mdl, by_bone):
+    problems = []
     face_ids = ("east", "west", "up", "down", "south", "north")
-    for big in bigs[:2]:
+    for big in IB_BIGS[:2]:
         for layers in (1, 2, 3, 4):
             for right in (True, False):
                 items, _, _ = row_items(mdl, kind, [G.static_comp(kind)] * 6, (0, 0), (0, 0), 0.019, right, by_bone, big=big, ib=layers)
@@ -770,10 +791,30 @@ def check_ib(kind=G.IB_KIND, verbose=False, quick=False):
                 for area, a, fa, b, fb, ctr in find(ob, rendered=rendered, skip=_same_flat(items)):
                     problems.append(f"{kind} IB{layers} [big={big} {'R' if right else 'L'}]: ZFIGHT {items[a][1]['part']} {FACE_NAME[fa]} × "
                                     f"{items[b][1]['part']} {FACE_NAME[fb]} {area:.2f} px² @ {ctr}")
+    return problems
+
+
+def ib_merge(kind, results, verbose=False):
+    """按 ib_parts 的顺序拼各段：worst 按原顺序合（严格大于才换 = 串行里第一次到最深的那一处，同 scan），再接闪烁；与串行逐字相同。"""
+    worst, zf = {}, []
+    for r in results:
+        if isinstance(r, list):
+            zf += r
+            continue
+        for w, v in r.items():
+            if v[0] > worst.get(w, (0, ""))[0]:
+                worst[w] = v
+    problems = [f"{kind}: IB {w} 穿入 {dep:.2f} px（最深在 {name}）" for w, (dep, name) in sorted(worst.items())] + zf
     if verbose:
         for w, (dep, name) in sorted(worst.items()):
             print(f"  {kind}: IB {w} {dep:.3f} @ {name}")
     return problems
+
+
+def check_ib(kind=G.IB_KIND, verbose=False, quick=False):
+    """IB-1 大号交错负重轮：3 / 4 / 6 / 9 格 × 1–4 层 × 两头小 / 大端轮（含一头大）× 端轮偏移 × 减震 × 行驶相位 × 左右 + 负重轮打坏：
+    大轮 / 轮轴 / 短梁 / 扭杆臂不穿履带板、邻轴的轮、端轮、大端轮方块；不闪烁。（run 并行时按 ib_parts 分段，ib_merge 拼回，结果同这里串行。）"""
+    return ib_merge(kind, [ib_part(kind, part, quick) for part in ib_parts(quick)], verbose)
 
 
 def check_christie(kind, verbose=False):
@@ -999,21 +1040,110 @@ def check_interleave(kind=G.IL_KIND, verbose=False):
     return problems
 
 
-def run(verbose=False, kinds=None):
-    problems = []
+def _tasks(kinds):
+    """run 的各项检查（互相独立）：(名字, 种类)，顺序 = 原来串行的顺序（结果按这个顺序拼，输出逐字不变）。"""
+    out = []
     for kind in kinds or G.KINDS:
-        problems += check(kind, verbose)
-        problems += mount_sweep(kind, verbose=verbose)[0]
+        out += [("check", kind), ("mount", kind)]
         if kind == G.IL_KIND:
-            problems += check_interleave(kind, verbose)
-        problems += check_christie(kind, verbose)
+            out.append(("il", kind))
+        out.append(("ch", kind))
         if kind == G.VV_KIND:
-            problems += check_vvss(kind, verbose)
-            problems += check_vvb(kind, verbose)
+            out += [("vv", kind), ("vvb", kind)]
         if kind == G.IB_KIND:
-            problems += check_ib(kind, verbose)
+            out += [("ib", kind, part) for part in ib_parts()]
         if kind == G.BIG_KIND:
-            problems += check_bigend(verbose)
+            out.append(("be", kind))
+    return out
+
+
+def _task(t, verbose=False):
+    name, kind = t[0], t[1]
+    if name == "ib":
+        return ib_part(kind, t[2])
+    if name == "check":
+        return check(kind, verbose)
+    if name == "mount":
+        return mount_sweep(kind, verbose=verbose)[0]
+    if name == "il":
+        return check_interleave(kind, verbose)
+    if name == "ch":
+        return check_christie(kind, verbose)
+    if name == "vv":
+        return check_vvss(kind, verbose)
+    if name == "vvb":
+        return check_vvb(kind, verbose)
+    return check_bigend(verbose)
+
+
+def _worker(tasks, todo, done):
+    import traceback
+    while True:
+        i = todo.get()
+        if i is None:
+            return
+        try:
+            t0 = time.time()
+            res = _task(tasks[i])
+            if os.environ.get("ANIMCHECK_TIMES"):   # 调速用：每项耗时打到 stderr
+                print(f"animcheck {tasks[i]} {time.time() - t0:.1f} s", file=sys.stderr, flush=True)
+            done.put((i, res, None))
+        except Exception:   # 交回主进程原样抛出（不吞）
+            done.put((i, None, traceback.format_exc()))
+
+
+def _parallel(tasks, jobs):
+    """fork 出 jobs 个进程按队列领检查项（目标函数不经 pickle：test_track_assets 用 importlib 按路径载入本模块、不在 sys.modules 里）。
+    没有 fork（Windows）→ None，调用方串行。"""
+    import multiprocessing as mp
+    try:
+        ctx = mp.get_context("fork")
+    except ValueError:
+        return None
+    todo, done = ctx.Queue(), ctx.Queue()
+    # 大项先发（11-14 实测：ib 整项 1320 s 拆成按格数的段 ≈ 格数比例、il 500 s、be 340 s、check 250 s、vv / vvb 75 s、ch 25 s、mount 5 s）
+    cost = {"il": 500, "be": 340, "check": 250, "vv": 75, "vvb": 75, "ch": 25, "mount": 5}
+    est = [60.0 * t[2][1] if t[0] == "ib" and t[2][0] == "n" else 30.0 if t[0] == "ib" else cost.get(t[0], 100) for t in tasks]
+    order = sorted(range(len(tasks)), key=lambda i: -est[i])
+    for i in order:
+        todo.put(i)
+    for _ in range(jobs):
+        todo.put(None)
+    procs = [ctx.Process(target=_worker, args=(tasks, todo, done)) for _ in range(jobs)]
+    for pr in procs:
+        pr.start()
+    out = [None] * len(tasks)
+    try:
+        for _ in tasks:
+            i, res, err = done.get()
+            if err:
+                raise RuntimeError(f"animcheck {tasks[i]} 出错：\n{err}")
+            out[i] = res
+    finally:
+        for pr in procs:
+            pr.join(timeout=5)
+            if pr.is_alive():
+                pr.terminate()
+    return out
+
+
+def run(verbose=False, kinds=None, jobs=None):
+    """各项检查互相独立：非 verbose 时按 CPU 数（最多 4）分进程并行（结果按原顺序拼，输出逐字同串行）；verbose / 没有 fork / jobs=1 串行。"""
+    tasks = _tasks(kinds)
+    if jobs is None:
+        jobs = 1 if verbose else min(4, os.cpu_count() or 1)
+    res = _parallel(tasks, min(jobs, len(tasks))) if jobs > 1 and len(tasks) > 1 else None
+    if res is None:
+        res = [_task(t, verbose) for t in tasks]
+    problems, ib = [], []
+    for t, r in zip(tasks, res):
+        if t[0] != "ib":
+            problems += r
+            continue
+        ib.append(r)
+        if t[2] == ib_parts()[-1]:   # IB 最后一段：按原顺序拼回（同 check_ib 串行）
+            problems += ib_merge(t[1], ib, verbose)
+            ib = []
     for m in problems if verbose else problems[:40]:
         print(m)
     print("OK" if not problems else f"FAILED {len(problems)}")
@@ -1057,4 +1187,4 @@ if __name__ == "__main__":
             print(m)
         print("OK" if not ps else f"FAILED {len(ps)}")
         sys.exit(1 if ps else 0)
-    sys.exit(1 if run("--verbose" in sys.argv) else 0)
+    sys.exit(1 if run("--verbose" in sys.argv, jobs=1 if "--serial" in sys.argv else None) else 0)

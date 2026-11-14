@@ -412,7 +412,9 @@ def source_contracts():
     checks = [
         # TU-1 A′: the sample anchor is `sa` (= anchor when the road wheels are not dropped)
         (("DeckGroundSampler.sample(level, id, anchor" in be or ("DeckGroundSampler.sample(level, id, sa," in be
-          and "WheelVec sa = sd == 0.0 ? anchor :" in be)) and ("System.nanoTime(), deckId)" in be or "System.nanoTime(), deckId, tune())" in be),
+          and "WheelVec sa = sd == 0.0 ? anchor :" in be)) and ("System.nanoTime(), deckId)" in be or "System.nanoTime(), deckId, tune())" in be
+                                                             # IB-1：物理用 physicsTune()（默认 = tune()，交错大轮覆盖）
+                                                             or "System.nanoTime(), deckId, physicsTune())" in be),
          "[src] 起落架/车轮：先找脚下甲板船，条带与 deckId 一起交给物理线程"),
         ("WorldShipRayClip.clip(" in smp and "ownShipId)" in smp and "VsPhysics.pointToLocal(deck" in smp
          and "VsDeckInducer.getOrCreate(deck)" in smp, "[src] 甲板采样：射线跳过本船、条带在甲板船坞坐标、给甲板船挂快照发布器"),

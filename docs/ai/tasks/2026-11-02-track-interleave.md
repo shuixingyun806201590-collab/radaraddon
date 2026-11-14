@@ -15,6 +15,7 @@
 - 应力：`VsPhysics.inertiaMass` 读 VS 2.3 `ServerShip.getInertiaData().getMass()`（原 `VsPhysics.mass` 在 VS 2.3 恒 100 t，所有车按 100 t 摊应力）；`WheelTuning.TORQUE_PER_SU` 250 → 500（同质量应力减半）。比 100 t 轻的车降得更多；比 200 t 重的车会比原来高（原来按 100 t 算）。
 - 11-10 追加（用户「轮子也需要减半，目前的发动机根本带不动高转速的应力」）：车轮（标准车轮 / 汽车轮胎 / 起落架机轮，不含履带）应力再 × `WheelTuning.WHEEL_STRESS_SCALE` 0.5（`stressImpact(kind, 份额, 加速度)`，方块实体改调它）；履带不变。分支 `feat/wheel-stress-half`。
 - 11-10 RB-1 反转刹车（用户「怎么去刹车？瞬间通入相反转速就刹车，速度接近 0 时履带往后走」）：`WheelVehicleSolver` 有驱动的可刹车轮子 / 履带格，目标地速跟接地点纵向速度反向且还 > `WheelTuning.REVERSE_BRAKE_SPEED` 0.3 m/s → 按刹车（`REVERSE_BRAKE` 1.0 × TU-1 刹车力，不抱死、不进驱动分配 / 变速箱），慢下来后照常反向驱动。`test_track_sim` revBrake_：6 m/s 反转后平均减速 ≥ 4 m/s²、3 s 后往后 ≥ 1 m/s。分支 `feat/reverse-brake`（含车轮应力减半）。
+- 11-14 RB-1 R1（整合会话转来 `test_ground_chain` 失败，用户「接手吧，合并修好推上去」）：反转刹车改按车身平动速度（不含车身转动）在轮子朝向上的分量判，只给履带。原因与对比见 [履带经验](../../../工作经验/lessons/tracks.md)：`w_sector_c6` 修前卡死 / 修后到达、`car_w_tunnel` 回到撤掉 RB-1 时同值、`ledge` 单跑 / 全量都过（整合会话那次失败是墙钟预算下的偶发）；`test_track_sim` revBrake_ 照过、FAIL 47 与合并前 integrate 逐条同名同值。
 
 ## 2 文件
 `art/track/{geometry,build,animcheck}.py`、`preview/template.html`；`TrackBlock` / `TrackPose`（`ilLayout`、`IL_*`）/ `TrackBones` / `TrackLoop` / `TrackAdjust` / `client/TrackRenderer` / `RadarAddonMod` / `MixinPartialBlockDamageManager`（CBC 不打坏完好履带按 ID 判，加新 ID）/ 语言；`VsPhysics` / `WheelBlockEntityBase` / `WheelTuning`；测试 `test_vs_wheel_sim` / `test_car_tire_sim` / `test_track_sim`（应力门槛减半 + 渲染器源码串）、`test_track_wheel_debris`（源码串）、`test_track_assets`（交错格 Java = Python 逐值、新方块资源）。

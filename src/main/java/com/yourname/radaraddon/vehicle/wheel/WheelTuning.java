@@ -130,6 +130,7 @@ public final class WheelTuning {
 	 * RB-1 反转刹车（用户 11-10「怎么去刹车？短时间或者瞬间通入相反转速就刹车，速度接近 0 时履带就往后走」）：有驱动的可刹车轮子 / 履带格，
 	 * 传动杆给的目标地速跟这个轮子接地点现在的纵向速度反向、且这速度还 &gt; {@link #REVERSE_BRAKE_SPEED} m/s → 按刹车处理（刹车力 =
 	 * {@link #REVERSE_BRAKE} × TU-1 刹车力，同红石刹车的上限，不抱死滑行），不再按加速度档位慢慢反向加速；慢到这速度以下照常反向驱动（往后走）。
+	 * RB-1 R1（11-14）：只给履带；"现在的速度"改成车身平动速度在这只轮子朝向上的分量（不含车身转动：原地转向不刹）。
 	 */
 	public static final double REVERSE_BRAKE = 1.0, REVERSE_BRAKE_SPEED = 0.3;
 	public static final double HOLD_BRAKE = 0.5;

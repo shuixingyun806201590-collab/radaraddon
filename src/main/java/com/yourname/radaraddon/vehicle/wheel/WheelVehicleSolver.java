@@ -300,13 +300,17 @@ public final class WheelVehicleSolver {
 		// ---- 刹车 / 驱动意图 ----
 		boolean anyBrake = false, anyDrive = false;
 		double drivenLoad = 0;
-		// RB-1 反转刹车：目标地速跟接地点纵向速度反向、还没慢下来 → 这一步按刹车（不进驱动分配，主循环走刹车分支）
+		// RB-1 反转刹车：目标地速跟车身平动速度（质心，相对这只轮子下面的地 / 甲板）在这只轮子朝向上的分量反向、还没慢下来 → 这一步按刹车
+		// （不进驱动分配，主循环走刹车分支）。RB-1 R1：原来按接地点速度判（含车身转动），原地 / 低速转向（两侧一正一反、换转向方向）时车头车尾的格
+		// 被转动带出的纵向速度当成"反着走"一直在刹，AI 坦克窄处原地转向转不过去（test_ground_chain w_sector_c6 卡死）；改成只看平动：
+		// 车在往前开时把轴反过来才刹，转向不刹。只给履带（用户 11-10 说的是履带；汽车轮胎 / 起落架原来也吃，AI 汽车顶墙后倒车脱困变成一直刹、
+		// 卡在隧道里：test_ground_chain car_w_tunnel）
 		boolean[] revBrake = new boolean[n];
 		for (int i = 0; i < n; i++) {
 			if (!on[i]) continue;
 			WheelCommand cmd = specs[i].cmd();
-			if (!specs[i].kind().brakeable || !driveActive(specs[i]) || Math.abs(cmd.driveSpeed()) < 0.05) continue;
-			double vl = b.pointVelocity(contact[i].point()).sub(groundVel[i]).dot(fPs[i]);
+			if (!specs[i].kind().isTrack() || !specs[i].kind().brakeable || !driveActive(specs[i]) || Math.abs(cmd.driveSpeed()) < 0.05) continue;
+			double vl = b.vel().sub(groundVel[i]).dot(fPs[i]);
 			revBrake[i] = vl * Math.signum(cmd.driveSpeed()) < -WheelTuning.REVERSE_BRAKE_SPEED;
 		}
 		for (int i = 0; i < n; i++) {
