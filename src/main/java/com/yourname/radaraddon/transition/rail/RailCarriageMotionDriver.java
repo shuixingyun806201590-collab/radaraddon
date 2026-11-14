@@ -64,24 +64,11 @@ public final class RailCarriageMotionDriver {
 			}
 			BlockPos p = RailPathScan.node(path, i);
 			BlockState bs = LoadedBlocks.state(level, p);
-			long key = p.asLong();
-			if (bs == null) {
-				// its chunk went away: keep what it last read (gate-3 review M3: a far brake must not let go)
-				Float last = c.lastDrive(key);
-				if (last != null) {
-					drives++;
-					rpm = CraneRigDrive.pick(rpm, last);
-				}
-				continue;
-			}
-			// only a drive block with a shaft drives (design check M4): unplugged, it is a plain rail
-			if (bs.getBlock() instanceof SlideRailDriveBlock && SlideRailDriveBlock.hasShaft(level, p, bs)) {
-				float r = SlideRailDriveBlock.rpm(level, p, bs);
-				c.rememberDrive(key, r);
+			// only a drive block with a shaft drives (design check M4): unplugged, it is a plain rail. One in an unloaded
+			// chunk is outside the path anyway after the next re-scan; CarriageMotion keeps a carriage at rest then (M3)
+			if (bs != null && bs.getBlock() instanceof SlideRailDriveBlock && SlideRailDriveBlock.hasShaft(level, p, bs)) {
 				drives++;
-				rpm = CraneRigDrive.pick(rpm, r);
-			} else {
-				c.rememberDrive(key, null);
+				rpm = CraneRigDrive.pick(rpm, SlideRailDriveBlock.rpm(level, p, bs));
 			}
 		}
 		double vTarget = drives > 0 ? CarriageDynamics.driveSpeed(rpm) : 0.0;

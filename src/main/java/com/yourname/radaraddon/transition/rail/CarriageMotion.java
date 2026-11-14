@@ -114,7 +114,7 @@ public final class CarriageMotion {
 			}
 		}
 		Result r = tick(path, k, leads, self.u, v, self.m, drives, vTarget, push, world);
-		double u1 = r.u();
+		double u1 = r.u(), v1 = r.v();
 		Event ev = r.event();
 		for (Body o : line) {
 			double uc = CarriageSweep.carriageContact(self.u, u1, self.min, self.max, o.u + o.min, o.u + o.max);
@@ -123,9 +123,19 @@ public final class CarriageMotion {
 				if (ev == Event.NONE || ev == Event.RELEASE) {
 					ev = path.endAt(u1) == RailPath.End.RELEASE ? Event.RELEASE : Event.HIT;
 				}
+				// stopped by it and still closing in: the smaller id settles it now, not only at the next tick's start - a
+				// leader that keeps moving would never be within reach of that check (gate-3 recheck M1)
+				boolean ahead = o.u > self.u;
+				if (self.id < o.id && (ahead ? v1 > o.v : o.v > v1)) {
+					double[] nv = CarriageDynamics.collide(self.m, v1, o.m, o.v);
+					impact = Math.max(impact, Math.abs(v1 - o.v));
+					v1 = nv[0];
+					o.v = nv[1];
+					o.hit = true;
+				}
 			}
 		}
-		return new Result(u1, r.v(), ev, Math.max(impact, r.impact()));
+		return new Result(u1, v1, ev, Math.max(impact, r.impact()));
 	}
 
 	/** Carriage-local unit direction of travel toward +u ({@code sign} = 1) or -u (-1) for quarter turn k. */
@@ -175,6 +185,11 @@ public final class CarriageMotion {
 	/** {@link #tick} with the leading faces cached in {@code leads}. */
 	public static Result tick(RailPath path, int k, Leads leads, double u, double v, double m, int drives, double vTarget, double push,
 			World world) {
+		if (v == 0.0 && push == 0.0 && drives == 0 && (path.unloadedStart || path.unloadedEnd)) {
+			// the line runs into an unloaded chunk, which may hold its brake: at rest, it does not start by itself
+			// (gate-3 review M3 - state read per path node vanishes with the path's truncation, so no memory is kept)
+			return new Result(u, 0.0, Event.NONE, 0.0);
+		}
 		double[] sc = CarriageDynamics.sinCos(path.slope(u));
 		double[] r = CarriageDynamics.step(u, v, m, sc[0], sc[1], drives, vTarget, push);
 		double u1 = r[0], v1 = r[1], impact = 0.0;

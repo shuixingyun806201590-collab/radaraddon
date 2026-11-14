@@ -38,6 +38,11 @@ public final class RailPath {
 	 * carriage stops there instead of turning back into a ship.
 	 */
 	public final boolean truncatedStart, truncatedEnd;
+	/**
+	 * The truncation at this end is an unloaded chunk (not the node limit): what lies there - a brake, say - is unknown
+	 * (gate-3 review M3).
+	 */
+	public final boolean unloadedStart, unloadedEnd;
 	/** Run midpoints (along) and their top heights. */
 	private final double[] runU, runH;
 
@@ -47,6 +52,12 @@ public final class RailPath {
 
 	public RailPath(int axis, int lateral, int a0, int[] heights, boolean[] drives, boolean stopAtStart, boolean stopAtEnd,
 			boolean truncatedStart, boolean truncatedEnd) {
+		this(axis, lateral, a0, heights, drives, stopAtStart, stopAtEnd, truncatedStart, truncatedEnd, false, false);
+	}
+
+	/** An unloaded end is also truncated. */
+	public RailPath(int axis, int lateral, int a0, int[] heights, boolean[] drives, boolean stopAtStart, boolean stopAtEnd,
+			boolean truncatedStart, boolean truncatedEnd, boolean unloadedStart, boolean unloadedEnd) {
 		if (axis != 0 && axis != 2) {
 			throw new IllegalArgumentException("axis " + axis);
 		}
@@ -65,8 +76,10 @@ public final class RailPath {
 		this.drive = drives.clone();
 		this.stopAtStart = stopAtStart;
 		this.stopAtEnd = stopAtEnd;
-		this.truncatedStart = truncatedStart;
-		this.truncatedEnd = truncatedEnd;
+		this.truncatedStart = truncatedStart || unloadedStart;
+		this.truncatedEnd = truncatedEnd || unloadedEnd;
+		this.unloadedStart = unloadedStart;
+		this.unloadedEnd = unloadedEnd;
 		int runs = 1;
 		for (int i = 1; i < y.length; i++) {
 			if (y[i] != y[i - 1]) {
@@ -250,7 +263,8 @@ public final class RailPath {
 		out[0] = axis;
 		out[1] = lateral;
 		out[2] = a0;
-		out[3] = (stopAtStart ? 1L : 0L) | (stopAtEnd ? 2L : 0L) | (truncatedStart ? 4L : 0L) | (truncatedEnd ? 8L : 0L);
+		out[3] = (stopAtStart ? 1L : 0L) | (stopAtEnd ? 2L : 0L) | (truncatedStart ? 4L : 0L) | (truncatedEnd ? 8L : 0L)
+				| (unloadedStart ? 16L : 0L) | (unloadedEnd ? 32L : 0L);
 		out[4] = y.length;
 		for (int i = 0; i < y.length; i++) {
 			out[5 + i] = y[i];
@@ -281,7 +295,7 @@ public final class RailPath {
 		}
 		try {
 			return new RailPath((int) d[0], (int) d[1], (int) d[2], h, dr, (d[3] & 1L) != 0L, (d[3] & 2L) != 0L, (d[3] & 4L) != 0L,
-					(d[3] & 8L) != 0L);
+					(d[3] & 8L) != 0L, (d[3] & 16L) != 0L, (d[3] & 32L) != 0L);
 		} catch (IllegalArgumentException e) {
 			return null;
 		}

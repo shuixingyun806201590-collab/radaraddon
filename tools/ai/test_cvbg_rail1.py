@@ -238,6 +238,43 @@ public class Rail1Harness {
                + "): pushed off at ~3 m/s, the other ~2 m/s, never overlapping (a " + a.v + ", b max " + maxB + ") (gate-3 M1)");
         }
 
+        // gate-3 recheck M3: a line cut by an unloaded chunk may hide its brake - at rest, no start by gravity; a push moves it
+        {
+            RailPath unl = new RailPath(0, 5, 100, hs, new boolean[24], false, false, false, true, false, true);
+            ok(RailPath.decode(unl.encode()).equals(unl) && RailPath.decode(unl.encode()).unloadedEnd && unl.truncatedEnd && !unl.unloadedStart,
+               "14. unloaded-end flag: implies truncated, round trips");
+            double uu = 112.0, vv = 0.0;
+            for (int i = 0; i < 40; i++) {
+                CarriageMotion.Result x = CarriageMotion.tick(unl, 0, bar, uu, vv, 20000, 0, 0, 0, open());
+                uu = x.u(); vv = x.v();
+            }
+            CarriageMotion.Result pushed = CarriageMotion.tick(unl, 0, bar, 112.0, 0.0, 300, 0, 0, 5000, open());
+            ok(uu == 112.0 && vv == 0.0 && pushed.u() != 112.0,
+               "14. at rest on a 1:4 line cut by an unloaded chunk: stays (" + uu + "); a push still moves it (gate-3 M3)");
+        }
+
+        // gate-3 recheck M1: 5 m/s catches a carriage still moving at 1 m/s - settled the same way whichever id is smaller
+        for (boolean backSmall : new boolean[] {true, false}) {
+            int[] h60 = new int[60]; java.util.Arrays.fill(h60, 64);
+            RailPath long60 = new RailPath(0, 5, 100, h60, new boolean[60], true, true);
+            CarriageMotion.Body back = new CarriageMotion.Body(backSmall ? 1 : 2, 103.0, 5.0, 10000, -1.5, 1.5);
+            CarriageMotion.Body front = new CarriageMotion.Body(backSmall ? 2 : 1, 110.0, 1.0, 10000, -1.5, 1.5);
+            boolean apart = true;
+            double frontMax = 0.0;
+            for (int t = 0; t < 60; t++) {
+                for (CarriageMotion.Body me : List.of(back, front)) {
+                    CarriageMotion.Body other = me == back ? front : back;
+                    other.hit = false;
+                    CarriageMotion.Result x = CarriageMotion.lineTick(long60, 0, new CarriageMotion.Leads(bar), me, List.of(other), 0, 0, 0, open());
+                    me.u = x.u(); me.v = x.v();
+                }
+                apart &= back.u + 1.5 <= front.u - 1.5 + 1e-6;
+                frontMax = Math.max(frontMax, front.v);
+            }
+            ok(apart && frontMax > 2.5 && back.v < front.v,
+               "14. 5 m/s catches 1 m/s (" + (backSmall ? "back" : "front") + " has the smaller id): leader pushed to " + frontMax + " (gate-3 M1)");
+        }
+
         // drive on the flat reaches the target speed
         ev.clear();
         r = run(flat, bar, 103.0, 0.0, 20000, 1, 2.0, open(), 60, ev);   // tau 0.5 s: 3 s = 6 tau
@@ -1134,6 +1171,11 @@ MUTATIONS = [
      "		if (blockedAt(probe, faces, pose, solid)) {\n			return u0;\n		}", "", "pressed against a wall: full bisection every tick (gate-3 H1)"),
     ("transition/rail/CarriageMotion.java",
      "if (self.id < o.id && meeting(", "if (false && meeting(", "same-line meeting never resolved (gate-3 M1)"),
+    ("transition/rail/CarriageMotion.java",
+     "if (v == 0.0 && push == 0.0 && drives == 0 && (path.unloadedStart || path.unloadedEnd)) {", "if (false) {",
+     "a carriage at rest starts by gravity past an unloaded chunk (gate-3 M3)"),
+    ("transition/rail/CarriageMotion.java",
+     "if (self.id < o.id && (ahead ? v1 > o.v : o.v > v1)) {", "if (false) {", "catching a moving carriage settled only at tick start (gate-3 M1)"),
     ("transition/WriteOrder.java",
      "		out.sort(java.util.Comparator.comparingInt(rank));", "", "cells written in map order (gate-2 re-review R1)"),
     ("transition/ShipEligibility.java",

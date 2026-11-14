@@ -72,6 +72,7 @@
 - 弹射/阻拦：前轮不随动、按挂点绝对高度判离地、按瞬时力判打滑、积分项、固定计时脱钩、判钩容差 12 cm 等全部失败。[emals-deck；arresting-gear]
 - AI：拦全部回池 / 开服 `AIPool.reset` → 名额卡死；用 `VsPhysics.mass` 重设满血质量 → 2 s 判死；回池后恢复旧驾驶快照 → 污染池；照抄 TAOV 浮力常数；QoS 拦推力。[taov-campaign-separation；TK-010；ship-ai-buoyancy；perf-ship-phys]
 - 用客户端冻结 AABB 圈船区块；服务端更勤发世界坐标/客户端外推画船上效果。[vs-ship-render-heal；TK-015]
+- 把"区块卸载后的驱动座读数"按路径节点记忆 → 下一次重扫在未加载处截断路径，节点不在了，记忆随之失效（按路径节点读的状态会随路径截断一起消失）；改为"线路被未加载截断时静止结构不自行起动"。[RAIL-1 闸门 3 M3]
 - 以为 `LevelChunk.setBlockState` 是"静默写入"、按 HashMap 顺序写回 → 红石线/铁轨/火先于支撑写入当场自毁，南瓜补全图样生成傀儡；只补"第二遍恢复状态"不够（换了方块的格救不回）。[RAIL-1 闸门 2 R1/N1/N2]
 
 ## 坑
