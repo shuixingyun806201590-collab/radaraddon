@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
@@ -52,6 +53,32 @@ public final class GiantParts {
 		if (b instanceof GiantPartBlock g) return g.kind;
 		if (b instanceof GiantKineticPartBlock g) return g.kind;
 		return null;
+	}
+
+	/**
+	 * GT-1 R1 任意一格巨型部件属于哪条成形履带的主动轮主块（只读已加载的方块实体）：主动轮 = 自己轴线 c 0 那头；负重轮 = 主块挂上时记的；
+	 * 诱导轮 / 悬挂 = 主块识别时记在根格的（服务端）/ 客户端画面登记表（{@link GiantClientIndex}）。主块的摆法里没有这个部件 = null。
+	 */
+	@Nullable
+	public static GiantSprocketBlockEntity master(Level level, BlockPos pos) {
+		BlockState s = level.getBlockState(pos);
+		GiantKind k = kindOf(s);
+		if (k == null) return null;
+		Direction f = s.getValue(FACING);
+		BlockPos root = rootOf(pos, s, k);
+		BlockPos m = null;
+		if (k == GiantKind.SPROCKET) {
+			m = partPos(root, f, k, k.part(1, 1, 0));
+		} else if (level.isLoaded(root)) {
+			BlockEntity be = level.getBlockEntity(root);
+			if (be instanceof GiantRoadBlockEntity rb) m = rb.sprocketPos();
+			else if (be instanceof GiantPartBlockEntity pb) m = pb.master();
+		}
+		if (m == null && level.isClientSide) m = GiantClientIndex.master(root);
+		if (m == null || !level.isLoaded(m)) return null;
+		if (!(level.getBlockEntity(m) instanceof GiantSprocketBlockEntity sp) || !sp.isMaster()) return null;
+		GiantLayout l = sp.layout();
+		return l != null && l.contains(root) ? sp : null;
 	}
 
 	static boolean isPart(BlockGetter level, BlockPos p, Block block, Direction f, int part) {

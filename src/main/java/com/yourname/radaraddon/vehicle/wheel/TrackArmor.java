@@ -23,12 +23,13 @@ import net.minecraft.world.phys.Vec3;
  *       （按它找打在哪块板上）。</li>
  * </ul>
  * CBC 那边经 {@link TrackArmorBridge} 按类名反射调用（外部 Mixin 不硬引本模组实现）。
+ * GT-1 R1：巨型履带部件格也算履带格（{@link #isTrack}），{@link #hit} / {@link #heat} 转给 {@link GiantArmor}（整条损伤记在主动轮主块）。
  */
 public final class TrackArmor {
 	private TrackArmor() {}
 
 	public static boolean isTrack(@Nullable BlockState s) {
-		return s != null && s.getBlock() instanceof TrackBlock;
+		return s != null && (s.getBlock() instanceof TrackBlock || GiantArmor.isGiant(s));
 	}
 
 	/** 弹种：{@link TrackDamage#BIG_AP} / {@link TrackDamage#AUTO_AP}（{@code big} = 大口径火炮）；认不出 / 不是穿甲 → −1。 */
@@ -66,6 +67,7 @@ public final class TrackArmor {
 		if (level == null || level.isClientSide || round < 0) return false;
 		BlockState s = level.getBlockState(pos);
 		if (!isTrack(s)) return false;
+		if (GiantArmor.isGiant(s)) return GiantArmor.hit(level, pos, at, round, fast);
 		BlockEntity be = level.getBlockEntity(pos);
 		if (!(be instanceof TrackBlockEntity t)) return true;
 		Vec3 c = Vec3.atCenterOf(pos);
@@ -103,6 +105,7 @@ public final class TrackArmor {
 	 */
 	public static boolean heat(Level level, BlockPos pos, @Nullable Vec3 entry) {
 		BlockState s = level.getBlockState(pos);
+		if (GiantArmor.isGiant(s)) return GiantArmor.heat(level, pos, entry);
 		if (!isTrack(s) || !(level.getBlockEntity(pos) instanceof TrackBlockEntity t)) return false;
 		Vec3 c = Vec3.atCenterOf(pos);
 		Vec3 at = entry != null && entry.distanceToSqr(c) <= 0.76 ? entry : c;

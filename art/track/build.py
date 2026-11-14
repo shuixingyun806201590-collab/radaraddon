@@ -624,15 +624,19 @@ def game_files(files):
     return {rel: data for rel, data in files.items() if rel.startswith(GAME_PREFIXES)}
 
 
+# GT-1 巨型履带的方块状态 / 物品模型 / 战利品表 / 方块模型同前缀但不归本脚本（giant.py 与手写）：不算「不再生成」，不然 build.py 会把它们删掉
+FOREIGN_PREFIX = "track_giant_"
+
+
 def stale_game_files(files):
-    """仓库里有、这次不再生成的履带资源（比如改名前的旧模型）。"""
+    """仓库里有、这次不再生成的履带资源（比如改名前的旧模型）；巨型履带的（{FOREIGN_PREFIX}）不归本脚本，跳过。"""
     out = []
     for base in (HERE, RES):
         for pre in GAME_PREFIXES:
             folder = base / Path(pre).parent
             for p in folder.glob(Path(pre).name + "*"):
                 rel = str(p.relative_to(base)).replace("\\", "/")
-                if rel not in files:
+                if rel not in files and not p.name.startswith(FOREIGN_PREFIX):
                     out.append(p)
     return out
 

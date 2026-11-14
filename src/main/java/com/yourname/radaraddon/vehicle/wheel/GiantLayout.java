@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * GT-1 识别出来的一条巨型履带（主动轮主块存、同步给客户端画）：画面坐标系原点 = (沿 {@link #dir} 的格坐标 {@link #originAlong}、
@@ -38,9 +39,14 @@ public final class GiantLayout {
 
 	/** 绕环带的圆（px，按 z 排好：诱导轮、负重轮……、主动轮）；{@code roadLift} = 各部件负重轮比静载抬高多少 px（非负重轮忽略；null = 0）。 */
 	public double[][] circles(@Nullable double[] roadLift) {
+		return circles(roadLift, null);
+	}
+
+	/** 同上；GT-1 R1 {@code skip} = 不绕的部件（打坏拿掉的负重轮；null = 都绕）。 */
+	public double[][] circles(@Nullable double[] roadLift, @Nullable boolean[] skip) {
 		Integer[] idx = new Integer[kinds.length];
 		int n = 0;
-		for (int i = 0; i < kinds.length; i++) if (kinds[i].wheel()) idx[n++] = i;
+		for (int i = 0; i < kinds.length; i++) if (kinds[i].wheel() && (skip == null || i >= skip.length || !skip[i])) idx[n++] = i;
 		Integer[] w = Arrays.copyOf(idx, n);
 		Arrays.sort(w, (p, q) -> Integer.compare(along[p], along[q]));
 		double[] z = new double[n], yy = new double[n], r = new double[n];
@@ -52,6 +58,20 @@ public final class GiantLayout {
 			r[j] = k.beltR();
 		}
 		return new double[][]{z, yy, r};
+	}
+
+	/** GT-1 R1 船坞坐标点 → 画面坐标 px {x 横向, y 向上, z 沿履带}（同渲染器 frame）。 */
+	public double[] toFrame(Vec3 p) {
+		Direction l = GiantGeom.lateralOf(dir);
+		return new double[]{(p.x * l.getStepX() + p.z * l.getStepZ() - originLat) * 16.0, (p.y - originY) * 16.0,
+				(p.x * dir.getStepX() + p.z * dir.getStepZ() - originAlong) * 16.0};
+	}
+
+	/** GT-1 R1 画面坐标 px → 船坞坐标点。 */
+	public Vec3 fromFrame(double x, double y, double z) {
+		Direction l = GiantGeom.lateralOf(dir);
+		double a = originAlong + z / 16.0, b = originLat + x / 16.0;
+		return new Vec3(dir.getStepX() * a + l.getStepX() * b, originY + y / 16.0, dir.getStepZ() * a + l.getStepZ() * b);
 	}
 
 	public boolean contains(BlockPos root) {

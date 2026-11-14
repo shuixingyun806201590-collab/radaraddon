@@ -178,7 +178,12 @@ def layout(name):
     circles.sort(key=lambda c: c[0])
     assert circles[0][3] == "idler" and circles[-1][3] == "sprocket"
     lp = G.loop(circles)
-    return {"comps": comps, "circles": [list(c[:4]) for c in circles], "loop": lp, "len": max(c["z"] + c["fz"] for c in comps)}
+    # GT-1 R1 预览「打坏负重轮」：第二只负重轮拿掉后的环带（同 Java GiantLayout.circles(lift, skip)）
+    roads = [i for i, c in enumerate(comps) if c["kind"] == "road"]
+    gone = roads[1]
+    skip = [c for c in circles if not (c[3] == "road" and c[0] == comps[gone]["z"] + comps[gone]["fz"] / 2)]
+    return {"comps": comps, "circles": [list(c[:4]) for c in circles], "loop": lp, "len": max(c["z"] + c["fz"] for c in comps),
+            "gone": gone, "loop_gone": G.loop([(c[0], c[1], c[2], c[3], i) for i, c in enumerate(skip)])}
 
 
 def build():

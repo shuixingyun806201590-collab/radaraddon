@@ -2073,6 +2073,7 @@
   "radaraddon.track.repair.hud_relay": "接回履带 %s%%",
   "radaraddon.track.repair.hud_splice": "现场拼接履带 %s%%",
   "entity.radaraddon.thrown_track": "甩掉的履带",
+  "entity.radaraddon.giant_thrown_track": "甩掉的巨型履带",
   "radaraddon.track.repair.wheel_far": "掉下的端轮离太远：把车开回它旁边（6 格内）再装",
   "radaraddon.track.repair.wheel": "掉下的端轮捡回来装上了",
   "radaraddon.track.repair.hud_wheel": "装回端轮 %s%%",

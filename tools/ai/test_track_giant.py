@@ -3,7 +3,9 @@
 - 环带：art/track/giant.py 的几种摆法（标准 / 前高 / 长排 / 高驱动）× 负重轮随机抬高，geometry.loop（Python）= 生产 TrackLoop.ofCircles（Java）：
   环长与沿环 64 个点逐值一致；
 - 常量：GiantKind / GiantGeom / WheelKind.TRACK_GIANT 与 giant.py 同值；
-- 资源：网格 json（assets/radaraddon/giant_track，四边形 + 逐顶点 uv）、贴图（像素阴影）、物品图标、方块状态、物品模型、战利品表（只根格掉）、语言键。
+- 资源：网格 json（assets/radaraddon/giant_track，四边形 + 逐顶点 uv）、贴图（像素阴影）、物品图标、方块状态、物品模型、战利品表（只根格掉）、语言键；
+- GT-1 R1 损伤接线（源码契约）：巨型部件格算履带格（中弹 / 射流转 GiantArmor、爆炸 / CBC 弹丸永远护住）、负重轮物理标志、扳手修理（协议 7）、
+  测试指令、甩到地上的实体注册与渲染、耐打倍数与 TrackDamage 同一套伤害。
 用法：python tools/ai/test_track_giant.py [--jdk <JDK 目录>]
 """
 import importlib.util
@@ -168,6 +170,44 @@ def resource_checks(GT):
     check(setup.count("GiantTrackRenderer::new") == 3, "三种方块实体都挂 GiantTrackRenderer")
 
 
+def damage_checks():
+    W = SRC
+    rd = lambda n: (W / f"{n}.java").read_text(encoding="utf-8")
+    armor, scope, guard, bridge = rd("TrackArmor"), rd("TrackShellScope"), rd("TrackExplosionGuard"), rd("TrackArmorBridge")
+    check("s.getBlock() instanceof TrackBlock || GiantArmor.isGiant(s)" in armor
+          and "if (GiantArmor.isGiant(s)) return GiantArmor.hit(level, pos, at, round, fast);" in armor
+          and "if (GiantArmor.isGiant(s)) return GiantArmor.heat(level, pos, entry);" in armor,
+          "巨型部件格算履带格：穿甲 / 射流转 GiantArmor（爆炸剔除、WeaponDestructionService / NavalAp / RCWS 走 isTrack 自动带上）")
+    check("if (GiantArmor.isGiant(cur)) return giantBlocks(level, pos, p);" in scope and "TrackArmor.isTrack(level.getBlockState(p))" in guard
+          and "TrackArmor.isTrack(projectile.level().getBlockState(pos))" in bridge,
+          "CBC 弹丸 tick 期间巨型部件格永远不拆（giantBlocks），爆炸列表剔除，弹丸桥认作履带格")
+    ga, gd, sp, rb = rd("GiantArmor"), rd("GiantDamage"), rd("GiantSprocketBlockEntity"), rd("GiantRoadBlockEntity")
+    check("TrackDamage.damage(round, fast, false)" in ga and "TrackDamage.damage(TrackDamage.HEAT, false, false)" in ga,
+          "巨型同一套伤害（TrackDamage.damage，没有侧裙）")
+    check(re.search(r"PLATE_TOUGH = 2\.0, WHEEL_TOUGH = 3\.0", gd) and "THROW_AFTER = 3.0" in gd
+          and "TrackDamage.flags(state, sprocketDead, wheelHp(i), false)" in gd,
+          "耐打倍数（板 ÷2、轮 ÷3）、断带走 3 m 甩掉、物理标志同 TrackDamage.flags")
+    check("protected int trackFlags() {\n\t\treturn giantFlags;" in rb and "rb.setGiantFlags(damage.roadFlags(l, i));" in sp,
+          "负重轮的物理损伤标志由主块推下来（trackFlags 覆盖）")
+    check("dmg / GiantDamage.PLATE_TOUGH" in sp and "dmg / GiantDamage.WHEEL_TOUGH" in sp and "SAME_SHOT_PX" in sp
+          and "GiantThrownTrackEntity.create(" in sp and "TrackBlockEntity.SPLICE_SECONDS" in sp,
+          "主块：挨打（同一发横穿去重）、甩带生成地上实体、修理时间同普通履带")
+    net = (ROOT / "src/main/java/com/yourname/radaraddon/network/TrackNetwork.java").read_text(encoding="utf-8")
+    pkt = (ROOT / "src/main/java/com/yourname/radaraddon/network/TrackRepairPacket.java").read_text(encoding="utf-8")
+    cli = (ROOT / "src/main/java/com/yourname/radaraddon/client/TrackRepairClient.java").read_text(encoding="utf-8")
+    ev, dbg = rd("TrackWrenchEvents"), rd("TrackDebugCommands")
+    check('PROTOCOL = "7"' in net and "协议 7（GT-1 R1" in net and "giant(p, pkt.pos);" in pkt and "GiantParts.master(mc.level, p)" in cli
+          and "GiantArmor.isGiant(level.getBlockState(pos))" in ev and "return runGiant(src, g, part);" in dbg,
+          "扳手修理（包语义扩到巨型 → 协议 7）、扳手右键不转向、/trackbreak 认最近的巨型履带")
+    mod = (ROOT / "src/main/java/com/yourname/radaraddon/RadarAddonMod.java").read_text(encoding="utf-8")
+    setup = (ROOT / "src/main/java/com/yourname/radaraddon/client/screen/ClientSetup.java").read_text(encoding="utf-8")
+    check('"giant_thrown_track"' in mod and "GiantThrownTrackRenderer::new" in setup, "甩到地上的巨型履带：实体注册（新增 ID）+ 渲染器")
+    for n in ("GiantDamage", "GiantArmor", "GiantThrownTrackEntity"):
+        body = rd(n)
+        check(not re.search(r"^\s+(public |private |protected )?(static )?(final )?(class|record|enum) ", body, re.M),
+              f"{n} 无嵌套类型（顶层类约束）")
+
+
 def main():
     jdk = None
     if "--jdk" in sys.argv:
@@ -177,6 +217,7 @@ def main():
     loop_checks(G, GT, jdk)
     const_checks(GT)
     resource_checks(GT)
+    damage_checks()
     bad = [l for ok, l in results if not ok]
     for ok, l in results:
         if not ok or "--verbose" in sys.argv:

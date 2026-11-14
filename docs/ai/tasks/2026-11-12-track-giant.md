@@ -1,6 +1,7 @@
 # GT-1 巨型履带（模块化：玩家摆部件，自动识别连上履带）
 
 - 状态：做完（`feat/track-bigend`，叠在 IB-1 上），未合整合线；编译通过（全源码 javac，新 / 改文件 0 错），运行待验
+- R1（11-14）：加损伤（§6，同普通履带）；编译通过（含强制 flow 分析，新 / 改文件 0 错）、离线损伤检查 23 项全过，运行待验
 - 来源：用户 11-12「还需要做一个更大的巨型履带，类似德国煤矿挖掘机」→ 看过第一版（整格装饰）后改为
   「不建议做其他装饰，玩家自己放主动轮、诱导轮、负重轮、悬挂方块，最后自动识别，履带自动连上」；选项：部件全部多方块、
   同一竖直面内随便摆、固定 4 格宽、必须有悬挂才成形、一个物品放下就占满（挖一块整个部件掉回一个物品）、极慢 / 极重 / 承载极大；
@@ -8,7 +9,7 @@
 - 执行 / 审查：协调会话（Claude Opus 5.5）；用户「不需要太多审查 / 测试」→ 编译 + 一致性测试 + 先给用户看 3D
 - 部署：不部署；合入后由 Grok 4.6 构建
 - 不许碰：已有 Registry ID / NBT（只新增 4 个方块 / 物品 ID `track_giant_{sprocket,idler,road,suspension}`、3 个方块实体
-  `track_giant_{sprocket,road,part}`、方块状态 `facing` + `part`）；已有履带排逐位不变
+  `track_giant_{sprocket,road,part}`、方块状态 `facing` + `part`；R1 新增实体 `giant_thrown_track`、NBT 键见 §6）；已有履带排逐位不变
 
 ## 1 部件（都 4 格宽；z 沿履带、y 向上；16 px = 1 格；art/track/giant.py）
 | 部件 | 方块 / 方块实体 | 占格（长 × 高 × 宽） | 画法 |
@@ -44,3 +45,31 @@
 - `tools/ai/test_track_giant.py`：4 种摆法 × 6 组负重轮高低，`TrackLoop.ofCircles` = `geometry.loop`（环长 + 64 点）；常量；资源 / 语言 / 注册。
 - 运行待验：拿物品放下 / 放不下提示 / 拆一块整件掉一个；摆一条（诱导轮 + 4 负重轮 + 4 悬挂 + 主动轮）看履带自动连上、少一个悬挂不连；
   主动轮任一头接轴开走（极慢、很有劲）、两侧差速转向；履带板转动方向、负重轮上下；VS 船上质量。
+
+## 6 损伤（R1，用户 11-14「这些也要加上我们之前一样的履带损坏」；规则同 TR-4 / TR-5 / TR-6 H）
+- 吃什么：`TrackArmor.isTrack` 认巨型部件格 → 中弹 / 射流转 `GiantArmor`：大炮穿甲 / 机炮穿甲 / 破甲射流扣耐久，爆炸 / 破片 / 机枪弹不伤；
+  部件格**永远不拆**（CBC 弹丸 tick 里 `TrackShellScope.giantBlocks`、爆炸列表剔除、本模组破坏跳过；断带 / 甩掉后也不拆：拆一格整件就没了）。
+- 记在哪：主动轮主块 `GiantDamage`（NBT `GiantDmg`：`GdState / GdWheel / GdPlate / GdPhase / GdRolled`；`GiantThrown` UUID；客户端包另带
+  `GiantRepairDone / GiantRepairNeed / GiantRepairKind`）；诱导轮 / 悬挂根格新键 `GiantMaster`（主块识别时挂上，挨打 / 修理按它找主块）。
+- 打在哪：命中点 → 船坞坐标 → 画面坐标（`GiantLayout.toFrame`）→ 离静载环带中线 3.5 px 内 = 履带板；轮缘圆内 = 那只轮；悬挂 = 它下面那只负重轮；
+  别处 = 板。同一 tick 离上一发 12 px 内 = 同一发横穿 4 格宽（每格各回调一次），不再算。
+- 板按块记、跟着履带转（块数 = round(静载环长 / 8)；相位按负重轮滚动积分，服务端 / 客户端同式，开着且有受损板时每 5 s 同步一次）；分伤 / 波及同 `TrackPlates`。
+- 数值：`TrackDamage.damage`（没有侧裙）÷ 耐打倍数：板 ÷ 2（大口径穿甲同一块 2 发断、机炮板心 6 发）、轮 ÷ 3（大口径 3 发打坏）。
+- 后果：板到 0 / 主动轮或诱导轮打坏（断口在那只轮的弧上离命中点最近处）→ 断带：全条不驱动不刹车（另一侧 `TRACK_LIMP` 跛行）、板不再转；车再走 3 m →
+  整条甩到地上（`GiantThrownTrackEntity`：沿履带方向平铺在部件下面、每块落到地面，20 分钟后自己消失）、负重轮变光轮（`TRACK_BARE`）；
+  负重轮打坏 → 那只不承重（`TRACK_LOST`），画面拿掉、环带不再绕它、它上面的活塞杆垂到底；主动轮打坏 → 不驱动。
+- 画面：打坏的轮子不画；受损的轮 / 板压暗（满 255 → 到 0 前 90）；到 0 的板不画（断口）；甩掉后轮上没有履带。预览 `giant.html` 有 5 个损伤按钮。
+- 修：手持扳手、下车、对着任一部件格按住右键（`TrackRepairPacket` 协议 7：包不变，服务端按对着的格找主块），整条一起修：板 / 还在的轮受伤 / 断带还挂着
+  = 8 s；甩掉 = 地上那条离主块 10 格内 8 s 接回去（实体消失）、找不到 16 s 现场拼、太远提示开回去；每只打坏的轮再加 8 s；车速 > 0.3 m/s 不修；
+  松手进度留 30 s。提示键 / 声音 / 粒子同普通履带（`TrackDamageFx`）。
+- 测试指令：`/trackbreak [belt|sprocket|idler|road|repair]` 最近的是巨型履带（主块 48 格内）就打它（road = 离执行者最近那只）。
+- 没做（与普通履带的差别）：打掉的端轮飞出去（TR-6 H `ThrownWheelEntity` 只认普通履带格）、断带后逐块铺地的链条动画（TR-5 `TrackUnwind`）、
+  驾驶 HUD 的履带状态（`TrackDriveState` 只读普通履带排尾格）、侧裙。
+- 验证：离线 `GiantDamageCheck`（会话 scratchpad，需 MC classpath）23 项全过：2 / 6 / 3 发、部位分类、断带 → 走 3 m 甩掉、物理标志、存读、
+  摆法重扫保留耐久、画面坐标往返（4 个朝向）；`test_track_giant.py` 43/43（加损伤接线源码契约）；全源码 javac 3848 = 基线（强制 flow 3849，多的 1 个在
+  `GroundTurretProbe`，与本卡无关）。协议 6 → 7 的钉子同步改：`test_wheel_damage` / `test_wheel_visuals_batch` / `test_track_assets`。
+- 顺手修（GT-1 留下的）：`art/track/build.py` 把 `track_giant_*` 方块状态 / 物品模型 / 战利品表当成「不再生成」（`--check` 报 13 个 STALE，
+  不带 `--check` 跑会把它们删掉）→ `stale_game_files` 跳过 `track_giant_` 前缀；`test_track_assets` 632/633 → 改后 `build.py --check` OK。
+  已知与本卡无关、改前就红：`test_wheel_visuals_batch` sendData 计数（TrackBlockEntity 19 处）、`test_weapon_destruction_commit` 编译（DiagThrottle / observer 桩）。
+- 运行待验：大炮穿甲打巨型履带上段 2 发断带、方块不掉；开 3 m 甩到地上；扳手修好 / 接回去；HE 打它不伤不拆；`/trackbreak` 五个动作；断带后另一侧跛行。
+

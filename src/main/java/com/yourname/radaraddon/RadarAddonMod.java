@@ -1256,6 +1256,12 @@ public class RadarAddonMod {
       () -> Builder.<com.yourname.radaraddon.vehicle.wheel.ThrownWheelEntity>of(com.yourname.radaraddon.vehicle.wheel.ThrownWheelEntity::new, MobCategory.MISC)
             .sized(0.9F, 0.9F).fireImmune().noSummon().clientTrackingRange(10).updateInterval(1).build("thrown_wheel")
    );
+   // GT-1 R1 甩到地上的巨型履带（新增实体 ID radaraddon:giant_thrown_track）：断带后车再走 3 m 整条掉到地上平铺，扳手接回去或 20 分钟后消失
+   public static final RegistryObject<EntityType<com.yourname.radaraddon.vehicle.wheel.GiantThrownTrackEntity>> GIANT_THROWN_TRACK = ENTITIES.register(
+      "giant_thrown_track",
+      () -> Builder.<com.yourname.radaraddon.vehicle.wheel.GiantThrownTrackEntity>of(com.yourname.radaraddon.vehicle.wheel.GiantThrownTrackEntity::new, MobCategory.MISC)
+            .sized(1.0F, 0.3F).fireImmune().noSummon().clientTrackingRange(10).updateInterval(200).build("giant_thrown_track")
+   );
    // EM-1 电磁弹射器（新增 ID）：轨道段（起点段带方块实体 = 弹射器本体）/ 控制台（遥控面板），见 docs/ai/tasks/2026-10-27-emals-deck.md
    public static final RegistryObject<Block> EMALS_TRACK_BLOCK = BLOCKS.register(
       "emals_track", () -> new com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlock(

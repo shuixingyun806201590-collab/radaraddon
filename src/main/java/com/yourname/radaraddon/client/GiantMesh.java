@@ -40,13 +40,19 @@ public final class GiantMesh {
 
 	/** 按当前姿态画（模型 px：调用方先缩 1/16）。 */
 	void draw(PoseStack.Pose pose, VertexConsumer vc, int light, int overlay) {
+		draw(pose, vc, light, overlay, 255);
+	}
+
+	/** 同上，GT-1 R1 {@code shade} = 顶点灰度 0..255（受损压暗）。 */
+	void draw(PoseStack.Pose pose, VertexConsumer vc, int light, int overlay, int shade) {
+		int c = Math.max(0, Math.min(255, shade));
 		Matrix4f m = pose.pose();
 		Matrix3f nm = pose.normal();
 		for (int q = 0; q < quads; q++) {
 			float nx = nrm[q * 3], ny = nrm[q * 3 + 1], nz = nrm[q * 3 + 2];
 			for (int k = 0; k < 4; k++) {
 				int o = q * 12 + k * 3, t = q * 8 + k * 2;
-				vc.vertex(m, pos[o], pos[o + 1], pos[o + 2]).color(255, 255, 255, 255).uv(uv[t], uv[t + 1]).overlayCoords(overlay).uv2(light)
+				vc.vertex(m, pos[o], pos[o + 1], pos[o + 2]).color(c, c, c, 255).uv(uv[t], uv[t + 1]).overlayCoords(overlay).uv2(light)
 						.normal(nm, nx, ny, nz).endVertex();
 			}
 		}

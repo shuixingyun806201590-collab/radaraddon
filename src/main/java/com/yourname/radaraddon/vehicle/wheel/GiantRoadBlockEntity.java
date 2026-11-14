@@ -13,6 +13,8 @@ import net.minecraft.world.phys.AABB;
  * GT-1 巨型负重轮（根格）：一个物理车轮（{@link WheelKind#TRACK_GIANT}，履带类：两侧转速差转弯、侧向抓地 0.6、变速箱牵引），
  * 挂点在部件中心（4 格宽中线、2 格长中点），地形条带两侧各采到 1.9 格（履带板 62 px 宽）。成形后（主动轮主块 {@link GiantSprocketBlockEntity}
  * 挂上）驱动转速取主块、车头朝诱导轮；没成形 = 只承重不驱动。不接 Create 网络（应力由主块汇总上报）。
+ * GT-1 R1：履带损伤标志由主块按整条的损伤推下来（{@link #trackFlags}：断带 / 主动轮坏 = 不驱动不刹车，甩掉 = 光负重轮，本轮打坏 = 不承重），
+ * 不存盘（主块头一次识别时重推）。
  */
 public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 	@Nullable
@@ -20,6 +22,8 @@ public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 	@Nullable
 	private Direction front;
 	private int checkCd;
+	/** GT-1 R1 主块推下来的 {@link TrackDamage#flags}（摘下 = 0）。 */
+	private int giantFlags;
 
 	public GiantRoadBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
@@ -40,6 +44,7 @@ public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 		if (Objects.equals(master, sprocket) && front == this.front) return;
 		sprocket = master == null ? null : master.immutable();
 		this.front = front;
+		if (master == null) giantFlags = 0;
 		sendData();
 		setChanged();
 	}
@@ -58,6 +63,19 @@ public class GiantRoadBlockEntity extends WheelBlockEntityBase {
 		GiantSprocketBlockEntity sp = sprocketBe();
 		GiantLayout l = sp == null ? null : sp.layout();
 		if (l == null || !l.contains(worldPosition)) assign(null, null);   // 主块没了 / 这条履带不再算本轮
+	}
+
+	/** GT-1 R1 主块推损伤标志（服务端；变了才唤醒船，好让物理马上按新的标志走）。 */
+	void setGiantFlags(int f) {
+		if (f == giantFlags) return;
+		giantFlags = f;
+		long ship = boundShipId();
+		if (ship > 0) com.yourname.radaraddon.vs2.VsPhysics.wakeById(ship);
+	}
+
+	@Override
+	protected int trackFlags() {
+		return giantFlags;
 	}
 
 	@Override

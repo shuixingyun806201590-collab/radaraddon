@@ -2011,6 +2011,7 @@
   "radaraddon.track.repair.hud_relay": "Re-laying track %s%%",
   "radaraddon.track.repair.hud_splice": "Splicing track in the field %s%%",
   "entity.radaraddon.thrown_track": "Thrown track",
+  "entity.radaraddon.giant_thrown_track": "Thrown giant track",
   "radaraddon.track.repair.wheel_far": "The fallen wheel is too far: drive back within 6 blocks of it to refit it",
   "radaraddon.track.repair.wheel": "Fallen wheel picked up and refitted",
   "radaraddon.track.repair.hud_wheel": "Refitting wheel %s%%",

@@ -15,10 +15,16 @@ final class GiantLoopCache {
 
 	@Nullable
 	TrackLoop get(GiantLayout l, double[] lift) {
+		return get(l, lift, null);
+	}
+
+	/** 同上；GT-1 R1 {@code skip} = 打坏拿掉的负重轮（环带不绕它；一起进缓存键）。 */
+	@Nullable
+	TrackLoop get(GiantLayout l, double[] lift, @Nullable boolean[] skip) {
 		long[] k = new long[lift.length];
-		for (int i = 0; i < lift.length; i++) k[i] = Math.round(lift[i] * 20.0);
+		for (int i = 0; i < lift.length; i++) k[i] = skip != null && i < skip.length && skip[i] ? Long.MIN_VALUE : Math.round(lift[i] * 20.0);
 		if (loop != null && l == layout && Arrays.equals(k, key)) return loop;
-		double[][] c = l.circles(lift);
+		double[][] c = l.circles(lift, skip);
 		if (c[0].length < 2) return null;
 		layout = l;
 		key = k;

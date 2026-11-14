@@ -1329,12 +1329,12 @@ def wiring():
     # TR-5 C 包不变、双端语义变了（甩掉履带实体的生成数据改逐块、排尾格新同步键）→ 协议 3；
     # TR-6 E 删界面（0）/ 液气按键（1）两个包 → 协议 4，只剩 1 个 C2S 包（修理，编号 2 不变）；
     # WP-1 P3 每船批量视觉同步 → 协议 5，加 3 = WheelVisualsPacket（S2C）：registerMessage( 2 个、PLAY_TO_SERVER / PLAY_TO_CLIENT 各 1 个；
-    # WD-1 修理包（2）语义扩到车轮 → 协议 6（包不变，只改协议值）
-    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "6"' in net and net.count("registerMessage(") == 2
+    # WD-1 修理包（2）语义扩到车轮 → 协议 6（包不变，只改协议值）；GT-1 R1 再扩到巨型履带部件格 → 协议 7（同样只改协议值）
+    check('new ResourceLocation("radaraddon", "track")' in net and 'PROTOCOL = "7"' in net and net.count("registerMessage(") == 2
           and "registerMessage(2, TrackRepairPacket.class" in net and "TrackRepairPacket::handle" in net
           and "registerMessage(3, WheelVisualsPacket.class" in net and "WheelVisualsPacket::handle" in net
           and net.count("NetworkDirection.PLAY_TO_SERVER") == 1 and net.count("NetworkDirection.PLAY_TO_CLIENT") == 1 and "TrackNetwork.register();" in mod,
-          "修履带 / 批量视觉走独立通道 radaraddon:track 协议 6（C2S 修理包 2 + S2C 批量视觉包 3），主通道不动")
+          "修履带 / 批量视觉走独立通道 radaraddon:track 协议 7（C2S 修理包 2 + S2C 批量视觉包 3），主通道不动")
     check('putDouble("TrackHydroTarget"' in be and 'putDouble("TrackHydroNow"' in be and 'putByteArray("TrackHydroCh"' in be
           and 'tag.putDouble("TrackHydroGain", hydroGain);' in be
           and 'hydroGain = tag.contains("TrackHydroGain") ? TrackHydro.clampGain(tag.getDouble("TrackHydroGain")) : TrackHydro.GAIN_DEFAULT;' in be

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
+import javax.annotation.Nullable;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
@@ -26,5 +27,12 @@ public final class GiantClientIndex {
 
 	public static boolean drawn(BlockPos root) {
 		return DRAWN_BY.containsKey(root.asLong());
+	}
+
+	/** GT-1 R1 这个根格由哪个主块画（扳手修理找主块）；没有 = null。 */
+	@Nullable
+	public static BlockPos master(BlockPos root) {
+		Long m = DRAWN_BY.get(root.asLong());
+		return m == null ? null : BlockPos.of(m);
 	}
 }
