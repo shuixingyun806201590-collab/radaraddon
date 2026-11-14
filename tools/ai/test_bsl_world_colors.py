@@ -66,7 +66,7 @@ def main():
         stub=Path(tmp)/"ShaderPipelineCompat.java"
         stub.write_text("package com.yourname.radaraddon.client; public class ShaderPipelineCompat { static boolean active; "
                         "public static boolean packInUse(){return active;} public static boolean shadowPass(){return false;} }")
-        subprocess.run(["javac","-encoding","UTF-8","-cp",cp,"-d",tmp,str(stub),str(CLIENT/"WorldColorBuffer.java"),
+        subprocess.run(["javac","-encoding","UTF-8","-cp",cp,"-d",tmp,str(stub),str(CLIENT/"WorldColorBuffer.java"),str(CLIENT/"WorldUpNormal.java"),
                         str(CLIENT/"ImmediateMeshGuard.java"),str(ROOT/"tools/ai/fixtures/bsl/WorldColorVertexHarness.java")],check=True)
         subprocess.run(["java","-cp",tmp+os.pathsep+cp,"com.yourname.radaraddon.client.WorldColorVertexHarness"],check=True)
 

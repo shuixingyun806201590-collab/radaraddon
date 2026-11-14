@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL20;
@@ -24,6 +25,7 @@ final class WorldColorBuffer extends BufferBuilder {
     private final int[] shaderTextures = new int[3], boundTextures = new int[3];
     private boolean packed, textured;
     private float u, v;
+    private final Vector3f up = new Vector3f(0f, 1f, 0f);
 
     WorldColorBuffer(int capacity) { super(capacity); }
 
@@ -35,6 +37,8 @@ final class WorldColorBuffer extends BufferBuilder {
     void beginMaterial(VertexFormat.Mode mode, VertexFormat format, boolean texturePass) {
         textured = texturePass && format == DefaultVertexFormat.POSITION_TEX_COLOR;
         packed = (format == DefaultVertexFormat.POSITION_COLOR || textured) && ShaderPipelineCompat.packInUse();
+        // The entity program lights by normal; keep it on world up whichever way the camera looks.
+        if (packed) WorldUpNormal.forShader(RenderSystem.getInverseViewRotationMatrix(), RenderSystem.getModelViewMatrix(), up);
         super.begin(mode, packed ? DefaultVertexFormat.NEW_ENTITY : format);
     }
 
@@ -53,7 +57,7 @@ final class WorldColorBuffer extends BufferBuilder {
             super.uv(textured ? u : .5f, textured ? v : .5f);
             overlayCoords(OverlayTexture.NO_OVERLAY);
             uv2(LightTexture.FULL_BRIGHT);
-            normal(0, 1, 0);
+            normal(up.x, up.y, up.z);
         }
         super.endVertex();
     }
