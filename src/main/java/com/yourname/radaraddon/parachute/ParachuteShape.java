@@ -214,4 +214,24 @@ public final class ParachuteShape {
 	static double clamp(double v, double lo, double hi) {
 		return v < lo ? lo : v > hi ? hi : v;
 	}
+
+	// ---- PC-6: a paratrooper's landing fall (the 1943 training film: feet and knees together, then over on the side) ----
+
+	/** Ticks the landing roll takes; the hip it turns about (blocks over the feet). */
+	public static final double ROLL_TICKS = 22.0, ROLL_PIVOT = 0.75;
+
+	/**
+	 * The landing roll {@code t} ticks after touchdown, for the third-person model only: {roll (deg, over onto the right
+	 * side, about the hip {@link #ROLL_PIVOT} over the feet), lift (blocks), pivot}. 0-3 the knees give (down 0.15); 3-12
+	 * over onto the side, eased, 80 deg at 12 (let down so the side rests on the ground, not in it); 12-22 back up. Zero
+	 * outside, continuous.
+	 */
+	public static double[] landingRoll(double t) {
+		if (!(t > 0.0) || t >= ROLL_TICKS) {
+			return new double[] {0.0, 0.0, ROLL_PIVOT};
+		}
+		double roll = t <= 3.0 ? 0.0 : t <= 12.0 ? 80.0 * smooth((t - 3.0) / 9.0) : 80.0 * (1.0 - smooth((t - 12.0) / 10.0));
+		double give = t <= 3.0 ? smooth(t / 3.0) : 1.0 - smooth(clamp((t - 3.0) / 4.0, 0.0, 1.0));
+		return new double[] {roll, -0.15 * give - 0.45 * Math.sin(Math.toRadians(roll)), ROLL_PIVOT};
+	}
 }
