@@ -34,7 +34,7 @@ public final class CiwsRounds {
         double now = be.getLevel().getGameTime() + partialTicks;
         burst.advance(now, be.firing(), bx, by, bz, be.clientTargetDist());
         if (burst.size() == 0 && !be.firing()) return;
-        VertexConsumer vc = buffer.getBuffer(RenderType.lightning());
+        VertexConsumer vc = LightOnlyLayer.buffer(buffer, RenderType.lightning());
         poseStack.pushPose();
         poseStack.translate(PIVOT_X, PIVOT_Y, PIVOT_Z);
         Matrix4f m = poseStack.last().pose();

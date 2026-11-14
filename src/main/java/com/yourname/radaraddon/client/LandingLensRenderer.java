@@ -49,7 +49,7 @@ public class LandingLensRenderer implements BlockEntityRenderer<LandingLensBlock
 		Vec3 n = new Vec3(f.getStepX(), 0, f.getStepZ());
 		Vec3 r = new Vec3(n.z, 0, -n.x);   // 迎面看透镜时的右手（= LandingLensBlock 部件排布的"右"）
 		VertexConsumer vc = buffer.getBuffer(RenderType.cutout());
-		VertexConsumer glow = buffer.getBuffer(RenderType.lightning());
+		VertexConsumer glow = LightOnlyLayer.buffer(buffer, RenderType.lightning());
 		int lt = LightTexture.FULL_BRIGHT;
 		double dh = LensLayout.DATUM_HALF;
 		for (double x : LensLayout.DATUM_X) {
