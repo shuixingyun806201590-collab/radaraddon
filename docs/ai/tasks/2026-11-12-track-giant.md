@@ -20,6 +20,9 @@
 履带板：宽 62、节距 8、厚 4。放置：点的那格 = 根格（part 0），沿玩家朝向往前、往上、往右铺开；放不下 → 动作栏提示；拆一格整件拆、根格掉一个物品（同 `LandingLensBlock`）。
 整块不可见（RenderShape.INVISIBLE），由根格方块实体画（`client/GiantTrackRenderer` 读 `assets/radaraddon/giant_track/*.json`，不放 models/：
 1.20 会把 models/ 下所有 json 当方块模型读）。
+贴图（用户「贴图还需要添加一点像素阴影」）：网格是四边形 + 逐顶点 uv（`giant.py bake`，1 贴图像素 = 1 模型 px）——轮面（多边形柱端面）各块
+**按位置**贴同一张圆图（外圈上亮下暗 + 噪点，叠在同一平面上取同一像素，不闪不出线）；普通方块面 MC 斜面阴影（上 / 左亮、下 / 右暗）+ 噪点；
+轮缘 / 胎面噪点。贴图集 `textures/block/giant_track.png` 256 × 128。
 
 ## 2 识别（`GiantScan`，主动轮主块每秒看 `GiantParts.EPOCH`，变了重扫，另 10 s 兜底）
 沿主动轮的履带方向前后各 64 格、上下 12 格，只看主动轮那 4 格宽最边上一列（只读已加载区块），收同一 4 格宽、同轴向的部件：

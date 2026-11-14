@@ -3,7 +3,7 @@
 - 环带：art/track/giant.py 的几种摆法（标准 / 前高 / 长排 / 高驱动）× 负重轮随机抬高，geometry.loop（Python）= 生产 TrackLoop.ofCircles（Java）：
   环长与沿环 64 个点逐值一致；
 - 常量：GiantKind / GiantGeom / WheelKind.TRACK_GIANT 与 giant.py 同值；
-- 资源：网格 json（assets/radaraddon/giant_track）、贴图、物品图标、方块状态、物品模型、战利品表（只根格掉）、语言键。
+- 资源：网格 json（assets/radaraddon/giant_track，四边形 + 逐顶点 uv）、贴图（像素阴影）、物品图标、方块状态、物品模型、战利品表（只根格掉）、语言键。
 用法：python tools/ai/test_track_giant.py [--jdk <JDK 目录>]
 """
 import importlib.util
@@ -145,8 +145,10 @@ def resource_checks(GT):
         ok = p.is_file()
         if ok:
             d = json.loads(p.read_text(encoding="utf-8"))
-            ok = len(d["cubes"]) == len(cubes) and d["tex"][0] > 0
-        check(ok, f"网格 {name}.json（{len(cubes)} 块，giant.py 导出一致）")
+            q = d["quads"]
+            ok = len(q) == 23 * 6 * len(cubes) and d["tex"] == [256, d["tex"][1]] and all(0.0 <= q[k * 23 + c * 5 + j] <= 1.0
+                                                                                        for k in range(len(q) // 23) for c in range(4) for j in (3, 4))
+        check(ok, f"网格 {name}.json（{len(cubes)} 块 × 6 面，uv 在贴图集里，giant.py 导出一致）")
     check((RES / "assets/radaraddon/textures/block/giant_track.png").is_file(), "贴图 giant_track.png")
     en = json.loads((RES / "assets/radaraddon/lang/en_us.json").read_text(encoding="utf-8"))
     zh = json.loads((RES / "assets/radaraddon/lang/zh_cn.json").read_text(encoding="utf-8"))

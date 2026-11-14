@@ -38,7 +38,7 @@ FOOT_COL = {"sprocket": 0xc0392b, "idler": 0x2e86c1, "road": 0x27ae60, "susp": 0
 
 def box(out, lo, hi, col, rx=0.0, pv=None, rz=0.0):
     assert all(h > l for l, h in zip(lo, hi)), (lo, hi)
-    out.append({"lo": [round(v, 4) for v in lo], "hi": [round(v, 4) for v in hi], "c": COL[col], "rx": round(rx, 4), "rz": round(rz, 4),
+    out.append({"lo": [round(v, 4) for v in lo], "hi": [round(v, 4) for v in hi], "c": COL[col], "m": col, "rx": round(rx, 4), "rz": round(rz, 4),
                 "pv": [round(v, 4) for v in (pv or [(lo[i] + hi[i]) / 2 for i in range(3)])]})
 
 
@@ -48,6 +48,7 @@ def poly_x(out, cy, cz, circ, x0, x1, col, sides=16, phase=0.0):
     e = 2 * ins * math.tan(math.pi / sides)
     for k in range(sides // 2):
         box(out, [x0, cy - ins, cz - e / 2], [x1, cy + ins, cz + e / 2], col, rx=phase + 180.0 * k / (sides // 2), pv=[(x0 + x1) / 2, cy, cz])
+        out[-1]["poly"] = {"ax": "x", "a": cy, "b": cz, "r": circ}   # 轮面（±x 面）按位置贴同一张圆图
 
 
 def poly_y(out, cx, cz, circ, y0, y1, col, sides=12):
@@ -56,8 +57,8 @@ def poly_y(out, cx, cz, circ, y0, y1, col, sides=12):
     e = 2 * ins * math.tan(math.pi / sides)
     for k in range(sides // 2):
         ang = 180.0 * k / (sides // 2)
-        out.append({"lo": [cx - ins, y0, cz - e / 2], "hi": [cx + ins, y1, cz + e / 2], "c": COL[col], "rx": 0.0, "rz": 0.0, "ry": round(ang, 4),
-                    "pv": [cx, (y0 + y1) / 2, cz]})
+        out.append({"lo": [cx - ins, y0, cz - e / 2], "hi": [cx + ins, y1, cz + e / 2], "c": COL[col], "m": col, "rx": 0.0, "rz": 0.0, "ry": round(ang, 4),
+                    "pv": [cx, (y0 + y1) / 2, cz], "poly": {"ax": "y", "a": cx, "b": cz, "r": circ}})
 
 
 # ---------------- 部件模板（局部：轮子以轮心为原点；悬挂以部件左下前角为原点） ----------------
@@ -181,21 +182,27 @@ def layout(name):
 
 
 def build():
-    return {"pitch": PITCH, "tpl": {"sprocket": sprocket_tpl(), "idler": idler_tpl(), "road": road_tpl(), "susp": susp_tpl(), "pad": pad_tpl()},
-            "foot_col": FOOT_COL, "layouts": {k: layout(k) for k in LAYOUTS}}
+    import base64
+    import io
+    atlas, quads = bake()
+    buf = io.BytesIO()
+    atlas.save(buf, format="PNG")
+    return {"pitch": PITCH, "tex": [atlas.width, atlas.height], "atlas": base64.b64encode(buf.getvalue()).decode("ascii"),
+            "tpl": quads, "foot_col": FOOT_COL, "layouts": {k: layout(k) for k in LAYOUTS}}
 
 
-# ---------------- 游戏资源（GT-1：client/GiantMeshes 读 assets/radaraddon/giant_track/*.json，贴图纯色格） ----------------
-
-TILE = 4
+# ---------------- 贴图（像素阴影）+ 四边形 ----------------
+# GT-1 用户「贴图还需要添加一点像素阴影」：每个四边形自带 uv（client/GiantMesh 逐顶点读），1 贴图像素 = 1 模型 px：
+# - 轮面（多边形柱的端面：poly_x 的 ±x、poly_y 的 ±y）：同一个多边形各块按位置贴同一张圆图（外圈上亮下暗两圈 + 噪点）——各块叠在同一平面上
+#   取到的是同一个像素，共面也看不出闪 / 不出缝线（ZF-1 / IB-1 的白线教训）；
+# - 普通方块面：MC 风格斜面阴影（上 / 左 1 px 亮、下 / 右 1 px 暗）+ 噪点，按面的实际尺寸各一张（同材质同尺寸共用）；
+# - 多边形柱的侧面（轮缘 / 胎面）：噪点。
 ROOT = Path(__file__).resolve().parents[2]
 RES = ROOT / "src/main/resources/assets/radaraddon"
-
-
-def tiles():
-    names = sorted(COL)
-    per = 8
-    return {n: ((i % per) * TILE, (i // per) * TILE) for i, n in enumerate(names)}, per * TILE, ((len(names) + per - 1) // per) * TILE
+ATLAS_W = 256
+CORNER_FACES = [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]]   # 同 GiantMesh.FACES
+FACE_N = [(-1, 0, 0), (1, 0, 0), (0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1)]
+FACE_UV = [(2, 1, -1), (2, 1, -1), (0, 2, 1), (0, 2, 1), (0, 1, -1), (0, 1, -1)]   # 面上 u 轴、v 轴（v 向下：-1 = 取 −y）
 
 
 def meshes():
@@ -204,28 +211,165 @@ def meshes():
     return {"sprocket": sprocket_tpl(), "idler": idler_tpl(), "road": road_tpl(), "susp": susp, "susp_rod": rod, "pad": pad_tpl()}
 
 
+def _rot(p, pv, r):
+    """绕枢轴依次转 x、y、z（度，右手；同 GiantMesh / three.js）。"""
+    x, y, z = p[0] - pv[0], p[1] - pv[1], p[2] - pv[2]
+    if r[0]:
+        a = math.radians(r[0]); c, s_ = math.cos(a), math.sin(a)
+        y, z = y * c - z * s_, y * s_ + z * c
+    if r[1]:
+        a = math.radians(r[1]); c, s_ = math.cos(a), math.sin(a)
+        x, z = x * c + z * s_, -x * s_ + z * c
+    if r[2]:
+        a = math.radians(r[2]); c, s_ = math.cos(a), math.sin(a)
+        x, y = x * c - y * s_, x * s_ + y * c
+    return [x + pv[0], y + pv[1], z + pv[2]]
+
+
+def _rgb(col, d=0):
+    c = COL[col].lstrip("#")
+    return tuple(max(0, min(255, int(c[i:i + 2], 16) + d)) for i in (0, 2, 4)) + (255,)
+
+
+def _img_disc(col, r):
+    """轮面圆图：直径 ceil(2r)+2；最外 1 px 上亮下暗 ±18、第二圈 ±7，里面噪点 ±4。"""
+    import random
+    from PIL import Image
+    n = int(math.ceil(2 * r)) + 2
+    rnd = random.Random(f"disc/{col}/{r:.3f}")
+    im = Image.new("RGBA", (n, n))
+    for j in range(n):
+        for i in range(n):
+            dz, dy = i + 0.5 - n / 2, n / 2 - (j + 0.5)
+            dist = math.hypot(dz, dy)
+            up = dy / dist if dist > 1e-6 else 0.0
+            d = rnd.randint(-4, 4)
+            if dist > r - 1.0:
+                d += int(round(18 * up))
+            elif dist > r - 2.0:
+                d += int(round(7 * up))
+            im.putpixel((i, j), _rgb(col, d))
+    return im
+
+
+def _img_bevel(col, w, h):
+    """方块面：上 / 左 1 px 亮、下 / 右 1 px 暗（面太窄就只有噪点）+ 噪点 ±4。"""
+    import random
+    from PIL import Image
+    rnd = random.Random(f"bevel/{col}/{w}x{h}")
+    im = Image.new("RGBA", (w, h))
+    for j in range(h):
+        for i in range(w):
+            d = rnd.randint(-4, 4)
+            if w >= 3 and h >= 3:
+                if j == 0:
+                    d += 14
+                elif j == h - 1:
+                    d -= 16
+                if i == 0:
+                    d += 8
+                elif i == w - 1:
+                    d -= 10
+            im.putpixel((i, j), _rgb(col, d))
+    return im
+
+
+def _img_noise(col):
+    import random
+    from PIL import Image
+    rnd = random.Random(f"noise/{col}")
+    im = Image.new("RGBA", (32, 32))
+    for j in range(32):
+        for i in range(32):
+            im.putpixel((i, j), _rgb(col, rnd.randint(-5, 5)))
+    return im
+
+
+def bake():
+    """所有网格 → (贴图集 PIL, {名: 四边形扁平数组：每个 23 个数 = 4 × (x, y, z, u, v) + 法线})。"""
+    from PIL import Image
+    ms = meshes()
+    want, plan = {}, {}
+    for name, cubes in ms.items():
+        for ci, b in enumerate(cubes):
+            rot = [b.get("rx", 0.0), b.get("ry", 0.0), b.get("rz", 0.0)]
+            lo, hi, poly = b["lo"], b["hi"], b.get("poly")
+            for f in range(6):
+                if poly and ((poly["ax"] == "x" and f < 2) or (poly["ax"] == "y" and f in (2, 3))):
+                    key = ("disc", b["m"], round(poly["r"], 3))
+                    if key not in want:
+                        want[key] = _img_disc(b["m"], poly["r"])
+                elif poly:
+                    key = ("noise", b["m"])
+                    if key not in want:
+                        want[key] = _img_noise(b["m"])
+                else:
+                    ua, va, _ = FACE_UV[f]
+                    w = max(1, int(round(hi[ua] - lo[ua])))
+                    h = max(1, int(round(hi[va] - lo[va])))
+                    key = ("bevel", b["m"], w, h)
+                    if key not in want:
+                        want[key] = _img_bevel(b["m"], w, h)
+                plan[(name, ci, f)] = key
+    # 货架排布（按高度从大到小）
+    place, x, y, row = {}, 0, 0, 0
+    for key, im in sorted(want.items(), key=lambda kv: (-kv[1].height, -kv[1].width, str(kv[0]))):
+        if x + im.width > ATLAS_W:
+            x, y, row = 0, y + row, 0
+        place[key] = (x, y)
+        x += im.width
+        row = max(row, im.height)
+    ah = 1
+    while ah < y + row:
+        ah *= 2
+    atlas = Image.new("RGBA", (ATLAS_W, ah), (0, 0, 0, 255))
+    for key, im in want.items():
+        atlas.paste(im, place[key])
+    out = {}
+    for name, cubes in ms.items():
+        q = []
+        for ci, b in enumerate(cubes):
+            rot = [b.get("rx", 0.0), b.get("ry", 0.0), b.get("rz", 0.0)]
+            lo, hi, pv, poly = b["lo"], b["hi"], b["pv"], b.get("poly")
+            corner = [[hi[0] if i & 1 else lo[0], hi[1] if i & 2 else lo[1], hi[2] if i & 4 else lo[2]] for i in range(8)]
+            rc = [_rot(c, pv, rot) for c in corner]
+            for f in range(6):
+                key = plan[(name, ci, f)]
+                px, py = place[key]
+                im = want[key]
+                nrm = _rot(list(FACE_N[f]), [0, 0, 0], rot)
+                for k in CORNER_FACES[f]:
+                    p = rc[k]
+                    if key[0] == "disc":
+                        n2 = im.width / 2
+                        if poly["ax"] == "x":
+                            u, v = px + n2 + (p[2] - poly["b"]), py + n2 - (p[1] - poly["a"])
+                        else:
+                            u, v = px + n2 + (p[0] - poly["a"]), py + n2 + (p[2] - poly["b"])
+                    else:
+                        ua, va, vs = FACE_UV[f]
+                        c = corner[k]
+                        fu = (c[ua] - lo[ua]) / max(hi[ua] - lo[ua], 1e-9)
+                        fv = (c[va] - lo[va]) / max(hi[va] - lo[va], 1e-9)
+                        if vs < 0:
+                            fv = 1.0 - fv
+                        u, v = px + fu * im.width, py + fv * im.height
+                    q += [round(p[0], 4), round(p[1], 4), round(p[2], 4), round(u / ATLAS_W, 6), round(v / ah, 6)]
+                q += [round(nrm[0], 5), round(nrm[1], 5), round(nrm[2], 5)]
+        out[name] = q
+    return atlas, out
+
+
 def export():
-    from PIL import Image, ImageDraw
-    tl, tw, th = tiles()
-    inv = {v: k for k, v in COL.items()}
-    img = Image.new("RGBA", (tw, max(th, TILE)), (0, 0, 0, 255))
-    d = ImageDraw.Draw(img)
-    for n, (u, v) in tl.items():
-        c = COL[n].lstrip("#")
-        d.rectangle([u, v, u + TILE - 1, v + TILE - 1], fill=tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) + (255,))
+    atlas, quads = bake()
     (RES / "textures/block").mkdir(parents=True, exist_ok=True)
-    img.save(RES / "textures/block/giant_track.png")
+    atlas.save(RES / "textures/block/giant_track.png")
     out_dir = RES / "giant_track"   # 不放 models/（1.20 会把 models/ 下所有 json 当方块模型读）
     out_dir.mkdir(parents=True, exist_ok=True)
-    for name, cubes in meshes().items():
-        rows = []
-        for b in cubes:
-            u, v = tl[inv[b["c"]]]
-            rows.append({"from": b["lo"], "to": b["hi"], "pv": b["pv"], "rot": [b.get("rx", 0.0), b.get("ry", 0.0), b.get("rz", 0.0)],
-                         "uv": [u + TILE / 2, v + TILE / 2]})
-        (out_dir / f"{name}.json").write_text(json.dumps({"tex": [tw, max(th, TILE)], "cubes": rows}, separators=(",", ":")), encoding="utf-8")
+    for name, q in quads.items():
+        (out_dir / f"{name}.json").write_text(json.dumps({"tex": [atlas.width, atlas.height], "quads": q}, separators=(",", ":")), encoding="utf-8")
     icons()
-    return {k: len(v) for k, v in meshes().items()}
+    return {k: len(v) // 23 for k, v in quads.items()}, atlas.size
 
 
 def icons():

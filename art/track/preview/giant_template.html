@@ -41,21 +41,34 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a80, 0.75));
 const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(-6, 10, 4); scene.add(sun);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshLambertMaterial({ color: 0x6f6a5f }));
 ground.rotation.x = -Math.PI / 2; ground.position.y = -0.001; scene.add(ground);
-const mats = {};
-const mat = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c }));
-function mesh(b) {
-  const sx = (b.hi[0] - b.lo[0]) * S, sy = (b.hi[1] - b.lo[1]) * S, sz = (b.hi[2] - b.lo[2]) * S;
-  const g = new THREE.BoxGeometry(sx, sy, sz);
-  const cx = (b.lo[0] + b.hi[0]) / 2, cy = (b.lo[1] + b.hi[1]) / 2, cz = (b.lo[2] + b.hi[2]) / 2;
-  g.translate((cx - b.pv[0]) * S, (cy - b.pv[1]) * S, (cz - b.pv[2]) * S);
-  const m = new THREE.Mesh(g, mat(b.c));
-  m.position.set(b.pv[0] * S, b.pv[1] * S, b.pv[2] * S);
-  if (b.rx) m.rotation.x = b.rx * Math.PI / 180;
-  if (b.rz) m.rotation.z = b.rz * Math.PI / 180;
-  if (b.ry) m.rotation.y = b.ry * Math.PI / 180;
-  return m;
+// 贴图集（art/track/giant.py bake：每个四边形自带 uv，1 贴图像素 = 1 模型 px；v 从上往下 → flipY 关）
+const atlasImg = new Image();
+atlasImg.src = "data:image/png;base64," + DATA.atlas;
+const atlasTex = new THREE.Texture(atlasImg);
+atlasImg.onload = () => { atlasTex.needsUpdate = true; };
+atlasTex.flipY = false;
+atlasTex.magFilter = THREE.NearestFilter; atlasTex.minFilter = THREE.NearestFilter;
+const MAT = new THREE.MeshLambertMaterial({ map: atlasTex, side: THREE.DoubleSide });
+const geoCache = {};
+function geom(q) {   // 23 个数一个四边形：4 × (x, y, z, u, v) + 法线
+  const n = q.length / 23, pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), nrm = new Float32Array(n * 12), idx = [];
+  for (let k = 0; k < n; k++) {
+    const o = k * 23;
+    for (let c = 0; c < 4; c++) {
+      pos.set([q[o + c * 5] * S, q[o + c * 5 + 1] * S, q[o + c * 5 + 2] * S], k * 12 + c * 3);
+      uv.set([q[o + c * 5 + 3], q[o + c * 5 + 4]], k * 8 + c * 2);
+      nrm.set([q[o + 20], q[o + 21], q[o + 22]], k * 12 + c * 3);
+    }
+    idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+  g.setIndex(idx);
+  return g;
 }
-function group(list) { const g = new THREE.Group(); for (const b of list) g.add(mesh(b)); return g; }
+function group(name) { const g = new THREE.Group(); g.add(new THREE.Mesh(geoCache[name] || (geoCache[name] = geom(DATA.tpl[name])), MAT)); return g; }
 let root = null, pads = [], wheels = [], gridObj = null, cur = Object.keys(DATA.layouts)[0], s0 = 0, playing = true, showGrid = true;
 function at(els, total, s) {   // 环带上弧长 s 处：中线点 (z, y) + 切向 (tz, ty)
   s = ((s % total) + total) % total;
@@ -73,9 +86,9 @@ function build(key) {
   wheels = [];
   gridObj = new THREE.Group();
   for (const c of d.comps) {
-    if (c.kind === "susp") { const g = group(T.susp); g.position.set(0, c.y * S, c.z * S); root.add(g); }
+    if (c.kind === "susp") { const g = group("susp"); g.add(group("susp_rod")); g.position.set(0, c.y * S, c.z * S); root.add(g); }
     else {
-      const g = group(T[c.kind]); g.position.set(0, (c.y + c.fy / 2) * S, (c.z + c.fz / 2) * S); root.add(g);
+      const g = group(c.kind); g.position.set(0, (c.y + c.fy / 2) * S, (c.z + c.fz / 2) * S); root.add(g);
       wheels.push([g, c.kind === "road" ? 12 : 20]);
     }
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(4, c.fy * S, c.fz * S)),
@@ -84,7 +97,7 @@ function build(key) {
   }
   pads = [];
   const np = Math.round(d.loop.len / DATA.pitch);
-  for (let k = 0; k < np; k++) { const g = group(T.pad); root.add(g); pads.push(g); }
+  for (let k = 0; k < np; k++) { const g = group("pad"); root.add(g); pads.push(g); }
   gridObj.visible = showGrid; root.add(gridObj);
   root.position.set(-2, 0, -d.len * S / 2);
   controls.target.set(0, 1.6, 0);
